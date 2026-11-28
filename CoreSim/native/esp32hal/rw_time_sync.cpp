@@ -2,24 +2,36 @@
  * [netsrv] configTime / configTzTime / getLocalTime for the fast mode: SNTP (RFC 4330) to the named server over the
  * world's network, as the core's lwIP SNTP does: the name resolved through the gateway's DNS, a 48-byte request to UDP
  * 123, the server's transmit time taken as the time then; from there the clock runs on the board's own uptime. Until a
- * reply has come getLocalTime() waits up to its timeout and says false, as on the chip.
+ * reply has come getLocalTime() waits up to its timeout and says false, as on the chip. As IDF does
+ * (CONFIG_LWIP_SNTP_STARTUP_DELAY), the first request waits a random 0–5 s after configTime().
  */
 #include "Arduino.h"
 #include "WiFi.h"
 #include <time.h>
 #include "rw_internal.h"
+#include "esp_system.h"
 
 namespace {
 char g_server[3][64];
 long g_offset = 0;
 bool g_started = false, g_synced = false;
 double g_epoch = 0;
-uint64_t g_at_ns = 0;
+uint64_t g_at_ns = 0, g_first_ns = 0;
 
 uint32_t be32(const uint8_t* p) { return (uint32_t)p[0] << 24 | (uint32_t)p[1] << 16 | (uint32_t)p[2] << 8 | p[3]; }
 
 bool query(uint32_t timeout_ms) {
     unsigned long start = millis();
+    // the startup delay: no request before it, as lwIP's SNTP holds its first one back
+    uint64_t now = rw::uptime_ns();
+    if (now < g_first_ns) {
+        uint64_t wait_ms = (g_first_ns - now) / 1000000ull;
+        if (wait_ms >= timeout_ms) {
+            delay(timeout_ms);
+            return false;
+        }
+        delay((uint32_t)wait_ms + 1);
+    }
     for (int s = 0; s < 3 && !g_synced; s++) {
         if (!g_server[s][0]) continue;
         IPAddress ip;
@@ -57,6 +69,7 @@ void servers(const char* a, const char* b, const char* c) {
     }
     g_started = true;
     g_synced = false;
+    g_first_ns = rw::uptime_ns() + (uint64_t)(esp_random() % 5000u) * 1000000ull;   /* LWIP_SNTP_STARTUP_DELAY: up to 5 s */
 }
 }  // namespace
 
