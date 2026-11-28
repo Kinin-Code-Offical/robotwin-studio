@@ -163,6 +163,12 @@ Denetçide nesnenin adının altında **Etiket** ve **Katman** vardır. Etiket p
 
 Bir gövdeye **Bileşen ekle → Tetik bölgesi** verince parça, hiçbir şeyin çarpmadığı, içinden geçilen bir bölgeye döner (zemin ve diğer parçalar ona değmez). Bir parçanın sınır küresi bölgenin kutusuna değdiği anda **girdi**, değmez olunca **çıktı** olayları yazılır; çalışırken kartında içindeki parçalar listelenir. Bir parçaya sabitlenen bölge onunla gider: bir tutucunun erişimi, bandın ucundaki algılama alanı. Kartın kutusuyla kapatılınca yeniden katı bir parçadır.
 
+### Esnek gövde
+
+Kutu ya da plaka biçimli bir gövdeye **Bileşen ekle → Esnek gövde** verince parça, en uzun kenarı boyunca bir kiriş gibi eğilir ve burulur: çelik cetvel, kart, karbon çubuk, ince bir kol. Eğilme direngenliği malzemenin E'si ile kesitin atalet momentinden (genişlik × kalınlık³ / 12; iki yön ayrı), burulma G·J'den gelir; kütle de parçanın kendi kütlesidir. Kartta **Parça sayısı** (varsayılan 10) ve **Sönüm oranı** (varsayılan 0,02) değişir; kart, bir ucundan tutulunca ilk eğilme frekansını da yazar. Gövde **Sabit** ise −eksen ucu kenetlidir, gerisi serbesttir; bir eklem, bağlandığı yerdeki parçayı tutar (uca asılan bir ağırlık ucu çeker). Çalışırken kiriş ekranda büküldüğü gibi çizilir; olaylarda parça sayısı ve fiziğin seçtiği alt adım yazar. Parça sayısı arttıkça kısa parçaların kendi titreşimini çözmek için alt adım küçülür, çalışma yavaşlar.
+
+Doğruluğu: 300 × 25 × 1 mm çelik cetvel bir ucundan tutulunca kendi ağırlığıyla 4,66 mm sarkar (kiriş teorisi 4,68), ilk eğilme frekansı 9,08 Hz'dir (teori 9,06); ucuna 20 g asılınca sehim 8,76 mm (teori 8,81). `FlexBodyTests`.
+
 ### Sabit kuvvet
 
 Hareket edebilen bir parçaya **Bileşen ekle → Sabit kuvvet** ile ekleyin: **Kuvvet (N) X · Y · Z** her fizik adımında parçanın kütle merkezine etkir (F = m·a), **Tork (N·m) X · Y · Z** onu döndürür. Altlarındaki kutular değeri dünya eksenleri yerine parçanın kendi eksenlerinde verir; böylece bir roketin itkisi ya da bir pervanenin çekişi parça döndükçe onunla döner. Z yukarıdır. Yerçekimi, sürükleme, temaslar ve bağlantılar aynı fizikte işlemeye devam eder; sabitlenmiş bir parçaya eklenmez. Kartın kutusuyla kapatılabilir, ⋮ menüsüyle kopyalanıp başka parçaya yapıştırılabilir.

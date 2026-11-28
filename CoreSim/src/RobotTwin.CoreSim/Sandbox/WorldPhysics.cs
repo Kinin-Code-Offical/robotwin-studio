@@ -68,6 +68,11 @@ namespace RobotTwin.CoreSim.Sandbox
             public int Interpolation = 1;
             public SceneBody? Rotor;
             public List<SceneBody>? Walls;   // [shell] Sandbox/WorldPhysics.Shells.cs
+
+            // [flex] a flexible body's pieces from its -axis end (the first is Body), their lengths and the beam's axis (Sandbox/WorldPhysics.Flex.cs)
+            public List<SceneBody>? Flex;
+            public double[]? FlexLengths;
+            public int FlexAxis;
             public SceneJoint? RotorJoint;
             public string? PortName;
             public Servo? Servo;
@@ -194,6 +199,9 @@ namespace RobotTwin.CoreSim.Sandbox
                 case var _ when IsShell(o):   // [shell] hollow body: floor here, walls below
                     body = ShellFloor(o, size, centre, mass, material, it);
                     break;
+                case var _ when IsFlexible(o):   // [flex] a beam of pieces: the first here, the rest below
+                    body = FlexRoot(o, size, centre, mass, material, it);
+                    break;
                 case "omni-y" or "mecanum-y" or "caster" or "prop-z":   // [objs]
                     body = ReadyBody(o, g, size, mass, it);
                     break;
@@ -271,6 +279,7 @@ namespace RobotTwin.CoreSim.Sandbox
             Scene.AddBody(body);
             it.Body = body;
             if (IsShell(o)) AddShellWalls(it, size, mass, material);   // [shell]
+            if (IsFlexible(o)) AddFlexPieces(it, size, mass, material);   // [flex]
 
             // A moving output becomes its own small rotor on a hinge.
             if (g.PortName != null)
@@ -394,6 +403,9 @@ namespace RobotTwin.CoreSim.Sandbox
             }
 
             var anchor = j.AnchorX == 0 && j.AnchorY == 0 && j.AnchorZ == 0 ? child.Body.Position : new Vec3(j.AnchorX, j.AnchorY, j.AnchorZ);
+            // [flex] a joint on a flexible body holds the piece at its anchor (a mass hung at the tip pulls the tip)
+            var childBody = PieceNear(child, anchor);
+            if (parent != null && j.ObjectB != null && _items.TryGetValue(j.ObjectB, out var pf) && parent == pf.Body) parent = PieceNear(pf, anchor);
             var axis = new Vec3(j.AxisX, j.AxisY, j.AxisZ);
             if (axis.Length < 1e-9) axis = Vec3.UnitZ;
             var kind = j.Kind switch
@@ -405,7 +417,7 @@ namespace RobotTwin.CoreSim.Sandbox
             };
             kind = CasterKind(kind, child, parent); // [phys] a ball held in a socket rolls freely
             // Parent first so Angle measures the child.
-            var joint = parent != null ? Scene.AddJoint(kind, parent, child.Body, anchor, axis.Normalized(), j.Id) : Scene.AddJoint(kind, child.Body, null, anchor, axis.Normalized(), j.Id);
+            var joint = parent != null ? Scene.AddJoint(kind, parent, childBody, anchor, axis.Normalized(), j.Id) : Scene.AddJoint(kind, childBody, null, anchor, axis.Normalized(), j.Id);
             bool turns = kind is JointKind.Hinge or JointKind.Configurable;   // [d6] a twist is kept in degrees like a hinge's angle
             if (j.Lower.HasValue) joint.Lower = turns ? j.Lower.Value * Math.PI / 180 : j.Lower.Value;
             if (j.Upper.HasValue) joint.Upper = turns ? j.Upper.Value * Math.PI / 180 : j.Upper.Value;

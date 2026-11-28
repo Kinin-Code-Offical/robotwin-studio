@@ -69,6 +69,14 @@ namespace RobotTwin.CoreSim.Mechanics
         public double AngularDriveDamping { get; set; }
         public double AngularDriveMaxTorque { get; set; } = double.PositiveInfinity;
 
+        /// <summary>
+        /// [flex] The turns' drive per axis of the joint frame (twist about X, the turns about Y and Z), in place of the one
+        /// stiffness and damping: a beam's joint is stiffer across its height than across its width and in torsion apart.
+        /// </summary>
+        public Vec3? AngularDriveStiffnessAxes { get; set; }
+
+        public Vec3? AngularDriveDampingAxes { get; set; }
+
         /// <summary>[d6] The child's anchor from the parent's in the joint frame (m), as the last substep found it.</summary>
         public Vec3 LinearOffset { get; internal set; }
 
@@ -290,7 +298,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 }
             }
 
-            if ((j.AngularDriveStiffness > 0 || j.AngularDriveDamping > 0) && !(mx == AxisMotion.Locked && my == AxisMotion.Locked && mz == AxisMotion.Locked))
+            if ((j.AngularDriveStiffness > 0 || j.AngularDriveDamping > 0 || j.AngularDriveStiffnessAxes != null) && !(mx == AxisMotion.Locked && my == AxisMotion.Locked && mz == AxisMotion.Locked))
             {
                 // Unity's slerp drive: toward the target orientation along the whole error, one soft row per free turn.
                 double ks = Math.Max(0, j.AngularDriveStiffness), kd = Math.Max(0, j.AngularDriveDamping), den = kd + h * ks;
@@ -308,10 +316,19 @@ namespace RobotTwin.CoreSim.Mechanics
                     }
 
                     var dir = Ax(k);
+                    double ksk = j.AngularDriveStiffnessAxes is { } ka ? Math.Max(0, Of(ka, k)) : ks;
+                    double kdk = j.AngularDriveDampingAxes is { } kda ? Math.Max(0, Of(kda, k)) : kd;
+                    double denk = kdk + h * ksk;
+                    if (denk <= 0)
+                    {
+                        j.Impulse[RoleAngDrive0 + k] = 0;
+                        continue;
+                    }
+
                     AddRow(new Row
                     {
                         P = p, C = c, Joint = ji, Slot = RoleAngDrive0 + k, AP = -dir, AC = dir, Mass = RowMass(p, c, Vec3.Zero, -dir, Vec3.Zero, dir),
-                        Err = e.Dot(dir), Target = spin.Dot(dir), Lo = -maxImp, Hi = maxImp, Type = RowType.Spring, Gamma = 1 / (h * den), BiasCoef = ks / den,
+                        Err = e.Dot(dir), Target = spin.Dot(dir), Lo = -maxImp, Hi = maxImp, Type = RowType.Spring, Gamma = 1 / (h * denk), BiasCoef = ksk / denk,
                         Angular = true
                     });
                 }

@@ -128,6 +128,12 @@ namespace RobotWin.Studio.Pages
                     o.Parameters["shell"] = "true";
                     o.Parameters["wall"] = "0.002";
                 });
+            if (body && o.Shape is "box" or "plate" && !WorldComponents.Has(o, WorldPhysics.FlexKey) && !WorldComponents.Has(o, "shell") && !WorldComponents.Has(o, "vessel"))   // [flex]
+                Item("Esnek gövde", "Parça uzun kenarı boyunca bir kiriş gibi eğilir ve burulur (çelik cetvel, kart, karbon çubuk, ince kol): malzemesinin E ve G'si, kesitinin atalet momentiyle.", () =>
+                {
+                    o.Parameters[WorldPhysics.FlexKey] = "true";
+                    o.Parameters[WorldPhysics.FlexSegmentsKey] = "10";
+                });
             if (body && o.Shape is "cylinder" or "box" or "sphere" && !WorldComponents.Has(o, "vessel") && !WorldComponents.Has(o, "shell"))
                 Item("Basınçlı kap (gaz fiziği)", "İçinde gaz tutan kapalı kap: basınç, lüle, vana, su ya da katı yakıt; su roketi, katı yakıtlı motor.", () => o.Parameters["vessel"] = "true");
             if (body && !WorldPhysics.IsWing(o) && !WorldComponents.Has(o, "parachute"))

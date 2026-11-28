@@ -1,0 +1,197 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using RobotTwin.CoreSim.Analysis.Fem;
+using RobotTwin.CoreSim.Mechanics;
+
+namespace RobotTwin.CoreSim.Sandbox
+{
+    /// <summary>
+    /// [flex] A flexible body: a box or plate that bends and twists as a beam along its longest side, as a steel ruler, a
+    /// PCB, a carbon rod or a robot's thin arm does. It is a chain of rigid pieces (Bileşen ekle → Esnek gövde; parameters
+    /// "flex" = "true", "flex.segments" N, default 10, "flex.damping" the damping ratio, default 0.02) whose joints are
+    /// springs: bending about each cross-section axis with E·I/ℓ (I = b·h³/12 across the height, h·b³/12 across the width),
+    /// twisting with G·J/ℓ (J of the rectangle, Saint-Venant), E and G from the object's material. The pieces follow the
+    /// midpoint rule: half pieces at the two ends, a joint every ℓ = L/N from ℓ/2, so a cantilever's tip deflection is the
+    /// beam's within 1/(4N²) (0.25 % at 10) for a tip load and the first bending frequency within a fraction of a percent.
+    /// The ends stay where they are put: a static flexible body is clamped at its −axis end (the rest of it free), and a
+    /// joint to it holds the piece nearest its anchor (a mass hung at the tip pulls the tip).
+    /// </summary>
+    public sealed partial class WorldPhysics
+    {
+        public const string FlexKey = "flex", FlexSegmentsKey = "flex.segments", FlexDampingKey = "flex.damping";
+
+        public static bool IsFlexible(WorldObject o) =>
+            o.Kind == WorldObjectKind.Body && Flag(o, FlexKey) && !IsShell(o) && (o.Shape == "box" || o.Shape == "plate");
+
+        public static int FlexSegments(WorldObject o) => (int)Math.Max(2, Math.Min(40, Math.Round(Param(o, FlexSegmentsKey, 10))));
+
+        /// <summary>The beam's axis (0 x, 1 y, 2 z: the longest side) and its pieces' centres and lengths along it, from the −end.</summary>
+        public static (int Axis, double[] Centres, double[] Lengths) FlexLayout(Vec3 size, int segments)
+        {
+            int axis = size.X >= size.Y && size.X >= size.Z ? 0 : size.Y >= size.Z ? 1 : 2;
+            double length = axis == 0 ? size.X : axis == 1 ? size.Y : size.Z, l = length / segments;
+            var centres = new double[segments + 1];
+            var lengths = new double[segments + 1];
+            for (int i = 0; i <= segments; i++)
+            {
+                double from = i == 0 ? 0 : (i - 0.5) * l, to = i == segments ? length : (i + 0.5) * l;
+                centres[i] = -length / 2 + (from + to) / 2;
+                lengths[i] = to - from;
+            }
+
+            return (axis, centres, lengths);
+        }
+
+        private static Vec3 Along(int axis, double v) => axis == 0 ? new Vec3(v, 0, 0) : axis == 1 ? new Vec3(0, v, 0) : new Vec3(0, 0, v);
+
+        private static Vec3 WithLength(Vec3 size, int axis, double v) =>
+            axis == 0 ? new Vec3(v, size.Y, size.Z) : axis == 1 ? new Vec3(size.X, v, size.Z) : new Vec3(size.X, size.Y, v);
+
+        /// <summary>The first piece (the object's own body, at the −axis end); the rest follow in <see cref="AddFlexPieces"/>.</summary>
+        private SceneBody FlexRoot(WorldObject o, Vec3 size, Vec3 centre, double mass, string material, Item it)
+        {
+            var (axis, centres, lengths) = FlexLayout(size, FlexSegments(o));
+            double length = axis == 0 ? size.X : axis == 1 ? size.Y : size.Z;
+            it.Centre = centre + Along(axis, centres[0]);
+            return SceneBody.Box(o.Id, WithLength(size, axis, lengths[0]), mass * lengths[0] / length, default, material);
+        }
+
+        /// <summary>The beam's section stiffnesses: E·I about the two cross-section axes, G·J in torsion, and the mass per metre.</summary>
+        public static (double EIa, double EIb, double GJ, double MassPerMetre, Vec3 AxisA, Vec3 AxisB) FlexSection(WorldObject o, Vec3 size, double mass)
+        {
+            var (axis, _, _) = FlexLayout(size, FlexSegments(o));
+            var mat = StructuralMaterial.For(MaterialOf(o));
+            // the two cross-section sides (a after the beam's axis, b after that), each axis the section bends about
+            double a = axis == 0 ? size.Y : axis == 1 ? size.Z : size.X, b = axis == 0 ? size.Z : axis == 1 ? size.X : size.Y;
+            Vec3 axisA = Along((axis + 1) % 3, 1), axisB = Along((axis + 2) % 3, 1);
+            double ia = a * b * b * b / 12, ib = b * a * a * a / 12;   // about A: deflection along B (height b); about B: along A
+            double lo = Math.Min(a, b), hi = Math.Max(a, b), r = lo / hi;
+            double j = (1.0 / 3 - 0.21 * r * (1 - Math.Pow(r, 4) / 12)) * hi * lo * lo * lo;   // Saint-Venant, Roark's rectangle
+            double length = axis == 0 ? size.X : axis == 1 ? size.Y : size.Z;
+            return (mat.E * ia, mat.E * ib, mat.ShearModulus * j, mass / length, axisA, axisB);
+        }
+
+        private readonly HashSet<SceneJoint> _flexJoints = new HashSet<SceneJoint>();
+
+        private void AddFlexPieces(Item it, Vec3 size, double mass, string material)
+        {
+            var o = it.Object;
+            int n = FlexSegments(o);
+            var (axis, centres, lengths) = FlexLayout(size, n);
+            double length = axis == 0 ? size.X : axis == 1 ? size.Y : size.Z, l = length / n;
+            var (eiA, eiB, gj, perMetre, axisA, axisB) = FlexSection(o, size, mass);
+            double zeta = Math.Max(0, Math.Min(1, Param(o, FlexDampingKey, 0.02)));
+            // stiffness-proportional damping tuned at each motion's first cantilever mode (β₁L = 1.875; torsion π/2)
+            double Omega(double stiffness, double inertiaPerMetre) => Math.Sqrt(stiffness / Math.Max(1e-12, inertiaPerMetre)) / (length * length);
+            double wA = 1.875 * 1.875 * Omega(eiA, perMetre), wB = 1.875 * 1.875 * Omega(eiB, perMetre);
+            var (sa, sb) = axis == 0 ? (size.Y, size.Z) : axis == 1 ? (size.Z, size.X) : (size.X, size.Y);
+            double polar = perMetre * (sa * sa + sb * sb) / 12;   // the section's polar mass moment per metre
+            double wT = Math.PI / 2 / length * Math.Sqrt(gj / Math.Max(1e-12, polar));
+            var k = new Vec3(gj / l, eiA / l, eiB / l);            // the joint frame: twist about the beam's axis, then A, then B
+            var c = new Vec3(2 * zeta * k.X / Math.Max(1e-9, wT), 2 * zeta * k.Y / Math.Max(1e-9, wA), 2 * zeta * k.Z / Math.Max(1e-9, wB));
+
+            // The substep resolves the pieces' own motion: two neighbours swinging against each other about the soft bending
+            // axis or in torsion (ω = 2·√(k/I), I each piece's own) within ω·h ≤ 6; past that the beam's first mode came out
+            // low (20 pieces of a ruler 3.5 %) and then wrong (40 pieces). The stiff in-plane bending stays as good as rigid.
+            double pieceMass = mass / n;
+            double iA = pieceMass * (l * l + sb * sb) / 12, iB = pieceMass * (l * l + sa * sa) / 12, iT = pieceMass * (sa * sa + sb * sb) / 12;
+            double soft = Math.Min(k.Y / iA, k.Z / iB);   // the softer bending axis (the one gravity shows across a strip)
+            double omegaMax = 2 * Math.Sqrt(Math.Max(soft, k.X / iT));
+            if (omegaMax > 0) Scene.MaxSubstep = Math.Min(Scene.MaxSubstep, Math.Max(2e-5, 6 / omegaMax));
+
+            var q = o.Pose.Orientation;
+            var root = it.Body;
+            var basis = it.Centre - Along(axis, centres[0]);   // the beam's centre, object frame
+            it.Flex = new List<SceneBody> { root };
+            it.FlexLengths = lengths;
+            it.FlexAxis = axis;
+            var previous = root;
+            for (int i = 1; i <= n; i++)
+            {
+                var piece = SceneBody.Box(o.Id + ":esnek" + i, WithLength(size, axis, lengths[i]), Math.Max(1e-5, mass * lengths[i] / length), default, material);
+                piece.Orientation = q;
+                piece.Position = o.Pose.Position + q.Rotate(basis + Along(axis, centres[i]));
+                piece.IsStatic = false;   // only the root of a static beam is held
+                piece.Tag = o;
+                piece.LinearDamping = root.LinearDamping;
+                piece.AngularDamping = root.AngularDamping;
+                Scene.AddBody(piece);
+                var anchor = o.Pose.Position + q.Rotate(basis + Along(axis, -length / 2 + (i - 0.5) * l));
+                var joint = Scene.AddJoint(JointKind.Configurable, previous, piece, anchor, q.Rotate(Along(axis, 1)), o.Id + ":esnek" + i);
+                joint.SetSecondaryAxis(q.Rotate(axisA));
+                joint.MotionX = joint.MotionY = joint.MotionZ = AxisMotion.Locked;
+                joint.AngularMotionX = joint.AngularMotionY = joint.AngularMotionZ = AxisMotion.Free;
+                joint.AngularDriveStiffnessAxes = k;
+                joint.AngularDriveDampingAxes = c;
+                joint.HardPoint = true;   // the material between the pieces: it bends at the springs, it does not open
+                _flexJoints.Add(joint);
+                Scene.NoCollide.Add((previous, piece));
+                it.Flex.Add(piece);
+                previous = piece;
+            }
+        }
+
+        /// <summary>[flex] A flexible body's pieces now, from its −axis end: each one's pose (as drawn) and its length along the beam; null otherwise.</summary>
+        public List<(Vec3 Position, Quat Orientation, double Length)>? FlexPieces(string objectId, bool render = true)
+        {
+            if (!_items.TryGetValue(objectId, out var it) || it.Flex == null || it.FlexLengths == null) return null;
+            var list = new List<(Vec3, Quat, double)>(it.Flex.Count);
+            for (int i = 0; i < it.Flex.Count; i++)
+            {
+                var b = it.Flex[i];
+                list.Add((b.Position, b.Orientation, it.FlexLengths[i]));
+            }
+
+            return list;
+        }
+
+        /// <summary>
+        /// [flex] A flexible body's pieces in its own frame now (the frame its first piece carries, as <see cref="PoseOf"/>):
+        /// each piece's centre, turn and length along the beam, for drawing it bent; null for any other object.
+        /// </summary>
+        public List<(Vec3 Position, Quat Orientation, double Length)>? FlexPiecesLocal(string objectId)
+        {
+            if (!_items.TryGetValue(objectId, out var it) || it.Flex == null || it.FlexLengths == null || PoseOf(objectId) is not { } pose) return null;
+            var back = pose.Orientation.Conjugate;
+            var list = new List<(Vec3, Quat, double)>(it.Flex.Count);
+            for (int i = 0; i < it.Flex.Count; i++)
+            {
+                var b = it.Flex[i];
+                list.Add((back.Rotate(b.Position - pose.Position), back * b.Orientation, it.FlexLengths[i]));
+            }
+
+            return list;
+        }
+
+        /// <summary>[flex] The axis (0 x, 1 y, 2 z of the object) a flexible body bends along, or −1.</summary>
+        public int FlexAxisOf(string objectId) => _items.TryGetValue(objectId, out var it) && it.Flex != null ? it.FlexAxis : -1;
+
+        /// <summary>[flex] Where a flexible body's tip (+axis end) is now (world), or null.</summary>
+        public Vec3? FlexTip(string objectId)
+        {
+            if (!_items.TryGetValue(objectId, out var it) || it.Flex == null || it.FlexLengths == null) return null;
+            var tip = it.Flex[^1];
+            return tip.Position + tip.Orientation.Rotate(Along(it.FlexAxis, it.FlexLengths[^1] / 2));
+        }
+
+        /// <summary>[flex] For a joint on a flexible body: the piece nearest the anchor (world), else the object's own body.</summary>
+        private SceneBody PieceNear(Item it, Vec3 anchor)
+        {
+            if (it.Flex == null) return it.Body;
+            SceneBody best = it.Body;
+            double bestD = double.PositiveInfinity;
+            foreach (var b in it.Flex)
+            {
+                double d = (b.Position - anchor).Length;
+                if (d < bestD)
+                {
+                    bestD = d;
+                    best = b;
+                }
+            }
+
+            return best;
+        }
+    }
+}

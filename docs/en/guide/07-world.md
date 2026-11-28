@@ -163,6 +163,12 @@ The inspector shows a **Tag** and a **Layer** under the object's name. A tag is 
 
 Give a body **Add component → Trigger zone** and the part becomes a zone nothing bumps into and things pass through (the floor and other parts do not touch it). The moment a part's bounding sphere reaches the zone's box an **entered** event is logged, and **left** when it no longer does; while running, its card lists the parts inside. A zone fixed on a part rides with it: a gripper's reach, the sensing area at a conveyor's end. Switched off with its card's box, it is a solid part again.
 
+### Flexible body
+
+Giving a box- or plate-shaped body **Add component → Flexible body** makes it bend and twist along its longest side as a beam does: a steel ruler, a board, a carbon rod, a thin arm. Its bending stiffness comes from its material's E and its section's second moment of area (width × thickness³ / 12, each way apart), its torsion from G·J; its mass is the part's own. The card sets **Pieces** (10 by default) and **Damping ratio** (0.02 by default) and gives the first bending frequency when the part is held at one end. A **Static** body is clamped at its −axis end and free elsewhere; a joint holds the piece where it is attached (a weight hung at the tip pulls the tip). While running the beam is drawn bent as it is; the events give the number of pieces and the substep the physics chose. More pieces make the substep smaller to resolve the short pieces' own vibration, and the run slower.
+
+How true it is: a 300 × 25 × 1 mm steel ruler held at one end sags 4.66 mm under its own weight (beam theory 4.68) and its first bending frequency is 9.08 Hz (theory 9.06); with 20 g at its tip it sags 8.76 mm (theory 8.81). `FlexBodyTests`.
+
 ### Constant force
 
 Add it to a part that can move with **Add component → Constant force**: **Force (N) X · Y · Z** acts on the part's centre of mass on every physics step (F = m·a), **Torque (N·m) X · Y · Z** turns it. The boxes under them give the value along the part's own axes instead of the world's, so a rocket's thrust or a propeller's pull turns with the part. Z is up. Gravity, drag, contacts and joints keep working in the same physics; a fixed part cannot take one. The card's box switches it off, and its ⋮ menu copies it to paste on another part.

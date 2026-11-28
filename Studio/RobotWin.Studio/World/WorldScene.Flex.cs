@@ -1,0 +1,77 @@
+using System.Collections.Generic;
+using System.Windows.Media;
+using System.Windows.Media.Media3D;
+using RobotTwin.CoreSim.Mechanics;
+using RobotTwin.CoreSim.Sandbox;
+
+namespace RobotWin.Studio.World
+{
+    /// <summary>
+    /// [flex] A flexible body bends on screen as it bends in the physics: its pieces are in its model from the start, and
+    /// while the world runs they are drawn where the physics has them in the body's frame (CoreSim
+    /// Sandbox/WorldPhysics.Flex.cs) in place of the one straight box; stopped, it is the straight part again. Only
+    /// transforms change from frame to frame, as with a servo's horn, so every renderer follows.
+    /// </summary>
+    public sealed partial class WorldScene
+    {
+        private static readonly Matrix3D Hidden = new Matrix3D(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1);
+
+        /// <summary>The model's group for a flexible body: the straight body in a holder, then its pieces (hidden until it runs).</summary>
+        private void AddFlexParts(Item it, Model3DGroup group)
+        {
+            var o = it.Object;
+            if (!WorldPhysics.IsFlexible(o)) return;
+            var (axis, centres, lengths) = WorldPhysics.FlexLayout(new Vec3(o.SizeX, o.SizeY, o.SizeZ), WorldPhysics.FlexSegments(o));
+            var (front, back) = MaterialOf(it.Model.Body);
+            group.Children.Remove(it.Model.Body);
+            it.FlexHolder = new Model3DGroup { Transform = new MatrixTransform3D() };
+            it.FlexHolder.Children.Add(it.Model.Body);
+            group.Children.Insert(0, it.FlexHolder);
+            it.FlexParts = new List<MatrixTransform3D>();
+            for (int i = 0; i < centres.Length; i++)
+            {
+                double sx = axis == 0 ? lengths[i] : o.SizeX, sy = axis == 1 ? lengths[i] : o.SizeY, sz = axis == 2 ? lengths[i] : o.SizeZ;
+                var transform = new MatrixTransform3D(Hidden);
+                group.Children.Add(new GeometryModel3D(Assembly3D.Mesh.Box(0, 0, 0, sx, sy, sz), front) { BackMaterial = back, Transform = transform });
+                it.FlexParts.Add(transform);
+            }
+        }
+
+        private void UpdateFlex(WorldPhysics? physics)
+        {
+            foreach (var it in _items.Values)
+            {
+                if (it.FlexParts == null || it.FlexHolder == null) continue;
+                var pieces = physics?.FlexPiecesLocal(it.Object.Id);
+                if (pieces == null || pieces.Count != it.FlexParts.Count)
+                {
+                    ((MatrixTransform3D)it.FlexHolder.Transform).Matrix = Matrix3D.Identity;
+                    foreach (var part in it.FlexParts) part.Matrix = Hidden;
+                    continue;
+                }
+
+                ((MatrixTransform3D)it.FlexHolder.Transform).Matrix = Hidden;
+                for (int i = 0; i < pieces.Count; i++)
+                {
+                    var (position, orientation, _) = pieces[i];
+                    var m = Matrix3D.Identity;
+                    m.Rotate(new Quaternion(orientation.X, orientation.Y, orientation.Z, orientation.W));
+                    m.Translate(new Vector3D(position.X, position.Y, position.Z));
+                    it.FlexParts[i].Matrix = m;
+                }
+            }
+        }
+
+        /// <summary>The first surface material in a model (the part's own colour and finish), for its pieces.</summary>
+        private static (Material Front, Material? Back) MaterialOf(Model3D model)
+        {
+            if (model is GeometryModel3D g && g.Material != null && g.Material is not EmissiveMaterial) return (g.Material, g.BackMaterial);
+            if (model is Model3DGroup group)
+                foreach (var child in group.Children)
+                    if (MaterialOf(child) is var found && found.Front is not EmissiveMaterial && !ReferenceEquals(found.Front, Fallback)) return found;
+            return (Fallback, null);
+        }
+
+        private static readonly Material Fallback = new DiffuseMaterial(Brushes.Gray);
+    }
+}

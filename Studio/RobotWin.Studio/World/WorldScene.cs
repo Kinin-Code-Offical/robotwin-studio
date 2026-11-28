@@ -36,6 +36,10 @@ namespace RobotWin.Studio.World
             public Matrix3D Current;
             public RotateTransform3D? PortRotation;
             public double PortAngle;
+
+            // [flex] a flexible body drawn as its pieces while it runs (World/WorldScene.Flex.cs)
+            public Model3DGroup? FlexHolder;
+            public List<MatrixTransform3D>? FlexParts;
         }
 
         private readonly Viewport3D _view = new Viewport3D { ClipToBounds = true };
@@ -265,7 +269,9 @@ namespace RobotWin.Studio.World
                 var placed = PoseMatrix(o.Pose);
                 visual.Transform = new MatrixTransform3D(placed);
                 if (!EditorHidden(o)) _view.Children.Add(visual); // [terrain] hidden in the editor
-                _items[o.Id] = new Item { Object = o, Model = model, Visual = visual, Placed = placed, Current = placed, PortRotation = rot };
+                var item = new Item { Object = o, Model = model, Visual = visual, Placed = placed, Current = placed, PortRotation = rot };
+                AddFlexParts(item, group);   // [flex]
+                _items[o.Id] = item;
             }
 
             double placing = Lap() - models;
@@ -997,6 +1003,7 @@ namespace RobotWin.Studio.World
             {
                 foreach (var it in _items.Values) Resolve(it, done, 0);
             }
+            UpdateFlex(physics);   // [flex] flexible bodies bend (World/WorldScene.Flex.cs)
             UpdateCell();   // [arm] arm links, tools on flanges, belts, feeder cartons (World/WorldScene.Cell.cs)
             foreach (var it in _items.Values) ((MatrixTransform3D)it.Visual.Transform).Matrix = ExplodedMatrix(it.Object.Id, it.Current);   // [shell] World/WorldScene.Shells.cs
             UpdateBelts();   // [drive] GT2 belts round their pulleys (World/WorldScene.Belts.cs)

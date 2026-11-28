@@ -146,6 +146,12 @@ namespace RobotWin.Studio.World
                         AddLog(new SimLogEntry(0, "fizik", $"{world.Find(oa)?.Name ?? oa} ile {world.Find(ob)?.Name ?? ob} iç içe başlıyor ({depth * 1000:F1} mm); konumlarını ayırın.", AnalogEventKind.Warning));
                     }
 
+                    // [flex] each flexible body and the substep its pieces need (a finer beam costs more steps)
+                    foreach (var fo in world.Objects)
+                        if (Physics.FlexPieces(fo.Id) is { } pieces)
+                            AddLog(new SimLogEntry(0, fo.Name, string.Format(System.Globalization.CultureInfo.CurrentCulture,
+                                Shell.Lang.T("Esnek gövde: {0} parça; fizik alt adımı {1:0.###} ms"), pieces.Count, Physics.Scene.MaxSubstep * 1000), AnalogEventKind.StateChange));
+
                     // [audit] Joined parts do not collide with each other, so one sunk into the other would go unnoticed.
                     foreach (var issue in Physics.JoinedOverlaps())
                         AddLog(new SimLogEntry(0, "fizik", issue.Message + "; gerçekte böyle monte edilemez, konumunu düzeltin.", AnalogEventKind.Warning));

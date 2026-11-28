@@ -304,6 +304,13 @@ namespace RobotTwin.CoreSim.Mechanics
         /// </summary>
         public bool Weld { get; set; }
 
+        /// <summary>
+        /// [flex] The anchors are held together without the soft step's give (full mass, no impulse feedback): the material
+        /// of a flexible body between its pieces, whose shear stiffness is millions of N/m. Soft, a chain of light pieces
+        /// opened by micrometres at every joint under its shear, and a 20-piece steel ruler sagged 2.4 times what it should.
+        /// </summary>
+        public bool HardPoint { get; set; }
+
         /// <summary>Lower/upper limit of the angle (rad) or position (m); null = free.</summary>
         public double? Lower { get; set; }
 
@@ -2370,7 +2377,8 @@ namespace RobotTwin.CoreSim.Mechanics
                 }
 
                 Vec3 imp;
-                if (useBias) imp = -(pr.Mass * (cdot + pr.Err * biasRate)) * massScale - j.PointImpulse * impulseScale;
+                if (useBias && j.HardPoint) imp = -(pr.Mass * (cdot + pr.Err * biasRate));   // [flex]
+                else if (useBias) imp = -(pr.Mass * (cdot + pr.Err * biasRate)) * massScale - j.PointImpulse * impulseScale;
                 else imp = -(pr.Mass * cdot);
                 j.PointImpulse += imp;
                 ApplyJointImpulse(pr.P, pr.C, pr.RP, pr.RC, imp);

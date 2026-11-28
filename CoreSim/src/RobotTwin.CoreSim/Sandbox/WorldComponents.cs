@@ -17,7 +17,7 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>The keys of the components that can be switched off.</summary>
         public static readonly string[] Switchable =
         {
-            "shell", "vessel", "parachute", MachineFaults.Key, WorldPhysics.ConstantForceKey, WorldPhysics.TriggerKey,
+            "shell", "vessel", "parachute", MachineFaults.Key, WorldPhysics.ConstantForceKey, WorldPhysics.TriggerKey, WorldPhysics.FlexKey,
             WorldConstraints.AimKey, WorldConstraints.PositionKey, WorldConstraints.RotationKey, WorldConstraints.ParentKey   // [constraints]
         };
 
@@ -51,6 +51,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 "grain", "grain.core", "grain.diameter", "grain.length", "grain.segments", "ignite.at", "igniter", "igniter.charge", "igniter.time"
             },
             "parachute" => new[] { "parachute", "parachute.deploy", "parachute.cd" },
+            WorldPhysics.FlexKey => new[] { WorldPhysics.FlexKey, WorldPhysics.FlexSegmentsKey, WorldPhysics.FlexDampingKey },   // [flex]
             MachineFaults.Key => new[] { MachineFaults.Key, MachineFaults.AtKey, MachineFaults.ValueKey },
             WorldPhysics.ConstantForceKey => new[] { WorldPhysics.ConstantForceKey, WorldPhysics.ConstantForceLocalKey, WorldPhysics.ConstantTorqueKey, WorldPhysics.ConstantTorqueLocalKey },
             WorldConstraints.AimKey or WorldConstraints.PositionKey or WorldConstraints.RotationKey or WorldConstraints.ParentKey => WorldConstraints.KeysOf(key),
