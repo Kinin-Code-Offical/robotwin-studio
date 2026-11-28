@@ -27,6 +27,9 @@ namespace RobotTwin.CoreSim.Design
         public const string IrReceiverId = "ir-receiver";
         public const string Drv8833Id = "drv8833";
 
+        /// <summary>[spp] An HC-05 style Bluetooth serial module (Sandbox/Radio/BtSerialModule.cs).</summary>
+        public const string Hc05Id = "hc-05";
+
         public static void Register(PartLibrary lib)
         {
             if (lib == null) throw new ArgumentNullException(nameof(lib));
@@ -83,6 +86,44 @@ namespace RobotTwin.CoreSim.Design
                 new ParameterDefinition("address", "NEC adresi", "0x00", ""),
                 new ParameterDefinition("range", "Menzil", "8", "m"));
             Preset(lib, "ir-remote-nec", "IR Kumanda (NEC, 21 tuş)", remote.Id, "38 kHz NEC kodları, görüş hattı");
+
+            // ---------------------------------------------------------------- [spp] HC-05 Bluetooth serial module
+            var hc05 = new PartDefinition
+            {
+                Id = Hc05Id,
+                Name = "HC-05 Bluetooth Seri Modül",
+                Category = Category,
+                RefPrefix = "BT",
+                Symbol = SymbolKind.Module,
+                Footprint = string.Empty,
+                ValueKey = "name",
+                Description = "Bluetooth Classic seri port modülü (SPP köle): VCC 3,6–6 V (kart üstü 3,3 V regülatör), mantık 3,3 V. RXD'ye gelen baytlar " +
+                              "bağlı ana cihaza (ESP32 BluetoothSerial, telefon) gider, ondan gelenler TXD'den çıkar; STATE bağlıyken HIGH. Adıyla görünür, " +
+                              "varsayılan 9600 baud 8N1. EN/KEY ile AT komut kipi modellenmez.",
+                Build = c =>
+                {
+                    int vcc = c.Pin("VCC"), gnd = c.Pin("GND"), v33 = c.Internal("V33");
+                    // the board's 3.3 V regulator (the module's logic), and its draw from VCC (about 35 mA linked, as measured)
+                    c.Add(new VoltageSource(c.Sub("LDO"), v33, gnd, new RobotTwin.CoreSim.Analog.DcWaveform(3.3)) { SeriesResistance = 1.0 });
+                    c.Add(new Resistor(c.Sub("ISUPPLY"), vcc, gnd, 5.0 / Math.Max(1e-4, c.Num("isupply", 0.035))));
+                    c.Add(new DigitalPin(c.Sub("VSENSE"), vcc, vcc, gnd) { Mode = PinMode.Input });
+                    c.Add(new DigitalPin(c.Sub("RXD"), c.Pin("RXD"), v33, gnd) { Mode = PinMode.Input, AbsoluteMaxCurrent = 0.1 });
+                    c.Add(new Resistor(c.Sub("RRXD"), c.Pin("RXD"), v33, 47e3));   // the line idles high
+                    c.Add(new DigitalPin(c.Sub("TXD"), c.Pin("TXD"), v33, gnd) { Mode = PinMode.Input, DriveResistance = 100 });
+                    c.Add(new DigitalPin(c.Sub("STATE"), c.Pin("STATE"), v33, gnd) { Mode = PinMode.Input, DriveResistance = 300 });
+                    c.Add(new DigitalPin(c.Sub("EN"), c.Pin("EN"), v33, gnd) { Mode = PinMode.Input });
+                }
+            };
+            hc05.Parameters.Add(new ParameterDefinition("name", "Bluetooth adı", "HC-05", ""));
+            hc05.Parameters.Add(new ParameterDefinition("baud", "Baud hızı", "9600", "", new[] { "4800", "9600", "19200", "38400", "57600", "115200" }));
+            hc05.Parameters.Add(new ParameterDefinition("isupply", "Besleme akımı", "0.035", "A"));
+            string[] hcPins = { "STATE", "RXD", "TXD", "GND", "VCC", "EN" };
+            for (int k = 0; k < hcPins.Length; k++) hc05.Pins.Add(new PinDefinition(hcPins[k], (k + 1).ToString(System.Globalization.CultureInfo.InvariantCulture), -4, -5 + 2 * k));
+            hc05.HalfWidth = 4;
+            hc05.HalfHeight = 6;
+            lib.Add(hc05);
+            Preset(lib, "hc-05", "HC-05 Bluetooth Seri Modül", hc05.Id, "SPP köle, 9600 baud, ad HC-05");
+            Preset(lib, "hc-06", "HC-06 Bluetooth Seri Modül", hc05.Id, "SPP köle, 9600 baud, ad HC-06", "name=HC-06");
 
             var tsop = new PartDefinition
             {

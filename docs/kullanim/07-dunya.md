@@ -764,7 +764,11 @@ ESP32 taslakları kamerayı gerçek `esp_camera` arayüzüyle kullanır: `esp_ca
 
 ![ESP32 ve PS5 kumandalı araba](../images/world-ps5-car.png)
 
-**Parçalar → Kablosuz ve USB** kategorisinde: DualSense (PS5), DualShock 4 ve Xbox kumandaları, **Bilgisayar + USB kablosu**, **Wi-Fi Modem (2.4 GHz)**, **İnternet Sunucusu**, **BLE Beacon Etiketi**, **IR Kumanda (NEC, 21 tuş)**, **TSOP38238 IR Alıcı**.
+**Parçalar → Kablosuz ve USB** kategorisinde: DualSense (PS5), DualShock 4 ve Xbox kumandaları, **Bilgisayar + USB kablosu**, **Wi-Fi Modem (2.4 GHz)**, **İnternet Sunucusu**, **BLE Beacon Etiketi**, **IR Kumanda (NEC, 21 tuş)**, **TSOP38238 IR Alıcı**, **HC-05 / HC-06 Bluetooth Seri Modül**.
+
+### HC-05 Bluetooth seri modülü
+
+Modülün VCC'si 3,6–6 V ister (üstündeki regülatör mantığı 3,3 V yapar), GND ortaktır. Kartın TX'i modülün **RXD**'sine, modülün **TXD**'si kartın RX'ine bağlanır (Uno'da D1 → RXD, D0 ← TXD ya da SoftwareSerial pinleri; ESP32'de Serial2). Modül, **Bluetooth adı** ile (varsayılan HC-05) görünür bir köledir: bir ESP32'nin `BluetoothSerial`'ı onu adıyla bulur. Bağlıyken RXD'ye gelen her çerçeve havadan ana cihaza gider, ondan gelenler TXD'den bit bit (**Baud hızı**, varsayılan 9600, 8N1) çıkar; **STATE** bağlıyken HIGH'tır. VCC 3,6 V'un altına inerse modül kapanır, bağlantı kopar. AT komut kipi (EN/KEY) modellenmez. Doğruluğu: TXD'si RXD'sine kablolu bir modüle ESP32'den gönderilen 8 karakter 24 ms'de geri döner (9600 baud'da çerçeveler ve her yönde bir bağlantı olayı; `Hc05Tests`).
 
 ### İnternet sunucusu
 

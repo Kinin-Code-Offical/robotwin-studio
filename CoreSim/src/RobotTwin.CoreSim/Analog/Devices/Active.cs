@@ -1106,6 +1106,9 @@ namespace RobotTwin.CoreSim.Analog.Devices
             }
         }
 
+        /// <summary>[spp] The circuit time of the last accepted step: what the pin's level and edges are known up to (NaN before any).</summary>
+        public double Time { get; private set; } = double.NaN;
+
         public override void Accept(AcceptContext ctx)
         {
             double v = ctx.V(Pin, Ground);
@@ -1113,6 +1116,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             double before = Voltage;
             bool was = _level;
             Voltage = v;
+            Time = ctx.Time;
             Current = EffectiveMode switch
             {
                 PinMode.OutputHigh => (ctx.V(Supply) - ctx.V(Pin)) / DriveResistance,

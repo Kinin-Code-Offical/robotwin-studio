@@ -765,7 +765,11 @@ With **Compare attitude fusion** switched on, the readings of the world's first 
 
 ![ESP32 and the PS5-controlled car](../../images/en/world-ps5-car.png)
 
-In **Parts → Wireless and USB**: DualSense (PS5), DualShock 4 and Xbox controllers, **Computer + USB cable**, **Wi-Fi Modem (2.4 GHz)**, **Internet Server**, **BLE Beacon Tag**, **IR Remote (NEC, 21 buttons)**, **TSOP38238 IR Receiver**.
+In **Parts → Wireless and USB**: DualSense (PS5), DualShock 4 and Xbox controllers, **Computer + USB cable**, **Wi-Fi Modem (2.4 GHz)**, **Internet Server**, **BLE Beacon Tag**, **IR Remote (NEC, 21 buttons)**, **TSOP38238 IR Receiver**, **HC-05 / HC-06 Bluetooth Serial Module**.
+
+### HC-05 Bluetooth serial module
+
+The module's VCC wants 3.6–6 V (its regulator makes the logic 3.3 V), GND is shared. The board's TX goes to the module's **RXD**, the module's **TXD** to the board's RX (on the Uno D1 → RXD, D0 ← TXD or SoftwareSerial pins; on the ESP32 Serial2). The module is a discoverable slave under its **Bluetooth name** (HC-05 by default): an ESP32's `BluetoothSerial` finds it by name. While connected every frame arriving on RXD goes over the air to the master, and what the master sends comes out on TXD bit by bit (**Baud rate**, 9600 by default, 8N1); **STATE** is HIGH while connected. With VCC below 3.6 V the module is off and the link drops. The AT command mode (EN/KEY) is not modelled. How true it is: 8 characters an ESP32 sends to a module whose TXD is wired to its RXD come back in 24 ms (the frames at 9600 baud and a connection event each way; `Hc05Tests`).
 
 
 ### Internet server

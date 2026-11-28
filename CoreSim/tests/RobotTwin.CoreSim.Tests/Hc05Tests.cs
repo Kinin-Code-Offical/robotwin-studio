@@ -1,0 +1,93 @@
+using System;
+using System.IO;
+using System.Linq;
+using RobotTwin.CoreSim.Analog.Devices;
+using RobotTwin.CoreSim.Automation;
+using RobotTwin.CoreSim.Design;
+using RobotTwin.CoreSim.Firmware.Esp32;
+using RobotTwin.CoreSim.Formats;
+using RobotTwin.CoreSim.Sandbox;
+using Xunit;
+using Xunit.Abstractions;
+
+namespace RobotTwin.CoreSim.Tests
+{
+    /// <summary>
+    /// [spp] An HC-05 module in a world, its TXD wired back to its RXD and a battery on VCC: an ESP32's BluetoothSerial finds
+    /// it by name, and what it sends comes back: over the air, out on TXD bit by bit, across the wire, decoded on RXD and
+    /// over the air again. STATE is high while the link is up; with the battery off the module is gone.
+    /// </summary>
+    public class Hc05Tests
+    {
+        private readonly ITestOutputHelper _out;
+
+        public Hc05Tests(ITestOutputHelper output) => _out = output;
+
+        private const string Master = @"
+#include <BluetoothSerial.h>
+BluetoothSerial SerialBT;
+void setup() {
+  Serial.begin(115200);
+  SerialBT.begin(""kumanda"", true);
+  bool ok = SerialBT.connect(""HC-05"");
+  Serial.printf(""baglandi %d\n"", ok);
+  if (!ok) return;
+  delay(100);
+  unsigned long t0 = millis();
+  SerialBT.print(""merhaba\n"");
+  String back;
+  while (millis() - t0 < 2000) {
+    if (SerialBT.available()) { back = SerialBT.readStringUntil('\n'); break; }
+    delay(1);
+  }
+  Serial.printf(""SONUC %s %lu ms\n"", back.c_str(), millis() - t0);
+}
+void loop() { delay(10); }
+";
+
+        [Esp32Fact]
+        public void AnEsp32ReachesAnHc05AndItsLoopedBackUartAnswers()
+        {
+            var lib = PartLibrary.Default;
+            var w = new WorldDocument();
+            var esp = w.AddComponent(lib, Esp32Parts.DevKitCId, new WorldPose());
+            esp.Firmware = new FirmwareSource { FileName = "kumanda.ino", Source = Master };
+            var hc = w.AddComponent(lib, "hc-05", new WorldPose { X = 1.0 });
+            var bat = w.AddComponent(lib, "bat-4aa", new WorldPose { X = 1.0, Y = 0.1 });
+            void Wire(WorldObject a, string pa, WorldObject b, string pb) =>
+                w.Cables.Add(new WorldCable { Id = w.NextId("C"), A = new CableEnd { ObjectId = a.Id, Pin = pa }, B = new CableEnd { ObjectId = b.Id, Pin = pb } });
+            Wire(bat, "+", hc, "VCC");
+            Wire(bat, "-", hc, "GND");
+            Wire(hc, "TXD", hc, "RXD");   // loopback: whatever comes over the air goes back
+
+            string dir = Path.Combine(Path.GetTempPath(), "robotwin-hc05-" + Guid.NewGuid().ToString("N").Substring(0, 8));
+            var options = new RunnerOptions
+            {
+                Esp32Builder = src =>
+                {
+                    var build = new Esp32SketchCompiler().Compile(src, dir);
+                    Assert.True(build.Success, string.Join("\n", build.Diagnostics) + "\n" + build.Log);
+                    return build.DllPath;
+                }
+            };
+            using var runner = new WorldRunner(w, options);
+            var state = runner.Compiled!.Circuit.Devices.OfType<DigitalPin>().First(d => d.Id.EndsWith(".STATE", StringComparison.Ordinal));
+            bool stateSeenHigh = false;
+            for (int i = 0; i < 40; i++)
+            {
+                runner.Step(0.1);
+                if (state.Mode == PinMode.OutputHigh) stateSeenHigh = true;
+            }
+
+            foreach (var e in runner.DrainEvents()) _out.WriteLine($"[{e.Time:0.000}] {e.Source}: {e.Message}");
+            string text = string.Concat(runner.ReadSerial(null, false).Values);
+            _out.WriteLine(text);
+            Assert.Contains("baglandi 1", text);
+            var m = System.Text.RegularExpressions.Regex.Match(text, @"SONUC merhaba (\d+) ms");
+            Assert.True(m.Success, text);
+            // 8 characters each way at 9600 baud (1.04 ms each) plus a connection event each way
+            Assert.InRange(int.Parse(m.Groups[1].Value), 15, 60);
+            Assert.True(stateSeenHigh, "STATE goes high while connected");
+        }
+    }
+}

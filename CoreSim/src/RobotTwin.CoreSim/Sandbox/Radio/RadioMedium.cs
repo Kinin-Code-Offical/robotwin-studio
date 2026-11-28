@@ -160,6 +160,7 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
             {
                 Time = now;
                 Ir.Advance(now, dt);
+                foreach (var module in SerialModules) module.Step(this, now);   // [spp] every step: their UART frames are bit-timed
                 if (now - _lastUpdate < 0.005) return;
                 _lastUpdate = now;
                 UpdatePads(now);

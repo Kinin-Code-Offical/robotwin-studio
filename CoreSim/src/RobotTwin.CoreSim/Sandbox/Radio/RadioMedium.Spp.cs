@@ -38,6 +38,9 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
     {
         private readonly Dictionary<int, SppConnection> _spp = new Dictionary<int, SppConnection>();
 
+        /// <summary>[spp] Bluetooth serial modules on circuit pins (HC-05), served every step.</summary>
+        public List<BtSerialModule> SerialModules { get; } = new List<BtSerialModule>();
+
         /// <summary>The time an inquiry takes to find a discoverable device (its first full train) and a page to reach a known one (s).</summary>
         public const double SppInquiry = 1.28, SppPage = 0.16, SppGiveUp = 10.24;
 

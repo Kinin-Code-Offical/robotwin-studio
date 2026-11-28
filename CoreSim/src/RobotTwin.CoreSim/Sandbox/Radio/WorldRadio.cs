@@ -182,7 +182,23 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
             {
                 foreach (var (fullRef, def, parameters) in PartsOf(world, o, circuit, library))
                 {
-                    if (def.Id == WirelessParts.IrReceiverId)
+                    if (def.Id == WirelessParts.Hc05Id)   // [spp] a Bluetooth serial module on its UART pins
+                    {
+                        var rx = circuit.Compiled.Device<DigitalPin>(fullRef + ".RXD");
+                        var tx = circuit.Compiled.Device<DigitalPin>(fullRef + ".TXD");
+                        var sense = circuit.Compiled.Device<DigitalPin>(fullRef + ".VSENSE");
+                        string name = Text(parameters, "name", "HC-05");
+                        var node = m.Add(new Esp32RadioNode(fullRef, o.Name + " " + name, MacFor(o.Id + "/" + fullRef, new byte[] { 0x98, 0xD3, 0x31 })));
+                        node.Position = pos(o, 0.004);
+                        node.TxPowerDbm = 4.0;   // a class 2 radio
+                        var line = new Industrial.UartLine(rx, tx, Num(parameters, "baud", 9600), new Industrial.SerialFormat(8, 0, 1));
+                        m.SerialModules.Add(new BtSerialModule(node, line, name)
+                        {
+                            State = circuit.Compiled.Device<DigitalPin>(fullRef + ".STATE"),
+                            Supply = sense != null ? () => sense.Voltage : null
+                        });
+                    }
+                    else if (def.Id == WirelessParts.IrReceiverId)
                     {
                         var output = circuit.Compiled.Device<DigitalPin>(fullRef + ".OUT");
                         var vs = circuit.Compiled.PinNode(fullRef, "VS");
