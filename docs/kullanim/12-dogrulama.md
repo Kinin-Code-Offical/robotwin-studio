@@ -80,6 +80,9 @@ Yığında bloklar ikide bir 2 mm kaydırılmıştır, hiçbir arayüz simetrik 
 | Delikli plaka gerilme yığılması Kt (Peterson, sonlu genişlik) | 3,133 | 2,946 | −0,187 | −6,0 % | ±8 % |
 | Serbest ivmelenen çubuk (atalet dengesi), orta gerilme | 250,00 kPa | 250,00 kPa | 0 kPa | ≈0 % | ±10 % |
 | Parça düzenleyicinin statik analizi: konsol uç sehimi (yüz seçimiyle sabitleme ve kuvvet, 2,5 mm eleman; analizin referans çözümü) | 0,2015 mm | 0,1995 mm | −0,0020 mm | −1,0 % | ±5 % |
+| Doğal frekans: 200 × 10 × 10 mm çelik konsol, 1. eğilme (Euler–Bernoulli, βL = 1,8751) | 203,8 Hz | 204,1 Hz | +0,3 Hz | +0,15 % | ±2 % |
+| Aynı konsol, 2. eğilme (βL = 4,6941) | 1277,5 Hz | 1264,8 Hz | −12,7 Hz | −1,0 % (kayma ve dönme ataleti) | −4 / +2 % |
+| Aynı çubuk serbest-serbest, 1. eğilme (βL = 4,7300; altı rijit kip ayrıldı) | 1297,1 Hz | 1285,8 Hz | −11,3 Hz | −0,9 % | −3 / +2 % |
 | Yorulma: rainflow sayımı, ASTM E1049-85 örnek geçmişi (−2, 1, −3, 5, −1, 3, −4, 4, −2) | aralık 3/4/6/8/9: 0,5/1,5/0,5/1/0,5 döngü | aynı | 0 | 0 | tam eşleşme |
 | Aynı çalışmada düzgün basınçlı konsol (10 kPa, alüminyum) | 21,74 µm | 21,84 µm | +0,10 µm | +0,5 % | −10 / +20 % |
 

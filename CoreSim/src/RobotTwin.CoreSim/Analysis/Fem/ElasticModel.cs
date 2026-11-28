@@ -81,7 +81,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
     /// isotropic Hooke material, small strains). Stiffness is assembled once; any number of load
     /// cases are solved with block-Jacobi preconditioned conjugate gradients (warm started).
     /// </summary>
-    public sealed class ElasticModel
+    public sealed partial class ElasticModel
     {
         private static readonly double[][] Gauss4;
         private static readonly double[] Gauss4W;

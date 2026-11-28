@@ -51,6 +51,7 @@ namespace RobotWin.Studio.Analysis
         private readonly CheckBox _thermal = new CheckBox { Content = "Isınma (kartlar, motorlar)", IsChecked = true };
         private readonly CheckBox _stepCheck = new CheckBox { Content = "Zaman adımı denetimi", IsChecked = false, ToolTip = "Koşunun ilk 2 saniyesi fiziğin yarım adımıyla yeniden çalıştırılır; parçaların yolu ve kaydedilen her büyüklük ne kadar değişiyor, yazılır (adımın sonuca katkısı ölçülür, varsayılmaz)." };
         private readonly CheckBox _meshCheck = new CheckBox { Content = "Ağ yakınsaması denetimi", IsChecked = false, ToolTip = "Her parçanın en kötü anı 1,4 kat daha ince ağla yeniden çözülür ve gerilmenin ne kadar değiştiği yazılır (%10'dan fazlası: sonuç ağa duyarlı)." };
+        private readonly CheckBox _modal = new CheckBox { Content = "Doğal frekanslar (modal analiz)", IsChecked = false, ToolTip = "Gerilmesi çözülen her parçanın en düşük altı doğal frekansı bulunur ve notlarına yazılır: parçayı bunlara yakın sallayan bir motor ya da pervane rezonans yapar." };   // [modal]
         private readonly CheckBox _bands = new CheckBox { Content = "Belirsizlik bandı (4 tolerans koşusu)", IsChecked = false, ToolTip = "Parça değerleri tolerans bantlarından (klonlar ±%35–40) çekilerek 4 kez daha çalıştırılır; grafiklerde gerçek parçaların düşebileceği aralık gölge olarak görünür. Render süresi ~5 katına çıkar." };
         private readonly Button _render = new Button { Content = "Render al", Padding = new Thickness(14, 6, 14, 6) };
         private readonly ProgressBar _progress = new ProgressBar { Height = 6, Maximum = 1, Margin = new Thickness(0, 10, 0, 4) };
@@ -170,7 +171,7 @@ namespace RobotWin.Studio.Analysis
             root.Children.Add(center);
             Content = root;
 
-            foreach (var cb in new[] { _aero, _tunnel, _thermal, _bands, _meshCheck, _stepCheck, _forces, _air, _follow }) cb.Foreground = Res("B.Text");
+            foreach (var cb in new[] { _aero, _tunnel, _thermal, _bands, _meshCheck, _modal, _stepCheck, _forces, _air, _follow }) cb.Foreground = Res("B.Text");
             _timer.Tick += (_, _) => Tick();
             Closed += (_, _) =>
             {
@@ -250,6 +251,7 @@ namespace RobotWin.Studio.Analysis
             left.Children.Add(tunnel);
             left.Children.Add(new Border { Child = _thermal, Margin = new Thickness(0, 8, 0, 0) });
             left.Children.Add(new Border { Child = _meshCheck, Margin = new Thickness(0, 8, 0, 0) });
+            left.Children.Add(new Border { Child = _modal, Margin = new Thickness(0, 4, 0, 0) });   // [modal]
             left.Children.Add(new Border { Child = _stepCheck, Margin = new Thickness(0, 8, 0, 0) });
             left.Children.Add(new Border { Child = _bands, Margin = new Thickness(0, 8, 0, 0) });
             _render.Style = (Style)Application.Current.FindResource("Btn.Primary");
@@ -307,6 +309,7 @@ namespace RobotWin.Studio.Analysis
                 ThermalFrames = Math.Max(10, (int)(duration * 10)),
                 UncertaintyRuns = _bands.IsChecked == true ? 4 : 0,
                 StressMeshCheck = _meshCheck.IsChecked == true,
+                StressModal = _modal.IsChecked == true,
                 TimeStepCheck = _stepCheck.IsChecked == true,
                 Inputs = Inputs
             };
@@ -1381,6 +1384,7 @@ namespace RobotWin.Studio.Analysis
             _aeroElev.Text = s.AeroElevationDeg.ToString("0.#", CultureInfo.InvariantCulture);
             _thermal.IsChecked = s.Thermal;
             _meshCheck.IsChecked = s.StressMeshCheck;
+            _modal.IsChecked = s.StressModal;
             _stepCheck.IsChecked = s.TimeStepCheck;
             _bands.IsChecked = s.UncertaintyRuns > 0;
             foreach (var cb in _parts.Children.OfType<CheckBox>()) cb.IsChecked = s.StressObjects.Contains((string)cb.Tag);

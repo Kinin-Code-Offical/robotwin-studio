@@ -191,6 +191,9 @@ namespace RobotTwin.CoreSim.Analysis
         /// <summary>[fatigue] The S-N fatigue check over the frames, or null when there were too few.</summary>
         public Fem.FatigueResult? Fatigue { get; set; }
 
+        /// <summary>[modal] The part's lowest natural frequencies and mode shapes, or null when not asked for.</summary>
+        public Fem.ModalResult? Modal { get; set; }
+
         /// <summary>Body centre relative to the object origin (object frame): the mesh nodes are in the body frame.</summary>
         public Vec3 BodyOffset { get; set; }
 

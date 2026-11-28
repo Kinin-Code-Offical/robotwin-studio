@@ -187,7 +187,29 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
             }
 
             AddFatigue(mat, result);
+            if (s.StressModal) AddModal(model, relief, result, cancel);
             return result;
+        }
+
+        /// <summary>
+        /// [modal] The part's lowest natural frequencies (Analysis/Fem/ElasticModel.Modal.cs) where it is held for the stress
+        /// (a free part's rigid-body modes left out), in the report's notes: a motor, a propeller or a gear that shakes it near
+        /// one of them makes it resonate.
+        /// </summary>
+        private static void AddModal(ElasticModel model, bool free, StressResult result, CancellationToken cancel)
+        {
+            var modal = model.NaturalFrequencies(6, free ? null : model.Fixed, free, cancel);
+            result.Modal = modal;
+            if (modal.Frequencies.Count == 0)
+            {
+                result.Notes.Add("Doğal frekanslar bulunamadı.");
+                return;
+            }
+
+            string Hz(double f) => f >= 1000 ? (f / 1000).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + " kHz" : f.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " Hz";
+            result.Notes.Add($"Doğal frekanslar ({(free ? "serbest parça, rijit kipler dışında" : "mesnetli")}): {string.Join(", ", modal.Frequencies.Select(Hz))}" +
+                             (modal.Converged ? string.Empty : " (yakınsamadı)"));
+            result.Notes.Add($"En düşük doğal frekans {Hz(modal.Frequencies[0])}: parçayı bu frekansa yakın sallayan bir motor, pervane ya da dişli onu rezonansa sokar.");
         }
 
         /// <summary>[fatigue] The part's S-N fatigue over the run's frames (Analysis/Fem/Fatigue.cs), in the report's notes.</summary>

@@ -3,6 +3,9 @@
  "culture": "en-US",
  "note": "RobotWin Studio English language pack. Keys are the interface's source texts (Turkish), values their English. Patterns: {…} in a key is any text (a number, a name), {0} {1} … in the value take them in order. To make another language, copy this file to xx.json, set \"language\" and \"culture\", and translate the values; what it does not translate falls back to English.",
  "strings": {
+  "Doğal frekanslar (modal analiz)": "Natural frequencies (modal analysis)",
+  "Gerilmesi çözülen her parçanın en düşük altı doğal frekansı bulunur ve notlarına yazılır: parçayı bunlara yakın sallayan bir motor ya da pervane rezonans yapar.": "The lowest six natural frequencies of every part whose stress is solved are found and written in its notes: a motor or a propeller that shakes the part near one of them makes it resonate.",
+  "Doğal frekanslar bulunamadı.": "No natural frequencies were found.",
   "\n\nTüm kullanıcılar için kurulu olduğundan Windows yönetici izni isteyecek.": "\n\nBecause it is installed for all users, Windows will ask for administrator permission.",
   "\n\n| Kısayol | Komut |\n| --- | --- |\n": "\n\n| Shortcut | Command |\n| --- | --- |\n",
   "\n(sinyal = yayınık + parlama + ortam IR)": "\n(signal = diffuse + glare + ambient IR)",
@@ -9769,6 +9772,9 @@
   "Süpürme yolu": "Sweep path"
  },
  "patterns": {
+  "Doğal frekanslar (serbest parça, rijit kipler dışında): {…}": "Natural frequencies (a free part, its rigid-body modes left out): {0}",
+  "Doğal frekanslar (mesnetli): {…}": "Natural frequencies (held): {0}",
+  "En düşük doğal frekans {…}: parçayı bu frekansa yakın sallayan bir motor, pervane ya da dişli onu rezonansa sokar.": "The lowest natural frequency is {0}: a motor, a propeller or a gear that shakes the part near it makes it resonate.",
     "İleri gerilim Vf, If {…} (en çok)": "Forward voltage Vf, If {0} (max.)",
     "Akım kazancı hFE, Ic {…}, Vce {…} V (en az)": "Current gain hFE, Ic {0}, Vce {1} V (min.)",
     "Akım kazancı hFE, Ic {…}, Vce {…} V": "Current gain hFE, Ic {0}, Vce {1} V",

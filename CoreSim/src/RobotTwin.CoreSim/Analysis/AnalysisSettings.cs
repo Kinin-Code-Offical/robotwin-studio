@@ -136,6 +136,9 @@ namespace RobotTwin.CoreSim.Analysis
         /// <summary>Re-solve each part's critical instant on a finer mesh and report how much the stress moved.</summary>
         public bool StressMeshCheck { get; set; }
 
+        /// <summary>[modal] Also find each stressed part's lowest natural frequencies (FEM modal analysis) and list them in its notes.</summary>
+        public bool StressModal { get; set; }
+
         /// <summary>[uncertainty] Repeat the run's start with half the physics step and say how much the result changes.</summary>
         public bool TimeStepCheck { get; set; }
 
@@ -276,6 +279,7 @@ namespace RobotTwin.CoreSim.Analysis
                 ["aero_smagorinsky"] = AeroSmagorinsky,
                 ["uncertainty_runs"] = UncertaintyRuns,
                 ["stress_mesh_check"] = StressMeshCheck,
+                ["stress_modal"] = StressModal,
                 ["time_step_check"] = TimeStepCheck
             };
         }
@@ -324,6 +328,7 @@ namespace RobotTwin.CoreSim.Analysis
                 AeroSmagorinsky = D("aero_smagorinsky", 0.17),
                 UncertaintyRuns = I("uncertainty_runs", 0),
                 StressMeshCheck = B("stress_mesh_check", false),
+                StressModal = B("stress_modal", false),
                 TimeStepCheck = B("time_step_check", false)
             };
             return s;

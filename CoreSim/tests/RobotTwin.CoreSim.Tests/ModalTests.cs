@@ -1,0 +1,104 @@
+using System;
+using System.Linq;
+using RobotTwin.CoreSim.Analysis;
+using RobotTwin.CoreSim.Analysis.Fem;
+using RobotTwin.CoreSim.Analysis.Geometry;
+using RobotTwin.CoreSim.Analysis.Jobs;
+using RobotTwin.CoreSim.Mechanics;
+using Xunit;
+using Xunit.Abstractions;
+
+namespace RobotTwin.CoreSim.Tests
+{
+    /// <summary>[modal] Natural frequencies by FEM (consistent mass, shift-invert subspace iteration) against beam theory.</summary>
+    public class ModalTests
+    {
+        private readonly ITestOutputHelper _out;
+
+        public ModalTests(ITestOutputHelper output) => _out = output;
+
+        private static double Factorial(int k) => k <= 1 ? 1 : k * Factorial(k - 1);
+
+        [Fact]
+        public void TheMassRuleIntegratesEveryPolynomialUpToDegreeFive()
+        {
+            var rule = ElasticModel.MassRule;
+            Assert.Equal(14, rule.Count);
+            Assert.Equal(1.0 / 6, rule.Sum(r => r.W), 12);
+            for (int a = 0; a <= 5; a++)
+            for (int b = 0; a + b <= 5; b++)
+            for (int c = 0; a + b + c <= 5; c++)
+            {
+                double exact = Factorial(a) * Factorial(b) * Factorial(c) / Factorial(a + b + c + 3);
+                double q = rule.Sum(r => r.W * Math.Pow(r.L[1], a) * Math.Pow(r.L[2], b) * Math.Pow(r.L[3], c));
+                Assert.True(Math.Abs(q - exact) < 1e-12, $"x^{a} y^{b} z^{c}: {q} vs {exact}");
+            }
+        }
+
+        private static ElasticModel Bar(int nx = 40)
+        {
+            var mesh = TetMesh.Box(new Vec3(0, 0, 0), new Vec3(0.2, 0.01, 0.01), nx, 2, 2, 2);
+            return new ElasticModel(mesh, StructuralMaterial.For("ÇELİK")) { Tolerance = 1e-10 };
+        }
+
+        /// <summary>Euler–Bernoulli: f = (βL)² / (2π L²) · √(EI / ρA) for a 200 × 10 × 10 mm steel bar.</summary>
+        private static double Beam(StructuralMaterial m, double betaL)
+        {
+            double L = 0.2, h = 0.01, i = h * h * h * h / 12, area = h * h;
+            return betaL * betaL / (2 * Math.PI * L * L) * Math.Sqrt(m.E * i / (m.Density * area));
+        }
+
+        [Fact]
+        public void ACantileverRingsAtItsBeamTheoryFrequencies()
+        {
+            var model = Bar();
+            var mass = model.AssembleMass();
+            double total = 0;
+            for (int r = 0; r < mass.Size; r += 3)
+                for (int k = mass.RowStart[r]; k < mass.RowStart[r + 1]; k++) total += mass.Values[k];
+            Assert.Equal(model.Material.Density * 0.2 * 0.01 * 0.01, total, 9);   // the consistent mass sums to ρV
+
+            model.FixNodes(p => p.X < 1e-6);
+            var modes = model.NaturalFrequencies(4, model.Fixed);
+            double f1 = Beam(model.Material, 1.875104069), f2 = Beam(model.Material, 4.694091133);
+            _out.WriteLine($"cantilever: {string.Join(", ", modes.Frequencies.Select(f => f.ToString("0.0")))} Hz (beam theory {f1:0.0}, {f2:0.0}); {modes.Iterations} rounds, converged {modes.Converged}");
+            Assert.True(modes.Converged);
+            Assert.Equal(0, modes.RigidModes);
+            // the square section bends alike both ways: the first two modes are a pair
+            Assert.InRange(modes.Frequencies[0], 0.98 * f1, 1.02 * f1);
+            Assert.InRange(modes.Frequencies[1], 0.98 * f1, 1.02 * f1);
+            Assert.InRange(modes.Frequencies[2], 0.96 * f2, 1.02 * f2);   // shear and rotary inertia lower it a little
+        }
+
+        /// <summary>The stress study's option: a static part's natural frequencies, where it stands on its lowest face, in its notes.</summary>
+        [Fact]
+        public void TheStressStudyListsAPartsNaturalFrequencies()
+        {
+            var part = new PartGeometry
+            {
+                ObjectId = "O1", Name = "kiriş", Solid = new BoxSolid(new Vec3(-0.05, -0.01, -0.005), new Vec3(0.05, 0.01, 0.005)), MaterialName = "ALÜMİNYUM",
+                IsStatic = true, Size = new Vec3(0.1, 0.02, 0.01), Shape = "box", Mass = 0.054
+            };
+            var load = new LoadSample { Time = 0, Gravity = new Vec3(0, 0, -9.81) };
+            var settings = new AnalysisSettings { StressModal = true, StressElementSize = 0.004 };
+            var result = StressJob.Run(part, settings, new[] { load }, default);
+            _out.WriteLine(string.Join(Environment.NewLine, result.Notes));
+            Assert.NotNull(result.Modal);
+            Assert.Equal(6, result.Modal!.Frequencies.Count);
+            Assert.True(result.Modal.Frequencies.Zip(result.Modal.Frequencies.Skip(1), (a, b) => a <= b * 1.000001).All(x => x), "lowest first");
+            Assert.Contains(result.Notes, n => n.StartsWith("Doğal frekanslar (mesnetli):"));
+        }
+
+        [Fact]
+        public void AFreeBarLeavesOutItsRigidModes()
+        {
+            var model = Bar();
+            var modes = model.NaturalFrequencies(2, free: true);
+            double f1 = Beam(model.Material, 4.730040745);
+            _out.WriteLine($"free-free: {string.Join(", ", modes.Frequencies.Select(f => f.ToString("0.0")))} Hz (beam theory {f1:0.0}); rigid {modes.RigidModes}, {modes.Iterations} rounds");
+            Assert.Equal(6, modes.RigidModes);
+            Assert.InRange(modes.Frequencies[0], 0.97 * f1, 1.02 * f1);
+            Assert.InRange(modes.Frequencies[1], 0.97 * f1, 1.02 * f1);
+        }
+    }
+}
