@@ -12,14 +12,21 @@ namespace RobotWin.Studio.Render
     /// <summary>
     /// [render] Shows a WPF 3D view drawn by our GPU renderer. It reads the view's models and camera each frame
     /// (<see cref="Draw"/>), draws them on the GPU and shows the picture through a D3DImage; the WPF view stays where it
-    /// is, unseen, so picking, dragging and every scene builder work on it as before.
+    /// is, unseen, so picking, dragging and every scene builder work on it as before. [perf] Two surfaces, each with its own
+    /// D3DImage: a frame is drawn into one while the other, finished a frame ago, is shown, so the interface does not wait
+    /// for the GPU (WPF composes the surface from another device and may only be given a complete one); each image keeps
+    /// its surface, only the picture shown switches. The picture is one frame behind.
     /// </summary>
     internal sealed class GpuViewport : Image
     {
-        private readonly D3DImage _image = new D3DImage();
+        private readonly D3DImage[] _images = { new D3DImage(), new D3DImage() };
+        private readonly IntPtr[] _imageSurface = new IntPtr[2];
         private readonly SceneMirror _mirror = new SceneMirror();
         private readonly Viewport3D _source;
-        private GpuRenderer.Target? _target;
+        private readonly GpuRenderer.Target?[] _targets = new GpuRenderer.Target?[2];
+        private int _drawInto;
+        private int _waiting = -1;
+        private GpuRenderer? _renderer;
         private bool _setBuffer = true;
         private int _lastFrame;
         private bool _lastFrameValid;
@@ -30,13 +37,13 @@ namespace RobotWin.Studio.Render
         public GpuViewport(Viewport3D source)
         {
             _source = source;
-            Source = _image;
+            Source = _images[0];
             Stretch = Stretch.Fill;
             IsHitTestVisible = false;
             SnapsToDevicePixels = true;
             RenderOptions.SetBitmapScalingMode(this, BitmapScalingMode.NearestNeighbor);
             // After the screen was locked or the display changed, the surface must be handed over again.
-            _image.IsFrontBufferAvailableChanged += (_, _) => _setBuffer = true;
+            foreach (var image in _images) image.IsFrontBufferAvailableChanged += (_, _) => _setBuffer = true;
         }
 
         /// <summary>The colour behind everything.</summary>
@@ -54,7 +61,7 @@ namespace RobotWin.Studio.Render
         /// <summary>Draws the view now; false when it could not (hidden, no size, no GPU).</summary>
         public bool Draw()
         {
-            if (!IsVisible || !_image.IsFrontBufferAvailable) return false;
+            if (!IsVisible || !_images[0].IsFrontBufferAvailable || !_images[1].IsFrontBufferAvailable) return false;
             if (_source.Camera is not ProjectionCamera camera || camera is not (PerspectiveCamera or OrthographicCamera)) return false;
             if (!_source.IsVisible) return false;
             // The size of the view it stands in for (an Image takes its size from its picture, which has none at first).
@@ -70,7 +77,15 @@ namespace RobotWin.Studio.Render
                 return false;
             }
 
-            _target ??= renderer.CreateTarget();
+            if (!ReferenceEquals(renderer, _renderer))
+            {
+                foreach (var t in _targets) t?.Dispose();
+                Array.Clear(_targets, 0, 2);
+                _waiting = -1;
+                _renderer = renderer;
+            }
+
+            var target = _targets[_drawInto] ??= renderer.CreateTarget();
             using (Shell.Perf.Measure("3B sahne okuma")) _mirror.Read(_source);
             LastItems = _mirror.Items.Count;
             // [perf] Nothing in the picture changed (the same things where they were, the same camera, lights, size and
@@ -80,24 +95,20 @@ namespace RobotWin.Studio.Render
             if (_lastFrameValid && frame == _lastFrame && !_setBuffer)
             {
                 SkippedFrames++;
+                if (_waiting >= 0) Present(renderer);   // the last drawn frame still goes on screen
                 return true;
             }
             using var timing = Shell.Perf.Measure("GPU çizim");
-            _image.Lock();
             try
             {
-                bool changed = _target.Resize(w, h);
+                // the frame drawn last time is finished by now (waited for only if the GPU is behind): it goes on screen
+                if (_waiting >= 0) Present(renderer);
+                target.Resize(w, h);
                 var cam = Camera(camera);
                 if (FocusDistance?.Invoke() is double focus && focus > 0) cam = cam with { Focus = (float)focus };
-                renderer.Render(_target, _mirror, cam, Clear);
-                if (changed || _setBuffer)
-                {
-                    // Software fallback on: a remote desktop or a picture of the window (RenderTargetBitmap) still shows it.
-                    _image.SetBackBuffer(D3DResourceType.IDirect3DSurface9, _target.Surface, true);
-                    _setBuffer = false;
-                }
-
-                _image.AddDirtyRect(new Int32Rect(0, 0, _target.Width, _target.Height));
+                renderer.Render(target, _mirror, cam, Clear, wait: false);
+                _waiting = _drawInto;
+                _drawInto = 1 - _drawInto;   // the next frame goes into the other surface while this one is shown
                 _lastFrame = frame;
                 _lastFrameValid = true;
                 return true;
@@ -105,15 +116,42 @@ namespace RobotWin.Studio.Render
             catch (Exception ex) when (ex is SharpGen.Runtime.SharpGenException || ex is COMException || ex is InvalidOperationException)
             {
                 _lastFrameValid = false;
-                _target.Dispose();
-                _target = null;
+                foreach (var t in _targets) t?.Dispose();
+                Array.Clear(_targets, 0, 2);
+                _waiting = -1;
                 Failed?.Invoke(ex.Message);
                 return false;
             }
+        }
+
+        /// <summary>[perf] Puts the waiting frame on screen once the GPU has finished it: its image takes the new picture and is shown.</summary>
+        private void Present(GpuRenderer renderer)
+        {
+            int slot = _waiting;
+            _waiting = -1;
+            var frame = _targets[slot]!;
+            var image = _images[slot];
+            renderer.WaitFinished();
+            image.Lock();
+            try
+            {
+                if (frame.Surface != _imageSurface[slot] || _setBuffer)
+                {
+                    // Software fallback on: a remote desktop or a picture of the window (RenderTargetBitmap) still shows it.
+                    image.SetBackBuffer(D3DResourceType.IDirect3DSurface9, frame.Surface, true);
+                    _imageSurface[slot] = frame.Surface;
+                    if (_setBuffer) _imageSurface[1 - slot] = IntPtr.Zero;   // the other image takes its surface again too
+                    _setBuffer = false;
+                }
+
+                image.AddDirtyRect(new Int32Rect(0, 0, frame.Width, frame.Height));
+            }
             finally
             {
-                _image.Unlock();
+                image.Unlock();
             }
+
+            if (!ReferenceEquals(Source, image)) Source = image;
         }
 
         /// <summary>

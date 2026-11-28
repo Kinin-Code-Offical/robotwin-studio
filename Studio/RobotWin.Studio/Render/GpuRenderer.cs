@@ -463,8 +463,15 @@ namespace RobotWin.Studio.Render
         }
 
         /// <summary>Draws the scene from the camera onto the shared surface; the colour behind everything is <paramref name="background"/>.</summary>
-        public void Render(Target target, SceneMirror scene, Camera camera, System.Windows.Media.Color background)
+        public void Render(Target target, SceneMirror scene, Camera camera, System.Windows.Media.Color background) => Render(target, scene, camera, background, true);
+
+        /// <summary>
+        /// [perf] Draws a frame; with <paramref name="wait"/> false the commands are handed to the GPU and the call returns at
+        /// once: <see cref="WaitFinished"/> before the picture is shown (a view shows another surface meanwhile).
+        /// </summary>
+        public void Render(Target target, SceneMirror scene, Camera camera, System.Windows.Media.Color background, bool wait)
         {
+            _waitThisFrame = wait;
             if (target.Rtv == null || target.Dsv == null || target.Shared == null || target.Msaa == null) return;
             int width = target.Width, height = target.Height;
             float aspect = width / (float)height;
@@ -609,8 +616,20 @@ namespace RobotWin.Studio.Render
             _ctx.ResolveSubresource(target.Shared, 0, target.Msaa, 0, Format.B8G8R8A8_UNorm);
             _ctx.End(_done);
             _ctx.Flush();
+            _pending = true;
+            if (!_waitThisFrame) return;
             // WPF composes the surface from another device: it must be finished before it is shown.
+            WaitFinished();
+        }
+
+        private bool _waitThisFrame = true, _pending;
+
+        /// <summary>[perf] Waits until the last frame handed to the GPU is complete (usually it already is a frame later).</summary>
+        public void WaitFinished()
+        {
+            if (!_pending) return;
             while (!_ctx.IsDataAvailable(_done)) System.Threading.Thread.SpinWait(32);
+            _pending = false;
             Sweep();
         }
 
