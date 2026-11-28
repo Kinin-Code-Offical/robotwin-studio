@@ -186,8 +186,17 @@ From the circuit page you can export:
 - Bill of materials (BOM): below
 - KiCad netlist (`.net`)
 - SPICE netlist (`.cir`)
+- FMU (`.fmu`, FMI 2.0 co-simulation): below
 - Image (PNG / SVG)
 - Print / PDF (Ctrl+P)
+
+### FMU
+
+**FMU (FMI 2.0 co-simulation, .fmu)…** saves the circuit (its active alternative) as an FMU that other tools (Modelica tools, Simulink, Python's FMPy, another RobotWin) run as a block.
+
+- Its **ports** are the root sheet's labels shaped as **input** or **output**. An input label's net is driven against GND by an ideal source at the value the importing tool sets (held over each communication step); an output label gives its net's voltage against GND. Both are in volts.
+- The FMU carries the schematic and RobotWin's own solver compiled to a native 64-bit Windows binary: the importing side needs nothing installed.
+- Only built-in parts can be exported (parts from outside the library are named when the export refuses), and the boards' code does not run in the FMU: it carries the circuit's electrical model.
 
 ### Bill of materials and sourcing
 

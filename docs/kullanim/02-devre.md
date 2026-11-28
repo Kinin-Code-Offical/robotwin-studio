@@ -186,8 +186,17 @@ Devre sayfasından şunları dışa aktarabilirsiniz:
 - Malzeme listesi (BOM): aşağıda
 - KiCad netlist (`.net`)
 - SPICE netlist (`.cir`)
+- FMU (`.fmu`, FMI 2.0 ortak benzetim): aşağıda
 - Resim (PNG / SVG)
 - Yazdır / PDF (Ctrl+P)
+
+### FMU
+
+**FMU (FMI 2.0 ortak benzetim, .fmu)…** devreyi (etkin seçeneğini) başka araçların (Modelica araçları, Simulink, Python'un FMPy'si, başka bir RobotWin) blok olarak çalıştırdığı bir FMU olarak kaydeder.
+
+- **Uçları** kök sayfadaki **giriş** ya da **çıkış** biçimli etiketlerdir. Giriş etiketinin ağı, açan aracın verdiği değerde ideal bir kaynakla GND'ye göre sürülür (her iletişim adımı boyunca tutulur); çıkış etiketi ağının GND'ye göre gerilimini verir. İkisi de volttur.
+- FMU şemayı ve RobotWin'in kendi çözücüsünü 64 bit Windows ikilisi olarak taşır: açan tarafta hiçbir şey kurulu olmak zorunda değildir.
+- Yalnız yerleşik parçalar dışa aktarılır (kütüphane dışı parçalar, dışa aktarma reddedilirken adlarıyla söylenir) ve kartların yazılımı FMU'da çalışmaz: FMU devrenin elektriksel modelini taşır.
 
 ### Malzeme listesi ve tedarik
 

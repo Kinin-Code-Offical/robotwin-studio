@@ -940,9 +940,17 @@ namespace RobotTwin.CoreSim.Design
 
         public string ToJson() => JsonSerializer.Serialize(this, JsonOptions);
 
-        public static Schematic FromJson(string json)
+        public static Schematic FromJson(string json) => Settle(JsonSerializer.Deserialize<Schematic>(json, JsonOptions) ?? new Schematic());
+
+        /// <summary>
+        /// [fmu-export] Read through source-generated metadata (camel case, enums as strings): what a NativeAOT binary such
+        /// as the exported FMU's runtime uses, where reflection cannot make the serializer's generic types.
+        /// </summary>
+        public static Schematic FromJson(string json, System.Text.Json.Serialization.Metadata.JsonTypeInfo<Schematic> info) =>
+            Settle(JsonSerializer.Deserialize(json, info) ?? new Schematic());
+
+        private static Schematic Settle(Schematic doc)
         {
-            var doc = JsonSerializer.Deserialize<Schematic>(json, JsonOptions) ?? new Schematic();
             if (doc.Version > FormatVersion)
             {
                 throw new InvalidDataException($"Bu dosya daha yeni bir sürümle kaydedilmiş (v{doc.Version}).");

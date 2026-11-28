@@ -181,8 +181,9 @@ namespace RobotTwin.CoreSim.Fmi
                     Marshal.GetFunctionPointerForDelegate(_logger), IntPtr.Zero);
             if (_instance == IntPtr.Zero)
             {
+                string said = Messages.Count > 0 ? " FMU: " + Messages[Messages.Count - 1] : string.Empty;
                 Dispose();
-                throw new InvalidOperationException($"{Description.ModelName}: fmi3Instantiate{(ModelExchange ? "ModelExchange" : "CoSimulation")} başarısız (örnekleme belirteci ya da kaynaklar uyuşmuyor olabilir).");
+                throw new InvalidOperationException(said + $" {Description.ModelName}: fmi3Instantiate{(ModelExchange ? "ModelExchange" : "CoSimulation")} başarısız (örnekleme belirteci ya da kaynaklar uyuşmuyor olabilir).");
             }
         }
 

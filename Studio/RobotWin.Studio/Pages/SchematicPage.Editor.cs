@@ -11,6 +11,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using RobotTwin.CoreSim.Design;
+using RobotTwin.CoreSim.Fmi;
 using RobotTwin.CoreSim.Pcb;
 using RobotWin.Studio.Editor;
 using RobotWin.Studio.Shell;
@@ -118,6 +119,7 @@ namespace RobotWin.Studio.Pages
                 case SchematicCommand.ExportBom: ExportBom(); break;
                 case SchematicCommand.ExportNetlist: ExportText("KiCad netlist (*.net)|*.net", ".net", () => KiCadExporter.ExportNetlist(W.Schematic, W.Library, W.Schematic.Title), "KiCad netlist"); break;
                 case SchematicCommand.ExportSpice: ExportText("SPICE netlist (*.cir)|*.cir", ".cir", () => SpiceExporter.ExportSpice(W.Schematic, W.Library), "SPICE netlist"); break;
+                case SchematicCommand.ExportFmu: ExportFmu(); break;   // [fmu-export]
                 case SchematicCommand.ExportImage: ExportImage(); break;
                 case SchematicCommand.Print: PrintSheet(); break;
             }
@@ -134,6 +136,7 @@ namespace RobotWin.Studio.Pages
             ("Malzeme listesi (BOM) dışa aktar…", SchematicCommand.ExportBom, null),
             ("KiCad netlist dışa aktar…", SchematicCommand.ExportNetlist, null),
             ("SPICE netlist dışa aktar…", SchematicCommand.ExportSpice, null),
+            ("FMU olarak dışa aktar (FMI 2.0)…", SchematicCommand.ExportFmu, null),
             ("Şemayı PNG / SVG olarak kaydet…", SchematicCommand.ExportImage, null),
             ("Şemayı yazdır / PDF…", SchematicCommand.Print, "Ctrl+P"),
             ("Şema kısayolları", SchematicCommand.Help, "F1"),
@@ -164,6 +167,7 @@ namespace RobotWin.Studio.Pages
             Item("Malzeme listesi (BOM, .csv)…", "", SchematicCommand.ExportBom);
             Item("KiCad netlist (.net)…", "", SchematicCommand.ExportNetlist);
             Item("SPICE netlist (.cir)…", "", SchematicCommand.ExportSpice);
+            Item("FMU (FMI 2.0 ortak benzetim, .fmu)…", "", SchematicCommand.ExportFmu);
             menu.Items.Add(new Separator());
             Item("Görüntü (PNG / SVG)…", "", SchematicCommand.ExportImage);
             Item("Yazdır / PDF…", "Ctrl+P", SchematicCommand.Print);
@@ -1068,6 +1072,49 @@ namespace RobotWin.Studio.Pages
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
             {
                 ShowToast("Kaydedilemedi: " + ex.Message);
+            }
+        }
+
+        /// <summary>
+        /// [fmu-export] The circuit (its active alternative) as an FMI 2.0 co-simulation FMU: the root sheet's input and
+        /// output labels are its ports, the FMU carries the schematic and RobotWin's solver (FmuRuntime/robotwin_fmu.dll).
+        /// </summary>
+        private void ExportFmu()
+        {
+            var schematic = Variants.Active(W.Schematic);
+            if (CircuitFmuExporter.Ports(schematic).Count == 0)
+            {
+                ShowToast("FMU'nun girişi ya da çıkışı yok: kök sayfaya giriş ya da çıkış biçimli bir etiket koyun (etiketin biçimi: Giriş / Çıkış).");
+                return;
+            }
+
+            var foreign = schematic.Parts.Where(p => PartLibrary.Default.Find(p.PartId) == null).Select(p => p.RefDes).ToList();
+            if (foreign.Count > 0)
+            {
+                ShowToast($"FMU yalnız yerleşik parçaları taşır; kütüphane dışı parçalar: {string.Join(", ", foreign.Take(6))}{(foreign.Count > 6 ? " …" : string.Empty)}");
+                return;
+            }
+
+            string runtime = Path.Combine(AppContext.BaseDirectory, "FmuRuntime", "robotwin_fmu.dll");
+            if (!File.Exists(runtime))
+            {
+                ShowToast("FMU çalışma zamanı bu kurulumda yok (FmuRuntime\\robotwin_fmu.dll).");
+                return;
+            }
+
+            var path = AskSavePath("FMU (*.fmu)|*.fmu", ".fmu");
+            if (path == null) return;
+            try
+            {
+                string name = string.IsNullOrWhiteSpace(schematic.Title) ? Path.GetFileNameWithoutExtension(path) : schematic.Title;
+                File.WriteAllBytes(path, CircuitFmuExporter.Export(schematic, name, runtime));
+                W.Status = $"FMU kaydedildi → {Path.GetFileName(path)}";
+                if (schematic.Parts.Any(p => p.PartId.StartsWith("arduino", StringComparison.OrdinalIgnoreCase) || p.PartId.StartsWith("esp32", StringComparison.OrdinalIgnoreCase)))
+                    ShowToast("Kartların yazılımı FMU'da çalışmaz: FMU yalnız devrenin elektriksel modelini taşır.");
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is InvalidOperationException)
+            {
+                ShowToast("FMU kaydedilemedi: " + ex.Message);
             }
         }
 

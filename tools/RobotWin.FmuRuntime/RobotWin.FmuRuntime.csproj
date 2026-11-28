@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- [fmu-export] The binary of a circuit exported as an FMU: RobotWin's solver compiled with NativeAOT into one DLL with
+       the FMI 2.0 co-simulation functions. Published once (tools/scripts/build_fmu_runtime.ps1); the Studio copies it into
+       every exported FMU under the model's identifier. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Library</OutputType>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <AssemblyName>robotwin_fmu</AssemblyName>
+    <RootNamespace>RobotWin.FmuRuntime</RootNamespace>
+    <PublishAot>true</PublishAot>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
+    <OptimizationPreference>Speed</OptimizationPreference>
+    <NoWarn>$(NoWarn);IL2026;IL2104;IL3050;IL3053</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\CoreSim\src\RobotTwin.CoreSim\RobotTwin.CoreSim.csproj" />
+    <!-- the schematic and its parts are read by reflection (System.Text.Json): keep every CoreSim type whole -->
+    <TrimmerRootAssembly Include="RobotTwin.CoreSim" />
+  </ItemGroup>
+
+</Project>

@@ -150,8 +150,9 @@ namespace RobotTwin.CoreSim.Fmi
             _component = instantiate(instanceName, ModelExchange ? Fmi2ModelExchange : Fmi2CoSimulation, fmu.Description.Guid, resources, _callbacks, 0, 0);
             if (_component == IntPtr.Zero)
             {
+                string said = Messages.Count > 0 ? " FMU: " + Messages[Messages.Count - 1] : string.Empty;   // what it logged says why
                 Dispose();
-                throw new InvalidOperationException($"{fmu.Description.ModelName}: fmi2Instantiate başarısız (GUID ya da kaynaklar uyuşmuyor olabilir).");
+                throw new InvalidOperationException($"{fmu.Description.ModelName}: fmi2Instantiate başarısız (GUID ya da kaynaklar uyuşmuyor olabilir).{said}");
             }
         }
 

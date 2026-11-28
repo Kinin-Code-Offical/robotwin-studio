@@ -38,6 +38,8 @@ foreach ($d in $publish, $parts, $release) { if (Test-Path $d) { Remove-Item -Re
 New-Item -ItemType Directory -Force $parts, $release | Out-Null
 
 Write-Host "1/4 Uygulama yayınlanıyor…"
+# [fmu-export] the solver every exported circuit FMU carries (NativeAOT); the app's publish copies it to FmuRuntime\
+& (Join-Path $PSScriptRoot "scripts\build_fmu_runtime.ps1")
 # ReadyToRun: the app's code compiled ahead of time (crossgen2), so the first start and the first opening of each page
 # do not wait for the JIT (first window 1174 -> 712 ms on a cold start, World page opened 3.5-4.1 -> 2.9 s).
 dotnet publish "$root\Studio\RobotWin.Studio\RobotWin.Studio.csproj" -c Release -r win-x64 --self-contained false `

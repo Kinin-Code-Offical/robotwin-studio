@@ -24,6 +24,8 @@
     <Content Include="Firmware\*.hex;Firmware\*.ino;Firmware\rw_esp32_v3.h;Firmware\rw_esp32_v2.h" CopyToOutputDirectory="PreserveNewest" />
     <!-- [occt] The Open CASCADE bridge for STEP / IGES (third_party/occt, built by tools/scripts/build_occt.bat): beside the app in occt\ -->
     <Content Include="..\..\third_party\occt\win-x64\*.dll" LinkBase="occt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Visible="false" />
+    <!-- [fmu-export] The binary of exported circuit FMUs (NativeAOT, tools/scripts/build_fmu_runtime.ps1): beside the app in FmuRuntime\ -->
+    <Content Include="..\..\builds\RobotWin.FmuRuntime\Release\net10.0\win-x64\publish\robotwin_fmu.dll" Condition="Exists('..\..\builds\RobotWin.FmuRuntime\Release\net10.0\win-x64\publish\robotwin_fmu.dll')" Link="FmuRuntime\robotwin_fmu.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Visible="false" />
   </ItemGroup>
 
   <ItemGroup>

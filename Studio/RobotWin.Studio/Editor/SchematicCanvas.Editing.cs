@@ -35,6 +35,7 @@ namespace RobotWin.Studio.Editor
         ExportBom,
         ExportNetlist,
         ExportSpice,
+        ExportFmu,   // [fmu-export]
         ExportImage,
         Print,
 

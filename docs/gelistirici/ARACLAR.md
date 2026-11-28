@@ -73,6 +73,14 @@ Uygulamayı yayımlar, bileşenleri dizer (uygulama, kendi .NET 10 çalışma za
 powershell -ExecutionPolicy Bypass -File tools\build-installer.ps1 -Version 1.7.0
 ```
 
+## tools/scripts/build_fmu_runtime.ps1
+
+Dışa aktarılan her devre FMU'sunun taşıdığı ikiliyi derler: çözücü NativeAOT ile FMI 2.0 ortak benzetim işlevleri olan tek bir DLL'e derlenir (`tools/RobotWin.FmuRuntime`, yaklaşık 35 MB, FMU'yu açan tarafta hiçbir şey kurulmaz). Uygulamanın derlemesi onu uygulamanın yanındaki `FmuRuntime\` klasörüne kopyalar; `tools/build-installer.ps1` önce bunu çalıştırır. Visual Studio'nun C++ araçları (yerel bağlayıcı) gerekir.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\scripts\build_fmu_runtime.ps1
+```
+
 ## Uygulamanın çağırdığı dış araçlar
 
 | Araç | Çağıran | Ne için |

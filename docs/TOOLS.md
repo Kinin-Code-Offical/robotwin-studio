@@ -74,6 +74,14 @@ Publishes the app, lays out the components (the app, its own .NET 10 runtime, th
 powershell -ExecutionPolicy Bypass -File tools\build-installer.ps1 -Version 1.7.0
 ```
 
+## tools/scripts/build_fmu_runtime.ps1
+
+Builds the binary every exported circuit FMU carries: the solver compiled with NativeAOT into one DLL with the FMI 2.0 co-simulation functions (`tools/RobotWin.FmuRuntime`, about 35 MB, nothing to install on the importer's side). The app's build copies it to `FmuRuntime\` beside the app; `tools/build-installer.ps1` runs it first. Needs Visual Studio's C++ tools (the native linker).
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\scripts\build_fmu_runtime.ps1
+```
+
 ## External tools the app calls
 
 | Tool | Called by | For |
