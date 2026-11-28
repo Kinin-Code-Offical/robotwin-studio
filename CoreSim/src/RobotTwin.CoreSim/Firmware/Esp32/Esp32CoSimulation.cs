@@ -219,6 +219,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                 {
                     s.Pin = circuit.Device<DigitalPin>(boardRefDes + "." + name);
                     s.Aux = circuit.Device<Esp32PadAux>(boardRefDes + "." + name + ".AUX");
+                    if (s.Pin != null) s.Pin.RecordEdges = true;   // [edges] every crossing between the board's looks
                 }
 
                 _gpio[g] = s;
@@ -686,11 +687,25 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                 var s = _gpio[g];
                 if (s.Pin == null) continue;
                 double v = s.Pin.Voltage;
+                // [edges] every crossing the circuit recorded since the last look, at its own time: a pulse train faster than
+                // the look still reaches the interrupts, the pulse counters and the MCPWM's captures (a pin the sketch drives,
+                // or its own PWM, aside)
+                var crossed = s.Pin.TakeEdges();
                 if (!s.InKnown)
                 {
                     s.InLevel = v > 0.5 * vdd;
                     s.InKnown = true;
                     continue;
+                }
+
+                if (crossed.Count > 0 && !s.Pwm && s.Pin.Mode != PinMode.OutputLow && s.Pin.Mode != PinMode.OutputHigh && !s.Pin.PwmActive)
+                {
+                    foreach (var (at, crossedTo) in crossed)
+                    {
+                        if (crossedTo == s.InLevel) continue;
+                        s.InLevel = crossedTo;
+                        _edges.Add((g, crossedTo, Math.Min(at, time)));
+                    }
                 }
 
                 bool level = s.InLevel;

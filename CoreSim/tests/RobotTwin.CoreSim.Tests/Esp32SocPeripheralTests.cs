@@ -677,6 +677,51 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         /// <summary>
+        /// [edges] A pulse train faster than the board's look at its pins: the crossings the circuit recorded reach the counter
+        /// one by one in time order, each edge seeing the other input as it was then. 25 quadrature cycles between two looks
+        /// end where they began (A and B low): the looks alone would see nothing.
+        /// </summary>
+        [Fact]
+        public void PcntCountsEveryRecordedEdgeBetweenLooks()
+        {
+            var soc = Chip();
+            bool a = false, b = false;
+            soc.PadVoltage = gpio => gpio == 4 ? (a ? 3.3 : 0) : gpio == 5 ? (b ? 3.3 : 0) : 0;
+            var pending = new System.Collections.Generic.List<(double, int, bool)>();
+            soc.PadEdges = () =>
+            {
+                var taken = new System.Collections.Generic.List<(double, int, bool)>(pending);
+                pending.Clear();
+                return taken;
+            };
+            soc.SamplePads();
+            const uint pcnt = 0x3FF57000, funcIn = 0x3FF44130;
+            foreach (uint mux in new uint[] { 0x3FF49048, 0x3FF4906C }) soc.Write32(mux, 2u << 12 | 1u << 9);
+            soc.Write32(funcIn + 39 * 4, 1u << 7 | 4);
+            soc.Write32(funcIn + 41 * 4, 1u << 7 | 5);
+            soc.Write32(funcIn + 40 * 4, 1u << 7 | 5);
+            soc.Write32(funcIn + 42 * 4, 1u << 7 | 4);
+            soc.Write32(pcnt + 0x00, 1u << 16 | 2u << 18 | 1u << 22 | 2u << 24 | 1u << 26 | 1u << 30);
+            soc.Write32(pcnt + 0x08, 1000u | unchecked((uint)(ushort)(short)-1000) << 16);
+            soc.Write32(pcnt + 0xB0, 0x5554);
+
+            var forward = new[] { (true, false), (true, true), (false, true), (false, false) };
+            double t = 0;
+            for (int i = 0; i < 100; i++)
+            {
+                var (na, nb) = forward[i % 4];
+                if (na != a) pending.Add((t, 4, na));
+                if (nb != b) pending.Add((t, 5, nb));
+                a = na;
+                b = nb;
+                t += 1e-6;
+            }
+
+            soc.SamplePads();
+            Assert.Equal(100, soc.PcntCount(0));
+        }
+
+        /// <summary>
         /// [motor] MCPWM0: a 1 kHz up-counting timer, an operator setting its output A high at zero and low at compare A
         /// (25 %), the dead-time module making A and an inverted B for a half bridge (10 µs on each edge), up-down counting,
         /// a toggle that halves the frequency, a timer stopped at zero and a software force; the pads carry the PWM.

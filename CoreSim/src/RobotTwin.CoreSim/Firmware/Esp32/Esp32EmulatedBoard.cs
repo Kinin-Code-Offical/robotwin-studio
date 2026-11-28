@@ -66,6 +66,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                 {
                     pad.Pin = circuit.Device<DigitalPin>(boardRefDes + "." + name);
                     pad.Aux = circuit.Device<Esp32PadAux>(boardRefDes + "." + name + ".AUX");
+                    if (pad.Pin != null) pad.Pin.RecordEdges = true;   // [edges] every crossing between the board's looks
                 }
 
                 _pads[g] = pad;
@@ -73,6 +74,26 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
         }
 
         public string BoardRefDes { get; }
+
+        /// <summary>
+        /// [edges] The crossings the circuit recorded on the pads since the last look, in the chip's seconds and time order: the
+        /// pads something outside drives (a pad the chip drives, or its own PWM, is its own business and is dropped).
+        /// </summary>
+        private List<(double Seconds, int Pad, bool Level)>? TakePadEdges()
+        {
+            List<(double, int, bool)>? list = null;
+            for (int g = 0; g < _pads.Length; g++)
+            {
+                if (_pads[g].Pin is not { } pin) continue;
+                var edges = pin.TakeEdges();
+                if (edges.Count == 0 || pin.Mode == PinMode.OutputLow || pin.Mode == PinMode.OutputHigh || pin.PwmActive) continue;
+                list ??= new List<(double, int, bool)>();
+                foreach (var (time, level) in edges) list.Add((time - _bootTime, g, level));
+            }
+
+            if (list != null && list.Count > 1) list.Sort((a, b) => a.Item1.CompareTo(b.Item1));
+            return list;
+        }
         public Esp32Options Options { get; }
         public Esp32BoardState State { get; private set; } = Esp32BoardState.Off;
         public int BootCount { get; private set; }
@@ -254,6 +275,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             _wakeAt = double.NaN;
             _ext0 = (-1, false);
             soc.PadVoltage = gpio => gpio >= 0 && gpio < _pads.Length && _pads[gpio].Pin is { } pin ? pin.Voltage : 0;
+            soc.PadEdges = TakePadEdges;
             soc.RmtFrame += (gpio, bytes) =>
             {
                 // [neopixel] the frame reaches the strips whose DIN is on that pad (lit only while powered)

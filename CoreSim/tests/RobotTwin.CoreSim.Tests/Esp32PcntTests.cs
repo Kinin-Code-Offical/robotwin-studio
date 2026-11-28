@@ -111,6 +111,73 @@ void loop() {
             Assert.Equal(Math.Abs(counted) / 1000, limits);   // a watch point at ±1000 for each thousand
         }
 
+        private const string FastPulseSketch = @"
+#include ""driver/pulse_cnt.h""
+pcnt_unit_handle_t unit = NULL;
+volatile uint32_t rises = 0;
+void IRAM_ATTR onRise() { rises++; }
+void setup() {
+  Serial.begin(115200);
+  pcnt_unit_config_t ucfg = {};
+  ucfg.low_limit = -32000;
+  ucfg.high_limit = 32000;
+  ESP_ERROR_CHECK(pcnt_new_unit(&ucfg, &unit));
+  pcnt_chan_config_t c = {}; c.edge_gpio_num = 4; c.level_gpio_num = -1;
+  pcnt_channel_handle_t ch;
+  ESP_ERROR_CHECK(pcnt_new_channel(unit, &c, &ch));
+  pcnt_channel_set_edge_action(ch, PCNT_CHANNEL_EDGE_ACTION_INCREASE, PCNT_CHANNEL_EDGE_ACTION_HOLD);
+  ESP_ERROR_CHECK(pcnt_unit_enable(unit));
+  ESP_ERROR_CHECK(pcnt_unit_clear_count(unit));
+  ESP_ERROR_CHECK(pcnt_unit_start(unit));
+  pinMode(5, INPUT);
+  attachInterrupt(5, onRise, RISING);
+  delay(200);
+  int c0 = 0; pcnt_unit_get_count(unit, &c0); uint32_t r0 = rises;
+  delay(500);
+  int c1 = 0; pcnt_unit_get_count(unit, &c1); uint32_t r1 = rises;
+  Serial.printf(""SONUC pcnt=%d isr=%u\n"", c1 - c0, (unsigned)(r1 - r0));
+}
+void loop() { delay(100); }
+";
+
+        /// <summary>
+        /// [edges] A 10 kHz square wave from the signal generator on two pins, far faster than the board's look at them: the
+        /// pulse counter and a pin interrupt each count its 5000 rising edges in half a second, from the crossings the circuit
+        /// recorded (one look a slice saw a fraction of them).
+        /// </summary>
+        [Esp32Fact]
+        public void FastPulsesBetweenLooksReachTheCounterAndTheInterrupt()
+        {
+            var w = new WorldDocument();
+            var esp = w.AddComponent(Lib, Esp32Parts.DevKitCId, new WorldPose());
+            var gen = w.AddComponent(Lib, "siggen-square", new WorldPose { X = 0.15 });
+            gen.Parameters["frequency"] = "10000";
+            gen.Parameters["amplitude"] = "3.3";
+            Wire(w, gen, "+", esp, "IO4");
+            Wire(w, gen, "+", esp, "IO5");
+            Wire(w, gen, "-", esp, "GND1");
+            esp.Firmware = new FirmwareSource { FileName = "pulses.ino", Source = FastPulseSketch };
+            string dir = Path.Combine(Path.GetTempPath(), "robotwin-esp32-pulses-" + Guid.NewGuid().ToString("N").Substring(0, 8));
+            var options = new RunnerOptions
+            {
+                Esp32Builder = src =>
+                {
+                    var build = new Esp32SketchCompiler().Compile(src, dir);
+                    Assert.True(build.Success, string.Join("\n", build.Diagnostics) + "\n" + build.Log);
+                    return build.DllPath;
+                }
+            };
+            using var runner = new WorldRunner(w, options);
+            runner.Step(1.2);
+            string text = string.Concat(runner.ReadSerial(null, false).Values);
+            foreach (var e in runner.DrainEvents()) _out.WriteLine($"[{e.Time:0.000}] {e.Source}: {e.Message}");
+            _out.WriteLine(text);
+            var m = Regex.Match(text, @"SONUC pcnt=(-?\d+) isr=(\d+)");
+            Assert.True(m.Success, text);
+            Assert.InRange(int.Parse(m.Groups[1].Value), 4990, 5010);
+            Assert.InRange(int.Parse(m.Groups[2].Value), 4990, 5010);
+        }
+
         [Esp32Fact]
         public void LightSleepWakesOnTheTimerAndOnAButtonsLevel()
         {

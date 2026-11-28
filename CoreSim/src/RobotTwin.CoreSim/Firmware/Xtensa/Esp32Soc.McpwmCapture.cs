@@ -161,7 +161,7 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
                     var c = _cap[unit, ch];
                     if (level == c.Level) continue;
                     c.Level = level;
-                    CaptureEdge(unit, ch, level, Seconds);
+                    CaptureEdge(unit, ch, level, EdgeSeconds);   // [edges] a replayed edge at its own time
                 }
         }
 

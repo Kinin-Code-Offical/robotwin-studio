@@ -96,6 +96,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **ESP32: fast pulses from outside were lost:** the board looked at its input pins once per slice, so a pulse train faster than that (a signal generator, a flow sensor, an encoder at speed) lost edges on pin interrupts, the pulse counter and MCPWM capture. The circuit now records each crossing of the pins the board reads with its time, and both modes take every edge in time order (a capture at the edge's own time): a 10 kHz square wave counts 5000 in half a second.
 - **Templates whose boards hung beside their table:** in *mDNS* and *ESP-NOW* one board was fixed to the table but out in the air beside it (the table's pose was taken for its corner); the tables now lie under both boards.
 - **The hydraulic cylinder's cable points:** it showed the pneumatic cylinder's pin labels (SOL, SOL2), so the cables to SOLA and SOLB had no place to attach in the 3D view.
 - **The emulator's random number generator:** the hardware RNG register read 0, so lwIP's DNS spun for ever looking for a random port above 1023 (the task watchdog then reset the chip) and every esp_random() was 0; it now gives a fresh word each read, seeded per board.

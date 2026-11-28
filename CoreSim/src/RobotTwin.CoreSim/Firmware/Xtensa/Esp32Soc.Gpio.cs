@@ -216,12 +216,41 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
         }
 
         /// <summary>
+        /// [edges] The crossings the circuit recorded on the pads the chip reads since the last look (in the chip's seconds,
+        /// oldest first), or null: a pulse train faster than the board's look at its pins still reaches every input.
+        /// </summary>
+        public Func<List<(double Seconds, int Pad, bool Level)>?>? PadEdges;
+
+        /// <summary>The time of the edge being replayed (NaN: the present), for inputs that stamp an edge with its time.</summary>
+        private double _edgeAt = double.NaN;
+
+        private double EdgeSeconds => double.IsNaN(_edgeAt) ? Seconds : _edgeAt;
+
+        /// <summary>
         /// Samples every pad's input from the circuit (the board calls it after each circuit step): the Schmitt trigger keeps
-        /// the last level between the thresholds, and edges and levels set the pins' interrupt status.
+        /// the last level between the thresholds, and edges and levels set the pins' interrupt status. [edges] First the
+        /// crossings the circuit recorded since the last look, one by one in time order, so the pin interrupts, the pulse
+        /// counters (a quadrature control input as it was at that edge), the MCPWM captures (at the edge's own time), faults
+        /// and syncs each see every edge.
         /// </summary>
         public void SamplePads()
         {
             if (PadVoltage == null) return;
+            if (PadEdges?.Invoke() is { Count: > 0 } edges)
+            {
+                foreach (var (seconds, pad, level) in edges)
+                {
+                    if (pad < 0 || pad >= 40 || IoMuxOffset[pad] == 0 || ((_gpioInput >> pad & 1) != 0) == level) continue;
+                    ulong was = _gpioInput;
+                    if (level) _gpioInput |= 1UL << pad;
+                    else _gpioInput &= ~(1UL << pad);
+                    _edgeAt = Math.Min(seconds, Seconds);
+                    InputsChanged(was);
+                }
+
+                _edgeAt = double.NaN;
+            }
+
             double vil = 0.25 * PadSupply, vih = 0.75 * PadSupply;
             ulong before = _gpioInput;
             for (int gpio = 0; gpio < 40; gpio++)
@@ -234,6 +263,12 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
                 else _gpioInput &= ~(1UL << gpio);
             }
 
+            InputsChanged(before);
+        }
+
+        /// <summary>The pads' inputs went from <paramref name="before"/> to their present levels: what reads them sees it.</summary>
+        private void InputsChanged(ulong before)
+        {
             for (int gpio = 0; gpio < 40; gpio++)
             {
                 int type = (int)((_gpioPin[gpio] >> 7) & 7);
