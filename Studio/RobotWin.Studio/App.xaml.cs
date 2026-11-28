@@ -177,7 +177,7 @@ namespace RobotWin.Studio
             // [lang] the language pack, before any window is built (--lang en: this run only)
             // Command-line runs (pictures, checks, benches) speak Turkish unless --lang says otherwise: their checks and
             // the guide's pictures are written for it. The app itself opens in the language of the settings.
-            bool automated = args.Any(a => a is "--snapshot" or "--selftest" or "--bench" or "--startup-report" or "--overlap-report" or "--gallery" or "--api");
+            bool automated = args.Any(a => a is "--snapshot" or "--selftest" or "--bench" or "--soak" or "--startup-report" or "--overlap-report" or "--gallery" or "--api");
             Shell.Lang.Load(Arg("--lang") ?? (automated ? "tr" : Shell.AppSettings.Current.Language));
             if (Shell.Lang.Current != "tr")
             {
@@ -244,6 +244,12 @@ namespace RobotWin.Studio
             if (Arg("--bench") is { } benchPath)
             {
                 RunBench(window, benchPath, Arg("--bench-seconds"));
+                return;
+            }
+
+            if (Arg("--soak") is { } soakPath)
+            {
+                RunSoak(window, soakPath, Arg("--soak-seconds"));   // [soak] App.Soak.cs
                 return;
             }
 

@@ -106,8 +106,12 @@ namespace RobotWin.Studio.Theme
             if (d is not FrameworkElement fe || e.NewValue is not true) return;
             void Align(object? sender, EventArgs args)
             {
-                double shift = CapShift(fe, fe.ActualHeight / 2);
-                if (fe.RenderTransform is TranslateTransform tt && Math.Abs(tt.Y - shift) < 0.01) return;
+                // [soak] measured in the element's own coordinates, which already carry its shift: the shift it needs is
+                // what is measured plus what it has. Taking the measure alone undid the shift every other pass, so each
+                // layout dirtied the next one (WPF gave up after 153 rounds a frame and the leftovers piled up)
+                double current = fe.RenderTransform is TranslateTransform tt ? tt.Y : 0;
+                double shift = CapShift(fe, fe.ActualHeight / 2) + current;
+                if (Math.Abs(current - shift) < 0.01) return;
                 fe.RenderTransform = new TranslateTransform(0, shift);
             }
 

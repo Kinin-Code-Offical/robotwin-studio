@@ -17,7 +17,14 @@ namespace RobotWin.Studio
         private void SetupTabStrip()
         {
             W.ActiveDocumentChanged += (_, _) => RevealActiveTab();
-            W.Documents.CollectionChanged += (_, _) => RevealActiveTab();
+            W.Documents.CollectionChanged += (_, e) =>
+            {
+                RevealActiveTab();
+                // [soak] a closed document's project check goes with it (it held the closed world in memory)
+                if (e.OldItems != null)
+                    foreach (var closed in e.OldItems.OfType<OpenDocument>())
+                        ForgetCheck(closed);
+            };
             TabScroll.SizeChanged += (_, _) => UpdateTabArrows();
             Command("tabs.reopen", "Sekmeler", "Kapatılan sekmeyi yeniden aç", "Ctrl+Shift+T", ReopenClosedTab);
         }

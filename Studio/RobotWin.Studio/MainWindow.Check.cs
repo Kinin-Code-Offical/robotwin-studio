@@ -60,6 +60,16 @@ namespace RobotWin.Studio
         private string _checkWhat = string.Empty;
         private Func<Task<List<ProjectIssue>>>? _checkRun;
 
+        /// <summary>[soak] The last check's result and its re-run let go when their document closes.</summary>
+        private void ForgetCheck(OpenDocument closed)
+        {
+            if (!ReferenceEquals(_checkedDoc, closed)) return;
+            _checkedDoc = null;
+            _checkIssues = null;
+            _checkRun = null;
+            _checkStale = true;
+        }
+
         private Func<Task<List<ProjectIssue>>> Remembered(OpenDocument doc, string what, Func<Task<List<ProjectIssue>>> check)
         {
             Func<Task<List<ProjectIssue>>> run = null!;
