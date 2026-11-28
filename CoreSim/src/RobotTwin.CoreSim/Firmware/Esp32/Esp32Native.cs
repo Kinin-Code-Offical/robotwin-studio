@@ -21,6 +21,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
         public const int EventWifi = 3;
         public const int EventExt0Wakeup = 4;
         public const int EventLightSleep = 5;   // arg 1 asleep, 0 awake
+        public const int EventBt = 6;           // [radio-current] arg 1 Bluetooth controller on, 0 off
 
         public const int LogError = 1;
         public const int LogWarn = 2;

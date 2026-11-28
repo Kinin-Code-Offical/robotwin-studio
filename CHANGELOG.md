@@ -118,6 +118,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **An ESP32's supply current counted Wi-Fi only, and only in the fast mode:** the Bluetooth controller (BLE, Bluetooth serial, Bluepad32) adds its draw too, and the hardware-compatible mode now counts both from the drivers' own state, as the fast mode does (80 mA idle, +50 mA for each radio on).
+- **An HC-05 drew a fixed current that grew with its supply:** it draws about 35 mA while waiting and 8 mA linked, the same at any VCC, as its regulator holds it.
 - **Bluetooth serial in the radio panel:** an HC-05 showed as an ESP32 and no serial link was listed; the module is a BT module, its link and the boards' Bluetooth serial state are in the panel, and the serial port profile rides Bluetooth Classic's propagation (the module's class 2 power) instead of BLE's.
 - **NimBLE stopped after its first command on the emulator:** the emulated Bluetooth controller never told the host it could take the next packet (`notify_host_send_available`), which NimBLE waits for; and a sketch including `NimBLEDevice.h` was sent to the fast mode, which cannot build it, so the board never started.
 - **The fast mode's compiler did not start for a large library:** a library of a few hundred files made the command line longer than Windows takes (NimBLE-Arduino's); the arguments now go in a response file.

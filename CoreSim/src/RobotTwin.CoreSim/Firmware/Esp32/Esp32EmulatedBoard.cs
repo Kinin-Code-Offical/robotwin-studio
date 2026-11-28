@@ -495,7 +495,9 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
         private void UpdateChipCurrent()
         {
             if (_chip == null) return;
-            _chip.Current = State == Esp32BoardState.Running ? (_soc != null && _soc.LightSleeping ? Options.LightSleepCurrent : _runCurrent)
+            // [radio-current] the radios' draw as the fast mode counts it, from the drivers' own state
+            double radios = _soc == null ? 0 : (_soc.WifiRadioOn ? Options.WifiExtraCurrent : 0) + (_soc.BluetoothRadioOn ? Options.BtExtraCurrent : 0);
+            _chip.Current = State == Esp32BoardState.Running ? (_soc != null && _soc.LightSleeping ? Options.LightSleepCurrent : _runCurrent + radios)
                 : State == Esp32BoardState.DeepSleep ? Options.DeepSleepCurrent : Options.ResetCurrent;
         }
 

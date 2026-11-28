@@ -42,7 +42,14 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
         /// <summary>Chip current while running; NaN uses the board part's "idle" parameter.</summary>
         public double RunCurrent { get; set; } = double.NaN;
 
+        /// <summary>
+        /// [radio-current] What the radio adds to the chip's draw while it is on (A, averaged over its bursts): Wi-Fi's, and the
+        /// Bluetooth controller's (BLE or Classic, which does not sleep by default): a DevKitC draws about 50 mA idle and about
+        /// 100 mA with either on. Both on, they add up. The same in the hardware-compatible mode.
+        /// </summary>
         public double WifiExtraCurrent { get; set; } = 0.05;
+
+        public double BtExtraCurrent { get; set; } = 0.05;
         public double ResetCurrent { get; set; } = 0.002;
         public double DeepSleepCurrent { get; set; } = 10e-6;
 
@@ -195,7 +202,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
         private int _ext0Gpio = -1;
         private bool _ext0Level;
         private double _wakeAt = double.NaN;
-        private bool _wifiOn;
+        private bool _wifiOn, _btOn;   // [radio-current]
         private bool _everRan;
         private double _minVddWhileOff = double.PositiveInfinity;
         private double _lastEnd;
@@ -503,6 +510,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             LightSleeping = false;
             _wakeAt = double.NaN;
             _wifiOn = false;
+            _btOn = false;
             _serialBegun = false;
             ResetReason = resetReason;
             for (int b = 0; b < _spiPins.Length; b++) _spiPins[b] = (-1, -1, -1);
@@ -620,6 +628,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             }
 
             _wifiOn = false;
+            _btOn = false;
             State = Esp32BoardState.Off;
         }
 
@@ -910,7 +919,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             switch (State)
             {
                 case Esp32BoardState.Running:
-                    _chip.Current = LightSleeping ? Options.LightSleepCurrent : _runCurrent + (_wifiOn ? Options.WifiExtraCurrent : 0.0);
+                    _chip.Current = LightSleeping ? Options.LightSleepCurrent : _runCurrent + (_wifiOn ? Options.WifiExtraCurrent : 0.0) + (_btOn ? Options.BtExtraCurrent : 0.0);
                     break;
                 case Esp32BoardState.DeepSleep:
                     _chip.Current = Options.DeepSleepCurrent;
@@ -1294,6 +1303,9 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                     break;
                 case Esp32Abi.EventWifi:
                     _wifiOn = arg != 0;
+                    break;
+                case Esp32Abi.EventBt:   // [radio-current]
+                    _btOn = arg != 0;
                     break;
                 case Esp32Abi.EventExt0Wakeup:
                     _ext0Gpio = (int)(arg & 0xFF);

@@ -26,6 +26,25 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
         public string Name { get; }
         public DigitalPin? State { get; set; }
 
+        /// <summary>
+        /// [radio-current] The module's draw from VCC, as its datasheets give it: about 35 mA while discoverable and waiting
+        /// (inquiry and page scans, its LED blinking fast), about 8 mA once linked and idle.
+        /// </summary>
+        public Resistor? Load { get; set; }
+
+        public double WaitingCurrent { get; set; } = 0.035;
+        public double LinkedCurrent { get; set; } = 0.008;
+
+        private void SetDraw(double amps)
+        {
+            if (Load == null) return;
+            // its regulator draws the same current whatever VCC is (3.6–6 V): the load follows VCC to keep it
+            double vcc = Supply?.Invoke() ?? 5.0;
+            if (vcc < 1.0) vcc = 5.0;
+            double r = vcc / Math.Max(1e-4, amps);
+            if (Math.Abs(r - Load.Resistance) > 0.02 * Load.Resistance) Load.Resistance = r;
+        }
+
         /// <summary>VCC − GND as the module's sense pin reads it (null: always powered).</summary>
         public Func<double>? Supply { get; set; }
 
@@ -80,6 +99,7 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
             }
 
             if (State != null) State.Mode = Connection > 0 ? PinMode.OutputHigh : PinMode.OutputLow;
+            SetDraw(Connection > 0 ? LinkedCurrent : WaitingCurrent);
         }
     }
 }

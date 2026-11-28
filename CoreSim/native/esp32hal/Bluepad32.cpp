@@ -82,7 +82,10 @@ void Controller::disconnect() {
     rw::radio(RW_RADIO_PAD_DISCONNECT, &i, sizeof i, nullptr, 0);
 }
 
+void rw_hal_set_bt(unsigned user, bool on);
+
 void Bluepad32::setup(ControllerCallback onConnect, ControllerCallback onDisconnect, bool startScanning) {
+    rw_hal_set_bt(4, true);   // [radio-current] BTstack keeps the controller on
     _onConnect = onConnect;
     _onDisconnect = onDisconnect;
     _started = true;

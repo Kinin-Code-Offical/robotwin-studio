@@ -23,6 +23,9 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
         private uint _vhciSendAvailable;
         private bool _vhciTook;
         private int _btStatus;   // esp_bt_controller_status_t: 0 idle, 1 initialised, 2 enabled
+
+        /// <summary>[radio-current] The Bluetooth controller is enabled: its radio draws.</summary>
+        public bool BluetoothRadioOn => _btStatus == 2;
         private uint _btPool;
         private bool _btPoolRequested;
         private const int BtSlots = 8, BtSlotSize = 1100;

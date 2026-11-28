@@ -205,8 +205,11 @@ String BLEAdvertisedDevice::toString() const {
 }
 
 /* ---------------------------------------------------------------- device */
+void rw_hal_set_bt(unsigned user, bool on);
+
 void BLEDevice::init(const String& deviceName) {
     rw::charge(rw::cost(50000000.0));  // controller + host stack start ≈ 50 ms
+    rw_hal_set_bt(1, true);   // [radio-current] the controller draws while it is on
     if (!g_name) g_name = new String();
     *g_name = deviceName;
     g_init = true;
@@ -226,6 +229,7 @@ void BLEDevice::deinit(bool) {
         push_adv();
     }
     g_init = false;
+    rw_hal_set_bt(1, false);
 }
 
 bool BLEDevice::getInitialized() { return g_init; }

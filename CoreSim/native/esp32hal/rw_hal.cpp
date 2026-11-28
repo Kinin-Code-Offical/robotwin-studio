@@ -511,6 +511,18 @@ void rw_hal_set_wifi(bool on) {
     }
 }
 
+/* [radio-current] The Bluetooth controller is on while any user holds it (bit 1 BLE, 2 serial, 4 Bluepad32): the supply current. */
+static unsigned g_bt_users = 0;
+void rw_hal_set_bt(unsigned user, bool on) {
+    unsigned before = g_bt_users;
+    g_bt_users = on ? (g_bt_users | user) : (g_bt_users & ~user);
+    if ((before != 0) == (g_bt_users != 0)) return;
+    if (has_api && api.system_event) {
+        ApiScope s;
+        api.system_event(api.user, RW_EVENT_BT, g_bt_users != 0 ? 1 : 0);
+    }
+}
+
 /* Internal pin configuration used by peripherals (Wire, Serial): no Arduino-level checks. */
 void rw_hal_pin_function(int pin, int mode, int level) {
     if (!output_pin(pin)) return;

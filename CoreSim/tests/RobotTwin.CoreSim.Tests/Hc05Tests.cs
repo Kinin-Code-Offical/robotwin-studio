@@ -72,12 +72,20 @@ void loop() { delay(10); }
             };
             using var runner = new WorldRunner(w, options);
             var state = runner.Compiled!.Circuit.Devices.OfType<DigitalPin>().First(d => d.Id.EndsWith(".STATE", StringComparison.Ordinal));
+            var load = runner.Compiled.Circuit.Devices.OfType<Resistor>().First(d => d.Id.EndsWith(".ISUPPLY", StringComparison.Ordinal));
             bool stateSeenHigh = false;
+            double waiting = double.NaN;
             for (int i = 0; i < 40; i++)
             {
                 runner.Step(0.1);
                 if (state.Mode == PinMode.OutputHigh) stateSeenHigh = true;
+                if (i == 4) waiting = load.Current;   // 0.5 s: discoverable, not linked yet (the inquiry takes 1.28 s)
             }
+
+            // [radio-current] about 35 mA while it waits, about 8 mA linked, whatever the battery's voltage (its regulator)
+            _out.WriteLine($"HC-05 draw: waiting {waiting * 1000:0.0} mA, linked {load.Current * 1000:0.0} mA");
+            Assert.InRange(waiting, 0.0343, 0.0357);
+            Assert.InRange(load.Current, 0.0078, 0.0082);
 
             foreach (var e in runner.DrainEvents()) _out.WriteLine($"[{e.Time:0.000}] {e.Source}: {e.Message}");
             string text = string.Concat(runner.ReadSerial(null, false).Values);

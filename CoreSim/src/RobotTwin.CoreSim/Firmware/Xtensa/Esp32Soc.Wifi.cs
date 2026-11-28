@@ -41,6 +41,9 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
         private Esp32WifiStack? _wifiStack;
         private uint _wifiEventBase, _eventPost, _malloc;
         private bool _wifiInit, _wifiStarted;
+
+        /// <summary>[radio-current] The Wi-Fi driver is started (esp_wifi_start): its radio draws.</summary>
+        public bool WifiRadioOn => _wifiStarted;
         private int _wifiMode, _staState;
         private double _connectAt, _wifiNextService, _scanDoneAt = double.NaN;
         private readonly byte[][] _wifiConfig = { new byte[184], new byte[184] };

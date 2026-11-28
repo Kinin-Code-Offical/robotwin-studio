@@ -195,6 +195,8 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
                         m.SerialModules.Add(new BtSerialModule(node, line, name)
                         {
                             State = circuit.Compiled.Device<DigitalPin>(fullRef + ".STATE"),
+                            Load = circuit.Compiled.Device<Resistor>(fullRef + ".ISUPPLY"),
+                            WaitingCurrent = Num(parameters, "isupply", 0.035),
                             Supply = sense != null ? () => sense.Voltage : null
                         });
                     }

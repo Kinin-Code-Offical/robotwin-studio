@@ -38,6 +38,8 @@ void copy_name(char* to, size_t size, const String& s) {
 
 }  // namespace
 
+void rw_hal_set_bt(unsigned user, bool on);
+
 BTAddress::BTAddress(const String& text) {
     memset(_a, 0, 6);
     unsigned v[6] = {0};
@@ -71,6 +73,7 @@ bool BluetoothSerial::begin(String localName, bool isMaster, bool disableBLE) {
     in.master = isMaster ? 1 : 0;
     copy_name(in.name, sizeof in.name, localName.length() ? localName : String("ESP32"));
     rw::radio(RW_RADIO_SPP_BEGIN, &in, sizeof in, _mac, sizeof _mac);
+    rw_hal_set_bt(2, true);   // [radio-current]
     _started = true;
     _master = isMaster;
     ensure_task();
@@ -86,6 +89,7 @@ bool BluetoothSerial::begin(String localName, bool isMaster, bool disableBLE) {
 void BluetoothSerial::end() {
     if (!_started) return;
     rw::radio(RW_RADIO_SPP_END, nullptr, 0, nullptr, 0);
+    rw_hal_set_bt(2, false);
     _started = false;
     _conn = 0;
     _count = 0;
