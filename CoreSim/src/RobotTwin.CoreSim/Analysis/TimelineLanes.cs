@@ -144,7 +144,8 @@ namespace RobotTwin.CoreSim.Analysis
 
             // ---------------------------------------------------------------- every recorded quantity, by its group
             var store = r.Channels;
-            int Rank(string g) => g.StartsWith("Devre", StringComparison.Ordinal) ? 0 : g.StartsWith("Makineler", StringComparison.Ordinal) ? 1   // [analysis]
+            // [analysis] machines first where there are any (a cell's story is its cylinders, arm and PLC), then the circuit
+            int Rank(string g) => g.StartsWith("Makineler", StringComparison.Ordinal) ? 0 : g.StartsWith("Devre", StringComparison.Ordinal) ? 1
                 : g.StartsWith("Eklemler", StringComparison.Ordinal) ? 2 : g.StartsWith("Gövdeler", StringComparison.Ordinal) ? 3
                 : g.StartsWith("Sahne/Gelen", StringComparison.Ordinal) ? 6 : g.StartsWith("Sahne", StringComparison.Ordinal) ? 4 : 5;
             var shown = new Dictionary<string, int>(StringComparer.Ordinal);

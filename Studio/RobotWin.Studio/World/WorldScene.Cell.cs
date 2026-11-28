@@ -228,7 +228,63 @@ namespace RobotWin.Studio.World
                 _cellGroup.Children.Remove(_cartons[id].Group);
                 _cartons.Remove(id);
             }
+
+            ReplayBeams(pb);
         }
+
+        /// <summary>
+        /// [analysis] The light curtains' and photoelectric sensors' light at the replay's frame, from the render's beam channels:
+        /// a cut beam ends where it was cut, bright, with a spot.
+        /// </summary>
+        private void ReplayBeams(IScenePlayback pb)
+        {
+            var cutColor = Color.FromRgb(0xFF, 0x3B, 0x30);
+            var dim = Color.FromRgb(0x7A, 0x1E, 0x1E);
+            void Beam(Point3D a, Point3D b, bool cut, double thick, double thin, double spot)
+            {
+                var color = cut ? cutColor : dim;
+                _beamGroup.Children.Add(new GeometryModel3D(Tube(new List<Point3D> { a, b }, cut ? thick : thin, 5), new EmissiveMaterial(new SolidColorBrush(color))));
+                if (cut && spot > 0) _beamGroup.Children.Add(new GeometryModel3D(M.Sphere(spot, b.X, b.Y, b.Z, 8), new EmissiveMaterial(new SolidColorBrush(color))));
+            }
+
+            foreach (var it in _items.Values)
+            {
+                string id = it.Object.Id;
+                if (it.Object.PartId == CellParts.CurtainId)
+                {
+                    if (!double.IsFinite(pb.Value("machine/" + id + "/b1"))) continue;   // a render from before the beams were recorded
+                    if (!_beamShapes.TryGetValue(id, out var shape)) _beamShapes[id] = shape = WorldPhysics.CurtainBeams(it.Object);
+                    for (int k = 0; k < shape.Count; k++)
+                    {
+                        double reach = pb.Value("machine/" + id + "/b" + (k + 1));
+                        if (!double.IsFinite(reach)) reach = 1;
+                        var (la, lb) = shape[k];
+                        var a = it.Current.Transform(new Point3D(la.X, la.Y, la.Z));
+                        var b = it.Current.Transform(new Point3D(la.X + (lb.X - la.X) * reach, la.Y + (lb.Y - la.Y) * reach, la.Z + (lb.Z - la.Z) * reach));
+                        Beam(a, b, reach < 0.999, 0.0018, 0.0008, 0.006);
+                    }
+                }
+                else if (it.Object.PartId == CellParts.PhotoId)
+                {
+                    double dist = pb.Value("machine/" + id + "/dist"), seen = pb.Value("machine/" + id + "/seen");
+                    if (!double.IsFinite(dist)) continue;
+                    if (!_photoShapes.TryGetValue(id, out var line)) _photoShapes[id] = line = WorldPhysics.PhotoBeam(it.Object);
+                    double reach = dist > 0 ? dist : line.Range;
+                    var a = it.Current.Transform(new Point3D(line.From.X, line.From.Y, line.From.Z));
+                    var b = it.Current.Transform(new Point3D(line.From.X + line.Dir.X * reach, line.From.Y + line.Dir.Y * reach, line.From.Z + line.Dir.Z * reach));
+                    bool present = double.IsFinite(seen) && seen > 0.5;
+                    var color = present ? cutColor : dim;
+                    _beamGroup.Children.Add(new GeometryModel3D(Tube(new List<Point3D> { a, b }, present ? 0.0015 : 0.0007, 5), new EmissiveMaterial(new SolidColorBrush(color))));
+                    if (dist > 0) _beamGroup.Children.Add(new GeometryModel3D(M.Sphere(0.004, b.X, b.Y, b.Z, 8), new EmissiveMaterial(new SolidColorBrush(color))));
+                }
+            }
+        }
+
+        private readonly Dictionary<string, IReadOnlyList<(RobotTwin.CoreSim.Mechanics.Vec3 A, RobotTwin.CoreSim.Mechanics.Vec3 B)>> _beamShapes =
+            new Dictionary<string, IReadOnlyList<(RobotTwin.CoreSim.Mechanics.Vec3, RobotTwin.CoreSim.Mechanics.Vec3)>>(StringComparer.Ordinal);
+
+        private readonly Dictionary<string, (RobotTwin.CoreSim.Mechanics.Vec3 From, RobotTwin.CoreSim.Mechanics.Vec3 Dir, double Range)> _photoShapes =
+            new Dictionary<string, (RobotTwin.CoreSim.Mechanics.Vec3, RobotTwin.CoreSim.Mechanics.Vec3, double)>(StringComparer.Ordinal);
 
         private static Matrix3D Mat(Transform3 t) => CellModels.MatrixOf(t);
 

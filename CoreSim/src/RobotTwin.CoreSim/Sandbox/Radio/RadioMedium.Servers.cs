@@ -19,6 +19,7 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
         public NetServer AddServer(NetServer s)
         {
             lock (_gate) _servers.Add(s);
+            s.Say = (t, line) => Raise(t, s.Id, s.Name + ": " + line);
             return s;
         }
 

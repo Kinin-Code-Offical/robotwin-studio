@@ -202,6 +202,17 @@ namespace RobotTwin.CoreSim.Sandbox
         public bool Blocked { get; internal set; }
         public List<(Vec3 From, Vec3 To, bool Cut)> Beams { get; } = new List<(Vec3, Vec3, bool)>();
 
+        /// <summary>The beams in the curtain's own frame (WorldPhysics.CurtainBeams).</summary>
+        internal List<(Vec3 A, Vec3 B)>? Local;
+
+        /// <summary>[analysis] How far along beam <paramref name="k"/> the light gets before something cuts it (1: through).</summary>
+        public double Reach(int k)
+        {
+            if (k < 0 || k >= Beams.Count || Width <= 0) return 1;
+            var (from, to, cut) = Beams[k];
+            return cut ? Math.Max(0, Math.Min(1, (to - from).Length / Width)) : 1;
+        }
+
         /// <summary>Remaining time of a simulated intrusion (see <see cref="WorldPhysics.InterruptCurtain"/>).</summary>
         internal double PendingTest;
     }
@@ -647,6 +658,37 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>Height of the lowest curtain beam above the floor (m).</summary>
         public const double CurtainBase = 0.25;
 
+        /// <summary>
+        /// [cell] [analysis] A light curtain's beams in its own frame, from the left post to the right, bottom to top: where the
+        /// simulation casts them, and where a render's replay draws them.
+        /// </summary>
+        public static IReadOnlyList<(Vec3 A, Vec3 B)> CurtainBeams(WorldObject o)
+        {
+            var p = ParamsOf(o);
+            return CurtainBeams(Math.Max(0.1, CellParts.Num(p, "width", 0.9)), Math.Max(0.1, CellParts.Num(p, "height", 1.2)),
+                (int)Math.Max(2, Math.Min(64, CellParts.Num(p, "beams", 12))));
+        }
+
+        private static List<(Vec3 A, Vec3 B)> CurtainBeams(double width, double height, int count)
+        {
+            var list = new List<(Vec3, Vec3)>(count);
+            for (int k = 0; k < count; k++)
+            {
+                double z = CurtainBase + height * k / Math.Max(1, count - 1);
+                list.Add((new Vec3(0, -width / 2, z), new Vec3(0, width / 2, z)));
+            }
+
+            return list;
+        }
+
+        /// <summary>[cell] [analysis] A photoelectric sensor's light in its own frame: from its front face along +X, up to its range.</summary>
+        public static (Vec3 From, Vec3 Dir, double Range) PhotoBeam(WorldObject o)
+        {
+            var g = CellGeometry.For(o);
+            double front = g?.Max.X ?? 0.015, height = g != null ? (g.Min.Z + g.Max.Z) / 2 : 0.025;
+            return (new Vec3(front + 0.0005, 0, height), Vec3.UnitX, Math.Max(0.005, CellParts.Num(ParamsOf(o), "range", 0.3)));
+        }
+
         // ================================================================ step
 
         private static bool PinHigh(DigitalPin? pin, AnalogSimulator? sim)
@@ -963,11 +1005,11 @@ namespace RobotTwin.CoreSim.Sandbox
             lc.Beams.Clear();
             bool blocked = false;
             var own = lc.Own;
-            for (int k = 0; k < lc.BeamCount; k++)
+            lc.Local ??= CurtainBeams(lc.Width, lc.Height, lc.BeamCount);
+            foreach (var (la, lb) in lc.Local)
             {
-                double z = CurtainBase + lc.Height * k / Math.Max(1, lc.BeamCount - 1);
-                var a = frame.Apply(new Vec3(0, -lc.Width / 2, z));
-                var b = frame.Apply(new Vec3(0, lc.Width / 2, z));
+                var a = frame.Apply(la);
+                var b = frame.Apply(lb);
                 bool cut = Scene.Raycast(a, b - a, (b - a).Length, out var hit, x => !own.Contains(x) && x.SensorVisible, ground: false);
                 lc.Beams.Add((a, cut ? hit.Point : b, cut));
                 blocked |= cut;

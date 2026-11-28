@@ -59,7 +59,24 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
         public bool Tls { get; set; } = true;
 
         /// <summary>[netsrv-tls] The server's certificate as PEM, for a sketch's setCACert().</summary>
-        public string CertificatePem => TlsSession.CertificatePem(CertificateName);
+        public string CertificatePem => TlsSession.CertificatePem(CertificateName, Identity);
+
+        /// <summary>
+        /// [netsrv-tls] The server's identity, its certificate and private key as base64 PKCS#12, as its world keeps it (the
+        /// object's <see cref="IdentityKey"/> parameter); null: a certificate made for this session only.
+        /// </summary>
+        public string? Identity { get; set; }
+
+        public const string IdentityKey = "tls_identity";
+
+        /// <summary>[netsrv-tls] A new identity for a server named <paramref name="hostname"/> (see <see cref="Identity"/>).</summary>
+        public static string NewIdentity(string hostname) => TlsSession.NewIdentity(hostname);
+
+        /// <summary>[netsrv-tls] The DNS name an identity was made for (null when it does not read).</summary>
+        public static string? IdentityName(string identity) => TlsSession.IdentityName(identity);
+
+        /// <summary>[netsrv-tls] The certificate a server named <paramref name="hostname"/> presents, as PEM.</summary>
+        public static string CertificateFor(string hostname, string? identity = null) => TlsSession.CertificatePem(hostname, identity);
 
         internal string CertificateName => Hostnames.Count > 0 ? Hostnames[0] : "sunucu.robotwin";
 
@@ -80,13 +97,31 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
         /// <summary>What happened on it, newest last (the last 200 lines): connections, publishes, requests.</summary>
         public List<string> Log { get; } = new List<string>();
 
-        internal Action<string>? Say;
+        /// <summary>[netsrv] Connections and disconnections go to the world's events too (the medium's event list).</summary>
+        internal Action<double, string>? Say;
 
-        internal void Note(double t, string line)
+        private readonly object _logGate = new object();
+
+        /// <summary>HTTP requests and NTP requests answered since the start.</summary>
+        public long HttpRequests { get; internal set; }
+
+        public long NtpRequests { get; private set; }
+
+        internal void Note(double t, string line, bool raise = false)
         {
-            Log.Add(string.Format(CultureInfo.InvariantCulture, "[{0:0.000} s] {1}", t, line));
-            if (Log.Count > 200) Log.RemoveAt(0);
-            Say?.Invoke(line);
+            lock (_logGate)
+            {
+                Log.Add(string.Format(CultureInfo.InvariantCulture, "[{0:0.000} s] {1}", t, line));
+                if (Log.Count > 200) Log.RemoveAt(0);
+            }
+
+            if (raise) Say?.Invoke(t, line);
+        }
+
+        /// <summary>The last <paramref name="count"/> log lines, copied (the simulation writes the log on its own thread).</summary>
+        public IReadOnlyList<string> LogTail(int count)
+        {
+            lock (_logGate) return Log.Skip(Math.Max(0, Log.Count - count)).ToList();
         }
 
         public bool Resolves(string host) =>
@@ -97,8 +132,8 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
         {
             if (port == 1883 && Mqtt) return Broker.Open(client, t);
             if (port == 80 && Http) return new HttpSession(this, client);
-            if (port == 8883 && Mqtt && Tls) return new TlsSession(Broker.Open(client, t), CertificateName, Latency);   // [netsrv-tls]
-            if (port == 443 && Http && Tls) return new TlsSession(new HttpSession(this, client), CertificateName, Latency);
+            if (port == 8883 && Mqtt && Tls) return new TlsSession(Broker.Open(client, t), CertificateName, Latency, Identity);   // [netsrv-tls]
+            if (port == 443 && Http && Tls) return new TlsSession(new HttpSession(this, client), CertificateName, Latency, Identity);
             return null;
         }
 
@@ -106,6 +141,7 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
         internal byte[]? NtpReply(byte[] request, double t)
         {
             if (!Ntp || request.Length < 48) return null;
+            NtpRequests++;
             var r = new byte[48];
             r[0] = 0x24;   // no leap warning, version 4, mode 4 (server)
             r[1] = 1;      // stratum 1: a reference clock
@@ -188,7 +224,16 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
         /// <summary>Messages published since the start.</summary>
         public long Published { get; private set; }
 
-        public IReadOnlyList<string> Clients => _sessions.Where(s => s.Connected).Select(s => s.ClientId).ToList();
+        /// <summary>The connected clients' ids (a copy made when one comes or goes, so another thread can read it).</summary>
+        public IReadOnlyList<string> Clients { get; private set; } = Array.Empty<string>();
+
+        public int RetainedCount { get; private set; }
+
+        private void Refresh()
+        {
+            Clients = _sessions.Where(s => s.Connected).Select(s => s.ClientId).ToList();
+            RetainedCount = Retained.Count;
+        }
 
         internal INetSession Open(string client, double t)
         {
@@ -200,7 +245,8 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
         internal void Gone(MqttSession s, double t, bool clean)
         {
             _sessions.Remove(s);
-            if (s.Connected) _server.Note(t, $"MQTT: {s.ClientId} {(clean ? "ayrıldı" : "bağlantısı koptu")}");
+            Refresh();
+            if (s.Connected) _server.Note(t, clean ? $"MQTT: {s.ClientId} ayrıldı" : $"MQTT: {s.ClientId} bağlantısı koptu", raise: true);
             if (!clean && s.Will is { } will) Publish(will.Topic, will.Payload, will.Qos, will.Retain, t, null);
         }
 
@@ -211,9 +257,10 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
             {
                 if (payload.Length == 0) Retained.Remove(topic);
                 else Retained[topic] = payload;
+                RetainedCount = Retained.Count;
             }
 
-            _server.Note(t, $"MQTT yayın {topic} = {Preview(payload)}" + (from != null ? $" ({from.ClientId})" : " (vasiyet)"));
+            _server.Note(t, from != null ? $"MQTT yayın {topic} = {Preview(payload)} ({from.ClientId})" : $"MQTT yayın {topic} = {Preview(payload)} (vasiyet)");
             foreach (var s in _sessions.ToList())
             {
                 int granted = -1;
@@ -231,7 +278,11 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
                 if (Matches(filter, kv.Key)) s.Deliver(kv.Key, kv.Value, 0, true, t + _server.Latency);
         }
 
-        internal void Connected(MqttSession s, double t) => _server.Note(t, $"MQTT: {s.ClientId} bağlandı");
+        internal void Connected(MqttSession s, double t)
+        {
+            Refresh();
+            _server.Note(t, $"MQTT: {s.ClientId} bağlandı", raise: true);
+        }
 
         internal double Latency => _server.Latency;
 
@@ -573,6 +624,7 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
                 content = "Method Not Allowed";
             }
 
+            _server.HttpRequests++;
             _server.Note(t, $"HTTP {method} {path} → {status} ({_client})");
             var bytes = Encoding.UTF8.GetBytes(content);
             var head = $"HTTP/1.1 {status} {(status == 200 ? "OK" : "Method Not Allowed")}\r\nContent-Type: {type}\r\nContent-Length: {bytes.Length}\r\nServer: RobotWin\r\nConnection: {(close ? "close" : "keep-alive")}\r\n\r\n";

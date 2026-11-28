@@ -122,10 +122,9 @@ namespace RobotTwin.CoreSim.Sandbox
         private void StepPhoto(MachinePhoto ph, double dt)
         {
             var frame = FrameOf(ph.Object.Id);
-            var g = CellGeometry.For(ph.Object);
-            double front = g?.Max.X ?? 0.015, height = g != null ? (g.Min.Z + g.Max.Z) / 2 : 0.025;
-            var from = frame.Apply(new Vec3(front + 0.0005, 0, height));
-            var dir = frame.ApplyVector(Vec3.UnitX);
+            var local = PhotoBeam(ph.Object);   // [analysis] the same line a render's replay draws
+            var from = frame.Apply(local.From);
+            var dir = frame.ApplyVector(local.Dir);
             var own = ph.Own;
             bool hit = Scene.Raycast(from, dir, ph.Range, out var h, x => !own.Contains(x) && x.SensorVisible, ground: true);
             string? fault = FaultNow(ph.Object, ph.Fault, ref ph.FaultSaid);

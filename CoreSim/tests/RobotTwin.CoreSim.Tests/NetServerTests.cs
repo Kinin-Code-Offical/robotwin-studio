@@ -104,6 +104,11 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal(0x30, got[0]);
             Assert.EndsWith("robot/1/temp21.5", Encoding.ASCII.GetString(got));
             Assert.Equal(1, s.Broker.Published);
+            // what the inspector shows: the connected clients, the retained count, the log; connections go to the events
+            Assert.Equal(new[] { "sensor-sub", "sensor-pub" }, s.Broker.Clients);
+            Assert.Equal(1, s.Broker.RetainedCount);
+            Assert.Contains(s.LogTail(20), l => l.EndsWith("MQTT: sensor-pub bağlandı"));
+            Assert.Contains(m.DrainEvents(), e => e.NodeId == "srv" && e.Message == "Sunucu: MQTT: sensor-sub bağlandı");
 
             // a later subscriber gets the retained message at once (its retain flag set)
             int ic = m.StreamConnect(c, s.Ip, 1883, t);
@@ -175,15 +180,27 @@ namespace RobotTwin.CoreSim.Tests
         {
             var a = Node("a", 1);
             var (m, s, t) = World(a);
+            // the identity the world keeps: the certificate a sketch was given with setCACert() verifies the server
+            s.Identity = NetServer.NewIdentity("sunucu.robotwin");
+            var ca = System.Security.Cryptography.X509Certificates.X509Certificate2.CreateFromPem(NetServer.CertificateFor("sunucu.robotwin", s.Identity));
             System.Security.Cryptography.X509Certificates.X509Certificate? seen = null;
+            bool verified = false;
+            byte[]? seenRaw = null;
             System.Net.Security.SslStream Open(ushort port)
             {
                 int id = m.StreamConnect(a, s.Ip, port, t);
                 Assert.True(id > 0);
-                var ssl = new System.Net.Security.SslStream(new MediumStream(m, a, id, t), false, (_, cert, _, _) =>
+                var ssl = new System.Net.Security.SslStream(new MediumStream(m, a, id, t), false, (_, cert, _, errors) =>
                 {
                     seen = cert;
-                    return true;   // setInsecure(): the board takes any certificate
+                    seenRaw = cert?.GetRawCertData();
+                    using var chain = new System.Security.Cryptography.X509Certificates.X509Chain();
+                    chain.ChainPolicy.TrustMode = System.Security.Cryptography.X509Certificates.X509ChainTrustMode.CustomRootTrust;
+                    chain.ChainPolicy.CustomTrustStore.Add(ca);
+                    chain.ChainPolicy.RevocationMode = System.Security.Cryptography.X509Certificates.X509RevocationMode.NoCheck;
+                    verified = cert != null && chain.Build(new System.Security.Cryptography.X509Certificates.X509Certificate2(cert))
+                               && (errors & System.Net.Security.SslPolicyErrors.RemoteCertificateNameMismatch) == 0;
+                    return true;   // setInsecure() takes any certificate; setCACert() is what "verified" checks
                 });
                 ssl.AuthenticateAsClient("sunucu.robotwin");
                 return ssl;
@@ -192,6 +209,7 @@ namespace RobotTwin.CoreSim.Tests
             using (var mqtt = Open(8883))
             {
                 Assert.Contains("CN=sunucu.robotwin", seen!.Subject);
+                Assert.True(verified, "the kept certificate, given as the CA, verifies the server under its name");
                 var c = Connect("tls-client");
                 mqtt.Write(c, 0, c.Length);
                 mqtt.Flush();
@@ -212,6 +230,10 @@ namespace RobotTwin.CoreSim.Tests
             }
 
             Assert.StartsWith("-----BEGIN CERTIFICATE-----", s.CertificatePem);
+            Assert.Equal(ca.RawData, seenRaw);
+            Assert.Equal("sunucu.robotwin", NetServer.IdentityName(s.Identity));
+            // another server, another name: its own certificate
+            Assert.NotEqual(NetServer.CertificateFor("sunucu.robotwin"), NetServer.CertificateFor("baska.robotwin"));
         }
 
         [Fact]
@@ -238,6 +260,8 @@ namespace RobotTwin.CoreSim.Tests
             uint sec = (uint)(reply.Data[40] << 24 | reply.Data[41] << 16 | reply.Data[42] << 8 | reply.Data[43]);
             Assert.Equal(4, reply.Data[0] & 7);
             Assert.InRange(sec - 2208988800u, 1_800_000_000u, 1_800_000_000u + (uint)t + 1);
+            Assert.Equal(3, s.HttpRequests);
+            Assert.Equal(1, s.NtpRequests);
         }
     }
 }

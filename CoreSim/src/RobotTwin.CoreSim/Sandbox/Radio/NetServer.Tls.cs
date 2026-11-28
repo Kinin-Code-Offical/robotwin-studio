@@ -16,31 +16,75 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
     /// thread of its own but in lockstep: each time bytes come from the board they are handed over and the engine is let run
     /// until it waits for more, so what it answers, and when (in world time), depends only on what came. The server's
     /// certificate is self-signed (RSA 2048, its name in it): a sketch connects with setInsecure(), or with the
-    /// certificate the server gives as its CA.
+    /// certificate the server gives as its CA. The world keeps its server's identity (certificate and key), so a certificate
+    /// pasted into a sketch stays the server's from one session to the next.
     /// </summary>
     internal sealed class TlsSession : INetSession
     {
         private static readonly object CertGate = new object();
-        private static X509Certificate2? _cert;
+        private static readonly Dictionary<string, X509Certificate2> Certs = new Dictionary<string, X509Certificate2>(StringComparer.Ordinal);
 
-        /// <summary>The server's certificate (one for the process, made on first use; its key goes with the process).</summary>
-        internal static X509Certificate2 Certificate(string name)
+        /// <summary>
+        /// A new identity for a server named <paramref name="name"/>: a self-signed certificate (RSA 2048, the name as its
+        /// subject and DNS name, a CA so it can be its own root) with its private key, as base64 PKCS#12.
+        /// </summary>
+        internal static string NewIdentity(string name)
         {
+            using var rsa = RSA.Create(2048);
+            var req = new CertificateRequest("CN=" + name + ", O=RobotWin", rsa, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+            var san = new SubjectAlternativeNameBuilder();
+            san.AddDnsName(name);
+            req.CertificateExtensions.Add(san.Build());
+            req.CertificateExtensions.Add(new X509BasicConstraintsExtension(true, false, 0, true));
+            using var made = req.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddYears(20));
+            return Convert.ToBase64String(made.Export(X509ContentType.Pfx));
+        }
+
+        /// <summary>
+        /// The certificate a server presents: the identity its world keeps, or (none kept, or one that does not read) one made
+        /// for its name for this process. Each is loaded once; Windows' TLS needs the key in a key container, held while the
+        /// process runs.
+        /// </summary>
+        internal static X509Certificate2 Certificate(string name, string? identity = null)
+        {
+            string key = string.IsNullOrWhiteSpace(identity) ? "name:" + name : "id:" + identity!.Trim();
             lock (CertGate)
             {
-                if (_cert != null) return _cert;
-                using var rsa = RSA.Create(2048);
-                var req = new CertificateRequest("CN=" + name + ", O=RobotWin", rsa, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
-                var san = new SubjectAlternativeNameBuilder();
-                san.AddDnsName(name);
-                req.CertificateExtensions.Add(san.Build());
-                req.CertificateExtensions.Add(new X509BasicConstraintsExtension(true, false, 0, true));
-                var made = req.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddYears(10));
-                // Windows' TLS needs the key in a key container: through a PFX, held only while the process runs
-                _cert = RuntimeInformation.IsOSPlatform(OSPlatform.Windows) ? Reload(made.Export(X509ContentType.Pfx)) : made;
-                var keep = _cert;
+                if (Certs.TryGetValue(key, out var cert)) return cert;
+                cert = null!;
+                if (!string.IsNullOrWhiteSpace(identity))
+                {
+                    try
+                    {
+                        cert = Reload(Convert.FromBase64String(identity!.Trim()));
+                    }
+                    catch (Exception e) when (e is FormatException || e is CryptographicException)
+                    {
+                        return Certificate(name);   // a damaged identity: the server still answers, with a certificate of the session
+                    }
+                }
+                else
+                {
+                    cert = Reload(Convert.FromBase64String(NewIdentity(name)));
+                }
+
+                Certs[key] = cert;
+                var keep = cert;
                 AppDomain.CurrentDomain.ProcessExit += (_, _) => keep.Dispose();
-                return _cert;
+                return cert;
+            }
+        }
+
+        /// <summary>The DNS name an identity's certificate was made for (null when it does not read).</summary>
+        internal static string? IdentityName(string identity)
+        {
+            try
+            {
+                return Certificate("?", identity).GetNameInfo(X509NameType.DnsName, false);
+            }
+            catch (CryptographicException)
+            {
+                return null;
             }
         }
 
@@ -52,8 +96,8 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
 #endif
 
         /// <summary>The certificate as PEM (what setCACert() takes).</summary>
-        internal static string CertificatePem(string name) =>
-            "-----BEGIN CERTIFICATE-----\n" + Convert.ToBase64String(Certificate(name).RawData, Base64FormattingOptions.InsertLineBreaks).Replace("\r\n", "\n") + "\n-----END CERTIFICATE-----\n";
+        internal static string CertificatePem(string name, string? identity = null) =>
+            "-----BEGIN CERTIFICATE-----\n" + Convert.ToBase64String(Certificate(name, identity).RawData, Base64FormattingOptions.InsertLineBreaks).Replace("\r\n", "\n") + "\n-----END CERTIFICATE-----\n";
 
         private readonly INetSession _inner;
         private readonly double _latency;
@@ -65,11 +109,11 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
         private long _waits;
         private double _now;
 
-        public TlsSession(INetSession inner, string serverName, double latency)
+        public TlsSession(INetSession inner, string serverName, double latency, string? identity = null)
         {
             _inner = inner;
             _latency = latency;
-            var cert = Certificate(serverName);
+            var cert = Certificate(serverName, identity);
             _thread = new Thread(() => Run(cert)) { IsBackground = true, Name = "RobotWin TLS sunucusu" };
             _thread.Start();
             Settle();   // until the engine waits for the ClientHello

@@ -69,6 +69,9 @@ namespace RobotWin.Studio.Pages
                 case WirelessParts.IrRemoteId:
                     IrRemoteSection(o);
                     break;
+                case WirelessParts.NetServerId:   // [netsrv]
+                    NetServerSection(o);
+                    break;
                 default:
                     if (IsEsp32Object(world, o)) Esp32RadioSection(o);
                     break;
@@ -78,6 +81,33 @@ namespace RobotWin.Studio.Pages
             {
                 Inspector.Children.Add(Note($"USB: {host.Name} {(WorldUsb.IsPlugged(host) ? "takılı — 5 V VBUS ve seri monitör bağlı" : "çıkarılmış — USB'den güç ve seri bağlantı yok")}"));
             }
+        }
+
+        /// <summary>
+        /// [netsrv] The internet server: its clients, traffic and last log lines while the world runs, and its certificate
+        /// for a sketch's <c>setCACert()</c> (a TLS client that checks the server needs it).
+        /// </summary>
+        private void NetServerSection(WorldObject o)
+        {
+            Inspector.Children.Add(Caption("İnternet sunucusu"));
+            Inspector.Children.Add(LiveText());
+            Inspector.Children.Add(Action("Sertifikayı kopyala (setCACert için)", () =>
+            {
+                string host = o.Parameters.TryGetValue("hostname", out var h) && !string.IsNullOrWhiteSpace(h) ? h.Trim() : "sunucu.robotwin";
+                // the world keeps the server's identity, so the certificate pasted into a sketch stays this server's; a new one
+                // when there is none yet or the server was renamed (its name is in the certificate)
+                string? identity = o.Parameters.TryGetValue(NetServer.IdentityKey, out var kept) && !string.IsNullOrWhiteSpace(kept) ? kept : null;
+                if (identity == null || !string.Equals(NetServer.IdentityName(identity), host, StringComparison.OrdinalIgnoreCase))
+                {
+                    string made = NetServer.NewIdentity(host);
+                    Edit("Sunucu sertifikası üretildi", () => o.Parameters[NetServer.IdentityKey] = made);
+                    identity = made;
+                }
+
+                string pem = NetServer.CertificateFor(host, identity).TrimEnd();
+                Clipboard.SetText("// " + host + " (RobotWin) — client.setCACert(ROOT_CA);\nstatic const char ROOT_CA[] = R\"PEM(\n" + pem + "\n)PEM\";\n");
+                W.Status = "Sunucunun sertifikası panoya kopyalandı: çizime yapıştırıp WiFiClientSecure'a setCACert(ROOT_CA) ile verin.";
+            }, "Kendinden imzalı sertifika sunucunun adına (DNS) göre üretilir. Çizimde setCACert ile verilirse TLS istemcisi sunucuyu doğrular; setInsecure() ile doğrulamadan da bağlanılır."));
         }
 
         private bool IsEsp32Object(WorldDocument world, WorldObject o)
@@ -305,6 +335,17 @@ namespace RobotWin.Studio.Pages
                 {
                     _radioLive.Text = $"Durum   : {esp.Status}\nWi-Fi MAC: {esp.MacText}\nBT MAC  : {esp.BluetoothMacText}\nPaket   : TX {esp.Stats.TxRate(radio.Time):0}/s · RX {esp.Stats.RxRate(radio.Time):0}/s · kayıp {esp.Stats.LostPackets}";
                 }
+                else if (radio.Servers.FirstOrDefault(s => s.Id == o.Id) is { } srv)   // [netsrv]
+                {
+                    var sb = new StringBuilder();
+                    sb.AppendLine($"Adres   : {RadioMedium.FormatIp(srv.Ip)} · {(srv.AnyName ? "her ad bu sunucuya" : string.Join(", ", srv.Hostnames))}");
+                    var clients = srv.Broker.Clients;
+                    sb.AppendLine($"MQTT    : {clients.Count} istemci · {srv.Broker.Published} yayın · {srv.Broker.RetainedCount} saklanan ileti");
+                    if (clients.Count > 0) sb.AppendLine($"İstemci : {string.Join(", ", clients)}");
+                    sb.AppendLine($"HTTP    : {srv.HttpRequests} istek · NTP: {srv.NtpRequests} istek");
+                    foreach (var line in srv.LogTail(8)) sb.AppendLine(line);
+                    _radioLive.Text = sb.ToString().TrimEnd();
+                }
             }
 
             if (DockShowing("rf", DockRf)) UpdateRfPanel();   // [dock] also when it sits on a side or in its own window
@@ -375,6 +416,14 @@ namespace RobotWin.Studio.Pages
                     line.Foreground = new SolidColorBrush(RobotWin.Studio.World.RadioOverlay.RssiColor(l.RssiDbm));
                     RfTable.Children.Add(line);
                 }
+            }
+
+            if (radio.Servers.Count > 0)   // [netsrv] the internet behind the router
+            {
+                RfTable.Children.Add(MonoLine(" ", false));
+                RfTable.Children.Add(MonoLine("İnternet sunucuları", true));
+                foreach (var s in radio.Servers)
+                    RfTable.Children.Add(MonoLine($"{Trim(s.Name, 22),-22} {RadioMedium.FormatIp(s.Ip),-15} MQTT: {s.Broker.Clients.Count} istemci, {s.Broker.Published} yayın · HTTP: {s.HttpRequests} · NTP: {s.NtpRequests}"));
             }
 
             if (radio.Ir.Emitters.Count + radio.Ir.Receivers.Count > 0)

@@ -145,6 +145,7 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
                         };
                         string host = Text(p, "hostname", "sunucu.robotwin");
                         if (host.Length > 0) srv.Hostnames.Add(host);
+                        if (o.Parameters.TryGetValue(NetServer.IdentityKey, out var identity) && !string.IsNullOrWhiteSpace(identity)) srv.Identity = identity;
                         m.AddServer(srv);
                         break;
                     }

@@ -276,6 +276,27 @@ namespace RobotTwin.CoreSim.Tests
             Assert.All(boxes, b => Assert.InRange(b.Z, 0.64, 0.66));   // centres: belt 0.60 + half a box
         }
 
+        /// <summary>[analysis] A part standing in a curtain cuts the beams it crosses where its near face is: what the render's replay draws.</summary>
+        [Fact]
+        public void ACurtainsBeamsStopAtWhatStandsInThem()
+        {
+            var w = new WorldDocument();
+            var lc = w.AddComponent(Lib, "light-curtain-900", new WorldPose { X = 1.5 });
+            lc.IsStatic = true;
+            var block = w.AddComponent(Lib, "modbus-io-8di8do", new WorldPose { X = 1.5, Y = 0.2, Z = 0.33 });
+            block.IsStatic = true;
+            var p = WorldPhysics.Build(w, Geometry, null);
+            Run(p, 0.1);
+            var c = p.CurtainOf(lc.Id)!;
+            var shape = WorldPhysics.CurtainBeams(lc);
+            Assert.Equal(shape.Count, c.Beams.Count);
+            var reach = Enumerable.Range(0, shape.Count).Select(c.Reach).ToList();
+            _out.WriteLine(string.Join(" ", reach.Select(r => r.ToString("0.000"))));
+            Assert.True(c.Blocked);
+            Assert.Contains(reach, r => r > 0.5 && r < 0.72);   // cut at the block's face, short of y = 0.2 (0.72 of the way)
+            Assert.Contains(reach, r => r == 1);                // the beams above it go through
+        }
+
         [Fact]
         public void LightCurtainStopsTheArm()
         {

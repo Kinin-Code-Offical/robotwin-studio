@@ -90,10 +90,22 @@ namespace RobotTwin.CoreSim.Analysis.Recording
                 Add(cv.Object, "travel", "bant yolu", "m", () => cv.Travel);
             }
 
-            foreach (var cu in ph.Curtains) Add(cu.Object, "blocked", "ışın kesildi", "", () => B(cu.Blocked));
+            foreach (var cu in ph.Curtains)
+            {
+                Add(cu.Object, "blocked", "ışın kesildi", "", () => B(cu.Blocked));
+                // each beam: how far along it the light gets (1 through, less where a hand or a part cuts it)
+                int beams = WorldPhysics.CurtainBeams(cu.Object).Count;
+                for (int k = 0; k < beams; k++)
+                {
+                    int beam = k;
+                    Add(cu.Object, "b" + (k + 1), $"ışın {k + 1}", "", () => cu.Reach(beam));
+                }
+            }
+
             foreach (var p in ph.PhotoSensors)
             {
                 Add(p.Object, "out", "çıkış", "", () => B(p.Output));
+                Add(p.Object, "seen", "cisim görüyor", "", () => B(p.Present));
                 Add(p.Object, "dist", "cisme uzaklık", "m", () => double.IsNaN(p.Distance) ? 0 : p.Distance);
             }
 

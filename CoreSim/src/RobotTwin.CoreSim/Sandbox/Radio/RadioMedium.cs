@@ -92,9 +92,11 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
             }
         }
 
-        private void Raise(double t, RadioNode node, string message, bool warning = false)
+        private void Raise(double t, RadioNode node, string message, bool warning = false) => Raise(t, node.Id, message, warning);
+
+        private void Raise(double t, string id, string message, bool warning = false)
         {
-            var e = new RadioEvent(t, node.Id, message, warning);
+            var e = new RadioEvent(t, id, message, warning);
             _events.Add(e);
             if (_events.Count > 500) _events.RemoveAt(0);
             Event?.Invoke(e);
