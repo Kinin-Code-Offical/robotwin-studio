@@ -166,6 +166,17 @@ class RobotWinClient:
         return self.call("object.set_pose", id=object_id, position=_list(position), orientation=_list(orientation),
                          rpy_deg=_list(rpy_deg), keep_velocity=keep_velocity or None)
 
+    # ------------------------------------------------------------------ machines
+
+    def machines(self) -> List[dict]:
+        """The world's machines (cylinders, hydraulic and pneumatic units, grippers, conveyors, curtains, sensors, PLCs,
+        arms, pressure vessels, wings) with the quantities each gives: [{id, name, part, quantities: [{key, label, unit}]}]."""
+        return self.call("machine.list")
+
+    def machine(self, object_id: str) -> dict:
+        """A machine's state now, {key: value} (pressures in bar gauge, positions in m, flows in L/min)."""
+        return self.call("machine.get", id=object_id)
+
     # ------------------------------------------------------------------ sensors
 
     def sensors(self) -> List[dict]:

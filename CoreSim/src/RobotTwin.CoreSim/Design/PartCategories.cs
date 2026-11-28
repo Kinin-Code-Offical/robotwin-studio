@@ -43,11 +43,13 @@ namespace RobotTwin.CoreSim.Design
             // Kartlar
             ["arduino-uno"] = "Arduino", ["arduino-nano"] = "Arduino", ["esp32-devkitc"] = "ESP32", ["esp32-devkit-v1"] = "ESP32", ["flight-controller"] = "Uçuş kontrolcüsü",
             // Kablosuz & USB
-            ["gamepad-wireless"] = "Kumanda", ["usb-host"] = "USB", ["wifi-router"] = "Wi-Fi & BLE", ["ble-beacon"] = "Wi-Fi & BLE",
+            ["gamepad-wireless"] = "Kumanda", ["usb-host"] = "USB", ["wifi-router"] = "Wi-Fi & BLE", ["ble-beacon"] = "Wi-Fi & BLE", ["net-server"] = "İnternet",
             ["ir-remote"] = "Kızılötesi", ["ir-receiver"] = "Kızılötesi",
             // Robot hücresi
             ["robot-arm"] = "Robot & tutucu", ["gripper-parallel"] = "Robot & tutucu", ["vacuum-cup"] = "Robot & tutucu", ["conveyor"] = "Taşıma", ["pallet"] = "Taşıma",
             ["light-curtain"] = "Güvenlik", ["fence-panel"] = "Güvenlik", ["robot-pedestal"] = "Montaj",
+            ["photo-sensor"] = "Sensör", ["limit-switch"] = "Sensör", ["plc"] = "Kontrol & haberleşme", ["modbus-io"] = "Kontrol & haberleşme",
+            ["pneumatic-cylinder"] = "Pnömatik", ["compressor"] = "Pnömatik", ["hydraulic-cylinder"] = "Hidrolik", ["hydraulic-unit"] = "Hidrolik",
             // Sensör (genel)
             ["hc-sr04"] = "Mesafe", ["sensor-module"] = "Modül"
         };

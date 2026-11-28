@@ -230,6 +230,21 @@ namespace RobotTwin.CoreSim.Automation
                 return a;
             });
             Add("object.get_pose", "{id} → {position, orientation[x,y,z,w], rpy, linear_velocity, angular_velocity}", p => Pose(ObjectId(J.ReqStr(p, "id"))));
+
+            // ---------------------------------------------------------------- machines [api] (Sandbox/MachineQuantities.cs)
+            Add("machine.list", "→ [{id, name, part, quantities:[{key, label, unit}]}] — silindirler, hidrolik ve pnömatik üniteler, tutucular, bantlar, perdeler, sensörler, PLC'ler, kollar, kaplar, kanatlar", p =>
+            {
+                var a = new JsonArray();
+                foreach (var g in Machines().GroupBy(q => q.Object))
+                {
+                    var qs = new JsonArray();
+                    foreach (var q in g) qs.Add(new JsonObject { ["key"] = q.Key, ["label"] = q.Label, ["unit"] = q.Unit });
+                    a.Add(new JsonObject { ["id"] = g.Key.Id, ["name"] = g.Key.Name, ["part"] = g.Key.PartId, ["quantities"] = qs });
+                }
+
+                return a;
+            });
+            Add("machine.get", "{id} → {anahtar: değer} — makinenin şimdiki durumu (basınç bar, konum m, debi L/dk …)", p => Machine(ObjectId(J.ReqStr(p, "id"))));
             Add("object.set_pose", "{id, position?, orientation?[x,y,z,w] | rpy_deg?, keep_velocity?} — tüm montaj birlikte taşınır", p =>
             {
                 string id = ObjectId(J.ReqStr(p, "id"));
@@ -578,12 +593,13 @@ namespace RobotTwin.CoreSim.Automation
             return o;
         }
 
-        /// <summary>A sensor by name, "pose:&lt;object&gt;", "status", "flight", or a part's circuit state ("part:&lt;ref&gt;").</summary>
+        /// <summary>A sensor by name, "pose:&lt;object&gt;", "machine:&lt;object&gt;", "status", "flight", or a part's circuit state ("part:&lt;ref&gt;").</summary>
         private JsonNode? Observe(string name)
         {
             var r = R;
             if (r.Sensors.TryGet(name, out _)) return r.Sensors.Read(name);
             if (name.StartsWith("pose:", StringComparison.Ordinal)) return Pose(ObjectId(name.Substring(5)));
+            if (name.StartsWith("machine:", StringComparison.Ordinal)) return Machine(ObjectId(name.Substring(8)));   // [api]
             if (name.StartsWith("part:", StringComparison.Ordinal)) return Call("circuit.part", new JsonObject { ["ref"] = name.Substring(5) });
             if (name.StartsWith("pin:", StringComparison.Ordinal))
             {
@@ -594,6 +610,24 @@ namespace RobotTwin.CoreSim.Automation
             if (name == "status") return r.Status();
             if (name == "flight") return V.FlightStatus();
             throw ApiException.Missing("Gözlem '" + name + "'");
+        }
+
+        private (WorldPhysics Physics, List<MachineQuantities.Quantity> List)? _machineList;
+
+        /// <summary>[api] The loaded world's machine quantities (made again when a reset builds new physics).</summary>
+        private List<MachineQuantities.Quantity> Machines()
+        {
+            if (R is not WorldRunner wr || wr.Physics is not { } ph) return new List<MachineQuantities.Quantity>();
+            if (_machineList is not { } m || !ReferenceEquals(m.Physics, ph)) _machineList = m = (ph, MachineQuantities.Of(ph, wr.World));
+            return m.List;
+        }
+
+        private JsonObject Machine(string id)
+        {
+            var o = new JsonObject();
+            foreach (var q in Machines().Where(q => q.Object.Id == id)) o[q.Key] = q.Read();
+            if (o.Count == 0) throw ApiException.Missing("Makine '" + id + "'");
+            return o;
         }
 
         private string ObjectId(string key)

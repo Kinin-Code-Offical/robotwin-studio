@@ -144,8 +144,8 @@ firmware ≈ 0.8× (cycle-accurate AVR emulation). Use more processes for throug
 `actions` items: `{actuator, mode, value, ...}` (as `actuator.set`), `{pin, board?, mode, duty?, frequency?, angle?}`
 (as `pin.write`), `{drive: {v, w, ...}}`, `{flight: {...}}` (as `flight.set`), or `{method, params}` (any method).
 
-`observe` names: any sensor name, `pose:<object>`, `pin:<board>.<pin>` (or `pin:<pin>`), `part:<ref>`,
-`status`, `flight`.
+`observe` names: any sensor name, `pose:<object>`, `machine:<object>`, `pin:<board>.<pin>` (or `pin:<pin>`),
+`part:<ref>`, `status`, `flight`.
 
 ### Objects
 
@@ -154,6 +154,17 @@ firmware ≈ 0.8× (cycle-accurate AVR emulation). Use more processes for throug
 | `object.list` | – | `[{id, name, kind, static}]` |
 | `object.get_pose` | `id` (id or name) | `position`, `orientation` [x,y,z,w], `rpy` (rad), `linear_velocity`, `angular_velocity` (world frame) |
 | `object.set_pose` | `id`, `position?`, `orientation?` or `rpy_deg?`, `keep_velocity?` | new pose — the whole jointed assembly is moved rigidly, velocities zeroed |
+
+### Machines
+
+The same quantities a render records for the world's machines (its *Machines* channels), read while the world runs.
+
+| Method | Params | Result |
+|---|---|---|
+| `machine.list` | – | `[{id, name, part, quantities: [{key, label, unit}]}]` — pneumatic and hydraulic cylinders, compressors, hydraulic units, grippers and vacuum cups, conveyors, light curtains (with each beam's reach), photoelectric sensors, limit switches, PLCs, robot arms, pressure vessels, wings |
+| `machine.get` | `id` (id or name) | `{key: value}` now: e.g. a hydraulic cylinder's `x` (m), `v` (m/s), `pa`, `pb` (bar gauge), `f` (N), `q` (L/min), `spool`; a hydraulic unit's `p`, `qp`, `qr`, `power`, `oil`, `run`; a PLC's `run`, `step`, `scan` (µs); an arm's `q1`…`qN` (rad) |
+
+In Python: `sim.machines()` and `sim.machine("Silindir")`; in a step, `observe=["machine:Silindir"]`.
 
 ### Sensors
 

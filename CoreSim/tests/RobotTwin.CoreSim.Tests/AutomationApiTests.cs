@@ -65,6 +65,26 @@ namespace RobotTwin.CoreSim.Tests
             return s.Position;
         }
 
+        /// <summary>[api] A script reads the machines as the render records them: the press's PLC strokes its cylinder out.</summary>
+        [Fact]
+        public void AScriptReadsTheMachines()
+        {
+            var s = Session();
+            Call(s, "world.load", new { world_json = WorldExamples.HydraulicPress(PartLibrary.Default).ToJson(), firmware = false });
+            var list = Call(s, "machine.list")["result"]!.AsArray();
+            var cyl = list.Single(m => (string?)m!["part"] == CellParts.HydraulicCylinderId)!;
+            var unit = list.Single(m => (string?)m!["part"] == CellParts.HydraulicUnitId)!;
+            Assert.Contains(cyl["quantities"]!.AsArray(), q => (string?)q!["key"] == "pa" && (string?)q["unit"] == "bar");
+            string id = (string)cyl["id"]!;
+            var step = Call(s, "sim.step", new { dt = 0.01, duration = 1.0, observe = new[] { "machine:" + id } })["result"]!;
+            var now = step["observation"]!["machine:" + id]!;
+            var hpu = Call(s, "machine.get", new { id = (string)unit["id"]! })["result"]!;
+            _out.WriteLine($"cylinder {now.ToJsonString()}; unit {hpu.ToJsonString()}");
+            Assert.True((double)now["x"]! > 0.02, "the PLC sent the rod out");
+            Assert.Equal(1.0, (double)hpu["run"]!);
+            Assert.True((double)hpu["qp"]! > 10);
+        }
+
         [Fact]
         public void SameSeedGivesTheSameRunBitForBit()
         {

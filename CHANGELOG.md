@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Machines in the automation API:** `machine.list` and `machine.get` (and `machine:<object>` in a step's observations) read every machine's state: cylinders, hydraulic and pneumatic units, grippers, conveyors, light curtains, sensors, PLCs, arms, pressure vessels and wings, the same quantities a render records (one list for both). The Python client has `machines()` and `machine(id)`.
+- **The library sorts the cell parts:** pneumatic and hydraulic parts, sensors, the PLC and the Modbus module, and the internet server have sub-categories of their own.
 - **The internet server in the inspector and the RF panel:** while the world runs, its connected MQTT clients, publishes, retained messages, HTTP and NTP requests and last log lines; clients connecting and dropping go to the events. **Copy the certificate (for setCACert)** puts the server's certificate on the clipboard ready to paste into a sketch.
 - **Beams in the render:** each light-curtain beam and each photoelectric sensor's light is recorded, and the replay draws them ending where they were cut.
 - **Hydraulic fault scenarios:** a cylinder's stuck valve and internal leak (a worn piston seal: the oil that crosses the piston is solved with the metering edges, so the rod slows under load and draws oil at its end stop), and a power unit's worn pump, low relief valve and tripped motor. The pump's shaft power and the oil's heating now follow the energy balance: everything the shaft puts in but the rods' work on their loads heats the oil, a worn pump's internal leak included.
