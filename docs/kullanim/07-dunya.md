@@ -360,6 +360,8 @@ Vakum vantuzunun **Vakum üreteci** `ejektör` yapılırsa (ya da *ejektörlü* 
 - **RUN** motor çalışırken, **PS** hat basıncı ayarın %80'inin üstündeyken yüksektir;
 - panelde hat basıncı, pompa ve emniyetten dönen debi, motor gücü ve yağ sıcaklığı görünür; silindirin panelinde valfin konumu, haznelerin basınçları, kuvvet ve çektiği debi.
 
+**Hidrolik silindir (PLC ile)** şablonu hazır bir örnektir: 8 cm³'lük pompalı ünite Ø40 × 200 mm'lik silindiri besler, PLC silindiri uç sensörlerine kadar ileri ve geri sürüp strokları sayar.
+
 Yağın sıkışmasıyla oluşan basınç dalgaları milisaniyenin altında söner, dünyanın adımından kısadır. Bu yüzden hidrolik ağ her adımda yarı durağan çözülür: hız valf akışından ve yükten, kuvvet basınçtan gelir; mil kızağı bu hızı, kuvveti basınç × alanla sınırlı bir sürüşle izler.
 
 ### Arıza senaryoları
@@ -764,6 +766,8 @@ ESP32 taslakları kamerayı gerçek `esp_camera` arayüzüyle kullanır: `esp_ca
 - **TLS**: MQTT 8883'te, HTTPS 443'te, kendinden imzalı bir sertifikayla (RSA 2048, sunucunun adı içinde). Kart `WiFiClientSecure` ile `setInsecure()` diyerek bağlanır. Gerçek yonga derlemesinde el sıkışmayı yazılımın kendi mbedTLS'i yapar; hızlı modda şifreleme atlanır, aynı servise düz bağlanılır.
 - **DNS:** modem sunucunun **adını** (öntanımlı `sunucu.robotwin`) onun **adresine** (öntanımlı `10.0.0.1`) çözer. **Tüm adlar bu sunucuya** açıkken her ad, internetteki gibi bu sunucuya gider: `broker.hivemq.com`, `pool.ntp.org` gibi adlar değiştirilmeden çalışır.
 - **Gecikme** bir yönde internetin gecikmesidir (öntanımlı 10 ms).
+
+**İnternete bağlı iki kart** şablonunda bir ESP32 saniyede bir sayacı sunucuya gönderir ve saati NTP'den alır, öbürü sayacı okur; iki modda da çalışır.
 
 ### Kumanda
 

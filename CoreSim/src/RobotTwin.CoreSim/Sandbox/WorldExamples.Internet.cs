@@ -17,7 +17,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 Title = "İnternete bağlı iki kart",
                 Description = "Modem ve internet sunucusu: bir kart saniyede bir sayacı sunucuya gönderir (HTTP POST, NTP saatiyle), öbürü okur; okuyabildiği sürece LED'i yanar."
             };
-            var table = w.AddBody("box", 0.7, 0.3, 0.018, new WorldPose { X = -0.35, Y = -0.15 }, "AHŞAP");
+            var table = w.AddBody("box", 0.7, 0.3, 0.018, new WorldPose(), "AHŞAP");   // the pose is its centre
             table.Name = "Masa";
             table.IsStatic = true;
             const double deck = 0.018;

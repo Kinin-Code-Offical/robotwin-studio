@@ -366,7 +366,8 @@ namespace RobotWin.Studio.World
             // Radio gear has its own models with live hooks (controller lightbar, USB port).
             var w = RobotTwin.CoreSim.Design.WirelessParts.GamepadId;
             if (def.Id == w || def.Id == RobotTwin.CoreSim.Design.WirelessParts.UsbHostId || def.Id == RobotTwin.CoreSim.Design.WirelessParts.RouterId ||
-                def.Id == RobotTwin.CoreSim.Design.WirelessParts.BeaconId || def.Id == RobotTwin.CoreSim.Design.WirelessParts.IrRemoteId)
+                def.Id == RobotTwin.CoreSim.Design.WirelessParts.BeaconId || def.Id == RobotTwin.CoreSim.Design.WirelessParts.IrRemoteId ||
+                def.Id == RobotTwin.CoreSim.Design.WirelessParts.NetServerId)
             {
                 return null;
             }

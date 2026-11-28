@@ -96,9 +96,8 @@ namespace RobotWin.Studio.World
                 case CellParts.CylinderId:
                     visual = BuildCylinder(m, p);
                     break;
-                case CellParts.HydraulicCylinderId:   // [hydr] the same barrel, rod and coil lamp, at its own size
-                    visual = BuildCylinder(m, p);
-                    visual.PartId = CellParts.HydraulicCylinderId;
+                case CellParts.HydraulicCylinderId:   // [hydr]
+                    visual = BuildHydraulicCylinder(m, p);
                     break;
                 case CellParts.PlcId:
                     visual = BuildPlc(m);
@@ -106,9 +105,8 @@ namespace RobotWin.Studio.World
                 case CellParts.CompressorId:
                     visual = BuildCompressor(m, p);
                     break;
-                case CellParts.HydraulicUnitId:   // [hydr] a tank with its motor, lit while it runs
-                    visual = BuildCompressor(m, p);
-                    visual.PartId = CellParts.HydraulicUnitId;
+                case CellParts.HydraulicUnitId:   // [hydr]
+                    visual = BuildHydraulicUnit(m, p);
                     break;
                 default:
                     visual = BuildPedestal(m, p);
@@ -812,6 +810,95 @@ namespace RobotWin.Studio.World
             m.Body.Children.Add(new Model3DGroup { Children = { LampModel(lamp, Assembly3D.Mesh.Box(L * 0.3 * Mm, 0, (top + 61 * s) * Mm, 8 * Mm, 8 * Mm, 2 * Mm)) } });
             AddPins(m, new[] { "RUN", "PS", "GND" }, i => new Point3D((-L * 0.25 - 20 * s + i * 20 * s) * Mm, (face + 1 * s) * Mm, (axis - 25 * s) * Mm));
             return new CellVisual { PartId = CellParts.CompressorId, Lamp = lamp };
+        }
+
+        /// <summary>
+        /// [hydr] A tie-rod hydraulic cylinder: a painted round barrel between square steel end caps held by four tie rods,
+        /// the chrome rod out of the +X cap, and on top its 4/3 valve on a subplate (a coil at each end, A and B) with the two
+        /// hoses down to the cap ports; the lamp shows a coil holding the spool over. Its terminals (SOLA, SOLB, EXT, RET,
+        /// GND) on the barrel's side. Sized by bore and stroke, inside its collision box.
+        /// </summary>
+        private static CellVisual BuildHydraulicCylinder(ObjectModel m, IReadOnlyDictionary<string, string> p)
+        {
+            double stroke = CellParts.Num(p, "stroke", 200), bore = CellParts.Num(p, "bore", 40), rodD = CellParts.Num(p, "rod", 22);
+            double L = stroke + 120, S = bore + 30, axis = S / 2, front = L / 2;
+            var k = new Kit();
+            k.Metal(0x1E3550).Rod(new Point3D(-L / 2 + 18, 0, axis), new Point3D(L / 2 - 18, 0, axis), bore / 2 + 8, 36);   // barrel
+            foreach (double end in new[] { -1.0, 1.0 })
+            {
+                k.Metal(0x3A3F46).Box(end * (L / 2 - 9), 0, axis, 18, S, S);   // end caps
+                k.Metal(0x5A5E66).Box(end * (L / 2 - 9), 0, S + 4, 14, 14, 8);   // port block
+            }
+
+            foreach (var (y, z) in new[] { (-1.0, -1.0), (1.0, -1.0), (-1.0, 1.0), (1.0, 1.0) })
+                k.Metal(Steel).Rod(new Point3D(-L / 2, y * (S / 2 - 4), axis + z * (S / 2 - 4)), new Point3D(L / 2, y * (S / 2 - 4), axis + z * (S / 2 - 4)), 2.5, 10);   // tie rods
+            double valveW = Math.Min(54, L * 0.35), top = S + 22;
+            k.Metal(Steel).Box(0, 0, top, valveW + 10, S * 0.8, 8);   // subplate
+            k[0x2E3238].Box(0, 0, top + 14, valveW, S * 0.7, 20);   // valve body
+            foreach (double end in new[] { -1.0, 1.0 })
+            {
+                double cx = end * (valveW / 2 + 17);
+                k[0x22416E].Box(cx, 0, top + 14, 34, S * 0.62, 26);   // coil (A at the −X end, B at the +X end)
+                k[0x1A1A1A].Box(cx + end * 6, 0, top + 30, 20, S * 0.4, 8);   // its DIN plug
+                k[0x1A1A1A].Rod(new Point3D(end * (L / 2 - 9), 0, S + 8), new Point3D(end * valveW / 3, 0, top - 4), 4.5, 12);   // hose to the cap port
+            }
+
+            m.Body.Children.Add(k.Build());
+
+            var rk = new Kit();
+            double rodLength = stroke + 50;
+            rk.Metal(0xD8DCE0).Rod(new Point3D(front + 30 - rodLength, 0, axis), new Point3D(front + 30, 0, axis), rodD / 2, 28);   // chrome rod
+            rk.Metal(Dark).Box(front + 38, 0, axis, 16, rodD * 1.6, rodD * 1.6);   // rod-end clevis
+            var slide = new TranslateTransform3D();
+            m.Body.Children.Add(new Model3DGroup { Children = { rk.Build() }, Transform = slide });
+
+            var lamp = LampBrush();
+            m.Body.Children.Add(new Model3DGroup { Children = { LampModel(lamp, Assembly3D.Mesh.Box(0, 0, (top + 24.8) * Mm, 6 * Mm, 6 * Mm, 1.6 * Mm)) } });
+            AddPins(m, new[] { "SOLA", "SOLB", "EXT", "RET", "GND" }, i => new Point3D((-L / 2 + 26 + i * 8) * Mm, -(S / 2 + 0.5) * Mm, axis * Mm));
+            return new CellVisual { PartId = CellParts.HydraulicCylinderId, Rod = slide, Lamp = lamp };
+        }
+
+        /// <summary>
+        /// [hydr] A hydraulic power unit: a steel oil tank with its lid, the electric motor standing on its bell housing (the
+        /// pump hangs in the oil below), the manifold with the relief valve's knob and the pressure gauge, the filler-breather,
+        /// the return filter, the sight glass on the front, the P and T hose outlets, and the signal terminals (RUN, PS, GND)
+        /// in a box on the side; the lamp shows the motor running. Sized by the tank's volume, inside its collision box.
+        /// </summary>
+        private static CellVisual BuildHydraulicUnit(ObjectModel m, IReadOnlyDictionary<string, string> p)
+        {
+            double s = Math.Pow(Math.Max(1, CellParts.Num(p, "tank", 20)) / 20, 1.0 / 3);
+            double X = 250 * s, Y = 175 * s, H = 300 * s;
+            var k = new Kit();
+            k.Metal(0x3C4A3E).RoundedBox(0, 0, 0, 2 * X, 2 * Y, H, 6 * s);   // tank
+            k.Metal(Steel).Box(0, 0, H + 5 * s, 2 * X + 6 * s, 2 * Y + 6 * s, 10 * s);   // lid
+            double mx = -70 * s, lid = H + 10 * s;
+            k.Metal(Alu).CylinderZ(mx, 0, lid, lid + 50 * s, 58 * s, 32);   // bell housing
+            k.Metal(0x2E5C8A).CylinderZ(mx, 0, lid + 50 * s, lid + 200 * s, 74 * s, 40);   // motor
+            k[Dark].CylinderZ(mx, 0, lid + 200 * s, lid + 225 * s, 68 * s, 40);   // fan cover
+            k.Metal(0x2E5C8A).Box(mx, -74 * s - 18 * s, lid + 150 * s, 50 * s, 36 * s, 50 * s);   // motor terminal box
+            double vx = 140 * s;
+            k.Metal(0x5A5E66).Box(vx, 0, lid + 32 * s, 100 * s, 90 * s, 64 * s);   // manifold
+            k.Metal(Steel).CylinderZ(vx + 25 * s, 20 * s, lid + 64 * s, lid + 98 * s, 11 * s, 20);   // relief valve
+            k[0xC9A227].CylinderZ(vx + 25 * s, 20 * s, lid + 98 * s, lid + 112 * s, 16 * s, 20);   // its knob
+            k.Metal(Steel).Rod(new Point3D(vx - 20 * s, -45 * s, lid + 40 * s), new Point3D(vx - 20 * s, -60 * s, lid + 40 * s), 30 * s, 32);   // gauge
+            k.CylY(0xF2F2F2, vx - 20 * s, -60 * s, -61 * s, lid + 40 * s, 26 * s);   // its dial
+            k[Dark].CylinderZ(200 * s, 120 * s, lid, lid + 30 * s, 26 * s, 24);   // filler-breather
+            k.Metal(0xB8BCC2).CylinderZ(40 * s, 120 * s, lid, lid + 80 * s, 30 * s, 28);   // return filter
+            k[0x8FC8E8].Box(160 * s, -Y - 1, 150 * s, 24 * s, 2, 90 * s);   // sight glass
+            foreach (double y in new[] { -22.0, 22.0 })
+                k[0x1A1A1A].Rod(new Point3D(vx + 50 * s, y * s, lid + 32 * s), new Point3D(X, y * s, lid + 32 * s), 9 * s, 14);   // P and T outlets
+            k[0x22416E].Box(-150 * s, Y - 9 * s, 210 * s, 80 * s, 18 * s, 50 * s);   // signal terminals
+            for (int i = 0; i < 3; i++)
+            {
+                k.Box(0x3F8F4E, -170 * s + i * 20 * s, Y - 1 * s, 205 * s, 14 * s, 4 * s, 14 * s);
+                k.Metal(Steel).CylinderZ(-170 * s + i * 20 * s, Y, 212 * s, 213 * s, 3 * s, 10);
+            }
+
+            m.Body.Children.Add(k.Build());
+            var lamp = LampBrush();
+            m.Body.Children.Add(new Model3DGroup { Children = { LampModel(lamp, Assembly3D.Mesh.Box(-150 * s * Mm, (Y - 9 * s) * Mm, 236 * s * Mm, 8 * Mm, 8 * Mm, 2 * Mm)) } });
+            AddPins(m, new[] { "RUN", "PS", "GND" }, i => new Point3D((-170 * s + i * 20 * s) * Mm, (Y + 1 * s) * Mm, 205 * s * Mm));
+            return new CellVisual { PartId = CellParts.HydraulicUnitId, Lamp = lamp };
         }
 
         private static CellVisual BuildPedestal(ObjectModel m, IReadOnlyDictionary<string, string> p)

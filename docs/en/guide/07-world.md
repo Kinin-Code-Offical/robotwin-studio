@@ -360,6 +360,8 @@ With a vacuum cup's **Vacuum generator** set to `ejector` (or with the *with eje
 - **RUN** is high while the motor runs, **PS** while the line pressure is above 80 % of the setting;
 - the panel shows the line pressure, the pump's flow and what returns over the relief valve, the motor's power and the oil's temperature; the cylinder's panel the valve's position, the chambers' pressures, the force and the flow it takes.
 
+The **Hydraulic cylinder (with a PLC)** template is a ready example: a unit with an 8 cm³ pump feeds a Ø40 × 200 mm cylinder, and a PLC drives it out and back to its end sensors, counting the strokes.
+
 The pressure waves of the oil's compressibility die out within a millisecond, under the world's step. So the hydraulic network is solved quasi-statically each step: the speed comes from the valve's flow and the load, the force from the pressure; the rod's slider follows that speed with a drive whose force is limited to pressure × area.
 
 ### Fault scenarios
@@ -766,6 +768,8 @@ The **Internet Server** is a server on the world's internet, behind the modem. B
 - **TLS**: MQTT on 8883, HTTPS on 443, with a self-signed certificate (RSA 2048, the server's name in it). A board connects with `WiFiClientSecure` and `setInsecure()`. In a real-chip build the firmware's own mbedTLS does the handshake; in the fast mode the encryption is skipped and the same service is reached in plain.
 - **DNS:** the modem resolves the server's **name** (`sunucu.robotwin` by default) to its **address** (`10.0.0.1` by default). With **Every name to this server** on, every name goes to this server as it would on the internet: names such as `broker.hivemq.com` and `pool.ntp.org` work unchanged.
 - **Latency** is the internet's delay one way (10 ms by default).
+
+In the **Two boards on the internet** template one ESP32 posts a counter to the server every second and takes its time from NTP, the other reads the counter; it runs in both modes.
 
 ### Controller
 

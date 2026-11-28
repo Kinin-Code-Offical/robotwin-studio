@@ -61,6 +61,9 @@ namespace RobotWin.Studio.World
                 case WirelessParts.RouterId:
                     Router(m);
                     return true;
+                case WirelessParts.NetServerId:   // [netsrv]
+                    Server(m);
+                    return true;
                 case WirelessParts.BeaconId:
                     Cyl(m.Body, 15, 6, 2, 0, 0, 3, Color.FromRgb(0xF2, 0xF2, 0xF4), 0.3, m.Heat);
                     Cyl(m.Body, 4, 1, 2, 0, 0, 6.4, Color.FromRgb(0x3E, 0x8E, 0xF7), 0.4, new EmissiveMaterial(new SolidColorBrush(Color.FromRgb(0x10, 0x40, 0x90))));
@@ -111,6 +114,26 @@ namespace RobotWin.Studio.World
             Box(m.Body, 44, 26, 22, 22, 8, 6, black, 0.3);
             m.Bounds = new Rect3D(-75 * Mm, -52 * Mm, 0, 150 * Mm, 84 * Mm, 30 * Mm);
             ExtraTable.AddOrUpdate(m, new Extras { Lightbar = glow });
+        }
+
+        /// <summary>
+        /// [netsrv] The world's internet server as a small server (220 × 160 × 48 mm): a dark steel case, a front panel with two
+        /// drive bays, the power and network LEDs and a vent grille, the network port at the back.
+        /// </summary>
+        private static void Server(ObjectModel m)
+        {
+            var steel = Color.FromRgb(0x2B, 0x2E, 0x33);
+            var panel = Color.FromRgb(0x1C, 0x1E, 0x22);
+            Box(m.Body, 0, 0, 24, 220, 160, 48, steel, 0.35, m.Heat);                   // case
+            Box(m.Body, 0, -80.6, 24, 216, 1.2, 44, panel, 0.3);                        // front panel
+            foreach (double x in new[] { -60.0, -10.0 })
+                Box(m.Body, x, -81.4, 26, 44, 1, 14, Color.FromRgb(0x3A, 0x3E, 0x45), 0.4);   // drive bays
+            for (int i = 0; i < 6; i++)
+                Box(m.Body, 40 + i * 9, -81.4, 26, 5, 1, 28, Color.FromRgb(0x14, 0x15, 0x18), 0.2);   // vent grille
+            Cyl(m.Body, 2.2, 1.2, 1, 92, -81.6, 34, Color.FromRgb(0x3C, 0xD0, 0x64), 0.5, new EmissiveMaterial(new SolidColorBrush(Color.FromRgb(0x1E, 0x80, 0x3A))));   // power LED
+            Cyl(m.Body, 2.2, 1.2, 1, 92, -81.6, 18, Color.FromRgb(0xF2, 0xA3, 0x3B), 0.5, new EmissiveMaterial(new SolidColorBrush(Color.FromRgb(0x80, 0x50, 0x10))));   // network LED
+            Box(m.Body, -60, 80.6, 30, 16, 1.2, 13, Color.FromRgb(0xC8, 0xA8, 0x40), 0.4);   // network port at the back
+            m.Bounds = new Rect3D(-110 * Mm, -82 * Mm, 0, 220 * Mm, 164 * Mm, 48 * Mm);
         }
 
         /// <summary>Laptop (300 × 205 mm) with the USB port on its right side.</summary>

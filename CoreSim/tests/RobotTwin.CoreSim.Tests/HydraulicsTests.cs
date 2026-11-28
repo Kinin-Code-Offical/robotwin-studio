@@ -86,6 +86,21 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True(backTime < outTime);
         }
 
+        /// <summary>The hydraulic-press template: its PLC strokes the cylinder end to end, out at the pump-limited speed.</summary>
+        [Fact]
+        public void ThePressTemplatesPlcStrokesTheCylinder()
+        {
+            var world = WorldExamples.HydraulicPress(PartLibrary.Default);
+            using var r = new WorldRunner(world, new RunnerOptions { Firmware = false });
+            var plc = world.Objects.Single(o => o.Name == "PLC");
+            var cyl = r.Physics!.HydraulicCylinderOf(world.Objects.Single(o => o.Name == "Silindir").Id)!;
+            Assert.NotNull(cyl.Unit);
+            r.Step(8);
+            double strokes = r.Physics.PlcOf(plc.Id)!.Program!.Read("STROK");
+            _out.WriteLine($"{strokes} strokes in 8 s; line {cyl.Unit!.Pressure / 1e5:0.0} bar");
+            Assert.InRange(strokes, 2, 4);   // out 1.4 s, a second's hold, back 1.0 s: about 3.4 s a stroke
+        }
+
         [Fact]
         public void TheClosedCentreHoldsTheRodWhereTheValveLeftIt()
         {

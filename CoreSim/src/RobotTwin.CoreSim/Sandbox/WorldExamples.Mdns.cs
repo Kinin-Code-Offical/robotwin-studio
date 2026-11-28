@@ -16,7 +16,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 Title = "mDNS ile ad bulma",
                 Description = "Bir kart erişim noktası açıp isik.local adıyla HTTP servisi duyurur; öbürü bağlanıp adı ve servisi sorar."
             };
-            var table = w.AddBody("box", 0.6, 0.2, 0.018, new WorldPose { X = -0.3, Y = -0.1 }, "AHŞAP");
+            var table = w.AddBody("box", 0.6, 0.2, 0.018, new WorldPose { X = -0.05, Y = -0.03 }, "AHŞAP");   // the pose is its centre: both boards on it
             table.Name = "Masa";
             table.IsStatic = true;
             const double deck = 0.018;

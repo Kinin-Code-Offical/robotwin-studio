@@ -17,7 +17,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 Title = "ESP-NOW iki kart",
                 Description = "Verici her 200 ms'de bir sayacı ESP-NOW yayınıyla gönderir, alıcı onu yazar ve LED'inde gösterir."
             };
-            var table = w.AddBody("box", 0.6, 0.2, 0.018, new WorldPose { X = -0.3, Y = -0.1 }, "AHŞAP");
+            var table = w.AddBody("box", 0.6, 0.2, 0.018, new WorldPose { X = -0.05, Y = -0.03 }, "AHŞAP");   // the pose is its centre: both boards on it
             table.Name = "Masa";
             table.IsStatic = true;
             const double deck = 0.018;
