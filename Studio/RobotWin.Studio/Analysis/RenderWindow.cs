@@ -66,6 +66,7 @@ namespace RobotWin.Studio.Analysis
         private readonly Slider _timeline = new Slider { Minimum = 0, Maximum = 1, IsMoveToPointEnabled = true, VerticalAlignment = VerticalAlignment.Center };
         private readonly TextBlock _time = new TextBlock { Width = 150, VerticalAlignment = VerticalAlignment.Center, FontFamily = new FontFamily("Consolas") };
         private readonly ComboBox _mode = new ComboBox { Width = 210 };
+        private readonly ComboBox _vibration = new ComboBox { Width = 190, Margin = new Thickness(0, 6, 0, 0), HorizontalAlignment = HorizontalAlignment.Left, ToolTip = "Doğal frekans analizi yapıldıysa bir kipin şekli: genliğe göre renkli, oynatırken titreşir" };   // [modal]
         private readonly ComboBox _scale = new ComboBox { Width = 190, ToolTip = "Renk ölçeğinin aralığı: render'ın en yükseği, malzemenin akma sınırı ya da elle verilen sabit aralık (renderlar aynı ölçekte karşılaştırılır)" };
 
         // [colour-scale] the scale of the coloured result, on the view's top right
@@ -467,6 +468,12 @@ namespace RobotWin.Studio.Analysis
             _unit.HorizontalAlignment = HorizontalAlignment.Left;
             _scaleControls.Children.Add(_unit);
             _scaleControls.Children.Add(_fixedRange);
+            // [modal] the stress, or one of the parts' natural modes
+            _vibration.Items.Add("Gerilme");
+            for (int k = 1; k <= 6; k++) _vibration.Items.Add($"Kip {k}");
+            _vibration.SelectedIndex = 0;
+            _vibration.SelectionChanged += (_, _) => Seek(_t);
+            _scaleControls.Children.Add(_vibration);
             var stack = new StackPanel();
             stack.Children.Add(_colorBar);
             stack.Children.Add(_scaleControls);
@@ -898,7 +905,8 @@ namespace RobotWin.Studio.Analysis
             _colorBar.End();
             _scalePanel.Visibility = _colorBar.Visibility;
             _scaleControls.Visibility = _mode.SelectedIndex == 0 ? Visibility.Visible : Visibility.Collapsed;
-            _fixedRange.Visibility = _scale.SelectedIndex == 2 ? Visibility.Visible : Visibility.Collapsed;
+            _fixedRange.Visibility = _scale.SelectedIndex == 2 && _vibration.SelectedIndex == 0 ? Visibility.Visible : Visibility.Collapsed;
+            _vibration.Visibility = _result?.Stress.Any(st => st.Modal != null && st.Modal.Shapes.Count > 0) == true ? Visibility.Visible : Visibility.Collapsed;   // [modal]
             _scaleUnit.Text = StressUnit().Unit;
 
             _plot.Cursor = t;
@@ -919,6 +927,9 @@ namespace RobotWin.Studio.Analysis
         private void StressOverlay(Model3DGroup g, int i, double time, List<string> hidden, StringBuilder legend)
         {
             if (_result == null || _result.Stress.Count == 0) return;
+            int modeIx = _vibration.SelectedIndex - 1;   // [modal] −1: the stress
+            bool vib = modeIx >= 0;
+            var modeLines = new List<string>();
             bool yield = _scale.SelectedIndex == 1;
             var (low, high, fixedRange) = StressRange();
             string worst = string.Empty;
@@ -927,13 +938,20 @@ namespace RobotWin.Studio.Analysis
             {
                 if (st.Frames.Count == 0 || st.NodeCount == 0) continue;
                 var f = st.Frames.OrderBy(x => Math.Abs(x.Time - time)).First();
+                if (vib)
+                {
+                    if (st.Modal == null || st.Modal.Shapes.Count <= modeIx) continue;
+                    f = ModeFrame(st.Modal.Shapes[modeIx], st.NodeCount, time);
+                    modeLines.Add($"{st.Name}: {st.Modal.Frequencies[modeIx]:0.#} Hz");
+                }
+
                 if (f.VonMises.Length < st.NodeCount) continue;
                 var pose = AnalysisRun.RecordedPose(_result.Channels, st.ObjectId, i);
                 if (pose == null) continue;
                 var (pos, q, _) = pose.Value;
-                double vlo = yield ? 0 : low, vhi = yield ? Math.Max(1, st.Yield) : high;
+                double vlo = vib || yield ? 0 : low, vhi = vib ? 1 : yield ? Math.Max(1, st.Yield) : high;
                 double span = Math.Max(1e-9, vhi - vlo);
-                double maxDisp = st.Frames.Max(x => x.MaxDisplacement);
+                double maxDisp = vib ? f.MaxDisplacement : st.Frames.Max(x => x.MaxDisplacement);
                 double size = 0;
                 for (int n = 0; n < st.NodeCount; n++) size = Math.Max(size, st.Node(n).Length);
                 double exaggerate = maxDisp > 0 ? 0.04 * size / maxDisp : 0;
@@ -972,6 +990,7 @@ namespace RobotWin.Studio.Analysis
                 mat.Children.Add(new EmissiveMaterial(HeatBrush) { Color = Color.FromRgb(170, 170, 170) });
                 g.Children.Add(new GeometryModel3D(mesh, mat) { BackMaterial = mat });
                 hidden.Add(st.ObjectId);
+                if (vib) continue;
                 double ratio = f.MaxVonMises / Math.Max(1, st.Yield);
                 if (ratio > worstRatio)
                 {
@@ -980,10 +999,42 @@ namespace RobotWin.Studio.Analysis
                 }
             }
 
+            if (vib)
+            {
+                legend.AppendLine($"Kip {modeIx + 1}: " + (modeLines.Count > 0 ? string.Join(" · ", modeLines) : "bu kip yok"));
+                legend.AppendLine("Renk: kipin genliği; şekil büyütülmüş, oynatırken titreşir");
+                _colorBar.Show("Kip genliği", 0, 1, LinePlot.Heat, v => (v * 100).ToString("0", CultureInfo.InvariantCulture) + " %");
+                return;
+            }
+
             legend.AppendLine("Renk: von Mises gerilmesi (sağdaki ölçek); deformasyon büyütülmüş");
             if (yield) _colorBar.Show("von Mises / akma sınırı", 0, 1, LinePlot.Heat, v => v.ToString("0.##", CultureInfo.InvariantCulture));
             else _colorBar.Show("von Mises gerilmesi", low, high, LinePlot.Heat, StressText, fixedRange ? "Sabit aralık: dışındaki değerler uç renklerde" : string.Empty);
             if (worst.Length > 0) legend.AppendLine("En zorlanan: " + worst);
+        }
+
+        /// <summary>
+        /// [modal] A mode shape as a frame to draw: its displacement swinging with the replay's time (half a cycle a second, so
+        /// it can be followed), its colour the amplitude at each node over the largest.
+        /// </summary>
+        private static StressFrame ModeFrame(float[] shape, int nodes, double time)
+        {
+            double peak = 0;
+            var amp = new float[nodes];
+            for (int i = 0; i < nodes && 3 * i + 2 < shape.Length; i++)
+            {
+                double a = Math.Sqrt(shape[3 * i] * shape[3 * i] + shape[3 * i + 1] * shape[3 * i + 1] + shape[3 * i + 2] * shape[3 * i + 2]);
+                amp[i] = (float)a;
+                peak = Math.Max(peak, a);
+            }
+
+            double swing = Math.Cos(2 * Math.PI * 0.5 * time);
+            for (int i = 0; i < nodes; i++) amp[i] = peak > 0 ? (float)(amp[i] / peak) : 0;
+            return new StressFrame
+            {
+                Time = time, VonMises = amp, MaxVonMises = 1, MaxDisplacement = peak,
+                Displacement = shape.Select(v => (float)(v * swing)).ToArray()
+            };
         }
 
         /// <summary>A beam drawn with its real cross-section along the deformed axis, coloured per node.</summary>

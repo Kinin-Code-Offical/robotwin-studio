@@ -3,6 +3,9 @@
  "culture": "en-US",
  "note": "RobotWin Studio English language pack. Keys are the interface's source texts (Turkish), values their English. Patterns: {…} in a key is any text (a number, a name), {0} {1} … in the value take them in order. To make another language, copy this file to xx.json, set \"language\" and \"culture\", and translate the values; what it does not translate falls back to English.",
  "strings": {
+  "Doğal frekans analizi yapıldıysa bir kipin şekli: genliğe göre renkli, oynatırken titreşir": "With a natural-frequency analysis done, a mode's shape: coloured by amplitude, swinging as it plays",
+  "Renk: kipin genliği; şekil büyütülmüş, oynatırken titreşir": "Colour: the mode's amplitude; the shape exaggerated, swinging as it plays",
+  "Kip genliği": "Mode amplitude",
   "TLS (MQTT 8883, HTTPS 443)": "TLS (MQTT 8883, HTTPS 443)",
   "İnternet Sunucusu (MQTT, HTTP, NTP)": "Internet Server (MQTT, HTTP, NTP)",
   "Dünyanın internetindeki bir sunucu, modemin arkasında: MQTT aracısı (1883; QoS 0–2, saklanan iletiler, + ve # jokerleri), HTTP sunucusu (80: GET, POST, /time) ve NTP (123, dünyanın saati). Modemin DNS'i adını (ya da 'tüm adlar' açıkken her adı, internet gibi) bu sunucunun adresine çözer: broker.hivemq.com, pool.ntp.org gibi adlar çalışır. Kartlar iki modda da modemin ağından erişir; bir ESP32'nin kendi erişim noktasının internete çıkışı yoktur.": "A server on the world's internet, behind the router: an MQTT broker (1883; QoS 0–2, retained messages, the + and # wildcards), an HTTP server (80: GET, POST, /time) and NTP (123, the world's clock). The router's DNS resolves its name (or, with 'any name' on, every name, as the internet would) to this server's address: names such as broker.hivemq.com and pool.ntp.org work. Boards reach it in either mode through the router's network; an ESP32's own access point has no way out to the internet.",
@@ -9784,6 +9787,9 @@
   "Süpürme yolu": "Sweep path"
  },
  "patterns": {
+  "Kip {…}": "Mode {0}",
+  "Kip {…}: {…}": "Mode {0}: {1}",
+  "Kip {…}: bu kip yok": "Mode {0}: no such mode",
   "Doğal frekanslar (serbest parça, rijit kipler dışında): {…}": "Natural frequencies (a free part, its rigid-body modes left out): {0}",
   "Doğal frekanslar (mesnetli): {…}": "Natural frequencies (held): {0}",
   "En düşük doğal frekans {…}: parçayı bu frekansa yakın sallayan bir motor, pervane ya da dişli onu rezonansa sokar.": "The lowest natural frequency is {0}: a motor, a propeller or a gear that shakes the part near it makes it resonate.",
