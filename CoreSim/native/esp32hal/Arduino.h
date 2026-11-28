@@ -38,6 +38,16 @@
 #endif
 
 #define ARDUINO 10819
+#ifdef ROBOTWIN_RP2040
+/* [rp2040] the same HAL serves a Raspberry Pi Pico (Arduino-Pico's names): its sketch and libraries see an RP2040 */
+#define ARDUINO_ARCH_RP2040 1
+#define ARDUINO_RASPBERRY_PI_PICO 1
+#define PICO_RP2040 1
+#define TARGET_RP2040 1
+#define ARDUINO_BOARD "RASPBERRY_PI_PICO"
+#define ARDUINO_VARIANT "rpipico"
+#define F_CPU 133000000L
+#else
 #define ARDUINO_ARCH_ESP32 1
 #define ESP32 1
 #define ARDUINO_ESP32_DEV 1
@@ -45,6 +55,7 @@
 #define ARDUINO_VARIANT "esp32"
 #define CONFIG_IDF_TARGET_ESP32 1
 #define CONFIG_IDF_TARGET "esp32"
+#endif
 #define CONFIG_FREERTOS_HZ 1000
 #define CONFIG_ARDUINO_RUNNING_CORE 1
 #define CONFIG_ESP32_PHY_MAX_WIFI_TX_POWER 20   /* sdkconfig: dBm */
@@ -288,6 +299,28 @@ static inline constexpr unsigned long bit(unsigned int b) { return 1UL << b; }
 
 void setup(void);
 void loop(void);
+#ifdef ROBOTWIN_RP2040
+/* [rp2040] Arduino-Pico: the second core runs setup1() and loop1() when the sketch has them */
+void setup1(void);
+void loop1(void);
+void analogWriteFreq(uint32_t freq);
+void analogWriteRange(uint32_t range);
+/* rp2040.* the core's helpers a sketch uses most */
+class RP2040 {
+public:
+    uint32_t getCycleCount();
+    uint64_t getCycleCount64();
+    uint32_t f_cpu() { return 133000000u; }
+    int cpuid();
+    void idleOtherCore() {}
+    void resumeOtherCore() {}
+    void restartCore1() {}
+    void reboot();
+    size_t getFreeHeap() { return 200 * 1024; }
+    size_t getTotalHeap() { return 256 * 1024; }
+};
+extern RP2040 rp2040;
+#endif
 
 uint16_t makeWord(uint16_t w);
 uint16_t makeWord(uint8_t h, uint8_t l);

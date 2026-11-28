@@ -1,0 +1,20 @@
+/* [rp2040] A Raspberry Pi Pico's second core: Arduino-Pico runs setup1() and loop1() on it when the sketch has them. */
+#ifdef ROBOTWIN_RP2040
+#include "Arduino.h"
+#include "rw_internal.h"
+
+void rw_no_setup1() {}
+void rw_no_loop1() {}
+#pragma comment(linker, "/alternatename:?setup1@@YAXXZ=?rw_no_setup1@@YAXXZ")
+#pragma comment(linker, "/alternatename:?loop1@@YAXXZ=?rw_no_loop1@@YAXXZ")
+
+bool rw_has_core1() { return &loop1 != &rw_no_loop1 || &setup1 != &rw_no_setup1; }
+
+void rw_core1_main() {
+    setup1();
+    for (;;) {
+        loop1();
+        rw::charge(rw::cost(1000.0));   /* the loop's own bookkeeping, as core 0's */
+    }
+}
+#endif

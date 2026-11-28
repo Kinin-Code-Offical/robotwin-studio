@@ -29,6 +29,11 @@
 #include <vector>
 #include "rw_internal.h"
 
+#ifdef ROBOTWIN_RP2040
+void rw_core1_main();   // [rp2040] rw_rp2040.cpp
+bool rw_has_core1();
+#endif
+
 #define RW_EXPORT extern "C" __declspec(dllexport)
 
 void setup(void);
@@ -354,6 +359,13 @@ Task* new_task(void (*fn)(void*), const char* name, int prio, bool is_sys) {
     return t;
 }
 
+#ifdef ROBOTWIN_RP2040
+/* [rp2040] the second core's task (rw_rp2040.cpp) */
+void core1_task_main(void*) {
+    ::rw_core1_main();
+}
+#endif
+
 void loop_task_main(void*) {
     setup();
     for (;;) {
@@ -442,6 +454,8 @@ uint64_t tick_deadline(uint32_t ticks) {
     uint64_t tick = uptime_ns() / 1000000ull;   // ticks since the scheduler started (the app's start)
     return config.time_origin_ns + (tick + ticks) * 1000000ull;
 }
+
+uint64_t deadline_ns(uint64_t ns) { return config.time_origin_ns + uptime_ns() + ns; }
 
 uint64_t ms_to_ns(uint64_t ms) { return ms * 1000000ull; }
 
@@ -854,6 +868,12 @@ RW_EXPORT int rw_start(uint64_t start_ns) {
     g_sys->wake = UINT64_MAX;
     g_loop = new_task(loop_task_main, "loopTask", 1, false);
     g_loop->wake = start_ns;
+#ifdef ROBOTWIN_RP2040
+    if (::rw_has_core1()) {
+        Task* core1 = new_task(core1_task_main, "core1", 1, false);   // [rp2040] the second Cortex-M0+
+        core1->wake = start_ns;
+    }
+#endif
     update_sys_due();
     g_started = true;
     return 0;

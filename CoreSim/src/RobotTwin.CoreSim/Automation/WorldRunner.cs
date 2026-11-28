@@ -268,7 +268,7 @@ namespace RobotTwin.CoreSim.Automation
                     InnerRefDes = prog.InnerRefDes ?? string.Empty,
                     Name = (o?.Name ?? prog.ObjectId) + " " + prog.InnerRefDes,
                     PartId = prog.Definition.Id,
-                    Mcu = IsEsp32Part(prog.Definition.Id) ? "esp32" : "atmega328p"
+                    Mcu = IsHalModelPart(prog.Definition.Id) ? "esp32" : "atmega328p"
                 };
                 Boards.Add(board);
                 if (!Options.Firmware)
@@ -278,7 +278,7 @@ namespace RobotTwin.CoreSim.Automation
                 }
 
                 prog.Parameters.TryGetValue("firmware", out var fw);
-                if (IsEsp32Part(prog.Definition.Id))
+                if (IsHalModelPart(prog.Definition.Id))
                 {
                     string? source = prog.Firmware?.Bundle();   // [code] every file of the sketch
                     if (string.IsNullOrWhiteSpace(source) && !string.IsNullOrEmpty(fw))

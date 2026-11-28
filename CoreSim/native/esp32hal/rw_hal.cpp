@@ -76,9 +76,16 @@ bool g_gpio_wake_on = false;            /* esp_sleep_enable_gpio_wakeup */
 int g_light_wake_cause = 0;             /* the last light sleep's wake-up cause (0: none yet) */
 uint32_t g_min_free_heap = 0xFFFFFFFFu;
 
+#ifdef ROBOTWIN_RP2040
+/* [rp2040] GPIO0-29, every one an output, none on the flash (the QSPI pins are not GPIOs) */
+inline bool valid_pin(int p) { return p >= 0 && p < 30; }
+inline bool output_pin(int p) { return valid_pin(p); }
+inline bool flash_pin(int) { return false; }
+#else
 inline bool valid_pin(int p) { return p >= 0 && p < 40 && p != 20 && p != 24 && !(p >= 28 && p <= 31); }
 inline bool output_pin(int p) { return valid_pin(p) && p < 34; }
 inline bool flash_pin(int p) { return p >= 6 && p <= 11; }
+#endif
 inline unsigned long now_ms() { return (unsigned long)(uptime_ns() / 1000000ull); }
 
 /* Arduino-ESP32 3.x log format: [  1234][E][file:line] func(): message */
@@ -93,6 +100,9 @@ void core_log(int level, const char* file, int line, const char* func, const cha
 }
 
 int adc_unit(int p) {
+#ifdef ROBOTWIN_RP2040
+    return p >= 26 && p <= 29 ? 1 : 0;   // [rp2040] ADC0-3 on GP26-29
+#endif
     if (p >= 32 && p <= 39) return 1;
     switch (p) {
     case 0: case 2: case 4: case 12: case 13: case 14: case 15: case 25: case 26: case 27: return 2;
@@ -262,6 +272,16 @@ void tone_stop_event(void* arg) {
 
 /* ---------------------------------------------------------------- ADC model */
 uint32_t adc_raw12(double v, int atten) {
+#ifdef ROBOTWIN_RP2040
+    {
+        // [rp2040] a 12-bit SAR against ADC_VREF (3.3 V on the Pico), linear, no attenuation
+        (void)atten;
+        double linear = v / 3.3 * 4095.0;
+        if (!(linear == linear) || linear < 0.0) linear = 0.0;
+        if (linear > 4095.0) linear = 4095.0;
+        return (uint32_t)(linear + 0.5);
+    }
+#endif
     static const double kFullScale[4] = {1.1, 1.5, 2.2, 3.3};
     if (!(v == v)) v = 0.0;
     double fs = kFullScale[atten & 3];
@@ -431,10 +451,15 @@ void hal_reset() {
     memset(g_write_freq_pin, 0, sizeof g_write_freq_pin);
     memset(g_write_bits_pin, 0, sizeof g_write_bits_pin);
     memset(g_timers, 0, sizeof g_timers);
+#ifdef ROBOTWIN_RP2040
+    g_read_bits = 10;     // [rp2040] Arduino-Pico's analogRead() is 10 bits until analogReadResolution()
+    g_cpu_mhz = 133;
+#else
     g_read_bits = 12;
+    g_cpu_mhz = 240;
+#endif
     g_write_bits = 8;
     g_write_freq = 1000.0;
-    g_cpu_mhz = 240;
     g_sleep_timer = false;
     g_sleep_timer_us = 0;
     g_ext0_gpio = -1;
@@ -839,6 +864,11 @@ extern "C" void delay(uint32_t ms) {
         yield_task();
         return;
     }
+#ifdef ROBOTWIN_RP2040
+    // [rp2040] Arduino-Pico's delay() is the SDK's sleep_ms(): exactly ms (no FreeRTOS ticks)
+    sleep_until(deadline_ns((uint64_t)ms * 1000000ull));
+    return;
+#endif
 
     sleep_until(tick_deadline(ms));
 }
@@ -979,6 +1009,9 @@ extern "C" float temperatureRead(void) { return 53.3f; }
 extern "C" int hallRead(void) { return 0; }
 
 /* ======================================================================= analogWrite */
+#ifdef ROBOTWIN_RP2040
+int rw_rp2040_scale(int value);
+#endif
 void analogWrite(uint8_t pin, int value) {
     charge(cost(kCostLedc));
     if (!output_pin(pin)) {
@@ -995,6 +1028,9 @@ void analogWrite(uint8_t pin, int value) {
 
     int c = s.ledc;
     uint32_t maxv = (1u << g_ch[c].res) - 1u;
+#ifdef ROBOTWIN_RP2040
+    value = rw_rp2040_scale(value);   // [rp2040] analogWriteRange()'s value onto the 16-bit counter
+#endif
     if (value < 0) value = 0;
     g_ch[c].duty = (uint32_t)value > maxv ? maxv : (uint32_t)value;
     ledc_apply(c);
@@ -1014,6 +1050,34 @@ void analogWriteResolution(uint8_t pin, uint8_t bits) {
 void analogWriteFrequency(double freq) {
     if (freq > 0.0) g_write_freq = freq;
 }
+
+#ifdef ROBOTWIN_RP2040
+/* [rp2040] Arduino-Pico's PWM: a range (the value that is full on, 255 by default) and a frequency (1 kHz by default) for
+   every pin; the slice's 16-bit counter carries it */
+static uint32_t g_write_range = 0;
+void analogWriteFreq(uint32_t freq) {
+    if (freq >= 100 && freq <= 1000000) g_write_freq = (double)freq;
+}
+void analogWriteRange(uint32_t range) {
+    if (range < 15 || range > 65535) return;
+    // the slice's counter wraps at the range (its TOP): as many bits as it needs carry the duty
+    uint8_t bits = 1;
+    while (bits < 16 && ((1u << bits) - 1u) < range) bits++;
+    g_write_range = range;
+    g_write_bits = bits;
+}
+int rw_rp2040_scale(int value) {
+    if (g_write_range == 0) return value;
+    if (value < 0) value = 0;
+    if ((uint32_t)value > g_write_range) value = (int)g_write_range;
+    uint32_t full = (1u << g_write_bits) - 1u;
+    return (int)(((uint64_t)value * full + g_write_range / 2) / g_write_range);
+}
+RP2040 rp2040;
+uint32_t RP2040::getCycleCount() { return (uint32_t)(uptime_ns() * 133ull / 1000ull); }
+uint64_t RP2040::getCycleCount64() { return uptime_ns() * 133ull / 1000ull; }
+void RP2040::reboot() { ESP.restart(); }
+#endif
 
 void analogWriteFrequency(uint8_t pin, uint32_t freq) {
     if (pin < 40 && freq > 0) {

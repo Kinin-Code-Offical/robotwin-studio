@@ -22,6 +22,8 @@ uint64_t ms_to_ns(uint64_t ms);
 uint64_t cost(double nanoseconds);    /* scaled by rw_config.cost_scale */
 /* The n-th FreeRTOS tick boundary (1 ms) from now, absolute: where vTaskDelay(n) and tick timeouts end. */
 uint64_t tick_deadline(uint32_t ticks);
+/* [rp2040] An absolute time ns from now on the task's own clock (what sleep_ms() waits for: no tick rounding). */
+uint64_t deadline_ns(uint64_t ns);
 
 /* Accounts execution time of an API call. A sketch task that passes the end of the
    host's slice blocks here until the host advances; may also switch to the ISR/system

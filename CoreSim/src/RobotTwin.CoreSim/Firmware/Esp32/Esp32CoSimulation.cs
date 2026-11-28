@@ -36,6 +36,9 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
         /// <summary>Print the ROM boot banner ("rst:0x1 (POWERON_RESET)...") on every reset.</summary>
         public bool BootMessages { get; set; } = true;
 
+        /// <summary>[rp2040] The board is a Raspberry Pi Pico: its pins are GP0–GP29 (none on the flash), and the sketch was built as an RP2040's.</summary>
+        public bool Rp2040 { get; set; }
+
         /// <summary>Copy core/ESP-IDF error and warning logs into the serial output (as on a real board).</summary>
         public bool EchoLogsToSerial { get; set; } = true;
 
@@ -222,8 +225,8 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             for (int g = 0; g < _gpio.Length; g++)
             {
                 var s = new Gpio();
-                string? name = Esp32Gpio.PinName(g);
-                if (name != null && !Esp32Gpio.IsFlashPin(g))
+                string? name = Options.Rp2040 ? (g < 30 ? "GP" + g.ToString(System.Globalization.CultureInfo.InvariantCulture) : null) : Esp32Gpio.PinName(g);
+                if (name != null && (Options.Rp2040 || !Esp32Gpio.IsFlashPin(g)))
                 {
                     s.Pin = circuit.Device<DigitalPin>(boardRefDes + "." + name);
                     s.Aux = circuit.Device<Esp32PadAux>(boardRefDes + "." + name + ".AUX");

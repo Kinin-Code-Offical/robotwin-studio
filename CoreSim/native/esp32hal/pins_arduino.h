@@ -3,6 +3,45 @@
 #define RW_PINS_ARDUINO_H
 #include <stdint.h>
 
+#ifdef ROBOTWIN_RP2040
+/* [rp2040] variants/rpipico/pins_arduino.h (Arduino-Pico): 30 GPIOs, the LED on GP25, ADC on GP26-29 */
+#define NUM_DIGITAL_PINS 30
+#define NUM_ANALOG_INPUTS 4
+#define PIN_LED (25u)
+#define PIN_SERIAL1_TX (0u)
+#define PIN_SERIAL1_RX (1u)
+#define PIN_SERIAL2_TX (8u)
+#define PIN_SERIAL2_RX (9u)
+#define PIN_SPI0_MISO (16u)
+#define PIN_SPI0_MOSI (19u)
+#define PIN_SPI0_SCK (18u)
+#define PIN_SPI0_SS (17u)
+#define PIN_SPI1_MISO (12u)
+#define PIN_SPI1_MOSI (15u)
+#define PIN_SPI1_SCK (14u)
+#define PIN_SPI1_SS (13u)
+#define PIN_WIRE0_SDA (4u)
+#define PIN_WIRE0_SCL (5u)
+#define PIN_WIRE1_SDA (26u)
+#define PIN_WIRE1_SCL (27u)
+#ifdef __cplusplus
+static const uint8_t LED_BUILTIN = 25;
+#define LED_BUILTIN LED_BUILTIN
+static const uint8_t TX = 0;
+static const uint8_t RX = 1;
+static const uint8_t SDA = 4;
+static const uint8_t SCL = 5;
+static const uint8_t SS = 17;
+static const uint8_t MOSI = 19;
+static const uint8_t MISO = 16;
+static const uint8_t SCK = 18;
+static const uint8_t A0 = 26;
+static const uint8_t A1 = 27;
+static const uint8_t A2 = 28;
+static const uint8_t A3 = 29;
+#endif
+#else
+
 #define EXTERNAL_NUM_INTERRUPTS 16
 #define NUM_DIGITAL_PINS 40
 #define NUM_ANALOG_INPUTS 16
@@ -57,4 +96,5 @@ static const uint8_t DAC2 = 26;
 #define TX1 10
 #define RX2 16
 #define TX2 17
+#endif /* ROBOTWIN_RP2040 */
 #endif

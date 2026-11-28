@@ -100,6 +100,9 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>Native DLL for an ESP32 board (sketch source in, DLL path out); null = ESP32 boards stay idle.</summary>
         public Func<string, string?>? Esp32Builder { get; set; }
 
+        /// <summary>[rp2040] Builds a Raspberry Pi Pico's sketch (the HAL model built as an RP2040's) and returns its DLL, or null.</summary>
+        public Func<string, string?>? Rp2040Builder { get; set; }
+
         /// <summary>
         /// [esp32hw] The real-chip build of an ESP32 sketch for the hardware-compatible mode (source in; the ELF and the
         /// merged flash image out), or null when there is none: such a board then runs as the fast mode, saying why.
@@ -450,12 +453,15 @@ namespace RobotTwin.CoreSim.Automation
         /// <param name="parameters">The board part's parameters (its run mode), unless <see cref="RunnerOptions.Esp32Mode"/> sets every board's.</param>
         protected IEsp32Board? AttachEsp32(BoardInfo board, string? source, IReadOnlyDictionary<string, string>? parameters = null)
         {
-            board.Mcu = "esp32";
+            bool rp2040 = Rp2040Parts.IsRp2040Part(board.PartId);   // [rp2040] a Pico: the same model, built as an RP2040
+            board.Mcu = rp2040 ? "rp2040" : "esp32";
             if (string.IsNullOrWhiteSpace(source))
             {
-                AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Warning, "ESP32'de kod yok."));
+                AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Warning, rp2040 ? "Pico'da kod yok." : "ESP32'de kod yok."));
                 return null;
             }
+
+            if (rp2040) return AttachRp2040(board, source!);
 
             bool hardware = Options.Esp32Mode != null
                 ? Options.Esp32Mode == Esp32Parts.HardwareMode || string.Equals(Options.Esp32Mode, "hardware", StringComparison.OrdinalIgnoreCase)
@@ -549,6 +555,42 @@ namespace RobotTwin.CoreSim.Automation
 
         public static bool IsEsp32Part(string partId) => partId.StartsWith("esp32", StringComparison.OrdinalIgnoreCase);
 
+        /// <summary>[rp2040] A board whose sketch runs on the Arduino HAL model: an ESP32 or a Raspberry Pi Pico.</summary>
+        public static bool IsHalModelPart(string partId) => IsEsp32Part(partId) || Rp2040Parts.IsRp2040Part(partId);
+
+        /// <summary>[rp2040] A Raspberry Pi Pico: its sketch built as an RP2040's, run by the HAL model with the Pico's pins.</summary>
+        private IEsp32Board? AttachRp2040(BoardInfo board, string source)
+        {
+            string? dll = Options.Rp2040Builder?.Invoke(source);
+            if (dll == null)
+            {
+                AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Warning, Esp32SketchCompiler.IsToolchainAvailable
+                    ? "Pico çizimi derlenemedi — kart boşta."
+                    : "Pico çizimi bu bilgisayarda derlenemiyor (MSVC yok) — kart boşta."));
+                return null;
+            }
+
+            try
+            {
+                var cosim = new Esp32CoSimulation(dll, Compiled!, board.RefDes, null,
+                    new Esp32Options { RandomSeed = (ulong)(uint)Seed * 2654435761UL + 1, Rp2040 = true, BootMessages = false, BootDelay = Rp2040Parts.BootDelay });
+                string key = board.RefDes;
+                cosim.SerialOutput += text => AppendSerial(key, text);
+                Esp.Add(cosim);
+                ObserveBoard(cosim);
+                board.Esp = cosim;
+                board.Esp32 = cosim;
+                board.Running = true;
+                AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Info, "Yazılım çalışıyor (RP2040, Arduino modeli)"));
+                return cosim;
+            }
+            catch (Exception ex) when (ex is DllNotFoundException || ex is BadImageFormatException || ex is InvalidOperationException || ex is System.IO.IOException)
+            {
+                AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Warning, "Pico başlatılamadı: " + ex.Message));
+                return null;
+            }
+        }
+
         /// <summary>Every part of the run with its full designator (for I²C discovery and part queries).</summary>
         protected abstract IEnumerable<(string FullRef, PartDefinition Def, IReadOnlyDictionary<string, string> Parameters)> AllParts();
 
@@ -637,7 +679,7 @@ namespace RobotTwin.CoreSim.Automation
             {
                 var def = Library.Find(part.PartId);
                 if (def?.Symbol != SymbolKind.Board) continue;
-                bool esp = IsEsp32Part(def.Id);
+                bool esp = IsHalModelPart(def.Id);   // [rp2040] a Pico runs as the ESP32's fast mode does
                 if (!esp && def.Id != "arduino-uno" && def.Id != "arduino-nano") continue;
                 var board = new BoardInfo { ObjectId = part.RefDes, RefDes = part.RefDes, Name = part.RefDes, PartId = def.Id, Mcu = esp ? "esp32" : "atmega328p" };
                 Boards.Add(board);

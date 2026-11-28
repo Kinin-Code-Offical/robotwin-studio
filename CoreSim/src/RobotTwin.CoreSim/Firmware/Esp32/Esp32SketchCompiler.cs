@@ -87,6 +87,17 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
         // pre-1.0 WProgram.h. The same values as Arduino.h's, so its own definitions repeat them.
         private const string BoardDefines = " /DARDUINO=10819 /DARDUINO_ARCH_ESP32=1 /DESP32=1 /DARDUINO_ESP32_DEV=1";
 
+        /// <summary>[rp2040] A Raspberry Pi Pico's: Arduino-Pico's names, and the HAL built as an RP2040's.</summary>
+        private const string Rp2040Defines = " /DARDUINO=10819 /DARDUINO_ARCH_RP2040=1 /DARDUINO_RASPBERRY_PI_PICO=1 /DPICO_RP2040=1 /DROBOTWIN_RP2040=1";
+
+        /// <summary>[rp2040] The chip the sketch is built for: "esp32" (the default) or "rp2040" (a Raspberry Pi Pico).</summary>
+        public string Target { get; set; } = "esp32";
+
+        public bool IsRp2040 => string.Equals(Target, "rp2040", StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>The flags the HAL itself is built with (its chip's).</summary>
+        private string ShimFlags => IsRp2040 ? CommonFlags + " /DROBOTWIN_RP2040=1" : CommonFlags;
+
         private const string CommonFlags = "/nologo /O2 /EHsc /std:c++17 /Zc:__cplusplus /utf-8 /MT /W3 /wd4996 /wd4244 /wd4267 /wd4305 /wd4018 /wd4838 /wd4309 /wd4068 /diagnostics:column";
 
         private static readonly object ShimGate = new object();
@@ -288,7 +299,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                 string? fastLed = Esp32FastLedOverlay.Apply(result.Libraries, Path.Combine(buildDir, "fastled"), log, vla);   // [esp32fast]
                 var libIncludes = new StringBuilder();
                 foreach (var dir in result.Libraries.SelectMany(l => l.IncludeDirs)) libIncludes.Append(" /I\"").Append(dir).Append('"');
-                var defines = new StringBuilder(BoardDefines);
+                var defines = new StringBuilder(IsRp2040 ? Rp2040Defines : BoardDefines);
                 if (vla != null && vla.Any) defines.Append(" /FI\"rw_vla.h\"");   // the rewritten declarations' type
                 foreach (var d in Defines) defines.Append(" /D\"").Append(d).Append('"');
                 // [esp32fast] FastLED on its PC platform, every unit starting with its prelude
@@ -479,7 +490,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                 return null;
             }
 
-            string hash = HashShim(sources, env);
+            string hash = HashShim(sources, env, ShimFlags);
             string dir = Path.Combine(CacheDirectory, hash);
             string include = Path.Combine(dir, "include");
             string lib = Path.Combine(dir, "rw_esp32hal.lib");
@@ -520,7 +531,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
 
                         string cppList = string.Join(" ", sources.Keys.Where(k => k.EndsWith(".cpp", StringComparison.OrdinalIgnoreCase) && k.IndexOf('/') < 0)
                             .Select(k => "\"" + Path.Combine(tempInclude, k) + "\""));
-                        string args = CommonFlags + " /c /MP /I\"" + tempInclude + "\" /Fo\"" + objDir + "\\\\\" " + cppList;
+                        string args = ShimFlags + " /c /MP /I\"" + tempInclude + "\" /Fo\"" + objDir + "\\\\\" " + cppList;
                         int exit = Esp32Toolchain.Run(env, "cl.exe", args, temp, out string output);
                         log.AppendLine("ESP32 katmanı derlemesi: çıkış kodu " + exit.ToString(CultureInfo.InvariantCulture));
                         if (exit != 0)
@@ -667,7 +678,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             return BitConverter.ToString(hash, 0, 4).Replace("-", string.Empty).ToLowerInvariant();
         }
 
-        private static string HashShim(SortedDictionary<string, byte[]> sources, IReadOnlyDictionary<string, string> env)
+        private static string HashShim(SortedDictionary<string, byte[]> sources, IReadOnlyDictionary<string, string> env, string flags)
         {
             using (var sha = SHA256.Create())
             {
@@ -678,7 +689,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                     ms.Write(b, 0, b.Length);
                 }
 
-                Add(CommonFlags);
+                Add(flags);
                 Add(env.TryGetValue("VCToolsVersion", out var tools) ? tools : "?");
                 Add(env.TryGetValue("VCINSTALLDIR", out var vc) ? vc : "?");
                 foreach (var kv in sources)
