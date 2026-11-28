@@ -17,6 +17,11 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
         public byte[] Manufacturer = Array.Empty<byte>();
         public int TxPowerDbm;
         public int Heard;
+
+        /// <summary>[ble] The advertising and scan-response data on the air (AD structures), and whether it takes connections.</summary>
+        public byte[] Adv = Array.Empty<byte>(), ScanResponse = Array.Empty<byte>();
+
+        public bool Connectable;
     }
 
     /// <summary>
@@ -717,6 +722,33 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
             }
         }
 
+        /// <summary>
+        /// [ble] Advertising with a host stack's own data (an emulated board's controller): kept as sent for the scanners that
+        /// read the air, and read into the name, service UUID and manufacturer data the fast mode's scanners take.
+        /// </summary>
+        public void BleAdvertiseRaw(Esp32RadioNode e, bool on, double intervalS, byte[] adv, byte[] scanResponse, bool connectable, double t)
+        {
+            var (name, uuid, mfr) = BleAdvertisingData.Parse(adv.Concat(scanResponse).ToArray());
+            lock (_gate)
+            {
+                e.AdvRaw = (byte[])adv.Clone();
+                e.ScanResponseRaw = (byte[])scanResponse.Clone();
+                e.AdvConnectable = connectable;
+            }
+
+            BleAdvertise(e, on, intervalS, name, uuid, mfr, t);
+        }
+
+        /// <summary>[ble] The GATT table of a connection's server: service, characteristic UUID, the medium's handle, Arduino's property bits.</summary>
+        public List<(string Service, string Uuid, int Handle, uint Properties)> BleServerTable(int connection)
+        {
+            lock (_gate)
+            {
+                if (!_ble.TryGetValue(connection, out var c) || !c.Open || c.Server is not Esp32RadioNode s) return new List<(string, string, int, uint)>();
+                return s.Characteristics.Select(x => (x.Service, x.Uuid, x.Handle, x.Properties)).ToList();
+            }
+        }
+
         /// <summary>Advertisements <paramref name="scanner"/> receives in [from, to] (continuous scanning, 3 advertising channels).</summary>
         public List<BleScanResult> BleScan(Esp32RadioNode scanner, double from, double to)
         {
@@ -750,15 +782,31 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
                         continue;
                     }
 
-                    // Advertising events every interval + 0…10 ms random delay; the scanner hears each with 1 − PER.
+                    // Advertising events every interval + 0…10 ms random delay, at times of their own (so a long scan and the
+                    // same span in short steps hear the same events); the scanner hears each with 1 − PER.
                     double period = interval + 0.005;
-                    int events = (int)Math.Floor((to - from) / period);
-                    events = Math.Max(0, Math.Min(events, 60));
                     var r = new BleScanResult { Node = n, Address = n.BluetoothMac, Name = name, Uuid = uuid, Manufacturer = mfr, TxPowerDbm = (int)Math.Round(TxPower(n, RadioTech.Ble)) };
-                    ulong key = RadioRandom.Hash(n.Id);
-                    for (int k = 0; k < events; k++)
+                    // [ble] what is on the air: a host stack's own data, or the AD structures a fast-mode board or a beacon sends
+                    if (n is Esp32RadioNode raw && raw.AdvRaw != null)
                     {
-                        double at = from + (k + RadioRandom.Uniform(Propagation.Seed, key, (ulong)k)) * period;
+                        r.Adv = raw.AdvRaw;
+                        r.ScanResponse = raw.ScanResponseRaw ?? Array.Empty<byte>();
+                        r.Connectable = raw.AdvConnectable;
+                    }
+                    else
+                    {
+                        (r.Adv, r.ScanResponse) = BleAdvertisingData.Build(name, uuid, mfr);
+                        r.Connectable = n is Esp32RadioNode;
+                    }
+
+                    ulong key = RadioRandom.Hash(n.Id);
+                    long first = (long)Math.Floor(from / period) - 1, last = (long)Math.Floor(to / period);
+                    int tried = 0;
+                    for (long k = Math.Max(0, first); k <= last && tried < 60; k++)
+                    {
+                        double at = (k + RadioRandom.Uniform(Propagation.Seed, key, (ulong)k)) * period;
+                        if (at < from || at >= to) continue;
+                        tried++;
                         if (TryHop(n, scanner, RadioTech.Ble, 8 * (10 + 31), at, (ulong)(at * 1e4), out double rssi))
                         {
                             r.Heard++;
@@ -775,19 +823,33 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
             }
         }
 
-        public int BleAddCharacteristic(Esp32RadioNode e, string service, string uuid, uint properties)
+        public int BleAddCharacteristic(Esp32RadioNode e, string service, string uuid, uint properties, bool live = false)
         {
             lock (_gate)
             {
                 var existing = e.Characteristics.FirstOrDefault(c => Same(c.Service, service) && Same(c.Uuid, uuid));
-                if (existing != null) return existing.Handle;
-                var ch = new BleCharacteristic { Handle = 0x2A + e.Characteristics.Count * 3, Service = service, Uuid = uuid, Properties = properties };
+                if (existing != null)
+                {
+                    existing.Live |= live;
+                    return existing.Handle;
+                }
+
+                var ch = new BleCharacteristic { Handle = 0x2A + e.Characteristics.Count * 3, Service = service, Uuid = uuid, Properties = properties, Live = live };
                 e.Characteristics.Add(ch);
                 return ch.Handle;
             }
         }
 
-        private static bool Same(string a, string b) => string.Equals(a.Trim(), b.Trim(), StringComparison.OrdinalIgnoreCase);
+        /// <summary>[ble] Two UUIDs are the same written any way ("180F", "0x180f", or the full 128-bit form of the base UUID).</summary>
+        private static bool Same(string a, string b) => string.Equals(UuidKey(a), UuidKey(b), StringComparison.Ordinal);
+
+        private static string UuidKey(string u)
+        {
+            var o = BleAdvertisingData.UuidOctets(u);
+            if (o.Length == 2) return "0000" + (o[0] | o[1] << 8).ToString("x4", CultureInfo.InvariantCulture) + "00001000800000805f9b34fb";
+            if (o.Length == 16) return string.Concat(Enumerable.Reverse(o).Select(x => x.ToString("x2", CultureInfo.InvariantCulture)));
+            return u.Trim().ToLowerInvariant();
+        }
 
         /// <summary>Sets a characteristic value; with notify, every subscribed client gets it one connection event later (retransmitted until received).</summary>
         public void BleSetValue(Esp32RadioNode e, int handle, byte[] value, bool notify, double t)
@@ -797,6 +859,7 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
                 var ch = e.Characteristics.FirstOrDefault(c => c.Handle == handle);
                 if (ch == null) return;
                 ch.Value = (byte[])value.Clone();
+                ch.Version++;
                 if (!notify) return;
                 foreach (var c in _ble.Values.Where(c => c.Open && c.Server == e && c.Subscribed.Contains(handle)))
                 {
@@ -856,6 +919,9 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
                 if (!_ble.TryGetValue(connection, out var c) || !c.Open) return false;
                 if (on) c.Subscribed.Add(handle);
                 else c.Subscribed.Remove(handle);
+                // [ble] the server hears of it as a CCCD write (a host stack's server sends only to clients that asked)
+                if (c.Server is Esp32RadioNode s)
+                    s.BleEvents.Add(new BleEvent { Kind = BleEvent.Subscribe, Connection = c.Id, Handle = handle, Data = new[] { on ? (byte)1 : (byte)0 }, At = 0, Peer = c.Client.BluetoothMac });
                 return true;
             }
         }
@@ -877,9 +943,31 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
                 var ch = s.Characteristics.FirstOrDefault(x => x.Handle == handle);
                 if (ch == null) return false;
                 ch.Value = (byte[])value.Clone();
+                ch.Version++;
                 c.Client.Stats.Sent(t, value.Length);
                 s.BleEvents.Add(new BleEvent { Kind = BleEvent.Write, Connection = c.Id, Handle = handle, Data = (byte[])value.Clone(), At = t + c.IntervalS, Peer = c.Client.BluetoothMac });
                 return true;
+            }
+        }
+
+        /// <summary>[ble] Whether a connection's characteristic is a firmware's own (its server answers reads), and how often its value changed.</summary>
+        public (bool Live, int Version) BleValueState(int connection, int handle)
+        {
+            lock (_gate)
+            {
+                if (!_ble.TryGetValue(connection, out var c) || !c.Open || c.Server is not Esp32RadioNode s) return (false, 0);
+                var ch = s.Characteristics.FirstOrDefault(x => x.Handle == handle);
+                return ch == null ? (false, 0) : (ch.Live, ch.Version);
+            }
+        }
+
+        /// <summary>[ble] Asks a live characteristic's server for its value (the answer raises its version).</summary>
+        public void BleRequestRead(int connection, int handle, double t)
+        {
+            lock (_gate)
+            {
+                if (!_ble.TryGetValue(connection, out var c) || !c.Open || c.Server is not Esp32RadioNode s) return;
+                s.BleEvents.Add(new BleEvent { Kind = BleEvent.ReadRequest, Connection = c.Id, Handle = handle, At = t + c.IntervalS / 2, Peer = c.Client.BluetoothMac });
             }
         }
 

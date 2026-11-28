@@ -120,6 +120,12 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
     /// <summary>A BLE GATT characteristic of a server.</summary>
     public sealed class BleCharacteristic
     {
+        /// <summary>[ble] Changes of the value so far (a reader waiting for a fresh one watches it).</summary>
+        public int Version;
+
+        /// <summary>[ble] The value is a firmware's own (an emulated board's GATT server answers reads itself): a reader asks it.</summary>
+        public bool Live;
+
         public int Handle;
         public string Service = string.Empty;
         public string Uuid = string.Empty;
@@ -134,6 +140,12 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
         public const int Write = 2;
         public const int Connect = 3;
         public const int Disconnect = 4;
+
+        /// <summary>[ble] A client turned notifications of a characteristic on (Data[0] = 1) or off.</summary>
+        public const int Subscribe = 5;
+
+        /// <summary>[ble] A client reads a live characteristic: its server is asked for the value now.</summary>
+        public const int ReadRequest = 6;
 
         public int Kind;
         public int Connection;
@@ -255,6 +267,13 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
         public string AdvName = string.Empty;
         public string AdvUuid = string.Empty;
         public byte[] AdvManufacturer = Array.Empty<byte>();
+
+        /// <summary>[ble] The advertising and scan-response data as a host stack sent them (AD structures; null: made from the name, UUID and manufacturer data).</summary>
+        public byte[]? AdvRaw, ScanResponseRaw;
+
+        /// <summary>[ble] A connectable advertisement (ADV_IND) or not (a beacon's ADV_NONCONN_IND).</summary>
+        public bool AdvConnectable = true;
+
         public readonly List<BleCharacteristic> Characteristics = new List<BleCharacteristic>();
         public readonly List<BleEvent> BleEvents = new List<BleEvent>();
         public bool Scanning;
@@ -299,6 +318,8 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
             AdvName = string.Empty;
             AdvUuid = string.Empty;
             AdvManufacturer = Array.Empty<byte>();
+            AdvRaw = ScanResponseRaw = null;
+            AdvConnectable = true;
             Characteristics.Clear();
             BleEvents.Clear();
             Scanning = false;

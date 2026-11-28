@@ -98,6 +98,10 @@ void loop() { delay(100); }
             new Case("HTTPS (HTTPClient + WiFiClientSecure)", "",
                 "#include <WiFi.h>\n#include <WiFiClientSecure.h>\n#include <HTTPClient.h>\nvoid setup(){Serial.begin(115200);WiFi.begin(\"RobotWin\",\"12345678\");unsigned long t0=millis();while(WiFi.status()!=WL_CONNECTED&&millis()-t0<4000)delay(50);WiFiClientSecure c;c.setInsecure();HTTPClient h;h.begin(c,\"https://sunucu.robotwin/time\");int code=h.GET();String body=h.getString();h.end();Serial.printf(\"SONUC https=%d unix=%d\\n\",code,body.indexOf(\"unixtime\")>0);}\nvoid loop(){delay(100);}\n",
                 @"^SONUC https=200 unix=1$", "443'te TLS; gerçek yongada mbedTLS"),
+            // [ble] Bluedroid's scanner: in the hardware-compatible mode over the emulator's HCI controller, the beacon beside the board
+            new Case("BLE (BLEDevice, tarama)", "",
+                "#include <BLEDevice.h>\n#include <BLEScan.h>\nvoid setup(){Serial.begin(115200);BLEDevice::init(\"rw-tarayici\");BLEScan* s=BLEDevice::getScan();s->setActiveScan(true);BLEScanResults* r=s->start(2,false);int found=0;for(int i=0;i<r->getCount();i++){if(r->getDevice(i).getName()==\"RW-Beacon\")found=1;}Serial.printf(\"SONUC isaretci=%d\\n\",found);}\nvoid loop(){delay(100);}\n",
+                @"^SONUC isaretci=1$", "Bluedroid'in tarayıcısı; donanım uyumlu modda emülatörün HCI denetleyicisi üzerinden"),
             // not a library: the core's HTTPClient against the world's server (GET, POST, reading back what was posted)
             new Case("HTTPClient (çekirdek)", "",
                 "#include <WiFi.h>\n#include <HTTPClient.h>\nvoid setup(){Serial.begin(115200);WiFi.begin(\"RobotWin\",\"12345678\");unsigned long t0=millis();while(WiFi.status()!=WL_CONNECTED&&millis()-t0<4000)delay(50);HTTPClient h;h.begin(\"http://sunucu.robotwin/time\");int code=h.GET();String body=h.getString();h.end();HTTPClient p;p.begin(\"http://sunucu.robotwin/veri\");p.addHeader(\"Content-Type\",\"text/plain\");int pc=p.POST(\"sicak=1\");p.end();HTTPClient g;g.begin(\"http://sunucu.robotwin/veri\");int gc=g.GET();String back=g.getString();g.end();Serial.printf(\"SONUC get=%d unix=%d post=%d read=%d back=%s\\n\",code,body.indexOf(\"unixtime\")>0,pc,gc,back.c_str());}\nvoid loop(){delay(100);}\n",
@@ -279,6 +283,7 @@ void loop() { delay(100); }
             var w = new WorldDocument();
             var esp = w.AddComponent(PartLibrary.Default, Esp32Parts.DevKitCId, new WorldPose());
             w.AddComponent(PartLibrary.Default, RobotTwin.CoreSim.Design.WirelessParts.NetServerId, new WorldPose { X = 2 });   // [netsrv] the world's internet
+            w.AddComponent(PartLibrary.Default, RobotTwin.CoreSim.Design.WirelessParts.BeaconId, new WorldPose { X = 1, Y = 1 });   // [ble] "RW-Beacon" for the scanners
             esp.IsStatic = true;
             esp.Firmware = new FirmwareSource { Target = ArduinoCompiler.Esp32Target, FileName = "kutuphane.ino", Source = c.Sketch };
             var options = new RunnerOptions

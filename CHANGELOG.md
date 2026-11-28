@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **BLE in the hardware-compatible mode:** a sketch using `BLEDevice` now runs on the emulator with the firmware's own Bluedroid: the emulator serves the Bluetooth controller's API and VHCI with an HCI controller of its own on the world's radio. Scanning reports what the board hears (beacons, boards in either mode), advertising goes out with the host's own data, and connections work as central and as peripheral: a real firmware's GATT server and client connect, read, write and notify with each other and with fast-mode boards. Bluetooth Classic, NimBLE and Bluepad32 still run in the fast mode.
 - **Machines in the automation API:** `machine.list` and `machine.get` (and `machine:<object>` in a step's observations) read every machine's state: cylinders, hydraulic and pneumatic units, grippers, conveyors, light curtains, sensors, PLCs, arms, pressure vessels and wings, the same quantities a render records (one list for both). The Python client has `machines()` and `machine(id)`.
 - **The library sorts the cell parts:** pneumatic and hydraulic parts, sensors, the PLC and the Modbus module, and the internet server have sub-categories of their own.
 - **The internet server in the inspector and the RF panel:** while the world runs, its connected MQTT clients, publishes, retained messages, HTTP and NTP requests and last log lines; clients connecting and dropping go to the events. **Copy the certificate (for setCACert)** puts the server's certificate on the clipboard ready to paste into a sketch.
@@ -96,6 +97,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Hardware-compatible sketches with TLS no longer fall back:** a sketch including `WiFiClientSecure.h` or `NetworkClientSecure.h` was sent to the fast mode, though TLS has run on the emulator with the firmware's own mbedTLS since TLS came to the world's server.
+- **BLE scans in short steps heard nothing:** an advertiser was heard only over a scan window longer than its interval; advertising events now fall at times of their own, so a long scan and the same span in short steps hear the same.
 - **ESP32: fast pulses from outside were lost:** the board looked at its input pins once per slice, so a pulse train faster than that (a signal generator, a flow sensor, an encoder at speed) lost edges on pin interrupts, the pulse counter and MCPWM capture. The circuit now records each crossing of the pins the board reads with its time, and both modes take every edge in time order (a capture at the edge's own time): a 10 kHz square wave counts 5000 in half a second.
 - **Templates whose boards hung beside their table:** in *mDNS* and *ESP-NOW* one board was fixed to the table but out in the air beside it (the table's pose was taken for its corner); the tables now lie under both boards.
 - **The hydraulic cylinder's cable points:** it showed the pneumatic cylinder's pin labels (SOL, SOL2), so the cables to SOLA and SOLB had no place to attach in the 3D view.

@@ -103,11 +103,14 @@ namespace RobotTwin.CoreSim.Design
             if (string.IsNullOrEmpty(source)) return null;
             if (Includes(source, "esp_camera.h")) return "esp_camera";
             // The station, the soft-AP, UDP and TCP (WiFi, WiFiUdp, WiFiClient/Server, WebServer, HTTPClient to an address) run
-            // on the emulator with the firmware's own lwIP, ESP-NOW through the radio medium (Esp32Soc.EspNow.cs), mDNS as the firmware's
-            // own responder over the medium's multicast; TLS (the crypto accelerators), OTA and AsyncTCP not yet.
-            foreach (var header in new[] { "WiFiClientSecure.h", "ArduinoOTA.h", "AsyncTCP.h", "NetworkClientSecure.h" })
+            // on the emulator with the firmware's own lwIP, TLS with its own mbedTLS on the crypto accelerators, ESP-NOW through the
+            // radio medium (Esp32Soc.EspNow.cs), mDNS as the firmware's own responder over the medium's multicast; OTA and AsyncTCP
+            // not yet.
+            foreach (var header in new[] { "ArduinoOTA.h", "AsyncTCP.h" })
                 if (Includes(source, header)) return "Wi-Fi (" + header.Replace(".h", string.Empty) + ")";
-            foreach (var header in new[] { "BLEDevice.h", "BluetoothSerial.h", "NimBLEDevice.h", "Bluepad32.h", "esp_bt.h", "BleGamepad.h" })
+            // [ble] BLE through Bluedroid (BLEDevice: scanning, advertising, GATT server and client) runs on the emulator's HCI
+            // controller (Esp32Soc.Bt.cs); Bluetooth Classic, NimBLE's own host and Bluepad32's BTstack not yet.
+            foreach (var header in new[] { "BluetoothSerial.h", "NimBLEDevice.h", "Bluepad32.h", "esp_bt.h", "BleGamepad.h" })
                 if (Includes(source, header)) return "Bluetooth";
             return null;
         }

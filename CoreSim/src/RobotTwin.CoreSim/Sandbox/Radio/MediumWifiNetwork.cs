@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using RobotTwin.CoreSim.Firmware.Xtensa;
 
 namespace RobotTwin.CoreSim.Sandbox.Radio
@@ -40,6 +41,38 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
         public void Mode(int mode) => _m.WifiMode(_e, mode);
 
         public bool EspNowInit(bool on) => _m.EspNowInit(_e, on);
+
+        // [ble] the emulated board's Bluetooth controller on the same node
+        public byte[] BluetoothMac => _e.BluetoothMac;
+
+        public void BleAdvertise(bool on, double interval, byte[] adv, byte[] scanResponse, bool connectable, double t) =>
+            _m.BleAdvertiseRaw(_e, on, interval, adv, scanResponse, connectable, _world(t));
+
+        public List<(byte[] Address, int Rssi, bool Connectable, byte[] Adv, byte[] ScanResponse)> BleScan(double from, double to) =>
+            _m.BleScan(_e, _world(from), _world(to)).Select(r => (r.Address, (int)Math.Round(r.RssiDbm), r.Connectable, r.Adv, r.ScanResponse)).ToList();
+
+        public int BleConnect(byte[] address, double t) => _m.BleConnect(_e, address, _world(t));
+
+        public List<(string Service, string Uuid, int Handle, uint Properties)> BleServerTable(int connection) => _m.BleServerTable(connection);
+
+        public byte[]? BleRead(int connection, int handle) => _m.BleRead(connection, handle);
+
+        public bool BleWrite(int connection, int handle, byte[] value, double t) => _m.BleWrite(connection, handle, value, _world(t));
+
+        public bool BleSubscribe(int connection, int handle, bool on) => _m.BleSubscribe(connection, handle, on);
+
+        public void BleDisconnect(int connection, double t) => _m.BleDisconnect(connection, _world(t));
+
+        public (int Kind, int Connection, int Handle, byte[] Data, byte[] Peer)? BlePoll(double t) =>
+            _m.BlePoll(_e, _world(t)) is { } ev ? (ev.Kind, ev.Connection, ev.Handle, ev.Data, ev.Peer) : ((int, int, int, byte[], byte[])?)null;
+
+        public int BleAddCharacteristic(string service, string uuid, uint properties) => _m.BleAddCharacteristic(_e, service, uuid, properties, live: true);
+
+        public (bool Live, int Version) BleValueState(int connection, int handle) => _m.BleValueState(connection, handle);
+
+        public void BleRequestRead(int connection, int handle, double t) => _m.BleRequestRead(connection, handle, _world(t));
+
+        public void BleSetValue(int handle, byte[] value, bool notify, double t) => _m.BleSetValue(_e, handle, value, notify, _world(t));
 
         public bool EspNowSend(byte[] destination, byte[] data, double t) => _m.EspNowSend(_e, destination, data, _world(t));
 

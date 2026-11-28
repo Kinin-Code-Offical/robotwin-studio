@@ -819,11 +819,12 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Null(RobotTwin.CoreSim.Design.Esp32Parts.EmulatorGap("#include <WiFi.h>\n#include <WiFiUdp.h>\nvoid setup() { WiFi.begin(\"a\", \"b\"); }"));
             Assert.Null(RobotTwin.CoreSim.Design.Esp32Parts.EmulatorGap("#  include <esp_now.h>"));   // [espnow] the emulator has it
             Assert.Null(RobotTwin.CoreSim.Design.Esp32Parts.EmulatorGap("#include <ESPmDNS.h>"));   // [mdns]
-            Assert.Equal("Wi-Fi (WiFiClientSecure)", RobotTwin.CoreSim.Design.Esp32Parts.EmulatorGap("#include <WiFiClientSecure.h>"));
+            Assert.Null(RobotTwin.CoreSim.Design.Esp32Parts.EmulatorGap("#include <WiFiClientSecure.h>"));   // [netsrv-tls] its own mbedTLS
             Assert.Null(RobotTwin.CoreSim.Design.Esp32Parts.EmulatorGap("#include <WiFi.h>\nvoid setup() { WiFi.softAP(\"ap\"); }"));
-            Assert.Equal("Wi-Fi (WiFiClientSecure)", RobotTwin.CoreSim.Design.Esp32Parts.EmulatorGap("#include <WiFiClientSecure.h>"));
+            Assert.Equal("Wi-Fi (ArduinoOTA)", RobotTwin.CoreSim.Design.Esp32Parts.EmulatorGap("#include <ArduinoOTA.h>"));
             Assert.Equal("esp_camera", RobotTwin.CoreSim.Design.Esp32Parts.EmulatorGap("#include \"esp_camera.h\""));
-            Assert.Equal("Bluetooth", RobotTwin.CoreSim.Design.Esp32Parts.EmulatorGap("#include <BLEDevice.h>"));
+            Assert.Null(RobotTwin.CoreSim.Design.Esp32Parts.EmulatorGap("#include <BLEDevice.h>"));   // [ble] Bluedroid on the emulated controller
+            Assert.Equal("Bluetooth", RobotTwin.CoreSim.Design.Esp32Parts.EmulatorGap("#include <BluetoothSerial.h>"));
             Assert.Null(RobotTwin.CoreSim.Design.Esp32Parts.EmulatorGap("// WiFi.h is not used here"));
         }
 

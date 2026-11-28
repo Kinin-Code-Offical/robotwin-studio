@@ -36,7 +36,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <None Update="Fixtures\*.elf;Fixtures\*.ino">
+    <None Update="Fixtures\*.elf;Fixtures\*.ino;Fixtures\Esp32Sketches\**\*.ino">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
   </ItemGroup>

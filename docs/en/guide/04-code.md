@@ -285,7 +285,7 @@ Like the Arduino table: whether each feature works in the two modes, how it was 
 | `WebServer`, `DNSServer` | ✓ (on the world's TCP and UDP) | ✓ (the core's libraries) | `Esp32RadioTests`: a station sends a server on a soft AP a GET, a form POST, a 404, Basic authentication (and a 401) and a chunked response; a DNS query gets its address | no file serving or uploads, no Digest authentication in the fast mode |
 | ESP-NOW | ✓ | ✓ (the closed libespnow's API, the world's radio medium) | `Esp32RadioTests`; the *esp32-espnow* template gives the same 29 serial lines in both modes | |
 | mDNS (`ESPmDNS`) | ✓ (names and services kept by the medium) | ✓ (the firmware's own responder, the medium's multicast) | `Esp32RadioTests`; the *esp32-mdns* template gives the same lines in both modes and with the boards in different modes | |
-| BLE | ✓ | — | `Esp32RadioTests` | a sketch using it runs in the fast mode |
+| BLE (`BLEDevice`) | ✓ | ✓ (the firmware's own Bluedroid on the emulator's HCI controller: scanning, advertising, GATT server and client, notifications) | `Esp32RadioTests`, `Esp32BleEmulatorTests`: the real firmware's scanner finds the beacon; server and client connect, read, write and get notifications in every pairing of the two modes | Bluetooth Classic (`BluetoothSerial`), NimBLE and Bluepad32 not yet in the hardware-compatible mode: those sketches run in the fast mode |
 | Bluepad32 (PS4 / PS5 / Xbox gamepad) | ✓ | built for the real board (Bluepad32 core); runs in the fast mode on the emulator | `GamepadCarTests`; the *ps5-car* and *ps5-plane* templates' sketches built with Bluepad32 4.1.0 (718 / 749 KB) | not tried on a real board (none at hand) |
 | SHA and AES accelerators (mbedTLS) | — (no mbedTLS) | ✓ (SHA-1/256/384/512, AES-128/192/256) | `Esp32SocPeripheralTests`; FIPS test vectors in a real-chip build (multi-block SHA, AES encryption and decryption) | |
 | RSA (MPI) accelerator (mbedTLS big numbers) | — (no mbedTLS) | ✓ (Montgomery product, plain product, modular exponentiation; up to 4096 bits) | `Esp32SocPeripheralTests`; 300/1024/2048-bit `exp_mod`, a large product and an inverse in a real-chip build | |
@@ -307,6 +307,7 @@ Each popular Arduino library was built with a small sketch of its own in both mo
 | HTTPClient (core) | — | ✓ | ✓ | `get=200 unix=1 post=200 read=200 back=sicak=1` | the world's internet server; http:// in the fast mode (https:// in the hardware-compatible mode) |
 | PubSubClient (TLS, 8883) | 2.8 | ✓ | ✓ | `tls=1 connect=1 got=rw/tls=gizli` | `WiFiClientSecure` + `setInsecure()`: mbedTLS's handshake in a real-chip build; the encryption skipped in the fast mode |
 | HTTPS (HTTPClient + `WiFiClientSecure`) | — | ✓ | ✓ | `https=200 unix=1` | TLS on 443; mbedTLS in a real-chip build |
+| BLE (`BLEDevice`, scanning) | — | ✓ | ✓ | `isaretci=1` | Bluedroid's scanner; in the hardware-compatible mode over the emulator's HCI controller |
 | NTP clock (core: `configTime`) | — | ✓ | ✓ | `ntp=1 year=2026` | pool.ntp.org resolves to the world's server; real SNTP in both modes |
 | Adafruit SSD1306 (+ GFX, BusIO) | 2.5.18 | ✓ | ✓ | `begin=1 w=128` | no display fitted: drawing runs, I²C unanswered |
 | DHT sensor library | 1.4.7 | ✓ | ✓ | NaN | no sensor fitted |

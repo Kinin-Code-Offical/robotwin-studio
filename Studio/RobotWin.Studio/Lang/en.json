@@ -9863,6 +9863,10 @@
   "Süpürme yolu": "Sweep path"
  },
  "patterns": {
+  "BLE: {…} ile bağlandı (merkez, {…} öznitelik)": "BLE: connected to {0} (central, {1} attributes)",
+  "BLE: {…} bağlandı (çevre birimi)": "BLE: {0} connected (peripheral)",
+  "BLE: üretici komutu {…} onaylandı": "BLE: vendor command {0} acknowledged",
+  "BLE: bilinmeyen HCI komutu {…} ({…} bayt)": "BLE: unknown HCI command {0} ({1} bytes)",
   "ışın {…}": "beam {0}",
   "Adres   : {…} · {…}": "Address : {0} · {1}",
   "MQTT    : {…} istemci · {…} yayın · {…} saklanan ileti": "MQTT    : {0} clients · {1} published · {2} retained",

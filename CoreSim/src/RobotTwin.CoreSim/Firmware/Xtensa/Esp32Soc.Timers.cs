@@ -90,6 +90,7 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
             ServiceMcpwmFaults();
             ServiceLightSleep();
             ServiceWifi();
+            ServiceBluetooth();   // [ble]
         }
 
         private bool ReadTimerRegister(uint register, out uint value)

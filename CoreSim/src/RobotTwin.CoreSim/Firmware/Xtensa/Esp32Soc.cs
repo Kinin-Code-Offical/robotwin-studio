@@ -142,6 +142,7 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
             BindAppFunctions(elf);
             BindHostCalls(elf);
             BindWifi(elf);
+            BindBluetooth(elf);   // [ble] Esp32Soc.Bt.cs
             // As the second-stage bootloader leaves it when it calls the application's entry (call_start_cpu0, which
             // begins with ENTRY): windows on, user vector mode, CALLINC of a CALLX4, interrupts at level 0, and its
             // stack near the top of the ROM's reserved DRAM, the caller pointer below it pointing at itself.
