@@ -351,6 +351,18 @@ Gerçek kart derlemesi Arduino-ESP32 3.3.13 ile yapılır; Bluepad32 kullanan ç
 | `hallRead` | ✓ | — | 3.x çekirdeği hall duyargasını kaldırdı |
 | `SYSTEM_EVENT_*` Wi-Fi olay adları | — | — | iki modda da 3.x adları: `ARDUINO_EVENT_*` |
 
+## Raspberry Pi Pico (RP2040)
+
+**Raspberry Pi Pico** kartı **Kartlar** altındadır. Çizimi ESP32'nin hızlı modundaki Arduino modeliyle, ama RP2040 olarak derlenir: çizim ve kütüphaneler Arduino-Pico'nun adlarını görür (`ARDUINO_ARCH_RP2040`, `LED_BUILTIN` = 25, `A0`–`A3` = GP26–29, `SDA`/`SCL` = 4/5, SPI 16–19). Pico'ya özgü olanlar gerçekteki gibidir:
+
+- `analogRead()` varsayılan 10 bittir (`analogReadResolution(12)` ile 12), ADC doğrusaldır ve ADC_VREF'e (3,3 V) göre ölçer; ESP32'nin zayıflatma eğrisi yoktur.
+- `delay(ms)` tam o kadar sürer (Pico'da FreeRTOS tiki yoktur), işlemci 133 MHz'dir, `setup()` açılıştan yaklaşık 20 ms sonra başlar.
+- İkinci çekirdek: çizimde `setup1()` ve `loop1()` varsa ikinci Cortex-M0+ çekirdeğinde ayrı çalışırlar.
+- `analogWriteRange()` ve `analogWriteFreq()`: aralık PWM sayacının tepe değeridir (varsayılan 255, 1 kHz).
+- Kartın kendisi: VBUS (USB) Schottky ile VSYS'e, RT6150 buck-boost VSYS'ten 3V3'e; 3V3_EN regülatörü kapatır, RUN sıfırlamadır; yerleşik yeşil LED GP25'te 470 Ω ile.
+
+Doğruluğu `Rp2040Tests`: LED 2,7 mA çeker, 3V3'ün dörtte üçündeki potansiyometre A0'da 767 okunur, `delay(7)` 7 ms sürer, `loop1()` `loop()` ile yan yana 50 ms'de bir döner, 1000 aralıkta `analogWrite(250)` 20 kHz'de %25'tir. Henüz yok: PIO, UART'ların pin düzeyi, Pico W'nin kablosuzu ve gerçek yonga emülatörü.
+
 ## Dünyadaki kartların kodu
 
 Açık dünyadaki her kart gezginin **KARTLAR** bölümünde kendi klasörüyle durur. Kodunu orada yazıp **Karta yükle ve çalıştır** ile yükleyebilirsiniz. Dünyada kartı seçip denetçideki **Kartın kodunu yaz** düğmesine basmak da aynı klasörü açar. Bir kod klasörünü dünyadaki bir karta yüklemek için klasöre sağ tıklayıp **Karta yükle** altından kartı seçin. Ayrıntılar: [7. Dünya](07-dunya.md).

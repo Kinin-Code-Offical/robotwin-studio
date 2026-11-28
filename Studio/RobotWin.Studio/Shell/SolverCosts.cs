@@ -27,7 +27,7 @@ namespace RobotWin.Studio.Shell
         /// <summary>Every name a session reports a solver under (Turkish source text; the language packs have each).</summary>
         public static readonly string[] Names =
         {
-            "devre", "Arduino yazılımı", "ESP32 yazılımı", "radyo", "sensörler",
+            "devre", "Arduino yazılımı", "ESP32 ve Pico yazılımı", "radyo", "sensörler",
             "katı cisimler", "kablolar", "sıvılar", "ısı", "motorlar ve sürücüler", "hava ve gaz", "betikler", "mesafe sensörleri"
         };
 

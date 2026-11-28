@@ -844,6 +844,7 @@ namespace RobotWin.Studio.World
             if (pcb)
             {
                 var board = def.Id.StartsWith("esp32", StringComparison.OrdinalIgnoreCase) ? Color.FromRgb(0x1A, 0x1A, 0x1D)
+                    : def.Id == "rpi-pico" ? Color.FromRgb(0x14, 0x6B, 0x3A)   // [rp2040] the Pico's green
                     : def.Symbol == SymbolKind.Board ? Color.FromRgb(0x1D, 0x5E, 0x9E) : Color.FromRgb(0x1E, 0x56, 0x31);
                 Box(m.Body, cx, cy, 0.8, sx, sy, 1.6, board, 0.1, m.Heat);
                 if (def.SymbolVariant == "OLED" || def.SymbolVariant == "LCD")
@@ -860,6 +861,17 @@ namespace RobotWin.Studio.World
                     m.Body.Children.Add(new GeometryModel3D(M.TexturedTop(cx * Mm, gy * Mm, (lcd ? 7.65 : 3.25) * Mm, aw * Mm, ah * Mm), screen));
                     m.Screen = brush;
                     m.ScreenStyle = lcd ? (p.TryGetValue("backlight", out var bl) ? bl : "blue") : (p.TryGetValue("color", out var col) ? col : "white");
+                }
+                else if (def.Id == "rpi-pico")
+                {
+                    // [rp2040] the RP2040 (7 × 7 mm QFN-56) in the middle, the 2 MB flash beside it, the micro-USB at the pin-1
+                    // end, BOOTSEL and the LED near it (positions from the board's drawing; its USB end is at the top)
+                    double usbEnd = -(y0 + y1) / 2 + sy / 2;
+                    Box(m.Body, cx, cy - 1.0, 1.6 + 0.45, 7, 7, 0.9, Color.FromRgb(0x16, 0x16, 0x18), 0.3);
+                    Box(m.Body, cx, cy + 7.5, 1.6 + 0.4, 5, 4, 0.8, Color.FromRgb(0x20, 0x20, 0x22), 0.3);
+                    Box(m.Body, cx, usbEnd - 2.6, 1.6 + 1.3, 8, 5.6, 2.6, Color.FromRgb(0xB8, 0xBC, 0xC2), 0.7);
+                    Box(m.Body, cx - 4.8, usbEnd - 10.5, 1.6 + 0.8, 3, 4, 1.6, Color.FromRgb(0xE8, 0xE8, 0xE6), 0.2);
+                    Box(m.Body, cx + 4.6, usbEnd - 6.5, 1.6 + 0.3, 1.0, 1.6, 0.6, Color.FromRgb(0x4C, 0xD9, 0x6A), 0.2);
                 }
                 else if (def.Id == "hc-sr04")
                 {

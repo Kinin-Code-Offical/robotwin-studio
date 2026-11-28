@@ -16,7 +16,7 @@ namespace RobotWin.Studio.Firmware
         /// </summary>
         public static async Task<string?> ToolchainOfAsync(string fqbn)
         {
-            if (IsEsp32(fqbn)) return null;   // the fast mode builds against the app's own HAL; its version is the app's
+            if (IsHalModel(fqbn)) return null;   // the fast mode builds against the app's own HAL; its version is the app's
             string? cli = FindCli();
             if (cli == null) return null;
             string platform = string.Join(":", fqbn.Split(':').Take(2));

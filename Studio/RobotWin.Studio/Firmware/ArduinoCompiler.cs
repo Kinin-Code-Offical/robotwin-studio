@@ -144,8 +144,20 @@ namespace RobotWin.Studio.Firmware
             "arduino-uno" => "arduino:avr:uno",
             "arduino-nano" => "arduino:avr:nano",
             "esp32-devkitc" or "esp32-devkit-v1" => Esp32Target,
+            "rpi-pico" => Rp2040Target,   // [rp2040]
             _ => null
         };
+
+        /// <summary>[rp2040] Target name of the Raspberry Pi Pico: its sketch runs against the same HAL model, built as an RP2040's.</summary>
+        public const string Rp2040Target = "rp2040-hal";
+
+        public static bool IsRp2040(string? target) => target == Rp2040Target;
+
+        /// <summary>[rp2040] A board whose sketch runs natively on the HAL model (an ESP32's fast mode, a Pico).</summary>
+        public static bool IsHalModel(string? target) => IsEsp32(target) || IsRp2040(target);
+
+        /// <summary>[rp2040] The build cache's key of a Pico's sketch (apart from the same text built for an ESP32).</summary>
+        public static string PicoKey(string source) => "rp2040\n" + source;
 
         /// <summary>Target name of ESP32 boards: the sketch runs natively against the Arduino-ESP32 HAL model.</summary>
         public const string Esp32Target = "esp32-hal";
@@ -198,11 +210,12 @@ namespace RobotWin.Studio.Firmware
         }
 
         /// <summary>Builds an ESP32 sketch with MSVC (Visual Studio C++ tools) into a DLL; reuses an earlier build of the same source.</summary>
-        public static BuildResult CompileEsp32(string source)
+        public static BuildResult CompileEsp32(string source, bool rp2040 = false)
         {
             var result = new BuildResult();
             var watch = Stopwatch.StartNew();
-            string? cached = CachedEsp32Dll(source);
+            string key = rp2040 ? PicoKey(source) : source;   // [rp2040] built apart from the same text for an ESP32
+            string? cached = CachedEsp32Dll(key);
             if (cached != null)
             {
                 result.Success = true;
@@ -220,12 +233,16 @@ namespace RobotWin.Studio.Firmware
                 return result;
             }
 
-            string dir = Esp32Dir(source);
+            string dir = Esp32Dir(key);
             string sketchDir = Path.Combine(dir, "sketch");
             if (Directory.Exists(sketchDir)) Directory.Delete(sketchDir, true);
             Directory.CreateDirectory(sketchDir);
             string sketch = WriteSketch(source, sketchDir);   // [code] every file of the sketch, in its folders
-            var compiler = new RobotTwin.CoreSim.Firmware.Esp32.Esp32SketchCompiler(null, Path.Combine(BuildRoot, "esp32", "shim")) { VcVarsPath = vcvars };
+            var compiler = new RobotTwin.CoreSim.Firmware.Esp32.Esp32SketchCompiler(null, Path.Combine(BuildRoot, "esp32", "shim"))
+            {
+                VcVarsPath = vcvars,
+                Target = rp2040 ? "rp2040" : "esp32"
+            };
             compiler.LibraryRoots.AddRange(LibraryRoots);
             var build = compiler.Compile(sketch, Path.Combine(dir, "out"));
             result.Log = build.Log;
@@ -294,6 +311,7 @@ namespace RobotWin.Studio.Firmware
         public static async Task<BuildResult> CompileAsync(string source, string fqbn, string workKey, CancellationToken cancel = default)
         {
             if (IsEsp32(fqbn)) return await Task.Run(() => CompileEsp32(source), cancel).ConfigureAwait(false);
+            if (IsRp2040(fqbn)) return await Task.Run(() => CompileEsp32(source, rp2040: true), cancel).ConfigureAwait(false);   // [rp2040]
             var result = new BuildResult();
             var watch = Stopwatch.StartNew();
             string? cli = FindCli();

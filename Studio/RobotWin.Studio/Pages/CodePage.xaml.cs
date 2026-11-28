@@ -403,6 +403,14 @@ namespace RobotWin.Studio.Pages
             bool esp = ArduinoCompiler.IsEsp32(fqbn);
             bool hardware = esp && RobotTwin.CoreSim.Design.Esp32Parts.IsHardwareMode((_target ?? _folder?.Board)?.Parameters);
             HardwareButton.Visibility = esp ? Visibility.Visible : Visibility.Collapsed;   // [esp32hw]
+            if (ArduinoCompiler.IsRp2040(fqbn))
+            {
+                // [rp2040] a Pico: the HAL model built as an RP2040's
+                TargetText.Text = Lang.T("RP2040 (Raspberry Pi Pico) · hızlı simülasyon: MSVC ile yerel derleme · Arduino-Pico API (GPIO, ADC, PWM, I²C, SPI, iki çekirdek)");
+                ModeBadgeText.Text = Lang.T("Hızlı simülasyon");
+                return;
+            }
+
             TargetText.Text = Lang.T(!esp ? $"{fqbn} · avr-gcc (arduino-cli) · ATmega328P @ 16 MHz emülasyonu"
                 : hardware ? "ESP32 · donanım uyumlu: Espressif araç zinciriyle gerçek yonga derlemesi, RobotWin'in Xtensa emülatöründe"
                 : "ESP32 · hızlı simülasyon: MSVC ile yerel derleme · Arduino-ESP32 API (GPIO, ADC, LEDC, I²C, SPI, FreeRTOS, Wi-Fi ve BLE taklidi)");

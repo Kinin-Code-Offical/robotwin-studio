@@ -822,7 +822,7 @@ namespace RobotWin.Studio.Simulation
         }
 
         /// <summary>Starts an ESP32 board on the project's sketch (built with MSVC on first use, then cached).</summary>
-        private void AttachEsp32(SchematicPart part)
+        private void AttachEsp32(SchematicPart part, bool rp2040 = false)
         {
             var fw = _workspace.Project.FirmwareFor(part.RefDes);
             part.Parameters.TryGetValue("firmware", out var param);
@@ -840,21 +840,22 @@ namespace RobotWin.Studio.Simulation
 
             if (string.IsNullOrWhiteSpace(source))
             {
-                AddLog(new SimLogEntry(0, part.RefDes, "ESP32'de kod yok: Kod sayfasından yazıp yükleyin.", AnalogEventKind.Warning));
+                AddLog(new SimLogEntry(0, part.RefDes, rp2040 ? "Pico'da kod yok: Kod sayfasından yazıp yükleyin." : "ESP32'de kod yok: Kod sayfasından yazıp yükleyin.", AnalogEventKind.Warning));
                 return;
             }
 
             // [esp32hw] The hardware-compatible mode runs the real-chip build on our Xtensa emulator when there is one.
-            if (RobotTwin.CoreSim.Design.Esp32Parts.IsHardwareMode(part.Parameters) && AttachEmulatedEsp32(part, source!, fileName)) return;
+            if (!rp2040 && RobotTwin.CoreSim.Design.Esp32Parts.IsHardwareMode(part.Parameters) && AttachEmulatedEsp32(part, source!, fileName)) return;
+            string key = rp2040 ? RobotWin.Studio.Firmware.ArduinoCompiler.PicoKey(source!) : source!;
 
-            string? dll = RobotWin.Studio.Firmware.ArduinoCompiler.CachedEsp32Dll(source!);
+            string? dll = RobotWin.Studio.Firmware.ArduinoCompiler.CachedEsp32Dll(key);
             if (dll == null)
             {
-                string? why = RobotWin.Studio.Firmware.ArduinoCompiler.FailedEsp32FastBuild(source!);
+                string? why = RobotWin.Studio.Firmware.ArduinoCompiler.FailedEsp32FastBuild(key);
                 if (why == null)
                 {
                     AddLog(new SimLogEntry(0, part.RefDes, $"{fileName} MSVC ile derleniyor…", AnalogEventKind.StateChange));
-                    var build = RobotWin.Studio.Firmware.ArduinoCompiler.CompileEsp32(source!);
+                    var build = RobotWin.Studio.Firmware.ArduinoCompiler.CompileEsp32(source!, rp2040);
                     if (build.Success && build.Hex != null) dll = build.Hex.Substring("esp32:".Length);
                     else why = build.Diagnostics.FirstOrDefault(d => d.IsError)?.Message ?? build.Diagnostics.FirstOrDefault()?.Message ?? "derleme başarısız";
                 }
@@ -862,7 +863,7 @@ namespace RobotWin.Studio.Simulation
                 if (dll == null)
                 {
                     // [esp32hw] a library the fast mode lacks: the real-chip build on the emulator instead
-                    if (FastFailedRunHardware(part, source!, fileName, why!)) return;
+                    if (!rp2040 && FastFailedRunHardware(part, source!, fileName, why!)) return;
                     AddLog(new SimLogEntry(0, part.RefDes, "ESP32 çizimi derlenemedi: " + why, AnalogEventKind.Warning));
                     return;
                 }
@@ -871,10 +872,12 @@ namespace RobotWin.Studio.Simulation
             try
             {
                 string refDes = part.RefDes;
-                var cosim = new RobotTwin.CoreSim.Firmware.Esp32.Esp32CoSimulation(dll, Compiled!, refDes);
+                var cosim = new RobotTwin.CoreSim.Firmware.Esp32.Esp32CoSimulation(dll, Compiled!, refDes, null, rp2040
+                    ? new RobotTwin.CoreSim.Firmware.Esp32.Esp32Options { Rp2040 = true, BootMessages = false, BootDelay = RobotTwin.CoreSim.Design.Rp2040Parts.BootDelay }
+                    : null);
                 cosim.SerialOutput += AppendSerial;
                 _esp32.Add(cosim);
-                AddLog(new SimLogEntry(0, refDes, $"Firmware yüklendi: {fileName} (ESP32 HAL modeli, 240 MHz)", AnalogEventKind.StateChange));
+                AddLog(new SimLogEntry(0, refDes, rp2040 ? $"Firmware yüklendi: {fileName} (RP2040, Arduino modeli, 133 MHz)" : $"Firmware yüklendi: {fileName} (ESP32 HAL modeli, 240 MHz)", AnalogEventKind.StateChange));
                 AttachI2c(cosim.I2c, part);
                 AttachLedStrips(cosim, part);
             }
@@ -979,9 +982,10 @@ namespace RobotWin.Studio.Simulation
             {
                 var def = _workspace.Library.Find(part.PartId);
                 if (def?.Symbol != SymbolKind.Board) continue;
-                if (RobotWin.Studio.Firmware.ArduinoCompiler.IsEsp32(RobotWin.Studio.Firmware.ArduinoCompiler.FqbnFor(def.Id)))
+                string? hal = RobotWin.Studio.Firmware.ArduinoCompiler.FqbnFor(def.Id);
+                if (RobotWin.Studio.Firmware.ArduinoCompiler.IsHalModel(hal))
                 {
-                    AttachEsp32(part);
+                    AttachEsp32(part, RobotWin.Studio.Firmware.ArduinoCompiler.IsRp2040(hal));   // [rp2040]
                     continue;
                 }
 

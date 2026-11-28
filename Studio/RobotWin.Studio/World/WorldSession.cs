@@ -403,7 +403,7 @@ namespace RobotWin.Studio.World
         void ISolverCosts.Costs(List<(string Name, double Seconds)> into)
         {
             into.Add(("Arduino yazılımı", _costAvr));
-            into.Add(("ESP32 yazılımı", _costEsp));
+            into.Add(("ESP32 ve Pico yazılımı", _costEsp));   // [rp2040] both run on the HAL model
             into.Add(("radyo", _costRadio));
             into.Add(("devre", _costCircuit));
             into.Add(("sensörler", _costSense));
@@ -606,9 +606,9 @@ namespace RobotWin.Studio.World
                 var o = World!.Find(prog.ObjectId);
                 string where = (o?.Name ?? prog.ObjectId) + " " + prog.InnerRefDes;
                 string? target = Firmware.ArduinoCompiler.FqbnFor(prog.Definition.Id);
-                if (Firmware.ArduinoCompiler.IsEsp32(target))
+                if (Firmware.ArduinoCompiler.IsHalModel(target))
                 {
-                    AttachEsp32(prog, where);
+                    AttachEsp32(prog, where, Firmware.ArduinoCompiler.IsRp2040(target));   // [rp2040] a Pico runs on the same model
                     continue;
                 }
 
@@ -672,7 +672,7 @@ namespace RobotWin.Studio.World
             return "w:" + o.Id;
         }
 
-        private void AttachEsp32(WorldProgrammable prog, string where)
+        private void AttachEsp32(WorldProgrammable prog, string where, bool rp2040 = false)
         {
             string? source = prog.Firmware?.Bundle();   // [code] every file of the sketch
             if (string.IsNullOrWhiteSpace(source) && prog.Parameters.TryGetValue("firmware", out var fw))
@@ -683,20 +683,21 @@ namespace RobotWin.Studio.World
 
             if (string.IsNullOrWhiteSpace(source))
             {
-                AddLog(new SimLogEntry(0, where, "ESP32'de kod yok.", AnalogEventKind.Warning));
+                AddLog(new SimLogEntry(0, where, rp2040 ? "Pico'da kod yok." : "ESP32'de kod yok.", AnalogEventKind.Warning));
                 return;
             }
 
             // [esp32hw] The hardware-compatible mode runs the real-chip build on our Xtensa emulator when there is one.
-            if (RobotTwin.CoreSim.Design.Esp32Parts.IsHardwareMode(prog.Parameters) && AttachEmulatedEsp32(prog, where, source!)) return;
+            if (!rp2040 && RobotTwin.CoreSim.Design.Esp32Parts.IsHardwareMode(prog.Parameters) && AttachEmulatedEsp32(prog, where, source!)) return;
 
-            string? dll = Firmware.ArduinoCompiler.CachedEsp32Dll(source!);
+            string key = rp2040 ? Firmware.ArduinoCompiler.PicoKey(source!) : source!;
+            string? dll = Firmware.ArduinoCompiler.CachedEsp32Dll(key);
             if (dll == null)
             {
-                string? why = Firmware.ArduinoCompiler.FailedEsp32FastBuild(source!);
+                string? why = Firmware.ArduinoCompiler.FailedEsp32FastBuild(key);
                 if (why == null)
                 {
-                    var build = Firmware.ArduinoCompiler.CompileEsp32(source!);
+                    var build = Firmware.ArduinoCompiler.CompileEsp32(source!, rp2040);
                     if (build.Success && build.Hex != null) dll = build.Hex.Substring("esp32:".Length);
                     else why = build.Diagnostics.FirstOrDefault(d => d.IsError)?.Message ?? build.Diagnostics.FirstOrDefault()?.Message ?? "?";
                 }
@@ -704,15 +705,17 @@ namespace RobotWin.Studio.World
                 if (dll == null)
                 {
                     // [esp32hw] a library the fast mode lacks: the real-chip build on the emulator instead
-                    if (FastFailedRunHardware(prog, where, source!, why!)) return;
-                    AddLog(new SimLogEntry(0, where, "ESP32 çizimi derlenemedi: " + why, AnalogEventKind.Warning));
+                    if (!rp2040 && FastFailedRunHardware(prog, where, source!, why!)) return;
+                    AddLog(new SimLogEntry(0, where, (rp2040 ? "Pico çizimi derlenemedi: " : "ESP32 çizimi derlenemedi: ") + why, AnalogEventKind.Warning));
                     return;
                 }
             }
 
             try
             {
-                var cosim = new Esp32CoSimulation(dll, Circuit!.Compiled, prog.RefDes);
+                var cosim = new Esp32CoSimulation(dll, Circuit!.Compiled, prog.RefDes, null, rp2040
+                    ? new Esp32Options { Rp2040 = true, BootMessages = false, BootDelay = RobotTwin.CoreSim.Design.Rp2040Parts.BootDelay }
+                    : null);
                 RestoreFlash(cosim, prog, where);   // [nvs] what its flash held when the world last stopped
                 cosim.SerialOutput += text =>
                 {

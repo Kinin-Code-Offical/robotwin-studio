@@ -351,6 +351,18 @@ The real-chip build uses Arduino-ESP32 3.3.13; a sketch using Bluepad32 uses Blu
 | `hallRead` | ✓ | — | the 3.x core dropped the hall sensor |
 | `SYSTEM_EVENT_*` Wi-Fi event names | — | — | both modes have the 3.x names: `ARDUINO_EVENT_*` |
 
+## Raspberry Pi Pico (RP2040)
+
+The **Raspberry Pi Pico** is under **Boards**. Its sketch is built with the Arduino model of the ESP32's fast mode, but as an RP2040: the sketch and its libraries see Arduino-Pico's names (`ARDUINO_ARCH_RP2040`, `LED_BUILTIN` = 25, `A0`–`A3` = GP26–29, `SDA`/`SCL` = 4/5, SPI 16–19). What is the Pico's own is as on the board:
+
+- `analogRead()` gives 10 bits by default (12 with `analogReadResolution(12)`); the ADC is linear against ADC_VREF (3.3 V), without the ESP32's attenuation curve.
+- `delay(ms)` lasts exactly that (the Pico has no FreeRTOS tick), the CPU runs at 133 MHz, and `setup()` starts about 20 ms after power-up.
+- The second core: a sketch's `setup1()` and `loop1()` run on the second Cortex-M0+ of their own.
+- `analogWriteRange()` and `analogWriteFreq()`: the range is the PWM counter's top (255 and 1 kHz by default).
+- The board itself: VBUS (USB) reaches VSYS through a Schottky, the RT6150 buck-boost makes 3V3 from VSYS; 3V3_EN turns the regulator off, RUN is the reset; the green built-in LED is on GP25 behind 470 Ω.
+
+How true it is, `Rp2040Tests`: the LED draws 2.7 mA, a potentiometer at three quarters of 3V3 reads 767 on A0, `delay(7)` lasts 7 ms, `loop1()` turns every 50 ms beside `loop()`, and `analogWrite(250)` on a 1000 range is 25 % at 20 kHz. Not yet: PIO, the UARTs at pin level, the Pico W's radio and a real-chip emulator.
+
 ## Code of boards in the world
 
 Every board of the open world stands in the explorer's **BOARDS** section with its own folder. Write its code there and load it with **Upload to board and run**. Selecting the board in the world and pressing **Write the board's code** in the inspector opens the same folder. To load a code folder onto a board in the world, right-click the folder and pick the board under **Upload to board**. Details: [7. World](07-world.md).

@@ -33,7 +33,7 @@ namespace RobotWin.Studio.Pages
 
         private static string SketchbookLibraries => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Arduino", "libraries");
 
-        private bool Esp32Board => ArduinoCompiler.IsEsp32(Fqbn);
+        private bool Esp32Board => ArduinoCompiler.IsHalModel(Fqbn);   // [rp2040] a Pico's libraries go the same way
 
         private void InitCompletion()
         {

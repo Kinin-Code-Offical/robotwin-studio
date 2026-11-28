@@ -54,7 +54,7 @@ namespace RobotTwin.CoreSim.Design
                 RefPrefix = "U",
                 Symbol = SymbolKind.Board,
                 SymbolVariant = "pico",
-                Footprint = string.Empty,
+                Footprint = "RPI-PICO",
                 ValueKey = string.Empty,
                 Description = "RP2040 (iki Cortex-M0+ çekirdek, 133 MHz): çizim Arduino-Pico'nun adlarıyla, RobotWin'in Arduino modeliyle çalışır. " +
                               "GP0–GP28 (3,3 V), yerleşik LED GP25'te, ADC0–2 GP26–28'de (12 bit, analogRead varsayılan 10 bit). VBUS (USB 5 V) " +

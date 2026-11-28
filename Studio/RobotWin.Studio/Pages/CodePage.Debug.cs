@@ -70,7 +70,7 @@ namespace RobotWin.Studio.Pages
                 return;
             }
 
-            if (ArduinoCompiler.IsEsp32(Fqbn))
+            if (ArduinoCompiler.IsHalModel(Fqbn))
             {
                 W.Status = "ESP32 çizimi bilgisayarın işlemcisinde yerel olarak çalışır; kesme noktaları şimdilik yalnız Arduino Uno / Nano (ATmega328P) için.";
                 return;

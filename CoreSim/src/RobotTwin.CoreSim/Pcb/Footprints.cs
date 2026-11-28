@@ -246,7 +246,7 @@ namespace RobotTwin.CoreSim.Pcb
             "LED-3MM", "LED-5MM", "LED0805", "R0805", "C0805", "TO92", "TO126", "TO220", "SOT23", "SOT223",
             "DIP-8", "DIP-14", "DIP-16", "HDR-1x2", "HDR-1x3", "HDR-1x4", "HDR-1x6", "HDR-1x8", "TERM-2", "TERM-3",
             "TACT-6", "SW-2", "POT-RV09", "TRIM-3296", "RELAY-SRD", "BUZZER-12", "WIRE-2", "ARDUINO-UNO", "ARDUINO-NANO",
-            "ESP32-DEVKITC", "ESP32-DEVKIT-V1"
+            "ESP32-DEVKITC", "ESP32-DEVKIT-V1", "RPI-PICO"
         };
 
         public static Footprint? Get(string id)
@@ -505,6 +505,9 @@ namespace RobotTwin.CoreSim.Pcb
 
                 case "ESP32":
                     return parts.Length > 1 && parts[1] == "DEVKITC" ? Esp32DevKitC() : Esp32DevKitV1();
+
+                case "RPI" when parts.Length > 1 && parts[1] == "PICO":
+                    return RaspberryPiPico();
             }
 
             return null;
@@ -615,6 +618,25 @@ namespace RobotTwin.CoreSim.Pcb
             fp.Silkscreen.Add(new Segment2(3.5, -12.7, 3.5, 12.0));
             fp.Silkscreen.Add(new Segment2(21.9, -12.7, 21.9, 12.0));
             fp.Silkscreen.Add(new Segment2(3.5, 12.0, 21.9, 12.0));
+            return fp;
+        }
+
+        /// <summary>
+        /// [rp2040] Raspberry Pi Pico: two 1×20 rows at 2.54 mm, 17.78 mm (0.7") apart, on a 51 × 21 mm board with the USB
+        /// at the pin-1 end; pin 1 top left, 40 top right (its datasheet's mechanical drawing).
+        /// </summary>
+        private static Footprint RaspberryPiPico()
+        {
+            var fp = new Footprint { Description = "Raspberry Pi Pico (2×20, 17.78 mm)", Height = 3.9 };
+            var left = Design.Rp2040Parts.Left;
+            var right = Design.Rp2040Parts.Right;
+            for (int i = 0; i < 20; i++)
+            {
+                fp.Tht(left[i], 0, i * 2.54, 1.6, 1.0, i == 0 ? PadShape.Rect : PadShape.Circle);
+                fp.Tht(right[i], 17.78, i * 2.54, 1.6, 1.0);
+            }
+
+            fp.Rect(-1.61, -1.37, 19.39, 49.63, margin: 0.25);
             return fp;
         }
 

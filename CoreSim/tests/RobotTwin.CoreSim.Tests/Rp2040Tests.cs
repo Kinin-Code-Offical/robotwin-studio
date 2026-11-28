@@ -50,6 +50,23 @@ void loop() {
 }
 ";
 
+        /// <summary>RW_PICO_WORLD_SAVE=&lt;file.rwworld&gt;: the Pico, its potentiometer and its sketch, to open in the app.</summary>
+        [Fact]
+        public void APicoWorldCanBeSaved()
+        {
+            var lib = PartLibrary.Default;
+            var w = new WorldDocument();
+            var pico = w.AddComponent(lib, Rp2040Parts.PicoId, new WorldPose());
+            pico.Name = "Pico";
+            pico.Firmware = new FirmwareSource { FileName = "pico.ino", Source = Sketch };
+            var pot = w.AddComponent(lib, "pot-10k", new WorldPose { X = 0.05 });
+            w.Cables.Add(new WorldCable { Id = w.NextId("C"), A = new CableEnd { ObjectId = pico.Id, Pin = "3V3" }, B = new CableEnd { ObjectId = pot.Id, Pin = "A" } });
+            w.Cables.Add(new WorldCable { Id = w.NextId("C"), A = new CableEnd { ObjectId = pico.Id, Pin = "AGND" }, B = new CableEnd { ObjectId = pot.Id, Pin = "B" } });
+            w.Cables.Add(new WorldCable { Id = w.NextId("C"), A = new CableEnd { ObjectId = pico.Id, Pin = "GP26" }, B = new CableEnd { ObjectId = pot.Id, Pin = "W" } });
+            Assert.Equal(Rp2040Parts.PicoId, WorldDocument.FromJson(w.ToJson()).Find(pico.Id)!.PartId);
+            if (Environment.GetEnvironmentVariable("RW_PICO_WORLD_SAVE") is { Length: > 0 } save) w.Save(save);
+        }
+
         [Esp32Fact]
         public void APicoRunsItsSketchWithItsOwnPinsAndSupply()
         {
