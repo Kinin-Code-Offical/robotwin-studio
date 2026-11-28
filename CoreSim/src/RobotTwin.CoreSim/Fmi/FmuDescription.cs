@@ -209,7 +209,13 @@ namespace RobotTwin.CoreSim.Fmi
             }
             else d.ModelExchangeOnly = root.Element("ModelExchange") != null;
 
-            if (root.Element("ModelExchange") is { } me) d.ModelExchangeId = A(me, "modelIdentifier");
+            if (root.Element("ModelExchange") is { } me)
+            {
+                d.ModelExchangeId = A(me, "modelIdentifier");
+                // FMI 3.0 turns 2.0's completedIntegratorStepNotNeeded round: needsCompletedIntegratorStep, false when absent
+                d.CompletedIntegratorStepNotNeeded = !string.Equals(A(me, "needsCompletedIntegratorStep"), "true", StringComparison.OrdinalIgnoreCase);
+            }
+
             var structure = root.Element("ModelStructure");
             d.ContinuousStates = structure?.Elements("ContinuousStateDerivative").Count() ?? 0;
             d.EventIndicators = structure?.Elements("EventIndicator").Count() ?? 0;

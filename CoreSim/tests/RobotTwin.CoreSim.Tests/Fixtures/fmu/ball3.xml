@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<fmiModelDescription fmiVersion="3.0" modelName="ball3" instantiationToken="{9d4c2e71-0b3a-4f5e-8c21-ball3}"
+                     description="Bouncing ball as FMI 3.0 model exchange: h' = v, v' = -g, v := -e v at the floor" generationTool="RobotWin tests"
+                     variableNamingConvention="flat">
+  <ModelExchange modelIdentifier="ball3" needsCompletedIntegratorStep="true"/>
+  <DefaultExperiment startTime="0" stopTime="3" stepSize="0.01"/>
+  <ModelVariables>
+    <Float64 name="time" valueReference="100" causality="independent" variability="continuous"/>
+    <Float64 name="h" valueReference="0" causality="output" variability="continuous" initial="exact" start="1" unit="m"/>
+    <Float64 name="der(h)" valueReference="1" causality="local" variability="continuous" derivative="0"/>
+    <Float64 name="v" valueReference="2" causality="output" variability="continuous" initial="exact" start="0" unit="m/s"/>
+    <Float64 name="der(v)" valueReference="3" causality="local" variability="continuous" derivative="2"/>
+    <Float64 name="g" valueReference="4" causality="parameter" variability="fixed" start="9.81"/>
+    <Float64 name="e" valueReference="5" causality="parameter" variability="fixed" start="0.7"/>
+    <Int32 name="bounces" valueReference="6" causality="output" variability="discrete" initial="exact" start="0"/>
+    <Int32 name="ticks" valueReference="7" causality="output" variability="discrete" initial="exact" start="0"/>
+    <Float64 name="tick" valueReference="8" causality="parameter" variability="fixed" start="0.25" unit="s"/>
+    <Int32 name="completed" valueReference="9" causality="output" variability="discrete" initial="exact" start="0"/>
+    <Float64 name="z" valueReference="10" causality="local" variability="continuous"/>
+  </ModelVariables>
+  <ModelStructure>
+    <Output valueReference="0"/>
+    <Output valueReference="2"/>
+    <Output valueReference="6"/>
+    <Output valueReference="7"/>
+    <Output valueReference="9"/>
+    <ContinuousStateDerivative valueReference="1"/>
+    <ContinuousStateDerivative valueReference="3"/>
+    <EventIndicator valueReference="10"/>
+  </ModelStructure>
+</fmiModelDescription>

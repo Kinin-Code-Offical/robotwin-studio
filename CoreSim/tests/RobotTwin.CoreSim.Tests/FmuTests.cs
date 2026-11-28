@@ -33,6 +33,7 @@ namespace RobotTwin.CoreSim.Tests
         private static readonly Lazy<byte[]> Ball = new Lazy<byte[]>(() => Build("ball"));   // [fmi-me]
         private static readonly Lazy<byte[]> Lag = new Lazy<byte[]>(() => Build("lag"));   // [fmi-me]
         private static readonly Lazy<byte[]> Lowpass3 = new Lazy<byte[]>(() => Build("lowpass3", "x86_64-windows"));   // [fmi3]
+        private static readonly Lazy<byte[]> Ball3 = new Lazy<byte[]>(() => Build("ball3", "x86_64-windows"));   // [fmi3] [fmi-me]
 
         /// <summary>A test FMU: its C source compiled with MSVC and packed with its description, as an FMU is shipped.</summary>
         private static byte[] Build(string name, string platform = "win64")
@@ -90,6 +91,45 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal(4, ball.Get(ticks));   // its time events at 0.25, 0.5, 0.75 and 1.0 s
             Assert.Equal(4, ball.TimeEvents);
             Assert.All(trace, p => Assert.True(p.H >= -1e-9, $"below the floor at {p.T}: {p.H}"));
+        }
+
+        /// <summary>[fmi3] [fmi-me] The same bouncing ball as an FMI 3.0 model-exchange FMU, on the same integrator: the same bounces and ticks, every step completed.</summary>
+        [MsvcFact]
+        public void AnFmi3ModelExchangeFmuIsSolvedByTheSameIntegrator()
+        {
+            var d = FmuDescription.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "fmu", "ball3.xml")));
+            Assert.True(d.IsFmi3 && d.UsesModelExchange);
+            Assert.Equal((2, 1, "ball3", false), (d.ContinuousStates, d.EventIndicators, d.BinaryId, d.CompletedIntegratorStepNotNeeded));
+
+            var fmu = FmuArchive.Open(Ball3.Value);
+            using var instance = FmuInstance.Open(fmu, "ball3");
+            var ball = Assert.IsType<Fmu3Instance>(instance);
+            Assert.True(ball.ModelExchange);
+            ball.Initialise(0);
+            var h = fmu.Description.Find("h")!;
+            var bounces = fmu.Description.Find("bounces")!;
+            double g = 9.81, e = 0.7;
+            double t1 = Math.Sqrt(2 / g), v1 = Math.Sqrt(2 * g);
+            double t2 = t1 + 2 * e * v1 / g;
+            double first = double.NaN, second = double.NaN;
+            while (ball.Time < 1.2 - 1e-9)
+            {
+                ball.Step(0.01);
+                double n = ball.Get(bounces);
+                if (n >= 1 && double.IsNaN(first)) first = ball.Time;
+                if (n >= 2 && double.IsNaN(second)) second = ball.Time;
+                Assert.True(ball.Get(h) >= -1e-9, $"below the floor at {ball.Time}");
+            }
+
+            _out.WriteLine($"impacts at {first:0.000} s and {second:0.000} s; steps {ball.IntegratorSteps}, state events {ball.StateEvents}, time events {ball.TimeEvents}, completed {ball.Get(fmu.Description.Find("completed")!)}");
+            Assert.InRange(t1, first - 0.01, first);
+            Assert.InRange(t2, second - 0.01, second);
+            double v2 = e * e * v1, dt = 1.2 - t2;
+            Assert.Equal(v2 * dt - g / 2 * dt * dt, ball.Get(h), 6);
+            Assert.Equal(2, ball.Get(bounces));
+            Assert.Equal(4, ball.Get(fmu.Description.Find("ticks")!));
+            Assert.Equal(ball.IntegratorSteps - ball.StateEvents, ball.Get(fmu.Description.Find("completed")!));   // every step not cut short by a state event
+            Assert.Contains(ball.Messages, m => m.Contains("ball3 ready"));
         }
 
         /// <summary>[fmi-me] A model-exchange lag in the circuit: integrated to the circuit's communication points, as accurate as the co-simulation one.</summary>
