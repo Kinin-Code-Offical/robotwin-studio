@@ -62,6 +62,29 @@ void setup() {
 void loop() { delay(100); }
 ",
                 @"^SONUC s1=a9993e36 s256=c2a908d9 s384=cb00753f s512=4b11459c aes=69c4e0d8 geri=ccddeeff$", "FIPS test vektörleri; hızlı modda mbedTLS yok"),
+            // not a library: mbedTLS's big numbers on the chip's RSA accelerator (every product and every exp_mod runs on it)
+            new Case("mbedTLS (RSA, büyük sayılar)", "", @"// exp_mod with 300-, 1024- and 2048-bit moduli, a 1024 × 1024-bit product and a modular inverse; each result mod 65521 (mod_int takes a divisor under 2^16 with 32-bit limbs)
+#include <mbedtls/bignum.h>
+static mbedtls_mpi_sint rem(const mbedtls_mpi* v) { mbedtls_mpi_uint r; mbedtls_mpi_mod_int(&r, v, 65521); return (mbedtls_mpi_sint)r; }
+static void pow2(mbedtls_mpi* v, int bits, int add) { mbedtls_mpi_lset(v, 1); mbedtls_mpi_shift_l(v, bits); if (add >= 0) mbedtls_mpi_add_int(v, v, add); else mbedtls_mpi_sub_int(v, v, -add); }
+void setup() {
+  Serial.begin(115200);
+  mbedtls_mpi m, x, y, z; mbedtls_mpi_init(&m); mbedtls_mpi_init(&x); mbedtls_mpi_init(&y); mbedtls_mpi_init(&z);
+  String r = ""SONUC"";
+  pow2(&m, 2048, -159); mbedtls_mpi_read_string(&x, 16, ""123456789ABCDEF0FEDCBA9876543210""); mbedtls_mpi_lset(&y, 65537);
+  int e = mbedtls_mpi_exp_mod(&z, &x, &y, &m, NULL); r += "" e2048="" + String((long)rem(&z));
+  pow2(&m, 1023, 643); mbedtls_mpi_lset(&x, 3); pow2(&y, 1000, -1);
+  e |= mbedtls_mpi_exp_mod(&z, &x, &y, &m, NULL); r += "" e1024="" + String((long)rem(&z));
+  mbedtls_mpi_lset(&x, 65537); e |= mbedtls_mpi_inv_mod(&z, &x, &m); r += "" inv="" + String((long)rem(&z));
+  pow2(&m, 300, 157); mbedtls_mpi_lset(&x, 7); pow2(&y, 299, 5);
+  e |= mbedtls_mpi_exp_mod(&z, &x, &y, &m, NULL); r += "" e300="" + String((long)rem(&z));
+  pow2(&x, 1023, -1); pow2(&y, 1020, 12345);
+  e |= mbedtls_mpi_mul_mpi(&z, &x, &y); r += "" mul="" + String((long)rem(&z)) + "" bit="" + String((int)mbedtls_mpi_bitlen(&z));
+  Serial.println(r + "" hata="" + String(e));
+}
+void loop() { delay(100); }
+",
+                @"^SONUC e2048=26347 e1024=35466 inv=45654 e300=1965 mul=17761 bit=2044 hata=0$", "Python'un pow() ile hesaplanan değerler; hızlı modda mbedTLS yok"),
             new Case("ArduinoJson", "ArduinoJson",
                 "#include <ArduinoJson.h>\nvoid setup(){Serial.begin(115200);JsonDocument d;deserializeJson(d,\"{\\\"a\\\":1,\\\"b\\\":[2,3]}\");d[\"c\"]=4.5;String s;serializeJson(d,s);Serial.printf(\"SONUC a=%d b1=%d %s\\n\",(int)d[\"a\"],(int)d[\"b\"][1],s.c_str());}\nvoid loop(){delay(100);}\n",
                 @"^SONUC a=1 b1=3 \{""a"":1,""b"":\[2,3\],""c"":4\.5\}$"),

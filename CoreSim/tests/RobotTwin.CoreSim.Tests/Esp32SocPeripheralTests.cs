@@ -246,6 +246,88 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal("69c4e0d86a7b0430d8cdb78070b4c55a", string.Concat(ct.Select(b => b.ToString("x2"))));
         }
 
+        /// <summary>
+        /// [crypto] The RSA accelerator driven as IDF's ESP32 bignum port does: the two-stage Montgomery product with
+        /// r = R² mod M and M' = −M⁻¹ mod 2³², a plain product (mode 8 + blocks − 1) and an exponentiation, against BigInteger.
+        /// </summary>
+        [Fact]
+        public void RsaAcceleratorMultipliesAndExponentiatesAsTheDriverExpects()
+        {
+            var soc = Chip();
+            const uint M = 0x3FF02000, Z = 0x3FF02200, Y = 0x3FF02400, X = 0x3FF02600;
+            void Put(uint at, int words, System.Numerics.BigInteger v)
+            {
+                var b = v.ToByteArray();
+                for (int i = 0; i < words; i++)
+                {
+                    uint w = 0;
+                    for (int k = 0; k < 4; k++)
+                        if (4 * i + k < b.Length) w |= (uint)b[4 * i + k] << (8 * k);
+                    soc.Write32(at + 4 * (uint)i, w);
+                }
+            }
+
+            System.Numerics.BigInteger Get(uint at, int words)
+            {
+                var b = new byte[4 * words + 1];
+                for (int i = 0; i < words; i++) BitConverter.GetBytes(soc.Read32(at + 4 * (uint)i)).CopyTo(b, 4 * i);
+                return new System.Numerics.BigInteger(b);
+            }
+
+            void Run(uint start)
+            {
+                soc.Write32(0x3FF02814, 1);   // clear the interrupt
+                Assert.Equal(0u, soc.Read32(0x3FF02814));
+                soc.Write32(start, 1);
+                Assert.Equal(1u, soc.Read32(0x3FF02814));   // done
+            }
+
+            Assert.Equal(1u, soc.Read32(0x3FF02818));   // CLEAN: the memories are ready
+            const int words = 32;                          // 1024 bits: mode 1
+            var m = (System.Numerics.BigInteger.One << 1023) + 643;   // 1024 bits, the top one set (an RSA modulus)
+            var x = System.Numerics.BigInteger.Parse("123456789ABCDEF0FEDCBA98765432100123456789ABCDEF", System.Globalization.NumberStyles.HexNumber);
+            var y = (System.Numerics.BigInteger.One << 1000) - 12345;
+            var r = System.Numerics.BigInteger.ModPow(2, 2 * 32 * words, m);
+            uint m0 = (uint)(m & uint.MaxValue), inv = 1;
+            for (int i = 0; i < 5; i++) inv = unchecked(inv * (2 - m0 * inv));   // Newton: M⁻¹ mod 2³²
+            uint mDash = unchecked(0u - inv);
+
+            // Z = X × Y mod M: X × r × R⁻¹ = X·R, then Y × X·R × R⁻¹
+            Put(M, words, m);
+            Put(X, words, x);
+            Put(Z, words, r);
+            soc.Write32(0x3FF02800, mDash);
+            soc.Write32(0x3FF0280C, words / 16 - 1);
+            Run(0x3FF02810);
+            Put(X, words, y);
+            Run(0x3FF02810);
+            Assert.Equal(x * y % m, Get(Z, words));
+
+            // Z = X × Y: X right-extended, Y in the upper half of Z, mode = result blocks + 7
+            Put(X, words, x);
+            Put(Z + 4 * words, words, y);
+            soc.Write32(0x3FF02800, 0);
+            soc.Write32(0x3FF0280C, 2 * words / 16 + 7);
+            Run(0x3FF02810);
+            Assert.Equal(x * y, Get(Z, 2 * words));
+
+            // Z = X^Y mod M
+            Put(M, words, m);
+            Put(X, words, x);
+            Put(Y, words, y);
+            Put(Z, words, r);
+            soc.Write32(0x3FF02800, mDash);
+            soc.Write32(0x3FF02804, words / 16 - 1);
+            Run(0x3FF02808);
+            Assert.Equal(System.Numerics.BigInteger.ModPow(x, y, m), Get(Z, words));
+            Assert.Equal((2, 1, 1), soc.RsaOperations);
+
+            // powering the block up clears its memories
+            soc.Write32(0x3FF00490, 1);
+            soc.Write32(0x3FF00490, 0);
+            Assert.Equal(0u, soc.Read32(Z));
+        }
+
         [Fact]
         public void McpwmSyncLoadsThePhaseAndTheCarrierChops()
         {

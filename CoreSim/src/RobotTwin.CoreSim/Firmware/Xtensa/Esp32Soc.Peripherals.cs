@@ -169,6 +169,7 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
             if (ReadRmtRegister(register, out value)) return true;
             if (ReadPcntRegister(register, out value)) return true;
             if (ReadMcpwmRegister(register, out value)) return true;
+            if (ReadRsaRegister(register, out value)) return true;   // [crypto]
             if (ReadTimerRegister(register, out value)) return true;
             if (ReadAdcRegister(register, out value)) return true;
             if (ReadTouchRegister(register, out value)) return true;
@@ -265,6 +266,7 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
             if (WritePcntRegister(register, value)) return true;
             if (WriteMcpwmRegister(register, value)) return true;
             if (WriteCryptoRegister(register, value)) return true;   // [crypto] SHA and AES (Esp32Soc.Crypto.cs)
+            if (WriteRsaRegister(register, value)) return true;   // [crypto] the RSA accelerator (Esp32Soc.Rsa.cs)
             WriteSleepRegister(register, value);
             if (WriteTimerRegister(register, value)) return true;
             if (WriteAdcRegister(register, value)) return true;
