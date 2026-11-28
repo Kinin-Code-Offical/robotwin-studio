@@ -80,6 +80,7 @@ namespace RobotWin.Studio.World
         {
             ProbeTrack(cosim, prog);   // [unified-timeline]
             _boardObject[cosim] = prog.ObjectId;
+            _boardRef[cosim] = prog.InnerRefDes ?? string.Empty;   // [nvs]
             if (cosim is Esp32CoSimulation esp && Radio != null && World != null && WorldRadio.NodeOf(Radio, prog, World) is { } node)
             {
                 Esp32RadioBridge.Attach(Radio, node, esp);
@@ -88,6 +89,71 @@ namespace RobotWin.Studio.World
             {
                 MediumWifiNetwork.Attach(Radio, chipNode, emulated);   // hardware-compatible mode: the firmware's own lwIP on the medium
             }
+        }
+
+        /// <summary>[nvs] Each board's reference inside its world object (its own U1 when it stands alone).</summary>
+        private readonly Dictionary<object, string> _boardRef = new Dictionary<object, string>();
+
+        /// <summary>[nvs] Raised when a stopped run left the boards' flash different from what the world held (the document changed).</summary>
+        public event Action? FlashKept;
+
+        /// <summary>[nvs] An ESP32 starts with the flash the world kept for it (Preferences, EEPROM, files, the saved network).</summary>
+        private void RestoreFlash(object board, WorldProgrammable prog, string where)
+        {
+            if (World?.Find(prog.ObjectId)?.Flash is not { } kept || !kept.TryGetValue(prog.InnerRefDes ?? string.Empty, out var flash)) return;
+            if (board is Esp32CoSimulation fast) Esp32FlashKeeping.Restore(fast, flash);
+            else if (board is Esp32EmulatedBoard emulated) Esp32FlashKeeping.Restore(emulated, flash);
+            AddLog(new SimLogEntry(0, where, Shell.Lang.T("Flash önceki çalışmadan:") + " " + string.Join(", ", flash.SummaryParts().Select(Shell.Lang.T)), AnalogEventKind.StateChange));
+        }
+
+        /// <summary>[nvs] At the end of a run each ESP32's flash goes back into its world object.</summary>
+        private void KeepFlash()
+        {
+            if (World == null) return;
+            bool changed = false;
+            foreach (var board in _esp)
+            {
+                if (!_boardObject.TryGetValue(board, out var id) || World.Find(id) is not { } obj) continue;
+                string inner = _boardRef.TryGetValue(board, out var r) ? r : string.Empty;
+                BoardFlash? now = board switch
+                {
+                    Esp32CoSimulation fast => Esp32FlashKeeping.Capture(fast),
+                    Esp32EmulatedBoard emulated => Esp32FlashKeeping.Capture(emulated),
+                    _ => null,
+                };
+                var before = obj.Flash != null && obj.Flash.TryGetValue(inner, out var b) ? b : null;
+                if (Same(before, now)) continue;
+                changed = true;
+                if (now == null)
+                {
+                    obj.Flash?.Remove(inner);
+                    if (obj.Flash is { Count: 0 }) obj.Flash = null;
+                }
+                else
+                {
+                    obj.Flash ??= new Dictionary<string, BoardFlash>(StringComparer.Ordinal);
+                    // the other mode's flash stays as it was (a fast and a real-chip build keep theirs apart)
+                    if (before != null && now.Fast == null && before.Fast != null) now.Fast = before.Fast;
+                    if (before != null && now.Sectors == null && now.WifiSta == null && now.WifiAp == null)
+                    {
+                        now.Sectors = before.Sectors;
+                        now.WifiSta = before.WifiSta;
+                        now.WifiAp = before.WifiAp;
+                    }
+
+                    obj.Flash[inner] = now;
+                }
+            }
+
+            _boardRef.Clear();
+            if (changed) FlashKept?.Invoke();
+        }
+
+        private static bool Same(BoardFlash? a, BoardFlash? b)
+        {
+            if (a == null || b == null) return a == null && b == null;
+            bool fast = (a.Fast == null && b.Fast == null) || (a.Fast != null && b.Fast != null && a.Fast.Count == b.Fast.Count && a.Fast.All(kv => b.Fast.TryGetValue(kv.Key, out var v) && v == kv.Value));
+            return fast && a.Sectors == b.Sectors && a.WifiSta == b.WifiSta && a.WifiAp == b.WifiAp;
         }
 
         /// <summary>Whether a board's UART reaches the serial monitor (USB cable plugged, or no cable in a legacy world).</summary>

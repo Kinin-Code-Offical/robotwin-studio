@@ -73,7 +73,12 @@ namespace RobotWin.Studio.Pages
                     NetServerSection(o);
                     break;
                 default:
-                    if (IsEsp32Object(world, o)) Esp32RadioSection(o);
+                    if (IsEsp32Object(world, o))
+                    {
+                        Esp32RadioSection(o);
+                        if (o.Flash is { Count: > 0 }) Esp32FlashSection(o);   // [nvs] only when it holds something
+                    }
+
                     break;
             }
 
@@ -108,6 +113,19 @@ namespace RobotWin.Studio.Pages
                 Clipboard.SetText("// " + host + " (RobotWin) — client.setCACert(ROOT_CA);\nstatic const char ROOT_CA[] = R\"PEM(\n" + pem + "\n)PEM\";\n");
                 W.Status = "Sunucunun sertifikası panoya kopyalandı: çizime yapıştırıp WiFiClientSecure'a setCACert(ROOT_CA) ile verin.";
             }, "Kendinden imzalı sertifika sunucunun adına (DNS) göre üretilir. Çizimde setCACert ile verilirse TLS istemcisi sunucuyu doğrular; setInsecure() ile doğrulamadan da bağlanılır."));
+        }
+
+        /// <summary>
+        /// [nvs] What the board's flash held when the world last stopped (NVS, EEPROM, files, the saved network), which the
+        /// next run starts from as a board keeps it through a power cut; erasing it is Arduino's "Erase All Flash".
+        /// </summary>
+        private void Esp32FlashSection(WorldObject o)
+        {
+            Inspector.Children.Add(Caption("Flash"));
+            foreach (var (board, flash) in o.Flash!)
+                Inspector.Children.Add(Note(board + ": " + string.Join(", ", flash.SummaryParts().Select(RobotWin.Studio.Shell.Lang.T))));
+            Inspector.Children.Add(Action("Flash'ı sil", () => Edit("Flash silindi", () => o.Flash = null),
+                "Kart kapatılıp açılınca (dünya durdurulup yeniden çalıştırılınca) NVS, EEPROM, dosyalar ve kayıtlı Wi-Fi ağı yerinde kalır; yeni yazılım yüklemek de onları silmez. Silmek, Arduino'nun 'Erase All Flash' seçeneği gibi kartı ilk günkü haline getirir."));
         }
 
         private bool IsEsp32Object(WorldDocument world, WorldObject o)

@@ -91,6 +91,13 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>Program of a stand-alone programmable component (an Arduino or ESP32 placed directly in the world).</summary>
         public FirmwareSource? Firmware { get; set; }
 
+        /// <summary>
+        /// [nvs] What its ESP32s' flash held when the world last stopped (NVS, EEPROM, files, the saved network), by the
+        /// board's reference inside it (its own U1 when it stands alone): there again at the next run, as a board keeps
+        /// it through a power cut. Null: nothing kept.
+        /// </summary>
+        public Dictionary<string, RobotTwin.CoreSim.Firmware.Esp32.BoardFlash>? Flash { get; set; }
+
         // ---- Body
         /// <summary>"box", "plate", "cylinder", "wheel", "sphere".</summary>
         public string Shape { get; set; } = "box";

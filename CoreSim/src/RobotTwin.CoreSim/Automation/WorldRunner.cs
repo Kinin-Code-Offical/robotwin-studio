@@ -195,8 +195,60 @@ namespace RobotTwin.CoreSim.Automation
             }
         }
 
+        /// <summary>[nvs] The flash its world object kept (see <see cref="Esp32FlashKeeping"/>), said in the events.</summary>
+        protected override void RestoreFlash(BoardInfo board, IEsp32Board esp)
+        {
+            if (World.Find(board.ObjectId)?.Flash is not { } kept || !kept.TryGetValue(board.InnerRefDes, out var flash)) return;
+            if (esp is Esp32CoSimulation fast) Esp32FlashKeeping.Restore(fast, flash);
+            else if (esp is Esp32EmulatedBoard emulated) Esp32FlashKeeping.Restore(emulated, flash);
+            AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Info, "Flash önceki çalışmadan: " + flash.Summary()));
+        }
+
+        /// <summary>[nvs] At the end of the run each ESP32's flash goes back into its world object, as through a power cut.</summary>
+        private void KeepFlash()
+        {
+            foreach (var board in Boards)
+            {
+                if (World.Find(board.ObjectId) is not { } obj) continue;
+                BoardFlash? now = board.Esp32 switch
+                {
+                    Esp32CoSimulation fast => Esp32FlashKeeping.Capture(fast),
+                    Esp32EmulatedBoard emulated => Esp32FlashKeeping.Capture(emulated),
+                    _ => null,
+                };
+                if (board.Esp32 == null) continue;
+                var before = obj.Flash != null && obj.Flash.TryGetValue(board.InnerRefDes, out var b) ? b : null;
+                if (now == null)
+                {
+                    if (before == null) continue;
+                    // the mode that ran left nothing: what the other mode kept stays
+                    bool fastRan = board.Esp32 is Esp32CoSimulation;
+                    if (fastRan) before.Fast = null;
+                    else before.Sectors = before.WifiSta = before.WifiAp = null;
+                    if (before.IsEmpty) obj.Flash!.Remove(board.InnerRefDes);
+                    if (obj.Flash is { Count: 0 }) obj.Flash = null;
+                    continue;
+                }
+
+                if (before != null)
+                {
+                    if (now.Fast == null) now.Fast = before.Fast;
+                    if (now.Sectors == null && now.WifiSta == null && now.WifiAp == null)
+                    {
+                        now.Sectors = before.Sectors;
+                        now.WifiSta = before.WifiSta;
+                        now.WifiAp = before.WifiAp;
+                    }
+                }
+
+                obj.Flash ??= new Dictionary<string, BoardFlash>(StringComparer.Ordinal);
+                obj.Flash[board.InnerRefDes] = now;
+            }
+        }
+
         protected override void Teardown()
         {
+            KeepFlash();   // [nvs] before the boards are disposed
             base.Teardown();
             Radio = null;
             Sensing = null;
@@ -213,6 +265,7 @@ namespace RobotTwin.CoreSim.Automation
                 {
                     ObjectId = prog.ObjectId,
                     RefDes = prog.RefDes,
+                    InnerRefDes = prog.InnerRefDes ?? string.Empty,
                     Name = (o?.Name ?? prog.ObjectId) + " " + prog.InnerRefDes,
                     PartId = prog.Definition.Id,
                     Mcu = IsEsp32Part(prog.Definition.Id) ? "esp32" : "atmega328p"

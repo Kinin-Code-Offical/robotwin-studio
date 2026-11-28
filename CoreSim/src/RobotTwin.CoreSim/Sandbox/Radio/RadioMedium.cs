@@ -321,7 +321,8 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
 
             if (double.IsNaN(e.StaBeganAt) || t - e.StaBeganAt < JoinDelay(e)) return;
             var candidates = Networks().Where(n => n.Ssid == e.StaSsid).ToList();
-            if (candidates.Count == 0 && ImplicitNetworkEnabled && !_nodes.OfType<AccessPointNode>().Any() &&
+            // [nvs] a station with no SSID (nothing saved, begin() without one) finds no network, not even the virtual one
+            if (candidates.Count == 0 && !string.IsNullOrEmpty(e.StaSsid) && ImplicitNetworkEnabled && !_nodes.OfType<AccessPointNode>().Any() &&
                 !Networks().Any(n => !n.Implicit && n.Ssid == e.StaSsid))
             {
                 candidates.Add(_implicit);   // the virtual home network answers to any SSID

@@ -27,6 +27,28 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
 
         private readonly byte[] _elf;
         private readonly byte[]? _flashImage;
+
+        /// <summary>
+        /// [nvs] The flash as the firmware left it (its NVS, its file system, an OTA image): what the next boot starts from.
+        /// The chip's flash is not erased by a reset, a watchdog, deep sleep or a power cut; every boot loaded the build's
+        /// image again, so a counter in Preferences never got past 1 and a file written before ESP.restart() was gone.
+        /// </summary>
+        private byte[]? _flashKept;
+
+        /// <summary>[nvs] The Wi-Fi driver's NVS (the saved networks), which the emulator serves instead of the closed driver.</summary>
+        private readonly RobotTwin.CoreSim.Firmware.Xtensa.WifiDriverNvs _wifiNvs = new RobotTwin.CoreSim.Firmware.Xtensa.WifiDriverNvs();
+
+        /// <summary>[nvs] The flash's contents now (the running chip's, else what it left): null before the first boot.</summary>
+        public byte[]? FlashContents => _soc?.Flash ?? _flashKept;
+
+        /// <summary>[nvs] The build's whole flash image (bootloader, partition table, program), or null (an ELF alone).</summary>
+        public byte[]? BuildImage => _flashImage;
+
+        /// <summary>[nvs] The Wi-Fi driver's saved networks.</summary>
+        public RobotTwin.CoreSim.Firmware.Xtensa.WifiDriverNvs WifiNvs => _wifiNvs;
+
+        /// <summary>[nvs] The flash the next boot starts from (an earlier run's, see <see cref="Esp32FlashKeeping"/>).</summary>
+        public void KeepFlash(byte[] contents) => _flashKept = contents;
         private readonly Func<double>? _supply;
         private readonly Esp32ChipLoad? _chip;
         private readonly Pad[] _pads = new Pad[Esp32Gpio.Count];
@@ -267,9 +289,10 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
         private void Boot(double time, int romResetReason, uint wakeCause = 0)
         {
             Shutdown();
-            var soc = new Esp32Soc { RomResetReason = romResetReason, PadSupply = _vdd };
+            var soc = new Esp32Soc { RomResetReason = romResetReason, PadSupply = _vdd, DriverNvs = _wifiNvs };
             soc.Load(_elf);
-            if (_flashImage != null) soc.LoadFlash(_flashImage);
+            if (_flashKept != null) soc.LoadFlash(_flashKept);   // [nvs] what the firmware wrote stays
+            else if (_flashImage != null) soc.LoadFlash(_flashImage);
             if (romResetReason == 5 && _rtcKept != null) soc.WakeFromDeepSleep(_rtcKept, wakeCause);   // RTC memory survives
             _rtcKept = null;
             _wakeAt = double.NaN;
@@ -356,6 +379,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             foreach (var slave in Spi.Slaves)
                 if (slave.Selected) Spi.PinChanged(slave.Cs, true);   // the pins let go: chip selects float high
             if (_soc != null) FlushUart();
+            if (_soc?.Flash is { } flash) _flashKept = flash;   // [nvs] the flash outlives the chip's power and resets
             _soc = null;
             State = Esp32BoardState.Off;
             foreach (var pad in _pads) Release(pad);

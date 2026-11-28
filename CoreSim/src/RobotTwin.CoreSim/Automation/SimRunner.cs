@@ -136,6 +136,9 @@ namespace RobotTwin.CoreSim.Automation
     {
         public string ObjectId { get; set; } = string.Empty;
         public string RefDes { get; set; } = string.Empty;
+
+        /// <summary>[nvs] The board's reference inside its world object (its own U1 when it stands alone).</summary>
+        public string InnerRefDes { get; set; } = string.Empty;
         public string Name { get; set; } = string.Empty;
         public string PartId { get; set; } = string.Empty;
         public string Mcu { get; set; } = string.Empty;
@@ -469,6 +472,7 @@ namespace RobotTwin.CoreSim.Automation
             try
             {
                 var cosim = new Esp32CoSimulation(dll, Compiled!, board.RefDes, null, new Esp32Options { RandomSeed = (ulong)(uint)Seed * 2654435761UL + 1 });
+                RestoreFlash(board, cosim);   // [nvs]
                 string key = board.RefDes;
                 cosim.SerialOutput += text => AppendSerial(key, text);
                 Esp.Add(cosim);
@@ -508,6 +512,7 @@ namespace RobotTwin.CoreSim.Automation
             try
             {
                 var emulated = new Esp32EmulatedBoard(build.Value.Elf, build.Value.Image, Compiled!, board.RefDes);
+                RestoreFlash(board, emulated);   // [nvs]
                 string key = board.RefDes;
                 emulated.SerialOutput += text => AppendSerial(key, text);
                 emulated.Log += m => AddEvent(new RunnerEvent(Simulator?.Time ?? 0, board.Name, RunnerEventKind.Info, m));
@@ -524,6 +529,11 @@ namespace RobotTwin.CoreSim.Automation
                 AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Warning, "ESP32 emülatörü başlatılamadı: " + ex.Message));
                 return null;
             }
+        }
+
+        /// <summary>[nvs] An ESP32 starts with the flash its world kept for it (none outside a world).</summary>
+        protected virtual void RestoreFlash(BoardInfo board, IEsp32Board esp)
+        {
         }
 
         public static bool IsEsp32Part(string partId) => partId.StartsWith("esp32", StringComparison.OrdinalIgnoreCase);

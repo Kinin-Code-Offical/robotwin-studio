@@ -127,6 +127,8 @@ namespace RobotWin.Studio.Pages
             _session.Updated += (_, _) => OnSimUpdated();
             Shell.Themes.Changed += () => ShowMode(World);   // [theme] the badge's ink follows the theme
             _session.StateChanged += (_, _) => Dispatcher.BeginInvoke(new Action(UpdateRunButton));
+            // [nvs] the boards' flash went into the world when it stopped: the document has changed, as the device has
+            _session.FlashKept += () => Dispatcher.BeginInvoke(new Action(() => Shell.Workspace.Current.MarkProjectChanged()));
             _session.Failure += (obj, msg) => Dispatcher.BeginInvoke(new Action(() =>
             {
                 Scene.Burst(obj);

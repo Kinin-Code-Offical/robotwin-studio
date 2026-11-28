@@ -44,6 +44,14 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
         private int _wifiMode, _staState;
         private double _connectAt, _wifiNextService, _scanDoneAt = double.NaN;
         private readonly byte[][] _wifiConfig = { new byte[184], new byte[184] };
+        private bool _wifiStorageFlash = true;
+
+        /// <summary>
+        /// [nvs] What the Wi-Fi driver keeps in NVS (the station's and the soft AP's configuration), owned by the board so it
+        /// outlives the chip's resets: the real driver saves them with esp_wifi_set_config while the storage is FLASH (the
+        /// default) and reads them back at esp_wifi_init; esp_wifi_restore forgets them. Null: nothing kept (each boot fresh).
+        /// </summary>
+        public WifiDriverNvs? DriverNvs { get; set; }
         private readonly uint[] _rxCallback = new uint[2];
         private List<(string Ssid, int Rssi, int Channel, int Auth, byte[] Bssid)> _scan = new List<(string, int, int, int, byte[])>();
         private readonly Queue<(int Ifx, byte[] Frame)> _rxQueue = new Queue<(int, byte[])>();
@@ -77,6 +85,7 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
         private void BindWifi(ElfImage elf)
         {
             _wifiInit = _wifiStarted = _apUp = false;
+            _wifiStorageFlash = true;
             _wifiMode = _staState = 0;
             _apStations = new List<(byte[], uint, int)>();
             _wifiPool = 0;
@@ -102,6 +111,10 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
                 ["esp_wifi_init"] = c =>
                 {
                     _wifiInit = true;
+                    // [nvs] the configuration saved before the reset, as the driver reads it from NVS
+                    for (int ifx = 0; ifx < 2; ifx++)
+                        if (DriverNvs?.Config[ifx] is { } saved)
+                            Array.Copy(saved, _wifiConfig[ifx], Math.Min(saved.Length, _wifiConfig[ifx].Length));
                     if (!_poolRequested)
                     {
                         _poolRequested = true;
@@ -156,6 +169,7 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
                 {
                     int ifx = (int)c.Argument(0) & 1;
                     for (int i = 0; i < 184; i++) _wifiConfig[ifx][i] = Read8(c.Argument(1) + (uint)i);
+                    if (_wifiStorageFlash && DriverNvs != null) DriverNvs.Config[ifx] = (byte[])_wifiConfig[ifx].Clone();   // [nvs]
                     // A running soft-AP takes its new config at once (Arduino starts the AP, then sets its SSID).
                     if (ifx == 1 && _apUp) ApplySoftApConfig();
                     return Return(c, EspOk);
@@ -269,6 +283,19 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
                     }
 
                     Write32(list + 180, (uint)n);
+                    return Return(c, EspOk);
+                },
+                ["esp_wifi_set_storage"] = c =>
+                {
+                    _wifiStorageFlash = c.Argument(0) == 0;   // WIFI_STORAGE_FLASH = 0, WIFI_STORAGE_RAM = 1
+                    return Return(c, EspOk);
+                },
+                ["esp_wifi_restore"] = c =>
+                {
+                    // the driver's saved settings back to their defaults: the saved networks forgotten
+                    if (DriverNvs != null) DriverNvs.Config[0] = DriverNvs.Config[1] = null;
+                    Array.Clear(_wifiConfig[0], 0, _wifiConfig[0].Length);
+                    Array.Clear(_wifiConfig[1], 0, _wifiConfig[1].Length);
                     return Return(c, EspOk);
                 },
                 ["esp_wifi_get_protocol"] = c =>
@@ -502,5 +529,11 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
 
             ServiceEspNow(t);   // [espnow]
         }
+    }
+
+    /// <summary>[nvs] The Wi-Fi driver's saved configuration (station, soft AP), kept by the board across the chip's resets.</summary>
+    public sealed class WifiDriverNvs
+    {
+        public readonly byte[]?[] Config = new byte[]?[2];
     }
 }

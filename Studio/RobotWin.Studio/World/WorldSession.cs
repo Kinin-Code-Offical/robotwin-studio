@@ -218,6 +218,7 @@ namespace RobotWin.Studio.World
             SimThread.Remove(this);
             Firmware.FirmwareDebugger.Unregister(this);   // [debug]
             _sounds.Reset();
+            KeepFlash();   // [nvs] the boards' flash stays with the world, as through a power cut
             foreach (var e in _esp) e.Dispose();
             _esp.Clear();
             _avr.Clear();
@@ -706,6 +707,7 @@ namespace RobotWin.Studio.World
             try
             {
                 var cosim = new Esp32CoSimulation(dll, Circuit!.Compiled, prog.RefDes);
+                RestoreFlash(cosim, prog, where);   // [nvs] what its flash held when the world last stopped
                 cosim.SerialOutput += text =>
                 {
                     if (SerialRouted(cosim)) AppendSerial(where, text);   // [radio] only while the USB cable is plugged
@@ -777,6 +779,7 @@ namespace RobotWin.Studio.World
                 byte[] elf = System.IO.File.ReadAllBytes(cached.Value.Elf);
                 byte[]? image = cached.Value.Merged != null ? System.IO.File.ReadAllBytes(cached.Value.Merged) : null;
                 var board = new Esp32EmulatedBoard(elf, image, Circuit!.Compiled, prog.RefDes);
+                RestoreFlash(board, prog, where);   // [nvs]
                 board.SerialOutput += text =>
                 {
                     if (SerialRouted(board)) AppendSerial(where, text);   // [radio] only while the USB cable is plugged

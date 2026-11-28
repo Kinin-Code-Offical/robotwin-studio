@@ -1199,6 +1199,16 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
 
         private readonly Dictionary<string, byte[]> _flash = new Dictionary<string, byte[]>(StringComparer.Ordinal);
 
+        /// <summary>[nvs] The flash as an earlier run left it (before the board starts): see <see cref="Esp32FlashKeeping"/>.</summary>
+        public void LoadFlash(IEnumerable<KeyValuePair<string, byte[]>> contents)
+        {
+            _flash.Clear();
+            foreach (var kv in contents) _flash[kv.Key] = kv.Value;
+        }
+
+        /// <summary>[nvs] Erases the whole flash (as Arduino's "Erase All Flash" before an upload).</summary>
+        public void EraseFlash() => _flash.Clear();
+
         private readonly byte[] _flashKey = new byte[48];
 
         private int OnFlashRequest(int op, IntPtr input, int inputLength, IntPtr output, int outputCapacity)
