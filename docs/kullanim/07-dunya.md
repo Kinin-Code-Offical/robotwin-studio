@@ -343,6 +343,25 @@ Vakum vantuzunun **Vakum üreteci** `ejektör` yapılırsa (ya da *ejektörlü* 
 - açıkken **hava tüketimi** kadar havayı **Hava kaynağı**ndaki kompresörün tankından çeker;
 - hava hattı zayıflarsa tutma kuvveti düşer: Ø50 mm'lik vantuz 6 bar'da 5 kg'lık kutuyu kaldırır, 1,5 bar'da düşürür.
 
+### Hidrolik silindir ve hidrolik ünite
+
+**Parçalar → Robot Hücresi → Hidrolik Silindir** çift etkili bir silindir ve üstündeki 4/3 yön valfidir (kapalı orta konum, yaylı merkezleme); mil parçanın +X yönünde çıkar. **SOLA** enerjilenince basınç ön hazneye gider ve piston ileri çıkar, **SOLB** enerjilenince arka hazneye gider ve geri döner; ikisi de bırakılınca kanallar kapanır, sıkışan yağ mili olduğu yerde tutar (elektrik kesilince yük düşmez).
+
+- **Hız**, valfin iki kenarındaki akıştan gelir: basınç tarafından giren ve tanka çıkan yağ aynı hızla akar, her kenarda Q = Kv √Δp (türbülanslı lüle akışı). **Valf anma debisi** bir kenarın 10 bar düşümdeki debisidir. Yük arttıkça giriş kenarındaki düşüm azalır ve silindir yavaşlar.
+- **Kuvvet** basınç × alandır. Yük yağın verebileceğinden büyükse silindir durur. Uç konumda ya da bir engele dayanınca pompanın debisi emniyet valfinden döner, basınç valfin ayarına çıkar ve silindir tam kuvvetle iter.
+- Geri dönüş daha hızlıdır: milin tarafındaki alan daha küçük olduğundan aynı debi pistonu daha hızlı taşır.
+- Bobinler devrede gerçek yüktür (öntanımlı 10 W: 24 V'ta 0,42 A). Hücre G/Ç'lerinin çıkışları 0,5 A'lik transistör çıkışlarıdır; daha güçlü bir bobin araya bir röle ister, yoksa çıkış ısınıp yanar.
+
+**Parçalar → Robot Hücresi → Hidrolik Ünite** bir elektrik motoru, sabit deplasmanlı dişli pompa, yağ tankı ve basınç emniyet valfidir:
+
+- pompanın debisi **deplasman × devir**dir (%93 hacimsel verimle): 8 cm³ × 1450 dev/dk ≈ 10,8 L/dk;
+- silindirin **Hidrolik ünite**sine ünitenin adı yazılırsa (ör. `HPU1`) silindir ondan beslenir. Hat basıncı, pompanın debisi silindirlerin çektiği ile emniyet valfinden tanka dönenin toplamına eşit olduğu yerdedir: valf geniş, pompa küçükse silindirlerin hızı pompanın debisiyle sınırlanır (Ø40 mm'lik silindir 10,8 L/dk ile ≈ 0,14 m/s);
+- silindirler durunca debi emniyet valfinden döner. Basınç valfin ayarına (ve tam debide %10 üstüne) çıkar, o güç yağı ısıtır, tankın yüzeyi ısıyı odaya verir;
+- **RUN** motor çalışırken, **PS** hat basıncı ayarın %80'inin üstündeyken yüksektir;
+- panelde hat basıncı, pompa ve emniyetten dönen debi, motor gücü ve yağ sıcaklığı görünür; silindirin panelinde valfin konumu, haznelerin basınçları, kuvvet ve çektiği debi.
+
+Yağın sıkışmasıyla oluşan basınç dalgaları milisaniyenin altında söner, dünyanın adımından kısadır. Bu yüzden hidrolik ağ her adımda yarı durağan çözülür: hız valf akışından ve yükten, kuvvet basınçtan gelir; mil kızağı bu hızı, kuvveti basınç × alanla sınırlı bir sürüşle izler.
+
 ### Arıza senaryoları
 
 Fotosel, sınır anahtarı, pnömatik silindir ve Modbus modülü, denetçide **Özellik ekle → Arıza senaryosu** ile belli bir anda bozulabilir: kirli lens (menzil düşer), takılı ya da ölü çıkış, yapışık kontak, kırık kol, conta kaçağı, takılı valf, düşük besleme, kopuk ağ. **Başlama zamanı** ve varsa **büyüklüğü** (kalan menzil, kaçak, basınç) ayarlanır; arıza başlayınca **Olaylar**'a yazılır. Böylece PLC programının arızaya tepkisi (sonsuza dek bekleyen bir adım, zaman aşımı alarmı) gerçek arızadan önce denenir.

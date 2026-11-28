@@ -33,6 +33,12 @@ namespace RobotTwin.CoreSim.Design
         /// <summary>[pneu] A compressor with its air tank and pressure switch: the supply cylinders can draw from.</summary>
         public const string CompressorId = "compressor";
 
+        /// <summary>[hydr] A double-acting hydraulic cylinder with its 4/3 solenoid valve (closed centre).</summary>
+        public const string HydraulicCylinderId = "hydraulic-cylinder";
+
+        /// <summary>[hydr] A hydraulic power unit: tank, motor, fixed-displacement pump, relief valve.</summary>
+        public const string HydraulicUnitId = "hydraulic-unit";
+
         /// <summary>[pneu] The cylinder's valve: one coil and a spring, or two coils and no spring (it stays where it was sent).</summary>
         public const string ValveSingle = "tek bobin", ValveDouble = "çift bobin";
 
@@ -99,7 +105,7 @@ namespace RobotTwin.CoreSim.Design
         public static bool IsCellPart(string? partId) =>
             partId == ArmId || partId == GripperId || partId == VacuumId || partId == ConveyorId || partId == CurtainId ||
             partId == PalletId || partId == FenceId || partId == PedestalId || partId == ModbusIoId || partId == PhotoId || partId == LimitId || partId == CylinderId || partId == PlcId ||
-            partId == CompressorId;
+            partId == CompressorId || partId == HydraulicCylinderId || partId == HydraulicUnitId;
 
         public static bool IsTool(string? partId) => partId == GripperId || partId == VacuumId;
 
@@ -323,6 +329,47 @@ namespace RobotTwin.CoreSim.Design
             Preset(lib, "compressor-24l", "Kompresör · 24 L tank, 60 L/dk", CompressorId, "6–8 bar basınç anahtarı, 750 W");
             Preset(lib, "compressor-6l", "Kompresör · 6 L tank, 30 L/dk (sessiz)", CompressorId, "6–8 bar, küçük tank: sık devreye girer", "tank=6;fad=30;motor_w=250");
 
+            // ---------------------------------------------------------------- [hydr] hydraulic cylinder with its 4/3 valve
+            var hcyl = Part(lib, HydraulicCylinderId, "Hidrolik Silindir (4/3 valfli)", "HCYL",
+                "Çift etkili hidrolik silindir ve üstündeki 4/3 yön valfi (kapalı orta konum, yaylı merkezleme; mil +X yönünde çıkar): SOLA bobini enerjilenince basınç ön hazneye gider, piston ileri; " +
+                "SOLB enerjilenince arka hazneye, piston geri; ikisi de bırakılınca kanallar kapanır, sıkışan yağ mili olduğu yerde tutar. " +
+                "Hız valfin iki kenarındaki akıştan (Q = Kv √Δp, giren ve çıkan kenar) ve yükten gelir; kuvvet basınç × alandır, yük yağın veremeyeceği kadarsa silindir durur. " +
+                "Hidrolik üniteye bir ünitenin adı yazılırsa besleme onun pompasından gelir: pompanın debisi yetmezse hat basıncı düşer, silindirler yavaşlar. EXT ve RET uç konum sensörleridir; bobinler devrede gerçek yüktür (10 W: 24 V'ta 0,42 A, 0,5 A'lik bir çıkış sürer; daha güçlü bobine röle gerekir).",
+                new ParameterDefinition("bore", "Piston çapı", "40", "mm", new[] { "25", "32", "40", "50", "63", "80", "100" }),
+                new ParameterDefinition("rod", "Mil çapı", "22", "mm"),
+                new ParameterDefinition("stroke", "Strok", "200", "mm"),
+                new ParameterDefinition("flow", "Valf anma debisi (kenar başına 10 bar düşümde)", "20", "L/dk"),
+                new ParameterDefinition("unit", "Hidrolik ünite (adı; boş = sabit besleme)", ""),
+                new ParameterDefinition("supply", "Sabit besleme basıncı (ünite yokken)", "100", "bar"),
+                new ParameterDefinition("coil_v", "Bobin gerilimi", "24", "V", new[] { "12", "24" }),
+                new ParameterDefinition("coil_w", "Bobin gücü", "10", "W"),
+                new ParameterDefinition("io_v", "Sensör gerilimi", "24", "V", new[] { "5", "24" }));
+            hcyl.Build = c =>
+            {
+                BuildIo(c, Array.Empty<string>(), new[] { "EXT", "RET" });
+                double volts = c.Num("coil_v", 24), watts = Math.Max(0.1, c.Num("coil_w", 10));
+                c.Add(new Resistor(c.Sub("COILA"), c.Pin("SOLA"), c.Pin("GND"), volts * volts / watts));
+                c.Add(new Resistor(c.Sub("COILB"), c.Pin("SOLB"), c.Pin("GND"), volts * volts / watts));
+            };
+            AddPins(hcyl, new[] { "SOLA", "SOLB" }, new[] { "EXT", "RET" });
+            Preset(lib, "hydraulic-cylinder-40x200", "Hidrolik Silindir · Ø40/22 × 200 mm", HydraulicCylinderId, "4/3 valf (kapalı orta), 20 L/dk, uç sensörleri");
+            Preset(lib, "hydraulic-cylinder-63x400", "Hidrolik Silindir · Ø63/36 × 400 mm", HydraulicCylinderId, "4/3 valf (kapalı orta), 40 L/dk, uç sensörleri", "bore=63;rod=36;stroke=400;flow=40");
+
+            // ---------------------------------------------------------------- [hydr] hydraulic power unit
+            var hpu = Part(lib, HydraulicUnitId, "Hidrolik Ünite (pompa, tank, emniyet valfi)", "HPU",
+                "Elektrik motoru, sabit deplasmanlı dişli pompa, yağ tankı ve basınç emniyet valfi. Pompa debisi deplasman × devirdir; hat basıncı, pompanın debisi silindirlerin çektiğine ve " +
+                "emniyet valfinden tanka dönene eşit olduğu yerdedir: silindirler durunca debi emniyet valfinden döner, basınç valfin ayarına çıkar ve o güç yağı ısıtır. " +
+                "Hidrolik ünite olarak bu ünitenin adını yazan silindirler ondan beslenir. RUN motor çalışırken, PS hat basıncı ayarın %80'inin üstündeyken yüksektir.",
+                new ParameterDefinition("displacement", "Pompa deplasmanı", "8", "cm³/dev", new[] { "4", "8", "11", "16", "25" }),
+                new ParameterDefinition("rpm", "Motor devri", "1450", "dev/dk", new[] { "960", "1450", "2900" }),
+                new ParameterDefinition("relief", "Emniyet valfi ayarı", "100", "bar"),
+                new ParameterDefinition("tank", "Yağ tankı", "20", "L", new[] { "10", "20", "40", "100" }),
+                new ParameterDefinition("io_v", "Sinyal gerilimi", "24", "V", new[] { "5", "24" }));
+            hpu.Build = c => BuildIo(c, Array.Empty<string>(), new[] { "RUN", "PS" });
+            AddPins(hpu, Array.Empty<string>(), new[] { "RUN", "PS" });
+            Preset(lib, "hydraulic-unit-8cc", "Hidrolik Ünite · 8 cm³ pompa, 100 bar, 20 L", HydraulicUnitId, "1450 dev/dk: 10,8 L/dk");
+            Preset(lib, "hydraulic-unit-16cc", "Hidrolik Ünite · 16 cm³ pompa, 160 bar, 40 L", HydraulicUnitId, "1450 dev/dk: 21,6 L/dk", "displacement=16;relief=160;tank=40");
+
             // ---------------------------------------------------------------- passive equipment
             var pallet = Part(lib, PalletId, "Euro palet", "PAL",   // not "Palet" (the editor's palette)
                 "Ahşap palet: robotun yerleştirdiği parçaları taşır. Dolunca program PALETSONRAKI ile değiştirir.",
@@ -404,7 +451,9 @@ namespace RobotTwin.CoreSim.Design
 
             foreach (var name in outputs)
             {
-                c.Add(new DigitalPin(c.Sub(name), c.Pin(name), vio, gnd) { Mode = PinMode.OutputLow, DriveResistance = 50, AbsoluteMaxCurrent = 0.5 });
+                // [hydr] a 0.5 A PNP transistor output: about half a volt lost at its full current (it was 50 Ω, which could not
+                // pull in any valve coil above a few watts); beyond 0.5 A it heats and fails, so a big coil needs a relay
+                c.Add(new DigitalPin(c.Sub(name), c.Pin(name), vio, gnd) { Mode = PinMode.OutputLow, DriveResistance = 1, AbsoluteMaxCurrent = 0.5 });
             }
         }
 
@@ -461,6 +510,8 @@ namespace RobotTwin.CoreSim.Design
             PlcId => 0.35,
             CylinderId => 0.25 + 2.5 * Num(p, "stroke", 100) / 1000 * Num(p, "bore", 20) / 20,
             CompressorId => 8 + 0.7 * Num(p, "tank", 24),   // pump, motor and a steel tank
+            HydraulicCylinderId => 1.5 + 12 * Num(p, "stroke", 200) / 1000 * Math.Pow(Num(p, "bore", 40) / 40, 2),   // a steel barrel, thick-walled
+            HydraulicUnitId => 15 + 1.1 * Num(p, "tank", 20),   // motor, pump, steel tank (and the oil in it)
             _ => null
         };
     }

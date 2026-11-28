@@ -345,6 +345,12 @@ namespace RobotTwin.CoreSim.Sandbox
                     case CellParts.CompressorId:
                         BuildCompressor(o, p);
                         break;
+                    case CellParts.HydraulicCylinderId:
+                        BuildHydraulicCylinder(o, it, p);   // [hydr] Sandbox/WorldPhysics.Hydraulics.cs
+                        break;
+                    case CellParts.HydraulicUnitId:
+                        BuildHydraulicUnit(o, p);
+                        break;
                     case CellParts.PlcId:
                         BuildPlc(o, p);   // [plc] Sandbox/WorldPhysics.Plc.cs
                         break;
@@ -370,6 +376,7 @@ namespace RobotTwin.CoreSim.Sandbox
             }
 
             LinkAir();   // [pneu] cylinders and ejectors find the compressor they draw from
+            LinkOil();   // [hydr] hydraulic cylinders find their power unit
 
         }
 
@@ -658,11 +665,12 @@ namespace RobotTwin.CoreSim.Sandbox
 
         private void StepMachines(AnalogSimulator? sim)
         {
-            if (_arms.Count == 0 && _conveyors.Count == 0 && _curtains.Count == 0 && _modbus.Count == 0 && _photos.Count == 0 && _limits.Count == 0 && _cylinders.Count == 0 && _plcs.Count == 0 && _compressors.Count == 0) return;
+            if (_arms.Count == 0 && _conveyors.Count == 0 && _curtains.Count == 0 && _modbus.Count == 0 && _photos.Count == 0 && _limits.Count == 0 && _cylinders.Count == 0 && _plcs.Count == 0 && _compressors.Count == 0 && _hydraulicCylinders.Count == 0 && _hydraulicUnits.Count == 0) return;
             _machineTick++;
             foreach (var plc in _plcs) StepPlc(plc, sim, Step);
             foreach (var c in _compressors) StepCompressor(c, Step);   // [pneu] the tank, before the cylinders draw from it
             foreach (var cy in _cylinders) StepCylinder(cy, sim, Step);
+            StepHydraulics(sim, Step);   // [hydr] the units' line pressures, then each cylinder's speed and force
             foreach (var ph in _photos) StepPhoto(ph, Step);
             foreach (var ls in _limits) StepLimit(ls);
             foreach (var m in _modbus) StepModbus(m, sim);

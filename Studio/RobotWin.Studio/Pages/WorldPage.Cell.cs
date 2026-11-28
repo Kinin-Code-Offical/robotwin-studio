@@ -122,6 +122,14 @@ namespace RobotWin.Studio.Pages
                     Inspector.Children.Add(Caption("Kompresör"));
                     StatusBlock();
                     break;
+                case CellParts.HydraulicCylinderId:
+                    Inspector.Children.Add(Caption("Hidrolik silindir"));
+                    StatusBlock();
+                    break;
+                case CellParts.HydraulicUnitId:
+                    Inspector.Children.Add(Caption("Hidrolik ünite"));
+                    StatusBlock();
+                    break;
                 case CellParts.PlcId:
                     PlcPanel(o);   // [plc] Pages/WorldPage.Plc.cs
                     break;
@@ -643,6 +651,43 @@ namespace RobotWin.Studio.Pages
                         sb.AppendLine($"Kuvvet     : {cy.Force:0} N");
                         sb.AppendLine($"Besleme    : {(cy.SupplyPressure - 101325) / 1e5:0.00} bar" + (cy.Source != null ? $" · {cy.Source.Object.Name} tankından" : string.Empty) + (cy.Bistable ? " · çift bobinli valf" : string.Empty));
                         sb.Append($"Hava       : {cy.AirUsed:0.00} NL");
+                    }
+
+                    break;
+                }
+
+                case CellParts.HydraulicUnitId:   // [hydr]
+                {
+                    var u = physics?.HydraulicUnitOf(o.Id);
+                    if (u == null)
+                    {
+                        sb.Append("Dünya çalışırken hat basıncı ve pompa burada görünür.");
+                    }
+                    else
+                    {
+                        sb.AppendLine($"Hat        : {u.Pressure / 1e5:0.0} bar (emniyet {u.Relief / 1e5:0} bar)");
+                        sb.AppendLine($"Pompa      : {u.PumpFlow * 60000:0.0} L/dk · emniyetten dönen {u.ReliefFlow * 60000:0.0} L/dk");
+                        sb.AppendLine($"Motor      : {u.MotorWatts / 1000:0.00} kW");
+                        sb.Append($"Yağ        : {u.OilTemperature:0.0} °C");
+                    }
+
+                    break;
+                }
+
+                case CellParts.HydraulicCylinderId:   // [hydr]
+                {
+                    var hc = physics?.HydraulicCylinderOf(o.Id);
+                    if (hc == null)
+                    {
+                        sb.Append("Dünya çalışırken silindir durumu burada görünür.");
+                    }
+                    else
+                    {
+                        sb.AppendLine($"Valf       : {(hc.Spool > 0 ? "İLERİ (SOLA)" : hc.Spool < 0 ? "GERİ (SOLB)" : "orta (kapalı)")}");
+                        sb.AppendLine($"Konum      : {hc.Position * 1000:0.0} mm · {hc.Speed:0.000} m/s" + (hc.Extended ? " · ileride" : hc.Retracted ? " · geride" : string.Empty));
+                        sb.AppendLine($"Basınç     : A {hc.PressureA / 1e5:0.0} bar · B {hc.PressureB / 1e5:0.0} bar");
+                        sb.AppendLine($"Kuvvet     : {hc.Force:0} N");
+                        sb.Append($"Debi       : {hc.Flow * 60000:0.0} L/dk" + (hc.Unit != null ? $" · {hc.Unit.Object.Name} ünitesinden" : string.Empty));
                     }
 
                     break;

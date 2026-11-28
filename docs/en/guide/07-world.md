@@ -343,6 +343,25 @@ With a vacuum cup's **Vacuum generator** set to `ejector` (or with the *with eje
 - while on, it draws its **air consumption** from the tank of the compressor named as its **Air source**;
 - a weak air line weakens the hold: a Ø50 mm cup lifts a 5 kg box at 6 bar and drops it at 1.5 bar.
 
+### Hydraulic cylinder and hydraulic power unit
+
+**Parts → Robot Cell → Hydraulic Cylinder** is a double-acting cylinder with a 4/3 directional valve on it (closed centre, spring-centred); the rod comes out along the part's +X. With **SOLA** energised the pressure goes to the cap end and the piston goes out, with **SOLB** to the rod end and it comes back; with both released the ports close and the trapped oil holds the rod where it is (a load does not drop when the power goes).
+
+- The **speed** comes from the flow through the valve's two edges: the oil coming in from the pressure side and going out to the tank flows at the same rate, Q = Kv √Δp at each edge (turbulent orifice flow). The **valve rated flow** is one edge's flow at a 10 bar drop. A bigger load leaves less drop for the inlet edge, and the cylinder slows.
+- The **force** is pressure × area. A load more than the oil can give stops the cylinder. At an end or against an obstacle the pump's flow goes over the relief valve, the pressure rises to the valve's setting and the cylinder pushes with its full force.
+- It comes back faster: the rod side's area is smaller, so the same flow moves the piston faster.
+- The coils are real loads in the circuit (10 W by default: 0.42 A at 24 V). The cell I/O's outputs are 0.5 A transistor outputs; a stronger coil needs a relay in between, or the output overheats and fails.
+
+**Parts → Robot Cell → Hydraulic Power Unit** is an electric motor, a fixed-displacement gear pump, an oil tank and a pressure-relief valve:
+
+- the pump's flow is **displacement × speed** (with a 93 % volumetric efficiency): 8 cm³ × 1450 rpm ≈ 10.8 L/min;
+- with the unit's name in a cylinder's **Hydraulic unit** (e.g. `HPU1`) the cylinder is fed from it. The line pressure is where the pump's flow equals what the cylinders take plus what returns to the tank over the relief valve: with a large valve and a small pump the cylinders' speed is set by the pump's flow (a Ø40 mm cylinder on 10.8 L/min ≈ 0.14 m/s);
+- when the cylinders stop, the flow goes over the relief valve. The pressure rises to the valve's setting (and 10 % above it at full flow), that power heats the oil, and the tank's surface gives the heat to the room;
+- **RUN** is high while the motor runs, **PS** while the line pressure is above 80 % of the setting;
+- the panel shows the line pressure, the pump's flow and what returns over the relief valve, the motor's power and the oil's temperature; the cylinder's panel the valve's position, the chambers' pressures, the force and the flow it takes.
+
+The pressure waves of the oil's compressibility die out within a millisecond, under the world's step. So the hydraulic network is solved quasi-statically each step: the speed comes from the valve's flow and the load, the force from the pressure; the rod's slider follows that speed with a drive whose force is limited to pressure × area.
+
 ### Fault scenarios
 
 A photoelectric sensor, limit switch, pneumatic cylinder or Modbus module can fail at a set time with **Add feature → Fault scenario** in the inspector: a dirty lens (the range drops), a stuck or dead output, a welded contact, a broken lever, a seal leak, a stuck valve, a low supply, a lost network. Set its **start time** and, where it has one, its **size** (the range left, the leak, the pressure); when it begins it is written to **Events**. A PLC program's reaction to the fault (a step that waits forever, a timeout alarm) can so be tried before it meets the real one.

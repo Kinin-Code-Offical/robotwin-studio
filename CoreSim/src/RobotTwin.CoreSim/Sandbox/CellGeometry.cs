@@ -90,6 +90,18 @@ namespace RobotTwin.CoreSim.Sandbox
                 case CellParts.PlcId:   // [plc] a compact PLC on a DIN rail, 90 × 100 × 75 mm
                     return Box(new Vec3(-0.045, -0.05, 0), new Vec3(0.045, 0.05, 0.075), mass);
 
+                case CellParts.HydraulicUnitId:   // [hydr] the tank with the motor and pump standing on it, 500 × 350 × 550 mm for 20 L
+                {
+                    double s = Math.Pow(Math.Max(1, CellParts.Num(p, "tank", 20)) / 20, 1.0 / 3);
+                    return Box(new Vec3(-0.25 * s, -0.175 * s, 0), new Vec3(0.25 * s, 0.175 * s, 0.55 * s), mass);
+                }
+
+                case CellParts.HydraulicCylinderId:   // [hydr] the round barrel with the valve on it, its rod out of the +X face
+                {
+                    double l = CellParts.Num(p, "stroke", 200) / 1000 + 0.12, s = CellParts.Num(p, "bore", 40) / 1000 + 0.03;
+                    return Box(new Vec3(-l / 2, -s / 2, 0), new Vec3(l / 2, s / 2, s), mass);
+                }
+
                 case CellParts.CylinderId:   // [pneu] the barrel (a square profile), its rod coming out of the +X face
                 {
                     double l = CellParts.Num(p, "stroke", 100) / 1000 + 0.06, s = CellParts.Num(p, "bore", 20) / 1000 + 0.012;

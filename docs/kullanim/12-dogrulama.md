@@ -193,6 +193,16 @@ Baraj yıkılması deneyinde kapak bir anda kalkmadığı için sayısal yöntem
 
 **Test, kaynak, koşullar ve geçerlilik:** `GasPhysicsTests`, `RocketIgnitionTests`, `SolidRocketFlightTests`. Referanslar: ideal gazın adyabatik ve izotermal boşalması, KNSB yakıtı için yayımlanmış amatör roket verileri (literatür aralığı). Koşullar: tank hacmi, basınç ve lüle satırlarda. Geçerlilik: [Gaz ve roket](../fizik/05-gaz-ve-roket.md) bölümünün Doğrulama kısmı.
 
+### Hidrolik
+
+| Ölçüm | Teori / referans | Simülasyon | Mutlak hata | Bağıl hata | Kabul sınırı |
+| --- | --- | --- | --- | --- | --- |
+| Ø40/22 × 200 mm silindir, 10,8 L/dk pompa: ileri strok süresi (pompa sınırlı, strok / (Q / A)) | 1,384 s | 1,387 s | +0,003 s | +0,2 % | ±10 % |
+| Aynı silindir, geri strok (mil tarafı alanı) | 0,965 s | 0,982 s | +0,017 s | +1,8 % | ±10 % |
+| Uç konumda kuvvet (emniyet valfi tam debide, 110 bar × A) | 13 823 N | 13 823 N | 0 | 0 % | −5 / +12 % |
+
+**Test, kaynak, koşullar ve geçerlilik:** `HydraulicsTests`. Referanslar: sabit deplasmanlı pompanın debisi (deplasman × devir × hacimsel verim), süreklilik (v = Q / A), kuvvet dengesi (F = p A). Ağ yarı durağan çözülür: yağın sıkışmasıyla oluşan milisaniyenin altındaki basınç dalgaları modellenmez.
+
 ## 8. Elektrik, elektromekanik, sensörler
 
 | Ölçüm | Teori / referans | Simülasyon | Mutlak hata | Bağıl hata | Kabul sınırı |

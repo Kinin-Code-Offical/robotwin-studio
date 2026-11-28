@@ -193,6 +193,16 @@ Numerical methods usually run 5–10 % ahead of the dam-break experiment, whose 
 
 **Test, source, conditions and validity:** `GasPhysicsTests`, `RocketIgnitionTests`, `SolidRocketFlightTests`. References: the adiabatic and isothermal discharge of an ideal gas, published amateur-rocket data for KNSB propellant (a literature range). Conditions: tank volume, pressure and nozzle in the rows. Validity: the Validation part of [Gas and rockets](../physics/05-gas-and-rockets.md).
 
+### Hydraulics
+
+| Measurement | Theory / reference | Simulation | Absolute error | Relative error | Tolerance |
+| --- | --- | --- | --- | --- | --- |
+| Ø40/22 × 200 mm cylinder on a 10.8 L/min pump: out-stroke time (pump-limited, stroke / (Q / A)) | 1.384 s | 1.387 s | +0.003 s | +0.2 % | ±10 % |
+| Same cylinder, back stroke (the rod side's area) | 0.965 s | 0.982 s | +0.017 s | +1.8 % | ±10 % |
+| Force at the end stop (relief valve at full flow, 110 bar × A) | 13 823 N | 13 823 N | 0 | 0 % | −5 / +12 % |
+
+**Test, source, conditions and validity:** `HydraulicsTests`. References: a fixed-displacement pump's flow (displacement × speed × volumetric efficiency), continuity (v = Q / A), force balance (F = p A). The network is solved quasi-statically: the sub-millisecond pressure waves of the oil's compressibility are not modelled.
+
 ## 8. Electrical, electromechanical, sensors
 
 | Measurement | Theory / reference | Simulation | Absolute error | Relative error | Tolerance |

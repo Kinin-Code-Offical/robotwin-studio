@@ -14,7 +14,7 @@ namespace RobotWin.Studio.World
     /// <summary>Live parts of a robot-cell model (arm links, fingers, cup, belt, indicator lamps).</summary>
     public sealed class CellVisual
     {
-        public string PartId { get; init; } = string.Empty;
+        public string PartId { get; set; } = string.Empty;   // [hydr] set: a hydraulic part reuses its pneumatic sibling's model
         public ArmModel? Arm { get; init; }
 
         /// <summary>One transform per arm link (base frame, metres).</summary>
@@ -96,11 +96,19 @@ namespace RobotWin.Studio.World
                 case CellParts.CylinderId:
                     visual = BuildCylinder(m, p);
                     break;
+                case CellParts.HydraulicCylinderId:   // [hydr] the same barrel, rod and coil lamp, at its own size
+                    visual = BuildCylinder(m, p);
+                    visual.PartId = CellParts.HydraulicCylinderId;
+                    break;
                 case CellParts.PlcId:
                     visual = BuildPlc(m);
                     break;
                 case CellParts.CompressorId:
                     visual = BuildCompressor(m, p);
+                    break;
+                case CellParts.HydraulicUnitId:   // [hydr] a tank with its motor, lit while it runs
+                    visual = BuildCompressor(m, p);
+                    visual.PartId = CellParts.HydraulicUnitId;
                     break;
                 default:
                     visual = BuildPedestal(m, p);
