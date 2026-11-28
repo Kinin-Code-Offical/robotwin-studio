@@ -15,9 +15,28 @@ namespace RobotWin.Studio.Shell
     /// backgrounds of its ancestors, the translucent ones mixed over the opaque one under them), as WCAG contrast. Text
     /// that falls back to WPF's default black (an element made in code outside the themed tree, a run with its own
     /// colour) shows up here on the dark themes; light-on-light on the light ones. --contrast-report writes it.
+    /// [theme] Text over a 3D view (a label on the world, a measurement, a radio link's strength) is judged against the
+    /// scene itself: the window's picture around the text (<see cref="Scene"/>), each point mixed with what the text's own
+    /// backing lays over it, and the worst of them counts.
     /// </summary>
     public static class ContrastAudit
     {
+        /// <summary>
+        /// [theme] The window's picture (the snapshot's), the element it was drawn from and its pixels per unit: the scene
+        /// under text over a 3D view is read from it. Null: such text is not judged.
+        /// </summary>
+        public static (System.Windows.Media.Imaging.BitmapSource Picture, Visual Root, double Scale)? Scene
+        {
+            get => _scene;
+            set
+            {
+                _scene = value;
+                _scenePixels = null;
+            }
+        }
+
+        private static (System.Windows.Media.Imaging.BitmapSource Picture, Visual Root, double Scale)? _scene;
+        private static byte[]? _scenePixels;
         /// <summary>Below this, text is hard to read even when large (WCAG's minimum for large text and controls).</summary>
         public const double Minimum = 3.0;
 
@@ -79,12 +98,22 @@ namespace RobotWin.Studio.Shell
             if (fore is not SolidColorBrush fs) return;
             if (fs.Color.A * fs.Opacity < 13) return;   // invisible on purpose (the code editor's input layer under its drawn text)
             if (Opacity(e) < 0.35) return;   // faded out (hints, empty placeholders)
-            var back = Behind(e, fallback);
-            if (back == null) return;   // over a picture, a gradient or a 3D view: not judged
-            var fc = Over(fs.Color, fs.Opacity, back.Value);
-            double ratio = Ratio(fc, back.Value);
-            if (ratio >= Threshold) return;
-            found.Add(new Finding(text.Length > 60 ? text.Substring(0, 60) + "…" : text, ratio, fc, back.Value, Path(e)));
+            var backs = Behind(e, fallback, new Rect(e.RenderSize), out bool scene);
+            if (backs == null) return;   // over a picture or a gradient: not judged
+            Color worstFore = default, worstBack = default;
+            double worst = double.MaxValue;
+            foreach (var back in backs)
+            {
+                var fc = Over(fs.Color, fs.Opacity, back);
+                double ratio = Ratio(fc, back);
+                if (ratio >= worst) continue;
+                worst = ratio;
+                worstFore = fc;
+                worstBack = back;
+            }
+
+            if (worst >= Threshold) return;
+            found.Add(new Finding(text.Length > 60 ? text.Substring(0, 60) + "…" : text, worst, worstFore, worstBack, Path(e) + (scene ? " (3B sahne üstünde)" : string.Empty)));
         }
 
         /// <summary>
@@ -109,8 +138,6 @@ namespace RobotWin.Studio.Shell
             if (drawing == null) return;
             // fills drawn so far (their shape, in the element's frame); A < 0: something not solid (a picture, a gradient)
             var paints = new List<(Geometry? Shape, Matrix M, Rect Box, Color C, double A)>();
-            Color? behind = null;
-            bool behindKnown = false;
 
             void Visit(Drawing d, Matrix m, double opacity)
             {
@@ -136,27 +163,33 @@ namespace RobotWin.Studio.Shell
                         if (fa < 0.05) break;
                         var r = Rect.Transform(gr.Bounds, m);
                         var mid = new Point(r.X + r.Width / 2, r.Y + r.Height / 2);
-                        if (!behindKnown)
+                        var behinds = Behind(e, fallback, r, out bool scene);
+                        if (behinds == null) break;
+                        Color worstFore = default, worstBack = default;
+                        double worst = double.MaxValue;
+                        foreach (var behind in behinds)
                         {
-                            behind = Behind(e, fallback);
-                            behindKnown = true;
+                            Color? under = behind;
+                            foreach (var (shape, pm, pbox, pc, pa) in paints)
+                            {
+                                if (!pbox.Contains(mid) || !Covers(shape, pm, mid)) continue;
+                                if (pa < 0) under = null;
+                                else if (pa >= 0.98) under = Color.FromRgb(pc.R, pc.G, pc.B);
+                                else if (under is { } u && pa > 0.02) under = Mix(pc, pa, u);
+                            }
+
+                            if (under is not { } back) continue;
+                            var fc = Mix(fore.Color, fa, back);
+                            double ratio = Ratio(fc, back);
+                            if (ratio >= worst) continue;
+                            worst = ratio;
+                            worstFore = fc;
+                            worstBack = back;
                         }
 
-                        Color? under = behind;
-                        foreach (var (shape, pm, pbox, pc, pa) in paints)
-                        {
-                            if (!pbox.Contains(mid) || !Covers(shape, pm, mid)) continue;
-                            if (pa < 0) under = null;
-                            else if (pa >= 0.98) under = Color.FromRgb(pc.R, pc.G, pc.B);
-                            else if (under is { } u && pa > 0.02) under = Mix(pc, pa, u);
-                        }
-
-                        if (under is not { } back) break;
-                        var fc = Mix(fore.Color, fa, back);
-                        double ratio = Ratio(fc, back);
-                        if (ratio >= Threshold) break;
+                        if (worst >= Threshold) break;
                         string shown = text.Trim();
-                        found.Add(new Finding(shown.Length > 60 ? shown.Substring(0, 60) + "…" : shown, ratio, fc, back, Path(e) + " (çizim)"));
+                        found.Add(new Finding(shown.Length > 60 ? shown.Substring(0, 60) + "…" : shown, worst, worstFore, worstBack, Path(e) + (scene ? " (çizim, 3B sahne üstünde)" : " (çizim)")));
                         break;
                     }
                 }
@@ -194,19 +227,34 @@ namespace RobotWin.Studio.Shell
         /// <summary>
         /// What the text is drawn on: the ancestors' solid backgrounds, mixed down to the first opaque one. Only what is
         /// drawn counts: a panel's or border's background (a control's own Background shows only through its template's
-        /// border, which is in the tree too).
+        /// border, which is in the tree too). Over a 3D view (<paramref name="scene"/>): the scene's pixels around
+        /// <paramref name="box"/> (the text, in <paramref name="e"/>'s frame) with those layers over them, one colour each.
+        /// Null: not known (a picture, a gradient, a 3D view without the window's picture).
         /// </summary>
-        private static Color? Behind(DependencyObject e, Color fallback)
+        private static List<Color>? Behind(DependencyObject e, Color fallback, Rect box, out bool scene)
         {
+            scene = false;
             var layers = new List<(Color C, double A)>();
             DependencyObject? child = null;
             for (var p = e; p != null; child = p, p = Parent(p))
             {
                 // A shape drawn under it in the same panel (a letter on a filled dot): that fill is what it stands on.
-                if (p is Panel panel && child is UIElement onPath && e is UIElement text && Under(panel, onPath, text) is { } fill)
+                if (p is Panel panel && child is UIElement onPath && e is UIElement text)
                 {
-                    layers.Add(fill);
-                    if (fill.A >= 0.98) break;
+                    var fill = Under(panel, onPath, text, out bool view);
+                    if (view)
+                    {
+                        // a 3D view under it: the scene around the text, with what lies between over it
+                        scene = true;
+                        if (SceneAround(text, box) is not { } samples) return null;
+                        return samples.Select(sample => Layered(layers, sample)).ToList();
+                    }
+
+                    if (fill is { } f)
+                    {
+                        layers.Add(f);
+                        if (f.A >= 0.98) break;
+                    }
                 }
 
                 Brush? b = p switch
@@ -224,17 +272,76 @@ namespace RobotWin.Studio.Shell
                 if (a >= 0.98) break;
             }
 
-            var c = fallback;
+            return new List<Color> { Layered(layers, fallback) };
+        }
+
+        /// <summary>The layers (topmost first) over <paramref name="under"/>.</summary>
+        private static Color Layered(List<(Color C, double A)> layers, Color under)
+        {
+            var c = under;
             for (int i = layers.Count - 1; i >= 0; i--) c = Mix(layers[i].C, layers[i].A, c);   // A already holds the colour's own alpha
             return c;
+        }
+
+        /// <summary>
+        /// [theme] The scene's colours around a text over a 3D view: twelve points on a ring 3 px outside its box, read from
+        /// the window's picture (<see cref="Scene"/>). Null without the picture or when the text is not in it (a popup).
+        /// </summary>
+        private static List<Color>? SceneAround(UIElement text, Rect box)
+        {
+            if (_scene is not { } sc) return null;
+            Rect r;
+            try
+            {
+                r = text.TransformToAncestor(sc.Root).TransformBounds(box);
+            }
+            catch (InvalidOperationException)
+            {
+                return null;
+            }
+
+            var pic = sc.Picture;
+            int w = pic.PixelWidth, h = pic.PixelHeight;
+            if (_scenePixels == null)
+            {
+                var conv = pic.Format == PixelFormats.Pbgra32 || pic.Format == PixelFormats.Bgra32 ? pic : new System.Windows.Media.Imaging.FormatConvertedBitmap(pic, PixelFormats.Pbgra32, null, 0);
+                _scenePixels = new byte[w * h * 4];
+                conv.CopyPixels(_scenePixels, w * 4, 0);
+            }
+
+            r.Inflate(3, 3);
+            var samples = new List<Color>();
+            for (int k = 0; k < 12; k++)
+            {
+                // four corners, then two points along each side
+                double fx = k < 4 ? (k & 1) : (k - 4) % 2 == 0 ? 1.0 / 3 : 2.0 / 3, fy = k < 4 ? (k >> 1) : 0;
+                if (k >= 4)
+                {
+                    int side = (k - 4) / 2;   // top, bottom, left, right
+                    if (side == 1) fy = 1;
+                    if (side >= 2)
+                    {
+                        fy = fx;
+                        fx = side == 2 ? 0 : 1;
+                    }
+                }
+
+                int x = (int)Math.Round((r.X + fx * r.Width) * sc.Scale), y = (int)Math.Round((r.Y + fy * r.Height) * sc.Scale);
+                if (x < 0 || y < 0 || x >= w || y >= h) continue;
+                int o = (y * w + x) * 4;
+                samples.Add(Color.FromRgb(_scenePixels[o + 2], _scenePixels[o + 1], _scenePixels[o]));
+            }
+
+            return samples.Count > 0 ? samples : null;
         }
 
         /// <summary>
         /// What an element drawn before <paramref name="onPath"/> in <paramref name="panel"/> paints under the text's
         /// middle: a filled shape (a letter on a dot) or a sibling's background (a combo box's button under its text).
         /// </summary>
-        private static (Color C, double A)? Under(Panel panel, UIElement onPath, UIElement text)
+        private static (Color C, double A)? Under(Panel panel, UIElement onPath, UIElement text, out bool view)
         {
+            view = false;
             Point mid;
             try
             {
@@ -247,8 +354,27 @@ namespace RobotWin.Studio.Shell
 
             int at = panel.Children.IndexOf(onPath);
             for (int i = at - 1; i >= 0; i--)
-                if (panel.Children[i] is UIElement sibling && Paint(sibling, panel, mid, 0) is { } fill)
-                    return fill;
+            {
+                if (panel.Children[i] is not UIElement sibling) continue;
+                // [theme] a 3D view drawn under it (WPF's, or the picture our GPU renderer shows in its place)
+                if (sibling is System.Windows.Controls.Viewport3D or Render.GpuViewport or Image { Source: System.Windows.Interop.D3DImage } && sibling.IsVisible && sibling.Opacity > 0.05)
+                {
+                    try
+                    {
+                        if (sibling.TransformToAncestor(panel).TransformBounds(new Rect(sibling.RenderSize)).Contains(mid))
+                        {
+                            view = true;
+                            return null;
+                        }
+                    }
+                    catch (InvalidOperationException)
+                    {
+                    }
+                }
+
+                if (Paint(sibling, panel, mid, 0) is { } fill) return fill;
+            }
+
             return null;
         }
 

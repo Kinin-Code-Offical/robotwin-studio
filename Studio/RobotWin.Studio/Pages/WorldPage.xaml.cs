@@ -38,12 +38,34 @@ namespace RobotWin.Studio.Pages
         /// <summary>[perf] Where the last press of Run went (circuit, operating point, firmware, physics, cables, sensors).</summary>
         public string StartProfile => _session.LastStartProfile;
 
-        /// <summary>[bigscene] The world's solvers since the run began: milliseconds per simulated second and share (for --bench).</summary>
+        private System.Collections.Generic.Dictionary<string, double>? _solverMark;
+        private double _solverMarkSim;
+
+        /// <summary>[perf] From now on <see cref="SolverProfile"/> counts only what comes after (--bench's warm-up left out).</summary>
+        public void MarkSolvers()
+        {
+            var costs = new System.Collections.Generic.List<(string Name, double Seconds)>();
+            ((Shell.ISolverCosts)_session).Costs(costs);
+            _solverMark = new System.Collections.Generic.Dictionary<string, double>();
+            foreach (var (name, seconds) in costs) _solverMark[name] = _solverMark.TryGetValue(name, out double s0) ? s0 + seconds : seconds;
+            _solverMarkSim = ((Shell.ISolverCosts)_session).SimulatedSeconds;
+        }
+
+        /// <summary>[bigscene] The world's solvers since the run began (or the last <see cref="MarkSolvers"/>): milliseconds per simulated second and share (for --bench).</summary>
         public string SolverProfile()
         {
             var costs = new System.Collections.Generic.List<(string Name, double Seconds)>();
             ((Shell.ISolverCosts)_session).Costs(costs);
-            double sim = ((Shell.ISolverCosts)_session).SimulatedSeconds, total = costs.Sum(c => c.Seconds);
+            double sim = ((Shell.ISolverCosts)_session).SimulatedSeconds;
+            if (_solverMark != null)
+            {
+                for (int i = 0; i < costs.Count; i++)
+                    if (_solverMark.TryGetValue(costs[i].Name, out double before))
+                        costs[i] = (costs[i].Name, Math.Max(0, costs[i].Seconds - before));
+                sim -= _solverMarkSim;
+            }
+
+            double total = costs.Sum(c => c.Seconds);
             if (sim <= 0 || total <= 0) return "—";
             string parts = _session.Simulator is { } circuit ? $" · devre {circuit.PartCount} parçada" + (circuit.Rejoins > 0 ? $", {circuit.Rejoins} birleşme" : string.Empty) : string.Empty;   // [split]
             return string.Join(" · ", costs.Where(c => c.Seconds > 0).OrderByDescending(c => c.Seconds)

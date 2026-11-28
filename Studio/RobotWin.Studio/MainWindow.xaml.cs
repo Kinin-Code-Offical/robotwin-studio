@@ -120,6 +120,9 @@ namespace RobotWin.Studio
         /// <summary>[bigscene] Where the world's run went, by solver (for --bench).</summary>
         public string WorldSolverProfile => _world.SolverProfile();
 
+        /// <summary>[perf] The solver figures count from here (--bench's warm-up left out).</summary>
+        public void MarkWorldSolvers() => _world.MarkSolvers();
+
         public void StopWorldForBench() => _world.StopSimulation();
 
         /// <summary>[perf] The running world's simulated time (for --bench: how close to real time it ran).</summary>

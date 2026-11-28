@@ -452,6 +452,7 @@ namespace RobotWin.Studio
                     if (double.TryParse(Environment.GetCommandLineArgs().SkipWhile(a => a != "--contrast-min").Skip(1).FirstOrDefault(), NumberStyles.Float, CultureInfo.InvariantCulture, out double cmin) && cmin > 1)
                         Shell.ContrastAudit.Threshold = cmin;   // [theme] a stricter (or looser) bar this run
                     var under = (window.TryFindResource("B.Base") as SolidColorBrush)?.Color ?? Colors.Black;
+                    Shell.ContrastAudit.Scene = (bmp, root, dpi.DpiScaleX);   // [theme] text over a 3D view judged against the scene
                     var lines = new System.Collections.Generic.List<string>();
                     foreach (var source in PresentationSource.CurrentSources.OfType<PresentationSource>().ToList())
                         if (source.RootVisual is { } rootVisual)
@@ -579,7 +580,13 @@ namespace RobotWin.Studio
             var log = new StringBuilder($"RobotWin Studio kare hızı ölçümü · {DateTime.Now:yyyy-MM-dd HH:mm} · {secs:0.#} s/şablon · 1600×960" + (copies > 1 ? $" · her şablon ×{copies}" : string.Empty) + Environment.NewLine);
             int index = -1;
             var phaseStart = DateTime.Now;
-            int phase = 0;   // 0 = load, 1 = idle, 2 = running
+            int phase = 0;   // 0 = load, 1 = idle, 3 = warming up, 2 = running
+            // [perf] --bench-warmup s (0.5 simulated seconds by default, at most 15 s of waiting): the start of a run (the
+            // boards booting, the circuit's first steps, everything starting to move) is left out of the running figures.
+            // Counted from it, a big scene's short measurement was mostly its start: servo-arm ×25 read ×0.03 of real time
+            // over 4 s, ×0.21 over 15 s.
+            double warmup = double.TryParse(Environment.GetCommandLineArgs().SkipWhile(a => a != "--bench-warmup").Skip(1).FirstOrDefault(), NumberStyles.Float, CultureInfo.InvariantCulture, out double wu) ? Math.Max(0, wu) : 0.5;
+            double runStart = 0;
             double simStart = 0;   // [perf] simulated time when the running measurement began
             // The log is written as it grows, with the step under way last: a run that hangs or is stopped still says
             // what it measured and where it stopped.
@@ -628,10 +635,17 @@ namespace RobotWin.Studio
                         log.AppendLine($"{string.Empty,-14} yükleme    {window.WorldLoadProfile}");   // [perf] where opening it went
                         Write($"{templates[index].Id,-14} çalıştırılıyor…");
                         window.RunWorldForBench();
+                        Write($"{templates[index].Id,-14} ısınıyor…");
+                        phase = 3;
+                        phaseStart = DateTime.Now;
+                        runStart = window.WorldSimTime;
+                        break;
+                    case 3 when window.WorldSimTime - runStart >= warmup || elapsed > 15:
                         Write($"{templates[index].Id,-14} çalışırken ölçülüyor…");
                         phase = 2;
                         phaseStart = DateTime.Now;
                         simStart = window.WorldSimTime;
+                        window.MarkWorldSolvers();
                         Perf.BeginRecording();
                         break;
                     case 2 when elapsed > secs:

@@ -15,11 +15,14 @@ namespace RobotWin.Studio.Render
     /// is, unseen, so picking, dragging and every scene builder work on it as before. [perf] Two surfaces, each with its own
     /// D3DImage: a frame is drawn into one while the other, finished a frame ago, is shown, so the interface does not wait
     /// for the GPU (WPF composes the surface from another device and may only be given a complete one); each image keeps
-    /// its surface, only the picture shown switches. The picture is one frame behind.
+    /// its surface, and the two pictures lie one over the other: only which one is opaque changes (changing an Image's
+    /// source made WPF lay the page out again every frame). The picture is one frame behind.
     /// </summary>
-    internal sealed class GpuViewport : Image
+    internal sealed class GpuViewport : Grid
     {
         private readonly D3DImage[] _images = { new D3DImage(), new D3DImage() };
+        private readonly Image[] _pictures = new Image[2];
+        private int _shownPicture;
         private readonly IntPtr[] _imageSurface = new IntPtr[2];
         private readonly SceneMirror _mirror = new SceneMirror();
         private readonly Viewport3D _source;
@@ -37,11 +40,14 @@ namespace RobotWin.Studio.Render
         public GpuViewport(Viewport3D source)
         {
             _source = source;
-            Source = _images[0];
-            Stretch = Stretch.Fill;
             IsHitTestVisible = false;
-            SnapsToDevicePixels = true;
-            RenderOptions.SetBitmapScalingMode(this, BitmapScalingMode.NearestNeighbor);
+            for (int i = 0; i < 2; i++)
+            {
+                _pictures[i] = new Image { Source = _images[i], Stretch = Stretch.Fill, IsHitTestVisible = false, SnapsToDevicePixels = true, Opacity = i == 0 ? 1 : 0 };
+                RenderOptions.SetBitmapScalingMode(_pictures[i], BitmapScalingMode.NearestNeighbor);
+                Children.Add(_pictures[i]);
+            }
+
             // After the screen was locked or the display changed, the surface must be handed over again.
             foreach (var image in _images) image.IsFrontBufferAvailableChanged += (_, _) => _setBuffer = true;
         }
@@ -151,7 +157,12 @@ namespace RobotWin.Studio.Render
                 image.Unlock();
             }
 
-            if (!ReferenceEquals(Source, image)) Source = image;
+            if (_shownPicture != slot)
+            {
+                _pictures[slot].Opacity = 1;
+                _pictures[1 - slot].Opacity = 0;
+                _shownPicture = slot;
+            }
         }
 
         /// <summary>

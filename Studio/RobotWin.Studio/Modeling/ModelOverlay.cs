@@ -19,7 +19,7 @@ namespace RobotWin.Studio.Modeling
         private static readonly Typeface Ui = new Typeface(new FontFamily("Segoe UI Variable Text, Segoe UI"), FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
         private static readonly Typeface UiBold = new Typeface(new FontFamily("Segoe UI Variable Text, Segoe UI"), FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal);
         private static readonly Brush TextBrush = Freeze(new SolidColorBrush(Color.FromRgb(0xED, 0xED, 0xEF)));
-        private static readonly Brush MutedBrush = Freeze(new SolidColorBrush(Color.FromRgb(0x8A, 0x8A, 0x94)));
+        private static readonly Brush MutedBrush = Freeze(new SolidColorBrush(Color.FromRgb(0x9A, 0x9A, 0xA4)));
         private static readonly Brush PanelBrush = Freeze(new SolidColorBrush(Color.FromArgb(0xD8, 0x1C, 0x1C, 0x1F)));
         private static readonly Pen PanelPen = Freeze(new Pen(new SolidColorBrush(Color.FromRgb(0x32, 0x32, 0x37)), 1));
 
@@ -50,18 +50,23 @@ namespace RobotWin.Studio.Modeling
             if (w < 10 || h < 10) return;
             var ed = _vp.Editor;
 
-            // ---- view / mode labels (top left, after the tool strip)
+            // ---- view / mode labels (top left, after the tool strip), on a panel of their own: the scene behind them may be
+            // any colour (a grey part, a white one), and bare text over it was unreadable there ([theme] contrast audit)
             double x0 = 64;
-            dc.DrawText(Text(_vp.ViewName, 12.5, TextBrush, true), new Point(x0, 12));
+            var viewName = Text(_vp.ViewName, 12.5, TextBrush, true);
             // each piece translated on its own: the line as a whole (with the object's name) is never a key
             string L(string s) => RobotWin.Studio.Shell.Lang.T(s);
             string mode = ed.Mode == EditorMode.Edit
                 ? L("Düzenleme modu") + " · " + L(ed.Element == ElementMode.Vertex ? "Nokta" : ed.Element == ElementMode.Edge ? "Kenar" : "Yüz") + (_vp.Proportional ? " · " + L("orantılı") : string.Empty)
                 : L("Nesne modu");
             string obj = ed.Active?.Name ?? "—";
-            dc.DrawText(Text($"({mode})  {obj}", 11.5, MutedBrush), new Point(x0, 30));
-            string unit = $"Izgara {FormatLen(_vp.GridStep)} · birim mm";
-            dc.DrawText(Text(unit, 11, MutedBrush), new Point(x0, 47));
+            var modeLine = Text($"({mode})  {obj}", 11.5, MutedBrush);
+            var unitLine = Text($"Izgara {FormatLen(_vp.GridStep)} · birim mm", 11, MutedBrush);
+            double labelWidth = Math.Max(viewName.Width, Math.Max(modeLine.Width, unitLine.Width));
+            dc.DrawRoundedRectangle(PanelBrush, null, new Rect(x0 - 8, 8, labelWidth + 16, 47 + unitLine.Height + 4 - 8), 5, 5);
+            dc.DrawText(viewName, new Point(x0, 12));
+            dc.DrawText(modeLine, new Point(x0, 30));
+            dc.DrawText(unitLine, new Point(x0, 47));
 
             // ---- operator header
             if (_vp.ModalHeader is { } header)

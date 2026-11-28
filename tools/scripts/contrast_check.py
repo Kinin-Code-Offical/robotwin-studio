@@ -22,6 +22,8 @@ def states(quick):
     pages = [['--page', p] for p in PAGES]
     # with a design open too: the text the canvases draw themselves (designators, pad names, values) is judged as well
     pages += [['--page', p, '--example', 'motor-driver'] for p in ('schematic', 'pcb')]
+    # a world running: the labels, measurements and overlays over the 3D view are judged against the scene itself
+    pages += [['--page', 'world', '--fault', t, '--simulate', '1'] for t in ('servo-arm', 'factory-cell')]
     if quick:
         return pages, []
     more = []
