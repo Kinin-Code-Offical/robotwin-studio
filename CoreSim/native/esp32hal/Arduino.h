@@ -47,6 +47,8 @@
 #define CONFIG_IDF_TARGET "esp32"
 #define CONFIG_FREERTOS_HZ 1000
 #define CONFIG_ARDUINO_RUNNING_CORE 1
+#define CONFIG_ESP32_PHY_MAX_WIFI_TX_POWER 20   /* sdkconfig: dBm */
+#define CONFIG_ESP32_PHY_MAX_TX_POWER 20
 #define ARDUINO_RUNNING_CORE 1
 #define ARDUINO_EVENT_RUNNING_CORE 1
 #define ROBOTWIN_SIM 1
@@ -276,6 +278,8 @@ using ::round;
 static inline constexpr unsigned long bit(unsigned int b) { return 1UL << b; }
 
 #include "WString.h"
+#include "WCharacter.h"   /* [wifimgr] isAlphaNumeric … as the core's Arduino.h brings them */
+#include "esp_heap_caps.h"   /* [wifimgr] heap_caps_get_info …, as the core's Arduino.h brings it */
 #include "Printable.h"
 #include "Print.h"
 #include "Stream.h"

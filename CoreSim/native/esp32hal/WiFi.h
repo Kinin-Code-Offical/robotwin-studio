@@ -14,6 +14,7 @@
  */
 #ifndef RW_WIFI_H
 #define RW_WIFI_H
+#include <functional>
 #include "Arduino.h"
 #include "IPAddress.h"
 #include "Client.h"
@@ -36,6 +37,7 @@ typedef enum { WIFI_MODE_NULL = 0, WIFI_MODE_STA, WIFI_MODE_AP, WIFI_MODE_APSTA,
 #define WIFI_STA WIFI_MODE_STA
 #define WIFI_AP WIFI_MODE_AP
 #define WIFI_AP_STA WIFI_MODE_APSTA
+typedef wifi_mode_t WiFiMode_t;   /* the core's name */
 
 typedef enum {
     WIFI_AUTH_OPEN = 0,
@@ -67,7 +69,128 @@ typedef enum {
 #define WIFI_SCAN_FAILED (-2)
 #define RW_WIFI_MAX_SCAN 20
 
-class WiFiClass {
+/* [wifimgr] Network events (the core's NetworkEvents.h and the IDF's esp_wifi_types.h): delivered from a task of their
+ * own, as the core's "arduino_events" task delivers them, when the station starts, connects, gets its address or loses
+ * the network (with the reason), a scan ends, or the soft AP starts or stops. */
+typedef enum {
+    ARDUINO_EVENT_NONE = 0,
+    ARDUINO_EVENT_ETH_START,
+    ARDUINO_EVENT_ETH_STOP,
+    ARDUINO_EVENT_ETH_CONNECTED,
+    ARDUINO_EVENT_ETH_DISCONNECTED,
+    ARDUINO_EVENT_ETH_GOT_IP,
+    ARDUINO_EVENT_ETH_LOST_IP,
+    ARDUINO_EVENT_ETH_GOT_IP6,
+    ARDUINO_EVENT_WIFI_OFF,
+    ARDUINO_EVENT_WIFI_READY,
+    ARDUINO_EVENT_WIFI_SCAN_DONE,
+    ARDUINO_EVENT_WIFI_FTM_REPORT,
+    ARDUINO_EVENT_WIFI_STA_START,
+    ARDUINO_EVENT_WIFI_STA_STOP,
+    ARDUINO_EVENT_WIFI_STA_CONNECTED,
+    ARDUINO_EVENT_WIFI_STA_DISCONNECTED,
+    ARDUINO_EVENT_WIFI_STA_AUTHMODE_CHANGE,
+    ARDUINO_EVENT_WIFI_STA_GOT_IP,
+    ARDUINO_EVENT_WIFI_STA_GOT_IP6,
+    ARDUINO_EVENT_WIFI_STA_LOST_IP,
+    ARDUINO_EVENT_WIFI_AP_START,
+    ARDUINO_EVENT_WIFI_AP_STOP,
+    ARDUINO_EVENT_WIFI_AP_STACONNECTED,
+    ARDUINO_EVENT_WIFI_AP_STADISCONNECTED,
+    ARDUINO_EVENT_WIFI_AP_STAIPASSIGNED,
+    ARDUINO_EVENT_WIFI_AP_PROBEREQRECVED,
+    ARDUINO_EVENT_WIFI_AP_GOT_IP6,
+    ARDUINO_EVENT_MAX
+} arduino_event_id_t;
+/* the core 1.x names */
+#define SYSTEM_EVENT_WIFI_READY ARDUINO_EVENT_WIFI_READY
+#define SYSTEM_EVENT_SCAN_DONE ARDUINO_EVENT_WIFI_SCAN_DONE
+#define SYSTEM_EVENT_STA_START ARDUINO_EVENT_WIFI_STA_START
+#define SYSTEM_EVENT_STA_STOP ARDUINO_EVENT_WIFI_STA_STOP
+#define SYSTEM_EVENT_STA_CONNECTED ARDUINO_EVENT_WIFI_STA_CONNECTED
+#define SYSTEM_EVENT_STA_DISCONNECTED ARDUINO_EVENT_WIFI_STA_DISCONNECTED
+#define SYSTEM_EVENT_STA_GOT_IP ARDUINO_EVENT_WIFI_STA_GOT_IP
+#define SYSTEM_EVENT_STA_LOST_IP ARDUINO_EVENT_WIFI_STA_LOST_IP
+#define SYSTEM_EVENT_AP_START ARDUINO_EVENT_WIFI_AP_START
+#define SYSTEM_EVENT_AP_STOP ARDUINO_EVENT_WIFI_AP_STOP
+
+typedef enum {
+    WIFI_REASON_UNSPECIFIED = 1,
+    WIFI_REASON_AUTH_EXPIRE = 2,
+    WIFI_REASON_AUTH_LEAVE = 3,
+    WIFI_REASON_ASSOC_EXPIRE = 4,
+    WIFI_REASON_ASSOC_TOOMANY = 5,
+    WIFI_REASON_NOT_AUTHED = 6,
+    WIFI_REASON_NOT_ASSOCED = 7,
+    WIFI_REASON_ASSOC_LEAVE = 8,
+    WIFI_REASON_4WAY_HANDSHAKE_TIMEOUT = 15,
+    WIFI_REASON_BEACON_TIMEOUT = 200,
+    WIFI_REASON_NO_AP_FOUND = 201,
+    WIFI_REASON_AUTH_FAIL = 202,
+    WIFI_REASON_ASSOC_FAIL = 203,
+    WIFI_REASON_HANDSHAKE_TIMEOUT = 204,
+    WIFI_REASON_CONNECTION_FAIL = 205
+} wifi_err_reason_t;
+
+typedef struct {
+    uint8_t ssid[32];
+    uint8_t ssid_len;
+    uint8_t bssid[6];
+    uint8_t channel;
+    wifi_auth_mode_t authmode;
+    uint16_t aid;
+} wifi_event_sta_connected_t;
+typedef struct {
+    uint8_t ssid[32];
+    uint8_t ssid_len;
+    uint8_t bssid[6];
+    uint8_t reason;
+    int8_t rssi;
+} wifi_event_sta_disconnected_t;
+typedef struct {
+    uint32_t status;
+    uint8_t number;
+    uint8_t scan_id;
+} wifi_event_sta_scan_done_t;
+typedef struct {
+    uint32_t addr;
+} esp_ip4_addr_t;
+typedef struct {
+    esp_ip4_addr_t ip;
+    esp_ip4_addr_t netmask;
+    esp_ip4_addr_t gw;
+} esp_netif_ip_info_t;
+typedef struct {
+    int if_index;
+    void* esp_netif;
+    esp_netif_ip_info_t ip_info;
+    bool ip_changed;
+} ip_event_got_ip_t;
+typedef union {
+    wifi_event_sta_scan_done_t wifi_scan_done;
+    wifi_event_sta_connected_t wifi_sta_connected;
+    wifi_event_sta_disconnected_t wifi_sta_disconnected;
+    ip_event_got_ip_t got_ip;
+} arduino_event_info_t;
+typedef struct {
+    arduino_event_id_t event_id;
+    arduino_event_info_t event_info;
+} arduino_event_t;
+typedef arduino_event_id_t WiFiEvent_t;
+typedef arduino_event_info_t WiFiEventInfo_t;
+typedef arduino_event_info_t system_event_info_t;
+typedef void (*WiFiEventCb)(arduino_event_id_t event);
+typedef std::function<void(arduino_event_id_t event, arduino_event_info_t info)> WiFiEventFuncCb;
+typedef void (*WiFiEventSysCb)(arduino_event_t* event);
+typedef size_t wifi_event_id_t;
+
+/* The core's WiFiGenericClass, as far as code names it: its static getMode(). */
+class WiFiGenericClass {
+public:
+    static wifi_mode_t getMode();
+};
+
+class WiFiClass : public WiFiGenericClass {
 public:
     wl_status_t begin(const char* ssid, const char* passphrase = nullptr, int32_t channel = 0, const uint8_t* bssid = nullptr, bool connect = true);
     wl_status_t begin(const String& ssid, const String& passphrase = String()) { return begin(ssid.c_str(), passphrase.c_str()); }
@@ -136,6 +259,22 @@ public:
 
     static int hostByName(const char* aHostname, IPAddress& aResult);
 
+    /* [wifimgr] events, delivered from their own task (see above) */
+    wifi_event_id_t onEvent(WiFiEventCb cbEvent, arduino_event_id_t event = ARDUINO_EVENT_MAX);
+    wifi_event_id_t onEvent(WiFiEventFuncCb cbEvent, arduino_event_id_t event = ARDUINO_EVENT_MAX);
+    wifi_event_id_t onEvent(WiFiEventSysCb cbEvent, arduino_event_id_t event = ARDUINO_EVENT_MAX);
+    void removeEvent(WiFiEventCb cbEvent, arduino_event_id_t event = ARDUINO_EVENT_MAX);
+    void removeEvent(WiFiEventSysCb cbEvent, arduino_event_id_t event = ARDUINO_EVENT_MAX);
+    void removeEvent(wifi_event_id_t id);
+    bool softAPsetHostname(const char* hostname);
+    const char* softAPgetHostname() { return _apHostname; }
+
+    /* Simulator: the event task's look at the state (internal). */
+    void rwEventTick();
+    /* Simulator: the station's configuration as stored (what esp_wifi_get_config reads, connected or not). */
+    const char* rwStoredSsid() const { return _ssid; }
+    const char* rwStoredPsk() const { return _psk; }
+
     /* Simulator: true when this board runs inside a RobotWin world radio medium. */
     static bool simulatedMedium();
 
@@ -149,6 +288,13 @@ private:
     char _psk[65] = {0};
     char _apSsid[33] = {0};
     char _hostname[33] = "esp32-robotwin";
+    char _apHostname[33] = "esp32-robotwin";
+    /* [wifimgr] the state the event task last saw */
+    bool _evStarted = false;
+    int _evStatus = WL_IDLE_STATUS;
+    wifi_mode_t _evMode = WIFI_MODE_NULL;
+    bool _evAp = false;
+    bool _scanDone = false;
     IPAddress _localIP = IPAddress(192, 168, 1, 77);
     IPAddress _gateway = IPAddress(192, 168, 1, 1);
     IPAddress _subnet = IPAddress(255, 255, 255, 0);
@@ -197,6 +343,10 @@ public:
     operator bool() override { return _id > 0 && connected(); }
     IPAddress remoteIP();
     uint16_t remotePort();
+    /* [wifimgr] the board's own end of the connection: its soft AP's address when the peer is on that network (the
+     * phone on a configuration portal), else the station's */
+    IPAddress localIP();
+    uint16_t localPort() { return 0; }
     int fd() const { return _id; }
 
 protected:

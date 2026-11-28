@@ -3,11 +3,13 @@
  * for a path (and a method) and onNotFound(), handleClient() serving one request at a time over the world's TCP
  * (WiFiServer / WiFiClient: another board, or the world's network), the request's method, URI, query and form arguments
  * and headers, and a response with its status, headers and content: sized, or chunked with CONTENT_LENGTH_UNKNOWN and
- * sendContent(). Basic authentication; CORS. Files (streamFile, uploads) are not there: the fast mode has no file
- * system behind a server. See WebServer.cpp.
+ * sendContent(). Basic authentication; CORS. A file sent with a form (multipart/form-data) reaches the route's upload
+ * handler in pieces (upload()), as the core hands it over; streamFile is not there: the fast mode has no file system
+ * behind a server. See WebServer.cpp.
  */
 #pragma once
 #include <functional>
+#include <string>
 #include <vector>
 #include "Arduino.h"
 #include "WiFi.h"
@@ -31,6 +33,20 @@ enum HTTPAuthMethod { BASIC_AUTH, DIGEST_AUTH };
 #define CONTENT_LENGTH_NOT_SET ((size_t)-2)
 #define HTTP_MAX_DATA_WAIT 5000   /* ms to wait for the request's data */
 #define WEBSERVER_MAX_ARGS 32
+/* [wifimgr] a file sent with a form (multipart/form-data), in pieces, to the handler given as on()'s fourth argument */
+enum HTTPUploadStatus { UPLOAD_FILE_START, UPLOAD_FILE_WRITE, UPLOAD_FILE_END, UPLOAD_FILE_ABORTED };
+#ifndef HTTP_UPLOAD_BUFLEN
+#define HTTP_UPLOAD_BUFLEN 1436
+#endif
+typedef struct {
+    HTTPUploadStatus status;
+    String filename;
+    String name;
+    String type;
+    size_t totalSize;
+    size_t currentSize;
+    uint8_t buf[HTTP_UPLOAD_BUFLEN];
+} HTTPUpload;
 #define WEBSERVER_MAX_HEADERS 24
 
 class WebServer {
@@ -49,9 +65,10 @@ public:
 
     void on(const String& uri, THandlerFunction handler) { on(uri, HTTP_ANY, handler); }
     void on(const String& uri, HTTPMethod method, THandlerFunction fn);
-    void on(const String& uri, HTTPMethod method, THandlerFunction fn, THandlerFunction ufn) { (void)ufn; on(uri, method, fn); }
+    void on(const String& uri, HTTPMethod method, THandlerFunction fn, THandlerFunction ufn);
     void onNotFound(THandlerFunction fn) { _notFound = fn; }
-    void onFileUpload(THandlerFunction fn) { (void)fn; }
+    void onFileUpload(THandlerFunction fn) { _fileUpload = fn; }
+    HTTPUpload& upload() { return _upload; }
 
     String uri() const { return _uri; }
     HTTPMethod method() const { return _method; }
@@ -98,7 +115,9 @@ private:
         String uri;
         HTTPMethod method;
         THandlerFunction fn;
+        THandlerFunction ufn;
     };
+    void handleUploads(const THandlerFunction& ufn);
 
     bool readRequest();
     void parseArguments(const String& data);
@@ -108,6 +127,10 @@ private:
     WiFiClient _client;
     std::vector<Route> _routes;
     THandlerFunction _notFound;
+    THandlerFunction _fileUpload;
+    HTTPUpload _upload;
+    std::string _raw;            /* the request's body, byte for byte */
+    String _contentType;
     String _uri;
     HTTPMethod _method = HTTP_ANY;
     String _argNames[WEBSERVER_MAX_ARGS], _argValues[WEBSERVER_MAX_ARGS];

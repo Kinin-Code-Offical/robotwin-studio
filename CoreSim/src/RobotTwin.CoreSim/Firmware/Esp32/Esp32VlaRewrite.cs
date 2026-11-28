@@ -47,6 +47,9 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             foreach (Match m in Reported.Matches(log))
             {
                 string file = Original(m.Groups["file"].Value.Trim());
+                // one spelling of the path (a library folder given with forward slashes came back from the compiler half
+                // one way, half the other, and never matched the folder its copy is made from)
+                if (Path.IsPathRooted(file)) file = Path.GetFullPath(file);
                 if (file.EndsWith(".c", StringComparison.OrdinalIgnoreCase)) continue;
                 int line = int.Parse(m.Groups["line"].Value, System.Globalization.CultureInfo.InvariantCulture);
                 int col = int.Parse(m.Groups["col"].Value, System.Globalization.CultureInfo.InvariantCulture);

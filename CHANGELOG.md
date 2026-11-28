@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **WiFiManager in the ESP32 fast mode:** the fast mode has the IDF's `esp_wifi.h` (the saved network, the access point the station is on, country, bandwidth, power save), Wi-Fi events delivered from a task of their own as the core delivers them (`WiFi.onEvent` / `removeEvent`, `ARDUINO_EVENT_*` with the disconnect reason), the updater (`Update.h`: the image checked for its size and the ESP32 magic byte), files sent with a form reaching the web server's upload handler in pieces, the heap's capability API and Arduino's character tests. WiFiManager builds and, with a saved network, joins it without opening its portal. A library folder named with forward slashes no longer kept the variable-length-array rewrite from applying.
 - **FastLED in the ESP32 fast mode:** FastLED 3.9 builds in the fast mode itself, on its own PC platform with the simulation's pins, clock and RMT under it: `FastLED.show()` lights the strip wired to the pin, with FastLED's colour order, brightness, correction and dithering. FastLED 3.10 and later still run their real-chip build on the emulator.
 
 ### Changed

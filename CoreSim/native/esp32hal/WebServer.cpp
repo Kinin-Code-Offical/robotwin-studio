@@ -52,7 +52,70 @@ void WebServer::close() {
     if (_client) _client.stop();
 }
 
-void WebServer::on(const String& uri, HTTPMethod method, THandlerFunction fn) { _routes.push_back(Route{uri, method, fn}); }
+void WebServer::on(const String& uri, HTTPMethod method, THandlerFunction fn) { _routes.push_back(Route{uri, method, fn, nullptr}); }
+
+void WebServer::on(const String& uri, HTTPMethod method, THandlerFunction fn, THandlerFunction ufn) { _routes.push_back(Route{uri, method, fn, ufn}); }
+
+/* [wifimgr] The files of a multipart/form-data body to the upload handler, in pieces of HTTP_UPLOAD_BUFLEN: start, the
+ * pieces, end, as the core's parser hands them over; the other fields become arguments. */
+void WebServer::handleUploads(const THandlerFunction& ufn) {
+    int b = _contentType.indexOf("boundary=");
+    if (b < 0) return;
+    String bnd = _contentType.substring((unsigned int)b + 9);
+    if (bnd.startsWith("\"")) bnd = bnd.substring(1, bnd.length() - 1);
+    std::string delim = std::string("--") + bnd.c_str();
+    size_t at = _raw.find(delim);
+    while (at != std::string::npos) {
+        size_t headStart = at + delim.size();
+        if (_raw.compare(headStart, 2, "--") == 0) break;   // the closing delimiter
+        headStart += 2;                                       // CRLF
+        size_t headEnd = _raw.find("\r\n\r\n", headStart);
+        if (headEnd == std::string::npos) break;
+        std::string head = _raw.substr(headStart, headEnd - headStart);
+        size_t dataStart = headEnd + 4;
+        size_t next = _raw.find("\r\n" + delim, dataStart);
+        if (next == std::string::npos) break;
+        auto field = [&](const char* key) -> String {
+            size_t k = head.find(key);
+            if (k == std::string::npos) return String("");
+            k += strlen(key);
+            size_t e = head.find('"', k);
+            return String(head.substr(k, e == std::string::npos ? std::string::npos : e - k).c_str());
+        };
+        String name = field("name=\""), filename = field("filename=\"");
+        size_t ct = head.find("Content-Type:");
+        String type = ct == std::string::npos ? String("") : String(head.substr(ct + 13, head.find("\r\n", ct) == std::string::npos ? std::string::npos : head.find("\r\n", ct) - ct - 13).c_str());
+        type.trim();
+        if (head.find("filename=") != std::string::npos) {
+            _upload.status = UPLOAD_FILE_START;
+            _upload.name = name;
+            _upload.filename = filename;
+            _upload.type = type;
+            _upload.totalSize = 0;
+            _upload.currentSize = 0;
+            if (ufn) ufn();
+            for (size_t p = dataStart; p < next; p += HTTP_UPLOAD_BUFLEN) {
+                size_t n = next - p < HTTP_UPLOAD_BUFLEN ? next - p : HTTP_UPLOAD_BUFLEN;
+                memcpy(_upload.buf, _raw.data() + p, n);
+                _upload.currentSize = n;
+                _upload.totalSize += n;
+                _upload.status = UPLOAD_FILE_WRITE;
+                rw::charge(rw::cost(20.0 * (double)n));   // copying a piece out of the socket's buffer
+                if (ufn) ufn();
+            }
+
+            _upload.status = UPLOAD_FILE_END;
+            _upload.currentSize = 0;
+            if (ufn) ufn();
+        } else if (_argCount < WEBSERVER_MAX_ARGS) {
+            _argNames[_argCount] = name;
+            _argValues[_argCount] = String(_raw.substr(dataStart, next - dataStart).c_str());
+            _argCount++;
+        }
+
+        at = next + 2;
+    }
+}
 
 String WebServer::urlDecode(const String& text) {
     String out;
@@ -162,18 +225,21 @@ bool WebServer::readRequest() {
         }
     }
 
+    _raw.clear();
+    _contentType = contentType;
     if (bodyLength > 0) {
-        String body;
-        body.reserve((unsigned int)bodyLength);
-        while (body.length() < bodyLength) {
-            while (_client.available() && body.length() < bodyLength) body += (char)_client.read();
-            if (body.length() >= bodyLength) break;
+        // byte for byte (a file sent with a form holds zero bytes, which a String would end at)
+        _raw.reserve(bodyLength);
+        while (_raw.size() < bodyLength) {
+            while (_client.available() && _raw.size() < bodyLength) _raw.push_back((char)_client.read());
+            if (_raw.size() >= bodyLength) break;
             if (!_client.connected() || rw::now_ns() > deadline) break;
             delay(1);
         }
 
+        String body(_raw.c_str());
         if (contentType.startsWith("application/x-www-form-urlencoded")) parseArguments(body);
-        if (_argCount < WEBSERVER_MAX_ARGS) {
+        if (!contentType.startsWith("multipart/form-data") && _argCount < WEBSERVER_MAX_ARGS) {
             _argNames[_argCount] = "plain";   // the raw body, as the core gives it
             _argValues[_argCount] = body;
             _argCount++;
@@ -202,6 +268,7 @@ void WebServer::handleClient() {
     bool handled = false;
     for (auto& r : _routes) {
         if (r.uri != _uri || (r.method != HTTP_ANY && r.method != _method)) continue;
+        if (_contentType.startsWith("multipart/form-data")) handleUploads(r.ufn ? r.ufn : _fileUpload);   // [wifimgr]
         if (r.fn) r.fn();
         handled = true;
         break;

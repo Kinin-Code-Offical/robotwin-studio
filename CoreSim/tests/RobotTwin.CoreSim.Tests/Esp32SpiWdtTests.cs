@@ -228,6 +228,61 @@ void loop() {
         }
 
         [Esp32Fact]
+        public void WiFiManagerConnectsWithTheSavedNetworkInTheFastMode()
+        {
+            // [wifimgr] WiFiManager in the fast mode (esp_wifi.h, network events, Update.h, uploads): with a network saved, as
+            // NVS would hold it, autoConnect joins it without opening its portal. RW_WIFIMANAGER_LIBROOT names a folder
+            // holding WiFiManager (2.0.17 tested); the library is not in the repository.
+            string? root = Environment.GetEnvironmentVariable("RW_WIFIMANAGER_LIBROOT");
+            if (root == null || !Directory.Exists(Path.Combine(root, "WiFiManager"))) return;
+            var w = new WorldDocument();
+            var esp = w.AddComponent(Lib, Esp32Parts.DevKitCId, new WorldPose());
+            esp.Firmware = new FirmwareSource
+            {
+                FileName = "wm.ino",
+                Source = @"
+#include <WiFiManager.h>
+WiFiManager wm;
+volatile int disconnects = 0, gotIp = 0;
+void setup() {
+  Serial.begin(115200);
+  WiFi.onEvent([](WiFiEvent_t e, WiFiEventInfo_t info) { if (e == ARDUINO_EVENT_WIFI_STA_GOT_IP) gotIp++; });
+  WiFi.mode(WIFI_STA);
+  WiFi.begin(""Ev"", ""sifre123"", 0, nullptr, false);   // stored, not joined: what NVS holds after a reset
+  wifi_config_t conf;
+  esp_wifi_get_config(WIFI_IF_STA, &conf);
+  Serial.printf(""saved=%s\n"", (const char*)conf.sta.ssid);
+  wm.setDebugOutput(false);
+  wm.setConnectTimeout(10);
+  wm.setConfigPortalTimeout(5);
+  bool ok = wm.autoConnect(""RW-Kurulum"");
+  delay(50);
+  Serial.printf(""SONUC ok=%d ssid=%s gotip=%d\n"", ok, WiFi.SSID().c_str(), gotIp);
+}
+void loop() { delay(100); }
+"
+            };
+            string dir = Path.Combine(Path.GetTempPath(), "robotwin-esp32-wm-" + Guid.NewGuid().ToString("N").Substring(0, 8));
+            var options = new RunnerOptions
+            {
+                Esp32Builder = src =>
+                {
+                    var compiler = new Esp32SketchCompiler();
+                    compiler.LibraryRoots.Add(root);
+                    var build = compiler.Compile(src, dir);
+                    Assert.True(build.Success, string.Join("\n", build.Diagnostics) + "\n" + build.Log);
+                    return build.DllPath;
+                }
+            };
+            using var runner = new WorldRunner(w, options);
+            runner.Step(4.0);
+            string serial = string.Concat(runner.ReadSerial(null, false).Values);
+            _out.WriteLine(serial);
+            Assert.Contains("saved=Ev", serial);
+            Assert.Contains("SONUC ok=1 ssid=Ev gotip=1", serial);
+        }
+
+        [Esp32Fact]
         public void NeoPixelLibraryAndRgbLedWriteLightTheWiredStrips()
         {
             // [neopixel] The fast mode: Adafruit_NeoPixel on an 8-LED strip at IO5, rgbLedWrite on a single LED at IO18.

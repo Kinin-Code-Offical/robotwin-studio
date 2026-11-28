@@ -1441,6 +1441,28 @@ uint32_t EspClass::getMaxAllocHeap() {
     return f < 110592u ? f : 110592u;
 }
 
+/* [wifimgr] the IDF heap's capability API over the same numbers (esp_heap_caps.h): the simulated heap is all internal */
+extern "C" size_t heap_caps_get_free_size(uint32_t caps) { return (caps & MALLOC_CAP_SPIRAM) ? 0 : ESP.getFreeHeap(); }
+extern "C" size_t heap_caps_get_total_size(uint32_t caps) { return (caps & MALLOC_CAP_SPIRAM) ? 0 : ESP.getHeapSize(); }
+extern "C" size_t heap_caps_get_minimum_free_size(uint32_t caps) { return (caps & MALLOC_CAP_SPIRAM) ? 0 : ESP.getMinFreeHeap(); }
+extern "C" size_t heap_caps_get_largest_free_block(uint32_t caps) { return (caps & MALLOC_CAP_SPIRAM) ? 0 : ESP.getMaxAllocHeap(); }
+extern "C" void heap_caps_get_info(multi_heap_info_t* info, uint32_t caps) {
+    if (!info) return;
+    memset(info, 0, sizeof *info);
+    if (caps & MALLOC_CAP_SPIRAM) return;
+    info->total_free_bytes = ESP.getFreeHeap();
+    info->total_allocated_bytes = ESP.getHeapSize() - info->total_free_bytes;
+    info->largest_free_block = ESP.getMaxAllocHeap();
+    info->minimum_free_bytes = ESP.getMinFreeHeap();
+    info->allocated_blocks = heap_in_use() > 0 ? 1 : 0;
+    info->free_blocks = 1;
+    info->total_blocks = info->allocated_blocks + info->free_blocks;
+}
+extern "C" void* heap_caps_malloc(size_t size, uint32_t) { return malloc(size); }
+extern "C" void* heap_caps_calloc(size_t n, size_t size, uint32_t) { return calloc(n, size); }
+extern "C" void* heap_caps_realloc(void* ptr, size_t size, uint32_t) { return realloc(ptr, size); }
+extern "C" void heap_caps_free(void* ptr) { free(ptr); }
+
 uint32_t EspClass::getCycleCount() { return (uint32_t)(uptime_ns() * g_cpu_mhz / 1000ull); }
 
 uint64_t EspClass::getEfuseMac() {

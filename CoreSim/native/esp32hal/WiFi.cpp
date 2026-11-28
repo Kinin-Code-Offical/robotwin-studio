@@ -1,5 +1,10 @@
 /* WiFi (radio medium or stand-alone stub, see WiFi.h) + IPAddress. */
 #include "WiFi.h"
+#include "esp_wifi.h"
+#include "Update.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include <vector>
 #include "rw_internal.h"
 
 void rw_hal_set_wifi(bool on);
@@ -366,6 +371,7 @@ int16_t WiFiClass::scanNetworks(bool, bool, bool, uint32_t, uint8_t, const char*
     }
 
     rw::sleep_until(rw::now_ns() + 2000000000ull);  // a real active scan of 13 channels takes ~2 s
+    _scanDone = true;   // [wifimgr] ARDUINO_EVENT_WIFI_SCAN_DONE
     if (!med()) {
         _scanCount = 3;
         return _scanCount;
@@ -556,6 +562,14 @@ uint8_t WiFiClient::connected() {
     return (s.connected || s.available > 0) ? 1 : 0;
 }
 
+wifi_mode_t WiFiGenericClass::getMode() { return WiFi.getMode(); }
+
+IPAddress WiFiClient::localIP() {
+    IPAddress peer = remoteIP(), ap = WiFi.softAPIP();
+    if ((WiFi.getMode() & WIFI_MODE_AP) && peer[0] == ap[0] && peer[1] == ap[1] && peer[2] == ap[2]) return ap;
+    return WiFi.localIP();
+}
+
 IPAddress WiFiClient::remoteIP() {
     TcpStateOut s;
     memset(&s, 0, sizeof s);
@@ -690,3 +704,323 @@ int WiFiUDP::read(unsigned char* buf, size_t len) {
     while (n < len && _rxPos < _rxLen) buf[n++] = _rx[_rxPos++];
     return (int)n;
 }
+
+/* ------------------------------------------------------------------ [wifimgr] network events
+ * The core runs them from a task of its own ("arduino_events"): here that task looks at the state every 10 ms of
+ * simulated time once a handler is registered, and calls every handler of what changed, in the order they were added. */
+namespace {
+struct EventHandler {
+    wifi_event_id_t id;
+    arduino_event_id_t event;
+    WiFiEventCb cb;
+    WiFiEventFuncCb fcb;
+    WiFiEventSysCb scb;
+};
+std::vector<EventHandler> g_handlers;
+wifi_event_id_t g_next_handler = 1;
+bool g_event_task = false;
+
+void events_task(void*) {
+    for (;;) {
+        WiFi.rwEventTick();
+        vTaskDelay(pdMS_TO_TICKS(10));
+    }
+}
+
+void fire(arduino_event_id_t event, const arduino_event_info_t& info) {
+    arduino_event_t sys;
+    sys.event_id = event;
+    sys.event_info = info;
+    std::vector<EventHandler> now = g_handlers;   // a handler may add or remove handlers
+    for (auto& h : now) {
+        if (h.event != ARDUINO_EVENT_MAX && h.event != event) continue;
+        rw::charge(rw::cost(2000.0));
+        if (h.cb) h.cb(event);
+        else if (h.fcb) h.fcb(event, info);
+        else if (h.scb) h.scb(&sys);
+    }
+}
+
+wifi_err_reason_t reason_of(int status) {
+    switch (status) {
+    case WL_NO_SSID_AVAIL: return WIFI_REASON_NO_AP_FOUND;
+    case WL_CONNECT_FAILED: return WIFI_REASON_AUTH_FAIL;
+    case WL_CONNECTION_LOST: return WIFI_REASON_BEACON_TIMEOUT;
+    default: return WIFI_REASON_ASSOC_LEAVE;
+    }
+}
+
+wifi_event_id_t add_handler(arduino_event_id_t event, WiFiEventCb cb, WiFiEventFuncCb fcb, WiFiEventSysCb scb) {
+    EventHandler h;
+    h.id = g_next_handler++;
+    h.event = event;
+    h.cb = cb;
+    h.fcb = fcb;
+    h.scb = scb;
+    g_handlers.push_back(h);
+    if (!g_event_task) {
+        g_event_task = true;
+        xTaskCreatePinnedToCore(events_task, "arduino_events", 4096, nullptr, 19, nullptr, ARDUINO_EVENT_RUNNING_CORE);
+    }
+
+    return h.id;
+}
+}  // namespace
+
+wifi_event_id_t WiFiClass::onEvent(WiFiEventCb cbEvent, arduino_event_id_t event) { return cbEvent ? add_handler(event, cbEvent, nullptr, nullptr) : 0; }
+wifi_event_id_t WiFiClass::onEvent(WiFiEventFuncCb cbEvent, arduino_event_id_t event) { return cbEvent ? add_handler(event, nullptr, cbEvent, nullptr) : 0; }
+wifi_event_id_t WiFiClass::onEvent(WiFiEventSysCb cbEvent, arduino_event_id_t event) { return cbEvent ? add_handler(event, nullptr, nullptr, cbEvent) : 0; }
+
+void WiFiClass::removeEvent(WiFiEventCb cbEvent, arduino_event_id_t event) {
+    for (size_t i = 0; i < g_handlers.size(); i++)
+        if (g_handlers[i].cb == cbEvent && g_handlers[i].event == event) g_handlers.erase(g_handlers.begin() + (long)i--);
+}
+
+void WiFiClass::removeEvent(WiFiEventSysCb cbEvent, arduino_event_id_t event) {
+    for (size_t i = 0; i < g_handlers.size(); i++)
+        if (g_handlers[i].scb == cbEvent && g_handlers[i].event == event) g_handlers.erase(g_handlers.begin() + (long)i--);
+}
+
+void WiFiClass::removeEvent(wifi_event_id_t id) {
+    for (size_t i = 0; i < g_handlers.size(); i++)
+        if (g_handlers[i].id == id) g_handlers.erase(g_handlers.begin() + (long)i--);
+}
+
+bool WiFiClass::softAPsetHostname(const char* hostname) {
+    if (!hostname || strlen(hostname) > 32) return false;
+    strncpy_s(_apHostname, sizeof _apHostname, hostname, _TRUNCATE);
+    return true;
+}
+
+/* What changed since the event task last looked: the station starting or stopping, connecting (then its address),
+ * failing to or losing the network (with the reason), a scan ending, the soft AP starting or stopping. */
+void WiFiClass::rwEventTick() {
+    arduino_event_info_t info;
+    memset(&info, 0, sizeof info);
+    bool sta = (_mode & WIFI_MODE_STA) != 0;
+    if (!_evStarted) {
+        // the state when the first handler came is where the events start from
+        _evStarted = true;
+        _evMode = _mode;
+        _evStatus = sta ? (int)status() : WL_STOPPED;
+        _evAp = _apSsid[0] != 0;
+        _scanDone = false;
+        return;
+    }
+
+    if (sta != ((_evMode & WIFI_MODE_STA) != 0)) fire(sta ? ARDUINO_EVENT_WIFI_STA_START : ARDUINO_EVENT_WIFI_STA_STOP, info);
+    _evMode = _mode;
+    int now = sta ? (int)status() : WL_STOPPED;
+    if (now != _evStatus) {
+        if (now == WL_CONNECTED) {
+            auto& c = info.wifi_sta_connected;
+            size_t n = strlen(_ssid);
+            memcpy(c.ssid, _ssid, n < 32 ? n : 32);
+            c.ssid_len = (uint8_t)(n < 32 ? n : 32);
+            BSSID(c.bssid);
+            c.channel = (uint8_t)channel();
+            c.authmode = _psk[0] ? WIFI_AUTH_WPA2_PSK : WIFI_AUTH_OPEN;
+            fire(ARDUINO_EVENT_WIFI_STA_CONNECTED, info);
+            memset(&info, 0, sizeof info);
+            info.got_ip.ip_info.ip.addr = (uint32_t)localIP();
+            info.got_ip.ip_info.netmask.addr = (uint32_t)subnetMask();
+            info.got_ip.ip_info.gw.addr = (uint32_t)gatewayIP();
+            info.got_ip.ip_changed = true;
+            fire(ARDUINO_EVENT_WIFI_STA_GOT_IP, info);
+        } else if (_evStatus == WL_CONNECTED || now == WL_NO_SSID_AVAIL || now == WL_CONNECT_FAILED || now == WL_CONNECTION_LOST) {
+            auto& d = info.wifi_sta_disconnected;
+            size_t n = strlen(_ssid);
+            memcpy(d.ssid, _ssid, n < 32 ? n : 32);
+            d.ssid_len = (uint8_t)(n < 32 ? n : 32);
+            d.reason = (uint8_t)reason_of(now);
+            if (_evStatus == WL_CONNECTED) {
+                memset(&info, 0, sizeof info);
+                fire(ARDUINO_EVENT_WIFI_STA_LOST_IP, info);
+                memcpy(info.wifi_sta_disconnected.ssid, _ssid, n < 32 ? n : 32);
+                info.wifi_sta_disconnected.ssid_len = (uint8_t)(n < 32 ? n : 32);
+                info.wifi_sta_disconnected.reason = (uint8_t)reason_of(now);
+            }
+
+            fire(ARDUINO_EVENT_WIFI_STA_DISCONNECTED, info);
+        }
+
+        _evStatus = now;
+    }
+
+    bool ap = _apSsid[0] != 0;
+    if (ap != _evAp) {
+        memset(&info, 0, sizeof info);
+        fire(ap ? ARDUINO_EVENT_WIFI_AP_START : ARDUINO_EVENT_WIFI_AP_STOP, info);
+        _evAp = ap;
+    }
+
+    if (_scanDone) {
+        _scanDone = false;
+        memset(&info, 0, sizeof info);
+        info.wifi_scan_done.status = _scanCount >= 0 ? 0 : 1;
+        info.wifi_scan_done.number = (uint8_t)(_scanCount > 0 ? _scanCount : 0);
+        fire(ARDUINO_EVENT_WIFI_SCAN_DONE, info);
+    }
+}
+
+/* ------------------------------------------------------------------ [wifimgr] esp_wifi.h over WiFi */
+namespace {
+wifi_country_t g_country = {{'0', '1', 0}, 1, 13, 20, WIFI_COUNTRY_POLICY_AUTO};   // "01": the world-safe default
+wifi_bandwidth_t g_bandwidth[2] = {WIFI_BW_HT40, WIFI_BW_HT40};
+wifi_ps_type_t g_ps = WIFI_PS_MIN_MODEM;
+int8_t g_max_tx = 80;   // quarter dBm: 20 dBm
+bool g_wifi_init = false;
+
+void copy_text(uint8_t* to, size_t size, const String& text) {
+    memset(to, 0, size);
+    size_t n = text.length() < size ? text.length() : size;
+    memcpy(to, text.c_str(), n);
+}
+}  // namespace
+
+esp_err_t esp_wifi_init(const wifi_init_config_t*) {
+    g_wifi_init = true;
+    return ESP_OK;
+}
+esp_err_t esp_wifi_deinit(void) {
+    g_wifi_init = false;
+    return ESP_OK;
+}
+esp_err_t esp_wifi_start(void) {
+    if (WiFi.getMode() == WIFI_MODE_NULL) WiFi.mode(WIFI_MODE_STA);
+    return ESP_OK;
+}
+esp_err_t esp_wifi_stop(void) {
+    WiFi.mode(WIFI_MODE_NULL);
+    return ESP_OK;
+}
+esp_err_t esp_wifi_connect(void) { return WiFi.begin() == WL_CONNECT_FAILED ? ESP_ERR_WIFI_SSID : ESP_OK; }
+esp_err_t esp_wifi_disconnect(void) {
+    WiFi.disconnect();
+    return ESP_OK;
+}
+esp_err_t esp_wifi_set_mode(wifi_mode_t mode) { return WiFi.mode(mode) ? ESP_OK : ESP_FAIL; }
+esp_err_t esp_wifi_get_mode(wifi_mode_t* mode) {
+    if (!mode) return ESP_ERR_INVALID_ARG;
+    *mode = WiFi.getMode();
+    return ESP_OK;
+}
+esp_err_t esp_wifi_get_config(wifi_interface_t interface, wifi_config_t* conf) {
+    if (!conf) return ESP_ERR_INVALID_ARG;
+    memset(conf, 0, sizeof *conf);
+    if (interface == WIFI_IF_STA) {
+        copy_text(conf->sta.ssid, sizeof conf->sta.ssid, String(WiFi.rwStoredSsid()));
+        copy_text(conf->sta.password, sizeof conf->sta.password, String(WiFi.rwStoredPsk()));
+        conf->sta.channel = (uint8_t)WiFi.channel();
+        return ESP_OK;
+    }
+
+    if (interface == WIFI_IF_AP) {
+        String ssid = WiFi.softAPSSID();
+        copy_text(conf->ap.ssid, sizeof conf->ap.ssid, ssid);
+        conf->ap.ssid_len = (uint8_t)ssid.length();
+        conf->ap.channel = 1;
+        conf->ap.authmode = WIFI_AUTH_OPEN;
+        conf->ap.max_connection = 4;
+        conf->ap.beacon_interval = 100;
+        return ESP_OK;
+    }
+
+    return ESP_ERR_WIFI_IF;
+}
+esp_err_t esp_wifi_set_config(wifi_interface_t interface, wifi_config_t* conf) {
+    if (!conf) return ESP_ERR_INVALID_ARG;
+    if (interface == WIFI_IF_STA) {
+        char ssid[33] = {0}, pass[65] = {0};
+        memcpy(ssid, conf->sta.ssid, 32);
+        memcpy(pass, conf->sta.password, 64);
+        return WiFi.begin(ssid, pass, 0, nullptr, false) == WL_CONNECT_FAILED ? ESP_ERR_WIFI_SSID : ESP_OK;
+    }
+
+    if (interface == WIFI_IF_AP) {
+        char ssid[33] = {0}, pass[65] = {0};
+        memcpy(ssid, conf->ap.ssid, 32);
+        memcpy(pass, conf->ap.password, 64);
+        return WiFi.softAP(ssid, pass[0] ? pass : nullptr, conf->ap.channel ? conf->ap.channel : 1) ? ESP_OK : ESP_FAIL;
+    }
+
+    return ESP_ERR_WIFI_IF;
+}
+esp_err_t esp_wifi_set_storage(wifi_storage_t) { return ESP_OK; }
+esp_err_t esp_wifi_sta_get_ap_info(wifi_ap_record_t* ap_info) {
+    if (!ap_info) return ESP_ERR_INVALID_ARG;
+    memset(ap_info, 0, sizeof *ap_info);
+    if (!WiFi.isConnected()) return ESP_ERR_WIFI_NOT_CONNECT;
+    WiFi.BSSID(ap_info->bssid);
+    String ssid = WiFi.SSID();
+    memcpy(ap_info->ssid, ssid.c_str(), ssid.length() < 32 ? ssid.length() : 32);
+    ap_info->primary = (uint8_t)WiFi.channel();
+    ap_info->rssi = WiFi.RSSI();
+    ap_info->authmode = WiFi.psk().length() ? WIFI_AUTH_WPA2_PSK : WIFI_AUTH_OPEN;
+    ap_info->country = g_country;
+    return ESP_OK;
+}
+esp_err_t esp_wifi_set_country(const wifi_country_t* country) {
+    if (!country || country->schan < 1 || country->nchan < 1 || country->schan + country->nchan - 1 > 14) return ESP_ERR_INVALID_ARG;
+    g_country = *country;
+    return ESP_OK;
+}
+esp_err_t esp_wifi_get_country(wifi_country_t* country) {
+    if (!country) return ESP_ERR_INVALID_ARG;
+    *country = g_country;
+    return ESP_OK;
+}
+esp_err_t esp_wifi_set_country_code(const char* country, bool) {
+    if (!country || strlen(country) < 2) return ESP_ERR_INVALID_ARG;
+    g_country.cc[0] = country[0];
+    g_country.cc[1] = country[1];
+    g_country.cc[2] = 0;
+    // the channels each regulator allows on 2.4 GHz
+    g_country.schan = 1;
+    g_country.nchan = (country[0] == 'U' && country[1] == 'S') || (country[0] == 'C' && country[1] == 'A') ? 11 : (country[0] == 'J' && country[1] == 'P') ? 14 : 13;
+    return ESP_OK;
+}
+esp_err_t esp_wifi_get_country_code(char* country) {
+    if (!country) return ESP_ERR_INVALID_ARG;
+    memcpy(country, g_country.cc, 3);
+    return ESP_OK;
+}
+esp_err_t esp_wifi_set_bandwidth(wifi_interface_t interface, wifi_bandwidth_t bw) {
+    if (interface != WIFI_IF_STA && interface != WIFI_IF_AP) return ESP_ERR_WIFI_IF;
+    g_bandwidth[interface] = bw;
+    return ESP_OK;
+}
+esp_err_t esp_wifi_get_bandwidth(wifi_interface_t interface, wifi_bandwidth_t* bw) {
+    if (!bw) return ESP_ERR_INVALID_ARG;
+    if (interface != WIFI_IF_STA && interface != WIFI_IF_AP) return ESP_ERR_WIFI_IF;
+    *bw = g_bandwidth[interface];
+    return ESP_OK;
+}
+esp_err_t esp_wifi_set_ps(wifi_ps_type_t type) {
+    g_ps = type;
+    return ESP_OK;
+}
+esp_err_t esp_wifi_get_ps(wifi_ps_type_t* type) {
+    if (!type) return ESP_ERR_INVALID_ARG;
+    *type = g_ps;
+    return ESP_OK;
+}
+esp_err_t esp_wifi_get_mac(wifi_interface_t interface, uint8_t mac[6]) {
+    if (!mac) return ESP_ERR_INVALID_ARG;
+    WiFi.macAddress(mac);
+    if (interface == WIFI_IF_AP) mac[5] = (uint8_t)(mac[5] + 1);   // the soft AP's MAC is the station's + 1
+    return ESP_OK;
+}
+esp_err_t esp_wifi_set_max_tx_power(int8_t power) {
+    if (power < 8 || power > 84) return ESP_ERR_INVALID_ARG;
+    g_max_tx = power;
+    return ESP_OK;
+}
+esp_err_t esp_wifi_get_max_tx_power(int8_t* power) {
+    if (!power) return ESP_ERR_INVALID_ARG;
+    *power = g_max_tx;
+    return ESP_OK;
+}
+
+/* [wifimgr] the core's updater (Update.h) */
+UpdateClass Update;

@@ -330,7 +330,7 @@ Popüler Arduino kütüphanelerinin her biri kendi küçük çizimiyle iki modda
 | RTClib | 2.1.4 | ✓ | ✓ | `begin=0 unix=1709209800 dow=4` | saat modülü takılı değil; tarih hesabı çalışır |
 | HX711 | 0.7.5 | ✓ | ✓ | `ready=1 raw=0` | çevirici takılı değil, veri ucu aşağı çekili |
 | U8g2 | 2.36.19 | ✓ | ✓ | `w=128` | ekran takılı değil: çizim çalışır |
-| WiFiManager | 2.0.17 | — | ✓ | `ok=1` | hızlı modda derlenmez: `esp_wifi.h`, `Update.h`, NVS, mDNS ve Wi-Fi olay API'si orada yok (WebServer ve DNSServer var) |
+| WiFiManager | 2.0.17 | ✓ | ✓ | `ok=1` | hızlı modda da: `esp_wifi.h` (kayıtlı ağ, ülke, bant genişliği), Wi-Fi olayları kendi görevlerinden (`WiFi.onEvent`), formla gönderilen dosya (güncelleme sayfası) ve `Update`; kayıtlı ağla `autoConnect` portal açmadan bağlanır. Güncelleme görüntüsü denetlenir (boyut, 0xE9 imzası) ama yazılmaz: yeniden başlatınca simülasyondaki çizim çalışır. Kayıtlı ağ yeniden başlatmada (NVS gibi) korunmaz |
 
 - **Değişken boyutlu diziler:** `unsigned int uS[it];` gibi bildirimleri (NewPing, MFRC522, IRremote ve çizimin kendi kodu) ESP32'nin GCC'si alır, hızlı modun MSVC'si almaz. Hızlı mod derleyicinin gösterdiği bildirimi kapsamı bitince kendini bırakan bir diziyle yeniden yazar ve yeniden derler; kütüphane kendi klasöründen değil derleme klasöründeki kopyasından derlenir, kendisine dokunulmaz. Dizinin `sizeof`'unu alan dosya olduğu gibi kalır.
 - **Ağ:** soketi Wi-Fi başlamadan açan çizim (`WiFi.begin` ya da `WiFi.mode` yokken `WiFiClient.connect`, `WiFiUDP.begin` …) gerçek yongada `assert failed: xQueueSemaphoreTake queue.c:1709` ile yeniden başlar (lwIP'nin çekirdek kilidi henüz yoktur); iki mod da öyle yapar. Önce Wi-Fi'yi başlatın.
