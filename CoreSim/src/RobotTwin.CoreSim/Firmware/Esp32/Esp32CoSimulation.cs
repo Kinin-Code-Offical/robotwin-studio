@@ -1199,14 +1199,16 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
 
         private readonly Dictionary<string, byte[]> _flash = new Dictionary<string, byte[]>(StringComparer.Ordinal);
 
+        private readonly byte[] _flashKey = new byte[48];
+
         private int OnFlashRequest(int op, IntPtr input, int inputLength, IntPtr output, int outputCapacity)
         {
             try
             {
-                int n = Math.Max(0, Math.Min(inputLength, _radioIn.Length));
-                if (n > 0 && input != IntPtr.Zero) Marshal.Copy(input, _radioIn, 0, n);
-                if (n < 48) return -1;
-                string key = RadioPayload.Str(_radioIn, 0, 48);
+                // [fs] a value is as long as the sketch makes it (a file of LittleFS), not limited to the radio's buffer
+                if (inputLength < 48 || input == IntPtr.Zero) return -1;
+                Marshal.Copy(input, _flashKey, 0, 48);
+                string key = RadioPayload.Str(_flashKey, 0, 48);
                 switch (op)
                 {
                     case Esp32RadioOp.FlashRead:
@@ -1218,8 +1220,8 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                     }
                     case Esp32RadioOp.FlashWrite:
                     {
-                        var data = new byte[n - 48];
-                        Array.Copy(_radioIn, 48, data, 0, data.Length);
+                        var data = new byte[inputLength - 48];
+                        if (data.Length > 0) Marshal.Copy(IntPtr.Add(input, 48), data, 0, data.Length);
                         _flash[key] = data;
                         return 0;
                     }

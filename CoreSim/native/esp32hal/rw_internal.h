@@ -4,6 +4,7 @@
 #define RW_INTERNAL_H
 #include <stdint.h>
 #include <stddef.h>
+#include <time.h>
 #include "rw_host_api.h"
 
 namespace rw {
@@ -127,6 +128,8 @@ void hal_pcnt_settle(uint64_t now_ns);
 void hal_pcnt_pwm(int gpio, double frequency, double duty, uint64_t now_ns);   /* [pcnt-pwm] a pin's own PWM (LEDC, MCPWM) changed */                       /* [pcnt-filter] edges that outlasted the glitch filter count */                   /* an input pin changed level (host thread, from hal_pin_changed) */
 int hal_pin_level(int gpio);                               /* an input pin's level as last seen, or -1 (rw_hal.cpp) */
 bool hal_pin_drives(int gpio);                             /* the sketch drives the pin (output, LEDC, DAC, tone) */                                      /* chip reset: every RMT channel released (rw_rmt.cpp) */
+
+time_t wall_clock();   /* [fs] the chip's clock, s since 1970 (rw_time_sync.cpp) */
 
 /* ---- [nvs] the chip's flash for what outlives a restart, by key (rw_flash.cpp) ---- */
 int flash_read(const char* key, void* out, int cap);       /* the stored length (more than cap: cut), or -1 none */

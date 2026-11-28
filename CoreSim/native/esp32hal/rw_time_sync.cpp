@@ -84,6 +84,15 @@ void configTzTime(const char* tz, const char* server1, const char* server2, cons
     servers(server1 ? server1 : "pool.ntp.org", server2, server3);
 }
 
+/* [fs] The chip's clock in seconds since 1970: the synced time, or (never synced) the time since boot, as a chip
+ * whose clock was never set counts from the epoch. */
+namespace rw {
+time_t wall_clock() {
+    if (g_synced) return (time_t)(g_epoch + (rw::uptime_ns() - g_at_ns) / 1e9 + g_offset);
+    return (time_t)(rw::uptime_ns() / 1000000000ull);
+}
+}  // namespace rw
+
 bool getLocalTime(struct tm* info, uint32_t ms) {
     if (!info) return false;
     if (!g_synced && g_started) query(ms);

@@ -343,6 +343,73 @@ void loop() { delay(100); }
         }
 
         [Esp32Fact]
+        public void LittleFsKeepsItsFilesAndFoldersAcrossARestart()
+        {
+            // [fs] LittleFS in the fast mode, on the board's flash: a fresh partition does not mount until it is formatted,
+            // a file needs its folder, append adds, the directory lists, a counter file outlives ESP.restart(), and SPIFFS
+            // does not mount the partition LittleFS formatted.
+            var w = new WorldDocument();
+            var esp = w.AddComponent(Lib, Esp32Parts.DevKitCId, new WorldPose());
+            esp.Firmware = new FirmwareSource
+            {
+                FileName = "fs.ino",
+                Source = @"
+#include <LittleFS.h>
+#include <SPIFFS.h>
+void setup() {
+  Serial.begin(115200);
+  bool plain = LittleFS.begin(false);
+  bool mounted = plain || LittleFS.begin(true);
+  File f0 = LittleFS.open(""/cfg/a.txt"", ""w"");
+  bool noDir = !f0;
+  f0.close();
+  LittleFS.mkdir(""/cfg"");
+  File f = LittleFS.open(""/cfg/a.txt"", ""w"");
+  f.print(""merhaba"");
+  f.close();
+  File g = LittleFS.open(""/cfg/a.txt"", ""a"");
+  g.print("" dunya"");
+  g.close();
+  File r = LittleFS.open(""/cfg/a.txt"");
+  String text = r.readString();
+  unsigned size = r.size();
+  r.close();
+  int boots = 0;
+  if (LittleFS.exists(""/boots"")) { File b = LittleFS.open(""/boots""); boots = b.readString().toInt(); b.close(); }
+  boots++;
+  File b = LittleFS.open(""/boots"", ""w"");
+  b.print(boots);
+  b.close();
+  File root = LittleFS.open(""/"");
+  int entries = 0;
+  for (File e = root.openNextFile(); e; e = root.openNextFile()) entries++;
+  bool missing = !LittleFS.open(""/yok.txt"");
+  bool spiffs = SPIFFS.begin(false);
+  Serial.printf(""plain=%d mounted=%d nodir=%d text=%s size=%u boots=%d entries=%d missing=%d spiffs=%d\n"", plain, mounted, noDir, text.c_str(), size, boots, entries, missing, spiffs);
+  if (boots < 2) { delay(50); ESP.restart(); }
+}
+void loop() { delay(100); }
+"
+            };
+            string dir = Path.Combine(Path.GetTempPath(), "robotwin-esp32-fs-" + Guid.NewGuid().ToString("N").Substring(0, 8));
+            var options = new RunnerOptions
+            {
+                Esp32Builder = src =>
+                {
+                    var build = new Esp32SketchCompiler().Compile(src, dir);
+                    Assert.True(build.Success, string.Join("\n", build.Diagnostics) + "\n" + build.Log);
+                    return build.DllPath;
+                }
+            };
+            using var runner = new WorldRunner(w, options);
+            runner.Step(5.0);   // readString() waits its stream timeout (1 s) at the end of a file, as the core's does
+            string serial = string.Concat(runner.ReadSerial(null, false).Values);
+            _out.WriteLine(serial);
+            Assert.Contains("plain=0 mounted=1 nodir=1 text=merhaba dunya size=13 boots=1 entries=2 missing=1 spiffs=0", serial);
+            Assert.Contains("plain=1 mounted=1 nodir=0 text=merhaba dunya size=13 boots=2 entries=2 missing=1 spiffs=0", serial);
+        }
+
+        [Esp32Fact]
         public void NeoPixelLibraryAndRgbLedWriteLightTheWiredStrips()
         {
             // [neopixel] The fast mode: Adafruit_NeoPixel on an 8-LED strip at IO5, rgbLedWrite on a single LED at IO18.

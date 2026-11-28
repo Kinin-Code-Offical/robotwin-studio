@@ -56,10 +56,16 @@ void loop() { delay(100); }
 #include <WiFi.h>
 #include <WebServer.h>
 #include <DNSServer.h>
+#include <LittleFS.h>
 WebServer server(80);
 DNSServer dns;
 void setup() {
   Serial.begin(115200);
+  LittleFS.begin(true);
+  File page = LittleFS.open(""/www/index.html"", ""w"", true);
+  page.print(""<b>dosya</b>"");
+  page.close();
+  server.serveStatic(""/site"", LittleFS, ""/www/"");
   WiFi.softAP(""RW-AP"", ""12345678"");
   dns.start(53, ""*"", WiFi.softAPIP());
   server.on(""/"", []() { server.send(200, ""text/plain"", ""merhaba""); });
@@ -117,6 +123,7 @@ void setup() {
   Serial.println(""R4 "" + get(""GET /gizli HTTP/1.1\r\nHost: x\r\nAuthorization: Basic YWRtaW46MTIzNA==\r\n\r\n""));
   Serial.println(""R5 "" + get(""GET /gizli HTTP/1.1\r\nHost: x\r\n\r\n""));
   Serial.println(""R6 "" + get(""GET /parca HTTP/1.1\r\nHost: x\r\n\r\n""));
+  Serial.println(""R7 "" + get(""GET /site/ HTTP/1.1\r\nHost: x\r\n\r\n""));
   WiFiUDP u;
   u.begin(5353);
   uint8_t qd[] = {0x12, 0x34, 0x01, 0x00, 0, 1, 0, 0, 0, 0, 0, 0, 5, 'r', 'o', 'b', 'o', 't', 5, 'l', 'o', 'c', 'a', 'l', 0, 0, 1, 0, 1};
@@ -606,6 +613,7 @@ void loop() {
             Assert.Contains("R4 HTTP/1.1 200 OK | icerde", text);
             Assert.Contains("R5 HTTP/1.1 401 Unauthorized |", text);
             Assert.Contains("R6 HTTP/1.1 200 OK | 4~bir ~3~iki~0~~", text);   // chunked
+            Assert.Contains("R7 HTTP/1.1 200 OK | <b>dosya</b>", text);   // [fs] serveStatic from LittleFS
             Assert.Contains("DNS n=45 id=1234 rcode=0 ip=192.168.4.1", text);
         }
 

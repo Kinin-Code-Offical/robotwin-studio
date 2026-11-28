@@ -4,8 +4,8 @@
  * (WiFiServer / WiFiClient: another board, or the world's network), the request's method, URI, query and form arguments
  * and headers, and a response with its status, headers and content: sized, or chunked with CONTENT_LENGTH_UNKNOWN and
  * sendContent(). Basic authentication; CORS. A file sent with a form (multipart/form-data) reaches the route's upload
- * handler in pieces (upload()), as the core hands it over; streamFile is not there: the fast mode has no file system
- * behind a server. See WebServer.cpp.
+ * handler in pieces (upload()), as the core hands it over. Files of LittleFS or SPIFFS go out with streamFile() and
+ * serveStatic() ([fs]). See WebServer.cpp.
  */
 #pragma once
 #include <functional>
@@ -13,6 +13,7 @@
 #include <vector>
 #include "Arduino.h"
 #include "WiFi.h"
+#include "FS.h"
 
 typedef enum {
     HTTP_DELETE = 0,
@@ -103,6 +104,11 @@ public:
     void sendContent(const char* content, size_t size);
     void sendContent_P(PGM_P content) { sendContent(String(content)); }
     void sendContent_P(PGM_P content, size_t size) { sendContent(content, size); }
+    /* [fs] a file as the response: its size as the length, the bytes in pieces; the bytes sent */
+    size_t streamFile(fs::File& file, const String& contentType, const int code = 200);
+    /* [fs] requests under uri answered from the file system: uri + rest -> path + rest (a folder: its index.htm(l)) */
+    void serveStatic(const char* uri, fs::FS& fs, const char* path, const char* cache_header = NULL);
+    static String contentTypeOf(const String& path);
     void enableCORS(bool value = true) { _cors = value; }
     void enableCrossOrigin(bool value = true) { enableCORS(value); }
     void enableDelay(bool value) { (void)value; }
@@ -118,6 +124,14 @@ private:
         THandlerFunction ufn;
     };
     void handleUploads(const THandlerFunction& ufn);
+    bool serveFromStatic();
+    struct StaticRoute {
+        String uri;
+        fs::FS* fs;
+        String path;
+        String cache;
+    };
+    std::vector<StaticRoute> _statics;
 
     bool readRequest();
     void parseArguments(const String& data);

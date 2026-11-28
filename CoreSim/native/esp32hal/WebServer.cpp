@@ -274,6 +274,7 @@ void WebServer::handleClient() {
         break;
     }
 
+    if (!handled && _method == HTTP_GET) handled = serveFromStatic();   // [fs]
     if (!handled) {
         if (_notFound) _notFound();
         else send(404, "text/plain", String("Not found: ") + _uri);
@@ -313,6 +314,68 @@ void WebServer::sendContent(const char* content, size_t size) {
 
     _client.write(reinterpret_cast<const uint8_t*>(content), size);
     if (_chunked) _client.write(reinterpret_cast<const uint8_t*>("\r\n"), 2);
+}
+
+/* [fs] -------------------------------------------------------------- files as responses */
+String WebServer::contentTypeOf(const String& path) {
+    static const char* const types[][2] = {
+        {".html", "text/html"}, {".htm", "text/html"}, {".css", "text/css"}, {".js", "application/javascript"},
+        {".json", "application/json"}, {".png", "image/png"}, {".gif", "image/gif"}, {".jpg", "image/jpeg"},
+        {".jpeg", "image/jpeg"}, {".ico", "image/x-icon"}, {".svg", "image/svg+xml"}, {".xml", "text/xml"},
+        {".pdf", "application/x-pdf"}, {".zip", "application/x-zip"}, {".gz", "application/x-gzip"}, {".txt", "text/plain"}};
+    for (auto& t : types)
+        if (path.endsWith(t[0])) return String(t[1]);
+    return String("application/octet-stream");
+}
+
+size_t WebServer::streamFile(fs::File& file, const String& contentType, const int code) {
+    if (!file || file.isDirectory()) return 0;
+    setContentLength(file.size());
+    send(code, contentType.c_str(), String(""));
+    if (_method == HTTP_HEAD) return 0;
+    uint8_t buf[1436];
+    size_t sent = 0;
+    while (file.available() > 0) {
+        size_t n = file.read(buf, sizeof buf);
+        if (n == 0) break;
+        sendContent(reinterpret_cast<const char*>(buf), n);
+        sent += n;
+    }
+
+    return sent;
+}
+
+void WebServer::serveStatic(const char* uri, fs::FS& fs, const char* path, const char* cache_header) {
+    _statics.push_back(StaticRoute{String(uri ? uri : "/"), &fs, String(path ? path : "/"), String(cache_header ? cache_header : "")});
+}
+
+bool WebServer::serveFromStatic() {
+    for (auto& s : _statics) {
+        if (!_uri.startsWith(s.uri)) continue;
+        String rest = _uri.substring(s.uri.length());
+        String file = s.path;
+        if (rest.length() > 0) {
+            if (!file.endsWith("/") && !rest.startsWith("/")) file += "/";
+            file += rest;
+        }
+
+        if (file.endsWith("/")) file += "index.htm";
+        fs::File f = s.fs->open(file, "r");
+        if (f && f.isDirectory()) {
+            f.close();
+            file += file.endsWith("/") ? "index.htm" : "/index.htm";
+            f = s.fs->open(file, "r");
+        }
+
+        if (!f && file.endsWith(".htm")) f = s.fs->open(file + "l", "r");   // index.html too
+        if (!f) continue;
+        if (s.cache.length() > 0) sendHeader("Cache-Control", s.cache);
+        streamFile(f, contentTypeOf(String(f.path())));
+        f.close();
+        return true;
+    }
+
+    return false;
 }
 
 void WebServer::finishResponse() {
