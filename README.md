@@ -124,11 +124,11 @@ Installer (needs Visual Studio C++ tools): `powershell -ExecutionPolicy Bypass -
 
 Next (the full list: [docs/gelistirici/YOL_HARITASI.md](docs/gelistirici/YOL_HARITASI.md), in Turkish):
 
-- Embedded: BLE and ESP-NOW in the ESP32's hardware mode, TLS, mDNS; Xtensa FPU divide/sqrt and MAC16; RP2040 and STM32.
-- Industrial: OPC UA security (Basic256Sha256, user and password); FMI Model Exchange and FMI 3.0, the circuit exported as an FMU.
-- Robotics: an end-to-end run with MoveIt (a real ROS 2 install, which needs a download approval).
-- Performance: drawing off the UI thread, simplified meshes for distant heavy models, the liquid solver's cost.
-- Physics (P2): hydraulics, flexible structures and fatigue, motor and bearing thermal models, FEM/CFD mesh convergence.
+- Embedded: RP2040 and STM32; on the ESP32 emulator Bluetooth Classic (BluetoothSerial), NimBLE and Bluepad32; FastLED 3.10 and a saved Wi-Fi network kept across a restart in the fast mode.
+- Robotics: an end-to-end run with MoveIt against a real ROS 2 install.
+- Performance: the liquid's pour step toward real time; the frame cost of scenes with hundreds of boards.
+- Physics: flexible structures.
+- Testing: a run on real boards.
 
 ## License
 
@@ -528,11 +528,11 @@ Ayrıntılar: [docs/PROJECT_STRUCTURE.md](docs/PROJECT_STRUCTURE.md), mimari: [d
 
 Sıradaki işler (ayrıntılı liste: [docs/gelistirici/YOL_HARITASI.md](docs/gelistirici/YOL_HARITASI.md)):
 
-- **Gömülü:** ESP32 donanım modunda BLE ve ESP-NOW, TLS, mDNS; Xtensa FPU bölme/karekök ve MAC16; RP2040 ve STM32.
-- **Endüstri:** OPC UA güvenliği (Basic256Sha256, kullanıcı/şifre); FMI Model Exchange ve FMI 3.0, devreyi FMU olarak dışa aktarma.
-- **Robotik:** MoveIt ile uçtan uca deneme (gerçek ROS 2 kurulumuyla, indirme onayı gerekir).
-- **Performans:** çizimin arayüz iş parçacığından ayrılması, uzaktaki ağır modeller için sadeleştirilmiş ağlar, sıvı çözücünün maliyeti.
-- **Fizik (P2):** hidrolik, esnek yapılar ve yorulma, motor ve rulman ısıl modelleri, FEM/CFD ağ yakınsaması.
+- **Gömülü:** RP2040 ve STM32; ESP32 emülatöründe klasik Bluetooth (BluetoothSerial), NimBLE ve Bluepad32; hızlı modda FastLED 3.10 ve kayıtlı Wi-Fi ağının yeniden başlatmada korunması.
+- **Robotik:** gerçek bir ROS 2 kurulumuyla MoveIt'in uçtan uca denemesi.
+- **Performans:** sıvının dökme adımının gerçek zamana inmesi; yüzlerce kartlı sahnelerin kare maliyeti.
+- **Fizik:** esnek yapılar.
+- **Test:** gerçek kartlarla deneme.
 
 ## Katkı, güvenlik, belgeler
 
