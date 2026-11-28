@@ -133,7 +133,7 @@ namespace RobotWin.Studio.Shell
             var sb = new StringBuilder($"{1000 / mean,5:0} FPS  kare ort {mean,5:0.0} ms  p95 {p95,5:0.0}  p99 {p99,5:0.0}  en kötü {worst,5:0.0}  bellek {mb,5:0} MB");
             foreach (var kv in sections.OrderByDescending(kv => kv.Value.Sum()))
             {
-                sb.Append($"  | {kv.Key} {kv.Value.Average():0.00}/{kv.Value.Max():0.0} ms");
+                sb.Append($"  | {kv.Key} {kv.Value.Average():0.00}/{kv.Value.Max():0.0} ms Σ{kv.Value.Sum():0}");   // [perf] the total too: a section run less often
             }
 
             return sb.ToString();

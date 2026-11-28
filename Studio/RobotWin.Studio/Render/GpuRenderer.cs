@@ -324,8 +324,18 @@ namespace RobotWin.Studio.Render
         /// <summary>[quality] The profile changed in the settings: the shared renderer takes it at once.</summary>
         public static void QualityChanged()
         {
+            QualityVersion++;
             if (_shared1 != null) _shared1.ApplyQuality(Shell.AppSettings.Current.Quality3D);
         }
+
+        /// <summary>[perf] Times the quality profile changed (a frame drawn before looks different now).</summary>
+        public static int QualityVersion { get; private set; }
+
+        /// <summary>
+        /// [perf] Times a mesh or a picture this renderer drew changed since (WPF's Changed: a cable moved, a display drawn
+        /// anew): a view whose items, camera and lights are as they were draws again only when this moved.
+        /// </summary>
+        public long Changes { get; private set; }
 
         private static (D3D9.IDirect3D9Ex, D3D9.IDirect3DDevice9Ex) CreateD3D9(IntPtr window)
         {
@@ -1142,7 +1152,11 @@ namespace RobotWin.Studio.Render
                 {
                     // A cable, a liquid's surface: built again when it changes.
                     var self = gm;
-                    gm.OnChanged = (_, _) => self.Dirty = true;
+                    gm.OnChanged = (_, _) =>
+                    {
+                        self.Dirty = true;
+                        Changes++;
+                    };
                     mesh.Changed += gm.OnChanged;
                 }
 
@@ -1274,7 +1288,11 @@ namespace RobotWin.Studio.Render
                     {
                         // A display's picture drawn anew, a written bitmap: uploaded again when it changes.
                         var self = cached;
-                        cached.OnChanged = (_, _) => self.Dirty = true;
+                        cached.OnChanged = (_, _) =>
+                        {
+                            self.Dirty = true;
+                            Changes++;
+                        };
                         image.Changed += cached.OnChanged;
                     }
 

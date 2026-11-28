@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
@@ -20,6 +21,11 @@ namespace RobotWin.Studio.Render
         private readonly Viewport3D _source;
         private GpuRenderer.Target? _target;
         private bool _setBuffer = true;
+        private int _lastFrame;
+        private bool _lastFrameValid;
+
+        /// <summary>[perf] Frames left as they were because nothing in them changed (for the performance overlay).</summary>
+        public long SkippedFrames { get; private set; }
 
         public GpuViewport(Viewport3D source)
         {
@@ -67,6 +73,15 @@ namespace RobotWin.Studio.Render
             _target ??= renderer.CreateTarget();
             using (Shell.Perf.Measure("3B sahne okuma")) _mirror.Read(_source);
             LastItems = _mirror.Items.Count;
+            // [perf] Nothing in the picture changed (the same things where they were, the same camera, lights, size and
+            // meshes): the frame on screen stays. The GPU does nothing, the UI thread does not wait for it, and WPF has
+            // nothing to compose; a still world costs next to nothing.
+            int frame = Signature(renderer, camera, w, h);
+            if (_lastFrameValid && frame == _lastFrame && !_setBuffer)
+            {
+                SkippedFrames++;
+                return true;
+            }
             using var timing = Shell.Perf.Measure("GPU çizim");
             _image.Lock();
             try
@@ -83,10 +98,13 @@ namespace RobotWin.Studio.Render
                 }
 
                 _image.AddDirtyRect(new Int32Rect(0, 0, _target.Width, _target.Height));
+                _lastFrame = frame;
+                _lastFrameValid = true;
                 return true;
             }
             catch (Exception ex) when (ex is SharpGen.Runtime.SharpGenException || ex is COMException || ex is InvalidOperationException)
             {
+                _lastFrameValid = false;
                 _target.Dispose();
                 _target = null;
                 Failed?.Invoke(ex.Message);
@@ -96,6 +114,81 @@ namespace RobotWin.Studio.Render
             {
                 _image.Unlock();
             }
+        }
+
+        /// <summary>
+        /// [perf] Everything the frame is drawn from, as one number: the size, the background, the camera and the focus, the
+        /// quality profile, every item's mesh, place, side and material (its pictures by reference), the lights, and how
+        /// many of the renderer's meshes and pictures have changed so far (WPF tells it).
+        /// </summary>
+        private int Signature(GpuRenderer renderer, ProjectionCamera camera, int w, int h)
+        {
+            var hc = new HashCode();
+            hc.Add(w);
+            hc.Add(h);
+            hc.Add(Clear);
+            hc.Add(renderer.Changes);
+            hc.Add(GpuRenderer.QualityVersion);
+            hc.Add(RuntimeHelpers.GetHashCode(renderer));
+            hc.Add(camera.Position);
+            hc.Add(camera.LookDirection);
+            hc.Add(camera.UpDirection);
+            hc.Add(camera.NearPlaneDistance);
+            hc.Add(camera.FarPlaneDistance);
+            hc.Add(camera is PerspectiveCamera p ? p.FieldOfView : ((OrthographicCamera)camera).Width);
+            hc.Add(camera.Transform?.Value ?? Matrix3D.Identity);
+            hc.Add(FocusDistance?.Invoke() ?? 0);
+            foreach (var it in _mirror.Items)
+            {
+                hc.Add(RuntimeHelpers.GetHashCode(it.Mesh));
+                hc.Add(it.World);
+                hc.Add(it.Back);
+                var m = it.Material;
+                hc.Add(m.BaseColor);
+                hc.Add(m.Emissive);
+                hc.Add(m.GlowTint);
+                hc.Add(m.Roughness);
+                hc.Add(m.Metallic);
+                hc.Add(m.Unlit);
+                hc.Add(m.Overlay);
+                AddMap(ref hc, m.Albedo);
+                AddMap(ref hc, m.Glow);
+            }
+
+            foreach (var s in _mirror.Suns)
+            {
+                hc.Add(s.Direction);
+                hc.Add(s.Color);
+            }
+
+            foreach (var l in _mirror.Lamps)
+            {
+                hc.Add(l.Position);
+                hc.Add(l.Color);
+                hc.Add(l.Range);
+                hc.Add(l.Attenuation);
+                hc.Add(l.Direction);
+                hc.Add(l.CosInner);
+                hc.Add(l.CosOuter);
+                hc.Add(l.Spot);
+            }
+
+            hc.Add(_mirror.Ambient);
+            return hc.ToHashCode();
+        }
+
+        private static void AddMap(ref HashCode hc, TextureMap? map)
+        {
+            if (map is not { } t)
+            {
+                hc.Add(0);
+                return;
+            }
+
+            hc.Add(RuntimeHelpers.GetHashCode(t.Image));
+            hc.Add(t.UvRect);
+            hc.Add(t.Relative);
+            hc.Add(t.Tile);
         }
 
         private static GpuRenderer.Camera Camera(ProjectionCamera c)
