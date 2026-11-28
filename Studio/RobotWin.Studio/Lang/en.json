@@ -3,6 +3,8 @@
  "culture": "en-US",
  "note": "RobotWin Studio English language pack. Keys are the interface's source texts (Turkish), values their English. Patterns: {…} in a key is any text (a number, a name), {0} {1} … in the value take them in order. To make another language, copy this file to xx.json, set \"language\" and \"culture\", and translate the values; what it does not translate falls back to English.",
  "strings": {
+  "Diz akımı IKF (0: yok)": "Knee current IKF (0: none)",
+  "Yeniden birleşme ISE (0: yok)": "Recombination ISE (0: none)",
   "FMU olarak dışa aktar (FMI 2.0 / 3.0)…": "Export as FMU (FMI 2.0 / 3.0)…",
   "FMU (FMI 2.0 / 3.0 ortak benzetim, .fmu)…": "FMU (FMI 2.0 / 3.0 co-simulation, .fmu)…",
   "FMU, FMI 2.0 ortak benzetim (*.fmu)": "FMU, FMI 2.0 co-simulation (*.fmu)",

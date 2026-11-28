@@ -322,6 +322,17 @@ namespace RobotTwin.CoreSim.Analog.Devices
         /// <summary>Early voltage; 0 means infinite (no base-width modulation).</summary>
         public double EarlyVoltage { get; set; }
 
+        /// <summary>
+        /// [bjt] Gummel–Poon's forward knee current IKF (A; 0: none): above it high injection rolls the current gain off, as
+        /// every power transistor's datasheet curve shows.
+        /// </summary>
+        public double KneeCurrent { get; set; }
+
+        /// <summary>[bjt] Base–emitter recombination current ISE (A; 0: none) and its emission coefficient NE: the gain falls at low currents.</summary>
+        public double RecombinationCurrent { get; set; }
+
+        public double RecombinationEmission { get; set; } = 1.5;
+
         public double BaseEmitterCapacitance { get; set; }
         public double BaseCollectorCapacitance { get; set; }
 
@@ -396,6 +407,14 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
             ibe = isf * (ef - 1.0) + gmin * vbe;
             gbe = isf * def / _vt + gmin;
+            if (RecombinationCurrent > 0.0)
+            {
+                // [bjt] recombination in the base-emitter space charge: ISE (e^(vbe / NE·Vt) − 1)
+                double ne = Math.Max(1.0, RecombinationEmission) * _vt;
+                double el = AnalogMath.SafeExp(vbe / ne, out double del);
+                ibe += RecombinationCurrent * (el - 1.0);
+                gbe += RecombinationCurrent * del / ne;
+            }
             ibc = isr * (er - 1.0) + gmin * vbc;
             gbc = isr * der / _vt + gmin;
 
@@ -412,9 +431,22 @@ namespace RobotTwin.CoreSim.Analog.Devices
             }
 
             double transport = SaturationCurrent * (ef - er);
-            ict = transport * early;
-            gmf = SaturationCurrent * def / _vt * early;
-            gmr = -SaturationCurrent * der / _vt * early + transport * dEarly;
+            // [bjt] high injection: the transport current over qh = (1 + √(1 + 4 q2)) / 2, q2 = IS (e^(vbe/Vt) − 1) / IKF
+            double qh = 1.0, dqhVbe = 0.0;
+            if (KneeCurrent > 0.0)
+            {
+                double q2 = SaturationCurrent * (ef - 1.0) / KneeCurrent;
+                if (q2 > 0.0)
+                {
+                    double root = Math.Sqrt(1.0 + 4.0 * q2);
+                    qh = 0.5 * (1.0 + root);
+                    dqhVbe = SaturationCurrent * def / _vt / KneeCurrent / root;
+                }
+            }
+
+            ict = transport * early / qh;
+            gmf = (SaturationCurrent * def / _vt - transport / qh * dqhVbe) * early / qh;
+            gmr = (-SaturationCurrent * der / _vt * early + transport * dEarly) / qh;
         }
 
         public override void Stamp(StampContext ctx)

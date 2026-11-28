@@ -93,7 +93,7 @@ namespace RobotTwin.CoreSim.Design
             var map = model.Type switch
             {
                 "D" => new Dictionary<string, string> { ["IS"] = "is", ["N"] = "n", ["RS"] = "rs", ["BV"] = "bv", ["IBV"] = "ibv", ["EG"] = "eg", ["CJO"] = "cj", ["CJ0"] = "cj" },
-                "NPN" or "PNP" => new Dictionary<string, string> { ["IS"] = "is", ["BF"] = "bf", ["BR"] = "br", ["VAF"] = "va", ["VA"] = "va", ["CJE"] = "cje", ["CJC"] = "cjc" },
+                "NPN" or "PNP" => new Dictionary<string, string> { ["IS"] = "is", ["BF"] = "bf", ["BR"] = "br", ["VAF"] = "va", ["VA"] = "va", ["CJE"] = "cje", ["CJC"] = "cjc", ["IKF"] = "ikf", ["ISE"] = "ise", ["NE"] = "ne" },
                 "NMOS" or "PMOS" => new Dictionary<string, string> { ["VTO"] = "vth", ["VTH0"] = "vth" },
                 _ => new Dictionary<string, string>()
             };

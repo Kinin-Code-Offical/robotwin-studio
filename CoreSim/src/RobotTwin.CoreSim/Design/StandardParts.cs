@@ -409,6 +409,9 @@ namespace RobotTwin.CoreSim.Design
                 ForwardBeta = c.Num("bf", 200),
                 ReverseBeta = c.Num("br", 2),
                 EarlyVoltage = c.Num("va", 100),
+                KneeCurrent = c.Num("ikf", 0),            // [bjt] Gummel–Poon high injection
+                RecombinationCurrent = c.Num("ise", 0),
+                RecombinationEmission = c.Num("ne", 1.5),
                 MaxCollectorCurrent = c.Num("icmax", 0.5),
                 MaxCollectorEmitterVoltage = c.Num("vceo", 40),
                 ThermalResistance = c.Num("rth", 200),
@@ -421,7 +424,9 @@ namespace RobotTwin.CoreSim.Design
                 P("model", "Model", "2N2222A"), P("is", "Is", "14.34f", "A"), P("bf", "hFE", "255.9"), P("br", "Ters β", "6.09"),
                 P("va", "Early gerilimi", "74", "V"), P("icmax", "Maks. Ic", "0.8", "A"), P("vceo", "Vceo", "40", "V"),
                 P("rth", "Rth", "200", "K/W"), P("cje", "Cbe", "22p", "F"), P("cjc", "Cbc", "7p", "F"), P("pinout", "Bacak sırası", "EBC"),
-                P("hfespread", "hFE dağılımı", "40", "%")
+                P("hfespread", "hFE dağılımı", "40", "%"),
+                // [bjt] Gummel–Poon: the knee current where high injection rolls the gain off, base-emitter recombination (0: none)
+                P("ikf", "Diz akımı IKF (0: yok)", "0", "A"), P("ise", "Yeniden birleşme ISE (0: yok)", "0", "A"), P("ne", "NE", "1.5")
             };
 
             Def(lib, "npn", "NPN Transistör", Semiconductor, "Q", SymbolKind.Npn, "TO92", "model", Bjt(Polarity.N), bjtParams)
@@ -450,19 +455,19 @@ namespace RobotTwin.CoreSim.Design
                 P("hfespread", "hFE dağılımı", "40", "%"))
                 .Pin("B", "1", -3, 0).Pin("C", "2", 1, -3).Pin("E", "3", 1, 3).Size(2, 2);
 
-            Preset(lib, "2n2222a", "2N2222A", "npn", Semiconductor, "Genel amaçlı NPN, 40 V 800 mA");
+            Preset(lib, "2n2222a", "2N2222A", "npn", Semiconductor, "Genel amaçlı NPN, 40 V 800 mA", "ikf=0.2847;ise=14.34f;ne=1.307");   // Fairchild's P2N2222A model
             Preset(lib, "2n3904", "2N3904", "npn", Semiconductor, "Küçük sinyal NPN, 40 V 200 mA",
-                "model=2N3904;is=6.734f;bf=416.4;br=0.737;va=74;icmax=0.2;cje=4.5p;cjc=3.6p");
+                "model=2N3904;is=6.734f;bf=416.4;br=0.737;va=74;ikf=66.78m;ise=6.734f;ne=1.259;icmax=0.2;cje=4.5p;cjc=3.6p");   // Fairchild's 2N3904 model
             Preset(lib, "bc547b", "BC547B", "npn", Semiconductor, "Küçük sinyal NPN, 45 V 100 mA",
                 "model=BC547B;is=7.05f;bf=375;br=0.7;va=62;icmax=0.1;vceo=45;cje=11p;cjc=4p;pinout=CBE");
-            Preset(lib, "s8050", "S8050", "npn", Semiconductor, "NPN, 25 V 500 mA", "model=S8050;is=10f;bf=300;va=60;icmax=0.5;vceo=25");
+            Preset(lib, "s8050", "S8050", "npn", Semiconductor, "NPN, 25 V 500 mA", "model=S8050;is=10f;bf=300;va=60;ikf=0.1;icmax=0.5;vceo=25");   // IKF fitted to the datasheet's hFE curve
             Preset(lib, "2n3906", "2N3906", "pnp", Semiconductor, "Küçük sinyal PNP, 40 V 200 mA",
-                "model=2N3906;is=1.41f;bf=180.7;br=4.98;va=18.7;icmax=0.2;cje=4.5p;cjc=4.5p");
+                "model=2N3906;is=1.41f;bf=180.7;br=4.98;va=18.7;ikf=80m;icmax=0.2;cje=4.5p;cjc=4.5p");   // Fairchild's 2N3906 model
             Preset(lib, "bc557b", "BC557B", "pnp", Semiconductor, "Küçük sinyal PNP, 45 V 100 mA",
                 "model=BC557B;is=10f;bf=300;va=50;icmax=0.1;vceo=45;pinout=CBE");
             Preset(lib, "s8550", "S8550", "pnp", Semiconductor, "PNP, 25 V 500 mA", "model=S8550;is=10f;bf=300;va=60;icmax=0.5;vceo=25");
             Preset(lib, "tip31c", "TIP31C", "npn", Semiconductor, "Güç NPN, 100 V 3 A (TO-220)",
-                "model=TIP31C;is=1e-12;bf=50;va=100;icmax=3;vceo=100;rth=62.5;pinout=BCE;footprint=TO220");
+                "model=TIP31C;is=1e-12;bf=50;va=100;ikf=3;icmax=3;vceo=100;rth=62.5;pinout=BCE;footprint=TO220");   // IKF fitted: hFE ~25 at 3 A
             Preset(lib, "tip32c", "TIP32C", "pnp", Semiconductor, "Güç PNP, 100 V 3 A (TO-220)",
                 "model=TIP32C;is=1e-12;bf=50;va=100;icmax=3;vceo=100;rth=62.5;pinout=BCE;footprint=TO220");
             Preset(lib, "bd139", "BD139", "npn", Semiconductor, "Orta güç NPN, 80 V 1.5 A (TO-126)",
@@ -508,7 +513,7 @@ namespace RobotTwin.CoreSim.Design
             Preset(lib, "bs170", "BS170", "nmos", Semiconductor, "Küçük sinyal N-MOSFET, 60 V 500 mA (TO-92)",
                 "model=BS170;vth=2.1;rdson=1.2;vgsrdson=10;idrdson=0.2;vds=60;vgsmax=20;rth=312;cgs=24p;cgd=5p;pinout=DGS;footprint=TO92");
             Preset(lib, "ao3400", "AO3400 (SOT-23)", "nmos", Semiconductor, "Lojik seviye N-MOSFET, 30 V 5.7 A",
-                "model=AO3400;vth=1.05;rdson=0.033;vgsrdson=4.5;vds=30;vgsmax=12;rth=125;cgs=0.6n;cgd=0.08n;pinout=GSD;footprint=SOT23");
+                "model=AO3400;vth=1.05;rdson=0.024;vgsrdson=4.5;idrdson=5;vds=30;vgsmax=12;rth=125;cgs=0.6n;cgd=0.08n;pinout=GSD;footprint=SOT23");
             Preset(lib, "irf9540n", "IRF9540N", "pmos", Semiconductor, "P-MOSFET, -100 V -23 A",
                 "model=IRF9540N;vth=3;rdson=0.117;vgsrdson=10;idrdson=11;vds=100;vgsmax=20;cgs=1.2n;cgd=0.15n");
             Preset(lib, "ao3401", "AO3401 (SOT-23)", "pmos", Semiconductor, "Lojik seviye P-MOSFET, -30 V -4 A",

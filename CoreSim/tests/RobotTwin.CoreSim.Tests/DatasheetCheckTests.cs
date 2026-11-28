@@ -19,6 +19,7 @@ namespace RobotTwin.CoreSim.Tests
         [Fact]
         public void EveryPartMatchesItsDatasheet()
         {
+            var failed = new System.Collections.Generic.List<string>();   // every figure out of range, not only the first
             foreach (string part in DatasheetChecks.Parts)
             {
                 var results = DatasheetChecks.Results(part);
@@ -30,8 +31,10 @@ namespace RobotTwin.CoreSim.Tests
                     _out.WriteLine($"{part,-8} {c.Quantity}: model {Fmt(r.Value)} {c.Unit} (datasheet typ. {(double.IsNaN(c.Typical) ? "—" : Fmt(c.Typical))}, {Fmt(c.Low)} … {Fmt(c.High)}) {(r.Pass ? "ok" : "OUT")}");
                 }
 
-                Assert.All(results, r => Assert.True(r.Pass, $"{part}: {r.Check.Quantity} = {r.Value}"));
+                failed.AddRange(results.Where(r => !r.Pass).Select(r => $"{part}: {r.Check.Quantity} = {r.Value}"));
             }
+
+            Assert.True(failed.Count == 0, string.Join("\n", failed));
         }
 
         [Fact]

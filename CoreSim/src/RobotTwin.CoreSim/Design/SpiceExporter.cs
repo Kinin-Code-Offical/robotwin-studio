@@ -219,9 +219,10 @@ namespace RobotTwin.CoreSim.Design
                     case SymbolKind.Pnp:
                     {
                         if (!Has("C", "B", "E")) return false;
-                        double cje = Num("cje", 0), cjc = Num("cjc", 0);
+                        double cje = Num("cje", 0), cjc = Num("cjc", 0), ikf = Num("ikf", 0), ise = Num("ise", 0);
                         string body = "IS=" + F(Num("is", 1e-14)) + " BF=" + F(Num("bf", 200)) + " BR=" + F(Num("br", 2)) + " VAF=" + F(Num("va", 100)) +
-                                      (cje > 0 ? " CJE=" + F(cje) : string.Empty) + (cjc > 0 ? " CJC=" + F(cjc) : string.Empty);
+                                      (cje > 0 ? " CJE=" + F(cje) : string.Empty) + (cjc > 0 ? " CJC=" + F(cjc) : string.Empty) +
+                                      (ikf > 0 ? " IKF=" + F(ikf) : string.Empty) + (ise > 0 ? " ISE=" + F(ise) + " NE=" + F(Num("ne", 1.5)) : string.Empty);
                         string kind = _def.Symbol == SymbolKind.Npn ? "NPN" : "PNP";
                         Line(Element('Q'), Pin("C"), Pin("B"), Pin("E"), Model(kind, "Q_" + ModelBase(), body));
                         return true;
