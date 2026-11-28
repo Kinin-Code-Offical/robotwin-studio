@@ -41,6 +41,59 @@ namespace RobotTwin.CoreSim.Fmi
 
         public static FmuArchive Open(string fmuPath) => Open(File.ReadAllBytes(fmuPath));
 
+        /// <summary>[fmi] Unpacked FMUs not opened for this long are removed (once per process): the cache grew without end.</summary>
+        public static TimeSpan KeepUnused { get; set; } = TimeSpan.FromDays(14);
+
+        private static bool _pruned;
+
+        private static void Touch(string marker)
+        {
+            try
+            {
+                File.SetLastWriteTimeUtc(marker, DateTime.UtcNow);
+            }
+            catch (IOException)
+            {
+            }
+            catch (UnauthorizedAccessException)
+            {
+            }
+        }
+
+        /// <summary>Removes the other unpacked FMUs whose marker says they were last opened before <see cref="KeepUnused"/>.</summary>
+        private static void Prune(string keep)
+        {
+            if (_pruned) return;
+            _pruned = true;
+            try
+            {
+                foreach (string dir in Directory.GetDirectories(CacheRoot))
+                {
+                    if (string.Equals(Path.GetFullPath(dir), Path.GetFullPath(keep), StringComparison.OrdinalIgnoreCase)) continue;
+                    string marker = Path.Combine(dir, ".unpacked");
+                    var last = File.Exists(marker) ? File.GetLastWriteTimeUtc(marker) : Directory.GetLastWriteTimeUtc(dir);
+                    if (DateTime.UtcNow - last < KeepUnused) continue;
+                    try
+                    {
+                        Directory.Delete(dir, true);
+                    }
+                    catch (IOException)
+                    {
+                        // its DLL is loaded by another program now: next time
+                    }
+                    catch (UnauthorizedAccessException)
+                    {
+                    }
+                }
+            }
+            catch (IOException)
+            {
+            }
+            catch (UnauthorizedAccessException)
+            {
+            }
+        }
+
         /// <summary>Unpacks an FMU given as its bytes (as a project keeps it) and reads its description.</summary>
         public static FmuArchive Open(byte[] fmu)
         {
@@ -72,7 +125,12 @@ namespace RobotTwin.CoreSim.Fmi
 
                 File.WriteAllText(marker, DateTime.UtcNow.ToString("o"));
             }
+            else
+            {
+                Touch(marker);
+            }
 
+            Prune(folder);
             string xml = Path.Combine(folder, "modelDescription.xml");
             if (!File.Exists(xml)) throw new InvalidDataException("FMU'da modelDescription.xml yok.");
             return new FmuArchive(folder, FmuDescription.Parse(File.ReadAllText(xml)));
