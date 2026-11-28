@@ -269,6 +269,19 @@ namespace RobotWin.Studio.Pages
                     // Sample libraries in a temporary folder: the user's own library is never touched.
                     string? dir = FindFixtures();
                     string temp = Path.Combine(Path.GetTempPath(), "robotwin-snapshot-libs-" + Guid.NewGuid().ToString("N"));
+                    AppDomain.CurrentDomain.ProcessExit += (_, _) =>   // the picture's sample catalogue goes with the run
+                    {
+                        try
+                        {
+                            if (Directory.Exists(temp)) Directory.Delete(temp, true);
+                        }
+                        catch (IOException)
+                        {
+                        }
+                        catch (UnauthorizedAccessException)
+                        {
+                        }
+                    };
                     var cat = LibraryCatalog.Load(temp);
                     if (dir != null)
                     {
