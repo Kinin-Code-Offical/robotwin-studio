@@ -243,6 +243,42 @@ namespace RobotWin.Studio.Render
             check("kademeli gölge", nearShadow < 0.6 * nearLit && farShadow < 0.6 * farLit,
                 $"12 m: gölgede {nearShadow:0}, ışıkta {nearLit:0}; 40 m: gölgede {farShadow:0}, ışıkta {farLit:0}");
 
+            // 9) [lod] 64 heavy balls (65 000 triangles each) 20 m away are drawn from their coarser versions: far fewer
+            //    triangles and less GPU time, the same picture.
+            var ball = Sphere(0.15, 256, 128);
+            ball.Freeze();
+            var balls = new Model3DGroup();
+            balls.Children.Add(Sun(new Vector3D(-0.3, 0.4, -0.85)));
+            balls.Children.Add(new AmbientLight(Color.FromRgb(0x40, 0x40, 0x40)));
+            for (int bx = 0; bx < 8; bx++)
+            for (int by = 0; by < 8; by++)
+                balls.Children.Add(new GeometryModel3D(ball, Plastic(Color.FromRgb(0x30, 0x90, 0xD0))) { Transform = new TranslateTransform3D(20, (bx - 3.5) * 0.4, 0.3 + by * 0.4) });
+            var watcher = new GpuRenderer.Camera(new Point3D(0, 0, 1.7), new Vector3D(1, 0, 0), new Vector3D(0, 0, 1), 20, 0.05, 100);
+            (byte[] Pixels, int Triangles, double Ms) Balls(bool lod)
+            {
+                GpuRenderer.LodEnabled = lod;
+                var pixels = Draw(balls, watcher, Colors.Black);
+                int triangles = renderer.LastTriangles;
+                double ms = 0;
+                for (int f = 0; f < 12; f++)
+                {
+                    renderer.Render(target, mirror, watcher, Colors.Black);
+                    if (f >= 4) ms += renderer.LastGpuMs / 8;
+                }
+
+                return (pixels, triangles, ms);
+            }
+
+            var full = Balls(false);
+            var coarse = Balls(true);
+            GpuRenderer.LodEnabled = true;
+            double diff = 0;
+            for (int q = 0; q < full.Pixels.Length; q += 4)
+                diff += (Math.Abs(full.Pixels[q] - coarse.Pixels[q]) + Math.Abs(full.Pixels[q + 1] - coarse.Pixels[q + 1]) + Math.Abs(full.Pixels[q + 2] - coarse.Pixels[q + 2])) / 3.0;
+            diff /= full.Pixels.Length / 4;
+            check("uzak ağır modeller (LOD)", coarse.Triangles * 4 < full.Triangles && diff < 1.5,
+                $"üçgen {full.Triangles} → {coarse.Triangles}, GPU {full.Ms:0.00} → {coarse.Ms:0.00} ms, piksel farkı ort. {diff:0.00}");
+
             target.Dispose();
         }
 
@@ -256,6 +292,37 @@ namespace RobotWin.Studio.Render
         }
 
         private static GeometryModel3D Model(MeshGeometry3D mesh, Material material) => new GeometryModel3D(mesh, material);
+
+        /// <summary>A ball of <paramref name="seg"/> × <paramref name="rings"/> quads (two triangles each), smooth normals.</summary>
+        private static MeshGeometry3D Sphere(double radius, int seg, int rings)
+        {
+            var m = new MeshGeometry3D();
+            for (int r = 0; r <= rings; r++)
+            {
+                double th = Math.PI * r / rings;
+                for (int s = 0; s <= seg; s++)
+                {
+                    double ph = 2 * Math.PI * s / seg;
+                    var n = new Vector3D(Math.Sin(th) * Math.Cos(ph), Math.Sin(th) * Math.Sin(ph), Math.Cos(th));
+                    m.Positions.Add((Point3D)(n * radius));
+                    m.Normals.Add(n);
+                }
+            }
+
+            for (int r = 0; r < rings; r++)
+            for (int s = 0; s < seg; s++)
+            {
+                int a = r * (seg + 1) + s, b = a + seg + 1;
+                m.TriangleIndices.Add(a);
+                m.TriangleIndices.Add(b);
+                m.TriangleIndices.Add(a + 1);
+                m.TriangleIndices.Add(a + 1);
+                m.TriangleIndices.Add(b);
+                m.TriangleIndices.Add(b + 1);
+            }
+
+            return m;
+        }
 
         private static MaterialGroup Layers(params Material[] layers)
         {

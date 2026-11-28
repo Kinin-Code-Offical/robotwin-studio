@@ -60,7 +60,27 @@ namespace RobotWin.Studio.Render
             public bool Dirty;
             public int LastUsed;
             public EventHandler? OnChanged;
+
+            /// <summary>[lod] Coarser versions of a heavy mesh, finest first (null: none); they share its vertices.</summary>
+            public Lod[]? Lods;
         }
+
+        /// <summary>[lod] A coarser version of a mesh: its own triangle list over the mesh's vertices, and its cell (mesh units).</summary>
+        private sealed class Lod
+        {
+            public ID3D11Buffer? Indices;
+            public int Bytes, Count;
+            public float Cell;
+        }
+
+        /// <summary>[lod] A mesh with this many triangles or more gets coarser versions for when it is far.</summary>
+        private const int LodMinTriangles = 2000;
+
+        /// <summary>[lod] Triangles drawn in the view (not the shadow) last frame.</summary>
+        public int LastTriangles { get; private set; }
+
+        /// <summary>[lod] Coarser versions are drawn when far (on; off draws every mesh whole, for the self-test's comparison).</summary>
+        public static bool LodEnabled { get; set; } = true;
 
         // [quality] the 3D quality profile (Settings → 3D quality, apart from the physics' accuracy): the sun's shadow map
         // size and cascades, the anti-aliasing samples and the texture filtering; low one cascade / none / 2×, medium two /
@@ -90,6 +110,8 @@ namespace RobotWin.Studio.Render
         private float[] _drawDepth = Array.Empty<float>();
         private Vector4[] _drawSphere = Array.Empty<Vector4>();
         private bool[] _drawSeen = Array.Empty<bool>();   // [perf] in the view this frame (see Cull)
+        private int[] _drawLod = Array.Empty<int>();   // [lod] 0 = the mesh itself, k = its k-th coarser version
+        private float[] _drawScale = Array.Empty<float>();   // [lod] the item's largest scale (mesh units to world)
         private readonly List<int> _transparentOrder = new List<int>();
 
         /// <summary>Which pass draws a thing.</summary>
@@ -111,6 +133,20 @@ namespace RobotWin.Studio.Render
         private readonly float[] _cascadeRadius = new float[MaxCascades];
         private const int MaxCascades = 3;
         private readonly ID3D11Query _done;
+
+        // [perf] The GPU's own time per frame: timestamps around the frame, read a few frames later without waiting (the
+        // interface no longer waits for the GPU, so the time it spends there says nothing of the GPU's load).
+        private const int TimerSlots = 4;
+        private readonly ID3D11Query[] _timerDisjoint = new ID3D11Query[TimerSlots], _timerStart = new ID3D11Query[TimerSlots], _timerEnd = new ID3D11Query[TimerSlots];
+        private readonly bool[] _timerUsed = new bool[TimerSlots];
+        private int _timerNext, _timerOldest;
+        private readonly IntPtr _timerData = Marshal.AllocHGlobal(16);
+
+        /// <summary>[perf] The on-screen renderer reports its GPU time to the performance figures ("GPU süresi").</summary>
+        private bool _reportsTime;
+
+        /// <summary>[perf] The GPU's time for the last frame it finished timing (ms), or 0.</summary>
+        public double LastGpuMs { get; private set; }
         private uint _samples;
 
         private sealed class GpuTexture
@@ -251,6 +287,12 @@ namespace RobotWin.Studio.Render
             CreateShadowMap();
             _cascadeCb = _device.CreateBuffer(16, BindFlags.ConstantBuffer, ResourceUsage.Default, CpuAccessFlags.None, ResourceOptionFlags.None, 0);
             _done = _device.CreateQuery(QueryType.Event, QueryFlags.None);
+            for (int i = 0; i < TimerSlots; i++)
+            {
+                _timerDisjoint[i] = _device.CreateQuery(QueryType.TimestampDisjoint, QueryFlags.None);
+                _timerStart[i] = _device.CreateQuery(QueryType.Timestamp, QueryFlags.None);
+                _timerEnd[i] = _device.CreateQuery(QueryType.Timestamp, QueryFlags.None);
+            }
 
             _samples = SupportedSamples(_wantSamples);
         }
@@ -411,7 +453,7 @@ namespace RobotWin.Studio.Render
             _tried = true;
             try
             {
-                _shared1 = new GpuRenderer(window);
+                _shared1 = new GpuRenderer(window) { _reportsTime = true };
             }
             catch (Exception ex) when (ex is SharpGen.Runtime.SharpGenException || ex is COMException || ex is DllNotFoundException || ex is EntryPointNotFoundException || ex is InvalidOperationException)
             {
@@ -473,6 +515,7 @@ namespace RobotWin.Studio.Render
         {
             _waitThisFrame = wait;
             if (target.Rtv == null || target.Dsv == null || target.Shared == null || target.Msaa == null) return;
+            int timer = BeginTimer();
             int width = target.Width, height = target.Height;
             float aspect = width / (float)height;
             var view = Matrix4x4.CreateLookAt(camera.Position, camera.Position + camera.Look, camera.Up);
@@ -593,6 +636,8 @@ namespace RobotWin.Studio.Render
             _ctx.OMSetBlendState(_opaque);
             _ctx.OMSetDepthStencilState(_sceneWrite, 0);
             ResetFilter();
+            LastTriangles = 0;
+            _countTriangles = true;
             for (int i = 0; i < count; i++)
                 if (_drawPass[i] == Pass.Opaque && _drawSeen[i])
                     DrawShaded(items[i], i);
@@ -613,7 +658,9 @@ namespace RobotWin.Studio.Render
                 if (_drawPass[i] == Pass.Glow && _drawSeen[i])
                     DrawShaded(items[i], i);
 
+            _countTriangles = false;
             _ctx.ResolveSubresource(target.Shared, 0, target.Msaa, 0, Format.B8G8R8A8_UNorm);
+            EndTimer(timer);
             _ctx.End(_done);
             _ctx.Flush();
             _pending = true;
@@ -622,7 +669,46 @@ namespace RobotWin.Studio.Render
             WaitFinished();
         }
 
-        private bool _waitThisFrame = true, _pending;
+        private bool _waitThisFrame = true, _pending, _countTriangles;
+
+        /// <summary>[perf] Reads the timings the GPU has finished, then starts timing this frame in a free slot (−1: none free).</summary>
+        private int BeginTimer()
+        {
+            while (_timerUsed[_timerOldest])
+            {
+                int k = _timerOldest;
+                if (!Ready(_timerDisjoint[k], 16)) break;
+                long frequency = Marshal.ReadInt64(_timerData);
+                bool disjoint = Marshal.ReadInt32(_timerData, 8) != 0;
+                if (!Ready(_timerStart[k], 8)) break;
+                long start = Marshal.ReadInt64(_timerData);
+                if (!Ready(_timerEnd[k], 8)) break;
+                long end = Marshal.ReadInt64(_timerData);
+                _timerUsed[k] = false;
+                _timerOldest = (k + 1) % TimerSlots;
+                if (disjoint || frequency <= 0 || end < start) continue;
+                LastGpuMs = (end - start) * 1000.0 / frequency;
+                if (_reportsTime) Shell.Perf.Add("GPU süresi", LastGpuMs);
+            }
+
+            int slot = _timerNext;
+            if (_timerUsed[slot]) return -1;
+            _ctx.Begin(_timerDisjoint[slot]);
+            _ctx.End(_timerStart[slot]);
+            return slot;
+        }
+
+        private void EndTimer(int slot)
+        {
+            if (slot < 0) return;
+            _ctx.End(_timerEnd[slot]);
+            _ctx.End(_timerDisjoint[slot]);
+            _timerUsed[slot] = true;
+            _timerNext = (slot + 1) % TimerSlots;
+        }
+
+        /// <summary>The query's answer in <see cref="_timerData"/>, if the GPU has it (never waits).</summary>
+        private bool Ready(ID3D11Query query, int size) => _ctx.GetData(query, _timerData, (uint)size, AsyncGetDataFlags.DoNotFlush).Code == 0;
 
         /// <summary>[perf] Waits until the last frame handed to the GPU is complete (usually it already is a frame later).</summary>
         public void WaitFinished()
@@ -656,6 +742,7 @@ namespace RobotWin.Studio.Render
                 var w = it.World;
                 float scale = MathF.Sqrt(MathF.Max(new Vector3(w.M11, w.M12, w.M13).LengthSquared(), MathF.Max(new Vector3(w.M21, w.M22, w.M23).LengthSquared(), new Vector3(w.M31, w.M32, w.M33).LengthSquared())));
                 _drawSphere[i] = new Vector4(Vector3.Transform((gm.Min + gm.Max) / 2, w), (gm.Max - gm.Min).Length() / 2 * scale);
+                _drawScale[i] = scale;
                 if (it.Material.Unlit)
                 {
                     _drawPass[i] = Pass.Glow;
@@ -691,6 +778,7 @@ namespace RobotWin.Studio.Render
             float halfPixel = 0.5f * 2 * halfV / Math.Max(1, heightPx);
             for (int i = 0; i < count; i++)
             {
+                _drawLod[i] = 0;
                 if (_drawPass[i] == Pass.None)
                 {
                     _drawSeen[i] = false;
@@ -700,6 +788,19 @@ namespace RobotWin.Studio.Render
                 var s = _drawSphere[i];
                 var c = Vector3.Transform(new Vector3(s.X, s.Y, s.Z), view);
                 float r = s.W, z = -c.Z;   // depth ahead of the eye
+                // [lod] The coarsest version whose cells stay under a pixel where the thing stands (its nearest point): it
+                // looks the same, with a fraction of the triangles. The shadow uses the same version.
+                if (LodEnabled && _drawMesh[i]!.Lods is { } lods)
+                {
+                    float pixel = 2 * halfPixel * (camera.Orthographic ? 1 : z - r);
+                    for (int l = lods.Length - 1; l >= 0 && pixel > 0; l--)
+                        if (lods[l].Cell * _drawScale[i] <= pixel)
+                        {
+                            _drawLod[i] = l + 1;
+                            break;
+                        }
+                }
+
                 bool seen;
                 if (camera.Orthographic)
                     seen = MathF.Abs(c.X) <= halfH + r && MathF.Abs(c.Y) <= halfV + r && 2 * r >= halfPixel;
@@ -737,11 +838,14 @@ namespace RobotWin.Studio.Render
             Array.Resize(ref _drawDepth, cap);
             Array.Resize(ref _drawSphere, cap);
             Array.Resize(ref _drawSeen, cap);
+            Array.Resize(ref _drawLod, cap);
+            Array.Resize(ref _drawScale, cap);
             _objectCapacity = cap;
         }
 
         // What is bound now: a draw sets only what differs from the one before.
         private GpuMesh? _boundMesh;
+        private ID3D11Buffer? _boundIndices;
         private ID3D11RasterizerState? _boundRaster;
         private ID3D11ShaderResourceView? _boundAlbedo, _boundGlow;
         private ID3D11SamplerState? _boundAlbedoSampler, _boundGlowSampler;
@@ -749,6 +853,7 @@ namespace RobotWin.Studio.Render
         private void ResetFilter()
         {
             _boundMesh = null;
+            _boundIndices = null;
             _boundRaster = null;
             _boundAlbedo = _boundGlow = null;
             _boundAlbedoSampler = _boundGlowSampler = null;
@@ -777,11 +882,15 @@ namespace RobotWin.Studio.Render
             {
                 _boundMesh = gm;
                 _ctx.IASetVertexBuffer(0, gm.Vertices!, VertexStride, 0);
-                _ctx.IASetIndexBuffer(gm.Indices!, Format.R32_UInt, 0);
             }
 
+            int lod = _drawLod[index];
+            var indices = lod > 0 ? gm.Lods![lod - 1].Indices! : gm.Indices!;
+            int count = lod > 0 ? gm.Lods![lod - 1].Count : gm.IndexCount;
+            if (indices != _boundIndices) _ctx.IASetIndexBuffer(_boundIndices = indices, Format.R32_UInt, 0);
+            if (_countTriangles) LastTriangles += count / 3;
             // One instance, numbered as the object: the shaders read its data from the table.
-            _ctx.DrawIndexedInstanced((uint)gm.IndexCount, 1, 0, 0, (uint)index);
+            _ctx.DrawIndexedInstanced((uint)count, 1, 0, 0, (uint)index);
         }
 
         /// <summary>As <see cref="ReversedPerspective"/> with the far plane at infinity (depth near / distance).</summary>
@@ -1201,10 +1310,75 @@ namespace RobotWin.Studio.Render
             gm.IndexCount = indices.Length;
             gm.Min = min;
             gm.Max = max;
+            ReleaseLods(gm);
+            if (mesh.IsFrozen && indices.Length / 3 >= LodMinTriangles) BuildLods(gm, data, indices, min, max);
             gm.UvBounds = uMin <= uMax ? new System.Windows.Rect(uMin, vMin, Math.Max(1e-9, uMax - uMin), Math.Max(1e-9, vMax - vMin)) : new System.Windows.Rect(0, 0, 1, 1);
             gm.Dirty = false;
             gm.LastUsed = _frame;
             return gm;
+        }
+
+        /// <summary>
+        /// [lod] Coarser versions of a heavy mesh, by vertex clustering: the mesh's box is cut into cells (48, 24 and 12 along
+        /// its longest side), every vertex of a cell that faces the same way (the dominant axis of its normal, so hard edges
+        /// stay hard) is replaced by the first such vertex, and triangles that fold to a line or a point are dropped. A
+        /// version is kept only when it has at most 60 % of the triangles of the one before.
+        /// </summary>
+        private void BuildLods(GpuMesh gm, float[] data, int[] indices, Vector3 min, Vector3 max)
+        {
+            int n = data.Length / 8;
+            var size = max - min;
+            float longest = Math.Max(size.X, Math.Max(size.Y, size.Z));
+            if (longest <= 0) return;
+            var lods = new List<Lod>();
+            int previous = indices.Length;
+            var rep = new int[n];
+            var cells = new Dictionary<long, int>();
+            foreach (int grid in new[] { 48, 24, 12 })
+            {
+                float cell = longest / grid, inv = 1 / cell;
+                cells.Clear();
+                for (int v = 0; v < n; v++)
+                {
+                    int k = 8 * v;
+                    long cx = (long)((data[k] - min.X) * inv), cy = (long)((data[k + 1] - min.Y) * inv), cz = (long)((data[k + 2] - min.Z) * inv);
+                    float nx = data[k + 3], ny = data[k + 4], nz = data[k + 5];
+                    float ax = MathF.Abs(nx), ay = MathF.Abs(ny), az = MathF.Abs(nz);
+                    int face = ax >= ay && ax >= az ? (nx >= 0 ? 0 : 1) : ay >= az ? (ny >= 0 ? 2 : 3) : (nz >= 0 ? 4 : 5);
+                    long key = (((cz * 64 + cy) * 64 + cx) << 3) | (long)face;
+                    if (!cells.TryGetValue(key, out int r)) cells[key] = r = v;
+                    rep[v] = r;
+                }
+
+                var kept = new List<int>(indices.Length / 2);
+                for (int t = 0; t + 2 < indices.Length; t += 3)
+                {
+                    int a = rep[indices[t]], b = rep[indices[t + 1]], c = rep[indices[t + 2]];
+                    if (a == b || b == c || a == c) continue;
+                    kept.Add(a);
+                    kept.Add(b);
+                    kept.Add(c);
+                }
+
+                if (kept.Count == 0 || kept.Count > previous * 0.6) continue;
+                var arr = kept.ToArray();
+                var (buffer, bytes) = Take(_freeIndices, arr.Length * 4, BindFlags.IndexBuffer);
+                _ctx.UpdateSubresource(new ReadOnlySpan<int>(arr), buffer, 0, 0, 0, new Box(0, 0, 0, arr.Length * 4, 1, 1));
+                lods.Add(new Lod { Indices = buffer, Bytes = bytes, Count = arr.Length, Cell = cell });
+                previous = arr.Length;
+            }
+
+            gm.Lods = lods.Count > 0 ? lods.ToArray() : null;
+        }
+
+        /// <summary>[lod] Gives a mesh's coarser versions' buffers back.</summary>
+        private void ReleaseLods(GpuMesh gm)
+        {
+            if (gm.Lods == null) return;
+            foreach (var l in gm.Lods)
+                if (l.Indices != null)
+                    Give(_freeIndices, l.Indices, l.Bytes);
+            gm.Lods = null;
         }
 
         /// <summary>The smallest free buffer that holds <paramref name="bytes"/> (and is not wastefully bigger), else a new one.</summary>
@@ -1252,6 +1426,7 @@ namespace RobotWin.Studio.Render
                 if (gm.OnChanged != null && !mesh.IsFrozen) mesh.Changed -= gm.OnChanged;
                 if (gm.Vertices != null) Give(_freeVertices, gm.Vertices, gm.VertexBytes);
                 if (gm.Indices != null) Give(_freeIndices, gm.Indices, gm.IndexBytes);
+                ReleaseLods(gm);
                 _meshes.Remove(mesh);
             }
 
@@ -1347,6 +1522,9 @@ namespace RobotWin.Studio.Render
             {
                 gm.Vertices?.Dispose();
                 gm.Indices?.Dispose();
+                if (gm.Lods != null)
+                    foreach (var l in gm.Lods)
+                        l.Indices?.Dispose();
             }
 
             foreach (var t in _textures.Values)
@@ -1358,6 +1536,14 @@ namespace RobotWin.Studio.Render
             foreach (var (buffer, _) in _freeVertices) buffer.Dispose();
             foreach (var (buffer, _) in _freeIndices) buffer.Dispose();
             _done.Dispose();
+            for (int i = 0; i < TimerSlots; i++)
+            {
+                _timerDisjoint[i].Dispose();
+                _timerStart[i].Dispose();
+                _timerEnd[i].Dispose();
+            }
+
+            Marshal.FreeHGlobal(_timerData);
             _shadowSrv.Dispose();
             foreach (var dsv in _shadowDsv) dsv.Dispose();
             _shadowTex.Dispose();

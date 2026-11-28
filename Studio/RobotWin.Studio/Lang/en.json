@@ -6993,6 +6993,7 @@
   "GPU: kendi çizicimiz, ekran kartında fiziksel tabanlı malzeme, güneş gölgesi ve 4× kenar yumuşatma. WPF: eski çizim; ekran kartı sorun çıkarırsa.": "GPU: our own renderer, on the graphics card: physically based materials, the sun's shadow and 4× anti-aliasing. WPF: the old drawing, for when the graphics card gives trouble.",
   "3B sahne okuma": "3D scene read",
   "GPU çizim": "GPU drawing",
+  "GPU süresi": "GPU time",
   "3B GPU çizimi kullanılamıyor, WPF çizimine dönüldü: ": "3D GPU drawing is unavailable, back to WPF drawing: ",
   "Gerçek kart": "Real board",
   "Gerçek ESP32 için: Espressif'in araç zinciriyle derle, USB ile karta yükle ya da imajı dışa aktar": "For a real ESP32: build with Espressif's toolchain, upload to the board over USB or export the image",
