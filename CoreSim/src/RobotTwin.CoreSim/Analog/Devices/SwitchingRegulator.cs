@@ -327,7 +327,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             double error = _target - _vout;
             bool integrate = _mode == 0 ? !_limit : (_mode == -1 && error > 0) || (_mode == 1 && error < 0) || (_mode == 2 && error > 0);
             if (!ctx.IsDc && _on && integrate)
-                _integral = Math.Max(Synchronous ? -CurrentLimit : 0, Math.Min(CurrentLimit, _integral + VoltageGain * error * ctx.Dt / IntegralTime));
+                _integral = Math.Max(Synchronous ? -CurrentLimit : 0, Math.Min(CurrentLimit, _integral + VoltageGain * error * Math.Min(ctx.Dt, IntegralTime) / IntegralTime));
 
             // The duty cycle, for the losses; the input current from the power balance.
             double vin = Math.Max(0.1, _vin);

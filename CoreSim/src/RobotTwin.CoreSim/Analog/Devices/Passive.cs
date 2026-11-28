@@ -449,6 +449,9 @@ namespace RobotTwin.CoreSim.Analog.Devices
     {
         private double _heat;
 
+        /// <summary>[quiet] When the last step was taken, for the moment the element melts.</summary>
+        private double _acceptedAt = double.NaN;
+
         public Fuse(string id, int a, int b, double ratedCurrent) : base(id)
         {
             A = a;
@@ -469,6 +472,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
         public override void Reset()
         {
             _heat = 0.0;
+            _acceptedAt = double.NaN;
             Current = 0.0;
         }
 
@@ -490,11 +494,25 @@ namespace RobotTwin.CoreSim.Analog.Devices
             // heat' = I^2 - heat / tau; the element melts at the heat of 1.35 x rated current.
             double target = Current * Current * TimeConstant;
             _heat = target + (_heat - target) * Math.Exp(-ctx.Dt / TimeConstant);
+            _acceptedAt = ctx.Time;
             double limit = 1.35 * RatedCurrent;
-            if (ctx.EnableDamage && _heat >= limit * limit * TimeConstant)
+            if (ctx.EnableDamage && _heat >= limit * limit * TimeConstant * (1.0 - 1e-9))
             {
                 Fail(FailureMode.Open, $"{Math.Abs(Current):F2} A ile attı (anma {RatedCurrent:G3} A)", ctx);
             }
+        }
+
+        /// <summary>
+        /// [quiet] At the present current, the moment the element melts: a step ends there, so the fuse blows when it would
+        /// (its time-current curve) and not at the end of a long step taken while the circuit was at rest.
+        /// </summary>
+        public override double NextBreakpoint(double time)
+        {
+            if (IsFailed || double.IsNaN(_acceptedAt)) return double.PositiveInfinity;
+            double limit = 1.35 * RatedCurrent, melt = limit * limit * TimeConstant, target = Current * Current * TimeConstant;
+            if (target <= melt || _heat >= melt) return double.PositiveInfinity;
+            double t = _acceptedAt + TimeConstant * Math.Log((target - _heat) / (target - melt));
+            return t > time ? t : double.PositiveInfinity;
         }
 
         public override void Report(ISignalSink sink)

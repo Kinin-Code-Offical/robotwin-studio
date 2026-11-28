@@ -116,7 +116,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             }
 
             _pulseHigh = high;
-            if (_lastPulse >= 0 && ctx.Time - _lastPulse > SignalTimeout) Throttle = 0.0;   // signal lost: failsafe stop
+            if (_lastPulse >= 0 && ctx.Time - _lastPulse >= SignalTimeout - 1e-12) Throttle = 0.0;   // signal lost: failsafe stop
             double step = ThrottleSlew * ctx.Dt;
             double next = _duty + AnalogMath.Clamp(Throttle - _duty, -step, step);
             double limit = CurrentLimit > 0 ? CurrentLimit : 1.5 * CurrentRating;
@@ -126,6 +126,14 @@ namespace RobotTwin.CoreSim.Analog.Devices
         }
 
         public override int BranchCount => 1;
+
+        /// <summary>[quiet] The failsafe stop when the pulses stop: a step ends there even while the circuit is at rest.</summary>
+        public override double NextBreakpoint(double time)
+        {
+            if (PulseNode < 0 || _lastPulse < 0 || Throttle <= 0.0) return double.PositiveInfinity;
+            double t = _lastPulse + SignalTimeout;
+            return t > time ? t : double.PositiveInfinity;
+        }
 
         public override void Reset()
         {

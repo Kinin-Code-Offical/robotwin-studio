@@ -46,9 +46,25 @@ namespace RobotTwin.CoreSim.Analog.Devices
         {
         }
 
+        /// <summary>[quiet] When the last step was taken: the over-current delay ends that long after it.</summary>
+        private double _acceptedAt = double.NaN;
+
+        /// <summary>
+        /// [quiet] The over-current delay's end and the retry after a cut: steps end there, so the chip cuts and reconnects
+        /// when it would and not at the end of a long step taken while the circuit was at rest.
+        /// </summary>
+        public override double NextBreakpoint(double time)
+        {
+            double t = double.PositiveInfinity;
+            if (Tripped.Length == 0) { if (_overTime > 0 && !double.IsNaN(_acceptedAt)) t = _acceptedAt + OverCurrentDelay - _overTime; }
+            else if (!double.IsNaN(_retryAt)) t = _retryAt;
+            return t > time ? t : double.PositiveInfinity;
+        }
+
         public override void Reset()
         {
             _overTime = 0;
+            _acceptedAt = double.NaN;
             _retryAt = double.NaN;
             Tripped = string.Empty;
             Fet.Closed = true;
@@ -60,6 +76,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             if (ctx.IsDc) return;
             // Discharge current flows pack − → cell − through the FET (negative Switch current, A = cell −).
             double discharge = -Fet.Current;
+            _acceptedAt = ctx.Time;
             if (Tripped.Length == 0)
             {
                 string reason = string.Empty;
@@ -68,7 +85,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
                 else
                 {
                     _overTime = discharge > OverCurrentA ? _overTime + ctx.Dt : 0;
-                    if (_overTime >= OverCurrentDelay)
+                    if (_overTime >= OverCurrentDelay - 1e-12)
                     {
                         reason = $"aşırı akım koruması: {discharge:F1} A";
                         _retryAt = ctx.Time + 1.0;
@@ -92,7 +109,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             bool charger = ctx.V(Fet.A, Fet.B) > 0.3;
             bool release = Tripped.StartsWith("aşırı deşarj", StringComparison.Ordinal) ? charger
                 : Tripped.StartsWith("aşırı şarj", StringComparison.Ordinal) ? CellVoltage < 4.1
-                : !double.IsNaN(_retryAt) && ctx.Time >= _retryAt;
+                : !double.IsNaN(_retryAt) && ctx.Time >= _retryAt - 1e-12;
             if (!release) return;
             Tripped = string.Empty;
             _overTime = 0;

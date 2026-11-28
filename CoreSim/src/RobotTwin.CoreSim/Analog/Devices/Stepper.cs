@@ -517,7 +517,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
                 }
 
                 if (!ctx.IsDc && _mode[p] == 0 && Enabled)
-                    _ff[p] = Math.Max(-_vmot, Math.Min(_vmot, _ff[p] + Gain * (_target[p] - _i[p]) * ctx.Dt / IntegralTime));
+                    _ff[p] = Math.Max(-_vmot, Math.Min(_vmot, _ff[p] + Gain * (_target[p] - _i[p]) * Math.Min(ctx.Dt, IntegralTime) / IntegralTime));
                 if (!Enabled) _ff[p] = 0;
             }
 

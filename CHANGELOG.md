@@ -113,6 +113,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A circuit at rest no longer moves a fuse's or a protection chip's moment:** with the longer steps a resting circuit takes, a part that reaches a limit after a time was noticed only at the end of the step: a Li-ion protection chip cut at 18.7 ms instead of its 10 ms delay, a 1 A fuse at 2 A blew at 70 ms instead of 64.3 ms. The fuse, the protection chip (its delay and the retry a second later), a diode's surge limit (its I²t now solved over the step) and an ESC's signal-loss stop end a step at that moment; the stepper driver's and the switching regulator's integral no longer overshoot on a step longer than their integral time.
 - **An exported FMU warned of an open pin on its input:** the pin alone on an input port's net was reported as connected nowhere, though the port drives that net.
 - **Hardware-compatible sketches with TLS no longer fall back:** a sketch including `WiFiClientSecure.h` or `NetworkClientSecure.h` was sent to the fast mode, though TLS has run on the emulator with the firmware's own mbedTLS since TLS came to the world's server.
 - **BLE scans in short steps heard nothing:** an advertiser was heard only over a scan window longer than its interval; advertising events now fall at times of their own, so a long scan and the same span in short steps hear the same.

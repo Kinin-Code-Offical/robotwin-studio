@@ -67,6 +67,12 @@ namespace RobotTwin.CoreSim.Analog.Devices
         // Fusing integral of the over-current: ∫I²dt above the rating, leaking away with the junction's thermal time.
         private double _overloadI2t;
 
+        /// <summary>The fusing integral's leak time (the junction's).</summary>
+        private const double OverloadTau = 0.05;
+
+        /// <summary>[quiet] When the last step was taken, for the moment the fusing integral reaches its limit.</summary>
+        private double _acceptedAt = double.NaN;
+
         /// <summary>Junction-to-ambient thermal resistance in K/W; 0 disables self-heating.</summary>
         public double ThermalResistance { get; set; }
 
@@ -112,6 +118,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             _vIter = 0.0;
             _vAccepted = 0.0;
             _overloadI2t = 0.0;
+            _acceptedAt = double.NaN;
             Thermal?.Reset(25.0);
             Voltage = Current = Power = 0.0;
             UpdateTemperature(25.0);
@@ -236,13 +243,31 @@ namespace RobotTwin.CoreSim.Analog.Devices
                 double surge = EffectiveSurge;
                 double limit = surge * surge * 0.0083 * 0.5;
                 double i = Math.Abs(Current);
-                _overloadI2t *= Math.Exp(-ctx.Dt / 0.05);
-                if (i > MaxCurrent) _overloadI2t += i * i * ctx.Dt;
-                if (i > 3.0 * surge || _overloadI2t > limit)
+                // x' = I²·[I > rating] − x/τ, solved over the step (a long step at rest gives what many short ones do)
+                double decay = Math.Exp(-ctx.Dt / OverloadTau);
+                _overloadI2t = _overloadI2t * decay + (i > MaxCurrent ? i * i * OverloadTau * (1.0 - decay) : 0.0);
+                _acceptedAt = ctx.Time;
+                if (i > 3.0 * surge || _overloadI2t >= limit * (1.0 - 1e-9))
                 {
                     Fail(FailureMode.Open, $"{Current * 1000.0:F0} mA ile yandı (anma {MaxCurrent * 1000.0:F0} mA, darbe sınırı {surge:F1} A)", ctx);
                 }
             }
+        }
+
+        /// <summary>
+        /// [quiet] At a steady over-current, the moment the fusing integral reaches the surge limit: a step ends there, so the
+        /// junction fails when it would and not at the end of a long step taken while the circuit was at rest.
+        /// </summary>
+        public override double NextBreakpoint(double time)
+        {
+            if (IsFailed || MaxCurrent <= 0.0 || double.IsNaN(_acceptedAt)) return double.PositiveInfinity;
+            double i = Math.Abs(Current);
+            if (i <= MaxCurrent) return double.PositiveInfinity;
+            double surge = EffectiveSurge;
+            double limit = surge * surge * 0.0083 * 0.5, target = i * i * OverloadTau;
+            if (target <= limit || _overloadI2t >= limit) return double.PositiveInfinity;
+            double t = _acceptedAt + OverloadTau * Math.Log((target - _overloadI2t) / (target - limit));
+            return t > time ? t : double.PositiveInfinity;
         }
 
         public override void Report(ISignalSink sink)
