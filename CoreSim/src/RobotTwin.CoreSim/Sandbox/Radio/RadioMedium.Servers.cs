@@ -43,11 +43,13 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
         }
 
         /// <summary>A stream to a server: a session on it, or −3 when nothing listens on the port.</summary>
-        private int ServerConnect(Esp32RadioNode e, WifiNetwork net, uint ip, ushort port, double t)
+        private int ServerConnect(Esp32RadioNode e, WifiNetwork net, uint ip, ushort port, double t, bool plainTls = false)
         {
             var srv = _servers.FirstOrDefault(s => s.Ip == ip);
             if (srv == null || !HasUplink(net)) return -2;
-            var session = srv.Open(port, e.Name, t + srv.Latency);
+            // [netsrv-tls] the fast mode's WiFiClientSecure has no TLS stack: it reaches the same service in plain
+            ushort service = plainTls && srv.Tls ? port == 8883 ? (ushort)1883 : port == 443 ? (ushort)80 : port : port;
+            var session = srv.Open(service, e.Name, t + srv.Latency);
             if (session == null) return -3;
             var c = new StreamConnection
             {
@@ -63,6 +65,7 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
         {
             if (c.Session == null) return;
             c.LastT = Math.Max(c.LastT, t);
+            if (c.Open) c.Session.Poll(t);   // [netsrv-tls]
             while (c.Session.Outbox.Count > 0)
             {
                 var (data, at) = c.Session.Outbox.Dequeue();
@@ -76,6 +79,16 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
             {
                 c.SessionEnded = true;
                 c.Session.Closed(c.LastT);
+            }
+        }
+
+        /// <summary>[netsrv-tls] The fast mode's secure client: a stream to a server's TLS port, the service in plain.</summary>
+        public int StreamConnectSecure(Esp32RadioNode e, uint ip, ushort port, double t)
+        {
+            lock (_gate)
+            {
+                var net = NetworkOf(e);
+                return net == null ? -2 : ServerConnect(e, net, ip, port, t, plainTls: true);
             }
         }
 

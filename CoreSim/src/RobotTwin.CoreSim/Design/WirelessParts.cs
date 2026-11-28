@@ -67,6 +67,7 @@ namespace RobotTwin.CoreSim.Design
                 new ParameterDefinition("http", "HTTP sunucusu (80)", "açık", "", new[] { "açık", "kapalı" }),
                 new ParameterDefinition("http_body", "HTTP yanıtı (GET)", "Merhaba RobotWin", ""),
                 new ParameterDefinition("ntp", "NTP (123)", "açık", "", new[] { "açık", "kapalı" }),
+                new ParameterDefinition("tls", "TLS (MQTT 8883, HTTPS 443)", "açık", "", new[] { "açık", "kapalı" }),
                 new ParameterDefinition("latency", "Gecikme (tek yön)", "10m", "s"));
             Preset(lib, "net-server", "İnternet Sunucusu", server.Id, "MQTT aracısı, HTTP sunucusu, NTP; DNS ile her ad");
 

@@ -28,6 +28,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
         public const int UdpSend = 0x21;          // in: u32 ip, u16 dport, u16 sport, payload    ret: receivers
         public const int UdpRecv = 0x22;          // in: u16 port   out: u32 ip, u16 sport, u16 len, payload  ret: bytes written (0 = none)
         public const int TcpListen = 0x23;        // in: u16 port, u16 on
+        public const int TcpConnectSecure = 0x2A; // [netsrv-tls] in: u32 ip, u16 port   ret: id > 0 or < 0 (a server's TLS port, in plain)
         public const int TcpConnect = 0x24;       // in: u32 ip, u16 port     ret: id > 0 or < 0
         public const int TcpAccept = 0x25;        // in: u16 port   out: i32 id, u32 ip, u16 port
         public const int TcpSend = 0x26;          // in: i32 id, payload      ret: bytes or -1

@@ -138,7 +138,7 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
                         uint ip = m.ResolveName(Text(p, "ip", "10.0.0.1"));
                         var srv = new NetServer(o.Id, o.Name, ip != 0 ? ip : RadioMedium.Ip(10, 0, 0, 1))
                         {
-                            AnyName = On("any_name"), Mqtt = On("mqtt"), Http = On("http"), Ntp = On("ntp"),
+                            AnyName = On("any_name"), Mqtt = On("mqtt"), Http = On("http"), Ntp = On("ntp"), Tls = On("tls"),
                             HttpBody = Text(p, "http_body", "Merhaba RobotWin"),
                             Latency = Math.Max(0, Num(p, "latency", 0.01)),
                             EpochAtStart = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() / 1000.0

@@ -104,6 +104,7 @@ typedef struct rw_host_api {
 #define RW_RADIO_TCP_SEND        0x26  /* in: i32 id, payload; ret: bytes or -1 */
 #define RW_RADIO_TCP_RECV        0x27  /* in: i32 id; out: payload; ret: bytes, 0, -1 closed */
 #define RW_RADIO_TCP_CLOSE       0x28  /* in: i32 id */
+#define RW_RADIO_TCP_CONNECT_SECURE 0x2A /* [netsrv-tls] in: u32 ip, u16 port; a server's TLS port, its service in plain */
 #define RW_RADIO_TCP_STATE       0x29  /* in: i32 id; out: i32 connected, i32 available, u32 ip, u16 port */
 #define RW_RADIO_BLE_INIT        0x30  /* in: device name; out: u8 bt_mac[6] */
 #define RW_RADIO_BLE_ADV         0x31  /* in: i32 on, i32 interval_ms, char name[32], char uuid[40], u8 mfr_len, u8 mfr[31] */

@@ -304,6 +304,8 @@ Each popular Arduino library was built with a small sketch of its own in both mo
 | ArduinoJson | 7.4.3 | ✓ | ✓ | `{"a":1,"b":[2,3],"c":4.5}` |  |
 | PubSubClient | 2.8 | ✓ | ✓ | `wifi=1 connect=1 state=0 got=rw/test=merhaba` | the MQTT broker of the world's internet server: the name resolved by DNS, the message back from the broker |
 | HTTPClient (core) | — | ✓ | ✓ | `get=200 unix=1 post=200 read=200 back=sicak=1` | the world's internet server; http:// in the fast mode (https:// in the hardware-compatible mode) |
+| PubSubClient (TLS, 8883) | 2.8 | ✓ | ✓ | `tls=1 connect=1 got=rw/tls=gizli` | `WiFiClientSecure` + `setInsecure()`: mbedTLS's handshake in a real-chip build; the encryption skipped in the fast mode |
+| HTTPS (HTTPClient + `WiFiClientSecure`) | — | ✓ | ✓ | `https=200 unix=1` | TLS on 443; mbedTLS in a real-chip build |
 | NTP clock (core: `configTime`) | — | ✓ | ✓ | `ntp=1 year=2026` | pool.ntp.org resolves to the world's server; real SNTP in both modes |
 | Adafruit SSD1306 (+ GFX, BusIO) | 2.5.18 | ✓ | ✓ | `begin=1 w=128` | no display fitted: drawing runs, I²C unanswered |
 | DHT sensor library | 1.4.7 | ✓ | ✓ | NaN | no sensor fitted |

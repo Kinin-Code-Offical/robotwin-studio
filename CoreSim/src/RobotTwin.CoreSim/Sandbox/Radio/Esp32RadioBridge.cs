@@ -193,6 +193,8 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
                     return 0;
                 case Esp32RadioOp.TcpConnect:
                     return m.StreamConnect(e, P.U32(i, 0), P.U16(i, 4), t);
+                case Esp32RadioOp.TcpConnectSecure:   // [netsrv-tls]
+                    return m.StreamConnectSecure(e, P.U32(i, 0), P.U16(i, 4), t);
                 case Esp32RadioOp.TcpAccept:
                 {
                     var (id, ip, port) = m.StreamAccept(e, P.U16(i, 0));

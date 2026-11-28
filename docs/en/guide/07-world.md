@@ -763,6 +763,7 @@ The **Internet Server** is a server on the world's internet, behind the modem. B
 - **MQTT broker** (1883): MQTT 3.1.1; QoS 0, 1 and 2, retained messages, the `+` and `#` wildcards, the will message. Libraries such as PubSubClient connect, subscribe and publish; what one board publishes another receives.
 - **HTTP server** (80): GET gives what was last posted to a path (otherwise the **HTTP answer**), `/time` the world's clock as JSON; POST and PUT keep the body under their path.
 - **NTP** (123): the world's clock. `configTime(0, 0, "pool.ntp.org")` and `getLocalTime` work.
+- **TLS**: MQTT on 8883, HTTPS on 443, with a self-signed certificate (RSA 2048, the server's name in it). A board connects with `WiFiClientSecure` and `setInsecure()`. In a real-chip build the firmware's own mbedTLS does the handshake; in the fast mode the encryption is skipped and the same service is reached in plain.
 - **DNS:** the modem resolves the server's **name** (`sunucu.robotwin` by default) to its **address** (`10.0.0.1` by default). With **Every name to this server** on, every name goes to this server as it would on the internet: names such as `broker.hivemq.com` and `pool.ntp.org` work unchanged.
 - **Latency** is the internet's delay one way (10 ms by default).
 

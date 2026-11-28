@@ -24,14 +24,14 @@ bool HTTPClient::begin(WiFiClient& client, String url) {
     _client = &client;
     int scheme = url.indexOf("://");
     String rest = url;
+    bool https = false;
     if (scheme >= 0) {
         String proto = url.substring(0, scheme);
-        if (!proto.equalsIgnoreCase("http")) {
-            log_e("only http:// in the fast mode (an https:// sketch runs in the hardware-compatible mode)");
-            return false;
-        }
+        https = proto.equalsIgnoreCase("https");
+        if (!https && !proto.equalsIgnoreCase("http")) return false;
         rest = url.substring(scheme + 3);
     }
+    if (https && _client == &_own) _client = &_ownSecure;   /* [netsrv-tls] a secure client of its own */
     int slash = rest.indexOf('/');
     String hostPort = slash >= 0 ? rest.substring(0, slash) : rest;
     _uri = slash >= 0 ? rest.substring(slash) : String("/");
@@ -41,7 +41,7 @@ bool HTTPClient::begin(WiFiClient& client, String url) {
         hostPort = hostPort.substring(at + 1);
     }
     int colon = hostPort.indexOf(':');
-    _port = 80;
+    _port = https ? 443 : 80;
     if (colon >= 0) {
         _port = (uint16_t)hostPort.substring(colon + 1).toInt();
         hostPort = hostPort.substring(0, colon);

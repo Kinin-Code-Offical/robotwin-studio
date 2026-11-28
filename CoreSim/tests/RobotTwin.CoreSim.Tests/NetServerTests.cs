@@ -120,6 +120,100 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True(MqttBroker.Matches("a/+/c", "a/b/c") && MqttBroker.Matches("a/#", "a/b/c") && !MqttBroker.Matches("a/+", "a/b/c") && !MqttBroker.Matches("#", "$SYS/x"));
         }
 
+        /// <summary>[netsrv-tls] A TLS client over the medium's stream: the server's certificate, MQTT on 8883 and HTTPS on 443 inside.</summary>
+        private sealed class MediumStream : System.IO.Stream
+        {
+            private readonly RadioMedium _m;
+            private readonly Esp32RadioNode _n;
+            private readonly int _id;
+            public double T;
+
+            public MediumStream(RadioMedium m, Esp32RadioNode n, int id, double t)
+            {
+                _m = m;
+                _n = n;
+                _id = id;
+                T = t;
+            }
+
+            public override int Read(byte[] buffer, int offset, int count)
+            {
+                var tmp = new byte[count];
+                for (int k = 0; k < 4000; k++, T += 0.005)
+                {
+                    int got = _m.StreamReceive(_n, _id, tmp, T);
+                    if (got < 0) return 0;
+                    if (got > 0)
+                    {
+                        Array.Copy(tmp, 0, buffer, offset, got);
+                        return got;
+                    }
+                }
+
+                return 0;
+            }
+
+            public override void Write(byte[] buffer, int offset, int count)
+            {
+                var b = new byte[count];
+                Array.Copy(buffer, offset, b, 0, count);
+                _m.StreamSend(_n, _id, b, T);
+            }
+
+            public override bool CanRead => true;
+            public override bool CanSeek => false;
+            public override bool CanWrite => true;
+            public override long Length => throw new NotSupportedException();
+            public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+            public override void Flush() { }
+            public override long Seek(long offset, System.IO.SeekOrigin origin) => throw new NotSupportedException();
+            public override void SetLength(long value) => throw new NotSupportedException();
+        }
+
+        [Fact]
+        public void TlsCarriesMqttAndHttpsWithTheServersCertificate()
+        {
+            var a = Node("a", 1);
+            var (m, s, t) = World(a);
+            System.Security.Cryptography.X509Certificates.X509Certificate? seen = null;
+            System.Net.Security.SslStream Open(ushort port)
+            {
+                int id = m.StreamConnect(a, s.Ip, port, t);
+                Assert.True(id > 0);
+                var ssl = new System.Net.Security.SslStream(new MediumStream(m, a, id, t), false, (_, cert, _, _) =>
+                {
+                    seen = cert;
+                    return true;   // setInsecure(): the board takes any certificate
+                });
+                ssl.AuthenticateAsClient("sunucu.robotwin");
+                return ssl;
+            }
+
+            using (var mqtt = Open(8883))
+            {
+                Assert.Contains("CN=sunucu.robotwin", seen!.Subject);
+                var c = Connect("tls-client");
+                mqtt.Write(c, 0, c.Length);
+                mqtt.Flush();
+                var ack = new byte[4];
+                int n = mqtt.Read(ack, 0, 4);
+                Assert.Equal(new byte[] { 0x20, 2, 0, 0 }, ack.Take(n).ToArray());
+            }
+
+            using (var https = Open(443))
+            {
+                var req = Encoding.ASCII.GetBytes("GET /time HTTP/1.1\r\nHost: sunucu\r\nConnection: close\r\n\r\n");
+                https.Write(req, 0, req.Length);
+                https.Flush();
+                var buf = new byte[512];
+                int n = https.Read(buf, 0, buf.Length);
+                var text = Encoding.ASCII.GetString(buf, 0, n);
+                Assert.StartsWith("HTTP/1.1 200 OK", text);
+            }
+
+            Assert.StartsWith("-----BEGIN CERTIFICATE-----", s.CertificatePem);
+        }
+
         [Fact]
         public void HttpAndNtpAnswerFromTheWorldsClock()
         {

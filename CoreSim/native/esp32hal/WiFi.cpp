@@ -478,7 +478,7 @@ int WiFiClient::connect(IPAddress ip, uint16_t port) {
     }
 
     IpPort in = {(uint32_t)ip, port};
-    int id = rw::radio(RW_RADIO_TCP_CONNECT, &in, sizeof in, nullptr, 0);
+    int id = rw::radio(_secure ? RW_RADIO_TCP_CONNECT_SECURE : RW_RADIO_TCP_CONNECT, &in, sizeof in, nullptr, 0);   /* [netsrv-tls] */
     if (id <= 0) {
         // unreachable: SYN retries until the timeout; refused: RST comes back at once
         rw::sleep_until(rw::now_ns() + (id == -3 ? 3000000ull : 3000000000ull));

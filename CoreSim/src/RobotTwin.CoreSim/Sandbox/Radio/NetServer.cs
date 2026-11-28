@@ -18,6 +18,9 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
         bool Closing { get; }
 
         void Closed(double t);
+
+        /// <summary>[netsrv-tls] A chance to send what came up on its own (a TLS session encrypts its session's publishes).</summary>
+        void Poll(double t);
     }
 
     /// <summary>
@@ -51,6 +54,14 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
         public bool Http { get; set; } = true;
 
         public bool Ntp { get; set; } = true;
+
+        /// <summary>[netsrv-tls] MQTT over TLS on 8883 and HTTPS on 443, with a self-signed certificate.</summary>
+        public bool Tls { get; set; } = true;
+
+        /// <summary>[netsrv-tls] The server's certificate as PEM, for a sketch's setCACert().</summary>
+        public string CertificatePem => TlsSession.CertificatePem(CertificateName);
+
+        internal string CertificateName => Hostnames.Count > 0 ? Hostnames[0] : "sunucu.robotwin";
 
         /// <summary>The answer to a GET of a path nothing was posted to.</summary>
         public string HttpBody { get; set; } = "Merhaba RobotWin";
@@ -86,6 +97,8 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
         {
             if (port == 1883 && Mqtt) return Broker.Open(client, t);
             if (port == 80 && Http) return new HttpSession(this, client);
+            if (port == 8883 && Mqtt && Tls) return new TlsSession(Broker.Open(client, t), CertificateName, Latency);   // [netsrv-tls]
+            if (port == 443 && Http && Tls) return new TlsSession(new HttpSession(this, client), CertificateName, Latency);
             return null;
         }
 
@@ -272,6 +285,10 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
         private bool _clean;
 
         public void Closed(double t) => _broker.Gone(this, t, _clean);
+
+        public void Poll(double t)
+        {
+        }
 
         private void Send(double t, params byte[][] parts) => Outbox.Enqueue((parts.SelectMany(p => p).ToArray(), t + _broker.Latency));
 
@@ -495,6 +512,10 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
         public bool Closing { get; private set; }
 
         public void Closed(double t)
+        {
+        }
+
+        public void Poll(double t)
         {
         }
 

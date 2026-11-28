@@ -761,6 +761,7 @@ ESP32 taslakları kamerayı gerçek `esp_camera` arayüzüyle kullanır: `esp_ca
 - **MQTT aracısı** (1883): MQTT 3.1.1; QoS 0, 1 ve 2, saklanan iletiler, `+` ve `#` jokerleri, vasiyet iletisi. PubSubClient gibi kütüphaneler bağlanır, abone olur, yayınlar; bir kartın yayınını öbürü alır.
 - **HTTP sunucusu** (80): GET bir yola en son gönderileni (yoksa **HTTP yanıtı**nı), `/time` dünyanın saatini JSON olarak verir; POST ve PUT gövdeyi o yolda saklar.
 - **NTP** (123): dünyanın saati. `configTime(0, 0, "pool.ntp.org")` ve `getLocalTime` çalışır.
+- **TLS**: MQTT 8883'te, HTTPS 443'te, kendinden imzalı bir sertifikayla (RSA 2048, sunucunun adı içinde). Kart `WiFiClientSecure` ile `setInsecure()` diyerek bağlanır. Gerçek yonga derlemesinde el sıkışmayı yazılımın kendi mbedTLS'i yapar; hızlı modda şifreleme atlanır, aynı servise düz bağlanılır.
 - **DNS:** modem sunucunun **adını** (öntanımlı `sunucu.robotwin`) onun **adresine** (öntanımlı `10.0.0.1`) çözer. **Tüm adlar bu sunucuya** açıkken her ad, internetteki gibi bu sunucuya gider: `broker.hivemq.com`, `pool.ntp.org` gibi adlar değiştirilmeden çalışır.
 - **Gecikme** bir yönde internetin gecikmesidir (öntanımlı 10 ms).
 

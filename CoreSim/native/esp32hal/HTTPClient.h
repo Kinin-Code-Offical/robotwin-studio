@@ -2,12 +2,13 @@
  * [netsrv] The core's HTTPClient for the fast mode, over WiFiClient and the world's network: begin() with an http:// URL
  * (or host, port, path), headers, GET / POST / PUT / PATCH / DELETE / sendRequest, the reply's status, headers and body
  * (Content-Length, chunked, or until the server closes), basic authorisation, timeouts, and the same error codes as the
- * core (HTTPC_ERROR_*). https:// is not taken here: such a sketch runs in the hardware-compatible mode, where the core's
- * own HTTPClient and mbedTLS run.
+ * core (HTTPC_ERROR_*). https:// goes through a WiFiClientSecure (WiFiClientSecure.h: the world server's service in plain;
+ * in the hardware-compatible mode the core's own HTTPClient and mbedTLS run).
  */
 #pragma once
 #include "Arduino.h"
 #include "WiFi.h"
+#include "WiFiClientSecure.h"
 #include <vector>
 
 #define HTTPCLIENT_DEFAULT_TCP_TIMEOUT (5000)
@@ -85,6 +86,7 @@ private:
     int handleHeaderResponse();
     bool readLine(String& line);
     WiFiClient _own;
+    WiFiClientSecure _ownSecure;
     WiFiClient* _client = nullptr;
     String _host, _uri, _userAgent = "ESP32HTTPClient", _auth, _headers, _body;
     uint16_t _port = 80, _timeout = HTTPCLIENT_DEFAULT_TCP_TIMEOUT;

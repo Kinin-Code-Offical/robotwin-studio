@@ -304,6 +304,8 @@ Popüler Arduino kütüphanelerinin her biri kendi küçük çizimiyle iki modda
 | ArduinoJson | 7.4.3 | ✓ | ✓ | `{"a":1,"b":[2,3],"c":4.5}` |  |
 | PubSubClient | 2.8 | ✓ | ✓ | `wifi=1 connect=1 state=0 got=rw/test=merhaba` | dünyanın internet sunucusundaki MQTT aracısı: ad DNS ile çözülür, ileti aracıdan geri gelir |
 | HTTPClient (çekirdek) | — | ✓ | ✓ | `get=200 unix=1 post=200 read=200 back=sicak=1` | dünyanın internet sunucusu; hızlı modda http:// (https:// donanım uyumlu modda) |
+| PubSubClient (TLS, 8883) | 2.8 | ✓ | ✓ | `tls=1 connect=1 got=rw/tls=gizli` | `WiFiClientSecure` + `setInsecure()`: gerçek yongada mbedTLS el sıkışması; hızlı modda şifreleme atlanır |
+| HTTPS (HTTPClient + `WiFiClientSecure`) | — | ✓ | ✓ | `https=200 unix=1` | 443'te TLS; gerçek yongada mbedTLS |
 | NTP saati (çekirdek: `configTime`) | — | ✓ | ✓ | `ntp=1 year=2026` | pool.ntp.org dünyanın sunucusuna çözülür; iki modda da gerçek SNTP |
 | Adafruit SSD1306 (+ GFX, BusIO) | 2.5.18 | ✓ | ✓ | `begin=1 w=128` | ekran takılı değil: çizim çalışır, I²C yanıtsız |
 | DHT sensor library | 1.4.7 | ✓ | ✓ | NaN | duyarga takılı değil |

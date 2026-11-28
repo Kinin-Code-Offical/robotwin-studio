@@ -199,6 +199,9 @@ public:
     uint16_t remotePort();
     int fd() const { return _id; }
 
+protected:
+    bool _secure = false;   /* [netsrv-tls] WiFiClientSecure */
+
 private:
     int fill();
     int _id = 0;
