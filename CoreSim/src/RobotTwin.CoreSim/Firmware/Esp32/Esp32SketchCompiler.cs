@@ -285,11 +285,14 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                 }
 
                 if (vla != null) vla.Overlay(result.Libraries, Path.Combine(buildDir, "vla"), log);
+                string? fastLed = Esp32FastLedOverlay.Apply(result.Libraries, Path.Combine(buildDir, "fastled"), log, vla);   // [esp32fast]
                 var libIncludes = new StringBuilder();
                 foreach (var dir in result.Libraries.SelectMany(l => l.IncludeDirs)) libIncludes.Append(" /I\"").Append(dir).Append('"');
                 var defines = new StringBuilder(BoardDefines);
                 if (vla != null && vla.Any) defines.Append(" /FI\"rw_vla.h\"");   // the rewritten declarations' type
                 foreach (var d in Defines) defines.Append(" /D\"").Append(d).Append('"');
+                // [esp32fast] FastLED on its PC platform, every unit starting with its prelude
+                if (fastLed != null) defines.Append(" /D\"").Append(Esp32FastLedOverlay.Define).Append("\" /FI\"").Append(fastLed).Append('"');
 
                 var objects = new List<string>();
                 for (int i = 0; i < result.Libraries.Count; i++)

@@ -110,13 +110,22 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             }
         }
 
-        /// <summary>A reported path in a copy made by an earlier attempt, as the original's.</summary>
+        /// <summary>A reported path in a copy made by an earlier attempt (this rewrite's, or FastLED's), as the original's.</summary>
         private string Original(string path)
         {
             foreach (var kv in _copies)
                 if (path.StartsWith(kv.Key, StringComparison.OrdinalIgnoreCase))
                     return kv.Value + path.Substring(kv.Key.Length);
-            return path;
+            return Esp32FastLedOverlay.OriginalOf(path) ?? path;
+        }
+
+        /// <summary>[esp32fast] The copy this build made of a library folder, or null.</summary>
+        public string? CopyOf(string folder)
+        {
+            foreach (var kv in _copies)
+                if (string.Equals(kv.Value, folder, StringComparison.OrdinalIgnoreCase) && Directory.Exists(kv.Key))
+                    return kv.Key;
+            return null;
         }
 
         /// <summary>

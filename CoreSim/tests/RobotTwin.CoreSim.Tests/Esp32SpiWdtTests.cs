@@ -159,6 +159,75 @@ void loop() { delay(100); }
         }
 
         [Esp32Fact]
+        public void FastLedLightsTheWiredStripInTheFastMode()
+        {
+            // [esp32fast] FastLED on its PC platform with the simulation's RMT (Esp32FastLedOverlay). The library is not in
+            // the repository: RW_FASTLED_LIBROOT names a folder holding FastLED (as an Arduino libraries folder does).
+            // FastLED 3.10 and later are left to the hardware-compatible mode: the test needs a 3.9 (3.9.13 tested).
+            string? root = Environment.GetEnvironmentVariable("RW_FASTLED_LIBROOT");
+            if (root == null || !Directory.Exists(Path.Combine(root, "FastLED"))) return;
+            if (Esp32FastLedOverlay.LibraryVersion(Path.Combine(root, "FastLED")) is { } v && v >= new Version(3, 10)) return;
+            var w = new WorldDocument();
+            var esp = w.AddComponent(Lib, Esp32Parts.DevKitCId, new WorldPose());
+            var eight = w.AddComponent(Lib, "ws2812-strip", new WorldPose { X = 0.1 });
+            Wire(w, esp, "5V", eight, "VDD");
+            Wire(w, esp, "GND1", eight, "GND");
+            Wire(w, esp, "IO5", eight, "DIN");
+            esp.Firmware = new FirmwareSource
+            {
+                FileName = "fastled.ino",
+                Source = @"
+#include <FastLED.h>
+CRGB leds[8];
+void setup() {
+  Serial.begin(115200);
+  pinMode(2, OUTPUT);   // the HAL's pin numbers stay the HAL's with FastLED in the build
+  FastLED.addLeds<WS2812B, 5, GRB>(leds, 8);
+  leds[0] = CRGB(255, 0, 0);
+  leds[1] = CRGB(0, 255, 0);
+  leds[7] = CRGB::Blue;
+  FastLED.show();
+  Serial.printf(""shown\n"");
+}
+void loop() {
+  delay(100);
+  if (millis() < 1500) return;
+  FastLED.setBrightness(50);
+  fill_solid(leds + 2, 3, CRGB(200, 100, 0));
+  FastLED.show();
+}
+"
+            };
+            string dir = Path.Combine(Path.GetTempPath(), "robotwin-esp32-fastled-" + Guid.NewGuid().ToString("N").Substring(0, 8));
+            var options = new RunnerOptions
+            {
+                Esp32Builder = src =>
+                {
+                    var compiler = new Esp32SketchCompiler();
+                    compiler.LibraryRoots.Add(root);
+                    var build = compiler.Compile(src, dir);
+                    Assert.True(build.Success, string.Join("\n", build.Diagnostics) + "\n" + build.Log);
+                    return build.DllPath;
+                }
+            };
+            using var runner = new WorldRunner(w, options);
+            runner.Step(1.0);
+            var strip = runner.Compiled!.Circuit.Devices.OfType<Ws2812Load>().Single();
+            _out.WriteLine(string.Concat(runner.ReadSerial(null, false).Values));
+            var c = strip.Strip.Colors;
+            Assert.Equal(((byte)255, (byte)0, (byte)0), c[0]);
+            Assert.Equal(((byte)0, (byte)255, (byte)0), c[1]);
+            Assert.Equal(((byte)0, (byte)0, (byte)0), c[2]);
+            Assert.Equal(((byte)0, (byte)0, (byte)255), c[7]);
+
+            runner.Step(1.0);   // brightness 50/255: the three filled LEDs at about a fifth of (200, 100, 0), FastLED's dithering aside
+            _out.WriteLine($"dimmed {c[3]}, first {c[0]}");
+            Assert.InRange(c[3].R, 36, 42);
+            Assert.InRange(c[3].G, 17, 22);
+            Assert.True(c[0].R < 60);
+        }
+
+        [Esp32Fact]
         public void NeoPixelLibraryAndRgbLedWriteLightTheWiredStrips()
         {
             // [neopixel] The fast mode: Adafruit_NeoPixel on an 8-LED strip at IO5, rgbLedWrite on a single LED at IO18.

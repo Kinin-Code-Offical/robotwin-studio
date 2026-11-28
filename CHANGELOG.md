@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **FastLED in the ESP32 fast mode:** FastLED 3.9 builds in the fast mode itself, on its own PC platform with the simulation's pins, clock and RMT under it: `FastLED.show()` lights the strip wired to the pin, with FastLED's colour order, brightness, correction and dithering. FastLED 3.10 and later still run their real-chip build on the emulator.
+
 ### Changed
 
 - **A still 3D view costs next to nothing:** a frame in which nothing changed (the same things in the same places with the same materials and pictures, the same lights, camera and size) is left on screen: the GPU does no work, the interface does not wait for it and WPF has nothing to compose. In the 1.5 s after a world opens the interface spent 211 ms drawing the glider, now 8 ms; the factory cell 511 ms, now 54.
