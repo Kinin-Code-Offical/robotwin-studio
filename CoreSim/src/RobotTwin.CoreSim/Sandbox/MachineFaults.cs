@@ -52,6 +52,13 @@ namespace RobotTwin.CoreSim.Sandbox
             new Fault("leak", CellParts.CylinderId, "Conta kaçağı", "Piston contası aşınmış: hava ön hazneden atmosfere kaçar; silindir yavaşlar, ileride basınç ve kuvvet düşer.", 0.2, "L/(s·bar)"),
             new Fault("valve_stuck", CellParts.CylinderId, "Valf takılı", "Sürgü kirden takılmış: bobin enerjilense de bırakılsa da valf olduğu yerde kalır."),
             new Fault("low_supply", CellParts.CylinderId, "Düşük besleme", "Kompresör ya da hat sorunu: besleme basıncı düşer, silindirin kuvveti azalır.", 2.5, "bar"),
+            // [hydr] the oil side: a spool jammed by dirt, a worn piston seal, a worn pump, a relief valve that opens early, a
+            // tripped motor (Sandbox/WorldPhysics.Hydraulics.cs, through the same flow balance as the healthy circuit)
+            new Fault("valve_stuck", CellParts.HydraulicCylinderId, "Valf takılı", "Sürgü kirden takılmış: bobinler ne yaparsa yapsın valf olduğu konumda kalır."),
+            new Fault("internal_leak", CellParts.HydraulicCylinderId, "İç kaçak (piston contası)", "Piston contası aşınmış: yağın bir kısmı pistonun öbür yanına geçip tanka döner; silindir yük altında yavaşlar, uçta dururken de debi çeker ve yağı ısıtır.", 0.05, "L/(dk·bar)"),
+            new Fault("pump_worn", CellParts.HydraulicUnitId, "Pompa aşınmış", "Dişliler ve gövde aşınmış: pompanın içinde geri kaçan yağ artar; debi düşer, silindirler yavaşlar, kaçan yağ ısınır.", 60, "% hacimsel verim"),
+            new Fault("relief_low", CellParts.HydraulicUnitId, "Emniyet valfi düşük", "Yayı yorulmuş ya da ayarı kaçmış emniyet valfi erken açar: hat basıncı ve silindirlerin kuvveti düşer, basınç anahtarı (PS) hiç kapanmaz.", 40, "bar"),
+            new Fault("motor_trip", CellParts.HydraulicUnitId, "Motor koruması attı", "Aşırı akım ya da ısınmayla motor koruma şalteri açtı: pompa durur, hat basıncı düşer, RUN çıkışı kapanır."),
             new Fault("network_down", CellParts.ModbusIoId, "Ağ kopuk", "Kablo çıkmış ya da anahtar arızalı: modül Modbus isteklerine yanıt vermez; çıkışları son durumunda kalır."),
             // [sensorfault] Sensors, as they fail on a robot: a drifting gyro, a frozen or silent chip, a magnet near the
             // compass, a lost sky, a dirty window or lens, a dead emitter (Sandbox/Sensing/WorldSensing.cs).

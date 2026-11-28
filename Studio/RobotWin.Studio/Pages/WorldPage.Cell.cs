@@ -665,7 +665,7 @@ namespace RobotWin.Studio.Pages
                     }
                     else
                     {
-                        sb.AppendLine($"Hat        : {u.Pressure / 1e5:0.0} bar (emniyet {u.Relief / 1e5:0} bar)");
+                        sb.AppendLine($"Hat        : {u.Pressure / 1e5:0.0} bar (emniyet {u.ActiveRelief / 1e5:0} bar)" + (u.Running ? string.Empty : " · MOTOR DURDU"));
                         sb.AppendLine($"Pompa      : {u.PumpFlow * 60000:0.0} L/dk · emniyetten dönen {u.ReliefFlow * 60000:0.0} L/dk");
                         sb.AppendLine($"Motor      : {u.MotorWatts / 1000:0.00} kW");
                         sb.Append($"Yağ        : {u.OilTemperature:0.0} °C");

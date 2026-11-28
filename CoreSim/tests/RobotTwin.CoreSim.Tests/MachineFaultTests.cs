@@ -19,7 +19,7 @@ namespace RobotTwin.CoreSim.Tests
 
         public MachineFaultTests(ITestOutputHelper output) => _out = output;
 
-        private static MachineFaults.Fault F(string id) => MachineFaults.All.Single(f => f.Id == id);
+        private static MachineFaults.Fault F(string id, WorldObject? on = null) => MachineFaults.All.Single(f => f.Id == id && (on == null || f.PartId == on.PartId));
 
         [Fact]
         public void ADirtyLensLosesAWhiteBoxItSawAMomentAgo()
@@ -47,7 +47,7 @@ namespace RobotTwin.CoreSim.Tests
                 var w = new WorldDocument();
                 var cy = w.AddComponent(PartLibrary.Default, "cylinder-20x100", new WorldPose { Z = 0.05 });
                 cy.IsStatic = true;
-                MachineFaults.Set(cy, F(fault), at);
+                MachineFaults.Set(cy, F(fault, cy), at);
                 var io = w.AddComponent(PartLibrary.Default, "modbus-io-8di8do", new WorldPose { X = -0.4, Y = 0.3 });
                 io.Parameters["port"] = "0";
                 w.Connect(new CableEnd { ObjectId = io.Id, Pin = "DO1" }, new CableEnd { ObjectId = cy.Id, Pin = "SOL" });

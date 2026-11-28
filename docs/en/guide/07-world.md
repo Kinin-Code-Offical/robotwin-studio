@@ -368,6 +368,10 @@ The pressure waves of the oil's compressibility die out within a millisecond, un
 
 A photoelectric sensor, limit switch, pneumatic cylinder or Modbus module can fail at a set time with **Add feature → Fault scenario** in the inspector: a dirty lens (the range drops), a stuck or dead output, a welded contact, a broken lever, a seal leak, a stuck valve, a low supply, a lost network. Set its **start time** and, where it has one, its **size** (the range left, the leak, the pressure); when it begins it is written to **Events**. A PLC program's reaction to the fault (a step that waits forever, a timeout alarm) can so be tried before it meets the real one.
 
+The hydraulic side's faults go through the same flow balance as the healthy circuit:
+- **Hydraulic cylinder:** a stuck valve (the spool stays where it is), an internal leak (a worn piston seal, L/(min·bar): it slows down under load, draws oil even standing at its end stop and heats the oil; the flow over the relief valve falls by as much).
+- **Hydraulic unit:** a worn pump (the volumetric efficiency left, %: the flow and the speed fall with it), a low relief valve (bar: the line pressure and the force fall, the PS pressure switch never closes), a tripped motor protection (the pump stops, the pressure falls to zero, the RUN output goes off).
+
 A robot's sensors can fail the same way:
 - **IMU (MPU-6050):** gyro drift (°/s), vibration noise (m/s²), a frozen reading, no answer on I²C.
 - **Compass (HMC5883L):** a magnet nearby (µT), no answer on I²C.

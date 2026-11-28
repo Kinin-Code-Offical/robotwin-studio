@@ -368,6 +368,10 @@ Yağın sıkışmasıyla oluşan basınç dalgaları milisaniyenin altında sön
 
 Fotosel, sınır anahtarı, pnömatik silindir ve Modbus modülü, denetçide **Özellik ekle → Arıza senaryosu** ile belli bir anda bozulabilir: kirli lens (menzil düşer), takılı ya da ölü çıkış, yapışık kontak, kırık kol, conta kaçağı, takılı valf, düşük besleme, kopuk ağ. **Başlama zamanı** ve varsa **büyüklüğü** (kalan menzil, kaçak, basınç) ayarlanır; arıza başlayınca **Olaylar**'a yazılır. Böylece PLC programının arızaya tepkisi (sonsuza dek bekleyen bir adım, zaman aşımı alarmı) gerçek arızadan önce denenir.
 
+Hidrolik tarafın arızaları sağlam devreyle aynı debi dengesinden geçer:
+- **Hidrolik silindir:** takılı valf (sürgü olduğu yerde kalır), iç kaçak (aşınmış piston contası, L/(dk·bar): yük altında yavaşlar, uçta dururken de yağ çeker ve yağı ısıtır; emniyetten dönen debi o kadar azalır).
+- **Hidrolik ünite:** aşınmış pompa (kalan hacimsel verim, %: debi ve hız onunla düşer), düşük emniyet valfi (bar: hat basıncı ve kuvvet düşer, basınç anahtarı PS kapanmaz), motor koruması atması (pompa durur, basınç sıfırlanır, RUN çıkışı kapanır).
+
 Robotun sensörleri de aynı yoldan bozulabilir:
 - **IMU (MPU-6050):** jiroskop kayması (°/s), titreşim gürültüsü (m/s²), donmuş ölçüm, I²C'den yanıt gelmemesi.
 - **Pusula (HMC5883L):** yakında mıknatıs (µT), I²C'den yanıt gelmemesi.

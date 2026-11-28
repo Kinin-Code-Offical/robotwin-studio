@@ -151,6 +151,59 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Contains(spawns, c => c.Count(double.IsFinite) > 10);
         }
 
+        /// <summary>One stroke out with a fault on the cylinder or the unit, then a while at the end stop.</summary>
+        private (double Out, double Force, double StopFlow, double Line, double Relief, bool Run, int Spool) Faulted(string? cylinderFault, string? unitFault, double limit = 3)
+        {
+            var (world, part, unitPart) = Rig();
+            if (cylinderFault != null) MachineFaults.Set(part, MachineFaults.For(part.PartId).Single(f => f.Id == cylinderFault));
+            if (unitFault != null) MachineFaults.Set(unitPart, MachineFaults.For(unitPart.PartId).Single(f => f.Id == unitFault));
+            using var r = new WorldRunner(world, new RunnerOptions { Firmware = false });
+            var cy = r.Physics!.HydraulicCylinderOf(part.Id)!;
+            var u = r.Physics.HydraulicUnitOf(unitPart.Id)!;
+            var io = r.Physics.ModbusDevices.Single().Image;
+            r.Step(0.05);
+            lock (io.Gate) io.Coils[0] = true;
+            double t = Until(r, () => cy.Extended, limit);
+            r.Step(0.4);
+            _out.WriteLine($"{cylinderFault ?? unitFault ?? "healthy"}: out in {t:0.000} s, force {cy.Force:0} N, flow at the stop {cy.Flow * 60000:0.00} L/min, line {u.Pressure / 1e5:0.0} bar, relief {u.ReliefFlow * 60000:0.0} L/min, motor {(u.Running ? "on" : "off")}");
+            return (t, cy.Force, cy.Flow, u.Pressure, u.ReliefFlow, u.Running, cy.Spool);
+        }
+
+        /// <summary>
+        /// [fault] The oil side's faults act through the same flow balance as the healthy circuit: a worn piston seal keeps
+        /// drawing oil at the end stop (what crosses the piston is c·Δp), a worn pump strokes slower by its lost flow, a
+        /// relief valve that opens early cuts the force, a tripped motor leaves no pressure, a jammed spool ignores its coil.
+        /// </summary>
+        [Fact]
+        public void TheHydraulicFaultsActThroughTheFlowBalance()
+        {
+            double areaA = Math.PI / 4 * 0.04 * 0.04;
+            var healthy = Faulted(null, null);
+            Assert.Equal(0, healthy.StopFlow);
+
+            var leak = Faulted("internal_leak", null);
+            double c = 0.05 / 60000 / 1e5;
+            Assert.InRange(leak.StopFlow, 0.9 * c * leak.Line, 1.05 * c * leak.Line);   // ≈ 5 L/min at 100 bar
+            Assert.True(leak.Relief < healthy.Relief - 0.8 * leak.StopFlow, "what leaks across the piston no longer goes over the relief valve");
+            Assert.True(leak.Out >= healthy.Out - 0.01);
+
+            var worn = Faulted(null, "pump_worn");
+            Assert.InRange(worn.Out / healthy.Out, 0.95 * 0.93 / 0.6, 1.05 * 0.93 / 0.6);
+
+            var low = Faulted(null, "relief_low");
+            Assert.InRange(low.Line, 40e5, 45e5);
+            Assert.InRange(low.Force, 0.95 * areaA * 40e5, 1.12 * areaA * 40e5);
+
+            var trip = Faulted(null, "motor_trip", 0.6);
+            Assert.False(trip.Run);
+            Assert.Equal(0, trip.Line);
+            Assert.True(trip.Out >= 0.6);
+
+            var stuck = Faulted("valve_stuck", null, 0.6);
+            Assert.Equal(0, stuck.Spool);
+            Assert.True(stuck.Out >= 0.6);
+        }
+
         [Fact]
         public void TheClosedCentreHoldsTheRodWhereTheValveLeftIt()
         {

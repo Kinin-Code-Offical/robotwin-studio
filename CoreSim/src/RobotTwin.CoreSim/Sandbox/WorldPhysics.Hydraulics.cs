@@ -24,6 +24,11 @@ namespace RobotTwin.CoreSim.Sandbox
         internal DigitalPin? ExtendedPin, RetractedPin;
         internal double Bore, RodDiameter, Stroke, Kv, CoilVolts, SealFriction, LoadEstimate, LastX = double.NaN;
         internal string UnitName = string.Empty;
+        internal (MachineFaults.Fault Fault, double At, double Value)? Fault;   // [fault]
+        internal bool FaultSaid;
+
+        /// <summary>[fault] A worn piston seal's leak across the piston (m³/s per Pa of the chambers' difference; 0 healthy).</summary>
+        internal double Leak;
 
         /// <summary>The power unit it draws from (null: a supply at its own pressure that never runs short).</summary>
         public HydraulicUnit? Unit { get; internal set; }
@@ -66,17 +71,71 @@ namespace RobotTwin.CoreSim.Sandbox
         internal double SpeedAt(double supply, double load)
         {
             if (Spool == 0 || supply <= 0) return 0;
+            if (Leak > 0) return Leaking(supply, load).V;
             double drive = Spool > 0 ? AreaA : AreaB;
             double net = drive * supply - load;
             if (net <= 0) return 0;
             return Kv * Math.Sqrt(net / (AreaA * AreaA * AreaA + AreaB * AreaB * AreaB));
         }
 
-        /// <summary>The flow (m³/s) it draws from the supply at that pressure (none at the end stop it is driven against).</summary>
+        internal bool AtStop => Spool > 0 && Slide.Angle >= Stroke - 1e-4 || Spool < 0 && Slide.Angle <= 1e-4;
+
+        /// <summary>
+        /// The flow (m³/s) it draws from the supply at that pressure: none at the end stop it is driven against, unless a worn
+        /// seal passes oil across the piston to the other chamber and back to the tank.
+        /// </summary>
         internal double FlowAt(double supply)
         {
-            if (Spool > 0 && Slide.Angle >= Stroke - 1e-4 || Spool < 0 && Slide.Angle <= 1e-4) return 0;
+            if (Spool == 0 || supply <= 0) return 0;
+            if (Leak > 0)
+            {
+                var s = AtStop ? (V: 0.0, Pd: 0.0, Po: 0.0) : Leaking(supply, LoadEstimate);
+                return s.V > 0 ? Kv * Math.Sqrt(Math.Max(0, supply - s.Pd)) : Bypass(supply);
+            }
+
+            if (AtStop) return 0;
             return SpeedAt(supply, LoadEstimate) * (Spool > 0 ? AreaA : AreaB);
+        }
+
+        /// <summary>
+        /// [fault] The metering edges with a worn piston seal: of the oil the inlet edge lets into the driving chamber, c·(pd − po)
+        /// crosses the piston and leaves with the other chamber's oil through the outlet edge. Ad·v + c·Δp = Kv √(ps − pd),
+        /// Ao·v + c·Δp = Kv √po, Ad·pd − Ao·po = F: for a driving pressure pd the two edges give two speeds, whose difference
+        /// falls as pd rises, so pd is found by bisection. A leak the inflow cannot outrun leaves the rod standing (v = 0).
+        /// </summary>
+        internal (double V, double Pd, double Po) Leaking(double supply, double load)
+        {
+            double ad = Spool > 0 ? AreaA : AreaB, ao = Spool > 0 ? AreaB : AreaA, c = Leak;
+            double Po(double pd) => Math.Max(0, (ad * pd - load) / ao);
+            double Gap(double pd)
+            {
+                double po = Po(pd), cross = c * (pd - po);
+                return (Kv * Math.Sqrt(Math.Max(0, supply - pd)) - cross) / ad - (Kv * Math.Sqrt(po) - cross) / ao;
+            }
+
+            double lo = Math.Max(0, load / ad), hi = supply;
+            if (lo >= hi || Gap(lo) <= 0) return (0, Math.Min(supply, lo), Po(Math.Min(supply, lo)));
+            for (int k = 0; k < 60 && hi - lo > 1; k++)
+            {
+                double mid = 0.5 * (lo + hi);
+                if (Gap(mid) > 0) lo = mid;
+                else hi = mid;
+            }
+
+            double p = 0.5 * (lo + hi), o = Po(p);
+            double v = (Kv * Math.Sqrt(Math.Max(0, supply - p)) - c * (p - o)) / ad;
+            return (Math.Max(0, v), p, o);
+        }
+
+        /// <summary>
+        /// [fault] A standing rod with a worn seal: the oil runs in through the inlet edge, across the piston and out through
+        /// the outlet edge, Kv √(ps − pd) = c (pd − po) = Kv √po, so 2q²/Kv² + q/c = ps.
+        /// </summary>
+        internal double Bypass(double supply)
+        {
+            if (Leak <= 0 || supply <= 0) return 0;
+            double b = 1 / Leak;
+            return 2 * supply / (b + Math.Sqrt(b * b + 8 * supply / (Kv * Kv)));
         }
     }
 
@@ -96,6 +155,14 @@ namespace RobotTwin.CoreSim.Sandbox
 
         internal double Displacement, Rpm, VolumetricEfficiency = 0.93, TotalEfficiency = 0.8, OilVolume, CoolingWPerK, Override = 0.1;
         internal DigitalPin? RunPin, PressurePin;
+        internal (MachineFaults.Fault Fault, double At, double Value)? Fault;   // [fault]
+        internal bool FaultSaid;
+
+        /// <summary>[fault] The pressure the relief valve opens at now (its setting, or lower with a tired spring), gauge (Pa).</summary>
+        public double ActiveRelief { get; internal set; }
+
+        /// <summary>The motor turns (off when its protection has tripped).</summary>
+        public bool Running { get; internal set; } = true;
 
         /// <summary>Line pressure, gauge (Pa).</summary>
         public double Pressure { get; internal set; }
@@ -116,8 +183,8 @@ namespace RobotTwin.CoreSim.Sandbox
         internal double ReliefAt(double pressure)
         {
             // a direct-acting relief valve: shut below its setting, full pump flow at the setting plus its override
-            if (pressure <= Relief) return 0;
-            return PumpFlow * Math.Min(1.5, (pressure - Relief) / (Override * Relief));
+            if (pressure <= ActiveRelief) return 0;
+            return PumpFlow * Math.Min(1.5, (pressure - ActiveRelief) / (Override * ActiveRelief));
         }
     }
 
@@ -154,6 +221,8 @@ namespace RobotTwin.CoreSim.Sandbox
                 OilVolume = Math.Max(1, CellParts.Num(p, "tank", 20)) / 1000,
             };
             u.PumpFlow = u.Displacement * u.Rpm / 60 * u.VolumetricEfficiency;
+            u.ActiveRelief = u.Relief;
+            u.Fault = MachineFaults.Of(o);
             u.CoolingWPerK = 6 * Math.Pow(u.OilVolume * 1000, 2.0 / 3);   // the tank's walls to the room, ~6 W/K for 1 L's surface
             var pins = IoPins(o);
             u.RunPin = pins.GetValueOrDefault("RUN");
@@ -175,6 +244,7 @@ namespace RobotTwin.CoreSim.Sandbox
             cy.RodDiameter = Math.Min(cy.Bore * 0.8, Math.Max(0.008, CellParts.Num(p, "rod", 22) / 1000));
             cy.SealFriction = 0.01 * cy.AreaA * cy.OwnSupply + 20;   // rod and piston seals: about 1 % of the full force
             cy.UnitName = p.TryGetValue("unit", out var unit) ? unit.Trim() : string.Empty;
+            cy.Fault = MachineFaults.Of(o);
 
             // The rod: steel with the piston, sliding along the part's +X out of the front face.
             var frame = FrameOf(o.Id);
@@ -230,28 +300,51 @@ namespace RobotTwin.CoreSim.Sandbox
             // Each unit's line pressure: the pump's flow = what its cylinders take + what goes over the relief valve.
             foreach (var u in _hydraulicUnits)
             {
+                // [fault] a tripped motor stops the pump; a worn pump loses part of its displacement back inside; a tired
+                // relief spring opens early
+                string? fault = FaultNow(u.Object, u.Fault, ref u.FaultSaid);
+                double size = u.Fault?.Value ?? 0;
+                u.Running = fault != "motor_trip";
+                u.ActiveRelief = fault == "relief_low" ? Math.Min(u.Relief, Math.Max(1, size) * 1e5) : u.Relief;
+                double volumetric = fault == "pump_worn" ? Math.Max(0.02, Math.Min(u.VolumetricEfficiency, size / 100)) : u.VolumetricEfficiency;
+                double geometric = u.Running ? u.Displacement * u.Rpm / 60 : 0;
+                u.PumpFlow = geometric * volumetric;
+
                 var users = _hydraulicCylinders.Where(c => c.Unit == u).ToList();
-                double Balance(double p) => users.Sum(c => c.FlowAt(p)) + u.ReliefAt(p) - u.PumpFlow;
-                double lo = 0, hi = u.Relief * (1 + 1.5 * u.Override);
-                if (Balance(hi) < 0) lo = hi;   // cannot happen with the relief valve's override, kept for safety
-                for (int k = 0; k < 60 && hi - lo > 1; k++)
+                if (u.PumpFlow <= 0)
                 {
-                    double mid = 0.5 * (lo + hi);
-                    if (Balance(mid) > 0) hi = mid;
-                    else lo = mid;
+                    u.Pressure = 0;   // no flow: the line drains back to the tank
+                }
+                else
+                {
+                    double Balance(double p) => users.Sum(c => c.FlowAt(p)) + u.ReliefAt(p) - u.PumpFlow;
+                    double lo = 0, hi = u.ActiveRelief * (1 + 1.5 * u.Override);
+                    if (Balance(hi) < 0) lo = hi;   // cannot happen with the relief valve's override, kept for safety
+                    for (int k = 0; k < 60 && hi - lo > 1; k++)
+                    {
+                        double mid = 0.5 * (lo + hi);
+                        if (Balance(mid) > 0) hi = mid;
+                        else lo = mid;
+                    }
+
+                    u.Pressure = 0.5 * (lo + hi);
                 }
 
-                u.Pressure = 0.5 * (lo + hi);
                 u.ReliefFlow = u.ReliefAt(u.Pressure);
-                double hydraulicPower = u.Pressure * u.PumpFlow / u.VolumetricEfficiency;
-                u.MotorWatts = hydraulicPower / u.TotalEfficiency + 50;
-                // the relief valve's flow and the pump's losses become heat in the oil; the tank's walls take it to the room
-                double heat = u.ReliefFlow * u.Pressure + u.MotorWatts - hydraulicPower - 50;
+                // the shaft turns the pump's whole displacement against the line (what leaks back inside is pushed too), through
+                // the pump's mechanical losses (its total efficiency less the volumetric part)
+                double mechanical = u.TotalEfficiency / u.VolumetricEfficiency;
+                double shaft = u.Pressure * geometric / mechanical;
+                u.MotorWatts = u.Running ? shaft + 50 : 0;
+                // all the shaft's power ends as heat in the oil but the work the rods do on their loads (the relief valve, the
+                // metering edges, the pump's leaks and friction); the tank's walls take it to the room
+                double work = users.Sum(c => Math.Max(0, c.Force * c.Speed));
+                double heat = Math.Max(0, shaft - work);
                 double mass = u.OilVolume * OilDensity;
                 u.OilTemperature += (heat - u.CoolingWPerK * (u.OilTemperature - 25)) * dt / (mass * OilHeat);
                 u.Pumped += u.PumpFlow * dt * 1000;
-                Drive(u.RunPin, true);
-                Drive(u.PressurePin, u.Pressure > 0.8 * u.Relief);
+                Drive(u.RunPin, u.Running);
+                Drive(u.PressurePin, u.Pressure > 0.8 * u.Relief);   // the pressure switch keeps its own setting
             }
 
             foreach (var cy in _hydraulicCylinders) StepHydraulicCylinder(cy);
@@ -262,7 +355,9 @@ namespace RobotTwin.CoreSim.Sandbox
         {
             double Volts(Resistor? r) => r != null && sim != null ? Math.Abs(sim.NodeVoltage(r.A) - sim.NodeVoltage(r.B)) : 0;
             bool a = Volts(cy.CoilA) >= 0.7 * cy.CoilVolts, b = Volts(cy.CoilB) >= 0.7 * cy.CoilVolts;
-            cy.Spool = a && !b ? 1 : b && !a ? -1 : 0;
+            string? fault = FaultNow(cy.Object, cy.Fault, ref cy.FaultSaid);
+            if (fault != "valve_stuck") cy.Spool = a && !b ? 1 : b && !a ? -1 : 0;   // a jammed spool stays where it was
+            cy.Leak = fault == "internal_leak" ? Math.Max(0, cy.Fault!.Value.Value) / 60000 / 1e5 : 0;   // L/(min·bar) → m³/(s·Pa)
 
             double now = Math.Max(0, Math.Min(cy.Stroke, cy.Slide.Angle));
             double x = double.IsNaN(cy.LastX) ? now : cy.LastX;
@@ -286,7 +381,7 @@ namespace RobotTwin.CoreSim.Sandbox
         private void StepHydraulicCylinder(HydraulicCylinder cy)
         {
             double supply = cy.Unit?.Pressure ?? cy.OwnSupply;
-            double relief = cy.Unit != null ? cy.Unit.Relief * (1 + cy.Unit.Override) : cy.OwnSupply;
+            double relief = cy.Unit != null ? cy.Unit.ActiveRelief * (1 + cy.Unit.Override) : cy.OwnSupply;
             double v = cy.SpeedAt(supply, cy.LoadEstimate);
             if (cy.Spool == 0)
             {
@@ -306,7 +401,23 @@ namespace RobotTwin.CoreSim.Sandbox
             // the chambers' pressures that go with that motion (for the readout): each edge's drop from Q = Kv √Δp
             double qa = cy.AreaA * Math.Abs(cy.Speed), qb = cy.AreaB * Math.Abs(cy.Speed);
             double dropA = cy.Kv > 0 ? (qa / cy.Kv) * (qa / cy.Kv) : 0, dropB = cy.Kv > 0 ? (qb / cy.Kv) * (qb / cy.Kv) : 0;
-            if (cy.Spool > 0)
+            if (cy.Spool != 0 && cy.Leak > 0 && supply > 0)
+            {
+                // [fault] a worn seal: the driving chamber below the line by the inlet edge's drop, the other above the tank by
+                // the outlet's, for the oil that moves the rod and the oil that crosses the piston
+                var s = cy.AtStop ? (V: 0.0, Pd: 0.0, Po: 0.0) : cy.Leaking(supply, cy.LoadEstimate);
+                double pd = s.Pd, po = s.Po;
+                if (s.V <= 0)
+                {
+                    double q = cy.Bypass(supply), drop = (q / cy.Kv) * (q / cy.Kv);
+                    pd = Math.Max(0, supply - drop);
+                    po = drop;
+                }
+
+                cy.PressureA = cy.Spool > 0 ? pd : po;
+                cy.PressureB = cy.Spool > 0 ? po : pd;
+            }
+            else if (cy.Spool > 0)
             {
                 cy.PressureA = Math.Max(0, supply - dropA);
                 cy.PressureB = dropB;
