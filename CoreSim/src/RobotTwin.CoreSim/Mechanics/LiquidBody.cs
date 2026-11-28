@@ -344,6 +344,42 @@ namespace RobotTwin.CoreSim.Mechanics
             return _sigma * 0.25 * t * t * t;
         }
 
+        /// <summary>
+        /// [perf] W(r) and dW/dr together, with the same arithmetic as <see cref="W"/> and <see cref="Wd"/> (bit for bit),
+        /// sharing r/l and the branch: the pressure iterations take both for every pair.
+        /// </summary>
+        private void WAndWd(double r, out double w, out double wd)
+        {
+            double q = r / _l;
+            if (q >= 2)
+            {
+                w = 0;
+                wd = 0;
+                return;
+            }
+
+            if (q < 1)
+            {
+                w = _sigma * (1 - 1.5 * q * q + 0.75 * q * q * q);
+                wd = _sigma / _l * (-3 * q + 2.25 * q * q);
+                return;
+            }
+
+            double t = 2 - q;
+            w = _sigma * 0.25 * t * t * t;
+            wd = -_sigma / _l * 0.75 * t * t;
+        }
+
+        /// <summary>
+        /// [perf] sin(π q) for q in [0, 1], as cos(π (q − ½)) by its Taylor series to the 12th power: within 7·10⁻⁹ of
+        /// Math.Sin and several times quicker (the cohesion takes one for every pair, every substep).
+        /// </summary>
+        private static double SinPi01(double q)
+        {
+            double x = Math.PI * (q - 0.5), x2 = x * x;
+            return 1 + x2 * (-1.0 / 2 + x2 * (1.0 / 24 + x2 * (-1.0 / 720 + x2 * (1.0 / 40320 + x2 * (-1.0 / 3628800 + x2 * (1.0 / 479001600))))));
+        }
+
         /// <summary>dW/dr.</summary>
         private double Wd(double r)
         {
@@ -645,6 +681,8 @@ namespace RobotTwin.CoreSim.Mechanics
             int n = Count;
             var g = scene.Gravity;
             if (++_substeps % 16 == 1) Reorder(scene);
+            int gridMask = GridSize(n) - 1;
+            double cellInv = 1 / _h;
 
             // [perf] Each pass over the particles wakes every core; at a few thousand particles that costs about as much
             // as the work, so passes that touch only the particle's own data are done in one.
@@ -662,6 +700,8 @@ namespace RobotTwin.CoreSim.Mechanics
                     _p[k + 2] = _x[k + 2] + _v[k + 2] * h;
                     Array.Clear(_imp, 3 * Slots * i, 3 * Slots);
                     Walls(scene, i, h, true);
+                    // the particle's grid cell for the neighbour search, here where its place is final ([perf] one pass less)
+                    _cell[i] = Hash((int)Math.Floor(_p[k] * cellInv), (int)Math.Floor(_p[k + 1] * cellInv), (int)Math.Floor(_p[k + 2] * cellInv)) & gridMask;
                 }
             });
 
@@ -741,9 +781,10 @@ namespace RobotTwin.CoreSim.Mechanics
                             double r = Math.Sqrt(dx * dx + dy * dy + dz * dz);
                             _nbw[b0 + a] = 0;
                             if (r >= _h) continue;
-                            sum += W(r);
+                            WAndWd(r, out double wr, out double wdr);
+                            sum += wr;
                             if (r < 1e-12) continue;
-                            double f = Wd(r) / r * m / rho0;
+                            double f = wdr / r * m / rho0;
                             _nbw[b0 + a] = f;   // the correction below is at the same positions
                             double ex = f * dx, ey = f * dy, ez = f * dz;
                             gx += ex;
@@ -930,7 +971,8 @@ namespace RobotTwin.CoreSim.Mechanics
             foreach (var b in _near) _poses[b] = (b.Position, b.Orientation);
         }
 
-        private static int Chunk(int n) => Math.Max(64, n / (4 * Environment.ProcessorCount) + 1);
+        /// <summary>[perf] Chunks of 32 or more, about eight per core: since a chunk is taken with one atomic add, finer chunks balance the slower cores better (dam break −6 %).</summary>
+        private static int Chunk(int n) => Math.Max(32, n / (8 * Environment.ProcessorCount) + 1);
 
         /// <summary>
         /// A pass over the particles [0, n) on every core: on the solver's work team, which stays awake between the
@@ -1247,20 +1289,23 @@ namespace RobotTwin.CoreSim.Mechanics
 
         private int[] _fill = Array.Empty<int>();
 
-        private void Neighbours(int n)
+        /// <summary>The hash grid's size for n particles: a power of two, at least 2n.</summary>
+        private static int GridSize(int n)
         {
             int size = 1;
             while (size < 2 * n) size <<= 1;
+            return size;
+        }
+
+        /// <summary>The neighbour lists from the particles' grid cells (<see cref="_cell"/>, set by the first pass of the substep).</summary>
+        private void Neighbours(int n)
+        {
+            int size = GridSize(n);
             if (_cellStart.Length < size + 1) _cellStart = new int[size + 1];
             Array.Clear(_cellStart, 0, size + 1);
             double inv = 1 / _h;
             int mask = size - 1;
-            for (int i = 0; i < n; i++)
-            {
-                int c = Hash((int)Math.Floor(_p[3 * i] * inv), (int)Math.Floor(_p[3 * i + 1] * inv), (int)Math.Floor(_p[3 * i + 2] * inv)) & mask;
-                _cell[i] = c;
-                _cellStart[c + 1]++;
-            }
+            for (int i = 0; i < n; i++) _cellStart[_cell[i] + 1]++;
 
             for (int c = 0; c < size; c++) _cellStart[c + 1] += _cellStart[c];
             if (_fill.Length < size) _fill = new int[size];
@@ -1273,45 +1318,82 @@ namespace RobotTwin.CoreSim.Mechanics
             }
 
             double h2 = _h * _h;
+            // [perf] The particles are kept in cell order (Reorder), so the next one is mostly in the same cell as the
+            // last: the candidates of the 27 cells around it (each cell once, in the same order as before) are gathered
+            // with their positions once per cell and every particle of the cell is tested against that short list. The
+            // neighbour lists come out exactly as a search per particle gives them.
             For(n, (from, to) =>
             {
                 Span<int> seen = stackalloc int[27];
+                var cand = t_cand ??= new int[512];
+                var cp = t_candP ??= new double[3 * 512];
+                int lastX = int.MinValue, lastY = 0, lastZ = 0, nc = 0;
                 for (int i = from; i < to; i++)
                 {
                     int k = 3 * i, cnt = 0, b0 = i * MaxNeighbours;
                     double px = _p[k], py = _p[k + 1], pz = _p[k + 2];
                     int cx = (int)Math.Floor(px * inv), cy = (int)Math.Floor(py * inv), cz = (int)Math.Floor(pz * inv);
-                    int nseen = 0;
-                    for (int dz = -1; dz <= 1; dz++)
-                    for (int dy = -1; dy <= 1; dy++)
-                    for (int dx = -1; dx <= 1; dx++)
+                    if (cx != lastX || cy != lastY || cz != lastZ)
                     {
-                        int c = Hash(cx + dx, cy + dy, cz + dz) & mask;
-                        bool dup = false;
-                        for (int q = 0; q < nseen; q++)
-                            if (seen[q] == c)
+                        lastX = cx;
+                        lastY = cy;
+                        lastZ = cz;
+                        nc = 0;
+                        int nseen = 0;
+                        for (int dz = -1; dz <= 1; dz++)
+                        for (int dy = -1; dy <= 1; dy++)
+                        for (int dx = -1; dx <= 1; dx++)
+                        {
+                            int c = Hash(cx + dx, cy + dy, cz + dz) & mask;
+                            bool dup = false;
+                            for (int q = 0; q < nseen; q++)
+                                if (seen[q] == c)
+                                {
+                                    dup = true;
+                                    break;
+                                }
+
+                            if (dup) continue;
+                            seen[nseen++] = c;
+                            int s0 = _cellStart[c], s1 = _cellStart[c + 1];
+                            if (nc + s1 - s0 > cand.Length)
                             {
-                                dup = true;
-                                break;
+                                int grow = Math.Max(2 * cand.Length, nc + s1 - s0);
+                                Array.Resize(ref cand, grow);
+                                Array.Resize(ref cp, 3 * grow);
+                                t_cand = cand;
+                                t_candP = cp;
                             }
 
-                        if (dup) continue;
-                        seen[nseen++] = c;
-                        for (int a = _cellStart[c]; a < _cellStart[c + 1]; a++)
-                        {
-                            int j = _sorted[a];
-                            if (j == i) continue;
-                            int kj = 3 * j;
-                            double ex = px - _p[kj], ey = py - _p[kj + 1], ez = pz - _p[kj + 2];
-                            if (ex * ex + ey * ey + ez * ez >= h2 || cnt >= MaxNeighbours) continue;
-                            _nb[b0 + cnt++] = j;
+                            for (int a = s0; a < s1; a++)
+                            {
+                                int j = _sorted[a], kj = 3 * j;
+                                cand[nc] = j;
+                                cp[3 * nc] = _p[kj];
+                                cp[3 * nc + 1] = _p[kj + 1];
+                                cp[3 * nc + 2] = _p[kj + 2];
+                                nc++;
+                            }
                         }
+                    }
+
+                    for (int a = 0; a < nc; a++)
+                    {
+                        double ex = px - cp[3 * a], ey = py - cp[3 * a + 1], ez = pz - cp[3 * a + 2];
+                        if (ex * ex + ey * ey + ez * ez >= h2) continue;
+                        int j = cand[a];
+                        if (j == i) continue;
+                        _nb[b0 + cnt++] = j;
+                        if (cnt == MaxNeighbours) break;
                     }
 
                     _nbCount[i] = cnt;
                 }
             });
         }
+
+        [ThreadStatic] private static int[]? t_cand;
+        [ThreadStatic] private static double[]? t_candP;
 
         private static int Hash(int x, int y, int z) => (x * 73856093) ^ (y * 19349663) ^ (z * 83492791);
 
@@ -1413,7 +1495,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (a0 > 0)
                 {
                     // Cohesion: towards the neighbour (d points away from it).
-                    double f = a0 * Math.Sin(Math.PI * r / _h) / r;
+                    double f = a0 * SinPi01(r / _h) / r;
                     ax -= f * dx;
                     ay -= f * dy;
                     az -= f * dz;

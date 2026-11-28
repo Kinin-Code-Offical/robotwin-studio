@@ -230,7 +230,11 @@ namespace RobotTwin.CoreSim.Mechanics
             bool any = false;
             foreach (var p in pieces)
             {
-                if (p.SignedDistance(local, maxDistance, out double dp, out var np) && dp < distance)
+                // [perf] A piece farther than the nearest one so far cannot be the nearest: it is asked only that far (it
+                // leaves its faces at once, or is passed over by its bounding sphere). A mesh piece is asked as far as
+                // before, since it answers a point inside it only within its search reach.
+                double reach = p.Kind == ShapeKind.Mesh || !any ? maxDistance : Math.Min(maxDistance, distance);
+                if (p.SignedDistance(local, reach, out double dp, out var np) && dp < distance)
                 {
                     distance = dp;
                     normal = np;

@@ -134,17 +134,29 @@ namespace RobotTwin.CoreSim.Mechanics
             System.Threading.Tasks.Parallel.For(0, count, body);
         }
 
-        /// <summary>Takes chunks of <paramref name="pass"/> until there are none left (or a later pass has begun).</summary>
+        /// <summary>
+        /// Takes chunks of <paramref name="pass"/> until there are none left. [perf] A chunk is taken with one atomic add on
+        /// the ticket, which never fails: 24 threads racing a compare-exchange for 50 chunks retried each other's turns, and
+        /// an empty pass cost ~10 µs. The add returns which pass the ticket was in: a worker that is late (its pass is over
+        /// and the next has been published) has taken a chunk of the next pass and does it with that pass's work, which was
+        /// published before its ticket and cannot end before this chunk is done.
+        /// </summary>
         private void Work(Pass pass)
         {
             while (true)
             {
-                long t = Volatile.Read(ref _ticket);
-                if ((int)(t >> 32) != pass.Number) return;
+                int add = pass.Chunk;   // the range taken is what was added, whichever pass it lands in
+                long t = Interlocked.Add(ref _ticket, add) - add;
+                int number = (int)(t >> 32);
+                if (number != pass.Number)
+                {
+                    if (Volatile.Read(ref _current) is not { } next || next.Number != number) return;
+                    pass = next;
+                }
+
                 int from = (int)(t & 0xFFFFFFFF);
                 if (from >= pass.Count) return;
-                int to = Math.Min(pass.Count, from + pass.Chunk);
-                if (Interlocked.CompareExchange(ref _ticket, ((long)pass.Number << 32) | (uint)to, t) != t) continue;
+                int to = (int)Math.Min(pass.Count, (long)from + add);
                 try
                 {
                     pass.Body(from, to);
