@@ -109,8 +109,8 @@ namespace RobotTwin.CoreSim.Design
             foreach (var header in new[] { "ArduinoOTA.h", "AsyncTCP.h" })
                 if (Includes(source, header)) return "Wi-Fi (" + header.Replace(".h", string.Empty) + ")";
             // [ble] BLE through Bluedroid (BLEDevice: scanning, advertising, GATT server and client) and NimBLE's own host (its
-            // server's table found over ATT) run on the emulator's HCI controller (Esp32Soc.Bt.cs); Bluetooth Classic and
-            // Bluepad32's BTstack not yet.
+            // server's table found over ATT) run on the emulator's HCI controller (Esp32Soc.Bt.cs); Bluetooth Classic
+            // (BluetoothSerial: the fast mode has it on the world's radio) and Bluepad32's BTstack not yet.
             foreach (var header in new[] { "BluetoothSerial.h", "Bluepad32.h", "esp_bt.h", "BleGamepad.h" })
                 if (Includes(source, header)) return "Bluetooth";
             return null;

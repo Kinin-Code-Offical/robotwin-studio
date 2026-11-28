@@ -306,6 +306,61 @@ void loop() {
 }
 ";
 
+        /// <summary>[spp] A Bluetooth serial slave: it hears its client through the SPP callback and echoes every line back.</summary>
+        public const string SppSlaveSketch = @"
+#include <BluetoothSerial.h>
+#if !defined(CONFIG_BT_ENABLED) || !defined(CONFIG_BLUEDROID_ENABLED)
+#error Bluetooth is not enabled!
+#endif
+BluetoothSerial SerialBT;
+void cb(esp_spp_cb_event_t event, esp_spp_cb_param_t *param) {
+  if (event == ESP_SPP_SRV_OPEN_EVT) Serial.println(""istemci geldi"");
+  if (event == ESP_SPP_CLOSE_EVT) Serial.println(""istemci gitti"");
+}
+void setup() {
+  Serial.begin(115200);
+  SerialBT.register_callback(cb);
+  SerialBT.begin(""rw-robot"");
+  Serial.println(""bekliyor"");
+}
+void loop() {
+  if (SerialBT.available()) {
+    String line = SerialBT.readStringUntil('\n');
+    Serial.printf(""geldi %s\n"", line.c_str());
+    SerialBT.print(""yanki:"");
+    SerialBT.println(line);
+  }
+  delay(5);
+}
+";
+
+        /// <summary>[spp] A Bluetooth serial master: finds rw-robot by name, sends a line, prints the echo and how long it all took.</summary>
+        public const string SppMasterSketch = @"
+#include <BluetoothSerial.h>
+BluetoothSerial SerialBT;
+void setup() {
+  Serial.begin(115200);
+  SerialBT.begin(""rw-kumanda"", true);
+  unsigned long t0 = millis();
+  bool ok = SerialBT.connect(""rw-robot"");
+  unsigned long found = millis() - t0;
+  Serial.printf(""baglandi %d %lu ms\n"", ok, found);
+  if (!ok) return;
+  t0 = millis();
+  SerialBT.println(""merhaba robot"");
+  String back;
+  while (millis() - t0 < 1000) {
+    if (SerialBT.available()) { back = SerialBT.readStringUntil('\n'); break; }
+    delay(1);
+  }
+  back.trim();
+  Serial.printf(""SONUC %s %lu ms\n"", back.c_str(), millis() - t0);
+  bool none = SerialBT.connect(""yok-boyle-bir-cihaz"");
+  Serial.printf(""olmayan %d\n"", none);
+}
+void loop() { delay(10); }
+";
+
         public Esp32RadioFixture()
         {
             Available = Esp32SketchCompiler.IsToolchainAvailable;
@@ -323,7 +378,9 @@ void loop() {
                 ["web-server"] = WebServerSketch,
                 ["web-client"] = WebClientSketch,
                 ["mdns-host"] = MdnsHostSketch,
-                ["mdns-ask"] = MdnsAskSketch
+                ["mdns-ask"] = MdnsAskSketch,
+                ["spp-slave"] = SppSlaveSketch,
+                ["spp-master"] = SppMasterSketch
             };
             var compiler = new Esp32SketchCompiler();
             var results = new ConcurrentDictionary<string, Esp32BuildResult>();
@@ -430,6 +487,32 @@ void loop() {
                 m.Advance(t, slice);
                 foreach (var b in boards) b.Step(slice);
             }
+        }
+
+        /// <summary>
+        /// [spp] BluetoothSerial between two boards: the master finds the slave by name after an inquiry (1.28 s), a line goes
+        /// over and its echo comes back within a few connection events; a name nobody has fails after the inquiry's limit.
+        /// </summary>
+        [Esp32Fact]
+        public void BluetoothSerialFindsASlaveByNameAndEchoes()
+        {
+            var m = new RadioMedium();
+            m.ImplicitNetworkEnabled = false;
+            using var slave = new Board(m, "slave", new Vec3(0, 0, 0.05), _fx.Dll("spp-slave"));
+            using var master = new Board(m, "master", new Vec3(2.0, 0, 0.05), _fx.Dll("spp-master"));
+            Run(m, 14.0, 1e-3, slave, master);
+            string s = slave.Serial.ToString(), c = master.Serial.ToString();
+            _out.WriteLine(s);
+            _out.WriteLine(c);
+            Assert.Contains("istemci geldi", s);
+            Assert.Contains("geldi merhaba robot", s);
+            var found = System.Text.RegularExpressions.Regex.Match(c, @"baglandi 1 (\d+) ms");
+            Assert.True(found.Success, c);
+            Assert.InRange(int.Parse(found.Groups[1].Value), 1280, 1400);   // one inquiry train
+            var echo = System.Text.RegularExpressions.Regex.Match(c, @"SONUC yanki:merhaba robot (\d+) ms");
+            Assert.True(echo.Success, c);
+            Assert.InRange(int.Parse(echo.Groups[1].Value), 15, 60);   // there and back: a connection event each way
+            Assert.Contains("olmayan 0", c);
         }
 
         [Esp32Fact]

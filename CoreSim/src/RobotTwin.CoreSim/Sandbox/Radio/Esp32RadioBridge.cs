@@ -236,6 +236,44 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
                 }
 
                 // ---------------------------------------------------- BLE
+                case Esp32RadioOp.SppBegin:   // [spp]
+                {
+                    var mac = m.SppBegin(e, P.I32(i, 0) != 0, P.Str(i, 4, 32), t);
+                    if (cap >= 6) Array.Copy(mac, o, 6);
+                    return 6;
+                }
+
+                case Esp32RadioOp.SppEnd:
+                    m.SppEnd(e, t);
+                    return 0;
+                case Esp32RadioOp.SppConnect:
+                    return P.I32(i, 0) != 0 ? m.SppConnect(e, P.Str(i, 4, 32), null, t) : m.SppConnect(e, null, Slice(i, 36, 6), t);
+                case Esp32RadioOp.SppWrite:
+                    return m.SppWrite(e, P.I32(i, 0), Slice(i, 4, n - 4), t);
+                case Esp32RadioOp.SppRead:
+                {
+                    var got = m.SppRead(e, P.I32(i, 0), cap, t);
+                    if (got == null) return -1;
+                    Array.Copy(got, o, got.Length);
+                    return got.Length;
+                }
+
+                case Esp32RadioOp.SppPoll:
+                {
+                    if (m.SppPoll(e, t) is not { } ev) return 0;
+                    if (cap >= 14)
+                    {
+                        P.Put(o, 0, ev.Kind);
+                        P.Put(o, 4, ev.Connection);
+                        Array.Copy(ev.Peer, 0, o, 8, 6);
+                    }
+
+                    return 1;
+                }
+
+                case Esp32RadioOp.SppDisconnect:
+                    m.SppDisconnect(e, P.I32(i, 0), t);
+                    return 0;
                 case Esp32RadioOp.BleInit:
                     m.BleInit(e, P.Str(i, 0, Math.Max(1, n)));
                     if (cap >= 6) Array.Copy(e.BluetoothMac, o, 6);

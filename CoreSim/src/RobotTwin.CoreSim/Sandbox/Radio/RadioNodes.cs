@@ -297,6 +297,12 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
         public readonly Queue<EspNowFrame> EspNowInbox = new Queue<EspNowFrame>();
         public readonly Queue<EspNowSent> EspNowSentQueue = new Queue<EspNowSent>();
 
+        // ---- [spp] Bluetooth Classic serial (Sandbox/Radio/RadioMedium.Spp.cs)
+        public bool SppOn, SppMaster;
+        public string SppName = string.Empty;
+        public double SppInquiryFrom = double.NaN;
+        public readonly List<SppEvent> SppEvents = new List<SppEvent>();
+
         // ---- Bluepad32
         public bool PadEnabled;
         public bool PadAllowNew = true;
@@ -305,6 +311,10 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
         internal void ResetRadio()
         {
             WifiMode = 0;
+            SppOn = SppMaster = false;
+            SppName = string.Empty;
+            SppInquiryFrom = double.NaN;
+            SppEvents.Clear();
             MdnsHost = null;
             MdnsServices.Clear();
             EspNowOn = false;

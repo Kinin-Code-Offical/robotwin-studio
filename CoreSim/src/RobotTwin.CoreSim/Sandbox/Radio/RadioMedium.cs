@@ -190,6 +190,7 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
                 }
 
                 SuperviseBle(now);
+                SuperviseSpp(now);   // [spp]
                 foreach (var e in _nodes.OfType<Esp32RadioNode>()) e.Status = DescribeEsp32(e);
             }
         }
@@ -1049,6 +1050,7 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
             lock (_gate)
             {
                 foreach (var c in _ble.Values.Where(c => c.Open && (c.Client == e || c.Server == e)).ToList()) CloseBle(c.Id, t, "yeniden başladı");
+                ResetSpp(e, t);   // [spp]
                 _mdnsLearned.Remove(e);   // [mdns] its responder starts over
                 foreach (var s in _streams.Values.Where(s => s.A == e || s.B == e)) s.Open = false;
                 foreach (var p in _nodes.OfType<GamepadNode>().Where(p => p.Host == e || p.Connecting == e).ToList())

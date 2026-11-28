@@ -1,0 +1,205 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace RobotTwin.CoreSim.Sandbox.Radio
+{
+    /// <summary>[spp] Something that happened on a node's Bluetooth Classic serial link: a client opened it (1) or it closed (2).</summary>
+    public sealed class SppEvent
+    {
+        public const int Opened = 1, Closed = 2;
+        public int Kind;
+        public int Connection;
+        public byte[] Peer = new byte[6];
+        public double At;
+    }
+
+    /// <summary>[spp] A Bluetooth Classic serial port link (RFCOMM): a reliable, ordered byte stream each way.</summary>
+    public sealed class SppConnection
+    {
+        public int Id;
+        public Esp32RadioNode Client = null!;
+        public Esp32RadioNode Server = null!;
+        public bool Open = true;
+        public double BadSince = double.NaN;
+        public readonly Queue<(double At, byte[] Data)> ToServer = new Queue<(double, byte[])>();
+        public readonly Queue<(double At, byte[] Data)> ToClient = new Queue<(double, byte[])>();
+        public int ServerOffset, ClientOffset;   // how much of the first queued chunk each side has read
+    }
+
+    /// <summary>
+    /// [spp] Bluetooth Classic's Serial Port Profile on the world's radio (BluetoothSerial, HC-05 style modules): a slave
+    /// is discoverable under its name; a master finds it by name after an inquiry (the first full inquiry train, 1.28 s,
+    /// up to 10.24 s before it gives up) or by address after paging, then each side writes bytes that arrive in order
+    /// after a connection event and the time they take on air (about 1 Mbit/s of an EDR link's payload). Out of range or
+    /// switched off for the supervision timeout, the link drops.
+    /// </summary>
+    public sealed partial class RadioMedium
+    {
+        private readonly Dictionary<int, SppConnection> _spp = new Dictionary<int, SppConnection>();
+
+        /// <summary>The time an inquiry takes to find a discoverable device (its first full train) and a page to reach a known one (s).</summary>
+        public const double SppInquiry = 1.28, SppPage = 0.16, SppGiveUp = 10.24;
+
+        /// <summary>A payload's latency (s, a connection event) and the EDR link's payload rate (bit/s).</summary>
+        public const double SppLatency = 0.008, SppRate = 1.0e6;
+
+        /// <summary>The board's serial Bluetooth starts as a slave (discoverable as <paramref name="name"/>) or a master; its address.</summary>
+        public byte[] SppBegin(Esp32RadioNode e, bool master, string name, double t)
+        {
+            lock (_gate)
+            {
+                e.SppOn = true;
+                e.SppMaster = master;
+                e.SppName = name ?? string.Empty;
+                e.SppInquiryFrom = double.NaN;
+                Raise(t, e, master ? $"Bluetooth seri: ana cihaz ({e.SppName})" : $"Bluetooth seri: \"{e.SppName}\" görünür, bağlantı bekliyor");
+                return e.BluetoothMac;
+            }
+        }
+
+        public void SppEnd(Esp32RadioNode e, double t)
+        {
+            lock (_gate)
+            {
+                foreach (var c in _spp.Values.Where(c => c.Open && (c.Client == e || c.Server == e)).ToList()) CloseSpp(c, t, null);
+                e.SppOn = false;
+                e.SppInquiryFrom = double.NaN;
+            }
+        }
+
+        /// <summary>
+        /// A master's connection to a slave by name (null: by address): its id; −2 while the inquiry or the page is under way;
+        /// −1 when none answered within the inquiry's limit.
+        /// </summary>
+        public int SppConnect(Esp32RadioNode client, string? name, byte[]? address, double t)
+        {
+            lock (_gate)
+            {
+                if (!client.SppOn || !client.IsOn()) return -1;
+                if (double.IsNaN(client.SppInquiryFrom)) client.SppInquiryFrom = t;
+                double waited = t - client.SppInquiryFrom;
+                if (waited < (name != null ? SppInquiry : SppPage)) return -2;
+                double rssi = double.NegativeInfinity;
+                var server = _nodes.OfType<Esp32RadioNode>().FirstOrDefault(n => n != client && n.SppOn && !n.SppMaster && n.IsOn()
+                    && (name != null ? n.SppName == name : address != null && n.BluetoothMac.SequenceEqual(address))
+                    && !_spp.Values.Any(c => c.Open && c.Server == n)
+                    && TryHop(n, client, RadioTech.Ble, 8 * 60, t, NextSalt(), out rssi) && rssi >= RadioPropagation.SensitivityDbm(RadioTech.Ble));
+                if (server == null)
+                {
+                    if (waited < SppGiveUp) return -2;
+                    client.SppInquiryFrom = double.NaN;
+                    Raise(t, client, name != null ? $"Bluetooth seri: \"{name}\" bulunamadı" : "Bluetooth seri: adresteki cihaz yanıt vermedi", true);
+                    return -1;
+                }
+
+                client.SppInquiryFrom = double.NaN;
+                var c = new SppConnection { Id = _nextConnection++, Client = client, Server = server };
+                _spp[c.Id] = c;
+                server.SppEvents.Add(new SppEvent { Kind = SppEvent.Opened, Connection = c.Id, Peer = client.BluetoothMac, At = t });
+                Raise(t, client, $"Bluetooth seri bağlandı: {server.Name} ({rssi:0} dBm)");
+                return c.Id;
+            }
+        }
+
+        /// <summary>Bytes written to the link: they reach the other side in order, a connection event and their air time later.</summary>
+        public int SppWrite(Esp32RadioNode from, int connection, byte[] data, double t)
+        {
+            lock (_gate)
+            {
+                if (!_spp.TryGetValue(connection, out var c) || !c.Open || (c.Client != from && c.Server != from)) return -1;
+                var queue = from == c.Client ? c.ToServer : c.ToClient;
+                double at = t + SppLatency + data.Length * 8 / SppRate;
+                if (queue.Count > 0) at = Math.Max(at, queue.Last().At);
+                queue.Enqueue((at, (byte[])data.Clone()));
+                from.Stats.Sent(t, data.Length);
+                return data.Length;
+            }
+        }
+
+        /// <summary>What has arrived for <paramref name="by"/> on the link by <paramref name="t"/>, at most <paramref name="max"/> bytes; null when it is closed and empty.</summary>
+        public byte[]? SppRead(Esp32RadioNode by, int connection, int max, double t)
+        {
+            lock (_gate)
+            {
+                if (!_spp.TryGetValue(connection, out var c) || (c.Client != by && c.Server != by)) return null;
+                bool server = by == c.Server;
+                var queue = server ? c.ToServer : c.ToClient;
+                int offset = server ? c.ServerOffset : c.ClientOffset;
+                var got = new List<byte>();
+                while (queue.Count > 0 && queue.Peek().At <= t && got.Count < max)
+                {
+                    var chunk = queue.Peek().Data;
+                    int take = Math.Min(max - got.Count, chunk.Length - offset);
+                    for (int i = 0; i < take; i++) got.Add(chunk[offset + i]);
+                    offset += take;
+                    if (offset >= chunk.Length)
+                    {
+                        queue.Dequeue();
+                        offset = 0;
+                    }
+                }
+
+                if (server) c.ServerOffset = offset;
+                else c.ClientOffset = offset;
+                if (got.Count > 0) by.Stats.Received(t);
+                return got.Count == 0 && !c.Open && queue.Count == 0 ? null : got.ToArray();
+            }
+        }
+
+        public void SppDisconnect(Esp32RadioNode by, int connection, double t)
+        {
+            lock (_gate)
+            {
+                if (_spp.TryGetValue(connection, out var c) && c.Open && (c.Client == by || c.Server == by)) CloseSpp(c, t, null);
+            }
+        }
+
+        /// <summary>The next event due for the node by <paramref name="t"/>, or null.</summary>
+        public SppEvent? SppPoll(Esp32RadioNode e, double t)
+        {
+            lock (_gate)
+            {
+                int best = -1;
+                for (int i = 0; i < e.SppEvents.Count; i++)
+                    if (e.SppEvents[i].At <= t && (best < 0 || e.SppEvents[i].At < e.SppEvents[best].At)) best = i;
+                if (best < 0) return null;
+                var ev = e.SppEvents[best];
+                e.SppEvents.RemoveAt(best);
+                return ev;
+            }
+        }
+
+        private void CloseSpp(SppConnection c, double t, string? reason)
+        {
+            c.Open = false;
+            c.Client.SppEvents.Add(new SppEvent { Kind = SppEvent.Closed, Connection = c.Id, Peer = c.Server.BluetoothMac, At = t });
+            c.Server.SppEvents.Add(new SppEvent { Kind = SppEvent.Closed, Connection = c.Id, Peer = c.Client.BluetoothMac, At = t });
+            if (reason != null) Raise(t, c.Client, $"Bluetooth seri bağlantısı koptu: {c.Server.Name} ({reason})", true);
+        }
+
+        /// <summary>A link out of range, or with a side off, for the supervision timeout drops.</summary>
+        private void SuperviseSpp(double t)
+        {
+            foreach (var c in _spp.Values.Where(c => c.Open).ToList())
+            {
+                bool off = !c.Client.IsOn() || !c.Server.IsOn();
+                double rssi = off ? -200 : Rssi(c.Server, c.Client, RadioTech.Ble, t);
+                if (off || rssi < RadioPropagation.SensitivityDbm(RadioTech.Ble))
+                {
+                    if (double.IsNaN(c.BadSince)) c.BadSince = t;
+                    if (t - c.BadSince >= SupervisionTimeout) CloseSpp(c, t, off ? "karşı taraf kapandı" : $"sinyal {rssi:0} dBm, denetim zaman aşımı");
+                }
+                else
+                {
+                    c.BadSince = double.NaN;
+                }
+            }
+        }
+
+        private void ResetSpp(Esp32RadioNode e, double t)
+        {
+            foreach (var c in _spp.Values.Where(c => c.Open && (c.Client == e || c.Server == e)).ToList()) CloseSpp(c, t, "yeniden başladı");
+        }
+    }
+}

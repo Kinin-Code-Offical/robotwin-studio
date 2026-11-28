@@ -51,6 +51,15 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
         public const int BleReadRequest = 0x3C;   // [ble] in: i32 conn, i32 handle   ret: the value's version (a live server is asked), or -1 when not live
         public const int BleValueVersion = 0x3D;  // [ble] in: i32 conn, i32 handle   ret: the value's version
 
+        // [spp] Bluetooth Classic serial (Sandbox/Radio/RadioMedium.Spp.cs)
+        public const int SppBegin = 0x80;         // in: i32 master, char name[32]   out: u8 mac[6]
+        public const int SppEnd = 0x81;
+        public const int SppConnect = 0x82;       // in: i32 by_name, char name[32], u8 addr[6]   ret: conn, -2 searching, -1 none
+        public const int SppWrite = 0x83;         // in: i32 conn, payload   ret: bytes or -1
+        public const int SppRead = 0x84;          // in: i32 conn   out: payload   ret: bytes, -1 closed
+        public const int SppPoll = 0x85;          // out: i32 kind, i32 conn, u8 peer[6]   ret: 1 event / 0 none
+        public const int SppDisconnect = 0x86;    // in: i32 conn
+
         public const int PadEnable = 0x40;        // in: i32 allow_new
         public const int PadPoll = 0x41;          // out: 4 × pad record (96 bytes)
         public const int PadOutput = 0x42;        // in: i32 index, i32 what, u8 r, g, b, leds, weak, strong, u16 pad, u32 duration_ms

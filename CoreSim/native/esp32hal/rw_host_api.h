@@ -119,6 +119,13 @@ typedef struct rw_host_api {
 #define RW_RADIO_BLE_DISCONNECT  0x3A  /* in: i32 conn */
 #define RW_RADIO_BLE_READ_REQUEST 0x3C /* in: i32 conn, i32 handle; ret: version (a live server is asked for its value), -1 not live */
 #define RW_RADIO_BLE_VALUE_VERSION 0x3D /* in: i32 conn, i32 handle; ret: the value's version */
+#define RW_RADIO_SPP_BEGIN       0x80  /* [spp] in: i32 master, char name[32]; out: u8 bt_mac[6] */
+#define RW_RADIO_SPP_END         0x81
+#define RW_RADIO_SPP_CONNECT     0x82  /* in: i32 by_name, char name[32], u8 addr[6]; ret: conn, -2 still searching, -1 none */
+#define RW_RADIO_SPP_WRITE       0x83  /* in: i32 conn, payload; ret: bytes or -1 */
+#define RW_RADIO_SPP_READ        0x84  /* in: i32 conn; out: payload; ret: bytes, -1 closed */
+#define RW_RADIO_SPP_POLL        0x85  /* out: i32 kind (1 opened, 2 closed), i32 conn, u8 peer[6]; ret: 1 / 0 */
+#define RW_RADIO_SPP_DISCONNECT  0x86  /* in: i32 conn */
 #define RW_RADIO_BLE_POLL        0x3B  /* out: i32 kind (1 notify, 2 write, 3 connect, 4 disconnect), i32 conn, i32 handle, u8 addr[6], u16 len, payload */
 #define RW_RADIO_PAD_ENABLE      0x40  /* in: i32 allow_new */
 #define RW_RADIO_PAD_POLL        0x41  /* out: 4 x rw_pad_record; ret: slots */
