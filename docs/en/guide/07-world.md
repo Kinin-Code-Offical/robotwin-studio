@@ -169,6 +169,8 @@ Giving a box- or plate-shaped body **Add component → Flexible body** makes it 
 
 How true it is: a 300 × 25 × 1 mm steel ruler held at one end sags 4.66 mm under its own weight (beam theory 4.68) and its first bending frequency is 9.08 Hz (theory 9.06); with 20 g at its tip it sags 8.76 mm (theory 8.81). `FlexBodyTests`.
 
+While running the card reads live: the tip deflection, the largest bending moment, the equivalent (von Mises) stress and where it is, and the safety factor against yield. Stress comes from σ = M·c/I in each section (both directions, added at the corner) and torsion's τ; a static body's clamped end is a section of its own (the ruler's own weight gives 20.74 MPa at the root, theory 20.79). When the stress passes the material's yield an event says so; a section that reaches its plastic moment (σy·b·h²/4) becomes a plastic hinge and the body stays bent when the load goes (the card gives the set). All of it goes into a recording: a replay draws the body bent as it was, and the graphs have the tip deflection, moment, stress, safety and set under **Flexible body**.
+
 ### Constant force
 
 Add it to a part that can move with **Add component → Constant force**: **Force (N) X · Y · Z** acts on the part's centre of mass on every physics step (F = m·a), **Torque (N·m) X · Y · Z** turns it. The boxes under them give the value along the part's own axes instead of the world's, so a rocket's thrust or a propeller's pull turns with the part. Z is up. Gravity, drag, contacts and joints keep working in the same physics; a fixed part cannot take one. The card's box switches it off, and its ⋮ menu copies it to paste on another part.

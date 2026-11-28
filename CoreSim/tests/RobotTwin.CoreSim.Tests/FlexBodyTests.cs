@@ -68,6 +68,80 @@ namespace RobotTwin.CoreSim.Tests
             Assert.InRange(f, f1 * 0.97, f1 * 1.03);
         }
 
+        /// <summary>
+        /// [flex] What a strain gauge at the clamp would read: the ruler's own weight bends its root with q·L²/2, a stress of
+        /// 6·M/(b·h²); the dial gauge at the tip reads the sag; nothing yields.
+        /// </summary>
+        [Fact]
+        public void TheClampSectionCarriesTheMomentAndStressBeamTheoryGives()
+        {
+            var (w, ruler, mass) = Ruler(0.3);
+            var p = WorldPhysics.Build(w, Geometry, null);
+            for (int i = 0; i < 3000; i++) p.Advance(1e-3, null);
+            var s = p.FlexStateOf(ruler.Id)!.Value;
+            var steel = StructuralMaterial.For("steel");
+            double q = mass / L * 9.81, moment = q * L * L / 2, stress = 6 * moment / (B * H * H);
+            double sag = q * Math.Pow(L, 4) / (8 * steel.E * B * H * H * H / 12);
+            _out.WriteLine($"root M {s.Moment:F4} N·m (theory {moment:F4}), σ {s.BendingStress / 1e6:F2} MPa (theory {stress / 1e6:F2}), tip {s.TipDeflection * 1000:F3} mm (theory {sag * 1000:F3}), SF {s.SafetyFactor:F1} at {s.Where * 1000:F0} mm");
+            Assert.InRange(s.Moment, moment * 0.97, moment * 1.03);
+            Assert.InRange(s.BendingStress, stress * 0.97, stress * 1.03);
+            Assert.InRange(s.TipDeflection, sag * 0.97, sag * 1.03);
+            Assert.Equal(0, s.Where, 6);   // at the clamp
+            Assert.False(s.Plastic);
+            Assert.DoesNotContain(p.DrainEvents(), e => e.Kind == RobotTwin.CoreSim.Mechanics.PhysicsEventKind.Yielded);
+        }
+
+        /// <summary>
+        /// [flex] Loaded past its plastic moment (σy·b·h²/4) at the clamp, the ruler yields: the event says so, the section
+        /// hinges at the plastic moment and the ruler keeps a set, as a real one bent too far does.
+        /// </summary>
+        [Fact]
+        public void APlasticHingeFormsWhenTheClampSectionYields()
+        {
+            var (w, ruler, _) = Ruler(0.3);
+            var steel = StructuralMaterial.For("steel");
+            double plastic = steel.Yield * B * H * H / 4, arm = L - 0.005;
+            var weight = w.AddBody("box", 0.01, 0.01, 0.01, new WorldPose { X = L / 2 - 0.005, Z = 0.5 - 0.0105 }, "steel");
+            weight.MassKg = 1.3 * plastic / arm / 9.81;
+            w.Joints.Add(new WorldJoint { Id = "j1", Kind = WorldJointKind.Fixed, ObjectA = weight.Id, ObjectB = ruler.Id, AnchorX = L / 2 - 0.005, AnchorZ = 0.5 });
+            var p = WorldPhysics.Build(w, Geometry, null);
+            for (int i = 0; i < 3000; i++) p.Advance(1e-3, null);
+            var s = p.FlexStateOf(ruler.Id)!.Value;
+            var events = p.DrainEvents().Where(e => e.Kind == RobotTwin.CoreSim.Mechanics.PhysicsEventKind.Yielded).ToList();
+            _out.WriteLine($"{weight.MassKg * 1000:F0} g: M {s.Moment:F3} N·m (plastic {plastic:F3}), σeq {s.EquivalentStress / 1e6:F0} MPa, tip {s.TipDeflection * 1000:F1} mm, set {s.ResidualTip * 1000:F1} mm");
+            foreach (var e in events) _out.WriteLine(e.Message);
+            Assert.Single(events);
+            Assert.True(s.Plastic);
+            Assert.True(s.ResidualTip > 0.005, "the ruler keeps a set");
+        }
+
+        /// <summary>[flex] A recording keeps the readings and the bent pieces: the replay draws the body as it was.</summary>
+        [Fact]
+        public void ARecordingKeepsTheBentPiecesAndTheReadings()
+        {
+            var (w, ruler, _) = Ruler(0.3);
+            var p = WorldPhysics.Build(w, Geometry, null);
+            var store = new RobotTwin.CoreSim.Analysis.Recording.ChannelStore();
+            var poses = RobotTwin.CoreSim.Analysis.AnalysisRun.PoseRecorder(w, store);
+            for (int i = 0; i < 1500; i++)
+            {
+                p.Advance(1e-3, null);
+                if (i % 100 != 99) continue;
+                store.BeginSample(p.Scene.Time);
+                RobotTwin.CoreSim.Analysis.AnalysisRun.RecordPoses(p, store, poses, w);
+            }
+
+            int last = store.Count - 1;
+            var recorded = RobotTwin.CoreSim.Analysis.AnalysisRun.RecordedFlexPieces(store, ruler.Id, last)!;
+            var live = p.FlexPiecesLocal(ruler.Id)!;
+            Assert.Equal(live.Count, recorded.Count);
+            for (int i = 0; i < live.Count; i++) Assert.True((live[i].Position - recorded[i].Position).Length < 1e-12);
+            var s = p.FlexStateOf(ruler.Id)!.Value;
+            Assert.Equal(s.TipDeflection * 1000, store.Find("flex/" + ruler.Id + "/tip")![last], 9);
+            Assert.Equal(s.EquivalentStress / 1e6, store.Find("flex/" + ruler.Id + "/stress")![last], 9);
+            Assert.True(store.Find("flex/" + ruler.Id + "/safety")![last] > 5);
+        }
+
         /// <summary>RW_FLEX_WORLD_SAVE=&lt;file.rwworld&gt;: a 0.5 m steel strip held at one end with a weight at its tip, to run in the app.</summary>
         [Fact]
         public void AWorldWithAFlexibleStripCanBeSaved()

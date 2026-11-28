@@ -47,7 +47,10 @@ namespace RobotTwin.CoreSim.Mechanics
         TriggerEnter,
 
         /// <summary>[trigger] A part left a trigger zone.</summary>
-        TriggerExit
+        TriggerExit,
+
+        /// <summary>[flex] A flexible body's stress passed its material's yield: past it, it stays bent.</summary>
+        Yielded
     }
 
     public sealed class PhysicsEvent

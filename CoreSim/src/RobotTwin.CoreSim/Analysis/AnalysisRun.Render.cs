@@ -26,6 +26,10 @@ namespace RobotTwin.CoreSim.Analysis
             public Channel? Lift, Drag, Deflection, Horn, ServoLoad, RodForce;
             public Channel? GasP, GasT, Thrust, MassFlow, ExitV, Lit, Surface, Grain, Smoke, Hot, Water;   // [gas]
             public Channel? ChuteOpen, ChuteX, ChuteY, ChuteZ;   // [launch]
+
+            // [flex] a flexible body: its readings, and each piece's pose in the body's frame for the replay
+            public Channel? FlexTip, FlexMoment, FlexStress, FlexSafety, FlexSet;
+            public Channel[]? FlexPieces;   // 7 per piece: x y z qw qx qy qz
         }
 
         internal static List<PoseChannels> PoseRecorder(WorldDocument world, ChannelStore store)
@@ -70,6 +74,22 @@ namespace RobotTwin.CoreSim.Analysis
                         pc.Surface = Gas("surface", "yakıt yüzeyi sıcaklığı", "°C");
                         pc.Grain = Gas("grain", "kalan yakıt", "%");
                     }
+                }
+
+                if (WorldPhysics.IsFlexible(o))
+                {
+                    Channel Flex(string key, string label, string unit) => store.Get("flex/" + id + "/" + key, o.Name + " · " + label, unit, "Esnek gövde/" + o.Name);
+                    pc.FlexTip = Flex("tip", "uç sehimi", "mm");
+                    pc.FlexMoment = Flex("moment", "en büyük eğilme momenti", "N·m");
+                    pc.FlexStress = Flex("stress", "en büyük eşdeğer gerilme (von Mises)", "MPa");
+                    pc.FlexSafety = Flex("safety", "akmaya göre güvenlik katsayısı", "");
+                    pc.FlexSet = Flex("set", "kalıcı uç şekli", "mm");
+                    int pieces = WorldPhysics.FlexSegments(o) + 1;
+                    pc.FlexPieces = new Channel[pieces * 7];
+                    string[] keys = { "px", "py", "pz", "qw", "qx", "qy", "qz" };
+                    for (int i = 0; i < pieces; i++)
+                        for (int k = 0; k < 7; k++)
+                            pc.FlexPieces[i * 7 + k] = store.Get("flexp/" + id + "/" + i + "/" + keys[k], o.Name + " · parça " + i + " " + keys[k], k < 3 ? "m" : "", "Sahne/Poz (oynatma)");
                 }
 
                 if (o.Parameters.ContainsKey("parachute"))
@@ -131,6 +151,24 @@ namespace RobotTwin.CoreSim.Analysis
                     }
                 }
 
+                if (p.FlexTip != null)
+                {
+                    // [flex] the readings, and the pieces in the body's frame (what the replay bends the body with)
+                    var f = physics?.FlexStateOf(p.Id);
+                    store.Set(p.FlexTip, (f?.TipDeflection ?? 0) * 1000);
+                    store.Set(p.FlexMoment!, f?.Moment ?? 0);
+                    store.Set(p.FlexStress!, (f?.EquivalentStress ?? 0) / 1e6);
+                    store.Set(p.FlexSafety!, f is { } fr && !double.IsInfinity(fr.SafetyFactor) ? fr.SafetyFactor : 0);
+                    store.Set(p.FlexSet!, (f?.ResidualTip ?? 0) * 1000);
+                    var pieces = physics?.FlexPiecesLocal(p.Id);
+                    for (int i = 0; i * 7 < p.FlexPieces!.Length; i++)
+                    {
+                        var (pp, pq, _) = pieces != null && i < pieces.Count ? pieces[i] : (Vec3.Zero, Quat.Identity, 0.0);
+                        double[] v = { pp.X, pp.Y, pp.Z, pq.W, pq.X, pq.Y, pq.Z };
+                        for (int k = 0; k < 7; k++) store.Set(p.FlexPieces[i * 7 + k], v[k]);
+                    }
+                }
+
                 if (p.ChuteOpen != null)
                 {
                     var c = physics?.ParachuteOf(p.Id);
@@ -166,6 +204,21 @@ namespace RobotTwin.CoreSim.Analysis
             double V(string k) => store.Find("pose/" + objectId + "/" + k) is { } c && i < c.Count ? c[i] : 0;
             var q = new Quat(V("qw"), V("qx"), V("qy"), V("qz"));
             return (new Vec3(px[i], V("py"), V("pz")), q, V("port"));
+        }
+
+        /// <summary>[flex] A flexible body's recorded pieces in its own frame at sample <paramref name="i"/>, or null when none were recorded.</summary>
+        public static List<(Vec3 Position, Quat Orientation, double Length)>? RecordedFlexPieces(ChannelStore store, string objectId, int i)
+        {
+            var list = new List<(Vec3, Quat, double)>();
+            for (int k = 0; ; k++)
+            {
+                var px = store.Find("flexp/" + objectId + "/" + k + "/px");
+                if (px == null || i < 0 || i >= px.Count) break;
+                double V(string key) => store.Find("flexp/" + objectId + "/" + k + "/" + key) is { } c && i < c.Count ? c[i] : 0;
+                list.Add((new Vec3(px[i], V("py"), V("pz")), new Quat(V("qw"), V("qx"), V("qy"), V("qz")), 0.0));
+            }
+
+            return list.Count > 0 ? list : null;
         }
 
         /// <summary>Sample index at (or just before) a time.</summary>

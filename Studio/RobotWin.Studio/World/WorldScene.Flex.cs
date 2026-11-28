@@ -42,7 +42,8 @@ namespace RobotWin.Studio.World
             foreach (var it in _items.Values)
             {
                 if (it.FlexParts == null || it.FlexHolder == null) continue;
-                var pieces = physics?.FlexPiecesLocal(it.Object.Id);
+                // a replay bends it as recorded; a running world as its physics has it now
+                var pieces = Playback != null ? Playback.FlexPiecesLocal(it.Object.Id) : physics?.FlexPiecesLocal(it.Object.Id);
                 if (pieces == null || pieces.Count != it.FlexParts.Count)
                 {
                     ((MatrixTransform3D)it.FlexHolder.Transform).Matrix = Matrix3D.Identity;

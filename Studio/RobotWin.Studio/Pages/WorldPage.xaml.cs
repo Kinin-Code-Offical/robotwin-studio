@@ -1967,6 +1967,7 @@ namespace RobotWin.Studio.Pages
             UpdateRadioLive();   // [radio]
             UpdateGasLive();   // [gas]
             UpdateTriggerLive();   // [trigger]
+            UpdateFlexLive();   // [flex]
             UpdateCellLive();   // [arm]
             UpdateArmLive();   // [kin]
             UpdateVehicleLive();   // [mobile]

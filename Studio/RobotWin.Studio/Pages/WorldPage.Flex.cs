@@ -15,6 +15,8 @@ namespace RobotWin.Studio.Pages
     {
         private void FlexibleSection(WorldObject o)
         {
+            _flexLive = null;
+            _flexLiveId = null;
             const string key = WorldPhysics.FlexKey;
             if (!WorldComponents.Has(o, key)) return;   // else under "Bileşen ekle"
             void Remove()
@@ -27,7 +29,7 @@ namespace RobotWin.Studio.Pages
             Inspector.Children.Add(Field(o, WorldPhysics.FlexSegmentsKey, "Parça sayısı", "10"));
             Inspector.Children.Add(Field(o, WorldPhysics.FlexDampingKey, "Sönüm oranı", "0.02"));
             var size = new Vec3(o.SizeX, o.SizeY, o.SizeZ);
-            double mass = o.MassKg ?? StructuralMaterial.For(o.Material).Density * o.SizeX * o.SizeY * o.SizeZ;
+            double mass = o.MassKg ?? StructuralMaterial.For(WorldPhysics.PhysicsMaterialOf(o)).Density * o.SizeX * o.SizeY * o.SizeZ;
             var s = WorldPhysics.FlexSection(o, size, mass);
             double length = Math.Max(o.SizeX, Math.Max(o.SizeY, o.SizeZ));
             double soft = Math.Min(s.EIa, s.EIb);
@@ -35,6 +37,31 @@ namespace RobotWin.Studio.Pages
             var c = CultureInfo.CurrentCulture;
             Inspector.Children.Add(Note(string.Format(c, RobotWin.Studio.Shell.Lang.T("Uzun kenarı boyunca kiriş: E·I {0:G3} N·m² (zayıf yön), G·J {1:G3} N·m²; bir ucundan tutulunca ilk eğilme frekansı {2:0.0} Hz. Statikse −uç sabittir; bir eklem, bağlandığı yerdeki parçayı tutar."),
                 soft, s.GJ, f1)));
+            _flexLive = Note(string.Empty);
+            _flexLiveId = o.Id;
+            Inspector.Children.Add(_flexLive);
+            UpdateFlexLive();
+        }
+
+        private System.Windows.Controls.TextBlock? _flexLive;
+        private string? _flexLiveId;
+
+        /// <summary>[flex] While it runs: the dial gauge at the tip, the strain at the worst section, the margin to yield, the set it keeps.</summary>
+        private void UpdateFlexLive()
+        {
+            if (_flexLive == null || _flexLiveId == null) return;
+            var physics = _session.State == RobotWin.Studio.Simulation.SimState.Stopped ? null : _session.Physics;
+            if (physics?.FlexStateOf(_flexLiveId) is not { } f)
+            {
+                _flexLive.Text = RobotWin.Studio.Shell.Lang.T("Sehim, gerilme ve akma payı çalışırken burada görünür.");
+                return;
+            }
+
+            var c = CultureInfo.CurrentCulture;
+            string text = string.Format(c, RobotWin.Studio.Shell.Lang.T("Uç sehimi {0:0.00} mm · en büyük moment {1:0.###} N·m · σeş {2:0.0} MPa (akma {3:0} MPa), kökten {4:0} mm · güvenlik {5:0.0}"),
+                f.TipDeflection * 1000, f.Moment, f.EquivalentStress / 1e6, f.Yield / 1e6, f.Where * 1000, double.IsInfinity(f.SafetyFactor) ? 0 : f.SafetyFactor);
+            if (f.Plastic) text += string.Format(c, RobotWin.Studio.Shell.Lang.T(" · akmış: kalıcı uç şekli {0:0.0} mm"), f.ResidualTip * 1000);
+            _flexLive.Text = text;
         }
     }
 }

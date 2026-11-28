@@ -21,6 +21,9 @@ namespace RobotTwin.CoreSim.Sandbox
     {
         public const string FlexKey = "flex", FlexSegmentsKey = "flex.segments", FlexDampingKey = "flex.damping";
 
+        /// <summary>[flex] The material the physics gives the object (its Turkish or English name mapped as the solver maps it).</summary>
+        public static string PhysicsMaterialOf(WorldObject o) => MaterialOf(o);
+
         public static bool IsFlexible(WorldObject o) =>
             o.Kind == WorldObjectKind.Body && Flag(o, FlexKey) && !IsShell(o) && (o.Shape == "box" || o.Shape == "plate");
 
@@ -106,6 +109,7 @@ namespace RobotTwin.CoreSim.Sandbox
             it.Flex = new List<SceneBody> { root };
             it.FlexLengths = lengths;
             it.FlexAxis = axis;
+            it.FlexInfo = NewFlexInfo(o, size, k, length, l, centres[0], sa, sb);
             var previous = root;
             for (int i = 1; i <= n; i++)
             {
@@ -126,10 +130,13 @@ namespace RobotTwin.CoreSim.Sandbox
                 joint.AngularDriveDampingAxes = c;
                 joint.HardPoint = true;   // the material between the pieces: it bends at the springs, it does not open
                 _flexJoints.Add(joint);
+                it.FlexInfo.Joints.Add(joint);
                 Scene.NoCollide.Add((previous, piece));
                 it.Flex.Add(piece);
                 previous = piece;
             }
+
+            it.FlexInfo.Rest = new Vec3[it.FlexInfo.Joints.Count];
         }
 
         /// <summary>[flex] A flexible body's pieces now, from its −axis end: each one's pose (as drawn) and its length along the beam; null otherwise.</summary>

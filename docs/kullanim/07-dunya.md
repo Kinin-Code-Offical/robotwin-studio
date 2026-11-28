@@ -169,6 +169,8 @@ Kutu ya da plaka biçimli bir gövdeye **Bileşen ekle → Esnek gövde** verinc
 
 Doğruluğu: 300 × 25 × 1 mm çelik cetvel bir ucundan tutulunca kendi ağırlığıyla 4,66 mm sarkar (kiriş teorisi 4,68), ilk eğilme frekansı 9,08 Hz'dir (teori 9,06); ucuna 20 g asılınca sehim 8,76 mm (teori 8,81). `FlexBodyTests`.
 
+Çalışırken kart canlı okur: uç sehimi, en büyük eğilme momenti, eşdeğer (von Mises) gerilme ve yeri, akmaya göre güvenlik katsayısı. Gerilme her kesitte σ = M·c/I (iki yönde, köşede toplanır) ve burulmanın τ'su ile hesaplanır; statik gövdenin kenetli ucu ayrıca hesaplanır (cetvelin kendi ağırlığıyla kökte 20,74 MPa, teori 20,79). Gerilme malzemenin akma sınırını geçince olaylarda yazar; bir kesit plastik momentine (σa·b·h²/4) varınca orada plastik mafsal oluşur ve gövde yük kalkınca da eğik kalır (kalıcı şekil kartta yazar). Bunlar kayda da girer: oynatmada gövde kaydedildiği gibi eğik çizilir, grafiklerde **Esnek gövde** grubunda uç sehimi, moment, gerilme, güvenlik ve kalıcı şekil vardır.
+
 ### Sabit kuvvet
 
 Hareket edebilen bir parçaya **Bileşen ekle → Sabit kuvvet** ile ekleyin: **Kuvvet (N) X · Y · Z** her fizik adımında parçanın kütle merkezine etkir (F = m·a), **Tork (N·m) X · Y · Z** onu döndürür. Altlarındaki kutular değeri dünya eksenleri yerine parçanın kendi eksenlerinde verir; böylece bir roketin itkisi ya da bir pervanenin çekişi parça döndükçe onunla döner. Z yukarıdır. Yerçekimi, sürükleme, temaslar ve bağlantılar aynı fizikte işlemeye devam eder; sabitlenmiş bir parçaya eklenmez. Kartın kutusuyla kapatılabilir, ⋮ menüsüyle kopyalanıp başka parçaya yapıştırılabilir.

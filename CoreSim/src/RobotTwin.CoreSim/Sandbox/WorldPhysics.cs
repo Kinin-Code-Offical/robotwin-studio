@@ -73,6 +73,7 @@ namespace RobotTwin.CoreSim.Sandbox
             public List<SceneBody>? Flex;
             public double[]? FlexLengths;
             public int FlexAxis;
+            public FlexInfo? FlexInfo;   // [flex] stresses and yield (Sandbox/WorldPhysics.FlexState.cs)
             public SceneJoint? RotorJoint;
             public string? PortName;
             public Servo? Servo;
@@ -609,6 +610,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 StepConstantForces();   // [cforce] constant pushes and twists
                 t1 = Lap(ref Times.Air, t1);
                 Scene.Step(Step);
+                StepFlex();   // [flex] stresses, yield, plastic hinges (Sandbox/WorldPhysics.FlexState.cs)
                 StepTriggers();   // [trigger] who is inside each zone now
                 t1 = Lap(ref Times.Bodies, t1);
                 // [phys] The ropes after the bodies: their contacts are solved against where the parts are now (stepped

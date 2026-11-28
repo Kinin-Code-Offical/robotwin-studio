@@ -1540,6 +1540,9 @@ namespace RobotWin.Studio.Analysis
             public double PortAngle(string objectId) =>
                 Store != null && AnalysisRun.RecordedPose(Store, objectId, Index) is { } p ? p.Port : 0;
 
+            public System.Collections.Generic.List<(Vec3 Position, Quat Orientation, double Length)>? FlexPiecesLocal(string objectId) =>
+                Store != null ? AnalysisRun.RecordedFlexPieces(Store, objectId, Index) : null;   // [flex]
+
             public double Value(string channel) =>
                 Store?.Find(channel) is { } c && Index >= 0 && Index < c.Count ? c[Index] : double.NaN;
 
