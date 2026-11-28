@@ -564,6 +564,9 @@ namespace RobotTwin.CoreSim.Mechanics
         /// </summary>
         public void Relax(PhysicsScene scene, int steps, double dt = 0.002) => RelaxPart(scene, 0, steps, steps, dt);
 
+        /// <summary>[perf] The settling schedule's next step (later when the rope was already still, see <see cref="RelaxPart"/>).</summary>
+        private int _relaxNext;
+
         /// <summary>
         /// [perf] Steps <paramref name="from"/> … <paramref name="from"/> + <paramref name="count"/> of a
         /// <paramref name="total"/>-step <see cref="Relax"/> (the same schedule), so a layout can settle over several
@@ -571,21 +574,43 @@ namespace RobotTwin.CoreSim.Mechanics
         /// </summary>
         public void RelaxPart(PhysicsScene scene, int from, int count, int total, double dt = 0.002)
         {
+            if (from == 0) _relaxNext = 0;
             double damping = Damping;
             int subs = Substeps;
             Substeps = 2;
             int end = Math.Min(total, from + count);
-            for (int k = from; k < end; k++)
+            int quiet = 0;
+            bool done = false;
+            for (int k = Math.Max(from, _relaxNext); k < end; k++)
             {
                 double f = k / (double)Math.Max(1, total - 1);
                 Damping = 6 + 40 * f * f;
                 // Dropped limp first (so it drapes instead of standing as a buckled arch), then stiffened.
                 _bendScale = f < 0.5 ? 0.02 : Math.Min(1, 0.02 + (f - 0.5) / 0.3);
                 Step(scene, dt, false);
+
+                // [perf] a rope that has come to rest has nothing left to settle: limp, it goes on to the stiffening; stiff
+                // (the schedule's last fifth), it is done. Still is under 0.1 mm/s everywhere for 10 steps in a row.
+                if (f >= 0.5 && f < 0.8) continue;
+                double vmax = 0;
+                foreach (var v in _v) vmax = Math.Max(vmax, v.LengthSquared);
+                quiet = vmax < 1e-8 ? quiet + 1 : 0;
+                if (quiet < 10) continue;
+                quiet = 0;
+                if (f < 0.5)
+                {
+                    _relaxNext = Math.Max(k + 1, total / 2);   // on to the stiffening (in this chunk or the next)
+                    k = _relaxNext - 1;
+                    continue;
+                }
+
+                done = true;
+                _relaxNext = total;   // the later chunks of a split settling have nothing to do
+                break;
             }
 
             _bendScale = 1;
-            if (end >= total)
+            if (end >= total || done)
             {
                 for (int i = 0; i < _v.Length; i++) _v[i] = Vec3.Zero;
             }

@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Cables settle sooner when a run starts:** a wire that has come to rest skips the rest of its settling schedule (limp, it goes on to the stiffening; stiff, it is done once still for 10 steps). The motor glider's cables settled in 222 ms, now 30 ms.
 - **Transistors lose gain at high current:** the BJT model has Gummel–Poon's high-injection knee (IKF) and base–emitter recombination (ISE, NE), from the makers' SPICE models (2N2222A, 2N3904, 2N3906) or fitted to the datasheet's gain curve (S8050, TIP31C); SPICE models bring and take them too. The 2N3904's gain at 10 mA was 418 where its datasheet allows 100–300; it is now 160, and a TIP31C at 3 A gives 26. The AO3400's on-resistance is set at its datasheet's test current.
 - **The internet server keeps its certificate:** its identity (certificate and key) is saved with the world, so a certificate given to a sketch with setCACert() stays valid from one session to the next; each server has its own, made for its name (one certificate was made per session and shared by every server).
 - **A render's timeline starts with the machines:** where a world has any, their lanes come before the circuit's.
