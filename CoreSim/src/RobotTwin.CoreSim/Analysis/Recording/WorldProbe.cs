@@ -15,7 +15,7 @@ namespace RobotTwin.CoreSim.Analysis.Recording
     /// temperatures, speeds …), named circuit nodes, scene totals, firmware serial and events — and the
     /// full load set (contacts, joint reactions) of the parts selected for stress analysis.
     /// </summary>
-    public sealed class WorldProbe
+    public sealed partial class WorldProbe
     {
         private sealed class BodyChannels
         {
@@ -128,6 +128,8 @@ namespace RobotTwin.CoreSim.Analysis.Recording
                 _nc = _store.Get("scene/contacts", "Temas sayısı", "", "Sahne");
                 _pc = _store.Get("scene/peak_contact", "En büyük temas kuvveti", "N", "Sahne");
             }
+
+            DiscoverMachines();   // [analysis] WorldProbe.Machines.cs
 
             if (_settings.RecordNodes && _runner.Compiled != null)
             {
@@ -262,6 +264,8 @@ namespace RobotTwin.CoreSim.Analysis.Recording
                 _store.Set(_pc!, scene.PeakContactForce);
                 RecordLoads(scene, t);
             }
+
+            SampleMachines();   // [analysis]
 
             var sim = _runner.Simulator;
             if (sim != null)

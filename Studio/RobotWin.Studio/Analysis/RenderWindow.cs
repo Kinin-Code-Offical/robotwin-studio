@@ -184,7 +184,7 @@ namespace RobotWin.Studio.Analysis
 
         public AnalysisResult? Result => _result;
 
-        /// <summary>Colour mode of the replay (0 stress, 1 none, 2 speed, 3 temperature, 4 electrical).</summary>
+        /// <summary>Colour mode of the replay (0 stress, 1 none, 2 speed, 3 temperature, 4 electrical, 5 fluid pressure).</summary>
         public void SetColourMode(int mode) => _mode.SelectedIndex = Math.Max(0, Math.Min(_mode.Items.Count - 1, mode));
 
         /// <summary>Jumps the replay to a time (s from the start of the render).</summary>
@@ -382,7 +382,7 @@ namespace RobotWin.Studio.Analysis
             bar.Children.Add(leftSide);
 
             var rightSide = new StackPanel { Orientation = Orientation.Horizontal };
-            foreach (var m in new[] { "Renk: gerilme (von Mises)", "Renk: yok", "Renk: hız oku", "Renk: sıcaklık", "Renk: elektrik (akım, güç)" }) _mode.Items.Add(m);
+            foreach (var m in new[] { "Renk: gerilme (von Mises)", "Renk: yok", "Renk: hız oku", "Renk: sıcaklık", "Renk: elektrik (akım, güç)", "Renk: basınç (pnömatik, hidrolik, gaz)" }) _mode.Items.Add(m);
             _mode.SelectedIndex = 0;
             _mode.SelectionChanged += (_, _) => Seek(_t);
             _forces.Checked += (_, _) => Seek(_t);
@@ -879,7 +879,7 @@ namespace RobotWin.Studio.Analysis
 
             if (_mode.SelectedIndex == 0) StressOverlay(overlay, i, t + t0, hidden, legend);
             else if (_mode.SelectedIndex == 2) SpeedOverlay(overlay, i, legend);
-            _scene.SetTints(_mode.SelectedIndex == 4 ? ElectricTints(i, legend) : null);
+            _scene.SetTints(_mode.SelectedIndex == 4 ? ElectricTints(i, legend) : _mode.SelectedIndex == 5 ? PressureTints(i, legend) : null);
             _scene.CableColor = _mode.SelectedIndex == 4 ? CableCurrentColor(i, legend) : null;
             ThermalCamera(_mode.SelectedIndex == 3, i, t, legend);   // [thermal] the models themselves coloured like a thermal camera
             if (_forces.IsChecked == true) ForceOverlay(overlay, i, t + t0, legend);
@@ -1129,6 +1129,50 @@ namespace RobotWin.Studio.Analysis
 
             var hot = power.OrderByDescending(kv => kv.Value).Take(3).Select(kv => (_world.Find(kv.Key)?.Name ?? kv.Key) + " " + SiValue.Format(kv.Value, "W"));
             legend.AppendLine("Parçalar harcadığı elektrik gücüyle parlıyor; en çok: " + string.Join(", ", hot));
+            return tints;
+        }
+
+        /// <summary>
+        /// [analysis] Parts coloured by the fluid pressure the render recorded at frame <paramref name="i"/>: pneumatic and
+        /// hydraulic cylinders by their higher chamber, compressors and hydraulic units by their tank or line, gas vessels by
+        /// their inside, each against its own highest in the run (bar of air and bar of oil are worlds apart).
+        /// </summary>
+        private Dictionary<string, Color> PressureTints(int i, StringBuilder legend)
+        {
+            var store = _result!.Channels;
+            var now = new Dictionary<string, double>(StringComparer.Ordinal);
+            var peak = new Dictionary<string, double>(StringComparer.Ordinal);
+            foreach (var c in store.Channels)
+            {
+                if (!c.Name.StartsWith("machine/", StringComparison.Ordinal) || c.Unit != "bar") continue;
+                string rest = c.Name.Substring(8);
+                int slash = rest.IndexOf('/');
+                if (slash <= 0) continue;
+                string key = rest.Substring(slash + 1);
+                if (key is not ("pa" or "pb" or "p")) continue;   // chambers, tank or line, a vessel's inside
+                string obj = rest.Substring(0, slash);
+                double v = i < c.Count && double.IsFinite(c[i]) ? c[i] : 0;
+                now[obj] = Math.Max(now.TryGetValue(obj, out var n) ? n : 0, v);
+                peak[obj] = Math.Max(peak.TryGetValue(obj, out var pk) ? pk : 0, c.ToArray().Where(double.IsFinite).DefaultIfEmpty(0).Max());
+            }
+
+            var tints = new Dictionary<string, Color>(StringComparer.OrdinalIgnoreCase);
+            foreach (var kv in now)
+            {
+                double k = peak[kv.Key] > 1e-9 ? Math.Max(0, Math.Min(1, kv.Value / peak[kv.Key])) : 0;
+                tints[kv.Key] = LinePlot.Heat(0.08 + 0.92 * k);
+            }
+
+            if (now.Count == 0)
+            {
+                legend.AppendLine("Bu renderda basınç kaydı yok (silindir, kompresör, hidrolik ünite ya da gaz kabı).");
+                return tints;
+            }
+
+            legend.AppendLine("Renk: basınç, her parçanın renderdaki en yükseğine göre");
+            foreach (var kv in now.OrderByDescending(kv => kv.Value).Take(4))
+                legend.AppendLine($"{_world.Find(kv.Key)?.Name ?? kv.Key}: {kv.Value:0.0} bar (en çok {peak[kv.Key]:0.0} bar)");
+            _colorBar.Show("Basınç / parçanın en yükseği", 0, 1, x => LinePlot.Heat(0.08 + 0.92 * x), v => (v * 100).ToString("0", CultureInfo.InvariantCulture) + " %");
             return tints;
         }
 
@@ -1500,6 +1544,26 @@ namespace RobotWin.Studio.Analysis
                 Store?.Find(channel) is { } c && Index >= 0 && Index < c.Count ? c[Index] : double.NaN;
 
             public double Time => Store != null && Index >= 0 && Index < Store.Count ? Store.Time(Index) : 0;
+
+            private RobotTwin.CoreSim.Analysis.Recording.ChannelStore? _spawnFrom;
+            private System.Collections.Generic.List<string> _spawns = new System.Collections.Generic.List<string>();
+
+            /// <summary>[analysis] The recorded spawned parts (found once per result).</summary>
+            public System.Collections.Generic.IReadOnlyList<string> SpawnIds
+            {
+                get
+                {
+                    if (Store == null) return System.Array.Empty<string>();
+                    if (!ReferenceEquals(_spawnFrom, Store))
+                    {
+                        _spawnFrom = Store;
+                        _spawns = Store.Channels.Where(c => c.Name.StartsWith("spawn/", System.StringComparison.Ordinal) && c.Name.EndsWith("/px", System.StringComparison.Ordinal))
+                            .Select(c => c.Name.Substring(6, c.Name.Length - 9)).ToList();
+                    }
+
+                    return _spawns;
+                }
+            }
 
             /// <summary>[liquid] Recorded liquids of the shown result.</summary>
             public System.Collections.Generic.List<RobotTwin.CoreSim.Analysis.LiquidTrack>? Liquids { get; set; }

@@ -89,6 +89,37 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Contains(result.Notes, n => n.StartsWith("Doğal frekanslar (mesnetli):"));
         }
 
+        /// <summary>[modal] [fatigue] A saved render keeps a part's modes and fatigue: reopened, the mode view and the numbers are there.</summary>
+        [Fact]
+        public void ASavedRenderKeepsTheModesAndTheFatigue()
+        {
+            var r = new AnalysisResult();
+            var st = new StressResult { ObjectId = "O1", Name = "kiriş", Method = "tet", Material = "ÇELİK", Order = 2 };
+            st.Frames.Add(new StressFrame { Time = 0, VonMises = new float[] { 1, 2 }, Displacement = new float[6] });
+            st.Notes.Add("not");
+            st.Fatigue = new FatigueResult { Damage = 1e-6, WorstNode = 1, LifeSeconds = 3.9e6, PeakAmplitude = 2e8, Cycles = 19.5 };
+            st.Modal = new ModalResult { RigidModes = 6, Iterations = 4, Converged = true };
+            st.Modal.Frequencies.Add(1285.8);
+            st.Modal.Shapes.Add(new float[] { 0.1f, 0.2f, 0.3f, 0.4f, 0.5f, 0.6f });
+            r.Stress.Add(st);
+            string path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "rw-modal-" + Guid.NewGuid().ToString("N") + ".rwanalysis");
+            try
+            {
+                r.Save(path);
+                var back = AnalysisResult.Load(path).Stress.Single();
+                Assert.Equal(19.5, back.Fatigue!.Cycles);
+                Assert.Equal(1e-6, back.Fatigue.Damage);
+                Assert.Equal(1285.8, back.Modal!.Frequencies.Single());
+                Assert.Equal(6, back.Modal.RigidModes);
+                Assert.Equal(0.6f, back.Modal.Shapes.Single()[5]);
+                Assert.Equal("not", back.Notes.Single());
+            }
+            finally
+            {
+                System.IO.File.Delete(path);
+            }
+        }
+
         [Fact]
         public void AFreeBarLeavesOutItsRigidModes()
         {

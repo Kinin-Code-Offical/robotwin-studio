@@ -101,6 +101,56 @@ namespace RobotTwin.CoreSim.Tests
             Assert.InRange(strokes, 2, 4);   // out 1.4 s, a second's hold, back 1.0 s: about 3.4 s a stroke
         }
 
+        /// <summary>[analysis] An analysis run records the machines: the cylinder's stroke and pressures, the unit's line and oil.</summary>
+        [Fact]
+        public void AnAnalysisRunRecordsTheFluidPower()
+        {
+            var world = WorldExamples.HydraulicPress(PartLibrary.Default);
+            var s = new RobotTwin.CoreSim.Analysis.AnalysisSettings
+            {
+                Preset = RobotTwin.CoreSim.Analysis.AnalysisPreset.Custom, Duration = 3.0, OutputRate = 50, Firmware = false
+            };
+            var r = RobotTwin.CoreSim.Analysis.AnalysisRun.Run(world, s);
+            string cyl = world.Objects.Single(o => o.Name == "Silindir").Id, unit = world.Objects.Single(o => o.Name == "HPU1").Id;
+            var x = r.Channels.Find("machine/" + cyl + "/x")!;
+            var pa = r.Channels.Find("machine/" + cyl + "/pa")!;
+            var line = r.Channels.Find("machine/" + unit + "/p")!;
+            Assert.NotNull(r.Channels.Find("machine/" + unit + "/oil"));
+            Assert.NotNull(r.Channels.Find("machine/" + world.Objects.Single(o => o.Name == "PLC").Id + "/step"));
+            Assert.Equal(r.Channels.Count, x.Count);
+            Assert.InRange(x.Max(), 0.19, 0.201);   // it went out to the end of its 200 mm stroke
+            Assert.True(line.Max() > 100, $"the line rose to the relief setting at the end: {line.Max():0.0} bar");
+            Assert.True(pa.Max() > 90);
+            Assert.Contains(r.Channels.Channels, c => c.Group.StartsWith("Makineler/", System.StringComparison.Ordinal));
+        }
+
+        /// <summary>[analysis] The factory cell's render records what its replay draws: the arm's axes as it works, the cartons the feeder brings.</summary>
+        [Fact]
+        public void TheFactoryCellsRecordingCarriesTheArmAndTheCartons()
+        {
+            var world = RobotTwin.CoreSim.Sandbox.FactoryCell.Build();
+            var s = new RobotTwin.CoreSim.Analysis.AnalysisSettings
+            {
+                Preset = RobotTwin.CoreSim.Analysis.AnalysisPreset.Custom, Duration = 10.0, OutputRate = 50, Firmware = false
+            };
+            var r = RobotTwin.CoreSim.Analysis.AnalysisRun.Run(world, s);
+            var arm = world.Objects.Single(o => o.PartId == CellParts.ArmId);
+            double moved = 0;
+            for (int k = 1; k <= 6; k++)
+            {
+                var q = r.Channels.Find("machine/" + arm.Id + "/q" + k)!;
+                double a = q.Where(double.IsFinite).Min(), b = q.Where(double.IsFinite).Max();
+                _out.WriteLine($"axis {k}: {a:0.000} … {b:0.000} rad");
+                moved = Math.Max(moved, b - a);
+            }
+
+            var spawns = r.Channels.Channels.Where(c => c.Name.StartsWith("spawn/", System.StringComparison.Ordinal) && c.Name.EndsWith("/px", System.StringComparison.Ordinal)).ToList();
+            _out.WriteLine($"{spawns.Count} cartons recorded; {r.Channels.Channels.Count(c => c.Group.StartsWith("Makineler/", System.StringComparison.Ordinal))} machine channels");
+            Assert.True(moved > 0.1, "the arm moved");
+            Assert.NotEmpty(spawns);
+            Assert.Contains(spawns, c => c.Count(double.IsFinite) > 10);
+        }
+
         [Fact]
         public void TheClosedCentreHoldsTheRodWhereTheValveLeftIt()
         {

@@ -144,8 +144,9 @@ namespace RobotTwin.CoreSim.Analysis
 
             // ---------------------------------------------------------------- every recorded quantity, by its group
             var store = r.Channels;
-            int Rank(string g) => g.StartsWith("Devre", StringComparison.Ordinal) ? 0 : g.StartsWith("Eklemler", StringComparison.Ordinal) ? 1
-                : g.StartsWith("Gövdeler", StringComparison.Ordinal) ? 2 : g.StartsWith("Sahne", StringComparison.Ordinal) ? 3 : 4;
+            int Rank(string g) => g.StartsWith("Devre", StringComparison.Ordinal) ? 0 : g.StartsWith("Makineler", StringComparison.Ordinal) ? 1   // [analysis]
+                : g.StartsWith("Eklemler", StringComparison.Ordinal) ? 2 : g.StartsWith("Gövdeler", StringComparison.Ordinal) ? 3
+                : g.StartsWith("Sahne/Gelen", StringComparison.Ordinal) ? 6 : g.StartsWith("Sahne", StringComparison.Ordinal) ? 4 : 5;
             var shown = new Dictionary<string, int>(StringComparer.Ordinal);
             // the playback's own copy of the poses ("Sahne/Poz (oynatma)") repeats the bodies' channels: left out
             foreach (var c in store.Channels.Where(c => c.Count > 0 && !c.Group.StartsWith("Sahne/Poz", StringComparison.Ordinal))
@@ -182,12 +183,13 @@ namespace RobotTwin.CoreSim.Analysis
         /// <summary>A group shows this many lanes until it is opened in full.</summary>
         public const int MaxDefaultPerGroup = 8;
 
-        /// <summary>The quantities that tell the run's story: circuit signals, node voltages, joint angles, body speeds, contacts.</summary>
+        /// <summary>The quantities that tell the run's story: circuit signals, node voltages, joint angles, body speeds, contacts, machines.</summary>
         private static bool Story(string name) =>
             name.StartsWith("dev/", StringComparison.Ordinal) || name.StartsWith("node/", StringComparison.Ordinal)
             || (name.StartsWith("joint/", StringComparison.Ordinal) && name.EndsWith("/angle", StringComparison.Ordinal))
             || (name.StartsWith("body/", StringComparison.Ordinal) && name.EndsWith("/v", StringComparison.Ordinal))
-            || name == "scene/contacts" || name == "scene/peak_contact";
+            || name == "scene/contacts" || name == "scene/peak_contact"
+            || name.StartsWith("machine/", StringComparison.Ordinal);   // [analysis] the machines' and fluid power's state
 
         private static int PinOrder(string pin) =>
             pin.StartsWith("GPIO", StringComparison.Ordinal) && int.TryParse(pin.Substring(4), out int g) ? g

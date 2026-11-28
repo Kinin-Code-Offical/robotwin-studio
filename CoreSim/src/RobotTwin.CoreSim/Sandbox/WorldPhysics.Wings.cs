@@ -39,6 +39,9 @@ namespace RobotTwin.CoreSim.Sandbox
 
         private readonly List<WingLink> _wings = new List<WingLink>();
 
+        /// <summary>[analysis] The objects that fly as wings (for the recording).</summary>
+        public IEnumerable<string> WingObjectIds => _wings.Select(w => w.Item.Object.Id).ToList();
+
         public static bool IsWing(WorldObject o) => o.Kind == WorldObjectKind.Body && string.Equals(o.Shape, "wing", StringComparison.OrdinalIgnoreCase);
 
         private static double Param(WorldObject o, string key, double fallback) =>

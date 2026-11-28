@@ -24,6 +24,9 @@ namespace RobotWin.Studio.World
 
         /// <summary>[render] A cable's simulated rope at the replay frame (null when it was not recorded).</summary>
         (System.Collections.Generic.IReadOnlyList<Vec3> Points, bool PlugA, bool PlugB)? CableAt(string cableId) => null;
+
+        /// <summary>[analysis] The parts a feeder brought in during the recorded run (their channels are "spawn/&lt;id&gt;/…").</summary>
+        System.Collections.Generic.IReadOnlyList<string> SpawnIds => System.Array.Empty<string>();
     }
 
     // [render] The scene can show a rendered run: objects take their recorded poses and an overlay

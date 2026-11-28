@@ -233,6 +233,9 @@ namespace RobotTwin.CoreSim.Sandbox
 
         private readonly List<Vessel> _vessels = new List<Vessel>();
 
+        /// <summary>[analysis] The objects that hold gas (for the recording).</summary>
+        public IEnumerable<string> GasObjectIds => _vessels.Select(v => v.Item.Object.Id).ToList();
+
         public static bool IsVessel(WorldObject o) => o.Kind == WorldObjectKind.Body && Flag(o, "vessel");
 
         private static double Num(WorldObject o, string key, double fallback) =>

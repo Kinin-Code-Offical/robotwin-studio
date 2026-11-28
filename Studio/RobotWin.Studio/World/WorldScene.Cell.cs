@@ -31,10 +31,17 @@ namespace RobotWin.Studio.World
             if (World == null) return;
             bool live = Session != null && Session.State != Simulation.SimState.Stopped;
             var physics = live ? Session!.Physics : null;
+            var pb = physics == null ? Playback : null;   // [analysis] a render's replay: the machines' recorded channels
             foreach (var it in _items.Values)
             {
                 var v = CellModels.VisualOf(it.Model);
                 if (v == null) continue;
+                if (pb != null)
+                {
+                    ReplayCell(it, v, pb);
+                    continue;
+                }
+
                 switch (v.PartId)
                 {
                     case CellParts.ArmId:
@@ -110,7 +117,117 @@ namespace RobotWin.Studio.World
             }
 
             if (physics == null) SeatToolVisuals();
-            UpdateCellExtras(physics);
+            if (pb != null) ReplayCellExtras(pb);
+            else UpdateCellExtras(physics);
+        }
+
+        /// <summary>
+        /// [analysis] A machine as the render recorded it: the rod where the piston was, the arm on its recorded axes, the
+        /// fingers, the cup, the belt and the lamps as they were at the replay's frame.
+        /// </summary>
+        private void ReplayCell(Item it, CellVisual v, IScenePlayback pb)
+        {
+            string id = it.Object.Id;
+            double R(string key) => pb.Value("machine/" + id + "/" + key);
+            bool On(string key) => R(key) is var x && double.IsFinite(x) && x > 0.5;
+            double Or0(double x) => double.IsFinite(x) ? x : 0;
+            var amber = Color.FromRgb(0xF2, 0xA3, 0x3B);
+            var green = Color.FromRgb(0x3C, 0xD0, 0x64);
+            var red = Color.FromRgb(0xE5, 0x30, 0x30);
+            switch (v.PartId)
+            {
+                case CellParts.ArmId:
+                {
+                    var model = v.Arm!;
+                    var q = new double[model.Dof];
+                    bool recorded = true;
+                    for (int k = 0; k < q.Length; k++)
+                    {
+                        q[k] = R("q" + (k + 1));
+                        recorded &= double.IsFinite(q[k]);
+                    }
+
+                    var T = ArmKinematics.LinkTransforms(model, recorded ? q : CellGeometry.StartJoints(it.Object));
+                    for (int k = 0; k < v.Links.Length && k < T.Length; k++) v.Links[k].Matrix = Mat(T[k]);
+                    if (v.Lamp != null) v.Lamp.Color = recorded ? green : LampOff;
+                    break;
+                }
+
+                case CellParts.GripperId:
+                    for (int k = 0; k < v.Fingers.Length; k++) v.Fingers[k].T.OffsetY = -v.Fingers[k].Side * Or0(R("finger"));
+                    break;
+                case CellParts.VacuumId:
+                    if (v.Cup != null) v.Cup.OffsetZ = Or0(R("cup"));
+                    break;
+                case CellParts.ConveyorId:
+                    if (v.Belt != null) v.Belt.OffsetX = Or0(R("travel")) % v.BeltPitch;
+                    if (v.Lamp != null) v.Lamp.Color = !double.IsFinite(R("run")) ? LampOff : On("sensor") ? amber : Color.FromRgb(0x24, 0x70, 0x34);
+                    break;
+                case CellParts.CurtainId:
+                    if (v.Lamp != null) v.Lamp.Color = !double.IsFinite(R("blocked")) ? LampOff : On("blocked") ? red : green;
+                    break;
+                case CellParts.PlcId:
+                    if (v.Lamp != null) v.Lamp.Color = !double.IsFinite(R("run")) ? LampOff : On("run") ? green : red;
+                    break;
+                case CellParts.CylinderId:
+                    if (v.Rod != null) v.Rod.OffsetX = Or0(R("x"));
+                    if (v.Lamp != null) v.Lamp.Color = On("coil") ? amber : LampOff;
+                    break;
+                case CellParts.HydraulicCylinderId:
+                    if (v.Rod != null) v.Rod.OffsetX = Or0(R("x"));
+                    if (v.Lamp != null) v.Lamp.Color = Math.Abs(Or0(R("spool"))) > 0.5 ? amber : LampOff;
+                    break;
+                case CellParts.PhotoId:
+                    if (v.Lamp != null) v.Lamp.Color = On("out") ? amber : LampOff;
+                    break;
+                case CellParts.HydraulicUnitId:
+                    if (v.Lamp != null) v.Lamp.Color = double.IsFinite(R("p")) ? green : LampOff;
+                    break;
+                case CellParts.CompressorId:
+                    if (v.Lamp != null) v.Lamp.Color = On("run") ? green : LampOff;
+                    break;
+            }
+        }
+
+        /// <summary>[analysis] The cartons a feeder brought in, where the render recorded them at the replay's frame.</summary>
+        private void ReplayCellExtras(IScenePlayback pb)
+        {
+            var ids = pb.SpawnIds;
+            if (!_view.Children.Contains(_cellExtras)) _view.Children.Add(_cellExtras);
+            if (_cellGroup == null)
+            {
+                _cellGroup = new Model3DGroup();
+                _cellGroup.Children.Add(_beamGroup);
+                _cellExtras.Content = _cellGroup;
+            }
+
+            _beamGroup.Children.Clear();
+            var alive = new HashSet<string>(StringComparer.Ordinal);
+            foreach (string id in ids)
+            {
+                double V(string k) => pb.Value("spawn/" + id + "/" + k);
+                double px = V("px");
+                if (!double.IsFinite(px)) continue;   // not there yet, or already taken away
+                alive.Add(id);
+                if (!_cartons.TryGetValue(id, out var c))
+                {
+                    var t = new MatrixTransform3D();
+                    var g = Carton(V("sx"), V("sy"), V("sz"));
+                    g.Transform = t;
+                    _cellGroup.Children.Add(g);
+                    c = (g, t);
+                    _cartons[id] = c;
+                }
+
+                var q = new RobotTwin.CoreSim.Mechanics.Quat(V("qw"), V("qx"), V("qy"), V("qz"));
+                c.Transform.Matrix = Mat(new Transform3(new RobotTwin.CoreSim.Mechanics.Vec3(px, V("py"), V("pz")), q));
+            }
+
+            foreach (var id in _cartons.Keys.Where(k => !alive.Contains(k)).ToList())
+            {
+                _cellGroup.Children.Remove(_cartons[id].Group);
+                _cartons.Remove(id);
+            }
         }
 
         private static Matrix3D Mat(Transform3 t) => CellModels.MatrixOf(t);
@@ -154,7 +271,22 @@ namespace RobotWin.Studio.World
                 if (!_items.TryGetValue(j.ObjectA, out var tool) || !_items.TryGetValue(j.ObjectB, out var arm)) continue;
                 if (arm.Object.PartId != CellParts.ArmId) continue;
                 var model = CellGeometry.ModelOf(arm.Object);
-                var flange = ArmKinematics.Forward(model, CellGeometry.StartJoints(arm.Object));
+                // [analysis] in a replay, on the flange where the recorded axes put it
+                var q = CellGeometry.StartJoints(arm.Object);
+                if (Playback is { } pb)
+                {
+                    var rec = new double[model.Dof];
+                    bool ok = true;
+                    for (int k = 0; k < rec.Length; k++)
+                    {
+                        rec[k] = pb.Value("machine/" + arm.Object.Id + "/q" + (k + 1));
+                        ok &= double.IsFinite(rec[k]);
+                    }
+
+                    if (ok) q = rec;
+                }
+
+                var flange = ArmKinematics.Forward(model, q);
                 tool.Current = Mat(flange) * arm.Current;
             }
         }

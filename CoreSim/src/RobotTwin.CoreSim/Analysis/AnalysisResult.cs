@@ -961,6 +961,31 @@ namespace RobotTwin.CoreSim.Analysis
             }
 
             W(w, x.Notes);
+            // [fatigue] [modal] after the notes, so a file written before them still reads: a tag, then each part that is there
+            w.Write(0x52574658);   // "XFWR"
+            w.Write(x.Fatigue != null);
+            if (x.Fatigue is { } fa)
+            {
+                w.Write(fa.Damage);
+                w.Write(fa.WorstNode);
+                w.Write(fa.LifeSeconds);
+                w.Write(fa.PeakAmplitude);
+                w.Write(fa.Cycles);
+            }
+
+            w.Write(x.Modal != null);
+            if (x.Modal is { } mo)
+            {
+                w.Write(mo.RigidModes);
+                w.Write(mo.Iterations);
+                w.Write(mo.Converged);
+                w.Write(mo.Frequencies.Count);
+                for (int k = 0; k < mo.Frequencies.Count; k++)
+                {
+                    w.Write(mo.Frequencies[k]);
+                    W(w, k < mo.Shapes.Count ? mo.Shapes[k] : Array.Empty<float>());
+                }
+            }
         }
 
         private static StressResult ReadStress(BinaryReader r)
@@ -993,6 +1018,31 @@ namespace RobotTwin.CoreSim.Analysis
             }
 
             Sl(r, x.Notes);
+            // [fatigue] [modal] the trailer, when the file has it
+            if (r.BaseStream.Length - r.BaseStream.Position >= 4 && r.ReadInt32() == 0x52574658)
+            {
+                if (r.ReadBoolean())
+                {
+                    x.Fatigue = new Fem.FatigueResult
+                    {
+                        Damage = r.ReadDouble(), WorstNode = r.ReadInt32(), LifeSeconds = r.ReadDouble(), PeakAmplitude = r.ReadDouble(), Cycles = r.ReadDouble()
+                    };
+                }
+
+                if (r.ReadBoolean())
+                {
+                    var mo = new Fem.ModalResult { RigidModes = r.ReadInt32(), Iterations = r.ReadInt32(), Converged = r.ReadBoolean() };
+                    int count = r.ReadInt32();
+                    for (int k = 0; k < count; k++)
+                    {
+                        mo.Frequencies.Add(r.ReadDouble());
+                        mo.Shapes.Add(Fa(r) ?? Array.Empty<float>());
+                    }
+
+                    x.Modal = mo;
+                }
+            }
+
             return x;
         }
 
