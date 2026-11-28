@@ -1,4 +1,5 @@
-/* EEPROM emulation (RAM only in the simulator: contents are lost on reset/brown-out). */
+/* EEPROM emulation: a sector of the chip's flash. commit() (and end()) write it, and it is read back at begin() after a
+ * restart, a watchdog reset or deep sleep, as on the chip ([nvs] rw_flash.cpp); what was not committed is lost. */
 #ifndef RW_EEPROM_H
 #define RW_EEPROM_H
 #include "Arduino.h"
@@ -18,10 +19,7 @@ public:
     void update(int address, uint8_t val) {
         if (read(address) != val) write(address, val);
     }
-    bool commit() {
-        _dirty = false;
-        return _data != nullptr;
-    }
+    bool commit();
     uint8_t* getDataPtr() {
         _dirty = true;
         return _data;

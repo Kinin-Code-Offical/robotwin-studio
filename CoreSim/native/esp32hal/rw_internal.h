@@ -128,6 +128,11 @@ void hal_pcnt_pwm(int gpio, double frequency, double duty, uint64_t now_ns);   /
 int hal_pin_level(int gpio);                               /* an input pin's level as last seen, or -1 (rw_hal.cpp) */
 bool hal_pin_drives(int gpio);                             /* the sketch drives the pin (output, LEDC, DAC, tone) */                                      /* chip reset: every RMT channel released (rw_rmt.cpp) */
 
+/* ---- [nvs] the chip's flash for what outlives a restart, by key (rw_flash.cpp) ---- */
+int flash_read(const char* key, void* out, int cap);       /* the stored length (more than cap: cut), or -1 none */
+bool flash_write(const char* key, const void* data, int len);
+void flash_erase(const char* key);                         /* that key; ending in '*': every key starting with the rest */
+
 /* ---- radio medium (rw_radio.cpp): RW_RADIO_UNSUPPORTED when the host has none ---- */
 int radio(int op, const void* in, int in_len, void* out, int out_cap);
 bool radio_available();

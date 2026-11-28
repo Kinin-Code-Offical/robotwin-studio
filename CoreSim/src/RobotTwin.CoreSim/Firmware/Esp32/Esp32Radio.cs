@@ -77,6 +77,11 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
         // [neopixel] A frame an RMT TX pin sent, decoded to WS2812 bytes (handled by the board: its LED strips).
         public const int LedStripWrite = 0x63;    // in: i32 gpio, n bytes   ret: n
 
+        // [nvs] The chip's flash for what outlives a restart (handled by the board: NVS's keys, EEPROM's commit).
+        public const int FlashRead = 0x64;        // in: char key[48]   out: the bytes   ret: their length, -2 none
+        public const int FlashWrite = 0x65;       // in: char key[48], the bytes   ret: 0
+        public const int FlashErase = 0x66;       // in: char key[48] (ending in '*': every key starting with the rest)   ret: 0
+
         public const int PadRecordSize = 96;
         public const int BleScanRecordSize = 112;
         public const int WifiScanRecordSize = 42;

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
 using RobotTwin.CoreSim.Analog.Devices;
@@ -1189,10 +1190,64 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             return (byte)r;
         }
 
+        /// <summary>
+        /// [nvs] The chip's flash for what must outlive a restart (NVS's keys: Preferences, the saved Wi-Fi network; EEPROM's
+        /// committed bytes), by key. The board keeps it, not the sketch: ESP.restart(), a watchdog reset, a panic and deep
+        /// sleep leave it as it was, as the chip's flash does. A new run starts with it empty (a freshly erased chip).
+        /// </summary>
+        public IReadOnlyDictionary<string, byte[]> Flash => _flash;
+
+        private readonly Dictionary<string, byte[]> _flash = new Dictionary<string, byte[]>(StringComparer.Ordinal);
+
+        private int OnFlashRequest(int op, IntPtr input, int inputLength, IntPtr output, int outputCapacity)
+        {
+            try
+            {
+                int n = Math.Max(0, Math.Min(inputLength, _radioIn.Length));
+                if (n > 0 && input != IntPtr.Zero) Marshal.Copy(input, _radioIn, 0, n);
+                if (n < 48) return -1;
+                string key = RadioPayload.Str(_radioIn, 0, 48);
+                switch (op)
+                {
+                    case Esp32RadioOp.FlashRead:
+                    {
+                        if (!_flash.TryGetValue(key, out var value)) return -2;
+                        int c = Math.Min(value.Length, outputCapacity);
+                        if (c > 0 && output != IntPtr.Zero) Marshal.Copy(value, 0, output, c);
+                        return value.Length;
+                    }
+                    case Esp32RadioOp.FlashWrite:
+                    {
+                        var data = new byte[n - 48];
+                        Array.Copy(_radioIn, 48, data, 0, data.Length);
+                        _flash[key] = data;
+                        return 0;
+                    }
+                    case Esp32RadioOp.FlashErase:
+                        if (key.EndsWith("*", StringComparison.Ordinal))
+                        {
+                            string prefix = key.Substring(0, key.Length - 1);
+                            foreach (string k in _flash.Keys.Where(k => k.StartsWith(prefix, StringComparison.Ordinal)).ToList()) _flash.Remove(k);
+                        }
+                        else _flash.Remove(key);
+
+                        return 0;
+                }
+
+                return -1;
+            }
+            catch (Exception ex)
+            {
+                Note("flash hatası: " + ex.Message);
+                return -1;
+            }
+        }
+
         private int OnRadioRequest(IntPtr user, int op, IntPtr input, int inputLength, IntPtr output, int outputCapacity)
         {
             if (op >= Esp32RadioOp.SpiBegin && op <= Esp32RadioOp.SpiEnd) return OnSpiRequest(op, input, inputLength, output, outputCapacity);
             if (op == Esp32RadioOp.LedStripWrite) return OnLedStripWrite(input, inputLength);
+            if (op >= Esp32RadioOp.FlashRead && op <= Esp32RadioOp.FlashErase) return OnFlashRequest(op, input, inputLength, output, outputCapacity);
             var radio = Radio;
             if (radio == null) return Esp32RadioOp.NotSupported;
             try

@@ -169,8 +169,12 @@ wl_status_t WiFiClass::begin(const char* ssid, const char* passphrase, int32_t, 
         return WL_CONNECT_FAILED;
     }
 
+    loadSaved();
+    bool changed = strcmp(_ssid, ssid) != 0 || strcmp(_psk, passphrase ? passphrase : "") != 0;
     strncpy_s(_ssid, sizeof _ssid, ssid, _TRUNCATE);
     strncpy_s(_psk, sizeof _psk, passphrase ? passphrase : "", _TRUNCATE);
+    // [nvs] the core saves the network in NVS (only when it changed), and a restart joins it again with begin()
+    if (_persistent && changed) save();
     if (!(_mode & WIFI_MODE_STA)) _mode = (wifi_mode_t)(_mode | WIFI_MODE_STA);
     g_stack_up = true;
     setRadio();
@@ -190,7 +194,27 @@ wl_status_t WiFiClass::begin(const char* ssid, const char* passphrase, int32_t, 
     return WL_DISCONNECTED;
 }
 
+/* [nvs] The network begin() saved on an earlier boot (the core's esp_wifi config in NVS). */
+void WiFiClass::loadSaved() {
+    if (_savedLoaded) return;
+    _savedLoaded = true;
+    char buf[33 + 65];
+    if (rw::flash_read("nvs/wifi.sta", buf, (int)sizeof buf) != (int)sizeof buf) return;
+    memcpy(_ssid, buf, 33);
+    memcpy(_psk, buf + 33, 65);
+    _ssid[32] = 0;
+    _psk[64] = 0;
+}
+
+void WiFiClass::save() {
+    char buf[33 + 65];
+    memcpy(buf, _ssid, 33);
+    memcpy(buf + 33, _psk, 65);
+    rw::flash_write("nvs/wifi.sta", buf, (int)sizeof buf);
+}
+
 wl_status_t WiFiClass::begin() {
+    loadSaved();
     if (!_ssid[0]) return WL_CONNECT_FAILED;
     char ssid[33];
     char psk[65];
@@ -211,8 +235,16 @@ wl_status_t WiFiClass::status() {
     return rw::now_ns() >= _connectAtNs ? WL_CONNECTED : WL_DISCONNECTED;
 }
 
-bool WiFiClass::disconnect(bool wifioff, bool) {
+bool WiFiClass::disconnect(bool wifioff, bool eraseap) {
     _began = false;
+    if (eraseap) {
+        // [nvs] the saved network forgotten, in the flash too
+        _savedLoaded = true;
+        _ssid[0] = 0;
+        _psk[0] = 0;
+        rw::flash_erase("nvs/wifi.sta");
+    }
+
     if (med()) {
         rw::radio(RW_RADIO_WIFI_DISCONNECT, nullptr, 0, nullptr, 0);
         _medStatus = WL_DISCONNECTED;

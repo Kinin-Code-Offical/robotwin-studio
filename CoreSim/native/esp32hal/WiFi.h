@@ -216,7 +216,7 @@ public:
     bool getSleep() { return true; }
     bool setTxPower(wifi_power_t) { return true; }
     wifi_power_t getTxPower() { return WIFI_POWER_19_5dBm; }
-    void persistent(bool) {}
+    void persistent(bool on) { _persistent = on; }   /* [nvs] begin() saves the network (the default) */
     void useStaticBuffers(bool) {}
 
     IPAddress localIP();
@@ -272,8 +272,14 @@ public:
     /* Simulator: the event task's look at the state (internal). */
     void rwEventTick();
     /* Simulator: the station's configuration as stored (what esp_wifi_get_config reads, connected or not). */
-    const char* rwStoredSsid() const { return _ssid; }
-    const char* rwStoredPsk() const { return _psk; }
+    const char* rwStoredSsid() {
+        loadSaved();
+        return _ssid;
+    }
+    const char* rwStoredPsk() {
+        loadSaved();
+        return _psk;
+    }
 
     /* Simulator: true when this board runs inside a RobotWin world radio medium. */
     static bool simulatedMedium();
@@ -289,6 +295,11 @@ private:
     char _apSsid[33] = {0};
     char _hostname[33] = "esp32-robotwin";
     char _apHostname[33] = "esp32-robotwin";
+    /* [nvs] the station's network as saved in the flash's NVS (read once a boot, on first need) */
+    bool _persistent = true;
+    bool _savedLoaded = false;
+    void loadSaved();
+    void save();
     /* [wifimgr] the state the event task last saw */
     bool _evStarted = false;
     int _evStatus = WL_IDLE_STATUS;

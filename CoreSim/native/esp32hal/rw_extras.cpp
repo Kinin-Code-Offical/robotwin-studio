@@ -1,4 +1,4 @@
-/* Small optional libraries: EEPROM (RAM backed) and the SPI master (through the host). */
+/* Small optional libraries: EEPROM (a sector of the board's flash, [nvs]) and the SPI master (through the host). */
 #include "EEPROM.h"
 #include "SPI.h"
 #include "rw_internal.h"
@@ -15,6 +15,11 @@ bool EEPROMClass::begin(size_t size) {
     if (_data) {
         memcpy(p, _data, _size < size ? _size : size);
         rw::heap_free(_data);
+    } else {
+        // [nvs] what an earlier boot committed (as much of it as this size holds)
+        static uint8_t stored[4096];
+        int n = rw::flash_read("eeprom", stored, (int)sizeof stored);
+        if (n > 0) memcpy(p, stored, (size_t)n < size ? (size_t)n : size);
     }
 
     _data = p;
@@ -23,7 +28,15 @@ bool EEPROMClass::begin(size_t size) {
     return true;
 }
 
+bool EEPROMClass::commit() {
+    if (!_data) return false;
+    if (!_dirty) return true;
+    _dirty = false;
+    return rw::flash_write("eeprom", _data, (int)_size);
+}
+
 void EEPROMClass::end() {
+    commit();   // the core's end() commits what is pending
     if (_data) rw::heap_free(_data);
     _data = nullptr;
     _size = 0;

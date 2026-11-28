@@ -283,6 +283,66 @@ void loop() { delay(100); }
         }
 
         [Esp32Fact]
+        public void PreferencesEepromAndTheSavedNetworkOutliveARestart()
+        {
+            // [nvs] The fast mode's flash (Esp32CoSimulation.Flash): a boot counter in Preferences, a byte committed to EEPROM
+            // and the Wi-Fi network begin() saved are there again after ESP.restart(); NVS's type rule holds (an int read
+            // as a float gives the default).
+            var w = new WorldDocument();
+            var esp = w.AddComponent(Lib, Esp32Parts.DevKitCId, new WorldPose());
+            esp.Firmware = new FirmwareSource
+            {
+                FileName = "nvs.ino",
+                Source = @"
+#include <Preferences.h>
+#include <EEPROM.h>
+#include <WiFi.h>
+#include <esp_wifi.h>
+Preferences p;
+void setup() {
+  Serial.begin(115200);
+  p.begin(""app"", false);
+  int boots = p.getInt(""boots"", 0) + 1;
+  p.putInt(""boots"", boots);
+  EEPROM.begin(16);
+  int before = EEPROM.read(0);
+  EEPROM.write(0, boots);
+  EEPROM.write(1, 99);
+  if (boots == 1) EEPROM.commit();     // byte 1 committed once; byte 0 every boot but the second
+  else if (boots == 3) EEPROM.commit();
+  WiFi.mode(WIFI_STA);
+  if (boots == 1) WiFi.begin(""Ev"", ""sifre123"");
+  wifi_config_t conf;
+  esp_wifi_get_config(WIFI_IF_STA, &conf);
+  Serial.printf(""boot=%d eeprom=%d type=%d asfloat=%d saved=%s long=%d\n"", boots, before, (int)p.getType(""boots""), (int)p.getFloat(""boots"", -1),
+                (const char*)conf.sta.ssid, (int)p.putInt(""bir-cok-uzun-anahtar"", 1));
+  p.end();
+  if (boots < 3) { delay(50); ESP.restart(); }
+}
+void loop() { delay(100); }
+"
+            };
+            string dir = Path.Combine(Path.GetTempPath(), "robotwin-esp32-nvs-" + Guid.NewGuid().ToString("N").Substring(0, 8));
+            var options = new RunnerOptions
+            {
+                Esp32Builder = src =>
+                {
+                    var build = new Esp32SketchCompiler().Compile(src, dir);
+                    Assert.True(build.Success, string.Join("\n", build.Diagnostics) + "\n" + build.Log);
+                    return build.DllPath;
+                }
+            };
+            using var runner = new WorldRunner(w, options);
+            runner.Step(2.0);
+            string serial = string.Concat(runner.ReadSerial(null, false).Values);
+            _out.WriteLine(serial);
+            // boot 2 sees boot 1's commit; boot 3 sees it too (boot 2 committed nothing); a 20-character key is refused
+            Assert.Contains("boot=1 eeprom=255 type=4 asfloat=-1 saved=Ev long=0", serial);
+            Assert.Contains("boot=2 eeprom=1 type=4 asfloat=-1 saved=Ev long=0", serial);
+            Assert.Contains("boot=3 eeprom=1 type=4 asfloat=-1 saved=Ev long=0", serial);
+        }
+
+        [Esp32Fact]
         public void NeoPixelLibraryAndRgbLedWriteLightTheWiredStrips()
         {
             // [neopixel] The fast mode: Adafruit_NeoPixel on an 8-LED strip at IO5, rgbLedWrite on a single LED at IO18.
