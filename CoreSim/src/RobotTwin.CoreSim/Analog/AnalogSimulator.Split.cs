@@ -59,6 +59,10 @@ namespace RobotTwin.CoreSim.Analog
             internal bool ForceBackwardEuler = true;
             internal int StepsSinceDiscontinuity;
 
+            /// <summary>[perf] Its solution stopped changing (see <see cref="AnalogOptions.QuietMaxStep"/>), and how many steps in a row changed nothing.</summary>
+            internal bool Quiet;
+            internal int QuietSteps;
+
             internal double RestartStep(AnalogOptions o) => Math.Min(Math.Max(o.RestartStep, HCruise * 0.01), o.MaxStep);
 
             /// <summary>Something changed abruptly: the next step restarts small with backward Euler.</summary>
@@ -67,6 +71,8 @@ namespace RobotTwin.CoreSim.Analog
                 IslandsStale = true;
                 ForceBackwardEuler = true;
                 StepsSinceDiscontinuity = 0;
+                Quiet = false;
+                QuietSteps = 0;
                 HNext = Math.Min(HNext, RestartStep(o));
             }
 
@@ -79,6 +85,8 @@ namespace RobotTwin.CoreSim.Analog
                 HCruise = from.HCruise;
                 ForceBackwardEuler = from.ForceBackwardEuler;
                 StepsSinceDiscontinuity = from.StepsSinceDiscontinuity;
+                Quiet = from.Quiet;
+                QuietSteps = from.QuietSteps;
             }
         }
 

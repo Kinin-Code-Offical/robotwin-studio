@@ -28,6 +28,16 @@ namespace RobotTwin.CoreSim.Analog
         public double MaxStep { get; set; } = 1e-3;
         public double MinStep { get; set; } = 1e-11;
 
+        /// <summary>
+        /// [perf] How far a part of the circuit at rest may step at once: one whose solution stopped changing over its last
+        /// two steps (every voltage within <see cref="VoltageTol"/>, every current within <see cref="CurrentTol"/>, a
+        /// millionth of their size aside) is not held to <see cref="MaxStep"/>, since there is nothing between the steps to
+        /// resolve; the first step that changes anything, and any discontinuity, brings it back to <see cref="MaxStep"/>. What
+        /// the host changes between calls is still taken at every call (a part steps at least once per call). A world's idle
+        /// boards and their circuits took five solves per millisecond at the 0.2 ms default to get the same numbers.
+        /// </summary>
+        public double QuietMaxStep { get; set; } = 1e-2;
+
         /// <summary>Step used right after a discontinuity (switch, edge, device failure).</summary>
         public double RestartStep { get; set; } = 1e-7;
 
@@ -334,7 +344,8 @@ namespace RobotTwin.CoreSim.Analog
                         $"Zaman adımı çöktü: t = {p.Time:G6} s anında {dt:G3} s'lik adım için {MaxSubstepsPerCall} alt adımdan fazlası gerekti.");
                 }
 
-                double planned = Math.Min(p.HNext, Options.MaxStep);
+                double cap = p.Quiet ? Math.Max(Options.MaxStep, Options.QuietMaxStep) : Options.MaxStep;
+                double planned = Math.Min(p.HNext, cap);
                 double h = Math.Min(planned, tEnd - p.Time);
                 // [perf] No sliver before the end of the call: a full step that would leave less than a quarter of itself
                 // becomes two even ones (a host slicing time in 50 µs pieces otherwise took a 0.1 µs step at the end of
@@ -401,6 +412,14 @@ namespace RobotTwin.CoreSim.Analog
 
                 // Commit the step.
                 var u = p.Unknowns;
+                bool moved = false;
+                for (int i = 0; i < u.Length && !moved; i++)
+                {
+                    int k = u[i];
+                    double change = Math.Abs(_xNew[k] - _x[k]), size = Math.Max(Math.Abs(_xNew[k]), Math.Abs(_x[k]));
+                    moved = change > (i < p.NodeCount ? Options.VoltageTol : Options.CurrentTol) + 1e-6 * size;
+                }
+
                 for (int i = 0; i < u.Length; i++)
                 {
                     int k = u[i];
@@ -439,6 +458,14 @@ namespace RobotTwin.CoreSim.Analog
                     if (device.ConsumeDiscontinuity()) discontinuity = true;
                 }
 
+                // [perf] at rest after two steps that changed nothing; the first change ends it
+                if (discontinuity || moved || forced)
+                {
+                    p.Quiet = false;
+                    p.QuietSteps = 0;
+                }
+                else if (++p.QuietSteps >= 2) p.Quiet = true;
+
                 if (discontinuity)
                 {
                     p.IslandsStale = true;   // [islands]
@@ -452,7 +479,7 @@ namespace RobotTwin.CoreSim.Analog
                     p.StepsSinceDiscontinuity++;
                     // Never below the floor: a step accepted at the minimum because the error could not be met there would
                     // otherwise halve on every step, down to 1e-21 s where the companion models are all round-off.
-                    p.HNext = Math.Min(Math.Max(h * growth, Options.MinStep), Options.MaxStep);
+                    p.HNext = Math.Min(Math.Max(h * growth, Options.MinStep), p.Quiet ? Math.Max(Options.MaxStep, Options.QuietMaxStep) : Options.MaxStep);
                     // [perf] a step cut short only to end the call, with the error allowing all the growth there is: the next
                     // call goes on at the step that was planned, not at four times the cut one
                     if (cut && !hitsBreakpoint && growth >= 4.0 - 1e-9) p.HNext = Math.Max(p.HNext, planned);
