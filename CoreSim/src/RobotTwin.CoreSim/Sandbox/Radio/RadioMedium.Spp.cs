@@ -87,7 +87,7 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
                 var server = _nodes.OfType<Esp32RadioNode>().FirstOrDefault(n => n != client && n.SppOn && !n.SppMaster && n.IsOn()
                     && (name != null ? n.SppName == name : address != null && n.BluetoothMac.SequenceEqual(address))
                     && !_spp.Values.Any(c => c.Open && c.Server == n)
-                    && TryHop(n, client, RadioTech.Ble, 8 * 60, t, NextSalt(), out rssi) && rssi >= RadioPropagation.SensitivityDbm(RadioTech.Ble));
+                    && TryHop(n, client, RadioTech.Bluetooth, 8 * 60, t, NextSalt(), out rssi) && rssi >= RadioPropagation.SensitivityDbm(RadioTech.Bluetooth));
                 if (server == null)
                 {
                     if (waited < SppGiveUp) return -2;
@@ -181,14 +181,28 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
             if (reason != null) Raise(t, c.Client, $"Bluetooth seri bağlantısı koptu: {c.Server.Name} ({reason})", true);
         }
 
+        /// <summary>[spp] The open links, for the radio panel and the overlay.</summary>
+        private IEnumerable<RadioLink> SppLinks(double t) =>
+            _spp.Values.Where(c => c.Open).Select(c => new RadioLink(c.Server, c.Client, RadioTech.Bluetooth, Rssi(c.Server, c.Client, RadioTech.Bluetooth, t), "BT seri (SPP)"));
+
+        /// <summary>[spp] What a node's serial Bluetooth is doing, for its status line.</summary>
+        private string? DescribeSpp(Esp32RadioNode e)
+        {
+            if (!e.SppOn) return null;
+            var c = _spp.Values.FirstOrDefault(x => x.Open && (x.Client == e || x.Server == e));
+            if (c != null) return $"BT seri: {(c.Client == e ? c.Server.Name : c.Client.Name)} ile bağlı";
+            if (e.SppMaster) return double.IsNaN(e.SppInquiryFrom) ? "BT seri: ana cihaz" : "BT seri: aranıyor…";
+            return $"BT seri \"{e.SppName}\": bağlantı bekliyor";
+        }
+
         /// <summary>A link out of range, or with a side off, for the supervision timeout drops.</summary>
         private void SuperviseSpp(double t)
         {
             foreach (var c in _spp.Values.Where(c => c.Open).ToList())
             {
                 bool off = !c.Client.IsOn() || !c.Server.IsOn();
-                double rssi = off ? -200 : Rssi(c.Server, c.Client, RadioTech.Ble, t);
-                if (off || rssi < RadioPropagation.SensitivityDbm(RadioTech.Ble))
+                double rssi = off ? -200 : Rssi(c.Server, c.Client, RadioTech.Bluetooth, t);
+                if (off || rssi < RadioPropagation.SensitivityDbm(RadioTech.Bluetooth))
                 {
                     if (double.IsNaN(c.BadSince)) c.BadSince = t;
                     if (t - c.BadSince >= SupervisionTimeout) CloseSpp(c, t, off ? "karşı taraf kapandı" : $"sinyal {rssi:0} dBm, denetim zaman aşımı");

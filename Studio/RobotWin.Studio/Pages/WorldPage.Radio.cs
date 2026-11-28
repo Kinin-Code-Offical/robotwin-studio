@@ -417,8 +417,8 @@ namespace RobotWin.Studio.Pages
             RfTable.Children.Add(MonoLine($"{"Cihaz",-22} {"Tür",-11} {"Adres",-18} {"Kanal",5} {"TX/s",6} {"RX/s",6} {"Kayıp",6}  Durum", true));
             foreach (var n in radio.Nodes)
             {
-                string kind = n.Kind switch { RadioNodeKind.Esp32 => "ESP32", RadioNodeKind.Gamepad => "Kumanda", RadioNodeKind.AccessPoint => "Wi-Fi AP", _ => "BLE beacon" };
-                string addr = n.Kind == RadioNodeKind.Gamepad || n.Kind == RadioNodeKind.Beacon ? n.BluetoothMacText : n.MacText;
+                string kind = n.Kind switch { RadioNodeKind.Esp32 => "ESP32", RadioNodeKind.Gamepad => "Kumanda", RadioNodeKind.AccessPoint => "Wi-Fi AP", RadioNodeKind.BtModule => "BT modül", _ => "BLE beacon" };
+                string addr = n.Kind is RadioNodeKind.Gamepad or RadioNodeKind.Beacon or RadioNodeKind.BtModule ? n.BluetoothMacText : n.MacText;
                 RfTable.Children.Add(MonoLine($"{Trim(n.Name, 22),-22} {kind,-11} {addr,-18} {n.Channel,5} {n.Stats.TxRate(t),6:0} {n.Stats.RxRate(t),6:0} {n.Stats.LostPackets,6}  {n.Status}"));
             }
 

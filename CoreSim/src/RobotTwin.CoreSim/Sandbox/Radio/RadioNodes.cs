@@ -18,7 +18,10 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
         AccessPoint,
 
         /// <summary>BLE advertising tag (iBeacon style).</summary>
-        Beacon
+        Beacon,
+
+        /// <summary>[spp] A Bluetooth serial module on a board's UART (HC-05 / HC-06).</summary>
+        BtModule
     }
 
     /// <summary>Packet counters of a node and a short history for packets/second.</summary>
@@ -219,7 +222,7 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
     /// <summary>ESP32 radio: Wi-Fi station/soft-AP + UDP/stream sockets, BLE advertiser/scanner/GATT, Bluepad32 controller host.</summary>
     public sealed class Esp32RadioNode : RadioNode
     {
-        public Esp32RadioNode(string id, string name, byte[] mac) : base(id, name, RadioNodeKind.Esp32, mac)
+        public Esp32RadioNode(string id, string name, byte[] mac, RadioNodeKind kind = RadioNodeKind.Esp32) : base(id, name, kind, mac)
         {
             TxPowerDbm = 19.5;   // Wi-Fi default (WIFI_POWER_19_5dBm); BLE uses BleTxPowerDbm
         }

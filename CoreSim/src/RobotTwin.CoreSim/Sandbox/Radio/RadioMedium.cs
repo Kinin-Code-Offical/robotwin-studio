@@ -196,10 +196,11 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
             }
         }
 
-        private static string DescribeEsp32(Esp32RadioNode e)
+        private string DescribeEsp32(Esp32RadioNode e)
         {
             if (!e.IsOn()) return "Kapalı";
             var parts = new List<string>();
+            if (DescribeSpp(e) is { } spp) parts.Add(spp);   // [spp]
             if (e.StaSsid != null)
             {
                 parts.Add(e.StaStatus switch
@@ -1330,6 +1331,7 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
                     list.Add(new RadioLink(c.Server, c.Client, RadioTech.Ble, Rssi(c.Server, c.Client, RadioTech.Ble, t), "BLE GATT"));
                 }
 
+                list.AddRange(SppLinks(t));   // [spp]
                 foreach (var p in _nodes.OfType<GamepadNode>())
                 {
                     if (p.Host != null) list.Add(new RadioLink(p, p.Host, RadioTech.Bluetooth, Rssi(p, p.Host, RadioTech.Bluetooth, t), "BT HID"));

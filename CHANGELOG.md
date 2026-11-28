@@ -118,6 +118,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Bluetooth serial in the radio panel:** an HC-05 showed as an ESP32 and no serial link was listed; the module is a BT module, its link and the boards' Bluetooth serial state are in the panel, and the serial port profile rides Bluetooth Classic's propagation (the module's class 2 power) instead of BLE's.
 - **NimBLE stopped after its first command on the emulator:** the emulated Bluetooth controller never told the host it could take the next packet (`notify_host_send_available`), which NimBLE waits for; and a sketch including `NimBLEDevice.h` was sent to the fast mode, which cannot build it, so the board never started.
 - **The fast mode's compiler did not start for a large library:** a library of a few hundred files made the command line longer than Windows takes (NimBLE-Arduino's); the arguments now go in a response file.
 - **A circuit at rest no longer moves a fuse's or a protection chip's moment:** with the longer steps a resting circuit takes, a part that reaches a limit after a time was noticed only at the end of the step: a Li-ion protection chip cut at 18.7 ms instead of its 10 ms delay, a 1 A fuse at 2 A blew at 70 ms instead of 64.3 ms. The fuse, the protection chip (its delay and the retry a second later), a diode's surge limit (its I²t now solved over the step) and an ESC's signal-loss stop end a step at that moment; the stepper driver's and the switching regulator's integral no longer overshoot on a step longer than their integral time.

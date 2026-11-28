@@ -88,6 +88,21 @@ void loop() { delay(10); }
             // 8 characters each way at 9600 baud (1.04 ms each) plus a connection event each way
             Assert.InRange(int.Parse(m.Groups[1].Value), 15, 60);
             Assert.True(stateSeenHigh, "STATE goes high while connected");
+
+            // the radio panel's view: the module as a module, its link on Bluetooth Classic, the board's status
+            var radio = runner.Radio!;
+            var module = radio.Nodes.Single(n => n.Kind == RobotTwin.CoreSim.Sandbox.Radio.RadioNodeKind.BtModule);
+            _out.WriteLine(module.Status);
+            Assert.Contains("BT seri", module.Status);
+            Assert.Contains("ile bağlı", module.Status);
+            var link = radio.Links().Single(l => l.Label.StartsWith("BT seri", StringComparison.Ordinal));
+            Assert.Equal(RobotTwin.CoreSim.Sandbox.Radio.RadioTech.Bluetooth, link.Tech);
+            // the link's level is the medium's own Bluetooth Classic propagation from the module's class 2 power (4 dBm)
+            double mean = radio.MeanRssi(link.A, link.B, RobotTwin.CoreSim.Sandbox.Radio.RadioTech.Bluetooth);
+            double metres = (link.A.Position() - link.B.Position()).Length;
+            _out.WriteLine($"{metres:0.00} m: {link.RssiDbm:0.0} dBm (mean {mean:0.0}), tx {radio.TxPower(module, RobotTwin.CoreSim.Sandbox.Radio.RadioTech.Bluetooth):0} dBm");
+            Assert.Equal(4.0, radio.TxPower(module, RobotTwin.CoreSim.Sandbox.Radio.RadioTech.Bluetooth));
+            Assert.InRange(link.RssiDbm, mean - 12, mean + 12);
         }
     }
 }
