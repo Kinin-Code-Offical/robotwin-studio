@@ -136,7 +136,7 @@ namespace RobotWin.Studio.Pages
             ("Malzeme listesi (BOM) dışa aktar…", SchematicCommand.ExportBom, null),
             ("KiCad netlist dışa aktar…", SchematicCommand.ExportNetlist, null),
             ("SPICE netlist dışa aktar…", SchematicCommand.ExportSpice, null),
-            ("FMU olarak dışa aktar (FMI 2.0)…", SchematicCommand.ExportFmu, null),
+            ("FMU olarak dışa aktar (FMI 2.0 / 3.0)…", SchematicCommand.ExportFmu, null),
             ("Şemayı PNG / SVG olarak kaydet…", SchematicCommand.ExportImage, null),
             ("Şemayı yazdır / PDF…", SchematicCommand.Print, "Ctrl+P"),
             ("Şema kısayolları", SchematicCommand.Help, "F1"),
@@ -167,7 +167,7 @@ namespace RobotWin.Studio.Pages
             Item("Malzeme listesi (BOM, .csv)…", "", SchematicCommand.ExportBom);
             Item("KiCad netlist (.net)…", "", SchematicCommand.ExportNetlist);
             Item("SPICE netlist (.cir)…", "", SchematicCommand.ExportSpice);
-            Item("FMU (FMI 2.0 ortak benzetim, .fmu)…", "", SchematicCommand.ExportFmu);
+            Item("FMU (FMI 2.0 / 3.0 ortak benzetim, .fmu)…", "", SchematicCommand.ExportFmu);
             menu.Items.Add(new Separator());
             Item("Görüntü (PNG / SVG)…", "", SchematicCommand.ExportImage);
             Item("Yazdır / PDF…", "Ctrl+P", SchematicCommand.Print);
@@ -1102,13 +1102,21 @@ namespace RobotWin.Studio.Pages
                 return;
             }
 
-            var path = AskSavePath("FMU (*.fmu)|*.fmu", ".fmu");
-            if (path == null) return;
+            // [fmi3] the version is the save dialog's type: FMI 2.0 (the widest support) or FMI 3.0
+            var dlg = new Microsoft.Win32.SaveFileDialog
+            {
+                Filter = RobotWin.Studio.Shell.Lang.Filter("FMU, FMI 2.0 ortak benzetim (*.fmu)|*.fmu|FMU, FMI 3.0 ortak benzetim (*.fmu)|*.fmu"),
+                DefaultExt = ".fmu",
+                FileName = SafeTitle + ".fmu",
+            };
+            if (dlg.ShowDialog(Window.GetWindow(this)) != true) return;
+            string path = dlg.FileName;
+            int version = dlg.FilterIndex == 2 ? 3 : 2;
             try
             {
                 string name = string.IsNullOrWhiteSpace(schematic.Title) ? Path.GetFileNameWithoutExtension(path) : schematic.Title;
-                File.WriteAllBytes(path, CircuitFmuExporter.Export(schematic, name, runtime));
-                W.Status = $"FMU kaydedildi → {Path.GetFileName(path)}";
+                File.WriteAllBytes(path, CircuitFmuExporter.Export(schematic, name, runtime, fmiVersion: version));
+                W.Status = $"FMU (FMI {version}.0) kaydedildi → {Path.GetFileName(path)}";
                 if (schematic.Parts.Any(p => p.PartId.StartsWith("arduino", StringComparison.OrdinalIgnoreCase) || p.PartId.StartsWith("esp32", StringComparison.OrdinalIgnoreCase)))
                     ShowToast("Kartların yazılımı FMU'da çalışmaz: FMU yalnız devrenin elektriksel modelini taşır.");
             }

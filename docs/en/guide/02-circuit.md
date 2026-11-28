@@ -186,13 +186,13 @@ From the circuit page you can export:
 - Bill of materials (BOM): below
 - KiCad netlist (`.net`)
 - SPICE netlist (`.cir`)
-- FMU (`.fmu`, FMI 2.0 co-simulation): below
+- FMU (`.fmu`, FMI 2.0 or 3.0 co-simulation): below
 - Image (PNG / SVG)
 - Print / PDF (Ctrl+P)
 
 ### FMU
 
-**FMU (FMI 2.0 co-simulation, .fmu)…** saves the circuit (its active alternative) as an FMU that other tools (Modelica tools, Simulink, Python's FMPy, another RobotWin) run as a block.
+**FMU (FMI 2.0 / 3.0 co-simulation, .fmu)…** saves the circuit (its active alternative) as an FMU that other tools (Modelica tools, Simulink, Python's FMPy, another RobotWin) run as a block. The version is the file type in the save dialog: FMI 2.0 opens in the most tools, FMI 3.0 also gives time as its independent variable. Both pass FMPy's validation with no problems, and an RC filter follows the RC curve within 0.02 V.
 
 - Its **ports** are the root sheet's labels shaped as **input** or **output**. An input label's net is driven against GND by an ideal source at the value the importing tool sets (held over each communication step); an output label gives its net's voltage against GND. Both are in volts.
 - The FMU carries the schematic and RobotWin's own solver compiled to a native 64-bit Windows binary: the importing side needs nothing installed.

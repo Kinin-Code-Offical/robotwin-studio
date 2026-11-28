@@ -77,6 +77,7 @@ namespace RobotTwin.CoreSim.Tests
         public void AnExportedCircuitRunsAsAnFmu()
         {
             var bytes = CircuitFmuExporter.Export(LowPass(), "RC alçak geçiren", RuntimeDll);
+            if (Environment.GetEnvironmentVariable("RW_FMU_SAVE") is { Length: > 0 } save) File.WriteAllBytes(save, bytes);   // for an outside importer's check
             var fmu = FmuArchive.Open(bytes);
             Assert.Equal("RC_al_ak_ge_iren", fmu.Description.CoSimulationId);
             using var inst = FmuInstance.Open(fmu, "rc");
@@ -89,6 +90,28 @@ namespace RobotTwin.CoreSim.Tests
             double v = inst.Get(vout);
             _out.WriteLine($"VOUT after 3 ms: {v:0.0000} V (RC: {1 - Math.Exp(-3):0.0000} V); FMU {bytes.Length / 1048576.0:0.0} MB");
             Assert.Equal(1 - Math.Exp(-3), v, 2);
+        }
+
+        /// <summary>[fmi3] The same circuit exported as an FMI 3.0 co-simulation FMU, run through the FMI 3.0 importer: time is its independent variable.</summary>
+        [FmuRuntimeFact]
+        public void AnExportedCircuitRunsAsAnFmi3Fmu()
+        {
+            var bytes = CircuitFmuExporter.Export(LowPass(), "RC alçak geçiren", RuntimeDll, fmiVersion: 3);
+            if (Environment.GetEnvironmentVariable("RW_FMU3_SAVE") is { Length: > 0 } save) File.WriteAllBytes(save, bytes);   // for an outside importer's check
+            var fmu = FmuArchive.Open(bytes);
+            Assert.Equal("3.0", fmu.Description.FmiVersion);
+            using var inst = FmuInstance.Open(fmu, "rc3");
+            inst.Initialise(0);
+            var vin = fmu.Description.Find("VIN")!;
+            var vout = fmu.Description.Find("VOUT")!;
+            var time = fmu.Description.Find("time")!;
+            Assert.Equal(0, inst.Get(vout), 6);
+            inst.Set(vin, 1.0);
+            for (int k = 0; k < 30; k++) inst.Step(1e-4);
+            double v = inst.Get(vout);
+            _out.WriteLine($"FMI 3.0: VOUT after 3 ms {v:0.0000} V, time {inst.Get(time):0.0000} s");
+            Assert.Equal(1 - Math.Exp(-3), v, 2);
+            Assert.Equal(3e-3, inst.Get(time), 9);
         }
     }
 }

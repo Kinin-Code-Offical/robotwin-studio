@@ -109,12 +109,49 @@ namespace RobotTwin.CoreSim.Fmi
             return sb.ToString();
         }
 
+        /// <summary>[fmi3] The independent variable's (time's) value reference in an FMI 3.0 export: the one after the ports'.</summary>
+        public static uint TimeReference(CircuitFmuInterface iface) => iface.Ports.Count == 0 ? 0u : iface.Ports.Max(p => p.ValueReference) + 1;
+
+        /// <summary>
+        /// [fmi3] The FMI 3.0 description of the same model: a co-simulation FMU without event mode, its ports as Float64
+        /// variables in volts, time as the independent variable, the outputs as initial unknowns.
+        /// </summary>
+        public static string ModelDescription3(CircuitFmuInterface iface, string identifier, string description)
+        {
+            var c = CultureInfo.InvariantCulture;
+            string E(string s) => SecurityElement.Escape(s) ?? string.Empty;
+            var sb = new StringBuilder();
+            sb.AppendLine("<?xml version=\"1.0\" encoding=\"UTF-8\"?>");
+            sb.AppendLine($"<fmiModelDescription fmiVersion=\"3.0\" modelName=\"{E(iface.ModelName)}\" instantiationToken=\"{E(iface.Guid)}\" description=\"{E(description)}\"");
+            sb.AppendLine($"                     generationTool=\"RobotWin Studio\" generationDateAndTime=\"{DateTime.UtcNow:yyyy-MM-ddTHH:mm:ssZ}\" variableNamingConvention=\"flat\">");
+            sb.AppendLine($"  <CoSimulation modelIdentifier=\"{E(identifier)}\" canHandleVariableCommunicationStepSize=\"true\" canGetAndSetFMUState=\"false\" canSerializeFMUState=\"false\" hasEventMode=\"false\" providesIntermediateUpdate=\"false\"/>");
+            sb.AppendLine("  <UnitDefinitions><Unit name=\"V\"><BaseUnit kg=\"1\" m=\"2\" s=\"-3\" A=\"-1\"/></Unit><Unit name=\"s\"><BaseUnit s=\"1\"/></Unit></UnitDefinitions>");
+            sb.AppendLine(string.Format(c, "  <DefaultExperiment startTime=\"0\" stepSize=\"{0}\"/>", iface.Step));
+            sb.AppendLine("  <ModelVariables>");
+            sb.AppendLine($"    <Float64 name=\"time\" valueReference=\"{TimeReference(iface)}\" causality=\"independent\" variability=\"continuous\" unit=\"s\" description=\"benzetim zamanı\"/>");
+            foreach (var p in iface.Ports)
+            {
+                string attributes = p.Input ? "causality=\"input\" variability=\"continuous\" start=\"0\"" : "causality=\"output\" variability=\"continuous\" initial=\"calculated\"";
+                sb.AppendLine($"    <Float64 name=\"{E(p.Name)}\" valueReference=\"{p.ValueReference}\" {attributes} unit=\"V\" description=\"{(p.Input ? "gerilim girişi (GND'ye göre)" : "ağın gerilimi (GND'ye göre)")}\"/>");
+            }
+
+            sb.AppendLine("  </ModelVariables>");
+            sb.AppendLine("  <ModelStructure>");
+            foreach (var p in iface.Ports.Where(p => !p.Input)) sb.AppendLine($"    <Output valueReference=\"{p.ValueReference}\"/>");
+            foreach (var p in iface.Ports.Where(p => !p.Input)) sb.AppendLine($"    <InitialUnknown valueReference=\"{p.ValueReference}\"/>");
+            sb.AppendLine("  </ModelStructure>");
+            sb.AppendLine("</fmiModelDescription>");
+            return sb.ToString();
+        }
+
         /// <summary>
         /// Packs the FMU: the description, the schematic and its ports in resources, and <paramref name="runtimeDll"/> (the
-        /// NativeAOT runtime) as the binary under the model's identifier.
+        /// NativeAOT runtime, which answers FMI 2.0 and 3.0 alike) as the binary under the model's identifier, where the version
+        /// asked looks for it (binaries/win64 for 2.0, binaries/x86_64-windows for 3.0).
         /// </summary>
-        public static byte[] Export(Schematic schematic, string modelName, string runtimeDll, double step = 1e-4)
+        public static byte[] Export(Schematic schematic, string modelName, string runtimeDll, double step = 1e-4, int fmiVersion = 2)
         {
+            if (fmiVersion != 2 && fmiVersion != 3) throw new ArgumentOutOfRangeException(nameof(fmiVersion), "FMI 2.0 ya da 3.0");
             var ports = Ports(schematic);
             if (ports.Count == 0) throw new InvalidOperationException("Devrede giriş ya da çıkış etiketi yok: FMU'nun girişleri ve çıkışları kök sayfadaki giriş / çıkış biçimli etiketlerdir.");
             var iface = new CircuitFmuInterface { Guid = "{" + System.Guid.NewGuid() + "}", ModelName = modelName, Step = step, Ports = ports };
@@ -128,10 +165,11 @@ namespace RobotTwin.CoreSim.Fmi
                     w.Write(text);
                 }
 
-                Text("modelDescription.xml", ModelDescription(iface, id, $"RobotWin devresi: {schematic.Title}"));
+                string described = $"RobotWin devresi: {schematic.Title}";
+                Text("modelDescription.xml", fmiVersion == 3 ? ModelDescription3(iface, id, described) : ModelDescription(iface, id, described));
                 Text("resources/circuit.json", schematic.ToJson());
                 Text("resources/interface.json", JsonSerializer.Serialize(iface, new JsonSerializerOptions { WriteIndented = true }));
-                zip.CreateEntryFromFile(runtimeDll, $"binaries/win64/{id}.dll");
+                zip.CreateEntryFromFile(runtimeDll, fmiVersion == 3 ? $"binaries/x86_64-windows/{id}.dll" : $"binaries/win64/{id}.dll");
             }
 
             return ms.ToArray();
@@ -184,8 +222,15 @@ namespace RobotTwin.CoreSim.Fmi
             _inputs.Clear();
             _outputs.Clear();
             _compiled = CircuitCompiler.Compile(_schematic, PartLibrary.Default, new CompileOptions());
-            Warnings.AddRange(_compiled.Warnings);
             var circuit = _compiled.Circuit;
+            // a pin alone on an input port's net is not left open: the port's source drives that net
+            var portNodes = new HashSet<int>(Interface.Ports.Where(p => p.Input).Select(p => _compiled.NodeByNet.TryGetValue(p.Name, out int n) ? n : -1));
+            foreach (string w in _compiled.Warnings)
+            {
+                var open = System.Text.RegularExpressions.Regex.Match(w, @"^(\S+) hiçbir yere bağlı değil\.$");
+                if (open.Success && _compiled.NodeByPin.TryGetValue(open.Groups[1].Value, out int pinNode) && portNodes.Contains(pinNode)) continue;
+                Warnings.Add(w);
+            }
             foreach (var p in Interface.Ports)
             {
                 int node = _compiled.NodeByNet.TryGetValue(p.Name, out int n) ? n : circuit.Node(p.Name);

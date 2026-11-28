@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **A circuit as an FMI 3.0 FMU:** the circuit page's FMU export offers FMI 3.0 co-simulation beside 2.0 (the file type in the save dialog); one native binary answers both, with time as the 3.0 independent variable. Both versions were checked with FMPy, an importer of its own: no validation problems, and an RC filter follows the RC curve within 0.02 V.
 - **BLE in the hardware-compatible mode:** a sketch using `BLEDevice` now runs on the emulator with the firmware's own Bluedroid: the emulator serves the Bluetooth controller's API and VHCI with an HCI controller of its own on the world's radio. Scanning reports what the board hears (beacons, boards in either mode), advertising goes out with the host's own data, and connections work as central and as peripheral: a real firmware's GATT server and client connect, read, write and notify with each other and with fast-mode boards. Bluetooth Classic, NimBLE and Bluepad32 still run in the fast mode.
 - **Machines in the automation API:** `machine.list` and `machine.get` (and `machine:<object>` in a step's observations) read every machine's state: cylinders, hydraulic and pneumatic units, grippers, conveyors, light curtains, sensors, PLCs, arms, pressure vessels and wings, the same quantities a render records (one list for both). The Python client has `machines()` and `machine(id)`.
 - **The library sorts the cell parts:** pneumatic and hydraulic parts, sensors, the PLC and the Modbus module, and the internet server have sub-categories of their own.
@@ -97,6 +98,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **An exported FMU warned of an open pin on its input:** the pin alone on an input port's net was reported as connected nowhere, though the port drives that net.
 - **Hardware-compatible sketches with TLS no longer fall back:** a sketch including `WiFiClientSecure.h` or `NetworkClientSecure.h` was sent to the fast mode, though TLS has run on the emulator with the firmware's own mbedTLS since TLS came to the world's server.
 - **BLE scans in short steps heard nothing:** an advertiser was heard only over a scan window longer than its interval; advertising events now fall at times of their own, so a long scan and the same span in short steps hear the same.
 - **ESP32: fast pulses from outside were lost:** the board looked at its input pins once per slice, so a pulse train faster than that (a signal generator, a flow sensor, an encoder at speed) lost edges on pin interrupts, the pulse counter and MCPWM capture. The circuit now records each crossing of the pins the board reads with its time, and both modes take every edge in time order (a capture at the edge's own time): a 10 kHz square wave counts 5000 in half a second.

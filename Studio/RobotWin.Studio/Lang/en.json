@@ -3,6 +3,10 @@
  "culture": "en-US",
  "note": "RobotWin Studio English language pack. Keys are the interface's source texts (Turkish), values their English. Patterns: {…} in a key is any text (a number, a name), {0} {1} … in the value take them in order. To make another language, copy this file to xx.json, set \"language\" and \"culture\", and translate the values; what it does not translate falls back to English.",
  "strings": {
+  "FMU olarak dışa aktar (FMI 2.0 / 3.0)…": "Export as FMU (FMI 2.0 / 3.0)…",
+  "FMU (FMI 2.0 / 3.0 ortak benzetim, .fmu)…": "FMU (FMI 2.0 / 3.0 co-simulation, .fmu)…",
+  "FMU, FMI 2.0 ortak benzetim (*.fmu)": "FMU, FMI 2.0 co-simulation (*.fmu)",
+  "FMU, FMI 3.0 ortak benzetim (*.fmu)": "FMU, FMI 3.0 co-simulation (*.fmu)",
   "İnternet": "Internet",
   "Kontrol & haberleşme": "Control & communication",
   "Pnömatik": "Pneumatics",
@@ -9863,6 +9867,7 @@
   "Süpürme yolu": "Sweep path"
  },
  "patterns": {
+  "FMU (FMI {…}.0) kaydedildi → {…}": "FMU (FMI {0}.0) saved → {1}",
   "BLE: {…} ile bağlandı (merkez, {…} öznitelik)": "BLE: connected to {0} (central, {1} attributes)",
   "BLE: {…} bağlandı (çevre birimi)": "BLE: {0} connected (peripheral)",
   "BLE: üretici komutu {…} onaylandı": "BLE: vendor command {0} acknowledged",

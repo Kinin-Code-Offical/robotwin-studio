@@ -186,13 +186,13 @@ Devre sayfasından şunları dışa aktarabilirsiniz:
 - Malzeme listesi (BOM): aşağıda
 - KiCad netlist (`.net`)
 - SPICE netlist (`.cir`)
-- FMU (`.fmu`, FMI 2.0 ortak benzetim): aşağıda
+- FMU (`.fmu`, FMI 2.0 ya da 3.0 ortak benzetim): aşağıda
 - Resim (PNG / SVG)
 - Yazdır / PDF (Ctrl+P)
 
 ### FMU
 
-**FMU (FMI 2.0 ortak benzetim, .fmu)…** devreyi (etkin seçeneğini) başka araçların (Modelica araçları, Simulink, Python'un FMPy'si, başka bir RobotWin) blok olarak çalıştırdığı bir FMU olarak kaydeder.
+**FMU (FMI 2.0 / 3.0 ortak benzetim, .fmu)…** devreyi (etkin seçeneğini) başka araçların (Modelica araçları, Simulink, Python'un FMPy'si, başka bir RobotWin) blok olarak çalıştırdığı bir FMU olarak kaydeder. Sürüm kayıt penceresindeki dosya türüyle seçilir: FMI 2.0 en çok araçta açılır, FMI 3.0'da zaman bağımsız değişken olarak da okunur. İki sürüm de FMPy'nin doğrulamasından sorunsuz geçer ve bir RC süzgeci RC eğrisini 0,02 V içinde izler.
 
 - **Uçları** kök sayfadaki **giriş** ya da **çıkış** biçimli etiketlerdir. Giriş etiketinin ağı, açan aracın verdiği değerde ideal bir kaynakla GND'ye göre sürülür (her iletişim adımı boyunca tutulur); çıkış etiketi ağının GND'ye göre gerilimini verir. İkisi de volttur.
 - FMU şemayı ve RobotWin'in kendi çözücüsünü 64 bit Windows ikilisi olarak taşır: açan tarafta hiçbir şey kurulu olmak zorunda değildir.
