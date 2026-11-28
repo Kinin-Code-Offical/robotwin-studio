@@ -15,7 +15,7 @@ namespace RobotTwin.CoreSim.Libraries
 
     public static class PartModelFiles
     {
-        public static readonly string[] MeshExtensions = { ".stl", ".obj", ".ply", ".wrl", ".wrz", ".vrml" };
+        public static readonly string[] MeshExtensions = { ".stl", ".obj", ".ply", ".dae", ".wrl", ".wrz", ".vrml" };
         public static readonly string[] CadExtensions = { ".step", ".stp", ".iges", ".igs", ".brep" };
 
         /// <summary>Why a STEP/IGES file cannot be read here: the Open CASCADE bridge (the app's occt folder) is missing.</summary>
@@ -45,7 +45,7 @@ namespace RobotTwin.CoreSim.Libraries
             }
 
             if (ext == ".wrl" || ext == ".wrz" || ext == ".vrml") return VrmlReader.Load(path, vrmlUnits, log);
-            if (ext == ".stl" || ext == ".obj" || ext == ".ply") return MeshModel.Load(path);
+            if (ext == ".stl" || ext == ".obj" || ext == ".ply" || ext == ".dae") return MeshModel.Load(path);
             throw new NotSupportedException($"'{ext}' 3B model biçimi desteklenmiyor (STL, OBJ, PLY, WRL, STEP, IGES kullanın).");
         }
 

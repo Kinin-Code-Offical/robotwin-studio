@@ -186,6 +186,84 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal(WorldJoint.DriveSpeedMode, world.Joints.Single().Drive);
         }
 
+        /// <summary>
+        /// [dae] A COLLADA mesh as ROS robots draw their links: in centimetres, a node moved 10 cm along X, a second instance
+        /// mirrored by a negative scale, a red material. The link's visual is the two boxes in metres, red, outward-facing.
+        /// </summary>
+        [Fact]
+        public void AColladaMeshIsReadInItsUnitPlacedByItsNodesAndColoured()
+        {
+            string pkg = Path.Combine(_dir, "ws", "src", "dae_description");
+            Write(Path.Combine(pkg, "package.xml"), "<package><name>dae_description</name></package>");
+            // a 2 cm cube (in the file's centimetres): 8 corners, 6 quads as a polylist
+            const string positions = "-1 -1 -1 1 -1 -1 1 1 -1 -1 1 -1 -1 -1 1 1 -1 1 1 1 1 -1 1 1";
+            const string quads = "0 3 2 1 4 5 6 7 0 1 5 4 1 2 6 5 2 3 7 6 3 0 4 7";
+            Write(Path.Combine(pkg, "meshes", "box.dae"), $@"<?xml version='1.0'?>
+<COLLADA xmlns='http://www.collada.org/2005/11/COLLADASchema' version='1.4.1'>
+  <asset><unit name='centimeter' meter='0.01'/><up_axis>Y_UP</up_axis></asset>
+  <library_effects><effect id='red-fx'><profile_COMMON><technique sid='common'><phong><diffuse><color>0.8 0.1 0.1 1</color></diffuse></phong></technique></profile_COMMON></effect></library_effects>
+  <library_materials><material id='red'><instance_effect url='#red-fx'/></material></library_materials>
+  <library_geometries><geometry id='box'><mesh>
+    <source id='box-pos'><float_array id='box-pos-a' count='24'>{positions}</float_array><technique_common><accessor source='#box-pos-a' count='8' stride='3'/></technique_common></source>
+    <vertices id='box-v'><input semantic='POSITION' source='#box-pos'/></vertices>
+    <polylist material='m' count='6'><input semantic='VERTEX' source='#box-v' offset='0'/><vcount>4 4 4 4 4 4</vcount><p>{quads}</p></polylist>
+  </mesh></geometry></library_geometries>
+  <library_visual_scenes><visual_scene id='scene'>
+    <node id='a'><translate>10 0 0</translate><instance_geometry url='#box'><bind_material><technique_common><instance_material symbol='m' target='#red'/></technique_common></bind_material></instance_geometry></node>
+    <node id='b'><scale>-1 1 1</scale><instance_geometry url='#box'/></node>
+  </visual_scene></library_visual_scenes>
+  <scene><instance_visual_scene url='#scene'/></scene>
+</COLLADA>");
+            string urdf = Write(Path.Combine(pkg, "urdf", "dae.urdf"), @"<robot name='dae'>
+  <link name='base'><visual><geometry><mesh filename='package://dae_description/meshes/box.dae'/></geometry></visual></link>
+</robot>");
+            var world = new WorldDocument();
+            var r = UrdfImport.Import(urdf, world);
+            foreach (var n in r.Notes) _out.WriteLine(n);
+            var mesh = MeshModel.FromEmbedded(world.Objects[0].Mesh!);
+            Assert.Equal(-0.01, mesh.Bounds.Min.X, 6);                     // the mirrored box at the origin
+            Assert.Equal(0.11, mesh.Bounds.Max.X, 6);                      // the moved one: 10 cm + 1 cm
+            Assert.Equal(0.02, mesh.Bounds.Max.Z - mesh.Bounds.Min.Z, 6);  // the file's Y_UP is not applied (as RViz)
+            Assert.Equal(24, mesh.TriangleCount);
+            double volume = 0;   // the signed volume: positive when every triangle faces outward
+            for (int t = 0; t < mesh.TriangleCount; t++)
+            {
+                var (a, b, c) = mesh.Triangle(t);
+                volume += a.Dot(b.Cross(c)) / 6;
+            }
+
+            Assert.Equal(2 * 0.02 * 0.02 * 0.02, volume, 9);   // both boxes outward, the mirrored one too
+            Assert.NotNull(mesh.TriangleColors);
+            Assert.Equal(12, mesh.TriangleColors!.Count(c => c.R == 204 && c.G == 26 && c.B == 26));
+        }
+
+        /// <summary>[yaml] xacro.load_yaml: a YAML file's mappings by subscripts and dots, its !degrees in radians.</summary>
+        [Fact]
+        public void XacroLoadsYamlAndReadsItsKeys()
+        {
+            Write("limits.yaml", @"# joint limits
+joint_limits:
+  shoulder:
+    max_position: !degrees 90
+    max_velocity: 3.14
+  elbow: {max_position: 1.5, max_velocity: 2.0}
+names: [shoulder, elbow]
+");
+            string main = Write("robot.urdf.xacro", @"<robot name='y' xmlns:xacro='http://www.ros.org/wiki/xacro'>
+  <xacro:property name='cfg' value=""${xacro.load_yaml('limits.yaml')}""/>
+  <link name='base'/>
+  <link name='l1'/>
+  <joint name='${cfg[""names""][0]}' type='revolute'><parent link='base'/><child link='l1'/><axis xyz='0 0 1'/>
+    <limit lower='0' upper='${cfg[""joint_limits""][""shoulder""][""max_position""]}' effort='1' velocity='${cfg.joint_limits.elbow.max_velocity}'/></joint>
+</robot>");
+            var robot = UrdfRobot.Parse(Xacro.Expand(main, null, out var notes));
+            foreach (var n in notes) _out.WriteLine(n);
+            var j = robot.Joints.Single();
+            Assert.Equal("shoulder", j.Name);
+            Assert.Equal(Math.PI / 2, j.Upper!.Value, 9);
+            Assert.Equal(2.0, j.Velocity, 9);
+        }
+
         [Fact]
         public void TheFourAxisXacroArmImportsWithAWorldLinkBoltingItsBase()
         {

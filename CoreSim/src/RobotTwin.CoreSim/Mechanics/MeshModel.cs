@@ -28,7 +28,10 @@ namespace RobotTwin.CoreSim.Mechanics
         Auto,
         Stl,
         Obj,
-        Ply
+        Ply,
+
+        /// <summary>[dae] COLLADA: its own unit, the visual scene's transforms, material colours.</summary>
+        Dae
     }
 
     public static class MeshUnitsExtensions

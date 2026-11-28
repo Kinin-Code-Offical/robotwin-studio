@@ -55,7 +55,7 @@ namespace RobotTwin.CoreSim.Mechanics
     {
         // ================================================================== loading
 
-        /// <summary>Loads an STL, OBJ or PLY file (format from the extension, STL/PLY also sniffed).</summary>
+        /// <summary>Loads an STL, OBJ, PLY or COLLADA file (format from the extension, STL/PLY/COLLADA also sniffed).</summary>
         public static MeshModel Load(string path, MeshLoadOptions? options = null)
         {
             options ??= new MeshLoadOptions();
@@ -90,7 +90,16 @@ namespace RobotTwin.CoreSim.Mechanics
                 case MeshFileFormat.Stl: return ReadStl(reader, stream, options);
                 case MeshFileFormat.Obj: return ReadObj(reader, options, resolver);
                 case MeshFileFormat.Ply: return ReadPly(reader, options);
-                default: throw new NotSupportedException("Bilinmeyen model biçimi (STL, OBJ veya PLY bekleniyor).");
+                case MeshFileFormat.Dae:
+                {
+                    // the XML reader takes the whole text: what the sniff buffered, then the rest
+                    var all = new MemoryStream();
+                    if (reader.Available > 0) all.Write(reader.Peek(reader.Available).ToArray(), 0, reader.Available);
+                    stream.CopyTo(all);
+                    all.Position = 0;
+                    return ReadDae(all, options);
+                }
+                default: throw new NotSupportedException("Bilinmeyen model biçimi (STL, OBJ, PLY veya COLLADA bekleniyor).");
             }
         }
 
@@ -105,6 +114,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 case ".stl": return MeshFileFormat.Stl;
                 case ".obj": return MeshFileFormat.Obj;
                 case ".ply": return MeshFileFormat.Ply;
+                case ".dae": return MeshFileFormat.Dae;
                 default: return MeshFileFormat.Auto;
             }
         }
@@ -115,6 +125,7 @@ namespace RobotTwin.CoreSim.Mechanics
             var head = r.Peek(Math.Min(r.Available, 512));
             if (head.Length >= 3 && head[0] == 'p' && head[1] == 'l' && head[2] == 'y') return MeshFileFormat.Ply;
             var text = Encoding.ASCII.GetString(head.ToArray());
+            if (text.Contains("<COLLADA")) return MeshFileFormat.Dae;
             if (text.TrimStart().StartsWith("solid", StringComparison.OrdinalIgnoreCase) && text.Contains("facet")) return MeshFileFormat.Stl;
             if (head.Length >= 84 && !text.Contains("\nv ") && !text.StartsWith("v ") && !text.Contains("\nf ")) return MeshFileFormat.Stl;
             return MeshFileFormat.Obj;

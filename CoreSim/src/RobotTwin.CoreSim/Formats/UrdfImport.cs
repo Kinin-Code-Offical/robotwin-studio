@@ -60,7 +60,7 @@ namespace RobotTwin.CoreSim.Formats
     /// </summary>
     public static class UrdfImport
     {
-        private static readonly string[] Readable = { ".stl", ".obj", ".ply", ".wrl", ".vrml", ".step", ".stp", ".iges", ".igs", ".brep" };
+        private static readonly string[] Readable = { ".stl", ".obj", ".ply", ".dae", ".wrl", ".vrml", ".step", ".stp", ".iges", ".igs", ".brep" };
 
         public static UrdfImportResult Import(string path, WorldDocument world, UrdfImportOptions? options = null)
         {
@@ -393,9 +393,11 @@ namespace RobotTwin.CoreSim.Formats
             {
                 try
                 {
-                    // URDF meshes are in metres whatever the format (an STL included), then scaled by the element.
+                    // URDF meshes are in metres whatever the format (an STL included), then scaled by the element; a COLLADA file
+                    // carries its own unit
                     loaded = ext == ".stl" || ext == ".obj" || ext == ".ply"
                         ? MeshModel.Load(path, new MeshLoadOptions { Units = MeshUnits.Meter })
+                        : ext == ".dae" ? MeshModel.Load(path)
                         : Libraries.PartModelFiles.LoadMesh(path);
                 }
                 catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is NotSupportedException || ex is FormatException)

@@ -409,7 +409,7 @@ namespace RobotWin.Studio.Pages
             ReadyMechPalette();   // [objs] ready wheels, casters, propellers
             DrivePalette();   // [drive] gears, pulleys, bearings, shafts, lead screws (Pages/WorldPage.Drive.cs)
             Palette.Children.Add(Caption("Dışarıdan model"));
-            Palette.Children.Add(Action("3D model ya da robot içe aktar (STL, OBJ, PLY, STEP, IGES, URDF)…", ImportModel,
+            Palette.Children.Add(Action("3D model ya da robot içe aktar (STL, OBJ, PLY, DAE, STEP, IGES, URDF)…", ImportModel,
                 "Her şekil kullanılabilir; kütle, ağırlık merkezi ve atalet malzemeden hesaplanır. Bir robot tanımı (URDF ya da xacro) parçaları, eklemleri, sınırları ve motorlarıyla gelir."));
             CellPalette();   // [arm] robot cell parts (Pages/WorldPage.Cell.cs)
         }
@@ -600,7 +600,7 @@ namespace RobotWin.Studio.Pages
         {
             var dlg = new OpenFileDialog
             {
-                Filter = RobotWin.Studio.Shell.Lang.Filter("3D model, CAD ve robot (*.stl;*.obj;*.ply;*.step;*.stp;*.iges;*.igs;*.urdf;*.xacro)|*.stl;*.obj;*.ply;*.step;*.stp;*.iges;*.igs;*.urdf;*.xacro|Robot tanımı (*.urdf;*.xacro)|*.urdf;*.xacro"),
+                Filter = RobotWin.Studio.Shell.Lang.Filter("3D model, CAD ve robot (*.stl;*.obj;*.ply;*.dae;*.step;*.stp;*.iges;*.igs;*.urdf;*.xacro)|*.stl;*.obj;*.ply;*.dae;*.step;*.stp;*.iges;*.igs;*.urdf;*.xacro|Robot tanımı (*.urdf;*.xacro)|*.urdf;*.xacro"),
                 Title = RobotWin.Studio.Shell.Lang.T("3D model içe aktar")
             };
             if (dlg.ShowDialog(Window.GetWindow(this)) != true) return;

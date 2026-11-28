@@ -728,7 +728,7 @@ namespace RobotWin.Studio.Pages
 
         private void OnImport(object sender, RoutedEventArgs e)
         {
-            var dlg = new OpenFileDialog { Filter = RobotWin.Studio.Shell.Lang.Filter("3B modeller ve CAD (*.stl;*.obj;*.ply;*.step;*.stp;*.iges;*.igs)|*.stl;*.obj;*.ply;*.step;*.stp;*.iges;*.igs|Tüm dosyalar|*.*"), Multiselect = true };
+            var dlg = new OpenFileDialog { Filter = RobotWin.Studio.Shell.Lang.Filter("3B modeller ve CAD (*.stl;*.obj;*.ply;*.dae;*.step;*.stp;*.iges;*.igs)|*.stl;*.obj;*.ply;*.dae;*.step;*.stp;*.iges;*.igs|Tüm dosyalar|*.*"), Multiselect = true };
             if (dlg.ShowDialog(Owner) != true) return;
             foreach (var f in dlg.FileNames) ImportMesh(f);
         }

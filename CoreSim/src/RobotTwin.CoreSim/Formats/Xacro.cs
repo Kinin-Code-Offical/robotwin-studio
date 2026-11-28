@@ -250,6 +250,9 @@ namespace RobotTwin.CoreSim.Formats
             public string Text;
             public bool Done;
             public bool Busy;
+
+            /// <summary>[yaml] A property that is one expression whose value is a mapping or a list (load_yaml's): kept as it is.</summary>
+            public object? Object;
         }
 
         private sealed class Block
@@ -362,9 +365,23 @@ namespace RobotTwin.CoreSim.Formats
             switch (Lookup(name))
             {
                 case Lazy lazy:
+                    if (lazy.Object != null) return lazy.Object;
                     if (lazy.Done) return Literal(lazy.Text);
                     if (lazy.Busy) throw new InvalidDataException($"xacro: '{name}' özelliği kendine başvuruyor.");
                     lazy.Busy = true;
+                    if (WholeExpression(lazy.Text) is { } whole)
+                    {
+                        // [yaml] "${load_yaml(...)}", "${config['limits']}": a mapping or a list stays one
+                        object value = Evaluate(whole);
+                        if (value is Dictionary<string, object> || value is List<object>)
+                        {
+                            lazy.Busy = false;
+                            lazy.Done = true;
+                            lazy.Object = value;
+                            return value;
+                        }
+                    }
+
                     string text = Substitute(lazy.Text);
                     lazy.Busy = false;
                     lazy.Text = text;
@@ -388,6 +405,60 @@ namespace RobotTwin.CoreSim.Formats
             }
 
             throw new InvalidDataException($"xacro: '{name}' tanımlı değil.");
+        }
+
+        /// <summary>The expression when the text is exactly one "${…}", else null.</summary>
+        private static string? WholeExpression(string text)
+        {
+            string t = text.Trim();
+            if (!t.StartsWith("${", StringComparison.Ordinal) || !t.EndsWith("}", StringComparison.Ordinal)) return null;
+            int depth = 0;
+            for (int i = 1; i < t.Length; i++)
+            {
+                if (t[i] == '{') depth++;
+                else if (t[i] == '}' && --depth == 0 && i != t.Length - 1) return null;   // "${a} ${b}": two expressions
+            }
+
+            return t.Substring(2, t.Length - 3);
+        }
+
+        /// <summary>
+        /// [yaml] A name with dots: a property ("config") and the keys into its mapping ("config.joint_limits.shoulder"), as
+        /// xacro's YAML wrapper reads them; a plain name as it stands.
+        /// </summary>
+        private object DottedValue(string name)
+        {
+            if (Lookup(name) != null || name.StartsWith("math.", StringComparison.Ordinal) || !name.Contains('.')) return Value(name);
+            var parts = name.Split('.');
+            object v = Value(parts[0]);
+            for (int i = 1; i < parts.Length; i++) v = Index(v, parts[i]);
+            return v;
+        }
+
+        /// <summary>[yaml] A mapping's entry by its key, a list's by its index.</summary>
+        private static object Index(object container, object key)
+        {
+            switch (container)
+            {
+                case Dictionary<string, object> map:
+                    string k = Format(key);
+                    return map.TryGetValue(k, out var v) ? v : throw new InvalidDataException($"xacro: '{k}' anahtarı yok.");
+                case List<object> list:
+                    int i = (int)Math.Truncate(key is double d ? d : double.Parse(Format(key), CultureInfo.InvariantCulture));
+                    if (i < 0) i += list.Count;
+                    return i >= 0 && i < list.Count ? list[i] : throw new InvalidDataException($"xacro: {i} dizinin dışında.");
+                default:
+                    throw new InvalidDataException("xacro: yalnız sözlük ve liste dizinlenir.");
+            }
+        }
+
+        /// <summary>[yaml] xacro.load_yaml: the file (after $(find …) and relative to the including file) as mappings and lists.</summary>
+        private object LoadYaml(string file)
+        {
+            string path = Substitute(file);
+            if (!Path.IsPathRooted(path)) path = Path.Combine(Dir, path);
+            if (!File.Exists(path)) throw new InvalidDataException($"xacro: load_yaml: '{path}' bulunamadı.");
+            return MiniYaml.Parse(File.ReadAllText(path)) ?? new Dictionary<string, object>(StringComparer.Ordinal);
         }
 
         private static object Literal(string text)
@@ -534,6 +605,19 @@ namespace RobotTwin.CoreSim.Formats
 
             private object Atom()
             {
+                object v = Primary();
+                while (Op("["))   // [yaml] config['limits'][0]
+                {
+                    var key = Or();
+                    if (!Op("]")) throw new InvalidDataException($"xacro: ']' eksik: {_s}");
+                    v = Index(v, key);
+                }
+
+                return v;
+            }
+
+            private object Primary()
+            {
                 Skip();
                 if (_i >= _s.Length) throw new InvalidDataException($"xacro: ifade eksik: {_s}");
                 char c = _s[_i];
@@ -577,10 +661,12 @@ namespace RobotTwin.CoreSim.Formats
                             if (!Op(")")) throw new InvalidDataException($"xacro: ')' eksik: {_s}");
                         }
 
-                        return Call(id.StartsWith("math.", StringComparison.Ordinal) ? id.Substring(5) : id, args);
+                        string fn = id.StartsWith("math.", StringComparison.Ordinal) ? id.Substring(5) : id.StartsWith("xacro.", StringComparison.Ordinal) ? id.Substring(6) : id;
+                        if (fn == "load_yaml") return _x.LoadYaml(Format(args.Count > 0 ? args[0] : string.Empty));
+                        return Call(fn, args);
                     }
 
-                    return _x.Value(id);
+                    return _x.DottedValue(id);
                 }
 
                 throw new InvalidDataException($"xacro: beklenmeyen '{c}': {_s}");
