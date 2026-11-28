@@ -10,7 +10,9 @@ namespace RobotWin.Studio.World
     /// <summary>
     /// [sense] A copy of the world scene that is not on screen: the same 3D models (shared, not
     /// duplicated) placed with their current matrices, rendered from an arbitrary camera into a
-    /// bitmap of an exact pixel size. Used by the camera sensors.
+    /// bitmap of an exact pixel size. Used by the camera sensors. [render] Drawn by our own GPU renderer, offscreen, as the
+    /// world view draws the scene (its lighting, shadows and materials); WPF's software bitmap only when Direct3D 11 cannot
+    /// start (no GPU and no WARP).
     /// </summary>
     internal sealed class OffscreenWorld
     {
@@ -63,9 +65,49 @@ namespace RobotWin.Studio.World
             }
         }
 
+        private static RobotWin.Studio.Render.GpuRenderer? _gpu;
+        private static bool _gpuTried;
+        private RobotWin.Studio.Render.GpuRenderer.Target? _target;
+        private readonly RobotWin.Studio.Render.SceneMirror _mirror = new RobotWin.Studio.Render.SceneMirror();
+
+        /// <summary>[render] Which renderer drew the last frame: "GPU" or "WPF".</summary>
+        public string LastRenderer { get; private set; } = string.Empty;
+
+        /// <summary>The scene through the GPU renderer, or null when it cannot draw (the WPF bitmap then does).</summary>
+        private byte[]? RenderGpu(int width, int height, Point3D position, Vector3D forward, Vector3D up, double hfovDeg)
+        {
+            if (!_gpuTried)
+            {
+                _gpuTried = true;
+                _gpu = RobotWin.Studio.Render.GpuRenderer.CreateOffscreen(out _);
+            }
+
+            if (_gpu == null) return null;
+            try
+            {
+                _target ??= _gpu.CreateTarget();
+                _target.Resize(width, height);
+                _mirror.Read(_viewport.Children);
+                _gpu.Render(_target, _mirror, new RobotWin.Studio.Render.GpuRenderer.Camera(position, forward, up, hfovDeg, _camera.NearPlaneDistance, _camera.FarPlaneDistance), Background);
+                return _gpu.ReadPixels(_target);
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                _gpu = null;   // a device lost or a driver failure: the software path from here on
+                return null;
+            }
+        }
+
         /// <summary>Renders BGRA32 pixels (premultiplied, opaque) seen from a pinhole camera.</summary>
         public byte[] Render(int width, int height, Point3D position, Vector3D forward, Vector3D up, double hfovDeg)
         {
+            if (RenderGpu(width, height, position, forward, up, hfovDeg) is { } fast)
+            {
+                LastRenderer = "GPU";
+                return fast;
+            }
+
+            LastRenderer = "WPF";
             _camera.Position = position;
             _camera.LookDirection = forward;
             _camera.UpDirection = up;

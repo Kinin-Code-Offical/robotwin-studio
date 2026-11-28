@@ -142,13 +142,16 @@ namespace RobotWin.Studio.Render
         public readonly List<Lamp> Lamps = new List<Lamp>();
         public Vector3 Ambient;
 
-        public void Read(Viewport3D view)
+        public void Read(Viewport3D view) => Read(view.Children);
+
+        /// <summary>[sense] The 3D visuals of a view that is not on screen (an offscreen Viewport3DVisual's children).</summary>
+        public void Read(IEnumerable<Visual3D> children)
         {
             Items.Clear();
             Suns.Clear();
             Lamps.Clear();
             Ambient = Vector3.Zero;
-            foreach (var child in view.Children) Visit(child, Matrix3D.Identity);
+            foreach (var child in children) Visit(child, Matrix3D.Identity);
         }
 
         private void Visit(Visual3D visual, Matrix3D parent)

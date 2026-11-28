@@ -40,6 +40,18 @@ namespace RobotWin.Studio.Render
                     DrawChecks(renderer, Check);
             }
 
+            // [sense] The camera sensors' offscreen world draws on the GPU too: a red box under a sun, seen from above, fills
+            // the middle of a 160 × 120 frame in its colour.
+            var world = new RobotWin.Studio.World.OffscreenWorld();
+            var scene = new Model3DGroup();
+            scene.Children.Add(Sun(new Vector3D(-0.3, 0.4, -0.85)));   // slanting: no mirror highlight in the middle
+            scene.Children.Add(new AmbientLight(Color.FromRgb(0x50, 0x50, 0x50)));
+            world.Sync(scene, new[] { ((Model3D)Model(Box(0, 0, 0, 0.3, 0.3, 0.01), Plastic(Color.FromRgb(0xD0, 0x20, 0x20))), Matrix3D.Identity) }, 1);
+            var frame = world.Render(160, 120, new Point3D(0, 0, 0.5), new Vector3D(0, 0, -1), new Vector3D(0, 1, 0), 60);
+            int mid = (60 * 160 + 80) * 4;
+            Check("kamera algılayıcısı (ekran dışı)", world.LastRenderer == "GPU" && frame[mid + 2] > 90 && frame[mid + 2] > 2 * frame[mid + 1],
+                $"{world.LastRenderer}, orta ({frame[mid + 2]},{frame[mid + 1]},{frame[mid]})");
+
             log.AppendLine(failures == 0 ? "sonuç: geçti" : $"sonuç: {failures} hata");
             File.WriteAllText(outPath, log.ToString());
             return failures == 0 ? 0 : 1;

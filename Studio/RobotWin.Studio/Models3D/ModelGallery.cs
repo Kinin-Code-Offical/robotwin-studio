@@ -434,7 +434,7 @@ namespace RobotWin.Studio.Models3D
                 var label = new TextBlock { Text = title, Foreground = Brushes.Gainsboro, FontSize = 14, Margin = new Thickness(8, 4, 8, 4) };
                 DockPanel.SetDock(label, Dock.Top);
                 panel.Children.Add(label);
-                panel.Children.Add(vp);
+                panel.Children.Add(RobotWin.Studio.Render.GpuSnapshot.Picture(vp, tw, th - 28, Color.FromRgb(0x1B, 0x1B, 0x1F)));   // [render] drawn on the GPU
                 Grid.SetColumn(panel, k % cols);
                 Grid.SetRow(panel, k / cols);
                 grid.Children.Add(panel);
@@ -509,7 +509,7 @@ namespace RobotWin.Studio.Models3D
             };
             DockPanel.SetDock(label, Dock.Top);
             panel.Children.Add(label);
-            panel.Children.Add(vp);
+            panel.Children.Add(RobotWin.Studio.Render.GpuSnapshot.Picture(vp, w, h - 28, Color.FromRgb(0x1B, 0x1B, 0x1F)));   // [render] drawn on the GPU
             return panel;
         }
     }
