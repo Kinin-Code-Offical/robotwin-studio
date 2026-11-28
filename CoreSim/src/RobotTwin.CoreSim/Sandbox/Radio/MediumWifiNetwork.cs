@@ -74,6 +74,12 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
 
         public void BleSetValue(int handle, byte[] value, bool notify, double t) => _m.BleSetValue(_e, handle, value, notify, _world(t));
 
+        public void BleTableOverAtt(bool on) => _m.BleTableOverAtt(_e, on);
+
+        public void BleDiscovered(int connection) => _m.BleDiscovered(connection);
+
+        public bool BleServerDiscovering(int connection) => _m.BleServerDiscovering(connection);
+
         public bool EspNowSend(byte[] destination, byte[] data, double t) => _m.EspNowSend(_e, destination, data, _world(t));
 
         public (byte[] Source, byte[] Data, int Rssi)? EspNowReceive(double t) =>

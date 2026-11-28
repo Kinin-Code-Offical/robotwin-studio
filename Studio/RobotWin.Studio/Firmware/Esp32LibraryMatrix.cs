@@ -24,7 +24,40 @@ namespace RobotWin.Studio.Firmware
     /// </summary>
     internal static class Esp32LibraryMatrix
     {
-        private sealed record Case(string Library, string Folder, string Sketch, string Expect, string Note = "", int[]? Pins = null);
+        /// <param name="Peer">A second DevKitC beside the board, in the fast mode, running this sketch (a client for a server, say); its line counts too.</param>
+        private sealed record Case(string Library, string Folder, string Sketch, string Expect, string Note = "", int[]? Pins = null, string? Peer = null,
+            double Seconds = 0);
+
+        // [ble] a fast-mode Bluedroid-API client for the BLE server rows: finds the service, reads, subscribes, writes
+        private const string BleClientPeer = @"#include <BLEDevice.h>
+static BLEUUID svc(""4fafc201-1fb5-459e-8fcc-c5c9c331914b"");
+static BLEUUID chr(""beb5483e-36e1-4688-b7f5-ea07361b26a8"");
+volatile int notes = 0;
+static void onNotify(BLERemoteCharacteristic *c, uint8_t *d, size_t n, bool isNotify) { notes++; }
+void setup() {
+  Serial.begin(115200);
+  BLEDevice::init(""rw-istemci"");
+  delay(1000);
+  BLEScan *sc = BLEDevice::getScan();
+  sc->setActiveScan(true);
+  BLEScanResults *r = sc->start(2, false);
+  BLEAdvertisedDevice *found = nullptr;
+  for (int i = 0; i < r->getCount(); i++) {
+    BLEAdvertisedDevice d = r->getDevice(i);
+    if (d.haveServiceUUID() && d.isAdvertisingService(svc)) found = new BLEAdvertisedDevice(d);
+  }
+  if (!found) { Serial.println(""SONUC bulunamadi""); return; }
+  BLEClient *c = BLEDevice::createClient();
+  bool ok = c->connect(found);
+  BLERemoteService *s = ok ? c->getService(svc) : nullptr;
+  BLERemoteCharacteristic *ch = s ? s->getCharacteristic(chr) : nullptr;
+  String v = ch ? ch->readValue() : String(""yok"");
+  if (ch) { ch->registerForNotify(onNotify); ch->writeValue(""selam""); }
+  delay(2000);
+  Serial.printf(""SONUC baglandi=%d okunan=%s bildirim=%d\n"", ok ? 1 : 0, v.c_str(), notes > 5 ? 5 : notes);
+}
+void loop() { delay(100); }
+";
 
         // Each sketch prints one line starting "SONUC " once it has used the library; Expect is a regex over that line, with
         // each of Pins' final output added to it (" p18=1000 Hz %25.0", or the level) so the two modes' waves compare too.
@@ -180,6 +213,47 @@ void loop() { delay(100); }
             new Case("WiFiManager", "WiFiManager",
                 "#include <WiFiManager.h>\nWiFiManager wm;\nvoid setup(){Serial.begin(115200);wm.setConfigPortalTimeout(1);wm.setDebugOutput(false);Serial.printf(\"SONUC ok=1\\n\");}\nvoid loop(){delay(100);}\n",
                 @"^SONUC ok=1$"),
+            // [ble] NimBLE's own host on the same controller: in the hardware-compatible mode over the emulator's HCI controller
+            new Case("NimBLE-Arduino (tarama)", "NimBLE-Arduino",
+                "#include <NimBLEDevice.h>\nvoid setup(){Serial.begin(115200);NimBLEDevice::init(\"rw-nimble\");NimBLEScan* s=NimBLEDevice::getScan();s->setActiveScan(true);NimBLEScanResults r=s->getResults(2000,false);int found=0;for(int i=0;i<r.getCount();i++){if(r.getDevice(i)->getName()==\"RW-Beacon\")found=1;}Serial.printf(\"SONUC isaretci=%d\\n\",found);}\nvoid loop(){delay(100);}\n",
+                @"^SONUC isaretci=1$", "NimBLE'ın kendi ana makine yığını; donanım uyumlu modda emülatörün HCI denetleyicisi üzerinden"),
+            // [ble] NimBLE's GATT server, which the emulator finds over ATT; a fast-mode client beside it reads, writes and subscribes
+            new Case("NimBLE-Arduino (sunucu)", "NimBLE-Arduino", @"#include <NimBLEDevice.h>
+#define SVC ""4fafc201-1fb5-459e-8fcc-c5c9c331914b""
+#define CHR ""beb5483e-36e1-4688-b7f5-ea07361b26a8""
+NimBLECharacteristic *ch;
+volatile bool connected = false, written = false;
+class ServerCb : public NimBLEServerCallbacks {
+  void onConnect(NimBLEServer *s, NimBLEConnInfo &info) override { connected = true; Serial.println(""BAGLANDI""); }
+  void onDisconnect(NimBLEServer *s, NimBLEConnInfo &info, int reason) override { connected = false; NimBLEDevice::startAdvertising(); }
+};
+class WriteCb : public NimBLECharacteristicCallbacks {
+  void onWrite(NimBLECharacteristic *c, NimBLEConnInfo &info) override { Serial.printf(""YAZILDI %s\n"", c->getValue().c_str()); written = true; }
+};
+void setup() {
+  Serial.begin(115200);
+  NimBLEDevice::init(""rw-sunucu"");
+  NimBLEServer *s = NimBLEDevice::createServer();
+  s->setCallbacks(new ServerCb());
+  NimBLEService *svc = s->createService(SVC);
+  ch = svc->createCharacteristic(CHR, NIMBLE_PROPERTY::READ | NIMBLE_PROPERTY::WRITE | NIMBLE_PROPERTY::NOTIFY);
+  ch->setCallbacks(new WriteCb());
+  ch->setValue(""merhaba"");
+  svc->start();
+  NimBLEAdvertising *a = NimBLEDevice::getAdvertising();
+  a->addServiceUUID(SVC);
+  a->enableScanResponse(true);
+  a->start();
+}
+uint32_t n = 0;
+void loop() {
+  // counts up once the client wrote: its read before that sees the first value (a read later would see the count)
+  if (connected && written) { n++; ch->setValue((uint8_t *)&n, 4); ch->notify(); }
+  delay(200);
+}
+",
+                @"^SONUC baglandi=1 okunan=merhaba bildirim=5$", "yanında hızlı modda bir BLEClient: bağlanır, okur, yazar, bildirim alır; emülatör sunucunun tablosunu ATT ile bulur",
+                Peer: BleClientPeer, Seconds: 8),
         };
 
         private sealed class ModeResult
@@ -290,11 +364,21 @@ void loop() { delay(100); }
 
         private static void Run(Case c, ModeResult r, string mode, double seconds)
         {
+            seconds = Math.Max(seconds, c.Seconds);
             var w = new WorldDocument();
             var esp = w.AddComponent(PartLibrary.Default, Esp32Parts.DevKitCId, new WorldPose());
+            if (c.Peer != null)
+            {
+                var peer = w.AddComponent(PartLibrary.Default, Esp32Parts.DevKitCId, new WorldPose { X = 1.5 });
+                peer.IsStatic = true;
+                peer.Parameters[Esp32Parts.ModeKey] = Esp32Parts.FastMode;
+                peer.Firmware = new FirmwareSource { Target = ArduinoCompiler.Esp32Target, FileName = "es.ino", Source = c.Peer };
+            }
+
             w.AddComponent(PartLibrary.Default, RobotTwin.CoreSim.Design.WirelessParts.NetServerId, new WorldPose { X = 2 });   // [netsrv] the world's internet
             w.AddComponent(PartLibrary.Default, RobotTwin.CoreSim.Design.WirelessParts.BeaconId, new WorldPose { X = 1, Y = 1 });   // [ble] "RW-Beacon" for the scanners
             esp.IsStatic = true;
+            esp.Parameters[Esp32Parts.ModeKey] = mode;
             esp.Firmware = new FirmwareSource { Target = ArduinoCompiler.Esp32Target, FileName = "kutuphane.ino", Source = c.Sketch };
             var options = new RunnerOptions
             {
@@ -302,7 +386,7 @@ void loop() { delay(100); }
                 Esp32HardwareBuilder = source => ArduinoCompiler.CachedEsp32Hardware(source) is { } built
                     ? (File.ReadAllBytes(built.Elf), built.Merged != null ? File.ReadAllBytes(built.Merged) : null)
                     : null,
-                Esp32Mode = mode
+                Esp32Mode = c.Peer == null ? mode : null   // with a peer each board keeps its own mode
             };
 
             try
@@ -310,7 +394,8 @@ void loop() { delay(100); }
                 using var runner = new WorldRunner(w, options);
                 runner.Step(seconds);
                 string serial = string.Concat(runner.ReadSerial(null, false).Values);
-                r.Serial = serial;
+                // the run's events after its serial output in the dump (a board that never started says why there)
+                r.Serial = serial + "\n--- olaylar\n" + string.Join("\n", runner.DrainEvents().Select(e => $"[{e.Time:0.000}] {e.Source}: {e.Message}"));
                 var lines = serial.Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0).ToList();
                 r.Line = lines.FirstOrDefault(l => l.StartsWith("SONUC ", StringComparison.Ordinal));
                 if (r.Line != null && c.Pins != null && runner.Compiled != null)

@@ -465,7 +465,18 @@ namespace RobotTwin.CoreSim.Automation
             string? dll = Options.Esp32Builder?.Invoke(source!);
             if (dll == null)
             {
-                AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Warning, "ESP32 çizimi bu modda derlenemiyor (MSVC yok) — kart boşta."));
+                bool msvc = Esp32SketchCompiler.IsToolchainAvailable;
+                // [esp32hw] as the app does: a sketch the fast mode cannot build (a library it lacks) runs its real-chip build
+                if (!hardware && msvc && Options.Esp32HardwareBuilder != null && Esp32Parts.EmulatorGap(source!) == null)
+                {
+                    AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Warning,
+                        string.Format(System.Globalization.CultureInfo.InvariantCulture, Esp32Parts.FastModeFallback, "derleme hatası")));
+                    if (AttachEmulatedEsp32(board, source!) is { } fallback) return fallback;
+                }
+
+                AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Warning, msvc
+                    ? "ESP32 çizimi hızlı modda derlenemedi — kart boşta."
+                    : "ESP32 çizimi bu modda derlenemiyor (MSVC yok) — kart boşta."));
                 return null;
             }
 

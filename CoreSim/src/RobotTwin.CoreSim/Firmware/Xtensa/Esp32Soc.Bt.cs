@@ -17,6 +17,11 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
 
         private Esp32HciController? _hci;
         private uint _vhciRecv, _btMalloc;
+
+        // [ble] The host's "send available" callback, and whether the controller took a packet since it last said so: NimBLE
+        // sends its next command only after it (a semaphore the callback gives); Bluedroid takes it as a flow hint.
+        private uint _vhciSendAvailable;
+        private bool _vhciTook;
         private int _btStatus;   // esp_bt_controller_status_t: 0 idle, 1 initialised, 2 enabled
         private uint _btPool;
         private bool _btPoolRequested;
@@ -30,6 +35,8 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
         {
             _hci = null;
             _vhciRecv = 0;
+            _vhciSendAvailable = 0;
+            _vhciTook = false;
             _btStatus = 0;
             _btPool = 0;
             _btPoolRequested = false;
@@ -76,6 +83,7 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
                 {
                     uint callbacks = c.Argument(0);
                     _vhciRecv = callbacks != 0 ? Read32(callbacks + 4) : 0;   // { notify_host_send_available, notify_host_recv }
+                    _vhciSendAvailable = callbacks != 0 ? Read32(callbacks) : 0;
                     return Return(c, EspOk);
                 },
                 ["esp_vhci_host_send_packet"] = c =>
@@ -85,6 +93,7 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
                     var packet = new byte[length];
                     for (int i = 0; i < length; i++) packet[i] = Read8(data + (uint)i);
                     _hci?.FromHost(packet, Seconds);
+                    _vhciTook = true;   // the controller has it: it says it can take the next one (see ServiceBluetooth)
                     return Return(c, 0);
                 },
                 ["esp_ble_tx_power_get"] = c => Return(c, 5),    // ESP_PWR_LVL_P3
@@ -207,6 +216,12 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
         {
             if (_hci == null) return;
             _hci.Service(Seconds);
+            if (_vhciTook && _vhciSendAvailable != 0)
+            {
+                _vhciTook = false;
+                CallFirmware(_vhciSendAvailable, null);   // notify_host_send_available, as the controller's task calls it
+            }
+
             if (_btPool == 0 || _vhciRecv == 0) return;
             while (true)
             {

@@ -893,7 +893,7 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
                 var server = _nodes.OfType<Esp32RadioNode>().FirstOrDefault(n => n != client && n.BluetoothMac.SequenceEqual(address));
                 if (server == null || !server.IsOn() || !server.Advertising) return -1;
                 if (!TryHop(server, client, RadioTech.Ble, 8 * 40, t, NextSalt(), out double rssi) || rssi < RadioPropagation.SensitivityDbm(RadioTech.Ble)) return -1;
-                var c = new BleConnection { Id = _nextConnection++, Client = client, Server = server };
+                var c = new BleConnection { Id = _nextConnection++, Client = client, Server = server, Discovering = server.BleTableOverAtt };
                 _ble[c.Id] = c;
                 client.BleOn = true;
                 server.Advertising = false;   // a peripheral stops advertising when connected (like the ESP32 stack)
@@ -903,14 +903,34 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
             }
         }
 
+        /// <summary>A characteristic of a connection's server: its handle and Arduino's property bits; −1 when it has none, −2 while the table is still being found.</summary>
         public (int Handle, uint Properties) BleFindCharacteristic(int connection, string service, string uuid)
         {
             lock (_gate)
             {
                 if (!_ble.TryGetValue(connection, out var c) || !c.Open || c.Server is not Esp32RadioNode s) return (-1, 0);
                 var ch = s.Characteristics.FirstOrDefault(x => Same(x.Service, service) && Same(x.Uuid, uuid));
-                return ch == null ? (-1, 0u) : (ch.Handle, ch.Properties);
+                return ch != null ? (ch.Handle, ch.Properties) : c.Discovering ? (-2, 0u) : (-1, 0u);
             }
+        }
+
+        /// <summary>[ble] Whether a node's controller finds its table over ATT when a client connects (no table watched being built).</summary>
+        public void BleTableOverAtt(Esp32RadioNode e, bool on)
+        {
+            lock (_gate) e.BleTableOverAtt = on;
+        }
+
+        /// <summary>[ble] The server's controller has found its table on this connection (or given up).</summary>
+        public void BleDiscovered(int connection)
+        {
+            lock (_gate)
+                if (_ble.TryGetValue(connection, out var c)) c.Discovering = false;
+        }
+
+        /// <summary>[ble] Whether the connection's server table is still being found.</summary>
+        public bool BleServerDiscovering(int connection)
+        {
+            lock (_gate) return _ble.TryGetValue(connection, out var c) && c.Open && c.Discovering;
         }
 
         public bool BleSubscribe(int connection, int handle, bool on)

@@ -338,8 +338,12 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
             return r;
         }
 
-        private void Advertise(double t) =>
-            _radio?.BleAdvertise(_advertising, _advInterval, _advData, _scanResponse, _advType == 0 || _advType == 1, t);
+        private void Advertise(double t)
+        {
+            if (_radio == null) return;
+            if (_advertising) _radio.BleTableOverAtt(!_tableWatched && !_tableFound);   // [ble] NimBLE's table: found once a client connects
+            _radio.BleAdvertise(_advertising, _advInterval, _advData, _scanResponse, _advType == 0 || _advType == 1, t);
+        }
 
         // ================================================================ each slice
 
@@ -378,6 +382,11 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
                     var made = new Link { Handle = _nextHandle++, Medium = ev.Connection, Peripheral = true, NextRefresh = t + 0.03, ReadyAt = t + 0.03 };
                     _links[made.Handle] = made;
                     Request(made, new byte[] { 0x02 }.Concat(U16(247)).ToArray());   // as a client would: the MTU first
+                    if (!_tableWatched && !_tableFound)
+                    {
+                        made.Discovery = new Discovery();
+                        Request(made, ServicesFrom(1), DiscoveryRequest);
+                    }
                     _advertising = false;   // a connectable advertiser stops on connection
                     Log?.Invoke($"BLE: {Mac(ev.Peer)} bağlandı (çevre birimi)");
                     LeMeta(0x01, new byte[] { 0, (byte)made.Handle, (byte)(made.Handle >> 8), 1, 0 }.Concat(Reversed(ev.Peer))
@@ -446,6 +455,11 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
             public int Reading;
             public double NextRefresh, ReadyAt;
 
+            // [ble] the firmware's own table being found over ATT (see Discovery); as a central, the peer's table not yet known
+            public Discovery? Discovery;
+            public bool DbPending;
+            public readonly List<byte[]> Deferred = new List<byte[]>();
+
             // [ble] a central's read of a live value, answered once the server's fresh value is in (or after a while)
             public (byte Op, int Handle, int Offset, int Medium, int Version, double Until)? PendingRead;
             public readonly List<Attr> Db = new List<Attr>();
@@ -472,6 +486,14 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
         /// bits): the world's clients find it, read the value the firmware sets, and their writes come back to the server.
         /// </summary>
         public void AddLocalCharacteristic(string service, string uuid, int handle, byte attProperties, byte[]? value)
+        {
+            if (_radio == null) return;
+            _tableWatched = true;
+            _radio.BleTableOverAtt(false);
+            RegisterLocal(service, uuid, handle, attProperties, value);
+        }
+
+        private void RegisterLocal(string service, string uuid, int handle, byte attProperties, byte[]? value)
         {
             if (_radio == null) return;
             int medium = _radio.BleAddCharacteristic(service, uuid, ArduinoProperties(attProperties));
@@ -506,7 +528,8 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
             if (id < 0) return;
             _connecting = null;
             var link = new Link { Handle = _nextHandle++, Medium = id };
-            BuildDatabase(link, _radio.BleServerTable(id));
+            if (_radio.BleServerDiscovering(id)) link.DbPending = true;   // [ble] its stack's table is being found: the host's discovery waits
+            else BuildDatabase(link, _radio.BleServerTable(id));
             _links[link.Handle] = link;
             Log?.Invoke($"BLE: {Mac(c.Address)} ile bağlandı (merkez, {link.Db.Count} öznitelik)");
             LeMeta(0x01, new byte[] { 0, (byte)link.Handle, (byte)(link.Handle >> 8), 0, c.AddressType }.Concat(Reversed(c.Address))
@@ -517,6 +540,7 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
 
         private void Drop(int handle, byte reason)
         {
+            if (_links.TryGetValue(handle, out var gone) && gone.Discovery != null) _radio?.BleDiscovered(gone.Medium);
             if (!_links.Remove(handle)) return;
             Event(0x05, 0, (byte)handle, (byte)(handle >> 8), reason);
         }
@@ -562,6 +586,161 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
             var b = new byte[16];
             for (int i = 0; i < 16; i++) b[15 - i] = byte.Parse(s.Substring(2 * i, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture);
             return b;
+        }
+
+        // ---------------------------------------------------------------- the firmware's table found over ATT
+
+        /// <summary>The request slot of a discovery step (an ATT request the controller sends the firmware's server).</summary>
+        private const int DiscoveryRequest = -1;
+
+        /// <summary>Bluedroid's table was watched being built (its GATT API); found over ATT for any other stack (NimBLE).</summary>
+        private bool _tableWatched, _tableFound;
+
+        /// <summary>
+        /// [ble] The firmware's GATT server found as a client finds it, for a host stack whose building of it the emulator
+        /// does not watch (NimBLE): its primary services (Read By Group Type), each one's characteristics (Read By Type), the
+        /// CCCD of each that notifies or indicates (Find Information). Each request waits for the server's answer, as ATT
+        /// has it; then the table is the world's to read, write and subscribe to, as with Bluedroid's.
+        /// </summary>
+        private sealed class Discovery
+        {
+            public int Phase;   // 0 services, 1 characteristics, 2 descriptors
+            public int Index;
+            public readonly List<(int Start, int End, string Uuid)> Services = new List<(int, int, string)>();
+            public readonly List<(int Decl, int Value, byte Props, string Uuid, int Service)> Chars = new List<(int, int, byte, string, int)>();
+            public readonly Dictionary<int, int> Cccd = new Dictionary<int, int>();   // characteristic index → its CCCD
+        }
+
+        private static byte[] ServicesFrom(int start) => new byte[] { 0x10, (byte)start, (byte)(start >> 8), 0xFF, 0xFF, 0x00, 0x28 };
+
+        private static byte[] CharacteristicsIn(int start, int end) =>
+            new byte[] { 0x08, (byte)start, (byte)(start >> 8), (byte)end, (byte)(end >> 8), 0x03, 0x28 };
+
+        private static byte[] DescriptorsIn(int start, int end) => new byte[] { 0x04, (byte)start, (byte)(start >> 8), (byte)end, (byte)(end >> 8) };
+
+        /// <summary>A UUID as ATT carried it (2 or 16 octets, least significant first), as the medium names it.</summary>
+        private static string UuidText(byte[] b, int at, int length)
+        {
+            if (length == 2) return (b[at] | b[at + 1] << 8).ToString("X4", CultureInfo.InvariantCulture);
+            if (length != 16) return string.Empty;
+            var h = string.Concat(Enumerable.Range(0, 16).Select(i => b[at + 15 - i].ToString("x2", CultureInfo.InvariantCulture)));
+            return $"{h.Substring(0, 8)}-{h.Substring(8, 4)}-{h.Substring(12, 4)}-{h.Substring(16, 4)}-{h.Substring(20, 12)}";
+        }
+
+        private void Discovered(Link link, byte[] q)
+        {
+            var d = link.Discovery!;
+            bool error = q[0] == 0x01;
+            switch (d.Phase)
+            {
+                case 0:
+                {
+                    int last = 0xFFFF;
+                    if (!error && q.Length >= 2 && q[1] >= 6)
+                    {
+                        int size = q[1];
+                        for (int at = 2; at + size <= q.Length; at += size)
+                        {
+                            int start = q[at] | q[at + 1] << 8, end = q[at + 2] | q[at + 3] << 8;
+                            d.Services.Add((start, end, UuidText(q, at + 4, size - 4)));
+                            last = end;
+                        }
+                    }
+
+                    if (!error && last < 0xFFFF)
+                    {
+                        Request(link, ServicesFrom(last + 1), DiscoveryRequest);
+                        return;
+                    }
+
+                    d.Phase = 1;
+                    d.Index = 0;
+                    NextCharacteristics(link, d, -1);
+                    return;
+                }
+                case 1:
+                {
+                    var service = d.Services[d.Index];
+                    int last = service.End;
+                    if (!error && q.Length >= 2 && q[1] >= 7)
+                    {
+                        int size = q[1];
+                        for (int at = 2; at + size <= q.Length; at += size)
+                        {
+                            int decl = q[at] | q[at + 1] << 8, value = q[at + 3] | q[at + 4] << 8;
+                            d.Chars.Add((decl, value, q[at + 2], UuidText(q, at + 5, size - 5), d.Index));
+                            last = decl;
+                        }
+                    }
+
+                    NextCharacteristics(link, d, error ? service.End : last);
+                    return;
+                }
+                case 2:
+                {
+                    if (!error && q.Length >= 2)
+                    {
+                        int size = q[1] == 1 ? 2 : 16;
+                        for (int at = 2; at + 2 + size <= q.Length; at += 2 + size)
+                            if (size == 2 && (q[at + 2] | q[at + 3] << 8) == 0x2902) d.Cccd[d.Index] = q[at] | q[at + 1] << 8;
+                    }
+
+                    d.Index++;
+                    NextDescriptors(link, d);
+                    return;
+                }
+            }
+        }
+
+        /// <summary>The service's characteristics after <paramref name="after"/>, or the next service's, or on to the descriptors.</summary>
+        private void NextCharacteristics(Link link, Discovery d, int after)
+        {
+            while (d.Index < d.Services.Count)
+            {
+                var service = d.Services[d.Index];
+                int from = after < 0 ? service.Start + 1 : after + 1;
+                if (from <= service.End)
+                {
+                    Request(link, CharacteristicsIn(from, service.End), DiscoveryRequest);
+                    return;
+                }
+
+                d.Index++;
+                after = -1;
+            }
+
+            d.Phase = 2;
+            d.Index = 0;
+            NextDescriptors(link, d);
+        }
+
+        /// <summary>The descriptors between a notifying characteristic's value and the next declaration; then the table is known.</summary>
+        private void NextDescriptors(Link link, Discovery d)
+        {
+            for (; d.Index < d.Chars.Count; d.Index++)
+            {
+                var c = d.Chars[d.Index];
+                if ((c.Props & 0x30) == 0) continue;
+                int end = d.Index + 1 < d.Chars.Count && d.Chars[d.Index + 1].Service == c.Service ? d.Chars[d.Index + 1].Decl - 1 : d.Services[c.Service].End;
+                if (c.Value + 1 > end) continue;
+                Request(link, DescriptorsIn(c.Value + 1, end), DiscoveryRequest);
+                return;
+            }
+
+            // known: the world's clients find it on the medium, the controller reads its values and takes their writes
+            for (int i = 0; i < d.Chars.Count; i++)
+            {
+                var c = d.Chars[i];
+                RegisterLocal(d.Services[c.Service].Uuid, c.Uuid, c.Value, c.Props, null);
+            }
+
+            foreach (var cccd in d.Cccd.Values.OrderBy(h => h)) AddLocalDescriptor(cccd, 0x2902);
+            _tableFound = true;
+            link.Discovery = null;
+            link.NextRefresh = _now;   // the values at once
+            _radio?.BleTableOverAtt(false);
+            _radio?.BleDiscovered(link.Medium);
+            Log?.Invoke($"BLE: yazılımın GATT tablosu ATT ile bulundu ({d.Services.Count} hizmet, {d.Chars.Count} özellik)");
         }
 
         // ---------------------------------------------------------------- ACL, L2CAP
@@ -626,6 +805,13 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
         private void AttFromServer(Link link, byte[] q, double t)
         {
             if (q.Length == 0 || _radio == null) return;
+            if (link.Reading == DiscoveryRequest && link.Discovery != null && (q[0] == 0x11 || q[0] == 0x09 || q[0] == 0x05 || q[0] == 0x01))
+            {
+                Discovered(link, q);
+                Answered(link);
+                return;
+            }
+
             switch (q[0])
             {
                 case 0x1B:   // Handle Value Notification
@@ -683,6 +869,15 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
         /// </summary>
         private void Refresh(double t)
         {
+            foreach (var link in _links.Values.Where(l => l.DbPending && !_radio!.BleServerDiscovering(l.Medium)).ToList())
+            {
+                link.DbPending = false;
+                BuildDatabase(link, _radio!.BleServerTable(link.Medium));
+                var waiting = link.Deferred.ToList();
+                link.Deferred.Clear();
+                foreach (var q in waiting) AttRequest(link, q, t);
+            }
+
             foreach (var link in _links.Values.Where(l => l.Peripheral)) Pump(link);
             foreach (var link in _links.Values.Where(l => !l.Peripheral && l.PendingRead != null).ToList())
             {
@@ -704,6 +899,12 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
         private void AttRequest(Link link, byte[] q, double t)
         {
             if (q.Length == 0 || _radio == null) return;
+            if (link.DbPending && q[0] != 0x02)
+            {
+                link.Deferred.Add(q);   // answered once the peer's table is known (see Refresh)
+                return;
+            }
+
             byte op = q[0];
             int H(int at) => at + 1 < q.Length ? q[at] | q[at + 1] << 8 : 0;
             switch (op)

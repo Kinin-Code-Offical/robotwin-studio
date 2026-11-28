@@ -164,6 +164,12 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
         public double BadSince = double.NaN;
         public double IntervalS = 0.015;
         public bool Open = true;
+
+        /// <summary>
+        /// [ble] The server's table is still being found over ATT (a host stack the emulator does not watch build it, as
+        /// NimBLE): a client asking for a characteristic waits, as its own service discovery would.
+        /// </summary>
+        public bool Discovering;
     }
 
     /// <summary>Stream ("TCP-like") connection between two Wi-Fi nodes: reliable, ordered, with link latency and retransmission delay.</summary>
@@ -263,6 +269,9 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
         public bool BleOn;
         public string BleName = string.Empty;
         public bool Advertising;
+
+        /// <summary>[ble] Its controller finds its GATT table over ATT once a client connects (see <see cref="BleConnection.Discovering"/>).</summary>
+        public bool BleTableOverAtt;
         public double AdvIntervalS = 0.1;
         public string AdvName = string.Empty;
         public string AdvUuid = string.Empty;

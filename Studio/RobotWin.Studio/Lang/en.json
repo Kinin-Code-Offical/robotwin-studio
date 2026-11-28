@@ -2229,6 +2229,8 @@
   "ESP32 çizimi MSVC ile derleniyor (ilk derleme HAL'ı da kurar) …\n": "Compiling the ESP32 sketch with MSVC (the first build also sets up the HAL) …\n",
   "ESP32 çizimi bilgisayarın işlemcisinde yerel olarak çalışır; kesme noktaları şimdilik yalnız Arduino Uno / Nano (ATmega328P) için.": "The ESP32 sketch runs natively on the computer's processor; breakpoints are currently only for Arduino Uno / Nano (ATmega328P).",
   "ESP32 çizimi bu modda derlenemiyor (MSVC yok) — kart boşta.": "The ESP32 sketch can't be compiled in this mode (no MSVC) — the board is idle.",
+  "derleme hatası": "a compile error",
+  "ESP32 çizimi hızlı modda derlenemedi — kart boşta.": "The ESP32 sketch did not compile in the fast mode — the board is idle.",
   "ESP32 çizimi derlenemedi: ": "Couldn't compile the ESP32 sketch: ",
   "ESP32 çizimleri yerel olarak MSVC ile derlenir: Visual Studio Build Tools içindeki 'C++ ile masaüstü geliştirme' iş yükünü kurun.": "ESP32 sketches are compiled natively with MSVC: install the 'Desktop development with C++' workload of the Visual Studio Build Tools.",
   "ESP32'de boş kumanda yuvası yok": "No free gamepad slot on the ESP32",

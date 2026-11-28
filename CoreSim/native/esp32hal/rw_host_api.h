@@ -117,6 +117,8 @@ typedef struct rw_host_api {
 #define RW_RADIO_BLE_READ        0x38  /* in: i32 conn, i32 handle; out: payload; ret: bytes or < 0 */
 #define RW_RADIO_BLE_WRITE       0x39  /* in: i32 conn, i32 handle, payload */
 #define RW_RADIO_BLE_DISCONNECT  0x3A  /* in: i32 conn */
+#define RW_RADIO_BLE_READ_REQUEST 0x3C /* in: i32 conn, i32 handle; ret: version (a live server is asked for its value), -1 not live */
+#define RW_RADIO_BLE_VALUE_VERSION 0x3D /* in: i32 conn, i32 handle; ret: the value's version */
 #define RW_RADIO_BLE_POLL        0x3B  /* out: i32 kind (1 notify, 2 write, 3 connect, 4 disconnect), i32 conn, i32 handle, u8 addr[6], u16 len, payload */
 #define RW_RADIO_PAD_ENABLE      0x40  /* in: i32 allow_new */
 #define RW_RADIO_PAD_POLL        0x41  /* out: 4 x rw_pad_record; ret: slots */

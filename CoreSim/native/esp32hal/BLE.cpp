@@ -427,6 +427,12 @@ BLERemoteCharacteristic* BLERemoteService::getCharacteristic(const BLEUUID& uuid
     copy_str(in.chr, sizeof in.chr, uuid.toString());
     FindOut out = {-1, 0};
     int h = rw::radio(RW_RADIO_BLE_FIND_CHAR, &in, sizeof in, &out, sizeof out);
+    // -2: the server's table is still being found over ATT (its stack, as NimBLE's, is discovered): a client's own
+    // discovery waits for it the same way, a connection event at a time, up to 2 s
+    for (int tries = 0; h == -2 && tries < 266; tries++) {
+        rw::sleep_until(rw::now_ns() + 7500000ull);
+        h = rw::radio(RW_RADIO_BLE_FIND_CHAR, &in, sizeof in, &out, sizeof out);
+    }
     rw::sleep_until(rw::now_ns() + 15000000ull);
     if (h < 0) return nullptr;
     BLERemoteCharacteristic* r = new BLERemoteCharacteristic();
@@ -442,7 +448,17 @@ String BLERemoteCharacteristic::readValue() {
     if (!_client || _client->_conn <= 0) return String();
     int32_t in[2] = {_client->_conn, _handle};
     static uint8_t buf[512];
-    rw::sleep_until(rw::now_ns() + 15000000ull);  // one connection interval round trip
+    // a Read Request: a server whose app answers reads (a firmware's own) is asked, and the answer waited for, a
+    // connection event at a time (up to 300 ms); a world part's value is there at once
+    int version = rw::radio(RW_RADIO_BLE_READ_REQUEST, in, sizeof in, nullptr, 0);
+    if (version >= 0) {
+        for (int tries = 0; tries < 40; tries++) {
+            rw::sleep_until(rw::now_ns() + 7500000ull);
+            if (rw::radio(RW_RADIO_BLE_VALUE_VERSION, in, sizeof in, nullptr, 0) != version) break;
+        }
+    } else {
+        rw::sleep_until(rw::now_ns() + 15000000ull);  // one connection interval round trip
+    }
     int n = rw::radio(RW_RADIO_BLE_READ, in, sizeof in, buf, sizeof buf);
     return n > 0 ? String(buf, (unsigned int)n) : String();
 }

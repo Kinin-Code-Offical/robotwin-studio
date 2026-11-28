@@ -48,6 +48,8 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
         public const int BleWrite = 0x39;         // in: i32 conn, i32 handle, payload
         public const int BleDisconnect = 0x3A;    // in: i32 conn
         public const int BlePoll = 0x3B;          // out: i32 kind, i32 conn, i32 handle, u8 addr[6], u16 len, payload   ret: 1 event / 0 none
+        public const int BleReadRequest = 0x3C;   // [ble] in: i32 conn, i32 handle   ret: the value's version (a live server is asked), or -1 when not live
+        public const int BleValueVersion = 0x3D;  // [ble] in: i32 conn, i32 handle   ret: the value's version
 
         public const int PadEnable = 0x40;        // in: i32 allow_new
         public const int PadPoll = 0x41;          // out: 4 × pad record (96 bytes)

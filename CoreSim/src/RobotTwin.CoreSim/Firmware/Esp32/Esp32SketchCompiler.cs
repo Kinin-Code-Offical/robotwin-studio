@@ -942,7 +942,43 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             return _toolEncoding = enc;
         }
 
+        /// <summary>
+        /// Longer than this, the arguments go in a response file (Windows takes 32 767 characters on a command line; a library
+        /// of a few hundred files with its include folders is longer: NimBLE-Arduino's never started).
+        /// </summary>
+        private const int MaxCommandLine = 30000;
+
         public static int Run(IReadOnlyDictionary<string, string> env, string exe, string arguments, string workingDirectory, out string output)
+        {
+            string? responseFile = null;
+            if (arguments.Length > MaxCommandLine)
+            {
+                // cl, link and lib read @file as if it were typed there (UTF-16 with its mark: any path's characters)
+                responseFile = Path.Combine(workingDirectory, "rw-" + Guid.NewGuid().ToString("N").Substring(0, 8) + ".rsp");
+                File.WriteAllText(responseFile, arguments, Encoding.Unicode);
+                arguments = "@\"" + responseFile + "\"";
+            }
+
+            try
+            {
+                return RunTool(env, exe, arguments, workingDirectory, out output);
+            }
+            finally
+            {
+                if (responseFile != null)
+                {
+                    try
+                    {
+                        File.Delete(responseFile);
+                    }
+                    catch (IOException)
+                    {
+                    }
+                }
+            }
+        }
+
+        private static int RunTool(IReadOnlyDictionary<string, string> env, string exe, string arguments, string workingDirectory, out string output)
         {
             var psi = new ProcessStartInfo(ResolveTool(env, exe), arguments)
             {

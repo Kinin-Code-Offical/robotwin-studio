@@ -292,6 +292,17 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
 
                 case Esp32RadioOp.BleSubscribe:
                     return m.BleSubscribe(P.I32(i, 0), P.I32(i, 4), P.I32(i, 8) != 0) ? 0 : -2;
+                case Esp32RadioOp.BleReadRequest:
+                {
+                    // [ble] a read of a firmware's own characteristic asks its server (its app answers), as ATT does
+                    var (live, version) = m.BleValueState(P.I32(i, 0), P.I32(i, 4));
+                    if (!live) return -1;
+                    m.BleRequestRead(P.I32(i, 0), P.I32(i, 4), t);
+                    return version;
+                }
+
+                case Esp32RadioOp.BleValueVersion:
+                    return m.BleValueState(P.I32(i, 0), P.I32(i, 4)).Version;
                 case Esp32RadioOp.BleRead:
                 {
                     var v = m.BleRead(P.I32(i, 0), P.I32(i, 4));

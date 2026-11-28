@@ -120,5 +120,18 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
         void BleSetValue(int handle, byte[] value, bool notify, double t)
         {
         }
+
+        /// <summary>[ble] The board's GATT table is found over ATT when a client connects (its host stack's building it is not watched).</summary>
+        void BleTableOverAtt(bool on)
+        {
+        }
+
+        /// <summary>[ble] The board's table is found on this connection: its clients stop waiting for it.</summary>
+        void BleDiscovered(int connection)
+        {
+        }
+
+        /// <summary>[ble] Whether a connection's server is still finding its table.</summary>
+        bool BleServerDiscovering(int connection) => false;
     }
 }
