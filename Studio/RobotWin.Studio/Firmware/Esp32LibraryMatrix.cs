@@ -89,8 +89,16 @@ void loop() { delay(100); }
                 "#include <ArduinoJson.h>\nvoid setup(){Serial.begin(115200);JsonDocument d;deserializeJson(d,\"{\\\"a\\\":1,\\\"b\\\":[2,3]}\");d[\"c\"]=4.5;String s;serializeJson(d,s);Serial.printf(\"SONUC a=%d b1=%d %s\\n\",(int)d[\"a\"],(int)d[\"b\"][1],s.c_str());}\nvoid loop(){delay(100);}\n",
                 @"^SONUC a=1 b1=3 \{""a"":1,""b"":\[2,3\],""c"":4\.5\}$"),
             new Case("PubSubClient", "PubSubClient",
-                "#include <WiFi.h>\n#include <PubSubClient.h>\nWiFiClient net;PubSubClient mqtt(net);\nvoid setup(){Serial.begin(115200);WiFi.begin(\"RobotWin\",\"12345678\");unsigned long t0=millis();while(WiFi.status()!=WL_CONNECTED&&millis()-t0<4000)delay(50);mqtt.setServer(\"10.0.0.1\",1883);mqtt.setSocketTimeout(1);bool ok=mqtt.connect(\"rw\");Serial.printf(\"SONUC wifi=%d connect=%d state=%d\\n\",WiFi.status()==WL_CONNECTED,ok,mqtt.state());}\nvoid loop(){delay(100);}\n",
-                @"^SONUC wifi=1 connect=0 state=-[24]$", "dünyada MQTT aracısı yok: Wi-Fi'ye bağlanır, aracıya bağlanamaz"),
+                "#include <WiFi.h>\n#include <PubSubClient.h>\nWiFiClient net;PubSubClient mqtt(net);String got;\nvoid cb(char* topic,byte* p,unsigned int n){got=String(topic)+\"=\";for(unsigned int i=0;i<n;i++)got+=(char)p[i];}\nvoid setup(){Serial.begin(115200);WiFi.begin(\"RobotWin\",\"12345678\");unsigned long t0=millis();while(WiFi.status()!=WL_CONNECTED&&millis()-t0<4000)delay(50);mqtt.setServer(\"broker.robotwin\",1883);mqtt.setCallback(cb);bool ok=mqtt.connect(\"rw-esp32\");if(ok){mqtt.subscribe(\"rw/test\");mqtt.publish(\"rw/test\",\"merhaba\");unsigned long t1=millis();while(got.length()==0&&millis()-t1<3000){mqtt.loop();delay(10);}}Serial.printf(\"SONUC wifi=%d connect=%d state=%d got=%s\\n\",WiFi.status()==WL_CONNECTED,ok,mqtt.state(),got.c_str());}\nvoid loop(){delay(100);}\n",
+                @"^SONUC wifi=1 connect=1 state=0 got=rw/test=merhaba$", "dünyanın internet sunucusundaki MQTT aracısı: ad DNS ile çözülür, ileti aracıdan geri gelir"),
+            // not a library: the core's HTTPClient against the world's server (GET, POST, reading back what was posted)
+            new Case("HTTPClient (çekirdek)", "",
+                "#include <WiFi.h>\n#include <HTTPClient.h>\nvoid setup(){Serial.begin(115200);WiFi.begin(\"RobotWin\",\"12345678\");unsigned long t0=millis();while(WiFi.status()!=WL_CONNECTED&&millis()-t0<4000)delay(50);HTTPClient h;h.begin(\"http://sunucu.robotwin/time\");int code=h.GET();String body=h.getString();h.end();HTTPClient p;p.begin(\"http://sunucu.robotwin/veri\");p.addHeader(\"Content-Type\",\"text/plain\");int pc=p.POST(\"sicak=1\");p.end();HTTPClient g;g.begin(\"http://sunucu.robotwin/veri\");int gc=g.GET();String back=g.getString();g.end();Serial.printf(\"SONUC get=%d unix=%d post=%d read=%d back=%s\\n\",code,body.indexOf(\"unixtime\")>0,pc,gc,back.c_str());}\nvoid loop(){delay(100);}\n",
+                @"^SONUC get=200 unix=1 post=200 read=200 back=sicak=1$", "dünyanın internet sunucusu: /time ve gönderilenin geri okunması"),
+            // not a library: SNTP through the gateway's DNS to the world's server
+            new Case("NTP saati (çekirdek)", "",
+                "#include <WiFi.h>\n#include <time.h>\nvoid setup(){Serial.begin(115200);WiFi.begin(\"RobotWin\",\"12345678\");unsigned long t0=millis();while(WiFi.status()!=WL_CONNECTED&&millis()-t0<4000)delay(50);configTime(0,0,\"pool.ntp.org\");struct tm tm;bool ok=getLocalTime(&tm,10000);Serial.printf(\"SONUC ntp=%d year=%d\\n\",ok,ok?tm.tm_year+1900:0);}\nvoid loop(){delay(100);}\n",
+                @"^SONUC ntp=1 year=20[2-9][0-9]$", "configTime + getLocalTime: pool.ntp.org dünyanın sunucusuna çözülür"),
             new Case("Adafruit SSD1306", "Adafruit_SSD1306",
                 "#include <Wire.h>\n#include <Adafruit_GFX.h>\n#include <Adafruit_SSD1306.h>\nAdafruit_SSD1306 oled(128,64,&Wire,-1);\nvoid setup(){Serial.begin(115200);bool ok=oled.begin(SSD1306_SWITCHCAPVCC,0x3C);oled.clearDisplay();oled.setTextSize(1);oled.setTextColor(SSD1306_WHITE);oled.setCursor(0,0);oled.print(\"RobotWin\");oled.display();Serial.printf(\"SONUC begin=%d w=%d\\n\",ok,oled.width());}\nvoid loop(){delay(100);}\n",
                 @"^SONUC begin=[01] w=128$", "ekran takılı değil: çizim çalışır, I²C yanıtsız"),
@@ -135,7 +143,7 @@ void loop() { delay(100); }
                 @"^SONUC out=(\d+\.\d\d)$"),
             new Case("NTPClient", "NTPClient",
                 "#include <WiFi.h>\n#include <WiFiUdp.h>\n#include <NTPClient.h>\nWiFiUDP udp;NTPClient ntp(udp,\"10.0.0.1\");\nvoid setup(){Serial.begin(115200);WiFi.begin(\"RobotWin\",\"12345678\");unsigned long t0=millis();while(WiFi.status()!=WL_CONNECTED&&millis()-t0<4000)delay(50);ntp.begin();bool ok=ntp.forceUpdate();Serial.printf(\"SONUC wifi=%d update=%d\\n\",WiFi.status()==WL_CONNECTED,ok);}\nvoid loop(){delay(100);}\n",
-                @"^SONUC wifi=1 update=0$", "dünyada saat sunucusu yok: Wi-Fi'ye bağlanır, güncellenmez"),
+                @"^SONUC wifi=1 update=1$", "dünyanın internet sunucusundaki NTP (10.0.0.1)"),
             new Case("Keypad", "Keypad",
                 "#include <Keypad.h>\nchar keys[2][2]={{'1','2'},{'3','4'}};byte rows[2]={13,12};byte cols[2]={14,27};\nKeypad kp(makeKeymap(keys),rows,cols,2,2);\nvoid setup(){Serial.begin(115200);char k=kp.getKey();Serial.printf(\"SONUC key=%d\\n\",(int)k);}\nvoid loop(){delay(100);}\n",
                 @"^SONUC key=0$", "tuş takımı takılı değil: tuş yok"),
@@ -263,6 +271,7 @@ void loop() { delay(100); }
         {
             var w = new WorldDocument();
             var esp = w.AddComponent(PartLibrary.Default, Esp32Parts.DevKitCId, new WorldPose());
+            w.AddComponent(PartLibrary.Default, RobotTwin.CoreSim.Design.WirelessParts.NetServerId, new WorldPose { X = 2 });   // [netsrv] the world's internet
             esp.IsStatic = true;
             esp.Firmware = new FirmwareSource { Target = ArduinoCompiler.Esp32Target, FileName = "kutuphane.ino", Source = c.Sketch };
             var options = new RunnerOptions

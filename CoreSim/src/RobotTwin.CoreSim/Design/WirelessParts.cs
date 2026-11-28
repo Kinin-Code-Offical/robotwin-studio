@@ -19,6 +19,9 @@ namespace RobotTwin.CoreSim.Design
         public const string GamepadId = "gamepad-wireless";
         public const string UsbHostId = "usb-host";
         public const string RouterId = "wifi-router";
+
+        /// <summary>[netsrv] A server on the world's internet: MQTT broker, HTTP server, NTP, its name in the gateway's DNS.</summary>
+        public const string NetServerId = "net-server";
         public const string BeaconId = "ble-beacon";
         public const string IrRemoteId = "ir-remote";
         public const string IrReceiverId = "ir-receiver";
@@ -53,6 +56,19 @@ namespace RobotTwin.CoreSim.Design
                 new ParameterDefinition("channel", "Kanal", "6", "", new[] { "1", "6", "11" }),
                 new ParameterDefinition("txpower", "Verici gücü", "20", "dBm"));
             Preset(lib, "wifi-router", "Wi-Fi Modem (2.4 GHz)", router.Id, "Erişim noktası; SSID ve şifre ayarlanabilir");
+
+            var server = Part(lib, NetServerId, "İnternet Sunucusu (MQTT, HTTP, NTP)", "SRV",
+                "Dünyanın internetindeki bir sunucu, modemin arkasında: MQTT aracısı (1883; QoS 0–2, saklanan iletiler, + ve # jokerleri), HTTP sunucusu (80: GET, POST, /time) ve NTP (123, dünyanın saati). " +
+                "Modemin DNS'i adını (ya da 'tüm adlar' açıkken her adı, internet gibi) bu sunucunun adresine çözer: broker.hivemq.com, pool.ntp.org gibi adlar çalışır. Kartlar iki modda da modemin ağından erişir; bir ESP32'nin kendi erişim noktasının internete çıkışı yoktur.",
+                new ParameterDefinition("ip", "Adres", "10.0.0.1", ""),
+                new ParameterDefinition("hostname", "Ad (DNS)", "sunucu.robotwin", ""),
+                new ParameterDefinition("any_name", "Tüm adlar bu sunucuya", "açık", "", new[] { "açık", "kapalı" }),
+                new ParameterDefinition("mqtt", "MQTT aracısı (1883)", "açık", "", new[] { "açık", "kapalı" }),
+                new ParameterDefinition("http", "HTTP sunucusu (80)", "açık", "", new[] { "açık", "kapalı" }),
+                new ParameterDefinition("http_body", "HTTP yanıtı (GET)", "Merhaba RobotWin", ""),
+                new ParameterDefinition("ntp", "NTP (123)", "açık", "", new[] { "açık", "kapalı" }),
+                new ParameterDefinition("latency", "Gecikme (tek yön)", "10m", "s"));
+            Preset(lib, "net-server", "İnternet Sunucusu", server.Id, "MQTT aracısı, HTTP sunucusu, NTP; DNS ile her ad");
 
             var beacon = Part(lib, BeaconId, "BLE İşaretçi (Beacon)", "BT",
                 "Bluetooth Low Energy reklam yayını yapan küçük etiket; ESP32 BLEScan ile ad ve RSSI'sini görür.",

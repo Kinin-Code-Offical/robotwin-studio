@@ -304,6 +304,12 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                 soc.WifiNetwork = Wifi;
                 soc.WifiLog += Note;
             }
+
+            // [netsrv] the hardware RNG, seeded from the board's MAC (two boards draw differently, a run repeats)
+            var mac = Wifi?.Mac ?? soc.FactoryMac;
+            ulong seed = 0x9E3779B97F4A7C15UL;
+            foreach (byte b in mac) seed = (seed ^ b) * 0x100000001B3UL;
+            soc.SeedRandom(seed ^ (ulong)romResetReason);
             State = Esp32BoardState.Running;
             BootCount++;
             _everRan = true;

@@ -110,6 +110,14 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
                     return 1;
                 }
 
+                case Esp32RadioOp.DnsResolve:   // [netsrv] the gateway's DNS
+                {
+                    uint ip = m.DnsResolve(e, P.Str(i, 0, Math.Min(64, n)));
+                    if (ip == 0 || cap < 4) return 0;
+                    P.Put(o, 0, ip);
+                    return 1;
+                }
+
                 case Esp32RadioOp.MdnsQueryService:
                 {
                     if (n < 40) return -1;

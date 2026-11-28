@@ -435,6 +435,16 @@ int WiFiClass::hostByName(const char* host, IPAddress& result) {
     need_stack();
     result = IPAddress();
     if (host && result.fromString(host)) return 1;
+    if (host && med()) {
+        /* [netsrv] the gateway's DNS: the world's servers' names (or any name, as the internet would) */
+        char name[64] = {0};
+        strncpy(name, host, sizeof name - 1);
+        uint32_t ip = 0;
+        if (rw::radio(RW_RADIO_DNS_RESOLVE, name, sizeof name, &ip, sizeof ip) == 1 && ip != 0) {
+            result = IPAddress(ip);
+            return 1;
+        }
+    }
     rw::log_once(0x720, RW_LOG_WARN, "[%6lu][W][WiFiGeneric.cpp] hostByName(): no DNS in the simulated world (use IP addresses)",
                  (unsigned long)(rw::uptime_ns() / 1000000ull));
     return 0;

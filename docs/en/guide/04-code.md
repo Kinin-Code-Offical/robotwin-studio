@@ -280,7 +280,7 @@ Like the Arduino table: whether each feature works in the two modes, how it was 
 | Watchdogs, panic | ✓ (task watchdog, `enableLoopWDT`; on simulated time, with IDF's messages) | ✓ (interrupt and task watchdogs) | an endless loop with interrupts off: interrupt watchdog, panic report, `SW_CPU_RESET`, the sketch starts again | no interrupt watchdog in the fast mode (interrupts cannot be switched off on the PC) |
 | Deep / light sleep | ✓ | ✓ | deep sleep twice for 200 ms with `RTC_DATA_ATTR` kept; light sleep 0.5 s, woken at once by GPIO4 | |
 | Preferences (NVS), LittleFS | ✓ | ✓ | a boot counter, a file written and read back | |
-| Wi-Fi station and softAP, UDP, TCP | ✓ (the world's virtual network) | ✓ (the firmware's own lwIP) | DHCP, UDP both ways, TCP client and server; a station joining the softAP | no Internet: the network is inside the world |
+| Wi-Fi station and softAP, UDP, TCP | ✓ (the world's virtual network) | ✓ (the firmware's own lwIP) | DHCP, UDP both ways, TCP client and server; a station joining the softAP | the internet is the world's **Internet Server** (MQTT, HTTP, NTP, DNS) |
 | `WebServer`, `DNSServer` | ✓ (on the world's TCP and UDP) | ✓ (the core's libraries) | `Esp32RadioTests`: a station sends a server on a soft AP a GET, a form POST, a 404, Basic authentication (and a 401) and a chunked response; a DNS query gets its address | no file serving or uploads, no Digest authentication in the fast mode |
 | ESP-NOW | ✓ | ✓ (the closed libespnow's API, the world's radio medium) | `Esp32RadioTests`; the *esp32-espnow* template gives the same 29 serial lines in both modes | |
 | mDNS (`ESPmDNS`) | ✓ (names and services kept by the medium) | ✓ (the firmware's own responder, the medium's multicast) | `Esp32RadioTests`; the *esp32-mdns* template gives the same lines in both modes and with the boards in different modes | |
@@ -302,7 +302,9 @@ Each popular Arduino library was built with a small sketch of its own in both mo
 | --- | --- | --- | --- | --- | --- |
 | Arduino-ESP32 2.x calls | — | ✓ | ✓ | `duty=512 freq=5000 ticks=10` | a sketch written for the 2.x core (see Core versions) |
 | ArduinoJson | 7.4.3 | ✓ | ✓ | `{"a":1,"b":[2,3],"c":4.5}` |  |
-| PubSubClient | 2.8 | ✓ | ✓ | `wifi=1 connect=0 state=-2` | no MQTT broker in the world: joins Wi-Fi, cannot reach the broker |
+| PubSubClient | 2.8 | ✓ | ✓ | `wifi=1 connect=1 state=0 got=rw/test=merhaba` | the MQTT broker of the world's internet server: the name resolved by DNS, the message back from the broker |
+| HTTPClient (core) | — | — | ✓ | `get=200 unix=1 post=200 read=200 back=sicak=1` | the world's internet server; no HTTPClient in the fast mode (the sketch runs in the hardware-compatible mode on its own) |
+| NTP clock (core: `configTime`) | — | — | ✓ | `ntp=1 year=2026` | pool.ntp.org resolves to the world's server; no `configTime` in the fast mode |
 | Adafruit SSD1306 (+ GFX, BusIO) | 2.5.18 | ✓ | ✓ | `begin=1 w=128` | no display fitted: drawing runs, I²C unanswered |
 | DHT sensor library | 1.4.7 | ✓ | ✓ | NaN | no sensor fitted |
 | DallasTemperature (+ OneWire) | 4.0.6 | ✓ | ✓ | 0 devices | no sensor fitted |
@@ -319,7 +321,7 @@ Each popular Arduino library was built with a small sketch of its own in both mo
 | NewPing | 1.9.7 | ✓ | ✓ | `cm=0` | no sensor fitted: no echo |
 | IRremote | 4.7.1 | ✓ | ✓ | `sent=1` | an NEC send |
 | PID | 1.2.0 | ✓ | ✓ | `out=10.03` | one step |
-| NTPClient | 3.2.1 | ✓ | ✓ | `wifi=1 update=0` | no time server in the world: joins Wi-Fi, does not update |
+| NTPClient | 3.2.1 | ✓ | ✓ | `wifi=1 update=1` | the NTP of the world's internet server (10.0.0.1) |
 | Keypad | 3.1.1 | ✓ | ✓ | `key=0` | no keypad fitted |
 | RTClib | 2.1.4 | ✓ | ✓ | `begin=0 unix=1709209800 dow=4` | no clock module fitted; date arithmetic works |
 | HX711 | 0.7.5 | ✓ | ✓ | `ready=1 raw=0` | no converter fitted, data pin pulled down |

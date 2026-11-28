@@ -132,6 +132,23 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
                         break;
                     }
 
+                    case WirelessParts.NetServerId:   // [netsrv] Sandbox/Radio/NetServer.cs
+                    {
+                        bool On(string key) => !string.Equals(Text(p, key, "açık"), "kapalı", StringComparison.OrdinalIgnoreCase);
+                        uint ip = m.ResolveName(Text(p, "ip", "10.0.0.1"));
+                        var srv = new NetServer(o.Id, o.Name, ip != 0 ? ip : RadioMedium.Ip(10, 0, 0, 1))
+                        {
+                            AnyName = On("any_name"), Mqtt = On("mqtt"), Http = On("http"), Ntp = On("ntp"),
+                            HttpBody = Text(p, "http_body", "Merhaba RobotWin"),
+                            Latency = Math.Max(0, Num(p, "latency", 0.01)),
+                            EpochAtStart = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() / 1000.0
+                        };
+                        string host = Text(p, "hostname", "sunucu.robotwin");
+                        if (host.Length > 0) srv.Hostnames.Add(host);
+                        m.AddServer(srv);
+                        break;
+                    }
+
                     case WirelessParts.BeaconId:
                     {
                         var b = m.Add(new BeaconNode(o.Id, o.Name, MacFor(o.Id, new byte[] { 0xC0, 0x4B, 0x24 })));

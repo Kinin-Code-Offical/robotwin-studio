@@ -168,6 +168,12 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
         public readonly Queue<NetPacket> ToB = new Queue<NetPacket>();
         public readonly List<byte> BufferA = new List<byte>();
         public readonly List<byte> BufferB = new List<byte>();
+
+        /// <summary>[netsrv] A connection to a world server (B is then the client itself): the server and its session.</summary>
+        public NetServer? Server;
+        public INetSession? Session;
+        public double ServerCloseAt = double.NaN, LastT;
+        public bool SessionEnded;
     }
 
     /// <summary>Wi-Fi network a station can join: a router, an ESP32 soft-AP or the implicit "virtual home network".</summary>

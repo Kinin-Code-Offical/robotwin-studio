@@ -753,7 +753,18 @@ With **Compare attitude fusion** switched on, the readings of the world's first 
 
 ![ESP32 and the PS5-controlled car](../../images/en/world-ps5-car.png)
 
-In **Parts → Wireless and USB**: DualSense (PS5), DualShock 4 and Xbox controllers, **Computer + USB cable**, **Wi-Fi Modem (2.4 GHz)**, **BLE Beacon Tag**, **IR Remote (NEC, 21 buttons)**, **TSOP38238 IR Receiver**.
+In **Parts → Wireless and USB**: DualSense (PS5), DualShock 4 and Xbox controllers, **Computer + USB cable**, **Wi-Fi Modem (2.4 GHz)**, **Internet Server**, **BLE Beacon Tag**, **IR Remote (NEC, 21 buttons)**, **TSOP38238 IR Receiver**.
+
+
+### Internet server
+
+The **Internet Server** is a server on the world's internet, behind the modem. Boards see it in either mode through the modem's network (without a modem, the world's virtual home network); an ESP32's own access point has no way out to the internet.
+
+- **MQTT broker** (1883): MQTT 3.1.1; QoS 0, 1 and 2, retained messages, the `+` and `#` wildcards, the will message. Libraries such as PubSubClient connect, subscribe and publish; what one board publishes another receives.
+- **HTTP server** (80): GET gives what was last posted to a path (otherwise the **HTTP answer**), `/time` the world's clock as JSON; POST and PUT keep the body under their path.
+- **NTP** (123): the world's clock. `configTime(0, 0, "pool.ntp.org")` and `getLocalTime` work.
+- **DNS:** the modem resolves the server's **name** (`sunucu.robotwin` by default) to its **address** (`10.0.0.1` by default). With **Every name to this server** on, every name goes to this server as it would on the internet: names such as `broker.hivemq.com` and `pool.ntp.org` work unchanged.
+- **Latency** is the internet's delay one way (10 ms by default).
 
 ### Controller
 

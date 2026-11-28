@@ -752,7 +752,17 @@ ESP32 taslakları kamerayı gerçek `esp_camera` arayüzüyle kullanır: `esp_ca
 
 ![ESP32 ve PS5 kumandalı araba](../images/world-ps5-car.png)
 
-**Parçalar → Kablosuz ve USB** kategorisinde: DualSense (PS5), DualShock 4 ve Xbox kumandaları, **Bilgisayar + USB kablosu**, **Wi-Fi Modem (2.4 GHz)**, **BLE Beacon Etiketi**, **IR Kumanda (NEC, 21 tuş)**, **TSOP38238 IR Alıcı**.
+**Parçalar → Kablosuz ve USB** kategorisinde: DualSense (PS5), DualShock 4 ve Xbox kumandaları, **Bilgisayar + USB kablosu**, **Wi-Fi Modem (2.4 GHz)**, **İnternet Sunucusu**, **BLE Beacon Etiketi**, **IR Kumanda (NEC, 21 tuş)**, **TSOP38238 IR Alıcı**.
+
+### İnternet sunucusu
+
+**İnternet Sunucusu** dünyanın internetindeki bir sunucudur, modemin arkasında durur. Kartlar onu iki modda da modemin ağından (modem yoksa dünyanın sanal ev ağından) görür; bir ESP32'nin kendi erişim noktasının internete çıkışı yoktur.
+
+- **MQTT aracısı** (1883): MQTT 3.1.1; QoS 0, 1 ve 2, saklanan iletiler, `+` ve `#` jokerleri, vasiyet iletisi. PubSubClient gibi kütüphaneler bağlanır, abone olur, yayınlar; bir kartın yayınını öbürü alır.
+- **HTTP sunucusu** (80): GET bir yola en son gönderileni (yoksa **HTTP yanıtı**nı), `/time` dünyanın saatini JSON olarak verir; POST ve PUT gövdeyi o yolda saklar.
+- **NTP** (123): dünyanın saati. `configTime(0, 0, "pool.ntp.org")` ve `getLocalTime` çalışır.
+- **DNS:** modem sunucunun **adını** (öntanımlı `sunucu.robotwin`) onun **adresine** (öntanımlı `10.0.0.1`) çözer. **Tüm adlar bu sunucuya** açıkken her ad, internetteki gibi bu sunucuya gider: `broker.hivemq.com`, `pool.ntp.org` gibi adlar değiştirilmeden çalışır.
+- **Gecikme** bir yönde internetin gecikmesidir (öntanımlı 10 ms).
 
 ### Kumanda
 

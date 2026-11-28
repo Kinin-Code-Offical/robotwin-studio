@@ -66,6 +66,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
         public const int MdnsQueryHost = 0x73;    // in: char host[64]   out: u32 ip   ret: 1 found / 0
         public const int MdnsQueryService = 0x74; // in: char type[32], char proto[8]   out: n × (char host[64], u32 ip, u16 port, u16 0)   ret: n
         public const int MdnsRecordSize = 72;
+        public const int DnsResolve = 0x75;       // [netsrv] in: char host[64]   out: u32 ip   ret: 1 found / 0
 
         // SPI master (handled by the board itself, not the radio medium).
         public const int SpiBegin = 0x60;         // in: i32 bus, i32 sck, i32 miso, i32 mosi, i32 ss   ret: 0

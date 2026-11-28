@@ -516,6 +516,7 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
                 // the subnet's broadcast, and [mdns] a multicast group (224–239.x.x.x): every member bound on the port
                 bool broadcast = dstIp == 0xFFFFFFFF || (dstIp >> 24) == 255 || (dstIp & 0xF0) == 0xE0;
                 if (dstIp == MdnsGroup && dstPort == MdnsPort) MdnsSeen(e, net, src, data, t);   // RadioMedium.Mdns.cs
+                if (ServerDatagram(e, net, src, dstIp, dstPort, srcPort, data, t)) return 1;   // [netsrv] DNS, NTP
                 e.Stats.Sent(t, data.Length);
                 Emit(e, RadioTech.WiFi, t, 0.05);
                 int addressed = 0;
@@ -569,7 +570,7 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
                 var net = NetworkOf(e);
                 if (net == null) return -2;
                 var target = Members(net).FirstOrDefault(r => r != e && IpOn(r, net) == ip);
-                if (target == null) return -2;
+                if (target == null) return ServerConnect(e, net, ip, port, t);   // [netsrv] a server behind the gateway
                 if (!target.Listening.Contains(port)) return -3;
                 double at = Transfer(e, target, net, 40, t);
                 if (double.IsNaN(at)) return -2;
@@ -607,6 +608,7 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
             lock (_gate)
             {
                 if (!_streams.TryGetValue(id, out var c) || !c.Open) return -1;
+                if (c.Session != null) return ServerSend(c, e, data, t);   // [netsrv]
                 var other = c.A == e ? c.B : c.A;
                 var net = NetworkOf(e);
                 if (net == null || NetworkOf(other) != net)
@@ -647,6 +649,7 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
             lock (_gate)
             {
                 if (!_streams.TryGetValue(id, out var c)) return -1;
+                ServerTick(c, t);   // [netsrv]
                 var q = c.A == e ? c.ToA : c.ToB;
                 var buffer = c.A == e ? c.BufferA : c.BufferB;
                 Pull(q, buffer, t);
@@ -664,9 +667,11 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
             lock (_gate)
             {
                 if (!_streams.TryGetValue(id, out var c)) return (false, 0, 0, 0);
+                ServerTick(c, t);   // [netsrv]
                 var q = c.A == e ? c.ToA : c.ToB;
                 var buffer = c.A == e ? c.BufferA : c.BufferB;
                 Pull(q, buffer, t);
+                if (c.Server != null) return (c.Open || q.Count > 0, buffer.Count, c.Server.Ip, c.PortB);
                 var other = c.A == e ? c.B : c.A;
                 var net = NetworkOf(other);
                 return (c.Open, buffer.Count, net != null ? IpOn(other, net) : 0, c.A == e ? c.PortB : c.PortA);
@@ -677,7 +682,11 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
         {
             lock (_gate)
             {
-                if (_streams.TryGetValue(id, out var c)) c.Open = false;
+                if (_streams.TryGetValue(id, out var c))
+                {
+                    c.Open = false;
+                    if (c.Session != null) ServerTick(c, c.LastT);   // [netsrv] the server learns the client went
+                }
             }
         }
 

@@ -280,7 +280,7 @@ Arduino'daki tablo gibi: her özelliğin iki modda çalışıp çalışmadığı
 | Bekçi köpekleri, panik | ✓ (görev bekçisi, `enableLoopWDT`; simüle zamanda, IDF'nin iletileriyle) | ✓ (kesme ve görev bekçisi) | kesmeler kapalı sonsuz döngü: kesme bekçisi, panik raporu, `SW_CPU_RESET`, çizim yeniden başlar | hızlı modda kesme bekçisi yok (kesmeler bilgisayarda kapatılamaz) |
 | Derin / hafif uyku | ✓ | ✓ | iki kez 200 ms derin uyku, `RTC_DATA_ATTR` korunur; hafif uykuda 0,5 s, GPIO4 ile hemen uyanış | |
 | Preferences (NVS), LittleFS | ✓ | ✓ | açılış sayacı, dosya yazıp okuma | |
-| Wi-Fi istasyon ve softAP, UDP, TCP | ✓ (dünyanın sanal ağı) | ✓ (yazılımın kendi lwIP'si) | DHCP, iki yönde UDP, TCP istemci ve sunucu; softAP'ye katılan istasyon | İnternet yok: ağ dünyanın içindedir |
+| Wi-Fi istasyon ve softAP, UDP, TCP | ✓ (dünyanın sanal ağı) | ✓ (yazılımın kendi lwIP'si) | DHCP, iki yönde UDP, TCP istemci ve sunucu; softAP'ye katılan istasyon | internet, dünyanın **İnternet Sunucusu**dur (MQTT, HTTP, NTP, DNS) |
 | `WebServer`, `DNSServer` | ✓ (dünyanın TCP ve UDP'si üzerinde) | ✓ (çekirdeğin kütüphaneleri) | `Esp32RadioTests`: softAP'deki sunucuya bir istasyon GET, form POST, 404, Basic kimlik doğrulama (ve 401), parçalı yanıt gönderir; DNS sorusuna adres döner | hızlı modda dosya sunma ve yükleme, Digest kimlik doğrulama yok |
 | ESP-NOW | ✓ | ✓ (kapalı libespnow'un API'si, dünyanın radyo ortamı) | `Esp32RadioTests`; *esp32-espnow* şablonu iki modda 29 seri satırda birebir aynı | |
 | mDNS (`ESPmDNS`) | ✓ (ad ve servis kaydı ortamda) | ✓ (yazılımın kendi yanıtlayıcısı, ortamın çoklu yayını) | `Esp32RadioTests`; *esp32-mdns* şablonu iki modda ve kartlar ayrı modlardayken aynı | |
@@ -302,7 +302,9 @@ Popüler Arduino kütüphanelerinin her biri kendi küçük çizimiyle iki modda
 | --- | --- | --- | --- | --- | --- |
 | Arduino-ESP32 2.x çağrıları | — | ✓ | ✓ | `duty=512 freq=5000 ticks=10` | çekirdek 2.x için yazılmış çizim (bkz. Çekirdek sürümleri) |
 | ArduinoJson | 7.4.3 | ✓ | ✓ | `{"a":1,"b":[2,3],"c":4.5}` |  |
-| PubSubClient | 2.8 | ✓ | ✓ | `wifi=1 connect=0 state=-2` | dünyada MQTT aracısı yok: Wi-Fi'ye bağlanır, aracıya bağlanamaz |
+| PubSubClient | 2.8 | ✓ | ✓ | `wifi=1 connect=1 state=0 got=rw/test=merhaba` | dünyanın internet sunucusundaki MQTT aracısı: ad DNS ile çözülür, ileti aracıdan geri gelir |
+| HTTPClient (çekirdek) | — | — | ✓ | `get=200 unix=1 post=200 read=200 back=sicak=1` | dünyanın internet sunucusu; hızlı modda HTTPClient yok (çizim kendiliğinden donanım uyumlu modda çalışır) |
+| NTP saati (çekirdek: `configTime`) | — | — | ✓ | `ntp=1 year=2026` | pool.ntp.org dünyanın sunucusuna çözülür; hızlı modda `configTime` yok |
 | Adafruit SSD1306 (+ GFX, BusIO) | 2.5.18 | ✓ | ✓ | `begin=1 w=128` | ekran takılı değil: çizim çalışır, I²C yanıtsız |
 | DHT sensor library | 1.4.7 | ✓ | ✓ | NaN | duyarga takılı değil |
 | DallasTemperature (+ OneWire) | 4.0.6 | ✓ | ✓ | 0 aygıt | duyarga takılı değil |
@@ -319,7 +321,7 @@ Popüler Arduino kütüphanelerinin her biri kendi küçük çizimiyle iki modda
 | NewPing | 1.9.7 | ✓ | ✓ | `cm=0` | duyarga takılı değil: yankı yok |
 | IRremote | 4.7.1 | ✓ | ✓ | `sent=1` | NEC gönderimi |
 | PID | 1.2.0 | ✓ | ✓ | `out=10.03` | bir adım |
-| NTPClient | 3.2.1 | ✓ | ✓ | `wifi=1 update=0` | dünyada saat sunucusu yok: Wi-Fi'ye bağlanır, güncellenmez |
+| NTPClient | 3.2.1 | ✓ | ✓ | `wifi=1 update=1` | dünyanın internet sunucusundaki NTP (10.0.0.1) |
 | Keypad | 3.1.1 | ✓ | ✓ | `key=0` | tuş takımı takılı değil |
 | RTClib | 2.1.4 | ✓ | ✓ | `begin=0 unix=1709209800 dow=4` | saat modülü takılı değil; tarih hesabı çalışır |
 | HX711 | 0.7.5 | ✓ | ✓ | `ready=1 raw=0` | çevirici takılı değil, veri ucu aşağı çekili |

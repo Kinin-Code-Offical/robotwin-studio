@@ -160,6 +160,26 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
         }
 
         /// <summary>Peripheral reads the chip models; false leaves the register file's value (and notes the register).</summary>
+        /// <summary>
+        /// [netsrv] The hardware random number generator (WDEV_RND_REG, 0x3FF75144; 0x60035144 over the AHB): each read a
+        /// fresh 32-bit word, as esp_random() expects (lwIP draws its DNS ports and TCP sequence numbers from it, mbedTLS its
+        /// entropy). xorshift64*, seeded per chip, so a run repeats exactly; it read 0 before, and lwIP's DNS spun for ever
+        /// looking for a random port above 1023.
+        /// </summary>
+        private const uint RngData = 0x3FF75144;
+        private ulong _rng = 0x9E3779B97F4A7C15UL;
+
+        /// <summary>[netsrv] Seeds the random number generator (the board's MAC, so two boards differ).</summary>
+        public void SeedRandom(ulong seed) => _rng = seed == 0 ? 0x9E3779B97F4A7C15UL : seed;
+
+        private uint NextRandom()
+        {
+            _rng ^= _rng >> 12;
+            _rng ^= _rng << 25;
+            _rng ^= _rng >> 27;
+            return (uint)((_rng * 0x2545F4914F6CDD1DUL) >> 32);
+        }
+
         private bool ReadPeripheral(uint register, out uint value)
         {
             if (ReadFlashRegister(register, out value)) return true;
@@ -170,6 +190,12 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
             if (ReadPcntRegister(register, out value)) return true;
             if (ReadMcpwmRegister(register, out value)) return true;
             if (ReadRsaRegister(register, out value)) return true;   // [crypto]
+            if (register == RngData)
+            {
+                value = NextRandom();   // [netsrv] WDEV_RND_REG: a new random word each read (esp_random)
+                return true;
+            }
+
             if (ReadTimerRegister(register, out value)) return true;
             if (ReadAdcRegister(register, out value)) return true;
             if (ReadTouchRegister(register, out value)) return true;
