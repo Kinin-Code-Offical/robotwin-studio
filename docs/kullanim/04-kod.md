@@ -303,8 +303,8 @@ Popüler Arduino kütüphanelerinin her biri kendi küçük çizimiyle iki modda
 | Arduino-ESP32 2.x çağrıları | — | ✓ | ✓ | `duty=512 freq=5000 ticks=10` | çekirdek 2.x için yazılmış çizim (bkz. Çekirdek sürümleri) |
 | ArduinoJson | 7.4.3 | ✓ | ✓ | `{"a":1,"b":[2,3],"c":4.5}` |  |
 | PubSubClient | 2.8 | ✓ | ✓ | `wifi=1 connect=1 state=0 got=rw/test=merhaba` | dünyanın internet sunucusundaki MQTT aracısı: ad DNS ile çözülür, ileti aracıdan geri gelir |
-| HTTPClient (çekirdek) | — | — | ✓ | `get=200 unix=1 post=200 read=200 back=sicak=1` | dünyanın internet sunucusu; hızlı modda HTTPClient yok (çizim kendiliğinden donanım uyumlu modda çalışır) |
-| NTP saati (çekirdek: `configTime`) | — | — | ✓ | `ntp=1 year=2026` | pool.ntp.org dünyanın sunucusuna çözülür; hızlı modda `configTime` yok |
+| HTTPClient (çekirdek) | — | ✓ | ✓ | `get=200 unix=1 post=200 read=200 back=sicak=1` | dünyanın internet sunucusu; hızlı modda http:// (https:// donanım uyumlu modda) |
+| NTP saati (çekirdek: `configTime`) | — | ✓ | ✓ | `ntp=1 year=2026` | pool.ntp.org dünyanın sunucusuna çözülür; iki modda da gerçek SNTP |
 | Adafruit SSD1306 (+ GFX, BusIO) | 2.5.18 | ✓ | ✓ | `begin=1 w=128` | ekran takılı değil: çizim çalışır, I²C yanıtsız |
 | DHT sensor library | 1.4.7 | ✓ | ✓ | NaN | duyarga takılı değil |
 | DallasTemperature (+ OneWire) | 4.0.6 | ✓ | ✓ | 0 aygıt | duyarga takılı değil |

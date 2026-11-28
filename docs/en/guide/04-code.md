@@ -303,8 +303,8 @@ Each popular Arduino library was built with a small sketch of its own in both mo
 | Arduino-ESP32 2.x calls | — | ✓ | ✓ | `duty=512 freq=5000 ticks=10` | a sketch written for the 2.x core (see Core versions) |
 | ArduinoJson | 7.4.3 | ✓ | ✓ | `{"a":1,"b":[2,3],"c":4.5}` |  |
 | PubSubClient | 2.8 | ✓ | ✓ | `wifi=1 connect=1 state=0 got=rw/test=merhaba` | the MQTT broker of the world's internet server: the name resolved by DNS, the message back from the broker |
-| HTTPClient (core) | — | — | ✓ | `get=200 unix=1 post=200 read=200 back=sicak=1` | the world's internet server; no HTTPClient in the fast mode (the sketch runs in the hardware-compatible mode on its own) |
-| NTP clock (core: `configTime`) | — | — | ✓ | `ntp=1 year=2026` | pool.ntp.org resolves to the world's server; no `configTime` in the fast mode |
+| HTTPClient (core) | — | ✓ | ✓ | `get=200 unix=1 post=200 read=200 back=sicak=1` | the world's internet server; http:// in the fast mode (https:// in the hardware-compatible mode) |
+| NTP clock (core: `configTime`) | — | ✓ | ✓ | `ntp=1 year=2026` | pool.ntp.org resolves to the world's server; real SNTP in both modes |
 | Adafruit SSD1306 (+ GFX, BusIO) | 2.5.18 | ✓ | ✓ | `begin=1 w=128` | no display fitted: drawing runs, I²C unanswered |
 | DHT sensor library | 1.4.7 | ✓ | ✓ | NaN | no sensor fitted |
 | DallasTemperature (+ OneWire) | 4.0.6 | ✓ | ✓ | 0 devices | no sensor fitted |

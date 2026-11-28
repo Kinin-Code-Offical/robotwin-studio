@@ -208,6 +208,12 @@ void analogSetPinAttenuation(uint8_t pin, int attenuation);
 #endif /* __cplusplus */
 
 /* Arduino loop watchdog (subscribes loopTask to the task watchdog; loop() feeds it every iteration). */
+/* [netsrv] SNTP over the world's network (rw_time_sync.cpp) */
+struct tm;
+void configTime(long gmtOffset_sec, int daylightOffset_sec, const char* server1, const char* server2 = nullptr, const char* server3 = nullptr);
+void configTzTime(const char* tz, const char* server1, const char* server2 = nullptr, const char* server3 = nullptr);
+bool getLocalTime(struct tm* info, uint32_t ms = 5000);
+
 void enableLoopWDT();
 void disableLoopWDT();
 void feedLoopWDT();
