@@ -53,18 +53,34 @@ namespace RobotWin.Studio
         private bool _guideUploaded;
         private DateTime _guideStepShown;
 
-        /// <summary>First start: offer the guide once (never during snapshots or automation).</summary>
+        /// <summary>
+        /// First start: [quicksetup] the language, the theme, the interface size and the first-robot guide, once (never during
+        /// snapshots or automation). A new language opens the app again, and the guide starts there.
+        /// </summary>
         private void OfferGuideOnFirstStart()
         {
-            if (Unattended.Active || AppSettings.Current.FirstRunGuideOffered) return;
+            if (Unattended.Active) return;
+            if (AppSettings.Current.StartGuideOnNextStart)
+            {
+                AppSettings.Current.StartGuideOnNextStart = false;
+                AppSettings.Current.Save();
+                StartGuide();
+                return;
+            }
+
+            if (AppSettings.Current.FirstRunGuideOffered) return;
             AppSettings.Current.FirstRunGuideOffered = true;
             AppSettings.Current.Save();
-            int pick = Dialog.Show(this, "RobotWin Studio'ya hoş geldiniz",
-                "5–10 dakikalık etkileşimli bir rehberle ilk robotunuzu çalıştıralım mı?\n\n" +
-                "Hazır bir servo kolu açacak, Arduino kodunu değiştirip motorların hareketini görecek, akımı ölçecek ve sonucu kaydedeceksiniz. " +
-                "Rehber sağ altta durur; her adımda neye basacağınızı gösterir.",
-                "Rehberi başlat", "Daha sonra");
-            if (pick == 0) StartGuide();
+            var answer = QuickSetup.Show(this);
+            if (answer.Restart)
+            {
+                AppSettings.Current.StartGuideOnNextStart = answer.StartGuide;
+                AppSettings.Current.Save();
+                Restart();
+                return;
+            }
+
+            if (answer.StartGuide) StartGuide();
             else W.Status = "Rehbere istediğiniz zaman Başlangıç sayfasından ya da Yardım menüsünden ulaşabilirsiniz.";
         }
 

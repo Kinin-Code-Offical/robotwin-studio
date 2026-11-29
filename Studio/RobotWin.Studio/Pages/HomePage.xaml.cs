@@ -31,6 +31,7 @@ namespace RobotWin.Studio.Pages
             }
 
             foreach (var ex in ExampleProjects.All) ExampleList.Children.Add(ExampleCard(ex));   // [examples] Pages/HomePage.Examples.cs
+            ExampleList.SizeChanged += (_, _) => FitCards(ExampleList, 240);   // [home] the cards share the column's width
 
             foreach (var (keys, what) in new[]
             {
@@ -301,6 +302,19 @@ namespace RobotWin.Studio.Pages
             {
                 BackupTitle.Visibility = Visibility.Collapsed;
             }
+        }
+
+        /// <summary>
+        /// [home] The cards of a list share its width: as many columns as fit at <paramref name="min"/> px or more, each card
+        /// as wide as its share (with its 12 px gap), so a row ends at the column's edge instead of leaving a band empty.
+        /// </summary>
+        private static void FitCards(WrapPanel list, double min)
+        {
+            double w = list.ActualWidth;
+            if (w <= 0) return;
+            int cols = Math.Max(1, (int)(w / (min + 12)));
+            double card = Math.Floor(w / cols - 12 - 0.5);
+            foreach (var c in list.Children.OfType<FrameworkElement>()) c.Width = card;
         }
     }
 }

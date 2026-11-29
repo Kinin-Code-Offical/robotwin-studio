@@ -10025,7 +10025,19 @@
   "Serigrafi çakışması": "Silkscreen overlap",
   "İki parçanın serigrafisi (çizgisi ya da referansı) üst üste basılıyor": "Two parts' silkscreen (outline or reference) prints over each other",
   "Serigrafi kenarda": "Silkscreen at the edge",
-  "Serigrafiyi kart kenarı kesiyor": "The board edge cuts the silkscreen"
+  "Serigrafiyi kart kenarı kesiyor": "The board edge cuts the silkscreen",
+  "Favoriler": "Favorites",
+  "Son kullanılanlar": "Recently used",
+  "↑↓ seç · Enter çalıştır · Ctrl+D favori · Esc kapat": "↑↓ select · Enter run · Ctrl+D favorite · Esc close",
+  "Favorilerden çıkar (Ctrl+D)": "Remove from favorites (Ctrl+D)",
+  "Favorilere ekle (Ctrl+D)": "Add to favorites (Ctrl+D)",
+  "Birkaç seçim; hepsi sonra Ayarlar'dan değişir.": "A few choices; you can change each of them later in Settings.",
+  "Yeni dil, uygulama yeniden açılınca her yerde geçerli olur.": "A new language applies everywhere once the app opens again.",
+  "Arayüz boyutu": "Interface size",
+  "Atla": "Skip",
+  "Koyu tema": "Dark",
+  "Açık tema": "Light",
+  "İlk robot rehberini başlat (5–10 dakika)": "Start the first robot guide (5–10 minutes)"
  },
  "patterns": {
   "{…} ile {…} serigrafisi üst üste": "{0} and {1}: silkscreens overlap",

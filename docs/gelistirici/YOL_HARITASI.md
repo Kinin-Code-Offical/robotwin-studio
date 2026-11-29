@@ -429,7 +429,7 @@ Kalan:
     - besleme izleyicisinde histerezis yoktu: sınırda gezinen servo besleme 30 s'de 99 olay yazıyordu (düzeltildi, %1);
     - iki şablon parçasını sınırının üstünde besliyordu: HC-SR04 ve su bardağının SG90'ı taze alkalin pillerden 6,4 V alıyordu (NiMH'ye geçti);
     - `prop-stand`'in 8520 motoru 16 s'de yanıyordu: dünya motorun kendi ısıl direncini yok sayıyordu (düzeltildi, F2).
-  - [ ] Uçtan uca: uygulamanın kendisi (`--soak` var), dakikalar süren uzun koşu.
+  - [x] Uçtan uca: uygulamanın kendisi (`--soak`, 29 Kasım): 40 şablon iki tur, her biri 20 s canlı. Kapanan 80 dünyanın hepsi bellekten bırakıldı; yönetilen bellek turların sonunda 48,0 → 48,0 MB, turdan tura −0,1 MB.
 - [~] Diğer programlarla karşılaştırma (yalnız resmi taşınabilir sürümler; iş bitince silinir):
   - [x] fizik: MuJoCo 4.0.1, sekiz katı cisim senaryosu (`tools/compare/mujoco_cases.py`, `EngineComparisonTests`);
   - [x] fizik: PyBullet, aynı sekiz senaryo (Python 3.12 için Windows paketi yok, resmi kaynak paketinden derlendi; `tools/compare/pybullet_cases.py`). Bullet'ın topu 0,25 ms adımda hiç sekmiyor, 1 ms'de +%6,1;
@@ -437,5 +437,5 @@ Kalan:
   - [x] PCB: KiCad 10.0.8'in DRC'si, altı kart (temiz ve her biri tek kusurlu), RobotWin kartı KiCad projesi olarak aktarıyor, `kicad-cli pcb drc` denetliyor (`tools/compare/kicad_drc.py`). Bütün hatalar aynı. Bulunanlar (düzeltildi): bir ağın pedlerine değmeyen bakırı, serigrafi çakışmasını, kenarın kestiği serigrafiyi, peddeki referans yazısını DRC görmüyordu; dışa aktarılan kartta referanslar parçayla dönüyor, RobotWin'in Gerber'indekinden başka yerde basılıyordu;
   - [x] robotik: CoppeliaSim ve Gazebo fiziği Bullet, ODE, DART ve MuJoCo ile çözer; ayrı kurulum yerine eklemli zincir o motorlarla karşılaştırıldı. İki çubuklu sarkacın iki kipi (`tools/compare/double_pendulum.py`): RobotWin, MuJoCo ve PyBullet analitik periyoda %0,12 içinde.
 - [~] Akademik doğrulama tabloları: aynı senaryo, aynı sonuç, farklar ve nedenleri. Katı cisim ve devre tabloları doğrulama sayfasının 9. bölümünde.
-- [ ] Başka uygulamaların arayüz ve kullanım incelemesi: karmaşıklığı önleme fikirleri.
+- [~] Başka uygulamaların arayüz ve kullanım incelemesi: karmaşıklığı önleme fikirleri. VS Code, Blender 5.3 ve KiCad 10 incelendi (29 Kasım, `ARAC_ENVANTERI.md`, "Karmaşıklığı önleme"); senin ayarlarına dokunmadan açıldılar. Yapılanlar: ilk açılışta hızlı kurulum (dil, tema, arayüz boyutu, rehber), komut paletinde favoriler ve son kullanılanlar, ana sayfanın pencere genişliğini kullanması. Kalan: Ayarlar'da "Sık kullanılanlar" ve "Değiştirilenler".
 - [~] Belgeler, ekran görüntüleri, tanıtım GIF ve videoları. Hareketli görüntü aracı hazır (29 Kasım): `--snapshot out.gif` sayfayı kare kare yakalar, dünya kareler arasında ilerler, kendi GIF yazıcımız (median-cut palet, LZW; spesifikasyona göre yazılmış bir çözücüyle piksel piksel sınanıyor) döngülü GIF yazar; `shots.json`'daki `"gif": true` görüntüleri `doc_images.py` üretir. Kalan: görüntülerin ve GIF'lerin son arayüzle yeniden üretilmesi, kılavuz metinlerinin son gözden geçirilmesi.

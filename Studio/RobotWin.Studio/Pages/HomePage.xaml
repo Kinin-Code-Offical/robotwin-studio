@@ -3,7 +3,9 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              Background="{DynamicResource B.Base}">
     <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <Grid Margin="72,56,72,48" MaxWidth="1100" HorizontalAlignment="Left">
+        <!-- [home] the window's width used: the examples flow into as many columns as fit, news and shortcuts at the right;
+             past 1680 px the page sits in the middle (it used to stop at 1100 px on the left, an empty band on the right) -->
+        <Grid Margin="72,56,72,48" MaxWidth="1680" HorizontalAlignment="Center">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" MinWidth="520"/>
                 <ColumnDefinition Width="64"/>

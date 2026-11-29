@@ -995,6 +995,14 @@ namespace RobotWin.Studio
             if (page == "code") _code.SnapshotBuildAndRun(fault);
             if (fault == "montaj-e2e" && App.SnapshotPath != null) RunMontajCheck(Path.ChangeExtension(App.SnapshotPath, ".txt"));   // [assembly]
             if (fault == "guide") StartGuide();   // [guide] the card at its first step
+            if (fault == "quicksetup") QuickSetup.Show(this);   // [quicksetup] the first start's window (nothing is saved)
+            if (fault == "palette")   // [favorites] the palette with two starred commands and one run lately (this run only: nothing is saved)
+            {
+                var some = PaletteCommands().Where(c => !c.OnlyWhenAsked).ToList();
+                foreach (var c in some.Skip(5).Take(2)) AppSettings.Current.FavoriteCommands.Add(PaletteMatch.Key(c));
+                if (some.Count > 9) AppSettings.Current.RecentCommands.Add(PaletteMatch.Key(some[9]));
+                OpenPalette();
+            }
             if (fault != null && fault.StartsWith("learning:", StringComparison.Ordinal) && int.TryParse(fault.Substring(9), out int learnLevel)) StartLearningGuide(learnLevel);   // [learning]
             if (fault is "debug-e2e" or "debug-registers" or "debug-timeline" or "debug-timeline-scope" or "debug-unified" && App.SnapshotPath != null) RunDebugCheck(Path.ChangeExtension(App.SnapshotPath, ".txt"), fault.Substring("debug-".Length));   // [debug]
             if (fault == "tabs" && App.SnapshotPath != null) RunTabsCheck(Path.ChangeExtension(App.SnapshotPath, ".txt"));   // [tabs]

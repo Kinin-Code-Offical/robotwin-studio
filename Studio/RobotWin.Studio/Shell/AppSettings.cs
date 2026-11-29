@@ -96,6 +96,9 @@ namespace RobotWin.Studio.Shell
         /// <summary>[guide] The first-robot guide was offered on a first start (it is offered once).</summary>
         public bool FirstRunGuideOffered { get; set; }
 
+        /// <summary>[quicksetup] The guide was asked for at the first start, and the app opened again in its new language: start it now.</summary>
+        public bool StartGuideOnNextStart { get; set; }
+
         /// <summary>Simulation sounds (motors, servos, buzzers, relays, failures).</summary>
         public bool Sound { get; set; } = true;
 
@@ -292,6 +295,12 @@ namespace RobotWin.Studio.Shell
 
         /// <summary>[tabs] Files whose tabs are pinned (they open pinned).</summary>
         public List<string> PinnedFiles { get; set; } = new List<string>();
+
+        /// <summary>[favorites] Commands the user starred in the palette (group and title), first in it when nothing is typed.</summary>
+        public List<string> FavoriteCommands { get; set; } = new List<string>();
+
+        /// <summary>[favorites] The commands run lately from the palette, newest first.</summary>
+        public List<string> RecentCommands { get; set; } = new List<string>();
         public double WindowTop { get; set; } = double.NaN;
 
         private static AppSettings Load()

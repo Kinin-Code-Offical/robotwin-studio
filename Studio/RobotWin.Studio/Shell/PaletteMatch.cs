@@ -37,6 +37,60 @@ namespace RobotWin.Studio.Shell
     /// <summary>[palette] How a query finds a command: word by word, or the letters in order (no WPF: tested on its own).</summary>
     public static class PaletteMatch
     {
+        /// <summary>[favorites] Group headers of the palette's own lists.</summary>
+        public const string FavoritesGroup = "Favoriler", RecentGroup = "Son kullanılanlar";
+
+        /// <summary>[favorites] How many recently run commands are kept.</summary>
+        public const int RecentCount = 6;
+
+        /// <summary>[favorites] A command's lasting name, for the favorites and the recent list: its group and title.</summary>
+        public static string Key(PaletteCommand c) => c.Group + "\u001f" + c.Title;
+
+        /// <summary>[favorites] A command run: to the front of the recent list, which keeps <see cref="RecentCount"/>.</summary>
+        public static void Remember(System.Collections.Generic.List<string> recent, string key)
+        {
+            recent.Remove(key);
+            recent.Insert(0, key);
+            if (recent.Count > RecentCount) recent.RemoveRange(RecentCount, recent.Count - RecentCount);
+        }
+
+        /// <summary>[favorites] Adds a command to the favorites, or takes it off; true when it is one now.</summary>
+        public static bool Toggle(System.Collections.Generic.List<string> favorites, string key)
+        {
+            if (favorites.Remove(key)) return false;
+            favorites.Add(key);
+            return true;
+        }
+
+        /// <summary>
+        /// [favorites] The palette with nothing typed: the user's favorites first (in the order they were added), then the
+        /// commands run lately, then the page in front's commands and the rest, each once, at most <paramref name="max"/>
+        /// beyond the first two lists. Each with the header it shows under.
+        /// </summary>
+        public static System.Collections.Generic.List<(PaletteCommand Command, string Header)> Arrange(
+            System.Collections.Generic.IReadOnlyList<PaletteCommand> all, System.Collections.Generic.IReadOnlyList<string> favorites,
+            System.Collections.Generic.IReadOnlyList<string> recent, string? context, int max = 60)
+        {
+            var byKey = new System.Collections.Generic.Dictionary<string, PaletteCommand>();
+            foreach (var c in all) byKey.TryAdd(Key(c), c);
+            var result = new System.Collections.Generic.List<(PaletteCommand, string)>();
+            var used = new System.Collections.Generic.HashSet<string>();
+            foreach (var k in favorites)
+                if (byKey.TryGetValue(k, out var c) && used.Add(k)) result.Add((c, FavoritesGroup));
+            foreach (var k in recent)
+                if (byKey.TryGetValue(k, out var c) && used.Add(k)) result.Add((c, RecentGroup));
+            int rest = 0;
+            foreach (var c in System.Linq.Enumerable.OrderByDescending(System.Linq.Enumerable.Where(all, x => !x.OnlyWhenAsked), x => context != null && x.Context == context))
+            {
+                if (rest >= max) break;
+                if (!used.Add(Key(c))) continue;
+                result.Add((c, c.Group));
+                rest++;
+            }
+
+            return result;
+        }
+
         private static readonly char[] Separators = { ' ', '\'', '’', '(', ')', ',', '.', ':', '/', '-', '…' };
 
         /// <summary>

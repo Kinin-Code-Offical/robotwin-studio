@@ -299,6 +299,27 @@ Unity 6000.6 yerinde incelendi (26 Kasım 2026): sahne araçları, kaplamalar, s
 | Trend: çizgi grafikler, makine durumu şeritleri, kayıt | trend göstergesi (dört seriye kadar, kayan pencere) | kısmi | 2 |
 | Düzen ayarları: başlangıç görünümü, yakınlaştırma, gezinme menüsü, başlıkta alarm bildirimi | panel boyutu ön ayarları; başlıkta etkin alarm sayısı | kısmi | 3 |
 
+## Karmaşıklığı önleme (VS Code, Blender 5.3, KiCad 10)
+
+29 Kasım 2026'da incelendi. Uygulamalar senin ayarlarına dokunmadan açıldı: VS Code taşınabilir kopya (kendi `data` klasörü), Blender `--factory-startup` ve geçici `BLENDER_USER_CONFIG`, KiCad geçici `KICAD_CONFIG_HOME`; iş bitince kapatılıp kopyalar silindi. Soru: yeni kullanıcıya her şeyi birden göstermeden nasıl yol gösteriyorlar?
+
+| Kalıp | Nerede | Bizde | Durum | Öncelik |
+| --- | --- | --- | --- | --- |
+| İlk açılışta hızlı kurulum: yalnız her şeyi değiştiren birkaç seçim (dil, tema, tuş haritası, fare seçimi; KiCad'de önceki sürümün ayarlarını alma, kütüphaneler, güncelleme ve gizlilik), sonra her zaman Tercihler'den | Blender açılış ekranı, KiCad ilk açılış sihirbazı | ilk açılışta yalnız rehber teklifi; dil ve tema Ayarlar'ın içinde | kısmi | 1 |
+| Adım adım rehber listesi: her adımda başlık, bir satır açıklama, tek ana eylem düğmesi ve kısayol ipucu; eylem yapılınca adım kendiliğinden işaretlenir, "Bitti say" ve "Sonraki bölüm" | VS Code Walkthroughs | ilk robot rehberi ve öğrenme yolu (adım kartı, sırayla) | var | 2 |
+| Ayarlarda arama, kategori ağacı ve en başta "sık kullanılanlar" | VS Code Ayarlar (Commonly Used) | arama ve kategoriler var; sık kullanılanlar yok | kısmi | 1 |
+| Değiştirilmiş ayarların işareti ve yalnız onları gösteren süzgeç | VS Code (@modified, "Modified elsewhere") | yok | yok | 1 |
+| Komut aramasında komutun menü yolu ve kısayolu: arama, komutun nerede durduğunu da öğretir | Blender F3 ("Add (Shift A) ▸ Curve ▸ Bézier") | komut paletinde grup, başlık, açıklama ve kısayol | var | — |
+| Son kullanılan komutlar paletin başında | VS Code komut paleti (recently used) | sorgusuz palet önce öndeki sayfanın komutlarını gösterir; son kullanılanlar yok | yok | 1 |
+| Kullanıcının kendi kısa menüsü: herhangi bir düğmeye sağ tıklayıp eklenir, tek tuşla açılır; boşken nasıl doldurulacağını söyler | Blender Quick Favorites (Q) | yok | yok | 1 |
+| Görev başına çalışma alanları (Layout, Modeling, Shading…) | Blender sekmeleri | çalışma alanı profilleri | var | — |
+| Araç başlatıcı listesi: her araç simge, başlık ve bir satır ne yaptığıyla | KiCad proje yöneticisi | başlangıç sayfası ve sol çubuk | var | — |
+| Boş durumlar ne yapılacağını söyler (boş favoriler: "butonlara sağ tıklayıp ekleyin") | Blender, VS Code karşılama görünümleri | boş paneller çoğunlukla açıklamalı | var | — |
+| Araç ipucunda ad, ne yaptığı ve kısayolu | Blender araç çubuğu | düğme ipuçları | var | — |
+| Arayüz yoğunluğu (sık / rahat) | VS Code Layout Density | arayüz boyutu (ölçek) | kısmi | 3 |
+
+Yapılacaklar (öncelik 1): ilk açılışta dil, tema ve arayüz boyutu soran hızlı kurulum; komut paletinde son kullanılanlar ve favoriler (yıldızla eklenir, sorgusuz paletin başında); Ayarlar'da "Sık kullanılanlar" ve "Değiştirilenler".
+
 ## Sıra
 
 Öncelik 1 olanlar şu gruplar hâlinde yapılır:
