@@ -23,9 +23,9 @@ namespace RobotWin.Studio.Pages
         {
             Card("Tema", "Arayüzün ve editörlerin renkleri; seçince hemen uygulanır. Açık temalarda şema ve kod düzenleyici de açılır; 3B görünümler kendi ışığıyla kalır.", c =>
             {
-                c.Children.Add(Group("Koyu"));
+                c.Children.Add(Group("Koyu temalar"));
                 c.Children.Add(Tiles(Themes.All.Where(t => !t.Light && t.Id != "ozel").Select(t => t.Id)));
-                c.Children.Add(Group("Açık"));
+                c.Children.Add(Group("Açık temalar"));   // [lang] "Açık" alone is the pack's "On"
                 c.Children.Add(Tiles(Themes.All.Where(t => t.Light).Select(t => t.Id)));
                 c.Children.Add(Group("Özel"));
                 var custom = new WrapPanel();

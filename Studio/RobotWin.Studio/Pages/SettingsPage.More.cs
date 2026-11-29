@@ -173,8 +173,9 @@ namespace RobotWin.Studio.Pages
             }
 
             g.Children.Add(name);
-            string Shown() => cmd.Keys.Length == 0 ? "(tuş yok)" : cmd.Keys;
-            var keys = new Button { Content = Shown(), FontFamily = (FontFamily)FindResource("F.Mono"), HorizontalContentAlignment = HorizontalAlignment.Left, ToolTip = "Değiştirmek için tıklayın" };
+            string Keys() => S.KeyBindings.TryGetValue(cmd.Id, out var k) ? k : cmd.Defaults;   // [changed] the settings being shown
+            string Shown() => Keys().Length == 0 ? "(tuş yok)" : Keys();
+            var keys = new Button { Content = Shown(), FontFamily = (FontFamily)FindResource("F.Mono"), HorizontalContentAlignment = HorizontalAlignment.Left, ToolTip = "Değiştirmek için tıklayın", Tag = "tuş" };   // [changed]
             bool capturing = false;
             keys.Click += (_, _) =>
             {

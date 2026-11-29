@@ -112,7 +112,7 @@ Rehber sağ altta küçük bir kart olarak durur. Her adımda neye basacağını
 
 ## Ayarlar
 
-**Ayarlar** (Ctrl+,) sayfası kategorilere ayrılır. Soldaki listeden bir kategori seçin ya da üstteki **Ayarlarda ara** kutusuna bir sözcük yazın; arama bütün kategorilere bakar.
+**Ayarlar** (Ctrl+,) sayfası kategorilere ayrılır. Soldaki listeden bir kategori seçin ya da üstteki **Ayarlarda ara** kutusuna bir sözcük yazın; arama bütün kategorilere bakar. Sayfa **Sık kullanılanlar** ile açılır: dil, birimler, tema, arayüz, otomatik yedek ve simülasyon bir arada. **Değiştirilenler** yalnızca varsayılandan farklı ayarı olan kartları gösterir (değiştirdiğiniz kısayollar dahil); bir şeyin neden farklı davrandığını ararken önce oraya bakın.
 
 | Kategori | Neler var |
 | --- | --- |

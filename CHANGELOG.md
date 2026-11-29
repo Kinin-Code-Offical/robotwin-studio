@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - **A quick setup at the first start:** the language, the theme, the interface size and the first-robot guide in one small window, as the first thing the app asks; each can be changed later in Settings. A new language reopens the app and starts the guide there.
+- **"Commonly used" and "Modified" in Settings:** the page opens on the settings changed most often (language, units, theme, interface, automatic backup, simulation), and "Modified" lists every card whose settings differ from a fresh install's (shortcuts included), each still in its own category too; the content column is wider and sits in the middle of the room beside the list, without an empty band on the right
 - **Favorites and recently used commands in the palette:** a star at the end of a row (or Ctrl+D) keeps a command at the top of the palette; with nothing typed it shows the favorites, then the last six commands run, then the page's own.
 - **The start page uses the window's width:** the examples flow into as many columns as fit and share the row, the news and shortcuts sit at the right, and a very wide window keeps the page in the middle. It used to stop at 1100 px, leaving an empty band on the right.
 - **Moving pictures for the guide:** `--snapshot out.gif` captures a page a set number of times, the world stepped on between frames, and writes one looping GIF (cut and scaled as asked). The guide's pictures list (`docs/images/shots.json`) can name such moving shots, and `doc_images.py` makes them with the rest.
@@ -174,6 +175,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Theme names in English:** the light theme and the light group in the theme gallery read "On" (the Turkish word for "light" is also the one for "on"); they are now "White" and "Light themes"
 - **The palette's descriptions stayed in Turkish in English:** each was drawn with two spaces in front, so the language pack never found it.
 - **The DRC missed four things KiCad's finds:** a piece of a net's copper reaching none of its pads now counts as unconnected (it was only a loose track end); two parts' silkscreen running into each other, silkscreen cut by the board edge and a reference printed over a pad are reported.
 - **An exported board's references moved:** the KiCad export turned each reference with its part, so a turned-over part's reference fell under it, where RobotWin's own Gerber prints it upright above the part. KiCad's reference now sits where RobotWin prints it, and both legends are the same.

@@ -22,7 +22,8 @@
         <Border Grid.Column="1" Background="{DynamicResource B.Border}"/>
 
         <ScrollViewer x:Name="Scroll" Grid.Column="2" VerticalScrollBarVisibility="Auto">
-            <StackPanel Margin="36,30,36,40" MaxWidth="780" HorizontalAlignment="Left">
+            <!-- [home] stretched up to its MaxWidth, which WPF centres in the room beside the list: no empty band on the right, the same width with no cards -->
+            <StackPanel Margin="36,30,36,40" MaxWidth="1040">
                 <TextBlock x:Name="CategoryTitle" Style="{StaticResource Text.Title}" Margin="0,0,0,4"/>
                 <TextBlock x:Name="CategoryNote" Style="{StaticResource Text.Caption}" TextWrapping="Wrap" Margin="0,0,0,18"/>
                 <StackPanel x:Name="Sections"/>

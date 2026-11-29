@@ -26,12 +26,29 @@ namespace RobotWin.Studio.Pages
         private readonly List<(string Category, FrameworkElement Card, string Text)> _index = new List<(string, FrameworkElement, string)>();
         private readonly List<(string Name, string Note)> _categories = new List<(string, string)>();
         private string _category = "Genel";
-        private string _shown = "Genel";
+        private string _shown = CommonCategory;
+
+        /// <summary>
+        /// [quicksetup] The first category: the cards most people change (as VS Code's Commonly Used), each still in its own
+        /// category too. The page opens on it.
+        /// </summary>
+        private const string CommonCategory = "Sık kullanılanlar";
+
+        private static readonly string[] CommonCards = { "Dil", "Birimler", "Tema", "Arayüz", "Otomatik yedek", "Simülasyon ve fizik" };
+
+        /// <summary>
+        /// [changed] The cards whose settings differ from a fresh install's (as VS Code's @modified): the page is built once
+        /// more, unseen, from default settings, and each card's controls compared with the real one's.
+        /// </summary>
+        private const string ChangedCategory = "Değiştirilenler";
+
+        private AppSettings? _defaults;   // while the unseen build runs: the settings it reads
+        private List<(string Title, string Values)>? _shadow;   // and what each of its cards shows
 
         private void Category(string name, string note)
         {
             _category = name;
-            _categories.Add((name, note));
+            if (_shadow == null) _categories.Add((name, note));
         }
 
         public SettingsPage()
@@ -46,17 +63,23 @@ namespace RobotWin.Studio.Pages
             BuildFileTypes();
         }
 
-        private static AppSettings S => AppSettings.Current;
+        private AppSettings S => _defaults ?? AppSettings.Current;
 
         private void Build()
         {
             _building = true;
-            (FileTypesCard.Parent as Panel)?.Children.Remove(FileTypesCard);   // XAML cards: moved into their categories
-            (AboutCard.Parent as Panel)?.Children.Remove(AboutCard);
-            Sections.Children.Clear();
-            _cards.Clear();
-            _index.Clear();
-            _categories.Clear();
+            if (_shadow == null)
+            {
+                (FileTypesCard.Parent as Panel)?.Children.Remove(FileTypesCard);   // XAML cards: moved into their categories
+                (AboutCard.Parent as Panel)?.Children.Remove(AboutCard);
+                Sections.Children.Clear();
+                _cards.Clear();
+                _index.Clear();
+                _categories.Clear();
+            }
+
+            Category(CommonCategory, "En sık değiştirilen ayarlar; her biri kendi kategorisinde de durur.");
+            Category(ChangedCategory, "Varsayılandan farklı olan ayarlar; her biri kendi kategorisinde de durur.");
 
             Category("Genel", "Dil, açılış, proje klasörü, son dosyalar ve birimler.");
             Card("Dil", "Arayüzün dili. Yeni dil, uygulama yeniden açılınca her yerde geçerli olur.", c =>
@@ -259,6 +282,7 @@ namespace RobotWin.Studio.Pages
 
             Category("Gelişmiş", "Dosya türleri, tanılama, ayarların taşınması ve sıfırlanması.");
             AdvancedCards();
+            if (_shadow != null) return;   // the unseen build: the cards with settings are all made
             Sections.Children.Add(FileTypesCard);
             FileTypesCard.Margin = new Thickness(0, 0, 0, 14);
             _index.Add(("Gelişmiş", FileTypesCard, "dosya türleri rwproj rwworld ilişkilendirme windows file types association\n" + SearchText(FileTypesCard)));
@@ -279,18 +303,105 @@ namespace RobotWin.Studio.Pages
             }
 
             _building = false;
-            ShowCategory(_categories.Any(x => x.Name == _shown) ? _shown : "Genel");
+            ShowCategory(_categories.Any(x => x.Name == _shown) ? _shown : CommonCategory);
         }
 
         /// <summary>Shows one category's cards (and marks it in the list).</summary>
         internal void ShowCategory(string name)
         {
             _shown = name;
-            foreach (var (category, card, _) in _index) card.Visibility = category == name ? Visibility.Visible : Visibility.Collapsed;
+            var common = name == CommonCategory ? _cards.Where(c => CommonCards.Contains(c.Title)).Select(c => c.Card).ToHashSet()
+                : name == ChangedCategory ? ChangedCards()
+                : null;
+            foreach (var (category, card, _) in _index)
+                card.Visibility = (common != null ? common.Contains(card) : category == name) ? Visibility.Visible : Visibility.Collapsed;
             foreach (ToggleButton b in SectionNav.Children.OfType<ToggleButton>()) b.IsChecked = (string)b.Tag == name;
             CategoryTitle.Text = name;
-            CategoryNote.Text = _categories.FirstOrDefault(c => c.Name == name).Note ?? string.Empty;
+            CategoryNote.Text = name == ChangedCategory && common!.Count == 0
+                ? "Bütün ayarlar varsayılan değerinde."
+                : _categories.FirstOrDefault(c => c.Name == name).Note ?? string.Empty;
             Scroll.ScrollToTop();
+        }
+
+        /// <summary>
+        /// [changed] The cards that show something else than they would with default settings: the page built once more from
+        /// a fresh <see cref="AppSettings"/> (nothing shown, nothing saved, no handler run) and each card's switches, lists,
+        /// boxes, sliders and picked tiles compared with the real card's.
+        /// </summary>
+        private HashSet<FrameworkElement> ChangedCards()
+        {
+            var shadow = new List<(string Title, string Values)>();
+            bool building = _building;
+            string category = _category;
+            _shadow = shadow;
+            _defaults = new AppSettings();
+            try
+            {
+                Build();
+            }
+            finally
+            {
+                _shadow = null;
+                _defaults = null;
+                _building = building;
+                _category = category;
+            }
+
+            var byTitle = new Dictionary<string, Queue<string>>();
+            foreach (var (title, values) in shadow)
+            {
+                if (!byTitle.TryGetValue(title, out var q)) byTitle[title] = q = new Queue<string>();
+                q.Enqueue(values);
+            }
+
+            var changed = new HashSet<FrameworkElement>();
+            foreach (var (title, card) in _cards)
+            {
+                // a card only the user's settings bring (none by default) counts as changed
+                if (!byTitle.TryGetValue(title, out var q) || q.Count == 0 || q.Dequeue() != Values(card)) changed.Add(card);
+            }
+
+            return changed;
+        }
+
+        /// <summary>[changed] What a card's controls show: each switch, list choice, box text, slider and picked tile, in order.</summary>
+        private static string Values(DependencyObject root)
+        {
+            var sb = new System.Text.StringBuilder();
+            void Walk(object o)
+            {
+                switch (o)
+                {
+                    case ToggleButton t:
+                        sb.Append(t.IsChecked == true ? '1' : '0');
+                        break;
+                    case ComboBox cb:
+                        sb.Append('#').Append(cb.SelectedIndex);
+                        break;
+                    case TextBox tb:
+                        sb.Append('[').Append(tb.Text).Append(']');
+                        break;
+                    case RangeBase r:
+                        sb.Append('~').Append(r.Value.ToString("R", CultureInfo.InvariantCulture));
+                        break;
+                    case Button { Tag: "tuş", Content: string s }:
+                        // a shortcut's keys; the shown card's texts are already translated, the unseen one's not yet
+                        sb.Append('{').Append(Lang.T(s)).Append('}');
+                        break;
+                    case Border tile when tile.Tag is string tag && (tag.StartsWith("tema ", StringComparison.Ordinal) || tag.StartsWith("vurgu ", StringComparison.Ordinal)):
+                        sb.Append(tile.BorderBrush is SolidColorBrush { Color.A: 0 } || tile.BorderBrush == null ? '.' : '*');   // the picked theme and accent
+                        break;
+                }
+
+                if (o is ComboBox) return;
+                if (o is DependencyObject d)
+                {
+                    foreach (var child in LogicalTreeHelper.GetChildren(d)) Walk(child);
+                }
+            }
+
+            Walk(root);
+            return sb.ToString();
         }
 
         /// <summary>Search: every card whose title, notes or settings mention the words, from all categories.</summary>
@@ -332,6 +443,12 @@ namespace RobotWin.Studio.Pages
             sp.Children.Add(new TextBlock { Text = title, Style = (Style)FindResource("Text.Subtitle") });
             sp.Children.Add(new TextBlock { Text = subtitle, Style = (Style)FindResource("Text.Caption"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 14) });
             fill(sp);
+            if (_shadow != null)
+            {
+                _shadow.Add((title, Values(sp)));   // [changed] the unseen build: only what it shows
+                return;
+            }
+
             var card = new Border { Style = (Style)FindResource("Card"), Margin = new Thickness(0, 0, 0, 14), Child = sp };
             Sections.Children.Add(card);
             _cards.Add((title, card));

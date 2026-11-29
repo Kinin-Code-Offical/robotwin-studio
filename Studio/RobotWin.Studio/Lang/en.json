@@ -10037,7 +10037,14 @@
   "Atla": "Skip",
   "Koyu tema": "Dark",
   "Açık tema": "Light",
-  "İlk robot rehberini başlat (5–10 dakika)": "Start the first robot guide (5–10 minutes)"
+  "İlk robot rehberini başlat (5–10 dakika)": "Start the first robot guide (5–10 minutes)",
+  "Sık kullanılanlar": "Commonly used",
+  "En sık değiştirilen ayarlar; her biri kendi kategorisinde de durur.": "The settings changed most often; each is in its own category too.",
+  "Koyu temalar": "Dark themes",
+  "Açık temalar": "Light themes",
+  "Değiştirilenler": "Modified",
+  "Varsayılandan farklı olan ayarlar; her biri kendi kategorisinde de durur.": "The settings that differ from their defaults; each is in its own category too.",
+  "Bütün ayarlar varsayılan değerinde.": "Every setting is at its default."
  },
  "patterns": {
   "{…} ile {…} serigrafisi üst üste": "{0} and {1}: silkscreens overlap",

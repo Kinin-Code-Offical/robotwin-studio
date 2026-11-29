@@ -51,7 +51,7 @@ namespace RobotWin.Studio.Shell
             ("gul-gece", "Gül kurusu gece", false),
             ("kahve", "Kahve", false),
             ("karsitlik", "Yüksek karşıtlık", false),
-            ("acik", "Açık", true),
+            ("acik", "Beyaz", true),   // [lang] "Açık" alone reads as "On" in English
             ("kagit", "Kâğıt", true),
             ("pembe", "Pembe", true),
             ("seftali", "Şeftali", true),

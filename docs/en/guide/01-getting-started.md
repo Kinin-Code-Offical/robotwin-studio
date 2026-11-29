@@ -112,7 +112,7 @@ The **Library** (Ctrl+7) page shows every part with its schematic symbol, PCB fo
 
 ## Settings
 
-The **Settings** (Ctrl+,) page is split into categories. Pick one in the list on the left, or type a word into the **Search settings** box at the top; the search looks through every category.
+The **Settings** (Ctrl+,) page is split into categories. Pick one in the list on the left, or type a word into the **Search settings** box at the top; the search looks through every category. The page opens on **Commonly used**: the language, units, theme, interface, automatic backup and simulation together. **Modified** shows only the cards with a setting that differs from its default (changed shortcuts included); when something behaves differently than expected, look there first.
 
 | Category | What it holds |
 | --- | --- |
