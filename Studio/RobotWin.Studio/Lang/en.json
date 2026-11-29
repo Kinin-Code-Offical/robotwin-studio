@@ -10059,6 +10059,18 @@
   "Kızgın taş (600 °C çelik)": "Hot stone (600 °C steel)",
   "Kapak ayağı": "Lid post",
   "Kapak (çelik)": "Lid (steel)",
+  "Esnek gövdeler: cetvel, plaka, kemer, bimetal": "Flexible bodies: ruler, plate, arch, bimetal",
+  "Bir ucundan tutulan 300 mm çelik cetvel ucundaki 20 g ile eğilir; bir kenarından tutulan alüminyum plaka köşesindeki 50 g ile hem eğilir hem burulur; çeyrek daire çelik kemer kendi ağırlığını taşır; invar ve pirinç bimetal şerit 120 °C'de yerleştirildi, kıvrıktır ve soğudukça düzelir. Denetçide her birinin sehimi, momenti, gerilmesi ve akmaya göre güvenliği canlı okunur.": "A 300 mm steel ruler held at one end bends under the 20 g at its tip; an aluminium plate held along one edge both bends and twists under the 50 g at its corner; a quarter-circle steel arch carries its own weight; an Invar and brass bimetal strip placed at 120 °C is curled and straightens as it cools. The inspector reads each one's deflection, moment, stress and safety against yield live.",
+  "Esnek gövdeler yan yana: eğilme, iki yönde eğilme ve burulma, eğri gövde, bimetal.": "Flexible bodies side by side: bending, bending both ways and twisting, a curved body, a bimetal strip.",
+  "Çelik cetvel (300 × 25 × 1 mm)": "Steel ruler (300 × 25 × 1 mm)",
+  "Cetvel ayağı": "Ruler stand",
+  "20 g ağırlık": "20 g weight",
+  "Alüminyum plaka (200 × 150 × 1 mm)": "Aluminium plate (200 × 150 × 1 mm)",
+  "Plaka ayağı": "Plate stand",
+  "50 g ağırlık": "50 g weight",
+  "Çelik kemer (r 100 mm)": "Steel arch (r 100 mm)",
+  "Bimetal şerit (invar + pirinç, 120 °C)": "Bimetal strip (Invar + brass, 120 °C)",
+  "Bimetal ayağı": "Bimetal stand",
   "Bütün ayarlar varsayılan değerinde.": "Every setting is at its default."
  },
  "patterns": {

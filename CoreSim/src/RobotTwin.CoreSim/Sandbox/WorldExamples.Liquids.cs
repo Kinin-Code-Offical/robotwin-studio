@@ -124,6 +124,72 @@ namespace RobotTwin.CoreSim.Sandbox
             return w;
         }
 
+        /// <summary>
+        /// [flex] Flexible bodies side by side: a steel ruler held at one end with 20 g at its tip, an aluminium plate held
+        /// along one edge with 50 g at a free corner (it bends and twists), a quarter-circle steel arch carrying its own weight,
+        /// and a bimetal strip (Invar under brass) placed at 120 °C, curled, that straightens as it cools.
+        /// </summary>
+        public static WorldDocument FlexShowcase(PartLibrary lib)
+        {
+            var w = new WorldDocument { Title = "Esnek gövdeler: cetvel, plaka, kemer, bimetal", Description = "Esnek gövdeler yan yana: eğilme, iki yönde eğilme ve burulma, eğri gövde, bimetal." };
+            w.Environment.AmbientC = 20;
+            var deck = w.AddBody("box", 0.70, 0.45, 0.012, new WorldPose(), "AHŞAP");
+            deck.Name = "Taban";
+            deck.IsStatic = true;
+            const double top = 0.012, rise = 0.08, z = top + rise;
+            WorldObject Stand(string name, double x, double y, double sx, double sy, double height)
+            {
+                var s = w.AddBody("box", sx, sy, height, new WorldPose { X = x, Y = y, Z = top }, "AHŞAP");
+                s.Name = name;
+                s.IsStatic = true;
+                return s;
+            }
+
+            WorldObject Flexible(string shape, string name, double length, double width, double thickness, double x, double y, double zb, string material, double density)
+            {
+                var b = w.AddBody(shape, length, width, thickness, new WorldPose { X = x, Y = y, Z = zb }, material);
+                b.Name = name;
+                b.IsStatic = true;
+                b.MassKg = density * length * width * thickness;
+                b.Parameters[WorldPhysics.FlexKey] = "true";
+                return b;
+            }
+
+            void Hang(WorldObject on, string name, double mass, double size, double x, double y, double zb)
+            {
+                var weight = w.AddBody("box", size, size, size, new WorldPose { X = x, Y = y, Z = zb - size - 0.0005 }, "ÇELİK");
+                weight.Name = name;
+                weight.MassKg = mass;
+                w.Joints.Add(new WorldJoint { Id = w.NextId("J"), Kind = WorldJointKind.Fixed, ObjectA = weight.Id, ObjectB = on.Id, AnchorX = x, AnchorY = y, AnchorZ = zb });
+            }
+
+            // the ruler: its root on its stand, 20 g at its tip
+            Stand("Cetvel ayağı", -0.31, -0.13, 0.04, 0.05, rise);
+            var ruler = Flexible("box", "Çelik cetvel (300 × 25 × 1 mm)", 0.30, 0.025, 0.001, -0.33 + 0.15, -0.13, z, "ÇELİK", 7850);
+            Hang(ruler, "20 g ağırlık", 0.020, 0.01, -0.33 + 0.30 - 0.005, -0.13, z);
+
+            // the plate: held along its −x edge, 50 g at its far corner
+            Stand("Plaka ayağı", -0.31, 0.10, 0.04, 0.16, rise);
+            var plate = Flexible("box", "Alüminyum plaka (200 × 150 × 1 mm)", 0.20, 0.15, 0.001, -0.33 + 0.10, 0.10, z, "ALÜMİNYUM", 2700);
+            plate.Parameters[WorldPhysics.FlexSegmentsKey] = "4";   // 4 cells along it: its corner quarters set the substep, so fewer run the world faster
+            Hang(plate, "50 g ağırlık", 0.050, 0.015, -0.33 + 0.20 - 0.01, 0.10 + 0.075 - 0.01, z);
+
+            // the arch: a quarter circle of 100 mm radius rising from the deck
+            double arc = System.Math.PI / 2 * 0.10;
+            var arch = Flexible("box", "Çelik kemer (r 100 mm)", arc, 0.02, 0.001, 0.05 + arc / 2, -0.13, top, "ÇELİK", 7850);
+            arch.Parameters[WorldPhysics.FlexRadiusKey] = "0.1";
+            arch.Parameters[WorldPhysics.FlexDampingKey] = "0.3";
+            arch.Parameters[WorldPhysics.FlexSegmentsKey] = "6";
+
+            // the bimetal: Invar under brass, half each, placed hot
+            Stand("Bimetal ayağı", 0.215, 0.10, 0.03, 0.03, 0.06);
+            var bimetal = Flexible("box", "Bimetal şerit (invar + pirinç, 120 °C)", 0.10, 0.01, 0.001, 0.20 + 0.05, 0.10, top + 0.06, "İNVAR", 8100);
+            bimetal.Parameters[WorldPhysics.FlexLayerKey] = "PİRİNÇ";
+            bimetal.Parameters[WorldPhysics.FlexSegmentsKey] = "5";
+            bimetal.Parameters["temperature"] = "120";
+            return w;
+        }
+
         public const string GlassPourSketch = @"// Su bardağı (ESP32 + SG90).
 // Bardak 1 s dik bekler, 3 s'de yavaşça 90° devrilir, su boşalana kadar 4 s tutulur, 2 s'de dikilir.
 #include <Arduino.h>
