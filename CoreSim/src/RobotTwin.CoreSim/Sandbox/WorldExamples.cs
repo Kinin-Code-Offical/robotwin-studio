@@ -521,14 +521,18 @@ void loop() {
             return w;
         }
 
-        /// <summary>[uav] Flight controller sketch for <see cref="MotorGlider"/>: IMU attitude, throttle schedule, pitch hold on the elevator, yaw damper / wing leveller on the rudder.</summary>
+        /// <summary>
+        /// [uav] Flight controller sketch for <see cref="MotorGlider"/>: IMU attitude (body rates turned into Euler angle
+        /// rates, so a banked turn's yaw rate does not read as pitch), throttle schedule, pitch hold on the elevator, wing
+        /// leveller and yaw damper on the rudder (a rudder-elevator plane rolls by yawing against its dihedral).
+        /// </summary>
         public const string PlaneSketch = @"// ESP32 motorlu planör uçuş kartı: MPU-6050 (I²C), 20 A ESC + 2212 1000KV, irtifa ve yön servoları.
 // Gerçek bir kartta da çalışan Arduino-ESP32 kodu; RobotWin dünyasında aynı kod çalışır.
 //
 // Eksenler (gövde): x ileri, y sol, z yukarı. yunuslama + = burun aşağı, yatış + = sol kanat yukarı.
 // Akış: elde tutulurken ESC 1000 us ile kurulur, jiroskop sıfırı ve düzlük ölçülür; 2,5 s'de atılır.
 // Motor tırmanışta %70 gaz, irtifa dümeni burnu 8° yukarıda tutar; 9 s'de motor durur, süzülüşte 2°.
-// Yön dümeni ortada kalır: 6° dihedral kanatları kendiliğinden düzler.
+// Kanatçık yok: yön dümeni burnu yatışın tersine çevirir, 6° dihedral kanatları o yanal kaymayla düzler.
 
 #include <Arduino.h>
 #include <Wire.h>
@@ -536,6 +540,7 @@ void loop() {
 
 const int ESC_PIN = 25, ELEV_PIN = 26, RUD_PIN = 27;
 Servo esc, elev, rud;
+const float RUD_SIGN = 1.0f;   // yön servosunun bağlanışı: + açı burnu sola çevirir
 
 const uint8_t MPU = 0x68;
 float gyroBias[3] = {0, 0, 0};
@@ -608,8 +613,13 @@ void loop() {
   if (!mpuRead(a, g)) return;
   for (int k = 0; k < 3; k++) g[k] -= gyroBias[k];
   float accRoll = atan2f(a[1], a[2]) - rollTrim, accPitch = atan2f(-a[0], a[2]) - pitchTrim;
-  roll = 0.999f * (roll + g[0] * dt) + 0.001f * accRoll;
-  pitch = 0.999f * (pitch + g[1] * dt) + 0.001f * accPitch;
+  // Gövde hızları Euler açı hızlarına: yatık bir dönüşte sapma hızının bir kısmı yunuslamadır, yalnızca g[1]'i toplamak
+  // burnu yukarıda gösterirken uçak burun aşağı dalar.
+  float sr = sinf(roll), cr = cosf(roll), tp = tanf(pitch);
+  float rollRate = g[0] + (g[1] * sr + g[2] * cr) * tp;
+  float pitchRate = g[1] * cr - g[2] * sr;
+  roll = 0.999f * (roll + rollRate * dt) + 0.001f * accRoll;
+  pitch = 0.999f * (pitch + pitchRate * dt) + 0.001f * accPitch;
 
   float t = (millis() - startMs) * 1e-3f;   // atış ~1 s sonra
   bool motor = t > 0.8f && t < 7.5f;
@@ -620,9 +630,11 @@ void loop() {
   e = constrain(e, -35.0f, 35.0f);
   elev.write(90 + (int)e);
 
-  // Yön dümeni ortada: 6° dihedral kanatları kendiliğinden düzler (polihedral planörlerde olduğu gibi).
-  float r = 0;
-  rud.write(90);
+  // Kanat düzleyici: sol kanat yukarıdaysa (yatış +, uçak sağa yatık) burnu sola çevirir; rüzgâr sağdan gelir, dihedral
+  // sağ kanadı kaldırıp uçağı düzler. Sapma hızına karşı koyan pay salınımı söndürür.
+  float r = RUD_SIGN * (1.2f * roll * RAD_TO_DEG + 0.25f * rollRate * RAD_TO_DEG - 0.3f * g[2] * RAD_TO_DEG);
+  r = constrain(r, -25.0f, 25.0f);
+  rud.write(90 + (int)r);
 
   if (millis() - lastPrint > 500) {
     lastPrint = millis();
