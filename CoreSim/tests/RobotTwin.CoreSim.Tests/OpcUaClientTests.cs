@@ -40,6 +40,7 @@ namespace RobotTwin.CoreSim.Tests
                 new UaTagImage.Tag("SPEED", StType.Real, "REAL", true, 12.5),
                 new UaTagImage.Tag("COUNT", StType.Int, "INT", true, 7),
                 new UaTagImage.Tag("RECIPE", StType.String, "STRING", true, 0, "Bolt-M6"),
+                new UaTagImage.Tag("LABEL", StType.String, "STRING", true, 0, "-"),
                 new UaTagImage.Tag("SENSOR", StType.Bool, "BOOL", false, 1)
             }, true);
             using var host = new OpcUaHost(new[] { image });
@@ -60,7 +61,7 @@ Rd(REQ := Go, URL := Url, NODE := 'ns=1;s=Line.SPEED');
 RdText(REQ := Go, URL := Url, NODE := 'ns=1;s=Line.RECIPE');
 RdBad(REQ := Go, URL := Url, NODE := 'ns=1;s=Line.NOPE');
 Wr(REQ := Go, URL := Url, NODE := 'ns=1;s=Line.COUNT', VALUE := 41.6);
-WrText(REQ := Go, URL := Url, NODE := 'ns=1;s=Line.RECIPE', TEXT := 'Nut-M8');
+WrText(REQ := Go, URL := Url, NODE := 'ns=1;s=Line.LABEL', TEXT := 'Nut-M8');
 WrLocked(REQ := Go, URL := Url, NODE := 'ns=1;s=Line.SENSOR', VALUE := 0);
 IF Rd.DONE THEN Speed := Rd.VALUE; END_IF;
 IF RdText.DONE THEN Recipe := RdText.TEXT; END_IF;
@@ -82,7 +83,9 @@ IF WrLocked.ERROR THEN LockedStatus := WrLocked.STATUS; END_IF;
             Assert.Equal(0, p.Read("WR.ERROR"));
             var writes = image.TakeWrites();
             Assert.Contains(writes, w => w.Name == "COUNT" && w.Value == 42);   // rounded into the node's INT
-            Assert.Contains(writes, w => w.Name == "RECIPE" && w.Text == "Nut-M8");
+            Assert.Contains(writes, w => w.Name == "LABEL" && w.Text == "Nut-M8");
+            // (a read and a write of one node in the same scan travel side by side, so either may arrive first: the
+            // text write has its own node here, and the read gets the published recipe)
 
             // nothing listens: an error, not a stopped PLC
             var q = Compile("VAR R : UA_READ; END_VAR R(REQ := TRUE, URL := 'opc.tcp://127.0.0.1:1', NODE := 'ns=1;s=X');");
