@@ -33,7 +33,7 @@ namespace RobotWin.Studio.World
             it.FlexParts = new List<MatrixTransform3D>();
             bool rod = WorldPhysics.IsFlexRod(o);   // [flex-rod] round pieces along its axis
             bool wing = WorldPhysics.IsFlexWing(o);   // [flex-wing] slices of its own skin
-            var curve = wing || rod ? null : WorldPhysics.FlexCurve(o);   // [shell] a curved body's pieces bent with it
+            var curve = wing ? null : WorldPhysics.FlexCurve(o);   // [shell] a curved body's pieces bent with it (a hook's, a ring's too)
             double y = -o.SizeY / 2;
             foreach (var s in sizes)
             {
@@ -46,8 +46,8 @@ namespace RobotWin.Studio.World
                 }
                 else
                 {
-                    mesh = rod ? Assembly3D.Mesh.Cylinder(s.X / 2, s.Z, 2)
-                        : curve is { } c ? CurvedPiece(s, c.Along, c.Toward, c.Radius)
+                    mesh = curve is { } c ? CurvedPiece(s, c.Along, c.Toward, c.Radius, rod)
+                        : rod ? Assembly3D.Mesh.Cylinder(s.X / 2, s.Z, 2)
                         : Assembly3D.Mesh.Box(0, 0, 0, s.X, s.Y, s.Z);
                 }
 
@@ -101,9 +101,10 @@ namespace RobotWin.Studio.World
 
         /// <summary>
         /// [shell] A piece of a curved body drawn bent with the body's own radius, its ends on the arc's normals, so neighbouring
-        /// pieces meet on the curve. Drawn as flat boxes tangent to the arc, each seam opened a wedge on the convex face.
+        /// pieces meet on the curve. Drawn as flat boxes tangent to the arc, each seam opened a wedge on the convex face. A
+        /// round one (a hook, a ring) is a bent length of rod, shaded round.
         /// </summary>
-        private static MeshGeometry3D CurvedPiece(Vec3 size, int along, int toward, double radius)
+        private static MeshGeometry3D CurvedPiece(Vec3 size, int along, int toward, double radius, bool round = false)
         {
             const int n = 8;
             static double Of(Vec3 v, int axis) => axis == 0 ? v.X : axis == 1 ? v.Y : v.Z;
@@ -122,6 +123,72 @@ namespace RobotWin.Studio.World
             }
 
             var m = new MeshGeometry3D();
+            if (round)
+            {
+                // rings of the rod's section along the arc, each vertex's normal out from the arc's centreline (smooth round)
+                const int around = 20;
+                double rr = t / 2;
+                int Ring(double a)
+                {
+                    int first = m.Positions.Count;
+                    var centre = At(a, 0, 0);
+                    for (int j = 0; j < around; j++)
+                    {
+                        double phi = 2 * Math.PI * j / around;
+                        var p = At(a, rr * Math.Cos(phi), rr * Math.Sin(phi));
+                        var normal = p - centre;
+                        normal.Normalize();
+                        m.Positions.Add(p);
+                        m.Normals.Add(normal);
+                    }
+
+                    return first;
+                }
+
+                int previous = Ring(-l / 2);
+                for (int k = 1; k <= n; k++)
+                {
+                    int next = Ring(-l / 2 + l * k / n);
+                    for (int j = 0; j < around; j++)
+                    {
+                        int j1 = (j + 1) % around;
+                        int a0 = previous + j, a1 = previous + j1, b0 = next + j, b1 = next + j1;
+                        var outward = m.Normals[a0];
+                        bool turn = Vector3D.DotProduct(Vector3D.CrossProduct(m.Positions[b0] - m.Positions[a0], m.Positions[b1] - m.Positions[a0]), outward) < 0;
+                        foreach (int index in turn ? new[] { a0, b1, b0, a0, a1, b1 } : new[] { a0, b0, b1, a0, b1, a1 }) m.TriangleIndices.Add(index);
+                    }
+
+                    previous = next;
+                }
+
+                foreach (double a in new[] { -l / 2, l / 2 })
+                {
+                    // the ends: a fan round the section's centre, facing along the arc
+                    var centre = At(a, 0, 0);
+                    var outward = At(a + Math.Sign(a) * 1e-4, 0, 0) - centre;
+                    outward.Normalize();
+                    int hub = m.Positions.Count;
+                    m.Positions.Add(centre);
+                    m.Normals.Add(outward);
+                    for (int j = 0; j < around; j++)
+                    {
+                        double phi = 2 * Math.PI * j / around;
+                        m.Positions.Add(At(a, rr * Math.Cos(phi), rr * Math.Sin(phi)));
+                        m.Normals.Add(outward);
+                    }
+
+                    for (int j = 0; j < around; j++)
+                    {
+                        int p1 = hub + 1 + j, p2 = hub + 1 + (j + 1) % around;
+                        bool turn = Vector3D.DotProduct(Vector3D.CrossProduct(m.Positions[p1] - centre, m.Positions[p2] - centre), outward) < 0;
+                        foreach (int index in turn ? new[] { hub, p2, p1 } : new[] { hub, p1, p2 }) m.TriangleIndices.Add(index);
+                    }
+                }
+
+                m.Freeze();
+                return m;
+            }
+
             void Quad(Point3D p0, Point3D p1, Point3D p2, Point3D p3, Vector3D outward)
             {
                 if (Vector3D.DotProduct(Vector3D.CrossProduct(p1 - p0, p2 - p0), outward) < 0) (p1, p3) = (p3, p1);   // face out
