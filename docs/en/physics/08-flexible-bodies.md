@@ -1,0 +1,75 @@
+# Flexible bodies
+
+A box, plate, cylinder or wing given **Add component → Flexible body** bends and twists as the real part does, in the same rigid-body solver as everything else. It is a chain (a beam) or a lattice (a plate) of rigid pieces joined by angular springs whose stiffness comes from the material and the section. The pieces collide, carry weight and take forces like any part, so a flexible body needs no separate solver and nothing in the world has to know it is flexible.
+
+## Beams: a chain of pieces
+
+The body is cut along its longest side into $`n`$ pieces (10 by default). Neighbours are joined at their shared face by three angular springs, two in bending and one in torsion, each from the section and the piece length $`\ell`$:
+
+```math
+k_{b} = \frac{E\,I}{\ell}, \qquad k_{t} = \frac{G\,J}{\ell}, \qquad I_{y} = \frac{b\,h^3}{12},\; I_{z} = \frac{h\,b^3}{12}
+```
+
+A round rod's section is a disc and a tube's (with `tube.wall`) a ring: $`I = \pi(r_o^4 - r_i^4)/4`$ each way and $`J = 2I`$. The springs are damped by the **damping ratio** (0.02 by default) of each piece's own swing. A **static** body is clamped at its −axis end; a joint holds the piece where it is attached.
+
+**Substep.** A spring of stiffness $`k`$ on a piece of inertia $`I_p`$ swings at $`\omega = \sqrt{k/I_p}`$. Alone, the springs need $`\omega h \le 6`$; while a solid touches the body or comes near, $`\omega h \le 1.5`$, so that a block dropped on a ruler neither gains energy nor walks off it. When a section is far stiffer one way (a strip's bending in its own plane, a wing's in its chord) and the substep cannot resolve it, that axis is held rigid and its moment is read from the joint's reaction torque.
+
+**Stress and yield.** Each joint's moment gives its section's stress:
+
+```math
+\sigma = \frac{M_y\,c_y}{I_y} + \frac{M_z\,c_z}{I_z}, \qquad \tau = \frac{T\,r}{J}, \qquad \sigma_{eq} = \sqrt{\sigma^2 + 3\tau^2}
+```
+
+added at the corner where both bending stresses meet (a round section: the resultant moment, $`\sigma = M\,r/I`$). Past the material's yield an event says so; a section that reaches its plastic moment ($`\sigma_y\,b\,h^2/4`$, a tube's $`4\sigma_y(r_o^3 - r_i^3)/3`$) becomes a plastic hinge and keeps the set when the load goes. The material's E and yield are those at the body's temperature (PLA softens near its glass transition).
+
+## Plates: a lattice
+
+A thin, wide body (its middle side more than three cells across, its thickness under half a cell) becomes a lattice of pieces that bends both ways: half pieces along the edges, quarter ones at the corners. Neighbours are joined at the middle of their shared edge, bending about the in-plane axis and twisting about the edge; each cell's two diagonals carry a bending spring about their in-plane normal, which gives Poisson's coupling. The springs make the lattice's energy the plate's:
+
+```math
+D = \frac{E\,h^3}{12(1 - \nu^2)}, \qquad U = \frac{D}{2}\left[\kappa_u^2 + \kappa_v^2 + 2\nu\,\kappa_u\kappa_v + 2(1-\nu)\,\kappa_{uv}^2\right]
+```
+
+A narrow strip therefore bends with $`E\,I`$ as a beam and curls across freely, a wide sheet with $`D`$. Each piece's curvatures come from its edges' turns; the moments $`m = D(\kappa + \nu\kappa')`$ and $`D(1-\nu)\kappa_{uv}`$ give the surface stresses $`6m/h^2`$ and von Mises' plane stress. A plate reports yield as an event and has no plastic hinges. A static plate is clamped along its −u edge.
+
+## Thin-walled tubes
+
+A tube with $`r/t \ge 5`$ also bends with its own wall:
+
+- **Ovalisation (Brazier):** bent to a curvature $`\kappa`$ its section flattens by $`\zeta = (1-\nu^2)\,\kappa^2 r^4/t^2`$ and bends with $`E I (1 - 3\zeta/2)`$. The moment peaks at $`0.987\,E\,r\,t^2/\sqrt{1-\nu^2}`$, where the section collapses ($`\zeta = 2/9`$).
+- **Local buckling:** the compressed wall buckles at $`\sigma_{cr} = \gamma\,E\,t/(r\sqrt{3(1-\nu^2)})`$, with NASA SP-8007's knockdown in bending $`\gamma = 1 - 0.731\,(1 - e^{-\sqrt{r/t}/16})`$.
+
+Whichever comes first, or the plastic moment, kinks the section: an event, and the section carries no more than that moment. Its fall after the collapse is not modelled.
+
+## Curved bodies
+
+A **curvature radius** lays the body out along an arc: a beam curves across its thin side (an arch, a ring's segment, a hook), a plate along its long side toward its face (a cylindrical panel). The joints' rest angles hold the curve: the body bends about its curved rest shape, its pieces placed and drawn along the arc (also when stopped).
+
+## Heat
+
+To the heat model a flexible body is one part: all of its mass and its surface, so the same bar cools as fast flexible as rigid ([Heat](03-heat.md)).
+
+- **Expansion:** a beam grows by $`\alpha\,\Delta T`$ from the room's temperature, where its size is as made. The pieces stay rigid; the joints' anchors move apart, so the tip goes where a continuous bar's does.
+- **Thermal stress and buckling:** held at both ends by static parts it cannot grow, and carries $`\sigma = -E\,\alpha\,\Delta T`$ in its yield check. At Euler's load, $`\pi^2 E I/(K L)^2`$ with $`K`$ = 0.5 (both ends clamped), 0.7 (one pinned) or 1 (both pinned), it buckles: an event, and its stress stays at the buckling stress. The bow itself is not drawn.
+- **Bimetal:** a second layer on the strip's thin face curls it toward the less expanding layer by Timoshenko's curvature,
+
+```math
+\kappa = \frac{6\,\Delta\alpha\,\Delta T\,(1+m)^2}{h\left[3(1+m)^2 + (1+mn)\left(m^2 + \frac{1}{mn}\right)\right]}, \qquad m = \frac{t_1}{t_2},\; n = \frac{E_1}{E_2}
+```
+
+  straight at the room's temperature; its bending stiffness is the two layers' section.
+
+## Wings
+
+A flexible wing bends and twists along its span. Each lifting strip ([Aerodynamics](04-aerodynamics.md)) sees the air where its own piece is, bent, twisted and moving as it is, and its lift, drag and pitching moment push that piece, so the wing's bending and twist change its local angle of attack.
+
+## Validation
+
+The numbers are on the [12. Validation](../guide/12-validation.md) page, section 1 (`FlexBodyTests`, `FlexPlateTests`, `FlexRodTests`, `FlexThermalTests`, `CurvedFlexTests`, `FlexWingTests`): a steel ruler's sag and first frequency within 0.4 % of beam theory, a cantilever plate's first frequency within 0.07 % of Leissa, Brazier's collapse load within 0.8 %, a bimetal strip's curl within 0.04 % of Timoshenko, a quarter-circle strip within 2.1 % of curved-beam theory.
+
+## Limits
+
+- **No dome:** doubly curved shells are not available; a dome's behaviour under a point load is its membrane's, which a lattice of in-plane rigid cells cannot give.
+- **The bow is not drawn:** a beam that buckles from heat stays straight; its stress is held at the buckling stress.
+- **Plates do not expand with heat,** and have no plastic hinges.
+- **Cost:** a plate's substep follows its lightest pieces' own swing (70 µs with 6 cells, 25 µs with 10); 10 cells cost about ten times 6.

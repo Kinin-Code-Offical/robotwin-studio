@@ -44,7 +44,7 @@ The rail on the left shows a project's stages in three groups: **ELECTRONICS** (
 
 Plus **Home** (Ctrl+0), **Library** (Ctrl+7: browse parts, make custom `.rwpart` parts, import KiCad symbols/footprints) and **Settings** (Ctrl+,). Window features: document tabs, split view (Ctrl+\\), detach a page into its own window, focus mode, full screen (F11), command palette (Ctrl+K), autosave backups.
 
-<!-- [fizik-genisletmeleri] Reserved for the physics session: a short paragraph on the physics added since 1.7.0 (flexible and curved bodies, thermal stress and buckling, liquids that hold their heat and boil, radio shadows, wings that bend, …), with links into the guide and docs/en/physics. Fill it in, then remove this marker. Everything else on this page is kept up to date by the docs and release session. -->
+**Physics since 1.7.0.** Bodies can be flexible: beams, plates that bend both ways, rods and tubes whose thin walls ovalise and buckle, curved arches and panels, and wings that bend under their own lift. Their stress, yield and permanent set are checked as they run; they grow with heat, carry thermal stress, buckle at Euler's load, and a bimetal strip curls as Timoshenko says ([Flexible bodies](docs/en/physics/08-flexible-bodies.md)). Liquids hold their heat: they take it from the parts they wet, thin and swell as they warm, evaporate as measured pools do and boil where the air's pressure says. Their vapour rises as steam that shows as mist and condenses and drips from a cold lid ([Liquids](docs/en/physics/07-liquids.md)). Wings have a real lifting line ([Aerodynamics](docs/en/physics/04-aerodynamics.md)); moving metal bodies shadow radios where they are. The [World](docs/en/guide/07-world.md) chapter shows how to use each.
 
 ## Screenshots
 
@@ -75,22 +75,28 @@ Every solver is checked against problems with a known answer: analytic solutions
 | --- | --- | --- | --- | --- | --- |
 | Mechanics | Hinged pendulum period | 0.89769 s | 0.89767 s | −0.002 % | ±0.5 % |
 | Mechanics | Terminal velocity of a sphere in air | 8.5568 m/s | 8.5567 m/s | −0.001 % | ±0.5 % |
+| Flexible bodies | Steel ruler, tip sag under its own weight (q·L⁴/(8·E·I)) | 4.678 mm | 4.659 mm | −0.4 % | ±3 % |
+| Flexible bodies | Cantilever square plate, first frequency (Leissa) | 42.31 Hz | 42.34 Hz | +0.07 % | ±3 % |
+| Flexible bodies | Steel bar held at both ends, +50 K: thermal stress (−E·α·ΔT) | −118.32 MPa | −118.33 MPa | +0.01 % | ±1 % |
+| Flexible bodies | Bimetal strip's curl, +49.7 K (Timoshenko) | 6.930 mm | 6.933 mm | +0.04 % | ±3 % |
 | FEM | Cantilever tip deflection (Timoshenko) | 0.20156 mm | 0.19993 mm | −0.81 % | −3 / +2 % |
 | FEM | Plate with a hole, Kt | 3.133 | 2.946 | −6.0 % | ±8 % |
 | Heat | Energy balance of a heated plate | 18.797 K | 18.798 K | +0.005 % | ±2 % |
-| Aerodynamics | Wing C_L (AR 6, 4°), lifting line | 0.318 | 0.319 | +0.3 % | ±7 % |
+| Aerodynamics | Wing C_L (AR 6, 4°), Glauert's lifting-line solution | 0.3170 | 0.3157 | −0.4 % | ±1 % |
 | Flow (CFD) | Cylinder Cd, Schäfer–Turek 2D-1 (Re 20) | 5.5795 | 5.624 | +0.8 % | ±2 % |
 | Flow (CFD) | Cylinder Strouhal, Schäfer–Turek 2D-2 (Re 100) | 0.300 | 0.2999 | −0.03 % | ±5 % |
 | Flow (CFD) | Sphere Cd (Re 100, Schiller–Naumann) | 1.092 | 1.176 | +7.7 % | −8 / +10 % |
 | Flow (CFD) | Cube Cd, Re 10⁵ (real Re, LES) | ≈1.05 | 0.883 | −15.9 % | −22 / +15 % |
 | Liquids | Force of 6 cm of still water on a side wall | 1.0576 N | 1.0795 N | +2.1 % | ±5 % |
 | Liquids | Dam-break front (Martin & Moyce 1952), T = 2.98 | 3.67 | 3.82 | +4.1 % | ±12 % |
+| Liquids | Evaporation off 1 m² of 80 °C water (Shah 2012, measured pools) | 11.16 kg/h | 11.03 kg/h | −1.1 % | ±15 % |
+| Liquids | Water's boiling point at 2000 m (steam tables) | 93.4 °C | 93.36 °C | −0.04 °C | ±0.3 °C |
+| Liquids | Steam over a 95 °C glass: densest mist (mixing line's peak) | 10.1 g/m³ | 10.0 g/m³ | −1 % | ±15 % |
 | Gas | Air tank blow-down, 0.5 s (adiabatic) | 4.671 bar | 4.709 bar | +0.8 % | −2 / +3 % |
 | Electrical | Motor no-load speed (datasheet) | ≈209 rpm | 210 rpm | +0.5 % | −12 / +2 % |
 
-All 54 measurements in eight areas, grid convergence and a before/after comparison: **[12. Validation](docs/en/guide/12-validation.md)**.
+All 184 measurements in eight areas, grid convergence and a before/after comparison: **[12. Validation](docs/en/guide/12-validation.md)**.
 
-<!-- [fizik-genisletmeleri] Reserved for the physics session: new rows for the validation table above (and the count of measurements in the line under it) for the physics added since 1.7.0. Fill it in, then remove this marker. Everything else on this page is kept up to date by the docs and release session. -->
 
 ## Download and install
 
@@ -302,11 +308,15 @@ Her çözücü sonucu bilinen problemlerle sınanır: analitik çözümler, yay�
 | Mekanik | Menteşeli sarkacın periyodu | 0,89769 s | 0,89767 s | −0,002 % | ±0,5 % |
 | Mekanik | Havada düşen kürenin son hızı | 8,5568 m/s | 8,5567 m/s | −0,001 % | ±0,5 % |
 | Mekanik | Sabit torkla araba ivmesi | 0,9714 m/s² | 0,9715 m/s² | +0,01 % | ±5 % |
+| Esnek gövde | Çelik cetvelin kendi ağırlığıyla uç sehimi (q·L⁴/(8·E·I)) | 4,678 mm | 4,659 mm | −0,4 % | ±3 % |
+| Esnek gövde | Konsol kare plakanın ilk frekansı (Leissa) | 42,31 Hz | 42,34 Hz | +0,07 % | ±3 % |
+| Esnek gövde | İki ucu tutulu çelik çubuk, +50 K: ısıl gerilme (−E·α·ΔT) | −118,32 MPa | −118,33 MPa | +0,01 % | ±1 % |
+| Esnek gövde | Bimetal şeridin kıvrılması, +49,7 K (Timoshenko) | 6,930 mm | 6,933 mm | +0,04 % | ±3 % |
 | FEM | Konsol uç sehimi (Timoshenko) | 0,20156 mm | 0,19993 mm | −0,81 % | −3 / +2 % |
 | FEM | Konsol kök gerilmesi | 60,00 MPa | 60,06 MPa | +0,11 % | ±5 % |
 | FEM | Delikli plakada gerilme yığılması Kt | 3,133 | 2,946 | −6,0 % | ±8 % |
 | Isı | Isıtılan plakanın enerji dengesi | 18,797 K | 18,798 K | +0,005 % | ±2 % |
-| Aerodinamik | Kanat C_L (AR 6, 4°), taşıyıcı çizgi | 0,318 | 0,319 | +0,3 % | ±7 % |
+| Aerodinamik | Kanat C_L (AR 6, 4°), Glauert'ün taşıyıcı çizgi çözümü | 0,3170 | 0,3157 | −0,4 % | ±1 % |
 | Akış (CFD) | Kanal akışı (Poiseuille) u_max | 1,0837·10⁻³ | 1,0770·10⁻³ | −0,6 % | ±1 % |
 | Akış (CFD) | Silindir Cd, Schäfer–Turek 2D-1 (Re 20) | 5,5795 | 5,624 | +0,8 % | ±2 % |
 | Akış (CFD) | Silindir Strouhal, Schäfer–Turek 2D-2 (Re 100) | 0,300 | 0,2999 | −0,03 % | ±5 % |
@@ -314,13 +324,15 @@ Her çözücü sonucu bilinen problemlerle sınanır: analitik çözümler, yay�
 | Akış (CFD) | Küp Cd, Re 10⁵ (gerçek Re, LES) | ≈1,05 | 0,883 | −15,9 % | −22 / +15 % |
 | Sıvı | 6 cm durgun suyun yan duvara kuvveti (ρgD²L/2) | 1,0576 N | 1,0795 N | +2,1 % | ±5 % |
 | Sıvı | Baraj yıkılması cephesi (Martin ve Moyce 1952), T = 2,98 | 3,67 | 3,82 | +4,1 % | ±12 % |
+| Sıvı | 80 °C suyun 1 m²'sinden buharlaşma (Shah 2012, ölçülmüş havuzlar) | 11,16 kg/h | 11,03 kg/h | −1,1 % | ±15 % |
+| Sıvı | Suyun 2000 m'de kaynama noktası (buhar tabloları) | 93,4 °C | 93,36 °C | −0,04 °C | ±0,3 °C |
+| Sıvı | 95 °C bardağın buharı: en yoğun sis (karışma çizgisinin tepesi) | 10,1 g/m³ | 10,0 g/m³ | −1 % | ±15 % |
 | Gaz | Hava tankı boşalması, 0,5 s (adyabatik) | 4,671 bar | 4,709 bar | +0,8 % | −2 / +3 % |
 | Elektrik | Motorun yüksüz devri (datasheet) | ≈209 rpm | 210 rpm | +0,5 % | −12 / +2 % |
 | Sensör | GPS medyan yatay hatası (datasheet CEP) | 2,5 m | 2,64 m | +6 % | 1,2–4,5 m |
 
-Mekanik, FEM ve ısı teoriyle binde birler düzeyinde uyuşur; en büyük sapmalar akışta, kaba ağlarda ve sonlu çözüm alanındadır. Akış çözücüsü ağ inceldikçe ikinci derece yakınsar (küp 20 hücreyle −%3,9, DFG silindiri 40 hücreyle +%0,2). Sekiz alandaki 54 ölçümün tamamı, ağ yakınsaması ve önce/sonra karşılaştırması: **[12. Doğrulama](docs/kullanim/12-dogrulama.md)** (uygulamada **Yardım → 12. Doğrulama**).
+Mekanik, FEM ve ısı teoriyle binde birler düzeyinde uyuşur; en büyük sapmalar akışta, kaba ağlarda ve sonlu çözüm alanındadır. Akış çözücüsü ağ inceldikçe ikinci derece yakınsar (küp 20 hücreyle −%3,9, DFG silindiri 40 hücreyle +%0,2). Sekiz alandaki 184 ölçümün tamamı, ağ yakınsaması ve önce/sonra karşılaştırması: **[12. Doğrulama](docs/kullanim/12-dogrulama.md)** (uygulamada **Yardım → 12. Doğrulama**).
 
-<!-- [fizik-genisletmeleri] Fizik oturumuna ayrıldı: 1.7.0'dan beri eklenen fiziğin doğrulama satırları (yukarıdaki tabloya ve altındaki ölçüm sayısına). Doldurun, sonra bu işareti kaldırın. Sayfanın geri kalanını belge ve sürüm oturumu güncel tutar. -->
 
 ## İndirme ve kurulum
 
@@ -439,7 +451,10 @@ Ayrıntılı anlatım: [docs/kullanim/07-dunya.md](docs/kullanim/07-dunya.md).
 
   ![Render: her parçada gerilme, kuvvetler ve montaj etrafında hava akışı](docs/images/world-render.png)
 
-<!-- [fizik-genisletmeleri] Fizik oturumuna ayrıldı: 1.7.0'dan beri eklenen fizik için Dünya maddeleri (esnek ve eğri gövdeler, ısıl gerilme ve burkulma, ısısını tutan ve kaynayan sıvılar, radyo gölgeleri, eğilen kanatlar…), kılavuza ve docs/fizik sayfalarına bağlantılarla. Doldurun, sonra bu işareti kaldırın. Sayfanın geri kalanını belge ve sürüm oturumu güncel tutar. -->
+- **Esnek gövdeler:** kutu, plaka, çubuk, boru ve kanat **Bileşen ekle → Esnek gövde** ile gerçek parça gibi eğilir ve burulur. Plaka iki yönde eğilir, ince cidarlı boru ovalleşip burkulur, eğri gövdeler (kemer, halka, silindirik panel) kendi yayında durur. Çalışırken gerilmesi, akması ve kalıcı şekli izlenir. Isınınca uzar, iki ucu tutuluysa ısıl gerilme taşır ve Euler yükünde burkulur; bimetal şerit Timoshenko'nun dediği gibi kıvrılır ([kılavuz](docs/kullanim/07-dunya.md#esnek-gövde), [fizik](docs/fizik/08-esnek-govdeler.md)).
+- **Sıvıların ısısı ve buharı:** sıvı ıslattığı parçalardan ısı alır, ısınınca incelir ve genleşir. Ölçülmüş havuzlar gibi buharlaşır, havanın basıncının dediği yerde kaynar. Buharı odaya yükselir, sis olarak görünür, soğuk bir kapakta yoğuşup damlar; **Kaplamalar → Buhar yoğunluğu** görünmez buharı da gösterir ([fizik](docs/fizik/07-sivilar.md#buhar-sis-ve-yoğuşma)).
+- **Kanatlar:** gerçek taşıyıcı çizgi (Glauert'ün çözümüyle %0,5 içinde); esnek kanat kendi kaldırmasıyla eğilir ([fizik](docs/fizik/04-aerodinamik.md)).
+- **Radyo gölgeleri:** hareket eden metal gövdeler radyoyu bulundukları yerde ve döndükleri gibi gölgeler.
 
 ### Endüstri hücreleri
 

@@ -54,8 +54,8 @@ sequenceDiagram
 | Gaz | İdeal gaz, izentropik lüle akışı, Bernoulli su jeti, basınca bağlı katı yakıt yanması | 1 ms, iç alt adımlı | [Gaz ve roketler](05-gaz-ve-roket.md) |
 | Radyo | Serbest uzay + log-mesafe yol kaybı, engel kaybı, log-normal gölgeleme, FSK bit hatası | paket başına | [Radyo](06-radyo.md) |
 | Sıvılar | Konum tabanlı akışkan (PBF), yoğunluk haritalı duvarlar, gerçek viskozite ve yüzey gerilimi, iki yönlü etkileşim | alt adım (CFL), canlıda en çok 3 ms | [Sıvılar](07-sivilar.md) |
-
-<!-- [fizik-genisletmeleri] Fizik oturumuna ayrıldı: 1.7.0'dan beri eklenen çözücüler ve bağlantılar için tablo satırları ve yeni bölümlere bağlantılar. Doldurun, sonra bu işareti kaldırın. Sayfanın geri kalanını belge ve sürüm oturumu güncel tutar. -->
+| Esnek gövdeler | Açısal yaylarla (EI/ℓ, GJ/ℓ) bağlı rijit parça zinciri; plaka kafesi (D ve Poisson köşegenleri); Brazier ovalleşmesi ve yerel burkulma, ısıl genleşme ve gerilme, Euler burkulması, bimetal, eğri gövdeler | katı cismin alt adımı (ω·h ≤ 1,5–6) | [Esnek gövdeler](08-esnek-govdeler.md) |
+| Buhar | Sıvının buharı parsellerle: kaldırma kuvveti, ısıl sürüklenme ve karışma, aşırı doymuşlukta sis, çiy noktasının altında yoğuşma, Tate damlaları | 50 ms (ısı adımı) | [Sıvılar](07-sivilar.md#buhar-sis-ve-yoğuşma) |
 
 ## Belirlenimcilik
 

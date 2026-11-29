@@ -2,7 +2,17 @@
 
 What each release brought, changed and fixed. After an update, the first start shows this release's news on the start page; this page is always under **Help → 11. What's new**. Every technical detail: [CHANGELOG.md](https://github.com/Kinin-Code-Offical/robotwin-studio/blob/main/CHANGELOG.md).
 
-<!-- [fizik-genisletmeleri] Reserved for the physics session: a "Physics" heading for the next release's notes (the docs and release session writes the notes at the big release; you supply the physics items). Fill it in, then remove this marker. Everything else on this page is kept up to date by the docs and release session. -->
+## Next release (in preparation)
+
+### Physics
+
+- **Flexible bodies:** boxes, plates, rods, tubes and wings bend and twist as the real parts do. A plate bends both ways, a thin-walled tube ovalises and buckles, curved bodies (arches, rings, cylindrical panels) rest on their own arc. Stress, yield and permanent set are checked as they run.
+- **Heat and flexible bodies:** a beam grows with heat, carries thermal stress when both ends are held and buckles at Euler's load. A bimetal strip curls by Timoshenko's curvature; materials soften with temperature.
+- **Liquids' heat:** a liquid takes heat from the parts it wets, and its viscosity and density follow its temperature. It evaporates as measured pools do and boils where the air's pressure says (water at 93.4 °C at 2000 m).
+- **Steam:** vapour rises into the room, shows as mist where it mixes with the room's air, and condenses and drips from a cold lid. **Overlays → Vapour density** shows the clear vapour too. New template: **Steam: boiling water and a cold lid**.
+- **Wings:** a real lifting line, within 0.5 % of Glauert's solution; a flexible wing bends under its own lift. The motor glider levels its wings with the rudder.
+- **Radio shadows:** moving metal bodies shadow radios where they are; copper, lead and invar count as metals too.
+- **Fixes:** a block sinking onto a glass's floor was thrown out by trapped water; fixed parts' screws hung in the air; a plate's recording replayed flat.
 
 ## 1.7.0 — 26 November 2026
 

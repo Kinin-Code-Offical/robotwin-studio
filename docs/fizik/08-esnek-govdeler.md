@@ -1,0 +1,75 @@
+# Esnek gövdeler
+
+**Bileşen ekle → Esnek gövde** verilen bir kutu, plaka, silindir ya da kanat gerçek parça gibi eğilir ve burulur. Bunu öbür her şeyle aynı katı cisim çözücüsünde yapar: malzemesinden ve kesitinden gelen açısal yaylarla bağlı rijit parçalardan oluşan bir zincir (kiriş) ya da kafestir (plaka). Parçalar her parça gibi çarpışır, ağırlık taşır, kuvvet alır. Esnek gövdenin ayrı bir çözücüsü yoktur; dünyada hiçbir şeyin onun esnek olduğunu bilmesi gerekmez.
+
+## Kirişler: parça zinciri
+
+Gövde en uzun kenarı boyunca $`n`$ parçaya bölünür (varsayılan 10). Komşular ortak yüzlerinde üç açısal yayla bağlanır: ikisi eğilmede, biri burulmada. Her biri kesitten ve parça boyu $`\ell`$'den gelir:
+
+```math
+k_{b} = \frac{E\,I}{\ell}, \qquad k_{t} = \frac{G\,J}{\ell}, \qquad I_{y} = \frac{b\,h^3}{12},\; I_{z} = \frac{h\,b^3}{12}
+```
+
+Dolu çubuğun kesiti daire, borununki (`tube.wall` ile) halkadır: her yönde $`I = \pi(r_d^4 - r_i^4)/4`$ ve $`J = 2I`$. Yaylar, her parçanın kendi salınımının **sönüm oranıyla** (varsayılan 0,02) sönümlenir. **Sabit** bir gövde −eksen ucundan ankastredir; bir eklem parçayı bağlandığı yerden tutar.
+
+**Alt adım.** $`k`$ sertliğindeki yay, $`I_p`$ ataletli parçada $`\omega = \sqrt{k/I_p}`$ ile salınır. Yaylar tek başına $`\omega h \le 6`$ ister. Gövdeye bir katı değerken ya da yaklaşırken $`\omega h \le 1{,}5`$ olur; böylece cetvele düşen blok enerji kazanmaz ve üstünden yürüyüp gitmez. Bir kesit bir yönde çok daha sertse (şeridin kendi düzlemindeki, kanadın veter yönündeki eğilmesi) ve alt adım onu çözemiyorsa o eksen rijit tutulur, momenti eklemin tepki torkundan okunur.
+
+**Gerilme ve akma.** Her eklemin momenti kesitinin gerilmesini verir:
+
+```math
+\sigma = \frac{M_y\,c_y}{I_y} + \frac{M_z\,c_z}{I_z}, \qquad \tau = \frac{T\,r}{J}, \qquad \sigma_{eş} = \sqrt{\sigma^2 + 3\tau^2}
+```
+
+İki eğilme gerilmesi köşede toplanır; yuvarlak kesitte bileşke moment alınır, $`\sigma = M\,r/I`$. Malzemenin akma sınırı aşılınca olay yazılır. Plastik momente ($`\sigma_y\,b\,h^2/4`$; boruda $`4\sigma_y(r_d^3 - r_i^3)/3`$) varan kesit plastik mafsal olur ve yük kalkınca eğik kalır. E ve akma sınırı gövdenin o anki sıcaklığındaki değerlerdir (PLA camsı geçişine yaklaşınca yumuşar).
+
+## Plakalar: kafes
+
+İnce ve geniş bir gövde (orta kenarı üç hücreden geniş, kalınlığı yarım hücreden ince) iki yönde eğilen bir parça kafesi olur: kenarlarda yarım, köşelerde çeyrek parçalar. Komşular ortak kenarlarının ortasında bağlanır: düzlem içi eksen çevresinde eğilme, kenar çevresinde burulma. Her hücrenin iki köşegeni, düzlem içi normalleri çevresinde bir eğilme yayı taşır; Poisson bağlaşımı buradan gelir. Yaylar, kafesin enerjisini plakanınkine eşitler:
+
+```math
+D = \frac{E\,h^3}{12(1 - \nu^2)}, \qquad U = \frac{D}{2}\left[\kappa_u^2 + \kappa_v^2 + 2\nu\,\kappa_u\kappa_v + 2(1-\nu)\,\kappa_{uv}^2\right]
+```
+
+Bu yüzden dar bir şerit kiriş gibi $`E\,I`$ ile eğilir ve enine serbestçe kıvrılır, geniş bir levha $`D`$ ile eğilir. Her parçanın eğrilikleri kenarlarının dönüşlerinden gelir. $`m = D(\kappa + \nu\kappa')`$ ve $`D(1-\nu)\kappa_{uv}`$ momentlerinden yüzey gerilmeleri $`6m/h^2`$ ve düzlem gerilmede von Mises çıkar. Plakada akma yalnızca olay olarak yazılır; plastik mafsal yoktur. Sabit plaka −u kenarı boyunca ankastredir.
+
+## İnce cidarlı borular
+
+$`r/t \ge 5`$ olan boru kendi duvarıyla da eğilir:
+
+- **Ovalleşme (Brazier):** $`\kappa`$ eğriliğine bükülünce kesiti $`\zeta = (1-\nu^2)\,\kappa^2 r^4/t^2`$ kadar yassılaşır ve $`E I (1 - 3\zeta/2)`$ ile eğilir. Moment $`0{,}987\,E\,r\,t^2/\sqrt{1-\nu^2}`$'de tepe yapar; kesit orada çöker ($`\zeta = 2/9`$).
+- **Yerel burkulma:** basılan duvar $`\sigma_{kr} = \gamma\,E\,t/(r\sqrt{3(1-\nu^2)})`$'de burkulur. $`\gamma`$, NASA SP-8007'nin eğilmedeki azaltma katsayısıdır: $`\gamma = 1 - 0{,}731\,(1 - e^{-\sqrt{r/t}/16})`$.
+
+Hangisi önce gelirse (ya da plastik moment) kesit orada bükülür: olay yazılır, kesit o momentten fazlasını taşımaz. Çöktükten sonraki düşüş modellenmez.
+
+## Eğri gövdeler
+
+**Eğrilik yarıçapı** gövdeyi bir yay boyunca kurar: kiriş ince kenarına doğru eğrilir (kemer, halka parçası, kanca), plaka uzun kenarı boyunca yüzüne doğru (silindirik panel). Eğriliği eklemlerin dinlenme açıları tutar: gövde eğri dinlenme biçiminin çevresinde eğilir, parçaları yay boyunca yerleşir ve öyle çizilir (dururken de).
+
+## Isı
+
+Isı modeli için esnek gövde tek parçadır: bütün kütlesi ve yüzeyiyle. Aynı çubuk esnekken de rijitken de aynı hızda soğur ([Isı](03-isi.md)).
+
+- **Genleşme:** kiriş, boyunun yapıldığı oda sıcaklığından $`\alpha\,\Delta T`$ kadar uzar. Parçalar rijit kalır, eklemlerin bağlantı noktaları açılır; uç, sürekli bir çubuğunkiyle aynı yere gider.
+- **Isıl gerilme ve burkulma:** iki ucundan sabit parçalarla tutulan kiriş uzayamaz ve akma denetiminde $`\sigma = -E\,\alpha\,\Delta T`$ taşır. Euler yüküne, $`\pi^2 E I/(K L)^2`$'ye vardığında burkulur ($`K`$: iki ucu ankastre 0,5, biri mafsallı 0,7, ikisi mafsallı 1): olay yazılır, gerilme burkulma gerilmesinde kalır. Yayın kendisi çizilmez.
+- **Bimetal:** şeridin ince yüzündeki ikinci katman, şeridi az genleşen katmanına doğru Timoshenko'nun eğriliğiyle kıvırır:
+
+```math
+\kappa = \frac{6\,\Delta\alpha\,\Delta T\,(1+m)^2}{h\left[3(1+m)^2 + (1+mn)\left(m^2 + \frac{1}{mn}\right)\right]}, \qquad m = \frac{t_1}{t_2},\; n = \frac{E_1}{E_2}
+```
+
+  Oda sıcaklığında düzdür; eğilme sertliği iki katmanın kesitidir.
+
+## Kanatlar
+
+Esnek kanat açıklığı boyunca eğilir ve burulur. Her kaldırma şeridi ([Aerodinamik](04-aerodinamik.md)) havayı kendi parçasının olduğu yerde, onun eğilmiş, burulmuş ve hareket eden hâliyle görür; kaldırması, sürüklemesi ve yunuslama momenti o parçayı iter. Kanadın eğilmesi ve burulması böylece yerel hücum açısını değiştirir.
+
+## Doğrulama
+
+Sayılar [12. Doğrulama](../kullanim/12-dogrulama.md) sayfasının 1. bölümündedir (`FlexBodyTests`, `FlexPlateTests`, `FlexRodTests`, `FlexThermalTests`, `CurvedFlexTests`, `FlexWingTests`): çelik cetvelin sehimi ve ilk frekansı kiriş teorisinin %0,4 içinde, konsol plakanın ilk frekansı Leissa'nın %0,07 içinde, Brazier çökme yükü %0,8 içinde, bimetal şeridin kıvrılması Timoshenko'nun %0,04 içinde, çeyrek daire şerit eğri kiriş teorisinin %2,1 içinde.
+
+## Sınırlar
+
+- **Kubbe yok:** çift eğrilikli kabuklar yoktur. Kubbenin noktasal yükteki davranışını zarı belirler; düzlem içinde rijit hücrelerden oluşan kafes bunu veremez.
+- **Yay çizilmez:** ısıdan burkulan kiriş düz kalır; gerilmesi burkulma gerilmesinde tutulur.
+- **Plakalar ısıyla genleşmez** ve plastik mafsalları yoktur.
+- **Maliyet:** plakanın alt adımı en hafif parçalarının kendi salınımını izler (6 hücrede 70 µs, 10 hücrede 25 µs); 10 hücre 6'nın yaklaşık on katı sürer.

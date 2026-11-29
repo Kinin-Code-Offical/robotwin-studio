@@ -12,13 +12,12 @@ Büyük sürüme giden liste neredeyse kapandı: aşağıdaki bölümlerde 230'u
 
 | İş | Sahibi | Süre |
 | --- | --- | --- |
-| Belgelerdeki `[fizik-genisletmeleri]` yerleri, görsel çekim listesi, "bitti" haberi | fizik oturumu | ~1 sa |
 | Fizik genişletmelerinin görselleri (Türkçe ve İngilizce, hareketin önemli olduğu yerde GIF), kılavuza, README'ye ve siteye yerleştirilmesi | belge ve sürüm oturumu | ~2 sa |
 | Kılavuz metinlerinin son okuması | belge ve sürüm oturumu | ~1,5 sa |
 | Son test turu: tam testler, uzun koşu, soak, arayüz denetimleri (yerleşim, kontrast, tasarım belirteçleri) | belge ve sürüm oturumu | ~1 sa |
 | Tanıtım videosu | belge ve sürüm oturumu | ~1 sa |
 | Büyük sürüm: sürüm numarası, "Yenilikler" (Türkçe ve İngilizce) ve sürüm notları, kurulum programı ve yalıtılmış kurulum testi, yayın | belge ve sürüm oturumu | ~2 sa |
-| **Toplam** | | **fizik ~5 sa, belge ve sürüm ~7,5 sa; ikisi paralel, sürüm en son** |
+| **Toplam** | | **fizik bitti (29 Kasım); belge ve sürüm ~7,5 sa, sürüm en son** |
 
 Sıra: fizik oturumu işini ve belge yerlerini bitirip haber verir; belge ve sürüm oturumu onun görsellerini çeker, son okumayı ve son test turunu yapar, büyük sürümü en son yayımlar.
 

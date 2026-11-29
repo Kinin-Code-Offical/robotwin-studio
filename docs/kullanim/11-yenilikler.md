@@ -2,7 +2,17 @@
 
 Her sürümde neyin geldiği, neyin değiştiği ve neyin düzeltildiği. Uygulama güncellendikten sonraki ilk açılışta başlangıç sayfası bu sürümün yeniliklerini gösterir; bu sayfaya her zaman **Yardım → 11. Yenilikler** ile ulaşabilirsiniz. Tüm teknik ayrıntılar (İngilizce): [CHANGELOG.md](https://github.com/Kinin-Code-Offical/robotwin-studio/blob/main/CHANGELOG.md).
 
-<!-- [fizik-genisletmeleri] Fizik oturumuna ayrıldı: bir sonraki sürümün notlarında "Fizik" başlığı (sürüm notlarını büyük sürümde belge ve sürüm oturumu yazar; fizik maddelerini siz verin). Doldurun, sonra bu işareti kaldırın. Sayfanın geri kalanını belge ve sürüm oturumu güncel tutar. -->
+## Sonraki sürüm (hazırlanıyor)
+
+### Fizik
+
+- **Esnek gövdeler:** kutu, plaka, çubuk, boru ve kanat gerçek parça gibi eğilir ve burulur. Plaka iki yönde eğilir, ince cidarlı boru ovalleşip burkulur, eğri gövdeler (kemer, halka, silindirik panel) kendi yayında durur. Gerilme, akma ve kalıcı şekil çalışırken izlenir.
+- **Isı ve esnek gövdeler:** kiriş ısınınca uzar, iki ucu tutuluysa ısıl gerilme taşır ve Euler yükünde burkulur. Bimetal şerit Timoshenko'nun eğriliğiyle kıvrılır, malzeme sıcaklıkla yumuşar.
+- **Sıvıların ısısı:** sıvı ıslattığı parçalardan ısı alır, akmazlığı ve yoğunluğu sıcaklıkla değişir. Ölçülmüş havuzlar gibi buharlaşır ve havanın basıncının dediği yerde kaynar (2000 m'de su 93,4 °C).
+- **Buhar:** buhar odaya yükselir, oda havasıyla karışınca sis olarak görünür, soğuk bir kapakta yoğuşup damlar. **Kaplamalar → Buhar yoğunluğu** görünmez buharı da gösterir. Yeni şablon: **Buhar: kaynayan su ve soğuk kapak**.
+- **Kanatlar:** gerçek taşıyıcı çizgi, Glauert'ün çözümüyle %0,5 içinde; esnek kanat kendi kaldırmasıyla eğilir. Motorlu planör kanatlarını yön dümeniyle düzlüyor.
+- **Radyo gölgeleri:** hareket eden metal gövdeler radyoyu bulundukları yerde gölgeler; bakır, kurşun ve invar da metal sayılır.
+- **Düzeltmeler:** su bardağının tabanına batan blok sıkışan suyla bardaktan fırlıyordu; sabit parçaların vidaları havadaydı; plakanın render kaydı düz oynuyordu.
 
 ## 1.7.0 — 26 Kasım 2026
 
