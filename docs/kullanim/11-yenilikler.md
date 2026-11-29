@@ -35,7 +35,7 @@ Her sürümde neyin geldiği, neyin değiştiği ve neyin düzeltildiği. Uygula
 
 - **Araç çubuğu ve etiket:** Dünya ve Devre sayfalarında oynat grubu süre değiştikçe kayıyordu; seçili parçanın etiketi görünüm küpünün ve araç şeritlerinin altında kalıyordu.
 - **Kart:** DRC KiCad'in bulduğu dört şeyi kaçırıyordu (bağlantısız bakır, serigrafi çakışması ve kenarı, peddeki referans); dışa aktarılan kartta referanslar yer değiştiriyordu; aynı kartın her kopyası belleği ayrı dolduruyordu (25 kopyada 1,7 GB → 0,37 GB).
-- **Devre ve besleme:** BJT'nin doyma akımı sıcaklıkla ölçeklenmiyordu; sınırda gezinen besleme her geçişte, servo her harekette uyarı yazıyordu.
+- **Devre ve besleme:** BJT'nin doyma akımı sıcaklıkla ölçeklenmiyordu; sınırda gezinen besleme her geçişte, servo her harekette uyarı yazıyordu; besleme uyarıları parçanın adını iki kez yazıyordu.
 - **Malzemeler:** pirinç ve çinko parçalar PLA gibi benzetiliyordu; LED renkleri büyük harfle yazılınca tanınmıyordu.
 - **Görüntüler:** hareketli görüntülerde gökyüzü bej çıkıyordu; ayrıntılar [CHANGELOG.md](https://github.com/Kinin-Code-Offical/robotwin-studio/blob/main/CHANGELOG.md)'de.
 

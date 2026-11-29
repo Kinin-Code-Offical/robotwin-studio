@@ -222,19 +222,22 @@ namespace RobotTwin.CoreSim.Sandbox
 
         private static string Ms(double s) => (s * 1000).ToString(s < 0.01 ? "0.00" : "0", CultureInfo.InvariantCulture);
 
-        /// <summary>A line for an event, as the run's log shows it.</summary>
+        /// <summary>
+        /// A line for an event, as the run's log shows it beside the part's name (the log's device column, the runner
+        /// event's source), so it starts at the pin: "V+ 4.77 V'a düştü, …".
+        /// </summary>
         public static string Describe(Event e)
         {
             var w = e.Watch;
             string pin = w.Rating.Pin;
             return e.Kind switch
             {
-                EventKind.Ready => $"{w.Name}: {pin} {V(e.Volts)} V, çalışma aralığında (en az {V(w.Rating.Min)} V)",
-                EventKind.BrownOut when e.Folded > 0 => $"{w.Name}: {pin} {Near(e.Volts, w.Rating.Min)} V'a düştü, çalışma sınırının altında (en az {V(w.Rating.Min)} V); son uyarıdan beri {e.Folded} kez daha düşmüştü",
-                EventKind.BrownOut => $"{w.Name}: {pin} {Near(e.Volts, w.Rating.Min)} V'a düştü, çalışma sınırının altında (en az {V(w.Rating.Min)} V)",
-                EventKind.Recovered => $"{w.Name}: {pin} toparlandı; {Ms(e.Duration)} ms sınırın altında kaldı, en düşük {V(e.Volts)} V",
-                _ when e.Folded > 0 => $"{w.Name}: {pin} {Near(e.Volts, w.Rating.Max)} V, en çok {V(w.Rating.Max)} V olmalı; son uyarıdan beri {e.Folded} kez daha aştı",
-                _ => $"{w.Name}: {pin} {Near(e.Volts, w.Rating.Max)} V, en çok {V(w.Rating.Max)} V olmalı"
+                EventKind.Ready => $"{pin} {V(e.Volts)} V, çalışma aralığında (en az {V(w.Rating.Min)} V)",
+                EventKind.BrownOut when e.Folded > 0 => $"{pin} {Near(e.Volts, w.Rating.Min)} V'a düştü, çalışma sınırının altında (en az {V(w.Rating.Min)} V); son uyarıdan beri {e.Folded} kez daha düşmüştü",
+                EventKind.BrownOut => $"{pin} {Near(e.Volts, w.Rating.Min)} V'a düştü, çalışma sınırının altında (en az {V(w.Rating.Min)} V)",
+                EventKind.Recovered => $"{pin} toparlandı; {Ms(e.Duration)} ms sınırın altında kaldı, en düşük {V(e.Volts)} V",
+                _ when e.Folded > 0 => $"{pin} {Near(e.Volts, w.Rating.Max)} V, en çok {V(w.Rating.Max)} V olmalı; son uyarıdan beri {e.Folded} kez daha aştı",
+                _ => $"{pin} {Near(e.Volts, w.Rating.Max)} V, en çok {V(w.Rating.Max)} V olmalı"
             };
         }
 

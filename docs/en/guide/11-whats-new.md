@@ -35,7 +35,7 @@ What each release brought, changed and fixed. After an update, the first start s
 
 - **Toolbar and label:** on the World and Circuit pages the run group moved as the time changed; a selected part's label hid under the view cube and the tool strips.
 - **Board:** the DRC missed four things KiCad finds (unconnected copper, silkscreen overlap and edge, references over pads); exported references moved; every copy of a board filled memory on its own (25 copies: 1.7 GB → 0.37 GB).
-- **Circuit and supply:** a BJT's saturation current did not follow its temperature; a supply hovering on its limit logged every crossing, a servo every move.
+- **Circuit and supply:** a BJT's saturation current did not follow its temperature; a supply hovering on its limit logged every crossing, a servo every move; supply warnings named their part twice.
 - **Materials:** brass and zinc parts were simulated as PLA; LED colours written in capitals were not recognised.
 - **Pictures:** skies came out beige in moving pictures; every detail in [CHANGELOG.md](https://github.com/Kinin-Code-Offical/robotwin-studio/blob/main/CHANGELOG.md).
 
