@@ -391,8 +391,17 @@ namespace RobotWin.Studio.Analysis
             _forces.Unchecked += (_, _) => Seek(_t);
             _air.Checked += (_, _) => Seek(_t);
             _air.Unchecked += (_, _) => Seek(_t);
-            _vapour.Checked += (_, _) => _scene.ShowVapourDensity = true;   // [vapour]
-            _vapour.Unchecked += (_, _) => _scene.ShowVapourDensity = false;
+            _scene.VapourLegendShown = false;   // [vapour] the render's timeline carries the densities (the scene's box sat under its text)
+            _vapour.Checked += (_, _) =>
+            {
+                _scene.ShowVapourDensity = true;
+                Seek(_t);
+            };
+            _vapour.Unchecked += (_, _) =>
+            {
+                _scene.ShowVapourDensity = false;
+                Seek(_t);
+            };
             rightSide.Children.Add(_mode);
             rightSide.Children.Add(new Border { Width = 10 });
             rightSide.Children.Add(_forces);
@@ -629,6 +638,9 @@ namespace RobotWin.Studio.Analysis
             _log.Foreground = Res("B.Text");
             _tabs.Items.Add(new TabItem { Header = "Günlük", Content = _log });
         }
+
+        /// <summary>[vapour] Ticks the vapour density box: the recorded vapour's clear part too, coloured by liquid (a snapshot's "…:vapour").</summary>
+        public void ShowVapourDensity(bool on) => _vapour.IsChecked = on;
 
         private void Show(AnalysisResult r)
         {

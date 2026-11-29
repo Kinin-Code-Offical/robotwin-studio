@@ -475,6 +475,7 @@ namespace RobotTwin.CoreSim.Tests
             // the 100 °C room's air gives the water and the glass a little heat of its own (0.03 %)
             Assert.InRange((warmed + inGlass + latent) / lost, 0.95, 1.002);
             Assert.NotNull(boiling);
+            Assert.Equal(PhysicsEventKind.Information, boiling!.Kind);   // a change of state, not a knock (it was heard and listed as one)
         }
 
         /// <summary>

@@ -50,7 +50,10 @@ namespace RobotTwin.CoreSim.Mechanics
         TriggerExit,
 
         /// <summary>[flex] A flexible body's stress passed its material's yield: past it, it stays bent.</summary>
-        Yielded
+        Yielded,
+
+        /// <summary>[shared] A change of state worth knowing (a liquid starts to boil): information, nothing hit or broke.</summary>
+        Information
     }
 
     public sealed class PhysicsEvent

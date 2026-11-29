@@ -558,7 +558,9 @@ namespace RobotWin.Studio.World
                     var o = World?.Find(pe.Source);
                     // Knocks are information; only something that actually breaks or comes off is a failure.
                     // [trigger] a zone's comings and goings are information: logged, not heard, never a failure
-                    bool trigger = pe.Kind is RobotTwin.CoreSim.Mechanics.PhysicsEventKind.TriggerEnter or RobotTwin.CoreSim.Mechanics.PhysicsEventKind.TriggerExit;
+                    // [shared] a change of state (a liquid boiling) too: it used to come as a knock, heard and listed with the impacts
+                    bool trigger = pe.Kind is RobotTwin.CoreSim.Mechanics.PhysicsEventKind.TriggerEnter or RobotTwin.CoreSim.Mechanics.PhysicsEventKind.TriggerExit
+                        or RobotTwin.CoreSim.Mechanics.PhysicsEventKind.Information;
                     bool broke = !trigger && pe.Kind != RobotTwin.CoreSim.Mechanics.PhysicsEventKind.Impact;
                     if (broke) _sounds.OnEvent(AnalogEventKind.Failure, pe.Source, pe.Message);
                     else if (!trigger) _sounds.Impact(pe.Value, pe.Source);   // [objs] heard where it hit

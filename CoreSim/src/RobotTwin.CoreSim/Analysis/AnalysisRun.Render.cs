@@ -31,6 +31,7 @@ namespace RobotTwin.CoreSim.Analysis
             public Channel? FlexTip, FlexMoment, FlexStress, FlexSafety, FlexSet, FlexThermal, FlexOval;
             public Channel? LiquidMass, LiquidEvaporated, LiquidBoiled;   // [shared] a liquid's mass and its vapour
             public Channel? LiquidVapour, LiquidMist, LiquidCondensed;   // [vapour] its vapour in the air, as mist, condensed back
+            public Channel? LiquidVapourPeak, LiquidMistPeak;   // [vapour] its densest puff's vapour and mist (what the views show)
             public Channel[]? FlexPieces;   // 7 per piece: x y z qw qx qy qz
         }
 
@@ -106,6 +107,8 @@ namespace RobotTwin.CoreSim.Analysis
                     pc.LiquidVapour = Liquid("vapour", "havadaki buharı", "g");
                     pc.LiquidMist = Liquid("mist", "havadaki sisi (yoğuşmuş damlacık)", "g");
                     pc.LiquidCondensed = Liquid("condensed", "parçalarda yoğuşan", "g");
+                    pc.LiquidVapourPeak = Liquid("vapour_peak", "en yoğun buharı (odanınkinin üstünde)", "g/m³");
+                    pc.LiquidMistPeak = Liquid("mist_peak", "en yoğun sisi", "g/m³");
                 }
 
                 if (o.Parameters.ContainsKey("parachute"))
@@ -200,6 +203,17 @@ namespace RobotTwin.CoreSim.Analysis
                     store.Set(p.LiquidVapour!, vapour.InAir * 1000);
                     store.Set(p.LiquidMist!, vapour.Mist * 1000);
                     store.Set(p.LiquidCondensed!, vapour.Condensed * 1000);
+                    double densest = 0, misty = 0;
+                    if (liquid != null && physics != null)
+                        foreach (var v in physics.Vapour)
+                        {
+                            if (v.Source != liquid) continue;
+                            densest = Math.Max(densest, v.VapourDensity);
+                            misty = Math.Max(misty, v.MistDensity);
+                        }
+
+                    store.Set(p.LiquidVapourPeak!, densest * 1000);
+                    store.Set(p.LiquidMistPeak!, misty * 1000);
                 }
 
                 if (p.ChuteOpen != null)

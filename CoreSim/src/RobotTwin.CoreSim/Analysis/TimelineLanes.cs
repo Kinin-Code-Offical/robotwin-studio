@@ -147,6 +147,7 @@ namespace RobotTwin.CoreSim.Analysis
             // [analysis] machines first where there are any (a cell's story is its cylinders, arm and PLC), then the circuit
             int Rank(string g) => g.StartsWith("Makineler", StringComparison.Ordinal) ? 0 : g.StartsWith("Devre", StringComparison.Ordinal) ? 1
                 : g.StartsWith("Eklemler", StringComparison.Ordinal) ? 2 : g.StartsWith("Gövdeler", StringComparison.Ordinal) ? 3
+                : g.StartsWith("Sıvılar", StringComparison.Ordinal) || g.StartsWith("Esnek gövde", StringComparison.Ordinal) ? 3   // [vapour] [flex]
                 : g.StartsWith("Sahne/Gelen", StringComparison.Ordinal) ? 6 : g.StartsWith("Sahne", StringComparison.Ordinal) ? 4 : 5;
             var shown = new Dictionary<string, int>(StringComparer.Ordinal);
             // the playback's own copy of the poses ("Sahne/Poz (oynatma)") repeats the bodies' channels: left out
@@ -190,7 +191,10 @@ namespace RobotTwin.CoreSim.Analysis
             || (name.StartsWith("joint/", StringComparison.Ordinal) && name.EndsWith("/angle", StringComparison.Ordinal))
             || (name.StartsWith("body/", StringComparison.Ordinal) && name.EndsWith("/v", StringComparison.Ordinal))
             || name == "scene/contacts" || name == "scene/peak_contact"
-            || name.StartsWith("machine/", StringComparison.Ordinal);   // [analysis] the machines' and fluid power's state
+            || name.StartsWith("machine/", StringComparison.Ordinal)   // [analysis] the machines' and fluid power's state
+            || name.StartsWith("liquid/", StringComparison.Ordinal)   // [vapour] a liquid's mass, what evaporated, boiled and condensed, its steam
+            || (name.StartsWith("flex/", StringComparison.Ordinal) && (name.EndsWith("/tip", StringComparison.Ordinal) || name.EndsWith("/stress", StringComparison.Ordinal)
+                || name.EndsWith("/thermal", StringComparison.Ordinal)));   // [flex] how far it bends, how hard it is loaded
 
         private static int PinOrder(string pin) =>
             pin.StartsWith("GPIO", StringComparison.Ordinal) && int.TryParse(pin.Substring(4), out int g) ? g

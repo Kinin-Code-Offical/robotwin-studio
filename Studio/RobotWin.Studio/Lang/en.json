@@ -10142,6 +10142,8 @@
   "{…} · havadaki buharı": "{0} · its vapour in the air",
   "{…} · havadaki sisi (yoğuşmuş damlacık)": "{0} · its mist in the air (condensed droplets)",
   "{…} · parçalarda yoğuşan": "{0} · condensed on parts",
+  "{…} · en yoğun buharı (odanınkinin üstünde)": "{0} · its densest vapour (above the room's own)",
+  "{…} · en yoğun sisi": "{0} · its densest mist",
   "{…} buharı: en yoğun {…} g/m³": "{0} vapour: densest {1} g/m³",
   "{…} · sıvı kütlesi": "{0} · liquid mass",
   "{…} · buharlaşan kütle": "{0} · mass evaporated",

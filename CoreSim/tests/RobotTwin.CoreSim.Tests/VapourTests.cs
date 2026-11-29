@@ -177,6 +177,57 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         /// <summary>
+        /// [vapour] A saved render keeps its steam: the recorded puffs (place, size, liquid, vapour, mist, temperature) come
+        /// back from the file as they were, so a render opened again replays the steam and its density view.
+        /// </summary>
+        [Fact]
+        public void ASavedRenderKeepsItsSteam()
+        {
+            var (w, _, _) = Glass("water", 95, false);
+            var p = Build(w);
+            var track = new RobotTwin.CoreSim.Analysis.VapourTrack();
+            for (int i = 1; i <= 600; i++)
+            {
+                p.Advance(1e-3, null);
+                if (i % 200 == 0) track.Add(i * 1e-3, p.Vapour);
+            }
+
+            Assert.True(track.Frames.Last().Length > 0, "there is steam to keep");
+            var r = new RobotTwin.CoreSim.Analysis.AnalysisResult { Vapour = track };
+            string path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "rw-vapour-" + Guid.NewGuid().ToString("N") + ".rwanalysis");
+            try
+            {
+                r.Save(path);
+                var back = RobotTwin.CoreSim.Analysis.AnalysisResult.Load(path).Vapour;
+                Assert.NotNull(back);
+                Assert.Equal(track.Times, back!.Times);
+                for (int f = 0; f < track.Frames.Count; f++)
+                {
+                    Assert.Equal(track.Frames[f].Length, back.Frames[f].Length);
+                    for (int k = 0; k < track.Frames[f].Length; k++)
+                    {
+                        var a = track.Frames[f][k];
+                        var b = back.Frames[f][k];
+                        Assert.Equal(a.Species, b.Species);
+                        Assert.Equal(a.Radius, b.Radius);
+                        Assert.Equal(a.VapourDensity, b.VapourDensity);
+                        Assert.Equal(a.MistDensity, b.MistDensity);
+                        Assert.Equal(a.Temperature, b.Temperature);
+                        Assert.True((a.Position - b.Position).Length < 1e-6);
+                    }
+                }
+
+                Assert.Equal(1, back.FrameAt(0.45));
+                Assert.Equal(-1, back.FrameAt(0.1));
+                _out.WriteLine($"{track.Frames.Count} frames, {track.Frames.Sum(f => f.Length)} puffs saved and read back");
+            }
+            finally
+            {
+                if (System.IO.File.Exists(path)) System.IO.File.Delete(path);
+            }
+        }
+
+        /// <summary>
         /// [vapour] Ethanol's vapour is heavier than air (46 g/mol to 29): over a 20 °C glass of it, it spills over the rim and
         /// stays low, while water's from a 60 °C glass rises.
         /// </summary>

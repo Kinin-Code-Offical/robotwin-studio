@@ -159,6 +159,7 @@ namespace RobotWin.Studio.Pages
                 // A saved render, replayed without computing it again.
                 w.ShowSaved(RobotTwin.CoreSim.Analysis.AnalysisResult.Load(args[fi + 1]));
                 w.SetColourMode(mode);
+                if (_snapshotModes.Contains("vapour")) w.ShowVapourDensity(true);   // [vapour]
                 Scale();
                 w.SeekTo(seek);
                 return;
@@ -168,6 +169,7 @@ namespace RobotWin.Studio.Pages
             w.RenderNow().ContinueWith(_ =>
             {
                 w.SetColourMode(mode);
+                if (_snapshotModes.Contains("vapour")) w.ShowVapourDensity(true);   // [vapour] "…:vapour": the render's density view
                 Scale();
                 w.SeekTo(seek);
                 if (si >= 0 && si + 1 < args.Length) w.SaveResult(args[si + 1]);   // keep the result to replay or inspect

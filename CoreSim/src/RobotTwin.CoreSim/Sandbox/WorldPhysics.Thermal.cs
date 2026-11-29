@@ -263,7 +263,7 @@ namespace RobotTwin.CoreSim.Sandbox
             l.BoilPending += kg;
             if (l.Boiling) return;
             l.Boiling = true;
-            Scene.Report(new PhysicsEvent(Scene.Time, l.Object.Id, PhysicsEventKind.Impact, $"{l.Object.Name} ({kind.Name}) {l.BoilingPoint:0.#} °C'de kaynıyor", l.T, false));
+            Scene.Report(new PhysicsEvent(Scene.Time, l.Object.Id, PhysicsEventKind.Information, $"{l.Object.Name} ({kind.Name}) {l.BoilingPoint:0.#} °C'de kaynıyor", l.T, false));
         }
 
         /// <summary>[shared] What has left a liquid as vapour, boiled or evaporated, leaves its surface a particle at a time.</summary>

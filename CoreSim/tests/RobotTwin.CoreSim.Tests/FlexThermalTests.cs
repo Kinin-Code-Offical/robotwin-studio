@@ -135,7 +135,7 @@ namespace RobotTwin.CoreSim.Tests
 
                 p.SetTemperature(bar.Id, cooledTo);
                 for (int i = 0; i < 700; i++) p.Advance(1e-3, null);
-                Assert.Empty(p.DrainEvents().Where(e => e.Message.Contains("akma")));
+                Assert.DoesNotContain(p.DrainEvents(), e => e.Message.Contains("akma"));
                 return (worst, p.FlexTip(bar.Id)!.Value.Z);
             }
 

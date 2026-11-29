@@ -33,6 +33,12 @@ namespace RobotWin.Studio.World
         };
 
         private DateTime _vapourBuilt;
+
+        /// <summary>
+        /// [vapour] Whether the scene draws the density view's legend itself (the World view); the render window has its
+        /// timeline's densest-vapour and densest-mist lanes instead (its own text sat over the box).
+        /// </summary>
+        public bool VapourLegendShown { get; set; } = true;
         private double _vapourPlaybackTime = double.NaN;
         private bool _showVapourDensity;
         private bool _vapourLegendAdded;
@@ -179,7 +185,7 @@ namespace RobotWin.Studio.World
         /// <summary>[vapour] The density view's legend: each liquid's vapour, its colour and its densest puff (g/m³ over the room's).</summary>
         private void VapourLegend(Dictionary<string, double> densest)
         {
-            if (!_showVapourDensity || densest.Count == 0)
+            if (!_showVapourDensity || densest.Count == 0 || !VapourLegendShown)
             {
                 _vapourLegend.Visibility = Visibility.Collapsed;
                 return;
