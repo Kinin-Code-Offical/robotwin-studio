@@ -272,7 +272,7 @@ namespace RobotWin.Studio.Models3D
                     {
                         var inst = it.Make();
                         int tris = CountTriangles(inst.Root);
-                        report.AppendLine($"{page.Key,-14} {it.Title,-28} {inst.Bounds.SizeX,6:0.0} x {inst.Bounds.SizeY,6:0.0} x {inst.Bounds.SizeZ,6:0.0} mm  tris={tris}  anchors={inst.PadAnchors.Count}");
+                        report.AppendLine($"{page.Key,-14} {it.Title,-28} {inst.Bounds.SizeX,6:0.0} x {inst.Bounds.SizeY,6:0.0} x {inst.Bounds.SizeZ,6:0.0} mm  tris={tris}  anchors={inst.PadAnchors.Count}{BodyAndPorts(inst)}");
                         tile = Tile(inst, it.Title, it.Board, tileW, tileH);
                     }
                     catch (Exception ex)
@@ -451,6 +451,28 @@ namespace RobotWin.Studio.Models3D
             enc.Frames.Add(BitmapFrame.Create(bmp));
             using var fs = File.Create(Path.Combine(folder, "gallery-8-vehicles.png"));
             enc.Save(fs);
+        }
+
+        /// <summary>
+        /// [shared] What a world's physics takes from the model: its body's box (the main shell, as ObjectModels reads it) and
+        /// its moving parts' pivots and axes (mm), so the headless geometry can be checked against the app's.
+        /// </summary>
+        private static string BodyAndPorts(ComponentInstance inst)
+        {
+            var c = System.Globalization.CultureInfo.InvariantCulture;
+            var sb = new StringBuilder();
+            foreach (var child in inst.Root.Children)
+            {
+                if (child is GeometryModel3D gm && gm.Material is MaterialGroup mg && inst.Body != null && mg.Children.Contains(inst.Body))
+                {
+                    var b = gm.Bounds;
+                    sb.Append(string.Format(c, "  body=({0:0.##},{1:0.##},{2:0.##})..({3:0.##},{4:0.##},{5:0.##})", b.X, b.Y, b.Z, b.X + b.SizeX, b.Y + b.SizeY, b.Z + b.SizeZ));
+                }
+            }
+
+            foreach (var m in inst.Moving)
+                sb.Append(string.Format(c, "  {0}=({1:0.##},{2:0.##},{3:0.##}) axis ({4:0.##},{5:0.##},{6:0.##})", m.Name, m.Pivot.X, m.Pivot.Y, m.Pivot.Z, m.Axis.X, m.Axis.Y, m.Axis.Z));
+            return sb.ToString();
         }
 
         internal static int CountTriangles(Model3D m)
