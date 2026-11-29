@@ -395,7 +395,7 @@ Sonraki sürümlere bırakılanlar (büyük sürümle bağlantısız): RP2040 ve
   - 2204 ve 2212'nin gövde malzemesi yoktu: çarpışma kutusu modelin tamamıydı, 33 mm'lik faz kablolarıyla 61 mm. Artık zilin içindeki stator.
   - 2212, 2204 boyunda çiziliyordu; pervanesi başsız koşudakinden 14 mm alçaktaydı. Artık 32 mm.
   - Dokuz motor ön ayarında uygulamanın ve başsız koşunun çarpışma kutusu, kütlesi ve mil portu birebir aynı (uygulamanın kendi koşucusundan okunup karşılaştırıldı). 40 şablon uygulamanın koşucusunda 20 s arızasız çalışıyor.
-- [ ] Kalan: 130 motorunun gövdesi 2,5 mm zemine giriyor (yuvarlak yanı altta, ekseni 7,5 mm'de); uygulamada ve başsız koşuda aynı.
+- [x] 130 motoru yuvarlak yanının üstünde yatıyor ve 2,5 mm zemine giriyordu. Artık ekseni çevresinde çeyrek tur döndürülmüş, yassı yüzünün üstünde duruyor; mili yine 7,5 mm'de, uç kapağın çıkıntısı üstte. Uygulama ile başsız koşu birebir aynı (çarpışma kutusu ve mil portu, uygulamanın koşucusundan okunarak).
 - [x] **Sıvının yoğunluğu sıcaklığıyla değişiyor, sıvı kaynıyor** (`SharedPhysicsTests`):
   - Yoğunluk: suda Kell'in denklemi (80 °C'de 971,8 kg/m³), öbürlerinde genleşme katsayısı (etil alkol 1,09e-3/K, yağ ~7e-4/K). Parçacıklar kütlelerini korur, sıcak yoğunluğa tutulur: 20 °C'den 80 °C'ye ısınan su sütunu ×1,0289 uzuyor (yoğunluklar ×1,0272). Sıcak yerleştirilen sıvı hacmini o sıcaklığın yoğunluğuyla doldurur.
   - Bulunuşu: önce 20 °C yoğunluğuyla kurulup ilk ısı adımında ısınıyordu; 99,5 °C'lik su bir anda %4 şişiyor ve içine düşen bloğu bardaktan 38 cm yukarı atıyordu.

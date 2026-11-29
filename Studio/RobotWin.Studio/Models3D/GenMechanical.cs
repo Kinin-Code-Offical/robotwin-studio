@@ -199,7 +199,8 @@ namespace RobotWin.Studio.Models3D
             else if (m.Contains("TT")) TtMotor(b, a, bb);
             else if (m.Contains("130"))
             {
-                if (!Real130(b, a, bb)) Can130(b, -13.75, 0, 7.5, a, bb, true);
+                if (!Real130(b, a, bb))
+                    using (b.At(OnFlats)) Can130(b, -13.75, 0, 7.5, a, bb, true);
             }
             else TtMotor(b, a, bb);
         }
@@ -217,12 +218,22 @@ namespace RobotWin.Studio.Models3D
         }
 
         /// <summary>130-size motor from the maker's CAD model: axis along x at z = 7.5, shaft tip at x = −22.75, end cap toward +x.</summary>
+        /// <summary>
+        /// [shared] A 130 rests on a flat: turned a quarter about its axis (7.5 mm up), the end cap's rim on the other side up.
+        /// It lay on its round side and sank 2.5 mm into the floor.
+        /// </summary>
+        private static readonly Matrix3D OnFlats = Mx.T(0, 0, -7.5) * Mx.Rx(-90) * Mx.T(0, 0, 7.5);
+
         private static bool Real130(PartBuilder b, string padA, string padB)
         {
-            if (!BundledModels.Draw(b, "motor-130", 0x5A5A5Au, c => c.R == 0x73 ? Mat.Plastic(0x2C2C30u, 0.2) : null, c => c.R == 0x5A ? Color.FromRgb(0xC9, 0xCC, 0xD2) : c, 0.8)) return false;
-            EndTabs(b, 15.25, 7.5, padA, padB);
-            b.Heat(P(-1.75, 0, 15.0));
-            b.Rotating("shaft", P(-13.75, 0, 7.5), V(-1, 0, 0), P(-22.75, 0, 7.5));   // [shared] where a prop or a wheel goes (it had no port)
+            using (b.At(OnFlats))
+            {
+                if (!BundledModels.Draw(b, "motor-130", 0x5A5A5Au, c => c.R == 0x73 ? Mat.Plastic(0x2C2C30u, 0.2) : null, c => c.R == 0x5A ? Color.FromRgb(0xC9, 0xCC, 0xD2) : c, 0.8)) return false;
+                EndTabs(b, 15.25, 7.5, padA, padB);
+                b.Heat(P(-1.75, 0, 15.0));
+                b.Rotating("shaft", P(-13.75, 0, 7.5), V(-1, 0, 0), P(-22.75, 0, 7.5));   // [shared] where a prop or a wheel goes (it had no port)
+            }
+
             return true;
         }
 

@@ -193,10 +193,11 @@ namespace RobotTwin.CoreSim.Automation
 
                 if (model.Contains("130"))
                 {
-                    // A 130 can along x (Ø20, flats to the sides), the shaft out of its front (−x), terminals at the back.
+                    // A 130 can along x lying on a flat (Ø20 across, 15 between the flats, its end cap's rim 17 high), the shaft out
+                    // of its front (−x) 7.5 mm up, terminals at the back.
                     return new WorldBodyGeometry
                     {
-                        Min = new Vec3(-0.02275, -0.0075, -0.0025), Max = new Vec3(0.00725, 0.0075, 0.0175), MassKg = 0.03,
+                        Min = new Vec3(-0.02275, -0.010, 0), Max = new Vec3(0.00725, 0.010, 0.015), MassKg = 0.03,
                         PortName = "shaft", PortPivot = new Vec3(-0.02275, 0, 0.0075), PortAxis = -Vec3.UnitX
                     };
                 }
