@@ -2167,7 +2167,7 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l)
         TextOutW(dc, Dp(100), Dp(14), AppName, (int)wcslen(AppName));
         SelectObject(dc, g_font);
         SetTextColor(dc, RGB(0xC8, 0xC8, 0xCC));
-        std::wstring sub = std::wstring(Tx(L"Sürüm ", L"Version ")) + AppVersion + L"  ·  " + (g_opt.modify ? Tx(L"bileşenleri değiştir", L"change the components") : Tx(L"kurulum", L"setup"));
+        std::wstring sub = std::wstring(Tx(L"Sürüm ", L"Version ")) + AppVersion + L" · " + Tx(L"Erken erişim", L"Early access") + L"  ·  " + (g_opt.modify ? Tx(L"bileşenleri değiştir", L"change the components") : Tx(L"kurulum", L"setup"));
         TextOutW(dc, Dp(102), Dp(52), sub.c_str(), (int)sub.size());
         RECT rule{ 0, Dp(480), rc.right, Dp(480) + 1 };
         FillRect(dc, &rule, GetSysColorBrush(COLOR_3DLIGHT));

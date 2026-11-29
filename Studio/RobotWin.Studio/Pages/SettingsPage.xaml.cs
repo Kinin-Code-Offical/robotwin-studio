@@ -228,7 +228,7 @@ namespace RobotWin.Studio.Pages
                     um.Refresh();
                 }));
                 string skipped = string.IsNullOrEmpty(S.SkippedUpdateVersion) ? string.Empty : $" · atlanan sürüm: {S.SkippedUpdateVersion}";
-                c.Children.Add(new TextBlock { Text = $"Yüklü sürüm {um.CurrentVersion} · {um.Install.ModeText} · {um.Install.ContentText}{skipped}", Style = (Style)FindResource("Text.Caption"), Margin = new Thickness(0, 0, 0, 10), TextWrapping = TextWrapping.Wrap });
+                c.Children.Add(new TextBlock { Text = $"Yüklü sürüm {Updates.AppVersion.Text} · {um.Install.ModeText} · {um.Install.ContentText}{skipped}", Style = (Style)FindResource("Text.Caption"), Margin = new Thickness(0, 0, 0, 10), TextWrapping = TextWrapping.Wrap });
                 var row = new StackPanel { Orientation = Orientation.Horizontal };
                 var check = new Button { Content = "Güncellemeleri denetle" };
                 check.Click += (_, _) =>

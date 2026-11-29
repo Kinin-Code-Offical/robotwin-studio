@@ -540,7 +540,7 @@ namespace RobotWin.Studio.Pages
             title.Children.Add(new TextBlock { Text = "RobotWin Studio", Style = (Style)FindResource("Text.Hero") });
             title.Children.Add(new TextBlock
             {
-                Text = $"Sürüm {UpdateManager.Current.CurrentVersion} · Devre, PCB, kod, 3D modelleme ve gerçek fizikli açık dünyada robot simülasyonu.",
+                Text = $"Sürüm {AppVersion.Text} · Devre, PCB, kod, 3D modelleme ve gerçek fizikli açık dünyada robot simülasyonu.",
                 Style = (Style)FindResource("Text.Body"),
                 Margin = new Thickness(0, 4, 0, 0)
             });
@@ -733,6 +733,7 @@ namespace RobotWin.Studio.Pages
             var ver = new StackPanel();
             ver.Children.Add(new TextBlock { Text = "Yüklü sürüm", Style = (Style)FindResource("Text.Caption") });
             ver.Children.Add(new TextBlock { Text = um.CurrentVersion.ToString(), Style = (Style)FindResource("Text.Title"), FontSize = Shell.TypeScale.Headline, Margin = new Thickness(0, 2, 0, 0) });
+            ver.Children.Add(new TextBlock { Text = AppVersion.Channel, Style = (Style)FindResource("Text.Caption") });   // [ea]
             line.Children.Add(ver);
             var mode = new TextBlock
             {

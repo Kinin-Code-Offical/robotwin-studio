@@ -92,8 +92,45 @@ public class ReleaseParsingTests
         Assert.Equal(full.Sha256, ChecksumParser.Expected(r, full));
         Assert.Equal(light.Sha256, ChecksumParser.Expected(r, light));
         Assert.NotEqual(ChecksumParser.Expected(r, full), ChecksumParser.Expected(r, light));
-        Assert.Equal("v1.0.0", UpdateLogic.FindUpdate(new[] { r }, SemVersion.Parse("0.9.0")!, false, null)!.Tag);
-        Assert.Null(UpdateLogic.FindUpdate(new[] { r }, SemVersion.Parse("1.0.0")!, false, null));
+        // [ea] published as 1.0.0 before early access numbering: it compares as 0.0.0, older than any 0.x copy
+        Assert.Equal(SemVersion.Parse("0.0.0"), r.Version);
+        Assert.Null(UpdateLogic.FindUpdate(new[] { r }, SemVersion.Parse("0.8.0")!, false, null));
+    }
+
+    [Theory]
+    [InlineData("v1.7.0", "0.7.0")]
+    [InlineData("v1.6.1", "0.6.1")]
+    [InlineData("v1.0.0", "0.0.0")]
+    [InlineData("v0.8.0", "0.8.0")]
+    [InlineData("v0.9.0-beta.1", "0.9.0-beta.1")]
+    [InlineData("v2.0.0", "2.0.0")]
+    public void ReleasesFromBeforeEarlyAccessCompareAsZeroX(string tag, string version) =>
+        Assert.Equal(SemVersion.Parse(version), SemVersion.FromTag(tag));
+
+    [Fact]
+    public void NoOldReleaseLooksNewerThanAnEarlyAccessCopy()
+    {
+        // [ea] GitHub still lists 1.6.1 and 1.7.0, bigger numbers than 0.8.0 but older releases
+        const string json = """
+        [
+          { "tag_name": "v1.7.0", "name": "RobotWin Studio 1.7.0", "published_at": "2026-11-26T09:00:00Z", "assets": [] },
+          { "tag_name": "v1.6.1", "published_at": "2026-11-24T09:00:00Z", "assets": [] }
+        ]
+        """;
+        var current = SemVersion.Parse("0.8.0")!;
+        var releases = ReleaseParser.Parse(json);
+        Assert.Null(UpdateLogic.FindUpdate(releases, current, true, null));
+        Assert.Equal("1.7.0", releases.First(r => r.Tag == "v1.7.0").DisplayVersion);   // shown as it was published
+        Assert.True(releases.All(r => r.Version! < current));
+
+        const string withNext = """
+        [
+          { "tag_name": "v0.9.0", "published_at": "2026-12-20T09:00:00Z", "assets": [] },
+          { "tag_name": "v1.7.0", "published_at": "2026-11-26T09:00:00Z", "assets": [] }
+        ]
+        """;
+        var later = ReleaseParser.Parse(withNext);
+        Assert.Equal("v0.9.0", UpdateLogic.FindUpdate(later, current, false, null)!.Tag);
     }
 
     [Fact]

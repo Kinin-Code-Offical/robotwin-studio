@@ -17,6 +17,8 @@ Büyük sürüme giden liste neredeyse kapandı: aşağıdaki bölümlerde 230'u
 | Büyük sürüm: sürüm numarası, "Yenilikler" (Türkçe ve İngilizce) ve sürüm notları, kurulum programı ve yalıtılmış kurulum testi, yayın | belge ve sürüm oturumu | ~2 sa |
 | **Toplam** | | **fizik oturumu render penceresini bitiriyor; belge ve sürüm ~3,5 sa, sürüm en son** |
 
+**Sürüm numarası (29 Kasım):** proje erken erişimde; sürümler 0.8.0'dan başlayarak 0.x, her yerde "Erken erişim" etiketiyle. 1.0–1.7 olarak yayımlananlar güncelleyicide 0.0–0.7 sayılır (hiçbiri 0.8'den yeni görünmez); kurulu eski 1.x'lerin kendiliğinden güncellenmesi istenmedi.
+
 Sıra: fizik oturumu işini ve belge yerlerini bitirip haber verir; belge ve sürüm oturumu onun görsellerini çeker, son okumayı ve son test turunu yapar, büyük sürümü en son yayımlar.
 
 **Sonraki sürüme bırakılanlar** (büyük sürümle bağlantısız):

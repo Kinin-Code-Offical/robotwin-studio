@@ -32,6 +32,7 @@ tr:
   dl_loading: Son sürüm aranıyor…
   dl_error: Son sürüm alınamadı; sürümler sayfasından indirin.
   requirements: Windows 10/11, 64 bit
+  early_access: Erken erişim (0.x)
   run_title: Çalışırken
   run_arm: Arduino Uno kodunu çalıştırıyor; iki servo kolu döndürüyor.
   run_pour: Servo su dolu bardağı deviriyor; su parçacık parçacık kâseye dökülüyor.
@@ -78,6 +79,7 @@ en:
   dl_loading: Looking up the latest release…
   dl_error: Could not reach the latest release; download it from the releases page.
   requirements: Windows 10/11, 64-bit
+  early_access: Early access (0.x)
   run_title: See it run
   run_arm: An Arduino Uno runs its sketch; the two servos turn the arm.
   run_pour: A servo tips a glass of water; the water pours into the bowl particle by particle.

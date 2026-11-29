@@ -176,7 +176,7 @@ namespace RobotWin.Studio.Shell
             });
             name.Children.Add(new TextBlock
             {
-                Text = Lang.T("Sürüm") + " " + version, FontFamily = ui, FontSize = 12.5, Foreground = B(Text, 0xD0), Margin = new Thickness(58, 4, 0, 0),
+                Text = Lang.T("Sürüm") + " " + version + " · " + Lang.T(Updates.AppVersion.Channel), FontFamily = ui, FontSize = 12.5, Foreground = B(Text, 0xD0), Margin = new Thickness(58, 4, 0, 0),   // [ea]
             });
             root.Children.Add(name);
 

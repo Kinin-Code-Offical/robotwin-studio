@@ -178,6 +178,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Early access, numbered 0.x:** RobotWin Studio is in early access and from 0.8.0 on its versions are 0.x; the splash, Help, Settings, the start page's update card and the setup show "Early access" beside the version. The releases published as 1.0–1.7 compare as 0.0–0.7, so the updater never offers one of them as newer; they keep their published names in the lists
 - **A still 3D view costs next to nothing:** a frame in which nothing changed (the same things in the same places with the same materials and pictures, the same lights, camera and size) is left on screen: the GPU does no work, the interface does not wait for it and WPF has nothing to compose. In the 1.5 s after a world opens the interface spent 211 ms drawing the glider, now 8 ms; the factory cell 511 ms, now 54.
 - **Camera sensors and the model gallery draw on the GPU:** a world's simulated cameras render with the same GPU renderer as the world view (its lighting, shadows and materials), WPF's software bitmap only when Direct3D 11 cannot start; the camera line follower's sensor time fell from 0.16 to 0.02 ms on average (worst 9.1 → 0.9 ms). The model gallery's pictures are drawn the same way: 4 s instead of 9.
 - **Cables settle sooner when a run starts:** a wire that has come to rest skips the rest of its settling schedule (limp, it goes on to the stiffening; stiff, it is done once still for 10 steps). The motor glider's cables settled in 222 ms, now 30 ms.

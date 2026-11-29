@@ -57,6 +57,16 @@ namespace RobotWin.Studio.Updates
             return new SemVersion(n[0], n[1], n[2], pre);
         }
 
+        /// <summary>
+        /// [ea] A release's tag as a version to compare: the releases published as 1.0–1.7, before early access numbering,
+        /// are 0.0–0.7, so a 0.8 or later copy never takes them for newer ones. Other tags as they read.
+        /// </summary>
+        public static SemVersion? FromTag(string? tag)
+        {
+            var v = Parse(tag);
+            return v != null && v.Major == 1 && v.Minor <= 7 ? new SemVersion(0, v.Minor, v.Patch, v.Prerelease) : v;
+        }
+
         public static SemVersion FromVersion(Version v) => new SemVersion(v.Major, Math.Max(0, v.Minor), Math.Max(0, v.Build), string.Empty);
 
         public int CompareTo(SemVersion? other)
@@ -164,7 +174,8 @@ namespace RobotWin.Studio.Updates
         public bool HasComponents => Assets.Any(a => a.IsComponent);
 
         /// <summary>"2.1.0" (or the tag when it is not a version).</summary>
-        public string DisplayVersion => Version?.ToString() ?? Tag;
+        /// <summary>The version as it was published (a 1.x release keeps its 1.x name; it compares as 0.x: <see cref="SemVersion.FromTag"/>).</summary>
+        public string DisplayVersion => SemVersion.Parse(Tag)?.ToString() ?? Tag;
 
         public string Title => string.IsNullOrWhiteSpace(Name) ? "RobotWin Studio " + DisplayVersion : Name;
     }
@@ -204,7 +215,7 @@ namespace RobotWin.Studio.Updates
             {
                 Tag = tag,
                 Name = Str(e, "name"),
-                Version = SemVersion.Parse(tag),
+                Version = SemVersion.FromTag(tag),   // [ea] 1.0–1.7 compare as 0.0–0.7
                 IsPrerelease = Bool(e, "prerelease"),
                 IsDraft = Bool(e, "draft"),
                 Body = Str(e, "body").Replace("\r\n", "\n"),
