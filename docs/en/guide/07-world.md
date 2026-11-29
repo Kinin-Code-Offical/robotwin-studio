@@ -265,6 +265,8 @@ Equations and validation: [Liquids](../physics/07-liquids.md).
 
 ![Steam condensing on the cold lid drips back into the glass](../../images/en/world-vapour-drips.gif)
 
+![The render window: on the timeline the water's mass falls while the evaporated mass rises; vapour in the air, mist and condensed mass have their own lanes](../../images/en/world-render-steam.png)
+
 ### 3D models
 
 Add your own model with **External model → Import 3D model or robot (STL, OBJ, PLY, DAE, STEP, IGES, URDF)…**. Mass, centre of mass and inertia are computed from the material. A part you made on the Part page comes here as one body with **Put into the test world as a single body (obstacle, ramp …)** in its right-click menu; the robot's parts go to its assembly with **Send to assembly** ([5. Part](05-model.md), [6. Assembly](06-assembly.md)).

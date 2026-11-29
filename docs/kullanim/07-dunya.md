@@ -265,6 +265,8 @@ Denklemler ve doğrulama: [Sıvılar](../fizik/07-sivilar.md).
 
 ![Soğuk kapakta yoğuşan buhar damla damla bardağa geri düşüyor](../images/world-vapour-drips.gif)
 
+![Render penceresi: zaman çizelgesinde suyun kütlesi azalırken buharlaşan kütle artıyor; havadaki buhar, sis ve yoğuşan kütle de kendi şeritlerinde](../images/world-render-steam.png)
+
 ### 3D modeller
 
 **Dışarıdan model → 3D model ya da robot içe aktar (STL, OBJ, PLY, DAE, STEP, IGES, URDF)…** ile kendi modelinizi ekleyin. Kütle, ağırlık merkezi ve eylemsizlik malzemeden hesaplanır. Parça sayfasında yaptığınız bir parçayı sağ tık menüsündeki **Test dünyasına tek gövde olarak koy** ile buraya getirebilirsiniz. Robotun parçaları ise **Montaja gönder** ile robotun montajına gider ([5. Parça](05-modelle.md), [6. Montaj](06-montaj.md)).

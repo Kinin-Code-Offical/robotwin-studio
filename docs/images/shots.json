@@ -56,6 +56,7 @@
     "world-flex-bodies": {"args": ["--page", "world", "--fault", "esnek-govdeler:clean", "--simulate", "2", "--size", "1600x1000"], "crop": [370, 150, 1690, 1150]},
     "world-motor-glider": {"args": ["--page", "world", "--fault", "motor-glider:clean", "--simulate", "6", "--size", "1600x1000"], "crop": [450, 200, 1690, 1000]},
     "world-motor-glider-run": {"args": ["--page", "world", "--fault", "motor-glider:clean:follow", "--simulate", "3", "--size", "1600x1000", "--frames", "40", "--frame-interval", "100", "--frame-crop", "450,150,1240,850", "--frame-scale", "0.6"], "gif": true},
+    "world-render-steam": ["--page", "world", "--fault", "buhar-kapak:clean", "--analysis", "--render-seconds", "2", "--render-at", "1.8", "--render-accuracy", "Standard", "--wait", "100", "--size", "1600x1000"],
     "project-check": ["--page", "schematic", "--fault", "check-demo", "--size", "1600x1000", "--wait", "20"],
     "project-check-notice": ["--page", "schematic", "--fault", "check-notice", "--size", "1600x1000", "--wait", "12"],
     "project-check-montaj": ["--page", "schematic", "--fault", "check-montaj", "--size", "1600x1000", "--wait", "20"],
