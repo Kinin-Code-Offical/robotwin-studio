@@ -246,8 +246,17 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
                 case Esp32RadioOp.SppEnd:
                     m.SppEnd(e, t);
                     return 0;
-                case Esp32RadioOp.SppConnect:
-                    return P.I32(i, 0) != 0 ? m.SppConnect(e, P.Str(i, 4, 32), null, t) : m.SppConnect(e, null, Slice(i, 36, 6), t);
+                case Esp32RadioOp.SppConnect:   // byte 42: BluetoothSerial's (Bluedroid's inquiry and wait)
+                {
+                    bool bluedroid = n > 42 && i[42] != 0;
+                    return P.I32(i, 0) != 0 ? m.SppConnect(e, P.Str(i, 4, 32), null, t, bluedroid: bluedroid) : m.SppConnect(e, null, Slice(i, 36, 6), t, bluedroid: bluedroid);
+                }
+                case Esp32RadioOp.SppPin:
+                {
+                    int length = Math.Max(0, Math.Min(16, Math.Min(P.I32(i, 0), n - 4)));
+                    e.SppOffer = System.Text.Encoding.ASCII.GetString(i, 4, length);
+                    return 0;
+                }
                 case Esp32RadioOp.SppWrite:
                     return m.SppWrite(e, P.I32(i, 0), Slice(i, 4, n - 4), t);
                 case Esp32RadioOp.SppRead:

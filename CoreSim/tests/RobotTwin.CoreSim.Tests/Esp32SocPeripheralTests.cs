@@ -825,7 +825,8 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal("esp_camera", RobotTwin.CoreSim.Design.Esp32Parts.EmulatorGap("#include \"esp_camera.h\""));
             Assert.Null(RobotTwin.CoreSim.Design.Esp32Parts.EmulatorGap("#include <BLEDevice.h>"));   // [ble] Bluedroid on the emulated controller
             Assert.Null(RobotTwin.CoreSim.Design.Esp32Parts.EmulatorGap("#include <NimBLEDevice.h>"));   // [ble] NimBLE's host too
-            Assert.Equal("Bluetooth", RobotTwin.CoreSim.Design.Esp32Parts.EmulatorGap("#include <BluetoothSerial.h>"));
+            Assert.Null(RobotTwin.CoreSim.Design.Esp32Parts.EmulatorGap("#include <BluetoothSerial.h>"));   // [bt-classic] Bluedroid's BR/EDR side too
+            Assert.Equal("Bluetooth", RobotTwin.CoreSim.Design.Esp32Parts.EmulatorGap("#include <Bluepad32.h>"));
             Assert.Null(RobotTwin.CoreSim.Design.Esp32Parts.EmulatorGap("// WiFi.h is not used here"));
         }
 

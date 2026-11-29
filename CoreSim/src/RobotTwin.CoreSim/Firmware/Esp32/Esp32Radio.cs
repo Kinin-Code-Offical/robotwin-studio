@@ -66,6 +66,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
         public const int SppRead = 0x84;          // in: i32 conn   out: payload   ret: bytes, -1 closed
         public const int SppPoll = 0x85;          // out: i32 kind, i32 conn, u8 peer[6]   ret: 1 event / 0 none
         public const int SppDisconnect = 0x86;    // in: i32 conn
+        public const int SppPin = 0x87;           // in: i32 len, char pin[16]: the PIN setPin gave (legacy pairing)
 
         public const int PadEnable = 0x40;        // in: i32 allow_new
         public const int PadPoll = 0x41;          // out: 4 × pad record (96 bytes)

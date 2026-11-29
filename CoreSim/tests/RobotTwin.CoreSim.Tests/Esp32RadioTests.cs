@@ -491,7 +491,7 @@ void loop() { delay(10); }
 
         /// <summary>
         /// [spp] BluetoothSerial between two boards: the master finds the slave by name after an inquiry (1.28 s), a line goes
-        /// over and its echo comes back within a few connection events; a name nobody has fails after the inquiry's limit.
+        /// over and its echo comes back within a few connection events; a name nobody has fails when connect() gives up (32 s).
         /// </summary>
         [Esp32Fact]
         public void BluetoothSerialFindsASlaveByNameAndEchoes()
@@ -500,7 +500,7 @@ void loop() { delay(10); }
             m.ImplicitNetworkEnabled = false;
             using var slave = new Board(m, "slave", new Vec3(0, 0, 0.05), _fx.Dll("spp-slave"));
             using var master = new Board(m, "master", new Vec3(2.0, 0, 0.05), _fx.Dll("spp-master"));
-            Run(m, 14.0, 1e-3, slave, master);
+            Run(m, 36.0, 1e-3, slave, master);
             string s = slave.Serial.ToString(), c = master.Serial.ToString();
             _out.WriteLine(s);
             _out.WriteLine(c);

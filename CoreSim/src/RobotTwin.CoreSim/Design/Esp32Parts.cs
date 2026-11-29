@@ -94,8 +94,8 @@ namespace RobotTwin.CoreSim.Design
         public const string HardwareModeGapNotice = "Donanım uyumlu mod: bu çizim {0} kullanıyor, Xtensa emülatöründe henüz yok; bu kart hızlı modda çalışıyor.";
 
         /// <summary>
-        /// [esp32hw] What a sketch uses that the Xtensa emulator does not model yet: the camera (esp_camera), Wi-Fi's TLS,
-        /// mDNS, OTA and AsyncTCP or Bluetooth (BLE, Bluetooth Serial, Bluepad32); null when nothing. Such a board
+        /// [esp32hw] What a sketch uses that the Xtensa emulator does not model yet: the camera (esp_camera), Wi-Fi's
+        /// OTA and AsyncTCP, or Bluepad32 and the BLE gamepad library; null when nothing. Such a board
         /// runs in the fast mode, which has them.
         /// </summary>
         public static string? EmulatorGap(string source)
@@ -109,9 +109,10 @@ namespace RobotTwin.CoreSim.Design
             foreach (var header in new[] { "ArduinoOTA.h", "AsyncTCP.h" })
                 if (Includes(source, header)) return "Wi-Fi (" + header.Replace(".h", string.Empty) + ")";
             // [ble] BLE through Bluedroid (BLEDevice: scanning, advertising, GATT server and client) and NimBLE's own host (its
-            // server's table found over ATT) run on the emulator's HCI controller (Esp32Soc.Bt.cs); Bluetooth Classic
-            // (BluetoothSerial: the fast mode has it on the world's radio) and Bluepad32's BTstack not yet.
-            foreach (var header in new[] { "BluetoothSerial.h", "Bluepad32.h", "esp_bt.h", "BleGamepad.h" })
+            // server's table found over ATT) run on the emulator's HCI controller (Esp32Soc.Bt.cs), and [bt-classic] Bluetooth
+            // Classic through Bluedroid (BluetoothSerial: inquiry, paging, pairing, SDP, RFCOMM) on its BR/EDR side
+            // (Esp32HciController.Classic.cs); Bluepad32's BTstack and the BLE gamepad library not yet.
+            foreach (var header in new[] { "Bluepad32.h", "BleGamepad.h" })
                 if (Includes(source, header)) return "Bluetooth";
             return null;
         }

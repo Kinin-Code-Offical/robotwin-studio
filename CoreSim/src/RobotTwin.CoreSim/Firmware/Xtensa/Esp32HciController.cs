@@ -14,7 +14,7 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
     /// and a connection the host makes as central reaches the peer's GATT table through the medium's link: the controller
     /// serves that table over ATT (discovery, read, write, notifications) so everything above HCI runs as built.
     /// </summary>
-    public sealed class Esp32HciController
+    public sealed partial class Esp32HciController
     {
         private readonly IEsp32WifiNetwork? _radio;
 
@@ -22,6 +22,13 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
 
         /// <summary>What the controller tells the board's log (commands it does not know, connections).</summary>
         public Action<string>? Log;
+
+        /// <summary>Every HCI packet each way, for debugging a host stack (RW_HCI_TRACE names a file to append them to).</summary>
+        public Action<string>? TraceHci = Environment.GetEnvironmentVariable("RW_HCI_TRACE") is { Length: > 0 } file
+            ? line => { lock (TraceGate) System.IO.File.AppendAllText(file, line + Environment.NewLine); }
+            : null;
+
+        private static readonly object TraceGate = new object();
 
         private readonly List<(byte[] Packet, double At)> _toHost = new List<(byte[], double)>();
 
@@ -32,6 +39,7 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
             if (_toHost.Count == 0 || _toHost[0].At > t) return false;
             packet = _toHost[0].Packet;
             _toHost.RemoveAt(0);
+            TraceHci?.Invoke($"{t:0.000000} <C {BitConverter.ToString(packet)}");
             return true;
         }
 
@@ -51,6 +59,7 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
         public void FromHost(byte[] h4, double t)
         {
             _now = t;
+            TraceHci?.Invoke($"{t:0.000000} H> {BitConverter.ToString(h4)}");
             if (h4.Length < 1) return;
             switch (h4[0])
             {
@@ -106,6 +115,7 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
 
         private void Command(ushort opcode, byte[] p, double t)
         {
+            if (ClassicCommand(opcode, p, t)) return;   // [bt-classic] BR/EDR (Esp32HciController.Classic.cs)
             switch (opcode)
             {
                 // ---------------------------------------------------------------- link control
@@ -128,21 +138,13 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
                     Event(0x0C, new byte[] { 0, (byte)handle, (byte)(handle >> 8), 8 }.Concat(U16(0x02E5)).Concat(U16(0x030D)).ToArray());
                     return;
                 }
-                case 0x0401: case 0x0405: case 0x0409: case 0x040B: case 0x0419: case 0x0428: case 0x042B: case 0x042C: case 0x0434:
-                    // BR/EDR inquiry, connections and pairing: the world has no Classic peers for the host stack
-                    Status(opcode, 0x0C);   // command disallowed
-                    return;
-
                 // ---------------------------------------------------------------- controller and baseband
                 case 0x0C03:   // Reset
                     _advertising = _scanning = false;
+                    ResetClassic(t);
                     _links.Clear();
                     _connecting = null;
                     _radio?.BleAdvertise(false, _advInterval, _advData, _scanResponse, true, t);
-                    Complete(opcode, 0);
-                    return;
-                case 0x0C13:   // Write Local Name
-                    _localName = p.Take(248).ToArray();
                     Complete(opcode, 0);
                     return;
                 case 0x0C14:   // Read Local Name
@@ -351,6 +353,7 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
         public void Service(double t)
         {
             _now = t;
+            ServiceClassic(t);
             if (_radio == null) return;
             if (_scanning && t - _scanFrom >= 0.05)
             {
@@ -465,6 +468,9 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
             public readonly List<Attr> Db = new List<Attr>();
             public readonly Dictionary<int, Attr> ValueOf = new Dictionary<int, Attr>();
             public readonly List<byte> Rx = new List<byte>();
+
+            // [bt-classic] a BR/EDR link: the peer's stack as the controller stands in for it (null: an LE link)
+            public Bredr? Classic;
         }
 
         private readonly Dictionary<int, Link> _links = new Dictionary<int, Link>();
@@ -759,6 +765,12 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
             if (link.Rx.Count < 4 + l2len) return;
             var payload = link.Rx.Skip(4).Take(l2len).ToArray();
             link.Rx.Clear();
+            if (link.Classic != null)
+            {
+                ClassicFrame(link, cid, payload);
+                return;
+            }
+
             switch (cid)
             {
                 case 4 when link.Peripheral: AttFromServer(link, payload, t); break;

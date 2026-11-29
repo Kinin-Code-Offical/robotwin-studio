@@ -133,5 +133,31 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
 
         /// <summary>[ble] Whether a connection's server is still finding its table.</summary>
         bool BleServerDiscovering(int connection) => false;
+
+        /// <summary>[spp-hci] Page scan on (connectable, found under <paramref name="name"/>) or off; <paramref name="paging"/>: the host pages a slave.</summary>
+        void SppScan(bool connectable, string name, double t, bool paging = false)
+        {
+        }
+
+        /// <summary>[spp-hci] The discoverable Classic devices an inquiry hears: address, name, signal, and whether they pair with a PIN only (no Secure Simple Pairing).</summary>
+        List<(byte[] Address, string Name, int Rssi, bool Legacy)> SppInquire(double t) => new List<(byte[], string, int, bool)>();
+
+        /// <summary>[spp-hci] The device a page to <paramref name="address"/> reaches: its name, its legacy PIN ("" when it pairs with SSP), whether it is a master; null when none answers.</summary>
+        (string Name, string Pin, bool Master)? SppPage(byte[] address, double t) => null;
+
+        /// <summary>[spp-hci] The serial link to the paged slave at <paramref name="address"/>, with the host's PIN: its id, or −1.</summary>
+        int SppConnect(byte[] address, string pin, double t) => -1;
+
+        int SppWrite(int connection, byte[] data, double t) => -1;
+
+        /// <summary>[spp-hci] What has arrived on the link by now (at most <paramref name="max"/> bytes); null when it closed and is drained.</summary>
+        byte[]? SppRead(int connection, int max, double t) => null;
+
+        void SppDisconnect(int connection, double t)
+        {
+        }
+
+        /// <summary>[spp-hci] The next serial link event due by now: 1 a master opened one to this slave, 2 one closed (lost: without a goodbye).</summary>
+        (int Kind, int Connection, byte[] Peer, bool Lost)? SppPoll(double t) => null;
     }
 }

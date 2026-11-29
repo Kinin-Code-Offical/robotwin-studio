@@ -131,6 +131,7 @@ typedef struct rw_host_api {
 #define RW_RADIO_SPP_READ        0x84  /* in: i32 conn; out: payload; ret: bytes, -1 closed */
 #define RW_RADIO_SPP_POLL        0x85  /* out: i32 kind (1 opened, 2 closed), i32 conn, u8 peer[6]; ret: 1 / 0 */
 #define RW_RADIO_SPP_DISCONNECT  0x86  /* in: i32 conn */
+#define RW_RADIO_SPP_PIN         0x87  /* in: i32 len, char pin[16]: the PIN setPin gave a legacy pairing */
 #define RW_RADIO_BLE_POLL        0x3B  /* out: i32 kind (1 notify, 2 write, 3 connect, 4 disconnect, 5 subscribe, 6 read request), i32 conn, i32 handle, u8 addr[6], u16 len, payload */
 #define RW_RADIO_PAD_ENABLE      0x40  /* in: i32 allow_new */
 #define RW_RADIO_PAD_POLL        0x41  /* out: 4 x rw_pad_record; ret: slots */

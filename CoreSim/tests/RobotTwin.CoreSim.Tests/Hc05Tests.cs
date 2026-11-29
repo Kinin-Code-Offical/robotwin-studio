@@ -29,6 +29,7 @@ BluetoothSerial SerialBT;
 void setup() {
   Serial.begin(115200);
   SerialBT.begin(""kumanda"", true);
+  SerialBT.setPin(""1234"", 4);   // the module's PIN: without one Bluedroid leaves its PIN request unanswered
   bool ok = SerialBT.connect(""HC-05"");
   Serial.printf(""baglandi %d\n"", ok);
   if (!ok) return;
@@ -75,11 +76,12 @@ void loop() { delay(10); }
             var load = runner.Compiled.Circuit.Devices.OfType<Resistor>().First(d => d.Id.EndsWith(".ISUPPLY", StringComparison.Ordinal));
             bool stateSeenHigh = false;
             double waiting = double.NaN;
-            for (int i = 0; i < 40; i++)
+            // no EIR on the module: BluetoothSerial's inquiry (20.48 s) ends before its name is asked for and it is connected
+            for (int i = 0; i < 240; i++)
             {
                 runner.Step(0.1);
                 if (state.Mode == PinMode.OutputHigh) stateSeenHigh = true;
-                if (i == 4) waiting = load.Current;   // 0.5 s: discoverable, not linked yet (the inquiry takes 1.28 s)
+                if (i == 4) waiting = load.Current;   // 0.5 s: discoverable, not linked yet
             }
 
             // [radio-current] about 35 mA while it waits, about 8 mA linked, whatever the battery's voltage (its regulator)

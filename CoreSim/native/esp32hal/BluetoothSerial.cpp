@@ -216,11 +216,21 @@ bool BluetoothSerial::isReady(bool checkMaster, int timeout) {
     return _started && (!checkMaster || _master);
 }
 
+bool BluetoothSerial::setPin(const char* pin, uint8_t len) {
+    struct { int32_t len; char pin[16]; } in;
+    memset(&in, 0, sizeof in);
+    in.len = len > 16 ? 16 : len;
+    if (pin) memcpy(in.pin, pin, (size_t)in.len);
+    if (rw::radio_available()) rw::radio(RW_RADIO_SPP_PIN, &in, sizeof in, nullptr, 0);
+    return true;
+}
+
 /* a master's connection: an inquiry by name (or a page by address), waited for a connection event at a time */
 static int spp_connect(bool byName, const String& name, const uint8_t* addr) {
-    struct { int32_t byName; char name[32]; uint8_t addr[6]; uint8_t pad[2]; } in;
+    struct { int32_t byName; char name[32]; uint8_t addr[6]; uint8_t bluedroid; uint8_t pad; } in;
     memset(&in, 0, sizeof in);
     in.byName = byName ? 1 : 0;
+    in.bluedroid = 1;   /* BluetoothSerial: Bluedroid's inquiry (20.48 s for a device without EIR) and connect()'s 32 s wait */
     copy_name(in.name, sizeof in.name, name);
     if (addr) memcpy(in.addr, addr, 6);
     for (;;) {

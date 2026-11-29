@@ -12,6 +12,9 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
         public int Connection;
         public byte[] Peer = new byte[6];
         public double At;
+
+        /// <summary>[spp-hci] Closed without a goodbye: the other side went out of range, off or restarted (its link timed out).</summary>
+        public bool Lost;
     }
 
     /// <summary>[spp] A Bluetooth Classic serial port link (RFCOMM): a reliable, ordered byte stream each way.</summary>
@@ -43,6 +46,12 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
 
         /// <summary>The time an inquiry takes to find a discoverable device (its first full train) and a page to reach a known one (s).</summary>
         public const double SppInquiry = 1.28, SppPage = 0.16, SppGiveUp = 10.24;
+
+        /// <summary>
+        /// [spp] BluetoothSerial's connect(name) on Bluedroid: its inquiry lasts 0x10 x 1.28 s; a device without EIR (a module
+        /// that predates it) is named only after it, by a remote name request; connect() gives up after 32 s (SCAN_TIMEOUT).
+        /// </summary>
+        public const double BluedroidInquiry = 20.48, BluedroidGiveUp = 32.0;
 
         /// <summary>A payload's latency (s, a connection event) and the EDR link's payload rate (bit/s).</summary>
         public const double SppLatency = 0.008, SppRate = 1.0e6;
@@ -76,13 +85,17 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
         /// inquiry, an HC-05's CMODE 1): its id; −2 while the inquiry or the page is under way; −1 when none answered within
         /// the inquiry's limit or the slave refused the PIN.
         /// </summary>
-        public int SppConnect(Esp32RadioNode client, string? name, byte[]? address, double t, bool any = false)
+        /// <param name="paged">[spp-hci] The client's controller has already paged the slave (its ACL link is up): no wait.</param>
+        /// <param name="pin">[spp-hci] The PIN the client's host gave its legacy pairing (instead of the node's own).</param>
+        /// <param name="bluedroid">[spp] The client is an ESP32's BluetoothSerial: Bluedroid's inquiry and connect()'s 32 s wait.</param>
+        public int SppConnect(Esp32RadioNode client, string? name, byte[]? address, double t, bool any = false, bool paged = false, string? pin = null, bool bluedroid = false)
         {
             lock (_gate)
             {
                 if (!client.SppOn || !client.IsOn()) return -1;
                 if (double.IsNaN(client.SppInquiryFrom)) client.SppInquiryFrom = t;
-                double waited = t - client.SppInquiryFrom;
+                double waited = paged ? BluedroidGiveUp : t - client.SppInquiryFrom;
+                double giveUp = bluedroid && name != null ? BluedroidGiveUp : SppGiveUp;
                 if (waited < (name != null || any ? SppInquiry : SppPage)) return -2;
                 double rssi = double.NegativeInfinity;
                 var server = _nodes.OfType<Esp32RadioNode>().FirstOrDefault(n => n != client && n.SppOn && !n.SppMaster && n.IsOn()
@@ -91,20 +104,33 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
                     && TryHop(n, client, RadioTech.Bluetooth, 8 * 60, t, NextSalt(), out rssi) && rssi >= RadioPropagation.SensitivityDbm(RadioTech.Bluetooth));
                 if (server == null)
                 {
-                    if (waited < SppGiveUp) return -2;
+                    if (waited < giveUp) return -2;
                     client.SppInquiryFrom = double.NaN;
                     Raise(t, client, any ? "Bluetooth seri: menzilde bağlanılacak köle bulunamadı" : name != null ? $"Bluetooth seri: \"{name}\" bulunamadı" : "Bluetooth seri: adresteki cihaz yanıt vermedi", true);
                     return -1;
                 }
 
-                client.SppInquiryFrom = double.NaN;
-                // [hc05-at] legacy pairing: a slave with a PIN takes the master's (an ESP32's BluetoothSerial answers 1234)
-                string offered = client.SppPin.Length > 0 ? client.SppPin : "1234";
-                if (server.SppPin.Length > 0 && server.SppPin != offered)
+                // [spp] Bluedroid names a device without EIR (a module) only after its inquiry, by a remote name request
+                if (bluedroid && name != null && server.SppPin.Length > 0 && waited < BluedroidInquiry + 2 * SppPage) return -2;
+                // [hc05-at] legacy pairing: a module asks for its PIN and the master answers its own (an HC-05's, or the PIN a
+                // BluetoothSerial sketch set); an ESP32 slave answers a module master the same way. Bluedroid leaves the request
+                // unanswered when the sketch set none: the pairing hangs until connect() gives up. An emulated board pairs with
+                // its own host stack (its controller asked the host already).
+                string offered = pin ?? (client.SppPin.Length > 0 ? client.SppPin : client.SppOffer);
+                bool clientModule = client.SppPin.Length > 0, serverModule = server.SppPin.Length > 0;
+                string? asked = serverModule ? server.SppPin : clientModule && !server.SppHostPairs ? client.SppPin : null;
+                string answered = serverModule ? offered : server.SppOffer;
+                if (asked != null && answered != asked)
                 {
-                    Raise(t, client, $"Bluetooth seri: {server.Name} eşleşmeyi reddetti (PIN uyuşmuyor)", true);
+                    if (answered.Length == 0 && waited < BluedroidGiveUp) return -2;   // the PIN request waits for an answer that never comes
+                    client.SppInquiryFrom = double.NaN;
+                    Raise(t, client, answered.Length == 0
+                        ? $"Bluetooth seri: {server.Name} PIN istedi, yanıt verilmedi (setPin yok)"
+                        : $"Bluetooth seri: {server.Name} eşleşmeyi reddetti (PIN uyuşmuyor)", true);
                     return -1;
                 }
+
+                client.SppInquiryFrom = double.NaN;
 
                 var c = new SppConnection { Id = _nextConnection++, Client = client, Server = server };
                 _spp[c.Id] = c;
@@ -128,6 +154,53 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
                 }
 
                 return found;
+            }
+        }
+
+        /// <summary>
+        /// [spp-hci] An emulated board's controller with page scan on (connectable, found under its host's local name) or
+        /// off (it can still page others); <paramref name="paging"/>: its host pages a slave (it starts as a master if it was
+        /// not on). Its open links stay either way.
+        /// </summary>
+        public void SppScan(Esp32RadioNode e, bool connectable, string name, double t, bool paging = false)
+        {
+            lock (_gate)
+            {
+                bool was = e.SppOn && !e.SppMaster;
+                string before = e.SppName;
+                e.SppHostPairs = true;
+                if (connectable)
+                {
+                    e.SppOn = true;
+                    e.SppMaster = false;
+                    e.SppName = name ?? string.Empty;
+                    if (!was || before != e.SppName) Raise(t, e, $"Bluetooth seri: \"{e.SppName}\" görünür, bağlantı bekliyor");
+                }
+                else if (e.SppOn || paging)
+                {
+                    if (!e.SppOn) e.SppName = name ?? string.Empty;
+                    e.SppOn = true;
+                    e.SppMaster = true;
+                }
+            }
+        }
+
+        /// <summary>
+        /// [spp-hci] The node a page from <paramref name="by"/> to <paramref name="address"/> reaches (on, its serial Bluetooth
+        /// started, in range), with its level (dBm); null: no answer (the page times out).
+        /// </summary>
+        public (Esp32RadioNode Node, double Rssi)? SppReach(Esp32RadioNode by, byte[] address, double t)
+        {
+            lock (_gate)
+            {
+                foreach (var n in _nodes.OfType<Esp32RadioNode>())
+                {
+                    if (n == by || !n.SppOn || !n.IsOn() || !n.BluetoothMac.SequenceEqual(address)) continue;
+                    double rssi = Rssi(n, by, RadioTech.Bluetooth, t);
+                    if (rssi >= RadioPropagation.SensitivityDbm(RadioTech.Bluetooth)) return (n, rssi);
+                }
+
+                return null;
             }
         }
 
@@ -202,8 +275,8 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
         private void CloseSpp(SppConnection c, double t, string? reason)
         {
             c.Open = false;
-            c.Client.SppEvents.Add(new SppEvent { Kind = SppEvent.Closed, Connection = c.Id, Peer = c.Server.BluetoothMac, At = t });
-            c.Server.SppEvents.Add(new SppEvent { Kind = SppEvent.Closed, Connection = c.Id, Peer = c.Client.BluetoothMac, At = t });
+            c.Client.SppEvents.Add(new SppEvent { Kind = SppEvent.Closed, Connection = c.Id, Peer = c.Server.BluetoothMac, At = t, Lost = reason != null });
+            c.Server.SppEvents.Add(new SppEvent { Kind = SppEvent.Closed, Connection = c.Id, Peer = c.Client.BluetoothMac, At = t, Lost = reason != null });
             if (reason != null) Raise(t, c.Client, $"Bluetooth seri bağlantısı koptu: {c.Server.Name} ({reason})", true);
         }
 

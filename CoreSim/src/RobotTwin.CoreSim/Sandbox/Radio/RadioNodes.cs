@@ -313,6 +313,15 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
         /// </summary>
         public string SppPin = string.Empty;
 
+        /// <summary>
+        /// [spp] The PIN a BluetoothSerial sketch set (setPin): what an ESP32 answers a legacy pairing with. Empty: none set,
+        /// and Bluedroid leaves a module's PIN request unanswered (it never pairs with one that asks for a PIN).
+        /// </summary>
+        public string SppOffer = string.Empty;
+
+        /// <summary>[spp-hci] The node is an emulated board: its own host stack pairs (the medium leaves the PINs to it).</summary>
+        public bool SppHostPairs;
+
         public double SppInquiryFrom = double.NaN;
         public readonly List<SppEvent> SppEvents = new List<SppEvent>();
 
@@ -327,6 +336,7 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
             SppOn = SppMaster = false;
             SppName = string.Empty;
             SppPin = string.Empty;
+            SppOffer = string.Empty;
             SppInquiryFrom = double.NaN;
             SppEvents.Clear();
             MdnsHost = null;

@@ -80,6 +80,26 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
 
         public bool BleServerDiscovering(int connection) => _m.BleServerDiscovering(connection);
 
+        // [spp-hci] the emulated board's Bluetooth Classic on the same node's serial links
+        public void SppScan(bool connectable, string name, double t, bool paging = false) => _m.SppScan(_e, connectable, name, _world(t), paging);
+
+        public List<(byte[] Address, string Name, int Rssi, bool Legacy)> SppInquire(double t) =>
+            _m.SppInquire(_e, _world(t)).Select(f => (f.Node.BluetoothMac, f.Node.SppName, (int)Math.Round(f.Rssi), f.Node.SppPin.Length > 0)).ToList();
+
+        public (string Name, string Pin, bool Master)? SppPage(byte[] address, double t) =>
+            _m.SppReach(_e, address, _world(t)) is { } p ? (p.Node.SppName, p.Node.SppPin, p.Node.SppMaster) : ((string, string, bool)?)null;
+
+        public int SppConnect(byte[] address, string pin, double t) => _m.SppConnect(_e, null, address, _world(t), paged: true, pin: pin);
+
+        public int SppWrite(int connection, byte[] data, double t) => _m.SppWrite(_e, connection, data, _world(t));
+
+        public byte[]? SppRead(int connection, int max, double t) => _m.SppRead(_e, connection, max, _world(t));
+
+        public void SppDisconnect(int connection, double t) => _m.SppDisconnect(_e, connection, _world(t));
+
+        public (int Kind, int Connection, byte[] Peer, bool Lost)? SppPoll(double t) =>
+            _m.SppPoll(_e, _world(t)) is { } ev ? (ev.Kind, ev.Connection, ev.Peer, ev.Lost) : ((int, int, byte[], bool)?)null;
+
         public bool EspNowSend(byte[] destination, byte[] data, double t) => _m.EspNowSend(_e, destination, data, _world(t));
 
         public (byte[] Source, byte[] Data, int Rssi)? EspNowReceive(double t) =>

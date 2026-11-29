@@ -89,8 +89,9 @@ public:
     bool unpairDevice(uint8_t remoteAddress[]) { (void)remoteAddress; return true; }
     void onData(BluetoothSerialDataCb cb) { _onData = cb; }
     int register_callback(esp_spp_cb_t callback) { _cb = callback; return 0; }
-    void setPin(const char* pin) { (void)pin; }
-    bool setPin(const char* pin, uint8_t len) { (void)pin; (void)len; return true; }
+    /* [spp] the PIN a legacy pairing (a module that asks one) is answered with; without one Bluedroid answers none */
+    void setPin(const char* pin) { setPin(pin, pin ? (uint8_t)strlen(pin) : (uint8_t)0); }
+    bool setPin(const char* pin, uint8_t len);
     void enableSSP() {}
     void enableSSP(bool inputCapability, bool outputCapability) { (void)inputCapability; (void)outputCapability; }
     void disableSSP() {}

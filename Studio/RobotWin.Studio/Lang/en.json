@@ -10024,6 +10024,16 @@
   "Parça malzemesinin E'si ve ν'süyle eğilir ve burulur: ince bir şerit (çelik cetvel, karbon çubuk, ince kol) uzun kenarı boyunca kiriş olarak, ince ve geniş bir levha (sac, kart, panel) iki yönde birden plaka olarak, bir silindir (çubuk ya da boru) ekseni boyunca yuvarlak kiriş olarak.": "The part bends and twists with its material's E and ν: a thin strip (a steel ruler, a carbon rod, a thin arm) as a beam along its longest side, a thin and wide sheet (sheet metal, a board, a panel) as a plate in both directions at once, a cylinder (a rod or a tube) as a round beam along its axis."
  },
  "patterns": {
+  "BT: {…} \"{…}\" ile bağlandı (BR/EDR, ana cihaz)": "BT: connected to {0} \"{1}\" (BR/EDR, master)",
+  "BT: {…} \"{…}\" bağlandı (BR/EDR, köle)": "BT: {0} \"{1}\" connected (BR/EDR, slave)",
+  "BT: {…} bağlantısı kapandı (0x{…})": "BT: the link to {0} closed (0x{1})",
+  "BT: {…} eşleşmeyi reddetti (PIN uyuşmuyor)": "BT: {0} refused the pairing (the PIN does not match)",
+  "BT: {…} eşleşme adımına yanıt gelmedi (LMP zaman aşımı)": "BT: no answer to a pairing step with {0} (LMP response timeout)",
+  "BT: {…} kartta seri port (SPP) bulamadı": "BT: {0} found no serial port (SPP) on the board",
+  "BT: kart {…}. RFCOMM kanalını reddetti": "BT: the board refused RFCOMM channel {0}",
+  "BT: {…} seri portu açıldı (RFCOMM {…})": "BT: the serial port of {0} opened (RFCOMM {1})",
+  "BT: {…} kartın seri portunu açtı (RFCOMM {…})": "BT: {0} opened the board's serial port (RFCOMM {1})",
+  "Bluetooth seri: {…} PIN istedi, yanıt verilmedi (setPin yok)": "Bluetooth serial: {0} asked for a PIN and got no answer (no setPin)",
   "Firmware yüklendi: {…} (STM32F401, Arduino modeli, 84 MHz)": "Firmware loaded: {0} (STM32F401, Arduino model, 84 MHz)",
   "İki yönde eğilen plaka ({…} × {…} parça): D {…} N·m, ν {…}; kare bir plaka bir kenarından tutulunca ilk frekans yaklaşık {…} Hz. Statikse −kenarı sabittir.": "A plate that bends both ways ({0} × {1} pieces): D {2} N·m, ν {3}; a square plate held along one edge has its first frequency at about {4} Hz. When static, its −edge is fixed.",
   "Bilinmeyen izin: {…}": "Unknown permission: {0}",

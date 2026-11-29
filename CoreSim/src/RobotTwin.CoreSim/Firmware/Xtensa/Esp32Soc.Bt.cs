@@ -222,7 +222,7 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
             if (_vhciTook && _vhciSendAvailable != 0)
             {
                 _vhciTook = false;
-                CallFirmware(_vhciSendAvailable, null);   // notify_host_send_available, as the controller's task calls it
+                CallFirmwareOn(Pro, _vhciSendAvailable, null);   // notify_host_send_available, as the controller's task (core 0) calls it
             }
 
             if (_btPool == 0 || _vhciRecv == 0) return;
@@ -236,7 +236,7 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
                 for (int i = 0; i < packet.Length; i++) Write8(at + (uint)i, packet[i]);
                 _btBusy[slot] = true;
                 int captured = slot;
-                CallFirmware(_vhciRecv, _ => _btBusy[captured] = false, at, (uint)packet.Length);   // the host copies it out
+                CallFirmwareOn(Pro, _vhciRecv, _ => _btBusy[captured] = false, at, (uint)packet.Length);   // the host copies it out, on core 0 as the controller's task
             }
         }
     }

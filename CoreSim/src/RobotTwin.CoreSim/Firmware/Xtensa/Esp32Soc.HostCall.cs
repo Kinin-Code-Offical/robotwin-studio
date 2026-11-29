@@ -23,6 +23,9 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
             public uint Function;
             public uint[] Args = Array.Empty<uint>();
             public Action<uint>? Done;
+
+            /// <summary>The core whose idle task makes the call (null: either).</summary>
+            public XtensaCore? Core;
         }
 
         private readonly Queue<HostCall> _hostCalls = new Queue<HostCall>();
@@ -35,10 +38,17 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
         private uint _idleHook;
 
         /// <summary>Calls the firmware's function at <paramref name="function"/> with up to six arguments when a core is next idle; <paramref name="done"/> gets its result.</summary>
-        public void CallFirmware(uint function, Action<uint>? done, params uint[] args)
+        public void CallFirmware(uint function, Action<uint>? done, params uint[] args) => CallFirmwareOn(null, function, done, args);
+
+        /// <summary>
+        /// As <see cref="CallFirmware"/>, from <paramref name="core"/>'s idle task: the core a closed driver's own task is pinned
+        /// to (the Bluetooth controller's is core 0, with Bluedroid's): a call that wakes a task pinned there lets it run
+        /// at once, as the driver's call would, so the next call finds its queue drained (an idle task must never block).
+        /// </summary>
+        public void CallFirmwareOn(XtensaCore? core, uint function, Action<uint>? done, params uint[] args)
         {
             if (args.Length > 6) throw new ArgumentException("En çok altı bağımsız değişken.", nameof(args));
-            _hostCalls.Enqueue(new HostCall { Function = function, Args = args, Done = done });
+            _hostCalls.Enqueue(new HostCall { Function = function, Args = args, Done = done, Core = core });
         }
 
         /// <summary>Calls waiting for an idle core, plus the one under way.</summary>
@@ -62,6 +72,7 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
         private bool ServeIdleHook(XtensaCore c)
         {
             if (_hostCall != null || _hostCalls.Count == 0) return false;
+            if (_hostCalls.Peek().Core is { } pinned && pinned != c) return false;   // the other core's idle task makes it
             int n = c.CallInc;
             if (n == 0) return false;   // a CALL0 caller (not the idle task's windowed call): leave it
             _hostCallCore = c;
@@ -94,7 +105,7 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
             var done = _hostCall.Done;
             _hostCall = null;
             done?.Invoke(result);   // it may queue the next step (allocate, fill, then hand over)
-            if (_hostCalls.Count > 0)
+            if (_hostCalls.Count > 0 && (_hostCalls.Peek().Core == null || _hostCalls.Peek().Core == c))
             {
                 StartHostCall(c);   // the next one from the same point
             }
