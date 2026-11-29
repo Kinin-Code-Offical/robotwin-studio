@@ -226,12 +226,19 @@ Blok düşerken hücre 3,3 mm'dir ve akış hâlâ gelişmektedir (cisim ivmelen
 | Akmazlık sıcaklıkla (CRC): su 80 °C / gliserin 40 °C | 0,355 mPa·s / 0,284 Pa·s | 0,355 mPa·s / 0,284 Pa·s | — | +0,03 / +0,1 % | ±2 / ±3 % |
 | 40 °C'de tutulan bal, çözücüye giden akmazlık (20 °C'dekine oranla) | ~0,1 | 0,0951 | — | — | 0,08–0,12 |
 | 80 °C'lik 20 mm çelik küp 20 °C suya bırakıldı: 2 s'de soğuma, suda / havada (su ~500 W/m²K) | — | 4,338 K / 0,132 K | — | ×33 | > ×15 |
+| 1 m² su yüzeyinden buharlaşma (Shah 2012, ölçülmüş havuzların korelasyonu), 20 °C ve %50 oda: su 25 / 40 / 60 / 80 °C | 0,161 / 0,745 / 2,985 / 11,16 kg/h | 0,167 / 0,785 / 3,171 / 11,03 kg/h | +0,006 / +0,040 / +0,186 / −0,13 kg/h | +3,7 / +5,4 / +6,2 / −1,1 % | ±15 % |
+| Kaynama noktası (buhar tabloları): su deniz seviyesinde / 2000 m'de, etil alkol | 100,00 / 93,4 / 78,37 °C | 99,997 / 93,36 / 78,32 °C | −0,003 / −0,04 / −0,05 °C | — | ±0,3 °C |
+| Suyun gizli ısısı (buhar tabloları) 20 / 60 °C | 2,454 / 2,359 MJ/kg | 2,488 / 2,377 MJ/kg | +0,034 / +0,018 MJ/kg | +1,4 / +0,8 % | ±2 % |
+| 80 °C su bardağı, 20 °C ve %50 oda: havaya verdiği ısının buharlaşmayla giden payı | — | %89 | — | — | %50–90 |
+| Su bardağına bırakılan 20 mm çelik blok: tabanda sekmesi / en hızlı su / suyun en yükseği (bardak 100 mm) | bardakta kalır | 4,5 mm / 4,2 m/s / 82 mm | — | — | < 30 mm / < 10 m/s / bardakta |
 
 Bardaktaki suyun başlangıçtaki ortalama hızı, bu testte güçsüz servoya asılı bardağın hafif sallanmasından ve PBF'nin serbest yüzeyindeki birkaç parçacığın titreşiminden gelir; render'ın 0,1 ms adımında sıkışma %0,01'e iner.
 
 Baraj yıkılması deneyinde kapak bir anda kalkmadığı için sayısal yöntemler deneyin genelde %5–10 önünde gider. Ayrıntılar: [Sıvılar](../fizik/07-sivilar.md).
 
-**Test, kaynak, koşullar ve geçerlilik:** `LiquidTests`, `SharedPhysicsTests` (sıvının ıslattığı yüzeyden aldığı ısı). Referanslar: hidrostatik basınç ve kaldırma, Martin ve Moyce 1952 baraj yıkılması deneyi. Koşullar: su 998,2 kg/m³, boyutlar satırlarda. Geçerlilik: [Sıvılar](../fizik/07-sivilar.md) bölümünün Sınırlar kısmı.
+Buharlaşmada küçük kap metrekare başına havuzdan hızlıdır (sınır tabakası incedir); tablo bir metrekareyi Shah'ın havuz verisiyle karşılaştırır. Kaynama noktası Antoine denkleminden, gizli ısı Watson'ın bağıntısından gelir.
+
+**Test, kaynak, koşullar ve geçerlilik:** `LiquidTests`, `SharedPhysicsTests` (sıvının ıslattığı yüzeyden aldığı ısı, buharlaşma, kaynama). Referanslar: hidrostatik basınç ve kaldırma, Martin ve Moyce 1952 baraj yıkılması deneyi, Shah 2012 (havuz buharlaşması), buhar tabloları. Koşullar: su 998,2 kg/m³, boyutlar satırlarda. Geçerlilik: [Sıvılar](../fizik/07-sivilar.md) bölümünün Sınırlar kısmı.
 
 ## 7. Gaz ve roket
 

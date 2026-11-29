@@ -116,6 +116,8 @@ The numbers are on the [12. Validation](../guide/12-validation.md) page:
 - **Start:** the water in a glass has exactly its ρV mass (at the room's 25 °C, ρ 997.05 kg/m³) and is still when the world starts.
 - **Free container:** a free container on the floor carries the weight of its water within 0.1 %.
 - **Dam break:** the surge front runs 3–8 % ahead of the Martin & Moyce (1952) experiment. Numerical methods usually lead this experiment, because its gate was not removed at once.
+- **Evaporation:** a square metre of water evaporates within 6 % of Shah's (2012) correlation of measured pool evaporation (water at 25–80 °C, a room at 20–25 °C). A small dish evaporates faster per square metre, its boundary layer being thinner.
+- **A sinking block:** a steel block let go in a glass of water reaches the floor, bounces 4.5 mm under the water and stays in the glass, and so does the water. A particle caught between the block and the floor gained speed as each wall pushed it into the other; it left at 27 m/s and threw the block out of the glass. Now only the part of a wall's push that stops the particle against the wall (an inelastic contact) gives it speed and the wall a reaction; the rest only frees it from the overlap.
 
 ## Temperature, density and boiling
 
@@ -123,9 +125,16 @@ A liquid has one temperature (it is taken to mix); it exchanges heat with the pa
 
 - **Viscosity:** Andrade, $`\mu(T) = \mu_{20}\,e^{B(1/T - 1/293.15)}`$; up to its boiling point (250 °C at most).
 - **Density:** water by Kell's (1975) equation, within 0.01 % of the tables from 0 to 100 °C; the other liquids $`\rho(T) = \rho_{20}/(1 + \beta\,(T - 20))`$. The particles keep their mass and the constraint's $`\rho_0`$ is the temperature's: a warming liquid expands. A liquid placed warm holds $`\rho(T_0)\,V`$.
-- **Boiling:** a liquid does not rise above its boiling point. At each thermal step the net heat flowing in at that temperature, $`P`$, goes into vapour; $`\Delta m = P\,\Delta t / L`$ leaves its surface, its highest particles first.
+- **Evaporation:** a liquid evaporates off its free surface below its boiling point too. Between the surface and the air there is a horizontal surface's natural convection (Lloyd and Moran: $`Nu = 0.54\,Ra^{1/4}`$, $`0.15\,Ra^{1/3}`$ for $`Ra > 10^7`$; the air over it is lighter for its warmth and for the vapour in it; at least 2 W/m²K, since a room's air is never quite still). The vapour goes with the same flow (the Chilton–Colburn analogy):
 
-| Liquid | ρ (20 °C, kg/m³) | β (1/K) | Boils at | L (MJ/kg) |
+  ```math
+  \dot m = \frac{h}{\rho\,c_p\,Le^{2/3}}\,A\,(\rho_{v,s} - \rho_{v,\infty})\,\frac{\ln\big((1 - x_\infty)/(1 - x_s)\big)}{x_s - x_\infty}
+  ```
+
+  $`\rho_{v,s}`$ is the saturated vapour's density at the surface's temperature, $`\rho_{v,\infty}`$ the room's humidity's. The last factor is the vapour's own outflow through the still air near boiling (Stefan; a third more off 80 °C water). What evaporates takes its latent heat from the liquid and leaves its surface a particle at a time. The surface is the area the liquid covers seen from above (a glass's mouth, a puddle's top). The room's humidity comes from the world's atmosphere settings (dry air by default).
+- **Boiling:** a liquid's vapour pressure follows Antoine's equation, $`\log_{10} p = A - B/(C + T)`$ (p in mmHg, T in °C; in sea water and milk what is dissolved lowers it by 1.9 % and 1 %, Raoult). A liquid boils where its vapour pressure meets the air's: water at 99.997 °C at sea level and at 93.4 °C at 2000 m in the world's atmosphere settings. It does not rise above its boiling point: at each thermal step the net heat flowing in at that temperature, $`P`$, goes into vapour, and $`\Delta m = P\,\Delta t / L(T)`$ leaves its surface, its highest particles first. The latent heat falls as it warms (Watson, $`L \propto (T_c - T)^{0.38}`$: water 2.49 MJ/kg at 20 °C, 2.257 at 100 °C).
+
+| Liquid | ρ (20 °C, kg/m³) | β (1/K) | Boils at (1 atm) | L (MJ/kg, boiling) |
 | --- | --- | --- | --- | --- |
 | Water | 998.2 | Kell | 100 °C | 2.257 |
 | Sea water | 1024.8 | water's curve | 100.6 °C | 2.26 |
@@ -137,7 +146,7 @@ A liquid has one temperature (it is taken to mix); it exchanges heat with the pa
 
 ## Limits
 
-- **No vapour:** the vapour of a boiling liquid (its pressure, its condensation) is not modelled, and nothing evaporates below the boiling point.
+- **Vapour is not carried in the air:** what evaporates and boils leaves the liquid and takes its latent heat; the vapour's cloud in the air and its condensing on a surface are not modelled. The room's humidity comes from the settings and does not rise with the vapour.
 - **No film thinner than a particle:** a sheet thinner than one particle (the first water spreading over a dry floor) breaks into pieces. Particles are 3–4 mm in the live view, 1.7 mm in a Hassas render and 1.2 mm on Reference. The film running down the outside of a pouring glass does not appear for the same reason.
 - **Surface tension at coarse resolution:** a drop a few particles in radius does not oscillate. Its particles lock into a regular arrangement that a small Laplace pressure cannot rearrange. Surface tension acts correctly at large scale (holding a stream and a sheet together, wetting), not in sub-millimetre dynamics.
 - **No bubbles:** no air bubbles form in the liquid.

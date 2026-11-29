@@ -116,6 +116,8 @@ Sayılar [12. Doğrulama](../kullanim/12-dogrulama.md) sayfasındadır:
 - **Başlangıç:** bardaktaki su dünya başlarken tam ρV kütlesinde (odanın 25 °C'sinde ρ 997,05 kg/m³) ve hareketsizdir.
 - **Serbest kap:** zemindeki serbest bir kap, içindeki suyun ağırlığını %0,1 içinde taşır.
 - **Baraj yıkılması:** su cephesi Martin ve Moyce (1952) deneyinin %3–8 önündedir. Sayısal yöntemler bu deneyde genelde önde gider, çünkü deneyde kapak bir anda kalkmamıştır.
+- **Buharlaşma:** bir metrekare su yüzeyi, Shah'ın (2012) ölçülmüş havuz buharlaşması korelasyonunun %6 içinde buharlaşır (25–80 °C su, 20–25 °C oda). Küçük bir kap metrekare başına daha hızlı buharlaşır, çünkü sınır tabakası incedir.
+- **Dibe batan blok:** su bardağına bırakılan çelik blok tabana iner, suyun altında 4,5 mm seker ve bardakta kalır; su da bardakta kalır. Blokla taban arasında sıkışan parçacık bir duvardan ötekine itildikçe hız kazanıyor, 27 m/s ile fırlıyor ve bloğu bardaktan atıyordu. Artık bir duvarın itmesinin yalnızca parçacığı duvara karşı durduran payı (esnek olmayan temas) ona hız, duvara tepki verir; gerisi onu yalnızca çakışmadan kurtarır.
 
 ## Sıcaklık, yoğunluk ve kaynama
 
@@ -123,9 +125,16 @@ Sıvının tek bir sıcaklığı vardır (karıştığı varsayılır); ıslatt�
 
 - **Akmazlık:** Andrade, $`\mu(T) = \mu_{20}\,e^{B(1/T - 1/293{,}15)}`$; kaynama noktasına kadar (en çok 250 °C).
 - **Yoğunluk:** suda Kell'in (1975) denklemi, 0–100 °C'de tablolara %0,01 içinde; öbür sıvılarda $`\rho(T) = \rho_{20}/(1 + \beta\,(T - 20))`$. Parçacıkların kütlesi değişmez, kısıtın $`\rho_0`$'ı o sıcaklığınkidir: ısınan sıvı genleşir. Sıcak yerleştirilen sıvının kütlesi $`\rho(T_0)\,V`$'dir.
-- **Kaynama:** sıvı kaynama noktasının üstüne çıkmaz. Isı adımında o sıcaklıktaki net ısı girişi $`P`$ buhara gider; $`\Delta m = P\,\Delta t / L`$ kadar kütle, en üstteki parçacıklardan başlayarak yüzeyden eksilir.
+- **Buharlaşma:** sıvı kaynama noktasının altında da serbest yüzeyinden buharlaşır. Yüzeyle hava arasında yatay yüzeyin doğal taşınımı vardır (Lloyd ve Moran: $`Nu = 0{,}54\,Ra^{1/4}`$, $`Ra > 10^7`$'de $`0{,}15\,Ra^{1/3}`$; üstündeki hava hem sıcaklığı hem de içindeki buhar yüzünden hafifler; en az 2 W/m²K, çünkü bir odanın havası hiç tam durmaz). Buhar aynı akışla taşınır (Chilton–Colburn benzeşimi):
 
-| Sıvı | ρ (20 °C, kg/m³) | β (1/K) | Kaynama | L (MJ/kg) |
+  ```math
+  \dot m = \frac{h}{\rho\,c_p\,Le^{2/3}}\,A\,(\rho_{v,s} - \rho_{v,\infty})\,\frac{\ln\big((1 - x_\infty)/(1 - x_s)\big)}{x_s - x_\infty}
+  ```
+
+  $`\rho_{v,s}`$ yüzeyin sıcaklığında doymuş buharın yoğunluğu, $`\rho_{v,\infty}`$ odanın nemindeki. Son çarpan, kaynamaya yaklaşınca buharın durgun havadan kendi çıkışıdır (Stefan; 80 °C suda üçte bir daha fazla). Buharlaşan kütle gizli ısısını sıvıdan alır ve yüzeyden parçacık parçacık eksilir. Yüzey, sıvının yukarıdan kapladığı alandır (bardağın ağzı, birikintinin üstü). Odanın nemi dünyanın atmosfer ayarından gelir (varsayılan kuru hava).
+- **Kaynama:** sıvının buhar basıncı Antoine denklemine uyar, $`\log_{10} p = A - B/(C + T)`$ (p mmHg, T °C; deniz suyunda ve sütte çözünenler onu Raoult'a göre %1,9 ve %1 düşürür). Sıvı, buhar basıncının havanın basıncına eşit olduğu sıcaklıkta kaynar: su deniz seviyesinde 99,997 °C'de, dünyanın atmosfer ayarlarında 2000 m'de 93,4 °C'de. Kaynama noktasının üstüne çıkmaz: ısı adımında o sıcaklıktaki net ısı girişi $`P`$ buhara gider, $`\Delta m = P\,\Delta t / L(T)`$ kadar kütle en üstteki parçacıklardan başlayarak yüzeyden eksilir. Gizli ısı sıcaklıkla düşer (Watson, $`L \propto (T_c - T)^{0{,}38}`$: su 20 °C'de 2,49, 100 °C'de 2,257 MJ/kg).
+
+| Sıvı | ρ (20 °C, kg/m³) | β (1/K) | Kaynama (1 atm) | L (MJ/kg, kaynarken) |
 | --- | --- | --- | --- | --- |
 | Su | 998,2 | Kell | 100 °C | 2,257 |
 | Deniz suyu | 1024,8 | suyun eğrisi | 100,6 °C | 2,26 |
@@ -137,7 +146,7 @@ Sıvının tek bir sıcaklığı vardır (karıştığı varsayılır); ıslatt�
 
 ## Sınırlar
 
-- **Buhar yok:** kaynayan sıvının buharı (basıncı, yoğuşması) modellenmez; kaynama noktasının altında buharlaşma yoktur.
+- **Buhar havada taşınmaz:** buharlaşan ve kaynayan kütle sıvıdan ayrılır ve gizli ısısını götürür; buharın havadaki bulutu ve bir yüzeyde yoğuşması modellenmez. Odanın nemi ayardan gelir, buharla artmaz.
 - **Parçacıktan ince film yok:** bir parçacıktan ince bir tabaka (kuru tabana yayılan ilk su gibi) parçalara bölünür. Canlı görüntüde parçacık 3–4 mm'dir, Hassas render'da 1,7 mm, Referans'ta 1,2 mm. Döken bir bardağın dış yüzünden süzülen ince film de bu yüzden görünmez.
 - **Kaba çözünürlükte yüzey gerilimi:** birkaç parçacık yarıçaplı bir damla salınmaz. Parçacıklar düzenli bir dizide kilitlenir ve küçük Laplace basıncı onları yeniden dizemez. Yüzey gerilimi büyük ölçekte (akışı ve tabakayı bir arada tutmak, ıslatma) doğru etkir, milimetre altı dinamikte etkimez.
 - **Hava kabarcığı yok:** sıvının içinde hava kabarcığı oluşmaz.

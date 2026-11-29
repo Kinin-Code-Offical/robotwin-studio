@@ -31,6 +31,19 @@ namespace RobotTwin.CoreSim.Sandbox
             /// <summary>[shared] How much of it has boiled away (kg).</summary>
             public double Boiled { get; internal set; }
 
+            // [shared] evaporation: its free surface (m²), what evaporates off it (kg/s) and the heat that takes (W), and its
+            // boiling point at the room's pressure (°C)
+            internal double Surface, Evaporation, EvaporationHeat, BoilingPoint = 100;
+
+            /// <summary>[shared] How much of it has evaporated off its surface (kg), below its boiling point too.</summary>
+            public double Evaporated { get; internal set; }
+
+            /// <summary>[shared] The vapour leaving it now, evaporated and boiled (kg/s).</summary>
+            public double VapourRate { get; internal set; }
+
+            /// <summary>[shared] Its boiling point at the room's pressure (°C).</summary>
+            public double BoilingTemperature => BoilingPoint;
+
             /// <summary>[shared] The liquid's temperature (°C).</summary>
             public double Temperature => T;
 

@@ -226,12 +226,19 @@ While the block falls, the cell is 3.3 mm and the flow is still developing (the 
 | Viscosity with temperature (CRC): water at 80 °C / glycerol at 40 °C | 0.355 mPa·s / 0.284 Pa·s | 0.355 mPa·s / 0.284 Pa·s | — | +0.03 / +0.1 % | ±2 / ±3 % |
 | Honey held at 40 °C, the viscosity its solver runs with (over its 20 °C one) | ~0.1 | 0.0951 | — | — | 0.08–0.12 |
 | A 20 mm steel cube at 80 °C dropped into 20 °C water: cooling in 2 s, in water / in air (water ~500 W/m²K) | — | 4.338 K / 0.132 K | — | ×33 | > ×15 |
+| Evaporation off 1 m² of water (Shah 2012, a correlation of measured pools), room at 20 °C and 50 %: water at 25 / 40 / 60 / 80 °C | 0.161 / 0.745 / 2.985 / 11.16 kg/h | 0.167 / 0.785 / 3.171 / 11.03 kg/h | +0.006 / +0.040 / +0.186 / −0.13 kg/h | +3.7 / +5.4 / +6.2 / −1.1 % | ±15 % |
+| Boiling point (steam tables): water at sea level / at 2000 m, ethanol | 100.00 / 93.4 / 78.37 °C | 99.997 / 93.36 / 78.32 °C | −0.003 / −0.04 / −0.05 °C | — | ±0.3 °C |
+| Water's latent heat (steam tables) at 20 / 60 °C | 2.454 / 2.359 MJ/kg | 2.488 / 2.377 MJ/kg | +0.034 / +0.018 MJ/kg | +1.4 / +0.8 % | ±2 % |
+| A glass of 80 °C water, room at 20 °C and 50 %: share of the heat it gives the air that goes by evaporating | — | 89 % | — | — | 50–90 % |
+| A 20 mm steel block let go in a glass of water: its bounce on the floor / fastest water / highest water (glass 100 mm) | stays in the glass | 4.5 mm / 4.2 m/s / 82 mm | — | — | < 30 mm / < 10 m/s / in the glass |
 
 The water's speed just after the start comes from the glass rocking slightly on its unpowered servo in this test and from a few free-surface particles chattering (position-based fluids); at a render's 0.1 ms step the compression drops to 0.01 %.
 
 Numerical methods usually run 5–10 % ahead of the dam-break experiment, whose gate was not removed at once. Details: [Liquids](../physics/07-liquids.md).
 
-**Test, source, conditions and validity:** `LiquidTests`, `SharedPhysicsTests` (the heat a liquid takes from the surface it wets). References: hydrostatic pressure and buoyancy, the dam-break experiment of Martin and Moyce 1952. Conditions: water 998.2 kg/m³, sizes in the rows. Validity: the Limits part of [Liquids](../physics/07-liquids.md).
+A small dish evaporates faster per square metre than a pool (its boundary layer is thinner); the table compares a square metre with Shah's pool data. The boiling point comes from Antoine's equation, the latent heat from Watson's relation.
+
+**Test, source, conditions and validity:** `LiquidTests`, `SharedPhysicsTests` (the heat a liquid takes from the surface it wets, evaporation, boiling). References: hydrostatic pressure and buoyancy, the dam-break experiment of Martin and Moyce 1952, Shah 2012 (pool evaporation), steam tables. Conditions: water 998.2 kg/m³, sizes in the rows. Validity: the Limits part of [Liquids](../physics/07-liquids.md).
 
 ## 7. Gas and rockets
 

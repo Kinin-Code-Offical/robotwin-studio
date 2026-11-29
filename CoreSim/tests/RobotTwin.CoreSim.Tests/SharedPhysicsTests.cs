@@ -289,6 +289,74 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         /// <summary>
+        /// [shared] A liquid boils where its vapour pressure meets the room's (Antoine): water at 99.997 °C at sea level and
+        /// 93.4 °C at 2000 m (steam tables 93.4), ethanol at 78.3 °C, sea water half a degree above water; an oil does not.
+        /// Its latent heat falls as it warms (Watson): water's 2.49 MJ/kg at 20 °C (steam tables 2.454), 2.38 at 60 °C (2.359).
+        /// </summary>
+        [Fact]
+        public void ALiquidBoilsWhereItsVapourPressureMeetsTheRooms()
+        {
+            Assert.InRange(LiquidKind.Water.BoilingPointAt(101325), 99.9, 100.1);
+            Assert.InRange(LiquidKind.Water.BoilingPointAt(RobotTwin.CoreSim.Sdk.Atmosphere.PressureAt(101325, 2000)), 93.4 - 0.3, 93.4 + 0.3);
+            Assert.InRange(LiquidKind.Ethanol.BoilingPointAt(101325), 78.37 - 0.3, 78.37 + 0.3);
+            Assert.InRange(LiquidKind.SeaWater.BoilingPointAt(101325), 100.3, 100.8);
+            Assert.True(double.IsPositiveInfinity(LiquidKind.Oil.BoilingPointAt(101325)));
+            Assert.InRange(LiquidKind.Water.LatentHeatAt(20), 2.454e6 * 0.98, 2.454e6 * 1.02);
+            Assert.InRange(LiquidKind.Water.LatentHeatAt(60), 2.359e6 * 0.98, 2.359e6 * 1.02);   // steam tables 2358.5 kJ/kg
+
+            // a world on a 2000 m plateau boils its water there
+            var (w, _, liquid) = GlassOf("water", 20, 0.02);
+            w.Sdk.Atmosphere.AltitudeM = 2000;
+            var p = WorldPhysics.Build(w, new Automation.ApproximateGeometry(w, Design.PartLibrary.Default).GeometryOf, null);
+            p.Advance(0.06, null);
+            _out.WriteLine($"boiling points: sea level {LiquidKind.Water.BoilingPointAt(101325):F3} °C, 2000 m {p.Liquids.Single().BoilingTemperature:F2} °C, ethanol {LiquidKind.Ethanol.BoilingPointAt(101325):F2} °C");
+            Assert.InRange(p.Liquids.Single().BoilingTemperature, 93.1, 93.7);
+        }
+
+        /// <summary>
+        /// [shared] A liquid evaporates off its free surface: the heat-mass analogy (Chilton–Colburn) carries its vapour away as
+        /// natural convection carries its heat. A square metre of water in a room loses as much as Shah's (2012) correlation of
+        /// measured pool evaporation gives, E = 35·ρ_w·(ρ_r − ρ_w)^⅓·(W_w − W_r) kg/m²h (±15 %, his own scatter), lukewarm to
+        /// 80 °C. A glass of 80 °C water in a 20 °C room loses most of its heat by evaporating, and what evaporates leaves it.
+        /// </summary>
+        [Fact]
+        public void ALiquidEvaporatesAsAPoolDoes()
+        {
+            static double Pv(double t) => LiquidKind.Water.VapourPressure(t);
+            static double Moist(double t, double pv) => ((101325 - pv) * 0.028965 + pv * 0.018015) / (8.314462 * (t + 273.15));
+            foreach (var (hot, air, rh) in new[] { (25.0, 20.0, 0.5), (30.0, 20.0, 0.5), (40.0, 20.0, 0.5), (60.0, 20.0, 0.5), (80.0, 20.0, 0.5), (30.0, 25.0, 0.3), (50.0, 25.0, 0.6) })
+            {
+                WorldPhysics.SurfaceExchange(LiquidKind.Water, hot, air, rh, 101325, 1, out double ours);
+                double pw = Pv(hot), pr = rh * Pv(air);
+                double ww = 0.622 * pw / (101325 - pw), wr = 0.622 * pr / (101325 - pr);
+                double shah = 35 * Moist(hot, pw) * Math.Pow(Moist(air, pr) - Moist(hot, pw), 1.0 / 3) * (ww - wr) / 3600;
+                _out.WriteLine($"1 m² of {hot} °C water, {air} °C air at {rh * 100} %: {ours * 3600:F3} kg/h (Shah {shah * 3600:F3})");
+                Assert.InRange(ours, 0.85 * shah, 1.15 * shah);
+            }
+
+            // a small dish evaporates faster for each square metre than a pool, its boundary layer thinner
+            WorldPhysics.SurfaceExchange(LiquidKind.Water, 40, 20, 0.5, 101325, 1, out double pool);
+            WorldPhysics.SurfaceExchange(LiquidKind.Water, 40, 20, 0.5, 101325, 0.003, out double dish);
+            Assert.True(dish / 0.003 > 1.3 * pool);
+
+            var (w, glass, water) = GlassOf("water", 20, 0.03);
+            water.Parameters["temperature"] = "80";
+            w.Sdk.Atmosphere.Humidity = 0.5;
+            var p = WorldPhysics.Build(w, new Automation.ApproximateGeometry(w, Design.PartLibrary.Default).GeometryOf, null);
+            var l = p.Liquids.Single();
+            double mass0 = l.Body.TotalMass;
+            int count0 = l.Body.Count;
+            for (int i = 0; i < 2000; i++) p.Advance(1e-3, null);
+            double share = l.EvaporationHeat / (l.EvaporationHeat + l.GAir * (l.Temperature - 20));
+            _out.WriteLine($"80 °C water, 20 °C room at 50 %: {l.Evaporation * 1e6 * 60:F1} mg/min off {l.Surface * 1e4:F1} cm² ({l.Evaporation / l.Surface * 3600:F2} kg/m²h), " +
+                           $"{l.EvaporationHeat:F1} W of its {l.EvaporationHeat + l.GAir * (l.Temperature - 20):F1} W to the air by evaporating ({share * 100:F0} %); " +
+                           $"{l.Evaporated * 1e3:F3} g gone in 2 s, {count0 - l.Body.Count} particles");
+            Assert.InRange(share, 0.5, 0.9);
+            Assert.InRange((count0 - l.Body.Count) * l.Body.Mass, l.Evaporated - l.Body.Mass, l.Evaporated);
+            Assert.InRange(mass0 - l.Body.TotalMass, l.Evaporated - l.Body.Mass, l.Evaporated);
+        }
+
+        /// <summary>
         /// [shared] Every material in the app's list is the same material to every model: its structure and heat (the material
         /// itself, not PLA), its contacts (a known surface, not plastic), the app's mass estimate (its density) and a flexible
         /// body's stiffness. Looked up through the contact table's name, a flexible glass strip was PLA (E 3.5 GPa for 70);
@@ -394,16 +462,18 @@ namespace RobotTwin.CoreSim.Tests
             double lost = block.MassKg!.Value * steel.SpecificHeat * (600 - p.TemperatureOf(block.Id));
             double warmed = mass0 * LiquidKind.Water.SpecificHeat * (water.Temperature - 99.5);
             double inGlass = 0.21 * cam.SpecificHeat * (p.TemperatureOf(glass.Id) - 99.5);
-            double latent = water.Boiled * LiquidKind.Water.LatentHeat;
+            double latent = (water.Boiled + water.Evaporated) * LiquidKind.Water.LatentHeat;   // boiled, and evaporated off its surface
             int gone = before - water.Body.Count;
+            double vapour = water.Boiled + water.Evaporated;
             var boiling = p.DrainEvents().FirstOrDefault(e => e.Message.Contains("kaynıyor"));
             _out.WriteLine($"3 s: block −{600 - p.TemperatureOf(block.Id):F1} K ({lost:F0} J); water {water.Temperature:F4} °C ({warmed:F0} J), " +
                            $"glass {p.TemperatureOf(glass.Id):F3} °C ({inGlass:F1} J), boiled {water.Boiled * 1000:F3} g ({latent:F0} J, {gone} particles); " +
                            $"balance {(warmed + inGlass + latent) / lost:F4}; event: {boiling?.Message}");
             Assert.InRange(water.Temperature, 99.99, 100.0 + 1e-9);
             Assert.True(water.Boiled > 1e-4, "the block boils some of it away");
-            Assert.InRange(gone * water.Body.Mass, water.Boiled - water.Body.Mass, water.Boiled);
-            Assert.InRange((warmed + inGlass + latent) / lost, 0.95, 1.0);
+            Assert.InRange(gone * water.Body.Mass, vapour - water.Body.Mass, vapour);
+            // the 100 °C room's air gives the water and the glass a little heat of its own (0.03 %)
+            Assert.InRange((warmed + inGlass + latent) / lost, 0.95, 1.002);
             Assert.NotNull(boiling);
         }
 

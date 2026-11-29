@@ -45,6 +45,9 @@ namespace RobotTwin.CoreSim.Mechanics
         private bool[] _wfield = Array.Empty<bool>();   // Φ from the body's precomputed density map (else a flat face)
         private double[] _wangle = Array.Empty<double>();   // the liquid's contact angle on that wall (degrees)
         private double[] _imp = Array.Empty<double>();   // positional push each slot gave its wall this substep (m)
+        // [liquid] the part of this substep's wall push-outs that only freed a particle from an overlap (m): it moves the particle
+        // but gives it no speed and its wall no push back (see Walls)
+        private double[] _corr = Array.Empty<double>();
         private int[] _cell = Array.Empty<int>(), _cellStart = Array.Empty<int>(), _sorted = Array.Empty<int>();
         private readonly List<SceneBody> _near = new List<SceneBody>();
         private readonly Dictionary<SceneBody, (Vec3 X, Quat Q)> _poses = new Dictionary<SceneBody, (Vec3, Quat)>();
@@ -247,6 +250,24 @@ namespace RobotTwin.CoreSim.Mechanics
             return a;
         }
 
+        /// <summary>
+        /// [shared] The area the liquid covers seen from above (m²): the spacing-wide columns that hold a particle. A glass's
+        /// mouth, a puddle's top, two puddles together; a drop thrown out adds its own column, not its height.
+        /// </summary>
+        public double FootprintArea()
+        {
+            if (Count == 0) return 0;
+            var columns = new HashSet<long>();
+            double inv = 1 / Spacing;
+            for (int i = 0; i < Count; i++)
+            {
+                long ix = (long)Math.Floor(_x[3 * i] * inv), iy = (long)Math.Floor(_x[3 * i + 1] * inv);
+                columns.Add((ix << 32) ^ (iy & 0xFFFFFFFFL));
+            }
+
+            return columns.Count * Spacing * Spacing;
+        }
+
         public (Vec3 Lo, Vec3 Hi) Bounds()
         {
             if (Count == 0) return (Vec3.Zero, Vec3.Zero);
@@ -347,6 +368,7 @@ namespace RobotTwin.CoreSim.Mechanics
             _wfield = new bool[cap * Slots];
             _wangle = new double[cap * Slots];
             _imp = new double[3 * cap * Slots];
+            _corr = new double[3 * cap];
             _cell = new int[cap];
             _sorted = new int[cap];
         }
@@ -719,6 +741,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     _p[k + 1] = _x[k + 1] + _v[k + 1] * h;
                     _p[k + 2] = _x[k + 2] + _v[k + 2] * h;
                     Array.Clear(_imp, 3 * Slots * i, 3 * Slots);
+                    _corr[k] = _corr[k + 1] = _corr[k + 2] = 0;
                     Walls(scene, i, h, true);
                     // the particle's grid cell for the neighbour search, here where its place is final ([perf] one pass less)
                     _cell[i] = Hash((int)Math.Floor(_p[k] * cellInv), (int)Math.Floor(_p[k + 1] * cellInv), (int)Math.Floor(_p[k + 2] * cellInv)) & gridMask;
@@ -742,9 +765,10 @@ namespace RobotTwin.CoreSim.Mechanics
                 {
                     Walls(scene, i, h, false);
                     int k = 3 * i;
-                    _v[k] = (_p[k] - _x[k]) / h;
-                    _v[k + 1] = (_p[k + 1] - _x[k + 1]) / h;
-                    _v[k + 2] = (_p[k + 2] - _x[k + 2]) / h;
+                    // [liquid] the move less what only freed it from an overlap
+                    _v[k] = (_p[k] - _x[k] - _corr[k]) / h;
+                    _v[k + 1] = (_p[k + 1] - _x[k + 1] - _corr[k + 1]) / h;
+                    _v[k + 2] = (_p[k + 2] - _x[k + 2] - _corr[k + 2]) / h;
                 }
             });
 
@@ -1018,6 +1042,22 @@ namespace RobotTwin.CoreSim.Mechanics
             if (sweep)
                 for (int s = 0; s < Slots; s++) _wb[s0 + s] = -1;
             double reach = _h;
+            var from = new Vec3(_x[k], _x[k + 1], _x[k + 2]);
+            // [liquid] Of a push-out of Radius − d along a wall's normal n, the part that stops the particle against the wall
+            // (its speed along n brought to the wall's, u·n: an inelastic contact) is a push, the rest only frees it from an
+            // overlap: a particle a wall moved into, one caught between a sinking block and the floor of its glass. As a push
+            // that rest became speed and a push back on the wall each substep: a steel block sinking onto the floor of a glass
+            // of water threw a trapped particle out at 27 m/s and leapt 10 cm out of the glass itself.
+            double Freed(Vec3 at, Vec3 n, Vec3 wall, double amount)
+            {
+                double vn = (at.X - from.X - _corr[k]) * n.X + (at.Y - from.Y - _corr[k + 1]) * n.Y + (at.Z - from.Z - _corr[k + 2]) * n.Z;
+                double excess = Math.Max(0, amount - Math.Max(0, wall.Dot(n) * h - vn));
+                _corr[k] += n.X * excess;
+                _corr[k + 1] += n.Y * excess;
+                _corr[k + 2] += n.Z * excess;
+                return excess;
+            }
+
             // Ground.
             if (scene.GroundEnabled)
             {
@@ -1027,6 +1067,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (d < Radius)
                 {
                     double push = Radius - d;
+                    Freed(p, gn, Vec3.Zero, push);
                     p += gn * push;
                     d = Radius;
                 }
@@ -1038,7 +1079,6 @@ namespace RobotTwin.CoreSim.Mechanics
                 }
             }
 
-            var from = new Vec3(_x[k], _x[k + 1], _x[k + 2]);
             double moved = (p - from).Length;
             for (int b = 0; b < _near.Count; b++)
             {
@@ -1116,7 +1156,8 @@ namespace RobotTwin.CoreSim.Mechanics
                         for (int pass = 0; dist < Radius && pass < 3; pass++)
                         {
                             var np = p + nw * (Radius - dist);
-                            push += np - p;
+                            var wall = body.IsStatic ? Vec3.Zero : body.PointVelocity(p - nw * dist);
+                            push += np - p - nw * Freed(p, nw, wall, Radius - dist);
                             p = np;
                             dist = Radius;
                             if (!exact) break;

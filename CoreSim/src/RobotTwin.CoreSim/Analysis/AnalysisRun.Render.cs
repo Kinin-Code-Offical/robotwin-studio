@@ -28,7 +28,8 @@ namespace RobotTwin.CoreSim.Analysis
             public Channel? ChuteOpen, ChuteX, ChuteY, ChuteZ;   // [launch]
 
             // [flex] a flexible body: its readings, and each piece's pose in the body's frame for the replay
-            public Channel? FlexTip, FlexMoment, FlexStress, FlexSafety, FlexSet;
+            public Channel? FlexTip, FlexMoment, FlexStress, FlexSafety, FlexSet, FlexThermal, FlexOval;
+            public Channel? LiquidMass, LiquidEvaporated, LiquidBoiled;   // [shared] a liquid's mass and its vapour
             public Channel[]? FlexPieces;   // 7 per piece: x y z qw qx qy qz
         }
 
@@ -84,12 +85,23 @@ namespace RobotTwin.CoreSim.Analysis
                     pc.FlexStress = Flex("stress", "en büyük eşdeğer gerilme (von Mises)", "MPa");
                     pc.FlexSafety = Flex("safety", "akmaya göre güvenlik katsayısı", "");
                     pc.FlexSet = Flex("set", "kalıcı uç şekli", "mm");
-                    int pieces = WorldPhysics.FlexSegments(o) + 1;
+                    pc.FlexThermal = Flex("thermal", "ısıl gerilme (− basma)", "MPa");
+                    pc.FlexOval = Flex("oval", "ovalleşme (ince boru)", "%");
+                    // every piece (a plate's lattice too: as a beam's count, a plate's replay found too few and drew it flat)
+                    int pieces = WorldPhysics.FlexPieceSizes(o)?.Count ?? WorldPhysics.FlexSegments(o) + 1;
                     pc.FlexPieces = new Channel[pieces * 7];
                     string[] keys = { "px", "py", "pz", "qw", "qx", "qy", "qz" };
                     for (int i = 0; i < pieces; i++)
                         for (int k = 0; k < 7; k++)
                             pc.FlexPieces[i * 7 + k] = store.Get("flexp/" + id + "/" + i + "/" + keys[k], o.Name + " · parça " + i + " " + keys[k], k < 3 ? "m" : "", "Sahne/Poz (oynatma)");
+                }
+
+                if (WorldPhysics.IsLiquid(o))
+                {
+                    Channel Liquid(string key, string label, string unit) => store.Get("liquid/" + id + "/" + key, o.Name + " · " + label, unit, "Sıvılar/" + o.Name);
+                    pc.LiquidMass = Liquid("mass", "sıvı kütlesi", "g");
+                    pc.LiquidEvaporated = Liquid("evaporated", "buharlaşan kütle", "g");
+                    pc.LiquidBoiled = Liquid("boiled", "kaynayan kütle", "g");
                 }
 
                 if (o.Parameters.ContainsKey("parachute"))
@@ -160,6 +172,8 @@ namespace RobotTwin.CoreSim.Analysis
                     store.Set(p.FlexStress!, (f?.EquivalentStress ?? 0) / 1e6);
                     store.Set(p.FlexSafety!, f is { } fr && !double.IsInfinity(fr.SafetyFactor) ? fr.SafetyFactor : 0);
                     store.Set(p.FlexSet!, (f?.ResidualTip ?? 0) * 1000);
+                    store.Set(p.FlexThermal!, (f?.ThermalStress ?? 0) / 1e6);
+                    store.Set(p.FlexOval!, (f?.Ovalization ?? 0) * 100);
                     var pieces = physics?.FlexPiecesLocal(p.Id);
                     for (int i = 0; i * 7 < p.FlexPieces!.Length; i++)
                     {
@@ -167,6 +181,17 @@ namespace RobotTwin.CoreSim.Analysis
                         double[] v = { pp.X, pp.Y, pp.Z, pq.W, pq.X, pq.Y, pq.Z };
                         for (int k = 0; k < 7; k++) store.Set(p.FlexPieces[i * 7 + k], v[k]);
                     }
+                }
+
+                if (p.LiquidMass != null)
+                {
+                    WorldPhysics.LiquidItem? liquid = null;
+                    if (physics != null)
+                        foreach (var l in physics.Liquids)
+                            if (l.Object.Id == p.Id) liquid = l;
+                    store.Set(p.LiquidMass, (liquid?.Body.TotalMass ?? 0) * 1000);
+                    store.Set(p.LiquidEvaporated!, (liquid?.Evaporated ?? 0) * 1000);
+                    store.Set(p.LiquidBoiled!, (liquid?.Boiled ?? 0) * 1000);
                 }
 
                 if (p.ChuteOpen != null)

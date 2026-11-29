@@ -104,6 +104,7 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>[bearing-heat] The heat a joint's bearing makes now (W): its friction times its speed; 0 for none.</summary>
         public double BearingHeat(string jointId) => _bearingHeat.TryGetValue(jointId, out double w) ? w : 0;
         private double _ambient = 25;
+        private double _pressure = 101325, _humidity;   // [shared] the room's air: its pressure (Pa) and relative humidity (0–1)
 
         /// <summary>Thermal network time step (s): heat moves slowly; 20 Hz is plenty and cheap.</summary>
         public const double ThermalStep = 0.05;
@@ -121,6 +122,10 @@ namespace RobotTwin.CoreSim.Sandbox
             _motorThermal.Clear();
             _batteryThermal.Clear();
             _ambient = world.Environment.AmbientC;
+            // [shared] the world's air (its atmosphere settings): where liquids boil and how much vapour the room already holds
+            var atmosphere = world.Sdk?.Atmosphere;
+            _pressure = RobotTwin.CoreSim.Sdk.Atmosphere.PressureAt((atmosphere?.PressureHPa ?? 1013.25) * 100, atmosphere?.AltitudeM ?? 0);
+            _humidity = Math.Max(0, Math.Min(1, atmosphere?.Humidity ?? 0));
             foreach (var it in _items.Values)
             {
                 if (it.Body == null) continue;
@@ -253,14 +258,67 @@ namespace RobotTwin.CoreSim.Sandbox
         private void Boil(LiquidItem l, double h)
         {
             var kind = l.Body.Kind;
-            double kg = l.BoilPower * h / kind.LatentHeat;
+            double kg = l.BoilPower * h / kind.LatentHeatAt(l.BoilingPoint);
             l.Boiled += kg;
             l.BoilPending += kg;
-            int n = (int)Math.Floor(l.BoilPending / Math.Max(1e-12, l.Body.Mass));
-            if (n > 0) l.BoilPending -= l.Body.Evaporate(n) * l.Body.Mass;
             if (l.Boiling) return;
             l.Boiling = true;
-            Scene.Report(new PhysicsEvent(Scene.Time, l.Object.Id, PhysicsEventKind.Impact, $"{l.Object.Name} ({kind.Name}) {kind.BoilingPoint:0.#} °C'de kaynıyor", l.T, false));
+            Scene.Report(new PhysicsEvent(Scene.Time, l.Object.Id, PhysicsEventKind.Impact, $"{l.Object.Name} ({kind.Name}) {l.BoilingPoint:0.#} °C'de kaynıyor", l.T, false));
+        }
+
+        /// <summary>[shared] What has left a liquid as vapour, boiled or evaporated, leaves its surface a particle at a time.</summary>
+        private static void TakeVapour(LiquidItem l)
+        {
+            int n = (int)Math.Floor(l.BoilPending / Math.Max(1e-12, l.Body.Mass));
+            if (n > 0) l.BoilPending -= l.Body.Evaporate(n) * l.Body.Mass;
+        }
+
+        /// <summary>
+        /// [shared] The air film over a liquid's surface: its density (kg/m³, the room's humidity in it), conductivity (W/m·K),
+        /// kinematic viscosity and thermal diffusivity (m²/s), the vapour's diffusivity in it (m²/s, ∝ T^1.75/p), and the vapour's
+        /// density at the surface (saturated) and in the room (kg/m³: its humidity's water; no other vapour).
+        /// </summary>
+        private static (double Rho, double K, double Nu, double Alpha, double D, double AtSurface, double InRoom) AirFilm(
+            LiquidKind kind, double surfaceC, double airC, double humidity, double pressurePa)
+        {
+            double tf = (surfaceC + airC) / 2;
+            double rho = RobotTwin.CoreSim.Sdk.Atmosphere.Density(tf, pressurePa, humidity);
+            double k = 0.0241 + 7.6e-5 * tf;
+            double nu = RobotTwin.CoreSim.Sdk.Atmosphere.Viscosity(tf) / rho, alpha = k / (rho * 1006);
+            double d = kind.VapourDiffusivity * Math.Pow((tf + 273.15) / 298.15, 1.75) * 101325 / pressurePa;
+            double inRoom = kind.Vapour == "water" ? humidity * LiquidKind.Water.VapourDensity(airC) : 0;
+            return (rho, k, nu, alpha, d, kind.VapourDensity(surfaceC), inRoom);
+        }
+
+        /// <summary>
+        /// [shared] A liquid's free surface in air at a temperature (°C), relative humidity (0–1) and pressure (Pa): its natural
+        /// convection coefficient (W/m²K) over a horizontal surface (Lloyd and Moran: Nu = 0.54·Ra^¼, 0.15·Ra^⅓ past 10⁷, when the
+        /// air over it is lighter; 0.27·Ra^¼ when heavier; L its area over its perimeter), the air lighter for its warmth and for
+        /// the vapour in it (M_air/M_v − 1 of the vapour's density), never under 2 W/m²K (a room's air is never quite still); and
+        /// what evaporates off it (kg/s): the Chilton–Colburn analogy's mass transfer h/(ρ·c_p·Le^⅔) times its vapour's density at
+        /// the surface less the air's, raised by the vapour's own outflow through the still air (Stefan: ln((1 − x∞)/(1 − xₛ))/(xₛ − x∞)
+        /// in mole fractions, a third more off 80 °C water). A square metre of water in a room evaporates as Shah's correlation of
+        /// pool measurements gives, a small dish faster for each square metre (its thinner boundary layer).
+        /// </summary>
+        internal static double SurfaceExchange(LiquidKind kind, double tempC, double airC, double humidity, double pressurePa, double area, out double evaporation)
+        {
+            var f = AirFilm(kind, tempC, airC, humidity, pressurePa);
+            double film = (tempC + airC) / 2 + 273.15;
+            double buoyancy = (tempC - airC) / film + (kind.MolarMass > 0 ? (0.028965 / kind.MolarMass - 1) * (f.AtSurface - f.InRoom) / f.Rho : 0);
+            double lc = Math.Max(1e-3, Math.Sqrt(Math.Max(area, 1e-8) / Math.PI) / 2);
+            double ra = 9.81 * Math.Abs(buoyancy) * lc * lc * lc / (f.Nu * f.Alpha);
+            double nusselt = buoyancy > 0 ? (ra < 1e7 ? 0.54 * Math.Pow(ra, 0.25) : 0.15 * Math.Pow(ra, 1.0 / 3)) : 0.27 * Math.Pow(ra, 0.25);
+            double hc = Math.Max(2, nusselt * f.K / lc);
+            evaporation = 0;
+            if (kind.MolarMass > 0 && f.AtSurface > f.InRoom)
+            {
+                double xs = Math.Min(0.99, kind.VapourPressure(tempC) / pressurePa);
+                double xr = kind.Vapour == "water" ? Math.Min(xs, humidity * LiquidKind.Water.VapourPressure(airC) / pressurePa) : 0;
+                double stefan = xs - xr > 1e-9 ? Math.Log((1 - xr) / (1 - xs)) / (xs - xr) : 1;
+                evaporation = hc / (f.Rho * 1006 * Math.Pow(f.Alpha / f.D, 2.0 / 3)) * area * (f.AtSurface - f.InRoom) * stefan;
+            }
+
+            return hc;
         }
 
         /// <summary>[shared] Sets a part's temperature now, as a heater would bring it there (a test's shortcut).</summary>
@@ -468,16 +526,23 @@ namespace RobotTwin.CoreSim.Sandbox
             // times too fast (a 20 mm steel cube in still air lost 1.76 K in 10 s for the 0.60 K its 12.8 W/m²K give).
             foreach (var n in _thermalNodes) n.T0 = n.T;
             // [shared] a liquid is a node of its own: what it holds (its mass's c_p), its free surface to the air (natural
-            // convection and water's radiation, ε 0.95; the surface its volume over its depth: a glass's mouth, a puddle's top)
+            // convection and water's radiation, ε 0.95; the surface the area it covers from above: a glass's mouth, a puddle's
+            // top. Its volume over its depth fell to 1/50 when a splash threw one particle a metre up)
             foreach (var l in _liquids)
             {
                 if (double.IsNaN(l.T)) l.T = Param(l.Object, "temperature", _ambient);
                 l.T0 = l.T;
                 l.Capacity = Math.Max(1e-3, l.Body.TotalMass * l.Body.Kind.SpecificHeat);
-                var (lo, hi) = l.Body.Bounds();
-                double surface = l.Body.Volume / Math.Max(l.Body.Spacing, hi.Z - lo.Z);
+                double surface = l.Body.FootprintArea();
                 double tk = l.T + 273.15, ta = _ambient + 273.15;
-                l.GAir = (10.45 + 0.95 * sigma * (tk * tk + ta * ta) * (tk + ta)) * surface;
+                // [shared] natural convection over its free surface, the air over it lighter for its warmth and its vapour, and
+                // what evaporates off it (it used to lose heat to the air at a still 10.45 W/m²K and never evaporate)
+                double hc = SurfaceExchange(l.Body.Kind, l.T, _ambient, _humidity, _pressure, surface, out double evaporation);
+                l.GAir = (hc + 0.95 * sigma * (tk * tk + ta * ta) * (tk + ta)) * surface;
+                l.Surface = surface;
+                l.Evaporation = evaporation;
+                l.EvaporationHeat = evaporation * l.Body.Kind.LatentHeatAt(l.T);
+                l.BoilingPoint = l.Body.Kind.BoilingPointAt(_pressure);
                 if (_liquidWets.TryGetValue(l, out var list)) list.Clear();
                 else _liquidWets[l] = new List<(ThermalNode, double)>();
             }
@@ -490,7 +555,7 @@ namespace RobotTwin.CoreSim.Sandbox
             {
                 foreach (var l in _liquids)
                 {
-                    double num = l.Capacity / h * l.T0 + l.GAir * _ambient, den = l.Capacity / h + l.GAir;
+                    double num = l.Capacity / h * l.T0 + l.GAir * _ambient - l.EvaporationHeat, den = l.Capacity / h + l.GAir;
                     foreach (var (n, g) in _liquidWets[l])
                     {
                         num += g * n.T;
@@ -501,9 +566,9 @@ namespace RobotTwin.CoreSim.Sandbox
                     // [shared] at its boiling point the liquid stays there: what more comes in (the net inflow at that
                     // temperature) goes into vapour, its latent heat
                     l.BoilPower = 0;
-                    if (l.T > l.Body.Kind.BoilingPoint && l.Body.Kind.LatentHeat > 0)
+                    if (l.T > l.BoilingPoint && l.Body.Kind.LatentHeat > 0)
                     {
-                        l.T = l.Body.Kind.BoilingPoint;
+                        l.T = l.BoilingPoint;
                         l.BoilPower = num - den * l.T;
                     }
                 }
@@ -547,8 +612,15 @@ namespace RobotTwin.CoreSim.Sandbox
                 l.Body.ViscosityFactor = l.Body.Kind.ViscosityAt(l.T) / l.Body.Kind.Viscosity;
                 // [shared] and takes as much room as its temperature makes it (water 2.7 % more at 80 °C than at 20 °C)
                 l.Body.DensityFactor = l.Body.Kind.DensityAt(l.T) / l.Body.Kind.Density;
+                double boiled = l.Boiled;
                 if (l.BoilPower > 0) Boil(l, h);
-                else if (l.T < l.Body.Kind.BoilingPoint - 1) l.Boiling = false;
+                else if (l.T < l.BoilingPoint - 1) l.Boiling = false;
+                // [shared] what evaporated off its surface leaves it as well
+                double evaporated = l.Evaporation * h;
+                l.Evaporated += evaporated;
+                l.BoilPending += evaporated;
+                TakeVapour(l);
+                l.VapourRate = (evaporated + l.Boiled - boiled) / h;
             }
             foreach (var n in _thermalNodes)
                 if (!n.Inner) Respond(n);

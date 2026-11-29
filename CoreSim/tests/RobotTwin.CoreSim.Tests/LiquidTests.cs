@@ -219,6 +219,48 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True(worst < 0.12, "the surge front within 12 % of the experiment (its gate was pulled, not removed at once)");
         }
 
+        /// <summary>
+        /// [liquid] A steel block let go on the surface of a glass of water sinks to its floor and stays in the glass, and the
+        /// water it lands on stays in it too. The particles caught between the block and the floor were pushed out of one into
+        /// the other each substep, and each push-out became speed and a push back: one left at 27 m/s and the block leapt out.
+        /// </summary>
+        [Fact]
+        public void ABlockSinkingOntoTheFloorOfAGlassStaysInIt()
+        {
+            var w = new WorldDocument();
+            const double ro = 0.035, height = 0.10, ri = ro - 0.0025 - 0.0005;
+            var glass = w.AddBody("cylinder", 2 * ro, 2 * ro, height, new WorldPose(), "CAM");
+            glass.IsStatic = true;
+            glass.Parameters["tube.wall"] = "0.0025";
+            glass.Parameters["tube.bottom"] = "0.006";
+            var water = w.AddBody("cylinder", 2 * ri, 2 * ri, 0.05, new WorldPose { Z = 0.0065 }, "PLA");
+            water.Parameters["liquid"] = "water";
+            var block = w.AddBody("box", 0.02, 0.02, 0.02, new WorldPose { Z = 0.065 }, "steel");
+            block.MassKg = 7850 * 0.02 * 0.02 * 0.02;
+            var p = WorldPhysics.Build(w, new ApproximateGeometry(w, PartLibrary.Default).GeometryOf, null);
+            var l = p.Liquids.Single().Body;
+            double highest = 0, fastest = 0, bounce = 0, landed = double.NaN;
+            for (int i = 0; i < 800; i++)
+            {
+                p.Advance(1e-3, null);
+                var at = p.PoseOf(block.Id)!.Value.Position;
+                Assert.True(Math.Abs(at.X) < ri && Math.Abs(at.Y) < ri, "the block stays in the glass");
+                if (double.IsNaN(landed) && at.Z < 0.012) landed = at.Z;
+                if (!double.IsNaN(landed)) bounce = Math.Max(bounce, at.Z - landed);
+                for (int j = 0; j < l.Count; j++)
+                {
+                    highest = Math.Max(highest, l.Position(j).Z);
+                    if (i > 50) fastest = Math.Max(fastest, l.Velocity(j).Length);
+                }
+            }
+
+            _out.WriteLine($"landed at {landed * 1000:F1} mm, bounced {bounce * 1000:F1} mm; water at most {highest * 1000:F0} mm up, fastest {fastest:F2} m/s");
+            Assert.False(double.IsNaN(landed), "the block reaches the floor");
+            Assert.True(bounce < 0.03, "a bounce on the floor, under water");
+            Assert.True(highest < height + 0.02, "the water stays in the glass");
+            Assert.True(fastest < 10, "a splash squeezed out from under it, not a shot");
+        }
+
         [Fact]
         public void ALiquidStartsAtRestWithItsExactMass()
         {

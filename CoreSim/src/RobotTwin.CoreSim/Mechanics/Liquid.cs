@@ -7,8 +7,18 @@ namespace RobotTwin.CoreSim.Mechanics
     public sealed class LiquidKind
     {
         public LiquidKind(string id, string name, double density, double viscosity, double surfaceTension, uint color, double opacity, double specificHeat = 4182, double viscosityActivation = 1790,
-            double thermalExpansion = double.NaN, double boilingPoint = double.PositiveInfinity, double latentHeat = 0)
+            double thermalExpansion = double.NaN, double boilingPoint = double.PositiveInfinity, double latentHeat = 0,
+            string? vapour = null, double molarMass = 0, double antoineA = double.NaN, double antoineB = 0, double antoineC = 0,
+            double vapourFactor = 1, double vapourDiffusivity = 2.5e-5, double criticalTemperature = double.NaN)
         {
+            Vapour = vapour;
+            MolarMass = molarMass;
+            _antoineA = antoineA;
+            _antoineB = antoineB;
+            _antoineC = antoineC;
+            _vapourFactor = vapourFactor;
+            VapourDiffusivity = vapourDiffusivity;
+            CriticalTemperature = criticalTemperature;
             SpecificHeat = specificHeat;
             ViscosityActivation = viscosityActivation;
             ThermalExpansion = thermalExpansion;
@@ -66,6 +76,52 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>[shared] Its latent heat of vaporisation (J/kg): what boils a kilogram away at its boiling point.</summary>
         public double LatentHeat { get; }
 
+        /// <summary>[shared] What it gives off as vapour ("water", "ethanol"); null for one that hardly evaporates here (an oil).</summary>
+        public string? Vapour { get; }
+
+        /// <summary>[shared] Its vapour's molar mass (kg/mol).</summary>
+        public double MolarMass { get; }
+
+        /// <summary>[shared] Its vapour's diffusivity in air at 25 °C and 1 atm (m²/s).</summary>
+        public double VapourDiffusivity { get; }
+
+        /// <summary>[shared] Its critical temperature (°C), where its latent heat falls to nothing (Watson).</summary>
+        public double CriticalTemperature { get; }
+
+        private readonly double _antoineA, _antoineB, _antoineC, _vapourFactor;
+
+        /// <summary>
+        /// [shared] Its vapour pressure (Pa): Antoine's log₁₀(p/mmHg) = A − B/(C + T) (water 1–100 °C, and its own set above;
+        /// ethanol), times what its solutes leave (Raoult: sea water 0.981, milk 0.99); 0 for one without a vapour.
+        /// </summary>
+        public double VapourPressure(double tempC)
+        {
+            if (Vapour == null || double.IsNaN(_antoineA)) return 0;
+            var (a, b, c) = Vapour == "water" && tempC > 100 ? (8.14019, 1810.94, 244.485) : (_antoineA, _antoineB, _antoineC);
+            return _vapourFactor * 133.322 * Math.Pow(10, a - b / (c + tempC));
+        }
+
+        /// <summary>[shared] Its saturated vapour's density at a temperature (kg/m³): p·M/(R·T).</summary>
+        public double VapourDensity(double tempC) => VapourPressure(tempC) * MolarMass / (8.314462 * (tempC + 273.15));
+
+        /// <summary>[shared] Where it boils at a pressure (°C): where its vapour pressure meets it; its own boiling point without a vapour.</summary>
+        public double BoilingPointAt(double pressurePa)
+        {
+            if (Vapour == null || double.IsNaN(_antoineA) || !(pressurePa > 0)) return BoilingPoint;
+            double log = Math.Log10(pressurePa / (133.322 * _vapourFactor));
+            double t = _antoineB / (_antoineA - log) - _antoineC;
+            if (Vapour == "water" && t > 100) t = 1810.94 / (8.14019 - log) - 244.485;
+            return t;
+        }
+
+        /// <summary>[shared] Its latent heat at a temperature (J/kg), Watson's L·((Tc − T)/(Tc − Tb))^0.38 (water 2.49 MJ/kg at 20 °C, steam tables 2.454).</summary>
+        public double LatentHeatAt(double tempC)
+        {
+            if (double.IsNaN(CriticalTemperature) || double.IsInfinity(BoilingPoint)) return LatentHeat;
+            double tc = CriticalTemperature + 273.15, tb = BoilingPoint + 273.15, t = Math.Min(tempC + 273.15, tc - 1);
+            return LatentHeat * Math.Pow((tc - t) / (tc - tb), 0.38);
+        }
+
         /// <summary>
         /// [shared] Its density at a temperature (kg/m³): water's by Kell's (1975) equation, 998.2 at 20 °C and 971.8 at 80 °C
         /// (within 0.01 % of the tables from 0 to 100 °C), scaled to the kind's own at 20 °C; the others as 1/(1 + β·(T − 20)).
@@ -96,10 +152,15 @@ namespace RobotTwin.CoreSim.Mechanics
         // [shared] β, boiling point and latent heat from the handbook: water 100 °C, 2.257 MJ/kg; ethanol 1.09e-3/K, 78.4 °C,
         // 0.846 MJ/kg; sea water 100.6 °C and milk 100.2 °C (their water boils); sunflower oil ~7e-4/K and honey ~5e-4/K smoke or
         // caramelise before they boil; glycerol 5.0e-4/K, 290 °C, 0.97 MJ/kg.
-        public static readonly LiquidKind Water = new LiquidKind("water", "Su", 998.2, 1.002e-3, 0.0728, 0x3F8FC9, 0.04, 4182, 1790, double.NaN, 100, 2.257e6);
-        public static readonly LiquidKind SeaWater = new LiquidKind("seawater", "Deniz suyu", 1024.8, 1.08e-3, 0.0735, 0x2E8A9E, 0.06, 3993, 1790, double.NaN, 100.6, 2.26e6);
-        public static readonly LiquidKind Ethanol = new LiquidKind("ethanol", "Etil alkol", 789.3, 1.20e-3, 0.0223, 0xE8F2F7, 0.02, 2440, 1730, 1.09e-3, 78.4, 0.846e6);
-        public static readonly LiquidKind Milk = new LiquidKind("milk", "Süt", 1030, 2.0e-3, 0.045, 0xF4F1E8, 0.97, 3930, 2000, double.NaN, 100.2, 2.26e6);
+        // [shared] their vapour: Antoine's A, B, C (mmHg, °C), the vapour's molar mass and diffusivity in air, the critical point
+        public static readonly LiquidKind Water = new LiquidKind("water", "Su", 998.2, 1.002e-3, 0.0728, 0x3F8FC9, 0.04, 4182, 1790, double.NaN, 100, 2.257e6,
+            "water", 0.018015, 8.07131, 1730.63, 233.426, 1, 2.5e-5, 373.95);
+        public static readonly LiquidKind SeaWater = new LiquidKind("seawater", "Deniz suyu", 1024.8, 1.08e-3, 0.0735, 0x2E8A9E, 0.06, 3993, 1790, double.NaN, 100.6, 2.26e6,
+            "water", 0.018015, 8.07131, 1730.63, 233.426, 0.981, 2.5e-5, 373.95);
+        public static readonly LiquidKind Ethanol = new LiquidKind("ethanol", "Etil alkol", 789.3, 1.20e-3, 0.0223, 0xE8F2F7, 0.02, 2440, 1730, 1.09e-3, 78.4, 0.846e6,
+            "ethanol", 0.04607, 8.20417, 1642.89, 230.300, 1, 1.19e-5, 240.9);
+        public static readonly LiquidKind Milk = new LiquidKind("milk", "Süt", 1030, 2.0e-3, 0.045, 0xF4F1E8, 0.97, 3930, 2000, double.NaN, 100.2, 2.26e6,
+            "water", 0.018015, 8.07131, 1730.63, 233.426, 0.99, 2.5e-5, 373.95);
         public static readonly LiquidKind Oil = new LiquidKind("oil", "Ayçiçek yağı", 919, 0.0558, 0.0335, 0xE3B53A, 0.35, 1970, 3050, 7.0e-4);
         public static readonly LiquidKind Glycerol = new LiquidKind("glycerol", "Gliserin", 1261, 1.41, 0.0634, 0xF2F2E6, 0.05, 2430, 7350, 5.0e-4, 290, 0.97e6);
         public static readonly LiquidKind Honey = new LiquidKind("honey", "Bal", 1420, 10, 0.050, 0xC98A1A, 0.6, 2300, 10800, 5.0e-4);
