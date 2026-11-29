@@ -257,6 +257,84 @@ void loop() {
             Assert.Equal(3600, int.Parse(m.Groups[4].Value));
         }
 
+        private const string A1Reader = @"
+int readN(uint8_t* p, int n, unsigned long ms) {
+  int k = 0;
+  unsigned long t0 = millis();
+  while (k < n && millis() - t0 < ms) { if (Serial2.available()) p[k++] = Serial2.read(); else delay(1); }
+  return k;
+}
+void cmd(uint8_t c) { uint8_t b[2] = { 0xA5, c }; Serial2.write(b, 2); }
+void setup() {
+  Serial.begin(115200);
+  Serial2.begin(115200, SERIAL_8N1, 16, 17);
+  delay(100);
+  uint8_t h[10];
+  cmd(0x52);
+  int n = readN(h, 10, 100);
+  Serial.printf(""SAGLIK n=%d %02X %02X tip=%02X durum=%d\n"", n, h[0], h[1], h[6], h[7]);
+  uint8_t info[27];
+  cmd(0x50);
+  n = readN(info, 27, 100);
+  Serial.printf(""BILGI n=%d model=%02X fw=%d.%d hw=%d\n"", n, info[7], info[9], info[8], info[10]);
+  uint8_t d[7];
+  cmd(0x20);
+  n = readN(d, 7, 100);
+  Serial.printf(""TARAMA n=%d %02X %02X %02X %02X %02X %02X %02X\n"", n, d[0], d[1], d[2], d[3], d[4], d[5], d[6]);
+  unsigned long t0 = millis();
+  int nodes = 0, turns = 0, bad = 0;
+  long sum = 0, cnt = 0;
+  uint8_t node[5];
+  while (millis() - t0 < 1000) {
+    if (readN(node, 5, 50) < 5) continue;
+    bool s = node[0] & 1, ns = (node[0] >> 1) & 1;
+    if (s == ns || !(node[1] & 1)) { bad++; continue; }   // S and its complement, the check bit C = 1
+    nodes++;
+    if (s) turns++;
+    float a = ((node[1] >> 1) | (node[2] << 7)) / 64.0f;
+    float dist = (node[3] | node[4] << 8) / 4.0f;
+    if ((a < 2 || a > 358) && dist > 0) { sum += (long)dist; cnt++; }
+  }
+  cmd(0x25);
+  Serial.printf(""SONUC dugum=%d tur=%d bozuk=%d on=%ld\n"", nodes, turns, bad, cnt ? sum / cnt : -1L);
+}
+void loop() { delay(10); }
+";
+
+        /// <summary>
+        /// [lidar-uart] An RPLIDAR A1 on an ESP32's Serial2: GET_HEALTH, GET_INFO and SCAN answered as Slamtec's protocol
+        /// gives them, then a 5-byte node for each measurement: 2000 a second in the standard scan, a new turn 5.5 times a
+        /// second, every node's flags right, and the wall in front at its 0.9 m.
+        /// </summary>
+        [Esp32Fact]
+        public void AnRplidarA1AnswersItsRequestsAndScansOverItsWires()
+        {
+            var lib = PartLibrary.Default;
+            var w = new WorldDocument();
+            var esp = w.AddComponent(lib, Esp32Parts.DevKitCId, new WorldPose { X = -0.3 });
+            esp.Firmware = new FirmwareSource { FileName = "a1.ino", Source = A1Reader };
+            var lidar = w.AddComponent(lib, "lidar-a1", new WorldPose());
+            w.AddBody("box", 0.2, 2.0, 0.5, new WorldPose { X = 1.0, Y = 0, Z = 0 }, "PLA");   // its pose is its base, on the ground
+            Wire(w, esp, "5V", lidar, "VCC");
+            Wire(w, esp, "GND1", lidar, "GND");
+            Wire(w, lidar, "TX", esp, "IO16");
+            Wire(w, esp, "IO17", lidar, "RX");
+            using var runner = new WorldRunner(w, Options());
+            for (int i = 0; i < 200; i++) runner.Step(0.01);
+            foreach (var e in runner.DrainEvents()) _out.WriteLine($"[{e.Time:0.000}] {e.Source}: {e.Message}");
+            string text = string.Concat(runner.ReadSerial(null, false).Values);
+            _out.WriteLine(text);
+            Assert.Contains("SAGLIK n=10 A5 5A tip=06 durum=0", text);
+            Assert.Contains("BILGI n=27 model=18 fw=1.29 hw=7", text);
+            Assert.Contains("TARAMA n=7 A5 5A 05 00 00 40 81", text);
+            var m = System.Text.RegularExpressions.Regex.Match(text, @"SONUC dugum=(\d+) tur=(\d+) bozuk=(\d+) on=(-?\d+)");
+            Assert.True(m.Success, text);
+            Assert.InRange(int.Parse(m.Groups[1].Value), 1900, 2050);   // 2000 measurements a second
+            Assert.InRange(int.Parse(m.Groups[2].Value), 5, 6);          // 5.5 turns a second
+            Assert.Equal(0, int.Parse(m.Groups[3].Value));
+            Assert.InRange(int.Parse(m.Groups[4].Value), 885, 915);      // the wall's face at 0.9 m (A1: about 1 %)
+        }
+
         private const string EspTalk = @"
 void setup() {
   Serial.begin(115200);

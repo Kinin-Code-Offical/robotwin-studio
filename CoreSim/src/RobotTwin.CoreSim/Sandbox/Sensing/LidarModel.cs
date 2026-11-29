@@ -158,6 +158,14 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
         /// <summary>Spinning (powered and motor on).</summary>
         public bool Running { get; set; } = true;
 
+        /// <summary>[lidar-uart] Measures at another rate (an A1's standard SCAN: 2000 a second); the turn starts again.</summary>
+        public void SetSampleRate(double samplesPerSecond)
+        {
+            if (samplesPerSecond <= 0 || Math.Abs(Spec.SampleRate - samplesPerSecond) < 1e-9) return;
+            Spec.SampleRate = samplesPerSecond;
+            Reallocate();
+        }
+
         private void Reallocate()
         {
             double step = AzimuthStepDeg > 0 ? AzimuthStepDeg : Spec.AngularResolutionDeg(ScanRate);

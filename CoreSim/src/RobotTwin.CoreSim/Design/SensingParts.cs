@@ -104,7 +104,7 @@ namespace RobotTwin.CoreSim.Design
 
             // ---------------------------------------------------------------- LiDAR
             var lidar = Part(lib, LidarId, "LiDAR Tarayıcı", VisionCategory, "U", "HDR-1x5",
-                "Dönen lazer mesafe ölçer: her ölçüm dünyaya atılan bir ışın; mesafe gürültüsü, koyu yüzeylerde kısalan menzil ve tarama sırasında hareket eden robotun bozduğu tarama dahil. Tarama 3D görünümde ve LiDAR panelinde canlı görünür. LD06 noktalarını TX pininden 230400 baud'da kendi paketleriyle (12 nokta, açılar, hız, zaman damgası, CRC-8) durmadan yollar; bir kartın UART'ı onları telden okur. A1'in komut protokolü henüz yok.",
+                "Dönen lazer mesafe ölçer: her ölçüm dünyaya atılan bir ışın; mesafe gürültüsü, koyu yüzeylerde kısalan menzil ve tarama sırasında hareket eden robotun bozduğu tarama dahil. Tarama 3D görünümde ve LiDAR panelinde canlı görünür. LD06 noktalarını TX pininden 230400 baud'da kendi paketleriyle (12 nokta, açılar, hız, zaman damgası, CRC-8) durmadan yollar; A1 RX pininden 115200 baud'da RPLIDAR isteklerini alır (SCAN, STOP, RESET, GET_INFO, GET_HEALTH, GET_SAMPLERATE) ve SCAN'den sonra her ölçümü 5 baytlık düğümle yollar (standart taramada 2000 ölçüm/s). Bir kartın UART'ı onları telden okur.",
                 c =>
                 {
                     var spec = LidarSpec.For(c.Text("model"));
@@ -115,6 +115,7 @@ namespace RobotTwin.CoreSim.Design
                     int v33 = c.Internal("V33");
                     c.Add(new ControlledSource(c.Sub("LDO"), v33, vcc, gnd, false) { Level = 3.3, SupplyCurrent = 0, OutputResistance = 1.0 });
                     c.Add(new DigitalPin(c.Sub("TXD"), c.Pin("TX"), v33, gnd) { Mode = PinMode.OutputHigh, DriveResistance = 50 });
+                    c.Add(new DigitalPin(c.Sub("RXD"), c.Pin("RX"), v33, gnd) { Mode = PinMode.Input });   // an A1 takes its requests here
                 },
                 P("model", "Model", "A1", "", "A1", "LD06", "VLP16"), P("scanrate", "Tarama hızı", "0", "Hz"),
                 P("azimuth", "Yatay adım (3D, 0 = varsayılan)", "1", "°"));

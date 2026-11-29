@@ -91,6 +91,23 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
                             };
                             unit.Encoder = encoder;
                         }
+                        else if (unit.Scanner.Spec.Id == "A1" && circuit.Compiled.Device<DigitalPin>(r + ".TXD") is { } a1tx)
+                        {
+                            // [lidar-uart] an A1 answers RPLIDAR requests on its RX pin and, scanning, sends a node per measurement
+                            var a1rx = circuit.Compiled.Device<DigitalPin>(r + ".RXD");
+                            var line = new Industrial.UartLine(a1rx, a1tx, RplidarA1.Baud, new Industrial.SerialFormat(8, 0, 1));
+                            uint serial = 2166136261;   // its serial number from the object (FNV-1a: the same in every run)
+                            foreach (char ch in o.Id) serial = (serial ^ ch) * 16777619;
+                            var a1 = new RplidarA1(serial);
+                            double idleRate = unit.Scanner.Spec.SampleRate;
+                            a1.ScanModeChanged += rate => unit.Scanner.SetSampleRate(rate > 0 ? rate : idleRate);
+                            unit.Scanner.Measured = (angle, range, strength, at) =>
+                            {
+                                if (a1.Node(angle, range, strength) is { } node) line.Send(node, Math.Max(at, double.IsNaN(a1tx.Time) ? at : a1tx.Time));
+                            };
+                            unit.A1 = a1;
+                            unit.Line = line;
+                        }
 
                         s._lidars.Add(unit);
                         break;
@@ -478,6 +495,11 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
             /// <summary>[lidar-uart] The LD06's packet encoder (null for a scanner that does not stream), and when it last started.</summary>
             public Ld06Encoder? Encoder;
 
+            /// <summary>[lidar-uart] An A1's protocol and its UART (null for the others).</summary>
+            public RplidarA1? A1;
+
+            public Industrial.UartLine? Line;
+
             public double OnSince;
             public Vec3 Centre;
         }
@@ -494,7 +516,19 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
                 u.Scanner.Running = on;
                 u.OnSince = time;   // [lidar-uart] its timestamps count from power-up
                 u.Encoder?.Reset();
+                if (!on) u.A1?.Reset();
                 if (!on) Sensors.Publish(new LidarReading { ObjectId = u.Object.Id, Name = u.Object.Name, Time = time, Powered = false, Model = u.Scanner.Spec.Name });
+            }
+
+            if (u.A1 != null && u.Line != null)
+            {
+                // [lidar-uart] the requests the host's UART put on the RX pin, up to the circuit's time, and their answers
+                double circuit = u.Line.Rx is { } rx && !double.IsNaN(rx.Time) ? Math.Min(time, rx.Time) : time;
+                foreach (var (value, at, _, _) in u.Line.Receive(circuit))
+                {
+                    if (on && u.A1.Receive(value) is { } answer)
+                        u.Line.Send(answer, Math.Max(at, u.Line.Tx is { } tx && !double.IsNaN(tx.Time) ? tx.Time : at));
+                }
             }
 
             if (!on) return;
