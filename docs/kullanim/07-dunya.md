@@ -4,6 +4,8 @@
 
 ![Arduino ile iki eksenli servo kol](../images/world-servo-arm.png)
 
+![Çalışırken: Arduino iki servoyu sırayla döndürüyor, kollar onlarla dönüyor](../images/world-servo-arm-run.gif)
+
 ## Denetçi: nesnenin özellikleri
 
 Sağdaki **Denetçi** seçili nesnenin yalnızca gerçekten kullandığı bölümleri gösterir: önce ad, konum ve yön, fizik (sabitlik, malzeme, kütle), boyut ve görünüş; sonra nesnenin türüne özgü bölümler (kart, bileşen, kanat bağlantısı, kabuk, anahtar, kumanda). Bir gövdeye eklenebilen ek fizikler (**Kabuk**, **Basınçlı kap**, **Kurtarma paraşütü**, **Hava (özel ayar)**, **Davranış**) yalnızca açıksa görünür ve başlıklarında **Kaldır** vardır; diğerleri **Özellikler → Özellik ekle ▾** menüsündedir.
@@ -238,6 +240,8 @@ Hareket edebilen bir parçaya **Bileşen ekle → Sabit kuvvet** ile ekleyin: **
 ### Sıvılar
 
 ![Su bardağı şablonu: servo cam bardağı deviriyor, su kâseye dökülüyor](../images/world-glass-pour.png)
+
+![Dökülürken: su parçacıkları bardağın ağzından akıp kâsede toplanıyor](../images/world-glass-pour-run.gif)
 
 **Mekanik → Sıvılar** bölümünden su dolu ya da boş bir cam bardak, veya bir su hacmi (kutu ya da silindir) eklenir. Sıvı nesnesinin kutusu ya da silindiri, dünya başlarken sıvının dolduracağı hacimdir; içinde duran katı parçaların yeri boş kalır. Denetçide sıvının türü seçilir: su, deniz suyu, etil alkol, süt, ayçiçek yağı, gliserin, bal. Her birinin gerçek yoğunluğu, viskozitesi ve yüzey gerilimi kullanılır.
 
@@ -891,6 +895,8 @@ ESP32 seçiliyken **Örnek kodu yükle: kumandalı araba (Bluepad32)** hazır bi
 **Kamera:** **Sahne + Oyun** görünümünde (G) oyun tarafı **Pilot gözü** ile açılır: bir RC pilotunun gördüğü gibi, kumandanın durduğu yerden uçağa bakar ve uzaklığa göre yakınlaşır. **Takip kamerası** uçağın boyuna göre arkasından izler.
 
 ![Takip kamerası: tırmanan uçak, asfalt pist ve çim saha](../images/world-ps5-plane-flight.png)
+
+![Kalkış: uçak pistte hızlanıp havalanıyor, kamera arkasından izliyor](../images/world-ps5-plane-flight-run.gif)
 
 ### USB
 

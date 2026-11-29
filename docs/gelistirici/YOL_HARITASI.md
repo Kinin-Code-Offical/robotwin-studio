@@ -351,11 +351,12 @@ Dayanak: 25–29 Kasım'da yaklaşık 90 aktif saatte 366 commit, yani commit ba
 | ~~Bluepad32'nin BTstack'i emülatörde~~ (DualShock 4, DualSense, Xbox) | bitti |
 | ~~Elektronik ile dünya arasındaki kopukluklar~~ (G bölümü) | bitti |
 | ~~Kabuklar (eğri yüzeyler)~~: eğri kiriş ve silindirik panel (F2); kubbe zarı kaldı | bitti |
-| Performans: sıra etkisi, büyük sahne ölçütleri | 1–2 sa |
-| C bölümü: çok aşamalı test, 5 programla karşılaştırma ve akademik tablolar, arayüz incelemesi, belgeler ve görüntüler, büyük sürüm | 10–16 sa |
-| **Toplam** | **~12–20 sa** |
+| Performans: büyük sahne ölçütleri | ~1 sa |
+| ~~C bölümü: 5 programla karşılaştırma, arayüz incelemesi~~ | bitti |
+| C bölümü: akademik tabloların kalanı, kılavuz metinlerinin son okuması, büyük sürüm (sürüm notları, kurulum testi) | 4–6 sa |
+| **Toplam** | **~5–7 sa** |
 
-Sonraki sürümlere bırakılanlar (büyük sürümle bağlantısız): RP2040 ve STM32 gerçek yonga emülatörü (Cortex-M çekirdeği, çevre birimleri, Pico'nun USB'si; başlangıcı `wip/stm32-cortexm` dalında), Pico W'nin CYW43439 radyosu, donanım modu için blok önbelleği, emülatörde BLE kumandaları.
+Sonraki sürümlere bırakılanlar (büyük sürümle bağlantısız): adım sırasının sonuca etkisi (performans), RP2040 ve STM32 gerçek yonga emülatörü (Cortex-M çekirdeği, çevre birimleri, Pico'nun USB'si; başlangıcı `wip/stm32-cortexm` dalında), Pico W'nin CYW43439 radyosu, donanım modu için blok önbelleği, emülatörde BLE kumandaları.
 
 26 Kasım'daki 60–65 saatlik tahmin yaklaşık %40 düşük kaldı: o günden beri ~68 aktif saat harcandı, kapsam da büyüdü (Pico, STM32, NimBLE, BLE, Bluetooth Classic). Gerçek kartla test, kart olunca yapılacak.
 
@@ -443,6 +444,8 @@ Kalan:
 
 ## C. Büyük sürümden önce
 
+**İş bölümü (29 Kasım):** fizik genişletmeleri ve onların belgeleri fizik oturumunda; README'de, `docs/fizik` ve `docs/en/physics` özet sayfalarında ve "Yenilikler" sayfalarında `[fizik-genisletmeleri]` işaretli (görünmeyen) yerler ona ayrıldı. Geri kalan belgeler, sürüm notları ve büyük sürüm bu oturumda; fizik oturumu işini bitirince haber verir, büyük sürüm en son yayımlanır.
+
 - [~] Çok aşamalı test ve hata avı: birim, uçtan uca, uzun koşu, bellek.
   - [x] Uzun koşu ve bellek (29 Kasım): `--longrun` her dünya şablonunu başsız, saniyelik parçalarla koşturuyor. Aradıkları: çözücünün durması, istisna, NaN ya da uçup giden konum, çalışırken büyüyen ya da koşudan sonra kalan bellek; arıza ve uyarılar sayılıyor. 40 şablon × 30 s: çökme, NaN ve bellek büyümesi yok. Bulunanlar:
     - besleme izleyicisinde histerezis yoktu: sınırda gezinen servo besleme 30 s'de 99 olay yazıyordu (düzeltildi, %1);
@@ -457,4 +460,11 @@ Kalan:
   - [x] robotik: CoppeliaSim ve Gazebo fiziği Bullet, ODE, DART ve MuJoCo ile çözer; ayrı kurulum yerine eklemli zincir o motorlarla karşılaştırıldı. İki çubuklu sarkacın iki kipi (`tools/compare/double_pendulum.py`): RobotWin, MuJoCo ve PyBullet analitik periyoda %0,12 içinde.
 - [~] Akademik doğrulama tabloları: aynı senaryo, aynı sonuç, farklar ve nedenleri. Katı cisim ve devre tabloları doğrulama sayfasının 9. bölümünde.
 - [x] Başka uygulamaların arayüz ve kullanım incelemesi: karmaşıklığı önleme fikirleri. VS Code, Blender 5.3 ve KiCad 10 incelendi (29 Kasım, `ARAC_ENVANTERI.md`, "Karmaşıklığı önleme"); senin ayarlarına dokunmadan açıldılar. Yapılanlar: ilk açılışta hızlı kurulum (dil, tema, arayüz boyutu, rehber), komut paletinde favoriler ve son kullanılanlar, ana sayfanın pencere genişliğini kullanması, Ayarlar'da "Sık kullanılanlar" kategorisi (dil, birimler, tema, arayüz, otomatik yedek, simülasyon; sayfa onunla açılır), "Değiştirilenler" kategorisi (sayfa görünmeden bir kez de varsayılan ayarlarla kurulur, her kartın anahtarları, listeleri, kutuları ve seçili kutucukları karşılaştırılır; kısayollar dahil) ve ortalanmış, geniş içerik sütunu.
-- [~] Belgeler, ekran görüntüleri, tanıtım GIF ve videoları. Hareketli görüntü aracı hazır (29 Kasım): `--snapshot out.gif` sayfayı kare kare yakalar, dünya kareler arasında ilerler, kendi GIF yazıcımız (median-cut palet, LZW; spesifikasyona göre yazılmış bir çözücüyle piksel piksel sınanıyor) döngülü GIF yazar; `shots.json`'daki `"gif": true` görüntüleri `doc_images.py` üretir. Kalan: görüntülerin ve GIF'lerin son arayüzle yeniden üretilmesi, kılavuz metinlerinin son gözden geçirilmesi.
+- [~] Belgeler, ekran görüntüleri, tanıtım GIF ve videoları. Hareketli görüntü aracı hazır (29 Kasım): `--snapshot out.gif` sayfayı kare kare yakalar, dünya kareler arasında ilerler, kendi GIF yazıcımız döngülü GIF yazar; `shots.json`'daki `"gif": true` görüntüleri `doc_images.py` üretir. Yapılanlar (29 Kasım):
+  - [x] GIF yazıcısında her karenin kendi paleti var ve palet varyansla bölünüyor: eski kural (en geniş kutuyu piksel ortancasından kesmek) tek renkli büyük alanları (gökyüzü) çevresindeki grilerle birleştirip beje çeviriyordu. `<şablon>:clean` hiçbir şeyi seçili bırakmıyor (robotun üstünde tutamaç ya da etiket yok).
+  - [x] Üç hareketli görüntü (servo kol, su bardağı, uçak kalkışı) README'de, belge sitesinin ana sayfasında ("Çalışırken") ve Dünya bölümünde, Türkçe ve İngilizce.
+  - [x] Bütün kılavuz görüntüleri güncel arayüzle Türkçe ve İngilizce yeniden üretildi; `shots.json`'da olmayan ve bu yüzden eskiyen beş görüntü (kapalı gezgin, trafik ışığı, sarkaç, kablolar, render) listeye eklendi.
+  - [x] README: en üstte belge sitesi rozeti ve bağlantı bloğu (kılavuz, ilk robot, fizik, doğrulama, geliştirici belgeleri, öbür dildeki kılavuz), İngilizce bölümün kendi ekran görüntüleri ve İngilizce arayüz adları, güncel yol haritası.
+  - [x] Belge sitesi: İngilizce ana sayfada İngilizce görüntü, menüde eksik 14. bölüm, ESP32 modları ve yol haritası; 5. bölümün adı "Parça / Part".
+  - [ ] Kalan: kılavuz metinlerinin son okuması, tanıtım videosu.
+- [~] Kanatlar için gerçek taşıyıcı çizgi (fizik oturumuna devredildi, yama: `%TEMP%\lifting-line.patch`): şeritler at nalı girdaplarıyla birbirini etkiliyor, kosinüs aralıklı; Glauert'ün seri çözümüyle C_L ve e %0,5 içinde (dikdörtgen AR 4/6/10, 0,5 konik AR 8), AVL 3.52 ile karşılaştırması hazır. Eski model her kanatta e = 0,85 kullanıyordu: dikdörtgen AR 6'da indüklenmiş sürükleme ~%12 fazla, açıklık boyunca yük ve stall sırası planforma bakmıyordu. Kalan: motorlu planörün uçuş kartı (yön dümeninde kanat düzleyici yok, yatışta gövde hızlarını Euler açısına ekliyor; eski modelde de 7,5 s'de spiral dalışla yere iniyor), sonra doğrulama sayfasının 9. bölümüne AVL tablosu.

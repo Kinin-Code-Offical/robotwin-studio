@@ -4,14 +4,20 @@
 [![Windows](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078D6.svg)](#download-and-install)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Latest release](https://img.shields.io/github/v/release/Kinin-Code-Offical/robotwin-studio?label=release)](https://github.com/Kinin-Code-Offical/robotwin-studio/releases/latest)
+[![Documentation](https://img.shields.io/badge/docs-user%20guide%20%C2%B7%20physics%20%C2%B7%20API-2ea44f.svg)](https://kinin-code-offical.github.io/robotwin-studio/en/)
 
-**English** · [Türkçe](#türkçe) · **Docs: [kinin-code-offical.github.io/robotwin-studio](https://kinin-code-offical.github.io/robotwin-studio/)**
+**English** · [Türkçe](#türkçe)
 
-![RobotWin Studio splash screen](docs/images/splash.png)
+> ### Documentation: [kinin-code-offical.github.io/robotwin-studio](https://kinin-code-offical.github.io/robotwin-studio/en/)
+> [User guide](https://kinin-code-offical.github.io/robotwin-studio/en/guide/) · [Your first robot in 5–10 minutes](https://kinin-code-offical.github.io/robotwin-studio/en/guide/01-getting-started.html) · [Physics and maths](https://kinin-code-offical.github.io/robotwin-studio/en/physics/) · [Validation against theory and other tools](https://kinin-code-offical.github.io/robotwin-studio/en/guide/12-validation.html) · [Developer docs: API, SDK, build](https://kinin-code-offical.github.io/robotwin-studio/docs/) · [Türkçe kılavuz](https://kinin-code-offical.github.io/robotwin-studio/kullanim/)
+
+| ![An Arduino turns a two-servo arm](docs/images/world-servo-arm-run.gif) | ![A servo tips a glass; the water pours into a bowl](docs/images/world-glass-pour-run.gif) | ![An ESP32 flight board takes a plane off the runway](docs/images/world-ps5-plane-flight-run.gif) |
+| --- | --- | --- |
+| An Arduino Uno runs its sketch; the two servos turn the arm | A servo tips a glass of water; the liquid pours as particles | A PS5 pad and an ESP32 flight board take the plane off the runway (chase camera) |
 
 **RobotWin Studio** is a Windows desktop app for building robot and electronics projects end to end: draw the circuit, lay out the PCB, write the firmware, model the chassis, then drop everything into an open world with real physics, wire it up and run it all together. Arduino (ATmega328P) firmware runs as real compiled HEX on an emulated MCU, ESP32 sketches run in co-simulation with the circuit, and motors, servos, sensors, cables and parts genuinely affect each other. The interface starts in English; Turkish and other language packs are chosen in Settings → General → Language.
 
-Documentation site: **[kinin-code-offical.github.io/robotwin-studio](https://kinin-code-offical.github.io/robotwin-studio/)** — the step-by-step user guide (complete in Turkish and English, with screenshots), the physics and maths reference and the developer docs.
+The [documentation site](https://kinin-code-offical.github.io/robotwin-studio/en/) holds the step-by-step user guide (complete in English and Turkish, with pictures of the current interface), the physics and maths reference and the developer docs; in the app: *Help → Online documentation*.
 
 > **New in 1.7.0 (a big release):** an English interface with language packs and 16 themes; our own GPU renderer; a hardware-compatible ESP32 mode running real firmware on our own Xtensa core; gears, belts, bearings, lead screws, steppers and their drivers; a PLC with Structured Text and ladder diagrams, an HMI, Modbus TCP/RTU, OPC UA and pneumatics; URDF/xacro and ROS 2; AC analysis, SPICE models, FMU models and opening KiCad schematics; DFM/DFT, differential pairs and a costed BOM on the PCB; dimensioned sketches, STEP/IGES. Details: [11. What's new](docs/en/guide/11-whats-new.md).
 >
@@ -19,26 +25,47 @@ Documentation site: **[kinin-code-offical.github.io/robotwin-studio](https://kin
 >
 > **New in 1.6.0:** breakpoints, steps and variables in Arduino code. When the board stops on a line, the circuit and the world stop at that instant too.
 >
-> **New in 1.5.1:** the Arduino compiler comes with the installer (Uno / Nano code builds right away), and the **İlk robotun** (your first robot) guide gets your first robot running in 5–10 minutes.
+> **New in 1.5.1:** the Arduino compiler comes with the installer (Uno / Nano code builds right away), and the *first robot* guide gets your first robot running in 5–10 minutes.
 >
-> **New in 1.5.0:** The rail in three groups (electronics, mechanics, test). The Parça (part) page holds several parts per file, and *send to assembly* makes each one a body of its own. The Montaj (assembly) is the robot itself: projects come in with or without their PCB, several projects share one Montaj, and it is saved with its project and follows its circuit, PCB and code. Robot examples are built as real vehicles. Arduino libraries on the ESP32, PCBs of up to 32 layers. **1.4.2:** the code page is a code editor. Details: [11. What's new](docs/en/guide/11-whats-new.md), [CHANGELOG.md](CHANGELOG.md).
+> **New in 1.5.0:** The rail in three groups (electronics, mechanics, test). The Part page holds several parts per file, and *Send to assembly* makes each one a body of its own. The Assembly is the robot itself: projects come in with or without their PCB, several projects share one Montaj, and it is saved with its project and follows its circuit, PCB and code. Robot examples are built as real vehicles. Arduino libraries on the ESP32, PCBs of up to 32 layers. **1.4.2:** the code page is a code editor. Details: [11. What's new](docs/en/guide/11-whats-new.md), [CHANGELOG.md](CHANGELOG.md).
 
 ## What's inside
 
-The left-hand **"design-to-real line"** (*Tasarımdan gerçeğe hattı*) shows a project's stages in three groups: **ELEKTRONİK** (electronics: circuit, PCB, code), **MEKANİK** (mechanics: part, assembly), **TEST** (world).
+The rail on the left shows a project's stages in three groups: **ELECTRONICS** (circuit, PCB, code), **MECHANICAL** (part, assembly) and **TEST** (world).
 
-| Stage (UI name) | Shortcut | What you do |
+| Stage | Shortcut | What you do |
 | --- | --- | --- |
-| Circuit (**Devre**) | Ctrl+1 | Schematic capture with 256 real parts, live analog simulation, 4-channel oscilloscope, multimeter, bench supply, tolerances, Monte Carlo, fault diagnosis, ERC; BOM/KiCad/SPICE/PNG/SVG export. |
+| **Circuit** | Ctrl+1 | Schematic capture with 256 real parts, live analog simulation, 4-channel oscilloscope, multimeter, bench supply, tolerances, Monte Carlo, fault diagnosis, ERC; BOM/KiCad/SPICE/PNG/SVG export. |
 | **PCB** | Ctrl+2 | Boards of 2 to 32 copper layers, copper zones, interactive router that walks around obstacles, auto-placement and auto-routing, DRC, Gerber RS-274X X2 + Excellon + BOM + CPL, KiCad 8 project export, footprint editor, 3D board view. |
-| Code (**Kod**) | Ctrl+3 | Write, build (F7) and run (F5) firmware: Arduino Uno/Nano via `arduino-cli` on a cycle-counted ATmega328P emulator (timers/PWM, USART, ADC, EEPROM, watchdog, TWI with SSD1306/LCD/MPU-6050 models); ESP32 sketches compiled natively with MSVC against an Arduino-level HAL (GPIO, ADC, LEDC, DAC, timers, FreeRTOS, Wire, Servo, simulated Wi-Fi, BLE subset, Bluepad32). Source-level debugging of Uno/Nano code (breakpoints, steps, variables from the build's DWARF) on one clock with the circuit and the world. |
-| Part (**Parça**) | Ctrl+4 | 3D modeller, several parts per file: primitives, edit mode (vertex/edge/face, extrude, inset, knife, loop cut, bevel, solidify, subdivide, …), slicing into two closed pieces, CSG union/difference/intersection, mirror/array, parametric robot parts, materials and mass, STL/OBJ/PLY import/export; *send to assembly* makes each part a body of its own. |
-| Assembly (**Montaj**) | Ctrl+5 | The robot itself: the boards and parts of one or more projects (with or without their PCB) and the bodies modelled on the Parça page, joined. Saved with the project and brought up to date with its circuit, PCB and code when opened; rover projects are built on their chassis with the wheels on the motor shafts. Record and run fault experiments. |
-| World (**Dünya**) | Ctrl+6 | Place your boards, catalogue parts, mechanical bodies and imported meshes in a physics world; wire them with real cables (AWG, standard jumper lengths, resistance and voltage drop, rope physics that pulls plugs out when too short, burn-out), join them (fixed, servo horn/motor shaft, hinge, slider) and run everything in lock-step: circuit, firmware, radio and rigid-body physics. Pressure vessels, water rockets and solid motors share one gas physics: Noble–Abel real gas for hot products, isentropic nozzle flow with Schmucker separation, ignition through the real chain (bridgewire, pyrogen, grain surface soak by convection and radiation, flame spread from the head end; a weak igniter fails), erosive burning, wall and throat heating (Dittus–Boelter, Bartz) shown in the thermal camera, launch switches on a countdown and parachutes at apogee — the **solid rocket** template climbs to ~1 km and comes down under its canopy. Ultrasonic sensors ray-cast the scene; BLE/Wi-Fi/Bluetooth gamepads and IR remotes are simulated; a PC + USB cable powers a board and opens its serial port. **Record and render** (● Record, Ctrl+R; Simulation › Render, Ctrl+F5): the recorded stretch is recomputed off-screen at full accuracy — every pose, force and signal, FEM stress of every part at video frame rate, 3D lattice-Boltzmann flow around the whole assembly and heating — and replayed like a video in the same 3D scene with a timeline, slow motion, per-part stress colours, force arrows, a flow slice and graphs that jump to the clicked second. |
+| **Code** | Ctrl+3 | Write, build (F7) and run (F5) firmware: Arduino Uno/Nano via `arduino-cli` on a cycle-counted ATmega328P emulator (timers/PWM, USART, ADC, EEPROM, watchdog, TWI with SSD1306/LCD/MPU-6050 models); ESP32 sketches compiled natively with MSVC against an Arduino-level HAL (GPIO, ADC, LEDC, DAC, timers, FreeRTOS, Wire, Servo, simulated Wi-Fi, BLE subset, Bluepad32). Source-level debugging of Uno/Nano code (breakpoints, steps, variables from the build's DWARF) on one clock with the circuit and the world. |
+| **Part** | Ctrl+4 | 3D modeller, several parts per file: primitives, edit mode (vertex/edge/face, extrude, inset, knife, loop cut, bevel, solidify, subdivide, …), slicing into two closed pieces, CSG union/difference/intersection, mirror/array, parametric robot parts, materials and mass, STL/OBJ/PLY import/export; *send to assembly* makes each part a body of its own. |
+| **Assembly** | Ctrl+5 | The robot itself: the boards and parts of one or more projects (with or without their PCB) and the bodies modelled on the Part page, joined. Saved with the project and brought up to date with its circuit, PCB and code when opened; rover projects are built on their chassis with the wheels on the motor shafts. Record and run fault experiments. |
+| **World** | Ctrl+6 | Place your boards, catalogue parts, mechanical bodies and imported meshes in a physics world; wire them with real cables (AWG, standard jumper lengths, resistance and voltage drop, rope physics that pulls plugs out when too short, burn-out), join them (fixed, servo horn/motor shaft, hinge, slider) and run everything in lock-step: circuit, firmware, radio and rigid-body physics. Pressure vessels, water rockets and solid motors share one gas physics: Noble–Abel real gas for hot products, isentropic nozzle flow with Schmucker separation, ignition through the real chain (bridgewire, pyrogen, grain surface soak by convection and radiation, flame spread from the head end; a weak igniter fails), erosive burning, wall and throat heating (Dittus–Boelter, Bartz) shown in the thermal camera, launch switches on a countdown and parachutes at apogee — the **solid rocket** template climbs to ~1 km and comes down under its canopy. Ultrasonic sensors ray-cast the scene; BLE/Wi-Fi/Bluetooth gamepads and IR remotes are simulated; a PC + USB cable powers a board and opens its serial port. **Record and render** (● Record, Ctrl+R; Simulation › Render, Ctrl+F5): the recorded stretch is recomputed off-screen at full accuracy — every pose, force and signal, FEM stress of every part at video frame rate, 3D lattice-Boltzmann flow around the whole assembly and heating — and replayed like a video in the same 3D scene with a timeline, slow motion, per-part stress colours, force arrows, a flow slice and graphs that jump to the clicked second. |
 
 Plus **Home** (Ctrl+0), **Library** (Ctrl+7: browse parts, make custom `.rwpart` parts, import KiCad symbols/footprints) and **Settings** (Ctrl+,). Window features: document tabs, split view (Ctrl+\\), detach a page into its own window, focus mode, full screen (F11), command palette (Ctrl+K), autosave backups.
 
-Screenshots are shown in the [Turkish section below](#ekran-görüntüleri).
+<!-- [fizik-genisletmeleri] Reserved for the physics session: a short paragraph on the physics added since 1.7.0 (flexible and curved bodies, thermal stress and buckling, liquids that hold their heat and boil, radio shadows, wings that bend, …), with links into the guide and docs/en/physics. Fill it in, then remove this marker. Everything else on this page is kept up to date by the docs and release session. -->
+
+## Screenshots
+
+| | |
+| --- | --- |
+| ![Circuit editor and live simulation](docs/images/en/schematic.png) | ![PCB editor](docs/images/en/pcb.png) |
+| **Circuit:** schematic editor and live simulation | **PCB:** layers, tracks, DRC |
+| ![3D modeller](docs/images/en/modeler.png) | ![World: two-axis servo arm](docs/images/en/world-servo-arm.png) |
+| **Part:** the 3D modeller | **World:** a two-axis servo arm driven by an Arduino |
+| ![Part: slicing, bevel and thickness](docs/images/en/modeler-cut.png) | ![Part: loop cuts](docs/images/en/modeler-cut-edit.png) |
+| **Part:** a sliced and turned tube, a bevelled block, a tray given thickness | **Part:** loop cuts in edit mode |
+| ![World: remote-controlled car](docs/images/en/world-ps5-car.png) | ![World: ultrasonic sensor](docs/images/en/world-sonar.png) |
+| **World:** a car on an ESP32 driven with a PS5 pad | **World:** an ultrasonic sensor measures by ray tracing |
+| ![World: PS5-controlled plane on the runway](docs/images/en/world-ps5-plane.png) | ![World: the plane taking off, chase camera](docs/images/en/world-ps5-plane-flight.png) |
+| **World:** a PS5-controlled plane: balsa cabin, wing with ailerons, tricycle gear | **World:** take-off from the runway, chase camera |
+| ![World: enclosed rover, x-ray view](docs/images/en/world-enclosed-rover.png) | ![World: traffic light and pedestrian button](docs/images/en/world-traffic-light.png) |
+| **World:** electronics in a closed box; the cables leave through a hole in the back wall (x-ray) | **World:** an ESP32 traffic light, green for the pedestrian |
+| ![World: pendulum](docs/images/en/world-pendulum.png) | ![World: solid rocket on the pad](docs/images/en/world-rocket-pad.png) |
+| **World:** a pendulum; its period within 0.1 % of theory | **World:** a solid-fuel rocket with radial fins |
+| ![World: a glass of water pouring](docs/images/en/world-glass-pour.png) | ![World: cables and their measurements](docs/images/en/world-cables.png) |
+| **Render (precise):** a servo tips a glass of water; 40 000 particles pour into the bowl with water's real density, viscosity and surface tension | **World:** each cable's length, distance between its ends, current and voltage drop |
 
 ## Validation: how far from theory?
 
@@ -63,6 +90,8 @@ Every solver is checked against problems with a known answer: analytic solutions
 
 All 54 measurements in eight areas, grid convergence and a before/after comparison: **[12. Validation](docs/en/guide/12-validation.md)**.
 
+<!-- [fizik-genisletmeleri] Reserved for the physics session: new rows for the validation table above (and the count of measurements in the line under it) for the physics added since 1.7.0. Fill it in, then remove this marker. Everything else on this page is kept up to date by the docs and release session. -->
+
 ## Download and install
 
 1. Download the one installer, `RobotWinStudio-Setup-<version>.exe` (about half a megabyte), from [Releases](https://github.com/Kinin-Code-Offical/robotwin-studio/releases/latest). It downloads the components you choose from the same release and checks each with SHA-256. Each release also has: the components themselves (`RobotWinStudio-<version>-app.rwpack`, `-dotnet.rwpack`, `-arduino.rwpack`, `-occt.rwpack`; put them next to the installer to install offline), `RobotWinStudio-<version>-win-x64-portable.zip` (no installation: unzip and run), `RobotWin-Headless-<version>-win-x64.zip` and `RobotWin-Headless-<version>-linux-x64.tar.gz` (the windowless simulator and automation API; the graphical app is Windows-only), the source as `RobotWinStudio-<version>-source.zip` / `.tar.gz`, and `SHA256SUMS.txt`.
@@ -73,13 +102,13 @@ Optional compilers for your own firmware (bundled examples ship precompiled): `w
 
 ## Quick start: your first world in 5 steps
 
-1. **New world** (*Yeni dünya*, Ctrl+Shift+N): an empty 4 × 3 m workshop opens.
-2. In the **Parts** tab (*Parçalar*) add *4×AA Pil 6 V* and *TT Redüktörlü Motor 1:48*; select the motor and switch on **Physics → Fixed** (*Fizik → Sabit*).
-3. From the **Mechanical** tab (*Mekanik*) add a **Wheel** (*Tekerlek*); with the wheel selected, pick the **Join** tool (B), click the motor and choose **"Motor miline sabitle (birlikte döner)"** (fix to motor shaft).
-4. With the **Cable** tool (K) connect battery `+` to one motor pin and `−` to the other.
-5. **Run the world** (F5): the motor spins the wheel, you hear it, and the *Kablolar ve ölçümler* tab shows the cable current. Shift+F5 stops and resets.
+1. **New world** (Ctrl+Shift+N): an empty 4 × 3 m workshop opens.
+2. In the **Parts** tab add **4×AA Battery 6 V** and **TT Gear Motor 1:48**; select the motor and switch on **Physics → Fixed (anchored to the ground/table)**.
+3. From the **Mechanical** tab add a **Wheel**; with the wheel selected, take the **Attach** tool (B), click the motor and choose **"… · fix to Motor shaft where it is (rotates with it)"**.
+4. With the **Draw cable** tool (K) connect the battery's `+` to one motor pin and `−` to the other.
+5. **Run the world** (F5): the motor spins the wheel, you hear it, and the **Cables and measurements** tab shows the cable current. Shift+F5 stops and rewinds.
 
-Or simply open a template from the Home page (e.g. *Arduino ile iki eksenli servo kol*) and press F5.
+Or open a template from the Home page (e.g. *Two-axis servo arm with Arduino*) and press F5. The step-by-step version: [7. World](docs/en/guide/07-world.md).
 
 ## Keyboard shortcuts
 
@@ -122,17 +151,17 @@ Installer (needs Visual Studio C++ tools): `powershell -ExecutionPolicy Bypass -
 
 ## Roadmap (in progress)
 
-Next (the full list: [docs/gelistirici/YOL_HARITASI.md](docs/gelistirici/YOL_HARITASI.md), in Turkish):
+Next (the full list: [docs/gelistirici/YOL_HARITASI.md](docs/gelistirici/YOL_HARITASI.md), in Turkish). The next version comes out as one big release once the list, the tests and the comparisons are done; until then every change goes to `main` and the [CHANGELOG](CHANGELOG.md)'s *Unreleased* section.
 
-- Embedded: the RP2040 and STM32 boards on their own chip emulators (they run on the fast mode's model today), the Pico W's radio among them; Bluepad32 on the ESP32 emulator.
-- Robotics: an end-to-end run with MoveIt against a real ROS 2 install.
-- Performance: the liquid's pour step toward real time; the frame cost of scenes with hundreds of boards.
-- Physics: curved shells (a tube going oval, local buckling, a dome's membrane); beams, plates, rods and tubes already bend.
-- Testing: a run on real boards.
+- Before the release: the last round of tests, the academic validation tables, the documentation and its pictures brought up to the current interface.
+- Performance: frame costs of very large scenes (a thousand parts, hundreds of cables, several boards).
+- Physics: a dome (a doubly curved shell); beams, plates, arches, ring segments and cylindrical panels already bend and buckle.
+- Testing: a run on real boards and against a real ROS 2 install with MoveIt.
+- Later versions: the RP2040 and STM32 on their own chip emulators (they run on the fast mode's model today), the Pico W's radio, a block cache for the hardware-compatible mode, BLE gamepads in the emulator.
 
 ## License
 
-MIT. See [LICENSE](LICENSE). Contributions: [CONTRIBUTING.md](CONTRIBUTING.md) · Security: [SECURITY.md](SECURITY.md) · Accessibility: [ACCESSIBILITY.md](docs/ACCESSIBILITY.md) · Changes: [CHANGELOG.md](CHANGELOG.md).
+MIT. See [LICENSE](LICENSE). Documentation: [kinin-code-offical.github.io/robotwin-studio](https://kinin-code-offical.github.io/robotwin-studio/en/) · Contributions: [CONTRIBUTING.md](CONTRIBUTING.md) · Security: [SECURITY.md](SECURITY.md) · Accessibility: [ACCESSIBILITY.md](docs/ACCESSIBILITY.md) · Changes: [CHANGELOG.md](CHANGELOG.md).
 
 ---
 
@@ -140,10 +169,12 @@ MIT. See [LICENSE](LICENSE). Contributions: [CONTRIBUTING.md](CONTRIBUTING.md) �
 
 [English](#robotwin-studio) · **Türkçe**
 
+> ### Belgeler: [kinin-code-offical.github.io/robotwin-studio](https://kinin-code-offical.github.io/robotwin-studio/)
+> [Kullanım kılavuzu](https://kinin-code-offical.github.io/robotwin-studio/kullanim/) · [İlk robotunuz 5–10 dakikada](https://kinin-code-offical.github.io/robotwin-studio/kullanim/01-baslarken.html) · [Fizik ve matematik](https://kinin-code-offical.github.io/robotwin-studio/fizik/) · [Teoriyle ve başka araçlarla doğrulama](https://kinin-code-offical.github.io/robotwin-studio/kullanim/12-dogrulama.html) · [Geliştirici belgeleri: API, SDK, derleme](https://kinin-code-offical.github.io/robotwin-studio/gelistirici/) · [English guide](https://kinin-code-offical.github.io/robotwin-studio/en/guide/)
+>
+> Kılavuzun kaynakları: [docs/kullanim](docs/kullanim/README.md). Uygulama içinde: *Yardım → Çevrimiçi belgeler*.
 
 **RobotWin Studio**, robot ve elektronik projelerini baştan sona tek bir Windows uygulamasında yapmanızı sağlar: devreyi çizin, PCB'sini çıkarın, kodunu yazın, şasesini modelleyin, sonra her şeyi gerçek fizikli bir açık dünyaya koyup kablolayın ve birlikte çalıştırın. Arduino (ATmega328P) kodu gerçek derlenmiş HEX olarak emüle edilir, ESP32 kodu devreyle eş zamanlı (co-simulation) çalışır; motorlar, servolar, sensörler, kablolar ve parçalar birbirini gerçekten etkiler.
-
-> **Belgeler:** Adım adım, ekran görüntülü kullanım kılavuzu ve geliştirici belgeleri **[belge sitesinde](https://kinin-code-offical.github.io/robotwin-studio/)** (kaynakları: [docs/kullanim](docs/kullanim/README.md)). Uygulama içinde: *Yardım → Çevrimiçi belgeler*.
 
 > **1.7.0'da yeni (büyük sürüm):** İngilizce arayüz ve dil paketleri, 16 tema; kendi GPU çizicimiz; ESP32 için kendi Xtensa çekirdeğimizle gerçek firmware çalıştıran donanım uyumlu mod; dişli, kayış, rulman, vidalı mil, step motor ve sürücüleri; Yapısal Metin ve merdiven diyagramlı PLC, HMI, Modbus TCP/RTU, OPC UA, pnömatik; URDF/xacro ve ROS 2; AC analizi, SPICE modelleri, FMU modelleri, KiCad şemalarını açma; PCB'de DFM/DFT, diferansiyel çiftler, maliyetli malzeme listesi; ölçülendirilmiş eskizler, STEP/IGES. Ayrıntılar: [11. Yenilikler](docs/kullanim/11-yenilikler.md).
 >
@@ -192,14 +223,18 @@ Ayrıca **Başlangıç** (Ctrl+0), **Kütüphane** (Ctrl+7) ve **Ayarlar** (Ctrl
 
 ## Ekran görüntüleri
 
+| ![Arduino iki servolu kolu döndürüyor](docs/images/world-servo-arm-run.gif) | ![Servo bardağı deviriyor, su kâseye dökülüyor](docs/images/world-glass-pour-run.gif) | ![ESP32 uçuş kartı uçağı pistten kaldırıyor](docs/images/world-ps5-plane-flight-run.gif) |
+| --- | --- | --- |
+| Arduino Uno kodunu çalıştırıyor; iki servo kolu döndürüyor | Servo su dolu bardağı deviriyor; sıvı parçacık olarak dökülüyor | PS5 kumandası ve ESP32 uçuş kartı uçağı pistten kaldırıyor (takip kamerası) |
+
 | | |
 | --- | --- |
 | ![Devre editörü ve canlı simülasyon](docs/images/schematic.png) | ![PCB editörü](docs/images/pcb.png) |
 | **Devre:** şema editörü ve canlı simülasyon | **PCB:** katmanlar, yollar, DRC |
 | ![3D modelleyici](docs/images/modeler.png) | ![Dünya: iki eksenli servo kol](docs/images/world-servo-arm.png) |
-| **Modelle:** 3D modelleyici | **Dünya:** Arduino ile iki eksenli servo kol |
-| ![Modelle: dilimleme, pah ve kalınlık](docs/images/modeler-cut.png) | ![Modelle: halka kesimler](docs/images/modeler-cut-edit.png) |
-| **Modelle:** dilimlenip döndürülmüş boru, pahlı blok, kalınlık verilmiş tepsi | **Modelle:** düzenleme modunda halka kesimler ve yeni araçlar |
+| **Parça:** 3D modelleyici | **Dünya:** Arduino ile iki eksenli servo kol |
+| ![Parça: dilimleme, pah ve kalınlık](docs/images/modeler-cut.png) | ![Parça: halka kesimler](docs/images/modeler-cut-edit.png) |
+| **Parça:** dilimlenip döndürülmüş boru, pahlı blok, kalınlık verilmiş tepsi | **Parça:** düzenleme modunda halka kesimler ve yeni araçlar |
 | ![Dünya: kumandalı araba](docs/images/world-ps5-car.png) | ![Dünya: ultrasonik sensör](docs/images/world-sonar.png) |
 | **Dünya:** ESP32 + PS5 kumandalı araba | **Dünya:** ultrasonik sensör ışın izleme ile ölçer |
 | ![Dünya: PS5 kumandalı uçak pistte](docs/images/world-ps5-plane.png) | ![Dünya: uçak kalkışta, takip kamerası](docs/images/world-ps5-plane-flight.png) |
@@ -283,6 +318,8 @@ Her çözücü sonucu bilinen problemlerle sınanır: analitik çözümler, yay�
 | Sensör | GPS medyan yatay hatası (datasheet CEP) | 2,5 m | 2,64 m | +6 % | 1,2–4,5 m |
 
 Mekanik, FEM ve ısı teoriyle binde birler düzeyinde uyuşur; en büyük sapmalar akışta, kaba ağlarda ve sonlu çözüm alanındadır. Akış çözücüsü ağ inceldikçe ikinci derece yakınsar (küp 20 hücreyle −%3,9, DFG silindiri 40 hücreyle +%0,2). Sekiz alandaki 54 ölçümün tamamı, ağ yakınsaması ve önce/sonra karşılaştırması: **[12. Doğrulama](docs/kullanim/12-dogrulama.md)** (uygulamada **Yardım → 12. Doğrulama**).
+
+<!-- [fizik-genisletmeleri] Fizik oturumuna ayrıldı: 1.7.0'dan beri eklenen fiziğin doğrulama satırları (yukarıdaki tabloya ve altındaki ölçüm sayısına). Doldurun, sonra bu işareti kaldırın. Sayfanın geri kalanını belge ve sürüm oturumu güncel tutar. -->
 
 ## İndirme ve kurulum
 
@@ -401,6 +438,8 @@ Ayrıntılı anlatım: [docs/kullanim/07-dunya.md](docs/kullanim/07-dunya.md).
 
   ![Render: her parçada gerilme, kuvvetler ve montaj etrafında hava akışı](docs/images/world-render.png)
 
+<!-- [fizik-genisletmeleri] Fizik oturumuna ayrıldı: 1.7.0'dan beri eklenen fizik için Dünya maddeleri (esnek ve eğri gövdeler, ısıl gerilme ve burkulma, ısısını tutan ve kaynayan sıvılar, radyo gölgeleri, eğilen kanatlar…), kılavuza ve docs/fizik sayfalarına bağlantılarla. Doldurun, sonra bu işareti kaldırın. Sayfanın geri kalanını belge ve sürüm oturumu güncel tutar. -->
+
 ### Endüstri hücreleri
 
 - **PLC:** Yapısal Metin (IEC 61131-3): kendi fonksiyon blokları ve fonksiyonları, diziler (çok boyutlu da), yapılar, sayımlar, VAR_IN_OUT, metin (STRING). Merdiven diyagramı düzenleyicisi; istasyonun çevrim süresi ve darboğazı.
@@ -454,10 +493,10 @@ Hepsi içinde `manifest.json` bulunan sürümlü ZIP kapsayıcılarıdır.
 | `.rwpart` | Tek kullanıcı parçası (simülasyon modeli, parametreler, isteğe bağlı footprint ve 3D model) |
 | `.rwlib` | Paylaşım için parça koleksiyonu |
 | `.rwsim` | Simülasyon kaydı: ölçüm kanalları (CSV), olaylar, seri çıktı, araç yörüngesi, proje |
-| `.rwmodel` | Modelle sayfasının 3D model belgesi |
+| `.rwmodel` | Parça sayfasının 3D model belgesi |
 | `.rwfp` | Footprint (PCB ayak izi) |
 
-Kurulum bu türleri Windows'a kaydeder; elle yapmak için **Ayarlar → Dosya türleri** (yalnızca bu kullanıcı, HKCU).
+Kurulum bu türleri Windows'a kaydeder; elle yapmak için **Ayarlar → Gelişmiş → Dosya türleri** (yalnızca bu kullanıcı, HKCU).
 
 ## Kaynaktan derleme
 
@@ -526,17 +565,17 @@ Ayrıntılar: [docs/PROJECT_STRUCTURE.md](docs/PROJECT_STRUCTURE.md), mimari: [d
 
 ## Yol haritası (geliştiriliyor)
 
-Sıradaki işler (ayrıntılı liste: [docs/gelistirici/YOL_HARITASI.md](docs/gelistirici/YOL_HARITASI.md)):
+Sıradaki işler (ayrıntılı liste: [docs/gelistirici/YOL_HARITASI.md](docs/gelistirici/YOL_HARITASI.md)). Sonraki sürüm, liste, testler ve karşılaştırmalar bitince tek bir büyük güncelleme olarak çıkar; o zamana kadar her değişiklik `main` dalına ve [CHANGELOG](CHANGELOG.md)'un *Unreleased* bölümüne işlenir.
 
-- **Gömülü:** RP2040 ve STM32 kartlarının kendi yonga emülatörleri (bugün hızlı modun modelinde çalışıyorlar), Pico W'nin radyosu da; ESP32 emülatöründe Bluepad32.
-- **Robotik:** gerçek bir ROS 2 kurulumuyla MoveIt'in uçtan uca denemesi.
-- **Performans:** sıvının dökme adımının gerçek zamana inmesi; yüzlerce kartlı sahnelerin kare maliyeti.
-- **Fizik:** eğri kabuklar (borunun ovalleşmesi, yerel burkulma, kubbe zarı); kirişler, plakalar, çubuklar ve borular zaten eğiliyor.
-- **Test:** gerçek kartlarla deneme.
+- **Sürümden önce:** son test turu, akademik doğrulama tabloları, belgelerin ve görüntülerinin güncel arayüzle yenilenmesi.
+- **Performans:** çok büyük sahnelerin kare maliyeti (bin parça, yüzlerce kablo, birden çok kart).
+- **Fizik:** kubbe (çift eğrilikli kabuk); kirişler, plakalar, kemerler, halka parçaları ve silindirik paneller zaten eğiliyor ve burkuluyor.
+- **Test:** gerçek kartlarla ve gerçek bir ROS 2 kurulumunda MoveIt ile deneme.
+- **Sonraki sürümler:** RP2040 ve STM32'nin kendi yonga emülatörleri (bugün hızlı modun modelinde çalışıyorlar), Pico W'nin radyosu, donanım uyumlu mod için blok önbelleği, emülatörde BLE kumandalar.
 
 ## Katkı, güvenlik, belgeler
 
-- [Kullanım kılavuzu (Türkçe)](docs/kullanim/README.md) · [Geliştirici belgeleri](docs/README.md) · [Sürüm notları](CHANGELOG.md)
+- **[Belge sitesi](https://kinin-code-offical.github.io/robotwin-studio/)** · [Kullanım kılavuzu (Türkçe)](docs/kullanim/README.md) · [User guide (English)](docs/en/guide/README.md) · [Geliştirici belgeleri](docs/gelistirici/README.md) · [Sürüm notları](CHANGELOG.md)
 - [Katkıda bulunma](CONTRIBUTING.md) · [Güvenlik](SECURITY.md) · [Davranış kuralları](CODE_OF_CONDUCT.md) · [Erişilebilirlik](docs/ACCESSIBILITY.md) · [Üçüncü taraf bildirimleri](THIRD_PARTY_NOTICES.md)
 - Sorun bildirmek için: [GitHub Issues](https://github.com/Kinin-Code-Offical/robotwin-studio/issues)
 

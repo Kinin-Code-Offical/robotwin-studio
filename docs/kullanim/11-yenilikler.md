@@ -2,6 +2,8 @@
 
 Her sürümde neyin geldiği, neyin değiştiği ve neyin düzeltildiği. Uygulama güncellendikten sonraki ilk açılışta başlangıç sayfası bu sürümün yeniliklerini gösterir; bu sayfaya her zaman **Yardım → 11. Yenilikler** ile ulaşabilirsiniz. Tüm teknik ayrıntılar (İngilizce): [CHANGELOG.md](https://github.com/Kinin-Code-Offical/robotwin-studio/blob/main/CHANGELOG.md).
 
+<!-- [fizik-genisletmeleri] Fizik oturumuna ayrıldı: bir sonraki sürümün notlarında "Fizik" başlığı (sürüm notlarını büyük sürümde belge ve sürüm oturumu yazar; fizik maddelerini siz verin). Doldurun, sonra bu işareti kaldırın. Sayfanın geri kalanını belge ve sürüm oturumu güncel tutar. -->
+
 ## 1.7.0 — 26 Kasım 2026
 
 **Büyük sürüm: İngilizce arayüz, kendi GPU çizicimiz, ESP32 emülatörü, mekanizmalar, PLC ve endüstri hücreleri, KiCad ve FMU köprüleri.**

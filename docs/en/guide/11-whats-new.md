@@ -2,6 +2,8 @@
 
 What each release brought, changed and fixed. After an update, the first start shows this release's news on the start page; this page is always under **Help → 11. What's new**. Every technical detail: [CHANGELOG.md](https://github.com/Kinin-Code-Offical/robotwin-studio/blob/main/CHANGELOG.md).
 
+<!-- [fizik-genisletmeleri] Reserved for the physics session: a "Physics" heading for the next release's notes (the docs and release session writes the notes at the big release; you supply the physics items). Fill it in, then remove this marker. Everything else on this page is kept up to date by the docs and release session. -->
+
 ## 1.7.0 — 26 November 2026
 
 **A big release: an English interface, our own GPU renderer, the ESP32 emulator, mechanisms, the PLC and industrial cells, KiCad and FMU bridges.**

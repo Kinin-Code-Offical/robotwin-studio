@@ -20,8 +20,18 @@ layout: base
   </section>
 
   <figure class="shot">
-    <img src="{{ '/images/world-ps5-car.png' | relative_url }}" alt="RobotWin Studio" width="1600" height="960" loading="eager">
+    {% if page.lang == 'en' %}{% assign hero = '/images/en/world-ps5-car.png' %}{% else %}{% assign hero = '/images/world-ps5-car.png' %}{% endif %}
+    <img src="{{ hero | relative_url }}" alt="RobotWin Studio" width="1600" height="960" loading="eager">
   </figure>
+
+  <section class="runs">
+    <h2>{{ t.run_title }}</h2>
+    <div class="run-grid">
+      <figure><img src="{{ '/images/world-servo-arm-run.gif' | relative_url }}" alt="{{ t.run_arm }}" width="660" height="390" loading="lazy"><figcaption>{{ t.run_arm }}</figcaption></figure>
+      <figure><img src="{{ '/images/world-glass-pour-run.gif' | relative_url }}" alt="{{ t.run_pour }}" width="560" height="408" loading="lazy"><figcaption>{{ t.run_pour }}</figcaption></figure>
+      <figure><img src="{{ '/images/world-ps5-plane-flight-run.gif' | relative_url }}" alt="{{ t.run_plane }}" width="479" height="450" loading="lazy"><figcaption>{{ t.run_plane }}</figcaption></figure>
+    </div>
+  </section>
 
   <section class="start">
     <h2>{{ t.start_title }}</h2>

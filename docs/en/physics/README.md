@@ -55,6 +55,8 @@ sequenceDiagram
 | Radio | Free-space + log-distance path loss, obstacle loss, log-normal shadowing, FSK bit errors | per packet | [Radio](06-radio.md) |
 | Liquids | Position-based fluids (PBF), density-map walls, real viscosity and surface tension, two-way coupling | substeps (CFL), at most 3 ms live | [Liquids](07-liquids.md) |
 
+<!-- [fizik-genisletmeleri] Reserved for the physics session: table rows for the solvers and couplings added since 1.7.0, with links to their new chapters. Fill it in, then remove this marker. Everything else on this page is kept up to date by the docs and release session. -->
+
 ## Determinism
 
 The same world and the same inputs give bit-identical results: everything that looks random (shadowing, tolerance draws) is a fixed function of the world and a seed. A recording can therefore be replayed, tests give definite answers, and the render window can recompute a live run exactly.

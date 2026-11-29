@@ -58,7 +58,7 @@ SPI şu anda desteklenmiyor (yalnızca boş bir taklit var). I²C modüllerini k
 Simülasyon gerçek hayattaki gibi parça hasarı hesaplar. **Arıza tespiti → Neden?** ile sebebini görün, devreyi düzeltin ve **Hasarlı parçaları onar**'a basın. Hasarı kapatmak isterseniz **Simülasyon → Parça hasarı (yanma, sigorta)** seçeneğini kapatın.
 
 **Durum çubuğunda "gerçek zamanın %…'i" yazıyor.**
-Bilgisayar simülasyona gerçek zamanda yetişemiyor. Hızı düşürün, **Ayarlar → 3D kalitesi**'ni azaltın veya kullanmadığınız sekmeleri kapatın. Sonuçlar yine doğrudur, yalnızca daha yavaş ilerler.
+Bilgisayar simülasyona gerçek zamanda yetişemiyor. Hızı düşürün, **Ayarlar → Görünüm ve tema → 3B görünüm**'de kaliteyi düşürün veya kullanmadığınız sekmeleri kapatın. Sonuçlar yine doğrudur, yalnızca daha yavaş ilerler.
 
 Neyin yavaşlattığını görmek için **Görünüm → Performans göstergesi**'ni (Ctrl+Shift+F) açın. Dünya çalışırken her çözücünün (devre, kart yazılımı, katı cisimler, sıvılar, kablolar, ısı…) simülasyon saniyesi başına kaç milisaniye harcadığı ve payı listelenir. Toplam bini geçerse dünya gerçek zamana yetişemez. Örneğin su bardağında payın çoğu sıvınındır; sıvının parçacık aralığını büyütmek onu hızlandırır.
 
@@ -84,15 +84,15 @@ Kumandayı seçip **Kumandaları yeniden tara**'ya basın. Gerçek kumanda yoksa
 **Görünüm → Çarpışma şekilleri (dünya)** fiziğin gerçekten kullandığı gövdeyi gösterir: parçanın kendi 3D modelinin dış hattı.
 
 **Ses gelmiyor.**
-**Simülasyon → Simülasyon sesleri** açık mı, **Ayarlar → Ses düzeyi** sıfır mı, kontrol edin.
+**Simülasyon → Simülasyon sesleri** açık mı, **Ayarlar → Görünüm ve tema → Efektler ve ses → Ses düzeyi** sıfır mı, kontrol edin.
 
 ## Dosyalar
 
 **Kaydetmeyi unuttum, işim gitti mi?**
-Uygulama işinizi belirli aralıklarla `Belgeler\RobotWin\Yedekler` klasörüne yedekler. **Başlangıç** sayfasındaki **Otomatik yedekler** listesine veya **Dosya → Otomatik yedekler klasörü**'ne bakın. Aralığı **Ayarlar → Otomatik yedek** bölümünden değiştirebilirsiniz.
+Uygulama işinizi belirli aralıklarla `Belgeler\RobotWin\Yedekler` klasörüne yedekler. **Başlangıç** sayfasındaki **Otomatik yedekler** listesine veya **Dosya → Otomatik yedekler klasörü**'ne bakın. Aralığı **Ayarlar → Kaydetme ve yedekleme → Otomatik yedek** kartından değiştirebilirsiniz.
 
 **Dosyaya çift tıklayınca uygulama açılmıyor.**
-**Ayarlar → Dosya türleri → Windows'ta bu uygulamayla aç** düğmesine basın.
+**Ayarlar → Gelişmiş → Dosya türleri → Windows'ta bu uygulamayla aç** düğmesine basın.
 
 **Projemi KiCad'de açabilir miyim?**
 Evet. **PCB** sayfasında **KiCad'e aktar** bir KiCad 8 projesi oluşturur. Kart üreticisi için **Üretim** düğmesi Gerber dosyalarını verir. Ayrıntılar: [3. PCB](03-pcb.md).

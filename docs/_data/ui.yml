@@ -32,6 +32,10 @@ tr:
   dl_loading: Son sürüm aranıyor…
   dl_error: Son sürüm alınamadı; sürümler sayfasından indirin.
   requirements: Windows 10/11, 64 bit
+  run_title: Çalışırken
+  run_arm: Arduino Uno kodunu çalıştırıyor; iki servo kolu döndürüyor.
+  run_pour: Servo su dolu bardağı deviriyor; su parçacık parçacık kâseye dökülüyor.
+  run_plane: PS5 kumandası ve ESP32 uçuş kartı uçağı pistten kaldırıyor (takip kamerası).
   start_title: Nereden başlamalı
   start_guide: Kullanım kılavuzu
   start_guide_text: Uygulamayı adım adım, ekran görüntüleriyle anlatır.
@@ -74,6 +78,10 @@ en:
   dl_loading: Looking up the latest release…
   dl_error: Could not reach the latest release; download it from the releases page.
   requirements: Windows 10/11, 64-bit
+  run_title: See it run
+  run_arm: An Arduino Uno runs its sketch; the two servos turn the arm.
+  run_pour: A servo tips a glass of water; the water pours into the bowl particle by particle.
+  run_plane: A PS5 pad and an ESP32 flight board take the plane off the runway (chase camera).
   start_title: Where to start
   start_guide: User guide
   start_guide_text: The app step by step, with screenshots.

@@ -55,6 +55,8 @@ sequenceDiagram
 | Radyo | Serbest uzay + log-mesafe yol kaybı, engel kaybı, log-normal gölgeleme, FSK bit hatası | paket başına | [Radyo](06-radyo.md) |
 | Sıvılar | Konum tabanlı akışkan (PBF), yoğunluk haritalı duvarlar, gerçek viskozite ve yüzey gerilimi, iki yönlü etkileşim | alt adım (CFL), canlıda en çok 3 ms | [Sıvılar](07-sivilar.md) |
 
+<!-- [fizik-genisletmeleri] Fizik oturumuna ayrıldı: 1.7.0'dan beri eklenen çözücüler ve bağlantılar için tablo satırları ve yeni bölümlere bağlantılar. Doldurun, sonra bu işareti kaldırın. Sayfanın geri kalanını belge ve sürüm oturumu güncel tutar. -->
+
 ## Belirlenimcilik
 
 Aynı dünya ve aynı girişler bit düzeyinde aynı sonucu verir: rastgele görünen her şey (gölgeleme, tolerans çekilişleri) dünyaya ve tohum değerine bağlı sabit bir fonksiyondur. Bu sayede bir kayıt yeniden oynatılabilir, testler kesin sonuç verir ve render penceresi canlı simülasyonu aynen yeniden hesaplayabilir.

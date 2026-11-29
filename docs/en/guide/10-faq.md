@@ -58,7 +58,7 @@ SPI is not supported yet (there is only an empty stub). Use I²C modules: SSD130
 The simulation computes part damage as in real life. See the reason with **Fault finding → Why?**, fix the circuit and press **Repair damaged parts**. To switch damage off, turn off **Simulation → Part damage (burning out, fuses)**.
 
 **The status bar says "…% of real time".**
-The PC cannot keep up with the simulation in real time. Lower the speed, reduce **Settings → 3D quality** or close tabs you are not using. The results are still correct; it just advances more slowly.
+The PC cannot keep up with the simulation in real time. Lower the speed, lower the quality under **Settings → Appearance and theme → 3D view** or close tabs you are not using. The results are still correct; it just advances more slowly.
 
 To see what slows it, open **View → Performance overlay** (Ctrl+Shift+F). While a world runs, it lists how many milliseconds each solver (circuit, board firmware, rigid bodies, liquids, cables, heat…) takes per simulated second, and its share. When they add up to more than a thousand, the world cannot keep up with real time. On the water glass, for example, most of it is the liquid; a coarser particle spacing makes it faster.
 
@@ -84,15 +84,15 @@ Select the controller and press **Rescan gamepads**. Without a real controller u
 **View → Collision shapes (world)** shows the body the physics really uses: the outline of the part's own 3D model.
 
 **There is no sound.**
-Check that **Simulation → Simulation sounds** is on and **Settings → Volume** is not zero.
+Check that **Simulation → Simulation sounds** is on and **Settings → Appearance and theme → Effects and sound → Volume** is not zero.
 
 ## Files
 
 **I forgot to save; is my work gone?**
-The app backs up your work at intervals to `Documents\RobotWin\Yedekler`. Look at the **Automatic backups** list on the home page or **File → Automatic backups folder**. Change the interval under **Settings → Automatic backup**.
+The app backs up your work at intervals to `Documents\RobotWin\Yedekler`. Look at the **Automatic backups** list on the home page or **File → Automatic backups folder**. Change the interval on the **Settings → Saving and backup → Automatic backup** card.
 
 **Double-clicking a file does not open the app.**
-Press **Settings → File types → Open with this app in Windows**.
+Press **Settings → Advanced → File types → Open with this app in Windows**.
 
 **Can I open my project in KiCad?**
 Yes. **Export to KiCad** on the **PCB** page makes a KiCad 8 project. For a board maker, **Manufacturing** gives the Gerber files. Details: [3. PCB](03-pcb.md).

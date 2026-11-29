@@ -4,6 +4,8 @@ The **World** page (Ctrl+6) is where everything comes together. Put the boards y
 
 ![A two-axis servo arm driven by an Arduino](../../images/en/world-servo-arm.png)
 
+![Running: the Arduino turns the two servos in turn, the arms turn with them](../../images/en/world-servo-arm-run.gif)
+
 ## Inspector: an object's properties
 
 The **Inspector** on the right shows only the sections the selected object really uses: first its name, position and orientation, physics (fixed, material, mass), size and look, then the sections of its kind (board, component, wing linkage, shell, switch, controller). The extra physics a body can be given (**Shell**, **Pressure vessel**, **Recovery parachute**, **Air (custom setting)**, **Behaviour**) appear only when they are on, with **Remove** in their header; the others are under **Properties → Add feature ▾**.
@@ -238,6 +240,8 @@ There are four constraints under **Add component → Constraints**. Pick the **S
 ### Liquids
 
 ![The glass of water template: a servo tips the glass, the water pours into a bowl](../../images/en/world-glass-pour.png)
+
+![Pouring: the water particles run over the glass's rim and gather in the bowl](../../images/en/world-glass-pour-run.gif)
 
 **Mechanical → Liquids (real flow with particles)** adds a glass, full of water or empty, or a volume of water (a box or a cylinder). A liquid object's box or cylinder is the volume the liquid fills when the world starts; solid parts standing in it are left out. In the inspector you pick the liquid: water, sea water, ethanol, milk, sunflower oil, glycerol or honey. Each one's real density, viscosity and surface tension are used.
 
@@ -893,6 +897,8 @@ The **PS5 gamepad-controlled aircraft** template is a 1 m trainer standing at th
 **Camera:** in the **Scene + Game** view (G) the game side opens on **Pilot view**: it looks at the plane from where the controller is, as an RC pilot sees it, and zooms with the distance. The **chase camera** follows from behind at a distance set by the plane's size.
 
 ![Chase camera: the plane climbing out over the asphalt runway and the grass field](../../images/en/world-ps5-plane-flight.png)
+
+![Take-off: the plane speeds up on the runway and lifts off, the camera following it](../../images/en/world-ps5-plane-flight-run.gif)
 
 ### USB
 

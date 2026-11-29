@@ -7,7 +7,7 @@ One file holds as many parts as you like:
 - Parent one object to another (**Ctrl+P**) and the two are one part, like a tyre on its hub.
 - Finished parts go into the robot's [Assembly](06-assembly.md) with **Send to assembly**; each one becomes a body of its own.
 
-![Model page](../../images/en/modeler.png)
+![Part page](../../images/en/modeler.png)
 
 ## Navigation
 

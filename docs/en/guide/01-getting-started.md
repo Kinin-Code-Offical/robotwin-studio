@@ -93,7 +93,7 @@ The guide stays in the bottom right corner as a small card. At each step it says
 | --- | --- |
 | `.rwproj` | A circuit / board project: schematic, PCB, assembly, the boards' code |
 | `.rwworld` | A world: objects, cables, joints and the boards inside it |
-| `.rwmodel` | A 3D model you made on the Model page |
+| `.rwmodel` | A 3D model you made on the Part page |
 | `.rwsim` | A simulation recording (measurements, events, serial output) |
 | `.rwpart`, `.rwlib` | Your own part / part library |
 
