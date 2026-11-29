@@ -52,6 +52,7 @@ namespace RobotWin.Studio.Automation
                 Token = Arg("--token"),
                 Geometry = (world, path) => SceneGeometry.For(world),
                 Esp32Builder = BuildEsp32,
+                Rp2040Builder = BuildRp2040,   // [rp2040] a Pico's sketch, built as an RP2040
                 Shutdown = () => dispatcher.BeginInvoke(new Action(() => app.Shutdown(0)), DispatcherPriority.Background)
             };
             host.FirmwareSearchPath.Add(Path.Combine(AppContext.BaseDirectory, "Firmware"));
@@ -134,6 +135,15 @@ namespace RobotWin.Studio.Automation
             string? dll = Firmware.ArduinoCompiler.CachedEsp32Dll(source);
             if (dll != null) return dll;
             var build = Firmware.ArduinoCompiler.CompileEsp32(source);
+            return build.Success && build.Hex != null && build.Hex.StartsWith("esp32:", StringComparison.Ordinal) ? build.Hex.Substring(6) : null;
+        }
+
+        /// <summary>[rp2040] A Raspberry Pi Pico's sketch for a headless run, an analysis or the API (its own build cache).</summary>
+        internal static string? BuildRp2040(string source)
+        {
+            string? dll = Firmware.ArduinoCompiler.CachedEsp32Dll(Firmware.ArduinoCompiler.PicoKey(source));
+            if (dll != null) return dll;
+            var build = Firmware.ArduinoCompiler.CompileEsp32(source, rp2040: true);
             return build.Success && build.Hex != null && build.Hex.StartsWith("esp32:", StringComparison.Ordinal) ? build.Hex.Substring(6) : null;
         }
 

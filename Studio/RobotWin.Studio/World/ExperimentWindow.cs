@@ -371,6 +371,8 @@ namespace RobotWin.Studio.World
             var token = _cancel.Token;
             try
             {
+                ExperimentRunner.Esp32Builder ??= Automation.StudioApiHost.BuildEsp32;   // the boards run their code in every run
+                ExperimentRunner.Rp2040Builder ??= Automation.StudioApiHost.BuildRp2040;
                 var result = await Task.Run(() => ExperimentRunner.Run(spec, world, progress, token));
                 _report.Text = Shell.Lang.T(Summary(result));
                 Save(result);

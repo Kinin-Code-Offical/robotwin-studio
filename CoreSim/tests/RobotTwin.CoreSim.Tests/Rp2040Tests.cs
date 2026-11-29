@@ -17,11 +17,28 @@ namespace RobotTwin.CoreSim.Tests
     /// analogRead), its LED on GP25 lit through its resistor, a potentiometer across 3V3 read on A0, and the board's own
     /// supply from USB through VBUS, the Schottky and the buck-boost.
     /// </summary>
-    public class Rp2040Tests
+    public class Rp2040Tests : IDisposable
     {
         private readonly ITestOutputHelper _out;
 
+        /// <summary>This test's builds, removed after it.</summary>
+        private readonly string _dir = Path.Combine(Path.GetTempPath(), "robotwin-pico-" + Guid.NewGuid().ToString("N").Substring(0, 8));
+
         public Rp2040Tests(ITestOutputHelper output) => _out = output;
+
+        public void Dispose()
+        {
+            try
+            {
+                if (Directory.Exists(_dir)) Directory.Delete(_dir, true);
+            }
+            catch (IOException)
+            {
+            }
+            catch (UnauthorizedAccessException)
+            {
+            }
+        }
 
         private const string Sketch = @"
 volatile int core1Loops = 0;
@@ -105,19 +122,21 @@ void loop() {
         /// The app's "Pico: İki Çekirdek" example, wired as there: its sketch dims the LED on GP15 from the pot on GP26 with
         /// analogWrite (no pinMode: analogWrite gives the pin to the PWM itself, as on the board) and core 1 blinks GP25.
         /// </summary>
-        [Esp32Fact]
-        public void ThePicoExampleDimsItsLedAndBlinksFromTheOtherCore()
+        /// <summary>The example's world: the Pico with the example's own sketch, the pot on GP26, 220 Ω and a red LED on GP15.</summary>
+        private static WorldDocument PicoExampleWorld()
         {
             string? ino = FindRepoFile(Path.Combine("Studio", "RobotWin.Studio", "Firmware", "pico-dual-core.ino"));
             Assert.NotNull(ino);
             var lib = PartLibrary.Default;
             var w = new WorldDocument();
             var pico = w.AddComponent(lib, Rp2040Parts.PicoId, new WorldPose());
+            pico.Name = "Pico";
             pico.Firmware = new FirmwareSource { FileName = "pico-dual-core.ino", Source = File.ReadAllText(ino!) };
             var pot = w.AddComponent(lib, "pot-10k", new WorldPose { X = 0.05 });
             pot.Parameters["position"] = "0.4";
             var r = w.AddComponent(lib, "res-220", new WorldPose { X = -0.05 });
             var led = w.AddComponent(lib, "led5-red", new WorldPose { X = -0.08 });
+            led.Name = "LED";
             void Wire(WorldObject a, string pa, WorldObject b, string pb) =>
                 w.Cables.Add(new WorldCable { Id = w.NextId("C"), A = new CableEnd { ObjectId = a.Id, Pin = pa }, B = new CableEnd { ObjectId = b.Id, Pin = pb } });
             Wire(pico, "3V3", pot, "A");
@@ -126,17 +145,22 @@ void loop() {
             Wire(pico, "GP15", r, "B");
             Wire(r, "A", led, "A");
             Wire(led, "K", pico, "GND4");
+            return w;
+        }
 
-            string dir = Path.Combine(Path.GetTempPath(), "robotwin-pico-" + Guid.NewGuid().ToString("N").Substring(0, 8));
-            var options = new RunnerOptions
-            {
-                Rp2040Builder = src =>
-                {
-                    var build = new Esp32SketchCompiler { Target = "rp2040" }.Compile(src, dir);
-                    Assert.True(build.Success, string.Join("\n", build.Diagnostics) + "\n" + build.Log);
-                    return build.DllPath;
-                }
-            };
+        /// <summary>Builds a Pico's sketch as the app does, into a folder of its own that the test removes.</summary>
+        private static Func<string, string?> PicoBuilder(string dir) => src =>
+        {
+            var build = new Esp32SketchCompiler { Target = "rp2040" }.Compile(src, dir);
+            Assert.True(build.Success, string.Join("\n", build.Diagnostics) + "\n" + build.Log);
+            return build.DllPath;
+        };
+
+        [Esp32Fact]
+        public void ThePicoExampleDimsItsLedAndBlinksFromTheOtherCore()
+        {
+            var w = PicoExampleWorld();
+            var options = new RunnerOptions { Rp2040Builder = PicoBuilder(_dir) };
             using var runner = new WorldRunner(w, options);
             var leds = runner.Compiled!.Circuit.Devices.OfType<Led>().ToList();
             var onboard = leds.Single(d => d.Id.Contains(".LED", StringComparison.Ordinal));
@@ -184,6 +208,41 @@ void loop() {
             Assert.InRange(blinks, 2, 3);
         }
 
+        /// <summary>
+        /// An analysis of the example's world runs the Pico's own code, as the live world does: its serial lines are in the
+        /// result with their times, and the recorded LED current is the PWM's (on at the pot's 60 %), not an idle board's 0.
+        /// </summary>
+        [Esp32Fact]
+        public void AnAnalysisRunsThePicosCode()
+        {
+            var w = PicoExampleWorld();
+            var before = RobotTwin.CoreSim.Analysis.AnalysisRun.Rp2040Builder;
+            RobotTwin.CoreSim.Analysis.AnalysisRun.Rp2040Builder = PicoBuilder(_dir);
+            try
+            {
+                var s = new RobotTwin.CoreSim.Analysis.AnalysisSettings
+                {
+                    Preset = RobotTwin.CoreSim.Analysis.AnalysisPreset.Custom, Duration = 0.6, OutputRate = 1000, Firmware = true
+                };
+                var r = RobotTwin.CoreSim.Analysis.AnalysisRun.Run(w, s);
+                string serial = string.Join("\n", r.Serial.Select(l => $"[{l.Time:0.000}] {l.Board}: {l.Text}"));
+                _out.WriteLine(serial);
+                string led = w.Objects.Single(o => o.Name == "LED").Id;
+                foreach (var c in r.Channels.Channels.Where(c => c.Name.Contains(led, StringComparison.Ordinal))) _out.WriteLine($"{c.Name}: max {c.Max():0.#####}");
+                Assert.Contains(r.Serial, l => l.Text.Contains("Pico hazir", StringComparison.Ordinal));
+                var pot = r.Serial.Select(l => System.Text.RegularExpressions.Regex.Match(l.Text, @"pot=\s*(\d+)")).First(m => m.Success);
+                Assert.InRange(int.Parse(pot.Groups[1].Value), 2445, 2470);
+                Assert.DoesNotContain(r.Events, e => e.Message.Contains("derlenemiyor", StringComparison.Ordinal) || e.Message.Contains("derlenemedi", StringComparison.Ordinal));
+                // the LED's recorded current reaches what the live run measures while the PWM is on (4.9 mA)
+                var current = r.Channels.Channels.Single(c => c.Name.StartsWith("dev/" + led + "/", StringComparison.Ordinal) && c.Name.EndsWith(":I", StringComparison.Ordinal));
+                Assert.InRange(current.Max(), 0.004, 0.0075);
+            }
+            finally
+            {
+                RobotTwin.CoreSim.Analysis.AnalysisRun.Rp2040Builder = before;
+            }
+        }
+
         /// <summary>RW_PICO_WORLD_SAVE=&lt;file.rwworld&gt;: the Pico, its potentiometer and its sketch, to open in the app.</summary>
         [Fact]
         public void APicoWorldCanBeSaved()
@@ -216,16 +275,7 @@ void loop() {
             Wire(pico, "AGND", pot, "B");
             Wire(pico, "GP26", pot, "W");
 
-            string dir = Path.Combine(Path.GetTempPath(), "robotwin-pico-" + Guid.NewGuid().ToString("N").Substring(0, 8));
-            var options = new RunnerOptions
-            {
-                Rp2040Builder = src =>
-                {
-                    var build = new Esp32SketchCompiler { Target = "rp2040" }.Compile(src, dir);
-                    Assert.True(build.Success, string.Join("\n", build.Diagnostics) + "\n" + build.Log);
-                    return build.DllPath;
-                }
-            };
+            var options = new RunnerOptions { Rp2040Builder = PicoBuilder(_dir) };
             using var runner = new WorldRunner(w, options);
             var led = runner.Compiled!.Circuit.Devices.OfType<Led>().Single(d => d.Id.Contains(".LED", StringComparison.Ordinal));
             double ledMax = 0;

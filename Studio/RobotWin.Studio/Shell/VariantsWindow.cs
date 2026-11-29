@@ -279,7 +279,7 @@ namespace RobotWin.Studio.Shell
             var lib = W.Library;
             bool code = _withCode?.IsChecked == true;
             var package = code ? W.Project : null;   // [variants-code] the boards' code: compiled HEX, ESP32 sketches built on the way
-            var options = code ? new RobotTwin.CoreSim.Automation.RunnerOptions { Library = lib, Esp32Builder = RobotWin.Studio.Automation.StudioApiHost.BuildEsp32 } : null;
+            var options = code ? new RobotTwin.CoreSim.Automation.RunnerOptions { Library = lib, Esp32Builder = RobotWin.Studio.Automation.StudioApiHost.BuildEsp32, Rp2040Builder = RobotWin.Studio.Automation.StudioApiHost.BuildRp2040 } : null;
             double ambient = AppSettings.Current.AmbientTempC;
             _compare.Children.Clear();
             _compare.Children.Add(new TextBlock { Text = "Her alternatif 1 s simüle ediliyor…", Style = R<Style>("Text.Caption") });

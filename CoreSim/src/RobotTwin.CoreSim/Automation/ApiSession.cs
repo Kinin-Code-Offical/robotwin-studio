@@ -27,6 +27,9 @@ namespace RobotTwin.CoreSim.Automation
         public List<string> FirmwareSearchPath { get; } = new List<string>();
         public Func<string, string?>? Esp32Builder { get; set; }
 
+        /// <summary>[rp2040] Builds a Raspberry Pi Pico's sketch (source → co-simulation DLL); without it a Pico sits idle.</summary>
+        public Func<string, string?>? Rp2040Builder { get; set; }
+
         /// <summary>Asked to exit by the "shutdown" method.</summary>
         public Action? Shutdown { get; set; }
 
@@ -377,7 +380,8 @@ namespace RobotTwin.CoreSim.Automation
                 MaxStep = J.Num(p, "max_step", 2e-4),
                 RelTol = J.Num(p, "rel_tol", 1e-3),
                 EnableDamage = J.Bool(p, "damage", true),
-                Esp32Builder = _host.Esp32Builder
+                Esp32Builder = _host.Esp32Builder,
+                Rp2040Builder = _host.Rp2040Builder
             };
             options.FirmwareSearchPath.AddRange(_host.FirmwareSearchPath);
             SimRunner runner;

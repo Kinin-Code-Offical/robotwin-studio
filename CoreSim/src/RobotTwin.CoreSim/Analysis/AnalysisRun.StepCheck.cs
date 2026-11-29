@@ -64,7 +64,7 @@ namespace RobotTwin.CoreSim.Analysis
             double dt = 1.0 / s.OutputRate;
             int n = Math.Min(result.Channels.Count, (int)Math.Round(StepCheckSeconds / dt) + 1);
             if (n < 3) return;
-            var options = new RunnerOptions { Seed = s.Seed, Firmware = s.Firmware, MaxStep = acc.AnalogMaxStep, RelTol = acc.RelTol, Liquid = s.LiquidQuality, Esp32Builder = Esp32Builder };
+            var options = new RunnerOptions { Seed = s.Seed, Firmware = s.Firmware, MaxStep = acc.AnalogMaxStep, RelTol = acc.RelTol, Liquid = s.LiquidQuality, Esp32Builder = Esp32Builder, Rp2040Builder = Rp2040Builder };
             var temp = new AnalysisResult { Settings = s };
             using (var runner = new WorldRunner(world, options, geometry))
             {

@@ -37,6 +37,8 @@ namespace RobotWin.Studio
                 log = Path.Combine(folder, "progress.log");
                 var doc = WorldDocument.Load(world);
                 var sb = new StringBuilder();
+                ExperimentRunner.Esp32Builder ??= Automation.StudioApiHost.BuildEsp32;   // the boards run their code in every run
+                ExperimentRunner.Rp2040Builder ??= Automation.StudioApiHost.BuildRp2040;
                 var result = ExperimentRunner.Run(spec, doc, new LogProgress(p =>
                 {
                     sb.Append(p.Done).Append('/').Append(p.Total).Append('\n');

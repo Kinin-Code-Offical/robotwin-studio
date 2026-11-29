@@ -132,6 +132,7 @@ namespace RobotWin.Studio.Analysis
         public RenderWindow(WorldDocument world, IWorldGeometry geometry, double duration, PartLibrary library, Func<WorldObject, double>? massOf)
         {
             AnalysisRun.Esp32Builder ??= RobotWin.Studio.Automation.StudioApiHost.BuildEsp32;   // ESP32 boards run their firmware in the render too
+            AnalysisRun.Rp2040Builder ??= RobotWin.Studio.Automation.StudioApiHost.BuildRp2040;   // [rp2040] and Picos theirs
             _world = world;
             _geometry = geometry;
             Title = "Render — " + world.Title;

@@ -231,6 +231,15 @@ namespace RobotTwin.CoreSim.Automation
     /// </summary>
     public static class ExperimentRunner
     {
+        /// <summary>
+        /// Builds an ESP32's sketch for the runs (source → co-simulation DLL), set by the app; without it an ESP32 board
+        /// sits idle in every run, and the experiment measures a world that is not the one the app runs.
+        /// </summary>
+        public static Func<string, string?>? Esp32Builder { get; set; }
+
+        /// <summary>[rp2040] The same for a Raspberry Pi Pico's sketch.</summary>
+        public static Func<string, string?>? Rp2040Builder { get; set; }
+
         public static ExperimentResult Run(ExperimentSpec spec, WorldDocument world, IProgress<(int Done, int Total)>? progress = null, CancellationToken cancel = default)
         {
             if (spec.Metrics.Count == 0) throw new ArgumentException("Ölçülecek bir şey yok: en az bir ölçüt ekleyin.");
@@ -335,7 +344,7 @@ namespace RobotTwin.CoreSim.Automation
 
         private static double[] Measure(WorldDocument w, ExperimentSpec spec, int seed, CancellationToken cancel)
         {
-            var options = new RunnerOptions { Seed = seed, Firmware = spec.Firmware };
+            var options = new RunnerOptions { Seed = seed, Firmware = spec.Firmware, Esp32Builder = Esp32Builder, Rp2040Builder = Rp2040Builder };
             if (spec.Tolerances)
             {
                 // A new draw of every part's value from its tolerance band per run (the seed picks the "board").
