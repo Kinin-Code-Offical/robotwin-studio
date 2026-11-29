@@ -49,8 +49,13 @@ Testleri kendiniz çalıştırmak için: `dotnet test RobotWinStudio.sln`. Her t
 | 200 × 200 × 2 mm çelik konsol plaka, 1. kip (Leissa, λ² = 3,492, ν = 0,3) | 42,31 Hz | 42,34 Hz | +0,03 Hz | +0,07 % | ±3 % |
 | Aynı plaka, 2. (burulma) kip (λ² = 8,525) | 103,29 Hz | 99,39 Hz (10 hücreyle 101,35) | −3,90 Hz | −3,8 % (10 hücreyle −1,9 %) | ±5 % |
 | Aynı plakanın serbest kenar ortası sehimi: geniş plaka q·a⁴/(8D) ile şerit q·a⁴/(8D(1−ν²)) arasında | 0,2116–0,2310 mm | 0,2148 mm | — | aralıkta | aralık |
+| Ø8 × 400 mm çelik çubuk, kendi ağırlığıyla uç sehimi (I = πr⁴/4) | 0,3080 mm | 0,3059 mm | −0,0021 mm | −0,7 % | ±3 % |
+| Aynı çubuğun ilk eğilme frekansı | 35,30 Hz | 35,36 Hz | +0,06 Hz | +0,2 % | ±3 % |
+| Aynı çubuğun kök gerilmesi (M·r/I) | 6,161 MPa | 6,145 MPa | −0,016 MPa | −0,3 % | ±3 % |
+| Ø20 × 1 × 600 mm alüminyum boru, uç sehimi (I = π(r⁴dış − r⁴iç)/4) | 0,1374 mm | 0,1375 mm | +0,0001 mm | +0,07 % | ±3 % |
+| Aynı borunun ilk eğilme frekansı | 52,85 Hz | 53,33 Hz | +0,48 Hz | +0,9 % | ±3 % |
 
-**Test:** `FlexBodyTests`, `FlexPlateTests`. Plaka varsayılan 6 hücreyle; burulma kipi hücreler küçüldükçe Leissa'ya yaklaşır (6 → 10 hücre: −%3,8 → −%1,9).
+**Test:** `FlexBodyTests`, `FlexPlateTests`, `FlexRodTests`. Plaka varsayılan 6 hücreyle; burulma kipi hücreler küçüldükçe Leissa'ya yaklaşır (6 → 10 hücre: −%3,8 → −%1,9).
 
 ### Zaman adımı yakınsaması
 

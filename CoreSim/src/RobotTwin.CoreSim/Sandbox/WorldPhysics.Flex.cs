@@ -25,7 +25,37 @@ namespace RobotTwin.CoreSim.Sandbox
         public static string PhysicsMaterialOf(WorldObject o) => MaterialOf(o);
 
         public static bool IsFlexible(WorldObject o) =>
-            o.Kind == WorldObjectKind.Body && Flag(o, FlexKey) && !IsShell(o) && (o.Shape == "box" || o.Shape == "plate");
+            o.Kind == WorldObjectKind.Body && Flag(o, FlexKey) && !IsShell(o) && (o.Shape == "box" || o.Shape == "plate" || IsFlexRod(o));
+
+        /// <summary>
+        /// [flex-rod] A cylinder longer than it is wide bends as a round beam along its axis: a solid rod, or with "tube.wall" a
+        /// thin-walled tube (a carbon tube, an aluminium pipe), its section a ring.
+        /// </summary>
+        public static bool IsFlexRod(WorldObject o) => o.Shape == "cylinder" && o.SizeZ > o.SizeX;
+
+        /// <summary>[flex] The body's extent as the physics builds it: a cylinder is its diameter across both sides.</summary>
+        public static Vec3 FlexSize(WorldObject o) => o.Shape == "cylinder" ? new Vec3(o.SizeX, o.SizeX, o.SizeZ) : new Vec3(o.SizeX, o.SizeY, o.SizeZ);
+
+        /// <summary>
+        /// [tube] A body's own volume (m³): a box's, a cylinder's, and a tube's ring with its bottom disc when it has one (a
+        /// tube used to weigh as the solid cylinder unless its mass was given).
+        /// </summary>
+        public static double BodyVolume(WorldObject o)
+        {
+            if (o.Shape != "cylinder") return o.SizeX * o.SizeY * o.SizeZ;
+            double area = Math.PI * o.SizeX * o.SizeX / 4, wall = Param(o, "tube.wall", 0);
+            if (wall <= 0 || wall >= o.SizeX / 2) return area * o.SizeZ;
+            double bore = Math.PI * Math.Pow(o.SizeX - 2 * wall, 2) / 4;
+            double bottom = Math.Max(0, Math.Min(o.SizeZ, Param(o, "tube.bottom", 0)));
+            return (area - bore) * o.SizeZ + bore * bottom;
+        }
+
+        /// <summary>[flex-rod] A rod's outer and inner radius (the bore of a tube; 0 for a solid rod).</summary>
+        public static (double Outer, double Inner) RodRadii(WorldObject o, Vec3 size)
+        {
+            double ro = size.X / 2, wall = Param(o, "tube.wall", 0);
+            return (ro, wall > 0 ? Math.Max(0, ro - Math.Min(wall, ro)) : 0);
+        }
 
         public static int FlexSegments(WorldObject o) => (int)Math.Max(2, Math.Min(40, Math.Round(Param(o, FlexSegmentsKey, 10))));
 
@@ -58,6 +88,7 @@ namespace RobotTwin.CoreSim.Sandbox
             var (axis, centres, lengths) = FlexLayout(size, FlexSegments(o));
             double length = axis == 0 ? size.X : axis == 1 ? size.Y : size.Z;
             it.Centre = centre + Along(axis, centres[0]);
+            if (IsFlexRod(o)) return SceneBody.Cylinder(o.Id, size.X / 2, lengths[0], mass * lengths[0] / length, default, material);   // [flex-rod] a tube's ring follows
             return SceneBody.Box(o.Id, WithLength(size, axis, lengths[0]), mass * lengths[0] / length, default, material);
         }
 
@@ -72,6 +103,14 @@ namespace RobotTwin.CoreSim.Sandbox
             double ia = a * b * b * b / 12, ib = b * a * a * a / 12;   // about A: deflection along B (height b); about B: along A
             double lo = Math.Min(a, b), hi = Math.Max(a, b), r = lo / hi;
             double j = (1.0 / 3 - 0.21 * r * (1 - Math.Pow(r, 4) / 12)) * hi * lo * lo * lo;   // Saint-Venant, Roark's rectangle
+            if (IsFlexRod(o))
+            {
+                // [flex-rod] a ring (a disc when solid): I = π(ro⁴ − ri⁴)/4 every way across, J = 2I (a round section does not warp)
+                var (ro, ri) = RodRadii(o, size);
+                ia = ib = Math.PI * (Math.Pow(ro, 4) - Math.Pow(ri, 4)) / 4;
+                j = 2 * ia;
+            }
+
             double length = axis == 0 ? size.X : axis == 1 ? size.Y : size.Z;
             return (mat.E * ia, mat.E * ib, mat.ShearModulus * j, mass / length, axisA, axisB);
         }
@@ -96,7 +135,10 @@ namespace RobotTwin.CoreSim.Sandbox
             double Omega(double stiffness, double inertiaPerMetre) => Math.Sqrt(stiffness / Math.Max(1e-12, inertiaPerMetre)) / (length * length);
             double wA = 1.875 * 1.875 * Omega(eiA, perMetre), wB = 1.875 * 1.875 * Omega(eiB, perMetre);
             var (sa, sb) = axis == 0 ? (size.Y, size.Z) : axis == 1 ? (size.Z, size.X) : (size.X, size.Y);
-            double polar = perMetre * (sa * sa + sb * sb) / 12;   // the section's polar mass moment per metre
+            bool rod = IsFlexRod(o);
+            var (rOut, rIn) = rod ? RodRadii(o, size) : (0.0, 0.0);
+            double ring = rOut * rOut + rIn * rIn;   // [flex-rod] a ring's r² sum: its polar mass moment m·(ro² + ri²)/2
+            double polar = rod ? perMetre * ring / 2 : perMetre * (sa * sa + sb * sb) / 12;   // the section's polar mass moment per metre
             double wT = Math.PI / 2 / length * Math.Sqrt(gj / Math.Max(1e-12, polar));
             var k = new Vec3(gj / l, eiA / l, eiB / l);            // the joint frame: twist about the beam's axis, then A, then B
             var c = new Vec3(2 * zeta * k.X / Math.Max(1e-9, wT), 2 * zeta * k.Y / Math.Max(1e-9, wA), 2 * zeta * k.Z / Math.Max(1e-9, wB));
@@ -106,6 +148,11 @@ namespace RobotTwin.CoreSim.Sandbox
             // low (20 pieces of a ruler 3.5 %) and then wrong (40 pieces). The stiff in-plane bending stays as good as rigid.
             double pieceMass = mass / n;
             double iA = pieceMass * (l * l + sb * sb) / 12, iB = pieceMass * (l * l + sa * sa) / 12, iT = pieceMass * (sa * sa + sb * sb) / 12;
+            if (rod)
+            {
+                iA = iB = pieceMass * (3 * ring + l * l) / 12;   // a ring across, and about its axis
+                iT = pieceMass * ring / 2;
+            }
             double soft = Math.Min(k.Y / iA, k.Z / iB);   // the softer bending axis (the one gravity shows across a strip)
             double omegaMax = 2 * Math.Sqrt(Math.Max(soft, k.X / iT));
             if (omegaMax > 0) Scene.MaxSubstep = Math.Min(Scene.MaxSubstep, Math.Max(2e-5, 6 / omegaMax));
@@ -117,10 +164,19 @@ namespace RobotTwin.CoreSim.Sandbox
             it.FlexLengths = lengths;
             it.FlexAxis = axis;
             it.FlexInfo = NewFlexInfo(o, size, k, length, l, centres[0], sa, sb);
+            if (rod)
+            {
+                it.FlexInfo.Rod = true;
+                it.FlexInfo.RodOuter = rOut;
+                it.FlexInfo.RodInner = rIn;
+            }
             var previous = root;
             for (int i = 1; i <= n; i++)
             {
-                var piece = SceneBody.Box(o.Id + ":esnek" + i, WithLength(size, axis, lengths[i]), Math.Max(1e-5, mass * lengths[i] / length), default, material);
+                var piece = rod
+                    ? SceneBody.Cylinder(o.Id + ":esnek" + i, rOut, lengths[i], Math.Max(1e-5, mass * lengths[i] / length), default, material)
+                    : SceneBody.Box(o.Id + ":esnek" + i, WithLength(size, axis, lengths[i]), Math.Max(1e-5, mass * lengths[i] / length), default, material);
+                if (rod && rIn > 0) MakeTube(piece, rOut - rIn);   // [flex-rod] each piece a length of the tube
                 piece.Orientation = q;
                 piece.Position = o.Pose.Position + q.Rotate(basis + Along(axis, centres[i]));
                 piece.IsStatic = false;   // only the root of a static beam is held

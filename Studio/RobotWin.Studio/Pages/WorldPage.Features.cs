@@ -128,8 +128,8 @@ namespace RobotWin.Studio.Pages
                     o.Parameters["shell"] = "true";
                     o.Parameters["wall"] = "0.002";
                 });
-            if (body && o.Shape is "box" or "plate" && !WorldComponents.Has(o, WorldPhysics.FlexKey) && !WorldComponents.Has(o, "shell") && !WorldComponents.Has(o, "vessel"))   // [flex]
-                Item("Esnek gövde", "Parça malzemesinin E'si ve ν'süyle eğilir ve burulur: ince bir şerit (çelik cetvel, karbon çubuk, ince kol) uzun kenarı boyunca kiriş olarak, ince ve geniş bir levha (sac, kart, panel) iki yönde birden plaka olarak.", () =>
+            if (body && (o.Shape is "box" or "plate" || WorldPhysics.IsFlexRod(o)) && !WorldComponents.Has(o, WorldPhysics.FlexKey) && !WorldComponents.Has(o, "shell") && !WorldComponents.Has(o, "vessel"))   // [flex]
+                Item("Esnek gövde", "Parça malzemesinin E'si ve ν'süyle eğilir ve burulur: ince bir şerit (çelik cetvel, karbon çubuk, ince kol) uzun kenarı boyunca kiriş olarak, ince ve geniş bir levha (sac, kart, panel) iki yönde birden plaka olarak, bir silindir (çubuk ya da boru) ekseni boyunca yuvarlak kiriş olarak.", () =>
                 {
                     o.Parameters[WorldPhysics.FlexKey] = "true";   // [flex-plate] the cells from its shape: a beam's 10, a plate's 6
                 });

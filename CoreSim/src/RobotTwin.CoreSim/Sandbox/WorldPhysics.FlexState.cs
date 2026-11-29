@@ -68,6 +68,8 @@ namespace RobotTwin.CoreSim.Sandbox
             public double SideA, SideB;          // the section's sides along A and along B (m)
             public double Yield, Length, Piece;  // Pa, m, m (ℓ)
             public double Centre0;               // the root piece's centre along the beam, from the beam's centre (m)
+            public bool Rod;                     // [flex-rod] a round section: a solid rod or a tube
+            public double RodOuter, RodInner;    // its radii (m)
             public bool RootStatic, Yielded, Plastic;
             public FlexReading Last;
 
@@ -94,6 +96,15 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>Stresses of a section carrying moments about A and B and a torque T (N·m): (σ bending, τ, von Mises).</summary>
         private static (double Sigma, double Tau, double Equivalent) SectionStress(FlexInfo f, double ma, double mb, double t)
         {
+            if (f.Rod)
+            {
+                // [flex-rod] a round section bends about the moments' resultant: σ = M·ro/I, τ = T·ro/J at the outer fibre
+                double i = Math.PI * (Math.Pow(f.RodOuter, 4) - Math.Pow(f.RodInner, 4)) / 4;
+                double s = Math.Sqrt(ma * ma + mb * mb) * f.RodOuter / Math.Max(1e-24, i);
+                double tr = Math.Abs(t) * f.RodOuter / Math.Max(1e-24, 2 * i);
+                return (s, tr, Math.Sqrt(s * s + 3 * tr * tr));
+            }
+
             double a = f.SideA, b = f.SideB;
             // about A the section bends across B (I = a·b³/12, fibre b/2); about B across A
             double sigma = 6 * Math.Abs(ma) / Math.Max(1e-18, a * b * b) + 6 * Math.Abs(mb) / Math.Max(1e-18, b * a * a);
@@ -147,9 +158,32 @@ namespace RobotTwin.CoreSim.Sandbox
                     }
 
                     double rx = rest.X, ry = rest.Y, rz = rest.Z;
-                    eT = Clamp(eT, f.K.X, tp, ref rx, j.Twist);
-                    e1 = Clamp(e1, f.K.Y, mpA, ref ry, j.Swing1);
-                    e2 = Clamp(e2, f.K.Z, mpB, ref rz, j.Swing2);
+                    if (f.Rod)
+                    {
+                        // [flex-rod] a round section's plastic moment (ro³ − ri³)·4σy/3 against the bending's resultant, its
+                        // plastic torque (ro³ − ri³)·2π·τy/3 (τy = σy/√3)
+                        double cube = Math.Pow(f.RodOuter, 3) - Math.Pow(f.RodInner, 3);
+                        mpA = mpB = 4 * f.Yield * cube / 3;
+                        tp = 2 * Math.PI * f.Yield / Math.Sqrt(3) * cube / 3;
+                        double m = Math.Sqrt(f.K.Y * e1 * f.K.Y * e1 + f.K.Z * e2 * f.K.Z * e2);
+                        if (m > mpA && m > 0)
+                        {
+                            double keep = mpA / m;
+                            e1 *= keep;
+                            e2 *= keep;
+                            ry = j.Swing1 - e1;
+                            rz = j.Swing2 - e2;
+                            moved = true;
+                        }
+
+                        eT = Clamp(eT, f.K.X, tp, ref rx, j.Twist);
+                    }
+                    else
+                    {
+                        eT = Clamp(eT, f.K.X, tp, ref rx, j.Twist);
+                        e1 = Clamp(e1, f.K.Y, mpA, ref ry, j.Swing1);
+                        e2 = Clamp(e2, f.K.Z, mpB, ref rz, j.Swing2);
+                    }
                     if (moved)
                     {
                         f.Rest[i] = new Vec3(rx, ry, rz);

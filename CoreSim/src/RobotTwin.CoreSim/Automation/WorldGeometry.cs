@@ -84,11 +84,14 @@ namespace RobotTwin.CoreSim.Automation
                         Shape = "cylinder-y", MassKg = Math.Max(1e-4, Math.PI * o.SizeX * o.SizeX / 4 * o.SizeZ * 0.55 * density)
                     };
                 case "cylinder":
+                {
+                    double volume = Sandbox.WorldPhysics.BodyVolume(o);   // [tube] a tube's own material, not a solid's
                     return new WorldBodyGeometry
                     {
                         Min = new Vec3(-o.SizeX / 2, -o.SizeX / 2, 0), Max = new Vec3(o.SizeX / 2, o.SizeX / 2, o.SizeZ),
-                        Shape = "cylinder-z", MassKg = Math.Max(1e-4, Math.PI * o.SizeX * o.SizeX / 4 * o.SizeZ * density)
+                        Shape = "cylinder-z", MassKg = Math.Max(1e-4, volume * density)
                     };
+                }
                 case "sphere":
                     return new WorldBodyGeometry
                     {

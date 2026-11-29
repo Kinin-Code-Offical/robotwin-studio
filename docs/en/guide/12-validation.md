@@ -49,8 +49,13 @@ To run the tests yourself: `dotnet test RobotWinStudio.sln`. Each test prints wh
 | 200 × 200 × 2 mm steel cantilever plate, mode 1 (Leissa, λ² = 3.492, ν = 0.3) | 42.31 Hz | 42.34 Hz | +0.03 Hz | +0.07 % | ±3 % |
 | The same plate, mode 2 (twisting, λ² = 8.525) | 103.29 Hz | 99.39 Hz (101.35 with 10 cells) | −3.90 Hz | −3.8 % (−1.9 % with 10 cells) | ±5 % |
 | The same plate's free-edge middle sag: between the wide plate's q·a⁴/(8D) and the strip's q·a⁴/(8D(1−ν²)) | 0.2116–0.2310 mm | 0.2148 mm | — | in range | range |
+| Ø8 × 400 mm steel rod, tip sag under its own weight (I = πr⁴/4) | 0.3080 mm | 0.3059 mm | −0.0021 mm | −0.7 % | ±3 % |
+| The same rod's first bending frequency | 35.30 Hz | 35.36 Hz | +0.06 Hz | +0.2 % | ±3 % |
+| The same rod's root stress (M·r/I) | 6.161 MPa | 6.145 MPa | −0.016 MPa | −0.3 % | ±3 % |
+| Ø20 × 1 × 600 mm aluminium tube, tip sag (I = π(r⁴out − r⁴in)/4) | 0.1374 mm | 0.1375 mm | +0.0001 mm | +0.07 % | ±3 % |
+| The same tube's first bending frequency | 52.85 Hz | 53.33 Hz | +0.48 Hz | +0.9 % | ±3 % |
 
-**Tests:** `FlexBodyTests`, `FlexPlateTests`. The plate with its default 6 cells; the twisting mode approaches Leissa's as the cells shrink (6 → 10 cells: −3.8 % → −1.9 %).
+**Tests:** `FlexBodyTests`, `FlexPlateTests`, `FlexRodTests`. The plate with its default 6 cells; the twisting mode approaches Leissa's as the cells shrink (6 → 10 cells: −3.8 % → −1.9 %).
 
 ### Time-step convergence
 

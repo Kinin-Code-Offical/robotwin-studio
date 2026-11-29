@@ -26,11 +26,11 @@ namespace RobotWin.Studio.Pages
 
             if (OffCard(o, key, "Esnek gövde", "Esnek gövde kaldırıldı", Remove)) return;
             Inspector.Children.Add(FeatureHeader("Esnek gövde", "Esnek gövde kaldırıldı", Remove, toggle: key));
-            var size = new Vec3(o.SizeX, o.SizeY, o.SizeZ);
+            var size = WorldPhysics.FlexSize(o);
             var plate = WorldPhysics.FlexPlateFor(o, size);   // [flex-plate] thin and wide: it bends both ways
             Inspector.Children.Add(Field(o, WorldPhysics.FlexSegmentsKey, "Parça sayısı", plate != null && !o.Parameters.ContainsKey(WorldPhysics.FlexSegmentsKey) ? WorldPhysics.PlateSegments.ToString(CultureInfo.InvariantCulture) : "10"));
             Inspector.Children.Add(Field(o, WorldPhysics.FlexDampingKey, "Sönüm oranı", "0.02"));
-            double mass = o.MassKg ?? StructuralMaterial.For(WorldPhysics.PhysicsMaterialOf(o)).Density * o.SizeX * o.SizeY * o.SizeZ;
+            double mass = o.MassKg ?? StructuralMaterial.For(WorldPhysics.PhysicsMaterialOf(o)).Density * WorldPhysics.BodyVolume(o);   // [flex-rod] a cylinder's and a tube's own volume
             if (plate != null)
             {
                 // Leissa's cantilever plate: ω = λ²/a²·√(D/ρh), λ² = 3.49 for a square one held along an edge

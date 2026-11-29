@@ -83,7 +83,7 @@ namespace RobotTwin.CoreSim.Sandbox
         public static List<Vec3>? FlexPieceSizes(WorldObject o)
         {
             if (!IsFlexible(o)) return null;
-            var size = new Vec3(o.SizeX, o.SizeY, o.SizeZ);
+            var size = FlexSize(o);
             int n = FlexSegments(o);
             if (FlexPlateFor(o, size) is { } plate)
             {
