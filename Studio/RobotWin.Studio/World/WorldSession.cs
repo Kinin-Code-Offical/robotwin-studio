@@ -757,7 +757,7 @@ namespace RobotWin.Studio.World
         /// <summary>[esp32hw] As the circuit session's: a sketch the fast mode cannot build runs its real-chip build instead.</summary>
         private bool FastFailedRunHardware(WorldProgrammable prog, string where, string source, string why)
         {
-            if (RobotTwin.CoreSim.Design.Esp32Parts.EmulatorGap(source) != null || !Firmware.ArduinoCompiler.Esp32ToolchainInstalled) return false;
+            if (RobotTwin.CoreSim.Design.Esp32Parts.EmulatorGap(source, GamepadModels()) != null || !Firmware.ArduinoCompiler.Esp32ToolchainInstalled) return false;
             if (Firmware.ArduinoCompiler.CachedEsp32Hardware(source) != null)
             {
                 AddLog(new SimLogEntry(0, where, string.Format(System.Globalization.CultureInfo.InvariantCulture, RobotTwin.CoreSim.Design.Esp32Parts.FastModeFallback, why), AnalogEventKind.Warning));
@@ -770,9 +770,12 @@ namespace RobotWin.Studio.World
             return true;
         }
 
+        /// <summary>[bp32-hci] The world's game controllers' models (Bluepad32 runs on the emulator unless one is an Xbox controller).</summary>
+        private List<string>? GamepadModels() => World != null ? RobotTwin.CoreSim.Sandbox.Radio.WorldRadio.GamepadModels(World, _library) : null;
+
         private bool AttachEmulatedEsp32(WorldProgrammable prog, string where, string source)
         {
-            if (RobotTwin.CoreSim.Design.Esp32Parts.EmulatorGap(source) is { } gap)
+            if (RobotTwin.CoreSim.Design.Esp32Parts.EmulatorGap(source, GamepadModels()) is { } gap)
             {
                 AddLog(new SimLogEntry(0, where, string.Format(System.Globalization.CultureInfo.InvariantCulture, RobotTwin.CoreSim.Design.Esp32Parts.HardwareModeGapNotice, gap), AnalogEventKind.Warning));
                 return false;

@@ -95,10 +95,11 @@ namespace RobotTwin.CoreSim.Design
 
         /// <summary>
         /// [esp32hw] What a sketch uses that the Xtensa emulator does not model yet: the camera (esp_camera), Wi-Fi's
-        /// OTA and AsyncTCP, or Bluepad32 and the BLE gamepad library; null when nothing. Such a board
-        /// runs in the fast mode, which has them.
+        /// OTA and AsyncTCP, the BLE gamepad library, or Bluepad32 with an Xbox controller in the world
+        /// (<paramref name="gamepadModels"/>: the models of the world's controllers); null when nothing. Such a board runs
+        /// in the fast mode, which has them.
         /// </summary>
-        public static string? EmulatorGap(string source)
+        public static string? EmulatorGap(string source, IEnumerable<string>? gamepadModels = null)
         {
             if (string.IsNullOrEmpty(source)) return null;
             if (Includes(source, "esp_camera.h")) return "esp_camera";
@@ -111,9 +112,12 @@ namespace RobotTwin.CoreSim.Design
             // [ble] BLE through Bluedroid (BLEDevice: scanning, advertising, GATT server and client) and NimBLE's own host (its
             // server's table found over ATT) run on the emulator's HCI controller (Esp32Soc.Bt.cs), and [bt-classic] Bluetooth
             // Classic through Bluedroid (BluetoothSerial: inquiry, paging, pairing, SDP, RFCOMM) on its BR/EDR side
-            // (Esp32HciController.Classic.cs); Bluepad32's BTstack and the BLE gamepad library not yet.
-            foreach (var header in new[] { "Bluepad32.h", "BleGamepad.h" })
+            // (Esp32HciController.Classic.cs), and [bp32-hci] Bluepad32's own BTstack with a DualShock 4 or a DualSense
+            // (Esp32HciController.Gamepad.cs); an Xbox controller (its HID descriptor) and the BLE gamepad library not yet.
+            foreach (var header in new[] { "BleGamepad.h" })
                 if (Includes(source, header)) return "Bluetooth";
+            if (Includes(source, "Bluepad32.h") && gamepadModels != null && gamepadModels.Any(m => m.IndexOf("Xbox", StringComparison.OrdinalIgnoreCase) >= 0))
+                return "Bluepad32 (Xbox)";
             return null;
         }
 

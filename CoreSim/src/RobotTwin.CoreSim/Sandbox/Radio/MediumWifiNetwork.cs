@@ -100,6 +100,57 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
         public (int Kind, int Connection, byte[] Peer, bool Lost)? SppPoll(double t) =>
             _m.SppPoll(_e, _world(t)) is { } ev ? (ev.Kind, ev.Connection, ev.Peer, ev.Lost) : ((int, int, byte[], bool)?)null;
 
+        // [bp32-hci] game controllers met through the emulated board's own Bluetooth host (Bluepad32 on BTstack)
+        public List<(byte[] Address, int Rssi, int Model)> PadInquire(double t) =>
+            _m.PadInquire(_e, _world(t)).Select(f => ((byte[])f.Pad.Mac.Clone(), (int)Math.Round(f.Rssi), (int)f.Pad.Model)).ToList();
+
+        public int? PadPage(byte[] address, double t) => _m.PadReach(_e, address, _world(t)) is { } pad ? (int)pad.Model : (int?)null;
+
+        public bool PadAttach(byte[] address, bool paired, double t) => _m.PadAttach(_e, address, paired, _world(t));
+
+        public void PadDetach(byte[] address, double t) => _m.PadDetach(_e, address, _world(t));
+
+        public (byte[] Address, int Model)? PadCalling(double t) =>
+            _m.PadCalling(_e, _world(t)) is { } pad ? ((byte[])pad.Mac.Clone(), (int)pad.Model) : ((byte[], int)?)null;
+
+        public Esp32PadInput? PadInput(byte[] address, double t, out bool off)
+        {
+            if (_m.PadInputFor(_e, address, out off) is not { } s) return null;
+            return new Esp32PadInput
+            {
+                X = s.AxisX, Y = s.AxisY, RX = s.AxisRX, RY = s.AxisRY, Brake = s.Brake, Throttle = s.Throttle,
+                Buttons = s.Buttons, Dpad = s.Dpad, Misc = s.MiscButtons,
+                GyroX = s.GyroX, GyroY = s.GyroY, GyroZ = s.GyroZ, AccelX = s.AccelX, AccelY = s.AccelY, AccelZ = s.AccelZ,
+                Battery = s.Battery, Touch = s.Touch, TouchX = s.TouchX, TouchY = s.TouchY,
+            };
+        }
+
+        public void PadOutput(byte[] address, (byte R, byte G, byte B)? light, (byte Weak, byte Strong)? motors, double t, byte? players = null) =>
+            _m.PadShow(_e, address, f =>
+            {
+                if (players is { } p) f.PlayerLeds = p;
+                if (light is { } l)
+                {
+                    f.Red = l.R;
+                    f.Green = l.G;
+                    f.Blue = l.B;
+                    f.ColorSet = true;
+                }
+
+                if (motors is { } m)
+                {
+                    // the host's own timer stops it with a report of zeros: the strengths stay, as the fast mode keeps them
+                    bool on = m.Weak > 0 || m.Strong > 0;
+                    if (on)
+                    {
+                        f.WeakMotor = m.Weak;
+                        f.StrongMotor = m.Strong;
+                    }
+
+                    f.RumbleUntil = on ? double.MaxValue : _world(t);
+                }
+            }, _world(t));
+
         public bool EspNowSend(byte[] destination, byte[] data, double t) => _m.EspNowSend(_e, destination, data, _world(t));
 
         public (byte[] Source, byte[] Data, int Rssi)? EspNowReceive(double t) =>

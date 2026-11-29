@@ -113,6 +113,10 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
             public readonly List<byte> SdpAnswer = new List<byte>();
             public int SdpTransaction;
             public Rfcomm? Rf;
+
+            // [bp32-hci] a game controller the controller stands in for (null: a serial port's peer); a key made on this link
+            public PadLink? Pad;
+            public bool KeyMade;
         }
 
         private const int NoPairing = 0, KeyAsked = 1, IoAsked = 2, Confirming = 3, PinAsked = 4;
@@ -145,6 +149,7 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
             public byte[] Peer = new byte[6];
             public int Spp;
             public string Name = string.Empty, Pin = string.Empty;
+            public int Pad = -1;   // [bp32-hci] a controller's model: it reconnects (pages the board)
         }
 
         private Inquiry? _inquiry;
@@ -181,6 +186,12 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
             {
                 case 0x0401: Inquire(p, t); return true;
                 case 0x0402: _inquiry = null; Complete(opcode, 0); return true;   // Inquiry Cancel: no Inquiry Complete follows
+                case 0x0403: PeriodicInquiry(p, t); return true;                    // [bp32-hci] Periodic Inquiry Mode
+                case 0x0404:   // Exit Periodic Inquiry Mode
+                    _periodic = null;
+                    _inquiry = null;
+                    Complete(opcode, 0);
+                    return true;
                 case 0x0405: CreateConnection(p, t); return true;
                 case 0x0406 when ClassicOf(p) is { } gone:   // Disconnect
                     Status(opcode);
@@ -308,9 +319,16 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
                 case 0x080D: case 0x0811: Complete(opcode, 0, P(p, 0), P(p, 1)); return true;   // Write Link Policy Settings, Sniff Subrating
 
                 // ---------------------------------------------------------------- controller and baseband
-                case 0x0C05:   // Set Event Filter: only "all devices, connection setup" changes what the controller does
-                    if (P(p, 0) == 0) _autoAccept = 0;
-                    else if (P(p, 0) == 2 && P(p, 1) == 0) _autoAccept = P(p, 2);
+                case 0x0C05:   // Set Event Filter: inquiry results (by class or address), connection setup for all devices
+                    if (P(p, 0) == 2)
+                    {
+                        if (P(p, 1) == 0) _autoAccept = P(p, 2);
+                    }
+                    else
+                    {
+                        SetInquiryFilter(p);
+                    }
+
                     Complete(opcode, 0);
                     return true;
                 case 0x0C09: Complete(opcode, 0, (byte)_pinType); return true;   // Read PIN Type
@@ -364,6 +382,9 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
             foreach (var inc in _incoming.Values) _radio?.SppDisconnect(inc.Spp, t);
             _later.Clear();
             _inquiry = null;
+            _periodic = null;
+            _inquiryFilters.Clear();
+            _padCalls.Clear();
             _incoming.Clear();
             _pages.Clear();
             _scanEnable = _inquiryMode = _autoAccept = 0;
@@ -398,7 +419,7 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
                 q.Next += 1.28;
                 foreach (var d in _radio.SppInquire(t))
                 {
-                    if (!q.Reported.Add(Key(d.Address))) continue;
+                    if (!InquiryPasses(d.Address, PeerClass[0] | PeerClass[1] << 8 | PeerClass[2] << 16) || !q.Reported.Add(Key(d.Address))) continue;
                     InquiryResult(d.Address, d.Name, d.Rssi, d.Legacy);
                     if (q.Max > 0 && ++q.Count >= q.Max)
                     {
@@ -406,6 +427,8 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
                         break;
                     }
                 }
+
+                InquirePads(q, t);
             }
 
             if (t < q.Until) return;
@@ -460,6 +483,7 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
             After(PageTime, () =>
             {
                 if (_radio?.SppPage(peer, _now) is { Master: false } found) After(LmpTurn, () => NameComplete(peer, found.Name));
+                else if (_radio?.PadPage(peer, _now) is { } model && PadModelled(model)) After(LmpTurn, () => NameComplete(peer, PadName(model)));
                 else After(Math.Max(0, _pageTimeout - PageTime), () => Event(0x07, new byte[] { 0x04 }.Concat(Reversed(peer)).Concat(Zeros(248)).ToArray()));
             });
         }
@@ -498,15 +522,19 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
         private void Paged(byte[] peer, double began)
         {
             if (!_pages.Remove(Key(peer))) return;   // cancelled
-            if (_radio?.SppPage(peer, _now) is not { Master: false } found)
+            var found = _radio?.SppPage(peer, _now);
+            int? padModel = found is { Master: false } ? null : _radio?.PadPage(peer, _now);
+            if (found is not { Master: false } && (padModel is not { } m || !PadModelled(m)))
             {
                 After(Math.Max(0, began + _pageTimeout - _now), () =>
                     Event(0x03, new byte[] { 0x04, 0, 0 }.Concat(Reversed(peer)).Concat(new byte[] { 1, 0 }).ToArray()));   // page timeout
                 return;
             }
 
-            var link = NewClassic(peer, found.Name, found.Pin, outgoing: true, master: true, spp: -1);
-            Log?.Invoke($"BT: {Mac(peer)} \"{found.Name}\" ile bağlandı (BR/EDR, ana cihaz)");
+            string name = padModel is { } pm ? PadName(pm) : found!.Value.Name;
+            var link = NewClassic(peer, name, padModel != null ? string.Empty : found!.Value.Pin, outgoing: true, master: true, spp: -1);
+            if (padModel is { } model) link.Classic!.Pad = new PadLink { Model = model };
+            Log?.Invoke($"BT: {Mac(peer)} \"{name}\" ile bağlandı (BR/EDR, ana cihaz)");
             Event(0x03, new byte[] { 0 }.Concat(Handle(link)).Concat(Reversed(peer)).Concat(new byte[] { 1, 0 }).ToArray());
         }
 
@@ -572,14 +600,25 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
         {
             if (master) Event(0x12, new byte[] { 0 }.Concat(Reversed(inc.Peer)).Concat(new byte[] { 0 }).ToArray());   // Role Change: the board leads
             var link = NewClassic(inc.Peer, inc.Name, inc.Pin, outgoing: false, master: master, spp: inc.Spp);
+            if (inc.Pad >= 0) link.Classic!.Pad = new PadLink { Model = inc.Pad };
             Log?.Invoke($"BT: {Mac(inc.Peer)} \"{inc.Name}\" bağlandı (BR/EDR, köle)");
             Event(0x03, new byte[] { 0 }.Concat(Handle(link)).Concat(Reversed(inc.Peer)).Concat(new byte[] { 1, 0 }).ToArray());
-            AfterOn(link, 0.02, () => PeerQueriesSdp(link));
+            AfterOn(link, 0.02, () =>
+            {
+                if (link.Classic!.Pad != null) PadReconnects(link);
+                else PeerQueriesSdp(link);
+            });
         }
 
         private void DropClassic(Link link, byte reason)
         {
             var c = link.Classic!;
+            if (c.Pad is { Attached: true } pad)
+            {
+                pad.Attached = false;
+                _radio?.PadDetach(c.Peer, _now);
+            }
+
             if (c.Spp >= 0)
             {
                 _radio?.SppDisconnect(c.Spp, _now);
@@ -648,8 +687,11 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
             });
         }
 
-        /// <summary>The peer authenticates (a master securing the link before its serial port): a key it holds, or pairing.</summary>
-        private void PeerAuthenticates(Link link, Action then)
+        /// <summary>
+        /// The peer authenticates (a master securing the link before its serial port, a bonded controller before its HID
+        /// channels): with the key it holds (<paramref name="bonded"/>, or one made on this controller), or by pairing.
+        /// </summary>
+        private void PeerAuthenticates(Link link, Action then, bool bonded = false)
         {
             var c = link.Classic!;
             if (c.Authenticated)
@@ -659,7 +701,7 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
             }
 
             c.Then = then;
-            if (_bonds.Contains(Key(c.Peer)))
+            if (bonded || _bonds.Contains(Key(c.Peer)))
             {
                 c.Pairing = KeyAsked;
                 Event(0x17, Reversed(c.Peer));
@@ -806,6 +848,7 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
             var key = new byte[16];
             _rng.NextBytes(key);
             _bonds.Add(Key(c.Peer));
+            c.KeyMade = true;
             Event(0x18, Reversed(c.Peer).Concat(key).Concat(new[] { type }).ToArray());   // Link Key Notification
         }
 
@@ -839,6 +882,19 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
             c.Then = null;
             DropClassic(link, 0x05);   // the peer that wanted the pairing leaves: authentication failure
         }
+
+        /// <summary>The peer starts encryption on its authenticated link (Encryption Change), then goes on.</summary>
+        private void PeerEncrypts(Link link, Action then) => AfterOn(link, LmpTurn, () =>
+        {
+            var c = link.Classic!;
+            if (!c.Encrypted)
+            {
+                c.Encrypted = true;
+                Event(0x08, new byte[] { 0 }.Concat(Handle(link)).Concat(new byte[] { 1 }).ToArray());   // Encryption Change
+            }
+
+            then();
+        });
 
         private void SetEncryption(byte[] p)
         {
@@ -897,6 +953,7 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
             if (!link.Classic!.Channels.TryGetValue(cid, out var ch) || !ch.Open) return;
             if (ch.Psm == 1) Sdp(link, ch, payload);
             else if (ch.Psm == 3) RfFrame(link, ch, payload);
+            else if (ch.Psm == HidControl || ch.Psm == HidInterrupt) HidFrame(link, ch, payload);
         }
 
         /// <summary>The peer's L2CAP signalling: the host's commands answered, the answers to its own taken.</summary>
@@ -915,7 +972,7 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
                     case 0x02:   // Connection Request: SDP and RFCOMM are served
                     {
                         int psm = W(0), theirs = W(2);
-                        if (psm != 1 && psm != 3)
+                        if (!(psm == 1 || (c.Pad != null ? psm == HidControl || psm == HidInterrupt : psm == 3)))
                         {
                             AfterOn(link, PeerTurn, () => Signal(link, 0x03, ident, U16(0).Concat(U16(theirs)).Concat(U16(2)).Concat(U16(0)).ToArray()));   // PSM not supported
                             break;
@@ -923,6 +980,9 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
 
                         var ch = new Channel { Psm = psm, Ours = c.NextCid++, Theirs = theirs };
                         c.Channels[ch.Ours] = ch;
+                        if (c.Pad != null && psm == HidControl) c.Pad.Control = ch;
+                        if (c.Pad != null && psm == HidInterrupt) c.Pad.Interrupt = ch;
+                        if (psm == HidControl || psm == HidInterrupt) ch.OnOpen = _ => HidChannelUp(link);
                         AfterOn(link, PeerTurn, () =>
                         {
                             Signal(link, 0x03, ident, U16(ch.Ours).Concat(U16(theirs)).Concat(U16(0)).Concat(U16(0)).ToArray());
@@ -1158,7 +1218,9 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
         /// <summary>The peer's SDP server: a slave's serial port record; a master has none to offer.</summary>
         private static (byte Pdu, byte[] Answer) SdpServe(Bredr c, Channel ch, byte pdu, byte[] p)
         {
-            var records = c.Outgoing ? new List<List<(int Id, byte[] Value)>> { SerialPortRecord(c) } : new List<List<(int, byte[])>>();
+            var records = c.Pad != null ? PadRecords(c.Pad.Model)
+                : c.Outgoing ? new List<(uint Handle, int[] Uuids, List<(int Id, byte[] Value)> Attributes)> { (PeerRecord, SerialPortUuids, SerialPortRecord(c)) }
+                : new List<(uint Handle, int[] Uuids, List<(int Id, byte[] Value)> Attributes)>();
             List<long> Uuids(int start, int length)
             {
                 var list = new List<long>();
@@ -1184,7 +1246,7 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
                 return list;
             }
 
-            bool Matches(List<long> pattern) => pattern.All(u => SerialPortUuids.Contains((int)u));
+            bool Matches(List<long> pattern, int[] uuids) => pattern.All(u => uuids.Contains((int)u));
             byte[] Attributes(List<(int Id, byte[] Value)> record, List<(int Lo, int Hi)> ranges) =>
                 DeSeq(record.Where(a => ranges.Any(r => a.Id >= r.Lo && a.Id <= r.Hi)).Select(a => DeU16(a.Id).Concat(a.Value).ToArray()).ToArray());
             int Room(int max) => Math.Max(7, Math.Min(max, ch.TheirMtu - 5 - 2 - 3));
@@ -1204,9 +1266,10 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
                 case 0x02:   // Service Search Request: the matching records' handles
                 {
                     int next = Element(p, 0, out _, out int s, out int l);
-                    var found = Matches(Uuids(s, l)) ? records : new List<List<(int, byte[])>>();
+                    var pattern = Uuids(s, l);
+                    var found = records.Where(r => Matches(pattern, r.Uuids)).ToList();
                     int max = p[next] << 8 | p[next + 1];
-                    var handles = found.Take(max).SelectMany(_ => B16((int)(PeerRecord >> 16)).Concat(B16((int)(PeerRecord & 0xFFFF)))).ToArray();
+                    var handles = found.Take(max).SelectMany(r => B16((int)(r.Handle >> 16)).Concat(B16((int)(r.Handle & 0xFFFF)))).ToArray();
                     return (0x03, B16(found.Count).Concat(B16(handles.Length / 4)).Concat(handles).Concat(new byte[] { 0 }).ToArray());
                 }
                 case 0x04:   // Service Attribute Request: one record's attributes
@@ -1214,8 +1277,9 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
                     uint handle = (uint)(p[0] << 24 | p[1] << 16 | p[2] << 8 | p[3]);
                     int max = p[4] << 8 | p[5];
                     int after = Element(p, 6, out _, out int s, out int l);
-                    if (handle != PeerRecord || records.Count == 0) return (0x01, B16(0x0002));   // invalid record handle
-                    return Continued(0x05, Attributes(records[0], Ranges(s, l)), Continuation(after), Room(max));
+                    var record = records.FirstOrDefault(r => r.Handle == handle);
+                    if (record.Attributes == null) return (0x01, B16(0x0002));   // invalid record handle
+                    return Continued(0x05, Attributes(record.Attributes, Ranges(s, l)), Continuation(after), Room(max));
                 }
                 case 0x06:   // Service Search Attribute Request: the matching records' attributes
                 {
@@ -1223,8 +1287,9 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
                     int max = p[next] << 8 | p[next + 1];
                     int after = Element(p, next + 2, out _, out int s2, out int l2);
                     var ranges = Ranges(s2, l2);
-                    var found = Matches(Uuids(s1, l1)) ? records : new List<List<(int, byte[])>>();
-                    return Continued(0x07, DeSeq(found.Select(r => Attributes(r, ranges)).ToArray()), Continuation(after), Room(max));
+                    var pattern = Uuids(s1, l1);
+                    var found = records.Where(r => Matches(pattern, r.Uuids)).ToList();
+                    return Continued(0x07, DeSeq(found.Select(r => Attributes(r.Attributes, ranges)).ToArray()), Continuation(after), Room(max));
                 }
                 default:
                     return (0x01, B16(0x0003));
@@ -1286,12 +1351,8 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
             }
 
             // its RFCOMM connection needs a secured link (security mode 4): authenticated, then encrypted
-            AfterOn(link, PeerTurn, () => PeerAuthenticates(link, () => AfterOn(link, LmpTurn, () =>
-            {
-                c.Encrypted = true;
-                Event(0x08, new byte[] { 0 }.Concat(Handle(link)).Concat(new byte[] { 1 }).ToArray());   // Encryption Change
-                AfterOn(link, PeerTurn, () => OpenChannel(link, 3, rf => StartMux(link, rf, channel), () => Abort(link)));
-            })));
+            AfterOn(link, PeerTurn, () => PeerAuthenticates(link, () => PeerEncrypts(link, () =>
+                AfterOn(link, PeerTurn, () => OpenChannel(link, 3, rf => StartMux(link, rf, channel), () => Abort(link))))));
         }
 
         /// <summary>The first RFCOMM server channel in a protocol descriptor list (an RFCOMM UUID followed by its channel).</summary>
@@ -1616,8 +1677,10 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
         private void ServiceClassic(double t)
         {
             RunDue(t);
+            ServicePeriodic(t);
             ServiceInquiry(t);
             if (_radio == null) return;
+            ServicePadCalls(t);
             while (_radio.SppPoll(t) is { } ev)
             {
                 if (ev.Kind == 1) IncomingSpp(ev.Connection, ev.Peer, t);
@@ -1625,7 +1688,10 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
             }
 
             foreach (var link in _links.Values.Where(l => l.Classic != null).ToList())
+            {
                 if (Alive(link)) Deliver(link, t);
+                if (Alive(link)) ServicePadReports(link, t);
+            }
         }
     }
 }

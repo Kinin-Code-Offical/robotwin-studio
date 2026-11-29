@@ -96,6 +96,9 @@ namespace RobotTwin.CoreSim.Automation
         }
 
         public WorldDocument World { get; }
+
+        /// <summary>[bp32-hci] The world's game controllers' models: Bluepad32 runs on the emulator unless one is an Xbox controller.</summary>
+        protected override IEnumerable<string>? GamepadModels => Sandbox.Radio.WorldRadio.GamepadModels(World, Library);
         public IWorldGeometry Geometry { get; }
         public WorldCircuit? Circuit { get; private set; }
         public WorldPhysics? Physics { get; private set; }

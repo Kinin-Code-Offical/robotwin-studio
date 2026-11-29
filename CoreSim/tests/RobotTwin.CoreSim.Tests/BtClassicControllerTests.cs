@@ -19,7 +19,7 @@ namespace RobotTwin.CoreSim.Tests
     {
         private static readonly byte[] Espressif = { 0x24, 0x0A, 0xC4 };
 
-        private sealed class Host
+        internal sealed class Host
         {
             public readonly Esp32HciController Hci;
             public readonly List<byte[]> In = new List<byte[]>();
@@ -37,10 +37,14 @@ namespace RobotTwin.CoreSim.Tests
                     .Concat(payload).ToArray(), T);
             }
 
+            /// <summary>What else moves with time (the medium's own housekeeping), called each step.</summary>
+            public Action<double>? Tick;
+
             public void Run(double seconds)
             {
                 for (double end = T + seconds; T < end; T += 0.0005)
                 {
+                    Tick?.Invoke(T);
                     Hci.Service(T);
                     while (Hci.TakeForHost(T, out var p)) In.Add(p);
                 }
@@ -66,7 +70,7 @@ namespace RobotTwin.CoreSim.Tests
             }
         }
 
-        private static byte[] Bd(byte[] msbFirst) => msbFirst.Reverse().ToArray();
+        internal static byte[] Bd(byte[] msbFirst) => msbFirst.Reverse().ToArray();
 
         private static byte Fcs(params byte[] b)
         {
@@ -95,7 +99,7 @@ namespace RobotTwin.CoreSim.Tests
             return (m, board, peer, h);
         }
 
-        private static int Connect(Host h, Esp32RadioNode peer)
+        internal static int Connect(Host h, Esp32RadioNode peer)
         {
             h.Cmd(0x0405, Bd(peer.BluetoothMac).Concat(new byte[] { 0x18, 0xCC, 1, 0, 0, 0, 1 }).ToArray());
             h.Run(0.2);
@@ -106,7 +110,7 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         /// <summary>An L2CAP channel to the peer's PSM from the host's CID: connection, both configurations; the peer's CID.</summary>
-        private static int Channel(Host h, int handle, int psm, int ours, int mtu = 672)
+        internal static int Channel(Host h, int handle, int psm, int ours, int mtu = 672)
         {
             h.Acl(handle, 1, 0x02, 0x10, 4, 0, (byte)psm, 0, (byte)ours, 0);
             h.Run(0.01);

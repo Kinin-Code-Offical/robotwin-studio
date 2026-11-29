@@ -159,5 +159,45 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
 
         /// <summary>[spp-hci] The next serial link event due by now: 1 a master opened one to this slave, 2 one closed (lost: without a goodbye).</summary>
         (int Kind, int Connection, byte[] Peer, bool Lost)? SppPoll(double t) => null;
+
+        /// <summary>[bp32-hci] Game controllers an inquiry hears (in pairing mode): address, signal, model (0 DualSense, 1 DualShock 4, 2 Xbox).</summary>
+        List<(byte[] Address, int Rssi, int Model)> PadInquire(double t) => new List<(byte[], int, int)>();
+
+        /// <summary>[bp32-hci] The controller a page reaches (in pairing mode, or bonded to this board): its model; null when none answers.</summary>
+        int? PadPage(byte[] address, double t) => null;
+
+        /// <summary>[bp32-hci] The host opened the controller's HID channels: it takes a slot (bonding when it paired now).</summary>
+        bool PadAttach(byte[] address, bool paired, double t) => false;
+
+        /// <summary>[bp32-hci] The host let the controller go.</summary>
+        void PadDetach(byte[] address, double t)
+        {
+        }
+
+        /// <summary>[bp32-hci] A bonded controller that pages this board now (switched on, in range, not linked): its address and model.</summary>
+        (byte[] Address, int Model)? PadCalling(double t) => null;
+
+        /// <summary>[bp32-hci] The controller's input now; null when its link is gone (<paramref name="off"/>: switched off).</summary>
+        Esp32PadInput? PadInput(byte[] address, double t, out bool off)
+        {
+            off = false;
+            return null;
+        }
+
+        /// <summary>[bp32-hci] The host's output report: the lightbar, the motors, the player LEDs (each null: unchanged).</summary>
+        void PadOutput(byte[] address, (byte R, byte G, byte B)? light, (byte Weak, byte Strong)? motors, double t, byte? players = null)
+        {
+        }
+    }
+
+    /// <summary>[bp32-hci] A game controller's input in Bluepad32's units (sticks −511…512, triggers 0…1023, its button masks).</summary>
+    public sealed class Esp32PadInput
+    {
+        public int X, Y, RX, RY, Brake, Throttle;
+        public int Buttons, Dpad, Misc;
+        public int GyroX, GyroY, GyroZ, AccelX, AccelY, AccelZ;
+        public int Battery;
+        public bool Touch;
+        public double TouchX, TouchY;
     }
 }

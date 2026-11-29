@@ -76,6 +76,10 @@ namespace RobotWin.Studio.Firmware
         public static string Esp32Bluepad32Root =>
             Environment.GetEnvironmentVariable("ROBOTWIN_BLUEPAD32_ROOT") is { Length: > 0 } root ? root : Path.Combine(LocalAppData, "RobotWinStudio", "bp32");
 
+        /// <summary>[bluepad32] The core's OTA data that boots the first app (boot_app0.bin), for the flash image the 2.x core does not write.</summary>
+        private static string Bluepad32BootApp0 =>
+            Path.Combine(Esp32Bluepad32Root, "data", "packages", "esp32-bluepad32", "hardware", "esp32", Esp32Bluepad32Version, "tools", "partitions", "boot_app0.bin");
+
         public static bool Esp32Bluepad32Installed =>
             Directory.Exists(Path.Combine(Esp32Bluepad32Root, "data", "packages", "esp32-bluepad32", "hardware", "esp32", Esp32Bluepad32Version));
 
@@ -430,6 +434,8 @@ namespace RobotWin.Studio.Firmware
                 Directory.CreateDirectory(dir);
                 string merged = Path.Combine(outDir, "sketch.ino.merged.bin");
                 if (File.Exists(merged)) File.Copy(merged, Path.Combine(dir, "firmware.merged.bin"), true);
+                else if (RobotTwin.CoreSim.Firmware.Esp32.Esp32FlashImage.FromBuild(Path.Combine(outDir, "sketch.ino.elf"), Bluepad32BootApp0) is { } image)
+                    File.WriteAllBytes(Path.Combine(dir, "firmware.merged.bin"), image);   // [bluepad32] the 2.x core writes none: its pieces at their offsets
                 File.Copy(Path.Combine(outDir, "sketch.ino.elf"), Path.Combine(dir, "firmware.elf"), true);   // last: its presence marks the build whole
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)

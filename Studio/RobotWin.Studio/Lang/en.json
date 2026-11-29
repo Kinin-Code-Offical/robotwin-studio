@@ -10024,6 +10024,8 @@
   "Parça malzemesinin E'si ve ν'süyle eğilir ve burulur: ince bir şerit (çelik cetvel, karbon çubuk, ince kol) uzun kenarı boyunca kiriş olarak, ince ve geniş bir levha (sac, kart, panel) iki yönde birden plaka olarak, bir silindir (çubuk ya da boru) ekseni boyunca yuvarlak kiriş olarak.": "The part bends and twists with its material's E and ν: a thin strip (a steel ruler, a carbon rod, a thin arm) as a beam along its longest side, a thin and wide sheet (sheet metal, a board, a panel) as a plate in both directions at once, a cylinder (a rod or a tube) as a round beam along its axis."
  },
  "patterns": {
+  "BT: {…} kumandası için boş yuva yok": "BT: no free controller slot for {0}",
+  "BT: {…} kumandasının HID kanalları açıldı": "BT: the HID channels of controller {0} opened",
   "BT: {…} \"{…}\" ile bağlandı (BR/EDR, ana cihaz)": "BT: connected to {0} \"{1}\" (BR/EDR, master)",
   "BT: {…} \"{…}\" bağlandı (BR/EDR, köle)": "BT: {0} \"{1}\" connected (BR/EDR, slave)",
   "BT: {…} bağlantısı kapandı (0x{…})": "BT: the link to {0} closed (0x{1})",

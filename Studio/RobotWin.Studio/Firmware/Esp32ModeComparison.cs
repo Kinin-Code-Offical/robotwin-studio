@@ -74,7 +74,8 @@ namespace RobotWin.Studio.Firmware
 
                 var sources = Esp32Sources(probe);
                 if (sources.Count == 0) continue;
-                string? gap = sources.Select(s => Esp32Parts.EmulatorGap(s)).FirstOrDefault(g => g != null);
+                var pads = RobotTwin.CoreSim.Sandbox.Radio.WorldRadio.GamepadModels(probe, PartLibrary.Default);   // [bp32-hci]
+                string? gap = sources.Select(s => Esp32Parts.EmulatorGap(s, pads)).FirstOrDefault(g => g != null);
                 if (gap != null)
                 {
                     rows.Add($"| {template.Id} | — | — | — | — | atlandı: {gap} emülatörde yok |");
