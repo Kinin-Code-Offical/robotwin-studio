@@ -111,7 +111,7 @@ typedef struct rw_host_api {
 #define RW_RADIO_BLE_INIT        0x30  /* in: device name; out: u8 bt_mac[6] */
 #define RW_RADIO_BLE_ADV         0x31  /* in: i32 on, i32 interval_ms, char name[32], char uuid[40], u8 mfr_len, u8 mfr[31] */
 #define RW_RADIO_BLE_SCAN        0x32  /* in: u64 from_ns, u64 to_ns; out: i32 n, n x rw_ble_adv */
-#define RW_RADIO_BLE_ADD_CHAR    0x33  /* in: char svc[40], char chr[40], u32 props; ret: handle */
+#define RW_RADIO_BLE_ADD_CHAR    0x33  /* in: char svc[40], char chr[40], u32 props (bit 31: live, its server answers reads); ret: handle */
 #define RW_RADIO_BLE_SET_VALUE   0x34  /* in: i32 handle, i32 notify, payload */
 #define RW_RADIO_BLE_CONNECT     0x35  /* in: u8 addr[6]; ret: connection id or -1 */
 #define RW_RADIO_BLE_FIND_CHAR   0x36  /* in: i32 conn, char svc[40], char chr[40]; out: i32 handle, u32 props; ret: handle or -1 */
@@ -121,6 +121,9 @@ typedef struct rw_host_api {
 #define RW_RADIO_BLE_DISCONNECT  0x3A  /* in: i32 conn */
 #define RW_RADIO_BLE_READ_REQUEST 0x3C /* in: i32 conn, i32 handle; ret: version (a live server is asked for its value), -1 not live */
 #define RW_RADIO_BLE_VALUE_VERSION 0x3D /* in: i32 conn, i32 handle; ret: the value's version */
+#define RW_RADIO_BLE_LIST_CHARS  0x3E  /* [pico-w] in: i32 conn; out: n x rw_ble_char; ret: n, -1 no connection, -2 table still being found */
+#define RW_RADIO_BLE_SCAN_AIR    0x3F  /* [pico-w] in: u64 from_ns, u64 to_ns, i32 active; out: i32 n, n x rw_ble_air (what is on the air) */
+#define RW_RADIO_BLE_ADV_RAW     0x48  /* [pico-w] in: i32 on, i32 interval_us, i32 connectable, u8 adv_len, u8 adv[31], u8 sr_len, u8 sr[31] */
 #define RW_RADIO_SPP_BEGIN       0x80  /* [spp] in: i32 master, char name[32]; out: u8 bt_mac[6] */
 #define RW_RADIO_SPP_END         0x81
 #define RW_RADIO_SPP_CONNECT     0x82  /* in: i32 by_name, char name[32], u8 addr[6]; ret: conn, -2 still searching, -1 none */
@@ -128,7 +131,7 @@ typedef struct rw_host_api {
 #define RW_RADIO_SPP_READ        0x84  /* in: i32 conn; out: payload; ret: bytes, -1 closed */
 #define RW_RADIO_SPP_POLL        0x85  /* out: i32 kind (1 opened, 2 closed), i32 conn, u8 peer[6]; ret: 1 / 0 */
 #define RW_RADIO_SPP_DISCONNECT  0x86  /* in: i32 conn */
-#define RW_RADIO_BLE_POLL        0x3B  /* out: i32 kind (1 notify, 2 write, 3 connect, 4 disconnect), i32 conn, i32 handle, u8 addr[6], u16 len, payload */
+#define RW_RADIO_BLE_POLL        0x3B  /* out: i32 kind (1 notify, 2 write, 3 connect, 4 disconnect, 5 subscribe, 6 read request), i32 conn, i32 handle, u8 addr[6], u16 len, payload */
 #define RW_RADIO_PAD_ENABLE      0x40  /* in: i32 allow_new */
 #define RW_RADIO_PAD_POLL        0x41  /* out: 4 x rw_pad_record; ret: slots */
 #define RW_RADIO_PAD_OUTPUT      0x42  /* in: i32 index, i32 what (1 color, 2 player LEDs, 4 rumble), u8 r, g, b, leds, weak, strong, u16 pad, u32 duration_ms */
@@ -162,6 +165,23 @@ typedef struct rw_ble_adv {
     uint8_t mfr_len;
     uint8_t mfr[31];
 } rw_ble_adv;                          /* 112 bytes */
+
+typedef struct rw_ble_char {
+    char svc[40];
+    char chr[40];
+    int32_t handle;                    /* the value's handle */
+    uint32_t props;                    /* Arduino's property bits (BLECharacteristic::PROPERTY_*) */
+} rw_ble_char;                         /* 88 bytes */
+
+typedef struct rw_ble_air {
+    uint8_t addr[6];
+    int8_t rssi;
+    uint8_t connectable;
+    uint8_t adv_len;
+    uint8_t adv[31];
+    uint8_t sr_len;                    /* 0 unless the scan was active and the advertiser answers scan requests */
+    uint8_t sr[31];
+} rw_ble_air;                          /* 72 bytes */
 
 typedef struct rw_pad_record {
     int32_t connected;

@@ -377,7 +377,19 @@ How true it is, `PioTests`:
 
 The Pico W's Bluetooth is there too: Arduino-Pico's `SerialBT` (Bluetooth Classic SPP) runs on the same radio model as an ESP32's `BluetoothSerial`. `setName()` names it. Without a name it is BTstack's "PicoW Serial" with the board's address. `while (SerialBT)` holds while a client is connected. In its test an ESP32 master finds the Pico W by its name and connects, and the text it sends comes back upper-cased (`Rp2040Tests`).
 
-Not yet: the Pico W's BLE and a real-chip emulator.
+The Pico W's BLE is there too: Arduino-Pico's `BTstackLib` (`#include <BTstackLib.h>`; `att_server_notify()` from `ble/att_server.h` for notifications). Its classes, callbacks and their order are the library's own, and what lies under them is BTstack's:
+
+- `setup(name)` advertises the flags and the name every 30 ms, connectable. A connection stops the advertising, and it starts again when the connection ends.
+- `bleStartScanning()` scans actively with BTstack's defaults: a 30 ms window every 300 ms. Every advertisement and scan response heard is reported on its own.
+- The GATT client does one thing at a time: a request while one is running returns GATT_CLIENT_IN_WRONG_STATE (149). The connection's first request is preceded by the MTU exchange, and the MTU stays 23: a read returns at most 22 bytes and a write takes at most 20.
+- Each ATT request and its response take one connection interval (15 ms). In discovery each response carries one 128-bit or three 16-bit entries, and one more request ends it.
+- A value is reported while the client is still busy. So a write from the read callback is refused, and the read's completion reaches the written callback; the library's own example works this way too.
+- A write without response takes one of the controller's 8 ACL buffers, which come back at each connection event. With none free it returns GATT_CLIENT_BUSY.
+- On the server side, a value from `addGATTCharacteristicDynamic()` is asked from the read callback: first with no buffer (for its length), then with a 22-byte one. Writes go to the write callback. So does a client's write to a CCCD: the value's handle + 1, {1, 0} for notifications.
+
+In its test (`Rp2040Tests`) an ESP32 central finds the Pico W by its name, reads its fixed and dynamic values, writes and subscribes to its notifications. A Pico W central also finds an ESP32 server by the service in its advertisement. Its service discovery ends in 48 ms (the MTU exchange, one response and the last request: 3 × 15 ms), its characteristics in 34 ms and its subscription in 34 ms.
+
+Not yet: a real-chip emulator.
 
 ## STM32 Blue Pill (STM32F103C8)
 

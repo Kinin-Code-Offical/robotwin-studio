@@ -310,7 +310,67 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
                 }
 
                 case Esp32RadioOp.BleAddChar:
-                    return m.BleAddCharacteristic(e, P.Str(i, 0, 40), P.Str(i, 40, 40), P.U32(i, 80));
+                {
+                    // [ble] bit 31: a live characteristic, its server's app answers reads (onRead, BTstack's read callback)
+                    uint props = P.U32(i, 80);
+                    return m.BleAddCharacteristic(e, P.Str(i, 0, 40), P.Str(i, 40, 40), props & 0x7FFFFFFFu, (props & 0x80000000u) != 0);
+                }
+
+                case Esp32RadioOp.BleListChars:
+                {
+                    // [pico-w] a connection's server table, for BTstack's discovery
+                    int conn = P.I32(i, 0);
+                    if (!m.BleConnected(conn)) return -1;
+                    if (m.BleServerDiscovering(conn)) return -2;
+                    var table = m.BleServerTable(conn);
+                    int count = Math.Min(table.Count, cap / Esp32RadioOp.BleCharRecordSize);
+                    for (int k = 0; k < count; k++)
+                    {
+                        int at = k * Esp32RadioOp.BleCharRecordSize;
+                        P.PutStr(o, at, 40, table[k].Service);
+                        P.PutStr(o, at + 40, 40, table[k].Uuid);
+                        P.Put(o, at + 80, table[k].Handle);
+                        P.Put(o, at + 84, table[k].Properties);
+                    }
+
+                    return count;
+                }
+
+                case Esp32RadioOp.BleScanAir:
+                {
+                    // [pico-w] what a scanner hears on the air: the advertising data and, scanning actively, the scan response
+                    double from = P.U64(i, 0) * 1e-9, to = P.U64(i, 8) * 1e-9;
+                    bool active = P.I32(i, 16) != 0;
+                    var results = m.BleScan(e, from, to);
+                    int max = Math.Max(0, (cap - 4) / Esp32RadioOp.BleAirRecordSize);
+                    int count = Math.Min(max, results.Count);
+                    P.Put(o, 0, count);
+                    for (int k = 0; k < count; k++)
+                    {
+                        var r = results[k];
+                        int at = 4 + k * Esp32RadioOp.BleAirRecordSize;
+                        Array.Copy(r.Address, 0, o, at, 6);
+                        o[at + 6] = (byte)(sbyte)Math.Max(-127, Math.Min(0, (int)Math.Round(r.RssiDbm)));
+                        o[at + 7] = r.Connectable ? (byte)1 : (byte)0;
+                        int al = Math.Min(31, r.Adv.Length);
+                        o[at + 8] = (byte)al;
+                        Array.Copy(r.Adv, 0, o, at + 9, al);
+                        int sl = active ? Math.Min(31, r.ScanResponse.Length) : 0;
+                        o[at + 40] = (byte)sl;
+                        Array.Copy(r.ScanResponse, 0, o, at + 41, sl);
+                    }
+
+                    return count;
+                }
+
+                case Esp32RadioOp.BleAdvertiseRaw:
+                {
+                    // [pico-w] a host stack's own advertising data (BTstack's), as an emulated board's controller sends it
+                    int al = Math.Min(31, (int)i[12]), sl = Math.Min(31, (int)i[44]);
+                    m.BleAdvertiseRaw(e, P.I32(i, 0) != 0, P.I32(i, 4) * 1e-6, Slice(i, 13, al), Slice(i, 45, sl), P.I32(i, 8) != 0, t);
+                    return 0;
+                }
+
                 case Esp32RadioOp.BleSetValue:
                     m.BleSetValue(e, P.I32(i, 0), Slice(i, 8, n - 8), P.I32(i, 4) != 0, t);
                     return 0;

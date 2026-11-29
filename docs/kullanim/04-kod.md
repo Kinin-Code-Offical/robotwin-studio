@@ -372,7 +372,19 @@ Doğruluğu `PioTests`: pico-examples'ın ws2812 programı GP2'de 800 kHz'de, be
 
 Pico W'nin Bluetooth'u da vardır: Arduino-Pico'nun `SerialBT`'si (Bluetooth Classic SPP), ESP32'nin `BluetoothSerial`'ıyla aynı radyo modelinde çalışır. `setName()` adı verir, adı verilmezse BTstack'teki gibi "PicoW Serial" ve kartın adresidir. `while (SerialBT)` bir istemci bağlıyken sürer. Testte bir ESP32 ana birim Pico W'yi adından bulur, bağlanır ve yolladığı metin büyük harfle geri döner (`Rp2040Tests`).
 
-Henüz yok: Pico W'nin BLE'si ve gerçek yonga emülatörü.
+Pico W'nin BLE'si de vardır: Arduino-Pico'nun `BTstackLib`'i (`#include <BTstackLib.h>`; bildirim için `ble/att_server.h`'deki `att_server_notify()`). Sınıflar, geri çağrılar ve sıraları kütüphanenin kendisindeki gibidir, altlarındaki davranış BTstack'inkidir:
+
+- `setup(name)` bayrakları ve adı 30 ms'de bir, bağlanılabilir olarak yayınlar. Bir bağlantı yayını durdurur, bağlantı kopunca yayın yeniden başlar.
+- `bleStartScanning()` BTstack'in varsayılanıyla etkin tarar: 300 ms'de bir 30 ms'lik pencere. Duyulan her yayın ve tarama yanıtı ayrı ayrı bildirilir.
+- GATT istemcisi aynı anda tek iş yapar: biri sürerken gelen istek GATT_CLIENT_IN_WRONG_STATE (149) döner. Bağlantının ilk isteğinden önce MTU değişimi yapılır ve MTU 23 kalır: okuma en çok 22, yazma en çok 20 bayt.
+- Her ATT isteği ve yanıtı bir bağlantı aralığı (15 ms) sürer. Keşifte her yanıt bir 128 bitlik ya da üç 16 bitlik girdi taşır, sonda bir istek daha yapılır.
+- Bir değer, istemci hâlâ meşgulken bildirilir. Bu yüzden okuma geri çağrısından yapılan yazma reddedilir ve okumanın bitişi yazıldı geri çağrısına düşer; kütüphanenin kendi örneği de böyle çalışır.
+- Yanıtsız yazma, denetleyicinin 8 ACL tamponundan birini alır; tamponlar her bağlantı olayında boşalır. Boş tampon yoksa GATT_CLIENT_BUSY döner.
+- Sunucu tarafında `addGATTCharacteristicDynamic()`'in değeri okuma geri çağrısına sorulur: önce tamponsuz (uzunluk için), sonra 22 baytlık tamponla. Yazmalar yazma geri çağrısına gider. Bir istemcinin CCCD'ye yazması da oraya gider: değer tutamacı + 1, bildirim için {1, 0}.
+
+Testte (`Rp2040Tests`) bir ESP32 merkez Pico W'yi adından bulur, sabit ve dinamik değerini okur, yazar ve bildirimlerine abone olur. Bir Pico W merkez de ESP32 sunucuyu yayındaki servisinden bulur. Servis keşfi 48 ms'de biter (MTU değişimi, bir yanıt ve son istek: 3 × 15 ms), özellikler 34 ms'de, abonelik 34 ms'de.
+
+Henüz yok: gerçek yonga emülatörü.
 
 ## STM32 Blue Pill (STM32F103C8)
 

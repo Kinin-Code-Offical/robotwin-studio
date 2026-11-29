@@ -53,6 +53,10 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
         public const int BlePoll = 0x3B;          // out: i32 kind, i32 conn, i32 handle, u8 addr[6], u16 len, payload   ret: 1 event / 0 none
         public const int BleReadRequest = 0x3C;   // [ble] in: i32 conn, i32 handle   ret: the value's version (a live server is asked), or -1 when not live
         public const int BleValueVersion = 0x3D;  // [ble] in: i32 conn, i32 handle   ret: the value's version
+        // [pico-w] BTstack's GATT client and controller (rw_btstack.cpp)
+        public const int BleListChars = 0x3E;     // in: i32 conn   out: n × { char svc[40], char chr[40], i32 handle, u32 props }   ret: n, -1 none, -2 still being found
+        public const int BleScanAir = 0x3F;       // in: u64 from_ns, u64 to_ns, i32 active   out: i32 n, n × { u8 addr[6], i8 rssi, u8 connectable, u8 adv_len, u8 adv[31], u8 sr_len, u8 sr[31] }
+        public const int BleAdvertiseRaw = 0x48;  // in: i32 on, i32 interval_us, i32 connectable, u8 adv_len, u8 adv[31], u8 sr_len, u8 sr[31]
 
         // [spp] Bluetooth Classic serial (Sandbox/Radio/RadioMedium.Spp.cs)
         public const int SppBegin = 0x80;         // in: i32 master, char name[32]   out: u8 mac[6]
@@ -105,6 +109,8 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
 
         public const int PadRecordSize = 96;
         public const int BleScanRecordSize = 112;
+        public const int BleCharRecordSize = 88;
+        public const int BleAirRecordSize = 72;
         public const int WifiScanRecordSize = 42;
     }
 

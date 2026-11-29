@@ -256,6 +256,9 @@ Baraj yıkılması deneyinde kapak bir anda kalkmadığı için sayısal yöntem
 | Blue Pill TIM2, 100 Hz (STM32duino'nun bölücü seçimi: 720 000 çevrim / 65 536 + 1) | PSC 11 | 11 | 0 | — | birebir |
 | Blue Pill servo darbesi: map(767, 0, 1023, 1000, 2000), TIM1 50 Hz (72 MHz / 22 / 65 454) | 1749 µs, 50,0003 Hz | 1749 µs, 50,000 Hz | 0 µs | ≈0 % | ±3 µs |
 | Blue Pill ADC, PA0'da 0,825 V (12 bit, 10 bit okunur) | 256 | 256 | 0 | 0 % | ±2 |
+| Pico W BTstack servis keşfi, tek 128 bitlik servis: MTU değişimi + bir yanıt + son istek, 15 ms aralık | 45 ms | 48 ms | +3 ms (2 ms'lik bağlam adımı) | +6,7 % | 44–54 ms |
+| Aynı bağlantıda tek özelliğin keşfi (bir yanıt + son istek) ve CCCD aboneliği (tutamaç bulunur, sonra yazılır) | 30 ms, 30 ms | 34 ms, 34 ms | +4 ms | +13 % | 29–36 ms |
+| Pico W okuma yanıtı, MTU 23 (dinamik değer: önce uzunluk sorusu, sonra MTU − 1 baytlık tampon) | 22 bayt | 22 bayt | 0 | — | birebir |
 
 **Test, kaynak, koşullar ve geçerlilik:** `CircuitAccuracyTests`, `MotorStartValidationTests`, `MosfetSwitchingValidationTests`, `StepperTests`, `RegulatorLoadValidationTests`, `EnergyBalanceTests`, `EncoderMotorWorldTests` ve sensör testleri. Referanslar: RC, RL ve LC devrelerinin analitik çözümleri, modelin kendi denklemlerinin ince adımlı çözümü, veri sayfaları (TI LM7805, SNOSBT0L), step motor için enerji yöntemi. Koşullar: devre değerleri satırlarda. Geçerlilik: [Devre](../fizik/01-devre.md) bölümünün geçerlilik aralığı.
 

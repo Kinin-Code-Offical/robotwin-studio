@@ -302,6 +302,243 @@ void loop() { delay(10); }
             Assert.Contains("BAGLANDI 1 ESP aldi 'MERHABA'", text);
         }
 
+        private const string PicoWPeripheral = @"#include <BTstackLib.h>
+#include <ble/att_server.h>
+uint8_t level = 42;
+uint16_t hLevel, hName;
+hci_con_handle_t con = 0;
+bool notifyOn = false;
+int lengthAsks = 0;
+void connected(BLEStatus s, BLEDevice* d) {
+  if (s == BLE_STATUS_OK) { con = d->getHandle(); Serial.println(""PICO baglandi""); }
+}
+void disconnected(BLEDevice* d) { con = 0; notifyOn = false; }
+uint16_t onRead(uint16_t h, uint8_t* buf, uint16_t size) {
+  if (h != hLevel) return 0;
+  if (!buf) { lengthAsks++; return 1; }
+  buf[0] = level;
+  Serial.printf(""PICO okundu %u boyut=%u uzunluk-sorusu=%d\n"", level, size, lengthAsks);
+  return 1;
+}
+int onWrite(uint16_t h, uint8_t* buf, uint16_t size) {
+  if (h == hLevel) { level = buf[0]; Serial.printf(""PICO yazildi %u\n"", level); }
+  if (h == hLevel + 1) { notifyOn = buf[0] & 1; Serial.printf(""PICO cccd %u %u\n"", buf[0], buf[1]); }
+  return 0;
+}
+void setup() {
+  Serial.begin(115200);
+  BTstack.setBLEDeviceConnectedCallback(connected);
+  BTstack.setBLEDeviceDisconnectedCallback(disconnected);
+  BTstack.setGATTCharacteristicRead(onRead);
+  BTstack.setGATTCharacteristicWrite(onWrite);
+  BTstack.addGATTService(new UUID(""B8E06067-62AD-41BA-9231-206AE80AB551""));
+  hName = BTstack.addGATTCharacteristic(new UUID(""f897177b-aee8-4767-8ecc-cc694fd5fcef""), ATT_PROPERTY_READ, ""Pico W"");
+  hLevel = BTstack.addGATTCharacteristicDynamic(new UUID(""f897177b-aee8-4767-8ecc-cc694fd5fce0""), ATT_PROPERTY_READ | ATT_PROPERTY_WRITE | ATT_PROPERTY_NOTIFY, 0);
+  BTstack.setup(""PicoW BLE"");
+  BTstack.startAdvertising();
+}
+unsigned long last = 0;
+void loop() {
+  BTstack.loop();
+  if (notifyOn && con && millis() - last >= 100) {
+    last = millis();
+    level++;
+    att_server_notify(con, hLevel, &level, 1);
+  }
+}
+";
+
+        private const string EspCentral = @"#include <BLEDevice.h>
+#define SVC ""b8e06067-62ad-41ba-9231-206ae80ab551""
+#define NAME ""f897177b-aee8-4767-8ecc-cc694fd5fcef""
+#define LEVEL ""f897177b-aee8-4767-8ecc-cc694fd5fce0""
+volatile int notes = 0, lastv = -1;
+void onNotify(BLERemoteCharacteristic* c, uint8_t* d, size_t n, bool) { notes++; lastv = d[0]; }
+void setup() {
+  Serial.begin(115200);
+  BLEDevice::init(""esp-central"");
+  BLEScan* scan = BLEDevice::getScan();
+  scan->setActiveScan(true);
+  BLEScanResults found = scan->start(1, false);
+  for (int i = 0; i < found.getCount(); i++) {
+    BLEAdvertisedDevice d = found.getDevice(i);
+    if (d.getName() != ""PicoW BLE"") continue;
+    BLEClient* c = BLEDevice::createClient();
+    bool ok = c->connect(&d);
+    BLERemoteService* s = ok ? c->getService(SVC) : nullptr;
+    BLERemoteCharacteristic* nm = s ? s->getCharacteristic(NAME) : nullptr;
+    BLERemoteCharacteristic* lv = s ? s->getCharacteristic(LEVEL) : nullptr;
+    String name = nm ? nm->readValue() : String(""-"");
+    int v1 = lv ? lv->readUInt8() : -1;
+    if (lv) lv->writeValue((uint8_t)7);
+    delay(100);
+    int v2 = lv ? lv->readUInt8() : -1;
+    if (lv) lv->registerForNotify(onNotify);
+    Serial.printf(""ESP ok=%d ad=%s v1=%d v2=%d\n"", ok, name.c_str(), v1, v2);
+  }
+}
+void loop() { delay(250); Serial.printf(""notes=%d last=%d\n"", notes, lastv); }
+";
+
+        /// <summary>
+        /// [pico-w] A Pico W as a BLE peripheral with Arduino-Pico's BTstackLib: an ESP32 central finds it by the name setup()
+        /// advertises, reads its fixed characteristic as it is and its dynamic one through the read callback (asked first for
+        /// the length, then with MTU − 1 = 22 bytes), writes it through the write callback, and its subscription arrives as a
+        /// write of {1, 0} to the CCCD (the value's handle + 1); att_server_notify() then reaches the ESP32.
+        /// </summary>
+        [Esp32Fact]
+        public void APicoWsBtstackPeripheralServesAnEsp32Central()
+        {
+            string text = RunPicoAndEsp(PicoWPeripheral, EspCentral, 300);
+            Assert.Contains("PICO baglandi", text);
+            Assert.Contains("ESP ok=1 ad=Pico W v1=42 v2=7", text);
+            Assert.Contains("PICO okundu 42 boyut=22 uzunluk-sorusu=1", text);
+            Assert.Contains("PICO yazildi 7", text);
+            Assert.Contains("PICO cccd 1 0", text);
+            var last = text.Split('\n').Last(l => l.StartsWith("notes=", StringComparison.Ordinal));
+            int notes = int.Parse(last.Split(' ')[0].Substring(6));
+            int value = int.Parse(last.Split(' ')[1].Substring(5).Trim());
+            Assert.True(notes >= 5, last);
+            Assert.True(value > 7, last);
+        }
+
+        private const string PicoWCentral = @"#include <BTstackLib.h>
+UUID svcUuid(""4fafc201-1fb5-459e-8fcc-c5c9c331914b"");
+UUID chrUuid(""beb5483e-36e1-4688-b7f5-ea07361b26a8"");
+BLEDevice dev;
+BLEService svc;
+BLECharacteristic chr;
+bool haveSvc = false, haveChr = false, found = false;
+volatile int notes = 0;
+int lastv = -1;
+unsigned long tConn = 0, tStep = 0;
+void onAdv(BLEAdvertisement* a) {
+  if (found || !a->containsService(&svcUuid)) return;
+  found = true;
+  Serial.printf(""PICO buldu %s\n"", a->getBdAddr()->getAddressString());
+  BTstack.bleStopScanning();
+  BTstack.bleConnect(a, 10000);
+}
+void onConn(BLEStatus s, BLEDevice* d) {
+  if (s != BLE_STATUS_OK) { Serial.printf(""PICO baglanamadi %d\n"", s); return; }
+  dev = *d;
+  tConn = millis();
+  int r = dev.discoverGATTServices();
+  int r2 = dev.discoverGATTServices();
+  Serial.printf(""PICO baglandi kesif=%d ikinci=%d\n"", r, r2);
+}
+void onSvc(BLEStatus s, BLEDevice* d, BLEService* sv) {
+  if (s == BLE_STATUS_OK) {
+    Serial.printf(""PICO servis %s\n"", sv->getUUID()->getUuidString());
+    if (sv->matches(&svcUuid)) { svc = *sv; haveSvc = true; }
+  } else if (s == BLE_STATUS_DONE) {
+    Serial.printf(""PICO servisler bitti %lu ms\n"", millis() - tConn);
+    tStep = millis();
+    if (haveSvc) d->discoverCharacteristicsForService(&svc);
+  }
+}
+void onChr(BLEStatus s, BLEDevice* d, BLECharacteristic* c) {
+  if (s == BLE_STATUS_OK) {
+    if (c->matches(&chrUuid)) { chr = *c; haveChr = true; Serial.printf(""PICO ozellik props=%02x\n"", c->getCharacteristic()->properties); }
+  } else if (s == BLE_STATUS_DONE) {
+    Serial.printf(""PICO ozellikler bitti %lu ms\n"", millis() - tStep);
+    tStep = millis();
+    if (haveChr) d->subscribeForNotifications(&chr);
+  }
+}
+void onSub(BLEStatus s, BLEDevice* d) {
+  Serial.printf(""PICO abone %d %lu ms\n"", s, millis() - tStep);
+  d->readCharacteristic(&chr);
+}
+void onRead(BLEStatus s, BLEDevice* d, uint8_t* v, uint16_t n) {
+  int x = 0;
+  memcpy(&x, v, n < 4 ? n : 4);
+  int w = d->writeCharacteristic(&chr, (uint8_t*)""x"", 1);
+  Serial.printf(""PICO okudu %d (%u bayt) yazma=%d\n"", x, n, w);
+}
+void onWritten(BLEStatus s, BLEDevice* d) { Serial.printf(""PICO yazildi-cb %d\n"", s); }
+void onNote(BLEDevice* d, uint16_t h, uint8_t* v, uint16_t n) { notes++; memcpy(&lastv, v, 4); }
+void setup() {
+  Serial.begin(115200);
+  BTstack.setBLEAdvertisementCallback(onAdv);
+  BTstack.setBLEDeviceConnectedCallback(onConn);
+  BTstack.setGATTServiceDiscoveredCallback(onSvc);
+  BTstack.setGATTCharacteristicDiscoveredCallback(onChr);
+  BTstack.setGATTCharacteristicSubscribedCallback(onSub);
+  BTstack.setGATTCharacteristicReadCallback(onRead);
+  BTstack.setGATTCharacteristicWrittenCallback(onWritten);
+  BTstack.setGATTCharacteristicNotificationCallback(onNote);
+  BTstack.setup();
+  BTstack.bleStartScanning();
+}
+unsigned long lastPrint = 0;
+void loop() {
+  BTstack.loop();
+  if (millis() - lastPrint >= 250) { lastPrint = millis(); Serial.printf(""notes=%d last=%d\n"", notes, lastv); }
+}
+";
+
+        /// <summary>
+        /// [pico-w] A Pico W as a BLE central with BTstackLib: scanning actively (a 30 ms window every 300 ms) it finds an
+        /// ESP32 server by the service its advertisement carries, connects, and BTstack's GATT client does one thing at a time
+        /// (a second request returns GATT_CLIENT_IN_WRONG_STATE, 149). The services take the MTU exchange, one response for
+        /// the 128-bit service and a last request (3 × 15 ms); the characteristics two (2 × 15 ms), the subscription two (the
+        /// CCCD found, then written). A value is reported while the client is still busy, so a write from the read callback
+        /// is refused (149) and the read's completion then reaches the written callback, as the library's own example sees it.
+        /// The ESP32's notifications arrive.
+        /// </summary>
+        [Esp32Fact]
+        public void APicoWsBtstackCentralFindsAnEsp32ServerAndSubscribes()
+        {
+            string text = RunPicoAndEsp(PicoWCentral, Esp32RadioFixture.BleServer, 400);
+            Assert.Contains("PICO buldu", text);
+            Assert.Contains("PICO baglandi kesif=0 ikinci=149", text);
+            Assert.Contains("PICO servis 4FAFC201-1FB5-459E-8FCC-C5C9C331914B", text);
+            Assert.Contains("PICO ozellik props=12", text);   // READ | NOTIFY
+            Assert.InRange(Ms(text, "PICO servisler bitti "), 44, 54);
+            Assert.InRange(Ms(text, "PICO ozellikler bitti "), 29, 36);
+            Assert.Contains("PICO abone 0", text);
+            Assert.InRange(Ms(text, "PICO abone 0 "), 29, 36);
+            var read = text.Split('\n').First(l => l.StartsWith("PICO okudu ", StringComparison.Ordinal));
+            Assert.Contains("(4 bayt) yazma=149", read);
+            Assert.True(int.Parse(read.Split(' ')[2]) >= 100, read);
+            Assert.Contains("PICO yazildi-cb 0", text);
+            var last = text.Split('\n').Last(l => l.StartsWith("notes=", StringComparison.Ordinal));
+            Assert.True(int.Parse(last.Split(' ')[0].Substring(6)) >= 5, last);
+        }
+
+        private static int Ms(string text, string prefix)
+        {
+            var line = text.Split('\n').First(l => l.StartsWith(prefix, StringComparison.Ordinal));
+            return int.Parse(line.Substring(prefix.Length).Split(' ')[0]);
+        }
+
+        private string RunPicoAndEsp(string picoSketch, string espSketch, int steps)
+        {
+            var lib = PartLibrary.Default;
+            var w = new WorldDocument();
+            var pico = w.AddComponent(lib, Rp2040Parts.PicoWId, new WorldPose());
+            pico.Firmware = new FirmwareSource { FileName = "pico.ino", Source = picoSketch };
+            var esp = w.AddComponent(lib, Esp32Parts.DevKitCId, new WorldPose { X = 1.0 });
+            esp.Firmware = new FirmwareSource { FileName = "esp.ino", Source = espSketch };
+            var options = new RunnerOptions
+            {
+                Rp2040Builder = PicoBuilder(_dir),
+                Esp32Builder = src =>
+                {
+                    var build = new Esp32SketchCompiler().Compile(src, Path.Combine(_dir, "esp32"));
+                    Assert.True(build.Success, string.Join("\n", build.Diagnostics) + "\n" + build.Log);
+                    return build.DllPath;
+                }
+            };
+            using var runner = new WorldRunner(w, options);
+            for (int i = 0; i < steps; i++) runner.Step(0.01);
+            foreach (var e in runner.DrainEvents()) _out.WriteLine($"[{e.Time:0.000}] {e.Source}: {e.Message}");
+            var serial = runner.ReadSerial(null, false);
+            foreach (var kv in serial) _out.WriteLine($"--- {kv.Key}{Environment.NewLine}{kv.Value}");
+            return string.Concat(serial.Values).Replace("\r", "");
+        }
+
         private const string WifiSketch = @"
 #include <WiFi.h>
 void setup() {

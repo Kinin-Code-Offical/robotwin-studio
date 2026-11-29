@@ -937,6 +937,12 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
                 if (_ble.TryGetValue(connection, out var c)) c.Discovering = false;
         }
 
+        /// <summary>[ble] Whether a connection is open.</summary>
+        public bool BleConnected(int connection)
+        {
+            lock (_gate) return _ble.TryGetValue(connection, out var c) && c.Open;
+        }
+
         /// <summary>[ble] Whether the connection's server table is still being found.</summary>
         public bool BleServerDiscovering(int connection)
         {

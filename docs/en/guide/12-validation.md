@@ -256,6 +256,9 @@ Numerical methods usually run 5–10 % ahead of the dam-break experiment, whose 
 | Blue Pill TIM2 at 100 Hz (STM32duino's prescaler choice: 720 000 cycles / 65 536 + 1) | PSC 11 | 11 | 0 | — | exact |
 | Blue Pill servo pulse: map(767, 0, 1023, 1000, 2000), TIM1 at 50 Hz (72 MHz / 22 / 65 454) | 1749 µs, 50.0003 Hz | 1749 µs, 50.000 Hz | 0 µs | ≈0 % | ±3 µs |
 | Blue Pill ADC, 0.825 V on PA0 (12 bits, read as 10) | 256 | 256 | 0 | 0 % | ±2 |
+| Pico W BTstack service discovery, one 128-bit service: the MTU exchange + one response + the last request, 15 ms interval | 45 ms | 48 ms | +3 ms (the 2 ms context step) | +6.7 % | 44–54 ms |
+| The same connection's discovery of one characteristic (one response + the last request) and its CCCD subscription (the handle found, then written) | 30 ms, 30 ms | 34 ms, 34 ms | +4 ms | +13 % | 29–36 ms |
+| A Pico W's read response at MTU 23 (a dynamic value: asked its length first, then a buffer of MTU − 1 bytes) | 22 bytes | 22 bytes | 0 | — | exact |
 
 **Test, source, conditions and validity:** `CircuitAccuracyTests`, `MotorStartValidationTests`, `MosfetSwitchingValidationTests`, `StepperTests`, `RegulatorLoadValidationTests`, `EnergyBalanceTests`, `EncoderMotorWorldTests` and the sensor tests. References: the analytic solutions of RC, RL and LC circuits, a fine-stepped solution of the model's own equations, datasheets (TI LM7805, SNOSBT0L), the energy method for the stepper. Conditions: circuit values in the rows. Validity: the range of validity in [Circuit](../physics/01-circuit.md).
 

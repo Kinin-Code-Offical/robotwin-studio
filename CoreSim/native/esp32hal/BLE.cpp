@@ -1,4 +1,6 @@
 /* BLE subset over the radio medium (see rw_ble.h). */
+/* [pico-w] An ESP32's: a Pico W's BLE is BTstack's (rw_btstack.cpp, BTstackLib.h), an STM32 has none. */
+#if !defined(ROBOTWIN_RP2040) && !defined(ROBOTWIN_STM32)
 #include "rw_ble.h"
 #include "rw_internal.h"
 
@@ -90,6 +92,18 @@ void dispatch(const PollOut& ev) {
             if (g_server) {
                 g_server->_connected++;
                 if (g_server->_cb) g_server->_cb->onConnect(g_server);
+            }
+            break;
+        case 6: /* [ble] a client reads: onRead() may set the value, which is the answer */
+            for (int i = 0; i < g_char_count; i++) {
+                BLECharacteristic* c = g_chars[i];
+                if (c && c->_handle == ev.handle) {
+                    if (c->_cb) c->_cb->onRead(c);
+                    static uint8_t v[sizeof c->_value];
+                    size_t n = c->_len;
+                    memcpy(v, c->_value, n);
+                    c->setValue(v, n);
+                }
             }
             break;
         case 4: { /* disconnect: server side or client side */
@@ -317,7 +331,7 @@ void BLECharacteristic::registerWithMedium() {
     memset(&in, 0, sizeof in);
     copy_str(in.svc, sizeof in.svc, _service ? _service->getUUID().toString() : String());
     copy_str(in.chr, sizeof in.chr, _uuid.toString());
-    in.props = _props;
+    in.props = _props | 0x80000000u;   // [ble] live: a client's read asks this server, whose onRead() answers it
     _handle = rw::radio(RW_RADIO_BLE_ADD_CHAR, &in, sizeof in, nullptr, 0);
 }
 
@@ -511,3 +525,4 @@ void BLERemoteCharacteristic::registerForNotify(notify_callback cb, bool notific
     int32_t in[3] = {_client->_conn, _handle, (cb && notifications) ? 1 : 0};
     rw::radio(RW_RADIO_BLE_SUBSCRIBE, in, sizeof in, nullptr, 0);
 }
+#endif
