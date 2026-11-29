@@ -10,8 +10,6 @@
 
 > ### Documentation: [kinin-code-offical.github.io/robotwin-studio](https://kinin-code-offical.github.io/robotwin-studio/en/)
 > [User guide](https://kinin-code-offical.github.io/robotwin-studio/en/guide/) · [Your first robot in 5–10 minutes](https://kinin-code-offical.github.io/robotwin-studio/en/guide/01-getting-started.html) · [Physics and maths](https://kinin-code-offical.github.io/robotwin-studio/en/physics/) · [Validation against theory and other tools](https://kinin-code-offical.github.io/robotwin-studio/en/guide/12-validation.html) · [Developer docs: API, SDK, build](https://kinin-code-offical.github.io/robotwin-studio/docs/) · [Türkçe kılavuz](https://kinin-code-offical.github.io/robotwin-studio/kullanim/)
->
-> **[Demo video (37 s)](https://kinin-code-offical.github.io/robotwin-studio/assets/demo/robotwin-demo-en.mp4)**: the servo arm, the circuit and its PCB, pouring water, a plane taking off and a rocket, captured from the app itself.
 
 | ![An Arduino turns a two-servo arm](docs/images/world-servo-arm-run.gif) | ![A servo tips a glass; the water pours into a bowl](docs/images/world-glass-pour-run.gif) | ![An ESP32 flight board takes a plane off the runway](docs/images/world-ps5-plane-flight-run.gif) |
 | --- | --- | --- |
@@ -180,8 +178,6 @@ MIT. See [LICENSE](LICENSE). Documentation: [kinin-code-offical.github.io/robotw
 
 > ### Belgeler: [kinin-code-offical.github.io/robotwin-studio](https://kinin-code-offical.github.io/robotwin-studio/)
 > [Kullanım kılavuzu](https://kinin-code-offical.github.io/robotwin-studio/kullanim/) · [İlk robotunuz 5–10 dakikada](https://kinin-code-offical.github.io/robotwin-studio/kullanim/01-baslarken.html) · [Fizik ve matematik](https://kinin-code-offical.github.io/robotwin-studio/fizik/) · [Teoriyle ve başka araçlarla doğrulama](https://kinin-code-offical.github.io/robotwin-studio/kullanim/12-dogrulama.html) · [Geliştirici belgeleri: API, SDK, derleme](https://kinin-code-offical.github.io/robotwin-studio/gelistirici/) · [English guide](https://kinin-code-offical.github.io/robotwin-studio/en/guide/)
->
-> **[Tanıtım videosu (37 s)](https://kinin-code-offical.github.io/robotwin-studio/assets/demo/robotwin-demo-tr.mp4)**: servo kol, devre ve PCB'si, dökülen su, kalkan uçak ve roket, doğrudan uygulamadan.
 >
 > Kılavuzun kaynakları: [docs/kullanim](docs/kullanim/README.md). Uygulama içinde: *Yardım → Çevrimiçi belgeler*.
 

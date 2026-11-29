@@ -408,7 +408,7 @@ namespace RobotWin.Studio
             // running page a fixed time apart, written as one looping GIF (the guide's moving pictures)
             string? Opt(string name) => Environment.GetCommandLineArgs().SkipWhile(a => a != name).Skip(1).FirstOrDefault();
             // [video] --snapshot out.frames: the same frames as a GIF's, each a PNG in that folder (frame0000.png …), for
-            // tools/scripts/demo_video.py to put into a video at full colour
+            // put into a video at full colour
             bool frameSet = path.EndsWith(".frames", StringComparison.OrdinalIgnoreCase);
             bool gif = frameSet || path.EndsWith(".gif", StringComparison.OrdinalIgnoreCase);
             int gifCount = int.TryParse(Opt("--frames"), out int fc) && fc > 0 ? fc : 40;
