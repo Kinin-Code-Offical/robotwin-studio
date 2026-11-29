@@ -443,11 +443,12 @@ namespace RobotWin.Studio
                     return;
                 }
 
+                if (gif && phase == 2 && page == "world") window.SnapshotAdvance(0);   // [gif] a frame's settings (…:clean) drawn before the first frame
                 int extra = wait != null ? (int)(double.Parse(wait, CultureInfo.InvariantCulture) / 0.4) : 0;
                 if (phase < 4 + extra) return;
                 if (gif && gifFrames.Count < gifCount)
                 {
-                    if (gifFrames.Count > 0 && page == "world") window.SnapshotAdvance(gifStep);   // the world goes on between frames
+                    if (page == "world") window.SnapshotAdvance(gifFrames.Count > 0 ? gifStep : 0);   // the world goes on between frames (the first: as it stands)
                     window.UpdateLayout();
                     var froot = SnapshotTarget ?? (FrameworkElement)window.Content;
                     froot.UpdateLayout();

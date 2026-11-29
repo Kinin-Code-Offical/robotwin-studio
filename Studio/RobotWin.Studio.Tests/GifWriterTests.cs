@@ -27,12 +27,14 @@ namespace RobotWin.Studio.Tests
         }
 
         [Fact]
-        public void FramesOfUpTo256ColoursComeBackPixelForPixelWithTheirDelayAndLoop()
+        public void FramesOfUpTo256ColoursEachComeBackPixelForPixelWithTheirDelayAndLoop()
         {
             const int w = 37, h = 23;   // odd sizes: rows do not line up with the code stream
             var frames = new List<byte[]>
             {
-                Frame(w, h, (x, y) => ((byte)(x % 16 * 16), (byte)(y % 8 * 32), 40)),   // 128 colours: with the others under 256, all exact
+                Frame(w, h, (x, y) => ((byte)(x % 16 * 16), (byte)(y % 8 * 32), 40)),   // 128 colours
+                Frame(w, h, (x, y) => ((byte)(x % 16 * 16 + 3), 200, (byte)(y % 8 * 32 + 5))),   // 128 others
+                Frame(w, h, (x, y) => ((byte)(250 - x % 16 * 9), (byte)(y % 8 * 30 + 1), 90)),   // 128 more: 384 in all, each frame its own palette
                 Frame(w, h, (x, y) => x < 18 ? ((byte)255, (byte)0, (byte)0) : ((byte)0, (byte)0, (byte)255)),
                 Frame(w, h, (x, y) => ((byte)((x + y) % 2 * 255), 128, 0))
             };
@@ -43,8 +45,8 @@ namespace RobotWin.Studio.Tests
             var (gw, gh, loops, decoded) = Decode(gif);
             Assert.Equal((w, h), (gw, gh));
             Assert.True(loops, "a NETSCAPE2.0 loop block");
-            Assert.Equal(3, decoded.Count);
-            for (int f = 0; f < 3; f++)
+            Assert.Equal(frames.Count, decoded.Count);
+            for (int f = 0; f < frames.Count; f++)
             {
                 Assert.Equal(8, decoded[f].Delay);   // 80 ms in hundredths
                 for (int i = 0; i < w * h; i++)
@@ -55,7 +57,7 @@ namespace RobotWin.Studio.Tests
             }
         }
 
-        /// <summary>A plain GIF89a reader: header, global table, extensions, image descriptors, variable-width LZW.</summary>
+        /// <summary>A plain GIF89a reader: header, global table, extensions, image descriptors with their local tables, variable-width LZW.</summary>
         private static (int W, int H, bool Loops, List<(int Delay, int[] Rgb)> Frames) Decode(byte[] d)
         {
             Assert.Equal("GIF89a", System.Text.Encoding.ASCII.GetString(d, 0, 6));
@@ -81,7 +83,16 @@ namespace RobotWin.Studio.Tests
                 }
 
                 Assert.Equal(0x2C, d[p]);
+                int packed = d[p + 9];
                 p += 10;
+                var frameTable = table;
+                if ((packed & 0x80) != 0)
+                {
+                    frameTable = new int[2 << (packed & 7)];
+                    for (int i = 0; i < frameTable.Length; i++) frameTable[i] = d[p + 3 * i] << 16 | d[p + 3 * i + 1] << 8 | d[p + 3 * i + 2];
+                    p += 3 * frameTable.Length;
+                }
+
                 int min = d[p++];
                 var data = new List<byte>();
                 while (d[p] != 0)
@@ -91,7 +102,7 @@ namespace RobotWin.Studio.Tests
                 }
 
                 p++;
-                frames.Add((delay, Lzw(data, min, w * h, table)));
+                frames.Add((delay, Lzw(data, min, w * h, frameTable)));
             }
 
             return (w, h, loops, frames);

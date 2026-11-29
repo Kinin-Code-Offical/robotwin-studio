@@ -2090,7 +2090,9 @@ namespace RobotWin.Studio.Pages
         /// </summary>
         public void SnapshotAdvance(double seconds)
         {
-            if (_session.State == SimState.Stopped) return;
+            // [gif] "…:clean": nothing picked, no gizmo or label over the robot (a selection can come late, from the other pages)
+            if (_snapshotModes.Contains("clean") && Scene.Selected != null) Scene.Select(null);
+            if (_session.State == SimState.Stopped || seconds <= 0) return;
             for (int i = 0; i < Math.Max(1, (int)Math.Round(seconds / 0.01)); i++)
             {
                 if (_snapshotModes.Contains("fly")) PlaneSnapshotPilot(_session.Time);   // [ps5plane]
