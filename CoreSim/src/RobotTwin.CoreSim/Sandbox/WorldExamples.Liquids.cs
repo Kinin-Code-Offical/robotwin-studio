@@ -64,7 +64,7 @@ namespace RobotTwin.CoreSim.Sandbox
             var esp = w.AddComponent(lib, "esp32-devkit-v1", new WorldPose { X = 0.13, Y = 0.06, Z = OnPins(top) });
             esp.Name = "ESP32";
             esp.Firmware = new Formats.FirmwareSource { FileName = "su-bardagi.ino", Target = "esp32:esp32:esp32", Source = GlassPourSketch };
-            var bat = w.AddComponent(lib, "bat-4aa", new WorldPose { X = 0.13, Y = -0.05, Z = top, Yaw = 90 });
+            var bat = w.AddComponent(lib, "bat-4nimh", new WorldPose { X = 0.13, Y = -0.05, Z = top, Yaw = 90 });   // [longrun] NiMH: fresh alkalines gave the SG90 6.4 V, over its 6 V
             bat.Name = "4×AA pil kutusu";
             w.Connect(new CableEnd { ObjectId = bat.Id, Pin = "+" }, new CableEnd { ObjectId = esp.Id, Pin = "VIN" }, 24, "#E5484D").Length = 0;
             w.Connect(new CableEnd { ObjectId = bat.Id, Pin = "-" }, new CableEnd { ObjectId = esp.Id, Pin = "GND1" }, 24, "#1F1F23").Length = 0;

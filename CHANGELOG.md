@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Measured against reference solvers:** eight rigid-body scenarios and five circuits run with the same parameters in RobotWin, in MuJoCo 4.0.1 and in ngspice-47 (one SPICE file read by both). The tables are in the validation guide, the scripts in `tools/compare/`, the RobotWin side is a test.
+- **Long-run check:** `--longrun report.md` runs every world template headless for minutes of simulated time and reports the solver halting, exceptions, poses turning NaN or flying off, failures and warnings, and memory that grows while running or stays after the run.
 - **The surroundings' sensors read the world:** in a world, a part's sensor no longer keeps the value in its parameters.
   - An NTC thermistor, an LM35, a TMP36 and a BMP280's die take the temperature of the object they sit on from the heat network.
   - An LDR sees the light on its face: the room's, what the surfaces round it reflect, and the world's LEDs and lamps with their beams, shadows and floor bounce. Its CdS cell follows in 20/30 ms.
@@ -166,6 +168,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A transistor's temperature went the wrong way:** a BJT's saturation current did not follow its temperature, only the thermal voltage did, so a warming transistor's Vbe rose about 2.3 mV/K where silicon's falls about 2 mV/K. IS now follows SPICE's law (given at 27 °C, with XTI and EG), and a diode's or a transistor's junction without a thermal model of its own sits at the circuit's ambient instead of 25 °C. A common-emitter stage now matches ngspice to the last digit; it was 0.28 % off.
+- **SPICE transistor models kept more of themselves:** a BJT's IKF, ISE, NE, EG and XTI are read from its .model card; they used to be dropped.
+- **A supply on its limit raised an event at every crossing:** a servo's 6 V rail sagging onto 6.00 V logged 99 over-voltages in 30 s. An excursion now ends only 1 % back inside the limit, and a reading next to its limit shows a third decimal (6.004 V against 6.00 V).
+- **Two templates powered parts over their rating:** the ultrasonic sensor and the water glass's servo ran from fresh alkaline cells (6.4 V on a 6 V part); they run from NiMH cells now.
 - **A circuit part's temperature ignored the world around it:** a resistor's, a regulator's or a MOSFET's own temperature took the room as its ambient, whatever its body or its board did. It now takes its node's temperature and keeps only the share of its datasheet resistance the node does not model. A part runs cooler in water, hotter on a warm board, and an unpowered one warms with what it is screwed to.
 - **A small part's world body ran far hotter than its datasheet:** its node lost heat by its box's surface alone, a quarter of what a 2 W resistor's leads and body carry away. A node now cools at least as well as its best part's rated thermal resistance says.
 - **A flexible body's stiff in-plane bending rang:** a strip's or a wing's bending in its own plane was too stiff for the substep. Its velocity rang at the step's own frequency, and fed back through a wing's lift it grew without bound. An axis the substep cannot resolve is now held rigid, its moment read from the joint's reaction torque.

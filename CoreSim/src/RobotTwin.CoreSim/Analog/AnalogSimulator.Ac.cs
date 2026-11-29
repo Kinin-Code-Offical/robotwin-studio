@@ -90,7 +90,7 @@ namespace RobotTwin.CoreSim.Analog
         /// <summary>The circuit's Jacobian at the operating point for a backward-Euler step of <paramref name="h"/> s (no history: right-hand sides dropped).</summary>
         private double[,] Linearised(double h)
         {
-            var info = new StepInfo(Time, h, false, false);
+            var info = new StepInfo(Time, h, false, false, Options.AmbientTempC);
             foreach (var device in _devices) device.BeginStep(info);
             ConfigureStamp(_whole, Time, h, false, false, Options.Gmin, 1.0);
             _mna.Clear();

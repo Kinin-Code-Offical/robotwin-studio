@@ -37,6 +37,11 @@ namespace RobotTwin.CoreSim.Libraries
             q.ForwardBeta = m.Get("BF", 100);
             q.ReverseBeta = m.Get("BR", 1);
             q.EarlyVoltage = m.Get("VAF", m.Get("VA", 0));
+            q.KneeCurrent = m.Get("IKF", 0) * area;   // [semitemp] the Gummel–Poon terms the device has, which the map used to drop
+            q.RecombinationCurrent = m.Get("ISE", 0) * area;
+            q.RecombinationEmission = m.Get("NE", 1.5);
+            q.BandGap = m.Get("EG", 1.11);
+            q.SaturationTempExponent = m.Get("XTI", 3);
             q.BaseEmitterCapacitance = m.Get("CJE", 0) * area;
             q.BaseCollectorCapacitance = m.Get("CJC", 0) * area;
         }

@@ -88,5 +88,22 @@ namespace RobotTwin.CoreSim.Tests
             var recovered = m.Events.Single(e => e.Kind == SupplyMonitor.EventKind.Recovered);
             Assert.Contains("12 ms", SupplyMonitor.Describe(recovered));
         }
+
+        [Fact]
+        public void ASupplyHoveringOnItsLimitIsOneExcursionNotOneEventPerCrossing()
+        {
+            // [longrun] a servo on a fresh 4×AA pack sags onto its 6.0 V limit and wobbles there with the load
+            var m = Run("bat-4nimh", 0.005, ("servo-sg90", "V+"));
+            var w = m.Watches.Single();
+            for (int k = 0; k < 200; k++) m.Record(w, 0.01 + k * 1e-3, 6.0 + (k % 2 == 0 ? 0.004 : -0.004));
+            // and one that dips onto its 4.8 V minimum the same way, then comes well back
+            for (int k = 0; k < 200; k++) m.Record(w, 0.3 + k * 1e-3, 4.8 + (k % 2 == 0 ? -0.004 : 0.004));
+            m.Record(w, 0.6, 5.2);
+            foreach (var e in m.Events) _out.WriteLine($"{e.Time * 1000:0} ms {e.Kind}: {SupplyMonitor.Describe(e)}");
+            Assert.Equal(1, m.Events.Count(e => e.Kind == SupplyMonitor.EventKind.OverVoltage));
+            Assert.Equal(1, w.BrownOuts);
+            Assert.Equal(1, m.Events.Count(e => e.Kind == SupplyMonitor.EventKind.Recovered));
+            Assert.InRange(m.Events.Single(e => e.Kind == SupplyMonitor.EventKind.Recovered).Duration, 0.29, 0.31);   // from the first dip to 5.2 V
+        }
     }
 }

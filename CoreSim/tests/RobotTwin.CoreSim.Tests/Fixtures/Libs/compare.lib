@@ -1,0 +1,46 @@
+* [compare] Circuits run in RobotWin (EngineComparisonTests) and in ngspice (tools/compare/ngspice_cases.py) from this one
+* file: each subcircuit is a whole circuit, its sources inside, its one pin the node measured.
+
+* RC charging: 1 k, 1 uF, a 5 V step
+.SUBCKT RC OUT
+V1 IN 0 PULSE(0 5 0 1n 1n 1 2)
+R1 IN OUT 1k
+C1 OUT 0 1u
+.ENDS
+
+* Series RLC, underdamped (zeta 0.158): 10 R, 1 mH, 1 uF, a 5 V step
+.SUBCKT RLC OUT
+V1 IN 0 PULSE(0 5 0 1n 1n 1 2)
+R1 IN A 10
+L1 A OUT 1m
+C1 OUT 0 1u
+.ENDS
+
+* Half-wave rectifier: 10 V 50 Hz, a 1N4148 (OnSemi's model), 100 uF, 1 k load
+.MODEL D1N4148 D(IS=2.52n RS=0.568 N=1.752 CJO=4p M=0.4 BV=100 IBV=100u)
+.SUBCKT RECT OUT
+V1 IN 0 SIN(0 10 50)
+D1 IN OUT D1N4148
+C1 OUT 0 100u
+RL OUT 0 1k
+.ENDS
+
+* Common-emitter stage biased by a divider: Gummel-Poon with only IS, BF, BR, VAF
+.MODEL QGP NPN(IS=1e-14 BF=100 BR=1 VAF=100)
+.SUBCKT CEAMP OUT
+VCC VCC 0 DC 12
+R1 VCC B 47k
+R2 B 0 10k
+RC VCC OUT 2.2k
+RE E 0 470
+Q1 OUT B E QGP
+.ENDS
+
+* Level-1 NMOS in saturation: VGS 4 V, 1 k drain resistor from 12 V
+.MODEL NM NMOS(LEVEL=1 VTO=2 KP=1m LAMBDA=0.01)
+.SUBCKT NMOSSW OUT
+VDD VDD 0 DC 12
+VG G 0 DC 4
+RD VDD OUT 1k
+M1 OUT G 0 0 NM W=1u L=1u
+.ENDS

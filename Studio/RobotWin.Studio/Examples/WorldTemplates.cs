@@ -229,7 +229,7 @@ namespace RobotWin.Studio.Examples
             stand.IsStatic = true;
             var sensor = w.AddComponent(Lib, "hc-sr04", new WorldPose { Z = RobotTwin.CoreSim.Sandbox.WorldExamples.OnPins(0.02) });   // on its header pins
             sensor.Name = "HC-SR04";
-            var bat = w.AddComponent(Lib, "bat-4aa", new WorldPose { X = 0.12 });
+            var bat = w.AddComponent(Lib, "bat-4nimh", new WorldPose { X = 0.12 });   // [longrun] 4.8–5.6 V: alkaline cells gave the sonar 6.4 V, over its rating
             w.Connect(new CableEnd { ObjectId = bat.Id, Pin = "+" }, new CableEnd { ObjectId = sensor.Id, Pin = "VCC" }, 24, "#E5484D");
             w.Connect(new CableEnd { ObjectId = bat.Id, Pin = "-" }, new CableEnd { ObjectId = sensor.Id, Pin = "GND" }, 24, "#1F1F23");
             var near = w.AddBody("box", 0.08, 0.08, 0.08, new WorldPose { X = -0.35, Y = 0.02 }, "AHŞAP");

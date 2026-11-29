@@ -152,7 +152,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
         public override void BeginStep(StepInfo step)
         {
             _vIter = _vAccepted;
-            UpdateTemperature(Thermal != null ? Thermal.TemperatureC : 25.0);
+            UpdateTemperature(Thermal != null ? Thermal.TemperatureC : step.AmbientTempC);   // [semitemp] the circuit's ambient, not 25 °C
         }
 
         public override void Stamp(StampContext ctx)
@@ -322,9 +322,11 @@ namespace RobotTwin.CoreSim.Analog.Devices
     /// <summary>Bipolar transistor, Ebers-Moll transport model with Early effect.</summary>
     public sealed class Bjt : AnalogDevice
     {
+        private const double NominalTempC = 27.0;   // [semitemp] SPICE's TNOM: where IS is given
         private double _vbeIter, _vbcIter, _vbeAcc, _vbcAcc;
         private double _vt;
         private double _vCrit;
+        private double _is = 1e-14, _ise;   // IS and ISE at the junction's temperature
         private bool _setupDone;
 
         public Bjt(string id, int collector, int @base, int emitter, Polarity polarity = Polarity.N) : base(id)
@@ -357,6 +359,14 @@ namespace RobotTwin.CoreSim.Analog.Devices
         public double RecombinationCurrent { get; set; }
 
         public double RecombinationEmission { get; set; } = 1.5;
+
+        /// <summary>
+        /// [semitemp] SPICE's temperature law for IS, given at TNOM = 27 °C: IS(T) = IS·(T/Tnom)^XTI·e^((T/Tnom − 1)·EG/Vt), with the
+        /// band gap EG (eV) and XTI. A warmer junction conducts more at the same voltage: Vbe falls ≈2 mV/K at a fixed current.
+        /// </summary>
+        public double BandGap { get; set; } = 1.11;
+
+        public double SaturationTempExponent { get; set; } = 3.0;
 
         public double BaseEmitterCapacitance { get; set; }
         public double BaseCollectorCapacitance { get; set; }
@@ -407,18 +417,28 @@ namespace RobotTwin.CoreSim.Analog.Devices
             Thermal?.Reset(25.0);
         }
 
-        private void ResetJunction()
-        {
-            _vt = AnalogMath.ThermalVoltage(25.0);
-            _vCrit = AnalogMath.CriticalVoltage(_vt, SaturationCurrent);
-        }
+        private void ResetJunction() => UpdateTemperature(25.0);
 
         public override void BeginStep(StepInfo step)
         {
             _vbeIter = _vbeAcc;
             _vbcIter = _vbcAcc;
-            _vt = AnalogMath.ThermalVoltage(Thermal != null ? Thermal.TemperatureC : 25.0);
-            _vCrit = AnalogMath.CriticalVoltage(_vt, SaturationCurrent);
+            UpdateTemperature(Thermal != null ? Thermal.TemperatureC : step.AmbientTempC);
+        }
+
+        /// <summary>
+        /// [semitemp] Vt, IS and ISE at the junction's temperature. Only Vt used to follow it, with IS fixed: Vbe then rose with
+        /// the temperature (≈+2.3 mV/K) where silicon's falls (≈−2 mV/K), so a warming transistor drew less current, not more.
+        /// </summary>
+        private void UpdateTemperature(double tempC)
+        {
+            _vt = AnalogMath.ThermalVoltage(tempC);
+            double ratio = (tempC + AnalogMath.ZeroCelsius) / (NominalTempC + AnalogMath.ZeroCelsius);
+            double scale = Math.Pow(ratio, SaturationTempExponent) * Math.Exp((ratio - 1.0) * BandGap / _vt);
+            _is = SaturationCurrent * scale;
+            if (!(_is > 1e-300)) _is = 1e-300;
+            _ise = RecombinationCurrent * Math.Pow(scale, 1.0 / Math.Max(1.0, RecombinationEmission));
+            _vCrit = AnalogMath.CriticalVoltage(_vt, _is);
         }
 
         private void Evaluate(double vbe, double vbc, double gmin,
@@ -427,18 +447,18 @@ namespace RobotTwin.CoreSim.Analog.Devices
         {
             double ef = AnalogMath.SafeExp(vbe / _vt, out double def);
             double er = AnalogMath.SafeExp(vbc / _vt, out double der);
-            double isf = SaturationCurrent / ForwardBeta;
-            double isr = SaturationCurrent / ReverseBeta;
+            double isf = _is / ForwardBeta;
+            double isr = _is / ReverseBeta;
 
             ibe = isf * (ef - 1.0) + gmin * vbe;
             gbe = isf * def / _vt + gmin;
-            if (RecombinationCurrent > 0.0)
+            if (_ise > 0.0)
             {
                 // [bjt] recombination in the base-emitter space charge: ISE (e^(vbe / NE·Vt) − 1)
                 double ne = Math.Max(1.0, RecombinationEmission) * _vt;
                 double el = AnalogMath.SafeExp(vbe / ne, out double del);
-                ibe += RecombinationCurrent * (el - 1.0);
-                gbe += RecombinationCurrent * del / ne;
+                ibe += _ise * (el - 1.0);
+                gbe += _ise * del / ne;
             }
             ibc = isr * (er - 1.0) + gmin * vbc;
             gbc = isr * der / _vt + gmin;
@@ -455,23 +475,23 @@ namespace RobotTwin.CoreSim.Analog.Devices
                 }
             }
 
-            double transport = SaturationCurrent * (ef - er);
+            double transport = _is * (ef - er);
             // [bjt] high injection: the transport current over qh = (1 + √(1 + 4 q2)) / 2, q2 = IS (e^(vbe/Vt) − 1) / IKF
             double qh = 1.0, dqhVbe = 0.0;
             if (KneeCurrent > 0.0)
             {
-                double q2 = SaturationCurrent * (ef - 1.0) / KneeCurrent;
+                double q2 = _is * (ef - 1.0) / KneeCurrent;
                 if (q2 > 0.0)
                 {
                     double root = Math.Sqrt(1.0 + 4.0 * q2);
                     qh = 0.5 * (1.0 + root);
-                    dqhVbe = SaturationCurrent * def / _vt / KneeCurrent / root;
+                    dqhVbe = _is * def / _vt / KneeCurrent / root;
                 }
             }
 
             ict = transport * early / qh;
-            gmf = (SaturationCurrent * def / _vt - transport / qh * dqhVbe) * early / qh;
-            gmr = (-SaturationCurrent * der / _vt * early + transport * dEarly) / qh;
+            gmf = (_is * def / _vt - transport / qh * dqhVbe) * early / qh;
+            gmr = (-_is * der / _vt * early + transport * dEarly) / qh;
         }
 
         public override void Stamp(StampContext ctx)

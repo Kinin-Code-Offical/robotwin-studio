@@ -404,18 +404,24 @@ Denetlenen: devredeki her algılayıcının değeri dünyadan mı geliyor, yoksa
 
 Kalan:
 
-- Devredeki dirençler ve yarı iletkenler kendi ısıl modelinde dünyanın hava sıcaklığından ısınıyor, nesnenin düğümünden değil. Motor ve pil düğüme bağlı. Bu, ısı ağının işi; F bölümüyle birlikte ele alınacak.
+- [x] ~~Devredeki dirençler ve yarı iletkenler kendi ısıl modelinde dünyanın hava sıcaklığından ısınıyor, nesnenin düğümünden değil.~~ Artık bulundukları nesnenin ısı düğümünden ısınıyorlar (F2, 4eb17c5c). Kendi ısıl modeli olmayan diyot ve BJT bağlantıları da 25 °C'de değil, devrenin ortam sıcaklığında.
 - Ses yalnız buzzer'lardan geliyor: motorların ve çarpmaların sesi yok.
 - Dünyada toprak yok: nem probu yalnız sıvıları ölçüyor.
 
 ## C. Büyük sürümden önce
 
-- [ ] Çok aşamalı test ve hata avı: birim, uçtan uca, uzun koşu, bellek.
-- [ ] Diğer programlarla karşılaştırma (yalnız taşınabilir sürümler; her indirme için ayrıca izin):
-  - fizik: MuJoCo, PyBullet;
-  - devre: ngspice;
-  - PCB: KiCad;
-  - robotik: CoppeliaSim / Gazebo.
-- [ ] Akademik doğrulama tabloları: aynı senaryo, aynı sonuç, farklar ve nedenleri.
+- [~] Çok aşamalı test ve hata avı: birim, uçtan uca, uzun koşu, bellek.
+  - [x] Uzun koşu ve bellek (29 Kasım): `--longrun` her dünya şablonunu başsız, saniyelik parçalarla koşturuyor. Aradıkları: çözücünün durması, istisna, NaN ya da uçup giden konum, çalışırken büyüyen ya da koşudan sonra kalan bellek; arıza ve uyarılar sayılıyor. 40 şablon × 30 s: çökme, NaN ve bellek büyümesi yok. Bulunanlar:
+    - besleme izleyicisinde histerezis yoktu: sınırda gezinen servo besleme 30 s'de 99 olay yazıyordu (düzeltildi, %1);
+    - iki şablon parçasını sınırının üstünde besliyordu: HC-SR04 ve su bardağının SG90'ı taze alkalin pillerden 6,4 V alıyordu (NiMH'ye geçti);
+    - `prop-stand`'in 8520 motoru 16 s'de yanıyor (sargı–gövde ısıl bağı; ısı ağıyla birlikte ele alınacak).
+  - [ ] Uçtan uca: uygulamanın kendisi (`--soak` var), dakikalar süren uzun koşu.
+- [~] Diğer programlarla karşılaştırma (yalnız resmi taşınabilir sürümler; iş bitince silinir):
+  - [x] fizik: MuJoCo 4.0.1, sekiz katı cisim senaryosu (`tools/compare/mujoco_cases.py`, `EngineComparisonTests`);
+  - [ ] fizik: PyBullet (Python 3.12 için Windows paketi yok; kaynaktan derlenecek);
+  - [x] devre: ngspice-47, beş devre, iki motor aynı SPICE dosyasını okuyor (`compare.lib`, `tools/compare/ngspice_cases.py`). Bulunan: BJT'nin IS'si sıcaklıkla ölçeklenmiyordu, Vbe sıcaklıkla ters yönde gidiyordu (düzeltildi; ortak emetörlü kat −%0,28'den 0'a);
+  - [ ] PCB: KiCad;
+  - [ ] robotik: CoppeliaSim / Gazebo.
+- [~] Akademik doğrulama tabloları: aynı senaryo, aynı sonuç, farklar ve nedenleri. Katı cisim ve devre tabloları doğrulama sayfasının 9. bölümünde.
 - [ ] Başka uygulamaların arayüz ve kullanım incelemesi: karmaşıklığı önleme fikirleri.
 - [ ] Belgeler, ekran görüntüleri, tanıtım GIF ve videoları.

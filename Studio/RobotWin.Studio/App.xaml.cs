@@ -143,6 +143,14 @@ namespace RobotWin.Studio
                 return;
             }
 
+            if (Arg("--longrun") is { } longReport)
+            {
+                // [longrun] every world template headless for minutes: halts, NaN poses, failures, memory growth; 1 = a problem
+                double longSeconds = double.TryParse(Arg("--longrun-seconds"), NumberStyles.Float, CultureInfo.InvariantCulture, out var ls) && ls > 0 ? ls : 120;
+                Shutdown(Shell.LongRun.Run(longReport, longSeconds, Arg("--longrun-filter")?.Split(',')));
+                return;
+            }
+
             if (Arg("--experiment") is { } experimentSpec)
             {
                 // [experiment] a designed experiment headless (App.Experiment.cs)

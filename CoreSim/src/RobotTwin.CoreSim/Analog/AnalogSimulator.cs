@@ -618,7 +618,7 @@ namespace RobotTwin.CoreSim.Analog
 
         private bool SolveDc(double gmin, double sourceScale, double shunt = 0.0, double[]? anchor = null)
         {
-            var info = new StepInfo(Time, 0.0, true, false);
+            var info = new StepInfo(Time, 0.0, true, false, Options.AmbientTempC);
             foreach (var device in _devices) device.BeginStep(info);
             Array.Copy(_x, _xNew, _size);
             ConfigureStamp(_whole, Time, 0.0, true, false, gmin, sourceScale);
@@ -644,7 +644,7 @@ namespace RobotTwin.CoreSim.Analog
 
         private bool SolveStep(Part p, double time, double h, bool trapezoidal, out int iterations)
         {
-            var info = new StepInfo(time, h, false, trapezoidal);
+            var info = new StepInfo(time, h, false, trapezoidal, Options.AmbientTempC);
             bool switched = false;
             foreach (var device in p.Devices)
             {

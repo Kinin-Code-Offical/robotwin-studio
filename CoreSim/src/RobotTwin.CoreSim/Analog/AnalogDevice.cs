@@ -115,13 +115,17 @@ namespace RobotTwin.CoreSim.Analog
 
     public readonly struct StepInfo
     {
-        public StepInfo(double time, double dt, bool isDc, bool trapezoidal)
+        public StepInfo(double time, double dt, bool isDc, bool trapezoidal, double ambientTempC = 25.0)
         {
             Time = time;
             Dt = dt;
             IsDc = isDc;
             Trapezoidal = trapezoidal;
+            AmbientTempC = ambientTempC;
         }
+
+        /// <summary>[semitemp] The circuit's ambient temperature (°C): a junction without a thermal model of its own is at it.</summary>
+        public double AmbientTempC { get; }
 
         /// <summary>Time at the end of the step being solved.</summary>
         public double Time { get; }

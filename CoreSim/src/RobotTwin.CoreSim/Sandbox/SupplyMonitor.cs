@@ -101,6 +101,13 @@ namespace RobotTwin.CoreSim.Sandbox
             return m;
         }
 
+        /// <summary>
+        /// [longrun] How far back past a limit a supply must come for the excursion to end: 1 % of the limit (at least 10 mV), as
+        /// a supervisor's hysteresis. A supply hovering on its limit (a servo on a 6.0 V battery sagging to 6.00 V) used to
+        /// raise a new event at every crossing: 99 in 30 s.
+        /// </summary>
+        public static double Hysteresis(double limit) => Math.Max(0.01, 0.01 * Math.Abs(limit));
+
         /// <summary>Reads every watched supply at <paramref name="time"/>.</summary>
         public void Sample(double time, AnalogSimulator sim)
         {
@@ -131,7 +138,7 @@ namespace RobotTwin.CoreSim.Sandbox
             else if (w.Low)
             {
                 w.DipMin = Math.Min(w.DipMin, v);
-                if (v >= r.Min)
+                if (v >= r.Min + Hysteresis(r.Min))
                 {
                     w.Low = false;
                     double d = time - w.DipStart;
@@ -150,7 +157,7 @@ namespace RobotTwin.CoreSim.Sandbox
             else if (w.High)
             {
                 w.Peak = Math.Max(w.Peak, v);
-                if (v <= r.Max) w.High = false;
+                if (v <= r.Max - Hysteresis(r.Max)) w.High = false;
             }
         }
 
@@ -173,6 +180,9 @@ namespace RobotTwin.CoreSim.Sandbox
 
         private static string V(double v) => v.ToString("0.00", CultureInfo.InvariantCulture);
 
+        /// <summary>A reading beside its limit, with a third decimal where two would show them equal (6.004 V against 6.00 V).</summary>
+        private static string Near(double v, double limit) => V(v) == V(limit) ? v.ToString("0.000", CultureInfo.InvariantCulture) : V(v);
+
         private static string Ms(double s) => (s * 1000).ToString(s < 0.01 ? "0.00" : "0", CultureInfo.InvariantCulture);
 
         /// <summary>A line for an event, as the run's log shows it.</summary>
@@ -183,9 +193,9 @@ namespace RobotTwin.CoreSim.Sandbox
             return e.Kind switch
             {
                 EventKind.Ready => $"{w.Name}: {pin} {V(e.Volts)} V, çalışma aralığında (en az {V(w.Rating.Min)} V)",
-                EventKind.BrownOut => $"{w.Name}: {pin} {V(e.Volts)} V'a düştü, çalışma sınırının altında (en az {V(w.Rating.Min)} V)",
+                EventKind.BrownOut => $"{w.Name}: {pin} {Near(e.Volts, w.Rating.Min)} V'a düştü, çalışma sınırının altında (en az {V(w.Rating.Min)} V)",
                 EventKind.Recovered => $"{w.Name}: {pin} toparlandı; {Ms(e.Duration)} ms sınırın altında kaldı, en düşük {V(e.Volts)} V",
-                _ => $"{w.Name}: {pin} {V(e.Volts)} V, en çok {V(w.Rating.Max)} V olmalı"
+                _ => $"{w.Name}: {pin} {Near(e.Volts, w.Rating.Max)} V, en çok {V(w.Rating.Max)} V olmalı"
             };
         }
 
