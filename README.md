@@ -66,6 +66,8 @@ Plus **Home** (Ctrl+0), **Library** (Ctrl+7: browse parts, make custom `.rwpart`
 | **World:** a pendulum; its period within 0.1 % of theory | **World:** a solid-fuel rocket with radial fins |
 | ![World: a glass of water pouring](docs/images/en/world-glass-pour.png) | ![World: cables and their measurements](docs/images/en/world-cables.png) |
 | **Render (precise):** a servo tips a glass of water; 40 000 particles pour into the bowl with water's real density, viscosity and surface tension | **World:** each cable's length, distance between its ends, current and voltage drop |
+| ![World: steam under a cold lid](docs/images/en/world-vapour.png) | ![World: flexible bodies](docs/images/en/world-flex-bodies.png) |
+| **World:** water boiled by a hot stone; the steam turns to mist under a cold lid, condenses and drips back | **World:** a steel ruler, a twisting plate, an arch and a bimetal strip bend as beams and plates |
 
 ## Validation: how far from theory?
 
@@ -252,6 +254,8 @@ Ayrıca **Başlangıç** (Ctrl+0), **Kütüphane** (Ctrl+7) ve **Ayarlar** (Ctrl
 | **Dünya:** sarkaç; periyodu teoriyle %0,1 içinde | **Dünya:** katı yakıtlı roket, radyal kanatçıklar |
 | ![Dünya: su bardağı dökülüyor](docs/images/world-glass-pour.png) | |
 | **Render (Hassas):** servo su dolu cam bardağı devirir; 40 000 parçacıklı su gerçek yoğunluk, viskozite ve yüzey gerilimiyle kâseye dökülür | |
+| ![Dünya: soğuk kapağın altında buhar](docs/images/world-vapour.png) | ![Dünya: esnek gövdeler](docs/images/world-flex-bodies.png) |
+| **Dünya:** kızgın taşın kaynattığı su; buhar soğuk kapağın altında sise döner, yoğuşur ve damlar | **Dünya:** çelik cetvel, burulan plaka, kemer ve bimetal şerit kiriş ve plaka olarak eğilir |
 
 ### Dünya şablonları
 

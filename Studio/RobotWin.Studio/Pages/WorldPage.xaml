@@ -33,9 +33,10 @@
                 <!-- [gizmo] three columns: the tools, the run controls in the room left in the middle, the view buttons; nothing overlaps -->
                 <Grid Margin="12,0">
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto"/>
+                        <!-- [toolbar] equal sides: the run controls stay in the middle while the time beside them changes width -->
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
                     </Grid.ColumnDefinitions>
                     <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
                         <!-- [assembly] Which this is: a project's Montaj or a test world -->
@@ -118,7 +119,7 @@
                     </StackPanel>
 
                     <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                        <TextBlock x:Name="SimStatus" Style="{StaticResource Text.Caption}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                        <TextBlock x:Name="SimStatus" Style="{StaticResource Text.Caption}" VerticalAlignment="Center" Margin="0,0,10,0" Typography.NumeralAlignment="Tabular"/>
                         <ToggleButton x:Name="FollowToggle" Style="{StaticResource Toggle.Tool}" ToolTip="Kamera seçili nesneyi takip etsin (Shift+F)" Click="OnFollow"><t:Icon Data="{StaticResource I.Eye}" Size="16"/></ToggleButton>
                         <Button Style="{StaticResource Btn.Icon}" ToolTip="Hepsini sığdır (F)" Click="OnFit"><t:Icon Data="{StaticResource I.ZoomFit}" Size="16"/></Button>
                         <Button x:Name="OverlayButton" Style="{StaticResource Btn.Icon}" ToolTip="Kaplamalar: ipucu satırı, tutamaç, sensör kaplamaları, ızgara (`)" Click="OnOverlayMenu"><t:Icon Data="{StaticResource I.Grid}" Size="16"/></Button>

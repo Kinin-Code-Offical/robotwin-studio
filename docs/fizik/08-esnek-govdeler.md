@@ -2,6 +2,8 @@
 
 **Bileşen ekle → Esnek gövde** verilen bir kutu, plaka, silindir ya da kanat gerçek parça gibi eğilir ve burulur. Bunu öbür her şeyle aynı katı cisim çözücüsünde yapar: malzemesinden ve kesitinden gelen açısal yaylarla bağlı rijit parçalardan oluşan bir zincir (kiriş) ya da kafestir (plaka). Parçalar her parça gibi çarpışır, ağırlık taşır, kuvvet alır. Esnek gövdenin ayrı bir çözücüsü yoktur; dünyada hiçbir şeyin onun esnek olduğunu bilmesi gerekmez.
 
+![Esnek gövdeler şablonu: ucundaki ağırlıkla eğilen çelik cetvel, burulan alüminyum plaka, çelik kemer ve bimetal şerit](../images/world-flex-bodies.png)
+
 ## Kirişler: parça zinciri
 
 Gövde en uzun kenarı boyunca $`n`$ parçaya bölünür (varsayılan 10). Komşular ortak yüzlerinde üç açısal yayla bağlanır: ikisi eğilmede, biri burulmada. Her biri kesitten ve parça boyu $`\ell`$'den gelir:

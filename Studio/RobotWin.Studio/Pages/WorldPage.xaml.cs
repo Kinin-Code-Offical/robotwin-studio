@@ -2265,7 +2265,7 @@ namespace RobotWin.Studio.Pages
             }
 
             var first = World?.Objects.FirstOrDefault(o => o.Kind == WorldObjectKind.Component && o.PartId == "servo") ?? World?.Objects.FirstOrDefault();
-            if (first != null) Scene.Select(first.Id);
+            if (first != null && !_snapshotModes.Contains("clean")) Scene.Select(first.Id);   // [gif] "…:clean": a still without a selection too
             if (Environment.GetCommandLineArgs().Contains("--collision")) SetCollisionView(true);   // [hull]
             LaunchSnapshot();   // [launch] --frame <name>, --thermal (Pages/WorldPage.Launch.cs)
             KinematicsSnapshot();   // [kin] --arm <name>, --arm-target, --arm-preview, --arm-reach, --arm-drive
@@ -2273,6 +2273,7 @@ namespace RobotWin.Studio.Pages
             ShellSnapshot();   // [shell] --select-shell, --xray, --exploded (Pages/WorldPage.Shells.cs)
             AssemblyToolsSnapshot();   // [clearance] [explode] --clearance <mm>, --explode auto|radial|window (Pages/WorldPage.Explode.cs)
             SenseSnapshotFinish();   // [sense]
+            if (_snapshotModes.Contains("clean")) Scene.Select(null);   // [gif] after --frame has framed its object: nothing left picked
             SensorLogSnapshotFinish();   // [sensorlog]
             SdkSnapshot();   // [sdk]
             AnalysisSnapshot();   // [analysis] Pages/WorldPage.Analysis.cs

@@ -18,9 +18,10 @@
         <Border Grid.Row="0" Background="{DynamicResource B.Base}" BorderBrush="{DynamicResource B.Border}" BorderThickness="0,0,0,1">
             <Grid Margin="8,0">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto"/>
+                    <!-- [toolbar] equal sides: the run controls stay in the middle while the time beside them changes width -->
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
                 </Grid.ColumnDefinitions>
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                     <ToggleButton x:Name="LibraryToggle" Style="{StaticResource Toggle.Tool}" ToolTip="Parça kütüphanesini göster / gizle" Click="OnToggleLibrary" IsChecked="True" Margin="0,0,6,0">
@@ -106,8 +107,8 @@
                     </ComboBox>
                 </StackPanel>
 
-                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                    <TextBlock x:Name="SimStatus" Style="{StaticResource Text.Caption}" VerticalAlignment="Center" Margin="0,0,10,0" MaxWidth="300" TextTrimming="CharacterEllipsis"/>
+                <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <TextBlock x:Name="SimStatus" Style="{StaticResource Text.Caption}" VerticalAlignment="Center" Margin="0,0,10,0" MaxWidth="300" Typography.NumeralAlignment="Tabular" TextTrimming="CharacterEllipsis"/>
                     <!-- [layers] the simulation's layers on the sheet (Pages/SchematicPage.Layers.cs) -->
                     <Button x:Name="SimLayersButton" Style="{StaticResource Btn.Icon}" ToolTip="Simülasyon katmanları: gerilim renkleri, akım akışı, zorlanma (güç, sıcaklık), arıza noktaları" Click="OnSimLayers" Margin="0,0,6,0"><t:Icon Data="{StaticResource I.SimLayers}" Size="16"/></Button>
                     <!-- [zoom] KiCad's view toolbar: zoom in, out and fit -->

@@ -51,6 +51,8 @@ The inspector is made of component cards: **Position and orientation**, **Physic
 | Tape finding with ESP32 + OV2640 camera | The camera sees the track from above, the ESP32 finds the tape |
 | Wind, fan, conveyor and expressions | Turbulent wind, a fan, a conveyor and forces written as expressions |
 | Terrain course, Indoor workshop | Sculpted terrain, painted floor layers |
+| Flexible bodies: ruler, plate, arch, bimetal | A steel ruler bending under the weight at its tip, an aluminium plate twisting from its corner, a curved arch and a bimetal strip that curls as it warms; the card shows deflection, moment and stress live |
+| Steam: boiling water and a cold lid | A 600 °C stone boils the water; the steam turns to visible mist, condenses on a cold lid and drips back |
 
 ## The parts of the screen
 
@@ -218,6 +220,8 @@ Its cost grows fast with the cells: a plate's substep follows its lightest piece
 
 While running the card reads live: the tip deflection, the largest bending moment, the equivalent (von Mises) stress and where it is, and the safety factor against yield. Stress comes from σ = M·c/I in each section (both directions, added at the corner) and torsion's τ; a static body's clamped end is a section of its own (the ruler's own weight gives 20.74 MPa at the root, theory 20.79). When the stress passes the material's yield an event says so; a section that reaches its plastic moment (σy·b·h²/4) becomes a plastic hinge and the body stays bent when the load goes (the card gives the set). All of it goes into a recording: a replay draws the body bent as it was, and the graphs have the tip deflection, moment, stress, safety and set under **Flexible body**.
 
+![The flexible bodies template: a steel ruler bending under the weight at its tip, a twisting aluminium plate, a steel arch and a bimetal strip](../../images/en/world-flex-bodies.png)
+
 ### Constant force
 
 Add it to a part that can move with **Add component → Constant force**: **Force (N) X · Y · Z** acts on the part's centre of mass on every physics step (F = m·a), **Torque (N·m) X · Y · Z** turns it. The boxes under them give the value along the part's own axes instead of the world's, so a rocket's thrust or a propeller's pull turns with the part. Z is up. Gravity, drag, contacts and joints keep working in the same physics; a fixed part cannot take one. The card's box switches it off, and its ⋮ menu copies it to paste on another part.
@@ -252,6 +256,14 @@ There are four constraints under **Add component → Constraints**. Pick the **S
 - The liquid takes heat from the surface it wets. Still water's coefficient is ~500 W/m²K against the air's ~10; a more viscous liquid's is lower by (μ_water/μ)^¼ (sunflower oil ~180, honey ~50). The liquid has a temperature of its own: its **temperature** value at the start (the room's by default), then it warms with the heat it takes (water's c_p is 4182 J/kg·K). All of it is at one temperature, as if it mixes. It gives heat to the air over its free surface, its volume over its depth. A 20 mm steel cube at 80 °C dropped into water cools 4.3 K in 2 s, in air 0.13 K. The water and the glass take 99.9 % of the heat the block gives. Its viscosity follows its temperature (Andrade's μ(T), fitted to the handbook's values): honey at 40 °C runs about ten times thinner than at 20 °C, water at 80 °C three times. Its density follows its temperature too: water's by Kell's equation, the others' by their expansion coefficient. Water at 80 °C takes 2.7 % more room than at 20 °C, and a liquid placed warm fills its volume at that temperature's density. At its boiling point (water 100 °C, ethanol 78.4 °C) its temperature stays there. The heat that comes on boils it away with its latent heat (water's 2.257 MJ/kg); the boiled mass leaves its surface, and the start of boiling is logged as an event. Oil and honey smoke or caramelise before they would boil, so they do not boil.
 
 Equations and validation: [Liquids](../physics/07-liquids.md).
+
+**Steam.** The mass a liquid evaporates and boils off rises into the room as parcels of air saturated at the liquid's temperature: water vapour is lighter than air and rises, ethanol's is heavier and spills over the glass to stay low. A parcel cools as it takes in room air, and the vapour it can no longer hold becomes visible mist. Vapour touching a part below its dew point condenses there, warms the part with its latent heat, and the film drips back into the liquid. **Overlays → Vapour density** shows the invisible vapour coloured by species (its legend at the scene's top left); the render window has the same box. To try it: the **Steam: boiling water and a cold lid** template. The physics: [Liquids](../physics/07-liquids.md).
+
+![The steam template: steam rising from water boiled by a hot stone turns to mist under the cold lid](../../images/en/world-vapour.png)
+
+![The vapour density overlay: the invisible water vapour, with the densest value at the top left](../../images/en/world-vapour-density.png)
+
+![Steam condensing on the cold lid drips back into the glass](../../images/en/world-vapour-drips.gif)
 
 ### 3D models
 

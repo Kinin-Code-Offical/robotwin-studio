@@ -184,6 +184,7 @@ namespace RobotWin.Studio.World
             _techLabel.RenderTransform = _techLabelAt;
             Children.Add(_techMarks);
             Children.Add(_techLabel);
+            Panel.SetZIndex(_techLabel, 1000);   // [viewcube] over the tool strips and the cube: it takes no clicks, it only reads
         }
 
         // ------------------------------------------------------------------ [selfilter] what a click may pick
@@ -452,6 +453,17 @@ namespace RobotWin.Studio.World
             double y = s.Y - d.Height - 14;
             if (y < 56) y = s.Y + 14;   // under the top's tool strips it would hide: below the point instead
             y = Math.Max(4, Math.Min(ActualHeight - d.Height - 4, y));
+            // [viewcube] the view cube in the top right corner is drawn over the scene: a label running under it moves to
+            // its left, or below it when there is no room on the left
+            foreach (var cube in Children.OfType<RobotWin.Studio.Shell.ViewCube>())
+            {
+                if (cube.Visibility != Visibility.Visible || cube.ActualWidth <= 0) continue;
+                var r = new Rect(cube.TranslatePoint(new Point(0, 0), this), new Size(cube.ActualWidth, cube.ActualHeight));
+                if (!new Rect(x, y, d.Width, d.Height).IntersectsWith(r)) continue;
+                if (r.Left - d.Width - 6 >= 4) x = r.Left - d.Width - 6;
+                else y = Math.Min(ActualHeight - d.Height - 4, r.Bottom + 6);
+            }
+
             _techLabelAt.X = Math.Round(x);
             _techLabelAt.Y = Math.Round(y);
         }

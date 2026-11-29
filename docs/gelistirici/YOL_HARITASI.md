@@ -12,10 +12,10 @@ Büyük sürüme giden liste neredeyse kapandı: aşağıdaki bölümlerde 230'u
 
 | İş | Sahibi | Süre |
 | --- | --- | --- |
-| Fizik genişletmelerinin görselleri (Türkçe ve İngilizce, hareketin önemli olduğu yerde GIF), kılavuza, README'ye ve siteye yerleştirilmesi; fizik oturumunun yeni metinlerinin okunması | belge ve sürüm oturumu | ~2,5 sa |
+| Render penceresinin buhar görüntüsü (fizik oturumunun yeni "bitti" haberiyle gelecek çekim listesinden) | belge ve sürüm oturumu | ~0,5 sa |
 | Son test turu: tam testler, uzun koşu, soak, arayüz denetimleri (yerleşim, kontrast, tasarım belirteçleri) | belge ve sürüm oturumu | ~1 sa |
 | Büyük sürüm: sürüm numarası, "Yenilikler" (Türkçe ve İngilizce) ve sürüm notları, kurulum programı ve yalıtılmış kurulum testi, yayın | belge ve sürüm oturumu | ~2 sa |
-| **Toplam** | | **fizik bitti (29 Kasım); belge ve sürüm ~5,5 sa, sürüm en son** |
+| **Toplam** | | **fizik oturumu render penceresini bitiriyor; belge ve sürüm ~3,5 sa, sürüm en son** |
 
 Sıra: fizik oturumu işini ve belge yerlerini bitirip haber verir; belge ve sürüm oturumu onun görsellerini çeker, son okumayı ve son test turunu yapar, büyük sürümü en son yayımlar.
 
@@ -376,7 +376,7 @@ Dayanak: 25–29 Kasım'da yaklaşık 90 aktif saatte 366 commit, yani commit ba
 | ~~C bölümü: 5 programla karşılaştırma, arayüz incelemesi~~ | bitti |
 | ~~C bölümü: akademik tablolar~~ (doğrulama sayfasının 1–9. bölümleri; 9. bölümde MuJoCo, PyBullet, ngspice, KiCad, AVL) | bitti |
 | Kalanların güncel listesi, sahipleri ve süreleri: en üstteki **Durum** bölümü | — |
-| **Toplam (29 Kasım akşamı)** | **fizik bitti; belge ve sürüm ~5,5 sa** |
+| **Toplam (29 Kasım gecesi)** | **fizik oturumu render penceresini bitiriyor; belge ve sürüm ~3,5 sa** |
 
 Sonraki sürümlere bırakılanlar (büyük sürümle bağlantısız): adım sırasının sonuca etkisi (performans), RP2040 ve STM32 gerçek yonga emülatörü (Cortex-M çekirdeği, çevre birimleri, Pico'nun USB'si; başlangıcı `wip/stm32-cortexm` dalında), Pico W'nin CYW43439 radyosu, donanım modu için blok önbelleği, emülatörde BLE kumandaları. Render (sonraki sürüm, 29 Kasım): pencerenin arayüzü ve kullanımı baştan tasarlanacak, render analizlerinin fizik tabanı genişletilecek, render hızlandırılacak. Ölçüm (Release, servo kol, Hassas 0,1 ms, gerilme 5 parçada, hava akışı ve ısınma açık): 0,4 s'lik render 77 s sürdü (81 kare, 481 kanal, 30 gerilme çözümü, 13 akış karesi), yani simülasyon saniyesi başına ~3 dakika; varsayılan 1,5 s ~5 dakika. Debug derlemesinde aynı 1,5 s 7 dakikada gerilme aşamasının %17'sindeydi. Zamanın hangi aşamada (adımlar, gerilme çözümleri, akış) geçtiği henüz ölçülmedi; hızlandırma o dökümle başlar.
 
@@ -502,7 +502,8 @@ Kalan:
   - [x] Belge sitesi: İngilizce ana sayfada İngilizce görüntü, menüde eksik 14. bölüm, ESP32 modları ve yol haritası; 5. bölümün adı "Parça / Part".
   - [x] Kılavuzun son okuması (29 Kasım): Türkçe ve İngilizce bölümler birebir eşleşiyor (14 bölümde başlık, görsel ve tablo sayıları aynı), bütün bağlantı ve görsel yolları sağlam; İngilizce belgelerde kalan Türkçe arayüz etiketleri (PCB, Dünya, SSS, SDK, sorun giderme, mimari) İngilizceleriyle değiştirildi, Ayarlar yolları gerçek kategorilere bağlandı.
   - [-] Tanıtım videosu: yapıldı, kullanıcı beğenmedi (29 Kasım); demo videosu olmayacak, dosyaları ve betiği kaldırıldı.
-  - [ ] Kalan: fizik genişletmelerinin görselleri ve yeni metinlerinin okunması (fizik oturumunun "bitti" haberinden sonra).
+  - [x] Fizik genişletmelerinin görselleri (29 Kasım, Türkçe ve İngilizce): kaynayan suyun buharı soğuk kapağın altında sise dönüyor, buhar yoğunluğu kaplaması, kapaktan düşen damlalar (GIF), esnek gövdeler şablonu, motorlu planör ve taşıyıcı çizgi kanatlarıyla tırmanışı (GIF); Dünya bölümüne buhar paragrafı ve iki yeni şablon, fizik bölümlerine ve README galerisine yerleştirildi. Yol üstünde: `…:clean` artık durağan resimde de seçimi kaldırıyor.
+  - [ ] Kalan: render penceresinin buhar görüntüsü (fizik oturumunun yeni listesiyle).
 - [x] Kanatlar için gerçek taşıyıcı çizgi (`AeroWingTests.StraightWingsMatchGlauertsLiftingLineSolution`): şeritler at nalı girdaplarıyla birbirini etkiliyor, kosinüs aralıklı; Glauert'ün seri çözümüyle C_L ve e %0,5 içinde (dikdörtgen AR 4/6/10, 0,5 konik AR 8). Eski model her kanatta e = 0,85 kullanıyordu: dikdörtgen AR 6'da indüklenmiş sürükleme ~%12 fazlaydı, açıklık boyunca yük ve stall sırası planforma bakmıyordu. AVL 3.52 ile karşılaştırma doğrulama sayfasının 9. bölümünde: kaldırma %4–11 yüksek, taşıyıcı çizginin bilinen farkı.
   - Motorlu planörün uçuş kartı düzeldi (`MotorGliderTests`): yatışta gövdenin yunuslama hızını yunuslama açısına ekliyordu, dönüşte burnu yukarıda sanırken uçak düşüyordu; kanatları düzleyen de yoktu (motorla 35–40° yatıyor, 2,8 m tırmanıp yere iniyordu). Artık gövde hızlarını Euler açı hızlarına çeviriyor, yön dümeniyle kanat düzlüyor (kanatçıksız uçak dihedrale karşı sapmayla yatar) ve sapmayı söndürüyor: 15,9 m tırmanıyor, yatış en çok 6°.
 - [ ] **Büyük sürüm** (belge ve sürüm oturumu, fizik oturumunun "bitti" haberinden sonra, en son): sürüm numarası, "Yenilikler" sayfaları (Türkçe ve İngilizce) ve sürüm notları, kurulum programı ve yalıtılmış kurulum testi, GitHub'da yayın.

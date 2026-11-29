@@ -51,6 +51,8 @@ Denetçi bileşen kartlarından oluşur: **Konum ve yön**, **Fizik**, nesnenin 
 | ESP32 + OV2640 kamera ile bant bulma | Kamera pisti yukarıdan görür, ESP32 bandı bulur |
 | Rüzgâr, fan, konveyör ve ifadeler | Türbülanslı rüzgâr, fan, konveyör ve ifadeyle yazılan kuvvetler |
 | Arazi parkuru, Kapalı atölye | Şekillendirilmiş arazi, boyalı zemin katmanları |
+| Esnek gövdeler: cetvel, plaka, kemer, bimetal | Ucundaki ağırlıkla eğilen çelik cetvel, köşesinden burulan alüminyum plaka, eğri kemer ve ısınınca kıvrılan bimetal şerit; kart canlı sehim, moment ve gerilme gösterir |
+| Buhar: kaynayan su ve soğuk kapak | 600 °C'lik taş suyu kaynatır; buhar görünür sise döner, soğuk kapakta yoğuşur ve damla damla geri düşer |
 
 ## Ekranın bölümleri
 
@@ -218,6 +220,8 @@ Maliyeti hücre sayısıyla hızla artar: plakanın alt adımı en hafif parçal
 
 Çalışırken kart canlı okur: uç sehimi, en büyük eğilme momenti, eşdeğer (von Mises) gerilme ve yeri, akmaya göre güvenlik katsayısı. Gerilme her kesitte σ = M·c/I (iki yönde, köşede toplanır) ve burulmanın τ'su ile hesaplanır; statik gövdenin kenetli ucu ayrıca hesaplanır (cetvelin kendi ağırlığıyla kökte 20,74 MPa, teori 20,79). Gerilme malzemenin akma sınırını geçince olaylarda yazar; bir kesit plastik momentine (σa·b·h²/4) varınca orada plastik mafsal oluşur ve gövde yük kalkınca da eğik kalır (kalıcı şekil kartta yazar). Bunlar kayda da girer: oynatmada gövde kaydedildiği gibi eğik çizilir, grafiklerde **Esnek gövde** grubunda uç sehimi, moment, gerilme, güvenlik ve kalıcı şekil vardır.
 
+![Esnek gövdeler şablonu: ucundaki ağırlıkla eğilen çelik cetvel, burulan alüminyum plaka, çelik kemer ve bimetal şerit](../images/world-flex-bodies.png)
+
 ### Sabit kuvvet
 
 Hareket edebilen bir parçaya **Bileşen ekle → Sabit kuvvet** ile ekleyin: **Kuvvet (N) X · Y · Z** her fizik adımında parçanın kütle merkezine etkir (F = m·a), **Tork (N·m) X · Y · Z** onu döndürür. Altlarındaki kutular değeri dünya eksenleri yerine parçanın kendi eksenlerinde verir; böylece bir roketin itkisi ya da bir pervanenin çekişi parça döndükçe onunla döner. Z yukarıdır. Yerçekimi, sürükleme, temaslar ve bağlantılar aynı fizikte işlemeye devam eder; sabitlenmiş bir parçaya eklenmez. Kartın kutusuyla kapatılabilir, ⋮ menüsüyle kopyalanıp başka parçaya yapıştırılabilir.
@@ -252,6 +256,14 @@ Hareket edebilen bir parçaya **Bileşen ekle → Sabit kuvvet** ile ekleyin: **
 - Islattığı yüzeyden ısıyı sıvı alır. Durgun su için katsayı ~500 W/m²K, havada ~10; daha ağdalı bir sıvıda (μ_su/μ)^¼ kadar azdır (ayçiçek yağı ~180, bal ~50). Sıvının kendi sıcaklığı vardır: başlangıçta **temperature** değeri (varsayılan oda sıcaklığı), sonra aldığı ısıyla ısınır (suyun c_p'si 4182 J/kg·K). Tümü aynı sıcaklıktadır, karıştığı varsayılır. Serbest yüzeyinden, yani hacminin derinliğine oranından, havaya ısı verir. Suya bırakılan 80 °C'lik 20 mm çelik küp 2 s'de 4,3 K soğur, havada 0,13 K. Bloğun verdiği ısının %99,9'unu su ve bardak alır. Akmazlığı sıcaklığıyla değişir (Andrade'nin μ(T)'si, el kitabının değerlerine oturtulmuş): 40 °C'deki bal 20 °C'dekinden yaklaşık on kat ince akar, 80 °C'deki su üç kat. Yoğunluğu da sıcaklığıyla değişir: su Kell'in denklemiyle, öbürleri genleşme katsayısıyla. 80 °C'deki su 20 °C'dekinden %2,7 fazla yer kaplar; sıcak yerleştirilen sıvı hacmini o sıcaklığın yoğunluğuyla doldurur. Kaynama noktasında (su 100 °C, etil alkol 78,4 °C) sıcaklığı orada kalır. Gelen fazla ısı sıvıyı gizli ısısıyla buharlaştırır (suyun 2,257 MJ/kg'ı); kaynayan kütle yüzeyinden eksilir ve kaynamanın başladığı olay olarak yazılır. Yağ ve bal kaynamadan önce duman çıkarır ya da karamelleşir; bunlar kaynamaz.
 
 Denklemler ve doğrulama: [Sıvılar](../fizik/07-sivilar.md).
+
+**Buhar.** Buharlaşan ve kaynayan sıvının kütlesi odaya, sıvının sıcaklığında doymuş hava parselleri olarak yükselir: su buharı havadan hafif olduğu için yükselir, etil alkolünkü ağır olduğu için bardaktan taşıp aşağıda kalır. Parsel odanın havasını içine alarak soğur; taşıyabileceğinden fazla buharı görünür sise döner. Çiy noktasının altındaki bir parçaya değen buhar orada yoğuşur, gizli ısısıyla parçayı ısıtır ve film damla damla sıvıya geri düşer. **Kaplamalar → Buhar yoğunluğu** görünmeyen buharı türüne göre renkli gösterir (açıklaması sahnenin sol üstünde); render penceresinde de aynı kutu vardır. Denemek için: **Buhar: kaynayan su ve soğuk kapak** şablonu. Fizik ayrıntıları: [Sıvılar](../fizik/07-sivilar.md).
+
+![Buhar şablonu: kızgın taşın kaynattığı sudan yükselen buhar soğuk kapağın altında sise dönüyor](../images/world-vapour.png)
+
+![Buhar yoğunluğu kaplaması: görünmeyen su buharı, sol üstte en yoğun yerin değeriyle](../images/world-vapour-density.png)
+
+![Soğuk kapakta yoğuşan buhar damla damla bardağa geri düşüyor](../images/world-vapour-drips.gif)
 
 ### 3D modeller
 

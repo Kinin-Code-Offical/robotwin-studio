@@ -2,6 +2,8 @@
 
 A box, plate, cylinder or wing given **Add component → Flexible body** bends and twists as the real part does, in the same rigid-body solver as everything else. It is a chain (a beam) or a lattice (a plate) of rigid pieces joined by angular springs whose stiffness comes from the material and the section. The pieces collide, carry weight and take forces like any part, so a flexible body needs no separate solver and nothing in the world has to know it is flexible.
 
+![The flexible bodies template: a steel ruler bending under the weight at its tip, a twisting aluminium plate, a steel arch and a bimetal strip](../../images/en/world-flex-bodies.png)
+
 ## Beams: a chain of pieces
 
 The body is cut along its longest side into $`n`$ pieces (10 by default). Neighbours are joined at their shared face by three angular springs, two in bending and one in torsion, each from the section and the piece length $`\ell`$:

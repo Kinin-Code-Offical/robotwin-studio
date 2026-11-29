@@ -71,6 +71,8 @@ On a mirrored surface (a wing, a tailplane) each strip has a horseshoe vortex on
 
 It is solved together with the section polars (a nonlinear $`C_l`$ into stall; Phillips and Snyder 2000) by quasi-Newton steps with the matrix $`I + a_0 K`$. The section force is tilted back by the induced angle; the induced drag is $`D_i = \sum_k L_k \sin\alpha_{i,k}`$. The span loading, the tip loss and which strips stall first follow the planform: a rectangular AR 6 wing gets $`e \approx 0.95`$, a 0.5-tapered one $`\approx 0.98`$, as Glauert's series solution gives. A single panel (a fin on a fuselage) and a set aspect ratio keep each strip's own $`\alpha_i = C_l/(\pi e AR)`$. Section coefficients come from the airfoil's polar over ±180° (Clark Y, NACA 0012, NACA 2412, flat plate), stall and post-stall included. Control surfaces shift the angle by $`\tau\,\eta(\delta)\,\delta`$ and return their hinge moment to the servo. A tail sees the downwash of the wing ahead: $`\varepsilon = 2C_{L,w}/(\pi AR_w)`$.
 
+![The motor glider climbing under power: its wings on the lifting line, the flight board keeping them level with the rudder](../../images/en/world-motor-glider-run.gif)
+
 ## Propellers
 
 With the advance ratio $`J = V/(nD)`$ (fitted to the trends of the UIUC database, Brandt & Selig 2011):

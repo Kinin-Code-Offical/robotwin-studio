@@ -71,6 +71,8 @@ Simetrik bir yüzeyde (kanat, yatay kuyruk) her şeridin çeyrek veter çizgisin
 
 Denklem kesitin kutup eğrisiyle birlikte (tutunma kaybında doğrusal olmayan $`C_l`$; Phillips ve Snyder 2000) $`I + a_0 K`$ matrisiyle yarı-Newton adımlarıyla çözülür. Kesit kuvveti indüklenmiş açı kadar geriye yatar; indüklenmiş sürükleme $`D_i = \sum_k L_k \sin\alpha_{i,k}`$'dir. Açıklık boyunca yük, uç kaybı ve hangi şeridin önce tutunmayı kaybettiği planformdan çıkar: dikdörtgen AR 6 kanatta $`e \approx 0{,}95`$, 0,5 konik kanatta $`\approx 0{,}98`$, Glauert'ün seri çözümündeki gibi. Gövdedeki dikey kuyruk gibi tek bir panelde ve açıklık oranı elle verilmişse her şerit kendi $`\alpha_i = C_l/(\pi e AR)`$'siyle kalır. Kesit katsayıları profilin (Clark Y, NACA 0012, NACA 2412, düz levha) ±180° kutup eğrisinden gelir; tutunma kaybı ve sonrası dahildir. Kumanda yüzeyleri açıyı $`\tau\,\eta(\delta)\,\delta`$ kadar kaydırır ve menteşe momentini servoya geri verir. Kuyruk, öndeki kanadın aşağı akışını görür: $`\varepsilon = 2C_{L,w}/(\pi AR_w)`$.
 
+![Motorlu planör güç altında tırmanıyor: kanatlar taşıyıcı çizgiyle, uçuş kartı yön dümeniyle kanatları düz tutuyor](../images/world-motor-glider-run.gif)
+
 ## Pervaneler
 
 İlerleme oranı $`J = V/(nD)`$ ile (UIUC veritabanı eğilimlerine uyum, Brandt & Selig 2011):
