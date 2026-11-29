@@ -152,7 +152,7 @@ Kodunuz gerçek `avr-gcc` ile (`arduino-cli` üzerinden) derlenir. Ortaya çıka
 
 > İpucu: Arduino IDE'de derlediğiniz bir `.hex` dosyanız varsa, **Devre** sayfasındaki **Kart pinleri** sekmesinde **HEX yükle…** ile doğrudan yükleyebilirsiniz.
 
-Program ile devre tek bir saatle ilerler. Uno, her zaman diliminin sonuna ait çevrime kadar çalışır; bir önceki dilimden taşan komut bir sonrakinden düşülür. Bu yüzden `millis()` ile devrenin zamanı arasında kayma birikmez: bir saniyenin sonunda program tam 16 000 000 çevrimdedir.
+Program ile devre tek bir saatle ilerler. Uno, her zaman diliminin sonuna ait çevrime kadar çalışır; bir önceki dilimden taşan komut bir sonrakinden düşülür. Bu yüzden `millis()` ile devrenin zamanı arasında kayma birikmez: bir saniyenin sonunda program tam 16 000 000 çevrimdedir. Girişlerde her kenar kendi çevriminde gelir: devre programdan sonra ilerlediği için bir telin ne yaptığı bir dilim (50 µs) sonra bilinir, ve her seviye değişimi tam o kadar sonra, kendi çevriminde çekirdeğe verilir. Böylece kenarlar arasındaki süreler (bir `SoftwareSerial` çerçevesinin bitleri, bir darbenin genişliği, bir enkoderin iki kanalı) telinkiyle çevrimine kadar aynıdır; pin değişimi ve dış kesmeler kenarın kendi çevriminde düşer.
 
 ### Arduino uyumluluğu
 
@@ -162,6 +162,7 @@ Arduino işlevleri ve AVR çekirdeğiyle gelen kütüphaneler gerçek bir çizim
 | --- | --- | --- |
 | `tone(8, 1000)` | D8'deki frekans, 60 ms boyunca | 1000,1 Hz, 61 periyot |
 | `SoftwareSerial` (9600) | D11'den "Merhaba" gönderir, D10'a verilen "Selam"ı okur | D11'den çözülen "Merhaba", okunan "Selam" |
+| `SoftwareSerial` (38400), bir dünyada | HC-05'i AT kipinde kurar (D11 → RXD, TXD → D10, EN 3V3'te) | dört yanıtın dördü doğru (`Hc05Tests`) |
 | `pulseIn(7, HIGH)` | D7'ye 1234 µs'lik darbe | 1229 µs (kütüphane süreyi döngü sayısından hesaplar) |
 | `attachInterrupt(…, FALLING)` | D2'ye 25 düşen kenar | 25 |
 | `analogWrite` | D3, D5, D6, D9, D10, D11 | D5 ve D6 976,6 Hz, diğerleri 490,2 Hz; görev oranı değere göre |
@@ -361,7 +362,7 @@ Gerçek kart derlemesi Arduino-ESP32 3.3.13 ile yapılır; Bluepad32 kullanan ç
 - `analogWriteRange()` ve `analogWriteFreq()`: aralık PWM sayacının tepe değeridir (varsayılan 255, 1 kHz).
 - Kartın kendisi: VBUS (USB) Schottky ile VSYS'e, RT6150 buck-boost VSYS'ten 3V3'e; 3V3_EN regülatörü kapatır, RUN sıfırlamadır; yerleşik yeşil LED GP25'te 470 Ω ile.
 
-Doğruluğu `Rp2040Tests`: LED 2,7 mA çeker, 3V3'ün dörtte üçündeki potansiyometre A0'da 767 okunur, `delay(7)` 7 ms sürer, `loop1()` `loop()` ile yan yana 50 ms'de bir döner, 1000 aralıkta `analogWrite(250)` 20 kHz'de %25'tir. UART'lar pinlerdedir: `Serial1` GP0 (TX) / GP1 (RX), `Serial2` GP8 / GP9, `setTX()`/`setRX()` ile başka pinler; `Serial` USB'dir. Başlangıç sayfasındaki **Pico: İki Çekirdek** örneğinde çekirdek 0 GP26'daki potansiyometreyle GP15'teki LED'in parlaklığını ayarlar, çekirdek 1 yerleşik LED'i kendi başına yakıp söndürür; testte LED açıkken 4,9 mA, ortalaması %60 görev oranında 3,0 mA'dır. `analogWrite()` pini PWM'e kendisi bağlar, `pinMode()` gerekmez (kartta da öyle). Henüz yok: PIO, Pico W'nin kablosuzu ve gerçek yonga emülatörü.
+Doğruluğu `Rp2040Tests`: LED 2,7 mA çeker, 3V3'ün dörtte üçündeki potansiyometre A0'da 767 okunur, `delay(7)` 7 ms sürer, `loop1()` `loop()` ile yan yana 50 ms'de bir döner, 1000 aralıkta `analogWrite(250)` 20 kHz'de %25'tir. UART'lar pinlerdedir: `Serial1` GP0 (TX) / GP1 (RX), `Serial2` GP8 / GP9, `setTX()`/`setRX()` ile başka pinler; `Serial` USB'dir. Başlangıç sayfasındaki **Pico: İki Çekirdek** örneğinde çekirdek 0 GP26'daki potansiyometreyle GP15'teki LED'in parlaklığını ayarlar, çekirdek 1 yerleşik LED'i kendi başına yakıp söndürür; testte LED açıkken 4,9 mA, ortalaması %60 görev oranında 3,0 mA'dır. `analogWrite()` pini PWM'e kendisi bağlar, `pinMode()` gerekmez (kartta da öyle). **Raspberry Pi Pico W** de Kartlar altındadır: aynı kart ve pinler, yanında CYW43439 (2,4 GHz Wi-Fi). Çizimi Arduino-Pico'nun Pico W adlarını görür (`ARDUINO_RASPBERRY_PI_PICO_W`, `LED_BUILTIN` = 64: LED CYW43439'un GPIO0'ındadır), `WiFi.h` ESP32'dekiyle aynı biçimde dünyanın radyosuna bağlanır (modem, UDP/TCP, internet sunucusu) ve adresi Raspberry Pi'nin bloğundandır (28:CD:C1). Radyo açıkken kart yaklaşık 40 mA fazla çeker. Düz bir Pico'da kablosuz yoktur: aynı çizim ağ bulamaz. Henüz yok: PIO, Pico W'nin Bluetooth'u ve gerçek yonga emülatörü.
 
 ## Dünyadaki kartların kodu
 

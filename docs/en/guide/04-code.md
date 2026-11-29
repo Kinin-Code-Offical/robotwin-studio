@@ -152,7 +152,7 @@ Your code is compiled with the real `avr-gcc` (through `arduino-cli`). The resul
 
 > Tip: if you have a `.hex` file compiled in the Arduino IDE, load it directly with **Load HEX…** in the **Board pins** tab on the **Circuit** page.
 
-The program and the circuit share one clock. The Uno runs to the cycle that belongs to the end of each time slice; an instruction that ran over into the next slice is taken off that slice. So `millis()` never drifts from the circuit's time: after one second the program is at exactly 16 000 000 cycles.
+The program and the circuit share one clock. The Uno runs to the cycle that belongs to the end of each time slice; an instruction that ran over into the next slice is taken off that slice. So `millis()` never drifts from the circuit's time: after one second the program is at exactly 16 000 000 cycles. On the inputs every edge comes at its own cycle: the circuit runs after the program, so what a wire did is known a slice (50 µs) later, and every level change is handed to the core exactly that much later, at its own cycle. The times between edges (a `SoftwareSerial` frame's bits, a pulse's width, an encoder's two channels) are the wire's to the cycle; pin-change and external interrupts fire at the edge's own cycle.
 
 ### Arduino compatibility
 
@@ -162,6 +162,7 @@ The Arduino functions and the libraries that come with the AVR core are tried wi
 | --- | --- | --- |
 | `tone(8, 1000)` | the frequency on D8, over 60 ms | 1000.1 Hz, 61 periods |
 | `SoftwareSerial` (9600) | sends "Merhaba" on D11, reads "Selam" given on D10 | "Merhaba" decoded from D11, "Selam" read |
+| `SoftwareSerial` (38400), in a world | sets an HC-05 up in its AT mode (D11 → RXD, TXD → D10, EN on 3V3) | all four answers right (`Hc05Tests`) |
 | `pulseIn(7, HIGH)` | a 1234 µs pulse on D7 | 1229 µs (the library works the time out from a loop count) |
 | `attachInterrupt(…, FALLING)` | 25 falling edges on D2 | 25 |
 | `analogWrite` | D3, D5, D6, D9, D10, D11 | D5 and D6 at 976.6 Hz, the others at 490.2 Hz; duty by the value |
@@ -361,7 +362,7 @@ The **Raspberry Pi Pico** is under **Boards**. Its sketch is built with the Ardu
 - `analogWriteRange()` and `analogWriteFreq()`: the range is the PWM counter's top (255 and 1 kHz by default).
 - The board itself: VBUS (USB) reaches VSYS through a Schottky, the RT6150 buck-boost makes 3V3 from VSYS; 3V3_EN turns the regulator off, RUN is the reset; the green built-in LED is on GP25 behind 470 Ω.
 
-How true it is, `Rp2040Tests`: the LED draws 2.7 mA, a potentiometer at three quarters of 3V3 reads 767 on A0, `delay(7)` lasts 7 ms, `loop1()` turns every 50 ms beside `loop()`, and `analogWrite(250)` on a 1000 range is 25 % at 20 kHz. The UARTs are on their pins: `Serial1` GP0 (TX) / GP1 (RX), `Serial2` GP8 / GP9, other pins with `setTX()`/`setRX()`; `Serial` is the USB. In the **Pico: Two Cores** example on the start page core 0 sets the brightness of the LED on GP15 from the potentiometer on GP26 and core 1 blinks the built-in LED on its own; in its test the LED draws 4.9 mA while on and 3.0 mA on average at a 60 % duty. `analogWrite()` gives the pin to the PWM itself, no `pinMode()` needed (as on the board). Not yet: PIO, the Pico W's radio and a real-chip emulator.
+How true it is, `Rp2040Tests`: the LED draws 2.7 mA, a potentiometer at three quarters of 3V3 reads 767 on A0, `delay(7)` lasts 7 ms, `loop1()` turns every 50 ms beside `loop()`, and `analogWrite(250)` on a 1000 range is 25 % at 20 kHz. The UARTs are on their pins: `Serial1` GP0 (TX) / GP1 (RX), `Serial2` GP8 / GP9, other pins with `setTX()`/`setRX()`; `Serial` is the USB. In the **Pico: Two Cores** example on the start page core 0 sets the brightness of the LED on GP15 from the potentiometer on GP26 and core 1 blinks the built-in LED on its own; in its test the LED draws 4.9 mA while on and 3.0 mA on average at a 60 % duty. `analogWrite()` gives the pin to the PWM itself, no `pinMode()` needed (as on the board). The **Raspberry Pi Pico W** is under Boards too: the same board and pins with a CYW43439 (2.4 GHz Wi-Fi) beside the RP2040. Its sketch sees Arduino-Pico's Pico W names (`ARDUINO_RASPBERRY_PI_PICO_W`, `LED_BUILTIN` = 64: the LED is on the CYW43439's GPIO0), `WiFi.h` joins the world's radio as on an ESP32 (modem, UDP/TCP, internet server) under a Raspberry Pi address (28:CD:C1). With the radio on the board draws about 40 mA more. A plain Pico has no radio: the same sketch finds no network. Not yet: PIO, the Pico W's Bluetooth and a real-chip emulator.
 
 ## Code of boards in the world
 

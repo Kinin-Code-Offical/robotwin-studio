@@ -52,6 +52,9 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
         /// </summary>
         public double WifiExtraCurrent { get; set; } = 0.05;
 
+        /// <summary>[pico-w] The board has a radio (every ESP32, a Pico W); a plain Pico has none and its Wi-Fi never starts.</summary>
+        public bool HasRadio { get; set; } = true;
+
         public double BtExtraCurrent { get; set; } = 0.05;
         public double ResetCurrent { get; set; } = 0.002;
         public double DeepSleepCurrent { get; set; } = 10e-6;
@@ -234,7 +237,8 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             for (int g = 0; g < _gpio.Length; g++)
             {
                 var s = new Gpio();
-                string? name = Options.Rp2040 ? (g < 30 ? "GP" + g.ToString(System.Globalization.CultureInfo.InvariantCulture) : null) : Esp32Gpio.PinName(g);
+                // [pico-w] index 30 is a Pico W's CYW43439 GPIO0 (pin 64 in the sketch), where its LED is
+                string? name = Options.Rp2040 ? (g < 30 ? "GP" + g.ToString(System.Globalization.CultureInfo.InvariantCulture) : g == Design.Rp2040Parts.WlGpio0 ? "WL_GPIO0" : null) : Esp32Gpio.PinName(g);
                 if (name != null && (Options.Rp2040 || !Esp32Gpio.IsFlashPin(g)))
                 {
                     s.Pin = circuit.Device<DigitalPin>(boardRefDes + "." + name);
@@ -1356,6 +1360,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             if (op == Esp32RadioOp.LedStripWrite) return OnLedStripWrite(input, inputLength);
             if (op == Esp32RadioOp.UartPins) return OnUartPins(input, inputLength);
             if (op >= Esp32RadioOp.FlashRead && op <= Esp32RadioOp.FlashErase) return OnFlashRequest(op, input, inputLength, output, outputCapacity);
+            if (!Options.HasRadio) return op == Esp32RadioOp.Reset ? Esp32RadioOp.NoHardware : Esp32RadioOp.NotSupported;   // [pico-w]
             var radio = Radio;
             if (radio == null) return Esp32RadioOp.NotSupported;
             try

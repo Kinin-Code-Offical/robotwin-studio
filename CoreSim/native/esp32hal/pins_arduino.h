@@ -7,7 +7,12 @@
 /* [rp2040] variants/rpipico/pins_arduino.h (Arduino-Pico): 30 GPIOs, the LED on GP25, ADC on GP26-29 */
 #define NUM_DIGITAL_PINS 30
 #define NUM_ANALOG_INPUTS 4
+#ifdef ARDUINO_RASPBERRY_PI_PICO_W
+/* [pico-w] variants/rpipicow: the LED is on the CYW43439's GPIO0, which the core calls pin 64 */
+#define PIN_LED (64u)
+#else
 #define PIN_LED (25u)
+#endif
 #define PIN_SERIAL1_TX (0u)
 #define PIN_SERIAL1_RX (1u)
 #define PIN_SERIAL2_TX (8u)
@@ -25,7 +30,7 @@
 #define PIN_WIRE1_SDA (26u)
 #define PIN_WIRE1_SCL (27u)
 #ifdef __cplusplus
-static const uint8_t LED_BUILTIN = 25;
+static const uint8_t LED_BUILTIN = PIN_LED;
 #define LED_BUILTIN LED_BUILTIN
 static const uint8_t TX = 0;
 static const uint8_t RX = 1;

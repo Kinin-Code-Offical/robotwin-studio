@@ -121,6 +121,29 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal(ProjectCheck.CodeArea, issue.Area);
         }
 
+        /// <summary>
+        /// [rp2040] A Pico W in a world, its code with the default target a world object's code keeps: it is checked as the
+        /// HAL model's (MSVC, the HAL's headers such as WiFi.h), not as an Uno's (where WiFi.h is no library at all).
+        /// </summary>
+        [Fact]
+        public void APicoIsCheckedAsTheHalModelsNotAsAnUnos()
+        {
+            var world = new WorldDocument();
+            world.Objects.Add(new WorldObject
+            {
+                Name = "Pico W", Kind = WorldObjectKind.Component, PartId = Rp2040Parts.PicoWId,
+                Firmware = new FirmwareSource { Source = "#include <WiFi.h>\nvoid setup(){ WiFi.begin(\"a\", \"b\"); }\nvoid loop(){}\n" }
+            });
+            var env = Env();
+            env.HeaderAvailable = (h, esp32) => esp32 && h == "WiFi.h";
+            Assert.Empty(ProjectCheck.Check(world, env));
+            var noMsvc = Env(msvc: false);
+            noMsvc.HeaderAvailable = (h, esp32) => esp32;
+            var issue = Assert.Single(ProjectCheck.Check(world, noMsvc));
+            Assert.Equal(IssueFix.Msvc, issue.Fix);
+            Assert.StartsWith("Pico kodu", issue.Text);
+        }
+
         [Fact]
         public void AWorldChecksItsPartsItsBoardsAndTheirDesigns()
         {

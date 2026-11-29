@@ -21,7 +21,10 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
         Beacon,
 
         /// <summary>[spp] A Bluetooth serial module on a board's UART (HC-05 / HC-06).</summary>
-        BtModule
+        BtModule,
+
+        /// <summary>[pico-w] A Raspberry Pi Pico W: its CYW43439's Wi-Fi.</summary>
+        PicoW
     }
 
     /// <summary>Packet counters of a node and a short history for packets/second.</summary>

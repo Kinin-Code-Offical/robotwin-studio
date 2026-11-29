@@ -163,10 +163,19 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
         /// .ino/.cpp file (other .ino tabs and .cpp/.c files in its folder are included, like
         /// the Arduino IDE) or the sketch source text itself.
         /// </summary>
+        /// <summary>[pico-w] This build is a Pico W's (its sketch came with <see cref="Design.Rp2040Parts.PicoWMarker"/>).</summary>
+        private bool _picoW;
+
         public Esp32BuildResult Compile(string sketchSourceOrPath, string outputDir)
         {
             if (sketchSourceOrPath == null) throw new ArgumentNullException(nameof(sketchSourceOrPath));
             if (string.IsNullOrWhiteSpace(outputDir)) throw new ArgumentException("Output directory required.", nameof(outputDir));
+            if (sketchSourceOrPath.StartsWith(Design.Rp2040Parts.PicoWMarker, StringComparison.Ordinal))
+            {
+                _picoW = true;
+                sketchSourceOrPath = sketchSourceOrPath.Substring(Design.Rp2040Parts.PicoWMarker.Length);
+            }
+
             if (sketchSourceOrPath.StartsWith("//@robotwin-sketch", StringComparison.Ordinal))
             {
                 // [code] A sketch of several files (Formats.FirmwareSource.Bundle): laid out in a folder, compiled from its main file.
@@ -299,7 +308,10 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                 string? fastLed = Esp32FastLedOverlay.Apply(result.Libraries, Path.Combine(buildDir, "fastled"), log, vla);   // [esp32fast]
                 var libIncludes = new StringBuilder();
                 foreach (var dir in result.Libraries.SelectMany(l => l.IncludeDirs)) libIncludes.Append(" /I\"").Append(dir).Append('"');
-                var defines = new StringBuilder(IsRp2040 ? Rp2040Defines : BoardDefines);
+                // [pico-w] a Pico W's sketch (its marker on the first line) sees Arduino-Pico's Pico W names
+                var defines = new StringBuilder(!IsRp2040 ? BoardDefines
+                    : _picoW ? Rp2040Defines.Replace("/DARDUINO_RASPBERRY_PI_PICO=1", "/DARDUINO_RASPBERRY_PI_PICO_W=1 /DPICO_CYW43_SUPPORTED=1")
+                    : Rp2040Defines);
                 if (vla != null && vla.Any) defines.Append(" /FI\"rw_vla.h\"");   // the rewritten declarations' type
                 foreach (var d in Defines) defines.Append(" /D\"").Append(d).Append('"');
                 // [esp32fast] FastLED on its PC platform, every unit starting with its prelude

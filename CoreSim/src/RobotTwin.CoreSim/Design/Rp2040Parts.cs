@@ -20,6 +20,27 @@ namespace RobotTwin.CoreSim.Design
         public const string PicoId = "rpi-pico";
 
         /// <summary>
+        /// [pico-w] The Pico W: the same board and pins with an Infineon CYW43439 for 2.4 GHz Wi-Fi beside the RP2040 (on
+        /// GP23–25 and GP29 inside the board); its LED is on the CYW43439's own GPIO0, which Arduino-Pico calls pin 64.
+        /// </summary>
+        public const string PicoWId = "rpi-pico-w";
+
+        /// <summary>
+        /// [pico-w] The first line a Pico W's sketch is built with: the build takes Arduino-Pico's Pico W names from it
+        /// (ARDUINO_RASPBERRY_PI_PICO_W, LED_BUILTIN 64), in its own cache apart from a Pico's.
+        /// </summary>
+        public const string PicoWMarker = "//@robotwin rp2040 pico-w\n";
+
+        /// <summary>
+        /// [pico-w] What the CYW43439 adds to the board's draw while its radio is on (A): it receives at about 40 mA from its
+        /// 3.3 V (its datasheet's receive current); a Pico W with Wi-Fi up draws about twice a plain Pico's.
+        /// </summary>
+        public const double WifiCurrent = 0.04;
+
+        /// <summary>The internal GPIO index the model gives the CYW43439's GPIO0 (pin 64 in the sketch).</summary>
+        public const int WlGpio0 = 30;
+
+        /// <summary>
         /// From reset to setup(): the boot ROM, boot2 setting up the flash's XIP and Arduino-Pico's start (clocks, USB) take
         /// about 20 ms on a Pico, where an ESP32's bootloader takes about 300.
         /// </summary>
@@ -38,7 +59,10 @@ namespace RobotTwin.CoreSim.Design
             "GP19", "GP18", "GND5", "GP17", "GP16"
         };
 
-        public static bool IsRp2040Part(string? partId) => string.Equals(partId, PicoId, StringComparison.OrdinalIgnoreCase);
+        public static bool IsRp2040Part(string? partId) => string.Equals(partId, PicoId, StringComparison.OrdinalIgnoreCase) || IsPicoW(partId);
+
+        /// <summary>[pico-w] A Pico W (Wi-Fi on the board).</summary>
+        public static bool IsPicoW(string? partId) => string.Equals(partId, PicoWId, StringComparison.OrdinalIgnoreCase);
 
         /// <summary>The pin a GPIO is on ("GP7"), or null for one the board does not bring out (GP23–25, GP29 are on the board itself).</summary>
         public static string? PinName(int gpio) => gpio >= 0 && gpio <= 28 && (gpio <= 22 || gpio >= 26) ? "GP" + gpio.ToString(CultureInfo.InvariantCulture) : null;
@@ -46,19 +70,29 @@ namespace RobotTwin.CoreSim.Design
         public static void Register(PartLibrary lib)
         {
             if (lib == null) throw new ArgumentNullException(nameof(lib));
+            Register(lib, false);
+            Register(lib, true);
+        }
+
+        private static void Register(PartLibrary lib, bool wireless)
+        {
             var part = new PartDefinition
             {
-                Id = PicoId,
-                Name = "Raspberry Pi Pico",
+                Id = wireless ? PicoWId : PicoId,
+                Name = wireless ? "Raspberry Pi Pico W" : "Raspberry Pi Pico",
                 Category = StandardParts.Boards,
                 RefPrefix = "U",
                 Symbol = SymbolKind.Board,
-                SymbolVariant = "pico",
+                SymbolVariant = wireless ? "pico w" : "pico",
                 Footprint = "RPI-PICO",
                 ValueKey = string.Empty,
-                Description = "RP2040 (iki Cortex-M0+ çekirdek, 133 MHz): çizim Arduino-Pico'nun adlarıyla, RobotWin'in Arduino modeliyle çalışır. " +
-                              "GP0–GP28 (3,3 V), yerleşik LED GP25'te, ADC0–2 GP26–28'de (12 bit, analogRead varsayılan 10 bit). VBUS (USB 5 V) " +
-                              "Schottky ile VSYS'e, RT6150 buck-boost VSYS'ten (1,8–5,5 V) 3V3'e. RUN sıfırlama, 3V3_EN regülatörü kapatır."
+                Description = wireless
+                    ? "RP2040 ve CYW43439 (2,4 GHz Wi-Fi): çizim Arduino-Pico'nun Pico W adlarıyla, RobotWin'in Arduino modeliyle çalışır; WiFi.h " +
+                      "dünyanın radyosuna bağlanır (modem, erişim noktası, UDP/TCP, internet sunucusu). Yerleşik LED CYW43439'un GPIO0'ında " +
+                      "(LED_BUILTIN = 64). GP0–GP28 (3,3 V), ADC0–2 GP26–28'de. Radyo açıkken kart yaklaşık 40 mA fazla çeker. Pinleri Pico'nunkiyle aynı."
+                    : "RP2040 (iki Cortex-M0+ çekirdek, 133 MHz): çizim Arduino-Pico'nun adlarıyla, RobotWin'in Arduino modeliyle çalışır. " +
+                      "GP0–GP28 (3,3 V), yerleşik LED GP25'te, ADC0–2 GP26–28'de (12 bit, analogRead varsayılan 10 bit). VBUS (USB 5 V) " +
+                      "Schottky ile VSYS'e, RT6150 buck-boost VSYS'ten (1,8–5,5 V) 3V3'e. RUN sıfırlama, 3V3_EN regülatörü kapatır."
             };
             part.Parameters.Add(new ParameterDefinition("usb", "USB bağlı", "true", "", new[] { "true", "false" }));
             part.Parameters.Add(new ParameterDefinition("idle", "Çalışma akımı", "25m", "A"));
@@ -69,14 +103,17 @@ namespace RobotTwin.CoreSim.Design
             part.HalfWidth = 6;
             part.HalfHeight = rows;
             part.InternalConnections.Add(new[] { "GND", "GND2", "GND3", "GND4", "GND5", "GND6", "GND7", "AGND" });
-            part.Build = Build;
+            part.Build = c => Build(c, wireless);
             lib.Add(part);
             // in the part library under Boards, as the ESP32 boards are
-            lib.AddPreset(new PartPreset(PicoId, "Raspberry Pi Pico", part.Id, StandardParts.Boards,
-                "RP2040, iki Cortex-M0+ çekirdek 133 MHz, 2 MB flash, GP25'te yeşil LED, 3.3 V lojik, 40 pin", new Dictionary<string, string>()));
+            lib.AddPreset(wireless
+                ? new PartPreset(PicoWId, "Raspberry Pi Pico W", part.Id, StandardParts.Boards,
+                    "RP2040 ve CYW43439 Wi-Fi (2,4 GHz), 2 MB flash, LED CYW43439'ta, 3.3 V lojik, 40 pin", new Dictionary<string, string>())
+                : new PartPreset(PicoId, "Raspberry Pi Pico", part.Id, StandardParts.Boards,
+                    "RP2040, iki Cortex-M0+ çekirdek 133 MHz, 2 MB flash, GP25'te yeşil LED, 3.3 V lojik, 40 pin", new Dictionary<string, string>()));
         }
 
-        private static void Build(PartBuildContext c)
+        private static void Build(PartBuildContext c, bool wireless)
         {
             int vsys = c.Pin("VSYS"), vbus = c.Pin("VBUS"), v3 = c.Pin("3V3"), gnd = c.Pin("GND"), run = c.Pin("RUN"), en = c.Pin("3V3_EN");
             if (c.Flag("usb") || WirelessParts.UsbFromCable(c))
@@ -117,9 +154,10 @@ namespace RobotTwin.CoreSim.Design
                 });
             }
 
-            // GP25: the green LED on the board through its 470 Ω (not on the header)
-            int led = c.Internal("GP25"), a = c.Internal("led");
-            c.Add(new DigitalPin(c.Sub("GP25"), led, v3, gnd) { DriveResistance = 70.0, PullupResistance = 50e3, AbsoluteMaxCurrent = 0.05 });
+            // the green LED on the board through its 470 Ω (not on the header): on GP25, on a Pico W on the CYW43439's GPIO0
+            string driver = wireless ? "WL_GPIO0" : "GP25";
+            int led = c.Internal(driver), a = c.Internal("led");
+            c.Add(new DigitalPin(c.Sub(driver), led, v3, gnd) { DriveResistance = 70.0, PullupResistance = 50e3, AbsoluteMaxCurrent = 0.05 });
             c.Add(new Resistor(c.Sub("RLED"), led, a, 470));
             c.Add(new Led(c.Sub("LED"), a, gnd, 2.0, 0.02));
         }

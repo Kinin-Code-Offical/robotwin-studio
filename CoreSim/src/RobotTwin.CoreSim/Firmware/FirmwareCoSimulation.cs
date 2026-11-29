@@ -133,14 +133,7 @@ namespace RobotTwin.CoreSim.Firmware
             InBrownOut = brownOut;
             if (!double.IsNaN(vcc)) Mcu.Vcc = vcc;
 
-            for (int i = 0; i < _pins.Length; i++)
-            {
-                var pin = _pins[i];
-                if (pin == null) continue;
-                Mcu.SetPinInput(i, pin.DigitalValue);
-                if (i >= 14) Mcu.SetAnalogInput(i - 14, pin.Voltage);
-            }
-
+            FeedInputs(now);
             FeedUartRx(now);
 
             ulong startCycle = Mcu.Cycles;
@@ -191,6 +184,69 @@ namespace RobotTwin.CoreSim.Firmware
             string text = Mcu.ReadSerial();
             if (text.Length > 0) SerialOutput?.Invoke(text);
             return Mcu.Halted ? Math.Max(0, Math.Min(dt, ProgramTime - now)) : dt;
+        }
+
+        /// <summary>
+        /// [edges] How late the core sees what the wires did: the circuit runs after the core's slice, so a level change is
+        /// known a slice later; every change is replayed this much after it happened, at its own cycle, so the times between
+        /// edges (a SoftwareSerial frame's bits, a pulse's width, two encoder channels) are the wire's to the cycle. The
+        /// slices are at most this long (the firmware slice), so a replay never falls before the core's present.
+        /// </summary>
+        public const double InputLatency = 50e-6;
+
+        private bool[]? _inputTimed;
+        private bool[]? _queuedLevel;
+
+        /// <summary>
+        /// [edges] The input pins' levels: every crossing the circuit recorded on a pin the chip does not drive, queued at
+        /// its cycle plus <see cref="InputLatency"/>; a pin the chip drives reads its own level at once, as before. D0 is the
+        /// USART's while its receiver is on (<see cref="FeedUartRx"/>). The ADC channels read the voltage at the slice.
+        /// </summary>
+        private void FeedInputs(double now)
+        {
+            _inputTimed ??= new bool[_pins.Length];
+            _queuedLevel ??= new bool[_pins.Length];
+            ulong Cycle(double t) => (ulong)Math.Max(0, (long)_epochCycles + (long)Math.Round((t - _epochTime) * Mcu.ClockHz));
+            ulong latency = (ulong)Math.Round(InputLatency * Mcu.ClockHz);
+            for (int i = 0; i < _pins.Length; i++)
+            {
+                var pin = _pins[i];
+                if (pin == null) continue;
+                if (i >= 14) Mcu.SetAnalogInput(i - 14, pin.Voltage);
+                bool driven = Mcu.GetPin(i).Driving;
+                if (i == 0 || driven || !_inputTimed[i])
+                {
+                    // D0 (the USART's when on), a pin the chip drives, or the first look: the level as it is now
+                    if (i != 0 && !_inputTimed[i])
+                    {
+                        pin.RecordEdges = true;
+                        pin.TakeEdges();
+                        _inputTimed[i] = true;
+                    }
+                    else if (i != 0)
+                    {
+                        pin.TakeEdges();
+                    }
+
+                    Mcu.SetPinInput(i, pin.DigitalValue);
+                    _queuedLevel[i] = pin.DigitalValue;
+                    continue;
+                }
+
+                foreach (var (t, level) in pin.TakeEdges())
+                {
+                    if (level == _queuedLevel[i]) continue;
+                    Mcu.QueuePinInput(i, level, Math.Max(Mcu.Cycles, Cycle(t) + latency));
+                    _queuedLevel[i] = level;
+                }
+
+                if (pin.DigitalValue != _queuedLevel[i])
+                {
+                    // a change no edge was recorded for (the operating point): from now, a latency later
+                    Mcu.QueuePinInput(i, pin.DigitalValue, Mcu.Cycles + latency);
+                    _queuedLevel[i] = pin.DigitalValue;
+                }
+            }
         }
 
         /// <summary>

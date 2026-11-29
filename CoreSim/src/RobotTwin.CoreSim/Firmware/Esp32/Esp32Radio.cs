@@ -12,6 +12,9 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
         /// <summary>Returned by the host when it has no radio medium: the HAL falls back to its stand-alone stub.</summary>
         public const int NotSupported = -1;
 
+        /// <summary>[pico-w] <see cref="Reset"/>'s answer on a board with no radio at all (a plain Pico): Wi-Fi never starts.</summary>
+        public const int NoHardware = -3;
+
         public const int Reset = 0x01;            // in: -                         out: -
         public const int Info = 0x02;             // in: -                         out: u8 mac[6]
 

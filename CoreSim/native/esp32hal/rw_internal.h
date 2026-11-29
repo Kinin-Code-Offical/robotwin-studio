@@ -141,6 +141,7 @@ void flash_erase(const char* key);                         /* that key; ending i
 /* ---- radio medium (rw_radio.cpp): RW_RADIO_UNSUPPORTED when the host has none ---- */
 int radio(int op, const void* in, int in_len, void* out, int out_cap);
 bool radio_available();
+bool radio_absent();   /* [pico-w] the board has no radio at all: Wi-Fi never starts */
 const uint8_t* radio_mac();   /* base MAC (from the host, or the stub default) */
 void hal_ble_reset();         /* BLE.cpp */
 void hal_bp32_reset();        /* Bluepad32.cpp */

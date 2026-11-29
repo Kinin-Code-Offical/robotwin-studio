@@ -86,6 +86,7 @@ typedef struct rw_host_api {
 
 /* radio_request op codes (keep in sync with Esp32Radio.cs / Esp32RadioOp) */
 #define RW_RADIO_UNSUPPORTED     (-1)
+#define RW_RADIO_NO_HARDWARE     (-3)  /* [pico-w] RW_RADIO_RESET's answer on a board with no radio at all (a plain Pico) */
 #define RW_RADIO_RESET           0x01  /* chip reset: the medium forgets this node's radio state */
 #define RW_RADIO_INFO            0x02  /* out: u8 mac[6] (base MAC; AP = +1, BT = +2) */
 #define RW_RADIO_WIFI_MODE       0x10  /* in: i32 mode */

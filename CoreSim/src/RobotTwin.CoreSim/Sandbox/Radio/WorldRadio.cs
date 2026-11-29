@@ -79,12 +79,16 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
             // ---- ESP32 boards (free-standing or on designed boards)
             if (circuit != null)
             {
-                foreach (var prog in circuit.Programmables.Where(p => IsEsp32(p.Definition)))
+                foreach (var prog in circuit.Programmables.Where(p => IsEsp32(p.Definition) || Rp2040Parts.IsPicoW(p.Definition.Id)))
                 {
                     var o = world.Find(prog.ObjectId);
                     if (o == null) continue;
                     string id = prog.ObjectId + (o.Kind == WorldObjectKind.Board ? "/" + prog.InnerRefDes : string.Empty);
-                    var node = m.Add(new Esp32RadioNode(id, o.Name + (o.Kind == WorldObjectKind.Board ? " " + prog.InnerRefDes : string.Empty), MacFor(id, EspressifOui)));
+                    // [pico-w] a Pico W's CYW43439 on the same medium, under Raspberry Pi's address block
+                    bool picoW = Rp2040Parts.IsPicoW(prog.Definition.Id);
+                    var oui = picoW ? new byte[] { 0x28, 0xCD, 0xC1 } : EspressifOui;
+                    var node = m.Add(new Esp32RadioNode(id, o.Name + (o.Kind == WorldObjectKind.Board ? " " + prog.InnerRefDes : string.Empty), MacFor(id, oui),
+                        picoW ? RadioNodeKind.PicoW : RadioNodeKind.Esp32));
                     node.Position = Pos(o, 0.012);
                     node.IsOn = () => false;   // switched on when its co-simulation attaches
                 }

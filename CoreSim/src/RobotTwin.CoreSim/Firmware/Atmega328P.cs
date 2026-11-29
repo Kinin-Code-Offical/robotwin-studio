@@ -233,10 +233,13 @@ namespace RobotTwin.CoreSim.Firmware
                     return;
                 }
 
+                if (_timedInputs.Count > 0 && _timedInputs[0].Cycle <= Cycles) ApplyTimedInputs();   // [edges]
                 int spent;
                 if (_sleeping)
                 {
-                    spent = (int)Math.Min(64, target - (long)Cycles);
+                    // asleep until something wakes it: a queued edge wakes it at its own cycle, not up to 64 later
+                    long until = Math.Min(target, NextTimedInput > Cycles ? (long)Math.Min(NextTimedInput, (ulong)long.MaxValue) : target);
+                    spent = (int)Math.Min(64, until - (long)Cycles);
                     if (spent < 1) spent = 1;
                 }
                 else if (_interruptInhibit == 0 && _i && TryEnterInterrupt())

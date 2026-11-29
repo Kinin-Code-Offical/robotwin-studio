@@ -100,6 +100,37 @@ namespace RobotTwin.CoreSim.Firmware
             DetectPinChanges();
         }
 
+        /// <summary>
+        /// [edges] Input levels the outside world takes at given cycles, in cycle order: each is applied when the core
+        /// reaches it (before the instruction there), so a pin-change or external interrupt fires at the edge's own cycle
+        /// and a bit-banged receiver (SoftwareSerial) samples the line as it was.
+        /// </summary>
+        private readonly List<(ulong Cycle, int Pin, bool High)> _timedInputs = new List<(ulong, int, bool)>();
+
+        /// <summary>[edges] An input level the pin takes at <paramref name="cycle"/> (now, when it has passed).</summary>
+        public void QueuePinInput(int pin, bool high, ulong cycle)
+        {
+            if (pin < 0 || pin >= PinCount) return;
+            int at = _timedInputs.Count;
+            while (at > 0 && _timedInputs[at - 1].Cycle > cycle) at--;
+            _timedInputs.Insert(at, (cycle, pin, high));
+        }
+
+        /// <summary>[edges] The cycle of the next queued input level (ulong.MaxValue: none).</summary>
+        private ulong NextTimedInput => _timedInputs.Count > 0 ? _timedInputs[0].Cycle : ulong.MaxValue;
+
+        private void ApplyTimedInputs()
+        {
+            int n = 0;
+            while (n < _timedInputs.Count && _timedInputs[n].Cycle <= Cycles)
+            {
+                var (_, pin, high) = _timedInputs[n++];
+                SetPinInput(pin, high);
+            }
+
+            if (n > 0) _timedInputs.RemoveRange(0, n);
+        }
+
         /// <summary>Voltage on an ADC channel (A0-A7).</summary>
         public void SetAnalogInput(int channel, double volts)
         {

@@ -157,6 +157,12 @@ bool WiFiClass::mode(wifi_mode_t m) {
 }
 
 wl_status_t WiFiClass::begin(const char* ssid, const char* passphrase, int32_t, const uint8_t*, bool connect) {
+    if (rw::radio_absent()) {
+        // [pico-w] a board without a radio (a plain Pico): nothing to start
+        rw::log_once(0x701, RW_LOG_WARN, "WiFi: this board has no radio (a Raspberry Pi Pico has none; the Pico W has the CYW43439)");
+        return WL_NO_SHIELD;
+    }
+
     stub_notice();
     rw::charge(rw::cost(2000000.0));
     if (!ssid || !*ssid || strlen(ssid) > 32) {
@@ -225,6 +231,7 @@ wl_status_t WiFiClass::begin() {
 
 wl_status_t WiFiClass::status() {
     rw::charge(rw::cost(1000.0));
+    if (rw::radio_absent()) return WL_NO_SHIELD;
     if (med()) {
         refresh();
         return (wl_status_t)_medStatus;

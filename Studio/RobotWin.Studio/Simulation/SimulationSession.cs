@@ -846,6 +846,8 @@ namespace RobotWin.Studio.Simulation
 
             // [esp32hw] The hardware-compatible mode runs the real-chip build on our Xtensa emulator when there is one.
             if (!rp2040 && RobotTwin.CoreSim.Design.Esp32Parts.IsHardwareMode(part.Parameters) && AttachEmulatedEsp32(part, source!, fileName)) return;
+            bool picoW = rp2040 && RobotTwin.CoreSim.Design.Rp2040Parts.IsPicoW(part.PartId);   // [pico-w]
+            if (picoW) source = RobotWin.Studio.Firmware.ArduinoCompiler.PicoWSource(source!);
             string key = rp2040 ? RobotWin.Studio.Firmware.ArduinoCompiler.PicoKey(source!) : source!;
 
             string? dll = RobotWin.Studio.Firmware.ArduinoCompiler.CachedEsp32Dll(key);
@@ -873,7 +875,11 @@ namespace RobotWin.Studio.Simulation
             {
                 string refDes = part.RefDes;
                 var cosim = new RobotTwin.CoreSim.Firmware.Esp32.Esp32CoSimulation(dll, Compiled!, refDes, null, rp2040
-                    ? new RobotTwin.CoreSim.Firmware.Esp32.Esp32Options { Rp2040 = true, BootMessages = false, BootDelay = RobotTwin.CoreSim.Design.Rp2040Parts.BootDelay }
+                    ? new RobotTwin.CoreSim.Firmware.Esp32.Esp32Options
+                    {
+                        Rp2040 = true, BootMessages = false, BootDelay = RobotTwin.CoreSim.Design.Rp2040Parts.BootDelay,
+                        WifiExtraCurrent = picoW ? RobotTwin.CoreSim.Design.Rp2040Parts.WifiCurrent : 0, BtExtraCurrent = 0, HasRadio = picoW   // [pico-w]
+                    }
                     : null);
                 cosim.SerialOutput += AppendSerial;
                 _esp32.Add(cosim);

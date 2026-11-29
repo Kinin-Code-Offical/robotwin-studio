@@ -220,6 +220,36 @@ void loop() { delay(10); }
             }
         }
 
+        /// <summary>
+        /// [hc05-at] The everyday way to set an HC-05 up: an Uno's SoftwareSerial (bit-banged on D11, read by its pin-change
+        /// interrupt on D10) at 38 400 baud, EN on the Uno's 3V3 at power-up. The AVR's own edges and the module's frames
+        /// meet on the wires as on a breadboard (Fixtures/hc05-at-uno.ino, built with arduino-cli into its .hex).
+        /// </summary>
+        [Fact]
+        public void AnUnosSoftwareSerialSetsAnHc05UpInItsAtMode()
+        {
+            var lib = PartLibrary.Default;
+            var w = new WorldDocument();
+            var uno = w.AddComponent(lib, "arduino-uno", new WorldPose());
+            uno.Parameters["firmware"] = Path.Combine(AppContext.BaseDirectory, "Fixtures", "hc05-at-uno.hex");
+            var hc = w.AddComponent(lib, "hc-05", new WorldPose { X = 0.06 });
+            Wire(w, uno, "5V", hc, "VCC");
+            Wire(w, uno, "GND1", hc, "GND");
+            Wire(w, uno, "3V3", hc, "EN");
+            Wire(w, uno, "D11", hc, "RXD");
+            Wire(w, hc, "TXD", uno, "D10");
+            using var runner = new WorldRunner(w, new RunnerOptions());
+            for (int i = 0; i < 150; i++) runner.Step(0.01);
+            foreach (var e in runner.DrainEvents()) _out.WriteLine($"[{e.Time:0.000}] {e.Source}: {e.Message}");
+            string text = string.Concat(runner.ReadSerial(null, false).Values);
+            _out.WriteLine(text);
+            Assert.Contains("1 OK|", text);
+            Assert.Contains("2 OK|", text);
+            Assert.Contains("3 +NAME:ROBOTWIN|OK|", text);
+            Assert.Contains("4 +VERSION:2.0-20100601|OK|", text);
+            Assert.Equal("ROBOTWIN", runner.Radio!.SerialModules.Single().Settings.Name);
+        }
+
         private const string PingSketch = @"
 void setup() {
   Serial.begin(115200);

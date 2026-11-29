@@ -406,7 +406,9 @@ namespace RobotWin.Studio.Pages
             if (ArduinoCompiler.IsRp2040(fqbn))
             {
                 // [rp2040] a Pico: the HAL model built as an RP2040's
-                TargetText.Text = Lang.T("RP2040 (Raspberry Pi Pico) · hızlı simülasyon: MSVC ile yerel derleme · Arduino-Pico API (GPIO, ADC, PWM, I²C, SPI, iki çekirdek)");
+                TargetText.Text = Lang.T(fqbn == ArduinoCompiler.Rp2040WTarget
+                    ? "RP2040 (Raspberry Pi Pico W) · hızlı simülasyon: MSVC ile yerel derleme · Arduino-Pico API (GPIO, ADC, PWM, I²C, SPI, iki çekirdek, Wi-Fi)"
+                    : "RP2040 (Raspberry Pi Pico) · hızlı simülasyon: MSVC ile yerel derleme · Arduino-Pico API (GPIO, ADC, PWM, I²C, SPI, iki çekirdek)");
                 ModeBadgeText.Text = Lang.T("Hızlı simülasyon");
                 return;
             }

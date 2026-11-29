@@ -243,6 +243,76 @@ void loop() {
             }
         }
 
+        private const string WifiSketch = @"
+#include <WiFi.h>
+void setup() {
+  Serial.begin(115200);
+  pinMode(LED_BUILTIN, OUTPUT);
+#if defined(ARDUINO_RASPBERRY_PI_PICO_W)
+  Serial.println(""pico w"");
+#endif
+  WiFi.begin(""RoboTwin-Ev"", ""12345678"");
+  unsigned long t0 = millis();
+  while (WiFi.status() != WL_CONNECTED && millis() - t0 < 2000) delay(50);
+  Serial.printf(""SONUC led=%d bagli=%d ip=%s mac=%s\n"", LED_BUILTIN, WiFi.status() == WL_CONNECTED, WiFi.localIP().toString().c_str(), WiFi.macAddress().c_str());
+}
+void loop() { digitalWrite(LED_BUILTIN, (millis() / 100) % 2); delay(10); }
+";
+
+        /// <summary>
+        /// [pico-w] A Pico W and the world's modem: its sketch sees the Pico W's names (LED_BUILTIN 64, on the CYW43439's
+        /// GPIO0), joins the network with WiFi.begin as an ESP32 would, under a Raspberry Pi address (28:CD:C1), lights its
+        /// LED, and draws the CYW43439's current while the radio is up. The same sketch on a plain Pico finds no network: it
+        /// has no radio.
+        /// </summary>
+        [Esp32Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void APicoWJoinsTheWorldsWifiAndAPicoCannot(bool wireless)
+        {
+            var lib = PartLibrary.Default;
+            var w = new WorldDocument();
+            var pico = w.AddComponent(lib, wireless ? Rp2040Parts.PicoWId : Rp2040Parts.PicoId, new WorldPose());
+            pico.Firmware = new FirmwareSource { FileName = "wifi.ino", Source = WifiSketch };
+            w.AddComponent(lib, "wifi-router", new WorldPose { X = 3.0 });
+            using var runner = new WorldRunner(w, new RunnerOptions { Rp2040Builder = PicoBuilder(_dir) });
+            var led = runner.Compiled!.Circuit.Devices.OfType<Led>().Single(d => d.Id.EndsWith(".LED", StringComparison.Ordinal));
+            var chip = runner.Compiled.Circuit.Devices.OfType<Esp32ChipLoad>().Single();
+            double ledMax = 0, chipAfter = 0;
+            for (int i = 0; i < 300; i++)
+            {
+                runner.Step(0.01);
+                ledMax = Math.Max(ledMax, led.Current);
+                if (i == 290) chipAfter = chip.Current;
+            }
+
+            foreach (var e in runner.DrainEvents()) _out.WriteLine($"[{e.Time:0.000}] {e.Source}: {e.Message}");
+            string text = string.Concat(runner.ReadSerial(null, false).Values);
+            _out.WriteLine(text);
+            _out.WriteLine($"LED {ledMax * 1000:0.00} mA, the chip's draw {chipAfter * 1000:0.0} mA");
+            var m = System.Text.RegularExpressions.Regex.Match(text, @"SONUC led=(\d+) bagli=(\d) ip=(\S+) mac=(\S+)");
+            Assert.True(m.Success, text);
+            if (wireless)
+            {
+                Assert.Contains("pico w", text);
+                Assert.Equal("64", m.Groups[1].Value);
+                Assert.Equal("1", m.Groups[2].Value);
+                Assert.StartsWith("192.168.", m.Groups[3].Value);
+                Assert.StartsWith("28:CD:C1", m.Groups[4].Value, StringComparison.OrdinalIgnoreCase);
+                Assert.InRange(ledMax, 0.0018, 0.0030);   // the LED on the CYW43439's GPIO0, through its resistor
+                Assert.InRange(chipAfter, 0.025 + 0.035, 0.025 + 0.045);   // the RP2040's run current and the radio's
+            }
+            else
+            {
+                Assert.DoesNotContain("pico w", text);
+                Assert.Equal("25", m.Groups[1].Value);
+                Assert.Equal("0", m.Groups[2].Value);   // no CYW43439 on a Pico
+                Assert.Equal("00:00:00:00:00:00", m.Groups[4].Value);   // and no address
+                Assert.InRange(ledMax, 0.0018, 0.0030);
+                Assert.InRange(chipAfter, 0.020, 0.030);
+            }
+        }
+
         /// <summary>RW_PICO_WORLD_SAVE=&lt;file.rwworld&gt;: the Pico, its potentiometer and its sketch, to open in the app.</summary>
         [Fact]
         public void APicoWorldCanBeSaved()
@@ -258,6 +328,16 @@ void loop() {
             w.Cables.Add(new WorldCable { Id = w.NextId("C"), A = new CableEnd { ObjectId = pico.Id, Pin = "GP26" }, B = new CableEnd { ObjectId = pot.Id, Pin = "W" } });
             Assert.Equal(Rp2040Parts.PicoId, WorldDocument.FromJson(w.ToJson()).Find(pico.Id)!.PartId);
             if (Environment.GetEnvironmentVariable("RW_PICO_WORLD_SAVE") is { Length: > 0 } save) w.Save(save);
+            if (Environment.GetEnvironmentVariable("RW_PICOW_WORLD_SAVE") is { Length: > 0 } saveW)
+            {
+                // [pico-w] a Pico W joining the world's modem
+                var ww = new WorldDocument();
+                var pw = ww.AddComponent(lib, Rp2040Parts.PicoWId, new WorldPose());
+                pw.Name = "Pico W";
+                pw.Firmware = new FirmwareSource { FileName = "wifi.ino", Source = WifiSketch };
+                ww.AddComponent(lib, "wifi-router", new WorldPose { X = 0.4 });
+                ww.Save(saveW);
+            }
         }
 
         [Esp32Fact]

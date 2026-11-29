@@ -2132,8 +2132,13 @@ namespace RobotWin.Studio.Pages
 
             template = SenseSnapshotTemplate(template);   // [sense] "id:studio:sensors…" view modes
             template = ParseTerrainSnapshot(template); // [terrain] "+arazi", "+boya", "+yakın"
-            var t = WorldTemplates.Find(template ?? "servo-arm") ?? WorldTemplates.All[1];
-            if (World == null || World.Title != t.Build().Title) _main.NewWorld(t.Build());
+            // a world file named on the command line is the picture's; without one, a template's
+            bool opened = template == null && World != null && World.Objects.Count > 0;
+            if (!opened)
+            {
+                var t = WorldTemplates.Find(template ?? "servo-arm") ?? WorldTemplates.All[1];
+                if (World == null || World.Title != t.Build().Title) _main.NewWorld(t.Build());
+            }
             OnShown();
             Scene.FrameAll();
             HmiSnapshotSetup();   // [hmi-designer] "…:hmi" / "…:hmi-designer": a PLC and a panel to show

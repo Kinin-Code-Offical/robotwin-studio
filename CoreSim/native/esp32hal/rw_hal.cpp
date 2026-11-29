@@ -77,11 +77,14 @@ int g_light_wake_cause = 0;             /* the last light sleep's wake-up cause 
 uint32_t g_min_free_heap = 0xFFFFFFFFu;
 
 #ifdef ROBOTWIN_RP2040
-/* [rp2040] GPIO0-29, every one an output, none on the flash (the QSPI pins are not GPIOs) */
-inline bool valid_pin(int p) { return p >= 0 && p < 30; }
+/* [rp2040] GPIO0-29, every one an output, none on the flash (the QSPI pins are not GPIOs); [pico-w] 30 is the CYW43439's
+   GPIO0 (pin 64 in a Pico W's sketch, where its LED is): on a plain Pico nothing is on it */
+inline int rw_pin(int p) { return p == 64 ? 30 : p; }
+inline bool valid_pin(int p) { return p >= 0 && p <= 30; }
 inline bool output_pin(int p) { return valid_pin(p); }
 inline bool flash_pin(int) { return false; }
 #else
+inline int rw_pin(int p) { return p; }
 inline bool valid_pin(int p) { return p >= 0 && p < 40 && p != 20 && p != 24 && !(p >= 28 && p <= 31); }
 inline bool output_pin(int p) { return valid_pin(p) && p < 34; }
 inline bool flash_pin(int p) { return p >= 6 && p <= 11; }
@@ -562,6 +565,7 @@ void rw_hal_pin_function(int pin, int mode, int level) {
 /* ======================================================================= GPIO */
 extern "C" void pinMode(uint8_t pin, uint8_t mode) {
     charge(cost(kCostPinMode));
+    pin = (uint8_t)rw_pin(pin);
     if (!valid_pin(pin)) {
         core_log(RW_LOG_ERROR, "esp32-hal-gpio.c", 102, "__pinMode", "Invalid IO %u selected", pin);
         return;
@@ -594,6 +598,7 @@ extern "C" void pinMode(uint8_t pin, uint8_t mode) {
 
 extern "C" void digitalWrite(uint8_t pin, uint8_t val) {
     charge(cost(kCostDigitalWrite));
+    pin = (uint8_t)rw_pin(pin);
     if (!valid_pin(pin)) {
         core_log(RW_LOG_ERROR, "esp32-hal-gpio.c", 145, "__digitalWrite", "Invalid IO %u selected", pin);
         return;
@@ -613,6 +618,7 @@ extern "C" void digitalWrite(uint8_t pin, uint8_t val) {
 
 extern "C" int digitalRead(uint8_t pin) {
     charge(cost(kCostDigitalRead));
+    pin = (uint8_t)rw_pin(pin);
     if (!valid_pin(pin)) return 0;
     const PinState& s = g_pins[pin];
     // Push-pull outputs read back the level they drive (the input buffer sees the pad);

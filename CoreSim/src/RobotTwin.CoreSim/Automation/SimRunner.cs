@@ -561,7 +561,8 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>[rp2040] A Raspberry Pi Pico: its sketch built as an RP2040's, run by the HAL model with the Pico's pins.</summary>
         private IEsp32Board? AttachRp2040(BoardInfo board, string source)
         {
-            string? dll = Options.Rp2040Builder?.Invoke(source);
+            bool wireless = Rp2040Parts.IsPicoW(board.PartId);
+            string? dll = Options.Rp2040Builder?.Invoke(wireless ? Rp2040Parts.PicoWMarker + source : source);   // [pico-w] built with its names
             if (dll == null)
             {
                 AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Warning, Esp32SketchCompiler.IsToolchainAvailable
@@ -573,7 +574,11 @@ namespace RobotTwin.CoreSim.Automation
             try
             {
                 var cosim = new Esp32CoSimulation(dll, Compiled!, board.RefDes, null,
-                    new Esp32Options { RandomSeed = (ulong)(uint)Seed * 2654435761UL + 1, Rp2040 = true, BootMessages = false, BootDelay = Rp2040Parts.BootDelay });
+                    new Esp32Options
+                    {
+                        RandomSeed = (ulong)(uint)Seed * 2654435761UL + 1, Rp2040 = true, BootMessages = false, BootDelay = Rp2040Parts.BootDelay,
+                        WifiExtraCurrent = wireless ? Rp2040Parts.WifiCurrent : 0, BtExtraCurrent = 0, HasRadio = wireless   // [pico-w] its CYW43439; a Pico has no radio
+                    });
                 string key = board.RefDes;
                 cosim.SerialOutput += text => AppendSerial(key, text);
                 Esp.Add(cosim);
