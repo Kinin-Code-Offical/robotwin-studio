@@ -35,7 +35,7 @@ Every detail and fix: [CHANGELOG.md](https://github.com/Kinin-Code-Offical/robot
 - **Working with many tabs:**
   - When the tabs do not fit, the strip scrolls with the mouse wheel and with arrows that appear. The active tab is always brought into view.
   - The **▾** button lists every open tab, the ones out of view too.
-  - Right-click and **Sabitle** (pin): the tab stays at the left with a pin where the close button is. A middle click and the bulk closes leave it open, and the file opens pinned next time too.
+  - Right-click and **Pin**: the tab stays at the left with a pin where the close button is. A middle click and the bulk closes leave it open, and the file opens pinned next time too.
   - **Ctrl+Shift+T** opens the closed file again.
 
 ### Changes
@@ -103,7 +103,7 @@ Every detail and fix: [CHANGELOG.md](https://github.com/Kinin-Code-Offical/robot
   - Sending a changed part again updates it where it stands; its own origin and joints stay put.
   - Deleted parts are offered for removal from the Assembly; separate parts inside each other get a warning.
 - **The Assembly is the robot itself:**
-  - Setting it up asks which projects go in and how: **PCB'li** (with PCB: the soldered board plus separate motors and batteries), **PCB'siz** (without PCB: every part separate) or **Otomatik** (automatic).
+  - Setting it up asks which projects go in and how: **With PCB** (the soldered board plus separate motors and batteries), **Without PCB** (every part separate) or **Automatic** (automatic).
   - Several projects can share one Assembly side by side, and the Part page's parts can come too.
   - It is saved with its project (**Ctrl+S**).
   - An orange **ASSEMBLY** badge and a **Run the assembly** button set it apart from the world.

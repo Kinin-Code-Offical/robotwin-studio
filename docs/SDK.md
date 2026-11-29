@@ -4,8 +4,8 @@ Your own physics can be added to a world at three levels. All of them run inside
 
 | Level | Where | You need | Good for |
 | --- | --- | --- | --- |
-| **Expression** | Object → *Özellik ekle → Davranış* → *İfade*, or Environment → *İfade alanı* | Nothing | Quick force laws: `F.x = -k*(x - x0) - c*vx`, `wind.x = 3*sin(t)` |
-| **C# script** | World → *Betikler* tab → *Yeni C# betiği* | .NET 10 SDK (the app downloads nothing) | Behaviours with state, sensors, controllers; saved inside the world file |
+| **Expression** | Object → *Özellik ekle → Davranış* → *Expression*, or Environment → *Expression field* | Nothing | Quick force laws: `F.x = -k*(x - x0) - c*vx`, `wind.x = 3*sin(t)` |
+| **C# script** | World → *Scripts* tab → *Yeni C# betiği* | .NET 10 SDK (the app downloads nothing) | Behaviours with state, sensors, controllers; saved inside the world file |
 | **Plugin DLL** | `%APPDATA%\RobotWinStudio\Plugins\<name>\` or `Plugins\` beside the world file | Any compiler (template: `sdk/templates/RobotWinPlugin`) | Libraries, custom circuit parts, shared models |
 
 ## When your code runs
@@ -33,8 +33,8 @@ Forces you apply hold for that one step only; apply them again every step.
 ### How to add one
 
 1. Select an object on the World page.
-2. In the right panel (inspector) open **Özellik ekle → Davranış (ifade, hazır davranış, betik)** (add feature → behaviour) → **İfade** (expression).
-3. Type the program; values you want to tune go in the **Sabitler** (constants) box, e.g. `k=20, c=0.5`.
+2. In the right panel (inspector) open **Özellik ekle → Davranış (ifade, hazır davranış, betik)** (add feature → behaviour) → **Expression** (expression).
+3. Type the program; values you want to tune go in the **Constants** (constants) box, e.g. `k=20, c=0.5`.
 4. Run the world. Errors are shown with line and column, e.g. `Satır 2, sütun 7: Bilinmeyen değişken 'sped'. Bunu mu demek istediniz: speed?` (line 2, column 7: unknown variable 'sped' — did you mean speed?).
 
 ### Example: a spring and a damper pulling the object back to where it started
@@ -66,11 +66,11 @@ Local variables (`k = 20`) are recomputed every step and published as *Name.vari
 ### How to write and load one
 
 1. Install the **.NET 10 SDK** (the app does not download it). Without it the Scripts tab says why; expressions and plugins still work.
-2. World page → **Betikler** (scripts) tab → **Yeni C# betiği** (new C# script). A template opens in the editor.
+2. World page → **Scripts** (scripts) tab → **Yeni C# betiği** (new C# script). A template opens in the editor.
 3. Write a class derived from `WorldBehavior` (below). Save: the script is stored inside the world file.
-4. The script compiles when the world starts (or with *Derle*). Errors appear with file, line and column.
+4. The script compiles when the world starts (or with *Compile*). Errors appear with file, line and column.
 5. Select an object → **Özellik ekle → Davranış** (add feature → behaviour) → your behaviour (its `[Behavior]` name). Its `[Parameter]` properties show in the inspector.
-6. Run. Values you `Publish` appear in the right panel and can be read by other code and by the *Programlanabilir sensör (SDK)* part.
+6. Run. Values you `Publish` appear in the right panel and can be read by other code and by the *Programmable sensor (SDK)* part.
 
 ### Example: pull an object towards a target point
 
@@ -143,8 +143,8 @@ public sealed class PwmThruster : WorldBehavior
 ```
 
 - `id` must be unique and may not contain `:` `/` `\`; `builtin` and `script` are reserved. With an empty `entryTypes` every suitable public type in the assembly is taken. A folder with a single DLL and no plugin.json loads by file name.
-- Every plugin loads into its **own collectible `AssemblyLoadContext`** from an in-memory copy of the DLL: the file on disk is not locked; rebuild and press *Eklentileri yeniden yükle* (reload plugins). `RobotTwin.CoreSim` is always shared with the app (do not copy it into the plugin folder).
-- **Per world**: a plugin's behaviours and fields run only if it is marked **"Bu dünyada etkin"** (enabled in this world) in the world's Scripts tab (switched on automatically when you add one of its types). Settings → *Eklentiler ve betikler* disables a plugin everywhere.
+- Every plugin loads into its **own collectible `AssemblyLoadContext`** from an in-memory copy of the DLL: the file on disk is not locked; rebuild and press *Reload plugins* (reload plugins). `RobotTwin.CoreSim` is always shared with the app (do not copy it into the plugin folder).
+- **Per world**: a plugin's behaviours and fields run only if it is marked **"Enabled in this world"** (enabled in this world) in the world's Scripts tab (switched on automatically when you add one of its types). Settings → *Plugins and scripts* disables a plugin everywhere.
 - Unloading completes once nothing holds the plugin's objects; the Scripts tab's reload stops the simulation first.
 
 ### How to build one from the template
@@ -217,7 +217,7 @@ public sealed class LdrParts : IPartProvider
 {
     public IEnumerable<PartDefinition> Parts()
     {
-        var part = new PartDefinition { Id = "acme-ldr", Name = "ACME LDR", Category = "Sensör", RefPrefix = "R" };
+        var part = new PartDefinition { Id = "acme-ldr", Name = "ACME LDR", Category = "Sensor", RefPrefix = "R" };
         part.Pins.Add(new PinDefinition("A", "1", -2, 0));
         part.Pins.Add(new PinDefinition("B", "2", 2, 0));
         part.Build = c => c.Add(new LdrDevice(c.RefDes, c.Pin("A"), c.Pin("B")));
@@ -242,14 +242,14 @@ The four C# examples on this page are checked by compiling them against the libr
 | `IWindSource` | `WindAt(point, time)` → added air velocity (acts through drag and on propellers) |
 | `ICircuitAccess` | `Voltage(object, pin)`, `Signal(key)`, `Devices(object[, inner RefDes])` → direct access to device models (custom sensors) |
 | `IPartProvider` | Custom circuit parts: a `PartDefinition` whose `Build` adds `AnalogDevice` subclasses (`Stamp`, `Accept`) |
-| `SensorDevice` | A ready Thevenin output (OUT–GND). The library part **"Programlanabilir sensör (SDK)"** turns the published value named in its `signal` parameter into a voltage (`V = value·scale + offset`, clamped), readable with Arduino `analogRead` |
+| `SensorDevice` | A ready Thevenin output (OUT–GND). The library part **"Programmable sensor (SDK)"** turns the published value named in its `signal` parameter into a voltage (`V = value·scale + offset`, clamped), readable with Arduino `analogRead` |
 | `SdkRandom` | SplitMix64 + Box–Muller; `ctx.Random` is a separate seeded stream per attachment |
 
 Units are SI; the world frame is Z up. Setting `DragArea` from code replaces the automatic face-by-face drag of that body ([aerodynamics](en/physics/04-aerodynamics.md)) with your symmetric Cd·A.
 
 ## 5. Environment model
 
-The *Ortam* (environment) palette tab.
+The *Environment* (environment) palette tab.
 
 ### Air
 
@@ -276,7 +276,7 @@ with the Tetens saturation vapour pressure; 15 °C and 1013.25 hPa give 1.225 kg
 - **Rotational damping** $`-c\,\rho\,r^5\,\lvert\omega\rvert\,\omega`$ (r = bounding-sphere radius; a rough model).
 - **Propellers**: the wind model also feeds the propellers' inflow (rotor drag); the density scales thrust.
 
-### Force fields (Environment → *Kuvvet alanları ve hava akımları*)
+### Force fields (Environment → *Force fields and air currents*)
 
 | Kind | Behaviour | Parameters |
 | --- | --- | --- |
@@ -298,7 +298,7 @@ A plugin from a folder (yours, or one beside a world) goes through three checks 
 
 1. **Permissions.** Its `plugin.json` names what it needs beyond the SDK and plain .NET: `"permissions": ["files", "network", "processes", "native", "reflection", "system"]` (any subset; none is the default). The app reads which APIs the plugin's assemblies reference without loading them (System.Reflection.Metadata): the types they name, the members they call, P/Invoke methods and unsafe code. A plugin that uses one it did not declare is refused, and the message names the first use (for example *The plugin uses the 'network' permission without declaring it (System.Net.Http.HttpClient)*).
 2. **Signature.** A `signature.json` holds every file's SHA-256 (none left out, none added after), the publisher's name and ECDSA P-256 public key, and the ES256 signature over those hashes with the plugin's id and version. A changed byte, an added or a missing file refuses the plugin, whoever signed it.
-3. **Trust and approval.** A plugin signed by a publisher in your trust list loads without asking. Any other (unsigned, or signed by a key you have not trusted, whatever name it carries) waits in Settings → *Eklentiler ve betikler* with its signer, its fingerprint and its permissions in words, until you press *Bu eklentiye izin ver* (allow this plugin). The approval is bound to that content and those permissions: a changed file or a new permission asks again. Trust and approvals are kept in `%APPDATA%\RobotWinStudio\plugin-trust.json`.
+3. **Trust and approval.** A plugin signed by a publisher in your trust list loads without asking. Any other (unsigned, or signed by a key you have not trusted, whatever name it carries) waits in Settings → *Plugins and scripts* with its signer, its fingerprint and its permissions in words, until you press *Allow this plugin* (allow this plugin). The approval is bound to that content and those permissions: a changed file or a new permission asks again. Trust and approvals are kept in `%APPDATA%\RobotWinStudio\plugin-trust.json`.
 
 Publishing a plugin: make a key once, sign the folder after every build, and check what the app will do with it (each writes its report to `--out`, by default `plugin-cli.txt` in the temp folder):
 

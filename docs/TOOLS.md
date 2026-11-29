@@ -51,7 +51,7 @@ Everyday development needs only the .NET CLI, the app's own command-line modes a
 | `--lang-missing <file>` | With `--snapshot`: adds the page's texts the pack leaves untranslated to the file, one JSON line each (`--page library` adds the whole part catalogue and the examples). Every entry of the run's event logs, world and circuit, is checked too, shown or not. |
 | `--api <port> [--world f.rwworld]` | The app as a windowless automation server (see [API.md](API.md)). |
 | `--bake-geometry f.rwworld [--out g.json]` | Writes the app's body geometry (model hulls included) beside a world for the headless tool. |
-| `--export-logo <dir>` | Exports the logo as PNG sizes + ICO (also on Settings → *Hakkında*). |
+| `--export-logo <dir>` | Exports the logo as PNG sizes + ICO (also on Settings → *About*). |
 | `--register-file-types`, `--unregister-file-types` | Registers / removes `.rwproj`, `.rwworld`, `.rwsim`, `.rwpart`, `.rwlib`, `.rwfp`, `.rwmodel` for the current user (HKCU). Used by the installer. |
 | `<file>` | Opens a RobotWin file. |
 

@@ -43,7 +43,7 @@ $`C`$ is the constraint error (penetration depth, joint drift), $`\beta`$ the so
 | Slider | Translation along one axis |
 | Ball | Anchors coincide, rotation free |
 
-A joint breaks when its design force is exceeded; the event is written to the **Olaylar** (events) tab.
+A joint breaks when its design force is exceeded; the event is written to the **Events** tab.
 
 ### Islands
 
@@ -87,11 +87,11 @@ A cable runs only where a real wire can:
 
 Parts joined to each other do not collide, because they touch at their mounting faces, so a motor sunk halfway into the firewall it is screwed to would never be noticed by the physics. The audit reports what the collision filter hides:
 
-- **gömülü** (sunk in): two joined parts overlap by more than 1 mm. Bearings are excluded, because an axle runs through its bore. The pins and leads under boards and modules reach 2.9 mm below them, and a board is set on a surface standing on those pins.
+- **embedded**: two joined parts overlap by more than 1 mm. Bearings are excluded, because an axle runs through its bore. The pins and leads under boards and modules reach 2.9 mm below them, and a board is set on a surface standing on those pins.
 - **kablo** (wire): a wire runs through a solid, or a plug sits inside another part.
-- **yol yok** (no way): there is no way between a wire's ends that avoids every solid (a closed box with no hole).
+- **no path**: there is no way between a wire's ends that avoids every solid (a closed box with no hole).
 
-It is written to the **Olaylar** (events) tab when a run starts, to the snapshot log, and to the all-templates overlap report (`--overlap-report`). A known limit: a populated board collides as its convex hull, so a wire running between its components can count as inside it.
+It is written to the **Events** tab when a run starts, to the snapshot log, and to the all-templates overlap report (`--overlap-report`). A known limit: a populated board collides as its convex hull, so a wire running between its components can count as inside it.
 
 ## Collision shapes
 
