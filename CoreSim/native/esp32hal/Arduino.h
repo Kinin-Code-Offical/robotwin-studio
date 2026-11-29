@@ -47,6 +47,18 @@
 #define ARDUINO_BOARD "RASPBERRY_PI_PICO"
 #define ARDUINO_VARIANT "rpipico"
 #define F_CPU 133000000L
+#elif defined(ROBOTWIN_NUCLEO_F401RE)
+/* [stm32] the same HAL serves a NUCLEO-F401RE (STM32duino's names): its sketch and libraries see an STM32F401RE */
+#define ARDUINO_ARCH_STM32 1
+#define ARDUINO_NUCLEO_F401RE 1
+#define STM32F4xx 1
+#define STM32F401xE 1
+#define ARDUINO_BOARD "NUCLEO_F401RE"
+#define BOARD_NAME "NUCLEO_F401RE"
+#define ARDUINO_VARIANT "NUCLEO_F401RE"
+#define F_CPU 84000000L
+#define VARIANT_H "variant_NUCLEO_F401RE.h"
+#define STM32_CORE_VERSION 0x020A0000
 #elif defined(ROBOTWIN_STM32)
 /* [stm32] the same HAL serves an STM32 Blue Pill (STM32duino's names): its sketch and libraries see an STM32F103C8 */
 #define ARDUINO_ARCH_STM32 1
@@ -209,11 +221,22 @@ typedef int esp_err_t;
 
 #define SOC_GPIO_PIN_COUNT 40
 #define GPIO_PIN_COUNT 40
+#ifdef ROBOTWIN_STM32
+/* [stm32] STM32duino's: a pin is valid when the variant has it (a digital pin, or PIN_Ax through analogInputPin[]) */
+int rw_stm32_pin_index(int p);
+int rw_stm32_analog_index(int p);
+#define digitalPinIsValid(pin) (rw_stm32_pin_index((int)(pin)) >= 0)
+#define digitalPinCanOutput(pin) digitalPinIsValid(pin)
+#define digitalPinToInterrupt(p) (digitalPinIsValid(p) ? (p) : NOT_AN_INTERRUPT)
+#define digitalPinHasPWM(p) digitalPinIsValid(p)
+#define analogInputToDigitalPin(p) rw_stm32_analog_index((int)(p))
+#else
 #define digitalPinIsValid(pin) ((pin) >= 0 && (pin) < 40 && (pin) != 20 && (pin) != 24 && ((pin) < 28 || (pin) > 31))
 #define digitalPinCanOutput(pin) (digitalPinIsValid(pin) && (pin) < 34)
 #define digitalPinToInterrupt(p) ((((uint8_t)(p)) < 40) ? (p) : NOT_AN_INTERRUPT)
 #define digitalPinHasPWM(p) digitalPinCanOutput(p)
 #define analogInputToDigitalPin(p) (p)
+#endif
 #define digitalPinToAnalogChannel(pin) rw_digital_pin_to_analog_channel(pin)
 #define digitalPinToTouchChannel(pin) rw_digital_pin_to_touch_channel(pin)
 #define digitalPinToDacChannel(pin) (((pin) == 25) ? 0 : ((pin) == 26) ? 1 : -1)

@@ -10008,9 +10008,22 @@
   "Açık anahtar 64 bayt (P-256 noktasının X ve Y'si) olmalı.": "The public key must be 64 bytes (the P-256 point's X and Y).",
   "bu çalışma zamanında eklenti incelenemiyor": "plugins cannot be inspected on this runtime",
   "unsafe kod": "unsafe code",
-  "Parça malzemesinin E'si ve ν'süyle eğilir ve burulur: ince bir şerit (çelik cetvel, karbon çubuk, ince kol) uzun kenarı boyunca kiriş olarak, ince ve geniş bir levha (sac, kart, panel) iki yönde birden plaka olarak.": "The part bends and twists with its material's E and ν: a thin strip (a steel ruler, a carbon rod, a thin arm) as a beam along its longest side, a thin and wide sheet (sheet metal, a board, a panel) as a plate in both directions at once."
+  "Parça malzemesinin E'si ve ν'süyle eğilir ve burulur: ince bir şerit (çelik cetvel, karbon çubuk, ince kol) uzun kenarı boyunca kiriş olarak, ince ve geniş bir levha (sac, kart, panel) iki yönde birden plaka olarak.": "The part bends and twists with its material's E and ν: a thin strip (a steel ruler, a carbon rod, a thin arm) as a beam along its longest side, a thin and wide sheet (sheet metal, a board, a panel) as a plate in both directions at once.",
+  "STM32 Nucleo-F401RE": "STM32 Nucleo-F401RE",
+  "ST'nin NUCLEO-F401RE kartı (MB1136): STM32F401RET6 (Cortex-M4F, 84 MHz, 512 KB flash, 96 KB RAM), çizim STM32duino'nun adlarıyla (D0–D15 Arduino başlıkları, D16–D51 ST morpho), RobotWin'in Arduino modeliyle çalışır. Pinler morpho başlıkları CN7 ve CN10'da (Arduino başlıkları aynı hatlara bağlı). LD2 PA5'te (D13), pin yüksekken yanar; B1 PC13'te, basılınca düşük. Serial USART2 PA2/PA3'te, ST-LINK'in sanal COM portu. Wire D14/D15 (PB9/PB8), SPI D13/D12/D11/D10. USB'nin 5 V'u ST-LINK'in anahtarıyla 5V'a, LD39050 3V3'e; VIN 7–12 V LD1117 ile E5V'ye (JP5 E5V'de).": "ST's NUCLEO-F401RE board (MB1136): an STM32F401RET6 (Cortex-M4F, 84 MHz, 512 KB flash, 96 KB RAM); its sketch runs on RobotWin's Arduino model with STM32duino's names (D0–D15 the Arduino headers, D16–D51 the ST morpho ones). The pins are on the morpho headers CN7 and CN10 (the Arduino headers are on the same nets). LD2 is on PA5 (D13), lit while the pin is high; B1 is on PC13, low while pressed. Serial is USART2 on PA2/PA3, the ST-LINK's virtual COM port. Wire is on D14/D15 (PB9/PB8), SPI on D13/D12/D11/D10. The USB's 5 V reaches 5V through the ST-LINK's switch, the LD39050 makes 3V3; VIN 7–12 V goes through the LD1117 to E5V (JP5 on E5V).",
+  "STM32F401RET6, Cortex-M4F 84 MHz, 512 KB flash, ST-LINK, Arduino ve morpho başlıkları, PA5'te LED, PC13'te buton": "STM32F401RET6, Cortex-M4F 84 MHz, 512 KB flash, ST-LINK, Arduino and morpho headers, LED on PA5, button on PC13",
+  "JP5 (güç kaynağı)": "JP5 (power source)",
+  "ST-LINK sanal COM (PA2/PA3)": "ST-LINK virtual COM (PA2/PA3)",
+  "STM32 Nucleo-64 (ST morpho 2 × (2 × 19), 70 × 82.5 mm)": "STM32 Nucleo-64 (ST morpho 2 × (2 × 19), 70 × 82.5 mm)",
+  "Yazılım çalışıyor (STM32F401, Arduino modeli)": "Firmware running (STM32F401, Arduino model)",
+  "STM32F401RE (Nucleo-64) · hızlı simülasyon: MSVC ile yerel derleme · STM32duino API (GPIO, ADC, PWM, HardwareTimer, I²C, SPI, USART)": "STM32F401RE (Nucleo-64) · fast simulation: built natively with MSVC · STM32duino API (GPIO, ADC, PWM, HardwareTimer, I²C, SPI, USART)",
+  "STM32 Nucleo: Potansiyometre, LED ve IMU": "STM32 Nucleo: Pot, LED and IMU",
+  "STM32 Nucleo-F401RE ile: A0'daki potansiyometre kartın LD2 LED'inin parlaklığını ayarlar (D13, TIM2'nin PWM'i), D14/D15'teki MPU-6050'nin ivmesinden kartın eğimi ST-LINK'in seri portuna yazılır.": "With the STM32 Nucleo-F401RE: the pot on A0 sets the brightness of the board's LD2 LED (D13, TIM2's PWM), and the MPU-6050 on D14/D15 gives the board's tilt, written to the ST-LINK's serial port.",
+  "  Serial.print(\"  egim \");": "  Serial.print(\"  tilt \");",
+  "  Serial.println(\" derece\");": "  Serial.println(\" degrees\");"
  },
  "patterns": {
+  "Firmware yüklendi: {…} (STM32F401, Arduino modeli, 84 MHz)": "Firmware loaded: {0} (STM32F401, Arduino model, 84 MHz)",
   "İki yönde eğilen plaka ({…} × {…} parça): D {…} N·m, ν {…}; kare bir plaka bir kenarından tutulunca ilk frekans yaklaşık {…} Hz. Statikse −kenarı sabittir.": "A plate that bends both ways ({0} × {1} pieces): D {2} N·m, ν {3}; a square plate held along one edge has its first frequency at about {4} Hz. When static, its −edge is fixed.",
   "Bilinmeyen izin: {…}": "Unknown permission: {0}",
   "İmza geçersiz: {…}": "Invalid signature: {0}",

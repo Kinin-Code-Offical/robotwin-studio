@@ -10,8 +10,13 @@ public:
     bool begin(size_t size);
     void end();
 #ifdef ROBOTWIN_STM32
-    /* [stm32] STM32duino's EEPROM: 1 KB in a flash page, there without begin(), each write going to the flash */
+    /* [stm32] STM32duino's EEPROM: a flash page's worth (E2END + 1: the F103's 1 KB page, the F401's 8 KB), there without
+       begin(), each write going to the flash */
+#if defined(ROBOTWIN_NUCLEO_F401RE)
+    void ensure() { if (!_data) begin(8192); }
+#else
     void ensure() { if (!_data) begin(1024); }
+#endif
     void settle() { commit(); }
 #else
     void ensure() {}

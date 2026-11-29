@@ -46,6 +46,7 @@ namespace RobotWin.Studio.Examples
             new ExampleProject("esp32-dimmer", "ESP32: PWM Işık Ayarı", "ESP32 DevKit V1, IO34'teki potansiyometreyi ADC ile okur ve IO25'teki LED'in parlaklığını LEDC PWM ile ayarlar. Kart üstündeki mavi LED yanıp söner.", "Başlangıç", "I.Chip", Esp32Dimmer),
             new ExampleProject("esp32-neopixel", "ESP32: NeoPixel Gökkuşağı", "ESP32 DevKit V1, IO5'e bağlı 8 LED'lik WS2812B şeridinde gökkuşağı döndürür (Adafruit_NeoPixel, RMT); IO34'teki potansiyometre parlaklığı ayarlar. Şerit renklerine göre 5 V'tan akım çeker.", "Başlangıç", "I.Chip", Esp32NeoPixel),
             new ExampleProject("pico-dual-core", "Pico: İki Çekirdek", "Raspberry Pi Pico iki çekirdeğiyle: çekirdek 0 GP26'daki potansiyometreyi ADC ile okur ve GP15'teki LED'in parlaklığını PWM ile ayarlar, çekirdek 1 kart üstündeki yeşil LED'i (GP25) kendi başına yakıp söndürür.", "Orta", "I.Chip", PicoDualCore),
+            new ExampleProject("nucleo-pot-imu", "STM32 Nucleo: Potansiyometre, LED ve IMU", "STM32 Nucleo-F401RE ile: A0'daki potansiyometre kartın LD2 LED'inin parlaklığını ayarlar (D13, TIM2'nin PWM'i), D14/D15'teki MPU-6050'nin ivmesinden kartın eğimi ST-LINK'in seri portuna yazılır.", "Orta", "I.Chip", NucleoPotImu),
             new ExampleProject("bluepill-timer-servo", "STM32: Zamanlayıcı ve Servo", "STM32 Blue Pill'in zamanlayıcılarıyla: TIM1 PA8'deki servoyu 50 Hz'de PA0'daki potansiyometreye göre sürer, TIM2'nin kesmesi PC13'teki LED'i kendi başına yakıp söndürür.", "Orta", "I.Chip", BluePillTimerServo),
             new ExampleProject("motor-driver", "MOSFET ile Motor Sürme", "490 Hz PWM, lojik seviye MOSFET, serbest dolaşım diyodu ve 25GA-370 motor. Hız ve akımı izleyin.", "Orta", "I.Rotate", MotorDriver),
             new ExampleProject("opamp-amp", "Op-Amp Yükselteç", "TL072 ile 11× evirmeyen yükselteç. Giriş ve çıkışı osiloskopta karşılaştırın.", "Orta", "I.Scope", OpAmpAmplifier),
@@ -189,6 +190,31 @@ namespace RobotWin.Studio.Examples
             L(servo, "V+", "5V");
             L(servo, "GND", "GND");
             L(servo, "SIG", "SERVO");
+            pot.Parameters["position"] = "0.25";
+            return b.S;
+        }
+
+        /// <summary>[stm32] A Nucleo-F401RE: the pot on A0 (PA0) dims LD2 on D13, the MPU-6050 on D14/D15 (PB9/PB8) gives the tilt.</summary>
+        private static Schematic NucleoPotImu()
+        {
+            var b = new B("STM32 Nucleo: Potansiyometre, LED ve IMU");
+            var lib = PartLibrary.Default;
+            var nu = b.Add(Stm32Parts.NucleoF401Id, 0, 0, 0, ("firmware", "builtin:nucleo-pot-imu.ino"));
+            var pot = b.Add("pot-10k", -30, -6);
+            var imu = b.Add("gy-521", 30, 8);
+            void L(SchematicPart part, string pin, string net) => VehicleTemplates.Tie(b.S, lib, part, pin, net);
+            L(nu, "3V3", "3V3");
+            L(nu, "GND", "GND");
+            L(nu, "PA0", "POT");
+            L(nu, "PB9", "SDA");
+            L(nu, "PB8", "SCL");
+            L(pot, "A", "3V3");
+            L(pot, "B", "GND");
+            L(pot, "W", "POT");
+            L(imu, "VCC", "3V3");
+            L(imu, "GND", "GND");
+            L(imu, "SDA", "SDA");
+            L(imu, "SCL", "SCL");
             pot.Parameters["position"] = "0.25";
             return b.S;
         }

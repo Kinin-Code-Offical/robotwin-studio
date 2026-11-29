@@ -681,7 +681,8 @@ namespace RobotWin.Studio.World
                 if (path != null && System.IO.File.Exists(path)) source = System.IO.File.ReadAllText(path);
             }
 
-            bool stm32 = RobotTwin.CoreSim.Design.Stm32Parts.IsStm32Part(prog.Definition.Id);   // [stm32] built through the Pico's path, its marker first
+            var stmBoard = RobotTwin.CoreSim.Design.Stm32Parts.Board(prog.Definition.Id);   // [stm32] built through the Pico's path, its board's marker first
+            bool stm32 = stmBoard != null;
             if (string.IsNullOrWhiteSpace(source))
             {
                 AddLog(new SimLogEntry(0, where, stm32 ? "STM32'de kod yok." : rp2040 ? "Pico'da kod yok." : "ESP32'de kod yok.", AnalogEventKind.Warning));
@@ -692,7 +693,7 @@ namespace RobotWin.Studio.World
             if (!rp2040 && RobotTwin.CoreSim.Design.Esp32Parts.IsHardwareMode(prog.Parameters) && AttachEmulatedEsp32(prog, where, source!)) return;
             bool picoW = rp2040 && RobotTwin.CoreSim.Design.Rp2040Parts.IsPicoW(prog.Definition.Id);   // [pico-w]
             if (picoW) source = Firmware.ArduinoCompiler.PicoWSource(source!);
-            if (stm32) source = Firmware.ArduinoCompiler.Stm32Source(source!);
+            if (stm32) source = Firmware.ArduinoCompiler.Stm32Source(source!, stmBoard);
 
             string key = rp2040 ? Firmware.ArduinoCompiler.PicoKey(source!) : source!;
             string? dll = Firmware.ArduinoCompiler.CachedEsp32Dll(key);
@@ -720,8 +721,8 @@ namespace RobotWin.Studio.World
                 var cosim = new Esp32CoSimulation(dll, Circuit!.Compiled, prog.RefDes, null, stm32
                     ? new Esp32Options
                     {
-                        Stm32 = true, BootMessages = false, BootDelay = RobotTwin.CoreSim.Design.Stm32Parts.BootDelay, AppStartTime = 0,
-                        CostScale = RobotTwin.CoreSim.Design.Stm32Parts.CostScale, WifiExtraCurrent = 0, BtExtraCurrent = 0, HasRadio = false   // [stm32]
+                        Stm32 = true, Stm32Board = stmBoard, BootMessages = false, BootDelay = stmBoard!.BootDelay, AppStartTime = 0,
+                        CostScale = stmBoard.CostScale, WifiExtraCurrent = 0, BtExtraCurrent = 0, HasRadio = false   // [stm32]
                     }
                     : rp2040
                     ? new Esp32Options
@@ -738,7 +739,7 @@ namespace RobotWin.Studio.World
                 _esp.Add(cosim);
                 TrackBoard(cosim, prog);   // [radio] radio medium bridge
                 AttachCamera(cosim, prog);   // [sense] esp_camera bridge
-                AddLog(new SimLogEntry(0, where, stm32 ? "Yazılım çalışıyor (STM32F103, Arduino modeli)" : rp2040 ? "Yazılım çalışıyor (RP2040, Arduino modeli)" : "Yazılım çalışıyor (ESP32 HAL modeli)", AnalogEventKind.StateChange));
+                AddLog(new SimLogEntry(0, where, stm32 ? "Yazılım çalışıyor (" + stmBoard!.Mcu.ToUpperInvariant() + ", Arduino modeli)" : rp2040 ? "Yazılım çalışıyor (RP2040, Arduino modeli)" : "Yazılım çalışıyor (ESP32 HAL modeli)", AnalogEventKind.StateChange));
                 AttachI2c(cosim.I2c, prog);
                 AttachSpi(cosim, prog);
             }
@@ -902,7 +903,7 @@ namespace RobotWin.Studio.World
         /// <summary>[rp2040] A HAL-model board's pin for a GPIO number: an ESP32's IOn, a Pico's GPn.</summary>
         private string GpioPin(WorldProgrammable prog, int gpio) =>
             Circuit!.Compiled.PinNode(prog.RefDes, "GP0") > 0 ? "GP" + gpio
-            : Circuit.Compiled.PinNode(prog.RefDes, "PA0") > 0 ? RobotTwin.CoreSim.Design.Stm32Parts.PinName(gpio) ?? "-" : "IO" + gpio;   // [stm32]
+            : RobotTwin.CoreSim.Design.Stm32Parts.BoardByPins(n => Circuit.Compiled.PinNode(prog.RefDes, n) > 0) is { } stm ? stm.PinName(gpio) ?? "-" : "IO" + gpio;   // [stm32]
 
         /// <summary>SPI devices wired to a board's pins; <paramref name="gpioPin"/> names the board pin of a bus GPIO number (an Uno's D13/D12/D11 and its chip selects, an ESP32's IOn).</summary>
         private void AttachSpi(RobotTwin.CoreSim.Firmware.SpiBus bus, WorldProgrammable prog, Func<int, string?> gpioPin)
@@ -952,7 +953,8 @@ namespace RobotWin.Studio.World
         private void AttachI2c(I2cBus bus, WorldProgrammable prog)
         {
             // On the board itself, then across cables: the two nets are joined by a wire resistor, so compare nodes instead of names.
-            int sdaNode = NodeOfAny(prog.RefDes, "SDA", "A4", "IO21", "GP4", "PB7"), sclNode = NodeOfAny(prog.RefDes, "SCL", "A5", "IO22", "GP5", "PB6");   // [rp2040] GP4/GP5, [stm32] PB7/PB6
+            var stmPins = RobotTwin.CoreSim.Design.Stm32Parts.BoardByPins(n => Circuit!.Compiled.PinNode(prog.RefDes, n) > 0);   // [stm32] PB7/PB6, a Nucleo's PB9/PB8
+            int sdaNode = NodeOfAny(prog.RefDes, "SDA", "A4", "IO21", "GP4", stmPins?.Sda ?? "PB7"), sclNode = NodeOfAny(prog.RefDes, "SCL", "A5", "IO22", "GP5", stmPins?.Scl ?? "PB6");   // [rp2040] GP4/GP5, [stm32] PB7/PB6
             if (sdaNode <= 0 || sclNode <= 0) return;
             var sdaReach = Reach(sdaNode);
             var sclReach = Reach(sclNode);

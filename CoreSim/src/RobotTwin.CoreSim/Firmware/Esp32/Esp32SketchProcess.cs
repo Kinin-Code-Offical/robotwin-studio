@@ -101,9 +101,9 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
     {
         // ---- the section's layout (rw_sketch_host.cpp)
         private const uint Magic = 0x31585752;   // "RWX1"
-        private const uint LayoutVersion = 1;
-        private const int Gpios = 48;
-        private const int OffDown = 64, OffUp = 128, OffLevel = 192, OffTouch = 256, OffVolts = 448, OffQueueUsed = 832, OffDownData = 1024;
+        private const uint LayoutVersion = 2;   // 2: 64 pins (a Nucleo-64's 52 digital pins)
+        private const int Gpios = 64;
+        private const int OffDown = 64, OffUp = 128, OffLevel = 192, OffTouch = 256, OffVolts = 512, OffQueueUsed = 1024, OffDownData = 2048;
         private const int DataSize = 65536;
         private const int OffUpData = OffDownData + DataSize;
         private const int OffQueue = OffUpData + DataSize;
@@ -276,7 +276,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
         /// <summary>The pins as the sketch reads them during the command: the circuit stands still meanwhile.</summary>
         private void Snapshot()
         {
-            int n = Math.Min(Gpios, Esp32Gpio.Count);
+            int n = Gpios;   // the board's own pins answer, the rest read 0
             for (int g = 0; g < n; g++)
             {
                 Marshal.WriteByte(_view, OffLevel + g, (byte)(_cb.DigitalRead(IntPtr.Zero, g) != 0 ? 1 : 0));

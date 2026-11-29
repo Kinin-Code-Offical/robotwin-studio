@@ -39,8 +39,11 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
         /// <summary>[rp2040] The board is a Raspberry Pi Pico: its pins are GP0–GP29 (none on the flash), and the sketch was built as an RP2040's.</summary>
         public bool Rp2040 { get; set; }
 
-        /// <summary>[stm32] The board is an STM32 Blue Pill: its pins are PA0–PA15, PB0–PB15, PC13–PC15 (the model's 0–34).</summary>
+        /// <summary>[stm32] The board is an STM32: its pins are its variant's digital pins (see <see cref="Stm32Board"/>).</summary>
         public bool Stm32 { get; set; }
+
+        /// <summary>[stm32] Which STM32 board (null: a Blue Pill): the model's GPIO index is its variant's digital pin number.</summary>
+        public Design.Stm32Board? Stm32Board { get; set; }
 
         /// <summary>Copy core/ESP-IDF error and warning logs into the serial output (as on a real board).</summary>
         public bool EchoLogsToSerial { get; set; } = true;
@@ -169,7 +172,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
         private readonly CompiledCircuit _circuit;
         private readonly Func<double>? _supply;
         private readonly Esp32ChipLoad? _chip;
-        private readonly Gpio[] _gpio = new Gpio[Esp32Gpio.Count];
+        private readonly Gpio[] _gpio;
         private readonly double _runCurrent;
 
         private readonly StringBuilder[] _serialText = { new StringBuilder(), new StringBuilder(), new StringBuilder() };
@@ -240,11 +243,13 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
 
             _chip = circuit.Device<Esp32ChipLoad>(boardRefDes + ".CHIP");
             _runCurrent = !double.IsNaN(Options.RunCurrent) ? Options.RunCurrent : _chip?.Current ?? 0.08;
+            var stm32 = Options.Stm32 ? Options.Stm32Board ?? Design.Stm32Parts.BluePill : null;
+            _gpio = new Gpio[Math.Max(Esp32Gpio.Count, stm32?.Digital.Count ?? 0)];   // [stm32] a Nucleo-64's 52 digital pins
             for (int g = 0; g < _gpio.Length; g++)
             {
                 var s = new Gpio();
                 // [pico-w] index 30 is a Pico W's CYW43439 GPIO0 (pin 64 in the sketch), where its LED is
-                string? name = Options.Stm32 ? Design.Stm32Parts.PinName(g)   // [stm32] PA0 … PC15
+                string? name = stm32 != null ? stm32.PinName(g)   // [stm32] the variant's digital pin: PB9, … PC13
                     : Options.Rp2040 ? (g < 30 ? "GP" + g.ToString(System.Globalization.CultureInfo.InvariantCulture) : g == Design.Rp2040Parts.WlGpio0 ? "WL_GPIO0" : null) : Esp32Gpio.PinName(g);
                 if (name != null && (Options.Rp2040 || Options.Stm32 || !Esp32Gpio.IsFlashPin(g)))
                 {

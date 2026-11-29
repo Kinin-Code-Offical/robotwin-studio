@@ -6,8 +6,14 @@
 #include "rw_internal.h"
 #include "HardwareTimer.h"
 
+#include "rw_stm32_board.h"
+
+/* digitalPinIsValid / analogInputToDigitalPin (Arduino.h): the variant's pin, or -1 */
+int rw_stm32_pin_index(int p) { return rw_stm32_digital(p); }
+int rw_stm32_analog_index(int p) { return rw_stm32_analog(p); }
+
 namespace {
-const double kClock = 72e6;
+const double kClock = (double)RW_STM32_TIMER_CLOCK;   // 72 MHz on the F103C8, 84 MHz on the F401RE
 
 void overflow_event(void* arg) { static_cast<HardwareTimer*>(arg)->rwOverflow(); }
 

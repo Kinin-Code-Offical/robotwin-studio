@@ -393,7 +393,11 @@ Not yet: a real-chip emulator.
 
 ## STM32 Blue Pill (STM32F103C8)
 
-The **STM32 Blue Pill** is under **Boards · STM32**. Its sketch is built with the same Arduino model as an STM32: the sketch and its libraries see STM32duino's names (`ARDUINO_ARCH_STM32`, `STM32F1xx`, `PA0`–`PA15`, `PB0`–`PB15`, `PC13`–`PC15`, `LED_BUILTIN` = PC13). What is the F103's own is as on the board:
+The **STM32 Blue Pill** is under **Boards · STM32**. Its sketch is built with the same Arduino model as an STM32: the sketch and its libraries see STM32duino's names (`ARDUINO_ARCH_STM32`, `STM32F1xx`, `PA0`–`PA15`, `PB0`–`PB15`, `PC13`–`PC15`, `LED_BUILTIN` = PC13).
+
+Pin numbers are as in STM32duino's board file (its variant). A pin's number is its digital pin there: on the Blue Pill D0 is PB9, going down the left row to D16 (PB12), and PC13 is D17. A pin with an analog input is named `PIN_Ax` (0xC0 + x): `PA0` is 192 and stands for A0. `analogRead(0)` reads A0. Reading by a pin's digital number (`analogRead(20)`) returns 0, as in STM32duino. `digitalWrite(17, LOW)` lights PC13's LED.
+
+What is the F103's own is as on the board:
 
 - The built-in LED is on PC13 and lights while the pin is **low** (the LED runs from 3V3 through 510 Ω to the pin). PC13–PC15 sink only 3 mA.
 - `analogRead()` gives 10 bits by default (12 with `analogReadResolution(12)`). The ADC is linear against VDDA (3.3 V) and sits on PA0–PA7, PB0 and PB1.
@@ -414,6 +418,33 @@ How true it is, `Stm32Tests`:
 - An MPU-6050 on PB7/PB6 answers.
 
 In the **STM32: Timers and a Servo** example on the start page, TIM1 drives the SG90 on PA8 at 50 Hz from the potentiometer on PA0, and TIM2's interrupt blinks the LED on PC13. In its test, with the potentiometer at 0.25 the pulse is 1749 µs and the servo turns to that angle. Its PCB routes 9/9 with a clean DRC.
+
+## STM32 Nucleo-F401RE
+
+ST's **STM32 Nucleo-F401RE** board (MB1136) is under **Boards · STM32** too. Its sketch is built with STM32duino's NUCLEO_F401RE names (`ARDUINO_NUCLEO_F401RE`, `STM32F4xx`, 84 MHz). The board is as ST's user manual (UM1724) and schematic have it:
+
+- The pins are on the ST morpho headers CN7 and CN10 (2 × 19). The Arduino headers (CN5, CN6, CN8, CN9) are on the same nets. D0–D15 are the Arduino headers, D16–D51 the morpho's other pins.
+- LD2 is on D13 (PA5) through 510 Ω and lights while the pin is **high**. `LED_BUILTIN` is 207, as in STM32duino: PA5 is named `PIN_A15`, which stands for D13.
+- B1 (the blue button) is on PC13: pulled up through 4.7 kΩ, with 100 Ω and 100 nF; low while pressed (`USER_BTN`).
+- `analogRead()` has 16 inputs: A0–A5 (PA0, PA1, PA4, PB0, PC1, PC0) and the rest; PC0–PC5 are on the F401's ADC.
+- `analogWrite()` is a PWM on the pins with a timer channel (PA0–PA3, PA5–PA11, PA15, PB0, PB1, PB3–PB10, PB13–PB15, PC6–PC9), a level on the others.
+- `Serial` is USART2 (PA2/PA3), the ST-LINK's virtual COM port. While the ST-LINK is powered from the USB its TX holds PA3 high (SB13/SB14 closed); using D0/D1 for another device clashes as on the board (the "ST-LINK virtual COM" parameter turns it off).
+- `Wire` is on D14/D15 (PB9/PB8), `SPI` on D13/D12/D11/D10.
+- `HardwareTimer`: TIM1–TIM5 and TIM9–TIM11 count 84 MHz. `EEPROM` is 8 KB.
+- Power: the USB's 5 V (U5V) reaches 5V through the ST-LINK's switch (T2), and the LD39050 makes 3V3. VIN is 7–12 V and reaches E5V through the LD1117 and D4; JP5 must be on E5V for it to reach 5V. LD3 (red, 1 kΩ) shows 5V.
+- With the default solder bridges PC14/PC15 and PH0/PH1 are not on the morpho headers. The F401RE has no PB11.
+
+How true it is, `Stm32Tests`:
+
+- 0.825 V on A0 reads 256 both by `A0` and by `analogRead(0)`, while `analogRead(46)` returns 0.
+- PC1 (A4) at 3.3 V reads 1023.
+- TIM2 at 100 Hz from 84 MHz takes STM32duino's prescaler (13).
+- D9 (PC7) makes a PWM, A2 (PA4) a level.
+- An MPU-6050 on D14/D15 answers.
+- LD2's and LD3's currents follow their resistors.
+- The footprint's morpho rows are 63.50 mm apart, as in the manual.
+
+In the **STM32 Nucleo: Pot, LED and IMU** example on the start page, the potentiometer on A0 sets LD2's brightness (D13, TIM2's PWM), and the MPU-6050 on D14/D15 gives the board's tilt on the serial port.
 
 ## Code of boards in the world
 

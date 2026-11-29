@@ -147,17 +147,25 @@ namespace RobotWin.Studio.Firmware
             "rpi-pico" => Rp2040Target,   // [rp2040]
             "rpi-pico-w" => Rp2040WTarget,   // [pico-w]
             "stm32-bluepill" => Stm32Target,   // [stm32]
+            "stm32-nucleo-f401re" => Stm32NucleoF401Target,   // [stm32]
             _ => null
         };
 
         /// <summary>[stm32] Target name of the STM32 Blue Pill: the same HAL model, built as an STM32's (STM32duino's names).</summary>
         public const string Stm32Target = "stm32-hal";
 
-        public static bool IsStm32(string? target) => target == Stm32Target;
+        /// <summary>[stm32] Target name of the NUCLEO-F401RE: the same HAL model, built as that board's (its variant's names).</summary>
+        public const string Stm32NucleoF401Target = "stm32-nucleo-f401re-hal";
 
-        /// <summary>[stm32] A Blue Pill's sketch as it is built: <see cref="RobotTwin.CoreSim.Design.Stm32Parts.Marker"/> first (its own cache).</summary>
-        public static string Stm32Source(string source) =>
-            source.StartsWith(RobotTwin.CoreSim.Design.Stm32Parts.Marker, StringComparison.Ordinal) ? source : RobotTwin.CoreSim.Design.Stm32Parts.Marker + source;
+        public static bool IsStm32(string? target) => target == Stm32Target || target == Stm32NucleoF401Target;
+
+        /// <summary>[stm32] The STM32 board of a target (a Blue Pill for any other).</summary>
+        public static RobotTwin.CoreSim.Design.Stm32Board Stm32BoardOf(string? target) =>
+            target == Stm32NucleoF401Target ? RobotTwin.CoreSim.Design.Stm32Parts.NucleoF401RE : RobotTwin.CoreSim.Design.Stm32Parts.BluePill;
+
+        /// <summary>[stm32] An STM32 sketch as it is built: its board's marker first (its own cache), unless it has one.</summary>
+        public static string Stm32Source(string source, RobotTwin.CoreSim.Design.Stm32Board? board = null) =>
+            RobotTwin.CoreSim.Design.Stm32Parts.BoardOfSource(source) != null ? source : (board ?? RobotTwin.CoreSim.Design.Stm32Parts.BluePill).Marker + source;
 
         /// <summary>[rp2040] Target name of the Raspberry Pi Pico: its sketch runs against the same HAL model, built as an RP2040's.</summary>
         public const string Rp2040Target = "rp2040-hal";
@@ -330,7 +338,7 @@ namespace RobotWin.Studio.Firmware
         {
             if (IsEsp32(fqbn)) return await Task.Run(() => CompileEsp32(source), cancel).ConfigureAwait(false);
             if (IsRp2040(fqbn)) return await Task.Run(() => CompileEsp32(fqbn == Rp2040WTarget ? PicoWSource(source) : source, rp2040: true), cancel).ConfigureAwait(false);   // [rp2040] [pico-w]
-            if (IsStm32(fqbn)) return await Task.Run(() => CompileEsp32(Stm32Source(source), rp2040: true), cancel).ConfigureAwait(false);   // [stm32] its marker picks the chip
+            if (IsStm32(fqbn)) return await Task.Run(() => CompileEsp32(Stm32Source(source, Stm32BoardOf(fqbn)), rp2040: true), cancel).ConfigureAwait(false);   // [stm32] its marker picks the chip
             var result = new BuildResult();
             var watch = Stopwatch.StartNew();
             string? cli = FindCli();

@@ -2,12 +2,19 @@
 #include "EEPROM.h"
 #include "SPI.h"
 #include "rw_internal.h"
+#ifdef ROBOTWIN_STM32
+#include "rw_stm32_board.h"
+#endif
 
 EEPROMClass EEPROM;
 SPIClass SPI(VSPI);
 
 bool EEPROMClass::begin(size_t size) {
+#if defined(ROBOTWIN_NUCLEO_F401RE)
+    if (size == 0 || size > 8192) return false;   // [stm32] the F401's emulation: E2END + 1 = FLASH_PAGE_SIZE, 8 KB
+#else
     if (size == 0 || size > 4096) return false;
+#endif
     if (_data && _size == size) return true;
     uint8_t* p = static_cast<uint8_t*>(rw::heap_alloc(size));
     if (!p) return false;
@@ -49,6 +56,12 @@ void rw_spi_notice(void) {
 
 /* SPI through the host request channel (ops 0x60-0x62, see Esp32RadioOp). */
 int rw_spi_begin(int bus, int sck, int miso, int mosi, int ss) {
+#ifdef ROBOTWIN_STM32
+    sck = rw_stm32_digital(sck);   // [stm32] the model's digital pins (PIN_Ax as well)
+    miso = rw_stm32_digital(miso);
+    mosi = rw_stm32_digital(mosi);
+    ss = rw_stm32_digital(ss);
+#endif
     int32_t in[5] = {bus, sck, miso, mosi, ss};
     int rc = rw::radio(0x60, in, (int)sizeof(in), nullptr, 0);
     if (rc == RW_RADIO_UNSUPPORTED) rw_spi_notice();

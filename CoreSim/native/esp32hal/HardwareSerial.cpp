@@ -39,10 +39,23 @@ HardwareSerial::HardwareSerial(int uart_nr)
 }
 
 #ifdef ROBOTWIN_STM32
+#include "rw_stm32_board.h"
+/* the same pin, named either way (a digital pin or PIN_Ax) */
+static bool same_pin(uint32_t a, uint32_t b) {
+    int x = rw_stm32_digital((int)a);
+    return x >= 0 && x == rw_stm32_digital((int)b);
+}
+
 static int stm32_port(uint32_t rx, uint32_t tx) {
-    if (rx == PA3 || tx == PA2) return 1;
-    if (rx == PB11 || tx == PB10) return 2;
+#if defined(ROBOTWIN_NUCLEO_F401RE)
+    if (same_pin(rx, PA10) || same_pin(tx, PA9) || same_pin(rx, PB7) || same_pin(tx, PB6)) return 1;   // USART1
+    if (same_pin(rx, PC7) || same_pin(tx, PC6) || same_pin(rx, PA12) || same_pin(tx, PA11)) return 2;  // USART6
+    return 0;   // USART2: PA3/PA2, the ST-LINK's
+#else
+    if (same_pin(rx, PA3) || same_pin(tx, PA2)) return 1;
+    if (same_pin(rx, PB11) || same_pin(tx, PB10)) return 2;
     return 0;   // USART1: PA10/PA9, or remapped PB7/PB6
+#endif
 }
 
 HardwareSerial::HardwareSerial(uint32_t rx, uint32_t tx) : HardwareSerial(stm32_port(rx, tx)) {
@@ -51,7 +64,11 @@ HardwareSerial::HardwareSerial(uint32_t rx, uint32_t tx) : HardwareSerial(stm32_
 }
 
 HardwareSerial::HardwareSerial(void* peripheral)
+#if defined(ROBOTWIN_NUCLEO_F401RE)
+    : HardwareSerial(peripheral == USART1 ? 1 : peripheral == USART6 ? 2 : 0) {}
+#else
     : HardwareSerial(peripheral == USART2 ? 1 : peripheral == USART3 ? 2 : 0) {}
+#endif
 #endif
 
 HardwareSerial::~HardwareSerial() {
@@ -87,12 +104,20 @@ void HardwareSerial::begin(unsigned long baud, uint32_t config, int8_t rxPin, in
     if (_rxPin < 0) _rxPin = rxPin >= 0 ? rxPin : kDefaultRxPins[u];
     if (_txPin < 0) _txPin = txPin >= 0 ? txPin : kDefaultTxPins[u];
 #elif defined(ROBOTWIN_STM32)
+#if defined(ROBOTWIN_NUCLEO_F401RE)
+    /* [stm32] USART2 on PA3 (RX) / PA2 (TX), USART1 on PA10 / PA9, USART6 on PC7 / PC6, unless set otherwise */
+    static const int kDefaultRxPins[3] = {PA3, PA10, PC7};
+    static const int kDefaultTxPins[3] = {PA2, PA9, PC6};
+#else
     /* [stm32] USART1 on PA10 (RX) / PA9 (TX), USART2 on PA3 / PA2, USART3 on PB11 / PB10, unless set otherwise */
     static const int kDefaultRxPins[3] = {PA10, PA3, PB11};
     static const int kDefaultTxPins[3] = {PA9, PA2, PB10};
+#endif
     int u = _uart >= 0 && _uart < 3 ? _uart : 0;
     if (_rxPin < 0) _rxPin = rxPin >= 0 ? rxPin : kDefaultRxPins[u];
     if (_txPin < 0) _txPin = txPin >= 0 ? txPin : kDefaultTxPins[u];
+    _rxPin = rw_stm32_digital(_rxPin);   // the model's digital pins (PIN_Ax as well)
+    _txPin = rw_stm32_digital(_txPin);
 #else
     static const int kDefaultRxPins[3] = {3, 9, 16};
     static const int kDefaultTxPins[3] = {1, 10, 17};

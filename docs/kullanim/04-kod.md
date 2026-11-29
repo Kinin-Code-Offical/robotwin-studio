@@ -388,7 +388,11 @@ Henüz yok: gerçek yonga emülatörü.
 
 ## STM32 Blue Pill (STM32F103C8)
 
-**STM32 Blue Pill** kartı **Kartlar · STM32** altındadır. Çizimi aynı Arduino modeliyle, STM32 olarak derlenir: çizim ve kütüphaneler STM32duino'nun adlarını görür (`ARDUINO_ARCH_STM32`, `STM32F1xx`, `PA0`–`PA15`, `PB0`–`PB15`, `PC13`–`PC15`, `LED_BUILTIN` = PC13). F103'e özgü olanlar gerçekteki gibidir:
+**STM32 Blue Pill** kartı **Kartlar · STM32** altındadır. Çizimi aynı Arduino modeliyle, STM32 olarak derlenir: çizim ve kütüphaneler STM32duino'nun adlarını görür (`ARDUINO_ARCH_STM32`, `STM32F1xx`, `PA0`–`PA15`, `PB0`–`PB15`, `PC13`–`PC15`, `LED_BUILTIN` = PC13).
+
+Pin numaraları STM32duino'nun kart dosyasındaki (variant) gibidir. Bir pinin numarası o dosyadaki dijital pindir: Blue Pill'de D0 PB9'dur, sol sıra boyunca D16'ya (PB12) iner, PC13 D17'dir. Analog girişi olan bir pinin adı `PIN_Ax`'tir (0xC0 + x): `PA0` 192'dir ve A0'ı gösterir. `analogRead(0)` A0'ı okur. Bir pinin dijital numarasıyla (`analogRead(20)`) okuma, STM32duino'daki gibi 0 döner. `digitalWrite(17, LOW)` PC13'ün LED'ini yakar.
+
+F103'e özgü olanlar gerçekteki gibidir:
 
 - Yerleşik LED PC13'tedir ve pin **düşükken** yanar (LED 3V3'ten 510 Ω ile pine bağlı). PC13–PC15 yalnız 3 mA çekebilir.
 - `analogRead()` varsayılan 10 bittir (`analogReadResolution(12)` ile 12). ADC VDDA'ya (3,3 V) göre doğrusaldır ve PA0–PA7, PB0, PB1'dedir.
@@ -409,6 +413,33 @@ Doğruluğu `Stm32Tests`:
 - PB7/PB6'daki MPU-6050 yanıt verir.
 
 Başlangıç sayfasındaki **STM32: Zamanlayıcı ve Servo** örneğinde TIM1, PA8'deki SG90'ı 50 Hz'de PA0'daki potansiyometreye göre sürer, TIM2'nin kesmesi PC13'teki LED'i yakıp söndürür. Testte potansiyometre 0,25'teyken darbe 1749 µs'dir, servo o açıya döner. PCB 9/9 yol, DRC temizdir.
+
+## STM32 Nucleo-F401RE
+
+ST'nin **STM32 Nucleo-F401RE** kartı (MB1136) da **Kartlar · STM32** altındadır. Çizimi STM32duino'nun NUCLEO_F401RE adlarıyla derlenir (`ARDUINO_NUCLEO_F401RE`, `STM32F4xx`, 84 MHz). Kart ST'nin kullanım kılavuzundaki (UM1724) ve şemasındaki gibidir:
+
+- Pinler ST morpho başlıkları CN7 ve CN10'dadır (2 × 19). Arduino başlıkları (CN5, CN6, CN8, CN9) aynı hatlara bağlıdır. D0–D15 Arduino başlıklarıdır, D16–D51 morpho'nun diğer pinleri.
+- LD2 D13'tedir (PA5), 510 Ω ile; pin **yüksekken** yanar. `LED_BUILTIN` STM32duino'daki gibi 207'dir: PA5'in adı `PIN_A15`'tir ve D13'ü gösterir.
+- B1 (mavi buton) PC13'tedir: 4,7 kΩ ile yukarı çekili, 100 Ω ve 100 nF ile; basılınca düşük (`USER_BTN`).
+- `analogRead()` 16 girişlidir: A0–A5 (PA0, PA1, PA4, PB0, PC1, PC0) ve diğerleri; PC0–PC5 F401'in ADC'sindedir.
+- `analogWrite()` zamanlayıcı kanalı olan pinlerde PWM'dir (PA0–PA3, PA5–PA11, PA15, PB0, PB1, PB3–PB10, PB13–PB15, PC6–PC9), diğerlerinde seviye.
+- `Serial` USART2'dir (PA2/PA3), ST-LINK'in sanal COM portu. ST-LINK USB'den beslenirken TX'i PA3'ü yukarıda tutar (SB13/SB14 kapalı); D0/D1'i başka bir cihaz için kullanmak gerçekteki gibi çatışır ("ST-LINK sanal COM" parametresi kapatılabilir).
+- `Wire` D14/D15'tedir (PB9/PB8), `SPI` D13/D12/D11/D10'dadır.
+- `HardwareTimer`: TIM1–TIM5 ve TIM9–TIM11 84 MHz'i sayar. `EEPROM` 8 KB'tır.
+- Güç: USB'nin 5 V'u (U5V) ST-LINK'in anahtarıyla (T2) 5V'a gider; LD39050 3V3'ü verir. VIN 7–12 V'tur, LD1117 ve D4 ile E5V'ye ulaşır; 5V'a geçmesi için JP5 E5V konumunda olmalıdır. LD3 (kırmızı, 1 kΩ) 5V'u gösterir.
+- Varsayılan lehim köprüleriyle PC14/PC15 ve PH0/PH1 morpho'ya bağlı değildir. F401RE'de PB11 yoktur.
+
+Doğruluğu `Stm32Tests`:
+
+- A0'da 0,825 V hem `A0` hem `analogRead(0)` ile 256 okunur, `analogRead(46)` 0 döner.
+- PC1 (A4) 3,3 V'ta 1023 okunur.
+- 100 Hz'lik TIM2 84 MHz'ten STM32duino'nun bölücüsünü (13) seçer.
+- D9'da (PC7) PWM, A2'de (PA4) seviye çıkar.
+- D14/D15'teki MPU-6050 yanıt verir.
+- LD2 ve LD3 akımları dirençlerine göredir.
+- Ayak izinin morpho sıraları kılavuzdaki gibi 63,50 mm aralıklıdır.
+
+Başlangıç sayfasındaki **STM32 Nucleo: Potansiyometre, LED ve IMU** örneğinde A0'daki potansiyometre LD2'nin parlaklığını ayarlar (D13, TIM2'nin PWM'i), D14/D15'teki MPU-6050'nin ivmesinden kartın eğimi seri porta yazılır.
 
 ## Dünyadaki kartların kodu
 

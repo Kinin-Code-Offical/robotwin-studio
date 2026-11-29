@@ -246,7 +246,7 @@ namespace RobotTwin.CoreSim.Pcb
             "LED-3MM", "LED-5MM", "LED0805", "R0805", "C0805", "TO92", "TO126", "TO220", "SOT23", "SOT223",
             "DIP-8", "DIP-14", "DIP-16", "HDR-1x2", "HDR-1x3", "HDR-1x4", "HDR-1x6", "HDR-1x8", "TERM-2", "TERM-3",
             "TACT-6", "SW-2", "POT-RV09", "TRIM-3296", "RELAY-SRD", "BUZZER-12", "WIRE-2", "ARDUINO-UNO", "ARDUINO-NANO",
-            "ESP32-DEVKITC", "ESP32-DEVKIT-V1", "RPI-PICO", "STM32-BLUEPILL"
+            "ESP32-DEVKITC", "ESP32-DEVKIT-V1", "RPI-PICO", "STM32-BLUEPILL", "STM32-NUCLEO64"
         };
 
         public static Footprint? Get(string id)
@@ -511,6 +511,9 @@ namespace RobotTwin.CoreSim.Pcb
 
                 case "STM32" when parts.Length > 1 && parts[1] == "BLUEPILL":
                     return BluePill();
+
+                case "STM32" when parts.Length > 1 && parts[1] == "NUCLEO64":
+                    return Nucleo64();
             }
 
             return null;
@@ -569,15 +572,18 @@ namespace RobotTwin.CoreSim.Pcb
             void Hole(string name, double xIn, double yIn) =>
                 fp.Tht(name, xIn * 25.4, H - yIn * 25.4, 1.7, 1.0, name == "D0" || name == "A0" || name == "VIN" ? PadShape.Rect : PadShape.Circle);
 
+            // The R3 headers against the board's holes at (0.55, 0.1), (0.6, 2.0), (2.6, 1.4) and (2.6, 0.3) in: the power header's
+            // first pin 0.55 in past the first hole, SCL 0.14 in past the second, D0 and A5 0.1 in short of the third (as ST's
+            // Nucleo-64 drawing dimensions them from the same holes, UM1724 Figure 5)
             string[] power = { "NC", "IOREF", "RESET", "3V3", "5V", "GND2", "GND3", "VIN" };
-            for (int i = 0; i < power.Length; i++) Hole(power[i], 1.0 + 0.1 * i, 0.1);
-            for (int i = 0; i < 6; i++) Hole("A" + i.ToString(CultureInfo.InvariantCulture), 1.9 + 0.1 * i, 0.1);
-            for (int i = 0; i <= 7; i++) Hole("D" + i.ToString(CultureInfo.InvariantCulture), 2.6 - 0.1 * i, 2.0);
-            for (int i = 8; i <= 13; i++) Hole("D" + i.ToString(CultureInfo.InvariantCulture), 1.74 - 0.1 * (i - 8), 2.0);
-            Hole("GND1", 1.14, 2.0);
-            Hole("AREF", 1.04, 2.0);
-            Hole("SDA", 0.94, 2.0);
-            Hole("SCL", 0.84, 2.0);
+            for (int i = 0; i < power.Length; i++) Hole(power[i], 1.1 + 0.1 * i, 0.1);
+            for (int i = 0; i < 6; i++) Hole("A" + i.ToString(CultureInfo.InvariantCulture), 2.0 + 0.1 * i, 0.1);
+            for (int i = 0; i <= 7; i++) Hole("D" + i.ToString(CultureInfo.InvariantCulture), 2.5 - 0.1 * i, 2.0);
+            for (int i = 8; i <= 13; i++) Hole("D" + i.ToString(CultureInfo.InvariantCulture), 1.64 - 0.1 * (i - 8), 2.0);
+            Hole("GND1", 1.04, 2.0);
+            Hole("AREF", 0.94, 2.0);
+            Hole("SDA", 0.84, 2.0);
+            Hole("SCL", 0.74, 2.0);
 
             // Board outline 2.7 x 2.1 in.
             fp.Rect(0, 0, 68.58, 53.34, margin: 0);
@@ -653,6 +659,47 @@ namespace RobotTwin.CoreSim.Pcb
             }
 
             fp.Rect(-3.63, -2.37, 18.87, 50.63, margin: 0.25);
+            return fp;
+        }
+
+        /// <summary>
+        /// [stm32] An STM32 Nucleo-64 (MB1136) by its ST morpho connectors as UM1724's Figure 5 dimensions them: CN7 and CN10 2 × 19
+        /// at 2.54 mm, their outer rows 63.50 mm apart, the board 70.00 × 82.50 mm with the ST-LINK above the snap line. CN7's
+        /// odd pins on its outer row, CN10's on its inner row (24 pitches from CN7 pin 1). The ARDUINO headers CN5/CN6/CN8/CN9
+        /// (48.26 mm apart, 10.87 mm in from the edges) carry the same signals; they are drawn, the morpho pins are the pads.
+        /// Pad CN7-1 is the origin.
+        /// </summary>
+        private static Footprint Nucleo64()
+        {
+            var fp = new Footprint { Description = "STM32 Nucleo-64 (ST morpho 2 × (2 × 19), 70 × 82.5 mm)", Height = 11 };
+            for (int pin = 1; pin <= 38; pin++)
+            {
+                double y = (pin - 1) / 2 * 2.54;
+                string n = pin.ToString(CultureInfo.InvariantCulture);
+                fp.Tht("CN7-" + n, pin % 2 == 1 ? 0 : 2.54, y, 1.7, 1.0, pin == 1 ? PadShape.Rect : PadShape.Circle);
+                fp.Tht("CN10-" + n, pin % 2 == 1 ? 60.96 : 63.50, y, 1.7, 1.0, pin == 1 ? PadShape.Rect : PadShape.Circle);
+            }
+
+            // the board: 3.25 mm from CN7's outer row to the left edge, its top 31.74 mm above pin 1, its main bottom edge 3.04 mm
+            // under the last row and the tab under the third hole 2 mm lower
+            const double left = -3.25, right = 66.75, topEdge = -31.74, bottom = 48.76, tab = 50.76;
+            fp.Rect(left, topEdge, right, tab, margin: 0.25);
+            fp.Silkscreen.Add(new Segment2(left, -6.78, right, -6.78));   // the ST-LINK's snap line
+            fp.Silkscreen.Add(new Segment2(left, bottom, 10.40, bottom));
+            fp.Silkscreen.Add(new Segment2(43.46, bottom, right, bottom));
+            void Header(double x, double y0, int pins)
+            {
+                double y1 = y0 + (pins - 1) * 2.54;
+                fp.Silkscreen.Add(new Segment2(x - 1.27, y0 - 1.27, x + 1.27, y0 - 1.27));
+                fp.Silkscreen.Add(new Segment2(x - 1.27, y1 + 1.27, x + 1.27, y1 + 1.27));
+                fp.Silkscreen.Add(new Segment2(x - 1.27, y0 - 1.27, x - 1.27, y1 + 1.27));
+                fp.Silkscreen.Add(new Segment2(x + 1.27, y0 - 1.27, x + 1.27, y1 + 1.27));
+            }
+
+            Header(7.62, 10.16, 8);     // CN6: NC … VIN, beside CN7's rows 5–12
+            Header(7.62, 33.02, 6);     // CN8: A0 … A5, rows 14–19
+            Header(55.88, 1.016, 10);   // CN5: SCL … D8, its D8 4.06 mm above D7
+            Header(55.88, 27.94, 8);    // CN9: D7 … D0, rows 12–19
             return fp;
         }
 

@@ -26,17 +26,17 @@
 namespace {
 
 const uint32_t Magic = 0x31585752;   // "RWX1"
-const uint32_t LayoutVersion = 1;
-const int Gpios = 48;
+const uint32_t LayoutVersion = 2;   // 2: 64 pins (a Nucleo-64's 52 digital pins)
+const int Gpios = 64;
 
 // Offsets in the shared section: keep in sync with Esp32SketchProcess.cs.
 const size_t OffDown = 64;           // Packet: app -> host
 const size_t OffUp = 128;            // Packet: host -> app
-const size_t OffLevel = 192;         // u8[48]   digitalRead
-const size_t OffTouch = 256;         // i32[48]  touchRead
-const size_t OffVolts = 448;         // f64[48]  analogRead
-const size_t OffQueueUsed = 832;     // u32      bytes queued
-const size_t OffDownData = 1024;
+const size_t OffLevel = 192;         // u8[64]   digitalRead
+const size_t OffTouch = 256;         // i32[64]  touchRead
+const size_t OffVolts = 512;         // f64[64]  analogRead
+const size_t OffQueueUsed = 1024;    // u32      bytes queued
+const size_t OffDownData = 2048;
 const size_t DataSize = 65536;
 const size_t OffUpData = OffDownData + DataSize;
 const size_t OffQueue = OffUpData + DataSize;

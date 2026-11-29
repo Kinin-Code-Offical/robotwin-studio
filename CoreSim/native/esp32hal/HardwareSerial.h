@@ -23,16 +23,23 @@
 
 #ifdef ROBOTWIN_STM32
 /* [stm32] STM32duino names a UART by its peripheral or by its pins */
+#if defined(ROBOTWIN_NUCLEO_F401RE)
+#define USART1 ((void*)(uintptr_t)0x40011000u)
+#define USART2 ((void*)(uintptr_t)0x40004400u)
+#define USART6 ((void*)(uintptr_t)0x40011400u)
+#else
 #define USART1 ((void*)(uintptr_t)0x40013800u)
 #define USART2 ((void*)(uintptr_t)0x40004400u)
 #define USART3 ((void*)(uintptr_t)0x40004800u)
+#endif
 #endif
 
 class HardwareSerial : public Stream {
 public:
     explicit HardwareSerial(int uart_nr);
 #ifdef ROBOTWIN_STM32
-    /* [stm32] HardwareSerial Serial2(PA3, PA2): its RX and TX pins pick the USART (1: PA10/PA9 or PB7/PB6, 2: PA3/PA2, 3: PB11/PB10) */
+    /* [stm32] HardwareSerial Serial2(PA3, PA2): its RX and TX pins pick the USART (a Blue Pill's 1: PA10/PA9 or PB7/PB6,
+       2: PA3/PA2, 3: PB11/PB10; a Nucleo-F401RE's 2: PA3/PA2, 1: PA10/PA9 or PB7/PB6, 6: PC7/PC6 or PA12/PA11) */
     HardwareSerial(uint32_t rx, uint32_t tx);
     explicit HardwareSerial(void* peripheral);
     void setRx(uint32_t pin) { _rxPin = (int)pin; }
@@ -108,8 +115,12 @@ private:
 };
 
 extern HardwareSerial Serial;
-#ifdef ROBOTWIN_STM32
-/* [stm32] STM32duino's generic Serial is USART1 (Serial1); USART2 and USART3 are the sketch's to declare */
+#if defined(ROBOTWIN_NUCLEO_F401RE)
+/* [stm32] a Nucleo's Serial is USART2 (Serial2, SERIAL_UART_INSTANCE 2: the ST-LINK's virtual COM port on PA2/PA3);
+   USART1 and USART6 are the sketch's to declare */
+#define Serial2 Serial
+#elif defined(ROBOTWIN_STM32)
+/* [stm32] a Blue Pill's generic Serial is USART1 (Serial1); USART2 and USART3 are the sketch's to declare */
 #define Serial1 Serial
 #else
 extern HardwareSerial Serial1;

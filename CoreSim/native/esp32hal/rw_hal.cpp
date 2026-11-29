@@ -8,6 +8,9 @@
 #include "Arduino.h"
 #include "soc/gpio_struct.h"
 #include "rw_internal.h"
+#ifdef ROBOTWIN_STM32
+#include "rw_stm32_board.h"
+#endif
 
 using namespace rw;
 
@@ -59,47 +62,46 @@ struct Channel {
     uint64_t pending_until;   // when the last duty update takes effect (the LEDC timer's next period boundary)
 };
 
-PinState g_pins[40];
+/* the model's pins: an ESP32's 40 GPIOs, a Pico's 31, [stm32] a Nucleo-64's 52 digital pins */
+#define RW_MAX_PINS 64
+PinState g_pins[RW_MAX_PINS];
 Channel g_ch[16];
 uint8_t g_read_bits = 12;
 uint8_t g_write_bits = 8;
 double g_write_freq = 1000.0;
-uint32_t g_write_freq_pin[40];
-uint8_t g_write_bits_pin[40];
+uint32_t g_write_freq_pin[RW_MAX_PINS];
+uint8_t g_write_bits_pin[RW_MAX_PINS];
 uint32_t g_cpu_mhz = 240;
 uint64_t g_sleep_timer_us = 0;
 bool g_sleep_timer = false;
 int g_ext0_gpio = -1;
 int g_ext0_level = 0;
-uint8_t g_gpio_wake[40];                /* gpio_wakeup_enable: 4 low level, 5 high level, 0 none */
+uint8_t g_gpio_wake[RW_MAX_PINS];                /* gpio_wakeup_enable: 4 low level, 5 high level, 0 none */
 bool g_gpio_wake_on = false;            /* esp_sleep_enable_gpio_wakeup */
 int g_light_wake_cause = 0;             /* the last light sleep's wake-up cause (0: none yet) */
 uint32_t g_min_free_heap = 0xFFFFFFFFu;
 
 #if defined(ROBOTWIN_STM32)
-/* [stm32] PA0-PA15, PB0-PB15, PC13-PC15 (the model's 0-34): every one an output; the flash is inside the chip */
-inline int rw_pin(int p) { return p; }
-inline bool valid_pin(int p) { return p >= 0 && p <= 34; }
+/* [stm32] the variant's digital pins (rw_stm32_board.h): a sketch's pin number, or PIN_Ax, names the model's digital pin;
+   every one an output, the flash inside the chip */
+inline int rw_pin(int p) { return rw_stm32_digital(p); }
+inline int rw_analog_pin(int p) { return rw_stm32_analog(p); }
+inline bool valid_pin(int p) { return p >= 0 && p < RW_STM32_DIGITAL && kStm32Digital[p] != 0xFF; }
 inline bool output_pin(int p) { return valid_pin(p); }
 inline bool flash_pin(int) { return false; }
-/* the timer channels analogWrite() makes a PWM on (STM32duino's PinMap_TIM for the F103C8) */
-inline bool stm32_pwm_pin(int p) {
-    switch (p) {
-    case 0: case 1: case 2: case 3: case 6: case 7: case 8: case 9: case 10: case 11: case 15:    // PA0-3, PA6-11, PA15
-    case 16: case 17: case 19: case 20: case 21: case 22: case 23: case 24: case 25: case 26: case 27:   // PB0, PB1, PB3-11
-    case 29: case 30: case 31: return true;                                                         // PB13-15 (TIM1 CHxN)
-    default: return false;
-    }
-}
+/* a timer channel on the pin (PinMap_TIM): analogWrite() makes a PWM there */
+inline bool stm32_pwm_pin(int p) { return rw_stm32_pwm(p); }
 #elif defined(ROBOTWIN_RP2040)
 /* [rp2040] GPIO0-29, every one an output, none on the flash (the QSPI pins are not GPIOs); [pico-w] 30 is the CYW43439's
    GPIO0 (pin 64 in a Pico W's sketch, where its LED is): on a plain Pico nothing is on it */
 inline int rw_pin(int p) { return p == 64 ? 30 : p; }
+inline int rw_analog_pin(int p) { return rw_pin(p); }
 inline bool valid_pin(int p) { return p >= 0 && p <= 30; }
 inline bool output_pin(int p) { return valid_pin(p); }
 inline bool flash_pin(int) { return false; }
 #else
 inline int rw_pin(int p) { return p; }
+inline int rw_analog_pin(int p) { return p; }
 inline bool valid_pin(int p) { return p >= 0 && p < 40 && p != 20 && p != 24 && !(p >= 28 && p <= 31); }
 inline bool output_pin(int p) { return valid_pin(p) && p < 34; }
 inline bool flash_pin(int p) { return p >= 6 && p <= 11; }
@@ -122,7 +124,7 @@ int adc_unit(int p) {
     return p >= 26 && p <= 29 ? 1 : 0;   // [rp2040] ADC0-3 on GP26-29
 #endif
 #ifdef ROBOTWIN_STM32
-    return (p >= 0 && p <= 7) || p == 16 || p == 17 ? 1 : 0;   // [stm32] ADC1 IN0-7 on PA0-PA7, IN8/9 on PB0/PB1
+    return rw_stm32_adc_channel(p) >= 0 ? 1 : 0;   // [stm32] ADC1: PA0-PA7 IN0-7, PB0/PB1 IN8/9 (the F401's PC0-PC5 IN10-15)
 #endif
     if (p >= 32 && p <= 39) return 1;
     switch (p) {
@@ -132,6 +134,9 @@ int adc_unit(int p) {
 }
 
 int adc_channel(int p) {
+#ifdef ROBOTWIN_STM32
+    return rw_stm32_adc_channel(p);
+#endif
     switch (p) {
     case 36: return 0; case 37: return 1; case 38: return 2; case 39: return 3;
     case 32: return 4; case 33: return 5; case 34: return 6; case 35: return 7;
@@ -197,7 +202,7 @@ double channel_duty_fraction(const Channel& c) {
 void ledc_apply(int channel) {
     const Channel& c = g_ch[channel];
     double frac = channel_duty_fraction(c);
-    for (int p = 0; p < 40; p++) {
+    for (int p = 0; p < RW_MAX_PINS; p++) {
         if (g_pins[p].ledc == channel) host_pwm(p, c.freq, frac);
     }
 }
@@ -212,7 +217,7 @@ void ledc_detach_pin(int pin, bool release_channel) {
     host_pwm(pin, 0.0, -1.0);
     if (release_channel) {
         bool still = false;
-        for (int p = 0; p < 40; p++) if (g_pins[p].ledc == c) still = true;
+        for (int p = 0; p < RW_MAX_PINS; p++) if (g_pins[p].ledc == c) still = true;
         if (!still) g_ch[c].used = false;
     }
 }
@@ -244,9 +249,9 @@ int ledc_free_channel() {
 }
 
 int ledc_resolve(uint8_t x) {
-    if (x < 40 && g_pins[x].ledc >= 0 && (g_pins[x].ledc_v3 || !(x < 16 && g_ch[x].used))) return g_pins[x].ledc;
+    if (x < RW_MAX_PINS && g_pins[x].ledc >= 0 && (g_pins[x].ledc_v3 || !(x < 16 && g_ch[x].used))) return g_pins[x].ledc;
     if (x < 16 && g_ch[x].used) return x;
-    if (x < 40 && g_pins[x].ledc >= 0) return g_pins[x].ledc;
+    if (x < RW_MAX_PINS && g_pins[x].ledc >= 0) return g_pins[x].ledc;
     return -1;
 }
 
@@ -463,7 +468,7 @@ namespace rw {
 void hal_reset() {
     twdt_reset();
     memset(g_pins, 0, sizeof g_pins);
-    for (int p = 0; p < 40; p++) {
+    for (int p = 0; p < RW_MAX_PINS; p++) {
         g_pins[p].ledc = -1;
         g_pins[p].atten = ADC_11db;
     }
@@ -477,7 +482,7 @@ void hal_reset() {
     g_cpu_mhz = 133;
 #elif defined(ROBOTWIN_STM32)
     g_read_bits = 10;     // [stm32] STM32duino's ADC_RESOLUTION: 10 bits until analogReadResolution()
-    g_cpu_mhz = 72;
+    g_cpu_mhz = RW_STM32_MHZ;
 #else
     g_read_bits = 12;
     g_cpu_mhz = 240;
@@ -530,6 +535,7 @@ void hal_pin_changed(int gpio, int level, uint64_t time_ns) {
 }
 
 void hal_pwm_out(int gpio, double frequency, double duty) {
+    gpio = rw_pin(gpio);   // [stm32] a timer's pin as the sketch named it
     if (!valid_pin(gpio)) return;
     host_pwm(gpio, frequency, duty);
 }
@@ -553,7 +559,7 @@ bool hal_pin_drives(int gpio) {
 }
 
 void hal_slice_start() {
-    for (int p = 0; p < 40; p++) {
+    for (int p = 0; p < RW_MAX_PINS; p++) {
         PinState& s = g_pins[p];
         if (!s.isr_enabled || (!s.isr0 && !s.isr1) || !s.in_known) continue;
         int m = s.isr_mode;
@@ -587,6 +593,7 @@ void rw_hal_set_bt(unsigned user, bool on) {
 
 /* Internal pin configuration used by peripherals (Wire, Serial): no Arduino-level checks. */
 void rw_hal_pin_function(int pin, int mode, int level) {
+    pin = rw_pin(pin);   // [stm32] a library's pin as the sketch named it (PIN_Ax too)
     if (!output_pin(pin)) return;
     if (g_pins[pin].ledc >= 0) ledc_detach_pin(pin, true);
     dac_disable_pin(pin);
@@ -837,6 +844,7 @@ extern "C" void rw_gpio_reg_write(int reg, uint32_t value) {
 
 extern "C" void attachInterruptArg(uint8_t pin, voidFuncPtrArg handler, void* arg, int mode) {
     charge(cost(kCostPinMode));
+    pin = (uint8_t)rw_pin(pin);
     if (!valid_pin(pin)) {
         core_log(RW_LOG_ERROR, "esp32-hal-gpio.c", 210, "__attachInterruptFunctionalArg", "Invalid IO %u selected", pin);
         return;
@@ -851,6 +859,7 @@ extern "C" void attachInterruptArg(uint8_t pin, voidFuncPtrArg handler, void* ar
 }
 
 extern "C" void attachInterrupt(uint8_t pin, voidFuncPtr handler, int mode) {
+    pin = (uint8_t)rw_pin(pin);
     attachInterruptArg(pin, nullptr, nullptr, mode);
     if (valid_pin(pin)) {
         g_pins[pin].isr0 = handler;
@@ -860,6 +869,7 @@ extern "C" void attachInterrupt(uint8_t pin, voidFuncPtr handler, int mode) {
 
 extern "C" void detachInterrupt(uint8_t pin) {
     charge(cost(kCostPinMode));
+    pin = (uint8_t)rw_pin(pin);
     if (!valid_pin(pin)) return;
     g_pins[pin].isr0 = nullptr;
     g_pins[pin].isr1 = nullptr;
@@ -867,16 +877,19 @@ extern "C" void detachInterrupt(uint8_t pin) {
 }
 
 extern "C" void enableInterrupt(uint8_t pin) {
+    pin = (uint8_t)rw_pin(pin);
     if (valid_pin(pin)) g_pins[pin].isr_enabled = g_pins[pin].isr0 || g_pins[pin].isr1;
 }
 
 extern "C" void disableInterrupt(uint8_t pin) {
+    pin = (uint8_t)rw_pin(pin);
     if (valid_pin(pin)) g_pins[pin].isr_enabled = false;
 }
 
 extern "C" void rw_set_interrupts(int enabled) { set_interrupts_enabled(enabled != 0); }
 
 extern "C" int8_t rw_digital_pin_to_analog_channel(uint8_t pin) {
+    pin = (uint8_t)rw_pin(pin);
     int unit = adc_unit(pin);
     if (unit == 0) return -1;
     return (int8_t)(unit == 1 ? adc_channel(pin) : 10 + adc_channel(pin));
@@ -940,12 +953,20 @@ extern "C" uint32_t getApbFrequency(void) { return 80000000u; }
 /* ======================================================================= ADC */
 extern "C" uint16_t analogReadRaw(uint8_t pin) {
     charge(cost(kCostAnalogRead));
+#ifdef ROBOTWIN_STM32
+    if (rw_analog_pin(pin) < 0) return 0;   // [stm32] analogInputPin[]: not an analog input, NC, 0
+#endif
+    pin = (uint8_t)rw_analog_pin(pin);
     if (!adc_prepare(pin, "__analogReadRaw")) return 0;
     return (uint16_t)adc_raw12(adc_volts(pin), g_pins[pin].atten);
 }
 
 extern "C" uint16_t analogRead(uint8_t pin) {
     charge(cost(kCostAnalogRead));
+#ifdef ROBOTWIN_STM32
+    if (rw_analog_pin(pin) < 0) return 0;   // [stm32] analogInputPin[]: not an analog input, NC, 0
+#endif
+    pin = (uint8_t)rw_analog_pin(pin);
     if (!adc_prepare(pin, "__analogRead")) return 0;
     uint32_t raw = adc_raw12(adc_volts(pin), g_pins[pin].atten);
     if (g_read_bits < 12) return (uint16_t)(raw >> (12 - g_read_bits));
@@ -956,6 +977,10 @@ extern "C" uint16_t analogRead(uint8_t pin) {
 extern "C" uint32_t analogReadMilliVolts(uint8_t pin) {
     static const double kFullScale[4] = {1.1, 1.5, 2.2, 3.3};
     charge(cost(kCostAnalogRead));
+#ifdef ROBOTWIN_STM32
+    if (rw_analog_pin(pin) < 0) return 0;   // [stm32] analogInputPin[]: not an analog input, NC, 0
+#endif
+    pin = (uint8_t)rw_analog_pin(pin);
     if (!adc_prepare(pin, "__analogReadMilliVolts")) return 0;
     double v = adc_volts(pin);
     if (!(v == v)) v = 0.0;
@@ -985,11 +1010,11 @@ extern "C" void analogSetWidth(uint8_t bits) {
 }
 
 extern "C" void analogSetAttenuation(adc_attenuation_t attenuation) {
-    for (int p = 0; p < 40; p++) g_pins[p].atten = (uint8_t)(attenuation & 3);
+    for (int p = 0; p < RW_MAX_PINS; p++) g_pins[p].atten = (uint8_t)(attenuation & 3);
 }
 
 extern "C" void analogSetPinAttenuation(uint8_t pin, adc_attenuation_t attenuation) {
-    if (pin < 40) g_pins[pin].atten = (uint8_t)(attenuation & 3);
+    if (pin < RW_MAX_PINS) g_pins[pin].atten = (uint8_t)(attenuation & 3);
 }
 
 void analogSetAttenuation(int attenuation) { analogSetAttenuation((adc_attenuation_t)(attenuation & 3)); }
@@ -1057,6 +1082,7 @@ int rw_rp2040_scale(int value);
 #endif
 void analogWrite(uint8_t pin, int value) {
     charge(cost(kCostLedc));
+    pin = (uint8_t)rw_pin(pin);
     if (!output_pin(pin)) {
         core_log(RW_LOG_ERROR, "esp32-hal-ledc.c", 250, "analogWrite", "Pin %u is not a valid output pin", pin);
         return;
@@ -1095,7 +1121,8 @@ void analogWriteResolution(uint8_t bits) {
 }
 
 void analogWriteResolution(uint8_t pin, uint8_t bits) {
-    if (pin < 40 && bits >= 1 && bits <= 20) {
+    pin = (uint8_t)rw_pin(pin);
+    if (pin < RW_MAX_PINS && bits >= 1 && bits <= 20) {
         g_write_bits_pin[pin] = bits;
         if (g_pins[pin].ledc >= 0) ledcChangeFrequency(pin, g_ch[g_pins[pin].ledc].freq, bits);
     }
@@ -1134,7 +1161,8 @@ void RP2040::reboot() { ESP.restart(); }
 #endif
 
 void analogWriteFrequency(uint8_t pin, uint32_t freq) {
-    if (pin < 40 && freq > 0) {
+    pin = (uint8_t)rw_pin(pin);
+    if (pin < RW_MAX_PINS && freq > 0) {
         g_write_freq_pin[pin] = freq;
         if (g_pins[pin].ledc >= 0) ledcChangeFrequency(pin, freq, g_ch[g_pins[pin].ledc].res);
     }
@@ -1182,7 +1210,7 @@ void ledcAttachPin(uint8_t pin, uint8_t channel) {
 
 void ledcDetachPin(uint8_t pin) {
     charge(cost(kCostLedc));
-    if (pin < 40) ledc_detach_pin(pin, false);
+    if (pin < RW_MAX_PINS) ledc_detach_pin(pin, false);
 }
 
 bool ledcAttach(uint8_t pin, uint32_t freq, uint8_t resolution) {
@@ -1302,6 +1330,7 @@ bool ledcOutputInvert(uint8_t, bool) { return true; }
 /* ======================================================================= tone */
 void tone(uint8_t pin, unsigned int frequency, unsigned long duration) {
     charge(cost(kCostLedc));
+    pin = (uint8_t)rw_pin(pin);
     if (!output_pin(pin)) {
         core_log(RW_LOG_ERROR, "Tone.cpp", 120, "tone", "Pin %u is not a valid output pin", pin);
         return;
@@ -1328,7 +1357,8 @@ void tone(uint8_t pin, unsigned int frequency, unsigned long duration) {
 }
 
 void noTone(uint8_t pin) {
-    if (pin >= 40) return;
+    pin = (uint8_t)rw_pin(pin);
+    if (pin >= RW_MAX_PINS) return;
     PinState& s = g_pins[pin];
     if (s.tone_event) {
         cancel_event(s.tone_event);
@@ -1345,6 +1375,7 @@ void noTone(uint8_t pin) {
 /* ======================================================================= pulseIn */
 static unsigned long pulse_in(uint8_t pin, uint8_t state, unsigned long timeout_us) {
     charge(cost(kCostDigitalRead * 10));
+    pin = (uint8_t)rw_pin(pin);
     if (!valid_pin(pin)) return 0;
     PinState& s = g_pins[pin];
     uint8_t want = state ? 1 : 0;
@@ -1751,7 +1782,7 @@ extern "C" void esp_deep_sleep(uint64_t time_in_us) {
 static int light_sleep_level_cause() {
     if (g_ext0_gpio >= 0 && hal_pin_level(g_ext0_gpio) == g_ext0_level) return ESP_SLEEP_WAKEUP_EXT0;
     if (g_gpio_wake_on)
-        for (int p = 0; p < 40; p++) {
+        for (int p = 0; p < RW_MAX_PINS; p++) {
             if (!g_gpio_wake[p]) continue;
             int level = hal_pin_level(p);
             if (level < 0) continue;

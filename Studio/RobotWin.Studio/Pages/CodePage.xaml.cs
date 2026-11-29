@@ -405,8 +405,10 @@ namespace RobotWin.Studio.Pages
             HardwareButton.Visibility = esp ? Visibility.Visible : Visibility.Collapsed;   // [esp32hw]
             if (ArduinoCompiler.IsStm32(fqbn))
             {
-                // [stm32] a Blue Pill: the HAL model built as an STM32's
-                TargetText.Text = Lang.T("STM32F103C8 (Blue Pill) · hızlı simülasyon: MSVC ile yerel derleme · STM32duino API (GPIO, ADC, PWM, HardwareTimer, I²C, SPI, USART)");
+                // [stm32] a Blue Pill or a Nucleo: the HAL model built as that STM32's
+                TargetText.Text = fqbn == ArduinoCompiler.Stm32NucleoF401Target
+                    ? Lang.T("STM32F401RE (Nucleo-64) · hızlı simülasyon: MSVC ile yerel derleme · STM32duino API (GPIO, ADC, PWM, HardwareTimer, I²C, SPI, USART)")
+                    : Lang.T("STM32F103C8 (Blue Pill) · hızlı simülasyon: MSVC ile yerel derleme · STM32duino API (GPIO, ADC, PWM, HardwareTimer, I²C, SPI, USART)");
                 ModeBadgeText.Text = Lang.T("Hızlı simülasyon");
                 return;
             }

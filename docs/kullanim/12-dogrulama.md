@@ -259,6 +259,9 @@ Baraj yıkılması deneyinde kapak bir anda kalkmadığı için sayısal yöntem
 | Pico W BTstack servis keşfi, tek 128 bitlik servis: MTU değişimi + bir yanıt + son istek, 15 ms aralık | 45 ms | 48 ms | +3 ms (2 ms'lik bağlam adımı) | +6,7 % | 44–54 ms |
 | Aynı bağlantıda tek özelliğin keşfi (bir yanıt + son istek) ve CCCD aboneliği (tutamaç bulunur, sonra yazılır) | 30 ms, 30 ms | 34 ms, 34 ms | +4 ms | +13 % | 29–36 ms |
 | Pico W okuma yanıtı, MTU 23 (dinamik değer: önce uzunluk sorusu, sonra MTU − 1 baytlık tampon) | 22 bayt | 22 bayt | 0 | — | birebir |
+| Nucleo-F401RE TIM2, 100 Hz, 84 MHz'ten (STM32duino'nun bölücü seçimi: 840 000 / 65 536 + 1) | PSC 13 | 13 | 0 | — | birebir |
+| Nucleo-64 ST morpho: CN7 ile CN10'un dış sıraları arası (UM1724, Şekil 5) | 63,50 mm | 63,50 mm | 0 | — | birebir |
+| Uno R3 başlıkları deliklere göre: güç başlığının 1. pini, SCL ve D0 en yakın deliklerinden (UM1724'ün Uno uyumlu ölçüleri) | 13,97 / 3,56 / 2,54 mm | 13,97 / 3,56 / 2,54 mm | 0 | — | birebir |
 
 **Test, kaynak, koşullar ve geçerlilik:** `CircuitAccuracyTests`, `MotorStartValidationTests`, `MosfetSwitchingValidationTests`, `StepperTests`, `RegulatorLoadValidationTests`, `EnergyBalanceTests`, `EncoderMotorWorldTests` ve sensör testleri. Referanslar: RC, RL ve LC devrelerinin analitik çözümleri, modelin kendi denklemlerinin ince adımlı çözümü, veri sayfaları (TI LM7805, SNOSBT0L), step motor için enerji yöntemi. Koşullar: devre değerleri satırlarda. Geçerlilik: [Devre](../fizik/01-devre.md) bölümünün geçerlilik aralığı.
 

@@ -93,6 +93,14 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
         /// <summary>[stm32] An STM32 Blue Pill's: STM32duino's names, and the HAL built as an STM32's.</summary>
         private const string Stm32Defines = " /DARDUINO=10819 /DARDUINO_ARCH_STM32=1 /DARDUINO_BLUEPILL_F103C8=1 /DSTM32F1xx=1 /DSTM32F103xB=1 /DROBOTWIN_STM32=1";
 
+        /// <summary>[stm32] A NUCLEO-F401RE's: its variant's names, and the HAL built as that board's.</summary>
+        private const string NucleoF401Defines = " /DARDUINO=10819 /DARDUINO_ARCH_STM32=1 /DARDUINO_NUCLEO_F401RE=1 /DSTM32F4xx=1 /DSTM32F401xE=1 /DROBOTWIN_STM32=1 /DROBOTWIN_NUCLEO_F401RE=1";
+
+        /// <summary>[stm32] The STM32 board a "stm32" target is built for: "bluepill" (the default) or "nucleo-f401re" (its marker sets it).</summary>
+        public string Stm32Board { get; set; } = "bluepill";
+
+        private bool IsNucleoF401 => IsStm32 && string.Equals(Stm32Board, "nucleo-f401re", StringComparison.OrdinalIgnoreCase);
+
         /// <summary>
         /// [rp2040] The chip the sketch is built for: "esp32" (the default), "rp2040" (a Raspberry Pi Pico) or [stm32] "stm32"
         /// (a Blue Pill; a sketch that starts with <see cref="Design.Stm32Parts.Marker"/> is built as one whatever this says).
@@ -104,7 +112,9 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
         public bool IsStm32 => string.Equals(Target, "stm32", StringComparison.OrdinalIgnoreCase);
 
         /// <summary>The flags the HAL itself is built with (its chip's).</summary>
-        private string ShimFlags => IsRp2040 ? CommonFlags + " /DROBOTWIN_RP2040=1" : IsStm32 ? CommonFlags + " /DROBOTWIN_STM32=1" : CommonFlags;
+        private string ShimFlags => IsRp2040 ? CommonFlags + " /DROBOTWIN_RP2040=1"
+            : IsNucleoF401 ? CommonFlags + " /DROBOTWIN_STM32=1 /DROBOTWIN_NUCLEO_F401RE=1"   // [stm32] each board's HAL its own build
+            : IsStm32 ? CommonFlags + " /DROBOTWIN_STM32=1" : CommonFlags;
 
         private const string CommonFlags = "/nologo /O2 /EHsc /std:c++17 /Zc:__cplusplus /utf-8 /MT /W3 /wd4996 /wd4244 /wd4267 /wd4305 /wd4018 /wd4838 /wd4309 /wd4068 /diagnostics:column";
 
@@ -178,10 +188,11 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
         {
             if (sketchSourceOrPath == null) throw new ArgumentNullException(nameof(sketchSourceOrPath));
             if (string.IsNullOrWhiteSpace(outputDir)) throw new ArgumentException("Output directory required.", nameof(outputDir));
-            if (sketchSourceOrPath.StartsWith(Design.Stm32Parts.Marker, StringComparison.Ordinal))
+            if (Design.Stm32Parts.BoardOfSource(sketchSourceOrPath) is { } stm32Board)
             {
-                Target = "stm32";   // [stm32] a Blue Pill's sketch, whichever builder it came through
-                sketchSourceOrPath = sketchSourceOrPath.Substring(Design.Stm32Parts.Marker.Length);
+                Target = "stm32";   // [stm32] a Blue Pill's or a Nucleo's sketch, whichever builder it came through
+                Stm32Board = stm32Board.Key;
+                sketchSourceOrPath = sketchSourceOrPath.Substring(stm32Board.Marker.Length);
             }
 
             if (sketchSourceOrPath.StartsWith(Design.Rp2040Parts.PicoWMarker, StringComparison.Ordinal))
@@ -338,7 +349,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                 var libIncludes = new StringBuilder();
                 foreach (var dir in result.Libraries.SelectMany(l => l.IncludeDirs)) libIncludes.Append(" /I\"").Append(dir).Append('"');
                 // [pico-w] a Pico W's sketch (its marker on the first line) sees Arduino-Pico's Pico W names
-                var defines = new StringBuilder(IsStm32 ? Stm32Defines : !IsRp2040 ? BoardDefines
+                var defines = new StringBuilder(IsNucleoF401 ? NucleoF401Defines : IsStm32 ? Stm32Defines : !IsRp2040 ? BoardDefines
                     : _picoW ? Rp2040Defines.Replace("/DARDUINO_RASPBERRY_PI_PICO=1", "/DARDUINO_RASPBERRY_PI_PICO_W=1 /DPICO_CYW43_SUPPORTED=1")
                     : Rp2040Defines);
                 if (vla != null && vla.Any) defines.Append(" /FI\"rw_vla.h\"");   // the rewritten declarations' type

@@ -41,11 +41,18 @@ public:
         if (mosi < 0) mosi = _pinTx >= 0 ? _pinTx : hspi ? 15 : 19;
         if (ss < 0) ss = _pinCs >= 0 ? _pinCs : hspi ? 13 : 17;
 #elif defined(ROBOTWIN_STM32)
-        // [stm32] STM32duino's SPI on SPI1: PA5 SCK, PA6 MISO, PA7 MOSI, PA4 SS (setSCLK() & co. first); SPI2 on PB13/14/15/12
-        if (sck < 0) sck = _pinSck >= 0 ? _pinSck : hspi ? 29 : 5;
-        if (miso < 0) miso = _pinRx >= 0 ? _pinRx : hspi ? 30 : 6;
-        if (mosi < 0) mosi = _pinTx >= 0 ? _pinTx : hspi ? 31 : 7;
-        if (ss < 0) ss = _pinCs >= 0 ? _pinCs : hspi ? 28 : 4;
+        // [stm32] STM32duino's SPI on the variant's PIN_SPI_* (a Blue Pill's SPI1 on PA5/PA6/PA7/PA4, a Nucleo's on D13/D12/
+        // D11/D10), setSCLK() & co. first; SPI2 on PB13/PB14/PB15/PB12. An analog-capable pin's number (PIN_Ax) does not fit
+        // begin()'s int8_t, so these go to the host as they are
+        if (sck < 0 && miso < 0 && mosi < 0 && ss < 0) {
+            int k = _pinSck >= 0 ? _pinSck : hspi ? (int)PB13 : (int)PIN_SPI_SCK;
+            int r = _pinRx >= 0 ? _pinRx : hspi ? (int)PB14 : (int)PIN_SPI_MISO;
+            int t = _pinTx >= 0 ? _pinTx : hspi ? (int)PB15 : (int)PIN_SPI_MOSI;
+            int c = _pinCs >= 0 ? _pinCs : hspi ? (int)PB12 : (int)PIN_SPI_SS;
+            _ss = c;
+            rw_spi_begin(_bus, k, r, t, c);
+            return true;
+        }
 #else
         // Default pins of the ESP32 SPI hosts (Arduino-ESP32 pins_arduino.h).
         if (sck < 0) sck = hspi ? 14 : 18;

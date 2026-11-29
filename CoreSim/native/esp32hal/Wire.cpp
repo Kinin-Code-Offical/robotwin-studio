@@ -27,8 +27,18 @@ bool TwoWire::begin(int sda, int scl, uint32_t frequency) {
     rw::charge(rw::cost(50000.0));
     if (sda >= 0) _sda = sda;
     if (scl >= 0) _scl = scl;
+#if defined(ROBOTWIN_RP2040)
+    // [rp2040] Arduino-Pico's: Wire on GP4/GP5, Wire1 on GP26/GP27 (setSDA()/setSCL() first)
+    if (_sda < 0) _sda = _bus == 0 ? 4 : 26;
+    if (_scl < 0) _scl = _bus == 0 ? 5 : 27;
+#elif defined(ROBOTWIN_STM32)
+    // [stm32] the variant's PIN_WIRE_SDA / PIN_WIRE_SCL (a Blue Pill's PB7/PB6, a Nucleo's D14/D15: PB9/PB8)
+    if (_sda < 0) _sda = (int)PIN_WIRE_SDA;
+    if (_scl < 0) _scl = (int)PIN_WIRE_SCL;
+#else
     if (_sda < 0) _sda = _bus == 0 ? 21 : 33;
     if (_scl < 0) _scl = _bus == 0 ? 22 : 32;
+#endif
     if (frequency) _frequency = frequency;
     _begun = true;
     // SDA/SCL become open-drain with the internal pull-ups enabled: they idle high.

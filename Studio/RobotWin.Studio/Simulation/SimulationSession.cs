@@ -824,7 +824,8 @@ namespace RobotWin.Studio.Simulation
         /// <summary>Starts an ESP32 board on the project's sketch (built with MSVC on first use, then cached).</summary>
         private void AttachEsp32(SchematicPart part, bool rp2040 = false)
         {
-            bool stm32 = RobotTwin.CoreSim.Design.Stm32Parts.IsStm32Part(part.PartId);   // [stm32] built through the Pico's path, its marker first
+            var stmBoard = RobotTwin.CoreSim.Design.Stm32Parts.Board(part.PartId);   // [stm32] built through the Pico's path, its board's marker first
+            bool stm32 = stmBoard != null;
             var fw = _workspace.Project.FirmwareFor(part.RefDes);
             part.Parameters.TryGetValue("firmware", out var param);
             string? source = fw?.Bundle(), fileName = fw?.FileName;   // [code] every file of the sketch
@@ -849,7 +850,7 @@ namespace RobotWin.Studio.Simulation
             if (!rp2040 && RobotTwin.CoreSim.Design.Esp32Parts.IsHardwareMode(part.Parameters) && AttachEmulatedEsp32(part, source!, fileName)) return;
             bool picoW = rp2040 && RobotTwin.CoreSim.Design.Rp2040Parts.IsPicoW(part.PartId);   // [pico-w]
             if (picoW) source = RobotWin.Studio.Firmware.ArduinoCompiler.PicoWSource(source!);
-            if (stm32) source = RobotWin.Studio.Firmware.ArduinoCompiler.Stm32Source(source!);   // [stm32]
+            if (stm32) source = RobotWin.Studio.Firmware.ArduinoCompiler.Stm32Source(source!, stmBoard);   // [stm32]
             string key = rp2040 ? RobotWin.Studio.Firmware.ArduinoCompiler.PicoKey(source!) : source!;
 
             string? dll = RobotWin.Studio.Firmware.ArduinoCompiler.CachedEsp32Dll(key);
@@ -879,8 +880,8 @@ namespace RobotWin.Studio.Simulation
                 var cosim = new RobotTwin.CoreSim.Firmware.Esp32.Esp32CoSimulation(dll, Compiled!, refDes, null, stm32
                     ? new RobotTwin.CoreSim.Firmware.Esp32.Esp32Options
                     {
-                        Stm32 = true, BootMessages = false, BootDelay = RobotTwin.CoreSim.Design.Stm32Parts.BootDelay, AppStartTime = 0,
-                        CostScale = RobotTwin.CoreSim.Design.Stm32Parts.CostScale, WifiExtraCurrent = 0, BtExtraCurrent = 0, HasRadio = false   // [stm32]
+                        Stm32 = true, Stm32Board = stmBoard, BootMessages = false, BootDelay = stmBoard!.BootDelay, AppStartTime = 0,
+                        CostScale = stmBoard.CostScale, WifiExtraCurrent = 0, BtExtraCurrent = 0, HasRadio = false   // [stm32]
                     }
                     : rp2040
                     ? new RobotTwin.CoreSim.Firmware.Esp32.Esp32Options
@@ -891,7 +892,7 @@ namespace RobotWin.Studio.Simulation
                     : null);
                 cosim.SerialOutput += AppendSerial;
                 _esp32.Add(cosim);
-                AddLog(new SimLogEntry(0, refDes, stm32 ? $"Firmware yüklendi: {fileName} (STM32F103, Arduino modeli, 72 MHz)" : rp2040 ? $"Firmware yüklendi: {fileName} (RP2040, Arduino modeli, 133 MHz)" : $"Firmware yüklendi: {fileName} (ESP32 HAL modeli, 240 MHz)", AnalogEventKind.StateChange));
+                AddLog(new SimLogEntry(0, refDes, stm32 ? $"Firmware yüklendi: {fileName} ({stmBoard!.Mcu.ToUpperInvariant()}, Arduino modeli, {(stmBoard == RobotTwin.CoreSim.Design.Stm32Parts.NucleoF401RE ? 84 : 72)} MHz)" : rp2040 ? $"Firmware yüklendi: {fileName} (RP2040, Arduino modeli, 133 MHz)" : $"Firmware yüklendi: {fileName} (ESP32 HAL modeli, 240 MHz)", AnalogEventKind.StateChange));
                 AttachI2c(cosim.I2c, part);
                 AttachLedStrips(cosim, part);
             }
@@ -1065,7 +1066,7 @@ namespace RobotWin.Studio.Simulation
                 .Where(p => p.Def != null)
                 .Select(p => (p.FullRef, p.Def!));
             string Pin(int g) => Compiled.PinNode(board.RefDes, "GP0") > 0 ? "GP" + g
-                : Compiled.PinNode(board.RefDes, "PA0") > 0 ? RobotTwin.CoreSim.Design.Stm32Parts.PinName(g) ?? "-" : "IO" + g;   // [rp2040] GPn, [stm32] PA0 …
+                : RobotTwin.CoreSim.Design.Stm32Parts.BoardByPins(n => Compiled.PinNode(board.RefDes, n) > 0) is { } stm ? stm.PinName(g) ?? "-" : "IO" + g;   // [rp2040] GPn, [stm32] PA0 …
             var strips = LedStripWiring.Attach(parts, Compiled.PinNode, g => Compiled.PinNode(board.RefDes, Pin(g)),
                 n => new HashSet<int> { n },
                 r => Compiled.DevicesOf(r).OfType<RobotTwin.CoreSim.Firmware.Devices.Ws2812Load>().FirstOrDefault());
@@ -1103,8 +1104,9 @@ namespace RobotWin.Studio.Simulation
             var netlist = Compiled.Netlist;
             string? NetOfAny(string refDes, params string[] pins) =>
                 pins.Select(p => netlist.NetOf(refDes, p)?.Name).FirstOrDefault(n => n != null);
-            string? sda = NetOfAny(board.RefDes, "SDA", "A4", "IO21", "GP4", "PB7");   // [rp2040] GP4/GP5, [stm32] PB7/PB6
-            string? scl = NetOfAny(board.RefDes, "SCL", "A5", "IO22", "GP5", "PB6");
+            var stmPins = RobotTwin.CoreSim.Design.Stm32Parts.BoardByPins(n => Compiled!.PinNode(board.RefDes, n) > 0);   // [stm32] a Nucleo's PB9/PB8
+            string? sda = NetOfAny(board.RefDes, "SDA", "A4", "IO21", "GP4", stmPins?.Sda ?? "PB7");   // [rp2040] GP4/GP5, [stm32] PB7/PB6
+            string? scl = NetOfAny(board.RefDes, "SCL", "A5", "IO22", "GP5", stmPins?.Scl ?? "PB6");
             if (sda == null || scl == null) return;
             foreach (var part in _workspace.Schematic.Parts)
             {

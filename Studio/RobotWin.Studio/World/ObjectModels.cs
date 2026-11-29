@@ -846,6 +846,7 @@ namespace RobotWin.Studio.World
                 var board = def.Id.StartsWith("esp32", StringComparison.OrdinalIgnoreCase) ? Color.FromRgb(0x1A, 0x1A, 0x1D)
                     : def.Id is "rpi-pico" or "rpi-pico-w" ? Color.FromRgb(0x14, 0x6B, 0x3A)   // [rp2040] the Pico's green
                     : def.Id == "stm32-bluepill" ? Color.FromRgb(0x1C, 0x4E, 0xA8)   // [stm32] the Blue Pill's blue
+                    : def.Id == "stm32-nucleo-f401re" ? Color.FromRgb(0xEC, 0xEC, 0xE8)   // [stm32] the Nucleo's white
                     : def.Symbol == SymbolKind.Board ? Color.FromRgb(0x1D, 0x5E, 0x9E) : Color.FromRgb(0x1E, 0x56, 0x31);
                 Box(m.Body, cx, cy, 0.8, sx, sy, 1.6, board, 0.1, m.Heat);
                 if (def.SymbolVariant == "OLED" || def.SymbolVariant == "LCD")
@@ -896,6 +897,31 @@ namespace RobotWin.Studio.World
                     Box(m.Body, cx + 2.0, cy + 17.0, 1.6 + 1.25, 5.2, 2.6, 2.5, Color.FromRgb(0xE3, 0xC5, 0x3A), 0.3);
                     Box(m.Body, cx - 4.2, usbEnd + 8.0, 1.6 + 0.3, 1.0, 1.6, 0.6, Color.FromRgb(0xE5, 0x3B, 0x3B), 0.2);
                     Box(m.Body, cx - 4.2, usbEnd + 10.5, 1.6 + 0.3, 1.0, 1.6, 0.6, Color.FromRgb(0x4C, 0xD9, 0x6A), 0.2);
+                }
+                else if (def.Id == "stm32-nucleo-f401re")
+                {
+                    // [stm32] MB1136 as UM1724's Figure 5 places it, from the board's top-left corner (bx, by in mm; pad CN7-1 at
+                    // (3.25, 31.74)): the STM32F401RE (LQFP-64) on the target part, the ST-LINK's STM32F103 (LQFP-48) and its
+                    // mini-USB above the snap line, B1 (blue) and B2 (black), LD1-LD3, JP5/JP6, and the ARDUINO female headers
+                    double X(double bx) => bx - 3.25;
+                    double Y(double by) => 31.74 - by;
+                    var black = Color.FromRgb(0x16, 0x16, 0x18);
+                    Box(m.Body, X(32.6), Y(55.9), 1.6 + 0.7, 10, 10, 1.4, black, 0.3);                                   // U5 STM32F401RE
+                    Box(m.Body, X(34.6), Y(15.3), 1.6 + 0.7, 7, 7, 1.4, black, 0.3);                                     // U2 ST-LINK
+                    Box(m.Body, X(46.5), Y(5.3), 1.6 + 2.0, 7.7, 9.2, 4.0, Color.FromRgb(0xB8, 0xBC, 0xC2), 0.7);       // CN1 mini-USB
+                    Box(m.Body, X(26.6), Y(28.9), 1.6 + 1.75, 6, 6, 3.5, Color.FromRgb(0x2A, 0x5C, 0xC8), 0.2);         // B1 USER
+                    Box(m.Body, X(43.5), Y(28.9), 1.6 + 1.75, 6, 6, 3.5, Color.FromRgb(0x22, 0x22, 0x24), 0.2);         // B2 RESET
+                    Box(m.Body, X(60.5), Y(4.3), 1.6 + 0.4, 1.6, 1.6, 0.8, Color.FromRgb(0xE5, 0x3B, 0x3B), 0.2);       // LD1 COM
+                    Box(m.Body, X(44.7), Y(43.4), 1.6 + 0.3, 1.0, 1.6, 0.6, Color.FromRgb(0x4C, 0xD9, 0x6A), 0.2);      // LD2 user
+                    Box(m.Body, X(23.1), Y(42.9), 1.6 + 0.3, 1.0, 1.6, 0.6, Color.FromRgb(0xE5, 0x3B, 0x3B), 0.2);      // LD3 power
+                    Box(m.Body, X(45.5), Y(34.9), 1.6 + 1.25, 7.6, 2.5, 2.5, black, 0.2);                                // JP5
+                    Box(m.Body, X(35.0), Y(38.9), 1.6 + 1.25, 5.1, 2.5, 2.5, black, 0.2);                                // JP6 (IDD)
+                    void Female(double bx, double topRow, int pins) =>
+                        Box(m.Body, X(bx), Y(topRow + (pins - 1) * 1.27), 1.6 + 4.25, 2.54, pins * 2.54, 8.5, black, 0.1);
+                    Female(10.87, 41.90, 8);     // CN6 power
+                    Female(10.87, 64.76, 6);     // CN8 A0-A5
+                    Female(59.13, 32.756, 10);   // CN5 SCL-D8
+                    Female(59.13, 59.68, 8);     // CN9 D7-D0
                 }
                 else if (def.Id == "hc-sr04")
                 {

@@ -1,6 +1,7 @@
-/* [stm32] STM32duino's HardwareTimer on RobotWin's STM32 model (rw_stm32.cpp): a general-purpose timer counting the 72 MHz
-   timer clock through its prescaler up to its overflow (ARR), its update interrupt on time, and its channels' PWM on
-   their pins. TIM1 (APB2) and TIM2-TIM4 (APB1 ×2) all count 72 MHz on the F103C8. */
+/* [stm32] STM32duino's HardwareTimer on RobotWin's STM32 model (rw_stm32.cpp): a general-purpose timer counting the timer
+   clock through its prescaler up to its overflow (ARR), its update interrupt on time, and its channels' PWM on their
+   pins. On the F103C8 TIM1 (APB2) and TIM2-TIM4 (APB1 ×2) all count 72 MHz; on the F401RE TIM1, TIM9-TIM11 (APB2) and
+   TIM2-TIM5 (APB1 ×2) all count 84 MHz. */
 #ifndef RW_HARDWARE_TIMER_H
 #define RW_HARDWARE_TIMER_H
 #ifdef __cplusplus
@@ -9,7 +10,17 @@
 
 typedef std::function<void(void)> callback_function_t;
 
+#if defined(ROBOTWIN_NUCLEO_F401RE)
+#define TIM1 ((void*)(uintptr_t)0x40010000u)
+#define TIM5 ((void*)(uintptr_t)0x40000C00u)
+#define TIM9 ((void*)(uintptr_t)0x40014000u)
+#define TIM10 ((void*)(uintptr_t)0x40014400u)
+#define TIM11 ((void*)(uintptr_t)0x40014800u)
+#define RW_STM32_TIMER_CLOCK 84000000u
+#else
 #define TIM1 ((void*)(uintptr_t)0x40012C00u)
+#define RW_STM32_TIMER_CLOCK 72000000u
+#endif
 #define TIM2 ((void*)(uintptr_t)0x40000000u)
 #define TIM3 ((void*)(uintptr_t)0x40000400u)
 #define TIM4 ((void*)(uintptr_t)0x40000800u)
@@ -61,7 +72,7 @@ public:
     void detachInterrupt(uint32_t channel);
     bool hasInterrupt(uint32_t channel) { return channel >= 1 && channel <= 4 && (bool)_compare[channel - 1]; }
     void refresh();
-    uint32_t getTimerClkFreq() { return 72000000u; }
+    uint32_t getTimerClkFreq() { return RW_STM32_TIMER_CLOCK; }
     bool isRunning() { return _running; }
 
     /* the model's: one overflow (the ISR task) */
@@ -69,7 +80,7 @@ public:
 
 private:
     TIM_TypeDef* _instance;
-    uint32_t _psc;            /* divides the 72 MHz by this */
+    uint32_t _psc;            /* divides the timer clock by this */
     uint32_t _arr;            /* counts 0 … _arr: an overflow every _arr + 1 ticks */
     bool _running;
     uint64_t _start_ns;       /* the counter's last overflow */
