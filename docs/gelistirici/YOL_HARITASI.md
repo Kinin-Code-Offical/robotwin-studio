@@ -12,8 +12,6 @@ Büyük sürüme giden liste neredeyse kapandı: aşağıdaki bölümlerde 230'u
 
 | İş | Sahibi | Süre |
 | --- | --- | --- |
-| Buhar havada (F2): kayıt ve oynatma, canlı görünümde sis, "buhar yoğunluğu" görünümü (türüne göre renkli, açıklamalı; Dünya katmanlarında ve render penceresinde) | fizik oturumu | ~3 sa |
-| Buharın analiz kanalları ve belgeleri | fizik oturumu | ~1 sa |
 | Belgelerdeki `[fizik-genisletmeleri]` yerleri, görsel çekim listesi, "bitti" haberi | fizik oturumu | ~1 sa |
 | Fizik genişletmelerinin görselleri (Türkçe ve İngilizce, hareketin önemli olduğu yerde GIF), kılavuza, README'ye ve siteye yerleştirilmesi | belge ve sürüm oturumu | ~2 sa |
 | Kılavuz metinlerinin son okuması | belge ve sürüm oturumu | ~1,5 sa |
@@ -452,11 +450,12 @@ Sonraki sürümlere bırakılanlar (büyük sürümle bağlantısız): adım sı
     - Fiziğin malzeme tablosu adı değişmez kültürle küçültüyordu; bu, Türkçe büyük İ'yi olduğu gibi bırakıyor. Malzeme listesinden PİRİNÇ ya da ÇİNKO verilen parça "pİrİnç" olup hiçbir adla eşleşmiyor, PLA olarak benzetiliyordu (sertliği, ısısı, sürtünmesi, 160 °C'de erimesi). Sürüş parçaları adlarını İngilizce verdiği için etkilenmemişti.
     - Isınan ya da soğuyan esnek gövde uyuyorsa yalnız kökü uyandırılıyordu; parçaları kımıldamıyordu. Artık hepsi uyandırılıyor.
   - Ardından bütün malzeme listesi denetlendi (`SharedPhysicsTests.EveryListedMaterialIsTheSameMaterialToEveryModel`): esnek gövde malzemesini temas tablosunun adıyla arıyordu. Bu yüzden esnek cam şerit PLA'ydı (70 GPa yerine 3,5), akrilik PLA'nın 60 °C'sinde yumuşuyordu; bakır, kurşun, balsa, PET ve karton da PLA gibi eğiliyordu. Isısı ve kap duvarı ise gerçek malzemesindeydi. Bakır, kurşun, balsa ve PET'in temasları plastiğindi; uygulama kartonun kütlesini 700 yerine 1240 kg/m³'le tahmin ediyordu. Artık listedeki her malzeme her modelde kendisi; test bunu tutuyor.
-- [~] **Buhar havada** (fizik oturumu, devam ediyor; çekirdek fizik bitti ve sınandı, 31/31):
+- [x] **Buhar havada** (`VapourTests`; şablon "Buhar: kaynayan su ve soğuk kapak"):
   - Sıvının buharı, sıvının sıcaklığında doymuş hava parselleri olarak çıkar; kaldırma kuvvetiyle yükselir ya da çöker (suyunki yükselir, etil alkolünkü çöker), oda havasını içine alır (ısıl sürüklenme 0,2 ve girdap yayınımı), aşırı doyduğu yerde sis olur ve gizli ısısını parsele verir: 95 °C'lik bardak ~10 g/m³ görünür buhar.
   - Çiy noktasının altındaki parçada gizli ve duyulur ısısıyla yoğuşur: kaynayan suyun üstündeki soğuk kapak 3 s'de 4 K ısınıyor.
   - Yoğuşan film sıvının kendi parçacıkları olarak damlar: Tate damla kütlesi (su 75 mg), Rayleigh–Taylor aralığı 24 mm; ilk damlalar ~10 s'de, 12 s'de 0,38 g.
-  - Kalan: kayıt ve oynatma, canlı görünümde sis, "buhar yoğunluğu" görünümü (türüne göre renkli, açıklamalı; Dünya katmanlarında ve render penceresinde), analiz kanalları ve belgeler (~4 sa).
+  - Görünüş: Dünya görünümü sisi damlacıklarının saydamlığıyla çiziyor (merkezi yoğun, kenarı açık); **Kaplamalar → Buhar yoğunluğu** ve render penceresinin kutusu görünmez buharı da sıvısının renginde, log ölçekte ve açıklamalı gösteriyor. Kayıt buharı da oynatıyor; her sıvının havadaki buharı, sisi ve yoğuşan kütlesi analiz kanalı.
+  - Bulunuşu: yayım önce en üstteki parçacığın üstündendi; sıçrayıp kapağın altına yapışan tek parçacık buharı kapağın içinden doğuruyordu. Artık sıvının kendi kütlesinin yüzeyinden. Sabit parçaların vidaları da havadaydı (köşelere, altına bakılmadan; bardakta ağız hizasında): artık yalnız tutunduğu yere, bardak tabanındaki pabuçlarla.
 - [ ] Sonraki sürüme: kubbe (çift eğrilikli kabuk zarı; hücreler düzlem içinde rijit, noktasal yükteki davranışı zarın gerilmesi belirler), burkulan kirişin yayının çizilmesi (kiriş düz kalıyor), plakaların ısıl genleşmesi, yalnız oda neminden çiy (kaynak sıvı olmadan), eğik yüzeylerde film akışı, kapalı kapta buhar basıncının yükselmesi.
 
 ## G. Elektronik ile dünya arasındaki kopukluklar (29 Kasım 2026)

@@ -234,6 +234,11 @@ Blok düşerken hücre 3,3 mm'dir ve akış hâlâ gelişmektedir (cisim ivmelen
 | Suyun gizli ısısı (buhar tabloları) 20 / 60 °C | 2,454 / 2,359 MJ/kg | 2,488 / 2,377 MJ/kg | +0,034 / +0,018 MJ/kg | +1,4 / +0,8 % | ±2 % |
 | 80 °C su bardağı, 20 °C ve %50 oda: havaya verdiği ısının buharlaşmayla giden payı | — | %89 | — | — | %50–90 |
 | Su bardağına bırakılan 20 mm çelik blok: tabanda sekmesi / en hızlı su / suyun en yükseği (bardak 100 mm) | bardakta kalır | 4,5 mm / 4,2 m/s / 82 mm | — | — | < 30 mm / < 10 m/s / bardakta |
+| 95 °C su bardağının buharı, 20 °C ve %50 oda: en yoğun sis (doymuş havanın oda havasıyla karışma çizgisinin tepesi, gizli ısıyla; üçte bir buhar) | 10,1 g/m³ | 10,0 g/m³ | −0,1 g/m³ | −1 % | ±15 % |
+| Buharın korunumu: buharlaşan = havada + sis + odaya karışan + yoğuşan | 0,093 g | 0,092 g (henüz parsel olmayan 3 mm altı pay bekler) | — | −1 % | ±2 % |
+| Kaynayan suyun üstündeki soğuk çelik kapak, 3 s: gizli ısıdan ısınma / kapağın fazladan ısınması (duyulur ısı da) | 4,04 K | 4,4 K | — | — | ≥ %80'i |
+| Damla kütlesi (Tate, 2π·l_c·σ·0,6/g) / aralığı (Rayleigh–Taylor 2π√2·l_c), su | 75 mg / 24 mm | 75 mg / 24 mm | — | — | tanım |
+| Etil alkol (20 °C) ve su (60 °C) buharı, 0,5 s sonra ortalama düşey hız | çöker / yükselir | −0,009 / +0,043 m/s | — | — | < 0 / > 0,02 |
 
 Bardaktaki suyun başlangıçtaki ortalama hızı, bu testte güçsüz servoya asılı bardağın hafif sallanmasından ve PBF'nin serbest yüzeyindeki birkaç parçacığın titreşiminden gelir; render'ın 0,1 ms adımında sıkışma %0,01'e iner.
 

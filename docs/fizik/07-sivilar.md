@@ -144,9 +144,22 @@ Sıvının tek bir sıcaklığı vardır (karıştığı varsayılır); ıslatt�
 | Gliserin | 1261 | 5·10⁻⁴ | 290 °C | 0,97 |
 | Bal | 1420 | 5·10⁻⁴ | kaynamaz | — |
 
+## Buhar, sis ve yoğuşma
+
+Sıvının buharlaşan ve kaynayan kütlesi odaya, sıvının üstündeki havanın parselleri olarak yükselir (`WorldPhysics.Vapour.cs`):
+
+- **Çıkış:** parsel, sıvının sıcaklığında doymuş havadır; o buharı taşıyacak kadar büyüktür ($`V = m/(\rho_{sat} - \rho_{oda})`$) ve buharın yüzeyden çıktığı hızla (Stefan akısı; kaynayan suda ~0,1 m/s) kalkar.
+- **Hareket:** sıcaklığı ve içindeki buhar yüzünden kaldırma kuvveti alır (su buharı havadan hafif, 18 g/mol; etil alkolünkü ağır, 46 g/mol: bardaktan taşıp aşağıda kalır). Havanın sürüklemesi küreninkidir ($`C_D = 0{,}5`$); rüzgâr onu taşır.
+- **Karışma:** yükselen bir ısıl gibi gittiği yolun 0,2'si kadar genişler, durgun odada da girdaplarla yayılır ($`K = 2 \cdot 10^{-4}`$ m²/s). Aldığı hava odanın sıcaklığında ve neminde gelir; parsel soğur ve incelir.
+- **Sis:** parseldeki buhar havasının o sıcaklıkta taşıyabileceğinden fazlaysa fazlası damlacığa yoğuşur ve gizli ısısı parseli ısıtır. Sıcak doymuş havanın soğuk havayla karışması aşırı doymaya yol açar; buhar bu yüzden görünür. İncelince sis yeniden buharlaşır. Görünürlük damlacıkların sönümüdür: $`\beta = 3\,LWC/(2\,\rho_l\,r_d)`$, taze buharın $`r_d = 5`$ µm damlacıklarıyla. 95 °C'lik bir bardağın sisi 10,0 g/m³'e çıkar; doymuş havanın oda havasıyla karışma çizgisinin tepesi 10,1'dir.
+- **Yoğuşma:** çiy noktasının altındaki bir parçaya değen parsel, ısı-kütle benzeşimiyle ($`h/(\rho c_p Le^{2/3})`$, değdiği alan üzerinden) yoğuşur; gizli ısısını ve sıcaklığının duyulur ısısını o parçaya verir. Sisi de üstüne çöker. Parsel bir kapaktan geçemez, altında yayılır.
+- **Damla:** yoğuşan film, bir yüzeyin altında asılı filmin damlalara ayrıldığı aralıkta (Rayleigh–Taylor dalga boyu $`2\pi\sqrt{2}\,l_c`$, su için 24 mm) toplanır. Tate kütlesine ($`2\pi\,l_c\,\sigma \cdot 0{,}6/g`$, su 75 mg, etil alkol 15 mg) varınca sıvının kendi parçacıkları olarak oradan düşer ve sıvının ısısına kendi sıcaklığıyla katılır. Sıvı kaynarken önce kendi kütlesinden eksilir; kapağın altında asılı damla kaynamaz.
+
+Kaynayan suyun üstündeki soğuk kapak 3 s'de 0,18 g yoğuşma alır ve gizli ısıyla 4 K ısınır; ilk damlalar ~10 s'de düşer, 12 s'de 0,38 g geri döner. Dünya görünümü sisi çizer. **Kaplamalar (\`) → Buhar yoğunluğu** ve render penceresinin **Buhar yoğunluğu** kutusu görünmez buharı da gösterir: her sıvınınki kendi renginde (su mavi, etil alkol amber), odanın kendi buharının üstündeki yoğunluğu kadar koyu (log ölçek), açıklamalı. Kayıtlı koşular buharı da oynatır; her sıvının **havadaki buharı**, **sisi** ve **parçalarda yoğuşan** kanalları vardır. Şablon: **Buhar: kaynayan su ve soğuk kapak**.
+
 ## Sınırlar
 
-- **Buhar havada taşınmaz:** buharlaşan ve kaynayan kütle sıvıdan ayrılır ve gizli ısısını götürür; buharın havadaki bulutu ve bir yüzeyde yoğuşması modellenmez. Odanın nemi ayardan gelir, buharla artmaz.
+- **Buhar parsellerle taşınır:** bir parsel içi düzgün bir puftur; içindeki karışma, girdap ölçeğinden küçük akış ve parsellerin birbirini etkilemesi yoktur. Odanın nemi ayardan gelir, buharla artmaz; kapalı bir kapta buharın basıncı yükselmez. Yoğuşan film yüzeyde akmaz, damla olduğu yerde düşer; kaynak sıvısı olmadan yalnız oda neminden çiy oluşmaz.
 - **Parçacıktan ince film yok:** bir parçacıktan ince bir tabaka (kuru tabana yayılan ilk su gibi) parçalara bölünür. Canlı görüntüde parçacık 3–4 mm'dir, Hassas render'da 1,7 mm, Referans'ta 1,2 mm. Döken bir bardağın dış yüzünden süzülen ince film de bu yüzden görünmez.
 - **Kaba çözünürlükte yüzey gerilimi:** birkaç parçacık yarıçaplı bir damla salınmaz. Parçacıklar düzenli bir dizide kilitlenir ve küçük Laplace basıncı onları yeniden dizemez. Yüzey gerilimi büyük ölçekte (akışı ve tabakayı bir arada tutmak, ıslatma) doğru etkir, milimetre altı dinamikte etkimez.
 - **Hava kabarcığı yok:** sıvının içinde hava kabarcığı oluşmaz.

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Windows.Media;
 using System.Windows.Media.Media3D;
 using RobotTwin.CoreSim.Sandbox;
@@ -6,17 +7,55 @@ using M = RobotWin.Studio.Assembly3D.Mesh;
 
 namespace RobotWin.Studio.World
 {
-    // [phys] An object marked "Sabit" is fixed to the table in the physics; show how: four screw
-    // heads on its top face (bodies) or two small clamp jaws at its ends (parts), so a stand that
-    // never tips is visibly screwed down rather than mysteriously stable.
+    // [phys] An object marked "Sabit" is fixed to the table in the physics; show how: screw heads
+    // on its top face (bodies) or two small clamp jaws at its ends (parts), so a stand that never
+    // tips is visibly screwed down rather than mysteriously stable. A screw goes only where there is
+    // something under it to hold: the floor, or the top of the part it sits on (a lid on a post is
+    // screwed into the post, not at its corners over the air); a glass is held by cleats round its
+    // foot; a fixed part that rests on nothing shows no screws at all.
     public sealed partial class WorldScene
     {
-        private static Model3D? FixingMarks(WorldObject o, ObjectModel model)
+        /// <summary>[phys] An object's box in the world: its model's (solid) bounds through its pose.</summary>
+        private static Rect3D WorldBox(ObjectModel model, Matrix3D placed)
+        {
+            var b = model.CollisionBounds.IsEmpty ? model.Bounds : model.CollisionBounds;
+            if (b.IsEmpty) return Rect3D.Empty;
+            var box = Rect3D.Empty;
+            foreach (double x in new[] { b.X, b.X + b.SizeX })
+            foreach (double y in new[] { b.Y, b.Y + b.SizeY })
+            foreach (double z in new[] { b.Z, b.Z + b.SizeZ })
+                box.Union(placed.Transform(new Point3D(x, y, z)));
+            return box;
+        }
+
+        /// <summary>
+        /// [phys] Whether there is something to screw into under a world point at a height: the floor, or the top of another
+        /// object's box within 3 mm of it.
+        /// </summary>
+        private static bool Held(WorldObject self, Point3D at, IReadOnlyList<(WorldObject Object, Rect3D Box)> others)
+        {
+            if (at.Z < 0.002) return true;
+            foreach (var (o, box) in others)
+            {
+                if (ReferenceEquals(o, self) || box.IsEmpty) continue;
+                if (Math.Abs(box.Z + box.SizeZ - at.Z) > 0.003) continue;
+                if (at.X >= box.X - 5e-4 && at.X <= box.X + box.SizeX + 5e-4 && at.Y >= box.Y - 5e-4 && at.Y <= box.Y + box.SizeY + 5e-4) return true;
+            }
+
+            return false;
+        }
+
+        private static Model3D? FixingMarks(WorldObject o, ObjectModel model, Matrix3D placed, IReadOnlyList<(WorldObject Object, Rect3D Box)> others)
         {
             if (!o.IsStatic) return null;
             if (DriveParts.Of(o) is { } drive) return DriveFixing(drive);   // [drive] its own way of being held
             var b = model.CollisionBounds.IsEmpty ? model.Bounds : model.CollisionBounds;
             if (b.IsEmpty || b.SizeX < 0.004 || b.SizeY < 0.004) return null;
+            // upright (its own z up): its foot is its box's bottom face, and what is under it can be looked up
+            var zAxis = placed.Transform(new Vector3D(0, 0, 1));
+            bool upright = zAxis.Z > 0.999 * zAxis.Length;
+            Point3D Foot(double x, double y) => placed.Transform(new Point3D(x, y, b.Z));
+            bool HeldAt(double x, double y) => !upright || Held(o, Foot(x, y), others);
             var steel = M.Matte(Color.FromRgb(0x9A, 0x9C, 0xA2), 0.4);
             var slot = M.Matte(Color.FromRgb(0x2A, 0x2A, 0x2E));
             var g = new Model3DGroup();
@@ -53,13 +92,62 @@ namespace RobotWin.Studio.World
             {
                 double inset = Math.Min(0.006, Math.Min(b.SizeX, b.SizeY) * 0.2);
                 double r = Math.Min(0.0028, Math.Min(b.SizeX, b.SizeY) * 0.08);
+                double cx = b.X + b.SizeX / 2, cy = b.Y + b.SizeY / 2;
+                bool round = o.Shape is "cylinder" or "cylinder-z";
+                bool hollow = o.Parameters.ContainsKey("tube.wall") || o.Parameters.ContainsKey("shell");
+                if (round && hollow && upright)
+                {
+                    // a glass, a pot: three cleats round its foot, each screwed into what it stands on
+                    double rad = Math.Min(b.SizeX, b.SizeY) / 2;
+                    for (int k = 0; k < 3; k++)
+                    {
+                        double a = Math.PI / 2 + k * 2 * Math.PI / 3, ca = Math.Cos(a), sa = Math.Sin(a);
+                        double x = cx + ca * (rad + 0.005), y = cy + sa * (rad + 0.005);
+                        if (!HeldAt(x, y)) continue;
+                        var cleat = M.Box(x - ca * 0.002, y - sa * 0.002, b.Z + 0.001, 0.010, 0.010, 0.002);
+                        g.Children.Add(M.Model(cleat, steel));
+                        g.Children.Add(M.Model(M.Cylinder(0.0022, 0.0012, 2, 16, x + ca * 0.0005, y + sa * 0.0005, b.Z + 0.0026), steel));
+                        g.Children.Add(M.Model(M.Box(x + ca * 0.0005, y + sa * 0.0005, b.Z + 0.0033, 0.0035, 0.0008, 0.0004), slot));
+                    }
+
+                    return g.Children.Count > 0 ? g : null;
+                }
+
+                var spots = new List<(double X, double Y)>();
+                double reach = round ? (Math.Min(b.SizeX, b.SizeY) / 2 - inset) / Math.Sqrt(2) : 0;
                 foreach (var sx in new[] { -1, 1 })
                 foreach (var sy in new[] { -1, 1 })
                 {
-                    double x = b.X + b.SizeX / 2 + sx * (b.SizeX / 2 - inset), y = b.Y + b.SizeY / 2 + sy * (b.SizeY / 2 - inset);
+                    double x = round ? cx + sx * reach : cx + sx * (b.SizeX / 2 - inset), y = round ? cy + sy * reach : cy + sy * (b.SizeY / 2 - inset);
+                    if (HeldAt(x, y)) spots.Add((x, y));
+                }
+
+                if (spots.Count == 0 && upright)
+                {
+                    // its corners over the air: a screw into the middle of each part under it (a lid on its post)
+                    var inverse = placed;
+                    inverse.Invert();
+                    var bottom = Foot(cx, cy);
+                    foreach (var (other, box) in others)
+                    {
+                        if (ReferenceEquals(other, o) || box.IsEmpty || Math.Abs(box.Z + box.SizeZ - bottom.Z) > 0.003) continue;
+                        var mid = inverse.Transform(new Point3D(box.X + box.SizeX / 2, box.Y + box.SizeY / 2, bottom.Z));
+                        double x = Math.Max(b.X + inset, Math.Min(b.X + b.SizeX - inset, mid.X)), y = Math.Max(b.Y + inset, Math.Min(b.Y + b.SizeY - inset, mid.Y));
+                        if (HeldAt(x, y)) spots.Add((x, y));
+                    }
+                }
+
+                foreach (var (x, y) in spots)
+                {
                     g.Children.Add(M.Model(M.Cylinder(r, 0.0012, 2, 16, x, y, top + 0.0006), steel));
                     g.Children.Add(M.Model(M.Box(x, y, top + 0.0013, r * 1.6, r * 0.35, 0.0004), slot));
                 }
+
+                if (spots.Count == 0) return null;
+            }
+            else if (upright && !HeldAt(b.X + b.SizeX / 2, b.Y + b.SizeY / 2) && !HeldAt(b.X, b.Y + b.SizeY / 2) && !HeldAt(b.X + b.SizeX, b.Y + b.SizeY / 2))
+            {
+                return null;   // a fixed part resting on nothing: no clamp over the air
             }
             else if (top > 0.05)
             {

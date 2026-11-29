@@ -695,6 +695,7 @@ namespace RobotWin.Studio.Pages
         private void SenseSnapshotFinish()
         {
             if (_snapshotModes.Length == 0) return;
+            if (_snapshotModes.Contains("vapour")) Scene.ShowVapourDensity = true;   // [vapour] "…:vapour": the density view, for this picture only
             if (_snapshotModes.Contains("sensors") && _dockSensors != null)
             {
                 _dockSensors.IsChecked = true;

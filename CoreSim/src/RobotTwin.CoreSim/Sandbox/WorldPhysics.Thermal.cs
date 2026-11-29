@@ -621,7 +621,10 @@ namespace RobotTwin.CoreSim.Sandbox
                 l.BoilPending += evaporated;
                 TakeVapour(l);
                 l.VapourRate = (evaporated + l.Boiled - boiled) / h;
+                EmitVapour(l, evaporated + l.Boiled - boiled, h);   // [vapour] it rises into the room (WorldPhysics.Vapour.cs)
             }
+
+            StepVapour(h);
             foreach (var n in _thermalNodes)
                 if (!n.Inner) Respond(n);
         }

@@ -30,6 +30,7 @@ namespace RobotTwin.CoreSim.Analysis
             // [flex] a flexible body: its readings, and each piece's pose in the body's frame for the replay
             public Channel? FlexTip, FlexMoment, FlexStress, FlexSafety, FlexSet, FlexThermal, FlexOval;
             public Channel? LiquidMass, LiquidEvaporated, LiquidBoiled;   // [shared] a liquid's mass and its vapour
+            public Channel? LiquidVapour, LiquidMist, LiquidCondensed;   // [vapour] its vapour in the air, as mist, condensed back
             public Channel[]? FlexPieces;   // 7 per piece: x y z qw qx qy qz
         }
 
@@ -102,6 +103,9 @@ namespace RobotTwin.CoreSim.Analysis
                     pc.LiquidMass = Liquid("mass", "sıvı kütlesi", "g");
                     pc.LiquidEvaporated = Liquid("evaporated", "buharlaşan kütle", "g");
                     pc.LiquidBoiled = Liquid("boiled", "kaynayan kütle", "g");
+                    pc.LiquidVapour = Liquid("vapour", "havadaki buharı", "g");
+                    pc.LiquidMist = Liquid("mist", "havadaki sisi (yoğuşmuş damlacık)", "g");
+                    pc.LiquidCondensed = Liquid("condensed", "parçalarda yoğuşan", "g");
                 }
 
                 if (o.Parameters.ContainsKey("parachute"))
@@ -192,6 +196,10 @@ namespace RobotTwin.CoreSim.Analysis
                     store.Set(p.LiquidMass, (liquid?.Body.TotalMass ?? 0) * 1000);
                     store.Set(p.LiquidEvaporated!, (liquid?.Evaporated ?? 0) * 1000);
                     store.Set(p.LiquidBoiled!, (liquid?.Boiled ?? 0) * 1000);
+                    var vapour = liquid != null && physics != null ? physics.VapourFrom(liquid) : default;
+                    store.Set(p.LiquidVapour!, vapour.InAir * 1000);
+                    store.Set(p.LiquidMist!, vapour.Mist * 1000);
+                    store.Set(p.LiquidCondensed!, vapour.Condensed * 1000);
                 }
 
                 if (p.ChuteOpen != null)

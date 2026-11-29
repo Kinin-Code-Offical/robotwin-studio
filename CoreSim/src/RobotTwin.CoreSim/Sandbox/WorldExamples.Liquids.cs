@@ -79,6 +79,51 @@ namespace RobotTwin.CoreSim.Sandbox
         }
 
         /// <summary>Sketch of <see cref="GlassPour"/>.</summary>
+        /// <summary>
+        /// [vapour] Boiling water under a cold lid: a 600 °C steel stone dropped into a glass of 99 °C water boils it (a stone
+        /// boiling, as the oldest cooks did). The steam rises, turns to a visible mist where it meets the room's air (20 °C,
+        /// 50 %) and clears again higher up; under the steel lid over half of the glass it condenses, warms the lid with its
+        /// latent heat and drips back into the water.
+        /// </summary>
+        public static WorldDocument SteamLid(PartLibrary lib)
+        {
+            var w = new WorldDocument
+            {
+                Title = "Buhar: kaynayan su ve soğuk kapak",
+                Description = "Kaynayan suyun buharı soğuk kapakta yoğuşup damlar (buhar, sis, yoğuşma)."
+            };
+            w.Environment.AmbientC = 20;
+            w.Sdk.Atmosphere.Humidity = 0.5;
+            var deck = w.AddBody("box", 0.30, 0.22, 0.012, new WorldPose(), "AHŞAP");
+            deck.Name = "Taban";
+            deck.IsStatic = true;
+            const double top = 0.012, ro = 0.035, height = 0.10, ri = ro - 0.0025 - 0.0005;
+            var glass = w.AddBody("cylinder", 2 * ro, 2 * ro, height, new WorldPose { Z = top }, "CAM");
+            glass.Name = "Bardak";
+            glass.IsStatic = true;
+            glass.MassKg = 0.21;
+            glass.Parameters["tube.wall"] = "0.0025";
+            glass.Parameters["tube.bottom"] = "0.006";
+            glass.Parameters["temperature"] = "95";
+            var water = w.AddBody("cylinder", 2 * ri, 2 * ri, 0.035, new WorldPose { Z = top + 0.0065 }, "PLA");
+            water.Name = "Su";
+            water.Parameters["liquid"] = "water";
+            water.Parameters["temperature"] = "99";
+            var stone = w.AddBody("box", 0.02, 0.02, 0.02, new WorldPose { Z = top + 0.0065 + 0.036 }, "ÇELİK");
+            stone.Name = "Kızgın taş (600 °C çelik)";
+            stone.MassKg = 7850 * 0.02 * 0.02 * 0.02;
+            stone.Parameters["temperature"] = "600";
+            // the lid over the glass's far half, on a post beside it
+            var post = w.AddBody("box", 0.012, 0.012, height + 0.006, new WorldPose { X = 0.07, Z = top }, "AHŞAP");
+            post.Name = "Kapak ayağı";
+            post.IsStatic = true;
+            var lid = w.AddBody("box", 0.11, 0.08, 0.002, new WorldPose { X = 0.03, Y = 0, Z = top + height + 0.006 }, "ÇELİK");
+            lid.Name = "Kapak (çelik)";
+            lid.IsStatic = true;
+            lid.MassKg = 7850 * 0.11 * 0.08 * 0.002;
+            return w;
+        }
+
         public const string GlassPourSketch = @"// Su bardağı (ESP32 + SG90).
 // Bardak 1 s dik bekler, 3 s'de yavaşça 90° devrilir, su boşalana kadar 4 s tutulur, 2 s'de dikilir.
 #include <Arduino.h>

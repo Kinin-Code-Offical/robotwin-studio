@@ -144,9 +144,22 @@ A liquid has one temperature (it is taken to mix); it exchanges heat with the pa
 | Glycerol | 1261 | 5·10⁻⁴ | 290 °C | 0.97 |
 | Honey | 1420 | 5·10⁻⁴ | does not boil | — |
 
+## Vapour, mist and condensation
+
+What a liquid evaporates and boils off rises into the room as puffs of the air over it (`WorldPhysics.Vapour.cs`):
+
+- **Leaving:** a puff is air saturated at the liquid's temperature, as big as holds that vapour ($`V = m/(\rho_{sat} - \rho_{room})`$), rising as fast as the vapour leaves the surface (Stefan's flux; ~0.1 m/s off boiling water).
+- **Motion:** it is buoyant for its warmth and for its vapour (water vapour is lighter than air, 18 g/mol; ethanol's heavier, 46 g/mol: it spills over the glass and stays low). The air's drag is a sphere's ($`C_D = 0.5`$); the wind carries it.
+- **Mixing:** like a rising thermal it widens by 0.2 of the way it goes, and in a still room it spreads by eddies ($`K = 2 \cdot 10^{-4}`$ m²/s). The air it takes in comes at the room's temperature and humidity; the puff cools and thins.
+- **Mist:** where a puff holds more vapour than its air can at its temperature, the excess condenses to droplets and its latent heat warms the puff. Hot saturated air mixing with cold air supersaturates; that is why steam is seen. Thinned, the mist evaporates again. What is seen is the droplets' extinction, $`\beta = 3\,LWC/(2\,\rho_l\,r_d)`$, with fresh steam's $`r_d = 5`$ µm droplets. A 95 °C glass's mist reaches 10.0 g/m³; the peak of saturated air's mixing line with the room's is 10.1.
+- **Condensation:** a puff touching a part below its dew point condenses on it by the heat-mass analogy ($`h/(\rho c_p Le^{2/3})`$ over the face it covers) and gives it its latent heat and the sensible heat of its warmth; its mist settles on it too. A puff cannot pass through a lid; it spreads under it.
+- **Drops:** the condensed film gathers as far apart as a film hanging under a surface breaks into drops (the Rayleigh–Taylor wavelength $`2\pi\sqrt{2}\,l_c`$, 24 mm for water). At Tate's mass ($`2\pi\,l_c\,\sigma \cdot 0.6/g`$: water 75 mg, ethanol 15 mg) it falls from there as the liquid's own particles and joins the liquid's heat at its own temperature. A boiling liquid loses its bulk first; a drop hanging under a lid does not boil.
+
+A cold lid over boiling water takes 0.18 g of condensate in 3 s and warms 4 K from its latent heat; the first drops fall at ~10 s, 0.38 g is back by 12 s. The World view draws the mist. **Overlays (\`) → Vapour density** and the render window's **Vapour density** box show the clear vapour too: each liquid's in its own colour (water blue, ethanol amber), as dark as it is dense above the room's own vapour (log scale), with a legend. Recorded runs replay the steam; each liquid has channels for **its vapour in the air**, **its mist** and **condensed on parts**. Template: **Steam: boiling water and a cold lid**.
+
 ## Limits
 
-- **Vapour is not carried in the air:** what evaporates and boils leaves the liquid and takes its latent heat; the vapour's cloud in the air and its condensing on a surface are not modelled. The room's humidity comes from the settings and does not rise with the vapour.
+- **Vapour goes in puffs:** a puff is uniform inside; the mixing within it, flow smaller than its eddies and puffs acting on one another are not modelled. The room's humidity comes from the settings and does not rise with the vapour; in a closed vessel the vapour's pressure does not build up. A condensed film does not run along a surface: a drop falls where it formed. Room humidity alone, with no source liquid, makes no dew.
 - **No film thinner than a particle:** a sheet thinner than one particle (the first water spreading over a dry floor) breaks into pieces. Particles are 3–4 mm in the live view, 1.7 mm in a Hassas render and 1.2 mm on Reference. The film running down the outside of a pouring glass does not appear for the same reason.
 - **Surface tension at coarse resolution:** a drop a few particles in radius does not oscillate. Its particles lock into a regular arrangement that a small Laplace pressure cannot rearrange. Surface tension acts correctly at large scale (holding a stream and a sheet together, wetting), not in sub-millimetre dynamics.
 - **No bubbles:** no air bubbles form in the liquid.

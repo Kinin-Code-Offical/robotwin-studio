@@ -1,0 +1,201 @@
+using System;
+using System.Globalization;
+using System.Linq;
+using RobotTwin.CoreSim.Automation;
+using RobotTwin.CoreSim.Design;
+using RobotTwin.CoreSim.Mechanics;
+using RobotTwin.CoreSim.Sandbox;
+using Xunit;
+using Xunit.Abstractions;
+
+namespace RobotTwin.CoreSim.Tests
+{
+    /// <summary>[vapour] What liquids evaporate rises into the room, shows as steam where it condenses, and drips off a cold lid.</summary>
+    public class VapourTests
+    {
+        private readonly ITestOutputHelper _out;
+
+        public VapourTests(ITestOutputHelper output) => _out = output;
+
+        private static string F(double v) => v.ToString(CultureInfo.InvariantCulture);
+
+        /// <summary>A glass of a liquid at a temperature in a 20 °C room at 50 %, optionally under a 10 °C steel lid 5 mm over its rim.</summary>
+        private static (WorldDocument World, WorldObject Liquid, WorldObject? Lid) Glass(string liquid, double tempC, bool lid, double spacing = 0)
+        {
+            var w = new WorldDocument();
+            const double ro = 0.035, height = 0.10, ri = ro - 0.0025 - 0.0005;
+            var glass = w.AddBody("cylinder", 2 * ro, 2 * ro, height, new WorldPose(), "CAM");
+            glass.IsStatic = true;
+            glass.MassKg = 0.21;
+            glass.Parameters["tube.wall"] = "0.0025";
+            glass.Parameters["tube.bottom"] = "0.006";
+            glass.Parameters["temperature"] = F(tempC);
+            var body = w.AddBody("cylinder", 2 * ri, 2 * ri, 0.015, new WorldPose { Z = 0.0065 }, "PLA");
+            body.Parameters["liquid"] = liquid;
+            body.Parameters["temperature"] = F(tempC);
+            if (spacing > 0) body.Parameters["liquid.spacing"] = F(spacing);
+            WorldObject? cover = null;
+            if (lid)
+            {
+                cover = w.AddBody("box", 0.12, 0.12, 0.002, new WorldPose { Z = height + 0.005 }, "steel");
+                cover.IsStatic = true;
+                cover.MassKg = 7850 * 0.12 * 0.12 * 0.002;
+                cover.Parameters["temperature"] = "10";
+            }
+
+            w.Environment.AmbientC = 20;
+            w.Sdk.Atmosphere.Humidity = 0.5;
+            return (w, body, cover);
+        }
+
+        private static WorldPhysics Build(WorldDocument w) => WorldPhysics.Build(w, new ApproximateGeometry(w, PartLibrary.Default).GeometryOf, null);
+
+        /// <summary>
+        /// [vapour] Hot water steams: the saturated air over a 95 °C glass rises, takes the room's air in and, cooled by it while
+        /// still holding the vapour, condenses a mist the eye sees (its droplets' extinction), which evaporates again as it
+        /// thins further up: its densest mist is the peak of the mixing line of the saturated air with the room's (10.1 g/m³).
+        /// Every gram that evaporated is in the air, in the mist, mixed into the room or condensed.
+        /// </summary>
+        [Fact]
+        public void HotWaterSteamsAndItsVapourIsAllAccountedFor()
+        {
+            var (w, liquid, _) = Glass("water", 95, false);
+            var p = Build(w);
+            var l = p.Liquids.Single();
+            double densest = 0, opaque = 0, highest = 0;
+            for (int i = 0; i < 2000; i++)
+            {
+                p.Advance(1e-3, null);
+                foreach (var v in p.Vapour)
+                {
+                    densest = Math.Max(densest, v.MistDensity);
+                    opaque = Math.Max(opaque, v.Opacity);
+                    highest = Math.Max(highest, v.Position.Z);
+                }
+            }
+
+            var (air, mist, mixed, condensed) = p.VapourOf("water");
+            double left = l.Evaporated + l.Boiled, accounted = air + mist + mixed + condensed;
+            var near = p.Vapour.Where(v => v.Position.Z < 0.2).ToList();
+            var far = p.Vapour.Where(v => v.Position.Z > 0.3).ToList();
+            _out.WriteLine($"2 s: {left * 1e3:F3} g evaporated; in the air {air * 1e3:F3} g, mist {mist * 1e3:F3} g, mixed into the room {mixed * 1e3:F3} g, condensed {condensed * 1e3:F3} g; " +
+                           $"{p.Vapour.Count} puffs, the densest mist {densest * 1e3:F1} g/m³ (opacity {opaque:F2}), highest {highest:F2} m; " +
+                           $"mist below 20 cm {near.Sum(v => v.Mist) * 1e3:F3} g, above 30 cm {far.Sum(v => v.Mist) * 1e3:F3} g");
+            Assert.True(left > 1e-5, "it evaporates");
+            Assert.InRange(accounted, left * 0.98, left * 1.0 + 1e-7);   // what is not yet a puff (under 3 mm) waits for the next step
+            // the peak of the mixing line of 95 °C saturated air with the room's (latent heat included): 10.1 g/m³ at a third steam
+            Assert.InRange(densest, 0.85 * 10.1e-3, 1.05 * 10.1e-3);
+            Assert.True(opaque > 0.05, "and it is visible");
+            Assert.True(highest > 0.15, "the steam rises");
+        }
+
+        /// <summary>
+        /// [vapour] Under a cold lid the steam condenses: the lid takes its latent heat (it warms far more than a lid over cold
+        /// water) and the film, gathered into drops of Tate's mass (75 mg for water) a Rayleigh–Taylor wavelength apart, drips
+        /// back into the glass as the water's own particles (the first after about ten seconds). The water is boiling (a 600 °C
+        /// steel block in it).
+        /// </summary>
+        [Fact]
+        public void SteamCondensesOnAColdLidAndDripsBack()
+        {
+            double Run(double water, double seconds, out double condensed, out double dripped, out double latent, out int above)
+            {
+                var (w, liquid, lid) = Glass("water", water, true);
+                if (water > 90)
+                {
+                    var block = w.AddBody("box", 0.02, 0.02, 0.02, new WorldPose { Z = 0.0065 + 0.016 }, "steel");
+                    block.MassKg = 7850 * 0.02 * 0.02 * 0.02;
+                    block.Parameters["temperature"] = "600";
+                }
+
+                var p = Build(w);
+                var l = p.Liquids.Single();
+                above = 0;
+                double at3 = double.NaN;
+                condensed = latent = 0;
+                for (int i = 0; i < (int)(seconds * 1000); i++)
+                {
+                    p.Advance(1e-3, null);
+                    if (i % 50 == 0)
+                        for (int k = 0; k < l.Body.Count; k++)
+                            if (l.Body.Position(k).Z > 0.09) above++;
+                    if (i == 2999)
+                    {
+                        at3 = p.TemperatureOf(lid!.Id);
+                        condensed = p.VapourFrom(l).Condensed;
+                        latent = condensed * LiquidKind.Water.LatentHeatAt(15);
+                    }
+                }
+
+                dripped = l.Condensed;
+                return at3;
+            }
+
+            double hot = Run(99.5, 12, out double condensed, out double dripped, out double latent, out int above);
+            double cold = Run(20, 3, out double c0, out _, out _, out _);
+            double capacity = 7850 * 0.12 * 0.12 * 0.002 * RobotTwin.CoreSim.Analysis.Fem.StructuralMaterial.For("steel").SpecificHeat;
+            _out.WriteLine($"3 s: the lid over boiling water {hot:F2} °C, over 20 °C water {cold:F2} °C; condensed {condensed * 1e3:F2} g (latent {latent:F1} J = {latent / capacity:F2} K of the lid); " +
+                           $"12 s: dripped back {dripped * 1e3:F2} g; particles over the glass's rim (hanging) {above} sightings");
+            Assert.True(condensed > 2e-5, "the steam condenses on the lid");
+            Assert.True(c0 < 1e-6, "and over cold water nothing does");
+            Assert.True(hot - cold > 0.8 * latent / capacity, "the lid takes the latent heat");
+            Assert.True(dripped > 0, "the film drips back as the water's particles");
+            Assert.True(above > 0, "drops hang under the lid before they fall");
+        }
+
+        /// <summary>
+        /// [vapour] The steam template: the hot stone boils the water, the steam shows as mist over the glass, condenses under the
+        /// lid (which warms) and drips back; the water stays at its boiling point while the stone is hot.
+        /// </summary>
+        [Fact]
+        public void TheSteamTemplateBoilsSteamsAndDrips()
+        {
+            var w = WorldExamples.SteamLid(PartLibrary.Default);
+            var p = Build(w);
+            var l = p.Liquids.Single();
+            var lid = w.Objects.First(o => o.Name.StartsWith("Kapak (", StringComparison.Ordinal));
+            var stone = w.Objects.First(o => o.Name.StartsWith("Kızgın", StringComparison.Ordinal));
+            double opaque = 0, hottest = 0;
+            for (int i = 0; i < 15000; i++)
+            {
+                p.Advance(1e-3, null);
+                if (i % 100 == 0)
+                {
+                    foreach (var v in p.Vapour) opaque = Math.Max(opaque, v.Opacity);
+                    if (!double.IsNaN(l.Temperature)) hottest = Math.Max(hottest, l.Temperature);
+                }
+            }
+
+            var vapour = p.VapourFrom(l);
+            _out.WriteLine($"15 s: stone {p.TemperatureOf(stone.Id):F0} °C, water at most {hottest:F2} °C, boiled {l.Boiled * 1e3:F2} g, evaporated {l.Evaporated * 1e3:F2} g; " +
+                           $"{p.Vapour.Count} puffs, the most opaque {opaque:F2}; condensed {vapour.Condensed * 1e3:F2} g, dripped back {l.Condensed * 1e3:F2} g; lid {p.TemperatureOf(lid.Id):F1} °C");
+            Assert.InRange(hottest, 99.9, 100.0 + 1e-9);
+            Assert.True(l.Boiled > 5e-4, "the stone boils it");
+            Assert.True(opaque > 0.1, "the steam shows");
+            Assert.True(l.Condensed > 0, "and drips back from the lid");
+            Assert.True(p.TemperatureOf(lid.Id) > 21, "the lid takes its latent heat");
+        }
+
+        /// <summary>
+        /// [vapour] Ethanol's vapour is heavier than air (46 g/mol to 29): over a 20 °C glass of it, it spills over the rim and
+        /// stays low, while water's from a 60 °C glass rises.
+        /// </summary>
+        [Fact]
+        public void EthanolVapourStaysLowAndWatersRises()
+        {
+            double MeanRise(string kind, double temp)
+            {
+                var (w, _, _) = Glass(kind, temp, false);
+                var p = Build(w);
+                for (int i = 0; i < 1500; i++) p.Advance(1e-3, null);
+                var puffs = p.Vapour.Where(v => v.Age > 0.5).ToList();
+                double vz = puffs.Count > 0 ? puffs.Average(v => v.Velocity.Z) : double.NaN;
+                _out.WriteLine($"{kind} at {temp} °C: {puffs.Count} puffs older than 0.5 s, mean height {(puffs.Count > 0 ? puffs.Average(v => v.Position.Z) : double.NaN):F3} m, mean vertical speed {vz:F3} m/s");
+                return vz;
+            }
+
+            Assert.True(MeanRise("ethanol", 20) < 0, "ethanol's vapour sinks");
+            Assert.True(MeanRise("water", 60) > 0.02, "water's rises");
+        }
+    }
+}

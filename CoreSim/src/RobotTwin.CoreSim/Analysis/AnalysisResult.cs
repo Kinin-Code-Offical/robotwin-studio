@@ -392,6 +392,73 @@ namespace RobotTwin.CoreSim.Analysis
         }
     }
 
+    /// <summary>[vapour] The puffs of vapour over the recording, for the replay: each one's place, size, kind and contents.</summary>
+    public sealed class VapourTrack
+    {
+        /// <summary>[vapour] One puff in a frame.</summary>
+        public readonly struct Puff
+        {
+            public Puff(Vec3 position, float radius, string species, float vapourDensity, float mistDensity, float temperature)
+            {
+                Position = position;
+                Radius = radius;
+                Species = species;
+                VapourDensity = vapourDensity;
+                MistDensity = mistDensity;
+                Temperature = temperature;
+            }
+
+            public Vec3 Position { get; }
+            public float Radius { get; }
+            public string Species { get; }
+
+            /// <summary>Its vapour above the room's (kg/m³).</summary>
+            public float VapourDensity { get; }
+
+            /// <summary>Its mist (kg of droplets per m³).</summary>
+            public float MistDensity { get; }
+
+            public float Temperature { get; }
+
+            /// <summary>How opaque its mist makes it across its middle (fresh steam's 5 µm droplets).</summary>
+            public double Opacity => Sandbox.WorldPhysics.MistOpacity(MistDensity, Radius);
+        }
+
+        public List<double> Times { get; } = new List<double>();
+        public List<Puff[]> Frames { get; } = new List<Puff[]>();
+
+        public void Add(double time, IReadOnlyList<Sandbox.WorldPhysics.VapourParcel> parcels)
+        {
+            var frame = new Puff[parcels.Count];
+            for (int i = 0; i < parcels.Count; i++)
+            {
+                var v = parcels[i];
+                frame[i] = new Puff(v.Position, (float)v.Radius, v.Species, (float)v.VapourDensity, (float)v.MistDensity, (float)v.Temperature);
+            }
+
+            Times.Add(time);
+            Frames.Add(frame);
+        }
+
+        /// <summary>The frame at a time (the last one recorded at or before it), or −1.</summary>
+        public int FrameAt(double time)
+        {
+            int lo = 0, hi = Times.Count - 1, found = -1;
+            while (lo <= hi)
+            {
+                int mid = (lo + hi) / 2;
+                if (Times[mid] <= time)
+                {
+                    found = mid;
+                    lo = mid + 1;
+                }
+                else hi = mid - 1;
+            }
+
+            return found;
+        }
+    }
+
     /// <summary>[liquid] A liquid's particles over the recording (quantized to 16 bits within each frame's box).</summary>
     public sealed class LiquidTrack
     {
@@ -508,6 +575,9 @@ namespace RobotTwin.CoreSim.Analysis
         /// <summary>[liquid] Every liquid's particles over the recording, for the replay.</summary>
         public List<LiquidTrack> Liquids { get; } = new List<LiquidTrack>();
 
+        /// <summary>[vapour] The puffs of vapour over the recording, for the replay (null when no liquid gave any off).</summary>
+        public VapourTrack? Vapour { get; set; }
+
         /// <summary>[render] Cable ropes as simulated, for the replay.</summary>
         public List<CableTrack> Cables { get; } = new List<CableTrack>();
         public List<string> Log { get; } = new List<string>();
@@ -593,6 +663,12 @@ namespace RobotTwin.CoreSim.Analysis
                 {
                     using var s = zip.CreateEntry($"liquids/{i}.bin", CompressionLevel.Optimal).Open();
                     WriteLiquid(s, Liquids[i]);
+                }
+
+                if (Vapour != null)
+                {
+                    using var s = zip.CreateEntry("vapour.bin", CompressionLevel.Optimal).Open();
+                    WriteVapour(s, Vapour);
                 }
 
                 for (int i = 0; i < Cables.Count; i++)
@@ -742,6 +818,7 @@ namespace RobotTwin.CoreSim.Analysis
             for (int i = 0; zip.GetEntry($"thermal/{i}.bin") != null; i++) Binary(zip, $"thermal/{i}.bin", rd => r.Thermal.Add(ReadThermal(rd)));
             Binary(zip, "cfd.bin", rd => r.Aero = ReadCfd(rd));
             for (int i = 0; zip.GetEntry($"liquids/{i}.bin") != null; i++) Binary(zip, $"liquids/{i}.bin", rd => r.Liquids.Add(ReadLiquid(rd)));
+            Binary(zip, "vapour.bin", rd => r.Vapour = ReadVapour(rd));
             for (int i = 0; zip.GetEntry($"cables/{i}.bin") != null; i++) Binary(zip, $"cables/{i}.bin", rd => r.Cables.Add(ReadCable(rd)));
             for (int i = 0; zip.GetEntry($"air/{i}.bin") != null; i++)
                 Binary(zip, $"air/{i}.bin", rd =>
@@ -1131,6 +1208,51 @@ namespace RobotTwin.CoreSim.Analysis
                 var a = new float[m];
                 Buffer.BlockCopy(bytes, 0, a, 0, bytes.Length);
                 x.Points.Add(a);
+            }
+
+            return x;
+        }
+
+        private static void WriteVapour(Stream s, VapourTrack x)
+        {
+            using var w = new BinaryWriter(s, Encoding.UTF8, true);
+            w.Write(x.Frames.Count);
+            for (int i = 0; i < x.Frames.Count; i++)
+            {
+                w.Write(x.Times[i]);
+                var f = x.Frames[i];
+                w.Write(f.Length);
+                foreach (var p in f)
+                {
+                    w.Write((float)p.Position.X);
+                    w.Write((float)p.Position.Y);
+                    w.Write((float)p.Position.Z);
+                    w.Write(p.Radius);
+                    w.Write(p.Species);
+                    w.Write(p.VapourDensity);
+                    w.Write(p.MistDensity);
+                    w.Write(p.Temperature);
+                }
+            }
+        }
+
+        private static VapourTrack ReadVapour(BinaryReader r)
+        {
+            var x = new VapourTrack();
+            int n = r.ReadInt32();
+            for (int i = 0; i < n; i++)
+            {
+                x.Times.Add(r.ReadDouble());
+                var f = new VapourTrack.Puff[r.ReadInt32()];
+                for (int k = 0; k < f.Length; k++)
+                {
+                    var at = new Vec3(r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
+                    float radius = r.ReadSingle();
+                    string species = r.ReadString();
+                    f[k] = new VapourTrack.Puff(at, radius, species, r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
+                }
+
+                x.Frames.Add(f);
             }
 
             return x;

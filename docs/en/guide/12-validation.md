@@ -234,6 +234,11 @@ While the block falls, the cell is 3.3 mm and the flow is still developing (the 
 | Water's latent heat (steam tables) at 20 / 60 °C | 2.454 / 2.359 MJ/kg | 2.488 / 2.377 MJ/kg | +0.034 / +0.018 MJ/kg | +1.4 / +0.8 % | ±2 % |
 | A glass of 80 °C water, room at 20 °C and 50 %: share of the heat it gives the air that goes by evaporating | — | 89 % | — | — | 50–90 % |
 | A 20 mm steel block let go in a glass of water: its bounce on the floor / fastest water / highest water (glass 100 mm) | stays in the glass | 4.5 mm / 4.2 m/s / 82 mm | — | — | < 30 mm / < 10 m/s / in the glass |
+| Steam over a 95 °C glass, room at 20 °C and 50 %: densest mist (the peak of saturated air's mixing line with the room's, latent heat included; a third steam) | 10.1 g/m³ | 10.0 g/m³ | −0.1 g/m³ | −1 % | ±15 % |
+| Vapour conserved: evaporated = in the air + mist + mixed into the room + condensed | 0.093 g | 0.092 g (what is under a 3 mm puff waits) | — | −1 % | ±2 % |
+| A cold steel lid over boiling water, 3 s: warming from the latent heat / the lid's extra warming (sensible heat too) | 4.04 K | 4.4 K | — | — | ≥ 80 % of it |
+| Drop mass (Tate, 2π·l_c·σ·0.6/g) / spacing (Rayleigh–Taylor 2π√2·l_c), water | 75 mg / 24 mm | 75 mg / 24 mm | — | — | definition |
+| Ethanol (20 °C) and water (60 °C) vapour, mean vertical speed after 0.5 s | sinks / rises | −0.009 / +0.043 m/s | — | — | < 0 / > 0.02 |
 
 The water's speed just after the start comes from the glass rocking slightly on its unpowered servo in this test and from a few free-surface particles chattering (position-based fluids); at a render's 0.1 ms step the compression drops to 0.01 %.
 

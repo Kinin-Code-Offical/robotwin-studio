@@ -81,6 +81,7 @@ namespace RobotWin.Studio.Analysis
         private bool _rangeTyped;
         private readonly CheckBox _forces = new CheckBox { Content = "Kuvvetler", IsChecked = true, VerticalAlignment = VerticalAlignment.Center };
         private readonly CheckBox _air = new CheckBox { Content = "Hava", IsChecked = false, VerticalAlignment = VerticalAlignment.Center };
+        private readonly CheckBox _vapour = new CheckBox { Content = "Buhar yoğunluğu", IsChecked = false, IsEnabled = false, VerticalAlignment = VerticalAlignment.Center, ToolTip = "Sıvıların havadaki buharı: her sıvınınki kendi renginde, odanın kendi buharının üstündeki yoğunluğu kadar koyu. Sis bu kapalıyken de görünür." };
         private readonly CheckBox _follow = new CheckBox { Content = "Kamera takip", IsChecked = true, VerticalAlignment = VerticalAlignment.Center };
         private readonly TextBlock _legend = new TextBlock { Margin = new Thickness(10), Foreground = Brushes.White, FontSize = 12, IsHitTestVisible = false };
 
@@ -173,7 +174,7 @@ namespace RobotWin.Studio.Analysis
             root.Children.Add(center);
             Content = root;
 
-            foreach (var cb in new[] { _aero, _tunnel, _thermal, _bands, _meshCheck, _modal, _stepCheck, _forces, _air, _follow }) cb.Foreground = Res("B.Text");
+            foreach (var cb in new[] { _aero, _tunnel, _thermal, _bands, _meshCheck, _modal, _stepCheck, _forces, _air, _vapour, _follow }) cb.Foreground = Res("B.Text");
             _timer.Tick += (_, _) => Tick();
             Closed += (_, _) =>
             {
@@ -390,11 +391,15 @@ namespace RobotWin.Studio.Analysis
             _forces.Unchecked += (_, _) => Seek(_t);
             _air.Checked += (_, _) => Seek(_t);
             _air.Unchecked += (_, _) => Seek(_t);
+            _vapour.Checked += (_, _) => _scene.ShowVapourDensity = true;   // [vapour]
+            _vapour.Unchecked += (_, _) => _scene.ShowVapourDensity = false;
             rightSide.Children.Add(_mode);
             rightSide.Children.Add(new Border { Width = 10 });
             rightSide.Children.Add(_forces);
             rightSide.Children.Add(new Border { Width = 10 });
             rightSide.Children.Add(_air);
+            rightSide.Children.Add(new Border { Width = 10 });
+            rightSide.Children.Add(_vapour);
             rightSide.Children.Add(new Border { Width = 10 });
             rightSide.Children.Add(_follow);
             DockPanel.SetDock(rightSide, Dock.Right);
@@ -631,6 +636,8 @@ namespace RobotWin.Studio.Analysis
             _unified.Load(r);
             _playback.Store = r.Channels;
             _playback.Liquids = r.Liquids;
+            _playback.Vapour = r.Vapour;   // [vapour]
+            _vapour.IsEnabled = r.Vapour != null;
             _playback.Cables = r.Cables;
             if (r.AeroFrames.Count > 0) _air.IsChecked = true;   // the air was computed: show it
             _csv.IsEnabled = _save.IsEnabled = true;
@@ -1571,6 +1578,19 @@ namespace RobotWin.Studio.Analysis
 
             /// <summary>[liquid] Recorded liquids of the shown result.</summary>
             public System.Collections.Generic.List<RobotTwin.CoreSim.Analysis.LiquidTrack>? Liquids { get; set; }
+
+            /// <summary>[vapour] Recorded puffs of vapour of the shown result.</summary>
+            public RobotTwin.CoreSim.Analysis.VapourTrack? Vapour { get; set; }
+
+            public System.Collections.Generic.IReadOnlyList<RobotTwin.CoreSim.Analysis.VapourTrack.Puff>? VapourNow
+            {
+                get
+                {
+                    if (Vapour == null) return null;
+                    int f = Vapour.FrameAt(Time + 1e-9);
+                    return f < 0 ? null : Vapour.Frames[f];
+                }
+            }
 
             /// <summary>[render] Recorded cable ropes of the shown result.</summary>
             public System.Collections.Generic.List<RobotTwin.CoreSim.Analysis.CableTrack>? Cables { get; set; }

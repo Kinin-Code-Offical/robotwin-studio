@@ -218,6 +218,12 @@ namespace RobotTwin.CoreSim.Mechanics
         public int ParticleId(int i) => _id[i];
 
         /// <summary>
+        /// [vapour] Whether particle i is in the liquid's bulk (a dozen neighbours or more at the last step): not a drop thrown
+        /// out or hanging under a lid.
+        /// </summary>
+        public bool InBulk(int i) => _nbCount.Length > i && _nbCount[i] >= 12;
+
+        /// <summary>
         /// All positions as x, y, z floats (for drawing and recording), each particle at its lasting number: two snapshots
         /// line up particle by particle, so their difference is each particle's motion.
         /// </summary>
@@ -1703,7 +1709,8 @@ namespace RobotTwin.CoreSim.Mechanics
 
         /// <summary>
         /// [shared] Takes <paramref name="n"/> particles off the liquid's free surface, its highest ones: what boils away. Returns
-        /// how many it took.
+        /// how many it took. [vapour] Those of its bulk go first: a drop of condensate hanging under a lid is higher than the
+        /// pot's surface, but it is not what boils.
         /// </summary>
         public int Evaporate(int n)
         {
@@ -1713,7 +1720,7 @@ namespace RobotTwin.CoreSim.Mechanics
             var order = new int[Count];
             for (int i = 0; i < Count; i++)
             {
-                depth[i] = -_x[3 * i + 2];
+                depth[i] = -_x[3 * i + 2] + (_nbCount.Length > i && _nbCount[i] < 12 ? 1e6 : 0);
                 order[i] = i;
             }
 

@@ -25,6 +25,9 @@ namespace RobotWin.Studio.World
         /// <summary>[flex] A flexible body's pieces in its own frame at the replay frame (null when they were not recorded).</summary>
         System.Collections.Generic.List<(Vec3 Position, Quat Orientation, double Length)>? FlexPiecesLocal(string objectId) => null;
 
+        /// <summary>[vapour] The puffs of vapour at the replay frame (null when none were recorded).</summary>
+        System.Collections.Generic.IReadOnlyList<RobotTwin.CoreSim.Analysis.VapourTrack.Puff>? VapourNow => null;
+
         /// <summary>[render] A cable's simulated rope at the replay frame (null when it was not recorded).</summary>
         (System.Collections.Generic.IReadOnlyList<Vec3> Points, bool PlugA, bool PlugB)? CableAt(string cableId) => null;
 
@@ -98,6 +101,7 @@ namespace RobotWin.Studio.World
             UpdateKinematics();
             RebuildCables();
             LiquidFrame(true);   // [liquid] World/WorldScene.Liquids.cs
+            VapourFrame(true);   // [vapour] World/WorldScene.Vapour.cs
             _replay.Content = overlay;
         }
     }

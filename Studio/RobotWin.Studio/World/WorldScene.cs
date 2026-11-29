@@ -247,6 +247,7 @@ namespace RobotWin.Studio.World
             }
 
             double models = 0;
+            var built = new List<(WorldObject Object, ObjectModel Model, Model3DGroup Group, Matrix3D Placed)>();
             foreach (var o in World.Objects)
             {
                 var one = System.Diagnostics.Stopwatch.StartNew();
@@ -256,7 +257,6 @@ namespace RobotWin.Studio.World
                 slow.Add((o.Name.Length > 0 ? o.Name : o.Id, took));
                 var group = new Model3DGroup();
                 group.Children.Add(model.Body);
-                if (!WorldBuilding.IsProp(o) && FixingMarks(o, model) is { } fixings) group.Children.Add(fixings); // [terrain] props are scenery, not clamped parts   // [phys] "Sabit" shown as screwed/clamped
                 RotateTransform3D? rot = null;
                 if (model.Moving != null && model.Port is { } port)
                 {
@@ -272,7 +272,14 @@ namespace RobotWin.Studio.World
                 var item = new Item { Object = o, Model = model, Visual = visual, Placed = placed, Current = placed, PortRotation = rot };
                 AddFlexParts(item, group);   // [flex]
                 _items[o.Id] = item;
+                built.Add((o, model, group, placed));
             }
+
+            // [phys] "Sabit" shown as screwed or clamped, where it really sits: on the floor or on the part under it (World/WorldScene.Clamps.cs)
+            var footprints = built.Where(x => !WorldPhysics.IsLiquid(x.Object)).Select(x => (x.Object, Box: WorldBox(x.Model, x.Placed))).ToList();
+            foreach (var (o, model, group, placed) in built)
+                if (!WorldBuilding.IsProp(o) && FixingMarks(o, model, placed, footprints) is { } fixings)   // [terrain] props are scenery, not clamped parts
+                    group.Children.Insert(Math.Min(1, group.Children.Count), fixings);
 
             double placing = Lap() - models;
             if (Selected != null && !_items.ContainsKey(Selected)) Select(null);
@@ -1148,6 +1155,7 @@ namespace RobotWin.Studio.World
             using (Shell.Perf.Measure("paraşüt")) ChuteFrame();   // [launch] canopies (World/WorldScene.Parachutes.cs)
             using (Shell.Perf.Measure("jetler")) PlumeFrame();   // [gas] exhaust flames and smoke in the 3D scene (World/WorldScene.Plume.cs)
             if (Playback == null) LiquidFrame();   // [liquid] water and other liquids (World/WorldScene.Liquids.cs)
+            if (Playback == null) VapourFrame();   // [vapour] steam and the vapour density view (World/WorldScene.Vapour.cs)
         }
 
         private readonly ModelVisual3D _beams = new ModelVisual3D();

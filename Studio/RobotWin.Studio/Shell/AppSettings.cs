@@ -181,6 +181,9 @@ namespace RobotWin.Studio.Shell
         /// <summary>[technical] The selected object's cables, joints and centre of mass drawn on it, its values beside it.</summary>
         public bool WorldShowTechnical { get; set; } = true;
 
+        /// <summary>[vapour] The World view shows the liquids' clear vapour as well as their mist, coloured by liquid.</summary>
+        public bool WorldShowVapourDensity { get; set; }
+
         /// <summary>[viewcube] The view cube in the World view's top right corner.</summary>
         public bool WorldShowViewCube { get; set; } = true;
 

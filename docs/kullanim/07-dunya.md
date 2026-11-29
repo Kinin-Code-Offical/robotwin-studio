@@ -178,7 +178,7 @@ Doğruluğu (`FlexRodTests`), yatay tutulan çubuk ve borunun kendi ağırlığ�
 - Çubuğun kökünde moment 0,3089 N·m (qL²/2: 0,3097), gerilme 6,145 MPa'dır (M·r/I: 6,161).
 - Plastik momentinin 1,3 katı yük asılı Ø4 mm çubuk akar ve kalıcı eğik kalır.
 
-Eğri bir yüzeyin kendi eğilmesi (bir borunun ovalleşmesi, yerel burkulma, bir kubbenin zarı) modellenmez: boru, kesiti bütün kalan bir kiriş olarak eğilir.
+İnce cidarlı bir borunun ovalleşmesi ve yerel burkulması aşağıda; bir kubbenin zarı (çift eğrilikli kabuk) modellenmez. Fizik ayrıntıları: [Esnek gövdeler](../fizik/08-esnek-govdeler.md).
 
 Esnek bir gövde, dünyanın geri kalanı için tek parçadır:
 
@@ -924,7 +924,7 @@ Denetçide nesnenin adının solundaki kutu **etkin** anahtarıdır (Alt+Shift+A
 
 ## Kaplamalar
 
-Sahnenin sağ üstündeki kaplama düğmesi ya da 1 tuşunun solundaki tuş sahne görünümünün kaplamalarını listeler: **İpucu satırı**, **Tutamaç**, **Teknik vurgu**, **Sensör kaplamaları** (mesafe sensörlerinin ışınları, kameraların ve lidarların görüş alanları) ve **Izgara**. Her biri ayrı açılıp kapanır; **Hepsini gizle** temiz bir görünüm verir. Seçimler saklanır.
+Sahnenin sağ üstündeki kaplama düğmesi ya da 1 tuşunun solundaki tuş sahne görünümünün kaplamalarını listeler: **İpucu satırı**, **Tutamaç**, **Teknik vurgu**, **Buhar yoğunluğu** (sıvıların havadaki görünmez buharı, her sıvınınki kendi renginde ve açıklamalı; sis bu kapalıyken de görünür), **Sensör kaplamaları** (mesafe sensörlerinin ışınları, kameraların ve lidarların görüş alanları) ve **Izgara**. Her biri ayrı açılıp kapanır; **Hepsini gizle** temiz bir görünüm verir. Seçimler saklanır.
 
 **Seçim süzgeci:** soldaki araç şeridinin altındaki huni düğmesi tıklamanın neyi seçebileceğini seçtirir: **Mekanik** (gövdeler, modeller, şase), **Elektronik** (kartlar, parçalar), **Sensörler**, **Kablolar**. Süzülen nesneye tıklayınca arkasındaki seçilir; kalabalık bir robotta kabloları ya da şaseyi geçip bir sensörü seçmek böyle kolaylaşır. Süzgeç açıkken düğme vurgulu durur ve seçiminiz saklanır; **Hepsi** süzgeci kaldırır.
 
@@ -1008,7 +1008,7 @@ Gerçek zamanlı çalıştırma ekrana yetişmek zorundadır. **Render** ise bir
 
 - **Oynat / duraklat:** Boşluk tuşu. **Kare kare ilerleme:** ← →. **Başa / sona:** Home / End. Hız ×0,05 ile ×2 arasında seçilir (ağır çekim).
 - **Renk:** gerilme (von Mises, deforme şekil büyütülmüş), hız okları, sıcaklık, elektrik ya da basınç. **Basınç** pnömatik ve hidrolik silindirleri yüksek haznelerine, kompresörü tankına, hidrolik üniteyi hat basıncına, gaz kabını iç basıncına göre boyar; her parça renderdaki kendi en yükseğine göre okunur (havanın 6 barı ile yağın 160 barı aynı ölçeğe sığmaz) ve gösterge en yüksek dördünü bar olarak yazar. Görünümün sağ üstündeki **renk çubuğu** ölçeği aralığıyla gösterir (gerilme, sıcaklık, kablo akımı). Gerilmede altında **Ölçek** seçilir: render'ın en yüksek değeri, her malzemenin akma sınırı (çubuk o zaman akmaya oran olarak okunur) ya da **sabit aralık** (alt ve üst uç elle yazılır; dışındaki değerler uç renklerde kalır, böylece iki render aynı ölçekte karşılaştırılır). **Birim** gerilmeyi MPa, kPa ya da Pa olarak yazar; otomatikte önek değere göre seçilir.
-- **Kuvvetler:** temas kuvvetleri turuncu, eklem kuvvetleri camgöbeği ok. **Hava:** o anki duman (rüzgâr tünelinde akım çizgileri ve aerodinamik kuvvet, mor ok).
+- **Kuvvetler:** temas kuvvetleri turuncu, eklem kuvvetleri camgöbeği ok. **Hava:** o anki duman (rüzgâr tünelinde akım çizgileri ve aerodinamik kuvvet, mor ok). **Buhar yoğunluğu:** kayıttaki buharın görünmez kısmı da, sıvısının renginde (buhar sisi her zaman çizilir).
 - **Kablolar** render'da simülasyondaki iplerin kendisi olarak çizilir: sarkar, gerilir ve çekilen fiş yuvasından çıkar. Render sahnesi yalnızca izlenir; içindeki parçalar ve kablolar taşınamaz.
 - **Makineler de oynatılır:** robot kolu kaydedilen eksen açılarıyla, tutucunun parmakları ve vantuz yollarıyla, silindirlerin milleri konumlarıyla, bant yürüyüşüyle, lambalar, ışık perdesi ve PLC durumlarıyla çizilir; ışık perdesinin ışınları ve fotoelektrik sensörün ışığı kesildikleri yerde biter; besleyicinin getirdiği kolilere kaydın neresinde ortaya çıktılarsa orada görünür, alındıklarında kaybolur.
 - Kanal aramasında yazarken Boşluk ve ok tuşları metne gider; oynatma kısayolları ancak kutunun dışındayken çalışır.

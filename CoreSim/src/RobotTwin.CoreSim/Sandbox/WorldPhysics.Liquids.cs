@@ -44,6 +44,9 @@ namespace RobotTwin.CoreSim.Sandbox
             /// <summary>[shared] Its boiling point at the room's pressure (°C).</summary>
             public double BoilingTemperature => BoilingPoint;
 
+            /// <summary>[vapour] What of its vapour condensed on a part and dripped back into it as particles (kg).</summary>
+            public double Condensed { get; internal set; }
+
             /// <summary>[shared] The liquid's temperature (°C).</summary>
             public double Temperature => T;
 

@@ -178,7 +178,7 @@ How true it is (`FlexRodTests`), a rod and a tube held level under their own wei
 - At the rod's root the moment is 0.3089 N·m (qL²/2: 0.3097) and the stress 6.145 MPa (M·r/I: 6.161).
 - A Ø4 mm rod with 1.3 times its plastic moment hung on it yields and stays bent.
 
-A curved surface's own bending (a tube going oval, local buckling, a dome's membrane) is not modelled: the tube bends as a beam whose section stays whole.
+A thin-walled tube's ovalisation and local buckling are below; a dome's membrane (a doubly curved shell) is not modelled. The physics in detail: [Flexible bodies](../physics/08-flexible-bodies.md).
 
 To the rest of the world a flexible body is one part:
 
@@ -926,7 +926,7 @@ The box left of the object's name in the inspector is the **active** switch (Alt
 
 ## Overlays
 
-The overlay button at the scene's top right, or the key left of 1, lists the scene view's overlays: **Hint line**, **Handle**, **Technical highlight**, **Sensor overlays** (distance sensors' beams, cameras' and lidars' fields of view) and **Grid**. Each switches on and off on its own; **Hide all** gives a clean view. The choices are kept.
+The overlay button at the scene's top right, or the key left of 1, lists the scene view's overlays: **Hint line**, **Handle**, **Technical highlight**, **Vapour density** (the liquids' clear vapour in the air, each in its own colour, with a legend; mist shows with it off too), **Sensor overlays** (distance sensors' beams, cameras' and lidars' fields of view) and **Grid**. Each switches on and off on its own; **Hide all** gives a clean view. The choices are kept.
 
 **Selection filter:** the funnel button at the bottom of the tool strip on the left sets what a click may pick: **Mechanical** (bodies, models, chassis), **Electronics** (boards, parts), **Sensors**, **Cables**. A click on a filtered-out object picks what lies behind it, so in a crowded robot you can reach a sensor past its cables or chassis. The button stays lit while it filters and your choice is kept; **All** clears it.
 
@@ -1010,7 +1010,7 @@ Real-time running has to keep up with the screen. A **render** recomputes a reco
 
 - **Play / pause:** Space. **Frame by frame:** ← →. **Start / end:** Home / End. Speed from ×0.05 to ×2 (slow motion).
 - **Colour:** stress (von Mises, deformed shape exaggerated), velocity arrows, temperature, electrical or pressure. **Pressure** colours pneumatic and hydraulic cylinders by their higher chamber, a compressor by its tank, a hydraulic unit by its line and a gas vessel by its inside; each part reads against its own highest in the render (6 bar of air and 160 bar of oil do not fit one scale), and the legend writes the four highest in bar. The **colour bar** on the view's top right shows the scale with its range (stress, temperature, cable current). For stress the **Scale** is picked under it: the render's maximum, each material's yield strength (the bar then reads as a fraction of yield) or a **fixed range** (the low and high ends typed in; values outside it keep the end colours, so two renders compare on the same scale). **Unit** writes the stress in MPa, kPa or Pa; on automatic the prefix follows the value.
-- **Forces:** contact forces as orange arrows, joint forces as cyan arrows. **Air:** the smoke at that instant (in the wind tunnel: streamlines and the aerodynamic force, purple arrow).
+- **Forces:** contact forces as orange arrows, joint forces as cyan arrows. **Air:** the smoke at that instant (in the wind tunnel: streamlines and the aerodynamic force, purple arrow). **Vapour density:** the recorded vapour's clear part too, in its liquid's colour (its mist is always drawn).
 - **Cables** are drawn in the render as the simulated ropes themselves: they sag, tighten, and a pulled plug comes out of its pin. The render scene is for watching only; its parts and cables cannot be moved.
 - **Machines are replayed too:** a robot arm by its recorded axis angles, a gripper's fingers and a vacuum cup by their travel, cylinder rods by their position, the belt by its travel, lamps, light curtains and the PLC by their state; a light curtain's beams and a photoelectric sensor's light end where they were cut; the cartons a feeder brings in appear where in the recording they came and are gone once taken away.
 - While you type in the channel search, Space and the arrow keys go to the text; the playback shortcuts work outside the box.
