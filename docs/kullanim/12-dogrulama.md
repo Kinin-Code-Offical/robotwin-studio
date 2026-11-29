@@ -124,6 +124,8 @@ Yığında bloklar ikide bir 2 mm kaydırılmıştır, hiçbir arayüz simetrik 
 | Dünyada 20 mm çelik küp, 80 °C'den 20 °C durgun havada 10 s (toplu ısı dengesi: h 10,45 W/m²K ve ε 0,3 ışınım) | 79,4057 °C | 79,4057 °C | 0 K | 0 % | soğumanın ±%1'i |
 | Kilitli TT motoru 4×AA'da: sargının 130 °C'yi geçip yandığı an (gövde ~14 J/K, havaya ~35 K/W, sargı gövdenin ~45 K üstünde) | ~220 s | 203 s | — | — | 150–600 s |
 | Bardak suyundaki 80 °C'lik çelik blok, 3 s: suyun ve bardağın aldığı ısı / bloğun verdiği (194,1 + 4,3 J / 198,6 J) | 1 | 0,999 | −0,001 | −0,1 % | 0,97–1,0 |
+| 10 Ω 2 W direnç 4×AA'da, durgun hava, 240 s: parçanın sıcaklığı, 25 °C + P·R_th (veri sayfası 42,5 K/W) | 148,8 °C | 147,8 °C | −1,0 K | −0,8 % (artışın) | −5 / +3 % |
+| Aynı direnç güçsüz, 80 °C'lik çelik bloğa vidalı, 60 s: parçanın sıcaklığı / dünyadaki gövdesininki | 45,65 °C | 45,42 °C | −0,23 K | — | ±0,5 K |
 
 **Test, kaynak, koşullar ve geçerlilik:** `ThermalValidationTests`, `SharedPhysicsTests`, `ThermalWorldTests`. Referanslar: 1B geçici iletimin Fourier serisi çözümü, ısıtılan plakanın enerji dengesi. Geçerlilik: [Isı](../fizik/03-isi.md) bölümünün geçerlilik aralığı.
 
@@ -210,6 +212,8 @@ Blok düşerken hücre 3,3 mm'dir ve akış hâlâ gelişmektedir (cisim ivmelen
 | Su bardağı şablonu: kâseye dökülen su (ESP32 + SG90) | — | %97 | — | — | > %60 |
 | Baraj yıkılması, cephe x/a (Martin ve Moyce 1952), T = 0,84 … 2,98 | 1,22 … 3,67 | 1,25 … 3,82 | — | +2,8 … +7,8 % | ±12 % |
 | Hassas render, su bardağı: parçacık / kütle / en büyük sıkışma | — / 192,67 g / 0 | 41 760 / 192,7 g / %0,01 | — | — | tolerans %0,2 |
+| Akmazlık sıcaklıkla (CRC): su 80 °C / gliserin 40 °C | 0,355 mPa·s / 0,284 Pa·s | 0,355 mPa·s / 0,284 Pa·s | — | +0,03 / +0,1 % | ±2 / ±3 % |
+| 40 °C'de tutulan bal, çözücüye giden akmazlık (20 °C'dekine oranla) | ~0,1 | 0,0951 | — | — | 0,08–0,12 |
 | 80 °C'lik 20 mm çelik küp 20 °C suya bırakıldı: 2 s'de soğuma, suda / havada (su ~500 W/m²K) | — | 4,338 K / 0,132 K | — | ×33 | > ×15 |
 
 Bardaktaki suyun başlangıçtaki ortalama hızı, bu testte güçsüz servoya asılı bardağın hafif sallanmasından ve PBF'nin serbest yüzeyindeki birkaç parçacığın titreşiminden gelir; render'ın 0,1 ms adımında sıkışma %0,01'e iner.

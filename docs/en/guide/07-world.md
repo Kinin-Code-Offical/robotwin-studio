@@ -241,7 +241,7 @@ There are four constraints under **Add component → Constraints**. Pick the **S
 - Glass (material **CAM**) and acrylic are drawn see-through, so water shows through a glass. A cylinder with a wall thickness (**tube.wall**) and a bottom (**tube.bottom**) becomes a glass or a cup.
 - The live view uses about 3000 particles per liquid, solved every 1 ms; still water sleeps.
 - A render computes everything in full (6000–30 000 particles by accuracy, on every physics step) and replays the liquid with a finer surface.
-- The liquid takes heat from the surface it wets. Still water's coefficient is ~500 W/m²K against the air's ~10; a more viscous liquid's is lower by (μ_water/μ)^¼ (sunflower oil ~180, honey ~50). The liquid has a temperature of its own: its **temperature** value at the start (the room's by default), then it warms with the heat it takes (water's c_p is 4182 J/kg·K). All of it is at one temperature, as if it mixes. It gives heat to the air over its free surface, its volume over its depth. A 20 mm steel cube at 80 °C dropped into water cools 4.3 K in 2 s, in air 0.13 K. The water and the glass take 99.9 % of the heat the block gives.
+- The liquid takes heat from the surface it wets. Still water's coefficient is ~500 W/m²K against the air's ~10; a more viscous liquid's is lower by (μ_water/μ)^¼ (sunflower oil ~180, honey ~50). The liquid has a temperature of its own: its **temperature** value at the start (the room's by default), then it warms with the heat it takes (water's c_p is 4182 J/kg·K). All of it is at one temperature, as if it mixes. It gives heat to the air over its free surface, its volume over its depth. A 20 mm steel cube at 80 °C dropped into water cools 4.3 K in 2 s, in air 0.13 K. The water and the glass take 99.9 % of the heat the block gives. Its viscosity follows its temperature (Andrade's μ(T), fitted to the handbook's values): honey at 40 °C runs about ten times thinner than at 20 °C, water at 80 °C three times. Its density stays the same, and it does not boil.
 
 Equations and validation: [Liquids](../physics/07-liquids.md).
 
@@ -762,6 +762,14 @@ Servos read the pulse command from the circuit; the horn's angle and the current
 ## Thermal camera
 
 **View → Thermal camera (world)** colours the models by temperature like a real thermal camera (iron palette). With the mouse over a part you see the temperature of that point and the part's nodes (a TT motor's winding, can and gearbox). The maths: [Heat](../physics/03-heat.md).
+
+The circuit's parts (a resistor, a regulator, a MOSFET, a driver, a stepper) share their temperature with the world's heat:
+
+- A part's ambient is the temperature of the node it sits in: its own body, or the board it is on.
+- Of its datasheet thermal resistance it keeps only the share the node does not model; the node models the path to the air, the water and its leads.
+- The node, in turn, never cools worse than its best part's datasheet says.
+
+So a standalone 2 W resistor in still air runs at its datasheet's temperature. In water or a draught it runs cooler, and beside a hot neighbour or on a warm board hotter. Even an unpowered resistor takes the heat of the hot block it is screwed to.
 
 ## Sensors and displays
 

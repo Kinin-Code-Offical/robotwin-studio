@@ -381,6 +381,12 @@ Sonraki sürümlere bırakılanlar (büyük sürümle bağlantısız): RP2040 ve
   - Sıcak esnek gövdenin momentleri soğuk rijitlikle hesaplanıyordu (erken akma).
   - Elle fırlatma esnek gövdenin yalnız ilk parçasını atıyordu.
   - Radyo gölgesi yalnız düşey eksen çevresinde dönüyordu; artık her yöne döner.
+- [x] **Devre parçalarının sıcaklığı dünyanın ısısında** (`DeviceHeatTests`; G bölümünün "Kalan"ındaki madde):
+  - Direnç, regülatör, MOSFET, sürücü ve step motor, durduğu düğümün (kendi gövdesi ya da kartı) sıcaklığını ortam alır. Veri sayfası direncinden yalnız düğümün modellemediği payı (R − 1/G) tutar. Önceden odanın sıcaklığını alıyordu.
+  - Düğüm de en iyi parçasının anma ısıl yolundan kötü soğumaz. Önceden 2 W'lık bir direncin gövdesi ısıyı yalnız kutusunun yüzeyinden atıyordu (~185 K/W'ye karşı 42,5).
+  - Sonuç: 10 Ω 2 W direnç durgun havada 147,8 °C (veri sayfası 148,8). Güçsüz direnç vidalı olduğu 80 °C'lik blokla 45,4 °C'ye ısınıyor (gövdesi 45,65).
+- [x] **Sıvının akmazlığı sıcaklığıyla değişiyor** (Andrade, el kitabına oturtulmuş): su 80 °C'de 0,355 mPa·s, gliserin 40 °C'de 0,284 Pa·s; 40 °C'deki bal on kat ince akar.
+- [ ] Kalan: ısıl genleşme. Kiriş modelinde eksenel serbestlik yok; ısınan, iki ucu tutulmuş bir çubuğun gerilmesi ya da bimetal eğilmesi modellenmiyor. Sıvının yoğunluğu sıcaklıkla değişmiyor, sıvı kaynamıyor.
 
 ## G. Elektronik ile dünya arasındaki kopukluklar (29 Kasım 2026)
 

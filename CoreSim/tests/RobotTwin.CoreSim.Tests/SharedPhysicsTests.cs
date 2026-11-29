@@ -256,6 +256,39 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         /// <summary>
+        /// [shared] A liquid's viscosity follows its temperature (Andrade's μ(T), fitted to the handbook): water at 80 °C, glycerol
+        /// and honey at 40 °C as the tables give them, and a pool of honey kept at 40 °C flows in the solver with that viscosity.
+        /// </summary>
+        [Fact]
+        public void ALiquidFlowsAsThickAsItsTemperatureMakesIt()
+        {
+            Assert.InRange(LiquidKind.Water.ViscosityAt(80), 0.355e-3 * 0.98, 0.355e-3 * 1.02);       // CRC: 0.355 mPa·s
+            Assert.InRange(LiquidKind.Glycerol.ViscosityAt(40), 0.284 * 0.97, 0.284 * 1.03);         // CRC: 0.284 Pa·s
+            Assert.InRange(LiquidKind.Honey.ViscosityAt(40), 0.8, 1.2);                              // ~1 Pa·s at 40 °C
+            Assert.Equal(LiquidKind.Water.Viscosity, LiquidKind.Water.ViscosityAt(20), 9);
+
+            var w = new WorldDocument();
+            const double ro = 0.035, height = 0.10, wall = 0.0025, bottom = 0.006, ri = ro - wall - 0.0005;
+            var glass = w.AddBody("cylinder", 2 * ro, 2 * ro, height, new WorldPose(), "CAM");
+            glass.IsStatic = true;
+            glass.Parameters["tube.wall"] = "0.0025";
+            glass.Parameters["tube.bottom"] = "0.006";
+            glass.Parameters["temperature"] = "40";
+            var honey = w.AddBody("cylinder", 2 * ri, 2 * ri, 0.03, new WorldPose { Z = bottom + 0.0005 }, "PLA");
+            honey.Parameters["liquid"] = "honey";
+            honey.Parameters["temperature"] = "40";
+            honey.MassKg = 1420 * Math.PI * ri * ri * 0.03;
+            w.Environment.AmbientC = 40;
+            var p = WorldPhysics.Build(w, new Automation.ApproximateGeometry(w, Design.PartLibrary.Default).GeometryOf, null);
+            for (int i = 0; i < 200; i++) p.Advance(1e-3, null);
+            var body = p.Liquids.Single().Body;
+            double t = p.TemperatureOf(honey.Id);
+            _out.WriteLine($"honey at {t:F2} °C: viscosity ×{body.ViscosityFactor:F4} ({LiquidKind.Honey.ViscosityAt(t):F3} Pa·s)");
+            Assert.InRange(t, 39.5, 40.5);
+            Assert.InRange(body.ViscosityFactor, LiquidKind.Honey.ViscosityAt(t) / 10 * 0.999, LiquidKind.Honey.ViscosityAt(t) / 10 * 1.001);
+        }
+
+        /// <summary>
         /// [shared] A body shadows the radios where the physics has it now, turned as it is: a steel door moved between two radios
         /// blocks 20 dB of their ray, knocked over it no longer does, and a steel body named in English shadows as one named in
         /// Turkish.

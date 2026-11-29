@@ -327,20 +327,34 @@ namespace RobotTwin.CoreSim.Analog
             Initialized = true;
         }
 
+        /// <summary>
+        /// [shared] Where the part sits in the world's heat network: its node's temperature (a board, or the part's own body)
+        /// stands for the ambient, NaN for the simulator's room.
+        /// </summary>
+        public double AmbientOverride { get; set; } = double.NaN;
+
+        /// <summary>
+        /// [shared] The part of <see cref="ThermalResistance"/> left between the part and that node (the rest the node models:
+        /// its surface to the air, its leads and board); NaN for all of it.
+        /// </summary>
+        public double ResistanceToAmbient { get; set; } = double.NaN;
+
         public void Advance(double powerW, double dt, double ambientC)
         {
             if (Driven) return;
+            if (!double.IsNaN(AmbientOverride)) ambientC = AmbientOverride;
             if (!Initialized) Reset(ambientC);
             if (dt <= 0.0 || ThermalResistance <= 0.0) return;
-            if (ThermalCapacitance <= 0.0)
+            double r = double.IsNaN(ResistanceToAmbient) ? ThermalResistance : Math.Max(0.0, ResistanceToAmbient);
+            if (ThermalCapacitance <= 0.0 || r <= 1e-9)
             {
-                TemperatureC = ambientC + powerW * ThermalResistance;
+                TemperatureC = ambientC + powerW * r;
                 return;
             }
 
             // Exact solution of the first-order ODE over the step, so large dt stays stable.
-            double tau = ThermalResistance * ThermalCapacitance;
-            double target = ambientC + powerW * ThermalResistance;
+            double tau = r * ThermalCapacitance;
+            double target = ambientC + powerW * r;
             TemperatureC = target + (TemperatureC - target) * Math.Exp(-dt / tau);
         }
     }

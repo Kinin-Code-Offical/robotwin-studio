@@ -124,6 +124,8 @@ Every other block of the stack is 2 mm off centre, so no interface is symmetric.
 | A 20 mm steel cube in the world, 10 s from 80 °C in still 20 °C air (lumped heat balance: h 10.45 W/m²K and radiation at ε 0.3) | 79.4057 °C | 79.4057 °C | 0 K | 0 % | ±1 % of the cooling |
 | A stalled TT motor on 4×AA: when its winding passes 130 °C and burns (can ~14 J/K, ~35 K/W to the air, winding ~45 K above the can) | ~220 s | 203 s | — | — | 150–600 s |
 | An 80 °C steel block in a glass of water, 3 s: the heat the water and the glass take over the heat the block gives (194.1 + 4.3 J / 198.6 J) | 1 | 0.999 | −0.001 | −0.1 % | 0.97–1.0 |
+| A 10 Ω 2 W resistor on 4×AA, still air, 240 s: the part's temperature against 25 °C + P·R_th (datasheet 42.5 K/W) | 148.8 °C | 147.8 °C | −1.0 K | −0.8 % (of the rise) | −5 / +3 % |
+| The same resistor unpowered, screwed to an 80 °C steel block, 60 s: the part's temperature against its world body's | 45.65 °C | 45.42 °C | −0.23 K | — | ±0.5 K |
 
 **Test, source, conditions and validity:** `ThermalValidationTests`, `SharedPhysicsTests`, `ThermalWorldTests`. References: the Fourier-series solution of 1D transient conduction, the energy balance of a heated plate. Validity: the range of validity in [Heat](../physics/03-heat.md).
 
@@ -210,6 +212,8 @@ While the block falls, the cell is 3.3 mm and the flow is still developing (the 
 | Glass of water template: water poured into the bowl (ESP32 + SG90) | — | 97 % | — | — | > 60 % |
 | Dam break, front x/a (Martin & Moyce 1952), T = 0.84 … 2.98 | 1.22 … 3.67 | 1.25 … 3.82 | — | +2.8 … +7.8 % | ±12 % |
 | Precise render, glass of water: particles / mass / largest compression | — / 192.67 g / 0 | 41 760 / 192.7 g / 0.01 % | — | — | tolerance 0.2 % |
+| Viscosity with temperature (CRC): water at 80 °C / glycerol at 40 °C | 0.355 mPa·s / 0.284 Pa·s | 0.355 mPa·s / 0.284 Pa·s | — | +0.03 / +0.1 % | ±2 / ±3 % |
+| Honey held at 40 °C, the viscosity its solver runs with (over its 20 °C one) | ~0.1 | 0.0951 | — | — | 0.08–0.12 |
 | A 20 mm steel cube at 80 °C dropped into 20 °C water: cooling in 2 s, in water / in air (water ~500 W/m²K) | — | 4.338 K / 0.132 K | — | ×33 | > ×15 |
 
 The water's speed just after the start comes from the glass rocking slightly on its unpowered servo in this test and from a few free-surface particles chattering (position-based fluids); at a render's 0.1 ms step the compression drops to 0.01 %.

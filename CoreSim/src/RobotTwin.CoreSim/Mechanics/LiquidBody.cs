@@ -1448,10 +1448,13 @@ namespace RobotTwin.CoreSim.Mechanics
         /// The real viscosity and surface tension, in one pass over the neighbours (each reads the velocities as they
         /// were before it, so the order of the particles does not matter).
         /// </summary>
+        /// <summary>[shared] The liquid's viscosity now over its kind's at 20 °C: its temperature's (a warm honey runs).</summary>
+        public double ViscosityFactor { get; set; } = 1;
+
         private void ViscosityAndTension(double h)
         {
             int n = Count;
-            double nu = Kind.KinematicViscosity, sigma = Kind.SurfaceTension;
+            double nu = Kind.KinematicViscosity * ViscosityFactor, sigma = Kind.SurfaceTension;
             if (nu <= 0 && sigma <= 0) return;
             if (nu > 0) Array.Copy(_v, _vsrc, 3 * n);
             double nd = Kind.Density / Mass;   // particles per m³ at rest

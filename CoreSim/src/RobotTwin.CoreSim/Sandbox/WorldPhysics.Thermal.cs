@@ -49,6 +49,12 @@ namespace RobotTwin.CoreSim.Sandbox
 
             /// <summary>Its temperature at the start of the thermal step (°C): backward Euler's T(n), held through the sweeps.</summary>
             public double T0;
+
+            /// <summary>
+            /// [shared] Conductance to the room its parts' rated heat paths add (W/K): a 2 W resistor's datasheet 42.5 K/W
+            /// includes its leads into the board and wires, which its body's surface alone (about 185 K/W) leaves out.
+            /// </summary>
+            public double GRated;
         }
 
         private sealed class ThermalLink
@@ -223,7 +229,8 @@ namespace RobotTwin.CoreSim.Sandbox
         /// temperature for all of it, from its "temperature" parameter, the room's by default) and gives it to the air over its
         /// free surface.
         /// </summary>
-        public static double LiquidConvection(LiquidKind kind) => 500 * Math.Pow(0.001 / Math.Max(1e-4, kind.Viscosity), 0.25);
+        public static double LiquidConvection(LiquidKind kind, double tempC = 20) =>
+            500 * Math.Pow(0.001 / Math.Max(1e-4, double.IsNaN(tempC) ? kind.Viscosity : kind.ViscosityAt(tempC)), 0.25);
 
         private static Vec3 SizeOf(SceneBody body)
         {
@@ -386,11 +393,18 @@ namespace RobotTwin.CoreSim.Sandbox
                         a = Math.Min(a, n.Area - wet);
                         if (!(a > 0)) continue;
                         wet += a;
-                        n.Wet.Add((l, LiquidConvection(l.Body.Kind) * a));
+                        n.Wet.Add((l, LiquidConvection(l.Body.Kind, l.T) * a));
                     }
                 }
 
                 n.GAmbient = (hc + hr) * Math.Max(0, n.Area - wet);
+                // [shared] at least as well cooled as its best-rated part says (its leads, its board), never worse
+                double rated = 0, wetG = 0;
+                foreach (var (_, g) in n.Wet) wetG += g;
+                if (!n.Inner)
+                    foreach (var d in n.Devices)
+                        if (DeviceThermal(d) is { } ts && ts.ThermalResistance > 0) rated = Math.Max(rated, 1 / ts.ThermalResistance);
+                n.GRated = Math.Max(0, rated - n.GAmbient - wetG);
             }
 
             // Backward Euler on the network, Gauss–Seidel sweeps (unconditionally stable). Each sweep solves the same step from
@@ -432,7 +446,7 @@ namespace RobotTwin.CoreSim.Sandbox
 
                 foreach (var n in _thermalNodes)
                 {
-                    double num = n.Capacity / h * n.T0 + n.Power + n.GAmbient * _ambient, den = n.Capacity / h + n.GAmbient;
+                    double num = n.Capacity / h * n.T0 + n.Power + (n.GAmbient + n.GRated) * _ambient, den = n.Capacity / h + n.GAmbient + n.GRated;
                     foreach (var (l, g) in n.Wet)
                     {
                         num += g * l.T;
@@ -462,8 +476,44 @@ namespace RobotTwin.CoreSim.Sandbox
                 mt.Motor.DriveCaseTemperature(mt.Can.T);   // [motor-thermal] the magnets' flux the can
             }
             foreach (var (b, n) in _batteryThermal) b.Thermal.Set(n.T);
+            CoupleDevices();
+            // [shared] a liquid flows as thick as its temperature makes it (honey at 40 °C runs about ten times thinner)
+            foreach (var l in _liquids) l.Body.ViscosityFactor = l.Body.Kind.ViscosityAt(l.T) / l.Body.Kind.Viscosity;
             foreach (var n in _thermalNodes)
                 if (!n.Inner) Respond(n);
+        }
+
+        /// <summary>
+        /// [shared] The circuit's parts in the world's heat: each part with a temperature of its own (a resistor, a regulator, a
+        /// MOSFET, a driver, a stepper) takes its node's temperature as its ambient and keeps of its datasheet resistance only
+        /// what the node does not model (R − 1/G of the node to the room, water and its leads). A standalone part then runs as
+        /// its datasheet says in still air, cooler in water or a draught, hotter beside a hot neighbour or on a hot board; it
+        /// used to see the room's temperature whatever the world did around it. Motors and batteries follow their nodes already.
+        /// </summary>
+        private void CoupleDevices()
+        {
+            foreach (var n in _thermalNodes)
+            {
+                if (n.Inner || n.Devices.Count == 0) continue;
+                double g = n.GAmbient + n.GRated;
+                foreach (var (_, wg) in n.Wet) g += wg;
+                foreach (var d in n.Devices)
+                {
+                    if (d is DcMotor || d is Battery || DeviceThermal(d) is not { } ts || ts.Driven) continue;
+                    ts.AmbientOverride = n.T;
+                    ts.ResistanceToAmbient = g > 0 ? Math.Max(0, ts.ThermalResistance - 1 / g) : ts.ThermalResistance;
+                }
+            }
+        }
+
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<Type, System.Reflection.PropertyInfo?> ThermalProperty =
+            new System.Collections.Concurrent.ConcurrentDictionary<Type, System.Reflection.PropertyInfo?>();
+
+        /// <summary>[shared] A circuit part's own temperature model, if it has one (its "Thermal").</summary>
+        private static ThermalState? DeviceThermal(AnalogDevice d)
+        {
+            var p = ThermalProperty.GetOrAdd(d.GetType(), t => t.GetProperty("Thermal", typeof(ThermalState)));
+            return p?.GetValue(d) as ThermalState;
         }
 
         /// <summary>Heat produced inside an object by its devices (W); motors and batteries are handled with their inner nodes.</summary>

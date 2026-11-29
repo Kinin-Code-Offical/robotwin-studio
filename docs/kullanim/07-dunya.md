@@ -241,7 +241,7 @@ Hareket edebilen bir parçaya **Bileşen ekle → Sabit kuvvet** ile ekleyin: **
 - Cam (malzeme **CAM**) ve akrilik saydam çizilir; su bardağın içinden görünür. Bir silindire **tube.wall** ile et kalınlığı, **tube.bottom** ile taban verilince bardak ya da kap olur.
 - Canlı görüntüde sıvı başına yaklaşık 3000 parçacık kullanılır ve sıvı her 1 ms'de çözülür; durgun su "uyur".
 - Render her şeyi tam hesaplar (doğruluk ayarına göre 6000–30 000 parçacık, her fizik adımında) ve sıvıyı daha ince bir yüzeyle yeniden oynatır.
-- Islattığı yüzeyden ısıyı sıvı alır. Durgun su için katsayı ~500 W/m²K, havada ~10; daha ağdalı bir sıvıda (μ_su/μ)^¼ kadar azdır (ayçiçek yağı ~180, bal ~50). Sıvının kendi sıcaklığı vardır: başlangıçta **temperature** değeri (varsayılan oda sıcaklığı), sonra aldığı ısıyla ısınır (suyun c_p'si 4182 J/kg·K). Tümü aynı sıcaklıktadır, karıştığı varsayılır. Serbest yüzeyinden, yani hacminin derinliğine oranından, havaya ısı verir. Suya bırakılan 80 °C'lik 20 mm çelik küp 2 s'de 4,3 K soğur, havada 0,13 K. Bloğun verdiği ısının %99,9'unu su ve bardak alır.
+- Islattığı yüzeyden ısıyı sıvı alır. Durgun su için katsayı ~500 W/m²K, havada ~10; daha ağdalı bir sıvıda (μ_su/μ)^¼ kadar azdır (ayçiçek yağı ~180, bal ~50). Sıvının kendi sıcaklığı vardır: başlangıçta **temperature** değeri (varsayılan oda sıcaklığı), sonra aldığı ısıyla ısınır (suyun c_p'si 4182 J/kg·K). Tümü aynı sıcaklıktadır, karıştığı varsayılır. Serbest yüzeyinden, yani hacminin derinliğine oranından, havaya ısı verir. Suya bırakılan 80 °C'lik 20 mm çelik küp 2 s'de 4,3 K soğur, havada 0,13 K. Bloğun verdiği ısının %99,9'unu su ve bardak alır. Akmazlığı sıcaklığıyla değişir (Andrade'nin μ(T)'si, el kitabının değerlerine oturtulmuş): 40 °C'deki bal 20 °C'dekinden yaklaşık on kat ince akar, 80 °C'deki su üç kat. Yoğunluğu ise değişmez ve sıvı kaynamaz.
 
 Denklemler ve doğrulama: [Sıvılar](../fizik/07-sivilar.md).
 
@@ -761,6 +761,14 @@ Servolar devreden gelen darbe komutunu okur; kolun açısı ve çektiği akım d
 ## Isı kamerası
 
 **Görünüm → Isı kamerası (dünya)** modelleri gerçek bir ısı kamerası gibi sıcaklığa göre renklendirir (demir paleti). Fare bir parçanın üstündeyken o noktanın sıcaklığı ve parçanın düğümleri (TT motorun sargısı, gövdesi, dişli kutusu) görünür. Matematiği: [Isı](../fizik/03-isi.md).
+
+Devredeki parçaların (direnç, regülatör, MOSFET, sürücü, step motor) kendi sıcaklığı dünyanın ısısıyla birdir:
+
+- Parçanın ortamı, durduğu düğümün sıcaklığıdır: kendi gövdesi ya da üstünde durduğu kart.
+- Veri sayfasındaki ısıl direncinden yalnız düğümün modellemediği payı kendinde tutar; havaya, suya ve bacaklarına giden yolu düğüm modeller.
+- Düğüm de en iyi soğuyan parçasının veri sayfasının söylediğinden kötü soğumaz.
+
+Sonuç olarak tek başına duran 2 W'lık bir direnç durgun havada veri sayfasının sıcaklığına çıkar. Suda ya da rüzgârda daha serin, sıcak bir komşunun ya da ısınan kartın üstünde daha sıcak çalışır. Güç almayan bir direnç bile vidalı olduğu sıcak bloğun ısısını alır.
 
 ## Sensörler ve ekranlar
 
