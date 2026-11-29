@@ -21,6 +21,34 @@ namespace RobotWin.Studio.World
             var slot = M.Matte(Color.FromRgb(0x2A, 0x2A, 0x2E));
             var g = new Model3DGroup();
             double top = b.Z + b.SizeZ;
+            if (o.Kind == WorldObjectKind.Body && WorldPhysics.IsFlexible(o))
+            {
+                // [flex] [shell] a flexible body is held at its root end alone (a beam's −axis end, a plate's −u edge): its
+                // screws there. At the far corners they marked a hold the physics does not have, and on a curved body (an arch,
+                // a panel, a hook) they hung in the air where its straight box would end.
+                var size = WorldPhysics.FlexSize(o);
+                if (WorldPhysics.IsFlexRod(o))
+                {
+                    // a rod stands on its root: a collar round its foot
+                    g.Children.Add(M.Model(M.Cylinder(size.X / 2 + 0.0015, 0.004, 2, 20, b.X + b.SizeX / 2, b.Y + b.SizeY / 2, b.Z + 0.002), steel));
+                    return g;
+                }
+
+                int axis = WorldPhysics.FlexPlateFor(o, size) is { } plate ? plate.AxisU : WorldPhysics.FlexLayout(size, WorldPhysics.FlexSegments(o)).Axis;
+                if (axis == 2) return null;   // standing up: held at its foot, under it
+                double inset = Math.Min(0.006, Math.Min(b.SizeX, b.SizeY) * 0.2);
+                double r = Math.Min(0.0028, Math.Min(b.SizeX, b.SizeY) * 0.08);
+                foreach (var side in new[] { -1, 1 })
+                {
+                    double x = axis == 0 ? b.X + inset : b.X + b.SizeX / 2 + side * (b.SizeX / 2 - inset);
+                    double y = axis == 1 ? b.Y + inset : b.Y + b.SizeY / 2 + side * (b.SizeY / 2 - inset);
+                    g.Children.Add(M.Model(M.Cylinder(r, 0.0012, 2, 16, x, y, top + 0.0006), steel));
+                    g.Children.Add(M.Model(M.Box(x, y, top + 0.0013, r * 1.6, r * 0.35, 0.0004), slot));
+                }
+
+                return g;
+            }
+
             if (o.Kind == WorldObjectKind.Body)
             {
                 double inset = Math.Min(0.006, Math.Min(b.SizeX, b.SizeY) * 0.2);
