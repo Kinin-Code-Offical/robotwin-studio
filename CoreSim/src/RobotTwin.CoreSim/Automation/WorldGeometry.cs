@@ -125,26 +125,27 @@ namespace RobotTwin.CoreSim.Automation
             {
                 if (model.Contains("2212"))
                 {
-                    // [uav] 2212 outrunner (Ø28 × 32 mm, 50 g), prop shaft along +z like the 2204.
+                    // [uav] 2212 outrunner (Ø28 × 32 mm, 50 g), prop shaft along +z like the 2204; its body the stator inside
+                    // the bell, as the app's model has it.
                     return new WorldBodyGeometry
                     {
-                        Min = new Vec3(-0.014, -0.014, 0), Max = new Vec3(0.014, 0.014, 0.032), MassKg = 0.050,
+                        Min = new Vec3(-0.0134, -0.0134, 0), Max = new Vec3(0.0134, 0.0134, 0.031), MassKg = 0.050,
                         PortName = "shaft", PortPivot = new Vec3(0, 0, 0.040), PortAxis = Vec3.UnitZ
                     };
                 }
 
-                if (model.Contains("KV") || model.Contains("BRUSHLESS") || model.Contains("2204"))
+                if (model.Contains("KV") || model.Contains("BRUSHLESS") || model.Contains("2204") || model.Contains("2306"))
                 {
-                    // [esc] outrunner standing on its base, prop shaft up (same as the 3D model).
+                    // [esc] outrunner standing on its base, prop shaft up; its body the stator inside the bell (same as the 3D model).
                     return new WorldBodyGeometry
                     {
-                        Min = new Vec3(-0.014, -0.014, 0), Max = new Vec3(0.014, 0.014, 0.0215), MassKg = 0.028,
+                        Min = new Vec3(-0.0134, -0.0134, 0), Max = new Vec3(0.0134, 0.0134, 0.019), MassKg = 0.028,
                         PortName = "shaft", PortPivot = new Vec3(0, 0, 0.026), PortAxis = Vec3.UnitZ
                     };
                 }
 
                 bool coreless = model.Contains("8520") || model.Contains("0720");
-                bool tt = model.Contains("TT") || (!coreless && !model.Contains("25GA") && !model.Contains("JGA") && !model.Contains("N20") && !model.Contains("130"));
+                bool tt = model.Contains("TT") || (!coreless && !model.Contains("25GA") && !model.Contains("JGA") && !model.Contains("370") && !model.Contains("N20") && !model.Contains("130"));
                 // [shared] each as the app's detailed model hands it to the physics (its world page's collision box and shaft
                 // port): a headless run sees the same motor the app does. They used to differ: a coreless can lay along its
                 // shaft here while the app stands it up (its prop's disc ran into whatever the motor stood on), and the N20's and
@@ -180,13 +181,23 @@ namespace RobotTwin.CoreSim.Automation
                     };
                 }
 
-                if (model.Contains("25GA") || model.Contains("JGA"))
+                if (model.Contains("25GA") || model.Contains("JGA") || model.Contains("370"))
                 {
                     // Ø25 can and gearbox along x, the output shaft out of the gearbox's end (−x); an encoder lengthens the back.
                     return new WorldBodyGeometry
                     {
                         Min = new Vec3(-0.0492, -0.0125, 0), Max = new Vec3(model.Contains("JGA") || model.Contains("ENC") ? 0.0223 : 0.022, 0.0125, 0.025), MassKg = 0.03,
                         PortName = "shaft", PortPivot = new Vec3(-0.0492, 0, 0.0125), PortAxis = -Vec3.UnitX
+                    };
+                }
+
+                if (model.Contains("130"))
+                {
+                    // A 130 can along x (Ø20, flats to the sides), the shaft out of its front (−x), terminals at the back.
+                    return new WorldBodyGeometry
+                    {
+                        Min = new Vec3(-0.02275, -0.0075, -0.0025), Max = new Vec3(0.00725, 0.0075, 0.0175), MassKg = 0.03,
+                        PortName = "shaft", PortPivot = new Vec3(-0.02275, 0, 0.0075), PortAxis = -Vec3.UnitX
                     };
                 }
 

@@ -190,7 +190,8 @@ namespace RobotWin.Studio.Models3D
             string m = r.Model.ToUpperInvariant();
             var a = r.Def?.FindPin("A") != null ? PadOfPin(r, "A", "1") : "1";
             var bb = r.Def?.FindPin("B") != null ? PadOfPin(r, "B", "2") : "2";
-            if (m.Contains("KV") || m.Contains("BRUSHLESS") || m.Contains("2204") || m.Contains("2306")) Outrunner(b, a, bb);   // [esc]
+            if (m.Contains("KV") || m.Contains("BRUSHLESS") || m.Contains("2204") || m.Contains("2306") || m.Contains("2212"))
+                Outrunner(b, a, bb, m.Contains("2212") ? 29.0 : 17.0, m.Contains("2212") ? 8.0 : 6.0);   // [esc] a 2212 is 12 mm taller
             else if (m.Contains("CORELESS") || m.Contains("8520") || m.Contains("0720") || m.Contains("720"))
                 Coreless(b, m.Contains("0720") || m.StartsWith("07", StringComparison.Ordinal) ? 7.0 : 8.5, a, bb);
             else if (m.Contains("N20")) N20(b, a, bb);
@@ -221,6 +222,7 @@ namespace RobotWin.Studio.Models3D
             if (!BundledModels.Draw(b, "motor-130", 0x5A5A5Au, c => c.R == 0x73 ? Mat.Plastic(0x2C2C30u, 0.2) : null, c => c.R == 0x5A ? Color.FromRgb(0xC9, 0xCC, 0xD2) : c, 0.8)) return false;
             EndTabs(b, 15.25, 7.5, padA, padB);
             b.Heat(P(-1.75, 0, 15.0));
+            b.Rotating("shaft", P(-13.75, 0, 7.5), V(-1, 0, 0), P(-22.75, 0, 7.5));   // [shared] where a prop or a wheel goes (it had no port)
             return true;
         }
 
@@ -237,6 +239,8 @@ namespace RobotWin.Studio.Models3D
                 b[Mat.Steel].Cylinder(2.6, -1.2, 0, 16);
                 b[Mat.Steel].Cylinder(1.0, -9.0, -1.2, 10);
             }
+
+            if (standalone) b.Rotating("shaft", P(x0 - 1.2, cy, cz), V(-1, 0, 0), P(x0 - 9.0, cy, cz));   // [shared] a bare 130's output
 
             // Solder tabs with holes on the end cap.
             foreach (var (dy, pad) in new[] { (-5.2, padA), (5.2, padB) })
@@ -366,14 +370,17 @@ namespace RobotWin.Studio.Models3D
         }
 
         /// <summary>[esc] 2204-class outrunner: Ø28 base with four M3 holes, Ø27 bell turning with the 5 mm prop shaft, three phase leads.</summary>
-        private static void Outrunner(PartBuilder b, string padA, string padB)
+        private static void Outrunner(PartBuilder b, string padA, string padB, double bellH, double shaft)
         {
-            const double baseH = 3.0, bellH = 17.0, top = baseH + bellH;
+            const double baseH = 3.0;
+            double top = baseH + bellH;
             b[Mat.Plastic(0x1A1A1Cu, 0.3)].Cylinder(14.0, 0, baseH, 36);
+            // [shared] the stator inside the bell is the physics body: without one, the whole model was, its 33 mm leads too
+            b.Body(0x1A1A1Cu, 0.3).Cylinder(13.4, 0, top - 1.0, 36);
             b.Heat(P(0, 0, top * 0.6));
-            var bell = b.Rotating("shaft", P(0, 0, top), V(0, 0, 1), P(0, 0, top + 6.0));
+            var bell = b.Rotating("shaft", P(0, 0, top), V(0, 0, 1), P(0, 0, top + shaft));
             bell[Mat.Plastic(0xC8282Cu, 0.6)].Lathe(new[] { new Point(13.5, baseH + 0.4), new Point(13.5, top - 1.0), new Point(12.5, top), new Point(3.0, top), new Point(3.0, top + 1.5), new Point(0, top + 1.5) }, 40);
-            bell[Mat.Chrome].CylinderZ(0, 0, top + 1.5, top + 6.0, 2.5, 14);
+            bell[Mat.Chrome].CylinderZ(0, 0, top + 1.5, top + shaft, 2.5, 14);
             // Three phase leads (the ESC drives them; two are named for the averaged model).
             int k = 0;
             foreach (var (dy, colour, pad) in new[] { (-2.0, 0x1E1E22u, padA), (0.0, 0x1E1E22u, (string?)null), (2.0, 0x1E1E22u, padB) })

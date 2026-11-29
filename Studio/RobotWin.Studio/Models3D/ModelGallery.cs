@@ -212,6 +212,8 @@ namespace RobotWin.Studio.Models3D
             yield return new Item(F, "N20", () => Part("dc-motor", "motor-n20"), false);
             yield return new Item(F, "8520 coreless", () => Part("dc-motor", "motor-8520"), false);
             yield return new Item(F, "130 motor", () => Part("dc-motor", "motor-130"), false);
+            yield return new Item(F, "2204 outrunner", () => Part("dc-motor", "bldc-2204"), false);
+            yield return new Item(F, "2212 outrunner", () => Part("dc-motor", "motor-2212-1000kv"), false);
             yield return new Item(F, "TT motor + wheel (shaft 40°)", () =>
             {
                 var i = Part("dc-motor", "motor-tt");
