@@ -20,10 +20,21 @@ using RobotTwin.CoreSim.Sandbox;
 namespace RobotTwin.CoreSim.Sdk
 {
     /// <summary>The SDK version plugins are compiled against (manifest "sdkVersion").</summary>
+    /// <summary>
+    /// The SDK's version and its compatibility rule ([plugin-security]): a plugin names the major version it was built for
+    /// ("sdkVersion") and the minor one whose additions it needs ("sdkMinor"). Within a major the SDK only grows (a type or a
+    /// member once there stays, with its behaviour), so a plugin built for 1.0 runs on 1.4; a change that would break one
+    /// raises the major, and a plugin of another major is refused with what to do. A plugin needing a later minor than the
+    /// app's waits for a newer app.
+    /// </summary>
     public static class SdkInfo
     {
         public const int ApiVersion = 1;
-        public const string Version = "1.0";
+
+        /// <summary>1.1: plugin permissions, signatures and approvals.</summary>
+        public const int ApiMinor = 1;
+
+        public const string Version = "1.1";
     }
 
     /// <summary>

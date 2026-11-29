@@ -138,7 +138,8 @@ public sealed class PwmThruster : WorldBehavior
 
 ```json
 { "id": "acme.wind", "name": "ACME wind", "version": "1.2.0", "author": "ACME",
-  "description": "…", "assembly": "Acme.Wind.dll", "entryTypes": [], "sdkVersion": 1 }
+  "description": "…", "assembly": "Acme.Wind.dll", "entryTypes": [], "sdkVersion": 1, "sdkMinor": 0,
+  "permissions": [] }
 ```
 
 - `id` must be unique and may not contain `:` `/` `\`; `builtin` and `script` are reserved. With an empty `entryTypes` every suitable public type in the assembly is taken. A folder with a single DLL and no plugin.json loads by file name.
@@ -291,9 +292,31 @@ Fields can be bounded by an oriented box and targeted at selected objects. In th
 
 ## 6. Safety and isolation
 
+### Permissions, signatures and approval
+
+A plugin from a folder (yours, or one beside a world) goes through three checks before any of its code runs:
+
+1. **Permissions.** Its `plugin.json` names what it needs beyond the SDK and plain .NET: `"permissions": ["files", "network", "processes", "native", "reflection", "system"]` (any subset; none is the default). The app reads which APIs the plugin's assemblies reference without loading them (System.Reflection.Metadata): the types they name, the members they call, P/Invoke methods and unsafe code. A plugin that uses one it did not declare is refused, and the message names the first use (for example *The plugin uses the 'network' permission without declaring it (System.Net.Http.HttpClient)*).
+2. **Signature.** A `signature.json` holds every file's SHA-256 (none left out, none added after), the publisher's name and ECDSA P-256 public key, and the ES256 signature over those hashes with the plugin's id and version. A changed byte, an added or a missing file refuses the plugin, whoever signed it.
+3. **Trust and approval.** A plugin signed by a publisher in your trust list loads without asking. Any other (unsigned, or signed by a key you have not trusted, whatever name it carries) waits in Settings → *Eklentiler ve betikler* with its signer, its fingerprint and its permissions in words, until you press *Bu eklentiye izin ver* (allow this plugin). The approval is bound to that content and those permissions: a changed file or a new permission asks again. Trust and approvals are kept in `%APPDATA%\RobotWinStudio\plugin-trust.json`.
+
+Publishing a plugin: make a key once, sign the folder after every build, and check what the app will do with it (each writes its report to `--out`, by default `plugin-cli.txt` in the temp folder):
+
+```text
+RobotWinStudio.exe --plugin-keygen acme.json                  (acme.json is private; acme.pub.json is for the users)
+RobotWinStudio.exe --plugin-sign AcmeWind --key acme.json --publisher "ACME"
+RobotWinStudio.exe --plugin-check AcmeWind                    (the permissions it declares and uses, its signature, the verdict)
+```
+
+### Version compatibility
+
+`sdkVersion` is the SDK's major version the plugin was built for, `sdkMinor` the minor whose additions it needs (0 by default). Within a major the SDK only grows: a type or a member once there stays, with its behaviour, so a plugin built for 1.0 runs on 1.4. A change that would break plugins raises the major, and a plugin for another major is refused with what to do (rebuild with the new SDK, or wait for a newer app). This app's SDK is 1.1 (1.1 added the permissions, signatures and approvals).
+
+### Limits
+
 - Every user call (`OnStart/OnStep/OnAfterStep/OnStop`, field evaluation, wind source) is wrapped in its own `try/catch`. Errors go to the Events log (type, message, first stack line, time); **after 3 errors** that behaviour/field is switched off for the run and the rest carries on. NaN/∞ forces from expressions and fields are not applied and count as errors; `ISimBody.ApplyForce` silently ignores NaN/∞.
 - **Step budget**: the average time per step of each behaviour/field is measured; one warning is given for any that exceed the world's budget (default 0.25 ms). The Scripts panel shows live timings.
-- **Limits, honestly**: .NET code cannot be stopped by force — a plugin in an infinite loop hangs the app; `StackOverflowException` cannot be caught. Plugin and script code runs with all the app's rights (files, network): **it is not a sandbox**. Install only plugins you trust; switch off world-folder plugins in Settings for worlds from others. The expression language is completely safe (no loops, no I/O).
+- **Limits, honestly**: .NET code cannot be stopped by force — a plugin in an infinite loop hangs the app; `StackOverflowException` cannot be caught. The permission check is not an operating-system sandbox: it keeps an honest plugin to what it declared and makes another declare what it reaches for, but code with the *reflection* or *native* permission can do more than the check sees. World scripts (C# compiled from the world's own source) run with the app's rights. Allow only plugins you trust. The expression language is completely safe (no loops, no I/O).
 
 ## 7. Determinism
 

@@ -6,5 +6,7 @@
   "description": "Rüzgâr türbini, dipol mıknatıs, Reynolds sayısına bağlı sürükleme, termal yükselme, yumuşak sınır alanı ve rüzgâr hızı sensörü (özel devre elemanı).",
   "assembly": "RobotWinPlugin.Samples.dll",
   "entryTypes": [],
-  "sdkVersion": 1
+  "sdkVersion": 1,
+  "sdkMinor": 0,
+  "permissions": []
 }

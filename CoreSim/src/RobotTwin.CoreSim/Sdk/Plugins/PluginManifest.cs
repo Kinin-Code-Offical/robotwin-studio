@@ -31,8 +31,17 @@ namespace RobotTwin.CoreSim.Sdk
         /// <summary>Full type names to expose; empty = every public SDK type in the assembly.</summary>
         public List<string> EntryTypes { get; set; } = new List<string>();
 
-        /// <summary>SDK API version the plugin was built for (<see cref="SdkInfo.ApiVersion"/>).</summary>
+        /// <summary>SDK API version (its major) the plugin was built for (<see cref="SdkInfo.ApiVersion"/>).</summary>
         public int SdkVersion { get; set; } = SdkInfo.ApiVersion;
+
+        /// <summary>[plugin-security] The minor SDK version whose additions it needs (0: the major's first).</summary>
+        public int SdkMinor { get; set; }
+
+        /// <summary>
+        /// [plugin-security] What it does beyond the SDK and plain .NET (<see cref="PluginPermissions"/>: "files", "network",
+        /// "processes", "native", "reflection", "system"); its assemblies may use no more than these.
+        /// </summary>
+        public List<string> Permissions { get; set; } = new List<string>();
 
         /// <summary>Folder of the plugin (set when read from disk).</summary>
         [JsonIgnore]
@@ -90,7 +99,10 @@ namespace RobotTwin.CoreSim.Sdk
                 e.Add($"'{Id}' ayrılmış bir kimliktir.");
             if (string.IsNullOrWhiteSpace(Assembly)) e.Add("Derleme (assembly) dosyası belirtilmemiş ve klasörde DLL yok.");
             else if (!File.Exists(AssemblyPath)) e.Add($"'{Assembly}' bulunamadı ({Directory}).");
+            // [plugin-security] the compatibility rule: the same major, a minor no later than the app's
             if (SdkVersion > SdkInfo.ApiVersion) e.Add($"Eklenti daha yeni bir SDK için yazılmış (sürüm {SdkVersion}; bu uygulama {SdkInfo.ApiVersion}).");
+            else if (SdkVersion < SdkInfo.ApiVersion) e.Add($"Eklenti eski bir SDK için yazılmış (sürüm {SdkVersion}; bu uygulama {SdkInfo.ApiVersion}); SDK {SdkInfo.ApiVersion} ile yeniden derlenmeli.");
+            else if (SdkMinor > SdkInfo.ApiMinor) e.Add($"Eklenti SDK {SdkVersion}.{SdkMinor} istiyor; bu uygulamada {SdkInfo.ApiVersion}.{SdkInfo.ApiMinor} var.");
             return e;
         }
 

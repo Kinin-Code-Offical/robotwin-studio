@@ -29,6 +29,12 @@ namespace RobotTwin.CoreSim.Sdk
         public string? Error { get; internal set; }
         public DateTime LoadedAt { get; internal set; }
 
+        /// <summary>[plugin-security] What the host decided about it (signature, the permissions its code uses); null for the app's own and world scripts.</summary>
+        public PluginDecision? Decision { get; internal set; }
+
+        /// <summary>[plugin-security] Not loaded: waits for the user to allow it (unsigned, or signed by a key not in the trust store).</summary>
+        public bool PendingApproval { get; internal set; }
+
         public string Id => Manifest.Id;
 
         internal object? Context;
@@ -65,6 +71,30 @@ namespace RobotTwin.CoreSim.Sdk
         public static PluginHost Shared => SharedHost.Value;
 
         public BehaviorRegistry Registry { get; }
+
+        /// <summary>[plugin-security] Where the user's trust is kept (publishers, approvals).</summary>
+        public string TrustPath { get; set; } = PluginTrust.DefaultPath;
+
+        private PluginTrust? _trust;
+
+        public PluginTrust Trust
+        {
+            get => _trust ??= PluginTrust.Load(TrustPath);
+            set => _trust = value;
+        }
+
+        /// <summary>
+        /// [plugin-security] The user allows a plugin that waits for approval, as it is now (its files and permissions): it is
+        /// remembered and the plugin loads.
+        /// </summary>
+        public LoadedPlugin? Approve(string id)
+        {
+            var entry = Find(id);
+            if (entry?.Decision == null || !entry.PendingApproval) return entry;
+            Trust.Approve(entry.Id, entry.Decision.ContentHash, entry.Manifest.Permissions);
+            Trust.Save(TrustPath);
+            return Load(entry.Manifest, entry.Source);
+        }
 
         /// <summary>Library that receives plugin parts (default: <see cref="PartLibrary.Default"/>).</summary>
         public PartLibrary Parts => _parts ??= PartLibrary.Default;
@@ -181,12 +211,34 @@ namespace RobotTwin.CoreSim.Sdk
             entry.Manifest = manifest;
             entry.Source = source;
             entry.Error = null;
+            entry.PendingApproval = false;
+            entry.Decision = null;
             var problems = manifest.Validate(allowReserved: source == "script");
             if (problems.Count > 0)
             {
                 entry.Error = string.Join(" ", problems);
                 Changed?.Invoke(this, EventArgs.Empty);
                 return entry;
+            }
+
+            if (source is "user" or "world")
+            {
+                // [plugin-security] a plugin from a folder: its code read before it runs, its signature checked, the user asked
+                var decision = PluginPolicy.Decide(manifest, Trust);
+                entry.Decision = decision;
+                if (decision.Verdict == PluginVerdict.Refuse)
+                {
+                    entry.Error = decision.Reason;
+                    Changed?.Invoke(this, EventArgs.Empty);
+                    return entry;
+                }
+
+                if (decision.Verdict == PluginVerdict.NeedsApproval)
+                {
+                    entry.PendingApproval = true;
+                    Changed?.Invoke(this, EventArgs.Empty);
+                    return entry;
+                }
             }
 
             try

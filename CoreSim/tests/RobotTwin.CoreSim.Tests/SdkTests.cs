@@ -593,9 +593,13 @@ namespace RobotTwin.CoreSim.Tests
                 EmitPlugin(Path.Combine(pluginDir, "EmittedPushPlugin.dll"), 1.0);
                 File.WriteAllText(Path.Combine(pluginDir, PluginManifest.FileName),
                     "{ \"id\": \"" + id + "\", \"name\": \"İtici\", \"version\": \"1.0.0\", \"author\": \"test\", \"assembly\": \"EmittedPushPlugin.dll\" }");
-                var host = new PluginHost(BehaviorRegistry.Shared, new PartLibrary());
+                var host = new PluginHost(BehaviorRegistry.Shared, new PartLibrary()) { TrustPath = Path.Combine(dir, "trust.json") };
                 Assert.Single(PluginHost.Discover(dir));
-                var loaded = LoadFrom(host, dir);
+                // [plugin-security] unsigned: it waits for the user, then loads as it was allowed
+                var waiting = LoadFrom(host, dir);
+                Assert.True(waiting.PendingApproval, waiting.Error);
+                Assert.False(waiting.IsLoaded);
+                var loaded = host.Approve(id)!;
                 Assert.True(loaded.IsLoaded, loaded.Error);
                 Assert.True(loaded.CanUnload);
                 Assert.Equal("İtici", loaded.Manifest.Name);
@@ -605,6 +609,8 @@ namespace RobotTwin.CoreSim.Tests
                 // Rebuild on disk (the DLL is not locked) and reload: the new code runs.
                 EmitPlugin(Path.Combine(pluginDir, "EmittedPushPlugin.dll"), 3.0);
                 var reloaded = host.Reload(id)!;
+                Assert.True(reloaded.PendingApproval, "changed code asks again");   // [plugin-security]
+                reloaded = host.Approve(id)!;
                 Assert.True(reloaded.IsLoaded, reloaded.Error);
                 Rel(0.3, RunWithPlugin(id), 1e-6, "force of the reloaded plugin");
 
@@ -639,7 +645,7 @@ namespace RobotTwin.CoreSim.Tests
             {
                 File.WriteAllText(Path.Combine(dir, "bad", "NotADll.dll"), "this is not a PE image");
                 File.WriteAllText(Path.Combine(dir, "bad", PluginManifest.FileName), "{ \"id\": \"bad.one\", \"assembly\": \"NotADll.dll\" }");
-                var host = new PluginHost(new BehaviorRegistry(), new PartLibrary());
+                var host = new PluginHost(new BehaviorRegistry(), new PartLibrary()) { TrustPath = Path.Combine(dir, "trust.json") };
                 var r = host.LoadDirectory(dir).Single();
                 Assert.False(r.IsLoaded);
                 Assert.Contains(".NET", r.Error);

@@ -16,7 +16,7 @@ namespace RobotWin.Studio.Pages
         {
             SdkServices.Init();
             var ps = SdkServices.Settings;
-            Card("Eklentiler ve betikler", "Kendi fizik ve davranış kodunuz: eklenti DLL'leri, dünya betikleri (C#) ve ifadeler. Eklenti kodu uygulamanın tüm yetkileriyle çalışır; yalnızca güvendiğiniz eklentileri kurun.", c =>
+            Card("Eklentiler ve betikler", "Kendi fizik ve davranış kodunuz: eklenti DLL'leri, dünya betikleri (C#) ve ifadeler. Bir eklentinin kodu çalışmadan önce okunur: yalnızca plugin.json'da bildirdiği izinleri (dosya, ağ, program, yerel kod, yansıma, sistem) kullanabilir. İmzasız ya da tanınmayan biri imzalamış bir eklenti, izinlerini görüp onaylayana dek çalışmaz. Bu bir işletim sistemi yalıtımı değildir; yalnızca güvendiğiniz eklentileri onaylayın.", c =>
             {
                 c.Children.Add(Text("Ek eklenti klasörleri (; ile ayırın)", string.Join(";", ps.ExtraFolders), v =>
                 {
@@ -49,11 +49,13 @@ namespace RobotWin.Studio.Pages
                     {
                         var plugin = p;
                         bool off = ps.Disabled.Contains(plugin.Id, StringComparer.OrdinalIgnoreCase);
-                        string state = plugin.Error != null ? "hata: " + plugin.Error : plugin.IsLoaded ? $"{plugin.Types.Count} tür, {plugin.PartIds.Count} parça" : "yüklü değil";
+                        string state = plugin.Error != null ? "hata: " + plugin.Error
+                            : plugin.PendingApproval ? "onay bekliyor"
+                            : plugin.IsLoaded ? $"{plugin.Types.Count} tür, {plugin.PartIds.Count} parça" : "yüklü değil";
                         var cb = new CheckBox
                         {
                             Content = $"{plugin.Manifest.Name} {plugin.Manifest.Version} — {plugin.Manifest.Author} ({state})",
-                            IsChecked = !off, Style = (Style)FindResource("Switch"), Margin = new Thickness(0, 0, 0, 8), ToolTip = plugin.Manifest.Directory
+                            IsChecked = !off, Style = (Style)FindResource("Switch"), Margin = new Thickness(0, 0, 0, plugin.Decision != null ? 2 : 8), ToolTip = plugin.Manifest.Directory
                         };
                         cb.Click += (_, _) =>
                         {
@@ -61,6 +63,29 @@ namespace RobotWin.Studio.Pages
                             Fill();
                         };
                         list.Children.Add(cb);
+                        if (plugin.Decision is { } d)
+                        {
+                            // [plugin-security] who signed it, what it may do, and (waiting) the user's approval of exactly that
+                            string perms = plugin.Manifest.Permissions.Count == 0
+                                ? Lang.T("İzin istemiyor (yalnızca SDK ve .NET'in temel türleri).")
+                                : Lang.T("İzinler:") + " " + string.Join(", ", plugin.Manifest.Permissions.Select(x => Lang.T(PluginPermissions.Describe(x)))) + ".";
+                            list.Children.Add(new TextBlock
+                            {
+                                Text = Lang.T(d.Reason) + " · " + perms, Style = (Style)FindResource("Text.Caption"), TextWrapping = TextWrapping.Wrap,
+                                Margin = new Thickness(0, 0, 0, plugin.PendingApproval ? 4 : 8)
+                            });
+                            if (plugin.PendingApproval)
+                            {
+                                var approve = new Button { Content = "Bu eklentiye izin ver", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 8) };
+                                approve.Click += (_, _) =>
+                                {
+                                    var loaded = PluginHost.Shared.Approve(plugin.Id);
+                                    Workspace.Current.Status = loaded?.IsLoaded == true ? "Eklentiye izin verildi: " + plugin.Manifest.Name : "Eklenti yüklenemedi: " + (loaded?.Error ?? plugin.Manifest.Name);
+                                    Fill();
+                                };
+                                list.Children.Add(approve);
+                            }
+                        }
                     }
 
                     foreach (var id in disabledOnly)

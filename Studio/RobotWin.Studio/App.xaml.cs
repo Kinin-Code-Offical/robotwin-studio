@@ -164,6 +164,12 @@ namespace RobotWin.Studio
                 return;
             }
 
+            if (Shell.PluginCli.TryRun(args, out int pluginCode))   // [plugin-security] --plugin-keygen / --plugin-sign / --plugin-check
+            {
+                Shutdown(pluginCode);
+                return;
+            }
+
             if (args.Contains("--selftest"))
             {
                 int code = SelfTest(Arg("--selftest-out"));

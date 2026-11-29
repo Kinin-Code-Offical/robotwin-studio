@@ -138,7 +138,8 @@ public sealed class PwmThruster : WorldBehavior
 
 ```json
 { "id": "acme.wind", "name": "ACME rüzgâr", "version": "1.2.0", "author": "ACME",
-  "description": "…", "assembly": "Acme.Wind.dll", "entryTypes": [], "sdkVersion": 1 }
+  "description": "…", "assembly": "Acme.Wind.dll", "entryTypes": [], "sdkVersion": 1, "sdkMinor": 0,
+  "permissions": [] }
 ```
 
 - `id` benzersiz olmalı, `:` `/` `\` içeremez; `builtin` ve `script` ayrılmıştır. `entryTypes` boşsa derlemedeki bütün uygun public türler alınır. plugin.json olmayan tek DLL'li klasör dosya adıyla yüklenir.
@@ -291,9 +292,31 @@ Alanlar döndürülmüş bir kutuyla sınırlanabilir ve seçili nesnelere hedef
 
 ## 6. Güvenlik ve yalıtım
 
+### İzinler, imzalar ve onay
+
+Bir klasörden gelen eklenti (sizinki ya da bir dünyanın yanındaki) kodu çalışmadan önce üç denetimden geçer:
+
+1. **İzinler.** `plugin.json`'u SDK'nın ve sade .NET'in ötesinde neye ihtiyaç duyduğunu yazar: `"permissions": ["files", "network", "processes", "native", "reflection", "system"]` (herhangi bir alt küme; varsayılan hiçbiri). Uygulama eklentinin derlemelerinin hangi API'lere başvurduğunu onları yüklemeden okur (System.Reflection.Metadata): adını andıkları türler, çağırdıkları üyeler, P/Invoke yöntemleri ve unsafe kod. Bildirmediği bir izni kullanan eklenti reddedilir, ileti ilk kullanımı adıyla söyler (ör. *Eklenti 'network' iznini bildirmeden kullanıyor (System.Net.Http.HttpClient)*).
+2. **İmza.** `signature.json` her dosyanın SHA-256'sını (hiçbiri dışarıda kalmadan, sonradan eklenmeden), yayıncının adını ve ECDSA P-256 açık anahtarını, ve bu özetlerin eklentinin kimliği ve sürümüyle birlikte ES256 imzasını taşır. Değişen tek bir bayt, eklenen ya da eksik bir dosya eklentiyi, kim imzalamış olursa olsun, reddettirir.
+3. **Güven ve onay.** Güven listenizdeki bir yayıncının imzaladığı eklenti sormadan yüklenir. Diğerleri (imzasız ya da güvenmediğiniz bir anahtarla imzalı, taşıdığı ad ne olursa olsun) Ayarlar → *Eklentiler ve betikler*'de imzalayanı, parmak izi ve izinlerinin açıklamasıyla bekler; *Bu eklentiye izin ver*'e basana dek çalışmaz. Onay o içeriğe ve o izinlere bağlıdır: değişen bir dosya ya da yeni bir izin yeniden sorar. Güven ve onaylar `%APPDATA%\RobotWinStudio\plugin-trust.json`'da tutulur.
+
+Bir eklenti yayımlamak: bir kez anahtar üretin, her derlemeden sonra klasörü imzalayın ve uygulamanın onunla ne yapacağına bakın (her biri raporunu `--out`'a, varsayılan olarak geçici klasördeki `plugin-cli.txt`'ye yazar):
+
+```text
+RobotWinStudio.exe --plugin-keygen acme.json                  (acme.json size özeldir; acme.pub.json kullanıcılar içindir)
+RobotWinStudio.exe --plugin-sign AcmeWind --key acme.json --publisher "ACME"
+RobotWinStudio.exe --plugin-check AcmeWind                    (bildirdiği ve kullandığı izinler, imzası, karar)
+```
+
+### Sürüm uyumluluğu
+
+`sdkVersion` eklentinin derlendiği SDK ana sürümüdür, `sdkMinor` eklemelerine ihtiyaç duyduğu ara sürüm (varsayılan 0). Bir ana sürüm içinde SDK yalnızca büyür: bir kez gelen tür ya da üye, davranışıyla birlikte kalır; 1.0 için derlenen eklenti 1.4'te çalışır. Eklentileri bozacak bir değişiklik ana sürümü yükseltir; başka bir ana sürümün eklentisi ne yapılacağı söylenerek reddedilir (yeni SDK ile yeniden derleyin ya da daha yeni bir uygulama bekleyin). Bu uygulamanın SDK'sı 1.1'dir (1.1 izinleri, imzaları ve onayları ekledi).
+
+### Sınırlar
+
 - Her kullanıcı çağrısı (`OnStart/OnStep/OnAfterStep/OnStop`, alan değerlendirmesi, rüzgâr kaynağı) ayrı bir `try/catch` içindedir. Hatalar Olaylar günlüğüne yazılır (tür, mesaj, ilk yığın satırı, zaman); **3 hatadan sonra** o davranış ya da alan bu çalıştırma için kapatılır, gerisi çalışmaya devam eder. İfadelerin ve alanların ürettiği NaN/∞ kuvvetler uygulanmaz ve hata sayılır; `ISimBody.ApplyForce` NaN/∞ değerleri sessizce yok sayar.
 - **Adım bütçesi**: her davranışın ve alanın adım başına ortalama süresi ölçülür; dünyanın bütçesini (varsayılan 0,25 ms) aşan için bir kez uyarı verilir. Betikler panelinde canlı süreler görünür.
-- **Sınırlar (dürüstçe)**: .NET kodu zorla durdurulamaz; sonsuz döngüye giren bir eklenti uygulamayı dondurur, `StackOverflowException` yakalanamaz. Eklenti ve betik kodu uygulamanın bütün yetkileriyle (dosya, ağ) çalışır: **korumalı alan (sandbox) değildir**. Yalnızca güvendiğiniz eklentileri kurun; başkalarından gelen dünyalarda dünya klasörü eklentilerini Ayarlar'dan kapatın. İfade dili tamamen güvenlidir (döngü yok, G/Ç yok).
+- **Sınırlar (dürüstçe)**: .NET kodu zorla durdurulamaz; sonsuz döngüye giren bir eklenti uygulamayı dondurur, `StackOverflowException` yakalanamaz. İzin denetimi bir işletim sistemi yalıtımı değildir: dürüst bir eklentiyi bildirdiğiyle sınırlar, ötekini uzandığını bildirmeye zorlar; ama *reflection* ya da *native* izni olan kod denetimin gördüğünden fazlasını yapabilir. Dünya betikleri (dünyanın kendi kaynağından derlenen C#) uygulamanın yetkileriyle çalışır. Yalnızca güvendiğiniz eklentilere izin verin. İfade dili tamamen güvenlidir (döngü yok, G/Ç yok).
 
 ## 7. Belirlenimcilik
 
