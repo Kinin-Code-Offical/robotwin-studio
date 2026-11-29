@@ -189,6 +189,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Copies of one board filled the memory:** every copy of a board in a world drew its own copper-side and underside pictures (about 25 MB for a 100 × 80 mm board), so 25 copies of the two-board world held 1.7 GB. The pictures are now made once per design and shared: 369 MB
 - **One warning a move:** a supply dipping under its part's minimum at every servo move logged a warning each time (the servo arm on an Uno's 5 V: 33 in 20 s). The log now shows one every 5 s per supply and says how many it left out; the run's events and the supply report still count every one
 - **LED colours written in capitals:** "YEŞİL" or "SARI" lit red, because lower-casing leaves Turkish's dotted İ as it is and turns I into i; the names now match in either case and language
 - **Washed-out colours in moving pictures:** the GIF palette cut the widest colour box at its pixel median, so a large area of one colour (a sky) merged with the greys around it and turned beige; each frame now has its own palette, cut where the colours stray least. A world picture no longer shows the first servo selected with its handles and label when asked for a clean view (`<template>:clean`)

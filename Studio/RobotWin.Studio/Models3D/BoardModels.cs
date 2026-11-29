@@ -224,13 +224,13 @@ namespace RobotWin.Studio.Models3D
             var core = new MeshBuilder(new Frame());
             core.Extrude(outline, 0, t, false, false, false);
             g.Children.Add(new GeometryModel3D(core.ToGeometry(), Mat.Plastic(0xB9AE7E, 0.15)));
-            var top = new ImageBrush(PcbTexture.Render(board)) { ViewportUnits = BrushMappingMode.Absolute, Viewport = new Rect(0, 0, 1, 1) };
+            var top = new ImageBrush(BoardPictures.Get(board, "top", PcbTexture.Render)) { ViewportUnits = BrushMappingMode.Absolute, Viewport = new Rect(0, 0, 1, 1) };
             top.Freeze();
             var topMat = new MaterialGroup();
             topMat.Children.Add(new DiffuseMaterial(top));
             topMat.Children.Add(new SpecularMaterial(new SolidColorBrush(Color.FromArgb(50, 255, 255, 255)), 25));
             g.Children.Add(new GeometryModel3D(OutlineCap(outline, w, h, t + 0.002, true, 1.0), topMat));
-            var bottom = new ImageBrush(BottomTexture(board)) { ViewportUnits = BrushMappingMode.Absolute, Viewport = new Rect(0, 0, 1, 1) };
+            var bottom = new ImageBrush(BoardPictures.Get(board, "bottom", BottomTexture)) { ViewportUnits = BrushMappingMode.Absolute, Viewport = new Rect(0, 0, 1, 1) };
             bottom.Freeze();
             g.Children.Add(new GeometryModel3D(OutlineCap(outline, w, h, -0.002, false, 1.0), new DiffuseMaterial(bottom)));
             return g;

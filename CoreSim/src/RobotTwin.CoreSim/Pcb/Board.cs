@@ -679,6 +679,17 @@ namespace RobotTwin.CoreSim.Pcb
         /// <summary>A deep copy (the board's file form read back): what a worker routes or checks while the editor keeps this one.</summary>
         public BoardDocument Clone() => BoardSync.Clone(this);
 
+        /// <summary>
+        /// [bigscene] A hash of everything the board saves (its file form, fills included): copies of one design in a world
+        /// give the same key, so what is drawn from the board (its surface pictures) is made once for all of them.
+        /// </summary>
+        public string ContentKey()
+        {
+            var bytes = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(this, Formats.RobotWinFormats.Json);
+            using var sha = System.Security.Cryptography.SHA1.Create();
+            return Convert.ToBase64String(sha.ComputeHash(bytes));
+        }
+
         /// <summary>Board size (the outline's bounding box from the origin).</summary>
         public double Width { get; set; } = 80;
         public double Height { get; set; } = 60;

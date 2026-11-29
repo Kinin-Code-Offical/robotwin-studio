@@ -407,7 +407,10 @@ namespace RobotWin.Studio
             // [gif] --snapshot out.gif [--frames 40] [--frame-interval 100] [--frame-scale 0.5]: after the wait, frames of the
             // running page a fixed time apart, written as one looping GIF (the guide's moving pictures)
             string? Opt(string name) => Environment.GetCommandLineArgs().SkipWhile(a => a != name).Skip(1).FirstOrDefault();
-            bool gif = path.EndsWith(".gif", StringComparison.OrdinalIgnoreCase);
+            // [video] --snapshot out.frames: the same frames as a GIF's, each a PNG in that folder (frame0000.png …), for
+            // tools/scripts/demo_video.py to put into a video at full colour
+            bool frameSet = path.EndsWith(".frames", StringComparison.OrdinalIgnoreCase);
+            bool gif = frameSet || path.EndsWith(".gif", StringComparison.OrdinalIgnoreCase);
             int gifCount = int.TryParse(Opt("--frames"), out int fc) && fc > 0 ? fc : 40;
             int gifInterval = int.TryParse(Opt("--frame-interval"), out int fi) && fi >= 20 ? fi : 100;
             double gifScale = double.TryParse(Opt("--frame-scale"), NumberStyles.Float, CultureInfo.InvariantCulture, out double fs0) && fs0 > 0 && fs0 <= 1 ? fs0 : 1;
@@ -465,6 +468,16 @@ namespace RobotWin.Studio
                     gifH = scaled.PixelHeight;
                     var px = new byte[gifW * gifH * 4];
                     new FormatConvertedBitmap(scaled, PixelFormats.Bgra32, null, 0).CopyPixels(px, gifW * 4, 0);
+                    if (frameSet)
+                    {
+                        // written as it comes: a video's hundreds of full frames would not fit in memory
+                        Directory.CreateDirectory(path);
+                        var png = new PngBitmapEncoder();
+                        png.Frames.Add(BitmapFrame.Create(BitmapSource.Create(gifW, gifH, 96, 96, PixelFormats.Bgra32, null, px, gifW * 4)));
+                        using (var ps = File.Create(Path.Combine(path, $"frame{gifFrames.Count:0000}.png"))) png.Save(ps);
+                        px = Array.Empty<byte>();
+                    }
+
                     gifFrames.Add(px);
                     timer.Interval = TimeSpan.FromMilliseconds(gifInterval);
                     if (gifFrames.Count < gifCount) return;
@@ -482,7 +495,11 @@ namespace RobotWin.Studio
                 bmp.Render(root);
                 var shot = WithPopups(bmp, root, dpi);   // [code] open popups (completion list, call tip) are windows of their own
                 Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
-                if (gif)
+                if (frameSet)
+                {
+                    // the frames are already in the folder
+                }
+                else if (gif)
                 {
                     using var gs = File.Create(path);
                     Shell.GifWriter.Write(gs, gifW, gifH, gifFrames, gifInterval);
