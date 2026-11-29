@@ -68,6 +68,7 @@ Testleri kendiniz çalıştırmak için: `dotnet test RobotWinStudio.sln`. Her t
 | 200 mm yarıçaplı çeyrek daire çelik şerit (20 × 1 mm), ayağından ankastre, kendi ağırlığı: uç sehimi (aynı merkez çizgisinde birim yük yöntemi) | 2,267 mm | 2,314 mm | +0,047 mm | +2,1 % | ±5 % |
 | Aynı şeridin ucunun öne yatması | 2,910 mm | 2,933 mm | +0,023 mm | +0,8 % | ±5 % |
 | 200 mm genişliğinde çeyrek silindir panel, aynı yük: serbest kenarın yer değiştirmesi (geniş plaka D·b; şerit E·I 3,843 mm) | 3,520 mm | 3,524 mm | +0,004 mm | +0,1 % | D·b'nin −%10'u … E·I'nın +%10'u |
+| 100 × 10 × 1 mm bimetal şerit (yarısı Invar, yarısı pirinç), bir ucu ankastre, +49,7 K: ucun kıvrılması (Timoshenko) | 6,930 mm | 6,933 mm | +0,003 mm | +0,04 % | ±3 % |
 
 **Test:** `FlexBodyTests`, `FlexPlateTests`, `FlexRodTests`, `TubeShellTests`, `FlexThermalTests`, `CurvedFlexTests`, `SharedPhysicsTests` (esnek gövde dünyanın geri kalanı için tek parça: ısı, sabit itiş, tetik, sıcaklıkla sertlik, temasta enerji). Plaka varsayılan 6 hücreyle; burulma kipi hücreler küçüldükçe Leissa'ya yaklaşır (6 → 10 hücre: −%3,8 → −%1,9).
 

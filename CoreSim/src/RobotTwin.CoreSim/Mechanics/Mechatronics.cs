@@ -588,6 +588,7 @@ namespace RobotTwin.CoreSim.Mechanics
             "ÇELİK" or "ÇELIK" or "CELIK" or "STEEL" => MaterialDensity.Steel,
             "POM" or "ASETAL" or "ACETAL" or "DELRIN" => 1410,   // [drive] acetal gears
             "PİRİNÇ" or "PIRINÇ" or "PIRINC" or "BRASS" => 8500,   // [drive] lead screw nuts, pinions
+            "İNVAR" or "INVAR" => 8050,   // [shared] a bimetal strip's low-expansion side
             "ÇİNKO" or "ÇINKO" or "CINKO" or "ZINC" or "ZAMAK" => 6600,   // [drive] die-cast bearing housings
             "KARBON" or "CARBON" => MaterialDensity.CarbonFibre,
             "AHŞAP" or "AHSAP" or "WOOD" => MaterialDensity.Wood,

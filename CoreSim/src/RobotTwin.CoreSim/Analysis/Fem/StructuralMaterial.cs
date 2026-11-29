@@ -132,6 +132,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             ["BAKIR"] = new StructuralMaterial { Name = "Bakır", E = 117e9, Nu = 0.34, Yield = 70e6, Density = 8960, Conductivity = 400, SpecificHeat = 385, Emissivity = 0.05, Alpha = 17e-6, SofteningPerK = 0.0004, MeltingPoint = 1085, Ultimate = 220e6, FatigueStrength = 76e6 },
             // [drive] acetal gears, brass nuts and pinions, die-cast (Zamak) bearing housings.
             ["POM"] = new StructuralMaterial { Name = "Asetal (POM)", E = 2.8e9, Nu = 0.35, Yield = 65e6, Density = 1410, Conductivity = 0.31, SpecificHeat = 1470, Emissivity = 0.9, Alpha = 110e-6, SofteningPerK = 0.004, MeltingPoint = 175, Ultimate = 70e6, FatigueStrength = 32e6 },
+            ["İNVAR"] = new StructuralMaterial { Name = "Invar (FeNi36)", E = 141e9, Nu = 0.26, Yield = 276e6, Density = 8050, Conductivity = 10.4, SpecificHeat = 515, Emissivity = 0.3, Alpha = 1.2e-6, SofteningPerK = 0.0003, MeltingPoint = 1427, Ultimate = 448e6, FatigueStrength = 180e6 },   // [shared] a bimetal strip's low-expansion side
             ["PİRİNÇ"] = new StructuralMaterial { Name = "Pirinç (CuZn39Pb3)", E = 97e9, Nu = 0.34, Yield = 250e6, Density = 8470, Conductivity = 120, SpecificHeat = 380, Emissivity = 0.1, Alpha = 20e-6, SofteningPerK = 0.0004, MeltingPoint = 890, Ultimate = 430e6, FatigueStrength = 150e6 },
             ["ÇİNKO"] = new StructuralMaterial { Name = "Çinko döküm (Zamak 3)", E = 85e9, Nu = 0.27, Yield = 210e6, Density = 6600, Conductivity = 113, SpecificHeat = 419, Emissivity = 0.1, Alpha = 27e-6, SofteningPerK = 0.001, MeltingPoint = 385, Ultimate = 280e6, FatigueStrength = 48e6 }
         };
@@ -148,6 +149,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                 "COPPER" => "BAKIR",
                 "ACETAL" or "ASETAL" or "DELRIN" => "POM",
                 "PIRINÇ" or "PIRINC" or "BRASS" => "PİRİNÇ",
+                "INVAR" => "İNVAR",
                 "ÇINKO" or "CINKO" or "ZINC" or "ZAMAK" => "ÇİNKO",
                 "CARBON" => "KARBON",
                 "KURSUN" or "LEAD" => "KURŞUN",

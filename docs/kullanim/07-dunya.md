@@ -181,7 +181,8 @@ Eğri bir yüzeyin kendi eğilmesi (bir borunun ovalleşmesi, yerel burkulma, bi
 Esnek bir gövde, dünyanın geri kalanı için tek parçadır:
 
 - **Isı:** ısı modeli bütün kütlesini ve yüzeyini görür; aynı çubuğun esnek ve rijit hâli aynı hızda soğur.
-- **Isıl genleşme:** kiriş, kurulduğu sıcaklıktan α·ΔT kadar uzar (300 mm alüminyum çubuk 100 K'de 0,69 mm). İki ucu statik parçalara tutuluysa uzayamaz: −E·α·ΔT basınç taşır (100 mm çelik çubuk 50 K'de −118 MPa) ve bu, akma denetimine girer. Basınç Euler burkulma yüküne varınca kiriş burkulur (olay); gerilme burkulma gerilmesinde kalır. Yayın kendisi canlandırılmaz, kiriş düz kalır. Plakalar ısıyla genleşmez.
+- **Isıl genleşme:** kiriş, odanın sıcaklığından (boyutları o sıcaklıkta verilir) α·ΔT kadar uzar (300 mm alüminyum çubuk 100 K'de 0,69 mm). İki ucu statik parçalara tutuluysa uzayamaz: −E·α·ΔT basınç taşır (100 mm çelik çubuk 50 K'de −118 MPa) ve bu, akma denetimine girer. Basınç Euler burkulma yüküne varınca kiriş burkulur (olay); gerilme burkulma gerilmesinde kalır. Yayın kendisi canlandırılmaz, kiriş düz kalır. Plakalar ısıyla genleşmez.
+- **Bimetal:** kartta **Bimetal: ikinci katman** seçilirse şeridin ince yüzüne ikinci bir malzeme konur (**İkinci katmanın kalınlık payı** varsayılan yarı). Isınınca az genleşen katmanına doğru kıvrılır (Timoshenko'nun eğriliği), odanın sıcaklığında düzdür; sıcak yerleştirilirse baştan kıvrıktır, tutuluysa ucu dayandığı yere bastırır. Yarısı Invar yarısı pirinç 100 × 10 × 1 mm şerit 50 K ısınınca ucundan 6,9 mm kıvrılır.
 - **Sabit itiş:** kütle merkezine etkir; serbest bir esnek çubuk F/m ile bütün olarak gider, iki ucu birlikte.
 - **Tetik bölgesi:** her parçasını görür; kenetli bir cetvelin ucu bölgeye girince sayılır.
 - **Sıcaklık:** sertliği ve akma sınırı malzemenin o sıcaklıktaki değeridir. 55 °C'deki havada PLA cetvel, camsı geçişine (60 °C) yaklaştığı için 25 °C'dekinin 1,45 katı sarkar.

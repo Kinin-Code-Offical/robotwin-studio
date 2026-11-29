@@ -68,6 +68,7 @@ To run the tests yourself: `dotnet test RobotWinStudio.sln`. Each test prints wh
 | A quarter-circle steel strip of 200 mm radius (20 × 1 mm) clamped at its foot, its own weight: tip sag (the unit-load method on the same centreline) | 2.267 mm | 2.314 mm | +0.047 mm | +2.1 % | ±5 % |
 | The same strip's tip leaning forward | 2.910 mm | 2.933 mm | +0.023 mm | +0.8 % | ±5 % |
 | A quarter-cylinder panel 200 mm wide, the same load: its free edge's move (a wide plate's D·b; the strip's E·I 3.843 mm) | 3.520 mm | 3.524 mm | +0.004 mm | +0.1 % | −10 % of D·b … +10 % of E·I |
+| A 100 × 10 × 1 mm bimetal strip (half Invar, half brass) clamped at one end, +49.7 K: its tip's curl (Timoshenko) | 6.930 mm | 6.933 mm | +0.003 mm | +0.04 % | ±3 % |
 
 **Tests:** `FlexBodyTests`, `FlexPlateTests`, `FlexRodTests`, `TubeShellTests`, `FlexThermalTests`, `CurvedFlexTests`, `SharedPhysicsTests` (a flexible body is one part to the rest of the world: heat, constant push, triggers, stiffness with temperature, energy in contact). The plate with its default 6 cells; the twisting mode approaches Leissa's as the cells shrink (6 → 10 cells: −3.8 % → −1.9 %).
 

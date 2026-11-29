@@ -1,5 +1,6 @@
 using System;
 using System.Globalization;
+using System.Linq;
 using RobotTwin.CoreSim.Analysis.Fem;
 using RobotTwin.CoreSim.Mechanics;
 using RobotTwin.CoreSim.Sandbox;
@@ -46,6 +47,14 @@ namespace RobotWin.Studio.Pages
                 Inspector.Children.Add(_flexLive);
                 UpdateFlexLive();
                 return;
+            }
+
+            if (!WorldPhysics.IsFlexRod(o))
+            {
+                // [shared] a bimetal: a second layer on its thin side (a thermostat's strip curls as it warms)
+                var layers = new[] { (Value: "", Text: "Yok") }.Concat(StructuralMaterial.Names.Select(n => (Value: n, Text: n))).ToArray();
+                Inspector.Children.Add(Choice(o, WorldPhysics.FlexLayerKey, "Bimetal: ikinci katman", layers, ""));
+                if (WorldPhysics.FlexLayer(o) != null) Inspector.Children.Add(Field(o, WorldPhysics.FlexLayerShareKey, "İkinci katmanın kalınlık payı", "0.5"));
             }
 
             var s = WorldPhysics.FlexSection(o, size, mass);

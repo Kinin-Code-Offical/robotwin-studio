@@ -110,5 +110,52 @@ namespace RobotTwin.CoreSim.Tests
             Assert.InRange(s.ThermalStress, -e * critical * 1.001, -e * critical * 0.999);
             Assert.True(moved < 2e-5, "it stays where it was (its bow is not simulated)");
         }
+
+        /// <summary>
+        /// A 100 × 10 × 1 mm bimetal strip, Invar below and brass above (half each), clamped at one end: warmed by 50 K it curls
+        /// down toward its Invar as Timoshenko's curvature says, κ = 6·(α₂ − α₁)·ΔT·(1 + m)² / (h·(3·(1 + m)² + (1 + m·n)·
+        /// (m² + 1/(m·n)))) (1.40 1/m here), and back at the room's temperature it is straight again.
+        /// </summary>
+        [Fact]
+        public void ABimetalStripCurlsTowardItsLowExpansionSideAsTimoshenkoSays()
+        {
+            const double l = 0.1, b = 0.01, h = 0.001;
+            const int segments = 20;
+            var (w, bar) = Bar("İNVAR", l, b, h, heldAtTip: false);
+            bar.Parameters[WorldPhysics.FlexLayerKey] = "PİRİNÇ";
+            bar.Parameters[WorldPhysics.FlexSegmentsKey] = segments.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            bar.Parameters[WorldPhysics.FlexDampingKey] = "0.3";
+            var p = WorldPhysics.Build(w, Geometry, null);
+            for (int i = 0; i < 300; i++) p.Advance(1e-3, null);
+            double z0 = p.FlexTip(bar.Id)!.Value.Z;
+            p.SetTemperature(bar.Id, 70);
+            for (int i = 0; i < 1000; i++) p.Advance(1e-3, null);
+            double t = p.TemperatureOf(bar.Id), curled = p.FlexTip(bar.Id)!.Value.Z - z0;
+            var invar = StructuralMaterial.For("İNVAR");
+            var brass = StructuralMaterial.For("PİRİNÇ");
+            double m = 1, n = invar.E / brass.E;
+            double kappa = 6 * (brass.Alpha - invar.Alpha) * (t - 20) * (1 + m) * (1 + m) / (h * (3 * (1 + m) * (1 + m) + (1 + m * n) * (m * m + 1 / (m * n))));
+            double expected = -(1 - Math.Cos(kappa * l)) / kappa;   // curled along its whole length: each joint turns κ·ℓ for its piece
+            p.SetTemperature(bar.Id, 20);
+            for (int i = 0; i < 1000; i++) p.Advance(1e-3, null);
+            double back = p.FlexTip(bar.Id)!.Value.Z - z0;
+            _out.WriteLine($"+{t - 20:F1} K: the tip curled {curled * 1e3:F3} mm (Timoshenko κ {kappa:F3} 1/m: {expected * 1e3:F3} mm); back at 20 °C {back * 1e3:F4} mm");
+            Assert.InRange(curled, expected * 1.03, expected * 0.97);
+            Assert.True(Math.Abs(back) < 0.02 * Math.Abs(expected), "straight again at the room's temperature");
+
+            // placed warm in the room it is curled from the start: its size and shape are as made, at the room's temperature
+            var (w2, warm) = Bar("İNVAR", l, b, h, heldAtTip: false);
+            warm.Parameters[WorldPhysics.FlexLayerKey] = "PİRİNÇ";
+            warm.Parameters[WorldPhysics.FlexSegmentsKey] = segments.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            warm.Parameters[WorldPhysics.FlexDampingKey] = "0.3";
+            warm.Parameters["temperature"] = "70";
+            var p2 = WorldPhysics.Build(w2, Geometry, null);
+            double straight = p2.FlexTip(warm.Id)!.Value.Z;
+            for (int i = 0; i < 1000; i++) p2.Advance(1e-3, null);
+            double t2 = p2.TemperatureOf(warm.Id), atStart = p2.FlexTip(warm.Id)!.Value.Z - straight;
+            double k2 = kappa * (t2 - 20) / (t - 20), expected2 = -(1 - Math.Cos(k2 * l)) / k2;
+            _out.WriteLine($"placed at 70 °C ({t2:F1} °C after 1 s): curled {atStart * 1e3:F3} mm (Timoshenko {expected2 * 1e3:F3} mm, its own sag included)");
+            Assert.InRange(atStart, expected2 * 1.05, expected2 * 0.95);
+        }
     }
 }

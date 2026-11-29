@@ -70,6 +70,17 @@ namespace RobotTwin.CoreSim.Sandbox
         /// </summary>
         public const string FlexRadiusKey = "flex.radius";
 
+        /// <summary>
+        /// [shared] "flex.layer": a bimetal strip's second layer (its material) on its thin side's + face, "flex.layer.share" its
+        /// share of the thickness (0.5 by default).
+        /// </summary>
+        public const string FlexLayerKey = "flex.layer", FlexLayerShareKey = "flex.layer.share";
+
+        public static StructuralMaterial? FlexLayer(WorldObject o) =>
+            o.Parameters.TryGetValue(FlexLayerKey, out var name) && !string.IsNullOrWhiteSpace(name) ? StructuralMaterial.For(name) : null;
+
+        public static double FlexLayerShare(WorldObject o) => Math.Max(0.05, Math.Min(0.95, Param(o, FlexLayerShareKey, 0.5)));
+
         public static double FlexRadius(WorldObject o) => Param(o, FlexRadiusKey, 0);
 
         private static double ClampRadius(double radius, double length) =>
@@ -284,6 +295,23 @@ namespace RobotTwin.CoreSim.Sandbox
             var (sa, sb) = axis == 0 ? (size.Y, size.Z) : axis == 1 ? (size.Z, size.X) : (size.X, size.Y);
             bool rod = IsFlexRod(o);
             var (rOut, rIn) = rod ? RodRadii(o, size) : (0.0, 0.0);
+            // [shared] a bimetal: its bending across its thin side is its two layers' (the transformed section about their
+            // neutral axis)
+            var layer = rod ? null : FlexLayer(o);
+            double layerShare = layer != null ? FlexLayerShare(o) : 0;
+            bool layerOnB = sb <= sa;
+            if (layer != null)
+            {
+                var m1 = StructuralMaterial.For(MaterialOf(o));
+                double th = layerOnB ? sb : sa, wd = layerOnB ? sa : sb, t2 = layerShare * th, t1 = th - t2;
+                double zn = (m1.E * t1 * t1 / 2 + layer.E * t2 * (t1 + t2 / 2)) / (m1.E * t1 + layer.E * t2);
+                double ei = wd * (m1.E * (t1 * t1 * t1 / 12 + t1 * (t1 / 2 - zn) * (t1 / 2 - zn)) + layer.E * (t2 * t2 * t2 / 12 + t2 * (t1 + t2 / 2 - zn) * (t1 + t2 / 2 - zn)));
+                if (layerOnB) eiA = ei;
+                else eiB = ei;
+                wA = 1.875 * 1.875 * Omega(eiA, perMetre);
+                wB = 1.875 * 1.875 * Omega(eiB, perMetre);
+            }
+
             double ring = rOut * rOut + rIn * rIn;   // [flex-rod] a ring's r² sum: its polar mass moment m·(ro² + ri²)/2
             double polar = rod ? perMetre * ring / 2 : perMetre * (sa * sa + sb * sb) / 12;   // the section's polar mass moment per metre
             double wT = Math.PI / 2 / length * Math.Sqrt(gj / Math.Max(1e-12, polar));
@@ -317,6 +345,9 @@ namespace RobotTwin.CoreSim.Sandbox
             it.FlexAxis = axis;
             it.FlexInfo = NewFlexInfo(o, size, k, length, l, centres[0], sa, sb);
             it.FlexInfo.C = c;
+            it.FlexInfo.Layer = layer;
+            it.FlexInfo.LayerShare = layerShare;
+            it.FlexInfo.LayerOnB = layerOnB;
             it.FlexInfo.LockA = lockA;
             it.FlexInfo.LockB = lockB;
             if (rod)

@@ -51,7 +51,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 "grain", "grain.core", "grain.diameter", "grain.length", "grain.segments", "ignite.at", "igniter", "igniter.charge", "igniter.time"
             },
             "parachute" => new[] { "parachute", "parachute.deploy", "parachute.cd" },
-            WorldPhysics.FlexKey => new[] { WorldPhysics.FlexKey, WorldPhysics.FlexSegmentsKey, WorldPhysics.FlexDampingKey, WorldPhysics.FlexRadiusKey },   // [flex] [shell]
+            WorldPhysics.FlexKey => new[] { WorldPhysics.FlexKey, WorldPhysics.FlexSegmentsKey, WorldPhysics.FlexDampingKey, WorldPhysics.FlexRadiusKey, WorldPhysics.FlexLayerKey, WorldPhysics.FlexLayerShareKey },   // [flex] [shell]
             MachineFaults.Key => new[] { MachineFaults.Key, MachineFaults.AtKey, MachineFaults.ValueKey },
             WorldPhysics.ConstantForceKey => new[] { WorldPhysics.ConstantForceKey, WorldPhysics.ConstantForceLocalKey, WorldPhysics.ConstantTorqueKey, WorldPhysics.ConstantTorqueLocalKey },
             WorldConstraints.AimKey or WorldConstraints.PositionKey or WorldConstraints.RotationKey or WorldConstraints.ParentKey => WorldConstraints.KeysOf(key),

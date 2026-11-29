@@ -106,12 +106,20 @@ namespace RobotTwin.CoreSim.Sandbox
             public bool Buckled;
             public double WorstOval;
 
-            // [shared] thermal expansion: the temperature it was built at (free of stress), each joint's anchors as built, its
+            // [shared] thermal expansion: the room's temperature, where its size is as made and it is free of stress (a part
+            // placed warm is already grown, a bimetal placed warm already curled), each joint's anchors as built, its
             // ends' restraint (Euler's K; 0 when an end is free), the length factor applied now, its thermal stress (Pa,
             // negative in compression) and whether that buckled it
             public double ThermalRef = double.NaN, EndK, Expansion = 1, ThermalStress, JointSpan;
             public (Vec3 P, Vec3 C)[]? Anchors0;
             public bool ThermalBuckled;
+
+            // [shared] a bimetal's second layer (null for one material), its share of the thickness, whether it lies across B
+            // (else A), and the turn its temperature puts in every joint's rest (twist, about A, about B)
+            public StructuralMaterial? Layer;
+            public double LayerShare;
+            public bool LayerOnB;
+            public Vec3 ThermalSwing;
 
             /// <summary>[shell] Where its tip rests in its root piece's frame (a rigid body's tip: straight, or along its arc).</summary>
             public Vec3? RestTip;
@@ -225,7 +233,7 @@ namespace RobotTwin.CoreSim.Sandbox
         }
 
         /// <summary>
-        /// [shared] A flexible beam at its temperature grows by α·ΔT from the one it was built at (its material's α): each joint's
+        /// [shared] A flexible beam at its temperature grows by α·ΔT from the room's (its size is as made there; its material's α): each joint's
         /// anchors move apart from their pieces' centres. Held at both ends (a static root or an end jointed to a static part, at
         /// each end) it cannot: it stays straight under the compressive stress −E·α·ΔT until that reaches Euler's load
         /// π²·E·I/(K·L)² (K 0.5 clamped at both ends, 0.7 clamped and pinned, 1 pinned at both); past it, it buckles (an event)
@@ -237,7 +245,7 @@ namespace RobotTwin.CoreSim.Sandbox
             if (f.Material == null || f.Joints.Count == 0 || double.IsNaN(tempC)) return;
             if (double.IsNaN(f.ThermalRef))
             {
-                f.ThermalRef = tempC;
+                f.ThermalRef = _ambient;   // its size is as made, at the room's temperature
                 f.Anchors0 = f.Joints.Select(j => (j.AnchorP, j.AnchorC)).ToArray();
                 f.JointSpan = f.Anchors0.Sum(a => a.P.Length + a.C.Length);
                 f.EndK = EndRestraint(it, f);
@@ -273,6 +281,7 @@ namespace RobotTwin.CoreSim.Sandbox
             }
 
             f.ThermalStress = stress;
+            if (f.Layer != null) Bimetal(it, f, tempC);
             // the pieces themselves stay rigid: the joints' span (the beam less its end pieces' outer halves) takes the whole
             // beam's growth, so its tip goes where a continuous bar's would
             double s = 1 + free * f.Length / Math.Max(1e-9, f.JointSpan);
@@ -284,7 +293,33 @@ namespace RobotTwin.CoreSim.Sandbox
                 f.Joints[i].AnchorC = f.Anchors0[i].C * s;
             }
 
-            Scene.Wake(it.Body);
+            foreach (var piece in it.Flex!) Scene.Wake(piece);   // [shared] its pieces, not its root alone: asleep they did not move
+        }
+
+        /// <summary>
+        /// [shared] A bimetal strip: its layers' different expansion bend it by Timoshenko's (1925) curvature
+        /// κ = 6·(α₂ − α₁)·ΔT·(1 + m)² / (h·(3·(1 + m)² + (1 + m·n)·(m² + 1/(m·n)))), m = t₁/t₂, n = E₁/E₂, toward its
+        /// less expanding layer. Every joint's rest turn takes κ·ℓ: free, it curls; held, it pushes on what holds it.
+        /// </summary>
+        private void Bimetal(Item it, FlexInfo f, double tempC)
+        {
+            var m1 = f.Material!;
+            var m2 = f.Layer!;
+            double t = f.LayerOnB ? f.SideB : f.SideA, t2 = f.LayerShare * t, t1 = t - t2;
+            double m = t1 / t2, n = m1.E / m2.E;
+            double kappa = 6 * (m2.Alpha - m1.Alpha) * (tempC - f.ThermalRef) * (1 + m) * (1 + m) / (t * (3 * (1 + m) * (1 + m) + (1 + m * n) * (m * m + 1 / (m * n))));
+            // the layer on the thin side's + face: the more it grows, the more the strip curls toward its − face
+            double toward = -kappa * f.Piece;   // each joint's turn toward the + face
+            var swing = f.LayerOnB ? new Vec3(0, -toward, 0) : new Vec3(0, 0, toward);
+            if ((swing - f.ThermalSwing).Length < 1e-9) return;
+            f.ThermalSwing = swing;
+            for (int i = 0; i < f.Joints.Count; i++)
+            {
+                var r = f.Rest[i];
+                f.Joints[i].TargetRotation = SceneJoint.FromSwingTwist(r.X + swing.X, r.Y + swing.Y, r.Z + swing.Z);
+            }
+
+            foreach (var piece in it.Flex!) Scene.Wake(piece);   // asleep, its pieces would not follow (only its root was woken)
         }
 
         /// <summary>
@@ -363,7 +398,8 @@ namespace RobotTwin.CoreSim.Sandbox
                     var K = new Vec3(f.K.X * f.Softening, f.K.Y * f.Softening * s, f.K.Z * f.Softening * s);
                     // the joint's elastic turn from its rest, and the hinge that yields (Plasticity)
                     var rest = f.Rest[i];
-                    double eT = j.Twist - rest.X, e1 = j.Swing1 - rest.Y, e2 = j.Swing2 - rest.Z;
+                    var warm = f.ThermalSwing;   // [shared] a bimetal's: its warmth's own turn, no strain
+                    double eT = j.Twist - rest.X - warm.X, e1 = j.Swing1 - rest.Y - warm.Y, e2 = j.Swing2 - rest.Z - warm.Z;
                     double mpA = f.Yield * f.SideA * f.SideB * f.SideB / 4, mpB = f.Yield * f.SideB * f.SideA * f.SideA / 4;
                     double w = Math.Max(f.SideA, f.SideB), th = Math.Min(f.SideA, f.SideB);
                     double tp = f.Yield / Math.Sqrt(3) * th * th * (3 * w - th) / 6;
@@ -399,8 +435,8 @@ namespace RobotTwin.CoreSim.Sandbox
                                 double keep = peak / bend;
                                 e1 *= keep;
                                 e2 *= keep;
-                                ry = j.Swing1 - e1;
-                                rz = j.Swing2 - e2;
+                                ry = j.Swing1 - warm.Y - e1;
+                                rz = j.Swing2 - warm.Z - e2;
                                 moved = true;
                                 f.Kinked[i] = true;
                                 limit = "brazier";
@@ -431,8 +467,8 @@ namespace RobotTwin.CoreSim.Sandbox
                             double keep = cap / m;
                             e1 *= keep;
                             e2 *= keep;
-                            ry = j.Swing1 - e1;
-                            rz = j.Swing2 - e2;
+                            ry = j.Swing1 - warm.Y - e1;
+                            rz = j.Swing2 - warm.Z - e2;
                             moved = true;
                             if (limit == "local?")
                             {
@@ -451,18 +487,18 @@ namespace RobotTwin.CoreSim.Sandbox
                                 cap, true));
                         }
 
-                        eT = Clamp(eT, K.X, tp, ref rx, j.Twist);
+                        eT = Clamp(eT, K.X, tp, ref rx, j.Twist - warm.X);
                     }
                     else
                     {
-                        eT = Clamp(eT, K.X, tp, ref rx, j.Twist);
-                        if (!f.LockA) e1 = Clamp(e1, K.Y, mpA, ref ry, j.Swing1);
-                        if (!f.LockB) e2 = Clamp(e2, K.Z, mpB, ref rz, j.Swing2);
+                        eT = Clamp(eT, K.X, tp, ref rx, j.Twist - warm.X);
+                        if (!f.LockA) e1 = Clamp(e1, K.Y, mpA, ref ry, j.Swing1 - warm.Y);
+                        if (!f.LockB) e2 = Clamp(e2, K.Z, mpB, ref rz, j.Swing2 - warm.Z);
                     }
                     if (moved)
                     {
                         f.Rest[i] = new Vec3(rx, ry, rz);
-                        j.TargetRotation = SceneJoint.FromSwingTwist(rx, ry, rz);
+                        j.TargetRotation = SceneJoint.FromSwingTwist(rx + warm.X, ry + warm.Y, rz + warm.Z);
                         f.Plastic = true;
                     }
 
