@@ -159,12 +159,43 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
 
         // ================================================================ time
 
+        // [shared] the bodies that move: each one's obstacle and where it is now (its centre and turn about Z)
+        private readonly List<(int Index, Func<(Vec3 Centre, double Yaw)> Where)> _movingObstacles = new List<(int, Func<(Vec3, double)>)>();
+        private double _lastMoved = double.NegativeInfinity;
+
+        /// <summary>[shared] A body's shadow that follows it: placed again from <paramref name="where"/> as the medium advances.</summary>
+        public void AddMovingObstacle(RadioObstacle box, Func<(Vec3 Centre, double Yaw)> where)
+        {
+            lock (_gate)
+            {
+                Propagation.Obstacles.Add(box);
+                _movingObstacles.Add((Propagation.Obstacles.Count - 1, where));
+            }
+        }
+
+        private void MoveObstacles()
+        {
+            foreach (var (i, where) in _movingObstacles)
+            {
+                if (i >= Propagation.Obstacles.Count) continue;
+                var (c, yaw) = where();
+                var o = Propagation.Obstacles[i];
+                if ((c - o.Center).LengthSquared < 1e-8 && Math.Abs(yaw - o.YawRad) < 1e-4) continue;
+                Propagation.Obstacles[i] = new RadioObstacle(c, o.HalfSize, yaw, o.LossDb, o.OpaqueToInfrared, o.Name);
+            }
+        }
+
         /// <summary>Advances housekeeping to <paramref name="now"/>: controller links, Wi-Fi association, BLE supervision (every 5 ms) and the IR channel (every call).</summary>
         public void Advance(double now, double dt)
         {
             lock (_gate)
             {
                 Time = now;
+                if (_movingObstacles.Count > 0 && now - _lastMoved >= 0.005)
+                {
+                    _lastMoved = now;
+                    MoveObstacles();   // [shared] every 5 ms, as the links are looked after
+                }
                 Ir.Advance(now, dt);
                 foreach (var module in SerialModules) module.Step(this, now);   // [spp] every step: their UART frames are bit-timed
                 if (now - _lastUpdate < 0.005) return;

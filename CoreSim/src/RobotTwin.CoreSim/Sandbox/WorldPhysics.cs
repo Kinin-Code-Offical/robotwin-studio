@@ -609,6 +609,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 StepChutes();   // [launch] recovery parachutes
                 StepConstantForces();   // [cforce] constant pushes and twists
                 t1 = Lap(ref Times.Air, t1);
+                FlexSubstep();   // [shared] the flexible bodies' substep: finer while they touch something
                 Scene.Step(Step);
                 StepFlex();   // [flex] stresses, yield, plastic hinges (Sandbox/WorldPhysics.FlexState.cs)
                 StepTriggers();   // [trigger] who is inside each zone now
@@ -808,6 +809,21 @@ namespace RobotTwin.CoreSim.Sandbox
 
             var q = bodyRot * it.ShapeTurn.Conjugate;
             return (bodyPos - q.Rotate(it.Centre), q);
+        }
+
+        /// <summary>
+        /// [shared] Every solid an object is made of: its body, a flexible body's other pieces, a shell's walls. What holds heat,
+        /// takes a push or reaches into a zone is all of them, as the one part they are in reality.
+        /// </summary>
+        private static IEnumerable<SceneBody> SolidsOf(Item it)
+        {
+            yield return it.Body;
+            if (it.Flex != null)
+                foreach (var b in it.Flex)
+                    if (!ReferenceEquals(b, it.Body)) yield return b;
+            if (it.Walls != null)
+                foreach (var b in it.Walls)
+                    yield return b;
         }
 
         /// <summary>Current pose of an object's frame (origin = its pose point).</summary>

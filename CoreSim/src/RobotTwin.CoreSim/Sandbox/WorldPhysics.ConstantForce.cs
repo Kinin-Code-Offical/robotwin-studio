@@ -86,10 +86,22 @@ namespace RobotTwin.CoreSim.Sandbox
             if (_constantPushes == null) return;
             foreach (var c in _constantPushes)
             {
-                var body = c.Item.Body;
-                if (body.IsStatic || PoseOf(c.Item.Object.Id) is not { } pose) continue;
-                if (c.Force.Length > 0) body.AddForce(c.ForceLocal ? pose.Orientation.Rotate(c.Force) : c.Force);   // at its centre of mass, as in Unity
-                if (c.Torque.Length > 0) body.AddTorque(c.TorqueLocal ? pose.Orientation.Rotate(c.Torque) : c.Torque);
+                var root = c.Item.Body;
+                if (PoseOf(c.Item.Object.Id) is not { } pose) continue;
+                // [shared] at the part's centre of mass, as in Unity: shared by its solids as their masses (a flexible body's
+                // pieces, a shell's walls); a clamped piece's share goes into the clamp. Pushed at its first piece alone, a
+                // free flexible bar turned and bent instead of moving as a whole.
+                double total = 0;
+                foreach (var b in SolidsOf(c.Item)) total += Math.Max(0, b.Mass);
+                if (!(total > 0)) continue;
+                foreach (var b in SolidsOf(c.Item))
+                {
+                    if (b.IsStatic) continue;
+                    double share = b.Mass / total;
+                    var turn = ReferenceEquals(b, root) ? pose.Orientation : (b.Orientation * root.Orientation.Conjugate * pose.Orientation).Normalized();   // the piece's own frame as it bends
+                    if (c.Force.Length > 0) b.AddForce((c.ForceLocal ? turn.Rotate(c.Force) : c.Force) * share);
+                    if (c.Torque.Length > 0) b.AddTorque((c.TorqueLocal ? turn.Rotate(c.Torque) : c.Torque) * share);
+                }
             }
         }
     }

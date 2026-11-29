@@ -178,6 +178,15 @@ How true it is (`FlexRodTests`), a rod and a tube held level under their own wei
 
 A curved surface's own bending (a tube going oval, local buckling, a dome's membrane) is not modelled: the tube bends as a beam whose section stays whole.
 
+To the rest of the world a flexible body is one part:
+
+- **Heat:** the heat model sees all of its mass and surface; the same bar cools as fast flexible as rigid.
+- **Constant push:** it acts at the centre of mass; a free flexible bar moves as a whole at F/m, both ends together.
+- **Trigger zone:** a zone sees every piece; a clamped ruler counts as soon as its tip is in the zone.
+- **Temperature:** its stiffness and yield stress are the material's at that temperature. A PLA ruler in 55 °C air, near its 60 °C glass transition, sags 1.45 times as much as at 25 °C.
+- **Contact:** the substep drops to ω·h ≤ 1.5 while a solid touches it or comes near; alone its pieces' springs need only ω·h ≤ 6. A 50 g block dropped on a clamped steel ruler used to reach five times its energy and walk off it; now it lands and stays.
+- **Analyses:** an analysis's accuracy cannot make a flexible body's substep coarser than it needs, and the time-step check's half step halves it too.
+
 How true it is: a 300 × 25 × 1 mm steel ruler held at one end sags 4.66 mm under its own weight (beam theory 4.68) and its first bending frequency is 9.08 Hz (theory 9.06); with 20 g at its tip it sags 8.76 mm (theory 8.81). `FlexBodyTests`.
 
 A thin, wide body becomes a **plate** rather than a beam and bends in both directions: one whose middle side is more than three cells across and whose thickness is under half a cell (a sheet, a board, a panel). It becomes a lattice of pieces: half pieces along the edges and quarter ones at the corners, the cells as near square as the sides allow, 6 along the long side by default. Neighbours are joined at the middle of their shared edge: bending about the in-plane axis, twisting about the edge, stiff in the in-plane turn. Each cell's two diagonals carry only a bending spring about their in-plane normal, which gives Poisson's coupling. The springs are chosen so that the lattice's energy is the plate's: D = E·h³/(12(1 − ν²)), D/2·[κu² + κv² + 2ν·κu·κv + 2(1 − ν)·κuv²]. So a narrow strip bends with E·I as a beam and curls across freely, while a wide sheet bends with D and cannot. A static plate is clamped along its −u edge. The card gives its D, its ν and a square plate's first frequency when it is held along one edge. While running, each piece's curvatures come from its edges' turns. From them come the moments m = D(κ + ν·κ′) and D(1 − ν)·κuv, the surface stresses 6·m/h² and von Mises' plane stress. The deflection is the free edge's middle. A plate has no plastic hinges; yield is reported as an event only.
@@ -221,6 +230,7 @@ There are four constraints under **Add component → Constraints**. Pick the **S
 - Glass (material **CAM**) and acrylic are drawn see-through, so water shows through a glass. A cylinder with a wall thickness (**tube.wall**) and a bottom (**tube.bottom**) becomes a glass or a cup.
 - The live view uses about 3000 particles per liquid, solved every 1 ms; still water sleeps.
 - A render computes everything in full (6000–30 000 particles by accuracy, on every physics step) and replays the liquid with a finer surface.
+- The liquid takes heat from the surface it wets. Still water's coefficient is ~500 W/m²K against the air's ~10; a more viscous liquid's is lower by (μ_water/μ)^¼ (sunflower oil ~180, honey ~50). The liquid stays at its own **temperature** (the room's by default), like a bath much larger than the part. A 20 mm steel cube at 80 °C dropped into water cools 4.3 K in 2 s, in air 0.13 K.
 
 Equations and validation: [Liquids](../physics/07-liquids.md).
 
@@ -861,6 +871,16 @@ Point the **Computer (USB)** object at a board and press **Plug in USB**. While 
 ### Radio environment
 
 Wi-Fi, BLE and Bluetooth signals weaken with distance, obstacles and bodies. The **RF** tab below lists devices, signal strength (RSSI), channel and packets per second. **Fading (log-normal, σ = 4 dB)**, **Waves** and **Link lines** switch the radio visualisation on and off. IR remotes work only in line of sight; their keys are in the inspector's **IR remote buttons (NEC)** section. The maths: [Radio](../physics/06-radio.md).
+
+A moving body shadows the radios where the physics has it, and the devices move with their parts. A robot driving away loses its signal, and a steel door swinging shut takes 20 dB from the ray through it. The loss comes from the material, named in Turkish or English:
+
+| Material | Loss |
+| --- | --- |
+| Metal | 20 dB |
+| Carbon and concrete | 12 dB |
+| Wood and MDF | 4 dB |
+| Plastic | 2 dB |
+| Water | 20 dB |
 
 ## Active and inactive objects
 

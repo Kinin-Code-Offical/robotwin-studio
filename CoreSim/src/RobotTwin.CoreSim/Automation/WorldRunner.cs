@@ -141,6 +141,7 @@ namespace RobotTwin.CoreSim.Automation
             }
 
             StartRadio();
+            StartSupply();
 
             AddEvent(new RunnerEvent(0, "dünya", RunnerEventKind.Info,
                 $"{World.Objects.Count} nesne, {World.Cables.Count} kablo, {Compiled.DevicesByPart.Count} parça tek devrede çözülüyor"));
@@ -179,7 +180,7 @@ namespace RobotTwin.CoreSim.Automation
             Radio = null;
             try
             {
-                Radio = WorldRadio.Build(World, Circuit, Library, o => Physics?.PoseOf(o.Id)?.Position ?? o.Pose.Position);
+                Radio = WorldRadio.Build(World, Circuit, Library, o => Physics?.PoseOf(o.Id)?.Position ?? o.Pose.Position, o => Physics?.PoseOf(o.Id)?.Orientation ?? o.Pose.Orientation);
             }
             catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException)
             {
@@ -375,8 +376,37 @@ namespace RobotTwin.CoreSim.Automation
             return slash > 0 ? deviceId.Substring(0, slash) : deviceId;
         }
 
+        /// <summary>
+        /// [supply] The run's power report, as the app's world run keeps it: each rated part's supply pin read after every circuit
+        /// step, a brown-out or an over-voltage an event when it happens (headless runs, analyses and the API used to miss them).
+        /// </summary>
+        public SupplyMonitor? Supply { get; private set; }
+
+        private void StartSupply()
+        {
+            Supply = null;
+            if (Circuit == null) return;
+            var monitor = SupplyMonitor.Build(World, Circuit);
+            if (monitor.Watches.Count == 0) return;
+            monitor.Occurred += e =>
+            {
+                if (e.Kind != SupplyMonitor.EventKind.Ready)
+                    AddEvent(new RunnerEvent(e.Time, e.Watch.Name, e.Kind == SupplyMonitor.EventKind.Recovered ? RunnerEventKind.Info : RunnerEventKind.Warning, SupplyMonitor.Describe(e), e.Volts));
+            };
+            Supply = monitor;
+        }
+
+        /// <summary>[supply] The power-up order, each part's brown-outs and the parts that never got enough, up to now.</summary>
+        public List<string> SupplyReport()
+        {
+            if (Supply == null) return new List<string>();
+            Supply.Finish(Time);
+            return Supply.Report();
+        }
+
         protected override void AdvanceMechanics(double dt)
         {
+            if (Supply != null && Simulator != null) Supply.Sample(Simulator.Time, Simulator);   // [supply]
             if (Radio != null && Simulator != null) Radio.Advance(Simulator.Time - dt, dt);   // [radio]
             Physics?.Advance(dt, Simulator);
             if (Sensing != null && Simulator != null) Sensing.Advance(Simulator.Time, dt, Simulator);   // [esc] IMU readings follow the motion

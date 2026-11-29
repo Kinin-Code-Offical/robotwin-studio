@@ -25,7 +25,7 @@ namespace RobotTwin.CoreSim.Sandbox
         public static string PhysicsMaterialOf(WorldObject o) => MaterialOf(o);
 
         public static bool IsFlexible(WorldObject o) =>
-            o.Kind == WorldObjectKind.Body && Flag(o, FlexKey) && !IsShell(o) && (o.Shape == "box" || o.Shape == "plate" || IsFlexRod(o));
+            o.Kind == WorldObjectKind.Body && Flag(o, FlexKey) && !IsShell(o) && !IsVessel(o) && (o.Shape == "box" || o.Shape == "plate" || IsFlexRod(o));   // [shared] a vessel stays rigid, as the app offers it
 
         /// <summary>
         /// [flex-rod] A cylinder longer than it is wide bends as a round beam along its axis: a solid rod, or with "tube.wall" a
@@ -117,6 +117,63 @@ namespace RobotTwin.CoreSim.Sandbox
 
         private readonly HashSet<SceneJoint> _flexJoints = new HashSet<SceneJoint>();
 
+        // [shared] The substep the pieces need. Alone, ω·h ≤ 6 keeps their springs stable (the solver's springs are implicit);
+        // touching another solid (a part lying on them, the floor, a ball landing) the contacts need ω·h ≤ 1.5: at 6 a 50 g
+        // box dropped on a clamped steel ruler gained up to five times its energy and walked off it, at 1.5 it lands and rests.
+        // The finer step holds while a piece touches anything or a solid comes near, and 50 ms after.
+        private double _flexOmega, _flexFloor = 1, _flexBase = double.NaN, _flexSet = double.NaN, _flexFineUntil = double.NegativeInfinity;
+
+        /// <summary>[shared] Every substep scales by this (an analysis's time-step check halves it); 1 for a live run.</summary>
+        public double SubstepScale { get; set; } = 1;
+
+        private void NoteFlexOmega(double omega, double floor)
+        {
+            if (!(omega > 0)) return;
+            _flexOmega = Math.Max(_flexOmega, omega);
+            _flexFloor = Math.Min(_flexFloor, floor);
+            FlexSubstep(false);
+        }
+
+        /// <summary>
+        /// [shared] Before each step: the coarse or the fine substep for the flexible bodies, under what the scene was given
+        /// (an analysis's accuracy sets its own: it is kept as the upper bound, never overridden by a coarser one).
+        /// </summary>
+        private void FlexSubstep(bool look = true)
+        {
+            if (_flexOmega <= 0) return;
+            if (double.IsNaN(_flexBase) || Scene.MaxSubstep != _flexSet) _flexBase = Scene.MaxSubstep;   // set from outside since
+            if (look && Scene.Time >= _flexFineUntil - 0.04 && FlexNearAnything()) _flexFineUntil = Scene.Time + 0.05;
+            double k = Math.Max(0.05, Math.Min(1, SubstepScale));
+            double limit = (Scene.Time < _flexFineUntil ? 1.5 : 6) / _flexOmega;
+            _flexSet = Math.Min(_flexBase, Math.Max(_flexFloor, limit) * k);
+            Scene.MaxSubstep = _flexSet;
+        }
+
+        /// <summary>[shared] Whether a flexible body's piece touched anything last step, or another moving solid is within reach of it.</summary>
+        private bool FlexNearAnything()
+        {
+            foreach (var it in _items.Values)
+            {
+                if (it.Flex == null) continue;
+                foreach (var b in it.Flex)
+                    if (b.PeakContactForce > 0) return true;
+                // its pieces' bounds: the bent body as a sphere around its middle piece, and each other moving solid's reach in 50 ms
+                var mid = it.Flex[it.Flex.Count / 2].Position;
+                double reach = 0;
+                foreach (var b in it.Flex) reach = Math.Max(reach, (b.Position - mid).Length + (b.EffectiveShape?.BoundingRadius ?? 0.01));
+                if (Scene.GroundEnabled && mid.Z - reach < 0.002) return true;
+                foreach (var o in Scene.Bodies)
+                {
+                    if (o.IsStatic && !o.IsKinematic) continue;
+                    if (o.Tag is WorldObject w && ReferenceEquals(w, it.Object)) continue;
+                    double r = (o.EffectiveShape?.BoundingRadius ?? 0.01) + o.Velocity.Length * 0.05 + reach;
+                    if ((o.Position - mid).LengthSquared < r * r) return true;
+                }
+            }
+
+            return false;
+        }
+
         private void AddFlexPieces(Item it, Vec3 size, double mass, string material)
         {
             var o = it.Object;
@@ -155,7 +212,7 @@ namespace RobotTwin.CoreSim.Sandbox
             }
             double soft = Math.Min(k.Y / iA, k.Z / iB);   // the softer bending axis (the one gravity shows across a strip)
             double omegaMax = 2 * Math.Sqrt(Math.Max(soft, k.X / iT));
-            if (omegaMax > 0) Scene.MaxSubstep = Math.Min(Scene.MaxSubstep, Math.Max(2e-5, 6 / omegaMax));
+            NoteFlexOmega(omegaMax, 2e-5);
 
             var q = o.Pose.Orientation;
             var root = it.Body;

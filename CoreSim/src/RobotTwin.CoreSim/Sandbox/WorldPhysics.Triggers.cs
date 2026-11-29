@@ -23,6 +23,7 @@ namespace RobotTwin.CoreSim.Sandbox
             public Quat Orientation;
             public Vec3 Half;
             public Item? Carrier;         // what it is fixed on
+            public SceneBody? CarrierBody;  // [shared] the carrier's solid nearest it (a flexible arm's piece it sits on)
             public Vec3 LocalCentre;      // in the carrier's frame
             public Quat LocalTurn;
             public readonly HashSet<string> Inside = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -50,9 +51,11 @@ namespace RobotTwin.CoreSim.Sandbox
                 var mount = world.Joints.FirstOrDefault(j => string.Equals(j.ObjectA, o.Id, StringComparison.OrdinalIgnoreCase) && j.ObjectB != null);
                 if (mount != null && _items.TryGetValue(mount.ObjectB!, out var carrier) && carrier.Body != null)
                 {
-                    var inv = carrier.Body.Orientation.Conjugate;
+                    var on = SolidsOf(carrier).OrderBy(b => (b.Position - zone.Centre).LengthSquared).First();
+                    var inv = on.Orientation.Conjugate;
                     zone.Carrier = carrier;
-                    zone.LocalCentre = inv.Rotate(zone.Centre - carrier.Body.Position);
+                    zone.CarrierBody = on;
+                    zone.LocalCentre = inv.Rotate(zone.Centre - on.Position);
                     zone.LocalTurn = (inv * q).Normalized();
                 }
 
@@ -69,7 +72,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 Quat turn = z.Orientation;
                 if (z.Carrier != null)
                 {
-                    var cb = z.Carrier.Body;
+                    var cb = z.CarrierBody ?? z.Carrier.Body;
                     centre = cb.Position + cb.Orientation.Rotate(z.LocalCentre);
                     turn = cb.Orientation * z.LocalTurn;
                 }
@@ -78,11 +81,18 @@ namespace RobotTwin.CoreSim.Sandbox
                 foreach (var it in _items.Values)
                 {
                     if (it.Body == null || ReferenceEquals(it, z.Carrier)) continue;
-                    var body = it.Body;
-                    double r = body.EffectiveShape?.BoundingRadius ?? 0.01;
-                    var local = back.Rotate(body.Position - centre);
-                    var nearest = new Vec3(Math.Max(-z.Half.X, Math.Min(z.Half.X, local.X)), Math.Max(-z.Half.Y, Math.Min(z.Half.Y, local.Y)), Math.Max(-z.Half.Z, Math.Min(z.Half.Z, local.Z)));
-                    bool inside = (local - nearest).Length <= r;
+                    bool inside = false;
+                    foreach (var body in SolidsOf(it))   // [shared] any of its solids: the tip of a flexible arm, a shell's wall
+                    {
+                        double r = body.EffectiveShape?.BoundingRadius ?? 0.01;
+                        var local = back.Rotate(body.Position - centre);
+                        var nearest = new Vec3(Math.Max(-z.Half.X, Math.Min(z.Half.X, local.X)), Math.Max(-z.Half.Y, Math.Min(z.Half.Y, local.Y)), Math.Max(-z.Half.Z, Math.Min(z.Half.Z, local.Z)));
+                        if ((local - nearest).Length <= r)
+                        {
+                            inside = true;
+                            break;
+                        }
+                    }
                     string id = it.Object.Id;
                     if (inside && z.Inside.Add(id))
                         Scene.Report(new PhysicsEvent(Scene.Time, z.Object.Id, PhysicsEventKind.TriggerEnter, $"{it.Object.Name} girdi", 0, false));

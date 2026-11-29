@@ -178,6 +178,15 @@ Doğruluğu (`FlexRodTests`), yatay tutulan çubuk ve borunun kendi ağırlığ�
 
 Eğri bir yüzeyin kendi eğilmesi (bir borunun ovalleşmesi, yerel burkulma, bir kubbenin zarı) modellenmez: boru, kesiti bütün kalan bir kiriş olarak eğilir.
 
+Esnek bir gövde, dünyanın geri kalanı için tek parçadır:
+
+- **Isı:** ısı modeli bütün kütlesini ve yüzeyini görür; aynı çubuğun esnek ve rijit hâli aynı hızda soğur.
+- **Sabit itiş:** kütle merkezine etkir; serbest bir esnek çubuk F/m ile bütün olarak gider, iki ucu birlikte.
+- **Tetik bölgesi:** her parçasını görür; kenetli bir cetvelin ucu bölgeye girince sayılır.
+- **Sıcaklık:** sertliği ve akma sınırı malzemenin o sıcaklıktaki değeridir. 55 °C'deki havada PLA cetvel, camsı geçişine (60 °C) yaklaştığı için 25 °C'dekinin 1,45 katı sarkar.
+- **Temas:** bir cisim değince ya da yaklaşınca alt adım ω·h ≤ 1,5'e iner; yalnızken parçalarının yaylarına ω·h ≤ 6 yeter. Önceden kenetli bir çelik cetvele düşen 50 g'lık blok enerjisinin beş katına çıkıp cetvelden yürüyordu; şimdi düşer ve durur.
+- **Analizler:** bir analizin doğruluk ayarı esnek gövdenin istediği alt adımı büyütemez; zaman adımı denetiminin yarım adımı onu da yarıya indirir.
+
 Doğruluğu: 300 × 25 × 1 mm çelik cetvel bir ucundan tutulunca kendi ağırlığıyla 4,66 mm sarkar (kiriş teorisi 4,68), ilk eğilme frekansı 9,08 Hz'dir (teori 9,06); ucuna 20 g asılınca sehim 8,76 mm (teori 8,81). `FlexBodyTests`.
 
 İnce ve geniş bir gövde (bir kenarı üç hücreden genişse ve kalınlığı hücrelerinin yarısından inceyse: sac, kart, panel) kiriş değil **plaka** olur ve iki yönde birden eğilir. Bir kafes kurulur: kenarlarda yarım, köşelerde çeyrek parçalar, hücreler kenarların izin verdiği kadar kareye yakın, varsayılan olarak uzun kenar boyunca 6 hücre. Komşu parçalar ortak kenarlarının ortasında bağlıdır: düzlem içi eksen etrafında eğilme, kenar etrafında burulma, düzlem içi dönmede direngen. Her hücrenin iki köşegeni yalnız düzlem içi normali etrafında eğilme yayı taşır; Poisson bağlaşımını bu yaylar sağlar. Yaylar kafesin enerjisi plakanınkiyle aynı olacak biçimde seçilir: D = E·h³/(12(1 − ν²)), D/2·[κu² + κv² + 2ν·κu·κv + 2(1 − ν)·κuv²]. Bu yüzden dar bir şerit kiriş gibi E·I ile eğilir, enine serbestçe kıvrılır; geniş bir levha D ile eğilir, kıvrılamaz. Statik bir plakanın −u kenarı kenetlidir. Kart plakanın D'sini, ν'sünü ve kare bir plakanın kenarından tutulunca ilk frekansını yazar. Çalışırken her parçanın eğrilikleri kenarlarının dönüşlerinden alınır, momentler m = D(κ + ν·κ′) ve D(1 − ν)·κuv, yüzey gerilmeleri 6·m/h², von Mises'in düzlem gerilmesi hesaplanır; sehim serbest kenarın ortasındandır. Plakada plastik mafsal yoktur; akma yalnız olay olarak bildirilir.
@@ -221,6 +230,7 @@ Hareket edebilen bir parçaya **Bileşen ekle → Sabit kuvvet** ile ekleyin: **
 - Cam (malzeme **CAM**) ve akrilik saydam çizilir; su bardağın içinden görünür. Bir silindire **tube.wall** ile et kalınlığı, **tube.bottom** ile taban verilince bardak ya da kap olur.
 - Canlı görüntüde sıvı başına yaklaşık 3000 parçacık kullanılır ve sıvı her 1 ms'de çözülür; durgun su "uyur".
 - Render her şeyi tam hesaplar (doğruluk ayarına göre 6000–30 000 parçacık, her fizik adımında) ve sıvıyı daha ince bir yüzeyle yeniden oynatır.
+- Islattığı yüzeyden ısıyı sıvı alır. Durgun su için katsayı ~500 W/m²K, havada ~10; daha ağdalı bir sıvıda (μ_su/μ)^¼ kadar azdır (ayçiçek yağı ~180, bal ~50). Sıvı kendi **temperature** değerinde (varsayılan oda sıcaklığı) kalır: parçadan çok büyük bir banyo gibi. Suya bırakılan 80 °C'lik 20 mm çelik küp 2 s'de 4,3 K soğur, havada 0,13 K.
 
 Denklemler ve doğrulama: [Sıvılar](../fizik/07-sivilar.md).
 
@@ -859,6 +869,16 @@ ESP32 seçiliyken **Örnek kodu yükle: kumandalı araba (Bluepad32)** hazır bi
 ### Radyo ortamı
 
 Wi-Fi, BLE ve Bluetooth sinyalleri uzaklıkla, engellerle ve gövdelerle zayıflar. Alttaki **RF** sekmesinde cihazlar, sinyal gücü (RSSI), kanal ve saniyedeki paket sayısı görünür. **Sönümleme**, **Dalgalar** ve **Bağlantı çizgileri** seçenekleri radyo görselleştirmesini açar / kapatır. IR kumanda yalnızca görüş hattında çalışır; tuşları denetçideki **IR kumanda tuşları (NEC)** bölümündedir. Matematiği: [Radyo](../fizik/06-radyo.md).
+
+Hareket eden gövdeler radyoyu fiziğin onları koyduğu yerde gölgeler; cihazlar da yerleriyle birlikte gider. Uzaklaşan bir robot sinyalini kaybeder, kapanan çelik kapı aradaki ışından 20 dB alır. Kayıp malzemeden gelir (adı Türkçe ya da İngilizce olsun):
+
+| Malzeme | Kayıp |
+| --- | --- |
+| Metal | 20 dB |
+| Karbon ve beton | 12 dB |
+| Ahşap ve MDF | 4 dB |
+| Plastik | 2 dB |
+| Su | 20 dB |
 
 ## Etkin ve devre dışı nesneler
 

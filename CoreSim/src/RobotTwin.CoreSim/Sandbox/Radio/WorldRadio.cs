@@ -43,10 +43,29 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
         public static Func<Vec3> Axis(WorldObject o, Vec3 local) => () => o.Pose.Orientation.Rotate(local).Normalized();
 
         /// <summary>
-        /// Builds the medium. <paramref name="simulator"/> (optional) lets IR LEDs sample their
-        /// drive; <paramref name="position"/> overrides object positions (live 3D poses).
+        /// [shared] How much a body shadows a 2.4 GHz ray through it (dB), from the material the physics gives it (its Turkish
+        /// or English name alike): metal blocks it, carbon fibre conducts, concrete and water absorb, wood and plastics barely.
         /// </summary>
-        public static RadioMedium Build(WorldDocument world, WorldCircuit? circuit, PartLibrary library, Func<WorldObject, Vec3>? position = null)
+        public static double RadioLossDb(WorldObject o)
+        {
+            if (WorldPhysics.IsLiquid(o)) return 20.0;   // water absorbs 2.4 GHz within centimetres
+            return Mechanics.Materials.Canonical(o.Material) switch
+            {
+                "steel" or "aluminium" or "brass" or "zinc" => 20.0,
+                "carbon" => 12.0,
+                "concrete" or "asphalt" => 12.0,
+                "wood" or "mdf" or "tile" => 4.0,
+                "paper" or "foam" => 1.0,
+                _ => 2.0,
+            };
+        }
+
+        /// <summary>
+        /// Builds the medium. <paramref name="simulator"/> (optional) lets IR LEDs sample their
+        /// drive; <paramref name="position"/> overrides object positions (live 3D poses), <paramref name="orientation"/> their
+        /// turn: a moving body then shadows the radios where it is now.
+        /// </summary>
+        public static RadioMedium Build(WorldDocument world, WorldCircuit? circuit, PartLibrary library, Func<WorldObject, Vec3>? position = null, Func<WorldObject, Quat>? orientation = null)
         {
             var m = new RadioMedium();
             m.Propagation.Seed = RadioRandom.Hash("world:" + world.Title) ^ 0x5EED;
@@ -67,13 +86,26 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
 
             foreach (var o in world.Objects.Where(o => o.Kind == WorldObjectKind.Body))
             {
-                string mat = (o.Material ?? string.Empty).ToUpperInvariant();
-                double loss = mat.Contains("ÇELİK") || mat.Contains("CELIK") || mat.Contains("ALÜMİNYUM") || mat.Contains("ALUMINYUM") ? 20.0
-                    : mat.Contains("KARBON") ? 12.0 : mat.Contains("AHŞAP") || mat.Contains("MDF") ? 4.0 : 2.0;
+                double loss = RadioLossDb(o);   // [shared] "steel" shadowed as plastic (2 dB) while "çelik" blocked 20
                 double sx = o.SizeX, sy = o.Shape == "wheel" || o.Shape == "cylinder" || o.Shape == "sphere" ? o.SizeX : o.SizeY;
                 double sz = o.Shape == "wheel" || o.Shape == "sphere" ? o.SizeX : o.SizeZ;
                 if (Math.Max(sx, Math.Max(sy, sz)) < 0.03) continue;   // small parts do not shadow 12 cm waves
-                m.Propagation.Obstacles.Add(new RadioObstacle(o.Pose.Position + new Vec3(0, 0, sz / 2), new Vec3(sx / 2, sy / 2, sz / 2), o.Pose.Yaw * Math.PI / 180, loss, true, o.Name));
+                var box = new RadioObstacle(o.Pose.Position + new Vec3(0, 0, sz / 2), new Vec3(sx / 2, sy / 2, sz / 2), o.Pose.Yaw * Math.PI / 180, loss, true, o.Name);
+                if (position == null || o.IsStatic)
+                {
+                    m.Propagation.Obstacles.Add(box);
+                    continue;
+                }
+
+                // [shared] a moving body (a robot's metal chassis, a door, a vehicle) shadows the radios where the physics has it now
+                var body = o;
+                double up = sz / 2;
+                m.AddMovingObstacle(box, () =>
+                {
+                    var q = orientation?.Invoke(body) ?? body.Pose.Orientation;
+                    double yaw = Math.Atan2(2 * (q.W * q.Z + q.X * q.Y), 1 - 2 * (q.Y * q.Y + q.Z * q.Z));
+                    return (position(body) + q.Rotate(new Vec3(0, 0, up)), yaw);
+                });
             }
 
             // ---- ESP32 boards (free-standing or on designed boards)

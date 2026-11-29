@@ -40,6 +40,15 @@ namespace RobotTwin.CoreSim.Sandbox
 
             /// <summary>Conductance to the ambient air at the last step (W/K).</summary>
             public double GAmbient;
+
+            /// <summary>[shared] The solids of its part (a flexible body's pieces, a shell's walls): joints to any of them soften with it.</summary>
+            public readonly HashSet<SceneBody> Solids = new HashSet<SceneBody>();
+
+            /// <summary>[shared] Conductance to the liquids that wet it at the last step (W/K) and their temperature (°C).</summary>
+            public double GLiquid, TLiquid;
+
+            /// <summary>Its temperature at the start of the thermal step (°C): backward Euler's T(n), held through the sweeps.</summary>
+            public double T0;
         }
 
         private sealed class ThermalLink
@@ -98,10 +107,17 @@ namespace RobotTwin.CoreSim.Sandbox
                 var o = it.Object;
                 var mat = StructuralMaterial.For(o.Kind == WorldObjectKind.Board ? "FR4" : o.Material);
                 mat.Emissivity = SurfaceFinish.EmissivityOf(o, mat.Emissivity);   // [surface] polished, anodised, painted…
-                var size = SizeOf(it.Body);
-                double area = 2 * (size.X * size.Y + size.Y * size.Z + size.Z * size.X);
-                double mass = it.Body.IsStatic ? mat.Density * Math.Max(1e-7, size.X * size.Y * size.Z) : it.Body.Mass;
+                // [shared] the whole part: a flexible body's pieces and a shell's walls hold heat and lose it with its body (a
+                // flexible bar used to be only its first piece here, and cooled 11 % faster than the same rigid bar)
+                var solids = SolidsOf(it).ToList();
+                var size = ThermalSize(it);
+                static double BoxArea(Vec3 s) => 2 * (s.X * s.Y + s.Y * s.Z + s.Z * s.X);
+                double area = it.Walls != null ? solids.Sum(b => BoxArea(SizeOf(b))) : BoxArea(size);   // a shell's walls: both faces in the air
+                double mass = it.Flex != null || it.Walls != null
+                    ? solids.Sum(b => b.IsStatic ? mat.Density * Math.Max(1e-9, SizeOf(b).X * SizeOf(b).Y * SizeOf(b).Z) : b.Mass)
+                    : it.Body.IsStatic ? mat.Density * Math.Max(1e-7, size.X * size.Y * size.Z) : it.Body.Mass;
                 var node = new ThermalNode { Item = it, Material = mat, Capacity = Math.Max(0.05, mass * mat.SpecificHeat), Area = Math.Max(1e-5, area), T = Param(o, "temperature", _ambient) };
+                node.Solids.UnionWith(solids);
                 if (_circuit != null)
                 {
                     string prefix = WorldCircuit.Prefix(o.Id);
@@ -110,7 +126,8 @@ namespace RobotTwin.CoreSim.Sandbox
                 }
 
                 _thermal[o.Id] = node;
-                if (!_thermalByBody.ContainsKey(it.Body)) _thermalByBody[it.Body] = node;   // [bearing-heat]
+                foreach (var b in solids)
+                    if (!_thermalByBody.ContainsKey(b)) _thermalByBody[b] = node;   // [bearing-heat] a bearing on any of its solids
                 _thermalNodes.Add(node);
                 if (node.Devices.OfType<DcMotor>().FirstOrDefault() is { } motor) SplitMotor(o, node, motor, mass);
                 if (node.Devices.OfType<Battery>().FirstOrDefault() is { } battery)
@@ -196,6 +213,13 @@ namespace RobotTwin.CoreSim.Sandbox
             _motorThermal.Add(mt);
         }
 
+        /// <summary>
+        /// [shared] A liquid's natural convection coefficient (W/m²K) on a small part: still water's ~500, thinner for a more
+        /// viscous liquid as (μ_water/μ)^¼ (sunflower oil ~180, honey ~50). The liquid stays at its own temperature (its
+        /// "temperature" parameter, the room's by default): a bath much larger than the part.
+        /// </summary>
+        public static double LiquidConvection(LiquidKind kind) => 500 * Math.Pow(0.001 / Math.Max(1e-4, kind.Viscosity), 0.25);
+
         private static Vec3 SizeOf(SceneBody body)
         {
             var solid = Analysis.Geometry.Solid.FromShape(body.EffectiveShape);
@@ -203,9 +227,12 @@ namespace RobotTwin.CoreSim.Sandbox
             return new Vec3(Math.Max(1e-3, size.X), Math.Max(1e-3, size.Y), Math.Max(1e-3, size.Z));
         }
 
+        /// <summary>[shared] The part's extent for its heat: a flexible body's whole length, not its first piece.</summary>
+        private static Vec3 ThermalSize(Item it) => it.Flex != null ? FlexSize(it.Object) : SizeOf(it.Body);
+
         private static double Footprint(ThermalNode n)
         {
-            var s = SizeOf(n.Item.Body);
+            var s = ThermalSize(n.Item);
             return Math.Max(s.X * s.Y, Math.Max(s.Y * s.Z, s.Z * s.X));
         }
 
@@ -331,7 +358,8 @@ namespace RobotTwin.CoreSim.Sandbox
                 foreach (var n in _thermalNodes)
                     if (!n.Inner) n.Power += TakeGasHeat(n.Item.Object.Id, h) + TakeJetHeat(n.Item.Object.Id, h);   // [gas] hot gas heats the vessel wall, a jet what it hits
 
-            // Convection (natural → forced by the real air speed) and linearised radiation to ambient.
+            // Convection (natural → forced by the real air speed) and linearised radiation to ambient; [shared] the part of its
+            // surface a liquid wets gives its heat to the liquid instead (still water ~500 W/m²K against the air's ~10).
             const double sigma = 5.670374419e-8;
             foreach (var n in _thermalNodes)
             {
@@ -339,15 +367,36 @@ namespace RobotTwin.CoreSim.Sandbox
                 double hc = Math.Max(6, 10.45 - v + 10 * Math.Sqrt(v));
                 double tk = n.T + 273.15, ta = _ambient + 273.15;
                 double hr = n.Material.Emissivity * sigma * (tk * tk + ta * ta) * (tk + ta);
-                n.GAmbient = (hc + hr) * n.Area;
+                double wet = 0, gl = 0, gt = 0;
+                if (_liquids.Count > 0 && n.Solids.Count > 0)
+                {
+                    foreach (var l in _liquids)
+                    {
+                        double a = 0;
+                        foreach (var b in n.Solids) a += l.Body.WettedArea(b);
+                        if (!(a > 0)) continue;
+                        a = Math.Min(a, n.Area - wet);
+                        double hl = LiquidConvection(l.Body.Kind);
+                        wet += a;
+                        gl += hl * a;
+                        gt += hl * a * Param(l.Object, "temperature", _ambient);
+                    }
+                }
+
+                n.GLiquid = gl;
+                n.TLiquid = gl > 0 ? gt / gl : _ambient;
+                n.GAmbient = (hc + hr) * Math.Max(0, n.Area - wet);
             }
 
-            // Backward Euler on the network, Gauss–Seidel sweeps (unconditionally stable).
+            // Backward Euler on the network, Gauss–Seidel sweeps (unconditionally stable). Each sweep solves the same step from
+            // T(n): it used the last sweep's T instead, so three sweeps were three steps and every part heated and cooled three
+            // times too fast (a 20 mm steel cube in still air lost 1.76 K in 10 s for the 0.60 K its 12.8 W/m²K give).
+            foreach (var n in _thermalNodes) n.T0 = n.T;
             for (int sweep = 0; sweep < 3; sweep++)
             {
                 foreach (var n in _thermalNodes)
                 {
-                    double num = n.Capacity / h * n.T + n.Power + n.GAmbient * _ambient, den = n.Capacity / h + n.GAmbient;
+                    double num = n.Capacity / h * n.T0 + n.Power + n.GAmbient * _ambient + n.GLiquid * n.TLiquid, den = n.Capacity / h + n.GAmbient + n.GLiquid;
                     foreach (var l in _thermalLinks)
                     {
                         if (l.A == n)
@@ -448,7 +497,7 @@ namespace RobotTwin.CoreSim.Sandbox
             double factor = n.Material.YieldFactor(n.T);
             foreach (var sj in Scene.Joints)
             {
-                if (sj.A != n.Item.Body && sj.B != n.Item.Body) continue;
+                if (!n.Solids.Contains(sj.A) && (sj.B == null || !n.Solids.Contains(sj.B))) continue;
                 if (_baseBreak.TryGetValue(sj, out double baseForce)) sj.BreakForce = baseForce * Math.Max(0.01, factor);
                 if (state == "eriyor" && !n.Melted && sj.Enabled)
                 {

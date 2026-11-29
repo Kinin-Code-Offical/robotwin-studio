@@ -71,6 +71,7 @@ namespace RobotTwin.CoreSim.Analysis
                 var scene = runner.Physics?.Scene;
                 if (scene == null) return;
                 scene.MaxSubstep = acc.MaxSubstep / 2;
+                runner.Physics!.SubstepScale = 0.5;   // [shared] a flexible body's own substep halves too
                 scene.Iterations = Math.Max(scene.Iterations, acc.Iterations);
                 scene.SleepEnabled = acc.Sleep;
                 var probe = new WorldProbe(runner, s, temp, Array.Empty<string>());

@@ -151,7 +151,7 @@ namespace RobotTwin.CoreSim.Sandbox
             it.Flex = pieces.ToList();
             it.FlexLengths = lengths;
             it.FlexAxis = p.AxisU;
-            var info = new FlexInfo { Plate = p, Yield = mat.Yield, Length = p.Lu, Piece = cu, RootStatic = o.IsStatic, PlateD = d, PlateNu = nu };
+            var info = new FlexInfo { Plate = p, Yield = mat.Yield, Length = p.Lu, Piece = cu, RootStatic = o.IsStatic, PlateD = d, PlateNu = nu, Material = mat, Yield0 = mat.Yield };
             it.FlexInfo = info;
             Vec3 U = q.Rotate(Along(p.AxisU, 1)), V = q.Rotate(Along(p.AxisV, 1));
             double maxOmega = 0;
@@ -218,7 +218,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 maxOmega = Math.Max(maxOmega, 2 * Math.Sqrt(Math.Max(kAboutV / iV, kAboutU / iU)));
             }
 
-            if (maxOmega > 0) Scene.MaxSubstep = Math.Min(Scene.MaxSubstep, Math.Max(1e-5, 6 / maxOmega));
+            NoteFlexOmega(maxOmega, 1e-5);   // [shared] coarse alone, fine when it touches something
         }
 
         /// <summary>

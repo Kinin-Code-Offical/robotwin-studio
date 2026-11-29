@@ -124,10 +124,10 @@ Installer (needs Visual Studio C++ tools): `powershell -ExecutionPolicy Bypass -
 
 Next (the full list: [docs/gelistirici/YOL_HARITASI.md](docs/gelistirici/YOL_HARITASI.md), in Turkish):
 
-- Embedded: RP2040 and STM32; on the ESP32 emulator Bluetooth Classic (BluetoothSerial), NimBLE and Bluepad32; FastLED 3.10 and a saved Wi-Fi network kept across a restart in the fast mode.
+- Embedded: the RP2040 and STM32 boards on their own chip emulators (they run on the fast mode's model today), the Pico W's radio among them; Bluepad32 on the ESP32 emulator.
 - Robotics: an end-to-end run with MoveIt against a real ROS 2 install.
 - Performance: the liquid's pour step toward real time; the frame cost of scenes with hundreds of boards.
-- Physics: flexible structures.
+- Physics: curved shells (a tube going oval, local buckling, a dome's membrane); beams, plates, rods and tubes already bend.
 - Testing: a run on real boards.
 
 ## License
@@ -528,10 +528,10 @@ Ayrıntılar: [docs/PROJECT_STRUCTURE.md](docs/PROJECT_STRUCTURE.md), mimari: [d
 
 Sıradaki işler (ayrıntılı liste: [docs/gelistirici/YOL_HARITASI.md](docs/gelistirici/YOL_HARITASI.md)):
 
-- **Gömülü:** RP2040 ve STM32; ESP32 emülatöründe klasik Bluetooth (BluetoothSerial), NimBLE ve Bluepad32; hızlı modda FastLED 3.10 ve kayıtlı Wi-Fi ağının yeniden başlatmada korunması.
+- **Gömülü:** RP2040 ve STM32 kartlarının kendi yonga emülatörleri (bugün hızlı modun modelinde çalışıyorlar), Pico W'nin radyosu da; ESP32 emülatöründe Bluepad32.
 - **Robotik:** gerçek bir ROS 2 kurulumuyla MoveIt'in uçtan uca denemesi.
 - **Performans:** sıvının dökme adımının gerçek zamana inmesi; yüzlerce kartlı sahnelerin kare maliyeti.
-- **Fizik:** esnek yapılar.
+- **Fizik:** eğri kabuklar (borunun ovalleşmesi, yerel burkulma, kubbe zarı); kirişler, plakalar, çubuklar ve borular zaten eğiliyor.
 - **Test:** gerçek kartlarla deneme.
 
 ## Katkı, güvenlik, belgeler

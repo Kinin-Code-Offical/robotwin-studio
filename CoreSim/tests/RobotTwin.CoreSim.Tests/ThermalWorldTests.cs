@@ -46,14 +46,15 @@ namespace RobotTwin.CoreSim.Tests
             var sim = new AnalogSimulator(wc.Compiled.Circuit, new AnalogOptions { MaxStep = 1e-3 });
             sim.Initialize(InitialState.OperatingPoint);
             var p = WorldPhysics.Build(w, Geometry, wc);
-            for (int i = 0; i < 20000; i++)
+            // a minute: the heat reaches the bracket through the gearbox and the screws behind the can (in 20 s it had not yet)
+            for (int i = 0; i < 60000; i++)
             {
                 sim.Step(1e-3);
                 p.Advance(1e-3, sim);
             }
 
             double tm = p.TemperatureOf(motor.Id), tb = p.TemperatureOf(bracket.Id), amb = w.Environment.AmbientC;
-            _out.WriteLine($"20 s stalled: motor {tm:F2} °C ({p.HeatOf(motor.Id):F2} W), PLA bracket {tb:F3} °C, ambient {amb:F1} °C");
+            _out.WriteLine($"60 s stalled: motor {tm:F2} °C ({p.HeatOf(motor.Id):F2} W), PLA bracket {tb:F3} °C, ambient {amb:F1} °C");
             Assert.True(p.HeatOf(motor.Id) > 1, "a stalled TT motor dissipates watts in its winding");
             Assert.True(tm > amb + 0.8, "the motor heats");
             Assert.True(tb > amb + 0.001, "heat flows through the screw joint into the bracket");
@@ -145,14 +146,23 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True(rHot > 1.1 * dc.Resistance, "the winding resistance rose with temperature");
             Assert.True(pol40 > 0.2, "alkaline cells sag under a long heavy load");
 
-            // Held stalled for two minutes the winding cooks — a real TT does that too — while the bracket stays cool.
-            Run(80000, 40000);
-            var burn = sim.DrainEvents().FirstOrDefault(e => e.Message.Contains("yandı"));
-            _out.WriteLine($"120 s: {burn.Time:F0} s → {burn.Message}; PLA bracket {p.TemperatureOf(bracket.Id):F2} °C");
-            Assert.True(dc.IsFailed, "two minutes stalled burns the winding");
-            Assert.True(p.TemperatureOf(bracket.Id) < amb + 3, "even then the PLA bracket stays near ambient");
+            // Held stalled for minutes the winding passes its class B limit (130 °C) and burns while the bracket stays cool: the
+            // can (~14 J/K, ~35 K/W to the air) takes minutes to warm, the winding rides ~45 K above it. (It burned within two
+            // minutes while the heat network ran each step three times.)
+            int at = 40000;
+            while (!dc.IsFailed && at < 600000)
+            {
+                Run(10000, at);
+                at += 10000;
+            }
 
-            Run(60000, 120000);
+            var burn = sim.DrainEvents().FirstOrDefault(e => e.Message.Contains("yandı"));
+            _out.WriteLine($"{at / 1000} s: {burn.Time:F0} s → {burn.Message}; PLA bracket {p.TemperatureOf(bracket.Id):F2} °C");
+            Assert.True(dc.IsFailed, "minutes stalled burn the winding");
+            Assert.InRange(burn.Time, 150, 600);
+            Assert.True(p.TemperatureOf(bracket.Id) < amb + 5, "even then the PLA bracket stays near ambient");
+
+            Run(60000, at);
             _out.WriteLine($"60 s later, no current: cell polarization {cells.PolarizationVoltage:F3} V");
             Assert.True(cells.PolarizationVoltage < 0.1 * pol40, "the cells recover once the load is gone");
         }

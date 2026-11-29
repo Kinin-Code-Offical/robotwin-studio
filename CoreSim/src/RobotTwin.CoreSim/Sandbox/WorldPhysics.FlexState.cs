@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using RobotTwin.CoreSim.Analysis.Fem;
 using RobotTwin.CoreSim.Mechanics;
 
@@ -73,6 +74,12 @@ namespace RobotTwin.CoreSim.Sandbox
             public bool RootStatic, Yielded, Plastic;
             public FlexReading Last;
 
+            // [shared] its material at its temperature: E and the yield stress follow StructuralMaterial's curves (a warm PLA
+            // arm sags, past its glass transition it droops), from the build's values at 25 °C
+            public StructuralMaterial? Material;
+            public double Yield0, PlateD0, Softening = 1;
+            public List<(SceneJoint Joint, Vec3? K, Vec3? C)>? Springs;
+
             /// <summary>[flex-plate] A plate's lattice (null for a beam), its D and ν, and its sides' joints (direction 0 u, 1 v; the width each carries; the piece it ends at).</summary>
             public FlexPlate? Plate;
             public double PlateD, PlateNu;
@@ -85,7 +92,7 @@ namespace RobotTwin.CoreSim.Sandbox
             return new FlexInfo
             {
                 K = k, SideA = sideA, SideB = sideB, Yield = mat.Yield, Length = length, Piece = piece, Centre0 = centre0,
-                RootStatic = o.IsStatic
+                RootStatic = o.IsStatic, Material = mat, Yield0 = mat.Yield
             };
         }
 
@@ -113,12 +120,43 @@ namespace RobotTwin.CoreSim.Sandbox
             return (sigma, tau, Math.Sqrt(sigma * sigma + 3 * tau * tau));
         }
 
+        /// <summary>
+        /// [shared] A flexible body at its temperature: its springs' stiffness scaled by E(T)/E(25 °C), their damping by the
+        /// square root (the same damping ratio), the yield stress and a plate's D by the material's own factors.
+        /// </summary>
+        private void Soften(Item it, FlexInfo f, double tempC)
+        {
+            if (f.Material == null) return;
+            double k = f.Material.ModulusFactor(tempC);
+            if (Math.Abs(k - f.Softening) < 0.002) return;
+            if (f.Springs == null)
+            {
+                var solids = new HashSet<SceneBody>(it.Flex!);
+                f.Springs = _flexJoints.Where(j => solids.Contains(j.A) || (j.B != null && solids.Contains(j.B)))
+                    .Select(j => (j, j.AngularDriveStiffnessAxes, j.AngularDriveDampingAxes)).ToList();
+                f.PlateD0 = f.PlateD;
+            }
+
+            f.Softening = k;
+            double c = Math.Sqrt(Math.Max(0, k));
+            foreach (var (joint, stiffness, damping) in f.Springs)
+            {
+                if (stiffness is { } s) joint.AngularDriveStiffnessAxes = s * Math.Max(1e-6, k);
+                if (damping is { } d) joint.AngularDriveDampingAxes = d * c;
+            }
+
+            f.Yield = f.Yield0 * f.Material.YieldFactor(tempC);
+            if (f.Plate != null) f.PlateD = f.PlateD0 * k;
+            Scene.Wake(it.Body);
+        }
+
         private void StepFlex()
         {
             foreach (var it in _items.Values)
             {
                 var f = it.FlexInfo;
                 if (f == null || it.Flex == null || it.FlexLengths == null) continue;
+                if (_thermal.TryGetValue(it.Object.Id, out var heat)) Soften(it, f, heat.T);   // [shared]
                 if (f.Plate != null)
                 {
                     StepFlexPlate(it, f);   // [flex-plate]

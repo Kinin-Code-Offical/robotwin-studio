@@ -1250,13 +1250,21 @@ namespace RobotTwin.CoreSim.Mechanics
         /// [phys] Newton's third law: every push a wall gave a particle (pressure and contact) pushes the body back. Summed
         /// over the substeps as an average force and moment over the liquid's step.
         /// </summary>
+        // [shared] how many particles touch each body now: the face the liquid wets (for the heat it takes away)
+        private readonly Dictionary<SceneBody, int> _wet = new Dictionary<SceneBody, int>();
+
+        /// <summary>[shared] The surface of <paramref name="body"/> the liquid wets now (m²): each particle touching it covers a spacing² of its face.</summary>
+        public double WettedArea(SceneBody body) => _wet.TryGetValue(body, out int n) ? n * Spacing * Spacing : 0;
+
         private void Couple(double h, double stepDt)
         {
+            _wet.Clear();
             if (_near.Count == 0) return;
             int nb = _near.Count;
             var force = new Vec3[nb];
             var moment = new Vec3[nb];
             var touched = new bool[nb];
+            var wet = new int[nb];
             double scale = Mass / (h * stepDt);
             for (int i = 0; i < Count; i++)
             {
@@ -1264,6 +1272,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 {
                     int ws = i * Slots + s, b = _wb[ws];
                     if (b < 0) continue;
+                    wet[b]++;
                     var imp = new Vec3(_imp[3 * ws], _imp[3 * ws + 1], _imp[3 * ws + 2]);
                     if (imp.LengthSquared == 0) continue;
                     var f = imp * -scale;
@@ -1276,6 +1285,7 @@ namespace RobotTwin.CoreSim.Mechanics
 
             for (int b = 0; b < nb; b++)
             {
+                if (wet[b] > 0) _wet[_near[b]] = wet[b];
                 if (!touched[b]) continue;
                 var body = _near[b];
                 _forces.TryGetValue(body, out var f0);

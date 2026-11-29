@@ -54,8 +54,12 @@ Testleri kendiniz çalıştırmak için: `dotnet test RobotWinStudio.sln`. Her t
 | Aynı çubuğun kök gerilmesi (M·r/I) | 6,161 MPa | 6,145 MPa | −0,016 MPa | −0,3 % | ±3 % |
 | Ø20 × 1 × 600 mm alüminyum boru, uç sehimi (I = π(r⁴dış − r⁴iç)/4) | 0,1374 mm | 0,1375 mm | +0,0001 mm | +0,07 % | ±3 % |
 | Aynı borunun ilk eğilme frekansı | 52,85 Hz | 53,33 Hz | +0,48 Hz | +0,9 % | ±3 % |
+| 300 × 25 × 2 mm çelik çubuk, esnek ve rijit, 120 °C'den durgun havada 5 s soğuma | −1,768 K (rijit) | −1,768 K | 0 K | 0 % | ±2 % |
+| Serbest esnek çubuğa 0,5 N sabit itiş: 0,2 s'deki yol (½·F/m·t²), kökte ve uçta | 84,93 mm | 84,90 / 84,90 mm | −0,03 mm | −0,04 % | ±3 % |
+| 150 × 20 × 3 mm PLA cetvelin 55 °C'deki sehimi, 25 °C'dekine oranla (E(25)/E(55)) | ×1,453 | ×1,454 | +0,001 | +0,07 % | ±3 % |
+| Kenetli çelik cetvele 28 mm'den düşen 50 g blok: en büyük mekanik enerjisi | 259,96 mJ (başlangıç) | 259,96 mJ | 0 mJ | 0 % | +0,1 % |
 
-**Test:** `FlexBodyTests`, `FlexPlateTests`, `FlexRodTests`. Plaka varsayılan 6 hücreyle; burulma kipi hücreler küçüldükçe Leissa'ya yaklaşır (6 → 10 hücre: −%3,8 → −%1,9).
+**Test:** `FlexBodyTests`, `FlexPlateTests`, `FlexRodTests`, `SharedPhysicsTests` (esnek gövde dünyanın geri kalanı için tek parça: ısı, sabit itiş, tetik, sıcaklıkla sertlik, temasta enerji). Plaka varsayılan 6 hücreyle; burulma kipi hücreler küçüldükçe Leissa'ya yaklaşır (6 → 10 hücre: −%3,8 → −%1,9).
 
 ### Zaman adımı yakınsaması
 
@@ -113,8 +117,10 @@ Yığında bloklar ikide bir 2 mm kaydırılmıştır, hiçbir arayüz simetrik 
 | --- | --- | --- | --- | --- | --- |
 | 1B geçici iletim (Fourier serisi), en büyük hata | — | 0,0174 K / 80 K | — | %0,02 | 0,1 K |
 | Isıtılan plakanın konveksiyon enerji dengesi | 18,797 K | 18,798 K | +0,001 K | +0,005 % | ±2 % |
+| Dünyada 20 mm çelik küp, 80 °C'den 20 °C durgun havada 10 s (toplu ısı dengesi: h 10,45 W/m²K ve ε 0,3 ışınım) | 79,4057 °C | 79,4057 °C | 0 K | 0 % | soğumanın ±%1'i |
+| Kilitli TT motoru 4×AA'da: sargının 130 °C'yi geçip yandığı an (gövde ~14 J/K, havaya ~35 K/W, sargı gövdenin ~45 K üstünde) | ~220 s | 203 s | — | — | 150–600 s |
 
-**Test, kaynak, koşullar ve geçerlilik:** `ThermalValidationTests`. Referanslar: 1B geçici iletimin Fourier serisi çözümü, ısıtılan plakanın enerji dengesi. Geçerlilik: [Isı](../fizik/03-isi.md) bölümünün geçerlilik aralığı.
+**Test, kaynak, koşullar ve geçerlilik:** `ThermalValidationTests`, `SharedPhysicsTests`, `ThermalWorldTests`. Referanslar: 1B geçici iletimin Fourier serisi çözümü, ısıtılan plakanın enerji dengesi. Geçerlilik: [Isı](../fizik/03-isi.md) bölümünün geçerlilik aralığı.
 
 ## 4. Aerodinamik ve uçuş
 
@@ -197,12 +203,13 @@ Blok düşerken hücre 3,3 mm'dir ve akış hâlâ gelişmektedir (cisim ivmelen
 | Su bardağı şablonu: kâseye dökülen su (ESP32 + SG90) | — | %97 | — | — | > %60 |
 | Baraj yıkılması, cephe x/a (Martin ve Moyce 1952), T = 0,84 … 2,98 | 1,22 … 3,67 | 1,25 … 3,82 | — | +2,8 … +7,8 % | ±12 % |
 | Hassas render, su bardağı: parçacık / kütle / en büyük sıkışma | — / 192,67 g / 0 | 41 760 / 192,7 g / %0,01 | — | — | tolerans %0,2 |
+| 80 °C'lik 20 mm çelik küp 20 °C suya bırakıldı: 2 s'de soğuma, suda / havada (su ~500 W/m²K) | — | 4,345 K / 0,132 K | — | ×33 | > ×15 |
 
 Bardaktaki suyun başlangıçtaki ortalama hızı, bu testte güçsüz servoya asılı bardağın hafif sallanmasından ve PBF'nin serbest yüzeyindeki birkaç parçacığın titreşiminden gelir; render'ın 0,1 ms adımında sıkışma %0,01'e iner.
 
 Baraj yıkılması deneyinde kapak bir anda kalkmadığı için sayısal yöntemler deneyin genelde %5–10 önünde gider. Ayrıntılar: [Sıvılar](../fizik/07-sivilar.md).
 
-**Test, kaynak, koşullar ve geçerlilik:** `LiquidTests`. Referanslar: hidrostatik basınç ve kaldırma, Martin ve Moyce 1952 baraj yıkılması deneyi. Koşullar: su 998,2 kg/m³, boyutlar satırlarda. Geçerlilik: [Sıvılar](../fizik/07-sivilar.md) bölümünün Sınırlar kısmı.
+**Test, kaynak, koşullar ve geçerlilik:** `LiquidTests`, `SharedPhysicsTests` (sıvının ıslattığı yüzeyden aldığı ısı). Referanslar: hidrostatik basınç ve kaldırma, Martin ve Moyce 1952 baraj yıkılması deneyi. Koşullar: su 998,2 kg/m³, boyutlar satırlarda. Geçerlilik: [Sıvılar](../fizik/07-sivilar.md) bölümünün Sınırlar kısmı.
 
 ## 7. Gaz ve roket
 

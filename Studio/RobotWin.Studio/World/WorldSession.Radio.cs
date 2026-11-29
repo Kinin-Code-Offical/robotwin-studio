@@ -36,7 +36,9 @@ namespace RobotWin.Studio.World
             if (World == null || Circuit == null) return;
             try
             {
-                Radio = WorldRadio.Build(World, Circuit, _library);
+                // [shared] the radios and the bodies that shadow them where the physics has them (the run's poses, as the headless
+                // runner gives them): without these a robot driving away kept the signal it started with
+                Radio = WorldRadio.Build(World, Circuit, _library, o => Physics?.PoseOf(o.Id)?.Position ?? o.Pose.Position, o => Physics?.PoseOf(o.Id)?.Orientation ?? o.Pose.Orientation);
             }
             catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException)
             {
