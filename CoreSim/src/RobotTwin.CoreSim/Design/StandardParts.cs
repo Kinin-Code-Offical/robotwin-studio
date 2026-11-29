@@ -35,6 +35,7 @@ namespace RobotTwin.CoreSim.Design
             RegisterDisplays(lib);
             Esp32Parts.Register(lib);
             Rp2040Parts.Register(lib);   // [rp2040]
+            Stm32Parts.Register(lib);    // [stm32]
             WirelessParts.Register(lib);   // [radio] wireless / USB parts (Design/WirelessParts.cs)
             SensingParts.Register(lib);    // [sense] line sensors, cameras, LiDAR, GPS, compass, encoder motors (Design/SensingParts.cs)
             MotionParts.Register(lib);     // [stepper] stepper motors and the A4988 driver (Design/MotionParts.cs)

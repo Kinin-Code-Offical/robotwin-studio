@@ -243,6 +243,65 @@ void loop() {
             }
         }
 
+        private const string PicoWBt = @"#include <SerialBT.h>
+void setup() {
+  Serial.begin(115200);
+  SerialBT.setName(""PicoW Robot"");
+  SerialBT.begin();
+}
+void loop() {
+  while (SerialBT.available()) {
+    char c = SerialBT.read();
+    SerialBT.write((char)toupper(c));
+  }
+  delay(1);
+}
+";
+
+        private const string EspBtMaster = @"#include <BluetoothSerial.h>
+BluetoothSerial bt;
+void setup() {
+  Serial.begin(115200);
+  bt.begin(""esp-master"", true);
+  bool ok = bt.connect(""PicoW Robot"");
+  bt.print(""merhaba\n"");
+  String back = bt.readStringUntil('\n');
+  Serial.printf(""BAGLANDI %d ESP aldi '%s'\n"", ok, back.c_str());
+}
+void loop() { delay(10); }
+";
+
+        /// <summary>
+        /// [pico-w] A Pico W's Arduino-Pico SerialBT (Bluetooth Classic SPP on its CYW43439): an ESP32 master finds it by the name
+        /// setName() gave, connects and what it sends comes back upper-cased, over the world's radio.
+        /// </summary>
+        [Esp32Fact]
+        public void APicoWsSerialBtTalksToAnEsp32Master()
+        {
+            var lib = PartLibrary.Default;
+            var w = new WorldDocument();
+            var pico = w.AddComponent(lib, Rp2040Parts.PicoWId, new WorldPose());
+            pico.Firmware = new FirmwareSource { FileName = "bt.ino", Source = PicoWBt };
+            var esp = w.AddComponent(lib, Esp32Parts.DevKitCId, new WorldPose { X = 1.0 });
+            esp.Firmware = new FirmwareSource { FileName = "master.ino", Source = EspBtMaster };
+            var options = new RunnerOptions
+            {
+                Rp2040Builder = PicoBuilder(_dir),
+                Esp32Builder = src =>
+                {
+                    var build = new Esp32SketchCompiler().Compile(src, Path.Combine(_dir, "esp32"));
+                    Assert.True(build.Success, string.Join("\n", build.Diagnostics) + "\n" + build.Log);
+                    return build.DllPath;
+                }
+            };
+            using var runner = new WorldRunner(w, options);
+            for (int i = 0; i < 400; i++) runner.Step(0.01);
+            foreach (var e in runner.DrainEvents()) _out.WriteLine($"[{e.Time:0.000}] {e.Source}: {e.Message}");
+            string text = string.Concat(runner.ReadSerial(null, false).Values);
+            _out.WriteLine(text);
+            Assert.Contains("BAGLANDI 1 ESP aldi 'MERHABA'", text);
+        }
+
         private const string WifiSketch = @"
 #include <WiFi.h>
 void setup() {

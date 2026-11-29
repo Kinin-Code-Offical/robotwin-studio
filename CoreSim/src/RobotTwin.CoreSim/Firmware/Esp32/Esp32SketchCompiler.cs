@@ -90,13 +90,21 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
         /// <summary>[rp2040] A Raspberry Pi Pico's: Arduino-Pico's names, and the HAL built as an RP2040's.</summary>
         private const string Rp2040Defines = " /DARDUINO=10819 /DARDUINO_ARCH_RP2040=1 /DARDUINO_RASPBERRY_PI_PICO=1 /DPICO_RP2040=1 /DROBOTWIN_RP2040=1";
 
-        /// <summary>[rp2040] The chip the sketch is built for: "esp32" (the default) or "rp2040" (a Raspberry Pi Pico).</summary>
+        /// <summary>[stm32] An STM32 Blue Pill's: STM32duino's names, and the HAL built as an STM32's.</summary>
+        private const string Stm32Defines = " /DARDUINO=10819 /DARDUINO_ARCH_STM32=1 /DARDUINO_BLUEPILL_F103C8=1 /DSTM32F1xx=1 /DSTM32F103xB=1 /DROBOTWIN_STM32=1";
+
+        /// <summary>
+        /// [rp2040] The chip the sketch is built for: "esp32" (the default), "rp2040" (a Raspberry Pi Pico) or [stm32] "stm32"
+        /// (a Blue Pill; a sketch that starts with <see cref="Design.Stm32Parts.Marker"/> is built as one whatever this says).
+        /// </summary>
         public string Target { get; set; } = "esp32";
 
         public bool IsRp2040 => string.Equals(Target, "rp2040", StringComparison.OrdinalIgnoreCase);
 
+        public bool IsStm32 => string.Equals(Target, "stm32", StringComparison.OrdinalIgnoreCase);
+
         /// <summary>The flags the HAL itself is built with (its chip's).</summary>
-        private string ShimFlags => IsRp2040 ? CommonFlags + " /DROBOTWIN_RP2040=1" : CommonFlags;
+        private string ShimFlags => IsRp2040 ? CommonFlags + " /DROBOTWIN_RP2040=1" : IsStm32 ? CommonFlags + " /DROBOTWIN_STM32=1" : CommonFlags;
 
         private const string CommonFlags = "/nologo /O2 /EHsc /std:c++17 /Zc:__cplusplus /utf-8 /MT /W3 /wd4996 /wd4244 /wd4267 /wd4305 /wd4018 /wd4838 /wd4309 /wd4068 /diagnostics:column";
 
@@ -170,6 +178,12 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
         {
             if (sketchSourceOrPath == null) throw new ArgumentNullException(nameof(sketchSourceOrPath));
             if (string.IsNullOrWhiteSpace(outputDir)) throw new ArgumentException("Output directory required.", nameof(outputDir));
+            if (sketchSourceOrPath.StartsWith(Design.Stm32Parts.Marker, StringComparison.Ordinal))
+            {
+                Target = "stm32";   // [stm32] a Blue Pill's sketch, whichever builder it came through
+                sketchSourceOrPath = sketchSourceOrPath.Substring(Design.Stm32Parts.Marker.Length);
+            }
+
             if (sketchSourceOrPath.StartsWith(Design.Rp2040Parts.PicoWMarker, StringComparison.Ordinal))
             {
                 _picoW = true;
@@ -324,7 +338,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                 var libIncludes = new StringBuilder();
                 foreach (var dir in result.Libraries.SelectMany(l => l.IncludeDirs)) libIncludes.Append(" /I\"").Append(dir).Append('"');
                 // [pico-w] a Pico W's sketch (its marker on the first line) sees Arduino-Pico's Pico W names
-                var defines = new StringBuilder(!IsRp2040 ? BoardDefines
+                var defines = new StringBuilder(IsStm32 ? Stm32Defines : !IsRp2040 ? BoardDefines
                     : _picoW ? Rp2040Defines.Replace("/DARDUINO_RASPBERRY_PI_PICO=1", "/DARDUINO_RASPBERRY_PI_PICO_W=1 /DPICO_CYW43_SUPPORTED=1")
                     : Rp2040Defines);
                 if (vla != null && vla.Any) defines.Append(" /FI\"rw_vla.h\"");   // the rewritten declarations' type

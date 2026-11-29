@@ -10,6 +10,11 @@ void rw_no_loop1() {}
 
 bool rw_has_core1() { return &loop1 != &rw_no_loop1 || &setup1 != &rw_no_setup1; }
 
+/* [pico-w] Arduino-Pico's SerialBT (SerialBT.h): its address is the board's radio's */
+#include "SerialBT.h"
+SerialBT_ SerialBT;
+const uint8_t* SerialBT_::rw_radio_mac_for_bt() { return rw::radio_mac(); }
+
 void rw_core1_main() {
     setup1();
     for (;;) {

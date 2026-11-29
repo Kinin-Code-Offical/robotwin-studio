@@ -46,6 +46,7 @@ namespace RobotWin.Studio.Examples
             new ExampleProject("esp32-dimmer", "ESP32: PWM Işık Ayarı", "ESP32 DevKit V1, IO34'teki potansiyometreyi ADC ile okur ve IO25'teki LED'in parlaklığını LEDC PWM ile ayarlar. Kart üstündeki mavi LED yanıp söner.", "Başlangıç", "I.Chip", Esp32Dimmer),
             new ExampleProject("esp32-neopixel", "ESP32: NeoPixel Gökkuşağı", "ESP32 DevKit V1, IO5'e bağlı 8 LED'lik WS2812B şeridinde gökkuşağı döndürür (Adafruit_NeoPixel, RMT); IO34'teki potansiyometre parlaklığı ayarlar. Şerit renklerine göre 5 V'tan akım çeker.", "Başlangıç", "I.Chip", Esp32NeoPixel),
             new ExampleProject("pico-dual-core", "Pico: İki Çekirdek", "Raspberry Pi Pico iki çekirdeğiyle: çekirdek 0 GP26'daki potansiyometreyi ADC ile okur ve GP15'teki LED'in parlaklığını PWM ile ayarlar, çekirdek 1 kart üstündeki yeşil LED'i (GP25) kendi başına yakıp söndürür.", "Orta", "I.Chip", PicoDualCore),
+            new ExampleProject("bluepill-timer-servo", "STM32: Zamanlayıcı ve Servo", "STM32 Blue Pill'in zamanlayıcılarıyla: TIM1 PA8'deki servoyu 50 Hz'de PA0'daki potansiyometreye göre sürer, TIM2'nin kesmesi PC13'teki LED'i kendi başına yakıp söndürür.", "Orta", "I.Chip", BluePillTimerServo),
             new ExampleProject("motor-driver", "MOSFET ile Motor Sürme", "490 Hz PWM, lojik seviye MOSFET, serbest dolaşım diyodu ve 25GA-370 motor. Hız ve akımı izleyin.", "Orta", "I.Rotate", MotorDriver),
             new ExampleProject("opamp-amp", "Op-Amp Yükselteç", "TL072 ile 11× evirmeyen yükselteç. Giriş ve çıkışı osiloskopta karşılaştırın.", "Orta", "I.Scope", OpAmpAmplifier),
             new ExampleProject("power-7805", "7805 Güç Kaynağı", "12 V akü, 7805 regülatör ve yük. Yükü artırın, ısınmayı ve termal kapanmayı görün.", "Orta", "I.Bolt", PowerSupply),
@@ -165,6 +166,30 @@ namespace RobotWin.Studio.Examples
             L(led, "A", "LEDA");
             L(led, "K", "GND");
             pot.Parameters["position"] = "0.4";
+            return b.S;
+        }
+
+        /// <summary>[stm32] A Blue Pill: the pot on PA0 sets TIM1's 50 Hz servo pulse on PA8, TIM2's interrupt blinks PC13's LED.</summary>
+        private static Schematic BluePillTimerServo()
+        {
+            var b = new B("STM32: Zamanlayıcı ve Servo");
+            var lib = PartLibrary.Default;
+            var bp = b.Add(Stm32Parts.BluePillId, 0, 0, 0, ("firmware", "builtin:bluepill-timer-servo.ino"));
+            var pot = b.Add("pot-10k", -24, -6);
+            var servo = b.Add("servo-sg90", 24, 8);
+            void L(SchematicPart part, string pin, string net) => VehicleTemplates.Tie(b.S, lib, part, pin, net);
+            L(bp, "3V3", "3V3");
+            L(bp, "GND", "GND");
+            L(bp, "5V", "5V");
+            L(bp, "PA0", "POT");
+            L(bp, "PA8", "SERVO");
+            L(pot, "A", "3V3");
+            L(pot, "B", "GND");
+            L(pot, "W", "POT");
+            L(servo, "V+", "5V");
+            L(servo, "GND", "GND");
+            L(servo, "SIG", "SERVO");
+            pot.Parameters["position"] = "0.25";
             return b.S;
         }
 

@@ -375,7 +375,33 @@ How true it is, `PioTests`:
 - A two-instruction tick on PIO1 at a divider of 2078.125 raises IRQ 0 at 1 kHz, and its handler runs 501 times in 500 ms.
 - A sketch that polls the FIFO once a millisecond at 115200 baud overflows the 8-deep FIFO and loses characters, as on the board.
 
-Not yet: the Pico W's Bluetooth and a real-chip emulator.
+The Pico W's Bluetooth is there too: Arduino-Pico's `SerialBT` (Bluetooth Classic SPP) runs on the same radio model as an ESP32's `BluetoothSerial`. `setName()` names it. Without a name it is BTstack's "PicoW Serial" with the board's address. `while (SerialBT)` holds while a client is connected. In its test an ESP32 master finds the Pico W by its name and connects, and the text it sends comes back upper-cased (`Rp2040Tests`).
+
+Not yet: the Pico W's BLE and a real-chip emulator.
+
+## STM32 Blue Pill (STM32F103C8)
+
+The **STM32 Blue Pill** is under **Boards · STM32**. Its sketch is built with the same Arduino model as an STM32: the sketch and its libraries see STM32duino's names (`ARDUINO_ARCH_STM32`, `STM32F1xx`, `PA0`–`PA15`, `PB0`–`PB15`, `PC13`–`PC15`, `LED_BUILTIN` = PC13). What is the F103's own is as on the board:
+
+- The built-in LED is on PC13 and lights while the pin is **low** (the LED runs from 3V3 through 510 Ω to the pin). PC13–PC15 sink only 3 mA.
+- `analogRead()` gives 10 bits by default (12 with `analogReadResolution(12)`). The ADC is linear against VDDA (3.3 V) and sits on PA0–PA7, PB0 and PB1.
+- `analogWrite()` is a 1 kHz, 8-bit PWM on the pins with a timer channel (PA0–PA3, PA6–PA11, PA15, PB0, PB1, PB3–PB11, PB13–PB15). On a pin without one (such as PA4, PA5 or PB12) it is a level, high from half the range up.
+- `Serial` is USART1 (PA9 TX, PA10 RX). The sketch declares USART2 and USART3 itself: `HardwareSerial Serial2(PA3, PA2);`. All of them run bit by bit on their pins.
+- `Wire` is on PB7 (SDA) / PB6 (SCL). `SPI` is on PA5 (SCK), PA6 (MISO), PA7 (MOSI) and PA4 (SS).
+- `HardwareTimer`: TIM1–TIM4 count 72 MHz through their prescaler. Given µs or Hz, `setOverflow()` takes the prescaler STM32duino picks. The update interrupt comes at its own time, and a channel in a PWM mode drives its pin (`setPWM()`, or `setMode()` + `setCaptureCompare()`).
+- `EEPROM` needs no `begin()` (1 KB, written to the flash). `delay(ms)` ends on its millisecond, and `HAL_Delay()` takes one tick more.
+- The board itself: the 5V pin is the USB's VBUS, and a 662K LDO makes 3V3. NRST has a 10 kΩ pull-up, PA12 (USB D+) has the board's 10 kΩ pull-up, and there is a power LED. The board has no Wi-Fi or Bluetooth.
+
+How true it is, `Stm32Tests`:
+
+- 0.825 V on PA0 reads 256 in 10 bits.
+- A `Serial2` declared with a PA2 → PA3 wire comes back to itself at 9600 baud.
+- TIM2 at 100 Hz (72 MHz / 11 / 65454) interrupts 52 times in about 517 ms.
+- `delay(7)` lasts 7 ms.
+- PA8 makes a 1 kHz PWM at 64/255, while PA4 gives a level.
+- An MPU-6050 on PB7/PB6 answers.
+
+In the **STM32: Timers and a Servo** example on the start page, TIM1 drives the SG90 on PA8 at 50 Hz from the potentiometer on PA0, and TIM2's interrupt blinks the LED on PC13. In its test, with the potentiometer at 0.25 the pulse is 1749 µs and the servo turns to that angle. Its PCB routes 9/9 with a clean DRC.
 
 ## Code of boards in the world
 

@@ -47,6 +47,18 @@
 #define ARDUINO_BOARD "RASPBERRY_PI_PICO"
 #define ARDUINO_VARIANT "rpipico"
 #define F_CPU 133000000L
+#elif defined(ROBOTWIN_STM32)
+/* [stm32] the same HAL serves an STM32 Blue Pill (STM32duino's names): its sketch and libraries see an STM32F103C8 */
+#define ARDUINO_ARCH_STM32 1
+#define ARDUINO_BLUEPILL_F103C8 1
+#define STM32F1xx 1
+#define STM32F103xB 1
+#define ARDUINO_BOARD "BLUEPILL_F103C8"
+#define BOARD_NAME "BLUEPILL_F103C8"
+#define ARDUINO_VARIANT "PILL_F103Cx"
+#define F_CPU 72000000L
+#define VARIANT_H "variant_PILL_F103Cx.h"
+#define STM32_CORE_VERSION 0x020A0000
 #else
 #define ARDUINO_ARCH_ESP32 1
 #define ESP32 1
@@ -320,6 +332,21 @@ public:
     size_t getTotalHeap() { return 256 * 1024; }
 };
 extern RP2040 rp2040;
+#endif
+#ifdef ROBOTWIN_STM32
+/* [stm32] STM32duino's helpers next to Arduino's */
+#define INPUT_ANALOG ANALOG
+#define INPUT_FLOATING INPUT
+static inline uint32_t HAL_GetTick(void) { return (uint32_t)millis(); }
+/* the HAL's: at least the given ms (one tick more than delay()'s n-1 … n) */
+static inline void HAL_Delay(uint32_t ms) { delay(ms + 1u); }
+static inline void digitalToggle(uint32_t pin) { digitalWrite((uint8_t)pin, !digitalRead((uint8_t)pin)); }
+static inline void digitalWriteFast(uint32_t pin, uint32_t v) { digitalWrite((uint8_t)pin, (uint8_t)v); }
+static inline int digitalReadFast(uint32_t pin) { return digitalRead((uint8_t)pin); }
+static inline void digitalToggleFast(uint32_t pin) { digitalToggle(pin); }
+static inline uint32_t getCurrentMillis(void) { return (uint32_t)millis(); }
+static inline uint32_t getCurrentMicros(void) { return (uint32_t)micros(); }
+#include "HardwareTimer.h"
 #endif
 
 uint16_t makeWord(uint16_t w);

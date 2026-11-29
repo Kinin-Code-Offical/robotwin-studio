@@ -33,6 +33,11 @@ public:
     ~TwoWire() {}
 
     bool setPins(int sda, int scl);
+#if defined(ROBOTWIN_RP2040) || defined(ROBOTWIN_STM32)
+    /* [rp2040] Arduino-Pico's / [stm32] STM32duino's pin choice before begin() */
+    bool setSDA(int pin) { (void)pin; return true; }
+    bool setSCL(int pin) { (void)pin; return true; }
+#endif
     bool begin() { return begin(-1, -1, static_cast<uint32_t>(0)); }
     bool begin(int sda, int scl, uint32_t frequency = 0);
     bool begin(uint8_t slaveAddr, int sda, int scl, uint32_t frequency);

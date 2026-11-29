@@ -39,6 +39,9 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
         /// <summary>[rp2040] The board is a Raspberry Pi Pico: its pins are GP0–GP29 (none on the flash), and the sketch was built as an RP2040's.</summary>
         public bool Rp2040 { get; set; }
 
+        /// <summary>[stm32] The board is an STM32 Blue Pill: its pins are PA0–PA15, PB0–PB15, PC13–PC15 (the model's 0–34).</summary>
+        public bool Stm32 { get; set; }
+
         /// <summary>Copy core/ESP-IDF error and warning logs into the serial output (as on a real board).</summary>
         public bool EchoLogsToSerial { get; set; } = true;
 
@@ -241,8 +244,9 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             {
                 var s = new Gpio();
                 // [pico-w] index 30 is a Pico W's CYW43439 GPIO0 (pin 64 in the sketch), where its LED is
-                string? name = Options.Rp2040 ? (g < 30 ? "GP" + g.ToString(System.Globalization.CultureInfo.InvariantCulture) : g == Design.Rp2040Parts.WlGpio0 ? "WL_GPIO0" : null) : Esp32Gpio.PinName(g);
-                if (name != null && (Options.Rp2040 || !Esp32Gpio.IsFlashPin(g)))
+                string? name = Options.Stm32 ? Design.Stm32Parts.PinName(g)   // [stm32] PA0 … PC15
+                    : Options.Rp2040 ? (g < 30 ? "GP" + g.ToString(System.Globalization.CultureInfo.InvariantCulture) : g == Design.Rp2040Parts.WlGpio0 ? "WL_GPIO0" : null) : Esp32Gpio.PinName(g);
+                if (name != null && (Options.Rp2040 || Options.Stm32 || !Esp32Gpio.IsFlashPin(g)))
                 {
                     s.Pin = circuit.Device<DigitalPin>(boardRefDes + "." + name);
                     s.Aux = circuit.Device<Esp32PadAux>(boardRefDes + "." + name + ".AUX");

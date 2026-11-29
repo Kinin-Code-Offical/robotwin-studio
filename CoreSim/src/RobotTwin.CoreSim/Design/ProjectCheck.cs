@@ -280,7 +280,8 @@ namespace RobotTwin.CoreSim.Design
             // [rp2040] a Pico (and a Pico W) runs on the same HAL model as an ESP32's fast mode, with its headers: told by its
             // part, as a world object's code keeps the default target
             bool pico = Rp2040Parts.IsRp2040Part(partId) || fw.Target is "rp2040-hal" or "rp2040w-hal";
-            bool esp32 = pico || fw.Target == Esp32Target || partId.StartsWith("esp32", StringComparison.OrdinalIgnoreCase);
+            bool stm32 = Stm32Parts.IsStm32Part(partId) || fw.Target == "stm32-hal";   // [stm32] the same model, as a Blue Pill
+            bool esp32 = pico || stm32 || fw.Target == Esp32Target || partId.StartsWith("esp32", StringComparison.OrdinalIgnoreCase);
             bool avr = !esp32 && fw.Target.StartsWith("arduino:avr:", StringComparison.OrdinalIgnoreCase);
             if (!esp32 && !avr) return;
             bool buildNeeded;
@@ -309,13 +310,15 @@ namespace RobotTwin.CoreSim.Design
                 // An ESP32's sketch is built on this computer for the fast mode (with MSVC); the hardware-compatible mode
                 // builds it with Arduino-ESP32 and runs in the fast mode until that is there.
                 buildNeeded = true;
-                bool hardware = !pico && Esp32Parts.IsHardwareMode(parameters);
+                bool hardware = !pico && !stm32 && Esp32Parts.IsHardwareMode(parameters);
                 if (!env.Esp32Compiler)
                 {
                     issues.Add(new ProjectIssue
                     {
                         Level = IssueLevel.Error, Area = CompilerArea, Subject = subject, Fix = IssueFix.Msvc,
-                        Text = pico
+                        Text = stm32
+                            ? "STM32 kodu bu bilgisayarda derlenerek çalışır: Visual Studio C++ araçları (MSVC, \"C++ ile masaüstü geliştirme\") gerekli."
+                            : pico
                             ? "Pico kodu bu bilgisayarda derlenerek çalışır: Visual Studio C++ araçları (MSVC, \"C++ ile masaüstü geliştirme\") gerekli."
                             : "ESP32 kodu bu bilgisayarda derlenerek çalışır: Visual Studio C++ araçları (MSVC, \"C++ ile masaüstü geliştirme\") gerekli."
                     });

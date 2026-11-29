@@ -146,8 +146,18 @@ namespace RobotWin.Studio.Firmware
             "esp32-devkitc" or "esp32-devkit-v1" => Esp32Target,
             "rpi-pico" => Rp2040Target,   // [rp2040]
             "rpi-pico-w" => Rp2040WTarget,   // [pico-w]
+            "stm32-bluepill" => Stm32Target,   // [stm32]
             _ => null
         };
+
+        /// <summary>[stm32] Target name of the STM32 Blue Pill: the same HAL model, built as an STM32's (STM32duino's names).</summary>
+        public const string Stm32Target = "stm32-hal";
+
+        public static bool IsStm32(string? target) => target == Stm32Target;
+
+        /// <summary>[stm32] A Blue Pill's sketch as it is built: <see cref="RobotTwin.CoreSim.Design.Stm32Parts.Marker"/> first (its own cache).</summary>
+        public static string Stm32Source(string source) =>
+            source.StartsWith(RobotTwin.CoreSim.Design.Stm32Parts.Marker, StringComparison.Ordinal) ? source : RobotTwin.CoreSim.Design.Stm32Parts.Marker + source;
 
         /// <summary>[rp2040] Target name of the Raspberry Pi Pico: its sketch runs against the same HAL model, built as an RP2040's.</summary>
         public const string Rp2040Target = "rp2040-hal";
@@ -162,7 +172,7 @@ namespace RobotWin.Studio.Firmware
             source.StartsWith(RobotTwin.CoreSim.Design.Rp2040Parts.PicoWMarker, StringComparison.Ordinal) ? source : RobotTwin.CoreSim.Design.Rp2040Parts.PicoWMarker + source;
 
         /// <summary>[rp2040] A board whose sketch runs natively on the HAL model (an ESP32's fast mode, a Pico).</summary>
-        public static bool IsHalModel(string? target) => IsEsp32(target) || IsRp2040(target);
+        public static bool IsHalModel(string? target) => IsEsp32(target) || IsRp2040(target) || IsStm32(target);
 
         /// <summary>[rp2040] The build cache's key of a Pico's sketch (apart from the same text built for an ESP32).</summary>
         public static string PicoKey(string source) => "rp2040\n" + source;
@@ -320,6 +330,7 @@ namespace RobotWin.Studio.Firmware
         {
             if (IsEsp32(fqbn)) return await Task.Run(() => CompileEsp32(source), cancel).ConfigureAwait(false);
             if (IsRp2040(fqbn)) return await Task.Run(() => CompileEsp32(fqbn == Rp2040WTarget ? PicoWSource(source) : source, rp2040: true), cancel).ConfigureAwait(false);   // [rp2040] [pico-w]
+            if (IsStm32(fqbn)) return await Task.Run(() => CompileEsp32(Stm32Source(source), rp2040: true), cancel).ConfigureAwait(false);   // [stm32] its marker picks the chip
             var result = new BuildResult();
             var watch = Stopwatch.StartNew();
             string? cli = FindCli();

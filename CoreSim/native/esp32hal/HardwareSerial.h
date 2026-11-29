@@ -21,9 +21,23 @@
 #define SERIAL_7O1 0x800001b
 #define SERIAL_8O1 0x800001f
 
+#ifdef ROBOTWIN_STM32
+/* [stm32] STM32duino names a UART by its peripheral or by its pins */
+#define USART1 ((void*)(uintptr_t)0x40013800u)
+#define USART2 ((void*)(uintptr_t)0x40004400u)
+#define USART3 ((void*)(uintptr_t)0x40004800u)
+#endif
+
 class HardwareSerial : public Stream {
 public:
     explicit HardwareSerial(int uart_nr);
+#ifdef ROBOTWIN_STM32
+    /* [stm32] HardwareSerial Serial2(PA3, PA2): its RX and TX pins pick the USART (1: PA10/PA9 or PB7/PB6, 2: PA3/PA2, 3: PB11/PB10) */
+    HardwareSerial(uint32_t rx, uint32_t tx);
+    explicit HardwareSerial(void* peripheral);
+    void setRx(uint32_t pin) { _rxPin = (int)pin; }
+    void setTx(uint32_t pin) { _txPin = (int)pin; }
+#endif
     ~HardwareSerial();
 
     void begin(unsigned long baud, uint32_t config = SERIAL_8N1, int8_t rxPin = -1, int8_t txPin = -1,
@@ -94,8 +108,13 @@ private:
 };
 
 extern HardwareSerial Serial;
+#ifdef ROBOTWIN_STM32
+/* [stm32] STM32duino's generic Serial is USART1 (Serial1); USART2 and USART3 are the sketch's to declare */
+#define Serial1 Serial
+#else
 extern HardwareSerial Serial1;
 extern HardwareSerial Serial2;
+#endif
 #define Serial0 Serial
 
 void serialEvent(void);

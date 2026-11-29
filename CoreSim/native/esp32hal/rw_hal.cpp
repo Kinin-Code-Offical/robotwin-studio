@@ -76,7 +76,22 @@ bool g_gpio_wake_on = false;            /* esp_sleep_enable_gpio_wakeup */
 int g_light_wake_cause = 0;             /* the last light sleep's wake-up cause (0: none yet) */
 uint32_t g_min_free_heap = 0xFFFFFFFFu;
 
-#ifdef ROBOTWIN_RP2040
+#if defined(ROBOTWIN_STM32)
+/* [stm32] PA0-PA15, PB0-PB15, PC13-PC15 (the model's 0-34): every one an output; the flash is inside the chip */
+inline int rw_pin(int p) { return p; }
+inline bool valid_pin(int p) { return p >= 0 && p <= 34; }
+inline bool output_pin(int p) { return valid_pin(p); }
+inline bool flash_pin(int) { return false; }
+/* the timer channels analogWrite() makes a PWM on (STM32duino's PinMap_TIM for the F103C8) */
+inline bool stm32_pwm_pin(int p) {
+    switch (p) {
+    case 0: case 1: case 2: case 3: case 6: case 7: case 8: case 9: case 10: case 11: case 15:    // PA0-3, PA6-11, PA15
+    case 16: case 17: case 19: case 20: case 21: case 22: case 23: case 24: case 25: case 26: case 27:   // PB0, PB1, PB3-11
+    case 29: case 30: case 31: return true;                                                         // PB13-15 (TIM1 CHxN)
+    default: return false;
+    }
+}
+#elif defined(ROBOTWIN_RP2040)
 /* [rp2040] GPIO0-29, every one an output, none on the flash (the QSPI pins are not GPIOs); [pico-w] 30 is the CYW43439's
    GPIO0 (pin 64 in a Pico W's sketch, where its LED is): on a plain Pico nothing is on it */
 inline int rw_pin(int p) { return p == 64 ? 30 : p; }
@@ -105,6 +120,9 @@ void core_log(int level, const char* file, int line, const char* func, const cha
 int adc_unit(int p) {
 #ifdef ROBOTWIN_RP2040
     return p >= 26 && p <= 29 ? 1 : 0;   // [rp2040] ADC0-3 on GP26-29
+#endif
+#ifdef ROBOTWIN_STM32
+    return (p >= 0 && p <= 7) || p == 16 || p == 17 ? 1 : 0;   // [stm32] ADC1 IN0-7 on PA0-PA7, IN8/9 on PB0/PB1
 #endif
     if (p >= 32 && p <= 39) return 1;
     switch (p) {
@@ -275,9 +293,9 @@ void tone_stop_event(void* arg) {
 
 /* ---------------------------------------------------------------- ADC model */
 uint32_t adc_raw12(double v, int atten) {
-#ifdef ROBOTWIN_RP2040
+#if defined(ROBOTWIN_RP2040) || defined(ROBOTWIN_STM32)
     {
-        // [rp2040] a 12-bit SAR against ADC_VREF (3.3 V on the Pico), linear, no attenuation
+        // [rp2040] a 12-bit SAR against ADC_VREF (3.3 V on the Pico), linear, no attenuation; [stm32] against VDDA (3.3 V)
         (void)atten;
         double linear = v / 3.3 * 4095.0;
         if (!(linear == linear) || linear < 0.0) linear = 0.0;
@@ -457,6 +475,9 @@ void hal_reset() {
 #ifdef ROBOTWIN_RP2040
     g_read_bits = 10;     // [rp2040] Arduino-Pico's analogRead() is 10 bits until analogReadResolution()
     g_cpu_mhz = 133;
+#elif defined(ROBOTWIN_STM32)
+    g_read_bits = 10;     // [stm32] STM32duino's ADC_RESOLUTION: 10 bits until analogReadResolution()
+    g_cpu_mhz = 72;
 #else
     g_read_bits = 12;
     g_cpu_mhz = 240;
@@ -1040,6 +1061,17 @@ void analogWrite(uint8_t pin, int value) {
         core_log(RW_LOG_ERROR, "esp32-hal-ledc.c", 250, "analogWrite", "Pin %u is not a valid output pin", pin);
         return;
     }
+#ifdef ROBOTWIN_STM32
+    if (!stm32_pwm_pin(pin)) {
+        // [stm32] STM32duino on a pin with no timer channel: a digital level, high from half the range up
+        uint8_t bits = g_write_bits_pin[pin] ? g_write_bits_pin[pin] : g_write_bits;
+        uint32_t half = 1u << (bits - 1);
+        if (g_pins[pin].ledc >= 0) ledc_detach_pin(pin, true);
+        pinMode(pin, OUTPUT);
+        digitalWrite(pin, (uint32_t)(value < 0 ? 0 : value) >= half ? HIGH : LOW);
+        return;
+    }
+#endif
 
     PinState& s = g_pins[pin];
     uint8_t bits = g_write_bits_pin[pin] ? g_write_bits_pin[pin] : g_write_bits;

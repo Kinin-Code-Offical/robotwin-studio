@@ -403,6 +403,14 @@ namespace RobotWin.Studio.Pages
             bool esp = ArduinoCompiler.IsEsp32(fqbn);
             bool hardware = esp && RobotTwin.CoreSim.Design.Esp32Parts.IsHardwareMode((_target ?? _folder?.Board)?.Parameters);
             HardwareButton.Visibility = esp ? Visibility.Visible : Visibility.Collapsed;   // [esp32hw]
+            if (ArduinoCompiler.IsStm32(fqbn))
+            {
+                // [stm32] a Blue Pill: the HAL model built as an STM32's
+                TargetText.Text = Lang.T("STM32F103C8 (Blue Pill) · hızlı simülasyon: MSVC ile yerel derleme · STM32duino API (GPIO, ADC, PWM, HardwareTimer, I²C, SPI, USART)");
+                ModeBadgeText.Text = Lang.T("Hızlı simülasyon");
+                return;
+            }
+
             if (ArduinoCompiler.IsRp2040(fqbn))
             {
                 // [rp2040] a Pico: the HAL model built as an RP2040's

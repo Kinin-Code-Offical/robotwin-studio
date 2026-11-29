@@ -40,6 +40,12 @@ public:
         if (miso < 0) miso = _pinRx >= 0 ? _pinRx : hspi ? 12 : 16;
         if (mosi < 0) mosi = _pinTx >= 0 ? _pinTx : hspi ? 15 : 19;
         if (ss < 0) ss = _pinCs >= 0 ? _pinCs : hspi ? 13 : 17;
+#elif defined(ROBOTWIN_STM32)
+        // [stm32] STM32duino's SPI on SPI1: PA5 SCK, PA6 MISO, PA7 MOSI, PA4 SS (setSCLK() & co. first); SPI2 on PB13/14/15/12
+        if (sck < 0) sck = _pinSck >= 0 ? _pinSck : hspi ? 29 : 5;
+        if (miso < 0) miso = _pinRx >= 0 ? _pinRx : hspi ? 30 : 6;
+        if (mosi < 0) mosi = _pinTx >= 0 ? _pinTx : hspi ? 31 : 7;
+        if (ss < 0) ss = _pinCs >= 0 ? _pinCs : hspi ? 28 : 4;
 #else
         // Default pins of the ESP32 SPI hosts (Arduino-ESP32 pins_arduino.h).
         if (sck < 0) sck = hspi ? 14 : 18;
@@ -52,8 +58,10 @@ public:
         return true;
     }
     void end() { rw_spi_end(_bus); }
-#ifdef ROBOTWIN_RP2040
-    /* [rp2040] Arduino-Pico's pin choice before begin() */
+#if defined(ROBOTWIN_RP2040) || defined(ROBOTWIN_STM32)
+    /* [rp2040] Arduino-Pico's pin choice before begin(); [stm32] STM32duino's setMOSI/setMISO/setSCLK/setSSEL */
+    bool setSCLK(int pin) { _pinSck = pin; return true; }
+    bool setSSEL(int pin) { _pinCs = pin; return true; }
     bool setRX(int pin) { _pinRx = pin; return true; }
     bool setMISO(int pin) { _pinRx = pin; return true; }
     bool setTX(int pin) { _pinTx = pin; return true; }

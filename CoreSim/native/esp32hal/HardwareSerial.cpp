@@ -23,13 +23,36 @@ void noop_serial_event() {}
 #pragma comment(linker, "/alternatename:?serialEvent2@@YAXXZ=?rw_default_serial_event@@YAXXZ")
 void rw_default_serial_event() { noop_serial_event(); }
 
+/* every port's object, for the bytes the host brings ([stm32] the sketch declares USART2/3's) */
+static HardwareSerial* g_port[3];
+
 HardwareSerial Serial(0);
+#ifndef ROBOTWIN_STM32
 HardwareSerial Serial1(1);
 HardwareSerial Serial2(2);
+#endif
 
 HardwareSerial::HardwareSerial(int uart_nr)
     : _uart(uart_nr), _begun(false), _baud(0), _rx(nullptr), _rxSize(0), _rxHead(0), _rxTail(0), _rxCount(0),
-      _txDoneNs(0), _rxPin(-1), _txPin(-1), _config(SERIAL_8N1), _onReceive(nullptr) {}
+      _txDoneNs(0), _rxPin(-1), _txPin(-1), _config(SERIAL_8N1), _onReceive(nullptr) {
+    if (uart_nr >= 0 && uart_nr < 3) g_port[uart_nr] = this;
+}
+
+#ifdef ROBOTWIN_STM32
+static int stm32_port(uint32_t rx, uint32_t tx) {
+    if (rx == PA3 || tx == PA2) return 1;
+    if (rx == PB11 || tx == PB10) return 2;
+    return 0;   // USART1: PA10/PA9, or remapped PB7/PB6
+}
+
+HardwareSerial::HardwareSerial(uint32_t rx, uint32_t tx) : HardwareSerial(stm32_port(rx, tx)) {
+    _rxPin = (int)rx;
+    _txPin = (int)tx;
+}
+
+HardwareSerial::HardwareSerial(void* peripheral)
+    : HardwareSerial(peripheral == USART2 ? 1 : peripheral == USART3 ? 2 : 0) {}
+#endif
 
 HardwareSerial::~HardwareSerial() {
     if (_rx) rw::heap_free(_rx);
@@ -63,6 +86,13 @@ void HardwareSerial::begin(unsigned long baud, uint32_t config, int8_t rxPin, in
     int u = _uart >= 0 && _uart < 3 ? _uart : 0;
     if (_rxPin < 0) _rxPin = rxPin >= 0 ? rxPin : kDefaultRxPins[u];
     if (_txPin < 0) _txPin = txPin >= 0 ? txPin : kDefaultTxPins[u];
+#elif defined(ROBOTWIN_STM32)
+    /* [stm32] USART1 on PA10 (RX) / PA9 (TX), USART2 on PA3 / PA2, USART3 on PB11 / PB10, unless set otherwise */
+    static const int kDefaultRxPins[3] = {PA10, PA3, PB11};
+    static const int kDefaultTxPins[3] = {PA9, PA2, PB10};
+    int u = _uart >= 0 && _uart < 3 ? _uart : 0;
+    if (_rxPin < 0) _rxPin = rxPin >= 0 ? rxPin : kDefaultRxPins[u];
+    if (_txPin < 0) _txPin = txPin >= 0 ? txPin : kDefaultTxPins[u];
 #else
     static const int kDefaultRxPins[3] = {3, 9, 16};
     static const int kDefaultTxPins[3] = {1, 10, 17};
@@ -71,8 +101,8 @@ void HardwareSerial::begin(unsigned long baud, uint32_t config, int8_t rxPin, in
     _txPin = txPin >= 0 ? txPin : kDefaultTxPins[u];
 #endif
     // The TX pad idles high (UART mark level); RX has its pull-up enabled.
-#ifdef ROBOTWIN_RP2040
-    auto flashPad = [](int) { return false; };   // [rp2040] the Pico's flash has pads of its own
+#if defined(ROBOTWIN_RP2040) || defined(ROBOTWIN_STM32)
+    auto flashPad = [](int) { return false; };   // [rp2040] the Pico's flash has pads of its own; [stm32] the flash is inside
 #else
     auto flashPad = [](int p) { return p >= 6 && p <= 11; };   // the ESP32's SPI flash
 #endif
@@ -231,18 +261,13 @@ void HardwareSerial::waitForData(unsigned long deadlineMillis) {
 namespace rw {
 
 int serial_rx_push(int port, const uint8_t* data, int length) {
-    switch (port) {
-    case 0: return Serial.rwPush(data, length);
-    case 1: return Serial1.rwPush(data, length);
-    case 2: return Serial2.rwPush(data, length);
-    default: return 0;
-    }
+    return port >= 0 && port < 3 && g_port[port] ? g_port[port]->rwPush(data, length) : 0;
 }
 
 void run_serial_events() {
-    if (serialEvent != rw_default_serial_event && Serial.rwHasData()) serialEvent();
-    if (serialEvent1 != rw_default_serial_event && Serial1.rwHasData()) serialEvent1();
-    if (serialEvent2 != rw_default_serial_event && Serial2.rwHasData()) serialEvent2();
+    if (serialEvent != rw_default_serial_event && g_port[0] && g_port[0]->rwHasData()) serialEvent();
+    if (serialEvent1 != rw_default_serial_event && g_port[1] && g_port[1]->rwHasData()) serialEvent1();
+    if (serialEvent2 != rw_default_serial_event && g_port[2] && g_port[2]->rwHasData()) serialEvent2();
 }
 
 }  // namespace rw

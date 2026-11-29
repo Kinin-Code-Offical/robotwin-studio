@@ -246,7 +246,7 @@ namespace RobotTwin.CoreSim.Pcb
             "LED-3MM", "LED-5MM", "LED0805", "R0805", "C0805", "TO92", "TO126", "TO220", "SOT23", "SOT223",
             "DIP-8", "DIP-14", "DIP-16", "HDR-1x2", "HDR-1x3", "HDR-1x4", "HDR-1x6", "HDR-1x8", "TERM-2", "TERM-3",
             "TACT-6", "SW-2", "POT-RV09", "TRIM-3296", "RELAY-SRD", "BUZZER-12", "WIRE-2", "ARDUINO-UNO", "ARDUINO-NANO",
-            "ESP32-DEVKITC", "ESP32-DEVKIT-V1", "RPI-PICO"
+            "ESP32-DEVKITC", "ESP32-DEVKIT-V1", "RPI-PICO", "STM32-BLUEPILL"
         };
 
         public static Footprint? Get(string id)
@@ -508,6 +508,9 @@ namespace RobotTwin.CoreSim.Pcb
 
                 case "RPI" when parts.Length > 1 && parts[1] == "PICO":
                     return RaspberryPiPico();
+
+                case "STM32" when parts.Length > 1 && parts[1] == "BLUEPILL":
+                    return BluePill();
             }
 
             return null;
@@ -636,6 +639,20 @@ namespace RobotTwin.CoreSim.Pcb
             }
 
             fp.Rect(-1.61, -1.37, 19.39, 49.63, margin: 0.25);
+            return fp;
+        }
+
+        /// <summary>[stm32] The Blue Pill: 2×20 at 2.54 mm, its rows 15.24 mm apart (600 mil), on its 53 × 22.5 mm board.</summary>
+        private static Footprint BluePill()
+        {
+            var fp = new Footprint { Description = "STM32 Blue Pill (2×20, 15.24 mm)", Height = 4.5 };
+            for (int i = 0; i < 20; i++)
+            {
+                fp.Tht((i + 1).ToString(CultureInfo.InvariantCulture), 0, i * 2.54, 1.6, 1.0, i == 0 ? PadShape.Rect : PadShape.Circle);
+                fp.Tht((40 - i).ToString(CultureInfo.InvariantCulture), 15.24, i * 2.54, 1.6, 1.0);
+            }
+
+            fp.Rect(-3.63, -2.37, 18.87, 50.63, margin: 0.25);
             return fp;
         }
 

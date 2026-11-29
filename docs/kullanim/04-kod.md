@@ -370,7 +370,33 @@ RP2040'ın PIO'su da vardır: iki blok, her birinde dört durum makinesi ve 32 k
 
 Doğruluğu `PioTests`: pico-examples'ın ws2812 programı GP2'de 800 kHz'de, bellekte 28. adreste (SDK yukarıdan doldurur), bölücü 16,625 (16.160), şerit dört rengi birebir yakar. uart_tx GP4'ten 115200 baud'da yollar, ESP32'nin UART'ı bit bit doğru çözer; ESP32'nin yanıtını uart_rx GP5'ten doğru okur, çerçeve hatası olmaz. İki komutluk bir sayaç PIO1'de 2078,125 bölücüyle IRQ 0'ı 1 kHz'de kaldırır, kesme işleyicisi 500 ms'de 501 kez çalışır. 1 ms'de bir FIFO'ya bakan bir çizim 115200 baud'da 8 derinlikli FIFO'yu taşırır ve karakter kaybeder, kartta da öyledir.
 
-Henüz yok: Pico W'nin Bluetooth'u ve gerçek yonga emülatörü.
+Pico W'nin Bluetooth'u da vardır: Arduino-Pico'nun `SerialBT`'si (Bluetooth Classic SPP), ESP32'nin `BluetoothSerial`'ıyla aynı radyo modelinde çalışır. `setName()` adı verir, adı verilmezse BTstack'teki gibi "PicoW Serial" ve kartın adresidir. `while (SerialBT)` bir istemci bağlıyken sürer. Testte bir ESP32 ana birim Pico W'yi adından bulur, bağlanır ve yolladığı metin büyük harfle geri döner (`Rp2040Tests`).
+
+Henüz yok: Pico W'nin BLE'si ve gerçek yonga emülatörü.
+
+## STM32 Blue Pill (STM32F103C8)
+
+**STM32 Blue Pill** kartı **Kartlar · STM32** altındadır. Çizimi aynı Arduino modeliyle, STM32 olarak derlenir: çizim ve kütüphaneler STM32duino'nun adlarını görür (`ARDUINO_ARCH_STM32`, `STM32F1xx`, `PA0`–`PA15`, `PB0`–`PB15`, `PC13`–`PC15`, `LED_BUILTIN` = PC13). F103'e özgü olanlar gerçekteki gibidir:
+
+- Yerleşik LED PC13'tedir ve pin **düşükken** yanar (LED 3V3'ten 510 Ω ile pine bağlı). PC13–PC15 yalnız 3 mA çekebilir.
+- `analogRead()` varsayılan 10 bittir (`analogReadResolution(12)` ile 12). ADC VDDA'ya (3,3 V) göre doğrusaldır ve PA0–PA7, PB0, PB1'dedir.
+- `analogWrite()` zamanlayıcı kanalı olan pinlerde (PA0–PA3, PA6–PA11, PA15, PB0, PB1, PB3–PB11, PB13–PB15) 1 kHz, 8 bitlik PWM'dir. Kanalı olmayan bir pinde (PA4, PA5, PB12 gibi) aralığın yarısından itibaren yüksek bir seviyedir.
+- `Serial` USART1'dir (PA9 TX, PA10 RX). USART2 ve USART3'ü çizim kendisi tanımlar: `HardwareSerial Serial2(PA3, PA2);`. Hepsi pinlerde bit bit çalışır.
+- `Wire` PB7 (SDA) / PB6 (SCL), `SPI` PA5 (SCK), PA6 (MISO), PA7 (MOSI), PA4 (SS) pinlerindedir.
+- `HardwareTimer`: TIM1–TIM4, 72 MHz'i bölücüden sayar. `setOverflow()` µs ya da Hz verilince STM32duino'nun seçtiği bölücüyü kullanır. Güncelleme kesmesi kendi zamanında gelir. PWM kipindeki bir kanal pinini sürer (`setPWM()`, `setMode()` + `setCaptureCompare()`).
+- `EEPROM` `begin()` gerektirmez (1 KB, flaşa yazılır). `delay(ms)` kendi milisaniyesinde biter; `HAL_Delay()` bir tik fazladır.
+- Kartın kendisi: 5V pini USB'nin VBUS'udur, 662K LDO 3V3'ü verir. NRST'de 10 kΩ çekme direnci, PA12'de (USB D+) kartın 10 kΩ'luk çekme direnci, güç LED'i vardır. Kart Wi-Fi'siz ve Bluetooth'suzdur.
+
+Doğruluğu `Stm32Tests`:
+
+- PA0'da 0,825 V 10 bitte 256 okunur.
+- PA2 → PA3 teliyle tanımlanan `Serial2` 9600 baud'da kendine döner.
+- 100 Hz'lik TIM2 (72 MHz / 11 / 65454) yaklaşık 517 ms'de 52 kez keser.
+- `delay(7)` 7 ms sürer.
+- PA8'de 64/255 ile 1 kHz PWM çıkar, PA4'te seviye olur.
+- PB7/PB6'daki MPU-6050 yanıt verir.
+
+Başlangıç sayfasındaki **STM32: Zamanlayıcı ve Servo** örneğinde TIM1, PA8'deki SG90'ı 50 Hz'de PA0'daki potansiyometreye göre sürer, TIM2'nin kesmesi PC13'teki LED'i yakıp söndürür. Testte potansiyometre 0,25'teyken darbe 1749 µs'dir, servo o açıya döner. PCB 9/9 yol, DRC temizdir.
 
 ## Dünyadaki kartların kodu
 

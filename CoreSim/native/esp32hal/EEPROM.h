@@ -9,11 +9,24 @@ public:
     EEPROMClass() : _data(nullptr), _size(0), _dirty(false) {}
     bool begin(size_t size);
     void end();
-    uint8_t read(int address) { return (_data && address >= 0 && (size_t)address < _size) ? _data[address] : 0; }
+#ifdef ROBOTWIN_STM32
+    /* [stm32] STM32duino's EEPROM: 1 KB in a flash page, there without begin(), each write going to the flash */
+    void ensure() { if (!_data) begin(1024); }
+    void settle() { commit(); }
+#else
+    void ensure() {}
+    void settle() {}
+#endif
+    uint8_t read(int address) {
+        ensure();
+        return (_data && address >= 0 && (size_t)address < _size) ? _data[address] : 0;
+    }
     void write(int address, uint8_t val) {
+        ensure();
         if (_data && address >= 0 && (size_t)address < _size) {
             _data[address] = val;
             _dirty = true;
+            settle();
         }
     }
     void update(int address, uint8_t val) {
@@ -29,13 +42,16 @@ public:
     uint8_t operator[](int address) { return read(address); }
 
     template <typename T> T& get(int address, T& t) {
+        ensure();
         if (_data && address >= 0 && (size_t)address + sizeof(T) <= _size) memcpy((uint8_t*)&t, _data + address, sizeof(T));
         return t;
     }
     template <typename T> const T& put(int address, const T& t) {
+        ensure();
         if (_data && address >= 0 && (size_t)address + sizeof(T) <= _size) {
             memcpy(_data + address, (const uint8_t*)&t, sizeof(T));
             _dirty = true;
+            settle();
         }
         return t;
     }

@@ -454,14 +454,16 @@ namespace RobotTwin.CoreSim.Automation
         protected IEsp32Board? AttachEsp32(BoardInfo board, string? source, IReadOnlyDictionary<string, string>? parameters = null)
         {
             bool rp2040 = Rp2040Parts.IsRp2040Part(board.PartId);   // [rp2040] a Pico: the same model, built as an RP2040
-            board.Mcu = rp2040 ? "rp2040" : "esp32";
+            bool stm32 = Stm32Parts.IsStm32Part(board.PartId);      // [stm32] a Blue Pill: built as an STM32
+            board.Mcu = rp2040 ? "rp2040" : stm32 ? "stm32f103" : "esp32";
             if (string.IsNullOrWhiteSpace(source))
             {
-                AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Warning, rp2040 ? "Pico'da kod yok." : "ESP32'de kod yok."));
+                AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Warning, rp2040 ? "Pico'da kod yok." : stm32 ? "STM32'de kod yok." : "ESP32'de kod yok."));
                 return null;
             }
 
             if (rp2040) return AttachRp2040(board, source!);
+            if (stm32) return AttachStm32(board, source!);
 
             bool hardware = Options.Esp32Mode != null
                 ? Options.Esp32Mode == Esp32Parts.HardwareMode || string.Equals(Options.Esp32Mode, "hardware", StringComparison.OrdinalIgnoreCase)
@@ -556,7 +558,7 @@ namespace RobotTwin.CoreSim.Automation
         public static bool IsEsp32Part(string partId) => partId.StartsWith("esp32", StringComparison.OrdinalIgnoreCase);
 
         /// <summary>[rp2040] A board whose sketch runs on the Arduino HAL model: an ESP32 or a Raspberry Pi Pico.</summary>
-        public static bool IsHalModelPart(string partId) => IsEsp32Part(partId) || Rp2040Parts.IsRp2040Part(partId);
+        public static bool IsHalModelPart(string partId) => IsEsp32Part(partId) || Rp2040Parts.IsRp2040Part(partId) || Stm32Parts.IsStm32Part(partId);
 
         /// <summary>[rp2040] A Raspberry Pi Pico: its sketch built as an RP2040's, run by the HAL model with the Pico's pins.</summary>
         private IEsp32Board? AttachRp2040(BoardInfo board, string source)
@@ -596,6 +598,47 @@ namespace RobotTwin.CoreSim.Automation
             }
         }
 
+        /// <summary>
+        /// [stm32] An STM32 Blue Pill: its sketch built as an STM32's (its marker on the first line, through the HAL model's
+        /// builder of the Pico or the ESP32), run by the HAL model with the Blue Pill's pins.
+        /// </summary>
+        private IEsp32Board? AttachStm32(BoardInfo board, string source)
+        {
+            var builder = Options.Rp2040Builder ?? Options.Esp32Builder;
+            string? dll = builder?.Invoke(Stm32Parts.Marker + source);
+            if (dll == null)
+            {
+                AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Warning, Esp32SketchCompiler.IsToolchainAvailable
+                    ? "STM32 çizimi derlenemedi — kart boşta."
+                    : "STM32 çizimi bu bilgisayarda derlenemiyor (MSVC yok) — kart boşta."));
+                return null;
+            }
+
+            try
+            {
+                var cosim = new Esp32CoSimulation(dll, Compiled!, board.RefDes, null,
+                    new Esp32Options
+                    {
+                        RandomSeed = (ulong)(uint)Seed * 2654435761UL + 1, Stm32 = true, BootMessages = false, BootDelay = Stm32Parts.BootDelay, AppStartTime = 0,
+                        CostScale = Stm32Parts.CostScale, WifiExtraCurrent = 0, BtExtraCurrent = 0, HasRadio = false
+                    });
+                string key = board.RefDes;
+                cosim.SerialOutput += text => AppendSerial(key, text);
+                Esp.Add(cosim);
+                ObserveBoard(cosim);
+                board.Esp = cosim;
+                board.Esp32 = cosim;
+                board.Running = true;
+                AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Info, "Yazılım çalışıyor (STM32F103, Arduino modeli)"));
+                return cosim;
+            }
+            catch (Exception ex) when (ex is DllNotFoundException || ex is BadImageFormatException || ex is InvalidOperationException || ex is System.IO.IOException)
+            {
+                AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Warning, "STM32 başlatılamadı: " + ex.Message));
+                return null;
+            }
+        }
+
         /// <summary>Every part of the run with its full designator (for I²C discovery and part queries).</summary>
         protected abstract IEnumerable<(string FullRef, PartDefinition Def, IReadOnlyDictionary<string, string> Parameters)> AllParts();
 
@@ -607,7 +650,7 @@ namespace RobotTwin.CoreSim.Automation
         {
             var c = Compiled!;
             // an Uno's A4/A5, an ESP32's IO21/IO22, [rp2040] a Pico's GP4/GP5 (Arduino-Pico's Wire)
-            int sda = NodeOfAny(boardRef, "SDA", "A4", "IO21", "GP4"), scl = NodeOfAny(boardRef, "SCL", "A5", "IO22", "GP5");
+            int sda = NodeOfAny(boardRef, "SDA", "A4", "IO21", "GP4", "PB7"), scl = NodeOfAny(boardRef, "SCL", "A5", "IO22", "GP5", "PB6");   // [stm32] PB7/PB6
             if (sda <= 0 || scl <= 0) return;
             var sdaReach = Reach(sda);
             var sclReach = Reach(scl);
@@ -651,7 +694,8 @@ namespace RobotTwin.CoreSim.Automation
         }
 
         /// <summary>[rp2040] A HAL-model board's pin for a GPIO number: an ESP32's IOn, a Pico's GPn.</summary>
-        protected string GpioPin(string boardRef, int gpio) => Compiled!.PinNode(boardRef, "GP0") > 0 ? "GP" + gpio : "IO" + gpio;
+        protected string GpioPin(string boardRef, int gpio) =>
+            Compiled!.PinNode(boardRef, "GP0") > 0 ? "GP" + gpio : Compiled.PinNode(boardRef, "PA0") > 0 ? Stm32Parts.PinName(gpio) ?? "-" : "IO" + gpio;   // [stm32] PA0 … PC15
 
         /// <summary>[spi] An AVR board's pin by its Arduino number (D0–D13, A0–A5), for its SPI bus.</summary>
         protected static string? AvrPin(int number) => number < Firmware.Atmega328P.PinCount ? Firmware.AvrRegisters.PinName(number) : null;

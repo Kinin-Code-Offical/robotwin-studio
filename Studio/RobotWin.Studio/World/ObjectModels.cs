@@ -845,6 +845,7 @@ namespace RobotWin.Studio.World
             {
                 var board = def.Id.StartsWith("esp32", StringComparison.OrdinalIgnoreCase) ? Color.FromRgb(0x1A, 0x1A, 0x1D)
                     : def.Id is "rpi-pico" or "rpi-pico-w" ? Color.FromRgb(0x14, 0x6B, 0x3A)   // [rp2040] the Pico's green
+                    : def.Id == "stm32-bluepill" ? Color.FromRgb(0x1C, 0x4E, 0xA8)   // [stm32] the Blue Pill's blue
                     : def.Symbol == SymbolKind.Board ? Color.FromRgb(0x1D, 0x5E, 0x9E) : Color.FromRgb(0x1E, 0x56, 0x31);
                 Box(m.Body, cx, cy, 0.8, sx, sy, 1.6, board, 0.1, m.Heat);
                 if (def.SymbolVariant == "OLED" || def.SymbolVariant == "LCD")
@@ -879,6 +880,22 @@ namespace RobotWin.Studio.World
                         Box(m.Body, cx, farEnd + 11.0, 1.6 + 0.6, 10.5, 10.5, 1.2, Color.FromRgb(0xC4, 0xC7, 0xCC), 0.7);
                         Box(m.Body, cx, farEnd + 2.4, 1.6 + 0.02, sx - 2.0, 4.0, 0.04, Color.FromRgb(0x1C, 0x7A, 0x45), 0.1);
                     }
+                }
+                else if (def.Id == "stm32-bluepill")
+                {
+                    // [stm32] the STM32F103C8 (7 × 7 mm LQFP-48) turned 45° on the board, its 8 MHz crystal (HC-49S) and the
+                    // 32.768 kHz one, the micro-USB at the end away from pin 1, the reset button, the two BOOT jumpers and the
+                    // LEDs (power and PC13) between them
+                    double usbEnd = -(y0 + y1) / 2 - sy / 2;
+                    Box(m.Body, cx, cy + 1.0, 1.6 + 0.7, 7, 7, 1.4, Color.FromRgb(0x16, 0x16, 0x18), 0.3);
+                    Box(m.Body, cx - 3.5, cy - 9.0, 1.6 + 1.75, 3.6, 10.8, 3.5, Color.FromRgb(0xC4, 0xC7, 0xCC), 0.7);
+                    Box(m.Body, cx + 4.5, cy + 9.0, 1.6 + 0.6, 1.6, 5, 1.2, Color.FromRgb(0x20, 0x20, 0x22), 0.3);
+                    Box(m.Body, cx, usbEnd + 2.6, 1.6 + 1.3, 8, 5.6, 2.6, Color.FromRgb(0xB8, 0xBC, 0xC2), 0.7);
+                    Box(m.Body, cx + 4.6, usbEnd + 9.5, 1.6 + 1.0, 3.4, 3.4, 2.0, Color.FromRgb(0x28, 0x28, 0x2C), 0.2);
+                    Box(m.Body, cx - 2.0, cy + 17.0, 1.6 + 1.25, 5.2, 2.6, 2.5, Color.FromRgb(0xE3, 0xC5, 0x3A), 0.3);
+                    Box(m.Body, cx + 2.0, cy + 17.0, 1.6 + 1.25, 5.2, 2.6, 2.5, Color.FromRgb(0xE3, 0xC5, 0x3A), 0.3);
+                    Box(m.Body, cx - 4.2, usbEnd + 8.0, 1.6 + 0.3, 1.0, 1.6, 0.6, Color.FromRgb(0xE5, 0x3B, 0x3B), 0.2);
+                    Box(m.Body, cx - 4.2, usbEnd + 10.5, 1.6 + 0.3, 1.0, 1.6, 0.6, Color.FromRgb(0x4C, 0xD9, 0x6A), 0.2);
                 }
                 else if (def.Id == "hc-sr04")
                 {
