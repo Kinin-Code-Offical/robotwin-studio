@@ -99,6 +99,10 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
         // [uart-pins] A UART's pads and frame (handled by the board: its frames go on the pins bit by bit).
         public const int UartPins = 0x67;         // in: i32 port, i32 rx gpio, i32 tx gpio, u32 config (SERIAL_8N1 …)   ret: 0
 
+        // [pio] An RP2040 PIO's pins (handled by the board): n × { i32 gpio, i32 state, i64 time_ns }; state 0 low, 1 high,
+        // 2 floating, 3 floating with its pull-up, 4 with its pull-down, 8 the PIO takes the pin, 9 gives it back.
+        public const int PioPins = 0x68;
+
         public const int PadRecordSize = 96;
         public const int BleScanRecordSize = 112;
         public const int WifiScanRecordSize = 42;

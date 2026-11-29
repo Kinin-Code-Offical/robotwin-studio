@@ -889,9 +889,17 @@ RW_EXPORT int rw_run_until(uint64_t time_ns) {
     rw::hal_pcnt_settle(slice_start);   // [pcnt-filter] edges that have outlasted the glitch filter by now
     g_limit = time_ns;
     if (g_now < slice_start) g_now = slice_start;  // the CPU idled until the start of this slice
+#ifdef ROBOTWIN_RP2040
+    rw::hal_pio_slice(slice_start);   // [pio] the state machines that run behind catch up with the circuit
+#endif
     hal_slice_start();
     Task* next = pick_next();
-    if (!next) return RW_STATUS_OK;
+    if (!next) {
+#ifdef ROBOTWIN_RP2040
+        rw::hal_pio_slice_end(time_ns);
+#endif
+        return RW_STATUS_OK;
+    }
 
     g_host_turn = false;
     touch_watchdog();
@@ -926,6 +934,9 @@ RW_EXPORT int rw_run_until(uint64_t time_ns) {
     }
 
     if (g_crashed) return RW_STATUS_CRASHED;
+#ifdef ROBOTWIN_RP2040
+    rw::hal_pio_slice_end(time_ns);   // [pio] the in-step state machines run to the slice's end, their edges go out
+#endif
     return RW_STATUS_OK;
 }
 

@@ -157,6 +157,9 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
 
             /// <summary>[uart-pins] The UART (0–2) whose TX or RX this pad is, −1 none.</summary>
             public int UartTx = -1, UartRx = -1;
+
+            /// <summary>[pio] A PIO has the pad: its levels are scheduled on it at their own times.</summary>
+            public bool Pio;
             public readonly List<(double Time, bool Level)> Transitions = new List<(double, bool)>();
         }
 
@@ -425,6 +428,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             if (_disposed) throw new ObjectDisposedException(nameof(Esp32CoSimulation));
             double end = now + dt;
             EndOneShots();
+            foreach (var d in _pioStrips.Values) d.Poll(now);   // [pio] a frame latched by the low that followed it
 
             double vdd = _supply != null ? _supply() : _chip != null ? _chip.SupplyVoltage : 3.3;
             if (double.IsNaN(vdd)) vdd = 0.0;
@@ -639,6 +643,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             }
 
             for (int port = 0; port < 3; port++) ReleaseUart(port);   // [uart-pins]
+            ReleasePio();   // [pio]
             foreach (var s in _gpio)
             {
                 ResetGpio(s);
@@ -817,6 +822,15 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                 }
 
                 var pin = s.Pin;
+                if (s.Pio)
+                {
+                    // [pio] the PIO owns the pad: its edges are scheduled on it
+                    StopPwm(s);
+                    if (s.Aux != null) s.Aux.DacEnabled = false;
+                    s.Transitions.Clear();
+                    continue;
+                }
+
                 if (s.UartTx >= 0)
                 {
                     // [uart-pins] the UART owns the pad: its frames are scheduled on it, a level written here would cut them
@@ -1139,6 +1153,81 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             return 0;
         }
 
+        /// <summary>
+        /// [pio] A PIO's pad edges at their own times: a level or a floating pad (with its pull) scheduled on the pin, and
+        /// the pad taken or given back.
+        /// </summary>
+        private int OnPioPins(IntPtr input, int length)
+        {
+            if (input == IntPtr.Zero || length < 16) return 0;
+            int n = length / 16;
+            var buf = new byte[n * 16];
+            Marshal.Copy(input, buf, 0, buf.Length);
+            for (int i = 0; i < n; i++)
+            {
+                int gpio = BitConverter.ToInt32(buf, i * 16), state = BitConverter.ToInt32(buf, i * 16 + 4);
+                double at = BitConverter.ToInt64(buf, i * 16 + 8) * 1e-9;
+                if (gpio < 0 || gpio >= _gpio.Length) continue;
+                var s = _gpio[gpio];
+                if (state == 8)
+                {
+                    s.Pio = true;
+                    StopPwm(s);
+                    s.Pin?.ClearSchedule();
+                    continue;
+                }
+
+                if (state == 9)
+                {
+                    s.Pio = false;
+                    s.Pin?.ClearSchedule();
+                    continue;
+                }
+
+                if (!s.Pio || s.Pin == null) continue;
+                var mode = state == 0 ? PinMode.OutputLow : state == 1 ? PinMode.OutputHigh : state == 3 ? PinMode.InputPullup : PinMode.Input;
+                if (s.Aux != null) s.Aux.Pulldown = state == 4;
+                s.Pin.Schedule(at, mode);
+                PioStripEdge(gpio, state == 1 || state == 3, at);
+            }
+
+            return 0;
+        }
+
+        /// <summary>[pio] The WS2812B strips on a PIO's pin read its edges as the strip does (a PIO program's 800 kHz frames).</summary>
+        private readonly Dictionary<int, Devices.Ws2812Decoder> _pioStrips = new Dictionary<int, Devices.Ws2812Decoder>();
+
+        private void PioStripEdge(int gpio, bool level, double at)
+        {
+            if (!_pioStrips.TryGetValue(gpio, out var decoder))
+            {
+                if (!LedStrips.Any(l => l.Gpio == gpio)) return;
+                decoder = new Devices.Ws2812Decoder();
+                decoder.Frame += frame =>
+                {
+                    foreach (var (g, strip) in LedStrips)
+                    {
+                        if (g != gpio) continue;
+                        strip.Receive(frame, _vdd);
+                        if (strip.TakeWarning() is { } w) Note(w);
+                    }
+                };
+                _pioStrips[gpio] = decoder;
+            }
+
+            decoder.Edge(level, at);
+        }
+
+        private void ReleasePio()
+        {
+            foreach (var s in _gpio)
+            {
+                if (!s.Pio) continue;
+                s.Pio = false;
+                s.Pin?.ClearSchedule();
+            }
+        }
+
         private void ReleaseUart(int port)
         {
             foreach (var s in _gpio)
@@ -1359,6 +1448,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             if (op >= Esp32RadioOp.SpiBegin && op <= Esp32RadioOp.SpiEnd) return OnSpiRequest(op, input, inputLength, output, outputCapacity);
             if (op == Esp32RadioOp.LedStripWrite) return OnLedStripWrite(input, inputLength);
             if (op == Esp32RadioOp.UartPins) return OnUartPins(input, inputLength);
+            if (op == Esp32RadioOp.PioPins) return OnPioPins(input, inputLength);
             if (op >= Esp32RadioOp.FlashRead && op <= Esp32RadioOp.FlashErase) return OnFlashRequest(op, input, inputLength, output, outputCapacity);
             if (!Options.HasRadio) return op == Esp32RadioOp.Reset ? Esp32RadioOp.NoHardware : Esp32RadioOp.NotSupported;   // [pico-w]
             var radio = Radio;

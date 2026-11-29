@@ -887,9 +887,12 @@ namespace RobotWin.Studio.World
         /// <summary>SPI devices (MCP3008, BMP280 in SPI mode …) wired to an ESP32's GPIOs.</summary>
         private void AttachSpi(IEsp32Board esp, WorldProgrammable prog)
         {
-            AttachSpi(esp.Spi, prog, g => "IO" + g);
+            AttachSpi(esp.Spi, prog, g => GpioPin(prog, g));
             AttachLedStrips(esp, prog);
         }
+
+        /// <summary>[rp2040] A HAL-model board's pin for a GPIO number: an ESP32's IOn, a Pico's GPn.</summary>
+        private string GpioPin(WorldProgrammable prog, int gpio) => Circuit!.Compiled.PinNode(prog.RefDes, "GP0") > 0 ? "GP" + gpio : "IO" + gpio;
 
         /// <summary>SPI devices wired to a board's pins; <paramref name="gpioPin"/> names the board pin of a bus GPIO number (an Uno's D13/D12/D11 and its chip selects, an ESP32's IOn).</summary>
         private void AttachSpi(RobotTwin.CoreSim.Firmware.SpiBus bus, WorldProgrammable prog, Func<int, string?> gpioPin)
@@ -927,19 +930,19 @@ namespace RobotWin.Studio.World
         {
             var c = Circuit!.Compiled;
             var strips = RobotTwin.CoreSim.Firmware.LedStripWiring.Attach(AllParts().Select(p => (p.FullRef, p.Def)), c.PinNode,
-                g => c.PinNode(prog.RefDes, "IO" + g), Reach,
+                g => c.PinNode(prog.RefDes, GpioPin(prog, g)), Reach,
                 r => c.DevicesOf(r).OfType<RobotTwin.CoreSim.Firmware.Devices.Ws2812Load>().FirstOrDefault());
             foreach (var (gpio, strip) in strips)
             {
                 esp.AttachLedStrip(gpio, strip);
-                AddLog(new SimLogEntry(0, strip.Id, $"LED şeridi {prog.RefDes} IO{gpio} hattına bağlandı ({strip.Strip.Count} LED)", AnalogEventKind.StateChange));
+                AddLog(new SimLogEntry(0, strip.Id, $"LED şeridi {prog.RefDes} {GpioPin(prog, gpio)} hattına bağlandı ({strip.Strip.Count} LED)", AnalogEventKind.StateChange));
             }
         }
 
         private void AttachI2c(I2cBus bus, WorldProgrammable prog)
         {
             // On the board itself, then across cables: the two nets are joined by a wire resistor, so compare nodes instead of names.
-            int sdaNode = NodeOfAny(prog.RefDes, "SDA", "A4", "IO21"), sclNode = NodeOfAny(prog.RefDes, "SCL", "A5", "IO22");
+            int sdaNode = NodeOfAny(prog.RefDes, "SDA", "A4", "IO21", "GP4"), sclNode = NodeOfAny(prog.RefDes, "SCL", "A5", "IO22", "GP5");   // [rp2040] a Pico's Wire on GP4/GP5
             if (sdaNode <= 0 || sclNode <= 0) return;
             var sdaReach = Reach(sdaNode);
             var sclReach = Reach(sclNode);

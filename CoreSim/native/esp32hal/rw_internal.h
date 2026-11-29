@@ -129,6 +129,13 @@ void hal_pcnt_edge(int gpio, int level, uint64_t time_ns);
 void hal_pcnt_settle(uint64_t now_ns);
 void hal_pcnt_pwm(int gpio, double frequency, double duty, uint64_t now_ns);   /* [pcnt-pwm] a pin's own PWM (LEDC, MCPWM) changed */                       /* [pcnt-filter] edges that outlasted the glitch filter count */                   /* an input pin changed level (host thread, from hal_pin_changed) */
 int hal_pin_level(int gpio);                               /* an input pin's level as last seen, or -1 (rw_hal.cpp) */
+int hal_pin_out_level(int gpio);                           /* [pio] the level the sketch drives a push-pull output to, or -1 */
+/* [pio] the RP2040's PIO (rw_pio.cpp) */
+void hal_pio_reset();
+void hal_pio_edge(int gpio, int level, uint64_t time_ns);  /* an input edge, for the state machines that run behind */
+void hal_pio_slice(uint64_t start_ns);                     /* a slice starts at the circuit's time */
+void hal_pio_slice_end(uint64_t end_ns);                   /* and ends: the in-step ones run to it, their edges go out */
+void hal_pio_pin_mode(int gpio);                           /* pinMode() on a pin: back to the SIO */
 bool hal_pin_drives(int gpio);                             /* the sketch drives the pin (output, LEDC, DAC, tone) */                                      /* chip reset: every RMT channel released (rw_rmt.cpp) */
 
 time_t wall_clock();   /* [fs] the chip's clock, s since 1970 (rw_time_sync.cpp) */

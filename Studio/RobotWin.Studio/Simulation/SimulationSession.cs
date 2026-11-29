@@ -1056,13 +1056,14 @@ namespace RobotWin.Studio.Simulation
                 .Select(p => (FullRef: p.RefDes, Def: _workspace.Library.Find(p.PartId)))
                 .Where(p => p.Def != null)
                 .Select(p => (p.FullRef, p.Def!));
-            var strips = LedStripWiring.Attach(parts, Compiled.PinNode, g => Compiled.PinNode(board.RefDes, "IO" + g),
+            string Pin(int g) => Compiled.PinNode(board.RefDes, "GP0") > 0 ? "GP" + g : "IO" + g;   // [rp2040] a Pico's GPn
+            var strips = LedStripWiring.Attach(parts, Compiled.PinNode, g => Compiled.PinNode(board.RefDes, Pin(g)),
                 n => new HashSet<int> { n },
                 r => Compiled.DevicesOf(r).OfType<RobotTwin.CoreSim.Firmware.Devices.Ws2812Load>().FirstOrDefault());
             foreach (var (gpio, strip) in strips)
             {
                 esp.AttachLedStrip(gpio, strip);
-                AddLog(new SimLogEntry(0, strip.Id, $"LED şeridi {board.RefDes} IO{gpio} hattına bağlandı ({strip.Strip.Count} LED)", AnalogEventKind.StateChange));
+                AddLog(new SimLogEntry(0, strip.Id, $"LED şeridi {board.RefDes} {Pin(gpio)} hattına bağlandı ({strip.Strip.Count} LED)", AnalogEventKind.StateChange));
             }
         }
 
@@ -1093,8 +1094,8 @@ namespace RobotWin.Studio.Simulation
             var netlist = Compiled.Netlist;
             string? NetOfAny(string refDes, params string[] pins) =>
                 pins.Select(p => netlist.NetOf(refDes, p)?.Name).FirstOrDefault(n => n != null);
-            string? sda = NetOfAny(board.RefDes, "SDA", "A4", "IO21");
-            string? scl = NetOfAny(board.RefDes, "SCL", "A5", "IO22");
+            string? sda = NetOfAny(board.RefDes, "SDA", "A4", "IO21", "GP4");   // [rp2040] a Pico's Wire on GP4/GP5
+            string? scl = NetOfAny(board.RefDes, "SCL", "A5", "IO22", "GP5");
             if (sda == null || scl == null) return;
             foreach (var part in _workspace.Schematic.Parts)
             {

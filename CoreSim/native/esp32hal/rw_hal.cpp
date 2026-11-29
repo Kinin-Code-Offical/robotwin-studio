@@ -478,6 +478,9 @@ void hal_reset() {
     hal_mcpwm_reset();
     hal_mcpwm_cap_reset();
     hal_mcpwm_legacy_reset();
+#ifdef ROBOTWIN_RP2040
+    hal_pio_reset();
+#endif
 }
 
 void hal_pin_changed(int gpio, int level, uint64_t time_ns) {
@@ -497,6 +500,9 @@ void hal_pin_changed(int gpio, int level, uint64_t time_ns) {
     hal_mcpwm_cap_edge(gpio, lv, time_ns);   // and the MCPWM's capture channels
     hal_mcpwm_fault_edge(gpio, lv);          // and its fault inputs
     hal_mcpwm_sync_edge(gpio, lv, time_ns);  // and its sync inputs
+#ifdef ROBOTWIN_RP2040
+    hal_pio_edge(gpio, lv, time_ns);         // [pio] and the state machines reading it
+#endif
     if (!s.isr_enabled || (!s.isr0 && !s.isr1)) return;
     int m = s.isr_mode;
     if ((m == RISING && lv) || (m == FALLING && !lv) || m == CHANGE) fire_isr(gpio);
@@ -510,6 +516,13 @@ void hal_pwm_out(int gpio, double frequency, double duty) {
 int hal_pin_level(int gpio) {
     if (!valid_pin(gpio) || !g_pins[gpio].in_known) return -1;
     return g_pins[gpio].in;
+}
+
+int hal_pin_out_level(int gpio) {
+    if (!valid_pin(gpio)) return -1;
+    const PinState& s = g_pins[gpio];
+    if ((s.mode & 0x02) && !(s.mode & OPEN_DRAIN) && s.ledc < 0 && !s.dac) return s.out;
+    return -1;
 }
 
 bool hal_pin_drives(int gpio) {
@@ -592,6 +605,9 @@ extern "C" void pinMode(uint8_t pin, uint8_t mode) {
     PinState& s = g_pins[pin];
     if (s.ledc >= 0) ledc_detach_pin(pin, true);
     dac_disable_pin(pin);
+#ifdef ROBOTWIN_RP2040
+    hal_pio_pin_mode(pin);   // [pio] Arduino-Pico's pinMode() is gpio_init(): the pin's function is the SIO again
+#endif
     s.mode = mode;
     host_pin_mode(pin, mode);
 }

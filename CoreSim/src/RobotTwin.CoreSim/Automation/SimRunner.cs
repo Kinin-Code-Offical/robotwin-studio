@@ -606,7 +606,8 @@ namespace RobotTwin.CoreSim.Automation
         protected void AttachI2c(I2cBus bus, string boardRef, double gravity)
         {
             var c = Compiled!;
-            int sda = NodeOfAny(boardRef, "SDA", "A4", "IO21"), scl = NodeOfAny(boardRef, "SCL", "A5", "IO22");
+            // an Uno's A4/A5, an ESP32's IO21/IO22, [rp2040] a Pico's GP4/GP5 (Arduino-Pico's Wire)
+            int sda = NodeOfAny(boardRef, "SDA", "A4", "IO21", "GP4"), scl = NodeOfAny(boardRef, "SCL", "A5", "IO22", "GP5");
             if (sda <= 0 || scl <= 0) return;
             var sdaReach = Reach(sda);
             var sclReach = Reach(scl);
@@ -645,9 +646,12 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>Puts the SPI devices wired to an ESP32's GPIOs on its SPI master (same rules as the app).</summary>
         protected void AttachSpi(Firmware.Esp32.IEsp32Board esp, string boardRef)
         {
-            AttachSpi(esp.Spi, boardRef, g => "IO" + g);
+            AttachSpi(esp.Spi, boardRef, g => GpioPin(boardRef, g));
             AttachLedStrips(esp, boardRef);
         }
+
+        /// <summary>[rp2040] A HAL-model board's pin for a GPIO number: an ESP32's IOn, a Pico's GPn.</summary>
+        protected string GpioPin(string boardRef, int gpio) => Compiled!.PinNode(boardRef, "GP0") > 0 ? "GP" + gpio : "IO" + gpio;
 
         /// <summary>[spi] An AVR board's pin by its Arduino number (D0–D13, A0–A5), for its SPI bus.</summary>
         protected static string? AvrPin(int number) => number < Firmware.Atmega328P.PinCount ? Firmware.AvrRegisters.PinName(number) : null;
@@ -766,12 +770,12 @@ namespace RobotTwin.CoreSim.Automation
         protected void AttachLedStrips(Firmware.Esp32.IEsp32Board esp, string boardRef)
         {
             var c = Compiled!;
-            var strips = Firmware.LedStripWiring.Attach(AllParts().Select(p => (p.FullRef, p.Def)), c.PinNode, g => c.PinNode(boardRef, "IO" + g), Reach,
+            var strips = Firmware.LedStripWiring.Attach(AllParts().Select(p => (p.FullRef, p.Def)), c.PinNode, g => c.PinNode(boardRef, GpioPin(boardRef, g)), Reach,
                 r => c.DevicesOf(r).OfType<Firmware.Devices.Ws2812Load>().FirstOrDefault());
             foreach (var (gpio, strip) in strips)
             {
                 esp.AttachLedStrip(gpio, strip);
-                AddEvent(new RunnerEvent(0, strip.Id, RunnerEventKind.Info, $"LED şeridi {boardRef} IO{gpio} hattına bağlandı ({strip.Strip.Count} LED)"));
+                AddEvent(new RunnerEvent(0, strip.Id, RunnerEventKind.Info, $"LED şeridi {boardRef} {GpioPin(boardRef, gpio)} hattına bağlandı ({strip.Strip.Count} LED)"));
             }
         }
 

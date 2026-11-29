@@ -188,7 +188,8 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                     string full = Path.Combine(dir, path.Replace('/', Path.DirectorySeparatorChar));
                     if (!Path.GetFullPath(full).StartsWith(dir, StringComparison.OrdinalIgnoreCase)) continue;
                     Directory.CreateDirectory(Path.GetDirectoryName(full)!);
-                    File.WriteAllText(full, content, new UTF8Encoding(false));
+                    // [pio] a pioasm header's program struct as MSVC's C++17 takes it (the folder is this build's copy)
+                    File.WriteAllText(full, Target == "rp2040" ? PioProgramRewrite.Apply(content) : content, new UTF8Encoding(false));
                     first ??= full;
                 }
 
@@ -258,6 +259,9 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                 if (vla != null)
                     for (int i = 0; i < files.Count; i++)
                         files[i] = new SketchSourceFile(files[i].Path, vla.Rewrite(files[i].Path, files[i].Text));
+                if (Target == "rp2040")
+                    for (int i = 0; i < files.Count; i++)
+                        files[i] = new SketchSourceFile(files[i].Path, PioProgramRewrite.Apply(files[i].Text));   // [pio]
 
                 // ---- toolchain
                 var setup = Stopwatch.StartNew();
@@ -284,6 +288,17 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                 // ---- preprocess
                 buildDir = Path.Combine(outputDir, "build-" + Guid.NewGuid().ToString("N").Substring(0, 8));
                 Directory.CreateDirectory(buildDir);
+                if (Target == "rp2040")
+                {
+                    // [pio] a pioasm header in the sketch's folder: its rewritten copy next to the build's .ino.cpp, which its
+                    // #include "x.pio.h" finds first (the sketch's own folder is left as it is)
+                    foreach (string h in SketchHeaders(sketchDir))
+                    {
+                        string text = ReadOrEmpty(h);
+                        if (!PioProgramRewrite.Applies(text)) continue;
+                        File.WriteAllText(Path.Combine(buildDir, Path.GetFileName(h)), PioProgramRewrite.Apply(text), new UTF8Encoding(false));
+                    }
+                }
                 var pre = ArduinoSketchPreprocessor.Process(files);
                 result.GeneratedSource = pre.Code;
                 string cppPath = Path.Combine(buildDir, SafeName(sketchName) + ".ino.cpp");

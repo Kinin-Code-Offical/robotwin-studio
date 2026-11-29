@@ -33,17 +33,38 @@ class SPIClass {
 public:
     explicit SPIClass(uint8_t spi_bus = HSPI) : _bus(spi_bus), _freq(1000000), _mode(SPI_MODE0), _order(SPI_MSBFIRST), _ss(-1), _hwCs(false) {}
     bool begin(int8_t sck = -1, int8_t miso = -1, int8_t mosi = -1, int8_t ss = -1) {
-        // Default pins of the ESP32 SPI hosts (Arduino-ESP32 pins_arduino.h).
         const bool hspi = _bus == HSPI;
+#ifdef ROBOTWIN_RP2040
+        // [rp2040] Arduino-Pico's: SPI on SPI0 (GP18 SCK, GP16 RX, GP19 TX, GP17 CS), SPI1 on GP14/12/15/13; setSCK() & co. first
+        if (sck < 0) sck = _pinSck >= 0 ? _pinSck : hspi ? 14 : 18;
+        if (miso < 0) miso = _pinRx >= 0 ? _pinRx : hspi ? 12 : 16;
+        if (mosi < 0) mosi = _pinTx >= 0 ? _pinTx : hspi ? 15 : 19;
+        if (ss < 0) ss = _pinCs >= 0 ? _pinCs : hspi ? 13 : 17;
+#else
+        // Default pins of the ESP32 SPI hosts (Arduino-ESP32 pins_arduino.h).
         if (sck < 0) sck = hspi ? 14 : 18;
         if (miso < 0) miso = hspi ? 12 : 19;
         if (mosi < 0) mosi = hspi ? 13 : 23;
         if (ss < 0) ss = hspi ? 15 : 5;
+#endif
         _ss = ss;
         rw_spi_begin(_bus, sck, miso, mosi, ss);
         return true;
     }
     void end() { rw_spi_end(_bus); }
+#ifdef ROBOTWIN_RP2040
+    /* [rp2040] Arduino-Pico's pin choice before begin() */
+    bool setRX(int pin) { _pinRx = pin; return true; }
+    bool setMISO(int pin) { _pinRx = pin; return true; }
+    bool setTX(int pin) { _pinTx = pin; return true; }
+    bool setMOSI(int pin) { _pinTx = pin; return true; }
+    bool setSCK(int pin) { _pinSck = pin; return true; }
+    bool setCS(int pin) { _pinCs = pin; return true; }
+    bool setSS(int pin) { _pinCs = pin; return true; }
+private:
+    int _pinRx = -1, _pinTx = -1, _pinSck = -1, _pinCs = -1;
+public:
+#endif
     void setHwCs(bool use) {
         _hwCs = use;
         if (use && _ss >= 0) { pinMode(_ss, OUTPUT); digitalWrite(_ss, HIGH); }
