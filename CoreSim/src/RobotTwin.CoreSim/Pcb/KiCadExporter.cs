@@ -343,8 +343,20 @@ namespace RobotTwin.CoreSim.Pcb
             double minX = fp.CourtyardMinX, minY = fp.CourtyardMinY, maxX = fp.CourtyardMaxX, maxY = fp.CourtyardMaxY;
             double cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
             string value = onBoard ? (string.IsNullOrEmpty(comp!.Value) ? fp.Id : comp.Value) : fp.Id;
+            // [kicad-drc] on a board the reference sits where RobotWin prints it (upright, above the courtyard): the same legend
+            // in KiCad as in RobotWin's own Gerber. It used to turn with the part, under it once the part was turned over.
+            var refAt = P(cx, minY - 1.0);
+            double refAngle = angle;
+            if (onBoard)
+            {
+                var (bx, by) = Silk.RefDesCentre(comp!, fp);
+                var local = comp!.FromBoard(bx, by);
+                refAt = P(local.X, local.Y);
+                refAngle = 0;
+            }
+
             node.Add(
-                FpProperty("Reference", onBoard ? comp!.RefDes : "REF**", P(cx, minY - 1.0), angle, Layer("F.SilkS"), false, false, flip, 1.0, seed + ":reference"),
+                FpProperty("Reference", onBoard ? comp!.RefDes : "REF**", refAt, refAngle, Layer("F.SilkS"), false, false, flip, 1.0, seed + ":reference"),
                 FpProperty("Value", value, P(cx, maxY + 1.0), angle, Layer("F.Fab"), false, false, flip, 1.0, seed + ":value"),
                 FpProperty("Footprint", onBoard ? libName + ":" + fp.Id : string.Empty, P(cx, cy), angle, Layer("F.Fab"), true, true, flip, 1.27, seed + ":footprint"),
                 FpProperty("Datasheet", string.Empty, P(cx, cy), angle, Layer("F.Fab"), true, true, flip, 1.27, seed + ":datasheet"),

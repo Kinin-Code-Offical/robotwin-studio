@@ -97,6 +97,21 @@ namespace RobotTwin.CoreSim.Pcb
             return (X + tx, Y + ty);
         }
 
+        /// <summary>[kicad-drc] The footprint point that <see cref="ToBoard"/> puts at board point (x, y).</summary>
+        public (double X, double Y) FromBoard(double x, double y)
+        {
+            double tx = x - X, ty = y - Y, lx, ly;
+            switch (((Rotation % 360) + 360) % 360)
+            {
+                case 90: lx = -ty; ly = tx; break;
+                case 180: lx = -tx; ly = -ty; break;
+                case 270: lx = ty; ly = -tx; break;
+                default: lx = tx; ly = ty; break;
+            }
+
+            return (Side == CopperLayer.Bottom ? -lx : lx, ly);
+        }
+
         /// <summary>Pad size after rotation.</summary>
         public (double W, double H) PadSize(Pad pad) =>
             Rotation % 180 == 0 ? (pad.Width, pad.Height) : (pad.Height, pad.Width);

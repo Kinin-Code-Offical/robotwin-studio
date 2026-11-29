@@ -10021,9 +10021,16 @@
   "STM32 Nucleo-F401RE ile: A0'daki potansiyometre kartın LD2 LED'inin parlaklığını ayarlar (D13, TIM2'nin PWM'i), D14/D15'teki MPU-6050'nin ivmesinden kartın eğimi ST-LINK'in seri portuna yazılır.": "With the STM32 Nucleo-F401RE: the pot on A0 sets the brightness of the board's LD2 LED (D13, TIM2's PWM), and the MPU-6050 on D14/D15 gives the board's tilt, written to the ST-LINK's serial port.",
   "  Serial.print(\"  egim \");": "  Serial.print(\"  tilt \");",
   "  Serial.println(\" derece\");": "  Serial.println(\" degrees\");",
-  "Parça malzemesinin E'si ve ν'süyle eğilir ve burulur: ince bir şerit (çelik cetvel, karbon çubuk, ince kol) uzun kenarı boyunca kiriş olarak, ince ve geniş bir levha (sac, kart, panel) iki yönde birden plaka olarak, bir silindir (çubuk ya da boru) ekseni boyunca yuvarlak kiriş olarak, bir kanat açıklığı boyunca (her şeridi kendi parçasında uçar).": "The part bends and twists with its material's E and ν: a thin strip (a steel ruler, a carbon rod, a thin arm) as a beam along its longest side, a thin and wide sheet (sheet metal, a board, a panel) as a plate in both directions at once, a cylinder (a rod or a tube) as a round beam along its axis, a wing along its span (each strip flies on its own piece)."
+  "Parça malzemesinin E'si ve ν'süyle eğilir ve burulur: ince bir şerit (çelik cetvel, karbon çubuk, ince kol) uzun kenarı boyunca kiriş olarak, ince ve geniş bir levha (sac, kart, panel) iki yönde birden plaka olarak, bir silindir (çubuk ya da boru) ekseni boyunca yuvarlak kiriş olarak, bir kanat açıklığı boyunca (her şeridi kendi parçasında uçar).": "The part bends and twists with its material's E and ν: a thin strip (a steel ruler, a carbon rod, a thin arm) as a beam along its longest side, a thin and wide sheet (sheet metal, a board, a panel) as a plate in both directions at once, a cylinder (a rod or a tube) as a round beam along its axis, a wing along its span (each strip flies on its own piece).",
+  "Serigrafi çakışması": "Silkscreen overlap",
+  "İki parçanın serigrafisi (çizgisi ya da referansı) üst üste basılıyor": "Two parts' silkscreen (outline or reference) prints over each other",
+  "Serigrafi kenarda": "Silkscreen at the edge",
+  "Serigrafiyi kart kenarı kesiyor": "The board edge cuts the silkscreen"
  },
  "patterns": {
+  "{…} ile {…} serigrafisi üst üste": "{0} and {1}: silkscreens overlap",
+  "{…} serigrafisi kart kenarında kesiliyor": "{0} silkscreen is cut by the board edge",
+  "{…} hattında hiçbir pede bağlanmayan bakır var": "Net {0} has copper that reaches none of its pads",
   "BT: {…} kumandası için boş yuva yok": "BT: no free controller slot for {0}",
   "BT: {…} kumandasının HID kanalları açıldı": "BT: the HID channels of controller {0} opened",
   "BT: {…} \"{…}\" ile bağlandı (BR/EDR, ana cihaz)": "BT: connected to {0} \"{1}\" (BR/EDR, master)",

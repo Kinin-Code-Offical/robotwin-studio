@@ -80,6 +80,8 @@ namespace RobotTwin.CoreSim.Pcb
             new DrcRuleInfo("Empedans", SignalIntegrity, DrcSeverity.Warning, "Yolun genişliği, katmanında hat sınıfının hedef empedansını tutturmuyor"),
             new DrcRuleInfo("Fark empedansı", SignalIntegrity, DrcSeverity.Warning, "Fark çiftinin genişliği ve aralığı hedef fark empedansını tutturmuyor"),
             new DrcRuleInfo("Serigrafi pedde", Housekeeping, DrcSeverity.Warning, "Serigrafi pedin üstünden geçiyor (Gerber'de kırpılır)"),
+            new DrcRuleInfo("Serigrafi çakışması", Housekeeping, DrcSeverity.Warning, "İki parçanın serigrafisi (çizgisi ya da referansı) üst üste basılıyor"),
+            new DrcRuleInfo("Serigrafi kenarda", Housekeeping, DrcSeverity.Warning, "Serigrafiyi kart kenarı kesiyor"),
             new DrcRuleInfo("Boşta yol ucu", Housekeeping, DrcSeverity.Warning, "Yolun bir ucu hiçbir yere bağlı değil"),
             new DrcRuleInfo("Bağlantısız via", Housekeeping, DrcSeverity.Warning, "Via ikiden az katmana bağlı"),
             new DrcRuleInfo("Dolgu güncel değil", Housekeeping, DrcSeverity.Warning, "Bakır dolgu son değişiklikten önce yapılmış"),
@@ -123,6 +125,8 @@ namespace RobotTwin.CoreSim.Pcb
                 case "Bağlantısız via":
                     return Unconnected;
                 case "Serigrafi pedde":
+                case "Serigrafi çakışması":
+                case "Serigrafi kenarda":
                 case "Dolgu güncel değil":
                 case "Dolgu yapılmamış":
                     return Fabrication;

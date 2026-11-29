@@ -295,20 +295,26 @@ Baraj yıkılması deneyinde kapak bir anda kalkmadığı için sayısal yöntem
 
 ## 9. Diğer programlarla karşılaştırma
 
-Aynı senaryo, aynı boyutlar, kütleler, sürtünme ve adım, başka bir motorda da koşturuldu. Her motor kendi temas modelinin analitik yanıtıyla karşılaştırılır: RobotWin'in yuvarlanma direnci kendi referansında, MuJoCo'nun yumuşak temasları ve yay–sönüm sekmesi kendisinde. Betikler `tools/compare/` klasöründe, RobotWin tarafı `EngineComparisonTests`.
+Aynı senaryo, aynı boyutlar, kütleler, sürtünme ve adım, başka programlarda da koşturuldu. Her motor kendi temas modelinin analitik yanıtıyla karşılaştırılır: RobotWin'in yuvarlanma direnci kendi referansında, MuJoCo'nun yumuşak temasları ve yay–sönüm sekmesi kendisinde. Betikler `tools/compare/` klasöründe, RobotWin tarafı `EngineComparisonTests`.
 
-**Katı cisim: RobotWin ve MuJoCo 4.0.1** (1 ms adım, implicitfast, eliptik sürtünme konisi; sekmede 0,25 ms):
+**Katı cisim: RobotWin, MuJoCo 4.0.1 ve PyBullet** (1 ms adım; MuJoCo implicitfast ve eliptik sürtünme konisi, PyBullet 50 çözücü yinelemesi; sekmede RobotWin ve MuJoCo 0,25 ms):
 
-| Senaryo | Teori | RobotWin | MuJoCo |
-| --- | --- | --- | --- |
-| 30° eğimde kayan kutu, μk 0,30: ivme | 2,3563 m/s² | 2,3563 (0,00 %) | 2,3735 (+0,73 %) |
-| 1,5 m/s'den duran kutu, μk 0,45: mesafe | 0,25484 m | 0,25447 (−0,15 %) | 0,25425 (−0,23 %) |
-| 0,5 m'den düşen çelik bilye, e 0,65: sekme yüksekliği | 0,21125 m | 0,21110 (−0,07 %) | 0,22294 (+5,53 %; sekme yay–sönümle ayarlanır) |
-| 2 m/s kayan top yuvarlanmaya geçer (5/7·v0, yuvarlanma direnciyle) | 1,3927 m/s | 1,3865 (−0,44 %) | 1,3878 (−0,35 %) |
-| 10° eğimde yuvarlanan silindir: ivme | 1,0970 m/s² | 1,0970 (0,00 %) | −0,17 % |
-| Fiziksel sarkaç, 5°: periyot | 0,89769 s | 0,89767 (0,00 %) | 0,89778 (+0,01 %) |
-| Torksuz asimetrik cisim, 5 s: açısal momentum / enerji kayması | 0 | 2,4·10⁻⁴ / 1,2·10⁻⁴ | 5,3·10⁻⁴ / 2,1·10⁻⁴ |
-| 6 kutuluk yığın, 3 s: tepe yüksekliği (rijit 0,55 m), kayma, en büyük hız | 0,55 m, 0, 0 | 0,54996 m, 0,02 mm, 3,5·10⁻¹⁴ m/s | 0,54726 m, 0,12 mm, 1,4·10⁻⁵ m/s |
+| Senaryo | Teori | RobotWin | MuJoCo | PyBullet |
+| --- | --- | --- | --- | --- |
+| 30° eğimde kayan kutu, μk 0,30: ivme | 2,3563 m/s² | 0,00 % | +0,73 % | −0,28 % |
+| 1,5 m/s'den duran kutu, μk 0,45: mesafe | 0,25484 m | −0,15 % | −0,23 % | −0,30 % |
+| 0,5 m'den düşen çelik bilye, e 0,65: sekme yüksekliği | 0,21125 m | −0,07 % | +5,5 % (yay–sönümle ayarlı) | +6,1 % (1 ms; 0,25 ms'de hiç sekmiyor) |
+| 2 m/s kayan top yuvarlanmaya geçer (5/7·v0) | 1,3927 m/s | −0,44 % | −0,35 % | 0,00 % |
+| 10° eğimde yuvarlanan silindir: ivme | 1,0970 m/s² | 0,00 % | −0,17 % | +0,12 % |
+| Fiziksel sarkaç, 5°: periyot | 0,89769 s | 0,00 % | +0,01 % | +0,01 % |
+| İki çubuklu sarkaç, 1. kip (θ2/θ1 = +1,43): periyot | 1,28412 s | +0,01 % | +0,01 % | +0,01 % |
+| İki çubuklu sarkaç, 2. kip (θ2/θ1 = −2,10): periyot | 0,47890 s | +0,12 % | +0,10 % | +0,10 % |
+| Torksuz asimetrik cisim, 5 s: açısal momentum / enerji kayması | 0 | 2,4·10⁻⁴ / 1,2·10⁻⁴ | 5,3·10⁻⁴ / 2,1·10⁻⁴ | 6,1·10⁻⁴ / 3,7·10⁻⁴ |
+| 6 kutuluk yığın, 3 s: tepe yüksekliği (rijit 0,55 m) | 0,55 m | 0,54996 m | 0,54726 m | 0,54993 m |
+| Aynı yığında en büyük hız | 0 | 3,5·10⁻¹⁴ m/s | 1,4·10⁻⁵ m/s | 5,9·10⁻⁵ m/s |
+| 64 kutunun yığılması, 1 simülasyon saniyesinin süresi (aynı bilgisayar) | — | 132 ms | 152 ms | 136 ms |
+
+İki çubuklu sarkacın kipleri M⁻¹K'nin özdeğerlerinden gelir; her kip kendi özvektörüyle 1°'de tek başına başlatılır (1 ms adımda periyotlar adım adım ölçülür). CoppeliaSim ve Gazebo fiziği bu motorlarla (Bullet, ODE, DART, MuJoCo) çözdüğünden eklemli zincir burada onlar yerine sınanır. Yuvarlanma direnci RobotWin'in malzeme çiftinden gelir (kauçuk–kauçuk 0,015); öbür iki motorda yoktur, onların yüzdesi kendi analitik yanıtlarına göredir. Süre satırında RobotWin büyük sahnelerde çekirdeklere dağılır; MuJoCo ve PyBullet tek iş parçacığında çalışır.
 
 **Devre: RobotWin ve ngspice-47** (aynı SPICE dosyası, `CoreSim/tests/RobotTwin.CoreSim.Tests/Fixtures/Libs/compare.lib`; 27 °C, aynı en büyük adım):
 
@@ -321,6 +327,26 @@ Aynı senaryo, aynı boyutlar, kütleler, sürtünme ve adım, başka bir motord
 | Seviye 1 NMOS, doymada: savak gerilimi 10/1,02 | 9,80392 V | 9,80392 V | 9,80392 V |
 
 Karşılaştırma bir hata buldu ve düzeltildi: BJT'nin doyma akımı (IS) sıcaklıkla ölçeklenmiyordu, yalnız Vt değişiyordu. Isınan transistörün Vbe'si silisyumdaki gibi ≈−2 mV/K düşeceğine ≈+2,3 mV/K yükseliyordu. Ortak emetörlü kat ngspice'tan %0,28 ayrılıyordu; artık IS, SPICE'ın yasasıyla (TNOM 27 °C, XTI, EG) ölçekleniyor ve fark sıfır.
+
+**Kart: RobotWin'in DRC'si ve KiCad 10.0.8'in DRC'si** (motor sürücü kartı yerleştirilip yönlendirildi, sonra her seferinde bir kusur eklendi; RobotWin kartı KiCad projesi olarak dışa aktarır, `kicad-cli pcb drc` aynı kartı denetler, `tools/compare/kicad_drc.py`):
+
+| Kart | RobotWin | KiCad |
+| --- | --- | --- |
+| Temiz | hata yok | hata yok |
+| VBAT pedinden GND pedine yol | Kısa devre | shorting_items (ayrıca solder_mask_bridge) |
+| VBAT yolunun 0,1 mm yanında GND yolu (kural 0,2 mm) | Yol-yol aralığı, Bağlanmamış | clearance, unconnected_items |
+| 0,1 mm yol (en az 0,15 mm) | Minimum yol genişliği | track_width |
+| Kenara 0,05 mm yol (en az 0,5 mm) | Kart kenarı, Bağlanmamış | copper_edge_clearance, unconnected_items |
+| VBAT yolları kaldırıldı | Bağlanmamış (hat başına 1) | unconnected_items (eksik bağlantı başına 3) |
+| Temiz kartın serigrafisi | pedde 2 parça (7 ped), çakışma 3 çift, kenarda 2 | silk_over_copper 7, silk_overlap 5 öğe (aynı 3 çift), silk_edge_clearance 2 |
+
+Karşılaştırma dört eksik buldu, hepsi düzeltildi:
+- Bir ağın hiçbir pedine bağlanmayan bakır parçası bağlantısız sayılmıyordu.
+- İki parçanın serigrafisinin çakışmasına bakılmıyordu.
+- Kart kenarının kestiği serigrafiye bakılmıyordu.
+- Pedin üstündeki referans yazısına bakılmıyordu.
+
+Ayrıca dışa aktarılan kartta referans yazıları parçayla dönüyordu; ters çevrilmiş parçanın referansı altına düşüyordu. RobotWin'in kendi Gerber'i ise yazıyı hep dik ve parçanın üstünde basar. Artık KiCad'deki referans RobotWin'in bastığı yerde, iki çıktının serigrafisi aynı.
 
 ## Sizin modeliniz için
 

@@ -30,10 +30,11 @@ namespace RobotTwin.CoreSim.Tests
             }
         }
 
-        private void Row(string name, double analytic, double robotwin, double mujoco, string unit, double tolerance)
+        private void Row(string name, double analytic, double robotwin, double mujoco, string unit, double tolerance, double pybullet = double.NaN)
         {
-            double er = (robotwin - analytic) / analytic, em = (mujoco - analytic) / analytic;
-            _out.WriteLine($"{name}: analytic {analytic:G5} {unit} · RobotWin {robotwin:G5} ({er * 100:+0.00;-0.00} %) · MuJoCo {mujoco:G5} ({em * 100:+0.00;-0.00} %)");
+            double er = (robotwin - analytic) / analytic, em = (mujoco - analytic) / analytic, eb = (pybullet - analytic) / analytic;
+            _out.WriteLine($"{name}: analytic {analytic:G5} {unit} · RobotWin {robotwin:G5} ({er * 100:+0.00;-0.00} %) · MuJoCo {mujoco:G5} ({em * 100:+0.00;-0.00} %)"
+                + (double.IsNaN(pybullet) ? "" : $" · PyBullet {pybullet:G5} ({eb * 100:+0.00;-0.00} %)"));
             Assert.True(Math.Abs(er) <= tolerance, $"{name}: RobotWin {er:P2} off the analytic answer");
         }
 
@@ -51,7 +52,7 @@ namespace RobotTwin.CoreSim.Tests
                 double v0 = b.Velocity.Length;
                 Run(s, 0.5);
                 double mu = Materials.Pair("wood", "wood").KineticFriction;
-                Row("incline 30°, μk 0.30", G * (Math.Sin(angle) - mu * Math.Cos(angle)), (b.Velocity.Length - v0) / 0.5, 2.37348, "m/s²", 0.02);
+                Row("incline 30°, μk 0.30", G * (Math.Sin(angle) - mu * Math.Cos(angle)), (b.Velocity.Length - v0) / 0.5, 2.37348, "m/s²", 0.02, 2.34965);
             }
 
             // Coulomb stop: steel on concrete from 1.5 m/s
@@ -63,7 +64,7 @@ namespace RobotTwin.CoreSim.Tests
                 double x0 = b.Position.X;
                 Run(s, 1.5);
                 double mu = Materials.Pair("steel", "concrete").KineticFriction;
-                Row("stopping distance, μk 0.45", 1.5 * 1.5 / (2 * mu * G), b.Position.X - x0, 0.254253, "m", 0.02);
+                Row("stopping distance, μk 0.45", 1.5 * 1.5 / (2 * mu * G), b.Position.X - x0, 0.254253, "m", 0.02, 0.254089);
             }
 
             // bounce: steel ball from 0.5 m, e 0.65
@@ -79,7 +80,7 @@ namespace RobotTwin.CoreSim.Tests
                     if (b.Velocity.Z > 0.1) up = true;
                     if (up) apex = Math.Max(apex, b.Position.Z - r);
                 });
-                Row("rebound height, e 0.65", e * e * h0, apex, 0.222937, "m", 0.05);
+                Row("rebound height, e 0.65", e * e * h0, apex, 0.222937, "m", 0.05, 0.2242);   // PyBullet at 1 ms (at 0.25 ms it does not bounce)
             }
 
             // sliding ball ends rolling at 5/7 v0 (RobotWin's rubber also has rolling resistance: a little lower)
@@ -95,7 +96,7 @@ namespace RobotTwin.CoreSim.Tests
                 var pair = Materials.Pair("rubber", "rubber");
                 double slip = 2 * 2.0 / (7 * pair.KineticFriction * G);
                 double analytic = 2 * 5.0 / 7 - pair.RollingResistance * G / 1.4 * (0.4 - slip);
-                Row("slide to roll, 5/7·v0", analytic, b.Velocity.X, 1.423567 * analytic / (2 * 5.0 / 7), "m/s", 0.01);   // MuJoCo's error carried onto this reference
+                Row("slide to roll, 5/7·v0", analytic, b.Velocity.X, 1.423567 * analytic / (2 * 5.0 / 7), "m/s", 0.01, 1.428571 * analytic / (2 * 5.0 / 7));   // the others' errors carried onto this reference
             }
 
             // solid cylinder rolling down 10°: (g sinθ − Crr g cosθ)/1.5 (MuJoCo: no rolling resistance, g sinθ/1.5)
@@ -112,7 +113,7 @@ namespace RobotTwin.CoreSim.Tests
                 double crr = Materials.Pair("steel", "rubber").RollingResistance;
                 double a = (b.Velocity.Length - v0) / 0.5, analytic = (G * Math.Sin(angle) - crr * G * Math.Cos(angle)) / 1.5;
                 double mujoco = 1.133721, mujocoAnalytic = G * Math.Sin(angle) / 1.5;
-                Row("rolling cylinder 10°", analytic, a, mujoco * analytic / mujocoAnalytic, "m/s²", 0.03);   // MuJoCo's error carried onto this reference
+                Row("rolling cylinder 10°", analytic, a, mujoco * analytic / mujocoAnalytic, "m/s²", 0.03, 1.137071 * analytic / mujocoAnalytic);   // the others' errors carried onto this reference
             }
 
             // physical pendulum, 5°
@@ -140,7 +141,7 @@ namespace RobotTwin.CoreSim.Tests
 
                     prev = hinge.Angle;
                 });
-                Row("pendulum period, 5°", period, (last - first) / (crossings - 1), 0.897778, "s", 0.005);
+                Row("pendulum period, 5°", period, (last - first) / (crossings - 1), 0.897778, "s", 0.005, 0.897778);
             }
 
             // torque-free asymmetric body, 5 s: what it keeps
@@ -152,7 +153,7 @@ namespace RobotTwin.CoreSim.Tests
                 double e0 = b.KineticEnergy;
                 Run(s, 5.0);
                 double dl = (b.SpinMomentum - l0).Length / l0.Length, de = Math.Abs(b.KineticEnergy - e0) / e0;
-                _out.WriteLine($"free body, 5 s: |ΔL|/L RobotWin {dl:E2} · MuJoCo 5.25E-004; |ΔE|/E RobotWin {de:E2} · MuJoCo 2.13E-004");
+                _out.WriteLine($"free body, 5 s: |ΔL|/L RobotWin {dl:E2} · MuJoCo 5.25E-004 · PyBullet 6.15E-004; |ΔE|/E RobotWin {de:E2} · MuJoCo 2.13E-004 · PyBullet 3.68E-004");
                 Assert.True(dl < 2e-3 && de < 5e-3);
             }
 
@@ -165,7 +166,7 @@ namespace RobotTwin.CoreSim.Tests
                 Run(s, 3.0);
                 var top = boxes.Last();
                 double vmax = boxes.Max(x => x.Velocity.Length);
-                _out.WriteLine($"stack of 6, 3 s: top z RobotWin {top.Position.Z:F5} m · MuJoCo 0.54726 m (0.55 rigid); top x {top.Position.X:F5} · MuJoCo 0.00212 (placed 0.002); v max {vmax:E2} · MuJoCo 1.40E-005 m/s");
+                _out.WriteLine($"stack of 6, 3 s: top z RobotWin {top.Position.Z:F5} m · MuJoCo 0.54726 · PyBullet 0.54993 (0.55 rigid); top x {top.Position.X:F5} · MuJoCo 0.00212 · PyBullet 0.00200 (placed 0.002); v max {vmax:E2} · MuJoCo 1.40E-005 · PyBullet 5.85E-005 m/s");
                 Assert.InRange(top.Position.Z, 0.545, 0.551);
             }
 
@@ -182,7 +183,135 @@ namespace RobotTwin.CoreSim.Tests
                     best = Math.Min(best, watch.Elapsed.TotalMilliseconds);
                 }
 
-                _out.WriteLine($"64-box pile, 1 simulated s: RobotWin {best:F0} ms · MuJoCo 154 ms (this computer, same run day)");
+                _out.WriteLine($"64-box pile, 1 simulated s: RobotWin {best:F0} ms · MuJoCo 152 ms · PyBullet 136 ms (this computer; RobotWin's Release build 132 ms)");
+            }
+        }
+
+        /// <summary>
+        /// [compare] The two normal modes of a double pendulum of two equal rods (0.3 × 0.01 × 0.01 m, 0.2 kg, absolute angles
+        /// from the vertical): ω² are the eigenvalues of M⁻¹K, M = [[I + m(L/2)² + mL², mL²/2], [mL²/2, I + m(L/2)²]],
+        /// K = g·[[3mL/2, 0], [0, mL/2]], I = m(L² + t²)/12. Each mode is started alone (1°) and timed over ten periods.
+        /// </summary>
+        public static (double Period, double V2)[] DoublePendulumModes(double len, double t, double m)
+        {
+            double ic = m * (len * len + t * t) / 12;
+            double m11 = ic + m * len * len / 4 + m * len * len, m12 = m * len * len / 2, m22 = ic + m * len * len / 4;
+            double k11 = 1.5 * m * G * len, k22 = 0.5 * m * G * len;
+            // det(K − λM) = 0: (m11 m22 − m12²) λ² − (k11 m22 + k22 m11) λ + k11 k22 = 0
+            double a = m11 * m22 - m12 * m12, b = -(k11 * m22 + k22 * m11), c = k11 * k22;
+            double root = Math.Sqrt(b * b - 4 * a * c);
+            return new[] { (-b - root) / (2 * a), (-b + root) / (2 * a) }
+                .Select(l => (2 * Math.PI / Math.Sqrt(l), (k11 - l * m11) / (l * m12)))   // θ2/θ1 from the first row
+                .ToArray();
+        }
+
+        [Fact]
+        public void DoublePendulumModesAgainstTheoryMuJoCoAndPyBullet()
+        {
+            double len = 0.3, t = 0.01, m = 0.2, amp = Math.PI / 180;
+            var modes = DoublePendulumModes(len, t, m);
+            double[] mujoco = { 1.2842, 0.4794 }, pybullet = { 1.2842, 0.4794 };   // tools/compare/double_pendulum.py (1 ms: periods come in whole steps)
+            for (int k = 0; k < 2; k++)
+            {
+                var (period, ratio) = modes[k];
+                double th1 = amp, th2 = amp * ratio;
+                var s = new PhysicsScene { GroundEnabled = false, AirDensity = 0 };
+                var pivot = new Vec3(0, 0, 1.0);
+                Vec3 Dir(double th) => new Vec3(Math.Sin(th), 0, -Math.Cos(th));
+                Quat Turn(double th) => Quat.FromAxisAngle(Vec3.UnitY, Math.PI / 2 - th);
+                var r1 = s.AddBody(SceneBody.Box("r1", new Vec3(len, t, t), m, pivot + Dir(th1) * (len / 2)));
+                r1.Orientation = Turn(th1);
+                var elbow = pivot + Dir(th1) * len;
+                var r2 = s.AddBody(SceneBody.Box("r2", new Vec3(len, t, t), m, elbow + Dir(th2) * (len / 2)));
+                r2.Orientation = Turn(th2);
+                s.AddJoint(JointKind.Hinge, r1, null, pivot, Vec3.UnitY, "shoulder");
+                s.AddJoint(JointKind.Hinge, r2, r1, elbow, Vec3.UnitY, "elbow");
+                double Angle(SceneBody b)
+                {
+                    var d = b.Orientation.Rotate(Vec3.UnitX);
+                    return Math.Atan2(d.X, -d.Z);
+                }
+
+                double prev = Angle(r1), first = -1, last = -1;
+                int crossings = 0;
+                Run(s, 10.5 * period, 1e-3, () =>
+                {
+                    double a = Angle(r1);
+                    if (prev > 0 && a <= 0)
+                    {
+                        if (first < 0) first = s.Time;
+                        last = s.Time;
+                        crossings++;
+                    }
+
+                    prev = a;
+                });
+                Row($"double pendulum, mode {k + 1} (θ2/θ1 = {ratio:+0.000;-0.000})", period, (last - first) / (crossings - 1), mujoco[k], "s", 0.005, pybullet[k]);
+            }
+        }
+
+        // ================================================================== boards against KiCad's DRC
+
+        /// <summary>
+        /// The motor-driver board placed and routed, then one defect at a time. With RW_COMPARE_OUT set, each variant is
+        /// written as a KiCad project (board + .kicad_pro with its rules) and RobotWin's own findings beside it, for
+        /// tools/compare/kicad_drc.py to run KiCad's DRC on (kicad-cli pcb drc).
+        /// </summary>
+        [Fact]
+        public void BoardDefectsAgainstKiCadsDrc()
+        {
+            Pcb.BoardDocument Base()
+            {
+                var b = Pcb.BoardDocument.Synchronize(DesignAndPcbTests.MotorDriverSchematic(), Design.PartLibrary.Default);
+                b.Width = 70;
+                b.Height = 50;
+                Pcb.AutoPlacer.Place(b);
+                Assert.True(new Pcb.AutoRouter(b).Route().Complete);
+                return b;
+            }
+
+            var variants = new (string Name, Action<Pcb.BoardDocument> Defect, string Expect)[]
+            {
+                ("clean", _ => { }, ""),
+                ("short", b =>
+                {
+                    var a = b.Pads().First(p => p.Net == "VBAT");
+                    var g = b.Pads().First(p => p.Net == "GND");
+                    b.Tracks.Add(new Pcb.Track { Net = "VBAT", X1 = a.X, Y1 = a.Y, X2 = g.X, Y2 = g.Y, Width = 0.3 });
+                }, "Kısa devre"),
+                ("clearance", b =>
+                {
+                    // a GND track 0.1 mm beside a long VBAT track (the rule asks 0.2 mm)
+                    var t = b.Tracks.Where(x => x.Net == "VBAT").OrderByDescending(x => Math.Abs(x.X2 - x.X1) + Math.Abs(x.Y2 - x.Y1)).First();
+                    double len = Math.Sqrt((t.X2 - t.X1) * (t.X2 - t.X1) + (t.Y2 - t.Y1) * (t.Y2 - t.Y1));
+                    double nx = -(t.Y2 - t.Y1) / len, ny = (t.X2 - t.X1) / len, off = t.Width / 2 + 0.1 + 0.15;
+                    double cx = (t.X1 + t.X2) / 2, cy = (t.Y1 + t.Y2) / 2, hx = (t.X2 - t.X1) / len * 1.5, hy = (t.Y2 - t.Y1) / len * 1.5;
+                    b.Tracks.Add(new Pcb.Track { Net = "GND", Layer = t.Layer, X1 = cx + nx * off - hx, Y1 = cy + ny * off - hy, X2 = cx + nx * off + hx, Y2 = cy + ny * off + hy, Width = 0.3 });
+                }, "Yol-yol aralığı"),
+                ("narrow", b => b.Tracks.First(x => x.Net != "VBAT" && x.Net != "GND").Width = 0.1, "Minimum yol genişliği"),
+                ("edge", b => b.Tracks.Add(new Pcb.Track { Net = "GND", X1 = 0.2, Y1 = 10, X2 = 0.2, Y2 = 20, Width = 0.3 }), "Kart kenarı"),
+                ("unrouted", b => b.Tracks.RemoveAll(x => x.Net == "VBAT"), "Bağlanmamış")
+            };
+
+            string? dir = Environment.GetEnvironmentVariable("RW_COMPARE_OUT");
+            foreach (var (name, defect, expect) in variants)
+            {
+                var board = Base();
+                defect(board);
+                var all = Pcb.DesignRuleChecker.Check(board);
+                var errors = all.Where(v => v.Severity == Pcb.DrcSeverity.Error).ToList();
+                var rules = errors.GroupBy(v => v.Rule).OrderBy(g => g.Key).Select(g => $"{g.Key} ×{g.Count()}").ToList();
+                var warnings = all.Where(v => v.Severity == Pcb.DrcSeverity.Warning).GroupBy(v => v.Rule).OrderBy(g => g.Key).Select(g => $"{g.Key} ×{g.Count()}").ToList();
+                _out.WriteLine($"{name}: RobotWin {(rules.Count == 0 ? "no errors" : string.Join(", ", rules))}; warnings {(warnings.Count == 0 ? "none" : string.Join(", ", warnings))}");
+                if (name == "clean")
+                    foreach (var w in all.Where(x => x.Severity == Pcb.DrcSeverity.Warning)) _out.WriteLine($"  {w.Rule}: {w.Message} at ({w.X:0.##}, {w.Y:0.##})");
+                if (expect.Length == 0) Assert.Empty(errors);
+                else Assert.Contains(errors, v => v.Rule == expect);
+                if (dir == null) continue;
+                System.IO.Directory.CreateDirectory(dir);
+                System.IO.File.WriteAllText(System.IO.Path.Combine(dir, name + ".kicad_pcb"), Pcb.KiCadExporter.ExportPcb(board, name, false));
+                System.IO.File.WriteAllText(System.IO.Path.Combine(dir, name + ".kicad_pro"), Pcb.KiCadExporter.ExportProject(name, board));
+                System.IO.File.WriteAllText(System.IO.Path.Combine(dir, name + ".robotwin.txt"), string.Join("\n", rules.Select(r => "error: " + r).Concat(warnings.Select(w => "warning: " + w))));
             }
         }
 

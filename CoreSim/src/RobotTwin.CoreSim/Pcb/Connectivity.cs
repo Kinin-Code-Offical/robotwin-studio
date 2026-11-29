@@ -269,6 +269,36 @@ namespace RobotTwin.CoreSim.Pcb
             return result;
         }
 
+        /// <summary>
+        /// [kicad-drc] Copper of a net (tracks, vias) that reaches none of the net's pads: a piece left over, one entry per
+        /// piece with a point on it. KiCad's DRC counts such a piece as an unconnected item.
+        /// </summary>
+        public List<(string Net, double X, double Y)> FloatingCopper()
+        {
+            var result = new List<(string, double, double)>();
+            foreach (var kv in _nets)
+            {
+                var g = kv.Value;
+                if (g.Pads.Count == 0) continue;
+                var padRoots = new HashSet<int>();
+                for (int p = 0; p < g.Pads.Count; p++) padRoots.Add(g.Find(p));
+                var seen = new HashSet<int>();
+                for (int i = 0; i < g.Tracks.Count; i++)
+                {
+                    int r = g.Find(g.TrackBase + i);
+                    if (!padRoots.Contains(r) && seen.Add(r)) result.Add((kv.Key, (g.Tracks[i].X1 + g.Tracks[i].X2) / 2, (g.Tracks[i].Y1 + g.Tracks[i].Y2) / 2));
+                }
+
+                for (int k = 0; k < g.Vias.Count; k++)
+                {
+                    int r = g.Find(g.ViaBase + k);
+                    if (!padRoots.Contains(r) && seen.Add(r)) result.Add((kv.Key, g.Vias[k].X, g.Vias[k].Y));
+                }
+            }
+
+            return result;
+        }
+
         public IEnumerable<string> Nets => _nets.Keys;
 
         /// <summary>Shortest connections joining the pad groups of each net (minimum spanning tree over groups).</summary>

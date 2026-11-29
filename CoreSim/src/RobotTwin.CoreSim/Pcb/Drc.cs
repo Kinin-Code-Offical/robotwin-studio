@@ -294,6 +294,20 @@ namespace RobotTwin.CoreSim.Pcb
                 if (m < rules.EdgeClearance - Eps) v.Add(new DrcViolation(DrcSeverity.Error, "Kart kenarı", $"{via.Net} viası kenara {m:0.##} mm", via.X, via.Y));
             }
 
+            // [kicad-drc] a part's legend (outline, reference) that the board's edge cuts: the fab trims it off
+            foreach (var comp in board.Components)
+            {
+                var fp = FootprintLibrary.Get(comp.FootprintId);
+                if (fp == null) continue;
+                double halfSilk = rules.SilkWidth / 2;
+                foreach (var s in Silk.FootprintStrokes(comp, fp).Concat(Silk.RefDesStrokes(comp, fp)))
+                {
+                    if (EdgeDist(s.X1, s.Y1, s.X2, s.Y2) - halfSilk >= -Eps) continue;
+                    v.Add(new DrcViolation(DrcSeverity.Warning, "Serigrafi kenarda", $"{comp.RefDes} serigrafisi kart kenarında kesiliyor", s.X1, s.Y1));
+                    break;
+                }
+            }
+
             foreach (var p in pads)
             {
                 double inner = Math.Min(p.CornerRadius, Math.Min(p.Width, p.Height) / 2);
@@ -361,11 +375,23 @@ namespace RobotTwin.CoreSim.Pcb
                 v.Add(new DrcViolation(DrcSeverity.Warning, "Serigrafi pedde", issue.Message, issue.X, issue.Y));
             }
 
+            // [kicad-drc] two parts' legends (outlines, references) running into each other: the print smears into one
+            foreach (var (a, b) in SilkOverlaps(board))
+            {
+                v.Add(new DrcViolation(DrcSeverity.Warning, "Serigrafi çakışması", $"{a.RefDes} ile {b.RefDes} serigrafisi üst üste", a.X, a.Y));
+            }
+
             // ---------------------------------------------------------- connectivity
             var connectivity = BoardConnectivity.Build(board);
             foreach (var (net, x, y) in connectivity.Unrouted())
             {
                 v.Add(new DrcViolation(DrcSeverity.Error, "Bağlanmamış", $"{net} hattında bağlantısı yapılmamış ped var", x, y) { Net = net });
+            }
+
+            // [kicad-drc] a piece of a net's copper that reaches none of its pads is not connected either
+            foreach (var (net, x, y) in connectivity.FloatingCopper())
+            {
+                v.Add(new DrcViolation(DrcSeverity.Error, "Bağlanmamış", $"{net} hattında hiçbir pede bağlanmayan bakır var", x, y) { Net = net });
             }
 
             foreach (var t in board.Tracks)
@@ -485,6 +511,40 @@ namespace RobotTwin.CoreSim.Pcb
             return Geometry.RectRectDistance(a.X, a.Y, ahx, ahy, b.X, b.Y, bhx, bhy) - ra - rb;
         }
 
+        /// <summary>
+        /// [kicad-drc] Pairs of parts on one side whose legends (outline and reference strokes) come closer than the silk
+        /// line's width: they print into each other. Found by comparing with KiCad's DRC, which reports them as silk_overlap.
+        /// </summary>
+        public static List<(BoardComponent A, BoardComponent B)> SilkOverlaps(BoardDocument board)
+        {
+            var parts = new List<(BoardComponent C, List<Segment2> S, double MinX, double MinY, double MaxX, double MaxY)>();
+            double w = board.Rules.SilkWidth;
+            foreach (var c in board.Components)
+            {
+                var fp = FootprintLibrary.Get(c.FootprintId);
+                if (fp == null) continue;
+                var s = Silk.FootprintStrokes(c, fp).Concat(Silk.RefDesStrokes(c, fp)).ToList();
+                if (s.Count == 0) continue;
+                parts.Add((c, s, s.Min(x => Math.Min(x.X1, x.X2)) - w, s.Min(x => Math.Min(x.Y1, x.Y2)) - w,
+                    s.Max(x => Math.Max(x.X1, x.X2)) + w, s.Max(x => Math.Max(x.Y1, x.Y2)) + w));
+            }
+
+            var result = new List<(BoardComponent, BoardComponent)>();
+            for (int i = 0; i < parts.Count; i++)
+            {
+                for (int j = i + 1; j < parts.Count; j++)
+                {
+                    var a = parts[i];
+                    var b = parts[j];
+                    if (a.C.Side != b.C.Side || a.MinX > b.MaxX || b.MinX > a.MaxX || a.MinY > b.MaxY || b.MinY > a.MaxY) continue;
+                    bool hit = a.S.Any(p => b.S.Any(q => Geometry.SegmentSegmentDistance(p.X1, p.Y1, p.X2, p.Y2, q.X1, q.Y1, q.X2, q.Y2) < w - 1e-6));
+                    if (hit) result.Add((a.C, b.C));
+                }
+            }
+
+            return result;
+        }
+
         /// <summary>Silkscreen strokes (footprints and board texts) that run over exposed pads, one issue per part.</summary>
         public static List<(string Message, double X, double Y)> SilkOverPads(BoardDocument board, List<PlacedPad>? pads = null)
         {
@@ -496,7 +556,8 @@ namespace RobotTwin.CoreSim.Pcb
                 var fp = FootprintLibrary.Get(comp.FootprintId);
                 if (fp == null) continue;
                 var side = comp.Side;
-                var strokes = Silk.FootprintStrokes(comp, fp).Select(s => (s.X1, s.Y1, s.X2, s.Y2)).ToList();
+                // [kicad-drc] its reference too: the Gerber clips that over a pad just the same
+                var strokes = Silk.FootprintStrokes(comp, fp).Concat(Silk.RefDesStrokes(comp, fp)).Select(s => (s.X1, s.Y1, s.X2, s.Y2)).ToList();
                 if (strokes.Count == 0) continue;
                 int hits = 0;
                 double hx = 0, hy = 0;

@@ -423,10 +423,10 @@ Kalan:
   - [ ] Uçtan uca: uygulamanın kendisi (`--soak` var), dakikalar süren uzun koşu.
 - [~] Diğer programlarla karşılaştırma (yalnız resmi taşınabilir sürümler; iş bitince silinir):
   - [x] fizik: MuJoCo 4.0.1, sekiz katı cisim senaryosu (`tools/compare/mujoco_cases.py`, `EngineComparisonTests`);
-  - [ ] fizik: PyBullet (Python 3.12 için Windows paketi yok; kaynaktan derlenecek);
+  - [x] fizik: PyBullet, aynı sekiz senaryo (Python 3.12 için Windows paketi yok, resmi kaynak paketinden derlendi; `tools/compare/pybullet_cases.py`). Bullet'ın topu 0,25 ms adımda hiç sekmiyor, 1 ms'de +%6,1;
   - [x] devre: ngspice-47, beş devre, iki motor aynı SPICE dosyasını okuyor (`compare.lib`, `tools/compare/ngspice_cases.py`). Bulunan: BJT'nin IS'si sıcaklıkla ölçeklenmiyordu, Vbe sıcaklıkla ters yönde gidiyordu (düzeltildi; ortak emetörlü kat −%0,28'den 0'a);
-  - [ ] PCB: KiCad;
-  - [ ] robotik: CoppeliaSim / Gazebo.
+  - [x] PCB: KiCad 10.0.8'in DRC'si, altı kart (temiz ve her biri tek kusurlu), RobotWin kartı KiCad projesi olarak aktarıyor, `kicad-cli pcb drc` denetliyor (`tools/compare/kicad_drc.py`). Bütün hatalar aynı. Bulunanlar (düzeltildi): bir ağın pedlerine değmeyen bakırı, serigrafi çakışmasını, kenarın kestiği serigrafiyi, peddeki referans yazısını DRC görmüyordu; dışa aktarılan kartta referanslar parçayla dönüyor, RobotWin'in Gerber'indekinden başka yerde basılıyordu;
+  - [x] robotik: CoppeliaSim ve Gazebo fiziği Bullet, ODE, DART ve MuJoCo ile çözer; ayrı kurulum yerine eklemli zincir o motorlarla karşılaştırıldı. İki çubuklu sarkacın iki kipi (`tools/compare/double_pendulum.py`): RobotWin, MuJoCo ve PyBullet analitik periyoda %0,12 içinde.
 - [~] Akademik doğrulama tabloları: aynı senaryo, aynı sonuç, farklar ve nedenleri. Katı cisim ve devre tabloları doğrulama sayfasının 9. bölümünde.
 - [ ] Başka uygulamaların arayüz ve kullanım incelemesi: karmaşıklığı önleme fikirleri.
 - [ ] Belgeler, ekran görüntüleri, tanıtım GIF ve videoları.

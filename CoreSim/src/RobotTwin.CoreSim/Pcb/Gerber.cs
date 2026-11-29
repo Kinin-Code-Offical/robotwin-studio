@@ -512,11 +512,20 @@ namespace RobotTwin.CoreSim.Pcb
         public static List<Segment2> RefDesStrokes(BoardComponent comp, Footprint fp, double height = 1.0)
         {
             var list = new List<Segment2>();
-            var box = comp.Courtyard(fp);
-            double w = StrokeFont.Measure(comp.RefDes, height);
+            var (cx, cy) = RefDesCentre(comp, fp, height);
             StrokeFont.DrawCentered((x1, y1, x2, y2, _) => list.Add(new Segment2(x1, y1, x2, y2)), comp.RefDes,
-                box.MinX + w / 2, box.MinY - 0.4 - height / 2, height, 0.15, 0, comp.Side == CopperLayer.Bottom);
+                cx, cy, height, 0.15, 0, comp.Side == CopperLayer.Bottom);
             return list;
+        }
+
+        /// <summary>
+        /// Where a part's reference is printed (board coordinates of its centre, upright): above its courtyard, flush with
+        /// its left side. [kicad-drc] The KiCad export puts the Reference field here too, so both legends are the same.
+        /// </summary>
+        public static (double X, double Y) RefDesCentre(BoardComponent comp, Footprint fp, double height = 1.0)
+        {
+            var box = comp.Courtyard(fp);
+            return (box.MinX + StrokeFont.Measure(comp.RefDes, height) / 2, box.MinY - 0.4 - height / 2);
         }
 
         /// <summary>[graphics] A drawn shape as legend strokes: its outline, and for a filled one parallel strokes a line width apart across it.</summary>

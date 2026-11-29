@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **Measured against reference solvers:** eight rigid-body scenarios and five circuits run with the same parameters in RobotWin, in MuJoCo 4.0.1 and in ngspice-47 (one SPICE file read by both). The tables are in the validation guide, the scripts in `tools/compare/`, the RobotWin side is a test.
+- **Measured against reference solvers:** eight rigid-body scenarios run with the same parameters in RobotWin, MuJoCo 4.0.1 and PyBullet; five circuits from one SPICE file in RobotWin and ngspice-47; six boards, clean and with one defect each, through RobotWin's DRC and KiCad 10's (`kicad-cli`). The tables are in the validation guide, the scripts in `tools/compare/`, the RobotWin side is a test.
 - **Long-run check:** `--longrun report.md` runs every world template headless for minutes of simulated time and reports the solver halting, exceptions, poses turning NaN or flying off, failures and warnings, and memory that grows while running or stays after the run.
 - **The surroundings' sensors read the world:** in a world, a part's sensor no longer keeps the value in its parameters.
   - An NTC thermistor, an LM35, a TMP36 and a BMP280's die take the temperature of the object they sit on from the heat network.
@@ -168,6 +168,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The DRC missed four things KiCad's finds:** a piece of a net's copper reaching none of its pads now counts as unconnected (it was only a loose track end); two parts' silkscreen running into each other, silkscreen cut by the board edge and a reference printed over a pad are reported.
+- **An exported board's references moved:** the KiCad export turned each reference with its part, so a turned-over part's reference fell under it, where RobotWin's own Gerber prints it upright above the part. KiCad's reference now sits where RobotWin prints it, and both legends are the same.
 - **A transistor's temperature went the wrong way:** a BJT's saturation current did not follow its temperature, only the thermal voltage did, so a warming transistor's Vbe rose about 2.3 mV/K where silicon's falls about 2 mV/K. IS now follows SPICE's law (given at 27 °C, with XTI and EG), and a diode's or a transistor's junction without a thermal model of its own sits at the circuit's ambient instead of 25 °C. A common-emitter stage now matches ngspice to the last digit; it was 0.28 % off.
 - **SPICE transistor models kept more of themselves:** a BJT's IKF, ISE, NE, EG and XTI are read from its .model card; they used to be dropped.
 - **A supply on its limit raised an event at every crossing:** a servo's 6 V rail sagging onto 6.00 V logged 99 over-voltages in 30 s. An excursion now ends only 1 % back inside the limit, and a reading next to its limit shows a third decimal (6.004 V against 6.00 V).
