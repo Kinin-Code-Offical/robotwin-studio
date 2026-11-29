@@ -24,6 +24,8 @@ The [documentation site](https://kinin-code-offical.github.io/robotwin-studio/en
 
 > **Early access.** RobotWin Studio is in early access: from 0.8.0 on its versions are numbered 0.x. The releases published as 1.0–1.7 came before that; the app and its updater count them as older than 0.8.0, so it never offers one of them as an update.
 >
+> **New in 0.8.0 (early access):** flexible bodies (beams, plates, rods, thin tubes, curved bodies, wings), steam that rises, turns to mist, condenses and drips, liquids with their own temperature, wings on a real lifting line; the Raspberry Pi Pico and Pico W, the STM32 Blue Pill and Nucleo; BLE, Bluetooth Classic and the HC-05 on the ESP32; ambient sensors that read the world; fatigue and natural frequencies; comparisons with MuJoCo, PyBullet, ngspice, KiCad and AVL; a quick setup at the first start. Details: [11. What's new](docs/en/guide/11-whats-new.md).
+>
 > **New in 1.7.0 (a big release):** an English interface with language packs and 16 themes; our own GPU renderer; a hardware-compatible ESP32 mode running real firmware on our own Xtensa core; gears, belts, bearings, lead screws, steppers and their drivers; a PLC with Structured Text and ladder diagrams, an HMI, Modbus TCP/RTU, OPC UA and pneumatics; URDF/xacro and ROS 2; AC analysis, SPICE models, FMU models and opening KiCad schematics; DFM/DFT, differential pairs and a costed BOM on the PCB; dimensioned sketches, STEP/IGES. Details: [11. What's new](docs/en/guide/11-whats-new.md).
 >
 > **New in 1.6.1:** tabs scroll, pin and list; a tab shows its file's own name.
@@ -193,6 +195,8 @@ MIT. See [LICENSE](LICENSE). Documentation: [kinin-code-offical.github.io/robotw
 **RobotWin Studio** (erken erişim), robot ve elektronik projelerini baştan sona tek bir Windows uygulamasında yapmanızı sağlar: devreyi çizin, PCB'sini çıkarın, kodunu yazın, şasesini modelleyin, sonra her şeyi gerçek fizikli bir açık dünyaya koyup kablolayın ve birlikte çalıştırın. Arduino (ATmega328P) kodu gerçek derlenmiş HEX olarak emüle edilir, ESP32 kodu devreyle eş zamanlı (co-simulation) çalışır; motorlar, servolar, sensörler, kablolar ve parçalar birbirini gerçekten etkiler.
 
 > **Erken erişim.** RobotWin Studio erken erişimde: 0.8.0'dan başlayarak sürümleri 0.x olarak numaralanır. 1.0–1.7 olarak yayımlanan sürümler bundan öncedir; uygulama ve güncelleyicisi onları 0.8.0'dan eski sayar, hiçbirini güncelleme olarak önermez.
+>
+> **0.8.0'da yeni (erken erişim):** esnek gövdeler (kiriş, plaka, çubuk, ince boru, eğri gövde, kanat); yükselip sise dönen, yoğuşup damlayan buhar; kendi sıcaklığı olan sıvılar; gerçek taşıyıcı çizgiyle kanatlar; Raspberry Pi Pico ve Pico W, STM32 Blue Pill ve Nucleo; ESP32'de BLE, Bluetooth Classic ve HC-05; dünyayı okuyan ortam sensörleri; yorulma ve doğal frekanslar; MuJoCo, PyBullet, ngspice, KiCad ve AVL ile karşılaştırma; ilk açılışta hızlı kurulum. Ayrıntılar: [11. Yenilikler](docs/kullanim/11-yenilikler.md).
 >
 > **1.7.0'da yeni (büyük sürüm):** İngilizce arayüz ve dil paketleri, 16 tema; kendi GPU çizicimiz; ESP32 için kendi Xtensa çekirdeğimizle gerçek firmware çalıştıran donanım uyumlu mod; dişli, kayış, rulman, vidalı mil, step motor ve sürücüleri; Yapısal Metin ve merdiven diyagramlı PLC, HMI, Modbus TCP/RTU, OPC UA, pnömatik; URDF/xacro ve ROS 2; AC analizi, SPICE modelleri, FMU modelleri, KiCad şemalarını açma; PCB'de DFM/DFT, diferansiyel çiftler, maliyetli malzeme listesi; ölçülendirilmiş eskizler, STEP/IGES. Ayrıntılar: [11. Yenilikler](docs/kullanim/11-yenilikler.md).
 >

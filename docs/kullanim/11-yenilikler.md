@@ -2,7 +2,24 @@
 
 Her sürümde neyin geldiği, neyin değiştiği ve neyin düzeltildiği. Uygulama güncellendikten sonraki ilk açılışta başlangıç sayfası bu sürümün yeniliklerini gösterir; bu sayfaya her zaman **Yardım → 11. Yenilikler** ile ulaşabilirsiniz. Tüm teknik ayrıntılar (İngilizce): [CHANGELOG.md](https://github.com/Kinin-Code-Offical/robotwin-studio/blob/main/CHANGELOG.md).
 
-## Sonraki sürüm (hazırlanıyor)
+## 0.8.0 — 30 Kasım 2026 (Erken erişim)
+
+**Erken erişimde ilk sürüm: esnek gövdeler, buhar ve sıvıların ısısı, gerçek taşıyıcı çizgi; Raspberry Pi Pico, STM32 ve Bluetooth; referans programlarla karşılaştırma; ilk açılışta hızlı kurulum.**
+
+### Yenilikler
+
+- **Erken erişim:** sürümler artık 0.x olarak numaralanır; bu, 1.7.0'dan sonraki ilk sürümdür. Uygulama sürümünün yanında "Erken erişim" yazar; 1.0–1.7 olarak yayımlananları güncelleyici eski sayar.
+- **Esnek gövdeler:** kirişler, iki yönde eğilen plakalar, çubuklar, ovalleşip burkulan ince borular, kemer ve silindirik panel gibi eğri gövdeler ve kanatlar gerçek parça gibi eğilir ve burulur; gerilme, akma ve kalıcı eğilme, ısıl genleşme ve burkulma, bimetal şerit. Yeni şablon: **Esnek gövdeler**.
+- **Sıvılar ve buhar:** sıvının kendi sıcaklığı; akmazlığı ve yoğunluğu sıcaklıkla değişir; buharlaşır ve havanın basıncına göre kaynar. Buhar odaya yükselir, sise döner, soğuk yüzeyde yoğuşup damlar; **Kaplamalar → Buhar yoğunluğu** görünmeyeni gösterir. Yeni şablon: **Buhar: kaynayan su ve soğuk kapak**.
+- **Uçuş:** kanatlar gerçek taşıyıcı çizgiyle (Glauert'ün çözümüyle %0,5 içinde, AVL ile karşılaştırıldı); esnek kanat kendi kaldırmasıyla eğilir; motorlu planörün uçuş kartı kanatları yön dümeniyle düzler.
+- **Yeni kartlar:** Raspberry Pi Pico ve Pico W (ikinci çekirdek, PIO, I²C, SPI, LED şeritleri, Bluetooth), STM32 Blue Pill ve Nucleo-F401RE; Uno'nun girişleri kendi çevriminde okunur.
+- **Bluetooth ve ağ:** ESP32'de BLE (NimBLE ve Bluedroid), Bluetooth Classic ve BluetoothSerial, HC-05 / HC-06 modülü, Bluepad32 kumandaları; dünyada internet sunucusu (MQTT, HTTP(S), NTP, DNS, TLS); metal gövdeler radyoyu gölgeler.
+- **ESP32:** LittleFS, SPIFFS ve Preferences ile yeniden başlatmada kalan flaş, WiFiManager, FastLED, WebServer, HTTPClient; MCPWM'nin tamamı; emülatörde RSA, SHA ve AES; hızlı modda derlenmeyen çizim kendiliğinden donanım uyumlu modda çalışır; üçüncü taraf kütüphane tablosu.
+- **Ortam sensörleri:** NTC, LM35, TMP36, LDR, PIR, mikrofon, IR engel, yansıma ve toprak nemi sensörleri ölçtüklerini dünyanın kendisinden (ısı, ışık, hareket, ses, sıvı) okur.
+- **Analiz:** yorulma (rainflow ve Miner toplamı), doğal frekanslar, render'da makineler, kirişler, sıvı ve esnek gövde kanalları; FMI 3.0 ve devreyi FMU olarak dışa aktarma; hidrolik silindir, valf ve ünite; osiloskopta maske testi ve referans izi.
+- **Doğrulama:** MuJoCo, PyBullet, ngspice, KiCad'in DRC'si ve AVL ile aynı senaryolar; teoriye karşı 184 ölçüm; şablonların uzun koşusu ve uygulamanın bellek denetimi (soak).
+- **Kullanım:** ilk açılışta hızlı kurulum (dil, tema, arayüz boyutu, rehber); cümleyle konuşan komut paletinde favoriler ve son kullanılanlar; Ayarlar'da "Sık kullanılanlar" ve "Değiştirilenler"; başlangıç sayfası pencerenin genişliğini kullanır, örnekler ve son işler kartlarda; çalışma alanları; Sorunlar panelinde hızlı düzeltmeler.
+- **Büyük sahneler ve güvenlik:** bin nesnelik dünya açılır ve çalışır, çözücüler çekirdeklere dağılır, aynı kartın kopyaları belleği paylaşır; eklentilerde izinler ve imzalar, başka yerden gelen dosyalardaki koda güven onayı, ESP32 çizimleri yalıtılmış süreçte.
 
 ### Fizik
 
@@ -13,6 +30,14 @@ Her sürümde neyin geldiği, neyin değiştiği ve neyin düzeltildiği. Uygula
 - **Kanatlar:** gerçek taşıyıcı çizgi, Glauert'ün çözümüyle %0,5 içinde; esnek kanat kendi kaldırmasıyla eğilir. Motorlu planör kanatlarını yön dümeniyle düzlüyor.
 - **Radyo gölgeleri:** hareket eden metal gövdeler radyoyu bulundukları yerde gölgeler; bakır, kurşun ve invar da metal sayılır.
 - **Düzeltmeler:** su bardağının tabanına batan blok sıkışan suyla bardaktan fırlıyordu; sabit parçaların vidaları havadaydı; plakanın render kaydı düz oynuyordu.
+
+### Düzeltmeler
+
+- **Araç çubuğu ve etiket:** Dünya ve Devre sayfalarında oynat grubu süre değiştikçe kayıyordu; seçili parçanın etiketi görünüm küpünün ve araç şeritlerinin altında kalıyordu.
+- **Kart:** DRC KiCad'in bulduğu dört şeyi kaçırıyordu (bağlantısız bakır, serigrafi çakışması ve kenarı, peddeki referans); dışa aktarılan kartta referanslar yer değiştiriyordu; aynı kartın her kopyası belleği ayrı dolduruyordu (25 kopyada 1,7 GB → 0,37 GB).
+- **Devre ve besleme:** BJT'nin doyma akımı sıcaklıkla ölçeklenmiyordu; sınırda gezinen besleme her geçişte, servo her harekette uyarı yazıyordu.
+- **Malzemeler:** pirinç ve çinko parçalar PLA gibi benzetiliyordu; LED renkleri büyük harfle yazılınca tanınmıyordu.
+- **Görüntüler:** hareketli görüntülerde gökyüzü bej çıkıyordu; ayrıntılar [CHANGELOG.md](https://github.com/Kinin-Code-Offical/robotwin-studio/blob/main/CHANGELOG.md)'de.
 
 ## 1.7.0 — 26 Kasım 2026
 

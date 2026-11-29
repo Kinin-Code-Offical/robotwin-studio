@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-11-30 (Early access)
+
 ### Added
 
 - **A quick setup at the first start:** the language, the theme, the interface size and the first-robot guide in one small window, as the first thing the app asks; each can be changed later in Settings. A new language reopens the app and starts the guide there.

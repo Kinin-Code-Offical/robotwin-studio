@@ -2,7 +2,24 @@
 
 What each release brought, changed and fixed. After an update, the first start shows this release's news on the start page; this page is always under **Help → 11. What's new**. Every technical detail: [CHANGELOG.md](https://github.com/Kinin-Code-Offical/robotwin-studio/blob/main/CHANGELOG.md).
 
-## Next release (in preparation)
+## 0.8.0 — 30 November 2026 (Early access)
+
+**The first early access release: flexible bodies, steam and liquids' heat, a real lifting line; the Raspberry Pi Pico, STM32 and Bluetooth; comparisons with reference programs; a quick setup at the first start.**
+
+### New
+
+- **Early access:** versions are now numbered 0.x; this is the first release after 1.7.0. The app shows "Early access" beside its version, and the updater counts the releases published as 1.0–1.7 as older.
+- **Flexible bodies:** beams, plates that bend both ways, rods, thin tubes that ovalise and buckle, curved bodies such as arches and cylindrical panels, and wings bend and twist as the real parts do; stress, yield and permanent set, thermal growth and buckling, a bimetal strip. New template: **Flexible bodies**.
+- **Liquids and steam:** a liquid has its own temperature; its viscosity and density follow it; it evaporates and boils where its air's pressure says. Steam rises into the room, turns to mist, condenses on cold surfaces and drips back; **Overlays → Vapour density** shows what cannot be seen. New template: **Steam: boiling water and a cold lid**.
+- **Flight:** wings on a real lifting line (within 0.5 % of Glauert's solution, compared with AVL); a flexible wing bends under its own lift; the motor glider's flight board levels its wings with the rudder.
+- **New boards:** the Raspberry Pi Pico and Pico W (second core, PIO, I²C, SPI, LED strips, Bluetooth), the STM32 Blue Pill and Nucleo-F401RE; the Uno reads its inputs at their own cycle.
+- **Bluetooth and networks:** BLE on the ESP32 (NimBLE and Bluedroid), Bluetooth Classic and BluetoothSerial, the HC-05 / HC-06 module, Bluepad32 gamepads; an internet server in the world (MQTT, HTTP(S), NTP, DNS, TLS); metal bodies shadow radios.
+- **ESP32:** flash that outlives a restart with LittleFS, SPIFFS and Preferences, WiFiManager, FastLED, WebServer, HTTPClient; all of MCPWM; RSA, SHA and AES on the emulator; a sketch the fast mode cannot build runs in the hardware-compatible mode by itself; a third-party library table.
+- **Ambient sensors:** NTC, LM35, TMP36, LDR, PIR, microphone, IR obstacle, reflectance and soil moisture sensors read what they measure from the world itself (heat, light, motion, sound, liquid).
+- **Analysis:** fatigue (rainflow and Miner's sum), natural frequencies, machines, beams, liquids and flexible bodies in the render's channels; FMI 3.0 and a circuit exported as an FMU; a hydraulic cylinder, valve and power unit; a mask test and a reference trace on the oscilloscope.
+- **Validation:** the same scenarios in MuJoCo, PyBullet, ngspice, KiCad's DRC and AVL; 184 measurements against theory; a long-run check of the templates and a memory soak of the app.
+- **Use:** a quick setup at the first start (language, theme, interface size, guide); favourites and recent commands in a palette that understands sentences; "Commonly used" and "Modified" in Settings; a start page that uses the window's width, with examples and recent work as cards; workspaces; quick fixes in the Problems panel.
+- **Large scenes and security:** a thousand-object world opens and runs, the solvers spread over the cores, copies of one board share their memory; permissions and signatures for plugins, a trust prompt for code in files from elsewhere, ESP32 sketches in a sandboxed process.
 
 ### Physics
 
@@ -13,6 +30,14 @@ What each release brought, changed and fixed. After an update, the first start s
 - **Wings:** a real lifting line, within 0.5 % of Glauert's solution; a flexible wing bends under its own lift. The motor glider levels its wings with the rudder.
 - **Radio shadows:** moving metal bodies shadow radios where they are; copper, lead and invar count as metals too.
 - **Fixes:** a block sinking onto a glass's floor was thrown out by trapped water; fixed parts' screws hung in the air; a plate's recording replayed flat.
+
+### Fixes
+
+- **Toolbar and label:** on the World and Circuit pages the run group moved as the time changed; a selected part's label hid under the view cube and the tool strips.
+- **Board:** the DRC missed four things KiCad finds (unconnected copper, silkscreen overlap and edge, references over pads); exported references moved; every copy of a board filled memory on its own (25 copies: 1.7 GB → 0.37 GB).
+- **Circuit and supply:** a BJT's saturation current did not follow its temperature; a supply hovering on its limit logged every crossing, a servo every move.
+- **Materials:** brass and zinc parts were simulated as PLA; LED colours written in capitals were not recognised.
+- **Pictures:** skies came out beige in moving pictures; every detail in [CHANGELOG.md](https://github.com/Kinin-Code-Offical/robotwin-studio/blob/main/CHANGELOG.md).
 
 ## 1.7.0 — 26 November 2026
 

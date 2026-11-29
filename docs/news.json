@@ -2,6 +2,18 @@
   "version": 1,
   "items": [
     {
+      "id": "2026-11-v0-8-0",
+      "date": "2026-11-30",
+      "title": "0.8.0, erken erişim: esnek gövdeler, buhar, Pico ve STM32, Bluetooth",
+      "body": "Erken erişimde ilk sürüm (sürümler artık 0.x):\n\n- **Esnek gövdeler:** kiriş, plaka, çubuk, ince boru, eğri gövde ve kanat gerçek parça gibi eğilir ve burulur.\n- **Sıvılar ve buhar:** sıvının kendi sıcaklığı; buharlaşma, kaynama, sis, yoğuşma ve damlalar.\n- **Uçuş:** gerçek taşıyıcı çizgiyle kanatlar.\n- **Yeni kartlar:** Raspberry Pi Pico ve Pico W, STM32 Blue Pill ve Nucleo-F401RE.\n- **Bluetooth:** ESP32'de BLE ve Bluetooth Classic, HC-05, Bluepad32 kumandaları.\n- **Doğrulama:** MuJoCo, PyBullet, ngspice, KiCad ve AVL ile karşılaştırma.\n- **Kullanım:** ilk açılışta hızlı kurulum, palette favoriler, Ayarlar'da sık kullanılanlar.\n\nAyrıntılar **Yardım → 11. Yenilikler** sayfasında.",
+      "link": "https://kinin-code-offical.github.io/robotwin-studio/kullanim/11-yenilikler",
+      "en": {
+        "title": "0.8.0, early access: flexible bodies, steam, Pico and STM32, Bluetooth",
+        "body": "The first early access release (versions are now 0.x):\n\n- **Flexible bodies:** beams, plates, rods, thin tubes, curved bodies and wings bend and twist as the real parts do.\n- **Liquids and steam:** a liquid's own temperature; evaporation, boiling, mist, condensation and drips.\n- **Flight:** wings on a real lifting line.\n- **New boards:** the Raspberry Pi Pico and Pico W, the STM32 Blue Pill and Nucleo-F401RE.\n- **Bluetooth:** BLE and Bluetooth Classic on the ESP32, the HC-05, Bluepad32 gamepads.\n- **Validation:** comparisons with MuJoCo, PyBullet, ngspice, KiCad and AVL.\n- **Use:** a quick setup at the first start, favourites in the palette, commonly used settings.\n\nDetails on the **Help → 11. What's new** page.",
+        "link": "https://kinin-code-offical.github.io/robotwin-studio/en/guide/11-whats-new"
+      }
+    },
+    {
       "id": "2026-11-v1-7-0",
       "date": "2026-11-26",
       "title": "1.7.0: İngilizce arayüz, ESP32 emülatörü, mekanizmalar, PLC ve endüstri",
