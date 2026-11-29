@@ -312,6 +312,10 @@ namespace RobotTwin.CoreSim.Tests
                 double ei = WorldPhysics.FlexSection(strip, WorldPhysics.FlexSize(strip), 0.01).EIa;
                 Assert.Equal(s.E * 0.02 * 0.002 * 0.002 * 0.002 / 12, ei, 9);
             }
+
+            // and every metal of it shadows a radio as a metal does (copper, lead and invar passed 2.4 GHz as plastic)
+            foreach (var metal in new[] { "ÇELİK", "ALÜMİNYUM", "PİRİNÇ", "ÇİNKO", "BAKIR", "KURŞUN", "İNVAR" })
+                Assert.Equal(20, RobotTwin.CoreSim.Sandbox.Radio.WorldRadio.RadioLossDb(new WorldDocument().AddBody("box", 0.1, 0.1, 0.1, new WorldPose(), metal)), 9);
         }
 
         /// <summary>A glass (0.21 kg) holding a column of liquid at a temperature, the room and the glass at it too.</summary>

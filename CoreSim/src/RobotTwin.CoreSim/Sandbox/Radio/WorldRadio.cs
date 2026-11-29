@@ -51,7 +51,7 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
             if (WorldPhysics.IsLiquid(o)) return 20.0;   // water absorbs 2.4 GHz within centimetres
             return Mechanics.Materials.Canonical(o.Material) switch
             {
-                "steel" or "aluminium" or "brass" or "zinc" => 20.0,
+                "steel" or "aluminium" or "brass" or "zinc" or "copper" or "lead" or "invar" => 20.0,   // [shared] every metal of the material list
                 "carbon" => 12.0,
                 "concrete" or "asphalt" => 12.0,
                 "wood" or "mdf" or "tile" => 4.0,
