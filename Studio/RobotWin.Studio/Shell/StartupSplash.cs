@@ -171,7 +171,7 @@ namespace RobotWin.Studio.Shell
             name.Children.Add(head);
             name.Children.Add(new TextBlock
             {
-                Text = Lang.T("Devre · PCB · Kod · Modelle · Montaj · Dünya"),
+                Text = Lang.T("Devre · PCB · Kod · Parça · Montaj · Dünya"),
                 FontFamily = ui, FontSize = 14, Foreground = B(Text), Margin = new Thickness(58, 6, 0, 0),
             });
             name.Children.Add(new TextBlock

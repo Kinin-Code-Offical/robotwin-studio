@@ -295,7 +295,7 @@ namespace RobotWin.Studio
         private void LoadCheckDemo()
         {
             var p = new RobotTwin.CoreSim.Formats.ProjectPackage();
-            p.Schematic.Title = "Engel algılayan araç";
+            p.Schematic.Title = Lang.T("Engel algılayan araç");   // [lang] the picture's demo project, named in the language shown
             p.Schematic.Parts.Add(new SchematicPart { RefDes = "U1", PartId = "arduino-uno", Position = new GridPoint(40, 40) });
             p.Schematic.Parts.Add(new SchematicPart { RefDes = "X1", PartId = "ozel-lidar-tf02", Position = new GridPoint(120, 40) });
             var esp = new SchematicPart { RefDes = "U2", PartId = Esp32Parts.DevKitCId, Position = new GridPoint(40, 120) };

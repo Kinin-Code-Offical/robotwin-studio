@@ -1088,7 +1088,7 @@ namespace RobotWin.Studio.Pages
             var page = new ModelPage();
             var window = new Window
             {
-                Title = "RobotWin Studio — Modelle",
+                Title = "RobotWin Studio — Parça",
                 Content = page,
                 Width = w,
                 Height = h,

@@ -1841,7 +1841,7 @@
   "Devre simülasyonunu durdur": "Stop circuit simulation",
   "Devre ve dünya: döndür": "Circuit and world: rotate",
   "Devre ve robot örnekleri": "Circuit and robot examples",
-  "Devre · PCB · Kod · Modelle · Montaj · Dünya": "Circuit · PCB · Code · Model · Assembly · World",
+  "Devre · PCB · Kod · Parça · Montaj · Dünya": "Circuit · PCB · Code · Part · Assembly · World",
   "Devre örnekleri": "Circuit examples",
   "Devre örneğinden": "From a circuit example",
   "Devre şeması": "Circuit schematic",
@@ -10046,6 +10046,7 @@
   "En sık değiştirilen ayarlar; her biri kendi kategorisinde de durur.": "The settings changed most often; each is in its own category too.",
   "Koyu temalar": "Dark themes",
   "Açık temalar": "Light themes",
+  "Engel algılayan araç": "Obstacle-avoiding car",
   "Değiştirilenler": "Modified",
   "Varsayılandan farklı olan ayarlar; her biri kendi kategorisinde de durur.": "The settings that differ from their defaults; each is in its own category too.",
   "Bütün ayarlar varsayılan değerinde.": "Every setting is at its default."
