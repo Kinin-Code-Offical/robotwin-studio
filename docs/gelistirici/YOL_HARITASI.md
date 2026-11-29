@@ -4,21 +4,20 @@ Bu sayfa, bir sonraki büyük sürüme kadar yapılacak işlerin canlı listesid
 
 İşaretler: **[x]** bitti · **[~]** kısmen var, derinleşecek · **[ ]** yapılacak.
 
-## Durum (29 Kasım 2026 akşamı)
+## Durum (30 Kasım 2026)
 
-Büyük sürüme giden liste neredeyse kapandı: aşağıdaki bölümlerde 230'u aşkın madde bitti. Açık kalanlar, sahipleriyle, bu tabloda. İş iki oturuma bölünmüş durumda: fizik genişletmeleri ve onların belgeleri **fizik oturumunda**; geri kalan belgeler, görseller, son testler ve büyük sürüm **belge ve sürüm oturumunda** (ayrıntı: C bölümünün başı). Hız ölçümü: 25–29 Kasım'da ~90 aktif saatte 366 commit; 28–29 Kasım'da iki oturum birlikte 135 commit.
+Büyük sürüme giden liste kapandı: aşağıdaki bölümlerde 230'u aşkın madde bitti, son iki iş bu tabloda. İş iki oturuma bölünmüştü: fizik genişletmeleri ve onların belgeleri **fizik oturumunda**; geri kalan belgeler, görseller, son testler ve büyük sürüm **belge ve sürüm oturumunda** (ayrıntı: C bölümünün başı). Hız ölçümü: 25–29 Kasım'da ~90 aktif saatte 366 commit; 28–29 Kasım'da iki oturum birlikte 135 commit.
 
-**Büyük sürümden önce kalanlar**
+**Büyük sürüm yayımlandı: [0.8.0 (Erken erişim)](https://github.com/Kinin-Code-Offical/robotwin-studio/releases/tag/v0.8.0), 30 Kasım 2026.**
 
-| İş | Sahibi | Süre |
+| İş | Sahibi | Durum |
 | --- | --- | --- |
-| Son test turu: tam testler, uzun koşu, soak, arayüz denetimleri (yerleşim, kontrast, tasarım belirteçleri) | belge ve sürüm oturumu | ~1 sa |
-| Büyük sürüm: sürüm numarası, "Yenilikler" (Türkçe ve İngilizce) ve sürüm notları, kurulum programı ve yalıtılmış kurulum testi, yayın | belge ve sürüm oturumu | ~2 sa |
-| **Toplam** | | **fizik bitti (29 Kasım gecesi, 3070af28); belge ve sürüm ~3 sa: son test turu, sonra büyük sürüm** |
+| Son test turu: tam testler, uzun koşu, soak, arayüz denetimleri (yerleşim, kontrast, tasarım belirteçleri) | belge ve sürüm oturumu | bitti: CoreSim 1713 test (38 atlanan) ve Studio 217 test geçti; selftest, 42 şablonda 30 s uzun koşu ve iki turluk soak temiz (bellek büyümedi); yerleşim, kontrast ve tasarım belirteci denetimleri temiz |
+| Büyük sürüm: sürüm numarası, "Yenilikler" (Türkçe ve İngilizce) ve sürüm notları, kurulum programı ve yalıtılmış kurulum testi, yayın | belge ve sürüm oturumu | bitti: v0.8.0 |
 
 **Sürüm numarası (29 Kasım):** proje erken erişimde; sürümler 0.8.0'dan başlayarak 0.x, her yerde "Erken erişim" etiketiyle. 1.0–1.7 olarak yayımlananlar güncelleyicide 0.0–0.7 sayılır (hiçbiri 0.8'den yeni görünmez); kurulu eski 1.x'lerin kendiliğinden güncellenmesi istenmedi.
 
-Sıra: fizik oturumu işini ve belge yerlerini bitirip haber verir; belge ve sürüm oturumu onun görsellerini çeker, son okumayı ve son test turunu yapar, büyük sürümü en son yayımlar.
+Sıra böyle işledi: fizik oturumu işini ve belge yerlerini bitirip haber verdi (3070af28); belge ve sürüm oturumu onun görsellerini çekti, son okumayı ve son test turunu yaptı, büyük sürümü en son yayımladı. Bundan sonraki işler aşağıdaki "Sonraki sürüme bırakılanlar" ile başlar.
 
 **Sonraki sürüme bırakılanlar** (büyük sürümle bağlantısız):
 - **Gömülü:** RP2040 ve STM32'nin kendi yonga emülatörleri (Cortex-M çekirdeği, çevre birimleri, Pico'nun USB'si; başlangıcı `wip/stm32-cortexm` dalında; bugün hızlı modun modelinde çalışıyorlar), Pico W'nin CYW43439 radyosu, donanım uyumlu mod için blok önbelleği, emülatörde BLE kumandalar; gerçek kartla test (kart olunca).
@@ -507,4 +506,4 @@ Kalan:
   - [x] Render penceresinin buhar görüntüsü (29 Kasım): zaman çizelgesinde suyun kütlesi, buharlaşan ve kaynayan kütle, havadaki buhar ve sis şeritleri; İngilizcede çevrilmemiş "Sıvılar" grup başlığı düzeltildi. 1,8 s'de buhar henüz kadraja girmediği için buhar yoğunluğu render görüntüsü kullanılmadı.
 - [x] Kanatlar için gerçek taşıyıcı çizgi (`AeroWingTests.StraightWingsMatchGlauertsLiftingLineSolution`): şeritler at nalı girdaplarıyla birbirini etkiliyor, kosinüs aralıklı; Glauert'ün seri çözümüyle C_L ve e %0,5 içinde (dikdörtgen AR 4/6/10, 0,5 konik AR 8). Eski model her kanatta e = 0,85 kullanıyordu: dikdörtgen AR 6'da indüklenmiş sürükleme ~%12 fazlaydı, açıklık boyunca yük ve stall sırası planforma bakmıyordu. AVL 3.52 ile karşılaştırma doğrulama sayfasının 9. bölümünde: kaldırma %4–11 yüksek, taşıyıcı çizginin bilinen farkı.
   - Motorlu planörün uçuş kartı düzeldi (`MotorGliderTests`): yatışta gövdenin yunuslama hızını yunuslama açısına ekliyordu, dönüşte burnu yukarıda sanırken uçak düşüyordu; kanatları düzleyen de yoktu (motorla 35–40° yatıyor, 2,8 m tırmanıp yere iniyordu). Artık gövde hızlarını Euler açı hızlarına çeviriyor, yön dümeniyle kanat düzlüyor (kanatçıksız uçak dihedrale karşı sapmayla yatar) ve sapmayı söndürüyor: 15,9 m tırmanıyor, yatış en çok 6°.
-- [ ] **Büyük sürüm** (belge ve sürüm oturumu, fizik oturumunun "bitti" haberinden sonra, en son): sürüm numarası, "Yenilikler" sayfaları (Türkçe ve İngilizce) ve sürüm notları, kurulum programı ve yalıtılmış kurulum testi, GitHub'da yayın.
+- [x] **Büyük sürüm** ([0.8.0](https://github.com/Kinin-Code-Offical/robotwin-studio/releases/tag/v0.8.0), 30 Kasım; belge ve sürüm oturumu, fizik oturumunun "bitti" haberinden sonra, en son): sürüm numarası, "Yenilikler" sayfaları (Türkçe ve İngilizce) ve sürüm notları, kurulum programı ve yalıtılmış kurulum testi, GitHub'da yayın.
