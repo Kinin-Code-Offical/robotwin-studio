@@ -61,13 +61,15 @@ Bu yüzden ince uzun bir gövdenin küçük hücum açısında ($`\alpha`$) yan 
 
 ## Kanatlar: şerit teorisi + kaldırma çizgisi
 
-Kanat açıklık boyunca şeritlere bölünür. Her şerit kendi yerel hava hızını görür ($`\mathbf{V} + \boldsymbol{\omega}\times\mathbf{r}`$), böylece yuvarlanma sönümü ve asimetrik tutunma kaybı geometriden çıkar.
+Kanat açıklık boyunca şeritlere bölünür; şeritler uçlara doğru daralır (kosinüs aralığı), çünkü yük en hızlı orada düşer. Her şerit kendi yerel hava hızını görür ($`\mathbf{V} + \boldsymbol{\omega}\times\mathbf{r}`$), böylece yuvarlanma sönümü ve asimetrik tutunma kaybı geometriden çıkar.
+
+Simetrik bir yüzeyde (kanat, yatay kuyruk) her şeridin çeyrek veter çizgisinde bir at nalı girdabı vardır: bağlı parçası şerit boyunca uzanır, iki bacağı akış yönünde sonsuza gider, şiddeti $`\Gamma_j = \tfrac12 V_j c_j C_{l,j}`$'dir. Bütün girdapların bir şeridin ortasında oluşturduğu aşağı akış (Biot–Savart) o şeridin indüklenmiş açısıdır:
 
 ```math
-\alpha_e = \alpha - \alpha_i, \qquad \alpha_i = \frac{C_L}{\pi\,e\,AR}, \qquad C_{D,i} = \frac{C_L^2}{\pi\,e\,AR}
+\alpha_{i,k} = \sum_j K_{kj}\, C_{l,j}\, \frac{V_j}{V_k}, \qquad \alpha_{e,k} = \alpha_k - \alpha_{i,k}
 ```
 
-Bu, sonlu kanadın kaldırma eğimini verir: $`a = a_0 / (1 + a_0/(\pi e AR))`$. Kesit katsayıları profilin (Clark Y, NACA 0012, NACA 2412, düz levha) ±180° kutup eğrisinden gelir; tutunma kaybı ve sonrası dahildir. Kumanda yüzeyleri açıyı $`\tau\,\eta(\delta)\,\delta`$ kadar kaydırır ve menteşe momentini servoya geri verir. Kuyruk, öndeki kanadın aşağı akışını görür: $`\varepsilon = 2C_{L,w}/(\pi AR_w)`$.
+Denklem kesitin kutup eğrisiyle birlikte (tutunma kaybında doğrusal olmayan $`C_l`$; Phillips ve Snyder 2000) $`I + a_0 K`$ matrisiyle yarı-Newton adımlarıyla çözülür. Kesit kuvveti indüklenmiş açı kadar geriye yatar; indüklenmiş sürükleme $`D_i = \sum_k L_k \sin\alpha_{i,k}`$'dir. Açıklık boyunca yük, uç kaybı ve hangi şeridin önce tutunmayı kaybettiği planformdan çıkar: dikdörtgen AR 6 kanatta $`e \approx 0{,}95`$, 0,5 konik kanatta $`\approx 0{,}98`$, Glauert'ün seri çözümündeki gibi. Gövdedeki dikey kuyruk gibi tek bir panelde ve açıklık oranı elle verilmişse her şerit kendi $`\alpha_i = C_l/(\pi e AR)`$'siyle kalır. Kesit katsayıları profilin (Clark Y, NACA 0012, NACA 2412, düz levha) ±180° kutup eğrisinden gelir; tutunma kaybı ve sonrası dahildir. Kumanda yüzeyleri açıyı $`\tau\,\eta(\delta)\,\delta`$ kadar kaydırır ve menteşe momentini servoya geri verir. Kuyruk, öndeki kanadın aşağı akışını görür: $`\varepsilon = 2C_{L,w}/(\pi AR_w)`$.
 
 ## Pervaneler
 

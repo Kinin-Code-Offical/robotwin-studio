@@ -144,8 +144,9 @@ Yığında bloklar ikide bir 2 mm kaydırılmıştır, hiçbir arayüz simetrik 
 
 | Ölçüm | Teori / referans | Simülasyon | Mutlak hata | Bağıl hata | Kabul sınırı |
 | --- | --- | --- | --- | --- | --- |
-| Dikdörtgen kanat C_L (AR 6, 4°), taşıyıcı çizgi | 0,318 | 0,319 | +0,001 | +0,3 % | ±7 % |
-| İndüklenmiş sürükleme (6°) | 0,0121 | 0,0139 | +0,0018 | +15 % | −20 / +40 % |
+| Düz kanat C_L 4°'de, Glauert'ün taşıyıcı çizgi seri çözümü (60 terim): dikdörtgen AR 4 / 6 / 10, 0,5 konik AR 8 (yan başına 4 / 4 / 8 / 6 şerit) | 0,2818 / 0,3170 / 0,3532 / 0,3474 | 0,2806 / 0,3157 / 0,3527 / 0,3470 | −0,0012 / −0,0013 / −0,0005 / −0,0004 | −0,4 / −0,4 / −0,1 / −0,1 % | ±1 % |
+| Aynı kanatların açıklık verimi e | 0,972 / 0,954 / 0,921 / 0,983 | 0,969 / 0,949 / 0,920 / 0,984 | −0,004 / −0,005 / −0,002 / +0,000 | −0,4 / −0,5 / −0,2 / 0,0 % | ±1,5 % |
+| İndüklenmiş sürükleme, dikdörtgen AR 6, 6°: eliptik yükün C_L²/(π·AR)'si | 0,0128 | 0,0144 | +0,0016 | +12,5 % | −20 / +40 % |
 | NACA 0012 kesiti, Re 3,6·10⁵ (Sheldahl ve Klimas 1981, SAND80-2114, Tablo 2): C_l 2° / 4° / 6° / 8° | 0,220 / 0,440 / 0,660 / 0,854 | 0,220 / 0,440 / 0,660 / 0,880 | 0 / 0 / 0 / +0,026 | 0 / 0 / 0 / +3 % | ±0,03 |
 | Aynı, C_d 0° / 4° / 8° | 0,0079 / 0,0098 / 0,0153 | 0,0080 / 0,0095 / 0,0142 | +0,0001 / −0,0003 / −0,0011 | +1 / −3 / −7 % | ±15 % |
 | Aynı tablo, C_l,max Re 8·10⁴ / 1,6·10⁵ / 3,6·10⁵ / 7·10⁵ / 10⁶ / 2·10⁶ | 0,723 / 0,853 / 0,981 / 1,075 / 1,121 / 1,217 | 0,748 / 0,855 / 0,979 / 1,081 / 1,135 / 1,242 | +0,025 / +0,002 / −0,002 / +0,006 / +0,014 / +0,025 | +3,6 / +0,3 / −0,2 / +0,6 / +1,3 / +2,1 % | ±6 % |
@@ -160,7 +161,9 @@ Yığında bloklar ikide bir 2 mm kaydırılmıştır, hiçbir arayüz simetrik 
 
 Stall'dan sonra kaldırma, Re'den neredeyse bağımsız bir doğruya (ayrılmış akış, derece başına ≈ 0,054) düşer; düşüş Re 1,6·10⁵'te bir dereceden kısa sürer, 10⁶'da birkaç dereceye yayılır. Model bu ikisini tablodan alır (`LeadingEdgeStall`); düşük hızda stall'a giren model uçak kaldırmanın çoğunu gerçekteki gibi birden kaybeder.
 
-**Test, kaynak, koşullar ve geçerlilik:** `AeroWingTests`, `AirfoilValidationTests`, `FlexWingTests` ve uçuş testleri. Referanslar: Prandtl'ın taşıyıcı çizgi teorisi, Sheldahl ve Klimas 1981 (SAND80-2114) NACA 0012 tabloları. Koşullar: açıklık oranı, hücum açısı ve Reynolds sayısı satırlarda. Geçerlilik: Re 8·10⁴–2·10⁶ ve 0–90° (tablonun kapsadığı); [Aerodinamik](../fizik/04-aerodinamik.md) bölümünün Sınırlar ve doğrulama kısmı.
+İndüklenmiş sürüklemenin eliptik yükten fazlası dikdörtgen kanadın gerçek açıklık verimidir (e 0,95) ve kesit sürüklemesinin α ile artmasıdır. Eskiden her kanat tek bir e = 0,85 kullanıyordu; dikdörtgen AR 6 kanatta indüklenmiş sürükleme %12 fazlaydı.
+
+**Test, kaynak, koşullar ve geçerlilik:** `AeroWingTests`, `AirfoilValidationTests`, `FlexWingTests` ve uçuş testleri. Referanslar: Prandtl'ın taşıyıcı çizgi teorisi ve Glauert'ün seri çözümü, Sheldahl ve Klimas 1981 (SAND80-2114) NACA 0012 tabloları. Koşullar: açıklık oranı, hücum açısı ve Reynolds sayısı satırlarda. Geçerlilik: Re 8·10⁴–2·10⁶ ve 0–90° (tablonun kapsadığı); [Aerodinamik](../fizik/04-aerodinamik.md) bölümünün Sınırlar ve doğrulama kısmı.
 
 ## 5. Akış (CFD, kafes Boltzmann)
 
@@ -363,6 +366,17 @@ Karşılaştırma dört eksik buldu, hepsi düzeltildi:
 - Pedin üstündeki referans yazısına bakılmıyordu.
 
 Ayrıca dışa aktarılan kartta referans yazıları parçayla dönüyordu; ters çevrilmiş parçanın referansı altına düşüyordu. RobotWin'in kendi Gerber'i ise yazıyı hep dik ve parçanın üstünde basar. Artık KiCad'deki referans RobotWin'in bastığı yerde, iki çıktının serigrafisi aynı.
+
+**Kanat: RobotWin ve AVL 3.52** (Drela ve Youngren'in girdap kafesi programı; düz, burulmasız NACA 0012 kanatlar, kesitin kaldırma eğimi RobotWin'inki gibi derecede 0,11 (CLAF 1,003), Mach 0; RobotWin yan başına 4 şeritle; `tools/compare/avl_cases.py`):
+
+| Kanat | AVL C_L 4° / 6° | RobotWin C_L 4° / 6° | Fark | AVL e | RobotWin e |
+| --- | --- | --- | --- | --- | --- |
+| Dikdörtgen AR 4 | 0,2520 / 0,3770 | 0,2806 / 0,4207 | +11,3 / +11,6 % | 0,994 | 0,968 |
+| Dikdörtgen AR 6 | 0,2943 / 0,4403 | 0,3157 / 0,4734 | +7,3 / +7,5 % | 0,984 | 0,949 |
+| Dikdörtgen AR 10 | 0,3381 / 0,5061 | 0,3519 / 0,5278 | +4,1 / +4,3 % | 0,960 | 0,914 |
+| 0,5 konik AR 8 | 0,3296 / 0,4934 | 0,3470 / 0,5204 | +5,3 / +5,5 % | 0,996 | 0,983 |
+
+Taşıyıcı çizgi kanadı tek bir girdap çizgisine indirir; girdap kafesi veter boyunca da çözer ve küçük açıklık oranında daha az kaldırma bulur. Fark açıklık oranı küçüldükçe büyür (AR 10'da %4, AR 4'te %11). RobotWin'in e'si Glauert'ün çözümüyle %0,5 içindedir; AVL'nin Trefftz düzleminden hesapladığı e 0,96–1,00'dır. Model uçakların AR 6–10 kanatlarında kaldırma eğimi bu yüzden %4–8 yüksektir; bu, taşıyıcı çizgi modelinin bilinen sınırıdır.
 
 ## Sizin modeliniz için
 

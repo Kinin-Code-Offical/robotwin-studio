@@ -321,12 +321,12 @@ namespace RobotTwin.CoreSim.Sandbox
             return 0;
         }
 
-        /// <summary>[flex-wing] A wing's strips now: each one's (unbent) point in the object's frame, its lift coefficient and whether it stalls; empty for anything else.</summary>
-        public IReadOnlyList<(Vec3 Point, double Cl, bool Stalled)> WingStrips(string objectId)
+        /// <summary>[flex-wing] A wing's strips now: each one's (unbent) point in the object's frame, its lift coefficient, whether it stalls and its area (narrower towards the tips); empty for anything else.</summary>
+        public IReadOnlyList<(Vec3 Point, double Cl, bool Stalled, double Area)> WingStrips(string objectId)
         {
             foreach (var w in _wings)
                 if (string.Equals(w.Item.Object.Id, objectId, StringComparison.OrdinalIgnoreCase)) return w.Surface.StripStates().ToList();
-            return Array.Empty<(Vec3, double, bool)>();
+            return Array.Empty<(Vec3, double, bool, double)>();
         }
 
         /// <summary>Last aerodynamic loads of a wing object (object frame), or null.</summary>

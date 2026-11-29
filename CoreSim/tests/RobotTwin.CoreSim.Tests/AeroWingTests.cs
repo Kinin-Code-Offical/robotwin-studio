@@ -22,6 +22,74 @@ namespace RobotTwin.CoreSim.Tests
             MassKg = o.MassKg ?? 0.05
         };
 
+        /// <summary>
+        /// [lifting-line] Prandtl's lifting line solved exactly by Glauert's sine series (60 terms, the section's own lift
+        /// slope): the lift coefficient and the span efficiency e of a straight, untwisted wing.
+        /// </summary>
+        private static (double Cl, double E) Glauert(double aspectRatio, double taper, double a0, double alpha)
+        {
+            const int n = 60;
+            double b = 1, area = b * b / aspectRatio, root = 2 * area / (b * (1 + taper));
+            var m = new double[n, n + 1];
+            for (int i = 0; i < n; i++)
+            {
+                double th = (i + 0.5) * Math.PI / (2 * n), y = -b / 2 * Math.Cos(th);
+                double c = root * (1 - (1 - taper) * Math.Abs(2 * y / b)), mu = c * a0 / (4 * b);
+                for (int k = 0; k < n; k++)
+                {
+                    int odd = 2 * k + 1;
+                    m[i, k] = Math.Sin(odd * th) * (mu * odd + Math.Sin(th));
+                }
+
+                m[i, n] = mu * alpha * Math.Sin(th);
+            }
+
+            for (int c = 0; c < n; c++)   // Gaussian elimination (the matrix is well conditioned)
+            {
+                int p = c;
+                for (int r = c + 1; r < n; r++)
+                    if (Math.Abs(m[r, c]) > Math.Abs(m[p, c])) p = r;
+                for (int j = 0; j <= n; j++) (m[p, j], m[c, j]) = (m[c, j], m[p, j]);
+                for (int r = 0; r < n; r++)
+                {
+                    if (r == c) continue;
+                    double f = m[r, c] / m[c, c];
+                    for (int j = c; j <= n; j++) m[r, j] -= f * m[c, j];
+                }
+            }
+
+            var an = new double[n];
+            for (int k = 0; k < n; k++) an[k] = m[k, n] / m[k, k];
+            double delta = 0;
+            for (int k = 1; k < n; k++) delta += (2 * k + 1) * (an[k] / an[0]) * (an[k] / an[0]);
+            return (an[0] * Math.PI * aspectRatio, 1 / (1 + delta));
+        }
+
+        [Theory]
+        [InlineData(4.0, 1.0, 4)]
+        [InlineData(6.0, 1.0, 4)]
+        [InlineData(6.0, 1.0, 12)]
+        [InlineData(10.0, 1.0, 8)]
+        [InlineData(8.0, 0.5, 6)]
+        public void StraightWingsMatchGlauertsLiftingLineSolution(double aspectRatio, double taper, int stripsPerSide)
+        {
+            // [lifting-line] the strips' horseshoe vortices against the exact series solution: the lift at 4°, and the
+            // induced drag at that lift (D_i = L·α_i summed over the strips) as a span efficiency e = C_L²/(π·AR·C_Di)
+            double span = 1.2, root = 2 * span / aspectRatio / (1 + taper);
+            var wing = new LiftingSurface { Span = span, RootChord = root, TipChord = root * taper, Airfoil = ParametricAirfoil.Naca0012, StripsPerSide = stripsPerSide };
+            double v = 20, rho = 1.225, alpha = 4 * Math.PI / 180, q = 0.5 * rho * v * v;
+            var l = wing.Evaluate(new AeroState(new Vec3(v * Math.Cos(alpha), 0, -v * Math.Sin(alpha)), Vec3.Zero, rho, 343, 1.81e-5));
+            var flow = new Vec3(-Math.Cos(alpha), 0, Math.Sin(alpha));   // the direction the air moves (body frame)
+            double cl = (l.Force - flow * l.Force.Dot(flow)).Length / (q * wing.Area);
+            double cdi = wing.LastInducedDrag / (q * wing.Area);
+            double e = cl * cl / (Math.PI * wing.AspectRatio * cdi);
+            double a0 = (ParametricAirfoil.Naca0012.Evaluate(0.03, 0, 3e5).Cl - ParametricAirfoil.Naca0012.Evaluate(-0.03, 0, 3e5).Cl) / 0.06;
+            var (clRef, eRef) = Glauert(aspectRatio, taper, a0, alpha);
+            _out.WriteLine($"AR {aspectRatio}, taper {taper}, {stripsPerSide} strips a side: C_L {cl:F4} (Glauert {clRef:F4}), e {e:F4} (Glauert {eRef:F4})");
+            Assert.InRange(cl / clRef, 0.99, 1.01);
+            Assert.InRange(e / eRef, 0.985, 1.015);
+        }
+
         [Fact]
         public void RectangularWingLiftSlopeMatchesLiftingLineTheory()
         {

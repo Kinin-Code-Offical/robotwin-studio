@@ -73,11 +73,11 @@ namespace RobotTwin.CoreSim.Tests
             for (int i = 0; i < 3000; i++) p.Advance(1e-3, null);
             double rise = p.FlexTip(wing.Id)!.Value.Z - z0;
             var strips = p.WingStrips(wing.Id);
-            double lift = p.WingLoads(wing.Id)!.Value.Force.Z, sumCl = strips.Sum(s => s.Cl);
+            double lift = p.WingLoads(wing.Id)!.Value.Force.Z, sumCl = strips.Sum(s => s.Cl * s.Area);
             double ei = StructuralMaterial.For("PLA").E * Chord * t * t * t / 12, expected = 0;
             foreach (var s in strips)
             {
-                double f = lift * s.Cl / sumCl, a = s.Point.Y + Span / 2;   // strips of equal area: their load by their Cl
+                double f = lift * s.Cl * s.Area / sumCl, a = s.Point.Y + Span / 2;   // each strip's load by its Cl and area
                 expected += f * a * a * (3 * Span - a) / (6 * ei);
             }
 

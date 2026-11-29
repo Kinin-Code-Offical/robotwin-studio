@@ -173,8 +173,13 @@ namespace RobotTwin.CoreSim.Aero
     /// <item>The span is cut into strips; each sees the local air velocity V + ω×r (so roll/pitch/yaw
     /// damping and asymmetric stall come out of the geometry), minus the spanwise component
     /// (simple sweep theory).</item>
-    /// <item>Strip α_e = α − α_i with α_i = C_L/(π·e·AR) (Prandtl lifting line), solved by fixed-point
-    /// iteration; this gives the finite-wing lift slope a₀/(1 + a₀/(π·e·AR)) and induced drag C_L²/(π·e·AR).</item>
+    /// <item>Strip α_e = α − α_i. On a mirrored surface (wing, tailplane) α_i comes from a lifting line: a horseshoe
+    /// vortex on each strip's quarter-chord line, its two legs trailing downstream, carrying Γ = ½·V·c·C_l; the
+    /// downwash all of them induce at a strip's centre is its α_i (Prandtl, nonlinear in C_l as in Phillips and
+    /// Snyder 2000), solved with the section polars by damped fixed-point iteration. The span loading, the tip loss,
+    /// the induced drag (the section force tilted back by α_i) and which strips stall first follow the planform:
+    /// a rectangular AR 6 wing gets e ≈ 0.95, a 0.5-tapered one ≈ 0.98, as Glauert's series solution gives. A single
+    /// panel (a fin on a fuselage) and an aspect-ratio override keep α_i = C_l/(π·e·AR) per strip.</item>
     /// <item>Section coefficients from an <see cref="IAirfoilPolar"/> over ±180° (stall and post-stall).</item>
     /// <item>Control surfaces shift α by τ·η(δ)·δ (<see cref="FlapTheory"/>) and report their hinge moment;
     /// plain-flap profile drag increment ΔC_D = 0.0144·E·(|δ|−10°) per degree (Raymer, Eq. 12.61).</item>
@@ -194,7 +199,15 @@ namespace RobotTwin.CoreSim.Aero
             public double Chord, Area, Eta;
             public int Control;
             public double AlphaI;
+            public Vec3 P, Q;   // [lifting-line] the bound vortex, from P to Q (towards the −span side, so that Γ > 0 lifts)
         }
+
+        // [lifting-line] α_i,i = Σ_j K[i,j]·C_l,j·V_j/V_i (null: the per-strip model); and per evaluation the strips' state
+        private double[,]? _k, _jinv;   // and the inverse of the linear system's matrix I + a₀·K (a quasi-Newton step)
+        private bool _warm;
+        private double[] _alpha = Array.Empty<double>(), _speed = Array.Empty<double>(), _re = Array.Empty<double>(), _flap = Array.Empty<double>(),
+            _delta = Array.Empty<double>(), _q = Array.Empty<double>(), _cl = Array.Empty<double>();
+        private Vec3[] _fc = Array.Empty<Vec3>(), _fn = Array.Empty<Vec3>();
 
         public string Name { get; set; } = "Kanat";
 
@@ -265,7 +278,9 @@ namespace RobotTwin.CoreSim.Aero
         /// <summary>Lift coefficient of the last evaluation (referred to <see cref="Area"/>).</summary>
         public double LastLiftCoefficient { get; private set; }
 
-        /// <summary>Strip quarter-chord points and their last local lift coefficients (for drawing and inspection).</summary>
+        /// <summary>[lifting-line] Induced drag of the last evaluation (N): each strip's lift times the sine of its induced angle.</summary>
+        public double LastInducedDrag { get; private set; }
+
         /// <summary>
         /// [flex-wing] Each strip's own frame on a flexible wing: for strip i at its (unbent) point, the air's velocity
         /// relative to it and its turn from the unbent surface, both in the surface's frame. Null: a rigid surface, every
@@ -286,10 +301,11 @@ namespace RobotTwin.CoreSim.Aero
             }
         }
 
-        public IEnumerable<(Vec3 Point, double Cl, bool Stalled)> StripStates()
+        /// <summary>Strip quarter-chord points, their last local lift coefficients, whether they stall and their areas (for drawing and inspection).</summary>
+        public IEnumerable<(Vec3 Point, double Cl, bool Stalled, double Area)> StripStates()
         {
             Build();
-            for (int i = 0; i < _strips.Length; i++) yield return (_strips[i].R, _lastCl.Length > i ? _lastCl[i] : 0, _lastStall.Length > i && _lastStall[i]);
+            for (int i = 0; i < _strips.Length; i++) yield return (_strips[i].R, _lastCl.Length > i ? _lastCl[i] : 0, _lastStall.Length > i && _lastStall[i], _strips[i].Area);
         }
 
         private double[] _lastCl = Array.Empty<double>();
@@ -318,13 +334,22 @@ namespace RobotTwin.CoreSim.Aero
                 var nn = n * ci - c0 * si;
                 for (int k = 0; k < per; k++)
                 {
-                    double e0 = (double)k / per, e1 = (double)(k + 1) / per, em = (e0 + e1) / 2;
+                    // [lifting-line] cosine spacing, the strips narrowing towards the tip where the loading falls fastest:
+                    // with the control point at the middle angle the discrete lifting line matches Glauert's series
+                    // solution within 0.3 % from four strips a side (evenly spaced ones overshoot e above 1)
+                    double e0 = Math.Sin(Math.PI / 2 * k / per), e1 = Math.Sin(Math.PI / 2 * (k + 1) / per), em = Math.Sin(Math.PI / 2 * (k + 0.5) / per);
                     double y = em * half;
                     double chord = RootChord + (TipChord - RootChord) * em;
+                    double meanChord = RootChord + (TipChord - RootChord) * (e0 + e1) / 2;
                     var r = Root + s * y - c0 * (y * Math.Tan(Sweep));
+                    Vec3 Edge(double e) => Root + s * (e * half) - c0 * (e * half * Math.Tan(Sweep));
+                    var inner = Edge(e0);
+                    var outer = Edge(e1);
+                    bool outward = (outer - inner).Dot(s0) > 0;   // the right half runs towards +span: its bound vortex runs back
                     var st = new Strip
                     {
-                        R = r, C = c, N = nn, S = s, Chord = chord, Area = chord * (e1 - e0) * half, Eta = side * em, Control = -1
+                        R = r, C = c, N = nn, S = s, Chord = chord, Area = meanChord * (e1 - e0) * half, Eta = side * em, Control = -1,
+                        P = outward ? outer : inner, Q = outward ? inner : outer
                     };
                     for (int j = 0; j < Controls.Count; j++)
                     {
@@ -336,13 +361,115 @@ namespace RobotTwin.CoreSim.Aero
             }
 
             _strips = list.ToArray();
-            _lastCl = new double[_strips.Length];
-            _lastStall = new bool[_strips.Length];
+            int count = _strips.Length;
+            _lastCl = new double[count];
+            _lastStall = new bool[count];
+            _alpha = new double[count];
+            _speed = new double[count];
+            _re = new double[count];
+            _flap = new double[count];
+            _delta = new double[count];
+            _q = new double[count];
+            _cl = new double[count];
+            _fc = new Vec3[count];
+            _fn = new Vec3[count];
+            _warm = false;
             _area = 0;
             foreach (var st in _strips) _area += st.Area;
             double b = Symmetric ? Span : Span;
             _ar = AspectRatioOverride > 0 ? AspectRatioOverride : Symmetric ? b * b / Math.Max(1e-9, _area) : 1.55 * b * b / Math.Max(1e-9, _area);
             if (Airfoil is ParametricAirfoil pa && Math.Abs(pa.AspectRatio - _ar) > 1e-6) Airfoil = pa.WithAspectRatio(_ar);
+            _k = Symmetric && AspectRatioOverride <= 0 && count > 1 ? Influence(_strips, -c0) : null;
+            _jinv = null;
+            if (_k != null)
+            {
+                // The section's linear lift slope: in the linear range one step lands on the solution, beyond it the
+                // steps still shrink (a plain damped fixed point grows on the narrow tip strips' short-wave modes).
+                double a0 = (Airfoil.Evaluate(0.03, 0, 3e5).Cl - Airfoil.Evaluate(-0.03, 0, 3e5).Cl) / 0.06;
+                var j = new double[count, count];
+                for (int i = 0; i < count; i++)
+                    for (int m = 0; m < count; m++) j[i, m] = (i == m ? 1 : 0) + Math.Max(0, a0) * _k[i, m];
+                _jinv = Invert(j);
+            }
+        }
+
+        /// <summary>Gauss–Jordan inverse with partial pivoting (small, well-conditioned matrices: I + a₀·K).</summary>
+        private static double[,]? Invert(double[,] a)
+        {
+            int n = a.GetLength(0);
+            var m = new double[n, 2 * n];
+            for (int i = 0; i < n; i++)
+            {
+                for (int j = 0; j < n; j++) m[i, j] = a[i, j];
+                m[i, n + i] = 1;
+            }
+
+            for (int c = 0; c < n; c++)
+            {
+                int p = c;
+                for (int r = c + 1; r < n; r++)
+                    if (Math.Abs(m[r, c]) > Math.Abs(m[p, c])) p = r;
+                if (Math.Abs(m[p, c]) < 1e-12) return null;
+                if (p != c)
+                    for (int j = 0; j < 2 * n; j++) (m[p, j], m[c, j]) = (m[c, j], m[p, j]);
+                double d = m[c, c];
+                for (int j = 0; j < 2 * n; j++) m[c, j] /= d;
+                for (int r = 0; r < n; r++)
+                {
+                    if (r == c || m[r, c] == 0) continue;
+                    double f = m[r, c];
+                    for (int j = 0; j < 2 * n; j++) m[r, j] -= f * m[c, j];
+                }
+            }
+
+            var inv = new double[n, n];
+            for (int i = 0; i < n; i++)
+                for (int j = 0; j < n; j++) inv[i, j] = m[i, n + j];
+            return inv;
+        }
+
+        /// <summary>
+        /// [lifting-line] K[i,j]: strip i's induced angle per unit C_l·V_j/V_i of strip j, from j's horseshoe vortex (its
+        /// bound segment P→Q and the two legs trailing downstream along <paramref name="downstream"/>) of circulation
+        /// ½·c_j, the downwash taken along strip i's normal at its centre. A strip's own bound segment passes through its
+        /// centre and induces nothing there.
+        /// </summary>
+        private static double[,] Influence(Strip[] strips, Vec3 downstream)
+        {
+            int n = strips.Length;
+            var k = new double[n, n];
+            for (int i = 0; i < n; i++)
+            {
+                var x = strips[i].R;
+                for (int j = 0; j < n; j++)
+                {
+                    var v = Trailing(x, strips[j].Q, downstream) - Trailing(x, strips[j].P, downstream);
+                    if (i != j) v += Segment(x, strips[j].P, strips[j].Q);
+                    k[i, j] = -0.5 * strips[j].Chord * v.Dot(strips[i].N);
+                }
+            }
+
+            return k;
+        }
+
+        /// <summary>Velocity at <paramref name="x"/> of a unit vortex line from <paramref name="a"/> to infinity along <paramref name="d"/> (Biot–Savart).</summary>
+        private static Vec3 Trailing(Vec3 x, Vec3 a, Vec3 d)
+        {
+            var r = x - a;
+            var cross = d.Cross(r);
+            double h2 = cross.LengthSquared, len = r.Length;
+            if (h2 < 1e-14 || len < 1e-9) return Vec3.Zero;
+            return cross * ((1 + d.Dot(r) / len) / (4 * Math.PI * h2));
+        }
+
+        /// <summary>Velocity at <paramref name="x"/> of a unit vortex segment from <paramref name="a"/> to <paramref name="b"/>.</summary>
+        private static Vec3 Segment(Vec3 x, Vec3 a, Vec3 b)
+        {
+            Vec3 r1 = x - a, r2 = x - b, r0 = b - a;
+            var cross = r1.Cross(r2);
+            double c2 = cross.LengthSquared, l1 = r1.Length, l2 = r2.Length;
+            if (c2 < 1e-14 * Math.Max(1e-12, r0.LengthSquared) || l1 < 1e-9 || l2 < 1e-9) return Vec3.Zero;
+            return cross * (r0.Dot(r1 / l1 - r2 / l2) / (4 * Math.PI * c2));
         }
 
         public AeroLoads Evaluate(in AeroState state)
@@ -356,7 +483,9 @@ namespace RobotTwin.CoreSim.Aero
             double liftSum = 0, refQ = 0, stalledArea = 0;
             var vref = state.Velocity;
             double speedRef = vref.Length;
-            for (int i = 0; i < _strips.Length; i++)
+            int count = _strips.Length;
+            // 1. Each strip's flow: its angle of attack, speed, Reynolds number and flap.
+            for (int i = 0; i < count; i++)
             {
                 ref var st = ref _strips[i];
                 Vec3 sc0 = st.C, sn0 = st.N, ss0 = st.S, u;
@@ -377,31 +506,84 @@ namespace RobotTwin.CoreSim.Aero
                 u -= ss0 * u.Dot(ss0);                             // spanwise flow does not lift
                 double uc = -u.Dot(sc0), un = u.Dot(sn0);
                 double v2 = uc * uc + un * un;
+                _fc[i] = sc0;
+                _fn[i] = sn0;
                 if (v2 < 1e-6)
                 {
-                    _lastCl[i] = 0;
+                    _speed[i] = 0;
+                    _cl[i] = 0;
                     continue;
                 }
 
-                double speed = Math.Sqrt(v2);
-                double alpha = Math.Atan2(un, uc) - eps;
-                double q = 0.5 * state.Density * v2;
-                double re = state.Density * speed * st.Chord / Math.Max(1e-7, state.Viscosity);
-                ControlSurface? ctl = st.Control >= 0 ? Controls[st.Control] : null;
-                double delta = ctl == null ? 0 : Math.Max(-ctl.MaxDeflection, Math.Min(ctl.MaxDeflection, ctl.Deflection));
-                double flap = ctl == null ? 0 : FlapTheory.EquivalentAlpha(ctl.ChordRatio, delta);
-                // Lifting-line induced angle, damped fixed point starting from the previous step's value.
-                double ai = st.AlphaI;
-                SectionCoefficients sc = default;
-                for (int it = 0; it < 3; it++)
+                _speed[i] = Math.Sqrt(v2);
+                _alpha[i] = Math.Atan2(un, uc) - eps;
+                _q[i] = 0.5 * state.Density * v2;
+                _re[i] = state.Density * _speed[i] * st.Chord / Math.Max(1e-7, state.Viscosity);
+                ControlSurface? c = st.Control >= 0 ? Controls[st.Control] : null;
+                _delta[i] = c == null ? 0 : Math.Max(-c.MaxDeflection, Math.Min(c.MaxDeflection, c.Deflection));
+                _flap[i] = c == null ? 0 : FlapTheory.EquivalentAlpha(c.ChordRatio, _delta[i]);
+            }
+
+            // 2. Induced angles from the previous step's values: on a mirrored surface the strips' downwash on each other
+            // (lifting line, quasi-Newton steps with I + a₀·K), on a single panel each strip's own (damped fixed point).
+            int rounds = _warm ? 3 : 12;
+            _warm = true;
+            for (int it = 0; it < rounds; it++)
+            {
+                for (int i = 0; i < count; i++)
+                    _cl[i] = _speed[i] > 0 ? Airfoil.Evaluate(_alpha[i] - _strips[i].AlphaI, _flap[i], _re[i]).Cl : 0;
+                if (_k != null && _jinv != null)
                 {
-                    sc = Airfoil.Evaluate(alpha - ai, flap, re);
-                    double target = sc.Cl * k;
-                    target = Math.Max(-0.35, Math.Min(0.35, target));
-                    ai += 0.7 * (target - ai);
+                    for (int i = 0; i < count; i++)
+                    {
+                        if (_speed[i] <= 0)
+                        {
+                            _q[i] = 0;
+                            continue;
+                        }
+
+                        double sum = 0;
+                        for (int j = 0; j < count; j++) sum += _k[i, j] * _cl[j] * _speed[j];
+                        _q[i] = Math.Max(-0.35, Math.Min(0.35, sum / _speed[i])) - _strips[i].AlphaI;   // the residual (q is refilled below)
+                    }
+
+                    for (int i = 0; i < count; i++)
+                    {
+                        if (_speed[i] <= 0) continue;
+                        double step = 0;
+                        for (int j = 0; j < count; j++) step += _jinv[i, j] * _q[j];
+                        _strips[i].AlphaI = Math.Max(-0.35, Math.Min(0.35, _strips[i].AlphaI + 0.9 * step));
+                    }
+
+                    continue;
                 }
 
-                st.AlphaI = ai;
+                for (int i = 0; i < count; i++)
+                {
+                    if (_speed[i] <= 0) continue;
+                    double target = Math.Max(-0.35, Math.Min(0.35, _cl[i] * k));
+                    _strips[i].AlphaI += 0.7 * (target - _strips[i].AlphaI);
+                }
+            }
+
+            for (int i = 0; i < count; i++) _q[i] = 0.5 * state.Density * _speed[i] * _speed[i];
+
+            // 3. Forces.
+            double induced = 0;
+            for (int i = 0; i < count; i++)
+            {
+                if (_speed[i] <= 0)
+                {
+                    _lastCl[i] = 0;
+                    _lastStall[i] = false;
+                    continue;
+                }
+
+                ref var st = ref _strips[i];
+                Vec3 sc0 = _fc[i], sn0 = _fn[i];
+                double alpha = _alpha[i], ai = st.AlphaI, q = _q[i], delta = _delta[i], flap = _flap[i];
+                ControlSurface? ctl = st.Control >= 0 ? Controls[st.Control] : null;
+                var sc = Airfoil.Evaluate(alpha - ai, flap, _re[i]);
                 double ae = alpha - ai;
                 // Section forces in the strip's flow frame (rotated by the induced angle: induced drag).
                 double cl = sc.Cl, cd = sc.Cd;
@@ -424,6 +606,7 @@ namespace RobotTwin.CoreSim.Aero
                 loads.Moment += st.R.Cross(f) + m;
                 liftSum += cl * qs;
                 refQ += qs;
+                induced += cl * qs * sai;
                 bool stalled = Math.Abs(ae + flap) > Math.Abs(stallAngle) + 0.02 && Math.Abs(cl) > 0;
                 _lastCl[i] = cl;
                 _lastStall[i] = stalled;
@@ -439,6 +622,7 @@ namespace RobotTwin.CoreSim.Aero
             }
 
             LastLiftCoefficient = refQ > 0 ? liftSum / refQ : 0;
+            LastInducedDrag = induced;
             loads.LiftCoefficient = LastLiftCoefficient;
             loads.StalledFraction = _area > 0 ? stalledArea / _area : 0;
             loads.Airspeed = speedRef;

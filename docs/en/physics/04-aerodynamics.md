@@ -61,13 +61,15 @@ So the cross-flow drag a slender body adds at a small angle of attack ($`\alpha`
 
 ## Wings: strip theory + lifting line
 
-A wing is cut into spanwise strips. Each strip sees its own local air velocity ($`\mathbf{V} + \boldsymbol{\omega}\times\mathbf{r}`$), so roll damping and asymmetric stall follow from the geometry.
+A wing is cut into spanwise strips, narrower towards the tips (cosine spacing) where the loading falls fastest. Each strip sees its own local air velocity ($`\mathbf{V} + \boldsymbol{\omega}\times\mathbf{r}`$), so roll damping and asymmetric stall follow from the geometry.
+
+On a mirrored surface (a wing, a tailplane) each strip has a horseshoe vortex on its quarter-chord line: its bound segment runs along the strip, its two legs trail downstream to infinity, and its strength is $`\Gamma_j = \tfrac12 V_j c_j C_{l,j}`$. The downwash all of them induce at a strip's centre (Biot–Savart) is that strip's induced angle:
 
 ```math
-\alpha_e = \alpha - \alpha_i, \qquad \alpha_i = \frac{C_L}{\pi\,e\,AR}, \qquad C_{D,i} = \frac{C_L^2}{\pi\,e\,AR}
+\alpha_{i,k} = \sum_j K_{kj}\, C_{l,j}\, \frac{V_j}{V_k}, \qquad \alpha_{e,k} = \alpha_k - \alpha_{i,k}
 ```
 
-This gives a finite wing's lift slope $`a = a_0 / (1 + a_0/(\pi e AR))`$. Section coefficients come from the airfoil's polar over ±180° (Clark Y, NACA 0012, NACA 2412, flat plate), stall and post-stall included. Control surfaces shift the angle by $`\tau\,\eta(\delta)\,\delta`$ and return their hinge moment to the servo. A tail sees the downwash of the wing ahead: $`\varepsilon = 2C_{L,w}/(\pi AR_w)`$.
+It is solved together with the section polars (a nonlinear $`C_l`$ into stall; Phillips and Snyder 2000) by quasi-Newton steps with the matrix $`I + a_0 K`$. The section force is tilted back by the induced angle; the induced drag is $`D_i = \sum_k L_k \sin\alpha_{i,k}`$. The span loading, the tip loss and which strips stall first follow the planform: a rectangular AR 6 wing gets $`e \approx 0.95`$, a 0.5-tapered one $`\approx 0.98`$, as Glauert's series solution gives. A single panel (a fin on a fuselage) and a set aspect ratio keep each strip's own $`\alpha_i = C_l/(\pi e AR)`$. Section coefficients come from the airfoil's polar over ±180° (Clark Y, NACA 0012, NACA 2412, flat plate), stall and post-stall included. Control surfaces shift the angle by $`\tau\,\eta(\delta)\,\delta`$ and return their hinge moment to the servo. A tail sees the downwash of the wing ahead: $`\varepsilon = 2C_{L,w}/(\pi AR_w)`$.
 
 ## Propellers
 

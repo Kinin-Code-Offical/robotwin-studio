@@ -144,8 +144,9 @@ Every other block of the stack is 2 mm off centre, so no interface is symmetric.
 
 | Measurement | Theory / reference | Simulation | Absolute error | Relative error | Tolerance |
 | --- | --- | --- | --- | --- | --- |
-| Rectangular wing C_L (AR 6, 4°), lifting line | 0.318 | 0.319 | +0.001 | +0.3 % | ±7 % |
-| Induced drag (6°) | 0.0121 | 0.0139 | +0.0018 | +15 % | −20 / +40 % |
+| Straight wing C_L at 4°, Glauert's series solution of the lifting line (60 terms): rectangular AR 4 / 6 / 10, 0.5-tapered AR 8 (4 / 4 / 8 / 6 strips a side) | 0.2818 / 0.3170 / 0.3532 / 0.3474 | 0.2806 / 0.3157 / 0.3527 / 0.3470 | −0.0012 / −0.0013 / −0.0005 / −0.0004 | −0.4 / −0.4 / −0.1 / −0.1 % | ±1 % |
+| The same wings' span efficiency e | 0.972 / 0.954 / 0.921 / 0.983 | 0.969 / 0.949 / 0.920 / 0.984 | −0.004 / −0.005 / −0.002 / +0.000 | −0.4 / −0.5 / −0.2 / 0.0 % | ±1.5 % |
+| Induced drag, rectangular AR 6 at 6°: elliptic loading's C_L²/(π·AR) | 0.0128 | 0.0144 | +0.0016 | +12.5 % | −20 / +40 % |
 | NACA 0012 section, Re 3.6·10⁵ (Sheldahl and Klimas 1981, SAND80-2114, Table 2): C_l 2° / 4° / 6° / 8° | 0.220 / 0.440 / 0.660 / 0.854 | 0.220 / 0.440 / 0.660 / 0.880 | 0 / 0 / 0 / +0.026 | 0 / 0 / 0 / +3 % | ±0.03 |
 | Same, C_d 0° / 4° / 8° | 0.0079 / 0.0098 / 0.0153 | 0.0080 / 0.0095 / 0.0142 | +0.0001 / −0.0003 / −0.0011 | +1 / −3 / −7 % | ±15 % |
 | Same table, C_l,max at Re 8·10⁴ / 1.6·10⁵ / 3.6·10⁵ / 7·10⁵ / 10⁶ / 2·10⁶ | 0.723 / 0.853 / 0.981 / 1.075 / 1.121 / 1.217 | 0.748 / 0.855 / 0.979 / 1.081 / 1.135 / 1.242 | +0.025 / +0.002 / −0.002 / +0.006 / +0.014 / +0.025 | +3.6 / +0.3 / −0.2 / +0.6 / +1.3 / +2.1 % | ±6 % |
@@ -160,7 +161,9 @@ Every other block of the stack is 2 mm off centre, so no interface is symmetric.
 
 Past the stall the lift falls onto a line almost independent of Re (the separated flow's, ≈ 0.054 per degree); the fall takes less than a degree at Re 1.6·10⁵ and spreads over a few degrees at 10⁶. The model takes both from the table (`LeadingEdgeStall`), so a model plane stalling at low speed loses most of its lift at once, as a real one does.
 
-**Test, source, conditions and validity:** `AeroWingTests`, `AirfoilValidationTests`, `FlexWingTests` and the flight tests. References: Prandtl's lifting-line theory, the NACA 0012 tables of Sheldahl and Klimas 1981 (SAND80-2114). Conditions: aspect ratio, angle of attack and Reynolds number in the rows. Validity: Re 8·10⁴–2·10⁶ and 0–90° (what the table covers); the Limits and validation part of [Aerodynamics](../physics/04-aerodynamics.md).
+The induced drag above elliptic loading is the rectangular wing's real span efficiency (e 0.95) and the section drag rising with α. Every wing used one e = 0.85 before; a rectangular AR 6 wing had 12 % too much induced drag.
+
+**Test, source, conditions and validity:** `AeroWingTests`, `AirfoilValidationTests`, `FlexWingTests` and the flight tests. References: Prandtl's lifting-line theory and Glauert's series solution, the NACA 0012 tables of Sheldahl and Klimas 1981 (SAND80-2114). Conditions: aspect ratio, angle of attack and Reynolds number in the rows. Validity: Re 8·10⁴–2·10⁶ and 0–90° (what the table covers); the Limits and validation part of [Aerodynamics](../physics/04-aerodynamics.md).
 
 ## 5. Flow (CFD, lattice Boltzmann)
 
@@ -363,6 +366,17 @@ The comparison found four gaps, all fixed:
 - A reference over a pad was not checked.
 
 The exported board also turned each reference with its part, so a turned-over part's reference fell under it. RobotWin's own Gerber prints the reference upright above the part. KiCad's reference now sits where RobotWin prints it, so both legends are the same.
+
+**Wing: RobotWin and AVL 3.52** (Drela and Youngren's vortex-lattice program; flat, untwisted NACA 0012 wings, the section lift slope RobotWin's 0.11 per degree (CLAF 1.003), Mach 0; RobotWin with 4 strips a side; `tools/compare/avl_cases.py`):
+
+| Wing | AVL C_L 4° / 6° | RobotWin C_L 4° / 6° | Difference | AVL e | RobotWin e |
+| --- | --- | --- | --- | --- | --- |
+| Rectangular AR 4 | 0.2520 / 0.3770 | 0.2806 / 0.4207 | +11.3 / +11.6 % | 0.994 | 0.968 |
+| Rectangular AR 6 | 0.2943 / 0.4403 | 0.3157 / 0.4734 | +7.3 / +7.5 % | 0.984 | 0.949 |
+| Rectangular AR 10 | 0.3381 / 0.5061 | 0.3519 / 0.5278 | +4.1 / +4.3 % | 0.960 | 0.914 |
+| 0.5-tapered AR 8 | 0.3296 / 0.4934 | 0.3470 / 0.5204 | +5.3 / +5.5 % | 0.996 | 0.983 |
+
+A lifting line reduces the wing to one vortex line; a vortex lattice also resolves the chord and finds less lift at a small aspect ratio. The difference grows as the aspect ratio falls (4 % at AR 10, 11 % at AR 4). RobotWin's e is within 0.5 % of Glauert's solution; AVL's, from its Trefftz plane, is 0.96–1.00. On the AR 6–10 wings of model planes the lift slope is therefore 4–8 % high, the known limit of a lifting-line model.
 
 ## For your own model
 
