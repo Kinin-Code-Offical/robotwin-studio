@@ -687,7 +687,9 @@ namespace RobotWin.Studio.Editor
         {
             double w = def.HalfWidth, h = def.HalfHeight;
             c.Dc.DrawRoundedRectangle(c.Fill, c.Line, new Rect(-w, -h, 2 * w, 2 * h), 0.3, 0.3);
-            string shown = Shorten(title, (int)Math.Max(3, (2 * w - 2.6) / 0.42));
+            // [lang] translated first, then cut to the box: a cut Turkish title is no text the pack knows, and the centring
+            // goes by the length of what is drawn
+            string shown = Shorten(RobotWin.Studio.Shell.Lang.T(title), (int)Math.Max(3, (2 * w - 2.6) / 0.42));
             Text(c, shown, 0.6 - 0.21 * shown.Length, -0.45, 0.75);
             foreach (var pin in def.Pins)
             {

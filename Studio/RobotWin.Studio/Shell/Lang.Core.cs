@@ -406,6 +406,11 @@ namespace RobotWin.Studio.Shell
             {
                 result = "_" + plain;
             }
+            // A section's fold arrow ("▸ Kırılma", "▾ Sürücüler"): the arrow kept, the words after it translated.
+            else if (text.Length > 2 && (text[0] == '▸' || text[0] == '▾') && text[1] == ' ' && T(text.Substring(2)) is var folded && folded != text.Substring(2))
+            {
+                result = text.Substring(0, 2) + folded;
+            }
             // A text of several lines: line by line (notes made of sentences that the pack has one by one).
             else if (text.Contains('\n'))
             {

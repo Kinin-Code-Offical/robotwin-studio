@@ -361,7 +361,7 @@ Gerçek kart derlemesi Arduino-ESP32 3.3.13 ile yapılır; Bluepad32 kullanan ç
 - `analogWriteRange()` ve `analogWriteFreq()`: aralık PWM sayacının tepe değeridir (varsayılan 255, 1 kHz).
 - Kartın kendisi: VBUS (USB) Schottky ile VSYS'e, RT6150 buck-boost VSYS'ten 3V3'e; 3V3_EN regülatörü kapatır, RUN sıfırlamadır; yerleşik yeşil LED GP25'te 470 Ω ile.
 
-Doğruluğu `Rp2040Tests`: LED 2,7 mA çeker, 3V3'ün dörtte üçündeki potansiyometre A0'da 767 okunur, `delay(7)` 7 ms sürer, `loop1()` `loop()` ile yan yana 50 ms'de bir döner, 1000 aralıkta `analogWrite(250)` 20 kHz'de %25'tir. Henüz yok: PIO, UART'ların pin düzeyi, Pico W'nin kablosuzu ve gerçek yonga emülatörü.
+Doğruluğu `Rp2040Tests`: LED 2,7 mA çeker, 3V3'ün dörtte üçündeki potansiyometre A0'da 767 okunur, `delay(7)` 7 ms sürer, `loop1()` `loop()` ile yan yana 50 ms'de bir döner, 1000 aralıkta `analogWrite(250)` 20 kHz'de %25'tir. Başlangıç sayfasındaki **Pico: İki Çekirdek** örneğinde çekirdek 0 GP26'daki potansiyometreyle GP15'teki LED'in parlaklığını ayarlar, çekirdek 1 yerleşik LED'i kendi başına yakıp söndürür; testte LED açıkken 4,9 mA, ortalaması %60 görev oranında 3,0 mA'dır. `analogWrite()` pini PWM'e kendisi bağlar, `pinMode()` gerekmez (kartta da öyle). Henüz yok: PIO, UART'ların pin düzeyi, Pico W'nin kablosuzu ve gerçek yonga emülatörü.
 
 ## Dünyadaki kartların kodu
 

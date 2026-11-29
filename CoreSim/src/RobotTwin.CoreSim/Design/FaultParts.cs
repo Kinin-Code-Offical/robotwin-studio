@@ -43,6 +43,7 @@ namespace RobotTwin.CoreSim.Design
             line.HalfWidth = 3;
             line.HalfHeight = 3;
             lib.Add(line);
+            lib.AddPreset(new PartPreset(line.Id, line.Name, line.Id, line.Category, "Hatta parazit darbesi ya da takılı seviye arızası", new System.Collections.Generic.Dictionary<string, string>()));
 
             var loose = new PartDefinition
             {
@@ -67,6 +68,7 @@ namespace RobotTwin.CoreSim.Design
             loose.HalfWidth = 2;
             loose.HalfHeight = 1;
             lib.Add(loose);
+            lib.AddPreset(new PartPreset(loose.Id, loose.Name, loose.Id, loose.Category, "Teli arada bir ya da bir andan sonra koparır", new System.Collections.Generic.Dictionary<string, string>()));
         }
     }
 }

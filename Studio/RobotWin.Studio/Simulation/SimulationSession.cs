@@ -864,7 +864,7 @@ namespace RobotWin.Studio.Simulation
                 {
                     // [esp32hw] a library the fast mode lacks: the real-chip build on the emulator instead
                     if (!rp2040 && FastFailedRunHardware(part, source!, fileName, why!)) return;
-                    AddLog(new SimLogEntry(0, part.RefDes, "ESP32 çizimi derlenemedi: " + why, AnalogEventKind.Warning));
+                    AddLog(new SimLogEntry(0, part.RefDes, (rp2040 ? "Pico çizimi derlenemedi: " : "ESP32 çizimi derlenemedi: ") + why, AnalogEventKind.Warning));
                     return;
                 }
             }
@@ -883,7 +883,7 @@ namespace RobotWin.Studio.Simulation
             }
             catch (Exception ex) when (ex is DllNotFoundException || ex is BadImageFormatException || ex is EntryPointNotFoundException || ex is System.IO.IOException || ex is InvalidOperationException)
             {
-                AddLog(new SimLogEntry(0, part.RefDes, "ESP32 başlatılamadı: " + ex.Message, AnalogEventKind.Warning));
+                AddLog(new SimLogEntry(0, part.RefDes, (rp2040 ? "Pico başlatılamadı: " : "ESP32 başlatılamadı: ") + ex.Message, AnalogEventKind.Warning));
             }
         }
 

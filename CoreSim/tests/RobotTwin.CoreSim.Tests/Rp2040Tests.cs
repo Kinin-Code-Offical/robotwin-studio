@@ -50,6 +50,140 @@ void loop() {
 }
 ";
 
+        /// <summary>
+        /// The pinout of the Pico datasheet: 40 pins numbered 1–40 once each, 1–20 down the left (GP0 … GP15) and 21–40 up the
+        /// right (GP16 … VBUS), the eight grounds tied together, and a pad for every pin on the footprint at its place.
+        /// </summary>
+        [Fact]
+        public void ThePicoHasItsDatasheetPinout()
+        {
+            var def = PartLibrary.Default.Get(Rp2040Parts.PicoId);
+            Assert.Equal(40, def.Pins.Count);
+            Assert.Equal(Enumerable.Range(1, 40).Select(i => i.ToString()), def.Pins.Select(p => p.Pad).OrderBy(int.Parse));
+            Assert.Equal(def.Pins.Count, def.Pins.Select(p => p.Name).Distinct().Count());
+            int N(string name) => int.Parse(def.FindPin(name)!.Pad);
+            Assert.Equal(1, N("GP0"));
+            Assert.Equal(3, N("GND"));
+            Assert.Equal(20, N("GP15"));
+            Assert.Equal(21, N("GP16"));
+            Assert.Equal(23, N("GND5"));
+            Assert.Equal(25, N("GP19"));
+            Assert.Equal(26, N("GP20"));
+            Assert.Equal(28, N("GND6"));
+            Assert.Equal(30, N("RUN"));
+            Assert.Equal(31, N("GP26"));
+            Assert.Equal(33, N("AGND"));
+            Assert.Equal(35, N("ADC_VREF"));
+            Assert.Equal(36, N("3V3"));
+            Assert.Equal(37, N("3V3_EN"));
+            Assert.Equal(38, N("GND7"));
+            Assert.Equal(39, N("VSYS"));
+            Assert.Equal(40, N("VBUS"));
+            Assert.Equal(8, def.InternalConnections.Single(g => g.Contains("GND")).Length);
+
+            var fp = RobotTwin.CoreSim.Pcb.FootprintLibrary.Get(def.Footprint)!;
+            Assert.Equal(40, fp.Pads.Count);
+            foreach (var pin in def.Pins) Assert.NotNull(fp.FindPad(pin.Pad));
+            var gp16 = fp.FindPad("21")!;
+            var gp15 = fp.FindPad("20")!;
+            Assert.Equal(17.78, gp16.X - gp15.X, 3);   // 21 faces 20 across the board
+            Assert.Equal(gp15.Y, gp16.Y, 3);
+        }
+
+        private static string? FindRepoFile(string relative)
+        {
+            for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir != null; dir = dir.Parent)
+            {
+                string candidate = Path.Combine(dir.FullName, relative);
+                if (File.Exists(candidate)) return candidate;
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// The app's "Pico: İki Çekirdek" example, wired as there: its sketch dims the LED on GP15 from the pot on GP26 with
+        /// analogWrite (no pinMode: analogWrite gives the pin to the PWM itself, as on the board) and core 1 blinks GP25.
+        /// </summary>
+        [Esp32Fact]
+        public void ThePicoExampleDimsItsLedAndBlinksFromTheOtherCore()
+        {
+            string? ino = FindRepoFile(Path.Combine("Studio", "RobotWin.Studio", "Firmware", "pico-dual-core.ino"));
+            Assert.NotNull(ino);
+            var lib = PartLibrary.Default;
+            var w = new WorldDocument();
+            var pico = w.AddComponent(lib, Rp2040Parts.PicoId, new WorldPose());
+            pico.Firmware = new FirmwareSource { FileName = "pico-dual-core.ino", Source = File.ReadAllText(ino!) };
+            var pot = w.AddComponent(lib, "pot-10k", new WorldPose { X = 0.05 });
+            pot.Parameters["position"] = "0.4";
+            var r = w.AddComponent(lib, "res-220", new WorldPose { X = -0.05 });
+            var led = w.AddComponent(lib, "led5-red", new WorldPose { X = -0.08 });
+            void Wire(WorldObject a, string pa, WorldObject b, string pb) =>
+                w.Cables.Add(new WorldCable { Id = w.NextId("C"), A = new CableEnd { ObjectId = a.Id, Pin = pa }, B = new CableEnd { ObjectId = b.Id, Pin = pb } });
+            Wire(pico, "3V3", pot, "A");
+            Wire(pico, "AGND", pot, "B");
+            Wire(pico, "GP26", pot, "W");
+            Wire(pico, "GP15", r, "B");
+            Wire(r, "A", led, "A");
+            Wire(led, "K", pico, "GND4");
+
+            string dir = Path.Combine(Path.GetTempPath(), "robotwin-pico-" + Guid.NewGuid().ToString("N").Substring(0, 8));
+            var options = new RunnerOptions
+            {
+                Rp2040Builder = src =>
+                {
+                    var build = new Esp32SketchCompiler { Target = "rp2040" }.Compile(src, dir);
+                    Assert.True(build.Success, string.Join("\n", build.Diagnostics) + "\n" + build.Log);
+                    return build.DllPath;
+                }
+            };
+            using var runner = new WorldRunner(w, options);
+            var leds = runner.Compiled!.Circuit.Devices.OfType<Led>().ToList();
+            var onboard = leds.Single(d => d.Id.Contains(".LED", StringComparison.Ordinal));
+            var red = leds.Single(d => d != onboard);
+            var gp15 = runner.Compiled.Circuit.Devices.OfType<DigitalPin>().Single(d => d.Id.EndsWith(".GP15", StringComparison.Ordinal));
+            int blinks = 0;
+            bool lit = false;
+            for (int i = 0; i < 120; i++)   // 1.2 s
+            {
+                runner.Step(0.01);
+                bool on = onboard.Current > 0.001;
+                if (on && !lit) blinks++;
+                lit = on;
+            }
+
+            // inside the PWM: 2 ms (ten 200 µs periods) looked at every 10 µs; a look every 10 ms would land on the same
+            // phase of the 5 kHz each time
+            double redMax = 0, redSum = 0;
+            for (int i = 0; i < 200; i++)
+            {
+                runner.Step(10e-6);
+                redMax = Math.Max(redMax, red.Current);
+                redSum += red.Current;
+            }
+
+            double redMean = redSum / 200;
+            foreach (var e in runner.DrainEvents()) _out.WriteLine($"[{e.Time:0.000}] {e.Source}: {e.Message}");
+            string text = string.Concat(runner.ReadSerial(null, false).Values);
+            _out.WriteLine(text);
+            _out.WriteLine($"GP15 PWM {gp15.PwmActive} {gp15.PwmDuty:0.000} at {gp15.PwmFrequency:0} Hz, red LED peak {redMax * 1000:0.00} mA, mean {redMean * 1000:0.00} mA, on-board blinks {blinks}");
+            Assert.Contains("Pico hazir", text);
+            // the wiper 0.4 of the way from A: 0.6 × 3.3 V = 1.98 V, 12 bits: 2457
+            var m = System.Text.RegularExpressions.Regex.Match(text, @"pot=\s*(\d+)\s+(\d+) mV");
+            Assert.True(m.Success, text);
+            Assert.InRange(int.Parse(m.Groups[1].Value), 2445, 2470);
+            Assert.InRange(int.Parse(m.Groups[2].Value), 1970, 1990);
+            // the LED on GP15 at the pot's share, at analogWriteFreq's 5 kHz
+            Assert.True(gp15.PwmActive);
+            Assert.Equal(2457 / 4095.0, gp15.PwmDuty, 2);
+            Assert.Equal(5000, gp15.PwmFrequency, 0);
+            // on, a red LED through 220 Ω from 3.3 V: (3.3 − ~1.9 V) / 220 Ω, about 6 mA
+            Assert.InRange(redMax, 0.004, 0.0075);
+            Assert.Equal(0.6, redMean / redMax, 1);   // on 60 % of the time: its mean is the duty's share of the peak
+            // core 1 lights GP25 every 0.5 s on its own: twice or three times in 1.2 s
+            Assert.InRange(blinks, 2, 3);
+        }
+
         /// <summary>RW_PICO_WORLD_SAVE=&lt;file.rwworld&gt;: the Pico, its potentiometer and its sketch, to open in the app.</summary>
         [Fact]
         public void APicoWorldCanBeSaved()

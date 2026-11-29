@@ -73,6 +73,28 @@ namespace RobotTwin.CoreSim.Tests
                     Assert.True(fp!.FindPad(pad) != null, $"{preset.Id}: pin {pin.Name} -> pad '{pad}' not in {fpId}");
                 }
             }
+
+            // every part, with or without a preset of its own (one added only by id, in examples or worlds, lands on a
+            // board as well): each pin solders to a pad of its default footprint, and no two pins share a pad by mistake
+            foreach (var def in Lib.Parts)
+            {
+                if (string.IsNullOrEmpty(def.Footprint)) continue;
+                var fp = FootprintLibrary.Get(def.Footprint);
+                Assert.True(fp != null, $"{def.Id}: footprint '{def.Footprint}' missing");
+                foreach (var pin in def.Pins) Assert.True(fp!.FindPad(pin.Pad) != null, $"{def.Id}: pin {pin.Name} -> pad '{pin.Pad}' not in {def.Footprint}");
+            }
+        }
+
+        /// <summary>
+        /// Every part a circuit can hold is reachable from the part library: it has a preset (the library page lists presets),
+        /// except the parts that are placed by other means (power symbols, net ties and the like).
+        /// </summary>
+        [Fact]
+        public void EveryPartHasAPresetInThePartLibrary()
+        {
+            var withPreset = new HashSet<string>(Lib.Presets.Select(p => p.PartId), StringComparer.OrdinalIgnoreCase);
+            var missing = Lib.Parts.Where(d => !withPreset.Contains(d.Id)).Select(d => $"{d.Id} ({d.Symbol})").ToList();
+            Assert.True(missing.Count == 0, "no preset: " + string.Join(", ", missing));
         }
 
         /// <summary>Arduino D13 -> 220R -> red LED -> GND, drawn with wires like a user would.</summary>

@@ -685,7 +685,6 @@ namespace RobotWin.Studio
             }
         }
 
-        /// <summary>Headless end-to-end check of every example: compile, simulate, lay out a PCB, run DRC.</summary>
         /// <summary>
         /// [esp32hw] The two modes' compatibility: every ESP32 sketch in the world templates and examples built with the
         /// real toolchain; one line each (template, board, flash, RAM, time, or the first error). 0 when all build.
@@ -834,6 +833,7 @@ namespace RobotWin.Studio
             }
         }
 
+        /// <summary>Headless end-to-end check of every example: compile, simulate, lay out a PCB, run DRC.</summary>
         private static int SelfTest(string? outPath)
         {
             var log = new StringBuilder();

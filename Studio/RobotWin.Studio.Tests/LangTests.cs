@@ -27,6 +27,9 @@ public class LangTests
         try
         {
             Assert.Equal("Settings", Lang.T("Ayarlar"));
+            // a section's fold arrow stays, its words are translated
+            Assert.Equal("▸ Settings", Lang.T("▸ Ayarlar"));
+            Assert.Equal("▾ Settings", Lang.T("▾ Ayarlar"));
             Assert.Equal("8 parts · 7 cables", Lang.T("8 parça · 7 kablo"));
             Assert.Equal("Servo angle: 92,5°", Lang.T("Servo açısı: 92,5°"));
             // A pattern's parts are translated too when the pack has them.
@@ -368,6 +371,22 @@ public class LangTests
         }
 
         Assert.True(twice.Count == 0, "Keys written twice in en.json:\n" + string.Join("\n", twice.Take(40)));
+    }
+
+    [Fact]
+    public void EveryKeyIsInTheSectionThatCanMatchIt()
+    {
+        // [lang] "strings" are looked up whole, so a pattern's "{…}" there never matches (a format string's "{0:G3}" does:
+        // the code translates the format before filling it); a "patterns" key without a hole is dropped as a pattern:
+        // either way its translation never shows
+        string? dir = System.AppContext.BaseDirectory;
+        while (dir != null && !System.IO.Directory.Exists(System.IO.Path.Combine(dir, "Studio", "RobotWin.Studio"))) dir = System.IO.Path.GetDirectoryName(dir);
+        Assert.NotNull(dir);
+        using var doc = System.Text.Json.JsonDocument.Parse(System.IO.File.ReadAllText(System.IO.Path.Combine(dir!, "Studio", "RobotWin.Studio", "Lang", "en.json")));
+        var holed = doc.RootElement.GetProperty("strings").EnumerateObject().Select(p => p.Name).Where(k => k.Contains("{…}", System.StringComparison.Ordinal)).ToList();
+        var whole = doc.RootElement.GetProperty("patterns").EnumerateObject().Select(p => p.Name).Where(k => !Regex.IsMatch(k, @"\{[^{}]*\}")).ToList();
+        Assert.True(holed.Count == 0, "Keys with a hole among the exact strings (move them to patterns):\n" + string.Join("\n", holed.Take(40)));
+        Assert.True(whole.Count == 0, "Keys without a hole among the patterns (move them to strings):\n" + string.Join("\n", whole.Take(40)));
     }
 
     [Fact]

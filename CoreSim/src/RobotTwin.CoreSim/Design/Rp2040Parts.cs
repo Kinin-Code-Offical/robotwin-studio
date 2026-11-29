@@ -34,8 +34,8 @@ namespace RobotTwin.CoreSim.Design
 
         public static readonly string[] Right =
         {
-            "VBUS", "VSYS", "GND8", "3V3_EN", "3V3", "ADC_VREF", "GP28", "AGND", "GP27", "GP26", "RUN", "GP22", "GND7", "GP21", "GP20",
-            "GND6", "GP19", "GP18", "GND5", "GP17", "GP16"
+            "VBUS", "VSYS", "GND7", "3V3_EN", "3V3", "ADC_VREF", "GP28", "AGND", "GP27", "GP26", "RUN", "GP22", "GND6", "GP21", "GP20",
+            "GP19", "GP18", "GND5", "GP17", "GP16"
         };
 
         public static bool IsRp2040Part(string? partId) => string.Equals(partId, PicoId, StringComparison.OrdinalIgnoreCase);
@@ -68,9 +68,12 @@ namespace RobotTwin.CoreSim.Design
             for (int i = 0; i < Right.Length; i++) part.Pins.Add(new PinDefinition(Right[i], (40 - i).ToString(CultureInfo.InvariantCulture), 7, top + 2 * i));
             part.HalfWidth = 6;
             part.HalfHeight = rows;
-            part.InternalConnections.Add(new[] { "GND", "GND2", "GND3", "GND4", "GND5", "GND6", "GND7", "GND8", "AGND" });
+            part.InternalConnections.Add(new[] { "GND", "GND2", "GND3", "GND4", "GND5", "GND6", "GND7", "AGND" });
             part.Build = Build;
             lib.Add(part);
+            // in the part library under Boards, as the ESP32 boards are
+            lib.AddPreset(new PartPreset(PicoId, "Raspberry Pi Pico", part.Id, StandardParts.Boards,
+                "RP2040, iki Cortex-M0+ çekirdek 133 MHz, 2 MB flash, GP25'te yeşil LED, 3.3 V lojik, 40 pin", new Dictionary<string, string>()));
         }
 
         private static void Build(PartBuildContext c)

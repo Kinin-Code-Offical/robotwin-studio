@@ -724,13 +724,13 @@ namespace RobotWin.Studio.World
                 _esp.Add(cosim);
                 TrackBoard(cosim, prog);   // [radio] radio medium bridge
                 AttachCamera(cosim, prog);   // [sense] esp_camera bridge
-                AddLog(new SimLogEntry(0, where, "Yazılım çalışıyor (ESP32 HAL modeli)", AnalogEventKind.StateChange));
+                AddLog(new SimLogEntry(0, where, rp2040 ? "Yazılım çalışıyor (RP2040, Arduino modeli)" : "Yazılım çalışıyor (ESP32 HAL modeli)", AnalogEventKind.StateChange));
                 AttachI2c(cosim.I2c, prog);
                 AttachSpi(cosim, prog);
             }
             catch (Exception ex) when (ex is DllNotFoundException || ex is BadImageFormatException || ex is InvalidOperationException || ex is System.IO.IOException)
             {
-                AddLog(new SimLogEntry(0, where, "ESP32 başlatılamadı: " + ex.Message, AnalogEventKind.Warning));
+                AddLog(new SimLogEntry(0, where, (rp2040 ? "Pico başlatılamadı: " : "ESP32 başlatılamadı: ") + ex.Message, AnalogEventKind.Warning));
             }
         }
 

@@ -361,7 +361,7 @@ The **Raspberry Pi Pico** is under **Boards**. Its sketch is built with the Ardu
 - `analogWriteRange()` and `analogWriteFreq()`: the range is the PWM counter's top (255 and 1 kHz by default).
 - The board itself: VBUS (USB) reaches VSYS through a Schottky, the RT6150 buck-boost makes 3V3 from VSYS; 3V3_EN turns the regulator off, RUN is the reset; the green built-in LED is on GP25 behind 470 Ω.
 
-How true it is, `Rp2040Tests`: the LED draws 2.7 mA, a potentiometer at three quarters of 3V3 reads 767 on A0, `delay(7)` lasts 7 ms, `loop1()` turns every 50 ms beside `loop()`, and `analogWrite(250)` on a 1000 range is 25 % at 20 kHz. Not yet: PIO, the UARTs at pin level, the Pico W's radio and a real-chip emulator.
+How true it is, `Rp2040Tests`: the LED draws 2.7 mA, a potentiometer at three quarters of 3V3 reads 767 on A0, `delay(7)` lasts 7 ms, `loop1()` turns every 50 ms beside `loop()`, and `analogWrite(250)` on a 1000 range is 25 % at 20 kHz. In the **Pico: Two Cores** example on the start page core 0 sets the brightness of the LED on GP15 from the potentiometer on GP26 and core 1 blinks the built-in LED on its own; in its test the LED draws 4.9 mA while on and 3.0 mA on average at a 60 % duty. `analogWrite()` gives the pin to the PWM itself, no `pinMode()` needed (as on the board). Not yet: PIO, the UARTs at pin level, the Pico W's radio and a real-chip emulator.
 
 ## Code of boards in the world
 

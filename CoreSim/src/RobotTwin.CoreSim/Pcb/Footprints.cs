@@ -628,12 +628,11 @@ namespace RobotTwin.CoreSim.Pcb
         private static Footprint RaspberryPiPico()
         {
             var fp = new Footprint { Description = "Raspberry Pi Pico (2×20, 17.78 mm)", Height = 3.9 };
-            var left = Design.Rp2040Parts.Left;
-            var right = Design.Rp2040Parts.Right;
+            // pads numbered as the datasheet numbers the pins: 1–20 down the left, 21–40 up the right
             for (int i = 0; i < 20; i++)
             {
-                fp.Tht(left[i], 0, i * 2.54, 1.6, 1.0, i == 0 ? PadShape.Rect : PadShape.Circle);
-                fp.Tht(right[i], 17.78, i * 2.54, 1.6, 1.0);
+                fp.Tht((i + 1).ToString(CultureInfo.InvariantCulture), 0, i * 2.54, 1.6, 1.0, i == 0 ? PadShape.Rect : PadShape.Circle);
+                fp.Tht((40 - i).ToString(CultureInfo.InvariantCulture), 17.78, i * 2.54, 1.6, 1.0);
             }
 
             fp.Rect(-1.61, -1.37, 19.39, 49.63, margin: 0.25);

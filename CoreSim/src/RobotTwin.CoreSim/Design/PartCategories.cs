@@ -41,9 +41,9 @@ namespace RobotTwin.CoreSim.Design
             ["drv8833"] = "Motor sürücü", ["motor-driver"] = "Motor sürücü", ["esc"] = "Motor sürücü",
             ["stepper"] = "Motor", ["a4988"] = "Motor sürücü", ["drv8825-stepper"] = "Motor sürücü", ["tmc2209"] = "Motor sürücü",
             // Kartlar
-            ["arduino-uno"] = "Arduino", ["arduino-nano"] = "Arduino", ["esp32-devkitc"] = "ESP32", ["esp32-devkit-v1"] = "ESP32", ["flight-controller"] = "Uçuş kontrolcüsü",
+            ["arduino-uno"] = "Arduino", ["arduino-nano"] = "Arduino", ["esp32-devkitc"] = "ESP32", ["esp32-devkit-v1"] = "ESP32", ["rpi-pico"] = "Raspberry Pi", ["flight-controller"] = "Uçuş kontrolcüsü",
             // Kablosuz & USB
-            ["gamepad-wireless"] = "Kumanda", ["usb-host"] = "USB", ["wifi-router"] = "Wi-Fi & BLE", ["ble-beacon"] = "Wi-Fi & BLE", ["net-server"] = "İnternet",
+            ["gamepad-wireless"] = "Kumanda", ["usb-host"] = "USB", ["wifi-router"] = "Wi-Fi & BLE", ["ble-beacon"] = "Wi-Fi & BLE", ["net-server"] = "İnternet", ["hc-05"] = "Bluetooth",
             ["ir-remote"] = "Kızılötesi", ["ir-receiver"] = "Kızılötesi",
             // Robot hücresi
             ["robot-arm"] = "Robot & tutucu", ["gripper-parallel"] = "Robot & tutucu", ["vacuum-cup"] = "Robot & tutucu", ["conveyor"] = "Taşıma", ["pallet"] = "Taşıma",

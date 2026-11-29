@@ -45,6 +45,7 @@ namespace RobotWin.Studio.Examples
             new ExampleProject("arduino-displays", "Arduino: LCD + OLED Ekran", "Gerçek derlenmiş firmware I²C üzerinden 16×2 LCD'ye metin, SSD1306 OLED'e grafik çizer. Potansiyometreyi çevirin.", "Orta", "I.Chip", ArduinoDisplays),
             new ExampleProject("esp32-dimmer", "ESP32: PWM Işık Ayarı", "ESP32 DevKit V1, IO34'teki potansiyometreyi ADC ile okur ve IO25'teki LED'in parlaklığını LEDC PWM ile ayarlar. Kart üstündeki mavi LED yanıp söner.", "Başlangıç", "I.Chip", Esp32Dimmer),
             new ExampleProject("esp32-neopixel", "ESP32: NeoPixel Gökkuşağı", "ESP32 DevKit V1, IO5'e bağlı 8 LED'lik WS2812B şeridinde gökkuşağı döndürür (Adafruit_NeoPixel, RMT); IO34'teki potansiyometre parlaklığı ayarlar. Şerit renklerine göre 5 V'tan akım çeker.", "Başlangıç", "I.Chip", Esp32NeoPixel),
+            new ExampleProject("pico-dual-core", "Pico: İki Çekirdek", "Raspberry Pi Pico iki çekirdeğiyle: çekirdek 0 GP26'daki potansiyometreyi ADC ile okur ve GP15'teki LED'in parlaklığını PWM ile ayarlar, çekirdek 1 kart üstündeki yeşil LED'i (GP25) kendi başına yakıp söndürür.", "Orta", "I.Chip", PicoDualCore),
             new ExampleProject("motor-driver", "MOSFET ile Motor Sürme", "490 Hz PWM, lojik seviye MOSFET, serbest dolaşım diyodu ve 25GA-370 motor. Hız ve akımı izleyin.", "Orta", "I.Rotate", MotorDriver),
             new ExampleProject("opamp-amp", "Op-Amp Yükselteç", "TL072 ile 11× evirmeyen yükselteç. Giriş ve çıkışı osiloskopta karşılaştırın.", "Orta", "I.Scope", OpAmpAmplifier),
             new ExampleProject("power-7805", "7805 Güç Kaynağı", "12 V akü, 7805 regülatör ve yük. Yükü artırın, ısınmayı ve termal kapanmayı görün.", "Orta", "I.Bolt", PowerSupply),
@@ -135,6 +136,35 @@ namespace RobotWin.Studio.Examples
             L(strip, "GND", "GND");
             L(strip, "DIN", "DIN");
             pot.Parameters["position"] = "0.5";
+            return b.S;
+        }
+
+        /// <summary>
+        /// [rp2040] Raspberry Pi Pico (powered from its USB) + pot across 3V3 on GP26 + LED with 220 Ω on GP15; the sketch
+        /// dims the LED from core 0 and blinks the on-board LED (GP25) from core 1.
+        /// </summary>
+        private static Schematic PicoDualCore()
+        {
+            var b = new B("Pico: İki Çekirdek");
+            var lib = PartLibrary.Default;
+            var pico = b.Add(Rp2040Parts.PicoId, 0, 0, 0, ("firmware", "builtin:pico-dual-core.ino"));
+            var pot = b.Add("pot-10k", 24, -6);
+            var r = b.Add("res-220", -22, 14);
+            var led = b.Add("led5-red", -30, 20);
+            void L(SchematicPart part, string pin, string net) => VehicleTemplates.Tie(b.S, lib, part, pin, net);
+            L(pico, "3V3", "3V3");
+            L(pico, "AGND", "GND");
+            L(pico, "GND4", "GND");
+            L(pico, "GP26", "POT");
+            L(pico, "GP15", "PWM");
+            L(pot, "A", "3V3");
+            L(pot, "B", "GND");
+            L(pot, "W", "POT");
+            L(r, "B", "PWM");
+            L(r, "A", "LEDA");
+            L(led, "A", "LEDA");
+            L(led, "K", "GND");
+            pot.Parameters["position"] = "0.4";
             return b.S;
         }
 
