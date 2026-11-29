@@ -418,6 +418,7 @@ Sonraki sürümlere bırakılanlar (büyük sürümle bağlantısız): RP2040 ve
   - Yol üstünde bulunan iki hata:
     - Fiziğin malzeme tablosu adı değişmez kültürle küçültüyordu; bu, Türkçe büyük İ'yi olduğu gibi bırakıyor. Malzeme listesinden PİRİNÇ ya da ÇİNKO verilen parça "pİrİnç" olup hiçbir adla eşleşmiyor, PLA olarak benzetiliyordu (sertliği, ısısı, sürtünmesi, 160 °C'de erimesi). Sürüş parçaları adlarını İngilizce verdiği için etkilenmemişti.
     - Isınan ya da soğuyan esnek gövde uyuyorsa yalnız kökü uyandırılıyordu; parçaları kımıldamıyordu. Artık hepsi uyandırılıyor.
+  - Ardından bütün malzeme listesi denetlendi (`SharedPhysicsTests.EveryListedMaterialIsTheSameMaterialToEveryModel`): esnek gövde malzemesini temas tablosunun adıyla arıyordu. Bu yüzden esnek cam şerit PLA'ydı (70 GPa yerine 3,5), akrilik PLA'nın 60 °C'sinde yumuşuyordu; bakır, kurşun, balsa, PET ve karton da PLA gibi eğiliyordu. Isısı ve kap duvarı ise gerçek malzemesindeydi. Bakır, kurşun, balsa ve PET'in temasları plastiğindi; uygulama kartonun kütlesini 700 yerine 1240 kg/m³'le tahmin ediyordu. Artık listedeki her malzeme her modelde kendisi; test bunu tutuyor.
 - [ ] Kalan: kubbe (çift eğrilikli kabuk). Hücreler düzlem içinde rijit; bir kubbenin noktasal yükteki davranışını zarın gerilmesi belirler, kafes bunu veremez. Burkulan kirişin yayı canlandırılmıyor (kiriş düz kalıyor); plakalar ısıyla genleşmiyor. Kaynayan sıvının buharı (basınç, yoğuşma) ve kaynama noktasının altındaki buharlaşma yok.
 
 ## G. Elektronik ile dünya arasındaki kopukluklar (29 Kasım 2026)

@@ -153,6 +153,10 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                 "ÇINKO" or "CINKO" or "ZINC" or "ZAMAK" => "ÇİNKO",
                 "CARBON" => "KARBON",
                 "KURSUN" or "LEAD" => "KURŞUN",
+                "AKRILIK" or "ACRYLIC" or "PMMA" => "AKRİLİK",   // [shared] the contact table's names too
+                "GLASS" => "CAM",
+                "PAPER" or "CARDBOARD" or "KAĞIT" or "KAGIT" => "KARTON",
+                "PLYWOOD" => "KONTRPLAK",
                 var k => k
             };
             return Table.TryGetValue(key, out var m) ? m.Clone() : Table["PLA"].Clone();

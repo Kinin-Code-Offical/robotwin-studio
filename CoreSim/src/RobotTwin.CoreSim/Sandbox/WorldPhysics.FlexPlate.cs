@@ -107,7 +107,7 @@ namespace RobotTwin.CoreSim.Sandbox
         private void AddFlexPlate(Item it, double mass, string material, FlexPlate p)
         {
             var o = it.Object;
-            var mat = StructuralMaterial.For(MaterialOf(o));
+            var mat = StructuralMaterial.For(o.Material);
             double e = mat.E, nu = Math.Max(0, Math.Min(0.49, mat.Nu)), h = p.Thickness, cu = p.CellU, cv = p.CellV;
             double d = e * h * h * h / (12 * (1 - nu * nu));
             double c2 = cu * cu / (cu * cu + cv * cv), s2 = 1 - c2;

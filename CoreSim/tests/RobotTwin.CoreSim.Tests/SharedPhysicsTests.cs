@@ -288,6 +288,32 @@ namespace RobotTwin.CoreSim.Tests
             Assert.InRange(body.ViscosityFactor, LiquidKind.Honey.ViscosityAt(t) / 10 * 0.999, LiquidKind.Honey.ViscosityAt(t) / 10 * 1.001);
         }
 
+        /// <summary>
+        /// [shared] Every material in the app's list is the same material to every model: its structure and heat (the material
+        /// itself, not PLA), its contacts (a known surface, not plastic), the app's mass estimate (its density) and a flexible
+        /// body's stiffness. Looked up through the contact table's name, a flexible glass strip was PLA (E 3.5 GPa for 70);
+        /// copper, lead, balsa and PET had plastic's contacts; and PİRİNÇ and ÇİNKO, lowered without their dotted İ, were PLA
+        /// everywhere.
+        /// </summary>
+        [Fact]
+        public void EveryListedMaterialIsTheSameMaterialToEveryModel()
+        {
+            var lib = Design.PartLibrary.Default;
+            foreach (var name in RobotTwin.CoreSim.Analysis.Fem.StructuralMaterial.Names)
+            {
+                var s = RobotTwin.CoreSim.Analysis.Fem.StructuralMaterial.For(name);
+                Assert.True(name == "PLA" || s.Name != RobotTwin.CoreSim.Analysis.Fem.StructuralMaterial.For("PLA").Name, name + " is itself");
+                Assert.True(Materials.IsKnown(name), name + " has its own contacts");
+                double density = MechatronicSystem.DensityOf(name);
+                Assert.True(Math.Abs(density - s.Density) <= 0.15 * s.Density, $"{name}: the app's mass estimate {density} kg/m³ against {s.Density}");
+                var w = new WorldDocument();
+                var strip = w.AddBody("box", 0.2, 0.02, 0.002, new WorldPose(), name);
+                strip.Parameters[WorldPhysics.FlexKey] = "true";
+                double ei = WorldPhysics.FlexSection(strip, WorldPhysics.FlexSize(strip), 0.01).EIa;
+                Assert.Equal(s.E * 0.02 * 0.002 * 0.002 * 0.002 / 12, ei, 9);
+            }
+        }
+
         /// <summary>A glass (0.21 kg) holding a column of liquid at a temperature, the room and the glass at it too.</summary>
         private static (WorldDocument World, WorldObject Glass, WorldObject Liquid) GlassOf(string liquid, double tempC, double column)
         {

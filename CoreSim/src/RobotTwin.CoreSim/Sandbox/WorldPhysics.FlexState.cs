@@ -132,7 +132,7 @@ namespace RobotTwin.CoreSim.Sandbox
 
         private static FlexInfo NewFlexInfo(WorldObject o, Vec3 size, Vec3 k, double length, double piece, double centre0, double sideA, double sideB)
         {
-            var mat = StructuralMaterial.For(MaterialOf(o));
+            var mat = StructuralMaterial.For(o.Material);
             return new FlexInfo
             {
                 K = k, SideA = sideA, SideB = sideB, Yield = mat.Yield, Length = length, Piece = piece, Centre0 = centre0,
