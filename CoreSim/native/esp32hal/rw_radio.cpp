@@ -36,6 +36,9 @@ void radio_reset() {
     }
 
     hal_ble_reset();
+#if !defined(ROBOTWIN_RP2040) && !defined(ROBOTWIN_STM32)
+    hal_nimble_reset();   // [nimble] NimBLE-Arduino's (rw_nimble.cpp)
+#endif
     hal_bp32_reset();
 }
 
