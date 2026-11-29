@@ -281,8 +281,11 @@ Baraj yıkılması deneyinde kapak bir anda kalkmadığı için sayısal yöntem
 | Nucleo-F401RE TIM2, 100 Hz, 84 MHz'ten (STM32duino'nun bölücü seçimi: 840 000 / 65 536 + 1) | PSC 13 | 13 | 0 | — | birebir |
 | Nucleo-64 ST morpho: CN7 ile CN10'un dış sıraları arası (UM1724, Şekil 5) | 63,50 mm | 63,50 mm | 0 | — | birebir |
 | Uno R3 başlıkları deliklere göre: güç başlığının 1. pini, SCL ve D0 en yakın deliklerinden (UM1724'ün Uno uyumlu ölçüleri) | 13,97 / 3,56 / 2,54 mm | 13,97 / 3,56 / 2,54 mm | 0 | — | birebir |
+| LM35 / TMP36 çıkışı, nesnesi 60 / −10 °C'de (veri sayfaları: 10 mV/°C; 500 mV + 10 mV/°C) | 599,9 / 400,0 mV | 600,0 / 400,0 mV | +0,1 / 0 mV | ≈0 | ±10 mV |
+| 5 mm kırmızı LED (20 mA, 1,5 lm, 60° dağınık mercek) altında 3,6 cm'deki LDR, karanlık oda: I0/d² | 1068 lx | 1130 lx (zeminden yansıma dahil) | +62 lx | +6 % | ×0,4–×2,5 |
+| Aktif buzzer'dan 10 cm'de ses basıncı (veri sayfası 85 dB) ve ön yükselteçsiz mikrofon modülünün çıkışı (28 mV/Pa): 2√2·p·S | 85,0 dB, 28,2 mV t-t | 85,0 dB, 28,2 mV t-t | 0 | ≈0 | 15–40 mV |
 
-**Test, kaynak, koşullar ve geçerlilik:** `CircuitAccuracyTests`, `MotorStartValidationTests`, `MosfetSwitchingValidationTests`, `StepperTests`, `RegulatorLoadValidationTests`, `EnergyBalanceTests`, `EncoderMotorWorldTests` ve sensör testleri. Referanslar: RC, RL ve LC devrelerinin analitik çözümleri, modelin kendi denklemlerinin ince adımlı çözümü, veri sayfaları (TI LM7805, SNOSBT0L), step motor için enerji yöntemi. Koşullar: devre değerleri satırlarda. Geçerlilik: [Devre](../fizik/01-devre.md) bölümünün geçerlilik aralığı.
+**Test, kaynak, koşullar ve geçerlilik:** `CircuitAccuracyTests`, `MotorStartValidationTests`, `MosfetSwitchingValidationTests`, `StepperTests`, `RegulatorLoadValidationTests`, `EnergyBalanceTests`, `EncoderMotorWorldTests`, `AmbientSensingTests` ve sensör testleri. Referanslar: RC, RL ve LC devrelerinin analitik çözümleri, modelin kendi denklemlerinin ince adımlı çözümü, veri sayfaları (TI LM7805, SNOSBT0L), step motor için enerji yöntemi. Koşullar: devre değerleri satırlarda. Geçerlilik: [Devre](../fizik/01-devre.md) bölümünün geçerlilik aralığı.
 
 ## Sizin modeliniz için
 

@@ -1,0 +1,588 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using RobotTwin.CoreSim.Analog;
+using RobotTwin.CoreSim.Analog.Devices;
+using RobotTwin.CoreSim.Design;
+using RobotTwin.CoreSim.Mechanics;
+
+namespace RobotTwin.CoreSim.Sandbox.Sensing
+{
+    /// <summary>
+    /// [ambient] The sensors that read the world around them: a thermistor, an LM35 / TMP36 and a barometer's die take the
+    /// temperature of the object they are on from the heat network; an LDR the light falling on its face (the room's, what
+    /// the surfaces round it reflect, the world's LEDs and lamps with their beams, shadows and floor bounce); a PIR the warm
+    /// things moving across its view; a microphone module the buzzers' sound; an IR obstacle and a reflectance module what
+    /// is in front of / under them; a soil probe the liquid its prongs stand in. Each part used to keep the value set in
+    /// its parameters.
+    /// </summary>
+    public sealed partial class WorldSensing
+    {
+        private readonly List<ThermoUnit> _thermos = new List<ThermoUnit>();
+        private readonly List<LdrUnit> _ldrs = new List<LdrUnit>();
+        private readonly List<LightUnit> _emitters = new List<LightUnit>();
+        private readonly List<PirUnit> _pirs = new List<PirUnit>();
+        private readonly List<MicUnit> _mics = new List<MicUnit>();
+        private readonly List<(WorldObject Object, Buzzer Device)> _buzzers = new List<(WorldObject, Buzzer)>();
+        private readonly List<ModuleUnit> _modules = new List<ModuleUnit>();
+        private double _lightNext, _pirNext, _micNext, _moduleNext, _probeNext;
+
+        /// <summary>The room's illuminance on the floor (lux): the world's light level dimmed by its workshop lighting.</summary>
+        public double RoomLux => Environment.AmbientLux * Math.Max(0, Math.Min(1, _world.RoomLight));
+
+        private void BindAmbient(WorldObject o, string refDes, Dictionary<string, string> p, IReadOnlyList<AnalogDevice> devices)
+        {
+            if (_physics == null) return;   // a world without its physics keeps the values its parts were given
+            var def = o.PartId != null ? PartLibrary.Default.Find(o.PartId) : null;
+            foreach (var d in devices)
+            {
+                switch (d)
+                {
+                    case Thermistor t:
+                        _thermos.Add(new ThermoUnit { Object = o, Ntc = t });
+                        break;
+                    case Photoresistor cell:
+                        _ldrs.Add(new LdrUnit { Object = o, Cell = cell });
+                        break;
+                    case Buzzer b:
+                        _buzzers.Add((o, b));
+                        break;
+                }
+            }
+
+            if (def != null && WorldLights.IsLight(def))
+                foreach (var e in WorldLights.EmittersOf(def, p, devices))
+                    _emitters.Add(new LightUnit { Object = o, Emitter = e });
+
+            if (def?.Id != "sensor-module" || devices.OfType<ControlledSource>().FirstOrDefault() is not { } source) return;
+            string quantity = p.TryGetValue("quantity", out var q) ? q : string.Empty;
+            string model = p.TryGetValue("model", out var m) ? m : string.Empty;
+            switch (quantity)
+            {
+                case "temperature" when model.IndexOf("LM35", StringComparison.OrdinalIgnoreCase) >= 0 || model.IndexOf("TMP36", StringComparison.OrdinalIgnoreCase) >= 0:
+                    _thermos.Add(new ThermoUnit { Object = o, Source = source, Tmp36 = model.IndexOf("TMP36", StringComparison.OrdinalIgnoreCase) >= 0 });
+                    break;
+                case "motion":
+                    _pirs.Add(new PirUnit { Object = o, Source = source, RefDes = refDes });
+                    break;
+                case "sound":
+                    _mics.Add(new MicUnit { Object = o, Source = source, RefDes = refDes });
+                    break;
+                case "obstacle":
+                case "reflectance":
+                case "moisture":
+                    _modules.Add(new ModuleUnit { Object = o, Source = source, Quantity = quantity });
+                    break;
+            }
+        }
+
+        private void AdvanceAmbient(double time, double dt)
+        {
+            foreach (var t in _thermos) SampleTemperature(t);
+            if (_ldrs.Count > 0)
+            {
+                if (time >= _lightNext)
+                {
+                    _lightNext = time + 1.0 / LightGeometryRate;
+                    foreach (var l in _ldrs) LookAround(l);
+                }
+
+                foreach (var l in _ldrs) SampleLdr(l, dt);
+            }
+
+            if (_pirs.Count > 0 && time >= _pirNext)
+            {
+                _pirNext = time + 1.0 / PirRate;
+                foreach (var u in _pirs) SamplePir(u, time);
+            }
+
+            if (_mics.Count > 0 && time >= _micNext)
+            {
+                _micNext = time + 0.01;
+                foreach (var u in _mics) SampleMic(u);
+            }
+
+            if (_modules.Count > 0 && time >= _moduleNext)
+            {
+                _moduleNext = time + 2e-3;
+                bool probes = time >= _probeNext;
+                if (probes) _probeNext = time + 0.1;
+                foreach (var u in _modules)
+                {
+                    if (u.Quantity == "obstacle") SampleObstacle(u);
+                    else if (u.Quantity == "reflectance") SampleReflectance(u);
+                    else if (probes) SampleProbe(u);
+                }
+            }
+        }
+
+        // ================================================================ temperature
+
+        private sealed class ThermoUnit
+        {
+            public WorldObject Object = null!;
+            public Thermistor? Ntc;
+            public ControlledSource? Source;
+            public bool Tmp36;
+        }
+
+        /// <summary>
+        /// An LM35's output (V) at a temperature: 10 mV/°C from 0 °C, the basic circuit's 2–150 °C range (it cannot go
+        /// below its ground); a TMP36's 500 mV at 0 °C, 10 mV/°C over −40…125 °C.
+        /// </summary>
+        public static double TemperatureVolts(bool tmp36, double c) =>
+            tmp36 ? Math.Max(0.1, Math.Min(1.75, 0.5 + 0.01 * c)) : Math.Max(0, Math.Min(1.5, 0.01 * c));
+
+        private void SampleTemperature(ThermoUnit u)
+        {
+            double c = TemperatureOf(u.Object);
+            if (u.Ntc != null && Math.Abs(u.Ntc.SensedTempC - c) > 1e-3) u.Ntc.SensedTempC = c;
+            if (u.Source != null)
+            {
+                double v = TemperatureVolts(u.Tmp36, c);
+                if (Math.Abs(u.Source.Level - v) > 2e-4) u.Source.Level = v;   // a change of 0.02 °C: every new level is a step edge
+            }
+        }
+
+        // ================================================================ light
+
+        /// <summary>How often an LDR's surroundings are looked at again (Hz); the lights' flux is read every step.</summary>
+        public const double LightGeometryRate = 20;
+
+        /// <summary>Surfaces closer than this shade what they cover; farther ones are lit like the room (m).</summary>
+        public const double ShadeReach = 1.0;
+
+        private const int LightRays = 32, ShadeRays = 8;
+        private static readonly Vec3[] Hemisphere = CosineSpiral(LightRays), SmallHemisphere = CosineSpiral(ShadeRays);
+
+        private sealed class LdrUnit
+        {
+            public WorldObject Object = null!;
+            public Photoresistor Cell = null!;
+
+            /// <summary>Lux on the face per lux of room light (what of the room it sees, directly and off surfaces).</summary>
+            public double Room = 1;
+
+            /// <summary>Lux on the face per lumen of each world light (its beam, its shadows, the bounce off what it lights).</summary>
+            public double[] PerLumen = Array.Empty<double>();
+
+            /// <summary>The CdS cell's photoconductive state (lux^γ), lagging the light; −1 before the first look.</summary>
+            public double State = -1;
+
+            public bool Looked;
+        }
+
+        private sealed class LightUnit
+        {
+            public WorldObject Object = null!;
+            public WorldLights.Emitter Emitter = null!;
+            public Vec3 Position, Axis;
+        }
+
+        /// <summary>Illuminance on an LDR's face right now (lux), before its cell's lag.</summary>
+        public double LuxAt(string objectId) =>
+            _ldrs.FirstOrDefault(l => string.Equals(l.Object.Id, objectId, StringComparison.OrdinalIgnoreCase)) is { Looked: true } l ? Illuminance(l) : double.NaN;
+
+        private double Illuminance(LdrUnit l)
+        {
+            double lux = RoomLux * l.Room;
+            for (int i = 0; i < l.PerLumen.Length && i < _emitters.Count; i++)
+                if (l.PerLumen[i] > 0)
+                    lux += l.PerLumen[i] * _emitters[i].Emitter.Flux;
+            return lux;
+        }
+
+        private void SampleLdr(LdrUnit l, double dt)
+        {
+            if (!l.Looked) return;
+            double gamma = Math.Max(0.1, l.Cell.Gamma);
+            double target = Math.Pow(Math.Max(0.01, Illuminance(l)), gamma);
+            if (l.State < 0) l.State = target;
+            else
+            {
+                // A CdS cell's response (GL55 series): 20 ms to rise into light, 30 ms to decay out of it.
+                double tau = target > l.State ? 0.02 : 0.03;
+                l.State += (target - l.State) * (1 - Math.Exp(-dt / tau));
+            }
+
+            double lux = Math.Pow(l.State, 1 / gamma);
+            if (Math.Abs(lux - l.Cell.Lux) > 1e-3 * Math.Max(0.01, lux)) l.Cell.Lux = lux;
+        }
+
+        /// <summary>
+        /// Looks round an LDR: rays over its hemisphere (cosine-weighted, so the mean radiance is the illuminance) see the
+        /// room above or the surfaces round it; each surface sends back its reflectance times the light on it, that light
+        /// estimated the same way one bounce deeper (what covers it within <see cref="ShadeReach"/> shades it). The world's
+        /// lights add their beams, I(θ)·cos φ / d² where nothing stands between, on the face and on the surfaces it sees.
+        /// </summary>
+        private void LookAround(LdrUnit l)
+        {
+            foreach (var e in _emitters)
+            {
+                var (pos, q) = PoseOf(e.Object);
+                e.Axis = q.Rotate(Vec3.UnitZ);
+                e.Position = e.Emitter.Exponent < 0 ? CentreOf(e.Object, pos) : FacePoint(e.Object, e.Axis, 0);
+            }
+
+            var (_, lq) = PoseOf(l.Object);
+            var n = lq.Rotate(Vec3.UnitZ);
+            var face = FacePoint(l.Object, n, 1e-3);
+            string self = l.Object.Id;
+            Func<SceneBody, bool> notSelf = b => !string.Equals(ObjectIdOf(b), self, StringComparison.OrdinalIgnoreCase);
+            if (l.PerLumen.Length != _emitters.Count) l.PerLumen = new double[_emitters.Count];
+            for (int i = 0; i < _emitters.Count; i++) l.PerLumen[i] = Beam(_emitters[i], face, n, self);
+            var (t, b) = Frame(n);
+            double room = 0;
+            var bounce = new double[_emitters.Count];
+            foreach (var h in Hemisphere)
+            {
+                var dir = t * h.X + b * h.Y + n * h.Z;
+                var s = Trace(face, dir, 20, notSelf);
+                if (!s.Hit)
+                {
+                    room += dir.Z > 0 ? 1 : Environment.FloorReflectance;
+                    continue;
+                }
+
+                room += s.Reflectance * RoomOn(s.Point, s.Normal);
+                for (int i = 0; i < _emitters.Count; i++)
+                    if (!string.Equals(s.ObjectId, _emitters[i].Object.Id, StringComparison.OrdinalIgnoreCase))   // a light's own body is not lit by it
+                        bounce[i] += s.Reflectance * Beam(_emitters[i], s.Point + s.Normal * 1e-3, s.Normal, null);
+            }
+
+            l.Room = room / Hemisphere.Length;
+            for (int i = 0; i < _emitters.Count; i++) l.PerLumen[i] += bounce[i] / Hemisphere.Length;
+            l.Looked = true;
+        }
+
+        /// <summary>Room light on a surface per lux of it: the room above and the floor below, less what covers it nearby.</summary>
+        private double RoomOn(Vec3 p, Vec3 n)
+        {
+            var (t, b) = Frame(n);
+            var origin = p + n * 1e-3;
+            double sum = 0;
+            foreach (var h in SmallHemisphere)
+            {
+                var dir = t * h.X + b * h.Y + n * h.Z;
+                var s = Trace(origin, dir, ShadeReach, null);
+                if (!s.Hit) sum += dir.Z > 0 ? 1 : Environment.FloorReflectance;
+                else if (s.Floor && !Trace(s.Point + Vec3.UnitZ * 1e-3, Vec3.UnitZ, ShadeReach, null).Hit) sum += s.Reflectance;   // floor open above it is lit
+            }
+
+            return sum / SmallHemisphere.Length;
+        }
+
+        /// <summary>Lux per lumen a world light sends onto a surface (point, normal) where nothing stands between them.</summary>
+        private double Beam(LightUnit e, Vec3 p, Vec3 n, string? receiver)
+        {
+            var v = e.Position - p;
+            double d = v.Length;
+            if (d < 1e-4) return 0;
+            var u = v / d;
+            double cosPhi = n.Dot(u);
+            if (cosPhi <= 0) return 0;
+            double perLumen = e.Emitter.IntensityPerLumen(-u.Dot(e.Axis));
+            if (perLumen <= 0) return 0;
+            string source = e.Object.Id;
+            var s = Trace(p, u, d, b =>
+            {
+                string id = ObjectIdOf(b);
+                return !string.Equals(id, source, StringComparison.OrdinalIgnoreCase) && !string.Equals(id, receiver, StringComparison.OrdinalIgnoreCase);
+            });
+            if (s.Hit && s.Distance < d - 1e-4) return 0;
+            return perLumen * cosPhi / Math.Max(d * d, 2.5e-5);   // closer than 5 mm the die is no point source
+        }
+
+        private struct Surface
+        {
+            public bool Hit, Floor;
+            public double Distance, Reflectance;
+            public Vec3 Point, Normal;
+            public string? ObjectId;
+        }
+
+        /// <summary>The first surface along a ray: a physics body, the room's walls or the floor.</summary>
+        private Surface Trace(Vec3 origin, Vec3 dir, double max, Func<SceneBody, bool>? filter)
+        {
+            var s = new Surface { Distance = double.PositiveInfinity };
+            if (_physics != null && _physics.Scene.Raycast(origin, dir, max, out var hit, filter, false))
+            {
+                var normal = hit.Normal.Dot(dir) > 0 ? hit.Normal * -1 : hit.Normal;
+                s = new Surface
+                {
+                    Hit = true, Distance = hit.Distance, Point = hit.Point, Normal = normal, Reflectance = MechatronicSystem.Reflectance(hit.Material ?? string.Empty),
+                    ObjectId = hit.Body != null ? ObjectIdOf(hit.Body) : null
+                };
+            }
+
+            var env = _world.Environment;
+            if (env.Walls)
+            {
+                foreach (var (min, mx) in RoomWalls(env))
+                {
+                    double t = RayBox(origin, dir, min, mx);
+                    if (t >= 0 && t < s.Distance && t <= max)
+                    {
+                        var normal = Math.Abs(dir.X) > Math.Abs(dir.Y) ? new Vec3(-Math.Sign(dir.X), 0, 0) : new Vec3(0, -Math.Sign(dir.Y), 0);
+                        s = new Surface { Hit = true, Distance = t, Point = origin + dir * t, Normal = normal, Reflectance = 0.35 };
+                    }
+                }
+            }
+
+            if (dir.Z < -1e-6 && origin.Z >= 0)
+            {
+                double t = -origin.Z / dir.Z;
+                if (t < s.Distance && t <= max)
+                {
+                    var p = origin + dir * t;
+                    s = new Surface { Hit = true, Floor = true, Distance = t, Point = p, Normal = Vec3.UnitZ, Reflectance = Floor.At(p.X, p.Y).Diffuse };
+                }
+            }
+
+            return s;
+        }
+
+        /// <summary>Cosine-weighted directions over a hemisphere about +Z (a Fibonacci spiral: even, and the same every run).</summary>
+        private static Vec3[] CosineSpiral(int count)
+        {
+            var dirs = new Vec3[count];
+            double golden = Math.PI * (3 - Math.Sqrt(5));
+            for (int i = 0; i < count; i++)
+            {
+                double u = (i + 0.5) / count, r = Math.Sqrt(u), phi = i * golden;
+                dirs[i] = new Vec3(r * Math.Cos(phi), r * Math.Sin(phi), Math.Sqrt(1 - u));
+            }
+
+            return dirs;
+        }
+
+        private static (Vec3 T, Vec3 B) Frame(Vec3 n)
+        {
+            var t = n.Cross(Math.Abs(n.Z) < 0.9 ? Vec3.UnitZ : Vec3.UnitX).Normalized();
+            return (t, n.Cross(t));
+        }
+
+        /// <summary>An object's world bounding box (its physics body's; a centimetre box round its pose without one).</summary>
+        private Aabb BoundsOf(WorldObject o)
+        {
+            var body = BodyOf(o);
+            if (body?.Shape != null) return body.Shape.WorldBounds(body.Position, body.Orientation);
+            var (pos, _) = PoseOf(o);
+            return new Aabb(pos - new Vec3(0.005, 0.005, 0.005), pos + new Vec3(0.005, 0.005, 0.005));
+        }
+
+        private Vec3 CentreOf(WorldObject o, Vec3 fallback) => BodyOf(o) is { } b ? b.Position : fallback;
+
+        /// <summary>The point where a ray from an object's centre along <paramref name="dir"/> leaves its bounds, plus a gap.</summary>
+        private Vec3 FacePoint(WorldObject o, Vec3 dir, double gap)
+        {
+            var box = BoundsOf(o);
+            var size = box.Size;
+            double reach = (Math.Abs(dir.X) * size.X + Math.Abs(dir.Y) * size.Y + Math.Abs(dir.Z) * size.Z) / 2;
+            return box.Center + dir * (reach + gap);
+        }
+
+        // ================================================================ PIR (HC-SR501)
+
+        /// <summary>
+        /// The HC-SR501: a minute to settle after power-up, then high (3.3 V) for its hold time after it sees motion,
+        /// retriggered while the motion goes on (the H jumper), then blind for its block time; 7 m and a 110° cone.
+        /// </summary>
+        public const double PirWarmUp = 60, PirHold = 5, PirBlock = 2.5, PirRange = 7, PirHalfAngleDeg = 55;
+
+        /// <summary>
+        /// What the dual pyroelectric element must see to trigger: Σ ΔT·Ω·(ω + 0.2·|ḋ|/d) over the warm things in view (K·sr/s),
+        /// a person (≈10 K warmer than the room, 0.7 m²) walking across at 1 m/s at the sheet's 7 m.
+        /// </summary>
+        public const double PirThreshold = 0.02;
+
+        private const double PirRate = 50;
+
+        private sealed class PirUnit
+        {
+            public WorldObject Object = null!;
+            public ControlledSource Source = null!;
+            public string RefDes = string.Empty;
+            public double PoweredAt = double.NaN, HighUntil = double.NegativeInfinity, BlindUntil = double.NegativeInfinity;
+            public bool High;
+        }
+
+        private void SamplePir(PirUnit u, double time)
+        {
+            bool powered = Supply(u.RefDes, "VCC", "GND") >= 4.5;
+            if (!powered) u.PoweredAt = double.NaN;
+            else if (double.IsNaN(u.PoweredAt)) u.PoweredAt = time;
+            bool ready = powered && time - u.PoweredAt >= PirWarmUp;
+            if (ready && time >= u.BlindUntil && PirSignal(u) >= PirThreshold) u.HighUntil = time + PirHold;
+            bool high = ready && time < u.HighUntil;
+            if (u.High && !high) u.BlindUntil = time + PirBlock;
+            u.High = high;
+            double level = high ? 3.3 : 0;
+            if (u.Source.Level != level) u.Source.Level = level;
+        }
+
+        /// <summary>The pyroelectric signal of what moves in a PIR's view (K·sr/s): see <see cref="PirThreshold"/>.</summary>
+        private double PirSignal(PirUnit u)
+        {
+            if (_physics == null) return 0;
+            var (pos, q) = PoseOf(u.Object);
+            var axis = q.Rotate(Vec3.UnitZ);
+            var (vs, ws) = MotionOf(u.Object);
+            double air = _world.Environment.AmbientC, cosHalf = Math.Cos(PirHalfAngleDeg * Math.PI / 180), signal = 0;
+            string self = u.Object.Id;
+            foreach (var o in _world.Objects)
+            {
+                if (string.Equals(o.Id, self, StringComparison.OrdinalIgnoreCase) || SameAssembly(self, o.Id)) continue;
+                var body = BodyOf(o);
+                if (body == null) continue;
+                double dT = Math.Abs(TemperatureOf(o) - air);
+                if (dT < 0.5) continue;
+                var c = body.Position;
+                var v = c - pos;
+                double d = v.Length;
+                if (d < 0.05 || d > PirRange) continue;
+                var dir = v / d;
+                if (dir.Dot(axis) < cosHalf) continue;
+                if (Trace(pos + axis * 0.005, dir, d, b => !SameAssembly(self, ObjectIdOf(b))) is { Hit: true } s && s.Distance < d
+                    && !string.Equals(s.ObjectId, o.Id, StringComparison.OrdinalIgnoreCase)) continue;   // something else stands between
+                var size = BoundsOf(o).Size;
+                double area = Math.Abs(dir.X) * size.Y * size.Z + Math.Abs(dir.Y) * size.X * size.Z + Math.Abs(dir.Z) * size.X * size.Y;
+                var (vo, _) = MotionOf(o);
+                var rel = vo - vs;
+                double radial = rel.Dot(dir);
+                var across = (rel - dir * radial) / d - ws.Cross(dir);
+                signal += dT * area / (d * d) * (across.Length + 0.2 * Math.Abs(radial) / d);
+            }
+
+            return signal;
+        }
+
+        private bool SameAssembly(string a, string b) => _assembly.TryGetValue(a, out int ga) && _assembly.TryGetValue(b, out int gb) && ga == gb;
+
+        // ================================================================ microphone module
+
+        /// <summary>An active 12 mm buzzer at its rated drive: 85 dB SPL at 10 cm, 2.3 kHz (its sheet's resonance).</summary>
+        public const double BuzzerSpl10cm = 85, BuzzerHz = 2300;
+
+        /// <summary>The module's electret into its 10 kΩ bias resistor, straight to the output with no preamplifier: 28 mV/Pa (−31 dBV/Pa).</summary>
+        public const double MicVoltsPerPascal = 0.028;
+
+        private sealed class MicUnit
+        {
+            public WorldObject Object = null!;
+            public ControlledSource Source = null!;
+            public string RefDes = string.Empty;
+        }
+
+        /// <summary>Sound pressure (Pa rms) at a point from the world's buzzers, falling 6 dB per doubling of distance.</summary>
+        public double SoundPressureAt(Vec3 p)
+        {
+            double sum = 0;
+            foreach (var (o, buzzer) in _buzzers)
+            {
+                double loud = buzzer.IsFailed ? 0 : buzzer.Loudness;
+                if (loud <= 0) continue;
+                double d = Math.Max(0.02, (CentreOf(o, PoseOf(o).Position) - p).Length);
+                double pa = 20e-6 * Math.Pow(10, BuzzerSpl10cm / 20) * loud * 0.1 / d;
+                sum += pa * pa;
+            }
+
+            return Math.Sqrt(sum);
+        }
+
+        private void SampleMic(MicUnit u)
+        {
+            double pa = SoundPressureAt(CentreOf(u.Object, PoseOf(u.Object).Position));
+            double vcc = Math.Max(1, Supply(u.RefDes, "VCC", "GND"));
+            double amplitude = pa * Math.Sqrt(2) * MicVoltsPerPascal / (u.Source.Ratiometric ? vcc : 1);
+            u.Source.ToneAmplitude = amplitude;
+            u.Source.ToneFrequency = amplitude > 0 ? BuzzerHz : 0;
+        }
+
+        // ================================================================ IR obstacle, reflectance and soil modules
+
+        /// <summary>
+        /// An FC-51-class IR obstacle module: its emitter's light back off what is in front of it (along its −Y, as the
+        /// ultrasonic module) against the comparator set as shipped: white (0.85) seen from 15 cm, black (0.05) from 3.6 cm.
+        /// </summary>
+        public const double ObstacleWhiteRange = 0.15;
+
+        /// <summary>A resistive soil probe's cell constant (m⁻¹): tap water (0.05 S/m) gives 5.3 kΩ, ≈ 0.35 of the supply on its 10 kΩ divider.</summary>
+        public const double ProbeCellConstant = 265, ProbePullUp = 10e3;
+
+        private sealed class ModuleUnit
+        {
+            public WorldObject Object = null!;
+            public ControlledSource Source = null!;
+            public string Quantity = string.Empty;
+            public bool On;
+        }
+
+        private void SampleObstacle(ModuleUnit u)
+        {
+            var (_, q) = PoseOf(u.Object);
+            var dir = q.Rotate(-Vec3.UnitY);
+            var (d, refl) = Cast(u.Object.Id, FacePoint(u.Object, dir, 1e-3), dir, 0.6);
+            double seen = double.IsInfinity(d) ? 0 : refl / Math.Max(1e-4, d * d);
+            double threshold = 0.85 / (ObstacleWhiteRange * ObstacleWhiteRange);
+            u.On = u.On ? seen >= threshold / 1.21 : seen >= threshold;   // the comparator's hysteresis: ≈10 % in distance
+            double level = u.On ? 0 : 1;   // low while it sees something
+            if (u.Source.Level != level) u.Source.Level = level;
+        }
+
+        private void SampleReflectance(ModuleUnit u)
+        {
+            // The vehicle's rule for the same module: the reflectance under its spot, fading over 1–3 cm of height.
+            var (_, q) = PoseOf(u.Object);
+            var down = q.Rotate(-Vec3.UnitZ);
+            var (d, refl) = Cast(u.Object.Id, FacePoint(u.Object, down, 1e-3), down, 0.05);
+            double seen = double.IsInfinity(d) ? 0 : refl * Math.Max(0, Math.Min(1, (0.03 - d) / 0.02));
+            double level = Math.Max(0.02, Math.Min(0.97, 0.97 - seen));
+            if (Math.Abs(level - u.Source.Level) > 0.004) u.Source.Level = level;
+        }
+
+        /// <summary>Conductivity of a liquid (S/m): what a resistive probe in it measures.</summary>
+        public static double Conductivity(string kind) => kind switch
+        {
+            "seawater" => 5.0,
+            "milk" => 0.5,
+            "honey" => 0.03,
+            "ethanol" => 1e-4,
+            "glycerol" => 6e-6,
+            "oil" => 1e-11,
+            _ => 0.05   // tap water
+        };
+
+        private void SampleProbe(ModuleUnit u)
+        {
+            if (_physics == null) return;
+            // The prongs: 6 cm down the module's −Z from its body, sampled every centimetre.
+            var (_, q) = PoseOf(u.Object);
+            var down = q.Rotate(-Vec3.UnitZ);
+            var start = FacePoint(u.Object, down, 0);
+            double conductance = 0;
+            foreach (var l in _physics.Liquids)
+            {
+                var (lo, hi) = l.Body.Bounds();
+                double reach = 0.75 * l.Body.Spacing, reach2 = reach * reach;
+                int wet = 0;
+                for (int k = 0; k < 6; k++)
+                {
+                    var p = start + down * (0.005 + 0.01 * k);
+                    if (p.X < lo.X - reach || p.X > hi.X + reach || p.Y < lo.Y - reach || p.Y > hi.Y + reach || p.Z < lo.Z - reach || p.Z > hi.Z + reach) continue;
+                    for (int i = 0; i < l.Body.Count; i++)
+                    {
+                        if ((l.Body.Position(i) - p).LengthSquared > reach2) continue;
+                        wet++;
+                        break;
+                    }
+                }
+
+                conductance += Conductivity(l.Body.Kind.Id) * wet / 6.0 / ProbeCellConstant;
+            }
+
+            double level = conductance <= 0 ? 1 : 1 / (1 + ProbePullUp * conductance);   // R/(10k + R), R = 1/G
+            if (Math.Abs(level - u.Source.Level) > 1e-3) u.Source.Level = level;
+        }
+    }
+}

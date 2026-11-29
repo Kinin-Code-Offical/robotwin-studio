@@ -462,7 +462,7 @@ namespace RobotWin.Studio.World
                 var (_, w) = sensing.Motion(cam.Object);
                 var local = q.InverseRotate(w);
                 var motion = new CameraMotion { Yaw = local.Z, Pitch = local.Y, Roll = local.X };
-                cam.Submit(px, cam.Width, cam.Height, time, motion, sensing.Environment.AmbientLux, sensing.Sensors);
+                cam.Submit(px, cam.Width, cam.Height, time, motion, sensing.RoomLux, sensing.Sensors);   // [ambient] the room as dimmed
             }
 
             CameraRenderMs = sw.Elapsed.TotalMilliseconds;

@@ -443,6 +443,13 @@ namespace RobotTwin.CoreSim.Automation
             return World.Find(id)?.Pose.Z ?? 0;
         }
 
+        /// <summary>[ambient] Temperature of the object carrying a part: its thermal node, warmed by what is near it.</summary>
+        protected override double TemperatureOf(string fullRef)
+        {
+            int slash = fullRef.IndexOf('/');
+            return Physics?.TemperatureOf(slash > 0 ? fullRef.Substring(0, slash) : fullRef) ?? AmbientC;
+        }
+
         public override bool TryGetBody(string objectId, out BodyState state)
         {
             state = default;

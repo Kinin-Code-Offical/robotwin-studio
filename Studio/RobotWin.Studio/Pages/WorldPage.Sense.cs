@@ -211,7 +211,7 @@ namespace RobotWin.Studio.Pages
                         }
 
                         _text.Text = string.Format(c, Shell.Lang.T("{0} · {1}×{2} {3}\nkare hızı {4:0.#} / {5:0.#} fps (üretilen / sensör)\npozlama {6:0.###} ms · kazanç {7:0.0}× · ışık {8:0} lx\nkare {9} · {10:0.#} kB/kare"),
-                            cam.Model, cam.Width, cam.Height, cam.Format, cam.AchievedFps, cam.TargetFps, cam.ExposureMs, cam.Gain, sensing.Environment.AmbientLux, cam.FrameIndex, cam.FrameBytes / 1024.0);
+                            cam.Model, cam.Width, cam.Height, cam.Format, cam.AchievedFps, cam.TargetFps, cam.ExposureMs, cam.Gain, sensing.RoomLux, cam.FrameIndex, cam.FrameBytes / 1024.0);
                         break;
                     case LidarReading lidar:
                         _image.Source = Polar(lidar);

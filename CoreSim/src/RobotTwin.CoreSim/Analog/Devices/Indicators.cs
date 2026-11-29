@@ -124,12 +124,21 @@ namespace RobotTwin.CoreSim.Analog.Devices
             }
         }
 
+        /// <summary>
+        /// [ambient] A tone riding on the level (amplitude in the level's units, frequency in Hz): a microphone module's audio,
+        /// evaluated at every solved time point, so the firmware's ADC samples the wave itself.
+        /// </summary>
+        public double ToneAmplitude { get; set; }
+
+        public double ToneFrequency { get; set; }
+
         public override int BranchCount => 1;
 
         public override void Stamp(StampContext ctx)
         {
             ctx.AddConductance(Supply, Ground, SupplyCurrent / 5.0);
             int k = BranchBase;
+            double level = ToneAmplitude != 0 && ToneFrequency > 0 ? _level + ToneAmplitude * Math.Sin(2 * Math.PI * ToneFrequency * ctx.Time) : _level;
 
             // The output only works while the module is powered.
             ctx.AddBranchCurrent(Supply, Output, k);
@@ -138,14 +147,14 @@ namespace RobotTwin.CoreSim.Analog.Devices
             ctx.AddMatrix(k, k, -OutputResistance);
             if (Ratiometric)
             {
-                ctx.AddRowNode(k, Supply, -_level);
-                ctx.AddRowNode(k, Ground, _level);
+                ctx.AddRowNode(k, Supply, -level);
+                ctx.AddRowNode(k, Ground, level);
             }
             else
             {
                 double vs = ctx.V(Supply, Ground);
                 double gate = vs > 2.5 ? 1.0 : Math.Max(0.0, vs / 2.5);
-                ctx.AddRhs(k, _level * gate);
+                ctx.AddRhs(k, level * gate);
             }
         }
 

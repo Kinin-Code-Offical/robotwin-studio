@@ -774,14 +774,21 @@ Sensörler hazır değer üretmez. Gerçek veri sayfası özellikleriyle dünyay
 | **IMU** (MPU-6050, GY-521) | İvme ve açısal hız | Gövdenin fizikteki gerçek hareketinden özgül kuvvet ve dönme hızı alınır | Açılışta sapma, yavaş sapma kayması, beyaz gürültü (400 µg/√Hz, 0,005 °/s/√Hz), sayısal alçak geçiren süzgeç |
 | **GPS** (NEO-6M, NEO-M8N) | Konum, hız | Ortamın coğrafi konumundan; NMEA çıkışı | CEP 2,5 m (M8N: 2,0 m), gökyüzü görüşüne göre büyür; soğuk başlatma 27 s, sıcak 1 s; en çok 5 Hz (M8N: 10 Hz); çözüm 80 ms öncesini anlatır (o çağla damgalı) |
 | **Pusula** | Manyetik yön | Ortamın manyetik alanı ve gövdenin yönü | Sert demir sapması; eksen başına 2 mG gürültü tabanı; kazanca göre 0,73–4,35 mG/LSB çözünürlük ve ±0,88–8,1 G aralık; duyarlılık °C başına −%0,3 |
-| **Barometre** (BMP280, MS5611) | Basınç, yükseklik | Standart atmosfer (ISA), sensörün yüksekliğinde | MS5611: 10 cm çözünürlük, dönüşüm süreleri ve PROM doğrulaması |
+| **Barometre** (BMP280, MS5611) | Basınç, yükseklik | Standart atmosfer (ISA), sensörün yüksekliğinde; BMP280'in sıcaklığı üzerinde durduğu nesnenin | MS5611: 10 cm çözünürlük, dönüşüm süreleri ve PROM doğrulaması |
+| **Sıcaklık** (NTC termistör, LM35, TMP36) | Sıcaklık | Üzerinde durduğu nesnenin ısı ağındaki sıcaklığı: sıcak bir bloğa vidalı NTC blokla ısınır | LM35 10 mV/°C (0–150 °C), TMP36 500 mV + 10 mV/°C (−40…125 °C) |
+| **LDR** | Aydınlık | Yüzüne (+Z) düşen ışık: odanın ışığı, çevresindeki yüzeylerin yansıttığı, dünyadaki LED ve lambalar (ışın açısı, gölge, zeminden yansıma) | CdS hücresi ışığa 20 ms, karanlığa 30 ms'de döner; kapalı kutunun altında karanlık |
+| **PIR** (HC-SR501) | Hareket | Görüşündeki (+Z, 110°, 7 m) sıcak cisimlerin hareketi: sıcaklık farkı × görünen alan × açısal hız | Açılışta 60 s ısınma, 5 s yüksek (hareket sürerse uzar), sonra 2,5 s kör; oda sıcaklığındaki cisim ve duran cisim görünmez |
+| **Ses modülü** | Ses | Buzzer'lar: 10 cm'de 85 dB, 2,3 kHz, uzaklık iki katına çıktıkça 6 dB az | Ön yükselteçsiz elektret, 28 mV/Pa: çıkış ses dalgasının kendisidir, kartın ADC'si onu örnekler |
+| **IR engel modülü** | Engel | Önüne (−Y) ışın: yüzeyin yansıtması / uzaklığın karesi | Beyaz kâğıdı 15 cm'den, siyah kauçuğu 3,6 cm'den görür; engel varken LOW |
+| **Toprak nem probu** | Nem | Uçlarının (−Z yönünde 6 cm) daldığı sıvının iletkenliği, 10 kΩ bölücüde | Musluk suyunda beslemenin ≈ %35–45'i, deniz suyunda ≈ %1, yağda ve havada %100 |
 | **İvmeölçer ±200 g** (ADXL375) | Kalkış ve çarpma ivmesi | Gövdenin gerçek ivmesi ve motor titreşimi | 49 mg/LSB, 13 bit, veri sayfası gürültüsü |
 | **Derinlik** (MS5837) | Su basıncı, derinlik | p = p_atm + ρ·g·h | Sıvının yoğunluğu okumayı belirler |
 | **Enkoderli motor** | Dönüş | Motor milinin fizikteki açısı | Darbe sayısı motor modelinden |
 | **Kamera** | Görüntü | Aşağıya bakın | |
 
 - **I²C ekranlar** (SSD1306 OLED, 16×2 LCD) kartın yazdıklarını 3D modelin üzerinde canlı gösterir.
-- LED'ler ve lambalar yanar; aşırı ısınan parçalar kızarır, bozulan parçalardan kıvılcım çıkar.
+- LED'ler ve lambalar yanar; aşırı ısınan parçalar kızarır, bozulan parçalardan kıvılcım çıkar. 3D görünümün çizdiği ışıkla LDR'nin gördüğü ışık aynı modelden gelir: LED'in akımı ve rengi, ışık akısı, ışın açısı (5 mm dağınık mercek 60°, güç LED'i ve şerit 120°, ampul her yöne).
+- Odanın aydınlığı **Aydınlık (lx)** × **Oda ışığı**'dır: oda ışığı kısılınca LDR'ler ve kameralar da karanlığı görür.
 
 ### Kamera nasıl çalışır
 

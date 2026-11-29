@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **The surroundings' sensors read the world:** in a world, a part's sensor no longer keeps the value in its parameters.
+  - An NTC thermistor, an LM35, a TMP36 and a BMP280's die take the temperature of the object they sit on from the heat network.
+  - An LDR sees the light on its face: the room's, what the surfaces round it reflect, and the world's LEDs and lamps with their beams, shadows and floor bounce. Its CdS cell follows in 20/30 ms.
+  - A PIR (HC-SR501) triggers on warm things moving across its view, with its warm-up, hold and blind times.
+  - A sound module hears the buzzers: its output carries the sound wave for the board's ADC to sample.
+  - An IR obstacle module sees what is in front of it, white farther than black; a reflectance module sees what is under it.
+  - A soil probe measures the conductivity of the liquid its prongs stand in.
+- **One light model:** the light the 3D view draws for LEDs and lamps and the light sensors receive come from the same model in the core, so headless runs have it too. The room's illuminance is the world's light level times its room light, for LDRs and cameras alike.
 - **Raspberry Pi Pico (RP2040), in the core:** a Pico board part (its 40 pins, VBUS through the Schottky to VSYS, the buck-boost to 3V3, the LED on GP25) whose sketch runs on the Arduino model built as an RP2040: Arduino-Pico's names, a linear 12-bit ADC read as 10 bits by default, an exact `delay()`, the second core's `setup1()`/`loop1()`, `analogWriteRange`/`analogWriteFreq`. It runs from the Code page, in worlds and in circuits, with the board's footprint (2×20 at 17.78 mm, pads numbered 1–40 as its datasheet numbers the pins) and a 3D model to its measure. It is in the part library under Boards, and the **Pico: Two Cores** example dims an LED from a potentiometer on core 0 while core 1 blinks the built-in LED.
 - **UARTs on their pins:** an ESP32 (fast mode) and a Pico put what they write to `Serial1`/`Serial2` on their TX pins bit by bit at the baud rate and frame `begin()` gave, and decode the frames on their RX pins as a UART does: boards talk to each other and to modules over wires, with the wires' timing. The GPS module drives its NMEA out of its TX pin the same way (before, the app handed the text to the board it was cabled to, and headless runs not at all).
 - **The emulator's UARTs and the LD06 on their pins:** in the hardware-compatible mode the UART's pads are found from the GPIO matrix or the IO_MUX and its bytes go out on them bit by bit, frames on the RX pad reaching its FIFO at their own time. An LD06 LiDAR streams its 47-byte packets (12 points, angles, speed, timestamp, CRC-8) out of its TX pin at 230400 baud, so a board can read the scan off the wire.

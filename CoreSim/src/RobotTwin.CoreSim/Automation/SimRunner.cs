@@ -671,7 +671,7 @@ namespace RobotTwin.CoreSim.Automation
                         int.TryParse(parameters.TryGetValue("columns", out var cs) ? cs : "16", out var cc) ? cc : 16,
                         int.TryParse(parameters.TryGetValue("rows", out var rs) ? rs : "2", out var rr) ? rr : 2, address == 0 ? (byte)0x27 : address),
                     "mpu6050" => SeededMpu(address == 0 ? (byte)0x68 : address, gravity, J.StableHash(fullRef) ^ (Seed * 7919 + ++index)),
-                    "bmp280" => Firmware.SpiWiring.Barometer(fullRef, parameters, new Firmware.SpiWiring.Context { AmbientC = () => AmbientC, AltitudeOf = AltitudeOf, Seed = Seed * 7919 + 17 }),
+                    "bmp280" => Firmware.SpiWiring.Barometer(fullRef, parameters, new Firmware.SpiWiring.Context { AmbientC = () => AmbientC, AltitudeOf = AltitudeOf, TemperatureOf = TemperatureOf, Seed = Seed * 7919 + 17 }),
                     _ => null
                 };
                 if (device == null) continue;
@@ -688,6 +688,9 @@ namespace RobotTwin.CoreSim.Automation
 
         /// <summary>Height above sea level of the part with this designator (m), for barometers.</summary>
         protected virtual double AltitudeOf(string fullRef) => 0;
+
+        /// <summary>[ambient] Temperature of the part with this designator (°C): the object it is on; the ambient air here.</summary>
+        protected virtual double TemperatureOf(string fullRef) => AmbientC;
 
         /// <summary>Puts the SPI devices wired to an ESP32's GPIOs on its SPI master (same rules as the app).</summary>
         protected void AttachSpi(Firmware.Esp32.IEsp32Board esp, string boardRef)
@@ -717,6 +720,7 @@ namespace RobotTwin.CoreSim.Automation
                 PinVolts = (r, p) => Simulator == null ? 0 : c.PinVoltage(Simulator, r, p),
                 AmbientC = () => AmbientC,
                 AltitudeOf = AltitudeOf,
+                TemperatureOf = TemperatureOf,
                 Seed = Seed * 7919 + 17
             };
             var slaves = Firmware.SpiWiring.Attach(AllParts(), c.PinNode, g => gpioPin(g) is { } pin ? c.PinNode(boardRef, pin) : -1, Reach,

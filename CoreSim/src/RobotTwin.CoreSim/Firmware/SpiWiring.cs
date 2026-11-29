@@ -30,6 +30,10 @@ namespace RobotTwin.CoreSim.Firmware
             public Func<string, string, double> PinVolts { get; set; } = (_, _) => 0;
             public Func<double> AmbientC { get; set; } = () => 25;
             public Func<string, double> AltitudeOf { get; set; } = _ => 0;
+
+            /// <summary>[ambient] The temperature of the part with this designator (°C): the object it is on; null: the ambient air.</summary>
+            public Func<string, double>? TemperatureOf { get; set; }
+
             public int Seed { get; set; } = 1;
         }
 
@@ -52,7 +56,9 @@ namespace RobotTwin.CoreSim.Firmware
         public static Bmp280 Barometer(string fullRef, IReadOnlyDictionary<string, string> parameters, Context ctx)
         {
             byte address = parameters.TryGetValue("address", out var a) && a.Trim().EndsWith("77", StringComparison.Ordinal) ? (byte)0x77 : (byte)0x76;
-            return new Bmp280(address, () => Bmp280.PressureAt(ctx.AltitudeOf(fullRef)), ctx.AmbientC, ctx.Seed ^ Automation.J.StableHash(fullRef));
+            // [ambient] its temperature is its die's: the object it sits on, warmed by what is near it
+            Func<double> temperature = ctx.TemperatureOf is { } of ? () => of(fullRef) : ctx.AmbientC;
+            return new Bmp280(address, () => Bmp280.PressureAt(ctx.AltitudeOf(fullRef)), temperature, ctx.Seed ^ Automation.J.StableHash(fullRef));
         }
 
         /// <summary>

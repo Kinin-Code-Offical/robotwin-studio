@@ -890,6 +890,11 @@ namespace RobotWin.Studio.World
                 string id = slash > 0 ? fullRef.Substring(0, slash) : fullRef;
                 return Physics?.PoseOf(id)?.Position.Z ?? World?.Find(id)?.Pose.Z ?? 0;
             },
+            TemperatureOf = fullRef =>   // [ambient] the object it is on, warmed by what is near it
+            {
+                int slash = fullRef.IndexOf('/');
+                return Physics?.TemperatureOf(slash > 0 ? fullRef.Substring(0, slash) : fullRef) ?? World?.Environment.AmbientC ?? 25;
+            },
             Seed = 17
         };
 

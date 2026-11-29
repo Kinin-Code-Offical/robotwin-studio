@@ -6,6 +6,7 @@ using RobotTwin.CoreSim.Analog.Devices;
 using RobotTwin.CoreSim.Design;
 using RobotTwin.CoreSim.Mechanics;
 using RobotTwin.CoreSim.Sandbox;
+using RobotTwin.CoreSim.Sandbox.Sensing;
 
 namespace RobotWin.Studio.World
 {
@@ -84,15 +85,14 @@ namespace RobotWin.Studio.World
 
         private sealed class LightInfo
         {
-            public readonly List<(AnalogDevice Device, double R, double G, double B, double Lumens)> Emitters = new List<(AnalogDevice, double, double, double, double)>();
+            public readonly List<WorldLights.Emitter> Emitters = new List<WorldLights.Emitter>();
         }
 
         private readonly Dictionary<string, LightInfo?> _lights = new Dictionary<string, LightInfo?>(StringComparer.OrdinalIgnoreCase);
         private WorldCircuit? _lightsFor;
 
         /// <summary>True for parts that emit light into the world (LEDs, lamps, LED strips, power LEDs).</summary>
-        public static bool IsLight(PartDefinition? def) =>
-            def != null && (def.Symbol == SymbolKind.Led || def.Symbol == SymbolKind.Lamp || def.Id == "led-rgb" || def.Id == "led-strip" || def.Id == "led-power");
+        public static bool IsLight(PartDefinition? def) => WorldLights.IsLight(def);
 
         /// <summary>
         /// Light an object emits right now: colour (linear 0..1 per channel, weighted by flux) and the luminous
@@ -115,92 +115,29 @@ namespace RobotWin.Studio.World
 
             if (info == null) return (0, 0, 0, 0);
             double r = 0, g = 0, b = 0, lm = 0;
-            foreach (var (d, cr, cg, cb, flux) in info.Emitters)
+            foreach (var e in info.Emitters)
             {
-                double k = d switch
-                {
-                    Led led => led.IsFailed ? 0 : Math.Min(2.5, led.Brightness),
-                    Lamp lamp => lamp.IsFailed ? 0 : Math.Min(2.5, lamp.Brightness),
-                    _ => 0
-                };
-                if (k <= 0) continue;
-                double f = flux * k;
-                r += cr * f;
-                g += cg * f;
-                b += cb * f;
+                double f = e.Flux;
+                if (f <= 0) continue;
+                r += e.R * f;
+                g += e.G * f;
+                b += e.B * f;
                 lm += f;
             }
 
             return lm <= 0 ? (0, 0, 0, 0) : (r / lm, g / lm, b / lm, lm);
         }
 
+        /// <summary>[ambient] The part's emitters from the one light model the world's light sensors use too.</summary>
         private LightInfo? BuildLight(WorldObject o)
         {
             var def = o.PartId != null ? _library.Find(o.PartId) : null;
             if (!IsLight(def) || Circuit?.ComponentRef(o.Id) is not { } r) return null;
             var preset = o.PresetId != null ? _library.FindPreset(o.PresetId) : null;
             var p = _library.ResolveParameters(def!, preset, o.Parameters);
-            double Num(string key, double fallback) => p.TryGetValue(key, out var v) && SiValue.TryParse(v, out var x) ? x : fallback;
-            string colour = p.TryGetValue("color", out var c) ? c : "white";
             var info = new LightInfo();
-            foreach (var d in Circuit.Compiled.DevicesOf(r))
-            {
-                if (d is not Led && d is not Lamp) continue;
-                (double R, double G, double B) rgb;
-                double flux;
-                if (def!.Id == "led-rgb")
-                {
-                    char ch = d.Id.Length > 0 ? char.ToUpperInvariant(d.Id[d.Id.Length - 1]) : 'R';
-                    rgb = ch == 'G' ? (0.25, 1.0, 0.4) : ch == 'B' ? (0.3, 0.5, 1.0) : (1.0, 0.22, 0.15);
-                    // Share of the white flux per die (green dominates luminous flux).
-                    flux = Num("lumens", 4) * (ch == 'G' ? 0.55 : ch == 'B' ? 0.15 : 0.3);
-                }
-                else if (d is Lamp lamp)
-                {
-                    rgb = (1.0, 0.78, 0.52);
-                    flux = 12.0 * lamp.RatedPower;   // small incandescent bulbs ≈ 10–14 lm/W
-                }
-                else
-                {
-                    rgb = ColourOf(colour);
-                    flux = def.Id == "led-power" || def.Id == "led-strip" ? Num("lumens", 20) : IndicatorLumens(colour, def.ResolveFootprint(p));
-                }
-
-                info.Emitters.Add((d, rgb.R, rgb.G, rgb.B, flux));
-            }
-
+            info.Emitters.AddRange(WorldLights.EmittersOf(def!, p, Circuit.Compiled.DevicesOf(r)));
             return info.Emitters.Count > 0 ? info : null;
-        }
-
-        private static (double R, double G, double B) ColourOf(string colour) => (colour ?? "red").ToLowerInvariant() switch
-        {
-            "green" or "yeşil" => (0.27, 1.0, 0.43),
-            "blue" or "mavi" => (0.31, 0.5, 1.0),
-            "yellow" or "sarı" => (1.0, 0.88, 0.24),
-            "orange" or "turuncu" => (1.0, 0.58, 0.16),
-            "white" or "beyaz" => (1.0, 1.0, 0.98),
-            "warm" => (1.0, 0.84, 0.63),
-            "uv" => (0.6, 0.3, 1.0),
-            "ir" => (0.3, 0.05, 0.08),
-            _ => (1.0, 0.2, 0.15)
-        };
-
-        /// <summary>Typical luminous flux of an indicator LED at its rated 20 mA (lm).</summary>
-        private static double IndicatorLumens(string colour, string footprint)
-        {
-            double lm = (colour ?? "red").ToLowerInvariant() switch
-            {
-                "green" or "yeşil" => 3.0,
-                "blue" or "mavi" => 1.2,
-                "white" or "beyaz" => 5.0,
-                "uv" => 0.15,
-                "ir" => 0.0,
-                _ => 1.5
-            };
-            string f = (footprint ?? string.Empty).ToUpperInvariant();
-            if (f.Contains("3MM")) lm *= 0.5;
-            else if (f.Contains("0805") || f.Contains("0603")) lm *= 0.3;
-            return lm;
         }
     }
 }

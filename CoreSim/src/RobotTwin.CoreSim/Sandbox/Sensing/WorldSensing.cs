@@ -16,9 +16,10 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
     /// the physics scene, IMUs (MPU-6050) get the body's real motion, GPS receivers and
     /// compasses get position and field from the environment, encoder motors are reported.
     /// Cameras are rendered by the host (it owns the 3D scene) and processed through
-    /// <see cref="CameraUnit.Submit"/>. All outputs go to <see cref="Sensors"/>.
+    /// <see cref="CameraUnit.Submit"/>. All outputs go to <see cref="Sensors"/>. The sensors of the surroundings
+    /// (temperature, light, motion, sound, moisture) are in WorldSensing.Ambient.cs.
     /// </summary>
-    public sealed class WorldSensing
+    public sealed partial class WorldSensing
     {
         private readonly WorldDocument _world;
         private readonly WorldCircuit _circuit;
@@ -136,6 +137,8 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
 
                         break;
                 }
+
+                s.BindAmbient(o, r, p, devices);   // [ambient]
             }
 
             return s;
@@ -208,6 +211,8 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
                 _encClock = 0;
                 foreach (var e in _encoders) PublishEncoder(e, time);
             }
+
+            AdvanceAmbient(time, dt);   // [ambient]
         }
 
         /// <summary>[sensorfault] The fault an object's sensor has at this time (its id and size), or null.</summary>
@@ -225,10 +230,10 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
 
         // ================================================================ poses
 
-        /// <summary>Current pose of an object (physics when it runs, otherwise as placed).</summary>
         /// <summary>[temp] An object's temperature (°C): its own thermal node when the physics has one, else the air.</summary>
         private double TemperatureOf(WorldObject o) => _physics?.TemperatureOf(o.Id) ?? _world.Environment.AmbientC;
 
+        /// <summary>Current pose of an object (physics when it runs, otherwise as placed).</summary>
         public (Vec3 Position, Quat Orientation) PoseOf(WorldObject o)
         {
             if (_physics?.PoseOf(o.Id) is { } p) return p;

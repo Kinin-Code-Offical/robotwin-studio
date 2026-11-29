@@ -775,14 +775,21 @@ Sensors do not produce ready-made values. They measure the world with their data
 | **IMU** (MPU-6050, GY-521) | Acceleration and rate | The body's real motion in the physics gives specific force and angular rate | Turn-on bias, slow bias drift, white noise (400 µg/√Hz, 0.005 °/s/√Hz), digital low-pass |
 | **GPS** (NEO-6M, NEO-M8N) | Position, velocity | From the environment's geographic position; NMEA output | CEP 2.5 m (M8N: 2.0 m), growing with poor sky view; cold start 27 s, hot 1 s; up to 5 Hz (M8N: 10 Hz); a solution describes 80 ms before (stamped with that epoch) |
 | **Compass** | Magnetic heading | The environment's magnetic field and the body's orientation | Hard-iron offset; 2 mG noise floor per axis; 0.73–4.35 mG/LSB resolution and ±0.88–8.1 G range by gain; sensitivity −0.3 % per °C |
-| **Barometer** (BMP280, MS5611) | Pressure, altitude | Standard atmosphere (ISA) at the sensor's height | MS5611: 10 cm resolution, conversion times and PROM checksum |
+| **Barometer** (BMP280, MS5611) | Pressure, altitude | Standard atmosphere (ISA) at the sensor's height; the BMP280's temperature is the object it sits on | MS5611: 10 cm resolution, conversion times and PROM checksum |
+| **Temperature** (NTC thermistor, LM35, TMP36) | Temperature | The object it sits on, from the heat network: an NTC screwed to a hot block warms with it | LM35 10 mV/°C (0–150 °C), TMP36 500 mV + 10 mV/°C (−40…125 °C) |
+| **LDR** | Illuminance | The light on its face (+Z): the room's, what the surfaces round it reflect, the world's LEDs and lamps (beam angle, shadows, floor bounce) | The CdS cell follows light in 20 ms and dark in 30 ms; dark under a closed box |
+| **PIR** (HC-SR501) | Motion | Warm things moving in its view (+Z, 110°, 7 m): temperature difference × apparent size × angular speed | 60 s to settle at power-up, 5 s high (longer while the motion goes on), then 2.5 s blind; things at room temperature and still things are invisible |
+| **Sound module** | Sound | Buzzers: 85 dB at 10 cm, 2.3 kHz, 6 dB less for each doubling of distance | An electret with no preamplifier, 28 mV/Pa: the output is the sound wave itself, the board's ADC samples it |
+| **IR obstacle module** | Obstacle | A ray ahead (−Y): the surface's reflectance / distance squared | Sees white paper from 15 cm, black rubber from 3.6 cm; LOW while it sees something |
+| **Soil moisture probe** | Moisture | The conductivity of the liquid its prongs (6 cm along −Z) stand in, on a 10 kΩ divider | ≈ 35–45 % of the supply in tap water, ≈ 1 % in sea water, 100 % in oil and air |
 | **±200 g accelerometer** (ADXL375) | Launch and impact acceleration | The body's real acceleration plus motor vibration | 49 mg/LSB, 13 bit, datasheet noise |
 | **Depth** (MS5837) | Water pressure, depth | p = p_atm + ρ·g·h | The liquid's density sets the reading |
 | **Motor with encoder** | Rotation | The motor shaft's angle in the physics | Pulse count from the motor model |
 | **Camera** | Image | See below | |
 
 - **I²C displays** (SSD1306 OLED, 16×2 LCD) show what the board writes, live on the 3D model.
-- LEDs and lamps light up; overheated parts glow red, failing parts spark.
+- LEDs and lamps light up; overheated parts glow red, failing parts spark. The light the 3D view draws and the light an LDR sees come from one model: the LED's current and colour, its flux, its beam (a 5 mm diffused lens 60°, a power LED or strip 120°, a bulb all round).
+- The room's illuminance is **Illuminance (lx)** × **Room light**: dim the room light and LDRs and cameras see the dark too.
 
 ### How the camera works
 
