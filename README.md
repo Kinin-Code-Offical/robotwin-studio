@@ -153,11 +153,12 @@ Installer (needs Visual Studio C++ tools): `powershell -ExecutionPolicy Bypass -
 
 Next (the full list: [docs/gelistirici/YOL_HARITASI.md](docs/gelistirici/YOL_HARITASI.md), in Turkish). The next version comes out as one big release once the list, the tests and the comparisons are done; until then every change goes to `main` and the [CHANGELOG](CHANGELOG.md)'s *Unreleased* section.
 
-- Before the release: the last round of tests, the academic validation tables, the documentation and its pictures brought up to the current interface.
-- Performance: frame costs of very large scenes (a thousand parts, hundreds of cables, several boards).
-- Physics: a dome (a doubly curved shell); beams, plates, arches, ring segments and cylindrical panels already bend and buckle.
-- Testing: a run on real boards and against a real ROS 2 install with MoveIt.
-- Later versions: the RP2040 and STM32 on their own chip emulators (they run on the fast mode's model today), the Pico W's radio, a block cache for the hardware-compatible mode, BLE gamepads in the emulator.
+- Before the release: vapour in the air (it rises, mixes, condenses on cold parts and drips back; the physics is done, its recording and views are being finished), pictures of the new physics, the frame costs of very large scenes (a thousand parts, hundreds of cables, several boards), a last read of the guide and a last round of tests.
+- Later versions:
+  - Embedded: the RP2040 and STM32 on their own chip emulators (they run on the fast mode's model today), the Pico W's radio, a block cache for the hardware-compatible mode, BLE gamepads in the emulator.
+  - Render: the render window redesigned, its analyses' physics extended, and rendering made faster.
+  - Physics: a dome (a doubly curved shell), the bow of a buckled beam drawn, plates growing with heat, dew from the room's humidity alone, a film running down a slope, vapour pressure building in a closed vessel.
+  - Testing: a run on real boards and against a real ROS 2 install with MoveIt.
 
 ## License
 
@@ -567,11 +568,12 @@ Ayrıntılar: [docs/PROJECT_STRUCTURE.md](docs/PROJECT_STRUCTURE.md), mimari: [d
 
 Sıradaki işler (ayrıntılı liste: [docs/gelistirici/YOL_HARITASI.md](docs/gelistirici/YOL_HARITASI.md)). Sonraki sürüm, liste, testler ve karşılaştırmalar bitince tek bir büyük güncelleme olarak çıkar; o zamana kadar her değişiklik `main` dalına ve [CHANGELOG](CHANGELOG.md)'un *Unreleased* bölümüne işlenir.
 
-- **Sürümden önce:** son test turu, akademik doğrulama tabloları, belgelerin ve görüntülerinin güncel arayüzle yenilenmesi.
-- **Performans:** çok büyük sahnelerin kare maliyeti (bin parça, yüzlerce kablo, birden çok kart).
-- **Fizik:** kubbe (çift eğrilikli kabuk); kirişler, plakalar, kemerler, halka parçaları ve silindirik paneller zaten eğiliyor ve burkuluyor.
-- **Test:** gerçek kartlarla ve gerçek bir ROS 2 kurulumunda MoveIt ile deneme.
-- **Sonraki sürümler:** RP2040 ve STM32'nin kendi yonga emülatörleri (bugün hızlı modun modelinde çalışıyorlar), Pico W'nin radyosu, donanım uyumlu mod için blok önbelleği, emülatörde BLE kumandalar.
+- **Sürümden önce:** havada buhar (yükseliyor, karışıyor, soğuk parçada yoğuşup damlıyor; fiziği bitti, kaydı ve görünümleri tamamlanıyor), yeni fiziğin görselleri, çok büyük sahnelerin kare maliyeti (bin parça, yüzlerce kablo, birden çok kart), kılavuzun son okuması ve son test turu.
+- **Sonraki sürümler:**
+  - **Gömülü:** RP2040 ve STM32'nin kendi yonga emülatörleri (bugün hızlı modun modelinde çalışıyorlar), Pico W'nin radyosu, donanım uyumlu mod için blok önbelleği, emülatörde BLE kumandalar.
+  - **Render:** render penceresinin yeniden tasarımı, analizlerinin fizik tabanının genişletilmesi ve render'ın hızlandırılması.
+  - **Fizik:** kubbe (çift eğrilikli kabuk), burkulan kirişin yayının çizilmesi, plakaların ısıyla genleşmesi, yalnız oda neminden çiy, eğik yüzeyde film akışı, kapalı kapta buhar basıncının yükselmesi.
+  - **Test:** gerçek kartlarla ve gerçek bir ROS 2 kurulumunda MoveIt ile deneme.
 
 ## Katkı, güvenlik, belgeler
 
