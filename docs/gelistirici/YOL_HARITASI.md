@@ -449,7 +449,7 @@ Kalan:
 
 ## C. Büyük sürümden önce
 
-**İş bölümü (29 Kasım):** fizik genişletmeleri ve onların belgeleri fizik oturumunda; README'de, `docs/fizik` ve `docs/en/physics` özet sayfalarında ve "Yenilikler" sayfalarında `[fizik-genisletmeleri]` işaretli (görünmeyen) yerler ona ayrıldı. Geri kalan belgeler, sürüm notları ve büyük sürüm bu oturumda; fizik oturumu işini bitirince haber verir, büyük sürüm en son yayımlanır.
+**İş bölümü (29 Kasım):** fizik genişletmeleri ve onların belgeleri fizik oturumunda; README'de, `docs/fizik` ve `docs/en/physics` özet sayfalarında ve "Yenilikler" sayfalarında `[fizik-genisletmeleri]` işaretli (görünmeyen) yerler ona ayrıldı. Geri kalan belgeler, sürüm notları ve büyük sürüm bu oturumda; fizik oturumu işini bitirince haber verir. Ondan sonra bu oturum fizik genişletmelerinin görsellerini çeker (`shots.json`'a eklenir, `doc_images.py` ile Türkçe ve İngilizce; hareketin önemli olduğu yerde GIF) ve kılavuza, README'ye ve siteye yerleştirir; büyük sürüm en son yayımlanır.
 
 - [~] Çok aşamalı test ve hata avı: birim, uçtan uca, uzun koşu, bellek.
   - [x] Uzun koşu ve bellek (29 Kasım): `--longrun` her dünya şablonunu başsız, saniyelik parçalarla koşturuyor. Aradıkları: çözücünün durması, istisna, NaN ya da uçup giden konum, çalışırken büyüyen ya da koşudan sonra kalan bellek; arıza ve uyarılar sayılıyor. 40 şablon × 30 s: çökme, NaN ve bellek büyümesi yok. Bulunanlar:
