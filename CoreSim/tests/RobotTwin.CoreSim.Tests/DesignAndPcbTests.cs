@@ -82,6 +82,8 @@ namespace RobotTwin.CoreSim.Tests
                 var fp = FootprintLibrary.Get(def.Footprint);
                 Assert.True(fp != null, $"{def.Id}: footprint '{def.Footprint}' missing");
                 foreach (var pin in def.Pins) Assert.True(fp!.FindPad(pin.Pad) != null, $"{def.Id}: pin {pin.Name} -> pad '{pin.Pad}' not in {def.Footprint}");
+                var shared = def.Pins.GroupBy(p => p.Pad, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1).ToList();
+                Assert.True(shared.Count == 0, $"{def.Id}: pins on one pad: " + string.Join("; ", shared.Select(g => g.Key + " ← " + string.Join(", ", g.Select(p => p.Name)))));
             }
         }
 
