@@ -36,7 +36,7 @@ SCENES = [
     (['--page', 'world', '--fault', 'ps5-plane:fly:studio:game:chase', '--simulate', '4'], 5, False,
      'Fly what you built', 'A PS5 pad and an ESP32 flight board take the plane off the runway',
      'Yaptığınızı uçurun', 'PS5 kumandası ve ESP32 uçuş kartı uçağı pistten kaldırıyor'),
-    (['--page', 'world', '--fault', 'solid-rocket:clean', '--simulate', '1.9'], 4, False,
+    (['--page', 'world', '--fault', 'solid-rocket:clean:follow', '--simulate', '1.7', '--frame', 'Fırlatma rampası', '--distance', '3'], 4, False,
      'Gas, heat and rockets', 'A solid-fuel motor ignites through its real chain and lifts off',
      'Gaz, ısı ve roketler', 'Katı yakıtlı motor gerçek zinciriyle ateşleniyor ve kalkıyor'),
 ]

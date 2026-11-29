@@ -20,8 +20,8 @@ layout: base
   </section>
 
   <figure class="shot">
-    {% if page.lang == 'en' %}{% assign hero = '/images/en/world-ps5-car.png' %}{% else %}{% assign hero = '/images/world-ps5-car.png' %}{% endif %}
-    <img src="{{ hero | relative_url }}" alt="RobotWin Studio" width="1600" height="960" loading="eager">
+    {% if page.lang == 'en' %}{% assign hero = '/images/en/world-ps5-car.png' %}{% assign demo = '/assets/demo/robotwin-demo-en.mp4' %}{% else %}{% assign hero = '/images/world-ps5-car.png' %}{% assign demo = '/assets/demo/robotwin-demo-tr.mp4' %}{% endif %}
+    <video src="{{ demo | relative_url }}" poster="{{ hero | relative_url }}" width="1280" height="800" autoplay muted loop playsinline preload="metadata" aria-label="{{ t.demo_label }}"></video>
   </figure>
 
   <section class="runs">
