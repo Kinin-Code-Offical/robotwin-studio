@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Windows.Media;
 using System.Windows.Media.Media3D;
 using RobotTwin.CoreSim.Mechanics;
@@ -31,6 +33,7 @@ namespace RobotWin.Studio.World
             it.FlexParts = new List<MatrixTransform3D>();
             bool rod = WorldPhysics.IsFlexRod(o);   // [flex-rod] round pieces along its axis
             bool wing = WorldPhysics.IsFlexWing(o);   // [flex-wing] slices of its own skin
+            var curve = wing || rod ? null : WorldPhysics.FlexCurve(o);   // [shell] a curved body's pieces bent with it
             double y = -o.SizeY / 2;
             foreach (var s in sizes)
             {
@@ -43,7 +46,9 @@ namespace RobotWin.Studio.World
                 }
                 else
                 {
-                    mesh = rod ? Assembly3D.Mesh.Cylinder(s.X / 2, s.Z, 2) : Assembly3D.Mesh.Box(0, 0, 0, s.X, s.Y, s.Z);
+                    mesh = rod ? Assembly3D.Mesh.Cylinder(s.X / 2, s.Z, 2)
+                        : curve is { } c ? CurvedPiece(s, c.Along, c.Toward, c.Radius)
+                        : Assembly3D.Mesh.Box(0, 0, 0, s.X, s.Y, s.Z);
                 }
 
                 group.Children.Add(new GeometryModel3D(mesh, front) { BackMaterial = back, Transform = transform });
@@ -92,6 +97,67 @@ namespace RobotWin.Studio.World
                     it.FlexParts[i].Matrix = m;
                 }
             }
+        }
+
+        /// <summary>
+        /// [shell] A piece of a curved body drawn bent with the body's own radius, its ends on the arc's normals, so neighbouring
+        /// pieces meet on the curve. Drawn as flat boxes tangent to the arc, each seam opened a wedge on the convex face.
+        /// </summary>
+        private static MeshGeometry3D CurvedPiece(Vec3 size, int along, int toward, double radius)
+        {
+            const int n = 8;
+            static double Of(Vec3 v, int axis) => axis == 0 ? v.X : axis == 1 ? v.Y : v.Z;
+            int other = 3 - along - toward;
+            double l = Of(size, along), t = Of(size, toward), w = Of(size, other);
+            double sign = Math.Sign(radius), r = Math.Abs(radius);
+            Point3D At(double a, double d, double c)
+            {
+                // a along the arc, d toward its centre's side, c across: on the concentric arc of radius r − d
+                double dn = sign * d, angle = a / r;
+                var v = new double[3];
+                v[along] = (r - dn) * Math.Sin(angle);
+                v[toward] = sign * (r - (r - dn) * Math.Cos(angle));
+                v[other] = c;
+                return new Point3D(v[0], v[1], v[2]);
+            }
+
+            var m = new MeshGeometry3D();
+            void Quad(Point3D p0, Point3D p1, Point3D p2, Point3D p3, Vector3D outward)
+            {
+                if (Vector3D.DotProduct(Vector3D.CrossProduct(p1 - p0, p2 - p0), outward) < 0) (p1, p3) = (p3, p1);   // face out
+                var normal = Vector3D.CrossProduct(p1 - p0, p2 - p0);
+                normal.Normalize();
+                int i = m.Positions.Count;
+                foreach (var p in new[] { p0, p1, p2, p3 })
+                {
+                    m.Positions.Add(p);
+                    m.Normals.Add(normal);
+                }
+
+                foreach (int k in new[] { 0, 1, 2, 0, 2, 3 }) m.TriangleIndices.Add(i + k);
+            }
+
+            var corners = new[] { (D: -t / 2, C: -w / 2), (D: t / 2, C: -w / 2), (D: t / 2, C: w / 2), (D: -t / 2, C: w / 2) };
+            for (int k = 0; k < n; k++)
+            {
+                double a0 = -l / 2 + l * k / n, a1 = -l / 2 + l * (k + 1) / n, am = (a0 + a1) / 2;
+                var mid = At(am, 0, 0);
+                for (int c = 0; c < 4; c++)
+                {
+                    var (d0, c0) = corners[c];
+                    var (d1, c1) = corners[(c + 1) % 4];
+                    Quad(At(a0, d0, c0), At(a1, d0, c0), At(a1, d1, c1), At(a0, d1, c1), At(am, (d0 + d1) / 2, (c0 + c1) / 2) - mid);
+                }
+            }
+
+            foreach (double a in new[] { -l / 2, l / 2 })
+            {
+                var p = corners.Select(x => At(a, x.D, x.C)).ToArray();
+                Quad(p[0], p[1], p[2], p[3], At(a + Math.Sign(a) * 1e-4, 0, 0) - At(a, 0, 0));
+            }
+
+            m.Freeze();
+            return m;
         }
 
         /// <summary>The first surface material in a model (the part's own colour and finish), for its pieces.</summary>

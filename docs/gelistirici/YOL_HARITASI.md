@@ -410,6 +410,7 @@ Sonraki sürümlere bırakılanlar (büyük sürümle bağlantısız): RP2040 ve
   - 200 mm yarıçaplı çeyrek daire çelik şerit (20 × 1 mm), ayağından ankastre, kendi ağırlığıyla: uç 2,314 mm sarkar, 2,933 mm öne yatar. Aynı merkez çizgisi üzerinde birim yük yöntemi 2,267 ve 2,910 mm verir (+%2,1, +%0,8). Aynı boyda düz şerit 5,63 mm sarkardı.
   - 200 mm genişliğinde çeyrek silindir panel: serbest kenar 3,524 mm; geniş plakanın D·b'si 3,520, şeridin E·I'sı 3,843 mm.
   - "Rijit uç" artık dinlenme ucundan alınıyor; yoksa eğrilik sehim gibi okunurdu.
+  - Çizim: parçalar önce yaya teğet düz kutular olarak çiziliyordu; dış yüzde her dikişte bir kama açılıyordu (2 mm panelde hücre başına 11,5°, ~0,4 mm). Artık gövdenin yarıçapıyla bükülmüş dilimler; uçları yayın normallerinde, yay üzerinde birleşiyor.
 - [ ] Kalan: kubbe (çift eğrilikli kabuk). Hücreler düzlem içinde rijit; bir kubbenin noktasal yükteki davranışını zarın gerilmesi belirler, kafes bunu veremez. Burkulan kirişin yayı canlandırılmıyor (kiriş düz kalıyor); plakalar ısıyla genleşmiyor; bimetal eğilmesi yok. Kaynayan sıvının buharı (basınç, yoğuşma) ve kaynama noktasının altındaki buharlaşma yok.
 
 ## G. Elektronik ile dünya arasındaki kopukluklar (29 Kasım 2026)

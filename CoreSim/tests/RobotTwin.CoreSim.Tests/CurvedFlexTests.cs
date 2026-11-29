@@ -185,6 +185,7 @@ namespace RobotTwin.CoreSim.Tests
 
                 _out.WriteLine($"{o.Name}: {drawn.Count} pieces, drawn within {worst * 1e9:F1} nm and {turned * 1e6:F2} µrad of where they are built");
                 Assert.True(worst < 1e-9 && turned < 1e-6);
+                Assert.Equal(WorldPhysics.FlexRadius(o), WorldPhysics.FlexCurve(o)!.Value.Radius, 12);   // the bend its pieces are drawn with
             }
         }
     }

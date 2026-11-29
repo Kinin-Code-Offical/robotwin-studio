@@ -89,6 +89,21 @@ namespace RobotTwin.CoreSim.Sandbox
         }
 
         /// <summary>
+        /// [shell] A curved flexible body's bend: the object axis it runs along, the one it curves toward and its radius
+        /// (signed, held to a full ring), as <see cref="FlexRestPieces"/> lays it out; null when it is straight or rigid.
+        /// </summary>
+        public static (int Along, int Toward, double Radius)? FlexCurve(WorldObject o)
+        {
+            if (!IsFlexible(o) || FlexRadius(o) == 0) return null;
+            var size = FlexSize(o);
+            if (FlexPlateFor(o, size) is { } p) return (p.AxisU, p.AxisN, ClampRadius(FlexRadius(o), p.Lu));
+            var (axis, _, _) = FlexLayout(size, FlexSegments(o));
+            double length = axis == 0 ? size.X : axis == 1 ? size.Y : size.Z;
+            var (sa, sb) = axis == 0 ? (size.Y, size.Z) : axis == 1 ? (size.Z, size.X) : (size.X, size.Y);
+            return (axis, IsFlexRod(o) || sb <= sa ? (axis + 2) % 3 : (axis + 1) % 3, ClampRadius(FlexRadius(o), length));
+        }
+
+        /// <summary>
         /// [shell] Each piece's rest pose in the object's frame (its centre and its turn), in the order of
         /// <see cref="FlexPieceSizes"/>, as the physics lays it out: straight, or along its arc from its root piece; null for a
         /// rigid body. The app draws a curved body with it while the world is stopped.
