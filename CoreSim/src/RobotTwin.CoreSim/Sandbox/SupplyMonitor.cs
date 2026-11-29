@@ -27,13 +27,14 @@ namespace RobotTwin.CoreSim.Sandbox
 
         public readonly struct Event
         {
-            public Event(double time, Watch watch, EventKind kind, double volts, double duration = 0)
+            public Event(double time, Watch watch, EventKind kind, double volts, double duration = 0, int folded = 0)
             {
                 Time = time;
                 Watch = watch;
                 Kind = kind;
                 Volts = volts;
                 Duration = duration;
+                Folded = folded;
             }
 
             public double Time { get; }
@@ -45,6 +46,9 @@ namespace RobotTwin.CoreSim.Sandbox
 
             /// <summary>How long a brown-out lasted (s), at its recovery.</summary>
             public double Duration { get; }
+
+            /// <summary>[quiet] At a shown brown-out or over-voltage: how many of the same kind on this supply went unshown since the last one shown.</summary>
+            public int Folded { get; }
         }
 
         /// <summary>One watched supply pin.</summary>
@@ -53,6 +57,9 @@ namespace RobotTwin.CoreSim.Sandbox
             internal int Supply, Ground;
             internal bool Low, High;
             internal double DipStart, DipMin, Peak;
+            internal double ShownLowAt = double.NegativeInfinity, ShownHighAt = double.NegativeInfinity;   // [quiet]
+            internal int UnshownLow, UnshownHigh;
+            internal bool LowShown;
 
             public string ObjectId { get; internal set; } = "";
             public string Name { get; internal set; } = "";
@@ -80,7 +87,14 @@ namespace RobotTwin.CoreSim.Sandbox
 
         public IReadOnlyList<Event> Events => _events;
 
-        /// <summary>Raised for every event as it happens (the run's log shows brown-outs when they occur).</summary>
+        /// <summary>
+        /// [quiet] How long after a shown brown-out (or over-voltage) the same supply's next ones are only counted (s): a
+        /// servo on an Uno's 5 V dipping under its 4.8 V at every move logged a warning a move, 33 in 20 s. The next one
+        /// shown after the quiet time says how many went unshown; <see cref="Events"/> and the report keep every one.
+        /// </summary>
+        public double QuietSeconds { get; set; } = 5;
+
+        /// <summary>Raised for every event shown in the run's log (all of them but the repeats a quiet time holds back: see <see cref="QuietSeconds"/>).</summary>
         public event Action<Event>? Occurred;
 
         /// <summary>The supply pins of every rated part in the world, as compiled into its circuit.</summary>
@@ -133,7 +147,18 @@ namespace RobotTwin.CoreSim.Sandbox
                 w.DipStart = time;
                 w.DipMin = v;
                 w.BrownOuts++;
-                Raise(new Event(time, w, EventKind.BrownOut, v));
+                w.LowShown = time - w.ShownLowAt >= QuietSeconds - 1e-9;
+                if (w.LowShown)
+                {
+                    Raise(new Event(time, w, EventKind.BrownOut, v, 0, w.UnshownLow));
+                    w.ShownLowAt = time;
+                    w.UnshownLow = 0;
+                }
+                else
+                {
+                    w.UnshownLow++;
+                    _events.Add(new Event(time, w, EventKind.BrownOut, v));
+                }
             }
             else if (w.Low)
             {
@@ -144,7 +169,9 @@ namespace RobotTwin.CoreSim.Sandbox
                     double d = time - w.DipStart;
                     w.LongestBrownOut = Math.Max(w.LongestBrownOut, d);
                     w.DeepestDip = double.IsNaN(w.DeepestDip) ? w.DipMin : Math.Min(w.DeepestDip, w.DipMin);
-                    Raise(new Event(time, w, EventKind.Recovered, w.DipMin, d));
+                    var recovered = new Event(time, w, EventKind.Recovered, w.DipMin, d);
+                    if (w.LowShown) Raise(recovered);   // the recovery of a dip that was shown; an unshown one's stays in Events
+                    else _events.Add(recovered);
                 }
             }
 
@@ -152,7 +179,17 @@ namespace RobotTwin.CoreSim.Sandbox
             {
                 w.High = true;
                 w.Peak = v;
-                Raise(new Event(time, w, EventKind.OverVoltage, v));
+                if (time - w.ShownHighAt >= QuietSeconds - 1e-9)
+                {
+                    Raise(new Event(time, w, EventKind.OverVoltage, v, 0, w.UnshownHigh));
+                    w.ShownHighAt = time;
+                    w.UnshownHigh = 0;
+                }
+                else
+                {
+                    w.UnshownHigh++;
+                    _events.Add(new Event(time, w, EventKind.OverVoltage, v));
+                }
             }
             else if (w.High)
             {
@@ -193,8 +230,10 @@ namespace RobotTwin.CoreSim.Sandbox
             return e.Kind switch
             {
                 EventKind.Ready => $"{w.Name}: {pin} {V(e.Volts)} V, çalışma aralığında (en az {V(w.Rating.Min)} V)",
+                EventKind.BrownOut when e.Folded > 0 => $"{w.Name}: {pin} {Near(e.Volts, w.Rating.Min)} V'a düştü, çalışma sınırının altında (en az {V(w.Rating.Min)} V); son uyarıdan beri {e.Folded} kez daha düşmüştü",
                 EventKind.BrownOut => $"{w.Name}: {pin} {Near(e.Volts, w.Rating.Min)} V'a düştü, çalışma sınırının altında (en az {V(w.Rating.Min)} V)",
                 EventKind.Recovered => $"{w.Name}: {pin} toparlandı; {Ms(e.Duration)} ms sınırın altında kaldı, en düşük {V(e.Volts)} V",
+                _ when e.Folded > 0 => $"{w.Name}: {pin} {Near(e.Volts, w.Rating.Max)} V, en çok {V(w.Rating.Max)} V olmalı; son uyarıdan beri {e.Folded} kez daha aştı",
                 _ => $"{w.Name}: {pin} {Near(e.Volts, w.Rating.Max)} V, en çok {V(w.Rating.Max)} V olmalı"
             };
         }

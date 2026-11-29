@@ -107,11 +107,17 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
         /// <summary>The cosᵐ beam whose intensity halves at <paramref name="halfAngleDeg"/> off the axis.</summary>
         public static double ExponentFor(double halfAngleDeg) => Math.Log(0.5) / Math.Log(Math.Cos(halfAngleDeg * Math.PI / 180));
 
-        public static (double R, double G, double B) ColourOf(string colour) => (colour ?? "red").ToLowerInvariant() switch
+        /// <summary>
+        /// A colour's name as the lookups compare it: lower case with Turkish's dotted and dotless i both as "i"
+        /// (ToLowerInvariant leaves "İ" as it is and turns "I" into "i", so "YEŞİL" and "SARI" matched nothing).
+        /// </summary>
+        private static string Key(string? colour) => (colour ?? "red").Trim().Replace('İ', 'i').ToLowerInvariant().Replace('ı', 'i');
+
+        public static (double R, double G, double B) ColourOf(string colour) => Key(colour) switch
         {
             "green" or "yeşil" => (0.27, 1.0, 0.43),
             "blue" or "mavi" => (0.31, 0.5, 1.0),
-            "yellow" or "sarı" => (1.0, 0.88, 0.24),
+            "yellow" or "sari" => (1.0, 0.88, 0.24),
             "orange" or "turuncu" => (1.0, 0.58, 0.16),
             "white" or "beyaz" => (1.0, 1.0, 0.98),
             "warm" => (1.0, 0.84, 0.63),
@@ -123,7 +129,7 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
         /// <summary>Typical luminous flux of an indicator LED at its rated 20 mA (lm).</summary>
         public static double IndicatorLumens(string colour, string footprint)
         {
-            double lm = (colour ?? "red").ToLowerInvariant() switch
+            double lm = Key(colour) switch
             {
                 "green" or "yeşil" => 3.0,
                 "blue" or "mavi" => 1.2,

@@ -287,5 +287,19 @@ namespace RobotTwin.CoreSim.Tests
                 Assert.InRange(v / vcc, lo, hi);
             }
         }
+
+        [Theory]
+        [InlineData("YEŞİL", "green")]
+        [InlineData("Yeşil", "green")]
+        [InlineData("SARI", "yellow")]
+        [InlineData("sarı", "yellow")]
+        [InlineData("BEYAZ", "white")]
+        [InlineData("WHITE", "white")]
+        public void LedColourNamesMatchInEitherCaseAndLanguage(string name, string english)
+        {
+            // [lang] ToLowerInvariant leaves Turkish's dotted capital İ as it is and turns I into i, not ı
+            Assert.Equal(WorldLights.ColourOf(english), WorldLights.ColourOf(name));
+            Assert.Equal(WorldLights.IndicatorLumens(english, "LED-5MM"), WorldLights.IndicatorLumens(name, "LED-5MM"));
+        }
     }
 }

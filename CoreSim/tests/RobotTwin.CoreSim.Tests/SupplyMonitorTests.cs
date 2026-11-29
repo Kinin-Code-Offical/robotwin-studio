@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using RobotTwin.CoreSim.Analog;
 using RobotTwin.CoreSim.Design;
@@ -104,6 +105,33 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal(1, w.BrownOuts);
             Assert.Equal(1, m.Events.Count(e => e.Kind == SupplyMonitor.EventKind.Recovered));
             Assert.InRange(m.Events.Single(e => e.Kind == SupplyMonitor.EventKind.Recovered).Duration, 0.29, 0.31);   // from the first dip to 5.2 V
+        }
+
+        [Fact]
+        public void RepeatedBrownOutsAreShownOnceAQuietTimeAndAllCounted()
+        {
+            // [quiet] a servo whose supply dips under 4.8 V at every move, twice a second for 12 s: every dip is an event and
+            // counts in the report, but the log shows one every 5 s, saying how many it left out
+            var m = Run("bat-4nimh", 0.005, ("servo-sg90", "V+"));
+            var w = m.Watches.Single();
+            var shown = new List<SupplyMonitor.Event>();
+            m.Occurred += shown.Add;
+            for (int k = 0; k < 24; k++)
+            {
+                double t = 0.1 + k * 0.5;
+                m.Record(w, t, 5.0);
+                m.Record(w, t + 0.1, 4.77);
+                m.Record(w, t + 0.12, 4.95);
+            }
+
+            foreach (var e in shown) _out.WriteLine($"{e.Time:0.00} s {e.Kind}: {SupplyMonitor.Describe(e)}");
+            Assert.Equal(24, w.BrownOuts);
+            Assert.Equal(24, m.Events.Count(e => e.Kind == SupplyMonitor.EventKind.BrownOut));
+            var dips = shown.Where(e => e.Kind == SupplyMonitor.EventKind.BrownOut).ToList();
+            Assert.Equal(3, dips.Count);                                  // at 0.2 s, 5.2 s and 10.2 s
+            Assert.Equal(new[] { 0, 9, 9 }, dips.Select(e => e.Folded).ToArray());
+            Assert.Equal(3, shown.Count(e => e.Kind == SupplyMonitor.EventKind.Recovered));   // each shown dip's own recovery
+            Assert.Contains("9 kez daha", SupplyMonitor.Describe(dips[1]));
         }
     }
 }
