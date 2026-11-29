@@ -42,9 +42,10 @@ namespace RobotTwin.CoreSim.Tests
         /// its host by itself and is back without pairing.
         /// </summary>
         [Bp32Theory]
-        [InlineData("DualShock 4", "09cc")]
-        [InlineData("DualSense", "0ce6")]
-        public void Bluepad32OnTheChipPairsWithAControllerAndReadsIt(string model, string product)
+        [InlineData("DualShock 4", "DualShock 4", "054c", "09cc", -508, 1020)]
+        [InlineData("DualSense", "DualSense", "054c", "0ce6", -508, 1020)]
+        [InlineData("Xbox Wireless", "XBox One", "045e", "02e0", -511, 1023)]   // 16-bit sticks and 10-bit triggers: finer than the Sony pads' 8 bits
+        public void Bluepad32OnTheChipPairsWithAControllerAndReadsIt(string model, string name, string vendor, string product, int up, int full)
         {
             string elf = Environment.GetEnvironmentVariable("RW_ESP32_BP32_ELF")!;
             var w = new WorldDocument();
@@ -72,9 +73,13 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True(pad.Connected, pad.Status);
             string text = Serial();
             Assert.Contains("BAGLANDI", text);
-            Assert.Contains($"model={model} vid=054c pid={product}", text);
-            Assert.Equal(255, pad.Feedback.Red);   // setColorLED(255, 0, 0) in the host's output report
-            Assert.Equal(0, pad.Feedback.Green);
+            Assert.Contains($"model={name} vid={vendor} pid={product}", text);
+            if (vendor == "054c")
+            {
+                Assert.Equal(255, pad.Feedback.Red);   // setColorLED(255, 0, 0) in the host's output report (an Xbox controller has no lightbar)
+                Assert.Equal(0, pad.Feedback.Green);
+            }
+
             Assert.True(pad.Feedback.StrongMotor > 0 || pad.Feedback.WeakMotor > 0, "rumble");
 
             // the sticks and triggers in Bluepad32's units, as a DualShock 4's 8-bit values give them back
@@ -86,8 +91,8 @@ namespace RobotTwin.CoreSim.Tests
             Dump();
             var last = Serial().Split('\n').Last(l => l.StartsWith("x=", StringComparison.Ordinal));
             _out.WriteLine(last);
-            Assert.Contains("x=256 y=-508", last);   // 512·0.5 → 64 + 127 → (191 − 127)·4; −511 → 0 → −508
-            Assert.Contains("gaz=1020", last);        // 1023 → 255 → 1020
+            Assert.Contains($"x=256 y={up}", last);   // a Sony pad: 512·0.5 → 64 + 127 → (191 − 127)·4; −511 → 0 → −508
+            Assert.Contains($"gaz={full}", last);     // 1023 → 255 → 1020 on 8 bits
             Assert.Contains("tus=0x0081", last);      // ✕ = A, and R2 pressed sets its digital bit too (as the pads do)
 
             // switched off it leaves; on again it pages the board and is back, bonded

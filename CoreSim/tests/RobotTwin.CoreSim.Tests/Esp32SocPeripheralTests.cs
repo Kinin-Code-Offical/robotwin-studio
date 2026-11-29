@@ -826,10 +826,7 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Null(RobotTwin.CoreSim.Design.Esp32Parts.EmulatorGap("#include <BLEDevice.h>"));   // [ble] Bluedroid on the emulated controller
             Assert.Null(RobotTwin.CoreSim.Design.Esp32Parts.EmulatorGap("#include <NimBLEDevice.h>"));   // [ble] NimBLE's host too
             Assert.Null(RobotTwin.CoreSim.Design.Esp32Parts.EmulatorGap("#include <BluetoothSerial.h>"));   // [bt-classic] Bluedroid's BR/EDR side too
-            // [bp32-hci] Bluepad32's BTstack too, with a DualShock 4 or a DualSense; an Xbox controller in the world sends it to the fast mode
-            Assert.Null(RobotTwin.CoreSim.Design.Esp32Parts.EmulatorGap("#include <Bluepad32.h>"));
-            Assert.Null(RobotTwin.CoreSim.Design.Esp32Parts.EmulatorGap("#include <Bluepad32.h>", new[] { "DualShock 4", "DualSense" }));
-            Assert.Equal("Bluepad32 (Xbox)", RobotTwin.CoreSim.Design.Esp32Parts.EmulatorGap("#include <Bluepad32.h>", new[] { "DualSense", "Xbox Wireless" }));
+            Assert.Null(RobotTwin.CoreSim.Design.Esp32Parts.EmulatorGap("#include <Bluepad32.h>"));   // [bp32-hci] Bluepad32's own BTstack too
             Assert.Equal("Bluetooth", RobotTwin.CoreSim.Design.Esp32Parts.EmulatorGap("#include <BleGamepad.h>"));
             Assert.Null(RobotTwin.CoreSim.Design.Esp32Parts.EmulatorGap("// WiFi.h is not used here"));
         }

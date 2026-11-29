@@ -7,7 +7,8 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
 {
     /// <summary>
     /// [bp32-hci] Game controllers as a host stack on the emulated chip (Bluepad32 on BTstack) meets them over BR/EDR:
-    /// the controller stands in for a Sony DualShock 4 or DualSense (Bluetooth HID devices). In pairing mode it answers inquiries
+    /// the controller stands in for a Sony DualShock 4 or DualSense or a Microsoft Xbox Wireless Controller (Bluetooth HID
+    /// devices). In pairing mode it answers inquiries
     /// (its class of device: a peripheral, a gamepad; its EIR: "Wireless Controller") and pages; its SDP server has the
     /// PnP record (Sony's vendor ID, its product ID) and the HID record; the host opens its HID control and interrupt
     /// channels, pairs with Secure Simple Pairing (Just Works) and gets its input reports: the basic 0x01 report until it
@@ -15,8 +16,10 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
     /// the controller's report rate. Its feature reports (calibration 0x02, firmware 0xA3) answer as a DualShock 4's do,
     /// and the host's output report 0x11 sets its lightbar and motors. A DualSense answers its pairing information (0x09),
     /// firmware (0x20) and calibration (0x05), sends its basic report until the host's first output report 0x31, then its
-    /// full 0x31 report; the output's valid flags say which of its motors, lightbar and player LEDs change. A bonded
-    /// controller switched on pages the host and opens the channels itself.
+    /// full 0x31 report; the output's valid flags say which of its motors, lightbar and player LEDs change. An Xbox
+    /// controller (firmware 4.8, as Bluepad32 tells it by its HID descriptor's length) has its descriptor read over SDP and
+    /// sends report 0x01 (16-bit sticks, 10-bit triggers, a hat, fifteen buttons) and its battery in 0x04; its output
+    /// report 0x03 drives the motors. A bonded controller switched on pages the host and opens the channels itself.
     /// </summary>
     public sealed partial class Esp32HciController
     {
@@ -59,8 +62,8 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
             _ => (0x045E, 0x02E0),
         };
 
-        /// <summary>The models the controller can stand in for so far (an Xbox controller's HID descriptor is not built yet).</summary>
-        private static bool PadModelled(int model) => model == DualShock4 || model == DualSense;
+        /// <summary>The models the controller can stand in for.</summary>
+        private static bool PadModelled(int model) => model == DualShock4 || model == DualSense || model == Xbox;
 
         // ---------------------------------------------------------------- inquiry filters and periodic inquiry
 
@@ -159,7 +162,38 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
 
         private static byte[] DeBool(bool v) => new byte[] { 0x28, (byte)(v ? 1 : 0) };
 
-        private static byte[] DeBytes(byte[] b) => new byte[] { 0x25, (byte)b.Length }.Concat(b).ToArray();
+        private static byte[] DeBytes(byte[] b) =>
+            (b.Length <= 255 ? new byte[] { 0x25, (byte)b.Length } : new byte[] { 0x26, (byte)(b.Length >> 8), (byte)b.Length }).Concat(b).ToArray();
+
+        /// <summary>
+        /// An Xbox Wireless Controller's HID report descriptor on its firmware 4.8 (334 octets, the length Bluepad32 tells
+        /// that firmware by): report 1 the gamepad (X, Y, Z, Rz 16-bit; brake and accelerator 10-bit; a hat 1–8 with a null
+        /// state; buttons 1–15; AC Back), report 2 AC Home, report 3 the force feedback output (actuators, four magnitudes
+        /// 0–100, duration, start delay, loop count), report 4 the battery strength.
+        /// </summary>
+        private static readonly byte[] XboxDescriptor =
+        {
+            0x05, 0x01, 0x09, 0x05, 0xA1, 0x01,
+            0x85, 0x01,
+            0x09, 0x01, 0xA1, 0x00, 0x09, 0x30, 0x09, 0x31, 0x15, 0x00, 0x27, 0xFF, 0xFF, 0x00, 0x00, 0x95, 0x02, 0x75, 0x10, 0x81, 0x02, 0xC0,
+            0x09, 0x01, 0xA1, 0x00, 0x09, 0x32, 0x09, 0x35, 0x15, 0x00, 0x27, 0xFF, 0xFF, 0x00, 0x00, 0x95, 0x02, 0x75, 0x10, 0x81, 0x02, 0xC0,
+            0x05, 0x02, 0x09, 0xC5, 0x15, 0x00, 0x26, 0xFF, 0x03, 0x95, 0x01, 0x75, 0x0A, 0x81, 0x02, 0x15, 0x00, 0x25, 0x00, 0x75, 0x06, 0x95, 0x01, 0x81, 0x03,
+            0x05, 0x02, 0x09, 0xC4, 0x15, 0x00, 0x26, 0xFF, 0x03, 0x95, 0x01, 0x75, 0x0A, 0x81, 0x02, 0x15, 0x00, 0x25, 0x00, 0x75, 0x06, 0x95, 0x01, 0x81, 0x03,
+            0x05, 0x01, 0x09, 0x39, 0x15, 0x01, 0x25, 0x08, 0x35, 0x00, 0x46, 0x3B, 0x01, 0x66, 0x14, 0x00, 0x75, 0x04, 0x95, 0x01, 0x81, 0x42,
+            0x75, 0x04, 0x95, 0x01, 0x15, 0x00, 0x25, 0x00, 0x35, 0x00, 0x45, 0x00, 0x65, 0x00, 0x81, 0x03,
+            0x05, 0x09, 0x19, 0x01, 0x29, 0x0F, 0x15, 0x00, 0x25, 0x01, 0x75, 0x01, 0x95, 0x0F, 0x81, 0x02, 0x15, 0x00, 0x25, 0x00, 0x75, 0x01, 0x95, 0x01, 0x81, 0x03,
+            0x05, 0x0C, 0x0A, 0x24, 0x02, 0x15, 0x00, 0x25, 0x01, 0x95, 0x01, 0x75, 0x01, 0x81, 0x02, 0x15, 0x00, 0x25, 0x00, 0x75, 0x07, 0x95, 0x01, 0x81, 0x03,
+            0x05, 0x0C, 0x09, 0x01, 0x85, 0x02, 0xA1, 0x01, 0x05, 0x0C, 0x0A, 0x23, 0x02, 0x15, 0x00, 0x25, 0x01, 0x95, 0x01, 0x75, 0x01, 0x81, 0x02, 0x15, 0x00, 0x25, 0x00, 0x75, 0x07, 0x95, 0x01, 0x81, 0x03, 0xC0,
+            0x05, 0x0F, 0x09, 0x21, 0x85, 0x03, 0xA1, 0x02,
+            0x09, 0x97, 0x15, 0x00, 0x25, 0x01, 0x75, 0x04, 0x95, 0x01, 0x91, 0x02, 0x15, 0x00, 0x25, 0x00, 0x75, 0x04, 0x95, 0x01, 0x91, 0x03,
+            0x09, 0x70, 0x15, 0x00, 0x25, 0x64, 0x75, 0x08, 0x95, 0x04, 0x91, 0x02,
+            0x09, 0x50, 0x66, 0x01, 0x10, 0x55, 0x0E, 0x15, 0x00, 0x26, 0xFF, 0x00, 0x75, 0x08, 0x95, 0x01, 0x91, 0x02,
+            0x09, 0xA7, 0x15, 0x00, 0x26, 0xFF, 0x00, 0x75, 0x08, 0x95, 0x01, 0x91, 0x02,
+            0x65, 0x00, 0x55, 0x00, 0x09, 0x7C, 0x15, 0x00, 0x26, 0xFF, 0x00, 0x75, 0x08, 0x95, 0x01, 0x91, 0x02,
+            0xC0,
+            0x05, 0x06, 0x09, 0x20, 0x85, 0x04, 0x15, 0x00, 0x26, 0xFF, 0x00, 0x75, 0x08, 0x95, 0x01, 0x81, 0x02,
+            0xC0,
+        };
 
         /// <summary>The controller's records: HID (its two channels, its descriptor) and PnP information (its vendor and product).</summary>
         private static List<(uint Handle, int[] Uuids, List<(int Id, byte[] Value)> Attributes)> PadRecords(int model)
@@ -180,7 +214,7 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
                 (0x0203, DeU8(0x00)),
                 (0x0204, DeBool(true)),
                 (0x0205, DeBool(true)),
-                (0x0206, DeSeq(DeSeq(DeU8(0x22), DeBytes(PadDescriptor)))),
+                (0x0206, DeSeq(DeSeq(DeU8(0x22), DeBytes(model == Xbox ? XboxDescriptor : PadDescriptor)))),
                 (0x0207, DeSeq(DeSeq(DeU16(0x0409), DeU16(0x0100)))),
                 (0x020E, DeBool(false)),
             };
@@ -219,6 +253,8 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
 
             pad.Attached = true;
             pad.NextReport = _now + PadReportPeriod;
+            if (pad.Model == Xbox && _radio.PadInput(c.Peer, _now, out _) is { } first)
+                Data(link, pad.Interrupt!, new byte[] { 0xA1, 0x04, (byte)Math.Max(0, Math.Min(255, first.Battery)) });   // its battery strength
             Log?.Invoke($"BT: {Mac(c.Peer)} kumandasının HID kanalları açıldı");
         }
 
@@ -293,6 +329,14 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
                 (byte, byte)? motors = (flags & 0x01) != 0 ? (q[7], q[8]) : null;
                 _radio.PadOutput(c.Peer, light, motors, _now);
             }
+            else if (c.Pad.Model == Xbox && q.Length >= 7 && q[1] == 0x03)
+            {
+                // the actuators (weak 1, strong 2) and their magnitudes 0–100; a stop clears them all
+                byte enable = q[2];
+                byte Level(byte m) => (byte)Math.Min(255, (int)Math.Round(Math.Min(100, (int)m) * 255 / 100.0));
+                byte weak = (enable & 0x01) != 0 ? Level(q[6]) : (byte)0, strong = (enable & 0x02) != 0 ? Level(q[5]) : (byte)0;
+                _radio.PadOutput(c.Peer, null, (weak, strong), _now);
+            }
             else if (c.Pad.Model == DualSense && q.Length >= 51 && q[1] == 0x31)
             {
                 c.Pad.Extended = true;
@@ -304,7 +348,59 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
             }
         }
 
-        private byte[]? PadReport(Bredr c, bool extended) => c.Pad!.Model == DualSense ? Ds5Report(c, extended) : Ds4Report(c, extended);
+        private byte[]? PadReport(Bredr c, bool extended) => c.Pad!.Model switch
+        {
+            DualSense => Ds5Report(c, extended),
+            Xbox => XboxReport(c),
+            _ => Ds4Report(c, extended),
+        };
+
+        /// <summary>
+        /// An Xbox Wireless Controller's report 0x01 (17 octets, firmware 4.8): X, Y, Z (right X), Rz (right Y) unsigned
+        /// 16-bit about 32768, brake and accelerator 0–1023, the hat 1–8 (0: none), buttons by their usage (A 1, B 2, X 4,
+        /// Y 5, LB 7, RB 8, View 11, Menu 12, Xbox 13, LS 14, RS 15), AC Back.
+        /// </summary>
+        private byte[]? XboxReport(Bredr c)
+        {
+            var s = _radio?.PadInput(c.Peer, _now, out _);
+            if (s == null) return null;
+            var r = new byte[17];
+            r[0] = 0x01;
+            void W(int at, int v)
+            {
+                r[at] = (byte)v;
+                r[at + 1] = (byte)(v >> 8);
+            }
+
+            int Axis(int v) => Math.Max(0, Math.Min(65535, v * 64 + 32768));
+            W(1, Axis(s.X));
+            W(3, Axis(s.Y));
+            W(5, Axis(s.RX));
+            W(7, Axis(s.RY));
+            W(9, Math.Max(0, Math.Min(1023, s.Brake)));
+            W(11, Math.Max(0, Math.Min(1023, s.Throttle)));
+            int hat = Hat(s.Dpad);
+            r[13] = (byte)(hat == 8 ? 0 : hat + 1);
+            int b = 0;
+            void Bit(bool on, int usage)
+            {
+                if (on) b |= 1 << (usage - 1);
+            }
+
+            Bit((s.Buttons & 0x0001) != 0, 1);
+            Bit((s.Buttons & 0x0002) != 0, 2);
+            Bit((s.Buttons & 0x0004) != 0, 4);
+            Bit((s.Buttons & 0x0008) != 0, 5);
+            Bit((s.Buttons & 0x0010) != 0, 7);
+            Bit((s.Buttons & 0x0020) != 0, 8);
+            Bit((s.Misc & 0x02) != 0, 11);
+            Bit((s.Misc & 0x04) != 0, 12);
+            Bit((s.Misc & 0x01) != 0, 13);
+            Bit((s.Buttons & 0x0100) != 0, 14);
+            Bit((s.Buttons & 0x0200) != 0, 15);
+            W(14, b);
+            return r;
+        }
 
         /// <summary>
         /// A DualSense's input report over Bluetooth: the basic 0x01 until the host's first output report, then the full

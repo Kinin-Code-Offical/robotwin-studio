@@ -14,7 +14,7 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
     /// routers, beacons, IR remotes / IR LEDs / IR receivers, and the world's obstacles and
     /// bodies as attenuators. Positions are read live from the objects' poses.
     /// </summary>
-    public static partial class WorldRadio
+    public static class WorldRadio
     {
         private static readonly byte[] EspressifOui = { 0x24, 0x0A, 0xC4 };
         private static readonly byte[] SonyOui = { 0xA0, 0xAB, 0x51 };
@@ -136,7 +136,7 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
                 {
                     case WirelessParts.GamepadId:
                     {
-                        string model = Text(p, "model", GamepadDefaultModel);
+                        string model = Text(p, "model", "DualSense");
                         var kind = model.Contains("DualShock") ? GamepadModel.DualShock4 : model.Contains("Xbox") ? GamepadModel.Xbox : GamepadModel.DualSense;
                         var pad = m.Add(new GamepadNode(o.Id, o.Name, MacFor(o.Id, kind == GamepadModel.Xbox ? MicrosoftOui : SonyOui), kind));
                         pad.Position = Pos(o, 0.02);

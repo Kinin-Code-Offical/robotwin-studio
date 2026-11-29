@@ -476,7 +476,7 @@ namespace RobotTwin.CoreSim.Automation
             {
                 bool msvc = Esp32SketchCompiler.IsToolchainAvailable;
                 // [esp32hw] as the app does: a sketch the fast mode cannot build (a library it lacks) runs its real-chip build
-                if (!hardware && msvc && Options.Esp32HardwareBuilder != null && Esp32Parts.EmulatorGap(source!, GamepadModels) == null)
+                if (!hardware && msvc && Options.Esp32HardwareBuilder != null && Esp32Parts.EmulatorGap(source!) == null)
                 {
                     AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Warning,
                         string.Format(System.Globalization.CultureInfo.InvariantCulture, Esp32Parts.FastModeFallback, "derleme hatası")));
@@ -514,12 +514,9 @@ namespace RobotTwin.CoreSim.Automation
         /// [esp32hw] A hardware-compatible ESP32: the sketch's real-chip build on the Xtensa emulator, as the app runs it. Null
         /// (after saying why) when the sketch needs what the emulator lacks or there is no build: the board runs as the fast mode.
         /// </summary>
-        /// <summary>[bp32-hci] The models of the run's game controllers (a world's); null when it has none to say.</summary>
-        protected virtual IEnumerable<string>? GamepadModels => null;
-
         private IEsp32Board? AttachEmulatedEsp32(BoardInfo board, string source)
         {
-            if (Esp32Parts.EmulatorGap(source, GamepadModels) is { } gap)
+            if (Esp32Parts.EmulatorGap(source) is { } gap)
             {
                 AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Warning, string.Format(System.Globalization.CultureInfo.InvariantCulture, Esp32Parts.HardwareModeGapNotice, gap)));
                 return null;
