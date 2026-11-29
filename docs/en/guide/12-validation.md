@@ -123,7 +123,9 @@ Every other block of the stack is 2 mm off centre, so no interface is symmetric.
 | Convective energy balance of a heated plate | 18.797 K | 18.798 K | +0.001 K | +0.005 % | ±2 % |
 | A 20 mm steel cube in the world, 10 s from 80 °C in still 20 °C air (lumped heat balance: h 10.45 W/m²K and radiation at ε 0.3) | 79.4057 °C | 79.4057 °C | 0 K | 0 % | ±1 % of the cooling |
 | A stalled TT motor on 4×AA: when its winding passes 130 °C and burns (can ~14 J/K, ~35 K/W to the air, winding ~45 K above the can) | ~220 s | 203 s | — | — | 150–600 s |
-| An 80 °C steel block in a glass of water, 3 s: the heat the water and the glass take over the heat the block gives (194.1 + 4.3 J / 198.6 J) | 1 | 0.999 | −0.001 | −0.1 % | 0.97–1.0 |
+| An 80 °C steel block in a glass of water, 3 s: the heat the water and the glass take over the heat the block gives (183.2 + 2.5 J / 186.5 J) | 1 | 0.996 | −0.004 | −0.4 % | 0.97–1.0 |
+| A column of water in a glass warmed from 20 to 80 °C, 0.9 s: its height ratio against the density ratio (Kell: 998.2 / 971.8) | ×1.0272 | ×1.0289 | +0.0017 | +6 % (of the rise) | ±30 % of the rise |
+| A 600 °C steel block dropped into 99.5 °C water in a glass, 100 °C room, 3 s: the water's warming + the glass + the latent heat of what boiled (193 + 10.1 + 1866 J) over the heat the block gives (2082 J); the water at 100.0000 °C, 0.827 g boiled | 1 | 0.994 | −0.006 | −0.6 % | 0.95–1.0 |
 | A 10 Ω 2 W resistor on 4×AA, still air, 240 s: the part's temperature against 25 °C + P·R_th (datasheet 42.5 K/W) | 148.8 °C | 147.8 °C | −1.0 K | −0.8 % (of the rise) | −5 / +3 % |
 | The same resistor unpowered, screwed to an 80 °C steel block, 60 s: the part's temperature against its world body's | 45.65 °C | 45.42 °C | −0.23 K | — | ±0.5 K |
 | The same resistor in a 4 m/s draught, 240 s: its rise over still air's P·R_th (89.7 K / 124.1 K) | < 1 | 0.72 | — | — | 0.5–0.93 |
@@ -209,11 +211,11 @@ While the block falls, the cell is 3.3 mm and the flow is still developing (the 
 | Interior density of still water | 998.2 kg/m³ | 999.8 kg/m³ | +1.6 kg/m³ | +0.16 % | ±1 % |
 | Largest compression | 0 | 1.02 % | +1.02 % | — | 3 % |
 | Weight of the water carried by a free container | 1.6922 N | 1.6922 N | 0 N | 0.0 % | ±3 % |
-| Mass of the water in the glass when the world starts (ρV) | 192.67 g | 192.67 g | 0 g | 0 % | ±0.01 % |
+| Mass of the water in the glass when the world starts (ρV, at the room's 25 °C: ρ 997.05 kg/m³) | 192.45 g | 192.45 g | 0 g | 0 % | ±0.01 % |
 | Water in the glass 0.2 s after the start: rms speed / compression | 0 / 0 | 21.9 mm/s / 1.04 % | +21.9 mm/s / +1.04 % | — | < 30 mm/s / < 2 % |
 | Glass of water template: water poured into the bowl (ESP32 + SG90) | — | 97 % | — | — | > 60 % |
 | Dam break, front x/a (Martin & Moyce 1952), T = 0.84 … 2.98 | 1.22 … 3.67 | 1.25 … 3.82 | — | +2.8 … +7.8 % | ±12 % |
-| Precise render, glass of water: particles / mass / largest compression | — / 192.67 g / 0 | 41 760 / 192.7 g / 0.01 % | — | — | tolerance 0.2 % |
+| Precise render, glass of water: particles / mass / largest compression | — / 192.45 g / 0 | 41 760 / 192.45 g / 0.01 % | — | — | tolerance 0.2 % |
 | Viscosity with temperature (CRC): water at 80 °C / glycerol at 40 °C | 0.355 mPa·s / 0.284 Pa·s | 0.355 mPa·s / 0.284 Pa·s | — | +0.03 / +0.1 % | ±2 / ±3 % |
 | Honey held at 40 °C, the viscosity its solver runs with (over its 20 °C one) | ~0.1 | 0.0951 | — | — | 0.08–0.12 |
 | A 20 mm steel cube at 80 °C dropped into 20 °C water: cooling in 2 s, in water / in air (water ~500 W/m²K) | — | 4.338 K / 0.132 K | — | ×33 | > ×15 |

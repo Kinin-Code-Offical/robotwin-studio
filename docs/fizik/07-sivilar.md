@@ -79,7 +79,7 @@ Bir alt adımda hiçbir parçacık, parçacık aralığının 0,3'ünden fazla y
 **Render** her şeyi tam hesaplar; ne kadar sürdüğü önemsizdir:
 
 - Sıvının alt adımı doğruluk ayarının fizik adımından uzun olmaz (Hassas'ta 0,1 ms); uyku yoktur.
-- Sıvı, dünya başlarken hacmini tam dolduran bir ızgarayla (yükseklikte tam sayıda katman) kurulur, kütlesi ρ·V'ye eşitlenir ve zaman ilerlemeden yoğunluk kısıtı izdüşürülerek durgun hâle getirilir: su ilk andan gerçek kütlesinde ve yoğunluğunda, hareketsiz başlar.
+- Sıvı, dünya başlarken hacmini tam dolduran bir ızgarayla (yükseklikte tam sayıda katman) kurulur, kütlesi başlangıç sıcaklığının yoğunluğuyla ρ(T₀)·V'ye eşitlenir ve zaman ilerlemeden yoğunluk kısıtı izdüşürülerek durgun hâle getirilir: su ilk andan gerçek kütlesinde ve yoğunluğunda, hareketsiz başlar.
 - Basınç, en büyük sıkışma bir toleransın altına inene kadar yinelenir (Hassas'ta %0,2, Referans'ta %0,05); sabit bir yineleme sayısıyla yetinilmez.
 - Doğruluk ayarına göre 8 000–120 000 parçacık kullanılır (Hassas'ta 40 000).
 - Yüzey daha ince bir ızgarada çıkarılır.
@@ -113,12 +113,31 @@ Cam ve akrilik parçalar sıvıdan sonra çizilir; bu sayede su bardağın için
 Sayılar [12. Doğrulama](../kullanim/12-dogrulama.md) sayfasındadır:
 
 - **Durgun su:** 6 cm su, yan duvara hidrostatik kuvvetini %2 içinde uygular. İç yoğunluk gerçek yoğunluğun %0,2 içindedir, en büyük sıkışma %1'in altındadır (render'ın 0,1 ms adımında %0,01).
-- **Başlangıç:** bardaktaki su dünya başlarken tam ρV kütlesinde ve hareketsizdir.
+- **Başlangıç:** bardaktaki su dünya başlarken tam ρV kütlesinde (odanın 25 °C'sinde ρ 997,05 kg/m³) ve hareketsizdir.
 - **Serbest kap:** zemindeki serbest bir kap, içindeki suyun ağırlığını %0,1 içinde taşır.
 - **Baraj yıkılması:** su cephesi Martin ve Moyce (1952) deneyinin %3–8 önündedir. Sayısal yöntemler bu deneyde genelde önde gider, çünkü deneyde kapak bir anda kalkmamıştır.
 
+## Sıcaklık, yoğunluk ve kaynama
+
+Sıvının tek bir sıcaklığı vardır (karıştığı varsayılır); ıslattığı parçalarla ve serbest yüzeyinden havayla ısı alışverişi yapar ([Isı](03-isi.md)).
+
+- **Akmazlık:** Andrade, $`\mu(T) = \mu_{20}\,e^{B(1/T - 1/293{,}15)}`$; kaynama noktasına kadar (en çok 250 °C).
+- **Yoğunluk:** suda Kell'in (1975) denklemi, 0–100 °C'de tablolara %0,01 içinde; öbür sıvılarda $`\rho(T) = \rho_{20}/(1 + \beta\,(T - 20))`$. Parçacıkların kütlesi değişmez, kısıtın $`\rho_0`$'ı o sıcaklığınkidir: ısınan sıvı genleşir. Sıcak yerleştirilen sıvının kütlesi $`\rho(T_0)\,V`$'dir.
+- **Kaynama:** sıvı kaynama noktasının üstüne çıkmaz. Isı adımında o sıcaklıktaki net ısı girişi $`P`$ buhara gider; $`\Delta m = P\,\Delta t / L`$ kadar kütle, en üstteki parçacıklardan başlayarak yüzeyden eksilir.
+
+| Sıvı | ρ (20 °C, kg/m³) | β (1/K) | Kaynama | L (MJ/kg) |
+| --- | --- | --- | --- | --- |
+| Su | 998,2 | Kell | 100 °C | 2,257 |
+| Deniz suyu | 1024,8 | suyun eğrisi | 100,6 °C | 2,26 |
+| Etil alkol | 789,3 | 1,09·10⁻³ | 78,4 °C | 0,846 |
+| Süt | 1030 | suyun eğrisi | 100,2 °C | 2,26 |
+| Ayçiçek yağı | 919 | 7·10⁻⁴ | kaynamaz | — |
+| Gliserin | 1261 | 5·10⁻⁴ | 290 °C | 0,97 |
+| Bal | 1420 | 5·10⁻⁴ | kaynamaz | — |
+
 ## Sınırlar
 
+- **Buhar yok:** kaynayan sıvının buharı (basıncı, yoğuşması) modellenmez; kaynama noktasının altında buharlaşma yoktur.
 - **Parçacıktan ince film yok:** bir parçacıktan ince bir tabaka (kuru tabana yayılan ilk su gibi) parçalara bölünür. Canlı görüntüde parçacık 3–4 mm'dir, Hassas render'da 1,7 mm, Referans'ta 1,2 mm. Döken bir bardağın dış yüzünden süzülen ince film de bu yüzden görünmez.
 - **Kaba çözünürlükte yüzey gerilimi:** birkaç parçacık yarıçaplı bir damla salınmaz. Parçacıklar düzenli bir dizide kilitlenir ve küçük Laplace basıncı onları yeniden dizemez. Yüzey gerilimi büyük ölçekte (akışı ve tabakayı bir arada tutmak, ıslatma) doğru etkir, milimetre altı dinamikte etkimez.
 - **Hava kabarcığı yok:** sıvının içinde hava kabarcığı oluşmaz.

@@ -396,7 +396,11 @@ Sonraki sürümlere bırakılanlar (büyük sürümle bağlantısız): RP2040 ve
   - 2212, 2204 boyunda çiziliyordu; pervanesi başsız koşudakinden 14 mm alçaktaydı. Artık 32 mm.
   - Dokuz motor ön ayarında uygulamanın ve başsız koşunun çarpışma kutusu, kütlesi ve mil portu birebir aynı (uygulamanın kendi koşucusundan okunup karşılaştırıldı). 40 şablon uygulamanın koşucusunda 20 s arızasız çalışıyor.
 - [ ] Kalan: 130 motorunun gövdesi 2,5 mm zemine giriyor (yuvarlak yanı altta, ekseni 7,5 mm'de); uygulamada ve başsız koşuda aynı.
-- [ ] Kalan: ısıl genleşme. Kiriş modelinde eksenel serbestlik yok; ısınan, iki ucu tutulmuş bir çubuğun gerilmesi ya da bimetal eğilmesi modellenmiyor. Sıvının yoğunluğu sıcaklıkla değişmiyor, sıvı kaynamıyor.
+- [x] **Sıvının yoğunluğu sıcaklığıyla değişiyor, sıvı kaynıyor** (`SharedPhysicsTests`):
+  - Yoğunluk: suda Kell'in denklemi (80 °C'de 971,8 kg/m³), öbürlerinde genleşme katsayısı (etil alkol 1,09e-3/K, yağ ~7e-4/K). Parçacıklar kütlelerini korur, sıcak yoğunluğa tutulur: 20 °C'den 80 °C'ye ısınan su sütunu ×1,0289 uzuyor (yoğunluklar ×1,0272). Sıcak yerleştirilen sıvı hacmini o sıcaklığın yoğunluğuyla doldurur.
+  - Bulunuşu: önce 20 °C yoğunluğuyla kurulup ilk ısı adımında ısınıyordu; 99,5 °C'lik su bir anda %4 şişiyor ve içine düşen bloğu bardaktan 38 cm yukarı atıyordu.
+  - Kaynama: kaynama noktasında (su 100 °C, etil alkol 78,4 °C; deniz suyu, süt ve gliserin kendi noktalarında) sıcaklık orada kalır, gelen fazla ısı gizli ısısıyla kütleyi buharlaştırır, kaynayan kütle yüzeyden parçacık parçacık eksilir, başlaması olay olarak bildirilir. 600 °C'lik çelik blok 99,5 °C'lik suya atılınca su 100,0000 °C'de kalıyor, 3 s'de 0,827 g kaynıyor (23 parçacık); bloğun verdiği ısının %99,4'ü su, bardak ve gizli ısıda. Yağ ve bal kaynamaz (önce duman çıkarır ya da karamelleşir); akmazlık artık kaynama noktasına kadar (en çok 250 °C) izleniyor.
+- [ ] Kalan: ısıl genleşme. Kiriş modelinde eksenel serbestlik yok; ısınan, iki ucu tutulmuş bir çubuğun gerilmesi ya da bimetal eğilmesi modellenmiyor. Kaynayan sıvının buharı (basınç, yoğuşma) ve kaynama noktasının altındaki buharlaşma yok.
 
 ## G. Elektronik ile dünya arasındaki kopukluklar (29 Kasım 2026)
 

@@ -23,6 +23,14 @@ namespace RobotTwin.CoreSim.Sandbox
             // surface to the air, the parts it wets with their conductance, and its temperature at the start of the thermal step
             internal double T = double.NaN, T0, Capacity, GAir;
 
+            // [shared] boiling: the power going into vapour at the last sweep (W), what has boiled but is not yet a whole
+            // particle (kg), and whether it is boiling now (reported once each time it starts)
+            internal double BoilPower, BoilPending;
+            internal bool Boiling;
+
+            /// <summary>[shared] How much of it has boiled away (kg).</summary>
+            public double Boiled { get; internal set; }
+
             /// <summary>[shared] The liquid's temperature (°C).</summary>
             public double Temperature => T;
 
@@ -148,7 +156,11 @@ namespace RobotTwin.CoreSim.Sandbox
                 liquid.SleepEnabled = Liquid.Sleep;
                 liquid.CompressionTolerance = Liquid.CompressionTolerance;
                 if (o.Parameters.TryGetValue("liquid.iterations", out var its) && int.TryParse(its, out int iv)) liquid.Iterations = Math.Max(1, Math.Min(20, iv));
-                liquid.SetTotalMass(kind.Density * volume);
+                // [shared] the volume placed is the liquid at its starting temperature: the mass that fills it at that density,
+                // held to it (built at 20 °C's and warmed at the first thermal step, 99.5 °C water swelled 4 % at once and threw
+                // what was falling into it out of the glass)
+                liquid.DensityFactor = kind.DensityAt(Param(o, "temperature", world.Environment.AmbientC)) / kind.Density;
+                liquid.SetTotalMass(liquid.RestDensity * volume);
                 liquid.Settle(Scene);   // at rest, at the real density, before the world starts
                 _liquids.Add(new LiquidItem(o, liquid));
             }

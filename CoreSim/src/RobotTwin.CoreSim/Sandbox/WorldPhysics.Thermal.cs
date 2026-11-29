@@ -246,6 +246,23 @@ namespace RobotTwin.CoreSim.Sandbox
             _motorThermal.Add(mt);
         }
 
+        /// <summary>
+        /// [shared] What boils away in a thermal step (its vapour power × the step / its latent heat) leaves the liquid's free
+        /// surface, its highest particles, a particle's mass at a time; each start of boiling is reported.
+        /// </summary>
+        private void Boil(LiquidItem l, double h)
+        {
+            var kind = l.Body.Kind;
+            double kg = l.BoilPower * h / kind.LatentHeat;
+            l.Boiled += kg;
+            l.BoilPending += kg;
+            int n = (int)Math.Floor(l.BoilPending / Math.Max(1e-12, l.Body.Mass));
+            if (n > 0) l.BoilPending -= l.Body.Evaporate(n) * l.Body.Mass;
+            if (l.Boiling) return;
+            l.Boiling = true;
+            Scene.Report(new PhysicsEvent(Scene.Time, l.Object.Id, PhysicsEventKind.Impact, $"{l.Object.Name} ({kind.Name}) {kind.BoilingPoint:0.#} °C'de kaynıyor", l.T, false));
+        }
+
         /// <summary>[shared] The thermal resistance (K/W) a part's own parameters state, 0 when it takes its model's default.</summary>
         private double RatedThermalResistance(WorldObject o) =>
             _circuit?.ComponentRef(o.Id) is { } r && _circuit.PartParameters.TryGetValue(r, out var ps) && ps.TryGetValue("rth", out var v)
@@ -475,6 +492,14 @@ namespace RobotTwin.CoreSim.Sandbox
                     }
 
                     l.T = num / den;
+                    // [shared] at its boiling point the liquid stays there: what more comes in (the net inflow at that
+                    // temperature) goes into vapour, its latent heat
+                    l.BoilPower = 0;
+                    if (l.T > l.Body.Kind.BoilingPoint && l.Body.Kind.LatentHeat > 0)
+                    {
+                        l.T = l.Body.Kind.BoilingPoint;
+                        l.BoilPower = num - den * l.T;
+                    }
                 }
 
                 foreach (var n in _thermalNodes)
@@ -511,7 +536,14 @@ namespace RobotTwin.CoreSim.Sandbox
             foreach (var (b, n) in _batteryThermal) b.Thermal.Set(n.T);
             CoupleDevices();
             // [shared] a liquid flows as thick as its temperature makes it (honey at 40 °C runs about ten times thinner)
-            foreach (var l in _liquids) l.Body.ViscosityFactor = l.Body.Kind.ViscosityAt(l.T) / l.Body.Kind.Viscosity;
+            foreach (var l in _liquids)
+            {
+                l.Body.ViscosityFactor = l.Body.Kind.ViscosityAt(l.T) / l.Body.Kind.Viscosity;
+                // [shared] and takes as much room as its temperature makes it (water 2.7 % more at 80 °C than at 20 °C)
+                l.Body.DensityFactor = l.Body.Kind.DensityAt(l.T) / l.Body.Kind.Density;
+                if (l.BoilPower > 0) Boil(l, h);
+                else if (l.T < l.Body.Kind.BoilingPoint - 1) l.Boiling = false;
+            }
             foreach (var n in _thermalNodes)
                 if (!n.Inner) Respond(n);
         }

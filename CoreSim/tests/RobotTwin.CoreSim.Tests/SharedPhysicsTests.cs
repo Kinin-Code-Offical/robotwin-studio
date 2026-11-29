@@ -288,6 +288,95 @@ namespace RobotTwin.CoreSim.Tests
             Assert.InRange(body.ViscosityFactor, LiquidKind.Honey.ViscosityAt(t) / 10 * 0.999, LiquidKind.Honey.ViscosityAt(t) / 10 * 1.001);
         }
 
+        /// <summary>A glass (0.21 kg) holding a column of liquid at a temperature, the room and the glass at it too.</summary>
+        private static (WorldDocument World, WorldObject Glass, WorldObject Liquid) GlassOf(string liquid, double tempC, double column)
+        {
+            var w = new WorldDocument();
+            const double ro = 0.035, height = 0.10, bottom = 0.006, ri = ro - 0.0025 - 0.0005;
+            var glass = w.AddBody("cylinder", 2 * ro, 2 * ro, height, new WorldPose(), "CAM");
+            glass.IsStatic = true;
+            glass.MassKg = 0.21;
+            glass.Parameters["tube.wall"] = "0.0025";
+            glass.Parameters["tube.bottom"] = "0.006";
+            glass.Parameters["temperature"] = tempC.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            var body = w.AddBody("cylinder", 2 * ri, 2 * ri, column, new WorldPose { Z = bottom + 0.0005 }, "PLA");
+            body.Parameters["liquid"] = liquid;
+            body.Parameters["temperature"] = tempC.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            w.Environment.AmbientC = tempC;
+            return (w, glass, body);
+        }
+
+        /// <summary>
+        /// [shared] A warm liquid takes more room: its density follows its temperature (water by Kell's equation, 971.8 kg/m³ at
+        /// 80 °C; ethanol by its β). A glass filled with 80 °C water holds 971.8 kg/m³ of it; a column of 20 °C water warmed to
+        /// 80 °C stands as much taller as its density fell (2.7 %): the particles keep their mass and are held to the warm density.
+        /// </summary>
+        [Fact]
+        public void AWarmLiquidTakesMoreRoom()
+        {
+            Assert.Equal(998.2, LiquidKind.Water.DensityAt(20), 9);
+            Assert.InRange(LiquidKind.Water.DensityAt(80), 971.8 - 0.1, 971.8 + 0.1);    // CRC: 971.80
+            Assert.InRange(LiquidKind.Water.DensityAt(4), 999.95, 1000.0);              // its densest
+            Assert.InRange(LiquidKind.Ethanol.DensityAt(60), 756.3 - 0.1, 756.3 + 0.1);   // 789.3 / (1 + 1.09e-3 · 40)
+
+            var (hw, _, hot) = GlassOf("water", 80, 0.03);
+            var hp = WorldPhysics.Build(hw, new Automation.ApproximateGeometry(hw, Design.PartLibrary.Default).GeometryOf, null);
+            Assert.InRange(hp.Liquids.Single().Body.TotalMass / WorldPhysics.LiquidVolume(hot), 971.8 - 0.1, 971.8 + 0.1);
+
+            double Height(bool warm)
+            {
+                var (w, _, _) = GlassOf("water", 20, 0.03);
+                var p = WorldPhysics.Build(w, new Automation.ApproximateGeometry(w, Design.PartLibrary.Default).GeometryOf, null);
+                for (int i = 0; i < 300; i++) p.Advance(1e-3, null);
+                if (warm) p.Liquids.Single().T = 80;   // warmed through (the test is about its density, not how long heating takes)
+                for (int i = 0; i < 900; i++) p.Advance(1e-3, null);
+                var body = p.Liquids.Single().Body;
+                double z = 0;
+                for (int i = 0; i < body.Count; i++) z += body.Position(i).Z;
+                return z / body.Count - 0.006;   // its centre over the glass's floor: half its height
+            }
+
+            double cold = Height(false), warmed = Height(true), expected = LiquidKind.Water.DensityAt(20) / LiquidKind.Water.DensityAt(80);
+            _out.WriteLine($"centre of the column: at 20 °C {cold * 1000:F3} mm, warmed to 80 °C {warmed * 1000:F3} mm: ×{warmed / cold:F4} (densities ×{expected:F4})");
+            Assert.InRange(warmed / cold, 1 + (expected - 1) * 0.7, 1 + (expected - 1) * 1.3);
+        }
+
+        /// <summary>
+        /// [shared] Water at its boiling point stays there and what more heat comes in boils it away: a 600 °C steel block dropped
+        /// into 99.5 °C water in a 100 °C room. The heat the block loses is what warms the water to 100 °C and the glass, plus the
+        /// latent heat (2.257 MJ/kg) of what boiled away, which left the water's surface as particles.
+        /// </summary>
+        [Fact]
+        public void BoilingWaterStaysAtItsBoilingPointAndWhatBoilsAwayTakesItsLatentHeat()
+        {
+            var (w, glass, liquid) = GlassOf("water", 99.5, 0.03);
+            w.Environment.AmbientC = 100;
+            var block = w.AddBody("box", 0.02, 0.02, 0.02, new WorldPose { Z = 0.045 }, "steel");
+            block.MassKg = 7850 * 0.02 * 0.02 * 0.02;
+            block.Parameters["temperature"] = "600";
+            var p = WorldPhysics.Build(w, new Automation.ApproximateGeometry(w, Design.PartLibrary.Default).GeometryOf, null);
+            var water = p.Liquids.Single();
+            int before = water.Body.Count;
+            double mass0 = water.Body.TotalMass;
+            for (int i = 0; i < 3000; i++) p.Advance(1e-3, null);
+            var steel = RobotTwin.CoreSim.Analysis.Fem.StructuralMaterial.For("steel");
+            var cam = RobotTwin.CoreSim.Analysis.Fem.StructuralMaterial.For("CAM");
+            double lost = block.MassKg!.Value * steel.SpecificHeat * (600 - p.TemperatureOf(block.Id));
+            double warmed = mass0 * LiquidKind.Water.SpecificHeat * (water.Temperature - 99.5);
+            double inGlass = 0.21 * cam.SpecificHeat * (p.TemperatureOf(glass.Id) - 99.5);
+            double latent = water.Boiled * LiquidKind.Water.LatentHeat;
+            int gone = before - water.Body.Count;
+            var boiling = p.DrainEvents().FirstOrDefault(e => e.Message.Contains("kaynıyor"));
+            _out.WriteLine($"3 s: block −{600 - p.TemperatureOf(block.Id):F1} K ({lost:F0} J); water {water.Temperature:F4} °C ({warmed:F0} J), " +
+                           $"glass {p.TemperatureOf(glass.Id):F3} °C ({inGlass:F1} J), boiled {water.Boiled * 1000:F3} g ({latent:F0} J, {gone} particles); " +
+                           $"balance {(warmed + inGlass + latent) / lost:F4}; event: {boiling?.Message}");
+            Assert.InRange(water.Temperature, 99.99, 100.0 + 1e-9);
+            Assert.True(water.Boiled > 1e-4, "the block boils some of it away");
+            Assert.InRange(gone * water.Body.Mass, water.Boiled - water.Body.Mass, water.Boiled);
+            Assert.InRange((warmed + inGlass + latent) / lost, 0.95, 1.0);
+            Assert.NotNull(boiling);
+        }
+
         /// <summary>
         /// [shared] A body shadows the radios where the physics has it now, turned as it is: a steel door moved between two radios
         /// blocks 20 dB of their ray, knocked over it no longer does, and a steel body named in English shadows as one named in

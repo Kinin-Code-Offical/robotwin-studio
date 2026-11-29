@@ -225,7 +225,7 @@ namespace RobotTwin.CoreSim.Tests
             var w = WorldExamples.GlassPour(PartLibrary.Default);
             var physics = WorldPhysics.Build(w, new ApproximateGeometry(w, PartLibrary.Default).GeometryOf, null);
             var water = physics.Liquids.Single();
-            double exact = 998.2 * WorldPhysics.LiquidVolume(water.Object);
+            double exact = water.Body.Kind.DensityAt(w.Environment.AmbientC) * WorldPhysics.LiquidVolume(water.Object);   // [shared] at the room's temperature (25 °C: 997.0 kg/m³)
             _out.WriteLine($"{water.Body.Count} particles, {water.Body.TotalMass * 1000:F2} g (ρV = {exact * 1000:F2} g), kinetic energy {water.Body.KineticEnergy():E2} J");
             Assert.InRange(water.Body.TotalMass / exact, 0.9999, 1.0001);
             Assert.Equal(0, water.Body.KineticEnergy());

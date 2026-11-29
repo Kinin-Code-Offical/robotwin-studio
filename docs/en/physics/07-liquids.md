@@ -79,7 +79,7 @@ No particle moves more than 0.3 spacing in a substep (the CFL condition). As the
 **A render** computes everything in full, however long it takes:
 
 - No liquid substep is longer than the accuracy's physics step (0.1 ms on the finest setting), and there is no sleeping.
-- When the world starts, the liquid is laid out on a lattice that fills its whole volume (a whole number of layers in height), its mass is set to ρ·V, and the density constraint is projected without time passing: the water starts still, at its real mass and density.
+- When the world starts, the liquid is laid out on a lattice that fills its whole volume (a whole number of layers in height), its mass is set to ρ(T₀)·V at its starting temperature's density, and the density constraint is projected without time passing: the water starts still, at its real mass and density.
 - The pressure is iterated until the largest compression falls below a tolerance (0.2 % on the finest everyday setting, 0.05 % on Reference), not for a fixed number of iterations.
 - It uses 8 000–120 000 particles depending on the accuracy setting (40 000 on Hassas).
 - The surface is extracted on a finer grid.
@@ -113,12 +113,31 @@ Glass and acrylic parts are drawn after the liquid, so water shows through a gla
 The numbers are on the [12. Validation](../guide/12-validation.md) page:
 
 - **Water at rest:** 6 cm of water presses on a side wall with its hydrostatic force within 2 %. The interior density is within 0.2 % of the real density, and the largest compression is under 1 % (0.01 % at a render's 0.1 ms step).
-- **Start:** the water in a glass has exactly its ρV mass and is still when the world starts.
+- **Start:** the water in a glass has exactly its ρV mass (at the room's 25 °C, ρ 997.05 kg/m³) and is still when the world starts.
 - **Free container:** a free container on the floor carries the weight of its water within 0.1 %.
 - **Dam break:** the surge front runs 3–8 % ahead of the Martin & Moyce (1952) experiment. Numerical methods usually lead this experiment, because its gate was not removed at once.
 
+## Temperature, density and boiling
+
+A liquid has one temperature (it is taken to mix); it exchanges heat with the parts it wets and with the air over its free surface ([Heat](03-heat.md)).
+
+- **Viscosity:** Andrade, $`\mu(T) = \mu_{20}\,e^{B(1/T - 1/293.15)}`$; up to its boiling point (250 °C at most).
+- **Density:** water by Kell's (1975) equation, within 0.01 % of the tables from 0 to 100 °C; the other liquids $`\rho(T) = \rho_{20}/(1 + \beta\,(T - 20))`$. The particles keep their mass and the constraint's $`\rho_0`$ is the temperature's: a warming liquid expands. A liquid placed warm holds $`\rho(T_0)\,V`$.
+- **Boiling:** a liquid does not rise above its boiling point. At each thermal step the net heat flowing in at that temperature, $`P`$, goes into vapour; $`\Delta m = P\,\Delta t / L`$ leaves its surface, its highest particles first.
+
+| Liquid | ρ (20 °C, kg/m³) | β (1/K) | Boils at | L (MJ/kg) |
+| --- | --- | --- | --- | --- |
+| Water | 998.2 | Kell | 100 °C | 2.257 |
+| Sea water | 1024.8 | water's curve | 100.6 °C | 2.26 |
+| Ethanol | 789.3 | 1.09·10⁻³ | 78.4 °C | 0.846 |
+| Milk | 1030 | water's curve | 100.2 °C | 2.26 |
+| Sunflower oil | 919 | 7·10⁻⁴ | does not boil | — |
+| Glycerol | 1261 | 5·10⁻⁴ | 290 °C | 0.97 |
+| Honey | 1420 | 5·10⁻⁴ | does not boil | — |
+
 ## Limits
 
+- **No vapour:** the vapour of a boiling liquid (its pressure, its condensation) is not modelled, and nothing evaporates below the boiling point.
 - **No film thinner than a particle:** a sheet thinner than one particle (the first water spreading over a dry floor) breaks into pieces. Particles are 3–4 mm in the live view, 1.7 mm in a Hassas render and 1.2 mm on Reference. The film running down the outside of a pouring glass does not appear for the same reason.
 - **Surface tension at coarse resolution:** a drop a few particles in radius does not oscillate. Its particles lock into a regular arrangement that a small Laplace pressure cannot rearrange. Surface tension acts correctly at large scale (holding a stream and a sheet together, wetting), not in sub-millimetre dynamics.
 - **No bubbles:** no air bubbles form in the liquid.

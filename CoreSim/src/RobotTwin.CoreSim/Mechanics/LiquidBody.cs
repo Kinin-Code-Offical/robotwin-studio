@@ -163,8 +163,26 @@ namespace RobotTwin.CoreSim.Mechanics
 
         public double TotalMass => Count * Mass;
 
-        /// <summary>Volume at rest density (m³).</summary>
-        public double Volume => TotalMass / Kind.Density;
+        /// <summary>Volume at rest density (m³): at its temperature's (see <see cref="DensityFactor"/>).</summary>
+        public double Volume => TotalMass / RestDensity;
+
+        /// <summary>
+        /// [shared] The liquid's rest density now over its kind's at 20 °C: its temperature's (<see cref="LiquidKind.DensityAt"/>).
+        /// The particles keep their mass, so a warm liquid takes more room: water stands 2.7 % taller at 80 °C than at 20 °C.
+        /// </summary>
+        public double DensityFactor
+        {
+            get => _densityFactor;
+            set
+            {
+                if (value > 0 && !double.IsInfinity(value)) _densityFactor = value;
+            }
+        }
+
+        private double _densityFactor = 1, _restDensityFactor = 1;
+
+        /// <summary>[shared] The density its particles are held to now (kg/m³).</summary>
+        public double RestDensity => Kind.Density * _densityFactor;
 
         /// <summary>Substeps the last <see cref="Step"/> used.</summary>
         public int LastSubsteps { get; private set; }
@@ -516,7 +534,8 @@ namespace RobotTwin.CoreSim.Mechanics
         /// </summary>
         private bool Rest(double dt, double bodyMove)
         {
-            bool bodiesStill = bodyMove < 2 * Spacing && !BodiesMoved();
+            // [shared] a liquid warming or cooling moves too: it wakes when its density has gone 0.02 % from where it fell asleep
+            bool bodiesStill = bodyMove < 2 * Spacing && !BodiesMoved() && Math.Abs(_densityFactor / _restDensityFactor - 1) < 2e-4;
             if (Asleep)
             {
                 if (bodiesStill)
@@ -562,6 +581,7 @@ namespace RobotTwin.CoreSim.Mechanics
         private void BeginRest()
         {
             _restTime = 0;
+            _restDensityFactor = _densityFactor;
             if (_restX.Length < 3 * Count) _restX = new double[_x.Length];
             for (int i = 0; i < Count; i++)
             {
@@ -734,7 +754,7 @@ namespace RobotTwin.CoreSim.Mechanics
             Lap(3);
             if (AirDrag) Drag(scene, h);
             Lap(4);
-            double rho0 = Kind.Density, maxComp = 0, sumRho = 0;
+            double rho0 = RestDensity, maxComp = 0, sumRho = 0;
             int interior = 0;
             for (int i = 0; i < n; i++)
             {
@@ -757,7 +777,7 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>The density constraint, solved <paramref name="iterations"/> times on the predicted positions (Jacobi).</summary>
         private void Project(int n, int iterations)
         {
-            double rho0 = Kind.Density, m = Mass, eps = 1e-2 / (Spacing * Spacing);
+            double rho0 = RestDensity, m = Mass, eps = 1e-2 / (Spacing * Spacing);
             double wallScale = m / (_s3 * rho0);
             double w0 = W(0);
             double tol = CompressionTolerance;
@@ -1194,7 +1214,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 sb.Append($"[{(_wb[ws] == -2 ? "ground" : "b" + _wb[ws])} d={_wd[ws] * 1000:F2} n=({_wn[3 * ws]:F2},{_wn[3 * ws + 1]:F2},{_wn[3 * ws + 2]:F2}) Φ={_wphi[ws]:F3}{(_wfield[ws] ? " field" : "")}] ");
             }
 
-            sb.Append($"ρ/ρ0={_rho[i] / Kind.Density:F3} nb={_nbCount[i]}");
+            sb.Append($"ρ/ρ0={_rho[i] / RestDensity:F3} nb={_nbCount[i]}");
             return sb.ToString();
         }
 
@@ -1457,7 +1477,7 @@ namespace RobotTwin.CoreSim.Mechanics
             double nu = Kind.KinematicViscosity * ViscosityFactor, sigma = Kind.SurfaceTension;
             if (nu <= 0 && sigma <= 0) return;
             if (nu > 0) Array.Copy(_v, _vsrc, 3 * n);
-            double nd = Kind.Density / Mass;   // particles per m³ at rest
+            double nd = RestDensity / Mass;   // particles per m³ at rest
             double eps = sigma > 0 ? 8 * sigma / (Math.PI * nd * nd * Math.Pow(_h, 5) * CohesionMoment) : 0;
             double a0 = eps / Mass;
             double wallA = nd * a0;   // the half-space pull per unit of its tabulated profile
@@ -1523,7 +1543,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 {
                     // The wall as liquid moving with it: the same Laplacian summed over the half-space beyond it,
                     // ∫ −W'(r)/r dV = 2π ∫_d^h W(z) dz.
-                    double c = 2 * nu * WallViscous(_wd[ws]) / (LatticeSum * _s3) * (Kind.Density / rhoi);
+                    double c = 2 * nu * WallViscous(_wd[ws]) / (LatticeSum * _s3) * (RestDensity / rhoi);
                     diag += c;
                     sx += c * _wv[3 * ws];
                     sy += c * _wv[3 * ws + 1];
@@ -1617,8 +1637,8 @@ namespace RobotTwin.CoreSim.Mechanics
             double rhoAir = scene.AirDensity;
             if (rhoAir <= 0) return;
             const double nuAir = 1.5e-5;
-            double r = Math.Pow(3 * Mass / (4 * Math.PI * Kind.Density), 1.0 / 3);
-            double ratio = 0.375 * rhoAir / Kind.Density / r;
+            double r = Math.Pow(3 * Mass / (4 * Math.PI * RestDensity), 1.0 / 3);
+            double ratio = 0.375 * rhoAir / RestDensity / r;
             for (int i = 0; i < Count; i++)
             {
                 if (_nbCount[i] >= 12) continue;
@@ -1638,12 +1658,39 @@ namespace RobotTwin.CoreSim.Mechanics
         }
 
         /// <summary>Particles that fell far below the ground (off the world) are dropped.</summary>
-        private void Cull(PhysicsScene scene)
+        private void Cull(PhysicsScene scene) => Compact(i => _x[3 * i + 2] < -20);
+
+        /// <summary>
+        /// [shared] Takes <paramref name="n"/> particles off the liquid's free surface, its highest ones: what boils away. Returns
+        /// how many it took.
+        /// </summary>
+        public int Evaporate(int n)
+        {
+            n = Math.Min(n, Count);
+            if (n <= 0) return 0;
+            var depth = new double[Count];
+            var order = new int[Count];
+            for (int i = 0; i < Count; i++)
+            {
+                depth[i] = -_x[3 * i + 2];
+                order[i] = i;
+            }
+
+            Array.Sort(depth, order);   // highest first
+            var gone = new bool[Count];
+            for (int r = 0; r < n; r++) gone[order[r]] = true;
+            Compact(i => gone[i]);
+            Asleep = false;
+            return n;
+        }
+
+        /// <summary>Drops the particles <paramref name="drop"/> picks (by their place now), keeping the others in order.</summary>
+        private void Compact(Func<int, bool> drop)
         {
             int n = Count, w = 0;
             for (int i = 0; i < n; i++)
             {
-                if (_x[3 * i + 2] < -20) continue;
+                if (drop(i)) continue;
                 if (w != i)
                 {
                     for (int c = 0; c < 3; c++)
