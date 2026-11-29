@@ -404,6 +404,17 @@ namespace RobotWin.Studio
             // draws as fast as it can and a Background timer would wait behind it for seconds at a time.
             var timer = new DispatcherTimer(DispatcherPriority.Normal) { Interval = TimeSpan.FromMilliseconds(400) };
             int phase = 0;
+            // [gif] --snapshot out.gif [--frames 40] [--frame-interval 100] [--frame-scale 0.5]: after the wait, frames of the
+            // running page a fixed time apart, written as one looping GIF (the guide's moving pictures)
+            string? Opt(string name) => Environment.GetCommandLineArgs().SkipWhile(a => a != name).Skip(1).FirstOrDefault();
+            bool gif = path.EndsWith(".gif", StringComparison.OrdinalIgnoreCase);
+            int gifCount = int.TryParse(Opt("--frames"), out int fc) && fc > 0 ? fc : 40;
+            int gifInterval = int.TryParse(Opt("--frame-interval"), out int fi) && fi >= 20 ? fi : 100;
+            double gifScale = double.TryParse(Opt("--frame-scale"), NumberStyles.Float, CultureInfo.InvariantCulture, out double fs0) && fs0 > 0 && fs0 <= 1 ? fs0 : 1;
+            var gifCrop = (Opt("--frame-crop") ?? string.Empty).Split(',').Select(x => int.TryParse(x, out int v) ? v : -1).ToArray();   // x,y,w,h in the window's pixels
+            double gifStep = double.TryParse(Opt("--frame-step"), NumberStyles.Float, CultureInfo.InvariantCulture, out double st) && st > 0 ? st : gifInterval / 1000.0;   // simulated seconds a frame
+            var gifFrames = new System.Collections.Generic.List<byte[]>();
+            int gifW = 0, gifH = 0;
             timer.Tick += (_, _) =>
             {
                 phase++;
@@ -434,6 +445,30 @@ namespace RobotWin.Studio
 
                 int extra = wait != null ? (int)(double.Parse(wait, CultureInfo.InvariantCulture) / 0.4) : 0;
                 if (phase < 4 + extra) return;
+                if (gif && gifFrames.Count < gifCount)
+                {
+                    if (gifFrames.Count > 0 && page == "world") window.SnapshotAdvance(gifStep);   // the world goes on between frames
+                    window.UpdateLayout();
+                    var froot = SnapshotTarget ?? (FrameworkElement)window.Content;
+                    froot.UpdateLayout();
+                    var fdpi = VisualTreeHelper.GetDpi(window);
+                    var fshown = froot.LayoutTransform is { } flt && !flt.Value.IsIdentity ? flt.TransformBounds(new Rect(froot.RenderSize)) : new Rect(froot.RenderSize);
+                    var frame = new RenderTargetBitmap((int)Math.Ceiling(fshown.Width * fdpi.DpiScaleX), (int)Math.Ceiling(fshown.Height * fdpi.DpiScaleY),
+                        96 * fdpi.DpiScaleX, 96 * fdpi.DpiScaleY, PixelFormats.Pbgra32);
+                    frame.Render(froot);
+                    BitmapSource cut = gifCrop.Length == 4 && gifCrop.All(v => v >= 0) && gifCrop[2] > 0 && gifCrop[3] > 0
+                        ? new CroppedBitmap(frame, new Int32Rect(gifCrop[0], gifCrop[1], Math.Min(gifCrop[2], frame.PixelWidth - gifCrop[0]), Math.Min(gifCrop[3], frame.PixelHeight - gifCrop[1])))
+                        : frame;
+                    BitmapSource scaled = gifScale < 1 ? new TransformedBitmap(cut, new ScaleTransform(gifScale, gifScale)) : cut;
+                    gifW = scaled.PixelWidth;
+                    gifH = scaled.PixelHeight;
+                    var px = new byte[gifW * gifH * 4];
+                    new FormatConvertedBitmap(scaled, PixelFormats.Bgra32, null, 0).CopyPixels(px, gifW * 4, 0);
+                    gifFrames.Add(px);
+                    timer.Interval = TimeSpan.FromMilliseconds(gifInterval);
+                    if (gifFrames.Count < gifCount) return;
+                }
+
                 timer.Stop();
                 window.UpdateLayout();
                 var root = SnapshotTarget ?? (FrameworkElement)window.Content;
@@ -445,10 +480,19 @@ namespace RobotWin.Studio
                     96 * dpi.DpiScaleX, 96 * dpi.DpiScaleY, PixelFormats.Pbgra32);
                 bmp.Render(root);
                 var shot = WithPopups(bmp, root, dpi);   // [code] open popups (completion list, call tip) are windows of their own
-                var enc = new PngBitmapEncoder();
-                enc.Frames.Add(BitmapFrame.Create(shot));
                 Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
-                using (var fs = File.Create(path)) enc.Save(fs);
+                if (gif)
+                {
+                    using var gs = File.Create(path);
+                    Shell.GifWriter.Write(gs, gifW, gifH, gifFrames, gifInterval);
+                }
+                else
+                {
+                    var enc = new PngBitmapEncoder();
+                    enc.Frames.Add(BitmapFrame.Create(shot));
+                    using var fs = File.Create(path);
+                    enc.Save(fs);
+                }
                 // [perf] --perf-report file (with --perf): the frame and its costliest sections at the moment of the picture
                 if (Environment.GetCommandLineArgs().SkipWhile(a => a != "--perf-report").Skip(1).FirstOrDefault() is { } perfPath)
                     File.AppendAllText(perfPath, page + (fault != null ? ":" + fault : string.Empty) + " | " + Shell.Perf.Report() + Environment.NewLine);

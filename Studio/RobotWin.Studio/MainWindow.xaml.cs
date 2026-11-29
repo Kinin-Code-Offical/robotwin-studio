@@ -111,6 +111,9 @@ namespace RobotWin.Studio
         /// <summary>--bench: run / stop the active world.</summary>
         public void RunWorldForBench() => _world.ToggleRun();
 
+        /// <summary>[gif] The snapshot's world stepped on for the next frame of a moving picture.</summary>
+        public void SnapshotAdvance(double seconds) => _world.SnapshotAdvance(seconds);
+
         /// <summary>[perf] The world scene's last load profile (for --bench).</summary>
         public string WorldLoadProfile => _world.Scene.LastLoadProfile;
 

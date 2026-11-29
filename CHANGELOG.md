@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Moving pictures for the guide:** `--snapshot out.gif` captures a page a set number of times, the world stepped on between frames, and writes one looping GIF (cut and scaled as asked). The guide's pictures list (`docs/images/shots.json`) can name such moving shots, and `doc_images.py` makes them with the rest.
 - **Measured against reference solvers:** eight rigid-body scenarios run with the same parameters in RobotWin, MuJoCo 4.0.1 and PyBullet; five circuits from one SPICE file in RobotWin and ngspice-47; six boards, clean and with one defect each, through RobotWin's DRC and KiCad 10's (`kicad-cli`). The tables are in the validation guide, the scripts in `tools/compare/`, the RobotWin side is a test.
 - **Long-run check:** `--longrun report.md` runs every world template headless for minutes of simulated time and reports the solver halting, exceptions, poses turning NaN or flying off, failures and warnings, and memory that grows while running or stays after the run.
 - **The surroundings' sensors read the world:** in a world, a part's sensor no longer keeps the value in its parameters.

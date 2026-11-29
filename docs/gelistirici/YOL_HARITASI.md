@@ -429,4 +429,4 @@ Kalan:
   - [x] robotik: CoppeliaSim ve Gazebo fiziği Bullet, ODE, DART ve MuJoCo ile çözer; ayrı kurulum yerine eklemli zincir o motorlarla karşılaştırıldı. İki çubuklu sarkacın iki kipi (`tools/compare/double_pendulum.py`): RobotWin, MuJoCo ve PyBullet analitik periyoda %0,12 içinde.
 - [~] Akademik doğrulama tabloları: aynı senaryo, aynı sonuç, farklar ve nedenleri. Katı cisim ve devre tabloları doğrulama sayfasının 9. bölümünde.
 - [ ] Başka uygulamaların arayüz ve kullanım incelemesi: karmaşıklığı önleme fikirleri.
-- [ ] Belgeler, ekran görüntüleri, tanıtım GIF ve videoları.
+- [~] Belgeler, ekran görüntüleri, tanıtım GIF ve videoları. Hareketli görüntü aracı hazır (29 Kasım): `--snapshot out.gif` sayfayı kare kare yakalar, dünya kareler arasında ilerler, kendi GIF yazıcımız (median-cut palet, LZW; spesifikasyona göre yazılmış bir çözücüyle piksel piksel sınanıyor) döngülü GIF yazar; `shots.json`'daki `"gif": true` görüntüleri `doc_images.py` üretir. Kalan: görüntülerin ve GIF'lerin son arayüzle yeniden üretilmesi, kılavuz metinlerinin son gözden geçirilmesi.

@@ -4,6 +4,8 @@
 
 Turkish pictures go to docs/images/<name>.png, others to docs/images/<lang>/<name>.png. With names, only those.
 Each picture is the app's own --snapshot of a page (see docs/TOOLS.md); "crop" and "resize" are applied after.
+A shot with "gif": true is a moving picture (<name>.gif): the app writes it itself from its args (--frames,
+--frame-interval, --frame-step, --frame-crop, --frame-scale).
 """
 import io, json, os, subprocess, sys
 
@@ -35,8 +37,9 @@ def main(argv):
         if names and name not in names:
             continue
         args = spec if isinstance(spec, list) else spec['args']
-        target = os.path.join(out_dir, name + '.png')
-        raw = target if isinstance(spec, list) else target + '.raw.png'
+        moving = isinstance(spec, dict) and spec.get('gif', False)
+        target = os.path.join(out_dir, name + ('.gif' if moving else '.png'))
+        raw = target if isinstance(spec, list) or moving else target + '.raw.png'
         cmd = [exe, '--snapshot', raw] + args + (['--lang', lang] if lang else [])
         try:
             subprocess.run(cmd, timeout=900, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -49,7 +52,7 @@ def main(argv):
         if not os.path.exists(raw):
             failed.append(name)
             continue
-        if not isinstance(spec, list):
+        if not isinstance(spec, list) and not moving:
             from PIL import Image
             im = Image.open(raw)
             if 'crop' in spec:

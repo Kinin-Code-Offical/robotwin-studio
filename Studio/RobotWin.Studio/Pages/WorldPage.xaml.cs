@@ -2084,6 +2084,24 @@ namespace RobotWin.Studio.Pages
             }
         }
 
+        /// <summary>
+        /// [gif] A snapshot's paused world stepped on by <paramref name="seconds"/> of simulated time, as --simulate steps it,
+        /// for the next frame of a moving picture.
+        /// </summary>
+        public void SnapshotAdvance(double seconds)
+        {
+            if (_session.State == SimState.Stopped) return;
+            for (int i = 0; i < Math.Max(1, (int)Math.Round(seconds / 0.01)); i++)
+            {
+                if (_snapshotModes.Contains("fly")) PlaneSnapshotPilot(_session.Time);   // [ps5plane]
+                _session.StepOnce(0.01);
+                UpdateVehicleOdometry();   // [mobile]
+                Scene.PlumeTick();   // [gas]
+            }
+
+            OnSimUpdated();
+        }
+
         public void PrepareSnapshot(string? template, string? simulate)
         {
             if (template == "mate")
