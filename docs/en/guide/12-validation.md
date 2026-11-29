@@ -38,6 +38,20 @@ To run the tests yourself: `dotnet test RobotWinStudio.sln`. Each test prints wh
 | Terminal velocity of a sphere falling in air | 8.5568 m/s | 8.5567 m/s | −0.0001 m/s | −0.001 % | ±0.5 % |
 | Wind force on a box | 0.31607 N | 0.31557 N | −0.00050 N | −0.16 % | ±2 % |
 
+### Flexible bodies (beam and plate)
+
+| Measurement | Theory / reference | Simulation | Absolute error | Relative error | Acceptance |
+| --- | --- | --- | --- | --- | --- |
+| 300 × 25 × 1 mm steel ruler, tip sag under its own weight (q·L⁴/(8·E·I)) | 4.678 mm | 4.659 mm | −0.019 mm | −0.4 % | ±3 % |
+| The same ruler's first bending frequency (βL = 1.875) | 9.06 Hz | 9.08 Hz | +0.02 Hz | +0.2 % | ±3 % |
+| The ruler's sag with 20 g at its tip | 8.81 mm | 8.77 mm | −0.04 mm | −0.5 % | ±3 % |
+| The ruler's root stress (6·M/(b·h²)) | 20.79 MPa | 20.74 MPa | −0.05 MPa | −0.2 % | ±3 % |
+| 200 × 200 × 2 mm steel cantilever plate, mode 1 (Leissa, λ² = 3.492, ν = 0.3) | 42.31 Hz | 42.34 Hz | +0.03 Hz | +0.07 % | ±3 % |
+| The same plate, mode 2 (twisting, λ² = 8.525) | 103.29 Hz | 99.39 Hz (101.35 with 10 cells) | −3.90 Hz | −3.8 % (−1.9 % with 10 cells) | ±5 % |
+| The same plate's free-edge middle sag: between the wide plate's q·a⁴/(8D) and the strip's q·a⁴/(8D(1−ν²)) | 0.2116–0.2310 mm | 0.2148 mm | — | in range | range |
+
+**Tests:** `FlexBodyTests`, `FlexPlateTests`. The plate with its default 6 cells; the twisting mode approaches Leissa's as the cells shrink (6 → 10 cells: −3.8 % → −1.9 %).
+
 ### Time-step convergence
 
 The same motion, run again with the solver's step halved each time, must approach the exact answer, and be close enough at the step the app uses (0.5 ms, `PhysicsScene.MaxSubstep`). Figures from `TimeStepConvergenceTests`:
@@ -233,6 +247,15 @@ Numerical methods usually run 5–10 % ahead of the dam-break experiment, whose 
 | LM7805, a 0.1 → 0.6 A step (1 µs) on 0.1 µF: the output's dip, against the model's equations solved with a fine step | 244.5 mV | 243.9 mV | −0.6 mV | −0.2 % | ±5 % |
 | GPS median horizontal error (datasheet CEP) | 2.5 m | 2.64 m | +0.14 m | +6 % | 1.2–4.5 m |
 | Wheel mesh radius (mean / worst) | — | 0.07 % / 1.47 % | — | — | worst ≤ 3 % |
+| A wire looping an ESP32's Serial2 back, 9600 8N1, 8 characters: 79.5 bits to the last byte's stop-bit middle | 8.281 ms | 8.300 ms | +0.019 ms | +0.2 % | ±2 % |
+| RPLIDAR A1 angle compensation at 0.25–8 m (Slamtec's driver formula: 8° − 24 mm/distance) | 2.509–7.832° | 2.496–7.830° | at most −0.053° | — | ±0.08° |
+| The A1 in its three modes (standard, Express, Boost), a wall at 0.9 m read with Slamtec's decoding code, ±40° | x = 900 mm | 899.4–899.8 mm (spread 9.1–9.5 mm) | −0.6 mm | −0.07 % | ±5 mm |
+| A1 GET_LIDAR_CONF: sample times, range, answer types (firmware 1.29) | 500 / 250 / 125 µs, 12 m, 81/82/84 | same | 0 | — | exact |
+| Pico PIO ws2812 at 800 kHz: divider (133 MHz / 10 / 800 kHz) | 16.625 (16 + 160/256) | 16.160 | 0 | — | exact; the strip's four colours exact |
+| Pico PIO IRQ, 133 MHz / 2078.125 / 64 cycles = 1 kHz: interrupts in 500 ms (t = 0 included) | 501 | 501 | 0 | 0 | ±3 |
+| Blue Pill TIM2 at 100 Hz (STM32duino's prescaler choice: 720 000 cycles / 65 536 + 1) | PSC 11 | 11 | 0 | — | exact |
+| Blue Pill servo pulse: map(767, 0, 1023, 1000, 2000), TIM1 at 50 Hz (72 MHz / 22 / 65 454) | 1749 µs, 50.0003 Hz | 1749 µs, 50.000 Hz | 0 µs | ≈0 % | ±3 µs |
+| Blue Pill ADC, 0.825 V on PA0 (12 bits, read as 10) | 256 | 256 | 0 | 0 % | ±2 |
 
 **Test, source, conditions and validity:** `CircuitAccuracyTests`, `MotorStartValidationTests`, `MosfetSwitchingValidationTests`, `StepperTests`, `RegulatorLoadValidationTests`, `EnergyBalanceTests`, `EncoderMotorWorldTests` and the sensor tests. References: the analytic solutions of RC, RL and LC circuits, a fine-stepped solution of the model's own equations, datasheets (TI LM7805, SNOSBT0L), the energy method for the stepper. Conditions: circuit values in the rows. Validity: the range of validity in [Circuit](../physics/01-circuit.md).
 

@@ -166,6 +166,27 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Contains(PluginPermissions.Describe(PluginPermissions.Network), declared.Decision.Reason);
         }
 
+        /// <summary>
+        /// A DLL in the plugin's folder whose name looks like the framework's ("System.Evil") is read like any other: the load
+        /// context would load it (the host has no assembly of that name), so it can not hide what it does behind its name. One
+        /// named as a real framework assembly is never loaded from the folder: the host's own is used.
+        /// </summary>
+        [Fact]
+        public void ADllNamedLikeTheFrameworkIsStillRead()
+        {
+            string folder = Plugin("Plain", Nothing);
+            string evil = Plugin("Evil", Http);
+            File.Copy(Directory.GetFiles(evil, "*.dll").Single(), Path.Combine(folder, "System.Evil.dll"));
+            Directory.Delete(evil, true);
+            var r = PluginInspector.InspectDirectory(folder);
+            Assert.Contains(PluginPermissions.Network, r.Required);
+            Assert.True(PluginHost.IsHostAssembly("System.Net.Http"));
+            Assert.False(PluginHost.IsHostAssembly("System.Evil"));
+            var p = Host().LoadDirectory(_dir).Single(x => x.Id == "sec.plain");
+            Assert.False(p.IsLoaded);
+            Assert.Contains("'network'", p.Error);
+        }
+
         [Fact]
         public void ApprovalHoldsForThatContentOnly()
         {

@@ -26,10 +26,27 @@ namespace RobotWin.Studio.Pages
 
             if (OffCard(o, key, "Esnek gövde", "Esnek gövde kaldırıldı", Remove)) return;
             Inspector.Children.Add(FeatureHeader("Esnek gövde", "Esnek gövde kaldırıldı", Remove, toggle: key));
-            Inspector.Children.Add(Field(o, WorldPhysics.FlexSegmentsKey, "Parça sayısı", "10"));
-            Inspector.Children.Add(Field(o, WorldPhysics.FlexDampingKey, "Sönüm oranı", "0.02"));
             var size = new Vec3(o.SizeX, o.SizeY, o.SizeZ);
+            var plate = WorldPhysics.FlexPlateFor(o, size);   // [flex-plate] thin and wide: it bends both ways
+            Inspector.Children.Add(Field(o, WorldPhysics.FlexSegmentsKey, "Parça sayısı", plate != null && !o.Parameters.ContainsKey(WorldPhysics.FlexSegmentsKey) ? WorldPhysics.PlateSegments.ToString(CultureInfo.InvariantCulture) : "10"));
+            Inspector.Children.Add(Field(o, WorldPhysics.FlexDampingKey, "Sönüm oranı", "0.02"));
             double mass = o.MassKg ?? StructuralMaterial.For(WorldPhysics.PhysicsMaterialOf(o)).Density * o.SizeX * o.SizeY * o.SizeZ;
+            if (plate != null)
+            {
+                // Leissa's cantilever plate: ω = λ²/a²·√(D/ρh), λ² = 3.49 for a square one held along an edge
+                var mat = StructuralMaterial.For(WorldPhysics.PhysicsMaterialOf(o));
+                double d = mat.E * Math.Pow(plate.Thickness, 3) / (12 * (1 - mat.Nu * mat.Nu));
+                double fp = 3.492 / (2 * Math.PI * plate.Lu * plate.Lu) * Math.Sqrt(d / Math.Max(1e-12, mass / (plate.Lu * plate.Lv)));
+                var cp = CultureInfo.CurrentCulture;
+                Inspector.Children.Add(Note(string.Format(cp, RobotWin.Studio.Shell.Lang.T("İki yönde eğilen plaka ({0} × {1} parça): D {2:G3} N·m, ν {3:0.00}; kare bir plaka bir kenarından tutulunca ilk frekans yaklaşık {4:0.0} Hz. Statikse −kenarı sabittir."),
+                    plate.Nu + 1, plate.Nv + 1, d, mat.Nu, fp)));
+                _flexLive = Note(string.Empty);
+                _flexLiveId = o.Id;
+                Inspector.Children.Add(_flexLive);
+                UpdateFlexLive();
+                return;
+            }
+
             var s = WorldPhysics.FlexSection(o, size, mass);
             double length = Math.Max(o.SizeX, Math.Max(o.SizeY, o.SizeZ));
             double soft = Math.Min(s.EIa, s.EIb);

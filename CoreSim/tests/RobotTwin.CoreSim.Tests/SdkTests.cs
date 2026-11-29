@@ -724,8 +724,10 @@ namespace RobotTwin.CoreSim.Tests
                 Assert.True(ok.Success, ok.Summary + "\n" + ok.Output);
                 var again = ScriptCompiler.Build(new[] { ("Spring.cs", ScriptCompiler.StarterScript) }, "GoodScripts");
                 Assert.True(again.FromCache);
-                var host = new PluginHost(new BehaviorRegistry(), new PartLibrary());
+                var host = new PluginHost(new BehaviorRegistry(), new PartLibrary()) { TrustPath = Path.Combine(root, "trust.json") };
                 var loaded = host.LoadAssemblyFile(ok.AssemblyPath!, "scripttest");
+                Assert.True(loaded.PendingApproval, loaded.Error);   // [plugin-security] a DLL from a file waits for the user
+                loaded = host.Approve("scripttest")!;
                 Assert.True(loaded.IsLoaded, loaded.Error);
                 var t = Assert.Single(loaded.Types);
                 Assert.Equal("Yay ile merkeze çek", t.Name);

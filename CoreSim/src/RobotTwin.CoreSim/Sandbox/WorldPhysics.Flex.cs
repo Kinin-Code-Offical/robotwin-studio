@@ -54,6 +54,7 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>The first piece (the object's own body, at the −axis end); the rest follow in <see cref="AddFlexPieces"/>.</summary>
         private SceneBody FlexRoot(WorldObject o, Vec3 size, Vec3 centre, double mass, string material, Item it)
         {
+            if (FlexPlateFor(o, size) is { } plate) return FlexPlateRoot(o, centre, mass, material, it, plate);   // [flex-plate]
             var (axis, centres, lengths) = FlexLayout(size, FlexSegments(o));
             double length = axis == 0 ? size.X : axis == 1 ? size.Y : size.Z;
             it.Centre = centre + Along(axis, centres[0]);
@@ -81,6 +82,12 @@ namespace RobotTwin.CoreSim.Sandbox
         {
             var o = it.Object;
             int n = FlexSegments(o);
+            if (FlexPlateFor(o, size) is { } plate)
+            {
+                AddFlexPlate(it, mass, material, plate);   // [flex-plate] wide as well as long: it bends both ways
+                return;
+            }
+
             var (axis, centres, lengths) = FlexLayout(size, n);
             double length = axis == 0 ? size.X : axis == 1 ? size.Y : size.Z, l = length / n;
             var (eiA, eiB, gj, perMetre, axisA, axisB) = FlexSection(o, size, mass);

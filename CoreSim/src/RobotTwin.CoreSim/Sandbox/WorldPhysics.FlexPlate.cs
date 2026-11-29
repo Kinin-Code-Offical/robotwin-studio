@@ -1,0 +1,308 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using RobotTwin.CoreSim.Analysis.Fem;
+using RobotTwin.CoreSim.Mechanics;
+
+namespace RobotTwin.CoreSim.Sandbox
+{
+    /// <summary>
+    /// [flex-plate] A thin flexible body that is wide as well as long (a sheet, a PCB, a panel) bends in both directions, as a
+    /// Kirchhoff plate does: a lattice of rigid pieces, (N + 1) × (M + 1) by the midpoint rule (half pieces along the edges,
+    /// quarter ones at the corners), its cells as near square as the sides allow. Neighbours along each side are joined at
+    /// their shared edge's middle (bending about the in-plane axis, twisting about the side, the stiff in-plane turn); the
+    /// two diagonals of every cell hold only a bending spring about their in-plane normal, which carries Poisson's coupling.
+    /// With the plate's D = E·h³/(12(1 − ν²)) the springs are chosen so the lattice's energy is the plate's,
+    /// D/2·[κu² + κv² + 2ν·κu·κv + 2(1 − ν)·κuv²]: each diagonal family kd = ν·D/(4c²s²) (c, s the diagonal's cosine and sine),
+    /// the edges' bending D/2 − 2c⁴·kd (and D/2 − 2s⁴·kd), their twist D(1 − 3ν)/2 each (none past ν = 1/3, whose small excess
+    /// of twisting stiffness the diagonals then carry). A narrow strip (fewer than three cells across) or a thick block stays a
+    /// beam (WorldPhysics.Flex.cs), whose bending is E·I: a strip curls across freely, a wide plate cannot.
+    /// A static plate is clamped along its −u edge (its longest side's start), the rest free.
+    /// </summary>
+    public sealed partial class WorldPhysics
+    {
+        /// <summary>[flex-plate] A plate's lattice: the axes (u its longest side, v the middle one, n the thickness), the cells and every piece's place.</summary>
+        public sealed class FlexPlate
+        {
+            public int AxisU, AxisV, AxisN, Nu, Nv;
+            public double Lu, Lv, Thickness;
+            public double CellU => Lu / Nu;
+            public double CellV => Lv / Nv;
+            public double[] CentresU = Array.Empty<double>(), LengthsU = Array.Empty<double>(), CentresV = Array.Empty<double>(), LengthsV = Array.Empty<double>();
+            public int Count => (Nu + 1) * (Nv + 1);
+            public int Index(int i, int j) => i * (Nv + 1) + j;
+        }
+
+        /// <summary>
+        /// [flex-plate] Cells along a plate's longest side unless "flex.segments" says: 6. A plate's substep follows its lightest
+        /// pieces' own swing, so its cost grows fast with the cells (a 200 × 200 × 2 mm steel plate: 6 cells about 35 ms of
+        /// computing a simulated millisecond, 10 about 250); 6 keeps its first mode within 0.2 % of Leissa and its twist within 4 %.
+        /// </summary>
+        public const int PlateSegments = 6;
+
+        /// <summary>[flex-plate] An object's lattice, as built (its own "flex.segments", else <see cref="PlateSegments"/>); null when it is a beam.</summary>
+        public static FlexPlate? FlexPlateFor(WorldObject o, Vec3 size) =>
+            FlexPlateLayout(size, o.Parameters.ContainsKey(FlexSegmentsKey) ? FlexSegments(o) : PlateSegments);
+
+        /// <summary>[flex-plate] The lattice of a thin, wide body; null for a strip (fewer than three cells across) or a thick block (a beam then).</summary>
+        public static FlexPlate? FlexPlateLayout(Vec3 size, int segments)
+        {
+            var dims = new[] { (Axis: 0, L: size.X), (Axis: 1, L: size.Y), (Axis: 2, L: size.Z) }.OrderByDescending(d => d.L).ToArray();
+            double lu = dims[0].L, lv = dims[1].L, h = dims[2].L;
+            double cell = lu / segments;
+            int nv = (int)Math.Round(lv / cell);
+            if (nv < 3 || h > 0.5 * Math.Min(cell, lv / nv)) return null;
+            var p = new FlexPlate { AxisU = dims[0].Axis, AxisV = dims[1].Axis, AxisN = dims[2].Axis, Nu = segments, Nv = nv, Lu = lu, Lv = lv, Thickness = h };
+            (p.CentresU, p.LengthsU) = MidpointPieces(lu, segments);
+            (p.CentresV, p.LengthsV) = MidpointPieces(lv, nv);
+            return p;
+        }
+
+        /// <summary>Pieces along a side by the midpoint rule: half pieces at the two ends, the rest one cell long; centres from the side's middle.</summary>
+        private static (double[] Centres, double[] Lengths) MidpointPieces(double length, int n)
+        {
+            double l = length / n;
+            var centres = new double[n + 1];
+            var lengths = new double[n + 1];
+            for (int i = 0; i <= n; i++)
+            {
+                double from = i == 0 ? 0 : (i - 0.5) * l, to = i == n ? length : (i + 0.5) * l;
+                centres[i] = -length / 2 + (from + to) / 2;
+                lengths[i] = to - from;
+            }
+
+            return (centres, lengths);
+        }
+
+        private static Vec3 InPlane(FlexPlate p, double u, double v) => Along(p.AxisU, u) + Along(p.AxisV, v);
+
+        private static Vec3 PieceSize(FlexPlate p, int i, int j) =>
+            Along(p.AxisU, p.LengthsU[i]) + Along(p.AxisV, p.LengthsV[j]) + Along(p.AxisN, p.Thickness);
+
+        /// <summary>[flex] Every piece's size in the object's frame, in the order of <see cref="FlexPieces"/> (for drawing it bent); null for a rigid body.</summary>
+        public static List<Vec3>? FlexPieceSizes(WorldObject o)
+        {
+            if (!IsFlexible(o)) return null;
+            var size = new Vec3(o.SizeX, o.SizeY, o.SizeZ);
+            int n = FlexSegments(o);
+            if (FlexPlateFor(o, size) is { } plate)
+            {
+                var list = new List<Vec3>(plate.Count);
+                for (int i = 0; i <= plate.Nu; i++)
+                    for (int j = 0; j <= plate.Nv; j++) list.Add(PieceSize(plate, i, j));
+                return list;
+            }
+
+            var (axis, _, lengths) = FlexLayout(size, n);
+            return lengths.Select(l => WithLength(size, axis, l)).ToList();
+        }
+
+        /// <summary>[flex-plate] The first piece (the object's own body, the −u, −v corner); the rest follow in <see cref="AddFlexPlate"/>.</summary>
+        private static SceneBody FlexPlateRoot(WorldObject o, Vec3 centre, double mass, string material, Item it, FlexPlate p)
+        {
+            it.Centre = centre + InPlane(p, p.CentresU[0], p.CentresV[0]);
+            return SceneBody.Box(o.Id, PieceSize(p, 0, 0), mass * p.LengthsU[0] * p.LengthsV[0] / (p.Lu * p.Lv), default, material);
+        }
+
+        private void AddFlexPlate(Item it, double mass, string material, FlexPlate p)
+        {
+            var o = it.Object;
+            var mat = StructuralMaterial.For(MaterialOf(o));
+            double e = mat.E, nu = Math.Max(0, Math.Min(0.49, mat.Nu)), h = p.Thickness, cu = p.CellU, cv = p.CellV;
+            double d = e * h * h * h / (12 * (1 - nu * nu));
+            double c2 = cu * cu / (cu * cu + cv * cv), s2 = 1 - c2;
+            double kd = nu * d / (4 * c2 * s2);                     // each diagonal family's energy coefficient
+            double kU = d / 2 - 2 * c2 * c2 * kd, kV = d / 2 - 2 * s2 * s2 * kd;
+            double tw = Math.Max(0, d * (1 - 3 * nu) / 2);          // each side's twist
+            double zeta = Math.Max(0, Math.Min(1, Param(o, FlexDampingKey, 0.02)));
+            double rhoH = mass / (p.Lu * p.Lv);
+            // stiffness-proportional damping tuned at the cantilever plate's first mode (λ² ≈ 3.5 on the long side)
+            double w1 = 3.5 / (p.Lu * p.Lu) * Math.Sqrt(d / Math.Max(1e-12, rhoH));
+            Vec3 Damp(Vec3 k) => new Vec3(2 * zeta * k.X / w1, 2 * zeta * k.Y / w1, 2 * zeta * k.Z / w1);
+
+            var q = o.Pose.Orientation;
+            var root = it.Body;
+            var basis = it.Centre - InPlane(p, p.CentresU[0], p.CentresV[0]);   // the plate's centre, object frame
+            var pieces = new SceneBody[p.Count];
+            var lengths = new double[p.Count];
+            pieces[0] = root;
+            for (int i = 0; i <= p.Nu; i++)
+            {
+                for (int j = 0; j <= p.Nv; j++)
+                {
+                    int k = p.Index(i, j);
+                    lengths[k] = p.LengthsU[i];
+                    if (k == 0) continue;
+                    var piece = SceneBody.Box(o.Id + ":esnek" + k, PieceSize(p, i, j), Math.Max(1e-6, mass * p.LengthsU[i] * p.LengthsV[j] / (p.Lu * p.Lv)), default, material);
+                    piece.Orientation = q;
+                    piece.Position = o.Pose.Position + q.Rotate(basis + InPlane(p, p.CentresU[i], p.CentresV[j]));
+                    piece.IsStatic = o.IsStatic && i == 0;   // a static plate held along its −u edge
+                    piece.Tag = o;
+                    piece.LinearDamping = root.LinearDamping;
+                    piece.AngularDamping = root.AngularDamping;
+                    Scene.AddBody(piece);
+                    pieces[k] = piece;
+                }
+            }
+
+            // its pieces never meet one another (a thin plate bends, it does not fold onto itself): no contact between any two
+            for (int a1 = 0; a1 < pieces.Length; a1++)
+                for (int b1 = a1 + 1; b1 < pieces.Length; b1++) Scene.NoCollide.Add((pieces[a1], pieces[b1]));
+            it.Flex = pieces.ToList();
+            it.FlexLengths = lengths;
+            it.FlexAxis = p.AxisU;
+            var info = new FlexInfo { Plate = p, Yield = mat.Yield, Length = p.Lu, Piece = cu, RootStatic = o.IsStatic, PlateD = d, PlateNu = nu };
+            it.FlexInfo = info;
+            Vec3 U = q.Rotate(Along(p.AxisU, 1)), V = q.Rotate(Along(p.AxisV, 1));
+            double maxOmega = 0;
+
+            SceneJoint Join(SceneBody a, SceneBody b, Vec3 anchorLocal, Vec3 axis, Vec3 secondary, Vec3 k, bool point, string name)
+            {
+                var joint = Scene.AddJoint(JointKind.Configurable, a, b, o.Pose.Position + q.Rotate(basis + anchorLocal), axis, name);
+                joint.SetSecondaryAxis(secondary);
+                var motion = point ? AxisMotion.Locked : AxisMotion.Free;
+                joint.MotionX = joint.MotionY = joint.MotionZ = motion;
+                joint.AngularMotionX = joint.AngularMotionY = joint.AngularMotionZ = AxisMotion.Free;
+                joint.AngularDriveStiffnessAxes = k;
+                joint.AngularDriveDampingAxes = Damp(k);
+                joint.HardPoint = point;   // an edge's middle stays shared: the material bends at the springs, it does not open
+                _flexJoints.Add(joint);
+                return joint;
+            }
+
+            // the sides: along u (bending about v, twist about u) and along v (bending about u, twist about v)
+            for (int i = 0; i <= p.Nu; i++)
+            {
+                for (int j = 0; j <= p.Nv; j++)
+                {
+                    if (i > 0)
+                    {
+                        double w = p.LengthsV[j];
+                        var k = new Vec3(2 * tw * w / cu, 2 * kU * w / cu, e * h * w * w * w / 12 / cu);
+                        var joint = Join(pieces[p.Index(i - 1, j)], pieces[p.Index(i, j)], InPlane(p, -p.Lu / 2 + (i - 0.5) * cu, p.CentresV[j]), U, V, k, true, o.Id + ":esnek-u" + i + "-" + j);
+                        info.PlateJoints.Add((joint, 0, w, i, j));
+                    }
+
+                    if (j > 0)
+                    {
+                        double w = p.LengthsU[i];
+                        var k = new Vec3(2 * tw * w / cv, 2 * kV * w / cv, e * h * w * w * w / 12 / cv);
+                        var joint = Join(pieces[p.Index(i, j - 1)], pieces[p.Index(i, j)], InPlane(p, p.CentresU[i], -p.Lv / 2 + (j - 0.5) * cv), V, U, k, true, o.Id + ":esnek-v" + i + "-" + j);
+                        info.PlateJoints.Add((joint, 1, w, i, j));
+                    }
+                }
+            }
+
+            // the cells' two diagonals: bending about each one's in-plane normal (Poisson's coupling), no point held
+            double sd2 = cu * cu + cv * cv, kDiag = 2 * kd * cu * cv / sd2;
+            var d1 = (U * cu + V * cv).Normalized();
+            var d2 = (U * cu - V * cv).Normalized();
+            for (int i = 1; i <= p.Nu; i++)
+            {
+                for (int j = 1; j <= p.Nv; j++)
+                {
+                    var corner = InPlane(p, -p.Lu / 2 + (i - 0.5) * cu, -p.Lv / 2 + (j - 0.5) * cv);
+                    Join(pieces[p.Index(i - 1, j - 1)], pieces[p.Index(i, j)], corner, d1, (V * cu - U * cv).Normalized(), new Vec3(0, kDiag, 0), false, o.Id + ":esnek-d" + i + "-" + j);
+                    Join(pieces[p.Index(i - 1, j)], pieces[p.Index(i, j - 1)], corner, d2, (V * cu + U * cv).Normalized(), new Vec3(0, kDiag, 0), false, o.Id + ":esnek-e" + i + "-" + j);
+                }
+            }
+
+            // The substep resolves the lightest pieces' own swing: a corner's quarter piece, held by half-width sides and one
+            // diagonal, against its own inertia (ω = 2·√(Σk/I) within ω·h ≤ 6, as for a beam's pieces).
+            foreach (var (i, j) in new[] { (p.Nu, p.Nv), (p.Nu / 2, p.Nv / 2), (p.Nu, p.Nv / 2) })
+            {
+                double m = mass * p.LengthsU[i] * p.LengthsV[j] / (p.Lu * p.Lv);
+                double lu = p.LengthsU[i], lv = p.LengthsV[j];
+                double iU = m * (lv * lv + h * h) / 12, iV = m * (lu * lu + h * h) / 12;
+                double kAboutV = 2 * 2 * kU * lv / cu + 2 * kDiag, kAboutU = 2 * 2 * kV * lu / cv + 2 * kDiag;
+                maxOmega = Math.Max(maxOmega, 2 * Math.Sqrt(Math.Max(kAboutV / iV, kAboutU / iU)));
+            }
+
+            if (maxOmega > 0) Scene.MaxSubstep = Math.Min(Scene.MaxSubstep, Math.Max(1e-5, 6 / maxOmega));
+        }
+
+        /// <summary>
+        /// [flex-plate] A plate's stresses now: at every piece its curvatures from its sides' turns (κu from the u sides, κv from
+        /// the v sides, κuv from their twist), the plate's moments m = D(κ + ν·κ′) and D(1 − ν)·κuv, the surface stresses
+        /// 6·m/h² and von Mises' plane stress; the free edge's middle against where a rigid plate would hold it.
+        /// </summary>
+        private void StepFlexPlate(Item it, FlexInfo f)
+        {
+            var p = f.Plate!;
+            int n = p.Count;
+            // each piece's curvatures: the mean over the sides it has (a piece on an edge has them on one face only)
+            var sum = new double[n, 3];
+            var count = new int[n, 3];
+            foreach (var (joint, dir, _, i, j) in f.PlateJoints)
+            {
+                // turn across the side over its cell: bending about the in-plane axis (swing 1), twist about the side
+                double l = dir == 0 ? p.CellU : p.CellV;
+                double bend = joint.Swing1 / l, twist = joint.Twist / l;
+                int a = dir == 0 ? p.Index(i - 1, j) : p.Index(i, j - 1), b = p.Index(i, j);
+                foreach (int k in new[] { a, b })
+                {
+                    sum[k, dir] += bend;
+                    count[k, dir]++;
+                    sum[k, 2] += dir == 0 ? twist : -twist;
+                    count[k, 2]++;
+                }
+            }
+
+            var ku = new double[n];
+            var kv = new double[n];
+            var kuv = new double[n];
+            var cnt = new int[n];
+            for (int k = 0; k < n; k++)
+            {
+                ku[k] = count[k, 0] > 0 ? sum[k, 0] / count[k, 0] : 0;
+                kv[k] = count[k, 1] > 0 ? sum[k, 1] / count[k, 1] : 0;
+                kuv[k] = count[k, 2] > 0 ? sum[k, 2] / count[k, 2] : 0;
+                cnt[k] = count[k, 0] + count[k, 1];
+            }
+
+            double best = 0, bestM = 0, bestSigma = 0, bestTau = 0, where = 0, h = p.Thickness, d = f.PlateD, nu = f.PlateNu;
+            for (int i = 0; i <= p.Nu; i++)
+            {
+                for (int j = 0; j <= p.Nv; j++)
+                {
+                    int k = p.Index(i, j);
+                    if (cnt[k] == 0) continue;
+                    double mu = d * (ku[k] + nu * kv[k]), mv = d * (kv[k] + nu * ku[k]), muv = d * (1 - nu) * kuv[k];
+                    double su = 6 * mu / (h * h), sv = 6 * mv / (h * h), tau = 6 * muv / (h * h);
+                    double eq = Math.Sqrt(su * su - su * sv + sv * sv + 3 * tau * tau);
+                    if (eq <= best) continue;
+                    best = eq;
+                    bestM = Math.Sqrt(mu * mu + mv * mv) * p.CellV;
+                    bestSigma = Math.Max(Math.Abs(su), Math.Abs(sv));
+                    bestTau = Math.Abs(tau);
+                    where = p.Lu / 2 + p.CentresU[i];
+                }
+            }
+
+            var root = it.Flex![0];
+            var tipPiece = it.Flex[p.Index(p.Nu, p.Nv / 2)];
+            var edge = Along(p.AxisU, p.LengthsU[p.Nu] / 2);
+            var tip = tipPiece.Position + tipPiece.Orientation.Rotate(edge);
+            var rigid = root.Position + root.Orientation.Rotate(InPlane(p, p.Lu / 2 - p.CentresU[0], p.CentresV[p.Nv / 2] - p.CentresV[0]));
+            f.Last = new FlexReading((tip - rigid).Length, bestM, bestSigma, bestTau, best, f.Yield, where, false, 0);
+            if (!f.Yielded && best >= f.Yield && f.Yield > 0)
+            {
+                f.Yielded = true;
+                Scene.Report(new PhysicsEvent(Scene.Time, it.Object.Id, PhysicsEventKind.Yielded,
+                    $"{it.Object.Name}: akma sınırı aşıldı, σeş {best / 1e6:0} MPa (akma {f.Yield / 1e6:0} MPa), kökten {where * 1000:0} mm",
+                    best, true));
+            }
+        }
+
+        /// <summary>[flex-plate] Where a plate's free edge's middle is now (world), or null for anything else.</summary>
+        public Vec3? FlexPlateEdge(string objectId)
+        {
+            if (!_items.TryGetValue(objectId, out var it) || it.Flex == null || it.FlexInfo?.Plate is not { } p) return null;
+            var piece = it.Flex[p.Index(p.Nu, p.Nv / 2)];
+            return piece.Position + piece.Orientation.Rotate(Along(p.AxisU, p.LengthsU[p.Nu] / 2));
+        }
+
+        /// <summary>[flex-plate] A plate's lattice as built (its axes, cells and pieces), or null.</summary>
+        public FlexPlate? FlexPlateOf(string objectId) => _items.TryGetValue(objectId, out var it) ? it.FlexInfo?.Plate : null;
+    }
+}

@@ -70,6 +70,11 @@ namespace RobotTwin.CoreSim.Sandbox
             public double Centre0;               // the root piece's centre along the beam, from the beam's centre (m)
             public bool RootStatic, Yielded, Plastic;
             public FlexReading Last;
+
+            /// <summary>[flex-plate] A plate's lattice (null for a beam), its D and ν, and its sides' joints (direction 0 u, 1 v; the width each carries; the piece it ends at).</summary>
+            public FlexPlate? Plate;
+            public double PlateD, PlateNu;
+            public readonly List<(SceneJoint Joint, int Dir, double Width, int I, int J)> PlateJoints = new List<(SceneJoint, int, double, int, int)>();
         }
 
         private static FlexInfo NewFlexInfo(WorldObject o, Vec3 size, Vec3 k, double length, double piece, double centre0, double sideA, double sideB)
@@ -103,6 +108,11 @@ namespace RobotTwin.CoreSim.Sandbox
             {
                 var f = it.FlexInfo;
                 if (f == null || it.Flex == null || it.FlexLengths == null) continue;
+                if (f.Plate != null)
+                {
+                    StepFlexPlate(it, f);   // [flex-plate]
+                    continue;
+                }
                 var root = it.Flex[0];
                 var rootTurn = root.Orientation;
                 double best = -1, bestM = 0, bestSigma = 0, bestTau = 0, where = 0;

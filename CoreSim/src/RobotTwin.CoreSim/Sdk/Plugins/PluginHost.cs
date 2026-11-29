@@ -420,6 +420,9 @@ namespace RobotTwin.CoreSim.Sdk
             {
                 // Share the SDK and everything the host already has: one copy of each interface type.
                 if (name.Name == null || name.Name.StartsWith("RobotTwin.CoreSim", StringComparison.OrdinalIgnoreCase)) return null;
+                // [plugin-security] a framework or app assembly is always the host's, never a copy in the plugin's folder (which
+                // could be anything under that name): its plugin can not swap the runtime's code for its own
+                if (IsHostAssembly(name.Name)) return null;
                 foreach (var a in Default.Assemblies)
                 {
                     if (string.Equals(a.GetName().Name, name.Name, StringComparison.OrdinalIgnoreCase)) return null;
@@ -431,6 +434,33 @@ namespace RobotTwin.CoreSim.Sdk
                 return LoadFromStream(ms);
             }
         }
+#endif
+
+        /// <summary>
+        /// [plugin-security] An assembly the host itself has (the runtime's and the app's, its trusted platform assemblies, or one
+        /// it has loaded): a plugin always gets the host's, so a file of that name in a plugin's folder is never loaded.
+        /// </summary>
+        public static bool IsHostAssembly(string name)
+        {
+#if NET5_0_OR_GREATER
+            if (HostNames.Value.Contains(name)) return true;
+            foreach (var a in AssemblyLoadContext.Default.Assemblies)
+                if (string.Equals(a.GetName().Name, name, StringComparison.OrdinalIgnoreCase)) return true;
+            return false;
+#else
+            return false;
+#endif
+        }
+
+#if NET5_0_OR_GREATER
+        private static readonly Lazy<HashSet<string>> HostNames = new Lazy<HashSet<string>>(() =>
+        {
+            var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES") is string tpa)
+                foreach (var path in tpa.Split(Path.PathSeparator))
+                    if (path.Length > 0) set.Add(Path.GetFileNameWithoutExtension(path));
+            return set;
+        });
 #endif
 
         // ================================================================ custom parts

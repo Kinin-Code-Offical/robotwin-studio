@@ -21,18 +21,18 @@ namespace RobotWin.Studio.World
         {
             var o = it.Object;
             if (!WorldPhysics.IsFlexible(o)) return;
-            var (axis, centres, lengths) = WorldPhysics.FlexLayout(new Vec3(o.SizeX, o.SizeY, o.SizeZ), WorldPhysics.FlexSegments(o));
+            var sizes = WorldPhysics.FlexPieceSizes(o);   // [flex-plate] a beam's pieces, or a plate's lattice
+            if (sizes == null) return;
             var (front, back) = MaterialOf(it.Model.Body);
             group.Children.Remove(it.Model.Body);
             it.FlexHolder = new Model3DGroup { Transform = new MatrixTransform3D() };
             it.FlexHolder.Children.Add(it.Model.Body);
             group.Children.Insert(0, it.FlexHolder);
             it.FlexParts = new List<MatrixTransform3D>();
-            for (int i = 0; i < centres.Length; i++)
+            foreach (var s in sizes)
             {
-                double sx = axis == 0 ? lengths[i] : o.SizeX, sy = axis == 1 ? lengths[i] : o.SizeY, sz = axis == 2 ? lengths[i] : o.SizeZ;
                 var transform = new MatrixTransform3D(Hidden);
-                group.Children.Add(new GeometryModel3D(Assembly3D.Mesh.Box(0, 0, 0, sx, sy, sz), front) { BackMaterial = back, Transform = transform });
+                group.Children.Add(new GeometryModel3D(Assembly3D.Mesh.Box(0, 0, 0, s.X, s.Y, s.Z), front) { BackMaterial = back, Transform = transform });
                 it.FlexParts.Add(transform);
             }
         }

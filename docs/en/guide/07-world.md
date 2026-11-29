@@ -169,6 +169,16 @@ Giving a box- or plate-shaped body **Add component → Flexible body** makes it 
 
 How true it is: a 300 × 25 × 1 mm steel ruler held at one end sags 4.66 mm under its own weight (beam theory 4.68) and its first bending frequency is 9.08 Hz (theory 9.06); with 20 g at its tip it sags 8.76 mm (theory 8.81). `FlexBodyTests`.
 
+A thin, wide body becomes a **plate** rather than a beam and bends in both directions: one whose middle side is more than three cells across and whose thickness is under half a cell (a sheet, a board, a panel). It becomes a lattice of pieces: half pieces along the edges and quarter ones at the corners, the cells as near square as the sides allow, 6 along the long side by default. Neighbours are joined at the middle of their shared edge: bending about the in-plane axis, twisting about the edge, stiff in the in-plane turn. Each cell's two diagonals carry only a bending spring about their in-plane normal, which gives Poisson's coupling. The springs are chosen so that the lattice's energy is the plate's: D = E·h³/(12(1 − ν²)), D/2·[κu² + κv² + 2ν·κu·κv + 2(1 − ν)·κuv²]. So a narrow strip bends with E·I as a beam and curls across freely, while a wide sheet bends with D and cannot. A static plate is clamped along its −u edge. The card gives its D, its ν and a square plate's first frequency when it is held along one edge. While running, each piece's curvatures come from its edges' turns. From them come the moments m = D(κ + ν·κ′) and D(1 − ν)·κuv, the surface stresses 6·m/h² and von Mises' plane stress. The deflection is the free edge's middle. A plate has no plastic hinges; yield is reported as an event only.
+
+How true it is (`FlexPlateTests`), for a 200 × 200 × 2 mm steel plate held along one edge:
+
+- Its first (bending) frequency is 42.34 Hz, against Leissa's cantilever square plate (λ² = 3.492) at 42.31 Hz.
+- Its second (twisting) frequency is 99.39 Hz, against Leissa's λ² = 8.525 at 103.29 Hz (−3.8 %). With 10 cells they are 42.17 and 101.35 Hz (−0.3 %, −1.9 %).
+- Its own weight sags the free edge's middle 0.215 mm: between the wide plate's q·a⁴/(8D) (0.212) and the strip's (0.231).
+
+It costs a lot: a plate's substep follows its lightest pieces' own swing. This steel plate takes about 35 ms to compute a simulated millisecond with 6 cells and 250 ms with 10.
+
 While running the card reads live: the tip deflection, the largest bending moment, the equivalent (von Mises) stress and where it is, and the safety factor against yield. Stress comes from σ = M·c/I in each section (both directions, added at the corner) and torsion's τ; a static body's clamped end is a section of its own (the ruler's own weight gives 20.74 MPa at the root, theory 20.79). When the stress passes the material's yield an event says so; a section that reaches its plastic moment (σy·b·h²/4) becomes a plastic hinge and the body stays bent when the load goes (the card gives the set). All of it goes into a recording: a replay draws the body bent as it was, and the graphs have the tip deflection, moment, stress, safety and set under **Flexible body**.
 
 ### Constant force

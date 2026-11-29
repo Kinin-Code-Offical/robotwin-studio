@@ -10007,9 +10007,11 @@
   "bilinmeyen imza algoritması": "unknown signature algorithm",
   "Açık anahtar 64 bayt (P-256 noktasının X ve Y'si) olmalı.": "The public key must be 64 bytes (the P-256 point's X and Y).",
   "bu çalışma zamanında eklenti incelenemiyor": "plugins cannot be inspected on this runtime",
-  "unsafe kod": "unsafe code"
+  "unsafe kod": "unsafe code",
+  "Parça malzemesinin E'si ve ν'süyle eğilir ve burulur: ince bir şerit (çelik cetvel, karbon çubuk, ince kol) uzun kenarı boyunca kiriş olarak, ince ve geniş bir levha (sac, kart, panel) iki yönde birden plaka olarak.": "The part bends and twists with its material's E and ν: a thin strip (a steel ruler, a carbon rod, a thin arm) as a beam along its longest side, a thin and wide sheet (sheet metal, a board, a panel) as a plate in both directions at once."
  },
  "patterns": {
+  "İki yönde eğilen plaka ({…} × {…} parça): D {…} N·m, ν {…}; kare bir plaka bir kenarından tutulunca ilk frekans yaklaşık {…} Hz. Statikse −kenarı sabittir.": "A plate that bends both ways ({0} × {1} pieces): D {2} N·m, ν {3}; a square plate held along one edge has its first frequency at about {4} Hz. When static, its −edge is fixed.",
   "Bilinmeyen izin: {…}": "Unknown permission: {0}",
   "İmza geçersiz: {…}": "Invalid signature: {0}",
   "Eklenti '{…}' iznini bildirmeden kullanıyor ({…}); plugin.json'daki \"permissions\" listesine eklenmeli.": "The plugin uses the '{0}' permission without declaring it ({1}); it must be added to the \"permissions\" list in plugin.json.",

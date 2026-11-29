@@ -169,6 +169,16 @@ Kutu ya da plaka biçimli bir gövdeye **Bileşen ekle → Esnek gövde** verinc
 
 Doğruluğu: 300 × 25 × 1 mm çelik cetvel bir ucundan tutulunca kendi ağırlığıyla 4,66 mm sarkar (kiriş teorisi 4,68), ilk eğilme frekansı 9,08 Hz'dir (teori 9,06); ucuna 20 g asılınca sehim 8,76 mm (teori 8,81). `FlexBodyTests`.
 
+İnce ve geniş bir gövde (bir kenarı üç hücreden genişse ve kalınlığı hücrelerinin yarısından inceyse: sac, kart, panel) kiriş değil **plaka** olur ve iki yönde birden eğilir. Bir kafes kurulur: kenarlarda yarım, köşelerde çeyrek parçalar, hücreler kenarların izin verdiği kadar kareye yakın, varsayılan olarak uzun kenar boyunca 6 hücre. Komşu parçalar ortak kenarlarının ortasında bağlıdır: düzlem içi eksen etrafında eğilme, kenar etrafında burulma, düzlem içi dönmede direngen. Her hücrenin iki köşegeni yalnız düzlem içi normali etrafında eğilme yayı taşır; Poisson bağlaşımını bu yaylar sağlar. Yaylar kafesin enerjisi plakanınkiyle aynı olacak biçimde seçilir: D = E·h³/(12(1 − ν²)), D/2·[κu² + κv² + 2ν·κu·κv + 2(1 − ν)·κuv²]. Bu yüzden dar bir şerit kiriş gibi E·I ile eğilir, enine serbestçe kıvrılır; geniş bir levha D ile eğilir, kıvrılamaz. Statik bir plakanın −u kenarı kenetlidir. Kart plakanın D'sini, ν'sünü ve kare bir plakanın kenarından tutulunca ilk frekansını yazar. Çalışırken her parçanın eğrilikleri kenarlarının dönüşlerinden alınır, momentler m = D(κ + ν·κ′) ve D(1 − ν)·κuv, yüzey gerilmeleri 6·m/h², von Mises'in düzlem gerilmesi hesaplanır; sehim serbest kenarın ortasındandır. Plakada plastik mafsal yoktur; akma yalnız olay olarak bildirilir.
+
+Doğruluğu (`FlexPlateTests`): 200 × 200 × 2 mm çelik plaka bir kenarından tutulunca:
+
+- İlk (eğilme) frekansı 42,34 Hz'dir; Leissa'nın konsol kare plakası (λ² = 3,492) 42,31 Hz verir.
+- İkinci (burulma) frekansı 99,39 Hz'dir (Leissa λ² = 8,525: 103,29 Hz, −%3,8). 10 hücreyle 42,17 ve 101,35 Hz olur (−%0,3, −%1,9).
+- Kendi ağırlığıyla serbest kenarın ortası 0,215 mm sarkar: geniş plakanın q·a⁴/(8D)'si (0,212) ile şeridinki (0,231) arasında.
+
+Maliyeti yüksektir: plakanın alt adımı en hafif parçalarının salınımına göre seçilir. Bu çelik plaka bir simülasyon milisaniyesini 6 hücreyle yaklaşık 35 ms'de, 10 hücreyle 250 ms'de hesaplar.
+
 Çalışırken kart canlı okur: uç sehimi, en büyük eğilme momenti, eşdeğer (von Mises) gerilme ve yeri, akmaya göre güvenlik katsayısı. Gerilme her kesitte σ = M·c/I (iki yönde, köşede toplanır) ve burulmanın τ'su ile hesaplanır; statik gövdenin kenetli ucu ayrıca hesaplanır (cetvelin kendi ağırlığıyla kökte 20,74 MPa, teori 20,79). Gerilme malzemenin akma sınırını geçince olaylarda yazar; bir kesit plastik momentine (σa·b·h²/4) varınca orada plastik mafsal oluşur ve gövde yük kalkınca da eğik kalır (kalıcı şekil kartta yazar). Bunlar kayda da girer: oynatmada gövde kaydedildiği gibi eğik çizilir, grafiklerde **Esnek gövde** grubunda uç sehimi, moment, gerilme, güvenlik ve kalıcı şekil vardır.
 
 ### Sabit kuvvet

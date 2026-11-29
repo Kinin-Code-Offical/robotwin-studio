@@ -87,7 +87,12 @@ namespace RobotTwin.CoreSim.Sdk
         public static PluginInspection InspectDirectory(string directory)
         {
             var result = new PluginInspection();
-            foreach (var dll in Directory.GetFiles(directory, "*.dll", SearchOption.AllDirectories).Where(f => !PluginManifest.IsSdkAssembly(f)).OrderBy(f => f, StringComparer.OrdinalIgnoreCase))
+            // every DLL the plugin's load context could load from its folder: all but the SDK's and the host's own names (those
+            // are always the host's copies, PluginHost.IsHostAssembly), whatever a file calls itself
+            foreach (var dll in Directory.GetFiles(directory, "*.dll", SearchOption.AllDirectories)
+                         .Where(f => !Path.GetFileNameWithoutExtension(f).StartsWith("RobotTwin.CoreSim", StringComparison.OrdinalIgnoreCase) &&
+                                     !PluginHost.IsHostAssembly(Path.GetFileNameWithoutExtension(f)))
+                         .OrderBy(f => f, StringComparer.OrdinalIgnoreCase))
             {
                 var one = Inspect(dll);
                 if (one.Error != null && result.Error == null) result.Error = Path.GetFileName(dll) + ": " + one.Error;

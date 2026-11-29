@@ -38,6 +38,20 @@ Testleri kendiniz çalıştırmak için: `dotnet test RobotWinStudio.sln`. Her t
 | Havada düşen kürenin son hızı | 8,5568 m/s | 8,5567 m/s | −0,0001 m/s | −0,001 % | ±0,5 % |
 | Rüzgârın kutuya kuvveti | 0,31607 N | 0,31557 N | −0,00050 N | −0,16 % | ±2 % |
 
+### Esnek gövdeler (kiriş ve plaka)
+
+| Ölçüm | Teori / referans | Simülasyon | Mutlak hata | Bağıl hata | Kabul sınırı |
+| --- | --- | --- | --- | --- | --- |
+| 300 × 25 × 1 mm çelik cetvel, kendi ağırlığıyla uç sehimi (q·L⁴/(8·E·I)) | 4,678 mm | 4,659 mm | −0,019 mm | −0,4 % | ±3 % |
+| Aynı cetvelin ilk eğilme frekansı (βL = 1,875) | 9,06 Hz | 9,08 Hz | +0,02 Hz | +0,2 % | ±3 % |
+| Ucuna 20 g asılı cetvelin sehimi | 8,81 mm | 8,77 mm | −0,04 mm | −0,5 % | ±3 % |
+| Cetvelin kök gerilmesi (6·M/(b·h²)) | 20,79 MPa | 20,74 MPa | −0,05 MPa | −0,2 % | ±3 % |
+| 200 × 200 × 2 mm çelik konsol plaka, 1. kip (Leissa, λ² = 3,492, ν = 0,3) | 42,31 Hz | 42,34 Hz | +0,03 Hz | +0,07 % | ±3 % |
+| Aynı plaka, 2. (burulma) kip (λ² = 8,525) | 103,29 Hz | 99,39 Hz (10 hücreyle 101,35) | −3,90 Hz | −3,8 % (10 hücreyle −1,9 %) | ±5 % |
+| Aynı plakanın serbest kenar ortası sehimi: geniş plaka q·a⁴/(8D) ile şerit q·a⁴/(8D(1−ν²)) arasında | 0,2116–0,2310 mm | 0,2148 mm | — | aralıkta | aralık |
+
+**Test:** `FlexBodyTests`, `FlexPlateTests`. Plaka varsayılan 6 hücreyle; burulma kipi hücreler küçüldükçe Leissa'ya yaklaşır (6 → 10 hücre: −%3,8 → −%1,9).
+
 ### Zaman adımı yakınsaması
 
 Aynı hareket, çözücünün adımı her seferinde yarıya indirilerek yeniden çalıştırılınca doğru yanıta yaklaşmalı, uygulamanın kullandığı adımda (0,5 ms, `PhysicsScene.MaxSubstep`) da yeterince yakın olmalıdır. Sayılar `TimeStepConvergenceTests`'ten:
@@ -233,6 +247,15 @@ Baraj yıkılması deneyinde kapak bir anda kalkmadığı için sayısal yöntem
 | LM7805, 0,1 µF üzerinde 0,1 → 0,6 A basamak (1 µs): çıkışın çöküşü, modelin denklemlerinin ince adımlı çözümüne göre | 244,5 mV | 243,9 mV | −0,6 mV | −0,2 % | ±5 % |
 | GPS medyan yatay hatası (datasheet CEP) | 2,5 m | 2,64 m | +0,14 m | +6 % | 1,2–4,5 m |
 | Tekerlek ağının yarıçapı (ortalama / en kötü) | — | %0,07 / %1,47 | — | — | en kötü ≤ %3 |
+| Kendine bağlı tel, ESP32 Serial2 9600 8N1, 8 karakter: son baytın durdurma bitinin ortasına dek 79,5 bit | 8,281 ms | 8,300 ms | +0,019 ms | +0,2 % | ±2 % |
+| RPLIDAR A1'in açı düzeltmesi 0,25–8 m'de (Slamtec sürücüsünün formülü: 8° − 24 mm/mesafe) | 2,509–7,832° | 2,496–7,830° | en çok −0,053° | — | ±0,08° |
+| A1'in üç kipinde (standart, Express, Boost) 0,9 m'deki duvar, Slamtec'in çözme koduyla, ±40° | x = 900 mm | 899,4–899,8 mm (saçılma 9,1–9,5 mm) | −0,6 mm | −0,07 % | ±5 mm |
+| A1 GET_LIDAR_CONF: örnek süreleri, menzil, yanıt türleri (firmware 1.29) | 500 / 250 / 125 µs, 12 m, 81/82/84 | aynı | 0 | — | birebir |
+| Pico PIO ws2812, 800 kHz: bölücü (133 MHz / 10 / 800 kHz) | 16,625 (16 + 160/256) | 16,160 | 0 | — | birebir; şeritteki dört renk birebir |
+| Pico PIO IRQ, 133 MHz / 2078,125 / 64 çevrim = 1 kHz: 500 ms'de kesme (t = 0 dahil) | 501 | 501 | 0 | 0 | ±3 |
+| Blue Pill TIM2, 100 Hz (STM32duino'nun bölücü seçimi: 720 000 çevrim / 65 536 + 1) | PSC 11 | 11 | 0 | — | birebir |
+| Blue Pill servo darbesi: map(767, 0, 1023, 1000, 2000), TIM1 50 Hz (72 MHz / 22 / 65 454) | 1749 µs, 50,0003 Hz | 1749 µs, 50,000 Hz | 0 µs | ≈0 % | ±3 µs |
+| Blue Pill ADC, PA0'da 0,825 V (12 bit, 10 bit okunur) | 256 | 256 | 0 | 0 % | ±2 |
 
 **Test, kaynak, koşullar ve geçerlilik:** `CircuitAccuracyTests`, `MotorStartValidationTests`, `MosfetSwitchingValidationTests`, `StepperTests`, `RegulatorLoadValidationTests`, `EnergyBalanceTests`, `EncoderMotorWorldTests` ve sensör testleri. Referanslar: RC, RL ve LC devrelerinin analitik çözümleri, modelin kendi denklemlerinin ince adımlı çözümü, veri sayfaları (TI LM7805, SNOSBT0L), step motor için enerji yöntemi. Koşullar: devre değerleri satırlarda. Geçerlilik: [Devre](../fizik/01-devre.md) bölümünün geçerlilik aralığı.
 
