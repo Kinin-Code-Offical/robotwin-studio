@@ -335,6 +335,176 @@ void loop() { delay(10); }
             Assert.InRange(int.Parse(m.Groups[4].Value), 885, 915);      // the wall's face at 0.9 m (A1: about 1 %)
         }
 
+        private const string A1Express = @"
+int readN(uint8_t* p, int n, unsigned long ms) {
+  int k = 0;
+  unsigned long t0 = millis();
+  while (k < n && millis() - t0 < ms) { if (Serial2.available()) p[k++] = Serial2.read(); else delay(1); }
+  return k;
+}
+void req(uint8_t c, const uint8_t* pl, int n) {
+  uint8_t b[16]; int k = 0;
+  b[k++] = 0xA5; b[k++] = c; b[k++] = n;
+  for (int i = 0; i < n; i++) b[k++] = pl[i];
+  uint8_t cs = 0; for (int i = 0; i < k; i++) cs ^= b[i];
+  b[k++] = cs;
+  Serial2.write(b, k);
+}
+int conf(uint32_t type, int id, uint8_t* out) {
+  uint8_t pl[6] = { (uint8_t)type, (uint8_t)(type >> 8), (uint8_t)(type >> 16), (uint8_t)(type >> 24), (uint8_t)id, (uint8_t)(id >> 8) };
+  req(0x84, pl, id >= 0 ? 6 : 4);
+  uint8_t d[7];
+  if (readN(d, 7, 100) < 7 || d[6] != 0x20) return -1;
+  int len = d[2] | d[3] << 8;
+  uint8_t buf[64];
+  if (readN(buf, len, 100) < len) return -1;
+  memcpy(out, buf + 4, len - 4);
+  out[len - 4] = 0;
+  return len - 4;
+}
+// Slamtec's decoding (rplidar_sdk handler_capsules.cpp)
+int vbs(int scaled, int* lvl) {
+  static const int SB[5] = { 3328, 1792, 1280, 512, 0 }, SL[5] = { 4, 3, 2, 1, 0 }, TB[5] = { 1 << 14, 1 << 12, 1 << 11, 1 << 9, 0 };
+  for (int i = 0; i < 5; i++) { int r = scaled - SB[i]; if (r >= 0) { *lvl = SL[i]; return TB[i] + (r << SL[i]); } }
+  *lvl = 0; return 0;
+}
+long pts = 0, wall = 0; double sq = 0, sx = 0;
+void point(int aq6, int dq2) {
+  if (aq6 < 0) aq6 += 360 << 6;
+  if (aq6 >= 360 << 6) aq6 -= 360 << 6;
+  pts++;
+  float a = aq6 / 64.0f, d = dq2 / 4.0f;
+  if (d > 0 && (a < 30 || a > 330)) { float x = d * cosf(a * 3.14159265f / 180); sx += x; sq += (x - 900) * (x - 900); wall++; }
+}
+uint32_t word(const uint8_t* b, int pos) { const uint8_t* q = b + 4 + pos * 4; return q[0] | q[1] << 8 | q[2] << 16 | (uint32_t)q[3] << 24; }
+void decode(const uint8_t* p, const uint8_t* c, bool ultra) {
+  int prev = ((p[2] | p[3] << 8) & 0x7FFF) << 2, cur = ((c[2] | c[3] << 8) & 0x7FFF) << 2;
+  int diff = cur - prev; if (prev > cur) diff += 360 << 8;
+  int raw = prev << 8;
+  if (!ultra) {
+    int inc = diff << 3;
+    for (int pos = 0; pos < 16; pos++) {
+      const uint8_t* cb = p + 4 + pos * 5;
+      int da[2] = { cb[0] | cb[1] << 8, cb[2] | cb[3] << 8 };
+      int off[2] = { (cb[4] & 0xF) | ((da[0] & 3) << 4), (cb[4] >> 4) | ((da[1] & 3) << 4) };
+      for (int j = 0; j < 2; j++) { point((raw - (off[j] << 13)) >> 10, da[j] & 0xFFFC); raw += inc; }
+    }
+    return;
+  }
+  int inc = (diff << 3) / 3;
+  for (int pos = 0; pos < 32; pos++) {
+    uint32_t w = word(p, pos);
+    int major = w & 0xFFF, p1 = ((int)(w << 10)) >> 22, p2 = ((int)w) >> 22;
+    int major2 = (pos == 31 ? word(c, 0) : word(p, pos + 1)) & 0xFFF;
+    int l1, l2;
+    major = vbs(major, &l1); major2 = vbs(major2, &l2);
+    int b1 = major, b2 = major2;
+    if (!major && major2) { b1 = major2; l1 = l2; }
+    int q[3] = { major << 2, (p1 == (int)0xFFFFFE00 || p1 == 0x1FF) ? 0 : (((p1 << l1) + b1) << 2), (p2 == (int)0xFFFFFE00 || p2 == 0x1FF) ? 0 : (((p2 << l2) + b2) << 2) };
+    for (int j = 0; j < 3; j++) {
+      int off = (int)(7.5 * 3.1415926535 * 65536 / 180.0);
+      if (q[j] >= 200) { int k2 = 98361 / q[j]; off = (int)(8 * 3.1415926535 * 65536 / 180) - (k2 << 6) - (k2 * k2 * k2) / 98304; }
+      point((raw - (int)(off * 180 / 3.14159265)) >> 10, q[j]);
+      raw += inc;
+    }
+  }
+}
+void scan(int mode) {
+  uint8_t pl[5] = { (uint8_t)mode, 0, 0, 0, 0 };
+  req(0x82, pl, 5);
+  uint8_t d[7];
+  int n = readN(d, 7, 100);
+  int size = d[2] | d[3] << 8;
+  Serial.printf(""KIP %d n=%d %02X %02X %02X %02X %02X %02X %02X\n"", mode, n, d[0], d[1], d[2], d[3], d[4], d[5], d[6]);
+  static uint8_t cap[132], prev[132];
+  int pos = 0, caps = 0, bad = 0, first = 0;
+  bool have = false;
+  pts = 0; wall = 0; sq = 0; sx = 0;
+  unsigned long t0 = millis();
+  while (millis() - t0 < 500) {
+    if (!Serial2.available()) { delay(1); continue; }
+    uint8_t b = Serial2.read();
+    if (pos == 0 && (b >> 4) != 0xA) continue;
+    if (pos == 1 && (b >> 4) != 0x5) { pos = 0; continue; }
+    cap[pos++] = b;
+    if (pos < size) continue;
+    pos = 0;
+    uint8_t cs = 0;
+    for (int i = 2; i < size; i++) cs ^= cap[i];
+    if (cs != (uint8_t)((cap[0] & 0xF) | (cap[1] << 4))) { bad++; continue; }
+    if (cap[3] & 0x80) { first++; have = false; }
+    caps++;
+    if (have) decode(prev, cap, size == 132);
+    memcpy(prev, cap, size);
+    have = true;
+  }
+  uint8_t stop[2] = { 0xA5, 0x25 };
+  Serial2.write(stop, 2);
+  delay(20);
+  while (Serial2.available()) Serial2.read();
+  Serial.printf(""SONUC %d kapsul=%d bozuk=%d ilk=%d nokta=%ld duvar=%ld x=%ld rms=%ld\n"", mode, caps, bad, first, pts, wall, wall ? (long)(sx / wall) : -1L, wall ? (long)sqrt(sq / wall) : -1L);
+}
+void setup() {
+  Serial.begin(115200);
+  Serial2.begin(115200, SERIAL_8N1, 16, 17);
+  delay(100);
+  uint8_t o[40];
+  conf(0x70, -1, o);
+  int count = o[0] | o[1] << 8;
+  conf(0x7C, -1, o);
+  int typ = o[0] | o[1] << 8;
+  conf(0x7F, typ, o);
+  Serial.printf(""KIPLER %d tipik=%d %s\n"", count, typ, (char*)o);
+  conf(0x71, typ, o);
+  uint32_t us = o[0] | o[1] << 8 | o[2] << 16 | (uint32_t)o[3] << 24;
+  conf(0x75, typ, o);
+  Serial.printf(""TIPIK us=%u tip=%02X\n"", us >> 8, o[0]);
+  scan(typ);
+  scan(1);
+}
+void loop() { delay(10); }
+";
+
+        /// <summary>
+        /// [lidar-uart] An ESP32 asks an A1 for its scan modes (GET_LIDAR_CONF: three, Boost the typical one at 125 µs a
+        /// point), then scans in Boost and in Express and decodes the capsules with Slamtec's own code: 8000 and 4000
+        /// points a second, no checksum error, the first capsule flagged, and the wall in front at x = 0.9 m over ±30° to
+        /// within the A1's noise — the angle compensation, which the Boost capsule leaves to the host's formula, right.
+        /// </summary>
+        [Esp32Fact]
+        public void AnRplidarA1ScansInBoostAndExpressAsSlamtecsDriverReadsThem()
+        {
+            var lib = PartLibrary.Default;
+            var w = new WorldDocument();
+            var esp = w.AddComponent(lib, Esp32Parts.DevKitCId, new WorldPose { X = -0.3 });
+            esp.Firmware = new FirmwareSource { FileName = "a1x.ino", Source = A1Express };
+            var lidar = w.AddComponent(lib, "lidar-a1", new WorldPose());
+            w.AddBody("box", 0.2, 4.0, 0.5, new WorldPose { X = 1.0, Y = 0, Z = 0 }, "PLA");
+            Wire(w, esp, "5V", lidar, "VCC");
+            Wire(w, esp, "GND1", lidar, "GND");
+            Wire(w, lidar, "TX", esp, "IO16");
+            Wire(w, esp, "IO17", lidar, "RX");
+            using var runner = new WorldRunner(w, Options());
+            for (int i = 0; i < 200; i++) runner.Step(0.01);
+            string text = string.Concat(runner.ReadSerial(null, false).Values);
+            _out.WriteLine(text);
+            Assert.Contains("KIPLER 3 tipik=2 Boost", text);
+            Assert.Contains("TIPIK us=125 tip=84", text);
+            Assert.Contains("KIP 2 n=7 A5 5A 84 00 00 40 84", text);
+            Assert.Contains("KIP 1 n=7 A5 5A 54 00 00 40 82", text);
+            foreach (var (mode, rate) in new[] { (2, 8000), (1, 4000) })
+            {
+                var m = System.Text.RegularExpressions.Regex.Match(text, $@"SONUC {mode} kapsul=(\d+) bozuk=(\d+) ilk=(\d+) nokta=(\d+) duvar=(\d+) x=(-?\d+) rms=(-?\d+)");
+                Assert.True(m.Success, text);
+                int G(int i) => int.Parse(m.Groups[i].Value);
+                Assert.Equal(0, G(2));
+                Assert.Equal(1, G(3));
+                Assert.InRange(G(4), rate * 0.5 * 0.85, rate * 0.5 * 1.02);   // half a second of points
+                Assert.InRange(G(6), 893, 907);
+                Assert.InRange(G(7), 0, 16);
+            }
+        }
+
         private const string EspTalk = @"
 void setup() {
   Serial.begin(115200);

@@ -42,10 +42,19 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
         public double SupplyVoltage { get; set; } = 5;
         public double SupplyCurrent { get; set; } = 0.3;
 
+        /// <summary>
+        /// [triangulation] A triangulation scanner's laser sits off the turn axis: its lateral offset (m) and how far its
+        /// beam points behind the turret's angle (°). A point then lies at a bearing that depends on its distance, as a
+        /// real A1's does (Slamtec's driver undoes it: 8° less about 24 mm / distance). 0 for a coaxial time-of-flight one.
+        /// </summary>
+        public double EmitterOffset { get; set; }
+
+        public double BeamAngleDeg { get; set; }
+
         public double AngularResolutionDeg(double scanRate) => 360.0 * scanRate / Math.Max(1, SampleRate);
 
         /// <summary>RPLIDAR A1-class triangulation scanner: 360°, 8000 samples/s, 5.5 Hz (1–10), 0.15–12 m, ≈1 % range error.</summary>
-        public static LidarSpec A1 => new LidarSpec { Id = "A1", Name = "360° 2D LiDAR (A1 sınıfı)" };
+        public static LidarSpec A1 => new LidarSpec { Id = "A1", Name = "360° 2D LiDAR (A1 sınıfı)", EmitterOffset = 0.024, BeamAngleDeg = 8 };
 
         /// <summary>LD06-class time-of-flight scanner: 4500 samples/s, 10 Hz (5–13), 0.02–12 m, ±45 mm.</summary>
         public static LidarSpec Ld06 => new LidarSpec
@@ -74,6 +83,9 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
             return A1;
         }
     }
+
+    /// <summary>[lidar-uart] One measurement as a streaming scanner takes it (see <see cref="LidarScanner.Measured"/>).</summary>
+    public delegate void LidarMeasured(float bearingDeg, float rangeM, byte intensity, double time, float turretDeg);
 
     /// <summary>One completed revolution.</summary>
     public sealed class LidarScan
@@ -150,10 +162,11 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
         public event Action<LidarScan>? ScanCompleted;
 
         /// <summary>
-        /// [lidar-uart] Each measurement of the first channel as it is taken: angle (°), range (m, NaN no return),
-        /// intensity, and its time (s) within the step: what a scanner that streams its points sends.
+        /// [lidar-uart] Each measurement of the first channel as it is taken: its bearing (°) and range (m, NaN no return)
+        /// from the turn axis, intensity, its time (s) within the step, and the turret's angle when it was taken (° — the
+        /// bearing too for a coaxial scanner): what a scanner that streams its points sends.
         /// </summary>
-        public Action<float, float, byte, double>? Measured;
+        public LidarMeasured? Measured;
 
         /// <summary>Spinning (powered and motor on).</summary>
         public bool Running { get; set; } = true;
@@ -196,13 +209,21 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
             for (int c = 0; c < columns; c++)
             {
                 double az = _index * 360.0 / SamplesPerRevolution;
-                double math = (Spec.Clockwise ? -az : az) * Math.PI / 180;
+                // [triangulation] the beam: off the axis and behind the turret on a triangulation scanner
+                bool offAxis = Spec.EmitterOffset > 0 && channels == 1;
+                double beamAz = offAxis ? az - Spec.BeamAngleDeg : az;
+                double sign = Spec.Clockwise ? -1 : 1;
+                double math = sign * beamAz * Math.PI / 180;
+                var emitter = offAxis
+                    ? new Vec3(Math.Cos(math + sign * Math.PI / 2), Math.Sin(math + sign * Math.PI / 2), 0) * Spec.EmitterOffset
+                    : Vec3.Zero;
                 for (int ch = 0; ch < channels; ch++)
                 {
                     double el = Spec.ChannelElevationsDeg[ch] * Math.PI / 180;
                     var local = new Vec3(Math.Cos(el) * Math.Cos(math), Math.Cos(el) * Math.Sin(math), Math.Sin(el));
                     var dir = orientation.Rotate(local);
-                    var (d, refl) = cast(origin, dir, Spec.MaxRange * 1.05);
+                    var from = offAxis ? origin + orientation.Rotate(emitter) : origin;
+                    var (d, refl) = cast(from, dir, Spec.MaxRange * 1.05);
                     double reach = Spec.MaxRange * Math.Max(0.3, Math.Min(1.0, Math.Sqrt(Math.Max(0.01, refl) / 0.8)));
                     int k = _index * channels + ch;
                     _angles[k] = (float)az;
@@ -217,16 +238,33 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
 
                     double sigma = Spec.RangeNoiseFloor + Spec.RangeNoiseFraction * d;
                     double m = d + sigma * Gauss();
-                    if (Spec.Resolution > 0) m = Math.Round(m / Spec.Resolution) * Spec.Resolution;
-                    _ranges[k] = (float)Math.Max(Spec.MinRange, m);
+                    if (offAxis)
+                    {
+                        // [triangulation] the point as seen from the axis: its bearing and its range from there
+                        var hit = emitter + local * m;
+                        double range = Math.Sqrt(hit.X * hit.X + hit.Y * hit.Y + hit.Z * hit.Z);
+                        double bearing = sign * Math.Atan2(hit.Y, hit.X) * 180 / Math.PI;
+                        bearing %= 360;
+                        if (bearing < 0) bearing += 360;
+                        _angles[k] = (float)bearing;
+                        if (Spec.Resolution > 0) range = Math.Round(range / Spec.Resolution) * Spec.Resolution;
+                        _ranges[k] = (float)Math.Max(Spec.MinRange, range);
+                        _points[k] = origin + orientation.Rotate(hit);
+                    }
+                    else
+                    {
+                        if (Spec.Resolution > 0) m = Math.Round(m / Spec.Resolution) * Spec.Resolution;
+                        _ranges[k] = (float)Math.Max(Spec.MinRange, m);
+                        _points[k] = origin + dir * m;
+                    }
+
                     _intensity[k] = (byte)Math.Max(1, Math.Min(255, 255 * refl * Math.Min(1, 2.0 / Math.Max(0.5, d))));
-                    _points[k] = origin + dir * m;
                 }
 
                 if (Measured != null)
                 {
                     int k0 = _index * channels;
-                    Measured(_angles[k0], _ranges[k0], _intensity[k0], time - dt + (c + 1) * dt / columns);
+                    Measured(_angles[k0], _ranges[k0], _intensity[k0], time - dt + (c + 1) * dt / columns, (float)az);
                 }
 
                 _index++;

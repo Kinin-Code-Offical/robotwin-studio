@@ -104,7 +104,7 @@ namespace RobotTwin.CoreSim.Design
 
             // ---------------------------------------------------------------- LiDAR
             var lidar = Part(lib, LidarId, "LiDAR Tarayıcı", VisionCategory, "U", "HDR-1x5",
-                "Dönen lazer mesafe ölçer: her ölçüm dünyaya atılan bir ışın; mesafe gürültüsü, koyu yüzeylerde kısalan menzil ve tarama sırasında hareket eden robotun bozduğu tarama dahil. Tarama 3D görünümde ve LiDAR panelinde canlı görünür. LD06 noktalarını TX pininden 230400 baud'da kendi paketleriyle (12 nokta, açılar, hız, zaman damgası, CRC-8) durmadan yollar; A1 RX pininden 115200 baud'da RPLIDAR isteklerini alır (SCAN, STOP, RESET, GET_INFO, GET_HEALTH, GET_SAMPLERATE) ve SCAN'den sonra her ölçümü 5 baytlık düğümle yollar (standart taramada 2000 ölçüm/s). Bir kartın UART'ı onları telden okur.",
+                "Dönen lazer mesafe ölçer: her ölçüm dünyaya atılan bir ışın; mesafe gürültüsü, koyu yüzeylerde kısalan menzil ve tarama sırasında hareket eden robotun bozduğu tarama dahil. Tarama 3D görünümde ve LiDAR panelinde canlı görünür. LD06 noktalarını TX pininden 230400 baud'da kendi paketleriyle (12 nokta, açılar, hız, zaman damgası, CRC-8) durmadan yollar; A1 RX pininden 115200 baud'da RPLIDAR isteklerini alır (SCAN, EXPRESS_SCAN, STOP, RESET, GET_INFO, GET_HEALTH, GET_SAMPLERATE, GET_LIDAR_CONF); üç tarama kipi var: standart (2000 ölçüm/s, 5 baytlık düğümler), Express (4000/s, 84 baytlık kapsüller) ve Boost (8000/s, 132 baytlık kapsüller). A1 bir üçgenleme tarayıcısıdır: lazeri eksenden 24 mm kaçık, ölçtüğü açı mesafeye göre kayar. Bir kartın UART'ı onları telden okur.",
                 c =>
                 {
                     var spec = LidarSpec.For(c.Text("model"));

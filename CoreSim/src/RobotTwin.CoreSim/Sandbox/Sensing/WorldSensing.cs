@@ -84,7 +84,7 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
                         {
                             var line = new Industrial.UartLine(null, tx, Ld06Encoder.Baud, new Industrial.SerialFormat(8, 0, 1));
                             var encoder = new Ld06Encoder();
-                            unit.Scanner.Measured = (angle, range, strength, at) =>
+                            unit.Scanner.Measured = (angle, range, strength, at, _) =>
                             {
                                 var packet = encoder.Add(angle, range, strength, unit.Scanner.ScanRate * 360, at - unit.OnSince);
                                 if (packet != null) line.Send(packet, Math.Max(at, double.IsNaN(tx.Time) ? at : tx.Time));
@@ -101,9 +101,9 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
                             var a1 = new RplidarA1(serial);
                             double idleRate = unit.Scanner.Spec.SampleRate;
                             a1.ScanModeChanged += rate => unit.Scanner.SetSampleRate(rate > 0 ? rate : idleRate);
-                            unit.Scanner.Measured = (angle, range, strength, at) =>
+                            unit.Scanner.Measured = (angle, range, strength, at, turret) =>
                             {
-                                if (a1.Node(angle, range, strength) is { } node) line.Send(node, Math.Max(at, double.IsNaN(a1tx.Time) ? at : a1tx.Time));
+                                if (a1.Measure(angle, range, strength, turret) is { } bytes) line.Send(bytes, Math.Max(at, double.IsNaN(a1tx.Time) ? at : a1tx.Time));
                             };
                             unit.A1 = a1;
                             unit.Line = line;
