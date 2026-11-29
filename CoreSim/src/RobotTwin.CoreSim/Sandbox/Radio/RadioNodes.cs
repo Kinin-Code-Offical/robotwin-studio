@@ -303,6 +303,13 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
         // ---- [spp] Bluetooth Classic serial (Sandbox/Radio/RadioMedium.Spp.cs)
         public bool SppOn, SppMaster;
         public string SppName = string.Empty;
+
+        /// <summary>
+        /// [hc05-at] The PIN its legacy pairing asks for (an HC-05's AT+PSWD); empty: none asked (an ESP32's BluetoothSerial
+        /// pairs with Secure Simple Pairing). As a master it offers it, an ESP32 1234 when none is set (BluetoothSerial's reply).
+        /// </summary>
+        public string SppPin = string.Empty;
+
         public double SppInquiryFrom = double.NaN;
         public readonly List<SppEvent> SppEvents = new List<SppEvent>();
 
@@ -316,6 +323,7 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
             WifiMode = 0;
             SppOn = SppMaster = false;
             SppName = string.Empty;
+            SppPin = string.Empty;
             SppInquiryFrom = double.NaN;
             SppEvents.Clear();
             MdnsHost = null;

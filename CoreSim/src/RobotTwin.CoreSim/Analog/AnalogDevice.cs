@@ -248,6 +248,14 @@ namespace RobotTwin.CoreSim.Analog
         public double Time { get; internal set; }
         public double Dt { get; internal set; }
         public bool IsDc { get; internal set; }
+
+        /// <summary>
+        /// [edges] The step began at a discontinuity (a pin switched, a breakpoint): a resistive path moved to its new level
+        /// at the step's start, not along it, so a level crossed in this step crossed at its start (with a capacitance, a
+        /// slow change crosses in a later, ordinary step).
+        /// </summary>
+        public bool AfterBreak { get; internal set; }
+
         public double AmbientTempC { get; internal set; } = 25.0;
         public bool EnableDamage { get; internal set; } = true;
         public List<AnalogEvent> Events { get; } = new List<AnalogEvent>();

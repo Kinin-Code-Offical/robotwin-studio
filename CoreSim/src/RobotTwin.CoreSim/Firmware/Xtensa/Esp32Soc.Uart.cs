@@ -66,9 +66,74 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
         /// <summary>Bytes still on their way to UART0, or waiting in its receive FIFO for the firmware.</summary>
         public int Uart0Pending => Uarts[0].Line.Count + Uarts[0].Rx.Count;
 
+        /// <summary>
+        /// [uart-pins] Each byte a UART sends, with the chip's time (s) it left the FIFO: the board puts it on the UART's TX
+        /// pad bit by bit.
+        /// </summary>
+        public Action<int, byte, double>? UartTx;
+
+        /// <summary>
+        /// [uart-pins] A byte a UART's RX pad received, at the chip time its stop bit ended: into the receive line in order,
+        /// from where it reaches the FIFO at that time.
+        /// </summary>
+        public void UartReceive(int port, byte value, double at)
+        {
+            if (port < 0 || port > 2) return;
+            var u = Uarts[port];
+            double t = Math.Max(at, u.LineFree);
+            u.Line.Enqueue((value, t));
+            u.LineFree = t;
+        }
+
+        /// <summary>The UART matrix signals (out and in): U0 14, U1 17, U2 198.</summary>
+        private static readonly int[] UartSignal = { 14, 17, 198 };
+
+        /// <summary>
+        /// [uart-pins] The pad carrying UART <paramref name="port"/>'s TX (−1 none): routed through the GPIO matrix, or the
+        /// pad's own IO_MUX function (U0TXD GPIO1 function 0, U1TXD GPIO10 and U2TXD GPIO17 function 4).
+        /// </summary>
+        public int UartTxPad(int port)
+        {
+            if (port < 0 || port > 2) return -1;
+            int[] direct = { 1, 10, 17 };
+            int directFunction = port == 0 ? 0 : 4;
+            for (int g = 0; g < 40; g++)
+            {
+                if (IoMuxOffset[g] == 0) continue;
+                int function = (int)((Reg(IoMux + IoMuxOffset[g]) >> 12) & 7);
+                if (function == 2 && (_funcOut[g] & 0x1FF) == UartSignal[port]) return g;
+                if (g == direct[port] && function == directFunction) return g;
+            }
+
+            return -1;
+        }
+
+        /// <summary>[uart-pins] The pad UART <paramref name="port"/>'s RX listens to (−1 none): the matrix's input select, or its IO_MUX pad (U0RXD GPIO3, U1RXD GPIO9, U2RXD GPIO16).</summary>
+        public int UartRxPad(int port)
+        {
+            if (port < 0 || port > 2) return -1;
+            uint sel = _funcIn[UartSignal[port]];
+            if ((sel & (1u << 7)) != 0 && (sel & 0x3F) < 40) return (int)(sel & 0x3F);
+            int[] direct = { 3, 9, 16 };
+            int g = direct[port];
+            int function = (int)((Reg(IoMux + IoMuxOffset[g]) >> 12) & 7);
+            return function == (port == 0 ? 0 : 4) ? g : -1;
+        }
+
+        /// <summary>[uart-pins] UART <paramref name="port"/>'s frame from its CONF0 (data bits, parity, stop bits).</summary>
+        public Industrial.SerialFormat UartFormat(int port)
+        {
+            uint conf0 = Reg(UartBase[Math.Clamp(port, 0, 2)] + 0x20);
+            int bits = (int)((conf0 >> 2) & 3) + 5;
+            int parity = (conf0 & 2) == 0 ? 0 : (conf0 & 1) == 0 ? 2 : 3;
+            int stop = ((conf0 >> 4) & 3) == 3 ? 2 : 1;
+            return new Industrial.SerialFormat(bits, parity, stop);
+        }
+
         /// <summary>One byte out of a UART, as UTF-8 text.</summary>
         private void UartOut(int port, byte value)
         {
+            UartTx?.Invoke(port, value, Seconds);
             var u = Uarts[port];
             _uartByte[0] = value;
             int n = u.Decoder.GetChars(_uartByte, 0, 1, _uartChars, 0);

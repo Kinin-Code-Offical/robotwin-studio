@@ -151,6 +151,9 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             public bool OneShot;
             public bool AppliedOutLevel;
             public bool SliceStartOut;
+
+            /// <summary>[uart-pins] The UART (0–2) whose TX or RX this pad is, −1 none.</summary>
+            public int UartTx = -1, UartRx = -1;
             public readonly List<(double Time, bool Level)> Transitions = new List<(double, bool)>();
         }
 
@@ -161,6 +164,12 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
         private readonly double _runCurrent;
 
         private readonly StringBuilder[] _serialText = { new StringBuilder(), new StringBuilder(), new StringBuilder() };
+
+        /// <summary>
+        /// [uart-pins] Each UART on its pads: what the sketch writes goes out on its TX pin bit by bit at its baud rate and
+        /// frame, and the frames on its RX pin are decoded as a UART does (each bit at its middle) and reach the sketch.
+        /// </summary>
+        private readonly Industrial.UartLine?[] _uart = new Industrial.UartLine?[3];
         private readonly Decoder[] _decoders = { Encoding.UTF8.GetDecoder(), Encoding.UTF8.GetDecoder(), Encoding.UTF8.GetDecoder() };
         private readonly Queue<byte>[] _rx = { new Queue<byte>(), new Queue<byte>(), new Queue<byte>() };
         private readonly double[] _rxNext = new double[3];
@@ -467,6 +476,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                 foreach (var e in _edges) _module.PinChanged(e.Gpio, e.Level ? 1 : 0, Ns(e.Time));
                 _edges.Clear();
                 DeliverSerial(now, end);
+                ReceiveUarts(now);
 
                 int status = _module.RunUntil(Ns(end));
                 CheckMemory(end);
@@ -624,6 +634,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                 _module = null;
             }
 
+            for (int port = 0; port < 3; port++) ReleaseUart(port);   // [uart-pins]
             foreach (var s in _gpio)
             {
                 ResetGpio(s);
@@ -704,6 +715,11 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                 // the look still reaches the interrupts, the pulse counters and the MCPWM's captures (a pin the sketch drives,
                 // or its own PWM, aside)
                 var crossed = s.Pin.TakeEdges();
+                if (s.UartRx >= 0 && _uart[s.UartRx] is { } uart)
+                {
+                    foreach (var (edgeAt, edgeLevel) in crossed) uart.Feed(edgeAt, edgeLevel);   // [uart-pins] the UART's receiver sees every edge
+                }
+
                 if (!s.InKnown)
                 {
                     s.InLevel = v > 0.5 * vdd;
@@ -727,6 +743,19 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                 if (level == s.InLevel) continue;
                 s.InLevel = level;
                 _edges.Add((g, level, time));
+            }
+        }
+
+        /// <summary>[uart-pins] The frames each UART's RX pin finished by <paramref name="now"/> (the circuit's time), to the sketch.</summary>
+        private void ReceiveUarts(double now)
+        {
+            for (int port = 0; port < 3; port++)
+            {
+                if (_uart[port] is not { } line || _module == null) continue;
+                var got = line.Receive(now);
+                if (got.Count == 0) continue;
+                var bytes = got.Select(g => g.Value).ToArray();
+                _module.SerialRx(port, bytes, bytes.Length);
             }
         }
 
@@ -784,6 +813,15 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                 }
 
                 var pin = s.Pin;
+                if (s.UartTx >= 0)
+                {
+                    // [uart-pins] the UART owns the pad: its frames are scheduled on it, a level written here would cut them
+                    StopPwm(s);
+                    if (s.Aux != null) s.Aux.DacEnabled = false;
+                    s.Transitions.Clear();
+                    continue;
+                }
+
                 if (s.Dac)
                 {
                     StopPwm(s);
@@ -1071,9 +1109,52 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
 
         private int OnTouchRead(IntPtr user, int gpio) => gpio >= 0 && gpio < _gpio.Length ? _gpio[gpio].Touch : 0;
 
+        /// <summary>[uart-pins] A UART's begin(): its pads and frame; from now on its frames are on those pins.</summary>
+        private int OnUartPins(IntPtr input, int length)
+        {
+            if (input == IntPtr.Zero || length < 16) return -1;
+            var v = new int[4];
+            Marshal.Copy(input, v, 0, 4);
+            int port = v[0], rx = v[1], tx = v[2];
+            uint config = unchecked((uint)v[3]);
+            if (port < 0 || port > 2) return -1;
+            ReleaseUart(port);
+            // Arduino-ESP32's SERIAL_xyz: bits 0–1 parity (0 none, 2 even, 3 odd), 2–3 data bits − 5, 4–5 stop (1 one, 3 two)
+            var format = new Industrial.SerialFormat((int)((config >> 2) & 3) + 5, (int)(config & 3), ((config >> 4) & 3) == 3 ? 2 : 1);
+            var txPin = tx >= 0 && tx < _gpio.Length ? _gpio[tx].Pin : null;
+            var rxPin = rx >= 0 && rx < _gpio.Length ? _gpio[rx].Pin : null;
+            if (txPin == null && rxPin == null) return 0;
+            _uart[port] = new Industrial.UartLine(null, txPin, _baud[port], format);
+            if (txPin != null) _gpio[tx].UartTx = port;
+            if (rxPin != null)
+            {
+                _gpio[rx].UartRx = port;
+                rxPin.RecordEdges = true;
+            }
+
+            return 0;
+        }
+
+        private void ReleaseUart(int port)
+        {
+            foreach (var s in _gpio)
+            {
+                if (s.UartTx == port)
+                {
+                    s.UartTx = -1;
+                    s.Pin?.ClearSchedule();
+                }
+
+                if (s.UartRx == port) s.UartRx = -1;
+            }
+
+            _uart[port] = null;
+        }
+
         private void OnSerialBegin(IntPtr user, int port, uint baud)
         {
             if (port >= 0 && port < 3 && baud > 0) _baud[port] = baud;
+            if (port >= 0 && port < 3 && baud > 0 && _uart[port] is { } line) line.Baud = baud;
             if (port == 0) _serialBegun = true;
         }
 
@@ -1088,6 +1169,8 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             {
                 var bytes = new byte[length];
                 Marshal.Copy(data, bytes, 0, length);
+                // [uart-pins] on the TX pad from the moment the sketch wrote them, after what is still going out
+                if (_uart[port] is { Tx: not null } line) line.Send(bytes, NativeNow());
                 var chars = new char[_decoders[port].GetCharCount(bytes, 0, length)];
                 int n = _decoders[port].GetChars(bytes, 0, length, chars, 0);
                 _serialText[port].Append(chars, 0, n);
@@ -1271,6 +1354,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
         {
             if (op >= Esp32RadioOp.SpiBegin && op <= Esp32RadioOp.SpiEnd) return OnSpiRequest(op, input, inputLength, output, outputCapacity);
             if (op == Esp32RadioOp.LedStripWrite) return OnLedStripWrite(input, inputLength);
+            if (op == Esp32RadioOp.UartPins) return OnUartPins(input, inputLength);
             if (op >= Esp32RadioOp.FlashRead && op <= Esp32RadioOp.FlashErase) return OnFlashRequest(op, input, inputLength, output, outputCapacity);
             var radio = Radio;
             if (radio == null) return Esp32RadioOp.NotSupported;

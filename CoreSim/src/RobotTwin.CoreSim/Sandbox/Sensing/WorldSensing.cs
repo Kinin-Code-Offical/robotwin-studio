@@ -77,11 +77,37 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
                         s._lines.Add(new LineUnit(o, r, p, devices, seed++));
                         break;
                     case SensingParts.LidarId:
-                        s._lidars.Add(new LidarUnit(o, r, p, seed++));
+                    {
+                        var unit = new LidarUnit(o, r, p, seed++);
+                        // [lidar-uart] an LD06 streams its points out of its TX pin, 230 400 baud 8N1
+                        if (unit.Scanner.Spec.Id == "LD06" && circuit.Compiled.Device<DigitalPin>(r + ".TXD") is { } tx)
+                        {
+                            var line = new Industrial.UartLine(null, tx, Ld06Encoder.Baud, new Industrial.SerialFormat(8, 0, 1));
+                            var encoder = new Ld06Encoder();
+                            unit.Scanner.Measured = (angle, range, strength, at) =>
+                            {
+                                var packet = encoder.Add(angle, range, strength, unit.Scanner.ScanRate * 360, at - unit.OnSince);
+                                if (packet != null) line.Send(packet, Math.Max(at, double.IsNaN(tx.Time) ? at : tx.Time));
+                            };
+                            unit.Encoder = encoder;
+                        }
+
+                        s._lidars.Add(unit);
                         break;
+                    }
                     case SensingParts.GpsId:
-                        s._gps.Add(new GpsUnit(o, r, p, s.Environment, seed++));
+                    {
+                        var unit = new GpsUnit(o, r, p, s.Environment, seed++);
+                        // [uart-pins] its NMEA goes out on its TX pin, bit by bit at its baud rate
+                        if (circuit.Compiled.Device<DigitalPin>(r + ".TXD") is { } tx)
+                        {
+                            double baud = SiValue.TryParse(p.TryGetValue("baud", out var b) ? b : "9600", out double bv) && bv > 0 ? bv : 9600;
+                            unit.Line = new Industrial.UartLine(null, tx, baud, new Industrial.SerialFormat(8, 0, 1));
+                        }
+
+                        s._gps.Add(unit);
                         break;
+                    }
                     case SensingParts.CameraId:
                         s._cameras.Add(new CameraUnit(o, r, p));
                         break;
@@ -448,6 +474,11 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
             public string RefDes;
             public string Model;
             public LidarScanner Scanner;
+
+            /// <summary>[lidar-uart] The LD06's packet encoder (null for a scanner that does not stream), and when it last started.</summary>
+            public Ld06Encoder? Encoder;
+
+            public double OnSince;
             public Vec3 Centre;
         }
 
@@ -461,6 +492,8 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
             if (u.Scanner.Running != on)
             {
                 u.Scanner.Running = on;
+                u.OnSince = time;   // [lidar-uart] its timestamps count from power-up
+                u.Encoder?.Reset();
                 if (!on) Sensors.Publish(new LidarReading { ObjectId = u.Object.Id, Name = u.Object.Name, Time = time, Powered = false, Model = u.Scanner.Spec.Name });
             }
 
@@ -498,7 +531,18 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
             public WorldObject Object;
             public string RefDes;
             public GpsReceiver Receiver;
+
+            /// <summary>[uart-pins] Its UART on the TX pin, and when what it has handed the line ends.</summary>
+            public Industrial.UartLine? Line;
+
+            public double BusyUntil;
         }
+
+        /// <summary>
+        /// [uart-pins] The receiver's UART TX buffer (bytes): an epoch's messages that would overflow it are dropped, as a
+        /// u-blox receiver drops new messages once a port's buffer is full (its baud rate too slow for what it is set to send).
+        /// </summary>
+        public const int GpsTxBuffer = 4096;
 
         private void SampleGps(GpsUnit g, double time)
         {
@@ -512,6 +556,13 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
             if (fix == null) return;
             Sensors.Publish(new GpsReading { ObjectId = g.Object.Id, Name = g.Object.Name, Time = time, Fix = fix });
             GpsSerial?.Invoke(g.Object.Id, fix.Nmea);
+            if (g.Line?.Tx is { } tx && powered)
+            {
+                var bytes = System.Text.Encoding.ASCII.GetBytes(fix.Nmea);
+                double start = Math.Max(time, double.IsNaN(tx.Time) ? time : tx.Time);
+                double waiting = Math.Max(0, g.BusyUntil - start) / g.Line.CharTime;
+                if (waiting + bytes.Length <= GpsTxBuffer) g.BusyUntil = g.Line.Send(bytes, start);
+            }
         }
 
         // ================================================================ IMU

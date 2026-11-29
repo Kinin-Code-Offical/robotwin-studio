@@ -58,6 +58,13 @@ public:
     void setDebugOutput(bool) {}
     void setRxInvert(bool) {}
     bool setPins(int8_t rxPin, int8_t txPin, int8_t ctsPin = -1, int8_t rtsPin = -1);
+#ifdef ROBOTWIN_RP2040
+    /* [rp2040] Arduino-Pico's SerialUART: the pads are chosen before begin() */
+    bool setRX(int pin) { _rxPin = pin; if (_begun) announcePins(); return true; }
+    bool setTX(int pin) { _txPin = pin; if (_begun) announcePins(); return true; }
+    bool setPinout(int tx, int rx) { _txPin = tx; _rxPin = rx; if (_begun) announcePins(); return true; }
+    bool setFIFOSize(size_t) { return true; }
+#endif
     bool setRxTimeout(uint8_t) { return true; }
     bool setRxFIFOFull(uint8_t) { return true; }
     void onReceive(void (*function)(void), bool onlyOnTimeout = false);
@@ -81,7 +88,9 @@ private:
     unsigned long long _txDoneNs;
     int _rxPin;
     int _txPin;
+    uint32_t _config;
     void (*_onReceive)(void);
+    void announcePins();   // [uart-pins] the host puts the port's frames on these pads
 };
 
 extern HardwareSerial Serial;

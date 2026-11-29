@@ -29,14 +29,22 @@ HardwareSerial Serial2(2);
 
 HardwareSerial::HardwareSerial(int uart_nr)
     : _uart(uart_nr), _begun(false), _baud(0), _rx(nullptr), _rxSize(0), _rxHead(0), _rxTail(0), _rxCount(0),
-      _txDoneNs(0), _rxPin(-1), _txPin(-1), _onReceive(nullptr) {}
+      _txDoneNs(0), _rxPin(-1), _txPin(-1), _config(SERIAL_8N1), _onReceive(nullptr) {}
 
 HardwareSerial::~HardwareSerial() {
     if (_rx) rw::heap_free(_rx);
     _rx = nullptr;
 }
 
-void HardwareSerial::begin(unsigned long baud, uint32_t, int8_t rxPin, int8_t txPin, bool, unsigned long, uint8_t) {
+/* [uart-pins] keep in sync with Esp32RadioOp.UartPins: in i32 port, i32 rx, i32 tx, u32 config */
+static const int kUartPins = 0x67;
+
+void HardwareSerial::announcePins() {
+    int32_t in[4] = {_uart, _rxPin, _txPin, (int32_t)_config};
+    rw::radio(kUartPins, in, (int)sizeof in, nullptr, 0);
+}
+
+void HardwareSerial::begin(unsigned long baud, uint32_t config, int8_t rxPin, int8_t txPin, bool, unsigned long, uint8_t) {
     rw::charge(rw::cost(20000.0));
     if (baud == 0) baud = 115200;
     _baud = (uint32_t)baud;
@@ -46,18 +54,35 @@ void HardwareSerial::begin(unsigned long baud, uint32_t, int8_t rxPin, int8_t tx
     }
 
     _begun = true;
+    _config = config ? config : SERIAL_8N1;
+#ifdef ROBOTWIN_RP2040
+    /* [rp2040] Arduino-Pico: Serial is the USB port (no pads); Serial1 is UART0 on GP0 (TX) / GP1 (RX), Serial2 UART1 on
+       GP8 / GP9, unless setTX()/setRX() chose others before begin() */
+    static const int kDefaultRxPins[3] = {-1, 1, 9};
+    static const int kDefaultTxPins[3] = {-1, 0, 8};
+    int u = _uart >= 0 && _uart < 3 ? _uart : 0;
+    if (_rxPin < 0) _rxPin = rxPin >= 0 ? rxPin : kDefaultRxPins[u];
+    if (_txPin < 0) _txPin = txPin >= 0 ? txPin : kDefaultTxPins[u];
+#else
     static const int kDefaultRxPins[3] = {3, 9, 16};
     static const int kDefaultTxPins[3] = {1, 10, 17};
     int u = _uart >= 0 && _uart < 3 ? _uart : 0;
     _rxPin = rxPin >= 0 ? rxPin : kDefaultRxPins[u];
     _txPin = txPin >= 0 ? txPin : kDefaultTxPins[u];
+#endif
     // The TX pad idles high (UART mark level); RX has its pull-up enabled.
-    if (_txPin >= 0 && !(_txPin >= 6 && _txPin <= 11)) rw_hal_pin_function(_txPin, OUTPUT, 1);
-    if (_rxPin >= 0 && !(_rxPin >= 6 && _rxPin <= 11)) rw_hal_pin_function(_rxPin, INPUT_PULLUP, 1);
+#ifdef ROBOTWIN_RP2040
+    auto flashPad = [](int) { return false; };   // [rp2040] the Pico's flash has pads of its own
+#else
+    auto flashPad = [](int p) { return p >= 6 && p <= 11; };   // the ESP32's SPI flash
+#endif
+    if (_txPin >= 0 && !flashPad(_txPin)) rw_hal_pin_function(_txPin, OUTPUT, 1);
+    if (_rxPin >= 0 && !flashPad(_rxPin)) rw_hal_pin_function(_rxPin, INPUT_PULLUP, 1);
     if (rw::has_api && rw::api.serial_begin) {
         rw::ApiScope s;
         rw::api.serial_begin(rw::api.user, _uart, _baud);
     }
+    announcePins();
 }
 
 void HardwareSerial::end(bool) {
@@ -169,6 +194,7 @@ size_t HardwareSerial::setTxBufferSize(size_t new_size) { return new_size; }
 bool HardwareSerial::setPins(int8_t rxPin, int8_t txPin, int8_t, int8_t) {
     if (rxPin >= 0) _rxPin = rxPin;
     if (txPin >= 0) _txPin = txPin;
+    if (_begun) announcePins();
     return true;
 }
 

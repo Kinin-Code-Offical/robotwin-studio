@@ -59,6 +59,8 @@ namespace RobotWin.Studio.World
 
         private void StopRadio()
         {
+            // [hc05-at] what AT commands set in the HC-05s' flash stays with the world, as through a power cut
+            if (Radio != null && World != null && WorldRadio.KeepModuleSettings(Radio, World)) FlashKept?.Invoke();
             foreach (var s in _padSources.Values)
             {
                 try

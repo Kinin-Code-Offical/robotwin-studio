@@ -149,6 +149,12 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
         /// <summary>Raised when a revolution completes.</summary>
         public event Action<LidarScan>? ScanCompleted;
 
+        /// <summary>
+        /// [lidar-uart] Each measurement of the first channel as it is taken: angle (°), range (m, NaN no return),
+        /// intensity, and its time (s) within the step: what a scanner that streams its points sends.
+        /// </summary>
+        public Action<float, float, byte, double>? Measured;
+
         /// <summary>Spinning (powered and motor on).</summary>
         public bool Running { get; set; } = true;
 
@@ -207,6 +213,12 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
                     _ranges[k] = (float)Math.Max(Spec.MinRange, m);
                     _intensity[k] = (byte)Math.Max(1, Math.Min(255, 255 * refl * Math.Min(1, 2.0 / Math.Max(0.5, d))));
                     _points[k] = origin + dir * m;
+                }
+
+                if (Measured != null)
+                {
+                    int k0 = _index * channels;
+                    Measured(_angles[k0], _ranges[k0], _intensity[k0], time - dt + (c + 1) * dt / columns);
                 }
 
                 _index++;

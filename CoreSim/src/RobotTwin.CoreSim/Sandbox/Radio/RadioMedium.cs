@@ -99,6 +99,12 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
 
         private void Raise(double t, RadioNode node, string message, bool warning = false) => Raise(t, node.Id, message, warning);
 
+        /// <summary>A line in the radio's event log from a device on the medium (an HC-05 going into its AT mode).</summary>
+        public void Note(RadioNode node, double t, string message, bool warning = false)
+        {
+            lock (_gate) Raise(t, node, message, warning);
+        }
+
         private void Raise(double t, string id, string message, bool warning = false)
         {
             var e = new RadioEvent(t, id, message, warning);
@@ -200,7 +206,8 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
         {
             if (!e.IsOn()) return "Kapalı";
             var parts = new List<string>();
-            if (DescribeSpp(e) is { } spp) parts.Add(spp);   // [spp]
+            if (SerialModules.FirstOrDefault(m => m.Node == e) is { AtMode: true, Connection: 0 }) parts.Add($"AT komut kipi ({BtSerialModule.AtBaud} baud)");   // [hc05-at]
+            else if (DescribeSpp(e) is { } spp) parts.Add(spp);   // [spp]
             if (e.StaSsid != null)
             {
                 parts.Add(e.StaStatus switch

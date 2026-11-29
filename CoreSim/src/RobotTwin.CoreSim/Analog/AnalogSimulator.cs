@@ -439,6 +439,7 @@ namespace RobotTwin.CoreSim.Analog
                 accept.Time = p.Time;
                 accept.Dt = h;
                 accept.IsDc = false;
+                accept.AfterBreak = p.StepsSinceDiscontinuity == 0 || p.StepAtBreak;   // [edges]
                 accept.AmbientTempC = Options.AmbientTempC;
                 accept.EnableDamage = Options.EnableDamage;
                 AcceptAll(p, accept);
@@ -584,6 +585,7 @@ namespace RobotTwin.CoreSim.Analog
             _accept.Time = Time;
             _accept.Dt = 0.0;
             _accept.IsDc = true;
+            _accept.AfterBreak = false;
             _accept.AmbientTempC = Options.AmbientTempC;
             _accept.EnableDamage = false;
             AcceptAll(_whole, _accept);
@@ -643,7 +645,14 @@ namespace RobotTwin.CoreSim.Analog
         private bool SolveStep(Part p, double time, double h, bool trapezoidal, out int iterations)
         {
             var info = new StepInfo(time, h, false, trapezoidal);
-            foreach (var device in p.Devices) device.BeginStep(info);
+            bool switched = false;
+            foreach (var device in p.Devices)
+            {
+                device.BeginStep(info);
+                if (device.PendingDiscontinuity) switched = true;   // [edges] a level it was told to take at this step's start
+            }
+
+            p.StepAtBreak = switched;
             var u = p.Unknowns;
             for (int i = 0; i < u.Length; i++) _xNew[u[i]] = _x[u[i]];
             ConfigureStamp(p, time, h, false, trapezoidal, Options.Gmin, 1.0);

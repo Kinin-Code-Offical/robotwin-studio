@@ -1035,6 +1035,9 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
         public bool HasScheduled => _scheduled.Count > 0;
 
+        /// <summary>Drops the levels queued for the coming steps (a UART's frames when its chip resets).</summary>
+        public void ClearSchedule() => _scheduled.Clear();
+
         public override void BeginStep(StepInfo step)
         {
             double stepStart = step.Time - step.Dt;
@@ -1129,9 +1132,12 @@ namespace RobotTwin.CoreSim.Analog.Devices
             else if (!_level && v > 0.6 * vcc) _level = true;
             if (RecordEdges && _level != was && !ctx.IsDc)
             {
-                // where inside the step the voltage crossed the threshold that flipped it
+                // where inside the step the voltage crossed the threshold that flipped it: along the step for a change that
+                // took it (a capacitance charging), at its start for one a switch made there (a resistive path moves at once:
+                // interpolating along a step that ran to the next edge put a 230 400-baud UART's edges bits late)
                 double threshold = _level ? 0.6 * vcc : 0.3 * vcc, t = ctx.Time;
-                if (ctx.Dt > 0 && Math.Abs(v - before) > 1e-12) t = ctx.Time - ctx.Dt * Math.Max(0, Math.Min(1, (v - threshold) / (v - before)));
+                if (ctx.AfterBreak && ctx.Dt > 0) t = ctx.Time - ctx.Dt;
+                else if (ctx.Dt > 0 && Math.Abs(v - before) > 1e-12) t = ctx.Time - ctx.Dt * Math.Max(0, Math.Min(1, (v - threshold) / (v - before)));
                 _edges.Add((t, _level));
                 if (_edges.Count > 8192) _edges.RemoveRange(0, _edges.Count - 8192);
             }

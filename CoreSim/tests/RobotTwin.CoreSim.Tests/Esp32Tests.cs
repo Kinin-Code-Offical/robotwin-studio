@@ -28,6 +28,18 @@ namespace RobotTwin.CoreSim.Tests
         }
     }
 
+    /// <summary>A [Theory] skipped the same way when MSVC is not installed.</summary>
+    public sealed class Esp32TheoryAttribute : TheoryAttribute
+    {
+        public Esp32TheoryAttribute()
+        {
+            if (!Esp32SketchCompiler.IsToolchainAvailable)
+            {
+                Skip = "MSVC Build Tools (vcvars64.bat) not found: ESP32 sketch tests need Visual Studio 'Desktop development with C++'.";
+            }
+        }
+    }
+
     /// <summary>Compiles every test sketch once, in parallel, for the whole test class.</summary>
     public sealed class Esp32SketchFixture : IDisposable
     {

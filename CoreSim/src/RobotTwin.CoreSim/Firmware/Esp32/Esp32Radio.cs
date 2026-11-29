@@ -93,6 +93,9 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
         public const int FlashWrite = 0x65;       // in: char key[48], the bytes   ret: 0
         public const int FlashErase = 0x66;       // in: char key[48] (ending in '*': every key starting with the rest)   ret: 0
 
+        // [uart-pins] A UART's pads and frame (handled by the board: its frames go on the pins bit by bit).
+        public const int UartPins = 0x67;         // in: i32 port, i32 rx gpio, i32 tx gpio, u32 config (SERIAL_8N1 …)   ret: 0
+
         public const int PadRecordSize = 96;
         public const int BleScanRecordSize = 112;
         public const int WifiScanRecordSize = 42;

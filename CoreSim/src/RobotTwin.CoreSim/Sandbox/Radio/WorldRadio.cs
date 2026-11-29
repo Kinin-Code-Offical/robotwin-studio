@@ -174,6 +174,29 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
             return m;
         }
 
+        /// <summary>
+        /// [hc05-at] At the end of a run each HC-05's settings (its flash: what AT commands changed) go back into its world
+        /// object's parameters, as a module keeps them through a power cut. True when one changed.
+        /// </summary>
+        public static bool KeepModuleSettings(RadioMedium m, WorldDocument world)
+        {
+            bool changed = false;
+            foreach (var module in m.SerialModules)
+            {
+                if (module.ObjectId == null || world.Find(module.ObjectId) is not { } o) continue;
+                var before = Hc05Settings.FromParameters(o.Parameters);
+                foreach (var (key, value) in module.Settings.ToParameters())
+                {
+                    string old = before.ToParameters().First(p => p.Key == key).Value;
+                    if (old == value) continue;
+                    o.Parameters[key] = value;
+                    changed = true;
+                }
+            }
+
+            return changed;
+        }
+
         private static void AddIrParts(RadioMedium m, WorldDocument world, WorldCircuit circuit, PartLibrary library, Func<WorldObject, double, Func<Vec3>> pos)
         {
             var resistors = circuit.Compiled.Circuit.Devices.OfType<Resistor>().ToList();
@@ -187,13 +210,15 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
                         var rx = circuit.Compiled.Device<DigitalPin>(fullRef + ".RXD");
                         var tx = circuit.Compiled.Device<DigitalPin>(fullRef + ".TXD");
                         var sense = circuit.Compiled.Device<DigitalPin>(fullRef + ".VSENSE");
-                        string name = Text(parameters, "name", "HC-05");
-                        var node = m.Add(new Esp32RadioNode(fullRef, o.Name + " " + name, MacFor(o.Id + "/" + fullRef, new byte[] { 0x98, 0xD3, 0x31 }), RadioNodeKind.BtModule));
+                        var settings = Hc05Settings.FromParameters(parameters);   // [hc05-at] what its flash holds
+                        var node = m.Add(new Esp32RadioNode(fullRef, o.Name + " " + settings.Name, MacFor(o.Id + "/" + fullRef, new byte[] { 0x98, 0xD3, 0x31 }), RadioNodeKind.BtModule));
                         node.Position = pos(o, 0.004);
                         node.BtTxPowerDbm = 4.0;   // a class 2 radio (its Bluetooth Classic power)
-                        var line = new Industrial.UartLine(rx, tx, Num(parameters, "baud", 9600), new Industrial.SerialFormat(8, 0, 1));
-                        m.SerialModules.Add(new BtSerialModule(node, line, name)
+                        var line = new Industrial.UartLine(rx, tx, settings.Baud, settings.Format);
+                        m.SerialModules.Add(new BtSerialModule(node, line, settings)
                         {
+                            ObjectId = o.PartId == WirelessParts.Hc05Id ? o.Id : null,
+                            En = circuit.Compiled.Device<DigitalPin>(fullRef + ".EN"),
                             State = circuit.Compiled.Device<DigitalPin>(fullRef + ".STATE"),
                             Load = circuit.Compiled.Device<Resistor>(fullRef + ".ISUPPLY"),
                             WaitingCurrent = Num(parameters, "isupply", 0.035),

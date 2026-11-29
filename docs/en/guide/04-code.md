@@ -267,7 +267,7 @@ Like the Arduino table: whether each feature works in the two modes, how it was 
 | `analogRead` (ADC) | ✓ (ideal line) | ✓ (Espressif's characterisation) | the dimmer reads a 10k/4.7k divider within 5 mV | the two modes give different raw codes for the same voltage (fast mode 1.0 V → 1241); the calibrated voltage is the same |
 | `ledc*`, `analogWrite`, `Servo` | ✓ | ✓ (LEDC registers, hardware fade) | the dimmer's 5 kHz PWM; servo pulses in the library's ticks | |
 | `dacWrite`, `touchRead` | ✓ | ✓ | 75 untouched, 13 with a finger (through IDF's software filter) | |
-| `Serial` (UART0–2) | ✓ | ✓ (FIFO, baud rate) | an echo firmware prints a long line from the FIFO; UART2 at 9600 baud | |
+| `Serial` (UART0–2) | ✓ (bit by bit on the pins) | ✓ (FIFO, baud rate; bit by bit on the pins: the GPIO matrix or the IO_MUX's UART function) | an echo firmware prints a long line from the FIFO; UART2 at 9600 baud; `UartPinTests`: a wire from IO17 to IO16 brings 8 characters back in 8.3 ms, an ESP32 and a Pico talk over crossed wires, a GPS's NMEA is read off the wire | in the fast mode `begin()`'s pins and frame (`SERIAL_8N1` …) are used; the TX pin belongs to its UART |
 | `Wire` (I²C) | ✓ | ✓ | a scan, repeated START, 40 bytes past the 32-byte FIFO, NACK from a missing module | |
 | `SPI` | ✓ | ✓ | a byte, a 16-bit word, a 40-byte buffer; 0xFF while not selected | |
 | RMT (NeoPixel) | ✓ | ✓ | `rgbLedWrite`, `rmtWrite`, Adafruit_NeoPixel bytes | |
@@ -361,7 +361,7 @@ The **Raspberry Pi Pico** is under **Boards**. Its sketch is built with the Ardu
 - `analogWriteRange()` and `analogWriteFreq()`: the range is the PWM counter's top (255 and 1 kHz by default).
 - The board itself: VBUS (USB) reaches VSYS through a Schottky, the RT6150 buck-boost makes 3V3 from VSYS; 3V3_EN turns the regulator off, RUN is the reset; the green built-in LED is on GP25 behind 470 Ω.
 
-How true it is, `Rp2040Tests`: the LED draws 2.7 mA, a potentiometer at three quarters of 3V3 reads 767 on A0, `delay(7)` lasts 7 ms, `loop1()` turns every 50 ms beside `loop()`, and `analogWrite(250)` on a 1000 range is 25 % at 20 kHz. In the **Pico: Two Cores** example on the start page core 0 sets the brightness of the LED on GP15 from the potentiometer on GP26 and core 1 blinks the built-in LED on its own; in its test the LED draws 4.9 mA while on and 3.0 mA on average at a 60 % duty. `analogWrite()` gives the pin to the PWM itself, no `pinMode()` needed (as on the board). Not yet: PIO, the UARTs at pin level, the Pico W's radio and a real-chip emulator.
+How true it is, `Rp2040Tests`: the LED draws 2.7 mA, a potentiometer at three quarters of 3V3 reads 767 on A0, `delay(7)` lasts 7 ms, `loop1()` turns every 50 ms beside `loop()`, and `analogWrite(250)` on a 1000 range is 25 % at 20 kHz. The UARTs are on their pins: `Serial1` GP0 (TX) / GP1 (RX), `Serial2` GP8 / GP9, other pins with `setTX()`/`setRX()`; `Serial` is the USB. In the **Pico: Two Cores** example on the start page core 0 sets the brightness of the LED on GP15 from the potentiometer on GP26 and core 1 blinks the built-in LED on its own; in its test the LED draws 4.9 mA while on and 3.0 mA on average at a 60 % duty. `analogWrite()` gives the pin to the PWM itself, no `pinMode()` needed (as on the board). Not yet: PIO, the Pico W's radio and a real-chip emulator.
 
 ## Code of boards in the world
 

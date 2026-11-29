@@ -104,14 +104,17 @@ namespace RobotTwin.CoreSim.Design
 
             // ---------------------------------------------------------------- LiDAR
             var lidar = Part(lib, LidarId, "LiDAR Tarayıcı", VisionCategory, "U", "HDR-1x5",
-                "Dönen lazer mesafe ölçer: her ölçüm dünyaya atılan bir ışın; mesafe gürültüsü, koyu yüzeylerde kısalan menzil ve tarama sırasında hareket eden robotun bozduğu tarama dahil. Tarama 3D görünümde ve LiDAR panelinde canlı görünür.",
+                "Dönen lazer mesafe ölçer: her ölçüm dünyaya atılan bir ışın; mesafe gürültüsü, koyu yüzeylerde kısalan menzil ve tarama sırasında hareket eden robotun bozduğu tarama dahil. Tarama 3D görünümde ve LiDAR panelinde canlı görünür. LD06 noktalarını TX pininden 230400 baud'da kendi paketleriyle (12 nokta, açılar, hız, zaman damgası, CRC-8) durmadan yollar; bir kartın UART'ı onları telden okur. A1'in komut protokolü henüz yok.",
                 c =>
                 {
                     var spec = LidarSpec.For(c.Text("model"));
                     int vcc = c.Pin("VCC"), gnd = c.Pin("GND");
                     c.Add(new Resistor(c.RefDes, vcc, gnd, spec.SupplyVoltage / Math.Max(1e-3, spec.SupplyCurrent)));
                     c.Add(new Resistor(c.Sub("RMOT"), c.Pin("MOTOCTL"), vcc, 10e3));
-                    c.Add(new ControlledSource(c.Sub("TX"), c.Pin("TX"), vcc, gnd, false) { Level = 3.3, SupplyCurrent = 0 });
+                    // [lidar-uart] its 3.3 V logic (only while VCC is there) and its UART TX: the LD06 streams its packets on it
+                    int v33 = c.Internal("V33");
+                    c.Add(new ControlledSource(c.Sub("LDO"), v33, vcc, gnd, false) { Level = 3.3, SupplyCurrent = 0, OutputResistance = 1.0 });
+                    c.Add(new DigitalPin(c.Sub("TXD"), c.Pin("TX"), v33, gnd) { Mode = PinMode.OutputHigh, DriveResistance = 50 });
                 },
                 P("model", "Model", "A1", "", "A1", "LD06", "VLP16"), P("scanrate", "Tarama hızı", "0", "Hz"),
                 P("azimuth", "Yatay adım (3D, 0 = varsayılan)", "1", "°"));
@@ -125,13 +128,15 @@ namespace RobotTwin.CoreSim.Design
 
             // ---------------------------------------------------------------- GNSS
             var gps = Part(lib, GpsId, "GPS Alıcı Modülü", NavCategory, "U", "HDR-1x4",
-                "Konum dünyanın Ortam sekmesindeki başlangıç enlem/boylamından hesaplanır; CEP'e göre yavaş gezinen hata, ilk konum süresi (soğuk/ılık/sıcak başlatma), gökyüzü görünürlüğü. NMEA cümleleri (RMC, VTG, GGA, GSA, GLL) TX pinine bağlı karta (UART RX) gönderilir.",
+                "Konum dünyanın Ortam sekmesindeki başlangıç enlem/boylamından hesaplanır; CEP'e göre yavaş gezinen hata, ilk konum süresi (soğuk/ılık/sıcak başlatma), gökyüzü görünürlüğü. NMEA cümleleri (RMC, VTG, GGA, GSA, GLL) TX pininden seçilen baud hızında 8N1 olarak bit bit çıkar; o pine bağlı bir kartın UART RX'i onları teldeki gibi okur. Hızın taşıyamadığı cümleler, alıcının TX tamponu dolunca atılır.",
                 c =>
                 {
                     var spec = GpsSpec.For(c.Text("model"));
-                    int vcc = c.Pin("VCC"), gnd = c.Pin("GND");
+                    int vcc = c.Pin("VCC"), gnd = c.Pin("GND"), v33 = c.Internal("V33");
                     c.Add(new Resistor(c.RefDes, vcc, gnd, 5.0 / Math.Max(1e-3, spec.SupplyCurrent)));
-                    c.Add(new ControlledSource(c.Sub("TX"), c.Pin("TX"), vcc, gnd, false) { Level = 3.3, SupplyCurrent = 0 });
+                    // [uart-pins] the module's 3.3 V regulator (only while VCC is there) and the receiver's UART TX on it
+                    c.Add(new ControlledSource(c.Sub("LDO"), v33, vcc, gnd, false) { Level = 3.3, SupplyCurrent = 0, OutputResistance = 1.0 });
+                    c.Add(new DigitalPin(c.Sub("TXD"), c.Pin("TX"), v33, gnd) { Mode = PinMode.OutputHigh, DriveResistance = 50 });
                     c.Add(new Resistor(c.Sub("RRX"), c.Pin("RX"), vcc, 10e3));
                 },
                 P("model", "Model", "NEO-6M", "", "NEO-6M", "NEO-M8N"), P("rate", "Güncelleme hızı", "1", "Hz"),

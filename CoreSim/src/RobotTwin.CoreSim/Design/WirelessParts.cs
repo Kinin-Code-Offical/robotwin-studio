@@ -95,11 +95,13 @@ namespace RobotTwin.CoreSim.Design
                 Category = Category,
                 RefPrefix = "BT",
                 Symbol = SymbolKind.Module,
-                Footprint = string.Empty,
+                Footprint = "HDR-1x6",   // the breakout's 1×6 header at 2.54 mm
                 ValueKey = "name",
-                Description = "Bluetooth Classic seri port modülü (SPP köle): VCC 3,6–6 V (kart üstü 3,3 V regülatör), mantık 3,3 V. RXD'ye gelen baytlar " +
-                              "bağlı ana cihaza (ESP32 BluetoothSerial, telefon) gider, ondan gelenler TXD'den çıkar; STATE bağlıyken HIGH. Adıyla görünür, " +
-                              "varsayılan 9600 baud 8N1. EN/KEY ile AT komut kipi modellenmez.",
+                Description = "Bluetooth Classic seri port modülü (SPP): VCC 3,6–6 V (kart üstü 3,3 V regülatör), mantık 3,3 V. RXD'ye gelen baytlar " +
+                              "bağlı cihaza gider, ondan gelenler TXD'den çıkar; STATE bağlıyken HIGH. Köle olarak adıyla görünür; ana olarak bağlı " +
+                              "adrese (CMODE 0) ya da bulduğu ilk köleye (CMODE 1) kendisi bağlanır. EN/KEY açılışta HIGH ise AT komut kipi: 38400 baud, " +
+                              "komutlar CR LF ile biter (AT+NAME, AT+UART, AT+ROLE, AT+PSWD, AT+CMODE, AT+BIND, AT+ADDR?, AT+INQ, AT+LINK…); " +
+                              "ayarlar flash'ta kalır. Varsayılan 9600 baud 8N1, PIN 1234.",
                 Build = c =>
                 {
                     int vcc = c.Pin("VCC"), gnd = c.Pin("GND"), v33 = c.Internal("V33");
@@ -115,7 +117,12 @@ namespace RobotTwin.CoreSim.Design
                 }
             };
             hc05.Parameters.Add(new ParameterDefinition("name", "Bluetooth adı", "HC-05", ""));
-            hc05.Parameters.Add(new ParameterDefinition("baud", "Baud hızı", "9600", "", new[] { "4800", "9600", "19200", "38400", "57600", "115200" }));
+            hc05.Parameters.Add(new ParameterDefinition("baud", "Baud hızı", "9600", "", new[] { "4800", "9600", "19200", "38400", "57600", "115200", "230400", "460800", "921600", "1382400" }));
+            hc05.Parameters.Add(new ParameterDefinition("format", "Çerçeve", "8N1", "", new[] { "8N1", "8N2", "8E1", "8E2", "8O1", "8O2" }));
+            hc05.Parameters.Add(new ParameterDefinition("role", "Rol (0 köle, 1 ana)", "0", "", new[] { "0", "1" }));
+            hc05.Parameters.Add(new ParameterDefinition("pin", "Eşleşme PIN'i", "1234", ""));
+            hc05.Parameters.Add(new ParameterDefinition("cmode", "Ana: bağlanma (0 bağlı adres, 1 herhangi)", "1", "", new[] { "0", "1" }));
+            hc05.Parameters.Add(new ParameterDefinition("bind", "Ana: bağlı adres (NAP:UAP:LAP)", "", ""));
             hc05.Parameters.Add(new ParameterDefinition("isupply", "Besleme akımı", "0.035", "A"));
             string[] hcPins = { "STATE", "RXD", "TXD", "GND", "VCC", "EN" };
             for (int k = 0; k < hcPins.Length; k++) hc05.Pins.Add(new PinDefinition(hcPins[k], (k + 1).ToString(System.Globalization.CultureInfo.InvariantCulture), -4, -5 + 2 * k));

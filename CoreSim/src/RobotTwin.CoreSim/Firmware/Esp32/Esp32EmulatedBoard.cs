@@ -97,6 +97,75 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
 
         public string BoardRefDes { get; }
 
+        // ---- [uart-pins] the UARTs on their pads: bytes out on the TX pad bit by bit, frames on the RX pad decoded
+
+        private readonly Industrial.UartLine?[] _uart = new Industrial.UartLine?[3];
+        private readonly int[] _uartTx = { -1, -1, -1 }, _uartRx = { -1, -1, -1 };
+        private long _uartGeneration = -1;
+
+        /// <summary>Which pads the UARTs use now (the matrix or the IO_MUX, as the firmware set them), their rates and frames.</summary>
+        private void RouteUarts()
+        {
+            if (_soc == null) return;
+            bool changed = _soc.PadGeneration != _uartGeneration;
+            _uartGeneration = _soc.PadGeneration;
+            for (int port = 0; port < 3; port++)
+            {
+                if (changed)
+                {
+                    int tx = _soc.UartTxPad(port), rx = _soc.UartRxPad(port);
+                    if (tx != _uartTx[port] || rx != _uartRx[port])
+                    {
+                        if (_uartTx[port] >= 0 && _pads[_uartTx[port]].Pin is { } old) old.ClearSchedule();
+                        _uartTx[port] = tx;
+                        _uartRx[port] = rx;
+                        var txPin = tx >= 0 ? _pads[tx].Pin : null;
+                        _uart[port] = txPin != null || (rx >= 0 && _pads[rx].Pin != null)
+                            ? new Industrial.UartLine(null, txPin, Math.Max(300, _soc.UartBaud(port)), _soc.UartFormat(port))
+                            : null;
+                        _appliedGeneration = -1;   // the pads' drive again: a pad the UART left goes back to its GPIO
+                    }
+                }
+
+                if (_uart[port] is { } line)
+                {
+                    double baud = _soc.UartBaud(port);
+                    if (baud > 0) line.Baud = baud;
+                    line.Format = _soc.UartFormat(port);
+                }
+            }
+        }
+
+        private void OnUartTx(int port, byte value, double seconds)
+        {
+            if (_uartGeneration != _soc?.PadGeneration) RouteUarts();
+            if (port < 0 || port > 2 || _uart[port] is not { Tx: not null } line) return;
+            line.Send(new[] { value }, _bootTime + seconds);
+        }
+
+        /// <summary>The frames the RX pads finished by <paramref name="now"/> (the circuit's time), into the UARTs at their times.</summary>
+        private void ReceiveUarts(double now)
+        {
+            if (_soc == null) return;
+            for (int port = 0; port < 3; port++)
+            {
+                if (_uartRx[port] < 0 || _uart[port] is not { } line) continue;
+                foreach (var (value, time, _, _) in line.Receive(now)) _soc.UartReceive(port, value, time - _bootTime);
+            }
+        }
+
+        private void ReleaseUarts()
+        {
+            for (int port = 0; port < 3; port++)
+            {
+                if (_uartTx[port] >= 0 && _pads[_uartTx[port]].Pin is { } pin) pin.ClearSchedule();
+                _uart[port] = null;
+                _uartTx[port] = _uartRx[port] = -1;
+            }
+
+            _uartGeneration = -1;
+        }
+
         /// <summary>
         /// [edges] The crossings the circuit recorded on the pads since the last look, in the chip's seconds and time order: the
         /// pads something outside drives (a pad the chip drives, or its own PWM, is its own business and is dropped).
@@ -108,6 +177,15 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             {
                 if (_pads[g].Pin is not { } pin) continue;
                 var edges = pin.TakeEdges();
+                for (int port = 0; port < 3; port++)
+                {
+                    // [uart-pins] a UART's receiver sees every edge of its RX pad
+                    if (_uartRx[port] == g && _uart[port] is { } line)
+                    {
+                        foreach (var (time, level) in edges) line.Feed(time, level);
+                    }
+                }
+
                 if (edges.Count == 0 || pin.Mode == PinMode.OutputLow || pin.Mode == PinMode.OutputHigh || pin.PwmActive) continue;
                 list ??= new List<(double, int, bool)>();
                 foreach (var (time, level) in edges) list.Add((time - _bootTime, g, level));
@@ -238,7 +316,9 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             if (State == Esp32BoardState.Running && _soc != null)
             {
                 _soc.PadSupply = _vdd;
+                RouteUarts();
                 _soc.SamplePads();
+                ReceiveUarts(now);
                 // The chip runs until its own clock reaches the slice's end (the clock the firmware set: a few passes when it
                 // switches frequency within the slice).
                 double target = end - _bootTime;
@@ -299,6 +379,8 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             _ext0 = (-1, false);
             soc.PadVoltage = gpio => gpio >= 0 && gpio < _pads.Length && _pads[gpio].Pin is { } pin ? pin.Voltage : 0;
             soc.PadEdges = TakePadEdges;
+            ReleaseUarts();
+            soc.UartTx = OnUartTx;   // [uart-pins]
             soc.RmtFrame += (gpio, bytes) =>
             {
                 // [neopixel] the frame reaches the strips whose DIN is on that pad (lit only while powered)
@@ -380,6 +462,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                 if (slave.Selected) Spi.PinChanged(slave.Cs, true);   // the pins let go: chip selects float high
             if (_soc != null) FlushUart();
             if (_soc?.Flash is { } flash) _flashKept = flash;   // [nvs] the flash outlives the chip's power and resets
+            ReleaseUarts();   // [uart-pins]
             _soc = null;
             State = Esp32BoardState.Off;
             foreach (var pad in _pads) Release(pad);
@@ -424,6 +507,14 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                 if (_soc == null || State != Esp32BoardState.Running)
                 {
                     Release(pad);
+                    continue;
+                }
+
+                if (g == _uartTx[0] || g == _uartTx[1] || g == _uartTx[2])
+                {
+                    // [uart-pins] the UART owns the pad: its frames are scheduled on it
+                    StopPwm(pad);
+                    if (pad.Aux != null) pad.Aux.DacEnabled = false;
                     continue;
                 }
 

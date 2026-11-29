@@ -72,36 +72,62 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
         }
 
         /// <summary>
-        /// A master's connection to a slave by name (null: by address): its id; −2 while the inquiry or the page is under way;
-        /// −1 when none answered within the inquiry's limit.
+        /// A master's connection to a slave by name (null: by address; <paramref name="any"/>: the first that answers an
+        /// inquiry, an HC-05's CMODE 1): its id; −2 while the inquiry or the page is under way; −1 when none answered within
+        /// the inquiry's limit or the slave refused the PIN.
         /// </summary>
-        public int SppConnect(Esp32RadioNode client, string? name, byte[]? address, double t)
+        public int SppConnect(Esp32RadioNode client, string? name, byte[]? address, double t, bool any = false)
         {
             lock (_gate)
             {
                 if (!client.SppOn || !client.IsOn()) return -1;
                 if (double.IsNaN(client.SppInquiryFrom)) client.SppInquiryFrom = t;
                 double waited = t - client.SppInquiryFrom;
-                if (waited < (name != null ? SppInquiry : SppPage)) return -2;
+                if (waited < (name != null || any ? SppInquiry : SppPage)) return -2;
                 double rssi = double.NegativeInfinity;
                 var server = _nodes.OfType<Esp32RadioNode>().FirstOrDefault(n => n != client && n.SppOn && !n.SppMaster && n.IsOn()
-                    && (name != null ? n.SppName == name : address != null && n.BluetoothMac.SequenceEqual(address))
+                    && (any || (name != null ? n.SppName == name : address != null && n.BluetoothMac.SequenceEqual(address)))
                     && !_spp.Values.Any(c => c.Open && c.Server == n)
                     && TryHop(n, client, RadioTech.Bluetooth, 8 * 60, t, NextSalt(), out rssi) && rssi >= RadioPropagation.SensitivityDbm(RadioTech.Bluetooth));
                 if (server == null)
                 {
                     if (waited < SppGiveUp) return -2;
                     client.SppInquiryFrom = double.NaN;
-                    Raise(t, client, name != null ? $"Bluetooth seri: \"{name}\" bulunamadı" : "Bluetooth seri: adresteki cihaz yanıt vermedi", true);
+                    Raise(t, client, any ? "Bluetooth seri: menzilde bağlanılacak köle bulunamadı" : name != null ? $"Bluetooth seri: \"{name}\" bulunamadı" : "Bluetooth seri: adresteki cihaz yanıt vermedi", true);
                     return -1;
                 }
 
                 client.SppInquiryFrom = double.NaN;
+                // [hc05-at] legacy pairing: a slave with a PIN takes the master's (an ESP32's BluetoothSerial answers 1234)
+                string offered = client.SppPin.Length > 0 ? client.SppPin : "1234";
+                if (server.SppPin.Length > 0 && server.SppPin != offered)
+                {
+                    Raise(t, client, $"Bluetooth seri: {server.Name} eşleşmeyi reddetti (PIN uyuşmuyor)", true);
+                    return -1;
+                }
+
                 var c = new SppConnection { Id = _nextConnection++, Client = client, Server = server };
                 _spp[c.Id] = c;
                 server.SppEvents.Add(new SppEvent { Kind = SppEvent.Opened, Connection = c.Id, Peer = client.BluetoothMac, At = t });
                 Raise(t, client, $"Bluetooth seri bağlandı: {server.Name} ({rssi:0} dBm)");
                 return c.Id;
+            }
+        }
+
+        /// <summary>[hc05-at] The discoverable serial slaves an inquiry from <paramref name="by"/> hears, with their levels (dBm).</summary>
+        public List<(Esp32RadioNode Node, double Rssi)> SppInquire(Esp32RadioNode by, double t)
+        {
+            lock (_gate)
+            {
+                var found = new List<(Esp32RadioNode, double)>();
+                foreach (var n in _nodes.OfType<Esp32RadioNode>())
+                {
+                    if (n == by || !n.SppOn || n.SppMaster || !n.IsOn()) continue;
+                    double rssi = Rssi(n, by, RadioTech.Bluetooth, t);
+                    if (rssi >= RadioPropagation.SensitivityDbm(RadioTech.Bluetooth)) found.Add((n, rssi));
+                }
+
+                return found;
             }
         }
 

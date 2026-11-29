@@ -267,7 +267,7 @@ Arduino'daki tablo gibi: her özelliğin iki modda çalışıp çalışmadığı
 | `analogRead` (ADC) | ✓ (ideal doğru) | ✓ (Espressif'in karakterizasyonu) | dimmer 10k/4,7k bölücüyü 5 mV içinde okur | iki mod aynı gerilimde farklı ham kod verir (hızlı mod 1,0 V → 1241); kalibre gerilim aynıdır |
 | `ledc*`, `analogWrite`, `Servo` | ✓ | ✓ (LEDC yazmaçları, donanım geçişi) | dimmer 5 kHz PWM; servo darbeleri kütüphanenin tikleriyle | |
 | `dacWrite`, `touchRead` | ✓ | ✓ | dokunmadan 75, parmakla 13 (IDF'nin yazılım süzgeciyle) | |
-| `Serial` (UART0–2) | ✓ | ✓ (FIFO, baud hızı) | yankı yazılımı FIFO'dan uzun satır basar; UART2 9600 baud | |
+| `Serial` (UART0–2) | ✓ (pinlerde bit bit) | ✓ (FIFO, baud hızı; pinlerde bit bit: GPIO matrisi ya da IO_MUX'un UART işlevi) | yankı yazılımı FIFO'dan uzun satır basar; UART2 9600 baud; `UartPinTests`: IO17'den IO16'ya tel 8 karakteri 8,3 ms'de geri getirir, ESP32 ile Pico çapraz tellerle konuşur, GPS'in NMEA'sı telden okunur | hızlı modda `begin()`'in pinleri ve çerçevesi (`SERIAL_8N1` …) kullanılır; TX pini UART'ındır |
 | `Wire` (I²C) | ✓ | ✓ | tarama, yinelenen START, 32 baytlık FIFO'yu aşan 40 bayt, olmayan modülden NACK | |
 | `SPI` | ✓ | ✓ | bayt, 16 bitlik sözcük, 40 baytlık tampon; seçili değilken 0xFF | |
 | RMT (NeoPixel) | ✓ | ✓ | `rgbLedWrite`, `rmtWrite`, Adafruit_NeoPixel baytları | |
@@ -361,7 +361,7 @@ Gerçek kart derlemesi Arduino-ESP32 3.3.13 ile yapılır; Bluepad32 kullanan ç
 - `analogWriteRange()` ve `analogWriteFreq()`: aralık PWM sayacının tepe değeridir (varsayılan 255, 1 kHz).
 - Kartın kendisi: VBUS (USB) Schottky ile VSYS'e, RT6150 buck-boost VSYS'ten 3V3'e; 3V3_EN regülatörü kapatır, RUN sıfırlamadır; yerleşik yeşil LED GP25'te 470 Ω ile.
 
-Doğruluğu `Rp2040Tests`: LED 2,7 mA çeker, 3V3'ün dörtte üçündeki potansiyometre A0'da 767 okunur, `delay(7)` 7 ms sürer, `loop1()` `loop()` ile yan yana 50 ms'de bir döner, 1000 aralıkta `analogWrite(250)` 20 kHz'de %25'tir. Başlangıç sayfasındaki **Pico: İki Çekirdek** örneğinde çekirdek 0 GP26'daki potansiyometreyle GP15'teki LED'in parlaklığını ayarlar, çekirdek 1 yerleşik LED'i kendi başına yakıp söndürür; testte LED açıkken 4,9 mA, ortalaması %60 görev oranında 3,0 mA'dır. `analogWrite()` pini PWM'e kendisi bağlar, `pinMode()` gerekmez (kartta da öyle). Henüz yok: PIO, UART'ların pin düzeyi, Pico W'nin kablosuzu ve gerçek yonga emülatörü.
+Doğruluğu `Rp2040Tests`: LED 2,7 mA çeker, 3V3'ün dörtte üçündeki potansiyometre A0'da 767 okunur, `delay(7)` 7 ms sürer, `loop1()` `loop()` ile yan yana 50 ms'de bir döner, 1000 aralıkta `analogWrite(250)` 20 kHz'de %25'tir. UART'lar pinlerdedir: `Serial1` GP0 (TX) / GP1 (RX), `Serial2` GP8 / GP9, `setTX()`/`setRX()` ile başka pinler; `Serial` USB'dir. Başlangıç sayfasındaki **Pico: İki Çekirdek** örneğinde çekirdek 0 GP26'daki potansiyometreyle GP15'teki LED'in parlaklığını ayarlar, çekirdek 1 yerleşik LED'i kendi başına yakıp söndürür; testte LED açıkken 4,9 mA, ortalaması %60 görev oranında 3,0 mA'dır. `analogWrite()` pini PWM'e kendisi bağlar, `pinMode()` gerekmez (kartta da öyle). Henüz yok: PIO, Pico W'nin kablosuzu ve gerçek yonga emülatörü.
 
 ## Dünyadaki kartların kodu
 

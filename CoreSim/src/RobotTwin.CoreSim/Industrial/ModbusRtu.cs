@@ -56,8 +56,17 @@ namespace RobotTwin.CoreSim.Industrial
 
         public DigitalPin? Rx { get; }
         public DigitalPin? Tx { get; }
-        public double Baud { get; }
-        public SerialFormat Format { get; }
+
+        /// <summary>The line's rate; a device may change it (an HC-05's AT+UART, its AT mode's 38 400).</summary>
+        public double Baud
+        {
+            get => _baud;
+            set => _baud = Math.Max(1, value);
+        }
+
+        private double _baud;
+
+        public SerialFormat Format { get; set; }
 
         public double BitTime => 1.0 / Baud;
 
@@ -67,8 +76,10 @@ namespace RobotTwin.CoreSim.Industrial
         public List<(byte Value, double Time, bool FrameError, bool ParityError)> Receive(double now)
         {
             var got = new List<(byte, double, bool, bool)>();
-            if (Rx == null) return got;
-            foreach (var e in Rx.TakeEdges()) _edges.Add(e);
+            if (Rx != null)
+            {
+                foreach (var e in Rx.TakeEdges()) _edges.Add(e);
+            }
             double bit = BitTime;
             int chars = Format.DataBits, last = 1 + chars + (Format.Parity >= 2 ? 1 : 0);
             while (true)
@@ -119,6 +130,12 @@ namespace RobotTwin.CoreSim.Industrial
             if (drop > 0) _edges.RemoveRange(0, drop);
             return got;
         }
+
+        /// <summary>
+        /// [uart-pins] A level change on the RX pin, for a line built without one: its owner takes the pin's edges (a chip
+        /// that also watches the pin for interrupts) and hands them on.
+        /// </summary>
+        public void Feed(double time, bool level) => _edges.Add((time, level));
 
         private bool LevelAt(double t)
         {

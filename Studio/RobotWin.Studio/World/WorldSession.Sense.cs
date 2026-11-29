@@ -20,7 +20,6 @@ namespace RobotWin.Studio.World
     public sealed partial class WorldSession
     {
         private readonly List<(string FullRef, Hmc5883l Device, string? HardIron)> _compassDevices = new List<(string, Hmc5883l, string?)>();
-        private readonly HashSet<string> _gpsWarned = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private readonly System.Collections.Concurrent.ConcurrentQueue<string> _senseNotes = new System.Collections.Concurrent.ConcurrentQueue<string>();
 
         /// <summary>Sensor sampling of the running world (null when stopped). <c>Sensing.Sensors</c> is the read API for bridges.</summary>
@@ -32,7 +31,6 @@ namespace RobotWin.Studio.World
         private void StartSense()
         {
             Sensing = null;
-            _gpsWarned.Clear();
             if (World == null || Circuit == null) return;
             try
             {
@@ -65,7 +63,7 @@ namespace RobotWin.Studio.World
                 if (o.PartId == SensingParts.CompassId && bound.Add(o.Id + ":mag")) Sensing.BindCompass(o.Id, new Hmc5883l(), o.Parameters.TryGetValue("hardiron", out var h) ? h : null);
             }
 
-            Sensing.GpsSerial += RouteGps;
+            // [uart-pins] a GPS's NMEA goes out on its TX pin bit by bit: the UART RX it is wired to reads it from the wire
             int n = Sensing.Cameras.Count;
             if (n > 0) AddLog(new SimLogEntry(0, "kamera", $"{n} kamera: dünya kendi çözünürlük ve kare hızlarıyla çiziliyor", AnalogEventKind.StateChange));
             _rosLink?.AttachSensors(Sensing?.Sensors);   // [ros-sense]
@@ -80,7 +78,6 @@ namespace RobotWin.Studio.World
 
         private void StopSense()
         {
-            if (Sensing != null) Sensing.GpsSerial -= RouteGps;
             Sensing = null;
             _compassDevices.Clear();
         }
@@ -113,42 +110,6 @@ namespace RobotWin.Studio.World
                 ? $"{cam.Object.Name}: esp_camera_init tamam ({cam.Width}×{cam.Height} {cam.Format}, en çok {cam.TargetFps:0.#} fps)"
                 : $"{cam.Object.Name}: esp_camera_init başarısız (kamerada besleme yok)");
             cosim.Radio = bridge;
-        }
-
-        /// <summary>NMEA from a GPS module's TX to the UART receive pin it is cabled to.</summary>
-        private void RouteGps(string gpsId, string text)
-        {
-            if (World == null) return;
-            foreach (var c in World.Cables)
-            {
-                CableEnd? other = c.A.ObjectId == gpsId && c.A.Pin == "TX" ? c.B : c.B.ObjectId == gpsId && c.B.Pin == "TX" ? c.A : null;
-                if (other == null) continue;
-                string pin = other.Pin.Contains('.') ? other.Pin.Substring(other.Pin.IndexOf('.') + 1) : other.Pin;
-                pin = pin.ToUpperInvariant();
-                bool delivered = false;
-                foreach (var a in _avr)
-                {
-                    if (_boardObject.TryGetValue(a, out var id) && id == other.ObjectId && (pin == "D0" || pin == "RX" || pin == "RX0"))
-                    {
-                        a.Mcu.WriteSerial(text);
-                        delivered = true;
-                    }
-                }
-
-                foreach (var e in _esp)
-                {
-                    if (!_boardObject.TryGetValue(e, out var id) || id != other.ObjectId) continue;
-                    int port = pin == "RX" || pin == "IO3" ? 0 : pin == "IO16" ? 2 : pin == "IO9" ? 1 : -1;
-                    if (port < 0) continue;
-                    e.SendSerial(text, port);
-                    delivered = true;
-                }
-
-                if (!delivered && _gpsWarned.Add(gpsId + other))
-                {
-                    AddLog(new SimLogEntry(Time, "GPS", $"GPS TX → {other.Pin}: bu pin bir donanım UART RX'i değil (Uno: D0, ESP32: RX/IO3 veya IO16 = Serial2); NMEA ulaşmıyor.", AnalogEventKind.Warning));
-                }
-            }
         }
     }
 }
