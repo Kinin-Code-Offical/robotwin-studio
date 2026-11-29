@@ -10,8 +10,10 @@ namespace RobotTwin.CoreSim.Sandbox
     public readonly struct FlexReading
     {
         public FlexReading(double tip, double moment, double bending, double shear, double equivalent, double yield, double where, bool plastic, double residual,
-            double ovalization = 0, bool buckled = false)
+            double ovalization = 0, bool buckled = false, double thermalStress = 0, bool thermalBuckled = false)
         {
+            ThermalStress = thermalStress;
+            ThermalBuckled = thermalBuckled;
             Ovalization = ovalization;
             Buckled = buckled;
             TipDeflection = tip;
@@ -57,6 +59,12 @@ namespace RobotTwin.CoreSim.Sandbox
 
         /// <summary>[shell] A thin tube's wall buckled or its section collapsed (Brazier): it kinked there.</summary>
         public bool Buckled { get; }
+
+        /// <summary>[shared] The axial stress its temperature puts in it when both its ends are held (Pa, negative in compression).</summary>
+        public double ThermalStress { get; }
+
+        /// <summary>[shared] Held at both ends and warmed past Euler's load, it bowed out.</summary>
+        public bool ThermalBuckled { get; }
     }
 
     /// <summary>
@@ -97,6 +105,13 @@ namespace RobotTwin.CoreSim.Sandbox
             public bool[]? Kinked;
             public bool Buckled;
             public double WorstOval;
+
+            // [shared] thermal expansion: the temperature it was built at (free of stress), each joint's anchors as built, its
+            // ends' restraint (Euler's K; 0 when an end is free), the length factor applied now, its thermal stress (Pa,
+            // negative in compression) and whether that buckled it
+            public double ThermalRef = double.NaN, EndK, Expansion = 1, ThermalStress, JointSpan;
+            public (Vec3 P, Vec3 C)[]? Anchors0;
+            public bool ThermalBuckled;
 
             /// <summary>[flex-plate] A plate's lattice (null for a beam), its D and ν, and its sides' joints (direction 0 u, 1 v; the width each carries; the piece it ends at).</summary>
             public FlexPlate? Plate;
@@ -206,6 +221,94 @@ namespace RobotTwin.CoreSim.Sandbox
             return (r, t, nu, e, sigmaCr, sigmaCr * inertia / f.RodOuter, 0.987 * e * r * t * t / root);
         }
 
+        /// <summary>
+        /// [shared] A flexible beam at its temperature grows by α·ΔT from the one it was built at (its material's α): each joint's
+        /// anchors move apart from their pieces' centres. Held at both ends (a static root or an end jointed to a static part, at
+        /// each end) it cannot: it stays straight under the compressive stress −E·α·ΔT until that reaches Euler's load
+        /// π²·E·I/(K·L)² (K 0.5 clamped at both ends, 0.7 clamped and pinned, 1 pinned at both); past it, it buckles (an event)
+        /// and its stress stays at the buckling stress. The bow it takes is not simulated: it stays straight. Cooled while held,
+        /// it carries the tension −E·α·ΔT.
+        /// </summary>
+        private void ThermalExpand(Item it, FlexInfo f, double tempC)
+        {
+            if (f.Material == null || f.Joints.Count == 0 || double.IsNaN(tempC)) return;
+            if (double.IsNaN(f.ThermalRef))
+            {
+                f.ThermalRef = tempC;
+                f.Anchors0 = f.Joints.Select(j => (j.AnchorP, j.AnchorC)).ToArray();
+                f.JointSpan = f.Anchors0.Sum(a => a.P.Length + a.C.Length);
+                f.EndK = EndRestraint(it, f);
+                return;
+            }
+
+            double strain = f.Material.Alpha * (tempC - f.ThermalRef), free = strain, stress = 0;
+            if (f.EndK > 0)
+            {
+                double e = f.Material.E * Math.Max(1e-6, f.Softening);
+                double area = f.Rod ? Math.PI * (f.RodOuter * f.RodOuter - f.RodInner * f.RodInner) : f.SideA * f.SideB;
+                double inertia = f.Rod
+                    ? Math.PI * (Math.Pow(f.RodOuter, 4) - Math.Pow(f.RodInner, 4)) / 4
+                    : Math.Min(f.SideA * Math.Pow(f.SideB, 3), f.SideB * Math.Pow(f.SideA, 3)) / 12;
+                double critical = Math.PI * Math.PI * inertia / Math.Pow(f.EndK * f.Length, 2) / Math.Max(1e-12, area);   // Euler's strain
+                if (strain > critical)
+                {
+                    free = 0;   // its gained length would bow it: not simulated
+                    stress = -e * critical;
+                    if (!f.ThermalBuckled)
+                    {
+                        f.ThermalBuckled = true;
+                        Scene.Report(new PhysicsEvent(Scene.Time, it.Object.Id, PhysicsEventKind.Yielded,
+                            $"{it.Object.Name}: ısıl burkulma: iki ucu tutulu, {tempC - f.ThermalRef:0} K ısınınca basma gerilmesi Euler sınırına ({e * critical / 1e6:0.#} MPa) vardı; kiriş burkuldu",
+                            e * critical, false));
+                    }
+                }
+                else
+                {
+                    free = 0;
+                    stress = -e * strain;
+                }
+            }
+
+            f.ThermalStress = stress;
+            // the pieces themselves stay rigid: the joints' span (the beam less its end pieces' outer halves) takes the whole
+            // beam's growth, so its tip goes where a continuous bar's would
+            double s = 1 + free * f.Length / Math.Max(1e-9, f.JointSpan);
+            if (Math.Abs(s - f.Expansion) < 1e-9) return;
+            f.Expansion = s;
+            for (int i = 0; i < f.Joints.Count; i++)
+            {
+                f.Joints[i].AnchorP = f.Anchors0![i].P * s;
+                f.Joints[i].AnchorC = f.Anchors0[i].C * s;
+            }
+
+            Scene.Wake(it.Body);
+        }
+
+        /// <summary>
+        /// [shared] How a beam's ends are held, as Euler's effective-length factor: each end clamped (a static root, a fixed joint
+        /// to a static part) or pinned (a hinge or a ball joint to one); 0 when either end is free.
+        /// </summary>
+        private double EndRestraint(Item it, FlexInfo f)
+        {
+            int Hold(SceneBody end, bool root)
+            {
+                int best = root && f.RootStatic ? 2 : 0;
+                foreach (var j in Scene.Joints)
+                {
+                    if (_flexJoints.Contains(j) || (j.A != end && j.B != end)) continue;
+                    var other = j.A == end ? j.B : j.A;
+                    if (other != null && !other.IsStatic) continue;
+                    best = Math.Max(best, j.Kind is JointKind.Fixed or JointKind.Configurable ? 2 : j.Kind is JointKind.Hinge or JointKind.Ball ? 1 : 0);
+                }
+
+                return best;
+            }
+
+            int a = Hold(it.Flex![0], true), b = Hold(it.Flex[it.Flex.Count - 1], false);
+            if (a == 0 || b == 0) return 0;
+            return a == 2 && b == 2 ? 0.5 : a == 1 && b == 1 ? 1.0 : 0.699;
+        }
+
         private void StepFlex()
         {
             foreach (var it in _items.Values)
@@ -218,6 +321,8 @@ namespace RobotTwin.CoreSim.Sandbox
                     StepFlexPlate(it, f);   // [flex-plate]
                     continue;
                 }
+
+                if (heat != null) ThermalExpand(it, f, heat.T);   // [shared]
                 var root = it.Flex[0];
                 var rootTurn = root.Orientation;
                 double best = -1, bestM = 0, bestSigma = 0, bestTau = 0, where = 0;
@@ -225,6 +330,12 @@ namespace RobotTwin.CoreSim.Sandbox
                 void Section(double ma, double mb, double t, double at)
                 {
                     var (sigma, tau, eq) = SectionStress(f, ma, mb, t);
+                    if (f.ThermalStress != 0)
+                    {
+                        sigma += Math.Abs(f.ThermalStress);   // [shared] its thermal stress, on every section, at the bending's worse fibre
+                        eq = Math.Sqrt(sigma * sigma + 3 * tau * tau);
+                    }
+
                     if (eq <= best) return;
                     best = eq;
                     bestM = Math.Sqrt(ma * ma + mb * mb);
@@ -390,7 +501,8 @@ namespace RobotTwin.CoreSim.Sandbox
                 }
 
                 f.WorstOval = worstOval;
-                f.Last = new FlexReading((tip - rigidTip).Length, bestM, bestSigma, bestTau, Math.Max(0, best), f.Yield, where, f.Plastic, residual, worstOval, f.Buckled);
+                f.Last = new FlexReading((tip - rigidTip).Length, bestM, bestSigma, bestTau, Math.Max(0, best), f.Yield, where, f.Plastic, residual, worstOval, f.Buckled,
+                    f.ThermalStress, f.ThermalBuckled);
                 if (!f.Yielded && best >= f.Yield && f.Yield > 0)
                 {
                     f.Yielded = true;

@@ -400,7 +400,12 @@ Sonraki sürümlere bırakılanlar (büyük sürümle bağlantısız): RP2040 ve
   - Yoğunluk: suda Kell'in denklemi (80 °C'de 971,8 kg/m³), öbürlerinde genleşme katsayısı (etil alkol 1,09e-3/K, yağ ~7e-4/K). Parçacıklar kütlelerini korur, sıcak yoğunluğa tutulur: 20 °C'den 80 °C'ye ısınan su sütunu ×1,0289 uzuyor (yoğunluklar ×1,0272). Sıcak yerleştirilen sıvı hacmini o sıcaklığın yoğunluğuyla doldurur.
   - Bulunuşu: önce 20 °C yoğunluğuyla kurulup ilk ısı adımında ısınıyordu; 99,5 °C'lik su bir anda %4 şişiyor ve içine düşen bloğu bardaktan 38 cm yukarı atıyordu.
   - Kaynama: kaynama noktasında (su 100 °C, etil alkol 78,4 °C; deniz suyu, süt ve gliserin kendi noktalarında) sıcaklık orada kalır, gelen fazla ısı gizli ısısıyla kütleyi buharlaştırır, kaynayan kütle yüzeyden parçacık parçacık eksilir, başlaması olay olarak bildirilir. 600 °C'lik çelik blok 99,5 °C'lik suya atılınca su 100,0000 °C'de kalıyor, 3 s'de 0,827 g kaynıyor (23 parçacık); bloğun verdiği ısının %99,4'ü su, bardak ve gizli ısıda. Yağ ve bal kaynamaz (önce duman çıkarır ya da karamelleşir); akmazlık artık kaynama noktasına kadar (en çok 250 °C) izleniyor.
-- [ ] Kalan: ısıl genleşme. Kiriş modelinde eksenel serbestlik yok; ısınan, iki ucu tutulmuş bir çubuğun gerilmesi ya da bimetal eğilmesi modellenmiyor. Kaynayan sıvının buharı (basınç, yoğuşma) ve kaynama noktasının altındaki buharlaşma yok.
+- [x] **Esnek kirişin ısıl genleşmesi** (`FlexThermalTests`):
+  - Kiriş, kurulduğu sıcaklıktan α·ΔT kadar uzar: eklemlerin bağlantı noktaları parça merkezlerinden açılır. Parçalar rijit kaldığı için uzamayı eklem açıklığı taşır, böylece uç sürekli çubuğunkiyle aynı yere gider: 300 mm alüminyum çubuk +100 K'de 0,6896 mm (α·ΔT·L 0,6900).
+  - İki ucu tutulu (statik parçaya ankastre ya da mafsallı) kiriş uzayamaz: −E·α·ΔT basınç taşır, akma denetimine girer. 100 × 10 × 10 mm çelik +50 K'de −118,33 MPa (kuram −118,32), düz kalıyor.
+  - Basınç Euler yüküne (π²·E·I/(K·L)², K: iki ucu ankastre 0,5, biri mafsallı 0,7, ikisi mafsallı 1) varınca burkulur, olay yazılır, gerilme burkulma gerilmesinde kalır: 300 × 25 × 1 mm çelik şerit +30 K'de −7,26 MPa.
+  - Bulunuşu: dünyanın uç eklemleri yumuşak kısıt; fazla boyu yay yapmak yerine kendileri yutuyordu. Kenetlenince kalın çubuğun zinciri kenetlerle boğuştu (±20 mm salınım), burkulmada kenetlemek de şeridi yukarı-aşağı çırpındırdı.
+- [ ] Kalan: burkulan kirişin yayı canlandırılmıyor (kiriş düz kalıyor); plakalar ısıyla genleşmiyor; bimetal eğilmesi yok. Kaynayan sıvının buharı (basınç, yoğuşma) ve kaynama noktasının altındaki buharlaşma yok.
 
 ## G. Elektronik ile dünya arasındaki kopukluklar (29 Kasım 2026)
 

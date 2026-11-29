@@ -78,6 +78,13 @@ namespace RobotWin.Studio.Pages
             string text = string.Format(c, RobotWin.Studio.Shell.Lang.T("Uç sehimi {0:0.00} mm · en büyük moment {1:0.###} N·m · σeş {2:0.0} MPa (akma {3:0} MPa), kökten {4:0} mm · güvenlik {5:0.0}"),
                 f.TipDeflection * 1000, f.Moment, f.EquivalentStress / 1e6, f.Yield / 1e6, f.Where * 1000, double.IsInfinity(f.SafetyFactor) ? 0 : f.SafetyFactor);
             if (f.Plastic) text += string.Format(c, RobotWin.Studio.Shell.Lang.T(" · akmış: kalıcı uç şekli {0:0.0} mm"), f.ResidualTip * 1000);
+            // [shell] a thin tube's flattening and kink; [shared] the stress its temperature puts in it when its ends are held
+            if (f.Ovalization > 0.001)
+                text += f.Buckled
+                    ? string.Format(c, RobotWin.Studio.Shell.Lang.T(" · kesit büküldü, ovalleşme %{0:0.0}"), f.Ovalization * 100)
+                    : string.Format(c, RobotWin.Studio.Shell.Lang.T(" · ovalleşme %{0:0.0}"), f.Ovalization * 100);
+            if (f.ThermalBuckled) text += string.Format(c, RobotWin.Studio.Shell.Lang.T(" · ısıl burkulma: gerilme Euler sınırında, {0:0.0} MPa"), f.ThermalStress / 1e6);
+            else if (f.ThermalStress != 0) text += string.Format(c, RobotWin.Studio.Shell.Lang.T(" · ısıl gerilme {0:0.0} MPa"), f.ThermalStress / 1e6);
             _flexLive.Text = text;
         }
     }

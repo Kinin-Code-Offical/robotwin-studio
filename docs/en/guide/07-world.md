@@ -181,6 +181,7 @@ A curved surface's own bending (a tube going oval, local buckling, a dome's memb
 To the rest of the world a flexible body is one part:
 
 - **Heat:** the heat model sees all of its mass and surface; the same bar cools as fast flexible as rigid.
+- **Thermal expansion:** a beam grows by α·ΔT from the temperature it was built at (a 300 mm aluminium bar 0.69 mm at 100 K). Held at both ends by static parts it cannot: it carries −E·α·ΔT (a 100 mm steel bar −118 MPa at 50 K), which counts in its yield check. When that reaches Euler's buckling load the beam buckles (an event) and its stress stays at the buckling stress. The bow itself is not animated: the beam stays straight. Plates do not expand with heat.
 - **Constant push:** it acts at the centre of mass; a free flexible bar moves as a whole at F/m, both ends together.
 - **Trigger zone:** a zone sees every piece; a clamped ruler counts as soon as its tip is in the zone.
 - **Temperature:** its stiffness and yield stress are the material's at that temperature. A PLA ruler in 55 °C air, near its 60 °C glass transition, sags 1.45 times as much as at 25 °C.

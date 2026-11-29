@@ -263,6 +263,12 @@ namespace RobotTwin.CoreSim.Sandbox
             Scene.Report(new PhysicsEvent(Scene.Time, l.Object.Id, PhysicsEventKind.Impact, $"{l.Object.Name} ({kind.Name}) {kind.BoilingPoint:0.#} °C'de kaynıyor", l.T, false));
         }
 
+        /// <summary>[shared] Sets a part's temperature now, as a heater would bring it there (a test's shortcut).</summary>
+        internal void SetTemperature(string objectId, double tempC)
+        {
+            if (_thermal.TryGetValue(objectId, out var n)) n.T = n.T0 = tempC;
+        }
+
         /// <summary>[shared] The thermal resistance (K/W) a part's own parameters state, 0 when it takes its model's default.</summary>
         private double RatedThermalResistance(WorldObject o) =>
             _circuit?.ComponentRef(o.Id) is { } r && _circuit.PartParameters.TryGetValue(r, out var ps) && ps.TryGetValue("rth", out var v)
