@@ -266,6 +266,26 @@ namespace RobotTwin.CoreSim.Aero
         public double LastLiftCoefficient { get; private set; }
 
         /// <summary>Strip quarter-chord points and their last local lift coefficients (for drawing and inspection).</summary>
+        /// <summary>
+        /// [flex-wing] Each strip's own frame on a flexible wing: for strip i at its (unbent) point, the air's velocity
+        /// relative to it and its turn from the unbent surface, both in the surface's frame. Null: a rigid surface, every
+        /// strip moving with it.
+        /// </summary>
+        public Func<int, Vec3, (Vec3 Velocity, Quat Turn)>? StripFrame { get; set; }
+
+        /// <summary>[flex-wing] Each strip's force and pitching moment (surface frame) with its unbent point, for a flexible wing to put on its own piece.</summary>
+        public Action<int, Vec3, Vec3, Vec3>? StripLoad { get; set; }
+
+        /// <summary>How many strips the surface is cut into.</summary>
+        public int StripCount
+        {
+            get
+            {
+                Build();
+                return _strips.Length;
+            }
+        }
+
         public IEnumerable<(Vec3 Point, double Cl, bool Stalled)> StripStates()
         {
             Build();
@@ -339,9 +359,23 @@ namespace RobotTwin.CoreSim.Aero
             for (int i = 0; i < _strips.Length; i++)
             {
                 ref var st = ref _strips[i];
-                var u = -state.PointVelocity(st.R);                 // air velocity relative to the strip
-                u -= st.S * u.Dot(st.S);                           // spanwise flow does not lift
-                double uc = -u.Dot(st.C), un = u.Dot(st.N);
+                Vec3 sc0 = st.C, sn0 = st.N, ss0 = st.S, u;
+                if (StripFrame != null)
+                {
+                    // [flex-wing] the strip as its piece carries it: bent and twisted, moving with the piece
+                    var (vel, turn) = StripFrame(i, st.R);
+                    sc0 = turn.Rotate(st.C);
+                    sn0 = turn.Rotate(st.N);
+                    ss0 = turn.Rotate(st.S);
+                    u = -vel;
+                }
+                else
+                {
+                    u = -state.PointVelocity(st.R);                 // air velocity relative to the strip
+                }
+
+                u -= ss0 * u.Dot(ss0);                             // spanwise flow does not lift
+                double uc = -u.Dot(sc0), un = u.Dot(sn0);
                 double v2 = uc * uc + un * un;
                 if (v2 < 1e-6)
                 {
@@ -375,8 +409,8 @@ namespace RobotTwin.CoreSim.Aero
                     cd += 0.0144 * ctl.ChordRatio * (Math.Abs(delta) - 10 * Math.PI / 180) * 180 / Math.PI;
                 double ca = Math.Cos(alpha + eps), sa = Math.Sin(alpha + eps);
                 // Lift ⟂ local flow (incl. downwash), drag along it; the induced angle tilts the section force back.
-                var drag = st.C * -ca + st.N * sa;       // unit vector along the air flow
-                var lift = st.C * sa + st.N * ca;        // unit vector ⟂ flow, = normal at α = 0
+                var drag = sc0 * -ca + sn0 * sa;         // unit vector along the air flow
+                var lift = sc0 * sa + sn0 * ca;          // unit vector ⟂ flow, = normal at α = 0
                 double cai = Math.Cos(ai + eps), sai = Math.Sin(ai + eps);
                 // Downwash turns the effective flow down by α_i: the section lift tilts back towards the
                 // drag direction (that tilt IS the induced drag D_i = L·sin α_i) and the drag turns with the flow.
@@ -384,7 +418,8 @@ namespace RobotTwin.CoreSim.Aero
                 var dragEff = drag * cai - lift * sai;
                 double qs = q * st.Area;
                 var f = liftEff * (cl * qs) + dragEff * (cd * qs);
-                var m = st.C.Cross(st.N) * (sc.Cm * qs * st.Chord);
+                var m = sc0.Cross(sn0) * (sc.Cm * qs * st.Chord);
+                StripLoad?.Invoke(i, f, st.R, m);
                 loads.Force += f;
                 loads.Moment += st.R.Cross(f) + m;
                 liftSum += cl * qs;

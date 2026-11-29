@@ -30,10 +30,22 @@ namespace RobotWin.Studio.World
             group.Children.Insert(0, it.FlexHolder);
             it.FlexParts = new List<MatrixTransform3D>();
             bool rod = WorldPhysics.IsFlexRod(o);   // [flex-rod] round pieces along its axis
+            bool wing = WorldPhysics.IsFlexWing(o);   // [flex-wing] slices of its own skin
+            double y = -o.SizeY / 2;
             foreach (var s in sizes)
             {
                 var transform = new MatrixTransform3D(Hidden);
-                var mesh = rod ? Assembly3D.Mesh.Cylinder(s.X / 2, s.Z, 2) : Assembly3D.Mesh.Box(0, 0, 0, s.X, s.Y, s.Z);
+                MeshGeometry3D mesh;
+                if (wing)
+                {
+                    mesh = WingModels.PieceMesh(o, y, y + s.Y, y + s.Y / 2);
+                    y += s.Y;
+                }
+                else
+                {
+                    mesh = rod ? Assembly3D.Mesh.Cylinder(s.X / 2, s.Z, 2) : Assembly3D.Mesh.Box(0, 0, 0, s.X, s.Y, s.Z);
+                }
+
                 group.Children.Add(new GeometryModel3D(mesh, front) { BackMaterial = back, Transform = transform });
                 it.FlexParts.Add(transform);
             }

@@ -101,6 +101,27 @@ namespace RobotWin.Studio.World
             return m;
         }
 
+        /// <summary>
+        /// [flex-wing] The wing's skin between two span stations (object y), in the frame of a piece centred at (0, centreY,
+        /// thickness/2): what a flexible wing's piece draws as it bends.
+        /// </summary>
+        public static MeshGeometry3D PieceMesh(WorldObject o, double y0, double y1, double centreY)
+        {
+            double root = Math.Max(0.005, o.SizeX), span = Math.Max(0.01, o.SizeY), thick = Math.Max(0.0005, o.SizeZ);
+            double tip = Math.Max(0.003, P(o, "tipchord", root));
+            double sweep = P(o, "sweep", 0) * Math.PI / 180, dihedral = P(o, "dihedral", 0) * Math.PI / 180;
+            var (cm, pc) = Camber(o.Parameters.TryGetValue("airfoil", out var af) ? af : null);
+            var sec = Section(Math.Min(0.25, thick / root), cm, pc, 24);
+            double half = span / 2, cos = Math.Max(0.1, Math.Cos(dihedral));
+            var mesh = new MeshGeometry3D();
+            if (y0 < 0) AddLoft(mesh, sec, -1, Math.Max(0, -Math.Min(0, y1)) / cos, -y0 / cos, root, tip, half, sweep, dihedral, true, thick, 0, 1);
+            if (y1 > 0) AddLoft(mesh, sec, 1, Math.Max(0, y0) / cos, y1 / cos, root, tip, half, sweep, dihedral, true, thick, 0, 1);
+            var shifted = new Point3DCollection(mesh.Positions.Count);
+            foreach (var p in mesh.Positions) shifted.Add(new Point3D(p.X, p.Y - centreY, p.Z - thick / 2));
+            mesh.Positions = shifted;
+            return mesh;
+        }
+
         private static bool Covers(string control, int side) => control switch
         {
             "aileron" => true,

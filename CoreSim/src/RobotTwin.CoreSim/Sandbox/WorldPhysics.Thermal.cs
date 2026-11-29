@@ -44,8 +44,8 @@ namespace RobotTwin.CoreSim.Sandbox
             /// <summary>[shared] The solids of its part (a flexible body's pieces, a shell's walls): joints to any of them soften with it.</summary>
             public readonly HashSet<SceneBody> Solids = new HashSet<SceneBody>();
 
-            /// <summary>[shared] Conductance to the liquids that wet it at the last step (W/K) and their temperature (°C).</summary>
-            public double GLiquid, TLiquid;
+            /// <summary>[shared] The liquids that wet it at the last step, each with its conductance (W/K).</summary>
+            public readonly List<(LiquidItem Liquid, double G)> Wet = new List<(LiquidItem, double)>();
 
             /// <summary>Its temperature at the start of the thermal step (°C): backward Euler's T(n), held through the sweeps.</summary>
             public double T0;
@@ -79,6 +79,9 @@ namespace RobotTwin.CoreSim.Sandbox
         private readonly Dictionary<SceneJoint, double> _baseBreak = new Dictionary<SceneJoint, double>();
         private double _thermalPending;
         private readonly Dictionary<SceneBody, ThermalNode> _thermalByBody = new Dictionary<SceneBody, ThermalNode>();
+
+        /// <summary>[shared] The parts each liquid wets at this thermal step, with their conductance (W/K).</summary>
+        private readonly Dictionary<LiquidItem, List<(ThermalNode Node, double G)>> _liquidWets = new Dictionary<LiquidItem, List<(ThermalNode, double)>>();
         private readonly Dictionary<string, double> _bearingHeat = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
 
         /// <summary>[bearing-heat] The heat a joint's bearing makes now (W): its friction times its speed; 0 for none.</summary>
@@ -115,7 +118,8 @@ namespace RobotTwin.CoreSim.Sandbox
                 double area = it.Walls != null ? solids.Sum(b => BoxArea(SizeOf(b))) : BoxArea(size);   // a shell's walls: both faces in the air
                 double mass = it.Flex != null || it.Walls != null
                     ? solids.Sum(b => b.IsStatic ? mat.Density * Math.Max(1e-9, SizeOf(b).X * SizeOf(b).Y * SizeOf(b).Z) : b.Mass)
-                    : it.Body.IsStatic ? mat.Density * Math.Max(1e-7, size.X * size.Y * size.Z) : it.Body.Mass;
+                    : it.Body.IsStatic ? (o.MassKg is > 0 ? o.MassKg.Value : mat.Density * Math.Max(1e-7, o.Kind == WorldObjectKind.Body ? BodyVolume(o) : size.X * size.Y * size.Z))   // [shared] a held glass weighs its 210 g, not a solid box of glass
+                    : it.Body.Mass;
                 var node = new ThermalNode { Item = it, Material = mat, Capacity = Math.Max(0.05, mass * mat.SpecificHeat), Area = Math.Max(1e-5, area), T = Param(o, "temperature", _ambient) };
                 node.Solids.UnionWith(solids);
                 if (_circuit != null)
@@ -215,8 +219,9 @@ namespace RobotTwin.CoreSim.Sandbox
 
         /// <summary>
         /// [shared] A liquid's natural convection coefficient (W/m²K) on a small part: still water's ~500, thinner for a more
-        /// viscous liquid as (μ_water/μ)^¼ (sunflower oil ~180, honey ~50). The liquid stays at its own temperature (its
-        /// "temperature" parameter, the room's by default): a bath much larger than the part.
+        /// viscous liquid as (μ_water/μ)^¼ (sunflower oil ~180, honey ~50). The liquid itself warms with what it takes (one
+        /// temperature for all of it, from its "temperature" parameter, the room's by default) and gives it to the air over its
+        /// free surface.
         /// </summary>
         public static double LiquidConvection(LiquidKind kind) => 500 * Math.Pow(0.001 / Math.Max(1e-4, kind.Viscosity), 0.25);
 
@@ -239,6 +244,8 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>Temperature of an object (°C): its hottest outer surface (a TT motor's can, not its gearbox); ambient when unknown.</summary>
         public double TemperatureOf(string objectId)
         {
+            foreach (var l in _liquids)
+                if (string.Equals(l.Object.Id, objectId, StringComparison.OrdinalIgnoreCase)) return double.IsNaN(l.T) ? Param(l.Object, "temperature", _ambient) : l.T;   // [shared] a liquid's own
             if (!_thermal.TryGetValue(objectId, out var n)) return _ambient;
             double t = n.T;
             foreach (var mt in _motorThermal)
@@ -367,7 +374,8 @@ namespace RobotTwin.CoreSim.Sandbox
                 double hc = Math.Max(6, 10.45 - v + 10 * Math.Sqrt(v));
                 double tk = n.T + 273.15, ta = _ambient + 273.15;
                 double hr = n.Material.Emissivity * sigma * (tk * tk + ta * ta) * (tk + ta);
-                double wet = 0, gl = 0, gt = 0;
+                double wet = 0;
+                n.Wet.Clear();
                 if (_liquids.Count > 0 && n.Solids.Count > 0)
                 {
                     foreach (var l in _liquids)
@@ -376,15 +384,12 @@ namespace RobotTwin.CoreSim.Sandbox
                         foreach (var b in n.Solids) a += l.Body.WettedArea(b);
                         if (!(a > 0)) continue;
                         a = Math.Min(a, n.Area - wet);
-                        double hl = LiquidConvection(l.Body.Kind);
+                        if (!(a > 0)) continue;
                         wet += a;
-                        gl += hl * a;
-                        gt += hl * a * Param(l.Object, "temperature", _ambient);
+                        n.Wet.Add((l, LiquidConvection(l.Body.Kind) * a));
                     }
                 }
 
-                n.GLiquid = gl;
-                n.TLiquid = gl > 0 ? gt / gl : _ambient;
                 n.GAmbient = (hc + hr) * Math.Max(0, n.Area - wet);
             }
 
@@ -392,11 +397,47 @@ namespace RobotTwin.CoreSim.Sandbox
             // T(n): it used the last sweep's T instead, so three sweeps were three steps and every part heated and cooled three
             // times too fast (a 20 mm steel cube in still air lost 1.76 K in 10 s for the 0.60 K its 12.8 W/m²K give).
             foreach (var n in _thermalNodes) n.T0 = n.T;
+            // [shared] a liquid is a node of its own: what it holds (its mass's c_p), its free surface to the air (natural
+            // convection and water's radiation, ε 0.95; the surface its volume over its depth: a glass's mouth, a puddle's top)
+            foreach (var l in _liquids)
+            {
+                if (double.IsNaN(l.T)) l.T = Param(l.Object, "temperature", _ambient);
+                l.T0 = l.T;
+                l.Capacity = Math.Max(1e-3, l.Body.TotalMass * l.Body.Kind.SpecificHeat);
+                var (lo, hi) = l.Body.Bounds();
+                double surface = l.Body.Volume / Math.Max(l.Body.Spacing, hi.Z - lo.Z);
+                double tk = l.T + 273.15, ta = _ambient + 273.15;
+                l.GAir = (10.45 + 0.95 * sigma * (tk * tk + ta * ta) * (tk + ta)) * surface;
+                if (_liquidWets.TryGetValue(l, out var list)) list.Clear();
+                else _liquidWets[l] = new List<(ThermalNode, double)>();
+            }
+
+            foreach (var n in _thermalNodes)
+                foreach (var (l, g) in n.Wet)
+                    _liquidWets[l].Add((n, g));
+
             for (int sweep = 0; sweep < 3; sweep++)
             {
+                foreach (var l in _liquids)
+                {
+                    double num = l.Capacity / h * l.T0 + l.GAir * _ambient, den = l.Capacity / h + l.GAir;
+                    foreach (var (n, g) in _liquidWets[l])
+                    {
+                        num += g * n.T;
+                        den += g;
+                    }
+
+                    l.T = num / den;
+                }
+
                 foreach (var n in _thermalNodes)
                 {
-                    double num = n.Capacity / h * n.T0 + n.Power + n.GAmbient * _ambient + n.GLiquid * n.TLiquid, den = n.Capacity / h + n.GAmbient + n.GLiquid;
+                    double num = n.Capacity / h * n.T0 + n.Power + n.GAmbient * _ambient, den = n.Capacity / h + n.GAmbient;
+                    foreach (var (l, g) in n.Wet)
+                    {
+                        num += g * l.T;
+                        den += g;
+                    }
                     foreach (var l in _thermalLinks)
                     {
                         if (l.A == n)

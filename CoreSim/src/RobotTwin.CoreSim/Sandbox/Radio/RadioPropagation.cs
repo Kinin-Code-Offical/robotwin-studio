@@ -22,15 +22,22 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
 
     /// <summary>
     /// An attenuating box between radios: a world obstacle or a mechanical body. The box
-    /// is axis aligned in its own frame, which is turned by <see cref="YawRad"/> about Z.
+    /// is axis aligned in its own frame, turned by <see cref="Turn"/> (a yaw about Z for a box
+    /// standing on the floor; [shared] any turn for a body the physics has tipped or tumbling).
     /// </summary>
     public readonly struct RadioObstacle
     {
         public RadioObstacle(Vec3 center, Vec3 halfSize, double yawRad, double lossDb, bool opaqueToInfrared = true, string name = "")
+            : this(center, halfSize, Quat.FromYaw(yawRad), lossDb, opaqueToInfrared, name)
+        {
+        }
+
+        /// <summary>[shared] A box turned every way (a body's orientation).</summary>
+        public RadioObstacle(Vec3 center, Vec3 halfSize, Quat turn, double lossDb, bool opaqueToInfrared = true, string name = "")
         {
             Center = center;
             HalfSize = halfSize;
-            YawRad = yawRad;
+            Turn = turn.Normalized();
             LossDb = lossDb;
             OpaqueToInfrared = opaqueToInfrared;
             Name = name;
@@ -38,7 +45,12 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
 
         public Vec3 Center { get; }
         public Vec3 HalfSize { get; }
-        public double YawRad { get; }
+
+        /// <summary>The box's frame.</summary>
+        public Quat Turn { get; }
+
+        /// <summary>Its turn about Z (rad).</summary>
+        public double YawRad => Math.Atan2(2 * (Turn.W * Turn.Z + Turn.X * Turn.Y), 1 - 2 * (Turn.Y * Turn.Y + Turn.Z * Turn.Z));
 
         /// <summary>Extra path loss when the direct ray passes through the box (2.4 GHz).</summary>
         public double LossDb { get; }
@@ -46,12 +58,7 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
         public bool OpaqueToInfrared { get; }
         public string Name { get; }
 
-        private Vec3 ToLocal(Vec3 p)
-        {
-            double c = Math.Cos(-YawRad), s = Math.Sin(-YawRad);
-            var d = p - Center;
-            return new Vec3(c * d.X - s * d.Y, s * d.X + c * d.Y, d.Z);
-        }
+        private Vec3 ToLocal(Vec3 p) => Turn.InverseRotate(p - Center);
 
         public bool Contains(Vec3 p)
         {

@@ -58,8 +58,12 @@ Testleri kendiniz çalıştırmak için: `dotnet test RobotWinStudio.sln`. Her t
 | Serbest esnek çubuğa 0,5 N sabit itiş: 0,2 s'deki yol (½·F/m·t²), kökte ve uçta | 84,93 mm | 84,90 / 84,90 mm | −0,03 mm | −0,04 % | ±3 % |
 | 150 × 20 × 3 mm PLA cetvelin 55 °C'deki sehimi, 25 °C'dekine oranla (E(25)/E(55)) | ×1,453 | ×1,454 | +0,001 | +0,07 % | ±3 % |
 | Kenetli çelik cetvele 28 mm'den düşen 50 g blok: en büyük mekanik enerjisi | 259,96 mJ (başlangıç) | 259,96 mJ | 0 mJ | 0 % | +0,1 % |
+| Ø40 × 0,2 mm alüminyum boru, Brazier sınırının %85'inde uç sehimi (M/EI = κ − 1,5·C·κ³ boyunca integral; doğrusal kuram 3,562) | 3,911 mm | 3,868 mm | −0,043 mm | −1,1 % | ±3 % |
+| Aynı yükte kökte yassılma ζ | 0,098 | 0,098 | 0 | 0 % | ±5 % |
+| Aynı borunun çöktüğü yük, Brazier sınırına (0,987·E·r·t²/√(1−ν²)) oranla | 1,000 | 1,008 | +0,008 | +0,8 % | ±3 % |
+| Ø66 × 0,1 mm alüminyum borunun yerel burkulduğu yük, σkr·I/ro'ya oranla (NASA SP-8007 azaltma katsayısıyla) | 1,000 | 1,0005 | +0,0005 | +0,05 % | ±3 % |
 
-**Test:** `FlexBodyTests`, `FlexPlateTests`, `FlexRodTests`, `SharedPhysicsTests` (esnek gövde dünyanın geri kalanı için tek parça: ısı, sabit itiş, tetik, sıcaklıkla sertlik, temasta enerji). Plaka varsayılan 6 hücreyle; burulma kipi hücreler küçüldükçe Leissa'ya yaklaşır (6 → 10 hücre: −%3,8 → −%1,9).
+**Test:** `FlexBodyTests`, `FlexPlateTests`, `FlexRodTests`, `TubeShellTests`, `SharedPhysicsTests` (esnek gövde dünyanın geri kalanı için tek parça: ısı, sabit itiş, tetik, sıcaklıkla sertlik, temasta enerji). Plaka varsayılan 6 hücreyle; burulma kipi hücreler küçüldükçe Leissa'ya yaklaşır (6 → 10 hücre: −%3,8 → −%1,9).
 
 ### Zaman adımı yakınsaması
 
@@ -119,6 +123,7 @@ Yığında bloklar ikide bir 2 mm kaydırılmıştır, hiçbir arayüz simetrik 
 | Isıtılan plakanın konveksiyon enerji dengesi | 18,797 K | 18,798 K | +0,001 K | +0,005 % | ±2 % |
 | Dünyada 20 mm çelik küp, 80 °C'den 20 °C durgun havada 10 s (toplu ısı dengesi: h 10,45 W/m²K ve ε 0,3 ışınım) | 79,4057 °C | 79,4057 °C | 0 K | 0 % | soğumanın ±%1'i |
 | Kilitli TT motoru 4×AA'da: sargının 130 °C'yi geçip yandığı an (gövde ~14 J/K, havaya ~35 K/W, sargı gövdenin ~45 K üstünde) | ~220 s | 203 s | — | — | 150–600 s |
+| Bardak suyundaki 80 °C'lik çelik blok, 3 s: suyun ve bardağın aldığı ısı / bloğun verdiği (194,1 + 4,3 J / 198,6 J) | 1 | 0,999 | −0,001 | −0,1 % | 0,97–1,0 |
 
 **Test, kaynak, koşullar ve geçerlilik:** `ThermalValidationTests`, `SharedPhysicsTests`, `ThermalWorldTests`. Referanslar: 1B geçici iletimin Fourier serisi çözümü, ısıtılan plakanın enerji dengesi. Geçerlilik: [Isı](../fizik/03-isi.md) bölümünün geçerlilik aralığı.
 
@@ -136,11 +141,13 @@ Yığında bloklar ikide bir 2 mm kaydırılmıştır, hiçbir arayüz simetrik 
 | Aynı, C_d | 1,075 / 1,470 / 1,800 | 0,982 / 1,491 / 2,010 | −0,093 / +0,021 / +0,210 | −9 / +1 / +12 % | ±15 % |
 | Aynı tablo, stall'ın hemen ardı (11–25°, Re 1,6·10⁵ / 3,6·10⁵ / 7·10⁵ / 10⁶ / 2·10⁶; 30 nokta): kaldırmanın ayrılmış akışa düşüşü | örn. Re 3,6·10⁵: 12° 0,483, 14° 0,289, 20° 0,612 | 0,491 / 0,288 / 0,610 | ortalama \|ΔC_l\| 0,022, en çok 0,073 | ortalama 0,04, en çok 0,12 |
 | Dört çubuk bağlantısı, 45° kol → yüzey | 20,7° | 20,69° | −0,01° | −0,05 % | ±0,5° |
+| Esnek ama sert (12 mm çelik) kanadın kaldırması, aynı rijit kanada göre (15 m/s, 5°) | 6,087 N | 6,088 N | +0,001 N | +0,02 % | ±1 % |
+| 10 mm PLA kanadın kendi kaldırmasıyla uç sehimi, o şerit yükleriyle konsol hesabı Σ Fᵢ·aᵢ²·(3L − aᵢ)/(6EI) | 9,03 mm | 8,98 mm | −0,05 mm | −0,6 % | ±5 % |
 | Model roket Cd (OpenRocket sınıfı) | 0,5–0,7 | 0,64 | — | aralıkta | 0,4–0,8 |
 
 Stall'dan sonra kaldırma, Re'den neredeyse bağımsız bir doğruya (ayrılmış akış, derece başına ≈ 0,054) düşer; düşüş Re 1,6·10⁵'te bir dereceden kısa sürer, 10⁶'da birkaç dereceye yayılır. Model bu ikisini tablodan alır (`LeadingEdgeStall`); düşük hızda stall'a giren model uçak kaldırmanın çoğunu gerçekteki gibi birden kaybeder.
 
-**Test, kaynak, koşullar ve geçerlilik:** `AeroWingTests`, `AirfoilValidationTests` ve uçuş testleri. Referanslar: Prandtl'ın taşıyıcı çizgi teorisi, Sheldahl ve Klimas 1981 (SAND80-2114) NACA 0012 tabloları. Koşullar: açıklık oranı, hücum açısı ve Reynolds sayısı satırlarda. Geçerlilik: Re 8·10⁴–2·10⁶ ve 0–90° (tablonun kapsadığı); [Aerodinamik](../fizik/04-aerodinamik.md) bölümünün Sınırlar ve doğrulama kısmı.
+**Test, kaynak, koşullar ve geçerlilik:** `AeroWingTests`, `AirfoilValidationTests`, `FlexWingTests` ve uçuş testleri. Referanslar: Prandtl'ın taşıyıcı çizgi teorisi, Sheldahl ve Klimas 1981 (SAND80-2114) NACA 0012 tabloları. Koşullar: açıklık oranı, hücum açısı ve Reynolds sayısı satırlarda. Geçerlilik: Re 8·10⁴–2·10⁶ ve 0–90° (tablonun kapsadığı); [Aerodinamik](../fizik/04-aerodinamik.md) bölümünün Sınırlar ve doğrulama kısmı.
 
 ## 5. Akış (CFD, kafes Boltzmann)
 
@@ -203,7 +210,7 @@ Blok düşerken hücre 3,3 mm'dir ve akış hâlâ gelişmektedir (cisim ivmelen
 | Su bardağı şablonu: kâseye dökülen su (ESP32 + SG90) | — | %97 | — | — | > %60 |
 | Baraj yıkılması, cephe x/a (Martin ve Moyce 1952), T = 0,84 … 2,98 | 1,22 … 3,67 | 1,25 … 3,82 | — | +2,8 … +7,8 % | ±12 % |
 | Hassas render, su bardağı: parçacık / kütle / en büyük sıkışma | — / 192,67 g / 0 | 41 760 / 192,7 g / %0,01 | — | — | tolerans %0,2 |
-| 80 °C'lik 20 mm çelik küp 20 °C suya bırakıldı: 2 s'de soğuma, suda / havada (su ~500 W/m²K) | — | 4,345 K / 0,132 K | — | ×33 | > ×15 |
+| 80 °C'lik 20 mm çelik küp 20 °C suya bırakıldı: 2 s'de soğuma, suda / havada (su ~500 W/m²K) | — | 4,338 K / 0,132 K | — | ×33 | > ×15 |
 
 Bardaktaki suyun başlangıçtaki ortalama hızı, bu testte güçsüz servoya asılı bardağın hafif sallanmasından ve PBF'nin serbest yüzeyindeki birkaç parçacığın titreşiminden gelir; render'ın 0,1 ms adımında sıkışma %0,01'e iner.
 

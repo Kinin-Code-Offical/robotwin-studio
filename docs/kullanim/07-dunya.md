@@ -187,6 +187,17 @@ Esnek bir gövde, dünyanın geri kalanı için tek parçadır:
 - **Temas:** bir cisim değince ya da yaklaşınca alt adım ω·h ≤ 1,5'e iner; yalnızken parçalarının yaylarına ω·h ≤ 6 yeter. Önceden kenetli bir çelik cetvele düşen 50 g'lık blok enerjisinin beş katına çıkıp cetvelden yürüyordu; şimdi düşer ve durur.
 - **Analizler:** bir analizin doğruluk ayarı esnek gövdenin istediği alt adımı büyütemez; zaman adımı denetiminin yarım adımı onu da yarıya indirir.
 
+**İnce cidarlı borular** (r/t ≥ 5) eğilirken kendi duvarlarıyla da davranır:
+
+- **Ovalleşme (Brazier):** eğildikçe kesit yassılaşır, ζ = (1−ν²)·κ²·r⁴/t² kadar. Boru E·I·(1 − 3ζ/2) ile eğilir, yani doğrusal kuramdan fazla sarkar. Moment 0,987·E·r·t²/√(1−ν²)'de tepe yapar; kesit orada (ζ = 2/9) çöker.
+- **Yerel burkulma:** basılan duvar σkr = γ·E·t/(r·√(3(1−ν²)))'de burkulur. γ, NASA SP-8007'nin bükülmedeki azaltma katsayısıdır: γ = 1 − 0,731·(1 − e^(−√(r/t)/16)).
+
+Hangisi önce gelirse (ya da plastik moment) kesit orada bükülür ve olay günlüğe yazılır. Bükülmüş kesit o momentten fazlasını taşımaz; çöktükten sonraki düşüş modellenmez. Ø40 × 0,2 mm alüminyum boru Brazier sınırında (57,4 N·m) çöker. Ø66 × 0,1 mm bir içecek kutusu duvarı ise 65 MPa'da yerel burkulur (22 N·m).
+
+**Kanat da esnek gövde olabilir** (simetrik kanat; tek dikey dümen değil): açıklığı boyunca kiriş olarak eğilir ve burulur. Her kaldırma şeridi kendi parçasının yerinde, eğilmiş ve burulmuş hâliyle havayı görür; kaldırması, sürüklemesi ve yunuslama momenti o parçayı iter. Bu yüzden kanadın eğilmesi ve burulması yerel hücum açısını değiştirir. Çalışırken kanat kendi profilinin dilimleriyle eğilmiş çizilir.
+
+Parçaların kesiti bir yönde çok sertse (bir şeridin ya da kanadın kendi düzlemindeki eğilmesi) ve alt adım bunu çözemiyorsa, o eksen rijit tutulur; momenti eklemin tepki torkundan okunur. Kalınlığı hücre boyunun onda birini aşan plakalar da ince alt adımla çözülür.
+
 Doğruluğu: 300 × 25 × 1 mm çelik cetvel bir ucundan tutulunca kendi ağırlığıyla 4,66 mm sarkar (kiriş teorisi 4,68), ilk eğilme frekansı 9,08 Hz'dir (teori 9,06); ucuna 20 g asılınca sehim 8,76 mm (teori 8,81). `FlexBodyTests`.
 
 İnce ve geniş bir gövde (bir kenarı üç hücreden genişse ve kalınlığı hücrelerinin yarısından inceyse: sac, kart, panel) kiriş değil **plaka** olur ve iki yönde birden eğilir. Bir kafes kurulur: kenarlarda yarım, köşelerde çeyrek parçalar, hücreler kenarların izin verdiği kadar kareye yakın, varsayılan olarak uzun kenar boyunca 6 hücre. Komşu parçalar ortak kenarlarının ortasında bağlıdır: düzlem içi eksen etrafında eğilme, kenar etrafında burulma, düzlem içi dönmede direngen. Her hücrenin iki köşegeni yalnız düzlem içi normali etrafında eğilme yayı taşır; Poisson bağlaşımını bu yaylar sağlar. Yaylar kafesin enerjisi plakanınkiyle aynı olacak biçimde seçilir: D = E·h³/(12(1 − ν²)), D/2·[κu² + κv² + 2ν·κu·κv + 2(1 − ν)·κuv²]. Bu yüzden dar bir şerit kiriş gibi E·I ile eğilir, enine serbestçe kıvrılır; geniş bir levha D ile eğilir, kıvrılamaz. Statik bir plakanın −u kenarı kenetlidir. Kart plakanın D'sini, ν'sünü ve kare bir plakanın kenarından tutulunca ilk frekansını yazar. Çalışırken her parçanın eğrilikleri kenarlarının dönüşlerinden alınır, momentler m = D(κ + ν·κ′) ve D(1 − ν)·κuv, yüzey gerilmeleri 6·m/h², von Mises'in düzlem gerilmesi hesaplanır; sehim serbest kenarın ortasındandır. Plakada plastik mafsal yoktur; akma yalnız olay olarak bildirilir.
@@ -230,7 +241,7 @@ Hareket edebilen bir parçaya **Bileşen ekle → Sabit kuvvet** ile ekleyin: **
 - Cam (malzeme **CAM**) ve akrilik saydam çizilir; su bardağın içinden görünür. Bir silindire **tube.wall** ile et kalınlığı, **tube.bottom** ile taban verilince bardak ya da kap olur.
 - Canlı görüntüde sıvı başına yaklaşık 3000 parçacık kullanılır ve sıvı her 1 ms'de çözülür; durgun su "uyur".
 - Render her şeyi tam hesaplar (doğruluk ayarına göre 6000–30 000 parçacık, her fizik adımında) ve sıvıyı daha ince bir yüzeyle yeniden oynatır.
-- Islattığı yüzeyden ısıyı sıvı alır. Durgun su için katsayı ~500 W/m²K, havada ~10; daha ağdalı bir sıvıda (μ_su/μ)^¼ kadar azdır (ayçiçek yağı ~180, bal ~50). Sıvı kendi **temperature** değerinde (varsayılan oda sıcaklığı) kalır: parçadan çok büyük bir banyo gibi. Suya bırakılan 80 °C'lik 20 mm çelik küp 2 s'de 4,3 K soğur, havada 0,13 K.
+- Islattığı yüzeyden ısıyı sıvı alır. Durgun su için katsayı ~500 W/m²K, havada ~10; daha ağdalı bir sıvıda (μ_su/μ)^¼ kadar azdır (ayçiçek yağı ~180, bal ~50). Sıvının kendi sıcaklığı vardır: başlangıçta **temperature** değeri (varsayılan oda sıcaklığı), sonra aldığı ısıyla ısınır (suyun c_p'si 4182 J/kg·K). Tümü aynı sıcaklıktadır, karıştığı varsayılır. Serbest yüzeyinden, yani hacminin derinliğine oranından, havaya ısı verir. Suya bırakılan 80 °C'lik 20 mm çelik küp 2 s'de 4,3 K soğur, havada 0,13 K. Bloğun verdiği ısının %99,9'unu su ve bardak alır.
 
 Denklemler ve doğrulama: [Sıvılar](../fizik/07-sivilar.md).
 
@@ -870,7 +881,7 @@ ESP32 seçiliyken **Örnek kodu yükle: kumandalı araba (Bluepad32)** hazır bi
 
 Wi-Fi, BLE ve Bluetooth sinyalleri uzaklıkla, engellerle ve gövdelerle zayıflar. Alttaki **RF** sekmesinde cihazlar, sinyal gücü (RSSI), kanal ve saniyedeki paket sayısı görünür. **Sönümleme**, **Dalgalar** ve **Bağlantı çizgileri** seçenekleri radyo görselleştirmesini açar / kapatır. IR kumanda yalnızca görüş hattında çalışır; tuşları denetçideki **IR kumanda tuşları (NEC)** bölümündedir. Matematiği: [Radyo](../fizik/06-radyo.md).
 
-Hareket eden gövdeler radyoyu fiziğin onları koyduğu yerde gölgeler; cihazlar da yerleriyle birlikte gider. Uzaklaşan bir robot sinyalini kaybeder, kapanan çelik kapı aradaki ışından 20 dB alır. Kayıp malzemeden gelir (adı Türkçe ya da İngilizce olsun):
+Hareket eden gövdeler radyoyu fiziğin onları koyduğu yerde ve döndükleri gibi gölgeler (devrilen bir kapı artık aradaki ışını kesmez); cihazlar da yerleriyle birlikte gider. Uzaklaşan bir robot sinyalini kaybeder, kapanan çelik kapı aradaki ışından 20 dB alır. Kayıp malzemeden gelir (adı Türkçe ya da İngilizce olsun):
 
 | Malzeme | Kayıp |
 | --- | --- |

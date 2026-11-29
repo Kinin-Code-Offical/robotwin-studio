@@ -58,8 +58,12 @@ To run the tests yourself: `dotnet test RobotWinStudio.sln`. Each test prints wh
 | A 0.5 N constant push on a free flexible bar: its travel in 0.2 s (½·F/m·t²), at the root and the tip | 84.93 mm | 84.90 / 84.90 mm | −0.03 mm | −0.04 % | ±3 % |
 | A 150 × 20 × 3 mm PLA ruler's sag at 55 °C against 25 °C (E(25)/E(55)) | ×1.453 | ×1.454 | +0.001 | +0.07 % | ±3 % |
 | A 50 g block dropped 28 mm on a clamped steel ruler: its largest mechanical energy | 259.96 mJ (start) | 259.96 mJ | 0 mJ | 0 % | +0.1 % |
+| A Ø40 × 0.2 mm aluminium tube at 85 % of Brazier's limit, tip sag (M/EI = κ − 1.5·C·κ³ integrated along it; linear theory 3.562) | 3.911 mm | 3.868 mm | −0.043 mm | −1.1 % | ±3 % |
+| The same load, flattening ζ at the root | 0.098 | 0.098 | 0 | 0 % | ±5 % |
+| The same tube's collapse load against Brazier's limit (0.987·E·r·t²/√(1−ν²)) | 1.000 | 1.008 | +0.008 | +0.8 % | ±3 % |
+| A Ø66 × 0.1 mm aluminium tube's local buckling load against σcr·I/ro (NASA SP-8007's knockdown) | 1.000 | 1.0005 | +0.0005 | +0.05 % | ±3 % |
 
-**Tests:** `FlexBodyTests`, `FlexPlateTests`, `FlexRodTests`, `SharedPhysicsTests` (a flexible body is one part to the rest of the world: heat, constant push, triggers, stiffness with temperature, energy in contact). The plate with its default 6 cells; the twisting mode approaches Leissa's as the cells shrink (6 → 10 cells: −3.8 % → −1.9 %).
+**Tests:** `FlexBodyTests`, `FlexPlateTests`, `FlexRodTests`, `TubeShellTests`, `SharedPhysicsTests` (a flexible body is one part to the rest of the world: heat, constant push, triggers, stiffness with temperature, energy in contact). The plate with its default 6 cells; the twisting mode approaches Leissa's as the cells shrink (6 → 10 cells: −3.8 % → −1.9 %).
 
 ### Time-step convergence
 
@@ -119,6 +123,7 @@ Every other block of the stack is 2 mm off centre, so no interface is symmetric.
 | Convective energy balance of a heated plate | 18.797 K | 18.798 K | +0.001 K | +0.005 % | ±2 % |
 | A 20 mm steel cube in the world, 10 s from 80 °C in still 20 °C air (lumped heat balance: h 10.45 W/m²K and radiation at ε 0.3) | 79.4057 °C | 79.4057 °C | 0 K | 0 % | ±1 % of the cooling |
 | A stalled TT motor on 4×AA: when its winding passes 130 °C and burns (can ~14 J/K, ~35 K/W to the air, winding ~45 K above the can) | ~220 s | 203 s | — | — | 150–600 s |
+| An 80 °C steel block in a glass of water, 3 s: the heat the water and the glass take over the heat the block gives (194.1 + 4.3 J / 198.6 J) | 1 | 0.999 | −0.001 | −0.1 % | 0.97–1.0 |
 
 **Test, source, conditions and validity:** `ThermalValidationTests`, `SharedPhysicsTests`, `ThermalWorldTests`. References: the Fourier-series solution of 1D transient conduction, the energy balance of a heated plate. Validity: the range of validity in [Heat](../physics/03-heat.md).
 
@@ -136,11 +141,13 @@ Every other block of the stack is 2 mm off centre, so no interface is symmetric.
 | Same, C_d | 1.075 / 1.470 / 1.800 | 0.982 / 1.491 / 2.010 | −0.093 / +0.021 / +0.210 | −9 / +1 / +12 % | ±15 % |
 | Same table, just past the stall (11–25°, Re 1.6·10⁵ / 3.6·10⁵ / 7·10⁵ / 10⁶ / 2·10⁶; 30 points): the lift falling onto the separated flow's | e.g. Re 3.6·10⁵: 12° 0.483, 14° 0.289, 20° 0.612 | 0.491 / 0.288 / 0.610 | mean \|ΔC_l\| 0.022, largest 0.073 | mean 0.04, largest 0.12 |
 | Four-bar linkage, 45° horn → surface | 20.7° | 20.69° | −0.01° | −0.05 % | ±0.5° |
+| A flexible but stiff (12 mm steel) wing's lift against the same rigid wing (15 m/s, 5°) | 6.087 N | 6.088 N | +0.001 N | +0.02 % | ±1 % |
+| A 10 mm PLA wing's tip sag under its own lift, against the cantilever with those strip loads Σ Fᵢ·aᵢ²·(3L − aᵢ)/(6EI) | 9.03 mm | 8.98 mm | −0.05 mm | −0.6 % | ±5 % |
 | Model rocket Cd (OpenRocket class) | 0.5–0.7 | 0.64 | — | in range | 0.4–0.8 |
 
 Past the stall the lift falls onto a line almost independent of Re (the separated flow's, ≈ 0.054 per degree); the fall takes less than a degree at Re 1.6·10⁵ and spreads over a few degrees at 10⁶. The model takes both from the table (`LeadingEdgeStall`), so a model plane stalling at low speed loses most of its lift at once, as a real one does.
 
-**Test, source, conditions and validity:** `AeroWingTests`, `AirfoilValidationTests` and the flight tests. References: Prandtl's lifting-line theory, the NACA 0012 tables of Sheldahl and Klimas 1981 (SAND80-2114). Conditions: aspect ratio, angle of attack and Reynolds number in the rows. Validity: Re 8·10⁴–2·10⁶ and 0–90° (what the table covers); the Limits and validation part of [Aerodynamics](../physics/04-aerodynamics.md).
+**Test, source, conditions and validity:** `AeroWingTests`, `AirfoilValidationTests`, `FlexWingTests` and the flight tests. References: Prandtl's lifting-line theory, the NACA 0012 tables of Sheldahl and Klimas 1981 (SAND80-2114). Conditions: aspect ratio, angle of attack and Reynolds number in the rows. Validity: Re 8·10⁴–2·10⁶ and 0–90° (what the table covers); the Limits and validation part of [Aerodynamics](../physics/04-aerodynamics.md).
 
 ## 5. Flow (CFD, lattice Boltzmann)
 
@@ -203,7 +210,7 @@ While the block falls, the cell is 3.3 mm and the flow is still developing (the 
 | Glass of water template: water poured into the bowl (ESP32 + SG90) | — | 97 % | — | — | > 60 % |
 | Dam break, front x/a (Martin & Moyce 1952), T = 0.84 … 2.98 | 1.22 … 3.67 | 1.25 … 3.82 | — | +2.8 … +7.8 % | ±12 % |
 | Precise render, glass of water: particles / mass / largest compression | — / 192.67 g / 0 | 41 760 / 192.7 g / 0.01 % | — | — | tolerance 0.2 % |
-| A 20 mm steel cube at 80 °C dropped into 20 °C water: cooling in 2 s, in water / in air (water ~500 W/m²K) | — | 4.345 K / 0.132 K | — | ×33 | > ×15 |
+| A 20 mm steel cube at 80 °C dropped into 20 °C water: cooling in 2 s, in water / in air (water ~500 W/m²K) | — | 4.338 K / 0.132 K | — | ×33 | > ×15 |
 
 The water's speed just after the start comes from the glass rocking slightly on its unpowered servo in this test and from a few free-surface particles chattering (position-based fluids); at a render's 0.1 ms step the compression drops to 0.01 %.
 

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using RobotTwin.CoreSim.Aero;
 using RobotTwin.CoreSim.Mechanics;
 
@@ -35,6 +36,123 @@ namespace RobotTwin.CoreSim.Sandbox
             public double Gain = 1, Offset, Fixed;
             public AeroLoads Last;
             public PushrodLinkage? Linkage;   // [linkage] Sandbox/WorldPhysics.Linkage.cs
+            public (Vec3 Position, Quat Orientation) Frame;   // [flex-wing] the wing's frame this step
+            public Func<(SceneBody Body, Vec3 Position, Quat Orientation)>? FlexFrame;   // [flex-wing] the frame its middle piece carries
+            public Action? FlexStepped;   // [flex-wing] its pieces' poses kept for the next step's strip velocities
+            public Func<SceneBody, Vec3, Quat, (Vec3 Velocity, Vec3 Spin)>? FrameMotion;   // [flex-wing] its frame's motion, as the strips see theirs
+        }
+
+        /// <summary>
+        /// [flex-wing] A flexible wing flies strip by strip on its pieces: each strip sees the air at its own piece, bent and
+        /// twisted as the piece is (so the wing's bending and twist change its local angle of attack, as a real wing's do), and
+        /// its lift, drag and pitching moment push that piece where the strip is. The strips are at least as many as the pieces.
+        /// </summary>
+        private void FlexWing(WingLink link, LiftingSurface surface)
+        {
+            var it = link.Item;
+            var o = it.Object;
+            int n = FlexSegments(o);
+            surface.StripsPerSide = Math.Max(surface.StripsPerSide, surface.Symmetric ? (n + 1) / 2 + 1 : n + 1);
+            // the pieces as the physics built them: their lengths along the beam's axis, centres from its middle
+            int axis = it.FlexAxis;
+            var lengths = it.FlexLengths!;
+            double total = lengths.Sum(), from = -total / 2;
+            var centres = new double[lengths.Length];
+            for (int j = 0; j < lengths.Length; j++)
+            {
+                centres[j] = from + lengths[j] / 2;
+                from += lengths[j];
+            }
+
+            var beam = it.Centre - Along(axis, centres[0]);   // the beam's centre in the object's frame
+            double Coord(Vec3 v) => axis == 0 ? v.X : axis == 1 ? v.Y : v.Z;
+            int PieceAt(Vec3 r)
+            {
+                double a = Coord(r - beam);
+                for (int j = 0; j < centres.Length; j++)
+                    if (a <= centres[j] + lengths[j] / 2) return j;
+                return centres.Length - 1;
+            }
+
+            Vec3 Rest(int j) => beam + Along(axis, centres[j]);   // a piece's unbent centre in the object's frame
+            // the wing's frame is its middle piece's (where it is held on a fuselage): its readings (α, β) do not swing with a tip
+            int middle = centres.Length / 2;
+            link.FlexFrame = () =>
+            {
+                var b = it.Flex![middle];
+                var q = (b.Orientation * it.ShapeTurn.Conjugate).Normalized();
+                return (b, b.Position - q.Rotate(Rest(middle)), q);
+            };
+            // Each strip's velocity is how far its point moved over the last physics step: the pieces' stiff in-plane bending is
+            // not resolved by the substep (it stays as good as rigid) and its velocity rings at the step's own frequency; fed
+            // back through the lift a step late, that ringing grew without bound (a steel wing's middle piece reached ±1.3 m/s
+            // in 40 ms). Over a step it averages out, while the wing's real bending (tens of hertz) is followed within a step.
+            var prev = new (Vec3 P, Quat Q)[it.Flex!.Count];
+            double prevAt = double.NaN;
+            var smooth = Array.Empty<Vec3>();
+            var seen = Array.Empty<bool>();
+            // the frame's own motion for the wing's readings (α, β, airspeed), seen the same way as the strips'
+            (Vec3 P, Quat Q)? lastFrame = null;
+            double lastAt = double.NaN;
+            Vec3 frameV = default, frameW = default;
+            link.FrameMotion = (b, p, q) =>
+            {
+                double dt = Scene.Time - lastAt;
+                if (lastFrame is not { } f || !(dt > 1e-9))
+                {
+                    frameV = b.Velocity + b.AngularVelocity.Cross(p - b.Position);
+                    frameW = b.AngularVelocity;
+                }
+                else
+                {
+                    var dq = (q * f.Q.Conjugate).Normalized();
+                    double sign = dq.W < 0 ? -1 : 1;
+                    double k = Math.Min(1, dt / 0.005);
+                    frameV += ((p - f.P) / dt - frameV) * k;
+                    frameW += (new Vec3(dq.X, dq.Y, dq.Z) * (2 * sign / dt) - frameW) * k;
+                }
+
+                lastFrame = (p, q);
+                lastAt = Scene.Time;
+                return (frameV, frameW);
+            };
+            link.FlexStepped = () =>
+            {
+                for (int j = 0; j < prev.Length; j++) prev[j] = (it.Flex[j].Position, it.Flex[j].Orientation);
+                prevAt = Scene.Time;
+            };
+            surface.StripFrame = (i, r) =>
+            {
+                var (_, q) = link.Frame;
+                int j = PieceAt(r);
+                var b = it.Flex![j];
+                var turn = (q.Conjugate * b.Orientation * it.ShapeTurn.Conjugate).Normalized();   // the piece's bend and twist from the wing's frame
+                var local = it.ShapeTurn.Conjugate.Rotate(r - Rest(j));
+                var point = b.Position + b.Orientation.Rotate(local);
+                double dt = Scene.Time - prevAt;
+                var motion = dt > 1e-9 ? (point - (prev[j].P + prev[j].Q.Rotate(local))) / dt : b.PointVelocity(point);
+                // and seen through the air's own lag (5 ms: a flight's manoeuvres are slower by far, the step's ringing faster)
+                if (smooth.Length != surface.StripCount)
+                {
+                    smooth = new Vec3[surface.StripCount];
+                    seen = new bool[surface.StripCount];
+                }
+
+                smooth[i] = dt > 1e-9 && seen[i] ? smooth[i] + (motion - smooth[i]) * Math.Min(1, dt / 0.005) : motion;
+                seen[i] = true;
+                return (q.InverseRotate(smooth[i] - Scene.WindAt(point)), turn);
+            };
+            surface.StripLoad = (i, f, r, m) =>
+            {
+                var (_, q) = link.Frame;
+                int j = PieceAt(r);
+                var b = it.Flex![j];
+                if (b.IsStatic) return;
+                var point = b.Position + b.Orientation.Rotate(it.ShapeTurn.Conjugate.Rotate(r - Rest(j)));
+                Scene.Wake(b);   // the air's load wakes a piece that went still before the wind came
+                b.AddForceAtPoint(q.Rotate(f), point);
+                b.AddTorque(q.Rotate(m));
+            };
         }
 
         private readonly List<WingLink> _wings = new List<WingLink>();
@@ -116,8 +234,9 @@ namespace RobotTwin.CoreSim.Sandbox
                 link.Offset = Param(o, "control.offset", 0);
                 link.Fixed = Param(o, "control.deflection", 0);
                 link.Linkage = LinkageOf(o);
-                // The surface's own aerodynamics replace the body's generic box drag.
-                it.Body.DragArea = Vec3.Zero;
+                // The surface's own aerodynamics replace the body's generic box drag (every piece of a flexible wing).
+                foreach (var b in SolidsOf(it)) b.DragArea = Vec3.Zero;
+                if (it.Flex != null) FlexWing(link, surface);   // [flex-wing]
                 _wings.Add(link);
             }
 
@@ -154,10 +273,9 @@ namespace RobotTwin.CoreSim.Sandbox
                     string id = queue.Dequeue();
                     if (_items.TryGetValue(id, out var x) && x.Body != null && !x.Body.IsStatic)
                     {
-                        // The body with its rotors and shell walls: they move as one.
-                        thrown.Add(x.Body);
+                        // The body with its rotors, shell walls and a flexible body's pieces: they move as one.
+                        thrown.AddRange(SolidsOf(x));
                         if (x.Rotor != null) thrown.Add(x.Rotor);
-                        if (x.Walls != null) thrown.AddRange(x.Walls);
                     }
 
                     foreach (var j in world.Joints)
@@ -203,6 +321,14 @@ namespace RobotTwin.CoreSim.Sandbox
             return 0;
         }
 
+        /// <summary>[flex-wing] A wing's strips now: each one's (unbent) point in the object's frame, its lift coefficient and whether it stalls; empty for anything else.</summary>
+        public IReadOnlyList<(Vec3 Point, double Cl, bool Stalled)> WingStrips(string objectId)
+        {
+            foreach (var w in _wings)
+                if (string.Equals(w.Item.Object.Id, objectId, StringComparison.OrdinalIgnoreCase)) return w.Surface.StripStates().ToList();
+            return Array.Empty<(Vec3, double, bool)>();
+        }
+
         /// <summary>Last aerodynamic loads of a wing object (object frame), or null.</summary>
         public AeroLoads? WingLoads(string objectId)
         {
@@ -221,6 +347,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 var body = w.Item.Body;
                 if (body == null || PoseOf(w.Item.Object.Id) is not { } pose) continue;
                 var (p, q) = pose;
+                if (w.FlexFrame != null) (body, p, q) = w.FlexFrame();   // [flex-wing]
                 double delta = w.Fixed;
                 if (w.ServoId != null)
                 {
@@ -248,12 +375,22 @@ namespace RobotTwin.CoreSim.Sandbox
                 }
                 foreach (var (c, sign) in w.Controls)
                     c.Deflection = Math.Max(-c.MaxDeflection, Math.Min(c.MaxDeflection, sign * delta * Math.PI / 180));
-                var v = body.Velocity + body.AngularVelocity.Cross(p - body.Position) - Scene.WindAt(p);
+                var moving = body.Velocity + body.AngularVelocity.Cross(p - body.Position);
+                var spin = body.AngularVelocity;
+                if (w.FrameMotion != null) (moving, spin) = w.FrameMotion(body, p, q);   // [flex-wing]
+                var v = moving - Scene.WindAt(p);
                 // [air] the speed of sound and viscosity of the world's air at its temperature (Mach and Reynolds numbers)
                 double airC = Sdk?.TemperatureC ?? _ambient;
-                var state = new AeroState(q.InverseRotate(v), q.InverseRotate(body.AngularVelocity), rho, RobotTwin.CoreSim.Sdk.Atmosphere.SpeedOfSound(airC), RobotTwin.CoreSim.Sdk.Atmosphere.Viscosity(airC));
+                var state = new AeroState(q.InverseRotate(v), q.InverseRotate(spin), rho, RobotTwin.CoreSim.Sdk.Atmosphere.SpeedOfSound(airC), RobotTwin.CoreSim.Sdk.Atmosphere.Viscosity(airC));
+                w.Frame = (p, q);
                 var loads = w.Surface.Evaluate(state);
                 w.Last = loads;
+                if (w.Item.Flex != null)
+                {
+                    w.FlexStepped?.Invoke();   // [flex-wing] each strip already pushed its own piece
+                    continue;
+                }
+
                 body.AddForceAtPoint(q.Rotate(loads.Force), p);
                 body.AddTorque(q.Rotate(loads.Moment));
             }

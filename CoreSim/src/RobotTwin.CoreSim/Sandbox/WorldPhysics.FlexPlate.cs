@@ -208,17 +208,22 @@ namespace RobotTwin.CoreSim.Sandbox
             }
 
             // The substep resolves the lightest pieces' own swing: a corner's quarter piece, held by half-width sides and one
-            // diagonal, against its own inertia (ω = 2·√(Σk/I) within ω·h ≤ 6, as for a beam's pieces).
-            foreach (var (i, j) in new[] { (p.Nu, p.Nv), (p.Nu / 2, p.Nv / 2), (p.Nu, p.Nv / 2) })
+            // diagonal, against its own inertia (ω = 2·√(Σk/I) within ω·h ≤ 6, as for a beam's pieces). [shared] A piece turns
+            // about u against the v sides' bending and the u sides' twist, about v the other way round: the twist was left out,
+            // and a plate longer than wide (10 × 5 cells, 14 × 3) swung a hundred millimetres under its own weight.
+            foreach (var (i, j) in new[] { (p.Nu, p.Nv), (p.Nu / 2, p.Nv / 2), (p.Nu, p.Nv / 2), (p.Nu / 2, p.Nv), (0, p.Nv / 2) })
             {
                 double m = mass * p.LengthsU[i] * p.LengthsV[j] / (p.Lu * p.Lv);
                 double lu = p.LengthsU[i], lv = p.LengthsV[j];
                 double iU = m * (lv * lv + h * h) / 12, iV = m * (lu * lu + h * h) / 12;
-                double kAboutV = 2 * 2 * kU * lv / cu + 2 * kDiag, kAboutU = 2 * 2 * kV * lu / cv + 2 * kDiag;
+                double kAboutV = 2 * 2 * kU * lv / cu + 2 * 2 * tw * lu / cv + 2 * kDiag, kAboutU = 2 * 2 * kV * lu / cv + 2 * 2 * tw * lv / cu + 2 * kDiag;
                 maxOmega = Math.Max(maxOmega, 2 * Math.Sqrt(Math.Max(kAboutV / iV, kAboutU / iU)));
             }
 
-            NoteFlexOmega(maxOmega, 1e-5);   // [shared] coarse alone, fine when it touches something
+            // [shared] coarse alone, fine when it touches something; cells thick for their size (h over a tenth of a cell: a
+            // 10 mm PLA strip 150 mm wide cut in 14 × 3) need the fine one alone too: at the coarse one it swung ±115 mm for the
+            // 19 mm it sags
+            NoteFlexOmega(maxOmega, 1e-5, h > 0.1 * Math.Min(cu, cv));
         }
 
         /// <summary>

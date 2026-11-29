@@ -9,8 +9,11 @@ namespace RobotTwin.CoreSim.Sandbox
     /// <summary>[flex] What a flexible body is going through now, as a strain gauge, a dial gauge and a calculation would say.</summary>
     public readonly struct FlexReading
     {
-        public FlexReading(double tip, double moment, double bending, double shear, double equivalent, double yield, double where, bool plastic, double residual)
+        public FlexReading(double tip, double moment, double bending, double shear, double equivalent, double yield, double where, bool plastic, double residual,
+            double ovalization = 0, bool buckled = false)
         {
+            Ovalization = ovalization;
+            Buckled = buckled;
             TipDeflection = tip;
             Moment = moment;
             BendingStress = bending;
@@ -48,6 +51,12 @@ namespace RobotTwin.CoreSim.Sandbox
 
         /// <summary>The tip's set the hinges keep: where it would rest with no load at all (m).</summary>
         public double ResidualTip { get; }
+
+        /// <summary>[shell] A thin tube's worst flattening ζ (its diameter's change over the diameter; Brazier's peak at 2/9).</summary>
+        public double Ovalization { get; }
+
+        /// <summary>[shell] A thin tube's wall buckled or its section collapsed (Brazier): it kinked there.</summary>
+        public bool Buckled { get; }
     }
 
     /// <summary>
@@ -78,7 +87,16 @@ namespace RobotTwin.CoreSim.Sandbox
             // arm sags, past its glass transition it droops), from the build's values at 25 °C
             public StructuralMaterial? Material;
             public double Yield0, PlateD0, Softening = 1;
-            public List<(SceneJoint Joint, Vec3? K, Vec3? C)>? Springs;
+            public List<(SceneJoint Joint, Vec3? K, Vec3? C)>? Springs;   // a plate's, as built
+
+            // [shell] a beam's springs as built (twist, about A, about B) and, for a thin tube, each joint's bending stiffness
+            // left by its section's ovalisation (Brazier), its kinked joints and its worst flattening
+            public Vec3 C;
+            public bool LockA, LockB;   // a bending axis held rigid (too stiff for the substep): its moment from the reaction torque
+            public double[]? Oval;
+            public bool[]? Kinked;
+            public bool Buckled;
+            public double WorstOval;
 
             /// <summary>[flex-plate] A plate's lattice (null for a beam), its D and ν, and its sides' joints (direction 0 u, 1 v; the width each carries; the piece it ends at).</summary>
             public FlexPlate? Plate;
@@ -129,25 +147,63 @@ namespace RobotTwin.CoreSim.Sandbox
             if (f.Material == null) return;
             double k = f.Material.ModulusFactor(tempC);
             if (Math.Abs(k - f.Softening) < 0.002) return;
-            if (f.Springs == null)
-            {
-                var solids = new HashSet<SceneBody>(it.Flex!);
-                f.Springs = _flexJoints.Where(j => solids.Contains(j.A) || (j.B != null && solids.Contains(j.B)))
-                    .Select(j => (j, j.AngularDriveStiffnessAxes, j.AngularDriveDampingAxes)).ToList();
-                f.PlateD0 = f.PlateD;
-            }
-
             f.Softening = k;
-            double c = Math.Sqrt(Math.Max(0, k));
-            foreach (var (joint, stiffness, damping) in f.Springs)
+            f.Yield = f.Yield0 * f.Material.YieldFactor(tempC);
+            if (f.Plate != null)
             {
-                if (stiffness is { } s) joint.AngularDriveStiffnessAxes = s * Math.Max(1e-6, k);
-                if (damping is { } d) joint.AngularDriveDampingAxes = d * c;
+                if (f.Springs == null)
+                {
+                    var solids = new HashSet<SceneBody>(it.Flex!);
+                    f.Springs = _flexJoints.Where(j => solids.Contains(j.A) || (j.B != null && solids.Contains(j.B)))
+                        .Select(j => (j, j.AngularDriveStiffnessAxes, j.AngularDriveDampingAxes)).ToList();
+                    f.PlateD0 = f.PlateD;
+                }
+
+                double c = Math.Sqrt(Math.Max(0, k));
+                foreach (var (joint, stiffness, damping) in f.Springs)
+                {
+                    if (stiffness is { } s) joint.AngularDriveStiffnessAxes = s * Math.Max(1e-6, k);
+                    if (damping is { } d) joint.AngularDriveDampingAxes = d * c;
+                }
+
+                f.PlateD = f.PlateD0 * k;
+            }
+            else
+            {
+                for (int i = 0; i < f.Joints.Count; i++) SetSprings(f, i);
             }
 
-            f.Yield = f.Yield0 * f.Material.YieldFactor(tempC);
-            if (f.Plate != null) f.PlateD = f.PlateD0 * k;
             Scene.Wake(it.Body);
+        }
+
+        /// <summary>
+        /// [shared] [shell] A beam joint's springs now: as built, times E(T)/E(25 °C) (damping by its square root, the same
+        /// damping ratio), a thin tube's bending times what its ovalised section has left.
+        /// </summary>
+        private static void SetSprings(FlexInfo f, int i)
+        {
+            double k = Math.Max(1e-6, f.Softening), s = f.Oval?[i] ?? 1;
+            double c = Math.Sqrt(k), cs = Math.Sqrt(s);
+            f.Joints[i].AngularDriveStiffnessAxes = new Vec3(f.K.X * k, f.K.Y * k * s, f.K.Z * k * s);
+            f.Joints[i].AngularDriveDampingAxes = new Vec3(f.C.X * c, f.C.Y * c * cs, f.C.Z * c * cs);
+        }
+
+        /// <summary>
+        /// [shell] A thin-walled tube's own limits in bending (r/t ≥ 5, mean radius r, wall t): the local buckling moment of its
+        /// compressed wall, σcr·I/ro with σcr = γ·E·t/(r·√(3(1−ν²))) and NASA SP-8007's knockdown for bending
+        /// γ = 1 − 0.731·(1 − e^(−√(r/t)/16)), and Brazier's limit moment 0.987·E·r·t²/√(1−ν²) where its section flattens
+        /// (ovalises) until it collapses; null for anything else.
+        /// </summary>
+        private static (double R, double T, double Nu, double E, double SigmaCr, double Local, double Brazier)? ThinTube(FlexInfo f)
+        {
+            if (!f.Rod || f.RodInner <= 0 || f.Material == null) return null;
+            double t = f.RodOuter - f.RodInner, r = (f.RodOuter + f.RodInner) / 2;
+            if (t <= 0 || r / t < 5) return null;
+            double nu = f.Material.Nu, e = f.Material.E * f.Softening, root = Math.Sqrt(1 - nu * nu);
+            double gamma = 1 - 0.731 * (1 - Math.Exp(-Math.Sqrt(r / t) / 16));
+            double sigmaCr = gamma * e * t / (r * Math.Sqrt(3 * (1 - nu * nu)));
+            double inertia = Math.PI * (Math.Pow(f.RodOuter, 4) - Math.Pow(f.RodInner, 4)) / 4;
+            return (r, t, nu, e, sigmaCr, sigmaCr * inertia / f.RodOuter, 0.987 * e * r * t * t / root);
         }
 
         private void StepFlex()
@@ -177,9 +233,20 @@ namespace RobotTwin.CoreSim.Sandbox
                     where = at;
                 }
 
+                var shell = ThinTube(f);   // [shell]
+                if (shell != null)
+                {
+                    f.Oval ??= Enumerable.Repeat(1.0, f.Joints.Count).ToArray();
+                    f.Kinked ??= new bool[f.Joints.Count];
+                }
+
+                double worstOval = 0;
                 for (int i = 0; i < f.Joints.Count; i++)
                 {
                     var j = f.Joints[i];
+                    // the joint's springs as they are now (its temperature, a tube's ovalisation): what its moments come from
+                    double s = f.Oval?[i] ?? 1;
+                    var K = new Vec3(f.K.X * f.Softening, f.K.Y * f.Softening * s, f.K.Z * f.Softening * s);
                     // the joint's elastic turn from its rest, and the hinge that yields (Plasticity)
                     var rest = f.Rest[i];
                     double eT = j.Twist - rest.X, e1 = j.Swing1 - rest.Y, e2 = j.Swing2 - rest.Z;
@@ -203,24 +270,80 @@ namespace RobotTwin.CoreSim.Sandbox
                         double cube = Math.Pow(f.RodOuter, 3) - Math.Pow(f.RodInner, 3);
                         mpA = mpB = 4 * f.Yield * cube / 3;
                         tp = 2 * Math.PI * f.Yield / Math.Sqrt(3) * cube / 3;
-                        double m = Math.Sqrt(f.K.Y * e1 * f.K.Y * e1 + f.K.Z * e2 * f.K.Z * e2);
-                        if (m > mpA && m > 0)
+                        double cap = mpA;
+                        string? limit = null;
+                        if (shell is { } sh)
                         {
-                            double keep = mpA / m;
+                            // [shell] Brazier: bent at κ the section flattens by ζ = (1−ν²)·κ²·r⁴/t² and the tube bends with
+                            // E·I·(1 − 3ζ/2); past the peak (ζ = 2/9) it collapses: the joint kinks at the peak's curvature
+                            double bend = Math.Sqrt(e1 * e1 + e2 * e2), kappa = bend / f.Piece;
+                            double zeta = (1 - sh.Nu * sh.Nu) * kappa * kappa * Math.Pow(sh.R, 4) / (sh.T * sh.T);
+                            double next = f.Kinked![i] ? 2.0 / 3 : Math.Max(2.0 / 3, 1 - 1.5 * zeta);
+                            if (!f.Kinked[i] && zeta >= 2.0 / 9)
+                            {
+                                double peak = Math.Sqrt(2.0 / (9 * (1 - sh.Nu * sh.Nu))) * sh.T / (sh.R * sh.R) * f.Piece;   // the peak's bend
+                                double keep = peak / bend;
+                                e1 *= keep;
+                                e2 *= keep;
+                                ry = j.Swing1 - e1;
+                                rz = j.Swing2 - e2;
+                                moved = true;
+                                f.Kinked[i] = true;
+                                limit = "brazier";
+                                zeta = 2.0 / 9;
+                            }
+
+                            worstOval = Math.Max(worstOval, zeta);
+                            if (Math.Abs(next - f.Oval![i]) > 0.002)
+                            {
+                                f.Oval[i] = next;
+                                SetSprings(f, i);
+                            }
+
+                            s = f.Oval[i];
+                            K = new Vec3(f.K.X * f.Softening, f.K.Y * f.Softening * s, f.K.Z * f.Softening * s);
+                            if (sh.Local < cap)
+                            {
+                                cap = sh.Local;   // the compressed wall buckles before the section yields
+                                limit ??= "local?";
+                            }
+
+                            if (f.Kinked[i]) cap = Math.Min(cap, Math.Min(sh.Local, sh.Brazier));   // a kinked section carries no more than it did (its fall after is not modelled)
+                        }
+
+                        double m = Math.Sqrt(K.Y * e1 * K.Y * e1 + K.Z * e2 * K.Z * e2);
+                        if (m > cap && m > 0)
+                        {
+                            double keep = cap / m;
                             e1 *= keep;
                             e2 *= keep;
                             ry = j.Swing1 - e1;
                             rz = j.Swing2 - e2;
                             moved = true;
+                            if (limit == "local?")
+                            {
+                                limit = "local";
+                                if (f.Kinked != null) f.Kinked[i] = true;
+                            }
                         }
 
-                        eT = Clamp(eT, f.K.X, tp, ref rx, j.Twist);
+                        if (limit is "brazier" or "local" && !f.Buckled && shell is { } b)
+                        {
+                            f.Buckled = true;
+                            double at0 = (i + 0.5) * f.Piece;
+                            Scene.Report(new PhysicsEvent(Scene.Time, it.Object.Id, PhysicsEventKind.Yielded, limit == "local"
+                                ? $"{it.Object.Name}: ince cidarlı borunun basılan duvarı yerel burkuldu: σ {cap * f.RodOuter / (Math.PI * (Math.Pow(f.RodOuter, 4) - Math.Pow(f.RodInner, 4)) / 4) / 1e6:0} MPa, burkulma gerilmesi {b.SigmaCr / 1e6:0} MPa (r/t {b.R / b.T:0}), kökten {at0 * 1000:0} mm; kesit büküldü"
+                                : $"{it.Object.Name}: boru ovalleşip çöktü (Brazier sınırı {b.Brazier:0.0} N·m, kesit %22 yassıldı), kökten {at0 * 1000:0} mm; kesit büküldü",
+                                cap, true));
+                        }
+
+                        eT = Clamp(eT, K.X, tp, ref rx, j.Twist);
                     }
                     else
                     {
-                        eT = Clamp(eT, f.K.X, tp, ref rx, j.Twist);
-                        e1 = Clamp(e1, f.K.Y, mpA, ref ry, j.Swing1);
-                        e2 = Clamp(e2, f.K.Z, mpB, ref rz, j.Swing2);
+                        eT = Clamp(eT, K.X, tp, ref rx, j.Twist);
+                        if (!f.LockA) e1 = Clamp(e1, K.Y, mpA, ref ry, j.Swing1);
+                        if (!f.LockB) e2 = Clamp(e2, K.Z, mpB, ref rz, j.Swing2);
                     }
                     if (moved)
                     {
@@ -230,7 +353,17 @@ namespace RobotTwin.CoreSim.Sandbox
                     }
 
                     double at = (i + 0.5) * f.Piece;
-                    Section(f.K.Y * e1, f.K.Z * e2, f.K.X * eT, at);
+                    double ma = K.Y * e1, mb = K.Z * e2;
+                    if (f.LockA || f.LockB)
+                    {
+                        // a rigid axis carries its moment as the joint's reaction, in the piece's (the beam's) frame
+                        var react = j.ParentBody != null ? j.ParentBody.Orientation.Conjugate.Rotate(j.ReactionTorque) : j.ReactionTorque;
+                        double Of(Vec3 v, int axis) => axis == 0 ? v.X : axis == 1 ? v.Y : v.Z;
+                        if (f.LockA) ma = Of(react, (it.FlexAxis + 1) % 3);
+                        if (f.LockB) mb = Of(react, (it.FlexAxis + 2) % 3);
+                    }
+
+                    Section(ma, mb, K.X * eT, at);
                     if (i == 0 && f.RootStatic)
                     {
                         // the clamp: the first joint's moment plus its shear's arm from the clamped end, in the root's frame
@@ -256,7 +389,8 @@ namespace RobotTwin.CoreSim.Sandbox
                     }
                 }
 
-                f.Last = new FlexReading((tip - rigidTip).Length, bestM, bestSigma, bestTau, Math.Max(0, best), f.Yield, where, f.Plastic, residual);
+                f.WorstOval = worstOval;
+                f.Last = new FlexReading((tip - rigidTip).Length, bestM, bestSigma, bestTau, Math.Max(0, best), f.Yield, where, f.Plastic, residual, worstOval, f.Buckled);
                 if (!f.Yielded && best >= f.Yield && f.Yield > 0)
                 {
                     f.Yielded = true;

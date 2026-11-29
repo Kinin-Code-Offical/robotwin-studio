@@ -221,8 +221,44 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         /// <summary>
-        /// [shared] A body shadows the radios where the physics has it now: a steel door moved between two radios blocks 20 dB of
-        /// their ray, and a steel body named in English shadows as one named in Turkish.
+        /// [shared] The heat a hot steel block loses in a glass of water is what the water and the glass gain (the air takes
+        /// little in 3 s): the water warms by Q/(m·c_p) with water's 4182 J/kg·K, one temperature for all of it.
+        /// </summary>
+        [Fact]
+        public void TheWaterTakesTheHeatAHotBlockLoses()
+        {
+            var w = new WorldDocument();
+            const double ro = 0.035, height = 0.10, wall = 0.0025, bottom = 0.006, ri = ro - wall - 0.0005;
+            var glass = w.AddBody("cylinder", 2 * ro, 2 * ro, height, new WorldPose(), "CAM");
+            glass.IsStatic = true;
+            glass.MassKg = 0.21;
+            glass.Parameters["tube.wall"] = "0.0025";
+            glass.Parameters["tube.bottom"] = "0.006";
+            var liquid = w.AddBody("cylinder", 2 * ri, 2 * ri, 0.05, new WorldPose { Z = bottom + 0.0005 }, "PLA");
+            liquid.Parameters["liquid"] = "water";
+            liquid.Parameters["temperature"] = "20";
+            liquid.MassKg = 998.2 * Math.PI * ri * ri * 0.05;
+            var block = w.AddBody("box", 0.02, 0.02, 0.02, new WorldPose { Z = 0.065 }, "steel");
+            block.MassKg = 7850 * 0.02 * 0.02 * 0.02;
+            block.Parameters["temperature"] = "80";
+            w.Environment.AmbientC = 20;
+            var p = WorldPhysics.Build(w, new Automation.ApproximateGeometry(w, Design.PartLibrary.Default).GeometryOf, null);
+            for (int i = 0; i < 3000; i++) p.Advance(1e-3, null);
+            var steel = RobotTwin.CoreSim.Analysis.Fem.StructuralMaterial.For("steel");
+            var cam = RobotTwin.CoreSim.Analysis.Fem.StructuralMaterial.For("CAM");
+            var water = p.Liquids.Single().Body;
+            double lost = block.MassKg!.Value * steel.SpecificHeat * (80 - p.TemperatureOf(block.Id));
+            double inWater = water.TotalMass * water.Kind.SpecificHeat * (p.TemperatureOf(liquid.Id) - 20);
+            double inGlass = 0.21 * cam.SpecificHeat * (p.TemperatureOf(glass.Id) - 20);
+            _out.WriteLine($"3 s: block −{80 - p.TemperatureOf(block.Id):F3} K ({lost:F1} J), water +{p.TemperatureOf(liquid.Id) - 20:F4} K ({inWater:F1} J), glass +{p.TemperatureOf(glass.Id) - 20:F4} K ({inGlass:F2} J)");
+            Assert.True(lost > 50, "the block gives its heat to the water");
+            Assert.InRange((inWater + inGlass) / lost, 0.97, 1.0);
+        }
+
+        /// <summary>
+        /// [shared] A body shadows the radios where the physics has it now, turned as it is: a steel door moved between two radios
+        /// blocks 20 dB of their ray, knocked over it no longer does, and a steel body named in English shadows as one named in
+        /// Turkish.
         /// </summary>
         [Fact]
         public void AMovingSteelBodyShadowsTheRadiosWhereItIsNow()
@@ -230,7 +266,8 @@ namespace RobotTwin.CoreSim.Tests
             var w = new WorldDocument();
             var door = w.AddBody("box", 0.5, 0.05, 1.0, new WorldPose { X = 3 }, "steel");
             var at = new Vec3(3, 0, 0);
-            var m = RobotTwin.CoreSim.Sandbox.Radio.WorldRadio.Build(w, null, Design.PartLibrary.Default, o => at, o => Quat.Identity);
+            var turn = Quat.Identity;
+            var m = RobotTwin.CoreSim.Sandbox.Radio.WorldRadio.Build(w, null, Design.PartLibrary.Default, o => at, o => turn);
             Vec3 a = new Vec3(0, -1, 0.5), b = new Vec3(0, 1, 0.5);
             m.Advance(0.01, 0.01);
             Assert.Equal(0, m.Propagation.ObstacleLossDb(a, b, out _), 6);
@@ -238,6 +275,9 @@ namespace RobotTwin.CoreSim.Tests
             m.Advance(0.02, 0.01);
             Assert.Equal(20, m.Propagation.ObstacleLossDb(a, b, out int crossed), 6);
             Assert.Equal(1, crossed);
+            turn = Quat.FromAxisAngle(Vec3.UnitX, Math.PI / 2);   // knocked over: it lies flat, below the ray
+            m.Advance(0.03, 0.01);
+            Assert.Equal(0, m.Propagation.ObstacleLossDb(a, b, out _), 6);
             foreach (var name in new[] { "steel", "çelik", "Aluminium", "alüminyum" })
                 Assert.Equal(20, RobotTwin.CoreSim.Sandbox.Radio.WorldRadio.RadioLossDb(w.AddBody("box", 0.1, 0.1, 0.1, new WorldPose(), name)), 6);
             Assert.Equal(4, RobotTwin.CoreSim.Sandbox.Radio.WorldRadio.RadioLossDb(w.AddBody("box", 0.1, 0.1, 0.1, new WorldPose(), "wood")), 6);

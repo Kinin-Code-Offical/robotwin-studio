@@ -19,6 +19,13 @@ namespace RobotTwin.CoreSim.Sandbox
             public WorldObject Object { get; }
             public LiquidBody Body { get; }
 
+            // [shared] its heat: one temperature for the whole liquid (it mixes), its heat capacity, the conductance of its free
+            // surface to the air, the parts it wets with their conductance, and its temperature at the start of the thermal step
+            internal double T = double.NaN, T0, Capacity, GAir;
+
+            /// <summary>[shared] The liquid's temperature (°C).</summary>
+            public double Temperature => T;
+
             /// <summary>Physics time not yet given to the liquid (it runs on its own, longer step when slow).</summary>
             internal double Pending;
         }

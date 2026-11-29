@@ -25,7 +25,11 @@ namespace RobotTwin.CoreSim.Sandbox
         public static string PhysicsMaterialOf(WorldObject o) => MaterialOf(o);
 
         public static bool IsFlexible(WorldObject o) =>
-            o.Kind == WorldObjectKind.Body && Flag(o, FlexKey) && !IsShell(o) && !IsVessel(o) && (o.Shape == "box" || o.Shape == "plate" || IsFlexRod(o));   // [shared] a vessel stays rigid, as the app offers it
+            o.Kind == WorldObjectKind.Body && Flag(o, FlexKey) && !IsShell(o) && !IsVessel(o) && (o.Shape == "box" || o.Shape == "plate" || IsFlexRod(o) || IsFlexWing(o));   // [shared] a vessel stays rigid, as the app offers it
+
+        /// <summary>[flex-wing] A wing across both sides (not a single fin standing on its edge) may bend along its span.</summary>
+        public static bool IsFlexWing(WorldObject o) =>
+            IsWing(o) && !(o.Parameters.TryGetValue("symmetric", out var s) && string.Equals(s, "false", StringComparison.OrdinalIgnoreCase));
 
         /// <summary>
         /// [flex-rod] A cylinder longer than it is wide bends as a round beam along its axis: a solid rod, or with "tube.wall" a
@@ -123,12 +127,19 @@ namespace RobotTwin.CoreSim.Sandbox
         // The finer step holds while a piece touches anything or a solid comes near, and 50 ms after.
         private double _flexOmega, _flexFloor = 1, _flexBase = double.NaN, _flexSet = double.NaN, _flexFineUntil = double.NegativeInfinity;
 
+        /// <summary>
+        /// [shared] The coarse substep's ω·h: 6, or 1.5 even alone for a plate whose cells are thick for their size (see
+        /// AddFlexPlate).
+        /// </summary>
+        private double _flexCoarse = 6;
+
         /// <summary>[shared] Every substep scales by this (an analysis's time-step check halves it); 1 for a live run.</summary>
         public double SubstepScale { get; set; } = 1;
 
-        private void NoteFlexOmega(double omega, double floor)
+        private void NoteFlexOmega(double omega, double floor, bool wide = false)
         {
             if (!(omega > 0)) return;
+            if (wide) _flexCoarse = 1.5;
             _flexOmega = Math.Max(_flexOmega, omega);
             _flexFloor = Math.Min(_flexFloor, floor);
             FlexSubstep(false);
@@ -144,7 +155,7 @@ namespace RobotTwin.CoreSim.Sandbox
             if (double.IsNaN(_flexBase) || Scene.MaxSubstep != _flexSet) _flexBase = Scene.MaxSubstep;   // set from outside since
             if (look && Scene.Time >= _flexFineUntil - 0.04 && FlexNearAnything()) _flexFineUntil = Scene.Time + 0.05;
             double k = Math.Max(0.05, Math.Min(1, SubstepScale));
-            double limit = (Scene.Time < _flexFineUntil ? 1.5 : 6) / _flexOmega;
+            double limit = (Scene.Time < _flexFineUntil ? 1.5 : _flexCoarse) / _flexOmega;
             _flexSet = Math.Min(_flexBase, Math.Max(_flexFloor, limit) * k);
             Scene.MaxSubstep = _flexSet;
         }
@@ -213,6 +224,12 @@ namespace RobotTwin.CoreSim.Sandbox
             double soft = Math.Min(k.Y / iA, k.Z / iB);   // the softer bending axis (the one gravity shows across a strip)
             double omegaMax = 2 * Math.Sqrt(Math.Max(soft, k.X / iT));
             NoteFlexOmega(omegaMax, 2e-5);
+            // A section far stiffer one way (a strip, a wing, a plate edge-on: its width bending in its own plane) bends that way
+            // faster than the substep can follow: its spring rang at the step's own frequency, the pieces' velocity with it, and
+            // anything reading velocities (a wing's air, an IMU) read the ringing. Such an axis is held rigid; its moment is read
+            // from the joint's reaction torque.
+            bool lockA = !rod && k.Y > 4 * k.Z && 2 * Math.Sqrt(k.Y / iA) * Scene.MaxSubstep > 2;
+            bool lockB = !rod && k.Z > 4 * k.Y && 2 * Math.Sqrt(k.Z / iB) * Scene.MaxSubstep > 2;
 
             var q = o.Pose.Orientation;
             var root = it.Body;
@@ -221,6 +238,9 @@ namespace RobotTwin.CoreSim.Sandbox
             it.FlexLengths = lengths;
             it.FlexAxis = axis;
             it.FlexInfo = NewFlexInfo(o, size, k, length, l, centres[0], sa, sb);
+            it.FlexInfo.C = c;
+            it.FlexInfo.LockA = lockA;
+            it.FlexInfo.LockB = lockB;
             if (rod)
             {
                 it.FlexInfo.Rod = true;
@@ -246,6 +266,8 @@ namespace RobotTwin.CoreSim.Sandbox
                 joint.SetSecondaryAxis(q.Rotate(axisA));
                 joint.MotionX = joint.MotionY = joint.MotionZ = AxisMotion.Locked;
                 joint.AngularMotionX = joint.AngularMotionY = joint.AngularMotionZ = AxisMotion.Free;
+                if (lockA) joint.AngularMotionY = AxisMotion.Locked;   // the joint's Y: the beam's A axis
+                if (lockB) joint.AngularMotionZ = AxisMotion.Locked;   // its Z: B
                 joint.AngularDriveStiffnessAxes = k;
                 joint.AngularDriveDampingAxes = c;
                 joint.HardPoint = true;   // the material between the pieces: it bends at the springs, it does not open

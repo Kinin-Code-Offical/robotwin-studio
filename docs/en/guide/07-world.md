@@ -187,6 +187,17 @@ To the rest of the world a flexible body is one part:
 - **Contact:** the substep drops to ω·h ≤ 1.5 while a solid touches it or comes near; alone its pieces' springs need only ω·h ≤ 6. A 50 g block dropped on a clamped steel ruler used to reach five times its energy and walk off it; now it lands and stays.
 - **Analyses:** an analysis's accuracy cannot make a flexible body's substep coarser than it needs, and the time-step check's half step halves it too.
 
+**Thin-walled tubes** (r/t ≥ 5) also bend with their own walls:
+
+- **Ovalisation (Brazier):** bent, the section flattens by ζ = (1−ν²)·κ²·r⁴/t². The tube bends with E·I·(1 − 3ζ/2), so it sags more than linear theory says. The moment peaks at 0.987·E·r·t²/√(1−ν²), where the section collapses (ζ = 2/9).
+- **Local buckling:** the compressed wall buckles at σcr = γ·E·t/(r·√(3(1−ν²))). γ is NASA SP-8007's knockdown in bending: γ = 1 − 0.731·(1 − e^(−√(r/t)/16)).
+
+Whichever comes first (or the plastic moment) kinks the section there, and the event goes to the log. A kinked section carries no more than that moment; its fall after the collapse is not modelled. A Ø40 × 0.2 mm aluminium tube collapses at Brazier's limit (57.4 N·m). A Ø66 × 0.1 mm drinks can's wall buckles locally at 65 MPa (22 N·m).
+
+**A wing can be a flexible body too** (a symmetric wing; not a single fin): it bends and twists along its span as a beam. Each lifting strip sees the air where its own piece is, bent and twisted as it is, and its lift, drag and pitching moment push that piece. So the wing's bending and twist change its local angle of attack. While it runs, the wing is drawn bent in slices of its own airfoil.
+
+When a section is far stiffer one way (a strip's or a wing's bending in its own plane) and the substep cannot resolve it, that axis is held rigid and its moment is read from the joint's reaction torque. A plate whose thickness is over a tenth of its cell is solved at the fine substep too.
+
 How true it is: a 300 × 25 × 1 mm steel ruler held at one end sags 4.66 mm under its own weight (beam theory 4.68) and its first bending frequency is 9.08 Hz (theory 9.06); with 20 g at its tip it sags 8.76 mm (theory 8.81). `FlexBodyTests`.
 
 A thin, wide body becomes a **plate** rather than a beam and bends in both directions: one whose middle side is more than three cells across and whose thickness is under half a cell (a sheet, a board, a panel). It becomes a lattice of pieces: half pieces along the edges and quarter ones at the corners, the cells as near square as the sides allow, 6 along the long side by default. Neighbours are joined at the middle of their shared edge: bending about the in-plane axis, twisting about the edge, stiff in the in-plane turn. Each cell's two diagonals carry only a bending spring about their in-plane normal, which gives Poisson's coupling. The springs are chosen so that the lattice's energy is the plate's: D = E·h³/(12(1 − ν²)), D/2·[κu² + κv² + 2ν·κu·κv + 2(1 − ν)·κuv²]. So a narrow strip bends with E·I as a beam and curls across freely, while a wide sheet bends with D and cannot. A static plate is clamped along its −u edge. The card gives its D, its ν and a square plate's first frequency when it is held along one edge. While running, each piece's curvatures come from its edges' turns. From them come the moments m = D(κ + ν·κ′) and D(1 − ν)·κuv, the surface stresses 6·m/h² and von Mises' plane stress. The deflection is the free edge's middle. A plate has no plastic hinges; yield is reported as an event only.
@@ -230,7 +241,7 @@ There are four constraints under **Add component → Constraints**. Pick the **S
 - Glass (material **CAM**) and acrylic are drawn see-through, so water shows through a glass. A cylinder with a wall thickness (**tube.wall**) and a bottom (**tube.bottom**) becomes a glass or a cup.
 - The live view uses about 3000 particles per liquid, solved every 1 ms; still water sleeps.
 - A render computes everything in full (6000–30 000 particles by accuracy, on every physics step) and replays the liquid with a finer surface.
-- The liquid takes heat from the surface it wets. Still water's coefficient is ~500 W/m²K against the air's ~10; a more viscous liquid's is lower by (μ_water/μ)^¼ (sunflower oil ~180, honey ~50). The liquid stays at its own **temperature** (the room's by default), like a bath much larger than the part. A 20 mm steel cube at 80 °C dropped into water cools 4.3 K in 2 s, in air 0.13 K.
+- The liquid takes heat from the surface it wets. Still water's coefficient is ~500 W/m²K against the air's ~10; a more viscous liquid's is lower by (μ_water/μ)^¼ (sunflower oil ~180, honey ~50). The liquid has a temperature of its own: its **temperature** value at the start (the room's by default), then it warms with the heat it takes (water's c_p is 4182 J/kg·K). All of it is at one temperature, as if it mixes. It gives heat to the air over its free surface, its volume over its depth. A 20 mm steel cube at 80 °C dropped into water cools 4.3 K in 2 s, in air 0.13 K. The water and the glass take 99.9 % of the heat the block gives.
 
 Equations and validation: [Liquids](../physics/07-liquids.md).
 
@@ -872,7 +883,7 @@ Point the **Computer (USB)** object at a board and press **Plug in USB**. While 
 
 Wi-Fi, BLE and Bluetooth signals weaken with distance, obstacles and bodies. The **RF** tab below lists devices, signal strength (RSSI), channel and packets per second. **Fading (log-normal, σ = 4 dB)**, **Waves** and **Link lines** switch the radio visualisation on and off. IR remotes work only in line of sight; their keys are in the inspector's **IR remote buttons (NEC)** section. The maths: [Radio](../physics/06-radio.md).
 
-A moving body shadows the radios where the physics has it, and the devices move with their parts. A robot driving away loses its signal, and a steel door swinging shut takes 20 dB from the ray through it. The loss comes from the material, named in Turkish or English:
+A moving body shadows the radios where the physics has it and turned as it is (a door knocked flat no longer cuts the ray between them), and the devices move with their parts. A robot driving away loses its signal, and a steel door swinging shut takes 20 dB from the ray through it. The loss comes from the material, named in Turkish or English:
 
 | Material | Loss |
 | --- | --- |

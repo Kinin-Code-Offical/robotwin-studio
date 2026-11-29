@@ -159,12 +159,12 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
 
         // ================================================================ time
 
-        // [shared] the bodies that move: each one's obstacle and where it is now (its centre and turn about Z)
-        private readonly List<(int Index, Func<(Vec3 Centre, double Yaw)> Where)> _movingObstacles = new List<(int, Func<(Vec3, double)>)>();
+        // [shared] the bodies that move: each one's obstacle and where it is now (its centre and its turn, every way)
+        private readonly List<(int Index, Func<(Vec3 Centre, Quat Turn)> Where)> _movingObstacles = new List<(int, Func<(Vec3, Quat)>)>();
         private double _lastMoved = double.NegativeInfinity;
 
         /// <summary>[shared] A body's shadow that follows it: placed again from <paramref name="where"/> as the medium advances.</summary>
-        public void AddMovingObstacle(RadioObstacle box, Func<(Vec3 Centre, double Yaw)> where)
+        public void AddMovingObstacle(RadioObstacle box, Func<(Vec3 Centre, Quat Turn)> where)
         {
             lock (_gate)
             {
@@ -178,10 +178,11 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
             foreach (var (i, where) in _movingObstacles)
             {
                 if (i >= Propagation.Obstacles.Count) continue;
-                var (c, yaw) = where();
+                var (c, turn) = where();
                 var o = Propagation.Obstacles[i];
-                if ((c - o.Center).LengthSquared < 1e-8 && Math.Abs(yaw - o.YawRad) < 1e-4) continue;
-                Propagation.Obstacles[i] = new RadioObstacle(c, o.HalfSize, yaw, o.LossDb, o.OpaqueToInfrared, o.Name);
+                var t = o.Turn;
+                if ((c - o.Center).LengthSquared < 1e-8 && Math.Abs(Math.Abs(t.W * turn.W + t.X * turn.X + t.Y * turn.Y + t.Z * turn.Z) - 1) < 1e-9) continue;
+                Propagation.Obstacles[i] = new RadioObstacle(c, o.HalfSize, turn, o.LossDb, o.OpaqueToInfrared, o.Name);
             }
         }
 

@@ -97,14 +97,14 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
                     continue;
                 }
 
-                // [shared] a moving body (a robot's metal chassis, a door, a vehicle) shadows the radios where the physics has it now
+                // [shared] a moving body (a robot's metal chassis, a door, a vehicle, a box tumbling) shadows the radios where the
+                // physics has it now, turned as it is turned
                 var body = o;
                 double up = sz / 2;
                 m.AddMovingObstacle(box, () =>
                 {
                     var q = orientation?.Invoke(body) ?? body.Pose.Orientation;
-                    double yaw = Math.Atan2(2 * (q.W * q.Z + q.X * q.Y), 1 - 2 * (q.Y * q.Y + q.Z * q.Z));
-                    return (position(body) + q.Rotate(new Vec3(0, 0, up)), yaw);
+                    return (position(body) + q.Rotate(new Vec3(0, 0, up)), q);
                 });
             }
 
