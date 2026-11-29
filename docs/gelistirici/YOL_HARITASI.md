@@ -356,7 +356,7 @@ Dayanak: 25–29 Kasım'da yaklaşık 90 aktif saatte 366 commit, yani commit ba
 | C bölümü: akademik tabloların kalanı, kılavuz metinlerinin son okuması, büyük sürüm (sürüm notları, kurulum testi) | 4–6 sa |
 | **Toplam** | **~5–7 sa** |
 
-Sonraki sürümlere bırakılanlar (büyük sürümle bağlantısız): adım sırasının sonuca etkisi (performans), RP2040 ve STM32 gerçek yonga emülatörü (Cortex-M çekirdeği, çevre birimleri, Pico'nun USB'si; başlangıcı `wip/stm32-cortexm` dalında), Pico W'nin CYW43439 radyosu, donanım modu için blok önbelleği, emülatörde BLE kumandaları.
+Sonraki sürümlere bırakılanlar (büyük sürümle bağlantısız): adım sırasının sonuca etkisi (performans), RP2040 ve STM32 gerçek yonga emülatörü (Cortex-M çekirdeği, çevre birimleri, Pico'nun USB'si; başlangıcı `wip/stm32-cortexm` dalında), Pico W'nin CYW43439 radyosu, donanım modu için blok önbelleği, emülatörde BLE kumandaları. Render (sonraki sürüm, 29 Kasım): pencerenin arayüzü ve kullanımı baştan tasarlanacak, render analizlerinin fizik tabanı genişletilecek, render hızlandırılacak. Ölçüm (Release, servo kol, Hassas 0,1 ms, gerilme 5 parçada, hava akışı ve ısınma açık): 0,4 s'lik render 77 s sürdü (81 kare, 481 kanal, 30 gerilme çözümü, 13 akış karesi), yani simülasyon saniyesi başına ~3 dakika; varsayılan 1,5 s ~5 dakika. Debug derlemesinde aynı 1,5 s 7 dakikada gerilme aşamasının %17'sindeydi. Zamanın hangi aşamada (adımlar, gerilme çözümleri, akış) geçtiği henüz ölçülmedi; hızlandırma o dökümle başlar.
 
 26 Kasım'daki 60–65 saatlik tahmin yaklaşık %40 düşük kaldı: o günden beri ~68 aktif saat harcandı, kapsam da büyüdü (Pico, STM32, NimBLE, BLE, Bluetooth Classic). Gerçek kartla test, kart olunca yapılacak.
 
