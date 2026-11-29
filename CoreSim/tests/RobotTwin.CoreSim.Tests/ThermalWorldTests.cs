@@ -175,7 +175,7 @@ namespace RobotTwin.CoreSim.Tests
             var bat = w.AddComponent(Lib, "bat-1s-lipo-300", new WorldPose { X = -0.1 });
             var stand = w.AddBody("box", 0.03, 0.03, 0.05, new WorldPose(), "AHŞAP");
             stand.IsStatic = true;
-            var motor = w.AddComponent(Lib, "motor-8520", new WorldPose { X = 0.03, Z = 0.05 });   // overhanging the stand: the prop disc clears it
+            var motor = w.AddComponent(Lib, "motor-8520", new WorldPose { Z = 0.05 });   // standing on the stand, under its prop
             w.Joints.Add(new WorldJoint { Id = "J1", ObjectA = motor.Id, ObjectB = stand.Id });
             var geo = new RobotTwin.CoreSim.Automation.ApproximateGeometry(w, Lib);
             var g = geo.GeometryOf(motor);
@@ -199,6 +199,53 @@ namespace RobotTwin.CoreSim.Tests
             _out.WriteLine($"prop {pr.Rpm:F0} rpm, thrust {pr.Thrust * 1000 / 9.81:F1} gf; air over the motor: still {still:F2} m/s, running {wash:F2} m/s");
             Assert.True(Math.Abs(pr.Thrust) > 0.05, "the prop pulls");
             Assert.True(wash > still + 1.5, "the motor sits in its prop's slipstream");
+        }
+
+        /// <summary>
+        /// [shared] An 8520 coreless motor on a thrust stand at full throttle with its 55 mm prop (≈ 1.5 A, 3 W of copper loss):
+        /// it runs hot and settles in its prop's slipstream, well short of burning. Its datasheet 40 K/W in still air splits as
+        /// its circuit model does, the winding's quarter (10 K/W) to the can and the rest from the can to the room, which the
+        /// slipstream improves on. The world used to put 25 K/W between the winding and the can from the motor's construction
+        /// alone, and the winding burnt in half a minute.
+        /// </summary>
+        [Fact]
+        public void A8520OnAThrustStandRunsHotAndSettlesInItsSlipstream()
+        {
+            var w = new WorldDocument();
+            var bat = w.AddComponent(Lib, "bat-1s-lipo-300", new WorldPose { X = -0.1, Y = -0.11 });
+            var stand = w.AddBody("box", 0.04, 0.04, 0.09, new WorldPose(), "AHŞAP");
+            stand.IsStatic = true;
+            var motor = w.AddComponent(Lib, "motor-8520", new WorldPose { Z = 0.09 });   // standing on the stand, its prop above it
+            w.Joints.Add(new WorldJoint { Id = "J1", Kind = WorldJointKind.Fixed, ObjectA = motor.Id, ObjectB = stand.Id });
+            var geo = new RobotTwin.CoreSim.Automation.ApproximateGeometry(w, Lib);
+            var g = geo.GeometryOf(motor);
+            var prop = ReadyParts.Add(w, "prop-55-ccw", new WorldPose { Y = 0.1 });
+            ReadyParts.AttachToPort(w, prop, motor, "shaft", g.PortPivot, g.PortAxis);
+            w.Connect(new CableEnd { ObjectId = bat.Id, Pin = "+" }, new CableEnd { ObjectId = motor.Id, Pin = "A" }, 24);
+            w.Connect(new CableEnd { ObjectId = bat.Id, Pin = "-" }, new CableEnd { ObjectId = motor.Id, Pin = "B" }, 24);
+            var wc = WorldCompiler.Compile(w, Lib, c => 0.2);
+            var sim = new AnalogSimulator(wc.Compiled.Circuit, new AnalogOptions { MaxStep = 5e-4 });
+            sim.Initialize(InitialState.OperatingPoint);
+            var p = WorldPhysics.Build(w, geo.GeometryOf, wc);
+            var dc = wc.Compiled.DevicesOf(wc.ComponentRef(motor.Id)!).OfType<DcMotor>().Single();
+            double Winding() => p.PartTemperatures(motor.Id).First(t => t.Label == "sargı").T;
+            double Can() => p.PartTemperatures(motor.Id).First(t => t.Label != "sargı").T;
+            double at70 = 0;
+            for (int k = 1; k <= 90 * 2000; k++)
+            {
+                sim.Step(5e-4);
+                p.Advance(5e-4, sim);
+                if (k == 70 * 2000) at70 = Winding();
+            }
+
+            double winding = Winding(), can = Can(), loss = dc.CopperLoss;
+            _out.WriteLine($"90 s: {dc.Current:F2} A, {dc.OutputRpm:F0} rpm, copper {loss:F2} W, slipstream {p.AirSpeedOver(motor.Id):F1} m/s; " +
+                           $"can {can:F1} °C, winding {winding:F1} °C (at 70 s {at70:F1} °C)");
+            Assert.False(dc.IsFailed, "an 8520 at full throttle on a stand survives minutes");
+            Assert.InRange(dc.Current, 1.0, 2.5);
+            Assert.InRange(winding, 75, 120);   // hot, as a real one is
+            Assert.True(Math.Abs(winding - at70) < 3, "it has settled");
+            Assert.InRange(winding - can, 0.8 * loss * 10, 1.2 * loss * 10);   // the winding's quarter of 40 K/W over its can
         }
     }
 }

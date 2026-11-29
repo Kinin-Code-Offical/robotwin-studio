@@ -51,10 +51,21 @@ namespace RobotTwin.CoreSim.Sandbox
             public double T0;
 
             /// <summary>
-            /// [shared] Conductance to the room its parts' rated heat paths add (W/K): a 2 W resistor's datasheet 42.5 K/W
-            /// includes its leads into the board and wires, which its body's surface alone (about 185 K/W) leaves out.
+            /// [shared] Conductance to the room its parts' rated heat paths add to its surface's (W/K): a 2 W resistor's
+            /// datasheet 42.5 K/W in still air includes its leads into the board and wires, which its body's surface alone
+            /// (about 185 K/W) leaves out. The leads conduct whatever the air does: a draught, a prop's slipstream or a liquid
+            /// cools the surface on top of them.
             /// </summary>
             public double GRated;
+
+            /// <summary>
+            /// [shared] A motor's rated still-air path from the can it is held by (W/K): its datasheet thermal resistance less
+            /// the winding's share (<see cref="DcMotor.WindingResistanceShare"/>); negative for none.
+            /// </summary>
+            public double MotorRated = -1;
+
+            /// <summary>[shared] Its surface's conductance to the room in still air (W/K): natural convection and radiation over all of it.</summary>
+            public double GStill;
         }
 
         private sealed class ThermalLink
@@ -211,8 +222,20 @@ namespace RobotTwin.CoreSim.Sandbox
                 mount.Capacity = Math.Max(0.02, (mass - w) * steel.SpecificHeat);
                 mt.Winding = Inner("sargı", copper, w, 420, 1e-5);
                 mt.Can = mount;
-                Link(mt.Winding, mount, coreless ? 0.04 : 0.10 * Math.Max(0.3, mass / 0.03));   // ≈ 25 K/W in an 8520, ≈ 10 K/W in a 25GA
+                Link(mt.Winding, mount, coreless ? 0.04 : 0.10 * Math.Max(0.3, mass / 0.03));   // ≈ 25 K/W in a coreless can, ≈ 10 K/W in a 25GA
                 mt.GearShare = metalGear ? 0.5 : 0;
+            }
+
+            // [shared] a motor with a datasheet thermal resistance of its own (an 8520's 40 K/W) runs in still air as its
+            // circuit model does: the winding's share of it to the can (an 8520's 10 K/W; the construction's 25 K/W estimate
+            // held its winding 60 K over the can and burnt it in half a minute on a thrust stand at 1.5 A), the rest from the
+            // can to the room as the floor a draught or its prop's slipstream adds to
+            if (RatedThermalResistance(o) is var rth && rth > 0)
+            {
+                double share = Math.Max(0.01, Math.Min(0.99, motor.WindingResistanceShare));
+                foreach (var l in _thermalLinks)
+                    if (l.A == mt.Winding) l.G = 1 / (share * rth);
+                if (mt.Can == mount) mount.MotorRated = 1 / ((1 - share) * rth);
             }
 
             if (mt.Can != mount) _thermalNodes.Add(mt.Can);
@@ -222,6 +245,12 @@ namespace RobotTwin.CoreSim.Sandbox
             motor.DriveCaseTemperature(mt.Can.T);   // [motor-thermal] the magnets sit in the can
             _motorThermal.Add(mt);
         }
+
+        /// <summary>[shared] The thermal resistance (K/W) a part's own parameters state, 0 when it takes its model's default.</summary>
+        private double RatedThermalResistance(WorldObject o) =>
+            _circuit?.ComponentRef(o.Id) is { } r && _circuit.PartParameters.TryGetValue(r, out var ps) && ps.TryGetValue("rth", out var v)
+                ? Math.Max(0, Design.SiValue.Parse(v, 0))
+                : 0;
 
         /// <summary>
         /// [shared] A liquid's natural convection coefficient (W/m²K) on a small part: still water's ~500, thinner for a more
@@ -398,13 +427,17 @@ namespace RobotTwin.CoreSim.Sandbox
                 }
 
                 n.GAmbient = (hc + hr) * Math.Max(0, n.Area - wet);
-                // [shared] at least as well cooled as its best-rated part says (its leads, its board), never worse
-                double rated = 0, wetG = 0;
-                foreach (var (_, g) in n.Wet) wetG += g;
+                // [shared] as well cooled in still air as its best-rated part says: what its surface's still-air convection and
+                // radiation fall short of are its leads, its board, its mount, which conduct whatever the air does (a draught,
+                // a prop's slipstream or a liquid cools the surface on top of them; they used to make up only the shortfall,
+                // so a rated part in a draught ran as hot as in still air)
+                double rated = 0;
                 if (!n.Inner)
                     foreach (var d in n.Devices)
-                        if (DeviceThermal(d) is { } ts && ts.ThermalResistance > 0) rated = Math.Max(rated, 1 / ts.ThermalResistance);
-                n.GRated = Math.Max(0, rated - n.GAmbient - wetG);
+                        if (d is DcMotor && n.MotorRated >= 0) rated = Math.Max(rated, n.MotorRated);
+                        else if (DeviceThermal(d) is { } ts && ts.ThermalResistance > 0) rated = Math.Max(rated, 1 / ts.ThermalResistance);
+                n.GStill = (10.45 + hr) * n.Area;
+                n.GRated = Math.Max(0, rated - n.GStill);
             }
 
             // Backward Euler on the network, Gauss–Seidel sweeps (unconditionally stable). Each sweep solves the same step from
@@ -486,17 +519,20 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>
         /// [shared] The circuit's parts in the world's heat: each part with a temperature of its own (a resistor, a regulator, a
         /// MOSFET, a driver, a stepper) takes its node's temperature as its ambient and keeps of its datasheet resistance only
-        /// what the node does not model (R − 1/G of the node to the room, water and its leads). A standalone part then runs as
-        /// its datasheet says in still air, cooler in water or a draught, hotter beside a hot neighbour or on a hot board; it
-        /// used to see the room's temperature whatever the world did around it. Motors and batteries follow their nodes already.
+        /// what the node does not model in the datasheet's still air (R − 1/G of the node's surface and leads to the room). A
+        /// standalone part then runs as its datasheet says in still air, cooler in water or a draught, hotter beside a hot
+        /// neighbour or on a hot board; it used to see the room's temperature whatever the world did around it. Motors and
+        /// batteries follow their nodes already.
         /// </summary>
         private void CoupleDevices()
         {
             foreach (var n in _thermalNodes)
             {
                 if (n.Inner || n.Devices.Count == 0) continue;
-                double g = n.GAmbient + n.GRated;
-                foreach (var (_, wg) in n.Wet) g += wg;
+                // the node's still-air conductance, not its present one: what the part keeps is its own (its element to its
+                // body), so a draught, a liquid or a heat sink cools the part through its node (measured against the present
+                // one, the part's share grew as the node's fell, and it ran exactly as hot in water as in still air)
+                double g = n.GStill + n.GRated;
                 foreach (var d in n.Devices)
                 {
                     if (d is DcMotor || d is Battery || DeviceThermal(d) is not { } ts || ts.Driven) continue;

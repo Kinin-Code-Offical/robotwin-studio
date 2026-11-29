@@ -126,8 +126,10 @@ Yığında bloklar ikide bir 2 mm kaydırılmıştır, hiçbir arayüz simetrik 
 | Bardak suyundaki 80 °C'lik çelik blok, 3 s: suyun ve bardağın aldığı ısı / bloğun verdiği (194,1 + 4,3 J / 198,6 J) | 1 | 0,999 | −0,001 | −0,1 % | 0,97–1,0 |
 | 10 Ω 2 W direnç 4×AA'da, durgun hava, 240 s: parçanın sıcaklığı, 25 °C + P·R_th (veri sayfası 42,5 K/W) | 148,8 °C | 147,8 °C | −1,0 K | −0,8 % (artışın) | −5 / +3 % |
 | Aynı direnç güçsüz, 80 °C'lik çelik bloğa vidalı, 60 s: parçanın sıcaklığı / dünyadaki gövdesininki | 45,65 °C | 45,42 °C | −0,23 K | — | ±0,5 K |
+| Aynı direnç 4 m/s rüzgârda, 240 s: sıcaklık artışı / durgun havadaki P·R_th (89,7 K / 124,1 K) | < 1 | 0,72 | — | — | 0,5–0,93 |
+| 8520 motor itki standında 55 mm pervaneyle (1,49 A, 3,03 W bakır kaybı), 90 s: sargının gövdeden farkı / bakır kaybı × `rth`'nin sargı payı (10 K/W); sargı 100,2 °C'de dengede | 30,3 K | 30,0 K | −0,3 K | −1 % | ±%20 |
 
-**Test, kaynak, koşullar ve geçerlilik:** `ThermalValidationTests`, `SharedPhysicsTests`, `ThermalWorldTests`. Referanslar: 1B geçici iletimin Fourier serisi çözümü, ısıtılan plakanın enerji dengesi. Geçerlilik: [Isı](../fizik/03-isi.md) bölümünün geçerlilik aralığı.
+**Test, kaynak, koşullar ve geçerlilik:** `ThermalValidationTests`, `SharedPhysicsTests`, `ThermalWorldTests`, `DeviceHeatTests`. Referanslar: 1B geçici iletimin Fourier serisi çözümü, ısıtılan plakanın enerji dengesi. Geçerlilik: [Isı](../fizik/03-isi.md) bölümünün geçerlilik aralığı.
 
 ## 4. Aerodinamik ve uçuş
 

@@ -766,10 +766,12 @@ Servos read the pulse command from the circuit; the horn's angle and the current
 The circuit's parts (a resistor, a regulator, a MOSFET, a driver, a stepper) share their temperature with the world's heat:
 
 - A part's ambient is the temperature of the node it sits in: its own body, or the board it is on.
-- Of its datasheet thermal resistance it keeps only the share the node does not model; the node models the path to the air, the water and its leads.
-- The node, in turn, never cools worse than its best part's datasheet says.
+- Of its datasheet thermal resistance it keeps only the share the node does not model in still air; the node models the path to the air, the water and its leads.
+- The node, in turn, cools in still air as well as its best part's datasheet says. What its surface falls short of, its leads, its board or its mount carry; a draught, a prop's slipstream or a liquid cools it on top of that.
 
-So a standalone 2 W resistor in still air runs at its datasheet's temperature. In water or a draught it runs cooler, and beside a hot neighbour or on a warm board hotter. Even an unpowered resistor takes the heat of the hot block it is screwed to.
+So a standalone 2 W resistor in still air runs at its datasheet's temperature. In water or a draught it runs cooler (in a 4 m/s draught about 72 % of its rise), and beside a hot neighbour or on a warm board hotter. Even an unpowered resistor takes the heat of the hot block it is screwed to.
+
+A motor given its own thermal resistance (`rth`; an 8520's 40 K/W) also runs in still air as its circuit model does: a quarter of it from the winding to the can, the rest from the can to the air. Its prop's slipstream cools it further. On a thrust stand at full throttle, an 8520 drawing 1.5 A settles with its winding at 100 °C.
 
 ## Sensors and displays
 

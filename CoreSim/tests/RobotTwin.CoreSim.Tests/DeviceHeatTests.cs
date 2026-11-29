@@ -75,6 +75,22 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         /// <summary>
+        /// The same resistor in a 4 m/s draught runs clearly cooler than its still-air rating: its leads conduct to the board
+        /// whatever the air does, and the draught cools its body's surface on top of them. The rated path used to make up only
+        /// what the surface fell short of, so in a draught it ran exactly as hot as in still air.
+        /// </summary>
+        [Fact]
+        public void ADraughtCoolsAPowerResistorBelowItsStillAirRating()
+        {
+            var (w, res) = Circuit(powered: true);
+            w.Environment.WindX = 4;
+            var (_, _, device) = Run(w, res, 240);
+            double still = device.Power * device.Thermal!.ThermalResistance, rise = device.Thermal.TemperatureC - 25;
+            _out.WriteLine($"P {device.Power:F3} W in a 4 m/s draught: {rise:F1} K over the room, still air's rating {still:F1} K");
+            Assert.InRange(rise, 0.5 * still, 0.93 * still);
+        }
+
+        /// <summary>
         /// The same resistor, unpowered, screwed to an 80 °C steel block: it warms with the block through the joint, as its world
         /// body does (it used to stay at the room's temperature, whatever the world did around it).
         /// </summary>

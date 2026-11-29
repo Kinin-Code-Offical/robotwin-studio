@@ -765,10 +765,12 @@ Servolar devreden gelen darbe komutunu okur; kolun açısı ve çektiği akım d
 Devredeki parçaların (direnç, regülatör, MOSFET, sürücü, step motor) kendi sıcaklığı dünyanın ısısıyla birdir:
 
 - Parçanın ortamı, durduğu düğümün sıcaklığıdır: kendi gövdesi ya da üstünde durduğu kart.
-- Veri sayfasındaki ısıl direncinden yalnız düğümün modellemediği payı kendinde tutar; havaya, suya ve bacaklarına giden yolu düğüm modeller.
-- Düğüm de en iyi soğuyan parçasının veri sayfasının söylediğinden kötü soğumaz.
+- Veri sayfasındaki ısıl direncinden yalnız düğümün durgun havada modellemediği payı kendinde tutar; havaya, suya ve bacaklarına giden yolu düğüm modeller.
+- Düğüm de durgun havada en iyi soğuyan parçasının veri sayfasının söylediği kadar soğur. Yüzeyinin yetmediğini bacakları, kartı ya da bağlantısı taşır; rüzgâr, pervane akımı ya da sıvı bunun üstüne soğutur.
 
-Sonuç olarak tek başına duran 2 W'lık bir direnç durgun havada veri sayfasının sıcaklığına çıkar. Suda ya da rüzgârda daha serin, sıcak bir komşunun ya da ısınan kartın üstünde daha sıcak çalışır. Güç almayan bir direnç bile vidalı olduğu sıcak bloğun ısısını alır.
+Sonuç olarak tek başına duran 2 W'lık bir direnç durgun havada veri sayfasının sıcaklığına çıkar. Suda ya da rüzgârda daha serin (4 m/s rüzgârda ısınmasının yaklaşık %72'si), sıcak bir komşunun ya da ısınan kartın üstünde daha sıcak çalışır. Güç almayan bir direnç bile vidalı olduğu sıcak bloğun ısısını alır.
+
+Kendi ısıl direnci (`rth`) verilmiş bir motor da (8520: 40 K/W) durgun havada devre modeliyle aynı ısınır: bunun dörtte biri sargıdan gövdeye, kalanı gövdeden havaya. Pervanesinin hava akımı onu ayrıca soğutur. İtki standında tam gazda 1,5 A çeken bir 8520'nin sargısı 100 °C'de dengelenir.
 
 ## Sensörler ve ekranlar
 

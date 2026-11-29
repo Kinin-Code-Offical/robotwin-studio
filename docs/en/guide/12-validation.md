@@ -126,8 +126,10 @@ Every other block of the stack is 2 mm off centre, so no interface is symmetric.
 | An 80 °C steel block in a glass of water, 3 s: the heat the water and the glass take over the heat the block gives (194.1 + 4.3 J / 198.6 J) | 1 | 0.999 | −0.001 | −0.1 % | 0.97–1.0 |
 | A 10 Ω 2 W resistor on 4×AA, still air, 240 s: the part's temperature against 25 °C + P·R_th (datasheet 42.5 K/W) | 148.8 °C | 147.8 °C | −1.0 K | −0.8 % (of the rise) | −5 / +3 % |
 | The same resistor unpowered, screwed to an 80 °C steel block, 60 s: the part's temperature against its world body's | 45.65 °C | 45.42 °C | −0.23 K | — | ±0.5 K |
+| The same resistor in a 4 m/s draught, 240 s: its rise over still air's P·R_th (89.7 K / 124.1 K) | < 1 | 0.72 | — | — | 0.5–0.93 |
+| An 8520 motor on a thrust stand with a 55 mm prop (1.49 A, 3.03 W copper loss), 90 s: the winding over the can against the copper loss × the winding's share of `rth` (10 K/W); winding settled at 100.2 °C | 30.3 K | 30.0 K | −0.3 K | −1 % | ±20 % |
 
-**Test, source, conditions and validity:** `ThermalValidationTests`, `SharedPhysicsTests`, `ThermalWorldTests`. References: the Fourier-series solution of 1D transient conduction, the energy balance of a heated plate. Validity: the range of validity in [Heat](../physics/03-heat.md).
+**Test, source, conditions and validity:** `ThermalValidationTests`, `SharedPhysicsTests`, `ThermalWorldTests`, `DeviceHeatTests`. References: the Fourier-series solution of 1D transient conduction, the energy balance of a heated plate. Validity: the range of validity in [Heat](../physics/03-heat.md).
 
 ## 4. Aerodynamics and flight
 

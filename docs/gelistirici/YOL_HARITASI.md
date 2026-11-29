@@ -386,6 +386,11 @@ Sonraki sürümlere bırakılanlar (büyük sürümle bağlantısız): RP2040 ve
   - Düğüm de en iyi parçasının anma ısıl yolundan kötü soğumaz. Önceden 2 W'lık bir direncin gövdesi ısıyı yalnız kutusunun yüzeyinden atıyordu (~185 K/W'ye karşı 42,5).
   - Sonuç: 10 Ω 2 W direnç durgun havada 147,8 °C (veri sayfası 148,8). Güçsüz direnç vidalı olduğu 80 °C'lik blokla 45,4 °C'ye ısınıyor (gövdesi 45,65).
 - [x] **Sıvının akmazlığı sıcaklığıyla değişiyor** (Andrade, el kitabına oturtulmuş): su 80 °C'de 0,355 mPa·s, gliserin 40 °C'de 0,284 Pa·s; 40 °C'deki bal on kat ince akar.
+- [x] **İtki standında yanan motor** (C bölümündeki uzun koşunun bulduğu; `ThermalWorldTests`, `DeviceHeatTests`):
+  - Isı yolu: dünya, motorun veri sayfasındaki `rth`'yi (8520: 40 K/W) yok sayıp sargı ile gövde arasına yapısından 25 K/W koyuyordu. Pervane 1,5 A'de dönerken de sargı gövdenin 60 K üstündeydi ve 16 s'de yanıyordu. Artık kendi `rth`'si olan motor durgun havada devre modeliyle aynı ısınır: dörtte biri sargıdan gövdeye, kalanı gövdeden odaya. Pervanenin hava akımı (motorun üstünde 8 m/s) bunun üstüne soğutur. Standda sargı 100 °C, gövde 70 °C'de dengeleniyor; uygulamanın kendi koşusunda (`--longrun`) şablon 120 s arızasız.
+  - Aynı denetimde: başsız koşu (koşucu, API) bazı motorları uygulamadan farklı kuruyordu. 8520 ve 0720 mili boyunca yatıyordu; uygulamada dik durur, pervane üstündedir. Bu yüzden başsız koşuda pervane diski üstünde durduğu şeye giriyordu. N20 ile 25GA'nın mili ters uçtan çıkıyordu, TT'nin kutusu uygulamanınkinden büyüktü. Artık hepsi uygulamanın çarpışma kutusu ve mil portuyla aynı.
+  - Aynı denetimde: anma ısıl yolu (bacaklar, kart, bağlantı) yalnız yüzeyin açığını kapatıyordu; parçanın kendi payı da düğüm soğudukça büyüyordu. Bu yüzden anma direnci olan bir parça rüzgârda ve suda durgun havadaki kadar ısınıyordu. Artık anma yolu yüzeyin taşınımına eklenir, parçanın payı durgun havaya göre sabittir. 4 m/s rüzgârda 10 Ω 2 W direnç durgun havadaki ısınmasının 0,72'sine çıkıyor.
+- [ ] Kalan, uygulamanın ayrıntılı motor modellerinde: 130 motorunda mil portu yok (pervane ya da tekerlek miline değil gövdenin dibine, +z, oturuyor; gövdesi de 2,5 mm zemine giriyor). 2204'te gövde malzemesi yok; çarpışma kutusu modelin tamamı oluyor ve faz kablolarını da içine alıyor (−14…47 mm; başsız koşu yalnız gövdeyi kullanır).
 - [ ] Kalan: ısıl genleşme. Kiriş modelinde eksenel serbestlik yok; ısınan, iki ucu tutulmuş bir çubuğun gerilmesi ya da bimetal eğilmesi modellenmiyor. Sıvının yoğunluğu sıcaklıkla değişmiyor, sıvı kaynamıyor.
 
 ## G. Elektronik ile dünya arasındaki kopukluklar (29 Kasım 2026)
@@ -414,7 +419,7 @@ Kalan:
   - [x] Uzun koşu ve bellek (29 Kasım): `--longrun` her dünya şablonunu başsız, saniyelik parçalarla koşturuyor. Aradıkları: çözücünün durması, istisna, NaN ya da uçup giden konum, çalışırken büyüyen ya da koşudan sonra kalan bellek; arıza ve uyarılar sayılıyor. 40 şablon × 30 s: çökme, NaN ve bellek büyümesi yok. Bulunanlar:
     - besleme izleyicisinde histerezis yoktu: sınırda gezinen servo besleme 30 s'de 99 olay yazıyordu (düzeltildi, %1);
     - iki şablon parçasını sınırının üstünde besliyordu: HC-SR04 ve su bardağının SG90'ı taze alkalin pillerden 6,4 V alıyordu (NiMH'ye geçti);
-    - `prop-stand`'in 8520 motoru 16 s'de yanıyor (sargı–gövde ısıl bağı; ısı ağıyla birlikte ele alınacak).
+    - `prop-stand`'in 8520 motoru 16 s'de yanıyordu: dünya motorun kendi ısıl direncini yok sayıyordu (düzeltildi, F2).
   - [ ] Uçtan uca: uygulamanın kendisi (`--soak` var), dakikalar süren uzun koşu.
 - [~] Diğer programlarla karşılaştırma (yalnız resmi taşınabilir sürümler; iş bitince silinir):
   - [x] fizik: MuJoCo 4.0.1, sekiz katı cisim senaryosu (`tools/compare/mujoco_cases.py`, `EngineComparisonTests`);

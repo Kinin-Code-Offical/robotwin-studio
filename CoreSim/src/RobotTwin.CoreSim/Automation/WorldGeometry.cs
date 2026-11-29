@@ -145,13 +145,48 @@ namespace RobotTwin.CoreSim.Automation
 
                 bool coreless = model.Contains("8520") || model.Contains("0720");
                 bool tt = model.Contains("TT") || (!coreless && !model.Contains("25GA") && !model.Contains("JGA") && !model.Contains("N20") && !model.Contains("130"));
+                // [shared] each as the app's detailed model hands it to the physics (its world page's collision box and shaft
+                // port): a headless run sees the same motor the app does. They used to differ: a coreless can lay along its
+                // shaft here while the app stands it up (its prop's disc ran into whatever the motor stood on), and the N20's and
+                // the 25GA's shafts came out of the wrong end.
+                if (coreless)
+                {
+                    // Standing on its bottom cap, the prop shaft up out of its top.
+                    double rc = model.Contains("0720") ? 0.0035 : 0.00425;
+                    return new WorldBodyGeometry
+                    {
+                        Min = new Vec3(-rc, -rc, 0), Max = new Vec3(rc, rc, 0.020), MassKg = 0.004,
+                        PortName = "shaft", PortPivot = new Vec3(0, 0, 0.0255), PortAxis = Vec3.UnitZ
+                    };
+                }
+
                 if (tt)
                 {
                     return new WorldBodyGeometry
                     {
                         // The app's detailed TT model (gearbox + can, shaft across).
-                        Min = new Vec3(-0.03401, -0.0184, 0), Max = new Vec3(0.0336, 0.0184, 0.02479), MassKg = 0.03,
-                        PortName = "shaft", PortPivot = new Vec3(-0.0227, 0.0184, 0.0112), PortAxis = Vec3.UnitY
+                        Min = new Vec3(-0.0387, -0.0113, 0), Max = new Vec3(0.0141, 0.0093, 0.0224), MassKg = 0.03,
+                        PortName = "shaft", PortPivot = new Vec3(-0.0227, 0.0183, 0.0112), PortAxis = Vec3.UnitY
+                    };
+                }
+
+                if (model.Contains("N20"))
+                {
+                    // Can and gearbox along x, the output shaft out of the gearbox's end (−x).
+                    return new WorldBodyGeometry
+                    {
+                        Min = new Vec3(-0.024, -0.006, 0), Max = new Vec3(0.0142, 0.006, 0.010), MassKg = 0.03,
+                        PortName = "shaft", PortPivot = new Vec3(-0.024, 0, 0.005), PortAxis = -Vec3.UnitX
+                    };
+                }
+
+                if (model.Contains("25GA") || model.Contains("JGA"))
+                {
+                    // Ø25 can and gearbox along x, the output shaft out of the gearbox's end (−x); an encoder lengthens the back.
+                    return new WorldBodyGeometry
+                    {
+                        Min = new Vec3(-0.0492, -0.0125, 0), Max = new Vec3(model.Contains("JGA") || model.Contains("ENC") ? 0.0223 : 0.022, 0.0125, 0.025), MassKg = 0.03,
+                        PortName = "shaft", PortPivot = new Vec3(-0.0492, 0, 0.0125), PortAxis = -Vec3.UnitX
                     };
                 }
 
