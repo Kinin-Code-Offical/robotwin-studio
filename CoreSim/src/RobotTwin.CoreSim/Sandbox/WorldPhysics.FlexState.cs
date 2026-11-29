@@ -113,6 +113,9 @@ namespace RobotTwin.CoreSim.Sandbox
             public (Vec3 P, Vec3 C)[]? Anchors0;
             public bool ThermalBuckled;
 
+            /// <summary>[shell] Where its tip rests in its root piece's frame (a rigid body's tip: straight, or along its arc).</summary>
+            public Vec3? RestTip;
+
             /// <summary>[flex-plate] A plate's lattice (null for a beam), its D and ν, and its sides' joints (direction 0 u, 1 v; the width each carries; the piece it ends at).</summary>
             public FlexPlate? Plate;
             public double PlateD, PlateNu;
@@ -487,7 +490,7 @@ namespace RobotTwin.CoreSim.Sandbox
 
                 // the tip against where a rigid body would hold it, and the set the hinges keep
                 double toTip = f.Length / 2 - f.Centre0;
-                var rigidTip = root.Position + rootTurn.Rotate(Along(it.FlexAxis, toTip));
+                var rigidTip = root.Position + rootTurn.Rotate(f.RestTip ?? Along(it.FlexAxis, toTip));
                 var tip = FlexTip(it.Object.Id) ?? rigidTip;
                 double residual = 0;
                 if (f.Plastic)

@@ -60,6 +60,23 @@ namespace RobotWin.Studio.World
                 var pieces = Playback != null ? Playback.FlexPiecesLocal(it.Object.Id) : physics?.FlexPiecesLocal(it.Object.Id);
                 if (pieces == null || pieces.Count != it.FlexParts.Count)
                 {
+                    // [shell] stopped, a curved body is drawn along its arc (its straight box is the uncurved part)
+                    var rest = WorldPhysics.FlexRadius(it.Object) != 0 ? WorldPhysics.FlexRestPieces(it.Object) : null;
+                    if (rest != null && rest.Count == it.FlexParts.Count)
+                    {
+                        ((MatrixTransform3D)it.FlexHolder.Transform).Matrix = Hidden;
+                        for (int i = 0; i < rest.Count; i++)
+                        {
+                            var (at, turn) = rest[i];
+                            var r = Matrix3D.Identity;
+                            r.Rotate(new Quaternion(turn.X, turn.Y, turn.Z, turn.W));
+                            r.Translate(new Vector3D(at.X, at.Y, at.Z));
+                            it.FlexParts[i].Matrix = r;
+                        }
+
+                        continue;
+                    }
+
                     ((MatrixTransform3D)it.FlexHolder.Transform).Matrix = Matrix3D.Identity;
                     foreach (var part in it.FlexParts) part.Matrix = Hidden;
                     continue;

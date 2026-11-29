@@ -122,7 +122,16 @@ namespace RobotTwin.CoreSim.Sandbox
 
             var q = o.Pose.Orientation;
             var root = it.Body;
-            var basis = it.Centre - InPlane(p, p.CentresU[0], p.CentresV[0]);   // the plate's centre, object frame
+            // [shell] a curved panel: its cells along an arc of "flex.radius" along u from its root edge, toward its face; the
+            // sides' rest turns hold the curve
+            double radius = ClampRadius(FlexRadius(o), p.Lu);
+            Vec3 alongU = Along(p.AxisU, 1), face = Along(p.AxisN, 1);
+            (Vec3 At, Quat Turn) Surface(double u, double v)
+            {
+                var (offset, turn) = Arc(alongU, face, u - p.CentresU[0], radius);
+                return (it.Centre + offset + Along(p.AxisV, v - p.CentresV[0]), turn);
+            }
+
             var pieces = new SceneBody[p.Count];
             var lengths = new double[p.Count];
             pieces[0] = root;
@@ -134,8 +143,9 @@ namespace RobotTwin.CoreSim.Sandbox
                     lengths[k] = p.LengthsU[i];
                     if (k == 0) continue;
                     var piece = SceneBody.Box(o.Id + ":esnek" + k, PieceSize(p, i, j), Math.Max(1e-6, mass * p.LengthsU[i] * p.LengthsV[j] / (p.Lu * p.Lv)), default, material);
-                    piece.Orientation = q;
-                    piece.Position = o.Pose.Position + q.Rotate(basis + InPlane(p, p.CentresU[i], p.CentresV[j]));
+                    var (at, turn) = Surface(p.CentresU[i], p.CentresV[j]);
+                    piece.Orientation = q * turn;
+                    piece.Position = o.Pose.Position + q.Rotate(at);
                     piece.IsStatic = o.IsStatic && i == 0;   // a static plate held along its −u edge
                     piece.Tag = o;
                     piece.LinearDamping = root.LinearDamping;
@@ -153,12 +163,13 @@ namespace RobotTwin.CoreSim.Sandbox
             it.FlexAxis = p.AxisU;
             var info = new FlexInfo { Plate = p, Yield = mat.Yield, Length = p.Lu, Piece = cu, RootStatic = o.IsStatic, PlateD = d, PlateNu = nu, Material = mat, Yield0 = mat.Yield };
             it.FlexInfo = info;
-            Vec3 U = q.Rotate(Along(p.AxisU, 1)), V = q.Rotate(Along(p.AxisV, 1));
+            var V = q.Rotate(Along(p.AxisV, 1));   // the arc turns about it: the same everywhere
+            Vec3 UAt(Quat turn) => q.Rotate(turn.Rotate(alongU));   // u's direction where the panel has turned so
             double maxOmega = 0;
 
             SceneJoint Join(SceneBody a, SceneBody b, Vec3 anchorLocal, Vec3 axis, Vec3 secondary, Vec3 k, bool point, string name)
             {
-                var joint = Scene.AddJoint(JointKind.Configurable, a, b, o.Pose.Position + q.Rotate(basis + anchorLocal), axis, name);
+                var joint = Scene.AddJoint(JointKind.Configurable, a, b, o.Pose.Position + q.Rotate(anchorLocal), axis, name);
                 joint.SetSecondaryAxis(secondary);
                 var motion = point ? AxisMotion.Locked : AxisMotion.Free;
                 joint.MotionX = joint.MotionY = joint.MotionZ = motion;
@@ -179,7 +190,8 @@ namespace RobotTwin.CoreSim.Sandbox
                     {
                         double w = p.LengthsV[j];
                         var k = new Vec3(2 * tw * w / cu, 2 * kU * w / cu, e * h * w * w * w / 12 / cu);
-                        var joint = Join(pieces[p.Index(i - 1, j)], pieces[p.Index(i, j)], InPlane(p, -p.Lu / 2 + (i - 0.5) * cu, p.CentresV[j]), U, V, k, true, o.Id + ":esnek-u" + i + "-" + j);
+                        var (at, bend) = Surface(-p.Lu / 2 + (i - 0.5) * cu, p.CentresV[j]);
+                        var joint = Join(pieces[p.Index(i - 1, j)], pieces[p.Index(i, j)], at, UAt(bend), V, k, true, o.Id + ":esnek-u" + i + "-" + j);
                         info.PlateJoints.Add((joint, 0, w, i, j));
                     }
 
@@ -187,7 +199,8 @@ namespace RobotTwin.CoreSim.Sandbox
                     {
                         double w = p.LengthsU[i];
                         var k = new Vec3(2 * tw * w / cv, 2 * kV * w / cv, e * h * w * w * w / 12 / cv);
-                        var joint = Join(pieces[p.Index(i, j - 1)], pieces[p.Index(i, j)], InPlane(p, p.CentresU[i], -p.Lv / 2 + (j - 0.5) * cv), V, U, k, true, o.Id + ":esnek-v" + i + "-" + j);
+                        var (at, bend) = Surface(p.CentresU[i], -p.Lv / 2 + (j - 0.5) * cv);
+                        var joint = Join(pieces[p.Index(i, j - 1)], pieces[p.Index(i, j)], at, V, UAt(bend), k, true, o.Id + ":esnek-v" + i + "-" + j);
                         info.PlateJoints.Add((joint, 1, w, i, j));
                     }
                 }
@@ -195,13 +208,14 @@ namespace RobotTwin.CoreSim.Sandbox
 
             // the cells' two diagonals: bending about each one's in-plane normal (Poisson's coupling), no point held
             double sd2 = cu * cu + cv * cv, kDiag = 2 * kd * cu * cv / sd2;
-            var d1 = (U * cu + V * cv).Normalized();
-            var d2 = (U * cu - V * cv).Normalized();
             for (int i = 1; i <= p.Nu; i++)
             {
                 for (int j = 1; j <= p.Nv; j++)
                 {
-                    var corner = InPlane(p, -p.Lu / 2 + (i - 0.5) * cu, -p.Lv / 2 + (j - 0.5) * cv);
+                    var (corner, bend) = Surface(-p.Lu / 2 + (i - 0.5) * cu, -p.Lv / 2 + (j - 0.5) * cv);
+                    var U = UAt(bend);
+                    var d1 = (U * cu + V * cv).Normalized();
+                    var d2 = (U * cu - V * cv).Normalized();
                     Join(pieces[p.Index(i - 1, j - 1)], pieces[p.Index(i, j)], corner, d1, (V * cu - U * cv).Normalized(), new Vec3(0, kDiag, 0), false, o.Id + ":esnek-d" + i + "-" + j);
                     Join(pieces[p.Index(i - 1, j)], pieces[p.Index(i, j - 1)], corner, d2, (V * cu + U * cv).Normalized(), new Vec3(0, kDiag, 0), false, o.Id + ":esnek-e" + i + "-" + j);
                 }
@@ -224,6 +238,8 @@ namespace RobotTwin.CoreSim.Sandbox
             // 10 mm PLA strip 150 mm wide cut in 14 × 3) need the fine one alone too: at the coarse one it swung ±115 mm for the
             // 19 mm it sags
             NoteFlexOmega(maxOmega, 1e-5, h > 0.1 * Math.Min(cu, cv));
+            var tipPiece = pieces[p.Index(p.Nu, p.Nv / 2)];   // [shell] where its free edge's middle rests, in its root's frame
+            info.RestTip = root.Orientation.Conjugate.Rotate(tipPiece.Position + tipPiece.Orientation.Rotate(Along(p.AxisU, p.LengthsU[p.Nu] / 2)) - root.Position);
         }
 
         /// <summary>
@@ -288,7 +304,7 @@ namespace RobotTwin.CoreSim.Sandbox
             var tipPiece = it.Flex[p.Index(p.Nu, p.Nv / 2)];
             var edge = Along(p.AxisU, p.LengthsU[p.Nu] / 2);
             var tip = tipPiece.Position + tipPiece.Orientation.Rotate(edge);
-            var rigid = root.Position + root.Orientation.Rotate(InPlane(p, p.Lu / 2 - p.CentresU[0], p.CentresV[p.Nv / 2] - p.CentresV[0]));
+            var rigid = root.Position + root.Orientation.Rotate(f.RestTip ?? InPlane(p, p.Lu / 2 - p.CentresU[0], p.CentresV[p.Nv / 2] - p.CentresV[0]));
             f.Last = new FlexReading((tip - rigid).Length, bestM, bestSigma, bestTau, best, f.Yield, where, false, 0);
             if (!f.Yielded && best >= f.Yield && f.Yield > 0)
             {

@@ -52,6 +52,7 @@
   "Esnek gövde kaldırıldı": "Flexible body removed",
   "Esnek gövde eklendi": "Flexible body added",
   "Sönüm oranı": "Damping ratio",
+  "Eğrilik yarıçapı (m, 0 = düz)": "Curvature radius (m, 0 = straight)",
   "Parça uzun kenarı boyunca bir kiriş gibi eğilir ve burulur (çelik cetvel, kart, karbon çubuk, ince kol): malzemesinin E ve G'si, kesitinin atalet momentiyle.": "The part bends and twists along its longest side as a beam does (a steel ruler, a board, a carbon rod, a thin arm): with its material's E and G and its section's second moment of area.",
   "Uzun kenarı boyunca kiriş: E·I {0:G3} N·m² (zayıf yön), G·J {1:G3} N·m²; bir ucundan tutulunca ilk eğilme frekansı {2:0.0} Hz. Statikse −uç sabittir; bir eklem, bağlandığı yerdeki parçayı tutar.": "A beam along its longest side: E·I {0:G3} N·m² (the weak way), G·J {1:G3} N·m²; held at one end its first bending frequency is {2:0.0} Hz. When static its −end is clamped; a joint holds the piece where it is attached.",
   "Flash önceki çalışmadan:": "Flash from the previous run:",

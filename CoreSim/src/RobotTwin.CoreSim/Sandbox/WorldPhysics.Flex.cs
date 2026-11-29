@@ -63,6 +63,70 @@ namespace RobotTwin.CoreSim.Sandbox
 
         public static int FlexSegments(WorldObject o) => (int)Math.Max(2, Math.Min(40, Math.Round(Param(o, FlexSegmentsKey, 10))));
 
+        /// <summary>
+        /// [shell] "flex.radius": a curved flexible body's radius (m) along its length: a beam curves across its thin side (an
+        /// arch, a ring's segment, a hook), a plate along its long side toward its face (a cylindrical panel); 0 straight, a
+        /// negative radius curves it the other way. Held to a full ring at most.
+        /// </summary>
+        public const string FlexRadiusKey = "flex.radius";
+
+        public static double FlexRadius(WorldObject o) => Param(o, FlexRadiusKey, 0);
+
+        private static double ClampRadius(double radius, double length) =>
+            radius == 0 || double.IsNaN(radius) || double.IsInfinity(radius) ? 0 : Math.Sign(radius) * Math.Max(Math.Abs(radius), length / (2 * Math.PI));
+
+        /// <summary>
+        /// [shell] Along an arc of <paramref name="radius"/> that starts running along <paramref name="along"/> and turns toward
+        /// <paramref name="toward"/> (away from it for a negative radius): the point <paramref name="s"/> along it from its start
+        /// and the turn there; a straight line for radius 0.
+        /// </summary>
+        public static (Vec3 Offset, Quat Turn) Arc(Vec3 along, Vec3 toward, double s, double radius)
+        {
+            if (radius == 0 || double.IsNaN(radius) || double.IsInfinity(radius)) return (along * s, Quat.Identity);
+            double r = Math.Abs(radius), a = s / r;
+            var n = radius > 0 ? toward : toward * -1;
+            return (along * (r * Math.Sin(a)) + n * (r * (1 - Math.Cos(a))), Quat.FromAxisAngle(along.Cross(n), a));
+        }
+
+        /// <summary>
+        /// [shell] Each piece's rest pose in the object's frame (its centre and its turn), in the order of
+        /// <see cref="FlexPieceSizes"/>, as the physics lays it out: straight, or along its arc from its root piece; null for a
+        /// rigid body. The app draws a curved body with it while the world is stopped.
+        /// </summary>
+        public static List<(Vec3 Position, Quat Orientation)>? FlexRestPieces(WorldObject o)
+        {
+            if (!IsFlexible(o)) return null;
+            var size = FlexSize(o);
+            var centre = new Vec3(0, 0, size.Z / 2);   // a primitive's origin is its bottom centre
+            var list = new List<(Vec3, Quat)>();
+            if (FlexPlateFor(o, size) is { } p)
+            {
+                double pr = ClampRadius(FlexRadius(o), p.Lu);
+                var corner = centre + Along(p.AxisU, p.CentresU[0]) + Along(p.AxisV, p.CentresV[0]);
+                for (int i = 0; i <= p.Nu; i++)
+                {
+                    var (offset, turn) = Arc(Along(p.AxisU, 1), Along(p.AxisN, 1), p.CentresU[i] - p.CentresU[0], pr);
+                    for (int j = 0; j <= p.Nv; j++) list.Add((corner + offset + Along(p.AxisV, p.CentresV[j] - p.CentresV[0]), turn));
+                }
+
+                return list;
+            }
+
+            var (axis, centres, _) = FlexLayout(size, FlexSegments(o));
+            double length = axis == 0 ? size.X : axis == 1 ? size.Y : size.Z;
+            var (sa, sb) = axis == 0 ? (size.Y, size.Z) : axis == 1 ? (size.Z, size.X) : (size.X, size.Y);
+            var toward = Along(IsFlexRod(o) || sb <= sa ? (axis + 2) % 3 : (axis + 1) % 3, 1);
+            double radius = ClampRadius(FlexRadius(o), length);
+            var start = centre + Along(axis, centres[0]);
+            for (int i = 0; i < centres.Length; i++)
+            {
+                var (offset, turn) = Arc(Along(axis, 1), toward, centres[i] - centres[0], radius);
+                list.Add((start + offset, turn));
+            }
+
+            return list;
+        }
+
         /// <summary>The beam's axis (0 x, 1 y, 2 z: the longest side) and its pieces' centres and lengths along it, from the −end.</summary>
         public static (int Axis, double[] Centres, double[] Lengths) FlexLayout(Vec3 size, int segments)
         {
@@ -233,7 +297,6 @@ namespace RobotTwin.CoreSim.Sandbox
 
             var q = o.Pose.Orientation;
             var root = it.Body;
-            var basis = it.Centre - Along(axis, centres[0]);   // the beam's centre, object frame
             it.Flex = new List<SceneBody> { root };
             it.FlexLengths = lengths;
             it.FlexAxis = axis;
@@ -247,6 +310,11 @@ namespace RobotTwin.CoreSim.Sandbox
                 it.FlexInfo.RodOuter = rOut;
                 it.FlexInfo.RodInner = rIn;
             }
+            // [shell] a curved beam (an arch, a ring's segment, a hook): its pieces along an arc of "flex.radius" from its root
+            // piece, curving across its thin side; its joints' rest turns hold the curve, so its springs work about it
+            double radius = ClampRadius(FlexRadius(o), length);
+            var toward = Along(rod || sb <= sa ? (axis + 2) % 3 : (axis + 1) % 3, 1);
+            var straight = Along(axis, 1);
             var previous = root;
             for (int i = 1; i <= n; i++)
             {
@@ -254,16 +322,18 @@ namespace RobotTwin.CoreSim.Sandbox
                     ? SceneBody.Cylinder(o.Id + ":esnek" + i, rOut, lengths[i], Math.Max(1e-5, mass * lengths[i] / length), default, material)
                     : SceneBody.Box(o.Id + ":esnek" + i, WithLength(size, axis, lengths[i]), Math.Max(1e-5, mass * lengths[i] / length), default, material);
                 if (rod && rIn > 0) MakeTube(piece, rOut - rIn);   // [flex-rod] each piece a length of the tube
-                piece.Orientation = q;
-                piece.Position = o.Pose.Position + q.Rotate(basis + Along(axis, centres[i]));
+                var (offset, turn) = Arc(straight, toward, centres[i] - centres[0], radius);
+                piece.Orientation = q * turn;
+                piece.Position = o.Pose.Position + q.Rotate(it.Centre + offset);
                 piece.IsStatic = false;   // only the root of a static beam is held
                 piece.Tag = o;
                 piece.LinearDamping = root.LinearDamping;
                 piece.AngularDamping = root.AngularDamping;
                 Scene.AddBody(piece);
-                var anchor = o.Pose.Position + q.Rotate(basis + Along(axis, -length / 2 + (i - 0.5) * l));
-                var joint = Scene.AddJoint(JointKind.Configurable, previous, piece, anchor, q.Rotate(Along(axis, 1)), o.Id + ":esnek" + i);
-                joint.SetSecondaryAxis(q.Rotate(axisA));
+                var (at, bend) = Arc(straight, toward, -length / 2 + (i - 0.5) * l - centres[0], radius);
+                var anchor = o.Pose.Position + q.Rotate(it.Centre + at);
+                var joint = Scene.AddJoint(JointKind.Configurable, previous, piece, anchor, q.Rotate(bend.Rotate(straight)), o.Id + ":esnek" + i);
+                joint.SetSecondaryAxis(q.Rotate(bend.Rotate(axisA)));
                 joint.MotionX = joint.MotionY = joint.MotionZ = AxisMotion.Locked;
                 joint.AngularMotionX = joint.AngularMotionY = joint.AngularMotionZ = AxisMotion.Free;
                 if (lockA) joint.AngularMotionY = AxisMotion.Locked;   // the joint's Y: the beam's A axis
@@ -279,6 +349,8 @@ namespace RobotTwin.CoreSim.Sandbox
             }
 
             it.FlexInfo.Rest = new Vec3[it.FlexInfo.Joints.Count];
+            var last = it.Flex[it.Flex.Count - 1];   // [shell] where its tip rests in its root's frame: a rigid body's, straight or curved
+            it.FlexInfo.RestTip = root.Orientation.Conjugate.Rotate(last.Position + last.Orientation.Rotate(Along(axis, lengths[lengths.Length - 1] / 2)) - root.Position);
         }
 
         /// <summary>[flex] A flexible body's pieces now, from its −axis end: each one's pose (as drawn) and its length along the beam; null otherwise.</summary>
