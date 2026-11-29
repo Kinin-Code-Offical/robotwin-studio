@@ -112,6 +112,41 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         /// <summary>
+        /// A bimetal strip placed at 120 °C is curled from the start: its stress stays its weight's (it used to start straight
+        /// and lash out to its curl at the first step, 300 MPa at its root, past its Invar's yield), and cooled to the room it
+        /// is straight again, as one placed at the room's temperature.
+        /// </summary>
+        [Fact]
+        public void ABimetalStripPlacedHotIsCurledFromTheStartWithoutLashingOut()
+        {
+            (double Worst, double Tip) Run(double placed, double cooledTo)
+            {
+                var (w, bar) = Bar("İNVAR", 0.1, 0.01, 0.001, heldAtTip: false);
+                bar.Parameters[WorldPhysics.FlexLayerKey] = "PİRİNÇ";
+                bar.Parameters[WorldPhysics.FlexSegmentsKey] = "5";
+                bar.Parameters["temperature"] = placed.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                var p = WorldPhysics.Build(w, Geometry, null);
+                double worst = 0;
+                for (int i = 0; i < 300; i++)
+                {
+                    p.Advance(1e-3, null);
+                    if (p.FlexStateOf(bar.Id) is { } r) worst = Math.Max(worst, r.EquivalentStress);
+                }
+
+                p.SetTemperature(bar.Id, cooledTo);
+                for (int i = 0; i < 700; i++) p.Advance(1e-3, null);
+                Assert.Empty(p.DrainEvents().Where(e => e.Message.Contains("akma")));
+                return (worst, p.FlexTip(bar.Id)!.Value.Z);
+            }
+
+            var hot = Run(120, 20);
+            var cold = Run(20, 20);
+            _out.WriteLine($"placed at 120 °C: largest stress in its first 0.3 s {hot.Worst / 1e6:F1} MPa; cooled to 20 °C its tip at {hot.Tip * 1000:F3} mm, one placed at 20 °C {cold.Tip * 1000:F3} mm");
+            Assert.True(hot.Worst < 10e6, "its weight's stress, not a lash");
+            Assert.InRange(hot.Tip - cold.Tip, -2e-4, 2e-4);
+        }
+
+        /// <summary>
         /// A 100 × 10 × 1 mm bimetal strip, Invar below and brass above (half each), clamped at one end: warmed by 50 K it curls
         /// down toward its Invar as Timoshenko's curvature says, κ = 6·(α₂ − α₁)·ΔT·(1 + m)² / (h·(3·(1 + m)² + (1 + m·n)·
         /// (m² + 1/(m·n)))) (1.40 1/m here), and back at the room's temperature it is straight again.

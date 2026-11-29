@@ -121,6 +121,9 @@ namespace RobotTwin.CoreSim.Sandbox
             public bool LayerOnB;
             public Vec3 ThermalSwing;
 
+            /// <summary>[shared] Posed at its warm turns this step: its joints' angles are the last substep's until the next.</summary>
+            public bool JustPosed;
+
             /// <summary>[shell] Where its tip rests in its root piece's frame (a rigid body's tip: straight, or along its arc).</summary>
             public Vec3? RestTip;
 
@@ -249,6 +252,15 @@ namespace RobotTwin.CoreSim.Sandbox
                 f.Anchors0 = f.Joints.Select(j => (j.AnchorP, j.AnchorC)).ToArray();
                 f.JointSpan = f.Anchors0.Sum(a => a.P.Length + a.C.Length);
                 f.EndK = EndRestraint(it, f);
+                if (f.Layer != null)
+                {
+                    // [shared] a bimetal placed warm is curled from the start: posed at its warm turns, it does not lash out
+                    // from straight at the first step (300 MPa at its root, past an Invar strip's yield, for a 120 °C strip)
+                    Bimetal(it, f, tempC);
+                    PoseAtTargets(f);
+                    f.JustPosed = true;
+                }
+
                 return;
             }
 
@@ -294,6 +306,23 @@ namespace RobotTwin.CoreSim.Sandbox
             }
 
             foreach (var piece in it.Flex!) Scene.Wake(piece);   // [shared] its pieces, not its root alone: asleep they did not move
+        }
+
+        /// <summary>
+        /// [shared] Poses a flexible beam's pieces where its joints' drives hold them now, from its root out (each child at its
+        /// joint's target turn in its parent's joint frame, its anchor on its parent's), at rest.
+        /// </summary>
+        private static void PoseAtTargets(FlexInfo f)
+        {
+            foreach (var j in f.Joints)
+            {
+                if (j.ParentBody is not { } parent || j.B is not { } child || child.IsStatic) continue;
+                var turn = (parent.Orientation * j.FrameP * j.TargetRotation * j.FrameC.Conjugate).Normalized();
+                child.Orientation = turn;
+                child.Position = parent.Position + parent.Orientation.Rotate(j.AnchorP) - turn.Rotate(j.AnchorC);
+                child.Velocity = Vec3.Zero;
+                child.AngularVelocity = Vec3.Zero;
+            }
         }
 
         /// <summary>
@@ -361,6 +390,12 @@ namespace RobotTwin.CoreSim.Sandbox
                 }
 
                 if (heat != null) ThermalExpand(it, f, heat.T);   // [shared]
+                if (f.JustPosed)
+                {
+                    f.JustPosed = false;   // read its stresses from the next step, at the posed angles
+                    continue;
+                }
+
                 var root = it.Flex[0];
                 var rootTurn = root.Orientation;
                 double best = -1, bestM = 0, bestSigma = 0, bestTau = 0, where = 0;

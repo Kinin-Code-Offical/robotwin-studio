@@ -164,12 +164,13 @@ namespace RobotTwin.CoreSim.Sandbox
             }
 
             // the ruler: its root on its stand, 20 g at its tip
-            Stand("Cetvel ayağı", -0.31, -0.13, 0.04, 0.05, rise);
+            // each stand only as wide as the root (half) piece it holds: bending down, the beam does not press on it
+            Stand("Cetvel ayağı", -0.3225, -0.13, 0.015, 0.05, rise);
             var ruler = Flexible("box", "Çelik cetvel (300 × 25 × 1 mm)", 0.30, 0.025, 0.001, -0.33 + 0.15, -0.13, z, "ÇELİK", 7850);
             Hang(ruler, "20 g ağırlık", 0.020, 0.01, -0.33 + 0.30 - 0.005, -0.13, z);
 
             // the plate: held along its −x edge, 50 g at its far corner
-            Stand("Plaka ayağı", -0.31, 0.10, 0.04, 0.16, rise);
+            Stand("Plaka ayağı", -0.3175, 0.10, 0.025, 0.16, rise);
             var plate = Flexible("box", "Alüminyum plaka (200 × 150 × 1 mm)", 0.20, 0.15, 0.001, -0.33 + 0.10, 0.10, z, "ALÜMİNYUM", 2700);
             plate.Parameters[WorldPhysics.FlexSegmentsKey] = "4";   // 4 cells along it: its corner quarters set the substep, so fewer run the world faster
             Hang(plate, "50 g ağırlık", 0.050, 0.015, -0.33 + 0.20 - 0.01, 0.10 + 0.075 - 0.01, z);
@@ -182,7 +183,7 @@ namespace RobotTwin.CoreSim.Sandbox
             arch.Parameters[WorldPhysics.FlexSegmentsKey] = "6";
 
             // the bimetal: Invar under brass, half each, placed hot
-            Stand("Bimetal ayağı", 0.215, 0.10, 0.03, 0.03, 0.06);
+            Stand("Bimetal ayağı", 0.205, 0.10, 0.01, 0.03, 0.06);
             var bimetal = Flexible("box", "Bimetal şerit (invar + pirinç, 120 °C)", 0.10, 0.01, 0.001, 0.20 + 0.05, 0.10, top + 0.06, "İNVAR", 8100);
             bimetal.Parameters[WorldPhysics.FlexLayerKey] = "PİRİNÇ";
             bimetal.Parameters[WorldPhysics.FlexSegmentsKey] = "5";
