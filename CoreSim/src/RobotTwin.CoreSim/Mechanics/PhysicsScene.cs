@@ -476,6 +476,14 @@ namespace RobotTwin.CoreSim.Mechanics
             public int PointPlus1;
 
             public Vec3 U;
+
+            /// <summary>
+            /// [solver] For the substep: the impulse accumulated on the row (its joint's, loaded by the warm start and written
+            /// back after the relaxation passes), and the angular velocity a unit impulse gives each body (InvI · AP, InvI · AC).
+            /// </summary>
+            public double Acc;
+
+            public Vec3 IAP, IAC;
         }
 
         private struct PointRow
@@ -951,6 +959,7 @@ namespace RobotTwin.CoreSim.Mechanics
 
             if (_islandCount < 2) RelaxIsland(-1);
             else ForIslands(_relax ??= RelaxIsland);
+            for (int i = 0; i < _rowCount; i++) Joints[_rows[i].Joint].Impulse[_rows[i].Slot] = _rows[i].Acc;   // [solver] the rows' impulses back to their joints
 
             ApplyRestitution(h);
 
@@ -1798,6 +1807,7 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 ref var r = ref _rows[ri == null ? t : ri[t]];
                 double imp = Joints[r.Joint].Impulse[r.Slot];
+                r.Acc = imp;   // [solver] the row carries it through the passes
                 if (imp != 0) ApplyRow(ref r, imp);
             }
         }
@@ -2273,12 +2283,12 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 ref var sp = ref _state[r.P];
                 sp.V += r.LP * (imp * sp.InvMass);
-                sp.W += sp.InvI * (r.AP * imp);
+                sp.W += r.IAP * imp;
             }
 
             ref var sc = ref _state[r.C];
             sc.V += r.LC * (imp * sc.InvMass);
-            sc.W += sc.InvI * (r.AC * imp);
+            sc.W += r.IAC * imp;
         }
 
         private void ApplyJointImpulse(int p, int c, Vec3 rP, Vec3 rC, Vec3 imp)
@@ -2297,16 +2307,13 @@ namespace RobotTwin.CoreSim.Mechanics
         private void SolveJoints(bool useBias, double biasRate, double massScale, double impulseScale, double h, int island = -1)
         {
             double invH = 1 / h;
-            var (rf, rt, ri) = IslandRange(island, _rowCount, _islRowStart, _islRowIndex);
             // Friction and limits, then the drives (so a drive sees the velocity the limits leave),
-            // then the rigid equality rows and the point blocks.
-            for (int pass = 0; pass < 3; pass++)
+            // then the rigid equality rows and the point blocks: the rows in that order, as BuildIslands lined them up
+            var (rf, rt, _) = IslandRange(island, _rowCount, _islRowStart, _islRowIndex);
+            var order = island < 0 ? _rowPassAll : _islRowPassIndex;
             for (int t = rf; t < rt; t++)
             {
-                ref var r = ref _rows[ri == null ? t : ri[t]];
-                int rowPass = r.Type == RowType.Equality ? 2 : IsDriveSlot(r.Slot) ? 1 : 0;   // [d6] a configurable joint's drives too
-                if (rowPass != pass) continue;
-                var j = Joints[r.Joint];
+                ref var r = ref _rows[order[t]];
                 ref var sc = ref _state[r.C];
                 double cdot = r.LC.Dot(sc.V) + r.AC.Dot(sc.W);
                 if (r.P >= 0)
@@ -2315,7 +2322,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     cdot += r.LP.Dot(sp.V) + r.AP.Dot(sp.W);
                 }
 
-                double acc = j.Impulse[r.Slot], lambda, next;
+                double acc = r.Acc, lambda, next;
                 switch (r.Type)
                 {
                     case RowType.Equality:
@@ -2352,7 +2359,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 }
 
                 double delta = next - acc;
-                j.Impulse[r.Slot] = next;
+                r.Acc = next;
                 if (delta != 0)
                 {
                     ApplyRow(ref r, delta);
@@ -2360,7 +2367,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     {
                         ref var pr = ref _points[r.PointPlus1 - 1];
                         var dp = -(pr.Mass * r.U) * delta;
-                        j.PointImpulse += dp;
+                        Joints[r.Joint].PointImpulse += dp;
                         ApplyJointImpulse(pr.P, pr.C, pr.RP, pr.RC, dp);
                     }
                 }

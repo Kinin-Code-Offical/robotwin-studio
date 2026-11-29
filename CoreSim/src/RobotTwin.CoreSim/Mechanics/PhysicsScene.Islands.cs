@@ -19,6 +19,13 @@ namespace RobotTwin.CoreSim.Mechanics
         // each island's constraints by index, in order: island k's are [Start[k], Start[k + 1]) of Index
         private int[] _islContactStart = Array.Empty<int>(), _islContactIndex = Array.Empty<int>();
         private int[] _islRowStart = Array.Empty<int>(), _islRowIndex = Array.Empty<int>();
+
+        /// <summary>
+        /// [solver] The rows in the order SolveJoints takes them, all of them and each island's (in its range of
+        /// <see cref="_islRowStart"/>): friction and limits, then the drives, then the equality rows, each kind in the list's
+        /// own order. One pass over them does what three scans skipping two thirds did, in the same order.
+        /// </summary>
+        private int[] _rowPassAll = Array.Empty<int>(), _islRowPassIndex = Array.Empty<int>(), _scratchRowPass = Array.Empty<int>();
         private int[] _islPointStart = Array.Empty<int>(), _islPointIndex = Array.Empty<int>();
         private int[] _islCouplingStart = Array.Empty<int>(), _islCouplingIndex = Array.Empty<int>();
         private int[] _islandOrder = Array.Empty<int>();   // heaviest first, for the cores
@@ -80,6 +87,7 @@ namespace RobotTwin.CoreSim.Mechanics
             if (_contactCount + _rowCount + _pointCount + _couplingCount < IslandsFrom || WorkTeam.Shared.Workers == 0)
             {
                 _islandCount = 1;   // all at once (ForIslands runs island −1)
+                OrderRowsByPass(false);
                 return;
             }
 
@@ -125,12 +133,43 @@ namespace RobotTwin.CoreSim.Mechanics
             if (_islandCount == 0) _islandCount = 1;
             Group(contactIsland, _contactCount, ref _islContactStart, ref _islContactIndex);
             Group(rowIsland, _rowCount, ref _islRowStart, ref _islRowIndex);
+            OrderRowsByPass(true);
             Group(pointIsland, _pointCount, ref _islPointStart, ref _islPointIndex);
             Group(couplingIsland, _couplingCount, ref _islCouplingStart, ref _islCouplingIndex);
 
             if (_islandOrder.Length < _islandCount) _islandOrder = new int[_islandCount * 2];
             for (int k = 0; k < _islandCount; k++) _islandOrder[k] = k;
             Array.Sort(_islandOrder, 0, _islandCount, _islandComparer ??= new Heavier(this));
+        }
+
+        /// <summary>[solver] Lines the rows up in SolveJoints' order (see <see cref="_rowPassAll"/>), each island's too when there are islands.</summary>
+        private void OrderRowsByPass(bool islands)
+        {
+            var pass = Scratch(ref _scratchRowPass, _rowCount);
+            for (int i = 0; i < _rowCount; i++)
+            {
+                ref var r = ref _rows[i];
+                pass[i] = r.Type == RowType.Equality ? 2 : IsDriveSlot(r.Slot) ? 1 : 0;   // [d6] a configurable joint's drives too
+                // the angular velocity a unit impulse on the row gives each body, for every pass of the substep
+                r.IAP = r.P >= 0 ? _state[r.P].InvI * r.AP : Vec3.Zero;
+                r.IAC = _state[r.C].InvI * r.AC;
+            }
+
+            var all = Scratch(ref _rowPassAll, _rowCount);
+            int n = 0;
+            for (int p = 0; p < 3; p++)
+                for (int i = 0; i < _rowCount; i++)
+                    if (pass[i] == p) all[n++] = i;
+
+            if (!islands) return;
+            var isl = Scratch(ref _islRowPassIndex, _rowCount);
+            for (int k = 0; k < _islandCount; k++)
+            {
+                int at = _islRowStart[k];
+                for (int p = 0; p < 3; p++)
+                    for (int t = _islRowStart[k]; t < _islRowStart[k + 1]; t++)
+                        if (pass[_islRowIndex[t]] == p) isl[at++] = _islRowIndex[t];
+            }
         }
 
         private int[] _scratchContactIsland = Array.Empty<int>(), _scratchRowIsland = Array.Empty<int>(), _scratchPointIsland = Array.Empty<int>(), _scratchCouplingIsland = Array.Empty<int>();

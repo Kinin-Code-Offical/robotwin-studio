@@ -177,7 +177,7 @@ Doğruluğu (`FlexPlateTests`): 200 × 200 × 2 mm çelik plaka bir kenarından 
 - İkinci (burulma) frekansı 99,39 Hz'dir (Leissa λ² = 8,525: 103,29 Hz, −%3,8). 10 hücreyle 42,17 ve 101,35 Hz olur (−%0,3, −%1,9).
 - Kendi ağırlığıyla serbest kenarın ortası 0,215 mm sarkar: geniş plakanın q·a⁴/(8D)'si (0,212) ile şeridinki (0,231) arasında.
 
-Maliyeti yüksektir: plakanın alt adımı en hafif parçalarının salınımına göre seçilir. Bu çelik plaka bir simülasyon milisaniyesini 6 hücreyle yaklaşık 35 ms'de, 10 hücreyle 250 ms'de hesaplar.
+Maliyeti hücre sayısıyla hızla artar: plakanın alt adımı en hafif parçalarının salınımına göre seçilir (6 hücrede 70 µs, 10 hücrede 25 µs). Bu çelik plaka test bilgisayarında bir simülasyon milisaniyesini 6 hücreyle yaklaşık 2,3 ms'de, 10 hücreyle 21 ms'de hesaplar.
 
 Çalışırken kart canlı okur: uç sehimi, en büyük eğilme momenti, eşdeğer (von Mises) gerilme ve yeri, akmaya göre güvenlik katsayısı. Gerilme her kesitte σ = M·c/I (iki yönde, köşede toplanır) ve burulmanın τ'su ile hesaplanır; statik gövdenin kenetli ucu ayrıca hesaplanır (cetvelin kendi ağırlığıyla kökte 20,74 MPa, teori 20,79). Gerilme malzemenin akma sınırını geçince olaylarda yazar; bir kesit plastik momentine (σa·b·h²/4) varınca orada plastik mafsal oluşur ve gövde yük kalkınca da eğik kalır (kalıcı şekil kartta yazar). Bunlar kayda da girer: oynatmada gövde kaydedildiği gibi eğik çizilir, grafiklerde **Esnek gövde** grubunda uç sehimi, moment, gerilme, güvenlik ve kalıcı şekil vardır.
 

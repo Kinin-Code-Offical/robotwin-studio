@@ -51,8 +51,8 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         /// <summary>
-        /// With its default lattice (6 cells along): f1 within 0.1 %, f2 −3.8 %. With 10 cells (measured once, seven times the
-        /// cost, six minutes here) f1 −0.3 % and f2 −1.9 %: the twist converges as the cells shrink.
+        /// With its default lattice (6 cells along): f1 within 0.1 %, f2 −3.8 %. With 10 cells (measured once, about nine times
+        /// the cost) f1 −0.3 % and f2 −1.9 %: the twist converges as the cells shrink.
         /// </summary>
         [Theory]
         [InlineData(null, 0.97, 1.03, 0.95, 1.05)]

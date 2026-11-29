@@ -48,7 +48,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 var shape = body.EffectiveShape;
                 if (shape == null || !body.HasDrag || !Supported(shape)) continue;
                 neighbours.TryGetValue(body, out var near);
-                var (area, coverPlus, coverMinus) = Faces(body, near);
+                var (area, coverPlus, coverMinus) = Faces(body, Touching(body, near));
                 var da = body.DragArea;
                 // Friction along an axis acts on the faces of the other two axes (both sides each). A lone body's
                 // measured Cd already contains it, so it is split off: the rest is pressure drag.
@@ -249,6 +249,55 @@ namespace RobotTwin.CoreSim.Mechanics
             }
 
             return (new Vec3(area[0], area[1], area[2]), new Vec3(plus[0], plus[1], plus[2]), new Vec3(minus[0], minus[1], minus[2]));
+        }
+
+        /// <summary>
+        /// The neighbours that can cover a face of <paramref name="body"/>: a covering solid lies on a line through the body
+        /// within <see cref="Gap"/> of its own extent, so inside its box grown by Gap; one whose box is farther covers nothing
+        /// (a plate's pieces are all one another's neighbours, only the adjacent ones count).
+        /// </summary>
+        private static IReadOnlyList<SceneBody>? Touching(SceneBody body, IReadOnlyList<SceneBody>? near)
+        {
+            if (near == null || near.Count == 0 || body.EffectiveShape == null) return near;
+            var (lo, hi) = WorldBox(body, Gap + 1e-4);
+            List<SceneBody>? kept = null;
+            for (int i = 0; i < near.Count; i++)
+            {
+                var n = near[i];
+                bool overlaps = n.EffectiveShape == null || OverlapsBox(n, lo, hi);
+                if (overlaps && kept != null) kept.Add(n);
+                else if (!overlaps && kept == null)
+                {
+                    kept = new List<SceneBody>(near.Count);
+                    for (int k = 0; k < i; k++) kept.Add(near[k]);
+                }
+            }
+
+            return kept ?? near;
+        }
+
+        private static bool OverlapsBox(SceneBody n, Vec3 lo, Vec3 hi)
+        {
+            var (nlo, nhi) = WorldBox(n, 0);
+            return nlo.X <= hi.X && nhi.X >= lo.X && nlo.Y <= hi.Y && nhi.Y >= lo.Y && nlo.Z <= hi.Z && nhi.Z >= lo.Z;
+        }
+
+        /// <summary>The body's world box (its shape's local box turned), grown by <paramref name="margin"/>.</summary>
+        private static (Vec3 Min, Vec3 Max) WorldBox(SceneBody body, double margin)
+        {
+            var (lo, hi) = LocalBounds(body.EffectiveShape!);
+            var c = (lo + hi) * 0.5;
+            var e = (hi - lo) * 0.5;
+            var q = body.Orientation;
+            var ax = q.Rotate(Vec3.UnitX);
+            var ay = q.Rotate(Vec3.UnitY);
+            var az = q.Rotate(Vec3.UnitZ);
+            var half = new Vec3(
+                Math.Abs(ax.X) * e.X + Math.Abs(ay.X) * e.Y + Math.Abs(az.X) * e.Z,
+                Math.Abs(ax.Y) * e.X + Math.Abs(ay.Y) * e.Y + Math.Abs(az.Y) * e.Z,
+                Math.Abs(ax.Z) * e.X + Math.Abs(ay.Z) * e.Y + Math.Abs(az.Z) * e.Z) + new Vec3(margin, margin, margin);
+            var centre = body.Position + q.Rotate(c);
+            return (centre - half, centre + half);
         }
 
         /// <summary>The shape's extent in its body frame (m).</summary>

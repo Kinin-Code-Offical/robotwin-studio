@@ -35,8 +35,8 @@ namespace RobotTwin.CoreSim.Sandbox
 
         /// <summary>
         /// [flex-plate] Cells along a plate's longest side unless "flex.segments" says: 6. A plate's substep follows its lightest
-        /// pieces' own swing, so its cost grows fast with the cells (a 200 × 200 × 2 mm steel plate: 6 cells about 35 ms of
-        /// computing a simulated millisecond, 10 about 250); 6 keeps its first mode within 0.2 % of Leissa and its twist within 4 %.
+        /// pieces' own swing, so its cost grows fast with the cells (a 200 × 200 × 2 mm steel plate: 6 cells about 2.3 ms of
+        /// computing a simulated millisecond, 10 about 21); 6 keeps its first mode within 0.2 % of Leissa and its twist within 4 %.
         /// </summary>
         public const int PlateSegments = 6;
 
