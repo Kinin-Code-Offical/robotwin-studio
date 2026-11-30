@@ -50,5 +50,52 @@ namespace RobotTwin.CoreSim.Tests.Analysis
                 if (System.IO.File.Exists(path)) System.IO.File.Delete(path);
             }
         }
+
+        /// <summary>
+        /// [order] The same car with the mechanics stepped before the circuit in every slice: the motors feel their voltage
+        /// one slice later, which moves the car by far less than it travels.
+        /// </summary>
+        [Fact]
+        public void TheCarsPathBarelyDependsOnTheSolversOrder()
+        {
+            var world = WorldExamples.CarDetailed(PartLibrary.Default);
+            var s = new AnalysisSettings
+            {
+                Preset = AnalysisPreset.Custom,
+                Duration = 1.0,
+                OutputRate = 100,
+                Accuracy = AccuracyPreset.Fast,
+                Firmware = false,
+                TimeStepCheck = true,
+                OrderCheck = true
+            };
+            var r = AnalysisRun.Run(world, s);
+            var c = r.OrderCheck;
+            Assert.NotNull(c);
+            var step = r.StepCheck!;
+            _out.WriteLine($"order: {c!.Seconds} s: position {c.PositionM * 1000:F3} mm ({c.PositionObject}), worst {c.WorstRelative * 100:F2} % ({c.WorstChannel})");
+            _out.WriteLine($"step:  position {step.PositionM * 1000:F3} mm ({step.PositionObject}), worst {step.WorstRelative * 100:F2} % ({step.WorstChannel})");
+            Assert.InRange(c.Seconds, 0.99, 1.01);
+            Assert.True(c.PositionM < 0.01, $"{c.PositionM * 1000:F1} mm");
+            // Which solver goes first moves the car less than halving the step does (0.42 against 1.94 mm when measured):
+            // the order's one-slice lag is a small part of the step error. A joint's reaction force differs run to run in
+            // both checks alike, so the worst channel is reported, not bounded.
+            Assert.True(c.PositionM < step.PositionM, $"order {c.PositionM * 1000:F3} mm, step {step.PositionM * 1000:F3} mm");
+            Assert.NotNull(c.WorstChannel);
+
+            string path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "rw-ordercheck-" + System.Guid.NewGuid().ToString("N") + ".rwanalysis");
+            try
+            {
+                r.Save(path);
+                var back = AnalysisResult.Load(path);
+                Assert.NotNull(back.OrderCheck);
+                Assert.Equal(c.PositionM, back.OrderCheck!.PositionM, 12);
+                Assert.True(back.Settings.OrderCheck);
+            }
+            finally
+            {
+                if (System.IO.File.Exists(path)) System.IO.File.Delete(path);
+            }
+        }
     }
 }

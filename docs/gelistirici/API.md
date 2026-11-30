@@ -58,7 +58,7 @@ flowchart LR
 | --- | --- |
 | `RobotWin.Headless --api 5555` | Platformlar arası başsız sunucu (.NET 10, Windows/Linux/macOS). |
 | `RobotWin.Headless --api 0 --example car --parent-pid 1234` | Boş bir port seçer, örneği yükler; `ROBOTWIN_API_READY port=<n>` satırını yazar; üst süreçle birlikte kapanır. |
-| `RobotWin.Headless --run 5 --world robot.rwworld [--dt 0.01] [--seed 3]` | Toplu koşu: JSON raporu standart çıktıya yazar (çözücü durduysa çıkış kodu 4). |
+| `RobotWin.Headless --run 5 --world robot.rwworld [--dt 0.01] [--seed 3]` | Toplu koşu: JSON raporu standart çıktıya yazar (çözücü durduysa çıkış kodu 4, bir parça ya da makine arızalandıysa, örneğin PLC STOP'a düştüyse 5). |
 | `RobotWinStudio.exe --api 5555 [--world f.rwworld]` | Uygulamanın kendisi, pencere açmadan: dünya gövdeleri uygulamanın 3B modellerinden gelir (arayüzle birebir aynı fizik), ESP32 çizimleri uygulamanın MSVC ayarlarıyla derlenir. |
 | `RobotWinStudio.exe --bake-geometry f.rwworld [--out g.json]` | Uygulamanın gövde geometrisini dünyanın yanına yazar (`f.rwworld.geometry.json`); başsız araç onu kendiliğinden kullanır. |
 

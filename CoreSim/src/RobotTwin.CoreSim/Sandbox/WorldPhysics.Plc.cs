@@ -156,7 +156,12 @@ namespace RobotTwin.CoreSim.Sandbox
         private void StepPlc(MachinePlc plc, AnalogSimulator? sim, double dt)
         {
             var program = plc.Program;
-            if (program == null) return;
+            if (program == null || program.Fault != null)
+            {
+                SafeOutputs(plc, program);   // [plc-safe] STOP drives nothing, in every step
+                return;
+            }
+
             plc.Pending += dt * 1000;
             while (plc.Pending >= plc.CycleMs - 1e-9)
             {
@@ -181,12 +186,27 @@ namespace RobotTwin.CoreSim.Sandbox
                 {
                     if (!plc.FaultReported) MachineSay(plc.Object.Id, "PLC STOP: " + program.Fault, true);
                     plc.FaultReported = true;
-                    for (int i = 0; i < 8; i++) Drive(plc.OutputPins[i], false);
+                    SafeOutputs(plc, program);
                     return;
                 }
             }
 
             for (int i = 0; i < 8; i++) Drive(plc.OutputPins[i], program.Outputs[i]);
+        }
+
+        /// <summary>
+        /// [plc-safe] A PLC that is not running (no program, or STOP after a fault) holds every output off: the pins, the
+        /// outputs' image and what it serves (Modbus coils, OPC UA variables). Done in every physics step, not only on the
+        /// faulted scan: the steps between scans drove the pins from the frozen image, so a valve stayed energised and its
+        /// cylinder ran to the end of its stroke (H1 of the 0.8.0 review).
+        /// </summary>
+        private void SafeOutputs(MachinePlc plc, StProgram? program)
+        {
+            for (int i = 0; i < 8; i++) Drive(plc.OutputPins[i], false);
+            if (program == null || !Array.Exists(program.Outputs, o => o)) return;
+            Array.Clear(program.Outputs, 0, program.Outputs.Length);
+            SyncPlcModbus(plc, program, false);
+            PublishOpcUa(plc, program);
         }
 
         /// <summary>[cycle] After a scan: a change of the step variable closes the step it left (and a cycle on the first step).</summary>

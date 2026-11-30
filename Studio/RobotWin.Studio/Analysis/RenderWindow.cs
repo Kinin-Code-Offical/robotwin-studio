@@ -51,6 +51,7 @@ namespace RobotWin.Studio.Analysis
         private readonly CheckBox _thermal = new CheckBox { Content = "Isınma (kartlar, motorlar)", IsChecked = true };
         private readonly CheckBox _stepCheck = new CheckBox { Content = "Zaman adımı denetimi", IsChecked = false, ToolTip = "Koşunun ilk 2 saniyesi fiziğin yarım adımıyla yeniden çalıştırılır; parçaların yolu ve kaydedilen her büyüklük ne kadar değişiyor, yazılır (adımın sonuca katkısı ölçülür, varsayılmaz)." };
         private readonly CheckBox _meshCheck = new CheckBox { Content = "Ağ yakınsaması denetimi", IsChecked = false, ToolTip = "Her parçanın en kötü anı 1,4 kat daha ince ağla yeniden çözülür ve gerilmenin ne kadar değiştiği yazılır (%10'dan fazlası: sonuç ağa duyarlı)." };
+        private readonly CheckBox _orderCheck = new CheckBox { Content = "Adım sırası denetimi", IsChecked = false, ToolTip = "Koşunun ilk 2 saniyesi, her dilimde mekanik yazılımdan ve devreden önce ilerletilerek yeniden çalıştırılır; parçaların yolu ve kaydedilen her büyüklük ne kadar değişiyor, yazılır (bağlı çözücülerin sırasının sonuca katkısı ölçülür, varsayılmaz)." };   // [order]
         private readonly CheckBox _modal = new CheckBox { Content = "Doğal frekanslar (modal analiz)", IsChecked = false, ToolTip = "Gerilmesi çözülen her parçanın en düşük altı doğal frekansı bulunur ve notlarına yazılır: parçayı bunlara yakın sallayan bir motor ya da pervane rezonans yapar." };   // [modal]
         private readonly CheckBox _bands = new CheckBox { Content = "Belirsizlik bandı (4 tolerans koşusu)", IsChecked = false, ToolTip = "Parça değerleri tolerans bantlarından (klonlar ±%35–40) çekilerek 4 kez daha çalıştırılır; grafiklerde gerçek parçaların düşebileceği aralık gölge olarak görünür. Render süresi ~5 katına çıkar." };
         private readonly Button _render = new Button { Content = "Render al", Padding = new Thickness(14, 6, 14, 6) };
@@ -174,7 +175,7 @@ namespace RobotWin.Studio.Analysis
             root.Children.Add(center);
             Content = root;
 
-            foreach (var cb in new[] { _aero, _tunnel, _thermal, _bands, _meshCheck, _modal, _stepCheck, _forces, _air, _vapour, _follow }) cb.Foreground = Res("B.Text");
+            foreach (var cb in new[] { _aero, _tunnel, _thermal, _bands, _meshCheck, _modal, _stepCheck, _orderCheck, _forces, _air, _vapour, _follow }) cb.Foreground = Res("B.Text");
             _timer.Tick += (_, _) => Tick();
             Closed += (_, _) =>
             {
@@ -256,6 +257,7 @@ namespace RobotWin.Studio.Analysis
             left.Children.Add(new Border { Child = _meshCheck, Margin = new Thickness(0, 8, 0, 0) });
             left.Children.Add(new Border { Child = _modal, Margin = new Thickness(0, 4, 0, 0) });   // [modal]
             left.Children.Add(new Border { Child = _stepCheck, Margin = new Thickness(0, 8, 0, 0) });
+            left.Children.Add(new Border { Child = _orderCheck, Margin = new Thickness(0, 4, 0, 0) });   // [order]
             left.Children.Add(new Border { Child = _bands, Margin = new Thickness(0, 8, 0, 0) });
             _render.Style = (Style)Application.Current.FindResource("Btn.Primary");
             _render.Margin = new Thickness(0, 16, 0, 0);
@@ -314,6 +316,7 @@ namespace RobotWin.Studio.Analysis
                 StressMeshCheck = _meshCheck.IsChecked == true,
                 StressModal = _modal.IsChecked == true,
                 TimeStepCheck = _stepCheck.IsChecked == true,
+                OrderCheck = _orderCheck.IsChecked == true,
                 Inputs = Inputs
             };
         }
@@ -655,7 +658,8 @@ namespace RobotWin.Studio.Analysis
             _csv.IsEnabled = _save.IsEnabled = true;
             _status.Text = $"{r.SimulatedSeconds:0.###} s hesaplandı: {r.Channels.Count} kare × {r.Channels.Channels.Count} kanal, {r.Stress.Count} parçada {r.Stress.Sum(x => x.Frames.Count)} gerilme çözümü, {r.AeroFrames.Count} akış karesi; {r.WallSeconds:0.0} s sürdü."
                 + (r.HaltReason.Length > 0 ? " Durdu: " + r.HaltReason : string.Empty)
-                + (r.StepCheck is { } sc ? "\n" + StepCheckLine(sc) : string.Empty);
+                + (r.StepCheck is { } sc ? "\n" + StepCheckLine(sc) : string.Empty)
+                + (r.OrderCheck is { } oc ? "\n" + OrderCheckLine(oc) + OrderAgainstStep(oc, r.StepCheck) : string.Empty);
             _stressMax = Math.Max(1e-9, r.Stress.SelectMany(x => x.Frames).Select(f => f.MaxVonMises).DefaultIfEmpty(0).Max());
             _forceMax = Math.Max(1e-9, r.Loads.Values.SelectMany(l => l).SelectMany(l => l.Loads).Select(l => l.Force.Length).DefaultIfEmpty(0).Max());
             _timeline.Maximum = Math.Max(1e-6, r.Channels.Duration);
@@ -783,6 +787,7 @@ namespace RobotWin.Studio.Analysis
         {
             var lines = new List<string>();
             if (r.StepCheck is { } sc) lines.Add(StepCheckLine(sc));
+            if (r.OrderCheck is { } oc) lines.Add(OrderCheckLine(oc) + OrderAgainstStep(oc, r.StepCheck));
             foreach (var st in r.Stress.Where(x => double.IsFinite(x.MeshChange)))
                 lines.Add($"Ağ ({st.Name}): daha ince ağda gerilme %{st.MeshChange * 100:0.#} değişiyor " + (st.MeshChange > 0.10 ? "(ağa duyarlı)" : "(ağdan bağımsız)"));
             var grid = r.AeroFrames.Select(a => a.GridUncertainty).Where(double.IsFinite).DefaultIfEmpty(double.NaN).Max();
@@ -796,6 +801,18 @@ namespace RobotWin.Studio.Analysis
             + (sc.PositionObject != null ? $" ({sc.PositionObject})" : string.Empty)
             + (sc.WorstChannel != null ? $", en çok değişen büyüklük %{sc.WorstRelative * 100:0.#} ({sc.WorstChannel})" : string.Empty)
             + (sc.WorstRelative > 0.10 ? " — adıma duyarlı: daha yüksek doğrulukla render alın" : sc.WorstRelative > 0.02 ? " — adıma az duyarlı" : " — adımdan bağımsız sayılır");
+
+        /// <summary>[order] With the time-step check beside it: the order's effect on the paths as a share of the step's.</summary>
+        private static string OrderAgainstStep(OrderCheck oc, StepCheck? sc) =>
+            sc == null || !(sc.PositionM > 1e-9) ? string.Empty
+            : $" · konumda sıranın etkisi adımınkinin %{oc.PositionM / sc.PositionM * 100:0} kadarı";
+
+        /// <summary>[order] The order check as one line, beside the time-step check's.</summary>
+        private static string OrderCheckLine(OrderCheck oc) =>
+            $"Adım sırası: ilk {oc.Seconds:0.#} s mekanik önce yeniden: konum en çok {oc.PositionM * 1000:0.###} mm farklı"
+            + (oc.PositionObject != null ? $" ({oc.PositionObject})" : string.Empty)
+            + (oc.WorstChannel != null ? $", en çok değişen büyüklük %{oc.WorstRelative * 100:0.#} ({oc.WorstChannel})" : string.Empty)
+            + (oc.WorstRelative > 0.10 ? " — sıraya duyarlı: daha yüksek doğrulukla render alın" : oc.WorstRelative > 0.02 ? " — sıraya az duyarlı" : " — sıradan bağımsız sayılır");
 
         private void BuildPartList()
         {
@@ -1501,6 +1518,7 @@ namespace RobotWin.Studio.Analysis
             _meshCheck.IsChecked = s.StressMeshCheck;
             _modal.IsChecked = s.StressModal;
             _stepCheck.IsChecked = s.TimeStepCheck;
+            _orderCheck.IsChecked = s.OrderCheck;
             _bands.IsChecked = s.UncertaintyRuns > 0;
             foreach (var cb in _parts.Children.OfType<CheckBox>()) cb.IsChecked = s.StressObjects.Contains((string)cb.Tag);
             Show(r);

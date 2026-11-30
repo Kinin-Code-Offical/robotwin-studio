@@ -407,14 +407,28 @@ namespace RobotTwin.CoreSim.Automation
         protected override void AdvanceMechanics(double dt)
         {
             if (Supply != null && Simulator != null) Supply.Sample(Simulator.Time, Simulator);   // [supply]
-            if (Radio != null && Simulator != null) Radio.Advance(Simulator.Time - dt, dt);   // [radio]
             Physics?.Advance(dt, Simulator);
             if (Sensing != null && Simulator != null) Sensing.Advance(Simulator.Time, dt, Simulator);   // [esc] IMU readings follow the motion
         }
 
+        /// <summary>
+        /// [radio] The receivers' outputs (an IR receiver's pin) before the circuit steps, so the circuit hears them in the
+        /// same slice, as in the app's world session (they came one slice late here).
+        /// </summary>
+        protected override void BeforeCircuit(AnalogSimulator sim, double dt) => Radio?.Advance(sim.Time, dt);
+
         protected override void DrainMechanicsEvents()
         {
             if (Physics == null) return;
+            // [machine-events] What the machines say (a PLC in STOP, a compile error, an injected fault, a cylinder with no
+            // unit), as the app's run log shows it: a fault is a failure event and its object is failed. They stayed in the
+            // physics' own list here, so an API client or a batch run never heard of a PLC in STOP (H2 of the 0.8.0 review).
+            foreach (var (time, objectId, text, fault) in Physics.DrainMachineMessages())
+            {
+                AddEvent(new RunnerEvent(time, objectId, fault ? RunnerEventKind.Failure : RunnerEventKind.Info, text));
+                if (fault && World.Find(objectId) != null) Failed.Add(objectId);
+            }
+
             foreach (var pe in Physics.DrainEvents())
             {
                 bool trigger = pe.Kind is PhysicsEventKind.TriggerEnter or PhysicsEventKind.TriggerExit or PhysicsEventKind.Information;   // [trigger] information, never a failure

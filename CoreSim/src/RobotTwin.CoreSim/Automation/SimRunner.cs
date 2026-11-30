@@ -115,6 +115,12 @@ namespace RobotTwin.CoreSim.Automation
         /// </summary>
         public string? Esp32Mode { get; set; }
 
+        /// <summary>
+        /// [order] Each slice moves the mechanics before the firmware and the circuit instead of after them: the order
+        /// check's second run (how much a result owes to which of the coupled solvers goes first).
+        /// </summary>
+        public bool MechanicsFirst { get; set; }
+
         public string? ResolveFirmware(string? value)
         {
             if (string.IsNullOrWhiteSpace(value)) return null;
@@ -350,17 +356,21 @@ namespace RobotTwin.CoreSim.Automation
                 {
                     double dt = Math.Min(chunk, seconds - covered);
                     long t0 = Stopwatch.GetTimestamp();
+                    bool mechanicsFirst = Options.MechanicsFirst;
+                    if (mechanicsFirst) AdvanceMechanics(dt);   // [order] the order check's run
+                    long tf = Stopwatch.GetTimestamp();
                     for (int i = 0; i < Avr.Count; i++) Avr[i].Advance(dt, sim.Time);
                     for (int i = 0; i < Esp.Count; i++) Esp[i].Advance(dt, sim.Time);
                     long t1 = Stopwatch.GetTimestamp();
+                    BeforeCircuit(sim, dt);
                     ApplyOverrides(sim);
                     sim.Step(dt);
                     long t2 = Stopwatch.GetTimestamp();
-                    AdvanceMechanics(dt);
+                    if (!mechanicsFirst) AdvanceMechanics(dt);
                     long t3 = Stopwatch.GetTimestamp();
-                    FirmwareSeconds += (t1 - t0) / (double)Stopwatch.Frequency;
+                    FirmwareSeconds += (t1 - tf) / (double)Stopwatch.Frequency;
                     CircuitSeconds += (t2 - t1) / (double)Stopwatch.Frequency;
-                    MechanicsSeconds += (t3 - t2) / (double)Stopwatch.Frequency;
+                    MechanicsSeconds += (t3 - t2 + tf - t0) / (double)Stopwatch.Frequency;
                     CircuitSubsteps += sim.Statistics.Substeps;
                     NewtonIterations += sim.Statistics.NewtonIterations;
                     covered += dt;
@@ -385,6 +395,14 @@ namespace RobotTwin.CoreSim.Automation
         }
 
         protected abstract void AdvanceMechanics(double dt);
+
+        /// <summary>
+        /// What drives the circuit's inputs in this slice, before the circuit steps (the radio's receivers): the app's world
+        /// session does it in the same place.
+        /// </summary>
+        protected virtual void BeforeCircuit(AnalogSimulator sim, double dt)
+        {
+        }
 
         protected virtual void DrainMechanicsEvents()
         {
@@ -412,8 +430,13 @@ namespace RobotTwin.CoreSim.Automation
         public void AddEvent(RunnerEvent e)
         {
             _events.Add(e);
-            if (_events.Count > MaxEvents) _events.RemoveRange(0, _events.Count - MaxEvents);
+            if (_events.Count <= MaxEvents) return;
+            DroppedEvents += _events.Count - MaxEvents;
+            _events.RemoveRange(0, _events.Count - MaxEvents);
         }
+
+        /// <summary>[machine-events] Events the full queue let go (the oldest first), so a client knows it missed some.</summary>
+        public long DroppedEvents { get; private set; }
 
         public List<RunnerEvent> DrainEvents(int max = int.MaxValue)
         {
@@ -1175,6 +1198,7 @@ namespace RobotTwin.CoreSim.Automation
             ["wall_time"] = J.N(TotalWall),
             ["step_calls"] = StepCalls,
             ["events_pending"] = PendingEvents,
+            ["events_dropped"] = DroppedEvents,
             ["boards"] = new JsonArray(Boards.Select(b => (JsonNode)b.ToJson()).ToArray())
         };
     }

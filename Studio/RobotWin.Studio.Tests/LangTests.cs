@@ -282,6 +282,7 @@ public class LangTests
     [InlineData("V+ 4.79 V'a düştü, çalışma sınırının altında (en az 4.80 V); son uyarıdan beri 11 kez daha düşmüştü", "V+ fell to 4.79 V, below its operating limit (at least 4.80 V); it had fallen 11 more times since the last warning")]
     [InlineData("V+ toparlandı; 12 ms sınırın altında kaldı, en düşük 4.61 V", "V+ recovered; 12 ms below its limit, lowest 4.61 V")]
     [InlineData("V+ 6.40 V, en çok 6.00 V olmalı", "V+ 6.40 V, should be at most 6.00 V")]
+    [InlineData("Adım sırası: ilk 1 s mekanik önce yeniden: konum en çok 0.422 mm farklı (R1) — sıradan bağımsız sayılır · konumda sıranın etkisi adımınkinin %22 kadarı", "Step order: the first 1 s again with the mechanics first: positions differ by at most 0.422 mm (R1) — independent of the order · on the paths the order's effect is 22% of the step's")]
     [InlineData("1. GY-521 MPU-6050 Modülü (VCC): 1.00 ms'de çalışma aralığında, 3.20–3.20 V gördü", "1. GY-521 MPU-6050 Module (VCC): within its operating range at 1.00 ms, saw 3.20–3.20 V")]
     [InlineData("HC-SR04 Ultrasonik Sensör: VCC hiç 4.50 V'a çıkmadı (en çok 3.209 V): veri sayfasındaki çalışma aralığının altında", "HC-SR04 Ultrasonic Sensor: VCC never reached 4.50 V (at most 3.209 V): below its datasheet operating range")]
     [InlineData("SG90 Mikro Servo: V+ 9.59 V'u gördü, en çok 6.00 V olmalı", "SG90 Micro Servo: V+ saw 9.59 V, should be at most 6.00 V")]

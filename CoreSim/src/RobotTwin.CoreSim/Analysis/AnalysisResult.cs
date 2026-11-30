@@ -569,6 +569,9 @@ namespace RobotTwin.CoreSim.Analysis
         /// <summary>[uncertainty] The time-step check (<see cref="AnalysisSettings.TimeStepCheck"/>), or null.</summary>
         public StepCheck? StepCheck { get; set; }
 
+        /// <summary>[order] The order check (<see cref="AnalysisSettings.OrderCheck"/>), or null.</summary>
+        public OrderCheck? OrderCheck { get; set; }
+
         /// <summary>Flow around the whole assembly at keyframes of the recording (render mode).</summary>
         public List<CfdResult> AeroFrames { get; } = new List<CfdResult>();
 
@@ -615,6 +618,14 @@ namespace RobotTwin.CoreSim.Analysis
                         ["position_object"] = StepCheck.PositionObject,
                         ["worst_relative"] = StepCheck.WorstRelative,
                         ["worst_channel"] = StepCheck.WorstChannel
+                    },
+                    ["order_check"] = OrderCheck == null ? null : new JsonObject
+                    {
+                        ["seconds"] = OrderCheck.Seconds,
+                        ["position_m"] = OrderCheck.PositionM,
+                        ["position_object"] = OrderCheck.PositionObject,
+                        ["worst_relative"] = OrderCheck.WorstRelative,
+                        ["worst_channel"] = OrderCheck.WorstChannel
                     },
                     ["log"] = new JsonArray(Log.Select(l => (JsonNode)JsonValue.Create(l)!).ToArray())
                 };
@@ -787,6 +798,18 @@ namespace RobotTwin.CoreSim.Analysis
                     PositionObject = (string?)sc["position_object"],
                     WorstRelative = (double?)sc["worst_relative"] ?? 0,
                     WorstChannel = (string?)sc["worst_channel"]
+                };
+            }
+
+            if (manifest["order_check"] is JsonObject oc)
+            {
+                r.OrderCheck = new OrderCheck
+                {
+                    Seconds = (double?)oc["seconds"] ?? 0,
+                    PositionM = (double?)oc["position_m"] ?? 0,
+                    PositionObject = (string?)oc["position_object"],
+                    WorstRelative = (double?)oc["worst_relative"] ?? 0,
+                    WorstChannel = (string?)oc["worst_channel"]
                 };
             }
             var ch = zip.GetEntry("channels.bin");

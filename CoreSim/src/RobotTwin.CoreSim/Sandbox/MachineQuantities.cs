@@ -145,6 +145,13 @@ namespace RobotTwin.CoreSim.Sandbox
                 Add(plc.Object, "run", "RUN", "", () => B(plc.Running));
                 Add(plc.Object, "step", "adım", "", () => double.IsNaN(plc.CurrentStep) ? 0 : plc.CurrentStep);
                 Add(plc.Object, "scan", "çevrim işleme süresi", "µs", () => plc.ScanMicros);
+                Add(plc.Object, "scans", "tarama sayısı", "", () => plc.Program?.Scans ?? 0);   // [machine-events]
+                for (int k = 0; k < 8; k++)
+                {
+                    int bit = k;
+                    Add(plc.Object, "i" + bit, "I" + bit, "", () => B(plc.Program?.Inputs[bit] == true));
+                    Add(plc.Object, "q" + bit, "Q" + bit, "", () => B(plc.Program?.Outputs[bit] == true));
+                }
             }
 
             foreach (var arm in ph.Arms)

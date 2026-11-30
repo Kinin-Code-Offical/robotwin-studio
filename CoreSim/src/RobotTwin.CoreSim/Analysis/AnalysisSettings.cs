@@ -142,6 +142,12 @@ namespace RobotTwin.CoreSim.Analysis
         /// <summary>[uncertainty] Repeat the run's start with half the physics step and say how much the result changes.</summary>
         public bool TimeStepCheck { get; set; }
 
+        /// <summary>
+        /// [order] Repeat the run's start with the mechanics stepped before the firmware and the circuit in each slice, and
+        /// say how much the result changes (how much it owes to the coupled solvers' order).
+        /// </summary>
+        public bool OrderCheck { get; set; }
+
         /// <summary>Lattice cells across the body's frontal size.</summary>
         public int AeroResolution { get; set; } = 32;
 
@@ -280,7 +286,8 @@ namespace RobotTwin.CoreSim.Analysis
                 ["uncertainty_runs"] = UncertaintyRuns,
                 ["stress_mesh_check"] = StressMeshCheck,
                 ["stress_modal"] = StressModal,
-                ["time_step_check"] = TimeStepCheck
+                ["time_step_check"] = TimeStepCheck,
+                ["order_check"] = OrderCheck
             };
         }
 
@@ -329,7 +336,8 @@ namespace RobotTwin.CoreSim.Analysis
                 UncertaintyRuns = I("uncertainty_runs", 0),
                 StressMeshCheck = B("stress_mesh_check", false),
                 StressModal = B("stress_modal", false),
-                TimeStepCheck = B("time_step_check", false)
+                TimeStepCheck = B("time_step_check", false),
+                OrderCheck = B("order_check", false)
             };
             return s;
         }

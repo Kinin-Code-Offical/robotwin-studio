@@ -631,6 +631,11 @@ namespace RobotTwin.CoreSim.Automation
             var o = new JsonObject();
             foreach (var q in Machines().Where(q => q.Object.Id == id)) o[q.Key] = q.Read();
             if (o.Count == 0) throw ApiException.Missing("Makine '" + id + "'");
+            if (R is WorldRunner w && w.Physics?.PlcOf(id) is { } plc)
+            {
+                // [machine-events] why a PLC is in STOP (a fault while running, or a program that did not compile)
+                o["fault"] = plc.Program?.Fault ?? (plc.Errors.Count > 0 ? string.Join("; ", plc.Errors.Select(e => e.ToString())) : null);
+            }
             return o;
         }
 

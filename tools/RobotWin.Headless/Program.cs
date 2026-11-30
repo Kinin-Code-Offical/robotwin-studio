@@ -214,7 +214,8 @@ Kullanım / usage:
                 ["serial"] = session.Call("serial.read", null)
             };
             Console.WriteLine(result.ToJsonString(new JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }));
-            return session.Runner?.Halted == true ? 4 : 0;
+            // 4: the solver halted; 5: a part or a machine failed (a PLC in STOP, a burnt part); 0: neither.
+            return session.Runner?.Halted == true ? 4 : session.Runner?.Failed.Count > 0 ? 5 : 0;
         }
     }
 }

@@ -8,16 +8,11 @@ using RobotTwin.CoreSim.Sandbox;
 
 namespace RobotTwin.CoreSim.Analysis
 {
-    /// <summary>[uncertainty] How much a result owes to the solver's step, measured instead of assumed.</summary>
-    public sealed class StepCheck
+    /// <summary>A run's start repeated another way and compared with the run: every object's path and every channel.</summary>
+    public abstract class RunComparison
     {
         /// <summary>Simulated time compared (s): the run's start, at most <see cref="AnalysisRun.StepCheckSeconds"/>.</summary>
         public double Seconds { get; set; }
-
-        /// <summary>The physics substep of the run and of the check (s).</summary>
-        public double Step { get; set; }
-
-        public double HalfStep { get; set; }
 
         /// <summary>The largest difference of any object's position between the two (m), and whose it was.</summary>
         public double PositionM { get; set; }
@@ -28,6 +23,24 @@ namespace RobotTwin.CoreSim.Analysis
         public double WorstRelative { get; set; }
 
         public string? WorstChannel { get; set; }
+    }
+
+    /// <summary>[uncertainty] How much a result owes to the solver's step, measured instead of assumed.</summary>
+    public sealed class StepCheck : RunComparison
+    {
+        /// <summary>The physics substep of the run and of the check (s).</summary>
+        public double Step { get; set; }
+
+        public double HalfStep { get; set; }
+    }
+
+    /// <summary>
+    /// [order] How much a result owes to the order of the coupled solvers: the firmware and the circuit, then the mechanics
+    /// (the run) against the mechanics first (the check), in every slice. The two orders lag each other by one slice, so
+    /// the difference is a splitting error of the slice's order and shrinks with it.
+    /// </summary>
+    public sealed class OrderCheck : RunComparison
+    {
     }
 
     public static partial class AnalysisRun
@@ -64,14 +77,46 @@ namespace RobotTwin.CoreSim.Analysis
             double dt = 1.0 / s.OutputRate;
             int n = Math.Min(result.Channels.Count, (int)Math.Round(StepCheckSeconds / dt) + 1);
             if (n < 3) return;
-            var options = new RunnerOptions { Seed = s.Seed, Firmware = s.Firmware, MaxStep = acc.AnalogMaxStep, RelTol = acc.RelTol, Liquid = s.LiquidQuality, Esp32Builder = Esp32Builder, Rp2040Builder = Rp2040Builder };
+            var temp = RepeatStart(world, s, geometry, n, 0.5, false, "Zaman adımı denetimi (yarım adımla)", cancel, progress);
+            if (temp == null || cancel.IsCancellationRequested) return;
+            var check = new StepCheck { Seconds = (n - 1) * dt, Step = acc.MaxSubstep, HalfStep = acc.MaxSubstep / 2 };
+            Compare(world, result, temp, n, dt, check);
+            result.StepCheck = check;
+        }
+
+        /// <summary>
+        /// [order] Repeats the start of the run with the mechanics stepped before the firmware and the circuit in every
+        /// slice, and compares what both recorded, as the time-step check does. A small difference says the result does
+        /// not depend on which coupled solver goes first; one near the time-step check's says the order's lag is part of
+        /// the step error and shrinks with the step.
+        /// </summary>
+        private static void OrderCheck(WorldDocument world, AnalysisSettings s, IWorldGeometry? geometry, AnalysisResult result,
+            CancellationToken cancel, Action<string, double>? progress)
+        {
+            double dt = 1.0 / s.OutputRate;
+            int n = Math.Min(result.Channels.Count, (int)Math.Round(StepCheckSeconds / dt) + 1);
+            if (n < 3) return;
+            var temp = RepeatStart(world, s, geometry, n, 1.0, true, "Adım sırası denetimi (mekanik önce)", cancel, progress);
+            if (temp == null || cancel.IsCancellationRequested) return;
+            var check = new OrderCheck { Seconds = (n - 1) * dt };
+            Compare(world, result, temp, n, dt, check);
+            result.OrderCheck = check;
+        }
+
+        /// <summary>The run's first <paramref name="n"/> samples again: its physics substep scaled, the mechanics first or not.</summary>
+        private static AnalysisResult? RepeatStart(WorldDocument world, AnalysisSettings s, IWorldGeometry? geometry, int n, double substepScale,
+            bool mechanicsFirst, string label, CancellationToken cancel, Action<string, double>? progress)
+        {
+            var acc = s.AccuracyValues;
+            double dt = 1.0 / s.OutputRate;
+            var options = new RunnerOptions { Seed = s.Seed, Firmware = s.Firmware, MaxStep = acc.AnalogMaxStep, RelTol = acc.RelTol, Liquid = s.LiquidQuality, Esp32Builder = Esp32Builder, Rp2040Builder = Rp2040Builder, MechanicsFirst = mechanicsFirst };
             var temp = new AnalysisResult { Settings = s };
             using (var runner = new WorldRunner(world, options, geometry))
             {
                 var scene = runner.Physics?.Scene;
-                if (scene == null) return;
-                scene.MaxSubstep = acc.MaxSubstep / 2;
-                runner.Physics!.SubstepScale = 0.5;   // [shared] a flexible body's own substep halves too
+                if (scene == null) return null;
+                scene.MaxSubstep = acc.MaxSubstep * substepScale;
+                runner.Physics!.SubstepScale = substepScale;   // [shared] a flexible body's own substep follows
                 scene.Iterations = Math.Max(scene.Iterations, acc.Iterations);
                 scene.SleepEnabled = acc.Sleep;
                 var probe = new WorldProbe(runner, s, temp, Array.Empty<string>());
@@ -87,14 +132,18 @@ namespace RobotTwin.CoreSim.Analysis
                     probe.Sample();
                     RecordPoses(runner.Physics, temp.Channels, poses, world);
                     if (runner.Halted) break;
-                    if ((i & 31) == 0) progress?.Invoke("Zaman adımı denetimi (yarım adımla)", (double)i / n);
+                    if ((i & 31) == 0) progress?.Invoke(label, (double)i / n);
                 }
 
                 probe.Detach();
             }
 
-            if (cancel.IsCancellationRequested) return;
-            var check = new StepCheck { Seconds = (n - 1) * dt, Step = acc.MaxSubstep, HalfStep = acc.MaxSubstep / 2 };
+            return temp;
+        }
+
+        /// <summary>The run against its repeat over the first <paramref name="n"/> samples: paths, then every other channel.</summary>
+        private static void Compare(WorldDocument world, AnalysisResult result, AnalysisResult temp, int n, double dt, RunComparison check)
+        {
             var main = result.Channels.Channels.ToDictionary(c => c.Name, StringComparer.Ordinal);
 
             // Paths: the largest distance between where an object was in the two runs.
@@ -159,8 +208,6 @@ namespace RobotTwin.CoreSim.Analysis
                 check.WorstRelative = rel;
                 check.WorstChannel = a.Label;
             }
-
-            result.StepCheck = check;
         }
     }
 }

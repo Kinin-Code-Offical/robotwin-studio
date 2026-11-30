@@ -383,6 +383,10 @@ namespace RobotTwin.CoreSim.Automation
                 Sample();
             }
 
+            // [machine-events] A station whose PLC fell into STOP did not run the cycle being measured: the run failed.
+            if (runner.Physics?.Plcs.FirstOrDefault(p => p.Program?.Fault != null) is { } stopped)
+                throw new InvalidOperationException($"{stopped.Object.Name}: PLC STOP: {stopped.Program!.Fault}");
+
             return probes.Select(p => p.Count == 0 ? double.NaN : p.Reduce switch
             {
                 "mean" or "ortalama" => p.Sum / p.Count,
