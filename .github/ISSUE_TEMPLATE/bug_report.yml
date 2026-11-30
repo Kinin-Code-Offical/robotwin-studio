@@ -14,7 +14,42 @@ body:
     id: reproduction
     attributes:
       label: Reproduction Steps
-      placeholder: 1. Go to... 2. Click...
+      description: The smallest steps that show it, from a fresh start if you can. Attach the project or world file when it matters.
+      placeholder: 1. Open the world template ... 2. Press Run ... 3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected
+      placeholder: What should have happened?
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual
+      placeholder: What happened instead (numbers, messages, a screenshot)?
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Help → About, or the first line of the splash (for example "0.8.1 · Early access"); for a build from source, the commit.
+      placeholder: 0.8.1
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - Windows 11
+        - Windows 10
+        - Linux (headless tool)
+        - macOS (headless tool)
+        - Other
     validations:
       required: true
   - type: dropdown
@@ -24,9 +59,20 @@ body:
       options:
         - Studio (the app's pages and windows)
         - CoreSim (simulation, firmware, PCB, physics, file formats)
+        - Headless tool / automation API
+        - Python client
+        - ROS 2 bridge
         - Language packs / translations
         - Documentation
         - Installer / updates
         - Other
     validations:
       required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs and output
+      description: The event log or the serial monitor's lines, a headless run's JSON report or the API's error, a stack trace. Remove anything private.
+      render: text
+    validations:
+      required: false

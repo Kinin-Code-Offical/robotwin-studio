@@ -1648,7 +1648,8 @@ asamalar:
     ayrinti: İncelemenin 6. bölümüyle aynı (H1, H2, H4, H5, H8); 0.8.1'in bitti ölçütü. PlcWorldTests:62'nin adı 'çıkışlar kapalı' diyor ama çıkışı sınamıyor.
     alan: Test ve CI
     oncelik: P0
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-11-30
     dis: '19.1'
     kanit: INCELEME_0.8.0.md:610 (§6, madde 1–6); PlcWorldTests.cs:62
   - id: d21-7
@@ -1656,7 +1657,8 @@ asamalar:
     ayrinti: 'Şablonlar var; hata şablonunda sürüm, işletim sistemi, beklenen/gerçek ve günlük alanı, bileşenlerde Headless/API, Python, ROS yok. Ucuz: 0.8.1.'
     alan: Belgeler
     oncelik: P2
-    durum: kismen
+    durum: bitti
+    tarih: 2026-11-30
     dis: '21.7'
     kanit: .github/ISSUE_TEMPLATE/bug_report.yml (3 alan), feature_request.yml, good_first_issue.yml
   - id: d21-8
