@@ -2285,6 +2285,7 @@ asamalar:
     oncelik: P2
     durum: bitti
     tarih: 2026-12-01
+    commit: b97c5b59
   - id: r-esnek-igne
     baslik: Esnek gövdelerde örnek iğnesi gerilmeyi göstersin
     ayrinti: 'Render''ın örnek iğnesi FEM ağlarında yüzey üçgeninden ara değerlenmiş gerilmeyi veriyor; esnek gövdelerin (cetvel, plaka) parça parça renklendirilen gerilmesinde ise hızı gösteriyor. İğne esnek gövdenin parça gerilmesini de okumalı.'
