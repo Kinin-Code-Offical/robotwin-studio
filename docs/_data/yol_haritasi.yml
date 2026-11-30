@@ -1850,7 +1850,8 @@ asamalar:
     ayrinti: Şablon elle açılınca ya da ilk adım atlanınca rehber bitirilemiyor.
     alan: Arayüz
     oncelik: P1
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-01
     kaynak: K27
     dis: '14.17'
   - id: k30-k31
@@ -2280,6 +2281,12 @@ asamalar:
     alan: Sıvı ve ısı
     oncelik: P2
     durum: yapilacak
+  - id: r-esnek-igne
+    baslik: Esnek gövdelerde örnek iğnesi gerilmeyi göstersin
+    ayrinti: 'Render''ın örnek iğnesi FEM ağlarında yüzey üçgeninden ara değerlenmiş gerilmeyi veriyor; esnek gövdelerin (cetvel, plaka) parça parça renklendirilen gerilmesinde ise hızı gösteriyor. İğne esnek gövdenin parça gerilmesini de okumalı.'
+    alan: Render
+    oncelik: P3
+    durum: yapilacak
 - id: s010
   surum: '0.10'
   ad: AI ve Headless platformu
@@ -2443,6 +2450,12 @@ asamalar:
     oncelik: P3
     durum: yapilacak
     eski: Modbus TCP sunucusu
+  - id: api-olaylar
+    baslik: Olay iletileri İngilizce ve kalıcı kodlu
+    ayrinti: 'API hataları İngilizce ve data.reason taşıyor; koşucunun olayları (yazılım çalışıyor, I²C bağlandı, fizik kurulamadı …) hâlâ Türkçe, kaynakları da Türkçe sözcükler ("derleyici", "fizik"). Her olay İngilizce iletiyle ve kalıcı bir kodla (firmware_started, i2c_attached …) gelmeli; uygulama Türkçesini çevirir.'
+    alan: API ve Headless
+    oncelik: P2
+    durum: yapilacak
 - id: s011
   surum: '0.11'
   ad: Proje yapısı ve arayüz

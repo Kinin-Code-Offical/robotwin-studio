@@ -110,11 +110,50 @@ namespace RobotWin.Studio
             if (GuideUno() is { } uno && target.Key == "w:" + uno.Id) _guideUploaded = true;
         }
 
+        /// <summary>
+        /// [k27] The guide's servo arm: the one its first step opened, or one the user opened by hand (from the templates,
+        /// or with the first step skipped), the active world first. The guide used to know its world only by the first step's
+        /// button, so every later step waited for nothing and its "do it for me" did nothing or saved another document.
+        /// </summary>
+        private WorldDocument? GuideWorld()
+        {
+            bool Open(WorldDocument? w) => w != null && W.Documents.Any(d => d.World == w);
+            if (Open(_guideWorld)) return _guideWorld;
+            var arm = W.ActiveWorld is { } active && IsServoArm(active) ? active : W.Documents.Select(d => d.World).FirstOrDefault(w => w != null && IsServoArm(w));
+            _guideWorld = arm;
+            return arm;
+        }
+
+        /// <summary>A world like the servo-arm template: an Arduino Uno and two SG90 servos.</summary>
+        private static bool IsServoArm(WorldDocument w) =>
+            w.Objects.Any(o => o.PartId == "arduino-uno") && w.Objects.Count(o => o.PartId == "servo-sg90") >= 2;
+
+        /// <summary>[k27] The guide's world, opening the servo arm first when there is none (a later step's "do it for me").</summary>
+        private WorldDocument? EnsureGuideWorld()
+        {
+            if (GuideWorld() is { } w) return w;
+            OpenGuideArm();
+            return GuideWorld();
+        }
+
+        private void OpenGuideArm()
+        {
+            if (Examples.WorldTemplates.Find("servo-arm") is not { } t) return;
+            var world = t.Build();
+            NewWorld(world);
+            _guideWorld = world;
+        }
+
+        private void ActivateGuideWorld()
+        {
+            if (EnsureGuideWorld() is { } gw && W.Documents.FirstOrDefault(d => d.World == gw) is { } doc) W.Activate(doc);
+        }
+
         /// <summary>The Arduino Uno of the guide's servo arm.</summary>
-        private WorldObject? GuideUno() => _guideWorld?.Objects.FirstOrDefault(o => o.PartId == "arduino-uno");
+        private WorldObject? GuideUno() => GuideWorld()?.Objects.FirstOrDefault(o => o.PartId == "arduino-uno");
 
         private bool GuideWorldRunning(double seconds) =>
-            _guideWorld != null && W.ActiveWorld == _guideWorld && _world.SimulationState.State == SimState.Running && _world.SimulationState.Time >= seconds;
+            GuideWorld() is { } gw && W.ActiveWorld == gw && _world.SimulationState.State == SimState.Running && _world.SimulationState.Time >= seconds;
 
         private static readonly Regex StepValue = new Regex(@"\bstep\s*=\s*(\d+)", RegexOptions.Compiled);
 
@@ -125,16 +164,8 @@ namespace RobotWin.Studio
                 Title = "Hazır servo kolunu açın",
                 Text = "Arduino Uno'nun iki SG90 servoyu sürdüğü iki eklemli bir kol. Uno kendi yazılımıyla çalışır, servolar gerçek fizikle döner.",
                 DoText = "Servo kolu aç",
-                Do = () =>
-                {
-                    if (Examples.WorldTemplates.Find("servo-arm") is { } t)
-                    {
-                        var world = t.Build();
-                        NewWorld(world);
-                        _guideWorld = world;
-                    }
-                },
-                Done = () => _guideWorld != null && W.Documents.Any(d => d.World == _guideWorld)
+                Do = OpenGuideArm,
+                Done = () => GuideWorld() != null
             },
             new GuideStep
             {
@@ -143,7 +174,7 @@ namespace RobotWin.Studio
                 DoText = "Çalıştır",
                 Do = () =>
                 {
-                    if (_guideWorld != null && W.Documents.FirstOrDefault(d => d.World == _guideWorld) is { } doc) W.Activate(doc);
+                    ActivateGuideWorld();
                     RunWorld();
                 },
                 Done = () => GuideWorldRunning(2.0),
@@ -156,6 +187,7 @@ namespace RobotWin.Studio
                 DoText = "Kod'a geç",
                 Do = () =>
                 {
+                    EnsureGuideWorld();
                     if (GuideUno() is { } uno)
                     {
                         Navigate("code");
@@ -203,10 +235,10 @@ namespace RobotWin.Studio
                 DoText = "Kaydet…",
                 Do = () =>
                 {
-                    if (_guideWorld != null && W.Documents.FirstOrDefault(d => d.World == _guideWorld) is { } doc) W.Activate(doc);
+                    ActivateGuideWorld();
                     OnSave(this, new RoutedEventArgs());
                 },
-                Done = () => _guideWorld != null && W.Documents.FirstOrDefault(d => d.World == _guideWorld) is { FilePath: not null, IsDirty: false },
+                Done = () => GuideWorld() is { } gw && W.Documents.FirstOrDefault(d => d.World == gw) is { FilePath: not null, IsDirty: false },
                 Target = () => SaveButton
             },
             new GuideStep
@@ -350,7 +382,7 @@ namespace RobotWin.Studio
         /// for the step to notice it is done (the code really compiles with arduino-cli and runs; the world is saved to a
         /// temporary file). Results go to a log; the snapshot shows the card at the end.
         /// </summary>
-        internal async void RunGuideCheck(string logPath, int steps = int.MaxValue)
+        internal async void RunGuideCheck(string logPath, int steps = int.MaxValue, bool byHand = false)
         {
             var log = new System.Text.StringBuilder();
             int failures = 0;
@@ -358,10 +390,20 @@ namespace RobotWin.Studio
             {
                 StartGuide();
                 _guideTimer?.Stop();   // driven step by step here
-                for (int i = 0; i < Math.Min(_guide.Count - 1, steps); i++)
+                int first = 0;
+                if (byHand)
+                {
+                    // [k27] guide-e2e-hand: the arm opened from the templates by hand and the first step skipped, as a user may
+                    if (Examples.WorldTemplates.Find("servo-arm") is { } t) NewWorld(t.Build());
+                    NextGuideStep();
+                    first = 1;
+                    log.AppendLine("--  1. servo kolu elle açıldı, adım atlandı");
+                }
+
+                for (int i = first; i < Math.Min(_guide.Count - 1, steps); i++)
                 {
                     var step = _guide[_guideIndex];
-                    if (step.Title == "Kaydedin" && _guideWorld != null && W.Documents.FirstOrDefault(d => d.World == _guideWorld) is { } doc)
+                    if (step.Title == "Kaydedin" && GuideWorld() is { } gw && W.Documents.FirstOrDefault(d => d.World == gw) is { } doc)
                     {
                         string path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "robotwin-guide-e2e", "servo-kol.rwworld");
                         System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path)!);

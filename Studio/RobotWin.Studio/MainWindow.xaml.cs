@@ -1013,9 +1013,11 @@ namespace RobotWin.Studio
             if (fault == "keys" && App.SnapshotPath != null) RunKeysCheck(Path.ChangeExtension(App.SnapshotPath, ".txt"));   // [keys]
             if (fault == "debug-e2e-circuit" && App.SnapshotPath != null) RunCircuitDebugCheck(Path.ChangeExtension(App.SnapshotPath, ".txt"));
             if (fault == "learning-e2e" && App.SnapshotPath != null) RunLearningCheck(Path.ChangeExtension(App.SnapshotPath, ".txt"));   // [learning]
-            if (fault != null && fault.StartsWith("guide-e2e", StringComparison.Ordinal) && App.SnapshotPath != null)   // guide-e2e[:N] — N steps only
+            if (fault != null && fault.StartsWith("guide-e2e", StringComparison.Ordinal) && App.SnapshotPath != null)   // guide-e2e[-hand][:N] — N steps only
             {
-                RunGuideCheck(Path.ChangeExtension(App.SnapshotPath, ".txt"), fault.Length > 10 && int.TryParse(fault.Substring(10), out int steps) ? steps : int.MaxValue);
+                bool byHand = fault.StartsWith("guide-e2e-hand", StringComparison.Ordinal);   // [k27] the arm opened by hand, the first step skipped
+                string rest = fault.Substring(byHand ? 14 : 9);
+                RunGuideCheck(Path.ChangeExtension(App.SnapshotPath, ".txt"), rest.Length > 1 && int.TryParse(rest.Substring(1), out int steps) ? steps : int.MaxValue, byHand);
             }
             if (fault == "check-demo")
             {
