@@ -11,6 +11,7 @@
       <a href="{{ guide_url }}"{% if section == nav[0].title %} aria-current="page"{% endif %}>{{ t.guide }}</a>
       <a href="{{ physics_url }}"{% if section == nav[1].title %} aria-current="page"{% endif %}>{{ t.physics }}</a>
       <a href="{{ docs_url }}"{% if section == nav[2].title %} aria-current="page"{% endif %}>{{ t.docs }}</a>
+      <a href="{{ '/yol-haritasi/' | relative_url }}"{% if page.url contains '/yol-haritasi/' %} aria-current="page"{% endif %}>{{ t.roadmap }}</a>
       <a href="{{ home_url }}#download">{{ t.download }}</a>
       <a href="{{ site.github_url }}">GitHub</a>
     </nav>

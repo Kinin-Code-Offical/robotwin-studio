@@ -1,0 +1,474 @@
+---
+layout: base
+title: Arayüz yönü
+lang: tr
+locale: tr_TR
+permalink: /yol-haritasi/arayuz/
+description: RobotWin Studio arayüzü için öneriler. Belgeler arasındaki bağlar, proje gezgini, düğüm editörünün yeri (PLC'de FBD, ölçüm grafiği), bileşen kartları ve sabit açıklamaların yerine boş durumlar.
+---
+{% include vars.html %}
+{%- capture review_url -%}{% include url.html path="gelistirici/INCELEME_0.8.0.md" %}{%- endcapture -%}
+{%- capture rm -%}{{ '/yol-haritasi/' | relative_url }}{%- endcapture -%}
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap">
+<link rel="stylesheet" href="{{ '/assets/css/roadmap.css' | relative_url }}?v={{ site.time | date: '%Y%m%d%H%M' }}">
+<main class="ux" id="main">
+
+<section class="ux-band ux-top">
+  <div>
+    <h1>Arayüz yönü</h1>
+    <p class="ux-lead">Özellikler var; eksik olan aralarındaki bağlar. Önce belgeler birbirine doğru bağlanmalı, sonra ekranlar sadeleşmeli. Aşağıdaki maketler <a href="{{ review_url }}">0.8.0 incelemesinden</a> çıkan önerileri gösteriyor; her birinin <a href="{{ rm }}">yol haritasında</a> bir karşılığı var.</p>
+  </div>
+</section>
+
+<section class="ux-band ux-stack" id="baglar">
+  <div class="ux-head">
+    <h2>Kopyalar ve kopuk bağlar yerine bağlantılar</h2>
+    <div class="ux-seg" role="group" aria-label="Görünüm">
+      <button type="button" data-map="bugun" aria-pressed="true">Bugün</button>
+      <button type="button" data-map="oneri" aria-pressed="false">Önerilen</button>
+    </div>
+  </div>
+  <div class="ux-split">
+    <div class="ux-scroll">
+      <svg class="ux-map" viewBox="0 0 1100 380" role="img" aria-labelledby="map-title">
+        <title id="map-title">Belgeler arasındaki bağlar</title>
+        <defs>
+          <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="context-stroke"/></marker>
+        </defs>
+        <g data-view="bugun">
+          <path class="e live" d="M262,88 C340,88 350,168 428,168" marker-end="url(#ar)"/>
+          <text class="el" x="345" y="112">izler, güncellenir</text>
+          <path class="e cp" d="M262,64 C520,-10 640,-10 818,150" marker-end="url(#ar)"/>
+          <text class="el amber" x="540" y="34">kopya; proje değişince eskide kalır</text>
+          <path class="e hand" d="M262,262 C340,262 350,196 428,196" marker-end="url(#ar)"/>
+          <text class="el" x="292" y="282">elle yeniden gönder</text>
+          <path class="e cp" d="M262,290 C560,370 700,330 818,200" marker-end="url(#ar)"/>
+          <text class="el amber" x="470" y="350">yalnız tek gövde, kopya</text>
+          <path class="e none" d="M652,168 L818,168"/>
+          <circle cx="735" cy="168" r="13" class="x-dot"/><path class="x" d="M729,162 l12,12 M741,162 l-12,12"/>
+          <text class="el red" x="668" y="206">robot dünyaya gidemez</text>
+          <g class="n"><rect x="40" y="40" width="222" height="96" rx="10"/><text class="nt" x="60" y="76">Devre projesi</text><text class="ns" x="60" y="100">Devre, PCB ve kod</text><text class="ns" x="60" y="120">bir proje, bir kart</text></g>
+          <g class="n"><rect x="40" y="232" width="222" height="80" rx="10"/><text class="nt" x="60" y="266">Parça</text><text class="ns" x="60" y="290">Parça sayfasının modeli</text></g>
+          <g class="n"><rect x="430" y="132" width="222" height="96" rx="10"/><text class="nt" x="450" y="168">Montaj</text><text class="ns" x="450" y="192">projenin dosyasının içinde</text><text class="ns" x="450" y="212">test ortamı da burada</text></g>
+          <g class="n"><rect x="820" y="132" width="222" height="96" rx="10"/><text class="nt" x="840" y="168">Dünya</text><text class="ns" x="840" y="192">kart kopyaları</text><text class="ns" x="840" y="212">tek gövde parçalar</text></g>
+        </g>
+        <g data-view="oneri" hidden>
+          <path class="e live" d="M244,64 C330,64 330,112 418,112" marker-end="url(#ar)"/>
+          <path class="e stale" d="M244,140 C330,140 330,122 418,122" marker-end="url(#ar)"/>
+          <text class="el amber" x="58" y="190">bağ eskide kaldı: güncelle</text>
+          <path class="e live" d="M244,236 C330,236 330,132 418,132" marker-end="url(#ar)"/>
+          <path class="e live" d="M244,70 C340,80 320,232 418,238" marker-end="url(#ar)"/>
+          <path class="e live" d="M622,118 C700,118 700,168 778,168" marker-end="url(#ar)"/>
+          <text class="el" x="660" y="108">2 örnek</text>
+          <path class="e live" d="M622,238 C700,238 700,184 778,184" marker-end="url(#ar)"/>
+          <path class="e live" d="M244,316 C520,350 650,250 778,196" marker-end="url(#ar)"/>
+          <text class="el" x="400" y="352">parça doğrudan dünyaya, eklemleriyle</text>
+          <path class="e live" d="M880,218 L880,262" marker-end="url(#ar)"/>
+          <g class="n src"><rect x="40" y="36" width="204" height="58" rx="10"/><text class="nt" x="58" y="61">Ana kart</text><text class="ns" x="58" y="82">devre, PCB, kod</text><text class="badge" x="232" y="61" text-anchor="end">2 yerde</text></g>
+          <g class="n src"><rect x="40" y="112" width="204" height="58" rx="10"/><text class="nt" x="58" y="137">Sensör kartı</text><text class="ns" x="58" y="158">devre, PCB, kod</text></g>
+          <g class="n part"><rect x="40" y="208" width="204" height="58" rx="10"/><text class="nt" x="58" y="233">Şasi</text><text class="ns" x="58" y="254">parça</text></g>
+          <g class="n part"><rect x="40" y="288" width="204" height="58" rx="10"/><text class="nt" x="58" y="313">Rampa</text><text class="ns" x="58" y="334">parça</text></g>
+          <g class="n robot"><rect x="420" y="84" width="202" height="68" rx="10"/><text class="nt" x="438" y="112">Robot: Gezgin</text><text class="ns" x="438" y="134">2 kart, 1 parça</text></g>
+          <g class="n robot"><rect x="420" y="204" width="202" height="68" rx="10"/><text class="nt" x="438" y="232">Robot: Kol</text><text class="ns" x="438" y="254">ana kartı paylaşıyor</text></g>
+          <g class="n world"><rect x="780" y="136" width="200" height="82" rx="10"/><text class="nt" x="798" y="166">Dünya: Depo pisti</text><text class="ns" x="798" y="188">2 Gezgin, 1 Kol</text><text class="ns" x="798" y="207">ve bir rampa</text></g>
+          <g class="n study"><rect x="780" y="264" width="232" height="62" rx="10"/><text class="nt" x="798" y="290">Çalışma: Rampa testi</text><text class="ns" x="798" y="311">sonuçlar kaydedilir</text></g>
+        </g>
+      </svg>
+    </div>
+    <div class="ux-text" data-text="bugun">
+      <p>Bugün bir dünyadaki kart, projenin kopyası: proje değişince eskide kalıyor, dünyada yapılan değişiklik projeye dönmüyor. Robot (Montaj) dünyaya hiç konamıyor; ancak kendi içinde denenebiliyor. Parça dünyaya yalnız tek gövde olarak gidiyor.</p>
+      <ul class="ux-key">
+        <li><i class="k live"></i>canlı bağ</li>
+        <li><i class="k cp"></i>kopya</li>
+        <li><i class="k hand"></i>elle</li>
+        <li><i class="k none"></i>yok</li>
+      </ul>
+      <p class="ux-refs">Yol haritasında: <a href="{{ rm }}#madde-l1-l2">robot dünyaya, kart kaynağına bağlı</a>, <a href="{{ rm }}#madde-l4-l5">eklemli parça</a></p>
+    </div>
+    <div class="ux-text" data-text="oneri" hidden>
+      <p>Önerilen yapıda devreler ve parçalar kaynak, robotlar onları birleştirir, dünyalar robotları ve parçaları sahneye koyar, çalışmalar dünyaları ölçer. Her bağ bir bağlantıdır: kaynak değişince örnek güncellenir ya da "eskide kaldı" diye işaretlenir. Bir dünyada birden çok robot olabilir; bir kart birden çok robotta kullanılabilir.</p>
+      <p class="ux-refs">Yol haritasında: <a href="{{ rm }}#madde-l6">robot kendi belgesi</a>, <a href="{{ rm }}#madde-l3">çok robotlu dünya</a>, <a href="{{ rm }}#madde-l10">kullanıldığı yerler</a></p>
+    </div>
+  </div>
+</section>
+
+<section class="ux-band" id="gezgin">
+  <div class="ux-head"><h2>Sol ray bir boru hattı değil; yerine proje gezgini</h2></div>
+  <div class="ux-split">
+    <div class="ux-pair">
+      <figure class="ux-app ux-rail">
+        <figcaption>Bugün</figcaption>
+        <ol>
+          <li><b></b>Devre</li><li><b></b>PCB</li><li><b></b>Kod</li><li><b></b>Parça</li><li><b></b>Montaj</li><li><b></b>Dünya</li>
+        </ol>
+      </figure>
+      <figure class="ux-app ux-tree">
+        <figcaption>Önerilen</figcaption>
+        <p class="t-proj">Depo robotu</p>
+        <p class="t-grp">Devreler</p>
+        <p class="t-row"><i class="ok"></i>Ana kart<span>2 yerde</span></p>
+        <p class="t-row"><i class="ok"></i>Sensör kartı<span>1 yerde</span></p>
+        <p class="t-grp">Parçalar</p>
+        <p class="t-row"><i class="ok"></i>Şasi<span>1 yerde</span></p>
+        <p class="t-row"><i class="ok"></i>Rampa<span>1 yerde</span></p>
+        <p class="t-grp">Robotlar</p>
+        <p class="t-row"><i class="warn"></i>Gezgin<span>eskide kaldı</span></p>
+        <p class="t-row"><i class="ok"></i>Kol<span>1 dünyada</span></p>
+        <p class="t-grp">Dünyalar</p>
+        <p class="t-row sel"><i class="ok"></i>Depo pisti<span>3 robot</span></p>
+        <p class="t-grp">Çalışmalar</p>
+        <p class="t-row"><i class="bad"></i>Rampa testi<span>dünya değişti</span></p>
+      </figure>
+    </div>
+    <div class="ux-text">
+      <p>Ray altı aşamayı tek bir çizgiyle bağlıyor ve aralarında akan noktalar çiziyor; tek bir boru hattı izlenimi veriyor. Oysa PCB isteğe bağlı, kod bir karta bağlı, parça devreden bağımsız; bir robot birden çok devreyi, bir dünya birden çok robotu birleştiriyor.</p>
+      <p>Proje gezgini belgeleri türlerine göre gösterir; her belgenin yanında durumu ve kaç yerde kullanıldığı yazar. Bir belge seçilince ilgili editör açılır. Editörler rayda kip olarak kalabilir, ama aralarındaki çizgi kalkar.</p>
+      <p class="ux-refs">Yol haritasında: <a href="{{ rm }}#madde-l11">proje gezgini ve proje haritası</a></p>
+    </div>
+  </div>
+</section>
+
+<section class="ux-band" id="dugum">
+  <div class="ux-head">
+    <h2>Düğüm editörü yalnız iki yerde: PLC'nin FBD'si ve ölçüm grafiği</h2>
+  </div>
+  <div class="ux-scroll ux-graph-wrap">
+    <p class="ux-graph-cap">PLC › İtici istasyonu › FBD, ağ 1</p>
+    <svg class="ux-graph" viewBox="0 0 1100 280" role="img" aria-labelledby="fbd-title">
+      <title id="fbd-title">PLC'de fonksiyon blok diyagramı: fotosel ve silindir geride girişleri AND bloğuna, oradan 500 ms'lik TON zamanlayıcısına, zamanlayıcının çıkışı itici valfine gidiyor; bağlarda çalışırken değerler</title>
+      <g class="wires">
+        <path class="w sg" d="M200,78 H300"/>
+        <path class="w sg" d="M200,196 H300"/>
+        <path class="w sg" d="M430,78 H530"/>
+        <path class="w me" d="M514,196 H530"/>
+        <path class="w sg" d="M710,78 H810"/>
+        <path class="w me" d="M710,196 H744"/>
+      </g>
+      <g class="vals">
+        <g transform="translate(250,78)"><rect x="-26" y="-11" width="52" height="22" rx="11"/><text y="4">TRUE</text></g>
+        <g transform="translate(250,196)"><rect x="-26" y="-11" width="52" height="22" rx="11"/><text y="4">TRUE</text></g>
+        <g transform="translate(480,78)"><rect x="-26" y="-11" width="52" height="22" rx="11"/><text y="4">TRUE</text></g>
+        <g transform="translate(760,78)"><rect x="-29" y="-11" width="58" height="22" rx="11"/><text y="4">FALSE</text></g>
+        <g transform="translate(778,196)"><rect x="-34" y="-11" width="68" height="22" rx="11"/><text y="4">0,32 s</text></g>
+      </g>
+      <g class="nodes">
+        <g class="var"><rect x="20" y="52" width="180" height="52" rx="8"/><text class="nh" x="34" y="74">Fotosel</text><text class="pl" x="34" y="93">%IX0.0</text><circle class="sk sg" cx="200" cy="78" r="6"/></g>
+        <g class="var"><rect x="20" y="170" width="180" height="52" rx="8"/><text class="nh" x="34" y="192">Silindir geride</text><text class="pl" x="34" y="211">%IX0.1</text><circle class="sk sg" cx="200" cy="196" r="6"/></g>
+        <g class="nd"><rect x="300" y="40" width="130" height="182" rx="8"/><path class="hd ct" d="M308,40 h114 a8,8 0 0 1 8,8 v18 h-130 v-18 a8,8 0 0 1 8,-8z"/><text class="nh" x="312" y="60">AND</text><text class="pl" x="312" y="82">IN1</text><circle class="sk sg" cx="300" cy="78" r="6"/><text class="pl" x="312" y="200">IN2</text><circle class="sk sg" cx="300" cy="196" r="6"/><text class="pl r" x="418" y="82">OUT</text><circle class="sk sg" cx="430" cy="78" r="6"/></g>
+        <g class="cst"><rect x="440" y="181" width="74" height="30" rx="6"/><text x="477" y="201">T#500ms</text><circle class="sk me" cx="514" cy="196" r="5"/></g>
+        <g class="nd"><rect x="530" y="40" width="180" height="182" rx="8"/><path class="hd ct" d="M538,40 h164 a8,8 0 0 1 8,8 v18 h-180 v-18 a8,8 0 0 1 8,-8z"/><text class="nh" x="542" y="60">TON  T_Bekle</text><text class="pl" x="542" y="82">IN</text><circle class="sk sg" cx="530" cy="78" r="6"/><text class="pl" x="542" y="200">PT</text><circle class="sk me" cx="530" cy="196" r="6"/><text class="pl r" x="698" y="82">Q</text><circle class="sk sg" cx="710" cy="78" r="6"/><text class="pl r" x="698" y="200">ET</text><circle class="sk me" cx="710" cy="196" r="6"/></g>
+        <g class="var"><rect x="810" y="52" width="200" height="52" rx="8"/><text class="nh" x="826" y="74">İtici valfi</text><text class="pl" x="826" y="93">%QX0.0</text><circle class="sk sg" cx="810" cy="78" r="6"/></g>
+      </g>
+    </svg>
+  </div>
+  <div class="ux-scroll ux-graph-wrap">
+    <p class="ux-graph-cap">Deney › Motor akımı › Ölçüm grafiği</p>
+    <svg class="ux-graph" viewBox="0 0 1100 280" role="img" aria-labelledby="olc-title">
+      <title id="olc-title">Ölçüm grafiği: M1 motorunun akım kanalı alçak geçiren süzgeçten ve RMS'ten geçip 1,2 A ölçütüne gidiyor; sonuç deney raporuna, süzülmüş iz osiloskoba</title>
+      <g class="wires">
+        <path class="w el" d="M190,118 H260"/>
+        <path class="w el" d="M430,118 H500"/>
+        <path class="w el" d="M650,118 H720"/>
+        <path class="w sg" d="M870,118 C905,118 905,86 940,86"/>
+        <path class="w el" d="M430,118 C470,118 460,222 500,222 H940"/>
+      </g>
+      <g class="vals">
+        <g transform="translate(225,118)"><rect x="-31" y="-11" width="62" height="22" rx="11"/><text y="4">1,34 A</text></g>
+        <g transform="translate(465,94)"><rect x="-31" y="-11" width="62" height="22" rx="11"/><text y="4">0,97 A</text></g>
+        <g transform="translate(685,118)"><rect x="-31" y="-11" width="62" height="22" rx="11"/><text y="4">0,91 A</text></g>
+        <g transform="translate(905,140)"><rect x="-28" y="-11" width="56" height="22" rx="11"/><text y="4">geçti</text></g>
+      </g>
+      <g class="nodes">
+        <g class="nd"><rect x="20" y="62" width="170" height="96" rx="8"/><path class="hd pw" d="M28,62 h154 a8,8 0 0 1 8,8 v18 h-170 v-18 a8,8 0 0 1 8,-8z"/><text class="nh" x="32" y="82">Kanal</text><text class="pl" x="32" y="122">M1 akımı</text><circle class="sk el" cx="190" cy="118" r="6"/></g>
+        <g class="nd"><rect x="260" y="62" width="170" height="96" rx="8"/><path class="hd ct" d="M268,62 h154 a8,8 0 0 1 8,8 v18 h-170 v-18 a8,8 0 0 1 8,-8z"/><text class="nh" x="272" y="82">Alçak geçiren</text><circle class="sk el" cx="260" cy="118" r="6"/><text class="pl" x="276" y="122">Kesim 20 Hz</text><circle class="sk el" cx="430" cy="118" r="6"/></g>
+        <g class="nd"><rect x="500" y="62" width="150" height="96" rx="8"/><path class="hd ct" d="M508,62 h134 a8,8 0 0 1 8,8 v18 h-150 v-18 a8,8 0 0 1 8,-8z"/><text class="nh" x="512" y="82">RMS</text><circle class="sk el" cx="500" cy="118" r="6"/><text class="pl" x="516" y="122">Pencere 1 s</text><circle class="sk el" cx="650" cy="118" r="6"/></g>
+        <g class="nd"><rect x="720" y="62" width="150" height="96" rx="8"/><path class="hd sn" d="M728,62 h134 a8,8 0 0 1 8,8 v18 h-150 v-18 a8,8 0 0 1 8,-8z"/><text class="nh" x="732" y="82">Ölçüt</text><circle class="sk el" cx="720" cy="118" r="6"/><text class="pl" x="736" y="122">≤ 1,2 A</text><circle class="sk sg" cx="870" cy="118" r="6"/></g>
+        <g class="var"><rect x="940" y="60" width="140" height="52" rx="8"/><text class="nh" x="954" y="82">Deney raporu</text><text class="pl" x="954" y="101">ölçüt ve sonuç</text><circle class="sk sg" cx="940" cy="86" r="6"/></g>
+        <g class="var"><rect x="940" y="196" width="140" height="52" rx="8"/><text class="nh" x="954" y="218">Osiloskop</text><text class="pl" x="954" y="237">süzülmüş iz</text><circle class="sk el" cx="940" cy="222" r="6"/></g>
+      </g>
+    </svg>
+  </div>
+  <ul class="ux-key ux-key-wide">
+    <li><i class="k sg"></i>BOOL; geçti ya da kaldı</li>
+    <li><i class="k me"></i>TIME</li>
+    <li><i class="k el"></i>Akım (A)</li>
+    <li><span class="pill">TRUE</span>Çalışırken bağın canlı değeri</li>
+  </ul>
+  <div class="ux-cols">
+    <div>
+      <h3>Neden bu ikisi</h3>
+      <p>Düğüm editörü, iş bir sinyal akışıysa, onu düzenleyecek başka bir yer yoksa, grafik küçük kalıyorsa ve kullanıcı o alanda düğümleri zaten tanıyorsa doğru. FBD, PLC'nin standart grafik dili (IEC 61131-3): bloklar yorumlayıcıda zaten var, ağ Yapısal Metne derlenir. Ölçüm de kanaldan ölçüte akan bir sinyal; bugün osiloskobun matematik kanallarına, deney ölçütlerine ve render grafiklerine dağılmış, kabul ölçütü de yok.</p>
+    </div>
+    <div>
+      <h3>Nerede düğüm değil</h3>
+      <p><b>Sistem grafiği:</b> elektrik bağları şemada, mekanik bağlar Montaj'da zaten çiziliyor; aynı bağları bir de düğümlerle çizmek üçüncü bir düzenleme yeri açar. "Bu neye bağlı?" sorusunun yeri denetçi:</p>
+      <figure class="ux-app ux-insp ux-links">
+        <p class="i-h">DC motor M1</p>
+        <table class="x-links">
+          <caption>Bağlantılar</caption>
+          <tr><td><i class="k el"></i>Elektrik</td><td>Motor sürücü, OUT1</td><td>0,84 A</td></tr>
+          <tr><td><i class="k me"></i>Mekanik</td><td>Sol tekerlek, mil</td><td>0,18 N·m</td></tr>
+          <tr><td><i class="k th"></i>Isı</td><td>Şasi, vidalı</td><td>41 °C</td></tr>
+        </table>
+      </figure>
+      <p><b>Kontrol grafiği:</b> robotun davranışı kartın kodunda ya da PLC programında. <b>Proje haritası, deney akışı:</b> gezgin ve form yeter. <b>Test senaryoları:</b> kural listesi. <b>Parça, şema, malzeme:</b> kendi editörleri doğru.</p>
+    </div>
+    <div>
+      <h3>Blender ve Unity'den alınacaklar</h3>
+      <p>Türüne göre renkli soketler ve yanlış türü kabul etmeyen bağlantılar; arayarak ekleme (Shift+A); gruplar ve alt grafikler (FBD'de kendi fonksiyon bloğun); çerçeveler; yeniden yönlendirme düğümü; otomatik düzen ve mini harita. RobotWin'e özgü olan da şu: simülasyon çalışırken her bağda canlı değer.</p>
+      <p class="ux-refs">Yol haritasında: <a href="{{ rm }}#madde-plc-fbd">PLC'de FBD</a>, <a href="{{ rm }}#madde-olcum-grafigi">ölçüm grafiği</a>, <a href="{{ rm }}#madde-baglantilar">denetçide bağlantılar</a></p>
+    </div>
+  </div>
+</section>
+
+<section class="ux-band" id="kart">
+  <div class="ux-head"><h2>Kartta mı, kart dışında mı: devre, PCB ve montaj aynı şeyi söylesin</h2></div>
+  <div class="ux-tri">
+    <figure class="ux-app ux-prop">
+      <figcaption>Devre: parçanın özellikleri</figcaption>
+      <p class="p-name">M1, DC motor</p>
+      <p class="p-label">Nerede?</p>
+      <div class="p-seg"><span>Kartta</span><span class="on">Kart dışı, kabloyla</span></div>
+      <p class="p-label">Karttaki bağlantısı</p>
+      <p class="p-val">J3, 2 pin</p>
+    </figure>
+    <figure class="ux-app">
+      <figcaption>PCB: kartta yalnız bağlantısı</figcaption>
+      <svg viewBox="0 0 300 170" class="ux-mini">
+        <rect x="20" y="18" width="260" height="134" rx="8" class="board"/>
+        <rect x="52" y="48" width="70" height="44" rx="3" class="ic"/><text x="87" y="75" class="sil" text-anchor="middle">U3</text>
+        <path d="M122,70 H170 L190,90 H226" class="cu"/>
+        <path d="M122,80 H160 L180,100 H226" class="cu"/>
+        <rect x="226" y="80" width="30" height="34" rx="3" class="conn"/>
+        <circle cx="241" cy="90" r="5" class="pad"/><circle cx="241" cy="104" r="5" class="pad"/>
+        <text x="236" y="136" class="sil" text-anchor="middle">J3: M1 bağlantısı</text>
+      </svg>
+    </figure>
+    <figure class="ux-app">
+      <figcaption>Montaj: motor ayrı gövde, kabloyla</figcaption>
+      <svg viewBox="0 0 300 170" class="ux-mini">
+        <path d="M30,140 L120,108 L230,124 L140,158 Z" class="pcb3d"/>
+        <rect x="186" y="112" width="16" height="10" rx="2" class="conn"/>
+        <path d="M196,114 C230,70 240,64 250,52" class="cable"/>
+        <path d="M200,118 C238,76 246,72 258,58" class="cable red"/>
+        <rect x="236" y="22" width="48" height="36" rx="6" class="motor"/><rect x="284" y="34" width="10" height="12" class="shaft"/>
+        <text x="74" y="96" class="sil">kart</text><text x="236" y="16" class="sil">M1</text>
+      </svg>
+    </figure>
+  </div>
+  <div class="ux-cols">
+    <div><p>Bugün PCB eşitlemesi ayak izi olan her parçayı karta koyuyor: motor iki lehim pedi, servo pin başlığı olarak. Montaj da karttaki her parçayı "lehimli" sayıyor; PCB'si olan bir robot Montaj'a tek bir kart nesnesi olarak giriyor.</p></div>
+    <div><p>Parça başına tek bir bilgi üç görünümü birlikte düzeltir: kart dışı bir cihaz PCB'de bağlantısıyla, Montaj'da kendi gövdesi ve kablosuyla görünür. Varsayılanı parça türü belirler; motorlar, piller ve modüller kart dışında başlar.</p>
+    <p class="ux-refs">Yol haritasında: <a href="{{ rm }}#madde-k35">kart dışı parçalar</a>, <a href="{{ rm }}#madde-cok-kart">çok kartlı proje</a></p></div>
+  </div>
+</section>
+
+<section class="ux-band" id="denetci">
+  <div class="ux-head"><h2>Denetçi: 31 bölüm yerine nesnenin taşıdığı kartlar</h2></div>
+  <div class="ux-pair">
+    <figure class="ux-app ux-insp before">
+      <figcaption>Bugün</figcaption>
+      <p class="i-h">Sol tekerlek</p>
+      <p>Konum ve yönelim</p><p>Fizik</p><p>Gelişmiş fizik</p><p>Malzeme</p><p>Yüzey</p><p>Çarpışma biçimi</p><p>Eklem sınırları</p><p>Eşleşmeler</p><p>Kaplinler</p><p>Kabuk</p><p>Kanat</p><p>Isı</p><p class="more">… 19 bölüm daha</p>
+      <p class="mbtn">Bileşen ekle</p>
+    </figure>
+    <figure class="ux-app ux-insp after">
+      <figcaption>Önerilen</figcaption>
+      <p class="i-h">Sol tekerlek <span class="mbtn">Bileşen ekle</span></p>
+      <div class="mcard open"><p class="c-h"><i class="tg on"></i>Konum<span>⋯</span></p><div class="xyz"><span>X 40 mm</span><span>Y 0 mm</span><span>Z 18 mm</span></div></div>
+      <div class="mcard"><p class="c-h"><i class="tg on"></i>Fizik: otomatik, 32 g<span>⋯</span></p></div>
+      <div class="mcard"><p class="c-h"><i class="tg on"></i>Eklem: menteşe, M1 milinde<span>⋯</span></p></div>
+      <div class="mcard"><p class="c-h"><i class="tg"></i>Arıza senaryosu: kapalı<span>⋯</span></p></div>
+    </figure>
+  </div>
+  <div class="ux-cols">
+    <div><p>Unity'nin denetçisi gibi: nesnede ne varsa o kadar kart; her kartın başında aç/kapa ve "⋯" menüsü (sıfırla, kopyala, başka nesneye yapıştır, kaldır). "Bileşen ekle" en üstte ve nesneye göre öneriyle açılır.</p></div>
+    <div><p>Fizik eklenerek açılmaz; kütüphaneden gelen her parça kütlesi, malzemesi ve çarpışma biçimiyle hazır gelir. Bileşenler fiziği inceltir. Arka planda veri de bileşen listesi olur; Dünya'daki geri alma hatası (K1) bu dağınıklığın sonucu.</p>
+    <p class="ux-refs">Yol haritasında: <a href="{{ rm }}#madde-bilesen">bileşen kartları</a>, <a href="{{ rm }}#madde-k16">yerinde güncelleme</a></p></div>
+  </div>
+</section>
+
+<section class="ux-band" id="aciklama">
+  <div class="ux-head"><h2>Sabit açıklama yerine boş durum ve "?"</h2></div>
+  <div class="ux-pair">
+    <figure class="ux-app ux-insp before">
+      <figcaption>Bugün: Montaj denetçisi</figcaption>
+      <p class="i-h">Montaj nasıl kurulur</p>
+      <p class="para">Montaj, robotun bütün parçalarının bir araya geldiği yerdir: projelerin kartları ve parçaları, Parça sayfasında modellediğiniz gövde, braket ve tekerlekler. Projeyle birlikte kaydedilir; açıldığında devre, PCB ve kod değişiklikleri buraya gelir.</p>
+      <p class="para">1. Projelerin kartları, motorları, pilleri ve sensörleri gerçek 3B parçalar olarak kuruldu… 2. Gövdeyi ve braketleri Parça sayfasında modelleyin… 3. Bağlama aracı (B)… 4. Kablo aracı (K)… 5. Çalıştırın…</p>
+      <p class="i-h">Projeler</p>
+    </figure>
+    <figure class="ux-app ux-insp after">
+      <figcaption>Önerilen</figcaption>
+      <p class="i-h">Montaj <span class="q">?</span></p>
+      <p class="row">Projeler<span>1</span></p>
+      <p class="row">Ortam<span>Engel alanı</span></p>
+      <p class="row">Nesneler<span>12</span></p>
+      <p class="row">Kablolar<span>18</span></p>
+      <p class="mempty">Montaj boşken burada üç adım görünür: proje ekle, parça gönder, bağla.</p>
+    </figure>
+  </div>
+  <div class="ux-cols">
+    <div><p>Kaynakta yaklaşık 170 sabit açıklama paragrafı var; Montaj denetçisinin üçte birinden fazlası tek bir metin. İlk gün yardımcı olan cümle ikinci günden sonra yalnız yer kaplıyor.</p></div>
+    <div><p>Sabit arayüzde yalnız etiket, birim, değer ve durum kalır. Açıklama "?" kartına, boş duruma ya da bir kez gösterilen ipucuna taşınır.</p>
+    <p class="ux-refs">Yol haritasında: <a href="{{ rm }}#madde-u18">sabit açıklamalar</a></p></div>
+  </div>
+</section>
+
+<section class="ux-band" id="durum">
+  <div class="ux-head"><h2>Her arıza tek yerde, kalıcı olarak</h2></div>
+  <div class="ux-split">
+    <figure class="ux-app ux-status">
+      <div class="route">
+        <span class="st"><b class="ok"></b>Devre</span><span class="ar">›</span>
+        <span class="st"><b class="warn"></b>PCB: 2 DRC</span><span class="ar">›</span>
+        <span class="st"><b class="ok"></b>Kod: derlendi 12:04</span><span class="ar">›</span>
+        <span class="st"><b class="bad"></b>Dünya: 1 arıza</span>
+      </div>
+      <div class="fc">
+        <p><em class="bad">STOP</em><span>PLC: sıfıra bölme, adım 10. Çıkışlar kapatıldı.</span><s>0,24 s</s></p>
+        <p><em class="warn">Uyarı</em><span>Omuz servosu: V+ 4,77 V'a düştü (×12)</span><s>1,96 s</s></p>
+        <p><em class="info">Bilgi</em><span>Uno R3: yazılım çalışıyor</span><s>0,00 s</s></p>
+      </div>
+    </figure>
+    <div class="ux-text">
+      <p>Bugün PLC STOP yalnız bir uyarı satırı, firmware çökmesi bilgi düzeyinde; olay listesinde renk, süzgeç ve gruplama yok. PLC durduğunda çıkışı da enerjili kalıyor (H1).</p>
+      <p>Önerilen: kart, PLC, kablo, eklem ve çözücü için tek arıza modeli; çalıştır düğmesinin yanında kalıcı işaret; tekrarlayan uyarılar gruplanır, arıza satırı sabit kalır.</p>
+      <p class="ux-refs">Yol haritasında: <a href="{{ rm }}#madde-u8">durum ve arıza merkezi</a>, <a href="{{ rm }}#madde-h1">PLC STOP</a></p>
+    </div>
+  </div>
+</section>
+
+<section class="ux-band" id="denetimler">
+  <div class="ux-head"><h2>Anahtar, onay kutusu, bölmeli düğme: her biri kendi işi için</h2></div>
+  <div class="ux-split">
+    <figure class="ux-app x-sheet">
+      <div class="x-row"><span class="x-l">Sabit (zemine bağlı)</span><span class="x-sw on"></span><span class="x-why">anahtar: hemen etki eder</span></div>
+      <div class="x-row"><span class="x-l">Nerede?</span><span class="x-seg"><span>Kartta</span><span class="on">Kart dışı</span></span><span class="x-why">bölmeli: 2–4 seçenek</span></div>
+      <div class="x-row"><span class="x-l">Kütle</span><span class="x-num"><i>⟷</i>32 g</span><span class="x-pair"><span class="x-sw on small"></span><span class="x-mini">otomatik</span></span><span class="x-why">sürüklenebilir sayı</span></div>
+      <div class="x-row"><span class="x-l">Sabit (3 nesne)</span><span class="x-cb mixed"></span><span class="x-why">üç durumlu: karışık değer</span></div>
+      <div class="x-list">
+        <p class="x-cap">Gerilme hesaplanacak parçalar</p>
+        <p><span class="x-cb on"></span>Omuz servosu</p><p><span class="x-cb on"></span>Kol 1</p><p><span class="x-cb"></span>Taban</p>
+        <p class="x-go">Yeniden hesapla</p>
+        <p class="x-why2">onay kutusu: seçim, düğmeyle uygulanır</p>
+      </div>
+      <div class="x-toast">Sol tekerlek silindi <b>Geri al</b></div>
+    </figure>
+    <div class="ux-text">
+      <p>Uygulamada 126 onay kutusu var; yalnız 38'i anahtar biçiminde, seçim tutarsız. Öneri hepsini anahtara çevirmek değil, kuralı uygulamak: hemen etki eden aç/kapa ayarı anahtar; listeden seçim ve bir düğmeyle uygulanan seçenek onay kutusu; çoklu seçimde karışık değer üç durumlu kutu.</p>
+      <p>67 radyo düğmesi ve kısa açılır listeler bölmeli düğmeye; 92 engelleyici iletişim kutusunun çoğu "geri al" bildirimine dönüşebilir: iş hemen yapılır, vazgeçmek tek tık.</p>
+      <p class="ux-refs">Yol haritasında: <a href="{{ rm }}#madde-ui-anahtar">anahtar kuralı</a>, <a href="{{ rm }}#madde-ui-segment">bölmeli düğme</a>, <a href="{{ rm }}#madde-ui-sayi">sürüklenebilir sayı</a>, <a href="{{ rm }}#madde-ui-geri-al">onay yerine geri alma</a></p>
+    </div>
+  </div>
+</section>
+
+<section class="ux-band" id="firca">
+  <div class="ux-head"><h2>Fırçalar: araziden zemine, pistten sıvıya</h2></div>
+  <div class="ux-split">
+    <figure class="ux-app x-brush">
+      <div class="x-chips"><span>Arazi</span><span class="on">Pist bandı</span><span>Yüzey</span><span>Saçma</span><span>Sıvı</span><span>Isı</span><span>Seçim</span></div>
+      <svg viewBox="0 0 560 300" class="x-floor" role="img" aria-label="Zemine fırçayla çizilen çizgi izleyen pist">
+        <defs><pattern id="tile" width="40" height="40" patternUnits="userSpaceOnUse"><rect width="40" height="40" fill="#d9d6cf"/><path d="M40 0H0V40" fill="none" stroke="#c9c5bc" stroke-width="1"/></pattern></defs>
+        <rect width="560" height="300" fill="url(#tile)"/>
+        <path d="M70,230 C70,90 200,60 250,130 S400,230 470,120" fill="none" stroke="#1b1b1b" stroke-width="16" stroke-linecap="round"/>
+        <path d="M470,120 C500,70 520,60 530,64" fill="none" stroke="#1b1b1b" stroke-width="16" stroke-linecap="round" stroke-dasharray="1 0" opacity=".35"/>
+        <circle cx="470" cy="120" r="34" fill="none" stroke="#3a7bd5" stroke-width="2"/><circle cx="470" cy="120" r="20" fill="none" stroke="#3a7bd5" stroke-width="1" stroke-dasharray="3 3"/>
+        <rect x="120" y="248" width="120" height="34" rx="4" fill="#8fb7e8" opacity=".55"/><text x="180" y="270" text-anchor="middle" font-size="13" fill="#1b2a3a">buz: μ 0,05</text>
+      </svg>
+      <div class="x-panel"><p><b>Pist bandı</b></p><p>Genişlik <span>19 mm</span></p><p>Yansıtma <span>%6</span></p><p>Sertlik <span>%90</span></p><p class="x-mini">[ ] yarıçap, Shift+tekerlek güç</p></div>
+    </figure>
+    <div class="ux-text">
+      <p>Fırça bugün yalnız arazide ve iyi çalışıyor: yarıçap, güç, sertlik, düzleştirme, rampa. Aynı fırça denetimi başka işlere taşınmalı.</p>
+      <p>En değerlisi <b>pist bandı</b>: çizgi izleyen robot RobotWin'in en sık örneklerinden, ama pist bugün yalnız oval ve sekiz şablonlarından geliyor. <b>Yüzey</b> fırçası zemine buz, kum, halı boyar; <b>saçma</b> fırçası LiDAR testleri için engel serpiştirir; <b>sıvı</b> ve <b>ısı</b> fırçaları bir bölgeyi doldurur ya da ısıtır.</p>
+      <p class="ux-refs">Yol haritasında: <a href="{{ rm }}#madde-fir-serit">pist bandı</a>, <a href="{{ rm }}#madde-fir-yuzey">yüzey</a>, <a href="{{ rm }}#madde-fir-sacma">saçma</a>, <a href="{{ rm }}#madde-fir-ortak">ortak fırça denetimi</a></p>
+    </div>
+  </div>
+</section>
+
+<section class="ux-band" id="menuler">
+  <div class="ux-head"><h2>Menüler: aranabilir, özelleştirilebilir, her yerde aynı düzende</h2></div>
+  <div class="ux-split">
+    <div class="ux-pair">
+      <figure class="ux-app x-menu">
+        <p class="x-search">kab<span class="x-caret"></span></p>
+        <p class="x-grp">Sabitlenenler</p>
+        <p class="x-it">Kablo ekle<span>K</span></p>
+        <p class="x-grp">Bu nesne</p>
+        <p class="x-it">Kabuk ekle<span></span></p>
+        <p class="x-it">Kablo uçlarını göster<span></span></p>
+        <p class="x-grp">Düzenle</p>
+        <p class="x-it dim">Kopyala<span>Ctrl+C</span></p>
+        <p class="x-it dim">Sil<span>Del</span></p>
+        <p class="x-edit">Menüyü düzenle…</p>
+      </figure>
+      <figure class="ux-app x-pie">
+        <svg viewBox="0 0 260 260" role="img" aria-label="3B görünümde pasta menü">
+          <circle cx="130" cy="130" r="22" class="pc"/>
+          <g class="ps"><rect x="95" y="18" width="70" height="30" rx="15"/><text x="130" y="38">Üst</text></g>
+          <g class="ps"><rect x="95" y="212" width="70" height="30" rx="15"/><text x="130" y="232">Alt</text></g>
+          <g class="ps on"><rect x="186" y="115" width="66" height="30" rx="15"/><text x="219" y="135">Sağ</text></g>
+          <g class="ps"><rect x="8" y="115" width="66" height="30" rx="15"/><text x="41" y="135">Sol</text></g>
+          <g class="ps"><rect x="164" y="48" width="80" height="30" rx="15"/><text x="204" y="68">Önden</text></g>
+          <g class="ps"><rect x="16" y="48" width="80" height="30" rx="15"/><text x="56" y="68">Ölç</text></g>
+          <g class="ps"><rect x="164" y="182" width="80" height="30" rx="15"/><text x="204" y="202">Perspektif</text></g>
+          <g class="ps"><rect x="16" y="182" width="80" height="30" rx="15"/><text x="56" y="202">Sığdır</text></g>
+          <path d="M130,130 L188,130" class="pl"/>
+        </svg>
+      </figure>
+    </div>
+    <div class="ux-text">
+      <p>32 bağlam menüsü her sayfada farklı sırada. Her yerde aynı düzen: önce nesneye özgü işler, sonra ortak düzenleme, sonra "Diğer"; kısayollar tek kaynaktan. Menü açıkken yazınca öğeler süzülür; sık kullanılan en üste sabitlenir, kullanılmayan gizlenir; düzen çalışma alanı profiliyle saklanır.</p>
+      <p>3B görünümde bir tuşu basılı tutunca imlecin çevresinde pasta menü açılır: görünüm ve araç tek harekette. Boş alana sağ tık, o sayfaya uygun aranabilir "Ekle" menüsünü açar.</p>
+      <p class="ux-refs">Yol haritasında: <a href="{{ rm }}#madde-men-arama">aranabilir menü</a>, <a href="{{ rm }}#madde-men-ozel">özelleştirme</a>, <a href="{{ rm }}#madde-men-pasta">pasta menü</a>, <a href="{{ rm }}#madde-men-bos">boş alanda Ekle</a></p>
+    </div>
+  </div>
+</section>
+
+<section class="ux-band" id="donanim">
+  <div class="ux-head"><h2>Donanımı kullanmak: tek kilit yerine yayımlanan durum</h2></div>
+  <div class="ux-scroll">
+    <svg class="x-thr" viewBox="0 0 1100 330" role="img" aria-labelledby="thr-t">
+      <title id="thr-t">Bugün tek simülasyon iş parçacığı arayüzle bir kilidi paylaşıyor; önerilende simülasyon alt sistemleri çekirdeklere dağılıyor ve durumun kopyasını yayımlıyor</title>
+      <text class="tt" x="20" y="28">Bugün</text>
+      <g class="lane"><rect x="20" y="44" width="500" height="44" rx="8"/><text x="36" y="71">Arayüz: girdi, zamanlayıcı, ERC, kayıt, sahneden çizim</text></g>
+      <g class="lock"><rect x="230" y="98" width="80" height="30" rx="15"/><text x="270" y="118">tek kilit</text></g>
+      <path class="lk" d="M270,88 V98 M270,128 V138"/>
+      <g class="lane busy"><rect x="20" y="138" width="500" height="44" rx="8"/><text x="36" y="165">Simülasyon iş parçacığı: devre, fizik, firmware, ısı, sırayla</text></g>
+      <g class="lane idle"><rect x="20" y="192" width="240" height="34" rx="8"/><text x="36" y="214">2. çekirdek: çoğunlukla boş</text></g>
+      <g class="lane idle"><rect x="280" y="192" width="240" height="34" rx="8"/><text x="296" y="214">3–4. çekirdek: yalnız sıvıda</text></g>
+      <text class="note" x="20" y="252">Ölçüm: araba, fabrika ve servo kol dünyaları</text><text class="note" x="20" y="272">4 çekirdekte ortalama 1,2–1,3 çekirdek kullanıyor.</text>
+      <text class="tt" x="580" y="28">Önerilen</text>
+      <g class="lane"><rect x="580" y="44" width="500" height="34" rx="8"/><text x="596" y="66">Arayüz: okur, komut gönderir; hiç beklemez</text></g>
+      <g class="lane rend"><rect x="580" y="86" width="500" height="34" rx="8"/><text x="596" y="108">Çizim: kendi iş parçacığında, yayımlanan durumdan</text></g>
+      <g class="snap"><rect x="740" y="130" width="180" height="32" rx="16"/><text x="830" y="151">yayımlanan durum (kopya)</text></g>
+      <path class="lk" d="M830,120 V130 M830,162 V172"/>
+      <g class="core"><rect x="580" y="172" width="118" height="44" rx="8"/><text x="639" y="199">Devre</text></g>
+      <g class="core"><rect x="707" y="172" width="118" height="44" rx="8"/><text x="766" y="199">MCU 1, MCU 2</text></g>
+      <g class="core"><rect x="834" y="172" width="118" height="44" rx="8"/><text x="893" y="199">Fizik adaları</text></g>
+      <g class="core"><rect x="961" y="172" width="119" height="44" rx="8"/><text x="1020" y="199">Isı, sıvı (SIMD)</text></g>
+      <g class="lane gpu"><rect x="580" y="226" width="500" height="34" rx="8"/><text x="596" y="248">GPU: parçacıklar, hava akışı, LiDAR ve derinlik ışınları</text></g>
+      <text class="note" x="580" y="286">Her adımda paralel, sabit sırayla birleşir: aynı tohum yine aynı sonuç.</text>
+      <text class="note" x="580" y="306">Komutlar kuyrukla; deney koşuları ayrı çekirdeklerde.</text>
+    </svg>
+  </div>
+  <div class="ux-cols">
+    <div><p>Bugün canlı simülasyonların hepsi tek bir iş parçacığında ve arayüzle tek bir kilidi paylaşıyor; arayüz bir girdiyi işlerken simülasyon bekliyor. Kodda hiç vektör komutu (SIMD) yok, GPU yalnız çizimde. Sıvı çözücüsü dört çekirdeği dolduruyor ama 1,73 kat hızlanıyor; işçiler dönerek bekliyor.</p></div>
+    <div><p>Önerilen: simülasyon her adımda durumun bir kopyasını yayımlar, arayüz ve çizici onu okur. Alt sistemler (devre, her mikrodenetleyici, fizik adaları, ısı) ayrı çekirdeklerde, sabit sırayla birleşir; deney koşuları paralel. Uzun vadede motor ayrı bir süreçte: masaüstü ve başsız aynı motoru kullanır.</p>
+    <p class="ux-refs">Yol haritasında: <a href="{{ rm }}#madde-per-kilit">tek kilit</a>, <a href="{{ rm }}#madde-per-alt">alt sistemler</a>, <a href="{{ rm }}#madde-per-deney">paralel deney</a>, <a href="{{ rm }}#madde-per-simd">SIMD</a>, <a href="{{ rm }}#madde-per-gpu">GPU</a>, <a href="{{ rm }}#madde-per-surec">ayrı süreç</a></p></div>
+  </div>
+</section>
+
+</main>
+<script>
+{
+  const buttons = document.querySelectorAll('[data-map]');
+  buttons.forEach(b => b.addEventListener('click', () => {
+    const v = b.getAttribute('data-map');
+    buttons.forEach(x => x.setAttribute('aria-pressed', x === b ? 'true' : 'false'));
+    document.querySelectorAll('[data-view]').forEach(g => g.toggleAttribute('hidden', g.getAttribute('data-view') !== v));
+    document.querySelectorAll('[data-text]').forEach(t => t.hidden = t.getAttribute('data-text') !== v);
+  }));
+}
+</script>

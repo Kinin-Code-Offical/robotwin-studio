@@ -46,6 +46,7 @@ tr:
       - { path: gelistirici/ARACLAR.md, title: Araçlar, alt: TOOLS.md }
       - { path: gelistirici/ESP32_MODLARI.md, title: ESP32 modları, alt: ESP32_MODES.md }
       - { path: gelistirici/YOL_HARITASI.md, title: Yol haritası, alt: README.md }
+      - { path: gelistirici/INCELEME_0.8.0.md, title: 0.8.0 incelemesi, alt: README.md }
       - { path: gelistirici/SORUN_GIDERME.md, title: Sorun giderme, alt: TROUBLESHOOTING.md }
       - { path: gelistirici/ERISILEBILIRLIK.md, title: Erişilebilirlik, alt: ACCESSIBILITY.md }
 

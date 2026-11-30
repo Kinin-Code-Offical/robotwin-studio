@@ -1,0 +1,39 @@
+{%- assign m = include.m -%}
+{%- assign key = m.kaynak | split: "," | first | strip -%}
+      <li class="rm-item is-{{ m.durum }}" id="madde-{{ m.id }}" data-durum="{{ m.durum }}" data-oncelik="{% unless m.durum == "bitti" %}{{ m.oncelik }}{% endunless %}" data-alan="{{ m.alan }}">
+        <span class="rm-mark" aria-hidden="true"></span>
+        <div class="rm-body">
+          <h{{ include.h }}>{{ m.baslik | escape }}</h{{ include.h }}>
+          {%- if m.ayrinti %}
+          <p>{{ m.ayrinti | escape }}</p>
+          {%- endif %}
+          <p class="rm-meta">
+            <span class="rm-state">{% case m.durum %}{% when "bitti" %}Bitti{% if m.tarih %}, {{ m.tarih | date: "%d.%m.%Y" }}{% endif %}{% when "suruyor" %}Sürüyor{% when "kismen" %}Kısmen var{% else %}Yapılacak{% endcase %}</span>
+            {%- if m.oncelik and m.durum != "bitti" %}
+            <span class="rm-prio rm-{{ m.oncelik | downcase }}">{{ m.oncelik }}</span>
+            {%- endif %}
+            <span>{{ m.alan }}</span>
+            {%- if m.kaynak %}
+            <a href="{{ include.review_url }}#:~:text={{ key | url_encode }}">İncelemede {{ m.kaynak }}</a>
+            {%- endif %}
+            {%- if m.eski %}
+            <a href="{{ include.old_url }}#:~:text={{ m.eski | url_encode | replace: '+', '%20' | replace: '-', '%2D' }}">Eski listede</a>
+            {%- endif %}
+            {%- if m.baglanti %}
+            {%- assign c0 = m.baglanti | slice: 0 %}
+            {%- if m.baglanti contains "://" %}<a href="{{ m.baglanti }}">Bağlantı</a>
+            {%- elsif c0 == "/" %}<a href="{{ m.baglanti | relative_url }}">{% if m.baglanti contains "/arayuz/" %}Arayüz yönünde{% else %}Bağlantı{% endif %}</a>
+            {%- else %}{%- capture link_url -%}{% include url.html path=m.baglanti %}{%- endcapture -%}<a href="{{ link_url }}">Bağlantı</a>{%- endif %}
+            {%- endif %}
+            {%- if m.dis %}
+            <span>Dış liste {{ m.dis }}</span>
+            {%- endif %}
+            {%- if m.kanit %}
+            <span class="rm-kanit">Kanıt: <code>{{ m.kanit | escape }}</code></span>
+            {%- endif %}
+            {%- if m.commit %}
+            <a href="{{ site.github_url }}/commit/{{ m.commit }}">Commit {{ m.commit | slice: 0, 7 }}</a>
+            {%- endif %}
+          </p>
+        </div>
+      </li>

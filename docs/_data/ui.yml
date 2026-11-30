@@ -6,6 +6,7 @@ tr:
   docs: Belgeler
   dev_docs: Geliştirici belgeleri
   physics: Fizik
+  roadmap: Yol haritası
   download: İndir
   releases: Sürüm notları
   search: Ara
@@ -53,6 +54,7 @@ en:
   docs: Docs
   dev_docs: Developer docs
   physics: Physics
+  roadmap: Roadmap
   download: Download
   releases: Release notes
   search: Search

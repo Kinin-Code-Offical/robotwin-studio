@@ -1,6 +1,8 @@
 # Yol haritası ve iş listesi
 
-Bu sayfa, bir sonraki büyük sürüme kadar yapılacak işlerin canlı listesidir. Sürüm, listedeki işler bitip çok aşamalı testler, diğer programlarla karşılaştırmalar ve akademik doğrulamalar tamamlanınca **tek bir büyük güncelleme** olarak yayınlanır. O zamana kadar değişiklikler `main` dalına işlenir ve CHANGELOG'un `[Unreleased]` bölümüne yazılır; ara sürüm çıkmaz.
+**Güncel liste: [sitedeki yol haritası](https://kinin-code-offical.github.io/robotwin-studio/yol-haritasi/).** Bu sayfanın A–G ve C bölümlerindeki maddeler oraya tek tek aktarıldı: bitenler 0.8.0 altında tikli, açık kalanlar sıradaki aşamalarda. Sitede her maddeden buradaki satırına bağlantı var; bu sayfa 0.8.0'a kadar yapılanların ayrıntılı kaydı olarak kalıyor.
+
+Bu sayfa, 0.8.0'a kadar yapılacak işlerin canlı listesiydi. Sürüm, listedeki işler bitip çok aşamalı testler, diğer programlarla karşılaştırmalar ve akademik doğrulamalar tamamlanınca **tek bir büyük güncelleme** olarak yayınlanır. O zamana kadar değişiklikler `main` dalına işlenir ve CHANGELOG'un `[Unreleased]` bölümüne yazılır; ara sürüm çıkmaz.
 
 İşaretler: **[x]** bitti · **[~]** kısmen var, derinleşecek · **[ ]** yapılacak.
 
@@ -40,6 +42,69 @@ Sıra böyle işledi: fizik oturumu işini ve belge yerlerini bitirip haber verd
 - **Performans:** adım sırasının sonuca etkisi.
 - **Render:** pencerenin arayüzü ve kullanımı baştan, render analizlerinin fizik tabanı, render hızı (bugünkü süreler F1'in altında).
 - **Fizik:** kubbe (çift eğrilikli kabuk zarı), burkulan kirişin yayının çizilmesi, yalnız oda neminden çiy (kaynak sıvı olmadan), eğik yüzeylerde film akışı, kapalı kapta buhar basıncının yükselmesi.
+
+## H. 0.8.0 incelemesi: hatalar, arayüz ve sonraki aşamalar (30 Kasım 2026)
+
+Bu bölümün güncel hâli herkese açık [yol haritası sayfasında](https://kinin-code-offical.github.io/robotwin-studio/yol-haritasi/): her madde orada bir veri dosyasından (`docs/_data/yol_haritasi.yml`) gelir ve bitince tikle işaretlenir. 0.8.0 için başsız testler (Linux, 17 dünya şablonu), kod incelemesi ve dış değerlendirme (ChatGPT) birleştirildi. Ayrıntılar, kanıtlar (dosya:satır, ölçümler) ve regresyon test listesi: **[0.8.0 incelemesi](INCELEME_0.8.0.md)**. Aşağıdaki maddeler oradaki kimliklere (H = başsızda doğrulandı, K = kod incelemesi) bağlanır. Bu bölüm yeni mühendislik alanı eklemez; var olanları güvenilir, görünür ve kullanılır yapar.
+
+### H0. Acil düzeltme (0.8.1): emniyet, güvenlik, veri kaybı
+
+- [ ] **PLC STOP'ta çıkışlar enerjili kalıyor** (H1, doğrulandı): arızada Q0 23,57 V'ta kalıyor, silindir stroğun sonuna gidiyor; çıkışlar her adımda güvenli duruma zorlanmalı, Modbus/OPC UA bobinleri de.
+- [ ] **Makine arızaları API'ye, olay kanalına, `failed`'a ve çıkış kodlarına ulaşmıyor** (H2): `--run` arızada sıfırdan farklı kodla bitmeli; deneyde arızalı koşu başarısız sayılmalı.
+- [ ] **API sunucusu tek istekle çöküyor** (H5): dünya olmayan bir dosya sunucuyu düşürüyor.
+- [ ] **API güvenliği** (H7): belirteç varsayılan olmalı; yerel HTTP POST gövdesi çalıştırılıyor; dosya yazma/okuma sınırsız; satır, toplu istek ve bağlantı sınırları yok.
+- [ ] **Dünyada geri alma belgeyi yarım geri yüklüyor** (K1): eşleşmeler, HMI, SDK, katmanlar dönmüyor; silinen kart devresiz ve kodsuz geri geliyor.
+- [ ] **Yedekler dosya adıyla tutuluyor; ayarlar atomik yazılmıyor** (K2, K3).
+- [ ] **Yıkıcı onaylarda Enter "Sil"e basıyor**: varsayılan düğme Vazgeç olmalı.
+- [ ] **ESP32 yalıtımı sessizce düşebiliyor** (K25): yalıtımlı süreç başlatılamazsa çizim sorulmadan uygulamanın içinde ya da tam yetkiyle çalışıyor; kılavuz koşulsuz yalıtım vaat ediyor.
+- [ ] **Güncelleme kurulum programının imzası denetlenmiyor** (K26).
+- [ ] **Başlık çubuğundaki logo açık temalarda bozuluyor** (K36): sabit beyaz mürekkeple çiziliyor; her temada aynı görünmeli.
+- [ ] **CI yalnız Windows'ta** (H14): Linux'ta CoreSim 1748 testten 4'ü kırık; Linux işi eklenmeli (CoreSim, Headless, Python testleri), Windows'a özgü testler orada atlanmalı.
+
+### H1. Doğruluk ve görünürlük (0.9)
+
+- [ ] Silindir konumu stroğu aşıyor (206,38 / 200 mm; H3); raporlanan konum kırpılmalı, uç durdurucu için bir kabul ölçütü belirlenmeli.
+- [ ] API: ya hep ya hiç istekler (hata dönen `sim.step` zamanı ilerletiyor, H4); şema ve sayısal doğrulama (H6, H8); tutarlı hata kodları, İngilizce kalıcı hata nedenleri, boş toplu istek (H9).
+- [ ] Deney modu: tanımın doğrulanması, API gözlem adlarının ölçüt olması, kabul ölçütleri (H10).
+- [ ] Başsızda kablo fiziği durumu ve uyarısı; geometri dosyasına dünya özeti (H11).
+- [ ] **Durum ve arıza merkezi:** tek arıza modeli, kart/PLC durum çipleri, olay listesinde renk, süzgeç ve gruplama, her kaynak için duraklatma politikası; merdiven editöründe RUN/STOP/FAULT.
+- [ ] **Ortak doğrulayan girdi denetimi** (sayı, birim, aralık, SI öneki) her sayfada; ondalık ayırıcı politikası; Türkçe "I" araması (K10–K14).
+- [ ] Firmware derlemesi Çalıştır'dan önce, arka planda; "derlenmemiş / eski derleme" uyarıları (K17).
+- [ ] Alt editörlerde (ayak izi, eskiz, merdiven, parça oluşturucu) geri alma ve "kaydedilmedi" sorusu; kod editörünün okunamayan dosyayı ezme riski (K4, K5).
+- [ ] Buhar damlaması Linux başsızda 0,00 g (Windows'ta damlıyor; çekirdek sayısından bağımsız); Windows ile Linux arasında altın iz karşılaştırması (H14).
+- [ ] Python testlerinin yol kurulumu; adım sürerken hafif isteklerin (`ping`, `sim.status`) yanıtlanması (H15, H16).
+- [ ] Sorunlar paneli dünya, firmware, PLC, HMI ve model hatalarını da saymalı (K32); "İlk robot" rehberi şablon elle açıldığında ya da adım atlandığında takılmamalı (K27); HMI değişkenleri ve PLC programı kaydetmeden önce denetlenmeli (K30, K31).
+- [ ] Belgelerde "Özellik ekle" → "Bileşen ekle"; belge denetimi arayüz etiketlerini de karşılaştırmalı.
+- [ ] **PCB'li proje Montaj'da tek kart nesnesine iniyor** (K35): motor, pil ve modüller karta gömülüyor; parça başına "kartta / kart dışı" bilgisi, kartta konnektör, Montaj'da kabloyla bağlı ayrı gövde.
+- [ ] **Robot test dünyasına konamıyor; dünyadaki kart projenin kopyası** (L1, L2): robotun dünyaya bağlı örnek olarak konması; kartın kaynağından güncellenmesi ve "eskide kaldı" işareti. Çapraz seçimin test dünyasındaki kartlara da ulaşması (L8).
+
+### H2. AI ve Headless platformu (0.10)
+
+- [ ] Bütün dünya şablonları API'den adıyla açılabilmeli (bugün 4 örnek).
+- [ ] Gözlem: PLC I/Q ve değişkenleri, esnek gövde ağı ve gerilmesi, sıvı/buhar/sıcaklık alanları, kablo durumu (H12).
+- [ ] Simülasyon anlık görüntüsü kaydet/geri yükle; olay aboneliği.
+- [ ] Ekransız render: PNG, derinlik, kuvvet ve gerilme kaplamaları, video; GPU yoksa CPU yolu.
+- [ ] Fiş konumları CoreSim'de (Windows'ta geometri üretme zorunluluğu kalkar).
+- [ ] Python SDK üzerine MCP sunucusu; tek komutla deney raporu; CI için JUnit/JSON çıktısı.
+
+### H3. Proje yapısı ve arayüz (0.11)
+
+- [ ] Proje durum şeridi (Devre → PCB → Kod → Dünya); Montaj → Dünya akışı; tek "örnek aç" ve tek "yeni" akışı.
+- [ ] Dünya denetçisi: aşamalı gösterim, sabit "Bileşen ekle", tek terim; yerinde güncelleme (odak kaybı ve yavaşlık, K16).
+- [ ] Etiketli geri alma geçmişi, Devre ve PCB yığınlarının ayrılması; ortak gezinme sözleşmesi; kısayol etiketleri tek kaynaktan, çakışma denetimi.
+- [ ] Render penceresi ortak yerleşim sisteminde: tahmini süre, iptal, kuyruk, görünür sınırlar.
+- [ ] Erişilebilirlik (ray ve kartlar klavyeyle, ekran okuyucu adları, otomatik ölçek 1'in altına inmez); bildirim geçmişi; ana sayfa boş durumları.
+- [ ] Büyük sınıfların aşamalı bölünmesi (WorldPage, PcbPage, BoardCanvas, MainWindow, SchematicPage); ortak iletişim kutusu tabanı; istisnaya dayanıklı tek düzenleme işlemi yardımcısı.
+- [ ] Sabit açıklama metinleri "?" kartına, boş duruma ya da bir kezlik ipucuna taşınmalı; bir metin denetimi (incelemenin 10. bölümü). Devre, PCB ve Kod sayfalarının sadeleşmesi (11. bölüm).
+- [ ] Çok kartlı proje: bir şemadan birden çok kart, kartlar arası kablo demeti, kartlar arası ERC (9. bölüm).
+- [ ] **Proje yapısı** (incelemenin 12. bölümü): proje klasörü; robotun kendi belgesi; bir dünyada birden çok robot; parçanın eklemleriyle dünyaya gitmesi; kopyalar yerine canlı bağlar ve "kullanıldığı yerler"; sol rayda boru hattı yerine proje gezgini ve proje haritası.
+- [ ] **Arayüzün yönü** (ayrıntı: [0.8.0 incelemesi, 8. bölüm](INCELEME_0.8.0.md)): denetçide bileşen kartları ve nesne başına bileşen listesi (fizik varsayılan açık, bileşenler inceltir); sayfa başına tek araç çubuğu; Montaj ile Dünya'nın "Robot / Test sahnesi" olarak birleşmesi ve teste bağlı robot örneği; üç 3B editörde ortak gezinme ve panel adları; analizin "Çalışma" belgesine dönüşmesi; raydaki aşama durum işaretleri.
+
+### H4. Performans ve kalibrasyon
+
+- [ ] Hızlı / hassas çalışma modu (firmware açıkken engelden kaçan robot RTF 9,49 → 1,22; H13) ve alt sistem profiler'ı.
+- [ ] UI iş parçacığından ERC, otomatik kayıt ve derlemenin alınması.
+- [ ] Her model için geçerlilik sınırları ve sayısal hassasiyetin gösterilmesi; ölçümle karşılaştırmalar.
 
 ## A. Doğrudan istekler
 

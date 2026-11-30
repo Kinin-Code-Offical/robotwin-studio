@@ -144,3 +144,6 @@ img { max-width: 100%; height: auto; }
 .prose .math-block { overflow-x: auto; margin: 0 0 16px; }
 .prose .mermaid { margin: 8px 0 18px; text-align: center; overflow-x: auto; }
 .prose .mermaid svg { max-width: 100%; height: auto; }
+
+/* Narrow phones: the search box needs the room, the logo alone links home. */
+@media (max-width: 520px) { .brand span { display: none; } }
