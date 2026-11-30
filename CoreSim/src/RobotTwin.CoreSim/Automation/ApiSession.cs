@@ -99,13 +99,13 @@ namespace RobotTwin.CoreSim.Automation
             }
             catch (JsonException ex)
             {
-                return Error(null, ApiException.ParseError, "JSON çözümlenemedi: " + ex.Message).ToJsonString(J.Wire);
+                return Error(null, ApiException.ParseError, "Not valid JSON: " + ex.Message).ToJsonString(J.Wire);
             }
 
             if (node is JsonArray batch)
             {
-                if (batch.Count == 0) return Error(null, ApiException.InvalidRequest, "Boş toplu istek").ToJsonString(J.Wire);
-                if (batch.Count > _host.MaxBatch) return Error(null, ApiException.InvalidRequest, $"Toplu istek en çok {_host.MaxBatch} istek taşır").ToJsonString(J.Wire);
+                if (batch.Count == 0) return Error(null, ApiException.InvalidRequest, "An empty batch").ToJsonString(J.Wire);
+                if (batch.Count > _host.MaxBatch) return Error(null, ApiException.InvalidRequest, $"A batch carries at most {_host.MaxBatch} requests").ToJsonString(J.Wire);
                 var results = new JsonArray();
                 foreach (var item in batch)
                 {
@@ -128,19 +128,20 @@ namespace RobotTwin.CoreSim.Automation
 
         private JsonObject? HandleOne(JsonObject? req, ref bool authorized)
         {
-            if (req == null) return Error(null, ApiException.InvalidRequest, "İstek bir JSON nesnesi olmalı");
+            if (req == null) return Error(null, ApiException.InvalidRequest, "A request must be a JSON object");
             var id = req["id"]?.DeepClone();
             bool notification = !req.ContainsKey("id");
-            string? method = J.Str(req, "method");
-            if (method == null) return Error(id, ApiException.InvalidRequest, "'method' yok");
+            if (!(req["method"] is JsonValue mv && mv.TryGetValue(out string? method) && method != null))
+                return Error(id, ApiException.InvalidRequest, "A request needs a 'method' (a string)");
             var p = req["params"] as JsonObject;
-            if (req["params"] is JsonArray) return Error(id, ApiException.InvalidParams, "params bir nesne olmalı");
+            // [api-errors] params by name only: an array or a bare value is refused, not dropped
+            if (req["params"] != null && p == null) return Error(id, ApiException.InvalidParams, "'params' must be an object", null, "params");
             try
             {
                 if (_host.Token != null && !authorized)
                 {
                     if (method != "hello" || J.Str(p, "token") != _host.Token)
-                        throw new ApiException(ApiException.Unauthorized, "Önce hello {token} gönderin");
+                        throw new ApiException(ApiException.Unauthorized, "Send hello {token} first");
                     authorized = true;
                 }
 
@@ -150,13 +151,13 @@ namespace RobotTwin.CoreSim.Automation
             }
             catch (ApiException ex)
             {
-                return notification ? null : Error(id, ex.Code, ex.Message);
+                return notification ? null : Error(id, ex.Code, ex.Message, ex.Reason, ex.Param, ex.Time);
             }
             catch (Exception ex) when (ex is JsonException || ex is InvalidDataException || ex is FormatException)
             {
                 // [api-safe] a file or a value that is not what it was said to be (a world, a geometry, a number): the
                 // client's mistake, answered as such
-                return notification ? null : Error(id, ApiException.InvalidParams, ex.GetType().Name + ": " + ex.Message);
+                return notification ? null : Error(id, ApiException.InvalidParams, ex.GetType().Name + ": " + ex.Message, "invalid_data");
             }
             catch (Exception ex) when (ex is not OutOfMemoryException)
             {
@@ -166,25 +167,36 @@ namespace RobotTwin.CoreSim.Automation
             }
         }
 
-        private static JsonObject Error(JsonNode? id, int code, string message) => new JsonObject
+        /// <summary>
+        /// [api-errors] A JSON-RPC error with data.reason, a stable English word for programs (unknown_object,
+        /// invalid_param …), data.param when one parameter is at fault, and data.time when the request had already changed
+        /// the simulation.
+        /// </summary>
+        private static JsonObject Error(JsonNode? id, int code, string message, string? reason = null, string? param = null, double? time = null)
         {
-            ["jsonrpc"] = "2.0",
-            ["id"] = id,
-            ["error"] = new JsonObject { ["code"] = code, ["message"] = message }
-        };
+            var data = new JsonObject { ["reason"] = reason ?? ApiException.ReasonOf(code) };
+            if (param != null) data["param"] = param;
+            if (time is { } t) data["time"] = J.N(t);
+            return new JsonObject
+            {
+                ["jsonrpc"] = "2.0",
+                ["id"] = id,
+                ["error"] = new JsonObject { ["code"] = code, ["message"] = message, ["data"] = data }
+            };
+        }
 
         /// <summary>Runs one method with its params (throws <see cref="ApiException"/> on errors).</summary>
         public JsonNode? Call(string method, JsonObject? p)
         {
-            if (!_methods.TryGetValue(method, out var m)) throw new ApiException(ApiException.MethodNotFound, "Bilinmeyen yöntem: " + method);
+            if (!_methods.TryGetValue(method, out var m)) throw new ApiException(ApiException.MethodNotFound, "Unknown method: " + method);
             return m.Run(p);
         }
 
-        private SimRunner R => Runner ?? throw new ApiException(ApiException.NotLoaded, "Önce world.load çağırın");
+        private SimRunner R => Runner ?? throw new ApiException(ApiException.NotLoaded, "Nothing is loaded: call world.load first");
 
-        private WorldRunner W => R as WorldRunner ?? throw new ApiException(ApiException.Unsupported, "Bu yöntem dünya (.rwworld) modunda çalışır");
+        private WorldRunner W => R as WorldRunner ?? throw new ApiException(ApiException.Unsupported, "This method works on a world (.rwworld)");
 
-        private VehicleRunner V => R as VehicleRunner ?? throw new ApiException(ApiException.Unsupported, "Bu yöntem araç modunda çalışır");
+        private VehicleRunner V => R as VehicleRunner ?? throw new ApiException(ApiException.Unsupported, "This method works on a vehicle project");
 
         private void Add(string name, string help, Func<JsonObject?, JsonNode?> run) => _methods[name] = (run, help);
 
@@ -243,7 +255,7 @@ namespace RobotTwin.CoreSim.Automation
             Add("sim.step", "{dt=0.01, steps=1, actions?[], observe?[], pace?, stop_on_failure?, events?} → {time, rtf, observation, ...}", Step);
             Add("sim.status", "→ zaman, gerçek-zaman oranı, arızalar", p => R.Status());
             Add("events.poll", "{max?} → olaylar (arıza, uyarı, çarpma)", p =>
-                new JsonArray(R.DrainEvents(J.Int(p, "max", 1000)).Select(e => (JsonNode)e.ToJson()).ToArray()));
+                new JsonArray(R.DrainEvents(Count(p, "max", 1000)).Select(e => (JsonNode)e.ToJson()).ToArray()));
 
             // ---------------------------------------------------------------- objects
             Add("object.list", "→ [{id, name, kind}]", p =>
@@ -280,8 +292,9 @@ namespace RobotTwin.CoreSim.Automation
             {
                 string id = ObjectId(J.ReqStr(p, "id"));
                 var q = J.Quat(p, "orientation");
-                if (q == null && J.Vec(p, "rpy_deg") is { } rpy) q = J.FromRpy(rpy.X * Math.PI / 180, rpy.Y * Math.PI / 180, rpy.Z * Math.PI / 180);
-                R.SetPose(id, J.Vec(p, "position"), q, !J.Bool(p, "keep_velocity", false));
+                if (q == null && J.Vec(p, "rpy_deg", 3600) is { } rpy) q = J.FromRpy(rpy.X * Math.PI / 180, rpy.Y * Math.PI / 180, rpy.Z * Math.PI / 180);
+                // [api-errors] a place within 100 km: 1e308 m was taken and the solver then stopped with a circuit's message
+                R.SetPose(id, J.Vec(p, "position", 1e5), q, !J.Bool(p, "keep_velocity", false));
                 return Pose(id);
             });
 
@@ -296,27 +309,7 @@ namespace RobotTwin.CoreSim.Automation
                 foreach (var n in names.Count > 0 ? names : R.Sensors.All.Where(s => s.Type != "camera" && s.Type != "depth").Select(s => s.Name).ToList()) o[n] = Observe(n);
                 return o;
             });
-            Add("sensor.add", "{name?, type, object?, offset?[x,y,z], rpy_deg?[r,p,y], ...params} → sensör", p =>
-            {
-                var spec = new SensorSpec
-                {
-                    Name = J.Str(p, "name") ?? string.Empty,
-                    Type = J.ReqStr(p, "type"),
-                    Object = J.Str(p, "object") is { } obj ? ObjectId(obj) : null,
-                    Offset = J.Vec(p, "offset") ?? Vec3.Zero
-                };
-                if (J.Vec(p, "rpy_deg") is { } rpy) spec.Rotation = J.FromRpy(rpy.X * Math.PI / 180, rpy.Y * Math.PI / 180, rpy.Z * Math.PI / 180);
-                else if (J.Quat(p, "rotation") is { } q) spec.Rotation = q;
-                var prm = p != null ? (JsonObject)p.DeepClone() : new JsonObject();
-                foreach (var k in new[] { "name", "type", "object", "offset", "rpy_deg", "rotation" }) prm.Remove(k);
-                spec.Params = prm;
-                var s = R.Sensors.Add(spec);
-                var d = s.Describe();
-                d["name"] = s.Name;
-                d["type"] = s.Type;
-                d["object"] = s.Object;
-                return d;
-            });
+            Add("sensor.add", "{name?, type, object?, offset?[x,y,z], rpy_deg?[r,p,y], ...params} → sensör", p => AddSensor(R, p));
             Add("sensor.remove", "{name} → bool", p => R.Sensors.Remove(J.ReqStr(p, "name")));
 
             // ---------------------------------------------------------------- actuators
@@ -349,14 +342,15 @@ namespace RobotTwin.CoreSim.Automation
             Add("flight.motors", "{duty[4]} — kuruluyken FC'yi ezer", p =>
             {
                 var fc = V.Flight;
-                if (!(J.Get(p, "duty") is JsonArray d)) throw ApiException.BadParam("duty", "[d1, d2, d3, d4]");
-                for (int i = 0; i < 4 && i < d.Count; i++)
+                if (!(J.Get(p, "duty") is JsonArray d) || d.Count > 4) throw ApiException.BadParam("duty", "expected [d1, d2, d3, d4] (null releases one)");
+                var duties = new double?[d.Count];
+                for (int i = 0; i < d.Count; i++) duties[i] = d[i] == null ? (double?)null : J.Item(d, i, "duty");
+                for (int i = 0; i < duties.Length; i++)
                 {
                     var o = fc.Outputs[i];
                     if (o == null) continue;
-                    double duty = J.Item(d, i);
-                    if (double.IsNaN(duty)) R.ReleaseDriver(o);
-                    else R.SetDriverDuty(o, duty);
+                    if (duties[i] is { } duty) R.SetDriverDuty(o, duty);
+                    else R.ReleaseDriver(o);
                 }
 
                 return V.FlightStatus();
@@ -393,7 +387,7 @@ namespace RobotTwin.CoreSim.Automation
             Add("circuit.voltage", "{node: net adı | \"nesne:pin\"} → V", p => J.N(R.NodeVoltage(J.ReqStr(p, "node"))));
             Add("circuit.part", "{ref: \"O3\" | \"O1/R2\" | refdes} → akım, sıcaklık, arıza", p =>
                 R.PartState(R is WorldRunner wr ? wr.PartRef(J.ReqStr(p, "ref")) : J.ReqStr(p, "ref")));
-            Add("circuit.signals", "{prefix, max=500} → çözücü sinyalleri", p => R.Signals(J.Str(p, "prefix") ?? string.Empty, J.Int(p, "max", 500)));
+            Add("circuit.signals", "{prefix, max=500} → çözücü sinyalleri", p => R.Signals(J.Str(p, "prefix") ?? string.Empty, Count(p, "max", 500)));
         }
 
         // ================================================================ load / reset / step
@@ -405,8 +399,8 @@ namespace RobotTwin.CoreSim.Automation
                 Library = _host.Library,
                 Seed = J.Int(p, "seed", 0),
                 Firmware = J.Bool(p, "firmware", true),
-                MaxStep = J.Num(p, "max_step", 2e-4),
-                RelTol = J.Num(p, "rel_tol", 1e-3),
+                MaxStep = J.Num(p, "max_step", 1e-9, 0.1) ?? 2e-4,
+                RelTol = J.Num(p, "rel_tol", 1e-9, 0.5) ?? 1e-3,
                 EnableDamage = J.Bool(p, "damage", true),
                 Esp32Builder = _host.Esp32Builder,
                 Rp2040Builder = _host.Rp2040Builder
@@ -419,7 +413,7 @@ namespace RobotTwin.CoreSim.Automation
             if (path != null)
             {
                 path = SafePath(path, WorldDocument.Extension, ".rwproj", ".rwpkg", ".json");
-                if (!File.Exists(path)) throw ApiException.Missing("Dosya '" + path + "'");
+                if (!File.Exists(path)) throw ApiException.Missing("file", path);
                 if (path.EndsWith(WorldDocument.Extension, StringComparison.OrdinalIgnoreCase))
                 {
                     var world = WorldDocument.Load(path);
@@ -443,7 +437,16 @@ namespace RobotTwin.CoreSim.Automation
             }
             else if (json != null)
             {
-                var world = WorldDocument.FromJson(json);
+                WorldDocument world;
+                try
+                {
+                    world = WorldDocument.FromJsonStrict(json);
+                }
+                catch (Exception ex) when (ex is JsonException || ex is InvalidDataException)
+                {
+                    throw new ApiException(ApiException.InvalidParams, "'world_json': " + ex.Message, "invalid_world", "world_json");
+                }
+
                 ApplyEnvironment(world, p);
                 runner = new WorldRunner(world, options, GeometryFor(world, null, J.Str(p, "geometry")));
             }
@@ -457,26 +460,69 @@ namespace RobotTwin.CoreSim.Automation
                 }
                 else
                 {
-                    var sch = VehicleRunner.Template(example, options.Library) ?? throw ApiException.BadParam("example", "car | line-follower | obstacle-avoider | quadcopter");
+                    var sch = VehicleRunner.Template(example, options.Library) ?? throw ApiException.BadParam("example", "one of car | line-follower | obstacle-avoider | quadcopter");
                     ApplyArena(sch, p);
                     runner = new VehicleRunner(sch, null, options);
                 }
             }
             else
             {
-                throw ApiException.BadParam("path", "path, example veya world_json gerekli");
+                throw ApiException.BadParam("path", "one of path, example or world_json is required");
+            }
+
+            // [api-atomic] The new world is whole, its sensors added, before it takes the old one's place: a sensor that
+            // cannot be added leaves the old world loaded, not half of the new one (H4 of the 0.8.0 review).
+            try
+            {
+                if (J.Get(p, "sensors") is { } list)
+                {
+                    if (!(list is JsonArray sensors)) throw ApiException.BadParam("sensors", "expected a list of sensors");
+                    for (int i = 0; i < sensors.Count; i++)
+                    {
+                        if (!(sensors[i] is JsonObject so)) throw ApiException.BadParam("sensors[" + i + "]", "expected a sensor (an object)");
+                        AddSensor(runner, so);
+                    }
+                }
+            }
+            catch
+            {
+                runner.Dispose();
+                throw;
             }
 
             Runner?.Dispose();
             Runner = runner;
             _loadParams = (JsonObject)p.DeepClone();
-            if (J.Get(p, "sensors") is JsonArray sensors)
+        }
+
+        private JsonObject AddSensor(SimRunner r, JsonObject? p)
+        {
+            var spec = new SensorSpec
             {
-                foreach (var s in sensors)
-                {
-                    if (s is JsonObject so) Call("sensor.add", so);
-                }
-            }
+                Name = J.Str(p, "name") ?? string.Empty,
+                Type = J.ReqStr(p, "type"),
+                Object = J.Str(p, "object") is { } obj ? ObjectId(obj, r) : null,
+                Offset = J.Vec(p, "offset", 1e3) ?? Vec3.Zero
+            };
+            if (J.Vec(p, "rpy_deg", 3600) is { } rpy) spec.Rotation = J.FromRpy(rpy.X * Math.PI / 180, rpy.Y * Math.PI / 180, rpy.Z * Math.PI / 180);
+            else if (J.Quat(p, "rotation") is { } q) spec.Rotation = q;
+            var prm = p != null ? (JsonObject)p.DeepClone() : new JsonObject();
+            foreach (var k in new[] { "name", "type", "object", "offset", "rpy_deg", "rotation" }) prm.Remove(k);
+            spec.Params = prm;
+            var s = r.Sensors.Add(spec);
+            var d = s.Describe();
+            d["name"] = s.Name;
+            d["type"] = s.Type;
+            d["object"] = s.Object;
+            return d;
+        }
+
+        /// <summary>[api-errors] A count: a whole number, 0 or more.</summary>
+        private static int Count(JsonObject? p, string name, int fallback)
+        {
+            int n = J.Int(p, name, fallback);
+            if (n < 0) throw ApiException.BadParam(name, "must be 0 or more");
+            return n;
         }
 
         /// <summary>world.load "environment": {track, track_scale, friction, gravity, ambient_c, obstacles: [{x, y, size_x, size_y, height}], clear_obstacles}.</summary>
@@ -493,7 +539,7 @@ namespace RobotTwin.CoreSim.Automation
             }
             catch (Exception ex) when (ex is ArgumentException || ex is NotSupportedException || ex is PathTooLongException)
             {
-                throw ApiException.BadParam("path", "geçerli bir dosya yolu olmalı");
+                throw ApiException.BadParam("path", "must be a valid file path");
             }
 
             if (_host.Workspace is { } workspace)
@@ -502,11 +548,11 @@ namespace RobotTwin.CoreSim.Automation
                 var cmp = System.Runtime.InteropServices.RuntimeInformation.IsOSPlatform(System.Runtime.InteropServices.OSPlatform.Windows)
                     ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
                 if (!full.StartsWith(root, cmp))
-                    throw new ApiException(ApiException.Unauthorized, "Dosya API'nin çalışma klasörünün dışında: " + workspace);
+                    throw new ApiException(ApiException.Unauthorized, "The file is outside the API's workspace: " + workspace, "outside_workspace", "path");
             }
 
             if (extensions.Length > 0 && !extensions.Any(e => full.EndsWith(e, StringComparison.OrdinalIgnoreCase)))
-                throw ApiException.BadParam("path", "uzantı " + string.Join(" | ", extensions) + " olmalı");
+                throw ApiException.BadParam("path", "the extension must be " + string.Join(" | ", extensions));
             return full;
         }
 
@@ -562,38 +608,91 @@ namespace RobotTwin.CoreSim.Automation
         private JsonNode Reset(JsonObject? p)
         {
             var r = R;
-            int? seed = J.Num(p, "seed") is { } s ? (int)s : (int?)null;
-            r.Reset(seed);
-            if (J.Get(p, "randomize") is JsonObject rnd)
-            {
-                var noise = new NoiseSource(r.Seed * 7919 + 17);
-                r.Randomize(noise, J.Num(rnd, "position", 0.02), J.Num(rnd, "yaw_deg", 5) * Math.PI / 180);
-            }
-
-            var result = new JsonObject { ["time"] = J.N(r.Time), ["seed"] = r.Seed };
+            // [api-atomic] everything checked before the world is reset
+            int? seed = J.Int(p, "seed");
+            var rnd = J.Get(p, "randomize");
+            if (rnd != null && !(rnd is JsonObject)) throw ApiException.BadParam("randomize", "expected {position, yaw_deg}");
+            double position = J.Num(rnd as JsonObject, "position", 0, 100) ?? 0.02;
+            double yaw = J.Num(rnd as JsonObject, "yaw_deg", 0, 360) ?? 5;
             var observe = J.StrList(p, "observe");
+            foreach (var n in observe) CheckObservation(n);
+            r.Reset(seed);
+            if (rnd != null) r.Randomize(new NoiseSource(r.Seed * 7919 + 17), position, yaw * Math.PI / 180);
+            var result = new JsonObject { ["time"] = J.N(r.Time), ["seed"] = r.Seed };
             if (observe.Count > 0) result["observation"] = ObserveAll(observe);
             return result;
         }
 
+        /// <summary>[api-atomic] The shortest step a request may take (1 µs): below it a "step" is rounding, not time.</summary>
+        public const double MinDt = 1e-6;
+
+        /// <summary>Methods a sim.step action may call: commands that can be tried without effect first.</summary>
+        private static readonly string[] ActionMethods =
+            { "actuator.set", "actuator.release", "pin.write", "drive.differential", "drive.stop", "flight.arm", "flight.set", "flight.motors", "serial.write", "object.set_pose" };
+
         private JsonNode Step(JsonObject? p)
         {
             var r = R;
-            if (J.Get(p, "actions") is JsonArray actions)
+            // [api-atomic] Every parameter is read and checked, every observation name looked up and every action tried
+            // without effect before anything changes: a request that answers with an error has changed nothing. It used to
+            // apply its actions and step the time, then fail on an observation name (H4 of the 0.8.0 review).
+            double dt = J.Num(p, "dt", 0.01);
+            if (dt < MinDt || dt > 10) throw ApiException.BadParam("dt", "must be within 1e-6 … 10 s");
+            int steps = J.Int(p, "steps", 1);
+            if (J.Num(p, "duration") is { } duration)
             {
-                foreach (var a in actions)
-                {
-                    if (a is JsonObject ao) Act(ao);
-                }
+                if (!(duration > 0) || duration / dt > 10_000_000) throw ApiException.BadParam("duration", "must be above 0 and at most 1e7 steps of dt");
+                steps = Math.Max(1, (int)Math.Round(duration / dt));
             }
 
-            double dt = J.Num(p, "dt", 0.01);
-            if (!(dt > 0) || dt > 10) throw ApiException.BadParam("dt", "0 < dt ≤ 10 s");
-            int steps = J.Int(p, "steps", 1);
-            if (J.Num(p, "duration") is { } duration) steps = Math.Max(1, (int)Math.Round(duration / dt));
-            if (steps < 0 || steps > 10_000_000) throw ApiException.BadParam("steps", "0..1e7");
-            double pace = J.Num(p, "pace", 0);
+            if (steps < 0 || steps > 10_000_000) throw ApiException.BadParam("steps", "must be a whole number within 0 … 10 000 000");
+            double pace = J.Num(p, "pace", 0, 1e6) ?? 0;
             bool stopOnFailure = J.Bool(p, "stop_on_failure", false);
+            bool drain = J.Bool(p, "events", false);
+            var observe = J.StrList(p, "observe");
+            var actions = new List<JsonObject>();
+            if (J.Get(p, "actions") is { } list)
+            {
+                if (!(list is JsonArray arr)) throw ApiException.BadParam("actions", "expected a list of actions");
+                for (int i = 0; i < arr.Count; i++)
+                    actions.Add(arr[i] as JsonObject ?? throw ApiException.BadParam("actions[" + i + "]", "expected an action (an object)"));
+            }
+
+            r.DryRun = true;
+            try
+            {
+                for (int i = 0; i < actions.Count; i++)
+                {
+                    try
+                    {
+                        Act(actions[i]);
+                    }
+                    catch (ApiException ex)
+                    {
+                        throw new ApiException(ex.Code, "actions[" + i + "]: " + ex.Message, ex.Reason, "actions[" + i + "]" + (ex.Param != null ? "." + ex.Param : string.Empty));
+                    }
+                }
+            }
+            finally
+            {
+                r.DryRun = false;
+            }
+
+            foreach (var n in observe) CheckObservation(n);
+            try
+            {
+                return StepChecked(r, actions, dt, steps, pace, stopOnFailure, drain, observe);
+            }
+            catch (ApiException ex)
+            {
+                ex.Time ??= r.Time;   // it came after the request had begun to change things: say where the time is
+                throw;
+            }
+        }
+
+        private JsonNode StepChecked(SimRunner r, List<JsonObject> actions, double dt, int steps, double pace, bool stopOnFailure, bool drain, List<string> observe)
+        {
+            foreach (var a in actions) Act(a);
             int failedBefore = r.Failed.Count;
             var wall = Stopwatch.StartNew();
             double simTime = 0;
@@ -631,9 +730,8 @@ namespace RobotTwin.CoreSim.Automation
                 ["events_pending"] = r.PendingEvents,
                 ["truncated"] = truncated
             };
-            var observe = J.StrList(p, "observe");
             if (observe.Count > 0) result["observation"] = ObserveAll(observe);
-            if (J.Bool(p, "events", false)) result["events"] = new JsonArray(r.DrainEvents().Select(e => (JsonNode)e.ToJson()).ToArray());
+            if (drain) result["events"] = new JsonArray(r.DrainEvents().Select(e => (JsonNode)e.ToJson()).ToArray());
             return result;
         }
 
@@ -642,7 +740,7 @@ namespace RobotTwin.CoreSim.Automation
         {
             if (J.Get(a, "drive") is JsonObject d)
             {
-                R.DriveDifferential(J.ReqNum(d, "v"), J.Num(d, "w", 0), d);
+                R.DriveDifferential(J.ReqNum(d, "v", -1000, 1000), J.Num(d, "w", -1e4, 1e4) ?? 0, d);
             }
             else if (J.Get(a, "flight") is JsonObject f)
             {
@@ -658,11 +756,14 @@ namespace RobotTwin.CoreSim.Automation
             }
             else if (J.Str(a, "method") is { } method)
             {
-                Call(method, a["params"] as JsonObject);
+                if (Array.IndexOf(ActionMethods, method) < 0) throw ApiException.BadParam("method", "an action calls one of " + string.Join(", ", ActionMethods));
+                var prm = J.Get(a, "params");
+                if (prm != null && !(prm is JsonObject)) throw ApiException.BadParam("params", "must be an object");
+                Call(method, prm as JsonObject);
             }
             else
             {
-                throw ApiException.BadParam("actions", "{actuator, mode, value} | {pin, mode} | {drive} | {flight} | {method, params}");
+                throw ApiException.BadParam("action", "expected {actuator, mode, value} | {pin, mode} | {drive} | {flight} | {method, params}");
             }
         }
 
@@ -689,7 +790,39 @@ namespace RobotTwin.CoreSim.Automation
 
             if (name == "status") return r.Status();
             if (name == "flight") return V.FlightStatus();
-            throw ApiException.Missing("Gözlem '" + name + "'");
+            throw UnknownObservation(name);
+        }
+
+        private static ApiException UnknownObservation(string name) => new ApiException(ApiException.InvalidParams,
+            "Unknown observation '" + name + "' (a sensor's name, pose:<object>, machine:<object>, part:<ref>, pin:<board>.<pin>, status or flight)",
+            "unknown_observation", "observe");
+
+        /// <summary>
+        /// [api-atomic] An observation name checked before a request changes anything. A name that is nothing is the
+        /// request's mistake (-32602, reason unknown_…), not a missing thing; the names other than sensors read without side
+        /// effects, so they are simply read once (a sensor is not: its noise would move on).
+        /// </summary>
+        private void CheckObservation(string name)
+        {
+            var r = R;
+            if (r.Sensors.TryGet(name, out _) || name == "status") return;
+            if (name == "flight")
+            {
+                _ = V;
+                return;
+            }
+
+            if (!(name.StartsWith("pose:", StringComparison.Ordinal) || name.StartsWith("machine:", StringComparison.Ordinal)
+                  || name.StartsWith("part:", StringComparison.Ordinal) || name.StartsWith("pin:", StringComparison.Ordinal)))
+                throw UnknownObservation(name);
+            try
+            {
+                Observe(name);
+            }
+            catch (ApiException ex) when (ex.Code == ApiException.NotFound)
+            {
+                throw new ApiException(ApiException.InvalidParams, "'observe': " + ex.Message, ex.Reason, "observe");
+            }
         }
 
         private (WorldPhysics Physics, List<MachineQuantities.Quantity> List)? _machineList;
@@ -706,7 +839,7 @@ namespace RobotTwin.CoreSim.Automation
         {
             var o = new JsonObject();
             foreach (var q in Machines().Where(q => q.Object.Id == id)) o[q.Key] = q.Read();
-            if (o.Count == 0) throw ApiException.Missing("Makine '" + id + "'");
+            if (o.Count == 0) throw ApiException.Missing("machine", id);
             if (R is WorldRunner w && w.Physics?.PlcOf(id) is { } plc)
             {
                 // [machine-events] why a PLC is in STOP (a fault while running, or a program that did not compile)
@@ -715,16 +848,17 @@ namespace RobotTwin.CoreSim.Automation
             return o;
         }
 
-        private string ObjectId(string key)
+        private string ObjectId(string key, SimRunner? runner = null)
         {
-            if (R is WorldRunner w) return w.ResolveObject(key).Id;
-            if (R.TryGetBody(key, out _)) return key;
-            throw ApiException.Missing("Nesne '" + key + "'");
+            var r = runner ?? R;
+            if (r is WorldRunner w) return w.ResolveObject(key).Id;
+            if (r.TryGetBody(key, out _)) return key;
+            throw ApiException.Missing("object", key);
         }
 
         private JsonObject Pose(string id)
         {
-            if (!R.TryGetBody(id, out var s)) throw ApiException.Missing("Gövde '" + id + "'");
+            if (!R.TryGetBody(id, out var s)) throw ApiException.Missing("body", id);
             var (roll, pitch, yaw) = s.Orientation.ToEuler();
             return new JsonObject
             {

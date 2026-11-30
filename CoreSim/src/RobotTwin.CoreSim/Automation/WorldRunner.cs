@@ -118,7 +118,7 @@ namespace RobotTwin.CoreSim.Automation
             }
             catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException || ex is AnalogSimulationException)
             {
-                throw new ApiException(ApiException.InvalidParams, "Dünya devresi kurulamadı: " + ex.Message);
+                throw new ApiException(ApiException.InvalidParams, "The world's circuit could not be built: " + ex.Message);
             }
 
             Compiled = Circuit.Compiled;
@@ -442,7 +442,7 @@ namespace RobotTwin.CoreSim.Automation
 
         public WorldObject ResolveObject(string key) =>
             World.Find(key) ?? World.Objects.FirstOrDefault(o => string.Equals(o.Name, key, StringComparison.OrdinalIgnoreCase))
-            ?? throw ApiException.Missing("Nesne '" + key + "'");
+            ?? throw ApiException.Missing("object", key);
 
         public override IEnumerable<string> ObjectIds() => World.Objects.Select(o => o.Id);
 
@@ -580,8 +580,9 @@ namespace RobotTwin.CoreSim.Automation
         public override void SetPose(string objectId, Vec3? position, Quat? orientation, bool zeroVelocity)
         {
             var o = ResolveObject(objectId);
-            if (Physics == null) throw new ApiException(ApiException.Unsupported, "Fizik yok");
-            var current = Physics.PoseOf(o.Id) ?? throw ApiException.Missing("Gövde '" + o.Id + "'");
+            if (Physics == null) throw new ApiException(ApiException.Unsupported, "The world has no physics");
+            var current = Physics.PoseOf(o.Id) ?? throw ApiException.Missing("body", o.Id);
+            if (DryRun) return;
             var p = position ?? current.Position;
             var q = orientation ?? current.Orientation;
             var turn = (q * current.Orientation.Conjugate).Normalized();
@@ -714,48 +715,52 @@ namespace RobotTwin.CoreSim.Automation
             var cmd = new PortCommand { Motor = motor };
             if (_ports.TryGetValue(o.Id, out var old)) cmd.Joint = old.Joint;
             if (string.IsNullOrEmpty(mode)) mode = servo != null ? "angle" : "voltage";
-            double supply = J.Num(p, "supply", 6.0);
+            double supply = J.Num(p, "supply", 0, 1000) ?? 6.0;
             switch (mode)
             {
                 case "voltage":
-                    if (motor == null) throw new ApiException(ApiException.Unsupported, o.Name + ": DC motor değil");
+                    if (motor == null) throw new ApiException(ApiException.Unsupported, o.Name + ": not a DC motor");
                     cmd.Mode = PortMode.Voltage;
-                    cmd.Value = Need(value, "value");
+                    cmd.Value = Need(value, "value", 1000);
                     break;
                 case "duty":
-                    if (motor == null) throw new ApiException(ApiException.Unsupported, o.Name + ": DC motor değil");
+                    if (motor == null) throw new ApiException(ApiException.Unsupported, o.Name + ": not a DC motor");
                     cmd.Mode = PortMode.Voltage;
                     cmd.Value = Math.Max(-1, Math.Min(1, Need(value, "value"))) * supply;
                     break;
                 case "speed":
                     cmd.Mode = PortMode.Speed;
-                    cmd.Value = Need(value, "value");
-                    cmd.MaxTorque = J.Num(p, "max_torque") ?? (motor != null ? StallTorque(motor, supply) : 1.0);
+                    cmd.Value = Need(value, "value", 1e5);
+                    cmd.MaxTorque = J.Num(p, "max_torque", 0, 1e6) ?? (motor != null ? StallTorque(motor, supply) : 1.0);
                     break;
                 case "torque":
                     cmd.Mode = PortMode.Torque;
-                    cmd.Value = Need(value, "value");
+                    cmd.Value = Need(value, "value", 1e6);
                     break;
                 case "angle":
                     cmd.Mode = PortMode.Angle;
-                    double deg = J.Num(p, "value") ?? J.ReqNum(p, "angle");
+                    double deg = J.Num(p, "value", -3600, 3600) ?? J.ReqNum(p, "angle", -3600, 3600);
                     cmd.Value = (deg - 90.0) * Math.PI / 180.0;
                     o.Parameters.TryGetValue("model", out var model);
                     cmd.Servo = ServoMotor.ForModel(model ?? o.PresetId);
-                    if (servo == null) cmd.Servo.StallTorque = J.Num(p, "max_torque", 1.0);
+                    if (servo == null) cmd.Servo.StallTorque = J.Num(p, "max_torque", 0, 1e6) ?? 1.0;
                     cmd.Servo.SupplyVoltage = cmd.Servo.RatedVoltage;
                     cmd.Servo.CommandAngle = cmd.Value;
                     break;
                 default:
-                    throw ApiException.BadParam("mode", "voltage | duty | speed | torque | angle | release");
+                    throw ApiException.BadParam("mode", "one of voltage | duty | speed | torque | angle | release");
             }
 
-            if (SafeGeometry(o)?.PortName == null) throw new ApiException(ApiException.Unsupported, o.Name + ": hareketli çıkışı yok");
+            if (SafeGeometry(o)?.PortName == null) throw new ApiException(ApiException.Unsupported, o.Name + ": has no moving output");
+            if (DryRun) return new JsonObject { ["name"] = o.Id, ["mode"] = mode };
             _ports[o.Id] = cmd;
             return new JsonObject { ["name"] = o.Id, ["type"] = motor != null ? "motor" : servo != null ? "servo" : "joint", ["mode"] = mode, ["value"] = J.N(cmd.Value) };
         }
 
-        private static double Need(double v, string name) => double.IsNaN(v) ? throw ApiException.BadParam(name, "gerekli") : v;
+        /// <summary>[api-errors] A command value that was given, within ±limit (a 1e300 V supply is the client's mistake, not physics).</summary>
+        private static double Need(double v, string name, double limit = double.MaxValue) =>
+            double.IsNaN(v) ? throw ApiException.BadParam(name, "required")
+            : Math.Abs(v) > limit ? throw ApiException.BadParam(name, "must be within ±" + limit.ToString("G6", System.Globalization.CultureInfo.InvariantCulture)) : v;
 
         /// <summary>Output-shaft stall torque of a DC motor at a supply voltage (N·m).</summary>
         public static double StallTorque(DcMotor m, double volts) =>
@@ -771,6 +776,7 @@ namespace RobotTwin.CoreSim.Automation
             }
 
             var o = ResolveObject(name);
+            if (DryRun) return;
             if (_ports.TryGetValue(o.Id, out var cmd) && cmd.Joint != null)
             {
                 cmd.Joint.MotorTorque = 0;
@@ -782,6 +788,7 @@ namespace RobotTwin.CoreSim.Automation
 
         public override void ReleaseAll()
         {
+            if (DryRun) return;
             base.ReleaseAll();
             foreach (var id in _ports.Keys.ToList()) ReleaseActuator(id);
         }
@@ -857,16 +864,16 @@ namespace RobotTwin.CoreSim.Automation
 
         public override JsonObject DriveDifferential(double v, double w, JsonObject p)
         {
-            if (Physics == null) throw new ApiException(ApiException.Unsupported, "Fizik yok");
+            if (Physics == null) throw new ApiException(ApiException.Unsupported, "The world has no physics");
             var left = J.StrList(p, "left").Select(x => ResolveObject(x).Id).ToList();
             var right = J.StrList(p, "right").Select(x => ResolveObject(x).Id).ToList();
             string? baseId = J.Str(p, "base");
             var wheels = new List<(string Motor, double Lateral, double Sign, double Radius)>();
             var motors = World.Objects.Where(o => Actuated(o).Motor != null && SafeGeometry(o)?.PortName != null).ToList();
             if (left.Count > 0 || right.Count > 0) motors = motors.Where(o => left.Contains(o.Id) || right.Contains(o.Id)).ToList();
-            if (motors.Count == 0) throw new ApiException(ApiException.Unsupported, "Tekerlek motoru bulunamadı");
+            if (motors.Count == 0) throw new ApiException(ApiException.Unsupported, "No wheel motor found");
             baseId ??= BaseOf(motors[0].Id);
-            var basePose = Physics.PoseOf(baseId) ?? throw ApiException.Missing("Taban '" + baseId + "'");
+            var basePose = Physics.PoseOf(baseId) ?? throw ApiException.Missing("base", baseId);
             var fwd = basePose.Orientation.Rotate(Vec3.UnitX);
             var leftAxis = basePose.Orientation.Rotate(Vec3.UnitY);
             foreach (var m in motors)
@@ -887,12 +894,12 @@ namespace RobotTwin.CoreSim.Automation
                 wheels.Add((m.Id, lateral, Math.Sign(s), radius));
             }
 
-            if (wheels.Count == 0) throw new ApiException(ApiException.Unsupported, "Yatay akslı tekerlek motoru yok");
+            if (wheels.Count == 0) throw new ApiException(ApiException.Unsupported, "No motor with a horizontal axle");
             var lefts = wheels.Where(x => x.Lateral > 0).ToList();
             var rights = wheels.Where(x => x.Lateral <= 0).ToList();
             double track = J.Num(p, "track") ?? (lefts.Count > 0 && rights.Count > 0 ? lefts.Average(x => x.Lateral) - rights.Average(x => x.Lateral) : 0.12);
             string mode = J.Str(p, "mode") ?? "speed";
-            double supply = J.Num(p, "supply", 6.0);
+            double supply = J.Num(p, "supply", 0, 1000) ?? 6.0;
             var result = new JsonArray();
             foreach (var wh in wheels)
             {
@@ -909,7 +916,7 @@ namespace RobotTwin.CoreSim.Automation
                 {
                     cmd["mode"] = "speed";
                     cmd["value"] = omega;
-                    cmd["max_torque"] = J.Num(p, "max_torque") ?? StallTorque(m, supply);
+                    cmd["max_torque"] = J.Num(p, "max_torque", 0, 1e6) ?? StallTorque(m, supply);
                 }
 
                 SetActuator(wh.Motor, cmd);
@@ -956,7 +963,7 @@ namespace RobotTwin.CoreSim.Automation
 
         public override double NodeVoltage(string node)
         {
-            var sim = Simulator ?? throw new ApiException(ApiException.NotLoaded, "Yüklü dünya yok");
+            var sim = Simulator ?? throw new ApiException(ApiException.NotLoaded, "Nothing is loaded");
             int colon = node.IndexOf(':');
             if (colon > 0 && Circuit != null && World.Find(node.Substring(0, colon)) is { } o)
             {
@@ -970,7 +977,7 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>Full refdes of a part: "object" (component), "object/R1" or "object R1" (part on a board).</summary>
         public string PartRef(string key)
         {
-            if (Circuit == null) throw new ApiException(ApiException.NotLoaded, "Yüklü dünya yok");
+            if (Circuit == null) throw new ApiException(ApiException.NotLoaded, "Nothing is loaded");
             if (Compiled!.DevicesOf(key).Count > 0) return key;
             var parts = key.Split(new[] { '/', ' ' }, 2);
             var o = World.Find(parts[0]) ?? World.Objects.FirstOrDefault(x => string.Equals(x.Name, parts[0], StringComparison.OrdinalIgnoreCase));

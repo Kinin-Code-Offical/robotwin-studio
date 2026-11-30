@@ -8,11 +8,14 @@ Run from the repository root (after building the headless tool):
 Skipped when no server binary is found (set ROBOTWIN_SERVER to point at one).
 """
 
+import itertools
 import json
 import math
 import os
+import socket
 import sys
 import tempfile
+import threading
 import unittest
 import xml.etree.ElementTree as ET
 
@@ -28,6 +31,42 @@ try:
     HAVE_SERVER = True
 except FileNotFoundError:
     HAVE_SERVER = False
+
+
+class ClientTests(unittest.TestCase):
+    """The client on its own, against a socket that answers like a server."""
+
+    @staticmethod
+    def _client(lines):
+        ours, theirs = socket.socketpair()
+        c = RobotWinClient.__new__(RobotWinClient)
+        c.host, c.port, c.timeout = "pair", 0, 5.0
+        c._ids = itertools.count(1)
+        c._lock = threading.Lock()
+        c._sock = ours
+        c._buffer = b""
+        theirs.sendall("".join(json.dumps(x) + "\n" for x in lines).encode("utf-8"))
+        return c, theirs
+
+    def test_a_late_answer_is_not_taken_for_the_next_call(self):
+        c, theirs = self._client([{"jsonrpc": "2.0", "id": 99, "result": "late"},
+                                  {"jsonrpc": "2.0", "id": 1, "result": "pong"}])
+        try:
+            self.assertEqual(c.call("ping"), "pong")
+        finally:
+            c.close()
+            theirs.close()
+
+    def test_an_error_carries_its_reason(self):
+        c, theirs = self._client([{"jsonrpc": "2.0", "id": 1, "error": {
+            "code": -32602, "message": "'steps': expected a whole number", "data": {"reason": "invalid_param", "param": "steps"}}}])
+        try:
+            with self.assertRaises(RobotWinError) as ctx:
+                c.call("sim.step", steps=2.5)
+            self.assertEqual((ctx.exception.reason, ctx.exception.param), ("invalid_param", "steps"))
+        finally:
+            c.close()
+            theirs.close()
 
 
 @unittest.skipUnless(HAVE_SERVER, "RobotWin.Headless not built (dotnet build tools/RobotWin.Headless)")
@@ -125,6 +164,11 @@ class ApiTests(unittest.TestCase):
         with self.assertRaises(RobotWinError) as ctx:
             self.sim.read_sensor("nope")
         self.assertEqual(ctx.exception.code, -32002)
+        self.assertEqual(ctx.exception.reason, "unknown_sensor")
+        with self.assertRaises(RobotWinError) as ctx:
+            self.sim.step(dt=0.01, steps=2.5)   # a whole number, not rounded
+        self.assertEqual(ctx.exception.code, -32602)
+        self.assertEqual(ctx.exception.param, "steps")
         with self.assertRaises(RobotWinError):
             self.sim.flight(armed=True)   # not a quadcopter
 

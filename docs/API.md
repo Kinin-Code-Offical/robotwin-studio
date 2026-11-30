@@ -102,6 +102,27 @@ Error codes: `-32700` parse error, `-32600` invalid request, `-32601` unknown me
 params, `-32603` internal, `-32001` nothing loaded, `-32002` not found, `-32003` unsupported in this mode,
 `-32004` unauthorized.
 
+Every error carries `data`: `reason`, a stable English word for programs (`parse_error`, `invalid_request`,
+`unknown_method`, `invalid_param`, `invalid_data`, `invalid_world`, `not_loaded`, `unsupported`, `unauthorized`,
+`outside_workspace`, `no_firmware`, `circuit_error`, `internal`, or `unknown_<kind>` for a thing that is not there:
+`unknown_object`, `unknown_sensor`, `unknown_board`, `unknown_pin`, `unknown_part`, `unknown_actuator`,
+`unknown_machine`, `unknown_body`, `unknown_file`, `unknown_observation`); `param`, the parameter at fault, when
+there is one (`steps`, `actions[1].pin` …); and `time`, the simulated time, when the request had already changed the
+simulation. Messages are English and for people; programs read `reason`.
+
+```text
+← {"jsonrpc":"2.0","id":3,"error":{"code":-32602,"message":"'steps': expected a whole number","data":{"reason":"invalid_param","param":"steps"}}}
+```
+
+**All or nothing.** A request checks all its parameters, looks up its observation names and tries its actions
+without effect before it changes anything: `sim.step`, `world.reset` and `world.load` that answer with an error
+have not moved the time, applied an action, reset or replaced the world. **Numbers are JSON numbers:** finite (no
+`"3"`, no `true`, no `Infinity`), whole where a count is meant (`steps`, `seed`, `max`: `2.5` is refused, not
+rounded), within a sensible range (a position within ±100 km, `dt` within 1 µs … 10 s, a motor voltage within
+±1000 V). Switches take only `true` and `false`. `world_json` is read strictly: a field a world does not have, or a
+value of the wrong kind, is an error that names it. A batch is not all or nothing: its requests run one by one and
+each answers on its own.
+
 Units: SI (m, s, rad, V, A, °C); `rpy_deg`/`angle` in degrees where named so. Frames: world Z-up,
 x forward / y left / z up for bodies and sensors (ROS REP-103). Quaternions are `[x, y, z, w]`.
 
@@ -156,7 +177,10 @@ firmware ≈ 0.8× (cycle-accurate AVR emulation). Use more processes for throug
 | `events.poll` | `max?` | `[{time, source, kind: info\|warning\|failure\|impact, message, value}]` (drained) |
 
 `actions` items: `{actuator, mode, value, ...}` (as `actuator.set`), `{pin, board?, mode, duty?, frequency?, angle?}`
-(as `pin.write`), `{drive: {v, w, ...}}`, `{flight: {...}}` (as `flight.set`), or `{method, params}` (any method).
+(as `pin.write`), `{drive: {v, w, ...}}`, `{flight: {...}}` (as `flight.set`), or `{method, params}` with one of
+`actuator.set`, `actuator.release`, `pin.write`, `drive.differential`, `drive.stop`, `flight.arm`, `flight.set`,
+`flight.motors`, `serial.write`, `object.set_pose`. All are tried before the first is applied: one bad action and
+none is.
 
 `observe` names: any sensor name, `pose:<object>`, `machine:<object>`, `pin:<board>.<pin>` (or `pin:<pin>`),
 `part:<ref>`, `status`, `flight`.

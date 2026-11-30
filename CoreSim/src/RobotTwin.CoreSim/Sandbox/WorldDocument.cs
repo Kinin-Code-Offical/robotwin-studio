@@ -1042,5 +1042,17 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>Objects, cables, joints and environment from <see cref="ToJson"/> (designs are not part of the JSON).</summary>
         public static WorldDocument FromJson(string json) =>
             JsonSerializer.Deserialize<WorldDocument>(json, RobotWinFormats.Json) ?? throw new InvalidDataException("Dünya verisi okunamadı.");
+
+        private static JsonSerializerOptions? _strict;
+
+        /// <summary>
+        /// [api-errors] A world read strictly: a field a world does not have ("Objects" for "objects", say) or a value of
+        /// the wrong kind is a <see cref="JsonException"/> that names it, never a quietly empty world (H6 of the 0.8.0 review).
+        /// </summary>
+        public static WorldDocument FromJsonStrict(string json)
+        {
+            _strict ??= new JsonSerializerOptions(RobotWinFormats.Json) { UnmappedMemberHandling = System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow };
+            return JsonSerializer.Deserialize<WorldDocument>(json, _strict) ?? throw new InvalidDataException("A world must be a JSON object.");
+        }
     }
 }

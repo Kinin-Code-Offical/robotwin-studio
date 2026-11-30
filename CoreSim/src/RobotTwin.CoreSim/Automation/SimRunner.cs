@@ -343,7 +343,7 @@ namespace RobotTwin.CoreSim.Automation
         /// </summary>
         public double Step(double seconds)
         {
-            var sim = Simulator ?? throw new ApiException(ApiException.NotLoaded, "Yüklü dünya yok");
+            var sim = Simulator ?? throw new ApiException(ApiException.NotLoaded, "Nothing is loaded");
             if (Halted || seconds <= 0) return 0;
             var watch = Stopwatch.StartNew();
             double chunk = Math.Min(seconds, 1e-3);
@@ -915,8 +915,22 @@ namespace RobotTwin.CoreSim.Automation
             return result;
         }
 
+        /// <summary>
+        /// [api-atomic] While set, commands are checked but change nothing: sim.step tries all its actions this way
+        /// before it applies the first one, so a request that answers with an error has changed nothing.
+        /// </summary>
+        public bool DryRun { get; set; }
+
         public void WriteSerial(string text, string? board)
         {
+            if (DryRun)
+            {
+                var target = board != null ? ResolveBoard(board) : null;
+                if (!Boards.Any(b => (target == null || b == target) && (b.Avr != null || b.Esp32 != null)))
+                    throw new ApiException(ApiException.NotFound, "No board is running firmware", "no_firmware");
+                return;
+            }
+
             int sent = 0;
             foreach (var b in Boards)
             {
@@ -933,7 +947,7 @@ namespace RobotTwin.CoreSim.Automation
                 }
             }
 
-            if (sent == 0) throw new ApiException(ApiException.NotFound, "Yazılımı çalışan kart yok");
+            if (sent == 0) throw new ApiException(ApiException.NotFound, "No board is running firmware", "no_firmware");
         }
 
         /// <summary>A board by object id, object name, refdes (full or inner) — or the only board.</summary>
@@ -942,7 +956,7 @@ namespace RobotTwin.CoreSim.Automation
             if (string.IsNullOrEmpty(key))
             {
                 if (Boards.Count == 1) return Boards[0];
-                throw ApiException.BadParam("board", Boards.Count == 0 ? "programlanabilir kart yok" : "birden çok kart var, birini seçin");
+                throw ApiException.BadParam("board", Boards.Count == 0 ? "there is no programmable board" : "there are several boards: name one");
             }
 
             foreach (var b in Boards)
@@ -952,7 +966,7 @@ namespace RobotTwin.CoreSim.Automation
                     return b;
             }
 
-            throw ApiException.Missing("Kart '" + key + "'");
+            throw ApiException.Missing("board", key);
         }
 
         // ================================================================ pins and drivers (electrical actuation)
@@ -969,7 +983,7 @@ namespace RobotTwin.CoreSim.Automation
         {
             var b = ResolveBoard(board);
             var dev = Compiled!.Device<DigitalPin>(b.RefDes + "." + pin) ?? Compiled.Device<DigitalPin>(b.RefDes + "." + pin.ToUpperInvariant());
-            return dev ?? throw ApiException.Missing("Pin '" + pin + "' (" + b.RefDes + ")");
+            return dev ?? throw ApiException.Missing("pin", pin, b.RefDes);
         }
 
         /// <summary>
@@ -979,42 +993,51 @@ namespace RobotTwin.CoreSim.Automation
         public void WritePin(string? board, string pin, string mode, double duty = 0, double frequency = 490, double angle = 90)
         {
             var dev = PinDevice(board, pin);
+            PinCommand? cmd;
             switch ((mode ?? string.Empty).ToLowerInvariant())
             {
                 case "release":
                 case "none":
-                    _pinOverrides.Remove(dev);
-                    dev.StopPwm();
-                    return;
+                    cmd = null;
+                    break;
                 case "high":
                 case "1":
                 case "true":
-                    _pinOverrides[dev] = new PinCommand { Mode = PinMode.OutputHigh };
+                    cmd = new PinCommand { Mode = PinMode.OutputHigh };
                     break;
                 case "low":
                 case "0":
                 case "false":
-                    _pinOverrides[dev] = new PinCommand { Mode = PinMode.OutputLow };
+                    cmd = new PinCommand { Mode = PinMode.OutputLow };
                     break;
                 case "input":
-                    _pinOverrides[dev] = new PinCommand { Mode = PinMode.Input };
+                    cmd = new PinCommand { Mode = PinMode.Input };
                     break;
                 case "pullup":
                 case "input_pullup":
-                    _pinOverrides[dev] = new PinCommand { Mode = PinMode.InputPullup };
+                    cmd = new PinCommand { Mode = PinMode.InputPullup };
                     break;
                 case "pwm":
-                    _pinOverrides[dev] = new PinCommand { Mode = PinMode.OutputLow, Frequency = Math.Max(1, frequency), Duty = Math.Max(0, Math.Min(1, duty)) };
+                    cmd = new PinCommand { Mode = PinMode.OutputLow, Frequency = Math.Max(1, frequency), Duty = Math.Max(0, Math.Min(1, duty)) };
                     break;
                 case "servo":
                     // Arduino Servo library: 544–2400 µs over 0–180°, 50 Hz.
                     double pulse = 544e-6 + (2400e-6 - 544e-6) * Math.Max(0, Math.Min(180, angle)) / 180.0;
-                    _pinOverrides[dev] = new PinCommand { Mode = PinMode.OutputLow, Frequency = 50, Duty = pulse * 50 };
+                    cmd = new PinCommand { Mode = PinMode.OutputLow, Frequency = 50, Duty = pulse * 50 };
                     break;
                 default:
-                    throw ApiException.BadParam("mode", "high | low | input | pullup | pwm | servo | release");
+                    throw ApiException.BadParam("mode", "one of high | low | input | pullup | pwm | servo | release");
             }
 
+            if (DryRun) return;
+            if (cmd == null)
+            {
+                _pinOverrides.Remove(dev);
+                dev.StopPwm();
+                return;
+            }
+
+            _pinOverrides[dev] = cmd;
             if (Simulator != null) ApplyOverrides(Simulator);
         }
 
@@ -1036,6 +1059,7 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>Holds a PWM switch (motor driver channel, ESC, FC MOSFET) at a duty, ignoring its logic input.</summary>
         public void SetDriverDuty(AveragedPwmDriver driver, double duty)
         {
+            if (DryRun) return;
             int control = _dutyOverrides.TryGetValue(driver, out var old) ? old.Control : driver.ControlNode;
             _dutyOverrides[driver] = (Math.Max(0, Math.Min(1, duty)), control);
             driver.ControlNode = -1;
@@ -1044,6 +1068,7 @@ namespace RobotTwin.CoreSim.Automation
 
         public void ReleaseDriver(AveragedPwmDriver driver)
         {
+            if (DryRun) return;
             if (!_dutyOverrides.TryGetValue(driver, out var old)) return;
             driver.ControlNode = old.Control;
             _dutyOverrides.Remove(driver);
@@ -1053,6 +1078,7 @@ namespace RobotTwin.CoreSim.Automation
 
         public virtual void ReleaseAll()
         {
+            if (DryRun) return;
             foreach (var d in _dutyOverrides.Keys.ToList()) ReleaseDriver(d);
             foreach (var p in _pinOverrides.Keys.ToList())
             {
@@ -1095,16 +1121,16 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>Voltage of a net/node by name (or "object:pin" in a world).</summary>
         public virtual double NodeVoltage(string node)
         {
-            var sim = Simulator ?? throw new ApiException(ApiException.NotLoaded, "Yüklü dünya yok");
+            var sim = Simulator ?? throw new ApiException(ApiException.NotLoaded, "Nothing is loaded");
             return sim.NodeVoltage(node);
         }
 
         /// <summary>Devices of a part (full refdes) with their live signals (current, voltage, temperature …).</summary>
         public JsonObject PartState(string fullRef)
         {
-            var sim = Simulator ?? throw new ApiException(ApiException.NotLoaded, "Yüklü dünya yok");
+            var sim = Simulator ?? throw new ApiException(ApiException.NotLoaded, "Nothing is loaded");
             var devices = Compiled!.DevicesOf(fullRef);
-            if (devices.Count == 0) throw ApiException.Missing("Parça '" + fullRef + "'");
+            if (devices.Count == 0) throw ApiException.Missing("part", fullRef);
             var list = new JsonArray();
             double hottest = double.NaN;
             foreach (var d in devices)
@@ -1134,7 +1160,7 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>Raw solver signals whose key starts with a prefix (device id) — up to <paramref name="max"/>.</summary>
         public JsonObject Signals(string prefix, int max)
         {
-            var sim = Simulator ?? throw new ApiException(ApiException.NotLoaded, "Yüklü dünya yok");
+            var sim = Simulator ?? throw new ApiException(ApiException.NotLoaded, "Nothing is loaded");
             var o = new JsonObject();
             int n = 0;
             foreach (var kv in sim.Signals.OrderBy(k => k.Key, StringComparer.Ordinal))

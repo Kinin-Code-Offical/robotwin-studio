@@ -13,6 +13,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **A recorded liquid's flow as a field:** `LiquidFlow` gives a recorded liquid's velocity anywhere in it at a frame (interpolated from its particles as the solver sees them, each particle's velocity its move since the frame before) and how much of a point is liquid; streamlines through it (fourth-order Runge–Kutta by arc length, closing on a vortex: in a pool turning as a solid the streamline keeps its 15.00 mm radius and closes after one turn, 93.7 mm for 2πr's 94.2), a section plane's speeds, seeds spread over the liquid and the particles' own paths. What the render's flow drawing reads.
 
+### Changed
+
+- **API requests are all or nothing:** `sim.step`, `world.reset` and `world.load` check every parameter, look up every observation name and try every action without effect before they change anything, so a request that answers with an error has not moved the time, applied an action, reset or replaced the world (a failing `sim.step` used to step the time, and a valid drive in it stayed applied; a sensor that could not be added left half of the new world loaded). An error after a request began to change things carries the simulated time. `{method, params}` actions call only commands (`actuator.set`, `actuator.release`, `pin.write`, `drive.differential`, `drive.stop`, `flight.arm`, `flight.set`, `flight.motors`, `serial.write`, `object.set_pose`).
+- **API numbers are numbers:** parameters take finite JSON numbers only (`"3"`, `true` and `Infinity` are refused, not read as 3, 1 or a value that stops the solver with a circuit's message), whole numbers where a count is meant (`steps: 2.5` is refused, not rounded to 2), within sensible ranges (a position within ±100 km, `dt` within 1 µs … 10 s, a motor voltage within ±1000 V); switches take only `true` and `false`; `params` must be an object.
+- **API errors in English with a stable reason:** every error carries `data.reason` (`unknown_object`, `invalid_param`, `not_loaded` …) and `data.param` when one parameter is at fault; an unknown observation name is a parameter error (-32602), not a missing thing, and `events.poll {max: -1}` a parameter error, not an internal one. The Python client's `RobotWinError` has `reason`, `param` and `time`.
+
+### Fixed
+
+- **`world_json` is read strictly:** a field a world does not have (`"Objects"` for `"objects"`) or a value of the wrong kind is an error that names it, not a quietly empty world.
+- **The Python client never takes a late answer for the next call's:** each answer is matched to its request's id, and an answer to a call that timed out is dropped.
+
 ## [0.8.1] - 2026-12-01 (Early access)
 
 ### Added

@@ -23,16 +23,43 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>Authentication token missing or wrong.</summary>
         public const int Unauthorized = -32004;
 
-        public ApiException(int code, string message) : base(message)
+        public ApiException(int code, string message, string? reason = null, string? param = null) : base(message)
         {
             Code = code;
+            Reason = reason ?? ReasonOf(code);
+            Param = param;
         }
 
         public int Code { get; }
 
-        public static ApiException Missing(string what) => new ApiException(NotFound, what + " bulunamadı");
+        /// <summary>[api-errors] A stable English word for the error (error.data.reason), for programs: the message is for people.</summary>
+        public string Reason { get; }
 
-        public static ApiException BadParam(string name, string why) => new ApiException(InvalidParams, "'" + name + "': " + why);
+        /// <summary>[api-errors] The parameter the error is about (error.data.param), when it is about one.</summary>
+        public string? Param { get; }
+
+        /// <summary>[api-atomic] The simulated time, when the error came after the request had changed something (error.data.time).</summary>
+        public double? Time { get; set; }
+
+        public static string ReasonOf(int code) => code switch
+        {
+            ParseError => "parse_error",
+            InvalidRequest => "invalid_request",
+            MethodNotFound => "unknown_method",
+            InvalidParams => "invalid_param",
+            NotLoaded => "not_loaded",
+            NotFound => "not_found",
+            Unsupported => "unsupported",
+            Unauthorized => "unauthorized",
+            _ => "internal"
+        };
+
+        /// <summary>"Object 'O9' not found", reason unknown_object (kind: object, sensor, board, pin, part, actuator, machine, body, base, file).</summary>
+        public static ApiException Missing(string kind, string name, string? on = null) =>
+            new ApiException(NotFound, char.ToUpperInvariant(kind[0]) + kind.Substring(1) + " '" + name + "'" + (on != null ? " on " + on : string.Empty) + " not found",
+                "unknown_" + kind);
+
+        public static ApiException BadParam(string name, string why) => new ApiException(InvalidParams, "'" + name + "': " + why, null, name);
     }
 
     /// <summary>Small JSON helpers shared by the runner, sensors and the dispatcher.</summary>
@@ -94,7 +121,7 @@ namespace RobotTwin.CoreSim.Automation
         }
 
         public static string ReqStr(JsonObject? p, string name) =>
-            Str(p, name) ?? throw ApiException.BadParam(name, "gerekli");
+            Str(p, name) ?? throw ApiException.BadParam(name, "required");
 
         /// <summary>Any numeric JSON value (parsed, or created from int/long/float/decimal in-process).</summary>
         public static bool TryNumber(JsonNode? n, out double d)
@@ -114,78 +141,117 @@ namespace RobotTwin.CoreSim.Automation
             return false;
         }
 
+        /// <summary>
+        /// [api-errors] A number parameter: a finite JSON number and nothing else. "3", true and Infinity are the client's
+        /// mistakes, answered as such rather than read as 3, 1 or a value that blows the solver up (H8 of the 0.8.0 review).
+        /// </summary>
         public static double? Num(JsonObject? p, string name)
         {
             var n = Get(p, name);
-            if (n is JsonValue v)
-            {
-                if (TryNumber(v, out double d)) return d;
-                if (v.TryGetValue(out string? s) && double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) return d;
-                if (v.TryGetValue(out bool b)) return b ? 1 : 0;
-            }
-
-            if (n != null) throw ApiException.BadParam(name, "sayı bekleniyor");
-            return null;
+            if (n == null) return null;
+            if (TryNumber(n, out double d) && IsFinite(d)) return d;
+            throw ApiException.BadParam(name, "expected a finite number");
         }
 
         public static double Num(JsonObject? p, string name, double fallback) => Num(p, name) ?? fallback;
 
+        /// <summary>[api-errors] A number parameter within [min, max].</summary>
+        public static double? Num(JsonObject? p, string name, double min, double max)
+        {
+            var d = Num(p, name);
+            if (d is { } v && (v < min || v > max)) throw ApiException.BadParam(name, "must be within " + Fmt(min) + " … " + Fmt(max));
+            return d;
+        }
+
         public static double ReqNum(JsonObject? p, string name) =>
-            Num(p, name) ?? throw ApiException.BadParam(name, "gerekli");
+            Num(p, name) ?? throw ApiException.BadParam(name, "required");
 
-        public static int Int(JsonObject? p, string name, int fallback) => (int)Math.Round(Num(p, name) ?? fallback);
+        public static double ReqNum(JsonObject? p, string name, double min, double max) =>
+            Num(p, name, min, max) ?? throw ApiException.BadParam(name, "required");
 
+        /// <summary>[api-errors] A whole-number parameter: 2.5, true and "3" are refused, not rounded (H17 of the 0.8.0 review).</summary>
+        public static int? Int(JsonObject? p, string name)
+        {
+            if (!(Num(p, name) is { } d)) return null;
+            if (Math.Floor(d) != d || d < int.MinValue || d > int.MaxValue) throw ApiException.BadParam(name, "expected a whole number");
+            return (int)d;
+        }
+
+        public static int Int(JsonObject? p, string name, int fallback) => Int(p, name) ?? fallback;
+
+        /// <summary>[api-errors] A true/false parameter: only JSON's true and false.</summary>
         public static bool Bool(JsonObject? p, string name, bool fallback)
         {
             var n = Get(p, name);
-            if (n is JsonValue v)
-            {
-                if (v.TryGetValue(out bool b)) return b;
-                if (TryNumber(v, out double d)) return d != 0;
-                if (v.TryGetValue(out string? s)) return s == "true" || s == "1" || s == "on" || s == "high";
-            }
-
-            return fallback;
+            if (n == null) return fallback;
+            if (n is JsonValue v && v.TryGetValue(out bool b)) return b;
+            throw ApiException.BadParam(name, "expected true or false");
         }
 
-        public static Vec3? Vec(JsonObject? p, string name)
+        private static string Fmt(double v) => v.ToString("G6", CultureInfo.InvariantCulture);
+
+        /// <summary>[x, y, z]: three finite numbers, each within ±limit.</summary>
+        public static Vec3? Vec(JsonObject? p, string name, double limit = double.MaxValue)
         {
-            if (!(Get(p, name) is JsonArray a)) return null;
-            if (a.Count < 3) throw ApiException.BadParam(name, "[x, y, z] bekleniyor");
-            return new Vec3(Item(a, 0), Item(a, 1), Item(a, 2));
+            var n = Get(p, name);
+            if (n == null) return null;
+            if (!(n is JsonArray a) || a.Count != 3) throw ApiException.BadParam(name, "expected [x, y, z]");
+            var v = new Vec3(Item(a, 0, name), Item(a, 1, name), Item(a, 2, name));
+            if (Math.Abs(v.X) > limit || Math.Abs(v.Y) > limit || Math.Abs(v.Z) > limit) throw ApiException.BadParam(name, "each value must be within ±" + Fmt(limit));
+            return v;
         }
 
-        /// <summary>[x, y, z, w] quaternion.</summary>
+        /// <summary>[x, y, z, w] quaternion (not all zero).</summary>
         public static Quat? Quat(JsonObject? p, string name)
         {
-            if (!(Get(p, name) is JsonArray a)) return null;
-            if (a.Count < 4) throw ApiException.BadParam(name, "[x, y, z, w] bekleniyor");
-            return new Mechanics.Quat(Item(a, 3), Item(a, 0), Item(a, 1), Item(a, 2)).Normalized();
+            var n = Get(p, name);
+            if (n == null) return null;
+            if (!(n is JsonArray a) || a.Count != 4) throw ApiException.BadParam(name, "expected [x, y, z, w]");
+            var q = new Mechanics.Quat(Item(a, 3, name), Item(a, 0, name), Item(a, 1, name), Item(a, 2, name));
+            if (!(q.W * q.W + q.X * q.X + q.Y * q.Y + q.Z * q.Z > 1e-12)) throw ApiException.BadParam(name, "a rotation cannot be all zero");
+            return q.Normalized();
         }
 
+        /// <summary>An array's number as read from a result (null and anything else: NaN).</summary>
         public static double Item(JsonArray a, int i)
         {
             return TryNumber(a[i], out double d) ? d : double.NaN;
         }
 
+        /// <summary>[api-errors] A parameter array's number: finite, or the request is refused.</summary>
+        public static double Item(JsonArray a, int i, string name)
+        {
+            if (TryNumber(a[i], out double d) && IsFinite(d)) return d;
+            throw ApiException.BadParam(name + "[" + i + "]", "expected a finite number");
+        }
+
+        /// <summary>[api-errors] A name or a list of names: anything else (a number in the list, an object) is refused, not skipped.</summary>
         public static List<string> StrList(JsonObject? p, string name)
         {
             var list = new List<string>();
             var n = Get(p, name);
+            if (n == null) return list;
             if (n is JsonArray a)
             {
                 foreach (var x in a)
                 {
                     if (x is JsonValue v && v.TryGetValue(out string? s) && s != null) list.Add(s);
+                    else throw BadNames(name);
                 }
             }
             else if (n is JsonValue v1 && v1.TryGetValue(out string? one) && one != null)
             {
                 list.Add(one);
             }
+            else
+            {
+                throw BadNames(name);
+            }
 
             return list;
         }
+
+        private static ApiException BadNames(string name) => ApiException.BadParam(name, "expected a name or a list of names");
 
         /// <summary>Roll-pitch-yaw (radians, applied X then Y then Z like <see cref="Sandbox.WorldPose"/>) to a quaternion.</summary>
         public static Quat FromRpy(double roll, double pitch, double yaw) =>

@@ -1724,7 +1724,8 @@ asamalar:
     ayrinti: Hata dönen sim.step zamanı yine de ilerletiyor; parametreler önce doğrulanmalı.
     alan: API ve Headless
     oncelik: P1
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-11-30
     kaynak: H4
     dis: 1.2, 1.3, 1.5, 1.6, 12.1
   - id: h6-h9
@@ -1732,7 +1733,8 @@ asamalar:
     ayrinti: Bozuk world_json ve 1e308 gibi değerler kabul ediliyor; hata kodları tutarsız, iletiler yalnız Türkçe, boş toplu istek yanıtsız.
     alan: API ve Headless
     oncelik: P1
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-11-30
     kaynak: H6
     dis: 12.4, 12.5, 16.4, 19.5
   - id: h10
@@ -1865,7 +1867,8 @@ asamalar:
     ayrinti: Kesirli sayı sessizce yuvarlanıyor (2,5 → 2), true/false ve "3" gibi metinler adım sayısı sayılıyor.
     alan: API ve Headless
     oncelik: P2
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-11-30
     kaynak: H17
     dis: 1.7, 1.8
   - id: d1-4

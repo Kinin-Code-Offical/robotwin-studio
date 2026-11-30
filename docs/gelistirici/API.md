@@ -86,6 +86,14 @@ TCP üzerinden JSON-RPC 2.0, **satır başına bir JSON değeri** (UTF-8, `\n`).
 
 Hata kodları: `-32700` ayrıştırma hatası, `-32600` geçersiz istek, `-32601` bilinmeyen yöntem, `-32602` hatalı parametre, `-32603` iç hata, `-32001` yüklü bir şey yok, `-32002` bulunamadı, `-32003` bu kipte desteklenmiyor, `-32004` yetkisiz.
 
+Her hata bir `data` taşır: `reason`, programlar için kalıcı bir İngilizce sözcük (`parse_error`, `invalid_request`, `unknown_method`, `invalid_param`, `invalid_data`, `invalid_world`, `not_loaded`, `unsupported`, `unauthorized`, `outside_workspace`, `no_firmware`, `circuit_error`, `internal`, ya da olmayan bir şey için `unknown_<tür>`: `unknown_object`, `unknown_sensor`, `unknown_board`, `unknown_pin`, `unknown_part`, `unknown_actuator`, `unknown_machine`, `unknown_body`, `unknown_file`, `unknown_observation`); hatalı bir parametre varsa `param` (`steps`, `actions[1].pin` …); istek simülasyonu değiştirmeye başlamışsa `time`, simülasyon zamanı. İletiler İngilizcedir ve insanlar içindir; programlar `reason`'ı okur.
+
+```text
+← {"jsonrpc":"2.0","id":3,"error":{"code":-32602,"message":"'steps': expected a whole number","data":{"reason":"invalid_param","param":"steps"}}}
+```
+
+**Ya hep ya hiç.** Bir istek bir şeyi değiştirmeden önce bütün parametrelerini denetler, gözlem adlarını arar ve eylemlerini etkisiz dener: hata dönen `sim.step`, `world.reset` ve `world.load` zamanı ilerletmemiş, eylem uygulamamış, dünyayı sıfırlamamış ya da değiştirmemiştir. **Sayılar JSON sayısıdır:** sonlu (`"3"`, `true`, `Infinity` olmaz), sayım olan yerde tamsayı (`steps`, `seed`, `max`: `2.5` yuvarlanmaz, reddedilir) ve makul bir aralıkta (konum ±100 km, `dt` 1 µs … 10 s, motor gerilimi ±1000 V içinde). Açma/kapama parametreleri yalnız `true` ve `false` alır. `world_json` sıkı okunur: dünyada olmayan bir alan ya da yanlış türde bir değer, adını söyleyen bir hatadır. Toplu istek ya hep ya hiç değildir: istekleri sırayla çalışır, her biri kendi yanıtını alır.
+
 Birimler: SI (m, s, rad, V, A, °C); adında belirtilen yerlerde (`rpy_deg`, `angle`) derece. Çerçeveler: dünya Z yukarı; gövde ve sensörlerde x ileri / y sol / z yukarı (ROS REP-103). Kuaterniyonlar `[x, y, z, w]`.
 
 ## Zaman modeli
@@ -126,7 +134,7 @@ Birimler: SI (m, s, rad, V, A, °C); adında belirtilen yerlerde (`rpy_deg`, `an
 | `sim.status` | – | zaman, tohum, rtf, rtf_average, wall_time, halted, failed, boards |
 | `events.poll` | `max?` | `[{time, source, kind: info\|warning\|failure\|impact, message, value}]` (boşaltılır) |
 
-`actions` öğeleri: `{actuator, mode, value, ...}` (`actuator.set` gibi), `{pin, board?, mode, duty?, frequency?, angle?}` (`pin.write` gibi), `{drive: {v, w, ...}}`, `{flight: {...}}` (`flight.set` gibi) ya da `{method, params}` (herhangi bir yöntem).
+`actions` öğeleri: `{actuator, mode, value, ...}` (`actuator.set` gibi), `{pin, board?, mode, duty?, frequency?, angle?}` (`pin.write` gibi), `{drive: {v, w, ...}}`, `{flight: {...}}` (`flight.set` gibi) ya da `actuator.set`, `actuator.release`, `pin.write`, `drive.differential`, `drive.stop`, `flight.arm`, `flight.set`, `flight.motors`, `serial.write`, `object.set_pose` yöntemlerinden biriyle `{method, params}`. Hepsi ilki uygulanmadan önce denenir: biri hatalıysa hiçbiri uygulanmaz.
 
 `observe` adları: herhangi bir sensör adı, `pose:<nesne>`, `pin:<kart>.<pin>` (ya da `pin:<pin>`), `part:<ref>`, `status`, `flight`.
 

@@ -45,7 +45,7 @@ namespace RobotTwin.CoreSim.Automation
             }
             catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException)
             {
-                throw new ApiException(ApiException.InvalidParams, "Devre derlenemedi: " + ex.Message);
+                throw new ApiException(ApiException.InvalidParams, "The circuit does not compile: " + ex.Message, "circuit_error");
             }
 
             foreach (var w in Compiled.Warnings) AddEvent(new RunnerEvent(0, "derleyici", RunnerEventKind.Warning, w));
@@ -92,13 +92,13 @@ namespace RobotTwin.CoreSim.Automation
 
         public override JsonArray ListActuators() => new JsonArray();
 
-        public override JsonObject SetActuator(string name, JsonObject p) => throw new ApiException(ApiException.Unsupported, "Devrede sürülecek mekanik yok.");
+        public override JsonObject SetActuator(string name, JsonObject p) => throw new ApiException(ApiException.Unsupported, "A circuit has no mechanics to drive");
 
         public override void ReleaseActuator(string name)
         {
         }
 
-        public override JsonObject DriveDifferential(double v, double w, JsonObject p) => throw new ApiException(ApiException.Unsupported, "Devrede araç yok.");
+        public override JsonObject DriveDifferential(double v, double w, JsonObject p) => throw new ApiException(ApiException.Unsupported, "A circuit has no vehicle");
 
         public override void SetPose(string objectId, Vec3? position, Quat? orientation, bool zeroVelocity)
         {

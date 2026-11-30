@@ -25,7 +25,7 @@ namespace RobotTwin.CoreSim.Automation
             Schematic = schematic ?? throw new ArgumentNullException(nameof(schematic));
             Package = package;
             if (schematic.Assembly == null || schematic.Assembly.Kind == VehicleKind.None)
-                throw new ApiException(ApiException.Unsupported, "Projede araç montajı yok");
+                throw new ApiException(ApiException.Unsupported, "The project has no vehicle assembly");
             Reset();
         }
 
@@ -52,7 +52,7 @@ namespace RobotTwin.CoreSim.Automation
             }
             catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException)
             {
-                throw new ApiException(ApiException.InvalidParams, "Devre derlenemedi: " + ex.Message);
+                throw new ApiException(ApiException.InvalidParams, "The circuit does not compile: " + ex.Message, "circuit_error");
             }
 
             foreach (var w in Compiled.Warnings) AddEvent(new RunnerEvent(0, "derleyici", RunnerEventKind.Warning, w));
@@ -180,8 +180,9 @@ namespace RobotTwin.CoreSim.Automation
 
         public override void SetPose(string objectId, Vec3? position, Quat? orientation, bool zeroVelocity)
         {
-            var b = BodyOf(objectId) ?? throw ApiException.Missing("Nesne '" + objectId + "'");
+            var b = BodyOf(objectId) ?? throw ApiException.Missing("object", objectId);
             TryGetBody(objectId, out var current);
+            if (DryRun) return;
             var p = position ?? current.Position;
             var q = orientation ?? current.Orientation;
             var turn = (q * current.Orientation.Conjugate).Normalized();
@@ -257,10 +258,10 @@ namespace RobotTwin.CoreSim.Automation
             {
                 DcMotor? motor = Mechanics.Wheels.FirstOrDefault(w => string.Equals(w.Mount.RefDes, name, StringComparison.OrdinalIgnoreCase))?.Motor
                     ?? Mechanics.Props.FirstOrDefault(p => string.Equals(p.Mount?.RefDes ?? "M" + (p.Index + 1), name, StringComparison.OrdinalIgnoreCase))?.Motor;
-                if (motor != null) return DriverOf(motor) ?? throw new ApiException(ApiException.Unsupported, name + ": motoru süren PWM sürücü yok");
+                if (motor != null) return DriverOf(motor) ?? throw new ApiException(ApiException.Unsupported, name + ": no PWM driver drives this motor");
             }
 
-            throw ApiException.Missing("Eyleyici '" + name + "'");
+            throw ApiException.Missing("actuator", name);
         }
 
         public override JsonObject SetActuator(string name, JsonObject p)
@@ -273,7 +274,7 @@ namespace RobotTwin.CoreSim.Automation
                 return new JsonObject { ["name"] = name, ["released"] = true };
             }
 
-            if (mode != "duty") throw ApiException.BadParam("mode", "duty | release (araç modunda)");
+            if (mode != "duty") throw ApiException.BadParam("mode", "one of duty | release on a vehicle");
             double duty = J.Num(p, "value") ?? J.ReqNum(p, "duty");
             SetDriverDuty(driver, duty);
             return new JsonObject { ["name"] = name, ["driver"] = driver.Id, ["duty"] = J.N(driver.Duty) };
@@ -283,7 +284,7 @@ namespace RobotTwin.CoreSim.Automation
 
         public override JsonObject DriveDifferential(double v, double w, JsonObject p)
         {
-            if (Mechanics == null || Mechanics.Kind != VehicleKind.Rover) throw new ApiException(ApiException.Unsupported, "Kara aracı değil");
+            if (Mechanics == null || Mechanics.Kind != VehicleKind.Rover) throw new ApiException(ApiException.Unsupported, "Not a ground vehicle");
             var a = Mechanics.Assembly;
             double track = J.Num(p, "track") ?? a.Width;
             double vmax = J.Num(p, "max_speed", 0.6);
@@ -306,13 +307,13 @@ namespace RobotTwin.CoreSim.Automation
                 });
             }
 
-            if (result.Count == 0) throw new ApiException(ApiException.Unsupported, "Tekerlek motorlarını süren PWM sürücü yok");
-            return new JsonObject { ["track"] = J.N(track), ["max_speed"] = J.N(vmax), ["wheels"] = result, ["note"] = "tek yönlü sürücü: geri gidiş yok" };
+            if (result.Count == 0) throw new ApiException(ApiException.Unsupported, "No PWM driver drives the wheel motors");
+            return new JsonObject { ["track"] = J.N(track), ["max_speed"] = J.N(vmax), ["wheels"] = result, ["note"] = "one-way drivers: no reverse" };
         }
 
         // ================================================================ flight
 
-        public FlightController Flight => Mechanics?.Flight ?? throw new ApiException(ApiException.Unsupported, "Uçuş kontrolcüsü yok");
+        public FlightController Flight => Mechanics?.Flight ?? throw new ApiException(ApiException.Unsupported, "No flight controller");
 
         public JsonObject FlightStatus()
         {
@@ -346,23 +347,30 @@ namespace RobotTwin.CoreSim.Automation
         public JsonObject SetFlight(JsonObject p)
         {
             var fc = Flight;
-            if (J.Str(p, "mode") is { } mode)
+            // [api-atomic] every value read and checked before the controller changes
+            string? mode = J.Str(p, "mode");
+            if (mode != null && !mode.Equals("angle", StringComparison.OrdinalIgnoreCase) && !mode.StartsWith("alt", StringComparison.OrdinalIgnoreCase))
+                throw ApiException.BadParam("mode", "one of angle | altitude");
+            double? throttle = J.Num(p, "throttle"), roll = J.Num(p, "roll"), pitch = J.Num(p, "pitch"), yaw = J.Num(p, "yaw");
+            double? altitude = J.Num(p, "target_altitude", -1e5, 1e5);
+            bool? armed = J.Has(p, "armed") ? J.Bool(p, "armed", false) : (bool?)null;
+            if (DryRun) return FlightStatus();
+            if (mode != null)
             {
                 fc.Mode = mode.StartsWith("alt", StringComparison.OrdinalIgnoreCase) ? FlightMode.AltitudeHold : FlightMode.Angle;
-                if (fc.Mode == FlightMode.AltitudeHold && !J.Has(p, "target_altitude")) fc.TargetAltitude = Math.Max(0, Mechanics!.Altitude);
+                if (fc.Mode == FlightMode.AltitudeHold && altitude == null) fc.TargetAltitude = Math.Max(0, Mechanics!.Altitude);
             }
 
             // In altitude hold the throttle stick is a climb-rate command (0.5 = hold): centre it unless given.
-            if (fc.Mode == FlightMode.AltitudeHold && (J.Has(p, "mode") || J.Bool(p, "armed", false)) && !J.Has(p, "throttle")) fc.Throttle = 0.5;
-            if (J.Num(p, "throttle") is { } t) fc.Throttle = Math.Max(0, Math.Min(1, t));
-            if (J.Num(p, "roll") is { } r) fc.RollInput = Math.Max(-1, Math.Min(1, r));
-            if (J.Num(p, "pitch") is { } pi) fc.PitchInput = Math.Max(-1, Math.Min(1, pi));
-            if (J.Num(p, "yaw") is { } y) fc.YawInput = Math.Max(-1, Math.Min(1, y));
-            if (J.Num(p, "target_altitude") is { } alt) fc.TargetAltitude = Math.Max(0, alt);
-            if (J.Has(p, "armed"))
+            if (fc.Mode == FlightMode.AltitudeHold && (mode != null || armed == true) && throttle == null) fc.Throttle = 0.5;
+            if (throttle is { } t) fc.Throttle = Math.Max(0, Math.Min(1, t));
+            if (roll is { } r) fc.RollInput = Math.Max(-1, Math.Min(1, r));
+            if (pitch is { } pi) fc.PitchInput = Math.Max(-1, Math.Min(1, pi));
+            if (yaw is { } y) fc.YawInput = Math.Max(-1, Math.Min(1, y));
+            if (altitude is { } alt) fc.TargetAltitude = Math.Max(0, alt);
+            if (armed is { } arm)
             {
-                bool arm = J.Bool(p, "armed", false);
-                if (arm && !fc.Armed && fc.Mode == FlightMode.AltitudeHold && !J.Has(p, "target_altitude")) fc.TargetAltitude = Math.Max(Mechanics!.Body.Position.Z, 0.6);
+                if (arm && !fc.Armed && fc.Mode == FlightMode.AltitudeHold && altitude == null) fc.TargetAltitude = Math.Max(Mechanics!.Body.Position.Z, 0.6);
                 fc.Armed = arm;
             }
 

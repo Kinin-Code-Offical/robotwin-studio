@@ -28,13 +28,26 @@ DEFAULT_PORT = 5555
 
 
 class RobotWinError(RuntimeError):
-    """Error returned by the server (JSON-RPC error object)."""
+    """Error returned by the server (JSON-RPC error object).
 
-    def __init__(self, code: int, message: str, method: str = ""):
+    ``reason`` is a stable English word for programs (``unknown_object``, ``invalid_param``, ``not_loaded`` …),
+    ``param`` the parameter at fault when there is one, and ``time`` the simulated time when the request had already
+    changed the simulation (a request that fails before that has changed nothing).
+    """
+
+    def __init__(self, code: int, message: str, method: str = "", data: Optional[dict] = None):
         super().__init__(f"[{code}] {message}" + (f" ({method})" if method else ""))
         self.code = code
         self.message = message
         self.method = method
+        self.data = data or {}
+        self.reason = self.data.get("reason", "")
+        self.param = self.data.get("param")
+        self.time = self.data.get("time")
+
+    @classmethod
+    def from_error(cls, err: dict, method: str = "") -> "RobotWinError":
+        return cls(err.get("code", -1), err.get("message", "?"), method, err.get("data") if isinstance(err.get("data"), dict) else None)
 
 
 class RobotWinClient:
@@ -97,25 +110,39 @@ class RobotWinClient:
         data = (json.dumps(request, separators=(",", ":"), allow_nan=False) + "\n").encode("utf-8")
         with self._lock:
             self._sock.sendall(data)
-            response = json.loads(self._readline().decode("utf-8"))
+            response = self._answer(lambda r: isinstance(r, dict) and r.get("id") == request["id"])
         if "error" in response and response["error"] is not None:
-            err = response["error"]
-            raise RobotWinError(err.get("code", -1), err.get("message", "?"), method)
+            raise RobotWinError.from_error(response["error"], method)
         return response.get("result")
+
+    def _answer(self, mine) -> Any:
+        """The next answer that is this call's: a late answer to an earlier call that timed out is dropped, not taken
+        for this one's. An error the server could not tie to a request (id null: the line was not valid JSON) ends the
+        wait with that error."""
+        while True:
+            response = json.loads(self._readline().decode("utf-8"))
+            if mine(response):
+                return response
+            if isinstance(response, dict) and response.get("id") is None and response.get("error"):
+                raise RobotWinError.from_error(response["error"])
 
     def batch(self, calls: Sequence[tuple]) -> List[Any]:
         """Several calls in one round trip: ``batch([("sensor.read", {"name": "imu"}), ...])``."""
         reqs = []
+        index: Dict[int, int] = {}
         for i, (method, params) in enumerate(calls):
-            reqs.append({"jsonrpc": "2.0", "id": i, "method": method, "params": params or {}})
+            rid = next(self._ids)
+            index[rid] = i
+            reqs.append({"jsonrpc": "2.0", "id": rid, "method": method, "params": params or {}})
         with self._lock:
             self._sock.sendall((json.dumps(reqs, allow_nan=False) + "\n").encode("utf-8"))
-            responses = json.loads(self._readline().decode("utf-8"))
+            responses = self._answer(lambda r: isinstance(r, list) and all(isinstance(x, dict) and x.get("id") in index for x in r))
         out: List[Any] = [None] * len(reqs)
         for r in responses:
+            i = index[r["id"]]
             if r.get("error"):
-                raise RobotWinError(r["error"]["code"], r["error"]["message"], calls[r["id"]][0])
-            out[r["id"]] = r.get("result")
+                raise RobotWinError.from_error(r["error"], calls[i][0])
+            out[i] = r.get("result")
         return out
 
     # ------------------------------------------------------------------ world
