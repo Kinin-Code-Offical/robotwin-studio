@@ -508,6 +508,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 }
 
                 n.GAmbient = (hc + hr) * Math.Max(0, n.Area - wet);
+                n.Power += RoomDew(n, hc, Math.Max(0, n.Area - wet), h);   // [vapour] the room's moisture: dew on it, or its condensate drying
                 // [shared] as well cooled in still air as its best-rated part says: what its surface's still-air convection and
                 // radiation fall short of are its leads, its board, its mount, which conduct whatever the air does (a draught,
                 // a prop's slipstream or a liquid cools the surface on top of them; they used to make up only the shortfall,

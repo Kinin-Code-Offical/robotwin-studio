@@ -70,8 +70,8 @@ namespace RobotTwin.CoreSim.Analysis
                 if (runner.Physics != null)
                     foreach (var l in runner.Physics.Liquids)
                         liquids.Add(new LiquidTrack { ObjectId = l.Object.Id, Name = l.Object.Name, Kind = l.Body.Kind.Id, Spacing = l.Body.Spacing });
-                // [vapour] and the puffs of vapour they give off, with them
-                var vapour = liquids.Count > 0 ? new VapourTrack() : null;
+                // [vapour] and the puffs of vapour they give off, with them, and the condensate on the parts (the room's dew too)
+                var vapour = runner.Physics != null ? new VapourTrack() : null;
                 // [render] the cables' ropes as simulated, so the replay draws them where they really were
                 var cables = new List<CableTrack>();
                 if (runner.Physics != null)
@@ -80,6 +80,13 @@ namespace RobotTwin.CoreSim.Analysis
                 void RecordLiquids()
                 {
                     if (runner.Physics == null) return;
+                    // [vapour] a liquid made during the run (the room's dew falling with no water in the world) from its first frame
+                    for (int k = liquids.Count; k < runner.Physics.Liquids.Count; k++)
+                    {
+                        var made = runner.Physics.Liquids[k];
+                        liquids.Add(new LiquidTrack { ObjectId = made.Object.Id, Name = made.Object.Name, Kind = made.Body.Kind.Id, Spacing = made.Body.Spacing });
+                    }
+
                     for (int k = 0; k < liquids.Count; k++) liquids[k].Add(runner.Time, runner.Physics.Liquids[k].Body.Snapshot());
                     vapour?.Add(runner.Time, runner.Physics.Vapour, runner.Physics.Condensate);
                     foreach (var c in cables)

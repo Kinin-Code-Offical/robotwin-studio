@@ -193,6 +193,7 @@ namespace RobotTwin.CoreSim.Analysis
             || name == "scene/contacts" || name == "scene/peak_contact"
             || name.StartsWith("machine/", StringComparison.Ordinal)   // [analysis] the machines' and fluid power's state
             || name.StartsWith("liquid/", StringComparison.Ordinal)   // [vapour] a liquid's mass, what evaporated, boiled and condensed, its steam
+            || name.StartsWith("wet/", StringComparison.Ordinal)   // [vapour] the condensate on a part (a liquid's steam, the room's dew)
             || (name.StartsWith("flex/", StringComparison.Ordinal) && (name.EndsWith("/tip", StringComparison.Ordinal) || name.EndsWith("/stress", StringComparison.Ordinal)
                 || name.EndsWith("/thermal", StringComparison.Ordinal)));   // [flex] how far it bends, how hard it is loaded
 

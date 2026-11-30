@@ -11,7 +11,8 @@ namespace RobotTwin.CoreSim.Sandbox
     // the air at its temperature holds, the excess condenses to a mist of droplets (visible steam), giving its latent heat
     // to the puff; diluted further, the mist evaporates again. A puff touching a surface colder than its dew point condenses
     // on it, its latent heat into that part; the film gathers, runs down a slope and drips back as the liquid's own
-    // particles.
+    // particles. The room's own moisture does the same on a part colder than its dew point (dew), and condensate on a part
+    // warmer than that dries back into the room.
     public sealed partial class WorldPhysics
     {
         /// <summary>[vapour] A puff of air carrying a liquid's vapour, and the mist condensed in it.</summary>
@@ -65,7 +66,12 @@ namespace RobotTwin.CoreSim.Sandbox
             public SceneBody Body = null!;
             public Vec3 Local, NormalLocal;
             public double Kg, Temperature;
-            public LiquidItem Into = null!;
+
+            /// <summary>What it is (a liquid's vapour: water off seawater).</summary>
+            public string Species = "water";
+
+            /// <summary>The liquid it falls as: the one whose steam it is, the world's own of its kind, or one made when it falls.</summary>
+            public LiquidItem? Into;
 
             /// <summary>It ran down into its liquid's pool (a glass's wall into the water): it joins it a particle at a time.</summary>
             public bool AtPool;
@@ -83,12 +89,34 @@ namespace RobotTwin.CoreSim.Sandbox
         /// </summary>
         public IReadOnlyList<(Vec3 Position, Vec3 Normal, double Kg, string Species)> Condensate =>
             _condensate.Values.Where(s => s.Kg > 0)
-                .Select(s => (s.Body.Position + s.Body.Orientation.Rotate(s.Local), s.Body.Orientation.Rotate(s.NormalLocal), s.Kg, s.Into.Body.Kind.Vapour ?? "water")).ToList();
+                .Select(s => (s.Body.Position + s.Body.Orientation.Rotate(s.Local), s.Body.Orientation.Rotate(s.NormalLocal), s.Kg, s.Species)).ToList();
+
+        /// <summary>[vapour] The condensate on each object's parts now (kg), by the object's id.</summary>
+        public Dictionary<string, double> CondensateByObject()
+        {
+            var d = new Dictionary<string, double>(StringComparer.Ordinal);
+            foreach (var s in _condensate.Values)
+                if (s.Kg > 0 && _thermalByBody.TryGetValue(s.Body, out var node))
+                {
+                    string id = node.Item.Object.Id;
+                    d[id] = (d.TryGetValue(id, out double k) ? k : 0) + s.Kg;
+                }
+
+            return d;
+        }
 
         private readonly List<VapourParcel> _vapour = new List<VapourParcel>();
         private readonly Dictionary<(SceneBody, long), CondensateSpot> _condensate = new Dictionary<(SceneBody, long), CondensateSpot>();
         private readonly Dictionary<string, (double Mixed, double Condensed)> _vapourTotals = new Dictionary<string, (double, double)>(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<LiquidItem, double> _vapourPending = new Dictionary<LiquidItem, double>();
+        private readonly HashSet<SceneBody> _steamed = new HashSet<SceneBody>();   // touched by a puff in the last vapour step
+        private readonly Dictionary<SceneBody, List<(Vec3 Local, Vec3 Normal)>> _surfaceSamples = new Dictionary<SceneBody, List<(Vec3, Vec3)>>();
+
+        /// <summary>[vapour] The room's own moisture condensed on the parts so far (dew, kg).</summary>
+        public double DewCondensed { get; private set; }
+
+        /// <summary>[vapour] The condensate that dried off the parts back into the room so far (kg).</summary>
+        public double CondensateDried { get; private set; }
         private uint _vapourSeed = 2166136261;
 
         /// <summary>[vapour] The puffs of vapour in the room now.</summary>
@@ -282,6 +310,7 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>[vapour] Moves the puffs over a thermal step, lets them meet the parts and drips what condensed.</summary>
         private void StepVapour(double h)
         {
+            _steamed.Clear();
             if (_vapour.Count == 0 && _condensate.Count == 0) return;
             double rhoRoom = RobotTwin.CoreSim.Sdk.Atmosphere.Density(_ambient, _pressure, _humidity);
             var g = Scene.Gravity;
@@ -351,6 +380,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 var n = b.Orientation.Rotate(nl);
                 var surfacePoint = v.Position - n * d;
                 var wall = b.IsStatic ? Vec3.Zero : b.PointVelocity(surfacePoint);
+                _steamed.Add(b);
                 if (d < 0.5 * r)
                 {
                     v.Position += n * (0.5 * r - d);
@@ -398,21 +428,174 @@ namespace RobotTwin.CoreSim.Sandbox
         /// [vapour] Condensate gathering on a part, by spots as far apart as the drops a film hanging under a surface breaks into
         /// (the Rayleigh–Taylor wavelength 2π·√2·l_c: water's 24 mm).
         /// </summary>
-        private void Condense(SceneBody b, Vec3 point, Vec3 normal, double kg, double tempC, LiquidItem into, string species)
+        private void Condense(SceneBody b, Vec3 point, Vec3 normal, double kg, double tempC, LiquidItem? into, string species, bool fromRoom = false)
         {
             double cell = CondensateCell(into, PureOf(species));
             var local = b.Orientation.InverseRotate(point - b.Position);
             long key = CellKey(local, cell);
             if (!_condensate.TryGetValue((b, key), out var spot))
-                _condensate[(b, key)] = spot = new CondensateSpot { Body = b, Local = local, NormalLocal = b.Orientation.InverseRotate(normal), Into = into, Temperature = tempC };
+                _condensate[(b, key)] = spot = new CondensateSpot { Body = b, Local = local, NormalLocal = b.Orientation.InverseRotate(normal), Into = into, Species = species, Temperature = tempC };
+            spot.Into ??= into;
             spot.Kg += kg;
             spot.Temperature = tempC;
+            if (fromRoom)
+            {
+                DewCondensed += kg;   // the room's own moisture: not any liquid's vapour
+                return;
+            }
+
             _vapourTotals.TryGetValue(species, out var t);
             _vapourTotals[species] = (t.Mixed, t.Condensed + kg);
         }
 
+        /// <summary>
+        /// [vapour] The room's own moisture on a part. Colder than the room air's dew point, the part gathers it (dew: a cold
+        /// can sweats) by the heat-mass analogy over its surface in the air, h_m = h/(ρ·c_p·Le^⅔) with the same h that cools
+        /// it, spread over that surface (not where it rests on something), and takes its latent heat. Warmer than the dew
+        /// point of what is on it, its condensate dries back into the room the same way over the area it wets and cools it
+        /// (not where steam touched it this step: the air there is the steam's). Returns the latent heat's power into the
+        /// part (W; negative while it dries).
+        /// </summary>
+        private double RoomDew(ThermalNode n, double hc, double area, double h)
+        {
+            if (n.Inner || !(area > 0) || !(h > 0) || n.Solids.Count == 0) return 0;
+            double ts = n.T, rhoAir = RobotTwin.CoreSim.Sdk.Atmosphere.Density(_ambient, _pressure, _humidity);
+            double alpha = (0.0241 + 7.6e-5 * ts) / (rhoAir * 1006);
+            double Hm(LiquidKind kind) => hc / (rhoAir * 1006 * Math.Pow(alpha / kind.VapourDiffusivity, 2.0 / 3));
+            var water = LiquidKind.Water;
+            double room = RoomVapour("water"), saturated = water.VapourDensity(ts);
+            if (room > saturated)
+            {
+                double kg = DepositDew(n, Hm(water) * area * (room - saturated) * h, ts);
+                return water.LatentHeatAt(ts) * kg / h;
+            }
+
+            if (_condensate.Count == 0) return 0;
+            double heat = 0;
+            foreach (var s in _condensate.Values)
+            {
+                if (!(s.Kg > 0) || !n.Solids.Contains(s.Body) || _steamed.Contains(s.Body)) continue;
+                var pure = PureOf(s.Species);
+                double over = pure.VapourDensity(ts) - RoomVapour(s.Species);
+                if (!(over > 0)) continue;
+                // over the area it wets: its drop's, or, while it is still dew's fine droplets, its cell as far as a 10 µm
+                // film of it would reach (a single cap of its mass dried a sweating can's dew thirty times too slowly)
+                double width = 2 * Math.Pow(3 * s.Kg / (2 * Math.PI * pure.Density), 1.0 / 3), cell = CondensateCell(s.Into, pure);
+                double wetted = Math.Min(cell * cell, Math.Max(Math.PI * width * width / 4, s.Kg / (pure.Density * 1e-5)));
+                double kg = Math.Min(s.Kg, Hm(pure) * wetted * over * h);
+                s.Kg -= kg;
+                CondensateDried += kg;
+                heat -= pure.LatentHeatAt(ts) * kg / h;
+            }
+
+            return heat;
+        }
+
+        /// <summary>
+        /// [vapour] Dew of <paramref name="kg"/> spread over a part's surface in the air: its sample points (a drop spacing
+        /// apart) not resting on another part or the ground. Returns what it laid (0 when nothing of it is in the air).
+        /// </summary>
+        private double DepositDew(ThermalNode n, double kg, double tempC)
+        {
+            if (!(kg > 0)) return 0;
+            var water = LiquidKind.Water;
+            double cell = CondensateCell(null, water);
+            LiquidItem? into = null;
+            foreach (var l in _liquids)
+                if (l.Body.Kind == water)
+                {
+                    into = l;
+                    break;
+                }
+
+            var at = new List<(SceneBody Body, Vec3 Point, Vec3 Normal)>();
+            foreach (var b in n.Solids)
+                foreach (var (local, nl) in SurfaceSamples(b, cell))
+                {
+                    var p = b.Position + b.Orientation.Rotate(local);
+                    if (!Covered(n, p)) at.Add((b, p, b.Orientation.Rotate(nl)));
+                }
+
+            if (at.Count == 0) return 0;
+            double share = kg / at.Count;
+            foreach (var (b, p, nw) in at) Condense(b, p, nw, share, tempC, into, "water", fromRoom: true);
+            return kg;
+        }
+
+        /// <summary>[vapour] Whether a point of a part's surface rests on another part or the ground (no air there).</summary>
+        private bool Covered(ThermalNode n, Vec3 at)
+        {
+            if (Scene.GroundEnabled && at.Z < Scene.GroundHeight(at.X, at.Y) + 1e-3) return true;
+            foreach (var o in Scene.Bodies)
+            {
+                if (!o.Collides || n.Solids.Contains(o)) continue;
+                var shape = o.EffectiveShape;
+                if (shape == null || !shape.HasSolid) continue;
+                if (shape.Kind != ShapeKind.Mesh && (at - o.Position).Length > shape.BoundingRadius + 2e-3) continue;
+                if (o.SignedDistanceSolid(shape, o.Orientation.InverseRotate(at - o.Position), 2e-3, out double d, out _) && d < 1e-3) return true;
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// [vapour] Points over a part's surface a drop spacing apart, in its own frame, with their normals: the faces of a
+        /// cube round it, a spacing apart, brought onto its solid (once per part).
+        /// </summary>
+        private List<(Vec3 Local, Vec3 Normal)> SurfaceSamples(SceneBody b, double cell)
+        {
+            if (_surfaceSamples.TryGetValue(b, out var list)) return list;
+            list = new List<(Vec3, Vec3)>();
+            var shape = b.EffectiveShape;
+            if (shape != null && shape.HasSolid)
+            {
+                double r = Math.Max(1e-4, shape.BoundingRadius);
+                int k = Math.Max(1, (int)Math.Ceiling(2 * r / cell));
+                double step = 2 * r / k;
+                var seen = new HashSet<long>();
+                for (int axis = 0; axis < 3; axis++)
+                    for (int sign = -1; sign <= 1; sign += 2)
+                        for (int i = 0; i < k; i++)
+                            for (int j = 0; j < k; j++)
+                            {
+                                double u = -r + (i + 0.5) * step, v = -r + (j + 0.5) * step, w = sign * (r + cell);
+                                var p = axis == 0 ? new Vec3(w, u, v) : axis == 1 ? new Vec3(u, w, v) : new Vec3(u, v, w);
+                                if (!b.SignedDistanceSolid(shape, p, 4 * r + 2 * cell, out double d, out var nl) || !(d > 0)) continue;
+                                var s = p - nl * d;
+                                if (seen.Add(CellKey(s, cell))) list.Add((s, nl));
+                            }
+            }
+
+            _surfaceSamples[b] = list;
+            return list;
+        }
+
+        /// <summary>
+        /// [vapour] The liquid a condensate falls as when it came from no liquid's steam (the room's dew): the world's own of its
+        /// kind, else one made for it then, its water (a drop off a cold can falls as water with no water in the world).
+        /// </summary>
+        private LiquidItem LiquidFor(string species, double tempC)
+        {
+            var pure = PureOf(species);
+            foreach (var l in _liquids)
+                if (l.Body.Kind == pure)
+                    return l;
+            var o = new WorldObject { Id = "condensate-" + pure.Id, Name = "Yoğuşan " + pure.Name.ToLowerInvariant(), Shape = "box" };
+            o.Parameters["liquid"] = pure.Id;
+            var body = new LiquidBody(o.Id, pure, 0.0025)
+            {
+                Iterations = Liquid.Iterations,
+                MaxStep = Liquid.MaxStep,
+                SleepEnabled = Liquid.Sleep,
+                CompressionTolerance = Liquid.CompressionTolerance
+            };
+            var item = new LiquidItem(o, body) { T = tempC };
+            _liquids.Add(item);
+            return item;
+        }
+
         /// <summary>[vapour] The spacing of a condensate's spots (m): its drops' Rayleigh–Taylor wavelength, a particle at least.</summary>
-        private static double CondensateCell(LiquidItem into, LiquidKind pure) => Math.Max(into.Body.Spacing, 2 * Math.PI * Math.Sqrt(2) * CapillaryLength(pure));
+        private static double CondensateCell(LiquidItem? into, LiquidKind pure) => Math.Max(into?.Body.Spacing ?? 0, 2 * Math.PI * Math.Sqrt(2) * CapillaryLength(pure));
 
         private static long CellKey(Vec3 local, double cell)
         {
@@ -440,7 +623,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 var b = s.Body;
                 var shape = b.EffectiveShape;
                 if (s.AtPool || !(s.Kg > 0) || shape == null || !shape.HasSolid) continue;
-                var pure = PureOf(s.Into.Body.Kind.Vapour ?? "water");
+                var pure = PureOf(s.Species);
                 var gl = b.Orientation.InverseRotate(Scene.Gravity);
                 var gt = gl - s.NormalLocal * gl.Dot(s.NormalLocal);   // gravity along the surface: g·sin α
                 double gs = gt.Length;
@@ -459,10 +642,14 @@ namespace RobotTwin.CoreSim.Sandbox
                 s.Local = to - nl * d;
                 s.NormalLocal = nl;
                 // into its pool: a glass's wall running down into the water
-                var body = s.Into.Body;
-                var at = b.Position + b.Orientation.Rotate(s.Local + nl * body.Radius);
-                double near = 1.5 * body.Spacing, near2 = near * near;
-                for (int i = 0; i < body.Count && !s.AtPool; i++) s.AtPool = (body.Position(i) - at).LengthSquared < near2;
+                if (s.Into is { } into)
+                {
+                    var body = into.Body;
+                    var at = b.Position + b.Orientation.Rotate(s.Local + nl * body.Radius);
+                    double near = 1.5 * body.Spacing, near2 = near * near;
+                    for (int i = 0; i < body.Count && !s.AtPool; i++) s.AtPool = (body.Position(i) - at).LengthSquared < near2;
+                }
+
                 long key = CellKey(s.Local, cell);
                 if (key != kv.Key.Item2) (moved ??= new List<((SceneBody, long), long)>()).Add((kv.Key, key));
             }
@@ -501,11 +688,18 @@ namespace RobotTwin.CoreSim.Sandbox
             foreach (var kv in _condensate)
             {
                 var s = kv.Value;
-                var body = s.Into.Body;
+                var pure = PureOf(s.Species);
+                double tate = 2 * Math.PI * CapillaryLength(pure) * pure.SurfaceTension * 0.6 / 9.81;
+                if (s.Into == null && !(s.Kg >= tate))
+                {
+                    if (s.Kg <= 0) (empty ??= new List<(SceneBody, long)>()).Add(kv.Key);
+                    continue;
+                }
+
+                var body = (s.Into ??= LiquidFor(s.Species, s.Temperature)).Body;
                 double m = body.Mass;
                 if (!(m > 0)) continue;
-                var pure = PureOf(s.Into.Body.Kind.Vapour ?? "water");
-                double drop = s.AtPool ? m : Math.Max(m, 2 * Math.PI * CapillaryLength(pure) * pure.SurfaceTension * 0.6 / 9.81);
+                double drop = s.AtPool ? m : Math.Max(m, tate);
                 while (s.Kg >= drop)
                 {
                     int count = Math.Max(1, (int)Math.Floor(drop / m));

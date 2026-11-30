@@ -196,6 +196,104 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True(ran > 0.6, "most of what condensed over the glass ran down to the edge");
         }
 
+        /// <summary>A 60 mm steel block resting on the floor at a temperature, in a 25 °C room at a humidity.</summary>
+        private static (WorldPhysics Physics, WorldObject Block) ColdBlock(double humidity, double tempC)
+        {
+            var w = new WorldDocument();
+            var block = w.AddBody("box", 0.06, 0.06, 0.06, new WorldPose(), "steel");
+            block.IsStatic = true;
+            block.MassKg = 7850 * 0.06 * 0.06 * 0.06;
+            block.Parameters["temperature"] = F(tempC);
+            w.Environment.AmbientC = 25;
+            w.Sdk.Atmosphere.Humidity = humidity;
+            return (Build(w), block);
+        }
+
+        /// <summary>
+        /// [vapour] Dew from the room's own moisture: a 5 °C steel block in a 25 °C room at 60 % (dew point 16.7 °C) gathers
+        /// it with no liquid in the world, by the heat-mass analogy over its surface in the air, and takes its latent heat:
+        /// it warms faster than its twin in a dry room by just that heat. Nothing gathers under it, where it rests on the
+        /// floor; a block above the dew point gathers none.
+        /// </summary>
+        [Fact]
+        public void AColdBlockGathersTheRoomsDewAndItsLatentHeat()
+        {
+            var (humid, block) = ColdBlock(0.6, 5);
+            var (dry, _) = ColdBlock(0, 5);
+            var (warm, _) = ColdBlock(0.6, 20);
+            for (int i = 0; i < 10000; i++)
+            {
+                humid.Advance(1e-3, null);
+                dry.Advance(1e-3, null);
+                warm.Advance(1e-3, null);
+            }
+
+            var steel = RobotTwin.CoreSim.Analysis.Fem.StructuralMaterial.For("steel");
+            double capacity = block.MassKg!.Value * steel.SpecificHeat;
+            double th = humid.TemperatureOf(block.Id), td = dry.TemperatureOf(block.Id);
+            double latent = humid.DewCondensed * LiquidKind.Water.LatentHeatAt(0.5 * (5 + th)), extra = (th - td) * capacity;
+            var drops = humid.Condensate;
+            _out.WriteLine($"10 s: dew {humid.DewCondensed * 1e6:F1} mg in {drops.Count} spots ({drops.Sum(d => d.Kg) * 1e6:F1} mg on it), latent {latent:F2} J; " +
+                           $"the block {th:F3} °C, its dry twin {td:F3} °C: {extra:F2} J more; the lowest spot's normal z {drops.Min(d => d.Normal.Z):F2}; at 20 °C {warm.DewCondensed * 1e6:F2} mg");
+            Assert.True(humid.DewCondensed > 1e-6, "the cold block gathers the room's moisture");
+            Assert.Equal(0, dry.DewCondensed);
+            Assert.Equal(0, warm.DewCondensed);   // above the room's dew point
+            Assert.InRange(extra, 0.9 * latent, 1.1 * latent);   // and takes its latent heat
+            Assert.InRange(drops.Sum(d => d.Kg), 0.999 * humid.DewCondensed, 1.001 * humid.DewCondensed);
+            Assert.True(drops.All(d => d.Normal.Z > -0.5), "none under it, where it rests on the floor");
+            Assert.Empty(humid.Liquids);   // it has not fallen yet
+        }
+
+        /// <summary>
+        /// [vapour] Dew runs and falls: on a 5 °C steel plate standing in a 35 °C room at 90 % its drops grow until they run
+        /// down (Furmidge), gather at its bottom edge and fall at Tate's mass. With no water in the world they fall as water
+        /// made for them, which lands on the floor.
+        /// </summary>
+        [Fact]
+        public void DewRunsDownAColdPlateAndFallsAsWater()
+        {
+            var w = new WorldDocument();
+            var plate = w.AddBody("box", 0.2, 0.01, 0.2, new WorldPose { Z = 0.1 }, "steel");
+            plate.IsStatic = true;
+            plate.MassKg = 7850 * 0.2 * 0.01 * 0.2;
+            plate.Parameters["temperature"] = "5";
+            w.Environment.AmbientC = 35;
+            w.Sdk.Atmosphere.Humidity = 0.9;
+            var p = Build(w);
+            double first = double.NaN;
+            for (int i = 1; i <= 120000; i++)
+            {
+                p.Advance(1e-3, null);
+                if (double.IsNaN(first) && p.Liquids.Count > 0) first = i * 1e-3;
+            }
+
+            var made = p.Liquids.SingleOrDefault();
+            double lowest = made == null ? double.NaN : Enumerable.Range(0, made.Body.Count).Min(k => made.Body.Position(k).Z);
+            _out.WriteLine($"120 s: dew {p.DewCondensed * 1e3:F2} g, on the plate {p.Condensate.Sum(d => d.Kg) * 1e3:F2} g (the heaviest {p.Condensate.Max(d => d.Kg) * 1e6:F0} mg, lowest at {p.Condensate.Min(d => d.Position.Z) * 1e3:F0} mm); " +
+                           $"the first drop fell at {first:F1} s; fallen {made?.Condensed * 1e3 ?? 0:F2} g as '{made?.Object.Name}', its lowest particle at {lowest * 1e3:F0} mm");
+            Assert.NotNull(made);
+            Assert.True(made!.Condensed > 0, "drops fall");
+            Assert.True(lowest < 0.05, "onto the floor");
+        }
+
+        /// <summary>
+        /// [vapour] Dew dries off a part warmed above the dew point: it evaporates into the room over the area it wets and the
+        /// latent heat it takes cools the part; every gram dried is gone from it.
+        /// </summary>
+        [Fact]
+        public void DewDriesOffAPartWarmedAboveTheDewPoint()
+        {
+            var (p, block) = ColdBlock(0.6, 5);
+            for (int i = 0; i < 10000; i++) p.Advance(1e-3, null);
+            double before = p.Condensate.Sum(d => d.Kg);
+            p.SetTemperature(block.Id, 40);
+            for (int i = 0; i < 5000; i++) p.Advance(1e-3, null);
+            double after = p.Condensate.Sum(d => d.Kg);
+            _out.WriteLine($"dew {before * 1e6:F2} mg at 5 °C; warmed to 40 °C, 5 s later {after * 1e6:F2} mg (dried {p.CondensateDried * 1e6:F2} mg)");
+            Assert.True(p.CondensateDried > 0.1 * before, "it dries (a 10 µm film of dew at 40 °C has a time constant of ~28 s: 16 % in 5 s)");
+            Assert.InRange(after, before - p.CondensateDried - 1e-12, before - p.CondensateDried + 1e-12);
+        }
+
         /// <summary>
         /// [vapour] The steam template: the hot stone boils the water, the steam shows as mist over the glass, condenses under the
         /// lid (which warms) and drips back; the water stays at its boiling point while the stone is hot.

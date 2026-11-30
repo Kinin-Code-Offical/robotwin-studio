@@ -242,6 +242,8 @@ Blok düşerken hücre 3,3 mm'dir ve akış hâlâ gelişmektedir (cisim ivmelen
 | Kaynayan suyun üstündeki soğuk çelik kapak, 3 s: gizli ısıdan ısınma / kapağın fazladan ısınması (duyulur ısı da) | 4,04 K | 4,4 K | — | — | ≥ %80'i |
 | Damla kütlesi (Tate, 2π·l_c·σ·0,6/g) / aralığı (Rayleigh–Taylor 2π√2·l_c), su | 75 mg / 24 mm | 75 mg / 24 mm | — | — | tanım |
 | Furmidge eşiği, çelikteki su (temas açısı 70° ± 10°): dik duvarda kayan damla / Tate kütlesinden (75 mg) önce aktığı eğim | 7 mg / 12° | 7 mg / 12° | — | — | tanım |
+| 5 °C'lik 60 mm çelik blok, 25 °C ve %60 oda, 10 s: çiyin gizli ısısı / kuru odadaki eşine göre fazladan ısınması | eşit | 38,27 / 38,21 J | −0,06 J | −0,2 % | ±10 % |
+| Aynı blok 40 °C'ye ısıtılınca 5 s'de kuruyan çiy (10 µm'lik filmin zaman sabiti ~28 s) | %16 | %16 | — | — | ≥ %10 |
 | 25° eğik soğuk çelik kapak, kaynayan su, 8 s: yoğuşanın alt kenara akan ya da oradan damlayan payı | çoğu | %81 | — | — | ≥ %60 |
 | Kaynayan su ve soğuk kapak, ısıtan blok milyarda bir kelvin farklı beş koşu: 3 s'de / 12 s'de yoğuşan (parçacıklar başka yoldan gider, toplam aynı kalır) | aynı | 0,174–0,176 / 0,654–0,660 g | — | ±1 % | ±15 % |
 | Etil alkol (20 °C) ve su (60 °C) buharı, 0,5 s sonra ortalama düşey hız | çöker / yükselir | −0,009 / +0,043 m/s | — | — | < 0 / > 0,02 |
@@ -252,7 +254,7 @@ Baraj yıkılması deneyinde kapak bir anda kalkmadığı için sayısal yöntem
 
 Buharlaşmada küçük kap metrekare başına havuzdan hızlıdır (sınır tabakası incedir); tablo bir metrekareyi Shah'ın havuz verisiyle karşılaştırır. Kaynama noktası Antoine denkleminden, gizli ısı Watson'ın bağıntısından gelir.
 
-**Test, kaynak, koşullar ve geçerlilik:** `LiquidTests`, `SharedPhysicsTests` (sıvının ıslattığı yüzeyden aldığı ısı, buharlaşma, kaynama), `VapourTests`, `GoldenTraceTests` (Windows'ta kaydedilen izler: her platform ve milyarda bir kelvin dürtülmüş dünya onlarda kalır). Referanslar: hidrostatik basınç ve kaldırma, Martin ve Moyce 1952 baraj yıkılması deneyi, Shah 2012 (havuz buharlaşması), buhar tabloları. Koşullar: su 998,2 kg/m³, boyutlar satırlarda. Geçerlilik: [Sıvılar](../fizik/07-sivilar.md) bölümünün Sınırlar kısmı.
+**Test, kaynak, koşullar ve geçerlilik:** `LiquidTests`, `SharedPhysicsTests` (sıvının ıslattığı yüzeyden aldığı ısı, buharlaşma, kaynama), `VapourTests` (buhar, akan yoğuşma, çiy), `GoldenTraceTests` (Windows'ta kaydedilen izler: her platform ve milyarda bir kelvin dürtülmüş dünya onlarda kalır). Referanslar: hidrostatik basınç ve kaldırma, Martin ve Moyce 1952 baraj yıkılması deneyi, Shah 2012 (havuz buharlaşması), buhar tabloları. Koşullar: su 998,2 kg/m³, boyutlar satırlarda. Geçerlilik: [Sıvılar](../fizik/07-sivilar.md) bölümünün Sınırlar kısmı.
 
 ## 7. Gaz ve roket
 

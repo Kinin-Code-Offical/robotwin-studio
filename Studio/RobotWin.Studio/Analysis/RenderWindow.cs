@@ -1624,6 +1624,8 @@ namespace RobotWin.Studio.Analysis
 
             public System.Collections.Generic.IReadOnlyList<RobotTwin.CoreSim.Analysis.VapourTrack.Drop>? DropsNow => Vapour?.DropsAt(Vapour.FrameAt(Time + 1e-9));
 
+            public System.Collections.Generic.IReadOnlyList<string> MadeLiquidIds => Liquids?.Where(l => l.ObjectId.StartsWith("condensate-", System.StringComparison.Ordinal)).Select(l => l.ObjectId).ToList() ?? new System.Collections.Generic.List<string>();
+
             /// <summary>[render] Recorded cable ropes of the shown result.</summary>
             public System.Collections.Generic.List<RobotTwin.CoreSim.Analysis.CableTrack>? Cables { get; set; }
 

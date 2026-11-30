@@ -32,12 +32,15 @@ namespace RobotTwin.CoreSim.Analysis
             public Channel? LiquidMass, LiquidEvaporated, LiquidBoiled;   // [shared] a liquid's mass and its vapour
             public Channel? LiquidVapour, LiquidMist, LiquidCondensed;   // [vapour] its vapour in the air, as mist, condensed back
             public Channel? LiquidVapourPeak, LiquidMistPeak;   // [vapour] its densest puff's vapour and mist (what the views show)
+            public Channel? Wet;   // [vapour] the condensate on it now (a liquid's steam, the room's dew)
             public Channel[]? FlexPieces;   // 7 per piece: x y z qw qx qy qz
         }
 
         internal static List<PoseChannels> PoseRecorder(WorldDocument world, ChannelStore store)
         {
             var list = new List<PoseChannels>();
+            // [vapour] condensate can gather on the parts where a liquid steams or the room's air is humid
+            bool damp = world.Sdk.Atmosphere.Humidity > 0 || world.Objects.Any(WorldPhysics.IsLiquid);
             foreach (var o in world.Objects)
             {
                 string id = o.Id;
@@ -59,6 +62,7 @@ namespace RobotTwin.CoreSim.Analysis
                     RodForce = WorldPhysics.HasLinkage(o) ? store.Get("aero/" + id + "/rod", o.Name + " · itme çubuğu kuvveti (+ çekme)", "N", "Uçuş/İtme çubuğu") : null
                 });
                 var pc = list[list.Count - 1];
+                if (damp && !WorldPhysics.IsLiquid(o)) pc.Wet = store.Get("wet/" + id, o.Name + " · üstündeki yoğuşma", "g", "Sıvılar/Yoğuşma");
                 if (WorldPhysics.IsVessel(o))
                 {
                     // [gas] the chamber and the jet, for graphs and for drawing the plume in the replay
@@ -126,6 +130,7 @@ namespace RobotTwin.CoreSim.Analysis
 
         internal static void RecordPoses(WorldPhysics? physics, ChannelStore store, List<PoseChannels> list, WorldDocument world)
         {
+            var wet = physics?.CondensateByObject();
             foreach (var p in list)
             {
                 Vec3 pos;
@@ -151,6 +156,7 @@ namespace RobotTwin.CoreSim.Analysis
                 store.Set(p.Qz, q.Z);
                 store.Set(p.Port, physics?.PortAngle(p.Id) ?? 0);
                 store.Set(p.Temp, physics?.TemperatureOf(p.Id) ?? world.Environment.AmbientC);
+                if (p.Wet != null) store.Set(p.Wet, (wet != null && wet.TryGetValue(p.Id, out double kg) ? kg : 0) * 1000);
                 if (p.GasP != null)
                 {
                     var g = physics?.GasOf(p.Id);

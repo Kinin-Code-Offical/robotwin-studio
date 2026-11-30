@@ -41,6 +41,10 @@ namespace RobotWin.Studio.World
                 foreach (var o in World.Objects)
                     if (WorldPhysics.IsLiquid(o) && pb.LiquidAt(o.Id) is { } rec)
                         sources.Add((o, LiquidKind.Find(rec.Kind), rec.Positions, rec.Spacing, rec.Velocities));
+                // [vapour] a liquid the run made (the room's dew fallen): no object of the world
+                foreach (var id in pb.MadeLiquidIds)
+                    if (pb.LiquidAt(id) is { } made)
+                        sources.Add((new WorldObject { Id = id, Name = id }, LiquidKind.Find(made.Kind), made.Positions, made.Spacing, made.Velocities));
             }
             else if (physics != null)
             {

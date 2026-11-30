@@ -28,6 +28,9 @@ namespace RobotWin.Studio.World
         /// <summary>[vapour] The puffs of vapour at the replay frame (null when none were recorded).</summary>
         System.Collections.Generic.IReadOnlyList<RobotTwin.CoreSim.Analysis.VapourTrack.Puff>? VapourNow => null;
 
+        /// <summary>[vapour] The liquids recorded that are no object of the world (made during the run: the room's dew fallen).</summary>
+        System.Collections.Generic.IReadOnlyList<string> MadeLiquidIds => System.Array.Empty<string>();
+
         /// <summary>[vapour] The condensate on the parts at the replay frame (null when none was recorded).</summary>
         System.Collections.Generic.IReadOnlyList<RobotTwin.CoreSim.Analysis.VapourTrack.Drop>? DropsNow => null;
 

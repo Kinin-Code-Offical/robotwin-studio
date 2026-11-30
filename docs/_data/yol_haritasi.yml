@@ -3142,10 +3142,11 @@ asamalar:
     kanit: ExperimentTests; 13-deneyler.md:32 (Monte Carlo toleranslar)
   - id: e-ciy
     baslik: Oda neminden çiy
-    ayrinti: Çiy bugün yalnız bir sıvının buharından oluşuyor; odanın kendi nemi soğuk yüzeyde yoğuşmuyor.
+    ayrinti: 'Çiy noktasının altındaki parça odanın nemini topluyor ve gizli ısısını alıyor (5 °C blokta %0,2 içinde); üstünde yoğuşma kuruyor; dünyada su yoksa düşen damla yeni bir su oluyor.'
     alan: Sıvı ve ısı
     oncelik: P3
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-11-30
     eski: yalnız oda neminden çiy
   - id: e-film
     baslik: Eğik yüzeyde film akışı

@@ -242,6 +242,8 @@ While the block falls, the cell is 3.3 mm and the flow is still developing (the 
 | A cold steel lid over boiling water, 3 s: warming from the latent heat / the lid's extra warming (sensible heat too) | 4.04 K | 4.4 K | — | — | ≥ 80 % of it |
 | Drop mass (Tate, 2π·l_c·σ·0.6/g) / spacing (Rayleigh–Taylor 2π√2·l_c), water | 75 mg / 24 mm | 75 mg / 24 mm | — | — | definition |
 | Furmidge's threshold, water on steel (contact angle 70° ± 10°): the drop that slides on a wall / the tilt at which it runs before Tate's mass (75 mg) | 7 mg / 12° | 7 mg / 12° | — | — | definition |
+| A 60 mm steel block at 5 °C, 25 °C room at 60 %, 10 s: the dew's latent heat / its extra warming over its twin in a dry room | equal | 38.27 / 38.21 J | −0.06 J | −0.2 % | ±10 % |
+| The same block warmed to 40 °C: the dew dried in 5 s (a 10 µm film's time constant ~28 s) | 16 % | 16 % | — | — | ≥ 10 % |
 | A cold steel lid tilted 25° over boiling water, 8 s: the share of the condensate that ran to its low edge or dripped off it | most | 81 % | — | — | ≥ 60 % |
 | Boiling water under a cold lid, five runs with the heating block a billionth of a kelvin apart: condensed in 3 s / 12 s (the particles take other paths, the totals stay) | the same | 0.174–0.176 / 0.654–0.660 g | — | ±1 % | ±15 % |
 | Ethanol (20 °C) and water (60 °C) vapour, mean vertical speed after 0.5 s | sinks / rises | −0.009 / +0.043 m/s | — | — | < 0 / > 0.02 |
@@ -252,7 +254,7 @@ Numerical methods usually run 5–10 % ahead of the dam-break experiment, whose 
 
 A small dish evaporates faster per square metre than a pool (its boundary layer is thinner); the table compares a square metre with Shah's pool data. The boiling point comes from Antoine's equation, the latent heat from Watson's relation.
 
-**Test, source, conditions and validity:** `LiquidTests`, `SharedPhysicsTests` (the heat a liquid takes from the surface it wets, evaporation, boiling), `VapourTests`, `GoldenTraceTests` (traces recorded on Windows: every platform, and a world nudged by a billionth of a kelvin, stays on them). References: hydrostatic pressure and buoyancy, the dam-break experiment of Martin and Moyce 1952, Shah 2012 (pool evaporation), steam tables. Conditions: water 998.2 kg/m³, sizes in the rows. Validity: the Limits part of [Liquids](../physics/07-liquids.md).
+**Test, source, conditions and validity:** `LiquidTests`, `SharedPhysicsTests` (the heat a liquid takes from the surface it wets, evaporation, boiling), `VapourTests` (steam, running condensate, dew), `GoldenTraceTests` (traces recorded on Windows: every platform, and a world nudged by a billionth of a kelvin, stays on them). References: hydrostatic pressure and buoyancy, the dam-break experiment of Martin and Moyce 1952, Shah 2012 (pool evaporation), steam tables. Conditions: water 998.2 kg/m³, sizes in the rows. Validity: the Limits part of [Liquids](../physics/07-liquids.md).
 
 ## 7. Gas and rockets
 
