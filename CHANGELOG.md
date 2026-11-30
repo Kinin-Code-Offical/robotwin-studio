@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **The render says what the air flow costs:** under the air flow box and on its tooltip, why it starts on or off and about how long it takes at the chosen accuracy when anything moves (the lattice spends its accuracy's budget at about 94 million cell updates a second: ~16 s at Standard, ~53 s at Fine).
 - **A pin on a flexible body reads its piece's stress:** in the stress view a pin on a bending ruler, plate or arch gives the stress of the piece under it (the recorded `flexs/<id>/<k>` channel) and rides the piece as the body bends.
 - **Replaced values are reported:** a size, mass, place or joint axis no part can have (NaN, ∞, 1e308), which the physics now replaces where it reads it, is listed in the Problems panel under "Run inputs" after the world starts (a row selects the part), and headless in `sim.status` as `input_issues` with a warning event each at the start.
 - **Joined bodies of very different masses are measured:** a weight hung from two hinged 10 g links opens the joints at rest by 0.017 mm at 1:1, 0.87 mm at 100:1 and 8.8 mm at 1000:1. More solver passes do not change it, because it is the soft constraint's give on the light link. The mechanics page's validity range now gives these figures, and the test keeps them (d20-13). The exact solve that removes the give is planned for 0.12 (d2-1).
@@ -33,6 +34,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **The liquid's pressure patches are drawn as the map's cells:** two particle spacings wide, where a cell's area (the wetted part of it, small at an edge or a curved wall) made them shrink.
 - **The render's air flow starts on only where there is air to move:** with no wind and no part that pushes air (a propeller, a wing) the 3D air flow box starts off, and a line under it says why it is on or off. It took 80 % of a servo arm's render (64 of 80 s, measured); with it off the same 0.4 s render takes 11 s. Turn it on to see the air of the moving parts.
 - **A render says where its time went, and spends less of it:** its log ends with the time of each part: setup, the physics steps by subsystem (bodies, liquids, cables, heat, drives and air, circuit and firmware), recording, stress solutions, air flow, the heat field and checks. The air flow's lattice updates 94 million cells a second instead of 60, with the same numbers to the bit. A liquid in a render finer than 1 ms first comes to rest at 1 ms, then settles at its own step: the boiling-water example's 0.1 s render took 84 s and now takes 41, its water settling in 18 s instead of 52.
 - **The API's line-length error is in English with a reason** (`line_too_long`), as every other API error.

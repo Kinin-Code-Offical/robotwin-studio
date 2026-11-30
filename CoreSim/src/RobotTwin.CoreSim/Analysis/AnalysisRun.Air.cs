@@ -35,7 +35,7 @@ namespace RobotTwin.CoreSim.Analysis
         }
 
         /// <summary>Lattice cell updates a render may spend on the air, by accuracy (the cell size grows to fit).</summary>
-        private static double AirBudget(AccuracyPreset a) => a switch
+        public static double AirBudget(AccuracyPreset a) => a switch
         {
             AccuracyPreset.Fast => 4e8,
             AccuracyPreset.Standard => 1.5e9,

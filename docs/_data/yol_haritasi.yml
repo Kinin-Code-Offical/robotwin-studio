@@ -2221,6 +2221,7 @@ asamalar:
     tarih: 2026-12-01
     commit: 75085929
     eski: render 77 s sürdü
+    arayuz: 'Hava akışı yalnız dünyada rüzgâr ya da hava iten bir parça varsa açık başlar (servo kolda render 80 s → 11 s, f36867cf); kutunun altında ve ipucunda nedeni ve seçili doğrulukla tahmini süresi yazar.'
   - id: e-render-fizik
     baslik: Render analizlerinin fizik tabanı
     ayrinti: 'Render gerilme, kuvvet, hız, sıcaklık, elektrik, basınç, hava akışı, buhar ve parçalardaki yoğuşmayı kaydediyor; 30 Kasım''da kirişin parça parça gerilmesi, sıvının sıcaklığı ve en sıcak buharı da eklendi. Renk kiplerinin fizik tarafı (hangi kip, aralığı, bir anki değeri, sıvı parçacıklarının hızı) çekirdekte: RenderColourModes. 1 Aralık''ta pencereye bağlandı: gerilme kipinde esnek gövdeler parça parça, çözülen parçalarla tek ölçekte (akma ölçeğinde kendi malzemelerinin akmasına göre); ısı kamerası sıvıyı ve buharın her bulutunu sıcaklığıyla boyuyor. Kalan: plakanın hücre gerilmeleri, parçanın içindeki sıcaklık alanı (bugün tek sıcaklık), radyo bağlantıları.'

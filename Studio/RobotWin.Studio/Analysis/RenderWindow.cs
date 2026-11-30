@@ -326,7 +326,25 @@ namespace RobotWin.Studio.Analysis
             // only where there is air to move (wind, a propeller, a wing), and says why it is on or off.
             var (moves, why) = AirMoves(_world);
             _aero.IsChecked = moves;
-            air.Children.Add(new TextBlock { Text = why, Style = (Style)Application.Current.FindResource("Text.Caption"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6) });
+            air.Children.Add(new TextBlock { Text = why, Style = (Style)Application.Current.FindResource("Text.Caption"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 2) });
+            // the cost as measured: the air spends its accuracy's lattice budget when anything moves (~94 million cell
+            // updates a second on a desktop processor), whatever the recording's length
+            var cost = new TextBlock { Style = (Style)Application.Current.FindResource("Text.Caption"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6) };
+            void Cost()
+            {
+                var a = _accuracy.SelectedItem is ComboBoxItem { Tag: AccuracyPreset p } ? p : AccuracyPreset.Fine;
+                cost.Text = Shell.Lang.T(string.Format(CultureInfo.CurrentCulture, "Bu doğrulukla tahminen ~{0} s sürer (bir şey kıpırdıyorsa).", Math.Max(1, Math.Round(AnalysisRun.AirBudget(a) / 94e6))));
+            }
+
+            string tip = _aero.ToolTip as string ?? string.Empty;
+            Cost();
+            _aero.ToolTip = Shell.Lang.T(tip) + "\n" + Shell.Lang.T(why) + " " + cost.Text;   // the reason and the cost on the box too, the details folded
+            _accuracy.SelectionChanged += (_, _) =>
+            {
+                Cost();
+                _aero.ToolTip = Shell.Lang.T(tip) + "\n" + Shell.Lang.T(why) + " " + cost.Text;
+            };
+            air.Children.Add(cost);
             air.Children.Add(_tunnel);
             air.Children.Add(tunnel);
             left.Children.Add(Group("Kayıt", record));

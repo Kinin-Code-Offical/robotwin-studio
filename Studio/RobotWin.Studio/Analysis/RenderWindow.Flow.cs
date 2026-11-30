@@ -221,13 +221,15 @@ namespace RobotWin.Studio.Analysis
             var patches = track.Frames[f];
             if (patches.Length == 0) return;
             double pmax = Math.Max(1, track.Frames.SelectMany(x => x).Select(p => (double)p.Pressure).DefaultIfEmpty(0).Max());
+            // the pressure map's cells are two particle spacings wide
+            double side = 2 * (_result.Liquids.Select(l => l.Spacing).Where(x => x > 0).DefaultIfEmpty(0.0025).Max());
             var mesh = new MeshGeometry3D();
             foreach (var p in patches)
             {
                 var nrm = p.Normal.LengthSquared > 1e-12 ? p.Normal.Normalized() : Vec3.UnitZ;
                 var a = Math.Abs(nrm.Z) < 0.9 ? nrm.Cross(Vec3.UnitZ).Normalized() : nrm.Cross(Vec3.UnitX).Normalized();
                 var b = nrm.Cross(a);
-                double half = Math.Sqrt(Math.Max(1e-10, p.Area)) * 0.48;
+                double half = side * 0.48;   // a cell's side (its Area is the wetted part of it, small at an edge)
                 var c = p.Position + nrm * 0.0004;   // just off the surface, so it is not lost in it
                 int b0 = mesh.Positions.Count;
                 double tex = Math.Max(0.002, Math.Min(0.998, p.Pressure / pmax));
