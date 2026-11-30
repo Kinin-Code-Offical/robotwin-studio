@@ -151,8 +151,9 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>
         /// [vapour] What left a liquid as vapour in this thermal step (kg) rises from its surface as a puff of the air just over
         /// it: saturated at the liquid's temperature, so as big as holds that vapour over the room's (V = m/(ρ_sat − ρ_room)),
-        /// over one of its top particles, moving up as fast as the vapour leaves (its volume flux over the surface: Stefan's
-        /// outflow, 0.1 m/s off boiling water). Mixing that saturated hot air with the room's cold air is what makes steam.
+        /// over a column of its pools' free surface picked at random (the vapour leaves the surface evenly), moving up as fast
+        /// as the vapour leaves (its volume flux over the surface: Stefan's outflow, 0.1 m/s off boiling water). Mixing that
+        /// saturated hot air with the room's cold air is what makes steam.
         /// </summary>
         private void EmitVapour(LiquidItem l, double kg, double h)
         {
@@ -171,23 +172,35 @@ namespace RobotTwin.CoreSim.Sandbox
 
             double r = Math.Pow(3 * pending / excess / (4 * Math.PI), 1.0 / 3);
             _vapourPending[l] = 0;
-            // over a particle of its bulk's top layer (a drop thrown onto the glass's rim or hanging under a lid is not its surface)
-            bool bulk = false;
-            for (int i = 0; i < l.Body.Count && !bulk; i++) bulk = l.Body.InBulk(i);
-            double top = double.MinValue;
+            // over its pools' free surface: each spacing-wide column's highest particle, one column picked at random. A splash
+            // thrown onto the glass's rim or under a lid, or a drop hanging there, is not its surface: when a splash of a dozen
+            // particles under a lid's overhang was taken for it (the highest of the liquid's bulk), every puff after it rose
+            // over the lid instead of meeting it, and a billionth of a kelvin decided whether the lid dripped (H14)
+            var pool = l.Body.Pools();
+            double inv = 1 / l.Body.Spacing;
+            var columns = new Dictionary<(long, long), int>();
+            var tops = new List<int>();
             for (int i = 0; i < l.Body.Count; i++)
-                if (!bulk || l.Body.InBulk(i)) top = Math.Max(top, l.Body.Position(i).Z);
-            var candidates = new List<int>();
-            for (int i = 0; i < l.Body.Count; i++)
-                if ((!bulk || l.Body.InBulk(i)) && l.Body.Position(i).Z > top - 1.5 * l.Body.Spacing) candidates.Add(i);
-            var at = l.Body.Position(candidates[(int)(VapourRandom() * candidates.Count) % candidates.Count]);
+            {
+                if (!pool[i]) continue;
+                var q = l.Body.Position(i);
+                var c = ((long)Math.Floor(q.X * inv), (long)Math.Floor(q.Y * inv));
+                if (!columns.TryGetValue(c, out int k))
+                {
+                    columns[c] = tops.Count;
+                    tops.Add(i);
+                }
+                else if (q.Z > l.Body.Position(tops[k]).Z) tops[k] = i;
+            }
+
+            var at = l.Body.Position(tops[(int)(VapourRandom() * tops.Count) % tops.Count]);
             double rise = kg / h / Math.Max(1e-6, saturated * area);
             if (_vapour.Count >= MaxVapourParcels) Dissolve(0);
             _vapour.Add(new VapourParcel
             {
                 Source = l,
                 Species = species,
-                Position = new Vec3(at.X, at.Y, top + l.Body.Radius + 0.5 * r),
+                Position = new Vec3(at.X, at.Y, at.Z + l.Body.Radius + 0.5 * r),
                 Velocity = Scene.WindAt(at) + new Vec3(0, 0, Math.Min(1.0, rise)),
                 Radius = r,
                 Vapour = pending,

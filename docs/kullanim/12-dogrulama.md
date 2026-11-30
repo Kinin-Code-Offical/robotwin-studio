@@ -241,6 +241,7 @@ Blok düşerken hücre 3,3 mm'dir ve akış hâlâ gelişmektedir (cisim ivmelen
 | Buharın korunumu: buharlaşan = havada + sis + odaya karışan + yoğuşan | 0,093 g | 0,092 g (henüz parsel olmayan 3 mm altı pay bekler) | — | −1 % | ±2 % |
 | Kaynayan suyun üstündeki soğuk çelik kapak, 3 s: gizli ısıdan ısınma / kapağın fazladan ısınması (duyulur ısı da) | 4,04 K | 4,4 K | — | — | ≥ %80'i |
 | Damla kütlesi (Tate, 2π·l_c·σ·0,6/g) / aralığı (Rayleigh–Taylor 2π√2·l_c), su | 75 mg / 24 mm | 75 mg / 24 mm | — | — | tanım |
+| Kaynayan su ve soğuk kapak, ısıtan blok milyarda bir kelvin farklı beş koşu: 3 s'de / 12 s'de yoğuşan (parçacıklar başka yoldan gider, toplam aynı kalır) | aynı | 0,174–0,176 / 0,654–0,660 g | — | ±1 % | ±15 % |
 | Etil alkol (20 °C) ve su (60 °C) buharı, 0,5 s sonra ortalama düşey hız | çöker / yükselir | −0,009 / +0,043 m/s | — | — | < 0 / > 0,02 |
 
 Bardaktaki suyun başlangıçtaki ortalama hızı, bu testte güçsüz servoya asılı bardağın hafif sallanmasından ve PBF'nin serbest yüzeyindeki birkaç parçacığın titreşiminden gelir; render'ın 0,1 ms adımında sıkışma %0,01'e iner.
@@ -249,7 +250,7 @@ Baraj yıkılması deneyinde kapak bir anda kalkmadığı için sayısal yöntem
 
 Buharlaşmada küçük kap metrekare başına havuzdan hızlıdır (sınır tabakası incedir); tablo bir metrekareyi Shah'ın havuz verisiyle karşılaştırır. Kaynama noktası Antoine denkleminden, gizli ısı Watson'ın bağıntısından gelir.
 
-**Test, kaynak, koşullar ve geçerlilik:** `LiquidTests`, `SharedPhysicsTests` (sıvının ıslattığı yüzeyden aldığı ısı, buharlaşma, kaynama). Referanslar: hidrostatik basınç ve kaldırma, Martin ve Moyce 1952 baraj yıkılması deneyi, Shah 2012 (havuz buharlaşması), buhar tabloları. Koşullar: su 998,2 kg/m³, boyutlar satırlarda. Geçerlilik: [Sıvılar](../fizik/07-sivilar.md) bölümünün Sınırlar kısmı.
+**Test, kaynak, koşullar ve geçerlilik:** `LiquidTests`, `SharedPhysicsTests` (sıvının ıslattığı yüzeyden aldığı ısı, buharlaşma, kaynama), `VapourTests`, `GoldenTraceTests` (Windows'ta kaydedilen izler: her platform ve milyarda bir kelvin dürtülmüş dünya onlarda kalır). Referanslar: hidrostatik basınç ve kaldırma, Martin ve Moyce 1952 baraj yıkılması deneyi, Shah 2012 (havuz buharlaşması), buhar tabloları. Koşullar: su 998,2 kg/m³, boyutlar satırlarda. Geçerlilik: [Sıvılar](../fizik/07-sivilar.md) bölümünün Sınırlar kısmı.
 
 ## 7. Gaz ve roket
 

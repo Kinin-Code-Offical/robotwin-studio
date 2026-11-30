@@ -218,10 +218,63 @@ namespace RobotTwin.CoreSim.Mechanics
         public int ParticleId(int i) => _id[i];
 
         /// <summary>
-        /// [vapour] Whether particle i is in the liquid's bulk (a dozen neighbours or more at the last step): not a drop thrown
-        /// out or hanging under a lid.
+        /// [vapour] Which particles are in the liquid's pools: joined (particle to particle, a spacing and a half apart at most)
+        /// to a tenth of its particles or more, else to its largest part. A splash thrown onto a rim or under a lid, and
+        /// condensate hanging there, are not: neither the surface its vapour leaves nor what boils away. (Found from where the
+        /// particles are now: the last step's neighbours are stale once some have boiled away.)
         /// </summary>
-        public bool InBulk(int i) => _nbCount.Length > i && _nbCount[i] >= 12;
+        public bool[] Pools()
+        {
+            int n = Count;
+            var pool = new bool[n];
+            if (n == 0) return pool;
+            double reach = 1.5 * Spacing, inv = 1 / reach, reach2 = reach * reach;
+            var parent = new int[n];
+            for (int i = 0; i < n; i++) parent[i] = i;
+
+            int Root(int i)
+            {
+                while (parent[i] != i) i = parent[i] = parent[parent[i]];
+                return i;
+            }
+
+            var cells = new Dictionary<(long, long, long), List<int>>();
+            var key = new (long X, long Y, long Z)[n];
+            for (int i = 0; i < n; i++)
+            {
+                var k = ((long)Math.Floor(_x[3 * i] * inv), (long)Math.Floor(_x[3 * i + 1] * inv), (long)Math.Floor(_x[3 * i + 2] * inv));
+                key[i] = k;
+                if (!cells.TryGetValue(k, out var list)) cells[k] = list = new List<int>();
+                list.Add(i);
+            }
+
+            for (int i = 0; i < n; i++)
+            {
+                var c = key[i];
+                for (long dx = -1; dx <= 1; dx++)
+                for (long dy = -1; dy <= 1; dy++)
+                for (long dz = -1; dz <= 1; dz++)
+                {
+                    if (!cells.TryGetValue((c.X + dx, c.Y + dy, c.Z + dz), out var list)) continue;
+                    foreach (int j in list)
+                    {
+                        if (j <= i) continue;
+                        double ex = _x[3 * j] - _x[3 * i], ey = _x[3 * j + 1] - _x[3 * i + 1], ez = _x[3 * j + 2] - _x[3 * i + 2];
+                        if (ex * ex + ey * ey + ez * ez > reach2) continue;
+                        int a = Root(i), b = Root(j);
+                        if (a != b) parent[Math.Max(a, b)] = Math.Min(a, b);
+                    }
+                }
+            }
+
+            var size = new int[n];
+            for (int i = 0; i < n; i++) size[Root(i)]++;
+            int largest = 0;
+            for (int i = 0; i < n; i++) largest = Math.Max(largest, size[i]);
+            int least = Math.Min(largest, Math.Max(1, n / 10));
+            for (int i = 0; i < n; i++) pool[i] = size[Root(i)] >= least;
+            return pool;
+        }
 
         /// <summary>
         /// All positions as x, y, z floats (for drawing and recording), each particle at its lasting number: two snapshots
@@ -1709,8 +1762,8 @@ namespace RobotTwin.CoreSim.Mechanics
 
         /// <summary>
         /// [shared] Takes <paramref name="n"/> particles off the liquid's free surface, its highest ones: what boils away. Returns
-        /// how many it took. [vapour] Those of its bulk go first: a drop of condensate hanging under a lid is higher than the
-        /// pot's surface, but it is not what boils.
+        /// how many it took. [vapour] Those of its pools go first: a drop of condensate hanging under a lid, or a splash thrown
+        /// there, is higher than the pot's surface, but it is not what boils.
         /// </summary>
         public int Evaporate(int n)
         {
@@ -1718,9 +1771,10 @@ namespace RobotTwin.CoreSim.Mechanics
             if (n <= 0) return 0;
             var depth = new double[Count];
             var order = new int[Count];
+            var pool = Pools();
             for (int i = 0; i < Count; i++)
             {
-                depth[i] = -_x[3 * i + 2] + (_nbCount.Length > i && _nbCount[i] < 12 ? 1e6 : 0);
+                depth[i] = -_x[3 * i + 2] + (pool[i] ? 0 : 1e6);
                 order[i] = i;
             }
 

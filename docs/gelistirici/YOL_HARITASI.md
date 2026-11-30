@@ -57,7 +57,7 @@ Bu bölümün güncel hâli herkese açık [yol haritası sayfasında](https://k
 - [ ] **Ortak doğrulayan girdi denetimi** (sayı, birim, aralık, SI öneki) her sayfada; ondalık ayırıcı politikası; Türkçe "I" araması (K10–K14).
 - [ ] Firmware derlemesi Çalıştır'dan önce, arka planda; "derlenmemiş / eski derleme" uyarıları (K17).
 - [ ] Alt editörlerde (ayak izi, eskiz, merdiven, parça oluşturucu) geri alma ve "kaydedilmedi" sorusu; kod editörünün okunamayan dosyayı ezme riski (K4, K5).
-- [ ] Buhar damlaması Linux başsızda 0,00 g (Windows'ta damlıyor; çekirdek sayısından bağımsız); Windows ile Linux arasında altın iz karşılaştırması (H14).
+- [x] Buhar damlaması Linux başsızda 0,00 g (H14): platform değil, kaos. Isıtan blok milyarda bir kelvin farklı beş koşunun üçü de damlatmıyordu. Kapağın taşan kenarının altına sıçrayan bir parça suyun yüzeyi sanılıyor, bütün buhar kapağın üstünden çıkıyordu. Buhar artık havuzların serbest yüzeyinden çıkıyor; beş koşu 3 s'de 0,174–0,176 g yoğuşturuyor. Altın iz testi (`GoldenTraceTests`) sarkacı, esnek gövdeleri ve buhar şablonunu Windows'ta kaydedilen izlerle karşılaştırıyor; Linux'ta CI işiyle koşulacak (0.9.0).
 - [ ] Python testlerinin yol kurulumu; adım sürerken hafif isteklerin (`ping`, `sim.status`) yanıtlanması (H15, H16).
 - [ ] Sorunlar paneli dünya, firmware, PLC, HMI ve model hatalarını da saymalı (K32); "İlk robot" rehberi şablon elle açıldığında ya da adım atlandığında takılmamalı (K27); HMI değişkenleri ve PLC programı kaydetmeden önce denetlenmeli (K30, K31).
 - [ ] Belgelerde "Özellik ekle" → "Bileşen ekle"; belge denetimi arayüz etiketlerini de karşılaştırmalı.

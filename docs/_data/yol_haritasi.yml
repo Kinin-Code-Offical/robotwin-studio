@@ -1068,7 +1068,7 @@ asamalar:
     kanit: LiquidTests.cs:31, :62; 12-dogrulama.md:220-223; 07-sivilar.md:26
   - id: d4-3
     baslik: Buharlaşma ve yoğuşmada kütle ve enerji dengesi
-    ayrinti: Buhar kütlesi %1 içinde hesaplanıyor, kaynamada enerji dengesi 0,994, kapakta gizli ısı ölçülüyor. Linux'ta damlama 0,00 g (H14, 0.9).
+    ayrinti: Buhar kütlesi %1 içinde hesaplanıyor, kaynamada enerji dengesi 0,994, kapakta gizli ısı ölçülüyor. Linux'ta damlamanın kesilmesi giderildi, buhar havuzun yüzeyinden çıkıyor (H14).
     alan: Sıvı ve ısı
     oncelik: P1
     durum: bitti
@@ -1496,7 +1496,7 @@ asamalar:
     kanit: ThermalWorldTests.StalledTtMotorKeepsItsHeatBehindThePlasticGearbox; 12-dogrulama.md:132
   - id: d20-6
     baslik: Isıtılan suyun buharlaşması ve kapakta yoğuşması
-    ayrinti: 'Kaynayan suyun buharı soğuk kapakta yoğuşup damlıyor (buhar-kapak şablonu). Kalan: Linux''ta damlama 0,00 g (H14, 0.9); kapalı kapta buhar basıncı (0.12).'
+    ayrinti: 'Kaynayan suyun buharı soğuk kapakta yoğuşup damlıyor (buhar-kapak şablonu). Linux''ta damlamanın kesilmesi giderildi (H14). Kalan: kapalı kapta buhar basıncı (0.12).'
     alan: Deneyler
     oncelik: P1
     durum: bitti
@@ -1714,10 +1714,11 @@ asamalar:
     dis: 12.2, 17.5, 19.7
   - id: h14-buhar
     baslik: Windows ile Linux aynı sonucu versin
-    ayrinti: Buhar testi Linux'ta kapaktan 0,00 g damlatıyor; seçili şablonlarda platformlar arası altın iz karşılaştırması.
+    ayrinti: 'Damlamanın Linux''ta kesilmesi platformdan değil kaostan: milyarda bir kelvin farklı koşuların üçte ikisi damlatmıyordu (kapağın altına sıçrayan parça yüzey sanılıyordu). Buhar artık havuzun serbest yüzeyinden çıkıyor, koşular %1 içinde. Altın iz testi var (GoldenTraceTests); Linux''ta CI işiyle (h14-ci) doğrulanacak.'
     alan: Test ve CI
     oncelik: P1
-    durum: yapilacak
+    durum: kismen
+    tarih: 2026-11-30
     kaynak: H14
   - id: h15-h16
     baslik: Python testleri CI'da, hafif istekler beklemeden

@@ -137,6 +137,9 @@ namespace RobotTwin.CoreSim.Tests
             _out.WriteLine($"3 s: the lid over boiling water {hot:F2} °C, over 20 °C water {cold:F2} °C; condensed {condensed * 1e3:F2} g (latent {latent:F1} J = {latent / capacity:F2} K of the lid); " +
                            $"12 s: dripped back {dripped * 1e3:F2} g; particles over the glass's rim (hanging) {above} sightings");
             Assert.True(condensed > 2e-5, "the steam condenses on the lid");
+            // [H14] its puffs leave the pool's surface and meet the lid: 0.18 g in 3 s. A splash under the lid's rim, taken for
+            // the water's surface, sent every puff over the lid (0.04 g, and nothing dripped), as a billionth of a kelvin did.
+            Assert.True(condensed > 1e-4, "the steam rises from the water's surface into the lid");
             Assert.True(c0 < 1e-6, "and over cold water nothing does");
             Assert.True(hot - cold > 0.8 * latent / capacity, "the lid takes the latent heat");
             Assert.True(dripped > 0, "the film drips back as the water's particles");
