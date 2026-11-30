@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Tests
 
+- **Nothing fast passes through something thin, whatever carries it:** a 0.3 m steel bar swung about a pivot with its tip at 30 or 60 m/s stops at a 2 mm or a 0.5 mm steel plate, a bar thrown at 20 m/s spinning at 150 rad/s comes back off a 1 mm plate, a model's convex hull at 60 m/s and a ball at a static triangle-mesh wall bounce off (`TunnellingTests`): the speculative contacts catch a turning body's tip as they catch a flying one.
 - **A liquid over a minute:** a column of water let go in one half of a closed tank and a tank rocked ±10 mm at 1 Hz for 60 s keep every particle, stay in the tank, keep their interior within 0.08 % of the rest density and settle as high as their volume over the floor (29.8 mm for 30.0).
 
 ### Fixed

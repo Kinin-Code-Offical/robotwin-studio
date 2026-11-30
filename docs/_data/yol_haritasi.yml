@@ -1892,10 +1892,10 @@ asamalar:
     kanit: WorldPhysics.Overlap.cs:18 (NoCollideHops = 2); PhysicsScene.cs:305; 02-mekanik.md:86-94, :140
   - id: d2-3
     baslik: Hızlı cisimlerde çarpışma kaçırma (tünelleme) testleri
-    ayrinti: 60 m/s bilye ile 2 mm plaka ve tel testleri var. CCD 64 alt adımla sınırlı, dönme hızını ve ağ şekillerini saymıyor; bunların testi yok.
+    ayrinti: 'Dönme ve ağ şekilleri de test ediliyor (TunnellingTests): mafsalda savrulan 0,3 m çelik çubuk ucu 30 ve 60 m/s''de 2 ve 0,5 mm plakada duruyor, 150 rad/s dönerek 20 m/s atılan çubuk 1 mm plakadan geri dönüyor, 60 m/s dışbükey zarf ve üçgen ağ duvara çarpan bilye sekiyor. Spekülatif temaslar dönen bir cismin ucunu da yakalıyor; ek alt adım gerekmedi.'
     alan: Fizik
-    oncelik: P1
-    durum: kismen
+    durum: bitti
+    tarih: 2026-11-30
     dis: '2.3'
     kanit: PhysicsRealismTests.cs:378; CableRouteTests.cs:277; PhysicsScene.Phys.cs:157-185
   - id: d2-4
