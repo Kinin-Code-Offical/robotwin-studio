@@ -11,7 +11,7 @@
     <RootNamespace>RobotWin.Studio</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <Product>RobotWin Studio</Product>
-    <Version>0.8.0</Version>
+    <Version>0.8.1</Version>
     <TieredPGO>true</TieredPGO>
     <ApplicationIcon>Branding/robotwin.ico</ApplicationIcon>
     <!-- [setup] One build for every installation: the exe looks for .NET in its own dotnet\ folder first (the installer's

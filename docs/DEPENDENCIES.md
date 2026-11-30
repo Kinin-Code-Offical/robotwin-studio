@@ -8,13 +8,13 @@ Türkçe: uygulamanın dağıttığı ve derlemede kullandığı bileşenler ve 
 
 | Package | Version | Licence | Used by |
 | --- | --- | --- | --- |
-| Microsoft.Bcl.AsyncInterfaces | 10.0.3 | MIT | RobotTwin.CoreSim |
+| Microsoft.Bcl.AsyncInterfaces | 10.0.8 | MIT | RobotTwin.CoreSim |
 | SharpGen.Runtime | 2.4.2-beta | MIT | RobotWin.Studio |
 | SharpGen.Runtime.COM | 2.4.2-beta | MIT | RobotWin.Studio |
-| System.IO.Pipelines | 10.0.3 | MIT | RobotTwin.CoreSim |
+| System.IO.Pipelines | 10.0.8 | MIT | RobotTwin.CoreSim |
 | System.Runtime.CompilerServices.Unsafe | 6.1.2 | MIT | RobotTwin.CoreSim |
-| System.Text.Encodings.Web | 10.0.3 | MIT | RobotTwin.CoreSim |
-| System.Text.Json | 10.0.3 | MIT | RobotTwin.CoreSim |
+| System.Text.Encodings.Web | 10.0.8 | MIT | RobotTwin.CoreSim |
+| System.Text.Json | 10.0.8 | MIT | RobotTwin.CoreSim |
 | Vortice.D3DCompiler | 3.8.3 | MIT | RobotWin.Studio |
 | Vortice.DXGI | 3.8.3 | MIT | RobotWin.Studio |
 | Vortice.Direct3D11 | 3.8.3 | MIT | RobotWin.Studio |
@@ -26,12 +26,12 @@ Türkçe: uygulamanın dağıttığı ve derlemede kullandığı bileşenler ve 
 
 | Package | Version | Licence | Used by |
 | --- | --- | --- | --- |
-| Microsoft.CodeCoverage | 18.0.1 | MIT | RobotTwin.CoreSim.Tests, RobotWin.Studio.Tests |
-| Microsoft.NET.Test.Sdk | 18.0.1 | MIT | RobotTwin.CoreSim.Tests, RobotWin.Studio.Tests |
-| Microsoft.TestPlatform.ObjectModel | 18.0.1 | MIT | RobotTwin.CoreSim.Tests, RobotWin.Studio.Tests |
-| Microsoft.TestPlatform.TestHost | 18.0.1 | MIT | RobotTwin.CoreSim.Tests, RobotWin.Studio.Tests |
+| Microsoft.CodeCoverage | 18.5.1 | MIT | RobotTwin.CoreSim.Tests, RobotWin.Studio.Tests |
+| Microsoft.NET.Test.Sdk | 18.5.1 | MIT | RobotTwin.CoreSim.Tests, RobotWin.Studio.Tests |
+| Microsoft.TestPlatform.ObjectModel | 18.5.1 | MIT | RobotTwin.CoreSim.Tests, RobotWin.Studio.Tests |
+| Microsoft.TestPlatform.TestHost | 18.5.1 | MIT | RobotTwin.CoreSim.Tests, RobotWin.Studio.Tests |
 | Newtonsoft.Json | 13.0.3 | MIT | RobotTwin.CoreSim.Tests, RobotWin.Studio.Tests |
-| coverlet.collector | 8.0.0 | MIT | RobotTwin.CoreSim.Tests |
+| coverlet.collector | 10.0.1 | MIT | RobotTwin.CoreSim.Tests |
 | xunit | 2.9.3 | Apache-2.0 | RobotTwin.CoreSim.Tests, RobotWin.Studio.Tests |
 | xunit.abstractions | 2.0.3 | Apache-2.0 | RobotTwin.CoreSim.Tests, RobotWin.Studio.Tests |
 | xunit.analyzers | 1.18.0 | Apache-2.0 | RobotTwin.CoreSim.Tests, RobotWin.Studio.Tests |

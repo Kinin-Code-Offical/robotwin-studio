@@ -2,6 +2,34 @@
 
 What each release brought, changed and fixed. After an update, the first start shows this release's news on the start page; this page is always under **Help → 11. What's new**. Every technical detail: [CHANGELOG.md](https://github.com/Kinin-Code-Offical/robotwin-studio/blob/main/CHANGELOG.md).
 
+## 0.8.1 — 1 December 2026 (Early access)
+
+**Urgent fixes: safety, security and data loss. Every bug the independent review of 0.8.0 reproduced in headless runs is fixed, and each is held by a test.**
+
+### Fixes
+
+- **A PLC's outputs in STOP:** a PLC that fell into STOP on a fault kept its valve's output on between scans, and the cylinder ran to the end of its stroke. A PLC that is not running now holds every output off in every step, and clears its Modbus coils and OPC UA variables.
+- **Machine faults:** a PLC in STOP, a compile error and injected faults went unseen in headless runs and in the API. They are now failure events, their object is in `failed`, `--run` ends with code 5 and an experiment counts the run as failed.
+- **The automation API:** a file that was not a world brought the server down; every error is now an answer. The server asks for a token by default, reads and writes files only in its workspace, bounds lines, batches, steps and clients, and closes a web page's request unread. The ROS bridge's command topic runs a short list of methods.
+- **Undo in the World:** only part of the document came back (mates, the HMI, layers, the room light did not), and a board deleted and brought back came without its circuit and code. The whole document comes back now, the boards' circuits and code with it.
+- **Backups and settings:** two projects of one name in different folders shared one backup history; each document has its own now. Settings, panel layouts and workspaces cannot be half written; a file that does not read is kept aside before anything writes over it, and the app says so.
+- **Prompts:** Enter pressed "Delete" in delete prompts. A destructive button is never the default now; Enter presses Cancel.
+- **ESP32 isolation:** when its sandbox could not be set up, a sketch could run inside the app in silence. The event log now always says where a sketch runs, and the sketch of an untrusted file from another computer never runs without its sandbox.
+- **Updates:** the installer was checked only against the hash its own release gave. Releases are signed now, and the app runs an update only after checking the signature with the key it carries.
+- **Logo:** the title bar's logo vanished on light themes; it is the same in every theme now.
+- **Supply warnings:** named their part twice.
+
+### New
+
+- **Step order check:** the render repeats the run's start with the coupled solvers' order reversed and measures the difference; with the time-step check on as well, it gives the order's effect as a share of the step's.
+- **A PLC's I/O readable:** `machine.get` and the render's channels give I0–I7, Q0–Q7 and the scan count; `machine.get` also says why a PLC is in STOP.
+- **CI on Linux:** the core's tests, the headless tool and the Python client are tested on Linux too; the documented Python test command runs every test.
+- **Bug report template:** the version, the system, the expected and actual result, the logs; the headless tool, Python and ROS as components.
+
+### Physics
+
+<!-- [fizik-0.8.1] -->
+
 ## 0.8.0 — 30 November 2026 (Early access)
 
 **The first early access release: flexible bodies, steam and liquids' heat, a real lifting line; the Raspberry Pi Pico, STM32 and Bluetooth; comparisons with reference programs; a quick setup at the first start.**

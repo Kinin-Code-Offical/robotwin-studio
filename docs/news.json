@@ -2,6 +2,18 @@
   "version": 1,
   "items": [
     {
+      "id": "2026-12-v0-8-1",
+      "date": "2026-12-01",
+      "title": "0.8.1: acil düzeltmeler (PLC, API güvenliği, geri alma, yedekler, imzalı güncellemeler)",
+      "body": "0.8.0'ın bağımsız incelemesinde bulunan hataların düzeltmeleri:\n\n- **PLC:** STOP'taki PLC hiçbir çıkışı sürmez; arızalar API'ye ve toplu koşulara ulaşır.\n- **API:** varsayılan belirteç, çalışma klasörü, sınırlı istekler; bozuk bir istek sunucuyu düşürmez.\n- **Veri:** Dünya'da geri alma bütün belgeyi geri yükler; yedekler proje başına, ayarlar bütün yazılır.\n- **Güvenlik:** imzalı güncellemeler; güvenilmeyen dosyanın ESP32 çizimi korumalı alan olmadan çalışmaz.\n- **Kullanım:** silme onaylarında Enter Vazgeç'e basar; logo açık temalarda da düzgün.\n\nAyrıntılar **Yardım → 11. Yenilikler** sayfasında.",
+      "link": "https://kinin-code-offical.github.io/robotwin-studio/kullanim/11-yenilikler",
+      "en": {
+        "title": "0.8.1: urgent fixes (PLC, API security, undo, backups, signed updates)",
+        "body": "Fixes for the bugs the independent review of 0.8.0 found:\n\n- **PLC:** a PLC in STOP drives no output; faults reach the API and batch runs.\n- **API:** a token by default, a workspace, bounded requests; a bad request does not bring the server down.\n- **Data:** undo in the World restores the whole document; backups per project, settings written whole.\n- **Security:** signed updates; an untrusted file's ESP32 sketch never runs without its sandbox.\n- **Use:** Enter presses Cancel in delete prompts; the logo is right on light themes too.\n\nDetails on the **Help → 11. What's new** page.",
+        "link": "https://kinin-code-offical.github.io/robotwin-studio/en/guide/11-whats-new"
+      }
+    },
+    {
       "id": "2026-11-v0-8-0",
       "date": "2026-11-30",
       "title": "0.8.0, erken erişim: esnek gövdeler, buhar, Pico ve STM32, Bluetooth",

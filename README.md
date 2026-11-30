@@ -24,6 +24,8 @@ The [documentation site](https://kinin-code-offical.github.io/robotwin-studio/en
 
 > **Early access.** RobotWin Studio is in early access: from 0.8.0 on its versions are numbered 0.x. The releases published as 1.0–1.7 came before that; the app and its updater count them as older than 0.8.0, so it never offers one of them as an update.
 >
+> **New in 0.8.1 (urgent fixes):** a PLC in STOP drives no output; machine faults reach the API and batch runs; the automation API locked down (a token by default, files kept to a workspace, bounded requests); the World's undo restores the whole document; backups per project and settings written whole; Enter never presses "Delete"; signed releases; Linux in CI.
+>
 > **New in 0.8.0 (early access):** flexible bodies (beams, plates, rods, thin tubes, curved bodies, wings), steam that rises, turns to mist, condenses and drips, liquids with their own temperature, wings on a real lifting line; the Raspberry Pi Pico and Pico W, the STM32 Blue Pill and Nucleo; BLE, Bluetooth Classic and the HC-05 on the ESP32; ambient sensors that read the world; fatigue and natural frequencies; comparisons with MuJoCo, PyBullet, ngspice, KiCad and AVL; a quick setup at the first start. Details: [11. What's new](docs/en/guide/11-whats-new.md).
 >
 > **New in 1.7.0 (a big release):** an English interface with language packs and 16 themes; our own GPU renderer; a hardware-compatible ESP32 mode running real firmware on our own Xtensa core; gears, belts, bearings, lead screws, steppers and their drivers; a PLC with Structured Text and ladder diagrams, an HMI, Modbus TCP/RTU, OPC UA and pneumatics; URDF/xacro and ROS 2; AC analysis, SPICE models, FMU models and opening KiCad schematics; DFM/DFT, differential pairs and a costed BOM on the PCB; dimensioned sketches, STEP/IGES. Details: [11. What's new](docs/en/guide/11-whats-new.md).
@@ -144,7 +146,7 @@ dotnet build RobotWinStudio.sln -c Debug
 builds\RobotWin.Studio\Debug\net10.0-windows\RobotWinStudio.exe
 ```
 
-Installer (needs Visual Studio C++ tools): `powershell -ExecutionPolicy Bypass -File tools\build-installer.ps1 -Version 0.8.0` → `builds\installer\release\RobotWinStudio-Setup-1.7.0.exe` and the components it downloads (`*.rwpack`), proven by installing them all into a portable folder. Pushing a `v*` tag runs `.github/workflows/release.yml`, which builds every release file on the system it is for (the installer and its components, the portable zip, the Windows and Linux headless packages, the source archives), checks that the portable app starts on its own .NET and that the headless simulators run, and attaches them with `SHA256SUMS.txt` to the GitHub release. See [docs/BUILD_RELEASE.md](docs/BUILD_RELEASE.md).
+Installer (needs Visual Studio C++ tools): `powershell -ExecutionPolicy Bypass -File tools\build-installer.ps1 -Version 0.8.1` → `builds\installer\release\RobotWinStudio-Setup-0.8.1.exe` and the components it downloads (`*.rwpack`), proven by installing them all into a portable folder. Pushing a `v*` tag runs `.github/workflows/release.yml`, which builds every release file on the system it is for (the installer and its components, the portable zip, the Windows and Linux headless packages, the source archives), checks that the portable app starts on its own .NET and that the headless simulators run, and attaches them with `SHA256SUMS.txt` to the GitHub release. See [docs/BUILD_RELEASE.md](docs/BUILD_RELEASE.md).
 
 ## Tests
 
@@ -194,6 +196,8 @@ MIT. See [LICENSE](LICENSE). Documentation: [kinin-code-offical.github.io/robotw
 **RobotWin Studio** (erken erişim), robot ve elektronik projelerini baştan sona tek bir Windows uygulamasında yapmanızı sağlar: devreyi çizin, PCB'sini çıkarın, kodunu yazın, şasesini modelleyin, sonra her şeyi gerçek fizikli bir açık dünyaya koyup kablolayın ve birlikte çalıştırın. Arduino (ATmega328P) kodu gerçek derlenmiş HEX olarak emüle edilir, ESP32 kodu devreyle eş zamanlı (co-simulation) çalışır; motorlar, servolar, sensörler, kablolar ve parçalar birbirini gerçekten etkiler.
 
 > **Erken erişim.** RobotWin Studio erken erişimde: 0.8.0'dan başlayarak sürümleri 0.x olarak numaralanır. 1.0–1.7 olarak yayımlanan sürümler bundan öncedir; uygulama ve güncelleyicisi onları 0.8.0'dan eski sayar, hiçbirini güncelleme olarak önermez.
+>
+> **0.8.1'de yeni (acil düzeltmeler):** STOP'taki PLC hiçbir çıkışı sürmez; makine arızaları API'ye ve toplu koşulara ulaşır; otomasyon API'si kilitli (varsayılan belirteç, çalışma klasörü, sınırlı istekler); Dünya'da geri alma bütün belgeyi geri yükler; yedekler proje başına, ayarlar bütün yazılır; Enter hiçbir zaman "Sil"e basmaz; imzalı sürümler; CI'da Linux.
 >
 > **0.8.0'da yeni (erken erişim):** esnek gövdeler (kiriş, plaka, çubuk, ince boru, eğri gövde, kanat); yükselip sise dönen, yoğuşup damlayan buhar; kendi sıcaklığı olan sıvılar; gerçek taşıyıcı çizgiyle kanatlar; Raspberry Pi Pico ve Pico W, STM32 Blue Pill ve Nucleo; ESP32'de BLE, Bluetooth Classic ve HC-05; dünyayı okuyan ortam sensörleri; yorulma ve doğal frekanslar; MuJoCo, PyBullet, ngspice, KiCad ve AVL ile karşılaştırma; ilk açılışta hızlı kurulum. Ayrıntılar: [11. Yenilikler](docs/kullanim/11-yenilikler.md).
 >
@@ -376,13 +380,13 @@ Mekanik, FEM ve ısı teoriyle binde birler düzeyinde uyuşur; en büyük sapma
 
 | Komut | Etki |
 | --- | --- |
-| `RobotWinStudio-Setup-0.8.0.exe /S` | Sessiz kurulum (bu kullanıcı için, tam; var olan bir kurulumu aynı tür ve bileşenlerle günceller) |
+| `RobotWinStudio-Setup-0.8.1.exe /S` | Sessiz kurulum (bu kullanıcı için, tam; var olan bir kurulumu aynı tür ve bileşenlerle günceller) |
 | `... /TYPE=lite`, `/TYPE=full`, `/COMPONENTS=app,arduino,occt` | Kurulum türü ya da tam olarak bu bileşenler |
 | `... /LANG=tr`, `/LANG=en` | Uygulamanın dili |
 | `... /S /ALLUSERS` | Tüm kullanıcılar için (`Program Files`, yönetici izni gerekir) |
 | `... /S /D=C:\Araclar\RobotWin` | Kurulum klasörünü seçer |
 | `... /S /PORTABLE /D=E:\RobotWin` | Taşınabilir: yalnızca dosyaları açar (USB bellek için; kısayol ve kayıt defteri yok) |
-| `... /SOURCE=D:\RobotWin-0.8.0` | Bileşenleri GitHub yerine bu klasörden (internetsiz) ya da bir adresten al |
+| `... /SOURCE=D:\RobotWin-0.8.1` | Bileşenleri GitHub yerine bu klasörden (internetsiz) ya da bir adresten al |
 | `... /NODESKTOP`, `/NOTYPES`, `/LAUNCH`, `/PASSIVE` | Masaüstü kısayolu yok, dosya türü ilişkilendirmesi yok, kurulumdan sonra başlat, soru sormadan yalnız ilerlemeyi göster |
 
 **İsteğe bağlı derleyiciler** (yalnızca kendi kodunuzu derlemek için; hazır örnekler derlenmiş olarak gelir):
@@ -544,8 +548,8 @@ builds\RobotWin.Studio\Debug\net10.0-windows\RobotWinStudio.exe
 Çıktılar `builds\<proje adı>\` altına gider (`Directory.Build.props`). Kurulum dosyası üretmek için Visual Studio C++ araçları gerekir:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File tools\build-installer.ps1 -Version 0.8.0
-# -> builds\installer\release\RobotWinStudio-Setup-0.8.0.exe ve indirdiği bileşenler (*.rwpack)
+powershell -ExecutionPolicy Bypass -File tools\build-installer.ps1 -Version 0.8.1
+# -> builds\installer\release\RobotWinStudio-Setup-0.8.1.exe ve indirdiği bileşenler (*.rwpack)
 ```
 
 Ayrıntılar: [docs/SETUP_WINDOWS.md](docs/SETUP_WINDOWS.md), [docs/BUILD_RELEASE.md](docs/BUILD_RELEASE.md).

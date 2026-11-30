@@ -2,6 +2,34 @@
 
 Her sürümde neyin geldiği, neyin değiştiği ve neyin düzeltildiği. Uygulama güncellendikten sonraki ilk açılışta başlangıç sayfası bu sürümün yeniliklerini gösterir; bu sayfaya her zaman **Yardım → 11. Yenilikler** ile ulaşabilirsiniz. Tüm teknik ayrıntılar (İngilizce): [CHANGELOG.md](https://github.com/Kinin-Code-Offical/robotwin-studio/blob/main/CHANGELOG.md).
 
+## 0.8.1 — 1 Aralık 2026 (Erken erişim)
+
+**Acil düzeltmeler: emniyet, güvenlik ve veri kaybı. 0.8.0'ın bağımsız incelemesinde başsız deneylerle bulunan hataların hepsi düzeltildi ve her biri bir testle korunuyor.**
+
+### Düzeltmeler
+
+- **PLC STOP'ta çıkışlar:** arızayla STOP'a düşen PLC'nin valf çıkışı taramalar arasında enerjili kalıyor, silindir stroğun sonuna gidiyordu. Artık çalışmayan bir PLC her adımda bütün çıkışlarını kapalı tutar; Modbus bobinleri ve OPC UA değişkenleri de temizlenir.
+- **Makine arızaları:** PLC STOP'u, derleme hatası ve enjekte edilen arızalar başsız koşuda ve API'de görünmüyordu. Artık olay kanalında arıza olarak görünür, nesne `failed` listesine girer, `--run` 5 koduyla biter, deneyde o koşu başarısız sayılır.
+- **Otomasyon API'si:** dünya olmayan bir dosya sunucuyu çökertiyordu; artık her hata bir yanıttır. Sunucu varsayılan olarak belirteç ister, dosyaları yalnız çalışma klasöründe okur ve yazar, satır, toplu istek, adım ve istemci sayısını sınırlar, bir web sayfasının isteğini okumadan kapatır. ROS köprüsünün komut konusu kısa bir yöntem listesiyle sınırlı.
+- **Dünya'da geri alma:** belgenin yalnız bir kısmı geri geliyordu (eşleşmeler, HMI, katmanlar, oda ışığı gelmiyordu); silinip geri getirilen kart devresiz ve kodsuz dönüyordu. Artık bütün belge, kartların devresi ve koduyla birlikte geri gelir.
+- **Yedekler ve ayarlar:** farklı klasörlerdeki aynı adlı iki proje yedek geçmişini paylaşıyordu; artık her belgenin kendi yedekleri var. Ayarlar, panel düzenleri ve çalışma alanları yarım yazılamaz; okunamayan dosya ezilmeden önce kenara alınır ve uygulama bunu söyler.
+- **Onay pencereleri:** silme onaylarında Enter "Sil"e basıyordu. Artık yıkıcı bir düğme hiçbir zaman varsayılan değildir; Enter Vazgeç'e basar.
+- **ESP32 yalıtımı:** korumalı alan kurulamayınca çizim sessizce uygulamanın içinde çalışabiliyordu. Artık olay günlüğü çizimin nerede çalıştığını her zaman yazar; başka bir bilgisayardan gelmiş ve güvenilmeyen bir dosyanın çizimi korumalı alan olmadan hiç çalışmaz.
+- **Güncellemeler:** kurulum programı yalnız sürümün kendi verdiği özetle doğrulanıyordu. Artık sürümler imzalı; uygulama imzayı içindeki anahtarla doğrulamadan güncellemeyi çalıştırmaz.
+- **Logo:** başlık çubuğundaki logo açık temalarda kayboluyordu; artık her temada aynı.
+- **Besleme uyarıları:** parça adını iki kez yazıyordu.
+
+### Yenilikler
+
+- **Adım sırası denetimi:** render, koşunun başını bağlı çözücülerin sırası ters çevrilmiş olarak yeniden çalıştırıp farkı ölçer; zaman adımı denetimiyle birlikte açıksa sıranın etkisini adımınkiyle oranlar.
+- **PLC'nin G/Ç'si okunur:** `machine.get` ve render kanalları I0–I7, Q0–Q7 ve tarama sayısını verir; `machine.get` PLC'nin neden STOP'ta olduğunu da söyler.
+- **Linux'ta CI:** çekirdeğin testleri, başsız araç ve Python istemcisi Linux'ta da sınanıyor; belgelenen Python test komutu bütün testleri koşar.
+- **Hata bildirimi şablonu:** sürüm, işletim sistemi, beklenen ve gerçek sonuç, günlükler; Headless, Python ve ROS bileşenleri.
+
+### Fizik
+
+<!-- [fizik-0.8.1] -->
+
 ## 0.8.0 — 30 Kasım 2026 (Erken erişim)
 
 **Erken erişimde ilk sürüm: esnek gövdeler, buhar ve sıvıların ısısı, gerçek taşıyıcı çizgi; Raspberry Pi Pico, STM32 ve Bluetooth; referans programlarla karşılaştırma; ilk açılışta hızlı kurulum.**

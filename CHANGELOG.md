@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-01 (Early access)
+
 ### Added
 
 - **The step order check in the render:** "Step order check" repeats the run's start with the mechanics stepped before the firmware and the circuit in every slice and compares every path and channel with the run, as the time-step check does; with both on, the order's effect on the paths is given as a share of the step's (the car: 0.42 mm, a fifth of the step's 1.94 mm). It travels with the saved render.
