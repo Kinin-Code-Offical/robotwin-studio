@@ -48,6 +48,7 @@ namespace RobotWin.Studio
             ProblemsHub.Register(ProblemsHub.Project, () => CheckArea(montaj: false));
             ProblemsHub.Register(ProblemsHub.AssemblyCheck, () => On("world", _world.AssemblyProblems));   // [assembly-check]
             ProblemsHub.Register(ProblemsHub.ModelLimits, ModelLimitsArea);   // [limits]
+            ProblemsHub.Register(ProblemsHub.RunInputs, () => On("world", _world.RunInputProblems));   // [d19-9]
             ProblemsHub.Changed += ScheduleProblems;
             W.DocumentChanged += (_, _) =>
             {

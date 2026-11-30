@@ -75,6 +75,9 @@ namespace RobotWin.Studio.Shell
         /// <summary>[limits] What the parts' simulation models leave out (worth knowing when reading a result).</summary>
         public const string ModelLimits = "Model sınırları";
 
+        /// <summary>[d19-9] Values the last run of the world had to replace (a NaN or absurd size, mass, place, joint).</summary>
+        public const string RunInputs = "Çalıştırma girdileri";
+
         private static readonly List<(string Area, Func<AreaReport?> Source)> Sources = new List<(string, Func<AreaReport?>)>();
 
         /// <summary>Raised when an area's result changed (a check ran, an edit made one out of date).</summary>

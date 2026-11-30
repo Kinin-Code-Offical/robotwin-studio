@@ -7988,6 +7988,8 @@
   "Ölçütler": "Metrics",
   "Ölçüt ekle": "Add metric",
   "Ölçütün adı (boş: kaynağı)": "The metric's name (empty: its source)",
+  "Çalıştırma girdileri": "Run inputs",
+  "Geçersiz değer": "Invalid value",
   "Kaydedilmemiş merdiven": "Unsaved ladder",
   "Akım çizgileri: sıvının ve havanın o anki akışından geçen çizgiler, hızla renklenmiş (mavi yavaş, kırmızı hızlı)": "Streamlines: lines through the liquid's and the air's flow at that moment, coloured by speed (blue slow, red fast)",
   "Kesit: akışın ortasından geçen dikey düzlemde hız haritası (yalnız akışkanın içi renkli)": "Section: a speed map on a vertical plane through the middle of the flow (only the fluid coloured)",

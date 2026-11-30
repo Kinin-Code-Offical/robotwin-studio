@@ -315,7 +315,9 @@ Arming in altitude mode centres the throttle (0.5) and holds the current height 
   app's exact bodies. Cables are ropes (sag, pull, snag) only with their plugs' places, which come from the app's models
   in the baked file; without them a cable carries its current but no physics. `sim.status` says how it is:
   `cable_physics` (`none`, `on`, `partial`, `off`, with `cables_without_physics`) and `geometry` (`baked`, `stale`,
-  `approximate`, `app`), and a warning event says so once at the start. A baked file keeps a key of the world it was
+  `approximate`, `app`), and a warning event says so once at the start. A value no part can have (a NaN or absurd size, mass,
+  place or joint axis in the world file) is replaced where the run reads it and listed in `sim.status` as `input_issues`, each
+  also a warning event at the start. A baked file keeps a key of the world it was
   made from; a world changed since (objects or cables) loads it with `geometry: "stale"` and a warning: bake it again.
 * ESP32 boards run only when the host can build sketches (the app with MSVC); the headless tool leaves them idle.
 * Joint-level actuator commands and virtual sensors are idealised additions (documented above); pin and driver

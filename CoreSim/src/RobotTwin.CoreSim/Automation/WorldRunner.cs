@@ -1019,6 +1019,9 @@ namespace RobotTwin.CoreSim.Automation
                 AddEvent(new RunnerEvent(0, "cables", RunnerEventKind.Warning,
                     $"{CablesWithoutPhysics} of {total} cables have no plug positions and run without physics (no sag, pull or snag): " +
                     "bake the world's geometry in the app (--bake-geometry) to give them their places"));
+            // [d19-9] the values the physics had to replace (a NaN or absurd size, mass, place, joint), said once at the start
+            foreach (var issue in Physics?.InputIssues ?? (IReadOnlyList<string>)Array.Empty<string>())
+                AddEvent(new RunnerEvent(0, "inputs", RunnerEventKind.Warning, issue));
             if (GeometrySource == "stale")
                 AddEvent(new RunnerEvent(0, "geometry", RunnerEventKind.Warning,
                     "The baked geometry was made from another state of this world (objects or cables changed since): bake it again"));
@@ -1029,6 +1032,7 @@ namespace RobotTwin.CoreSim.Automation
             status["cable_physics"] = CablePhysics;
             if (CablesWithoutPhysics > 0) status["cables_without_physics"] = CablesWithoutPhysics;
             status["geometry"] = GeometrySource;
+            if (Physics?.InputIssues is { Count: > 0 } issues) status["input_issues"] = J.Strs(issues);   // [d19-9]
             // [d1-4] the poses are the mechanics' last whole 1 ms step: the rest of a call's dt waits for the next call
             status["mechanics_time"] = J.N(Physics?.Scene.Time ?? double.NaN);
         }

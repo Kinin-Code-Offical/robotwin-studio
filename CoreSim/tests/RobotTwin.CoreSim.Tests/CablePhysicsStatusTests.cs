@@ -58,5 +58,26 @@ namespace RobotTwin.CoreSim.Tests
                 Assert.Contains(r.DrainEvents(), e => e.Source == "geometry" && e.Kind == RunnerEventKind.Warning);
             }
         }
+    
+
+        /// <summary>[d19-9] A value no part can have is replaced by the physics and said by the runner: in its status and as a warning.</summary>
+        [Fact]
+        public void ReplacedInputsAreInTheStatusAndTheEvents()
+        {
+            var w = new WorldDocument();
+            var bad = w.AddBody("box", 0.04, 0.04, 0.04, new WorldPose { Z = 0.1 }, "PLA");
+            bad.Name = "Kutu";
+            bad.SizeX = double.NaN;
+            using var r = new WorldRunner(w, new RunnerOptions { Firmware = false });
+            var issues = r.Status()["input_issues"] as JsonArray;
+            Assert.NotNull(issues);
+            Assert.Contains("Kutu", (string)issues![0]!);
+            Assert.Contains(r.DrainEvents(), e => e.Source == "inputs" && e.Kind == RunnerEventKind.Warning);
+
+            var fine = new WorldDocument();
+            fine.AddBody("box", 0.04, 0.04, 0.04, new WorldPose { Z = 0.1 }, "PLA");
+            using var ok = new WorldRunner(fine, new RunnerOptions { Firmware = false });
+            Assert.Null(ok.Status()["input_issues"]);
+        }
     }
 }

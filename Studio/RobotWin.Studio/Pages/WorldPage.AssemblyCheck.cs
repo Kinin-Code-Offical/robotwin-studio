@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Globalization;
 using RobotTwin.CoreSim.Sandbox;
 using RobotWin.Studio.Shell;
@@ -42,6 +43,40 @@ namespace RobotWin.Studio.Pages
             if (_checkedEdits != _worldEdits) r.NotChecked = "Son değişiklikten önce denetlendi";
             r.Problems.AddRange(_assemblyProblems);
             return r;
+        }
+
+        private WorldDocument? _inputsWorld;
+        private List<string> _inputIssues = new List<string>();
+
+        /// <summary>
+        /// [d19-9] What the last run of the world on the page had to replace: a size, mass or place that is not a number or is
+        /// absurd, a joint's NaN anchor or axis (the physics lists them, WorldPhysics.InputIssues); a row selects the part.
+        /// None when the run replaced nothing.
+        /// </summary>
+        public AreaReport? RunInputProblems()
+        {
+            if (World is not { } world || !ReferenceEquals(_inputsWorld, world) || _inputIssues.Count == 0) return null;
+            var r = new AreaReport();
+            foreach (var issue in _inputIssues)
+            {
+                int colon = issue.IndexOf(':');
+                string name = colon > 0 ? issue.Substring(0, colon) : string.Empty;
+                var o = world.Objects.FirstOrDefault(x => x.Name == name || x.Id == name);
+                r.Problems.Add(new Problem(ProblemsHub.RunInputs, ProblemLevel.Warning, "Geçersiz değer", Shell.Lang.T(issue), () =>
+                {
+                    if (o != null) Scene.Select(o.Id);
+                }));
+            }
+
+            return r;
+        }
+
+        /// <summary>[d19-9] Keeps the run's replaced values for the problems list (called when the world starts).</summary>
+        private void NoteRunInputs()
+        {
+            _inputsWorld = World;
+            _inputIssues = _session.Physics?.InputIssues.ToList() ?? new List<string>();
+            ProblemsHub.Notify();
         }
 
         /// <summary>Runs the checks on the world as it stands and keeps their findings.</summary>

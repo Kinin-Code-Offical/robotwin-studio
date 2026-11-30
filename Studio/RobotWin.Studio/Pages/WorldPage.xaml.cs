@@ -1943,6 +1943,7 @@ namespace RobotWin.Studio.Pages
                     }
 
                     LogDriveReport();
+                    NoteRunInputs();   // [d19-9] the values the run had to replace, in the problems list
 
                     _serialShown = 0;
                     SerialView.Clear();
