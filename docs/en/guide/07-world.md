@@ -502,7 +502,7 @@ With an object selected, click another object with the **Attach** (B) tool:
 | **Attach with a character joint (shoulder / hip: twists and swings within limits)** | The anchor stays put; the part twists and swings within its limits |
 | **Attach with a configurable joint (each axis locked / limited / free)** | Each of the six axes locked, limited or free on its own |
 
-Parts joined by at most two joints do not collide with each other. Dragging an object brings everything attached to it. Remove a joint with **Detach** in the inspector.
+Parts joined by at most two joints do not collide with each other, so parts that touch at a pin do not jam. A joint's **Connected parts collide** box (in its Break section) lifts that for the joint: a flap swung into its frame stops there, an arm's links strike each other. The parts then need their clearance at the pin. Dragging an object brings everything attached to it. Remove a joint with **Detach** in the inspector.
 
 ### Limits and breaking
 

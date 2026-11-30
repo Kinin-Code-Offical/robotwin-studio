@@ -356,6 +356,13 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>Coulomb friction of a hinge (N·m: a hub turning on an axle, a bushing) or slider (N); 0 = an ideal bearing.</summary>
         public double Friction { get; set; }
 
+        /// <summary>
+        /// [collide] The two parts it joins collide with each other, and the parts beyond them are not kept apart through it:
+        /// a flap that swings into its frame stops there, an arm's links strike each other. Off (as default), parts within two
+        /// joints of each other pass through each other, as parts drawn touching at a pin must. On, they need their clearance.
+        /// </summary>
+        public bool CollideConnected { get; set; }
+
         /// <summary>[fasten] How a fixed joint is fastened: screws, glue, tape, zip tie, solder (<see cref="Sandbox.Fastening"/>); empty = unspecified.</summary>
         public string Fastening { get; set; } = string.Empty;
 

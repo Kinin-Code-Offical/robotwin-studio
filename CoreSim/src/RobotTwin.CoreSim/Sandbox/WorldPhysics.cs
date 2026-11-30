@@ -441,6 +441,7 @@ namespace RobotTwin.CoreSim.Sandbox
             }
 
             if (j.BreakTorque > 0) joint.BreakTorque = j.BreakTorque;   // [break]
+            joint.CollideConnected = j.CollideConnected;   // [collide] its two parts collide (Sandbox/WorldPhysics.Overlap.cs)
 
             // [weld] A fixed joint that cannot break is a rigid bond: both parts are solved as one rigid body.
             joint.Weld = kind == JointKind.Fixed && double.IsPositiveInfinity(joint.BreakForce) && double.IsPositiveInfinity(joint.BreakTorque);

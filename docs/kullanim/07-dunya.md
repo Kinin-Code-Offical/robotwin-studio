@@ -502,7 +502,7 @@ Bir nesne seçiliyken **Bağla** (B) aracıyla başka bir nesneye tıklayın:
 | **Karakter eklemiyle bağla (omuz / kalça: sınırlı burulur ve salınır)** | Bağlantı noktası yerinde kalır; parça sınırlar içinde burulur ve salınır |
 | **Yapılandırılabilir eklemle bağla (her eksen kilitli / sınırlı / serbest)** | Altı eksenin her biri ayrı ayrı kilitli, sınırlı ya da serbest |
 
-En çok iki eklemle birbirine bağlı parçalar birbiriyle çarpışmaz. Bir nesneyi sürüklediğinizde ona takılı her şey de gelir. Bağlantıyı kaldırmak için denetçide **Bağlantıyı çöz**.
+En çok iki eklemle birbirine bağlı parçalar birbiriyle çarpışmaz; pimde birbirine değen parçalar böylece takılmaz. Bir bağlantının **Bağlı parçalar çarpışsın** kutusu (Kırılma bölümünde) bunu o bağlantı için kaldırır: kasasına çarpan bir kapak orada durur, kolun parçaları birbirine değer. Bunun için parçaların pimde boşluğu olmalıdır. Bir nesneyi sürüklediğinizde ona takılı her şey de gelir. Bağlantıyı kaldırmak için denetçide **Bağlantıyı çöz**.
 
 ### Sınırlar ve kırılma
 

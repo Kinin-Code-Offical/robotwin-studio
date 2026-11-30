@@ -7,26 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Tests
-
-- **Nothing fast passes through something thin, whatever carries it:** a 0.3 m steel bar swung about a pivot with its tip at 30 or 60 m/s stops at a 2 mm or a 0.5 mm steel plate, a bar thrown at 20 m/s spinning at 150 rad/s comes back off a 1 mm plate, a model's convex hull at 60 m/s and a ball at a static triangle-mesh wall bounce off (`TunnellingTests`): the speculative contacts catch a turning body's tip as they catch a flying one.
-- **A liquid over a minute:** a column of water let go in one half of a closed tank and a tank rocked ±10 mm at 1 Hz for 60 s keep every particle, stay in the tank, keep their interior within 0.08 % of the rest density and settle as high as their volume over the floor (29.8 mm for 30.0).
-
-### Fixed
-
-- **A baked geometry file from another state of the world is no longer applied silently:** the file keeps a key of the world it was made from (each object's part, shape, size and model, each cable's ends and length); a world changed since loads it with `geometry: "stale"` and a warning to bake it again. A step's status asked from another connection no longer waits the whole step when it comes before the step has begun.
-- **Joints bled energy and angular momentum:** the relaxation passes run after the bodies have moved, but solved each joint with the anchor arms (and a hinge's axes) of the step's start, pushing at points the bodies had turned away from. A frictionless double pendulum released level lost 87 % of its swing energy in a minute (19.7 % now, the soft step's own damping at 1 ms), a hinged pair tumbling in space 43 % of its energy and 12 % of its angular momentum (1.6 % and 2.6 %, from a consistent start). The arms and axes are now turned with their bodies before the relaxation, as Box2D's relax does. Long-run tests (`LongRunConservationTests`) keep a free body, a hinged pair, a double pendulum and boxes at rest for one to two minutes.
-
 ### Added
 
+- **A joint can collide the parts it joins:** parts within two joints of each other pass through each other (parts drawn touching at a pin must); a joint's *Connected parts collide* box (`WorldJoint.CollideConnected`) makes its two parts collide and keeps the hops from passing through it. A flap hinged at its frame's edge and swung round turns 565° through the frame by default, and stops at it (175°) when set.
 - **Headless, a world says how its cables are simulated:** `sim.status` has `cable_physics` (`none`, `on`, `partial`, `off`, with `cables_without_physics`) and `geometry` (`baked`, `stale`, `approximate`, `app`), and a warning event says once at the start when cables have no plug positions and run without physics (no sag, pull or snag), where they used to be skipped without a word.
 - **A watcher is answered while a step runs:** `ping`, `sim.status` and the new `sim.cancel` from another connection are answered at once while a long `sim.step` holds the session (a ping waited 1.9 s behind a 30 s step); the status is the running step's, left every 50 ms with `stepping: {done, of}`, and `sim.cancel` stops the step after its current slice, which then answers with `"cancelled": true`. Python: `client.cancel()`.
 - **Acceptance criteria in experiments:** a metric can carry what a run must give to pass (`"accept": "≤ 0.2"`, `"≥ 1"`, `"0.1 … 0.3"`; a box beside each metric in the window). The report opens with the verdict (Passed / Not passed, how many runs met every criterion, what each run that missed gave), each judged table has a passed column, `runs.csv` an `accepted` column, `summary.csv` `accepted` and `runs`; the command line exits with 3 when every run finished but some missed a criterion. Python: `Metric(accept=…)`, `result.passed`, `result.missed`.
 - **The API's names as experiment metrics:** `machine:<object>.<quantity>` (the keys of `machine.get`: a cylinder's `x`, `pa` …), `pin:<board>.<pin>` and `pose:<object>.x` measure as the API observes; the window's source box takes typed names.
 - **A recorded air flow's whole 3D field:** a wind tunnel's frame and the real air's frames over time keep the flow's velocity (world), gauge pressure and solid cells on a grid coarsened to about 40 000 cells (`CfdResult.Velocity3D`, `Pressure3D`, `Solid3D`), saved at the end of each air frame (older recordings still open). `AirField` samples it between the cells, and the shared `FlowLines` trace streamlines and cut sections through any flow, air or liquid (`IFlowField`). In the toy car's 3 m/s tunnel the field reads 2.98 m/s upstream along the wind at 0.5 Pa, and a streamline from there runs a metre downstream.
-
 - **How a liquid presses on a part, cell by cell:** a liquid's push on each body it touches is kept on the body's surface too, in cells two particle spacings wide (place, outward normal, pressure, area: `LiquidBody.PressureOn`, `WorldPhysics.LiquidPressureOn`), and a render records it frame by frame (`pressure.bin`, `AnalysisResult.Pressure`) for colouring a wetted surface. The cells together carry the body's whole force; in a glass with 3 cm of water their upward push is 0.931 N for the water's 0.944 N and the floor's mean pressure 279 Pa for ρ·g·H's 294. The map shows the solver's side pressure 4–13 % over ρ·g·d in a wall's lower half and the floor's middle a third over ρ·g·H where the density map rounds the glass's inner corner (logged on the roadmap).
-
 - **A recorded liquid's flow as a field:** `LiquidFlow` gives a recorded liquid's velocity anywhere in it at a frame (interpolated from its particles as the solver sees them, each particle's velocity its move since the frame before) and how much of a point is liquid; streamlines through it (fourth-order Runge–Kutta by arc length, closing on a vortex: in a pool turning as a solid the streamline keeps its 15.00 mm radius and closes after one turn, 93.7 mm for 2πr's 94.2), a section plane's speeds, seeds spread over the liquid and the particles' own paths. What the render's flow drawing reads.
 
 ### Changed
@@ -39,9 +28,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A baked geometry file from another state of the world is no longer applied silently:** the file keeps a key of the world it was made from (each object's part, shape, size and model, each cable's ends and length); a world changed since loads it with `geometry: "stale"` and a warning to bake it again. A step's status asked from another connection no longer waits the whole step when it comes before the step has begun.
+- **Joints bled energy and angular momentum:** the relaxation passes run after the bodies have moved, but solved each joint with the anchor arms (and a hinge's axes) of the step's start, pushing at points the bodies had turned away from. A frictionless double pendulum released level lost 87 % of its swing energy in a minute (19.7 % now, the soft step's own damping at 1 ms), a hinged pair tumbling in space 43 % of its energy and 12 % of its angular momentum (1.6 % and 2.6 %, from a consistent start). The arms and axes are now turned with their bodies before the relaxation, as Box2D's relax does. Long-run tests (`LongRunConservationTests`) keep a free body, a hinged pair, a double pendulum and boxes at rest for one to two minutes.
 - **An experiment's definition is checked whole before the first run:** a factor's target or value, a metric's source, reduction or criterion that is not right stops it with every problem listed at once (exit code 2), where a metric no world had used to fail every run with its reason only in `runs.csv`. Failed runs are summarised at the top of the report, error by error, and a combination with no finished run shows no numbers rather than zeros.
 - **`world_json` is read strictly:** a field a world does not have (`"Objects"` for `"objects"`) or a value of the wrong kind is an error that names it, not a quietly empty world.
 - **The Python client never takes a late answer for the next call's:** each answer is matched to its request's id, and an answer to a call that timed out is dropped.
+
+### Tests
+
+- **Nothing fast passes through something thin, whatever carries it:** a 0.3 m steel bar swung about a pivot with its tip at 30 or 60 m/s stops at a 2 mm or a 0.5 mm steel plate, a bar thrown at 20 m/s spinning at 150 rad/s comes back off a 1 mm plate, a model's convex hull at 60 m/s and a ball at a static triangle-mesh wall bounce off (`TunnellingTests`): the speculative contacts catch a turning body's tip as they catch a flying one.
+- **A liquid over a minute:** a column of water let go in one half of a closed tank and a tank rocked ±10 mm at 1 Hz for 60 s keep every particle, stay in the tank, keep their interior within 0.08 % of the rest density and settle as high as their volume over the floor (29.8 mm for 30.0).
 
 ## [0.8.1] - 2026-12-01 (Early access)
 

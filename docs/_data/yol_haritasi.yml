@@ -1884,10 +1884,10 @@ asamalar:
     kanit: WorldPhysics.cs:583-588; Mechatronics.cs:817-822; SimRunner.cs:212; VehicleRunner.cs:94
   - id: d2-2
     baslik: Yakın eklemli parçaların çarpışma süzgeci
-    ayrinti: 2 eklem içindeki parçalar hiç çarpışmıyor, denetim gizleneni raporluyor; çarpıştırma seçeneği yok (CollideConnected kurulmuyor). İncelemede Aşama 4.
+    ayrinti: 'İki eklem içindeki parçalar varsayılanda yine çarpışmıyor (pimde değen parçalar takılmasın diye); bir bağlantının "Bağlı parçalar çarpışsın" kutusu (WorldJoint.CollideConnected) o bağlantının iki parçasını çarpıştırıyor ve süzgecin adımlarını onun üzerinden geçirmiyor. Kasasının kenarına menteşeli kapak varsayılanda 565° dönüp kasanın içinden geçiyor, kutu işaretliyken 175°''de kasada duruyor (CollideConnectedTests).'
     alan: Fizik
-    oncelik: P1
-    durum: kismen
+    durum: bitti
+    tarih: 2026-12-01
     dis: '2.2'
     kanit: WorldPhysics.Overlap.cs:18 (NoCollideHops = 2); PhysicsScene.cs:305; 02-mekanik.md:86-94, :140
   - id: d2-3

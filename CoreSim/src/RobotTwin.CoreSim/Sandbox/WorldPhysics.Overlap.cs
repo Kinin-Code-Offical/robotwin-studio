@@ -10,7 +10,9 @@ namespace RobotTwin.CoreSim.Sandbox
     /// Only parts that are joined directly, or through a single intermediate body (a wheel on a
     /// motor's shaft rotor, two parts screwed onto the same plate) skip collisions with each other;
     /// everything else in an assembly collides like in the real world, so a wheel cannot pass
-    /// through the chassis it is mounted under.
+    /// through the chassis it is mounted under. [collide] A joint set to collide its parts
+    /// (WorldJoint.CollideConnected) is no link here: its two parts collide, and the hops do not
+    /// pass through it.
     /// </summary>
     public sealed partial class WorldPhysics
     {
@@ -31,6 +33,7 @@ namespace RobotTwin.CoreSim.Sandbox
             foreach (var j in Scene.Joints)
             {
                 if (_shellJoints.Contains(j)) continue;   // [shell] walls collide with what sits inside
+                if (j.CollideConnected) continue;   // [collide] its parts collide with each other
                 if (j.B != null) Link(j.A, j.B);
             }
 
