@@ -149,15 +149,19 @@ void loop() { delay(100); }
         }
 
         private (string Serial, List<(double Time, bool On)> Edges, Esp32CoSimulation Board, double Wall) Run(string dll, bool isolate, double seconds,
-            Action<Esp32CoSimulation>? after = null)
+            Action<Esp32CoSimulation>? after = null, bool? weaker = null, List<string>? log = null)
         {
             var compiled = Circuit();
             var sim = new AnalogSimulator(compiled.Circuit);
             sim.Initialize(InitialState.OperatingPoint);
-            var board = new Esp32CoSimulation(dll, compiled, "U1", null, new Esp32Options { BootDelay = 0.05, Isolate = isolate });
+            var board = new Esp32CoSimulation(dll, compiled, "U1", null, new Esp32Options { BootDelay = 0.05, Isolate = isolate, WeakerIsolation = weaker });
             var serial = new StringBuilder();
             board.SerialOutput += s => serial.Append(s);
-            board.Log += m => _out.WriteLine("log: " + m);
+            board.Log += m =>
+            {
+                _out.WriteLine("log: " + m);
+                log?.Add(m);
+            };
             var led = compiled.Device<Led>("D1")!;
             var edges = new List<(double, bool)>();
             bool on = false;
@@ -179,6 +183,48 @@ void loop() { delay(100); }
             after?.Invoke(board);
             board.Dispose();
             return (serial.ToString(), edges, board, elapsed);
+        }
+
+        /// <summary>
+        /// [isolation] K25 of the 0.8.0 review: without its process host (or its sandbox) a sketch of an untrusted file from
+        /// elsewhere does not run at all, and says why; one the user's own runs in the app and says so (it said nothing).
+        /// </summary>
+        [Esp32Fact]
+        public void ASketchThatCannotHaveItsSandboxRunsOnlyWhenAllowedAndSaysWhere()
+        {
+            var build = _fx.Build("probe");
+            string dir = Path.Combine(Path.GetTempPath(), "rw-nohost-" + Guid.NewGuid().ToString("N").Substring(0, 8));
+            Directory.CreateDirectory(dir);
+            try
+            {
+                string dll = Path.Combine(dir, Path.GetFileName(build.DllPath!));
+                File.Copy(build.DllPath!, dll);   // the build without its .host beside it
+                Assert.Null(Esp32SketchHost.Find(dll));
+                var logs = new List<string>();
+                var refused = Run(dll, true, 0.3, weaker: false, log: logs);
+                Assert.DoesNotContain("probe start", refused.Serial);   // the ROM speaks, the sketch never starts
+                Assert.Equal(Esp32BoardState.Off, refused.Board.State);
+                Assert.Contains(logs, l => l.Contains("çizim çalıştırılmadı") && l.Contains(".host"));
+
+                logs.Clear();
+                var own = Run(dll, true, 0.3, weaker: true, log: logs);
+                Assert.Contains("probe start", own.Serial);
+                Assert.Equal(Esp32Isolation.InProcess, own.Board.Isolation);
+                Assert.Contains(logs, l => l.Contains("yalıtımsız çalışıyor"));
+            }
+            finally
+            {
+                try
+                {
+                    Directory.Delete(dir, true);
+                }
+                catch (IOException)
+                {
+                }
+                catch (UnauthorizedAccessException)
+                {
+                }
+            }
         }
 
         [Esp32Fact]

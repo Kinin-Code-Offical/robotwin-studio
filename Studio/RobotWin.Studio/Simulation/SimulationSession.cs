@@ -231,6 +231,8 @@ namespace RobotWin.Studio.Simulation
                 return false;
             }
 
+            Shell.CodeTrust.BeforeRun(_workspace.FilePath);   // [isolation] an untrusted file's sketches never run unsandboxed
+
             using var gate = SimThread.Hold();
             Stop();
             Log.Clear();

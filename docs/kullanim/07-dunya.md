@@ -346,7 +346,7 @@ IF Oku.DONE THEN Seviye := Oku.VALUE; END_IF
 
 Dinlenen adres `0.0.0.0` iken güvenlik ve kullanıcı yoksa olay günlüğü uyarır: ağdaki herkes PLC'yi okuyup yazabilir.
 
-**Başka yerden gelen dosyadaki kod.** İnternetten indirilmiş (Windows'un işaretlediği) bir proje ya da dünya bilgisayarda doğrudan çalışacak kod taşıyorsa (FMU parçası, C# betiği), simülasyon başlamadan önce kaynağına güvenip güvenmediğiniz sorulur. **Güven ve çalıştır** dosyanın işaretini kaldırır, bir daha sorulmaz. ESP32 kodu korumalı alanda, Arduino kodu emülatörde çalıştığı için onlar sorulmaz.
+**Başka yerden gelen dosyadaki kod.** İnternetten indirilmiş (Windows'un işaretlediği) bir proje ya da dünya bilgisayarda doğrudan çalışacak kod taşıyorsa (FMU parçası, C# betiği), simülasyon başlamadan önce kaynağına güvenip güvenmediğiniz sorulur. **Güven ve çalıştır** dosyanın işaretini kaldırır, bir daha sorulmaz. ESP32 kodu korumalı alanda, Arduino kodu emülatörde çalıştığı için onlar sorulmaz; korumalı alan kurulamazsa böyle bir dosyanın ESP32 kodu hiç çalışmaz.
 
 **Kendi blokları, fonksiyonlar ve diziler.** Program kendi `FUNCTION_BLOCK`'larını ve `FUNCTION`'larını tanımlayabilir (programdan önce ya da sonra):
 

@@ -1886,6 +1886,8 @@ namespace RobotWin.Studio.Pages
                         return;
                     }
 
+                    Shell.CodeTrust.BeforeRun(W.ActiveDocument.FilePath);   // [isolation] an untrusted file's sketches never run unsandboxed
+
                     if (!_session.Start(world, Scene.CableLength, Scene.GeometryOf, out var message))
                     {
                         W.Status = message;

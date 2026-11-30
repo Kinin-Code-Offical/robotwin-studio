@@ -79,6 +79,12 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
 
         /// <summary>[isolation] The sketch's process in an AppContainer as well: no network, none of the user's files.</summary>
         public bool Sandbox { get; set; } = true;
+
+        /// <summary>
+        /// [isolation] Whether this board's sketch may run with less than its sandbox when the sandbox cannot be had; null:
+        /// the app's setting for the run (<see cref="Esp32CoSimulation.WeakerIsolationAllowed"/>).
+        /// </summary>
+        public bool? WeakerIsolation { get; set; }
     }
 
     public enum Esp32BoardState
@@ -556,6 +562,12 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             }
 
             _module = LoadSketch();
+            if (_module == null)
+            {
+                State = Esp32BoardState.Off;   // [isolation] refused to run outside its sandbox: the board stays off
+                return;
+            }
+
             var cfg = new Esp32Abi.Config
             {
                 StructSize = (uint)Marshal.SizeOf<Esp32Abi.Config>(),
@@ -592,17 +604,39 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
         }
 
         /// <summary>
-        /// [isolation] The sketch in its own process when it can be (its host beside the build), otherwise in the app's; the
-        /// log says once where it runs and, when the sandbox or the process could not be had, why.
+        /// [isolation] Whether a sketch may run with less than its sandbox when the sandbox cannot be had (no host beside the
+        /// build, the process would not start, the AppContainer was refused). The app clears it before a run of a file that
+        /// came from another computer and was not trusted: such a sketch then does not run at all (K25 of the 0.8.0 review:
+        /// it fell back to the app's own process, with the user's files and the network, saying so in one log line or not
+        /// at all). A sketch run with the sandbox switched off on purpose (<see cref="Esp32Options.Sandbox"/>) is the user's
+        /// choice and runs.
         /// </summary>
-        private IEsp32SketchModule LoadSketch()
+        public static volatile bool WeakerIsolationAllowed = true;
+
+        private bool _refused;
+
+        /// <summary>
+        /// [isolation] The sketch in its own process when it can be (its host beside the build), otherwise in the app's; the
+        /// log says once where it runs and, when the sandbox or the process could not be had, why. Null when it may not run
+        /// with less than its sandbox (<see cref="WeakerIsolationAllowed"/>).
+        /// </summary>
+        private IEsp32SketchModule? LoadSketch()
         {
+            if (_refused) return null;
+            bool weakerAllowed = Options.WeakerIsolation ?? WeakerIsolationAllowed;
             string? host = Options.Isolate ? Esp32SketchHost.Find(DllPath) : null;
+            string? weaker = Options.Isolate && host == null ? "çizimin süreç sunucusu (.host) derlemenin yanında yok" : null;
             if (host != null)
             {
                 try
                 {
                     var process = new Esp32SketchProcess(DllPath, host, _callbacks, Options.Sandbox);
+                    if (Options.Sandbox && process.Isolation != Esp32Isolation.Sandbox && !weakerAllowed)
+                    {
+                        process.Dispose();
+                        return Refuse("korumalı alan kurulamadı" + (process.SandboxNote != null ? ": " + process.SandboxNote : string.Empty));
+                    }
+
                     if (!_isolationNoted)
                     {
                         _isolationNoted = true;
@@ -616,16 +650,26 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                 }
                 catch (Esp32IsolationException ex)
                 {
-                    if (!_isolationNoted)
-                    {
-                        _isolationNoted = true;
-                        Note("çizim kendi sürecinde başlatılamadı (" + ex.Message + "); uygulamanın içinde çalışıyor");
-                    }
+                    weaker = "çizim kendi sürecinde başlatılamadı (" + ex.Message + ")";
                 }
+            }
+
+            if (weaker != null && !weakerAllowed) return Refuse(weaker);
+            if (!_isolationNoted)
+            {
+                _isolationNoted = true;
+                Note(weaker != null ? weaker + "; uygulamanın içinde, yalıtımsız çalışıyor" : "çizim uygulamanın içinde çalışıyor (yalıtım kapalı)");
             }
 
             Isolation = Esp32Isolation.InProcess;
             return new Esp32SketchModule(DllPath);
+        }
+
+        private IEsp32SketchModule? Refuse(string why)
+        {
+            _refused = true;
+            Note("çizim çalıştırılmadı: " + why + "; dosya başka bir bilgisayardan geldiği ve ona güvenilmediği için yalıtımsız çalışmaz");
+            return null;
         }
 
         /// <summary>Simulation time of the last (re)boot.</summary>
