@@ -92,7 +92,17 @@ namespace RobotWin.Studio.World
         public bool ShowGizmo { get; set; } = true;
 
         /// <summary>[render] A replay: nothing can be moved, wired or edited; the camera still orbits and parts can be selected.</summary>
-        public bool ReadOnly { get; set; }
+        public bool ReadOnly
+        {
+            get => _readOnly;
+            set
+            {
+                _readOnly = value;
+                UpdateHint();   // [render-layout] a replay's hint says how to look around, not how to edit
+            }
+        }
+
+        private bool _readOnly;
 
         /// <summary>Raised when a handle choice changes from the keyboard (the page's buttons follow).</summary>
         public event Action? GizmoChanged;

@@ -43,6 +43,7 @@ namespace RobotWin.Studio.Analysis
         private readonly ComboBox _accuracy = new ComboBox();
         private readonly TextBox _stressFps = new TextBox { Width = 70, Text = "15" };
         private readonly StackPanel _parts = new StackPanel();
+        private readonly CheckBox _stressOn = new CheckBox { Content = "Gerilme", IsChecked = true, ToolTip = "Seçilen parçaların gerilmesi (von Mises), kayıttaki yüklerden, seçilen kare hızında çözülür." };   // [render-layout]
         private readonly CheckBox _aero = new CheckBox { Content = "Hava akışı (3B, zamanla)", IsChecked = true, ToolTip = "Dünyadaki gerçek hava: rüzgâr ve parçaların kendi hareketi havayı iter. Hava durgunsa ve parçalar kıpırdamıyorsa akış yoktur." };
         private readonly CheckBox _tunnel = new CheckBox { Content = "Rüzgâr tüneli testi", IsChecked = false, ToolTip = "Dünyada olmayan sabit bir hava: montaj birkaç anda kayıttaki duruşunda tutulur ve seçilen hız ve yönde hava üflenir (sürükleme katsayısı, ızgara belirsizliği)." };
         private readonly TextBox _aeroSpeed = new TextBox { Width = 70, Text = "2" };
@@ -55,17 +56,20 @@ namespace RobotWin.Studio.Analysis
         private readonly CheckBox _modal = new CheckBox { Content = "Doğal frekanslar (modal analiz)", IsChecked = false, ToolTip = "Gerilmesi çözülen her parçanın en düşük altı doğal frekansı bulunur ve notlarına yazılır: parçayı bunlara yakın sallayan bir motor ya da pervane rezonans yapar." };   // [modal]
         private readonly CheckBox _bands = new CheckBox { Content = "Belirsizlik bandı (4 tolerans koşusu)", IsChecked = false, ToolTip = "Parça değerleri tolerans bantlarından (klonlar ±%35–40) çekilerek 4 kez daha çalıştırılır; grafiklerde gerçek parçaların düşebileceği aralık gölge olarak görünür. Render süresi ~5 katına çıkar." };
         private readonly Button _render = new Button { Content = "Render al", Padding = new Thickness(14, 6, 14, 6) };
-        private readonly ProgressBar _progress = new ProgressBar { Height = 6, Maximum = 1, Margin = new Thickness(0, 10, 0, 4) };
+        private readonly ProgressBar _progress = new ProgressBar { Height = 4, Maximum = 1, Margin = new Thickness(0, 0, 0, 6) };
         private readonly TextBlock _status = new TextBlock { TextWrapping = TextWrapping.Wrap };
-        private readonly Button _csv = new Button { Content = "Tüm kanallar CSV", IsEnabled = false, Margin = new Thickness(0, 6, 0, 0) };
-        private readonly Button _save = new Button { Content = "Kaydet (.rwanalysis)", IsEnabled = false, Margin = new Thickness(0, 6, 0, 0) };
-        private readonly Button _open = new Button { Content = "Kayıtlı render'ı aç…", Margin = new Thickness(0, 6, 0, 0), ToolTip = "Bu dünya için daha önce kaydedilmiş bir render'ı (.rwanalysis) yeniden hesaplamadan oynatır." };
+        private readonly Button _csv = new Button { IsEnabled = false, ToolTip = "Tüm kanallar CSV" };
+        private readonly Button _save = new Button { IsEnabled = false, ToolTip = "Kaydet (.rwanalysis)" };
+        private readonly Button _open = new Button { ToolTip = "Kayıtlı render'ı aç…" };
 
         // timeline
-        private readonly Button _play = new Button { Content = "▶", Width = 34 };
+        private readonly Button _play = new Button { ToolTip = "Oynat / duraklat (Boşluk)" };
+        private readonly CheckBox _loop = new CheckBox { IsChecked = false, ToolTip = "Döngü: sona gelince baştan" };   // [render-layout]
+        private readonly TextBlock _frameLine = new TextBlock { Foreground = Brushes.White, FontSize = 12, IsHitTestVisible = false };   // [render-layout] one line: time and frame
+        private readonly Border _detailsCard = new Border { Margin = new Thickness(8), Padding = new Thickness(10, 8, 10, 8), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Bottom, MaxWidth = 620, IsHitTestVisible = false, Visibility = Visibility.Collapsed };
+        private readonly CheckBox _details = new CheckBox { IsChecked = false, ToolTip = "Bu karenin ayrıntıları: renk, en zorlanan parça, kuvvetler, hava" };
         private readonly ComboBox _speed = new ComboBox { Width = 72 };
         private readonly Slider _timeline = new Slider { Minimum = 0, Maximum = 1, IsMoveToPointEnabled = true, VerticalAlignment = VerticalAlignment.Center };
-        private readonly TextBlock _time = new TextBlock { Width = 150, VerticalAlignment = VerticalAlignment.Center, FontFamily = new FontFamily("Consolas") };
         private readonly ComboBox _mode = new ComboBox { Width = 210 };
         private readonly ComboBox _vibration = new ComboBox { Width = 190, Margin = new Thickness(0, 6, 0, 0), HorizontalAlignment = HorizontalAlignment.Left, ToolTip = "Doğal frekans analizi yapıldıysa bir kipin şekli: genliğe göre renkli, oynatırken titreşir" };   // [modal]
         private readonly ComboBox _scale = new ComboBox { Width = 190, ToolTip = "Renk ölçeğinin aralığı: render'ın en yükseği, malzemenin akma sınırı ya da elle verilen sabit aralık (renderlar aynı ölçekte karşılaştırılır)" };
@@ -80,14 +84,14 @@ namespace RobotWin.Studio.Analysis
         private readonly StackPanel _scaleControls = new StackPanel { Margin = new Thickness(0, 8, 0, 0) };
         private readonly Border _scalePanel = new Border { Padding = new Thickness(10), Margin = new Thickness(8), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Visibility = Visibility.Collapsed };
         private bool _rangeTyped;
-        private readonly CheckBox _forces = new CheckBox { Content = "Kuvvetler", IsChecked = true, VerticalAlignment = VerticalAlignment.Center };
-        private readonly CheckBox _air = new CheckBox { Content = "Hava", IsChecked = false, VerticalAlignment = VerticalAlignment.Center };
-        private readonly CheckBox _vapour = new CheckBox { Content = "Buhar yoğunluğu", IsChecked = false, IsEnabled = false, VerticalAlignment = VerticalAlignment.Center, ToolTip = "Sıvıların havadaki buharı: her sıvınınki kendi renginde, odanın kendi buharının üstündeki yoğunluğu kadar koyu. Sis bu kapalıyken de görünür." };
-        private readonly CheckBox _follow = new CheckBox { Content = "Kamera takip", IsChecked = true, VerticalAlignment = VerticalAlignment.Center };
+        private readonly CheckBox _forces = new CheckBox { IsChecked = true, ToolTip = "Kuvvetler: temas (turuncu) ve eklem (camgöbeği) kuvvetleri" };
+        private readonly CheckBox _air = new CheckBox { IsChecked = false, ToolTip = "Hava: akış ve duman" };
+        private readonly CheckBox _vapour = new CheckBox { IsChecked = false, IsEnabled = false, ToolTip = "Sıvıların havadaki buharı: her sıvınınki kendi renginde, odanın kendi buharının üstündeki yoğunluğu kadar koyu. Sis bu kapalıyken de görünür." };
+        private readonly CheckBox _follow = new CheckBox { IsChecked = true, ToolTip = "Kamera takip" };
         private readonly TextBlock _legend = new TextBlock { Margin = new Thickness(10), Foreground = Brushes.White, FontSize = 12, IsHitTestVisible = false };
 
         // results
-        private readonly TabControl _tabs = new TabControl { Height = 250 };
+        private readonly TabControl _tabs = new TabControl();
         private readonly ListBox _channels = new ListBox { SelectionMode = SelectionMode.Multiple };
         private readonly TextBox _filter = new TextBox { Margin = new Thickness(0, 0, 0, 6) };
         private readonly LinePlot _plot = new LinePlot();
@@ -149,40 +153,57 @@ namespace RobotWin.Studio.Analysis
             _scene.Playback = _playback;
             _scene.ReadOnly = true;   // a replay shows what was simulated: nothing in it can be moved or rewired
 
+            // [render-layout] As the reference study found (docs/gelistirici/ARAC_ENVANTERI.md, "Render ve sonuç görüntüleme"):
+            // the settings in foldable groups with the actions always at hand below them; the view with one status line, the
+            // frame's details on request and the overlays as icons; the transport as one icon cluster; the tabs resizable.
             var root = new DockPanel { Background = Res("B.Surface") };
-            var left = new StackPanel { Width = 290, Margin = new Thickness(14) };
-            var leftScroll = new ScrollViewer { Content = left, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
-            DockPanel.SetDock(leftScroll, Dock.Left);
-            root.Children.Add(leftScroll);
+            var side = new DockPanel { Width = 300, Margin = new Thickness(14, 12, 10, 12) };
+            var actions = BuildActions();
+            DockPanel.SetDock(actions, Dock.Bottom);
+            side.Children.Add(actions);
+            var left = new StackPanel();
+            side.Children.Add(new ScrollViewer { Content = left, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Margin = new Thickness(0, 0, 0, 10) });
+            DockPanel.SetDock(side, Dock.Left);
+            root.Children.Add(side);
             BuildSettings(left, duration);
 
             var center = new Grid();
-            center.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+            center.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star), MinHeight = 160 });
             center.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             center.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            center.RowDefinitions.Add(new RowDefinition { Height = new GridLength(250), MinHeight = 90 });
             var view = new Grid();
             view.Children.Add(_scene);
-            view.Children.Add(new Border { Background = new SolidColorBrush(Color.FromArgb(0xA0, 0x10, 0x10, 0x14)), Child = _legend, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(8), IsHitTestVisible = false });
+            var strip = new Border { Background = new SolidColorBrush(Color.FromArgb(0xA0, 0x10, 0x10, 0x14)), Padding = new Thickness(8, 3, 8, 3), Child = _frameLine, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(8), IsHitTestVisible = false };
+            view.Children.Add(strip);
+            _detailsCard.Background = new SolidColorBrush(Color.FromArgb(0xB0, 0x10, 0x10, 0x14));
+            _detailsCard.Child = _legend;
+            _legend.Margin = new Thickness(0);
+            _legend.TextWrapping = TextWrapping.Wrap;
+            view.Children.Add(_detailsCard);
             view.Children.Add(BuildScalePanel());
             AttachThermalHover(view);   // [thermal] Analysis/RenderWindow.Thermal.cs
             center.Children.Add(view);
             var bar = BuildTimeline();
             Grid.SetRow(bar, 1);
             center.Children.Add(bar);
+            var splitter = new GridSplitter { Height = 5, HorizontalAlignment = HorizontalAlignment.Stretch, Background = Res("B.Border"), ResizeDirection = GridResizeDirection.Rows, ToolTip = "Sürükleyin: görünüm ile sekmelerin payı" };
+            Grid.SetRow(splitter, 2);
+            center.Children.Add(splitter);
             BuildTabs();
-            Grid.SetRow(_tabs, 2);
+            Grid.SetRow(_tabs, 3);
             center.Children.Add(_tabs);
             root.Children.Add(center);
             Content = root;
 
-            foreach (var cb in new[] { _aero, _tunnel, _thermal, _bands, _meshCheck, _modal, _stepCheck, _orderCheck, _forces, _air, _vapour, _follow }) cb.Foreground = Res("B.Text");
+            foreach (var cb in new[] { _aero, _tunnel, _thermal, _bands, _meshCheck, _modal, _stepCheck, _orderCheck, _stressOn }) cb.Foreground = Res("B.Text");
             _timer.Tick += (_, _) => Tick();
             Closed += (_, _) =>
             {
                 _timer.Stop();
                 _cancel?.Cancel();
             };
-            _legend.Text = "Render alınınca kayıt burada saniye saniye oynatılır.";
+            _frameLine.Text = "Render alınınca kayıt burada saniye saniye oynatılır.";
         }
 
         public AnalysisResult? Result => _result;
@@ -211,25 +232,50 @@ namespace RobotWin.Studio.Analysis
 
         // ================================================================ settings
 
+        /// <summary>[render-layout] A group of settings: a foldable header, open at the start.</summary>
+        private Expander Group(string title, params FrameworkElement[] items)
+        {
+            var body = new StackPanel { Margin = new Thickness(2, 4, 0, 4) };
+            foreach (var item in items) body.Children.Add(item);
+            return new Expander { Header = new TextBlock { Text = title, FontWeight = FontWeights.SemiBold, Foreground = Res("B.Text") }, Content = body, IsExpanded = true, Margin = new Thickness(0, 10, 0, 0) };
+        }
+
+        /// <summary>
+        /// [render-layout] One analysis: switched on by the box in its header (as Blender's panels), its own settings folded
+        /// inside and greyed while it is off.
+        /// </summary>
+        private FrameworkElement Analysis(CheckBox on, FrameworkElement? details = null)
+        {
+            if (details == null) return new Border { Child = on, Margin = new Thickness(0, 5, 0, 0) };
+            details.Margin = new Thickness(20, 2, 0, 4);
+            details.IsEnabled = on.IsChecked == true;
+            on.Checked += (_, _) => details.IsEnabled = true;
+            on.Unchecked += (_, _) => details.IsEnabled = false;
+            return new Expander { Header = on, Content = details, IsExpanded = false, Margin = new Thickness(0, 5, 0, 0) };
+        }
+
         private void BuildSettings(StackPanel left, double duration)
         {
-            left.Children.Add(new TextBlock { Text = "Render", FontSize = 18, Margin = new Thickness(0, 0, 0, 4) });
-            left.Children.Add(new TextBlock
+            var title = new StackPanel { Orientation = Orientation.Horizontal };
+            title.Children.Add(new TextBlock { Text = "Render", FontSize = 18, VerticalAlignment = VerticalAlignment.Center });
+            title.Children.Add(new RobotWin.Studio.Theme.Icon
             {
-                Text = "Kayıttaki süre ekrandan bağımsız olarak, seçilen doğrulukta baştan hesaplanır: her parçanın konumu, hızı, kuvvetleri, gerilmesi, havanın montaj etrafındaki akışı ve ısınma. Sonra video gibi oynatılır.",
-                Style = (Style)Application.Current.FindResource("Text.Caption"),
-                TextWrapping = TextWrapping.Wrap
+                Data = (Geometry)Application.Current.FindResource("I.Info"), Size = 14, Margin = new Thickness(8, 2, 0, 0), VerticalAlignment = VerticalAlignment.Center, Opacity = 0.7,
+                ToolTip = "Kayıttaki süre ekrandan bağımsız olarak, seçilen doğrulukta baştan hesaplanır: her parçanın konumu, hızı, kuvvetleri, gerilmesi, havanın montaj etrafındaki akışı ve ısınma. Sonra video gibi oynatılır."
             });
+            left.Children.Add(title);
             _duration.Text = duration.ToString("0.###", CultureInfo.InvariantCulture);
-            left.Children.Add(Row("Süre (s)", _duration));
+            var record = new StackPanel();
+            record.Children.Add(Row("Süre (s)", _duration));
             foreach (AccuracyPreset a in Enum.GetValues(typeof(AccuracyPreset))) _accuracy.Items.Add(new ComboBoxItem { Content = AnalysisSettings.AccuracyName(a), Tag = a });
             _accuracy.SelectedIndex = (int)AccuracyPreset.Fine;
             int ra = Array.IndexOf(Environment.GetCommandLineArgs(), "--render-accuracy");   // snapshot runs
             if (ra >= 0 && ra + 1 < Environment.GetCommandLineArgs().Length && Enum.TryParse<AccuracyPreset>(Environment.GetCommandLineArgs()[ra + 1], out var acc)) _accuracy.SelectedIndex = (int)acc;
             _accuracy.MinWidth = 150;
-            left.Children.Add(Row("Doğruluk", _accuracy));
-            left.Children.Add(Row("Gerilme kare hızı (fps)", _stressFps));
-            left.Children.Add(Caption("Gerilmesi hesaplanacak parçalar"));
+            record.Children.Add(Row("Doğruluk", _accuracy));
+            var stress = new StackPanel();
+            stress.Children.Add(Row("Kare hızı (fps)", _stressFps));
+            stress.Children.Add(Caption("Gerilmesi hesaplanacak parçalar"));
             // Every physical part: bodies and models, and components (servos, motors, boards) too, which carry the
             // loads of what is mounted on them. A fixed part counts when something is fastened to it.
             bool Jointed(WorldObject o) => _world.Joints.Any(j => j.ObjectA == o.Id || j.ObjectB == o.Id) || _world.MountedOn(o.Id).Any();
@@ -239,42 +285,58 @@ namespace RobotWin.Studio.Analysis
                 bool on = o.Kind != WorldObjectKind.Component ? !o.IsStatic : Jointed(o);
                 _parts.Children.Add(new CheckBox { Content = o.Name, Tag = o.Id, IsChecked = on, Foreground = Foreground, Margin = new Thickness(0, 1, 0, 1) });
             }
-            if (_parts.Children.Count == 0) _parts.Children.Add(new TextBlock { Text = "(gerilme taşıyan parça yok)", Style = (Style)Application.Current.FindResource("Text.Caption") });
-            left.Children.Add(_parts);
-            left.Children.Add(new Border { Child = _aero, Margin = new Thickness(0, 10, 0, 0) });
+            if (_parts.Children.Count == 0)
+            {
+                _parts.Children.Add(new TextBlock { Text = "(gerilme taşıyan parça yok)", Style = (Style)Application.Current.FindResource("Text.Caption") });
+                _stressOn.IsChecked = false;
+            }
+
+            stress.Children.Add(_parts);
             var tunnel = new StackPanel { Margin = new Thickness(18, 2, 0, 0), Visibility = Visibility.Collapsed };
             tunnel.Children.Add(Row("Hava hızı (m/s)", _aeroSpeed));
             tunnel.Children.Add(Row("Estiği yön (°, 0 = +X, 90 = +Y)", _aeroDir));
             tunnel.Children.Add(Row("Eğim (°, + yukarı)", _aeroElev));
-            _tunnel.Margin = new Thickness(18, 4, 0, 0);
             _tunnel.Checked += (_, _) => tunnel.Visibility = Visibility.Visible;
             _tunnel.Unchecked += (_, _) => tunnel.Visibility = Visibility.Collapsed;
-            _aero.Checked += (_, _) => _tunnel.IsEnabled = true;
-            _aero.Unchecked += (_, _) => _tunnel.IsEnabled = false;
-            left.Children.Add(_tunnel);
-            left.Children.Add(tunnel);
-            left.Children.Add(new Border { Child = _thermal, Margin = new Thickness(0, 8, 0, 0) });
-            left.Children.Add(new Border { Child = _meshCheck, Margin = new Thickness(0, 8, 0, 0) });
-            left.Children.Add(new Border { Child = _modal, Margin = new Thickness(0, 4, 0, 0) });   // [modal]
-            left.Children.Add(new Border { Child = _stepCheck, Margin = new Thickness(0, 8, 0, 0) });
-            left.Children.Add(new Border { Child = _orderCheck, Margin = new Thickness(0, 4, 0, 0) });   // [order]
-            left.Children.Add(new Border { Child = _bands, Margin = new Thickness(0, 8, 0, 0) });
+            var air = new StackPanel();
+            air.Children.Add(_tunnel);
+            air.Children.Add(tunnel);
+            left.Children.Add(Group("Kayıt", record));
+            left.Children.Add(Group("Analizler", Analysis(_stressOn, stress), Analysis(_aero, air), Analysis(_thermal), Analysis(_modal)));   // [modal]
+            left.Children.Add(Group("Doğrulama", Analysis(_stepCheck), Analysis(_orderCheck), Analysis(_meshCheck), Analysis(_bands)));   // [order]
+        }
+
+        /// <summary>[render-layout] Below the settings, always in reach: the progress, one status line, the render button and the files.</summary>
+        private FrameworkElement BuildActions()
+        {
+            var panel = new StackPanel();
+            panel.Children.Add(_progress);
+            _status.Style = (Style)Application.Current.FindResource("Text.Caption");
+            _status.Margin = new Thickness(0, 0, 0, 8);
+            _status.MaxHeight = 120;
+            panel.Children.Add(_status);
             _render.Style = (Style)Application.Current.FindResource("Btn.Primary");
-            _render.Margin = new Thickness(0, 16, 0, 0);
+            _render.HorizontalAlignment = HorizontalAlignment.Stretch;
             _render.Click += (_, _) =>
             {
                 if (_cancel != null) _cancel.Cancel();
                 else _ = Render();
             };
-            left.Children.Add(_render);
-            left.Children.Add(_progress);
-            left.Children.Add(_status);
+            panel.Children.Add(_render);
+            var files = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 8, 0, 0) };
+            foreach (var (b, icon) in new[] { (_open, "I.Folder"), (_save, "I.Save"), (_csv, "I.Export") })
+            {
+                b.Style = (Style)Application.Current.FindResource("Btn.Icon");
+                b.Content = new RobotWin.Studio.Theme.Icon { Data = (Geometry)Application.Current.FindResource(icon), Size = 16 };
+                b.Margin = new Thickness(0, 0, 6, 0);
+                files.Children.Add(b);
+            }
+
             _csv.Click += (_, _) => ExportCsv();
             _save.Click += (_, _) => Save();
             _open.Click += (_, _) => Open();
-            left.Children.Add(_csv);
-            left.Children.Add(_save);
-            left.Children.Add(_open);
+            panel.Children.Add(files);
+            return panel;
         }
 
         private static double Num(TextBox box, double fallback) =>
@@ -297,7 +359,7 @@ namespace RobotWin.Studio.Analysis
                 OutputRate = 200,
                 Accuracy = _accuracy.SelectedItem is ComboBoxItem { Tag: AccuracyPreset a } ? a : AccuracyPreset.Fine,
                 Firmware = true,
-                Stress = stress.Count > 0,
+                Stress = _stressOn.IsChecked == true && stress.Count > 0,
                 StressObjects = stress,
                 StressInstants = Math.Max(2, (int)Math.Ceiling(duration * Num(_stressFps, 15))),
                 StressTargetCells = 700,
@@ -329,10 +391,21 @@ namespace RobotWin.Studio.Analysis
             _render.Content = "İptal et";
             _csv.IsEnabled = _save.IsEnabled = false;
             _status.Text = "Render başlıyor…";
+            string shownPhase = string.Empty;
+            var phaseClock = System.Diagnostics.Stopwatch.StartNew();
             var progress = new Progress<(string Phase, double Value)>(p =>
             {
+                // [render-layout] as Blender's "Remaining": the phase's own pace says how long it still takes
+                if (p.Phase != shownPhase)
+                {
+                    shownPhase = p.Phase;
+                    phaseClock.Restart();
+                }
+
                 _progress.Value = p.Value;
-                _status.Text = $"{p.Phase} · %{p.Value * 100:0}";
+                double elapsed = phaseClock.Elapsed.TotalSeconds;
+                string left = p.Value > 0.03 && elapsed > 2 ? " · kalan ~" + Clock(elapsed * (1 - p.Value) / p.Value) : string.Empty;
+                _status.Text = $"{p.Phase} · %{p.Value * 100:0}" + left;
             });
             IProgress<(string, double)> report = progress;
             string lastPhase = string.Empty;
@@ -375,14 +448,30 @@ namespace RobotWin.Studio.Analysis
         {
             var bar = new DockPanel { Margin = new Thickness(8, 6, 8, 6) };
             var leftSide = new StackPanel { Orientation = Orientation.Horizontal };
+            Button Transport(string icon, string tip, Action act)
+            {
+                var b = new Button { Style = (Style)Application.Current.FindResource("Btn.Icon"), ToolTip = tip, Margin = new Thickness(0, 0, 2, 0), Content = new RobotWin.Studio.Theme.Icon { Data = (Geometry)Application.Current.FindResource(icon), Size = 16 } };
+                b.Click += (_, _) => act();
+                return b;
+            }
+
+            double Frame() => 1.0 / Math.Max(1, _result?.Settings.OutputRate ?? 200);
+            leftSide.Children.Add(Transport("I.SkipStart", "Başa (Home)", () => Seek(0)));
+            leftSide.Children.Add(Transport("I.StepBack", "Önceki kare (←)", () => Seek(_t - Frame())));
+            _play.Style = (Style)Application.Current.FindResource("Btn.Icon");
+            _play.Margin = new Thickness(0, 0, 2, 0);
+            _play.Content = new RobotWin.Studio.Theme.Icon { Data = (Geometry)Application.Current.FindResource("I.Play"), Size = 16 };
             _play.Click += (_, _) => TogglePlay();
             leftSide.Children.Add(_play);
+            leftSide.Children.Add(Transport("I.Step", "Sonraki kare (→)", () => Seek(_t + Frame())));
+            leftSide.Children.Add(Transport("I.SkipEnd", "Sona (End)", () => Seek(_result?.Channels.Duration ?? 0)));
+            leftSide.Children.Add(IconToggle(_loop, "I.Loop"));
             foreach (var x in new[] { 0.05, 0.1, 0.25, 0.5, 1.0, 2.0 }) _speed.Items.Add(new ComboBoxItem { Content = "×" + x.ToString("0.##", CultureInfo.InvariantCulture), Tag = x });
             _speed.SelectedIndex = 3;
-            _speed.Margin = new Thickness(6, 0, 6, 0);
+            _speed.Width = 64;
+            _speed.Margin = new Thickness(8, 0, 0, 0);
             _speed.ToolTip = "Oynatma hızı (×0.1 = 10 kat ağır çekim)";
             leftSide.Children.Add(_speed);
-            leftSide.Children.Add(_time);
             DockPanel.SetDock(leftSide, Dock.Left);
             bar.Children.Add(leftSide);
 
@@ -405,15 +494,15 @@ namespace RobotWin.Studio.Analysis
                 _scene.ShowVapourDensity = false;
                 Seek(_t);
             };
+            _details.Checked += (_, _) => _detailsCard.Visibility = Visibility.Visible;
+            _details.Unchecked += (_, _) => _detailsCard.Visibility = Visibility.Collapsed;
             rightSide.Children.Add(_mode);
-            rightSide.Children.Add(new Border { Width = 10 });
-            rightSide.Children.Add(_forces);
-            rightSide.Children.Add(new Border { Width = 10 });
-            rightSide.Children.Add(_air);
-            rightSide.Children.Add(new Border { Width = 10 });
-            rightSide.Children.Add(_vapour);
-            rightSide.Children.Add(new Border { Width = 10 });
-            rightSide.Children.Add(_follow);
+            rightSide.Children.Add(new Border { Width = 8 });
+            rightSide.Children.Add(IconToggle(_forces, "I.Force"));
+            rightSide.Children.Add(IconToggle(_air, "I.Wind"));
+            rightSide.Children.Add(IconToggle(_vapour, "I.Vapour"));
+            rightSide.Children.Add(IconToggle(_follow, "I.Focus"));
+            rightSide.Children.Add(IconToggle(_details, "I.Info"));
             DockPanel.SetDock(rightSide, Dock.Right);
             bar.Children.Add(rightSide);
             _timeline.Margin = new Thickness(8, 0, 12, 0);
@@ -444,13 +533,30 @@ namespace RobotWin.Studio.Analysis
             return bar;
         }
 
+        /// <summary>[render-layout] A switch drawn as an icon (the overlays, the loop), its meaning in its tooltip.</summary>
+        private static CheckBox IconToggle(CheckBox box, string icon)
+        {
+            box.Style = (Style)Application.Current.FindResource("Toggle.Tool");
+            box.Content = new RobotWin.Studio.Theme.Icon { Data = (Geometry)Application.Current.FindResource(icon), Size = 16 };
+            box.Margin = new Thickness(0, 0, 2, 0);
+            box.VerticalAlignment = VerticalAlignment.Center;
+            return box;
+        }
+
+        /// <summary>A duration as m:ss (or h:mm:ss).</summary>
+        private static string Clock(double seconds)
+        {
+            var t = TimeSpan.FromSeconds(Math.Max(0, Math.Round(seconds)));
+            return t.TotalHours >= 1 ? t.ToString(@"h\:mm\:ss", CultureInfo.InvariantCulture) : t.ToString(@"m\:ss", CultureInfo.InvariantCulture);
+        }
+
         /// <summary>
         /// [colour-scale] The colour bar with the range in its unit, and for stress the scale's choices under it:
         /// the render's highest value, the material's yield stress, or a fixed range typed in the chosen unit.
         /// </summary>
         private FrameworkElement BuildScalePanel()
         {
-            foreach (var m in new[] { "Ölçek: render'ın en yükseği", "Ölçek: malzemenin akma sınırı", "Ölçek: sabit aralık" }) _scale.Items.Add(m);
+            foreach (var m in new[] { "Render'ın en yükseği", "Akma sınırı", "Sabit aralık" }) _scale.Items.Add(m);   // [render-layout] short: the box is the scale's, its tooltip says so
             _scale.SelectedIndex = 0;
             foreach (var (label, factor) in new[] { ("Otomatik birim", 0.0), ("MPa", 1e6), ("kPa", 1e3), ("Pa", 1.0) }) _unit.Items.Add(new ComboBoxItem { Content = label, Tag = factor });
             _unit.SelectedIndex = 0;
@@ -554,7 +660,7 @@ namespace RobotWin.Studio.Analysis
         {
             if (_result == null) return;
             _playing = !_playing;
-            _play.Content = _playing ? "❚❚" : "▶";
+            _play.Content = new RobotWin.Studio.Theme.Icon { Data = (Geometry)Application.Current.FindResource(_playing ? "I.Pause" : "I.Play"), Size = 16 };
             if (_playing)
             {
                 if (_t >= _result.Channels.Duration - 1e-9) _t = 0;
@@ -574,8 +680,12 @@ namespace RobotWin.Studio.Analysis
             double t = _t + dt * speed;
             if (t >= _result.Channels.Duration)
             {
-                t = _result.Channels.Duration;
-                TogglePlay();
+                if (_loop.IsChecked == true) t = 0;   // [render-layout] the loop starts again
+                else
+                {
+                    t = _result.Channels.Duration;
+                    TogglePlay();
+                }
             }
 
             Seek(t);
@@ -906,9 +1016,9 @@ namespace RobotWin.Studio.Analysis
             _seeking = true;
             _timeline.Value = t;
             _seeking = false;
-            _time.Text = $"t = {t:0.000} / {store.Duration:0.000} s";
+            _frameLine.Text = $"t = {t:0.000} / {store.Duration:0.000} s · kare {i + 1}/{store.Count}";   // [render-layout]
             var overlay = new Model3DGroup();
-            var legend = new StringBuilder($"t = {t:0.000} s · kare {i + 1}/{store.Count}\n");
+            var legend = new StringBuilder();   // [render-layout] the frame's details, in the card the Info toggle opens
             var hidden = new List<string>();
             double t0 = store.Time(0);
             _unified.Cursor = t + t0;
@@ -939,6 +1049,7 @@ namespace RobotWin.Studio.Analysis
                 _framed = true;
             }
             _legend.Text = legend.ToString().TrimEnd();
+            _details.IsEnabled = _legend.Text.Length > 0;
             _colorBar.End();
             _scalePanel.Visibility = _colorBar.Visibility;
             _scaleControls.Visibility = _mode.SelectedIndex == 0 ? Visibility.Visible : Visibility.Collapsed;
