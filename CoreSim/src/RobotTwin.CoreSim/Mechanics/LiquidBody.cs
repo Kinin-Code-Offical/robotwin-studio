@@ -212,6 +212,53 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>Force (N) the liquid puts on each body it touches, averaged over its last step.</summary>
         public IReadOnlyDictionary<SceneBody, Vec3> LastForces => _forces;
 
+        /// <summary>
+        /// [render] One cell of a body's surface the liquid presses on (cells two spacings wide, in the body's frame): the
+        /// surface points and normals of the particles at it summed, and the liquid's push along the normal over the last
+        /// step (N, the step's mean).
+        /// </summary>
+        private struct PressureCell
+        {
+            public Vec3 Local, Normal;
+            public double Push;
+            public int Touches;
+        }
+
+        private readonly Dictionary<SceneBody, Dictionary<long, PressureCell>> _pressure = new Dictionary<SceneBody, Dictionary<long, PressureCell>>();
+
+        /// <summary>
+        /// [render] How the liquid presses on a body's surface over its last step, cell by cell (two spacings wide): each
+        /// cell's place and outward normal (world, the mean of the particles' points on the surface there), its pressure (Pa:
+        /// the liquid's push along the normal over the cell's area) and that area (m²). A cell at a face's edge or the
+        /// water line is partly dry and reads low. What the render colours a body's wetted surface with.
+        /// </summary>
+        /// <summary>[render] The bodies the liquid pressed on over its last step.</summary>
+        public IEnumerable<SceneBody> PressedBodies
+        {
+            get
+            {
+                foreach (var kv in _pressure)
+                    if (kv.Value.Count > 0)
+                        yield return kv.Key;
+            }
+        }
+
+        public IReadOnlyList<(Vec3 Position, Vec3 Normal, double Pressure, double Area)> PressureOn(SceneBody body)
+        {
+            var list = new List<(Vec3, Vec3, double, double)>();
+            if (!_pressure.TryGetValue(body, out var cells)) return list;
+            double cell = 2 * Spacing, area = cell * cell;
+            foreach (var c in cells.Values)
+            {
+                if (c.Touches == 0) continue;
+                var local = c.Local / c.Touches;
+                var n = c.Normal.LengthSquared > 0 ? c.Normal / c.Normal.Length : Vec3.UnitZ;
+                list.Add((body.Position + body.Orientation.Rotate(local), body.Orientation.Rotate(n), c.Push / area, area));
+            }
+
+            return list;
+        }
+
         public Vec3 Position(int i) => new Vec3(_x[3 * i], _x[3 * i + 1], _x[3 * i + 2]);
         public Vec3 Velocity(int i) => new Vec3(_v[3 * i], _v[3 * i + 1], _v[3 * i + 2]);
 
@@ -569,6 +616,7 @@ namespace RobotTwin.CoreSim.Mechanics
             Asleep = false;
             _forces.Clear();
             _torques.Clear();
+            foreach (var cells in _pressure.Values) cells.Clear();   // [render]
             double speed = vmax + bodyMove;
             // Substeps: no particle moves more than 0.3 spacing (CFL), and none is longer than MaxStep (a render's 0.1 ms
             // accuracy means the liquid too is solved every 0.1 ms).
@@ -1402,6 +1450,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     force[b] += f;
                     moment[b] += (at - _near[b].Position).Cross(f);
                     touched[b] = true;
+                    Press(_near[b], at, new Vec3(_wn[3 * ws], _wn[3 * ws + 1], _wn[3 * ws + 2]), _wd[ws], f);
                 }
             }
 
@@ -1415,6 +1464,24 @@ namespace RobotTwin.CoreSim.Mechanics
                 _torques.TryGetValue(body, out var t0);
                 _torques[body] = t0 + moment[b];
             }
+        }
+
+        /// <summary>[render] Books a particle's push on a body at the cell of the body's surface under it.</summary>
+        private void Press(SceneBody body, Vec3 at, Vec3 n, double d, Vec3 force)
+        {
+            if (!_pressure.TryGetValue(body, out var cells)) _pressure[body] = cells = new Dictionary<long, PressureCell>();
+            var surface = at - n * d;
+            var local = body.Orientation.InverseRotate(surface - body.Position);
+            var nl = body.Orientation.InverseRotate(n);
+            double inv = 1 / (2 * Spacing);
+            long ix = (long)Math.Floor(local.X * inv), iy = (long)Math.Floor(local.Y * inv), iz = (long)Math.Floor(local.Z * inv);
+            long key = (ix * 73856093) ^ (iy * 19349663) ^ (iz * 83492791);
+            cells.TryGetValue(key, out var c);
+            c.Local += local;
+            c.Normal += nl;
+            c.Touches++;
+            c.Push += -force.Dot(n);   // into the body: along −n
+            cells[key] = c;
         }
 
         // ------------------------------------------------------------------ neighbours

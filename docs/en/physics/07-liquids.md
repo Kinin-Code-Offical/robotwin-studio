@@ -25,6 +25,8 @@ $`\Phi`$ and $`A`$ are tabulated once. This has three consequences:
 - A particle is pushed back without ever touching the wall.
 - The reaction to that push is the force on the wall's body.
 
+That reaction is kept on the surface too: in cells two particle spacings wide in the body's own frame, each cell's push over its area, it makes a pressure map (the render colours a wetted surface with it; it is recorded step by step). The map's cells together carry the body's whole force. On the side wall of 6 cm of still water the pressure grows with depth as ρ·g·d does; a glass floor's mean is within 5 % of ρ·g·H.
+
 Simple flat-faced bodies (a box, the ground) use this flat-wall formula. For bodies made of pieces or meshes (a glass), the kernel integral of the solid itself is precomputed on a grid in the body's frame: $`\Phi(x) = \int_\text{solid} W(\lVert x - y
 Vert)\,\mathrm{d}y`$, each cell's solid share taken from the signed distance and convolved with the kernel. The inside corner of a glass, its thin wall and a part behind that wall then press as much as they really do. Of two flat faces facing the same way, the one behind adds no pressure: it lies in the nearer one's shadow.
 
@@ -166,3 +168,4 @@ A cold lid over boiling water takes 0.18 g of condensate in 3 s and warms 4 K fr
 - **No film thinner than a particle:** a sheet thinner than one particle (the first water spreading over a dry floor) breaks into pieces. Particles are 3–4 mm in the live view, 1.7 mm in a Hassas render and 1.2 mm on Reference. The film running down the outside of a pouring glass does not appear for the same reason.
 - **Surface tension at coarse resolution:** a drop a few particles in radius does not oscillate. Its particles lock into a regular arrangement that a small Laplace pressure cannot rearrange. Surface tension acts correctly at large scale (holding a stream and a sheet together, wetting), not in sub-millimetre dynamics.
 - **No bubbles:** no air bubbles form in the liquid.
+- **Side pressure not quite isotropic:** still water's pressure on a side wall is 4–13 % over ρ·g·d in the lower half and under it near the surface; its total is within 2 %. The density map rounds the inner corner of a glass's floor and wall, which pushes the water up and in: the floor's middle reads about a third over ρ·g·H and its rim under (the whole weight is still carried).

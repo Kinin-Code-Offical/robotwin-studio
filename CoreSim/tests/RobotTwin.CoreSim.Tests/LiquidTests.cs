@@ -58,6 +58,132 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True(water.MaxCompression < 0.03, "the liquid stays incompressible within 3 %");
         }
 
+        /// <summary>
+        /// [render] How water at rest presses on its tank's wall cell by cell (what the render colours a wetted surface with):
+        /// the cells together carry the wall's whole force (1.083 N, hydrostatic 1.058), and the pressure grows with depth as
+        /// ρ·g·d does. The particle solver's side pressure is not quite isotropic: 4–13 % over ρ·g·d in the lower half,
+        /// under it near the surface (and its middle presses harder than its corners, where two walls' density maps overlap).
+        /// </summary>
+        [Fact]
+        public void TheWallsPressureMapIsHydrostatic()
+        {
+            var scene = new PhysicsScene();
+            double L = 0.06, t = 0.01, H = 0.10, D = 0.06, s = 0.004;
+            var side = Wall(scene, new Vec3(-L / 2 - t / 2, 0, H / 2), new Vec3(t, L + 2 * t, H));
+            Wall(scene, new Vec3(L / 2 + t / 2, 0, H / 2), new Vec3(t, L + 2 * t, H));
+            Wall(scene, new Vec3(0, -L / 2 - t / 2, H / 2), new Vec3(L, t, H));
+            Wall(scene, new Vec3(0, L / 2 + t / 2, H / 2), new Vec3(L, t, H));
+            var water = new LiquidBody("w", LiquidKind.Water, s);
+            water.Add(LiquidBody.Lattice(new Vec3(-L / 2, -L / 2, 0), new Vec3(L / 2, L / 2, D), s, _ => true));
+            var sums = new Dictionary<int, double>();
+            double total = 0, force = 0;
+            int samples = 0;
+            for (int i = 0; i < 1500; i++)
+            {
+                scene.Step(1e-3);
+                water.Step(scene, 1e-3);
+                water.ApplyForces();
+                if (i < 1000 || i % 10 != 0) continue;
+                samples++;
+                force += water.LastForces.TryGetValue(side, out var f) ? f.X : 0;
+                foreach (var c in water.PressureOn(side))
+                {
+                    total += c.Pressure * c.Area;
+                    // the wall's face by depth, its whole width: each row of cells (binned from the wall's centre) its push over
+                    // its wetted area (L × the row)
+                    if (c.Normal.X < 0.9) continue;
+                    int band = (int)Math.Floor((c.Position.Z - H / 2) / (2 * s));
+                    sums.TryGetValue(band, out double b);
+                    sums[band] = b + c.Pressure * c.Area / (L * 2 * s);
+                }
+            }
+
+            total /= samples;
+            force /= samples;
+            _out.WriteLine($"the map's cells together {total:F4} N, the wall's force {Math.Abs(force):F4} N, hydrostatic {998.2 * 9.81 * D * D * L / 2:F4} N");
+            foreach (var kv in sums.OrderBy(k => k.Key))
+            {
+                double z = H / 2 + (kv.Key + 0.5) * 2 * s, p = kv.Value / samples, rgd = 998.2 * 9.81 * Math.Max(0, D - z);
+                _out.WriteLine($"  z {z * 1000:F0} mm: {p:F0} Pa (ρ·g·d {rgd:F0} Pa)");
+                if (z > 0.003 && z < 0.04) Assert.InRange(p, 0.8 * rgd, 1.2 * rgd);
+                if (sums.TryGetValue(kv.Key + 1, out double above) && z > 0.003 && z < 0.05) Assert.True(above / samples < p, "deeper presses harder");
+            }
+
+            Assert.InRange(total, 0.99 * Math.Abs(force), 1.01 * Math.Abs(force));   // every push is on the map
+        }
+
+        /// <summary>
+        /// [render] A glass of water at rest: its cells' push together carries the water's weight, its floor's mean pressure is
+        /// ρ·g·H, and a saved render keeps the map frame by frame. (The map shows the solver's floor pressure uneven: the
+        /// glass's distance field rounds the corner of its floor and wall, which pushes the water up and in, so the floor's
+        /// middle reads about a third over ρ·g·H and its rim under: YOL_HARITASI f-kose-basinci.)
+        /// </summary>
+        [Fact]
+        public void AGlassFloorCarriesItsWaterAsItsPressureMapSaysAndARenderKeepsIt()
+        {
+            var w = new WorldDocument();
+            const double ro = 0.035, height = 0.10, ri = ro - 0.0025 - 0.0005, depth = 0.03;
+            var glass = w.AddBody("cylinder", 2 * ro, 2 * ro, height, new WorldPose(), "CAM");
+            glass.IsStatic = true;
+            glass.Parameters["tube.wall"] = "0.0025";
+            glass.Parameters["tube.bottom"] = "0.006";
+            var water = w.AddBody("cylinder", 2 * ri, 2 * ri, depth, new WorldPose { Z = 0.0065 }, "PLA");
+            water.Parameters["liquid"] = "water";
+            var p = WorldPhysics.Build(w, new ApproximateGeometry(w, PartLibrary.Default).GeometryOf, null);
+            var l = p.Liquids.Single();
+            var track = new RobotTwin.CoreSim.Analysis.PressureTrack();
+            double floorP = 0, floorF = 0, load = 0, middleP = 0;
+            int samples = 0;
+            for (int i = 1; i <= 800; i++)
+            {
+                p.Advance(1e-3, null);
+                if (i % 100 == 0) track.Add(i * 1e-3, p.LiquidPressures());
+                if (i < 500 || i % 10 != 0) continue;
+                samples++;
+                var cells = p.LiquidPressureOn(glass.Id);
+                load += cells.Sum(c => c.Pressure * c.Area * c.Normal.Z);   // what holds the water up
+                var floor = cells.Where(c => c.Normal.Z > 0.9).ToList();
+                floorF += floor.Sum(c => c.Pressure * c.Area);
+                floorP += floor.Sum(c => c.Pressure * c.Area) / (Math.PI * ri * ri);
+                middleP += floor.Where(c => Math.Sqrt(c.Position.X * c.Position.X + c.Position.Y * c.Position.Y) < 0.02).Average(c => c.Pressure);
+            }
+
+            floorP /= samples;
+            floorF /= samples;
+            load /= samples;
+            middleP /= samples;
+            double weight = l.Body.TotalMass * 9.81, rgh = 998.2 * 9.81 * depth;
+            _out.WriteLine($"floor's mean {floorP:F0} Pa (ρ·g·H {rgh:F0} Pa), its middle {middleP:F0} Pa; the floor's cells {floorF:F3} N, all the cells' upward push {load:F3} N (the water's weight {weight:F3} N)");
+            Assert.InRange(load, 0.97 * weight, 1.03 * weight);
+            Assert.InRange(floorP, 0.9 * rgh, 1.1 * rgh);
+
+            var r = new RobotTwin.CoreSim.Analysis.AnalysisResult { Pressure = track };
+            string path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "rw-pressure-" + Guid.NewGuid().ToString("N") + ".rwanalysis");
+            try
+            {
+                r.Save(path);
+                var back = RobotTwin.CoreSim.Analysis.AnalysisResult.Load(path).Pressure!;
+                Assert.Equal(track.Times, back.Times);
+                for (int f = 0; f < track.Frames.Count; f++)
+                {
+                    Assert.Equal(track.Frames[f].Length, back.Frames[f].Length);
+                    for (int k = 0; k < track.Frames[f].Length; k++)
+                    {
+                        Assert.Equal(track.Frames[f][k].ObjectId, back.Frames[f][k].ObjectId);
+                        Assert.Equal(track.Frames[f][k].Pressure, back.Frames[f][k].Pressure);
+                        Assert.True((track.Frames[f][k].Position - back.Frames[f][k].Position).Length < 1e-6);
+                    }
+                }
+
+                Assert.Equal(glass.Id, back.Frames[^1][0].ObjectId);
+                Assert.Equal(3, back.FrameAt(0.45));
+            }
+            finally
+            {
+                System.IO.File.Delete(path);
+            }
+        }
+
         [Fact]
         public void AFreeTankFeelsTheWeightOfItsWaterAndStaysPut()
         {

@@ -58,6 +58,34 @@ namespace RobotTwin.CoreSim.Sandbox
 
         public IReadOnlyList<LiquidItem> Liquids => _liquids;
 
+        /// <summary>
+        /// [render] How the liquids press on an object's surface now, cell by cell: place and outward normal (world), pressure
+        /// (Pa) and the cell's area (m²), every liquid's on every solid of the object together.
+        /// </summary>
+        public List<(Vec3 Position, Vec3 Normal, double Pressure, double Area)> LiquidPressureOn(string objectId)
+        {
+            var list = new List<(Vec3, Vec3, double, double)>();
+            if (!_items.TryGetValue(objectId, out var it)) return list;
+            foreach (var l in _liquids)
+                foreach (var b in SolidsOf(it))
+                    list.AddRange(l.Body.PressureOn(b));
+            return list;
+        }
+
+        /// <summary>[render] Every object the liquids press on now, with its cells (as <see cref="LiquidPressureOn"/>), for the recording.</summary>
+        public List<(string ObjectId, Vec3 Position, Vec3 Normal, double Pressure, double Area)> LiquidPressures()
+        {
+            var list = new List<(string, Vec3, Vec3, double, double)>();
+            foreach (var l in _liquids)
+                foreach (var b in l.Body.PressedBodies)
+                {
+                    if (!_thermalByBody.TryGetValue(b, out var node)) continue;
+                    foreach (var c in l.Body.PressureOn(b)) list.Add((node.Item.Object.Id, c.Position, c.Normal, c.Pressure, c.Area));
+                }
+
+            return list;
+        }
+
         /// <summary>[liquid] How finely liquids are solved.</summary>
         public sealed class LiquidQuality
         {

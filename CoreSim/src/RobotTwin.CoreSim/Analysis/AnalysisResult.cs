@@ -495,6 +495,70 @@ namespace RobotTwin.CoreSim.Analysis
         }
     }
 
+    /// <summary>
+    /// [render] How the liquids pressed on the parts over the recording, frame by frame (each frame the cells of the parts'
+    /// surfaces they pressed on: the object, place, outward normal, pressure and the cell's area), what the render colours a
+    /// wetted surface with.
+    /// </summary>
+    public sealed class PressureTrack
+    {
+        public readonly struct Patch
+        {
+            public Patch(string objectId, Vec3 position, Vec3 normal, float pressure, float area)
+            {
+                ObjectId = objectId;
+                Position = position;
+                Normal = normal;
+                Pressure = pressure;
+                Area = area;
+            }
+
+            public string ObjectId { get; }
+            public Vec3 Position { get; }
+            public Vec3 Normal { get; }
+
+            /// <summary>Pa.</summary>
+            public float Pressure { get; }
+
+            /// <summary>m².</summary>
+            public float Area { get; }
+        }
+
+        public List<double> Times { get; } = new List<double>();
+        public List<Patch[]> Frames { get; } = new List<Patch[]>();
+
+        public void Add(double time, IReadOnlyList<(string ObjectId, Vec3 Position, Vec3 Normal, double Pressure, double Area)> cells)
+        {
+            var f = new Patch[cells.Count];
+            for (int i = 0; i < f.Length; i++)
+            {
+                var c = cells[i];
+                f[i] = new Patch(c.ObjectId, c.Position, c.Normal, (float)c.Pressure, (float)c.Area);
+            }
+
+            Times.Add(time);
+            Frames.Add(f);
+        }
+
+        /// <summary>The frame at a time (the last one recorded at or before it), or −1.</summary>
+        public int FrameAt(double time)
+        {
+            int lo = 0, hi = Times.Count - 1, found = -1;
+            while (lo <= hi)
+            {
+                int mid = (lo + hi) / 2;
+                if (Times[mid] <= time)
+                {
+                    found = mid;
+                    lo = mid + 1;
+                }
+                else hi = mid - 1;
+            }
+
+            return found;
+        }
+    }
+
     /// <summary>[liquid] A liquid's particles over the recording (quantized to 16 bits within each frame's box).</summary>
     public sealed class LiquidTrack
     {
@@ -617,6 +681,9 @@ namespace RobotTwin.CoreSim.Analysis
         /// <summary>[vapour] The puffs of vapour over the recording, for the replay (null when no liquid gave any off).</summary>
         public VapourTrack? Vapour { get; set; }
 
+        /// <summary>[render] How the liquids pressed on the parts, frame by frame (null when no liquid pressed on any).</summary>
+        public PressureTrack? Pressure { get; set; }
+
         /// <summary>[render] Cable ropes as simulated, for the replay.</summary>
         public List<CableTrack> Cables { get; } = new List<CableTrack>();
         public List<string> Log { get; } = new List<string>();
@@ -720,6 +787,12 @@ namespace RobotTwin.CoreSim.Analysis
                         using var s = zip.CreateEntry("condensate.bin", CompressionLevel.Optimal).Open();
                         WriteCondensate(s, Vapour);
                     }
+                }
+
+                if (Pressure != null)
+                {
+                    using var s = zip.CreateEntry("pressure.bin", CompressionLevel.Optimal).Open();
+                    WritePressure(s, Pressure);
                 }
 
                 for (int i = 0; i < Cables.Count; i++)
@@ -883,6 +956,7 @@ namespace RobotTwin.CoreSim.Analysis
             for (int i = 0; zip.GetEntry($"liquids/{i}.bin") != null; i++) Binary(zip, $"liquids/{i}.bin", rd => r.Liquids.Add(ReadLiquid(rd)));
             Binary(zip, "vapour.bin", rd => r.Vapour = ReadVapour(rd));
             Binary(zip, "condensate.bin", rd => { if (r.Vapour != null) ReadCondensate(rd, r.Vapour); });
+            Binary(zip, "pressure.bin", rd => r.Pressure = ReadPressure(rd));
             for (int i = 0; zip.GetEntry($"cables/{i}.bin") != null; i++) Binary(zip, $"cables/{i}.bin", rd => r.Cables.Add(ReadCable(rd)));
             for (int i = 0; zip.GetEntry($"air/{i}.bin") != null; i++)
                 Binary(zip, $"air/{i}.bin", rd =>
@@ -1301,6 +1375,60 @@ namespace RobotTwin.CoreSim.Analysis
         }
 
         /// <summary>[vapour] The condensate's drops, frame by frame (the vapour's frames).</summary>
+        /// <summary>[render] The liquids' pressure on the parts, frame by frame (each object's id written once per frame it appears in).</summary>
+        private static void WritePressure(Stream s, PressureTrack x)
+        {
+            using var w = new BinaryWriter(s, Encoding.UTF8, true);
+            w.Write(1);   // version
+            w.Write(x.Frames.Count);
+            for (int i = 0; i < x.Frames.Count; i++)
+            {
+                w.Write(x.Times[i]);
+                var f = x.Frames[i];
+                var ids = f.Select(p => p.ObjectId).Distinct().ToList();
+                w.Write(ids.Count);
+                foreach (var id in ids) w.Write(id);
+                w.Write(f.Length);
+                foreach (var p in f)
+                {
+                    w.Write((short)ids.IndexOf(p.ObjectId));
+                    w.Write((float)p.Position.X);
+                    w.Write((float)p.Position.Y);
+                    w.Write((float)p.Position.Z);
+                    w.Write((float)p.Normal.X);
+                    w.Write((float)p.Normal.Y);
+                    w.Write((float)p.Normal.Z);
+                    w.Write(p.Pressure);
+                    w.Write(p.Area);
+                }
+            }
+        }
+
+        private static PressureTrack? ReadPressure(BinaryReader r)
+        {
+            if (r.ReadInt32() != 1) return null;
+            var x = new PressureTrack();
+            int n = r.ReadInt32();
+            for (int i = 0; i < n; i++)
+            {
+                x.Times.Add(r.ReadDouble());
+                var ids = new string[r.ReadInt32()];
+                for (int k = 0; k < ids.Length; k++) ids[k] = r.ReadString();
+                var f = new PressureTrack.Patch[r.ReadInt32()];
+                for (int k = 0; k < f.Length; k++)
+                {
+                    string id = ids[r.ReadInt16()];
+                    var at = new Vec3(r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
+                    var normal = new Vec3(r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
+                    f[k] = new PressureTrack.Patch(id, at, normal, r.ReadSingle(), r.ReadSingle());
+                }
+
+                x.Frames.Add(f);
+            }
+
+            return x;
+        }
+
         private static void WriteCondensate(Stream s, VapourTrack x)
         {
             using var w = new BinaryWriter(s, Encoding.UTF8, true);

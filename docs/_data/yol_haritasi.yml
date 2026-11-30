@@ -2254,7 +2254,13 @@ asamalar:
     durum: yapilacak
   - id: f-yuzey-basinci
     baslik: Sıvının parçalara bastığı yüzey basıncı
-    ayrinti: 'Sıvının bir parçaya uyguladığı toplam kuvvet var; yüzeye dağılımı yok. Duvara değen her parçacığın basıncı yüzeyde bir haritaya toplanıp kaydedilmeli (r-akiskan''ın "gövde yüzeyinde basınç" çizimi için; bir bardağın tabanı ve yan duvarı hidrostatikle karşılaştırılarak doğrulanır).'
+    ayrinti: 'Sıvının bir parçaya itişi yüzeyde de tutuluyor: iki parçacık aralığı genişliğinde hücrelerde basınç haritası (LiquidPressureOn), kayıtta kare kare (pressure.bin). Hücreler birlikte cismin kuvvetini tam taşıyor; 3 cm sulu bardakta yukarı itiş ağırlığın %1,4, taban ortalaması ρ·g·H''nin %5 içinde. r-akiskan''ın "gövde yüzeyinde basınç" çizimi bunu okuyacak.'
+    alan: Sıvı ve ısı
+    durum: bitti
+    tarih: 2026-11-30
+  - id: f-kose-basinci
+    baslik: İç köşede sıvı basıncı düzgün olsun
+    ayrinti: 'Basınç haritası gösterdi: bardağın tabanı ile duvarının iç köşesini yoğunluk haritası yuvarlatıyor, köşe suyu yukarı ve içe itiyor; tabanın ortası ρ·g·H''nin üçte bir üstünde, kenarı altında (ağırlık yine tam taşınıyor). Yan duvarda da alt yarı %4–13 fazla. Köşede iki yüzün ayrı ayrı sayılması ya da haritanın köşede keskinleştirilmesi gerekiyor.'
     alan: Sıvı ve ısı
     oncelik: P2
     durum: yapilacak
