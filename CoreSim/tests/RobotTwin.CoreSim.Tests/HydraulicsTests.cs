@@ -69,6 +69,11 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal(u.PumpFlow, u.ReliefFlow, 6);
             Assert.InRange(cy.Force, 0.95 * areaA * 100e5, 1.12 * areaA * 100e5);
             Assert.InRange(cy.PressureA, 100e5, 111e5);
+            // [machines] the end cap holds the rod at its stroke under the full force: within 0.5 mm, and the reported position
+            // never past it (its soft limit gave 6.4 mm and the position read 206.38 of 200 mm)
+            _out.WriteLine($"stalled at the end: position {cy.Position * 1000:F2} mm of {cy.Stroke * 1000:F0}, overrun {cy.Overrun * 1000:F3} mm");
+            Assert.True(cy.Position <= cy.Stroke);
+            Assert.InRange(cy.Overrun, 0, 0.0005);
             double warm = u.OilTemperature;
             r.Step(5);
             Assert.True(u.OilTemperature > warm + 0.15, $"the relief valve's power heats the oil ({warm:0.00} → {u.OilTemperature:0.00} °C)");

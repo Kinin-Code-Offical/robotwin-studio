@@ -45,7 +45,10 @@ namespace RobotTwin.CoreSim.Sandbox
         public double PressureB { get; internal set; }
 
         /// <summary>Piston position from the retracted end (m) and speed (m/s, + out).</summary>
-        public double Position => Slide.Angle;
+        public double Position => Math.Max(0, Math.Min(Stroke, Slide.Angle));   // [machines] within its stroke: past its ends is Overrun
+
+        /// <summary>[machines] How far its rod went past an end stop (m): what the end cap gave under the push (0 within the stroke).</summary>
+        public double Overrun => Math.Max(0, Slide.Angle - Stroke) + Math.Max(0, -Slide.Angle);
 
         public double Speed { get; internal set; }
 
@@ -259,6 +262,7 @@ namespace RobotTwin.CoreSim.Sandbox
             Scene.NoCollide.Add((it.Body, rod));
             var slide = Scene.AddJoint(JointKind.Slider, it.Body, rod, rodCentre, frame.ApplyVector(Vec3.UnitX), o.Id + ":slide");
             slide.Lower = 0;
+            slide.HardLimit = true;   // [machines] its end caps do not give
             slide.Upper = cy.Stroke;
             slide.Drive = JointDrive.Velocity;
             slide.TargetSpeed = 0;

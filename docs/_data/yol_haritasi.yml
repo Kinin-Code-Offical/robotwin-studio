@@ -1666,10 +1666,11 @@ asamalar:
   maddeler:
   - id: h3
     baslik: Silindir konumu strok içinde kalsın
-    ayrinti: 200 mm'lik silindir uç durdurucuda 206,38 mm gösteriyor; taşma ayrı raporlanmalı.
+    ayrinti: 'Uç kapakları sert sınır, konum [0, strok] içinde, taşma ayrı büyüklük (over); 100 bar''da 0,000 mm (kabul ≤ 0,5 mm). Önce 206,38 / 200 mm gösteriyordu.'
     alan: PLC ve makineler
     oncelik: P1
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-11-30
     kaynak: H3
     dis: '9.7'
   - id: h4

@@ -317,6 +317,12 @@ namespace RobotTwin.CoreSim.Mechanics
         /// </summary>
         public bool HardPoint { get; set; }
 
+        /// <summary>
+        /// [machines] Its limits are an end stop that does not give: a cylinder's end cap carries the piston's push. Soft, as a
+        /// joint's limits are, a 200 mm hydraulic cylinder's 100 bar pressed its rod 6.4 mm past its stroke.
+        /// </summary>
+        public bool HardLimit { get; set; }
+
         /// <summary>Lower/upper limit of the angle (rad) or position (m); null = free.</summary>
         public double? Lower { get; set; }
 
@@ -474,6 +480,7 @@ namespace RobotTwin.CoreSim.Mechanics
             public double Mass, Err, Target, Lo, Hi, Gamma, BiasCoef;
             public RowType Type;
             public bool Angular;
+            public bool Hard;   // [machines] a limit row of a hard end stop: solved without softness
 
             /// <summary>Point block (index + 1) this hinge-axis row is solved together with, and the coupling.</summary>
             public int PointPlus1;
@@ -2162,7 +2169,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     AddRow(new Row
                     {
                         P = p, C = c, Joint = ji, Slot = RoleLower, LP = lp, AP = ap, LC = lc, AC = ac, Mass = mass, Err = value - j.Lower.Value,
-                        Type = RowType.Limit, Angular = angular
+                        Type = RowType.Limit, Angular = angular, Hard = j.HardLimit
                     });
                 }
                 else j.Impulse[RoleLower] = 0;
@@ -2172,7 +2179,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     AddRow(new Row
                     {
                         P = p, C = c, Joint = ji, Slot = RoleUpper, LP = -lp, AP = -ap, LC = -lc, AC = -ac, Mass = mass, Err = j.Upper.Value - value,
-                        Type = RowType.Limit, Angular = angular
+                        Type = RowType.Limit, Angular = angular, Hard = j.HardLimit
                     });
                 }
                 else j.Impulse[RoleUpper] = 0;
@@ -2339,8 +2346,11 @@ namespace RobotTwin.CoreSim.Mechanics
                         else if (useBias)
                         {
                             bias = biasRate * r.Err;
-                            ms = massScale;
-                            isc = impulseScale;
+                            if (!r.Hard)   // [machines] a hard end stop is pushed back out at full strength
+                            {
+                                ms = massScale;
+                                isc = impulseScale;
+                            }
                         }
 
                         lambda = -r.Mass * ms * (cdot + bias) - isc * acc;

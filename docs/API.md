@@ -162,7 +162,7 @@ The same quantities a render records for the world's machines (its *Machines* ch
 | Method | Params | Result |
 |---|---|---|
 | `machine.list` | – | `[{id, name, part, quantities: [{key, label, unit}]}]` — pneumatic and hydraulic cylinders, compressors, hydraulic units, grippers and vacuum cups, conveyors, light curtains (with each beam's reach), photoelectric sensors, limit switches, PLCs, robot arms, pressure vessels, wings |
-| `machine.get` | `id` (id or name) | `{key: value}` now: e.g. a hydraulic cylinder's `x` (m), `v` (m/s), `pa`, `pb` (bar gauge), `f` (N), `q` (L/min), `spool`; a hydraulic unit's `p`, `qp`, `qr`, `power`, `oil`, `run`; a PLC's `run`, `step`, `scan` (µs); an arm's `q1`…`qN` (rad) |
+| `machine.get` | `id` (id or name) | `{key: value}` now: e.g. a hydraulic cylinder's `x` (m, within its stroke), `over` (m past an end stop, 0 within the stroke), `v` (m/s), `pa`, `pb` (bar gauge), `f` (N), `q` (L/min), `spool`; a hydraulic unit's `p`, `qp`, `qr`, `power`, `oil`, `run`; a PLC's `run`, `step`, `scan` (µs); an arm's `q1`…`qN` (rad) |
 
 In Python: `sim.machines()` and `sim.machine("Silindir")`; in a step, `observe=["machine:Silindir"]`.
 

@@ -49,7 +49,7 @@ Bu bölümün güncel hâli herkese açık [yol haritası sayfasında](https://k
 
 ### H1. Doğruluk ve görünürlük (0.9)
 
-- [ ] Silindir konumu stroğu aşıyor (206,38 / 200 mm; H3); raporlanan konum kırpılmalı, uç durdurucu için bir kabul ölçütü belirlenmeli.
+- [x] Silindir konumu stroğu aşıyor (206,38 / 200 mm; H3): uç kapakları artık sert sınır, konum [0, strok] içinde, taşma ayrı büyüklük (`over`); kabul ölçütü tam kuvvette ≤ 0,5 mm, ölçülen 0,000 mm (`HydraulicsTests`, 0.9.0).
 - [ ] API: ya hep ya hiç istekler (hata dönen `sim.step` zamanı ilerletiyor, H4); şema ve sayısal doğrulama (H6, H8); tutarlı hata kodları, İngilizce kalıcı hata nedenleri, boş toplu istek (H9).
 - [ ] Deney modu: tanımın doğrulanması, API gözlem adlarının ölçüt olması, kabul ölçütleri (H10).
 - [ ] Başsızda kablo fiziği durumu ve uyarısı; geometri dosyasına dünya özeti (H11).

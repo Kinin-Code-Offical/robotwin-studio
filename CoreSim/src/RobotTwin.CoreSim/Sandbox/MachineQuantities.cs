@@ -55,6 +55,7 @@ namespace RobotTwin.CoreSim.Sandbox
             foreach (var c in ph.Cylinders)
             {
                 Add(c.Object, "x", "piston konumu", "m", () => c.Position);
+                Add(c.Object, "over", "uç taşması", "m", () => c.Overrun);
                 Add(c.Object, "v", "piston hızı", "m/s", () => c.Speed);
                 Add(c.Object, "pa", "A haznesi basıncı", "bar", () => (c.PressureA - Atm) / 1e5);
                 Add(c.Object, "pb", "B haznesi basıncı", "bar", () => (c.PressureB - Atm) / 1e5);
@@ -75,6 +76,7 @@ namespace RobotTwin.CoreSim.Sandbox
             foreach (var h in ph.HydraulicCylinders)
             {
                 Add(h.Object, "x", "piston konumu", "m", () => h.Position);
+                Add(h.Object, "over", "uç taşması", "m", () => h.Overrun);
                 Add(h.Object, "v", "piston hızı", "m/s", () => h.Speed);
                 Add(h.Object, "pa", "A haznesi basıncı", "bar", () => h.PressureA / 1e5);
                 Add(h.Object, "pb", "B haznesi basıncı", "bar", () => h.PressureB / 1e5);
