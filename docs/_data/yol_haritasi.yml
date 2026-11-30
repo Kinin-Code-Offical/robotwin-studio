@@ -1951,6 +1951,7 @@ asamalar:
     oncelik: P1
     durum: bitti
     tarih: 2026-12-01
+    commit: 802140d4
     dis: '5.3'
     kanit: CoreSim/src/RobotTwin.CoreSim/Analysis/Jobs/StressJob.cs:44; Analysis/AnalysisRunTests.cs:216 (net kuvvet)
   - id: d6-5
