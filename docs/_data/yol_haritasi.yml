@@ -2181,7 +2181,8 @@ asamalar:
     ayrinti: 'Hava ve sıvı akışı ok yığını yerine: akım çizgileri ve zamanla akan parçacık izleri, seçilen bir kesit düzleminde hız ve basınç renk haritası, gövde yüzeyinde basınç. Çizim yöntemi grafiklerle ya da katı gövdelerle aynı olmak zorunda değil; her akış türü kendi çizimiyle.'
     alan: Render
     oncelik: P1
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-01
   - id: r-alanlar
     baslik: Alanların çizimi ve renk ölçeği
     ayrinti: 'Gerilme, sıcaklık, buhar yoğunluğu gibi alanlar için ortak bir renk ölçeği düzenleyicisi (aralık sabit, zamanla ya da kareye göre; logaritmik; eşik), kesit ve eş değer yüzeyi; ölçek görünümün kenarında küçük.'

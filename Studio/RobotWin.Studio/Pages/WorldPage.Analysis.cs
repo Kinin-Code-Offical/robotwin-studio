@@ -139,7 +139,9 @@ namespace RobotWin.Studio.Pages
             w.Width = owner?.Width ?? 1600;
             w.Height = owner?.Height ?? 960;
             App.SnapshotTarget = w.Content as FrameworkElement;
-            if (args.Contains("--render-air")) w.SetAirFlow(true);   // [e-render-hiz] the air flow on where it would start off
+            if (args.Contains("--render-air")) w.SetAirFlow(true);
+            int fl = Array.IndexOf(args, "--render-flow");   // [r-akiskan] --render-flow lines,cut
+            if (fl >= 0 && fl + 1 < args.Length) w.SetFlowView(args[fl + 1].Contains("lines"), args[fl + 1].Contains("cut"));   // [e-render-hiz] the air flow on where it would start off
             int at = Array.IndexOf(args, "--render-at");
             double seek = at >= 0 && at + 1 < args.Length && double.TryParse(args[at + 1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double sv) ? sv : secs / 2;
             int mi = Array.IndexOf(args, "--render-mode");

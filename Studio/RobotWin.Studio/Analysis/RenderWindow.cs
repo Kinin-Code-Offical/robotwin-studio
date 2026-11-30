@@ -544,6 +544,8 @@ namespace RobotWin.Studio.Analysis
             rightSide.Children.Add(IconToggle(_forces, "I.Force"));
             rightSide.Children.Add(IconToggle(_air, "I.Wind"));
             rightSide.Children.Add(IconToggle(_vapour, "I.Vapour"));
+            rightSide.Children.Add(IconToggle(_streamlines, "I.Route"));   // [r-akiskan]
+            rightSide.Children.Add(IconToggle(_section, "I.Section"));
             rightSide.Children.Add(IconToggle(_follow, "I.Focus"));
             rightSide.Children.Add(IconToggle(_sample, "I.Probe"));   // [r-deger] the sample tool's pins
             rightSide.Children.Add(IconToggle(_details, "I.Info"));
@@ -1131,6 +1133,7 @@ namespace RobotWin.Studio.Analysis
             ThermalCamera(_mode.SelectedIndex == 3, i, t, legend);   // [thermal] the models themselves coloured like a thermal camera
             if (_forces.IsChecked == true) ForceOverlay(overlay, i, t + t0, legend);
             if (_air.IsChecked == true) AirOverlay(overlay, t, legend);
+            FlowOverlay(overlay, i, t, legend);   // [r-akiskan] streamlines, a section, the liquid's pressure on the parts (Analysis/RenderWindow.Flow.cs)
             _scene.SetHidden(hidden);
             _scene.ShowPlayback(overlay);
             if (_follow.IsChecked == true)
