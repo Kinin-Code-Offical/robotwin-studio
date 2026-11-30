@@ -184,6 +184,116 @@ namespace RobotTwin.CoreSim.Tests
             }
         }
 
+        /// <summary>
+        /// [liquid] A minute of a liquid: a column of water let go in one half of a closed tank sloshes and settles, and through
+        /// it every particle stays (its mass exact), none leaves the tank, its interior stays at its rest density and, at rest
+        /// again, it stands as high as its volume over the tank's floor.
+        /// </summary>
+        [Fact]
+        public void AMinuteOfSloshingKeepsTheWatersMassAndVolume()
+        {
+            var scene = new PhysicsScene();
+            double L = 0.08, t = 0.01, H = 0.12, s = 0.004;
+            Wall(scene, new Vec3(-L / 2 - t / 2, 0, H / 2), new Vec3(t, L + 2 * t, H));
+            Wall(scene, new Vec3(L / 2 + t / 2, 0, H / 2), new Vec3(t, L + 2 * t, H));
+            Wall(scene, new Vec3(0, -L / 2 - t / 2, H / 2), new Vec3(L, t, H));
+            Wall(scene, new Vec3(0, L / 2 + t / 2, H / 2), new Vec3(L, t, H));
+            Wall(scene, new Vec3(0, 0, H + t / 2), new Vec3(L + 2 * t, L + 2 * t, t));   // a lid: a closed tank
+            var water = new LiquidBody("w", LiquidKind.Water, s);
+            water.Add(LiquidBody.Lattice(new Vec3(-L / 2, -L / 2, 0), new Vec3(0, L / 2, 0.06), s, _ => true));   // a 6 cm column in one half
+            int count = water.Count;
+            double mass = water.TotalMass, volume = mass / 998.2;
+            var watch = Stopwatch.StartNew();
+            double worstDensity = 0, sloshed = 0;
+            for (int i = 1; i <= 60000; i++)
+            {
+                scene.Step(1e-3);
+                water.Step(scene, 1e-3);
+                water.ApplyForces();
+                if (i % 1000 != 0) continue;
+                if (i > 5000) worstDensity = Math.Max(worstDensity, Math.Abs(water.MeanInteriorDensity / 998.2 - 1));
+                sloshed = Math.Max(sloshed, water.KineticEnergy());
+            }
+
+            var (lo, hi) = water.Bounds();
+            // the surface at rest: the highest particles of the middle columns, half a spacing over their centres
+            var heights = new List<double>();
+            for (int i = 0; i < water.Count; i++)
+            {
+                var q = water.Position(i);
+                if (Math.Abs(q.X) < L / 4 && Math.Abs(q.Y) < L / 4) heights.Add(q.Z);
+            }
+
+            heights.Sort();
+            double surface = heights.Skip(heights.Count - 20).Average() + s / 2, level = volume / (L * L);
+            _out.WriteLine($"60 s in {watch.Elapsed.TotalSeconds:F0} s: {water.Count} of {count} particles, {water.TotalMass * 1000:F2} of {mass * 1000:F2} g; inside the tank {lo.X * 1000:F1}…{hi.X * 1000:F1} × {lo.Y * 1000:F1}…{hi.Y * 1000:F1} × {lo.Z * 1000:F1}…{hi.Z * 1000:F1} mm; " +
+                           $"interior density off by {worstDensity * 100:F2} % at most after 5 s; at rest the surface {surface * 1000:F1} mm (its volume over the floor {level * 1000:F1} mm); kinetic energy now {water.KineticEnergy():E1} J (sloshing {sloshed:E1})");
+            Assert.Equal(count, water.Count);
+            Assert.Equal(mass, water.TotalMass, 12);
+            Assert.True(lo.X > -L / 2 - 1e-3 && hi.X < L / 2 + 1e-3 && lo.Y > -L / 2 - 1e-3 && hi.Y < L / 2 + 1e-3 && hi.Z < H, "none left the tank");
+            Assert.True(worstDensity < 0.01, "its interior stays at its rest density");
+            Assert.InRange(surface, 0.97 * level, 1.03 * level);
+            Assert.True(water.KineticEnergy() < 1e-3 * sloshed, "and it has come to rest");
+        }
+
+        /// <summary>
+        /// [liquid] A minute of a liquid kept moving: a closed tank rocked 10 mm either way once a second sloshes its water all
+        /// the time, and through it every particle stays in the tank, its interior at its rest density; stopped, it settles
+        /// as high as its volume over the floor.
+        /// </summary>
+        [Fact]
+        public void AMinuteOfRockingKeepsTheWatersMassAndVolume()
+        {
+            var scene = new PhysicsScene();
+            double L = 0.08, t = 0.01, H = 0.12, s = 0.005, amp = 0.01, w = 2 * Math.PI;
+            var walls = new List<SceneBody>
+            {
+                Wall(scene, new Vec3(-L / 2 - t / 2, 0, H / 2), new Vec3(t, L + 2 * t, H)),
+                Wall(scene, new Vec3(L / 2 + t / 2, 0, H / 2), new Vec3(t, L + 2 * t, H)),
+                Wall(scene, new Vec3(0, -L / 2 - t / 2, H / 2), new Vec3(L, t, H)),
+                Wall(scene, new Vec3(0, L / 2 + t / 2, H / 2), new Vec3(L, t, H)),
+                Wall(scene, new Vec3(0, 0, H + t / 2), new Vec3(L + 2 * t, L + 2 * t, t)),
+            };
+            foreach (var b in walls) b.IsKinematic = true;
+            var water = new LiquidBody("w", LiquidKind.Water, s);
+            water.Add(LiquidBody.Lattice(new Vec3(-L / 2, -L / 2, 0), new Vec3(L / 2, L / 2, 0.03), s, _ => true));
+            int count = water.Count;
+            double mass = water.TotalMass, volume = mass / 998.2;
+            var watch = Stopwatch.StartNew();
+            double worstDensity = 0, slowest = double.MaxValue, offset = 0;
+            for (int i = 1; i <= 70000; i++)
+            {
+                double time = i * 1e-3, v = i <= 60000 ? amp * w * Math.Cos(w * time) : 0;
+                foreach (var b in walls) b.Velocity = new Vec3(v, 0, 0);
+                scene.Step(1e-3);
+                water.Step(scene, 1e-3);
+                water.ApplyForces();
+                offset = walls[0].Position.X + L / 2 + t / 2;
+                if (i % 1000 != 0 || i > 60000) continue;
+                worstDensity = Math.Max(worstDensity, Math.Abs(water.MeanInteriorDensity / 998.2 - 1));
+                if (i > 2000) slowest = Math.Min(slowest, water.KineticEnergy());
+                var (lo, hi) = water.Bounds();
+                Assert.True(lo.X > -L / 2 + offset - 1e-3 && hi.X < L / 2 + offset + 1e-3 && hi.Z < H, $"none left the tank at {time:F0} s");
+            }
+
+            var heights = new List<double>();
+            for (int i = 0; i < water.Count; i++)
+            {
+                var q = water.Position(i);
+                if (Math.Abs(q.X - offset) < L / 4 && Math.Abs(q.Y) < L / 4) heights.Add(q.Z);
+            }
+
+            heights.Sort();
+            double surface = heights.Skip(heights.Count - 20).Average() + s / 2, level = volume / (L * L);
+            _out.WriteLine($"60 s rocking + 10 s still, in {watch.Elapsed.TotalSeconds:F0} s: {water.Count} of {count} particles; interior density off by {worstDensity * 100:F2} % at most; " +
+                           $"never still (the least kinetic energy while rocked {slowest:E1} J); at rest the surface {surface * 1000:F1} mm (its volume over the floor {level * 1000:F1} mm); the tank {offset * 1000:F2} mm off where it began");
+            Assert.Equal(count, water.Count);
+            Assert.Equal(mass, water.TotalMass, 12);
+            Assert.True(worstDensity < 0.01, "its interior stays at its rest density while it sloshes");
+            Assert.True(slowest > 1e-7, "it sloshed the whole minute");
+            Assert.InRange(surface, 0.97 * level, 1.03 * level);
+        }
+
         [Fact]
         public void AFreeTankFeelsTheWeightOfItsWaterAndStaysPut()
         {

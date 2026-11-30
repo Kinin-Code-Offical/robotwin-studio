@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Tests
+
+- **A liquid over a minute:** a column of water let go in one half of a closed tank and a tank rocked ±10 mm at 1 Hz for 60 s keep every particle, stay in the tank, keep their interior within 0.08 % of the rest density and settle as high as their volume over the floor (29.8 mm for 30.0).
+
 ### Fixed
 
 - **Joints bled energy and angular momentum:** the relaxation passes run after the bodies have moved, but solved each joint with the anchor arms (and a hinge's axes) of the step's start, pushing at points the bodies had turned away from. A frictionless double pendulum released level lost 87 % of its swing energy in a minute (19.7 % now, the soft step's own damping at 1 ms), a hinged pair tumbling in space 43 % of its energy and 12 % of its angular momentum (1.6 % and 2.6 %, from a consistent start). The arms and axes are now turned with their bodies before the relaxation, as Box2D's relax does. Long-run tests (`LongRunConservationTests`) keep a free body, a hinged pair, a double pendulum and boxes at rest for one to two minutes.

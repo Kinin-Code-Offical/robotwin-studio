@@ -225,6 +225,8 @@ While the block falls, the cell is 3.3 mm and the flow is still developing (the 
 | Measurement | Theory / reference | Simulation | Absolute error | Relative error | Tolerance |
 | --- | --- | --- | --- | --- | --- |
 | Force of 6 cm of still water on a side wall (ρgD²L/2) | 1.0576 N | 1.0795 N | +0.0219 N | +2.1 % | ±5 % |
+| A column of water let go in one half of a closed tank, 60 s: particles / mass / interior density / its surface at rest (its volume over the floor 30.0 mm) | conserved | 3000 / 3000; exact; 0.08 % at most; 29.8 mm | — | −0.7 % | 0 / 0 / ±1 % / ±3 % |
+| A closed tank rocked ±10 mm at 1 Hz for 60 s: particles / interior density / its surface once still (30.0 mm) | conserved | 1536 / 1536; 0.05 % at most; 29.8 mm | — | −0.7 % | 0 / ±1 % / ±3 % |
 | The same wall's pressure map: its cells together / the wall's force; pressure at 6 / 14 / 22 / 30 / 38 mm (ρ·g·d 529 / 450 / 372 / 294 / 215 Pa) | the wall's; ρ·g·d | 1.0831 / 1.0831 N; 589 / 513 / 414 / 312 / 225 Pa | — | 0; +11 / +14 / +11 / +6 / +5 % | exact; ±20 % |
 | A glass with 3 cm of water: the pressure map's upward push / the water's weight; the floor's mean pressure (ρ·g·H 294 Pa) | 0.944 N; 294 Pa | 0.931 N; 279 Pa | −0.013 N; −15 Pa | −1.4 %; −5 % | ±3 %; ±10 % |
 | Interior density of still water | 998.2 kg/m³ | 999.8 kg/m³ | +1.6 kg/m³ | +0.16 % | ±1 % |

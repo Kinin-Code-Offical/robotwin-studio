@@ -1915,10 +1915,10 @@ asamalar:
     kanit: AnalysisRun.Render.cs:434-453; AnalysisRun.Air.cs:496-501; 04-aerodinamik.md:99
   - id: d4-1
     baslik: Sıvı kütlesi ve hacminin uzun süreli korunumu
-    ayrinti: Durgun suda 1,5 s'de yoğunluk %0,2, sıkışma %1; dökmede 11 s parçacık sayısı korunuyor. Dakikalar süren hacim ve yoğunluk kayması testi yok.
+    ayrinti: 'Bir dakikalık testler var: kapalı tankın yarısındaki su sütunu 60 s''de 3000 parçacığın hepsini, kesin kütlesini ve tankta kalmayı koruyor, iç yoğunluk en çok %0,08 kayıyor, durulunca yüzey 29,8 mm (hacminden 30,0); 60 s boyunca sallanan tankta 1536 parçacık, yoğunluk en çok %0,05, yüzey yine 29,8 mm.'
     alan: Sıvı ve ısı
-    oncelik: P1
-    durum: kismen
+    durum: bitti
+    tarih: 2026-11-30
     dis: '4.1'
     kanit: LiquidTests.cs:45-58, :308-330; 12-dogrulama.md:221-228
   - id: d5-1
