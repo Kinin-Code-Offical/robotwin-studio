@@ -918,6 +918,7 @@ namespace RobotWin.Studio.Pages
             if (IsSwitchPart(o)) LaunchSection(world, o);   // [launch] a switch on a countdown or by hand
 
             if (o.Kind == WorldObjectKind.Board) BoardSection(world, o);
+            SketchPlaceNotes(o);   // [k25] where a running board's code runs
 
             Inspector.Children.Add(Caption("Konum ve yön"));
             Inspector.Children.Add(Vector3Row("Konum (mm)", o.Pose.X * 1000, o.Pose.Y * 1000, o.Pose.Z * 1000, (x, y, z) =>
@@ -1176,6 +1177,27 @@ namespace RobotWin.Studio.Pages
 
             sp.Children.Add(grid);
             return sp;
+        }
+
+        /// <summary>
+        /// [k25] While the world runs, where each of this object's sketches runs: the event log said it once at the start,
+        /// the board's own inspector says it as long as it runs.
+        /// </summary>
+        private void SketchPlaceNotes(WorldObject o)
+        {
+            foreach (var (refDes, where) in _session.SketchPlaces(o.Id))
+            {
+                string text = where switch
+                {
+                    "sandbox" => "{0}: çizim korumalı alanda çalışıyor (kendi süreci; ağ, dosyalarınız ve öbür programlar ona kapalı)",
+                    "process" => "{0}: çizim kendi sürecinde çalışıyor (bellek sınırı, alt süreç yok); korumalı alan bu bilgisayarda kurulamadı",
+                    "emulator" => "{0}: çizim öykünücüde çalışıyor (çipin kendi komutları, uygulamanın kodu değil)",
+                    _ => "{0}: çizim uygulamanın içinde çalışıyor ve uygulamanın yetkileriyle çalışır: yalnız güvendiğiniz kodu çalıştırın"
+                };
+                var note = Note(string.Format(System.Globalization.CultureInfo.InvariantCulture, text, refDes));
+                if (where == "app") note.SetResourceReference(TextBlock.ForegroundProperty, "B.Warning");
+                Inspector.Children.Add(note);
+            }
         }
 
         private void BoardSection(WorldDocument world, WorldObject o)

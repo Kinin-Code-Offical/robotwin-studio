@@ -98,6 +98,27 @@ namespace RobotWin.Studio.World
         /// <summary>[nvs] Each board's reference inside its world object (its own U1 when it stands alone).</summary>
         private readonly Dictionary<object, string> _boardRef = new Dictionary<object, string>();
 
+        /// <summary>
+        /// [k25] Where each running sketch on a world object runs: "sandbox" (its own process in an AppContainer: no network,
+        /// none of the user's files), "process" (its own process, the sandbox could not be made), "app" (in the app's own
+        /// process, with its rights) or "emulator" (the chip's own instructions on the emulator, not native code). Empty
+        /// while the world is not running.
+        /// </summary>
+        public List<(string RefDes, string Where)> SketchPlaces(string objectId)
+        {
+            var list = new List<(string, string)>();
+            foreach (var kv in _boardObject.ToList())
+            {
+                if (kv.Value != objectId) continue;
+                string refDes = _boardRef.TryGetValue(kv.Key, out var r) && r.Length > 0 ? r : objectId;
+                if (kv.Key is Esp32CoSimulation esp)
+                    list.Add((refDes, esp.Isolation switch { Esp32Isolation.Sandbox => "sandbox", Esp32Isolation.Process => "process", _ => "app" }));
+                else if (kv.Key is Esp32EmulatedBoard) list.Add((refDes, "emulator"));
+            }
+
+            return list;
+        }
+
         /// <summary>[nvs] Raised when a stopped run left the boards' flash different from what the world held (the document changed).</summary>
         public event Action? FlashKept;
 

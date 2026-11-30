@@ -2238,7 +2238,8 @@ asamalar:
     ayrinti: 'ESP32 çiziminin nerede çalıştığı (korumalı alan / kendi süreci / uygulamanın içi) bugün olay günlüğünde; kartın denetçisinde ve durum çipinde de görünmeli (K25''in kalanı).'
     alan: Güvenlik
     oncelik: P2
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-01
     kaynak: K25
   - id: f-turbulans
     baslik: Sıvıda parçacıktan küçük türbülans
