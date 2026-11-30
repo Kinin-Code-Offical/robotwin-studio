@@ -1647,10 +1647,12 @@ asamalar:
     commit: 178095d2
   - id: h14-ci
     baslik: CI'a Linux işi
-    ayrinti: CI yalnız Windows'ta koşuyor; Linux'ta 1748 testten 4'ü kırık. CoreSim, Headless ve Python testleri Linux'ta da koşmalı.
+    ayrinti: 'CI''da Windows işinin yanında bir Linux işi: CoreSim testleri, başsız araç ve Python testleri. 0.8.1 adayında ikisi de yeşil.'
     alan: Test ve CI
     oncelik: P1
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-01
+    commit: 66c9f3ff
     kaynak: H14
     dis: 10.1, 17.4, 19.2, 19.12, 21.10
   - id: d19-1

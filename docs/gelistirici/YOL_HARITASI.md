@@ -12,6 +12,8 @@ Büyük sürüme giden liste kapandı: aşağıdaki bölümlerde 230'u aşkın m
 
 **Büyük sürüm yayımlandı: [0.8.0 (Erken erişim)](https://github.com/Kinin-Code-Offical/robotwin-studio/releases/tag/v0.8.0), 30 Kasım 2026.**
 
+**Acil düzeltme sürümü yayımlandı: [0.8.1 (Erken erişim)](https://github.com/Kinin-Code-Offical/robotwin-studio/releases/tag/v0.8.1), 1 Aralık 2026.** 18 maddenin hepsi bitti; CI iki işte (Windows, Linux) yeşil, yerelde selftest, 42 şablonda uzun koşu ve soak temiz. İlk imzalı sürüm: `SHA256SUMS.txt.sig`, güncelleyici yalnız bu imza doğrulanınca kurulum çalıştırır.
+
 | İş | Sahibi | Durum |
 | --- | --- | --- |
 | Son test turu: tam testler, uzun koşu, soak, arayüz denetimleri (yerleşim, kontrast, tasarım belirteçleri) | belge ve sürüm oturumu | bitti: CoreSim 1713 test (38 atlanan) ve Studio 217 test geçti; selftest, 42 şablonda 30 s uzun koşu ve iki turluk soak temiz (bellek büyümedi); yerleşim, kontrast ve tasarım belirteci denetimleri temiz |
@@ -21,7 +23,7 @@ Büyük sürüme giden liste kapandı: aşağıdaki bölümlerde 230'u aşkın m
 
 **Şu an (30 Kasım gecesi):**
 
-- **0.8.1, acil düzeltmeler:** 18 maddenin 17'si bitti (PLC STOP, makine arızaları API'de, API güvenliği, geri alma, yedekler ve ayarlar, Enter ile silme, ESP32 yalıtımı, imzalı sürümler, logo, regresyon testleri, hata şablonu; yolda: başsız koşucuda telsizin sırası, bağımlılıklar, tek yol haritası). Kalan: CI'daki Linux işinin yeşili. Son test turu sürüyor; sonra etiket.
+- **0.8.1, acil düzeltmeler:** yayımlandı (1 Aralık).
 - **0.9, başladı:** render için örnek inceleme bitti (Blender, ParaView; ARAC_ENVANTERI.md), render penceresinin yeni düzeni sürüyor. Fizik oturumu: plakaların ısıl genleşmesi, burkulan kirişin yayı, eğimde akan yoğuşma, oda neminden çiy bitti; sıkışma jeti (h14-sivi) açık.
 
 **Sürüm numarası (29 Kasım):** proje erken erişimde; sürümler 0.8.0'dan başlayarak 0.x, her yerde "Erken erişim" etiketiyle. 1.0–1.7 olarak yayımlananlar güncelleyicide 0.0–0.7 sayılır (hiçbiri 0.8'den yeni görünmez); kurulu eski 1.x'lerin kendiliğinden güncellenmesi istenmedi.
