@@ -27,6 +27,14 @@ namespace RobotWin.Studio.Pages
             Foreground = (Brush)Application.Current.FindResource("B.Text");
             _editor = new LadderEditor(ladder, live, embedded: false) { SaveRequested = save, CloseRequested = Close, Status = status, Restart = restart };
             Content = _editor;
+            // [k4-k5] closing with unsaved changes asks, as the other editors do
+            Closing += (_, e) =>
+            {
+                if (!_editor.Dirty) return;
+                int r = RobotWin.Studio.Shell.Dialog.Show(this, "Kaydedilmemiş merdiven", $"'{title}' merdivenindeki değişiklikler kaydedilsin mi?", "Kaydet", "Kaydetme", "İptal");
+                if (r == 0) _editor.SaveNow();
+                else if (r != 1) e.Cancel = true;
+            };
         }
     }
 
@@ -82,6 +90,82 @@ namespace RobotWin.Studio.Pages
         /// <summary>[plc-workspace] The program as drawn.</summary>
         public LdProgram Ladder => _ladder;
 
+        // [k4-k5] Undo and redo: every change (a cell, a rung, a comment, the variables) is a state of the whole ladder;
+        // typing within a moment is one step. Ctrl+Z / Ctrl+Y outside a text box, and the toolbar's arrows.
+        private readonly List<string> _history = new List<string>();
+        private int _at = -1;
+        private bool _restoring;
+        private DateTime _lastRecord = DateTime.MinValue;
+        private string _saved = string.Empty;
+
+        private string Current()
+        {
+            if (_declarations != null) _ladder.Declarations = _declarations.Text.Replace("\r", string.Empty);
+            return _ladder.Save();
+        }
+
+        /// <summary>[k4-k5] Changed since it was opened or last saved.</summary>
+        public bool Dirty => Current() != _saved;
+
+        private void Record()
+        {
+            if (_restoring) return;
+            string now = Current();
+            if (_at >= 0 && _history[_at] == now) return;
+            if (_at < _history.Count - 1) _history.RemoveRange(_at + 1, _history.Count - _at - 1);
+            bool together = (DateTime.UtcNow - _lastRecord).TotalMilliseconds < 700 && _at > 0;
+            if (together) _history[_at] = now;   // a burst of typing is one step
+            else
+            {
+                _history.Add(now);
+                _at = _history.Count - 1;
+                if (_history.Count > 200)
+                {
+                    _history.RemoveAt(0);
+                    _at--;
+                }
+            }
+
+            _lastRecord = DateTime.UtcNow;
+        }
+
+        public void Undo() => Restore(_at - 1);
+
+        public void Redo() => Restore(_at + 1);
+
+        private void Restore(int index)
+        {
+            if (index < 0 || index >= _history.Count || index == _at) return;
+            _at = index;
+            var p = LdProgram.Load(_history[index]);
+            _restoring = true;
+            try
+            {
+                _ladder.Rungs.Clear();
+                _ladder.Rungs.AddRange(p.Rungs);
+                _ladder.Declarations = p.Declarations;
+                _loading = true;
+                if (_declarations != null) _declarations.Text = p.Declarations.Replace("\n", Environment.NewLine);
+                _loading = false;
+                _selected = null;
+                Redraw();
+                Changed?.Invoke();
+            }
+            finally
+            {
+                _restoring = false;
+                _lastRecord = DateTime.MinValue;
+            }
+        }
+
+        /// <summary>[k4-k5] Saves as the window's button does (the close question's "Save").</summary>
+        public void SaveNow()
+        {
+            _ladder.Declarations = _declarations!.Text.Replace("\r", string.Empty);
+            SaveRequested?.Invoke(_ladder);
+            _saved = Current();
+        }
+
         public LadderEditor(LdProgram ladder, Func<string, double>? live, bool embedded)
         {
             _ladder = ladder;
@@ -117,6 +201,21 @@ namespace RobotWin.Studio.Pages
             Tool("─(R)─", "Reset bobini: güç gelince FALSE olur", () => Place(LdKind.Reset));
             Tool("│ bağ", "Seçili hücrenin sağından alt satıra dikey bağ (paralel kol): aç / kapat", ToggleLink);
             Tool("Sil", "Seçili hücreyi boşaltır", () => Place(LdKind.Empty));
+            foreach (var (icon, tip, act) in new (string, string, Action)[] { ("I.Undo", "Geri al (Ctrl+Z)", Undo), ("I.Redo", "Yinele (Ctrl+Y)", Redo) })
+            {
+                var b = new Button { Style = (Style)Application.Current.FindResource("Btn.Icon"), ToolTip = tip, Margin = new Thickness(6, 0, 0, 4), Content = new RobotWin.Studio.Theme.Icon { Data = (Geometry)Application.Current.FindResource(icon), Size = 16 } };
+                b.Click += (_, _) => act();
+                tools.Children.Add(b);
+            }
+
+            PreviewKeyDown += (_, e) =>
+            {
+                if (Keyboard.FocusedElement is TextBox || (Keyboard.Modifiers & ModifierKeys.Control) == 0) return;   // a text box keeps its own undo
+                if (e.Key == Key.Z && (Keyboard.Modifiers & ModifierKeys.Shift) == 0) Undo();
+                else if (e.Key == Key.Y || (e.Key == Key.Z && (Keyboard.Modifiers & ModifierKeys.Shift) != 0)) Redo();
+                else return;
+                e.Handled = true;
+            };
             DockPanel.SetDock(tools, Dock.Top);
             root.Children.Add(tools);
             var bandRow = new DockPanel();
@@ -156,11 +255,7 @@ namespace RobotWin.Studio.Pages
             bottom.Children.Add(new Expander { Header = "Oluşan Yapısal Metin", Content = _generated, Margin = new Thickness(0, 6, 0, 0) });
             var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 8, 0, 0) };
             var saveButton = new Button { Content = "Kaydet ve PLC'ye yükle", Padding = new Thickness(12, 5, 12, 5), Style = (Style)Application.Current.FindResource("Btn.Primary") };
-            saveButton.Click += (_, _) =>
-            {
-                _ladder.Declarations = _declarations!.Text.Replace("\r", string.Empty);
-                SaveRequested?.Invoke(_ladder);
-            };
+            saveButton.Click += (_, _) => SaveNow();
             var close = new Button { Content = "Kapat", Padding = new Thickness(12, 5, 12, 5), Margin = new Thickness(6, 0, 0, 0) };
             close.Click += (_, _) => CloseRequested?.Invoke();
             buttons.Children.Add(saveButton);
@@ -210,6 +305,9 @@ namespace RobotWin.Studio.Pages
             root.Children.Add(middle);
 
             Redraw();
+            Changed += Record;   // [k4-k5] every change, one state of the history
+            Record();
+            _saved = _history[0];
             if (_live != null)
             {
                 // lit while shown: the timer lives with the editor in its window or tab. [u16-k18] A tick redraws the rungs'
