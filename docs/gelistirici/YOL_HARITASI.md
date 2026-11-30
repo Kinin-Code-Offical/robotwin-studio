@@ -24,7 +24,7 @@ Büyük sürüme giden liste kapandı: aşağıdaki bölümlerde 230'u aşkın m
 **Şu an (30 Kasım gecesi):**
 
 - **0.8.1, acil düzeltmeler:** yayımlandı (1 Aralık).
-- **0.9, başladı:** render için örnek inceleme bitti (Blender, ParaView; ARAC_ENVANTERI.md), render penceresinin yeni düzeni sürüyor. Fizik oturumu: plakaların ısıl genleşmesi, burkulan kirişin yayı, eğimde akan yoğuşma, oda neminden çiy bitti; sıkışma jeti (h14-sivi) açık.
+- **0.9, sürüyor (1 Aralık):** 75 maddenin 26'i bitti. API ya hep ya hiç, katı sayılar ve İngilizce hata nedenleri; deney doğrulaması ve kabul ölçütleri; başsız kablo fiziği durumu; adım sürerken hafif istekler; araç IMU ivmesi; kartın yalıtım düzeyi, durum çipleri ve arka planda derleme; merdiven editöründe RUN/STOP/FAULT; ilk robot rehberi. Render: yeni düzen, renk kipleri (fizik oturumu), örnek iğneleri, sonuç yuvaları, grafik ölçümü ve FFT, hava akışının akıllı varsayılanı (servo kolda 80 s → 11 s).
 
 **Sürüm numarası (29 Kasım):** proje erken erişimde; sürümler 0.8.0'dan başlayarak 0.x, her yerde "Erken erişim" etiketiyle. 1.0–1.7 olarak yayımlananlar güncelleyicide 0.0–0.7 sayılır (hiçbiri 0.8'den yeni görünmez); kurulu eski 1.x'lerin kendiliğinden güncellenmesi istenmedi.
 
