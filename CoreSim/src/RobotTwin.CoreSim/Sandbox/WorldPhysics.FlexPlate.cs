@@ -305,7 +305,15 @@ namespace RobotTwin.CoreSim.Sandbox
             var edge = Along(p.AxisU, p.LengthsU[p.Nu] / 2);
             var tip = tipPiece.Position + tipPiece.Orientation.Rotate(edge);
             var rigid = root.Position + root.Orientation.Rotate(f.RestTip ?? InPlane(p, p.Lu / 2 - p.CentresU[0], p.CentresV[p.Nv / 2] - p.CentresV[0]));
-            f.Last = new FlexReading((tip - rigid).Length, bestM, bestSigma, bestTau, best, f.Yield, where, false, 0);
+            // [flex-plate] [shared] held at both ends its thermal stress adds to the bending stress on the compressed face
+            double thermal = f.ThermalStress;
+            if (thermal != 0)
+            {
+                bestSigma = Math.Abs(bestSigma) + Math.Abs(thermal);
+                best = Math.Sqrt(bestSigma * bestSigma + 3 * bestTau * bestTau);
+            }
+
+            f.Last = new FlexReading((tip - rigid).Length, bestM, bestSigma, bestTau, best, f.Yield, where, false, 0, thermalStress: thermal);
             if (!f.Yielded && best >= f.Yield && f.Yield > 0)
             {
                 f.Yielded = true;

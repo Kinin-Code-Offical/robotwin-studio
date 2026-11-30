@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Plates grow with heat:** a flexible plate grows by α·ΔT both ways from the room's temperature, its free edge going where a continuous plate's would (a 200 × 200 × 2 mm aluminium plate clamped along one edge, +100 K: 0.457 mm along it for α·ΔT·L's 0.454, as much across, flat and free of stress). Its clamped edge grows across with it. Held at both ends it cannot grow along them and carries −E·α·ΔT in its yield check (−151 MPa there, E softened by the heat).
+
 ## [0.8.0] - 2026-11-30 (Early access)
 
 ### Added

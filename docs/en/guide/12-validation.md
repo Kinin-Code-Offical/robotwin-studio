@@ -62,6 +62,8 @@ To run the tests yourself: `dotnet test RobotWinStudio.sln`. Each test prints wh
 | The same load, flattening ζ at the root | 0.098 | 0.098 | 0 | 0 % | ±5 % |
 | The same tube's collapse load against Brazier's limit (0.987·E·r·t²/√(1−ν²)) | 1.000 | 1.008 | +0.008 | +0.8 % | ±3 % |
 | A Ø66 × 0.1 mm aluminium tube's local buckling load against σcr·I/ro (NASA SP-8007's knockdown) | 1.000 | 1.0005 | +0.0005 | +0.05 % | ±3 % |
+| A 200 × 200 × 2 mm aluminium plate clamped along one edge, +99.3 K: its free edge's move along it / across (α·ΔT·L) | 0.454 / 0.454 mm | 0.4568 / 0.4568 mm | +0.003 mm | +0.6 % | ±5 % |
+| The same plate held at both ends: its stress along them (−E(T)·α·ΔT) and its free edge's move | −151 MPa / 0 | −151.3 MPa / 0.0000 mm | — | 0 % | −5 / +3 %, ±5 % of α·ΔT·L |
 | A 300 mm aluminium bar clamped at one end, +100 K: its tip's move along it (α·ΔT·L) | 0.6900 mm | 0.6896 mm | −0.0004 mm | −0.06 % | −5 / +3 % |
 | A 100 × 10 × 10 mm steel bar clamped at both ends, +50 K: its thermal stress (−E(T)·α·ΔT) | −118.32 MPa | −118.33 MPa | −0.01 MPa | +0.01 % | ±1 % |
 | A 300 × 25 × 1 mm steel strip clamped at both ends, +30 K: its buckling stress (π²·E·I/(L/2)²/A) | −7.26 MPa | −7.26 MPa | 0 | 0 % | ±0.1 % |

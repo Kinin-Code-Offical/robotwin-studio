@@ -39,7 +39,7 @@ Sıra böyle işledi: fizik oturumu işini ve belge yerlerini bitirip haber verd
 - **Gömülü:** RP2040 ve STM32'nin kendi yonga emülatörleri (Cortex-M çekirdeği, çevre birimleri, Pico'nun USB'si; başlangıcı `wip/stm32-cortexm` dalında; bugün hızlı modun modelinde çalışıyorlar), Pico W'nin CYW43439 radyosu, donanım uyumlu mod için blok önbelleği, emülatörde BLE kumandalar; gerçek kartla test (kart olunca).
 - **Performans:** adım sırasının sonuca etkisi.
 - **Render:** pencerenin arayüzü ve kullanımı baştan, render analizlerinin fizik tabanı, render hızı (bugünkü süreler F1'in altında).
-- **Fizik:** kubbe (çift eğrilikli kabuk zarı), burkulan kirişin yayının çizilmesi, plakaların ısıl genleşmesi, yalnız oda neminden çiy (kaynak sıvı olmadan), eğik yüzeylerde film akışı, kapalı kapta buhar basıncının yükselmesi.
+- **Fizik:** kubbe (çift eğrilikli kabuk zarı), burkulan kirişin yayının çizilmesi, yalnız oda neminden çiy (kaynak sıvı olmadan), eğik yüzeylerde film akışı, kapalı kapta buhar basıncının yükselmesi.
 
 ## A. Doğrudan istekler
 
@@ -469,7 +469,8 @@ Sonraki sürümlere bırakılanlar (büyük sürümle bağlantısız): adım sı
   - Yoğuşan film sıvının kendi parçacıkları olarak damlar: Tate damla kütlesi (su 75 mg), Rayleigh–Taylor aralığı 24 mm; ilk damlalar ~10 s'de, 12 s'de 0,38 g.
   - Görünüş: Dünya görünümü sisi damlacıklarının saydamlığıyla çiziyor (merkezi yoğun, kenarı açık); **Kaplamalar → Buhar yoğunluğu** ve render penceresinin kutusu görünmez buharı da sıvısının renginde, log ölçekte ve açıklamalı gösteriyor. Kayıt buharı da oynatıyor; her sıvının havadaki buharı, sisi ve yoğuşan kütlesi analiz kanalı.
   - Bulunuşu: yayım önce en üstteki parçacığın üstündendi; sıçrayıp kapağın altına yapışan tek parçacık buharı kapağın içinden doğuruyordu. Artık sıvının kendi kütlesinin yüzeyinden. Sabit parçaların vidaları da havadaydı (köşelere, altına bakılmadan; bardakta ağız hizasında): artık yalnız tutunduğu yere, bardak tabanındaki pabuçlarla.
-- [ ] Sonraki sürüme: kubbe (çift eğrilikli kabuk zarı; hücreler düzlem içinde rijit, noktasal yükteki davranışı zarın gerilmesi belirler), burkulan kirişin yayının çizilmesi (kiriş düz kalıyor), plakaların ısıl genleşmesi, yalnız oda neminden çiy (kaynak sıvı olmadan), eğik yüzeylerde film akışı, kapalı kapta buhar basıncının yükselmesi.
+- [x] **Plakalar ısıyla genleşiyor** (`FlexPlateTests.APlateGrowsWithItsTemperatureBothWays`, 0.9.0): plaka iki yönde α·ΔT kadar büyüyor, ankastre kenarı da enine onunla; 100 K'de 200 mm alüminyum plakanın serbest kenarı 0,457 mm (α·ΔT·L 0,454), enine de o kadar. İki ucundan tutuluysa −E·α·ΔT taşıyor (−151 MPa). Bulunuşu: kenar eklemleri sert nokta olduğundan ve kök satırı sabit olduğundan her sütun kökün genişliğine çivili kalıyordu; kök satırı ortasından enine açılınca plaka serbestçe büyüdü.
+- [ ] Sonraki sürüme: kubbe (çift eğrilikli kabuk zarı; hücreler düzlem içinde rijit, noktasal yükteki davranışı zarın gerilmesi belirler), burkulan kirişin yayının çizilmesi (kiriş düz kalıyor), yalnız oda neminden çiy (kaynak sıvı olmadan), eğik yüzeylerde film akışı, kapalı kapta buhar basıncının yükselmesi.
 
 ## G. Elektronik ile dünya arasındaki kopukluklar (29 Kasım 2026)
 

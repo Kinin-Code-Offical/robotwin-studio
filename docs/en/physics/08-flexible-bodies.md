@@ -60,6 +60,7 @@ To the heat model a flexible body is one part: all of its mass and its surface, 
 ```
 
   straight at the room's temperature; its bending stiffness is the two layers' section.
+- **Plates:** a plate grows by $`\alpha\,\Delta T`$ both ways; its pieces stay rigid and the joints along each side take the growth (anchors along u by $`1 + \alpha\Delta T\,L_u/(L_u - c_u/2)`$, across by the same with v), its clamped edge spreading across from its middle. Held at both ends along u it carries $`-E\,\alpha\,\Delta T`$ there and still grows across.
 
 ## Wings
 
@@ -73,5 +74,5 @@ The numbers are on the [12. Validation](../guide/12-validation.md) page, section
 
 - **No dome:** doubly curved shells are not available; a dome's behaviour under a point load is its membrane's, which a lattice of in-plane rigid cells cannot give.
 - **The bow is not drawn:** a beam that buckles from heat stays straight; its stress is held at the buckling stress.
-- **Plates do not expand with heat,** and have no plastic hinges.
+- **Plates do not buckle from heat** (held at both ends they carry the stress) and have no plastic hinges.
 - **Cost:** a plate's substep follows its lightest pieces' own swing (70 µs with 6 cells, 25 µs with 10); 10 cells cost about ten times 6.

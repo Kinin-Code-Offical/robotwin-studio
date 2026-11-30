@@ -60,6 +60,7 @@ Isı modeli için esnek gövde tek parçadır: bütün kütlesi ve yüzeyiyle. A
 ```
 
   Oda sıcaklığında düzdür; eğilme sertliği iki katmanın kesitidir.
+- **Plakalar:** plaka iki yönde $`\alpha\,\Delta T`$ kadar genleşir. Parçaları rijit kalır, genleşmeyi her kenardaki eklemler taşır (bağlantı noktaları u boyunca $`1 + \alpha\Delta T\,L_u/(L_u - c_u/2)`$ ile, enine aynı biçimde v ile açılır); ankastre kenarı ortasından enine yayılır. u boyunca iki ucundan tutuluysa o yönde $`-E\,\alpha\,\Delta T`$ taşır, enine yine büyür.
 
 ## Kanatlar
 
@@ -73,5 +74,5 @@ Sayılar [12. Doğrulama](../kullanim/12-dogrulama.md) sayfasının 1. bölümü
 
 - **Kubbe yok:** çift eğrilikli kabuklar yoktur. Kubbenin noktasal yükteki davranışını zarı belirler; düzlem içinde rijit hücrelerden oluşan kafes bunu veremez.
 - **Yay çizilmez:** ısıdan burkulan kiriş düz kalır; gerilmesi burkulma gerilmesinde tutulur.
-- **Plakalar ısıyla genleşmez** ve plastik mafsalları yoktur.
+- **Plakalar ısıdan burkulmaz** (iki ucundan tutuluysa gerilmeyi taşır) ve plastik mafsalları yoktur.
 - **Maliyet:** plakanın alt adımı en hafif parçalarının kendi salınımını izler (6 hücrede 70 µs, 10 hücrede 25 µs); 10 hücre 6'nın yaklaşık on katı sürer.

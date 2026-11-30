@@ -40,6 +40,60 @@ namespace RobotTwin.CoreSim.Tests
             return (w, plate, mass);
         }
 
+        /// <summary>
+        /// [flex-plate] [shared] A plate grows with its temperature both ways: a 200 × 200 × 2 mm aluminium plate clamped along
+        /// one edge, warmed by 100 K, moves its free edge out by α·ΔT·L (0.46 mm) and grows across by as much; it stays flat
+        /// and free of stress. Held at both ends it cannot grow along them: it carries −E·α·ΔT (−159 MPa at 100 K).
+        /// </summary>
+        [Fact]
+        public void APlateGrowsWithItsTemperatureBothWays()
+        {
+            (double Along, double Across, double Lift, double Stress) Warm(bool heldAtBothEnds)
+            {
+                var w = new WorldDocument();
+                w.Environment.AmbientC = 20;
+                var al = StructuralMaterial.For("ALÜMİNYUM");
+                var plate = w.AddBody("box", A, A, H, new WorldPose { Z = 0.5 }, "ALÜMİNYUM");
+                plate.MassKg = al.Density * A * A * H;
+                plate.IsStatic = true;
+                plate.Parameters[WorldPhysics.FlexKey] = "true";
+                plate.Parameters[WorldPhysics.FlexDampingKey] = "0.3";
+                plate.Parameters["temperature"] = "20";
+                if (heldAtBothEnds)
+                {
+                    var block = w.AddBody("box", 0.02, A, 0.02, new WorldPose { X = A / 2 + 0.01, Z = 0.5 - 0.009 }, "steel");
+                    block.IsStatic = true;
+                    w.Joints.Add(new WorldJoint { Id = "clamp", Kind = WorldJointKind.Fixed, ObjectA = plate.Id, ObjectB = block.Id, AnchorX = A / 2, AnchorZ = 0.5 + H / 2 });
+                }
+
+                var p = WorldPhysics.Build(w, Geometry, null);
+                for (int i = 0; i < 300; i++) p.Advance(1e-3, null);
+                var lattice = p.FlexPlateOf(plate.Id)!;
+                Vec3 At(int i, int j) => p.FlexPieces(plate.Id)![lattice.Index(i, j)].Position;   // where it is now
+                var edge0 = p.FlexPlateEdge(plate.Id)!.Value;
+                double across0 = (At(lattice.Nu, lattice.Nv) - At(lattice.Nu, 0)).Length;
+                p.SetTemperature(plate.Id, 120);
+                for (int i = 0; i < 1500; i++) p.Advance(1e-3, null);
+                var edge = p.FlexPlateEdge(plate.Id)!.Value;
+                double across = (At(lattice.Nu, lattice.Nv) - At(lattice.Nu, 0)).Length;
+                double t = p.TemperatureOf(plate.Id);
+                _out.WriteLine($"{(heldAtBothEnds ? "held at both ends" : "clamped at one edge")}: {t:F1} °C; free edge along {(edge.X - edge0.X) * 1000:F4} mm, up {(edge.Z - edge0.Z) * 1000:F4} mm; " +
+                               $"across its far edge's pieces {(across - across0) * 1000:F4} mm; thermal stress {p.FlexStateOf(plate.Id)!.Value.ThermalStress / 1e6:F1} MPa");
+                return (edge.X - edge0.X, across - across0, edge.Z - edge0.Z, p.FlexStateOf(plate.Id)!.Value.ThermalStress);
+            }
+
+            var alpha = StructuralMaterial.For("ALÜMİNYUM").Alpha;
+            var free = Warm(false);
+            double expected = alpha * 100 * A;   // its far edge's pieces are a cell in from the sides: their span grows as the plate's less a cell
+            Assert.InRange(free.Along, 0.95 * expected, 1.05 * expected);
+            Assert.True(free.Across > 0.7 * expected, "it grows across too");
+            Assert.InRange(free.Lift, -2e-5, 2e-5);
+            Assert.Equal(0, free.Stress, 6);
+            var held = Warm(true);
+            Assert.InRange(held.Along, -0.05 * expected, 0.05 * expected);
+            Assert.InRange(held.Stress, -1.03 * 69e9 * alpha * 100, -0.95 * 69e9 * alpha * 100 * 0.9);
+        }
+
         private static double Frequency(List<(double T, double Z)> s)
         {
             double mean = s.Average(x => x.Z);

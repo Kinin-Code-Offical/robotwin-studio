@@ -111,6 +111,8 @@ namespace RobotTwin.CoreSim.Sandbox
             // ends' restraint (Euler's K; 0 when an end is free), the length factor applied now, its thermal stress (Pa,
             // negative in compression) and whether that buckled it
             public double ThermalRef = double.NaN, EndK, Expansion = 1, ThermalStress, JointSpan;
+            public double ExpansionV = 1;   // [flex-plate] a plate's growth across it (v) as well
+            public Vec3[]? RootRow0;          // [flex-plate] its static root row's pieces as built (they spread with it)
             public (Vec3 P, Vec3 C)[]? Anchors0;
             public bool ThermalBuckled;
 
@@ -309,6 +311,83 @@ namespace RobotTwin.CoreSim.Sandbox
         }
 
         /// <summary>
+        /// [flex-plate] [shared] A flexible plate at its temperature grows by α·ΔT both ways from the room's (its size as made
+        /// there): its pieces stay rigid, and the joints along each side take the plate's growth (the anchors along u by
+        /// 1 + α·ΔT·Lu/(Lu − cu/2), across it the same with v), so its free edge goes where a continuous plate's would. A plate
+        /// held at both ends along u (its static root edge and its far edge jointed to a fixed part) cannot grow that way: it
+        /// carries σ = −E·α·ΔT in its yield check, still growing across. Its buckling is not modelled. A plate placed warm is
+        /// grown from the start.
+        /// </summary>
+        private void PlateExpand(Item it, FlexInfo f, double tempC)
+        {
+            var p = f.Plate!;
+            if (f.Material == null || f.PlateJoints.Count == 0 || double.IsNaN(tempC)) return;
+            if (double.IsNaN(f.ThermalRef))
+            {
+                f.ThermalRef = _ambient;
+                f.Anchors0 = f.PlateJoints.Select(x => (x.Joint.AnchorP, x.Joint.AnchorC)).ToArray();
+                f.EndK = PlateHeldAcross(it, p) ? 0.5 : 0;
+                if (it.Object.IsStatic)
+                {
+                    f.RootRow0 = new Vec3[p.Nv + 1];
+                    for (int j = 0; j <= p.Nv; j++) f.RootRow0[j] = it.Flex![p.Index(0, j)].Position;
+                }
+            }
+
+            double strain = f.Material.Alpha * (tempC - f.ThermalRef);
+            double su = 1 + strain * p.Lu / Math.Max(1e-9, p.Lu - p.CellU / 2), sv = 1 + strain * p.Lv / Math.Max(1e-9, p.Lv - p.CellV / 2);
+            f.ThermalStress = 0;
+            if (f.EndK > 0)
+            {
+                su = 1;
+                f.ThermalStress = -f.Material.E * Math.Max(1e-6, f.Softening) * strain;
+            }
+
+            if (Math.Abs(su - f.Expansion) < 1e-9 && Math.Abs(sv - f.ExpansionV) < 1e-9) return;
+            f.Expansion = su;
+            f.ExpansionV = sv;
+            for (int i = 0; i < f.PlateJoints.Count; i++)
+            {
+                var (joint, dir, _, _, _) = f.PlateJoints[i];
+                double s = dir == 0 ? su : sv;
+                joint.AnchorP = f.Anchors0![i].P * s;
+                joint.AnchorC = f.Anchors0[i].C * s;
+            }
+
+            if (f.RootRow0 is { } row)
+            {
+                // its held edge grows across with it, from its middle (pinned there, every column held its width: it could not
+                // grow across at all)
+                var middle = (row[0] + row[row.Length - 1]) / 2;
+                var across = it.Flex![0].Orientation.Rotate(Along(p.AxisV, 1));
+                for (int j = 0; j < row.Length; j++)
+                {
+                    var d = row[j] - middle;
+                    it.Flex[p.Index(0, j)].Position = middle + d + across * (d.Dot(across) * (sv - 1));
+                }
+            }
+
+            foreach (var piece in it.Flex!) Scene.Wake(piece);
+        }
+
+        /// <summary>[flex-plate] Whether a static plate's far edge (u's +end) is jointed to a fixed part too: held at both ends along u.</summary>
+        private bool PlateHeldAcross(Item it, FlexPlate p)
+        {
+            if (!it.Object.IsStatic) return false;
+            var far = new HashSet<SceneBody>();
+            for (int j = 0; j <= p.Nv; j++) far.Add(it.Flex![p.Index(p.Nu, j)]);
+            foreach (var j in Scene.Joints)
+            {
+                if (_flexJoints.Contains(j)) continue;
+                var (mine, other) = far.Contains(j.A) ? (j.A, j.B) : j.B != null && far.Contains(j.B) ? (j.B, (SceneBody?)j.A) : (null, null);
+                if (mine == null) continue;
+                if (other == null || other.IsStatic) return true;
+            }
+
+            return false;
+        }
+
+        /// <summary>
         /// [shared] Poses a flexible beam's pieces where its joints' drives hold them now, from its root out (each child at its
         /// joint's target turn in its parent's joint frame, its anchor on its parent's), at rest.
         /// </summary>
@@ -385,6 +464,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 if (_thermal.TryGetValue(it.Object.Id, out var heat)) Soften(it, f, heat.T);   // [shared]
                 if (f.Plate != null)
                 {
+                    if (heat != null) PlateExpand(it, f, heat.T);   // [flex-plate] [shared]
                     StepFlexPlate(it, f);   // [flex-plate]
                     continue;
                 }

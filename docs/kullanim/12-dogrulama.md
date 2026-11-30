@@ -62,6 +62,8 @@ Testleri kendiniz çalıştırmak için: `dotnet test RobotWinStudio.sln`. Her t
 | Aynı yükte kökte yassılma ζ | 0,098 | 0,098 | 0 | 0 % | ±5 % |
 | Aynı borunun çöktüğü yük, Brazier sınırına (0,987·E·r·t²/√(1−ν²)) oranla | 1,000 | 1,008 | +0,008 | +0,8 % | ±3 % |
 | Ø66 × 0,1 mm alüminyum borunun yerel burkulduğu yük, σkr·I/ro'ya oranla (NASA SP-8007 azaltma katsayısıyla) | 1,000 | 1,0005 | +0,0005 | +0,05 % | ±3 % |
+| 200 × 200 × 2 mm alüminyum plaka, bir kenarı ankastre, +99,3 K: serbest kenarın boyuna / enine yer değiştirmesi (α·ΔT·L) | 0,454 / 0,454 mm | 0,4568 / 0,4568 mm | +0,003 mm | +0,6 % | ±5 % |
+| Aynı plaka iki ucundan tutulu: o yöndeki gerilme (−E(T)·α·ΔT) ve serbest kenarın yer değiştirmesi | −151 MPa / 0 | −151,3 MPa / 0,0000 mm | — | 0 % | −5 / +3 %, α·ΔT·L'nin ±5 %'i |
 | 300 mm alüminyum çubuk, bir ucu ankastre, +100 K: ucun boyuna yer değiştirmesi (α·ΔT·L) | 0,6900 mm | 0,6896 mm | −0,0004 mm | −0,06 % | −5 / +3 % |
 | 100 × 10 × 10 mm çelik çubuk, iki ucu ankastre, +50 K: ısıl gerilme (−E(T)·α·ΔT) | −118,32 MPa | −118,33 MPa | −0,01 MPa | +0,01 % | ±1 % |
 | 300 × 25 × 1 mm çelik şerit, iki ucu ankastre, +30 K: burkulma gerilmesi (π²·E·I/(L/2)²/A) | −7,26 MPa | −7,26 MPa | 0 | 0 % | ±0,1 % |
