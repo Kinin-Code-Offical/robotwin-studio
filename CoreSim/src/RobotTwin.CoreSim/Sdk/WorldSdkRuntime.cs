@@ -564,7 +564,7 @@ namespace RobotTwin.CoreSim.Sdk
             };
             var model = new WindModel(calm, new Vec3(env.WindX, env.WindY, env.WindZ), 0, s.Seed);
             double rho = Atmosphere.DensityFor(s.Atmosphere, env.AmbientC);
-            var g = new Vec3(0, 0, -env.Gravity);
+            var g = new Vec3(0, 0, -env.RunGravity);
             var sources = new List<Func<Vec3, Vec3>>();
             foreach (var f in s.Fields.Where(f => f.Enabled))
             {

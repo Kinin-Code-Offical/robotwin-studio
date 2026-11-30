@@ -76,6 +76,13 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>Mass override in kg (null = computed from geometry and parts).</summary>
         public double? MassKg { get; set; }
 
+        /// <summary>
+        /// [robust] The mass a run gives the part: <see cref="MassKg"/> when it is a positive number, else
+        /// <paramref name="automatic"/> (the one from its shape and material). 0 means automatic, as the inspector says and
+        /// the physics menu's reset writes; read as 0 kg, a reset part weighed 0.1 g.
+        /// </summary>
+        public double MassOr(double automatic) => MassKg is double m && m > 0 && double.IsFinite(m) ? m : automatic;
+
         /// <summary>Display colour "#RRGGBB" (null = material colour).</summary>
         public string? Color { get; set; }
 

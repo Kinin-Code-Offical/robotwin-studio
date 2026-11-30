@@ -292,7 +292,7 @@ namespace RobotTwin.CoreSim.Automation
                     board.Firmware = prog.Firmware?.FileName ?? fw ?? string.Empty;
                     if (AttachEsp32(board, source, prog.Parameters) is { } esp)
                     {
-                        AttachI2c(esp.I2c, prog.RefDes, World.Environment.Gravity);
+                        AttachI2c(esp.I2c, prog.RefDes, World.Environment.RunGravity);
                         AttachSpi(esp, prog.RefDes);
                     }
                     continue;
@@ -319,7 +319,7 @@ namespace RobotTwin.CoreSim.Automation
                 string refDes = prog.RefDes;
                 var cosim = AttachAvr(board, hex, () => Simulator == null ? 0 : Compiled!.PinVoltage(Simulator, refDes, "5V"));
                 if (cosim == null) continue;
-                AttachI2c(cosim.I2c, prog.RefDes, World.Environment.Gravity);
+                AttachI2c(cosim.I2c, prog.RefDes, World.Environment.RunGravity);
                 AttachSpi(cosim.Spi, prog.RefDes, AvrPin);
                 AttachLedStrips(cosim, prog.RefDes);   // [neopixel-avr]
             }
@@ -515,7 +515,7 @@ namespace RobotTwin.CoreSim.Automation
             return Physics.Scene.Raycast(origin, direction, maxDistance, out hit, ignore == null || ignore.Count == 0 ? null : b => !ignore.Contains(b));
         }
 
-        public override Vec3 Gravity => new Vec3(0, 0, -World.Environment.Gravity);
+        public override Vec3 Gravity => new Vec3(0, 0, -World.Environment.RunGravity);
 
         public override Arena? Floor
         {
@@ -1065,7 +1065,7 @@ namespace RobotTwin.CoreSim.Automation
 
                 if (g != null)
                 {
-                    var geo = new JsonObject { ["shape"] = g.Shape, ["min"] = J.V(g.Min), ["max"] = J.V(g.Max), ["mass"] = J.N(o.MassKg ?? g.MassKg) };
+                    var geo = new JsonObject { ["shape"] = g.Shape, ["min"] = J.V(g.Min), ["max"] = J.V(g.Max), ["mass"] = J.N(o.MassOr(g.MassKg)) };
                     if (g.PortName != null) geo["port"] = new JsonObject { ["name"] = g.PortName, ["pivot"] = J.V(g.PortPivot), ["axis"] = J.V(g.PortAxis) };
                     if (g.SensorOrigin is { } so) geo["sensor"] = new JsonObject { ["origin"] = J.V(so), ["axis"] = J.V(g.SensorAxis) };
                     j["geometry"] = geo;

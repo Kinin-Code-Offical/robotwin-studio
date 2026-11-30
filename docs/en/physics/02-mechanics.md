@@ -141,7 +141,22 @@ Parts joined by at most two joints (e.g. motor – rotor – wheel) do not colli
 
 ## Materials
 
-Friction and restitution come from the material pair of the two surfaces (rubber–floor, steel–steel, PLA–wood…). Floor regions (carpet, tiles, sand) carry their own friction. Mass is volume × material density × infill, or typed in.
+Friction and restitution come from the material pair of the two surfaces (rubber–floor, steel–steel, PLA–wood…). Floor regions (carpet, tiles, sand) carry their own friction. Mass is volume × material density × infill, or typed in. A mass of 0 means automatic (the physics menu's **Reset** writes it too).
+
+### Invalid values
+
+A value no part can carry does not break the simulation: a size, mass or place that is not a number (NaN) or absurdly large such as 1e308, NaN angles, a joint's NaN anchor or axis, a NaN or 1e308 gravity. The value is replaced where it is read by the one the part would have without it; the world document stays as it was. The rules are:
+
+- A side that is not a number is the smallest size (2 mm), and a side over a kilometre is a kilometre.
+- A mass that is not a positive number is the automatic one, held between 0.1 g and a million tonnes.
+- A coordinate that is not a number is 0, and one past a thousand kilometres is held there.
+- A part whose angles are not numbers is unturned.
+- A joint's anchor that is not a number is the part's centre, and an axis that is not a number is the vertical.
+- A gravity that is not a number is Earth's, and gravity is held within ±10 000 m/s² (a thousand g).
+
+The rest of the world runs as it would. Each replaced value is listed in `WorldPhysics.InputIssues`, for example "Box 2: its mass is invalid (NaN kg); 0.079 kg used."
+
+A NaN size or mass used to stop the build, a NaN anchor or gravity made every body's motion NaN, and a 1e308 mass made its own part's motion NaN. The validation page tests 26 such cases, each with a sound block falling beside the bad part.
 
 ## Validity range
 

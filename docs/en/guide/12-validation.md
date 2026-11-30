@@ -41,6 +41,7 @@ To run the tests yourself: `dotnet test RobotWinStudio.sln`. Each test prints wh
 | Energy gained in bounces (passivity) | 0 | 5·10⁻¹¹ J | +5·10⁻¹¹ J | ≈0 | 1 % of the start |
 | Terminal velocity of a sphere falling in air | 8.5568 m/s | 8.5567 m/s | −0.0001 m/s | −0.001 % | ±0.5 % |
 | Wind force on a box | 0.31607 N | 0.31557 N | −0.00050 N | −0.16 % | ±2 % |
+| Worlds with invalid values (a NaN or 1e308 size, mass or place; NaN angles, joint anchor and axis; NaN and 1e308 gravity; zero and negative sizes and masses), 26 cases, 0.3 s: errors / bodies moving as NaN / the sound block beside it falling | 0 / 0 / unaffected | 0 / 0 / the same | — | — | 0 / 0 / on the floor |
 
 ### Flexible bodies (beam and plate)
 

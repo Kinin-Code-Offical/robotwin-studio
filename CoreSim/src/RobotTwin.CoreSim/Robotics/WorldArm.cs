@@ -240,7 +240,7 @@ namespace RobotTwin.CoreSim.Robotics
                                                                      j.ObjectB != null && hops.ContainsKey(j.ObjectB));
                 var bases = objects.Where(o => !Mounted(o)).ToList();
                 if (bases.Count == 0) bases = objects;
-                root = bases.OrderByDescending(o => o.MassKg ?? G(o).MassKg).ThenByDescending(o => hops[o.Id]).First().Id;
+                root = bases.OrderByDescending(o => o.MassOr(G(o).MassKg)).ThenByDescending(o => hops[o.Id]).First().Id;
                 if (string.Equals(root, tipId, StringComparison.OrdinalIgnoreCase)) return null;
             }
 
@@ -409,7 +409,7 @@ namespace RobotTwin.CoreSim.Robotics
                 if (lv >= 0 && !(arm.Grounded && o.IsStatic)) arm._moving.Add((id, lv));
                 if (arm.Grounded && o.IsStatic) continue;   // held by the ground: no load on any axis
                 var g = G(o);
-                arm._masses.Add((o.Pose.ToWorld((g.Min + g.Max) * 0.5), o.MassKg ?? g.MassKg, lv));
+                arm._masses.Add((o.Pose.ToWorld((g.Min + g.Max) * 0.5), o.MassOr(g.MassKg), lv));
             }
 
             return arm;

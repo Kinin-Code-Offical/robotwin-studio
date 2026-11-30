@@ -141,7 +141,22 @@ Birbirine en çok iki eklemle bağlı parçalar (ör. motor – rotor – tekerl
 
 ## Malzemeler
 
-Sürtünme ve sekme, iki yüzeyin malzeme çiftinden gelir (kauçuk–zemin, çelik–çelik, PLA–ahşap…). Zemin bölgeleri (halı, fayans, kum) kendi sürtünmesini taşır. Kütle, hacim × malzeme yoğunluğu × dolulukla hesaplanır, isterseniz elle girilir.
+Sürtünme ve sekme, iki yüzeyin malzeme çiftinden gelir (kauçuk–zemin, çelik–çelik, PLA–ahşap…). Zemin bölgeleri (halı, fayans, kum) kendi sürtünmesini taşır. Kütle, hacim × malzeme yoğunluğu × dolulukla hesaplanır, isterseniz elle girilir. 0 kütle otomatik demektir (fizik menüsünün **Sıfırla**'sı da bunu yazar).
+
+### Geçersiz değerler
+
+Hiçbir parçanın taşıyamayacağı bir değer simülasyonu bozmaz. Örneğin sayı olmayan (NaN) ya da 1e308 gibi saçma büyüklükte bir boyut, kütle ya da konum, NaN açılar, eklemin NaN noktası ya da ekseni, NaN ya da 1e308 yerçekimi. Bu değer okunduğu yerde, parçanın onsuz alacağı değerle değiştirilir; dünya belgesi değişmez. Kural şöyle:
+
+- Sayı olmayan bir kenar en küçük boyuttur (2 mm). Bir kilometreden uzun kenar bir kilometre alınır.
+- Kütle pozitif bir sayı değilse otomatik kütle kullanılır. Kütle 0,1 g ile bir milyon ton arasında tutulur.
+- Konumun sayı olmayan koordinatı 0 alınır. Bin kilometreden uzak bir koordinat bin kilometrede tutulur.
+- Açıları sayı olmayan parça döndürülmemiş alınır.
+- Eklemin noktası sayı değilse parçanın merkezi, ekseni sayı değilse düşey eksen alınır.
+- Yerçekimi sayı değilse Dünya'nınki alınır; ±10 000 m/s²'de (bin g) tutulur.
+
+Dünyanın geri kalanı olduğu gibi çalışır. Değiştirilen her değer `WorldPhysics.InputIssues`'da listelenir. Örnek: "Kutu 2: kütlesi geçersiz (NaN kg); 0.079 kg alındı."
+
+Önceden NaN boyut ya da kütle kurulumu durduruyordu. NaN eklem noktası ya da yerçekimi her cismin hareketini NaN yapıyordu. 1e308 kütle de kendi parçasınınkini. Doğrulama sayfası bunları 26 durumda sınar: her birinin yanında sağlam bir blok düşer.
 
 ## Geçerlilik aralığı
 

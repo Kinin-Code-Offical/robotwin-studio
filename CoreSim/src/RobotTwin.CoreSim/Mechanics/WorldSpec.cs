@@ -133,6 +133,16 @@ namespace RobotTwin.CoreSim.Mechanics
         public double Gravity { get; set; } = 9.81;
 
         /// <summary>
+        /// [robust] The gravity a run uses: <see cref="Gravity"/>, or Earth's when it is not a number, held within ±10 000 m/s²
+        /// (a thousand g): a gravity of 1e308 or NaN made every body's motion NaN. Every part of the run reads this one.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore]
+        public double RunGravity => double.IsFinite(Gravity) ? Math.Max(-MaxGravity, Math.Min(MaxGravity, Gravity)) : 9.81;
+
+        /// <summary>[robust] The strongest gravity a run takes (m/s²).</summary>
+        public const double MaxGravity = 1e4;
+
+        /// <summary>
         /// Air density (kg/m³); null = sea-level air at <see cref="AmbientC"/> (1.184 at 25 °C, 1.225 at 15 °C, 1.293 at
         /// 0 °C). Mars ≈ 0.02, Moon 0. Scales drag and propeller thrust.
         /// </summary>

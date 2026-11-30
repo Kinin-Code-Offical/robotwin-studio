@@ -2050,10 +2050,11 @@ asamalar:
     kanit: FileFormatTests.LegacyJsonProjectsStillOpen; RtwinRoundTripTests (fixture_v1); RobotWinFiles.cs:130
   - id: d19-9
     baslik: NaN, sonsuz, sıfır kütle ve boyut, aşırı değer testleri
-    ayrinti: 'H8, K11 ve §6/6 ile aynı: 1e308 ve NaN kabul ediliyor. Boyut sessizce 1 mm''ye kırpılıyor, kütle 0 ''otomatik'' demek (3.2); testleri yok.'
+    ayrinti: 'H8, K11 ve §6/6 ile aynı: 1e308 ve NaN kabul ediliyor. Boyut sessizce 1 mm''ye kırpılıyor, kütle 0 ''otomatik'' demek (3.2); testleri yok. 1 Aralık: fizik tarafı bitti. NaN boyut ya da kütle kurulumu durduruyordu; NaN eklem noktası ya da yerçekimi her cismi, 1e308 kütle kendi parçasını NaN yapıyordu. Artık her biri okunduğu yerde makul değerle değiştiriliyor ve listeleniyor (WorldPhysics.InputIssues); 26 durum testli. Kütle 0 da artık her yerde otomatik (fizik menüsünün Sıfırla''sı parçayı 0,1 g yapıyordu). Kalan arayüz tarafı: sayı alanları 1e308 ve ∞ kabul ediyor (k10-k14), InputIssues Sorunlar listesinde gösterilmeli.'
     alan: Test ve CI
     oncelik: P1
-    durum: yapilacak
+    durum: kismen
+    tarih: 2026-12-01
     dis: '19.9'
     kanit: INCELEME_0.8.0.md:168 (H8), :311 (K11), :619 (§6 madde 6)
   - id: d20-3

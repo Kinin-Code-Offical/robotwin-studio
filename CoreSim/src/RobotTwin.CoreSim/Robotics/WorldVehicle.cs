@@ -159,7 +159,7 @@ namespace RobotTwin.CoreSim.Robotics
             var chassis = votes.Count > 0
                 ? world.Find(votes.OrderByDescending(v => v.Value).ThenByDescending(v => Mass(world.Find(v.Key)!)).First().Key)!
                 : members.Where(id => !skip.Contains(id)).Select(world.Find).Where(o => o != null).OrderByDescending(o => Mass(o!)).FirstOrDefault() ?? found[0].Motor;
-            double Mass(WorldObject o) => o.MassKg ?? G(o).MassKg;
+            double Mass(WorldObject o) => o.MassOr(G(o).MassKg);
 
             var vehicle = new WorldVehicle { BaseId = chassis.Id, BaseBuilt = new Transform3(chassis.Pose.Position, chassis.Pose.Orientation) };
             var toBase = vehicle.BaseBuilt.Inverse();

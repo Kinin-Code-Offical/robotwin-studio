@@ -623,7 +623,7 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
             u.Clock = 0;
             var (_, q) = PoseOf(u.Object);
             var (v, w) = MotionOf(u.Object);
-            u.Model.Update(step, q, v, w, _world.Environment.Gravity, addNoise: false, mountC: TemperatureOf(u.Object));
+            u.Model.Update(step, q, v, w, _world.Environment.RunGravity, addNoise: false, mountC: TemperatureOf(u.Object));
             var a = u.Model.Accel;
             var g = u.Model.Gyro;
             var fault = FaultOf(u.Object, time);

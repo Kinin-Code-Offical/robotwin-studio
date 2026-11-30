@@ -41,6 +41,7 @@ Testleri kendiniz çalıştırmak için: `dotnet test RobotWinStudio.sln`. Her t
 | Sekmelerde enerji artışı (pasiflik) | 0 | 5·10⁻¹¹ J | +5·10⁻¹¹ J | ≈0 | başlangıcın %1'i |
 | Havada düşen kürenin son hızı | 8,5568 m/s | 8,5567 m/s | −0,0001 m/s | −0,001 % | ±0,5 % |
 | Rüzgârın kutuya kuvveti | 0,31607 N | 0,31557 N | −0,00050 N | −0,16 % | ±2 % |
+| Geçersiz değerli dünyalar (NaN ya da 1e308 boyut, kütle, konum; NaN açı, eklem noktası ve ekseni; NaN ve 1e308 yerçekimi; sıfır ve eksi boyut ve kütle), 26 durum, 0,3 s: hata / NaN hareketli cisim / yanındaki sağlam bloğun düşüşü | 0 / 0 / bozulmaz | 0 / 0 / aynı | — | — | 0 / 0 / zeminde |
 
 ### Esnek gövdeler (kiriş ve plaka)
 

@@ -128,7 +128,8 @@ namespace RobotTwin.CoreSim.Sandbox
             world = world.ForRun();   // [active] [empty] a switched-off object is not in the run
             var p = new WorldPhysics(circuit);
             var env = world.Environment;
-            p.Scene.Gravity = new Vec3(0, 0, -env.Gravity);
+            p.Scene.Gravity = new Vec3(0, 0, -env.RunGravity);   // [robust] Sandbox/WorldPhysics.Inputs.cs
+            if (env.RunGravity != env.Gravity) p.Issue($"Yerçekimi geçersiz ({Shown(env.Gravity)} m/s²); {Shown(env.RunGravity)} m/s² alındı.");
             p.Scene.GroundEnabled = true;
             // Assemblies are chains of welded parts: more solver passes keep them rigid.
             p.Scene.Iterations = 16;
@@ -190,8 +191,10 @@ namespace RobotTwin.CoreSim.Sandbox
         {
             var size = g.Max - g.Min;
             size = new Vec3(Math.Max(size.X, 0.002), Math.Max(size.Y, 0.002), Math.Max(size.Z, 0.001));
+            size = SaneSize(o, size);   // [robust] not a number, or larger than a part can be (Sandbox/WorldPhysics.Inputs.cs)
             var centre = (g.Min + g.Max) * 0.5;
-            double mass = Math.Max(1e-4, o.MassKg ?? g.MassKg);
+            if (!Finite(centre)) centre = Vec3.Zero;
+            double mass = SaneMass(o, size, g.MassKg);
             string material = MaterialOf(o);
             var it = new Item { Object = o, Centre = centre };
             SceneBody body;
@@ -257,9 +260,9 @@ namespace RobotTwin.CoreSim.Sandbox
                 body.PrincipalAxes = it.ShapeTurn.Conjugate;   // the part's axes in the body's frame
             }
 
-            var q = o.Pose.Orientation;
+            var q = SaneTurn(o);
             body.Orientation = q * it.ShapeTurn;
-            body.Position = o.Pose.Position + q.Rotate(it.Centre);
+            body.Position = SanePlace(o) + q.Rotate(it.Centre);
             // [rigidbody] Unity's Is Kinematic: moved only by its own velocity (a behaviour's), pushing what it meets
             bool kinematic = !o.IsStatic && Param(o, KinematicKey, 0) > 0;
             body.IsStatic = o.IsStatic || kinematic;
@@ -404,10 +407,23 @@ namespace RobotTwin.CoreSim.Sandbox
             }
 
             var anchor = j.AnchorX == 0 && j.AnchorY == 0 && j.AnchorZ == 0 ? child.Body.Position : new Vec3(j.AnchorX, j.AnchorY, j.AnchorZ);
+            if (!Finite(anchor))
+            {
+                // [robust] a NaN anchor made both parts' motion NaN, and everything joined to them
+                Issue($"{j.Id}: eklemin noktası geçersiz; parçanın merkezi alındı.");
+                anchor = child.Body.Position;
+            }
+
             // [flex] a joint on a flexible body holds the piece at its anchor (a mass hung at the tip pulls the tip)
             var childBody = PieceNear(child, anchor);
             if (parent != null && j.ObjectB != null && _items.TryGetValue(j.ObjectB, out var pf) && parent == pf.Body) parent = PieceNear(pf, anchor);
             var axis = new Vec3(j.AxisX, j.AxisY, j.AxisZ);
+            if (!Finite(axis))
+            {
+                Issue($"{j.Id}: eklemin ekseni geçersiz; düşey eksen alındı.");
+                axis = Vec3.UnitZ;
+            }
+
             if (axis.Length < 1e-9) axis = Vec3.UnitZ;
             var kind = j.Kind switch
             {
