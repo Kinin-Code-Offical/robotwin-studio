@@ -11215,6 +11215,8 @@
   "In2.Cu  (İç {…})": "In2.Cu  (Inner {0})",
   "Isı kamerası (demir paleti): siyah {low:0} °C → kırmızı → sarı → beyaz {high:0.0} °C": "Thermal camera (iron palette): black {0} °C → red → yellow → white {1} °C",
   "Isı kamerası (demir paleti): siyah {…} °C → kırmızı → sarı → beyaz {…} °C": "Thermal camera (iron palette): black {0} °C → red → yellow → white {1} °C",
+  "Esnek gövdeler parça parça gerilmeleriyle; en yükseği {worstName} {StressText(worst * 1e6)}": "Flexible bodies coloured piece by piece by their stress; the highest {0} {1}",
+  "Esnek gövdeler parça parça gerilmeleriyle; en yükseği {…} {…}": "Flexible bodies coloured piece by piece by their stress; the highest {0} {1}",
   "Isı pedi (mm, {…} = yok)": "Thermal pad (mm, {0} = none)",
   "Isı: {…}": "Heat: {0}",
   "Isıl direnç ({…} = varsayılan)": "Thermal resistance ({0} = default)",

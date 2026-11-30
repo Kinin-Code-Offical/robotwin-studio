@@ -50,14 +50,17 @@ namespace RobotWin.Studio.World
         /// <summary>[vapour] One puff to draw: where, how big, what, its vapour over the room's (kg/m³), how opaque its mist.</summary>
         private readonly struct DrawnPuff
         {
-            public DrawnPuff(Vec3 at, double radius, string species, double vapour, double opacity)
+            public DrawnPuff(Vec3 at, double radius, string species, double vapour, double opacity, double temperature = double.NaN)
             {
                 At = at;
                 Radius = radius;
                 Species = species;
                 Vapour = vapour;
                 Opacity = opacity;
+                Temperature = temperature;
             }
+
+            public double Temperature { get; }
 
             public Vec3 At { get; }
             public double Radius { get; }
@@ -101,7 +104,7 @@ namespace RobotWin.Studio.World
                 _vapourPlaybackTime = pb.Time;
                 if (pb.VapourNow is { } recorded)
                     foreach (var p in recorded)
-                        puffs.Add(new DrawnPuff(p.Position, p.Radius, p.Species, p.VapourDensity, p.Opacity));
+                        puffs.Add(new DrawnPuff(p.Position, p.Radius, p.Species, p.VapourDensity, p.Opacity, p.Temperature));
                 if (pb.DropsNow is { } held) drops.AddRange(held);
             }
             else if (physics != null)
@@ -113,7 +116,7 @@ namespace RobotWin.Studio.World
                 for (int i = 0; i < list.Count; i++)
                 {
                     var v = list[i];
-                    puffs.Add(new DrawnPuff(v.Position, v.Radius, v.Species, v.VapourDensity, v.Opacity));
+                    puffs.Add(new DrawnPuff(v.Position, v.Radius, v.Species, v.VapourDensity, v.Opacity, v.Temperature));
                 }
 
                 foreach (var c in physics.Condensate) drops.Add(new RobotTwin.CoreSim.Analysis.VapourTrack.Drop(c.Position, c.Normal, (float)c.Kg, c.Species));
@@ -138,7 +141,16 @@ namespace RobotWin.Studio.World
                 {
                     double alpha;
                     Color colour;
-                    if (_showVapourDensity)
+                    if (ThermalColourAt(p.Temperature) is Color hot)
+                    {
+                        // [render] under the thermal camera: its temperature's colour, as dense as its mist or its vapour shows it
+                        var kind = LiquidKind.Find(p.Species) ?? LiquidKind.Water;
+                        double share = p.Vapour / Math.Max(1e-6, kind.VapourDensity(ambient));
+                        alpha = Math.Max(Math.Min(0.85, p.Opacity), share < 0.01 ? 0 : Math.Min(0.35, 0.04 + 0.08 * Math.Log(1 + share)));
+                        if (alpha < 0.01) continue;
+                        colour = hot;
+                    }
+                    else if (_showVapourDensity)
                     {
                         var kind = LiquidKind.Find(p.Species) ?? LiquidKind.Water;
                         double saturated = Math.Max(1e-6, kind.VapourDensity(ambient));

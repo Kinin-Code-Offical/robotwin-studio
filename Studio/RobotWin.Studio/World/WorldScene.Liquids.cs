@@ -101,7 +101,9 @@ namespace RobotWin.Studio.World
                 using (Shell.Perf.Measure("sıvı yüzeyi"))
                 {
                     var surface = LiquidSurface.Build(xyz, spacing, Playback != null ? (xyz.Length / 3 > 20000 ? 0.5 : 0.33) : LiquidSurfaceCell, Playback != null ? 6_000_000 : 2_000_000, vel);
-                    group.Children.Add(new GeometryModel3D(LiquidLook.Mesh(surface, 0.55 * spacing, eye), LiquidLookOf(kind)));
+                    // [render] under the thermal camera, in its temperature's colour (World/WorldScene.ColourModes.cs)
+                    var look = ThermalColourOf(o.Id) is System.Windows.Media.Color hot ? TintMaterial(hot) : LiquidLookOf(kind);
+                    group.Children.Add(new GeometryModel3D(LiquidLook.Mesh(surface, 0.55 * spacing, eye), look));
                 }
             }
 

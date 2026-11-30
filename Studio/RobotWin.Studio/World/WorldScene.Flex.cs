@@ -31,6 +31,9 @@ namespace RobotWin.Studio.World
             it.FlexHolder.Children.Add(it.Model.Body);
             group.Children.Insert(0, it.FlexHolder);
             it.FlexParts = new List<MatrixTransform3D>();
+            it.FlexModels = new List<GeometryModel3D>();
+            it.FlexFront = front;
+            it.FlexBack = back;
             bool rod = WorldPhysics.IsFlexRod(o);   // [flex-rod] round pieces along its axis
             bool wing = WorldPhysics.IsFlexWing(o);   // [flex-wing] slices of its own skin
             var curve = wing ? null : WorldPhysics.FlexCurve(o);   // [shell] a curved body's pieces bent with it (a hook's, a ring's too)
@@ -51,8 +54,10 @@ namespace RobotWin.Studio.World
                         : Assembly3D.Mesh.Box(0, 0, 0, s.X, s.Y, s.Z);
                 }
 
-                group.Children.Add(new GeometryModel3D(mesh, front) { BackMaterial = back, Transform = transform });
+                var piece = new GeometryModel3D(mesh, front) { BackMaterial = back, Transform = transform };
+                group.Children.Add(piece);
                 it.FlexParts.Add(transform);
+                it.FlexModels.Add(piece);
             }
         }
 

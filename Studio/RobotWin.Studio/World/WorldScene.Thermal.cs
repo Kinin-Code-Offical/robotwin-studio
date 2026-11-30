@@ -84,6 +84,9 @@ namespace RobotWin.Studio.World
         /// </summary>
         public void SetThermalCamera(Func<string, Point3D, double?>? temperatureAt, double low, double high)
         {
+            _thermalAt = temperatureAt;   // [render] the liquids and the steam painted with it too
+            _thermalLow = low;
+            _thermalHigh = high;
             if (temperatureAt == null)
             {
                 foreach (var s in _thermalSurfaces.Values)

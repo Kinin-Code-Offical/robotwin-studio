@@ -81,7 +81,7 @@ namespace RobotWin.Studio.Analysis
                 if (double.IsFinite(v)) return v;
             }
 
-            if (_result.Channels.Find("pose/" + id + "/temp") is { } c && _thermalFrame < c.Count && double.IsFinite(c[_thermalFrame])) return c[_thermalFrame];
+            if ((_result.Channels.Find("liquid/" + id + "/temp") ?? _result.Channels.Find("pose/" + id + "/temp")) is { } c && _thermalFrame < c.Count && double.IsFinite(c[_thermalFrame])) return c[_thermalFrame];   // [render] a liquid by its own
             return null;
         }
 
@@ -102,6 +102,7 @@ namespace RobotWin.Studio.Analysis
                     high = Math.Max(high, c.ToArray().Where(double.IsFinite).DefaultIfEmpty(low).Max());
             foreach (var th in _result.Thermal)
                 if (double.IsFinite(th.PeakTemperature)) high = Math.Max(high, th.PeakTemperature);
+            high = Math.Max(high, RenderColourModes.ScaleFor(RenderColourMode.Temperature, _result).High);   // [render] the liquids too
 
             _scene.SetThermalCamera(SurfaceTemperature, low, high);
             _colorBar.Show("Sıcaklık", low, high, RobotWin.Studio.World.WorldScene.Iron, v => v.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + " °C");   // [colour-scale]

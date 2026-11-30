@@ -40,6 +40,8 @@ namespace RobotWin.Studio.World
             // [flex] a flexible body drawn as its pieces while it runs (World/WorldScene.Flex.cs)
             public Model3DGroup? FlexHolder;
             public List<MatrixTransform3D>? FlexParts;
+            public List<GeometryModel3D>? FlexModels;   // [render] each piece's model, to tint by its stress
+            public Material? FlexFront, FlexBack;
         }
 
         private readonly Viewport3D _view = new Viewport3D { ClipToBounds = true };

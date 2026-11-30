@@ -771,6 +771,7 @@ namespace RobotWin.Studio.Analysis
                 + (r.StepCheck is { } sc ? "\n" + StepCheckLine(sc) : string.Empty)
                 + (r.OrderCheck is { } oc ? "\n" + OrderCheckLine(oc) + OrderAgainstStep(oc, r.StepCheck) : string.Empty);
             _stressMax = Math.Max(1e-9, r.Stress.SelectMany(x => x.Frames).Select(f => f.MaxVonMises).DefaultIfEmpty(0).Max());
+            _stressMax = Math.Max(_stressMax, FlexStressPeak(r));   // [render] one scale with the flexible bodies (Analysis/RenderWindow.Colour.cs)
             _forceMax = Math.Max(1e-9, r.Loads.Values.SelectMany(l => l).SelectMany(l => l.Loads).Select(l => l.Force.Length).DefaultIfEmpty(0).Max());
             _timeline.Maximum = Math.Max(1e-6, r.Channels.Duration);
             FillChannels();
@@ -1026,6 +1027,7 @@ namespace RobotWin.Studio.Analysis
 
             if (_mode.SelectedIndex == 0) StressOverlay(overlay, i, t + t0, hidden, legend);
             else if (_mode.SelectedIndex == 2) SpeedOverlay(overlay, i, legend);
+            _scene.SetFlexPieceTints(_mode.SelectedIndex == 0 ? FlexStressTints(i, legend) : null);   // [render] Analysis/RenderWindow.Colour.cs
             _scene.SetTints(_mode.SelectedIndex == 4 ? ElectricTints(i, legend) : _mode.SelectedIndex == 5 ? PressureTints(i, legend) : null);
             _scene.CableColor = _mode.SelectedIndex == 4 ? CableCurrentColor(i, legend) : null;
             ThermalCamera(_mode.SelectedIndex == 3, i, t, legend);   // [thermal] the models themselves coloured like a thermal camera
