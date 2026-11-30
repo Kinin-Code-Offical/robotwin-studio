@@ -127,6 +127,7 @@ Yığında bloklar ikide bir 2 mm kaydırılmıştır, hiçbir arayüz simetrik 
 | Aynı çubuk serbest-serbest, 1. eğilme (βL = 4,7300; altı rijit kip ayrıldı) | 1297,1 Hz | 1285,8 Hz | −11,3 Hz | −0,9 % | −3 / +2 % |
 | Yorulma: rainflow sayımı, ASTM E1049-85 örnek geçmişi (−2, 1, −3, 5, −1, 3, −4, 4, −2) | aralık 3/4/6/8/9: 0,5/1,5/0,5/1/0,5 döngü | aynı | 0 | 0 | tam eşleşme |
 | Aynı çalışmada düzgün basınçlı konsol (10 kPa, alüminyum) | 21,74 µm | 21,84 µm | +0,10 µm | +0,5 % | −10 / +20 % |
+| Duvara kaynaklı 200 × 20 × 5 mm çelik konsol, ucunda kaynaklı 0,5 kg; render'ın fizikten kaydettiği kaynak kuvveti ve momentiyle: kaynağın taşıdığı / kökteki gerilme (T10; kiriş) | 6,445 N / 14,21 MPa | 6,445 N / 14,13; 14,21 MPa | 0 / −0,08; 0 MPa | 0 / −0,6 %; 0 % | ±2 % / ±10 %; ±2 % |
 
 **Test, kaynak, koşullar ve geçerlilik:** `FemValidationTests`, `PartStudyTests`, `GridConvergenceTests`. Referanslar: kiriş teorisi (Euler–Bernoulli ve Timoshenko), F/A ve F·L/(E·A), sonlu genişlikte delikli plaka için Peterson'un gerilme yığılması tabloları, ivmelenen çubukta atalet dengesi. Koşullar: malzeme, boyut ve yük satırlarda; ikinci derece T10 elemanlar. Geçerlilik: doğrusal elastik malzeme ve küçük yer değiştirme; akmanın ötesi ve burkulma bu tablonun dışında.
 

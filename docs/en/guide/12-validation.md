@@ -127,6 +127,7 @@ Every other block of the stack is 2 mm off centre, so no interface is symmetric.
 | Same bar free-free, 1st bending (βL = 4.7300; six rigid modes set apart) | 1297.1 Hz | 1285.8 Hz | −11.3 Hz | −0.9 % | −3 / +2 % |
 | Fatigue: rainflow counting, the ASTM E1049-85 example history (−2, 1, −3, 5, −1, 3, −4, 4, −2) | range 3/4/6/8/9: 0.5/1.5/0.5/1/0.5 cycles | the same | 0 | 0 | exact match |
 | The same study, cantilever under a uniform pressure (10 kPa, aluminium) | 21.74 µm | 21.84 µm | +0.10 µm | +0.5 % | −10 / +20 % |
+| A 200 × 20 × 5 mm steel cantilever welded to a wall, 0.5 kg welded to its tip, solved from the weld's force and moment the render recorded from the physics: what the weld holds / the root's stress (T10; beam) | 6.445 N / 14.21 MPa | 6.445 N / 14.13; 14.21 MPa | 0 / −0.08; 0 MPa | 0 / −0.6 %; 0 % | ±2 % / ±10 %; ±2 % |
 
 **Test, source, conditions and validity:** `FemValidationTests`, `PartStudyTests`, `GridConvergenceTests`. References: beam theory (Euler–Bernoulli and Timoshenko), F/A and F·L/(E·A), Peterson's stress-concentration charts for a plate with a hole of finite width, the inertial balance of an accelerating bar. Conditions: material, size and load in the rows; quadratic T10 elements. Validity: linear elastic material and small displacements; beyond yield and buckling lie outside this table.
 

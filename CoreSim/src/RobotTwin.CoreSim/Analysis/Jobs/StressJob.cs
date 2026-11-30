@@ -86,10 +86,31 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
             return RunTet(part, mat, s, result, loads, instants, cancel, progress);
         }
 
-        private static FemLoadCase CaseOf(LoadSample ls, bool relief)
+        private static FemLoadCase CaseOf(LoadSample ls, bool relief, bool joints = false)
         {
             var lc = new FemLoadCase { Time = ls.Time, Gravity = ls.Gravity, Omega = ls.Omega, InertiaRelief = relief };
-            foreach (var (p, f, _) in ls.Loads) lc.Loads.Add(new PointLoad(p, f));
+            var list = ls.Loads;
+            for (int k = 0; k < list.Count; k++)
+            {
+                var (p, f, kind) = list[k];
+                if (joints && kind == LoadSample.KindJoint)
+                {
+                    // [analysis] the joint's force and the couple recorded after it (two forces about the anchor) as one load,
+                    // spread over the part round the anchor (ElasticModel.AddJointLoad)
+                    var m = Vec3.Zero;
+                    while (k + 1 < list.Count && list[k + 1].Kind == LoadSample.KindJointTorque)
+                    {
+                        var (tp, tf, _) = list[++k];
+                        m += (tp - p).Cross(tf);
+                    }
+
+                    lc.Joints.Add(new JointLoad(p, f, m));
+                    continue;
+                }
+
+                lc.Loads.Add(new PointLoad(p, f));
+            }
+
             return lc;
         }
 
@@ -149,7 +170,7 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
                 double temp = part.TemperatureAt?.Invoke(ls.Time) ?? part.ReferenceTemperature;
                 model.Material.Yield = baseYield * mat.YieldFactor(temp);
                 model.ThermalStrain = mat.Alpha * (temp - part.ReferenceTemperature) * mat.ModulusFactor(temp);
-                var sol = model.Solve(CaseOf(ls, relief), cancel);
+                var sol = model.Solve(CaseOf(ls, relief, joints: true), cancel);
                 var frame = new StressFrame
                 {
                     Time = ls.Time,
@@ -176,7 +197,7 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
                 if (ci < 0 || result.Frames[k].MaxVonMises > result.Frames[ci].MaxVonMises) ci = k;
             if (ci >= 0)
             {
-                var critCase = CaseOf(loads[instants[ci]], relief);
+                var critCase = CaseOf(loads[instants[ci]], relief, joints: true);
                 result.ExportForces = model.LoadVector(critCase, out _, out _);
                 var fixedDof = relief && !model.HasUserSupports ? model.ThreeTwoOne() : model.Fixed;
                 result.ExportFixed = Enumerable.Range(0, fixedDof.Length).Where(i => fixedDof[i]).ToArray();

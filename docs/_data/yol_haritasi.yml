@@ -1946,10 +1946,11 @@ asamalar:
     kanit: CoreSim/src/RobotTwin.CoreSim/Analysis/Fem/TetMesh.cs:338; docs/gelistirici/YOL_HARITASI.md:246 (GCI)
   - id: d5-3
     baslik: Fizikten FEM'e aktarılan kuvvetlerin doğrulanması
-    ayrinti: Kayıtlı temas ve eklem kuvvetleri, yerçekimi ve atalet dengesiyle FEM'e gidiyor, net kuvvet testli; bu kuvvetlerin analitik bir duruma karşı doğrulaması yok.
+    ayrinti: 'Kayıtlı temas ve eklem kuvvetleri, yerçekimi ve atalet dengesiyle FEM''e gidiyor, net kuvvet testli; bu kuvvetlerin analitik bir duruma karşı doğrulaması yok. 1 Aralık: duvara kaynaklı çelik konsol (ucunda 0,5 kg) ile doğrulandı. Kaynak, çubuğun ve ucun ağırlığını tam taşıyor. Doğrulama bir hata buldu: eklemin momenti parçaya bağlantı noktasında 10 mm arayla iki kuvvet olarak gidiyordu ve T10 kökte kiriş kuramının %136 üstünü okuyordu. Kuvvet ve moment artık birlikte, bağlantı noktası çevresindeki yüzeye dağıtıcı bağlantıyla yayılıyor (14,13 MPa, kuram 14,21).'
     alan: FEM
     oncelik: P1
-    durum: kismen
+    durum: bitti
+    tarih: 2026-12-01
     dis: '5.3'
     kanit: CoreSim/src/RobotTwin.CoreSim/Analysis/Jobs/StressJob.cs:44; Analysis/AnalysisRunTests.cs:216 (net kuvvet)
   - id: d6-5

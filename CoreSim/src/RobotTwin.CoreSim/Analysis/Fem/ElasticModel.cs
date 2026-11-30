@@ -22,10 +22,31 @@ namespace RobotTwin.CoreSim.Analysis.Fem
     }
 
     /// <summary>Loads on a part at one instant (body frame).</summary>
+    /// <summary>[analysis] A joint's force at its anchor and its moment (part frame, N and N·m).</summary>
+    public readonly struct JointLoad
+    {
+        public JointLoad(Vec3 point, Vec3 force, Vec3 moment)
+        {
+            Point = point;
+            Force = force;
+            Moment = moment;
+        }
+
+        public Vec3 Point { get; }
+        public Vec3 Force { get; }
+        public Vec3 Moment { get; }
+    }
+
     public sealed class FemLoadCase
     {
         public double Time { get; set; }
         public List<PointLoad> Loads { get; } = new List<PointLoad>();
+
+        /// <summary>
+        /// [analysis] What a joint passes to the part: its force at the anchor and its moment, spread over the part's surface
+        /// around the anchor (<see cref="ElasticModel.AddJointLoad"/>), as a weld or a bolted flange spreads it.
+        /// </summary>
+        public List<JointLoad> Joints { get; } = new List<JointLoad>();
 
         /// <summary>Gravity in the body frame (m/s²).</summary>
         public Vec3 Gravity { get; set; }
@@ -404,6 +425,98 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             return _surfaceList = list;
         }
 
+        private double _jointRadius;
+
+        /// <summary>
+        /// [analysis] How far round a joint's anchor its load enters the part: half the part's middle width (a 20 mm wide bar's
+        /// 10 mm), at least 1.5 element sizes.
+        /// </summary>
+        public double JointRadius
+        {
+            get
+            {
+                if (_jointRadius > 0) return _jointRadius;
+                var lo = new Vec3(double.MaxValue, double.MaxValue, double.MaxValue);
+                var hi = new Vec3(double.MinValue, double.MinValue, double.MinValue);
+                foreach (var p in Mesh.Nodes)
+                {
+                    lo = Vec3.Min(lo, p);
+                    hi = Vec3.Max(hi, p);
+                }
+
+                var d = new[] { hi.X - lo.X, hi.Y - lo.Y, hi.Z - lo.Z };
+                Array.Sort(d);
+                return _jointRadius = Math.Max(1.5 * Mesh.ElementSize, 0.5 * d[1]);
+            }
+        }
+
+        /// <summary>
+        /// [analysis] A joint's force <paramref name="force"/> at <paramref name="point"/> and its moment <paramref name="moment"/>,
+        /// spread over the surface nodes within <see cref="JointRadius"/> as a distributing coupling does (weights falling to
+        /// the edge): f_i = w_i (F/W + ω × r_i), r_i from the nodes' weighted centre, I ω = M + (A − c) × F with I = Σ w_i
+        /// (|r_i|² 1 − r_i r_iᵀ). The nodes' forces sum to F and their moment is exactly the joint's. A weld's moment used to
+        /// reach the part as two forces 10 mm apart at the anchor: a 200 × 20 × 5 mm cantilever read 136 % over beam theory at
+        /// its root. Too few nodes to carry a moment: the force at the anchor.
+        /// </summary>
+        public void AddJointLoad(double[] f, Vec3 point, Vec3 force, Vec3 moment)
+        {
+            var surf = SurfaceList();
+            double r = JointRadius;
+            var nodes = new List<(int N, double W)>();
+            double wsum = 0;
+            var c = Vec3.Zero;
+            foreach (int n in surf)
+            {
+                double d = (Mesh.Nodes[n] - point).Length;
+                if (d >= r) continue;
+                double w = 1 - d / r;
+                nodes.Add((n, w));
+                wsum += w;
+                c += Mesh.Nodes[n] * w;
+            }
+
+            if (nodes.Count < 3 || wsum <= 1e-12)
+            {
+                AddPointLoad(f, point, force);
+                return;
+            }
+
+            c /= wsum;
+            double ixx = 0, iyy = 0, izz = 0, ixy = 0, iyz = 0, izx = 0;
+            foreach (var (n, w) in nodes)
+            {
+                var q = Mesh.Nodes[n] - c;
+                ixx += w * (q.Y * q.Y + q.Z * q.Z);
+                iyy += w * (q.Z * q.Z + q.X * q.X);
+                izz += w * (q.X * q.X + q.Y * q.Y);
+                ixy -= w * q.X * q.Y;
+                iyz -= w * q.Y * q.Z;
+                izx -= w * q.Z * q.X;
+            }
+
+            var m = moment + (point - c).Cross(force);
+            // I w = m (I symmetric; nodes along a line leave it singular about that line: a tiny share of its trace keeps it solvable)
+            double eps = 1e-9 * (ixx + iyy + izz);
+            double a11 = ixx + eps, a22 = iyy + eps, a33 = izz + eps, a12 = ixy, a23 = iyz, a13 = izx;
+            double det = a11 * (a22 * a33 - a23 * a23) - a12 * (a12 * a33 - a23 * a13) + a13 * (a12 * a23 - a22 * a13);
+            var omega = Vec3.Zero;
+            if (Math.Abs(det) > 1e-300)
+            {
+                double b11 = (a22 * a33 - a23 * a23) / det, b12 = (a13 * a23 - a12 * a33) / det, b13 = (a12 * a23 - a13 * a22) / det;
+                double b22 = (a11 * a33 - a13 * a13) / det, b23 = (a12 * a13 - a11 * a23) / det, b33 = (a11 * a22 - a12 * a12) / det;
+                omega = new Vec3(b11 * m.X + b12 * m.Y + b13 * m.Z, b12 * m.X + b22 * m.Y + b23 * m.Z, b13 * m.X + b23 * m.Y + b33 * m.Z);
+            }
+
+            foreach (var (n, w) in nodes)
+            {
+                var q = Mesh.Nodes[n] - c;
+                var fi = (force / wsum + omega.Cross(q)) * w;
+                f[3 * n] += fi.X;
+                f[3 * n + 1] += fi.Y;
+                f[3 * n + 2] += fi.Z;
+            }
+        }
+
         /// <summary>Spreads a point force over the surface nodes within ~1.5 element sizes (linear weights).</summary>
         public void AddPointLoad(double[] f, Vec3 point, Vec3 force)
         {
@@ -515,6 +628,14 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                 sumF += l.Force;
                 sumM += (l.Point - CenterOfMass).Cross(l.Force);
                 totalLoad += l.Force.Length;
+            }
+
+            foreach (var j in lc.Joints)
+            {
+                AddJointLoad(f, j.Point, j.Force, j.Moment);
+                sumF += j.Force;
+                sumM += (j.Point - CenterOfMass).Cross(j.Force) + j.Moment;
+                totalLoad += j.Force.Length;
             }
 
             AddBodyAcceleration(f, lc.Gravity);
