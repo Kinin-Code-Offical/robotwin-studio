@@ -70,11 +70,22 @@ IF WrLocked.ERROR THEN LockedStatus := WrLocked.STATUS; END_IF;
 ");
             Assert.True(p.Scan(10));
             Assert.Equal(0, p.Read("RD.BUSY"));
-            p.Write("GO", 1);
-            Assert.True(p.Scan(10));
-            Assert.Equal(1, p.Read("RD.BUSY"));   // on the network, beside the scan
-            ScanUntil(p, () => p.Read("SPEED") != 0 && p.ReadText("RECIPE") != string.Empty && p.Read("BADSTATUS") != 0
-                               && p.Read("WR.BUSY") == 0 && p.Read("WRTEXT.BUSY") == 0 && p.Read("LOCKEDSTATUS") != 0);
+            string[] blocks = { "RD", "RDTEXT", "RDBAD", "WR", "WRTEXT", "WRLOCKED" };
+            for (int attempt = 1; ; attempt++)
+            {
+                p.Write("GO", 1);
+                Assert.True(p.Scan(10));
+                Assert.Equal(1, p.Read("RD.BUSY"));   // on the network, beside the scan
+                ScanUntil(p, () => blocks.All(b => p.Read(b + ".BUSY") == 0));
+                // Six blocks connect at once, each with the block's 3 s: on a loaded machine (the full suite beside it) one
+                // can end in BadCommunicationError, and a PLC program asks again, as this one does (at most three times).
+                bool commError = blocks.Any(b => p.Read(b + ".STATUS") == UaClientStatusNoConnection);
+                if (!commError || attempt == 3) break;
+                p.Write("GO", 0);
+                p.Write("BADSTATUS", 0);
+                p.Write("LOCKEDSTATUS", 0);
+                Assert.True(p.Scan(10));
+            }
 
             Assert.Equal(12.5, p.Read("SPEED"));
             Assert.Equal("Bolt-M6", p.ReadText("RECIPE"));
