@@ -40,6 +40,23 @@ namespace RobotWin.Studio.World
             }
         }
 
+        /// <summary>
+        /// [render] The flexible body's piece a model is (what a hit test met): its object and the piece's index, whose stress
+        /// a render keeps as the channel <c>flexs/&lt;id&gt;/&lt;k&gt;</c> (MPa); null when the model is no piece of one.
+        /// </summary>
+        public (string ObjectId, int Piece)? FlexPieceOf(Model3D? model)
+        {
+            if (model is not GeometryModel3D g) return null;
+            foreach (var it in _items.Values)
+            {
+                if (it.FlexModels == null) continue;
+                int k = it.FlexModels.IndexOf(g);
+                if (k >= 0) return (it.Object.Id, k);
+            }
+
+            return null;
+        }
+
         /// <summary>A flat colour as a material (lit, a little self-lit so it reads in shade), made once per colour.</summary>
         private Material TintMaterial(Color c)
         {
