@@ -111,7 +111,7 @@ namespace RobotTwin.CoreSim.Automation
                     string? line = ReadLine(reader, MaxLineChars, out bool tooLong);
                     if (tooLong)
                     {
-                        writer.Write($"{{\"jsonrpc\":\"2.0\",\"id\":null,\"error\":{{\"code\":{ApiException.InvalidRequest},\"message\":\"Satır çok uzun (en çok {MaxLineChars} karakter)\"}}}}\n");
+                        writer.Write($"{{\"jsonrpc\":\"2.0\",\"id\":null,\"error\":{{\"code\":{ApiException.InvalidRequest},\"message\":\"The line is too long (at most {MaxLineChars} characters)\",\"data\":{{\"reason\":\"line_too_long\"}}}}}}\n");
                         writer.Flush();
                         break;
                     }
@@ -125,7 +125,11 @@ namespace RobotTwin.CoreSim.Automation
                     string? response;
                     try
                     {
-                        if (Invoker != null)
+                        if (_session.TryQuick(trimmed, auth, out var quick))
+                        {
+                            response = quick;   // [api-quick] ping, sim.cancel, a running step's status: not in the queue
+                        }
+                        else if (Invoker != null)
                         {
                             response = Invoker(() =>
                             {

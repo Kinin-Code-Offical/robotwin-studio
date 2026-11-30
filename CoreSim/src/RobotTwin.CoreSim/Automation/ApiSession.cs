@@ -119,6 +119,60 @@ namespace RobotTwin.CoreSim.Automation
             return HandleOne(node as JsonObject, ref authorized)?.ToJsonString(J.Wire);
         }
 
+        /// <summary>[api-quick] Methods another connection gets answered at once, while a long step holds the session.</summary>
+        public static readonly string[] QuickMethods = { "ping", "sim.status", "sim.cancel" };
+
+        private volatile string? _stepStatus;
+        private volatile bool _stepping, _cancelStep;
+
+        /// <summary>
+        /// [api-quick] Answers a light request without the session's lock: ping, sim.cancel, and sim.status while a step
+        /// runs (from the status the step leaves every 50 ms, with how far it is). A watcher (a status screen, the ROS bridge)
+        /// waited out a whole step for its ping (1.9 s behind a 30 s step, H16 of the 0.8.0 review). False: the request goes
+        /// the usual way, in turn.
+        /// </summary>
+        public bool TryQuick(string line, bool authorized, out string? response)
+        {
+            response = null;
+            if (_host.Token != null && !authorized) return false;
+            JsonObject? req;
+            try
+            {
+                req = JsonNode.Parse(line) as JsonObject;
+            }
+            catch (JsonException)
+            {
+                return false;
+            }
+
+            if (req == null || !(req["method"] is JsonValue mv) || !mv.TryGetValue(out string? method) || Array.IndexOf(QuickMethods, method) < 0) return false;
+            JsonNode? result;
+            switch (method)
+            {
+                case "ping":
+                    result = "pong";
+                    break;
+                case "sim.cancel":
+                    result = Cancel();
+                    break;
+                default:
+                    if (!(_stepStatus is { } status)) return false;   // no step running: in turn, from the session itself
+                    result = JsonNode.Parse(status);
+                    break;
+            }
+
+            if (req.ContainsKey("id")) response = new JsonObject { ["jsonrpc"] = "2.0", ["id"] = req["id"]?.DeepClone(), ["result"] = result }.ToJsonString(J.Wire);
+            return true;
+        }
+
+        /// <summary>[api-quick] Asks the step that runs now to stop after its current slice (true when one was running).</summary>
+        private bool Cancel()
+        {
+            bool running = _stepping;
+            if (running) _cancelStep = true;
+            return running;
+        }
+
         /// <summary>Convenience for in-process use (always authorised).</summary>
         public string? Handle(string line)
         {
@@ -254,6 +308,7 @@ namespace RobotTwin.CoreSim.Automation
             // ---------------------------------------------------------------- stepping
             Add("sim.step", "{dt=0.01, steps=1, actions?[], observe?[], pace?, stop_on_failure?, events?} → {time, rtf, observation, ...}", Step);
             Add("sim.status", "→ zaman, gerçek-zaman oranı, arızalar", p => R.Status());
+            Add("sim.cancel", "→ bool — çalışan adımı (başka bir bağlantıdan) şimdiki diliminden sonra durdurur", p => Cancel());
             Add("events.poll", "{max?} → olaylar (arıza, uyarı, çarpma)", p =>
                 new JsonArray(R.DrainEvents(Count(p, "max", 1000)).Select(e => (JsonNode)e.ToJson()).ToArray()));
 
@@ -692,12 +747,36 @@ namespace RobotTwin.CoreSim.Automation
 
         private JsonNode StepChecked(SimRunner r, List<JsonObject> actions, double dt, int steps, double pace, bool stopOnFailure, bool drain, List<string> observe)
         {
+            _cancelStep = false;
+            _stepping = true;
+            try
+            {
+                return StepLoop(r, actions, dt, steps, pace, stopOnFailure, drain, observe);
+            }
+            finally
+            {
+                _stepping = false;
+                _stepStatus = null;
+            }
+        }
+
+        /// <summary>[api-quick] The status another connection reads while the step runs: the runner's, and how far the step is.</summary>
+        private void LeaveStatus(SimRunner r, int done, int steps)
+        {
+            var s = r.Status();
+            s["stepping"] = new JsonObject { ["done"] = done, ["of"] = steps };
+            _stepStatus = s.ToJsonString(J.Wire);
+        }
+
+        private JsonNode StepLoop(SimRunner r, List<JsonObject> actions, double dt, int steps, double pace, bool stopOnFailure, bool drain, List<string> observe)
+        {
             foreach (var a in actions) Act(a);
             int failedBefore = r.Failed.Count;
             var wall = Stopwatch.StartNew();
-            double simTime = 0;
+            double simTime = 0, lastStatus = 0;
             int done = 0;
-            bool truncated = false;
+            bool truncated = false, cancelled = false;
+            LeaveStatus(r, 0, steps);
             for (int i = 0; i < steps; i++)
             {
                 double covered = r.Step(dt);
@@ -707,6 +786,18 @@ namespace RobotTwin.CoreSim.Automation
                 {
                     double ahead = simTime / pace - wall.Elapsed.TotalSeconds;
                     if (ahead > 0.0005) Thread.Sleep(TimeSpan.FromSeconds(ahead));
+                }
+
+                if (wall.Elapsed.TotalSeconds - lastStatus > 0.05)
+                {
+                    lastStatus = wall.Elapsed.TotalSeconds;
+                    LeaveStatus(r, done, steps);
+                }
+
+                if (_cancelStep)
+                {
+                    cancelled = true;   // [api-quick] sim.cancel from another connection
+                    break;
                 }
 
                 if (r.Halted || (stopOnFailure && r.Failed.Count > failedBefore)) break;
@@ -728,7 +819,8 @@ namespace RobotTwin.CoreSim.Automation
                 ["halted"] = r.Halted,
                 ["failed"] = J.Strs(r.Failed.OrderBy(x => x, StringComparer.Ordinal)),
                 ["events_pending"] = r.PendingEvents,
-                ["truncated"] = truncated
+                ["truncated"] = truncated,
+                ["cancelled"] = cancelled
             };
             if (observe.Count > 0) result["observation"] = ObserveAll(observe);
             if (drain) result["events"] = new JsonArray(r.DrainEvents().Select(e => (JsonNode)e.ToJson()).ToArray());

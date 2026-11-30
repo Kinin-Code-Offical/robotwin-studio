@@ -75,7 +75,7 @@ Sunucu varsayılan olarak yalnızca `127.0.0.1` üzerinde dinler. Başka bir mak
 
 ## Kablo protokolü
 
-TCP üzerinden JSON-RPC 2.0, **satır başına bir JSON değeri** (UTF-8, `\n`). İstekler toplu gönderilebilir (bir JSON dizisi). `id` taşımayan bildirimlere yanıt verilmez. Sonlu olmayan sayılar `null` olarak gönderilir (ör. dönüşü olmayan bir LiDAR ışını). Bütün bağlantılardan gelen istekler geliş sırasıyla birer birer yürütülür.
+TCP üzerinden JSON-RPC 2.0, **satır başına bir JSON değeri** (UTF-8, `\n`). İstekler toplu gönderilebilir (bir JSON dizisi). `id` taşımayan bildirimlere yanıt verilmez. Sonlu olmayan sayılar `null` olarak gönderilir (ör. dönüşü olmayan bir LiDAR ışını). Bütün bağlantılardan gelen istekler geliş sırasıyla birer birer yürütülür; yalnız üç hafif istek, bir adım sürerken başka bir bağlantıya hemen yanıtlanır: `ping`, `sim.status` (çalışan adımın 50 ms'de bir bıraktığı durum, `stepping: {done, of}` ile) ve `sim.cancel` (çalışan adımı şimdiki diliminden sonra durdurur; adımın sonucu `"cancelled": true` taşır).
 
 ```text
 → {"jsonrpc":"2.0","id":1,"method":"world.load","params":{"example":"car","seed":7}}
@@ -131,7 +131,8 @@ Birimler: SI (m, s, rad, V, A, °C); adında belirtilen yerlerde (`rpy_deg`, `an
 | Yöntem | Parametreler | Sonuç |
 | --- | --- | --- |
 | `sim.step` | `dt`=0,01 (≤10), `steps`=1 (ya da `duration`), `actions?` (önce uygulanır, aşağıya bakın), `observe?` (adlar), `pace?`, `stop_on_failure?`, `events?` | `time`, `steps`, `sim_time`, `wall_time`, `rtf`, `halted`, `failed` (nesne kimlikleri), `events_pending`, `observation?`, `events?` |
-| `sim.status` | – | zaman, tohum, rtf, rtf_average, wall_time, halted, failed, boards |
+| `sim.status` | – | zaman, tohum, rtf, rtf_average, wall_time, halted, failed, boards (bir adım sürerken başka bir bağlantıdan sorulursa `stepping: {done, of}` da) |
+| `sim.cancel` | – | bir adım çalışıyorsa `true` (adım şimdiki diliminden sonra durur ve `"cancelled": true` ile yanıtlanır), yoksa `false` |
 | `events.poll` | `max?` | `[{time, source, kind: info\|warning\|failure\|impact, message, value}]` (boşaltılır) |
 
 `actions` öğeleri: `{actuator, mode, value, ...}` (`actuator.set` gibi), `{pin, board?, mode, duty?, frequency?, angle?}` (`pin.write` gibi), `{drive: {v, w, ...}}`, `{flight: {...}}` (`flight.set` gibi) ya da `actuator.set`, `actuator.release`, `pin.write`, `drive.differential`, `drive.stop`, `flight.arm`, `flight.set`, `flight.motors`, `serial.write`, `object.set_pose` yöntemlerinden biriyle `{method, params}`. Hepsi ilki uygulanmadan önce denenir: biri hatalıysa hiçbiri uygulanmaz.

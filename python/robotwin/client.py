@@ -169,6 +169,11 @@ class RobotWinClient:
                          observe=list(observe) if observe else None, pace=pace,
                          stop_on_failure=stop_on_failure or None, events=events or None)
 
+    def cancel(self) -> bool:
+        """Stops the step another connection is running, after its current slice (True when one was running).
+        Answered at once, as are ``ping`` and ``status`` while a step runs."""
+        return bool(self.call("sim.cancel"))
+
     def status(self) -> dict:
         return self.call("sim.status")
 

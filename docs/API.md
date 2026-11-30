@@ -89,7 +89,10 @@ Common options: `--seed N`, `--no-firmware`, `--firmware-dir DIR` (for `builtin:
 
 JSON-RPC 2.0 over TCP, **one JSON value per line** (UTF-8, `\n`). Requests may be batched (a JSON array).
 Notifications (no `id`) get no reply. Non-finite numbers are sent as `null` (e.g. a LiDAR beam with no return).
-Requests from all connections are executed one at a time in arrival order.
+Requests from all connections are executed one at a time in arrival order, except three light ones that another
+connection gets answered at once while a step runs: `ping`, `sim.status` (the running step's status, left every 50 ms,
+with `stepping: {done, of}`) and `sim.cancel` (stops the running step after its current slice; its result then has
+`"cancelled": true`).
 
 ```text
 → {"jsonrpc":"2.0","id":1,"method":"world.load","params":{"example":"car","seed":7}}
@@ -173,7 +176,8 @@ firmware ≈ 0.8× (cycle-accurate AVR emulation). Use more processes for throug
 | Method | Params | Result |
 |---|---|---|
 | `sim.step` | `dt`=0.01 (≤10), `steps`=1 (or `duration`), `actions?` (applied first, see below), `observe?` (names), `pace?`, `stop_on_failure?`, `events?` | `time`, `steps`, `sim_time`, `wall_time`, `rtf`, `halted`, `failed` (object ids), `events_pending`, `observation?`, `events?` |
-| `sim.status` | – | time, seed, rtf, rtf_average, wall_time, halted, failed, boards |
+| `sim.status` | – | time, seed, rtf, rtf_average, wall_time, halted, failed, boards (while a step runs, asked from another connection: also `stepping: {done, of}`) |
+| `sim.cancel` | – | `true` when a step was running (it stops after its current slice and answers with `"cancelled": true`), else `false` |
 | `events.poll` | `max?` | `[{time, source, kind: info\|warning\|failure\|impact, message, value}]` (drained) |
 
 `actions` items: `{actuator, mode, value, ...}` (as `actuator.set`), `{pin, board?, mode, duty?, frequency?, angle?}`
