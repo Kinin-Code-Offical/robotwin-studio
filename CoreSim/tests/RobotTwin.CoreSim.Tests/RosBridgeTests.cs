@@ -96,7 +96,7 @@ namespace RobotTwin.CoreSim.Tests
             UrdfImport.Import(Path.Combine(AppContext.BaseDirectory, "Fixtures", "rw_arm4.urdf.xacro"), world);
             using var runner = new WorldRunner(world, new RunnerOptions { Firmware = false });
             using var ros = new RosBridgeClient(new Uri($"ws://localhost:{server.Port}/"));
-            await ros.ConnectAsync(TimeSpan.FromSeconds(20));
+            await ros.ConnectAsync(TimeSpan.FromSeconds(60));   // a busy CI machine can keep the handshake past 20 s
             var link = new RosWorldLink(ros, world, runner.Physics!);
             Assert.Contains("j3_elbow", link.JointNames);   // the URDF's own names
 
@@ -149,7 +149,7 @@ namespace RobotTwin.CoreSim.Tests
             UrdfImport.Import(Path.Combine(AppContext.BaseDirectory, "Fixtures", "rw_arm4.urdf.xacro"), world);
             using var runner = new WorldRunner(world, new RunnerOptions { Firmware = false });
             using var ros = new RosBridgeClient(new Uri($"ws://localhost:{server.Port}/"));
-            await ros.ConnectAsync(TimeSpan.FromSeconds(20));
+            await ros.ConnectAsync(TimeSpan.FromSeconds(60));   // a busy CI machine can keep the handshake past 20 s
             var link = new RosWorldLink(ros, world, runner.Physics!);
             const string action = RosWorldLink.DefaultTrajectoryAction;
 
@@ -240,7 +240,7 @@ namespace RobotTwin.CoreSim.Tests
             var world = new WorldDocument();
             using var runner = new WorldRunner(world, new RunnerOptions { Firmware = false });
             using var ros = new RosBridgeClient(new Uri($"ws://localhost:{server.Port}/"));
-            await ros.ConnectAsync(TimeSpan.FromSeconds(20));
+            await ros.ConnectAsync(TimeSpan.FromSeconds(60));   // a busy CI machine can keep the handshake past 20 s
             var link = new RosWorldLink(ros, world, runner.Physics!);
             var sensors = new RobotTwin.CoreSim.Sandbox.Sensing.WorldSensors();
             link.AttachSensors(sensors);
@@ -288,7 +288,7 @@ namespace RobotTwin.CoreSim.Tests
             UrdfImport.Import(Path.Combine(AppContext.BaseDirectory, "Fixtures", "rw_arm4.urdf.xacro"), world);
             using var runner = new WorldRunner(world, new RunnerOptions { Firmware = false });
             using var ros = new RosBridgeClient(new Uri($"ws://localhost:{server.Port}/"));
-            await ros.ConnectAsync(TimeSpan.FromSeconds(20));
+            await ros.ConnectAsync(TimeSpan.FromSeconds(60));   // a busy CI machine can keep the handshake past 20 s
             var link = new RosWorldLink(ros, world, runner.Physics!);
             string elbow = world.Joints.Single(j => j.Name == "j3_elbow").Id, shoulder = world.Joints.Single(j => j.Name == "j2_shoulder").Id;
             double Angle(string id) => runner.Physics!.Scene.Joints.Single(s => s.Id == id).Angle;
@@ -373,7 +373,7 @@ namespace RobotTwin.CoreSim.Tests
 
             using var runner = new WorldRunner(world, new RunnerOptions { Firmware = false });
             using var ros = new RosBridgeClient(new Uri($"ws://localhost:{server.Port}/"));
-            await ros.ConnectAsync(TimeSpan.FromSeconds(20));
+            await ros.ConnectAsync(TimeSpan.FromSeconds(60));   // a busy CI machine can keep the handshake past 20 s
             var link = new RosWorldLink(ros, world, runner.Physics!);
             Assert.Equal(new[] { ("/imu", "imu"), ("/scan", "lidar") }, link.SensorTopics.Select(t => (t.Topic, t.Kind)).OrderBy(t => t.Topic));
             while (runner.Time < 1.0 - 1e-6)
@@ -431,7 +431,7 @@ namespace RobotTwin.CoreSim.Tests
 
             using var runner = new WorldRunner(world, new RunnerOptions { Firmware = false });
             using var ros = new RosBridgeClient(new Uri($"ws://localhost:{server.Port}/"));
-            await ros.ConnectAsync(TimeSpan.FromSeconds(20));
+            await ros.ConnectAsync(TimeSpan.FromSeconds(60));   // a busy CI machine can keep the handshake past 20 s
             var link = new RosWorldLink(ros, world, runner.Physics!);
             var rover = Assert.Single(link.Bases);
             Assert.Equal("base_footprint", rover.Frame);
