@@ -1,11 +1,16 @@
 version: 2
+# Version updates open no pull requests (open-pull-requests-limit: 0), so the repository keeps one branch, main: the
+# dependencies are brought up to date together before each release. Security updates still come through the
+# repository's Dependabot security settings.
 updates:
   - package-ecosystem: "nuget"
     directory: "CoreSim"
     schedule:
       interval: "weekly"
+    open-pull-requests-limit: 0
 
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
       interval: "weekly"
+    open-pull-requests-limit: 0

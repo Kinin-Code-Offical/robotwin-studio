@@ -12,7 +12,7 @@
 **Early access (0.x).** RobotWin Studio can be used today, and it is still being finished and tested. Please report what you find in [Issues](https://github.com/Kinin-Code-Offical/robotwin-studio/issues).
 
 > ### Documentation: [kinin-code-offical.github.io/robotwin-studio](https://kinin-code-offical.github.io/robotwin-studio/en/)
-> [User guide](https://kinin-code-offical.github.io/robotwin-studio/en/guide/) · [Your first robot in 5–10 minutes](https://kinin-code-offical.github.io/robotwin-studio/en/guide/01-getting-started.html) · [Physics and maths](https://kinin-code-offical.github.io/robotwin-studio/en/physics/) · [Validation against theory and other tools](https://kinin-code-offical.github.io/robotwin-studio/en/guide/12-validation.html) · [Developer docs: API, SDK, build](https://kinin-code-offical.github.io/robotwin-studio/docs/) · [Türkçe kılavuz](https://kinin-code-offical.github.io/robotwin-studio/kullanim/)
+> [User guide](https://kinin-code-offical.github.io/robotwin-studio/en/guide/) · [Your first robot in 5–10 minutes](https://kinin-code-offical.github.io/robotwin-studio/en/guide/01-getting-started.html) · [Physics and maths](https://kinin-code-offical.github.io/robotwin-studio/en/physics/) · [Validation against theory and other tools](https://kinin-code-offical.github.io/robotwin-studio/en/guide/12-validation.html) · [Roadmap](https://kinin-code-offical.github.io/robotwin-studio/yol-haritasi/) · [Developer docs: API, SDK, build](https://kinin-code-offical.github.io/robotwin-studio/docs/) · [Türkçe kılavuz](https://kinin-code-offical.github.io/robotwin-studio/kullanim/)
 
 | ![An Arduino turns a two-servo arm](docs/images/world-servo-arm-run.gif) | ![A servo tips a glass; the water pours into a bowl](docs/images/world-glass-pour-run.gif) | ![An ESP32 flight board takes a plane off the runway](docs/images/world-ps5-plane-flight-run.gif) |
 | --- | --- | --- |
@@ -164,16 +164,15 @@ Installer (needs Visual Studio C++ tools): `powershell -ExecutionPolicy Bypass -
 
 `Studio/RobotWin.Studio` (WPF app) → `CoreSim/src/RobotTwin.CoreSim` (simulation core) with `CoreSim/native/esp32hal` (ESP32 HAL sources) and `CoreSim/tests` (xUnit). `Installer/` + `tools/build-installer.ps1` produce the setup. `FirmwareEngine/` and `NativeEngine/` are legacy C++ engines from the 1.x design and are not used by the app. See [docs/PROJECT_STRUCTURE.md](docs/PROJECT_STRUCTURE.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
-## Roadmap (in progress)
+## Roadmap
 
-Next (the full list: [docs/gelistirici/YOL_HARITASI.md](docs/gelistirici/YOL_HARITASI.md), in Turkish). The next version comes out as one big release once the list, the tests and the comparisons are done; until then every change goes to `main` and the [CHANGELOG](CHANGELOG.md)'s *Unreleased* section.
+**[The roadmap page](https://kinin-code-offical.github.io/robotwin-studio/yol-haritasi/)** (in Turkish) lists every item phase by phase and ticks it when it is done; the [0.8.0 review](docs/gelistirici/INCELEME_0.8.0.md) holds the evidence behind the open ones. RobotWin Studio is in early access (0.x) and comes out phase by phase; every change goes to `main` and the [CHANGELOG](CHANGELOG.md)'s *Unreleased* section first.
 
-- Before the release: vapour in the air (it rises, mixes, condenses on cold parts and drips back; the physics is done, its recording and views are being finished), pictures of the new physics, the frame costs of very large scenes (a thousand parts, hundreds of cables, several boards), a last read of the guide and a last round of tests.
-- Later versions:
-  - Embedded: the RP2040 and STM32 on their own chip emulators (they run on the fast mode's model today), the Pico W's radio, a block cache for the hardware-compatible mode, BLE gamepads in the emulator.
-  - Render: the render window redesigned, its analyses' physics extended, and rendering made faster.
-  - Physics: a dome (a doubly curved shell), the bow of a buckled beam drawn, plates growing with heat, dew from the room's humidity alone, a film running down a slope, vapour pressure building in a closed vessel.
-  - Testing: a run on real boards and against a real ROS 2 install with MoveIt.
+- **0.8.1, urgent fixes:** a PLC in STOP drives no output; machine faults reach the API's events and the exit codes; the API server survives a bad request and is locked down by default; the World's undo restores the whole document; backups keyed by project and settings written atomically; destructive prompts default to Cancel; a sketch never runs outside its sandbox unasked; the update's signature is checked; the logo in light themes; a Linux CI job.
+- **0.9, accuracy and visibility:** every fault visible in the app and as a failure event in the API, every number checked as it is typed, the guide's labels matching the app's.
+- **0.10, AI and headless:** an agent sees the whole simulation and gets machine-readable results (snapshots, headless rendering, an MCP server).
+- **0.11, project structure and interface:** links instead of copies, a project map, component cards; the render window in the shared panel system.
+- **0.12, physics depth and validation;** **0.13, performance and hardware;** then the RP2040 and STM32 chip emulators and the other large extensions.
 
 ## License
 
@@ -188,7 +187,7 @@ MIT. See [LICENSE](LICENSE). Documentation: [kinin-code-offical.github.io/robotw
 **Erken erişim (0.x).** RobotWin Studio bugün kullanılabilir, bitirilmesi ve sınanması sürüyor. Karşılaştığınız sorunları [Issues](https://github.com/Kinin-Code-Offical/robotwin-studio/issues) bölümüne yazın.
 
 > ### Belgeler: [kinin-code-offical.github.io/robotwin-studio](https://kinin-code-offical.github.io/robotwin-studio/)
-> [Kullanım kılavuzu](https://kinin-code-offical.github.io/robotwin-studio/kullanim/) · [İlk robotunuz 5–10 dakikada](https://kinin-code-offical.github.io/robotwin-studio/kullanim/01-baslarken.html) · [Fizik ve matematik](https://kinin-code-offical.github.io/robotwin-studio/fizik/) · [Teoriyle ve başka araçlarla doğrulama](https://kinin-code-offical.github.io/robotwin-studio/kullanim/12-dogrulama.html) · [Geliştirici belgeleri: API, SDK, derleme](https://kinin-code-offical.github.io/robotwin-studio/gelistirici/) · [English guide](https://kinin-code-offical.github.io/robotwin-studio/en/guide/)
+> [Kullanım kılavuzu](https://kinin-code-offical.github.io/robotwin-studio/kullanim/) · [İlk robotunuz 5–10 dakikada](https://kinin-code-offical.github.io/robotwin-studio/kullanim/01-baslarken.html) · [Fizik ve matematik](https://kinin-code-offical.github.io/robotwin-studio/fizik/) · [Teoriyle ve başka araçlarla doğrulama](https://kinin-code-offical.github.io/robotwin-studio/kullanim/12-dogrulama.html) · [Yol haritası](https://kinin-code-offical.github.io/robotwin-studio/yol-haritasi/) · [Geliştirici belgeleri: API, SDK, derleme](https://kinin-code-offical.github.io/robotwin-studio/gelistirici/) · [English guide](https://kinin-code-offical.github.io/robotwin-studio/en/guide/)
 >
 > Kılavuzun kaynakları: [docs/kullanim](docs/kullanim/README.md). Uygulama içinde: *Yardım → Çevrimiçi belgeler*.
 
@@ -224,7 +223,7 @@ MIT. See [LICENSE](LICENSE). Documentation: [kinin-code-offical.github.io/robotw
 - [Testler](#testler)
 - [Komut satırı](#komut-satırı)
 - [Proje yapısı](#proje-yapısı)
-- [Yol haritası (geliştiriliyor)](#yol-haritası-geliştiriliyor)
+- [Yol haritası](#yol-haritası)
 - [Lisans](#lisans)
 - [English](#english)
 
@@ -596,16 +595,15 @@ FirmwareEngine/, NativeEngine/  Eski C++ motorları (uygulama kullanmaz)
 
 Ayrıntılar: [docs/PROJECT_STRUCTURE.md](docs/PROJECT_STRUCTURE.md), mimari: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
-## Yol haritası (geliştiriliyor)
+## Yol haritası
 
-Sıradaki işler (ayrıntılı liste: [docs/gelistirici/YOL_HARITASI.md](docs/gelistirici/YOL_HARITASI.md)). Sonraki sürüm, liste, testler ve karşılaştırmalar bitince tek bir büyük güncelleme olarak çıkar; o zamana kadar her değişiklik `main` dalına ve [CHANGELOG](CHANGELOG.md)'un *Unreleased* bölümüne işlenir.
+**[Yol haritası sayfası](https://kinin-code-offical.github.io/robotwin-studio/yol-haritasi/)** her işi aşama aşama listeler ve biteni tikler; açık işlerin kanıtları [0.8.0 incelemesinde](docs/gelistirici/INCELEME_0.8.0.md). RobotWin Studio erken erişimde (0.x) ve aşama aşama çıkar; her değişiklik önce `main` dalına ve [CHANGELOG](CHANGELOG.md)'un *Unreleased* bölümüne işlenir.
 
-- **Sürümden önce:** havada buhar (yükseliyor, karışıyor, soğuk parçada yoğuşup damlıyor; fiziği bitti, kaydı ve görünümleri tamamlanıyor), yeni fiziğin görselleri, çok büyük sahnelerin kare maliyeti (bin parça, yüzlerce kablo, birden çok kart), kılavuzun son okuması ve son test turu.
-- **Sonraki sürümler:**
-  - **Gömülü:** RP2040 ve STM32'nin kendi yonga emülatörleri (bugün hızlı modun modelinde çalışıyorlar), Pico W'nin radyosu, donanım uyumlu mod için blok önbelleği, emülatörde BLE kumandalar.
-  - **Render:** render penceresinin yeniden tasarımı, analizlerinin fizik tabanının genişletilmesi ve render'ın hızlandırılması.
-  - **Fizik:** kubbe (çift eğrilikli kabuk), burkulan kirişin yayının çizilmesi, plakaların ısıyla genleşmesi, yalnız oda neminden çiy, eğik yüzeyde film akışı, kapalı kapta buhar basıncının yükselmesi.
-  - **Test:** gerçek kartlarla ve gerçek bir ROS 2 kurulumunda MoveIt ile deneme.
+- **0.8.1, acil düzeltmeler:** STOP'taki PLC hiçbir çıkışı sürmez; makine arızaları API'nin olaylarına ve çıkış kodlarına ulaşır; API sunucusu bozuk bir istekle çökmez ve varsayılan olarak kilitlidir; Dünya'da geri alma bütün belgeyi geri yükler; yedekler proje kimliğiyle, ayarlar atomik yazılır; yıkıcı onaylarda varsayılan Vazgeç'tir; çizim sorulmadan yalıtımın dışında çalışmaz; güncellemenin imzası denetlenir; logo açık temalarda düzgün; CI'da Linux işi.
+- **0.9, doğruluk ve görünürlük:** her arıza uygulamada ve API'de arıza olayı olarak görünür, her sayı yazılırken denetlenir, kılavuzun etiketleri uygulamanınkilerle aynıdır.
+- **0.10, AI ve Headless:** bir ajan simülasyonun tamamını görür ve sonucu makinenin okuyacağı biçimde alır (anlık görüntüler, ekransız render, MCP sunucusu).
+- **0.11, proje yapısı ve arayüz:** kopyalar yerine bağlar, proje haritası, bileşen kartları; render penceresi ortak panel sisteminde.
+- **0.12, fizik derinliği ve doğrulama;** **0.13, performans ve donanım;** ardından RP2040 ve STM32 yonga emülatörleri ve öteki büyük genişlemeler.
 
 ## Katkı, güvenlik, belgeler
 

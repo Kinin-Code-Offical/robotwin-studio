@@ -3090,6 +3090,12 @@ asamalar:
     oncelik: P3
     durum: yapilacak
     eski: render analizlerinin fizik tabanı
+  - id: sira-denetimi
+    baslik: Bağlı çözücülerin sırası denetimi
+    ayrinti: 'Render''ın "Adım sırası denetimi" koşunun başını her dilimde mekanik yazılımdan ve devreden önce ilerletilerek yeniden çalıştırır, yolları ve kanalları karşılaştırır; zaman adımı denetimi de açıksa sıranın etkisini adımınkiyle oranlar (arabada konumda 0,42 mm, adımınkinin beşte biri). Denetim, başsız koşucuda telsizin devreden sonra ilerlediğini de buldu; artık uygulamadaki gibi önce.'
+    alan: Doğrulama
+    durum: bitti
+    tarih: 2026-11-30
 - id: s013
   surum: '0.13'
   ad: Performans ve donanım

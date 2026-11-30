@@ -17,21 +17,7 @@ Büyük sürüme giden liste kapandı: aşağıdaki bölümlerde 230'u aşkın m
 | Son test turu: tam testler, uzun koşu, soak, arayüz denetimleri (yerleşim, kontrast, tasarım belirteçleri) | belge ve sürüm oturumu | bitti: CoreSim 1713 test (38 atlanan) ve Studio 217 test geçti; selftest, 42 şablonda 30 s uzun koşu ve iki turluk soak temiz (bellek büyümedi); yerleşim, kontrast ve tasarım belirteci denetimleri temiz |
 | Büyük sürüm: sürüm numarası, "Yenilikler" (Türkçe ve İngilizce) ve sürüm notları, kurulum programı ve yalıtılmış kurulum testi, yayın | belge ve sürüm oturumu | bitti: v0.8.0 |
 
-**Sıradaki sürüm: 0.9.0 (30 Kasım'da başladı)**
-
-Kullanıcı 30 Kasım'da iki oturuma sıradaki işleri aralıksız yürütmeyi, yeni özellikleri kendimizin belirlemesini, yol haritasını yolda güncellemeyi ve sürümleri çıkarmayı bıraktı. Bölüşüm 0.8.0'daki gibi: fizik ve onun belgeleri, resimleri, "Yenilikler"deki Fizik bölümü **fizik oturumunda**; geri kalanı, test turları ve sürümler **belge ve sürüm oturumunda**.
-
-| İş | Sahibi | Durum |
-| --- | --- | --- |
-| Render penceresi: arayüz ve kullanım baştan (önce örnekler: Blender'ın render ayarları, render penceresi ve zaman çizelgesi; ParaView'in sonuç görüntülemesi, renk ölçeği ve animasyonu) | belge ve sürüm oturumu | başladı |
-| Render hızı: süre ölçülür, darboğazlar kalkar | belge ve sürüm oturumu | sırada |
-| Adım sırasının sonuca etkisi: çözücülerin sırası değiştirilip fark ölçülür, gerekiyorsa simetrik bölme | belge ve sürüm oturumu | sırada |
-| ESP32 donanım uyumlu mod: çözülmüş komut blokları önbelleği | belge ve sürüm oturumu | sırada |
-| Emülatörde BLE kumandalar (Bluepad32) | belge ve sürüm oturumu | sırada |
-| Fizik paketi: kubbe, burkulan kirişin yayı, plakaların ısıl genleşmesi, oda neminden çiy, eğik yüzeyde film akışı, kapalı kapta buhar basıncı, render analizlerinin fizik tabanı | fizik oturumu | başladı |
-| Son test turu ve 0.9.0 | belge ve sürüm oturumu | iki paket bitince |
-
-0.10.0'a: RP2040 ve STM32'nin Cortex-M yonga emülatörleri (başlangıcı `wip/stm32-cortexm` dalında), Pico W'nin CYW43439 radyosu.
+**Sıradaki işler (30 Kasım):** tek liste [sitedeki yol haritası](https://kinin-code-offical.github.io/robotwin-studio/yol-haritasi/) (`docs/_data/yol_haritasi.yml`); biten her madde orada tiklenir. Sıra: önce 0.8.1 (acil düzeltmeler), sonra 0.9, 0.10, 0.11, 0.12, 0.13. Kullanıcı 30 Kasım'da işleri aralıksız yürütmeyi, yeni özellikleri kendimizin belirlemesini, yol haritasını yolda güncellemeyi ve sürümleri çıkarmayı bıraktı.
 
 **Sürüm numarası (29 Kasım):** proje erken erişimde; sürümler 0.8.0'dan başlayarak 0.x, her yerde "Erken erişim" etiketiyle. 1.0–1.7 olarak yayımlananlar güncelleyicide 0.0–0.7 sayılır (hiçbiri 0.8'den yeni görünmez); kurulu eski 1.x'lerin kendiliğinden güncellenmesi istenmedi.
 
