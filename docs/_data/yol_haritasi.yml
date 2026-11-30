@@ -2211,7 +2211,9 @@ asamalar:
     ayrinti: Seçili kaplamalarla MP4/GIF ve PNG dizisi; rapora konacak kareler.
     alan: Render
     oncelik: P2
-    durum: yapilacak
+    durum: kismen
+    tarih: 2026-12-01
+    not: 'PNG karesi, PNG dizisi ve döngülü GIF bitti (görünümde açık olanlarla, seçili oynatma hızında); MP4 sırada (PNG dizisinden ffmpeg ile yapılabiliyor).'
   - id: e-render-hiz
     baslik: Render süresi
     ayrinti: 'Servo kolda 0,4 s''lik render 77 s sürdü: simülasyon saniyesi başına ~3 dakika. 1 Aralık''ta ölçüldü (render günlüğü artık süreyi kurulum, fizik adımları alt sistemleriyle, kayıt, gerilme, hava akışı, ısı alanı ve denetimler olarak döküyor). Servo kolda süre gerilme çözümlerinde (ince parçada her an ~2600 CG yinelemesi), esnek gövdelerde hava akışında, kaynayan suda suyun oturmasında (52 s) ve sıvı adımlarında (41 bin parçacık). Hava kafesi 1,55 kat hızlandı (aynı sonuç, bit bit); ince adımlı sıvı önce 1 ms''de oturuyor (52 → 18 s; 0,1 s''lik render 84 → 41 s). Uygulamada servo kolun 80 s''sinin 64''ü hava akışıydı: rüzgâr ya da hava iten parça yokken artık varsayılan kapalı (arayüz). Kalan hızlandırmalar 0.13''te: f-render-hiz-2.'

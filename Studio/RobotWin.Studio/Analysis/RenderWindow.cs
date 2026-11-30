@@ -184,6 +184,7 @@ namespace RobotWin.Studio.Analysis
             view.Children.Add(BuildScalePanel());
             AttachThermalHover(view);   // [thermal] Analysis/RenderWindow.Thermal.cs
             AttachPins(view);   // [r-deger] Analysis/RenderWindow.Pins.cs
+            AttachExport(view);   // [r-disari] Analysis/RenderWindow.Export.cs
             center.Children.Add(view);
             var bar = BuildTimeline();
             Grid.SetRow(bar, 1);
@@ -385,7 +386,7 @@ namespace RobotWin.Studio.Analysis
             panel.Children.Add(BuildSlots());   // [r-yuvalar] shown from the second result on
             panel.Children.Add(_render);
             var files = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 8, 0, 0) };
-            foreach (var (b, icon) in new[] { (_open, "I.Folder"), (_save, "I.Save"), (_csv, "I.Export") })
+            foreach (var (b, icon) in new[] { (_open, "I.Folder"), (_save, "I.Save"), (_csv, "I.Export"), (_export, "I.Picture") })
             {
                 b.Style = (Style)Application.Current.FindResource("Btn.Icon");
                 b.Content = new RobotWin.Studio.Theme.Icon { Data = (Geometry)Application.Current.FindResource(icon), Size = 16 };
@@ -839,7 +840,7 @@ namespace RobotWin.Studio.Analysis
             _vapour.IsEnabled = r.Vapour != null;
             _playback.Cables = r.Cables;
             if (r.AeroFrames.Count > 0) _air.IsChecked = true;   // the air was computed: show it
-            _csv.IsEnabled = _save.IsEnabled = true;
+            _csv.IsEnabled = _save.IsEnabled = _export.IsEnabled = true;
             _status.Text = $"{r.SimulatedSeconds:0.###} s hesaplandı: {r.Channels.Count} kare × {r.Channels.Channels.Count} kanal, {r.Stress.Count} parçada {r.Stress.Sum(x => x.Frames.Count)} gerilme çözümü, {r.AeroFrames.Count} akış karesi; {r.WallSeconds:0.0} s sürdü."
                 + (r.HaltReason.Length > 0 ? " Durdu: " + r.HaltReason : string.Empty)
                 + (r.StepCheck is { } sc ? "\n" + StepCheckLine(sc) : string.Empty)

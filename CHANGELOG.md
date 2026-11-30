@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Pictures and video out of the render:** a picture button beside the file buttons exports the view as it is shown (colours, overlays, pins, the frame's line): the frame on screen as a PNG, every frame of the recording as a numbered PNG sequence, or a looping GIF (20 frames a second, at most 300, 960 px wide at most); the frames step at the chosen playback speed, so ×0.1 gives a ten times slower film. MP4 is still to come.
 - **The render says what the air flow costs:** under the air flow box and on its tooltip, why it starts on or off and about how long it takes at the chosen accuracy when anything moves (the lattice spends its accuracy's budget at about 94 million cell updates a second: ~16 s at Standard, ~53 s at Fine).
 - **A pin on a flexible body reads its piece's stress:** in the stress view a pin on a bending ruler, plate or arch gives the stress of the piece under it (the recorded `flexs/<id>/<k>` channel) and rides the piece as the body bends.
 - **Replaced values are reported:** a size, mass, place or joint axis no part can have (NaN, ∞, 1e308), which the physics now replaces where it reads it, is listed in the Problems panel under "Run inputs" after the world starts (a row selects the part), and headless in `sim.status` as `input_issues` with a warning event each at the start.

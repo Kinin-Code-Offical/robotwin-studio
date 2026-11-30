@@ -180,6 +180,13 @@ namespace RobotWin.Studio.Pages
                 w.ShowChartsForSnapshot(p.Length > 0 && p[0] == "fft", N(1), N(2), p.Length > 0 && p[0] == "twin");
             }
 
+            // [r-disari] --render-export file.gif|file.png: the recording as a GIF or a PNG sequence, as the menu makes them
+            int ei = Array.IndexOf(args, "--render-export");
+            void Export()
+            {
+                if (ei >= 0 && ei + 1 < args.Length) _ = w.ExportForSnapshot(args[ei + 1], args[ei + 1].EndsWith(".gif", StringComparison.OrdinalIgnoreCase));
+            }
+
             int fi = Array.IndexOf(args, "--analysis-file");
             if (fi >= 0 && fi + 1 < args.Length)
             {
@@ -192,6 +199,7 @@ namespace RobotWin.Studio.Pages
                 w.SeekTo(seek);
                 Pins();
                 Charts();
+                Export();
                 return;
             }
 
@@ -204,6 +212,7 @@ namespace RobotWin.Studio.Pages
                 w.SeekTo(seek);
                 Pins();
                 Charts();
+                Export();
                 if (si >= 0 && si + 1 < args.Length) w.SaveResult(args[si + 1]);   // keep the result to replay or inspect
             }, System.Threading.Tasks.TaskScheduler.FromCurrentSynchronizationContext());
         }
