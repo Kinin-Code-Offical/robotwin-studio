@@ -214,13 +214,12 @@ namespace RobotTwin.CoreSim.Mechanics
 
         /// <summary>
         /// [render] One cell of a body's surface the liquid presses on (cells two spacings wide, in the body's frame): the
-        /// surface points and normals of the particles at it summed, and the liquid's push along the normal over the last
-        /// step (N, the step's mean).
+        /// surface points and normals of the particles at it summed, and the liquid's force on the body there over the last
+        /// step (N, the step's mean, body frame): the whole push, not only its part along a normal.
         /// </summary>
         private struct PressureCell
         {
-            public Vec3 Local, Normal;
-            public double Push;
+            public Vec3 Local, Normal, Force;
             public int Touches;
             public int Wet;   // first-layer particles at it, summed over the substeps: each wets a spacing² of the face
         }
@@ -228,14 +227,6 @@ namespace RobotTwin.CoreSim.Mechanics
         private readonly Dictionary<SceneBody, Dictionary<long, PressureCell>> _pressure = new Dictionary<SceneBody, Dictionary<long, PressureCell>>();
         private int _pressSubsteps;
 
-        /// <summary>
-        /// [render] How the liquid presses on a body's surface over its last step, cell by cell (two spacings wide): each
-        /// cell's place and outward normal (world, the mean of the particles' points on the surface there), its pressure (Pa:
-        /// the liquid's push along the normal over the face it wets there) and that wetted area (m²: the particles lying
-        /// against the face there, a spacing² each, at least one). So a cell a curved wall only grazes, or one at a floor's
-        /// rim, reads its own pressure rather than its push spread over a whole cell. What the render colours a body's
-        /// wetted surface with.
-        /// </summary>
         /// <summary>[render] The bodies the liquid pressed on over its last step.</summary>
         public IEnumerable<SceneBody> PressedBodies
         {
@@ -247,6 +238,17 @@ namespace RobotTwin.CoreSim.Mechanics
             }
         }
 
+        /// <summary>
+        /// [render] How the liquid presses on a body's surface over its last step, cell by cell (two spacings wide): each
+        /// cell's place (world, the mean of the particles' points on the surface there), the direction it is pressed from (its
+        /// outward normal as the liquid pushes it: against the cell's force), its pressure (Pa: that force over the face it
+        /// wets) and that wetted area (m²: the particles lying against the face there, a spacing² each, at least one). The
+        /// cells' pressure × area × normal add up to the liquid's whole force on the body: in a glass's floor-to-wall corner
+        /// a particle nearest the wall pushes up and out at once, and with only the part along the wall's normal kept, the
+        /// cells carried 97–98 % of the water's weight (96.98 % on Linux, under its test's 97 %). A cell a curved wall only
+        /// grazes, or one at a floor's rim, reads its own pressure rather than its push spread over a whole cell. What the
+        /// render colours a body's wetted surface with.
+        /// </summary>
         public IReadOnlyList<(Vec3 Position, Vec3 Normal, double Pressure, double Area)> PressureOn(SceneBody body)
         {
             var list = new List<(Vec3, Vec3, double, double)>();
@@ -257,9 +259,10 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 if (c.Touches == 0) continue;
                 var local = c.Local / c.Touches;
-                var n = c.Normal.LengthSquared > 0 ? c.Normal / c.Normal.Length : Vec3.UnitZ;
+                double push = c.Force.Length;
+                var n = push > 1e-15 ? c.Force / -push : c.Normal.LengthSquared > 0 ? c.Normal / c.Normal.Length : Vec3.UnitZ;
                 double area = Math.Max(1, (double)c.Wet / subs) * share;
-                list.Add((body.Position + body.Orientation.Rotate(local), body.Orientation.Rotate(n), c.Push / area, area));
+                list.Add((body.Position + body.Orientation.Rotate(local), body.Orientation.Rotate(n), push / area, area));
             }
 
             return list;
@@ -1510,7 +1513,7 @@ namespace RobotTwin.CoreSim.Mechanics
             c.Normal += nl;
             c.Touches++;
             if (first) c.Wet++;
-            c.Push += -force.Dot(n);   // into the body: along −n
+            c.Force += body.Orientation.InverseRotate(force);   // the whole push, into the body
             cells[key] = c;
         }
 

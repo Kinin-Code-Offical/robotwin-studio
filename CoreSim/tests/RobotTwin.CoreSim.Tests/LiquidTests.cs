@@ -113,9 +113,11 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         /// <summary>
-        /// [render] A glass of water at rest: its cells' push together carries the water's weight, its floor presses ρ·g·H all
-        /// across, in its middle as at its rim against the wall (297 and 286 Pa for 294), and a saved render keeps the map
-        /// frame by frame. The middle once read 480–520 Pa: the map's cell key gave mirrored cells one key and booked their
+        /// [render] A glass of water at rest: its cells' push together carries the water's weight (to 0.2 %, under six nudges
+        /// of a ten-millionth of a metre too), its floor presses ρ·g·H all across, in its middle as at its rim against the wall
+        /// (296 and 286 Pa for 294), and a saved render keeps the map frame by frame. Each cell keeps the liquid's whole push:
+        /// with only its part along the cell's normal kept, the corner's upward share was lost and the cells carried 96.98 %
+        /// of the weight on Linux, under the 97 % this test then allowed. The middle once read 480–520 Pa: the map's cell key gave mirrored cells one key and booked their
         /// pushes as one; the rim read 186 Pa, its partly dry cells taken as wet all over.
         /// </summary>
         [Fact]
@@ -143,20 +145,22 @@ namespace RobotTwin.CoreSim.Tests
                 samples++;
                 var cells = p.LiquidPressureOn(glass.Id);
                 load += cells.Sum(c => c.Pressure * c.Area * c.Normal.Z);   // what holds the water up
-                var floor = cells.Where(c => c.Normal.Z > 0.9).ToList();
-                floorF += floor.Sum(c => c.Pressure * c.Area);
-                floorP += floor.Sum(c => c.Pressure * c.Area) / (Math.PI * ri * ri);
+                // the floor's cells by place (6 mm up): in its corner with the wall they are pressed up and out at once
+                var floor = cells.Where(c => c.Position.Z < 0.008).ToList();
+                double up = floor.Sum(c => c.Pressure * c.Area * c.Normal.Z);
+                floorF += up;
+                floorP += up / (Math.PI * ri * ri);
                 foreach (var c in floor)
                 {
                     double rc = Math.Sqrt(c.Position.X * c.Position.X + c.Position.Y * c.Position.Y);
                     if (rc < 0.01)
                     {
-                        middleF += c.Pressure * c.Area;
+                        middleF += c.Pressure * c.Area * c.Normal.Z;   // what the floor carries there
                         middleA += c.Area;
                     }
                     else if (rc > 0.025)
                     {
-                        rimF += c.Pressure * c.Area;
+                        rimF += c.Pressure * c.Area * c.Normal.Z;
                         rimA += c.Area;
                     }
                 }
@@ -168,7 +172,7 @@ namespace RobotTwin.CoreSim.Tests
             double middleP = middleF / middleA, rimP = rimF / rimA;
             double weight = l.Body.TotalMass * 9.81, rgh = 998.2 * 9.81 * depth;
             _out.WriteLine($"floor's mean {floorP:F0} Pa (ρ·g·H {rgh:F0} Pa), its middle {middleP:F0} Pa, its rim {rimP:F0} Pa; the floor's cells {floorF:F3} N, all the cells' upward push {load:F3} N (the water's weight {weight:F3} N)");
-            Assert.InRange(load, 0.97 * weight, 1.03 * weight);
+            Assert.InRange(load, 0.99 * weight, 1.01 * weight);
             Assert.InRange(floorP, 0.9 * rgh, 1.1 * rgh);
             Assert.InRange(middleP, 0.92 * rgh, 1.08 * rgh);   // the floor presses evenly: ρ·g·H in its middle
             Assert.InRange(rimP, 0.92 * rgh, 1.08 * rgh);   // and at its rim, where it meets the wall
