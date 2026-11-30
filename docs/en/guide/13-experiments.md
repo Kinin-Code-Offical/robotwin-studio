@@ -53,8 +53,25 @@ An object is named by its name or its id. The values are listed with `values`, o
 | `<object>.roll`, `.pitch`, `.yaw` | Its attitude (°) |
 | `<object>.temperature` | Its temperature (°C) |
 | `node:<net or part.pin>` | A voltage (V) |
+| `machine:<object>.<quantity>` | A machine's quantity, by the API's `machine.get` keys: a cylinder's `x` (m), `v`, `pa`, `pb` (bar), a unit's `p` … |
+| `pin:<board>.<pin>` | A board pin's voltage (V) |
+| `pose:<object>.x` … | The same as `<object>.x` (the API's name) |
 
 **reduce** turns the samples into one number: `final` (the last value), `mean`, `min`, `max`, `rms`, `range` (largest − smallest).
+
+**accept** (optional) is what a run must give to pass: `"≤ 0.2"`, `"< 0.2"`, `"≥ 1"`, `"> 1"` or `"0.1 … 0.3"` (`<=`, `>=` and
+`..` read too). A run passes when every metric with a criterion falls in it; the report opens with the verdict (**Passed** or
+**Not passed**, how many runs met every criterion, and what each run that missed gave), each judged metric's table has a
+*passed* column, `runs.csv` an `accepted` column and `summary.csv` `accepted` and `runs` columns.
+
+```json
+{ "name": "stroke", "source": "machine:Cylinder.x", "reduce": "max", "accept": "≤ 0.2" }
+```
+
+The whole experiment is checked before the first run: a factor's target or value, a metric's source, reduction or criterion
+that is not right stops it with every problem listed at once (exit code 2), rather than failing every run with the same
+error. Runs that still fail are summarised at the top of the report, error by error with the runs it hit, and a combination
+with no finished run shows no numbers (—), not zeros.
 
 From the window: **Simulation → Experiment: parameter sweep…** offers the open world's factors and metrics in lists, runs the experiment in the background, shows each combination's mean and confidence interval, and writes the files under **Documents\RobotWin\Experiments** with a copy of the world as run. **Save experiment** keeps the settings as JSON; the command line runs the same file.
 
@@ -74,7 +91,8 @@ RobotWinStudio.exe --experiment experiment.json --experiment-out results
 - **experiment.json:** the experiment as run, with the world file's full path (to repeat it);
 - **progress.log:** progress.
 
-Exit code 0: every run finished; 1: some failed (their error is in `runs.csv` and the report); 2: the experiment could not start.
+Exit code 0: every run finished (and met its criteria); 1: some failed (their error is in `runs.csv` and at the top of the
+report); 2: the experiment could not start (every problem is printed); 3: every run finished, but some missed a criterion.
 
 ## Python and Jupyter
 

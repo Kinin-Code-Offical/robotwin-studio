@@ -164,7 +164,8 @@ The API reads and writes files only inside --workdir (default: the current folde
         /// <summary>
         /// [experiment] --experiment spec.json [--world file.rwworld] [--out folder]: every combination of the spec's factors
         /// with its seeded repeats, the metrics reduced per run, statistics per combination. Progress goes to stdout as
-        /// "progress n/total", then "ROBOTWIN_EXPERIMENT_DONE folder=…". 0: every run finished; 1: some failed; 2: no start.
+        /// "progress n/total", then "ROBOTWIN_EXPERIMENT_DONE folder=…". 0: every run finished (and met its acceptance
+        /// criteria); 1: some failed; 2: no start (every problem of the definition listed); 3: every run finished, some missed a criterion.
         /// </summary>
         private static int Experiment(string specPath, string? worldPath, string? outFolder)
         {
@@ -191,7 +192,7 @@ The API reads and writes files only inside --workdir (default: the current folde
                 spec.WorldFile = Path.GetFullPath(world);
                 File.WriteAllText(Path.Combine(folder, "experiment.json"), spec.ToJson(), utf8);
                 Console.WriteLine("ROBOTWIN_EXPERIMENT_DONE folder=" + folder);
-                return result.Runs.Exists(r => r.Error.Length > 0) ? 1 : 0;
+                return result.Runs.Exists(r => r.Error.Length > 0) ? 1 : result.HasCriteria && result.AcceptedRuns < result.Runs.Count ? 3 : 0;
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException || ex is JsonException || ex is InvalidDataException)
             {

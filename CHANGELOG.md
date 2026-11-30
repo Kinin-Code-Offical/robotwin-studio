@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Acceptance criteria in experiments:** a metric can carry what a run must give to pass (`"accept": "≤ 0.2"`, `"≥ 1"`, `"0.1 … 0.3"`; a box beside each metric in the window). The report opens with the verdict (Passed / Not passed, how many runs met every criterion, what each run that missed gave), each judged table has a passed column, `runs.csv` an `accepted` column, `summary.csv` `accepted` and `runs`; the command line exits with 3 when every run finished but some missed a criterion. Python: `Metric(accept=…)`, `result.passed`, `result.missed`.
+- **The API's names as experiment metrics:** `machine:<object>.<quantity>` (the keys of `machine.get`: a cylinder's `x`, `pa` …), `pin:<board>.<pin>` and `pose:<object>.x` measure as the API observes; the window's source box takes typed names.
 - **A recorded air flow's whole 3D field:** a wind tunnel's frame and the real air's frames over time keep the flow's velocity (world), gauge pressure and solid cells on a grid coarsened to about 40 000 cells (`CfdResult.Velocity3D`, `Pressure3D`, `Solid3D`), saved at the end of each air frame (older recordings still open). `AirField` samples it between the cells, and the shared `FlowLines` trace streamlines and cut sections through any flow, air or liquid (`IFlowField`). In the toy car's 3 m/s tunnel the field reads 2.98 m/s upstream along the wind at 0.5 Pa, and a streamline from there runs a metre downstream.
 
 - **How a liquid presses on a part, cell by cell:** a liquid's push on each body it touches is kept on the body's surface too, in cells two particle spacings wide (place, outward normal, pressure, area: `LiquidBody.PressureOn`, `WorldPhysics.LiquidPressureOn`), and a render records it frame by frame (`pressure.bin`, `AnalysisResult.Pressure`) for colouring a wetted surface. The cells together carry the body's whole force; in a glass with 3 cm of water their upward push is 0.931 N for the water's 0.944 N and the floor's mean pressure 279 Pa for ρ·g·H's 294. The map shows the solver's side pressure 4–13 % over ρ·g·d in a wall's lower half and the floor's middle a third over ρ·g·H where the density map rounds the glass's inner corner (logged on the roadmap).
@@ -24,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **An experiment's definition is checked whole before the first run:** a factor's target or value, a metric's source, reduction or criterion that is not right stops it with every problem listed at once (exit code 2), where a metric no world had used to fail every run with its reason only in `runs.csv`. Failed runs are summarised at the top of the report, error by error, and a combination with no finished run shows no numbers rather than zeros.
 - **`world_json` is read strictly:** a field a world does not have (`"Objects"` for `"objects"`) or a value of the wrong kind is an error that names it, not a quietly empty world.
 - **The Python client never takes a late answer for the next call's:** each answer is matched to its request's id, and an answer to a call that timed out is dropped.
 

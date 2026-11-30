@@ -1742,7 +1742,8 @@ asamalar:
     ayrinti: Geçersiz ölçüt adları koşu başlamadan reddedilmiyor, hata yalnız runs.csv'de görünüyor; API'nin gözlem adları (machine:, pin:) ölçüt olarak kullanılamıyor.
     alan: API ve Headless
     oncelik: P1
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-11-30
     kaynak: H10
     dis: 12.12, 12.18
   - id: h11

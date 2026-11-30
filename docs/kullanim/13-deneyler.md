@@ -53,8 +53,19 @@ Nesne adıyla ya da kimliğiyle yazılır. Değerler `values` ile tek tek ya da 
 | `<nesne>.roll`, `.pitch`, `.yaw` | Duruşu (°) |
 | `<nesne>.temperature` | Sıcaklığı (°C) |
 | `node:<ağ ya da parça.pin>` | Gerilimi (V) |
+| `machine:<nesne>.<büyüklük>` | Bir makinenin büyüklüğü, API'deki `machine.get` anahtarlarıyla: silindirin `x` (m), `v`, `pa`, `pb` (bar), ünitenin `p` … |
+| `pin:<kart>.<pin>` | Bir kart pininin gerilimi (V) |
+| `pose:<nesne>.x` … | `<nesne>.x` ile aynı (API'deki adı) |
 
 **reduce** örnekleri tek sayıya indirir: `final` (son değer), `mean`, `min`, `max`, `rms`, `range` (en büyük − en küçük).
+
+**accept** (isteğe bağlı) bir koşunun geçmesi için vermesi gerekeni söyler: `"≤ 0,2"`, `"< 0,2"`, `"≥ 1"`, `"> 1"` ya da `"0,1 … 0,3"` (`<=`, `>=` ve `..` da okunur). Ölçütü olan her ölçüt aralığın içindeyse koşu geçer; rapor kararla açılır (**Passed** ya da **Not passed**, kaç koşunun bütün ölçütleri karşıladığı ve kalan her koşunun ne verdiği), ölçütü olan her tablonun bir *passed* sütunu, `runs.csv`'nin `accepted`, `summary.csv`'nin `accepted` ve `runs` sütunları olur. Pencerede her ölçüt satırının bir **kabul** kutusu var.
+
+```json
+{ "name": "strok", "source": "machine:Silindir.x", "reduce": "max", "accept": "≤ 0.2" }
+```
+
+Deney ilk koşudan önce bütünüyle denetlenir: bir etkenin hedefi ya da değeri, bir ölçütün kaynağı, indirgemesi ya da kabul ölçütü doğru değilse deney, bütün sorunlar bir arada listelenerek durur (çıkış kodu 2); her koşu aynı hatayla düşmez. Yine de düşen koşular raporun en üstünde, hata hata ve vurduğu koşularla özetlenir; hiç koşusu bitmemiş bir birleşim sıfır değil sayı yok (—) gösterir.
 
 Pencereden: **Simülasyon → Deney: parametre taraması…** açık dünyada etkenleri ve ölçütleri listeden seçtirir, deneyi arka planda çalıştırır, her birleşimin ortalamasını ve güven aralığını gösterir ve dosyaları **Belgeler\RobotWin\Deneyler** altına, çalıştırılan dünyanın bir kopyasıyla birlikte yazar. **Deneyi kaydet** ayarları JSON olarak saklar; komut satırı aynı dosyayı çalıştırır.
 
@@ -74,7 +85,7 @@ RobotWinStudio.exe --experiment deney.json --experiment-out sonuclar
 - **experiment.json:** çalıştırılan deney, dünya dosyasının tam yoluyla (tekrar için);
 - **progress.log:** ilerleme.
 
-Çıkış kodu 0 ise bütün koşular bitti, 1 ise bazıları hata verdi (hatası `runs.csv`'de ve raporda), 2 ise deney başlayamadı.
+Çıkış kodu 0 ise bütün koşular bitti (ve kabul ölçütlerini karşıladı), 1 ise bazıları hata verdi (hatası `runs.csv`'de ve raporun en üstünde), 2 ise deney başlayamadı (bütün sorunlar yazılır), 3 ise bütün koşular bitti ama bazıları bir kabul ölçütünü karşılamadı.
 
 ## Python ve Jupyter
 

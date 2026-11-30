@@ -58,17 +58,23 @@ class Factor:
 
 @dataclass
 class Metric:
-    """What to measure: ``<object>.x|y|z|speed|distance|roll|pitch|yaw|temperature`` or ``node:<net or part.pin>``.
+    """What to measure: ``<object>.x|y|z|speed|distance|roll|pitch|yaw|temperature``, ``node:<net or part.pin>``, or the
+    API's names ``machine:<object>.<quantity>`` (``machine.get``'s keys), ``pin:<board>.<pin>``, ``pose:<object>.x``.
 
-    ``reduce`` turns a run's samples into one number: final, mean, min, max, rms, range.
+    ``reduce`` turns a run's samples into one number: final, mean, min, max, rms, range. ``accept`` (optional) is what a
+    run must give to pass: ``"<= 0.2"``, ``"< 0.2"``, ``">= 1"``, ``"> 1"`` or ``"0.1 .. 0.3"``.
     """
 
     source: str
     reduce: str = "final"
     name: str = ""
+    accept: Optional[str] = None
 
     def to_json(self) -> dict:
-        return {"name": self.name, "source": self.source, "reduce": self.reduce}
+        d = {"name": self.name, "source": self.source, "reduce": self.reduce}
+        if self.accept:
+            d["accept"] = self.accept
+        return d
 
 
 @dataclass
@@ -174,6 +180,18 @@ class ExperimentResult:
     @property
     def failed(self) -> List[dict]:
         return [r for r in self.runs if r.get("error")]
+
+    @property
+    def passed(self) -> Optional[bool]:
+        """Whether every run met every acceptance criterion; None when no metric has one."""
+        if not self.runs or "accepted" not in self.runs[0]:
+            return None
+        return all(r.get("accepted") == "true" for r in self.runs)
+
+    @property
+    def missed(self) -> List[dict]:
+        """The runs that finished but missed an acceptance criterion."""
+        return [r for r in self.runs if r.get("accepted") == "false" and not r.get("error")]
 
     def metric(self, name: str) -> List[Tuple[Tuple, float, float, float]]:
         """Per combination: (factor levels, mean, 95 % CI low, 95 % CI high) of one metric."""

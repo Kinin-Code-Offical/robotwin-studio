@@ -85,6 +85,108 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal(1.96, ExperimentResult.StudentT95(1000), 2);
         }
 
+        /// <summary>
+        /// [experiment] H10 of the 0.8.0 review: a definition is checked whole before the first run, and every problem is
+        /// named at once (a metric no world has failed all six runs, its reason only in runs.csv).
+        /// </summary>
+        [Fact]
+        public void ABadDefinitionIsRefusedWholeBeforeAnyRun()
+        {
+            var spec = new ExperimentSpec
+            {
+                Duration = 0, Repeats = 0, Firmware = false,
+                Factors = { new ExperimentFactor { Target = "Yok.x", Values = { "1" } }, new ExperimentFactor { Target = "Top.z", Values = { "bir" } } },
+                Metrics =
+                {
+                    new ExperimentMetric { Source = "nope:zz", Reduce = "median" },
+                    new ExperimentMetric { Source = "Top.speed", Accept = "çok" }
+                }
+            };
+            int reported = 0;
+            var ex = Assert.Throws<ExperimentSpecException>(() => ExperimentRunner.Run(spec, Drop(), new SyncProgress(_ => reported++)));
+            _out.WriteLine(ex.Message);
+            Assert.Equal(0, reported);
+            Assert.Contains(ex.Problems, p => p.StartsWith("Süre", StringComparison.Ordinal));
+            Assert.Contains(ex.Problems, p => p.StartsWith("Tekrar", StringComparison.Ordinal));
+            Assert.Contains(ex.Problems, p => p.Contains("Yok.x"));
+            Assert.Contains(ex.Problems, p => p.Contains("Top.z") && p.Contains("bir"));
+            Assert.Contains(ex.Problems, p => p.Contains("median"));
+            Assert.Contains(ex.Problems, p => p.Contains("'çok' bir kabul ölçütü değil"));
+
+            // The numbers right, a source no world has: named before the first run, not in every run's error.
+            spec = new ExperimentSpec { Duration = 0.1, Repeats = 2, Firmware = false, Metrics = { new ExperimentMetric { Source = "nope:zz" }, new ExperimentMetric { Source = "machine:Top.x" } } };
+            ex = Assert.Throws<ExperimentSpecException>(() => ExperimentRunner.Run(spec, Drop()));
+            Assert.Equal(2, ex.Problems.Count);
+            Assert.Contains("'Top' bir makine değil", ex.Problems[1]);
+        }
+
+        /// <summary>
+        /// [experiment] The API's names measure (machine:Silindir.x, as machine.get reads it), and a criterion judges every run:
+        /// the press's 200 mm stroke passes "≤ 0,201" and misses "≤ 0,1", in the report, the CSV files and the run.
+        /// </summary>
+        [Fact]
+        public void TheApisNamesMeasureAndCriteriaJudgeEveryRun()
+        {
+            var world = WorldExamples.HydraulicPress(Design.PartLibrary.Default);
+            var spec = new ExperimentSpec
+            {
+                Name = "Pres", Duration = 2.0, SampleInterval = 0.02, Repeats = 2, Firmware = false,
+                Metrics =
+                {
+                    new ExperimentMetric { Name = "strok", Source = "machine:Silindir.x", Reduce = "max", Accept = "≤ 0,201" },
+                    new ExperimentMetric { Name = "kısa strok", Source = "machine:Silindir.x", Reduce = "max", Accept = "<= 0.1" },
+                    new ExperimentMetric { Name = "basınç", Source = "machine:Silindir.pa", Reduce = "max" }
+                }
+            };
+            var result = ExperimentRunner.Run(spec, world);
+            string md = result.Markdown(world.Title);
+            _out.WriteLine(md);
+            Assert.All(result.Runs, r => Assert.Equal("", r.Error));
+            Assert.InRange(result.StatOf(0, 0).Mean, 0.19, 0.2001);   // out to the end cap, never past it (H3)
+            Assert.True(result.StatOf(0, 2).Mean > 1);                // bar
+            Assert.True(result.HasCriteria);
+            Assert.Equal(0, result.AcceptedRuns);
+            Assert.All(result.Runs, r => Assert.Contains("kısa strok", r.Missed));
+            Assert.All(result.Runs, r => Assert.DoesNotContain("strok 0", r.Missed.Replace("kısa strok", "")));
+            Assert.Contains("## Acceptance", md);
+            Assert.Contains("**Not passed:** 0 of 2", md);
+            Assert.Contains(",accepted,", result.RunsCsv().Split('\n')[0]);
+            Assert.EndsWith(",accepted,runs", result.SummaryCsv().Split('\n')[0]);
+
+            // Only the criterion it meets: every run passes.
+            spec.Metrics.RemoveAt(1);
+            result = ExperimentRunner.Run(spec, world);
+            Assert.Equal(2, result.AcceptedRuns);
+            Assert.Contains("**Passed:** 2 of 2", result.Markdown(world.Title));
+        }
+
+        [Fact]
+        public void ACriterionReadsAsWritten()
+        {
+            Assert.True(AcceptCriterion.Parse("≤ 0,2").Holds(0.2));
+            Assert.False(AcceptCriterion.Parse("< 0.2").Holds(0.2));
+            Assert.True(AcceptCriterion.Parse(">= 1").Holds(1));
+            Assert.False(AcceptCriterion.Parse("> 1").Holds(1));
+            Assert.True(AcceptCriterion.Parse("0,1 … 0,3").Holds(0.25));
+            Assert.False(AcceptCriterion.Parse("0.1..0.3").Holds(0.31));
+            Assert.False(AcceptCriterion.Parse("≤ 1").Holds(double.NaN));
+            Assert.Throws<ArgumentException>(() => AcceptCriterion.Parse("0.3 … 0.1"));
+            Assert.Throws<ArgumentException>(() => AcceptCriterion.Parse("about 1"));
+        }
+
+        /// <summary>A run that measured nothing is no number in the tables, not a 0 that reads as a result.</summary>
+        [Fact]
+        public void ACombinationWithNoRunsShowsNoNumbers()
+        {
+            var r = new ExperimentResult();
+            r.Metrics.Add("m");
+            r.Combinations.Add(Array.Empty<string>());
+            var s = r.StatOf(0, 0);
+            Assert.Equal(0, s.N);
+            Assert.True(double.IsNaN(s.Mean));
+            Assert.DoesNotContain("| 0 | 0 |", r.Markdown("w"));
+        }
+
         /// <summary>Progress reported on the calling thread (Progress&lt;T&gt; posts to a context the test does not pump).</summary>
         private sealed class SyncProgress : IProgress<(int Done, int Total)>
         {

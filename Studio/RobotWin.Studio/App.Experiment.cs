@@ -50,7 +50,7 @@ namespace RobotWin.Studio
                 File.WriteAllText(Path.Combine(folder, "report.md"), result.Markdown(doc.Title), utf8);
                 spec.WorldFile = Path.GetFullPath(world);
                 File.WriteAllText(Path.Combine(folder, "experiment.json"), spec.ToJson(), utf8);
-                return result.Runs.Exists(r => r.Error.Length > 0) ? 1 : 0;
+                return result.Runs.Exists(r => r.Error.Length > 0) ? 1 : result.HasCriteria && result.AcceptedRuns < result.Runs.Count ? 3 : 0;
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException || ex is System.Text.Json.JsonException || ex is InvalidDataException)
             {

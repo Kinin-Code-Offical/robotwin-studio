@@ -225,18 +225,28 @@ namespace RobotWin.Studio.World
         {
             var row = new DockPanel { Margin = new Thickness(0, 0, 0, 4) };
             var source = Choice(_sources, m.Source);
+            // [experiment] a source can be typed too: the API's names (machine:Silindir.x, pin:U1.D13) are not in the list
+            source.IsEditable = true;
+            source.ToolTip = "Ölçülecek şey: listeden seçin ya da yazın (nesne.x, node:…, machine:nesne.büyüklük, pin:kart.pin)";
             var reduce = new ComboBox { Width = 110, Margin = new Thickness(8, 0, 0, 0), ItemsSource = new[] { "final", "mean", "min", "max", "rms", "range" }, SelectedItem = m.Reduce };
+            var accept = new TextBox { Text = m.Accept ?? "", Width = 90, Margin = new Thickness(8, 0, 0, 0), ToolTip = "Kabul ölçütü: ≤ 0,2 · ≥ 1 · 0,1 … 0,3 (boş: yok)" };
             var name = new TextBox { Text = m.Name, Margin = new Thickness(8, 0, 8, 0), ToolTip = "Ölçütün adı (boş: kaynağı)" };
             var remove = new Button { Content = "Kaldır", Style = R<Style>("Btn.Ghost"), Padding = new Thickness(8, 2, 8, 2) };
             remove.Click += (_, _) => _metrics.Children.Remove(row);
             DockPanel.SetDock(source, Dock.Left);
             DockPanel.SetDock(reduce, Dock.Left);
+            DockPanel.SetDock(accept, Dock.Left);
             DockPanel.SetDock(remove, Dock.Right);
             row.Children.Add(source);
             row.Children.Add(reduce);
+            row.Children.Add(accept);
             row.Children.Add(remove);
             row.Children.Add(name);
-            row.Tag = (Func<ExperimentMetric>)(() => new ExperimentMetric { Source = source.SelectedItem as string ?? "", Reduce = reduce.SelectedItem as string ?? "final", Name = name.Text.Trim() });
+            row.Tag = (Func<ExperimentMetric>)(() => new ExperimentMetric
+            {
+                Source = (source.Text ?? "").Trim(), Reduce = reduce.SelectedItem as string ?? "final", Name = name.Text.Trim(),
+                Accept = string.IsNullOrWhiteSpace(accept.Text) ? null : accept.Text.Trim()
+            });
             _metrics.Children.Add(row);
         }
 
@@ -381,6 +391,12 @@ namespace RobotWin.Studio.World
             {
                 _status.Text = Shell.Lang.T("Durduruldu.");
             }
+            catch (ExperimentSpecException ex)
+            {
+                // [experiment] every problem of the definition at once, before any run
+                _status.Text = Shell.Lang.T(string.Format(CultureInfo.InvariantCulture, "Deney tanımında {0} sorun var; hiçbir koşu başlamadı.", ex.Problems.Count));
+                _report.Text = Shell.Lang.T(ex.Message);
+            }
             catch (ArgumentException ex)
             {
                 _status.Text = Shell.Lang.T(ex.Message);
@@ -414,6 +430,14 @@ namespace RobotWin.Studio.World
 
             int failed = r.Runs.Count(x => x.Error.Length > 0);
             if (failed > 0) sb.Append('\n').Append(failed).Append(" koşu hata verdi: ").Append(r.Runs.First(x => x.Error.Length > 0).Error).Append('\n');
+            if (r.HasCriteria)
+            {
+                // [experiment-accept] the verdict, and the first runs that missed and by what
+                sb.Append('\n').Append(r.AcceptedRuns).Append(" / ").Append(r.Runs.Count).Append(" koşu kabul ölçütlerini karşıladı.\n");
+                foreach (var x in r.Runs.Where(x => x.Error.Length == 0 && x.Accepted == false).Take(5))
+                    sb.Append("  ").Append(x.Combination + 1).Append('/').Append(x.Seed).Append(": ").Append(x.Missed).Append('\n');
+            }
+
             return sb.ToString();
         }
 

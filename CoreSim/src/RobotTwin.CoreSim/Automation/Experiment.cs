@@ -82,7 +82,9 @@ namespace RobotTwin.CoreSim.Automation
 
     /// <summary>
     /// [experiment] One measurement per run: <see cref="Source"/> is "&lt;object&gt;.x|y|z" (m), ".speed" (m/s), ".distance"
-    /// (path travelled, m), ".roll|pitch|yaw" (degrees), ".temperature" (°C) of an object, or "node:&lt;net or part.pin&gt;" (V);
+    /// (path travelled, m), ".roll|pitch|yaw" (degrees), ".temperature" (°C) of an object, "node:&lt;net or part.pin&gt;" (V),
+    /// or one of the API's observation names: "machine:&lt;object&gt;.&lt;quantity&gt;" (machine.get's keys: a cylinder's x,
+    /// a unit's p …), "pin:&lt;board&gt;.&lt;pin&gt;" (V), "pose:&lt;object&gt;.x" (as "&lt;object&gt;.x");
     /// <see cref="Reduce"/> turns its samples into one number: final, mean, min, max, rms, range.
     /// </summary>
     public sealed class ExperimentMetric
@@ -92,6 +94,66 @@ namespace RobotTwin.CoreSim.Automation
         public string Source { get; set; } = "";
 
         public string Reduce { get; set; } = "final";
+
+        /// <summary>
+        /// [experiment-accept] What a run must give to pass: "≤ 0.2", "&lt; 0.2", "≥ 1", "&gt; 1" or "0.1 … 0.3" (also "&lt;=",
+        /// "&gt;=", ".."; a decimal comma reads too). Empty: the metric is measured, not judged.
+        /// </summary>
+        public string? Accept { get; set; }
+    }
+
+    /// <summary>[experiment-accept] A metric's acceptance criterion: the range a run's value must fall in.</summary>
+    public sealed class AcceptCriterion
+    {
+        public double Low { get; private set; } = double.NegativeInfinity;
+
+        public double High { get; private set; } = double.PositiveInfinity;
+
+        public bool LowOpen { get; private set; }
+
+        public bool HighOpen { get; private set; }
+
+        public string Text { get; private set; } = "";
+
+        public bool Holds(double v) => !double.IsNaN(v) && (LowOpen ? v > Low : v >= Low) && (HighOpen ? v < High : v <= High);
+
+        public static AcceptCriterion Parse(string text)
+        {
+            string t = text.Trim().Replace("<=", "≤").Replace(">=", "≥").Replace("..", "…").Replace(",", ".");
+            var c = new AcceptCriterion { Text = text.Trim() };
+            static bool Num(string x, out double v) => double.TryParse(x.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out v) && !double.IsNaN(v) && !double.IsInfinity(v);
+            int dots = t.IndexOf('…');
+            if (dots > 0 && Num(t.Substring(0, dots), out double lo) && Num(t.Substring(dots + 1), out double hi) && lo <= hi)
+            {
+                c.Low = lo;
+                c.High = hi;
+                return c;
+            }
+
+            if (t.Length > 1 && Num(t.Substring(1), out double v))
+            {
+                switch (t[0])
+                {
+                    case '≤': c.High = v; return c;
+                    case '<': c.High = v; c.HighOpen = true; return c;
+                    case '≥': c.Low = v; return c;
+                    case '>': c.Low = v; c.LowOpen = true; return c;
+                }
+            }
+
+            throw new ArgumentException($"'{text}' bir kabul ölçütü değil: ≤ 0,2, ≥ 1 ya da 0,1 … 0,3 yazın.");
+        }
+    }
+
+    /// <summary>[experiment] An experiment that cannot run, with every reason at once (not the first, run after run).</summary>
+    public sealed class ExperimentSpecException : ArgumentException
+    {
+        public ExperimentSpecException(IReadOnlyList<string> problems) : base(string.Join("\n", problems))
+        {
+            Problems = problems;
+        }
+
+        public IReadOnlyList<string> Problems { get; }
     }
 
     /// <summary>[experiment] What a whole experiment gave: every run, and every combination's statistics over its seeds.</summary>
@@ -104,6 +166,12 @@ namespace RobotTwin.CoreSim.Automation
             public string[] Levels { get; internal set; } = Array.Empty<string>();
             public double[] Values { get; internal set; } = Array.Empty<double>();
             public string Error { get; internal set; } = "";
+
+            /// <summary>[experiment-accept] Whether the run met every metric's criterion; null when no metric has one.</summary>
+            public bool? Accepted { get; internal set; }
+
+            /// <summary>[experiment-accept] What it missed: "top speed 2.31 (≤ 2)", one per metric, "; " between.</summary>
+            public string Missed { get; internal set; } = "";
         }
 
         /// <summary>A metric over one combination's runs: count, mean, sample standard deviation, 95 % confidence half-width.</summary>
@@ -130,7 +198,13 @@ namespace RobotTwin.CoreSim.Automation
         {
             var xs = Runs.Where(r => r.Combination == c && r.Error.Length == 0 && !double.IsNaN(r.Values[m])).Select(r => r.Values[m]).ToList();
             var s = new Stat { N = xs.Count };
-            if (xs.Count == 0) return s;
+            if (xs.Count == 0)
+            {
+                // [experiment] nothing measured is no number, not 0 (a table of zeros read as a result)
+                s.Mean = s.Sd = s.Ci95 = s.Min = s.Max = double.NaN;
+                return s;
+            }
+
             s.Mean = xs.Average();
             s.Min = xs.Min();
             s.Max = xs.Max();
@@ -156,14 +230,21 @@ namespace RobotTwin.CoreSim.Automation
 
         private static string Q(string s) => s.IndexOfAny(new[] { ',', '"', '\n' }) >= 0 ? "\"" + s.Replace("\"", "\"\"") + "\"" : s;
 
-        /// <summary>Every run: its combination, seed, factor levels and metrics.</summary>
+        /// <summary>[experiment-accept] Whether any metric has an acceptance criterion.</summary>
+        public bool HasCriteria => Spec.Metrics.Any(m => !string.IsNullOrWhiteSpace(m.Accept));
+
+        /// <summary>[experiment-accept] The runs that met every criterion.</summary>
+        public int AcceptedRuns => Runs.Count(r => r.Accepted == true);
+
+        /// <summary>Every run: its combination, seed, factor levels and metrics (and whether it passed, with criteria).</summary>
         public string RunsCsv()
         {
             var sb = new StringBuilder();
-            sb.Append("combination,seed,").Append(string.Join(",", Factors.Select(Q))).Append(Factors.Count > 0 ? "," : "").Append(string.Join(",", Metrics.Select(Q))).Append(",error\n");
+            sb.Append("combination,seed,").Append(string.Join(",", Factors.Select(Q))).Append(Factors.Count > 0 ? "," : "").Append(string.Join(",", Metrics.Select(Q)))
+              .Append(HasCriteria ? ",accepted" : "").Append(",error\n");
             foreach (var r in Runs)
                 sb.Append(r.Combination + 1).Append(',').Append(r.Seed).Append(',').Append(string.Join(",", r.Levels.Select(Q))).Append(Factors.Count > 0 ? "," : "")
-                  .Append(string.Join(",", r.Values.Select(N))).Append(',').Append(Q(r.Error)).Append('\n');
+                  .Append(string.Join(",", r.Values.Select(N))).Append(HasCriteria ? (r.Accepted == true ? ",true" : ",false") : "").Append(',').Append(Q(r.Error)).Append('\n');
             return sb.ToString();
         }
 
@@ -172,7 +253,8 @@ namespace RobotTwin.CoreSim.Automation
         {
             var sb = new StringBuilder();
             sb.Append("combination,").Append(string.Join(",", Factors.Select(Q))).Append(Factors.Count > 0 ? "," : "");
-            sb.Append(string.Join(",", Metrics.Select(m => $"{Q(m + " n")},{Q(m + " mean")},{Q(m + " sd")},{Q(m + " ci95_low")},{Q(m + " ci95_high")}"))).Append('\n');
+            sb.Append(string.Join(",", Metrics.Select(m => $"{Q(m + " n")},{Q(m + " mean")},{Q(m + " sd")},{Q(m + " ci95_low")},{Q(m + " ci95_high")}")))
+              .Append(HasCriteria ? ",accepted,runs" : "").Append('\n');
             for (int c = 0; c < Combinations.Count; c++)
             {
                 sb.Append(c + 1).Append(',').Append(string.Join(",", Combinations[c].Select(Q))).Append(Factors.Count > 0 ? "," : "");
@@ -180,7 +262,9 @@ namespace RobotTwin.CoreSim.Automation
                 {
                     var s = StatOf(c, m);
                     return $"{s.N},{N(s.Mean)},{N(s.Sd)},{N(s.Mean - s.Ci95)},{N(s.Mean + s.Ci95)}";
-                }))).Append('\n');
+                })));
+                if (HasCriteria) sb.Append(',').Append(Runs.Count(r => r.Combination == c && r.Accepted == true)).Append(',').Append(Runs.Count(r => r.Combination == c));
+                sb.Append('\n');
             }
 
             return sb.ToString();
@@ -197,29 +281,67 @@ namespace RobotTwin.CoreSim.Automation
             sb.Append("- Each run: ").Append(Spec.Duration.ToString("0.###", inv)).Append(" s simulated, sampled every ").Append((Spec.SampleInterval * 1000).ToString("0.###", inv)).Append(" ms\n");
             sb.Append("- ").Append(Combinations.Count).Append(" combinations × ").Append(Spec.Repeats).Append(" seeds (").Append(Spec.Seed).Append('–').Append(Spec.Seed + Spec.Repeats - 1).Append(") = ").Append(Runs.Count).Append(" runs");
             int failed = Runs.Count(r => r.Error.Length > 0);
-            if (failed > 0) sb.Append(", ").Append(failed).Append(" failed");
+            if (failed > 0) sb.Append(", **").Append(failed).Append(" failed**");
+            if (HasCriteria) sb.Append(", ").Append(AcceptedRuns).Append(" passed the acceptance criteria");
             sb.Append('\n');
             sb.Append("- Part tolerances: ").Append(Spec.Tolerances ? "drawn per run (Monte Carlo)" : "nominal").Append("; firmware: ").Append(Spec.Firmware ? "on" : "off").Append("\n\n");
             foreach (var f in Spec.Factors) sb.Append("Factor `").Append(f.Target).Append("`: ").Append(string.Join(", ", f.Levels())).Append('\n');
-            foreach (var m in Spec.Metrics) sb.Append("Metric **").Append(m.Name).Append("**: ").Append(m.Reduce).Append(" of `").Append(m.Source).Append("`\n");
+            foreach (var m in Spec.Metrics)
+            {
+                sb.Append("Metric **").Append(m.Name).Append("**: ").Append(m.Reduce).Append(" of `").Append(m.Source).Append('`');
+                if (!string.IsNullOrWhiteSpace(m.Accept)) sb.Append(", accepted at ").Append(m.Accept!.Trim());
+                sb.Append('\n');
+            }
+
+            // [experiment] What went wrong comes first, not under the tables: a table of a run that measured nothing is empty.
+            if (failed > 0)
+            {
+                sb.Append("\n## Failed runs\n\n**").Append(failed).Append(" of ").Append(Runs.Count).Append(" runs failed** and measured nothing:\n\n| Error | Runs |\n| --- | --- |\n");
+                foreach (var g in Runs.Where(r => r.Error.Length > 0).GroupBy(r => r.Error).OrderByDescending(g => g.Count()))
+                    sb.Append("| ").Append(g.Key.Replace("|", "\\|").Replace("\n", " ")).Append(" | ").Append(string.Join(", ", g.Select(r => (r.Combination + 1) + "/" + r.Seed))).Append(" |\n");
+            }
+
+            if (HasCriteria)
+            {
+                int pass = AcceptedRuns;
+                sb.Append("\n## Acceptance\n\n**").Append(pass == Runs.Count ? "Passed" : "Not passed").Append(":** ").Append(pass).Append(" of ").Append(Runs.Count)
+                  .Append(" runs met every criterion.\n");
+                var missed = Runs.Where(r => r.Error.Length == 0 && r.Accepted == false).ToList();
+                if (missed.Count > 0)
+                {
+                    sb.Append("\n| Run | Missed |\n| --- | --- |\n");
+                    foreach (var r in missed.Take(20)) sb.Append("| ").Append(r.Combination + 1).Append('/').Append(r.Seed).Append(" | ").Append(r.Missed).Append(" |\n");
+                    if (missed.Count > 20) sb.Append("| … | ").Append(missed.Count - 20).Append(" more |\n");
+                }
+            }
+
             for (int m = 0; m < Metrics.Count; m++)
             {
+                bool judged = m < Spec.Metrics.Count && !string.IsNullOrWhiteSpace(Spec.Metrics[m].Accept);
                 sb.Append("\n## ").Append(Metrics[m]).Append("\n\n| ");
                 foreach (var f in Factors) sb.Append(f).Append(" | ");
-                sb.Append("n | mean | sd | 95 % CI |\n|");
-                for (int i = 0; i < Factors.Count + 4; i++) sb.Append(" --- |");
+                sb.Append("n | mean | sd | 95 % CI |").Append(judged ? " passed |" : "").Append("\n|");
+                for (int i = 0; i < Factors.Count + 4 + (judged ? 1 : 0); i++) sb.Append(" --- |");
                 sb.Append('\n');
+                AcceptCriterion? criterion = judged ? AcceptCriterion.Parse(Spec.Metrics[m].Accept!) : null;
                 for (int c = 0; c < Combinations.Count; c++)
                 {
                     var s = StatOf(c, m);
                     sb.Append("| ");
                     foreach (var level in Combinations[c]) sb.Append(level).Append(" | ");
-                    sb.Append(s.N).Append(" | ").Append(N(Math.Round(s.Mean, 6))).Append(" | ").Append(N(Math.Round(s.Sd, 6))).Append(" | ");
-                    sb.Append(s.N > 1 ? $"{N(Math.Round(s.Mean - s.Ci95, 6))} … {N(Math.Round(s.Mean + s.Ci95, 6))}" : "—").Append(" |\n");
+                    sb.Append(s.N).Append(" | ").Append(s.N > 0 ? N(Math.Round(s.Mean, 6)) : "—").Append(" | ").Append(s.N > 1 ? N(Math.Round(s.Sd, 6)) : "—").Append(" | ");
+                    sb.Append(s.N > 1 ? $"{N(Math.Round(s.Mean - s.Ci95, 6))} … {N(Math.Round(s.Mean + s.Ci95, 6))}" : "—").Append(" |");
+                    if (criterion != null)
+                    {
+                        int mi = m, ci = c;
+                        var runs = Runs.Where(r => r.Combination == ci).ToList();
+                        sb.Append(' ').Append(runs.Count(r => r.Error.Length == 0 && criterion.Holds(r.Values[mi]))).Append('/').Append(runs.Count).Append(" |");
+                    }
+
+                    sb.Append('\n');
                 }
             }
 
-            foreach (var r in Runs.Where(r => r.Error.Length > 0)) sb.Append("\nRun ").Append(r.Combination + 1).Append('/').Append(r.Seed).Append(" failed: ").Append(r.Error).Append('\n');
             return sb.ToString();
         }
     }
@@ -242,14 +364,16 @@ namespace RobotTwin.CoreSim.Automation
 
         public static ExperimentResult Run(ExperimentSpec spec, WorldDocument world, IProgress<(int Done, int Total)>? progress = null, CancellationToken cancel = default)
         {
-            if (spec.Metrics.Count == 0) throw new ArgumentException("Ölçülecek bir şey yok: en az bir ölçüt ekleyin.");
+            // [experiment] the whole definition checked before the first run: a metric no world has used to fail every run,
+            // its reason only in runs.csv (H10 of the 0.8.0 review)
+            var problems = Validate(spec, world);
+            if (problems.Count > 0) throw new ExperimentSpecException(problems);
             var result = new ExperimentResult { Spec = spec, Started = DateTime.Now };
             var watch = System.Diagnostics.Stopwatch.StartNew();
             result.Factors.AddRange(spec.Factors.Select(f => f.Target));
             result.Metrics.AddRange(spec.Metrics.Select(m => string.IsNullOrWhiteSpace(m.Name) ? m.Reduce + " " + m.Source : m.Name));
+            var criteria = spec.Metrics.Select(m => string.IsNullOrWhiteSpace(m.Accept) ? null : AcceptCriterion.Parse(m.Accept!)).ToList();
             var levels = spec.Factors.Select(f => f.Levels()).ToList();
-            foreach (var (f, l) in spec.Factors.Zip(levels, (f, l) => (f, l)))
-                if (l.Count == 0) throw new ArgumentException($"'{f.Target}' için değer yok.");
             // Every combination, the first factor slowest.
             var combos = new List<string[]> { Array.Empty<string>() };
             foreach (var l in levels) combos = combos.SelectMany(c => l.Select(v => c.Append(v).ToArray())).ToList();
@@ -273,6 +397,20 @@ namespace RobotTwin.CoreSim.Automation
                         run.Error = ex.Message;
                     }
 
+                    if (criteria.Any(x => x != null))
+                    {
+                        // [experiment-accept] a run passes when every judged metric falls in its range; a failed run does not
+                        var missed = new List<string>();
+                        for (int m = 0; m < criteria.Count; m++)
+                        {
+                            if (criteria[m] is not { } k || run.Error.Length > 0 || k.Holds(run.Values[m])) continue;
+                            missed.Add(result.Metrics[m] + " " + (double.IsNaN(run.Values[m]) ? "—" : run.Values[m].ToString("G6", CultureInfo.InvariantCulture)) + " (" + k.Text + ")");
+                        }
+
+                        run.Accepted = run.Error.Length == 0 && missed.Count == 0;
+                        run.Missed = string.Join("; ", missed);
+                    }
+
                     result.Runs.Add(run);
                     progress?.Report((++done, total));
                 }
@@ -280,6 +418,90 @@ namespace RobotTwin.CoreSim.Automation
 
             result.Elapsed = watch.Elapsed;
             return result;
+        }
+
+        private static readonly string[] Reductions = { "final", "mean", "min", "max", "rms", "range", "ortalama", "en az", "en çok", "aralık" };
+
+        /// <summary>
+        /// [experiment] Everything wrong with a definition, at once, before any run: the run's numbers, every factor's every
+        /// level set on a copy of the world, every metric's reduction and criterion, and every metric's source found in a
+        /// world built once (without the boards' code, which a name does not need).
+        /// </summary>
+        public static List<string> Validate(ExperimentSpec spec, WorldDocument world)
+        {
+            var problems = new List<string>();
+            if (spec.Metrics.Count == 0) problems.Add("Ölçülecek bir şey yok: en az bir ölçüt ekleyin.");
+            if (!(spec.Duration > 0) || double.IsInfinity(spec.Duration)) problems.Add("Süre 0'dan büyük olmalı.");
+            if (!(spec.SampleInterval > 0) || double.IsInfinity(spec.SampleInterval)) problems.Add("Örnekleme aralığı 0'dan büyük olmalı.");
+            if (spec.Repeats < 1) problems.Add("Tekrar sayısı en az 1 olmalı.");
+            string json = world.ToJson();
+            foreach (var f in spec.Factors)
+            {
+                var levels = f.Levels();
+                if (levels.Count == 0)
+                {
+                    problems.Add($"'{f.Target}' için değer yok.");
+                    continue;
+                }
+
+                foreach (var level in levels)
+                {
+                    try
+                    {
+                        Apply(WorldDocument.FromJson(json), f.Target, level);
+                    }
+                    catch (Exception ex) when (ex is ArgumentException || ex is FormatException || ex is OverflowException)
+                    {
+                        problems.Add($"Etken '{f.Target}' = {level}: " + (ex is ArgumentException ? ex.Message : "sayı değil."));
+                        break;
+                    }
+                }
+            }
+
+            foreach (var m in spec.Metrics)
+            {
+                string label = string.IsNullOrWhiteSpace(m.Name) ? m.Source : m.Name;
+                if (!Reductions.Contains((m.Reduce ?? "final").Trim().ToLowerInvariant()))
+                    problems.Add($"Ölçüt '{label}': '{m.Reduce}' bir indirgeme değil: final, mean, min, max, rms ya da range.");
+                if (!string.IsNullOrWhiteSpace(m.Accept))
+                {
+                    try
+                    {
+                        AcceptCriterion.Parse(m.Accept!);
+                    }
+                    catch (ArgumentException ex)
+                    {
+                        problems.Add($"Ölçüt '{label}': " + ex.Message);
+                    }
+                }
+            }
+
+            if (spec.Metrics.Count > 0 && problems.Count == 0)
+            {
+                try
+                {
+                    var w = WorldDocument.FromJson(json);
+                    for (int f = 0; f < spec.Factors.Count; f++) Apply(w, spec.Factors[f].Target, spec.Factors[f].Levels()[0]);
+                    using var runner = new WorldRunner(w, new RunnerOptions { Seed = spec.Seed, Firmware = false });
+                    foreach (var m in spec.Metrics)
+                    {
+                        try
+                        {
+                            ProbeOf(runner, w, m);
+                        }
+                        catch (Exception ex) when (ex is ArgumentException || ex is ApiException)
+                        {
+                            problems.Add($"Ölçüt '{(string.IsNullOrWhiteSpace(m.Name) ? m.Source : m.Name)}': " + ex.Message);
+                        }
+                    }
+                }
+                catch (Exception ex) when (ex is ArgumentException || ex is ApiException || ex is InvalidOperationException)
+                {
+                    problems.Add("Dünya kurulamadı: " + ex.Message);
+                }
+            }
+
+            return problems;
         }
 
         private static WorldObject Find(WorldDocument w, string key) =>
@@ -408,6 +630,33 @@ namespace RobotTwin.CoreSim.Automation
                 p.Read = () => runner.NodeVoltage(node);
                 return p;
             }
+
+            // [experiment] the API's observation names measure as they observe (one language for both, H10)
+            if (src.StartsWith("machine:", StringComparison.OrdinalIgnoreCase))
+            {
+                string rest = src.Substring(8);
+                int at = rest.LastIndexOf('.');
+                if (at <= 0) throw new ArgumentException($"'{src}' bir ölçüt değil: machine:nesne.büyüklük yazın (machine.get'in anahtarları).");
+                var mo = Find(w, rest.Substring(0, at));
+                string qk = rest.Substring(at + 1);
+                var all = runner.Physics is { } ph ? MachineQuantities.Of(ph, w).Where(q => q.Object.Id == mo.Id).ToList() : new List<MachineQuantities.Quantity>();
+                if (all.Count == 0) throw new ArgumentException($"'{mo.Name}' bir makine değil.");
+                var quantity = all.FirstOrDefault(q => string.Equals(q.Key, qk, StringComparison.OrdinalIgnoreCase))
+                               ?? throw new ArgumentException($"'{mo.Name}' makinesinin '{qk}' büyüklüğü yok ({string.Join(", ", all.Select(q => q.Key))}).");
+                p.Read = quantity.Read;
+                return p;
+            }
+
+            if (src.StartsWith("pin:", StringComparison.OrdinalIgnoreCase))
+            {
+                string rest = src.Substring(4);
+                int at = rest.IndexOf('.');
+                var pin = at > 0 ? runner.PinDevice(rest.Substring(0, at), rest.Substring(at + 1)) : runner.PinDevice(null, rest);
+                p.Read = () => pin.Voltage;
+                return p;
+            }
+
+            if (src.StartsWith("pose:", StringComparison.OrdinalIgnoreCase)) src = src.Substring(5);
 
             int dot = src.LastIndexOf('.');
             if (dot <= 0) throw new ArgumentException($"'{src}' bir ölçüt değil: nesne.x, nesne.speed … ya da node:… yazın.");
