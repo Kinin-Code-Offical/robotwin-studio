@@ -17,7 +17,7 @@ namespace RobotTwin.CoreSim.Automation
     public sealed class VehicleRunner : SimRunner
     {
         public const string VehicleId = "vehicle";
-        private Vec3 _imuLastVelocity;
+        private readonly StepAcceleration _imuAcceleration = new StepAcceleration();
 
         public VehicleRunner(Schematic schematic, ProjectPackage? package = null, RunnerOptions? options = null)
             : base(options ?? new RunnerOptions())
@@ -59,7 +59,7 @@ namespace RobotTwin.CoreSim.Automation
             Simulator = StartSolver(Compiled.Circuit, Schematic.Assembly?.World?.AmbientC ?? 25.0);
             AttachBoards(Schematic.Parts, Package);
             Mechanics = new MechatronicSystem(Schematic.Assembly!, Schematic, Library, Compiled, Simulator);
-            _imuLastVelocity = Vec3.Zero;
+            _imuAcceleration.Reset();
             AddEvent(new RunnerEvent(0, "montaj", RunnerEventKind.Info,
                 $"{(Mechanics.Kind == VehicleKind.Quadcopter ? "Quadcopter" : "Robot araba")} · {Mechanics.TotalMass * 1000:F0} g · {Mechanics.Arena.Name}"));
         }
@@ -91,8 +91,7 @@ namespace RobotTwin.CoreSim.Automation
         {
             if (Mechanics == null || I2cDevices.Count == 0 || dt <= 0) return;
             var body = Mechanics.Body;
-            var accelWorld = (body.Velocity - _imuLastVelocity) / dt;
-            _imuLastVelocity = body.Velocity;
+            var accelWorld = _imuAcceleration.Update(body.Velocity, Mechanics.Time);
             var specific = body.Orientation.InverseRotate(accelWorld - new Vec3(0, 0, -9.81));
             var rates = body.BodyRates;
             foreach (var s in Mechanics.Sensors)
@@ -106,6 +105,9 @@ namespace RobotTwin.CoreSim.Automation
                 mpu.GyroZ = rates.Z;
             }
         }
+
+        /// <summary>[d1-4] The poses are the mechanics' last whole 1 ms step.</summary>
+        protected override void StatusMore(JsonObject status) => status["mechanics_time"] = J.N(Mechanics?.Time ?? double.NaN);
 
         protected override void DrainMechanicsEvents()
         {

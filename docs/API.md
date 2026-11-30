@@ -139,6 +139,10 @@ call to wall-clock time (0.5 = half speed). Typical RTF on a desktop CPU: micro 
 line follower ≈ 14×, two-wheel world car ≈ 1.7× (world physics, 16 solver iterations), Arduino robot with
 firmware ≈ 0.8× (cycle-accurate AVR emulation). Use more processes for throughput.
 
+The mechanics move in whole 1 ms steps: what a call's `dt` leaves over waits for the next call, so a pose is the
+mechanics' last whole step (`sim.status` gives its time as `mechanics_time`, at most 1 ms behind `time`), and the same
+total time gives the same poses however it is cut into calls.
+
 ## Modes
 
 * **World** (`.rwworld`, or `example: "car"`): sandbox worlds of the World page. Objects have ids `O1`, `O2` …;

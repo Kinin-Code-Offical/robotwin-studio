@@ -1879,7 +1879,8 @@ asamalar:
     ayrinti: 'İncelemede yok. Zaman devrenin; fizik 1 ms tam adımla, artan süre sonraki çağrıya kalır (poz ≤1 ms geride). Araç IMU''su Δv''yi 50 µs dilime bölüyor: olası hata.'
     alan: API ve Headless
     oncelik: P1
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-01
     dis: '1.4'
     kanit: WorldPhysics.cs:583-588; Mechatronics.cs:817-822; SimRunner.cs:212; VehicleRunner.cs:94
   - id: d2-2

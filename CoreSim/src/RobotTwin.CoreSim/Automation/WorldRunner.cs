@@ -1029,6 +1029,8 @@ namespace RobotTwin.CoreSim.Automation
             status["cable_physics"] = CablePhysics;
             if (CablesWithoutPhysics > 0) status["cables_without_physics"] = CablesWithoutPhysics;
             status["geometry"] = GeometrySource;
+            // [d1-4] the poses are the mechanics' last whole 1 ms step: the rest of a call's dt waits for the next call
+            status["mechanics_time"] = J.N(Physics?.Scene.Time ?? double.NaN);
         }
 
         public override JsonObject Describe()

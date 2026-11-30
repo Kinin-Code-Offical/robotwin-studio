@@ -100,6 +100,8 @@ Birimler: SI (m, s, rad, V, A, °C); adında belirtilen yerlerde (`rpy_deg`, `an
 
 `sim.step {dt, steps}` `steps × dt` saniye ilerletir. Her `dt` içeride uygulamanın aynı adım dilimlerine bölünür (1 ms; ATmega328P varsa 50 µs; ESP32 varsa 100 µs): yazılım → devre çözücü (uyarlanır, `max_step` varsayılanı uygulamadaki gibi 2e-4 s) → mekanik (1 ms sabit adım). Yanıt o çağrının duvar saati süresini ve gerçek zaman çarpanını verir; `sim.status` ortalamaları tutar. `pace: 1.0` çağrıyı duvar saatine kilitler (0,5 = yarı hız). Masaüstü işlemcide tipik gerçek zaman çarpanı: mikro quadcopter ≈ 15–30×, analog çizgi izleyen ≈ 14×, iki tekerlekli dünya arabası ≈ 1,7× (dünya fiziği, 16 çözücü yinelemesi), yazılımlı Arduino robotu ≈ 0,8× (çevrim doğruluklu AVR öykünmesi). Daha çok iş için daha çok süreç kullanın.
 
+Mekanik tam 1 ms'lik adımlarla ilerler: bir çağrının `dt`'sinden artan süre sonraki çağrıyı bekler; bu yüzden bir poz mekaniğin son tam adımıdır (`sim.status` bunun zamanını `mechanics_time` olarak verir, `time`'ın en çok 1 ms gerisinde) ve aynı toplam süre, çağrılara nasıl bölünürse bölünsün aynı pozları verir.
+
 ## Kipler
 
 - **Dünya** (`.rwworld` ya da `example: "car"`): Dünya sayfasının kum havuzu dünyaları. Nesnelerin kimlikleri `O1`, `O2` …; hareketli çıkışı olan bileşenler (motor mili, servo kolu) eyleyicidir; kartlar programlanabilir.
