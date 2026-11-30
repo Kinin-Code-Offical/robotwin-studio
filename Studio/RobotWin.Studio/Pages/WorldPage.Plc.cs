@@ -137,7 +137,8 @@ namespace RobotWin.Studio.Pages
                     }
 
                     Validate();
-                }, name => _session.State == SimState.Stopped ? double.NaN : _session.Physics?.PlcOf(o.Id)?.Program?.Read(name) ?? double.NaN, o.Name)
+                }, name => _session.State == SimState.Stopped ? double.NaN : _session.Physics?.PlcOf(o.Id)?.Program?.Read(name) ?? double.NaN, o.Name,
+                () => PlcBand(o.Id), () => _session.Physics?.RestartPlc(o.Id))
                 {
                     Owner = Window.GetWindow(this)
                 };
@@ -190,6 +191,17 @@ namespace RobotWin.Studio.Pages
 
             foreach (var (name, _, value) in p.Watch.Where(w => !w.Name.StartsWith("%", System.StringComparison.Ordinal)).Take(16))
                 sb.AppendLine($"{name,-10} : {value}");
+        }
+
+        /// <summary>[u16-k18] A PLC's state for its ladder editor's band: RUN with its scans, STOP, or FAULT with why.</summary>
+        private (string Text, string Kind) PlcBand(string id)
+        {
+            if (_session.State == SimState.Stopped) return ("Dünya durmuş: PLC çalışmıyor", "idle");
+            if (_session.Physics?.PlcOf(id) is not { } plc) return ("PLC yok", "idle");
+            if (plc.Running) return ("RUN", "run");
+            if (plc.Program?.Fault is { } fault) return ("FAULT: " + fault, "fault");
+            if (plc.Errors.Count > 0) return ("STOP: program derlenmedi: " + plc.Errors[0], "fault");
+            return ("STOP: program yok", "stop");
         }
     }
 }

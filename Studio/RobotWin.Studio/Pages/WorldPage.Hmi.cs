@@ -298,6 +298,18 @@ namespace RobotWin.Studio.Pages
 
         private void HmiSnapshotFinish()
         {
+            if (_snapshotModes.Contains("ladder-window") && World?.Objects.FirstOrDefault(o => o.PartId == CellParts.PlcId) is { } ladderPlc)
+            {
+                // [u16-k18] "…:plc:ld:ladder-window": the ladder editor's own window with its RUN / STOP / FAULT band
+                var ladder = LdProgram.Load(ladderPlc.Parameters.TryGetValue("ladder", out var json) ? json : string.Empty);
+                var lw = new LadderWindow(ladder, _ => { }, name => _session.Physics?.PlcOf(ladderPlc.Id)?.Program?.Read(name) ?? double.NaN, ladderPlc.Name,
+                    () => PlcBand(ladderPlc.Id), () => _session.Physics?.RestartPlc(ladderPlc.Id)) { Owner = Window.GetWindow(this) };
+                lw.Show();
+                lw.UpdateLayout();
+                App.SnapshotTarget = lw.Content as FrameworkElement;
+                return;
+            }
+
             if (_snapshotModes.Contains("plc") && World?.Objects.FirstOrDefault(o => o.PartId == CellParts.PlcId) is { } plcObject)
             {
                 // [plc-workspace] "…:plc[:vars|:watch]": the PLC's workspace on that tab

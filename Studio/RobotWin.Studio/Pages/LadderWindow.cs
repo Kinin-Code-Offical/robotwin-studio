@@ -16,7 +16,8 @@ namespace RobotWin.Studio.Pages
     {
         private readonly LadderEditor _editor;
 
-        public LadderWindow(LdProgram ladder, Action<LdProgram> save, Func<string, double>? live, string title)
+        public LadderWindow(LdProgram ladder, Action<LdProgram> save, Func<string, double>? live, string title,
+            Func<(string Text, string Kind)>? status = null, Action? restart = null)
         {
             Title = "Merdiven diyagramı — " + title;
             Width = 1180;
@@ -24,7 +25,7 @@ namespace RobotWin.Studio.Pages
             WindowStartupLocation = WindowStartupLocation.CenterOwner;
             Background = (Brush)Application.Current.FindResource("B.Surface");
             Foreground = (Brush)Application.Current.FindResource("B.Text");
-            _editor = new LadderEditor(ladder, live, embedded: false) { SaveRequested = save, CloseRequested = Close };
+            _editor = new LadderEditor(ladder, live, embedded: false) { SaveRequested = save, CloseRequested = Close, Status = status, Restart = restart };
             Content = _editor;
         }
     }
@@ -54,6 +55,21 @@ namespace RobotWin.Studio.Pages
         private readonly DispatcherTimer _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(150) };
         private (int Rung, int Row, int Col)? _selected;
         private bool _loading;
+        private readonly List<StackPanel> _rungPanels = new List<StackPanel>();
+        private string _litKey = string.Empty;
+        private bool _powerless;   // [u16-k18] a PLC in STOP or FAULT: nothing in its rungs passes power
+
+        // [u16-k18] the PLC's state over the rungs: RUN, STOP or FAULT with its reason, and a restart
+        private readonly Border _band = new Border { Padding = new Thickness(10, 5, 10, 5), Margin = new Thickness(10, 6, 10, 2), CornerRadius = new CornerRadius(3), Visibility = Visibility.Collapsed };
+        private readonly Ellipse _stateDot = new Ellipse { Width = 9, Height = 9, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
+        private readonly TextBlock _stateText = new TextBlock { VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
+        private readonly Button _restartButton = new Button { Content = "Yeniden başlat", ToolTip = "PLC'yi STOP'tan RUN'a alır (değişkenler baştan)", Padding = new Thickness(8, 2, 8, 2), Margin = new Thickness(10, 0, 0, 0), Visibility = Visibility.Collapsed };
+
+        /// <summary>[u16-k18] The PLC's state while the world runs: a text and its kind (run, stop, fault, idle).</summary>
+        public Func<(string Text, string Kind)>? Status { get; set; }
+
+        /// <summary>[u16-k18] Restarts the PLC (STOP → RUN, its fault cleared).</summary>
+        public Action? Restart { get; set; }
 
         /// <summary>Save and load into the PLC (the window's button); the workspace saves on its own.</summary>
         public Action<LdProgram>? SaveRequested { get; set; }
@@ -103,6 +119,21 @@ namespace RobotWin.Studio.Pages
             Tool("Sil", "Seçili hücreyi boşaltır", () => Place(LdKind.Empty));
             DockPanel.SetDock(tools, Dock.Top);
             root.Children.Add(tools);
+            var bandRow = new DockPanel();
+            DockPanel.SetDock(_restartButton, Dock.Right);
+            bandRow.Children.Add(_restartButton);
+            bandRow.Children.Add(_stateDot);
+            bandRow.Children.Add(_stateText);
+            _band.Child = bandRow;
+            _band.Background = Res("B.Raised");
+            _stateText.Foreground = Res("B.Text");
+            _restartButton.Click += (_, _) =>
+            {
+                Restart?.Invoke();
+                LiveTick();
+            };
+            DockPanel.SetDock(_band, Dock.Top);
+            root.Children.Add(_band);
 
             // Selected cell's operand.
             var props = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(10, 0, 10, 6) };
@@ -181,8 +212,10 @@ namespace RobotWin.Studio.Pages
             Redraw();
             if (_live != null)
             {
-                // lit while shown: the timer lives with the editor in its window or tab
-                _timer.Tick += (_, _) => Redraw(keepFocus: true);
+                // lit while shown: the timer lives with the editor in its window or tab. [u16-k18] A tick redraws the rungs'
+                // drawings only when what is lit changed, and never their headers: the comment being typed keeps its focus,
+                // and a stopped world costs nothing (every 150 ms it rebuilt every rung and compiled the program again).
+                _timer.Tick += (_, _) => LiveTick();
                 Loaded += (_, _) => _timer.Start();
                 Unloaded += (_, _) => _timer.Stop();
             }
@@ -293,10 +326,52 @@ namespace RobotWin.Studio.Pages
             _check.Foreground = Res(program != null ? "B.Success" : "B.Danger");
         }
 
+        /// <summary>[u16-k18] The state band, and the rungs' drawings when what passes power changed.</summary>
+        private void LiveTick()
+        {
+            if (Status is { } status)
+            {
+                var (text, kind) = status();
+                _band.Visibility = Visibility.Visible;
+                _stateText.Text = Shell.Lang.T(text);
+                _stateDot.Fill = Res(kind switch { "run" => "B.Success", "fault" => "B.Danger", "stop" => "B.Warning", _ => "B.TextSecondary" });
+                _restartButton.Visibility = (kind is "fault" or "stop") && Restart != null ? Visibility.Visible : Visibility.Collapsed;
+                _powerless = kind != "run";   // a stopped PLC's last values are not power: its contacts go dark
+            }
+
+            string key = LitKey();
+            if (key == _litKey) return;
+            _litKey = key;
+            for (int k = 0; k < _rungPanels.Count && k < _ladder.Rungs.Count; k++)
+                if (_rungPanels[k].Children.Count > 1) _rungPanels[k].Children[1] = RungCanvas(k);
+        }
+
+        /// <summary>Which cells pass power now, as one string to compare tick to tick.</summary>
+        private string LitKey()
+        {
+            if (_live == null) return string.Empty;
+            var sb = new System.Text.StringBuilder();
+            foreach (var rung in _ladder.Rungs)
+            {
+                foreach (var cell in rung.Cells) sb.Append(Passes(cell) ? '1' : '0');
+                sb.Append('|');
+            }
+
+            return sb.ToString();
+        }
+
         private void Redraw(bool keepFocus = false)
         {
             _rungs.Children.Clear();
-            for (int k = 0; k < _ladder.Rungs.Count; k++) _rungs.Children.Add(RungView(k));
+            _rungPanels.Clear();
+            for (int k = 0; k < _ladder.Rungs.Count; k++)
+            {
+                var view = RungView(k);
+                _rungPanels.Add(view);
+                _rungs.Children.Add(view);
+            }
+
+            _litKey = LitKey();
             if (!keepFocus) Check();
             _loading = true;
             var cell = Selected;
@@ -308,7 +383,7 @@ namespace RobotWin.Studio.Pages
             if (keepFocus) Check();
         }
 
-        private FrameworkElement RungView(int k)
+        private StackPanel RungView(int k)
         {
             var rung = _ladder.Rungs[k];
             var panel = new StackPanel { Margin = new Thickness(0, 0, 0, 10) };
@@ -354,7 +429,14 @@ namespace RobotWin.Studio.Pages
                 _selected = null;
             });
             panel.Children.Add(head);
+            panel.Children.Add(RungCanvas(k));
+            return panel;
+        }
 
+        /// <summary>A rung's grid: its cells drawn, lit where they pass power, each clickable to select it.</summary>
+        private Canvas RungCanvas(int k)
+        {
+            var rung = _ladder.Rungs[k];
             int rows = Math.Max(1, rung.Rows);
             double width = Rail * 2 + CellW * (CoilColumn + 1), height = CellH * rows;
             var canvas = new Canvas { Width = width, Height = height, Background = Res("B.Raised"), ClipToBounds = true };
@@ -406,14 +488,13 @@ namespace RobotWin.Studio.Pages
                     canvas.Children.Add(new Line { X1 = Rail + (CoilColumn + 1) * CellW, Y1 = r * CellH + CellH / 2, X2 = width - 3, Y2 = r * CellH + CellH / 2, Stroke = line, StrokeThickness = 2 });
             }
 
-            panel.Children.Add(canvas);
-            return panel;
+            return canvas;
         }
 
         /// <summary>While the world runs: a contact that passes, a block whose output is on, a coil that is TRUE.</summary>
         private bool Passes(LdCell cell)
         {
-            if (_live == null || cell.Operand.Length == 0) return false;
+            if (_live == null || _powerless || cell.Operand.Length == 0) return false;
             double v = _live(cell.Kind is LdKind.Ton or LdKind.Tof or LdKind.Tp or LdKind.Ctu ? cell.Operand + ".Q" : cell.Operand);
             if (double.IsNaN(v)) return false;
             return cell.Kind switch

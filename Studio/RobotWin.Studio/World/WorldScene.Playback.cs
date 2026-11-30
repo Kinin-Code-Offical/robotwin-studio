@@ -1,3 +1,5 @@
+using System.Windows;
+using System.Windows.Media;
 using System.Windows.Media.Media3D;
 using RobotTwin.CoreSim.Mechanics;
 
@@ -102,6 +104,30 @@ namespace RobotWin.Studio.World
         }
 
         /// <summary>Moves every object to the playback pose and replaces the replay overlay.</summary>
+        /// <summary>
+        /// [r-deger] The playback overlay's surface under a screen point (the model in front there, if it is the overlay's):
+        /// the model, the hit triangle's three vertices with their weights, and the point in the world.
+        /// </summary>
+        public (GeometryModel3D Model, int A, int B, int C, double Wa, double Wb, double Wc, Point3D World)? PlaybackHitAt(Point screen)
+        {
+            (GeometryModel3D, int, int, int, double, double, double, Point3D)? found = null;
+            VisualTreeHelper.HitTest(_view, null, r =>
+            {
+                if (r is not RayMeshGeometry3DHitTestResult hit) return HitTestResultBehavior.Continue;
+                if (hit.VisualHit == _replay && hit.ModelHit is GeometryModel3D gm)
+                    found = (gm, hit.VertexIndex1, hit.VertexIndex2, hit.VertexIndex3, hit.VertexWeight1, hit.VertexWeight2, hit.VertexWeight3, hit.PointHit);
+                return HitTestResultBehavior.Stop;   // the nearest surface only: what is in front is what was clicked
+            }, new PointHitTestParameters(screen));
+            return found;
+        }
+
+        /// <summary>[r-deger] A world point on the view (this control's coordinates), and whether it is in front of the camera.</summary>
+        public (Point Screen, bool Visible) ToScreen(Point3D world)
+        {
+            var (screen, _, visible) = Project(world);
+            return (screen, visible);
+        }
+
         public void ShowPlayback(Model3D? overlay)
         {
             UpdateKinematics();

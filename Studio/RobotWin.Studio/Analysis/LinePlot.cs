@@ -17,6 +17,9 @@ namespace RobotWin.Studio.Analysis
         public double[] Y { get; set; } = Array.Empty<double>();
         public Color Color { get; set; } = Colors.SteelBlue;
 
+        /// <summary>[r-yuvalar] Drawn dashed: the same channel of another result, over the shown one.</summary>
+        public bool Dashed { get; set; }
+
         /// <summary>Optional uncertainty band (same length as <see cref="X"/>), drawn as a translucent fill.</summary>
         public double[]? Lo { get; set; }
 
@@ -193,6 +196,7 @@ namespace RobotWin.Studio.Analysis
         private static void DrawSeries(DrawingContext dc, PlotSeries s, Rect area, Func<double, double> X, Func<double, double> Y)
         {
             var pen = new Pen(new SolidColorBrush(s.Color), 1.4);
+            if (s.Dashed) pen.DashStyle = new DashStyle(new[] { 4.0, 3.0 }, 0);
             pen.Freeze();
             var geo = new StreamGeometry();
             using (var g = geo.Open())

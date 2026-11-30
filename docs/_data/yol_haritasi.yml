@@ -1804,7 +1804,8 @@ asamalar:
     ayrinti: Arızalı PLC'nin kontakları canlıymış gibi donup kalıyor; yorum alanına yazılamıyor.
     alan: PLC ve makineler
     oncelik: P1
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-01
     kaynak: U16
   - id: k10-k14
     baslik: Ortak, doğrulayan sayı alanı
@@ -2229,13 +2230,15 @@ asamalar:
     ayrinti: 'Görünümde tıklanan noktanın gerilmesi, sıcaklığı ya da hızı, Blender''ın "Sample" aracı gibi; değer bir iğneyle sahnede kalır.'
     alan: Render
     oncelik: P2
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-01
   - id: r-yuvalar
     baslik: 'Render: sonuç yuvaları'
     ayrinti: Aynı dünyanın birkaç render'ı pencerede yan yana tutulur, aralarında geçilir ve grafiklerde üst üste karşılaştırılır (Blender'ın Slot'ları).
     alan: Render
     oncelik: P2
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-01
   - id: k25-arayuz
     baslik: Kartın yalıtım düzeyi arayüzde
     ayrinti: 'ESP32 çiziminin nerede çalıştığı (korumalı alan / kendi süreci / uygulamanın içi) bugün olay günlüğünde; kartın denetçisinde ve durum çipinde de görünmeli (K25''in kalanı).'

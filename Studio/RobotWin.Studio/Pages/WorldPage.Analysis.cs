@@ -153,15 +153,31 @@ namespace RobotWin.Studio.Pages
                 w.SetColourScale((int)N(0), N(1), N(2), p.Length > 3 ? p[3] : null);
             }
 
+            // [r-deger] --render-pin fx:fy[,fx:fy…]: sample pins at those fractions of the view (a picture with pins)
+            int pi = Array.IndexOf(args, "--render-pin");
+            void Pins()
+            {
+                if (pi < 0 || pi + 1 >= args.Length) return;
+                foreach (var spot in args[pi + 1].Split(','))
+                {
+                    var xy = spot.Split(':');
+                    if (xy.Length == 2 && double.TryParse(xy[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double fx)
+                        && double.TryParse(xy[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double fy))
+                        w.PinAt(fx, fy);
+                }
+            }
+
             int fi = Array.IndexOf(args, "--analysis-file");
             if (fi >= 0 && fi + 1 < args.Length)
             {
-                // A saved render, replayed without computing it again.
-                w.ShowSaved(RobotTwin.CoreSim.Analysis.AnalysisResult.Load(args[fi + 1]));
+                // A saved render, replayed without computing it again ([r-yuvalar] several, comma-separated: one slot each).
+                foreach (var file in args[fi + 1].Split(','))
+                    w.ShowSaved(RobotTwin.CoreSim.Analysis.AnalysisResult.Load(file));
                 w.SetColourMode(mode);
                 if (_snapshotModes.Contains("vapour")) w.ShowVapourDensity(true);   // [vapour]
                 Scale();
                 w.SeekTo(seek);
+                Pins();
                 return;
             }
 
@@ -172,6 +188,7 @@ namespace RobotWin.Studio.Pages
                 if (_snapshotModes.Contains("vapour")) w.ShowVapourDensity(true);   // [vapour] "…:vapour": the render's density view
                 Scale();
                 w.SeekTo(seek);
+                Pins();
                 if (si >= 0 && si + 1 < args.Length) w.SaveResult(args[si + 1]);   // keep the result to replay or inspect
             }, System.Threading.Tasks.TaskScheduler.FromCurrentSynchronizationContext());
         }

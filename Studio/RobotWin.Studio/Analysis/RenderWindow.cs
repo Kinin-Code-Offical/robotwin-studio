@@ -183,6 +183,7 @@ namespace RobotWin.Studio.Analysis
             view.Children.Add(_detailsCard);
             view.Children.Add(BuildScalePanel());
             AttachThermalHover(view);   // [thermal] Analysis/RenderWindow.Thermal.cs
+            AttachPins(view);   // [r-deger] Analysis/RenderWindow.Pins.cs
             center.Children.Add(view);
             var bar = BuildTimeline();
             Grid.SetRow(bar, 1);
@@ -200,6 +201,7 @@ namespace RobotWin.Studio.Analysis
             _timer.Tick += (_, _) => Tick();
             Closed += (_, _) =>
             {
+                FollowCamera(false);
                 _timer.Stop();
                 _cancel?.Cancel();
             };
@@ -322,6 +324,7 @@ namespace RobotWin.Studio.Analysis
                 if (_cancel != null) _cancel.Cancel();
                 else _ = Render();
             };
+            panel.Children.Add(BuildSlots());   // [r-yuvalar] shown from the second result on
             panel.Children.Add(_render);
             var files = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 8, 0, 0) };
             foreach (var (b, icon) in new[] { (_open, "I.Folder"), (_save, "I.Save"), (_csv, "I.Export") })
@@ -502,6 +505,7 @@ namespace RobotWin.Studio.Analysis
             rightSide.Children.Add(IconToggle(_air, "I.Wind"));
             rightSide.Children.Add(IconToggle(_vapour, "I.Vapour"));
             rightSide.Children.Add(IconToggle(_follow, "I.Focus"));
+            rightSide.Children.Add(IconToggle(_sample, "I.Probe"));   // [r-deger] the sample tool's pins
             rightSide.Children.Add(IconToggle(_details, "I.Info"));
             DockPanel.SetDock(rightSide, Dock.Right);
             bar.Children.Add(rightSide);
@@ -757,7 +761,9 @@ namespace RobotWin.Studio.Analysis
 
         private void Show(AnalysisResult r)
         {
+            if (!_switchingSlot) AddSlot(r);   // [r-yuvalar] every result in its own slot (Analysis/RenderWindow.Slots.cs)
             _result = r;
+            RebindPins();   // [r-deger] the pins stay; those on a stress mesh find the same part's mesh in this result
             _unified.Load(r);
             _playback.Store = r.Channels;
             _playback.Liquids = r.Liquids;
@@ -835,7 +841,9 @@ namespace RobotWin.Studio.Analysis
                 var c = _result.Channels.Find((string)item.Tag);
                 if (c == null) continue;
                 var band = _result.Bands.TryGetValue(c.Name, out var bb) && bb.Lo.Length == t.Length ? bb : ((double[]?)null, (double[]?)null);
-                _plot.Series.Add(new PlotSeries { Name = c.Label + (band.Item1 != null ? $" (gölge: {_result.BandRuns} tolerans koşusu)" : string.Empty), Unit = c.Unit, X = t, Y = c.ToArray(), Lo = band.Item1, Hi = band.Item2, Color = LinePlot.Palette[k++ % LinePlot.Palette.Length] });
+                var color = LinePlot.Palette[k++ % LinePlot.Palette.Length];
+                _plot.Series.Add(new PlotSeries { Name = c.Label + (band.Item1 != null ? $" (gölge: {_result.BandRuns} tolerans koşusu)" : string.Empty), Unit = c.Unit, X = t, Y = c.ToArray(), Lo = band.Item1, Hi = band.Item2, Color = color });
+                foreach (var other in SlotSeries(c.Name, c.Label, c.Unit, color)) _plot.Series.Add(other);   // [r-yuvalar]
                 if (k >= 6) break;
             }
 
@@ -1022,6 +1030,7 @@ namespace RobotWin.Studio.Analysis
             var legend = new StringBuilder();   // [render-layout] the frame's details, in the card the Info toggle opens
             var hidden = new List<string>();
             double t0 = store.Time(0);
+            _stressModels.Clear();   // [r-deger] this frame's stress meshes, for the pins clicked on them
             _unified.Cursor = t + t0;
             _colorBar.Begin();
 
@@ -1050,6 +1059,7 @@ namespace RobotWin.Studio.Analysis
                 if (count > 0) _scene.CenterOn(sum / count, _framed ? 0 : AssemblySize(store, i) * 2.2);
                 _framed = true;
             }
+            UpdatePins(i, t);   // [r-deger]
             _legend.Text = legend.ToString().TrimEnd();
             _details.IsEnabled = _legend.Text.Length > 0;
             _colorBar.End();
@@ -1138,7 +1148,9 @@ namespace RobotWin.Studio.Analysis
                 var mat = new MaterialGroup();
                 mat.Children.Add(new DiffuseMaterial(HeatBrush));
                 mat.Children.Add(new EmissiveMaterial(HeatBrush) { Color = Color.FromRgb(170, 170, 170) });
-                g.Children.Add(new GeometryModel3D(mesh, mat) { BackMaterial = mat });
+                var model = new GeometryModel3D(mesh, mat) { BackMaterial = mat };
+                _stressModels[model] = st;   // [r-deger]
+                g.Children.Add(model);
                 hidden.Add(st.ObjectId);
                 if (vib) continue;
                 double ratio = f.MaxVonMises / Math.Max(1, st.Yield);

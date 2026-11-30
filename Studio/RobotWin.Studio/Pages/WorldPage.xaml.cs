@@ -2090,7 +2090,8 @@ namespace RobotWin.Studio.Pages
             if (Environment.GetEnvironmentVariable("ROBOTWIN_LADDER") == "1" && select != null && World?.Objects.FirstOrDefault(o => o.Name == select) is { } plc)
             {
                 var ladder = RobotTwin.CoreSim.Industrial.LdProgram.Load(plc.Parameters.TryGetValue("ladder", out var json) ? json : string.Empty);
-                var editor = new LadderWindow(ladder, _ => { }, name => _session.Physics?.PlcOf(plc.Id)?.Program?.Read(name) ?? double.NaN, plc.Name) { Owner = Window.GetWindow(this) };
+                var editor = new LadderWindow(ladder, _ => { }, name => _session.Physics?.PlcOf(plc.Id)?.Program?.Read(name) ?? double.NaN, plc.Name,
+                    () => PlcBand(plc.Id), () => _session.Physics?.RestartPlc(plc.Id)) { Owner = Window.GetWindow(this) };
                 editor.Show();
                 App.SnapshotTarget = editor.Content as FrameworkElement;
             }
