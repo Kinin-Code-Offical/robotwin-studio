@@ -131,6 +131,7 @@ namespace RobotTwin.CoreSim.Automation
                 // [route] With the app's pin positions (a baked geometry file) the cables are the same physical ropes as in
                 // the app: routed, laid, settled, colliding and pulling on their plugs.
                 if (World.Cables.Any(c => Geometry.PinsOf(c) != null)) Physics.AttachCables(World, Geometry.PinsOf, 320);
+                NoteCables();
                 Physics.DriveOverride = DrivePort;
                 BindMotionSensors();
             }
@@ -992,6 +993,43 @@ namespace RobotTwin.CoreSim.Automation
         }
 
         // ================================================================ describe
+
+        /// <summary>
+        /// [h11] How the cables are simulated: none (the world has none), on (every one a rope), partial, off. A cable
+        /// is a rope only with its plugs' places, which come from the app's models (a baked geometry file beside the world,
+        /// --bake-geometry); without them it carries its current but no physics (no sag, no pull, no snag).
+        /// </summary>
+        public string CablePhysics { get; private set; } = "none";
+
+        /// <summary>[h11] The cables that run without physics (no plug positions in the geometry).</summary>
+        public int CablesWithoutPhysics { get; private set; }
+
+        /// <summary>[h11] baked, stale (a baked file made from another state of the world), approximate or app.</summary>
+        public string GeometrySource { get; private set; } = "app";
+
+        /// <summary>[h11] Says when cables run without physics and when the geometry is older than the world, once at the start.</summary>
+        private void NoteCables()
+        {
+            GeometrySource = Geometry is BakedGeometry b ? (b.WorldKey != null && b.WorldKey != BakedGeometry.KeyOf(World) ? "stale" : "baked")
+                : Geometry is ApproximateGeometry ? "approximate" : "app";
+            int total = World.Cables.Count, placed = World.Cables.Count(c => Geometry.PinsOf(c) != null);
+            CablesWithoutPhysics = total - placed;
+            CablePhysics = total == 0 ? "none" : placed == total ? "on" : placed == 0 ? "off" : "partial";
+            if (CablesWithoutPhysics > 0)
+                AddEvent(new RunnerEvent(0, "cables", RunnerEventKind.Warning,
+                    $"{CablesWithoutPhysics} of {total} cables have no plug positions and run without physics (no sag, pull or snag): " +
+                    "bake the world's geometry in the app (--bake-geometry) to give them their places"));
+            if (GeometrySource == "stale")
+                AddEvent(new RunnerEvent(0, "geometry", RunnerEventKind.Warning,
+                    "The baked geometry was made from another state of this world (objects or cables changed since): bake it again"));
+        }
+
+        protected override void StatusMore(JsonObject status)
+        {
+            status["cable_physics"] = CablePhysics;
+            if (CablesWithoutPhysics > 0) status["cables_without_physics"] = CablesWithoutPhysics;
+            status["geometry"] = GeometrySource;
+        }
 
         public override JsonObject Describe()
         {

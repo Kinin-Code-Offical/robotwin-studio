@@ -1210,7 +1210,19 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>Small random perturbation of the starting state on reset (domain randomisation).</summary>
         public abstract void Randomize(NoiseSource noise, double positionSigma, double yawSigmaRad);
 
-        public JsonObject Status() => new JsonObject
+        public JsonObject Status()
+        {
+            var s = StatusCore();
+            StatusMore(s);
+            return s;
+        }
+
+        /// <summary>What a kind of runner adds to its status (a world: how its cables and geometry are simulated).</summary>
+        protected virtual void StatusMore(JsonObject status)
+        {
+        }
+
+        private JsonObject StatusCore() => new JsonObject
         {
             ["kind"] = Kind,
             ["title"] = Title,

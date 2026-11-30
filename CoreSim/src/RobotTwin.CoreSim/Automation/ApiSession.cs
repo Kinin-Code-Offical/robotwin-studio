@@ -89,8 +89,26 @@ namespace RobotTwin.CoreSim.Automation
 
         // ================================================================ JSON-RPC framing
 
+        private int _busy;
+
+        /// <summary>[api-quick] Whether a request is being handled now (a light one asked meanwhile waits for its answer, not its turn).</summary>
+        public bool Busy => Volatile.Read(ref _busy) > 0;
+
         /// <summary>Handles one JSON-RPC request (or batch) line; returns the response line (null for notifications).</summary>
         public string? Handle(string line, ref bool authorized)
+        {
+            Interlocked.Increment(ref _busy);
+            try
+            {
+                return HandleLine(line, ref authorized);
+            }
+            finally
+            {
+                Interlocked.Decrement(ref _busy);
+            }
+        }
+
+        private string? HandleLine(string line, ref bool authorized)
         {
             JsonNode? node;
             try
@@ -131,9 +149,16 @@ namespace RobotTwin.CoreSim.Automation
         /// waited out a whole step for its ping (1.9 s behind a 30 s step, H16 of the 0.8.0 review). False: the request goes
         /// the usual way, in turn.
         /// </summary>
-        public bool TryQuick(string line, bool authorized, out string? response)
+        public bool TryQuick(string line, bool authorized, out string? response) => TryQuick(line, authorized, out response, out _);
+
+        /// <summary>
+        /// [api-quick] As <see cref="TryQuick(string, bool, out string?)"/>; <paramref name="later"/> says the request is a
+        /// light one that has no quick answer yet (a status asked while the session is busy but before a step has left one).
+        /// </summary>
+        public bool TryQuick(string line, bool authorized, out string? response, out bool later)
         {
             response = null;
+            later = false;
             if (_host.Token != null && !authorized) return false;
             JsonObject? req;
             try
@@ -156,7 +181,12 @@ namespace RobotTwin.CoreSim.Automation
                     result = Cancel();
                     break;
                 default:
-                    if (!(_stepStatus is { } status)) return false;   // no step running: in turn, from the session itself
+                    if (!(_stepStatus is { } status))
+                    {
+                        later = true;   // no step running (yet): in turn, from the session itself, unless one starts
+                        return false;
+                    }
+
                     result = JsonNode.Parse(status);
                     break;
             }

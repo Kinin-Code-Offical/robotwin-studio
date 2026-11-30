@@ -1751,7 +1751,8 @@ asamalar:
     ayrinti: Fiş konumu olmayan kablolar uyarısız fiziksiz kalıyor.
     alan: API ve Headless
     oncelik: P1
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-11-30
     kaynak: H11
     dis: 12.2, 17.5, 19.7
   - id: h14-sivi

@@ -131,7 +131,7 @@ Birimler: SI (m, s, rad, V, A, °C); adında belirtilen yerlerde (`rpy_deg`, `an
 | Yöntem | Parametreler | Sonuç |
 | --- | --- | --- |
 | `sim.step` | `dt`=0,01 (≤10), `steps`=1 (ya da `duration`), `actions?` (önce uygulanır, aşağıya bakın), `observe?` (adlar), `pace?`, `stop_on_failure?`, `events?` | `time`, `steps`, `sim_time`, `wall_time`, `rtf`, `halted`, `failed` (nesne kimlikleri), `events_pending`, `observation?`, `events?` |
-| `sim.status` | – | zaman, tohum, rtf, rtf_average, wall_time, halted, failed, boards (bir adım sürerken başka bir bağlantıdan sorulursa `stepping: {done, of}` da) |
+| `sim.status` | – | zaman, tohum, rtf, rtf_average, wall_time, halted, failed, boards, `cable_physics`, `geometry` (dünya kipinde; bir adım sürerken başka bir bağlantıdan sorulursa `stepping: {done, of}` da) |
 | `sim.cancel` | – | bir adım çalışıyorsa `true` (adım şimdiki diliminden sonra durur ve `"cancelled": true` ile yanıtlanır), yoksa `false` |
 | `events.poll` | `max?` | `[{time, source, kind: info\|warning\|failure\|impact, message, value}]` (boşaltılır) |
 
@@ -226,7 +226,7 @@ Sürme düzeyleri:
 ## Uygulamayla tam olarak aynı olmayanlar
 
 - ESP32 kartları ile kumandalar arasındaki Wi-Fi, BLE ve Bluetooth bağlantıları başsız koşuda da çalışır (`WorldRunner.Radio`: kumandanın `Input`'unu ayarlayarak sürün). IR kumandalar, sesler ve seri monitörün USB kablosuna bağlı oluşu başsız koşuda yoktur.
-- `RobotWin.Headless`, pişmiş geometri yoksa gövde boyutlarını veri sayfası ölçülerinden yaklaşık hesaplar (TT motor, 4×AA pil, ESP32, Nano ve Uno uygulamayla aynı; diğer parçalar kutu). Uygulamanın birebir gövdeleri için `RobotWinStudio.exe --api` ya da `--bake-geometry` kullanın.
+- `RobotWin.Headless`, pişmiş geometri yoksa gövde boyutlarını veri sayfası ölçülerinden yaklaşık hesaplar (TT motor, 4×AA pil, ESP32, Nano ve Uno uygulamayla aynı; diğer parçalar kutu). Uygulamanın birebir gövdeleri için `RobotWinStudio.exe --api` ya da `--bake-geometry` kullanın. Kablolar yalnız fişlerinin yeri bilinince halattır (sarkar, çeker, takılır); bu yerler pişmiş dosyadaki uygulama modellerinden gelir, yoksa kablo akımını taşır ama fiziği yoktur. `sim.status` durumu söyler: `cable_physics` (`none`, `on`, `partial`, `off`; `cables_without_physics` ile) ve `geometry` (`baked`, `stale`, `approximate`, `app`); başta bir uyarı olayı da söyler. Pişmiş dosya yapıldığı dünyanın bir anahtarını tutar; o günden beri değişmiş (nesneleri ya da kabloları) bir dünya dosyayı `geometry: "stale"` ve bir uyarıyla yükler: yeniden pişirin.
 - ESP32 kartları yalnızca çizim derleyebilen bir sunucuda çalışır (MSVC'li uygulama ya da MSVC kurulu makine); başsız araç onları boşta bırakır.
 - Eklem düzeyindeki eyleyici komutları ve sanal sensörler idealleştirilmiş eklemelerdir (yukarıda anlatıldı); pin ve sürücü komutları gerçek devreden geçer.
 - Işın izlemeli kamera düz renkli ve düşük çözünürlüklüdür: öğrenme hatları içindir, fotogerçekçi değildir.

@@ -355,6 +355,34 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>[route] The cable's plug positions as the app's models place them, when the file has them.</summary>
         public CablePins? PinsOf(WorldCable cable) => _pins.TryGetValue(cable.Id, out var p) ? p : (CablePins?)null;
 
+        /// <summary>[h11] The key of the world the file was made from (null in a file from before keys).</summary>
+        public string? WorldKey { get; private set; }
+
+        /// <summary>
+        /// [h11] What the geometry of a world depends on, as a short key: each object's identity, part, shape, size and
+        /// model, and each cable's ends and length (not where things stand, their names or colours). A file made from
+        /// another state of the world says so when it is loaded, rather than quietly giving old shapes and plugs.
+        /// </summary>
+        public static string KeyOf(WorldDocument world)
+        {
+            var inv = System.Globalization.CultureInfo.InvariantCulture;
+            var sb = new System.Text.StringBuilder();
+            foreach (var o in world.Objects.OrderBy(o => o.Id, StringComparer.Ordinal))
+            {
+                sb.Append(o.Id).Append('|').Append(o.Kind).Append('|').Append(o.PartId).Append('|').Append(o.PresetId).Append('|').Append(o.DesignId).Append('|')
+                  .Append(o.Shape).Append('|').Append(o.SizeX.ToString("R", inv)).Append('|').Append(o.SizeY.ToString("R", inv)).Append('|').Append(o.SizeZ.ToString("R", inv)).Append('|')
+                  .Append(o.MeshName).Append('|').Append(o.ModelSource).Append('|').Append(o.Link).Append('|').Append(o.MirroredLeads).Append('|')
+                  .Append(o.MassKg?.ToString("R", inv)).Append('|').Append(o.Material).Append('\n');
+            }
+
+            foreach (var c in world.Cables.OrderBy(c => c.Id, StringComparer.Ordinal))
+                sb.Append(c.Id).Append('|').Append(c.A.ObjectId).Append('.').Append(c.A.Pin).Append('|').Append(c.B.ObjectId).Append('.').Append(c.B.Pin).Append('|')
+                  .Append(c.Length.ToString("R", inv)).Append('|').Append(c.Awg.ToString("R", inv)).Append('\n');
+            using var sha = System.Security.Cryptography.SHA256.Create();
+            var hash = sha.ComputeHash(System.Text.Encoding.UTF8.GetBytes(sb.ToString()));
+            return string.Concat(hash.Take(8).Select(b => b.ToString("x2", inv)));
+        }
+
         /// <summary>Writes every object's geometry and cable length of <paramref name="world"/> as JSON.</summary>
         public static string Export(WorldDocument world, IWorldGeometry geometry)
         {
@@ -394,7 +422,7 @@ namespace RobotTwin.CoreSim.Automation
                 if (geometry.PinsOf(c) is { } p) pins[c.Id] = new JsonObject { ["a"] = J.VExact(p.A), ["b"] = J.VExact(p.B) };
             }
 
-            var root = new JsonObject { ["format"] = "robotwin.world-geometry", ["version"] = 1, ["title"] = world.Title, ["objects"] = objects, ["cables"] = cables };
+            var root = new JsonObject { ["format"] = "robotwin.world-geometry", ["version"] = 1, ["title"] = world.Title, ["world"] = KeyOf(world), ["objects"] = objects, ["cables"] = cables };
             if (pins.Count > 0) root["pins"] = pins;
             return root.ToJsonString(new JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
         }
@@ -403,6 +431,7 @@ namespace RobotTwin.CoreSim.Automation
         {
             var baked = new BakedGeometry(fallback);
             var root = JsonNode.Parse(json) as JsonObject ?? throw new InvalidDataException("geometry json");
+            baked.WorldKey = root["world"] is JsonValue key && key.TryGetValue(out string? k) ? k : null;
             if (root["objects"] is JsonObject objects)
             {
                 foreach (var kv in objects)

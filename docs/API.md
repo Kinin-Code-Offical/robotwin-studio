@@ -176,7 +176,7 @@ firmware ≈ 0.8× (cycle-accurate AVR emulation). Use more processes for throug
 | Method | Params | Result |
 |---|---|---|
 | `sim.step` | `dt`=0.01 (≤10), `steps`=1 (or `duration`), `actions?` (applied first, see below), `observe?` (names), `pace?`, `stop_on_failure?`, `events?` | `time`, `steps`, `sim_time`, `wall_time`, `rtf`, `halted`, `failed` (object ids), `events_pending`, `observation?`, `events?` |
-| `sim.status` | – | time, seed, rtf, rtf_average, wall_time, halted, failed, boards (while a step runs, asked from another connection: also `stepping: {done, of}`) |
+| `sim.status` | – | time, seed, rtf, rtf_average, wall_time, halted, failed, boards, `cable_physics`, `geometry` (world mode; while a step runs, asked from another connection: also `stepping: {done, of}`) |
 | `sim.cancel` | – | `true` when a step was running (it stops after its current slice and answers with `"cancelled": true`), else `false` |
 | `events.poll` | `max?` | `[{time, source, kind: info\|warning\|failure\|impact, message, value}]` (drained) |
 
@@ -308,7 +308,11 @@ Arming in altitude mode centres the throttle (0.5) and holds the current height 
   not part of headless runs.
 * `RobotWin.Headless` approximates body geometry from datasheet sizes when no baked geometry exists (TT motor, ESP32, Nano, Uno
   and 4×AA pack match the app; other parts are boxes). `RobotWinStudio.exe --api` or `--bake-geometry` give the
-  app's exact bodies.
+  app's exact bodies. Cables are ropes (sag, pull, snag) only with their plugs' places, which come from the app's models
+  in the baked file; without them a cable carries its current but no physics. `sim.status` says how it is:
+  `cable_physics` (`none`, `on`, `partial`, `off`, with `cables_without_physics`) and `geometry` (`baked`, `stale`,
+  `approximate`, `app`), and a warning event says so once at the start. A baked file keeps a key of the world it was
+  made from; a world changed since (objects or cables) loads it with `geometry: "stale"` and a warning: bake it again.
 * ESP32 boards run only when the host can build sketches (the app with MSVC); the headless tool leaves them idle.
 * Joint-level actuator commands and virtual sensors are idealised additions (documented above); pin and driver
   commands go through the real circuit.

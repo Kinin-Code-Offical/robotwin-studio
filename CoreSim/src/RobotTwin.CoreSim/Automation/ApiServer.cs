@@ -95,6 +95,20 @@ namespace RobotTwin.CoreSim.Automation
             }
         }
 
+        /// <summary>
+        /// [api-quick] A light request's answer without waiting its turn: at once for ping and sim.cancel; for a status,
+        /// as soon as the step that holds the session leaves one, or in turn when the session is free.
+        /// </summary>
+        private bool Quick(string line, bool authorized, out string? response)
+        {
+            while (true)
+            {
+                if (_session.TryQuick(line, authorized, out response, out bool later)) return true;
+                if (!later || !_session.Busy || _stopping) return false;
+                Thread.Sleep(5);
+            }
+        }
+
         private void Serve(TcpClient client)
         {
             string endpoint = client.Client.RemoteEndPoint?.ToString() ?? "?";
@@ -125,7 +139,7 @@ namespace RobotTwin.CoreSim.Automation
                     string? response;
                     try
                     {
-                        if (_session.TryQuick(trimmed, auth, out var quick))
+                        if (Quick(trimmed, auth, out var quick))
                         {
                             response = quick;   // [api-quick] ping, sim.cancel, a running step's status: not in the queue
                         }
