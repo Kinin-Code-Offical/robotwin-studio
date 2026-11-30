@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **A recorded liquid's flow as a field:** `LiquidFlow` gives a recorded liquid's velocity anywhere in it at a frame (interpolated from its particles as the solver sees them, each particle's velocity its move since the frame before) and how much of a point is liquid; streamlines through it (fourth-order Runge–Kutta by arc length, closing on a vortex: in a pool turning as a solid the streamline keeps its 15.00 mm radius and closes after one turn, 93.7 mm for 2πr's 94.2), a section plane's speeds, seeds spread over the liquid and the particles' own paths. What the render's flow drawing reads.
+
 ## [0.8.1] - 2026-12-01 (Early access)
 
 ### Added

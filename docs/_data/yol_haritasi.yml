@@ -2233,6 +2233,31 @@ asamalar:
     oncelik: P2
     durum: yapilacak
     kaynak: K25
+  - id: f-turbulans
+    baslik: Sıvıda parçacıktan küçük türbülans
+    ayrinti: 'Smagorinsky girdap viskozitesi (C_s 0,12, Dalrymple ve Rogers 2006): parçacık aralığının altındaki girdaplar momentumu komşulara taşıyor. Dibe çarpan bloğun sıkıştırdığı jet artık bardaktan çıkmıyor (8 koşuda 74–99 mm, önce 200 mm''ye kadar); baraj yıkılması deneye biraz yaklaştı (+2,7 … +7,5 %).'
+    alan: Sıvı ve ısı
+    durum: bitti
+    tarih: 2026-11-30
+    commit: 243ef048
+  - id: f-akis-alani
+    baslik: Sıvının akış alanı kayıttan
+    ayrinti: 'Kaydedilen bir sıvının bir anki akışı bir alan olarak (LiquidFlow): her noktada hızı ve ne kadarının sıvı olduğu (parçacıklardan SPH ile), akım çizgileri (dördüncü dereceden Runge–Kutta; dönen havuzda yarıçap 15,00 mm sabit, tek turda kapanıyor), bir kesit düzleminin hızları ve parçacıkların kendi yolları. r-akiskan''ın sıvı çizimi bunu kullanacak.'
+    alan: Render
+    durum: bitti
+    tarih: 2026-11-30
+  - id: f-hava-3b
+    baslik: Hava akışının üç boyutlu alanı kayıtta
+    ayrinti: 'Hava akışı kayıtta bugün orta kesitin hızı ve basıncı, üç boyutta yalnız hız büyüklüğü, rüzgâr tünelinin hazır akım çizgileri ve duman parçacıkları olarak duruyor. Seçilen bir kesitte hız ve basınç ile zamanla akan akım çizgileri için hızın üç bileşeni ve basınç, kabalaştırılmış ızgarada her karede kaydedilmeli.'
+    alan: Render
+    oncelik: P2
+    durum: yapilacak
+  - id: f-yuzey-basinci
+    baslik: Sıvının parçalara bastığı yüzey basıncı
+    ayrinti: 'Sıvının bir parçaya uyguladığı toplam kuvvet var; yüzeye dağılımı yok. Duvara değen her parçacığın basıncı yüzeyde bir haritaya toplanıp kaydedilmeli (r-akiskan''ın "gövde yüzeyinde basınç" çizimi için; bir bardağın tabanı ve yan duvarı hidrostatikle karşılaştırılarak doğrulanır).'
+    alan: Sıvı ve ısı
+    oncelik: P2
+    durum: yapilacak
 - id: s010
   surum: '0.10'
   ad: AI ve Headless platformu
@@ -3237,6 +3262,25 @@ asamalar:
     durum: bitti
     tarih: 2026-11-30
     commit: 11af78bc
+  - id: f-kiragi
+    baslik: Kırağı ve buzlanma
+    ayrinti: 'Çiy bugün hep su. Sıfırın altındaki bir yüzeyde odanın nemi buz olarak (kırağı) toplanmalı: süblimleşme ısısıyla, yüzeyin ısıl direncini artıran bir tabaka olarak; ısınınca erir ve damlar.'
+    alan: Sıvı ve ısı
+    oncelik: P3
+    durum: yapilacak
+  - id: f-islak-surtunme
+    baslik: Islak yüzeyde sürtünme
+    ayrinti: 'Yoğuşma, çiy ya da dökülen sıvı iki parçanın değdiği yüzeyi ıslattığında sürtünme düşmeli (su filmi, kayganlaşma); film kuruyunca eski hâline dönmeli. Temas çözücüsü ile sıvının ıslattığı alan bugün birbirini görmüyor.'
+    alan: Sıvı ve ısı
+    oncelik: P3
+    durum: yapilacak
+  - id: f-sikisma-filmi
+    baslik: Sıvı içinde yaklaşan iki parça arasındaki sıkışma filmi
+    ayrinti: 'Parçacık aralığından dar bir aralıkta sıkışan sıvı çözülemiyor; sıvının yaklaşmaya direnci (ataletli ve viskoz sıkışma filmi) iki parça arasında doğrudan uygulanmalı. Islanmayan bardağa düşen blok bir koşuda 57 mm sekiyor ve suyu 170 mm''ye sıçratıyor (h14-sivi''nin kalanı).'
+    alan: Sıvı ve ısı
+    oncelik: P2
+    durum: yapilacak
+    kaynak: H14
 - id: s013
   surum: '0.13'
   ad: Performans ve donanım
