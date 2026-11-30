@@ -1683,6 +1683,7 @@ asamalar:
     oncelik: P1
     durum: bitti
     tarih: 2026-11-30
+    commit: 2e22c9da
     kaynak: H3
     dis: '9.7'
   - id: h4
@@ -1726,11 +1727,12 @@ asamalar:
     kaynak: H14
   - id: h14-buhar
     baslik: Windows ile Linux aynı sonucu versin
-    ayrinti: 'Damlamanın Linux''ta kesilmesi platformdan değil kaostan: milyarda bir kelvin farklı koşuların üçte ikisi damlatmıyordu (kapağın altına sıçrayan parça yüzey sanılıyordu). Buhar artık havuzun serbest yüzeyinden çıkıyor, koşular %1 içinde. Altın iz testi var (GoldenTraceTests); Linux''ta CI işiyle (h14-ci) doğrulanacak.'
+    ayrinti: 'Damlamanın Linux''ta kesilmesi platformdan değil kaostandı: milyarda bir kelvin farklı koşuların üçte ikisi damlatmıyordu (kapağın altına sıçrayan parça yüzey sanılıyordu). Buhar artık havuzun serbest yüzeyinden çıkıyor, koşular %1 içinde. Altın iz testi (GoldenTraceTests) ve dürtülmüş eşi Linux CI''da da geçiyor.'
     alan: Test ve CI
     oncelik: P1
-    durum: kismen
+    durum: bitti
     tarih: 2026-11-30
+    commit: d9857840
     kaynak: H14
   - id: h15-h16
     baslik: Python testleri CI'da, hafif istekler beklemeden
@@ -2163,10 +2165,11 @@ asamalar:
     eski: render 77 s sürdü
   - id: e-render-fizik
     baslik: Render analizlerinin fizik tabanı
-    ayrinti: Eski listede "genişletilecek" diye bırakıldı. Render bugün gerilme, kuvvet, hız, sıcaklık, elektrik, basınç, hava akışı ve buharı kaydediyor; kayda girmeyen çözücüler listelenip eklenmeli.
+    ayrinti: 'Render gerilme, kuvvet, hız, sıcaklık, elektrik, basınç, hava akışı, buhar ve parçalardaki yoğuşmayı kaydediyor; 30 Kasım''da kirişin parça parça gerilmesi, sıvının sıcaklığı ve en sıcak buharı da eklendi. Renk kiplerinin fizik tarafı (hangi kip, aralığı, bir anki değeri, sıvı parçacıklarının hızı) çekirdekte: RenderColourModes. Kalan: plakanın hücre gerilmeleri, parçanın içindeki sıcaklık alanı (bugün tek sıcaklık), radyo bağlantıları.'
     alan: Render
     oncelik: P3
-    durum: yapilacak
+    durum: kismen
+    tarih: 2026-11-30
     eski: render analizlerinin fizik tabanı
   - id: calisma
     baslik: Analiz bir pencere değil, bir belge
@@ -3155,6 +3158,7 @@ asamalar:
     oncelik: P3
     durum: bitti
     tarih: 2026-11-30
+    commit: 6fb8f1c7
     eski: yalnız oda neminden çiy
   - id: e-film
     baslik: Eğik yüzeyde film akışı
@@ -3163,6 +3167,7 @@ asamalar:
     oncelik: P3
     durum: bitti
     tarih: 2026-11-30
+    commit: b18bca95
     eski: eğik yüzeylerde film akışı
   - id: e-buhar-basinc
     baslik: Kapalı kapta buhar basıncı

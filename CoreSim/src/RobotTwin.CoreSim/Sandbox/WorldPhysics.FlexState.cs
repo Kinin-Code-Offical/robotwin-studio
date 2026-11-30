@@ -91,6 +91,13 @@ namespace RobotTwin.CoreSim.Sandbox
             public bool RootStatic, Yielded, Plastic;
             public FlexReading Last;
 
+            /// <summary>
+            /// [render] Each joint's section's von Mises stress at the last step (Pa), and the clamp's at a static root: what
+            /// colours the body by its stress in a replay.
+            /// </summary>
+            public double[]? Sections;
+            public double RootSection;
+
             // [shared] its material at its temperature: E and the yield stress follow StructuralMaterial's curves (a warm PLA
             // arm sags, past its glass transition it droops), from the build's values at 25 °C
             public StructuralMaterial? Material;
@@ -156,6 +163,24 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>[flex] The flexible body's stresses, deflection and yield now; null for any other object.</summary>
         public FlexReading? FlexStateOf(string objectId) =>
             _items.TryGetValue(objectId, out var it) && it.FlexInfo != null ? it.FlexInfo.Last : null;
+
+        /// <summary>
+        /// [render] A flexible beam's stress piece by piece now (Pa, von Mises): each piece carries the worse of the sections at
+        /// its two ends (the clamp's at a static root); null for a plate (its cells' stresses are not kept) or any other object.
+        /// </summary>
+        public double[]? FlexPieceStresses(string objectId)
+        {
+            if (!_items.TryGetValue(objectId, out var it) || it.FlexInfo is not { Sections: { } s } f || f.Plate != null || it.Flex == null) return null;
+            var pieces = new double[it.Flex.Count];
+            for (int k = 0; k < pieces.Length; k++)
+            {
+                double before = k == 0 ? (f.RootStatic ? f.RootSection : 0) : k - 1 < s.Length ? s[k - 1] : 0;
+                double after = k < s.Length ? s[k] : 0;
+                pieces[k] = Math.Max(before, after);
+            }
+
+            return pieces;
+        }
 
         /// <summary>Stresses of a section carrying moments about A and B and a torque T (N·m): (σ bending, τ, von Mises).</summary>
         private static (double Sigma, double Tau, double Equivalent) SectionStress(FlexInfo f, double ma, double mb, double t)
@@ -547,7 +572,8 @@ namespace RobotTwin.CoreSim.Sandbox
                 var rootTurn = root.Orientation;
                 double best = -1, bestM = 0, bestSigma = 0, bestTau = 0, where = 0;
 
-                void Section(double ma, double mb, double t, double at)
+                if (f.Sections == null || f.Sections.Length != f.Joints.Count) f.Sections = new double[f.Joints.Count];
+                void Section(double ma, double mb, double t, double at, int index)
                 {
                     var (sigma, tau, eq) = SectionStress(f, ma, mb, t);
                     if (f.ThermalStress != 0)
@@ -555,6 +581,9 @@ namespace RobotTwin.CoreSim.Sandbox
                         sigma += Math.Abs(f.ThermalStress);   // [shared] its thermal stress, on every section, at the bending's worse fibre
                         eq = Math.Sqrt(sigma * sigma + 3 * tau * tau);
                     }
+
+                    if (index >= 0) f.Sections![index] = eq;   // [render] each section's, for colouring the body
+                    else f.RootSection = eq;
 
                     if (eq <= best) return;
                     best = eq;
@@ -695,14 +724,14 @@ namespace RobotTwin.CoreSim.Sandbox
                         if (f.LockB) mb = Of(react, (it.FlexAxis + 2) % 3);
                     }
 
-                    Section(ma, mb, K.X * eT, at);
+                    Section(ma, mb, K.X * eT, at, i);
                     if (i == 0 && f.RootStatic)
                     {
                         // the clamp: the first joint's moment plus its shear's arm from the clamped end, in the root's frame
                         var arm = j.WorldAnchor - (root.Position + rootTurn.Rotate(Along(it.FlexAxis, -it.FlexLengths[0] / 2)));
                         var wall = rootTurn.Conjugate.Rotate(j.ReactionTorque + arm.Cross(j.ReactionForce));
                         double Comp(Vec3 v, int axis) => axis == 0 ? v.X : axis == 1 ? v.Y : v.Z;
-                        Section(Comp(wall, (it.FlexAxis + 1) % 3), Comp(wall, (it.FlexAxis + 2) % 3), Comp(wall, it.FlexAxis), 0);
+                        Section(Comp(wall, (it.FlexAxis + 1) % 3), Comp(wall, (it.FlexAxis + 2) % 3), Comp(wall, it.FlexAxis), 0, -1);
                     }
                 }
 

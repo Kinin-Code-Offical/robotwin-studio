@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **The render records what colours a replay:** a flexible beam's stress piece by piece (each piece the worse of the sections at its ends, the clamp's at a static root: a 300 mm steel ruler under its own weight 20.74 MPa at the clamp falling to 0.05 at its tip), a liquid's temperature and its hottest vapour, each as the render's channels. The colour modes' physics (which modes a recording can show, each one's range over the run, an object's value at a time, a liquid's particle speeds between frames) is in the core (`RenderColourModes`), for the render window and the headless tool alike.
+
 - **Dew from the room's own moisture:** a part colder than the room air's dew point gathers its moisture with no liquid in the world (a cold can sweats), by the heat-mass analogy over its surface in the air with the same h that cools it, and takes its latent heat; nothing gathers where it rests on something. Warmer than the dew point, condensate dries back into the room over the area it wets (a 10 µm film at least) and cools the part; not where steam touches it. Its drops run and fall like steam's; with no water in the world a falling drop becomes water made for it (*Condensed water*), drawn live and in the render. A 60 mm steel block at 5 °C in a 25 °C room at 60 % gathers 15.1 mg in 10 s, and its latent heat (38.27 J) is the extra warming over its twin in a dry room (38.21 J); on a 5 °C plate standing in a 35 °C room at 90 % the first drop falls at 55 s. Each part's condensate is a channel of the render (*condensate on it*).
 
 ## [0.8.1] - 2026-12-01 (Early access)

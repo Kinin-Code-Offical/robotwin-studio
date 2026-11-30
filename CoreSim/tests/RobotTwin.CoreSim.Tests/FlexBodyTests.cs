@@ -142,6 +142,29 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True(store.Find("flex/" + ruler.Id + "/safety")![last] > 5);
         }
 
+        /// <summary>
+        /// [render] The ruler's stress piece by piece, what colours it in a replay: highest at the clamp (the body's own reading),
+        /// falling towards the free tip as its moment q·(L − x)²/2 does, and recorded as the render's channels.
+        /// </summary>
+        [Fact]
+        public void EachPieceOfTheRulerCarriesItsSectionsStress()
+        {
+            var (w, ruler, _) = Ruler(0.3);
+            var p = WorldPhysics.Build(w, Geometry, null);
+            var store = new RobotTwin.CoreSim.Analysis.Recording.ChannelStore();
+            var poses = RobotTwin.CoreSim.Analysis.AnalysisRun.PoseRecorder(w, store);
+            for (int i = 0; i < 3000; i++) p.Advance(1e-3, null);
+            store.BeginSample(p.Scene.Time);
+            RobotTwin.CoreSim.Analysis.AnalysisRun.RecordPoses(p, store, poses, w);
+            var pieces = p.FlexPieceStresses(ruler.Id)!;
+            var s = p.FlexStateOf(ruler.Id)!.Value;
+            _out.WriteLine("pieces (MPa): " + string.Join(" ", pieces.Select(x => (x / 1e6).ToString("F2", System.Globalization.CultureInfo.InvariantCulture))) + $"; the body's {s.EquivalentStress / 1e6:F2}");
+            Assert.Equal(s.EquivalentStress, pieces[0], 6);
+            for (int i = 1; i < pieces.Length; i++) Assert.True(pieces[i] <= pieces[i - 1] * 1.02 + 1e3, $"piece {i} carries no more than the one nearer the clamp");
+            Assert.True(pieces[^1] < 0.05 * pieces[0], "its free tip carries next to nothing");
+            for (int i = 0; i < pieces.Length; i++) Assert.Equal(pieces[i] / 1e6, store.Find("flexs/" + ruler.Id + "/" + i)![0], 9);
+        }
+
         /// <summary>RW_FLEX_WORLD_SAVE=&lt;file.rwworld&gt;: a 0.5 m steel strip held at one end with a weight at its tip, to run in the app.</summary>
         [Fact]
         public void AWorldWithAFlexibleStripCanBeSaved()

@@ -34,6 +34,8 @@ namespace RobotTwin.CoreSim.Analysis
             public Channel? LiquidVapourPeak, LiquidMistPeak;   // [vapour] its densest puff's vapour and mist (what the views show)
             public Channel? Wet;   // [vapour] the condensate on it now (a liquid's steam, the room's dew)
             public Channel[]? FlexPieces;   // 7 per piece: x y z qw qx qy qz
+            public Channel[]? FlexPieceStress;   // [render] each piece's stress (MPa), for colouring the body in the replay
+            public Channel? LiquidTemp, LiquidVapourTemp;   // [render] a liquid's temperature and its hottest puff's
         }
 
         internal static List<PoseChannels> PoseRecorder(WorldDocument world, ChannelStore store)
@@ -96,6 +98,14 @@ namespace RobotTwin.CoreSim.Analysis
                     // every piece (a plate's lattice too: as a beam's count, a plate's replay found too few and drew it flat)
                     int pieces = WorldPhysics.FlexPieceSizes(o)?.Count ?? WorldPhysics.FlexSegments(o) + 1;
                     pc.FlexPieces = new Channel[pieces * 7];
+                    // [render] a beam's stress piece by piece (a plate's cells' are not kept)
+                    if (WorldPhysics.FlexPlateFor(o, WorldPhysics.FlexSize(o)) == null)
+                    {
+                        pc.FlexPieceStress = new Channel[pieces];
+                        for (int i = 0; i < pieces; i++)
+                            pc.FlexPieceStress[i] = store.Get("flexs/" + id + "/" + i, o.Name + " · parça " + i + " gerilmesi", "MPa", "Sahne/Gerilme (oynatma)");
+                    }
+
                     string[] keys = { "px", "py", "pz", "qw", "qx", "qy", "qz" };
                     for (int i = 0; i < pieces; i++)
                         for (int k = 0; k < 7; k++)
@@ -113,6 +123,8 @@ namespace RobotTwin.CoreSim.Analysis
                     pc.LiquidCondensed = Liquid("condensed", "parçalarda yoğuşan", "g");
                     pc.LiquidVapourPeak = Liquid("vapour_peak", "en yoğun buharı (odanınkinin üstünde)", "g/m³");
                     pc.LiquidMistPeak = Liquid("mist_peak", "en yoğun sisi", "g/m³");
+                    pc.LiquidTemp = Liquid("temp", "sıvı sıcaklığı", "°C");
+                    pc.LiquidVapourTemp = Liquid("vapour_temp", "en sıcak buharı", "°C");
                 }
 
                 if (o.Parameters.ContainsKey("parachute"))
@@ -194,6 +206,12 @@ namespace RobotTwin.CoreSim.Analysis
                         double[] v = { pp.X, pp.Y, pp.Z, pq.W, pq.X, pq.Y, pq.Z };
                         for (int k = 0; k < 7; k++) store.Set(p.FlexPieces[i * 7 + k], v[k]);
                     }
+
+                    if (p.FlexPieceStress != null)
+                    {
+                        var stresses = physics?.FlexPieceStresses(p.Id);
+                        for (int i = 0; i < p.FlexPieceStress.Length; i++) store.Set(p.FlexPieceStress[i], (stresses != null && i < stresses.Length ? stresses[i] : 0) / 1e6);
+                    }
                 }
 
                 if (p.LiquidMass != null)
@@ -209,17 +227,20 @@ namespace RobotTwin.CoreSim.Analysis
                     store.Set(p.LiquidVapour!, vapour.InAir * 1000);
                     store.Set(p.LiquidMist!, vapour.Mist * 1000);
                     store.Set(p.LiquidCondensed!, vapour.Condensed * 1000);
-                    double densest = 0, misty = 0;
+                    double densest = 0, misty = 0, hottest = world.Environment.AmbientC;
                     if (liquid != null && physics != null)
                         foreach (var v in physics.Vapour)
                         {
                             if (v.Source != liquid) continue;
                             densest = Math.Max(densest, v.VapourDensity);
                             misty = Math.Max(misty, v.MistDensity);
+                            hottest = Math.Max(hottest, v.Temperature);
                         }
 
                     store.Set(p.LiquidVapourPeak!, densest * 1000);
                     store.Set(p.LiquidMistPeak!, misty * 1000);
+                    store.Set(p.LiquidTemp!, liquid?.Temperature ?? world.Environment.AmbientC);
+                    store.Set(p.LiquidVapourTemp!, hottest);
                 }
 
                 if (p.ChuteOpen != null)
