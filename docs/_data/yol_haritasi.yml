@@ -2303,7 +2303,8 @@ asamalar:
     ayrinti: 'Render''ın örnek iğnesi FEM ağlarında yüzey üçgeninden ara değerlenmiş gerilmeyi veriyor; esnek gövdelerin (cetvel, plaka) parça parça renklendirilen gerilmesinde ise hızı gösteriyor. İğne esnek gövdenin parça gerilmesini de okumalı.'
     alan: Render
     oncelik: P3
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-01
 - id: s010
   surum: '0.10'
   ad: AI ve Headless platformu

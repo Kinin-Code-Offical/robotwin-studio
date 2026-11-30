@@ -29,6 +29,9 @@ namespace RobotWin.Studio.Analysis
             public string ObjectId = string.Empty;
             public Vec3 Local;                    // in the part's recorded frame
             public StressResult? Stress;          // on a stress mesh: its surface triangle's nodes and weights
+            public int FlexPiece = -1;            // [r-esnek-igne] on a flexible body's piece: its index (channel flexs/<id>/<k>)
+            public GeometryModel3D? PieceModel;    // the piece's model and the point in it, so the pin bends with the piece
+            public Point3D PieceLocal;
             public int A, B, C;
             public double Wa, Wb, Wc;
             public Vec3 World;
@@ -98,6 +101,15 @@ namespace RobotWin.Studio.Analysis
                     pin.Wa = 1;
                     pin.Wb = pin.Wc = 0;
                 }
+            }
+            else if (_scene.ModelAt(at) is { } m && _scene.FlexPieceOf(m.Model) is { } fp && AnalysisRun.RecordedPose(_result.Channels, fp.ObjectId, i) is { } fpose)
+            {
+                // [r-esnek-igne] a flexible body's piece: its own stress channel; the point kept in the piece's own frame (the hit
+                // is in the body's frame, where the pieces are placed), so the pin rides the piece as the body bends
+                var piece = (GeometryModel3D)m.Model;
+                var toPiece = piece.Transform?.Value ?? Matrix3D.Identity;
+                if (toPiece.HasInverse) toPiece.Invert();
+                pin = new Pin { ObjectId = fp.ObjectId, Local = new Vec3(m.World.X, m.World.Y, m.World.Z), FlexPiece = fp.Piece, PieceModel = piece, PieceLocal = toPiece.Transform(m.World) };
             }
             else if (_scene.SurfacePointAt(at) is { } s)
             {
@@ -173,6 +185,12 @@ namespace RobotWin.Studio.Analysis
                 var pose = AnalysisRun.RecordedPose(store, p.ObjectId, i);
                 p.Shown = pose != null;
                 if (pose is not { } here) continue;
+                if (p.PieceModel != null)
+                {
+                    var inBody = (p.PieceModel.Transform?.Value ?? Matrix3D.Identity).Transform(p.PieceLocal);
+                    p.Local = new Vec3(inBody.X, inBody.Y, inBody.Z);   // where the bent piece has it now, in the body's frame
+                }
+
                 p.World = here.Position + here.Orientation.Rotate(p.Local);
                 string name = _world.Find(p.ObjectId)?.Name ?? p.ObjectId;
                 p.Text.Text = name + ": " + PinValue(p, i, t + t0, store);
@@ -191,6 +209,9 @@ namespace RobotWin.Studio.Analysis
                 double v = Interpolate(f.VonMises, p, st.NodeCount);
                 if (double.IsFinite(v)) return modeIx >= 0 ? (v * 100).ToString("0", inv) + " % (" + Shell.Lang.T("kip genliği") + ")" : "σ " + StressText(v);
             }
+
+            if (_mode.SelectedIndex == 0 && p.FlexPiece >= 0 && store.Find($"flexs/{p.ObjectId}/{p.FlexPiece}") is { } flex && i < flex.Count && double.IsFinite(flex[i]))
+                return "σ " + StressText(flex[i] * 1e6) + " (" + Shell.Lang.T("esnek parça") + " " + (p.FlexPiece + 1) + ")";   // the channel is in MPa
 
             if (_mode.SelectedIndex == 3 && SurfaceTemperature(p.ObjectId, new Point3D(p.Local.X, p.Local.Y, p.Local.Z)) is double temp)
                 return temp.ToString("0.0", inv) + " °C";

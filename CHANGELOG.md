@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **A pin on a flexible body reads its piece's stress:** in the stress view a pin on a bending ruler, plate or arch gives the stress of the piece under it (the recorded `flexs/<id>/<k>` channel) and rides the piece as the body bends.
 - **Replaced values are reported:** a size, mass, place or joint axis no part can have (NaN, ∞, 1e308), which the physics now replaces where it reads it, is listed in the Problems panel under "Run inputs" after the world starts (a row selects the part), and headless in `sim.status` as `input_issues` with a warning event each at the start.
 - **Joined bodies of very different masses are measured:** a weight hung from two hinged 10 g links opens the joints at rest by 0.017 mm at 1:1, 0.87 mm at 100:1 and 8.8 mm at 1000:1. More solver passes do not change it, because it is the soft constraint's give on the light link. The mechanics page's validity range now gives these figures, and the test keeps them (d20-13). The exact solve that removes the give is planned for 0.12 (d2-1).
 - **Undo in the ladder editor:** Ctrl+Z / Ctrl+Y (and the toolbar's arrows) step back and forth through every change of the ladder (cells, rungs, comments, variables; a burst of typing is one step), and closing it with unsaved changes asks whether to save, as the other editors do.

@@ -121,6 +121,19 @@ namespace RobotWin.Studio.World
             return found;
         }
 
+        /// <summary>[r-esnek-igne] The model in front at a screen point (any of the scene's), and the point it was met at.</summary>
+        public (Model3D Model, Point3D World)? ModelAt(Point screen)
+        {
+            (Model3D, Point3D)? found = null;
+            VisualTreeHelper.HitTest(_view, null, r =>
+            {
+                if (r is not RayMeshGeometry3DHitTestResult hit) return HitTestResultBehavior.Continue;
+                found = (hit.ModelHit, hit.PointHit);
+                return HitTestResultBehavior.Stop;
+            }, new PointHitTestParameters(screen));
+            return found;
+        }
+
         /// <summary>[r-deger] A world point on the view (this control's coordinates), and whether it is in front of the camera.</summary>
         public (Point Screen, bool Visible) ToScreen(Point3D world)
         {
