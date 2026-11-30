@@ -29,7 +29,7 @@ namespace RobotTwin.CoreSim.Tests
 
         private static string Fixture(string name) => Path.Combine(AppContext.BaseDirectory, "Fixtures", name);
 
-        [Fact]
+        [WindowsFact]
         public void ReadsAStepPartAsAMeshInMetres()
         {
             Assert.True(OcctBridge.Available, OcctBridge.LoadError);
@@ -44,7 +44,7 @@ namespace RobotTwin.CoreSim.Tests
             Assert.All(mesh.Indices, i => Assert.InRange(i, 0, mesh.Vertices.Count - 1));
         }
 
-        [Fact]
+        [WindowsFact]
         public void WritesAMeshAsAStepSolidThatReadsBack()
         {
             Assert.True(OcctBridge.Available, OcctBridge.LoadError);
@@ -69,7 +69,7 @@ namespace RobotTwin.CoreSim.Tests
             }
         }
 
-        [Fact]
+        [WindowsFact]
         public void AMissingFileOrABadFileSaysWhy()
         {
             Assert.True(OcctBridge.Available, OcctBridge.LoadError);
