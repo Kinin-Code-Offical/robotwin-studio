@@ -31,7 +31,7 @@ Temaslar ve eklemler hız düzeyinde kısıt olarak çözülür (Catto'nun "soft
 \lambda = -\,m_\text{eff}\,\big(J\mathbf{v} + \beta\,C/h\big)\,\gamma, \qquad m_\text{eff} = \left(J M^{-1} J^\top\right)^{-1}
 ```
 
-$`C`$ kısıtın ihlali (iç içe geçme derinliği, eklem kayması), $`\beta`$ yumuşak konum düzeltmesi, $`\gamma`$ yumuşatma katsayısıdır. Kısıtlar Gauss-Seidel sırasıyla 4 kez geçilir, ardından 2 gevşetme geçişi yapılır; önceki adımın itmeleriyle başlanır (sıcak başlatma).
+$`C`$ kısıtın ihlali (iç içe geçme derinliği, eklem kayması), $`\beta`$ yumuşak konum düzeltmesi, $`\gamma`$ yumuşatma katsayısıdır. Kısıtlar Gauss-Seidel sırasıyla 4 kez geçilir, ardından 2 gevşetme geçişi yapılır; önceki adımın itmeleriyle başlanır (sıcak başlatma). Gevşetme konumlar ilerledikten sonra yapıldığı için eklemlerin bağlantı noktalarının kolları ve menteşenin eksenleri o ana kadar cisimlerle birlikte döndürülür: gevşetme, bağlantı noktalarının şimdiki yerinde çözülür. Adımın başındaki kollarla çözülünce her eklem enerji ve açısal momentum kaybediyordu: sürtünmesiz bir çift sarkaç 20 s'de salınım enerjisinin yarısını kaybediyordu.
 
 | Kısıt | Ne sağlar |
 | --- | --- |
@@ -154,5 +154,5 @@ Modelin doğruluğu aşağıdaki aralıkta ölçülmüştür; her sayının test
 | Temas | Sert ve çok sönümlü bir yay gibi davranan yumuşak kısıt: yük altında mikrometreler kadar iç içe geçer, eğik bir arayüzün basılan tarafı geri iter | Düşen kutunun merkezi 0,5 ms'de 29,999 mm, 4 ms'de 29,936 mm (teori 30); yirmi bloklu (2 m) yığının tepesi 20 s'de 0,029 mm kayar | Deformasyonlu temas alanı, yüzey pürüzlülüğü. Çok yüksek yığınlar: 0,5 ms'de otuz blok 1 mm kadar salınır, kırk blok yavaşça kayar; 2 ms'de on beş blok durur, yirmisi devrilir |
 | Sürtünme | Coulomb, statik ve kinetik μ ayrı, malzeme çiftinden; temasın yapışık mı kayıyor mu olduğu adımın başındaki harekete bakar | Ahşap üstünde ahşap (μs 0,50): kutu 25°'lik eğimde (sınır 26,6°) 30 s'de 0,000 mm sürünür, 2 ms'de de; 30°'de kopar ve 2,357 m/s² ile kayar (teori 2,356) | Yağlanma, sıcaklıkla değişen μ, yapış-kay titreşiminin frekansı |
 | Kütle oranı | Ardışık itme (4 geçiş + 2 gevşetme) | 100 kat ağır bloğu taşıyan hafif blok zemine ve üstteki bloğa 0,16 mm gömülür | Bin katın üstündeki oranlar: ağır bir yük hafif ve uzun bir zincirden asılınca eklemler belirgin uzayabilir |
-| Eklemler | Hız düzeyinde kısıt + konum düzeltmesi | Sallanan beş halkalı zincirde ayrılma 0,05 mm (4 ms'de 0,54 mm) | Eklem boşluğu (backlash) ve esnemesi, dişli diş teması |
+| Eklemler | Hız düzeyinde kısıt + konum düzeltmesi | Sallanan beş halkalı zincirde ayrılma 0,05 mm (4 ms'de 0,54 mm); uzayda dönen menteşeli çift bir dakikada enerjisinin %1,6'sını, açısal momentumunun %2,6'sını kaybeder | Eklem boşluğu (backlash) ve esnemesi, dişli diş teması; sürtünmesiz eklemlerde bile yumuşak adım hafifçe sönümler: kaotik çift sarkaç 1 ms adımda dakikada salınım enerjisinin %20'sini kaybeder |
 | Hızlı cisimler | İnce ve hızlı cisimde alt adım artar (sürekli çarpışma) | Pervane ve mermi gibi parçalar duvarın öbür yanına geçmez | Ses üstü hızlar, darbe dalgaları |

@@ -967,6 +967,7 @@ namespace RobotTwin.CoreSim.Mechanics
 
             IntegrateWeldPositions(h);   // [weld]
 
+            TurnJointArms();   // [solver] the relaxation solves where the anchors are now
             if (_islandCount < 2) RelaxIsland(-1);
             else ForIslands(_relax ??= RelaxIsland);
             for (int i = 0; i < _rowCount; i++) Joints[_rows[i].Joint].Impulse[_rows[i].Slot] = _rows[i].Acc;   // [solver] the rows' impulses back to their joints
@@ -2406,6 +2407,49 @@ namespace RobotTwin.CoreSim.Mechanics
                 j.PointImpulse += imp;
                 ApplyJointImpulse(pr.P, pr.C, pr.RP, pr.RC, imp);
             }
+        }
+
+        /// <summary>
+        /// [solver] The joints' anchor arms turned with their bodies over the substep, before the relaxation, as Box2D's relax
+        /// does: it removes the velocity along each joint where its anchors are now. With the arms of the substep's start it
+        /// pushed at points the bodies had turned away from, and every joint bled energy and angular momentum: a frictionless
+        /// double pendulum lost half its swing energy in 20 s (5 % with the arms turned), a hinged pair tumbling in space a
+        /// few per cent of its angular momentum.
+        /// </summary>
+        private void TurnJointArms()
+        {
+            for (int t = 0; t < _pointCount; t++)
+            {
+                ref var pr = ref _points[t];
+                pr.RC = Turned(pr.C, pr.RC);
+                if (pr.P >= 0) pr.RP = Turned(pr.P, pr.RP);
+            }
+
+            // a hinge's angular rows are about directions fixed in its parent (its axis, the two across it): turned with the
+            // parent, the same for both bodies (so the pair of torques stays equal and opposite), with their unit responses and
+            // their coupling to the hinge's point recomputed
+            for (int i = 0; i < _rowCount; i++)
+            {
+                ref var r = ref _rows[i];
+                if (!r.Angular || r.P < 0 || Joints[r.Joint].Kind != JointKind.Hinge || r.LP.LengthSquared > 0 || r.LC.LengthSquared > 0) continue;
+                r.AP = Turned(r.P, r.AP);
+                r.AC = -r.AP;
+                r.IAP = _state[r.P].InvI * r.AP;
+                r.IAC = _state[r.C].InvI * r.AC;
+                if (r.PointPlus1 > 0)
+                {
+                    ref var pr = ref _points[r.PointPlus1 - 1];
+                    r.U = PointCoupling(r.P, r.C, pr.RP, pr.RC, r.LP, r.AP, r.LC, r.AC);
+                }
+            }
+        }
+
+        /// <summary>An arm of a solver body turned by the body's rotation over the substep.</summary>
+        private Vec3 Turned(int slot, Vec3 r)
+        {
+            var dth = _state[slot].DTheta;
+            double a = dth.Length;
+            return a < 1e-12 ? r : Quat.FromAxisAngle(dth / a, a).Rotate(r);
         }
 
         private void FinishJoints(double h)
