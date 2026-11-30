@@ -20,14 +20,16 @@ namespace RobotWin.Headless
         private const string Usage = @"RobotWin.Headless — RobotWin Studio başsız simülatör / headless simulator
 
 Kullanım / usage:
-  RobotWin.Headless --api <port> [--host 127.0.0.1] [--allow-remote] [--token T] [--parent-pid PID]
+  RobotWin.Headless --api <port> [--host 127.0.0.1] [--allow-remote] [--token T | --no-token] [--workdir DIR] [--parent-pid PID]
                     [--world FILE.rwworld | --project FILE.rwproj | --example car|line-follower|obstacle-avoider|quadcopter]
                     [--seed N] [--no-firmware] [--firmware-dir DIR]
   RobotWin.Headless --run SECONDS (--world ... | --example ...) [--dt 0.01] [--seed N]   (toplu koşu / batch run, JSON on stdout)
   RobotWin.Headless --experiment SPEC.json [--world FILE.rwworld] [--out DIR]
                     (deney / experiment: runs.csv, summary.csv, report.md, experiment.json; 'progress n/total' on stdout)
 
---api 0 picks a free port; the line 'ROBOTWIN_API_READY port=<n>' on stdout tells launchers it is listening.
+--api 0 picks a free port; the line 'ROBOTWIN_API_READY port=<n> ... token=<t>' on stdout tells launchers it is listening.
+A client sends hello {""token"": t} first. Without --token a token is made for the run (--no-token: none, loopback only).
+The API reads and writes files only inside --workdir (default: the current folder).
 ";
 
         public static int Main(string[] args)
@@ -92,9 +94,10 @@ Kullanım / usage:
             }
 
             var address = IPAddress.Parse(Arg("--host") ?? "127.0.0.1");
-            if (!IPAddress.IsLoopback(address) && !Flag("--allow-remote"))
+            // [api-safe] a token (made when none is given), the workspace, worlds' servers local, a step's wall-clock limit
+            if (ApiServerSetup.Secure(host, address, Arg("--workdir"), Flag("--allow-remote"), Flag("--no-token")) is { } refused)
             {
-                Console.Error.WriteLine("Yerel olmayan adres için --allow-remote gerekli (ve --token önerilir).");
+                Console.Error.WriteLine(refused);
                 return 1;
             }
 
@@ -121,7 +124,7 @@ Kullanım / usage:
                 return 3;
             }
 
-            Console.WriteLine($"ROBOTWIN_API_READY port={server.Port} host={server.Address} backend=headless api={ApiSession.ApiVersion}");
+            Console.WriteLine(ApiServerSetup.ReadyLine(server, host));
             Console.Out.Flush();
 
             if (Arg("--parent-pid") is { } pidText && int.TryParse(pidText, out int pid))

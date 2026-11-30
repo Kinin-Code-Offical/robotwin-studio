@@ -62,9 +62,16 @@ flowchart LR
 | `RobotWinStudio.exe --api 5555 [--world f.rwworld]` | Uygulamanın kendisi, pencere açmadan: dünya gövdeleri uygulamanın 3B modellerinden gelir (arayüzle birebir aynı fizik), ESP32 çizimleri uygulamanın MSVC ayarlarıyla derlenir. |
 | `RobotWinStudio.exe --bake-geometry f.rwworld [--out g.json]` | Uygulamanın gövde geometrisini dünyanın yanına yazar (`f.rwworld.geometry.json`); başsız araç onu kendiliğinden kullanır. |
 
-Ortak seçenekler: `--seed N`, `--no-firmware`, `--firmware-dir KLASÖR` (`builtin:` hex dosyaları için), `--host ADRES --allow-remote` (geri döngü dışı), `--token T`. Aracı derlemek: `dotnet build tools/RobotWin.Headless -c Release` (çıktı `builds/RobotWin.Headless/Release/net10.0/`).
+Ortak seçenekler: `--seed N`, `--no-firmware`, `--firmware-dir KLASÖR` (`builtin:` hex dosyaları için), `--host ADRES --allow-remote` (geri döngü dışı), `--token T`, `--workdir KLASÖR`. Aracı derlemek: `dotnet build tools/RobotWin.Headless -c Release` (çıktı `builds/RobotWin.Headless/Release/net10.0/`).
 
 Sunucu varsayılan olarak yalnızca `127.0.0.1` üzerinde dinler. Başka bir makineden erişim için `--host 0.0.0.0 --allow-remote --token GIZLI` kullanın; istemci ilk çağrıda `hello {"token": "GIZLI"}` göndermelidir.
+
+**Güvenlik.**
+
+- **Belirteç varsayılan:** `--token T` verilmezse sunucu bu koşu için bir belirteç üretir ve hazır satırında yazar (`ROBOTWIN_API_READY port=5555 ... token=…`); istemci her şeyden önce `hello {"token": "…"}` gönderir (Python'daki `Server` bunu kendisi yapar). `--no-token` belirteci kapatır, yalnız yerel adreste.
+- **Dosyalar çalışma klasöründe:** `world.load`, `geometry`, `world.save`, `world.export_geometry` ve `firmware.set` yalnız `--workdir` içindeki yolları alır (varsayılan: sunucunun başlatıldığı klasör; göreli yollar ondan), her biri kendi uzantısıyla.
+- **Sınırlı istekler:** bir satır en çok 32 M karakter, bir toplu istek en çok 256 istek, tek bir `sim.step` duvar saatinde en çok 300 s (sonra `"truncated": true` ile döner); aynı anda en çok 16 istemci. İlk satırı JSON nesnesi ya da dizisi olmayan bağlantı (örneğin bir web sayfasının HTTP isteği) okunmadan kapatılır. Bir yöntemin hatası her zaman bir yanıttır, sunucunun sonu değil.
+- **Dünyaların ağ sunucuları yerel kalır:** API'den yüklenen bir dünya Modbus TCP ve OPC UA'yı yalnız 127.0.0.1'de sunar; sunucu `--allow-remote` ile başlatılmadıysa.
 
 ## Kablo protokolü
 

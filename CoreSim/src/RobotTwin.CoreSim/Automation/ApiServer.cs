@@ -28,6 +28,12 @@ namespace RobotTwin.CoreSim.Automation
             _session = session ?? throw new ArgumentNullException(nameof(session));
         }
 
+        /// <summary>[api-safe] The longest request line (characters): a line without an end grew the server to 1.68 GB.</summary>
+        public int MaxLineChars { get; set; } = 32 * 1024 * 1024;
+
+        /// <summary>[api-safe] Clients served at once; more are turned away.</summary>
+        public int MaxClients { get; set; } = 16;
+
         /// <summary>Runs a call on the right thread (the app passes its dispatcher); null = the client's thread.</summary>
         public Func<Func<string?>, string?>? Invoker { get; set; }
 
@@ -73,7 +79,17 @@ namespace RobotTwin.CoreSim.Automation
                 }
 
                 client.NoDelay = true;
-                lock (_clients) _clients.Add(client);
+                lock (_clients)
+                {
+                    if (_clients.Count >= MaxClients)
+                    {
+                        client.Dispose();   // [api-safe] the cap: the next client is turned away, the served ones go on
+                        continue;
+                    }
+
+                    _clients.Add(client);
+                }
+
                 var t = new Thread(() => Serve(client)) { IsBackground = true, Name = "RobotWin API client" };
                 t.Start();
             }
@@ -89,23 +105,42 @@ namespace RobotTwin.CoreSim.Automation
                 using var stream = client.GetStream();
                 using var reader = new StreamReader(stream, new UTF8Encoding(false), false, 1 << 16);
                 using var writer = new StreamWriter(stream, new UTF8Encoding(false), 1 << 16) { NewLine = "\n", AutoFlush = false };
+                bool first = true;
                 while (!_stopping)
                 {
-                    string? line = reader.ReadLine();
+                    string? line = ReadLine(reader, MaxLineChars, out bool tooLong);
+                    if (tooLong)
+                    {
+                        writer.Write($"{{\"jsonrpc\":\"2.0\",\"id\":null,\"error\":{{\"code\":{ApiException.InvalidRequest},\"message\":\"Satır çok uzun (en çok {MaxLineChars} karakter)\"}}}}\n");
+                        writer.Flush();
+                        break;
+                    }
+
                     if (line == null) break;
-                    if (line.Length == 0 || line.Trim().Length == 0) continue;
+                    string trimmed = line.Trim();
+                    if (trimmed.Length == 0) continue;
+                    if (first && !LooksLikeJsonRpc(trimmed)) break;   // [api-safe] an HTTP request (a web page's POST) or anything else: closed unread
+                    first = false;
                     bool auth = authorized;
                     string? response;
-                    if (Invoker != null)
+                    try
                     {
-                        response = Invoker(() =>
+                        if (Invoker != null)
                         {
-                            lock (_gate) return _session.Handle(line, ref auth);
-                        });
+                            response = Invoker(() =>
+                            {
+                                lock (_gate) return _session.Handle(line, ref auth);
+                            });
+                        }
+                        else
+                        {
+                            lock (_gate) response = _session.Handle(line, ref auth);
+                        }
                     }
-                    else
+                    catch (Exception ex) when (ex is not OutOfMemoryException && ex is not IOException && ex is not ObjectDisposedException)
                     {
-                        lock (_gate) response = _session.Handle(line, ref auth);
+                        // [api-safe] the session answers its own errors; anything left is still an answer, not the server's end
+                        response = $"{{\"jsonrpc\":\"2.0\",\"id\":null,\"error\":{{\"code\":{ApiException.InternalError},\"message\":{System.Text.Json.JsonSerializer.Serialize(ex.GetType().Name + ": " + ex.Message)}}}}}";
                     }
 
                     authorized = auth;
@@ -130,6 +165,37 @@ namespace RobotTwin.CoreSim.Automation
                 client.Dispose();
                 ClientChanged?.Invoke(endpoint, false);
             }
+        }
+
+        /// <summary>
+        /// [api-safe] The first line of a connection must be a JSON-RPC request (an object or a batch). A browser's request
+        /// ("POST / HTTP/1.1", its headers) is not: before this, the headers failed but a JSON line in the body ran, so any
+        /// web page could drive a local API with a plain-text POST.
+        /// </summary>
+        internal static bool LooksLikeJsonRpc(string line) =>
+            (line[0] == '{' || line[0] == '[') && line.IndexOf(" HTTP/", StringComparison.Ordinal) < 0;
+
+        /// <summary>A line of at most <paramref name="max"/> characters (without its \n or \r\n); null at the end of the stream.</summary>
+        internal static string? ReadLine(TextReader reader, int max, out bool tooLong)
+        {
+            tooLong = false;
+            var sb = new StringBuilder();
+            while (true)
+            {
+                int c = reader.Read();
+                if (c < 0) return sb.Length == 0 ? null : sb.ToString();
+                if (c == '\n') break;
+                if (sb.Length >= max)
+                {
+                    tooLong = true;
+                    return null;
+                }
+
+                sb.Append((char)c);
+            }
+
+            if (sb.Length > 0 && sb[sb.Length - 1] == '\r') sb.Length--;
+            return sb.ToString();
         }
 
         public void Stop()

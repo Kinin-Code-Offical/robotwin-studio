@@ -996,6 +996,49 @@ namespace RobotTwin.CoreSim.Sandbox
 
         public string ToJson() => JsonSerializer.Serialize(this, RobotWinFormats.Json);
 
+        /// <summary>
+        /// [undo] Takes every saved property of <paramref name="other"/> (an undo step read back from its JSON), found by
+        /// reflection so a property added later comes back too: mates, couplings, the exploded view, the HMI, the SDK,
+        /// layers, the room light and the rest (a hand-kept list had left them out, K1 of the 0.8.0 review). The boards'
+        /// designs, whose circuits and code the JSON leaves out, come from <paramref name="designs"/>: the step's own
+        /// objects, so a board deleted and brought back keeps its circuit and its code.
+        /// </summary>
+        public void RestoreFrom(WorldDocument other, IReadOnlyList<WorldDesign>? designs = null)
+        {
+            foreach (var p in typeof(WorldDocument).GetProperties(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance))
+            {
+                if (!p.CanRead || !p.CanWrite || p.GetIndexParameters().Length > 0) continue;
+                if (p.GetCustomAttributes(typeof(JsonIgnoreAttribute), true) is { Length: > 0 } ignore
+                    && ((JsonIgnoreAttribute)ignore[0]).Condition == JsonIgnoreCondition.Always) continue;   // not in the JSON: kept as it is
+                p.SetValue(this, p.GetValue(other));
+            }
+
+            if (designs != null)
+            {
+                var kept = new Dictionary<string, WorldDesign>(StringComparer.OrdinalIgnoreCase);
+                foreach (var d in designs) kept[d.Id] = d;
+                Designs = designs.ToList();
+                foreach (var d in other.Designs)
+                    if (!kept.ContainsKey(d.Id)) Designs.Add(d);
+            }
+        }
+
+        /// <summary>[undo] An undo step: the document's JSON and its boards' designs (their circuits and code are not in the JSON).</summary>
+        public sealed class Snapshot
+        {
+            public Snapshot(WorldDocument world)
+            {
+                Json = world.ToJson();
+                Designs = world.Designs.ToList();
+            }
+
+            public string Json { get; }
+
+            public IReadOnlyList<WorldDesign> Designs { get; }
+
+            public void RestoreInto(WorldDocument world) => world.RestoreFrom(FromJson(Json), Designs);
+        }
+
         /// <summary>Objects, cables, joints and environment from <see cref="ToJson"/> (designs are not part of the JSON).</summary>
         public static WorldDocument FromJson(string json) =>
             JsonSerializer.Deserialize<WorldDocument>(json, RobotWinFormats.Json) ?? throw new InvalidDataException("Dünya verisi okunamadı.");

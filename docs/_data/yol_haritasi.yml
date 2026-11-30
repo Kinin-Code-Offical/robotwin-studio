@@ -1572,7 +1572,8 @@ asamalar:
     ayrinti: Dünya olmayan bir dosya sunucu sürecini kapatıyor; her hata istek sınırında yakalanmalı.
     alan: Güvenlik
     oncelik: P0
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-11-30
     kaynak: H5
     dis: 12.10, 16.1
   - id: h7
@@ -1580,7 +1581,8 @@ asamalar:
     ayrinti: Varsayılan belirteç, HTTP isteklerinin reddi, dosya işlemlerinin bir çalışma klasörüyle sınırlanması, satır, istek ve bağlantı sınırları; ROS köprüsünde yöntem izin listesi.
     alan: Güvenlik
     oncelik: P0
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-11-30
     kaynak: H7
     dis: 18.1, 18.3
   - id: k1
@@ -1588,7 +1590,8 @@ asamalar:
     ayrinti: Bugün eşleşmeler, HMI, SDK ve katmanlar dönmüyor; silinen son kart devresiz ve kodsuz geri geliyor.
     alan: Dünya
     oncelik: P0
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-11-30
     kaynak: K1
   - id: k2-k3
     baslik: Yedekler proje kimliğiyle, ayarlar atomik

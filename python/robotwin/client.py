@@ -364,6 +364,7 @@ class Server:
         self.process = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE if quiet else None,
                                         stdin=subprocess.DEVNULL, creationflags=flags)
         self.port = -1
+        self.token: Optional[str] = None
         deadline = time.monotonic() + startup_timeout
         lines = []
         while time.monotonic() < deadline:
@@ -375,6 +376,7 @@ class Server:
             if text.startswith("ROBOTWIN_API_READY"):
                 fields = dict(f.split("=", 1) for f in text.split()[1:] if "=" in f)
                 self.port = int(fields["port"])
+                self.token = fields.get("token")  # the server's token for hello (made per run unless --no-token)
                 break
         if self.port < 0:
             err = b""
@@ -393,12 +395,13 @@ class Server:
             pass
 
     def client(self, **kw: Any) -> RobotWinClient:
+        kw.setdefault("token", self.token)
         return RobotWinClient(port=self.port, **kw)
 
     def close(self) -> None:
         if self.process.poll() is None:
             try:
-                with RobotWinClient(port=self.port, connect_timeout=1.0, timeout=5.0) as c:
+                with RobotWinClient(port=self.port, token=self.token, connect_timeout=1.0, timeout=5.0) as c:
                     c.shutdown()
                 self.process.wait(timeout=5)
             except (OSError, ConnectionError, subprocess.TimeoutExpired, RobotWinError, ValueError):

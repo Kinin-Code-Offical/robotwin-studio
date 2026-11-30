@@ -76,9 +76,10 @@ namespace RobotWin.Studio.Automation
             }
 
             var address = IPAddress.Parse(Arg("--host") ?? "127.0.0.1");
-            if (!IPAddress.IsLoopback(address) && !Array.Exists(args, a => a == "--allow-remote"))
+            // [api-safe] as the headless tool: a token, the workspace, worlds' servers local, a step's wall-clock limit
+            if (ApiServerSetup.Secure(host, address, Arg("--workdir"), Array.Exists(args, a => a == "--allow-remote"), Array.Exists(args, a => a == "--no-token")) is { } refused)
             {
-                Console.Error.WriteLine("Yerel olmayan adres için --allow-remote gerekli. / Non-loopback address needs --allow-remote.");
+                Console.Error.WriteLine(refused);
                 app.Shutdown(1);
                 return true;
             }
@@ -101,7 +102,7 @@ namespace RobotWin.Studio.Automation
                 _server?.Stop();
                 _session?.Dispose();
             };
-            Console.WriteLine($"ROBOTWIN_API_READY port={_server.Port} host={_server.Address} backend=studio api={ApiSession.ApiVersion}");
+            Console.WriteLine(ApiServerSetup.ReadyLine(_server, host));
             Console.Out.Flush();
             if (Arg("--parent-pid") is { } pidText && int.TryParse(pidText, out int pid)) WatchParent(app, pid);
             return true;

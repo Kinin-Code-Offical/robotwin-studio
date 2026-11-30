@@ -325,6 +325,7 @@ def main(argv: Optional[List[str]] = None) -> None:
     ap.add_argument("--example", default=None)
     ap.add_argument("--world", default=None)
     ap.add_argument("--connect", default=None, help="host:port of a running RobotWin API server instead of launching one")
+    ap.add_argument("--token", default=None, help="the running server's token (its ROBOTWIN_API_READY line), with --connect")
     ap.add_argument("--port", type=int, default=9090)
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--seed", type=int, default=0)
@@ -335,7 +336,7 @@ def main(argv: Optional[List[str]] = None) -> None:
     server = None
     if args.connect:
         h, _, p = args.connect.rpartition(":")
-        client = RobotWinClient(h or "127.0.0.1", int(p))
+        client = RobotWinClient(h or "127.0.0.1", int(p), token=args.token)
         if args.example or args.world:
             client.load(path=args.world, example=args.example, seed=args.seed)
     else:

@@ -236,11 +236,32 @@ class SimBridge:
     def arm(self, armed: bool) -> None:
         self._pending.append({"flight": {"armed": bool(armed), **({"mode": "altitude"} if armed else {})}})
 
+    # Methods the command topic may run: reading the simulation and driving its actuators. Loading, saving, writing files,
+    # firmware and shutdown are left out: anyone on the DDS domain can publish to the topic.
+    # sim.step is left out too: the bridge steps the simulation itself.
+    COMMAND_METHODS = frozenset({
+        "sim.status", "world.describe", "object.list", "object.get_pose", "object.set_pose",
+        "sensor.list", "sensor.read", "sensor.add", "sensor.remove", "actuator.list", "actuator.set", "actuator.release",
+        "machine.list", "machine.get", "events.poll", "serial.read", "serial.write", "pin.read", "pin.write",
+        "circuit.voltage", "circuit.signals", "circuit.part", "drive.differential", "drive.stop",
+        "flight.status", "flight.set", "flight.arm", "flight.motors",
+    })
+
     def call(self, request_json: str) -> str:
-        """Any API method: '{"method": "...", "params": {...}}' → JSON result (for the String command topic / service)."""
-        req = json.loads(request_json)
+        """An allowed API method: '{"method": "...", "params": {...}}' → JSON result (for the String command topic)."""
         try:
-            return json.dumps({"result": self.sim.call(req["method"], **req.get("params", {}))})
+            req = json.loads(request_json)
+            if not isinstance(req, dict) or not isinstance(req.get("method"), str):
+                raise ValueError("a JSON object with a 'method' string")
+            params = req.get("params") or {}
+            if not isinstance(params, dict):
+                raise ValueError("'params' must be an object")
+        except (ValueError, TypeError) as exc:
+            return json.dumps({"error": {"code": -32600, "message": f"invalid request: {exc}"}})
+        if req["method"] not in self.COMMAND_METHODS:
+            return json.dumps({"error": {"code": -32004, "message": f"method not allowed on the command topic: {req['method']}"}})
+        try:
+            return json.dumps({"result": self.sim.call(req["method"], **params)})
         except RobotWinError as exc:
             return json.dumps({"error": {"code": exc.code, "message": exc.message}})
 

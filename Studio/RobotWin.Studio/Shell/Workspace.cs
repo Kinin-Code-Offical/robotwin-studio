@@ -54,8 +54,8 @@ namespace RobotWin.Studio.Shell
         public OpenDocument? OwnerProject { get; set; }
 
         public bool IsMontaj => Kind == DocumentKind.World && OwnerProject != null;
-        internal Stack<string> WorldUndo { get; } = new Stack<string>();
-        internal Stack<string> WorldRedo { get; } = new Stack<string>();
+        internal Stack<WorldDocument.Snapshot> WorldUndo { get; } = new Stack<WorldDocument.Snapshot>();   // [undo] with the boards' designs
+        internal Stack<WorldDocument.Snapshot> WorldRedo { get; } = new Stack<WorldDocument.Snapshot>();
 
         public string? FilePath
         {
@@ -632,7 +632,7 @@ namespace RobotWin.Studio.Shell
             _redo.Clear();
         }
 
-        private static void Trim(Stack<string> stack)
+        private static void Trim<T>(Stack<T> stack)
         {
             if (stack.Count <= MaxUndo) return;
             var keep = stack.ToArray();
@@ -909,7 +909,7 @@ namespace RobotWin.Studio.Shell
         public bool EditWorld(OpenDocument doc, Func<bool> edit, string? status = null)
         {
             if (doc.World == null) return false;
-            string before = doc.World.ToJson();
+            var before = new WorldDocument.Snapshot(doc.World);
             if (!edit()) return false;
             doc.WorldUndo.Push(before);
             Trim(doc.WorldUndo);
@@ -932,7 +932,7 @@ namespace RobotWin.Studio.Shell
         {
             if (_active.World == null) return;
             _objectsBefore = new HashSet<string>(_active.World.Objects.Select(o => o.Id), StringComparer.OrdinalIgnoreCase);
-            _active.WorldUndo.Push(_active.World.ToJson());
+            _active.WorldUndo.Push(new WorldDocument.Snapshot(_active.World));
             Trim(_active.WorldUndo);
             _active.WorldRedo.Clear();
         }
@@ -956,7 +956,7 @@ namespace RobotWin.Studio.Shell
         private void UndoWorld()
         {
             if (_active.World == null || _active.WorldUndo.Count == 0) return;
-            _active.WorldRedo.Push(_active.World.ToJson());
+            _active.WorldRedo.Push(new WorldDocument.Snapshot(_active.World));
             RestoreWorld(_active.WorldUndo.Pop());
             Status = "Geri alındı";
         }
@@ -964,23 +964,14 @@ namespace RobotWin.Studio.Shell
         private void RedoWorld()
         {
             if (_active.World == null || _active.WorldRedo.Count == 0) return;
-            _active.WorldUndo.Push(_active.World.ToJson());
+            _active.WorldUndo.Push(new WorldDocument.Snapshot(_active.World));
             RestoreWorld(_active.WorldRedo.Pop());
             Status = "Yinelendi";
         }
 
-        private void RestoreWorld(string json)
+        private void RestoreWorld(WorldDocument.Snapshot step)
         {
-            var w = _active.World!;
-            var back = WorldDocument.FromJson(json);
-            w.Title = back.Title;
-            w.Description = back.Description;
-            w.Environment = back.Environment;
-            w.Objects = back.Objects;
-            w.Cables = back.Cables;
-            w.Joints = back.Joints;
-            w.Parts = back.Parts;
-            w.AssemblySources = back.AssemblySources;   // [assembly]
+            step.RestoreInto(_active.World!);   // [undo] the whole document, its boards' circuits and code included
             _active.IsDirty = true;
             OnPropertyChanged(nameof(CanUndo));
             OnPropertyChanged(nameof(CanRedo));

@@ -35,6 +35,25 @@ namespace RobotTwin.CoreSim.Automation
 
         /// <summary>Required in "hello" before anything else when set.</summary>
         public string? Token { get; set; }
+
+        /// <summary>
+        /// [api-safe] The folder the API's files must be in (world.load, geometry, world.save, world.export_geometry,
+        /// firmware.set), with their own extensions; relative paths are taken from it. Null: no limit (the app's own
+        /// process, the tests). A server sets it: a client must not read or write the computer's other files.
+        /// </summary>
+        public string? Workspace { get; set; }
+
+        /// <summary>
+        /// [api-safe] Worlds loaded through the API may open network servers (Modbus TCP, OPC UA) on every interface
+        /// ("bind" 0.0.0.0). False: they listen on 127.0.0.1 only, whatever the world says.
+        /// </summary>
+        public bool AllowRemoteServers { get; set; }
+
+        /// <summary>[api-safe] The longest a single sim.step may run on the wall clock (s); it then returns early, "truncated". 0: no limit.</summary>
+        public double MaxStepWallSeconds { get; set; }
+
+        /// <summary>[api-safe] The most requests one batch line may hold.</summary>
+        public int MaxBatch { get; set; } = 256;
     }
 
     /// <summary>
@@ -85,6 +104,8 @@ namespace RobotTwin.CoreSim.Automation
 
             if (node is JsonArray batch)
             {
+                if (batch.Count == 0) return Error(null, ApiException.InvalidRequest, "Boş toplu istek").ToJsonString(J.Wire);
+                if (batch.Count > _host.MaxBatch) return Error(null, ApiException.InvalidRequest, $"Toplu istek en çok {_host.MaxBatch} istek taşır").ToJsonString(J.Wire);
                 var results = new JsonArray();
                 foreach (var item in batch)
                 {
@@ -131,10 +152,16 @@ namespace RobotTwin.CoreSim.Automation
             {
                 return notification ? null : Error(id, ex.Code, ex.Message);
             }
-            catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException || ex is IOException || ex is InvalidDataException ||
-                                       ex is FormatException || ex is UnauthorizedAccessException || ex is NotSupportedException || ex is KeyNotFoundException ||
-                                       ex is NullReferenceException || ex is IndexOutOfRangeException)
+            catch (Exception ex) when (ex is JsonException || ex is InvalidDataException || ex is FormatException)
             {
+                // [api-safe] a file or a value that is not what it was said to be (a world, a geometry, a number): the
+                // client's mistake, answered as such
+                return notification ? null : Error(id, ApiException.InvalidParams, ex.GetType().Name + ": " + ex.Message);
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                // [api-safe] Whatever a method throws is an answer, never the server's end: one client's bad request took the
+                // whole process down (a non-world file given to world.load, H5 of the 0.8.0 review).
                 return notification ? null : Error(id, ApiException.InternalError, ex.GetType().Name + ": " + ex.Message);
             }
         }
@@ -200,6 +227,7 @@ namespace RobotTwin.CoreSim.Automation
             {
                 string path = J.ReqStr(p, "path");
                 if (!path.EndsWith(WorldDocument.Extension, StringComparison.OrdinalIgnoreCase)) path += WorldDocument.Extension;
+                path = SafePath(path, WorldDocument.Extension);
                 W.World.Save(path);
                 return path;
             });
@@ -207,7 +235,7 @@ namespace RobotTwin.CoreSim.Automation
             {
                 var w = W;
                 string json = BakedGeometry.Export(w.World, w.Geometry);
-                if (J.Str(p, "path") is { } path) File.WriteAllText(path, json);
+                if (J.Str(p, "path") is { } path) File.WriteAllText(SafePath(path, ".json"), json);
                 return JsonNode.Parse(json);
             });
 
@@ -349,7 +377,7 @@ namespace RobotTwin.CoreSim.Automation
             Add("firmware.set", "{board, hex? | path?} — sıfırlamada yüklenir", p =>
             {
                 var b = R.ResolveBoard(J.Str(p, "board"));
-                string? hex = J.Str(p, "hex") ?? (J.Str(p, "path") is { } path ? File.ReadAllText(path) : null);
+                string? hex = J.Str(p, "hex") ?? (J.Str(p, "path") is { } path ? File.ReadAllText(SafePath(path, ".hex", ".ihex")) : null);
                 if (hex == null) R.FirmwareOverrides.Remove(b.RefDes);
                 else R.FirmwareOverrides[b.RefDes] = hex;
                 return b.ToJson();
@@ -390,6 +418,7 @@ namespace RobotTwin.CoreSim.Automation
             string? json = J.Str(p, "world_json");
             if (path != null)
             {
+                path = SafePath(path, WorldDocument.Extension, ".rwproj", ".rwpkg", ".json");
                 if (!File.Exists(path)) throw ApiException.Missing("Dosya '" + path + "'");
                 if (path.EndsWith(WorldDocument.Extension, StringComparison.OrdinalIgnoreCase))
                 {
@@ -451,8 +480,48 @@ namespace RobotTwin.CoreSim.Automation
         }
 
         /// <summary>world.load "environment": {track, track_scale, friction, gravity, ambient_c, obstacles: [{x, y, size_x, size_y, height}], clear_obstacles}.</summary>
-        private static void ApplyEnvironment(WorldDocument world, JsonObject p)
+        /// <summary>
+        /// [api-safe] A path a client named, as a full path inside the host's workspace with one of the allowed extensions.
+        /// Outside it the answer says so before anything looks at the file, so it does not tell what exists elsewhere.
+        /// </summary>
+        private string SafePath(string path, params string[] extensions)
         {
+            string full;
+            try
+            {
+                full = Path.GetFullPath(_host.Workspace != null && !Path.IsPathRooted(path) ? Path.Combine(_host.Workspace, path) : path);
+            }
+            catch (Exception ex) when (ex is ArgumentException || ex is NotSupportedException || ex is PathTooLongException)
+            {
+                throw ApiException.BadParam("path", "geçerli bir dosya yolu olmalı");
+            }
+
+            if (_host.Workspace is { } workspace)
+            {
+                string root = Path.GetFullPath(workspace).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
+                var cmp = System.Runtime.InteropServices.RuntimeInformation.IsOSPlatform(System.Runtime.InteropServices.OSPlatform.Windows)
+                    ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+                if (!full.StartsWith(root, cmp))
+                    throw new ApiException(ApiException.Unauthorized, "Dosya API'nin çalışma klasörünün dışında: " + workspace);
+            }
+
+            if (extensions.Length > 0 && !extensions.Any(e => full.EndsWith(e, StringComparison.OrdinalIgnoreCase)))
+                throw ApiException.BadParam("path", "uzantı " + string.Join(" | ", extensions) + " olmalı");
+            return full;
+        }
+
+        /// <summary>[api-safe] A world loaded through the API keeps its network servers on this computer unless the host allows more.</summary>
+        private void LocalServersOnly(WorldDocument world)
+        {
+            if (_host.AllowRemoteServers) return;
+            foreach (var o in world.Objects)
+                if (o.Parameters.TryGetValue("bind", out var bind) && !string.IsNullOrWhiteSpace(bind) && bind.Trim() != "127.0.0.1" && !bind.Trim().Equals("localhost", StringComparison.OrdinalIgnoreCase))
+                    o.Parameters["bind"] = "127.0.0.1";
+        }
+
+        private void ApplyEnvironment(WorldDocument world, JsonObject p)
+        {
+            LocalServersOnly(world);
             if (!(J.Get(p, "environment") is JsonObject e)) return;
             var env = world.Environment;
             if (J.Str(e, "track") is { } track) env.Track = track;
@@ -484,7 +553,7 @@ namespace RobotTwin.CoreSim.Automation
         private IWorldGeometry GeometryFor(WorldDocument world, string? path, string? bakedPath)
         {
             var approx = new ApproximateGeometry(world, _host.Library);
-            if (bakedPath != null) return BakedGeometry.Parse(File.ReadAllText(bakedPath), approx);
+            if (bakedPath != null) return BakedGeometry.Parse(File.ReadAllText(SafePath(bakedPath, ".json")), approx);
             if (_host.Geometry != null) return _host.Geometry(world, path);
             if (path != null && BakedGeometry.TryLoadBeside(path, approx) is { } baked) return baked;
             return approx;
@@ -529,6 +598,7 @@ namespace RobotTwin.CoreSim.Automation
             var wall = Stopwatch.StartNew();
             double simTime = 0;
             int done = 0;
+            bool truncated = false;
             for (int i = 0; i < steps; i++)
             {
                 double covered = r.Step(dt);
@@ -541,6 +611,11 @@ namespace RobotTwin.CoreSim.Automation
                 }
 
                 if (r.Halted || (stopOnFailure && r.Failed.Count > failedBefore)) break;
+                if (_host.MaxStepWallSeconds > 0 && wall.Elapsed.TotalSeconds > _host.MaxStepWallSeconds)
+                {
+                    truncated = true;   // [api-safe] one call does not hold the server (and every other client) for ever
+                    break;
+                }
             }
 
             double wallTime = wall.Elapsed.TotalSeconds;
@@ -553,7 +628,8 @@ namespace RobotTwin.CoreSim.Automation
                 ["rtf"] = J.N(wallTime > 0 ? simTime / wallTime : double.NaN),
                 ["halted"] = r.Halted,
                 ["failed"] = J.Strs(r.Failed.OrderBy(x => x, StringComparer.Ordinal)),
-                ["events_pending"] = r.PendingEvents
+                ["events_pending"] = r.PendingEvents,
+                ["truncated"] = truncated
             };
             var observe = J.StrList(p, "observe");
             if (observe.Count > 0) result["observation"] = ObserveAll(observe);

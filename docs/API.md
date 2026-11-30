@@ -68,8 +68,22 @@ flowchart LR
 | `RobotWinStudio.exe --bake-geometry f.rwworld [--out g.json]` | Writes the app's body geometry beside the world (`f.rwworld.geometry.json`); the headless tool picks it up automatically. |
 
 Common options: `--seed N`, `--no-firmware`, `--firmware-dir DIR` (for `builtin:` hex files),
-`--host ADDR --allow-remote` (non-loopback), `--token T`. Build the tool with
+`--host ADDR --allow-remote` (non-loopback), `--token T`, `--workdir DIR`. Build the tool with
 `dotnet build tools/RobotWin.Headless -c Release` (output in `builds/RobotWin.Headless/Release/net10.0/`).
+
+## Security
+
+- **A token by default.** A server makes a token for its run unless `--token T` gives one, and prints it in its ready line
+  (`ROBOTWIN_API_READY port=5555 ... token=…`); a client sends `hello {"token": "…"}` before anything else (the Python
+  `Server` does it for you). `--no-token` turns it off, on a loopback address only.
+- **Files stay in a workspace.** `world.load`, `geometry`, `world.save`, `world.export_geometry` and `firmware.set` take paths
+  inside `--workdir` (default: the folder the server was started in), relative ones from it, each with its own extension.
+- **Bounded requests.** A line is at most 32 M characters, a batch at most 256 requests, one `sim.step` at most 300 s on
+  the wall clock (it then returns with `"truncated": true`); at most 16 clients at once. A connection whose first line is
+  not a JSON object or array (an HTTP request from a web page, say) is closed unread. A method's error is always an
+  answer, never the server's end.
+- **Worlds' network servers stay local.** A world loaded through the API serves Modbus TCP and OPC UA on 127.0.0.1 only,
+  unless the server itself was started with `--allow-remote`.
 
 ## Wire protocol
 

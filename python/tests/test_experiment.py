@@ -2,10 +2,15 @@
 
 import json
 import math
+import os
+import sys
 import tempfile
 from pathlib import Path
 
-from robotwin.experiment import Experiment, ExperimentResult, Factor, Metric
+# the package beside the tests, as the other test files do (the documented command runs from the repository's root)
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+
+from robotwin.experiment import Experiment, ExperimentResult, Factor, Metric  # noqa: E402
 
 
 def test_spec_is_what_robotwin_reads():
