@@ -211,6 +211,9 @@ namespace RobotWin.Studio.Analysis
         public AnalysisResult? Result => _result;
 
         /// <summary>Colour mode of the replay (0 stress, 1 none, 2 speed, 3 temperature, 4 electrical, 5 fluid pressure).</summary>
+        /// <summary>[e-render-hiz] Turns the 3D air flow analysis on or off (snapshots, scripts).</summary>
+        public void SetAirFlow(bool on) => _aero.IsChecked = on;
+
         public void SetColourMode(int mode) => _mode.SelectedIndex = Math.Max(0, Math.Min(_mode.Items.Count - 1, mode));
 
         /// <summary>Jumps the replay to a time (s from the start of the render).</summary>
@@ -301,11 +304,30 @@ namespace RobotWin.Studio.Analysis
             _tunnel.Checked += (_, _) => tunnel.Visibility = Visibility.Visible;
             _tunnel.Unchecked += (_, _) => tunnel.Visibility = Visibility.Collapsed;
             var air = new StackPanel();
+            // [e-render-hiz] The air flow took 80 % of a servo arm's render with no wind and nothing pushing air: it starts on
+            // only where there is air to move (wind, a propeller, a wing), and says why it is on or off.
+            var (moves, why) = AirMoves(_world);
+            _aero.IsChecked = moves;
+            air.Children.Add(new TextBlock { Text = why, Style = (Style)Application.Current.FindResource("Text.Caption"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6) });
             air.Children.Add(_tunnel);
             air.Children.Add(tunnel);
             left.Children.Add(Group("Kayıt", record));
             left.Children.Add(Group("Analizler", Analysis(_stressOn, stress), Analysis(_aero, air), Analysis(_thermal), Analysis(_modal)));   // [modal]
             left.Children.Add(Group("Doğrulama", Analysis(_stepCheck), Analysis(_orderCheck), Analysis(_meshCheck), Analysis(_bands)));   // [order]
+        }
+
+        /// <summary>
+        /// [e-render-hiz] Whether the world moves air worth solving: wind (its mean or its gusts), a propeller or a wing. The reason,
+        /// for the line under the box.
+        /// </summary>
+        private static (bool Moves, string Why) AirMoves(WorldDocument world)
+        {
+            var env = world.Environment;
+            double wind = Math.Sqrt(env.WindX * env.WindX + env.WindY * env.WindY + env.WindZ * env.WindZ);
+            if (wind > 0.05 || env.Gust > 0.05) return (true, "Açık: dünyada rüzgâr var.");
+            var pusher = world.Objects.FirstOrDefault(o => RobotTwin.CoreSim.Sandbox.ReadyParts.Of(o)?.Kind == RobotTwin.CoreSim.Sandbox.ReadyPartKind.Propeller || WorldPhysics.IsWing(o));
+            if (pusher != null) return (true, "Açık: " + pusher.Name + " havayı itiyor.");
+            return (false, "Kapalı: dünyada rüzgâr ve havayı iten parça (pervane, kanat) yok; akış render süresinin çoğunu alırdı. Hareket eden parçaların havasını görmek için açın.");
         }
 
         /// <summary>[render-layout] Below the settings, always in reach: the progress, one status line, the render button and the files.</summary>
