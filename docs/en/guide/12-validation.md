@@ -227,7 +227,8 @@ While the block falls, the cell is 3.3 mm and the flow is still developing (the 
 | Mass of the water in the glass when the world starts (ρV, at the room's 25 °C: ρ 997.05 kg/m³) | 192.45 g | 192.45 g | 0 g | 0 % | ±0.01 % |
 | Water in the glass 0.2 s after the start: rms speed / compression | 0 / 0 | 21.9 mm/s / 1.04 % | +21.9 mm/s / +1.04 % | — | < 30 mm/s / < 2 % |
 | Glass of water template: water poured into the bowl (ESP32 + SG90) | — | 97 % | — | — | > 60 % |
-| Dam break, front x/a (Martin & Moyce 1952), T = 0.84 … 2.98 | 1.22 … 3.67 | 1.25 … 3.82 | — | +2.8 … +7.8 % | ±12 % |
+| Dam break, front x/a (Martin & Moyce 1952), T = 0.84 … 2.98 | 1.22 … 3.67 | 1.25 … 3.79 | — | +2.7 … +7.5 % | ±12 % |
+| A 20 mm steel block let go into a glass of water, eight nudged runs: the water's highest / the fastest particle | in the glass (< 120 mm) | 74–99 mm / 2.7–9.8 m/s | — | — | < 120 mm / < 10 m/s |
 | Precise render, glass of water: particles / mass / largest compression | — / 192.45 g / 0 | 41 760 / 192.45 g / 0.01 % | — | — | tolerance 0.2 % |
 | Viscosity with temperature (CRC): water at 80 °C / glycerol at 40 °C | 0.355 mPa·s / 0.284 Pa·s | 0.355 mPa·s / 0.284 Pa·s | — | +0.03 / +0.1 % | ±2 / ±3 % |
 | Honey held at 40 °C, the viscosity its solver runs with (over its 20 °C one) | ~0.1 | 0.0951 | — | — | 0.08–0.12 |

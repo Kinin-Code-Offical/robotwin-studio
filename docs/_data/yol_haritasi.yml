@@ -1720,10 +1720,11 @@ asamalar:
     dis: 12.2, 17.5, 19.7
   - id: h14-sivi
     baslik: Dibe çarpan bloğun sıkıştırdığı su bardaktan fırlamasın
-    ayrinti: 'Blok bardağın dibine çarpınca altındaki su 6,5 m/s''ye varan hızla dışarı sıkışıyor, duvar boyunca yükselip bardaktan sıçrıyor (8 dürtmeden 1''inde; Linux CI''da). Sıkışma filminin direnci ve çözülemeyen jetin komşulara yayılması gerekiyor; test o zamana kadar atlanıyor.'
+    ayrinti: 'Parçacıktan küçük türbülans (Smagorinsky girdap viskozitesi) sıkışan suyun jetini çevresine yayıyor: cam bardakta sekiz dürtülmüş koşunun hepsinde su 74–99 mm''de kalıyor (önce 200 mm''ye çıkıyordu), test yeniden açık; baraj yıkılması da deneye biraz yaklaştı. Kalan: parçacıktan dar aralıkta sıkışan suyun direnci (ıslanmayan bardakta bir koşuda su 170 mm, blok 57 mm sekiyor).'
     alan: Sıvı ve ısı
     oncelik: P1
-    durum: yapilacak
+    durum: kismen
+    tarih: 2026-11-30
     kaynak: H14
   - id: h14-buhar
     baslik: Windows ile Linux aynı sonucu versin

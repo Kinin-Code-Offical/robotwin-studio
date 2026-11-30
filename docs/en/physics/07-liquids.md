@@ -41,6 +41,7 @@ The distance comes from each body's signed distance function. For bodies made of
   ```
 
   It is taken implicitly, so honey ($`\nu \approx 7\cdot10^{-3}`$ m²/s) is stable at the same step. The wall is a no-slip boundary moving with its body. Its share is computed over the half-space beyond it as $`\int -W'(r)/r\,\mathrm{d}V = 2\pi\int_d^h W(z)\,\mathrm{d}z`$.
+- **Turbulence finer than the particles:** at a few millimetres and metres a second, water is turbulent below the particle spacing. Those eddies carry momentum between neighbours far faster than its own viscosity does. Smagorinsky's eddy viscosity gives them, $`\nu_t = (C_s\,\Delta)^2\,|S|`$: $`C_s = 0.12`$ (Dalrymple and Rogers 2006, for SPH), $`\Delta`$ the particle spacing, $`|S| = \sqrt{2\,S:S}`$ the strain rate from the neighbours' velocities. It is added to each pair's viscosity ($`\nu + \bar\nu_t`$) and to the wall's. In slow flow it is next to nothing; in a jet or a splash it grows. Without it, the water squeezed out at 6 m/s from under a block landing on a glass's floor ran up the wall and left the glass as a single particle.
 - **Surface tension:** applied as an attraction between particles (cohesion): $`F(r) = \varepsilon \sin(\pi r/h)`$. The strength $`\varepsilon`$ follows from the liquid's real $`\sigma`$ through the Kirkwood–Buff (Fowler) relation for the energy of a flat cut, where $`n`$ is the number of particles per m³:
 
   ```math

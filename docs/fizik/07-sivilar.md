@@ -41,6 +41,7 @@ Uzaklık, her cismin işaretli uzaklık fonksiyonundan gelir. Çok parçalı ya 
   ```
 
   Örtük olarak alınır; bu yüzden bal ($`\nu \approx 7\cdot10^{-3}`$ m²/s) da aynı adımda kararlıdır. Duvar, cisimle birlikte hareket eden kaymasız bir sınırdır. Katkısı, duvarın gerisindeki yarı uzay üzerinden $`\int -W'(r)/r\,\mathrm{d}V = 2\pi\int_d^h W(z)\,\mathrm{d}z`$ ile hesaplanır.
+- **Parçacıktan küçük türbülans:** birkaç milimetrelik parçacıklarla ve m/s hızlarda su, parçacık aralığının altında türbülanslıdır. O girdaplar momentumu komşular arasında suyun kendi viskozitesinden çok daha hızlı taşır. Bunu Smagorinsky'nin girdap viskozitesi verir, $`\nu_t = (C_s\,\Delta)^2\,|S|`$: $`C_s = 0{,}12`$ (Dalrymple ve Rogers 2006, SPH için), $`\Delta`$ parçacık aralığı, $`|S| = \sqrt{2\,S:S}`$ komşuların hızlarından gerinim hızı. Her çiftin viskozitesine ($`\nu + \bar\nu_t`$) ve duvara eklenir. Yavaş akışta neredeyse sıfırdır; bir jette ya da sıçramada büyür. Onsuz, bardağın dibine çarpan bloğun altından 6 m/s ile sıkışan su duvar boyunca yükseliyor ve tek parçacık olarak bardaktan çıkıyordu.
 - **Yüzey gerilimi:** parçacıklar arası bir çekim (kohezyon) olarak uygulanır: $`F(r) = \varepsilon \sin(\pi r/h)`$. Kuvvet $`\varepsilon`$, sıvının gerçek $`\sigma`$ değerinden Kirkwood–Buff (Fowler) bağıntısıyla hesaplanır. Bu bağıntı, düz bir kesitin enerjisini verir; $`n`$ m³ başına parçacık sayısıdır:
 
   ```math

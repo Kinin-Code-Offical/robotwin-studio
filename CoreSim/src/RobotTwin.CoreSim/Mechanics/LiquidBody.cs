@@ -37,6 +37,7 @@ namespace RobotTwin.CoreSim.Mechanics
         private double[] _x = Array.Empty<double>(), _v = Array.Empty<double>(), _p = Array.Empty<double>();
         private int[] _id = Array.Empty<int>();   // each particle's lasting number (memory order changes, this does not)
         private double[] _rho = Array.Empty<double>(), _lam = Array.Empty<double>(), _q = Array.Empty<double>(), _vsrc = Array.Empty<double>();
+        private double[] _nut = Array.Empty<double>();   // [liquid] each particle's eddy viscosity (m²/s): the flow finer than its spacing
         private int[] _nb = Array.Empty<int>(), _nbCount = Array.Empty<int>();
         private double[] _nbw = Array.Empty<double>();   // per neighbour pair: W'(r)/r · m/ρ0 at this iteration (0 = out of reach)
         private int[] _wb = Array.Empty<int>();   // body slot (index into _near), -2 = ground, -1 = none
@@ -413,6 +414,7 @@ namespace RobotTwin.CoreSim.Mechanics
             _p = new double[3 * cap];
             _q = new double[3 * cap];
             _vsrc = new double[3 * cap];
+            _nut = new double[cap];
             _rho = new double[cap];
             _lam = new double[cap];
             _nb = new int[cap * MaxNeighbours];
@@ -1571,12 +1573,31 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>[shared] The liquid's viscosity now over its kind's at 20 °C: its temperature's (a warm honey runs).</summary>
         public double ViscosityFactor { get; set; } = 1;
 
+        /// <summary>
+        /// [liquid] The Smagorinsky constant of the sub-particle-scale turbulence (Dalrymple and Rogers 2006 use 0.12 for SPH;
+        /// 0 leaves only the liquid's own viscosity).
+        /// </summary>
+        public double Smagorinsky { get; set; } = 0.12;
+
         private void ViscosityAndTension(double h)
         {
             int n = Count;
             double nu = Kind.KinematicViscosity * ViscosityFactor, sigma = Kind.SurfaceTension;
             if (nu <= 0 && sigma <= 0) return;
             if (nu > 0) Array.Copy(_v, _vsrc, 3 * n);
+            // [liquid] the flow finer than the particles: at a few millimetres and metres a second water is turbulent below
+            // the spacing, and those eddies carry momentum between neighbours far faster than its own viscosity does. Without
+            // them a jet squeezed out from under a landing block kept its 6 m/s, ran up the glass's wall and left the water at
+            // 2.4 m/s; with them it spreads into the water round it, as a real one mixes.
+            if (nu > 0 && Smagorinsky > 0)
+            {
+                double cs = Smagorinsky * Spacing, cs2 = cs * cs;
+                For(n, (from, to) =>
+                {
+                    for (int i = from; i < to; i++) _nut[i] = cs2 * StrainRate(i);
+                });
+            }
+            else Array.Clear(_nut, 0, n);
             double nd = RestDensity / Mass;   // particles per m³ at rest
             double eps = sigma > 0 ? 8 * sigma / (Math.PI * nd * nd * Math.Pow(_h, 5) * CohesionMoment) : 0;
             double a0 = eps / Mass;
@@ -1601,6 +1622,34 @@ namespace RobotTwin.CoreSim.Mechanics
         /// adhesion σ(1 + cos θ) of Young–Dupré with θ the contact angle on that body's material: water spreads over glass
         /// (25°), less over PLA (75°), beads on PTFE (110°).
         /// </remarks>
+        /// <summary>
+        /// [liquid] The magnitude of the strain rate at particle i, √(2 S:S), from its neighbours' velocities
+        /// (S = ½(∇v + ∇vᵀ), ∇v ≈ Σ m/ρ_j (v_j − v_i) ⊗ ∇W_ij).
+        /// </summary>
+        private double StrainRate(int i)
+        {
+            int k = 3 * i;
+            double px = _p[k], py = _p[k + 1], pz = _p[k + 2];
+            double vx = _vsrc[k], vy = _vsrc[k + 1], vz = _vsrc[k + 2], m = Mass;
+            double gxx = 0, gxy = 0, gxz = 0, gyx = 0, gyy = 0, gyz = 0, gzx = 0, gzy = 0, gzz = 0;
+            int cnt = _nbCount[i], b0 = i * MaxNeighbours;
+            for (int a = 0; a < cnt; a++)
+            {
+                int j = _nb[b0 + a], kj = 3 * j;
+                double dx = px - _p[kj], dy = py - _p[kj + 1], dz = pz - _p[kj + 2];
+                double r = Math.Sqrt(dx * dx + dy * dy + dz * dz);
+                if (r >= _h || r < 1e-12) continue;
+                double w = m / Math.Max(_rho[j], 1e-9) * Wd(r) / r;   // ∇W_ij = W'(r)·(x_i − x_j)/r
+                double ux = _vsrc[kj] - vx, uy = _vsrc[kj + 1] - vy, uz = _vsrc[kj + 2] - vz;
+                gxx += ux * w * dx; gxy += ux * w * dy; gxz += ux * w * dz;
+                gyx += uy * w * dx; gyy += uy * w * dy; gyz += uy * w * dz;
+                gzx += uz * w * dx; gzy += uz * w * dy; gzz += uz * w * dz;
+            }
+
+            double sxy = 0.5 * (gxy + gyx), sxz = 0.5 * (gxz + gzx), syz = 0.5 * (gyz + gzy);
+            return Math.Sqrt(2 * (gxx * gxx + gyy * gyy + gzz * gzz + 2 * (sxy * sxy + sxz * sxz + syz * syz)));
+        }
+
         private void ViscosityAndTension(int i, double h, double nu, double a0, double wallA)
         {
             double m = Mass, eta2 = 0.01 * _l * _l;
@@ -1618,7 +1667,8 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (nu > 0)
                 {
                     // c_ij = 2ν m/ρ_j · (r·∇W)/(r² + η²) is negative; the term is −c_ij (v_i − v_j)… written as a weight.
-                    double c = -2 * nu * m / Math.Max(_rho[j], 1e-9) * (Wd(r) * r) / (r2 + eta2);
+                    // [liquid] ν with the pair's eddy viscosity
+                    double c = -2 * (nu + 0.5 * (_nut[i] + _nut[j])) * m / Math.Max(_rho[j], 1e-9) * (Wd(r) * r) / (r2 + eta2);
                     diag += c;
                     sx += c * src[kj];
                     sy += c * src[kj + 1];
@@ -1643,7 +1693,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 {
                     // The wall as liquid moving with it: the same Laplacian summed over the half-space beyond it,
                     // ∫ −W'(r)/r dV = 2π ∫_d^h W(z) dz.
-                    double c = 2 * nu * WallViscous(_wd[ws]) / (LatticeSum * _s3) * (RestDensity / rhoi);
+                    double c = 2 * (nu + _nut[i]) * WallViscous(_wd[ws]) / (LatticeSum * _s3) * (RestDensity / rhoi);
                     diag += c;
                     sx += c * _wv[3 * ws];
                     sy += c * _wv[3 * ws + 1];

@@ -223,11 +223,10 @@ namespace RobotTwin.CoreSim.Tests
         /// [liquid] A steel block let go on the surface of a glass of water sinks to its floor and stays in the glass, and the
         /// water it lands on stays in it too. The particles caught between the block and the floor were pushed out of one into
         /// the other each substep, and each push-out became speed and a push back: one left at 27 m/s and the block leapt out.
-        /// Skipped until the squeeze under a landing block is resolved (YOL_HARITASI H1, "sıkışma jeti"): nudged by 10⁻⁷ m
-        /// (or on Linux's last bits) the water squeezed out from under it at up to 6.5 m/s surges up the glass's wall and one
-        /// particle leaves the surface at 2.4 m/s, to 150–360 mm; Windows' own run keeps it in the glass by luck of its path.
+        /// The water squeezed out from under it then surged up the glass's wall and left it (to 151 mm on Linux, 200 mm in one
+        /// of eight runs nudged by 10⁻⁷ m) until the sub-particle turbulence spread the jet into the water round it.
         /// </summary>
-        [Fact(Skip = "A landing block's squeeze jets surge up the wall and throw water out of the glass in 1 run of 8 nudged ones (YOL_HARITASI H1)")]
+        [Fact]
         public void ABlockSinkingOntoTheFloorOfAGlassStaysInIt()
         {
             var w = new WorldDocument();
