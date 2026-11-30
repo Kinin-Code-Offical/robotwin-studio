@@ -67,6 +67,7 @@ To run the tests yourself: `dotnet test RobotWinStudio.sln`. Each test prints wh
 | A 300 mm aluminium bar clamped at one end, +100 K: its tip's move along it (α·ΔT·L) | 0.6900 mm | 0.6896 mm | −0.0004 mm | −0.06 % | −5 / +3 % |
 | A 100 × 10 × 10 mm steel bar clamped at both ends, +50 K: its thermal stress (−E(T)·α·ΔT) | −118.32 MPa | −118.33 MPa | −0.01 MPa | +0.01 % | ±1 % |
 | A 300 × 25 × 1 mm steel strip clamped at both ends, +30 K: its buckling stress (π²·E·I/(L/2)²/A) | −7.26 MPa | −7.26 MPa | 0 | 0 % | ±0.1 % |
+| The same strip at +29.6 K: its middle's bow, a = (2/π)·√(L·ΔL) | 3.410 mm | 3.352 mm | −0.058 mm | −1.7 % | ±10 % |
 | A quarter-circle steel strip of 200 mm radius (20 × 1 mm) clamped at its foot, its own weight: tip sag (the unit-load method on the same centreline) | 2.267 mm | 2.314 mm | +0.047 mm | +2.1 % | ±5 % |
 | The same strip's tip leaning forward | 2.910 mm | 2.933 mm | +0.023 mm | +0.8 % | ±5 % |
 | A quarter-cylinder panel 200 mm wide, the same load: its free edge's move (a wide plate's D·b; the strip's E·I 3.843 mm) | 3.520 mm | 3.524 mm | +0.004 mm | +0.1 % | −10 % of D·b … +10 % of E·I |

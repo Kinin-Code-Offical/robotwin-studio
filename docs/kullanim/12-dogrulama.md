@@ -67,6 +67,7 @@ Testleri kendiniz çalıştırmak için: `dotnet test RobotWinStudio.sln`. Her t
 | 300 mm alüminyum çubuk, bir ucu ankastre, +100 K: ucun boyuna yer değiştirmesi (α·ΔT·L) | 0,6900 mm | 0,6896 mm | −0,0004 mm | −0,06 % | −5 / +3 % |
 | 100 × 10 × 10 mm çelik çubuk, iki ucu ankastre, +50 K: ısıl gerilme (−E(T)·α·ΔT) | −118,32 MPa | −118,33 MPa | −0,01 MPa | +0,01 % | ±1 % |
 | 300 × 25 × 1 mm çelik şerit, iki ucu ankastre, +30 K: burkulma gerilmesi (π²·E·I/(L/2)²/A) | −7,26 MPa | −7,26 MPa | 0 | 0 % | ±0,1 % |
+| Aynı şerit +29,6 K'de: ortasının yayı, a = (2/π)·√(L·ΔL) | 3,410 mm | 3,352 mm | −0,058 mm | −1,7 % | ±10 % |
 | 200 mm yarıçaplı çeyrek daire çelik şerit (20 × 1 mm), ayağından ankastre, kendi ağırlığı: uç sehimi (aynı merkez çizgisinde birim yük yöntemi) | 2,267 mm | 2,314 mm | +0,047 mm | +2,1 % | ±5 % |
 | Aynı şeridin ucunun öne yatması | 2,910 mm | 2,933 mm | +0,023 mm | +0,8 % | ±5 % |
 | 200 mm genişliğinde çeyrek silindir panel, aynı yük: serbest kenarın yer değiştirmesi (geniş plaka D·b; şerit E·I 3,843 mm) | 3,520 mm | 3,524 mm | +0,004 mm | +0,1 % | D·b'nin −%10'u … E·I'nın +%10'u |

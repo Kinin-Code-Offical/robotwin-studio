@@ -52,7 +52,7 @@ Hangisi önce gelirse (ya da plastik moment) kesit orada bükülür: olay yazıl
 Isı modeli için esnek gövde tek parçadır: bütün kütlesi ve yüzeyiyle. Aynı çubuk esnekken de rijitken de aynı hızda soğur ([Isı](03-isi.md)).
 
 - **Genleşme:** kiriş, boyunun yapıldığı oda sıcaklığından $`\alpha\,\Delta T`$ kadar uzar. Parçalar rijit kalır, eklemlerin bağlantı noktaları açılır; uç, sürekli bir çubuğunkiyle aynı yere gider.
-- **Isıl gerilme ve burkulma:** iki ucundan sabit parçalarla tutulan kiriş uzayamaz ve akma denetiminde $`\sigma = -E\,\alpha\,\Delta T`$ taşır. Euler yüküne, $`\pi^2 E I/(K L)^2`$'ye vardığında burkulur ($`K`$: iki ucu ankastre 0,5, biri mafsallı 0,7, ikisi mafsallı 1): olay yazılır, gerilme burkulma gerilmesinde kalır. Yayın kendisi çizilmez.
+- **Isıl gerilme ve burkulma:** iki ucundan sabit parçalarla tutulan kiriş uzayamaz ve akma denetiminde $`\sigma = -E\,\alpha\,\Delta T`$ taşır. Euler yüküne, $`\pi^2 E I/(K L)^2`$'ye vardığında burkulur ($`K`$: iki ucu ankastre 0,5, biri mafsallı 0,7, ikisi mafsallı 1): olay yazılır. Kritik şekil değiştirmenin üstündeki pay kirişin fazladan boyu $`\Delta L`$'dir: kiriş ilk modu boyunca $`a = (2/\pi)\sqrt{L\,\Delta L}`$ kadar yay yapar (ankastrede $`w = \tfrac a2(1 - \cos 2\pi x/L)`$, mafsallıda $`w = a\sin \pi x/L`$; ikisi de kirişi $`a^2\pi^2/(4L)`$ kısaltır). Her eklem modun eğriliği × parça boyu kadar döner, kiriş zaten hangi yana eğilmişse o yana. Yayı yaylar tutar ve gerilmeye eğilme olarak girer ($`M = E I \kappa`$); basma burkulma gerilmesinde kalır. Euler yükünün altına soğuyunca düzelir.
 - **Bimetal:** şeridin ince yüzündeki ikinci katman, şeridi az genleşen katmanına doğru Timoshenko'nun eğriliğiyle kıvırır:
 
 ```math
@@ -73,6 +73,6 @@ Sayılar [12. Doğrulama](../kullanim/12-dogrulama.md) sayfasının 1. bölümü
 ## Sınırlar
 
 - **Kubbe yok:** çift eğrilikli kabuklar yoktur. Kubbenin noktasal yükteki davranışını zarı belirler; düzlem içinde rijit hücrelerden oluşan kafes bunu veremez.
-- **Yay çizilmez:** ısıdan burkulan kiriş düz kalır; gerilmesi burkulma gerilmesinde tutulur.
+- **Yay ilk modunkidir:** ısıyla burkulan kirişin biçimi, fazladan boyunun verdiği genlikte ilk burkulma modudur (küçük sehimler); büyük, birden sıçrayan elastika modellenmez.
 - **Plakalar ısıdan burkulmaz** (iki ucundan tutuluysa gerilmeyi taşır) ve plastik mafsalları yoktur.
 - **Maliyet:** plakanın alt adımı en hafif parçalarının kendi salınımını izler (6 hücrede 70 µs, 10 hücrede 25 µs); 10 hücre 6'nın yaklaşık on katı sürer.

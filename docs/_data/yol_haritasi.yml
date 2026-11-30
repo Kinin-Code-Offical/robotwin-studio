@@ -2815,7 +2815,7 @@ asamalar:
     kanit: 'docs/gelistirici/YOL_HARITASI.md:244 (FlexState: elastik-tam plastik mafsal)'
   - id: d5-5
     baslik: Isıl genleşme ve burkulmanın geometride görünmesi
-    ayrinti: Kirişin ısıl uzaması ve Euler burkulması (olay) var; burkulan kirişin yayı çizilmiyor, plakada ve rijit gövdede ısıl genleşme yok.
+    ayrinti: 'Kirişin ısıl uzaması ve Euler burkulması var; 0.9.0''da burkulan kiriş ilk modunun yayını yapıyor (çiziliyor, gerilmeye giriyor) ve plaka iki yönde genleşiyor. Kalan: rijit gövdede ısıl genleşme.'
     alan: FEM
     oncelik: P2
     durum: kismen

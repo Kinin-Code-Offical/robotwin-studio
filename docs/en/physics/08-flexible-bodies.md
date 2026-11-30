@@ -52,7 +52,7 @@ A **curvature radius** lays the body out along an arc: a beam curves across its 
 To the heat model a flexible body is one part: all of its mass and its surface, so the same bar cools as fast flexible as rigid ([Heat](03-heat.md)).
 
 - **Expansion:** a beam grows by $`\alpha\,\Delta T`$ from the room's temperature, where its size is as made. The pieces stay rigid; the joints' anchors move apart, so the tip goes where a continuous bar's does.
-- **Thermal stress and buckling:** held at both ends by static parts it cannot grow, and carries $`\sigma = -E\,\alpha\,\Delta T`$ in its yield check. At Euler's load, $`\pi^2 E I/(K L)^2`$ with $`K`$ = 0.5 (both ends clamped), 0.7 (one pinned) or 1 (both pinned), it buckles: an event, and its stress stays at the buckling stress. The bow itself is not drawn.
+- **Thermal stress and buckling:** held at both ends by static parts it cannot grow, and carries $`\sigma = -E\,\alpha\,\Delta T`$ in its yield check. At Euler's load, $`\pi^2 E I/(K L)^2`$ with $`K`$ = 0.5 (both ends clamped), 0.7 (one pinned) or 1 (both pinned), it buckles: an event. The strain over the critical one is the beam's extra length $`\Delta L`$: it bows out along its first mode by $`a = (2/\pi)\sqrt{L\,\Delta L}`$ (clamped, $`w = \tfrac a2(1 - \cos 2\pi x/L)`$; pinned, $`w = a\sin \pi x/L`$: either shortens the chord by $`a^2\pi^2/(4L)`$), each joint turning by the mode's curvature over its piece, the way the beam already leant. The springs hold the bow, which counts as bending in its stresses ($`M = E I \kappa`$); the compression stays at the buckling stress. Cooled under Euler's load it straightens.
 - **Bimetal:** a second layer on the strip's thin face curls it toward the less expanding layer by Timoshenko's curvature,
 
 ```math
@@ -73,6 +73,6 @@ The numbers are on the [12. Validation](../guide/12-validation.md) page, section
 ## Limits
 
 - **No dome:** doubly curved shells are not available; a dome's behaviour under a point load is its membrane's, which a lattice of in-plane rigid cells cannot give.
-- **The bow is not drawn:** a beam that buckles from heat stays straight; its stress is held at the buckling stress.
+- **The bow is the first mode's:** a heated beam's post-buckling shape is its first buckling mode at the amplitude its extra length gives (small deflections); a large, snapping elastica is not modelled.
 - **Plates do not buckle from heat** (held at both ends they carry the stress) and have no plastic hinges.
 - **Cost:** a plate's substep follows its lightest pieces' own swing (70 µs with 6 cells, 25 µs with 10); 10 cells cost about ten times 6.

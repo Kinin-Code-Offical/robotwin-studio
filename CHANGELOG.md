@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **A beam buckled by heat bows out:** past Euler's load, a beam held at both ends takes the length it gained over the critical strain into a bow along its first mode, a = (2/π)·√(L·ΔL), drawn and simulated, the way it already leant (down for a level strip); it stayed straight before. Its stress is the buckling stress plus the bow's bending (E·c·κ). A 300 × 25 × 1 mm steel strip clamped at both ends, +30 K: its middle bows 3.35 mm for the theory's 3.41, 82 MPa at its ends and middle; cooled, it is straight again.
 - **Plates grow with heat:** a flexible plate grows by α·ΔT both ways from the room's temperature, its free edge going where a continuous plate's would (a 200 × 200 × 2 mm aluminium plate clamped along one edge, +100 K: 0.457 mm along it for α·ΔT·L's 0.454, as much across, flat and free of stress). Its clamped edge grows across with it. Held at both ends it cannot grow along them and carries −E·α·ΔT in its yield check (−151 MPa there, E softened by the heat).
 
 ## [0.8.0] - 2026-11-30 (Early access)

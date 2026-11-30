@@ -89,7 +89,7 @@ namespace RobotTwin.CoreSim.Tests
         /// stays where it was.
         /// </summary>
         [Fact]
-        public void ASlenderStripHeldAtBothEndsBucklesWhenWarmed()
+        public void ASlenderStripHeldAtBothEndsBucklesAndBowsWhenWarmed()
         {
             const double l = 0.3, b = 0.025, h = 0.001;
             var (w, bar) = Bar("steel", l, b, h, heldAtTip: true);
@@ -97,18 +97,33 @@ namespace RobotTwin.CoreSim.Tests
             for (int i = 0; i < 300; i++) p.Advance(1e-3, null);
             var before = p.FlexPieces(bar.Id)!.Select(x => x.Position).ToList();
             p.SetTemperature(bar.Id, 50);
-            for (int i = 0; i < 1000; i++) p.Advance(1e-3, null);
+            for (int i = 0; i < 1500; i++) p.Advance(1e-3, null);
             var steel = StructuralMaterial.For("steel");
             double t = p.TemperatureOf(bar.Id), e = steel.E * steel.ModulusFactor(t);
             double critical = Math.PI * Math.PI * (b * h * h * h / 12) / Math.Pow(0.5 * l, 2) / (b * h);
             var s = p.FlexStateOf(bar.Id)!.Value;
-            double moved = p.FlexPieces(bar.Id)!.Select((x, i) => (x.Position - before[i]).Length).Max();
+            var pieces = p.FlexPieces(bar.Id)!;
+            int mid = pieces.Count / 2;
+            double bow = pieces[mid].Position.Z - before[mid].Z;
+            // its extra length past Euler's goes into the first clamped mode: a = (2/π)·√(L·ΔL)
+            double extra = (steel.Alpha * (t - 20) - critical) * l, expected = 2 / Math.PI * Math.Sqrt(l * extra);
             var events = p.DrainEvents().Where(x => x.Message.Contains("ısıl burkulma")).ToList();
-            _out.WriteLine($"+30 K held: thermal stress {s.ThermalStress / 1e6:F2} MPa (Euler {-e * critical / 1e6:F2}), buckled {s.ThermalBuckled}, pieces moved ≤ {moved * 1e6:F1} µm; {events.FirstOrDefault()?.Message}");
+            _out.WriteLine($"+{t - 20:F1} K held: thermal stress {s.ThermalStress / 1e6:F2} MPa (Euler {-e * critical / 1e6:F2}), buckled {s.ThermalBuckled}; " +
+                           $"its middle bowed {bow * 1000:F3} mm (a = (2/π)·√(L·ΔL) {expected * 1000:F3} mm), largest stress {s.EquivalentStress / 1e6:F1} MPa; {events.FirstOrDefault()?.Message}");
             Assert.True(s.ThermalBuckled);
             Assert.Single(events);
             Assert.InRange(s.ThermalStress, -e * critical * 1.001, -e * critical * 0.999);
-            Assert.True(moved < 2e-5, "it stays where it was (its bow is not simulated)");
+            Assert.InRange(Math.Abs(bow), 0.9 * expected, 1.1 * expected);
+            // the bow's bending: E·c·κ at its ends and middle, κ = a·2π²/L²
+            double bending = e * h / 2 * expected * 2 * Math.PI * Math.PI / (l * l);
+            Assert.InRange(s.EquivalentStress, 0.8 * bending, 1.3 * (bending + e * critical));
+
+            // cooled back under Euler's load, it is straight again
+            p.SetTemperature(bar.Id, 20);
+            for (int i = 0; i < 1500; i++) p.Advance(1e-3, null);
+            double back = p.FlexPieces(bar.Id)![mid].Position.Z - before[mid].Z;
+            _out.WriteLine($"cooled to {p.TemperatureOf(bar.Id):F1} °C: its middle at {back * 1000:F3} mm");
+            Assert.InRange(back, -2e-4, 2e-4);
         }
 
         /// <summary>

@@ -126,6 +126,14 @@ namespace RobotTwin.CoreSim.Sandbox
             /// <summary>[shared] Posed at its warm turns this step: its joints' angles are the last substep's until the next.</summary>
             public bool JustPosed;
 
+            /// <summary>
+            /// [shared] A thermally buckled beam's bow: each joint's turn along its first buckling mode (the springs hold it, and it
+            /// counts as bending in the stresses), and which way it went (+1 or −1 along the softer axis), 0 before it buckled.
+            /// </summary>
+            public Vec3[]? Bow;
+            public int BowSide;
+            public double BowAmplitude;
+
             /// <summary>[shell] Where its tip rests in its root piece's frame (a rigid body's tip: straight, or along its arc).</summary>
             public Vec3? RestTip;
 
@@ -277,8 +285,11 @@ namespace RobotTwin.CoreSim.Sandbox
                 double critical = Math.PI * Math.PI * inertia / Math.Pow(f.EndK * f.Length, 2) / Math.Max(1e-12, area);   // Euler's strain
                 if (strain > critical)
                 {
-                    free = 0;   // its gained length would bow it: not simulated
+                    // [shared] past Euler's load the strain over the critical one is the beam's extra length: it bows out by it
+                    // (the first mode's shortening a²·π²/(4L) taking it up) and stays compressed at the critical strain
+                    free = strain - critical;
                     stress = -e * critical;
+                    Bow(it, f, (strain - critical) * f.Length);
                     if (!f.ThermalBuckled)
                     {
                         f.ThermalBuckled = true;
@@ -291,6 +302,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 {
                     free = 0;
                     stress = -e * strain;
+                    if (f.Bow != null) Bow(it, f, 0);   // cooled back under Euler's load: straight again
                 }
             }
 
@@ -308,6 +320,65 @@ namespace RobotTwin.CoreSim.Sandbox
             }
 
             foreach (var piece in it.Flex!) Scene.Wake(piece);   // [shared] its pieces, not its root alone: asleep they did not move
+        }
+
+        /// <summary>
+        /// [shared] A beam held at both ends and buckled by heat bows out along its first mode, by as much as its extra length
+        /// ΔL takes: a = (2/π)·√(L·ΔL) (both ends clamped, w = a/2·(1 − cos 2πx/L); pinned, w = a·sin πx/L: either shortens its
+        /// chord by a²π²/(4L)). Each joint turns by the mode's curvature over its piece, about the softer axis, the way the
+        /// beam already leant (its own sag: down for a level strip). The springs hold the bow and it counts as bending in the
+        /// beam's stresses (M = E·I·κ); the joints' anchors take the extra length.
+        /// </summary>
+        private void Bow(Item it, FlexInfo f, double extra)
+        {
+            int n = f.Joints.Count;
+            if (n == 0) return;
+            f.Bow ??= new Vec3[n];
+            double l = f.Length, a = extra > 0 ? 2 / Math.PI * Math.Sqrt(l * extra) : 0;
+            bool soft = f.K.Y <= f.K.Z;   // the joint frame's A axis (its swing 1) is the softer one
+            var curvature = new double[n];
+            for (int i = 0; i < n; i++)
+            {
+                double x = (i + 0.5) * f.Piece;
+                curvature[i] = f.EndK < 0.6
+                    ? 2 * Math.PI * Math.PI / (l * l) * Math.Cos(2 * Math.PI * x / l)   // clamped at both ends
+                    : -Math.PI * Math.PI / (l * l) * Math.Sin(Math.PI * x / l);          // pinned (and clamped–pinned, near it)
+            }
+
+            if (f.BowSide == 0 && a > 0)
+            {
+                // which way: as it already leans along the mode (its sag), else the first way
+                double lean = 0;
+                for (int i = 0; i < n; i++)
+                {
+                    var j = f.Joints[i];
+                    double now = soft ? j.Swing1 - f.Rest[i].Y : j.Swing2 - f.Rest[i].Z;
+                    lean += now * curvature[i];
+                }
+
+                f.BowSide = lean < 0 ? -1 : 1;
+            }
+
+            if (Math.Abs(a - f.BowAmplitude) < 1e-7 && a > 0) return;
+            f.BowAmplitude = a;
+            for (int i = 0; i < n; i++)
+            {
+                double turn = f.BowSide * a * curvature[i] * f.Piece;
+                f.Bow[i] = soft ? new Vec3(0, turn, 0) : new Vec3(0, 0, turn);
+                SetTarget(f, i);
+            }
+
+            if (a == 0) f.BowSide = 0;
+            foreach (var piece in it.Flex!) Scene.Wake(piece);
+        }
+
+        /// <summary>[shared] A beam joint's drive target: its rest turn, its bimetal warmth's and its bow's.</summary>
+        private static void SetTarget(FlexInfo f, int i)
+        {
+            var r = f.Rest[i];
+            var w = f.ThermalSwing;
+            var b = f.Bow?[i] ?? Vec3.Zero;
+            f.Joints[i].TargetRotation = SceneJoint.FromSwingTwist(r.X + w.X + b.X, r.Y + w.Y + b.Y, r.Z + w.Z + b.Z);
         }
 
         /// <summary>
@@ -421,11 +492,7 @@ namespace RobotTwin.CoreSim.Sandbox
             var swing = f.LayerOnB ? new Vec3(0, -toward, 0) : new Vec3(0, 0, toward);
             if ((swing - f.ThermalSwing).Length < 1e-9) return;
             f.ThermalSwing = swing;
-            for (int i = 0; i < f.Joints.Count; i++)
-            {
-                var r = f.Rest[i];
-                f.Joints[i].TargetRotation = SceneJoint.FromSwingTwist(r.X + swing.X, r.Y + swing.Y, r.Z + swing.Z);
-            }
+            for (int i = 0; i < f.Joints.Count; i++) SetTarget(f, i);
 
             foreach (var piece in it.Flex!) Scene.Wake(piece);   // asleep, its pieces would not follow (only its root was woken)
         }
@@ -613,7 +680,7 @@ namespace RobotTwin.CoreSim.Sandbox
                     if (moved)
                     {
                         f.Rest[i] = new Vec3(rx, ry, rz);
-                        j.TargetRotation = SceneJoint.FromSwingTwist(rx + warm.X, ry + warm.Y, rz + warm.Z);
+                        SetTarget(f, i);
                         f.Plastic = true;
                     }
 
