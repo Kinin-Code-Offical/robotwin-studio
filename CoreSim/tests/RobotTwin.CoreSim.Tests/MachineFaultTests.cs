@@ -142,7 +142,7 @@ namespace RobotTwin.CoreSim.Tests
             }
 
             r.Step(0.05);
-            Assert.True(await Answered(3000));   // a loaded machine may take a while to answer, but it does
+            Assert.True(await Answered(15000));   // a loaded machine may take a while to answer (a CI runner took over 3 s), but it does
             r.Step(0.1);
             Assert.False(await Answered(500));   // off the network: the request times out
         }
