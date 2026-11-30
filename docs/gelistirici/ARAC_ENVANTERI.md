@@ -320,6 +320,53 @@ Unity 6000.6 yerinde incelendi (26 Kasım 2026): sahne araçları, kaplamalar, s
 
 Yapılacaklar (öncelik 1): ilk açılışta dil, tema ve arayüz boyutu soran hızlı kurulum; komut paletinde son kullanılanlar ve favoriler (yıldızla eklenir, sorgusuz paletin başında); Ayarlar'da "Sık kullanılanlar" ve "Değiştirilenler".
 
+## Render ve sonuç görüntüleme (Blender 5.3, ParaView 6.2)
+
+30 Kasım 2026'da incelendi, render penceresinin baştan yapılması (yol haritası `r-arayuz`) için. Blender kurulu kopyadan `--factory-startup` ve geçici `BLENDER_USER_CONFIG` ile, ParaView resmi taşınabilir arşivden `--dr` ile (ayar okumadan ve yazmadan) açıldı; iş bitince kapatıldı. Soru: bir benzetimin sonucunu hesaplatan, oynatan ve inceleten pencere nasıl derli toplu durur?
+
+### Blender: render ayarları, render penceresi, zaman çizelgesi
+
+| Kalıp | Nerede | Bizde | Durum | Öncelik |
+| --- | --- | --- | --- | --- |
+| Ayarlar katlanabilir panellerde; isteğe bağlı bir yetenek panel başlığındaki onay kutusuyla açılır (Raytracing, Simplify, Motion Blur, Freestyle), ayrıntısı panelin içinde; paneller tutamaçla sıralanır | Özellikler → Render | sol sütunda alt alta uzun bir onay kutusu listesi, her analizin ayarı kendi satırında | yok | 1 |
+| Ayarın yanında zaman bütçesi: "Time Limit" | Render → Sampling | yok (süre, doğruluk ve analizlerden çıkar, tahmini gösterilmez) | yok | 1 |
+| Sayı alanı hem sürüklenir hem yazılır | her sayı alanı | `SliderInput` var, render penceresi düz metin kutuları kullanıyor | kısmi | 2 |
+| Render ayrı bir pencerede; üstte tek satırlık durum şeridi: "Frame:1 \| Time:00:03.54 \| Mem:92M, Peak:153M" (sürerken kalan süre) | F12, Render penceresi | görünümün üstünde beş satırlık metin bloğu (renk açıklaması, en zorlanan parça, kuvvetler, hava) | yok | 1 |
+| Sonuç yuvaları (Slot 1…8): aynı sahnenin farklı render'ları yan yana tutulur, aralarında geçilir | Render Result → Slot | kaydedip açma var; aynı pencerede karşılaştırma yok | yok | 2 |
+| Görüntüdeki bir noktanın değeri: "Sample" aracıyla tıklanan pikselin değerleri | Görüntü düzenleyici araç çubuğu | gerilmenin en büyüğü yazılır; tıklanan noktanın değeri okunmaz | yok | 2 |
+| Görünümün geçişleri (pass) ve katmanları bir seçiciden | Render Result → View Layer / Pass | renk kipi seçicisi (gerilme, sıcaklık, basınç…) | var | — |
+| Oynatma düğmeleri ortada bir simge kümesi: başa, önceki anahtar, geri oynat, oynat, sonraki anahtar, sona; yanında geçerli kare alanı, sağda başlangıç ve bitiş | Zaman çizelgesi başlığı | ▶ düğmesi, ayrı "×0.5" seçicisi, "t = … / … s" yazısı, kaydırıcı, ayrı zaman kutusu, renk kipi seçicisi ve üç onay kutusu tek satırda | kısmi | 1 |
+| Oynatma seçenekleri bir açılır panelde: senkron (her kare / kare atla), aralıkla sınırla, geçerli kareyi izle, döngü, alt kareler | Zaman çizelgesi → Playback | hız seçicisi ve kamera takibi şeritte; döngü yok | kısmi | 1 |
+| Cetvelde oynatma imleci karenin numarasını taşır; işaretler (marker) cetvelin üstünde | Zaman çizelgesi | ayrı zaman kutusu; olaylar zaman çizelgesi sekmesinde | kısmi | 2 |
+| Görünüm kaplamaları tek bir simge ve açılır panel (Overlays): gruplu onay kutuları; gölgelendirme kipleri dört simge | 3B görünüm başlığı | kuvvet, hava, takip onay kutuları oynatma şeridinde | yok | 1 |
+| Çalışma alanı "Rendering": görüntü, ayarlar ve zaman çizelgesi işe göre dizilmiş | üst sekmeler | render ayrı pencere, ortak panel sisteminin dışında | yok | 2 |
+
+### ParaView: sonucu inceleme, renk ölçeği, akış, grafik, zaman
+
+İncelenen veri ParaView'in kendi örneği `disk_out_ref.ex2` (hız alanı, sıcaklık ve basınçlı bir akış benzetimi).
+
+| Kalıp | Nerede | Bizde | Durum | Öncelik |
+| --- | --- | --- | --- | --- |
+| Özellik paneli: arama kutusu, gelişmiş ayarları açan dişli, bekleyen değişikliği yeşille gösteren "Apply" | Properties | render ayarları her zaman açık, arama yok | yok | 2 |
+| Renk ölçeği düzenleyicisi: hazır ölçekler, kendiliğinden güncelleme kipi ("Apply'da büyüt", "her adımda", "sıkıştır", "asla"), logaritmik eşleme, renk uzayı, NaN rengi, ayrık bantlar (tablo değeri sayısı), ölçeğin arkasında verinin histogramı | View → Color Map Editor | ölçek kipi seçicisi (render'ın en yükseği / kare / sabit) ve birim; histogram, log, bantlar yok | kısmi | 1 |
+| Renk araç çubuğu: lejantı aç/kapat, ölçeği düzenle, veri aralığına / özel aralığa / bütün zaman adımlarına / görünen aralığa ölçekle | Renk araç çubuğu | ölçek kipi seçicisi lejantın altında | kısmi | 2 |
+| Lejant görünümün kenarında ince bir çubuk, adı yanında dikey, birkaç işaret; görünümün üstünde metin yok | 3B görünüm | sağ üstte lejant ve iki seçici; sol üstte beş satır metin | kısmi | 1 |
+| Akım çizgileri (Stream Tracer): vektör alanı, yön (ileri/geri/ikisi), tümleyici, en uzun çizgi; tohum çizgisi ya da nokta bulutu, görünümde sürüklenen tutamaç ve sayı alanları birlikte; çizgiler bir büyüklüğe göre renkli | Filters → Stream Tracer | hava akışı ok ve duman parçacığı yığını | yok | 1 |
+| Kesit (Slice): düzlem tutamacı, normali X/Y/Z ya da kameraya çeviren tek tık, veri sınırlarına sıfırlama, kaydırma | Filters → Slice | yok | yok | 1 |
+| Çizgi boyunca grafik (Plot Over Line): görünüm kendiliğinden ikiye bölünür, 3B'deki ölçüm çizgisi grafiği sürer; grafikte bütün serilerin lejantı, seri listesinde görünürlük, ad ve renk | Filters → Plot Over Line | Grafikler sekmesi kanal seçip çizer; 3B'den çizgi boyunca değer yok | yok | 2 |
+| Görünüm düzeni: her görünümün başlığında yatay/dikey böl, büyüt, kapat; görünümler kamerayı paylaşabilir | Layout | tek görünüm, sekmeler altta | yok | 2 |
+| Karşılaştırmalı görünüm: aynı sahne bir parametrenin değerleriyle ızgarada | View → Comparative View Inspector | belirsizlik bandı grafiklerde gölge | kısmi | 3 |
+| Oynatma: ilk, önceki, geri oynat, oynat, sonraki, son, döngü; "Time:" zaman adımlarına oturan seçici, adım sayacı ve "max is N" | VCR araç çubuğu | ▶, hız, kaydırıcı, zaman kutusu | kısmi | 1 |
+| Zaman yöneticisi: zaman adımları ve izler tek çizelgede | View → Time Manager | birleşik zaman çizelgesi sekmesi | var | — |
+
+### Render penceresi için kararlar
+
+1. **Düzen (`r-arayuz`):** solda üç katlanır grup, *Kayıt* (süre, doğruluk, kare hızı), *Analizler* (gerilme, akış, ısı, modal; her biri başlığındaki kutuyla açılır, ayrıntısı içinde, tahmini maliyetiyle) ve *Doğrulama* (zaman adımı, adım sırası, ağ, belirsizlik). En altta toplam tahmini süre ve tek birincil düğme. Ortada görünüm: kaplamalar tek bir simge ve açılır panel, renk kipi bir seçici, lejant kenarda ince; görünümün üstündeki metin bloğu kalkar, yerine render sürerken ve bitince tek satırlık durum şeridi ("0,40 s · 81 kare · 481 kanal · 77 s"). Altta oynatma kümesi (başa, önceki kare, oynat, sonraki kare, sona, döngü), zaman alanı, hız ve takip bir açılır panelde; sekmeler onun altında.
+2. **Akış (`r-akiskan`):** hava ve sıvı için akım çizgileri ve parçacık izleri, tohum çizgisi görünümde sürüklenir; seçilen düzlemde kesit renk haritası. Ok yığını bir seçenek olarak kalır.
+3. **Alanlar (`r-alanlar`):** renk ölçeği düzenleyicisi (kendiliğinden güncelleme kipi, log, bantlar, histogram, hazır ölçekler).
+4. **Grafikler (`r-grafikler`):** 3B'de bir çizgi boyunca değer ve grafik görünümün yanında; imleçle ölçüm, sonuç yuvalarıyla karşılaştırma.
+5. **Değer okuma:** görünümde tıklanan noktanın değeri (gerilme, sıcaklık, hız).
+
 ## Sıra
 
 Öncelik 1 olanlar şu gruplar hâlinde yapılır:

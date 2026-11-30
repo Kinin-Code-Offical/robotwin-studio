@@ -2101,7 +2101,8 @@ asamalar:
     ayrinti: 'Blender''ın render ayarları, render penceresi ve zaman çizelgesi; ParaView''in sonuç görüntülemesi, renk ölçeği düzenleyicisi, kesit ve akım çizgisi süzgeçleri, animasyon araç çubuğu: yerinde açılıp incelenir, bulgular ARAC_ENVANTERI.md''ye ve buradaki maddelere.'
     alan: Render
     oncelik: P1
-    durum: suruyor
+    durum: bitti
+    tarih: 2026-11-30
   - id: r-arayuz
     baslik: Render penceresi baştan, kullanımıyla
     ayrinti: 'Üç bölge: solda gruplu ayarlar (Kayıt · Analizler · Doğrulama), her analizin tahmini maliyeti ve toplam tahmini süre; ortada görünüm, kaplamalar bir simge çubuğundan, görünümün üstündeki metin bloğu yerine kaplamaya bağlı küçük bir lejant; altta tek oynatma şeridi ve sekmeler. Render sürerken iptal ve sıra; pencere ortak panel sisteminde (U12).'
