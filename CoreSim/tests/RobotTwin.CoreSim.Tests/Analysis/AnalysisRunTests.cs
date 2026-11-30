@@ -161,6 +161,8 @@ namespace RobotTwin.CoreSim.Tests.Analysis
             foreach (var f in r.AeroFrames.Take(1)) foreach (var n in f.Notes) _out.WriteLine("  " + n);
             Assert.Empty(r.AeroFrames);
             Assert.Contains(r.Log, l => l.StartsWith("Hava akışı"));
+            // [perf] and its log says where its time went (e-render-hiz)
+            Assert.Contains(r.Log, l => l.StartsWith("Süre ") && l.Contains("kurulum") && l.Contains("fizik adımları") && l.Contains("gerilme çözümleri") && l.Contains("hava akışı"));
         }
 
         [Fact]

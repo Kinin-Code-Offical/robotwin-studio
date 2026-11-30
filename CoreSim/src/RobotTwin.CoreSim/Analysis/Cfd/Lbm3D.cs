@@ -267,192 +267,232 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
             var wv = WallVelocity;
             var wd = wallBase == null ? WallDistance : null;
             var mask = ForceMask;
+            var solid = Solid;
+            float[] uxA = Ux, uyA = Uy, uzA = Uz, rhoA = Rho;
+            var sliceF = _sliceF;
+            // [perf] Where each population comes from, as an offset: a cell off the box's faces needs no edge test.
+            var off = new int[19];
+            for (int q = 0; q < 19; q++) off[q] = Cx[q] + Cy[q] * nx + Cz[q] * nx * ny;
             Mechanics.WorkTeam.For(nz, 1, z =>   // [perf] threads that stay awake from one step to the next
             {
+                // [perf] Everything the loop reads as locals of this thread: a captured variable is a field of the closure,
+                // loaded again at every use. The arithmetic is the same, in the same order: the results are bit for bit.
+                var srcL = src;
+                var dstL = dst;
+                var solidL = solid;
+                var offL = off;
+                var cxL = Cx;
+                var cyL = Cy;
+                var czL = Cz;
+                var wL = W;
+                var oppL = Opp;
+                float[] uxL = uxA, uyL = uyA, uzL = uzA, rhoL = rhoA;
+                var wbL = wallBase;
+                var wallL = wall;
+                var wvL = wv;
+                var wdL = wd;
+                var maskL = mask;
+                int nxL = nx, nyL = ny, nzL = nz, nL = n, spongeL = sponge;
+                bool boxL = box, openL = open, regL = regularized;
+                double t0L = tau0, csL = cs, u0L = u0, tauSpongeL = tauSponge;
                 Span<double> fq = stackalloc double[19];
                 Span<double> fe = stackalloc double[19];
                 double sfx = 0, sfy = 0, sfz = 0;
-                for (int y = 0; y < ny; y++)
-                for (int x = 0; x < nx; x++)
+                bool zInner = z > 0 && z < nzL - 1;
+                for (int y = 0; y < nyL; y++)
                 {
-                    int i = (z * ny + y) * nx + x;
-                    if (Solid[i])
+                    bool yzInner = zInner && y > 0 && y < nyL - 1;
+                    for (int x = 0; x < nxL; x++)
                     {
-                        for (int q = 0; q < 19; q++) dst[q * n + i] = 0;
-                        continue;
-                    }
-
-                    int wb = wallBase != null ? wallBase[i] : -1;
-                    for (int q = 0; q < 19; q++)
-                    {
-                        int sx = x - Cx[q], sy = y - Cy[q], sz = z - Cz[q];
-                        if (box && (sx < 0 || sx >= nx || sy < 0 || sy >= ny || sz < 0 || sz >= nz))
+                        int i = (z * nyL + y) * nxL + x;
+                        if (solidL[i])
                         {
-                            // [air] Ambient air flows in along its own direction; elsewhere the face is open at ambient pressure.
-                            fq[q] = Cx[q] * ax0 + Cy[q] * ay0 + Cz[q] * az0 > 0 ? feqAmb[q] : Equilibrium(q, 1, Ux[i], Uy[i], Uz[i]);
+                            for (int q = 0; q < 19; q++) dstL[q * nL + i] = 0;
                             continue;
                         }
 
-                        if (sx < 0)
+                        bool inner = yzInner && x > 0 && x < nxL - 1;
+                        int wb = wbL != null ? wbL[i] : -1;
+                        for (int q = 0; q < 19; q++)
                         {
-                            // Velocity inlet as a moving wall half a cell upstream (Ladd): the mass flux is exactly ρ·u0.
-                            fq[q] = src[Opp[q] * n + i] + 6 * W[q] * Cx[q] * u0;
-                            continue;
-                        }
-
-                        if (sy < 0 || sy >= ny || sz < 0 || sz >= nz)
-                        {
-                            if (!open)
+                            int j;
+                            if (inner) j = i - offL[q];
+                            else
                             {
-                                fq[q] = feqIn[q];
+                                int sx = x - cxL[q], sy = y - cyL[q], sz = z - czL[q];
+                                if (boxL && (sx < 0 || sx >= nxL || sy < 0 || sy >= nyL || sz < 0 || sz >= nzL))
+                                {
+                                    // [air] Ambient air flows in along its own direction; elsewhere the face is open at ambient pressure.
+                                    fq[q] = cxL[q] * ax0 + cyL[q] * ay0 + czL[q] * az0 > 0 ? feqAmb[q] : Equilibrium(q, 1, uxL[i], uyL[i], uzL[i]);
+                                    continue;
+                                }
+
+                                if (sx < 0)
+                                {
+                                    // Velocity inlet as a moving wall half a cell upstream (Ladd): the mass flux is exactly ρ·u0.
+                                    fq[q] = srcL[oppL[q] * nL + i] + 6 * wL[q] * cxL[q] * u0L;
+                                    continue;
+                                }
+
+                                if (sy < 0 || sy >= nyL || sz < 0 || sz >= nzL)
+                                {
+                                    if (!openL)
+                                    {
+                                        fq[q] = feqIn[q];
+                                        continue;
+                                    }
+
+                                    // Open far field: ambient pressure (ρ = 1) outside, the velocity this edge already has.
+                                    fq[q] = Equilibrium(q, 1, uxL[i], uyL[i], uzL[i]);
+                                    continue;
+                                }
+
+                                if (sx >= nxL) sx = x;   // outflow: zero gradient
+                                j = (sz * nyL + sy) * nxL + sx;
+                            }
+
+                            if (!solidL[j])
+                            {
+                                fq[q] = srcL[q * nL + j];
                                 continue;
                             }
 
-                            // Open far field: ambient pressure (ρ = 1) outside, the velocity this edge already has.
-                            fq[q] = Equilibrium(q, 1, Ux[i], Uy[i], Uz[i]);
-                            continue;
-                        }
-
-                        if (sx >= nx) sx = x;   // outflow: zero gradient
-                        int j = (sz * ny + sy) * nx + sx;
-                        if (!Solid[j])
-                        {
-                            fq[q] = src[q * n + j];
-                            continue;
-                        }
-
-                        // The population arriving from the wall. o points from this node into the solid.
-                        int o = Opp[q];
-                        double fo = src[o * n + i];
-                        double fin = fo;
-                        double delta = wb >= 0 ? wall[wb + o] : double.NaN;
-                        if (wd != null)
-                        {
-                            // [air] The signed distance is linear along a link across a flat face: Δ where it crosses zero.
-                            double d0 = wd[i], d1 = wd[j];
-                            if (d0 > 0 && d1 < 0) delta = Math.Max(1e-3, Math.Min(1, d0 / (d0 - d1)));
-                        }
-
-                        if (!double.IsNaN(delta))
-                        {
-                            if (delta < 0.5)
+                            // The population arriving from the wall. o points from this node into the solid.
+                            int o = oppL[q];
+                            double fo = srcL[o * nL + i];
+                            double fin = fo;
+                            double delta = wb >= 0 ? wallL[wb + o] : double.NaN;
+                            if (wdL != null)
                             {
-                                // f_q(x) = 2Δ f*_o(x) + (1 − 2Δ) f*_o(x + c_q): needs the next fluid node away from the wall.
-                                int ax = x + Cx[q], ay = y + Cy[q], az = z + Cz[q];
-                                if (ax >= 0 && ay >= 0 && az >= 0 && ax < nx && ay < ny && az < nz)
+                                // [air] The signed distance is linear along a link across a flat face: Δ where it crosses zero.
+                                double d0 = wdL[i], d1 = wdL[j];
+                                if (d0 > 0 && d1 < 0) delta = Math.Max(1e-3, Math.Min(1, d0 / (d0 - d1)));
+                            }
+
+                            if (!double.IsNaN(delta))
+                            {
+                                if (delta < 0.5)
                                 {
-                                    int a = (az * ny + ay) * nx + ax;
-                                    if (!Solid[a]) fin = 2 * delta * fo + (1 - 2 * delta) * src[o * n + a];
+                                    // f_q(x) = 2Δ f*_o(x) + (1 − 2Δ) f*_o(x + c_q): needs the next fluid node away from the wall.
+                                    int ax = x + cxL[q], ay = y + cyL[q], az = z + czL[q];
+                                    if (ax >= 0 && ay >= 0 && az >= 0 && ax < nxL && ay < nyL && az < nzL)
+                                    {
+                                        int a = (az * nyL + ay) * nxL + ax;
+                                        if (!solidL[a]) fin = 2 * delta * fo + (1 - 2 * delta) * srcL[o * nL + a];
+                                    }
                                 }
+                                else
+                                {
+                                    // f_q(x) = f*_o(x) / 2Δ + (2Δ − 1)/2Δ · f*_q(x)
+                                    fin = fo / (2 * delta) + (2 * delta - 1) / (2 * delta) * srcL[q * nL + i];
+                                }
+                            }
+
+                            double uwx = 0, uwy = 0, uwz = 0;
+                            if (wvL != null)
+                            {
+                                // [air] Moving wall (Ladd): + 2 w ρ (c_q·u_w)/c_s²; Bouzidi's far-side rule scales it by 1/2Δ.
+                                uwx = wvL[3 * j];
+                                uwy = wvL[3 * j + 1];
+                                uwz = wvL[3 * j + 2];
+                                double cu = cxL[q] * uwx + cyL[q] * uwy + czL[q] * uwz;
+                                if (cu != 0)
+                                {
+                                    double add = 6 * wL[q] * rhoL[i] * cu;
+                                    if (!double.IsNaN(delta) && delta >= 0.5) add /= 2 * delta;
+                                    fin += add;
+                                }
+                            }
+
+                            fq[q] = fin;
+                            if (maskL != null && !maskL[j]) continue;
+                            // Momentum given to the body over this link (Mei et al.): (f*_o + f_q) c_o; on a moving wall the
+                            // Galilean-invariant form of Wen et al. (2014) subtracts u_w (f*_o − f_q).
+                            double mom = fo + fin, slip = fo - fin;
+                            // [air] Gauge force: the ambient pressure (ρ = 1 at rest: 2 w_o per link) pushes on every side of a
+                            // part in air; on a part resting on the ground it would otherwise press it down through the floor.
+                            if (boxL) mom -= 2 * wL[o];
+                            sfx += cxL[o] * mom - uwx * slip;
+                            sfy += cyL[o] * mom - uwy * slip;
+                            sfz += czL[o] * mom - uwz * slip;
+                        }
+
+                        double rho = 0, mx = 0, my = 0, mz = 0;
+                        for (int q = 0; q < 19; q++)
+                        {
+                            double v = fq[q];
+                            rho += v;
+                            mx += cxL[q] * v;
+                            my += cyL[q] * v;
+                            mz += czL[q] * v;
+                        }
+
+                        double ux = mx / rho, uy = my / rho, uz = mz / rho;
+                        double uu = ux * ux + uy * uy + uz * uz;
+                        double pxx = 0, pyy = 0, pzz = 0, pxy = 0, pyz = 0, pzx = 0;
+                        for (int q = 0; q < 19; q++)
+                        {
+                            // Equilibrium(q, rho, ux, uy, uz), the same expression
+                            double cq = cxL[q] * ux + cyL[q] * uy + czL[q] * uz;
+                            fe[q] = wL[q] * rho * (1 + 3 * cq + 4.5 * cq * cq - 1.5 * uu);
+                            double neq = fq[q] - fe[q];
+                            pxx += cxL[q] * cxL[q] * neq;
+                            pyy += cyL[q] * cyL[q] * neq;
+                            pzz += czL[q] * czL[q] * neq;
+                            pxy += cxL[q] * cyL[q] * neq;
+                            pyz += cyL[q] * czL[q] * neq;
+                            pzx += czL[q] * cxL[q] * neq;
+                        }
+
+                        double t0 = t0L;
+                        if (spongeL > 0)
+                        {
+                            int edge = Math.Min(Math.Min(Math.Min(y, nyL - 1 - y), Math.Min(z, nzL - 1 - z)), Math.Min(x, nxL - 1 - x));
+                            if (edge < spongeL)
+                            {
+                                double r = (spongeL - edge) / (double)spongeL;
+                                t0 = t0L + (tauSpongeL - t0L) * r * r;
+                            }
+                        }
+
+                        double tau = t0;
+                        if (csL > 0)
+                        {
+                            double qn = Math.Sqrt(pxx * pxx + pyy * pyy + pzz * pzz + 2 * (pxy * pxy + pyz * pyz + pzx * pzx));
+                            tau = 0.5 * (t0 + Math.Sqrt(t0 * t0 + 18 * Math.Sqrt(2) * csL * csL * qn / rho));
+                        }
+
+                        double keep = 1 - 1 / tau;
+                        for (int q = 0; q < 19; q++)
+                        {
+                            double feq = fe[q];
+                            double neq;
+                            if (regL)
+                            {
+                                // Q_q : Π_neq with Q = c c − I/3; f_neq = w/(2 c_s⁴) Q:Π = 4.5 w Q:Π.
+                                double cx = cxL[q], cy = cyL[q], cz = czL[q];
+                                double qp = (cx * cx - 1.0 / 3) * pxx + (cy * cy - 1.0 / 3) * pyy + (cz * cz - 1.0 / 3) * pzz
+                                            + 2 * (cx * cy * pxy + cy * cz * pyz + cz * cx * pzx);
+                                neq = 4.5 * wL[q] * qp;
                             }
                             else
                             {
-                                // f_q(x) = f*_o(x) / 2Δ + (2Δ − 1)/2Δ · f*_q(x)
-                                fin = fo / (2 * delta) + (2 * delta - 1) / (2 * delta) * src[q * n + i];
+                                neq = fq[q] - feq;
                             }
+
+                            dstL[q * nL + i] = (float)(feq + keep * neq);
                         }
 
-                        double uwx = 0, uwy = 0, uwz = 0;
-                        if (wv != null)
-                        {
-                            // [air] Moving wall (Ladd): + 2 w ρ (c_q·u_w)/c_s²; Bouzidi's far-side rule scales it by 1/2Δ.
-                            uwx = wv[3 * j];
-                            uwy = wv[3 * j + 1];
-                            uwz = wv[3 * j + 2];
-                            double cu = Cx[q] * uwx + Cy[q] * uwy + Cz[q] * uwz;
-                            if (cu != 0)
-                            {
-                                double add = 6 * W[q] * Rho[i] * cu;
-                                if (!double.IsNaN(delta) && delta >= 0.5) add /= 2 * delta;
-                                fin += add;
-                            }
-                        }
-
-                        fq[q] = fin;
-                        if (mask != null && !mask[j]) continue;
-                        // Momentum given to the body over this link (Mei et al.): (f*_o + f_q) c_o; on a moving wall the
-                        // Galilean-invariant form of Wen et al. (2014) subtracts u_w (f*_o − f_q).
-                        double mom = fo + fin, slip = fo - fin;
-                        // [air] Gauge force: the ambient pressure (ρ = 1 at rest: 2 w_o per link) pushes on every side of a
-                        // part in air; on a part resting on the ground it would otherwise press it down through the floor.
-                        if (box) mom -= 2 * W[o];
-                        sfx += Cx[o] * mom - uwx * slip;
-                        sfy += Cy[o] * mom - uwy * slip;
-                        sfz += Cz[o] * mom - uwz * slip;
+                        rhoL[i] = (float)rho;
+                        uxL[i] = (float)ux;
+                        uyL[i] = (float)uy;
+                        uzL[i] = (float)uz;
                     }
-
-                    double rho = 0, mx = 0, my = 0, mz = 0;
-                    for (int q = 0; q < 19; q++)
-                    {
-                        double v = fq[q];
-                        rho += v;
-                        mx += Cx[q] * v;
-                        my += Cy[q] * v;
-                        mz += Cz[q] * v;
-                    }
-
-                    double ux = mx / rho, uy = my / rho, uz = mz / rho;
-                    double pxx = 0, pyy = 0, pzz = 0, pxy = 0, pyz = 0, pzx = 0;
-                    for (int q = 0; q < 19; q++)
-                    {
-                        fe[q] = Equilibrium(q, rho, ux, uy, uz);
-                        double neq = fq[q] - fe[q];
-                        pxx += Cx[q] * Cx[q] * neq;
-                        pyy += Cy[q] * Cy[q] * neq;
-                        pzz += Cz[q] * Cz[q] * neq;
-                        pxy += Cx[q] * Cy[q] * neq;
-                        pyz += Cy[q] * Cz[q] * neq;
-                        pzx += Cz[q] * Cx[q] * neq;
-                    }
-
-                    double t0 = tau0;
-                    if (sponge > 0)
-                    {
-                        int edge = Math.Min(Math.Min(Math.Min(y, ny - 1 - y), Math.Min(z, nz - 1 - z)), Math.Min(x, nx - 1 - x));
-                        if (edge < sponge)
-                        {
-                            double r = (sponge - edge) / (double)sponge;
-                            t0 = tau0 + (tauSponge - tau0) * r * r;
-                        }
-                    }
-
-                    double tau = t0;
-                    if (cs > 0)
-                    {
-                        double qn = Math.Sqrt(pxx * pxx + pyy * pyy + pzz * pzz + 2 * (pxy * pxy + pyz * pyz + pzx * pzx));
-                        tau = 0.5 * (t0 + Math.Sqrt(t0 * t0 + 18 * Math.Sqrt(2) * cs * cs * qn / rho));
-                    }
-
-                    double keep = 1 - 1 / tau;
-                    for (int q = 0; q < 19; q++)
-                    {
-                        double feq = fe[q];
-                        double neq;
-                        if (regularized)
-                        {
-                            // Q_q : Π_neq with Q = c c − I/3; f_neq = w/(2 c_s⁴) Q:Π = 4.5 w Q:Π.
-                            double cx = Cx[q], cy = Cy[q], cz = Cz[q];
-                            double qp = (cx * cx - 1.0 / 3) * pxx + (cy * cy - 1.0 / 3) * pyy + (cz * cz - 1.0 / 3) * pzz
-                                        + 2 * (cx * cy * pxy + cy * cz * pyz + cz * cx * pzx);
-                            neq = 4.5 * W[q] * qp;
-                        }
-                        else
-                        {
-                            neq = fq[q] - feq;
-                        }
-
-                        dst[q * n + i] = (float)(feq + keep * neq);
-                    }
-
-                    Rho[i] = (float)rho;
-                    Ux[i] = (float)ux;
-                    Uy[i] = (float)uy;
-                    Uz[i] = (float)uz;
                 }
 
-                _sliceF[3 * z] = sfx;
-                _sliceF[3 * z + 1] = sfy;
-                _sliceF[3 * z + 2] = sfz;
+                sliceF[3 * z] = sfx;
+                sliceF[3 * z + 1] = sfy;
+                sliceF[3 * z + 2] = sfz;
             });
 
             double fx = 0, fy = 0, fz = 0;

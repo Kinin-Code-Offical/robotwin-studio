@@ -1074,8 +1074,25 @@ namespace RobotTwin.CoreSim.Mechanics
         public void Settle(PhysicsScene scene, double maxTime = 0.4)
         {
             if (Count == 0) return;
-            // At the step it will run with: the resting state of a 0.1 ms liquid is not that of a 1 ms one.
+            // At the step it will run with: the resting state of a 0.1 ms liquid is not that of a 1 ms one. [perf] A finer
+            // step first comes to rest at 1 ms (a tenth of the substeps), then settles at its own until it rests there too
+            // (at least 30 ms of it): the 41 000 particles of the boiling-water example took 52 s to settle at 0.1 ms.
             double h = Math.Min(1e-3, MaxStep);
+            double coarse = h < 0.999e-3 ? SettleAt(scene, 1e-3, maxTime) : 0;
+            LastSettleSeconds = coarse + SettleAt(scene, h, Math.Max(0.03, maxTime - coarse));
+            Array.Clear(_v, 0, 3 * Count);
+            _forces.Clear();
+            _torques.Clear();
+            foreach (var b in _near) _poses[b] = (b.Position, b.Orientation);
+        }
+
+        /// <summary>
+        /// Steps the liquid at <paramref name="h"/> with its motion damped each step until over the last 25 ms no particle
+        /// went a quarter of the spacing and on average they went under 1 % of it (at least 30 ms, at most
+        /// <paramref name="maxTime"/>); the time it took (s).
+        /// </summary>
+        private double SettleAt(PhysicsScene scene, double h, double maxTime)
+        {
             int maxSteps = (int)Math.Ceiling(maxTime / h), minSteps = (int)Math.Ceiling(0.03 / h);
             int window = Math.Max(1, (int)Math.Ceiling(0.025 / h));
             double keep = Math.Pow(0.6, h / 1e-3);   // the same damping per millisecond at any step
@@ -1124,11 +1141,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 Mark();
             }
 
-            LastSettleSeconds = steps * h;
-            Array.Clear(_v, 0, 3 * Count);
-            _forces.Clear();
-            _torques.Clear();
-            foreach (var b in _near) _poses[b] = (b.Position, b.Orientation);
+            return steps * h;
         }
 
         /// <summary>[perf] Chunks of 32 or more, about eight per core: since a chunk is taken with one atomic add, finer chunks balance the slower cores better (dam break −6 %).</summary>

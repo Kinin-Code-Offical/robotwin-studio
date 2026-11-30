@@ -41,6 +41,7 @@ namespace RobotTwin.CoreSim.Analysis
             var s = settings.Clone();
             var result = new AnalysisResult { Settings = s, WorldTitle = world.Title };
             var watch = Stopwatch.StartNew();
+            var timing = new RunTiming();
             var acc = s.AccuracyValues;
             var options = new RunnerOptions { Seed = s.Seed, Firmware = s.Firmware, MaxStep = acc.AnalogMaxStep, RelTol = acc.RelTol, Liquid = s.LiquidQuality, Esp32Builder = Esp32Builder, Rp2040Builder = Rp2040Builder };
             var stressIds = s.Stress ? s.StressObjects.Where(id => world.Find(id) != null).ToList() : new List<string>();
@@ -101,6 +102,9 @@ namespace RobotTwin.CoreSim.Analysis
                 }
 
                 RecordLiquids();
+                // [perf] where the render's time goes (e-render-hiz): the steps, what is recorded of them, each analysis after
+                long stepTicks = 0, recordTicks = 0;
+                timing.Setup = watch.Elapsed.TotalSeconds;   // the world built, a liquid settled into its container
                 for (int i = 1; i <= n; i++)
                 {
                     if (cancel.IsCancellationRequested)
@@ -109,11 +113,16 @@ namespace RobotTwin.CoreSim.Analysis
                         break;
                     }
 
+                    long t0 = Stopwatch.GetTimestamp();
                     if (replay != null) replay.Step(runner, dt);
                     else runner.Step(dt);
+                    long t1 = Stopwatch.GetTimestamp();
                     probe.Sample();
                     RecordPoses(runner.Physics, result.Channels, poses, world);
                     if (i % liquidStride == 0) RecordLiquids();
+                    long t2 = Stopwatch.GetTimestamp();
+                    stepTicks += t1 - t0;
+                    recordTicks += t2 - t1;
                     if (runner.Halted)
                     {
                         result.HaltReason = runner.HaltReason;
@@ -137,6 +146,10 @@ namespace RobotTwin.CoreSim.Analysis
                     if (replay.Skipped.Count > 0) result.Note($"Uygulanamayan giriş: {replay.Skipped.Count} (nesne dünyada yok): " + string.Join("; ", replay.Skipped.Take(3)));
                 }
 
+                timing.Steps = Seconds(stepTicks);
+                timing.Recording = Seconds(recordTicks);
+                timing.Physics = runner.Physics?.Times.Copy();
+                long phase = Stopwatch.GetTimestamp();
                 foreach (var id in stressIds)
                 {
                     if (cancel.IsCancellationRequested) break;
@@ -162,6 +175,8 @@ namespace RobotTwin.CoreSim.Analysis
                     result.Stress.Add(StressJob.Run(part, s, (IReadOnlyList<LoadSample>?)loads ?? Array.Empty<LoadSample>(), cancel, p => progress?.Invoke(label, p)));
                 }
 
+                timing.Stress = Seconds(Stopwatch.GetTimestamp() - phase);
+                phase = Stopwatch.GetTimestamp();
                 if (s.Aero && s.Aero3D && !cancel.IsCancellationRequested)
                     result.AeroFrames.AddRange(s.AeroTunnel
                         ? AeroAssembly(world, scene, result, s, cancel, p => progress?.Invoke("Rüzgâr tüneli (3B)", p), runner.Physics)
@@ -169,14 +184,42 @@ namespace RobotTwin.CoreSim.Analysis
                 else if (s.Aero && !cancel.IsCancellationRequested && s.AeroObject is { } aeroId && PartOf(world, scene, aeroId) is { } aeroPart)
                     result.Aero = Aero2D(aeroPart, s, scene?.AirDensity ?? 1.2, cancel, p => progress?.Invoke("Akış: " + aeroPart.Name, p));
 
+                timing.Air = Seconds(Stopwatch.GetTimestamp() - phase);
+                phase = Stopwatch.GetTimestamp();
                 if (s.Thermal && !cancel.IsCancellationRequested) result.Thermal.AddRange(Thermal(world, scene, result, s, cancel, progress, runner.Physics));
+                timing.Heat = Seconds(Stopwatch.GetTimestamp() - phase);
             }
+
+            long checks = Stopwatch.GetTimestamp();
 
             if (s.UncertaintyRuns > 0 && !cancel.IsCancellationRequested) UncertaintyBands(world, s, geometry, result, cancel, progress);
             if (s.TimeStepCheck && !cancel.IsCancellationRequested) TimeStepCheck(world, s, geometry, result, cancel, progress);   // [uncertainty]
             if (s.OrderCheck && !cancel.IsCancellationRequested) OrderCheck(world, s, geometry, result, cancel, progress);   // [order]
+            timing.Checks = Seconds(Stopwatch.GetTimestamp() - checks);
             result.WallSeconds = watch.Elapsed.TotalSeconds;
+            timing.Note(result);
             return result;
+        }
+
+        private static double Seconds(long ticks) => ticks / (double)Stopwatch.Frequency;
+
+        /// <summary>
+        /// [perf] Where a render's time went (e-render-hiz): building the world (a liquid settling in its container), the physics steps (the mechanics' own parts from its timers, the
+        /// rest the circuit and the firmware), recording each sample, and each analysis solved after the run.
+        /// </summary>
+        private sealed class RunTiming
+        {
+            public double Setup, Steps, Recording, Stress, Air, Heat, Checks;
+            public RobotTwin.CoreSim.Sandbox.PhysicsTimes? Physics;
+
+            public void Note(AnalysisResult result)
+            {
+                var p = Physics;
+                double wall = result.WallSeconds, bodies = p?.Bodies ?? 0, liquids = p?.Liquids ?? 0, cables = p?.Cables ?? 0, heat = p?.Thermal ?? 0;
+                double drives = (p?.Drives ?? 0) + (p?.Air ?? 0) + (p?.Scripts ?? 0) + (p?.Sensors ?? 0);
+                double circuit = Math.Max(0, Steps - (p?.Total ?? 0));
+                result.Note($"Süre {wall:0.0} s: kurulum {Setup:0.0} s, fizik adımları {Steps:0.0} s (gövdeler {bodies:0.0}, sıvılar {liquids:0.0}, kablolar {cables:0.0}, ısı {heat:0.0}, sürücüler ve hava {drives:0.0}, devre ve yazılım {circuit:0.0}), ölçüm ve kayıt {Recording:0.0} s, gerilme çözümleri {Stress:0.0} s, hava akışı {Air:0.0} s, ısı alanı {Heat:0.0} s, denetimler {Checks:0.0} s.");
+            }
         }
 
         /// <summary>

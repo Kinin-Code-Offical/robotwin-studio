@@ -2206,10 +2206,11 @@ asamalar:
     durum: yapilacak
   - id: e-render-hiz
     baslik: Render süresi
-    ayrinti: 'Servo kolda 0,4 s''lik render 77 s sürdü: simülasyon saniyesi başına ~3 dakika. Önce sürenin adımlar, gerilme çözümleri ve akış arasında nasıl bölündüğü ölçülmeli.'
+    ayrinti: 'Servo kolda 0,4 s''lik render 77 s sürdü: simülasyon saniyesi başına ~3 dakika. 1 Aralık''ta ölçüldü (render günlüğü artık süreyi kurulum, fizik adımları alt sistemleriyle, kayıt, gerilme, hava akışı, ısı alanı ve denetimler olarak döküyor). Servo kolda süre gerilme çözümlerinde (ince parçada her an ~2600 CG yinelemesi), esnek gövdelerde hava akışında, kaynayan suda suyun oturmasında (52 s) ve sıvı adımlarında (41 bin parçacık). Hava kafesi 1,55 kat hızlandı (aynı sonuç, bit bit); ince adımlı sıvı önce 1 ms''de oturuyor (52 → 18 s; 0,1 s''lik render 84 → 41 s). Kalan: FEM''de bir kez çarpanlara ayırma ya da güçlü önkoşullayıcı, hava kafesinin bellek düzeni, sıvı adımı.'
     alan: Render
     oncelik: P1
-    durum: yapilacak
+    durum: kismen
+    tarih: 2026-12-01
     eski: render 77 s sürdü
   - id: e-render-fizik
     baslik: Render analizlerinin fizik tabanı

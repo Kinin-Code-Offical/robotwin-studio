@@ -11236,6 +11236,8 @@
   "Isı kamerası (demir paleti): siyah {…} °C → kırmızı → sarı → beyaz {…} °C": "Thermal camera (iron palette): black {0} °C → red → yellow → white {1} °C",
   "Esnek gövdeler parça parça gerilmeleriyle; en yükseği {worstName} {StressText(worst * 1e6)}": "Flexible bodies coloured piece by piece by their stress; the highest {0} {1}",
   "Esnek gövdeler parça parça gerilmeleriyle; en yükseği {…} {…}": "Flexible bodies coloured piece by piece by their stress; the highest {0} {1}",
+  "Süre {wall:0.0} s: kurulum {Setup:0.0} s, fizik adımları {Steps:0.0} s (gövdeler {bodies:0.0}, sıvılar {liquids:0.0}, kablolar {cables:0.0}, ısı {heat:0.0}, sürücüler ve hava {drives:0.0}, devre ve yazılım {circuit:0.0}), ölçüm ve kayıt {Recording:0.0} s, gerilme çözümleri {Stress:0.0} s, hava akışı {Air:0.0} s, ısı alanı {Heat:0.0} s, denetimler {Checks:0.0} s.": "Time {0} s: setup {1} s, physics steps {2} s (bodies {3}, liquids {4}, cables {5}, heat {6}, drives and air {7}, circuit and firmware {8}), sampling and recording {9} s, stress solutions {10} s, air flow {11} s, heat field {12} s, checks {13} s.",
+  "Süre {…} s: kurulum {…} s, fizik adımları {…} s (gövdeler {…}, sıvılar {…}, kablolar {…}, ısı {…}, sürücüler ve hava {…}, devre ve yazılım {…}), ölçüm ve kayıt {…} s, gerilme çözümleri {…} s, hava akışı {…} s, ısı alanı {…} s, denetimler {…} s.": "Time {0} s: setup {1} s, physics steps {2} s (bodies {3}, liquids {4}, cables {5}, heat {6}, drives and air {7}, circuit and firmware {8}), sampling and recording {9} s, stress solutions {10} s, air flow {11} s, heat field {12} s, checks {13} s.",
   "Isı pedi (mm, {…} = yok)": "Thermal pad (mm, {0} = none)",
   "Isı: {…}": "Heat: {0}",
   "Isıl direnç ({…} = varsayılan)": "Thermal resistance ({0} = default)",
