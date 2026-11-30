@@ -54,7 +54,7 @@ namespace RobotWin.Studio.Pages
         public SettingsPage()
         {
             InitializeComponent();
-            AboutLogo.Source = Logo.Image;
+            AboutLogo.Source = Logo.Render(128);   // [logo] the boxed mark: the bare one vanished on light themes (K36)
             var lib = Workspace.Current.Library;
             AboutText.Text = $"Kendi analog devre çözücüsü (MNA, Newton-Raphson, uyarlamalı adım), {lib.Presets.Count} parçalık katalog, ATmega328P emülasyonu ve ESP32 HAL modeli, " +
                              "şematik editör, çok katmanlı PCB tasarımcısı, Gerber ve KiCad çıktısı, çok gövdeli dünya simülasyonu. " +

@@ -155,7 +155,7 @@ namespace RobotWin.Studio
         {
             StartupTrace.Mark("Ana pencere", 0.3);
             InitializeComponent();
-            LogoImage.Source = Logo.Image;
+            LogoImage.Source = Logo.Render(64);   // [logo] the boxed mark, as the app icon: the same in every theme (K36)
             Icon = Logo.Render(64);
 
             StartupTrace.Mark("Başlangıç sayfası", 0.36);

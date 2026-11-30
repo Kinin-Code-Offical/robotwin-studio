@@ -79,7 +79,7 @@ Windows *Uygulamalar* listesine kaydedilmiş bir kurulum yeniden bulunur: yeni b
 
 1. **windows** (`windows-latest`): `tools/build-installer.ps1 -Version <v'siz etiket> -Repo <bu depo>`'yu çalıştırır (kurulum denetimiyle biter); bütün bileşenleri kurulum programının kendisiyle taşınabilir bir kopyaya kurup `RobotWinStudio-<sürüm>-win-x64-portable.zip` olarak sıkıştırır; o kopyayı `--selftest` ile başlatır ve .NET konağının izinden kendi `dotnet\` klasörüyle çalıştığını denetler; `tools/RobotWin.Headless`'ı `win-x64` için yayınlar, araba örneğiyle 1 s'lik toplu koşu yapıp `RobotWin-Headless-<sürüm>-win-x64.zip` olarak paketler.
 2. **linux** (`ubuntu-latest`): ekransız simülatörü `linux-x64` için (.NET içinde) yayınlar, aynı toplu koşuyu Linux'ta çalıştırır ve `RobotWin-Headless-<sürüm>-linux-x64.tar.gz` yapar; etiketteki kaynağı `RobotWinStudio-<sürüm>-source.zip` ve `.tar.gz` olarak yazar (`git archive`).
-3. **publish**: iki işin dosyalarını toplar, `SHA256SUMS.txt` yazar (`sha256sum`) ve hepsini o etiketin GitHub sürümüne ekler (`softprops/action-gh-release`).
+3. **publish**: iki işin dosyalarını toplar, `SHA256SUMS.txt` yazar (`sha256sum`), onu `RELEASE_SIGNING_KEY` sırrındaki anahtarla imzalar (`SHA256SUMS.txt.sig`, ECDSA P-256; imza depodaki `tools/release-signing-public.pem` ile hemen doğrulanır, sır yoksa iş durur) ve hepsini o etiketin GitHub sürümüne ekler (`softprops/action-gh-release`). Uygulama bir güncellemenin kurulum programını yalnız bu imza ve listedeki özet tutarsa çalıştırır.
 
 | Dosya | İçerik |
 | --- | --- |
@@ -90,6 +90,7 @@ Windows *Uygulamalar* listesine kaydedilmiş bir kurulum yeniden bulunur: yeni b
 | `RobotWin-Headless-<sürüm>-linux-x64.tar.gz` | Ekransız simülatör ve otomasyon sunucusu, Linux (ESP32 kartları orada yazılımsız çalışır: çizimler Windows DLL'ine derlenir) |
 | `RobotWinStudio-<sürüm>-source.zip`, `.tar.gz` | Etiketteki kaynak kodu |
 | `SHA256SUMS.txt` | Her dosyanın SHA-256 özeti |
+| `SHA256SUMS.txt.sig` | Özet listesinin imzası (güncelleyici bununla doğrular) |
 
 Uygulama içi güncelleyici kurulum programını indirip kurulu kopyanın üzerinde çalıştırır (`/S /PASSIVE`, aynı klasör, tür ve seçimler); kurulum programı da o kopyanın sahip olduğu bileşenleri indirir. Bileşenli bir sürümde güncellemenin boyutu olarak kurulum programıyla o bileşenlerin toplamı gösterilir. 1.6'ya kadarki sürümlerde iki kurulum programı vardı (tam olan, yalın adla ya da `-tam.exe`, ve `-lite.exe`); güncelleyici onları da tanır.
 

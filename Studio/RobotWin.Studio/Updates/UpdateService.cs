@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
@@ -42,6 +43,9 @@ namespace RobotWin.Studio.Updates
 
         /// <summary>The hash was known (release notes or GitHub) and matched.</summary>
         public bool HashVerified { get; set; }
+
+        /// <summary>[signed] The hash came from the release's signed SHA256SUMS.txt (its signature checked) and matched.</summary>
+        public bool Signed { get; set; }
     }
 
     public sealed class Fetched<T>
@@ -246,7 +250,10 @@ namespace RobotWin.Studio.Updates
         public static async Task<DownloadResult> DownloadAsync(ReleaseInfo release, ReleaseAsset asset, string? folder, IProgress<DownloadProgress>? progress, CancellationToken ct)
         {
             folder ??= DownloadFolder;
-            string? expected = ChecksumParser.Expected(release, asset);
+            // [signed] the signed list's hash when the release has one (a bad signature stops here); else the notes' or GitHub's
+            string? signedHash = await SignedHashAsync(release, asset, ct).ConfigureAwait(false);
+            string? expected = signedHash ?? ChecksumParser.Expected(release, asset);
+            bool signed = signedHash != null;
             string target = Path.Combine(folder, asset.Name);
             string part = target + ".part";
             try
@@ -258,7 +265,7 @@ namespace RobotWin.Studio.Updates
                     if (expected == null || have == expected)
                     {
                         progress?.Report(new DownloadProgress(asset.Size, asset.Size, 0));
-                        return new DownloadResult { Path = target, Sha256 = have, HashVerified = expected != null };
+                        return new DownloadResult { Path = target, Sha256 = have, HashVerified = expected != null, Signed = signed };
                     }
                 }
 
@@ -306,7 +313,7 @@ namespace RobotWin.Studio.Updates
                 if (expected != null && hash != expected)
                     throw new UpdateException("İndirilen dosya doğrulanamadı: SHA-256 değeri sürüm notlarındakiyle eşleşmiyor. Dosya silindi; yeniden deneyin.");
                 File.Move(part, target, true);
-                return new DownloadResult { Path = target, Sha256 = hash, HashVerified = expected != null };
+                return new DownloadResult { Path = target, Sha256 = hash, HashVerified = expected != null, Signed = signed };
             }
             catch (Exception ex) when (ex is HttpRequestException || ex is OperationCanceledException || ex is IOException || ex is UnauthorizedAccessException || ex is UpdateException)
             {
@@ -315,6 +322,40 @@ namespace RobotWin.Studio.Updates
                 if (ex is OperationCanceledException) throw new UpdateException("Bağlantı koptu ya da çok yavaşladı (30 saniye veri gelmedi). Yeniden deneyin.", ex);
                 throw ex as UpdateException ?? new UpdateException(Describe(ex), ex);
             }
+        }
+
+        /// <summary>
+        /// [signed] The asset's hash from the release's SHA256SUMS.txt once its signature is checked; null when the release
+        /// carries no signature (older releases). A signature that does not check, or a list without the asset, is an error.
+        /// </summary>
+        private static async Task<string?> SignedHashAsync(ReleaseInfo release, ReleaseAsset asset, CancellationToken ct)
+        {
+            var sumsAsset = release.Assets.FirstOrDefault(a => string.Equals(a.Name, ReleaseSignature.SumsName, StringComparison.OrdinalIgnoreCase));
+            var sigAsset = release.Assets.FirstOrDefault(a => string.Equals(a.Name, ReleaseSignature.SignatureName, StringComparison.OrdinalIgnoreCase));
+            if (sumsAsset == null || sigAsset == null) return null;
+            byte[] sums = await SmallFileAsync(sumsAsset, ct).ConfigureAwait(false);
+            byte[] sig = await SmallFileAsync(sigAsset, ct).ConfigureAwait(false);
+            if (!ReleaseSignature.Verify(sums, sig))
+                throw new UpdateException("Sürümün imzası doğrulanamadı: SHA256SUMS.txt, RobotWin Studio'nun imza anahtarıyla imzalanmamış. Kurulum dosyası indirilmedi.");
+            var map = ReleaseSignature.ParseSums(System.Text.Encoding.UTF8.GetString(sums));
+            if (!map.TryGetValue(asset.Name, out var hash))
+                throw new UpdateException($"İmzalı özet listesinde {asset.Name} yok; kurulum dosyası doğrulanamaz.");
+            return hash;
+        }
+
+        /// <summary>A release's small text file (at most 1 MB) into memory.</summary>
+        private static async Task<byte[]> SmallFileAsync(ReleaseAsset asset, CancellationToken ct)
+        {
+            if (asset.Size > 1 << 20) throw new UpdateException(asset.Name + " beklenenden büyük.");
+            using var req = new HttpRequestMessage(HttpMethod.Get, asset.DownloadUrl);
+            req.Headers.Accept.ParseAdd("application/octet-stream");
+            using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            cts.CancelAfter(ApiTimeout);
+            using var resp = await Http.SendAsync(req, cts.Token).ConfigureAwait(false);
+            if (!resp.IsSuccessStatusCode) throw new UpdateException(asset.Name + " indirilemedi: " + DescribeStatus(resp));
+            byte[] bytes = await resp.Content.ReadAsByteArrayAsync(cts.Token).ConfigureAwait(false);
+            if (bytes.Length > 1 << 20) throw new UpdateException(asset.Name + " beklenenden büyük.");
+            return bytes;
         }
 
         public static async Task<string> HashFileAsync(string path, CancellationToken ct)

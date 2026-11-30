@@ -144,6 +144,19 @@ jobs:
           sha256sum * > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
+      # [signed] The app runs an update's installer only when this signature checks with the public key it carries
+      # (tools/release-signing-public.pem); the private key is the RELEASE_SIGNING_KEY secret and nothing else holds it.
+      - name: Sign the checksums
+        env:
+          RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
+        run: |
+          if [ -z "$RELEASE_SIGNING_KEY" ]; then echo "The RELEASE_SIGNING_KEY secret is missing: a release must be signed." >&2; exit 1; fi
+          umask 077
+          printf '%s\n' "$RELEASE_SIGNING_KEY" > "$RUNNER_TEMP/signing.pem"
+          openssl dgst -sha256 -sign "$RUNNER_TEMP/signing.pem" -out files/SHA256SUMS.txt.sig files/SHA256SUMS.txt
+          rm -f "$RUNNER_TEMP/signing.pem"
+          openssl dgst -sha256 -verify tools/release-signing-public.pem -signature files/SHA256SUMS.txt.sig files/SHA256SUMS.txt
+
       - name: Attach to the release
         uses: softprops/action-gh-release@v2
         with:

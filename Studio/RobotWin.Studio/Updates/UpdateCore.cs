@@ -110,6 +110,57 @@ namespace RobotWin.Studio.Updates
         public override string ToString() => $"{Major}.{Minor}.{Patch}" + (IsPrerelease ? "-" + Prerelease : string.Empty);
     }
 
+    /// <summary>
+    /// [signed] A release is trusted through a signature, not through itself (K26 of the 0.8.0 review): the release
+    /// workflow signs SHA256SUMS.txt with a key only it holds (the RELEASE_SIGNING_KEY secret), and the app checks that
+    /// signature with the key's public half below before it trusts any hash in the list. A hash from the release notes or
+    /// GitHub's digest only shows the download arrived whole: whoever could change the release could change those too.
+    /// </summary>
+    public static class ReleaseSignature
+    {
+        public const string SumsName = "SHA256SUMS.txt";
+        public const string SignatureName = "SHA256SUMS.txt.sig";
+
+        /// <summary>The release signing key's public half (ECDSA P-256); also in tools/release-signing-public.pem.</summary>
+        public const string PublicKeyPem =
+            "-----BEGIN PUBLIC KEY-----\n" +
+            "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEScMqzjMX6QWY0jqnp1KReBhZz25E\n" +
+            "k78yAmCimfSljnBLL3xPthPsjnqVC+Z0gFLvdC+mfmB8/X+05+Sjwf07Iw==\n" +
+            "-----END PUBLIC KEY-----\n";
+
+        /// <summary>Whether <paramref name="signature"/> (DER, as openssl dgst -sign writes it) signs <paramref name="sums"/>.</summary>
+        public static bool Verify(byte[] sums, byte[] signature, string publicKeyPem = PublicKeyPem)
+        {
+            try
+            {
+                using var ecdsa = System.Security.Cryptography.ECDsa.Create();
+                ecdsa.ImportFromPem(publicKeyPem);
+                return ecdsa.VerifyData(sums, signature, System.Security.Cryptography.HashAlgorithmName.SHA256,
+                    System.Security.Cryptography.DSASignatureFormat.Rfc3279DerSequence);
+            }
+            catch (Exception ex) when (ex is System.Security.Cryptography.CryptographicException || ex is ArgumentException)
+            {
+                return false;
+            }
+        }
+
+        /// <summary>sha256sum's lines ("hash  name", a '*' before a binary file's name): file name → hash.</summary>
+        public static Dictionary<string, string> ParseSums(string text)
+        {
+            var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var raw in text.Replace("\r", string.Empty).Split('\n'))
+            {
+                string line = raw.Trim();
+                int space = line.IndexOf(' ');
+                if (space != 64 || !ChecksumParser.IsSha256(line.Substring(0, 64))) continue;
+                string name = line.Substring(65).TrimStart(' ', '*').Trim();
+                if (name.Length > 0) map[name] = line.Substring(0, 64).ToLowerInvariant();
+            }
+
+            return map;
+        }
+    }
+
     public sealed class ReleaseAsset
     {
         public string Name { get; set; } = string.Empty;

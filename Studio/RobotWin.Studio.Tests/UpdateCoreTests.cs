@@ -97,6 +97,29 @@ public class ReleaseParsingTests
         Assert.Null(UpdateLogic.FindUpdate(new[] { r }, SemVersion.Parse("0.8.0")!, false, null));
     }
 
+    /// <summary>[signed] K26: a list is trusted only through its signature, and only under the key the app carries.</summary>
+    [Fact]
+    public void AReleaseIsTrustedThroughItsSignature()
+    {
+        using var key = System.Security.Cryptography.ECDsa.Create(System.Security.Cryptography.ECCurve.NamedCurves.nistP256);
+        string publicPem = key.ExportSubjectPublicKeyInfoPem();
+        string hash = new string('a', 64);
+        byte[] sums = System.Text.Encoding.UTF8.GetBytes(hash + "  RobotWinStudio-Setup-0.8.1.exe\n" + new string('b', 64) + " *RobotWinStudio-0.8.1-win-x64-portable.zip\n");
+        byte[] sig = key.SignData(sums, System.Security.Cryptography.HashAlgorithmName.SHA256, System.Security.Cryptography.DSASignatureFormat.Rfc3279DerSequence);
+        Assert.True(ReleaseSignature.Verify(sums, sig, publicPem));
+        Assert.False(ReleaseSignature.Verify(sums, sig));   // another key (the app's own) does not take it
+        sums[0] = (byte)'c';
+        Assert.False(ReleaseSignature.Verify(sums, sig, publicPem));   // a changed list does not check
+        var map = ReleaseSignature.ParseSums(System.Text.Encoding.UTF8.GetString(sums).Replace("caa", "aaa"));
+        Assert.Equal(hash, map["RobotWinStudio-Setup-0.8.1.exe"]);
+        Assert.Equal(new string('b', 64), map["RobotWinStudio-0.8.1-win-x64-portable.zip"]);
+
+        // the key the app carries is a valid P-256 public key
+        using var embedded = System.Security.Cryptography.ECDsa.Create();
+        embedded.ImportFromPem(ReleaseSignature.PublicKeyPem);
+        Assert.Equal(256, embedded.KeySize);
+    }
+
     [Theory]
     [InlineData("v1.7.0", "0.7.0")]
     [InlineData("v1.6.1", "0.6.1")]

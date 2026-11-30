@@ -1622,7 +1622,8 @@ asamalar:
     ayrinti: Kurulum programı çalıştırılmadan önce kod imzası denetlenmeli.
     alan: Güvenlik
     oncelik: P2
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-11-30
     kaynak: K26
     dis: '17.2'
   - id: k36
@@ -1630,7 +1631,8 @@ asamalar:
     ayrinti: Başlık çubuğundaki logo sabit beyaz mürekkeple çiziliyor; açık temalarda yalnız delik noktaları kalıyor.
     alan: Arayüz
     oncelik: P2
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-11-30
     kaynak: K36
   - id: h14-ci
     baslik: CI'a Linux işi

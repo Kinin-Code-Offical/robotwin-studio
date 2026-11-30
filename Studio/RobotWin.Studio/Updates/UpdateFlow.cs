@@ -51,9 +51,14 @@ namespace RobotWin.Studio.Updates
 
             var result = DownloadWindow.Run(owner, release, asset, null);
             if (result == null) return;
-            if (!result.HashVerified &&
-                Dialog.Show(owner, "Doğrulama yapılamadı", "Bu sürüm için SHA-256 değeri yayınlanmamış; yalnızca dosya boyutu denetlendi. Kurulum programı yine de çalıştırılsın mı?",
-                    "Çalıştır", "Vazgeç") != 0) return;
+            if (!result.Signed)
+            {
+                // [signed] no unverified "run anyway": only a release whose signed list names this file is run (K26)
+                if (Dialog.Show(owner, "İmzalı değil",
+                        "Bu sürümün kurulum dosyası RobotWin Studio'nun imzalı özet listesiyle doğrulanamadı, bu yüzden çalıştırılmaz. " +
+                        "Sürüm sayfasından indirip kendiniz kurabilirsiniz.", "Sürüm sayfasını aç", "Kapat") == 0) OpenUrl(release.HtmlUrl);
+                return;
+            }
 
             if (!info.CanInstallInPlace)
             {
@@ -104,7 +109,8 @@ namespace RobotWin.Studio.Updates
             string folder = DownloadsFolder();
             var result = DownloadWindow.Run(owner, release, asset, folder);
             if (result == null) return;
-            string verified = result.HashVerified ? "SHA-256 doğrulandı." : "Bu sürüm için SHA-256 yayınlanmamış; boyut denetlendi.";
+            string verified = result.Signed ? "İmzalı özet listesiyle doğrulandı."
+                : result.HashVerified ? "SHA-256 doğrulandı (imzasız sürüm)." : "Bu sürüm için SHA-256 yayınlanmamış; boyut denetlendi.";
             if (Dialog.Show(owner, "İndirildi", $"{asset.Name}\n{folder}\n\n{verified}", "Klasörde göster", "Kapat") == 0) Reveal(result.Path);
         }
 
