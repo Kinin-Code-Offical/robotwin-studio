@@ -34,6 +34,7 @@ Testleri kendiniz çalıştırmak için: `dotnet test RobotWinStudio.sln`. Her t
 | Serbest kutu ara ekseninde (Dzhanibekov): devrilir, ‖L‖ 6 s'de | korunur | −0,14 %, yönü 0,02° | — | −0,14 % | ±2 %, 1° |
 | Aynı kutunun dönme enerjisi, 6 s | korunur | −0,29 % | — | −0,29 % | ±3 % |
 | Büyük ekseninde dönen serbest kutu, 120 s: ‖L‖ / enerji | korunur | −0,001 % / −0,004 % | — | — | ±0,5 % / ±1 % |
+| 10 g'lık iki menteşeli halkadan asılı yük, 2 s: eklemlerin dururken açılması (1:1 / 100:1 / 1000:1) | 0 | 0,017 / 0,87 / 8,8 mm | — | — | 0,05 / 1 / 10 mm |
 | Uzayda dönen menteşeli çift, 60 s: momentum / açısal momentum / enerji | korunur | 10⁻¹⁴ / −2,6 % / −1,6 % | — | — | 10⁻⁶ / ±5 % / ±3 % |
 | Yatay bırakılan sürtünmesiz çift sarkaç, 60 s (kaotik, 1 ms adım): enerji | korunur | en çok +0,09 %, en az −19,7 % (salınım enerjisinin) | — | — | yaratmaz; ≤ %30 kayıp |
 | Zeminde ve 15° kauçuk yokuşta duran kutular, 120 s: kayma / en hızlı | 0 | 0,0 µm / 0,000 mm/s | 0 | — | ≤ 0,1 mm (zemin), 1 mm (yokuş) |

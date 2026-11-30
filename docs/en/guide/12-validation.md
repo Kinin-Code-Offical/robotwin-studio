@@ -33,6 +33,7 @@ To run the tests yourself: `dotnet test RobotWinStudio.sln`. Each test prints wh
 | Off-centre hit: momentum and angular momentum | conserved | 3·10⁻¹⁶ (‖L‖ 0.225) | — | ≈0 | 1 % |
 | Free box about its middle axis (Dzhanibekov): it flips, ‖L‖ over 6 s | conserved | −0.14 %, direction 0.02° | — | −0.14 % | ±2 %, 1° |
 | A free box spinning about its major axis, 120 s: ‖L‖ / energy | conserved | −0.001 % / −0.004 % | — | — | ±0.5 % / ±1 % |
+| A weight hung from two hinged 10 g links, 2 s: how far the joints open at rest (1:1 / 100:1 / 1000:1) | 0 | 0.017 / 0.87 / 8.8 mm | — | — | 0.05 / 1 / 10 mm |
 | A hinged pair tumbling in space, 60 s: momentum / angular momentum / energy | conserved | 10⁻¹⁴ / −2.6 % / −1.6 % | — | — | 10⁻⁶ / ±5 % / ±3 % |
 | A frictionless double pendulum released level, 60 s (chaotic, 1 ms step): energy | conserved | at most +0.09 %, at least −19.7 % (of its swing energy) | — | — | none made; ≤ 30 % lost |
 | Boxes at rest on the floor and on a 15° rubber slope, 120 s: creep / fastest | 0 | 0.0 µm / 0.000 mm/s | 0 | — | ≤ 0.1 mm (floor), 1 mm (slope) |

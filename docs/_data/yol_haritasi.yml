@@ -2112,10 +2112,11 @@ asamalar:
     kanit: ExperimentTests.AFallMeasuredUnderTwoGravitiesGivesTheirSpeeds; VehicleDynamicsTests (Mars)
   - id: d20-13
     baslik: Kütleleri çok farklı bağlı cisimler
-    ayrinti: Yığında 100:1 sınanıyor; 1000:1 üstü zincirde eklem uzaması belgede sınır. Eklemli ağır-hafif zincir testi yok (Aşama 4 geçerlilik).
+    ayrinti: 'Yığında 100:1 sınanıyor; 1000:1 üstü zincirde eklem uzaması belgede sınır. Eklemli ağır-hafif zincir testi yok (Aşama 4 geçerlilik). 1 Aralık: test var (MassRatioChainTests). 10 g''lık iki menteşeli halkadan asılı yükte eklemler dururken 1:1''de 0,017 mm, 100:1''de 0,87 mm, 1000:1''de 8,8 mm açılıyor; sınır belgede ve doğrulama sayfasında. Çözücü düzeltmesi d2-1''de (0.12).'
     alan: Deneyler
     oncelik: P1
-    durum: kismen
+    durum: bitti
+    tarih: 2026-12-01
     dis: '20.13'
     kanit: LongRestTests.AHeavyBlockOnALightOneStands (10:1, 100:1); 02-mekanik.md:156
   - id: d20-14
@@ -2833,7 +2834,7 @@ asamalar:
     kaynak: '15.2'
   - id: d2-1
     baslik: Büyük kütle oranlı gövdeler arasındaki eklemlerin kararlılığı
-    ayrinti: 'Kaynaklılar tek gövde, 100:1 testli; 1000:1 üstü menteşe zinciri uzuyor (17 000:1 çözücüyü bozdu). İncelemede sınır (Aşama 4). Çözücü işi: 0.12.'
+    ayrinti: 'Kaynaklılar tek gövde, 100:1 testli; 1000:1 üstü menteşe zinciri uzuyor (17 000:1 çözücüyü bozdu). İncelemede sınır (Aşama 4). Çözücü işi: 0.12. 1 Aralık ölçümü (d20-13): 10 g''lık iki halkadan asılı yükte eklemler dururken 100:1''de 0,9 mm, 1000:1''de 8,8 mm açılıyor. 16, 64 ya da 256 geçiş hiç değiştirmiyor; gevşetme geçişleri yalnız ilk sıçramayı azaltıyor. Neden: yumuşak adımın eklem sertliği k = m_etkin·ω² ve m_etkin hafif halkanınki, ağır yük de bu yayı geriyor. Sert nokta kısıtı (HardPoint) ardışık itmeyle kararsız (4 geçişte NaN, 16''da yük yukarı sıçrıyor). Çözüm: bir eklem ağacının eşitlik satırlarını tam çözmek (Baraff''ın doğrusal zamanlı ağaç LDLᵀ''si). Temas ve sınırlar yumuşak kalır.'
     alan: Fizik
     oncelik: P1
     durum: kismen
