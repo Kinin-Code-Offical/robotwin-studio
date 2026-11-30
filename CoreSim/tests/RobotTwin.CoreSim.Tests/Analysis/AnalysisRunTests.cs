@@ -129,6 +129,18 @@ namespace RobotTwin.CoreSim.Tests.Analysis
             var a = r.AeroFrames[0];
             Assert.True(a.Force.Dot(a.AxisX) > 0, "drag acts along the relative wind");
             Assert.InRange(a.Force.Length, 1e-4, 0.5);   // a toy car in a 3 m/s breeze: millinewtons
+
+            // [render] the tunnel's whole field is kept: upstream the air comes at the wind's speed along the wind, at the
+            // room's pressure, and a streamline from there runs downstream
+            var field = AirField.Of(a)!;
+            Assert.NotNull(field);
+            var upstream = a.Origin + a.AxisX * (2 * field.Scale) + a.AxisY * (a.Ny * a.Dx / 2) + a.AxisZ * (a.Nz * a.Dx / 2);
+            Assert.True(field.TrySample(upstream, out var wind, out double gauge, out double air));
+            var line = FlowLines.Streamline(field, upstream);
+            _out.WriteLine($"field coarsened ×{a.Field3DCoarse}: upstream ({wind.Dot(a.AxisX):F2} m/s along the wind, |v| {wind.Length:F2}), {gauge:F2} Pa, air {air:F2}; streamline {line.Count} points, {(line[^1].Position - line[0].Position).Dot(a.AxisX) * 1000:F0} mm downstream");
+            Assert.InRange(wind.Dot(a.AxisX), 0.85 * 3, 1.15 * 3);
+            Assert.InRange(Math.Abs(gauge), 0, 0.5 * 0.5 * 1.2 * 3 * 3);
+            Assert.True((line[^1].Position - line[0].Position).Dot(a.AxisX) > 0.5 * a.Nx * a.Dx, "it runs downstream through the tunnel");
         }
 
         [Fact]
@@ -180,6 +192,19 @@ namespace RobotTwin.CoreSim.Tests.Analysis
             Assert.InRange(last.Force.Z, 0.6 * drag, 1.4 * drag);   // coarse (3.3 mm) transient flow: measured −12 %
             Assert.True(last.Tracers!.Length / 6 > 20, "the pushed air carries smoke");
             Assert.All(r.AeroFrames, f => Assert.True(f.Tracers != null));
+
+            // [render] and the whole field of the air it pushes is kept, frame by frame: some of it moves fast
+            var field = AirField.Of(last)!;
+            Assert.NotNull(field);
+            double fastest = 0;
+            for (int i = 0; i * 6 < last.Tracers!.Length; i++)
+            {
+                var at = new Vec3(last.Tracers[6 * i], last.Tracers[6 * i + 1], last.Tracers[6 * i + 2]);
+                if (field.TrySample(at, out var u, out _, out double air) && air > 0.5) fastest = Math.Max(fastest, u.Length);
+            }
+
+            _out.WriteLine($"the field at the smoke: fastest {fastest:F2} m/s (the block {v:F2} m/s)");
+            Assert.True(fastest > 0.2 * v, "the field moves where the smoke does");
         }
 
         [Fact]
@@ -193,11 +218,16 @@ namespace RobotTwin.CoreSim.Tests.Analysis
             r.Cables[0].Add(0, new[] { new Vec3(0, 0, 0), new Vec3(0.05, 0, -0.01), new Vec3(0.1, 0, 0) }, true, true);
             r.Cables[0].Add(0.1, new[] { new Vec3(0, 0, 0), new Vec3(0.05, 0, -0.03), new Vec3(0.1, 0, 0) }, true, false);
             r.AeroFrames.Add(new CfdResult { Name = "Hava", Is3D = true, Time = 0.05, Nx = 4, Ny = 4, Nz = 4, Dx = 0.01, Speed = 1, Force = new Vec3(0, 0, 0.002), Tracers = new float[] { 0, 0, 0.1f, 0, 0, 0.5f } });
+            r.AeroFrames[0].KeepField((x, y, z) => (new Vec3(1 + x, 0, 0), 10.0 * z, x == 0 && y == 0 && z == 0));
             string path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "rw-cable-air-" + System.Guid.NewGuid().ToString("N") + AnalysisResult.Extension);
             try
             {
                 r.Save(path);
                 var back = AnalysisResult.Load(path);
+                var air3 = back.AeroFrames[0];
+                Assert.Equal(r.AeroFrames[0].Velocity3D, air3.Velocity3D);
+                Assert.Equal(r.AeroFrames[0].Pressure3D, air3.Pressure3D);
+                Assert.Equal(r.AeroFrames[0].Solid3D, air3.Solid3D);
                 var mid = back.Cables.Single().At(0.05)!.Value;
                 Assert.Equal(-0.02, mid.Points[1].Z, 4);        // blended halfway between the two frames
                 Assert.True(back.Cables[0].At(0.1)!.Value.PlugA && !back.Cables[0].At(0.1)!.Value.PlugB);

@@ -11,7 +11,7 @@ namespace RobotTwin.CoreSim.Analysis
     /// particles keep their numbers). From it: streamlines through the frozen flow (fourth-order Runge–Kutta), a section
     /// plane's speeds and the particles' own paths over the recording. What the render draws a liquid's flow with.
     /// </summary>
-    public sealed class LiquidFlow
+    public sealed class LiquidFlow : IFlowField
     {
         private readonly float[] _x;
         private readonly double[] _v;
@@ -33,6 +33,15 @@ namespace RobotTwin.CoreSim.Analysis
 
         /// <summary>The particle spacing (m).</summary>
         public double Spacing { get; }
+
+        double IFlowField.Scale => Spacing;
+
+        /// <summary>As <see cref="TrySample(Vec3, out Vec3, out double)"/>; a recorded liquid keeps no pressure (NaN).</summary>
+        public bool TrySample(Vec3 p, out Vec3 velocity, out double pressure, out double fraction)
+        {
+            pressure = double.NaN;
+            return TrySample(p, out velocity, out fraction);
+        }
 
         public int Count => _x.Length / 3;
 
@@ -98,77 +107,15 @@ namespace RobotTwin.CoreSim.Analysis
         /// spacing), until it leaves the liquid (less than half of a point liquid), comes to rest or closes on itself: its
         /// points with their speeds, upstream first.
         /// </summary>
-        public List<(Vec3 Position, double Speed)> Streamline(Vec3 seed, int maxSteps = 400, double stepOfSpacing = 0.5)
-        {
-            var forward = Trace(seed, 1, maxSteps, stepOfSpacing, out bool closed);
-            if (closed) return forward;   // round a vortex and back to the seed: the whole of it
-            var back = Trace(seed, -1, maxSteps, stepOfSpacing, out _);
-            back.Reverse();
-            if (back.Count > 0) back.RemoveAt(back.Count - 1);   // the seed is in both
-            back.AddRange(forward);
-            return back;
-        }
-
-        private List<(Vec3, double)> Trace(Vec3 seed, int sign, int maxSteps, double stepOfSpacing, out bool closed)
-        {
-            closed = false;
-            var line = new List<(Vec3, double)>();
-            if (!Inside(seed, out var v0)) return line;
-            line.Add((seed, v0.Length));
-            var p = seed;
-            double ds = stepOfSpacing * Spacing, travelled = 0;
-            for (int n = 0; n < maxSteps; n++)
-            {
-                // by arc length: each step a fixed distance along the flow, so slow water is traced as far as fast
-                Vec3 Dir(Vec3 at, out bool ok)
-                {
-                    ok = Inside(at, out var u);
-                    double s = u.Length;
-                    if (!ok || s < 1e-6) ok = false;
-                    return ok ? u * (sign / s) : Vec3.Zero;
-                }
-
-                var k1 = Dir(p, out bool o1);
-                if (!o1) break;
-                var k2 = Dir(p + k1 * (0.5 * ds), out bool o2);
-                var k3 = Dir(p + k2 * (0.5 * ds), out bool o3);
-                var k4 = Dir(p + k3 * ds, out bool o4);
-                if (!(o2 && o3 && o4)) break;
-                var next = p + (k1 + k2 * 2 + k3 * 2 + k4) * (ds / 6);
-                if (!Inside(next, out var vn)) break;
-                travelled += ds;
-                p = next;
-                line.Add((p, vn.Length));
-                // closed on itself (a vortex's ring): stop once it comes back to where it began
-                if (travelled > 4 * Spacing && (p - seed).Length < 0.5 * ds)
-                {
-                    closed = true;
-                    break;
-                }
-            }
-
-            return line;
-        }
-
-        private bool Inside(Vec3 p, out Vec3 velocity) => TrySample(p, out velocity, out double fraction) && fraction >= 0.5;
+        public List<(Vec3 Position, double Speed)> Streamline(Vec3 seed, int maxSteps = 400, double stepOfSpacing = 0.5) =>
+            FlowLines.Streamline(this, seed, maxSteps, stepOfSpacing);
 
         /// <summary>
         /// A section plane's speeds (m/s) on a grid of <paramref name="nu"/> × <paramref name="nv"/> points from
         /// <paramref name="origin"/> along <paramref name="u"/> and <paramref name="v"/> (their lengths the plane's sides), row
         /// by row; NaN where the plane is not in the liquid.
         /// </summary>
-        public double[] Section(Vec3 origin, Vec3 u, Vec3 v, int nu, int nv)
-        {
-            var speeds = new double[nu * nv];
-            for (int j = 0; j < nv; j++)
-                for (int i = 0; i < nu; i++)
-                {
-                    var p = origin + u * ((i + 0.5) / nu) + v * ((j + 0.5) / nv);
-                    speeds[j * nu + i] = Inside(p, out var w) ? w.Length : double.NaN;
-                }
-
-            return speeds;
-        }
+        public double[] Section(Vec3 origin, Vec3 u, Vec3 v, int nu, int nv) => FlowLines.Section(this, origin, u, v, nu, nv).Speed;
 
         /// <summary>
         /// Seeds for streamlines spread over the liquid: the particles nearest the centres of a coarse grid's occupied cells

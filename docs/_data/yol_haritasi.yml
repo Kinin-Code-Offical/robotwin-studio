@@ -2251,10 +2251,10 @@ asamalar:
     tarih: 2026-11-30
   - id: f-hava-3b
     baslik: Hava akışının üç boyutlu alanı kayıtta
-    ayrinti: 'Hava akışı kayıtta bugün orta kesitin hızı ve basıncı, üç boyutta yalnız hız büyüklüğü, rüzgâr tünelinin hazır akım çizgileri ve duman parçacıkları olarak duruyor. Seçilen bir kesitte hız ve basınç ile zamanla akan akım çizgileri için hızın üç bileşeni ve basınç, kabalaştırılmış ızgarada her karede kaydedilmeli.'
+    ayrinti: 'Rüzgâr tünelinin ve zamanla akan gerçek havanın kareleri hızın üç bileşenini, basıncı ve katı hücreleri ~40 000 hücreye kabalaştırılmış ızgarada tutuyor (eski kayıtlar açılıyor). AirField hücreler arasında örnekliyor; ortak FlowLines akım çizgisini ve kesiti hava da sıvı da için veriyor. Oyuncak arabanın 3 m/s''lik tünelinde alan akış yukarısında 2,98 m/s okuyor.'
     alan: Render
-    oncelik: P2
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-11-30
   - id: f-yuzey-basinci
     baslik: Sıvının parçalara bastığı yüzey basıncı
     ayrinti: 'Sıvının bir parçaya itişi yüzeyde de tutuluyor: iki parçacık aralığı genişliğinde hücrelerde basınç haritası (LiquidPressureOn), kayıtta kare kare (pressure.bin). Hücreler birlikte cismin kuvvetini tam taşıyor; 3 cm sulu bardakta yukarı itiş ağırlığın %1,4, taban ortalaması ρ·g·H''nin %5 içinde. r-akiskan''ın "gövde yüzeyinde basınç" çizimi bunu okuyacak.'

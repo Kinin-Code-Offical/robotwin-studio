@@ -458,6 +458,14 @@ namespace RobotTwin.CoreSim.Analysis
                 AxisZ = gz,
                 Force = force
             };
+            // [render] the whole field (coarsened, world frame) for streamlines and sections through the tunnel's air
+            double toPhys = speed / u;
+            result.KeepField((x, y, z) =>
+            {
+                int i = lbm.Index(x, y, z);
+                var v = (dir * lbm.Ux[i] + gy * lbm.Uy[i] + gz * lbm.Uz[i]) * toPhys;
+                return (v, (lbm.Rho[i] - 1) / 3 * rho * toPhys * toPhys, lbm.Solid[i]);
+            });
             result.Notes.Add($"{parts.Count} parça birlikte, bağıl hava {speed:0.##} m/s, Re = {re:0}; hücre {dx * 1000:0.#} mm (boyda {d / dx:0} hücre), ağ {nx}×{ny}×{nz}.");
             result.Notes.Add(flow.CappedRe
                 ? $"Gerçek Re'de çözüm kararsız kaldı; ağda Re {flow.ReLattice:0} + Smagorinsky ile çözüldü: sürükleme yaklaşıktır."

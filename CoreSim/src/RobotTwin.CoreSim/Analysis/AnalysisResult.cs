@@ -325,6 +325,27 @@ namespace RobotTwin.CoreSim.Analysis
         /// </summary>
         public float[]? Tracers { get; set; }
 
+        /// <summary>
+        /// [render] 3D: the flow's velocity (world, m/s, 3 per cell), gauge pressure (Pa) and solid cells on the grid coarsened
+        /// by <see cref="Field3DCoarse"/> cells along each axis (each coarse cell the mean of its fluid cells), for streamlines
+        /// and section planes through the recorded air (<see cref="AirField"/>); null in recordings made before they were kept.
+        /// </summary>
+        public float[]? Velocity3D { get; set; }
+
+        public float[]? Pressure3D { get; set; }
+        public bool[]? Solid3D { get; set; }
+        public int Field3DCoarse { get; set; } = 1;
+
+        /// <summary>[render] Keeps the frame's 3D field from a solved grid (velocity world m/s, pressure Pa, solid), coarsened.</summary>
+        public void KeepField(Func<int, int, int, (Vec3 Velocity, double Pressure, bool Solid)> cell)
+        {
+            var (k, v, p, s) = AirField.Coarsen(Nx, Ny, Nz, cell);
+            Field3DCoarse = k;
+            Velocity3D = v;
+            Pressure3D = p;
+            Solid3D = s;
+        }
+
         public List<string> Notes { get; } = new List<string>();
     }
 
@@ -818,6 +839,13 @@ namespace RobotTwin.CoreSim.Analysis
                     w.Write(a.Converged);
                     w.Write(a.WallYPlus);
                     W(w, a.Tracers);
+                    // [render] its 3D field, last (older readers stop before it)
+                    w.Write(a.Field3DCoarse);
+                    W(w, a.Velocity3D);
+                    W(w, a.Pressure3D);
+                    w.Write(a.Solid3D?.Length ?? -1);
+                    if (a.Solid3D != null)
+                        foreach (bool b in a.Solid3D) w.Write(b);
                 }
             }
 
@@ -973,6 +1001,20 @@ namespace RobotTwin.CoreSim.Analysis
                     a.Converged = rd.ReadBoolean();
                     a.WallYPlus = rd.ReadDouble();
                     a.Tracers = Fa(rd);
+                    if (rd.BaseStream.Position < rd.BaseStream.Length)
+                    {
+                        // [render] its 3D field (recordings from before it was kept end here)
+                        a.Field3DCoarse = rd.ReadInt32();
+                        a.Velocity3D = Fa(rd);
+                        a.Pressure3D = Fa(rd);
+                        int ns = rd.ReadInt32();
+                        if (ns >= 0)
+                        {
+                            a.Solid3D = new bool[ns];
+                            for (int k = 0; k < ns; k++) a.Solid3D[k] = rd.ReadBoolean();
+                        }
+                    }
+
                     r.AeroFrames.Add(a);
                 });
             return r;

@@ -555,6 +555,13 @@ namespace RobotTwin.CoreSim.Analysis
                         Tracers = smoke.ToArray()
                     };
                     if (frames.Count == 0) frame.Notes.AddRange(notes);
+                    // [render] the whole field (coarsened) for streamlines and sections: the lattice's velocity over its scale,
+                    // and its density's excess as pressure, (ρ − 1)·c_s² in lattice units
+                    frame.KeepField((x, y, z) =>
+                    {
+                        int i = lbm.Index(x, y, z);
+                        return (new Vec3(lbm.Ux[i], lbm.Uy[i], lbm.Uz[i]) / toLat, (lbm.Rho[i] - 1) / 3 * rho / (toLat * toLat), lbm.Solid[i]);
+                    });
                     frames.Add(frame);
                     nextFrame += frameDt;
                 }
