@@ -28,6 +28,9 @@ namespace RobotWin.Studio.World
         /// <summary>[vapour] The puffs of vapour at the replay frame (null when none were recorded).</summary>
         System.Collections.Generic.IReadOnlyList<RobotTwin.CoreSim.Analysis.VapourTrack.Puff>? VapourNow => null;
 
+        /// <summary>[vapour] The condensate on the parts at the replay frame (null when none was recorded).</summary>
+        System.Collections.Generic.IReadOnlyList<RobotTwin.CoreSim.Analysis.VapourTrack.Drop>? DropsNow => null;
+
         /// <summary>[render] A cable's simulated rope at the replay frame (null when it was not recorded).</summary>
         (System.Collections.Generic.IReadOnlyList<Vec3> Points, bool PlugA, bool PlugB)? CableAt(string cableId) => null;
 

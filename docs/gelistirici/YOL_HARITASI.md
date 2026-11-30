@@ -27,7 +27,7 @@ Sıra böyle işledi: fizik oturumu işini ve belge yerlerini bitirip haber verd
 - **Gömülü:** RP2040 ve STM32'nin kendi yonga emülatörleri (Cortex-M çekirdeği, çevre birimleri, Pico'nun USB'si; başlangıcı `wip/stm32-cortexm` dalında; bugün hızlı modun modelinde çalışıyorlar), Pico W'nin CYW43439 radyosu, donanım uyumlu mod için blok önbelleği, emülatörde BLE kumandalar; gerçek kartla test (kart olunca).
 - **Performans:** adım sırasının sonuca etkisi.
 - **Render:** pencerenin arayüzü ve kullanımı baştan, render analizlerinin fizik tabanı, render hızı (bugünkü süreler F1'in altında).
-- **Fizik:** kubbe (çift eğrilikli kabuk zarı), yalnız oda neminden çiy (kaynak sıvı olmadan), eğik yüzeylerde film akışı, kapalı kapta buhar basıncının yükselmesi.
+- **Fizik:** kubbe (çift eğrilikli kabuk zarı), yalnız oda neminden çiy (kaynak sıvı olmadan), kapalı kapta buhar basıncının yükselmesi.
 
 ## H. 0.8.0 incelemesi: hatalar, arayüz ve sonraki aşamalar (30 Kasım 2026)
 
@@ -522,7 +522,8 @@ Sonraki sürümlere bırakılanlar (büyük sürümle bağlantısız): adım sı
   - Bulunuşu: yayım önce en üstteki parçacığın üstündendi; sıçrayıp kapağın altına yapışan tek parçacık buharı kapağın içinden doğuruyordu. Artık sıvının kendi kütlesinin yüzeyinden. Sabit parçaların vidaları da havadaydı (köşelere, altına bakılmadan; bardakta ağız hizasında): artık yalnız tutunduğu yere, bardak tabanındaki pabuçlarla.
 - [x] **Plakalar ısıyla genleşiyor** (`FlexPlateTests.APlateGrowsWithItsTemperatureBothWays`, 0.9.0): plaka iki yönde α·ΔT kadar büyüyor, ankastre kenarı da enine onunla; 100 K'de 200 mm alüminyum plakanın serbest kenarı 0,457 mm (α·ΔT·L 0,454), enine de o kadar. İki ucundan tutuluysa −E·α·ΔT taşıyor (−151 MPa). Bulunuşu: kenar eklemleri sert nokta olduğundan ve kök satırı sabit olduğundan her sütun kökün genişliğine çivili kalıyordu; kök satırı ortasından enine açılınca plaka serbestçe büyüdü.
 - [x] **Burkulan kiriş yay yapıyor** (`FlexThermalTests.ASlenderStripHeldAtBothEndsBucklesAndBowsWhenWarmed`, 0.9.0): Euler yükünü aşan şekil değiştirmenin verdiği fazladan boy ilk modun yayına gidiyor, a = (2/π)·√(L·ΔL); çiziliyor, gerilmeye eğilme olarak giriyor. 300 × 25 × 1 mm çelik şerit +30 K'de 3,35 mm (kuram 3,41), soğuyunca düz.
-- [ ] Sonraki sürüme: kubbe (çift eğrilikli kabuk zarı; hücreler düzlem içinde rijit, noktasal yükteki davranışı zarın gerilmesi belirler), yalnız oda neminden çiy (kaynak sıvı olmadan), eğik yüzeylerde film akışı, kapalı kapta buhar basıncının yükselmesi.
+- [x] **Yoğuşma filmi eğik yüzeyde akıyor** (`VapourTests.CondensateRunsDownASlopingLidAndDripsOffItsLowEdge`, 0.9.0). Damla, ağırlığı temas çizgisinin tutuşunu yenince kayıyor (Furmidge; temas açısı ±10° histerezis). Hızını temas çizgisi sınırlıyor (Cox–Voinov). Kenarlardan dönüyor, yolundaki damlaları topluyor; eğik kapak alt kenarından damlıyor. 25° kapakta yoğuşanın %81'i alt kenara akıyor.
+- [ ] Sonraki sürüme: kubbe (çift eğrilikli kabuk zarı; hücreler düzlem içinde rijit, noktasal yükteki davranışı zarın gerilmesi belirler), yalnız oda neminden çiy (kaynak sıvı olmadan), kapalı kapta buhar basıncının yükselmesi.
 
 ## G. Elektronik ile dünya arasındaki kopukluklar (29 Kasım 2026)
 

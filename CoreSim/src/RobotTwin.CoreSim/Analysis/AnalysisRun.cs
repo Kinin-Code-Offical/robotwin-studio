@@ -81,7 +81,7 @@ namespace RobotTwin.CoreSim.Analysis
                 {
                     if (runner.Physics == null) return;
                     for (int k = 0; k < liquids.Count; k++) liquids[k].Add(runner.Time, runner.Physics.Liquids[k].Body.Snapshot());
-                    vapour?.Add(runner.Time, runner.Physics.Vapour);
+                    vapour?.Add(runner.Time, runner.Physics.Vapour, runner.Physics.Condensate);
                     foreach (var c in cables)
                     {
                         if (runner.Physics.CablePoints(c.CableId) is not { } pts) continue;
@@ -115,7 +115,7 @@ namespace RobotTwin.CoreSim.Analysis
 
                 probe.Detach();
                 result.Liquids.AddRange(liquids);
-                if (vapour != null && vapour.Frames.Exists(f => f.Length > 0)) result.Vapour = vapour;
+                if (vapour != null && (vapour.Frames.Exists(f => f.Length > 0) || vapour.Drops.Exists(d => d.Length > 0))) result.Vapour = vapour;
                 result.Cables.AddRange(cables);
                 foreach (var l in runner.Physics?.Liquids ?? (IReadOnlyList<WorldPhysics.LiquidItem>)Array.Empty<WorldPhysics.LiquidItem>())
                     result.Note($"Sıvı {l.Object.Name}: {l.Body.Kind.Name}, {l.Body.Count} parçacık ({l.Body.Spacing * 1000:0.#} mm aralık), {l.Body.TotalMass * 1000:0.#} g; son adımda en büyük sıkışma %{l.Body.MaxCompression * 100:0.##}.");

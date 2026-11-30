@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using RobotTwin.CoreSim.Mechanics;
 
 namespace RobotTwin.CoreSim.Sandbox
@@ -9,7 +10,8 @@ namespace RobotTwin.CoreSim.Sandbox
     // and growing as it takes the room's air in, so it cools and thins as a real thermal does. Where its vapour is more than
     // the air at its temperature holds, the excess condenses to a mist of droplets (visible steam), giving its latent heat
     // to the puff; diluted further, the mist evaporates again. A puff touching a surface colder than its dew point condenses
-    // on it, its latent heat into that part; the film gathers and drips back as the liquid's own particles.
+    // on it, its latent heat into that part; the film gathers, runs down a slope and drips back as the liquid's own
+    // particles.
     public sealed partial class WorldPhysics
     {
         /// <summary>[vapour] A puff of air carrying a liquid's vapour, and the mist condensed in it.</summary>
@@ -54,14 +56,34 @@ namespace RobotTwin.CoreSim.Sandbox
             public double Opacity => MistOpacity(MistDensity, Radius);
         }
 
-        /// <summary>[vapour] A film condensing on a part, one spacing-sized spot of it: it drips back as a particle of its liquid.</summary>
+        /// <summary>
+        /// [vapour] A film condensing on a part, one drop-spacing-sized spot of it: it runs down a slope and drips back as
+        /// particles of its liquid.
+        /// </summary>
         private sealed class CondensateSpot
         {
             public SceneBody Body = null!;
             public Vec3 Local, NormalLocal;
             public double Kg, Temperature;
             public LiquidItem Into = null!;
+
+            /// <summary>It ran down into its liquid's pool (a glass's wall into the water): it joins it a particle at a time.</summary>
+            public bool AtPool;
         }
+
+        /// <summary>
+        /// [vapour] The contact-angle hysteresis either side of a liquid's angle on a part (rad): ordinary, not polished,
+        /// surfaces hold a drop between advancing and receding angles some 20° apart.
+        /// </summary>
+        private const double ContactHysteresis = 10 * Math.PI / 180;
+
+        /// <summary>
+        /// [vapour] The condensate on the parts now (not yet dripped): where it is, its surface's normal, its mass (kg) and
+        /// what it is (its liquid's vapour: water off seawater).
+        /// </summary>
+        public IReadOnlyList<(Vec3 Position, Vec3 Normal, double Kg, string Species)> Condensate =>
+            _condensate.Values.Where(s => s.Kg > 0)
+                .Select(s => (s.Body.Position + s.Body.Orientation.Rotate(s.Local), s.Body.Orientation.Rotate(s.NormalLocal), s.Kg, s.Into.Body.Kind.Vapour ?? "water")).ToList();
 
         private readonly List<VapourParcel> _vapour = new List<VapourParcel>();
         private readonly Dictionary<(SceneBody, long), CondensateSpot> _condensate = new Dictionary<(SceneBody, long), CondensateSpot>();
@@ -295,6 +317,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 if (thin || v.Position.Z > 50 || v.Position.Z < -20 || v.Radius > 5) Dissolve(i);
             }
 
+            SlideCondensate(h);
             DripCondensate();
         }
 
@@ -377,10 +400,9 @@ namespace RobotTwin.CoreSim.Sandbox
         /// </summary>
         private void Condense(SceneBody b, Vec3 point, Vec3 normal, double kg, double tempC, LiquidItem into, string species)
         {
-            double cell = Math.Max(into.Body.Spacing, 2 * Math.PI * Math.Sqrt(2) * CapillaryLength(PureOf(species)));
+            double cell = CondensateCell(into, PureOf(species));
             var local = b.Orientation.InverseRotate(point - b.Position);
-            long ix = (long)Math.Floor(local.X / cell), iy = (long)Math.Floor(local.Y / cell), iz = (long)Math.Floor(local.Z / cell);
-            long key = (ix * 73856093) ^ (iy * 19349663) ^ (iz * 83492791);
+            long key = CellKey(local, cell);
             if (!_condensate.TryGetValue((b, key), out var spot))
                 _condensate[(b, key)] = spot = new CondensateSpot { Body = b, Local = local, NormalLocal = b.Orientation.InverseRotate(normal), Into = into, Temperature = tempC };
             spot.Kg += kg;
@@ -389,11 +411,89 @@ namespace RobotTwin.CoreSim.Sandbox
             _vapourTotals[species] = (t.Mixed, t.Condensed + kg);
         }
 
+        /// <summary>[vapour] The spacing of a condensate's spots (m): its drops' Rayleigh–Taylor wavelength, a particle at least.</summary>
+        private static double CondensateCell(LiquidItem into, LiquidKind pure) => Math.Max(into.Body.Spacing, 2 * Math.PI * Math.Sqrt(2) * CapillaryLength(pure));
+
+        private static long CellKey(Vec3 local, double cell)
+        {
+            long ix = (long)Math.Floor(local.X / cell), iy = (long)Math.Floor(local.Y / cell), iz = (long)Math.Floor(local.Z / cell);
+            return (ix * 73856093) ^ (iy * 19349663) ^ (iz * 83492791);
+        }
+
+        /// <summary>
+        /// [vapour] Condensate on a slope runs down it. A spot's drop holds by its contact line until its weight along the
+        /// surface overcomes it (Furmidge: m·g·sin α = σ·w·(cos θ_r − cos θ_a), θ its liquid's contact angle on the part's
+        /// material ±10° of hysteresis, w its width as a hemispherical cap's): water on steel moves at 7 mg on a wall, and
+        /// under a lid tilted 12° or more it runs before it is heavy enough to fall (75 mg). Past it, it slides as fast as the
+        /// wedge of liquid at its contact
+        /// line lets it (Cox–Voinov: 3μU·ln(w/2λ)/θ per length of it, front and back, λ a nanometre), following the part's
+        /// surface round its edges; it takes up the condensate in its way and gathers where it can go no lower: a sloped lid
+        /// drips off its low edge, a glass's wall runs back into the water.
+        /// </summary>
+        private void SlideCondensate(double h)
+        {
+            if (_condensate.Count == 0) return;
+            List<((SceneBody Body, long Key) From, long To)>? moved = null;
+            foreach (var kv in _condensate)
+            {
+                var s = kv.Value;
+                var b = s.Body;
+                var shape = b.EffectiveShape;
+                if (s.AtPool || !(s.Kg > 0) || shape == null || !shape.HasSolid) continue;
+                var pure = PureOf(s.Into.Body.Kind.Vapour ?? "water");
+                var gl = b.Orientation.InverseRotate(Scene.Gravity);
+                var gt = gl - s.NormalLocal * gl.Dot(s.NormalLocal);   // gravity along the surface: g·sin α
+                double gs = gt.Length;
+                if (gs < 1e-3) continue;   // level: it hangs (or lies) where it is
+                double theta = LiquidBody.ContactAngle(b.Material, pure) * Math.PI / 180;
+                double hold = Math.Cos(Math.Max(0, theta - ContactHysteresis)) - Math.Cos(Math.Min(Math.PI, theta + ContactHysteresis));
+                double rho = pure.Density, mu = pure.ViscosityAt(s.Temperature);
+                double width = 2 * Math.Pow(3 * s.Kg / (2 * Math.PI * rho), 1.0 / 3);
+                double push = s.Kg * gs - pure.SurfaceTension * width * hold;
+                if (push <= 0) continue;
+                double speed = Math.Min(1.0, push * Math.Max(0.2, theta) / (6 * mu * width * Math.Log(Math.Max(10, 0.5 * width / 1e-9))));
+                var to = s.Local + gt * (speed * h / gs);
+                // back onto the part's surface: round an edge it ran past
+                double cell = CondensateCell(s.Into, pure);
+                if (!b.SignedDistanceSolid(shape, to, cell, out double d, out var nl)) continue;
+                s.Local = to - nl * d;
+                s.NormalLocal = nl;
+                // into its pool: a glass's wall running down into the water
+                var body = s.Into.Body;
+                var at = b.Position + b.Orientation.Rotate(s.Local + nl * body.Radius);
+                double near = 1.5 * body.Spacing, near2 = near * near;
+                for (int i = 0; i < body.Count && !s.AtPool; i++) s.AtPool = (body.Position(i) - at).LengthSquared < near2;
+                long key = CellKey(s.Local, cell);
+                if (key != kv.Key.Item2) (moved ??= new List<((SceneBody, long), long)>()).Add((kv.Key, key));
+            }
+
+            if (moved == null) return;
+            foreach (var (from, to) in moved)
+            {
+                if (!_condensate.TryGetValue(from, out var s)) continue;
+                _condensate.Remove(from);
+                if (_condensate.TryGetValue((from.Body, to), out var there))
+                {
+                    // it takes up the condensate in its way
+                    double kg = there.Kg + s.Kg;
+                    if (kg > 0) there.Temperature = (there.Temperature * there.Kg + s.Temperature * s.Kg) / kg;
+                    there.Kg = kg;
+                    there.AtPool |= s.AtPool;
+                    if (s.Kg > there.Kg - s.Kg)
+                    {
+                        there.Local = s.Local;
+                        there.NormalLocal = s.NormalLocal;
+                    }
+                }
+                else _condensate[(from.Body, to)] = s;
+            }
+        }
+
         /// <summary>
         /// [vapour] A spot that has gathered a drop's mass becomes a drop of its liquid's particles there, just off the surface,
         /// moving with it: it hangs, runs and drips as the liquid does, and joins its liquid's heat at its own temperature. A
         /// drop leaves a surface at Tate's mass, 2π·l_c·σ·0.6/g (water's 75 mg; ethanol's 15), or as one particle when the
-        /// liquid's particles are heavier than that.
+        /// liquid's particles are heavier than that. One that ran down into its pool joins it a particle at a time.
         /// </summary>
         private void DripCondensate()
         {
@@ -405,7 +505,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 double m = body.Mass;
                 if (!(m > 0)) continue;
                 var pure = PureOf(s.Into.Body.Kind.Vapour ?? "water");
-                double drop = Math.Max(m, 2 * Math.PI * CapillaryLength(pure) * pure.SurfaceTension * 0.6 / 9.81);
+                double drop = s.AtPool ? m : Math.Max(m, 2 * Math.PI * CapillaryLength(pure) * pure.SurfaceTension * 0.6 / 9.81);
                 while (s.Kg >= drop)
                 {
                     int count = Math.Max(1, (int)Math.Floor(drop / m));

@@ -19,8 +19,11 @@ namespace RobotTwin.CoreSim.Tests
 
         private static string F(double v) => v.ToString(CultureInfo.InvariantCulture);
 
-        /// <summary>A glass of a liquid at a temperature in a 20 °C room at 50 %, optionally under a 10 °C steel lid 5 mm over its rim.</summary>
-        private static (WorldDocument World, WorldObject Liquid, WorldObject? Lid) Glass(string liquid, double tempC, bool lid, double spacing = 0)
+        /// <summary>
+        /// A glass of a liquid at a temperature in a 20 °C room at 50 %, optionally under a 10 °C steel lid 5 mm over its rim
+        /// (tilted about y by <paramref name="tilt"/>°, its +x end down, still 5 mm over the rim there).
+        /// </summary>
+        private static (WorldDocument World, WorldObject Liquid, WorldObject? Lid) Glass(string liquid, double tempC, bool lid, double spacing = 0, double tilt = 0)
         {
             var w = new WorldDocument();
             const double ro = 0.035, height = 0.10, ri = ro - 0.0025 - 0.0005;
@@ -37,7 +40,7 @@ namespace RobotTwin.CoreSim.Tests
             WorldObject? cover = null;
             if (lid)
             {
-                cover = w.AddBody("box", 0.12, 0.12, 0.002, new WorldPose { Z = height + 0.005 }, "steel");
+                cover = w.AddBody("box", 0.12, 0.12, 0.002, new WorldPose { Z = height + 0.005 + ro * Math.Tan(tilt * Math.PI / 180), Pitch = tilt }, "steel");
                 cover.IsStatic = true;
                 cover.MassKg = 7850 * 0.12 * 0.12 * 0.002;
                 cover.Parameters["temperature"] = "10";
@@ -147,6 +150,53 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         /// <summary>
+        /// [vapour] Under a sloping lid the condensate runs down: a drop holds by its contact line until its weight along the
+        /// lid overcomes it (Furmidge; water on steel under a 25° lid at some 27 mg, before it is heavy enough to fall), then
+        /// slides, taking up the drops in its way, and gathers at the low edge, which it drips off. The steam condenses over
+        /// the glass; most of it ends up at the edge or dripped off it (the rest is drops too small yet to run).
+        /// </summary>
+        [Fact]
+        public void CondensateRunsDownASlopingLidAndDripsOffItsLowEdge()
+        {
+            const double tilt = 25;
+            var (w, _, lid) = Glass("water", 99.5, true, tilt: tilt);
+            var block = w.AddBody("box", 0.02, 0.02, 0.02, new WorldPose { Z = 0.0065 + 0.016 }, "steel");
+            block.MassKg = 7850 * 0.02 * 0.02 * 0.02;
+            block.Parameters["temperature"] = "600";
+            var p = Build(w);
+            var l = p.Liquids.Single();
+            var centre = lid!.Pose.Position;
+            var down = new Vec3(Math.Cos(tilt * Math.PI / 180), 0, -Math.Sin(tilt * Math.PI / 180));   // along the lid, to its low edge
+            double Along(Vec3 at) => (at - centre).Dot(down);
+            double heaviest = 0, heaviestAt = double.NaN, onLid = 0, atEdge = 0;
+            for (int i = 1; i <= 8000; i++)
+            {
+                p.Advance(1e-3, null);
+                if (i % 500 != 0) continue;
+                foreach (var c in p.Condensate)
+                    if (c.Kg > heaviest)
+                    {
+                        heaviest = c.Kg;
+                        heaviestAt = Along(c.Position);
+                    }
+            }
+
+            foreach (var c in p.Condensate)
+            {
+                onLid += c.Kg;
+                if (Along(c.Position) > 0.05) atEdge += c.Kg;
+            }
+
+            double condensed = p.VapourFrom(l).Condensed, ran = (atEdge + l.Condensed) / Math.Max(1e-12, condensed);
+            _out.WriteLine($"8 s under a {tilt}° lid: condensed {condensed * 1e3:F2} g; dripped off {l.Condensed * 1e3:F2} g, at its low edge (50–60 mm down it) {atEdge * 1e3:F2} g, " +
+                           $"elsewhere on it {(onLid - atEdge) * 1e3:F2} g (the glass's rim {35 / Math.Cos(tilt * Math.PI / 180):F0} mm down it): {ran:P0} ran down; the heaviest drop {heaviest * 1e6:F0} mg at {heaviestAt * 1e3:F1} mm");
+            Assert.True(condensed > 1e-4, "the steam condenses under the lid");
+            Assert.True(heaviestAt > 0.05, "the condensate gathers at the low edge");
+            Assert.True(l.Condensed > 0, "and drips off it");
+            Assert.True(ran > 0.6, "most of what condensed over the glass ran down to the edge");
+        }
+
+        /// <summary>
         /// [vapour] The steam template: the hot stone boils the water, the steam shows as mist over the glass, condenses under the
         /// lid (which warms) and drips back; the water stays at its boiling point while the stone is hot.
         /// </summary>
@@ -180,22 +230,27 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         /// <summary>
-        /// [vapour] A saved render keeps its steam: the recorded puffs (place, size, liquid, vapour, mist, temperature) come
-        /// back from the file as they were, so a render opened again replays the steam and its density view.
+        /// [vapour] A saved render keeps its steam: the recorded puffs (place, size, liquid, vapour, mist, temperature) and
+        /// the condensate on the lid (place, normal, mass, liquid) come back from the file as they were, so a render opened
+        /// again replays the steam, its density view and the drops running on the parts.
         /// </summary>
         [Fact]
         public void ASavedRenderKeepsItsSteam()
         {
-            var (w, _, _) = Glass("water", 95, false);
+            var (w, _, _) = Glass("water", 99.5, true);
+            var block = w.AddBody("box", 0.02, 0.02, 0.02, new WorldPose { Z = 0.0065 + 0.016 }, "steel");
+            block.MassKg = 7850 * 0.02 * 0.02 * 0.02;
+            block.Parameters["temperature"] = "600";
             var p = Build(w);
             var track = new RobotTwin.CoreSim.Analysis.VapourTrack();
-            for (int i = 1; i <= 600; i++)
+            for (int i = 1; i <= 1200; i++)
             {
                 p.Advance(1e-3, null);
-                if (i % 200 == 0) track.Add(i * 1e-3, p.Vapour);
+                if (i % 200 == 0) track.Add(i * 1e-3, p.Vapour, p.Condensate);
             }
 
             Assert.True(track.Frames.Last().Length > 0, "there is steam to keep");
+            Assert.True(track.Drops.Last().Length > 0, "and condensate on the lid");
             var r = new RobotTwin.CoreSim.Analysis.AnalysisResult { Vapour = track };
             string path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "rw-vapour-" + Guid.NewGuid().ToString("N") + ".rwanalysis");
             try
@@ -220,9 +275,22 @@ namespace RobotTwin.CoreSim.Tests
                     }
                 }
 
+                for (int f = 0; f < track.Drops.Count; f++)
+                {
+                    Assert.Equal(track.Drops[f].Length, back.Drops[f].Length);
+                    for (int k = 0; k < track.Drops[f].Length; k++)
+                    {
+                        var a = track.Drops[f][k];
+                        var b = back.Drops[f][k];
+                        Assert.Equal(a.Species, b.Species);
+                        Assert.Equal(a.Kg, b.Kg);
+                        Assert.True((a.Position - b.Position).Length < 1e-6 && (a.Normal - b.Normal).Length < 1e-6);
+                    }
+                }
+
                 Assert.Equal(1, back.FrameAt(0.45));
                 Assert.Equal(-1, back.FrameAt(0.1));
-                _out.WriteLine($"{track.Frames.Count} frames, {track.Frames.Sum(f => f.Length)} puffs saved and read back");
+                _out.WriteLine($"{track.Frames.Count} frames, {track.Frames.Sum(f => f.Length)} puffs and {track.Drops.Sum(f => f.Length)} drops of condensate ({track.Drops.Last().Sum(d => d.Kg) * 1e6:F1} mg at the end, the widest {track.Drops.Last().Max(d => d.Width) * 1e3:F1} mm) saved and read back");
             }
             finally
             {

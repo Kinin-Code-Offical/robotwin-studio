@@ -1622,6 +1622,8 @@ namespace RobotWin.Studio.Analysis
                 }
             }
 
+            public System.Collections.Generic.IReadOnlyList<RobotTwin.CoreSim.Analysis.VapourTrack.Drop>? DropsNow => Vapour?.DropsAt(Vapour.FrameAt(Time + 1e-9));
+
             /// <summary>[render] Recorded cable ropes of the shown result.</summary>
             public System.Collections.Generic.List<RobotTwin.CoreSim.Analysis.CableTrack>? Cables { get; set; }
 

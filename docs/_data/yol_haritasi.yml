@@ -3149,10 +3149,11 @@ asamalar:
     eski: yalnız oda neminden çiy
   - id: e-film
     baslik: Eğik yüzeyde film akışı
-    ayrinti: Yoğuşan film olduğu yerde damlıyor; eğik yüzeyde akıp kenardan damlamıyor.
+    ayrinti: 'Damla ağırlığı temas çizgisinin tutuşunu yenince kayıyor (Furmidge, ±10° histerezis; çelikteki su duvarda 7 mg), hızını temas çizgisi sınırlıyor (Cox–Voinov), eğik kapak alt kenarından damlıyor: 25° kapakta yoğuşanın %81''i.'
     alan: Sıvı ve ısı
     oncelik: P3
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-11-30
     eski: eğik yüzeylerde film akışı
   - id: e-buhar-basinc
     baslik: Kapalı kapta buhar basıncı

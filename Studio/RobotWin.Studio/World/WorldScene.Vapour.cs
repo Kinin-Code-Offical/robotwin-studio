@@ -15,10 +15,12 @@ namespace RobotWin.Studio.World
     // than at its edge (a puff's mixing profile: a core at 0.6 of its radius and its shell, together its opacity through its
     // middle; front faces only, so a puff is one layer, not two). The vapour density
     // view shows the clear vapour as well, coloured by what it is (water blue, ethanol amber, others green) and as dense as
-    // it is over the room's own, with a legend naming each liquid's vapour.
+    // it is over the room's own, with a legend naming each liquid's vapour. The condensate on the parts shows as drops of
+    // its liquid, as wide as their mass sits on the surface, running down a slope as the physics has them.
     public sealed partial class WorldScene
     {
         private readonly ModelVisual3D _vapourVisual = new ModelVisual3D();
+        private readonly ModelVisual3D _dropVisual = new ModelVisual3D();
         private readonly Border _vapourLegend = new Border
         {
             Background = new SolidColorBrush(Color.FromArgb(0xD8, 0x16, 0x16, 0x1A)),
@@ -91,6 +93,7 @@ namespace RobotWin.Studio.World
         {
             if (World == null) return;
             var puffs = new List<DrawnPuff>();
+            var drops = new List<RobotTwin.CoreSim.Analysis.VapourTrack.Drop>();
             var physics = Session != null && Session.State != Simulation.SimState.Stopped ? Session.Physics : null;
             if (Playback is { } pb)
             {
@@ -99,6 +102,7 @@ namespace RobotWin.Studio.World
                 if (pb.VapourNow is { } recorded)
                     foreach (var p in recorded)
                         puffs.Add(new DrawnPuff(p.Position, p.Radius, p.Species, p.VapourDensity, p.Opacity));
+                if (pb.DropsNow is { } held) drops.AddRange(held);
             }
             else if (physics != null)
             {
@@ -111,7 +115,11 @@ namespace RobotWin.Studio.World
                     var v = list[i];
                     puffs.Add(new DrawnPuff(v.Position, v.Radius, v.Species, v.VapourDensity, v.Opacity));
                 }
+
+                foreach (var c in physics.Condensate) drops.Add(new RobotTwin.CoreSim.Analysis.VapourTrack.Drop(c.Position, c.Normal, (float)c.Kg, c.Species));
             }
+
+            CondensateDrops(drops);
 
             if (puffs.Count == 0)
             {
@@ -179,6 +187,59 @@ namespace RobotWin.Studio.World
                 }
 
                 VapourLegend(densest);
+            }
+        }
+
+        /// <summary>
+        /// [vapour] The condensate on the parts: each spot a drop of its liquid sitting on the surface, a hemispherical cap as
+        /// wide as its mass makes it (a sphere flattened to half along the surface's normal, half of it in the part).
+        /// </summary>
+        private void CondensateDrops(List<RobotTwin.CoreSim.Analysis.VapourTrack.Drop> drops)
+        {
+            if (drops.Count == 0)
+            {
+                if (_dropVisual.Content != null) _dropVisual.Content = null;
+                return;
+            }
+
+            var meshes = new Dictionary<string, (Point3DCollection Points, Int32Collection Indices)>();
+            foreach (var d in drops)
+            {
+                double r = 0.5 * d.Width;
+                if (!(r > 1e-5)) continue;
+                if (!meshes.TryGetValue(d.Species, out var mesh)) meshes[d.Species] = mesh = (new Point3DCollection(), new Int32Collection());
+                if (_puffSphere == null) BuildPuffSphere();
+                var n = d.Normal.Length > 1e-9 ? d.Normal / d.Normal.Length : Vec3.UnitZ;
+                int first = mesh.Points.Count;
+                foreach (var u in _puffSphere!)
+                {
+                    // flattened along the normal: its cap rises half its radius off the surface
+                    var v = new Vec3(u.X, u.Y, u.Z);
+                    double along = v.Dot(n);
+                    var p = d.Position + (v - n * along) * r + n * (0.5 * along * r);
+                    mesh.Points.Add(new Point3D(p.X, p.Y, p.Z));
+                }
+
+                foreach (int k in _puffTriangles!) mesh.Indices.Add(first + k);
+            }
+
+            var group = new Model3DGroup();
+            foreach (var kv in meshes)
+            {
+                var geometry = new MeshGeometry3D { Positions = kv.Value.Points, TriangleIndices = kv.Value.Indices };
+                geometry.Freeze();
+                var kind = LiquidKind.Find(kv.Key) ?? LiquidKind.Water;
+                group.Children.Add(new GeometryModel3D(geometry, LiquidLook.Material(kind, 0.5)));
+            }
+
+            group.Freeze();
+            _dropVisual.Content = group;
+            if (!_view.Children.Contains(_dropVisual))
+            {
+                // see-through: after the parts, before the steam (WPF blends in drawing order)
+                int steam = _view.Children.IndexOf(_vapourVisual);
+                if (steam >= 0) _view.Children.Insert(steam, _dropVisual);
+                else _view.Children.Add(_dropVisual);
             }
         }
 

@@ -424,10 +424,35 @@ namespace RobotTwin.CoreSim.Analysis
             public double Opacity => Sandbox.WorldPhysics.MistOpacity(MistDensity, Radius);
         }
 
+        /// <summary>[vapour] A drop of condensate on a part in a frame: where, its surface's normal, its mass and what it is.</summary>
+        public readonly struct Drop
+        {
+            public Drop(Vec3 position, Vec3 normal, float kg, string species)
+            {
+                Position = position;
+                Normal = normal;
+                Kg = kg;
+                Species = species;
+            }
+
+            public Vec3 Position { get; }
+            public Vec3 Normal { get; }
+            public float Kg { get; }
+            public string Species { get; }
+
+            /// <summary>How wide it sits on the surface (m): a hemispherical cap of its mass.</summary>
+            public double Width => 2 * Math.Pow(3 * Kg / (2 * Math.PI * (Mechanics.LiquidKind.Find(Species) ?? Mechanics.LiquidKind.Water).Density), 1.0 / 3);
+        }
+
         public List<double> Times { get; } = new List<double>();
         public List<Puff[]> Frames { get; } = new List<Puff[]>();
 
-        public void Add(double time, IReadOnlyList<Sandbox.WorldPhysics.VapourParcel> parcels)
+        /// <summary>[vapour] The condensate on the parts at each frame (empty in recordings made before it was kept).</summary>
+        public List<Drop[]> Drops { get; } = new List<Drop[]>();
+
+        public void Add(double time, IReadOnlyList<Sandbox.WorldPhysics.VapourParcel> parcels) => Add(time, parcels, Array.Empty<(Vec3, Vec3, double, string)>());
+
+        public void Add(double time, IReadOnlyList<Sandbox.WorldPhysics.VapourParcel> parcels, IReadOnlyList<(Vec3 Position, Vec3 Normal, double Kg, string Species)> condensate)
         {
             var frame = new Puff[parcels.Count];
             for (int i = 0; i < parcels.Count; i++)
@@ -436,9 +461,20 @@ namespace RobotTwin.CoreSim.Analysis
                 frame[i] = new Puff(v.Position, (float)v.Radius, v.Species, (float)v.VapourDensity, (float)v.MistDensity, (float)v.Temperature);
             }
 
+            var drops = new Drop[condensate.Count];
+            for (int i = 0; i < condensate.Count; i++)
+            {
+                var c = condensate[i];
+                drops[i] = new Drop(c.Position, c.Normal, (float)c.Kg, c.Species);
+            }
+
             Times.Add(time);
             Frames.Add(frame);
+            Drops.Add(drops);
         }
+
+        /// <summary>[vapour] The condensate at a frame (empty when it was not recorded).</summary>
+        public Drop[] DropsAt(int frame) => frame >= 0 && frame < Drops.Count ? Drops[frame] : Array.Empty<Drop>();
 
         /// <summary>The frame at a time (the last one recorded at or before it), or −1.</summary>
         public int FrameAt(double time)
@@ -678,8 +714,12 @@ namespace RobotTwin.CoreSim.Analysis
 
                 if (Vapour != null)
                 {
-                    using var s = zip.CreateEntry("vapour.bin", CompressionLevel.Optimal).Open();
-                    WriteVapour(s, Vapour);
+                    using (var s = zip.CreateEntry("vapour.bin", CompressionLevel.Optimal).Open()) WriteVapour(s, Vapour);
+                    if (Vapour.Drops.Exists(d => d.Length > 0))
+                    {
+                        using var s = zip.CreateEntry("condensate.bin", CompressionLevel.Optimal).Open();
+                        WriteCondensate(s, Vapour);
+                    }
                 }
 
                 for (int i = 0; i < Cables.Count; i++)
@@ -842,6 +882,7 @@ namespace RobotTwin.CoreSim.Analysis
             Binary(zip, "cfd.bin", rd => r.Aero = ReadCfd(rd));
             for (int i = 0; zip.GetEntry($"liquids/{i}.bin") != null; i++) Binary(zip, $"liquids/{i}.bin", rd => r.Liquids.Add(ReadLiquid(rd)));
             Binary(zip, "vapour.bin", rd => r.Vapour = ReadVapour(rd));
+            Binary(zip, "condensate.bin", rd => { if (r.Vapour != null) ReadCondensate(rd, r.Vapour); });
             for (int i = 0; zip.GetEntry($"cables/{i}.bin") != null; i++) Binary(zip, $"cables/{i}.bin", rd => r.Cables.Add(ReadCable(rd)));
             for (int i = 0; zip.GetEntry($"air/{i}.bin") != null; i++)
                 Binary(zip, $"air/{i}.bin", rd =>
@@ -1256,6 +1297,49 @@ namespace RobotTwin.CoreSim.Analysis
                     w.Write(p.MistDensity);
                     w.Write(p.Temperature);
                 }
+            }
+        }
+
+        /// <summary>[vapour] The condensate's drops, frame by frame (the vapour's frames).</summary>
+        private static void WriteCondensate(Stream s, VapourTrack x)
+        {
+            using var w = new BinaryWriter(s, Encoding.UTF8, true);
+            w.Write(1);   // version
+            w.Write(x.Drops.Count);
+            foreach (var f in x.Drops)
+            {
+                w.Write(f.Length);
+                foreach (var d in f)
+                {
+                    w.Write((float)d.Position.X);
+                    w.Write((float)d.Position.Y);
+                    w.Write((float)d.Position.Z);
+                    w.Write((float)d.Normal.X);
+                    w.Write((float)d.Normal.Y);
+                    w.Write((float)d.Normal.Z);
+                    w.Write(d.Kg);
+                    w.Write(d.Species);
+                }
+            }
+        }
+
+        private static void ReadCondensate(BinaryReader r, VapourTrack x)
+        {
+            if (r.ReadInt32() != 1) return;
+            int n = r.ReadInt32();
+            x.Drops.Clear();
+            for (int i = 0; i < n; i++)
+            {
+                var f = new VapourTrack.Drop[r.ReadInt32()];
+                for (int k = 0; k < f.Length; k++)
+                {
+                    var at = new Vec3(r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
+                    var normal = new Vec3(r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
+                    float kg = r.ReadSingle();
+                    f[k] = new VapourTrack.Drop(at, normal, kg, r.ReadString());
+                }
+
+                x.Drops.Add(f);
             }
         }
 

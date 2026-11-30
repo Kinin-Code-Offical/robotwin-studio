@@ -241,6 +241,8 @@ While the block falls, the cell is 3.3 mm and the flow is still developing (the 
 | Vapour conserved: evaporated = in the air + mist + mixed into the room + condensed | 0.093 g | 0.092 g (what is under a 3 mm puff waits) | — | −1 % | ±2 % |
 | A cold steel lid over boiling water, 3 s: warming from the latent heat / the lid's extra warming (sensible heat too) | 4.04 K | 4.4 K | — | — | ≥ 80 % of it |
 | Drop mass (Tate, 2π·l_c·σ·0.6/g) / spacing (Rayleigh–Taylor 2π√2·l_c), water | 75 mg / 24 mm | 75 mg / 24 mm | — | — | definition |
+| Furmidge's threshold, water on steel (contact angle 70° ± 10°): the drop that slides on a wall / the tilt at which it runs before Tate's mass (75 mg) | 7 mg / 12° | 7 mg / 12° | — | — | definition |
+| A cold steel lid tilted 25° over boiling water, 8 s: the share of the condensate that ran to its low edge or dripped off it | most | 81 % | — | — | ≥ 60 % |
 | Boiling water under a cold lid, five runs with the heating block a billionth of a kelvin apart: condensed in 3 s / 12 s (the particles take other paths, the totals stay) | the same | 0.174–0.176 / 0.654–0.660 g | — | ±1 % | ±15 % |
 | Ethanol (20 °C) and water (60 °C) vapour, mean vertical speed after 0.5 s | sinks / rises | −0.009 / +0.043 m/s | — | — | < 0 / > 0.02 |
 
