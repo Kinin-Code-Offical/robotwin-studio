@@ -28,7 +28,13 @@ Her sürümde neyin geldiği, neyin değiştiği ve neyin düzeltildiği. Uygula
 
 ### Fizik
 
-<!-- [fizik-0.8.1] -->
+- **Burkulan kiriş yay yapar:** iki ucu tutulu kiriş ısınıp Euler yükünü aşınca kazandığı boy ilk modunun yayına gider. Yay çizilir, eğilmesi gerilmeye eklenir, soğuyunca düzelir. 300 mm'lik çelik şerit +30 K'de ortasından 3,35 mm yay yapar (kuram 3,41 mm).
+- **Plakalar ısıyla büyür:** esnek plaka sıcaklığıyla iki yönde α·ΔT kadar büyür; ankastre kenarı da onunla genişler. İki ucu tutuluysa büyüyemez ve ısıl gerilme taşır.
+- **Yoğuşma eğimde akar:** parçadaki damla, ağırlığı temas çizgisinin tutuşunu yenince kayar ve yolundaki damlaları toplar. Eğik kapak alt kenarından damlar, bardağın duvarındaki film suya geri akar. Damlalar Dünya görünümünde ve render'da görünür.
+- **Düzeltmeler:**
+    - 200 mm'lik hidrolik silindir uç konumda 206,38 mm okuyordu. Uç kapakları artık sert durdurucu; konum strok içinde kalır, taşma ayrı bir büyüklüktür (`over`).
+    - Buhar kapağının damlayıp damlamaması milyarda bir kelvine bağlıydı; Linux'ta hiç damlamıyordu. Kapağın altına sıçrayan su, suyun yüzeyi sanılıyordu. Buhar artık suyun yüzeyinden çıkar.
+    - Sarkaç, esnek gövdeler ve buhar şablonu her platformda Windows'ta kaydedilen izlerle karşılaştırılır.
 
 ## 0.8.0 — 30 Kasım 2026 (Erken erişim)
 
