@@ -1885,10 +1885,13 @@ namespace RobotWin.Studio.Pages
             UpdateRunButton();
         }
 
-        private void Run()
+        /// <summary>[k17] The world's sketches are being built before its start (a second press waits for it).</summary>
+        private bool _prebuilding;
+
+        private async void Run()
         {
             var world = World;
-            if (world == null) return;
+            if (world == null || _prebuilding) return;
             switch (_session.State)
             {
                 case SimState.Running:
@@ -1909,6 +1912,29 @@ namespace RobotWin.Studio.Pages
                     }
 
                     Shell.CodeTrust.BeforeRun(W.ActiveDocument.FilePath);   // [isolation] an untrusted file's sketches never run unsandboxed
+
+                    // [k17] Sketches not built yet are built first, off the window's thread, with the progress in the status bar:
+                    // the start then finds them built. (A snapshot or a script keeps the start in step with its call.)
+                    var unbuilt = Shell.Unattended.Active ? new System.Collections.Generic.List<(string Where, string Source, bool Rp2040)>() : _session.UnbuiltSketches(world, Scene.CableLength);
+                    if (unbuilt.Count > 0)
+                    {
+                        _prebuilding = true;
+                        try
+                        {
+                            for (int k = 0; k < unbuilt.Count; k++)
+                            {
+                                var (where, source, rp2040) = unbuilt[k];
+                                W.Status = $"Çizim derleniyor: {where} ({k + 1}/{unbuilt.Count})…";
+                                await System.Threading.Tasks.Task.Run(() => RobotWin.Studio.Firmware.ArduinoCompiler.CompileEsp32(source, rp2040));
+                            }
+                        }
+                        finally
+                        {
+                            _prebuilding = false;
+                        }
+
+                        if (World != world || _session.State != SimState.Stopped) return;   // another world, or started meanwhile
+                    }
 
                     if (!_session.Start(world, Scene.CableLength, Scene.GeometryOf, out var message))
                     {

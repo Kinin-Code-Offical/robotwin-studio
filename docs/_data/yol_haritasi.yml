@@ -1796,7 +1796,8 @@ asamalar:
     ayrinti: Kodsuz kart çalışıyormuş gibi görünüyor; ESP32 derlemesi Çalıştır'a basınca arayüzü donduruyor.
     alan: Dünya
     oncelik: P1
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-01
     kaynak: U9
     dis: '16.7'
   - id: u16-k18

@@ -143,8 +143,9 @@ namespace RobotWin.Studio.Pages
                 else if (!double.IsNaN(t) && t > 60) sub = $"{t:0} °C · " + sub;
             }
 
+            var chip = StateChip(o);   // [u9] a board's or a PLC's state, a dot and a word before the subtitle
             _treeOrder.Add(o.Id);
-            Palette.Children.Add(TreeRow(depth, kind, o.Name, sub, kids.Count > 0, open, o.Id,
+            Palette.Children.Add(TreeRow(depth, kind, o.Name, sub, kids.Count > 0, open, o.Id, chip,
                 () => ClickTreeRow(o.Id),   // [multiselect] Ctrl+click, Shift+click (Pages/WorldPage.MultiSelect.cs)
                 kids.Count == 0 ? null : () =>
                 {
@@ -155,7 +156,33 @@ namespace RobotWin.Studio.Pages
             foreach (var k in kids.OrderBy(x => Rank(x.Kind)).ThenBy(x => x.Name, StringComparer.CurrentCulture)) AddNode(k, depth + 1, children, parent);
         }
 
-        private FrameworkElement TreeRow(int depth, Kind kind, string title, string subtitle, bool hasKids, bool open, string? id, Action click, Action? toggle)
+        /// <summary>
+        /// [u9] The state chip of a board or a PLC: while the world runs, how its code fared (çalışıyor, kod yok, derleme hatası
+        /// …) or the PLC's RUN / STOP / FAULT; stopped, a board without any code says so.
+        /// </summary>
+        private (string Text, string Kind)? StateChip(WorldObject o)
+        {
+            if (_session.State != Simulation.SimState.Stopped)
+            {
+                if (_session.BoardState(o.Id) is { } b) return b;
+                if (o.PartId == RobotTwin.CoreSim.Design.CellParts.PlcId)
+                {
+                    var (text, kind) = PlcBand(o.Id);
+                    int colon = text.IndexOf(':');
+                    return kind == "idle" ? null : (colon > 0 ? text.Substring(0, colon) : text, kind);   // RUN, STOP, FAULT: the reason is in the inspector
+                }
+
+                return null;
+            }
+
+            if (o.Kind == WorldObjectKind.Board && World?.FindDesign(o.DesignId) is { } d && d.Package.Firmware.Count == 0) return ("kod yok", "idle");
+            return null;
+        }
+
+        private FrameworkElement TreeRow(int depth, Kind kind, string title, string subtitle, bool hasKids, bool open, string? id, Action click, Action? toggle) =>
+            TreeRow(depth, kind, title, subtitle, hasKids, open, id, null, click, toggle);
+
+        private FrameworkElement TreeRow(int depth, Kind kind, string title, string subtitle, bool hasKids, bool open, string? id, (string Text, string Kind)? chip, Action click, Action? toggle)
         {
             bool selected = id != null && Scene.IsSelected(id);   // [multiselect]
             var row = new Grid { Cursor = Cursors.Hand, Background = selected ? (Brush)FindResource("B.AccentSoft") : Brushes.Transparent, Margin = new Thickness(0, 0, 4, 1) };
@@ -211,7 +238,25 @@ namespace RobotWin.Studio.Pages
                 FontWeight = id != null && string.Equals(World?.DefaultParent, id, StringComparison.OrdinalIgnoreCase) ? FontWeights.Bold : FontWeights.Normal,   // [default-parent] bold, as Unity shows it
                 ToolTip = id != null && string.Equals(World?.DefaultParent, id, StringComparison.OrdinalIgnoreCase) ? Shell.Lang.T("Varsayılan üst nesne: yeni nesneler buna takılır") : null
             });
-            text.Children.Add(new TextBlock { Text = subtitle, Style = (Style)FindResource("Text.Caption"), TextTrimming = TextTrimming.CharacterEllipsis });
+            var subLine = new TextBlock { Text = subtitle, Style = (Style)FindResource("Text.Caption"), TextTrimming = TextTrimming.CharacterEllipsis };
+            if (chip is { } c)
+            {
+                // [u9] the state first: a coloured dot and its word, then the subtitle
+                var dot = new Ellipse { Width = 7, Height = 7, Margin = new Thickness(0, 0, 5, 0), VerticalAlignment = VerticalAlignment.Center };
+                dot.SetResourceReference(Shape.FillProperty, c.Kind switch { "run" => "B.Success", "fault" => "B.Danger", "stop" => "B.Warning", _ => "B.TextMuted" });
+                var word = new TextBlock { Text = Shell.Lang.T(c.Text), Style = (Style)FindResource("Text.Caption"), Margin = new Thickness(0, 0, 6, 0) };
+                var line = new DockPanel();
+                DockPanel.SetDock(dot, Dock.Left);
+                DockPanel.SetDock(word, Dock.Left);
+                line.Children.Add(dot);
+                line.Children.Add(word);
+                line.Children.Add(subLine);
+                text.Children.Add(line);
+            }
+            else
+            {
+                text.Children.Add(subLine);
+            }
             Grid.SetColumn(text, 3);
             row.Children.Add(text);
 

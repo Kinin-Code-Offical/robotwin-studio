@@ -602,6 +602,7 @@ namespace RobotWin.Studio.World
 
         private void AttachFirmware()
         {
+            _boardStates.Clear();   // [u9]
             var circuit = Circuit!;
             foreach (var prog in circuit.Programmables)
             {
@@ -628,6 +629,7 @@ namespace RobotWin.Studio.World
 
                 if (hex == null)
                 {
+                    SetBoardState(prog.ObjectId, "kod yok", "idle");   // [u9]
                     AddLog(new SimLogEntry(0, where, "Yüklü yazılım yok (kart boşta). Kartı düzenleyip Kod sayfasından yükleyin.", AnalogEventKind.Warning));
                     continue;
                 }
@@ -645,6 +647,7 @@ namespace RobotWin.Studio.World
                     _avr.Add(cosim);
                     Firmware.FirmwareDebugger.Register(this, DebugKeyOf(prog), where, cosim, hex, () => Time, Resume);   // [debug]
                     TrackBoard(cosim, prog);   // [radio]
+                    SetBoardState(prog.ObjectId, "çalışıyor", "run");   // [u9]
                     AddLog(new SimLogEntry(0, where, $"Yazılım çalışıyor: {source} (ATmega328P @ 16 MHz)", AnalogEventKind.StateChange));
                     AttachI2c(cosim.I2c, prog);
                     AttachSpi(cosim.Spi, prog, n => n < Atmega328P.PinCount ? RobotTwin.CoreSim.Firmware.AvrRegisters.PinName(n) : null);   // [spi]
@@ -652,6 +655,7 @@ namespace RobotWin.Studio.World
                 }
                 catch (Exception ex) when (ex is System.IO.IOException || ex is System.IO.InvalidDataException || ex is FormatException)
                 {
+                    SetBoardState(prog.ObjectId, "yazılım yüklenemedi", "fault");   // [u9]
                     AddLog(new SimLogEntry(0, where, "Yazılım yüklenemedi: " + ex.Message, AnalogEventKind.Warning));
                 }
             }
@@ -674,6 +678,66 @@ namespace RobotWin.Studio.World
             return "w:" + o.Id;
         }
 
+        /// <summary>
+        /// [k17] The fast-mode sketches of a world not built yet (ESP32, Pico, STM32), as (where, source, rp2040): built before
+        /// the start, off the window's thread, so pressing Run no longer freezes the app while a compiler works. The source and
+        /// key are made as <see cref="AttachEsp32"/> makes them; a board in the hardware mode builds its own way and is left out.
+        /// </summary>
+        public List<(string Where, string Source, bool Rp2040)> UnbuiltSketches(WorldDocument world, Func<WorldCable, double> cableLength)
+        {
+            var list = new List<(string, string, bool)>();
+            WorldCircuit circuit;
+            try
+            {
+                circuit = WorldCompiler.Compile(world.ForRun(), _library, cableLength);
+            }
+            catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException)
+            {
+                return list;   // the start says why
+            }
+
+            foreach (var prog in circuit.Programmables)
+            {
+                string? target = Firmware.ArduinoCompiler.FqbnFor(prog.Definition.Id);
+                if (!Firmware.ArduinoCompiler.IsHalModel(target)) continue;
+                bool rp2040 = Firmware.ArduinoCompiler.IsRp2040(target) || Firmware.ArduinoCompiler.IsStm32(target);
+                string? source = prog.Firmware?.Bundle();
+                if (string.IsNullOrWhiteSpace(source) && prog.Parameters.TryGetValue("firmware", out var fw))
+                {
+                    var path = SimulationSession.ResolveFirmwarePath(fw);
+                    if (path != null && System.IO.File.Exists(path)) source = System.IO.File.ReadAllText(path);
+                }
+
+                if (string.IsNullOrWhiteSpace(source) || (!rp2040 && RobotTwin.CoreSim.Design.Esp32Parts.IsHardwareMode(prog.Parameters))) continue;
+                var stmBoard = RobotTwin.CoreSim.Design.Stm32Parts.Board(prog.Definition.Id);
+                if (rp2040 && RobotTwin.CoreSim.Design.Rp2040Parts.IsPicoW(prog.Definition.Id)) source = Firmware.ArduinoCompiler.PicoWSource(source!);
+                if (stmBoard != null) source = Firmware.ArduinoCompiler.Stm32Source(source!, stmBoard);
+                string key = rp2040 ? Firmware.ArduinoCompiler.PicoKey(source!) : source!;
+                if (Firmware.ArduinoCompiler.CachedEsp32Dll(key) != null || Firmware.ArduinoCompiler.FailedEsp32FastBuild(key) != null) continue;
+                var o = world.Find(prog.ObjectId);
+                list.Add(((o?.Name ?? prog.ObjectId) + " " + prog.InnerRefDes, source!, rp2040));
+            }
+
+            return list;
+        }
+
+        private readonly Dictionary<string, (string Text, string Kind)> _boardStates = new Dictionary<string, (string, string)>(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>
+        /// [u9] How a board object's code fared at the start, while the world runs: çalışıyor (run), kod yok (idle), derleme
+        /// hatası / yazılım yüklenemedi / başlatılamadı (fault). A board of several chips shows its worst. A board without code
+        /// no longer looks as if it ran: only the event log said so.
+        /// </summary>
+        public (string Text, string Kind)? BoardState(string objectId) =>
+            State != SimState.Stopped && _boardStates.TryGetValue(objectId, out var s) ? s : ((string, string)?)null;
+
+        private void SetBoardState(string objectId, string text, string kind)
+        {
+            static int Rank(string k) => k == "fault" ? 3 : k == "idle" ? 2 : 1;
+            if (_boardStates.TryGetValue(objectId, out var old) && Rank(old.Kind) >= Rank(kind)) return;
+            _boardStates[objectId] = (text, kind);
+        }
+
         private void AttachEsp32(WorldProgrammable prog, string where, bool rp2040 = false)
         {
             string? source = prog.Firmware?.Bundle();   // [code] every file of the sketch
@@ -687,6 +751,7 @@ namespace RobotWin.Studio.World
             bool stm32 = stmBoard != null;
             if (string.IsNullOrWhiteSpace(source))
             {
+                SetBoardState(prog.ObjectId, "kod yok", "idle");   // [u9]
                 AddLog(new SimLogEntry(0, where, stm32 ? "STM32'de kod yok." : rp2040 ? "Pico'da kod yok." : "ESP32'de kod yok.", AnalogEventKind.Warning));
                 return;
             }
@@ -713,6 +778,7 @@ namespace RobotWin.Studio.World
                 {
                     // [esp32hw] a library the fast mode lacks: the real-chip build on the emulator instead
                     if (!rp2040 && FastFailedRunHardware(prog, where, source!, why!)) return;
+                    SetBoardState(prog.ObjectId, "derleme hatası", "fault");   // [u9]
                     AddLog(new SimLogEntry(0, where, (stm32 ? "STM32 çizimi derlenemedi: " : rp2040 ? "Pico çizimi derlenemedi: " : "ESP32 çizimi derlenemedi: ") + why, AnalogEventKind.Warning));
                     return;
                 }
@@ -741,12 +807,14 @@ namespace RobotWin.Studio.World
                 _esp.Add(cosim);
                 TrackBoard(cosim, prog);   // [radio] radio medium bridge
                 AttachCamera(cosim, prog);   // [sense] esp_camera bridge
+                SetBoardState(prog.ObjectId, "çalışıyor", "run");   // [u9]
                 AddLog(new SimLogEntry(0, where, stm32 ? "Yazılım çalışıyor (" + stmBoard!.Mcu.ToUpperInvariant() + ", Arduino modeli)" : rp2040 ? "Yazılım çalışıyor (RP2040, Arduino modeli)" : "Yazılım çalışıyor (ESP32 HAL modeli)", AnalogEventKind.StateChange));
                 AttachI2c(cosim.I2c, prog);
                 AttachSpi(cosim, prog);
             }
             catch (Exception ex) when (ex is DllNotFoundException || ex is BadImageFormatException || ex is InvalidOperationException || ex is System.IO.IOException)
             {
+                SetBoardState(prog.ObjectId, "başlatılamadı", "fault");   // [u9]
                 AddLog(new SimLogEntry(0, where, (stm32 ? "STM32 başlatılamadı: " : rp2040 ? "Pico başlatılamadı: " : "ESP32 başlatılamadı: ") + ex.Message, AnalogEventKind.Warning));
             }
         }
@@ -813,6 +881,7 @@ namespace RobotWin.Studio.World
                 board.Log += m => AddLog(new SimLogEntry(Simulator?.Time ?? 0, where, m, AnalogEventKind.StateChange));
                 _esp.Add(board);
                 TrackBoard(board, prog);
+                SetBoardState(prog.ObjectId, "çalışıyor", "run");   // [u9]
                 AddLog(new SimLogEntry(0, where, "Yazılım çalışıyor (gerçek yonga yazılımı, RobotWin Xtensa emülatörü)", AnalogEventKind.StateChange));
                 AddLog(new SimLogEntry(0, where, RobotTwin.CoreSim.Design.Esp32Parts.HardwareModeRunning, AnalogEventKind.StateChange));
                 AttachI2c(board.I2c, prog);
@@ -821,6 +890,7 @@ namespace RobotWin.Studio.World
             }
             catch (Exception ex) when (ex is System.IO.IOException || ex is UnauthorizedAccessException || ex is InvalidOperationException)
             {
+                SetBoardState(prog.ObjectId, "başlatılamadı", "fault");   // [u9]
                 AddLog(new SimLogEntry(0, where, "ESP32 emülatörü başlatılamadı: " + ex.Message, AnalogEventKind.Warning));
                 return false;
             }
