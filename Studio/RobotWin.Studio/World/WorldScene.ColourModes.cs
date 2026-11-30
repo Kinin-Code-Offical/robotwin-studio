@@ -57,25 +57,6 @@ namespace RobotWin.Studio.World
             return null;
         }
 
-        /// <summary>
-        /// [render] The flexible body's piece under a point of this view (its own coordinates), when the frontmost thing there
-        /// is one: its object and piece, whose stress a render keeps as <c>flexs/&lt;id&gt;/&lt;k&gt;</c> (MPa). The helpers'
-        /// layer (axes, handles) is looked through; anything else in front (another part, a stress mesh) gives null.
-        /// </summary>
-        public (string ObjectId, int Piece)? FlexPieceAt(System.Windows.Point at)
-        {
-            (string, int)? found = null;
-            var p = TranslatePoint(at, _view);
-            VisualTreeHelper.HitTest(_view, null, r =>
-            {
-                if (r is not RayMeshGeometry3DHitTestResult hit) return HitTestResultBehavior.Continue;
-                if (ReferenceEquals(hit.VisualHit, _overlay)) return HitTestResultBehavior.Continue;
-                found = FlexPieceOf(hit.ModelHit);
-                return HitTestResultBehavior.Stop;
-            }, new PointHitTestParameters(p));
-            return found;
-        }
-
         /// <summary>A flat colour as a material (lit, a little self-lit so it reads in shade), made once per colour.</summary>
         private Material TintMaterial(Color c)
         {
