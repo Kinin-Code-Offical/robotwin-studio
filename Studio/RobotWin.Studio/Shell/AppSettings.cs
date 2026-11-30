@@ -306,6 +306,9 @@ namespace RobotWin.Studio.Shell
         public List<string> RecentCommands { get; set; } = new List<string>();
         public double WindowTop { get; set; } = double.NaN;
 
+        /// <summary>[atomic] Why the settings file did not read at this start (it was kept aside), or null.</summary>
+        public static string? LoadProblem { get; private set; }
+
         private static AppSettings Load()
         {
             if (Unattended.Active) return new AppSettings();   // snapshots, bench, self-test: the defaults, never the user's
@@ -321,8 +324,11 @@ namespace RobotWin.Studio.Shell
             catch (IOException)
             {
             }
-            catch (JsonException)
+            catch (JsonException ex)
             {
+                // [atomic] a broken file is kept aside before the defaults' first save writes over it, and the app says so
+                string? kept = SafeFile.SetAside(StorePath);
+                LoadProblem = "Ayarlar okunamadı (" + ex.Message + "); varsayılanlarla açıldı" + (kept != null ? ", bozuk dosya saklandı: " + kept : ".");
             }
             catch (UnauthorizedAccessException)
             {
@@ -337,8 +343,7 @@ namespace RobotWin.Studio.Shell
             {
                 if (!Unattended.Active)   // after a snapshot, bench or self-test the user's settings are as they were
                 {
-                    Directory.CreateDirectory(Path.GetDirectoryName(StorePath)!);
-                    File.WriteAllText(StorePath, JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true }));
+                    SafeFile.WriteAllText(StorePath, JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true }));   // [atomic]
                 }
             }
             catch (IOException)

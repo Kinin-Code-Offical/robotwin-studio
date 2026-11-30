@@ -13354,6 +13354,8 @@
   "{…}: {…} alternatifinde takılır": "{0}: fitted in the {1} alternative",
   "ilk {…} s yarım adımla ({…}) yeniden": "the first {0} s again at half the step ({1})",
   "ilk {…} s mekanik önce yeniden": "the first {0} s again with the mechanics first",
+  "Ayarlar okunamadı ({…}); varsayılanlarla açıldı, bozuk dosya saklandı: {…}": "The settings did not read ({0}); the app opened with the defaults, the broken file was kept: {1}",
+  "Ayarlar okunamadı ({…}); varsayılanlarla açıldı.": "The settings did not read ({0}); the app opened with the defaults.",
   "konumda sıranın etkisi adımınkinin %{…} kadarı": "on the paths the order's effect is {0}% of the step's",
   "konum en çok {…} mm farklı ({…}), en çok değişen büyüklük %{…} ({…})": "positions differ by at most {0} mm ({1}), the quantity that changed most by {2}% ({3})",
   "konum en çok {…} mm farklı ({…})": "positions differ by at most {0} mm ({1})",

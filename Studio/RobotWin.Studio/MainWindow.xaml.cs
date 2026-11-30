@@ -185,6 +185,10 @@ namespace RobotWin.Studio
             Tabs.ItemsSource = W.Documents;
             W.PreviewProvider = RenderPreview;
             Loaded += (_, _) => UpdateWorkspaceButton();   // [workspaces]
+            Loaded += (_, _) =>
+            {
+                if (AppSettings.LoadProblem is { } problem) W.Status = problem;   // [atomic] the settings did not read: said, not hidden
+            };
             W.ProjectOpened += (_, _) => OnProjectOpened();   // [workspaces] a project brings its own layout back
             W.WorldPreviewProvider = doc => W.ActiveWorld == doc.World ? _world.Scene.RenderPreview() : null;   // [home] drawn from the world, not the screen
             W.PropertyChanged += OnWorkspaceChanged;
@@ -548,12 +552,12 @@ namespace RobotWin.Studio
                 {
                     if (doc.Kind == DocumentKind.World && doc.World != null)
                     {
-                        doc.World.Save(Backups.AutosavePath(doc.BaseTitle, WorldDocument.Extension));
+                        doc.World.Save(Backups.AutosavePath(doc.BackupKey, WorldDocument.Extension));   // [backup-id]
                     }
                     else
                     {
                         if (doc == W.DesignDocument) W.FlushActiveDesign();
-                        doc.Package.Save(Backups.AutosavePath(doc.BaseTitle, RobotWinFormats.ProjectExtension));
+                        doc.Package.Save(Backups.AutosavePath(doc.BackupKey, RobotWinFormats.ProjectExtension));
                     }
 
                     saved++;

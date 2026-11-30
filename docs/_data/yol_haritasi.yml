@@ -1598,14 +1598,16 @@ asamalar:
     ayrinti: Aynı adlı iki proje birbirinin yedek geçmişini görüyor; bozulan ayar dosyası sessizce sıfırlanıyor.
     alan: Arayüz
     oncelik: P1
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-11-30
     kaynak: K2
   - id: u1
     baslik: Yıkıcı onaylarda varsayılan düğme Vazgeç olsun
     ayrinti: Diskten silme gibi onaylarda Enter bugün "Sil"e basıyor.
     alan: Arayüz
     oncelik: P1
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-11-30
     kaynak: U1
   - id: k25
     baslik: ESP32 yalıtımı kurulamazsa güvenli davranış

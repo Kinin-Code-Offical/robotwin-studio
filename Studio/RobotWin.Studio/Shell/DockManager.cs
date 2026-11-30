@@ -1326,7 +1326,7 @@ namespace RobotWin.Studio.Shell
             try
             {
                 Directory.CreateDirectory(System.IO.Path.GetDirectoryName(StorePath)!);
-                File.WriteAllText(StorePath, JsonSerializer.Serialize(_all, new JsonSerializerOptions { WriteIndented = true }));
+                SafeFile.WriteAllText(StorePath, JsonSerializer.Serialize(_all, new JsonSerializerOptions { WriteIndented = true }));   // [atomic]
             }
             catch (IOException)
             {
@@ -1348,6 +1348,7 @@ namespace RobotWin.Studio.Shell
             }
             catch (JsonException)
             {
+                SafeFile.SetAside(StorePath);   // [atomic] kept, not written over by the defaults
             }
             catch (UnauthorizedAccessException)
             {

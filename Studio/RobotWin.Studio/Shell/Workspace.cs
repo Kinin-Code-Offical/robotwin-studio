@@ -35,6 +35,12 @@ namespace RobotWin.Studio.Shell
 
         public DocumentKind Kind { get; }
 
+        /// <summary>[backup-id] This document's own id for the run: an unsaved document's backups go by it (<see cref="Backups.KeyOf"/>).</summary>
+        internal string BackupId { get; } = Guid.NewGuid().ToString("N").Substring(0, 8);
+
+        /// <summary>[backup-id] Whose copies are this document's in the backup folder.</summary>
+        internal string BackupKey => Backups.KeyOf(FilePath, BaseTitle, BackupId);
+
         // ---- design state (while the tab is not active; the workspace holds the live copy)
         public ProjectPackage Package { get; set; } = new ProjectPackage();
         internal Stack<string> Undo { get; } = new Stack<string>();

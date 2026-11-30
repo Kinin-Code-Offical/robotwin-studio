@@ -26,17 +26,16 @@ namespace RobotWin.Studio.Shell
 
         private static readonly Regex Stamped = new Regex(@"^(?<name>.*?)-(?<kind>önceki-)?(?<stamp>\d{8}-\d{4,6})$", RegexOptions.Compiled);
 
-        public static string SafeName(string title)
-        {
-            string safe = new string(title.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c).ToArray()).Trim();
-            return safe.Length == 0 ? "Adsız" : safe;
-        }
+        public static string SafeName(string title) => BackupKeys.SafeName(title);
 
-        /// <summary>A path for an autosave of a document called <paramref name="title"/> (the newest name wins in a minute).</summary>
-        public static string AutosavePath(string title, string extension)
+        /// <summary>[backup-id] Whose copies a backup holds (<see cref="BackupKeys.KeyOf"/>).</summary>
+        public static string KeyOf(string? filePath, string title, string documentId) => BackupKeys.KeyOf(filePath, title, documentId);
+
+        /// <summary>A path for an autosave of the document whose key is <paramref name="key"/> (<see cref="KeyOf"/>; the newest wins in a minute).</summary>
+        public static string AutosavePath(string key, string extension)
         {
             Directory.CreateDirectory(Folder);
-            return Path.Combine(Folder, SafeName(title) + "-" + DateTime.Now.ToString("yyyyMMdd-HHmm", CultureInfo.InvariantCulture) + extension);
+            return Path.Combine(Folder, key + "-" + DateTime.Now.ToString("yyyyMMdd-HHmm", CultureInfo.InvariantCulture) + extension);
         }
 
         /// <summary>
@@ -50,8 +49,8 @@ namespace RobotWin.Studio.Shell
             {
                 if (!File.Exists(path)) return;
                 Directory.CreateDirectory(Folder);
-                string name = Path.GetFileNameWithoutExtension(path), ext = Path.GetExtension(path);
-                string target = Path.Combine(Folder, SafeName(name) + "-önceki-" + DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture) + ext);
+                string ext = Path.GetExtension(path);
+                string target = Path.Combine(Folder, KeyOf(path, string.Empty, string.Empty) + "-önceki-" + DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture) + ext);
                 File.Copy(path, target, true);
                 Prune();
             }
@@ -104,17 +103,17 @@ namespace RobotWin.Studio.Shell
         }
 
         /// <summary>
-        /// [versions] A document's copies: its autosaves and how it was before each save, newest first. <paramref name="name"/>
-        /// is the file's name without its extension (or an unsaved document's title).
+        /// [versions] A document's copies: its autosaves and how it was before each save, newest first. <paramref name="key"/>
+        /// is the document's backup key (<see cref="KeyOf"/>): only its own copies, never those of a namesake elsewhere.
         /// </summary>
-        public static List<BackupVersion> VersionsOf(string name, string extension)
+        public static List<BackupVersion> VersionsOf(string key, string extension)
         {
             var list = new List<BackupVersion>();
             try
             {
                 var dir = new DirectoryInfo(Folder);
                 if (!dir.Exists) return list;
-                string want = SafeName(name);
+                string want = key;
                 foreach (var f in dir.GetFiles("*" + extension))
                 {
                     var m = Stamped.Match(Path.GetFileNameWithoutExtension(f.Name));

@@ -69,6 +69,7 @@ namespace RobotWin.Studio.Shell
                 }
                 catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is JsonException)
                 {
+                    if (ex is JsonException) SafeFile.SetAside(StorePath);   // [atomic] kept, not written over by the defaults
                     _store = null;
                 }
 
@@ -171,7 +172,7 @@ namespace RobotWin.Studio.Shell
             try
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(StorePath)!);
-                File.WriteAllText(StorePath, JsonSerializer.Serialize(Data, Json));
+                SafeFile.WriteAllText(StorePath, JsonSerializer.Serialize(Data, Json));   // [atomic]
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
             {

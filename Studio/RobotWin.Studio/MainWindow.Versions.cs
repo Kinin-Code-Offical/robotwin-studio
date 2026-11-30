@@ -23,7 +23,7 @@ namespace RobotWin.Studio
             bool own = doc.FilePath != null && !doc.IsEmbedded && !doc.IsMontaj;
             string ext = doc.Kind == DocumentKind.World ? WorldDocument.Extension : RobotWinFormats.ProjectExtension;
             string name = own ? Path.GetFileNameWithoutExtension(doc.FilePath!) : doc.BaseTitle;
-            var window = new VersionsWindow(this, name, Backups.VersionsOf(name, ext), own && File.Exists(doc.FilePath));
+            var window = new VersionsWindow(this, name, Backups.VersionsOf(own ? Backups.KeyOf(doc.FilePath, doc.BaseTitle, doc.BackupId) : doc.BackupKey, ext), own && File.Exists(doc.FilePath));
             if (App.IsSnapshot)
             {
                 window.ShowActivated = false;
@@ -115,7 +115,7 @@ namespace RobotWin.Studio
                 {
                     var t = now - ago;
                     string stamp = t.ToString(before ? "yyyyMMdd-HHmmss" : "yyyyMMdd-HHmm", CultureInfo.InvariantCulture);
-                    File.Copy(file, Path.Combine(dir, name + "-" + (before ? "önceki-" : string.Empty) + stamp + RobotWinFormats.ProjectExtension), true);
+                    File.Copy(file, Path.Combine(dir, Backups.KeyOf(file, name, string.Empty) + "-" + (before ? "önceki-" : string.Empty) + stamp + RobotWinFormats.ProjectExtension), true);
                 }
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)

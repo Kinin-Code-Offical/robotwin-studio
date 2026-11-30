@@ -27,6 +27,10 @@ namespace RobotWin.Studio.Shell
             panel.Children.Add(new TextBlock { Text = title, Style = (Style)Application.Current.FindResource("Text.Title"), FontSize = Shell.TypeScale.Heading });
             panel.Children.Add(new TextBlock { Text = message, Style = (Style)Application.Current.FindResource("Text.Body"), Margin = new Thickness(0, 10, 0, 20) });
             var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+            // [confirm] A first button that deletes, removes, resets or writes over is never what Enter presses: the default is
+            // then the last one (Vazgeç), and the destructive one, in the danger style, takes a click.
+            bool destructive = buttons.Length > 1 && DestructiveLabels.IsDestructive(buttons[0]);
+            Button? safe = null;
             for (int i = 0; i < buttons.Length; i++)
             {
                 int index = i;
@@ -35,10 +39,11 @@ namespace RobotWin.Studio.Shell
                     Content = buttons[i],
                     Margin = new Thickness(8, 0, 0, 0),
                     MinWidth = 96,
-                    Style = (Style)Application.Current.FindResource(i == 0 ? "Btn.Primary" : "Btn"),
-                    IsDefault = i == 0,
+                    Style = (Style)Application.Current.FindResource(i == 0 ? (destructive ? "Btn.Danger" : "Btn.Primary") : "Btn"),
+                    IsDefault = destructive ? i == buttons.Length - 1 : i == 0,
                     IsCancel = i == buttons.Length - 1 && buttons.Length > 1
                 };
+                if (destructive && i == buttons.Length - 1) safe = b;
                 b.Click += (_, _) =>
                 {
                     result = index;
@@ -62,6 +67,7 @@ namespace RobotWin.Studio.Shell
                 if (e.ButtonState == MouseButtonState.Pressed) window.DragMove();
             };
             window.Content = card;
+            if (safe != null) window.Loaded += (_, _) => safe.Focus();   // [confirm] the keyboard starts on Vazgeç too
             if (Unattended.Active)
             {
                 // A snapshot or a benchmark has no one to answer: the message shows (it is in the picture) and nothing waits.
