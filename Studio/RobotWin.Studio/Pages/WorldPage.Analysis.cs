@@ -168,6 +168,16 @@ namespace RobotWin.Studio.Pages
                 }
             }
 
+            // [r-grafikler] --render-charts [fft][:a:b]: the charts tab (the spectra), the A/B cursors at a and b
+            int gi = Array.IndexOf(args, "--render-charts");
+            void Charts()
+            {
+                if (gi < 0) return;
+                var p = gi + 1 < args.Length && !args[gi + 1].StartsWith("--", StringComparison.Ordinal) ? args[gi + 1].Split(':') : Array.Empty<string>();
+                double? N(int k) => k < p.Length && double.TryParse(p[k], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double x) ? x : (double?)null;
+                w.ShowChartsForSnapshot(p.Length > 0 && p[0] == "fft", N(1), N(2), p.Length > 0 && p[0] == "twin");
+            }
+
             int fi = Array.IndexOf(args, "--analysis-file");
             if (fi >= 0 && fi + 1 < args.Length)
             {
@@ -179,6 +189,7 @@ namespace RobotWin.Studio.Pages
                 Scale();
                 w.SeekTo(seek);
                 Pins();
+                Charts();
                 return;
             }
 
@@ -190,6 +201,7 @@ namespace RobotWin.Studio.Pages
                 Scale();
                 w.SeekTo(seek);
                 Pins();
+                Charts();
                 if (si >= 0 && si + 1 < args.Length) w.SaveResult(args[si + 1]);   // keep the result to replay or inspect
             }, System.Threading.Tasks.TaskScheduler.FromCurrentSynchronizationContext());
         }

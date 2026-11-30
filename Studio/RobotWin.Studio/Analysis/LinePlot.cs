@@ -55,6 +55,28 @@ namespace RobotWin.Studio.Analysis
         /// <summary>The user clicked / dragged on the plot at this x value (replay: jump to that second).</summary>
         public event Action<double>? Seek;
 
+        /// <summary>
+        /// [r-grafikler] Two measuring cursors, as an oscilloscope's: Shift+click puts A, the next Shift+click B (a third starts
+        /// again from A); the box gives each series' value at both, Δx, Δy and 1/Δx. A right click takes them away.
+        /// </summary>
+        public double? MarkA { get; set; }
+
+        public double? MarkB { get; set; }
+
+        /// <summary>[r-grafikler] Moments drawn as ticks along the top (the render's events: failures, warnings, impacts).</summary>
+        public List<(double X, Color Color)> Marks { get; } = new List<(double, Color)>();
+
+        private double XAt(Point p) => _vx0 + (p.X - _varea.Left) / _varea.Width * (_vx1 - _vx0);
+
+        protected override void OnMouseRightButtonUp(System.Windows.Input.MouseButtonEventArgs e)
+        {
+            base.OnMouseRightButtonUp(e);
+            if (MarkA == null && MarkB == null) return;
+            MarkA = MarkB = null;
+            InvalidateVisual();
+            e.Handled = true;
+        }
+
         private double _vx0, _vx1;
         private Rect _varea = Rect.Empty;
 
@@ -68,6 +90,23 @@ namespace RobotWin.Studio.Analysis
         protected override void OnMouseLeftButtonDown(System.Windows.Input.MouseButtonEventArgs e)
         {
             base.OnMouseLeftButtonDown(e);
+            if ((System.Windows.Input.Keyboard.Modifiers & System.Windows.Input.ModifierKeys.Shift) != 0 && !_varea.IsEmpty && _varea.Width > 0)
+            {
+                double x = Math.Max(_vx0, Math.Min(_vx1, XAt(e.GetPosition(this))));
+                if (MarkA == null || MarkB != null)
+                {
+                    MarkA = x;
+                    MarkB = null;
+                }
+                else
+                {
+                    MarkB = x;
+                }
+
+                InvalidateVisual();
+                return;
+            }
+
             SeekAt(e.GetPosition(this));
             CaptureMouse();
         }
@@ -105,40 +144,59 @@ namespace RobotWin.Studio.Analysis
             }
 
             double x0 = live.Min(s => s.X[0]), x1 = live.Max(s => s.X[^1]);
-            double y0 = double.PositiveInfinity, y1 = double.NegativeInfinity;
-            foreach (var s in live)
+            // [r-grafikler] Two units (a current and a voltage, say): the second on its own axis at the right, each series
+            // scaled on its unit's axis, so neither is flattened by the other's range.
+            var units = live.Select(s => s.Unit).Distinct().ToList();
+            bool twin = units.Count == 2;
+            static (double Lo, double Hi) RangeOf(IEnumerable<PlotSeries> series)
             {
-                foreach (var arr in new[] { s.Y, s.Lo, s.Hi })
+                double lo = double.PositiveInfinity, hi = double.NegativeInfinity;
+                foreach (var s in series)
                 {
-                    if (arr == null) continue;
-                    foreach (double v in arr)
+                    foreach (var arr in new[] { s.Y, s.Lo, s.Hi })
                     {
-                        if (double.IsFinite(v))
+                        if (arr == null) continue;
+                        foreach (double v in arr)
                         {
-                            if (v < y0) y0 = v;
-                            if (v > y1) y1 = v;
+                            if (!double.IsFinite(v)) continue;
+                            if (v < lo) lo = v;
+                            if (v > hi) hi = v;
                         }
                     }
                 }
+
+                if (!double.IsFinite(lo)) return (double.NaN, double.NaN);
+                if (hi - lo < 1e-12 * Math.Max(1, Math.Abs(hi))) { lo -= 0.5; hi += 0.5; }
+                double pad = (hi - lo) * 0.06;
+                return (lo - pad, hi + pad);
             }
 
-            if (!double.IsFinite(y0)) return;
+            var (y0, y1) = RangeOf(twin ? live.Where(s => s.Unit == units[0]) : live);
+            var (r0, r1) = twin ? RangeOf(live.Where(s => s.Unit == units[1])) : (y0, y1);
+            if (!double.IsFinite(y0) || !double.IsFinite(r0)) return;
             if (x1 <= x0) x1 = x0 + 1;
-            if (y1 - y0 < 1e-12 * Math.Max(1, Math.Abs(y1))) { y0 -= 0.5; y1 += 0.5; }
-            double pad = (y1 - y0) * 0.06;
-            y0 -= pad;
-            y1 += pad;
 
-            var area = new Rect(64, Title.Length > 0 ? 24 : 10, Math.Max(10, w - 76), Math.Max(10, h - (Title.Length > 0 ? 24 : 10) - 46));
+            var area = new Rect(64, Title.Length > 0 ? 24 : 10, Math.Max(10, w - 76 - (twin ? 56 : 0)), Math.Max(10, h - (Title.Length > 0 ? 24 : 10) - 46));
             double X(double v) => area.Left + (v - x0) / (x1 - x0) * area.Width;
             double Y(double v) => area.Bottom - (v - y0) / (y1 - y0) * area.Height;
+            double YR(double v) => area.Bottom - (v - r0) / (r1 - r0) * area.Height;
+            Func<double, double> YOf(PlotSeries s) => twin && s.Unit == units[1] ? YR : Y;
 
-            string unit = live.Select(s => s.Unit).Distinct().Count() == 1 ? live[0].Unit : string.Empty;
+            string unit = units.Count >= 1 && (units.Count == 1 || twin) ? units[0] : string.Empty;
             foreach (double v in Ticks(y0, y1, Math.Max(2, (int)(area.Height / 40))))
             {
                 dc.DrawLine(grid, new Point(area.Left, Y(v)), new Point(area.Right, Y(v)));
                 var ft = T(SiValue.Format(v, unit), text, 11.5);
                 dc.DrawText(ft, new Point(area.Left - ft.Width - 6, Y(v) - ft.Height / 2));
+            }
+
+            if (twin)
+            {
+                foreach (double v in Ticks(r0, r1, Math.Max(2, (int)(area.Height / 40))))
+                {
+                    var ft = T(SiValue.Format(v, units[1]), text, 11.5);
+                    dc.DrawText(ft, new Point(area.Right + 6, YR(v) - ft.Height / 2));
+                }
             }
 
             foreach (double v in Ticks(x0, x1, Math.Max(2, (int)(area.Width / 90))))
@@ -154,15 +212,55 @@ namespace RobotWin.Studio.Analysis
             _vx1 = x1;
             _varea = area;
             dc.PushClip(new RectangleGeometry(area));
-            foreach (var s in live) DrawBand(dc, s, X, Y);
-            foreach (var s in live) DrawSeries(dc, s, area, X, Y);
+            foreach (var s in live) DrawBand(dc, s, X, YOf(s));
+            foreach (var s in live) DrawSeries(dc, s, area, X, YOf(s));
             if (Cursor is double cur && cur >= x0 && cur <= x1)
             {
                 var pen = new Pen(Res("B.Text", Brushes.White), 1);
                 dc.DrawLine(pen, new Point(X(cur), area.Top), new Point(X(cur), area.Bottom));
             }
 
+            foreach (var (mx, mc) in Marks)
+            {
+                if (mx < x0 || mx > x1) continue;
+                var tick = new Pen(new SolidColorBrush(mc), 2);
+                dc.DrawLine(tick, new Point(X(mx), area.Top), new Point(X(mx), area.Top + 7));
+            }
+
+            var markPen = new Pen(Res("B.Accent", Brushes.DeepSkyBlue), 1) { DashStyle = new DashStyle(new[] { 3.0, 3.0 }, 0) };
+            foreach (var (m, name) in new[] { (MarkA, "A"), (MarkB, "B") })
+            {
+                if (m is not double mv || mv < x0 || mv > x1) continue;
+                dc.DrawLine(markPen, new Point(X(mv), area.Top), new Point(X(mv), area.Bottom));
+                var label = T(name, Res("B.Accent", Brushes.DeepSkyBlue), 11.5);
+                dc.DrawText(label, new Point(X(mv) + 3, area.Bottom - label.Height - 2));
+            }
+
             dc.Pop();
+            if (MarkA is double a)
+            {
+                // [r-grafikler] the cursors' readout, top right of the plot
+                var lines = new List<string>();
+                string F(double v, string u) => SiValue.Format(v, u);
+                string XF(double v) => XTickLabel?.Invoke(v) ?? v.ToString("0.#####", CultureInfo.InvariantCulture);
+                lines.Add(MarkB is double b0 ? $"A {XF(a)} · B {XF(b0)} · Δ {XF(b0 - a)}" + (Math.Abs(b0 - a) > 1e-12 && XLabel.StartsWith("t", StringComparison.Ordinal) ? $" · 1/Δ {SiValue.Format(1 / Math.Abs(b0 - a), "Hz")}" : string.Empty) : $"A {XF(a)}");
+                foreach (var s in live.Where(x => !x.Dashed).Take(4))
+                {
+                    double ya = ValueAt(s, a);
+                    lines.Add(MarkB is double b1 ? $"{s.Name}: {F(ya, s.Unit)} → {F(ValueAt(s, b1), s.Unit)} (Δ {F(ValueAt(s, b1) - ya, s.Unit)})" : $"{s.Name}: {F(ya, s.Unit)}");
+                }
+
+                var texts = lines.Select(l => T(l, Res("B.Text", Brushes.White), 11.5)).ToList();
+                double bw = texts.Max(t => t.Width) + 14, bh = texts.Sum(t => t.Height) + 10;
+                var box = new Rect(area.Right - bw - 6, area.Top + 6, bw, bh);
+                dc.DrawRectangle(Res("B.Raised", Brushes.Black), new Pen(Res("B.Border", Brushes.DimGray), 1), box);
+                double ty = box.Top + 5;
+                foreach (var t in texts)
+                {
+                    dc.DrawText(t, new Point(box.Left + 7, ty));
+                    ty += t.Height;
+                }
+            }
 
             double lx = area.Left + 8, ly = area.Bottom + 18;
             foreach (var s in live)
@@ -173,6 +271,25 @@ namespace RobotWin.Studio.Analysis
                 dc.DrawText(ft, new Point(lx + 14, ly - 2));
                 lx += ft.Width + 30;
             }
+        }
+
+        /// <summary>[r-grafikler] A series' value at x, linear between its samples.</summary>
+        private static double ValueAt(PlotSeries s, double x)
+        {
+            var xs = s.X;
+            if (xs.Length == 0) return double.NaN;
+            if (x <= xs[0]) return s.Y[0];
+            if (x >= xs[^1]) return s.Y[^1];
+            int lo = 0, hi = xs.Length - 1;
+            while (hi - lo > 1)
+            {
+                int mid = (lo + hi) / 2;
+                if (xs[mid] <= x) lo = mid;
+                else hi = mid;
+            }
+
+            double f = (x - xs[lo]) / Math.Max(1e-300, xs[hi] - xs[lo]);
+            return s.Y[lo] + (s.Y[hi] - s.Y[lo]) * f;
         }
 
         private static void DrawBand(DrawingContext dc, PlotSeries s, Func<double, double> X, Func<double, double> Y)

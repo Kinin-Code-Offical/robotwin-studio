@@ -2190,7 +2190,8 @@ asamalar:
     ayrinti: İmleçle Δt ve Δy ölçümü, birden çok eksen, kanal arama, iki render'ı üst üste karşılaştırma, FFT, olaylar grafiğin üstünde.
     alan: Render
     oncelik: P2
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-01
   - id: r-simulasyon
     baslik: Render simülasyonunun gelişimi
     ayrinti: Olay anlarında sıklaşan kayıt, uzun render'da ara kayıt ve kaldığı yerden sürdürme, gerilme ve akış çözümlerinin çekirdeklere dağılması.

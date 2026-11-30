@@ -211,6 +211,24 @@ namespace RobotWin.Studio.Analysis
         public AnalysisResult? Result => _result;
 
         /// <summary>Colour mode of the replay (0 stress, 1 none, 2 speed, 3 temperature, 4 electrical, 5 fluid pressure).</summary>
+        /// <summary>[r-grafikler] The charts tab for a picture: the spectra or the time series, with the A/B cursors at a and b.</summary>
+        public void ShowChartsForSnapshot(bool spectrum, double? a, double? b, bool twin = false)
+        {
+            _tabs.SelectedIndex = 1;
+            _spectrum.IsChecked = spectrum;
+            if (twin && _result != null && _channels.SelectedItems.Cast<ListBoxItem>().FirstOrDefault() is { } first && _result.Channels.Find((string)first.Tag) is { } fc)
+            {
+                // a second channel in another unit: the chart's right axis
+                var other = _channels.Items.Cast<ListBoxItem>().FirstOrDefault(i => _result.Channels.Find((string)i.Tag) is { } c && c.Unit.Length > 0 && c.Unit != fc.Unit);
+                if (other != null) other.IsSelected = true;
+            }
+
+            PlotSelected();
+            _plot.MarkA = a;
+            _plot.MarkB = b;
+            _plot.Refresh();
+        }
+
         /// <summary>[e-render-hiz] Turns the 3D air flow analysis on or off (snapshots, scripts).</summary>
         public void SetAirFlow(bool on) => _aero.IsChecked = on;
 
@@ -740,6 +758,14 @@ namespace RobotWin.Studio.Analysis
             benchBar.Children.Add(import);
             benchBar.Children.Add(_benchPick);
             benchBar.Children.Add(compare);
+            // [r-grafikler] the selected channels' spectra instead of their time series; Shift+click measures
+            _spectrum.Margin = new Thickness(12, 0, 0, 0);
+            _spectrum.VerticalAlignment = VerticalAlignment.Center;
+            _spectrum.Foreground = Res("B.Text");
+            _spectrum.Checked += (_, _) => PlotSelected();
+            _spectrum.Unchecked += (_, _) => PlotSelected();
+            benchBar.Children.Add(_spectrum);
+            benchBar.Children.Add(new TextBlock { Text = "Shift+tık: A/B ölçümü · sağ tık: kaldır", Style = (Style)Application.Current.FindResource("Text.Caption"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) });
             var plotArea = new DockPanel();
             DockPanel.SetDock(benchBar, Dock.Top);
             DockPanel.SetDock(_benchResult, Dock.Bottom);
@@ -852,10 +878,33 @@ namespace RobotWin.Studio.Analysis
             }
         }
 
+        private readonly CheckBox _spectrum = new CheckBox { Content = "Frekans (FFT)", ToolTip = "Seçili kanalların genlik spektrumu (Hann penceresi, ortalama çıkarılmış): titreşimin ve PWM'in frekansları" };
+
         private void PlotSelected()
         {
             _plot.Series.Clear();
+            _plot.Marks.Clear();
+            _plot.MarkA = _plot.MarkB = null;
             if (_result == null) return;
+            if (_spectrum.IsChecked == true)
+            {
+                PlotSpectra();
+                return;
+            }
+
+            _plot.XLabel = "t (s)";
+            foreach (var e in _result.Events)
+            {
+                // [r-grafikler] the events along the top of the chart, coloured as in the timeline
+                var c = e.Kind switch
+                {
+                    "failure" => Color.FromRgb(0xE5, 0x48, 0x4D),
+                    "warning" => Color.FromRgb(0xF5, 0x9E, 0x0B),
+                    "impact" => Color.FromRgb(0xA8, 0x55, 0xF7),
+                    _ => Color.FromRgb(0x8B, 0x8D, 0x98)
+                };
+                _plot.Marks.Add((e.Time - _result.Channels.Time(0), c));
+            }
             var t = _result.Channels.TimeArray();
             int k = 0;
             foreach (ListBoxItem item in _channels.SelectedItems)
@@ -876,6 +925,24 @@ namespace RobotWin.Studio.Analysis
             }
 
             _plot.Cursor = _t;
+            _plot.Refresh();
+        }
+
+        /// <summary>[r-grafikler] The selected channels' amplitude spectra (uniform samples at the output rate).</summary>
+        private void PlotSpectra()
+        {
+            _plot.XLabel = "f (Hz)";
+            _plot.Cursor = null;
+            double fs = _result!.Settings.OutputRate;
+            int k = 0;
+            foreach (ListBoxItem item in _channels.SelectedItems)
+            {
+                if (_result.Channels.Find((string)item.Tag) is not { } c || c.Count < 8) continue;
+                var spec = RobotTwin.CoreSim.Analysis.Numerics.Spectral.AmplitudeSpectrum(c.ToArray(), fs);
+                _plot.Series.Add(new PlotSeries { Name = c.Label, Unit = c.Unit, X = spec.Frequency, Y = spec.Amplitude, Color = LinePlot.Palette[k++ % LinePlot.Palette.Length] });
+                if (k >= 6) break;
+            }
+
             _plot.Refresh();
         }
 
