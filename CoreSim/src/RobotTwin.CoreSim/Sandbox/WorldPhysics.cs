@@ -584,7 +584,9 @@ namespace RobotTwin.CoreSim.Sandbox
         public void Advance(double dt, AnalogSimulator? sim)
         {
             _pending += dt;
-            while (_pending >= Step)
+            // [phys] a step is due within a billionth of it: summed in floating point, fifty 0.01 s calls leave 0.000999999…
+            // and a whole step waited for the next call (the mechanics at 0.499 s at 0.5)
+            while (_pending >= Step * (1 - 1e-9))
             {
                 _pending -= Step;
                 foreach (var it in _items.Values)

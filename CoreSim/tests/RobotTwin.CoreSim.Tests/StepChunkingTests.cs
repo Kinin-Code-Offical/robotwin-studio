@@ -7,7 +7,8 @@ namespace RobotTwin.CoreSim.Tests
 {
     /// <summary>
     /// [d1-4] The API's time and the mechanics' steps: the same total time cut into calls of any size gives the same poses,
-    /// and the poses are the mechanics' last whole 1 ms step (mechanics_time), never more than 1 ms behind the time.
+    /// and the poses are the mechanics' last whole 1 ms step (mechanics_time): at the time itself when it is a whole number of
+    /// steps, however the calls summed it (fifty 0.01 s calls used to leave the mechanics a step behind, at 0.499 s).
     /// </summary>
     public class StepChunkingTests
     {
@@ -36,12 +37,13 @@ namespace RobotTwin.CoreSim.Tests
                 Assert.Equal(0.5, x.Time, 9);
             }
 
+            foreach (var x in new[] { a, b, c, d }) Assert.Equal(0.5, x.Mechanics, 9);   // a whole number of steps: all of them done
+
             // Under 1 ms a call moves the time but not the mechanics; the rest waits for the next call.
             var e = Run((0.0003, 1));
             Assert.Equal(0.0003, e.Time, 9);
             Assert.Equal(0.0, e.Mechanics, 9);
             Assert.Equal(20.0, e.Z, 9);
-            Assert.InRange(a.Time - a.Mechanics, -1e-9, 1e-3 + 1e-9);   // a whole step can wait on rounding (0.499 at 0.5 s)
             Assert.True(a.Z < 20 - 0.5 * 9.81 * 0.25 * 0.95);   // it fell, as a body falls (air drag aside)
         }
     }
