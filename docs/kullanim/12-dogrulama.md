@@ -228,7 +228,8 @@ Blok düşerken hücre 3,3 mm'dir ve akış hâlâ gelişmektedir (cisim ivmelen
 | Kapalı tankın yarısındaki su sütunu bırakılır, 60 s: parçacık / kütle / iç yoğunluk / durulunca yüzey (hacmi ÷ taban 30,0 mm) | korunur | 3000 / 3000; kesin; en çok %0,08; 29,8 mm | — | −0,7 % | 0 / 0 / ±1 % / ±3 % |
 | Kapalı tank 60 s boyunca ±10 mm, 1 Hz sallanır: parçacık / iç yoğunluk / durunca yüzey (30,0 mm) | korunur | 1536 / 1536; en çok %0,05; 29,8 mm | — | −0,7 % | 0 / ±1 % / ±3 % |
 | Aynı duvarın basınç haritası: hücreleri birlikte / duvarın kuvveti; 6 / 14 / 22 / 30 / 38 mm'de basınç (ρ·g·d 529 / 450 / 372 / 294 / 215 Pa) | duvarınki; ρ·g·d | 1,0831 / 1,0831 N; 589 / 513 / 414 / 312 / 225 Pa | — | 0; +11 / +14 / +11 / +6 / +5 % | tam; ±20 % |
-| 3 cm sulu bardak: basınç haritasının yukarı itişi / suyun ağırlığı; tabanın ortalama basıncı (ρ·g·H 294 Pa) | 0,944 N; 294 Pa | 0,931 N; 279 Pa | −0,013 N; −15 Pa | −1,4 %; −5 % | ±3 %; ±10 % |
+| 3 cm sulu bardak: basınç haritasının yukarı itişi / suyun ağırlığı; tabanın ortalama basıncı (ρ·g·H 294 Pa) | 0,944 N; 294 Pa | 0,928 N; 277 Pa | −0,016 N; −17 Pa | −1,7 %; −5,8 % | ±3 %; ±10 % |
+| Aynı bardak: tabanın ortasında (r < 10 mm) ve duvar dibindeki kenarında (r > 25 mm) basınç | 294 Pa; 294 Pa | 296 Pa; 286 Pa | +2 Pa; −8 Pa | +0,7 %; −2,7 % | ±8 %; ±8 % |
 | Durgun suyun iç yoğunluğu | 998,2 kg/m³ | 999,8 kg/m³ | +1,6 kg/m³ | +0,16 % | ±1 % |
 | En büyük sıkışma | 0 | %1,02 | — | — | %3 |
 | Serbest kabın taşıdığı su ağırlığı | 1,6922 N | 1,6922 N | 0 N | 0,0 % | ±3 % |

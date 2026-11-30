@@ -600,7 +600,7 @@ namespace RobotTwin.CoreSim.Sandbox
         private static long CellKey(Vec3 local, double cell)
         {
             long ix = (long)Math.Floor(local.X / cell), iy = (long)Math.Floor(local.Y / cell), iz = (long)Math.Floor(local.Z / cell);
-            return (ix * 73856093) ^ (iy * 19349663) ^ (iz * 83492791);
+            return LiquidBody.CellKey(ix, iy, iz);   // one key per cell (the XOR hash merged a lid's mirrored spots)
         }
 
         /// <summary>

@@ -2280,10 +2280,11 @@ asamalar:
     durum: yapilacak
   - id: f-kose-basinci
     baslik: İç köşede sıvı basıncı düzgün olsun
-    ayrinti: 'Basınç haritası gösterdi: bardağın tabanı ile duvarının iç köşesini yoğunluk haritası yuvarlatıyor, köşe suyu yukarı ve içe itiyor; tabanın ortası ρ·g·H''nin üçte bir üstünde, kenarı altında (ağırlık yine tam taşınıyor). Yan duvarda da alt yarı %4–13 fazla. Köşede iki yüzün ayrı ayrı sayılması ya da haritanın köşede keskinleştirilmesi gerekiyor.'
+    ayrinti: 'Sorun çözücüde değil haritadaydı: hücre anahtarı (x·p₁ ⊕ y·p₂ ⊕ z·p₃) iki indisi tek olan bir hücreyle aynasına aynı anahtarı veriyordu; bardağın karşı yanlarındaki taban hücreleri tek hücre sayılıp itişleri bir hücrenin alanına bölünüyor, yerleri ortada görünüyordu (480–520 Pa, ρ·g·H 294). Her hücre artık kendi anahtarını alıyor, alanı da ıslattığı yüzey: taban ortasından kenarına 286–297 Pa. Aynı anahtar soğuk plakadaki çiy beneklerini de karşı yarılarla birleştiriyordu. Yan duvarın alt yarısındaki %4–13 fazlalık çözücünün kendisi.'
     alan: Sıvı ve ısı
     oncelik: P2
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-01
   - id: r-esnek-igne
     baslik: Esnek gövdelerde örnek iğnesi gerilmeyi göstersin
     ayrinti: 'Render''ın örnek iğnesi FEM ağlarında yüzey üçgeninden ara değerlenmiş gerilmeyi veriyor; esnek gövdelerin (cetvel, plaka) parça parça renklendirilen gerilmesinde ise hızı gösteriyor. İğne esnek gövdenin parça gerilmesini de okumalı.'

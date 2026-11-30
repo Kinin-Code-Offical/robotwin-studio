@@ -262,17 +262,23 @@ namespace RobotTwin.CoreSim.Tests
             w.Environment.AmbientC = 35;
             w.Sdk.Atmosphere.Humidity = 0.9;
             var p = Build(w);
-            double first = double.NaN;
-            for (int i = 1; i <= 120000; i++)
+            double first = double.NaN, floor = double.NaN;
+            WorldPhysics.LiquidItem? made = null;
+            double lowest = double.NaN;
+            // A drop of Tate's mass (75 mg for l_c) can hang from the plate's 10 mm bottom edge (one of 5 mm contact radius
+            // needs ~140 mg): the next one there takes both down. Run until water reaches the floor (or 4 minutes).
+            for (int i = 1; i <= 240000 && double.IsNaN(floor); i++)
             {
                 p.Advance(1e-3, null);
                 if (double.IsNaN(first) && p.Liquids.Count > 0) first = i * 1e-3;
+                if (i % 500 != 0 || (made = p.Liquids.SingleOrDefault()) == null) continue;
+                var m = made;
+                lowest = Enumerable.Range(0, m.Body.Count).Min(k => m.Body.Position(k).Z);
+                if (lowest < 0.05) floor = i * 1e-3;
             }
 
-            var made = p.Liquids.SingleOrDefault();
-            double lowest = made == null ? double.NaN : Enumerable.Range(0, made.Body.Count).Min(k => made.Body.Position(k).Z);
-            _out.WriteLine($"120 s: dew {p.DewCondensed * 1e3:F2} g, on the plate {p.Condensate.Sum(d => d.Kg) * 1e3:F2} g (the heaviest {p.Condensate.Max(d => d.Kg) * 1e6:F0} mg, lowest at {p.Condensate.Min(d => d.Position.Z) * 1e3:F0} mm); " +
-                           $"the first drop fell at {first:F1} s; fallen {made?.Condensed * 1e3 ?? 0:F2} g as '{made?.Object.Name}', its lowest particle at {lowest * 1e3:F0} mm");
+            _out.WriteLine($"dew {p.DewCondensed * 1e3:F2} g, on the plate {p.Condensate.Sum(d => d.Kg) * 1e3:F2} g (the heaviest {p.Condensate.Max(d => d.Kg) * 1e6:F0} mg, lowest at {p.Condensate.Min(d => d.Position.Z) * 1e3:F0} mm, the plate's bottom edge at 100); " +
+                           $"the first drop left the plate at {first:F1} s, water reached the floor at {floor:F1} s; fallen {made?.Condensed * 1e3 ?? 0:F2} g as '{made?.Object.Name}', its lowest particle at {lowest * 1e3:F0} mm");
             Assert.NotNull(made);
             Assert.True(made!.Condensed > 0, "drops fall");
             Assert.True(lowest < 0.05, "onto the floor");
