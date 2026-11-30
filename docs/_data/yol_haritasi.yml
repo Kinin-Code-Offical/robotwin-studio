@@ -2083,6 +2083,78 @@ asamalar:
     oncelik: P2
     durum: yapilacak
     eski: FMU ikililerini ve C# betiklerini de ayrı süreçte
+  - id: r-ornekler
+    baslik: Render için örnek inceleme
+    ayrinti: 'Blender''ın render ayarları, render penceresi ve zaman çizelgesi; ParaView''in sonuç görüntülemesi, renk ölçeği düzenleyicisi, kesit ve akım çizgisi süzgeçleri, animasyon araç çubuğu: yerinde açılıp incelenir, bulgular ARAC_ENVANTERI.md''ye ve buradaki maddelere.'
+    alan: Render
+    oncelik: P1
+    durum: suruyor
+  - id: r-arayuz
+    baslik: Render penceresi baştan, kullanımıyla
+    ayrinti: 'Üç bölge: solda gruplu ayarlar (Kayıt · Analizler · Doğrulama), her analizin tahmini maliyeti ve toplam tahmini süre; ortada görünüm, kaplamalar bir simge çubuğundan, görünümün üstündeki metin bloğu yerine kaplamaya bağlı küçük bir lejant; altta tek oynatma şeridi ve sekmeler. Render sürerken iptal ve sıra; pencere ortak panel sisteminde (U12).'
+    alan: Render
+    oncelik: P1
+    durum: yapilacak
+    kaynak: U12
+  - id: r-eksikler
+    baslik: Render'ın eksikleri
+    ayrinti: 'Kayda girmeyen çözücüler ve büyüklükler tek tek listelenir (PLC G/Ç ve adımı, esnek gövde ağı ve gerilmesi, kablo, sıvının ve buharın sıcaklığı, radyo bağlantıları…) ve her biri bir kanala bağlanır; pencere neyin kaydedilmediğini söyler.'
+    alan: Render
+    oncelik: P1
+    durum: yapilacak
+    kaynak: H12
+  - id: r-akiskan
+    baslik: Akışkanın kendi çizimi
+    ayrinti: 'Hava ve sıvı akışı ok yığını yerine: akım çizgileri ve zamanla akan parçacık izleri, seçilen bir kesit düzleminde hız ve basınç renk haritası, gövde yüzeyinde basınç. Çizim yöntemi grafiklerle ya da katı gövdelerle aynı olmak zorunda değil; her akış türü kendi çizimiyle.'
+    alan: Render
+    oncelik: P1
+    durum: yapilacak
+  - id: r-alanlar
+    baslik: Alanların çizimi ve renk ölçeği
+    ayrinti: 'Gerilme, sıcaklık, buhar yoğunluğu gibi alanlar için ortak bir renk ölçeği düzenleyicisi (aralık sabit, zamanla ya da kareye göre; logaritmik; eşik), kesit ve eş değer yüzeyi; ölçek görünümün kenarında küçük.'
+    alan: Render
+    oncelik: P2
+    durum: yapilacak
+  - id: r-grafikler
+    baslik: 'Grafikler: ölçüm ve karşılaştırma'
+    ayrinti: İmleçle Δt ve Δy ölçümü, birden çok eksen, kanal arama, iki render'ı üst üste karşılaştırma, FFT, olaylar grafiğin üstünde.
+    alan: Render
+    oncelik: P2
+    durum: yapilacak
+  - id: r-simulasyon
+    baslik: Render simülasyonunun gelişimi
+    ayrinti: Olay anlarında sıklaşan kayıt, uzun render'da ara kayıt ve kaldığı yerden sürdürme, gerilme ve akış çözümlerinin çekirdeklere dağılması.
+    alan: Render
+    oncelik: P2
+    durum: yapilacak
+  - id: r-disari
+    baslik: Render'dan video ve resim
+    ayrinti: Seçili kaplamalarla MP4/GIF ve PNG dizisi; rapora konacak kareler.
+    alan: Render
+    oncelik: P2
+    durum: yapilacak
+  - id: e-render-hiz
+    baslik: Render süresi
+    ayrinti: 'Servo kolda 0,4 s''lik render 77 s sürdü: simülasyon saniyesi başına ~3 dakika. Önce sürenin adımlar, gerilme çözümleri ve akış arasında nasıl bölündüğü ölçülmeli.'
+    alan: Render
+    oncelik: P1
+    durum: yapilacak
+    eski: render 77 s sürdü
+  - id: e-render-fizik
+    baslik: Render analizlerinin fizik tabanı
+    ayrinti: Eski listede "genişletilecek" diye bırakıldı. Render bugün gerilme, kuvvet, hız, sıcaklık, elektrik, basınç, hava akışı ve buharı kaydediyor; kayda girmeyen çözücüler listelenip eklenmeli.
+    alan: Render
+    oncelik: P3
+    durum: yapilacak
+    eski: render analizlerinin fizik tabanı
+  - id: calisma
+    baslik: Analiz bir pencere değil, bir belge
+    ayrinti: Render penceresi kaydedilen ve yeniden koşulabilen bir "Çalışma" belgesine dönüşsün.
+    alan: Render
+    oncelik: P2
+    durum: yapilacak
+    kaynak: U12
+    eski: pencerenin arayüzü ve kullanımı baştan
 - id: s010
   surum: '0.10'
   ad: AI ve Headless platformu
@@ -2356,14 +2428,6 @@ asamalar:
     durum: yapilacak
     kaynak: U2
     dis: 14.4, 14.16
-  - id: calisma
-    baslik: Analiz bir pencere değil, bir belge
-    ayrinti: Render penceresi kaydedilen ve yeniden koşulabilen bir "Çalışma" belgesine dönüşsün.
-    alan: Dünya
-    oncelik: P2
-    durum: yapilacak
-    kaynak: U12
-    eski: pencerenin arayüzü ve kullanımı baştan
   - id: olcum-grafigi
     baslik: Ölçüm grafiği
     ayrinti: Kanal → süzgeç, fark, integral, RMS, FFT, eşik → osiloskop izi, CSV, deney ölçütü, kabul ölçütü. Osiloskobun iki kanallı matematiği ve deneyin tek kanallı ölçütü bu düğüm editöründe birleşir; başsız deney ve AI aynı dosyayı kullanır.
@@ -3084,13 +3148,6 @@ asamalar:
     oncelik: P3
     durum: yapilacak
     eski: kapalı kapta buhar basıncının
-  - id: e-render-fizik
-    baslik: Render analizlerinin fizik tabanı
-    ayrinti: Eski listede "genişletilecek" diye bırakıldı. Render bugün gerilme, kuvvet, hız, sıcaklık, elektrik, basınç, hava akışı ve buharı kaydediyor; kayda girmeyen çözücüler listelenip eklenmeli.
-    alan: Render
-    oncelik: P3
-    durum: yapilacak
-    eski: render analizlerinin fizik tabanı
   - id: sira-denetimi
     baslik: Bağlı çözücülerin sırası denetimi
     ayrinti: 'Render''ın "Adım sırası denetimi" koşunun başını her dilimde mekanik yazılımdan ve devreden önce ilerletilerek yeniden çalıştırır, yolları ve kanalları karşılaştırır; zaman adımı denetimi de açıksa sıranın etkisini adımınkiyle oranlar (arabada konumda 0,42 mm, adımınkinin beşte biri). Denetim, başsız koşucuda telsizin devreden sonra ilerlediğini de buldu; artık uygulamadaki gibi önce.'
@@ -3201,13 +3258,6 @@ asamalar:
     oncelik: P3
     durum: yapilacak
     eski: Kalan sıra etkisi
-  - id: e-render-hiz
-    baslik: Render süresi
-    ayrinti: 'Servo kolda 0,4 s''lik render 77 s sürdü: simülasyon saniyesi başına ~3 dakika. Önce sürenin adımlar, gerilme çözümleri ve akış arasında nasıl bölündüğü ölçülmeli.'
-    alan: Performans
-    oncelik: P2
-    durum: yapilacak
-    eski: render 77 s sürdü
   - id: e-sivi-dokme
     baslik: Sıvı dökmede adım maliyeti
     ayrinti: Dökme sırasında 1 ms'lik adım ~2 ms sürüyor; gerçek zamana inmek için duvar ve basınç yinelemelerinin maliyeti yarıya inmeli.
