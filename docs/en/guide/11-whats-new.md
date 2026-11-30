@@ -31,6 +31,8 @@ What each release brought, changed and fixed. After an update, the first start s
 - **A buckled beam bows out:** a beam held at both ends that heats past Euler's load takes the length it gained into a bow along its first mode. The bow is drawn, its bending adds to the stress, and it straightens as it cools. A 300 mm steel strip at +30 K bows 3.35 mm at its middle (theory 3.41 mm).
 - **Plates grow with heat:** a flexible plate grows by α·ΔT both ways with its temperature, and its clamped edge grows with it. Held at both ends it cannot grow and carries the thermal stress.
 - **Condensate runs down a slope:** a drop on a part slides once its weight overcomes its contact line's hold, and takes up the drops in its way. A sloped lid drips off its low edge; the film on a glass's wall runs back into the water. The drops show in the World view and in the render.
+- **Dew from the room's own moisture:** a part below the room air's dew point gathers its moisture with no liquid in the world (a cold can sweats) and takes its latent heat; above it the condensate dries. With no liquid in the world a falling drop starts a new one.
+- **Turbulence finer than the particles:** liquids carry the damping of eddies smaller than their particle spacing with Smagorinsky's model; sloshing water settles more as it really does.
 - **Fixes:**
     - A 200 mm hydraulic cylinder read 206.38 mm at its end. Its end caps are now a hard stop; the position stays within the stroke, and how far it went past is a quantity of its own (`over`).
     - Whether the steam's lid dripped hung on a billionth of a kelvin; on Linux it never dripped. A splash under the lid was taken for the water's surface. The vapour now leaves the water's surface.

@@ -31,6 +31,8 @@ Her sürümde neyin geldiği, neyin değiştiği ve neyin düzeltildiği. Uygula
 - **Burkulan kiriş yay yapar:** iki ucu tutulu kiriş ısınıp Euler yükünü aşınca kazandığı boy ilk modunun yayına gider. Yay çizilir, eğilmesi gerilmeye eklenir, soğuyunca düzelir. 300 mm'lik çelik şerit +30 K'de ortasından 3,35 mm yay yapar (kuram 3,41 mm).
 - **Plakalar ısıyla büyür:** esnek plaka sıcaklığıyla iki yönde α·ΔT kadar büyür; ankastre kenarı da onunla genişler. İki ucu tutuluysa büyüyemez ve ısıl gerilme taşır.
 - **Yoğuşma eğimde akar:** parçadaki damla, ağırlığı temas çizgisinin tutuşunu yenince kayar ve yolundaki damlaları toplar. Eğik kapak alt kenarından damlar, bardağın duvarındaki film suya geri akar. Damlalar Dünya görünümünde ve render'da görünür.
+- **Oda neminden çiy:** odanın havasının çiy noktasının altındaki bir parça, dünyada hiç su olmadan da havanın nemini toplar (soğuk kutu terler) ve gizli ısısını alır; üstüne çıkınca yoğuşma kurur. Dünyada su yoksa düşen damla yeni bir su olur.
+- **Sıvıda parçacıktan ince türbülans:** sıvılar parçacık aralığından küçük girdapların sönümünü Smagorinsky modeliyle taşır; çalkalanan su daha gerçekçi yatışır.
 - **Düzeltmeler:**
     - 200 mm'lik hidrolik silindir uç konumda 206,38 mm okuyordu. Uç kapakları artık sert durdurucu; konum strok içinde kalır, taşma ayrı bir büyüklüktür (`over`).
     - Buhar kapağının damlayıp damlamaması milyarda bir kelvine bağlıydı; Linux'ta hiç damlamıyordu. Kapağın altına sıçrayan su, suyun yüzeyi sanılıyordu. Buhar artık suyun yüzeyinden çıkar.
