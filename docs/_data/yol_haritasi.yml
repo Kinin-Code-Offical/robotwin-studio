@@ -1558,6 +1558,7 @@ asamalar:
     tarih: 2026-11-30
     kaynak: H1
     dis: 1.1, 9.1, 9.4, 21.11
+    commit: 11af78bc
   - id: h2
     baslik: Makine arızaları olay kanalına ve çıkış kodlarına ulaşsın
     ayrinti: PLC STOP ve makine arızaları ne olay kanalında ne failed listesinde görünüyor; toplu koşu (--run) 0 koduyla bitiyor.
@@ -1567,6 +1568,7 @@ asamalar:
     tarih: 2026-11-30
     kaynak: H2
     dis: 9.3, 13.2, 19.4
+    commit: 11af78bc
   - id: h5
     baslik: API sunucusu tek bir istekle çökmesin
     ayrinti: Dünya olmayan bir dosya sunucu sürecini kapatıyor; her hata istek sınırında yakalanmalı.
@@ -1576,6 +1578,7 @@ asamalar:
     tarih: 2026-11-30
     kaynak: H5
     dis: 12.10, 16.1
+    commit: 9d113e06
   - id: h7
     baslik: API güvenliği
     ayrinti: Varsayılan belirteç, HTTP isteklerinin reddi, dosya işlemlerinin bir çalışma klasörüyle sınırlanması, satır, istek ve bağlantı sınırları; ROS köprüsünde yöntem izin listesi.
@@ -1585,6 +1588,7 @@ asamalar:
     tarih: 2026-11-30
     kaynak: H7
     dis: 18.1, 18.3
+    commit: 9d113e06
   - id: k1
     baslik: Dünyada geri alma bütün belgeyi geri yüklesin
     ayrinti: Bugün eşleşmeler, HMI, SDK ve katmanlar dönmüyor; silinen son kart devresiz ve kodsuz geri geliyor.
@@ -1593,6 +1597,7 @@ asamalar:
     durum: bitti
     tarih: 2026-11-30
     kaynak: K1
+    commit: 9d113e06
   - id: k2-k3
     baslik: Yedekler proje kimliğiyle, ayarlar atomik
     ayrinti: Aynı adlı iki proje birbirinin yedek geçmişini görüyor; bozulan ayar dosyası sessizce sıfırlanıyor.
@@ -1601,6 +1606,7 @@ asamalar:
     durum: bitti
     tarih: 2026-11-30
     kaynak: K2
+    commit: 5bef1d59
   - id: u1
     baslik: Yıkıcı onaylarda varsayılan düğme Vazgeç olsun
     ayrinti: Diskten silme gibi onaylarda Enter bugün "Sil"e basıyor.
@@ -1609,6 +1615,7 @@ asamalar:
     durum: bitti
     tarih: 2026-11-30
     kaynak: U1
+    commit: 5bef1d59
   - id: k25
     baslik: ESP32 yalıtımı kurulamazsa güvenli davranış
     ayrinti: Yalıtımlı süreç başlatılamazsa çizim sorulmadan uygulamanın içinde ya da tam yetkiyle çalışıyor; yalıtım düzeyi görünmeli, kılavuz düzeltilmeli.
@@ -1618,6 +1625,7 @@ asamalar:
     tarih: 2026-11-30
     kaynak: K25
     dis: 8.1, 16.6
+    commit: 94efa626
   - id: k26
     baslik: Güncelleme paketinin imzası doğrulansın
     ayrinti: Kurulum programı çalıştırılmadan önce kod imzası denetlenmeli.
@@ -1627,6 +1635,7 @@ asamalar:
     tarih: 2026-11-30
     kaynak: K26
     dis: '17.2'
+    commit: 178095d2
   - id: k36
     baslik: Logo her temada aynı görünsün
     ayrinti: Başlık çubuğundaki logo sabit beyaz mürekkeple çiziliyor; açık temalarda yalnız delik noktaları kalıyor.
@@ -1635,6 +1644,7 @@ asamalar:
     durum: bitti
     tarih: 2026-11-30
     kaynak: K36
+    commit: 178095d2
   - id: h14-ci
     baslik: CI'a Linux işi
     ayrinti: CI yalnız Windows'ta koşuyor; Linux'ta 1748 testten 4'ü kırık. CoreSim, Headless ve Python testleri Linux'ta da koşmalı.
@@ -1652,6 +1662,7 @@ asamalar:
     tarih: 2026-11-30
     dis: '19.1'
     kanit: INCELEME_0.8.0.md:610 (§6, madde 1–6); PlcWorldTests.cs:62
+    commit: f5283c49
   - id: d21-7
     baslik: GitHub konu ve hata bildirimi şablonları
     ayrinti: 'Şablonlar var; hata şablonunda sürüm, işletim sistemi, beklenen/gerçek ve günlük alanı, bileşenlerde Headless/API, Python, ROS yok. Ucuz: 0.8.1.'
@@ -1661,6 +1672,7 @@ asamalar:
     tarih: 2026-11-30
     dis: '21.7'
     kanit: .github/ISSUE_TEMPLATE/bug_report.yml (3 alan), feature_request.yml, good_first_issue.yml
+    commit: f5283c49
   - id: d21-8
     baslik: Herkese açık geliştirme yol haritası
     ayrinti: Liste 0.8.0'da sitenin menüsündeydi; yeni görsel sayfa yol_haritasi.yml'den üretiliyor, maddeler inceleme kimliklerine bağlı.
@@ -1670,6 +1682,27 @@ asamalar:
     dis: '21.8'
     tarih: 2026-11-30
     kanit: docs/gelistirici/YOL_HARITASI.md; docs/yol-haritasi/index.html, docs/_data/yol_haritasi.yml
+  - id: radyo-sirasi
+    baslik: Başsız koşucuda telsiz devreden önce
+    ayrinti: 'Adım sırası denetimi buldu: başsız koşucu telsizi (IR alıcısının çıkışı) devreden sonra ilerletiyordu, devre onu bir dilim geç duyuyordu; artık uygulamadaki gibi önce.'
+    alan: Doğrulama
+    durum: bitti
+    tarih: 2026-11-30
+    commit: 11af78bc
+  - id: bagimlilik-turu
+    baslik: Bağımlılıklar sürümden önce topluca
+    ayrinti: 'System.Text.Json 10.0.8, test SDK''sı 18.5.1, coverlet 10.0.1; Dependabot''un sürüm PR''ları kapalı, depo tek dal (main); bağımlılık envanteri güncel.'
+    alan: Altyapı
+    durum: bitti
+    tarih: 2026-11-30
+    commit: bb112668
+  - id: tek-yol-haritasi
+    baslik: Tek yol haritası, README'den bağlı
+    ayrinti: README'nin iki dili ve belge satırı bu sayfaya bağlanıyor ve aşamaları özetliyor; YOL_HARITASI.md buraya yönlendiriyor.
+    alan: Belgeler
+    durum: bitti
+    tarih: 2026-11-30
+    commit: bb112668
 - id: s09
   surum: '0.9'
   ad: Doğruluk ve görünürlük
@@ -2113,12 +2146,13 @@ asamalar:
     oncelik: P1
     durum: bitti
     tarih: 2026-11-30
+    commit: 7b202ece
   - id: r-arayuz
     baslik: Render penceresi baştan, kullanımıyla
     ayrinti: 'Üç bölge: solda gruplu ayarlar (Kayıt · Analizler · Doğrulama), her analizin tahmini maliyeti ve toplam tahmini süre; ortada görünüm, kaplamalar bir simge çubuğundan, görünümün üstündeki metin bloğu yerine kaplamaya bağlı küçük bir lejant; altta tek oynatma şeridi ve sekmeler. Render sürerken iptal ve sıra; pencere ortak panel sisteminde (U12).'
     alan: Render
     oncelik: P1
-    durum: yapilacak
+    durum: suruyor
     kaynak: U12
   - id: r-eksikler
     baslik: Render'ın eksikleri
@@ -2180,6 +2214,25 @@ asamalar:
     durum: yapilacak
     kaynak: U12
     eski: pencerenin arayüzü ve kullanımı baştan
+  - id: r-deger
+    baslik: 'Render: tıklanan noktanın değeri'
+    ayrinti: 'Görünümde tıklanan noktanın gerilmesi, sıcaklığı ya da hızı, Blender''ın "Sample" aracı gibi; değer bir iğneyle sahnede kalır.'
+    alan: Render
+    oncelik: P2
+    durum: yapilacak
+  - id: r-yuvalar
+    baslik: 'Render: sonuç yuvaları'
+    ayrinti: Aynı dünyanın birkaç render'ı pencerede yan yana tutulur, aralarında geçilir ve grafiklerde üst üste karşılaştırılır (Blender'ın Slot'ları).
+    alan: Render
+    oncelik: P2
+    durum: yapilacak
+  - id: k25-arayuz
+    baslik: Kartın yalıtım düzeyi arayüzde
+    ayrinti: 'ESP32 çiziminin nerede çalıştığı (korumalı alan / kendi süreci / uygulamanın içi) bugün olay günlüğünde; kartın denetçisinde ve durum çipinde de görünmeli (K25''in kalanı).'
+    alan: Güvenlik
+    oncelik: P2
+    durum: yapilacak
+    kaynak: K25
 - id: s010
   surum: '0.10'
   ad: AI ve Headless platformu
@@ -3183,6 +3236,7 @@ asamalar:
     alan: Doğrulama
     durum: bitti
     tarih: 2026-11-30
+    commit: 11af78bc
 - id: s013
   surum: '0.13'
   ad: Performans ve donanım

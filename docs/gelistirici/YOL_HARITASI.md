@@ -19,6 +19,11 @@ Büyük sürüme giden liste kapandı: aşağıdaki bölümlerde 230'u aşkın m
 
 **Sıradaki işler (30 Kasım):** tek liste [sitedeki yol haritası](https://kinin-code-offical.github.io/robotwin-studio/yol-haritasi/) (`docs/_data/yol_haritasi.yml`); biten her madde orada tiklenir. Sıra: önce 0.8.1 (acil düzeltmeler), sonra 0.9, 0.10, 0.11, 0.12, 0.13. Kullanıcı 30 Kasım'da işleri aralıksız yürütmeyi, yeni özellikleri kendimizin belirlemesini, yol haritasını yolda güncellemeyi ve sürümleri çıkarmayı bıraktı.
 
+**Şu an (30 Kasım gecesi):**
+
+- **0.8.1, acil düzeltmeler:** 18 maddenin 17'si bitti (PLC STOP, makine arızaları API'de, API güvenliği, geri alma, yedekler ve ayarlar, Enter ile silme, ESP32 yalıtımı, imzalı sürümler, logo, regresyon testleri, hata şablonu; yolda: başsız koşucuda telsizin sırası, bağımlılıklar, tek yol haritası). Kalan: CI'daki Linux işinin yeşili. Son test turu sürüyor; sonra etiket.
+- **0.9, başladı:** render için örnek inceleme bitti (Blender, ParaView; ARAC_ENVANTERI.md), render penceresinin yeni düzeni sürüyor. Fizik oturumu: plakaların ısıl genleşmesi, burkulan kirişin yayı, eğimde akan yoğuşma, oda neminden çiy bitti; sıkışma jeti (h14-sivi) açık.
+
 **Sürüm numarası (29 Kasım):** proje erken erişimde; sürümler 0.8.0'dan başlayarak 0.x, her yerde "Erken erişim" etiketiyle. 1.0–1.7 olarak yayımlananlar güncelleyicide 0.0–0.7 sayılır (hiçbiri 0.8'den yeni görünmez); kurulu eski 1.x'lerin kendiliğinden güncellenmesi istenmedi.
 
 Sıra böyle işledi: fizik oturumu işini ve belge yerlerini bitirip haber verdi (3070af28); belge ve sürüm oturumu onun görsellerini çekti, son okumayı ve son test turunu yaptı, büyük sürümü en son yayımladı. Bundan sonraki işler aşağıdaki "Sonraki sürüme bırakılanlar" ile başlar.
