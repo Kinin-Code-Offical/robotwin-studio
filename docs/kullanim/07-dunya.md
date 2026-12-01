@@ -124,6 +124,7 @@ Bir kartı tek başına değil, projenin bütün montajını (kart, ayrı parça
 - Dünya açılırken projesi değişmiş robotlar bir bildirimle söylenir; **Güncelle** robotu projenin şimdiki montajıyla değiştirir. Robotun dünyadaki yeri, dünyaya kurduğunuz kablolar ve eklemler (bir masaya vida, bir güç kaynağının kablosu) korunur; parçası projeden çıkmış bir bağlantı kaldırılır ve söylenir. Bir adımda geri alınır.
 - Robotun bir parçası seçiliyken denetçideki **Robot** kartı projesinin durumunu gösterir: **Projesinden güncelle**, **Bağı kopar** (parçalar dünyada kalır, projeyi artık izlemez) ve **Robotu kaldır**.
 - Projesi bulunamazsa robot dünyadaki kopyasıyla çalışmaya devam eder.
+- Robotun bir parçasında dünyada değiştirdiğiniz değerler (kütle, malzeme, bir parametre) robotundan farklı sayılır: Robot kartında listelenir, parametrenin etiketi kalın ve noktalı altı çizili görünür, **Kaynağa döndür** onları robotundakilere döndürür. Robot projesinden güncellendiğinde bu değerler korunur.
 
 Proje dosyasından tek başına konan bir kart da projesini izler: proje değişmişse dünya açılırken söylenir ve kart seçiliyken denetçide **Projesinden güncelle** görünür; kartta artık olmayan bir parçaya giden kablolar kaldırılıp söylenir.
 

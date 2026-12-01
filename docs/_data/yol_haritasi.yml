@@ -2639,8 +2639,11 @@ asamalar:
     ayrinti: Dünyadaki bir robot örneğinde kaynaktan farklı olan değer kalın ve noktalı görünsün, "kaynağa döndür" ile geri alınsın (Unity prefab gibi).
     alan: Arayüz
     oncelik: P2
-    durum: yapilacak
+    durum: bitti
     kaynak: L2
+    tarih: 2026-12-02
+    kanit: CoreSim/src/RobotTwin.CoreSim/Sandbox/WorldRobots.cs (Overrides, Revert), Studio/RobotWin.Studio/Pages/WorldPage.Robots.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/WorldRobotsTests.cs (ValuesChangedOnARobotInTheWorldAreKeptAndCanBeReverted)
+    not: '2 Aralık: dünyadaki bir robot örneğinin parçasında kaynaktan farklılaşan değerler (ad, malzeme, kütle, sabitlik, renk, parametreler) Robot kartında robotun ve dünyanın değeriyle listeleniyor, parametrenin etiketi kalın ve noktalı altı çizili, Kaynağa döndür geri alıyor; robot projesinden güncellenince bu değerler korunuyor. API world.links overrides, world.edit revert.'
   - id: ui-karisik
     baslik: Çoklu seçimde karışık değer
     ayrinti: Birden çok nesne seçiliyken farklı olan alanlar "—" göstersin; yazılan değer hepsine uygulansın.

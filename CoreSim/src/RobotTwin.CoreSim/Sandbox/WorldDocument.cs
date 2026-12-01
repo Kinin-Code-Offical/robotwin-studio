@@ -156,6 +156,12 @@ namespace RobotTwin.CoreSim.Sandbox
         public string? RobotPart { get; set; }
 
         /// <summary>
+        /// [ui-gecersiz] What it was when its robot brought it ("name", "material", "mass", "static", "color", "param:&lt;key&gt;"):
+        /// a value the world changed since is an override, kept when the robot is brought up to date and shown as one.
+        /// </summary>
+        public Dictionary<string, string>? RobotBase { get; set; }
+
+        /// <summary>
         /// [assembly] Mounted mirrored (a rover's right motor on the shared axle): a Montaj lays its cables to the
         /// opposite lead (A ↔ B), as the wires are swapped on a real kit, so "forward" in the code drives forward.
         /// </summary>

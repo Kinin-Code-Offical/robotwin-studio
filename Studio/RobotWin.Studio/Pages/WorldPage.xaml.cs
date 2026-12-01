@@ -1252,13 +1252,23 @@ namespace RobotWin.Studio.Pages
             }
         }
 
-        private FrameworkElement Labeled(string label, FrameworkElement control)
+        private FrameworkElement Labeled(string label, FrameworkElement control, string? robotValue = null)
         {
             var grid = new Grid { Margin = new Thickness(0, 0, 0, 6) };
             // Labels wrap instead of being cut off ("Kilitlenme akımı (A)" no longer loses its unit).
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(118) });
             grid.ColumnDefinitions.Add(new ColumnDefinition());
-            grid.Children.Add(new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center, Foreground = (Brush)FindResource("B.TextSecondary"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 6, 0), ToolTip = label });
+            var caption = new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center, Foreground = (Brush)FindResource("B.TextSecondary"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 6, 0), ToolTip = label };
+            if (robotValue != null)
+            {
+                // [ui-gecersiz] changed in the world from its robot's: bold, dotted, the robot's value in the tip
+                caption.FontWeight = FontWeights.SemiBold;
+                caption.Foreground = (Brush)FindResource("B.Text");
+                caption.TextDecorations = new TextDecorationCollection { new TextDecoration { Location = TextDecorationLocation.Underline, Pen = new Pen((Brush)FindResource("B.Accent"), 1) { DashStyle = DashStyles.Dot } } };
+                caption.ToolTip = Shell.Lang.T($"Robotunda: {(robotValue.Length > 0 ? robotValue : "—")} · Robot kartındaki Kaynağa döndür geri alır");
+            }
+
+            grid.Children.Add(caption);
             Grid.SetColumn(control, 1);
             grid.Children.Add(control);
             return grid;
@@ -1443,7 +1453,10 @@ namespace RobotWin.Studio.Pages
                     editor = tb;
                 }
 
-                Inspector.Children.Add(Labeled(p.Label + (string.IsNullOrEmpty(p.Unit) ? string.Empty : $" ({p.Unit})"), editor));
+                string? robotValue = o.RobotBase is { } robotBase && o.Parameters.ContainsKey(key)
+                                     && !string.Equals(robotBase.TryGetValue("param:" + key, out var rb) ? rb : string.Empty, o.Parameters[key], StringComparison.Ordinal)
+                    ? RobotValue(o, "param:" + key, rb ?? string.Empty) : null;   // [ui-gecersiz]
+                Inspector.Children.Add(Labeled(p.Label + (string.IsNullOrEmpty(p.Unit) ? string.Empty : $" ({p.Unit})"), editor, robotValue));
             }
 
             if (def.Symbol == SymbolKind.Board)

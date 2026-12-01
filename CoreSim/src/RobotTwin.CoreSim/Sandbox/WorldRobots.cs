@@ -79,6 +79,9 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>Joints and cables made in the world between the robot and the world (a bolt to a table, a supply's cable), kept.</summary>
         public int KeptLinks { get; set; }
 
+        /// <summary>[ui-gecersiz] Values changed in the world on the robot's parts (a heavier battery, another material), kept.</summary>
+        public int KeptOverrides { get; set; }
+
         /// <summary>Those whose part of the robot is gone: their names, dropped.</summary>
         public List<string> Dropped { get; } = new List<string>();
     }
@@ -314,11 +317,23 @@ namespace RobotTwin.CoreSim.Sandbox
             var keptMates = (world.Mates ?? new List<WorldMate>()).Where(m => !Own(m.Robot) && (Inside(m.A.Object) || Inside(m.B.Object))).ToList();
 
             // the old copy out (its own joints, cables, mates and couplings with it), the Montaj in again
+            // [ui-gecersiz] the values changed in the world on its parts, to keep on the new copy's same parts
+            var overrides = old.Where(o => o.RobotPart != null).ToDictionary(o => o.RobotPart!, o => Overrides(o), StringComparer.OrdinalIgnoreCase);
             foreach (var o in old) world.Remove(o);
             world.Joints.AddRange(keptJoints.Where(j => !world.Joints.Contains(j)));
             world.Cables.AddRange(keptCables.Where(c => !world.Cables.Contains(c)));
             if (keptMates.Count > 0) (world.Mates ??= new List<WorldMate>()).AddRange(keptMates.Where(m => !world.Mates.Contains(m)));
             var map = CopyIn(world, montaj, robot, t, q);
+            foreach (var o in ObjectsOf(world, robot.Id))
+            {
+                if (o.RobotPart == null || !overrides.TryGetValue(o.RobotPart, out var changed)) continue;
+                foreach (var c in changed)
+                {
+                    Apply(o, c.Field, c.Now);
+                    report.KeptOverrides++;
+                }
+            }
+
             robot.Placement = PoseOf(t, q);
             robot.SourceHash = sourceHash ?? HashOf(montaj);
             robot.ProjectId = montaj.ProjectId ?? robot.ProjectId;
@@ -422,6 +437,99 @@ namespace RobotTwin.CoreSim.Sandbox
             return objects.Count;
         }
 
+        // ------------------------------------------------------------------ overrides
+
+        /// <summary>[ui-gecersiz] One value of a robot's part changed in the world: the field, the robot's value, the world's.</summary>
+        public readonly struct Override
+        {
+            public Override(string field, string robot, string now)
+            {
+                Field = field;
+                Robot = robot;
+                Now = now;
+            }
+
+            public string Field { get; }
+
+            public string Robot { get; }
+
+            public string Now { get; }
+        }
+
+        /// <summary>The values of an object a robot's part is compared by.</summary>
+        public static Dictionary<string, string> Comparable(WorldObject o)
+        {
+            var d = new Dictionary<string, string>(StringComparer.Ordinal)
+            {
+                ["name"] = o.Name,
+                ["material"] = o.Material,
+                ["mass"] = o.MassKg is double m ? m.ToString("R", System.Globalization.CultureInfo.InvariantCulture) : string.Empty,
+                ["static"] = o.IsStatic ? "true" : "false",
+                ["color"] = o.Color ?? string.Empty,
+            };
+            foreach (var kv in o.Parameters) d["param:" + kv.Key] = kv.Value;
+            return d;
+        }
+
+        /// <summary>The values of a robot's part the world changed (none for the world's own objects).</summary>
+        public static List<Override> Overrides(WorldObject o)
+        {
+            var list = new List<Override>();
+            if (o.Robot == null || o.RobotBase == null) return list;
+            var now = Comparable(o);
+            foreach (var key in now.Keys.Union(o.RobotBase.Keys).OrderBy(k => k, StringComparer.Ordinal))
+            {
+                string a = o.RobotBase.TryGetValue(key, out var x) ? x : string.Empty, b = now.TryGetValue(key, out var y) ? y : string.Empty;
+                if (!string.Equals(a, b, StringComparison.Ordinal)) list.Add(new Override(key, a, b));
+            }
+
+            return list;
+        }
+
+        /// <summary>[ui-gecersiz] Puts a robot's part back as its robot brought it: one field, or every one changed.</summary>
+        public static int Revert(WorldObject o, string? field = null)
+        {
+            if (o.RobotBase == null) return 0;
+            int n = 0;
+            foreach (var c in Overrides(o))
+            {
+                if (field != null && !string.Equals(field, c.Field, StringComparison.Ordinal)) continue;
+                Apply(o, c.Field, c.Robot);
+                n++;
+            }
+
+            return n;
+        }
+
+        /// <summary>Sets one compared field of an object ("param:x" empty: the parameter taken off).</summary>
+        public static void Apply(WorldObject o, string field, string value)
+        {
+            switch (field)
+            {
+                case "name":
+                    if (value.Length > 0) o.Name = value;
+                    break;
+                case "material":
+                    if (value.Length > 0) o.Material = value;
+                    break;
+                case "mass":
+                    o.MassKg = double.TryParse(value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double m) ? m : (double?)null;
+                    break;
+                case "static":
+                    o.IsStatic = value == "true";
+                    break;
+                case "color":
+                    o.Color = value.Length > 0 ? value : null;
+                    break;
+                default:
+                    if (!field.StartsWith("param:", StringComparison.Ordinal)) break;
+                    string key = field.Substring(6);
+                    if (value.Length == 0) o.Parameters.Remove(key);
+                    else o.Parameters[key] = value;
+                    break;
+            }
+        }
+
         // ------------------------------------------------------------------ copying
 
         /// <summary>The Montaj's objects, boards, parts, joints, cables, couplings and mates into the world through T(p) = q·p + t; its ids → the new ones.</summary>
@@ -439,6 +547,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 o.Robot = robot.Id;
                 o.RobotPart = src.Id;
                 o.Name = world.UniqueName(src.Name);
+                o.RobotBase = Comparable(o);   // [ui-gecersiz] what it is as the robot brought it
                 Transform(o.Pose, t, q);
                 if (src.DesignId != null && montaj.FindDesign(src.DesignId) is { } design)
                 {

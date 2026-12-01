@@ -10437,7 +10437,12 @@
   "Pist fırçası: zemine sol tuşla çizin · Esc bitirir": "Track brush: draw on the floor with the left button · Esc ends",
   "Pist fırçası bırakıldı": "Track brush put away",
   "Pist fırçası: zemine sol tuşla çizin (yumuşatılıp bant olur) · sağ: kaydır · Esc: fırçayı bırak": "Track brush: draw on the floor with the left button (smoothed into a tape) · right: pan · Esc: put the brush away",
-  "Bant çizildi": "Tape drawn"
+  "Bant çizildi": "Tape drawn",
+  "Robotundan farklı": "Changed from its robot",
+  "Kaynağa döndür": "Revert to source",
+  "Robotun değerlerine döndürüldü": "Reverted to the robot's values",
+  "Bu parçanın dünyada değişen değerlerini robotundakilere döndürür": "Puts the values changed on this part in the world back to its robot's",
+  "otomatik": "automatic"
  },
  "patterns": {
   "'{…}' çalışma alanı silindi": "Workspace '{0}' deleted",
@@ -14411,6 +14416,7 @@
   "{…} klasöründe RobotWin belgesi yok.": "No RobotWin document in {0}.",
   "{…} · {…} belge": "{0} · {1} documents",
   "Projesi değişmiş {…} robot ya da kart var: dünyası açılınca güncellenebilir.": "{0} robots or boards have changed projects: they can be updated when their world opens.",
-  "Bu proje {…} dünyada kullanılıyor: {…}. Dünyası açılınca güncellenebilir.": "This project is used in {0} worlds: {1}. They can be updated when each world opens."
+  "Bu proje {…} dünyada kullanılıyor: {…}. Dünyası açılınca güncellenebilir.": "This project is used in {0} worlds: {1}. They can be updated when each world opens.",
+  "Robotunda: {…} · Robot kartındaki Kaynağa döndür geri alır": "On its robot: {0} · Revert to source on the Robot card puts it back"
  }
 }

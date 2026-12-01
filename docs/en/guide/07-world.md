@@ -124,6 +124,7 @@ To put a project's whole assembly (board, separate parts, chassis, joints, cable
 - When the world opens, robots whose projects changed are named in a notification; **Update** replaces the robot with its project's current assembly. Where it stands in the world and the cables and joints you made to the world (a screw into a table, a supply's cable) are kept; a link whose part left the project is removed and named. One undo takes it back.
 - With one of the robot's parts selected, the inspector's **Robot** card shows its project's state: **Update from its project**, **Unlink** (the parts stay in the world and no longer follow the project) and **Remove robot**.
 - When its project cannot be found, the robot keeps running from its copy in the world.
+- Values you change in the world on one of the robot's parts (mass, material, a parameter) count as changed from its robot: the Robot card lists them, a parameter's label shows bold with a dotted underline, and **Revert to source** puts them back. They are kept when the robot is updated from its project.
 
 A board placed on its own from a project file follows its project too: a changed project is named when the world opens, and with the board selected the inspector shows **Update from its project**; cables to parts the board no longer has are removed and named.
 

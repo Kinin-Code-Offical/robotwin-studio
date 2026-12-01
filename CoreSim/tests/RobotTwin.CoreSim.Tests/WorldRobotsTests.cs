@@ -265,6 +265,39 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         [Fact]
+        public void ValuesChangedOnARobotInTheWorldAreKeptAndCanBeReverted()
+        {
+            // [ui-gecersiz] a robot's part made heavier, of another material and with a parameter changed in the world: those
+            // are its overrides; brought up to date from its project they stay; reverted they are the robot's again
+            var montaj = new WorldDocument { Title = "Kol — montaj", IsAssembly = true, ProjectId = "p1" };
+            var a = montaj.AddBody("box", 0.1, 0.1, 0.1, new WorldPose { Z = 0.05 });
+            var b = montaj.AddBody("box", 0.05, 0.05, 0.05, new WorldPose { X = 0.2, Z = 0.05 });
+            a.Parameters["infill"] = "0.2";
+            var world = new WorldDocument();
+            var robot = WorldRobots.Place(world, montaj, Path.Combine(_dir, "kol.rwproj"), new WorldPose());
+            var pa = WorldRobots.ObjectsOf(world, robot.Id).Single(o => o.RobotPart == a.Id);
+            Assert.Empty(WorldRobots.Overrides(pa));
+            pa.MassKg = 0.5;
+            pa.Material = "ALÜMİNYUM";
+            pa.Parameters["infill"] = "1";
+            var changed = WorldRobots.Overrides(pa);
+            Assert.Equal(new[] { "mass", "material", "param:infill" }, changed.Select(c => c.Field).ToArray());
+            Assert.Equal(("0.2", "1"), (changed[2].Robot, changed[2].Now));
+
+            b.Pose.X = 0.3;   // the project changes elsewhere
+            var report = WorldRobots.Refresh(world, robot, montaj);
+            Assert.Equal(3, report.KeptOverrides);
+            pa = WorldRobots.ObjectsOf(world, robot.Id).Single(o => o.RobotPart == a.Id);
+            Assert.Equal((0.5, "ALÜMİNYUM", "1"), (pa.MassKg, pa.Material, pa.Parameters["infill"]));
+
+            Assert.Equal(1, WorldRobots.Revert(pa, "material"));
+            Assert.Equal("PLA", pa.Material);
+            Assert.Equal(2, WorldRobots.Revert(pa));
+            Assert.Equal((null, "0.2"), (pa.MassKg, pa.Parameters["infill"]));
+            Assert.Empty(WorldRobots.Overrides(pa));
+        }
+
+        [Fact]
         public void APlacedMontajKeepsItsJointsTurnedWithIt()
         {
             // a Montaj of two boxes hinged on a vertical axis, placed turned by 90°: the hinge's axis and anchor turn with it

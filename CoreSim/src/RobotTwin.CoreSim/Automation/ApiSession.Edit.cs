@@ -41,7 +41,7 @@ namespace RobotTwin.CoreSim.Automation
                     ["pins"] = J.Strs(lib.Find(x.Part)?.Pins.Select(pin => pin.Name) ?? Enumerable.Empty<string>()),
                 }).ToArray());
             });
-            Add("world.edit", "{ops:[{op: add_part|add_body|move|set|remove|connect|disconnect|add_robot|refresh_robot|remove_robot|unlink_robot|refresh_board, …}]} → {ids[], world} — hep ya da hiç; dünya baştan kurulur", Edit);
+            Add("world.edit", "{ops:[{op: add_part|add_body|move|set|remove|connect|disconnect|add_robot|refresh_robot|remove_robot|unlink_robot|refresh_board|revert, …}]} → {ids[], world} — hep ya da hiç; dünya baştan kurulur", Edit);
             Add("project.map", "{folder, depth=3} → {folder, documents[{path, kind, title, modified, unreadable, used_in[], uses[]}]} — klasördeki belgeler; hangi dünya hangi projeyi robot ya da kart olarak kullanıyor ve güncel mi", Map);
             Add("world.links", "→ {robots[{id, name, path, state, objects[]}], boards[{design, name, path, state, objects[]}]} — projelerine bağlı robotlar ve kartlar; state: up_to_date|source_changed|source_missing|source_unreadable", Links);
         }
@@ -175,6 +175,15 @@ namespace RobotTwin.CoreSim.Automation
                     return robot.Id;
                 }
 
+                case "revert":
+                {
+                    // [ui-gecersiz] a robot's part back as its robot brought it (one field, or every one changed)
+                    var o = Find(doc, op);
+                    if (o.Robot == null) throw ApiException.BadParam("id", "not a robot's part: nothing to revert to");
+                    WorldRobots.Revert(o, J.Str(op, "field"));
+                    return o.Id;
+                }
+
                 case "remove_robot":
                 {
                     var robot = RobotOf(doc, op);
@@ -204,7 +213,7 @@ namespace RobotTwin.CoreSim.Automation
                 }
 
                 default:
-                    throw ApiException.BadParam("op", "one of add_part | add_body | move | set | remove | connect | disconnect | add_robot | refresh_robot | remove_robot | unlink_robot | refresh_board");
+                    throw ApiException.BadParam("op", "one of add_part | add_body | move | set | remove | connect | disconnect | add_robot | refresh_robot | remove_robot | unlink_robot | refresh_board | revert");
             }
         }
 
@@ -255,6 +264,10 @@ namespace RobotTwin.CoreSim.Automation
                 {
                     ["id"] = r.Id, ["name"] = r.Name, ["path"] = r.SourcePath, ["state"] = State(WorldRobots.StateOf(r, _host.Library, out _)),
                     ["objects"] = J.Strs(WorldRobots.ObjectsOf(w.World, r.Id).Select(o => o.Id)),
+                    ["overrides"] = new JsonArray(WorldRobots.ObjectsOf(w.World, r.Id).SelectMany(o => WorldRobots.Overrides(o).Select(c => (JsonNode)new JsonObject
+                    {
+                        ["object"] = o.Id, ["field"] = c.Field, ["robot"] = c.Robot, ["now"] = c.Now,
+                    })).ToArray()),
                 }).ToArray()),
                 ["boards"] = new JsonArray(WorldRobots.LinkedDesigns(w.World).Select(d => (JsonNode)new JsonObject
                 {

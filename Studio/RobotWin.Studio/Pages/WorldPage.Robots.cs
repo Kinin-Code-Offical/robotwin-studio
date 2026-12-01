@@ -133,6 +133,36 @@ namespace RobotWin.Studio.Pages
             else W.Status = Lang.T("Robotlar projeleriyle aynı");
         }
 
+        /// <summary>[ui-gecersiz] A compared field by its name in the inspector (a parameter by its label).</summary>
+        private string FieldName(WorldObject o, string field) => field switch
+        {
+            "name" => Lang.T("Ad"),
+            "material" => Lang.T("Malzeme"),
+            "mass" => Lang.T("Kütle"),
+            "static" => Lang.T("Sabit"),
+            "color" => Lang.T("Renk"),
+            _ when field.StartsWith("param:", StringComparison.Ordinal) =>
+                Lang.T(o.PartId != null && Lib.Find(o.PartId)?.Parameters.FirstOrDefault(p => p.Key == field.Substring(6)) is { } def ? def.Label : field.Substring(6)),
+            _ => field,
+        };
+
+        /// <summary>[ui-gecersiz] The robot's value of a field as it reads: a parameter it did not set is its part's default.</summary>
+        private string RobotValue(WorldObject o, string field, string value)
+        {
+            if (value.Length > 0 || !field.StartsWith("param:", StringComparison.Ordinal) || o.PartId == null || Lib.Find(o.PartId) is not { } def) return value;
+            var preset = o.PresetId != null ? Lib.FindPreset(o.PresetId) : null;
+            return Lib.ResolveParameters(def, preset, new System.Collections.Generic.Dictionary<string, string>()).TryGetValue(field.Substring(6), out var d) ? d : value;
+        }
+
+        /// <summary>A compared value as the inspector shows it: a mass in grams (none: automatic), yes and no as words.</summary>
+        private static string Shown(string field, string value)
+        {
+            if (field == "mass")
+                return double.TryParse(value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double kg)
+                    ? (kg * 1000).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + " g" : Lang.T("otomatik");
+            return value.Length == 0 ? "—" : value == "true" || value == "false" ? Lang.ChoiceText(value) : value;
+        }
+
         /// <summary>The selected object's robot in the inspector: its project, its state, update and let go.</summary>
         private void RobotSection(WorldDocument world, WorldObject o)
         {
@@ -162,7 +192,14 @@ namespace RobotWin.Studio.Pages
                 _ => $"{robot.Name} · projesi okunamadı",
             };
             Inspector.Children.Add(new TextBlock { Text = Lang.T(text), Style = (Style)FindResource("Text.Body"), TextWrapping = TextWrapping.Wrap, ToolTip = robot.SourcePath });
+            // [ui-gecersiz] what the world changed on this part from its robot's (kept when the robot is updated)
+            var changed = WorldRobots.Overrides(o);
+            if (changed.Count > 0)
+                Inspector.Children.Add(Note(Lang.T("Robotundan farklı") + ": " + string.Join(", ", changed.Select(c => FieldName(o, c.Field) + " (" + Shown(c.Field, RobotValue(o, c.Field, c.Robot)) + " → " + Shown(c.Field, c.Now) + ")"))));
             var row = new WrapPanel { Margin = new Thickness(0, 4, 0, 0) };
+            if (changed.Count > 0)
+                row.Children.Add(Action("Kaynağa döndür", () => Edit("Robotun değerlerine döndürüldü", () => WorldRobots.Revert(o)),
+                    "Bu parçanın dünyada değişen değerlerini robotundakilere döndürür"));
             if (state == RobotLinkState.SourceChanged)
                 row.Children.Add(Action("Projesinden güncelle", () => RefreshRobots(new[] { robot }), "Robotu projesinin şimdiki montajıyla değiştirir; dünyadaki yeri ve dünyaya bağlı kabloları korunur", primary: true));
             row.Children.Add(Action("Bağı kopar", () =>
