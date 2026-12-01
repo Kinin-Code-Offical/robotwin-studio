@@ -571,13 +571,16 @@ namespace RobotTwin.CoreSim.Automation
                 if (!written) throw ApiException.BadParam("value", "'" + tag.Name + "' (" + tag.TypeName + ") does not take it");
                 return Plc(m);
             });
-            Add("object.set_pose", "{id, position?, orientation?[x,y,z,w] | rpy_deg?, keep_velocity?} — tüm montaj birlikte taşınır", p =>
+            Add("object.set_pose", "{id, position?, orientation?[x,y,z,w] | rpy_deg?, keep_velocity?, velocity?[x,y,z] m/s, angular_velocity?[x,y,z] rad/s} — tüm montaj birlikte taşınır; hız verilirse montaj o hızla katı cisim olarak hareket eder", p =>
             {
                 string id = ObjectId(J.ReqStr(p, "id"));
                 var q = J.Quat(p, "orientation");
                 if (q == null && J.Vec(p, "rpy_deg", 3600) is { } rpy) q = J.FromRpy(rpy.X * Math.PI / 180, rpy.Y * Math.PI / 180, rpy.Z * Math.PI / 180);
                 // [api-errors] a place within 100 km: 1e308 m was taken and the solver then stopped with a circuit's message
-                R.SetPose(id, J.Vec(p, "position", 1e5), q, !J.Bool(p, "keep_velocity", false));
+                var v = J.Vec(p, "velocity", 1e4);   // [set-velocity] a thrown, shot or crashing body: up to 10 km/s
+                var w = J.Vec(p, "angular_velocity", 1e5);
+                R.SetPose(id, J.Vec(p, "position", 1e5), q, !J.Bool(p, "keep_velocity", false) && v == null && w == null);
+                if (v != null || w != null) R.SetVelocity(id, v, w);
                 return Pose(id);
             });
 

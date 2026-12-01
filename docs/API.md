@@ -247,7 +247,7 @@ none is.
 |---|---|---|
 | `object.list` | – | `[{id, name, kind, static}]` |
 | `object.get_pose` | `id` (id or name) | `position`, `orientation` [x,y,z,w], `rpy` (rad), `linear_velocity`, `angular_velocity` (world frame) |
-| `object.set_pose` | `id`, `position?`, `orientation?` or `rpy_deg?`, `keep_velocity?` | new pose — the whole jointed assembly is moved rigidly, velocities zeroed |
+| `object.set_pose` | `id`, `position?`, `orientation?` or `rpy_deg?`, `keep_velocity?` | new pose — the whole jointed assembly is moved rigidly, velocities zeroed; `velocity?` [x, y, z] m/s and `angular_velocity?` [x, y, z] rad/s set it moving as one rigid body (a throw, a shot, a crash; not a fixed body) |
 
 ### Machines
 

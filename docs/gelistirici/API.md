@@ -193,7 +193,7 @@ Hiçten bir dünya kurmak için boş atölyeden başlayın (`world.load {"exampl
 | --- | --- | --- |
 | `object.list` | – | `[{id, name, kind, static}]` |
 | `object.get_pose` | `id` (kimlik ya da ad) | `position`, `orientation` [x,y,z,w], `rpy` (rad), `linear_velocity`, `angular_velocity` (dünya çerçevesi) |
-| `object.set_pose` | `id`, `position?`, `orientation?` ya da `rpy_deg?`, `keep_velocity?` | yeni poz; eklemli bütün düzenek katı olarak taşınır, hızlar sıfırlanır |
+| `object.set_pose` | `id`, `position?`, `orientation?` ya da `rpy_deg?`, `keep_velocity?` | yeni poz; eklemli bütün düzenek katı olarak taşınır, hızlar sıfırlanır; `velocity?` [x, y, z] m/s ve `angular_velocity?` [x, y, z] rad/s onu tek bir katı cisim olarak harekete geçirir (atış, çarpma; sabit bir cisim değil) |
 
 ### Makineler ve PLC'ler
 

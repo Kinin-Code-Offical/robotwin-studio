@@ -1306,6 +1306,13 @@ namespace RobotTwin.CoreSim.Automation
 
         public abstract void SetPose(string objectId, Vec3? position, Quat? orientation, bool zeroVelocity);
 
+        /// <summary>
+        /// [set-velocity] Sets an object's (and what it carries) velocity as one rigid body: each part moves at v + ω × r about
+        /// the object; a velocity not given is kept. Experiments need it: a projectile, a crash, a body thrown at a thin wall.
+        /// </summary>
+        public virtual void SetVelocity(string objectId, Vec3? linear, Vec3? angular) =>
+            throw new ApiException(ApiException.Unsupported, "This run has no bodies to set moving", "unsupported", null);
+
         /// <summary>Small random perturbation of the starting state on reset (domain randomisation).</summary>
         public abstract void Randomize(NoiseSource noise, double positionSigma, double yawSigmaRad);
 

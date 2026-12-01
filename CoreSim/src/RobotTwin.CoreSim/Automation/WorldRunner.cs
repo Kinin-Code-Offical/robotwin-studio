@@ -658,6 +658,23 @@ namespace RobotTwin.CoreSim.Automation
             }
         }
 
+        public override void SetVelocity(string objectId, Vec3? linear, Vec3? angular)
+        {
+            var o = ResolveObject(objectId);
+            if (Physics == null) throw new ApiException(ApiException.Unsupported, "The world has no physics");
+            var current = Physics.PoseOf(o.Id) ?? throw ApiException.Missing("body", o.Id);
+            if (o.IsStatic) throw ApiException.BadParam("id", o.Name + " is fixed: it cannot be set moving");
+            if (DryRun) return;
+            var root = Physics.Scene.FindBody(o.Id);
+            var v = linear ?? root?.Velocity ?? Vec3.Zero;
+            var w = angular ?? root?.AngularVelocity ?? Vec3.Zero;
+            foreach (var b in AssemblyOf(o.Id))
+            {
+                b.Velocity = v + w.Cross(b.Position - current.Position);
+                b.AngularVelocity = w;
+            }
+        }
+
         public override void Randomize(NoiseSource noise, double positionSigma, double yawSigmaRad)
         {
             if (Physics == null) return;
