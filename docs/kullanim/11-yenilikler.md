@@ -32,7 +32,31 @@ Her sürümde neyin geldiği, neyin değiştiği ve neyin düzeltildiği. Uygula
 
 ### Fizik
 
-<!-- [fizik-0.9] -->
+- **Yüz koşu bit bit aynı:** birden çok çekirdeğe dağılan bütün hesapları (adalar, temas arama, kablolar, sıvı) kullanan bir sahne yüz kez koşulduğunda her koşunun bütün durumu aynıdır.
+- **Güçlü yerçekimi:** kayma, durma yolu, küp yığını, sarkaç ve çelik cetvel 1, 10 ve 100 g'de kuramla karşılaştırıldı; 100 g'de sonuçlar 1 g'dekilerle aynı (sarkaç periyodu %0,03 içinde, menteşe 4,6 µm açılır).
+- **Yüz dişlilik dizi:** 20 ve 40 dişli sırayla 100 dişli, her bağ %98 verimli: son dişli oranların çarpımıyla döner (10⁻⁵ içinde), motor yükün torkunu verimlerin çarpımıyla öder (1/0,98⁹⁹, %0,01 içinde), dizi kararlı döner.
+- **Dengesiz rotor:** eksenden 50 mm'de 10 g taşıyan disk, yaylı ve sönümlü kızaktaki çerçevesini zorlanmış salınım kuramının %0,5 içinde sallar; rezonansta motorun verdiği iş sönümleyicinin aldığına %0,05 içinde eşittir.
+- **Yüzen tekne:** 100 g yük taşıyan içi boş PLA tekne Arşimet'in söylediğinden 1,8 mm sığ yüzer (22,3 mm, kuram 24,1); 10° yatırılınca yükü tabanındayken doğrulur, yükü direğin tepesindeyken alabora olur.
+- **Fanla soğuyan devre:** motorun döndürdüğü pervane yanındaki 10 Ω 2 W direncin üstüne 9,2 m/s hava gönderir; direnç bir dakikada durgun havadaki 97 K yerine 81 K ısınır, aynı hızdaki rüzgârda da 81 K.
+- **İki kart, bir motor:** gerçek yazılımlarıyla iki Uno aynı DRV8833 kanalının birer girişinde: birinin PWM'i motoru döndürür, öteki de PWM verince köprü fren ile boşta arasında gidip gelir ve motor durur.
+- **Gecikme ölçümü:** deneylerde yeni ölçüt `latency:kaynak@eşik -> kaynak@eşik`, bir nedenin eşiğini geçmesinden sonucun kendi eşiğini geçmesine kadar geçen süredir. Bir Uno döngüsünde kod bir adım, sürücü 1,37 ms, motorun akımı 1,9 ms, motorun yarı hızı 19 ms tutar, her kenarda aynı.
+- **Ağ kalitesi:** her gerilme sonucu ağının en-boy oranını, ölçekli Jacobian'ını ve eğri elemanların Jacobian oranını yazar; kötü biçimli eleman varsa sayısını ve en kötüsünün yerini söyler.
+- **Havanın ızgarası:** zamanla çözülen hava notlarında hücre boyunu, en küçük parçanın kaç hücre olduğunu, sınır tabakayı ve y+'yı yazar; dört hücreden ince bir parçada ve hücre bütçeye göre büyüdüğünde uyarır.
+- **Sıvının basınç haritası:** sıvının bir parçaya basışı yüzeyinde iki parçacık aralığı genişliğinde hücre hücre tutulur ve render'a kaydedilir. 3 cm sulu bardağın tabanı ρ·g·H'yi ortasından kenarına %3 içinde okur; hücreler suyun ağırlığını %0,2 içinde taşır.
+- **Kütleleri çok farklı bağlı cisimler:** ölçüldü ve mekanik sayfasında sınır olarak yazılı. 10 g'lık halkalardan asılı yükte eklemler 100:1'de 0,9 mm, 1000:1'de 8,8 mm açılır.
+- **Modelin varsayımları:** fizik sayfaları başsız sürümle masaüstü arasındaki farkı ve kanat olmayan gövdelerin havada yalnız sürüklendiğini yazar (düşen kâğıt çırpınmaz, düz düşer).
+- **Düzeltmeler:**
+    - Motor sürücüleri enerji üretiyordu: anahtar direnci ters işaretliydi, 12 V'luk köprü 10 Ω yüke 15 V veriyordu. Artık çıkış akımla düşer; motorların hızı ve akımı biraz değişir.
+    - DRV8833 iki girişi LOW iken fren yapıyordu; veri sayfasındaki gibi artık boşta kalır, iki girişi HIGH iken fren yapar. L298N artık 1,4 V doyma + 1,15 Ω düşürür (veri sayfasının 1 A'de 2,55 V'u, 2 A'de 3,7 V'u).
+    - Dişli dizileri yük altında esniyordu: 100 dişlide son dişli 2 s'de turunun %12'si kadar geride kalıyordu. Bir gövdeden bağlı dişliler artık birlikte çözülür; fark %0,2.
+    - Eklem yayları kendi başına sönümlüyordu: 10 Hz'lik yaylı çerçeve rezonansta %14 kısa sallanıyordu. Artık sönüm yalnız sönümleyiciden gelir.
+    - 100 g'de 1 ms adımla küp yığını kendi içine çöküyordu; sahne artık kendi yerçekiminin saatinde çözülür.
+    - Eklemler enerji kaçırıyordu: sürtünmesiz çift sarkaç bir dakikada salınım enerjisinin %87'sini kaybediyordu, artık %20'sini.
+    - Render'ın gerilme çözümü eklemin momentini iki noktadan alıyordu: duvara kaynaklı konsol kökünde 33,5 MPa okuyordu (kuram 14,2), artık 14,13 MPa.
+    - Yuvarlak parçaların gerilme ağında yüzeyde ince elemanlar kalıyordu (kürede %2,4); artık kalmıyor, yüzey yine yuvarlak.
+    - NaN ya da saçma büyüklükte bir boyut, kütle, konum ya da yerçekimi dünyayı bozuyordu; artık okunduğu yerde parçanın kendi değeriyle değiştirilir ve Sorunlar'da listelenir. Kütlesi 0 olan parça her yerde otomatik kütle alır.
+    - Bardağın basınç haritası ayna hücreleri birleştirip tabanın ortasında 500 Pa okuyordu (ρ·g·H 294), köşedeki itişin yukarı payı da kayboluyordu. Artık taban ortasından kenarına 286–297 Pa okur.
+    - Aracın MPU-6050'si ivmeyi yirmi dilimden birinde yirmi katı okuyordu; artık mekaniğin kendi adımındaki ivmeyi okur.
 
 ## 0.8.1 — 1 Aralık 2026 (Erken erişim)
 

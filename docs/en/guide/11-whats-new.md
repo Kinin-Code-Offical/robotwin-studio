@@ -32,7 +32,31 @@ What each release brought, changed and fixed. After an update, the first start s
 
 ### Physics
 
-<!-- [fizik-0.9] -->
+- **A hundred runs alike, bit for bit:** a scene using every computation spread over several cores (islands, the contact search, cables, liquids), run a hundred times, ends in the same whole state every time.
+- **Strong gravity:** a slide, a stopping distance, a stack of cubes, a pendulum and a steel ruler are compared with theory at 1, 10 and 100 g; at 100 g the results are those of 1 g (the pendulum's period within 0.03 %, its hinge opening 4.6 µm).
+- **A hundred-gear train:** 100 gears of 20 and 40 teeth in turn, each mesh 98 % efficient: the last gear turns at the product of the ratios (within 10⁻⁵), the motor pays the load's torque over the meshes' efficiencies (1/0.98⁹⁹, within 0.01 %), and the train runs steady.
+- **An unbalanced rotor:** a disc carrying 10 g 50 mm off its axis shakes its frame on a sprung, damped slider within 0.5 % of forced-vibration theory; at resonance the motor's work equals what the damper takes within 0.05 %.
+- **A floating hull:** a hollow PLA hull carrying 100 g floats 1.8 mm shallower than Archimedes says (22.3 mm, theory 24.1); tipped 10° it rights itself with its load on its floor and capsizes with the load on top of a post.
+- **A fan cooling a circuit:** a propeller turned by a motor sends 9.2 m/s of air over a 10 Ω 2 W resistor beside it; in a minute the resistor warms 81 K instead of still air's 97 K, and 81 K in a draught of the same speed.
+- **Two boards, one motor:** two Unos on their real firmware, each on one input of the same DRV8833 channel: one's PWM runs the motor, and once the other adds its own the bridge alternates brake and coast and the motor stops.
+- **Latency measured:** experiments have a new metric, `latency:source@level -> source@level`, the time from a cause rising through its level to its effect rising through its own. On a Uno loop the code takes one step, the driver 1.37 ms, the motor's current 1.9 ms and the motor 19 ms to half speed, the same at every edge.
+- **Mesh quality:** every stress result writes its mesh's aspect ratio, scaled Jacobian and the curved elements' Jacobian ratio; where elements are badly shaped it says how many and where the worst one is.
+- **The air's grid:** the air solved over time writes in its notes the cell size, how many cells the smallest part spans, the boundary layer and y+; it warns when a part is under four cells wide and when the cells grew to fit the budget.
+- **A liquid's pressure map:** how a liquid presses on a part is kept on its surface cell by cell, two particle spacings wide, and recorded by the render. A glass with 3 cm of water reads ρ·g·H on its floor within 3 % from its middle to its rim, and its cells carry the water's weight within 0.2 %.
+- **Joined bodies of very different masses:** measured, and given on the mechanics page as a limit. A weight hung from 10 g links opens the joints 0.9 mm at 100:1 and 8.8 mm at 1000:1.
+- **The models' assumptions:** the physics pages say what differs between the headless build and the desktop, and that bodies that are not wings only feel drag in the air (falling paper falls flat instead of fluttering).
+- **Fixes:**
+    - Motor drivers made energy: the switch resistance had the wrong sign, and a 12 V bridge gave a 10 Ω load 15 V. The output now falls with the current; motors' speeds and currents change a little.
+    - A DRV8833 with both inputs LOW braked; as its datasheet says, it now coasts, and brakes with both HIGH. An L298N now drops 1.4 V of saturation plus 1.15 Ω (its datasheet's 2.55 V at 1 A and 3.7 V at 2 A).
+    - Gear trains gave under load: in a 100-gear train the last gear fell 12 % of its turn behind in 2 s. Gears joined through a body are now solved together; the gap is 0.2 %.
+    - Joint springs damped by themselves: a 10 Hz sprung frame swung 14 % short at resonance. The damping now comes from the damper alone.
+    - At 100 g with a 1 ms step a stack of cubes fell through itself; a scene is now solved on its own gravity's clock.
+    - Joints bled energy: a frictionless double pendulum lost 87 % of its swing energy in a minute, now 20 %.
+    - The render's stress solution took a joint's moment at two points: a cantilever welded to a wall read 33.5 MPa at its root (theory 14.2), now 14.13 MPa.
+    - Round parts' stress meshes kept thin elements on their surface (2.4 % of a sphere's); none now, and the surface stays round.
+    - A NaN or absurd size, mass, place or gravity broke the world; it is now replaced where it is read by the part's own value and listed in Problems. A part with a mass of 0 takes the automatic mass everywhere.
+    - A glass's pressure map merged mirrored cells and read 500 Pa in the middle of its floor (ρ·g·H 294), and the corner's upward push was lost. The floor now reads 286–297 Pa from its middle to its rim.
+    - A vehicle's MPU-6050 read the acceleration twenty times over in one slice of twenty; it now reads the acceleration over the mechanics' own step.
 
 ## 0.8.1 — 1 December 2026 (Early access)
 
