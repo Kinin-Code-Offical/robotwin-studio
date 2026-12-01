@@ -243,7 +243,9 @@ namespace RobotWin.Studio.Shell
         {
             var accent = Color.FromRgb((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb);
             var s = new Stage { Key = key, Label = label, Hint = hint, Accent = accent, Group = _groups.Count - 1 };
-            var host = new Grid { Height = Row, Background = Brushes.Transparent, Cursor = Cursors.Hand, ToolTip = hint };
+            // [u2-u3] a pad takes the keyboard and is a button to a screen reader
+            var host = new ActivatableGrid { Height = Row, Background = Brushes.Transparent, Cursor = Cursors.Hand, ToolTip = hint, Activate = () => Navigate?.Invoke(key) };
+            host.Describe(label, hint);
             s.Host = host;
 
             var pad = new Border
@@ -305,7 +307,6 @@ namespace RobotWin.Studio.Shell
 
             host.MouseEnter += (_, _) => Paint(s, s.Key == _active, true);
             host.MouseLeave += (_, _) => Paint(s, s.Key == _active, false);
-            host.MouseLeftButtonUp += (_, _) => Navigate?.Invoke(key);
             _stages.Add(s);
             _line.Children.Add(host);
             Paint(s, false, false);
@@ -313,14 +314,14 @@ namespace RobotWin.Studio.Shell
 
         private FrameworkElement Tool(string key, string label, string icon, string hint)
         {
-            var host = new Grid { Height = 44, Background = Brushes.Transparent, Cursor = Cursors.Hand, ToolTip = hint, Margin = new Thickness(8, 0, 8, 2) };
+            var host = new ActivatableGrid { Height = 44, Background = Brushes.Transparent, Cursor = Cursors.Hand, ToolTip = hint, Margin = new Thickness(8, 0, 8, 2), Activate = () => Navigate?.Invoke(key) };
+            host.Describe(label, hint);
             var ic = new Icon { Data = Res<Geometry>(icon), Size = 18, Foreground = Res<Brush>("B.TextMuted"), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(Cx - 8 - 9, 0, 0, 0) };
             host.Children.Add(ic);
             var tb = new TextBlock { Text = label, FontSize = 12.5, Foreground = Res<Brush>("B.TextMuted"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(Cx + Pad / 2 + 6, 0, 0, 0) };
             host.Children.Add(tb);
             host.MouseEnter += (_, _) => { if (key != _active) host.Background = Res<Brush>("B.Hover"); };
             host.MouseLeave += (_, _) => { if (key != _active) host.Background = Brushes.Transparent; };
-            host.MouseLeftButtonUp += (_, _) => Navigate?.Invoke(key);
             _tools.Add((host, tb, key));
             return host;
         }
@@ -358,14 +359,14 @@ namespace RobotWin.Studio.Shell
 
         private FrameworkElement ExpandToggle()
         {
-            var host = new Grid { Height = 36, Background = Brushes.Transparent, Cursor = Cursors.Hand, ToolTip = "Hattı genişlet / daralt (Ctrl+B)", Margin = new Thickness(8, 4, 8, 0) };
+            var host = new ActivatableGrid { Height = 36, Background = Brushes.Transparent, Cursor = Cursors.Hand, ToolTip = "Hattı genişlet / daralt (Ctrl+B)", Margin = new Thickness(8, 4, 8, 0), Activate = () => IsExpanded = !IsExpanded };
+            host.Describe("Hattı genişlet / daralt (Ctrl+B)");
             _toggleIcon = new Icon { Size = 14, Foreground = Res<Brush>("B.TextMuted"), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(Cx - 8 - 7, 0, 0, 0) };
             host.Children.Add(_toggleIcon);
             _toggleLabel = new TextBlock { Text = "Daralt", FontSize = 12, Foreground = Res<Brush>("B.TextMuted"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(Cx + Pad / 2 + 6, 0, 0, 0) };
             host.Children.Add(_toggleLabel);
             host.MouseEnter += (_, _) => host.Background = Res<Brush>("B.Hover");
             host.MouseLeave += (_, _) => host.Background = Brushes.Transparent;
-            host.MouseLeftButtonUp += (_, _) => IsExpanded = !IsExpanded;
             return host;
         }
 
@@ -376,14 +377,14 @@ namespace RobotWin.Studio.Shell
 
         private FrameworkElement HideToggle()
         {
-            var host = new Grid { Height = 32, Background = Brushes.Transparent, Cursor = Cursors.Hand, ToolTip = "Sol şeridi gizle (Ctrl+Shift+B): başlık çubuğundaki şerit düğmesi geri getirir", Margin = new Thickness(8, 0, 8, 0) };
+            var host = new ActivatableGrid { Height = 32, Background = Brushes.Transparent, Cursor = Cursors.Hand, ToolTip = "Sol şeridi gizle (Ctrl+Shift+B): başlık çubuğundaki şerit düğmesi geri getirir", Margin = new Thickness(8, 0, 8, 0), Activate = () => HideRequested?.Invoke(this, EventArgs.Empty) };
+            host.Describe("Sol şeridi gizle (Ctrl+Shift+B): başlık çubuğundaki şerit düğmesi geri getirir");
             var icon = new Icon { Size = 14, Data = Geometry.Parse("M11,6 L5,12 L11,18 M19,6 L13,12 L19,18"), Foreground = Res<Brush>("B.TextMuted"), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(Cx - 8 - 7, 0, 0, 0) };
             host.Children.Add(icon);
             _hideLabel = new TextBlock { Text = "Gizle", FontSize = 12, Foreground = Res<Brush>("B.TextMuted"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(Cx + Pad / 2 + 6, 0, 0, 0) };
             host.Children.Add(_hideLabel);
             host.MouseEnter += (_, _) => host.Background = Res<Brush>("B.Hover");
             host.MouseLeave += (_, _) => host.Background = Brushes.Transparent;
-            host.MouseLeftButtonUp += (_, _) => HideRequested?.Invoke(this, EventArgs.Empty);
             return host;
         }
 

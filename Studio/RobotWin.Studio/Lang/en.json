@@ -10425,7 +10425,8 @@
   "güncel": "up to date",
   "projesi değişti": "its project changed",
   "projesi bulunamadı": "project not found",
-  "projesi okunamadı": "project could not be read"
+  "projesi okunamadı": "project could not be read",
+  "Kartı aç / kapat (Enter)": "Open / close the card (Enter)"
  },
  "patterns": {
   "'{…}' çalışma alanı silindi": "Workspace '{0}' deleted",

@@ -2558,9 +2558,12 @@ asamalar:
     ayrinti: Ray ve kartlar klavyeyle ve ekran okuyucuyla kullanılabilsin; otomatik ölçek 1'in altına inmesin.
     alan: Arayüz
     oncelik: P1
-    durum: yapilacak
+    durum: kismen
     kaynak: U2
     dis: 14.4, 14.16
+    tarih: 2026-12-02
+    kanit: Studio/RobotWin.Studio/Shell/ActivatableGrid.cs, Studio/RobotWin.Studio/Shell/FlowRail.cs, Studio/RobotWin.Studio/Pages/WorldPage.Components.cs
+    not: '2 Aralık, ilk adım: sol rayın aşamaları ve araçları ile denetçideki bileşen kartlarının başlıkları klavyeyle kullanılıyor (Tab ile ulaşılır, Enter ya da Boşluk basar, odak halkası görünür) ve ekran okuyucuya adı ve ipucuyla birer düğme (UI Automation Invoke); keyboard_check temiz. Kalan: otomatik ölçeğin 1''in altına inmemesi; küçük pencerede düzenin paneller daraltılarak sığması gerektiği için ayrı bir düzen işi.'
   - id: olcum-grafigi
     baslik: Ölçüm grafiği
     ayrinti: Kanal → süzgeç, fark, integral, RMS, FFT, eşik → osiloskop izi, CSV, deney ölçütü, kabul ölçütü. Osiloskobun iki kanallı matematiği ve deneyin tek kanallı ölçütü bu düğüm editöründe birleşir; başsız deney ve AI aynı dosyayı kullanır.

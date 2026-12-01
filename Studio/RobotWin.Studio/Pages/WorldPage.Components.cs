@@ -64,7 +64,7 @@ namespace RobotWin.Studio.Pages
             var name = new TextBlock { Text = title, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
             var more = new Button { Width = 22, Height = 22, Cursor = Cursors.Arrow, ToolTip = Shell.Lang.T("Bileşen menüsü"), Content = new Theme.Icon { Data = (Geometry)FindResource("I.More"), Size = 12 } };
             more.SetResourceReference(StyleProperty, "Btn.Icon");
-            var head = new DockPanel { Background = Brushes.Transparent, Cursor = Cursors.Hand, Margin = new Thickness(0, 6, 0, 0), MinHeight = 26 };
+            var head = new Shell.ActivatableDock { Background = Brushes.Transparent, Cursor = Cursors.Hand, Margin = new Thickness(0, 6, 0, 0), MinHeight = 26 };   // [u2-u3] the keyboard folds it too
             DockPanel.SetDock(more, Dock.Right);
             head.Children.Add(more);
             // Unity's ? on a component: the guide at this component's section (Pages/WorldPage.CardHelp.cs)
@@ -104,13 +104,20 @@ namespace RobotWin.Studio.Pages
             }
 
             head.Children.Add(name);
-            head.MouseLeftButtonUp += (_, e) =>
+            void Fold()
             {
-                if (e.OriginalSource is DependencyObject d && (IsInside(d, more) || IsInside(d, help) || (drop != null && IsInside(d, drop)) || (onBox != null && IsInside(d, onBox)))) return;
                 bool fold = body.Visibility == Visibility.Visible;
                 body.Visibility = fold ? Visibility.Collapsed : Visibility.Visible;
                 chevron.Data = Geometry.Parse(fold ? "M9,6 L15,12 L9,18" : "M6,9 L12,15 L18,9");
                 FoldCard(title, fold);
+            }
+
+            head.Activate = Fold;
+            head.Describe(title, "Kartı aç / kapat (Enter)");
+            head.MouseLeftButtonUp += (_, e) =>
+            {
+                if (e.OriginalSource is DependencyObject d && (IsInside(d, more) || IsInside(d, help) || (drop != null && IsInside(d, drop)) || (onBox != null && IsInside(d, onBox)))) return;
+                Fold();
             };
             more.Click += (_, _) =>
             {
