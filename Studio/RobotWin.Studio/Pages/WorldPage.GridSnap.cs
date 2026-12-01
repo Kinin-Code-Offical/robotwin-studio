@@ -171,7 +171,7 @@ namespace RobotWin.Studio.Pages
                 var box = new TextBox { Width = 72, Text = mm.ToString("0.###", CultureInfo.CurrentCulture), TextAlignment = TextAlignment.Right, Margin = new Thickness(0, 0, 10, 0), ToolTip = Lang.T("mm; yazıp Enter") };
                 void Apply()
                 {
-                    if (!double.TryParse(box.Text.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out double v)) return;
+                    if (!RobotWin.Studio.Theme.NumberCheck.TryTake(box, out double v, "mm")) return;   // [k10-k14]
                     set(v);
                     Save();
                 }

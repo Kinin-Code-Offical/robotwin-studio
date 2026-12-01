@@ -401,18 +401,23 @@ namespace RobotWin.Studio.Analysis
             return panel;
         }
 
-        private static double Num(TextBox box, double fallback) =>
-            double.TryParse(box.Text.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out double v) && v > 0 ? v : fallback;
-
-        private static double Any(TextBox box, double fallback) =>
-            double.TryParse(box.Text.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out double v) && !double.IsNaN(v) && !double.IsInfinity(v) ? v : fallback;
+        /// <summary>[k10-k14] The render's numbers, each read as typed or refused with the reason under its box.</summary>
+        private bool ReadNumbers(out double duration, out double stressFps, out double aeroSpeed, out double aeroDir, out double aeroElev)
+        {
+            bool ok = RobotWin.Studio.Theme.NumberCheck.TryTake(_duration, out duration, "s", 0.01, 120);
+            ok &= RobotWin.Studio.Theme.NumberCheck.TryTake(_stressFps, out stressFps, string.Empty, 1, 1000);
+            ok &= RobotWin.Studio.Theme.NumberCheck.TryTake(_aeroSpeed, out aeroSpeed, "m/s", 0.01, 343);
+            ok &= RobotWin.Studio.Theme.NumberCheck.TryTake(_aeroDir, out aeroDir, "°", -360, 360);
+            ok &= RobotWin.Studio.Theme.NumberCheck.TryTake(_aeroElev, out aeroElev, "°", -90, 90);
+            return ok;
+        }
 
         /// <summary>[replay] Inputs of the recorded live run; the render feeds them back at their times.</summary>
         public RobotTwin.CoreSim.Automation.InputJournal? Inputs { get; set; }
 
-        private AnalysisSettings ReadSettings()
+        private AnalysisSettings? ReadSettings()
         {
-            double duration = Math.Min(120, Num(_duration, 2));
+            if (!ReadNumbers(out double duration, out double stressFps, out double aeroSpeed, out double aeroDir, out double aeroElev)) return null;
             var stress = _parts.Children.OfType<CheckBox>().Where(c => c.IsChecked == true).Select(c => (string)c.Tag).Take(12).ToList();
             return new AnalysisSettings
             {
@@ -423,14 +428,14 @@ namespace RobotWin.Studio.Analysis
                 Firmware = true,
                 Stress = _stressOn.IsChecked == true && stress.Count > 0,
                 StressObjects = stress,
-                StressInstants = Math.Max(2, (int)Math.Ceiling(duration * Num(_stressFps, 15))),
+                StressInstants = Math.Max(2, (int)Math.Ceiling(duration * stressFps)),
                 StressTargetCells = 700,
                 Aero = _aero.IsChecked == true,
                 Aero3D = true,
                 AeroTunnel = _tunnel.IsChecked == true,
-                AeroSpeed = Num(_aeroSpeed, 2),
-                AeroDirectionDeg = Any(_aeroDir, 0),
-                AeroElevationDeg = Math.Max(-90, Math.Min(90, Any(_aeroElev, 0))),
+                AeroSpeed = aeroSpeed,
+                AeroDirectionDeg = aeroDir,
+                AeroElevationDeg = aeroElev,
                 AeroResolution = 18,
                 AeroPasses = 15,
                 Thermal = _thermal.IsChecked == true,
@@ -448,6 +453,12 @@ namespace RobotWin.Studio.Analysis
         private async Task Render()
         {
             var s = ReadSettings();
+            if (s == null)
+            {
+                _status.Text = Shell.Lang.T("Bir değer okunamadı: kutunun altındaki nota bakın.");
+                return;
+            }
+
             _cancel = new CancellationTokenSource();
             var token = _cancel.Token;
             _render.Content = "İptal et";
@@ -690,7 +701,7 @@ namespace RobotWin.Studio.Analysis
             return v.ToString(format, CultureInfo.InvariantCulture);
         }
 
-        private static bool TryNumber(TextBox box, out double v) => double.TryParse(box.Text.Trim().Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out v) && double.IsFinite(v);
+        private static bool TryNumber(TextBox box, out double v) => RobotWin.Studio.Theme.NumberCheck.TryTake(box, out v);   // [k10-k14]
 
         /// <summary>The stress range the colours span (Pa): the fixed one when it is valid, else 0 to the render's highest.</summary>
         private (double Low, double High, bool Fixed) StressRange()

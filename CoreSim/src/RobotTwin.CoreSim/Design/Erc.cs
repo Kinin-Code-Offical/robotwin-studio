@@ -134,6 +134,17 @@ namespace RobotTwin.CoreSim.Design
                 {
                     result.Add(new ErcViolation(ErcSeverity.Error, "not-annotated", $"{part.RefDes}: numaralandırılmamış parça (Numaralandır komutunu çalıştırın).", part.Position, part.RefDes));
                 }
+
+                // [k10-k14] a quantity the circuit cannot read ("abc" for a resistance, from an older file or a script): the
+                // simulation would quietly take its own default instead
+                var values = doc.ResolveParameters(library, part);
+                foreach (var p in def.Parameters)
+                {
+                    if (p.Choices != null || p.Unit.Trim().Length == 0 || !values.TryGetValue(p.Key, out var raw) || !NumberInput.Read(p.DefaultValue, p.Unit).Ok) continue;
+                    if (SiValue.TryParse(raw, out _) || NumberInput.Read(raw, p.Unit).Ok) continue;
+                    result.Add(new ErcViolation(ErcSeverity.Warning, "value-unreadable",
+                        $"{part.RefDes}: {p.Label} '{raw}' bir değer olarak okunamıyor; benzetim onun yerine varsayılan bir değer kullanır.", part.Position, part.RefDes));
+                }
             }
 
             foreach (var group in Annotator.Duplicates(doc))

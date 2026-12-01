@@ -110,8 +110,14 @@ namespace RobotWin.Studio.Pages
         private void RunAc()
         {
             if (_acSource?.SelectedItem is not string source || _acOut?.SelectedItem is not string output || _acResult == null || _acGain == null || _acPhase == null) return;
-            if (!double.TryParse(_acFrom!.Text.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out double from) || from <= 0) from = 10;
-            if (!double.TryParse(_acTo!.Text.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out double to) || to <= from) to = from * 1e5;
+            // [k10-k14] the sweep's ends as typed ("10", "100k", "1 MHz"), or no sweep and the reason under the box
+            if (!RobotWin.Studio.Theme.NumberCheck.TryTake(_acFrom!, out double from, "Hz", 1e-3, 1e12)) return;
+            if (!RobotWin.Studio.Theme.NumberCheck.TryTake(_acTo!, out double to, "Hz", 1e-3, 1e12)) return;
+            if (to <= from)
+            {
+                RobotWin.Studio.Theme.NumberCheck.Of(_acTo!).Refused(new RobotTwin.CoreSim.Design.NumberRead(RobotTwin.CoreSim.Design.NumberProblem.BelowMin, from), _acTo!.Text);
+                return;
+            }
             try
             {
                 var compiled = CircuitCompiler.Compile(W.Schematic, W.Library);

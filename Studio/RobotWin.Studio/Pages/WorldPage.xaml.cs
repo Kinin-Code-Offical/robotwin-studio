@@ -494,20 +494,25 @@ namespace RobotWin.Studio.Pages
             var box = new TextBox { Text = value.ToString(format, CultureInfo.InvariantCulture), HorizontalContentAlignment = HorizontalAlignment.Right };
             Grid.SetColumn(box, 1);
             grid.Children.Add(box);
+            // [k10-k14] the label's unit ("Zemin genişliği (m)") may be typed after the value; outside the range is refused with the reason
+            var unit = System.Text.RegularExpressions.Regex.Match(label, @"\(([^()]+)\)\s*$");
+            bool isUnit = unit.Success && unit.Groups[1].Value.Length <= 8 && !unit.Groups[1].Value.Any(c => char.IsDigit(c) || char.IsWhiteSpace(c) || c == '=');
+            var check = Theme.NumberCheck.Attach(box, isUnit ? unit.Groups[1].Value : string.Empty,
+                min <= double.MinValue ? double.NegativeInfinity : min, max >= double.MaxValue ? double.PositiveInfinity : max);
             void Apply()
             {
-                if (double.TryParse(box.Text.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out double v))
+                string shown = value.ToString(format, CultureInfo.InvariantCulture);
+                if (box.Text.Trim() == shown) return;
+                var r = check.Take();
+                if (r.Ok && Math.Abs(r.Value - value) > 1e-12)
                 {
-                    v = Math.Max(min, Math.Min(max, v));
-                    if (Math.Abs(v - value) > 1e-12)
-                    {
-                        value = v;
-                        set(v);
-                    }
+                    value = r.Value;
+                    check.SetQuietly(value.ToString(format, CultureInfo.InvariantCulture));
+                    set(r.Value);
                 }
                 else
                 {
-                    box.Text = value.ToString(format, CultureInfo.InvariantCulture);
+                    check.SetQuietly(shown);
                 }
             }
 
@@ -1159,7 +1164,7 @@ namespace RobotWin.Studio.Pages
                         continue;
                     }
 
-                    if (!double.TryParse(boxes[i].Text.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out vals[i])) return;
+                    if (!Theme.NumberCheck.TryTake(boxes[i], out vals[i])) return;   // [k10-k14] the reason under the box
                 }
 
                 if (Math.Abs(vals[0] - a) > 1e-9 || Math.Abs(vals[1] - b) > 1e-9 || Math.Abs(vals[2] - c) > 1e-9) set(vals[0], vals[1], vals[2]);

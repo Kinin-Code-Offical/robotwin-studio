@@ -36,8 +36,7 @@ namespace RobotWin.Studio.Theme
     /// </summary>
     public static class TableEditor
     {
-        private static double Read(TextBox box, double fallback) =>
-            double.TryParse(box.Text.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out double v) && v > 0 ? v : fallback;
+        private static double Read(TextBox box, double fallback) => NumberCheck.ValueOr(box, fallback, positive: true);   // [k10-k14]
 
         private static string Mm(double v) => v.ToString("0.###", CultureInfo.CurrentCulture);
 

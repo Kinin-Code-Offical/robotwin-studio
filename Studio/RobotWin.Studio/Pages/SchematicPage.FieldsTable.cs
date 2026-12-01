@@ -82,12 +82,18 @@ namespace RobotWin.Studio.Pages
                         {
                             v = v.Trim();
                             if (v.Length == 0 || v == line.Value) return;
-                            // a value with a unit must read as one ("4k7", "100nF", "10kΩ"); anything else is refused
-                            if (param != null && param.Unit is "Ω" or "F" or "H" or "V" or "A" && !SiValue.TryParse(v, out _))
+                            // [k10-k14] a quantity must read as one ("4k7", "100nF", "10kΩ"); anything else is refused with the reason
+                            if (param != null && IsQuantity(param))
                             {
-                                ShowToast(string.Format(Lang.T("'{0}' bir değer olarak okunamadı (ör. 4k7, 100nF)."), v));
-                                Fill();
-                                return;
+                                var r = NumberInput.Read(v, param.Unit, QuantityMin(param.Unit));
+                                if (!r.Ok)
+                                {
+                                    ShowToast(Theme.NumberCheck.Message(r, v, param.Unit));
+                                    Fill();
+                                    return;
+                                }
+
+                                v = StoredQuantity(v, r.Value);
                             }
 
                             W.BeginChange();

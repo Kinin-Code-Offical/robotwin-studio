@@ -883,7 +883,8 @@ namespace RobotWin.Studio.Modeling
                 return b;
             }
 
-            static bool Read(TextBox b, out double v) => double.TryParse(b.Text.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out v);
+            static bool Read(TextBox b, out double v, double min = double.NegativeInfinity, double max = double.PositiveInfinity, bool whole = false) =>
+                RobotWin.Studio.Theme.NumberCheck.TryTake(b, out v, string.Empty, min, max, whole);   // [k10-k14] refused with the reason under the box
             var count = Box("Adet", _patternCount, "", "Kaç tane (aslı dahil)");
             TextBox? dx = null, dy = null, angle = null;
             if (centre == null)
@@ -903,7 +904,7 @@ namespace RobotWin.Studio.Modeling
             };
             go.Click += (_, _) =>
             {
-                if (!Read(count, out double n) || n < 2 || n > 500) return;
+                if (!Read(count, out double n, 2, 500, whole: true)) return;
                 _patternCount = (int)Math.Round(n);
                 string? why = null;
                 var ids = ents.Select(e => e.Id).ToList();
@@ -1063,7 +1064,7 @@ namespace RobotWin.Studio.Modeling
                     var b = new Button { Content = name, ToolTip = tip, Style = R<Style>("Btn.Ghost"), Margin = new Thickness(0, 0, 6, 0), Padding = new Thickness(8, 4, 8, 4) };
                     b.Click += (_, _) =>
                     {
-                        if (!double.TryParse(size.Text.Replace(',', '.'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double v) || v <= 0) return;
+                        if (!RobotWin.Studio.Theme.NumberCheck.TryTake(size, out double v, positive: true)) return;
                         _cornerSize = v;
                         string? why = null;
                         Change(name, () =>
@@ -1198,8 +1199,8 @@ namespace RobotWin.Studio.Modeling
                     var box = new TextBox { Text = F(c.Value), Width = 70, Margin = new Thickness(6, 0, 4, 0), VerticalContentAlignment = VerticalAlignment.Center, Padding = new Thickness(4, 2, 4, 2) };
                     void Set()
                     {
-                        if (!double.TryParse(box.Text.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out double v)) return;
-                        if (c.Kind is not (SketchConstraintKind.Angle or SketchConstraintKind.HorizontalDistance or SketchConstraintKind.VerticalDistance) && v <= 0) return;
+                        bool signed = c.Kind is SketchConstraintKind.Angle or SketchConstraintKind.HorizontalDistance or SketchConstraintKind.VerticalDistance;
+                        if (!RobotWin.Studio.Theme.NumberCheck.TryTake(box, out double v, positive: !signed)) return;
                         if (Math.Abs(v - c.Value) < 1e-12) return;
                         Change(KindName(c.Kind), () => c.Value = v);
                     }

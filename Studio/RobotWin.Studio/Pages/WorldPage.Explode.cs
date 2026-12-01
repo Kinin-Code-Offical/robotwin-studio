@@ -29,8 +29,7 @@ namespace RobotWin.Studio.Pages
         /// <summary>[palette] Opens the exploded view.</summary>
         public void OpenExplode() => OnExplode(this, new RoutedEventArgs());
 
-        private static double Mm(TextBox box, double fallback) =>
-            double.TryParse(box.Text.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out double v) && v >= 0 ? v : fallback;
+        private static double Mm(TextBox box, double fallback) => RobotWin.Studio.Theme.NumberCheck.ValueOr(box, fallback, "mm", 0);   // [k10-k14]
 
         private static string Fmt(double v) => v.ToString(v < 10 ? "0.##" : "0.#", CultureInfo.CurrentCulture);
 

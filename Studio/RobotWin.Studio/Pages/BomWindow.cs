@@ -121,7 +121,7 @@ namespace RobotWin.Studio.Pages
             return sp;
         }
 
-        private int Boards => int.TryParse(_boards.Text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int n) && n > 0 ? n : 1;
+        private int Boards => (int)RobotWin.Studio.Theme.NumberCheck.ValueOr(_boards, 1, string.Empty, 1, 1e6, whole: true);   // [k10-k14]
 
         private void Settings()
         {
@@ -156,11 +156,13 @@ namespace RobotWin.Studio.Pages
                 Put(Cell(line.Value, false), row, 2);
                 Put(Cell(line.Footprint, false), row, 3);
 
-                TextBox Edit(string text, int col, Action<BomSource, string> set)
+                TextBox Edit(string text, int col, Action<BomSource, string> set, bool number = false, bool whole = false)
                 {
                     var box = new TextBox { Text = text, Margin = new Thickness(0, 1, 6, 1) };
                     box.LostFocus += (_, _) =>
                     {
+                        // [k10-k14] a price or a quantity reads as one (or is left empty), else it is refused with the reason
+                        if (number && box.Text.Trim().Length > 0 && !RobotWin.Studio.Theme.NumberCheck.TryTake(box, out _, string.Empty, 0, 1e9, whole)) return;
                         var s = BomSourcing.SourceOf(_doc, _library, line);
                         var copy = new BomSource { Manufacturer = s.Manufacturer, Mpn = s.Mpn, Supplier = s.Supplier, SupplierPn = s.SupplierPn, UnitPrice = s.UnitPrice, MinimumOrder = s.MinimumOrder };
                         set(copy, box.Text.Trim());
@@ -180,9 +182,9 @@ namespace RobotWin.Studio.Pages
                 supplierBox.ToolTip = Shell.Lang.T("Tedarikçi adı: LCSC (JLCPCB), Digi-Key ve Mouser için sipariş dosyası da çıkar");
                 Edit(source.SupplierPn, 7, (s, v) => s.SupplierPn = v);
                 Edit(source.UnitPrice > 0 ? source.UnitPrice.ToString("0.####", CultureInfo.InvariantCulture) : string.Empty, 8,
-                    (s, v) => s.UnitPrice = double.TryParse(v.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out double p) && p > 0 ? p : 0);
+                    (s, v) => s.UnitPrice = RobotTwin.CoreSim.Design.NumberInput.Read(v, string.Empty, 0) is { Ok: true } p ? p.Value : 0, number: true);
                 Edit(source.MinimumOrder > 1 ? source.MinimumOrder.ToString(CultureInfo.InvariantCulture) : string.Empty, 9,
-                    (s, v) => s.MinimumOrder = int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out int m) && m > 1 ? m : 1);
+                    (s, v) => s.MinimumOrder = RobotTwin.CoreSim.Design.NumberInput.Read(v, string.Empty, 1, 1e9, whole: true) is { Ok: true } m ? (int)m.Value : 1, number: true, whole: true);
                 var order = Cell(string.Empty, false);
                 var cost = Cell(string.Empty, false);
                 _orderCells.Add(order);

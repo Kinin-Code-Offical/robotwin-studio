@@ -1,23 +1,23 @@
 using System;
 using System.Globalization;
-using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using RobotTwin.CoreSim.Design;
 
 namespace RobotWin.Studio.Theme
 {
     /// <summary>
     /// [slider-input] A slider's typed twin: a box beside it shows the value with its unit and takes a typed one, so a
     /// value can be given to the millimetre instead of dragged (SolidWorks' and Fusion's spin boxes beside their sliders).
-    /// Enter or leaving the box applies it (clamped to the slider's range), Esc puts back the shown value, ↑/↓ step by the
-    /// slider's small change (Shift: the large change). A slider whose value is not what is typed (a log scale, a fraction
-    /// shown as a percent) gives the two conversions.
+    /// Enter or leaving the box applies it, Esc puts back the shown value, ↑/↓ step by the slider's small change (Shift:
+    /// the large change). A slider whose value is not what is typed (a log scale, a fraction shown as a percent) gives the
+    /// two conversions. [k10-k14] The typed value is read by <see cref="NumberInput"/> and must lie in the slider's range:
+    /// "abc", "12abc", "∞" or a value beyond the ends is refused with the reason under the box (<see cref="NumberCheck"/>),
+    /// not clamped or picked out of the text.
     /// </summary>
     public static class SliderInput
     {
-        private static readonly Regex Number = new Regex(@"[-+]?\d+(?:[.,]\d+)?", RegexOptions.CultureInvariant);
-
         /// <summary>A new box for a slider.</summary>
         public static TextBox Create(Slider slider, string format, string unit = "", Func<double, double>? toShown = null, Func<double, double>? fromShown = null,
             Action? committed = null, double width = 72)
@@ -31,13 +31,15 @@ namespace RobotWin.Studio.Theme
         public static void Attach(Slider slider, TextBox box, string format, string unit = "", Func<double, double>? toShown = null, Func<double, double>? fromShown = null,
             Action? committed = null)
         {
-            toShown ??= v => v;
-            fromShown ??= v => v;
-            Attach(slider, box, v => toShown(v).ToString(format, CultureInfo.CurrentCulture) + unit, text =>
+            var to = toShown ?? (v => v);
+            var from = fromShown ?? (v => v);
+            Attach(slider, box, v => to(v).ToString(format, CultureInfo.CurrentCulture) + unit, text =>
             {
-                var m = Number.Match(text);
-                return m.Success && double.TryParse(m.Value.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out double typed) ? fromShown(typed) : null;
-            }, committed);
+                // the range in the shown unit (a percent of a fraction, a distance on a log scale)
+                double a = to(slider.Minimum), b = to(slider.Maximum);
+                var r = NumberInput.Read(text, unit.Trim(), Math.Min(a, b), Math.Max(a, b));
+                return r.Ok ? new NumberRead(from(r.Value)) : r;
+            }, committed, unit.Trim());
         }
 
         /// <summary>
@@ -53,17 +55,32 @@ namespace RobotWin.Studio.Theme
 
         public static void AttachLength(Slider slider, TextBox box, Action? committed = null)
         {
-            var show = Attach(slider, box, v => RobotWin.Studio.Shell.LengthUnits.Format(v), text => RobotWin.Studio.Shell.LengthUnits.TryParse(text, out double mm) ? mm : null, committed);
+            var show = Attach(slider, box, v => RobotWin.Studio.Shell.LengthUnits.Format(v), text =>
+            {
+                var plain = NumberInput.Read(text);
+                if (plain.Problem is NumberProblem.Separators or NumberProblem.NotFinite or NumberProblem.Empty) return plain;
+                return RobotWin.Studio.Shell.LengthUnits.TryParse(text, out double mm, t =>
+                    {
+                        var x = NumberInput.Read(t);
+                        return (x.Ok, x.Value);
+                    })
+                    ? NumberInput.Check(mm, slider.Minimum, slider.Maximum)
+                    : new NumberRead(NumberProblem.NotANumber);
+            }, committed, "mm");
             EventHandler follow = (_, _) => show();
             box.Loaded += (_, _) => RobotWin.Studio.Shell.LengthUnits.Changed += follow;
             box.Unloaded += (_, _) => RobotWin.Studio.Shell.LengthUnits.Changed -= follow;
         }
 
-        /// <summary>The core: shows the slider's value through <paramref name="show"/>, reads a typed one through <paramref name="parse"/> (null: not a value). Returns its "show again".</summary>
-        public static Action Attach(Slider slider, TextBox box, Func<double, string> show, Func<string, double?> parse, Action? committed = null)
+        /// <summary>
+        /// The core: shows the slider's value through <paramref name="show"/>, reads a typed one through <paramref name="read"/>
+        /// (in the slider's own values, its range checked). Returns its "show again".
+        /// </summary>
+        public static Action Attach(Slider slider, TextBox box, Func<double, string> show, Func<string, NumberRead> read, Action? committed = null, string unit = "")
         {
             if (box.ToolTip == null) box.ToolTip = RobotWin.Studio.Shell.Lang.T("Değeri yazıp Enter'a basın · ↑/↓ adım (Shift: büyük adım)");
-            void Show() => box.Text = show(slider.Value);
+            var check = NumberCheck.Attach(box, unit, read);
+            void Show() => check.SetQuietly(show(slider.Value));
             Show();
             slider.ValueChanged += (_, _) =>
             {
@@ -72,13 +89,15 @@ namespace RobotWin.Studio.Theme
 
             bool Apply()
             {
-                if (parse(box.Text) is not double v || double.IsNaN(v) || double.IsInfinity(v))
+                if (box.Text.Trim() == show(slider.Value).Trim()) return false;   // nothing typed
+                var r = check.Take();
+                if (!r.Ok)
                 {
                     Show();
                     return false;
                 }
 
-                v = Math.Max(slider.Minimum, Math.Min(slider.Maximum, v));
+                double v = Math.Max(slider.Minimum, Math.Min(slider.Maximum, r.Value));   // the shown-unit round trip's last bit
                 bool changed = Math.Abs(v - slider.Value) > 1e-12;
                 slider.Value = v;
                 Show();

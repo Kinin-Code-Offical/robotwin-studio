@@ -293,7 +293,7 @@ namespace RobotWin.Studio.Simulation
             baud.KeyDown += (_, e) =>
             {
                 if (e.Key != System.Windows.Input.Key.Enter) return;
-                if (double.TryParse(baud.Text.Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double b) && b > 0) Scope.DecodeBaud = b;
+                if (RobotWin.Studio.Theme.NumberCheck.TryTake(baud, out double b, string.Empty, 50, 1e8)) Scope.DecodeBaud = b;   // [k10-k14]
                 Changed();
             };
             baudRow.Children.Add(baud);

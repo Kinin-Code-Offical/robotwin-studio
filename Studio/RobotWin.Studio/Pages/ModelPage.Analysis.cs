@@ -165,8 +165,7 @@ namespace RobotWin.Studio.Pages
 
         private void ApplyDraftAngle()
         {
-            if (double.TryParse(AnalysisAngle.Text.Replace('°', ' ').Trim().Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out double v) && v >= 0 && v < 90)
-                _draftAngle = v;
+            if (RobotWin.Studio.Theme.NumberCheck.TryTake(AnalysisAngle, out double v, "°", 0, 89.9)) _draftAngle = v;   // [k10-k14] else the reason under the box
             AnalysisAngle.Text = _draftAngle.ToString("0.##", CultureInfo.CurrentCulture);
             if (_vp.Analysis != null) UpdateAnalysis();
         }

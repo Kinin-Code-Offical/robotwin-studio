@@ -5,12 +5,17 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using RobotTwin.CoreSim.Design;
+using RobotWin.Studio.Theme;
 
 namespace RobotWin.Studio.Modeling
 {
     /// <summary>
     /// Label + numeric text box. Dragging the label left/right scrubs the value (Shift = fine,
-    /// Ctrl = whole steps), Enter or leaving the box commits the typed value.
+    /// Ctrl = whole steps), Enter or leaving the box commits the typed value. [k10-k14] A typed value is read by
+    /// <see cref="NumberInput"/> (arithmetic, SI prefixes for electrical units, the unit after it, one decimal separator)
+    /// and must lie in [<see cref="Min"/>, <see cref="Max"/>]: anything else is refused with the reason under the box
+    /// (<see cref="NumberCheck"/>), never clamped or guessed; the note also echoes how a value reads ("= 25.4 mm").
     /// </summary>
     public sealed class NumberField : Grid
     {
@@ -22,6 +27,7 @@ namespace RobotWin.Studio.Modeling
         private Point? _drag;
         private double _dragStart;
         private bool _scrubbing;
+        private readonly NumberCheck _check;
 
         public NumberField(string label, double value, string unit = "", double step = 0.5, int decimals = 2)
         {
@@ -48,6 +54,7 @@ namespace RobotWin.Studio.Modeling
             SetColumn(_box, 1);
             Children.Add(_label);
             Children.Add(_box);
+            _check = NumberCheck.Attach(_box, unit, ReadTyped);
             Show();
             if (IsLength)
             {
@@ -174,9 +181,30 @@ namespace RobotWin.Studio.Modeling
             else Scrubbed?.Invoke(v);
         }
 
-        private void Show() => _box.Text = IsLength && !Integer
+        private void Show() => _check.SetQuietly(Shown());
+
+        private string Shown() => IsLength && !Integer
             ? RobotWin.Studio.Shell.LengthUnits.Format(_value, Decimals, CultureInfo.InvariantCulture)
             : Format(_value) + (Unit.Length > 0 ? " " + Unit : string.Empty);
+
+        /// <summary>[k10-k14] The box's text as this field reads it (a formula being typed is not read here).</summary>
+        private NumberRead ReadTyped(string text)
+        {
+            string raw = text.Trim();
+            if (FormulaCommitted != null && raw.StartsWith("=", StringComparison.Ordinal)) return new NumberRead(NumberProblem.Empty);
+            if (IsLength && !Integer)
+            {
+                // [units] "25.4 mm", "1 in", "2*3 cm" or a bare number in the chosen unit
+                if (raw.Length == 0) return new NumberRead(NumberProblem.Empty);
+                var r = NumberInput.Read(raw, string.Empty, double.NegativeInfinity, double.PositiveInfinity);
+                if (r.Problem == NumberProblem.Separators || r.Problem == NumberProblem.NotFinite) return r;
+                return RobotWin.Studio.Shell.LengthUnits.TryParse(raw, out double mm, s => (TryEval(s, out double x), x))
+                    ? NumberInput.Check(mm, Min, Max, Integer)
+                    : new NumberRead(NumberProblem.NotANumber);
+            }
+
+            return NumberInput.Read(raw, Unit, Min, Max, Integer);
+        }
 
         private string Format(double v) => Integer ? v.ToString("0", CultureInfo.InvariantCulture) : v.ToString("0." + new string('#', Math.Max(1, Decimals)), CultureInfo.InvariantCulture);
 
@@ -191,46 +219,35 @@ namespace RobotWin.Studio.Modeling
                 return;
             }
 
-            if (IsLength && !Integer)
+            if (raw == Shown().Trim()) return;   // nothing typed: the value stays as it is
+            var r = ReadTyped(raw);
+            if (!r.Ok)
             {
-                // [units] "25.4 mm", "1 in", "2*3 cm" or a bare number in the chosen unit
-                if (RobotWin.Studio.Shell.LengthUnits.TryParse(raw, out double mm, s => (TryEval(s, out double x), x)))
-                {
-                    if (_formula != null && FormulaCommitted != null) FormulaCommitted(null);
-                    if (Math.Abs(mm - _value) > 1e-12) SetValue(mm, true);
-                    else Show();
-                }
-                else Show();
+                // [k10-k14] refused, with the reason under the box; the value stays
+                Show();
+                _check.Refused(r, raw);
                 return;
             }
 
-            string t = _box.Text.Replace(Unit, string.Empty).Replace("°", string.Empty).Replace("%", string.Empty).Trim();
-            if (TryEval(t, out double v))
+            _check.Hide();
+            if (_formula != null && FormulaCommitted != null)
             {
-                if (_formula != null && FormulaCommitted != null)
-                {
-                    // A plain number in place of the formula: the formula goes, the number stays.
-                    FormulaCommitted(null);
-                    SetValue(v, true);
-                    return;
-                }
+                // A plain number in place of the formula: the formula goes, the number stays.
+                FormulaCommitted(null);
+                SetValue(r.Value, true);
+                return;
             }
 
-            if (TryEval(t, out v))
-            {
-                if (Math.Abs(v - _value) > 1e-12) SetValue(v, true);
-                else Show();
-            }
+            if (Math.Abs(r.Value - _value) > 1e-12) SetValue(r.Value, true);
             else Show();
         }
 
-        /// <summary>Numbers and arithmetic ("20*2", "100/3", "2,5", "sqrt(2)*10"): Modeling/Expressions.cs.</summary>
+        /// <summary>Numbers and arithmetic ("20*2", "100/3", "2,5", "sqrt(2)*10"), finite only: <see cref="NumberInput"/>.</summary>
         internal static bool TryEval(string text, out double value)
         {
-            value = 0;
-            if (string.IsNullOrWhiteSpace(text)) return false;
-            if (double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out value)) return true;
-            return RobotTwin.CoreSim.Modeling.Expression.TryEvaluate(text, null, out value, out _);
+            var r = NumberInput.Read(text);
+            value = r.Ok ? r.Value : 0;
+            return r.Ok;
         }
     }
 
@@ -256,6 +273,7 @@ namespace RobotWin.Studio.Modeling
             if (!string.IsNullOrEmpty(message))
                 panel.Children.Add(new TextBlock { Text = message, Style = (Style)Application.Current.FindResource("Text.Body"), Margin = new Thickness(0, 6, 0, 12) });
             var boxes = new List<TextBox>();
+            var checks = new List<NumberCheck>();
             foreach (var (label, value) in fields)
             {
                 var row = new Grid { Margin = new Thickness(0, 4, 0, 0) };
@@ -267,6 +285,7 @@ namespace RobotWin.Studio.Modeling
                 row.Children.Add(box);
                 panel.Children.Add(row);
                 boxes.Add(box);
+                checks.Add(NumberCheck.Attach(box));
             }
 
             var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 18, 0, 0) };
@@ -277,12 +296,15 @@ namespace RobotWin.Studio.Modeling
                 var vals = new double[boxes.Count];
                 for (int i = 0; i < boxes.Count; i++)
                 {
-                    if (!NumberField.TryEval(boxes[i].Text.Replace(',', '.'), out vals[i]))
+                    var r = checks[i].Take();
+                    if (!r.Ok)
                     {
                         boxes[i].Focus();
                         boxes[i].SelectAll();
                         return;
                     }
+
+                    vals[i] = r.Value;
                 }
 
                 result = vals;

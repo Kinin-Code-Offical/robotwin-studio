@@ -567,18 +567,19 @@ namespace RobotWin.Studio.Pages
         private FrameworkElement Number(string label, double value, Action<double> set, double min, double max, string? help = null)
         {
             var tb = new TextBox { Text = value.ToString("0.##", CultureInfo.InvariantCulture) };
+            var unit = System.Text.RegularExpressions.Regex.Match(label, @"\(([^()\d=\s]{1,8})\)\s*$");
             void Apply()
             {
-                if (double.TryParse(tb.Text.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out double v) && v >= min && v <= max)
+                if (tb.Text.Trim() == value.ToString("0.##", CultureInfo.InvariantCulture)) return;
+                // [k10-k14] read as typed within the range, or refused with the reason under the box
+                if (RobotWin.Studio.Theme.NumberCheck.TryTake(tb, out double v, unit.Success ? unit.Groups[1].Value : string.Empty, min, max))
                 {
+                    value = v;
                     set(v);
                     Saved();
                 }
-                else
-                {
-                    tb.Text = value.ToString("0.##", CultureInfo.InvariantCulture);
-                    Workspace.Current.Status = $"{label}: {min}…{max} arasında bir sayı girin";
-                }
+
+                tb.Text = value.ToString("0.##", CultureInfo.InvariantCulture);
             }
 
             tb.LostKeyboardFocus += (_, _) => Apply();

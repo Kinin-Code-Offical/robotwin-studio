@@ -32,7 +32,7 @@ namespace RobotWin.Studio.Pages
                 foreach (var triple in box.Text.Split(new[] { ';', '\n' }, StringSplitOptions.RemoveEmptyEntries))
                 {
                     var xyz = triple.Split(',');
-                    if (xyz.Length != 3 || !xyz.All(v => double.TryParse(v.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out _)))
+                    if (xyz.Length != 3 || !xyz.All(v => RobotTwin.CoreSim.Design.NumberInput.Read(v).Ok))
                     {
                         _ed.Status("Yol okunamadı: her nokta \"x,y,z\" biçiminde, noktalar ';' ile ayrılmalı");
                         return;

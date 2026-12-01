@@ -824,6 +824,26 @@ namespace RobotWin.Studio.Pages
                     combo.SelectionChanged += (_, _) => SetParameter(part, p.Key, combo.SelectedItem as string ?? string.Empty);
                     editor = combo;
                 }
+                else if (IsQuantity(p))
+                {
+                    // [k10-k14] a quantity: read as one ("4k7", "100n", "12 V"), echoed ("= 4.7 kΩ"), refused with the reason
+                    var box = new TextBox { Text = current, IsEnabled = !locked };
+                    var check = QuantityCheck(box, p);
+                    Commit(box, value =>
+                    {
+                        value = value.Trim();
+                        if (value == current) return;
+                        var r = check.Take();
+                        if (!r.Ok)
+                        {
+                            check.SetQuietly(current);
+                            return;
+                        }
+
+                        SetParameter(part, p.Key, StoredQuantity(value, r.Value));
+                    });
+                    editor = box;
+                }
                 else
                 {
                     var box = new TextBox { Text = current, IsEnabled = !locked };
@@ -872,13 +892,18 @@ namespace RobotWin.Studio.Pages
                     row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.1, GridUnitType.Star) });
                     row.Children.Add(new TextBlock { Text = $"{label} ({unit})", Style = (Style)FindResource("Text.Body"), VerticalAlignment = VerticalAlignment.Center });
                     var box = new TextBox { Text = get().ToString("0.###", CultureInfo.InvariantCulture) };
+                    var check = NumberCheck.Attach(box, unit, 0);   // [k10-k14] refused with the reason, not ignored
                     Commit(box, v =>
                     {
-                        if (SiValue.TryParse(v, out double x) && x >= 0)
+                        if (v.Trim() == get().ToString("0.###", CultureInfo.InvariantCulture)) return;
+                        var r = check.Take();
+                        if (r.Ok)
                         {
-                            set(x);
+                            set(r.Value);
                             W.Simulation.Simulator?.NotifyDiscontinuity();
                         }
+
+                        check.SetQuietly(get().ToString("0.###", CultureInfo.InvariantCulture));
                     });
                     Grid.SetColumn(box, 1);
                     row.Children.Add(box);
@@ -1197,7 +1222,8 @@ namespace RobotWin.Studio.Pages
             Grid.SetColumn(seed, 1);
             Commit(seed, v =>
             {
-                if (int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out int n) && n != (W.Schematic.Tolerances?.Seed ?? 1)) SetTolerances(s => s.Seed = n);
+                if (v.Trim() == (W.Schematic.Tolerances?.Seed ?? 1).ToString(CultureInfo.InvariantCulture)) return;
+                if (NumberCheck.TryTake(seed, out double d, string.Empty, int.MinValue, int.MaxValue, whole: true) && (int)d != (W.Schematic.Tolerances?.Seed ?? 1)) SetTolerances(s => s.Seed = (int)d);
             });
             row.Children.Add(seed);
             var dice = new Button { Content = "Yeni", Margin = new Thickness(6, 0, 0, 0), IsEnabled = !locked, ToolTip = "Rastgele yeni bir tohum: başka bir 'üretilmiş kart'" };
@@ -1487,6 +1513,7 @@ namespace RobotWin.Studio.Pages
 
         private ComboBox _mcNet = null!, _mcMetric = null!;
         private TextBox _mcRuns = null!, _mcDuration = null!, _mcFrom = null!;
+        private NumberCheck _mcRunsCheck = null!, _mcDurationCheck = null!, _mcFromCheck = null!;
         private Button _mcRun = null!;
         private TextBlock _mcProgress = null!;
 
@@ -1513,6 +1540,9 @@ namespace RobotWin.Studio.Pages
             _mcDuration = (TextBox)Field("Süre", new TextBox { Text = "20m" });
             _mcFrom = (TextBox)Field("Ölçüm başı", new TextBox { Text = "10m" });
             _mcRuns = (TextBox)Field("Koşu (N)", new TextBox { Text = (W.Schematic.Tolerances?.Runs ?? 50).ToString(CultureInfo.InvariantCulture) });
+            _mcDurationCheck = NumberCheck.Attach(_mcDuration, "s", 1e-5, 1e4);   // [k10-k14]
+            _mcFromCheck = NumberCheck.Attach(_mcFrom, "s", 0, 1e4);
+            _mcRunsCheck = NumberCheck.Attach(_mcRuns, string.Empty, 2, 2000, whole: true);
             var buttons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 4, 0, 6) };
             _mcRun = new Button { Content = "Çalıştır", Style = (Style)FindResource("Btn.Primary"), Padding = new Thickness(14, 3, 14, 3) };
             _mcRun.Click += (_, _) => RunMonteCarlo();
@@ -1548,13 +1578,23 @@ namespace RobotWin.Studio.Pages
                 return;
             }
 
+            // [k10-k14] the run's numbers read as typed, or the run waits with the reason under the box
+            var duration = _mcDurationCheck.Take();
+            var from = _mcFromCheck.Take();
+            var runs = _mcRunsCheck.Take();
+            if (!duration.Ok || !from.Ok || !runs.Ok)
+            {
+                _mcProgress.Text = Lang.T("Bir değer okunamadı: kutunun altındaki nota bakın.");
+                return;
+            }
+
             var options = new MonteCarloOptions
             {
                 Net = net,
                 Metric = (MonteCarloMetric)Math.Max(0, _mcMetric.SelectedIndex),
-                Duration = Math.Max(1e-5, SiValue.Parse(_mcDuration.Text, 20e-3)),
-                MeasureFrom = Math.Max(0, SiValue.Parse(_mcFrom.Text, 0)),
-                Runs = Math.Max(2, Math.Min(2000, (int)SiValue.Parse(_mcRuns.Text, 50))),
+                Duration = duration.Value,
+                MeasureFrom = from.Value,
+                Runs = (int)runs.Value,
                 Seed = W.Schematic.Tolerances?.Seed ?? 1,
                 MaxStep = Math.Min(AppSettings.Current.MaxStep, 1e-4),
                 AmbientC = AppSettings.Current.AmbientTempC

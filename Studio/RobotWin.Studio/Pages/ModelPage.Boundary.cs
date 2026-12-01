@@ -39,13 +39,14 @@ namespace RobotWin.Studio.Pages
                 var values = new List<double>();
                 foreach (var part in box.Text.Split(new[] { ';', '\n' }, StringSplitOptions.RemoveEmptyEntries))
                 {
-                    if (!double.TryParse(part.Trim().Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out double v))
+                    var read = RobotTwin.CoreSim.Design.NumberInput.Read(part);   // [k10-k14] finite numbers only
+                    if (!read.Ok)
                     {
                         _ed.Status("Yükseklikler okunamadı: sayılar ';' ile ayrılmalı");
                         return;
                     }
 
-                    values.Add(v);
+                    values.Add(read.Value);
                 }
 
                 if (values.Count != spec.Sections!.Count)

@@ -675,8 +675,11 @@ namespace RobotWin.Studio.Pages
                 foreach (var pair in box.Text.Split(new[] { ';', '\n' }, StringSplitOptions.RemoveEmptyEntries))
                 {
                     var xy = pair.Split(',');
-                    if (xy.Length != 2 || !double.TryParse(xy[0].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out double r) ||
-                        !double.TryParse(xy[1].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out double z))
+                    // [k10-k14] finite numbers only
+                    var rr = xy.Length == 2 ? RobotTwin.CoreSim.Design.NumberInput.Read(xy[0]) : default;
+                    var zz = xy.Length == 2 ? RobotTwin.CoreSim.Design.NumberInput.Read(xy[1]) : default;
+                    double r = rr.Value, z = zz.Value;
+                    if (xy.Length != 2 || !rr.Ok || !zz.Ok)
                     {
                         _ed.Status("Profil okunamadı: her nokta \"r,z\" biçiminde, noktalar ';' ile ayrılmalı");
                         return;

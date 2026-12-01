@@ -276,7 +276,7 @@ namespace RobotWin.Studio.Pages
             var step = new TextBox { Text = s.WorldGridMm.ToString("0.###", CultureInfo.CurrentCulture), Width = 46, TextAlignment = TextAlignment.Right, Margin = new Thickness(2), VerticalAlignment = VerticalAlignment.Center, ToolTip = Lang.T("Taşıma adımı (mm); yazıp Enter") };
             void Apply()
             {
-                if (!double.TryParse(step.Text.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out double v) || v < 0) return;
+                if (!RobotWin.Studio.Theme.NumberCheck.TryTake(step, out double v, "mm", 0, 1e4)) return;   // [k10-k14]
                 s.WorldGridMm = v;
                 s.Save();
                 ApplyGridSettings();

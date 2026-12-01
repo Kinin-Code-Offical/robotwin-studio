@@ -123,7 +123,8 @@ namespace RobotWin.Studio.World
                     box.KeyDown += (_, e) =>
                     {
                         if (e.Key != Key.Enter) return;
-                        if (double.TryParse(box.Text.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out double v)) Write(w.Variable, Math.Max(w.Min, Math.Min(w.Max, v)));
+                        // [k10-k14] as an operator panel does: a value outside the widget's range is refused, not clamped
+                        if (RobotWin.Studio.Theme.NumberCheck.TryTake(box, out double v, string.Empty, w.Min < w.Max ? w.Min : double.NegativeInfinity, w.Min < w.Max ? w.Max : double.PositiveInfinity)) Write(w.Variable, v);
                     };
                     refresh.Add(() =>
                     {

@@ -26,8 +26,13 @@ namespace RobotWin.Studio.Pcb
 
         public static TextBlock Body(string text) => new TextBlock { Text = text, Style = S("Text.Body") };
 
-        public static bool TryParse(string text, out double v) =>
-            double.TryParse((text ?? string.Empty).Trim().Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out v);
+        /// <summary>[k10-k14] A typed number read the app's one way (<see cref="RobotTwin.CoreSim.Design.NumberInput"/>).</summary>
+        public static bool TryParse(string text, out double v)
+        {
+            var r = RobotTwin.CoreSim.Design.NumberInput.Read(text);
+            v = r.Ok ? r.Value : 0;
+            return r.Ok;
+        }
 
         public static string Fmt(double v) => v.ToString("0.####", CultureInfo.InvariantCulture);
 
@@ -50,20 +55,25 @@ namespace RobotWin.Studio.Pcb
         {
             var box = new TextBox { Text = Fmt(value) };
             double current = value;
+            // [k10-k14] outside the range or unreadable: refused with the reason under the box
+            var check = RobotWin.Studio.Theme.NumberCheck.Attach(box, string.Empty, t =>
+            {
+                var r = RobotTwin.CoreSim.Design.NumberInput.Read(t, string.Empty, min, max);
+                return r.Ok && !allowZero && r.Value <= min
+                    ? new RobotTwin.CoreSim.Design.NumberRead(min == 0 ? RobotTwin.CoreSim.Design.NumberProblem.NotPositive : RobotTwin.CoreSim.Design.NumberProblem.BelowMin, min)
+                    : r;
+            });
             void Commit()
             {
-                if (TryParse(box.Text, out double v) && (v > min || allowZero && v >= min) && v <= max)
+                if (box.Text.Trim() == Fmt(current)) return;
+                var r = check.Take();
+                if (r.Ok && Math.Abs(r.Value - current) > 1e-12)
                 {
-                    if (Math.Abs(v - current) > 1e-12)
-                    {
-                        current = v;
-                        commit(v);
-                    }
+                    current = r.Value;
+                    commit(r.Value);
                 }
-                else
-                {
-                    box.Text = Fmt(current);
-                }
+
+                check.SetQuietly(Fmt(current));
             }
 
             box.KeyDown += (_, e) =>

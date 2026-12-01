@@ -1813,7 +1813,8 @@ asamalar:
     ayrinti: Birim, aralık, SI öneki ve "= 1 mΩ" yankısı; dirence "abc" yazılınca sessizce 1 kΩ olmasın; tek ondalık ayırıcı politikası.
     alan: Arayüz
     oncelik: P1
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-01
     kaynak: K10
     dis: 7.5, 14.6, 16.5
   - id: k4-k5

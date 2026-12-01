@@ -70,7 +70,8 @@ namespace RobotWin.Studio.Pages
                 spec.Type = type.SelectedItem is ComboBoxItem { Tag: HoleType t } ? t : HoleType.Clearance;
                 spec.Size = size.SelectedItem is ComboBoxItem { Tag: string s } ? s : "M3";
                 spec.Fit = fit.SelectedItem is ComboBoxItem { Tag: HoleFit f } ? f : HoleFit.Normal;
-                spec.Depth = double.TryParse(depth.Text.Replace(',', '.'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double d) && d > 0 ? d : 0;
+                // [k10-k14] an unreadable depth keeps the last one (the note under the box says why), not "through"
+                if (RobotWin.Studio.Theme.NumberCheck.Of(depth, "mm", 0, 1e4).Peek() is { Ok: true } d) spec.Depth = d.Value;
                 fit.IsEnabled = spec.Type is HoleType.Clearance or HoleType.Counterbore or HoleType.Countersink;
                 summary.Text = Lang.T(HoleWizard.Describe(spec));
             }

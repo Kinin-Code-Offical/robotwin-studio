@@ -150,8 +150,8 @@ namespace RobotWin.Studio.Analysis
             return g;
         }
 
-        private static double Num(TextBox b, double fallback) =>
-            double.TryParse(b.Text.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out double v) && !double.IsNaN(v) ? v : fallback;
+        // [k10-k14] a box that does not read keeps the tuner on its default, with the reason under the box
+        private static double Num(TextBox b, double fallback) => RobotWin.Studio.Theme.NumberCheck.ValueOr(b, fallback);
 
         private double Period => Math.Max(0.001, Num(_period, 10) / 1000);
         private double UMin => _reverse.IsChecked == true || Position ? -255 : 0;

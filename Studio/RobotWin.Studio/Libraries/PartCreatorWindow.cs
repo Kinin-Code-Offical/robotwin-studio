@@ -453,8 +453,9 @@ namespace RobotWin.Studio.Libraries
                 count,
                 Btn("Toplu ekle", () =>
                 {
-                    if (int.TryParse(count.Text, out int n) && n > 0 && n <= 512)
+                    if (RobotWin.Studio.Theme.NumberCheck.TryTake(count, out double nd, string.Empty, 1, 512, whole: true))
                     {
+                        int n = (int)nd;
                         AddPins(n);
                         Go(1);
                     }
@@ -586,11 +587,13 @@ namespace RobotWin.Studio.Libraries
                         var t = Field(box, label, value.ToString("0.###", CultureInfo.InvariantCulture));
                         t.Width = 160;
                         t.HorizontalAlignment = HorizontalAlignment.Left;
+                        var check = RobotWin.Studio.Theme.NumberCheck.Of(t);   // [k10-k14] taken while typed when it reads; the note says why when not
                         t.TextChanged += (_, _) =>
                         {
-                            if (double.TryParse(t.Text.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out double v))
+                            var r = check.Peek();
+                            if (r.Ok)
                             {
-                                set(v);
+                                set(r.Value);
                                 Changed();
                             }
                         };
@@ -997,7 +1000,7 @@ namespace RobotWin.Studio.Libraries
                         t.HorizontalAlignment = HorizontalAlignment.Left;
                         t.LostFocus += (_, _) =>
                         {
-                            if (double.TryParse(t.Text.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out double v) && v > 0)
+                            if (RobotWin.Studio.Theme.NumberCheck.TryTake(t, out double v, positive: true))
                             {
                                 set(v);
                                 Go(6);

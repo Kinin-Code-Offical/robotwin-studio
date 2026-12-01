@@ -150,7 +150,13 @@ namespace RobotWin.Studio.Pages
                 string text = box.Text.Trim().Replace(',', '.');
                 string current = o.Parameters.TryGetValue(key, out var c) ? c : fallback;
                 if (text == current) return;
-                if (text.Length > 0 && !double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out _)) return;
+                if (text.Length > 0)
+                {
+                    // [k10-k14] read as typed, or refused with the reason under the box
+                    if (!RobotWin.Studio.Theme.NumberCheck.TryTake(box, out double typed)) return;
+                    text = typed.ToString("R", CultureInfo.InvariantCulture);
+                    if (text == current) return;
+                }
                 Edit(label, () =>
                 {
                     if (text.Length == 0) o.Parameters.Remove(key);

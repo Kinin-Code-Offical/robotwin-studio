@@ -12,7 +12,15 @@ namespace RobotTwin.CoreSim.Design
             ("k", 1e3), ("K", 1e3), ("M", 1e6), ("G", 1e9)
         };
 
+        /// <summary>[k10-k14] A finite value only: "NaN", "∞" or "1e999" is not a value a part can have.</summary>
         public static bool TryParse(string? text, out double value)
+        {
+            if (TryParseAny(text, out value) && !double.IsNaN(value) && !double.IsInfinity(value)) return true;
+            value = 0.0;
+            return false;
+        }
+
+        private static bool TryParseAny(string? text, out double value)
         {
             value = 0.0;
             if (string.IsNullOrWhiteSpace(text)) return false;

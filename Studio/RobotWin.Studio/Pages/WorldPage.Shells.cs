@@ -77,7 +77,7 @@ namespace RobotWin.Studio.Pages
                 var wall = new TextBox { Text = (WorldPhysics.WallOf(o) * 1000).ToString("0.0#", CultureInfo.CurrentCulture) };
                 wall.LostFocus += (_, _) =>
                 {
-                    if (double.TryParse(wall.Text.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out double mm) && mm > 0.3)
+                    if (wall.Text.Trim() != (WorldPhysics.WallOf(o) * 1000).ToString("0.0#", CultureInfo.CurrentCulture) && RobotWin.Studio.Theme.NumberCheck.TryTake(wall, out double mm, "mm", 0.3, 1000))
                         Edit("Duvar kalınlığı", () => o.Parameters["wall"] = (mm / 1000).ToString(CultureInfo.InvariantCulture));
                 };
                 Inspector.Children.Add(Labeled("Duvar (mm)", wall));
