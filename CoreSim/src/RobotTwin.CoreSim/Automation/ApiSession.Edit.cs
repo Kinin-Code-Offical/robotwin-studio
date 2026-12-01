@@ -145,20 +145,20 @@ namespace RobotTwin.CoreSim.Automation
                     // [l1-l2] a project's Montaj as a robot linked to it
                     string path = SafePath(J.ReqStr(op, "path"), ProjectPackage.Extension);
                     if (!System.IO.File.Exists(path)) throw ApiException.Missing("path", path);
-                    var montaj = WorldRobots.MontajOf(ProjectPackage.Load(path), _host.Library, path);
-                    if (montaj.Objects.Count == 0) throw ApiException.BadParam("path", "the project has nothing to put in a world (no physical part)");
+                    var source = WorldRobots.SourceOf(ProjectPackage.Load(path), _host.Library, path);
+                    if (source.Montaj.Objects.Count == 0) throw ApiException.BadParam("path", "the project has nothing to put in a world (no physical part)");
                     var at = Pose(op, new WorldPose());
                     if (J.Num(op, "yaw_deg", -3600, 3600) is { } yaw) at.Yaw = yaw;
-                    return WorldRobots.Place(doc, montaj, path, at, J.Str(op, "name")).Id;
+                    return WorldRobots.Place(doc, source.Montaj, path, at, J.Str(op, "name"), source.Hash).Id;
                 }
 
                 case "refresh_robot":
                 {
                     var robot = RobotOf(doc, op);
-                    var state = WorldRobots.StateOf(robot, _host.Library, out var montaj);
+                    var state = WorldRobots.StateOf(robot, _host.Library, out var source);
                     if (state == RobotLinkState.SourceMissing) throw ApiException.Missing("path", robot.SourcePath);
                     if (state == RobotLinkState.SourceUnreadable) throw ApiException.BadParam("robot", "its project could not be read: " + robot.SourcePath);
-                    if (state == RobotLinkState.SourceChanged) WorldRobots.Refresh(doc, robot, montaj!);
+                    if (state == RobotLinkState.SourceChanged) WorldRobots.Refresh(doc, robot, source!);
                     return robot.Id;
                 }
 

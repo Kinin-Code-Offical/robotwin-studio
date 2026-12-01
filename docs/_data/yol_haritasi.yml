@@ -2462,9 +2462,12 @@ asamalar:
     ayrinti: İki robotun aynı pistte yarışması, bir robot kolunun konveyörle çalışması.
     alan: Proje yapısı
     oncelik: P1
-    durum: yapilacak
+    durum: bitti
     kaynak: L3
     dis: 6.9, 20.10
+    tarih: 2026-12-02
+    kanit: CoreSim/tests/RobotTwin.CoreSim.Tests/WorldRobotsTests.cs (TwoRobotsRunTheirOwnCodeInOneWorld), CoreSim/src/RobotTwin.CoreSim/Sandbox/WorldRobots.cs
+    not: '2 Aralık: aynı ya da farklı projelerden robotlar bir dünyaya ayrı ayrı konuyor (l1-l2), her birinin kartı kendi kodunu koşuyor: yayımlanmış çizgi izleyen iki kez konup biri x, öteki 90° dönük y boyunca kendi başına sürüyor; robot kolu ve konveyör aynı dünyada zaten çalışıyordu.'
   - id: l4-l5
     baslik: Parça dünyaya eklemleriyle, canlı bağlarla
     ayrinti: Bugün parça dünyaya yalnız tek gövde olarak ve elle yeniden gönderilerek gidiyor.

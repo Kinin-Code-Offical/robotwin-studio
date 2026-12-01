@@ -28,10 +28,10 @@ namespace RobotWin.Studio.Pages
         private void AddRobotFrom(string path)
         {
             EnsureWorld();
-            WorldDocument montaj;
+            RobotSource source;
             try
             {
-                montaj = WorldRobots.MontajOf(ProjectPackage.Load(path), Lib, path);
+                source = WorldRobots.SourceOf(ProjectPackage.Load(path), Lib, path);
             }
             catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is System.Text.Json.JsonException || ex is UnauthorizedAccessException)
             {
@@ -39,14 +39,14 @@ namespace RobotWin.Studio.Pages
                 return;
             }
 
-            if (montaj.Objects.Count == 0)
+            if (source.Montaj.Objects.Count == 0)
             {
                 Notices.Show(Lang.T("Projede dünyaya konacak fiziksel bir parça yok."), NoticeKind.Warning);
                 return;
             }
 
             WorldRobot? robot = null;
-            Edit("Robot eklendi", () => robot = WorldRobots.Place(World!, montaj, path, NewPose()));
+            Edit("Robot eklendi", () => robot = WorldRobots.Place(World!, source.Montaj, path, NewPose(), sourceHash: source.Hash));
             if (robot == null) return;
             if (WorldRobots.ObjectsOf(World!, robot.Id).FirstOrDefault() is { } first) Scene.Select(first.Id);
             W.Status = Lang.T($"'{robot.Name}' dünyaya kondu; projesine bağlı, proje değişince güncellenebilir");
@@ -122,8 +122,8 @@ namespace RobotWin.Studio.Pages
                 foreach (var r in robots)
                 {
                     if (WorldRobots.Find(world, r.Id) is not { } robot) continue;
-                    if (WorldRobots.StateOf(robot, Lib, out var montaj) != RobotLinkState.SourceChanged || montaj == null) continue;
-                    var report = WorldRobots.Refresh(world, robot, montaj);
+                    if (WorldRobots.StateOf(robot, Lib, out var source) != RobotLinkState.SourceChanged || source == null) continue;
+                    var report = WorldRobots.Refresh(world, robot, source);
                     done++;
                     dropped += report.Dropped.Count;
                 }

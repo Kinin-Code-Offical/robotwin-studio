@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Several robots in one world (0.11's l3):** robots from the same project or different ones are placed side by side, each board running its own code: the released line follower placed twice drives along two lines at once.
 - **Robots in a world, linked to their projects (0.11's l1-l2):** a project's whole Montaj (board, separate parts, chassis, joints, cables, gears and mates) goes into a test world as one robot (Boards › Add robot; API `world.edit` `add_robot`), placed and turned with its joints. The world remembers where it came from: when it opens, robots and boards placed on their own whose projects changed are named with an **Update**, which brings them up to date where they stand, keeping the cables and joints made to the world and naming any whose part is gone; one undo takes it back. The inspector's **Robot** card offers **Update from its project**, **Unlink** and **Remove robot**. API `world.links`, `refresh_robot`, `refresh_board`, `unlink_robot`, `remove_robot`; Python `links()`.
 - **A real recording beside the simulation (`analysis.compare`):** a real robot's recording (CSV) set against the last analysis's channels on the recording's own times: the offset, the RMS and largest error and when it came, the correlation and the lag (by cross-correlation), judged by a tolerance per column, with comparison tables, `report.md` and `junit.xml`. A sensor 20 ms late comes out 19.95 ms late. Python `compare_recording()`, MCP `compare_recording`.
 - **Notifications:** the newest in the bottom-right corner, going by itself (a warning or an error stays 15 s, one with an action 10 s), with its action and a close button; the bell in the status bar counts those not seen, coloured by the worst, and lists the last 200 with their times and the actions that can still be taken. Failures (could not save, open, write …) come as red notifications too, and the project check's and the PCB update's banner moved into them.
@@ -31,6 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A robot from a project saved before identities read as changed the moment it was placed: its Montaj got new identities each time it was put together; such a project is compared by its circuit now, and a saved Montaj is first brought up to its circuit, so a circuit changed since the Montaj was last opened reaches the robot.
 - A world saved again unchanged read differently for git: every save wrote a new creation time into its manifest; the first one is kept.
 - A position or rotation that rounds to nothing showed as "-0" in the World inspector.
 - A build log read without the sketch's folder named a Linux file by its whole path less the first slash (`tmp/b/sketch/helpers.h`); every file is named by its own name then.

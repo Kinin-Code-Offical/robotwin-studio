@@ -35,6 +35,20 @@ namespace RobotTwin.CoreSim.Sandbox
         public WorldPose Placement { get; set; } = new WorldPose();
     }
 
+    /// <summary>[l1-l2] A project's Montaj as a robot is made from it, and the hash that tells it changed.</summary>
+    public sealed class RobotSource
+    {
+        public RobotSource(WorldDocument montaj, string hash)
+        {
+            Montaj = montaj;
+            Hash = hash;
+        }
+
+        public WorldDocument Montaj { get; }
+
+        public string Hash { get; }
+    }
+
     /// <summary>[l1-l2] A placed robot against its project.</summary>
     public enum RobotLinkState
     {
@@ -200,15 +214,33 @@ namespace RobotTwin.CoreSim.Sandbox
         }
 
         /// <summary>A project's Montaj: the one saved with it, else one put together from its circuit and PCB as the Montaj page would.</summary>
-        public static WorldDocument MontajOf(ProjectPackage package, PartLibrary library, string? path = null) =>
-            package.Montaj != null ? WorldDocument.FromBytes(package.Montaj) : ProjectAssembly.Build(package, library, path);
+        public static WorldDocument MontajOf(ProjectPackage package, PartLibrary library, string? path = null) => SourceOf(package, library, path).Montaj;
+
+        /// <summary>
+        /// A project's Montaj and what it is made from: a saved Montaj brought up to its circuit as the Montaj page does when it
+        /// opens (a circuit changed since reaches the robot) and hashed; a project without one hashed before it is put together
+        /// (a project saved before identities gets new ones each time it is read, so its Montaj never hashes the same twice).
+        /// </summary>
+        public static RobotSource SourceOf(ProjectPackage package, PartLibrary library, string? path = null)
+        {
+            if (package.Montaj != null)
+            {
+                var saved = WorldDocument.FromBytes(package.Montaj);
+                if (!string.IsNullOrEmpty(saved.ProjectId) && string.Equals(saved.ProjectId, package.Schematic.ProjectId, StringComparison.OrdinalIgnoreCase))
+                    ProjectAssembly.Sync(saved, package, library, path);
+                return new RobotSource(saved, HashOf(saved));
+            }
+
+            string hash = "circuit:" + PackageHash(package);
+            return new RobotSource(ProjectAssembly.Build(package, library, path), hash);
+        }
 
         /// <summary>
         /// Places a project's Montaj in the world as a robot: everything in it copied with new ids, turned by
         /// <paramref name="at"/>'s yaw about the Montaj's middle and put with that middle at <paramref name="at"/> (its height
         /// added to the Montaj's own), the joints' anchors and axes with it.
         /// </summary>
-        public static WorldRobot Place(WorldDocument world, WorldDocument montaj, string sourcePath, WorldPose at, string? name = null)
+        public static WorldRobot Place(WorldDocument world, WorldDocument montaj, string sourcePath, WorldPose at, string? name = null, string? sourceHash = null)
         {
             var objects = montaj.Objects;
             double cx = objects.Count > 0 ? (objects.Min(o => o.Pose.X) + objects.Max(o => o.Pose.X)) / 2 : 0;
@@ -222,7 +254,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 Name = UniqueRobotName(world, string.IsNullOrWhiteSpace(name) ? Title(montaj) : name!.Trim()),
                 SourcePath = Path.GetFullPath(sourcePath),
                 ProjectId = montaj.ProjectId,
-                SourceHash = HashOf(montaj),
+                SourceHash = sourceHash ?? HashOf(montaj),
                 Placement = PoseOf(t, q),
             };
             (world.Robots ??= new List<WorldRobot>()).Add(robot);
@@ -231,20 +263,20 @@ namespace RobotTwin.CoreSim.Sandbox
         }
 
         /// <summary>Where a robot stands against its project (the project read from its path; nothing is changed).</summary>
-        public static RobotLinkState StateOf(WorldRobot robot, PartLibrary library, out WorldDocument? montaj)
+        public static RobotLinkState StateOf(WorldRobot robot, PartLibrary library, out RobotSource? source)
         {
-            montaj = null;
+            source = null;
             if (string.IsNullOrEmpty(robot.SourcePath) || !File.Exists(robot.SourcePath)) return RobotLinkState.SourceMissing;
             try
             {
-                montaj = MontajOf(ProjectPackage.Load(robot.SourcePath), library, robot.SourcePath);
+                source = SourceOf(ProjectPackage.Load(robot.SourcePath), library, robot.SourcePath);
             }
             catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is JsonException || ex is UnauthorizedAccessException || ex is NotSupportedException)
             {
                 return RobotLinkState.SourceUnreadable;
             }
 
-            return HashOf(montaj) == robot.SourceHash ? RobotLinkState.UpToDate : RobotLinkState.SourceChanged;
+            return source.Hash == robot.SourceHash ? RobotLinkState.UpToDate : RobotLinkState.SourceChanged;
         }
 
         /// <summary>
@@ -253,7 +285,9 @@ namespace RobotTwin.CoreSim.Sandbox
         /// joints and cables made between the robot and the world are kept on the same parts — dropped, and named, when a
         /// part is gone.
         /// </summary>
-        public static RobotRefresh Refresh(WorldDocument world, WorldRobot robot, WorldDocument montaj)
+        public static RobotRefresh Refresh(WorldDocument world, WorldRobot robot, RobotSource source) => Refresh(world, robot, source.Montaj, source.Hash);
+
+        public static RobotRefresh Refresh(WorldDocument world, WorldRobot robot, WorldDocument montaj, string? sourceHash = null)
         {
             var report = new RobotRefresh();
             var old = ObjectsOf(world, robot.Id);
@@ -286,7 +320,7 @@ namespace RobotTwin.CoreSim.Sandbox
             if (keptMates.Count > 0) (world.Mates ??= new List<WorldMate>()).AddRange(keptMates.Where(m => !world.Mates.Contains(m)));
             var map = CopyIn(world, montaj, robot, t, q);
             robot.Placement = PoseOf(t, q);
-            robot.SourceHash = HashOf(montaj);
+            robot.SourceHash = sourceHash ?? HashOf(montaj);
             robot.ProjectId = montaj.ProjectId ?? robot.ProjectId;
 
             var fresh = ObjectsOf(world, robot.Id);

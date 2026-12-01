@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using System.Text.Json.Nodes;
 using RobotTwin.CoreSim.Automation;
+using RobotTwin.CoreSim.Design;
 using RobotTwin.CoreSim.Formats;
 using RobotTwin.CoreSim.Sandbox;
 using Xunit;
@@ -125,6 +126,70 @@ namespace RobotTwin.CoreSim.Tests
             Ok(s, "world.edit", "{\"ops\":[{\"op\":\"unlink_robot\",\"robot\":" + Q(id) + "}]}");
             Assert.Empty((JsonArray)Ok(s, "world.links")["robots"]!);
             Assert.Equal(objects.Count, ((JsonArray)Ok(s, "world.describe")["objects"]!).Count);
+        }
+
+        [Fact]
+        public void TwoRobotsRunTheirOwnCodeInOneWorld()
+        {
+            // [l3] the released line follower (saved before identities: read anew it gets new ones) placed twice: both stay
+            // up to date, each runs its own board's code and drives on its own
+            string project = Path.Combine(_dir, "lf.rwproj");
+            File.Copy(Path.Combine(AppContext.BaseDirectory, "Fixtures", "legacy", "v1.7.0", "line-follower.rwproj"), project);
+            using var s = new ApiSession();
+            Ok(s, "world.load", "{\"example\":\"empty\",\"firmware\":true}");
+            Ok(s, "world.edit", "{\"ops\":[{\"op\":\"add_robot\",\"path\":" + Q(project) + ",\"position\":[-0.4,0,0]},"
+                + "{\"op\":\"add_robot\",\"path\":" + Q(project) + ",\"position\":[0.4,0.3,0],\"yaw_deg\":90}]}");
+            var robots = ((JsonArray)Ok(s, "world.links")["robots"]!).Select(x => x!.AsObject()).ToList();
+            Assert.Equal(2, robots.Count);
+            Assert.All(robots, r => Assert.Equal("up_to_date", (string)r["state"]!));
+
+            JsonObject Battery(JsonNode described, JsonObject robot) => ((JsonArray)described["objects"]!).Select(x => x!.AsObject())
+                .Single(o => ((JsonArray)robot["objects"]!).Any(id => (string)id! == (string)o["id"]!) && IsBattery9V4AA(o));
+            var before = Ok(s, "world.describe");
+            Ok(s, "sim.step", "{\"dt\":0.01,\"steps\":150}");
+            var after = Ok(s, "world.describe");
+            double Moved(JsonObject r, int axis) => (double)Battery(after, r)["position"]![axis]! - (double)Battery(before, r)["position"]![axis]!;
+            _out.WriteLine($"R1 moved {Moved(robots[0], 0):F3} m along x, R2 {Moved(robots[1], 1):F3} m along y");
+            Assert.True(Math.Abs(Moved(robots[0], 0)) > 0.1);   // the first drives along x
+            Assert.True(Math.Abs(Moved(robots[1], 1)) > 0.1);   // the second, turned by 90°, along y
+        }
+
+        private static bool IsBattery9V4AA(JsonObject o) => ((string?)o["part"] ?? "").StartsWith("bat", StringComparison.OrdinalIgnoreCase)
+                                                          || ((string?)o["preset"] ?? "").StartsWith("bat", StringComparison.OrdinalIgnoreCase)
+                                                          || ((string?)o["name"] ?? "").StartsWith("BT1", StringComparison.Ordinal);
+
+        [Fact]
+        public void ASavedMontajStaysUpToDateAndItsCircuitChangesReachTheRobot()
+        {
+            // a project saved with its Montaj: the robot is up to date until the circuit changes, though the Montaj was not opened since
+            string project = Path.Combine(_dir, "montajli.rwproj");
+            using (var c = new ApiSession())
+            {
+                Ok(c, "circuit.new", "{\"title\":\"Montajlı\"}");
+                Ok(c, "circuit.edit", LedCircuit);
+                Ok(c, "circuit.save", "{\"path\":" + Q(project) + "}");
+            }
+
+            var package = ProjectPackage.Load(project);
+            package.Montaj = ProjectAssembly.Build(package, PartLibrary.Default, project).ToBytes();
+            package.Save(project);
+            var world = new WorldDocument();
+            var source = WorldRobots.SourceOf(ProjectPackage.Load(project), PartLibrary.Default, project);
+            var robot = WorldRobots.Place(world, source.Montaj, project, new WorldPose(), sourceHash: source.Hash);
+            Assert.Equal(RobotLinkState.UpToDate, WorldRobots.StateOf(robot, PartLibrary.Default, out _));
+            Assert.Equal(RobotLinkState.UpToDate, WorldRobots.StateOf(robot, PartLibrary.Default, out _));
+
+            using (var c = new ApiSession())
+            {
+                Ok(c, "circuit.open", "{\"path\":" + Q(project) + "}");
+                Ok(c, "circuit.edit", "{\"ops\":[{\"op\":\"add_part\",\"part\":\"led5-red\"},{\"op\":\"connect\",\"a\":\"R1.B\",\"b\":\"D2.A\"},{\"op\":\"connect\",\"a\":\"D2.K\",\"b\":\"BT1.-\"}]}");
+                Ok(c, "circuit.save", "{\"path\":" + Q(project) + "}");
+            }
+
+            Assert.Equal(RobotLinkState.SourceChanged, WorldRobots.StateOf(robot, PartLibrary.Default, out var changed));
+            WorldRobots.Refresh(world, robot, changed!);
+            Assert.Equal(4, WorldRobots.ObjectsOf(world, robot.Id).Count);
+            Assert.Equal(RobotLinkState.UpToDate, WorldRobots.StateOf(robot, PartLibrary.Default, out _));
         }
 
         [Fact]
