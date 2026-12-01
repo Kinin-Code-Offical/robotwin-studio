@@ -485,7 +485,7 @@ namespace RobotTwin.CoreSim.Automation
 
         public WorldObject ResolveObject(string key) =>
             World.Find(key) ?? World.Objects.FirstOrDefault(o => string.Equals(o.Name, key, StringComparison.OrdinalIgnoreCase))
-            ?? throw ApiException.Missing("object", key);
+            ?? throw ApiException.Missing("object", key, World.Objects.SelectMany(o => new[] { o.Id, o.Name }));
 
         public override IEnumerable<string> ObjectIds() => World.Objects.Select(o => o.Id);
 

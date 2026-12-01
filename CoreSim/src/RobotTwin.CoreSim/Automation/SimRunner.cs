@@ -1033,7 +1033,7 @@ namespace RobotTwin.CoreSim.Automation
                     return b;
             }
 
-            throw ApiException.Missing("board", key);
+            throw ApiException.Missing("board", key, Boards.SelectMany(b => new[] { b.RefDes, b.Name }));
         }
 
         // ================================================================ pins and drivers (electrical actuation)

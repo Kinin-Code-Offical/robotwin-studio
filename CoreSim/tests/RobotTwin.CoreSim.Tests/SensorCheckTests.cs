@@ -59,6 +59,24 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         [Fact]
+        public void AMistypedNameIsAnsweredWithTheClosestAndTheKnownOnes()
+        {
+            // [api-hint] an object or a sensor named wrong: the error names the likely one and what there is
+            using var s = new ApiSession();
+            Ok(s, "world.load", "{\"example\":\"empty\",\"firmware\":false}");
+            Ok(s, "world.edit", "{\"ops\":[{\"op\":\"add_body\",\"shape\":\"box\",\"size\":[0.1,0.1,0.1],\"name\":\"Kutu\"}]}");
+            Ok(s, "sensor.add", "{\"name\":\"imu\",\"type\":\"imu\"}");
+            var moved = Request(s, "world.edit", "{\"ops\":[{\"op\":\"move\",\"id\":\"kutuu\",\"position\":[0,0,1]}]}");
+            string m = (string)moved["error"]!["message"]!;
+            Assert.Contains("did you mean 'Kutu'?", m);
+            Assert.Contains("objects: ", m);
+            var read = Request(s, "sensor.read", "{\"name\":\"imuu\"}");
+            Assert.Equal("unknown_sensor", (string)read["error"]!["data"]!["reason"]!);
+            Assert.Contains("did you mean 'imu'?", (string)read["error"]!["message"]!);
+            Assert.Null(RobotTwin.CoreSim.Automation.ApiException.Closest("xyz", new[] { "Kutu", "imu" }));   // nothing close: no guess
+        }
+
+        [Fact]
         public void ARangeSensorTooCloseReadsNoDistance()
         {
             using var s = new ApiSession();

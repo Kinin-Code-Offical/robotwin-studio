@@ -319,7 +319,8 @@ namespace RobotTwin.CoreSim.Automation
         private static WorldObject Find(WorldDocument doc, JsonObject op)
         {
             string key = J.ReqStr(op, "id");
-            return doc.Find(key) ?? doc.Objects.FirstOrDefault(x => string.Equals(x.Name, key, StringComparison.OrdinalIgnoreCase)) ?? throw ApiException.Missing("object", key);
+            return doc.Find(key) ?? doc.Objects.FirstOrDefault(x => string.Equals(x.Name, key, StringComparison.OrdinalIgnoreCase))
+                ?? throw ApiException.Missing("object", key, doc.Objects.SelectMany(o => new[] { o.Id, o.Name }));
         }
 
         /// <summary>"O1:5V" or "Name:5V": the object and its pin; a part's pin is checked against its catalogue entry and spelt as there.</summary>
@@ -328,7 +329,8 @@ namespace RobotTwin.CoreSim.Automation
             int colon = text.LastIndexOf(':');
             if (colon <= 0 || colon == text.Length - 1) throw ApiException.BadParam(param, "expected 'object:pin', e.g. 'O1:5V'");
             string key = text.Substring(0, colon), pin = text.Substring(colon + 1);
-            var o = doc.Find(key) ?? doc.Objects.FirstOrDefault(x => string.Equals(x.Name, key, StringComparison.OrdinalIgnoreCase)) ?? throw ApiException.Missing("object", key);
+            var o = doc.Find(key) ?? doc.Objects.FirstOrDefault(x => string.Equals(x.Name, key, StringComparison.OrdinalIgnoreCase))
+                ?? throw ApiException.Missing("object", key, doc.Objects.SelectMany(x => new[] { x.Id, x.Name }));
             if (o.Kind == WorldObjectKind.Component && o.PartId != null && _host.Library.Find(o.PartId) is { } def && def.Pins.Count > 0)
             {
                 var known = def.Pins.FirstOrDefault(x => string.Equals(x.Name, pin, StringComparison.OrdinalIgnoreCase))

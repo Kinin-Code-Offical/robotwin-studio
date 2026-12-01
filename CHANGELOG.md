@@ -59,6 +59,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- An object, a sensor or a board the API cannot find is answered with the closest name when one is a slip away ("did you mean 'Kutu'?") and the names there are, so a mistyped or guessed id is put right without asking for the world again; the error's `reason` stays as it was.
 - The World inspector's **Add component** is first, under the name, tag and layer: what can be given to the object, then the cards of what it has.
 - The left rail's stages and tools and the World inspector's component card headers take the keyboard (Tab reaches them, Enter or Space presses them, the focus ring shows them) and are buttons to a screen reader, by their names and hints (UI Automation Invoke).
 - **Roadmap: the big extensions spread over releases.** The 'Later' phase is now 0.17 (RP2040 chip emulator: Cortex-M0+, both cores, PIO, DMA, USB, the Pico W radio), 0.18 (STM32 chip emulator: Cortex-M3/M4F, F103 and F401 peripherals, STM32duino and HAL builds), 0.19 (CAN, CANopen, EtherNet/IP, PROFINET, EtherCAT, BLE gamepads, the emulators' block cache), 0.20 (nonlinear FEM, multiphase liquids, soil, sound, FDM warping, sensor fusion and SLAM) and 0.21 (B-rep CAD, drawings and tolerances, signal integrity, board heat, Linux). Each large item is broken into one item per chip, peripheral or method, each with its done criterion; 'Later' keeps only what waits on the owner's decision.

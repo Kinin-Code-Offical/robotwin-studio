@@ -225,7 +225,7 @@ namespace RobotTwin.CoreSim.Automation
             return had;
         }
 
-        public ISimSensor Get(string name) => _sensors.TryGetValue(name, out var s) ? s : throw ApiException.Missing("sensor", name);
+        public ISimSensor Get(string name) => _sensors.TryGetValue(name, out var s) ? s : throw ApiException.Missing("sensor", name, _sensors.Keys);
 
         public bool TryGet(string name, out ISimSensor sensor) => _sensors.TryGetValue(name, out sensor!);
 

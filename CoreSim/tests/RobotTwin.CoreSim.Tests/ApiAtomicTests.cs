@@ -178,7 +178,7 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Contains("world.load", (string)nothing["message"]!);
             Ok(s, "world.load", "{\"example\":\"car\"}");
             var missing = Fails(s, "sensor.read", "{\"name\":\"nosuch\"}", ApiException.NotFound, "unknown_sensor");
-            Assert.Equal("Sensor 'nosuch' not found", (string)missing["message"]!);
+            Assert.StartsWith("Sensor 'nosuch' not found", (string)missing["message"]!);   // [api-hint] then what there is
             Fails(s, "object.get_pose", "{\"id\":\"NOPE\"}", ApiException.NotFound, "unknown_object");
             Fails(s, "nope", "{}", ApiException.MethodNotFound, "unknown_method");
             var prm = Fails(s, "sim.status", "5", ApiException.InvalidParams, "invalid_param");

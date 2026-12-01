@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Text.Json.Nodes;
 using RobotTwin.CoreSim.Mechanics;
 
@@ -58,6 +59,59 @@ namespace RobotTwin.CoreSim.Automation
         public static ApiException Missing(string kind, string name, string? on = null) =>
             new ApiException(NotFound, char.ToUpperInvariant(kind[0]) + kind.Substring(1) + " '" + name + "'" + (on != null ? " on " + on : string.Empty) + " not found",
                 "unknown_" + kind);
+
+        /// <summary>
+        /// [api-hint] The same, saying what there is: the closest name when one is a slip away ("did you mean 'Kutu'?", by
+        /// letters dropped, swapped or changed, case aside) and up to ten of the names it could be. A client that guessed an
+        /// id ("box1" for "O3") reads the ids at once instead of asking for the world again.
+        /// </summary>
+        public static ApiException Missing(string kind, string name, IEnumerable<string> known)
+        {
+            var names = known.Where(k => !string.IsNullOrEmpty(k)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            var e = Missing(kind, name);
+            if (names.Count == 0) return e;
+            string? close = Closest(name, names);
+            string text = e.Message + (close != null ? " — did you mean '" + close + "'?" : string.Empty)
+                          + " (" + kind + "s: " + string.Join(", ", names.Take(10)) + (names.Count > 10 ? ", … " + names.Count + " in all" : string.Empty) + ")";
+            return new ApiException(NotFound, text, "unknown_" + kind);
+        }
+
+        /// <summary>The known name a typed one most likely meant: at most a third of its letters off (at least 2), else null.</summary>
+        public static string? Closest(string typed, IReadOnlyList<string> known)
+        {
+            string a = typed.ToLowerInvariant();
+            string? best = null;
+            int bestCost = Math.Max(2, a.Length / 3) + 1;
+            foreach (var k in known)
+            {
+                string b = k.ToLowerInvariant();
+                int cost = b.StartsWith(a, StringComparison.Ordinal) && a.Length >= 3 ? 1 : Distance(a, b);
+                if (cost < bestCost)
+                {
+                    bestCost = cost;
+                    best = k;
+                }
+            }
+
+            return best;
+        }
+
+        /// <summary>Optimal string alignment distance (insert, delete, change, swap two neighbours).</summary>
+        private static int Distance(string a, string b)
+        {
+            var d = new int[a.Length + 1, b.Length + 1];
+            for (int i = 0; i <= a.Length; i++) d[i, 0] = i;
+            for (int j = 0; j <= b.Length; j++) d[0, j] = j;
+            for (int i = 1; i <= a.Length; i++)
+                for (int j = 1; j <= b.Length; j++)
+                {
+                    int cost = a[i - 1] == b[j - 1] ? 0 : 1;
+                    d[i, j] = Math.Min(Math.Min(d[i - 1, j] + 1, d[i, j - 1] + 1), d[i - 1, j - 1] + cost);
+                    if (i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1]) d[i, j] = Math.Min(d[i, j], d[i - 2, j - 2] + 1);
+                }
+
+            return d[a.Length, b.Length];
+        }
 
         public static ApiException BadParam(string name, string why) => new ApiException(InvalidParams, "'" + name + "': " + why, null, name);
     }
