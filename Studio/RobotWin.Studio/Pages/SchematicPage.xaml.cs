@@ -666,6 +666,9 @@ namespace RobotWin.Studio.Pages
             }
         }
 
+        /// <summary>[u18] An explanation put away once read (Shell/Tips.cs).</summary>
+        private FrameworkElement Tip(string text) => Shell.Tips.Wrap("schematic", text, Hint(text));
+
         private TextBlock Hint(string text) => new TextBlock { Text = text, Style = (Style)FindResource("Text.Body"), Margin = new Thickness(0, 6, 0, 0), MaxWidth = 720, HorizontalAlignment = HorizontalAlignment.Left };
 
         // ================================================================ inspector
@@ -693,7 +696,7 @@ namespace RobotWin.Studio.Pages
                     Canvas.InvalidateVisual();
                 });
                 Inspector.Children.Add(box);
-                Inspector.Children.Add(Hint("İçindeki teller, pinler ve etiketlerin hatları PCB'de bu net sınıfını alır; alandaki bir net sınıfı yönergesi ondan önce gelir."));
+                Inspector.Children.Add(Tip("İçindeki teller, pinler ve etiketlerin hatları PCB'de bu net sınıfını alır; alandaki bir net sınıfı yönergesi ondan önce gelir."));
             }
             else if (selection.Count == 1 && selection.First() is NetLabel { IsDirective: true } directive)
             {
@@ -708,7 +711,7 @@ namespace RobotWin.Studio.Pages
                     W.CommitChange($"Net sınıfı yönergesi: {value.Trim()}");
                 });
                 Inspector.Children.Add(box);
-                Inspector.Children.Add(Hint("Değdiği hat PCB'de bu net sınıfını alır (Power, Default ya da yeni bir ad: yoksa Default'un kopyası olarak açılır). Hattın adını değiştirmez."));
+                Inspector.Children.Add(Tip("Değdiği hat PCB'de bu net sınıfını alır (Power, Default ya da yeni bir ad: yoksa Default'un kopyası olarak açılır). Hattın adını değiştirmez."));
             }
             else if (selection.Count == 1 && selection.First() is NetLabel label)
             {
@@ -722,7 +725,7 @@ namespace RobotWin.Studio.Pages
                     W.CommitChange("Etiket yeniden adlandırıldı");
                 });
                 Inspector.Children.Add(box);
-                Inspector.Children.Add(Hint("Aynı adı taşıyan tüm etiketler kablo çekmeden birbirine bağlanır. 'GND' adı toprağı belirtir."));
+                Inspector.Children.Add(Tip("Aynı adı taşıyan tüm etiketler kablo çekmeden birbirine bağlanır. 'GND' adı toprağı belirtir."));
             }
             else if (selection.Count > 1)
             {
@@ -935,7 +938,7 @@ namespace RobotWin.Studio.Pages
                     W.Simulation.Simulator?.NotifyDiscontinuity();
                 };
                 Inspector.Children.Add(output);
-                Inspector.Children.Add(Hint("Ön paneldeki ayarlar çalışan simülasyona hemen uygulanır (kaydedilmez). CC: yük, akım sınırından fazlasını istiyor."));
+                Inspector.Children.Add(Tip("Ön paneldeki ayarlar çalışan simülasyona hemen uygulanır (kaydedilmez). CC: yük, akım sınırından fazlasını istiyor."));
             }
 
             if (def.Symbol == SymbolKind.Multimeter)
@@ -948,7 +951,7 @@ namespace RobotWin.Studio.Pages
                     BuildMeterPanel();
                 };
                 Inspector.Children.Add(open);
-                Inspector.Children.Add(Hint("Akım ölçmek için mA (≤ 400 mA) veya A girişini devreye SERİ bağlayın; gerilim için VΩ ve COM'u ölçülecek iki noktaya bağlayın."));
+                Inspector.Children.Add(Tip("Akım ölçmek için mA (≤ 400 mA) veya A girişini devreye SERİ bağlayın; gerilim için VΩ ve COM'u ölçülecek iki noktaya bağlayın."));
             }
 
             if (W.Simulation.IsActive && W.Simulation.IsPartFailed(part.RefDes) && W.Simulation.Compiled is { } compiled)
@@ -1091,7 +1094,7 @@ namespace RobotWin.Studio.Pages
                 Inspector.Children.Add(row);
             }
 
-            Inspector.Children.Add(Hint("Boş bırakılan çizildiği gibidir. Yukarıdaki parametreler bütün alternatiflerindir."));
+            Inspector.Children.Add(Tip("Boş bırakılan çizildiği gibidir. Yukarıdaki parametreler bütün alternatiflerindir."));
         }
 
         private void EditOverride(SchematicPart part, DesignVariant variant, Action<PartOverride> change, string status)
@@ -1376,7 +1379,7 @@ namespace RobotWin.Studio.Pages
                     MeterPanel.Children.Add(row);
                 }
 
-                MeterPanel.Children.Add(Hint("Uçları şemada bir kabloya veya pine takın: 'Tak'a basıp noktaya tıklayın (ya da kabloya sağ tıklayın). Kırmızı ucun takılı olduğu giriş (VΩ / mA / 10A) multimetrenin altındaki soketlerden seçilir."));
+                MeterPanel.Children.Add(Tip("Uçları şemada bir kabloya veya pine takın: 'Tak'a basıp noktaya tıklayın (ya da kabloya sağ tıklayın). Kırmızı ucun takılı olduğu giriş (VΩ / mA / 10A) multimetrenin altındaki soketlerden seçilir."));
             }
             else
             {
@@ -1567,7 +1570,7 @@ namespace RobotWin.Studio.Pages
             McPanel.Children.Add(buttons);
             _mcProgress = new TextBlock { Style = (Style)FindResource("Text.Caption"), TextWrapping = TextWrapping.Wrap };
             McPanel.Children.Add(_mcProgress);
-            McPanel.Children.Add(Hint("Her koşuda tüm parçalar toleranslarından yeniden çekilir (projenin tohumuyla); seçilen hattaki ölçümün dağılımı çizilir. Firmware çalıştırılmaz."));
+            McPanel.Children.Add(Tip("Her koşuda tüm parçalar toleranslarından yeniden çekilir (projenin tohumuyla); seçilen hattaki ölçümün dağılımı çizilir. Firmware çalıştırılmaz."));
             RefreshMonteCarloNets();
         }
 

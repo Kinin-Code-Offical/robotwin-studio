@@ -348,30 +348,7 @@ namespace RobotWin.Studio.Pages
         /// [u18] A paragraph that explains rather than shows: read once, put away with its × for good (Settings → Bring back
         /// the explanations returns them). The palette's standing explanations are these; data and warnings stay notes.
         /// </summary>
-        private FrameworkElement Tip(string text)
-        {
-            string key = "world:" + (text.Length > 80 ? text.Substring(0, 80) : text);
-            if (AppSettings.Current.DismissedTips.Contains(key)) return new Border { Visibility = Visibility.Collapsed };
-            var dock = new DockPanel { Margin = new Thickness(0, 2, 0, 6) };
-            var close = new Button
-            {
-                Style = (Style)FindResource("Btn.Icon"), Width = 20, Height = 20, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(4, 0, 0, 0),
-                Content = new Theme.Icon { Data = (Geometry)FindResource("I.Close"), Size = 10 },
-                ToolTip = Shell.Lang.T("Bu açıklamayı bir daha gösterme (Ayarlar'dan geri getirilir)"),
-            };
-            close.Click += (_, _) =>
-            {
-                AppSettings.Current.DismissedTips.Add(key);
-                AppSettings.Current.Save();
-                dock.Visibility = Visibility.Collapsed;
-            };
-            DockPanel.SetDock(close, Dock.Right);
-            dock.Children.Add(close);
-            var note = Note(text);
-            note.Margin = new Thickness(0);
-            dock.Children.Add(note);
-            return dock;
-        }
+        private FrameworkElement Tip(string text) => Shell.Tips.Wrap("world", text, Note(text));
 
         private Button Action(string text, Action click, string? tip = null, bool primary = false)
         {

@@ -26,6 +26,9 @@ namespace RobotWin.Studio.Pages
 {
     public partial class PcbPage : UserControl
     {
+        /// <summary>[u18] An explanation put away once read (Shell/Tips.cs).</summary>
+        private FrameworkElement Tip(string text, double top = 2) => Shell.Tips.Wrap("pcb", text, Caption(text, top));
+
         private static Workspace W => Workspace.Current;
         private List<DrcViolation> _violations = new List<DrcViolation>();
         private DfmReport? _dfm;   // [dfm] the last manufacturability and test check, when its switch was on
@@ -2051,7 +2054,7 @@ namespace RobotWin.Studio.Pages
                     Button("Kopyala", (_, _) => Canvas.CopySelection()),
                     Button("Çoğalt", (_, _) => Canvas.Duplicate()),
                     Button("Sil", (_, _) => Canvas.DeleteSelection())));
-                host.Children.Add(Caption("M: taşı · G: yollarla sürükle · R: döndür · F: çevir · oklar: kaydır · sağ tık: menü", 2));
+                host.Children.Add(Tip("M: taşı · G: yollarla sürükle · R: döndür · F: çevir · oklar: kaydır · sağ tık: menü", 2));
                 return;
             }
 
@@ -2088,7 +2091,7 @@ namespace RobotWin.Studio.Pages
                     host.Children.Add(Buttons(
                         Button("Hattı vurgula", (_, _) => Canvas.SetHighlight(t.Net)),
                         Button("Sil", (_, _) => Canvas.DeleteSelection())));
-                    host.Children.Add(Caption("Sürükleyerek kaydırın (komşu parçalar uzar), U: tüm yolu seç.", 2));
+                    host.Children.Add(Tip("Sürükleyerek kaydırın (komşu parçalar uzar), U: tüm yolu seç.", 2));
                     break;
                 }
 
@@ -2229,11 +2232,11 @@ namespace RobotWin.Studio.Pages
                 LayersPanel.Children.Add(row);
             }
 
-            LayersPanel.Children.Add(Caption("Satıra tıklayınca katman etkin olur; diğerleri soluk çizilir. PgUp/PgDn ile de değişir.", 4));
+            LayersPanel.Children.Add(Tip("Satıra tıklayınca katman etkin olur; diğerleri soluk çizilir. PgUp/PgDn ile de değişir.", 4));
             LayersPanel.Children.Add(Overline("Görünüm"));
             LayersPanel.Children.Add(Switch("Serigrafi", Canvas.ShowSilk, v => { Canvas.ShowSilk = v; Canvas.InvalidateVisual(); }));
             LayersPanel.Children.Add(Switch("Ratsnest", Canvas.ShowRatsnest, v => { Canvas.ShowRatsnest = v; Canvas.InvalidateVisual(); }));
-            LayersPanel.Children.Add(Caption("Kapalıyken seçili parçaların ve sağ tık ▸ Yerel ratsnest'i göster ile işaretlenenlerin çizgileri görünür.", 4));   // [local-rats]
+            LayersPanel.Children.Add(Tip("Kapalıyken seçili parçaların ve sağ tık ▸ Yerel ratsnest'i göster ile işaretlenenlerin çizgileri görünür.", 4));   // [local-rats]
             LayersPanel.Children.Add(Switch("Kilitleri geçersiz kıl", Canvas.OverrideLocks, v =>   // [locks] KiCad's Override locks
             {
                 Canvas.OverrideLocks = v;
@@ -2347,7 +2350,7 @@ namespace RobotWin.Studio.Pages
         {
             ClassesPanel.Children.Clear();
             ClassesPanel.Children.Add(Overline("Hat sınıfları", 8));
-            ClassesPanel.Children.Add(Caption("Router, etkileşimli yol, dolgular ve DRC sınıf değerlerini kullanır. İki hat arasındaki boşluk, sınıflarından büyük olanıdır.", 0));
+            ClassesPanel.Children.Add(Tip("Router, etkileşimli yol, dolgular ve DRC sınıf değerlerini kullanır. İki hat arasındaki boşluk, sınıflarından büyük olanıdır.", 0));
             foreach (var cls in board.NetClasses.ToList())
             {
                 var c = cls;
@@ -2432,7 +2435,7 @@ namespace RobotWin.Studio.Pages
             static string F1(double v) => v.ToString("0.0", CultureInfo.InvariantCulture);   // lengths to a tenth of a millimetre
             string L(string net) => lengths.TryGetValue(net, out var l) ? F1(l) : "—";
             ClassesPanel.Children.Add(Overline("Fark çiftleri"));
-            ClassesPanel.Children.Add(Caption("Birlikte, aynı aralıkla ve aynı uzunlukta gitmesi gereken iki hat (USB D+/D−, CAN H/L). DRC uzunluk farkını ve yan yana gidişi denetler.", 0));
+            ClassesPanel.Children.Add(Tip("Birlikte, aynı aralıkla ve aynı uzunlukta gitmesi gereken iki hat (USB D+/D−, CAN H/L). DRC uzunluk farkını ve yan yana gidişi denetler.", 0));
             foreach (var p in board.DiffPairs.ToList())
             {
                 var pair = p;
@@ -2474,7 +2477,7 @@ namespace RobotWin.Studio.Pages
             })));
 
             ClassesPanel.Children.Add(Overline("Uzunluk grupları"));
-            ClassesPanel.Children.Add(Caption("Aynı anda varması gereken hatlar (paralel veri yolu, saat ve verisi): en uzunla en kısa arasındaki fark toleransı aşarsa DRC uyarır.", 0));
+            ClassesPanel.Children.Add(Tip("Aynı anda varması gereken hatlar (paralel veri yolu, saat ve verisi): en uzunla en kısa arasındaki fark toleransı aşarsa DRC uyarır.", 0));
             foreach (var g in board.LengthGroups.ToList())
             {
                 var group = g;

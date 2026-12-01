@@ -10495,7 +10495,8 @@
   "Bölge": "Region",
   "Esnek": "Flexible",
   "Kapalıyken bölge yalnız adlandırılmıştır, parçanın kalanıyla rijit kalır": "Off: the region is only named and stays rigid with the rest of the part",
-  "Kalınlık 0: yüzlerinden ölçülür.": "Thickness 0: measured from its faces."
+  "Kalınlık 0: yüzlerinden ölçülür.": "Thickness 0: measured from its faces.",
+  "Açıklamayı kapat": "Close the explanation"
  },
  "patterns": {
   "'{…}' çalışma alanı silindi": "Workspace '{0}' deleted",

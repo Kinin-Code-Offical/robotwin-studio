@@ -230,6 +230,10 @@ namespace RobotWin.Studio.Pages
             Props.Children.Add(g);
         }
 
+        /// <summary>[u18] An explanation put away once read (Shell/Tips.cs).</summary>
+        private void TipCaption(string text) =>
+            Props.Children.Add(Shell.Tips.Wrap("model", text, new TextBlock { Text = text, Style = (Style)FindResource("Text.Caption"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 6) }));
+
         private void Caption(string text) =>
             Props.Children.Add(new TextBlock { Text = text, Style = (Style)FindResource("Text.Caption"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 6) });
 
@@ -440,7 +444,7 @@ namespace RobotWin.Studio.Pages
             if (spec.Kind == PrimitiveKind.Wrap)   // [wrap] the profile laid round the cylinder
             {
                 SketchSection(spec);
-                Caption("Profilin X'i silindirin çevresi boyunca (+X yönünden başlayarak), Y'si ekseni boyuncadır. Kabartma (+) silindirden dışarı, oyma (−) içeri doğru bir gövdedir: Birleştir ile kabartılır, Kes ile oyulur (aynı çaptaki bir silindirin üstünde).");
+                TipCaption("Profilin X'i silindirin çevresi boyunca (+X yönünden başlayarak), Y'si ekseni boyuncadır. Kabartma (+) silindirden dışarı, oyma (−) içeri doğru bir gövdedir: Birleştir ile kabartılır, Kes ile oyulur (aynı çaptaki bir silindirin üstünde).");
             }
             if (spec.Kind == PrimitiveKind.Revolve) RevolveSection(spec);
             if (spec.Kind == PrimitiveKind.Sweep) SweepSection(spec);   // [sweep] Pages/ModelPage.Sweep.cs
@@ -453,7 +457,7 @@ namespace RobotWin.Studio.Pages
                 ShapeEditor(spec.Sketch.Outer, false);
                 Section("Üst profil");
                 ShapeEditor(spec.Sketch2.Outer, false);
-                Caption("İki profil aynı sayıda noktaya bölünür ve sağdan (+X) başlayarak eşlenir; Burulma üst profili döndürür.");
+                TipCaption("İki profil aynı sayıda noktaya bölünür ve sağdan (+X) başlayarak eşlenir; Burulma üst profili döndürür.");
             }
             var conv = SmallButton("Düzenlenebilir ağa dönüştür", _ed.ConvertToMesh, "Parametreler kaybolur; nokta/kenar/yüz düzenlemesi açılır (Tab da dönüştürür)");
             conv.Margin = new Thickness(0, 6, 0, 0);
@@ -1183,8 +1187,8 @@ namespace RobotWin.Studio.Pages
             selWrap.Children.Add(SmallButton("Büyüt  Ctrl+Num+", () => { _ed.GrowSelection(true); _vp.RefreshEditMesh(); }));
             selWrap.Children.Add(SmallButton("Küçült  Ctrl+Num−", () => { _ed.GrowSelection(false); _vp.RefreshEditMesh(); }));
             Props.Children.Add(selWrap);
-            Caption("Alt+tık (sürüklemeden): kenar halkasını seçer, yüz modunda yüz halkasını · Shift+Alt+tık ekler");
-            Caption("G/R/S seçimi taşır/döndürür/ölçekler · K bıçak · Ctrl+R halka kesim · Ctrl+B pah · Shift+tık seçime ekler · sürükleyerek kutu seçimi · X-ray (Alt+Z) arkadakileri de seçer");
+            TipCaption("Alt+tık (sürüklemeden): kenar halkasını seçer, yüz modunda yüz halkasını · Shift+Alt+tık ekler");
+            TipCaption("G/R/S seçimi taşır/döndürür/ölçekler · K bıçak · Ctrl+R halka kesim · Ctrl+B pah · Shift+tık seçime ekler · sürükleyerek kutu seçimi · X-ray (Alt+Z) arkadakileri de seçer");
             RegionsSection(o, true);   // [mesh-bolge] faces made a flexible region
         }
 
