@@ -150,6 +150,12 @@ Seçim: **Alt+tık** (sürüklemeden) tıklanan kenarın halkasını seçer, yü
 
 ![Düzenleme modu: halka kesimler ve kalınlık verilmiş tepsi](../images/modeler-cut-edit.png)
 
+### Esnek bölgeler
+
+Bir parçanın bir kısmı esneyebilir, kalanı rijit kalır: kapaklı kutunun menteşe bandı, bir kat yeri. Düzenleme modunda (Tab) yüz kipinde (3) esneyecek yüzleri seçin; Özellikler'in **Esnek bölgeler** bölümünde **+ Seçili yüzlerden bölge** onları bir bölge yapar. Bölgenin adı, esnek olup olmadığı, malzemesi (verilmezse parçanınki), kalınlığı (0 ise yüzlerinden ölçülür) ve sönümü orada değişir; **Seçili yüzleri ekle**, **çıkar** ve **Seçili yüzler bu bölge olsun** yüzlerini düzeltir, bölgenin adına tıklamak yüzlerini seçili gösterir. Esnek bölgeler görünümde turuncu çizilir. Parça dünyaya gidince fizik bölgeyi bu yüzlerden kurar: bölge parçayı rijit parçalara ayırır ve aralarında canlı menteşe olarak eğilir (bkz. [Esnek gövdeler](../fizik/08-esnek-govdeler.md)). Ağın yüzleri sonradan değişirse bölüm kaç yüzün artık olmadığını söyler.
+
+![Esnek bölge: kapağın ortasındaki menteşe bandı turuncu, yeni bölge olacak yüzler seçili](../images/modeler-regions.png)
+
 ## Malzeme ve kütle
 
 Her nesneye bir malzeme (PLA, PETG, ABS, Naylon, Akrilik, Kontrplak, MDF, FR4, Alüminyum, Çelik, Karbon, Kauçuk) ve doluluk oranı (3D baskı için) verin. Kütle hacimden otomatik hesaplanır; dünyaya gönderdiğinizde bu kütle kullanılır. Özellikler panelinin **Ölçüm** bölümü boyutları, hacmi, yüzey alanını, kütleyi, ağırlık merkezini ve asal atalet momentlerini gösterir. **Kütle özellikleri…** tam raporu açar: ağırlık merkezinde atalet tensörü (g·mm², dünya eksenleri), asal eksenler ve momentler; birden çok nesne seçiliyse toplamları (paralel eksen teoremiyle). **Panoya kopyala** raporu metin olarak verir.

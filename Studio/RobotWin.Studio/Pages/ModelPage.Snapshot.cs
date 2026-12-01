@@ -746,6 +746,49 @@ namespace RobotWin.Studio.Pages
                     break;
                 }
 
+                case "regions":   // [mesh-bolge] a lid on a thin band: the band a flexible region, the lid's faces picked for a second one
+                case "regions-object":
+                {
+                    var lid = ModelOps.AddPrimitive(doc, PrimitiveKind.Box);
+                    lid.Name = "Kapaklı kutu kapağı";
+                    lid.Primitive!.Set("x", 80);
+                    lid.Primitive.Set("y", 40);
+                    lid.Primitive.Set("z", 2);
+                    lid.Transform.Position = new Vec3(0, 0, 1);
+                    lid.Material = "PETG";
+                    lid.Color = "#5B8DEF";
+                    ModelOps.ConvertToMesh(lid);
+                    var m = lid.LocalMesh().Clone();
+                    MeshEdit.Subdivide(m);
+                    MeshEdit.Subdivide(m);
+                    MeshEdit.Subdivide(m);
+                    lid.SetMesh(m);
+                    var band = Enumerable.Range(0, m.Faces.Count).Where(f => Math.Abs(m.FaceCenter(f).X) < 6).ToList();
+                    lid.Regions = new System.Collections.Generic.List<MeshRegion> { new MeshRegion { Name = "Menteşe", Faces = band, Material = "PP", Thickness = 0.0004 } };
+                    _ed.Load(doc, null);
+                    _ed.Select(lid.Id);
+                    if (demo == "regions")
+                    {
+                        _ed.ToggleEditMode();
+                        _ed.SetElementMode(ElementMode.Face);
+                        var em = _ed.EditMesh!;
+                        _ed.SelectElements(Array.Empty<int>(), Enumerable.Range(0, em.Faces.Count).Where(f => em.FaceCenter(f).X > 25 && em.FaceNormal(f).Z > 0.9).ToList(), false);
+                    }
+
+                    _ed.Notify(ModelChange.All);
+                    Dispatcher.BeginInvoke(new Action(() =>
+                    {
+                        // the regions section at the top of the properties' scroll (found by its fold tag)
+                        var head = Props.Children.OfType<FrameworkElement>().FirstOrDefault(x => x.Tag as string == "fold:Esnek bölgeler"
+                            || (x.Tag as string == "fold-head" && x.DataContext is string key && key.EndsWith(":Esnek bölgeler", StringComparison.Ordinal)));
+                        DependencyObject? up = Props;
+                        while (up != null && up is not System.Windows.Controls.ScrollViewer) up = VisualTreeHelper.GetParent(up);
+                        if (head != null && up is System.Windows.Controls.ScrollViewer sv)
+                            sv.ScrollToVerticalOffset(sv.VerticalOffset + head.TransformToAncestor(sv).Transform(new Point(0, 0)).Y - 8);
+                    }), DispatcherPriority.ApplicationIdle);
+                    break;
+                }
+
                 default:
                 {
                     var chassis = RobotParts.Insert(doc, "chassis-2wd", 0, 0)[0];

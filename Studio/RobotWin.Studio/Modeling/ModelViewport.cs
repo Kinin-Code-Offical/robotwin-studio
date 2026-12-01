@@ -34,6 +34,13 @@ namespace RobotWin.Studio.Modeling
         internal static readonly Color EditMeshColor = Color.FromRgb(0x9A, 0x9E, 0xA8);
         internal static readonly Color EditFaceColor = Color.FromRgb(0x8F, 0xA9, 0xE6);
 
+        /// <summary>[mesh-bolge] A flexible region's faces (a living hinge, a fold line), told apart from the rigid rest.</summary>
+        internal static readonly Color RegionColor = Color.FromRgb(0xD9, 0xA4, 0x41);
+
+        /// <summary>[mesh-bolge] The faces of an object's flexible regions (empty when none).</summary>
+        private static HashSet<int> FlexFaces(ModelObject o) =>
+            o.Regions == null ? new HashSet<int>() : new HashSet<int>(o.Regions.Where(r => r.Flexible).SelectMany(r => r.Faces));
+
         private sealed class Entry
         {
             public ModelObject Obj = null!;
@@ -358,9 +365,16 @@ namespace RobotWin.Studio.Modeling
             {
                 var g = new Model3DGroup();
                 var faceSel = new HashSet<int>(_ed.SelectedFaceList());
-                var plain = ModelGeometry.BuildSolid(e.Mesh, e.Tri, e.TriFace, o.SmoothShading, o.AutoSmoothAngle, f => !faceSel.Contains(f));
+                var flexEdit = FlexFaces(o);
+                var plain = ModelGeometry.BuildSolid(e.Mesh, e.Tri, e.TriFace, o.SmoothShading, o.AutoSmoothAngle, f => !faceSel.Contains(f) && !flexEdit.Contains(f));
                 var m1 = ModelGeometry.Solid(EditMeshColor, xray);
                 g.Children.Add(new GeometryModel3D(plain, m1) { BackMaterial = xray ? m1 : ModelGeometry.Solid(Color.FromRgb(0x50, 0x3A, 0x3A), false) });
+                if (flexEdit.Count > 0)
+                {
+                    var flex = ModelGeometry.BuildSolid(e.Mesh, e.Tri, e.TriFace, o.SmoothShading, o.AutoSmoothAngle, f => flexEdit.Contains(f) && !faceSel.Contains(f));
+                    var mr = ModelGeometry.Solid(RegionColor, xray);
+                    g.Children.Add(new GeometryModel3D(flex, mr) { BackMaterial = mr });
+                }
                 if (faceSel.Count > 0)
                 {
                     var sel = ModelGeometry.BuildSolid(e.Mesh, e.Tri, e.TriFace, o.SmoothShading, o.AutoSmoothAngle, faceSel.Contains);
@@ -391,6 +405,16 @@ namespace RobotWin.Studio.Modeling
                     parts.Children.Add(new GeometryModel3D(ModelGeometry.BuildSolid(e.Mesh, e.Tri, e.TriFace, o.SmoothShading, o.AutoSmoothAngle, Pick), km) { BackMaterial = back });
                 }
 
+                body = parts;
+            }
+            else if (FlexFaces(o) is { Count: > 0 } flex)
+            {
+                // [mesh-bolge] the flexible regions in their own colour, the rigid rest in the part's
+                bool Rigid(int f) => !flex.Contains(f) && (caps == null || !caps.Contains(f));
+                var parts = new Model3DGroup();
+                parts.Children.Add(new GeometryModel3D(ModelGeometry.BuildSolid(e.Mesh, e.Tri, e.TriFace, o.SmoothShading, o.AutoSmoothAngle, Rigid), mat) { BackMaterial = back });
+                var mr = ModelGeometry.Solid(RegionColor, xray);
+                parts.Children.Add(new GeometryModel3D(ModelGeometry.BuildSolid(e.Mesh, e.Tri, e.TriFace, o.SmoothShading, o.AutoSmoothAngle, f => flex.Contains(f) && (caps == null || !caps.Contains(f))), mr) { BackMaterial = back });
                 body = parts;
             }
             else

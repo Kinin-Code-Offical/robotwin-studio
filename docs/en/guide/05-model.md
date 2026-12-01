@@ -150,6 +150,12 @@ Selection: **Alt+click** (without dragging) selects the loop of the clicked edge
 
 ![Edit mode: loop cuts and a solidified tray](../../images/en/modeler-cut-edit.png)
 
+### Flexible regions
+
+Part of a part can bend while the rest stays rigid: a lidded box's hinge band, a fold line. In edit mode (Tab), select the faces that bend in face mode (3); **+ Region from the selected faces** in the Properties' **Flexible regions** section makes them a region. The region's name, whether it bends, its material (the part's when none is chosen), its thickness (0 measures it from its faces) and its damping change there; **Add the selected faces**, **Remove the selected faces** and **Make the selected faces this region** correct its faces, and clicking the region's name shows its faces selected. Flexible regions are drawn in orange. When the part goes into a world, the physics builds the region from these faces: the region splits the part into rigid pieces and bends between them as a living hinge (see [Flexible bodies](../physics/08-flexible-bodies.md)). If the mesh's faces change afterwards, the section says how many of the region's faces are gone.
+
+![A flexible region: the hinge band across the lid in orange, the faces of a new region selected](../images/en/modeler-regions.png)
+
 ## Material and mass
 
 Give each object a material (PLA, PETG, ABS, nylon, acrylic, plywood, MDF, FR4, aluminium, steel, carbon, rubber) and an infill ratio (for 3D printing). The mass is computed from the volume; it is used when you send the part to the world. The **Measurement** section of the properties panel shows the size, volume, surface area, mass, centre of mass and principal moments of inertia. **Mass properties…** opens the full report: the inertia tensor at the centre of mass (g·mm², world axes), the principal axes and moments; with several objects selected, their total (by the parallel axis theorem). **Copy to clipboard** gives the report as text.

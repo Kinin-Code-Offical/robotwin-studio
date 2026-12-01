@@ -21,6 +21,7 @@
     "modeler": ["--page", "model", "--size", "1600x960"],
     "modeler-cut": ["--page", "model", "--fault", "cut", "--size", "1920x1140"],
     "modeler-cut-edit": ["--page", "model", "--fault", "cutedit", "--size", "1920x1140"],
+    "modeler-regions": {"args": ["--page", "model", "--fault", "regions", "--size", "1500x900"], "crop": [330, 300, 1565, 960]},
     "montaj-rover": ["--page", "assembly", "--example", "obstacle-avoider", "--size", "1600x1000", "--wait", "3"],
     "montaj-line": ["--page", "assembly", "--example", "line-follower", "--size", "1600x1000", "--wait", "3"],
     "montaj-dialog": ["--page", "schematic", "--example", "obstacle-avoider", "--fault", "montaj-dialog", "--size", "1600x1000", "--wait", "2"],

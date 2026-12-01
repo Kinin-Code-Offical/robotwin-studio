@@ -76,7 +76,7 @@ Bir kutu parçanın iki sert kısmını, parçanın kendi malzemesinden ince bir
 - `hinge.face`: bandın ince kenarın hangi yüzüyle aynı hizada olduğu (+1 üst, −1 alt, 0 orta).
 - `hinge.damping`: sönüm oranı (0,02).
 
-Bir modelin (mesh) bandı yüzeyleri seçilerek kurulur: **mesh bölgeleri**. Parça belgesinde bir nesnenin yüzlerinden bölge yapılır; bölgeye esneklik, malzeme, kalınlık ve sönüm verilir, kalanı rijit kalır. Parça dünyaya gönderilince bölge, modelin üçgenleri olarak gider. API'de `region.set` ile de kurulur.
+Bir modelin (mesh) bandı yüzeyleri seçilerek kurulur: **mesh bölgeleri**. Parça sayfasında düzenleme modunda seçilen yüzlerden bölge yapılır (Özellikler › Esnek bölgeler); bölgeye esneklik, malzeme, kalınlık ve sönüm verilir, kalanı rijit kalır. Parça dünyaya gönderilince bölge, modelin üçgenleri olarak gider. API'de `region.set` ile de kurulur.
 
 Fizik bölgeyi modelin kendi yüzlerinden kurar:
 

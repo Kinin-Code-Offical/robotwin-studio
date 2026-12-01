@@ -318,6 +318,7 @@ namespace RobotWin.Studio.Pages
             if (o.Primitive != null) PrimitiveSection(o);
             FeatureHistorySection(o);   // [history] Pages/ModelPage.History.cs
             MaterialSection(o);
+            RegionsSection(o, false);   // [mesh-bolge] Pages/ModelPage.Regions.cs, when the part has regions
             ShadingSection(o);
             StatsSection(o, objs);
             PrintSection(o);
@@ -1184,6 +1185,7 @@ namespace RobotWin.Studio.Pages
             Props.Children.Add(selWrap);
             Caption("Alt+tık (sürüklemeden): kenar halkasını seçer, yüz modunda yüz halkasını · Shift+Alt+tık ekler");
             Caption("G/R/S seçimi taşır/döndürür/ölçekler · K bıçak · Ctrl+R halka kesim · Ctrl+B pah · Shift+tık seçime ekler · sürükleyerek kutu seçimi · X-ray (Alt+Z) arkadakileri de seçer");
+            RegionsSection(o, true);   // [mesh-bolge] faces made a flexible region
         }
 
         // ================================================================ library

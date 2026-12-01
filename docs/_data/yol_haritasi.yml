@@ -2626,16 +2626,18 @@ asamalar:
     alan: CAD
     oncelik: P1
     durum: kismen
-    kanit: MeshRegionTests; 08-esnek-govdeler.md (Canlı menteşe, mesh bölgeleri); 12-dogrulama.md (Esnek gövdeler); API.md (region.list, region.set)
-    not: '0.11''den taşındı (2 Aralık): model ve fizik bitti (MeshRegion, WorldPhysics.MeshRegions); kalan parça düzenleyicide yüz seçme arayüzü ve modelin parçalarını sahnede çizmek.'
+    tarih: 2026-12-02
+    kanit: MeshRegionTests; Studio/RobotWin.Studio/Pages/ModelPage.Regions.cs (--fault regions); 05-modelle.md (Esnek bölgeler); 08-esnek-govdeler.md (Canlı menteşe, mesh bölgeleri); 12-dogrulama.md (Esnek gövdeler); API.md (region.list, region.set)
+    not: '0.11''den taşındı (2 Aralık): model ve fizik bitti (MeshRegion, WorldPhysics.MeshRegions); kalan parça düzenleyicide yüz seçme arayüzü ve modelin parçalarını sahnede çizmek. 2 Aralık: parça düzenleyicide yüz seçme arayüzü yapıldı (Özellikler › Esnek bölgeler: seçili yüzlerden bölge, ad, esneklik, malzeme, kalınlık, sönüm; yüz ekleme, çıkarma, yeniden seçme; esnek bölgeler görünümde turuncu). Kalan: dünyada modelin parçalarını ayrı çizmek (fizik parçaları ayrı taşıyor, ekran tek parça gösteriyor).'
   - id: canli-mentese
     baslik: Canlı menteşe
     ayrinti: 'Menteşe bugün iki gövde arasındaki döner eklem. Aynı parçanın ince, esnek bir bölgesinden oluşan menteşe (kapaklı kutu, klips): eğilme sertliği bölgenin kalınlığından ve malzemesinden; çevrimle yorulma (yorulma modeli var) ve aşırı açıda kırılma. mesh-bolge üzerine kurulur. Fizik bitti (Sandbox/WorldPhysics.LivingHinge.cs): kutu parça hinge.at/thickness/length/face parametreleriyle bantlardan rijit parçalara bölünür, her bant ortasında 40 katmanlı elastik-plastik bir kesit (E·w·t³/(12L), en çok σy·w·t²/4, kalıcı büküm); dış lifin şekil değiştirmesi rainflow ile sayılır, Coffin–Manson ve Basquin ömrüyle Miner toplamı birde çatlar, kopma uzamasında yırtılır. PLA bant 26°''de yırtılır, ABS 60°''de dört-beş katlanmada çatlar, polipropilen 180°''de milyon katlanır (PP malzemesi eklendi). Kalan: bandı parça düzenleyicide yüzeyleri seçerek kurmak (mesh-bolge). 2 Aralık: bir modelin bandı mesh bölgesiyle kurulup yüzlerinden ölçülüyor (Sandbox/WorldPhysics.MeshRegions.cs); kalan yalnız yüz seçme arayüzü. Arayüzü ve API''si de aynı gün: denetçide Bileşen ekle → Canlı menteşe kartı (bantlar, kalınlık, uzunluk, yüz, sönüm; bandın rijitliği, akma ve yırtılma açıları, çalışırken her bandın açısı, uzaması, kalıcı açısı, katlanmaları ve hasarı), API''de hinge.list ve hinge.get, deneyde hinge:nesne.bant.büyüklük ölçüsü.'
     alan: Fizik
     oncelik: P2
-    durum: kismen
-    kanit: LivingHingeTests; 08-esnek-govdeler.md (Canlı menteşe); 12-dogrulama.md (Esnek gövdeler)
-    not: '0.11''den taşındı (2 Aralık): bandın fiziği ve yüzlerinden ölçülmesi bitti; kalan bandı yüzleri seçerek kurmak (mesh-bolge''nin arayüzüyle).'
+    durum: bitti
+    tarih: 2026-12-02
+    kanit: LivingHingeTests; MeshRegionTests; Studio/RobotWin.Studio/Pages/ModelPage.Regions.cs; 08-esnek-govdeler.md (Canlı menteşe); 12-dogrulama.md (Esnek gövdeler)
+    not: '0.11''den taşındı (2 Aralık): bandın fiziği ve yüzlerinden ölçülmesi bitti; kalan bandı yüzleri seçerek kurmak (mesh-bolge''nin arayüzüyle). 2 Aralık: bant parça düzenleyicide yüzleri seçerek kuruluyor (mesh-bolge''nin arayüzü); kalan iş kalmadı.'
   - id: l11
     baslik: Sol ray yerine proje gezgini ve proje haritası
     ayrinti: Devreler, parçalar, robotlar, dünyalar ve çalışmalar; her belgenin durumu ve kaç yerde kullanıldığı.

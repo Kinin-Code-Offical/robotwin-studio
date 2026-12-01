@@ -76,7 +76,7 @@ A thin band of a box part's own material can join two stiffer pieces of it: a bo
 - `hinge.face`: the face across the thin side it is flush with (+1 the upper, −1 the lower, 0 the middle).
 - `hinge.damping`: its damping ratio (0.02).
 
-A model's (mesh's) band is made by picking its faces: **mesh regions**. In a part document, a region is made from an object's faces and given flexibility, a material, a thickness and damping; the rest stays rigid. Sent to a world, the region goes as the model's triangles. The API sets one with `region.set` too.
+A model's (mesh's) band is made by picking its faces: **mesh regions**. In the part editor, a region is made from faces selected in edit mode (Properties › Flexible regions) and given flexibility, a material, a thickness and damping; the rest stays rigid. Sent to a world, the region goes as the model's triangles. The API sets one with `region.set` too.
 
 The physics builds the region from the model's own faces:
 
