@@ -13,9 +13,29 @@ namespace RobotWin.Studio.Pages
         /// --fault "ps5-plane:fly": the pilot's hands on the virtual controller by time — arm with Options, full
         /// throttle, a pull on the right stick at take-off speed, cruise power, then a right turn.
         /// </summary>
-        private void PlaneSnapshotPilot(double t)
+        private void PlaneSnapshotPilot(double t) => Pilot(VirtualGamepadSource.Instance.State, t);
+
+        /// <summary>
+        /// [r-ucak] The same pilot as the controller's reports a render feeds back (a render recomputes the run from its start
+        /// with no pad of its own): every pad of the world, a report each time the hands change, up to <paramref name="seconds"/>.
+        /// </summary>
+        private RobotTwin.CoreSim.Automation.InputJournal? PlanePilotJournal(double seconds)
         {
-            var s = VirtualGamepadSource.Instance.State;
+            var pads = World?.Objects.Where(o => o.PartId == WirelessParts.GamepadId).Select(o => o.Id).ToList();
+            if (pads == null || pads.Count == 0) return null;
+            var journal = new RobotTwin.CoreSim.Automation.InputJournal { Duration = seconds };
+            var s = new GamepadState();
+            for (double t = 0; t <= seconds + 1e-9; t += 0.02)
+            {
+                Pilot(s, t);
+                foreach (var id in pads) journal.AddPad(t, id, s);
+            }
+
+            return journal;
+        }
+
+        private static void Pilot(GamepadState s, double t)
+        {
             s.Clear();
             s.MiscButtons = t >= 2.5 && t < 2.7 ? GamepadState.MiscStart : (byte)0;
             s.Throttle = t < 3 ? 0 : t < 7.5 ? 1023 : 600;

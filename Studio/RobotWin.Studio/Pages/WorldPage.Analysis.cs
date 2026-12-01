@@ -133,6 +133,7 @@ namespace RobotWin.Studio.Pages
             var owner = Window.GetWindow(this);
             var w = OpenRender(secs);
             if (w == null) return;
+            if (_snapshotModes.Contains("fly") && PlanePilotJournal(secs) is { } pilot) w.Inputs = pilot;   // [r-ucak] the scripted pilot flies the render too
             w.WindowStartupLocation = WindowStartupLocation.Manual;
             w.Left = owner?.Left ?? -3000;
             w.Top = 0;
@@ -230,6 +231,7 @@ namespace RobotWin.Studio.Pages
                 if (_snapshotModes.Contains("vapour")) w.ShowVapourDensity(true);   // [vapour]
                 Scale();
                 w.SeekTo(seek);
+                if (args.Contains("--render-close")) w.FrameMoving();   // [r-ucak] close on what moves
                 Pins();
                 Charts();
                 Tab();
@@ -244,6 +246,7 @@ namespace RobotWin.Studio.Pages
                 if (_snapshotModes.Contains("vapour")) w.ShowVapourDensity(true);   // [vapour] "…:vapour": the render's density view
                 Scale();
                 w.SeekTo(seek);
+                if (args.Contains("--render-close")) w.FrameMoving();   // [r-ucak] close on what moves
                 Pins();
                 Charts();
                 Tab();

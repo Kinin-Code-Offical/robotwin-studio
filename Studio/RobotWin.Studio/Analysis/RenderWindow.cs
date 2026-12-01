@@ -256,6 +256,14 @@ namespace RobotWin.Studio.Analysis
         /// <summary>[e-render-hiz] Turns the 3D air flow analysis on or off (snapshots, scripts).</summary>
         public void SetAirFlow(bool on) => _aero.IsChecked = on;
 
+        /// <summary>[r-ucak] The view framed again on what moves, close up, at the shown moment (snapshots of a small flier far off).</summary>
+        public void FrameMoving()
+        {
+            _follow.IsChecked = true;
+            _framed = false;
+            Seek(_t);
+        }
+
         public void SetColourMode(int mode) => _mode.SelectedIndex = Math.Max(0, Math.Min(_mode.Items.Count - 1, mode));
 
         /// <summary>[r-cesit-2] The stress view's field: 0 the stress, 1 the fatigue damage, 2… a mode shape.</summary>
