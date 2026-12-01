@@ -1,0 +1,60 @@
+name: Installer check
+
+# [d17-1] The Windows installer on a clean machine, without a release: a GitHub-hosted runner is a freshly made virtual
+# machine each time. The setup and its components are built from this commit, the setup installs them as a user would
+# (not portable), the installed app tests itself, and the uninstaller must leave nothing behind. The release workflow
+# runs the same check on every tag; this one runs it before a release, by hand or when the setup's sources change.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "Installer/**"
+      - "tools/build-installer.ps1"
+      - ".github/workflows/installer-check.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  clean-install:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Setup and its components
+        shell: pwsh
+        run: |
+          $version = "0.0.$env:GITHUB_RUN_NUMBER"
+          "VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append
+          powershell -ExecutionPolicy Bypass -File ./tools/build-installer.ps1 -Version $version -Repo $env:GITHUB_REPOSITORY
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      - name: Install as a user, self-test, uninstall
+        shell: pwsh
+        run: |
+          $setup = "builds/installer/release/RobotWinStudio-Setup-$env:VERSION.exe"
+          $dir = Join-Path $env:LOCALAPPDATA "Programs\RobotWin Studio"
+          $p = Start-Process -FilePath $setup -Wait -PassThru -ArgumentList "/S", "/TYPE=full", "/NOUSERLANG", "`"/SOURCE=$PWD\builds\installer\release`""
+          if ($p.ExitCode -ne 0) { Get-Content "$env:TEMP\RobotWinStudio-Setup.log"; throw "setup failed with $($p.ExitCode)" }
+          $exe = Join-Path $dir "RobotWinStudio.exe"
+          $menu = Join-Path ([Environment]::GetFolderPath('Programs')) "RobotWin Studio.lnk"
+          $key = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\RobotWinStudio"
+          foreach ($must in @($exe, (Join-Path $dir "Uninstall.exe"), $menu)) { if (-not (Test-Path $must)) { throw "not installed: $must" } }
+          $entry = Get-ItemProperty $key
+          if ($entry.DisplayVersion -ne $env:VERSION) { throw "Apps & features says $($entry.DisplayVersion), not $env:VERSION" }
+          if (-not (Test-Path "HKCU:\Software\Classes\.rwworld")) { throw "the .rwworld file type is not registered" }
+          $p = Start-Process $exe -ArgumentList '--selftest' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "the installed app's self-test failed with $($p.ExitCode)" }
+          $p = Start-Process (Join-Path $dir "Uninstall.exe") -ArgumentList "/S" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "uninstall failed with $($p.ExitCode)" }
+          for ($i = 0; $i -lt 60 -and (Test-Path $dir); $i++) { Start-Sleep -Milliseconds 500 }
+          foreach ($gone in @($dir, $menu, $key, "HKCU:\Software\Classes\.rwworld")) { if (Test-Path $gone) { throw "left behind after uninstall: $gone" } }
+          "installed, self-tested and removed cleanly"
