@@ -61,11 +61,7 @@ namespace RobotTwin.CoreSim.Automation
                 }
 
                 o.Regions = regions.Count > 0 ? regions : null;
-                // built again from its start with the load's own settings, as world.edit does
-                var load = (JsonObject)(_loadParams?.DeepClone() ?? new JsonObject());
-                foreach (var name in new[] { "path", "example", "geometry", "sensors" }) load.Remove(name);
-                load["world_json"] = doc.ToJson();
-                Load(load);
+                Reload(w, doc);   // built again from its start, as world.edit does
                 var again = (WorldRunner)R;
                 var (now, nowMesh) = RegionModel(again.World, o.Id);
                 return Regions(now, nowMesh);

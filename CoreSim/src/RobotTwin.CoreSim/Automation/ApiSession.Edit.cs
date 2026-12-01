@@ -67,8 +67,17 @@ namespace RobotTwin.CoreSim.Automation
                 }
             }
 
-            // built again from its start with the load's own settings: the world as a world_json load, the sensors added
-            // through the API with it (they were lost with the old run), those on an object the edits took away left out
+            Reload(w, doc);
+            return new JsonObject { ["ids"] = ids, ["world"] = R.Describe() };
+        }
+
+        /// <summary>
+        /// The world built again from its start with the load's own settings, as an edited document (world.edit, region.set):
+        /// the world as a world_json load, the sensors added through the API with it (they were lost with the old run), those
+        /// on an object the edits took away left out.
+        /// </summary>
+        private void Reload(WorldRunner w, WorldDocument doc)
+        {
             var load = (JsonObject)(_loadParams?.DeepClone() ?? new JsonObject());
             foreach (var key in new[] { "path", "example", "geometry", "sensors" }) load.Remove(key);
             load["world_json"] = doc.ToJson();
@@ -84,7 +93,6 @@ namespace RobotTwin.CoreSim.Automation
             _noiseBase = null;
             _pendingActions.Clear();
             _profileMark = null;
-            return new JsonObject { ["ids"] = ids, ["world"] = R.Describe() };
         }
 
         private JsonNode? EditOne(WorldDocument doc, JsonObject op)

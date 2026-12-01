@@ -71,7 +71,7 @@ namespace RobotTwin.CoreSim.Automation
         {
             "hello", "ping", "methods", "shutdown", "api.schema", "world.load", "world.describe", "world.save", "world.export_geometry", "parts.list",
             // [snapshot] an edit builds the world again from its start: the load a snapshot keeps holds it (made again, it doubled)
-            "world.edit", "world.links", "project.map",
+            "world.edit", "world.links", "project.map", "region.set",   // [mesh-bolge] region.set builds it again as world.edit does
             "sim.status", "sim.cancel", "sim.snapshot", "sim.restore", "sim.snapshots", "sim.forget", "events.codes",
             "events.subscribe", "events.unsubscribe", "render.frame", "experiment.run", "experiment.optimize", "project.diff",
             // [d12-6] the circuit draft is not the run: building it again on a restore would build it twice
