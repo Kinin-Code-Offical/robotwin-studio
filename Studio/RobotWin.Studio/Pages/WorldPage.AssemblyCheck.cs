@@ -92,6 +92,33 @@ namespace RobotWin.Studio.Pages
             return r;
         }
 
+        /// <summary>
+        /// [k30-k31] The world's PLC programs that do not build (the PLC would start in STOP) and the panel's elements bound to a
+        /// variable their PLC's program does not have, checked as they stand: a row selects the PLC. None when all is well.
+        /// </summary>
+        public AreaReport? PlcHmiProblems()
+        {
+            if (World is not { } world || !world.Objects.Any(o => o.PartId == RobotTwin.CoreSim.Design.CellParts.PlcId)) return null;
+            var r = new AreaReport();
+            foreach (var (plc, errors) in HmiCheck.Programs(world))
+            {
+                string id = plc.Id;
+                r.Problems.Add(new Problem(ProblemsHub.PlcHmi, ProblemLevel.Error, "PLC programı derlenmiyor",
+                    plc.Name + ": " + (errors.Count > 0 ? errors[0].ToString() : string.Empty), () => Scene.Select(id)));
+            }
+
+            foreach (var f in HmiCheck.Panel(world))
+            {
+                string id = f.PlcId;
+                r.Problems.Add(new Problem(ProblemsHub.PlcHmi, ProblemLevel.Warning, "HMI değişkeni", f.Element + ": " + f.Message, () =>
+                {
+                    if (id.Length > 0 && world.Find(id) != null) Scene.Select(id);
+                }));
+            }
+
+            return r;
+        }
+
         /// <summary>[d19-9] Keeps the run's replaced values for the problems list (called when the world starts).</summary>
         private void NoteRunInputs()
         {

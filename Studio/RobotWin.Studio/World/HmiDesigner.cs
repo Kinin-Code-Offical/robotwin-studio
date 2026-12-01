@@ -559,19 +559,41 @@ namespace RobotWin.Studio.World
                 var plc = plcs.FirstOrDefault(o => o.Id == w.Plc) ?? plcs[0];
                 _props.Children.Add(Row("PLC", Combo(plcs, plc, o => Set("PLC", () => w.Plc = o.Id), o => o.Name), 160));
                 var vars = HmiElements.PlcVariables(plc);
+                var program = HmiCheck.Compile(plc, out _);
+                // [k30] a variable the PLC's program does not have is said under its box (a typo used to leave the element dead)
+                void Unknown(string variable)
+                {
+                    if (program == null || variable.Trim().Length == 0 || HmiCheck.Knows(program, variable)) return;
+                    string? near = HmiCheck.Nearest(program, variable);
+                    var note = Caption(near != null
+                        ? string.Format(CultureInfo.CurrentCulture, Lang.T("'{0}' {1} programında yok. En yakın ad: {2}."), variable.Trim(), plc.Name, near)
+                        : string.Format(CultureInfo.CurrentCulture, Lang.T("'{0}' {1} programında yok."), variable.Trim(), plc.Name), 0);
+                    note.SetResourceReference(TextBlock.ForegroundProperty, "B.Danger");
+                    _props.Children.Add(note);
+                }
+
                 if (w.Kind != HmiWidget.Motor)
+                {
                     _props.Children.Add(Row(Lang.T(w.Kind == HmiWidget.Trend ? "Seri 1" : "Değişken"), VariableBox(vars, w.Variable, v => Set("değişken", () => w.Variable = v)), 160));
+                    Unknown(w.Variable);
+                }
                 if (w.Kind == HmiWidget.Trend)
                 {
                     foreach (string role in new[] { "2", "3", "4" })
+                    {
                         _props.Children.Add(Row(Lang.T($"Seri {role}"), VariableBox(vars, w.Role(role), v => Set("seri", () => w.SetRole(role, v))), 160));
+                        Unknown(w.Role(role));
+                    }
                     _props.Children.Add(Row(Lang.T("Süre (s)"), Number(w.Seconds, v => Set("trend süresi", () => w.Seconds = v), 1, 3600), 160));
                 }
 
                 if (w.Kind == HmiWidget.Motor)
                 {
                     foreach (var (role, name) in new[] { (HmiWidget.RoleStart, "Başlat"), (HmiWidget.RoleStop, "Durdur"), (HmiWidget.RoleRunning, "Çalışıyor"), (HmiWidget.RoleFault, "Arıza") })
+                    {
                         _props.Children.Add(Row(Lang.T(name), VariableBox(vars, w.Role(role), v => Set(name, () => w.SetRole(role, v))), 160));
+                        Unknown(w.Role(role));
+                    }
                     _props.Children.Add(Caption(Lang.T("Başlat ve Durdur basılı tutuldukça TRUE yazar; Çalışıyor ve Arıza lamba olarak okunur."), 0));
                 }
             }

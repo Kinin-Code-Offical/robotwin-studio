@@ -324,11 +324,7 @@ namespace RobotWin.Studio.World
         public static List<string> PlcVariables(WorldObject? plc)
         {
             if (plc == null) return new List<string>();
-            StProgram? program;
-            if (plc.Parameters.TryGetValue("language", out var language) && language.Trim() == CellParts.PlcLadder)
-                program = LdProgram.Load(plc.Parameters.TryGetValue("ladder", out var json) ? json : string.Empty).Compile(out _);
-            else
-                program = StProgram.Compile(plc.Parameters.TryGetValue("program", out var text) && !string.IsNullOrWhiteSpace(text) ? text : CellParts.PlcExample, out _);
+            var program = HmiCheck.Compile(plc, out _);   // [k30] as the run compiles it
             return program?.Watch.Select(v => v.Name).Where(n => !n.StartsWith("_", StringComparison.Ordinal)).ToList() ?? new List<string>();
         }
     }

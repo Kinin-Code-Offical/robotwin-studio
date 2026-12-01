@@ -1848,7 +1848,9 @@ asamalar:
     ayrinti: Çapraz seçim Devre, PCB, Montaj ve Kod arasında çalışıyor; test dünyasındaki kart kopyalarına da ulaşmalı. Sorunlar paneli dünya, PLC, HMI ve parça hatalarını da saymalı.
     alan: Proje yapısı
     oncelik: P2
-    durum: yapilacak
+    durum: kismen
+    tarih: 2026-12-01
+    not: 'Sorunlar artık dünyanın montaj denetimini, çalıştırma girdilerini, çalışmadaki arızaları (u8) ve PLC/HMI denetimini (k30-k31) sayıyor; çapraz seçimin test dünyasındaki kart kopyalarına ulaşması sırada.'
     kaynak: L8
     dis: 14.2, 14.5
   - id: k27
@@ -1865,7 +1867,8 @@ asamalar:
     ayrinti: Yazım hatalı HMI değişkeni sessizce çalışmıyor; derlenmeyen PLC programı uyarısız yükleniyor.
     alan: PLC ve makineler
     oncelik: P2
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-01
     kaynak: K30
   - id: d1
     baslik: Belgeler arayüzle aynı adları kullansın

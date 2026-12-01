@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **PLC and HMI checked before they run:** a PLC program that does not build and an operator-panel element bound to a variable its PLC's program does not have (a typo such as "Sicaklk") are listed in Problems under PLC and HMI, and the HMI designer names the nearest variable the program has under the box.
 - **One fault model for the run:** a part of the circuit that burns out, a cable that breaks, a PLC in STOP or FAULT and a machine that faults, a joint or a part that breaks, a solver that stops all enter the run the same way: a failure in Events, a mark on its object until the next run (a burnt part is charred, any other failure pulses red; the scene tree says which area failed, the inspector's STATUS line why), a row under Failures in the run in Problems, and a pause when Pause simulation on fault is on, whatever the kind.
 - **The event list, sorted:** each line's dot tells its kind (red failure, yellow warning, grey information); toggles above the list show or hide each kind with its count, another groups the lines by source, a box searches them, and a failure's line selects what failed. The circuit's event list works the same way.
 - **Failures in the API carry their area:** a `failure` event says where it came from (`circuit`, `cable`, `machine`, `mechanics`, `vehicle`, `solver`), and `sim.status` lists every failure of the run until a reset as `faults`.
@@ -50,6 +51,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Saving a PLC program that does not build asks first (or, from an editor window, says so at once) instead of being found at the next run as a PLC in STOP; a running PLC keeps its old program, as a real one refuses such a download.
+- An HMI element bound to a misspelt variable no longer stays dead without a word.
 - In the app a machine's or a PLC's fault was only a warning and a broken joint neither marked its object nor paused the run with Pause simulation on fault on; both are failures now, as they already were in headless and API runs.
 - A typed value is no longer taken silently: "abc" in a resistance is refused instead of being stored and read as 1 kΩ, "∞" and "1e308" are refused everywhere, a value beyond a box's range is refused with its limit instead of being pulled to it, and "12abc" in a slider's box no longer reads as 12. Older projects with an unreadable part value show it in Problems.
 - **A liquid's pressure map carries its whole push:** each cell kept only the push along its normal. In a glass's floor-to-wall corner a particle nearest the wall presses up and out at once, and its upward part was lost, so the cells carried 97–98 % of the water's weight (96.98 % on Linux, failing the test there). A cell now keeps the liquid's whole force on it: its pressure is that force over the face it wets, and its normal is the direction the force comes from (diagonal in the corner). The cells add up to the liquid's force on the body, 0.946 N for 0.944 N of water.

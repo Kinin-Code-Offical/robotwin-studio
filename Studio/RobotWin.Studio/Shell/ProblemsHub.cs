@@ -81,6 +81,9 @@ namespace RobotWin.Studio.Shell
         /// <summary>[u8] The failures of the world's run (until the next run): a row selects what failed.</summary>
         public const string RunFaults = "Çalışmadaki arızalar";
 
+        /// <summary>[k30-k31] The world's PLC programs that do not build and the panel elements bound to a variable no program has.</summary>
+        public const string PlcHmi = "PLC ve HMI";
+
         private static readonly List<(string Area, Func<AreaReport?> Source)> Sources = new List<(string, Func<AreaReport?>)>();
 
         /// <summary>Raised when an area's result changed (a check ran, an edit made one out of date).</summary>

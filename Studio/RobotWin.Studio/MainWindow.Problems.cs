@@ -50,6 +50,7 @@ namespace RobotWin.Studio
             ProblemsHub.Register(ProblemsHub.ModelLimits, ModelLimitsArea);   // [limits]
             ProblemsHub.Register(ProblemsHub.RunInputs, () => On("world", _world.RunInputProblems));   // [d19-9]
             ProblemsHub.Register(ProblemsHub.RunFaults, () => On("world", _world.RunFaultProblems));   // [u8]
+            ProblemsHub.Register(ProblemsHub.PlcHmi, () => On("world", _world.PlcHmiProblems));   // [k30-k31]
             ProblemsHub.Changed += ScheduleProblems;
             W.DocumentChanged += (_, _) =>
             {

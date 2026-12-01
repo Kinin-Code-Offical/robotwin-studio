@@ -44,11 +44,13 @@ namespace RobotWin.Studio.Pages
             row.Children.Add(Small("Kaydet ve PLC'ye yükle", () =>
             {
                 string source = editor.Text.Replace("\r", string.Empty);
+                // [k31] a program that does not build is saved only when asked, and never loaded into the running PLC
+                if (StProgram.Compile(source, out var built) == null && !ConfirmUnbuilt(o.Name, built)) return;
                 Edit("PLC programı kaydedildi", () => o.Parameters["program"] = source);
                 if (_session.State != SimState.Stopped && _session.Physics is { } ph)
                 {
                     var errors = ph.LoadPlcProgram(o.Id, source);
-                    W.Status = errors.Count == 0 ? "PLC programı yüklendi: RUN" : "PLC programı derlenmedi: " + errors[0];
+                    W.Status = errors.Count == 0 ? "PLC programı yüklendi: RUN" : "PLC programı derlenmedi: yüklenmedi, PLC eski programıyla çalışıyor: " + errors[0];
                 }
             }, "Dünya çalışıyorsa program PLC'ye de yüklenir ve soğuk başlar", true));
             row.Children.Add(Small("Yeniden başlat", () => _session.Physics?.RestartPlc(o.Id), "Hatadan sonra PLC'yi STOP'tan RUN'a alır (değişkenler baştan)"));
@@ -80,7 +82,7 @@ namespace RobotWin.Studio.Pages
             }
 
             void Report(System.Collections.Generic.List<StError> errors) =>
-                W.Status = errors.Count == 0 ? "PLC programı yüklendi: RUN" : "PLC programı derlenmedi: " + errors[0];
+                W.Status = errors.Count == 0 ? "PLC programı yüklendi: RUN" : "PLC programı derlenmedi: yüklenmedi, PLC eski programıyla çalışıyor: " + errors[0];
 
             if (o.Parameters.TryGetValue("language", out var language) && language.Trim() == CellParts.PlcLadder)
             {
@@ -90,6 +92,7 @@ namespace RobotWin.Studio.Pages
                 {
                     string text = saved.Save();
                     Edit("Merdiven diyagramı kaydedildi", () => o.Parameters["ladder"] = text);
+                    WarnUnbuilt(o.Name, saved.Compile(out var built) == null ? built : null);   // [k31]
                     if (_session.State != SimState.Stopped && _session.Physics is { } ph) Report(ph.LoadPlcLadder(o.Id, saved));
                 }, () => _session.Physics?.RestartPlc(o.Id));
             }
@@ -99,6 +102,7 @@ namespace RobotWin.Studio.Pages
                 _plcWorkspace = new World.PlcWorkspace(Window.GetWindow(this), o.Name, string.IsNullOrWhiteSpace(text) ? CellParts.PlcExample : text!, Read, State, () => _session.Time, source =>
                 {
                     Edit("PLC programı kaydedildi", () => o.Parameters["program"] = source);
+                    WarnUnbuilt(o.Name, StProgram.Compile(source, out var built) == null ? built : null);   // [k31]
                     if (_session.State != SimState.Stopped && _session.Physics is { } ph) Report(ph.LoadPlcProgram(o.Id, source));
                 }, () => _session.Physics?.RestartPlc(o.Id));
             }
@@ -107,6 +111,25 @@ namespace RobotWin.Studio.Pages
             _plcWorkspace.Show();
             return _plcWorkspace;
         }
+
+        /// <summary>
+        /// [k31] Saving a program that does not build: asked first (the next run would start this PLC in STOP; a running
+        /// PLC keeps its old program, as a real one refuses a download that does not compile).
+        /// </summary>
+        private bool ConfirmUnbuilt(string plc, System.Collections.Generic.List<StError> errors) =>
+            Shell.Dialog.Show(Window.GetWindow(this), Shell.Lang.T("Program derlenmiyor"), UnbuiltText(plc, errors), Shell.Lang.T("Yine de kaydet"), Shell.Lang.T("Vazgeç")) == 0;
+
+        /// <summary>[k31] After a save from an editor window: a program that does not build is said at once, not found at the next run.</summary>
+        private void WarnUnbuilt(string plc, System.Collections.Generic.List<StError>? errors)
+        {
+            if (errors == null) return;
+            Shell.Dialog.Show(Window.GetWindow(this), Shell.Lang.T("Program derlenmiyor"), UnbuiltText(plc, errors), Shell.Lang.T("Tamam"));
+            Shell.ProblemsHub.Notify();
+        }
+
+        private static string UnbuiltText(string plc, System.Collections.Generic.List<StError> errors) =>
+            string.Format(System.Globalization.CultureInfo.CurrentCulture, Shell.Lang.T("{0} programı derlenmiyor ({1} hata). İlki: {2}"), plc, errors.Count, errors.Count > 0 ? errors[0].ToString() : string.Empty)
+            + "\n\n" + Shell.Lang.T("Böyle kalırsa dünya bir sonraki çalıştırmada bu PLC'yi STOP'ta başlatır; çalışan bir PLC eski programıyla devam eder. Sorunlar listesinde de görünür.");
 
         /// <summary>[plc] A ladder PLC: its check, the editor window, restart, and the same live state.</summary>
         private void LadderPanel(WorldObject o)
@@ -130,10 +153,11 @@ namespace RobotWin.Studio.Pages
                 {
                     string text = saved.Save();
                     Edit("Merdiven diyagramı kaydedildi", () => o.Parameters["ladder"] = text);
+                    WarnUnbuilt(o.Name, saved.Compile(out var built) == null ? built : null);   // [k31]
                     if (_session.State != SimState.Stopped && _session.Physics is { } ph)
                     {
                         var errors = ph.LoadPlcLadder(o.Id, saved);
-                        W.Status = errors.Count == 0 ? "PLC programı yüklendi: RUN" : "PLC programı derlenmedi: " + errors[0];
+                        W.Status = errors.Count == 0 ? "PLC programı yüklendi: RUN" : "PLC programı derlenmedi: yüklenmedi, PLC eski programıyla çalışıyor: " + errors[0];
                     }
 
                     Validate();
