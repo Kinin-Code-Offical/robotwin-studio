@@ -22,7 +22,8 @@ import time
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Sequence
 
-__all__ = ["RobotWinClient", "RobotWinError", "Server", "launch", "find_server", "decode_image", "save_ppm", "save_png"]
+__all__ = ["RobotWinClient", "RobotWinError", "Server", "launch", "find_server", "decode_image", "save_ppm", "save_png",
+           "png_bytes"]
 
 DEFAULT_PORT = 5555
 
@@ -334,14 +335,12 @@ def save_ppm(reading: dict, path: str) -> None:
         f.write(raw)
 
 
-def save_png(reading: dict, path: str, scale: int = 1) -> None:
-    """Writes an RGB camera reading as PNG using only zlib (``scale`` enlarges pixels for viewing)."""
+def png_bytes(width: int, height: int, rgb: bytes, scale: int = 1) -> bytes:
+    """An RGB picture (``width``×``height``, 3 bytes a pixel, rows top down) as PNG, using only zlib."""
     import zlib
-    w, h = reading["width"], reading["height"]
-    raw = base64.b64decode(reading["data"])
     rows = []
-    for r in range(h):
-        row = raw[r * w * 3:(r + 1) * w * 3]
+    for r in range(height):
+        row = rgb[r * width * 3:(r + 1) * width * 3]
         if scale > 1:
             row = b"".join(row[i:i + 3] * scale for i in range(0, len(row), 3))
         rows.extend([b"\x00" + row] * scale)
@@ -349,10 +348,14 @@ def save_png(reading: dict, path: str, scale: int = 1) -> None:
     def chunk(kind: bytes, data: bytes) -> bytes:
         return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
 
-    png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w * scale, h * scale, 8, 2, 0, 0, 0))
-    png += chunk(b"IDAT", zlib.compress(b"".join(rows), 6)) + chunk(b"IEND", b"")
+    png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width * scale, height * scale, 8, 2, 0, 0, 0))
+    return png + chunk(b"IDAT", zlib.compress(b"".join(rows), 6)) + chunk(b"IEND", b"")
+
+
+def save_png(reading: dict, path: str, scale: int = 1) -> None:
+    """Writes an RGB camera reading as PNG using only zlib (``scale`` enlarges pixels for viewing)."""
     with open(path, "wb") as f:
-        f.write(png)
+        f.write(png_bytes(reading["width"], reading["height"], base64.b64decode(reading["data"]), scale))
 
 
 # ====================================================================== server processes

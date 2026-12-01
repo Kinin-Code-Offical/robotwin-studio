@@ -1,0 +1,319 @@
+"""MCP server: RobotWin Studio as an engineering tool for AI assistants (Model Context Protocol over stdio).
+
+    python -m robotwin.mcp [--example NAME | --world FILE] [--seed N] [--no-firmware] [--server PATH]
+    python -m robotwin.mcp --connect HOST:PORT [--token T]          (a running app or headless server)
+
+An MCP client starts it as a command, for example in its configuration:
+
+    {"mcpServers": {"robotwin": {"command": "python", "args": ["-m", "robotwin.mcp", "--example", "factory-cell"]}}}
+
+The headless simulator starts on the first tool call and stops when the client goes away. The tools load a world,
+step it, read its sensors (a camera's frame comes back as a picture), set its actuators and read its events; the
+"call" tool reaches every method of the automation API (docs/API.md). Standard library only.
+
+Türkçe: RobotWin Studio'yu AI asistanlarına bir mühendislik aracı olarak sunan MCP sunucusu (stdio üzerinden).
+"""
+
+from __future__ import annotations
+
+import argparse
+import base64
+import json
+import math
+import struct
+import sys
+from typing import Any, Callable, Dict, List, Optional
+
+from .client import RobotWinClient, RobotWinError, launch, png_bytes
+
+__all__ = ["McpServer", "TOOLS", "main"]
+
+PROTOCOLS = ("2025-06-18", "2025-03-26", "2024-11-05")   # newest first; an older client gets its own
+SERVER_INFO = {"name": "robotwin", "title": "RobotWin Studio", "version": "1.0.0"}
+INSTRUCTIONS = (
+    "RobotWin Studio simulates robots, circuits, firmware and machines with real physics. Load a world first "
+    "(load_world; ready-made worlds by name such as car, factory-cell, servo-arm, hydraulic-press, esnek-govdeler), "
+    "read it with describe_world, advance time with step, read sensors with read_sensors, act with set_actuator, "
+    "and watch faults with events and status. The call tool reaches every other API method (methods lists them). "
+    "Objects are named O1, O2 …; times are simulated seconds, lengths metres, angles radians unless a name says _deg.")
+
+
+def _schema(properties: Dict[str, dict], required: Optional[List[str]] = None) -> dict:
+    s: Dict[str, Any] = {"type": "object", "properties": properties, "additionalProperties": False}
+    if required:
+        s["required"] = required
+    return s
+
+
+def _pick(args: dict, *names: str) -> dict:
+    return {k: args[k] for k in names if k in args and args[k] is not None}
+
+
+class Tool:
+    def __init__(self, name: str, title: str, description: str, schema: dict, run: Callable[[Any, dict], Any],
+                 read_only: bool = False):
+        self.name, self.title, self.description, self.schema, self.run, self.read_only = name, title, description, schema, run, read_only
+
+    def listing(self) -> dict:
+        return {"name": self.name, "title": self.title, "description": self.description, "inputSchema": self.schema,
+                "annotations": {"readOnlyHint": self.read_only, "openWorldHint": False}}
+
+
+def _step(sim, a: dict):
+    dt = float(a.get("dt", 0.01))
+    seconds = float(a.get("seconds", 0.1))
+    if not (math.isfinite(dt) and dt > 0 and math.isfinite(seconds) and seconds >= 0):
+        raise ValueError("seconds and dt must be finite, dt > 0")
+    params: Dict[str, Any] = {"dt": dt, "steps": max(1, int(round(seconds / dt)))}
+    params.update(_pick(a, "actions", "observe", "stop_on_failure"))
+    return sim.call("sim.step", **params)
+
+
+def _read_sensors(sim, a: dict):
+    names = a.get("names")
+    if names:
+        return sim.call("sensor.read", names=list(names))
+    return sim.call("sensor.read")
+
+
+TOOLS: List[Tool] = [
+    Tool("load_world", "Load a world",
+         "Loads a world and returns its description (objects, boards, actuators, sensors). Give one of: example, the name "
+         "of a ready-made world (car, factory-cell, servo-arm, z-axis, hydraulic-press, esp32-quad, su-bardagi, "
+         "esnek-govdeler, buhar-kapak, sarkac …, or the vehicles line-follower, obstacle-avoider, quadcopter; the "
+         "server's hello lists them all); or path, a .rwworld or .rwproj file. seed makes runs repeatable; firmware=false "
+         "runs the boards without their programs.",
+         _schema({"example": {"type": "string", "description": "A ready-made world's name, e.g. factory-cell"},
+                  "path": {"type": "string", "description": "A .rwworld or .rwproj file"},
+                  "seed": {"type": "integer", "description": "Random seed (default 0)"},
+                  "firmware": {"type": "boolean", "description": "Run the boards' programs (default true)"}}),
+         lambda sim, a: sim.call("world.load", **_pick(a, "example", "path", "seed", "firmware"))),
+    Tool("describe_world", "Describe the world",
+         "The loaded world: its objects with ids, boards, actuators (motors, servos, drivers), sensors and machines.",
+         _schema({}), lambda sim, a: sim.call("world.describe"), read_only=True),
+    Tool("step", "Advance time",
+         "Advances the simulation by seconds (default 0.1) in steps of dt (default 0.01 s) and returns the time, the "
+         "real-time factor and the observation. actions are applied first, e.g. "
+         "[{\"actuator\": \"M1\", \"mode\": \"voltage\", \"value\": 5}]; observe lists what to return, e.g. "
+         "[\"pose:O1\", \"sensor:imu\"]. stop_on_failure stops at the first fault.",
+         _schema({"seconds": {"type": "number", "minimum": 0}, "dt": {"type": "number", "exclusiveMinimum": 0},
+                  "actions": {"type": "array", "items": {"type": "object"}},
+                  "observe": {"type": "array", "items": {"type": "string"}},
+                  "stop_on_failure": {"type": "boolean"}}), _step),
+    Tool("status", "Simulation status",
+         "The simulated time, the real-time factor, whether a world is loaded and the run's faults (a part burnt, a "
+         "cable broken, a PLC in STOP, a machine faulted, a joint broken, the solver stopped).",
+         _schema({}), lambda sim, a: sim.call("sim.status"), read_only=True),
+    Tool("reset", "Reset the world",
+         "Restarts the loaded world from its start (optionally with another seed).",
+         _schema({"seed": {"type": "integer"}}), lambda sim, a: sim.call("world.reset", **_pick(a, "seed"))),
+    Tool("get_pose", "Object pose",
+         "An object's position (m), orientation (quaternion x, y, z, w and roll-pitch-yaw) and velocities.",
+         _schema({"id": {"type": "string", "description": "Object id such as O1"}}, ["id"]),
+         lambda sim, a: sim.call("object.get_pose", id=a["id"]), read_only=True),
+    Tool("read_sensors", "Read sensors",
+         "Reads sensors by name (sensor names come from describe_world); without names, every sensor but the cameras. "
+         "A camera's frame comes back as a picture, a depth camera's as a grey picture (near is light).",
+         _schema({"names": {"type": "array", "items": {"type": "string"}}}), _read_sensors, read_only=True),
+    Tool("set_actuator", "Drive an actuator",
+         "Sets a motor, servo or driver: mode is voltage, duty, speed, torque, angle or release; value in volts, 0..1, "
+         "rad/s, N·m or degrees. Takes effect from the next step.",
+         _schema({"name": {"type": "string"}, "mode": {"type": "string", "enum": ["voltage", "duty", "speed", "torque", "angle", "release"]},
+                  "value": {"type": "number"}, "max_torque": {"type": "number"}, "supply": {"type": "number"}}, ["name", "mode"]),
+         lambda sim, a: sim.call("actuator.set", **_pick(a, "name", "mode", "value", "max_torque", "supply"))),
+    Tool("events", "Read events",
+         "Events since the last read: failures with their area (circuit, cable, machine, mechanics, vehicle, solver), "
+         "warnings, collisions and the boards' messages.",
+         _schema({"max": {"type": "integer", "minimum": 1}}), lambda sim, a: sim.call("events.poll", **_pick(a, "max"))),
+    Tool("call", "Call any API method",
+         "Calls any method of the RobotWin automation API by name with its parameters, e.g. method \"machine.get\" "
+         "with params {\"id\": \"O3\"}, \"pin.write\", \"serial.read\", \"circuit.voltage\", \"world.save\". The "
+         "method \"methods\" lists them all; docs/API.md describes each.",
+         _schema({"method": {"type": "string"}, "params": {"type": "object"}}, ["method"]),
+         lambda sim, a: sim.call(a["method"], **(a.get("params") or {}))),
+]
+
+
+def _picture(reading: dict) -> Optional[bytes]:
+    """A camera reading as PNG: RGB as it is, depth as grey (near light, far dark, nothing black)."""
+    w, h, enc = reading.get("width"), reading.get("height"), reading.get("encoding")
+    if not isinstance(w, int) or not isinstance(h, int) or w <= 0 or h <= 0:
+        return None
+    raw = base64.b64decode(reading["data"])
+    if enc == "rgb8" and len(raw) >= w * h * 3:
+        return png_bytes(w, h, raw[:w * h * 3])
+    if enc == "32FC1" and len(raw) >= w * h * 4:
+        depth = struct.unpack("<%df" % (w * h), raw[:w * h * 4])
+        seen = [d for d in depth if math.isfinite(d) and d > 0]
+        if not seen:
+            return png_bytes(w, h, bytes(w * h * 3))
+        near, far = min(seen), max(seen)
+        span = max(far - near, 1e-9)
+        grey = bytes(0 if not (math.isfinite(d) and d > 0) else int(round(255 - 215 * (d - near) / span)) for d in depth)
+        return png_bytes(w, h, b"".join(bytes((g, g, g)) for g in grey))
+    return None
+
+
+def _content(result: Any) -> List[dict]:
+    """The tool's answer: the result as JSON text, with each camera frame lifted out as a picture."""
+    pictures: List[dict] = []
+
+    def lift(node: Any) -> Any:
+        if isinstance(node, dict):
+            if "data" in node and node.get("encoding") in ("rgb8", "32FC1"):
+                png = _picture(node)
+                if png is not None:
+                    pictures.append({"type": "image", "data": base64.b64encode(png).decode("ascii"), "mimeType": "image/png"})
+                    rest = {k: v for k, v in node.items() if k != "data"}
+                    rest["picture"] = len(pictures)
+                    return rest
+            return {k: lift(v) for k, v in node.items()}
+        if isinstance(node, list):
+            return [lift(v) for v in node]
+        return node
+
+    text = json.dumps(lift(result), ensure_ascii=False, separators=(",", ":"))
+    return [{"type": "text", "text": text}] + pictures
+
+
+class McpServer:
+    """The protocol: handle() answers one JSON-RPC message (None for a notification); serve() runs it over stdio.
+
+    ``connect`` makes the simulation client on the first tool call (a launched headless server or a connection).
+    """
+
+    def __init__(self, connect: Callable[[], Any], log: Callable[[str], None] = lambda m: print(m, file=sys.stderr, flush=True)):
+        self._connect = connect
+        self._sim: Any = None
+        self._log = log
+        self._tools = {t.name: t for t in TOOLS}
+
+    @property
+    def sim(self) -> Any:
+        if self._sim is None:
+            self._sim = self._connect()
+        return self._sim
+
+    def close(self) -> None:
+        sim, self._sim = self._sim, None
+        closer = getattr(sim, "close", None)
+        if closer is not None:
+            try:
+                closer()
+            except Exception as exc:   # closing must never stop the server's exit
+                self._log("robotwin mcp: close: %s" % exc)
+
+    @staticmethod
+    def _error(id_: Any, code: int, message: str) -> dict:
+        return {"jsonrpc": "2.0", "id": id_, "error": {"code": code, "message": message}}
+
+    def handle(self, msg: Any) -> Optional[dict]:
+        if not isinstance(msg, dict) or msg.get("jsonrpc") != "2.0" or not isinstance(msg.get("method"), str):
+            if isinstance(msg, dict) and "method" not in msg and ("result" in msg or "error" in msg):
+                return None   # an answer to a request of ours (we send none): nothing to say
+            return self._error(msg.get("id") if isinstance(msg, dict) else None, -32600, "Invalid Request")
+        method, id_ = msg["method"], msg.get("id")
+        params = msg.get("params") or {}
+        if "id" not in msg:   # a notification (initialized, cancelled …): no answer
+            return None
+        if not isinstance(params, dict):
+            return self._error(id_, -32602, "params must be an object")
+        if method == "initialize":
+            asked = params.get("protocolVersion")
+            version = asked if asked in PROTOCOLS else PROTOCOLS[0]
+            return {"jsonrpc": "2.0", "id": id_, "result": {
+                "protocolVersion": version, "capabilities": {"tools": {"listChanged": False}},
+                "serverInfo": SERVER_INFO, "instructions": INSTRUCTIONS}}
+        if method == "ping":
+            return {"jsonrpc": "2.0", "id": id_, "result": {}}
+        if method == "tools/list":
+            return {"jsonrpc": "2.0", "id": id_, "result": {"tools": [t.listing() for t in TOOLS]}}
+        if method == "tools/call":
+            tool = self._tools.get(params.get("name"))
+            if tool is None:
+                return self._error(id_, -32602, "Unknown tool: %s" % params.get("name"))
+            args = params.get("arguments") or {}
+            if not isinstance(args, dict):
+                return self._error(id_, -32602, "arguments must be an object")
+            missing = [k for k in tool.schema.get("required", []) if k not in args]
+            if missing:
+                return self._error(id_, -32602, "Missing argument(s): " + ", ".join(missing))
+            try:
+                content = _content(tool.run(self.sim, args))
+                return {"jsonrpc": "2.0", "id": id_, "result": {"content": content, "isError": False}}
+            except RobotWinError as exc:
+                text = "%s failed [%s]: %s" % (exc.method or tool.name, exc.reason or exc.code, exc.message)
+            except (ValueError, TypeError, KeyError) as exc:
+                text = "%s: %s" % (tool.name, exc)
+            except (OSError, ConnectionError, RuntimeError) as exc:   # the simulator could not start or went away
+                self.close()
+                text = "The RobotWin simulator is not reachable: %s" % exc
+            return {"jsonrpc": "2.0", "id": id_, "result": {"content": [{"type": "text", "text": text}], "isError": True}}
+        return self._error(id_, -32601, "Method not found: %s" % method)
+
+    def serve(self, stdin=None, stdout=None) -> None:
+        stdin = stdin or sys.stdin.buffer
+        stdout = stdout or sys.stdout.buffer
+        try:
+            for line in iter(stdin.readline, b""):
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    msg = json.loads(line.decode("utf-8"))
+                except (ValueError, UnicodeDecodeError):
+                    answer: Optional[dict] = self._error(None, -32700, "Parse error")
+                else:
+                    answer = self.handle(msg)
+                if answer is not None:
+                    stdout.write(json.dumps(answer, ensure_ascii=False, separators=(",", ":")).encode("utf-8") + b"\n")
+                    stdout.flush()
+        finally:
+            self.close()
+
+
+class _Launched:
+    """A headless server started for this MCP session and its client, closed together."""
+
+    def __init__(self, server, client):
+        self.server, self.client = server, client
+
+    def call(self, method: str, **params: Any) -> Any:
+        return self.client.call(method, **params)
+
+    def close(self) -> None:
+        try:
+            self.client.close()
+        finally:
+            self.server.close()
+
+
+def main(argv: Optional[List[str]] = None) -> int:
+    ap = argparse.ArgumentParser(prog="python -m robotwin.mcp", description="RobotWin Studio as an MCP server (stdio).")
+    ap.add_argument("--example", help="a ready-made world to load at the start (car, factory-cell, servo-arm …)")
+    ap.add_argument("--world", help="a .rwworld or .rwproj file to load at the start")
+    ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--no-firmware", action="store_true", help="run the boards without their programs")
+    ap.add_argument("--server", help="the headless simulator to start (default: found as the client finds it)")
+    ap.add_argument("--connect", metavar="HOST:PORT", help="use a running app or server instead of starting one")
+    ap.add_argument("--token", help="the API token of the server given with --connect")
+    a = ap.parse_args(argv)
+
+    def connect():
+        if a.connect:
+            host, _, port = a.connect.rpartition(":")
+            client = RobotWinClient(host=host or "127.0.0.1", port=int(port), token=a.token)
+            if a.example or a.world:
+                client.call("world.load", **({"example": a.example} if a.example else {"path": a.world}), seed=a.seed,
+                            firmware=not a.no_firmware)
+            return client
+        server = launch(world=a.world, example=a.example, seed=a.seed, firmware=not a.no_firmware,
+                        command=[a.server] if a.server else None)
+        return _Launched(server, server.client())
+
+    McpServer(connect).serve()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -4,7 +4,7 @@ Yalnızca standart kütüphane: istemci, Gymnasium uyumlu ortam, paralel ortamla
 rosbridge. `gymnasium`, `numpy`, `stable-baselines3` varsa kendiliğinden kullanılır; yoksa her şey yine çalışır.
 
 Standard library only: client, Gymnasium-compatible env, vector envs, imitation learning, URDF export,
-rosbridge server. `gymnasium`, `numpy` and `stable-baselines3` are used when installed and skipped otherwise.
+rosbridge server, MCP server for AI assistants. `gymnasium`, `numpy` and `stable-baselines3` are used when installed and skipped otherwise.
 
 ---
 
@@ -75,6 +75,18 @@ kosular, ozet = sonuc.to_pandas()
 ```
 
 Her birleşim kendi tohumlarıyla çalışır; `sonuc.metric("yol")` ortalamayı ve %95 güven aralığını verir. Uygulamanın **Deney** penceresinde kaydedilen bir dosya `run_spec("deney.json")` ile çalışır. Jupyter örneği: `examples/experiment.ipynb`.
+
+### AI asistanları (MCP)
+
+`python -m robotwin.mcp`, RobotWin'i bir AI asistanına Model Context Protocol üzerinden bir mühendislik aracı olarak sunar
+(stdio, yalnız standart kütüphane). Asistanın yapılandırmasına:
+
+```json
+{"mcpServers": {"robotwin": {"command": "python", "args": ["-m", "robotwin.mcp", "--example", "factory-cell"]}}}
+```
+
+Araçlar dünya yükler, zamanı ilerletir, sensörleri okur (kamera karesi resim olarak döner), eyleyicileri sürer, olayları
+ve arızaları okur; `call` aracı API'nin bütün yöntemlerine ulaşır. Ayrıntılar: [docs/gelistirici/API.md](../docs/gelistirici/API.md).
 
 ### Örnekler (`python/examples`)
 
@@ -171,6 +183,18 @@ demos = load_demos("demos/run.jsonl")
 save_npz("demos/run.npz", demos)          # observations, actions, rewards, terminals, episode_starts
 policy = fit_linear_policy(demos)         # pure-Python behaviour-cloning baseline
 ```
+
+### AI assistants (MCP)
+
+`python -m robotwin.mcp` serves RobotWin to an AI assistant as an engineering tool over the Model Context Protocol
+(stdio, standard library only). In the assistant's configuration:
+
+```json
+{"mcpServers": {"robotwin": {"command": "python", "args": ["-m", "robotwin.mcp", "--example", "factory-cell"]}}}
+```
+
+The tools load a world, step it, read its sensors (a camera's frame comes back as a picture), drive its actuators and
+read its events and faults; the `call` tool reaches every API method. Details: [docs/API.md](../docs/API.md).
 
 ### ROS without ROS
 

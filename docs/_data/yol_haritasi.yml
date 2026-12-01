@@ -2276,7 +2276,8 @@ asamalar:
     ayrinti: Python SDK üzerinde; AI araçları RobotWin'i doğrudan bir mühendislik aracı olarak kullanabilsin.
     alan: API ve Headless
     oncelik: P1
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-01
     dis: '12.11'
   - id: api-rapor
     baslik: Tek komutla deney raporu

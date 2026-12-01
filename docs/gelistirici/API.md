@@ -219,6 +219,32 @@ Sürme düzeyleri:
 | `circuit.part` | `ref`: bileşen nesne kimliği, `nesne/R2` (karttaki parça) ya da bir refdes | `devices` (id, tür, arıza, `signals`: I, V, P, T …), `temperature`, `failed` |
 | `circuit.signals` | `prefix`, `max`=500 | çözücünün ham sinyalleri |
 
+## MCP sunucusu (AI asistanları)
+
+`python -m robotwin.mcp`, RobotWin Studio'yu bir AI asistanına Model Context Protocol üzerinden sunar (stdio; yalnız
+Python paketi, başka bağımlılık yok). Asistan onu bir komut olarak başlatır:
+
+```json
+{"mcpServers": {"robotwin": {"command": "python", "args": ["-m", "robotwin.mcp", "--example", "factory-cell"]}}}
+```
+
+Başsız simülatör ilk araç çağrısında başlar, asistan ayrılınca durur. `--connect HOST:PORT --token T` çalışan bir
+uygulamayı ya da sunucuyu kullanır; `--example AD` ya da `--world DOSYA` başlangıçta bir dünya yükler, `--no-firmware`
+kartları programları olmadan çalıştırır. Araçlar:
+
+| Araç | Yaptığı |
+| --- | --- |
+| `load_world` | adıyla hazır bir dünya (`example`) ya da `.rwworld` / `.rwproj` (`path`) yükler, tanımını döndürür |
+| `describe_world` | nesneler, kartlar, eyleyiciler, sensörler, makineler |
+| `step` | `seconds` kadar (varsayılan 0,1) `dt` adımlarıyla ilerletir; önce `actions` uygulanır, `observe` döner |
+| `status` | zaman, gerçek zaman oranı, çalışmadaki arızalar |
+| `reset` | dünyayı baştan başlatır (istenirse başka bir `seed` ile) |
+| `get_pose` | bir nesnenin konumu, yönü ve hızları |
+| `read_sensors` | adıyla sensörler; kameranın karesi PNG resim, derinlik kamerasınınki gri resim olarak döner |
+| `set_actuator` | motor, servo ya da sürücü: gerilim, görev oranı, hız, tork, açı ya da bırakma |
+| `events` | alanıyla arızalar, uyarılar, çarpmalar, kartların iletileri |
+| `call` | bu API'nin herhangi bir yöntemi, adı ve parametreleriyle |
+
 ## Python, ROS 2, rosbridge
 
 - Python istemcisi, Gymnasium ortamı, paralel ortamlar, taklit öğrenme: [`python/README.md`](https://github.com/Kinin-Code-Offical/robotwin-studio/blob/main/python/README.md).

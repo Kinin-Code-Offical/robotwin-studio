@@ -301,6 +301,32 @@ Arming in altitude mode centres the throttle (0.5) and holds the current height 
 | `circuit.part` | `ref`: component object id, `object/R2` (part on a board), or a refdes | `devices` (id, type, failed, failure, `signals`: I, V, P, T …), `temperature`, `failed` |
 | `circuit.signals` | `prefix`, `max`=500 | raw solver signals |
 
+## MCP server (AI assistants)
+
+`python -m robotwin.mcp` serves RobotWin Studio to an AI assistant over the Model Context Protocol (stdio, the Python
+package only, no other dependency). The assistant starts it as a command:
+
+```json
+{"mcpServers": {"robotwin": {"command": "python", "args": ["-m", "robotwin.mcp", "--example", "factory-cell"]}}}
+```
+
+The headless simulator starts on the first tool call and stops when the assistant goes away; `--connect HOST:PORT
+--token T` uses a running app or server instead, `--example NAME` / `--world FILE` load a world at the start and
+`--no-firmware` runs the boards without their programs. The tools:
+
+| Tool | Does |
+| --- | --- |
+| `load_world` | loads a ready-made world by name (`example`) or a `.rwworld` / `.rwproj` (`path`); returns its description |
+| `describe_world` | objects, boards, actuators, sensors, machines |
+| `step` | advances `seconds` (default 0.1) in steps of `dt`, with `actions` first and `observe` back |
+| `status` | time, real-time factor, the run's faults |
+| `reset` | restarts the world (optionally with another `seed`) |
+| `get_pose` | an object's position, orientation and velocities |
+| `read_sensors` | sensors by name; a camera's frame comes back as a PNG picture, a depth camera's as grey |
+| `set_actuator` | a motor, servo or driver: voltage, duty, speed, torque, angle or release |
+| `events` | failures with their area, warnings, collisions, the boards' messages |
+| `call` | any method of this API by name with its parameters |
+
 ## Python, ROS 2, rosbridge
 
 * Python client, Gymnasium env, vector envs, imitation learning: [`python/README.md`](https://github.com/Kinin-Code-Offical/robotwin-studio/blob/main/python/README.md).
