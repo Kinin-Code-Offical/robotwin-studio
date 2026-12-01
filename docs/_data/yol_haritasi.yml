@@ -3757,7 +3757,10 @@ asamalar:
     ayrinti: 'analysis.summary: bir koşunun olaylarından, kanallarından ve raporlarından kurallarla üretilen kısa özet (ne oldu, ne zaman, hangi sınır aşıldı, neye bağlı); ajanların ve insanların ilk okuyacağı yer.'
     alan: AI ajanları
     oncelik: P2
-    durum: yapilacak
+    durum: tamam
+    tarih: 2026-12-01
+    kanit: CoreSim/src/RobotTwin.CoreSim/Analysis/Reports/RunSummary.cs, docs/API.md (`analysis.summary`)
+    not: 'Erken geldi: analysis.summary her arızayı zamanıyla ve hemen öncesinde olanla (aynı kaynağın son arızası, uyarısı ya da çarpması), uyarıları kodlarına göre, akma sınırını geçen ya da 1,5''tan küçük emniyet katsayısıyla dayanan parçayı, yorulmayı, rezonansı, tükenen pili, sonra bilinmeye değer sayıları yazar (İngilizce ve Türkçe); HTML raporu onunla açılır, JSON dışa aktarımı ve MCP''nin run_summary aracı onu verir.'
   - id: ai-mcp-uzak
     baslik: 'Uzaktan MCP'
     ayrinti: 'MCP sunucusunun HTTP (akışlı) taşıyıcısı, belirteçle kimlik doğrulama ve çalışma klasörü sınırıyla; uzaktaki bir asistan bir simülasyon sunucusunu kullanır.'

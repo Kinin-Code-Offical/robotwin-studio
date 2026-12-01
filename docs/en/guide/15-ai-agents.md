@@ -54,6 +54,7 @@ report with its video, `diagnose` reproduces a problem, finds its cause and test
 | Hear events without polling | `events.subscribe` (pushed while steps run), `events.poll` | `events` |
 | Record a run and read every channel | `analysis.run`, `analysis.channels`, `analysis.channel` | `run_analysis`, `list_channels`, `plot_channels` |
 | Look at the run | `analysis.frame`, `analysis.video`, `render.frame` | `render_replay`, `replay_video`, `render_view` |
+| Read what happened first, in a few lines | `analysis.summary` (failures with their likeliest cause, warnings, limits passed) | `run_summary` |
 | Get its reports | `analysis.report`, `analysis.export` (HTML or JSON) | `analysis_report`, `export_report` |
 | Run an experiment | `experiment.run` | `run_experiment` |
 | See which solver is slow | `sim.profile` | `solver_profile` |

@@ -9,11 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **A run told in a few lines (`analysis.summary`):** the last analysis by rules, the first thing to read: each failure with its time and what came just before it (the same source's last failure, warning or impact in the second before, or an impact), the warnings by code, a solved part passing its yield or holding with a safety factor under 1.5, fatigue, resonance, a battery run down, then the numbers worth knowing (the body that went furthest and fastest, the hardest-loaded joint, the hardest impact, the hottest part, the batteries); in English or Turkish. The HTML report opens with it, the JSON export carries it, Python `summary()`, MCP `run_summary`.
 - **Circuits built through the API:** `circuit.new`, `circuit.edit` (add a part, join pins as `R1.A` ↔ `U1.D13`, put pins on a named net, set, remove, give a board its code; all or none), `circuit.netlist` (each pin's net, the pins on none, the electrical-rule check), `circuit.run` (the draft as the simulation, snapshots included), `circuit.save` (a .rwproj the app opens) and `circuit.open`; a short between two named nets and a part dropped on another's pin are refused. Python `new_circuit`, `circuit_edit`, `run_circuit`, `save_circuit`; MCP tools `build_circuit` and `run_circuit`; `world.load` takes a project's bytes (`project_data`).
 
 ### Fixed
 
 - **A board's code in a saved project:** a board given only its built code (`blink.hex`) read back with no code, its empty sketch written over it; the board's identity and the build's toolchain were not saved, so code lost its board when the board was renamed after a save.
+
+### Changed
+
+- **Analysis events in English:** `analysis.events` and the JSON export give each event's English message (`message`), its Turkish one (`message_tr`) and its number (`value`: an impact's force, a part's temperature …); a saved render keeps them.
 
 ## [0.10.0] - 2026-12-01 (Early access)
 

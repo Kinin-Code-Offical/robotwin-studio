@@ -28,6 +28,12 @@ namespace RobotTwin.CoreSim.Analysis
 
         /// <summary>[api-olaylar] The event's permanent code (EventCodes); empty in recordings made before it.</summary>
         public string Code { get; set; } = string.Empty;
+
+        /// <summary>[ai-ozet] The message in English, as the API gives it (<see cref="Message"/> stays the app's Turkish); empty in recordings made before it.</summary>
+        public string English { get; set; } = string.Empty;
+
+        /// <summary>[ai-ozet] The event's number (an impact's force in N, a part's temperature …), NaN when it has none.</summary>
+        public double Value { get; set; } = double.NaN;
     }
 
     /// <summary>
@@ -769,7 +775,13 @@ namespace RobotTwin.CoreSim.Analysis
                 using (var s = zip.CreateEntry("channels.bin", CompressionLevel.Optimal).Open()) Channels.Write(s);
                 var serial = new JsonArray(Serial.Select(x => (JsonNode)new JsonObject { ["t"] = x.Time, ["b"] = x.Board, ["s"] = x.Text }).ToArray());
                 Text(zip, "serial.json", serial.ToJsonString());
-                var events = new JsonArray(Events.Select(x => (JsonNode)new JsonObject { ["t"] = x.Time, ["src"] = x.Source, ["k"] = x.Kind, ["m"] = x.Message, ["c"] = x.Code }).ToArray());
+                var events = new JsonArray(Events.Select(x =>
+                {
+                    var o = new JsonObject { ["t"] = x.Time, ["src"] = x.Source, ["k"] = x.Kind, ["m"] = x.Message, ["c"] = x.Code };
+                    if (x.English.Length > 0) o["e"] = x.English;
+                    if (double.IsFinite(x.Value)) o["v"] = x.Value;
+                    return (JsonNode)o;
+                }).ToArray());
                 Text(zip, "events.json", events.ToJsonString());
                 if (BoardNames.Count > 0)
                 {
@@ -992,7 +1004,11 @@ namespace RobotTwin.CoreSim.Analysis
                     r.Serial.Add(new SerialLine { Time = (double?)x["t"] ?? 0, Board = (string?)x["b"] ?? string.Empty, Text = (string?)x["s"] ?? string.Empty });
             if (JsonNode.Parse(ReadText(zip, "events.json") ?? "[]") is JsonArray events)
                 foreach (var x in events.OfType<JsonObject>())
-                    r.Events.Add(new EventLine { Time = (double?)x["t"] ?? 0, Source = (string?)x["src"] ?? string.Empty, Kind = (string?)x["k"] ?? string.Empty, Message = (string?)x["m"] ?? string.Empty, Code = (string?)x["c"] ?? string.Empty });
+                    r.Events.Add(new EventLine
+                    {
+                        Time = (double?)x["t"] ?? 0, Source = (string?)x["src"] ?? string.Empty, Kind = (string?)x["k"] ?? string.Empty, Message = (string?)x["m"] ?? string.Empty,
+                        Code = (string?)x["c"] ?? string.Empty, English = (string?)x["e"] ?? string.Empty, Value = (double?)x["v"] ?? double.NaN,
+                    });
             Binary(zip, "logic.bin", rd => r.ReadLogic(rd));
             if (JsonNode.Parse(ReadText(zip, "boards.json") ?? "{}") is JsonObject bn)
                 foreach (var kv in bn)

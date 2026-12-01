@@ -40,6 +40,7 @@ namespace RobotTwin.CoreSim.Analysis.Reports
               .Append("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>").Append(E(title)).Append(" · ")
               .Append(page.T("render raporu", "render report")).Append("</title><style>").Append(Css).Append("</style></head><body><main>");
             sb.Append("<h1>").Append(E(title)).Append("</h1>");
+            FindingsSection(page, r, english);
             Summary(page, r);
             if (extras?.Experiment is { } experiment) ExperimentSection(page, experiment, extras.ExperimentWorld);
             if (extras?.Gif is { Length: > 0 } gif) ReplaySection(page, gif, extras.GifCaption);
@@ -80,6 +81,29 @@ namespace RobotTwin.CoreSim.Analysis.Reports
             if (r.HaltReason.Length > 0) rows.Add(new[] { p.T("Durdu", "Halted"), r.HaltReason });
             if (r.Cancelled) rows.Add(new[] { p.T("Durum", "State"), p.T("yarıda kesildi", "cancelled") });
             p.Table(null, rows, "summary");
+        }
+
+        /// <summary>[ai-ozet] The run in a few lines first: what failed and when, what came just before it, the warnings, the numbers worth knowing.</summary>
+        private static void FindingsSection(Page p, AnalysisResult r, bool english)
+        {
+            var s = RunSummary.Of(r, !english);
+            p.Sb.Append("<p class=\"headline ").Append(s.Failures > 0 ? "fail" : s.Warnings > 0 ? "warn" : "pass").Append("\">").Append(E(s.Headline)).Append("</p>");
+            if (s.Findings.Count == 0) return;
+            p.Sb.Append("<ul class=\"findings\">");
+            foreach (var f in s.Findings)
+            {
+                string cls = f.Severity == SummarySeverity.Failure ? "fail" : f.Severity == SummarySeverity.Warning ? "warn" : "info";
+                string tag = f.Severity == SummarySeverity.Failure ? p.T("arıza", "failure") : f.Severity == SummarySeverity.Warning ? p.T("uyarı", "warning") : p.T("not", "note");
+                p.Sb.Append("<li><b class=\"").Append(cls).Append("\">").Append(E(tag)).Append("</b>");
+                if (double.IsFinite(f.Time)) p.Sb.Append("<span class=\"t\">").Append(E(p.N(f.Time, "0.###"))).Append(" s</span>");
+                if (f.Source.Length > 0) p.Sb.Append(E(p.Name(f.Source))).Append(": ");
+                p.Sb.Append(E(f.Text));
+                if (f.Count > 1) p.Sb.Append(" (×").Append(f.Count.ToString(CultureInfo.InvariantCulture)).Append(')');
+                if (f.Cause.Length > 0) p.Sb.Append("<span class=\"cause\">").Append(E(f.Cause)).Append("</span>");
+                p.Sb.Append("</li>");
+            }
+
+            p.Sb.Append("</ul>");
         }
 
         private static void EnergySection(Page p, AnalysisResult r)
@@ -551,8 +575,12 @@ namespace RobotTwin.CoreSim.Analysis.Reports
             "figcaption i{display:inline-block;width:14px;height:3px;margin-right:6px;vertical-align:middle}" +
             ".note{color:var(--muted);font-size:13px;margin:4px 0}footer{margin-top:32px;color:var(--muted);font-size:12px}" +
             ".verdict{margin:6px 0 10px}.verdict b{display:inline-block;padding:3px 10px;border-radius:4px;margin-right:8px}" +
-            ".pass{background:#dcfce7;color:#14532d}.fail{background:#fee2e2;color:#7f1d1d}" +
-            "@media (prefers-color-scheme:dark){.pass{background:#14532d;color:#dcfce7}.fail{background:#7f1d1d;color:#fee2e2}}" +
+            ".pass{background:#dcfce7;color:#14532d}.fail{background:#fee2e2;color:#7f1d1d}.warn{background:#fef3c7;color:#78350f}.info{background:var(--head)}" +
+            "@media (prefers-color-scheme:dark){.pass{background:#14532d;color:#dcfce7}.fail{background:#7f1d1d;color:#fee2e2}.warn{background:#78350f;color:#fef3c7}}" +
+            ".headline{padding:8px 12px;border-radius:4px;margin:8px 0 6px;font-weight:500}" +
+            ".findings{list-style:none;padding:0;margin:0 0 12px}.findings li{padding:4px 0;border-bottom:1px solid var(--line)}" +
+            ".findings b{display:inline-block;min-width:64px;padding:1px 8px;border-radius:4px;margin-right:8px;font-weight:500;font-size:12px;text-align:center}" +
+            ".findings .t{color:var(--muted);margin-right:8px;font-variant-numeric:tabular-nums}.findings .cause{display:block;color:var(--muted);font-size:13px;margin-left:80px}" +
             "figure.video img{max-width:100%;height:auto;display:block;border:1px solid var(--line)}" +
             "@media print{body{background:#fff;color:#000}h2{break-after:avoid}figure,table{break-inside:avoid}}";
     }

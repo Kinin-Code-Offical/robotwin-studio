@@ -335,6 +335,10 @@ class RobotWinClient:
             params["to"] = end
         return self.call("analysis.channel", **params)
 
+    def summary(self, language: str = "en", max_notes: int = 8) -> dict:
+        """The last analysis told by rules: headline, failures in order with what came just before each, warnings, limits passed, the numbers worth knowing; ``text`` holds it in lines."""
+        return self.call("analysis.summary", language=language, max_notes=max_notes)
+
     def report(self, *kinds: str) -> dict:
         """The render's reports of the last analysis (motion, joints, contacts, fatigue, spectrum, energy, power; all without kinds)."""
         return self.call("analysis.report", **({"kinds": list(kinds)} if kinds else {}))

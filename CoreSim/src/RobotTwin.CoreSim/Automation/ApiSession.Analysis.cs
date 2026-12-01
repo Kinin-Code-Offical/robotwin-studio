@@ -79,6 +79,12 @@ namespace RobotTwin.CoreSim.Automation
                     ["object"] = s.ObjectId, ["name"] = s.Name, ["material"] = s.Material, ["yield_pa"] = J.N(s.Yield),
                     ["frames"] = new JsonArray(s.Frames.Select(f => (JsonNode)new JsonObject { ["time"] = J.N(f.Time), ["max_von_mises_pa"] = J.N(f.MaxVonMises) }).ToArray()),
                 }).ToArray()));
+            Add("analysis.summary", "{language?: en | tr = en, max_notes=8} → {headline, failures, warnings, findings:[{severity, time, source, code, text, count, cause, value, unit}], text} — koşunun kurallarla yazılmış özeti", p =>
+            {
+                string language = J.Str(p, "language") ?? "en";
+                if (language != "en" && language != "tr") throw ApiException.BadParam("language", "en | tr");
+                return SummaryJson(AnalysisOrThrow(), language == "tr", J.Int(p, "max_notes") is int n ? Math.Max(0, Math.Min(50, n)) : 8);
+            });
             Add("analysis.report", "{kinds?: [motion, joints, contacts, fatigue, spectrum, energy, power] = all} → {motion:[…], joints:[…], …}", p => Report(AnalysisOrThrow(), p));
             AddAnalysisDataMethods();   // [api-analiz] Automation/ApiSession.AnalysisData.cs
             AddExperimentMethods();   // [api-deney] Automation/ApiSession.Experiment.cs
@@ -201,8 +207,13 @@ namespace RobotTwin.CoreSim.Automation
                     ["halted"] = r.HaltReason.Length > 0 ? r.HaltReason : null,
                     ["samples"] = r.Channels.Count,
                     ["channels"] = r.Channels.Channels.Count,
+                    ["summary"] = SummaryJson(r, language == "tr", 8),   // [ai-ozet] what a CI job reads first
                     ["reports"] = Report(r, null),
-                    ["events"] = new JsonArray(r.Events.Select(e => (JsonNode)new JsonObject { ["time"] = J.N(e.Time), ["source"] = e.Source, ["kind"] = e.Kind, ["code"] = e.Code, ["message"] = e.Message }).ToArray()),
+                    ["events"] = new JsonArray(r.Events.Select(e => (JsonNode)new JsonObject
+                    {
+                        ["time"] = J.N(e.Time), ["source"] = e.Source, ["kind"] = e.Kind, ["code"] = e.Code,
+                        ["message"] = e.English.Length > 0 ? e.English : e.Message, ["message_tr"] = e.Message, ["value"] = J.N(e.Value),
+                    }).ToArray()),
                     ["experiment"] = extras.Experiment != null ? ExperimentJson(extras.Experiment, extras.ExperimentWorld, null) : null,
                     ["video"] = gifPath,
                 }.ToJsonString(new JsonSerializerOptions { WriteIndented = true }),
@@ -225,6 +236,28 @@ namespace RobotTwin.CoreSim.Automation
             ["kinetic_end_j"] = J.N(e.KineticEnd), ["potential_change_j"] = J.N(e.PotentialChange), ["mechanical_change_j"] = J.N(e.MechanicalChange),
             ["battery_out_j"] = J.N(e.BatteryOutJ), ["joint_work_j"] = J.N(e.JointWorkJ), ["device_heat_j"] = J.N(e.DeviceHeatJ),
         };
+
+        /// <summary>[ai-ozet] The run's summary (Analysis/Reports/RunSummary) as the API gives it.</summary>
+        private static JsonObject SummaryJson(AnalysisResult r, bool turkish, int maxNotes)
+        {
+            var s = RunSummary.Of(r, turkish, maxNotes);
+            return new JsonObject
+            {
+                ["headline"] = s.Headline,
+                ["simulated_s"] = J.N(s.SimulatedSeconds),
+                ["failures"] = s.Failures,
+                ["warnings"] = s.Warnings,
+                ["findings"] = new JsonArray(s.Findings.Select(f =>
+                {
+                    var o = new JsonObject { ["severity"] = f.Severity, ["time"] = J.N(f.Time), ["source"] = f.Source, ["code"] = f.Code, ["text"] = f.Text, ["count"] = f.Count };
+                    if (f.Cause.Length > 0) o["cause"] = f.Cause;
+                    if (double.IsFinite(f.Value)) o["value"] = J.N(f.Value);
+                    if (f.Unit.Length > 0) o["unit"] = f.Unit;
+                    return (JsonNode)o;
+                }).ToArray()),
+                ["text"] = s.Text(turkish),
+            };
+        }
 
         private AnalysisResult AnalysisOrThrow() =>
             _analysis ?? throw new ApiException(ApiException.NotLoaded, "No analysis yet: run analysis.run first", "no_analysis", null);

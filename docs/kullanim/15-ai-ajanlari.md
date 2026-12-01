@@ -54,6 +54,7 @@ sorunu yeniden üretir, nedenini bulur ve kaydedilen durumdan bir düzeltmeyi de
 | Olayları yoklamadan duymak | `events.subscribe` (adımlar sürerken itilir), `events.poll` | `events` |
 | Bir koşuyu kaydedip her kanalını okumak | `analysis.run`, `analysis.channels`, `analysis.channel` | `run_analysis`, `list_channels`, `plot_channels` |
 | Koşuya bakmak | `analysis.frame`, `analysis.video`, `render.frame` | `render_replay`, `replay_video`, `render_view` |
+| Önce ne olduğunu birkaç satırda okumak | `analysis.summary` (arızalar ve en olası nedenleri, uyarılar, geçilen sınırlar) | `run_summary` |
 | Raporlarını almak | `analysis.report`, `analysis.export` (HTML ya da JSON) | `analysis_report`, `export_report` |
 | Deney yapmak | `experiment.run` | `run_experiment` |
 | Hangi çözücünün yavaş olduğunu görmek | `sim.profile` | `solver_profile` |

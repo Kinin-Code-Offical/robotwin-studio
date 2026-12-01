@@ -471,7 +471,11 @@ namespace RobotTwin.CoreSim.Automation
             string? kind = J.Str(p, "kind"), code = J.Str(p, "code");
             int max = J.Int(p, "max") ?? 1000;
             return new JsonArray(r.Events.Where(e => e.Time >= from && e.Time <= to && (kind == null || e.Kind == kind) && (code == null || e.Code == code)).Take(Math.Max(1, max))
-                .Select(e => (JsonNode)new JsonObject { ["time"] = J.N(e.Time), ["source"] = e.Source, ["kind"] = e.Kind, ["code"] = e.Code, ["message"] = e.Message }).ToArray());
+                .Select(e => (JsonNode)new JsonObject
+                {
+                    ["time"] = J.N(e.Time), ["source"] = e.Source, ["kind"] = e.Kind, ["code"] = e.Code,
+                    ["message"] = e.English.Length > 0 ? e.English : e.Message, ["message_tr"] = e.Message, ["value"] = J.N(e.Value),
+                }).ToArray());
         }
     }
 }

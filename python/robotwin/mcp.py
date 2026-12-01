@@ -39,7 +39,7 @@ INSTRUCTIONS = (
     "them what the simulation holds: plc.get and plc.set, cable.list, flex.get, thermal.list, liquid.list, vapour.get, machine.get. "
     "Objects are named O1, O2 …; times are simulated seconds, lengths metres, angles radians unless a name says _deg. "
     "save_state and restore_state branch a run and bring it back to the bit; run_experiment runs a designed experiment "
-    "judged by criteria and theory; run_analysis records a run, and render_replay, replay_video, export_report show and "
+    "judged by criteria and theory; run_analysis records a run, run_summary tells it in a few lines, and render_replay, replay_video, export_report show and "
     "report it; solver_profile says what is slow; build_circuit builds a circuit pin to pin and run_circuit runs it. The resources hold the API's methods and the guides (robotwin://), "
     "the prompts a whole experiment and a diagnosis.")
 
@@ -95,7 +95,8 @@ PROMPTS = {
                  "2. save_state at the start. Step in short slices (step) with observe on what the symptom concerns; read events "
                  "after each (key on their code, not the wording) and status for faults.\n"
                  "3. If the run is slow, solver_profile says which solver holds it back.\n"
-                 "4. When the symptom shows, record the run (run_analysis) and look at it (plot_channels, render_replay).\n"
+                 "4. When the symptom shows, record the run (run_analysis), read run_summary first (each failure with what "
+                 "came just before it) and look at it (plot_channels, render_replay).\n"
                  "5. Test a fix: restore_state, change one thing (set_actuator, or call with world.edit), step the same way, compare.\n"
                  "6. Report the cause with the evidence (events by code, values over time) and what changed it."),
     },
@@ -327,6 +328,13 @@ TOOLS: List[Tool] = [
          _schema({"path": {"type": "string"}, "language": {"type": "string", "enum": ["en", "tr"]}, "video": {},
                   "experiment": {"type": "boolean"}}, ["path"]),
          lambda sim, a: sim.call("analysis.export", **_pick(a, "path", "language", "video", "experiment"))),
+    Tool("run_summary", "Summarise a recorded run",
+         "The last run_analysis told in a few lines by rules, the first thing to read: what failed and when, what came just "
+         "before each failure (its likeliest cause), the warnings, a part's stress against its yield or a thin safety factor, "
+         "fatigue, resonance, a battery run down, then the numbers worth knowing (the body that went furthest or fastest, the "
+         "hardest-loaded joint, the hardest impact, the hottest part). language en or tr.",
+         _schema({"language": {"type": "string", "enum": ["en", "tr"]}, "max_notes": {"type": "integer", "minimum": 0, "maximum": 50}}),
+         lambda sim, a: sim.call("analysis.summary", **_pick(a, "language", "max_notes")), read_only=True),
     Tool("analysis_report", "Report on a recorded run",
          "The render's reports of the last run_analysis: motion (every body's path, top speed and acceleration), joints "
          "(angle range, speed, reaction force and moment, drive torque, power, work), contacts (largest contact force, impulse, "
