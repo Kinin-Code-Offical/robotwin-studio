@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **A fan cooling a circuit measured:** a propeller on an 8520 motor powered by a 1S LiPo blows 9.2 m/s of air over a 10 Ω 2 W resistor beside it; in a minute the resistor warms 81 K instead of still air's 97 K, exactly as a 9.2 m/s draught makes it: the fan's slipstream goes through the wind's own convection (d20-5).
 - **Where each feature stands:** the validation page lists every feature as validated against references, tested for function, or experimental, with its tests; in the app a yellow "experimental" tag with the reason stands beside the ROS 2 bridge and the radio, and the fast simulation's badge says its instruction timing is experimental.
 - **The collision shape against the model, in numbers:** a model's or a part's inspector says which shape the physics collides (convex hull, box, sphere, cylinder), its volume as a share of the model's, and the share of the box a headless run uses without baked geometry.
 - **A floating hull measured:** a hollow PLA hull carrying 100 g floats in a tank of particle water 1.8 mm shallower than Archimedes says (22.3 mm for 24.1; the particles keep a little off a wall). Tipped 10° it rights itself with its load low and capsizes with the load on a post above the metacentre (d20-3).

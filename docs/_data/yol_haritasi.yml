@@ -2010,10 +2010,11 @@ asamalar:
     kanit: EnergyBalanceTests.AGearMotorsEnergyAddsUp; ConservationTests
   - id: d20-5
     baslik: Fanla soğutulan devrenin sıcaklık analizi
-    ayrinti: Rüzgârla soğuyan direnç ve SDK fan alanı var; elektrikle dönen fan parçası ve fanın üflediği kartın sıcaklık deneyi yok.
+    ayrinti: 'Rüzgârla soğuyan direnç ve SDK fan alanı var; elektrikle dönen fan parçası ve fanın üflediği kartın sıcaklık deneyi yok. 1 Aralık: FanCoolingTests. Fan, devreden beslenen bir motorun döndürdüğü pervanedir; akışı ısının taşınımına zaten giriyordu (disk teorisi). Deney: 1S LiPo''daki 8520 motorun 55 mm pervanesi 24 000 dev/dk''da 18 gf itiyor ve yanındaki 10 Ω 2 W direncin üstüne 9,2 m/s hava gönderiyor (v_i''nin 1,64 katı). Direnç bir dakikada durgun havadaki 97,3 K yerine 80,7 K ısınıyor; 9,2 m/s rüzgârda da 80,8 K. Yani fanın havası rüzgârla aynı yoldan soğutuyor. Hazır bir kasalı fan parçası (40 mm, 5 V) katalog işi olarak kalabilir.'
     alan: Deneyler
     oncelik: P1
-    durum: kismen
+    durum: bitti
+    tarih: 2026-12-01
     dis: '20.5'
     kanit: DeviceHeatTests.ADraughtCoolsAPowerResistorBelowItsStillAirRating; SdkTests (fan alanı)
   - id: d20-7
@@ -3358,6 +3359,7 @@ asamalar:
     oncelik: P1
     durum: bitti
     tarih: 2026-12-01
+    commit: 973ed9a4
     dis: '7.3'
     kanit: docs/kullanim/12-dogrulama.md:287-293 (motor kalkışı, MOSFET, step motor)
     not: '0.9''dan taşındı: L298N, DRV8833, TB6612 ve PWM köprü akımının referansla karşılaştırılması, 0.12''nin bağımsız referanslarla doğrulama hedefinin kendisi.'

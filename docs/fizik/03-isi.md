@@ -30,6 +30,8 @@ Buradaki $`v`$ parçanın üstünden geçen gerçek hava hızıdır: gövdenin h
 v_\text{akış} = v_i\left(1 + \frac{d}{\sqrt{d^2 + r^2}}\right)
 ```
 
+Bir fan da böyle çalışır: devreden beslenen bir motorun döndürdüğü pervane, akışındaki bir direnci ya da kartı rüzgârla aynı yoldan soğutur. 1S LiPo'daki 8520 motorun 55 mm pervanesi (24 000 dev/dk, 18 gf) yanındaki 10 Ω 2 W direncin üstüne 9,2 m/s hava gönderir; direnç bir dakikada durgun havadaki 97 K yerine 81 K ısınır, 9,2 m/s'lik bir rüzgârda da 81 K.
+
 ## Motor: ısının gerçek yolu
 
 Bir motor tek düğüm değildir; ısı gerçekte geçtiği parçalardan geçer:
