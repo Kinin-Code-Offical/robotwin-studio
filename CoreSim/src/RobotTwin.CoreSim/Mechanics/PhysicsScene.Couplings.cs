@@ -196,6 +196,8 @@ namespace RobotTwin.CoreSim.Mechanics
                 double warm = c.Impulse - c.ImpulseHi;
                 if (warm != 0) Apply(ref _couplingRows[_couplingCount - 1], warm);
             }
+
+            BuildCouplingChains();   // [couple] rigid couplings joined through a body: one system each (CouplingChains.cs)
         }
 
         private void Apply(ref CouplingRow r, double impulse)
@@ -211,7 +213,15 @@ namespace RobotTwin.CoreSim.Mechanics
             var (cf, ct, ci) = IslandRange(k, _couplingCount, _islCouplingStart, _islCouplingIndex);
             for (int t = cf; t < ct; t++)
             {
-                ref var r = ref _couplingRows[ci == null ? t : ci[t]];
+                int row = ci == null ? t : ci[t];
+                if (_chainCount > 0 && _chainOf[row] >= 0)
+                {
+                    var chain = _chains[_chainOf[row]];
+                    if (chain.Leader == row) SolveChain(chain, useBias, biasRate, massScale, impulseScale);
+                    continue;
+                }
+
+                ref var r = ref _couplingRows[row];
                 double cdot = 0;
                 if (r.Count > 0) cdot += Velocity(r.B0, r.L0, r.A0);
                 if (r.Count > 1) cdot += Velocity(r.B1, r.L1, r.A1);

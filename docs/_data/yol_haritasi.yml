@@ -1902,6 +1902,7 @@ asamalar:
     oncelik: P1
     durum: bitti
     tarih: 2026-12-01
+    commit: 6f8f4887
     dis: '3.2'
     kanit: AnalysisRun.Render.cs:434-453; AnalysisRun.Air.cs:496-501; 04-aerodinamik.md:99
   - id: d4-1
@@ -2073,10 +2074,11 @@ asamalar:
     kanit: DeviceHeatTests.ADraughtCoolsAPowerResistorBelowItsStillAirRating; SdkTests (fan alanı)
   - id: d20-7
     baslik: 100 dişlili mekanik aktarım
-    ayrinti: Dişli çifti, boşluk ve kayıp sınanıyor; 100 dişlilik zincirde oran, verim birikimi ve kararlılık testi yok.
+    ayrinti: 'Dişli çifti, boşluk ve kayıp sınanıyor; 100 dişlilik zincirde oran, verim birikimi ve kararlılık testi yok. 1 Aralık: GearTrainTests 2, 10 ve 100 dişliyi sınıyor. Oran 10⁻⁵ içinde, motor torku verim çarpımının %0,01''i içinde, dizi kararlı. Test bir zayıflık buldu: bağlar tek tek çözülürken her biri yük altında kendi dişlisi kadar sert bir yay gibi esniyor, 100 dişlide son dişli 2 s''de turunun %12''si kadar geride kalıyordu. Bir gövdeden bağlı katı bağlar artık tek sistem olarak çözülüyor (PhysicsScene.CouplingChains, bantlı Cholesky); kayma %0,21.'
     alan: Deneyler
     oncelik: P1
-    durum: kismen
+    durum: bitti
+    tarih: 2026-12-01
     dis: '20.7'
     kanit: CouplingTests.AGearPairTurnsTheOtherWayAtItsRatioAndFeelsItsLoad; DriveAssemblyTests
   - id: d20-11
@@ -2859,7 +2861,7 @@ asamalar:
     kaynak: '15.2'
   - id: d2-1
     baslik: Büyük kütle oranlı gövdeler arasındaki eklemlerin kararlılığı
-    ayrinti: 'Kaynaklılar tek gövde, 100:1 testli; 1000:1 üstü menteşe zinciri uzuyor (17 000:1 çözücüyü bozdu). İncelemede sınır (Aşama 4). Çözücü işi: 0.12. 1 Aralık ölçümü (d20-13): 10 g''lık iki halkadan asılı yükte eklemler dururken 100:1''de 0,9 mm, 1000:1''de 8,8 mm açılıyor. 16, 64 ya da 256 geçiş hiç değiştirmiyor; gevşetme geçişleri yalnız ilk sıçramayı azaltıyor. Neden: yumuşak adımın eklem sertliği k = m_etkin·ω² ve m_etkin hafif halkanınki, ağır yük de bu yayı geriyor. Sert nokta kısıtı (HardPoint) ardışık itmeyle kararsız (4 geçişte NaN, 16''da yük yukarı sıçrıyor). Çözüm: bir eklem ağacının eşitlik satırlarını tam çözmek (Baraff''ın doğrusal zamanlı ağaç LDLᵀ''si). Temas ve sınırlar yumuşak kalır.'
+    ayrinti: 'Kaynaklılar tek gövde, 100:1 testli; 1000:1 üstü menteşe zinciri uzuyor (17 000:1 çözücüyü bozdu). İncelemede sınır (Aşama 4). Çözücü işi: 0.12. 1 Aralık ölçümü (d20-13): 10 g''lık iki halkadan asılı yükte eklemler dururken 100:1''de 0,9 mm, 1000:1''de 8,8 mm açılıyor. 16, 64 ya da 256 geçiş hiç değiştirmiyor; gevşetme geçişleri yalnız ilk sıçramayı azaltıyor. Neden: yumuşak adımın eklem sertliği k = m_etkin·ω² ve m_etkin hafif halkanınki, ağır yük de bu yayı geriyor. Sert nokta kısıtı (HardPoint) ardışık itmeyle kararsız (4 geçişte NaN, 16''da yük yukarı sıçrıyor). Çözüm: bir eklem ağacının eşitlik satırlarını tam çözmek (Baraff''ın doğrusal zamanlı ağaç LDLᵀ''si). Temas ve sınırlar yumuşak kalır. 1 Aralık: kuplaj zincirleri için yapıldı (dişli dizileri, redüktör kademeleri tek sistem: PhysicsScene.CouplingChains, bantlı Cholesky; d20-7). Eklem ağaçları kaldı.'
     alan: Fizik
     oncelik: P1
     durum: kismen

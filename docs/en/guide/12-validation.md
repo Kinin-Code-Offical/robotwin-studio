@@ -40,6 +40,7 @@ To run the tests yourself: `dotnet test RobotWinStudio.sln`. Each test prints wh
 | 1 / 10 / 100 g, a 30 cm rod pendulum (5°): period; how far its hinge opens | 897.69 / 283.88 / 89.769 ms; 0 | 897.67 / 283.78 / 89.769 ms; 4.4 / 4.6 / 4.6 µm | — | at most −0.03 % | ±1 %; 6 µm |
 | 1 / 10 g, a 300 × 25 × 2 mm steel ruler bending under its own weight: root stress; tip sag | 10.40 / 103.96 MPa; 1.170 / 11.696 mm | 10.37 / 103.64 MPa; 1.164 / 11.626 mm | — | −0.3 %; −0.6 % | ±3 % |
 | The same scene 100 times, 0.16 s (towers toppling in islands, six cables stepped side by side, water poured into a glass): the whole state | all alike | all 100 alike, bit for bit | 0 | — | no difference |
+| A 100-gear train (20 and 40 teeth in turn, each mesh 98 % efficient), 2 s: last gear's speed / product of the ratios; motor torque / (load·0.5 / 0.98⁹⁹); the last gear's angle parting from the ratio | 1; 1; 0 | 1.0000; 1.0000; 0.21 % of its turn | — | ≈0; ≈0 | ±10⁻⁴; ±1 %; 0.5 % (12 % solved mesh by mesh) |
 | A hinged pair tumbling in space, 60 s: momentum / angular momentum / energy | conserved | 10⁻¹⁴ / −2.6 % / −1.6 % | — | — | 10⁻⁶ / ±5 % / ±3 % |
 | A frictionless double pendulum released level, 60 s (chaotic, 1 ms step): energy | conserved | at most +0.09 %, at least −19.7 % (of its swing energy) | — | — | none made; ≤ 30 % lost |
 | Boxes at rest on the floor and on a 15° rubber slope, 120 s: creep / fastest | 0 | 0.0 µm / 0.000 mm/s | 0 | — | ≤ 0.1 mm (floor), 1 mm (slope) |

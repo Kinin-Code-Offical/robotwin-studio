@@ -45,6 +45,12 @@ $`C`$ kısıtın ihlali (iç içe geçme derinliği, eklem kayması), $`\beta`$ 
 
 Bir eklem, tasarım kuvvetini aşınca kopar; olay **Olaylar** sekmesine yazılır.
 
+### Dişli dizileri
+
+Dişli, kayış ve vida bağları eklemlerin hızlarını bir oranla bağlayan kısıtlardır. Bir gövde üzerinden birbirine bağlanan katı bağlar (bir dişli dizisi, bir redüktörün kademeleri) her geçişte tek bir denklem sistemi olarak birlikte çözülür. Sistemin matrisi $`K = J M^{-1} J^T`$ dizinin sırasıyla bantlıdır; alt adım başına bir kez çarpanlarına ayrılır (bantlı Cholesky), her geçişte doğrusal zamanda çözülür.
+
+Tek tek çözüldüklerinde her bağ, yük altında yalnız kendi dişlisinin eylemsizliği kadar sert bir yay gibi esniyordu. Yüz dişlilik bir dizide son dişli iki saniyede turunun %12'si kadar geride kalıyordu. Birlikte çözülünce her bağ, tuttuğu dizinin tamamı kadar serttir: hızlar oranlarını tam korur, yük motora bağların verim çarpımıyla döner. Boşluklu (backlash) ya da esneyen bağlar kendi başına çözülür.
+
 ### Adalar
 
 Hareket eden gövdeler aralarındaki her temas, eklem ve kuplajla adalarda birleşir; hareket etmeyen bir gövde (sabit, kinematik, uyuyan) hiçbir şeyi birleştirmez, çünkü itme almaz. Adalar hareket eden gövde paylaşmaz; her adanın kısıtları bütün listedeki sıralarıyla kendi başına taranır, adalar birden çok çekirdekte yan yana: sonuç her şeyi birlikte taramanınkiyle tam olarak aynıdır. Aynı zemindeki iki robot iki adadır. Aynı sahne yüz kez koşulduğunda (adalarda devrilen kuleler, çekirdeklerde yan yana kablolar ve bardağa dökülen su) her koşunun bütün durumu bit bit aynıdır.
@@ -171,4 +177,5 @@ Modelin doğruluğu aşağıdaki aralıkta ölçülmüştür; her sayının test
 | Kütle oranı | Ardışık itme (4 geçiş + 2 gevşetme) | 100 kat ağır bloğu taşıyan hafif blok zemine ve üstteki bloğa 0,16 mm gömülür | Ağır yük hafif halkalardan asılınca eklemler, yükün halkaya oranıyla açılır: 10 g'lık iki halkadan asılı 1 kg'da (100:1) 0,9 mm, 10 kg'da (1000:1) 8,8 mm (yükü alırken 1,25 ve 15 mm). Geçiş sayısını artırmak bunu değiştirmez; bu yumuşak kısıtın esnemesidir. On bin katta yük birkaç santim iner |
 | Eklemler | Hız düzeyinde kısıt + konum düzeltmesi | Sallanan beş halkalı zincirde ayrılma 0,05 mm (4 ms'de 0,54 mm); uzayda dönen menteşeli çift bir dakikada enerjisinin %1,6'sını, açısal momentumunun %2,6'sını kaybeder | Eklem boşluğu (backlash) ve esnemesi, dişli diş teması; sürtünmesiz eklemlerde bile yumuşak adım hafifçe sönümler: kaotik çift sarkaç 1 ms adımda dakikada salınım enerjisinin %20'sini kaybeder |
 | Yerçekimi | Sahne kendi yerçekiminin saatinde çözülür. k·g altındaki sahne 1 g'deki hareketin aynısını √k kat hızlı yapar. Bu yüzden g, 1 g'yi %5 aşınca alt adım √(g / 10,3 m/s²) kat kısalır, temasların ve eklemlerin sertliği o kat artar | 1, 10 ve 100 g'de eğimde kayma ivmesi ve durma yolu teorinin %0,15'i içinde. Beş küplü yığın durur, küpler birbirine 0,028 mm basar. Sarkaç periyodu %0,03 içinde, menteşe 4,6 µm açılır (1 g'de 4,4). Çelik cetvelin kök gerilmesi 10 g'de 103,6 MPa (teori 104,0) | Koşu √k kat yavaşlar: 100 g'de on kat, tavan olan 10 000 m/s²'de (bin g) 31 kat. Malzemenin bu yükte ezilmesi modelde yok, temasın sertliği malzemeden gelmez |
+| Dişli dizileri | Bir gövde üzerinden bağlı katı bağlar her geçişte tek sistem (bantlı Cholesky) | 100 dişlilik dizide hız oranı 10⁻⁵ içinde; motor torku, yükün torkunun verim çarpımına (1/0,98⁹⁹) bölümünün %0,01'i içinde; son dişlinin açısı 2 s'de turunun %0,21'i kadar ayrılır (kalkıştaki sarsıntıdan) | Dişlerin teması ve esnemesi. Kapalı dişli döngüleri (fazla kısıtlı) bağ bağ çözülür |
 | Hızlı cisimler | İnce ve hızlı cisimde alt adım artar (sürekli çarpışma) | Pervane ve mermi gibi parçalar duvarın öbür yanına geçmez | Ses üstü hızlar, darbe dalgaları |
