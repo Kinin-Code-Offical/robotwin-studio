@@ -14147,6 +14147,8 @@
   "Izgara: hücre {…} mm; en küçük parça ({…}, {…} mm) {…} hücre, topluluk boyda {…} hücre.": "Grid: {0} mm cells; the smallest part ({1}, {2} mm) spans {3} cells, the assembly {4} cells across.",
   "En küçük parça dört hücreden az ({…}): çevresindeki girdaplar ve iz çözülmüyor, ona etkiyen hava kuvveti yaklaşıktır.": "The smallest part spans under four cells ({0}): the eddies and the wake around it are not resolved, and the air's force on it is approximate.",
   "Sınır tabaka ({…}, {…} m/s, {…} mm boyunca) ≈ {…} mm, hücre {…} mm (y+ ≈ {…}): sınır tabaka çözülmüyor; yüzey sürtünmesi eksik, basınç kuvvetleri geçerlidir.": "Boundary layer ({0}, {1} m/s, over {2} mm) ≈ {3} mm, cells {4} mm (y+ ≈ {5}): the boundary layer is not resolved; skin friction is missing, the pressure forces hold.",
-  "Sınır tabaka ({…}, {…} m/s, {…} mm boyunca) ≈ {…} mm, en az iki hücre (y+ ≈ {…}).": "Boundary layer ({0}, {1} m/s, over {2} mm) ≈ {3} mm, at least two cells (y+ ≈ {4})."
+  "Sınır tabaka ({…}, {…} m/s, {…} mm boyunca) ≈ {…} mm, en az iki hücre (y+ ≈ {…}).": "Boundary layer ({0}, {1} m/s, over {2} mm) ≈ {3} mm, at least two cells (y+ ≈ {4}).",
+  "'{0}' bir gecikme ölçütü değil: latency:kaynak@eşik -> kaynak@eşik yazın.": "'{0}' is not a latency metric: write latency:source@level -> source@level.",
+  "'{0}': gecikmenin iki ucu da bir eşik ister (kaynak@eşik).": "'{0}': both ends of a latency need a level (source@level)."
  }
 }

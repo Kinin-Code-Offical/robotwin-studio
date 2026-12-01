@@ -353,6 +353,7 @@ A small dish evaporates faster per square metre than a pool (its boundary layer 
 | DRV8833 and a TT motor (6 V), 1 s at full speed, then 50 ms: both inputs LOW (coast) / both HIGH (brake), the speed left | coasts on / stops | 75 % / 4.5 % | — | — | > 50 % / under half the coast's |
 | The same at half duty: slow decay / fast decay, share of full speed | ≈ 50 % / faster | 47.1 % / 89.1 % | — | — | 42–55 % / over 1.2 × slow |
 | Two Unos on their real firmware (the Arduino compatibility sketch), each on one input of the same DRV8833 channel, a TT motor: A's analogWrite(9, 128) alone / with B's added, the motor's speed | runs forward / stops | 930.9 / 1.1 rad/s | — | — | > 300 / under 5 % of A's alone |
+| A Uno loop copying D2 to D9, a DRV8833, a TT motor; latency metrics at two rising edges of a 0.5 Hz square wave: the code / the bridge conducting half the time (2 ms filter: τ·ln 2) / the current at half its stall / the motor at half speed | ≤ one step; 1.386 ms; after the bridge; after the current | 0.050; 1.365; 1.9; 19.1 ms | — | — | ≤ 50 µs; ±1 step; in order, the same at each edge |
 | Same, a load raised slowly (K·I ± detent) | 0.144–0.188 N·m | 0.1854 N·m | — | in range | range |
 | LM7805 load regulation, 5 mA → 1.5 A (TI datasheet: typ. 10, max. 25 mV) | 10 mV | 11.96 mV | +1.96 mV | +20 % | max. 25 mV |
 | LM7805 output impedance, no output capacitor (datasheet Figure 7, read off the graph): 100 Hz / 1 kHz / 10 kHz / 100 kHz | 8 / 9 / 28 / 270 mΩ | 8.0 / 8.7 / 32.7 / 305 mΩ | 0 mΩ / −0.3 mΩ / +4.7 mΩ / +35 mΩ | 0 / −4 / +17 / +13 % | ±40 % |

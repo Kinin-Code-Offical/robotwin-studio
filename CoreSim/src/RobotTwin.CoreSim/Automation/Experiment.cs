@@ -84,7 +84,9 @@ namespace RobotTwin.CoreSim.Automation
     /// [experiment] One measurement per run: <see cref="Source"/> is "&lt;object&gt;.x|y|z" (m), ".speed" (m/s), ".distance"
     /// (path travelled, m), ".roll|pitch|yaw" (degrees), ".temperature" (°C) of an object, "node:&lt;net or part.pin&gt;" (V),
     /// or one of the API's observation names: "machine:&lt;object&gt;.&lt;quantity&gt;" (machine.get's keys: a cylinder's x,
-    /// a unit's p …), "pin:&lt;board&gt;.&lt;pin&gt;" (V), "pose:&lt;object&gt;.x" (as "&lt;object&gt;.x");
+    /// a unit's p …), "pin:&lt;board&gt;.&lt;pin&gt;" (V), "pose:&lt;object&gt;.x" (as "&lt;object&gt;.x"), or a delay between two of
+    /// these, "latency:&lt;source&gt;@&lt;level&gt; -> &lt;source&gt;@&lt;level&gt;" (s, one sample each time the first rises through its
+    /// level and the second then rises through its own: <see cref="LatencyMeter"/>);
     /// <see cref="Reduce"/> turns its samples into one number: final, mean, min, max, rms, range.
     /// </summary>
     public sealed class ExperimentMetric
@@ -624,6 +626,17 @@ namespace RobotTwin.CoreSim.Automation
         {
             var p = new Probe { Reduce = (m.Reduce ?? "final").Trim().ToLowerInvariant() };
             string src = m.Source.Trim();
+            if (src.StartsWith("latency:", StringComparison.OrdinalIgnoreCase))
+            {
+                // [latency] d6-5: from a cause rising through its level to its effect rising through its own, each time
+                var (from, fromLevel, to, toLevel) = LatencyMeter.Parse(src);
+                var cause = ProbeOf(runner, w, new ExperimentMetric { Source = from });
+                var effect = ProbeOf(runner, w, new ExperimentMetric { Source = to });
+                var meter = new LatencyMeter(cause.Read, fromLevel, effect.Read, toLevel);
+                p.Read = () => meter.Sample(runner.Time);
+                return p;
+            }
+
             if (src.StartsWith("node:", StringComparison.OrdinalIgnoreCase))
             {
                 string node = src.Substring(5);

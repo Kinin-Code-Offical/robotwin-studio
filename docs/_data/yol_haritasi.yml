@@ -2065,6 +2065,7 @@ asamalar:
     oncelik: P1
     durum: bitti
     tarih: 2026-12-01
+    commit: 4695e7f9
     dis: '20.14'
     kanit: Esp32BtClassicEmulatorTests.TwoFirmwaresTalkOverBluetoothClassic; esp32-espnow şablonu
   - id: d21-1
@@ -2221,10 +2222,11 @@ asamalar:
     tarih: 2026-12-01
   - id: d6-5
     baslik: Sensör, kontrolcü, aktüatör ve fizik arası gecikmelerin ölçülmesi
-    ayrinti: Sensör gecikmeleri modelli, zaman çizelgesinde imleçle elle okunuyor; sensör→kod→aktüatör gecikmesini kendiliğinden ölçen rapor yok.
+    ayrinti: 'Sensör gecikmeleri modelli, zaman çizelgesinde imleçle elle okunuyor; sensör→kod→aktüatör gecikmesini kendiliğinden ölçen rapor yok. 1 Aralık: deney ölçütü latency:kaynak@eşik -> kaynak@eşik (LatencyMeter): bir kaynak eşiğine çıkınca saat başlar, öteki kendi eşiğine çıkınca durur, geçişler örnekler arasında yerleştirilir. Zincirin her halkası bir ölçüt. LatencyTests: Uno''nun D2→D9 döngüsü, DRV8833, TT motor; kod bir adım (50 µs), köprü 1,365 ms (süzgeç 1,386), akım 1,9 ms, motorun yarı hızı 19,1 ms, her kenarda aynı.'
     alan: Çoklu fizik
     oncelik: P1
-    durum: kismen
+    durum: bitti
+    tarih: 2026-12-01
     dis: '6.5'
     kanit: docs/gelistirici/YOL_HARITASI.md:210 (sensör gecikmesi), :369 (birleşik zaman çizelgesi)
 - id: s010

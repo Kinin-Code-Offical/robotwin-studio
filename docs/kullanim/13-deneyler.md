@@ -56,6 +56,9 @@ Nesne adıyla ya da kimliğiyle yazılır. Değerler `values` ile tek tek ya da 
 | `machine:<nesne>.<büyüklük>` | Bir makinenin büyüklüğü, API'deki `machine.get` anahtarlarıyla: silindirin `x` (m), `v`, `pa`, `pb` (bar), ünitenin `p` … |
 | `pin:<kart>.<pin>` | Bir kart pininin gerilimi (V) |
 | `pose:<nesne>.x` … | `<nesne>.x` ile aynı (API'deki adı) |
+| `latency:<kaynak>@<eşik> -> <kaynak>@<eşik>` | Gecikme (s): ilk kaynak eşiğinin üstüne her çıktığında saat başlar, ikincisi kendi eşiğine çıkınca durur; her duruş bir örnek. Kaynaklar yukarıdakilerin hepsi olabilir. Örnek: algılayıcının çıkışından motorun hızına, `latency:node:Sensör.OUT@2.5 -> Motor.speed@0.1` |
+
+Bir döngünün süresi böyle bölünür: algılayıcıdan kartın girişine, girişten çıkışa (kodun tepkisi), çıkıştan sürücüye ve motora birer gecikme ölçütü, her biri zincirin bir halkasını verir. Bir pinden pine kodun tepkisi, ortak benzetimin adımı kadar çözülür (kart girişindeki değişimi bir sonraki adımda görür). Bir Uno'da D2'yi D9'a kopyalayan bir döngü, DRV8833 ve TT motorla ölçüldüğünde: kod bir adım (50 µs), köprünün yarı iletime geçmesi 1,37 ms (girişinin 2 ms'lik süzgeci), motorun akımının durma akımının yarısına çıkması 1,9 ms, motorun yarı hızına varması 19 ms. Her kenarda aynı.
 
 **reduce** örnekleri tek sayıya indirir: `final` (son değer), `mean`, `min`, `max`, `rms`, `range` (en büyük − en küçük).
 
