@@ -2603,8 +2603,11 @@ asamalar:
     ayrinti: Etiketi sürükleyerek değer değiştirme, alanda işlem yazma (25,4*2), birim ve SI öneki; kaydırıcıyla eşli alan. 0.9'daki doğrulayan alanın üstüne kurulur.
     alan: Arayüz
     oncelik: P2
-    durum: yapilacak
+    durum: bitti
     kaynak: '15.1'
+    tarih: 2026-12-02
+    kanit: Studio/RobotWin.Studio/Theme/NumberScrub.cs, Studio/RobotWin.Studio/Theme/NumberScrub.Step.cs, Studio/RobotWin.Studio/Pages/WorldPage.xaml.cs (NumberField), Studio/RobotWin.Studio.Tests/NumberScrubTests.cs
+    not: '2 Aralık: Dünya''nın bütün sayı alanlarında (108 alan) etiket yana sürüklenince değer değişiyor (Shift ince, Ctrl kaba; adım alanın aralığına göre 1, 2 ya da 5 basamaklı), bırakınca bir kez ayarlanıyor (tek geri alma adımı); tıklayınca alana yazılıyor. Model sayfasının alanları zaten sürükleniyordu; işlem (25,4*2), SI öneki (4k7) ve birim 0.9''dan beri her alanda okunuyor, kaydırıcılar yazılan değerle eşli (SliderInput).'
   - id: ui-geri-al
     baslik: Onay yerine geri alınabilir işlem
     ayrinti: 92 engelleyici iletişim kutusu var. Silme gibi işler hemen yapılsın ve bir bildirim "Geri al" sunsun; onay yalnız geri dönüşü olmayan işlerde (diskten silme).

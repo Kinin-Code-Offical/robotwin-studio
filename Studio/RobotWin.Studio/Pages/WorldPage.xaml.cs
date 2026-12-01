@@ -511,7 +511,8 @@ namespace RobotWin.Studio.Pages
             var grid = new Grid { Margin = new Thickness(0, 0, 0, 6) };
             grid.ColumnDefinitions.Add(new ColumnDefinition());
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(96) });
-            grid.Children.Add(new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center, Foreground = (Brush)FindResource("B.TextSecondary"), TextWrapping = TextWrapping.Wrap });
+            var caption = new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center, Foreground = (Brush)FindResource("B.TextSecondary"), TextWrapping = TextWrapping.Wrap, Background = Brushes.Transparent };
+            grid.Children.Add(caption);
             var box = new TextBox { Text = value.ToString(format, CultureInfo.InvariantCulture), HorizontalContentAlignment = HorizontalAlignment.Right };
             Grid.SetColumn(box, 1);
             grid.Children.Add(box);
@@ -542,6 +543,14 @@ namespace RobotWin.Studio.Pages
             {
                 if (e.Key == Key.Enter) Apply();
             };
+            // [ui-sayi] the label dragged sideways changes the value (Shift finer, Ctrl coarser), set once when let go
+            Theme.NumberScrub.Attach(caption, box, () => value, v =>
+            {
+                value = v;
+                check.SetQuietly(v.ToString(format, CultureInfo.InvariantCulture));
+                set(v);
+            }, min <= double.MinValue ? double.NegativeInfinity : min, max >= double.MaxValue ? double.PositiveInfinity : max, format);
+            caption.ToolTip = Shell.Lang.T("Sürükleyin: değeri değiştirir (Shift ince, Ctrl kaba) · tıklayın: yazın (25,4*2, 4k7, birimiyle)");
             return grid;
         }
 

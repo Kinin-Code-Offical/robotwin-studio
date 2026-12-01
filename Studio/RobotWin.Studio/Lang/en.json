@@ -10426,7 +10426,8 @@
   "projesi değişti": "its project changed",
   "projesi bulunamadı": "project not found",
   "projesi okunamadı": "project could not be read",
-  "Kartı aç / kapat (Enter)": "Open / close the card (Enter)"
+  "Kartı aç / kapat (Enter)": "Open / close the card (Enter)",
+  "Sürükleyin: değeri değiştirir (Shift ince, Ctrl kaba) · tıklayın: yazın (25,4*2, 4k7, birimiyle)": "Drag: changes the value (Shift finer, Ctrl coarser) · click: type it (25.4*2, 4k7, with its unit)"
  },
  "patterns": {
   "'{…}' çalışma alanı silindi": "Workspace '{0}' deleted",
