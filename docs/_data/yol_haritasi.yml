@@ -2603,8 +2603,11 @@ asamalar:
     ayrinti: 67 radyo düğmesi ve 2–3 seçenekli açılır listeler yerine tek bakışta görülen bölmeli düğme (örneğin Kartta / Kart dışı).
     alan: Arayüz
     oncelik: P2
-    durum: yapilacak
+    durum: kismen
     kaynak: '15.1'
+    tarih: 2026-12-02
+    kanit: Studio/RobotWin.Studio/Theme/Segmented.cs, Studio/RobotWin.Studio/Pages/WorldPage.xaml.cs, Studio/RobotWin.Studio/Pages/SchematicPage.xaml.cs
+    not: '2 Aralık, ilk adım: Theme/Segmented bölmeli düğmesi; Dünya ve Devre denetçisinde parçaların iki ya da üç kısa seçenekli parametreleri (USB-C şarj kablosu: Hayır | Evet | Kablo gibi) açılır liste yerine yan yana; engel serpme türü de. Kodun sözcükleri olan seçenekler (cable, auto, none, on/off) Türkçe ve İngilizce okunuyor. Kalan: uygulamadaki radyo düğmesi gruplarının ve öteki iki-üç seçenekli listelerin çevrilmesi.'
   - id: ui-sayi
     baslik: Sürüklenebilir sayı alanı
     ayrinti: Etiketi sürükleyerek değer değiştirme, alanda işlem yazma (25,4*2), birim ve SI öneki; kaydırıcıyla eşli alan. 0.9'daki doğrulayan alanın üstüne kurulur.

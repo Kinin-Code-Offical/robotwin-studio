@@ -1,0 +1,58 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+
+namespace RobotWin.Studio.Theme
+{
+    /// <summary>
+    /// [ui-segment] A few short choices side by side in one frame, the chosen one filled (a segmented control), where a
+    /// drop-down hid two or three options behind a click: every choice is seen at once. Flat, the tool toggles' look.
+    /// </summary>
+    public sealed class Segmented : Border
+    {
+        private readonly List<ToggleButton> _buttons = new List<ToggleButton>();
+
+        public Segmented(IEnumerable<(string Value, string Label)> options, string selected)
+        {
+            Value = selected;
+            SetResourceReference(BorderBrushProperty, "B.Border");
+            BorderThickness = new Thickness(1);
+            CornerRadius = new CornerRadius(6);
+            Padding = new Thickness(2);
+            HorizontalAlignment = HorizontalAlignment.Stretch;
+            var row = new UniformGrid { Rows = 1 };
+            Child = row;
+            foreach (var (value, label) in options)
+            {
+                var b = new ToggleButton { Content = label, IsChecked = string.Equals(value, selected, StringComparison.OrdinalIgnoreCase), Tag = value, Height = 24, Padding = new Thickness(8, 0, 8, 0) };
+                b.SetResourceReference(StyleProperty, "Toggle.Tool");
+                b.Width = double.NaN;   // the tool style's square, widened to its word
+                AutomationProperties.SetName(b, label);
+                b.Click += (_, _) => Choose(value);
+                _buttons.Add(b);
+                row.Children.Add(b);
+            }
+        }
+
+        /// <summary>The value of the chosen option.</summary>
+        public string Value { get; private set; }
+
+        /// <summary>Raised when another option is chosen (its value).</summary>
+        public event Action<string>? Changed;
+
+        private void Choose(string value)
+        {
+            foreach (var b in _buttons) b.IsChecked = string.Equals((string)b.Tag, value, StringComparison.OrdinalIgnoreCase);
+            if (string.Equals(Value, value, StringComparison.OrdinalIgnoreCase)) return;
+            Value = value;
+            Changed?.Invoke(value);
+        }
+
+        /// <summary>Whether a list of choices reads better as segments: two or three short ones.</summary>
+        public static bool Suits(IReadOnlyList<string> labels) => labels.Count is 2 or 3 && labels.All(l => l.Length <= 12);
+    }
+}

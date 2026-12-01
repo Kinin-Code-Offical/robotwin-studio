@@ -823,6 +823,13 @@ namespace RobotWin.Studio.Pages
                     sw.Click += (_, _) => SetParameter(part, p.Key, sw.IsChecked == true ? "true" : "false");
                     editor = sw;
                 }
+                else if (p.Choices != null && Theme.Segmented.Suits(p.Choices.Select(Lang.ChoiceText).ToList()))
+                {
+                    // [ui-segment] two or three short choices side by side
+                    var seg = new Theme.Segmented(p.Choices.Select(c => (c, Lang.ChoiceText(c))), p.Choices.FirstOrDefault(c => string.Equals(c, current, StringComparison.OrdinalIgnoreCase)) ?? current) { IsEnabled = !locked };
+                    seg.Changed += c => SetParameter(part, p.Key, c);
+                    editor = seg;
+                }
                 else if (p.Choices != null)
                 {
                     var combo = new ComboBox { IsEnabled = !locked };

@@ -1434,6 +1434,16 @@ namespace RobotWin.Studio.Pages
                     };
                     editor = sw;
                 }
+                else if (p.Choices != null && Theme.Segmented.Suits(p.Choices.Select(Shell.Lang.ChoiceText).ToList()))
+                {
+                    // [ui-segment] two or three short choices side by side, not behind a drop-down
+                    var seg = new Theme.Segmented(p.Choices.Select(c => (c, Shell.Lang.ChoiceText(c))), current);
+                    seg.Changed += c =>
+                    {
+                        if (c != current) Edit(p.Label + " değişti", () => o.Parameters[key] = c);
+                    };
+                    editor = seg;
+                }
                 else if (p.Choices != null && p.Choices.Length > 0)
                 {
                     var cb = new ComboBox();

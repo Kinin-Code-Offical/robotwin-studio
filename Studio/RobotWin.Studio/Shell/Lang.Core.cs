@@ -392,7 +392,16 @@ namespace RobotWin.Studio.Shell
         public static string ChoiceText(string choice) =>
             choice.Equals("true", StringComparison.OrdinalIgnoreCase) ? T("Evet")
             : choice.Equals("false", StringComparison.OrdinalIgnoreCase) ? T("Hayır")
+            : ChoiceWords.TryGetValue(choice, out var word) ? T(word)
             : T(choice);
+
+        /// <summary>[ui-segment] Parts' choice values that are words of the code ("cable", "auto"): shown in Turkish (and through the pack).</summary>
+        private static readonly System.Collections.Generic.Dictionary<string, string> ChoiceWords =
+            new System.Collections.Generic.Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["cable"] = "Kablo", ["none"] = "Yok", ["auto"] = "Otomatik", ["on"] = "Açık", ["off"] = "Kapalı",
+                ["left"] = "Sol", ["right"] = "Sağ", ["internal"] = "Dahili", ["external"] = "Harici",
+            };
 
         /// <summary>A Turkish text in the language in use (itself when the pack has none).</summary>
         public static string T(string text)

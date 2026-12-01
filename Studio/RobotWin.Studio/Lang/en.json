@@ -10460,7 +10460,9 @@
   "Engeller serpildi": "Obstacles scattered",
   "Görünümün ortasındaki dairenin içine rastgele boy ve yönde, birbirine değmeyen sabit engeller koyar; her basışta başka bir dağılım": "Puts fixed obstacles of random size and direction, none touching another, within a circle round the view's middle; each press strews another field",
   "Taş": "Stone",
-  "Direk": "Post"
+  "Direk": "Post",
+  "Dahili": "Internal",
+  "Harici": "External"
  },
  "patterns": {
   "'{…}' çalışma alanı silindi": "Workspace '{0}' deleted",

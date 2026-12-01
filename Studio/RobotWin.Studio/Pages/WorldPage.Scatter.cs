@@ -21,10 +21,8 @@ namespace RobotWin.Studio.Pages
         private void ScatterPalette(WorldDocument world)
         {
             Palette.Children.Add(Caption("Engel serp"));
-            var kind = new ComboBox { Margin = new Thickness(0, 0, 0, 6) };
-            foreach (var (shape, name) in new[] { ("box", "Kutular"), ("sphere", "Taşlar (küre)"), ("cylinder", "Direkler (silindir)") })
-                kind.Items.Add(new ComboBoxItem { Content = Lang.T(name), Tag = shape, IsSelected = shape == _scatterShape });
-            kind.SelectionChanged += (_, _) => _scatterShape = (kind.SelectedItem as ComboBoxItem)?.Tag as string ?? "box";
+            var kind = new Theme.Segmented(new[] { ("box", Lang.T("Kutu")), ("sphere", Lang.T("Taş")), ("cylinder", Lang.T("Direk")) }, _scatterShape);   // [ui-segment]
+            kind.Changed += v => _scatterShape = v;
             Palette.Children.Add(Labeled(Lang.T("Ne"), kind));
             Palette.Children.Add(NumberField("Sayı", _scatterCount, v => _scatterCount = (int)Math.Round(v), 1, 2000, "0"));
             Palette.Children.Add(NumberField("Alanın yarıçapı (m)", _scatterRadius, v => _scatterRadius = v, 0.05, 50));

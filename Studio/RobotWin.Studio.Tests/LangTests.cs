@@ -54,7 +54,7 @@ public class LangTests
         Lang.LoadJson("en", """{ "strings": { "Evet": "Yes", "Hayır": "No", "Kablo": "Cable" } }""");
         try
         {
-            Assert.Equal(("Yes", "No", "Cable", "cable"), (Lang.ChoiceText("true"), Lang.ChoiceText("false"), Lang.ChoiceText("Kablo"), Lang.ChoiceText("cable")));
+            Assert.Equal(("Yes", "No", "Cable", "Cable"), (Lang.ChoiceText("true"), Lang.ChoiceText("false"), Lang.ChoiceText("Kablo"), Lang.ChoiceText("cable")));   // a code word through its Turkish
         }
         finally
         {
