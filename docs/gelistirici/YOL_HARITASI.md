@@ -12,6 +12,8 @@ Büyük sürüme giden liste kapandı: aşağıdaki bölümlerde 230'u aşkın m
 
 **Büyük sürüm yayımlandı: [0.8.0 (Erken erişim)](https://github.com/Kinin-Code-Offical/robotwin-studio/releases/tag/v0.8.0), 30 Kasım 2026.**
 
+**Doğruluk ve görünürlük sürümü yayımlandı: [0.9.0 (Erken erişim)](https://github.com/Kinin-Code-Offical/robotwin-studio/releases/tag/v0.9.0), 1 Aralık 2026.** 60 maddenin hepsi bitti; yerinde olmayanlar gerekçeleriyle ait oldukları aşamaya taşındı. Tam test turu temiz (CoreSim 1972 test, 38 atlanan; Studio 236 test), CI iki işte (Windows, Linux) yeşil, yerleşim ve kontrast denetimleri temiz.
+
 **Acil düzeltme sürümü yayımlandı: [0.8.1 (Erken erişim)](https://github.com/Kinin-Code-Offical/robotwin-studio/releases/tag/v0.8.1), 1 Aralık 2026.** 18 maddenin hepsi bitti; CI iki işte (Windows, Linux) yeşil, yerelde selftest, 42 şablonda uzun koşu ve soak temiz. İlk imzalı sürüm: `SHA256SUMS.txt.sig`, güncelleyici yalnız bu imza doğrulanınca kurulum çalıştırır.
 
 | İş | Sahibi | Durum |
@@ -24,7 +26,8 @@ Büyük sürüme giden liste kapandı: aşağıdaki bölümlerde 230'u aşkın m
 **Şu an (30 Kasım gecesi):**
 
 - **0.8.1, acil düzeltmeler:** yayımlandı (1 Aralık).
-- **0.9, sürüyor (1 Aralık):** 75 maddenin 26'i bitti. API ya hep ya hiç, katı sayılar ve İngilizce hata nedenleri; deney doğrulaması ve kabul ölçütleri; başsız kablo fiziği durumu; adım sürerken hafif istekler; araç IMU ivmesi; kartın yalıtım düzeyi, durum çipleri ve arka planda derleme; merdiven editöründe RUN/STOP/FAULT; ilk robot rehberi. Render: yeni düzen, renk kipleri (fizik oturumu), örnek iğneleri, sonuç yuvaları, grafik ölçümü ve FFT, hava akışının akıllı varsayılanı (servo kolda 80 s → 11 s).
+- **0.9, doğruluk ve görünürlük:** yayımlandı (1 Aralık). Tek arıza modeli, denetlenen sayı kutuları, düzenli olay listesi, PLC ve HMI denetimi, alt düzenleyicilerde geri alma, render'da iğneler, sonuç yuvaları, akım çizgileri, ortak renk ölçeği ve MP4; fizikte yüz koşunun aynılığı, güçlü yerçekimi, dişli dizileri, tekne, fanla soğuma, gecikme ölçümü, motor sürücüleri.
+- **0.10, AI ve başsız:** sürüyor; MCP sunucusu, hazır dünyalar API'den adıyla ve sürüm kaydı 0.9.0'da çıktı.
 
 **Sürüm numarası (29 Kasım):** proje erken erişimde; sürümler 0.8.0'dan başlayarak 0.x, her yerde "Erken erişim" etiketiyle. 1.0–1.7 olarak yayımlananlar güncelleyicide 0.0–0.7 sayılır (hiçbiri 0.8'den yeni görünmez); kurulu eski 1.x'lerin kendiliğinden güncellenmesi istenmedi.
 
