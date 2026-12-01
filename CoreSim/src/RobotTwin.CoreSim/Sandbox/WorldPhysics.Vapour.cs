@@ -171,6 +171,9 @@ namespace RobotTwin.CoreSim.Sandbox
             return (air, mist, l.Condensed + film);
         }
 
+        /// <summary>[vapour] A liquid's vapour that has left it but is not yet a puff (under 3 mm; it joins the next one), kg.</summary>
+        internal double VapourPendingOf(LiquidItem l) => _vapourPending.TryGetValue(l, out double kg) ? kg : 0;
+
         /// <summary>[vapour] The species the liquids here give off ("water", "ethanol"), in the order first met.</summary>
         public IReadOnlyList<string> VapourSpecies
         {

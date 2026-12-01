@@ -93,6 +93,46 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         /// <summary>
+        /// [vapour] Every gram of water under a lid is somewhere at every moment: in the glass (less what has evaporated but
+        /// not yet left it as a particle), in the puffs as vapour or mist, on the lid as a film, dripped back into the glass,
+        /// mixed into the room's air or dried off the lid into it, or waiting to become a puff. 60 °C water under a 10 °C lid
+        /// for 6 s, its total kept to a millionth of a milligram.
+        /// </summary>
+        [Fact]
+        public void WaterUnderALidIsAllAccountedForAtEveryStep()
+        {
+            var (w, _, _) = Glass("water", 60, true);
+            var p = Build(w);
+            var l = p.Liquids.Single();
+            double Total(out string parts)
+            {
+                var (air, mist, condensed) = p.VapourFrom(l);
+                double inGlass = l.Body.TotalMass - l.BoilPending, film = condensed - l.Condensed;
+                var (_, _, mixed, _) = p.VapourOf("water");
+                double pending = p.VapourPendingOf(l), dried = p.CondensateDried;
+                parts = $"glass {inGlass * 1e3:F6} g, air {air * 1e6:F3} mg, mist {mist * 1e6:F3} mg, film {film * 1e6:F3} mg, dripped {l.Condensed * 1e6:F3} mg, mixed {mixed * 1e6:F3} mg, dried {dried * 1e6:F3} mg, pending {pending * 1e6:F3} mg";
+                return inGlass + air + mist + film + mixed + dried + pending;
+            }
+
+            double start = Total(out string first), worst = 0;
+            _out.WriteLine("start: " + first);
+            for (int i = 1; i <= 6000; i++)
+            {
+                p.Advance(1e-3, null);
+                if (i % 100 != 0) continue;
+                double now = Total(out string parts);
+                worst = Math.Max(worst, Math.Abs(now - start));
+                if (i % 2000 == 0) _out.WriteLine($"{i / 1000.0:F0} s: {parts}; off by {(now - start) * 1e9:F3} µg");
+            }
+
+            _out.WriteLine($"evaporated {l.Evaporated * 1e6:F3} mg, condensed {p.VapourFrom(l).Condensed * 1e6:F3} mg; worst {worst * 1e9:F4} µg; dew {p.DewCondensed * 1e9:F3} µg");
+            Assert.True(l.Evaporated > 1e-5, "it evaporates");
+            Assert.True(p.VapourFrom(l).Condensed > 0, "and condenses on the lid");
+            Assert.Equal(0, p.DewCondensed);   // the lid above the room's dew point: nothing but the glass's water
+            Assert.True(worst < 1e-12, "no water appears or vanishes");
+        }
+
+        /// <summary>
         /// [vapour] Under a cold lid the steam condenses: the lid takes its latent heat (it warms far more than a lid over cold
         /// water) and the film, gathered into drops of Tate's mass (75 mg for water) a Rayleigh–Taylor wavelength apart, drips
         /// back into the glass as the water's own particles (the first after about 8 s). The water is boiling (a 900 °C
