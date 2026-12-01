@@ -209,5 +209,95 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True(steep > 60, "it falls nearly flat, the air coming at its face");
             Assert.True(drag[last] < 0.01 * weight, "lying on the floor, the air does nothing");
         }
+
+        /// <summary>The paper-drop template's sheet let go at height <paramref name="z"/> (its middle) and the given tilt.</summary>
+        private static (RobotTwin.CoreSim.Sandbox.WorldPhysics P, SceneBody Body, PlateAero Plate) Sheet(double z, double pitch, double roll)
+        {
+            var w = RobotTwin.CoreSim.Sandbox.WorldCatalog.Build("kagit-dusurme", RobotTwin.CoreSim.Design.PartLibrary.Default)!;
+            var sheet = w.Objects.Single();
+            sheet.Pose = new RobotTwin.CoreSim.Sandbox.WorldPose { X = sheet.Pose.X, Y = sheet.Pose.Y, Z = z, Pitch = pitch, Roll = roll };
+            var p = RobotTwin.CoreSim.Sandbox.WorldPhysics.Build(w, new RobotTwin.CoreSim.Automation.ApproximateGeometry(w, RobotTwin.CoreSim.Design.PartLibrary.Default).GeometryOf, null);
+            return (p, p.Scene.FindBody(sheet.Id)!, p.PlateOf(sheet.Id)!);
+        }
+
+        /// <summary>∫φ over an a × b face, ∇²φ = −1 and φ = 0 on its edges: 64ab/π⁶·Σ 1/(m²n²(m²/a² + n²/b²)) over odd m, n.</summary>
+        private static double FilmIntegral(double a, double b)
+        {
+            double sum = 0;
+            for (int m = 1; m < 400; m += 2)
+                for (int n = 1; n < 400; n += 2)
+                    sum += 1.0 / ((double)m * m * n * n * (m * m / (a * a) + n * n / (b * b)));
+            return 64 * a * b / Math.Pow(Math.PI, 6) * sum;
+        }
+
+        /// <summary>
+        /// [d20-1] A sheet falling flat lands on the air it squeezes out from under it: the rigid floor stopped it within a
+        /// step (an impact of 153 times its weight in the paper drop's report); its cushion now pushes a few times its weight at
+        /// most, and over its last half millimetre it sinks as Stefan's thin film lets it, W·h³/(12μ·∫φ), ∫φ the rectangle's
+        /// own series (0.565 of an endless strip's a·b³/12 for A4).
+        /// </summary>
+        [Fact]
+        public void AFlatSheetLandsOnTheAirItSqueezesOut()
+        {
+            var (p, body, plate) = Sheet(0.4, 0, 0);
+            double weight = body.Mass * 9.81, rho = p.Scene.AirDensity, mu = rho * 1.5e-5;
+            double integral = FilmIntegral(0.297, 0.210), peak = 0, landed = double.NaN, sink = double.NaN, stefan = double.NaN, before = 0;
+            for (int i = 1; i <= 3000; i++)
+            {
+                p.Advance(1e-3, null);
+                peak = Math.Max(peak, plate.Last.Cushion.Length);
+                if (double.IsNaN(landed) && body.Position.Z < 0.01) { landed = i * 1e-3; before = -body.Velocity.Z; }
+                double gap = plate.Last.Gap;
+                if (double.IsNaN(sink) && gap < 5e-4)
+                {
+                    double h = gap + plate.Waviness;
+                    sink = -body.Velocity.Z;
+                    stefan = weight * h * h * h / (12 * mu * integral);
+                }
+            }
+
+            _out.WriteLine($"∫φ {integral:E4} m⁴ (the face's {plate.FilmIntegral:E4}), {12 * integral / (0.297 * Math.Pow(0.210, 3)):F3} of a strip's");
+            _out.WriteLine($"1 cm above the floor after {landed:F3} s at {before * 1000:F0} mm/s; cushion up to {peak:F3} N ({peak / weight:F1} weights)");
+            _out.WriteLine($"half a millimetre up it sinks at {sink * 1000:F3} mm/s, Stefan's {stefan * 1000:F3} mm/s; impact {body.PeakImpactForce:F3} N; z {body.Position.Z * 1000:F2} mm");
+            Assert.InRange(plate.FilmIntegral / integral, 0.99, 1.01);
+            Assert.InRange(sink / stefan, 0.95, 1.05);
+            Assert.InRange(peak / weight, 2, 15);
+            Assert.True(before < 0.6, "the cushion has slowed it before its last centimetre");
+            Assert.True(body.PeakImpactForce < 15 * weight, "no blow reported");
+            Assert.InRange(body.Position.Z, 0, 1e-3);
+            Assert.True(body.Velocity.Length < 1e-3, "it lies on the floor");
+        }
+
+        /// <summary>
+        /// [d20-1] A sheet let go flat just above the floor while sliding skates on its air: the film carries its weight while
+        /// the air sheared under it, μ·u/h, barely slows it, so it glides far further than without air, where the floor's
+        /// friction stops it within a hand's width.
+        /// </summary>
+        [Fact]
+        public void ASheetSkatesOnItsAirCushion()
+        {
+            double Slide(bool air, out double speed)
+            {
+                var (p, body, _) = Sheet(0.003, 0, 0);
+                if (!air) p.Scene.AirDensity = 0;
+                body.Velocity = new Vec3(1, 0, 0);
+                double x0 = body.Position.X;
+                speed = double.NaN;
+                for (int i = 1; i <= 4000; i++)
+                {
+                    p.Advance(1e-3, null);
+                    if (i == 300) speed = body.Velocity.X;
+                }
+
+                Assert.True(body.Velocity.Length < 0.01, "it comes to rest");
+                return body.Position.X - x0;
+            }
+
+            double skated = Slide(true, out double after), rubbed = Slide(false, out _);
+            _out.WriteLine($"on its air it slides {skated:F2} m (1 m/s → {after:F2} m/s after 0.3 s); without air {rubbed:F2} m");
+            Assert.True(after > 0.85, "the film holds it off the floor and barely slows it");
+            Assert.True(rubbed < 0.2, "without air the floor's friction stops it");
+            Assert.True(skated > 3 * rubbed, "it skates");
+        }
     }
 }

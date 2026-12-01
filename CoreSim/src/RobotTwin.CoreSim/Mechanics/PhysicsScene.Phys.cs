@@ -214,7 +214,8 @@ namespace RobotTwin.CoreSim.Mechanics
         /// Islands of touching/jointed bodies that stay below <see cref="SleepLinearSpeed"/> and
         /// <see cref="SleepAngularSpeed"/> for <see cref="SleepTime"/> are frozen (no gravity, no
         /// solving, no creeping) until something moving reaches them, a force or a drive acts, or
-        /// they are moved by hand. Islands with active drives, motors, wheels or propellers never sleep.
+        /// they are moved by hand. Islands with active drives, motors, wheels or propellers never sleep, nor a body that no
+        /// contact pushes and no joint ties (it is falling or sinking, however slowly).
         /// </summary>
         public bool SleepEnabled { get; set; }
 
@@ -225,6 +226,7 @@ namespace RobotTwin.CoreSim.Mechanics
         private readonly Dictionary<SceneBody, SleepInfo> _sleep = new Dictionary<SceneBody, SleepInfo>();
         private bool[] _asleep = new bool[16];
         private int[] _island = new int[16];
+        private bool[] _held = new bool[16];
         private Vec3 _sleepGravity;
         private Vec3[] _extF = new Vec3[16], _extT = new Vec3[16];
 
@@ -454,6 +456,26 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (pr.Body is SceneBody sb && sb.Slot >= 0 && sb.Slot < count)
                     awakeRoots.Add(Find(sb.Slot));
 
+            // [d20-1] Only what something holds can rest: a body no contact pushes and no joint ties is falling, or sinking
+            // through the air or water under it however slowly (a sheet on its air cushion slept half a millimetre up).
+            if (_held.Length < count) _held = new bool[Math.Max(count, 2 * _held.Length)];
+            Array.Clear(_held, 0, _held.Length);
+            for (int i = 0; i < _contactCount; i++)
+            {
+                ref var c = ref _contacts[i];
+                if (!(c.Pn > 0)) continue;
+                if (c.A >= 0 && c.A < count) _held[c.A] = true;
+                if (c.B >= 0 && c.B < count) _held[c.B] = true;
+            }
+
+            foreach (var j in Joints)
+            {
+                if (!j.Enabled || j.Broken) continue;
+                int a = j.ChildBody.Slot;
+                if (a >= 0 && a < count) _held[a] = true;
+                if (j.ParentBody is { } pb && pb.Slot >= 0 && pb.Slot < count) _held[pb.Slot] = true;
+            }
+
             for (int i = 0; i < count; i++)
             {
                 var b = Bodies[i];
@@ -462,7 +484,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (s.Asleep) continue;
                 var shape = b.EffectiveShape;
                 double r = shape?.BoundingRadius ?? 0.05;
-                bool slow = b.Velocity.Length < SleepLinearSpeed && b.AngularVelocity.Length < SleepAngularSpeed &&
+                bool slow = _held[i] && b.Velocity.Length < SleepLinearSpeed && b.AngularVelocity.Length < SleepAngularSpeed &&
                             b.AngularVelocity.Length * r < SleepLinearSpeed;
                 s.Timer = slow ? s.Timer + dt : 0;
             }

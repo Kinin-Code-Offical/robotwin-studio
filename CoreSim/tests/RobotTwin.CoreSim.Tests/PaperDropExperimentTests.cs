@@ -48,7 +48,7 @@ namespace RobotTwin.CoreSim.Tests
                 Ok(s, "world.load", "{\"example\":\"kagit-dusurme\"}");
 
                 // the experiment: three tips, each metric judged
-                string spec = "{\"spec\":{\"name\":\"A4 paper drop\",\"duration\":3,\"sample_interval\":0.005,\"repeats\":1,\"firmware\":false,"
+                string spec = "{\"spec\":{\"name\":\"A4 paper drop\",\"duration\":5,\"sample_interval\":0.005,\"repeats\":1,\"firmware\":false,"
                     + "\"factors\":[{\"target\":\"" + Sheet + ".pitch\",\"values\":[8,9,10]}],\"metrics\":["
                     + "{\"name\":\"landing\",\"source\":\"" + Sheet + ".z\",\"reduce\":\"time <= 0.01\",\"accept\":\"1.43 .. 3\"},"
                     + "{\"name\":\"largest tilt\",\"source\":\"" + Sheet + ".tilt\",\"reduce\":\"max\",\"accept\":\"> 12\"},"

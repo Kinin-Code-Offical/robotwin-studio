@@ -120,7 +120,7 @@ bodies' shadows on the floor) and the charts. `python/examples/paper_drop.py` do
 
 ```json
 {
-  "name": "A4 paper drop", "duration": 3, "sample_interval": 0.005, "repeats": 1, "firmware": false,
+  "name": "A4 paper drop", "duration": 5, "sample_interval": 0.005, "repeats": 1, "firmware": false,
   "factors": [{ "target": "A4 kâğıt (80 g/m²).pitch", "values": [8, 9, 10] }],
   "metrics": [
     { "name": "landing (s)", "source": "A4 kâğıt (80 g/m²).z", "reduce": "time <= 0.01", "accept": "1.43 .. 3" },
@@ -132,8 +132,8 @@ bodies' shadows on the floor) and the charts. `python/examples/paper_drop.py` do
 ```
 
 A sheet falling flat at its terminal speed (about 1.06 m/s) would take 1.43 s for the 1.5 m. Tipped 8°, 9° and 10° about
-its short side, the sheets land at 1.68, 1.74 and 2.14 s, their air rocks them up to 19°, 29° and 58°, and each lies still
-and flat after: all three pass. The experiment, the recording, a 105-frame video and the page take about three seconds.
+its short side, the sheets land at 1.71, 1.71 and 2.42 s and their air rocks them up to 19°, 29° and 58°. A sheet that lands
+drifting sideways skates on the air under it for a while; each lies still and flat after: all three pass. The experiment, the recording, a 105-frame video and the page take about three seconds.
 Through MCP the tools are `run_experiment`, `run_analysis`, `replay_video` and `export_report`.
 
 ## Python and Jupyter

@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **A falling sheet lands on its air:** as a plate nears the floor or a table, the air under its face is squeezed out past its edges (Reynolds' thin film with the flow's inertia, solved implicitly) and sheared under a sliding face. A sheet falling flat is pushed by at most 3.5 times its weight, where the rigid floor stopped it within one step (the paper-drop report showed a 153 g impact); over its last half millimetre it sinks at Stefan's thin-film rate (1.740 mm/s against the law's 1.744); let go just above the floor at 1 m/s, it skates 1.02 m on its air (0.16 m without). The render records the cushion as `aero/<id>/plate-cushion`.
 - **Experiments for CI and against theory:** an experiment's folder also gets `junit.xml` (every run a test case, a missed criterion a failure with what it missed, a run that could not finish an error), and a metric's `theory` sets the measured mean beside a formula's value with the difference (a box dropped 0.2 m: √(2h/g) = 0.2019 s, measured 0.2017 s).
 - **An agent runs the paper-drop experiment and its video report without the app:** `experiment.run` runs a designed experiment over the API (the verdict, each combination's statistics and every run back as JSON; its tables written when asked), `analysis.video` writes the replay as an animated GIF (shadows on the floor, each frame's time in its corner, a fall seen from the side) and `analysis.export` puts the experiment's verdict, every run, the video and a falling sheet's lift, drag and tilt in one HTML page. Metrics read a moment (`time <= 0.01`: a sheet's landing) and a tilt; factors set roll and pitch. `python/examples/paper_drop.py` does it in about three seconds; MCP gains `run_experiment`, `replay_video` and `export_report`.
 - **Propellers push the render's air as thrust discs:** a spinning prop was a solid wall to the air, its tips at 90 m/s setting a 57 µs step for a whole flight and overflowing the air (the PS5 plane's render stopped with its last frames drawn as flow). A propeller's recorded thrust (`prop/<id>/thrust`) now pushes the air through its disc; the step follows what flies and its slipstream. Air drawn in through the box's faces comes from the still air outside, and a run whose air runs away stops at the frame before and drops the frames that had begun to overflow. An 8520 motor's 55 mm prop on a stand moves the air through its disc at 5.4 m/s, disc theory's 5.9.
@@ -48,6 +49,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A body nothing holds no longer falls asleep in mid-air: only a body that a contact pushes or a joint ties can sleep (a sheet sinking on its air cushion froze half a millimetre above the floor).
+- A plate's speculative contacts (a floor a millimetre ahead) no longer count as touching: it carries its air until something pushes it.
+- A sheet drawn thinner than its collision box displaces only its own volume: paper's buoyancy was ten times too large (1.5 % of its weight).
 - `--analysis` snapshots work on a saved world file as on a template.
 - A test of the Open CASCADE bridge failed now and then on the Windows CI runner: its scratch STEP file was held a moment after the bridge had closed it. The test deletes it when Windows lets it go.
 

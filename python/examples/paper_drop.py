@@ -21,7 +21,7 @@ SHEET = "A4 kâğıt (80 g/m²)"   # the template's sheet, by its name in the wo
 # A flat sheet at its terminal speed (about 1.06 m/s) takes 1.43 s for 1.5 m: rocking in its own air it takes longer.
 SPEC = {
     "name": "A4 paper drop",
-    "duration": 3.0,
+    "duration": 5.0,   # a sheet landing as it drifts skates on its air for a while before it lies still
     "sample_interval": 0.005,
     "repeats": 1,
     "firmware": False,

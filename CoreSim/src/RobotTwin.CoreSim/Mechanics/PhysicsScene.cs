@@ -518,7 +518,7 @@ namespace RobotTwin.CoreSim.Mechanics
 
         private BodyState[] _state = new BodyState[16];
         private Contact[] _contacts = new Contact[64];
-        private bool[] _touched = Array.Empty<bool>();   // [d20-1] the bodies a contact held at the last substep
+        private bool[] _touched = Array.Empty<bool>();   // [d20-1] the bodies a contact pushed at the last substep
         private int _contactCount;
         private Row[] _rows = new Row[32];
         private int _rowCount;
@@ -885,6 +885,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 Array.Clear(_touched, 0, _touched.Length);
                 for (int k = 0; k < _contactCount; k++)
                 {
+                    if (!(_contacts[k].Pn > 0)) continue;   // a speculative contact ahead of it that held nothing yet
                     if (_contacts[k].A >= 0 && _contacts[k].A < count) _touched[_contacts[k].A] = true;
                     if (_contacts[k].B >= 0 && _contacts[k].B < count) _touched[_contacts[k].B] = true;
                 }
@@ -918,7 +919,12 @@ namespace RobotTwin.CoreSim.Mechanics
                     }
                 }
 
-                if (plates && b.Plate != null && !_touched[i]) b.Plate.Inertial(b, AirDensity);   // [d20-1] felt with the air it carries
+                if (plates && b.Plate != null)
+                {
+                    // [d20-1] felt with the air it carries; near the floor or a table, with the air squeezed out from under it
+                    bool near = PlateSurface(b, out var surface, out var normal);
+                    b.Plate.Settle(b, AirDensity, h, _touched[i], near, surface, normal);
+                }
                 _state[i].V0 = b.Velocity;   // [phys] before this substep's forces (a welded group's is set with its own)
                 _state[i].W0 = b.AngularVelocity;
                 if (!InWeldGroup(i)) b.IntegrateVelocity(h);
@@ -2007,6 +2013,29 @@ namespace RobotTwin.CoreSim.Mechanics
 
             // This substep's impulses seed the next one.
             (_warm, _warmNext) = (_warmNext, _warm);
+        }
+
+        /// <summary>
+        /// [d20-1] The fixed surface a plate's face nears, within its shorter side: the ground, a table. Its point and its normal
+        /// toward the plate. A moving body under it gets no film (its push back would land after that body has moved).
+        /// </summary>
+        private bool PlateSurface(SceneBody b, out Vec3 point, out Vec3 normal)
+        {
+            point = Vec3.Zero;
+            normal = Vec3.Zero;
+            var plate = b.Plate!;
+            var centre = b.Position + b.Orientation.Rotate(plate.Centre);
+            var n = b.Orientation.Rotate(plate.FaceNormal);
+            double reach = Math.Min(plate.SideA, plate.SideB) + plate.Thickness, best = double.MaxValue;
+            for (int k = 0; k < 2; k++)
+            {
+                if (!Raycast(centre, k == 0 ? n : -n, reach, out var hit, o => o != b && o.IsStatic && !o.IsKinematic) || hit.Distance >= best) continue;
+                best = hit.Distance;
+                point = hit.Point;
+                normal = (centre - hit.Point).Dot(hit.Normal) < 0 ? -hit.Normal : hit.Normal;
+            }
+
+            return best < double.MaxValue;
         }
 
         /// <summary>What a body hit, for the event text: the object's name, the body id, or the ground.</summary>

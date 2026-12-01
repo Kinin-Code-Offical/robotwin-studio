@@ -110,7 +110,7 @@ zamanı, gövdelerin gölgesi zeminde) ve grafikler. `python/examples/paper_drop
 
 ```json
 {
-  "name": "A4 kâğıt düşürme", "duration": 3, "sample_interval": 0.005, "repeats": 1, "firmware": false,
+  "name": "A4 kâğıt düşürme", "duration": 5, "sample_interval": 0.005, "repeats": 1, "firmware": false,
   "factors": [{ "target": "A4 kâğıt (80 g/m²).pitch", "values": [8, 9, 10] }],
   "metrics": [
     { "name": "iniş (s)", "source": "A4 kâğıt (80 g/m²).z", "reduce": "time <= 0.01", "accept": "1.43 .. 3" },
@@ -122,8 +122,8 @@ zamanı, gövdelerin gölgesi zeminde) ve grafikler. `python/examples/paper_drop
 ```
 
 Düz düşen bir kâğıt son hızında (yaklaşık 1,06 m/s) 1,5 m'yi 1,43 s'de alırdı. Kısa kenarı çevresinde 8°, 9° ve 10° eğik
-bırakılan kâğıtlar 1,68, 1,74 ve 2,14 s'de iner; havaları onları 19°, 29° ve 58°'ye kadar sallar; her biri sonunda düz ve
-durgun yatar: üçü de geçer. Deney, kayıt, 105 karelik video ve sayfa yaklaşık üç saniye sürer. MCP'de araçlar
+bırakılan kâğıtlar 1,71, 1,71 ve 2,42 s'de iner; havaları onları 19°, 29° ve 58°'ye kadar sallar. Yana kayarak inen kâğıt
+altındaki havanın üstünde bir süre kayar; her biri sonunda düz ve durgun yatar: üçü de geçer. Deney, kayıt, 105 karelik video ve sayfa yaklaşık üç saniye sürer. MCP'de araçlar
 `run_experiment`, `run_analysis`, `replay_video` ve `export_report`.
 
 ## Python ve Jupyter

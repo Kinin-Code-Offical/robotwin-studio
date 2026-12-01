@@ -5,14 +5,22 @@ namespace RobotTwin.CoreSim.Mechanics
     /// <summary>What a plate's air did over the last step (world frame, at the plate's centre).</summary>
     public readonly struct PlateLoads
     {
-        public PlateLoads(Vec3 lift, Vec3 drag, Vec3 torque, double angleOfAttack, double circulation)
+        public PlateLoads(Vec3 lift, Vec3 drag, Vec3 torque, double angleOfAttack, double circulation, Vec3 cushion = default, double gap = double.NaN)
         {
             Lift = lift;
             Drag = drag;
             Torque = torque;
             AngleOfAttack = angleOfAttack;
             Circulation = circulation;
+            Cushion = cushion;
+            Gap = gap;
         }
+
+        /// <summary>The air squeezed out from under it as it nears a surface, pressing its face (N); zero away from one.</summary>
+        public Vec3 Cushion { get; }
+
+        /// <summary>Its face's least gap to the surface it nears (m); NaN with none within its shorter side.</summary>
+        public double Gap { get; }
 
         /// <summary>Lift from its circulation (N): across its motion.</summary>
         public Vec3 Lift { get; }
@@ -43,6 +51,9 @@ namespace RobotTwin.CoreSim.Mechanics
     /// <item>The fluid it carries along (inviscid added mass and inertia, Kirchhoff): the coupling force and the moment that
     /// turns a plate broadside to its motion; its acceleration felt with that mass added.</item>
     /// <item>The fluid it displaces lifts it (buoyancy).</item>
+    /// <item>Near a fixed surface, the air squeezed out from under its face (Reynolds' thin film with the flow's inertia): the
+    /// pressure 12μ·v/h³ + 2ρ·v²/h² + ρ·(dv/dt)/h shaped over the face as the rectangle's ∇²φ = −1, the film taken
+    /// implicitly; the air sheared between a sliding face and the surface, μ·u/h. A sheet lands on it softly and skates.</item>
     /// </list>
     /// A finite plate's span corrections: the translation's lift by AR/(AR + 2) (the lifting line's slope, the attached flow
     /// of a glide; the rotation's lift is not cut: a short plate pitching through large angles keeps it in the vortices off
@@ -115,10 +126,21 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>The fluid's kinematic viscosity (m²/s); NaN: air's (1.5e-5) below 100 kg/m³, water's (1.0e-6) above.</summary>
         public double KinematicViscosity { get; set; } = double.NaN;
 
+        /// <summary>
+        /// How far its face stays off a flat surface it lies on, on its own unevenness (m): the last of the air under it squeezes
+        /// out through this much. A sheet of paper's curl and cockle, half a millimetre.
+        /// </summary>
+        public double Waviness { get; set; } = 5e-4;
+
         /// <summary>What the air did over the last step.</summary>
         public PlateLoads Last { get; private set; }
 
         public double Area => SideA * SideB;
+
+        /// <summary>Its face's normal in its body's frame.</summary>
+        public Vec3 FaceNormal => Axis(Normal);
+
+        private double Nu(double rho) => double.IsNaN(KinematicViscosity) ? (rho > 100 ? 1.0e-6 : 1.5e-5) : KinematicViscosity;
 
         /// <summary>The fluid it displaces (m³); NaN: its box's, A·B·h.</summary>
         public double Volume { get; set; } = double.NaN;
@@ -205,7 +227,7 @@ namespace RobotTwin.CoreSim.Mechanics
             double chord = Math.Max(Math.Min(SideA, SideB), SideA * Math.Abs(da) + SideB * Math.Abs(db));
             double span = Area / chord, aspect = span / chord;
             double we = wb.Dot(e);
-            double nu = double.IsNaN(KinematicViscosity) ? (rho > 100 ? 1.0e-6 : 1.5e-5) : KinematicViscosity;
+            double nu = Nu(rho);
             // the lifting line's AR/(AR + 2) on the translation's lift, the attached flow of a glide; not on the rotation's
             double kl = FiniteSpan ? aspect / (aspect + 2) : 1;
             double cd90 = double.IsNaN(DragBroadside) ? (FiniteSpan ? BroadsideDrag(aspect) : 2.0) : DragBroadside;
@@ -281,18 +303,190 @@ namespace RobotTwin.CoreSim.Mechanics
         /// Its acceleration with the fluid it carries: the force and torque on <paramref name="body"/> (all of them, about to
         /// move it) felt along each body axis with that axis's added mass and inertia, (m + m_a)·a = F.
         /// </summary>
-        public void Inertial(RigidBody body, double rho)
+        public void Inertial(RigidBody body, double rho) => Settle(body, rho, 1, false, false, Vec3.Zero, Vec3.Zero);
+
+        /// <summary>
+        /// The force and torque on <paramref name="body"/> (all of them, about to move it over <paramref name="dt"/>) as it
+        /// really moves: in flight felt with the fluid it carries, (m + m_a)·a = F; near a fixed surface (a point on it and its
+        /// normal) with the air film between pressing and shearing its face. Touching something, it carries no fluid (the
+        /// contact holds its whole weight) and the film only damps the motion it has.
+        /// </summary>
+        public void Settle(RigidBody body, double rho, double dt, bool touched, bool near, Vec3 surfacePoint, Vec3 surfaceNormal)
         {
-            if (!(rho > 0)) return;
+            if (!(rho > 0) || !(dt > 0)) return;
             var q = body.Orientation;
-            var ma = AddedMass(rho);
             var f = q.InverseRotate(body.Force);
-            double m = body.Mass;
-            body.Force = q.Rotate(new Vec3(f.X * m / (m + ma.X), f.Y * m / (m + ma.Y), f.Z * m / (m + ma.Z)));
-            var ia = AddedInertia(rho);
             var t = q.InverseRotate(body.Torque);
-            var i = body.Inertia;   // a box's principal axes are its own
-            body.Torque = q.Rotate(new Vec3(t.X * i.X / (i.X + ia.X), t.Y * i.Y / (i.Y + ia.Y), t.Z * i.Z / (i.Z + ia.Z)));
+            double m = body.Mass;
+            var inertia = body.Inertia;   // a box's principal axes are its own
+            var ma = touched ? Vec3.Zero : AddedMass(rho);
+            var ia = touched ? Vec3.Zero : AddedInertia(rho);
+            int nn = Normal, aa = AxisA, bb = AxisB;
+            var v = q.InverseRotate(body.Velocity);
+            var w = q.InverseRotate(body.AngularVelocity);
+
+            // the three ways it moves across its face: along its normal, turning about either side
+            double[] x = { Get(v, nn), Get(w, aa), Get(w, bb) };
+            double[] own = { m + Get(ma, nn), Get(inertia, aa) + Get(ia, aa), Get(inertia, bb) + Get(ia, bb) };
+            var film = new double[3, 3];   // its damping
+            var held = new double[3, 3];   // the film's air it must push out with it (its added mass, ∝ 1/h)
+            double gap = double.NaN;
+            if (near)
+            {
+                double mu = rho * Nu(rho);
+                var n = q.Rotate(Axis(nn));
+                double facing = n.Dot(surfaceNormal);
+                double side = facing >= 0 ? 1 : -1;   // the face toward the surface looks along −side·N
+                double reach = Math.Min(SideA, SideB);
+                var shape = Film();
+                var shear = Vec3.Zero;
+                var shearTorque = Vec3.Zero;
+                double sheared = 0;
+                int g = GaussX.Length;
+                for (int i = 0; i < g; i++)
+                    for (int j = 0; j < g; j++)
+                    {
+                        double ra = Get(Centre, aa) + GaussX[i] * SideA / 2, rb = Get(Centre, bb) + GaussX[j] * SideB / 2;
+                        var local = Make(nn, Get(Centre, nn), aa, ra, bb, rb);
+                        double h = Math.Max(0, (body.Position + q.Rotate(local) - surfacePoint).Dot(surfaceNormal) - Thickness / 2 * Math.Abs(facing));
+                        // a thin film while the gap is small beside the face: faded out between half and all of its shorter side
+                        double s = (h - reach / 2) / (reach / 2);
+                        double fade = s <= 0 ? 1 : s >= 1 ? 0 : 1 - s * s * (3 - 2 * s);
+                        if (fade <= 0) continue;
+                        gap = double.IsNaN(gap) ? h : Math.Min(gap, h);
+                        double he = h + Waviness;
+                        double toward = -side * (x[0] + x[1] * rb - x[2] * ra);   // the patch's speed toward the surface
+                        double k = fade * shape[i * g + j];
+                        // viscous 12μ·v/h³, the outflow's 2ρ·v²/h² (an inflow's speeds cancel at its middle), the unsteady ρ·v̇/h
+                        double c = k * (12 * mu / (he * he * he) + (toward > 0 ? 2 * rho * toward / (he * he) : 0));
+                        double mg = touched ? 0 : k * rho / he;
+                        for (int r = 0; r < 3; r++)
+                            for (int cc = 0; cc < 3; cc++)
+                            {
+                                double jj = Lever(r, ra, rb) * Lever(cc, ra, rb);
+                                film[r, cc] += c * jj;
+                                held[r, cc] += mg * jj;
+                            }
+
+                        // the face sliding over the surface shears the air between (Couette), μ·u/h on the patch
+                        double a = fade * GaussW[i] * GaussW[j] * Area / 4 * mu / he;
+                        var slide = v + w.Cross(local);
+                        var tangential = Make(nn, 0, aa, -Get(slide, aa) * a, bb, -Get(slide, bb) * a);
+                        shear += tangential;
+                        shearTorque += local.Cross(tangential);
+                        sheared += a;
+                    }
+
+                // never more than stops its slide within the step
+                double limit = m / dt;
+                if (sheared > limit)
+                {
+                    shear *= limit / sheared;
+                    shearTorque *= limit / sheared;
+                }
+
+                f += shear;
+                t += shearTorque;
+            }
+
+            // implicit in the film: (M + dt·C)·x' = M·x + dt·G in flight; touching, (M + dt·C)·x' = M·x, its weight the contact's
+            double[] force = { Get(f, nn), Get(t, aa), Get(t, bb) };
+            var lhs = new double[3, 3];
+            var rhs = new double[3];
+            for (int r = 0; r < 3; r++)
+            {
+                for (int cc = 0; cc < 3; cc++)
+                {
+                    double mass = held[r, cc] + (r == cc ? own[r] : 0);
+                    lhs[r, cc] = mass + dt * film[r, cc];
+                    rhs[r] += mass * x[cc];
+                }
+
+                if (!touched) rhs[r] += dt * force[r];
+            }
+
+            var next = Solve(lhs, rhs);
+            double[] bare = { m, Get(inertia, aa), Get(inertia, bb) };
+            double pressed = 0;   // the film's push along its normal
+            for (int r = 0; r < 3; r++)
+            {
+                // what its own mass and inertia must feel to move that way
+                double felt = bare[r] * (next[r] - x[r]) / dt;
+                force[r] = touched ? force[r] + felt : felt;
+            }
+
+            if (near)
+                for (int cc = 0; cc < 3; cc++)
+                    pressed -= film[0, cc] * next[cc] + held[0, cc] * (next[cc] - x[cc]) / dt;
+
+            var fo = Make(nn, force[0], aa, Get(f, aa), bb, Get(f, bb));
+            var to = Make(nn, Get(t, nn), aa, force[1], bb, force[2]);
+            if (!touched)
+            {
+                // across its plane and its spin in its plane, the fluid it carries as before
+                fo = Make(nn, force[0], aa, Get(f, aa) * m / (m + Get(ma, aa)), bb, Get(f, bb) * m / (m + Get(ma, bb)));
+                to = Make(nn, Get(t, nn) * Get(inertia, nn) / (Get(inertia, nn) + Get(ia, nn)), aa, force[1], bb, force[2]);
+            }
+
+            body.Force = q.Rotate(fo);
+            body.Torque = q.Rotate(to);
+            if (near)
+                Last = new PlateLoads(Last.Lift, Last.Drag, Last.Torque, Last.AngleOfAttack, Last.Circulation, q.Rotate(Axis(nn) * pressed), gap);
+        }
+
+        // the film's pressure shape over the face at its Gauss points, times each patch's area: ∇²φ = −1 inside, φ = 0 on the
+        // edges where the air leaves (the rectangle's double sine series; ∫φ = 0.0351·a⁴ for a square, a·b³/12 for a strip)
+        private double[]? _film;
+
+        private double[] Film()
+        {
+            if (_film != null) return _film;
+            int g = GaussX.Length;
+            var shape = new double[g * g];
+            const int Terms = 61;
+            for (int i = 0; i < g; i++)
+                for (int j = 0; j < g; j++)
+                {
+                    double xa = (GaussX[i] + 1) / 2, xb = (GaussX[j] + 1) / 2, phi = 0;
+                    for (int k = 1; k <= Terms; k += 2)
+                    {
+                        double sa = Math.Sin(k * Math.PI * xa);
+                        for (int l = 1; l <= Terms; l += 2)
+                            phi += sa * Math.Sin(l * Math.PI * xb) / (k * l * (k * k / (SideA * SideA) + l * l / (SideB * SideB)));
+                    }
+
+                    shape[i * g + j] = 16 / Math.Pow(Math.PI, 4) * phi * GaussW[i] * GaussW[j] * Area / 4;
+                }
+
+            return _film = shape;
+        }
+
+        /// <summary>∫φ over the face (m⁴): the film's force is (12μ·v/h³ + 2ρ·v²/h² + ρ·v̇/h) times this for an even gap.</summary>
+        public double FilmIntegral
+        {
+            get
+            {
+                double s = 0;
+                foreach (var p in Film()) s += p;
+                return s;
+            }
+        }
+
+        // a patch at (ra, rb) on its face: its normal speed is v_n + ω_A·rb − ω_B·ra
+        private static double Lever(int r, double ra, double rb) => r == 0 ? 1 : r == 1 ? rb : -ra;
+
+        private static double[] Solve(double[,] a, double[] b)
+        {
+            double det = a[0, 0] * (a[1, 1] * a[2, 2] - a[1, 2] * a[2, 1]) - a[0, 1] * (a[1, 0] * a[2, 2] - a[1, 2] * a[2, 0]) + a[0, 2] * (a[1, 0] * a[2, 1] - a[1, 1] * a[2, 0]);
+            var r = new double[3];
+            for (int k = 0; k < 3; k++)
+            {
+                var m = (double[,])a.Clone();
+                for (int i = 0; i < 3; i++) m[i, k] = b[i];
+                r[k] = (m[0, 0] * (m[1, 1] * m[2, 2] - m[1, 2] * m[2, 1]) - m[0, 1] * (m[1, 0] * m[2, 2] - m[1, 2] * m[2, 0]) + m[0, 2] * (m[1, 0] * m[2, 1] - m[1, 1] * m[2, 0])) / det;
+            }
+
+            return r;
         }
 
         private static Vec3 Mul(Vec3 a, Vec3 b) => new Vec3(a.X * b.X, a.Y * b.Y, a.Z * b.Z);

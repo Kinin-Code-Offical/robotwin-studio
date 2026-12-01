@@ -2392,12 +2392,12 @@ asamalar:
     kanit: tools/compare/*.py (6 betik); --perf-check ve --longrun bütün şablonlarda
   - id: d20-1
     baslik: A4 kâğıdın havada salınarak düşmesi
-    ayrinti: 'Esnek plaka ve hava vardı; kâğıt deneyi yoktu, çırpınma doğrulanmamıştı (§7). 1 Aralık''ta düşen plaka modeli (Andersen, Pesavento ve Wang 2005, üç boyuta taşınmış; Mechanics/PlateAero): bağsız ince kutu ötelenmesinden ve dönüşünden kaldırma, açısına göre sürükleme, yüzünün basıncıyla sönen dönüş, taşıdığı hava ve kaldırma kuvvetiyle uçar. Modelin kendi katsayılarıyla sonsuz şerit makaledeki gibi çırpınır ve takla atar; suda düşen alüminyum levha ölçülen hızlarla %11 içinde çırpınır, ölçülen takla atan levha takla atar. A4 kâğıt düşürme şablonu (kagit-dusurme) 1,5 m''den 1,6 s''de iner. Kalan: kâğıdın esnekliği (bugün rijit plaka), deneyle karşılaştırma (Aşama 4).'
+    ayrinti: 'Esnek plaka ve hava vardı; kâğıt deneyi yoktu, çırpınma doğrulanmamıştı (§7). 1 Aralık''ta düşen plaka modeli (Andersen, Pesavento ve Wang 2005, üç boyuta taşınmış; Mechanics/PlateAero): bağsız ince kutu ötelenmesinden ve dönüşünden kaldırma, açısına göre sürükleme, yüzünün basıncıyla sönen dönüş, taşıdığı hava ve kaldırma kuvvetiyle uçar. Modelin kendi katsayılarıyla sonsuz şerit makaledeki gibi çırpınır ve takla atar; suda düşen alüminyum levha ölçülen hızlarla %11 içinde çırpınır, ölçülen takla atan levha takla atar. A4 kâğıt düşürme şablonu (kagit-dusurme) 1,5 m''den 1,6 s''de iner. Yere inişi: altındaki hava kenarlardan sıkılır (Reynolds ince filmi, akışın ataletiyle, örtük çözülür) ve kayan yüzün altında kesilir. Düz düşen kâğıt en çok ağırlığının 3,5 katıyla itilir (katı zemin tek adımda durduruyordu, raporda 153 g darbe vardı); son yarım milimetrede Stefan yasasıyla batar (1,740 mm/s, yasa 1,744); zeminin üstünde yana 1 m/s bırakılınca havasında 1,02 m kayar. Kalan: kâğıdın esnekliği (bugün rijit plaka), deneyle karşılaştırma (Aşama 4).'
     alan: Deneyler
     oncelik: P1
     durum: kismen
     dis: '20.1'
-    kanit: FlexPlateTests; AnalysisRunTests.AFallingBlockPushesTheAirAndTheAirBrakesIt; INCELEME:644
+    kanit: FlexPlateTests; PlateAeroTests.AFlatSheetLandsOnTheAirItSqueezesOut; PlateAeroTests.ASheetSkatesOnItsAirCushion; AnalysisRunTests.AFallingBlockPushesTheAirAndTheAirBrakesIt; INCELEME:644
   - id: e-esp32-compat
     baslik: Tasarımdaki kartların çizimleri de uyumluluk denetiminde
     ayrinti: --esp32-compat bugün tek başına verilen çizimleri denetliyor; bir tasarımın içindeki kartların çizimleri de denetlenmeli.

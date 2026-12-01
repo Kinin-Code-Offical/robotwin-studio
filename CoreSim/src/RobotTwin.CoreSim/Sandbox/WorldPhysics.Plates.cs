@@ -31,6 +31,10 @@ namespace RobotTwin.CoreSim.Sandbox
                 double t = d[n], a = d[(n + 1) % 3], c = d[(n + 2) % 3];
                 if (!(t > 0) || t > PlateRatio * Math.Min(a, c)) continue;
                 b.Plate = new PlateAero(n, a, c, t) { Centre = shape.LocalCentre };
+                // a sheet drawn thinner than its collision box (paper's 0.1 mm) displaces only its own volume
+                var o = it.Object;
+                double drawn = n == 0 ? o.SizeX : n == 1 ? o.SizeY : o.SizeZ;
+                if (drawn > 0 && drawn < t) b.Plate.Volume = a * c * drawn;
             }
         }
 

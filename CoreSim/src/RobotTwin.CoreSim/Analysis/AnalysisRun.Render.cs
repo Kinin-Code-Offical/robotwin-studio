@@ -24,7 +24,7 @@ namespace RobotTwin.CoreSim.Analysis
             public string Id = string.Empty;
             public Channel Px = null!, Py = null!, Pz = null!, Qw = null!, Qx = null!, Qy = null!, Qz = null!, Port = null!, Temp = null!;
             public Channel? Lift, Drag, Deflection, Horn, ServoLoad, RodForce;
-            public Channel? PlateLift, PlateDrag, PlateTorque, PlateAlpha, PlateCirculation;   // [d20-1] a free plate's air
+            public Channel? PlateLift, PlateDrag, PlateTorque, PlateAlpha, PlateCirculation, PlateCushion;   // [d20-1] a free plate's air
             public Channel? PropThrust;   // [air-disk] a propeller's thrust, which the render's air takes as a disc
             public Channel? GasP, GasT, Thrust, MassFlow, ExitV, Lit, Surface, Grain, Smoke, Hot, Water;   // [gas]
             public Channel? ChuteOpen, ChuteX, ChuteY, ChuteZ;   // [launch]
@@ -78,6 +78,7 @@ namespace RobotTwin.CoreSim.Analysis
                     pc.PlateTorque = P("torque", "havanın torku", "N·m");
                     pc.PlateAlpha = P("alpha", "hücum açısı", "°");
                     pc.PlateCirculation = P("circulation", "dolaşım", "m²/s");
+                    pc.PlateCushion = P("cushion", "altındaki hava yastığı", "N");
                 }
                 if (WorldPhysics.IsVessel(o))
                 {
@@ -271,6 +272,7 @@ namespace RobotTwin.CoreSim.Analysis
                     store.Set(p.PlateTorque!, air.Torque.Length);
                     store.Set(p.PlateAlpha!, air.AngleOfAttack * 180 / Math.PI);
                     store.Set(p.PlateCirculation!, air.Circulation);
+                    store.Set(p.PlateCushion!, air.Cushion.Length);
                 }
 
                 if (p.Lift != null && physics?.WingLoads(p.Id) is { } wl)
