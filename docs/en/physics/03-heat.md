@@ -30,7 +30,7 @@ Here $`v`$ is the real air speed over the part: the body's speed relative to the
 v_\text{slip} = v_i\left(1 + \frac{d}{\sqrt{d^2 + r^2}}\right)
 ```
 
-A fan works the same way: a propeller turned by a motor the circuit powers cools a resistor or a board in its slipstream along the wind's own path. An 8520 motor on a 1S LiPo with a 55 mm propeller (24,000 rpm, 18 gf) sends 9.2 m/s of air over a 10 Ω 2 W resistor beside it; in a minute the resistor warms 81 K instead of still air's 97 K, and 81 K in a 9.2 m/s draught too.
+A fan works the same way: a propeller turned by a motor the circuit powers cools a resistor or a board in its slipstream along the wind's own path. An 8520 motor on a 1S LiPo with a 55 mm propeller (24,000 rpm, 18 gf) sends 9.1 m/s of air over a 10 Ω 2 W resistor beside it; in a minute the resistor warms 39 K instead of still air's 52 K, and 39 K in a 9.1 m/s draught too.
 
 ## Motors: the real heat path
 
@@ -52,6 +52,12 @@ The magnets' flux drops with temperature too: ferrite magnets by −0.2 % per °
 Outside the world (the Circuit page, a vehicle assembly) the motor runs its own two-node model. The winding is light: 10 % of the heat capacity, and 25 % of the thermal resistance lies from winding to housing. The housing is heavy and also takes the friction and gear losses, passing all the heat to the air. In a stalled motor the winding heats within seconds, the housing within minutes. In steady state the winding sits where the one-node model put it. In the world the thermal network above does this, and the magnets follow its housing (can) node.
 
 Bearings heat too. A joint's bearing friction (load × μ × bore/2) times its speed is heat, half of it going into each of the two parts the joint holds (`WorldPhysics.BearingHeat`). A steel disc at 20 rev/s makes 2.28 W of heat in a plastic bushing, and a hundredth of that in a ball bearing (`BearingHeatTests`). A fast-turning pin in a PLA hinge thus warms the plastic around it, which softens near its glass transition as any warm part does.
+
+## Circuit parts
+
+A circuit part's own temperature lives in the world's heat network: its ambient is its body's node (or the board it sits on). The datasheet's $`R_{th}`$ is split between the part and that node. The body's surface sheds what its convection and radiation give in still air; what that falls short of $`1/R_{th}`$ goes through its leads, its board and its mount, whatever the air does. A draught, a propeller's slipstream or a liquid cools only the surface, on top of them. A 2 W resistor's rise in a 4 m/s draught falls to 0.52 of still air's; a real 15 × 5 mm body shedding a fifth of $`1/R_{th}`$ from its surface, its $`h`$ going from 16.5 to 88 W/m²K (Hilpert's correlation), gives 0.54.
+
+A part whose shape is unknown has a stand-in box for a body (30 × 20 × 12 mm, 10 g). The box is not the part: in still air its surface sheds no more than the datasheet's $`1/R_{th}`$ (a draught adds to it in proportion), and it holds the part's datasheet heat capacity (or the mass given for the part). The element and its body then read the same temperature: a ¼ W 470 Ω resistor on a 9 V battery (0.19 W, 340 K/W) warms to 90.2 °C, and so does its world body. The box used to shed twelve times the heat from its surface and hold fifty times as much: the element read 87 °C while its body stayed at 27 °C.
 
 ## Battery
 

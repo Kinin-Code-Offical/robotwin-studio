@@ -169,6 +169,17 @@ namespace RobotTwin.CoreSim.Sandbox
                     if (!_thermalByBody.ContainsKey(b)) _thermalByBody[b] = node;   // [bearing-heat] a bearing on any of its solids
                 _thermalNodes.Add(node);
                 if (node.Devices.OfType<DcMotor>().FirstOrDefault() is { } motor) SplitMotor(o, node, motor, mass);
+                // [shared] a stand-in body (nothing known of the part's shape: a 30 × 20 × 12 mm, 10 g box) holds the heat its
+                // datasheet gives the part, not the box's: a quarter-watt resistor's body held fifty times its own and stayed
+                // near the room's while its element read 87 °C (the test session). A mass given for the part is its own.
+                if (it.StandIn && !(o.MassKg is double given && given > 0))
+                {
+                    double cth = 0;
+                    foreach (var d in node.Devices)
+                        if (!(d is DcMotor || d is Battery) && DeviceThermal(d) is { } ts && ts.ThermalCapacitance > 0) cth += ts.ThermalCapacitance;
+                    if (cth > 0) node.Capacity = cth;
+                }
+
                 if (node.Devices.OfType<Battery>().FirstOrDefault() is { } battery)
                 {
                     // A cell stack: ~1 J/gK whatever the wrapping is.
@@ -613,6 +624,15 @@ namespace RobotTwin.CoreSim.Sandbox
                         else if (DeviceThermal(d) is { } ts && ts.ThermalResistance > 0) rated = Math.Max(rated, 1 / ts.ThermalResistance);
                 n.GStill = (10.45 + hr) * n.Area;
                 n.GRated = Math.Max(0, rated - n.GStill);
+                if (n.Item.StandIn && rated > 0 && n.GStill > rated)
+                {
+                    // [shared] a stand-in body's surface sheds what the part's datasheet says, not the box's (a draught still
+                    // adds to it in proportion): the element then reads its body's temperature
+                    double f = rated / n.GStill;
+                    n.GAmbient *= f;
+                    n.GStill = rated;
+                    n.GRated = 0;
+                }
             }
 
             // Backward Euler on the network, Gauss–Seidel sweeps (unconditionally stable). Each sweep solves the same step from

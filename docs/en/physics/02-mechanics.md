@@ -45,6 +45,12 @@ $`C`$ is the constraint error (penetration depth, joint drift), $`\beta`$ the so
 
 A joint breaks when its design force is exceeded; the event is written to the **Events** tab.
 
+### Contact patches
+
+Where a flat face touches a flat face (a box dropped on the floor, a box resting on a table), the patch's points are solved as one system: $`K\,\Delta\lambda = -(v_n + \text{bias})`$, with $`K = J M^{-1} J^\top`$ over the patch's points. Four coplanar points hold three directions only ($`K`$ is singular); the least-squares, least-norm solution (its pseudo-inverse, by Jacobi's eigenvalue method) shares a symmetric load evenly. Points that would have to pull let go together and the rest are solved again (an active set). The patch's soft-step mode is chosen once, from its mean separation. Friction is solved at each point after the normal impulses have settled, and the bounce is given the same way, together.
+
+Solved point by point, the first corner stopped the whole box by itself for an instant and tipped it, and each corner's friction pushed against the tip. A 10 cm box dropped flat from 1 m left the floor sliding sideways at 0.14 m/s and turning at 0.17 rad/s, and came to rest 85 mm from where it fell. Solved together, its sideways speed and spin stay at 10⁻¹², and it rests where it fell (at 0°, at 45°, and on another face). Only truly flat patches are solved together (one normal, points spread apart, gaps within 10 µm); a tilted part, or a flexible body's light piece half in contact, is solved point by point as before.
+
 ### Gear trains
 
 Gear, belt and screw couplings are constraints that tie joints' speeds by a ratio. Rigid couplings joined through a body (a gear train, a gearbox's stages) are solved together as one system of equations each pass. The system's matrix $`K = J M^{-1} J^T`$ is banded in the train's order; it is factored once a substep (banded Cholesky) and solved in linear time each pass.

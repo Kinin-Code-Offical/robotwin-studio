@@ -54,6 +54,7 @@ Her özellik üç durumdan birindedir. **Doğrulandı:** sonucu bilinen probleml
 | Ayrılma / yaklaşma hızı (Newton'un çarpışma yasası, e = 0,65) | 0,6500 | 0,6500 | 0 | ≈0 % | ±0,02 |
 | Çarpışmada kaybolan enerji, (1 − e²)·½μv² | 1,9491 J | 1,9491 J | 0 J | ≈0 % | ±2 % |
 | Merkez dışı vuruş: momentum ve açısal momentum | korunur | 3·10⁻¹⁶ (‖L‖ 0,225) | — | ≈0 | %1 |
+| 1 m'den düz bırakılan 10 cm'lik kutu, sekip durana dek 1,5 s (0°, 45°, yan yüzünde): en büyük yan hız / dönme / durduğu yerin kayması (temas yaması tek sistem) | 0 / 0 / 0 | 2,8·10⁻¹³ m/s / 5,7·10⁻¹² rad/s / 0 (nokta nokta: 0,14 m/s / 0,37 rad/s / 85 mm) | — | — | 10⁻⁹ |
 | Serbest kutu ara ekseninde (Dzhanibekov): devrilir, ‖L‖ 6 s'de | korunur | −0,14 %, yönü 0,02° | — | −0,14 % | ±2 %, 1° |
 | Aynı kutunun dönme enerjisi, 6 s | korunur | −0,29 % | — | −0,29 % | ±3 % |
 | Büyük ekseninde dönen serbest kutu, 120 s: ‖L‖ / enerji | korunur | −0,001 % / −0,004 % | — | — | ±0,5 % / ±1 % |
@@ -205,10 +206,11 @@ Yığında bloklar ikide bir 2 mm kaydırılmıştır, hiçbir arayüz simetrik 
 | Bardak suyundaki 80 °C'lik çelik blok, 3 s: suyun ve bardağın aldığı ısı / bloğun verdiği (196,8 + 4,4 J / 203,3 J; bardağın ısısı hücrelerinin ortalamasından) | 1 | 0,990 | −0,010 | −1,0 % | 0,97–1,0 |
 | Bardaktaki su sütunu 20 °C'den 80 °C'ye ısınınca, 0,9 s: yüksekliğinin oranı / yoğunlukların oranı (Kell: 998,2 / 971,8) | ×1,0272 | ×1,0289 | +0,0017 | +%6 (artışın) | artışın ±%30'u |
 | 99,5 °C'lik bardak suyuna 600 °C'lik çelik blok, 100 °C oda, 3 s: suyun ısınması + bardak + kaynayanın gizli ısısı (192 + 12,9 + 2087 J) / bloğun verdiği (2291 J); su 99,997 °C'de, 0,537 g kaynadı | 1 | 1,0004 | +0,0004 | +0,04 % | 0,95–1,002 |
-| 10 Ω 2 W direnç 4×AA'da, durgun hava, 240 s: parçanın sıcaklığı, 25 °C + P·R_th (veri sayfası 42,5 K/W) | 148,8 °C | 147,8 °C | −1,0 K | −0,8 % (artışın) | −5 / +3 % |
-| Aynı direnç güçsüz, 80 °C'lik çelik bloğa vidalı, 60 s: parçanın sıcaklığı / dünyadaki gövdesininki | 45,65 °C | 45,42 °C | −0,23 K | — | ±0,5 K |
-| Aynı direnç 4 m/s rüzgârda, 240 s: sıcaklık artışı / durgun havadaki P·R_th (89,7 K / 124,1 K) | < 1 | 0,72 | — | — | 0,5–0,93 |
-| Aynı direnç, 1S LiPo'daki 8520 motorun 55 mm pervanesinin akışında, 60 s: direncin üstündeki hava (disk teorisi v_i…2·v_i) / sıcaklık artışı, aynı hızda rüzgârdakine göre | v_i 5,63…11,3 m/s; 1 | 9,20 m/s; 80,72 / 80,76 K | — | −0,05 % | v_i…2·v_i; ±3 % (durgun hava 97,27 K) |
+| 10 Ω 2 W direnç (2 g) 4×AA'da, durgun hava, 600 s: parçanın sıcaklığı, 25 °C + P·R_th (veri sayfası 42,5 K/W); dünyadaki gövdesi 146,4 °C | 146,3 °C | 146,4 °C | +0,1 K | +0,1 % (artışın) | −5 / +3 % |
+| Aynı direnç güçsüz, 80 °C'lik çelik bloğa vidalı, 60 s: parçanın sıcaklığı / dünyadaki gövdesininki | 48,45 °C | 48,44 °C | −0,01 K | — | ±0,5 K |
+| Aynı direnç 4 m/s rüzgârda, 240 s: sıcaklık artışı / durgun havadaki P·R_th (64,6 K / 124,3 K); 15 × 5 mm gövdesi durgun havada 1/R_th'nin beşte birini yüzeyinden atar, 4 m/s'de yüzeyi h 16,5 → 88 W/m²K (Hilpert) | ~0,54 | 0,52 | −0,02 | — | 0,35–0,8 |
+| Aynı direnç, 1S LiPo'daki 8520 motorun 55 mm pervanesinin akışında, 60 s: direncin üstündeki hava (disk teorisi v_i…2·v_i) / sıcaklık artışı, aynı hızda rüzgârdakine göre | v_i 5,57…11,1 m/s; 1 | 9,10 m/s; 39,12 / 39,17 K | — | −0,1 % | v_i…2·v_i; ±3 % (durgun hava 51,73 K) |
+| 470 Ω ¼ W direnç 9 V pilde, gövdesi yer tutucu kutu (şekli bilinmiyor), 180 s: parçanın sıcaklığı, 25 °C + P·R_th (340 K/W) / dünyadaki gövdesininki | 90,2 °C; gövdeyle aynı | 90,2 / 90,2 °C | 0 | 0 % | −10 / +3 %; gövde en çok 3 K altında |
 | Ucundan 100 °C'lik çelik bloğa tutturulan 150 × 3 × 3 mm alüminyum çubuk, durgun 20 °C hava, dengede: dokuz hücresinin taban yükselişine oranı / kanat profili cosh(m(Lc − x))/cosh(m(Lc − x₀)), m = √(h·P/(k·A)) = 9,43 1/m, Lc = L + A/P | 1,000 … 0,491 | 1,000 … 0,492 | en çok 0,001 | — | ±0,02 |
 | 8520 motor itki standında 55 mm pervaneyle (1,49 A, 3,03 W bakır kaybı), 90 s: sargının gövdeden farkı / bakır kaybı × `rth`'nin sargı payı (10 K/W); sargı 100,2 °C'de dengede | 30,3 K | 30,0 K | −0,3 K | −1 % | ±%20 |
 

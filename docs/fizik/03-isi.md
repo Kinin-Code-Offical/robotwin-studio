@@ -30,7 +30,7 @@ Buradaki $`v`$ parçanın üstünden geçen gerçek hava hızıdır: gövdenin h
 v_\text{akış} = v_i\left(1 + \frac{d}{\sqrt{d^2 + r^2}}\right)
 ```
 
-Bir fan da böyle çalışır: devreden beslenen bir motorun döndürdüğü pervane, akışındaki bir direnci ya da kartı rüzgârla aynı yoldan soğutur. 1S LiPo'daki 8520 motorun 55 mm pervanesi (24 000 dev/dk, 18 gf) yanındaki 10 Ω 2 W direncin üstüne 9,2 m/s hava gönderir; direnç bir dakikada durgun havadaki 97 K yerine 81 K ısınır, 9,2 m/s'lik bir rüzgârda da 81 K.
+Bir fan da böyle çalışır: devreden beslenen bir motorun döndürdüğü pervane, akışındaki bir direnci ya da kartı rüzgârla aynı yoldan soğutur. 1S LiPo'daki 8520 motorun 55 mm pervanesi (24 000 dev/dk, 18 gf) yanındaki 10 Ω 2 W direncin üstüne 9,1 m/s hava gönderir; direnç bir dakikada durgun havadaki 52 K yerine 39 K ısınır, 9,1 m/s'lik bir rüzgârda da 39 K.
 
 ## Motor: ısının gerçek yolu
 
@@ -52,6 +52,12 @@ Mıknatısların akısı da sıcaklıkla düşer: ferrit mıknatıs °C başına
 Dünyanın dışında (Devre sayfası, araç montajı) motorun kendi iki düğümlü modeli çalışır. Sargı hafiftir: ısı sığasının %10'u, ısıl direncin %25'i sargıdan gövdeye. Gövde ağırdır ve sürtünme ile dişli kaybını da alıp havaya verir. Kilitlenen motorda sargı birkaç saniyede ısınır, gövde dakikalar içinde. Kalıcı durumda sargı tek düğümlü modelin bulduğu sıcaklıktadır. Dünyada bu işi yukarıdaki ısı ağı yapar; mıknatıslar orada gövde (kutu) düğümünün sıcaklığını izler.
 
 Rulmanlar da ısınır. Bir eklemin rulman sürtünmesi (yük × μ × çap/2) ile hızının çarpımı ısıdır; yarısı eklemin bağladığı her iki parçaya gider (`WorldPhysics.BearingHeat`). Çelik bir disk 20 tur/s'de plastik burçta 2,28 W ısı üretir, bilyalı rulmanda bunun yüzde biri (`BearingHeatTests`). Hızlı dönen bir PLA menteşe pimi böylece çevresindeki plastiği ısıtır; plastik camsı geçişine yaklaşınca her ısınan parça gibi yumuşar.
+
+## Devre parçaları
+
+Bir devre parçasının kendi sıcaklığı dünyanın ısı ağındadır: ortamı, gövdesinin düğümüdür (ya da üstünde durduğu kartın). Veri sayfasındaki $`R_{th}`$, parça ile o düğüm arasında bölünür. Gövdenin yüzeyi durgun havada taşınım ve ışınımla ne atıyorsa atar; $`1/R_{th}`$'ye eksik kalanı bacakları, kartı, bağlantısı taşır ve bunlar havadan bağımsızdır. Bir rüzgâr, pervane akışı ya da sıvı yalnız yüzeyi ek olarak soğutur. 2 W'lık bir direncin sıcaklık artışı 4 m/s rüzgârda durgun havadakinin 0,52'sine iner; $`1/R_{th}`$'nin beşte birini yüzeyinden atan gerçek 15 × 5 mm'lik bir gövde, yüzeyinin $`h`$'si 16,5'ten 88 W/m²K'e çıkınca (Hilpert bağıntısı) 0,54 verir.
+
+Şekli bilinmeyen bir parçanın gövdesi yer tutucu bir kutudur (30 × 20 × 12 mm, 10 g). Bu kutu parçanın kendisi değildir: yüzeyi durgun havada veri sayfasının $`1/R_{th}`$'sinden fazlasını atamaz (rüzgâr bunu orantılı artırır), ısı kapasitesi de parçanın veri sayfasındaki ısı kapasitesidir (parçaya bir kütle verilmişse onunkidir). Böylece eleman ile gövdesi aynı sıcaklığı okur: 9 V pildeki ¼ W'lık 470 Ω direnç (0,19 W, 340 K/W) 90,2 °C'ye ısınır, dünyadaki gövdesi de. Kutu eskiden yüzeyinden on iki kat fazla ısı atıyor ve elli kat fazla ısı tutuyordu: eleman 87 °C okurken gövdesi 27 °C'de kalıyordu.
 
 ## Pil
 

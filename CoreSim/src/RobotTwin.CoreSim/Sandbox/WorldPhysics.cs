@@ -83,6 +83,9 @@ namespace RobotTwin.CoreSim.Sandbox
             public MeshRegionLayout? RegionLayout;
             public int RegionRoot;
             public List<SceneBody>? Pieces;
+
+            /// <summary>[shared] Its body a stand-in box: nothing is known of the part's shape (its heat then the part's datasheet's).</summary>
+            public bool StandIn;
             public SceneJoint? RotorJoint;
             public string? PortName;
             public Servo? Servo;
@@ -206,7 +209,7 @@ namespace RobotTwin.CoreSim.Sandbox
             if (!Finite(centre)) centre = Vec3.Zero;
             double mass = SaneMass(o, size, g.MassKg);
             string material = MaterialOf(o);
-            var it = new Item { Object = o, Centre = centre };
+            var it = new Item { Object = o, Centre = centre, StandIn = g.Assumed };
             var regions = RegionsFor(o, g);   // [mesh-bolge]
             SceneBody body;
             switch (g.Shape)

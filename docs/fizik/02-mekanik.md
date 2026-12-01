@@ -45,6 +45,12 @@ $`C`$ kısıtın ihlali (iç içe geçme derinliği, eklem kayması), $`\beta`$ 
 
 Bir eklem, tasarım kuvvetini aşınca kopar; olay **Olaylar** sekmesine yazılır.
 
+### Temas yamaları
+
+Düz bir yüz düz bir yüze değdiğinde (yere düşen kutu, masada duran kutu) yamanın noktaları tek sistem olarak çözülür: $`K\,\Delta\lambda = -(v_n + \text{bias})`$, burada $`K = J M^{-1} J^\top`$ yamanın noktaları üzerinden alınır. Dört eş düzlemli nokta yalnız üç yönü tutar ($`K`$ tekildir); en küçük kareler ve en küçük normlu çözüm (sözde ters, Jacobi özdeğer yöntemiyle) simetrik bir yükü noktalara eşit dağıtır. Çekmesi gereken noktalar birlikte bırakılır, geri kalan yeniden çözülür (etkin küme). Yamanın yumuşak adım kipi ortalama ayrımından bir kez seçilir. Sürtünme normal itmeler oturduktan sonra her noktada çözülür; sekme de aynı yolla birlikte verilir.
+
+Noktalar tek tek çözüldüğünde ilk köşe kutuyu bir an tek başına durdurup eğiyor, her köşenin sürtünmesi o eğilmeye karşı itiyordu. 1 m'den düz bırakılan 10 cm'lik kutu yerden 0,14 m/s yana kayarak ve 0,17 rad/s dönerek kalkıyor, düştüğü yerden 85 mm ötede duruyordu. Birlikte çözülünce yan hızı ve dönmesi 10⁻¹² düzeyinde kalır, düştüğü yerde durur (0°, 45° ve başka bir yüzünün üstünde). Yalnız gerçekten düz yamalar (tek normal, noktalar birbirinden ayrık, aralıkları 10 µm içinde) birlikte çözülür; eğik bir parça ya da esnek bir gövdenin yarısı değen hafif parçası eskisi gibi nokta nokta çözülür.
+
 ### Dişli dizileri
 
 Dişli, kayış ve vida bağları eklemlerin hızlarını bir oranla bağlayan kısıtlardır. Bir gövde üzerinden birbirine bağlanan katı bağlar (bir dişli dizisi, bir redüktörün kademeleri) her geçişte tek bir denklem sistemi olarak birlikte çözülür. Sistemin matrisi $`K = J M^{-1} J^T`$ dizinin sırasıyla bantlıdır; alt adım başına bir kez çarpanlarına ayrılır (bantlı Cholesky), her geçişte doğrusal zamanda çözülür.

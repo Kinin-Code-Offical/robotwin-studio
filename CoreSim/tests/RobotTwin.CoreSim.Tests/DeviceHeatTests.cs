@@ -55,17 +55,17 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         /// <summary>
-        /// A 10 Ω 2 W resistor across 4×AA in still air: after four minutes it sits at the room's 25 °C plus P·R_th (its datasheet
-        /// 42.5 K/W, 85 K at its rated power), its world body between the room and it (the body's surface is cooler than the
-        /// resistive element; the part keeps the share of R_th its body's air and leads do not model). It used to take the
-        /// room as its ambient whatever its body did, and its body, losing heat by its box's surface alone, could run far hotter
-        /// than the part said.
+        /// A 10 Ω 2 W resistor across 4×AA in still air: after ten minutes it sits at the room's 25 °C plus P·R_th (its datasheet
+        /// 42.5 K/W, 85 K at its rated power), its world body with it (its body a stand-in box: it sheds what the datasheet
+        /// says, and its couple of grams warm with the element, R_th·C about two minutes). It used to take the room as its
+        /// ambient whatever its body did, and its body, losing heat by its box's surface alone, could run far hotter than the
+        /// part said.
         /// </summary>
         [Fact]
         public void APowerResistorRunsAsItsDatasheetSaysAndItsBodyAgrees()
         {
             var (w, res) = Circuit(powered: true);
-            var (p, _, device) = Run(w, res, 240);
+            var (p, _, device) = Run(w, res, 600);
             double expected = 25 + device.Power * device.Thermal!.ThermalResistance;
             double part = device.Thermal.TemperatureC, body = p.TemperatureOf(res.Id);
             _out.WriteLine($"P {device.Power:F3} W: part {part:F1} °C (25 + P·R {expected:F1}), its world body {body:F1} °C");
@@ -77,7 +77,9 @@ namespace RobotTwin.CoreSim.Tests
         /// <summary>
         /// The same resistor in a 4 m/s draught runs clearly cooler than its still-air rating: its leads conduct to the board
         /// whatever the air does, and the draught cools its body's surface on top of them. The rated path used to make up only
-        /// what the surface fell short of, so in a draught it ran exactly as hot as in still air.
+        /// what the surface fell short of, so in a draught it ran exactly as hot as in still air. A 2 W resistor's 15 × 5 mm
+        /// body sheds a fifth of its 1/R_th in still air (16.5 W/m²K over 275 mm²), its leads the rest; at 4 m/s across it
+        /// (Re ≈ 1250, Hilpert's Nu ≈ 17, h ≈ 88 W/m²K) the surface's fifth is 5.3 times more: about 0.54 of the rise.
         /// </summary>
         [Fact]
         public void ADraughtCoolsAPowerResistorBelowItsStillAirRating()
@@ -87,7 +89,7 @@ namespace RobotTwin.CoreSim.Tests
             var (_, _, device) = Run(w, res, 240);
             double still = device.Power * device.Thermal!.ThermalResistance, rise = device.Thermal.TemperatureC - 25;
             _out.WriteLine($"P {device.Power:F3} W in a 4 m/s draught: {rise:F1} K over the room, still air's rating {still:F1} K");
-            Assert.InRange(rise, 0.5 * still, 0.93 * still);
+            Assert.InRange(rise, 0.35 * still, 0.8 * still);
         }
 
         /// <summary>
@@ -108,6 +110,31 @@ namespace RobotTwin.CoreSim.Tests
             _out.WriteLine($"unpowered: part {part:F2} °C, its world body {body:F2} °C, the block {p.TemperatureOf(block.Id):F2} °C");
             Assert.True(body > 30, "the joint carries the block's heat into the resistor's body");
             Assert.InRange(part, body - 0.5, body + 0.5);
+        }
+
+        /// <summary>
+        /// A quarter-watt 470 Ω resistor across a 9 V battery, its body the stand-in box (nothing known of its shape, as in a
+        /// world built from the API): its element and its world body read within a few kelvin of each other, as an axial
+        /// resistor's do. The box's surface, 2400 mm² in still air, shed twelve times the part's datasheet 1/R_th and its
+        /// 10 g held fifty times its heat: the element read 87 °C and the body 27 °C (the test session).
+        /// </summary>
+        [Fact]
+        public void AQuarterWattResistorOnAStandInBodyReadsAsItsBody()
+        {
+            var w = new WorldDocument();
+            w.Environment.AmbientC = 25;
+            var res = w.AddComponent(Lib, "res-220", new WorldPose { Z = 0.05 });
+            res.Parameters["resistance"] = "470";
+            var bat = w.AddComponent(Lib, "bat-9v", new WorldPose { X = -0.2 });
+            w.Connect(new CableEnd { ObjectId = bat.Id, Pin = "+" }, new CableEnd { ObjectId = res.Id, Pin = "A" }, 30);
+            w.Connect(new CableEnd { ObjectId = bat.Id, Pin = "-" }, new CableEnd { ObjectId = res.Id, Pin = "B" }, 30);
+            var (p, _, device) = Run(w, res, 180);
+            double part = device.Thermal!.TemperatureC, body = p.TemperatureOf(res.Id);
+            double expected = 25 + device.Power * device.Thermal.ThermalResistance;
+            _out.WriteLine($"P {device.Power:F3} W, R_th {device.Thermal.ThermalResistance:F0} K/W: part {part:F1} °C (25 + P·R {expected:F1}), its world body {body:F1} °C");
+            Assert.True(device.Power > 0.1, "the resistor dissipates a good part of its rating");
+            Assert.InRange(part, 25 + (expected - 25) * 0.9, 25 + (expected - 25) * 1.03);
+            Assert.InRange(body, part - 3, part + 0.5);
         }
     }
 }

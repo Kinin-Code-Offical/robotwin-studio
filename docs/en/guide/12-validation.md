@@ -54,6 +54,7 @@ Every feature stands in one of three states. **Validated:** compared with proble
 | Separation / approach speed (Newton's law of restitution, e = 0.65) | 0.6500 | 0.6500 | 0 | ≈0 % | ±0.02 |
 | Energy lost in the collision, (1 − e²)·½μv² | 1.9491 J | 1.9491 J | 0 J | ≈0 % | ±2 % |
 | Off-centre hit: momentum and angular momentum | conserved | 3·10⁻¹⁶ (‖L‖ 0.225) | — | ≈0 | 1 % |
+| A 10 cm box dropped flat from 1 m, bouncing and settling for 1.5 s (at 0°, 45°, on another face): the largest sideways speed / spin / how far it rests from where it fell (the contact patch one system) | 0 / 0 / 0 | 2.8·10⁻¹³ m/s / 5.7·10⁻¹² rad/s / 0 (point by point: 0.14 m/s / 0.37 rad/s / 85 mm) | — | — | 10⁻⁹ |
 | Free box about its middle axis (Dzhanibekov): it flips, ‖L‖ over 6 s | conserved | −0.14 %, direction 0.02° | — | −0.14 % | ±2 %, 1° |
 | A free box spinning about its major axis, 120 s: ‖L‖ / energy | conserved | −0.001 % / −0.004 % | — | — | ±0.5 % / ±1 % |
 | A weight hung from two hinged 10 g links, 2 s: how far the joints open at rest (1:1 / 100:1 / 1000:1 / 17 000:1 / 100 000:1; the joint chain one system) | 0 | 0.0043 mm at every ratio (one by one: 0.017 / 0.87 / 8.8 mm; 17 000:1 broke) | +0.0043 mm | — | 0.01 mm |
@@ -205,10 +206,11 @@ Every other block of the stack is 2 mm off centre, so no interface is symmetric.
 | An 80 °C steel block in a glass of water, 3 s: the heat the water and the glass take over the heat the block gives (196.8 + 4.4 J / 203.3 J; the glass's heat from its cells' mean) | 1 | 0.990 | −0.010 | −1.0 % | 0.97–1.0 |
 | A column of water in a glass warmed from 20 to 80 °C, 0.9 s: its height ratio against the density ratio (Kell: 998.2 / 971.8) | ×1.0272 | ×1.0289 | +0.0017 | +6 % (of the rise) | ±30 % of the rise |
 | A 600 °C steel block dropped into 99.5 °C water in a glass, 100 °C room, 3 s: the water's warming + the glass + the latent heat of what boiled (192 + 12.9 + 2087 J) over the heat the block gives (2291 J); the water at 99.997 °C, 0.537 g boiled | 1 | 1.0004 | +0.0004 | +0.04 % | 0.95–1.002 |
-| A 10 Ω 2 W resistor on 4×AA, still air, 240 s: the part's temperature against 25 °C + P·R_th (datasheet 42.5 K/W) | 148.8 °C | 147.8 °C | −1.0 K | −0.8 % (of the rise) | −5 / +3 % |
-| The same resistor unpowered, screwed to an 80 °C steel block, 60 s: the part's temperature against its world body's | 45.65 °C | 45.42 °C | −0.23 K | — | ±0.5 K |
-| The same resistor in a 4 m/s draught, 240 s: its rise over still air's P·R_th (89.7 K / 124.1 K) | < 1 | 0.72 | — | — | 0.5–0.93 |
-| The same resistor in the slipstream of an 8520 motor's 55 mm propeller on a 1S LiPo, 60 s: the air over it (disc theory v_i…2·v_i) / its rise against a draught of that speed | v_i 5.63…11.3 m/s; 1 | 9.20 m/s; 80.72 / 80.76 K | — | −0.05 % | v_i…2·v_i; ±3 % (still air 97.27 K) |
+| A 10 Ω 2 W resistor (2 g) on 4×AA, still air, 600 s: the part's temperature against 25 °C + P·R_th (datasheet 42.5 K/W); its world body 146.4 °C | 146.3 °C | 146.4 °C | +0.1 K | +0.1 % (of the rise) | −5 / +3 % |
+| The same resistor unpowered, screwed to an 80 °C steel block, 60 s: the part's temperature against its world body's | 48.45 °C | 48.44 °C | −0.01 K | — | ±0.5 K |
+| The same resistor in a 4 m/s draught, 240 s: its rise over still air's P·R_th (64.6 K / 124.3 K); its 15 × 5 mm body sheds a fifth of 1/R_th from its surface in still air, and at 4 m/s that surface's h goes from 16.5 to 88 W/m²K (Hilpert) | ~0.54 | 0.52 | −0.02 | — | 0.35–0.8 |
+| The same resistor in the slipstream of an 8520 motor's 55 mm propeller on a 1S LiPo, 60 s: the air over it (disc theory v_i…2·v_i) / its rise against a draught of that speed | v_i 5.57…11.1 m/s; 1 | 9.10 m/s; 39.12 / 39.17 K | — | −0.1 % | v_i…2·v_i; ±3 % (still air 51.73 K) |
+| A 470 Ω ¼ W resistor on a 9 V battery, its body a stand-in box (its shape unknown), 180 s: the part's temperature against 25 °C + P·R_th (340 K/W) / its world body's | 90.2 °C; the body's | 90.2 / 90.2 °C | 0 | 0 % | −10 / +3 %; the body at most 3 K under it |
 | A 150 × 3 × 3 mm aluminium rod held at one end in a 100 °C steel block, still 20 °C air, settled: its nine cells' share of the base's rise against the fin's profile cosh(m(Lc − x))/cosh(m(Lc − x₀)), m = √(h·P/(k·A)) = 9.43 1/m, Lc = L + A/P | 1.000 … 0.491 | 1.000 … 0.492 | at most 0.001 | — | ±0.02 |
 | An 8520 motor on a thrust stand with a 55 mm prop (1.49 A, 3.03 W copper loss), 90 s: the winding over the can against the copper loss × the winding's share of `rth` (10 K/W); winding settled at 100.2 °C | 30.3 K | 30.0 K | −0.3 K | −1 % | ±20 % |
 

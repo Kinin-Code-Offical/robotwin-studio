@@ -1914,8 +1914,21 @@ namespace RobotTwin.CoreSim.Mechanics
             var (cf, ct, ci) = IslandRange(k, _contactCount, _islContactStart, _islContactIndex);
             for (int t = cf; t < ct; t++)
             {
-                int i = ci == null ? t : ci[t];
-                ref var c = ref _contacts[i];
+                // [symmetric] a patch's normals together, then each point's friction (Mechanics/PhysicsScene.Patches.cs); a
+                // patch the block solve leaves, point by point as before
+                int run = PatchesTogether ? PatchRun(t, ct, ci) : 1;
+                if (run >= 2 && SolvePatchNormals(t, run, ci, useBias, biasRate, massScale, impulseScale, invH, relax))
+                    for (int q = 0; q < run; q++) ContactFriction(ref _contacts[ci == null ? t + q : ci[t + q]]);
+                else
+                    for (int q = 0; q < run; q++) SolvePoint(ref _contacts[ci == null ? t + q : ci[t + q]], useBias, biasRate, massScale, impulseScale, invH, relax);
+                t += run - 1;
+            }
+        }
+
+        /// <summary>One contact point's normal, friction, rolling and spin, on its own.</summary>
+        private void SolvePoint(ref Contact c, bool useBias, double biasRate, double massScale, double impulseScale, double invH, bool relax)
+        {
+            {
                 // Separation, updated by the position step for the relax pass.
                 double s = c.Sep;
                 if (relax)
@@ -1951,11 +1964,19 @@ namespace RobotTwin.CoreSim.Mechanics
                 c.Pn = pn;
                 if (pn > c.MaxPn) c.MaxPn = pn;
                 if (lambda != 0) ApplyImpulse(c.SA, c.SB, c.RA, c.RB, c.N * lambda);
+            }
 
+            ContactFriction(ref c);
+        }
+
+        /// <summary>A contact point's friction (its cone), rolling resistance and spin, against its normal load so far.</summary>
+        private void ContactFriction(ref Contact c)
+        {
+            {
                 // Friction (cone).
                 if (c.Mu > 0)
                 {
-                    dv = RelativeVelocity(c);
+                    var dv = RelativeVelocity(c);
                     double l1 = c.Pt1 - c.MassT1 * dv.Dot(c.T1);
                     double l2 = c.Pt2 - c.MassT2 * dv.Dot(c.T2);
                     double max = c.Mu * (c.TreadCount > 0 ? TreadLoad(in c) : c.Pn), len = Math.Sqrt(l1 * l1 + l2 * l2);
@@ -2005,6 +2026,14 @@ namespace RobotTwin.CoreSim.Mechanics
             for (int pass = 0; pass < Math.Max(1, RestitutionPasses); pass++)
             for (int i = 0; i < _contactCount; i++)
             {
+                // [symmetric] a patch's points bounce together (Mechanics/PhysicsScene.Patches.cs)
+                int run = PatchesTogether ? PatchRun(i, _contactCount, null) : 1;
+                if (run >= 2 && PatchRestitution(i, run))
+                {
+                    i += run - 1;
+                    continue;
+                }
+
                 ref var c = ref _contacts[i];
                 if (c.E <= 0 || c.Vn0 > -RestitutionThreshold || c.MaxPn == 0) continue;
                 var dv = RelativeVelocity(c);
