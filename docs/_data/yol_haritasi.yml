@@ -3781,7 +3781,10 @@ asamalar:
     ayrinti: 'Sensör okumalarının, eylemlerin ve olayların JSON şeması sürümlü yayımlanır; istemciler sürüm farkını görür, eski istemciler bozulmaz.'
     alan: AI ajanları
     oncelik: P2
-    durum: yapilacak
+    durum: tamam
+    tarih: 2026-12-01
+    kanit: CoreSim/src/RobotTwin.CoreSim/Automation/ApiSchema.cs, docs/schema/robotwin-api.schema.json
+    not: 'Erken geldi: api.schema sensör okumalarının (11 tür), gözlemlerin, eylemlerin, olayların ve sim.step yanıtının JSON Şemasını (2020-12) sürümüyle verir, docs/schema''da yayımlanır; hello schema_version verir, istemcinin sürümünü alınca uyup uymadığını söyler (aynı ana sürüm). Eklenen alan küçük, kaldırılan ya da adı değişen büyük sürümü artırır; bir test yayımlanan dosyayı koda eşit tutar, başka bir test bir koşunun her okumasını, olayını ve eylemini şemaya göre doğrular. MCP''de robotwin://api/schema kaynağı, Python''da schema().'
 - id: sonra
   surum: Sonra
   ad: Ertelenenler ve büyük genişlemeler

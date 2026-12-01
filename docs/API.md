@@ -174,7 +174,8 @@ total time gives the same poses however it is cut into calls.
 
 | Method | Params | Result |
 |---|---|---|
-| `hello` | `token?` | name, `api_version` ("1.0"), what is running (`version`, `commit`, `platform`, `runtime`: record them with a result to repeat it), backend (`headless`/`studio`), sensor types, examples |
+| `hello` | `token?`, `schema_version?` (the schema version a client was written for) | name, `api_version` ("1.0"), what is running (`version`, `commit`, `platform`, `runtime`: record them with a result to repeat it), backend (`headless`/`studio`), sensor types, examples, `schema_version`; with `schema_version` asked, `schema_compatible` (the same major version) and `schema_note` |
+| `api.schema` | `def?` (one definition: `sensor_reading`, `reading_lidar`, `observation`, `action`, `event`, `step_result` …) | the JSON Schema (2020-12) of the sensors' readings, the observations, the actions, the events and `sim.step`'s answer, with its `version`; published as [`schema/robotwin-api.schema.json`](schema/robotwin-api.schema.json). A field added raises the minor version, one taken away or renamed the major; a client ignores fields it does not know |
 | `ping` | – | `"pong"` |
 | `methods` | – | `{method: help}` |
 | `shutdown` | – | `true`; the process exits |

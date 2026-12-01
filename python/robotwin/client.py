@@ -335,6 +335,10 @@ class RobotWinClient:
             params["to"] = end
         return self.call("analysis.channel", **params)
 
+    def schema(self, definition: Optional[str] = None) -> dict:
+        """The versioned JSON Schema of the readings, observations, actions, events and a step's answer (or one definition)."""
+        return self.call("api.schema", **({"def": definition} if definition else {}))
+
     def summary(self, language: str = "en", max_notes: int = 8) -> dict:
         """The last analysis told by rules: headline, failures in order with what came just before each, warnings, limits passed, the numbers worth knowing; ``text`` holds it in lines."""
         return self.call("analysis.summary", language=language, max_notes=max_notes)

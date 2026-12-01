@@ -93,6 +93,9 @@ class ProtocolTests(unittest.TestCase):
         live = request(self.server, "resources/read", {"uri": "robotwin://api/methods"})["result"]["contents"][0]
         self.assertEqual("text/plain", live["mimeType"])
         self.assertEqual(("methods", {}), self.sim.calls[-1])
+        schema = request(self.server, "resources/read", {"uri": "robotwin://api/schema"})["result"]["contents"][0]
+        self.assertEqual("application/schema+json", schema["mimeType"])
+        self.assertEqual(("api.schema", {}), self.sim.calls[-1])
         self.assertEqual(-32002, request(self.server, "resources/read", {"uri": "robotwin://nothing"})["error"]["code"])
 
     def test_prompts_give_a_whole_experiment_and_a_diagnosis(self):

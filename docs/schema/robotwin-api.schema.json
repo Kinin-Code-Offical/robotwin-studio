@@ -1,0 +1,979 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kinin-code-offical.github.io/robotwin-studio/schema/robotwin-api.schema.json",
+  "title": "RobotWin Studio API: observations, actions and events",
+  "description": "What an agent reads and sends every step. A client ignores fields it does not know: a field added raises the minor version, one taken away or renamed the major.",
+  "version": "1.0.0",
+  "$defs": {
+    "vec3": {
+      "type": "array",
+      "items": {
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "minItems": 3,
+      "maxItems": 3,
+      "description": "x, y, z (null where the value is not a number)"
+    },
+    "quaternion": {
+      "type": "array",
+      "items": {
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "minItems": 4,
+      "maxItems": 4,
+      "description": "x, y, z, w"
+    },
+    "pose": {
+      "description": "An object's pose (pose:<object>, object.get_pose): world frame, m, rad, m/s, rad/s.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "position": {
+          "$ref": "#/$defs/vec3"
+        },
+        "orientation": {
+          "$ref": "#/$defs/quaternion"
+        },
+        "rpy": {
+          "$ref": "#/$defs/vec3"
+        },
+        "linear_velocity": {
+          "$ref": "#/$defs/vec3"
+        },
+        "angular_velocity": {
+          "$ref": "#/$defs/vec3"
+        }
+      },
+      "required": [
+        "id",
+        "position",
+        "orientation",
+        "rpy",
+        "linear_velocity",
+        "angular_velocity"
+      ]
+    },
+    "reading_invalid": {
+      "description": "A mounted sensor whose object is not in the world.",
+      "type": "object",
+      "properties": {
+        "valid": {
+          "const": false
+        },
+        "frame": {
+          "type": "string"
+        },
+        "time": {
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "valid"
+      ]
+    },
+    "reading_imu": {
+      "description": "imu: orientation, body rates (rad/s) and specific force (m/s²) in the sensor frame.",
+      "type": "object",
+      "properties": {
+        "valid": {
+          "const": true
+        },
+        "frame": {
+          "type": "string"
+        },
+        "time": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "orientation": {
+          "$ref": "#/$defs/quaternion"
+        },
+        "rpy": {
+          "$ref": "#/$defs/vec3"
+        },
+        "angular_velocity": {
+          "$ref": "#/$defs/vec3"
+        },
+        "linear_acceleration": {
+          "$ref": "#/$defs/vec3"
+        }
+      },
+      "required": [
+        "valid",
+        "frame",
+        "orientation",
+        "rpy",
+        "angular_velocity",
+        "linear_acceleration"
+      ]
+    },
+    "reading_gps": {
+      "description": "gps: a fix around the origin (degrees, m), ENU position and velocity, the noise's variances.",
+      "type": "object",
+      "properties": {
+        "valid": {
+          "const": true
+        },
+        "frame": {
+          "type": "string"
+        },
+        "time": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "latitude": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "longitude": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "altitude": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "position_enu": {
+          "$ref": "#/$defs/vec3"
+        },
+        "velocity_enu": {
+          "$ref": "#/$defs/vec3"
+        },
+        "covariance_diagonal": {
+          "$ref": "#/$defs/vec3"
+        }
+      },
+      "required": [
+        "valid",
+        "frame",
+        "latitude",
+        "longitude",
+        "altitude",
+        "position_enu",
+        "velocity_enu",
+        "covariance_diagonal"
+      ]
+    },
+    "reading_odometry": {
+      "description": "odometry / pose: ground-truth pose, twist in the body frame and the world's.",
+      "type": "object",
+      "properties": {
+        "valid": {
+          "const": true
+        },
+        "frame": {
+          "type": "string"
+        },
+        "time": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "position": {
+          "$ref": "#/$defs/vec3"
+        },
+        "orientation": {
+          "$ref": "#/$defs/quaternion"
+        },
+        "rpy": {
+          "$ref": "#/$defs/vec3"
+        },
+        "linear_velocity": {
+          "$ref": "#/$defs/vec3"
+        },
+        "angular_velocity": {
+          "$ref": "#/$defs/vec3"
+        },
+        "linear_velocity_world": {
+          "$ref": "#/$defs/vec3"
+        }
+      },
+      "required": [
+        "valid",
+        "frame",
+        "position",
+        "orientation",
+        "rpy",
+        "linear_velocity",
+        "angular_velocity",
+        "linear_velocity_world"
+      ]
+    },
+    "reading_lidar": {
+      "description": "lidar: ranges (m) layer after layer, each layer from angle_min; null where nothing was hit.",
+      "type": "object",
+      "properties": {
+        "valid": {
+          "const": true
+        },
+        "frame": {
+          "type": "string"
+        },
+        "time": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "angle_min": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "angle_max": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "angle_increment": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "range_min": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "range_max": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "layers": {
+          "type": "integer"
+        },
+        "vfov": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "hits": {
+          "type": "integer"
+        },
+        "ranges": {
+          "type": "array",
+          "items": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        }
+      },
+      "required": [
+        "valid",
+        "frame",
+        "angle_min",
+        "angle_max",
+        "angle_increment",
+        "range_min",
+        "range_max",
+        "layers",
+        "vfov",
+        "hits",
+        "ranges"
+      ]
+    },
+    "reading_range": {
+      "description": "range: one beam along +x (m), null when nothing is within range_max; what it hit.",
+      "type": "object",
+      "properties": {
+        "valid": {
+          "const": true
+        },
+        "frame": {
+          "type": "string"
+        },
+        "time": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "range": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "range_min": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "range_max": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "hit_object": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "valid",
+        "frame",
+        "range",
+        "range_min",
+        "range_max",
+        "hit_object"
+      ]
+    },
+    "reading_line": {
+      "description": "line: the floor's reflectance under it (0 black … 1 white) and whether that is the line.",
+      "type": "object",
+      "properties": {
+        "valid": {
+          "const": true
+        },
+        "frame": {
+          "type": "string"
+        },
+        "time": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "value": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "on_line": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "valid",
+        "frame",
+        "value",
+        "on_line"
+      ]
+    },
+    "reading_camera": {
+      "description": "camera, depth, segmentation, instance, pointcloud: the picture, base64 in data, row-major from the top-left (rgb8, 32FC1 metres, mono16 ids, or x y z float32 points: count).",
+      "type": "object",
+      "properties": {
+        "valid": {
+          "const": true
+        },
+        "frame": {
+          "type": "string"
+        },
+        "time": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "width": {
+          "type": "integer"
+        },
+        "height": {
+          "type": "integer"
+        },
+        "encoding": {
+          "type": "string"
+        },
+        "step": {
+          "type": "integer"
+        },
+        "fx": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "fy": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "cx": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "cy": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "data": {
+          "type": "string"
+        },
+        "count": {
+          "type": "integer"
+        },
+        "classes": {
+          "type": "array",
+          "items": {
+            "description": "A class seen",
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "integer"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ]
+          }
+        },
+        "instances": {
+          "type": "array",
+          "items": {
+            "description": "An object seen",
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "integer"
+              },
+              "object": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "object",
+              "name"
+            ]
+          }
+        }
+      },
+      "required": [
+        "valid",
+        "frame",
+        "width",
+        "height",
+        "encoding",
+        "step",
+        "fx",
+        "fy",
+        "cx",
+        "cy",
+        "data"
+      ]
+    },
+    "reading_ultrasonic": {
+      "description": "An HC-SR04 part in the world: the distance its beam measures (m) and the echo pulse (s) the firmware gets.",
+      "type": "object",
+      "properties": {
+        "frame": {
+          "type": "string"
+        },
+        "range": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "in_range": {
+          "type": "boolean"
+        },
+        "range_min": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "range_max": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "echo_pulse": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "from": {
+          "$ref": "#/$defs/vec3"
+        },
+        "to": {
+          "$ref": "#/$defs/vec3"
+        },
+        "time": {
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "frame",
+        "range",
+        "in_range",
+        "range_min",
+        "range_max",
+        "echo_pulse"
+      ]
+    },
+    "reading_encoder": {
+      "description": "A motor's encoder (<object>.encoder): shaft angle (rad), speed (rad/s), ticks at 1440 per turn.",
+      "type": "object",
+      "properties": {
+        "frame": {
+          "type": "string"
+        },
+        "valid": {
+          "type": "boolean"
+        },
+        "angle": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "velocity": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "ticks": {
+          "type": "integer"
+        },
+        "time": {
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "frame",
+        "valid"
+      ]
+    },
+    "reading_vehicle": {
+      "description": "A vehicle's sensor (line, obstacle, ultrasonic, imu): its value and whether it triggered.",
+      "type": "object",
+      "properties": {
+        "frame": {
+          "type": "string"
+        },
+        "value": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "triggered": {
+          "type": "boolean"
+        },
+        "range": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "linear_acceleration": {
+          "$ref": "#/$defs/vec3"
+        },
+        "angular_velocity": {
+          "$ref": "#/$defs/vec3"
+        },
+        "time": {
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "frame",
+        "value",
+        "triggered"
+      ]
+    },
+    "sensor_reading": {
+      "description": "What sensor.read gives for one sensor, by its type.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/reading_invalid"
+        },
+        {
+          "$ref": "#/$defs/reading_imu"
+        },
+        {
+          "$ref": "#/$defs/reading_gps"
+        },
+        {
+          "$ref": "#/$defs/reading_odometry"
+        },
+        {
+          "$ref": "#/$defs/reading_lidar"
+        },
+        {
+          "$ref": "#/$defs/reading_range"
+        },
+        {
+          "$ref": "#/$defs/reading_line"
+        },
+        {
+          "$ref": "#/$defs/reading_camera"
+        },
+        {
+          "$ref": "#/$defs/reading_ultrasonic"
+        },
+        {
+          "$ref": "#/$defs/reading_encoder"
+        },
+        {
+          "$ref": "#/$defs/reading_vehicle"
+        }
+      ]
+    },
+    "observation": {
+      "description": "sim.step's observation: each name asked for (a sensor, pose:<object>, machine:<object>, part:<ref>, pin:<board>.<pin>, status, flight) with its reading; a sensor's by sensor_reading, a pose by pose.",
+      "type": "object",
+      "additionalProperties": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/sensor_reading"
+          },
+          {
+            "$ref": "#/$defs/pose"
+          },
+          {
+            "type": "object"
+          }
+        ]
+      }
+    },
+    "action": {
+      "description": "One of sim.step's actions, applied before its steps.",
+      "oneOf": [
+        {
+          "description": "Drive an actuator: voltage (V), duty (0 … 1), speed (rad/s), torque (N·m), angle (degrees) or release.",
+          "type": "object",
+          "properties": {
+            "actuator": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "mode": {
+              "enum": [
+                "voltage",
+                "duty",
+                "speed",
+                "torque",
+                "angle",
+                "release"
+              ]
+            },
+            "value": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "max_torque": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "supply": {
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "mode"
+          ],
+          "anyOf": [
+            {
+              "required": [
+                "actuator"
+              ]
+            },
+            {
+              "required": [
+                "name"
+              ]
+            }
+          ]
+        },
+        {
+          "description": "Hold a board's pin: high, low, input, pullup, pwm (duty 0 … 1, frequency Hz), servo (angle 0 … 180°) or release.",
+          "type": "object",
+          "properties": {
+            "pin": {
+              "type": "string"
+            },
+            "board": {
+              "type": "string"
+            },
+            "mode": {
+              "type": "string"
+            },
+            "duty": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "frequency": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "angle": {
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "pin",
+            "mode"
+          ]
+        },
+        {
+          "description": "Differential drive: v (m/s) and w (rad/s).",
+          "type": "object",
+          "properties": {
+            "drive": {
+              "description": "The drive's command",
+              "type": "object",
+              "properties": {
+                "v": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "w": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "v"
+              ]
+            }
+          },
+          "required": [
+            "drive"
+          ]
+        },
+        {
+          "description": "A flight command: armed, throttle 0 … 1, roll / pitch / yaw −1 … 1, mode, target_altitude.",
+          "type": "object",
+          "properties": {
+            "flight": {
+              "type": "object"
+            }
+          },
+          "required": [
+            "flight"
+          ]
+        },
+        {
+          "description": "Any of the API's acting methods by name.",
+          "type": "object",
+          "properties": {
+            "method": {
+              "enum": [
+                "actuator.set",
+                "actuator.release",
+                "pin.write",
+                "drive.differential",
+                "drive.stop",
+                "flight.arm",
+                "flight.set",
+                "flight.motors",
+                "serial.write",
+                "object.set_pose"
+              ]
+            },
+            "params": {
+              "type": "object"
+            }
+          },
+          "required": [
+            "method"
+          ]
+        }
+      ]
+    },
+    "event": {
+      "description": "Something that happened in the run (events.poll, sim.step events, events.subscribe); keyed on code, not on the words.",
+      "type": "object",
+      "properties": {
+        "time": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "source": {
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "info",
+            "warning",
+            "failure",
+            "impact"
+          ]
+        },
+        "code": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        },
+        "message_tr": {
+          "type": "string"
+        },
+        "value": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "area": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "time",
+        "source",
+        "kind",
+        "code",
+        "message"
+      ]
+    },
+    "step_result": {
+      "description": "sim.step's answer.",
+      "type": "object",
+      "properties": {
+        "time": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "steps": {
+          "type": "integer"
+        },
+        "sim_time": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "wall_time": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "rtf": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "halted": {
+          "type": "boolean"
+        },
+        "failed": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "events_pending": {
+          "type": "integer"
+        },
+        "truncated": {
+          "type": "boolean"
+        },
+        "cancelled": {
+          "type": "boolean"
+        },
+        "observation": {
+          "$ref": "#/$defs/observation"
+        },
+        "events": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/event"
+          }
+        }
+      },
+      "required": [
+        "time",
+        "steps",
+        "sim_time",
+        "wall_time",
+        "rtf",
+        "halted",
+        "failed",
+        "events_pending",
+        "truncated",
+        "cancelled"
+      ]
+    }
+  }
+}

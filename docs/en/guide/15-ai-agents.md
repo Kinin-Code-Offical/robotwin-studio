@@ -63,6 +63,7 @@ report with its video, `diagnose` reproduces a problem, finds its cause and test
 | Train a policy on a task written as JSON (world, observations, actions, reward, success) | Python `robotwin.task.load_task`, `evaluate` | – |
 | Find the best design values within bounds and criteria | `experiment.optimize` | `optimize_design` |
 | See which solver is slow | `sim.profile` | `solver_profile` |
+| Know the shape of every reading, action and event (versioned JSON Schema) | `api.schema`, `hello {schema_version}` | resource `robotwin://api/schema` |
 | Build a circuit pin to pin, check it, run and save it | `circuit.new`, `circuit.edit`, `circuit.netlist`, `circuit.run`, `circuit.save` | `build_circuit`, `run_circuit` |
 
 ## Good habits for an agent

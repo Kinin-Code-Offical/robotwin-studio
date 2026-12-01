@@ -69,7 +69,7 @@ namespace RobotTwin.CoreSim.Automation
         /// </summary>
         private static readonly HashSet<string> Pure = new HashSet<string>(StringComparer.Ordinal)
         {
-            "hello", "ping", "methods", "shutdown", "world.load", "world.describe", "world.save", "world.export_geometry", "parts.list",
+            "hello", "ping", "methods", "shutdown", "api.schema", "world.load", "world.describe", "world.save", "world.export_geometry", "parts.list",
             "sim.status", "sim.cancel", "sim.snapshot", "sim.restore", "sim.snapshots", "sim.forget", "events.codes",
             "events.subscribe", "events.unsubscribe", "render.frame", "experiment.run", "experiment.optimize",
             // [d12-6] the circuit draft is not the run: building it again on a restore would build it twice

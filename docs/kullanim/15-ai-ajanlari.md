@@ -63,6 +63,7 @@ sorunu yeniden üretir, nedenini bulur ve kaydedilen durumdan bir düzeltmeyi de
 | JSON olarak yazılmış bir görevde politika eğitmek (dünya, gözlemler, eylemler, ödül, başarı) | Python `robotwin.task.load_task`, `evaluate` | – |
 | Sınırlar ve ölçütler içinde en iyi tasarım değerlerini bulmak | `experiment.optimize` | `optimize_design` |
 | Hangi çözücünün yavaş olduğunu görmek | `sim.profile` | `solver_profile` |
+| Her okumanın, eylemin ve olayın biçimini bilmek (sürümlü JSON Şeması) | `api.schema`, `hello {schema_version}` | `robotwin://api/schema` kaynağı |
 | Devreyi pinden pine kurmak, denetlemek, çalıştırıp kaydetmek | `circuit.new`, `circuit.edit`, `circuit.netlist`, `circuit.run`, `circuit.save` | `build_circuit`, `run_circuit` |
 
 ## Bir ajan için iyi alışkanlıklar

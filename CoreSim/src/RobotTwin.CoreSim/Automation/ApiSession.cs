@@ -315,20 +315,39 @@ namespace RobotTwin.CoreSim.Automation
 
         private void Register()
         {
-            Add("hello", "{token?} → sunucu bilgisi", p => new JsonObject
+            Add("hello", "{token?, schema_version?} → sunucu bilgisi", p =>
             {
-                ["name"] = "RobotWin Studio",
-                ["api_version"] = ApiVersion,
-                // [d12-9] what is running, for a result to be repeated
-                ["version"] = BuildInfo.Version,
-                ["commit"] = BuildInfo.Commit,
-                ["platform"] = BuildInfo.Platform,
-                ["runtime"] = BuildInfo.Runtime,
-                ["protocol"] = "JSON-RPC 2.0, satır başına bir JSON nesnesi (UTF-8, \\n)",
-                ["backend"] = _host.Backend,
-                ["loaded"] = Runner != null,
-                ["sensor_types"] = J.Strs(SensorRegistry.Types),
-                ["examples"] = J.Strs(Examples)
+                var o = new JsonObject
+                {
+                    ["name"] = "RobotWin Studio",
+                    ["api_version"] = ApiVersion,
+                    // [d12-9] what is running, for a result to be repeated
+                    ["version"] = BuildInfo.Version,
+                    ["commit"] = BuildInfo.Commit,
+                    ["platform"] = BuildInfo.Platform,
+                    ["runtime"] = BuildInfo.Runtime,
+                    ["protocol"] = "JSON-RPC 2.0, satır başına bir JSON nesnesi (UTF-8, \\n)",
+                    ["backend"] = _host.Backend,
+                    ["loaded"] = Runner != null,
+                    ["sensor_types"] = J.Strs(SensorRegistry.Types),
+                    ["examples"] = J.Strs(Examples),
+                    ["schema_version"] = ApiSchema.Version,   // [ai-sozlesme] the observations', actions' and events' schema (api.schema)
+                };
+                if (J.Str(p, "schema_version") is { } wanted)
+                {
+                    o["schema_compatible"] = ApiSchema.Compatible(wanted, out string note);
+                    o["schema_note"] = note;
+                }
+
+                return o;
+            });
+            Add("api.schema", "{def?} → the JSON Schema of the observations, actions, events and sim.step's answer (versioned), or one of its definitions", p =>
+            {
+                var doc = ApiSchema.Document();
+                if (J.Str(p, "def") is not { } name) return doc;
+                var defs = (JsonObject)doc["$defs"]!;
+                if (defs[name] is not JsonNode one) throw ApiException.BadParam("def", "one of " + string.Join(", ", defs.Select(kv => kv.Key)));
+                return new JsonObject { ["version"] = ApiSchema.Version, ["name"] = name, ["schema"] = one.DeepClone() };
             });
             Add("ping", "→ \"pong\"", p => "pong");
             Add("methods", "→ yöntem listesi", p =>

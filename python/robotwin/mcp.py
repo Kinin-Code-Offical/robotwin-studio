@@ -68,6 +68,7 @@ def _methods_text(sim) -> str:
 # (uri, name, title, description, MIME type, the file's parts in the repository or None for the live list)
 RESOURCES = [
     ("robotwin://api/methods", "api-methods", "API methods", "Every method of the running simulator's API with its parameters.", "text/plain", None),
+    ("robotwin://api/schema", "api-schema", "Observation and action schema", "The versioned JSON Schema of the sensors' readings, the observations, the actions, the events and a step's answer.", "application/schema+json", None),
     ("robotwin://docs/ai-agents", "ai-agents", "AI agents (guide)", "How an agent drives RobotWin: the tools beside the API, a whole experiment, good habits.", "text/markdown", ("docs", "en", "guide", "15-ai-agents.md")),
     ("robotwin://docs/api", "api-reference", "Automation API reference", "Every JSON-RPC method, its parameters and results.", "text/markdown", ("docs", "API.md")),
     ("robotwin://docs/experiments", "experiments", "Experiments (guide)", "Factors, seeded repeats, metrics and their reductions, criteria, theory, reports.", "text/markdown", ("docs", "en", "guide", "13-experiments.md")),
@@ -504,7 +505,9 @@ class McpServer:
             if found is None:
                 return self._error(id_, -32002, "Resource not found: %s" % uri)
             try:
-                if found[5] is None:
+                if found[5] is None and uri == "robotwin://api/schema":
+                    text = json.dumps(self.sim.call("api.schema"), ensure_ascii=False, indent=2)
+                elif found[5] is None:
                     text = _methods_text(self.sim)
                 else:
                     with open(_repo_file(*found[5]), encoding="utf-8") as f:
