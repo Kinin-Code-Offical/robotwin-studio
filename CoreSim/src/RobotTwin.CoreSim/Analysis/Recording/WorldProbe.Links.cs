@@ -65,8 +65,6 @@ namespace RobotTwin.CoreSim.Analysis.Recording
             bool Has(string partId) => world.Objects.Any(o => o.PartId == partId);
             if (Has(SensingParts.CameraId) || Has(SensingParts.LidarId))
                 list.Add("Kamera görüntüleri ve LiDAR taramaları (modüllerin pinleri ve seri çıktıları kaydedilir)");
-            if (world.Objects.Any(o => WorldPhysics.IsFlexible(o) && WorldPhysics.FlexPlateFor(o, WorldPhysics.FlexSize(o)) != null))
-                list.Add("Esnek levhaların hücre hücre gerilmesi (en büyük gerilme, sehim ve parça pozları kaydedilir)");
             if (world.Objects.Any(o => o.Kind == WorldObjectKind.Board))
                 list.Add("Kartların belleği ve yazmaçları (pinleri, kesmeleri ve seri çıktıları kaydedilir)");
             return list;

@@ -274,7 +274,7 @@ A flexible body (beam, plate, rod, thin tube, curved body, flexible wing) as the
 | Method | Params | Result |
 |---|---|---|
 | `flex.list` | – | `[{id, name}]` |
-| `flex.get` | `id` (id or name) | `tip_deflection_m`, `moment_nm` (the largest, at `where_m` from the −axis end), `bending_stress_pa`, `shear_stress_pa`, `equivalent_stress_pa` (von Mises), `yield_pa`, `safety` (yield over stress), `plastic` and `residual_tip_m` (a plastic hinge and the set it leaves), `ovalization` and `buckled` (a thin tube), `thermal_stress_pa`, `thermal_buckled`; a beam's `pieces_stress_pa` piece by piece (a plate's cells are not kept); `pieces`: each piece's `position`, `orientation` and `length_m` |
+| `flex.get` | `id` (id or name) | `tip_deflection_m`, `moment_nm` (the largest, at `where_m` from the −axis end), `bending_stress_pa`, `shear_stress_pa`, `equivalent_stress_pa` (von Mises), `yield_pa`, `safety` (yield over stress), `plastic` and `residual_tip_m` (a plastic hinge and the set it leaves), `ovalization` and `buckled` (a thin tube), `thermal_stress_pa`, `thermal_buckled`; `pieces_stress_pa` piece by piece (a plate's cell by cell, in the order of `pieces`); `pieces`: each piece's `position`, `orientation` and `length_m` |
 
 In Python: `sim.flexes()`, `sim.flex("Cetvel")`.
 

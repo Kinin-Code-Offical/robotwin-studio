@@ -211,7 +211,7 @@ Esnek bir gövde (kiriş, plaka, çubuk, ince boru, eğri gövde, esnek kanat), 
 | Yöntem | Parametreler | Sonuç |
 | --- | --- | --- |
 | `flex.list` | – | `[{id, name}]` |
-| `flex.get` | `id` (kimlik ya da ad) | `tip_deflection_m`, `moment_nm` (en büyüğü, −eksen ucundan `where_m` uzakta), `bending_stress_pa`, `shear_stress_pa`, `equivalent_stress_pa` (von Mises), `yield_pa`, `safety` (akmanın gerilmeye oranı), `plastic` ve `residual_tip_m` (plastik mafsal ve bıraktığı kalıcı şekil), `ovalization` ve `buckled` (ince boru), `thermal_stress_pa`, `thermal_buckled`; kirişin `pieces_stress_pa`'sı parça parça (plakanın hücreleri tutulmaz); `pieces`: her parçanın `position`, `orientation` ve `length_m`'si |
+| `flex.get` | `id` (kimlik ya da ad) | `tip_deflection_m`, `moment_nm` (en büyüğü, −eksen ucundan `where_m` uzakta), `bending_stress_pa`, `shear_stress_pa`, `equivalent_stress_pa` (von Mises), `yield_pa`, `safety` (akmanın gerilmeye oranı), `plastic` ve `residual_tip_m` (plastik mafsal ve bıraktığı kalıcı şekil), `ovalization` ve `buckled` (ince boru), `thermal_stress_pa`, `thermal_buckled`; `pieces_stress_pa` parça parça (plakanınki hücre hücre, `pieces` sırasıyla); `pieces`: her parçanın `position`, `orientation` ve `length_m`'si |
 
 Python'da: `sim.flexes()`, `sim.flex("Cetvel")`.
 

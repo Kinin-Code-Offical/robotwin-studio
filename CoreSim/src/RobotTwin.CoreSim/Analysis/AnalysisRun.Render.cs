@@ -98,13 +98,10 @@ namespace RobotTwin.CoreSim.Analysis
                     // every piece (a plate's lattice too: as a beam's count, a plate's replay found too few and drew it flat)
                     int pieces = WorldPhysics.FlexPieceSizes(o)?.Count ?? WorldPhysics.FlexSegments(o) + 1;
                     pc.FlexPieces = new Channel[pieces * 7];
-                    // [render] a beam's stress piece by piece (a plate's cells' are not kept)
-                    if (WorldPhysics.FlexPlateFor(o, WorldPhysics.FlexSize(o)) == null)
-                    {
-                        pc.FlexPieceStress = new Channel[pieces];
-                        for (int i = 0; i < pieces; i++)
-                            pc.FlexPieceStress[i] = store.Get("flexs/" + id + "/" + i, o.Name + " · parça " + i + " gerilmesi", "MPa", "Sahne/Gerilme (oynatma)");
-                    }
+                    // [render] its stress piece by piece (a plate's cell by cell, in its lattice's order)
+                    pc.FlexPieceStress = new Channel[pieces];
+                    for (int i = 0; i < pieces; i++)
+                        pc.FlexPieceStress[i] = store.Get("flexs/" + id + "/" + i, o.Name + " · parça " + i + " gerilmesi", "MPa", "Sahne/Gerilme (oynatma)");
 
                     string[] keys = { "px", "py", "pz", "qw", "qx", "qy", "qz" };
                     for (int i = 0; i < pieces; i++)

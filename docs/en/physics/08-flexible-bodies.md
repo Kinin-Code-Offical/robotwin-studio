@@ -32,7 +32,7 @@ A thin, wide body (its middle side more than three cells across, its thickness u
 D = \frac{E\,h^3}{12(1 - \nu^2)}, \qquad U = \frac{D}{2}\left[\kappa_u^2 + \kappa_v^2 + 2\nu\,\kappa_u\kappa_v + 2(1-\nu)\,\kappa_{uv}^2\right]
 ```
 
-A narrow strip therefore bends with $`E\,I`$ as a beam and curls across freely, a wide sheet with $`D`$. Each piece's curvatures come from its edges' turns; the moments $`m = D(\kappa + \nu\kappa')`$ and $`D(1-\nu)\kappa_{uv}`$ give the surface stresses $`6m/h^2`$ and von Mises' plane stress. A plate reports yield as an event and has no plastic hinges. A static plate is clamped along its −u edge.
+A narrow strip therefore bends with $`E\,I`$ as a beam and curls across freely, a wide sheet with $`D`$. Each piece's curvatures come from its edges' turns; the moments $`m = D(\kappa + \nu\kappa')`$ and $`D(1-\nu)\kappa_{uv}`$ give the surface stresses $`6m/h^2`$ and von Mises' plane stress. Every piece's stress is kept; the render colours the plate cell by cell with it. A 200 mm steel plate sagging under its own weight carries 3.63 MPa in the root cell at its middle; a wide cantilever's $`6m/h^2`$ at that cell's side is 3.88 MPa, and the restraint across, $`\nu\sigma`$, takes von Mises a little lower. The stress falls towards the free edge as the moment $`q(a-x)^2/2`$ does, to 0.15 MPa there. A plate reports yield as an event and has no plastic hinges. A static plate is clamped along its −u edge.
 
 ## Thin-walled tubes
 

@@ -282,20 +282,38 @@ namespace RobotTwin.CoreSim.Sandbox
                 cnt[k] = count[k, 0] + count[k, 1];
             }
 
+            // [render] every piece's stress is kept, for colouring the plate cell by cell in a replay
+            if (f.PlateStresses == null || f.PlateStresses.Length != n) f.PlateStresses = new double[n];
+            var stresses = f.PlateStresses;
+            // [flex-plate] [shared] held at both ends its thermal stress adds to the bending stress on the compressed face, in every cell
+            double thermal = f.ThermalStress;
             double best = 0, bestM = 0, bestSigma = 0, bestTau = 0, where = 0, h = p.Thickness, d = f.PlateD, nu = f.PlateNu;
             for (int i = 0; i <= p.Nu; i++)
             {
                 for (int j = 0; j <= p.Nv; j++)
                 {
                     int k = p.Index(i, j);
-                    if (cnt[k] == 0) continue;
+                    if (cnt[k] == 0)
+                    {
+                        stresses[k] = Math.Abs(thermal);
+                        continue;
+                    }
+
                     double mu = d * (ku[k] + nu * kv[k]), mv = d * (kv[k] + nu * ku[k]), muv = d * (1 - nu) * kuv[k];
                     double su = 6 * mu / (h * h), sv = 6 * mv / (h * h), tau = 6 * muv / (h * h);
-                    double eq = Math.Sqrt(su * su - su * sv + sv * sv + 3 * tau * tau);
+                    double sigma = Math.Max(Math.Abs(su), Math.Abs(sv)), eq;
+                    if (thermal != 0)
+                    {
+                        sigma += Math.Abs(thermal);
+                        eq = Math.Sqrt(sigma * sigma + 3 * tau * tau);
+                    }
+                    else eq = Math.Sqrt(su * su - su * sv + sv * sv + 3 * tau * tau);   // von Mises' plane stress
+
+                    stresses[k] = eq;
                     if (eq <= best) continue;
                     best = eq;
                     bestM = Math.Sqrt(mu * mu + mv * mv) * p.CellV;
-                    bestSigma = Math.Max(Math.Abs(su), Math.Abs(sv));
+                    bestSigma = sigma;
                     bestTau = Math.Abs(tau);
                     where = p.Lu / 2 + p.CentresU[i];
                 }
@@ -306,14 +324,6 @@ namespace RobotTwin.CoreSim.Sandbox
             var edge = Along(p.AxisU, p.LengthsU[p.Nu] / 2);
             var tip = tipPiece.Position + tipPiece.Orientation.Rotate(edge);
             var rigid = root.Position + root.Orientation.Rotate(f.RestTip ?? InPlane(p, p.Lu / 2 - p.CentresU[0], p.CentresV[p.Nv / 2] - p.CentresV[0]));
-            // [flex-plate] [shared] held at both ends its thermal stress adds to the bending stress on the compressed face
-            double thermal = f.ThermalStress;
-            if (thermal != 0)
-            {
-                bestSigma = Math.Abs(bestSigma) + Math.Abs(thermal);
-                best = Math.Sqrt(bestSigma * bestSigma + 3 * bestTau * bestTau);
-            }
-
             f.Last = new FlexReading((tip - rigid).Length, bestM, bestSigma, bestTau, best, f.Yield, where, false, 0, thermalStress: thermal);
             if (!f.Yielded && best >= f.Yield && f.Yield > 0)
             {

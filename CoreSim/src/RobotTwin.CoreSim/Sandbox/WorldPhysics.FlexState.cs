@@ -148,6 +148,7 @@ namespace RobotTwin.CoreSim.Sandbox
             /// <summary>[flex-plate] A plate's lattice (null for a beam), its D and ν, and its sides' joints (direction 0 u, 1 v; the width each carries; the piece it ends at).</summary>
             public FlexPlate? Plate;
             public double PlateD, PlateNu;
+            public double[]? PlateStresses;   // [render] each piece's stress now (Pa, von Mises), in the lattice's order
             public readonly List<(SceneJoint Joint, int Dir, double Width, int I, int J)> PlateJoints = new List<(SceneJoint, int, double, int, int)>();
         }
 
@@ -166,12 +167,15 @@ namespace RobotTwin.CoreSim.Sandbox
             _items.TryGetValue(objectId, out var it) && it.FlexInfo != null ? it.FlexInfo.Last : null;
 
         /// <summary>
-        /// [render] A flexible beam's stress piece by piece now (Pa, von Mises): each piece carries the worse of the sections at
-        /// its two ends (the clamp's at a static root); null for a plate (its cells' stresses are not kept) or any other object.
+        /// [render] A flexible body's stress piece by piece now (Pa, von Mises): a beam's piece carries the worse of the sections
+        /// at its two ends (the clamp's at a static root); a plate's piece, in its lattice's order, the stress of its own cell
+        /// (its moments from the turns of the sides it has); null for any other object.
         /// </summary>
         public double[]? FlexPieceStresses(string objectId)
         {
-            if (!_items.TryGetValue(objectId, out var it) || it.FlexInfo is not { Sections: { } s } f || f.Plate != null || it.Flex == null) return null;
+            if (!_items.TryGetValue(objectId, out var it) || it.FlexInfo is not { } f || it.Flex == null) return null;
+            if (f.Plate != null) return f.PlateStresses is { } cells && cells.Length == it.Flex.Count ? (double[])cells.Clone() : new double[it.Flex.Count];
+            if (f.Sections is not { } s) return null;
             var pieces = new double[it.Flex.Count];
             for (int k = 0; k < pieces.Length; k++)
             {

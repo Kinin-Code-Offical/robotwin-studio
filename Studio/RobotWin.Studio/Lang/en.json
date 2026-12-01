@@ -8117,7 +8117,6 @@
   "Media Foundation yok": "No Media Foundation",
   "Kaydedilmeyenler": "Not recorded",
   "Kamera görüntüleri ve LiDAR taramaları (modüllerin pinleri ve seri çıktıları kaydedilir)": "Camera images and LiDAR scans (the modules' pins and serial output are recorded)",
-  "Esnek levhaların hücre hücre gerilmesi (en büyük gerilme, sehim ve parça pozları kaydedilir)": "A flexible plate's stress cell by cell (the peak stress, the deflection and the pieces' poses are recorded)",
   "Kartların belleği ve yazmaçları (pinleri, kesmeleri ve seri çıktıları kaydedilir)": "The boards' memory and registers (their pins, interrupts and serial output are recorded)",
   "Kaydetmeden kapat": "Close without saving",
   "Eskiz": "Sketch",

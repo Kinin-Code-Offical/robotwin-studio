@@ -1083,7 +1083,7 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>
         /// [h12] A flexible body now, as the inspector reads it: the tip's deflection, the largest moment and where it is, the
         /// bending, shear and equivalent stress against the yield and their ratio, a plastic hinge and the set it leaves, a thin
-        /// tube's flattening and buckling, the thermal stress; and a beam's stress piece by piece (a plate's cells are not kept).
+        /// tube's flattening and buckling, the thermal stress; and its stress piece by piece (a plate's cell by cell, in its lattice's order).
         /// </summary>
         private static JsonObject Flex(string id, FlexReading f, double[]? pieces)
         {

@@ -153,6 +153,48 @@ namespace RobotTwin.CoreSim.Tests
             Assert.InRange(sag, wide * 0.98, strip * 1.02);
         }
 
+        /// <summary>
+        /// [render] A plate's stress cell by cell, what colours it in a replay: clamped along one edge and sagging under its own
+        /// weight it carries its largest at the clamp (the body's own reading, within 7 % of a wide cantilever's 6·m/h² at its
+        /// root cell's side), falling towards its free edge as the moment q·(a − x)²/2 does (3.6 MPa to 0.15 MPa), alike across
+        /// its width; the render keeps every cell as its channel.
+        /// </summary>
+        [Fact]
+        public void EachCellOfAPlateCarriesItsOwnStress()
+        {
+            var (w, plate, mass) = Plate(0.3);
+            var p = WorldPhysics.Build(w, Geometry, null);
+            var store = new RobotTwin.CoreSim.Analysis.Recording.ChannelStore();
+            var poses = RobotTwin.CoreSim.Analysis.AnalysisRun.PoseRecorder(w, store);
+            for (int i = 0; i < 1500; i++) p.Advance(1e-3, null);
+            store.BeginSample(p.Scene.Time);
+            RobotTwin.CoreSim.Analysis.AnalysisRun.RecordPoses(p, store, poses, w);
+
+            var lattice = p.FlexPlateOf(plate.Id)!;
+            var cells = p.FlexPieceStresses(plate.Id)!;
+            var s = p.FlexStateOf(plate.Id)!.Value;
+            double q = mass / (A * A) * 9.81;
+            string Row(int j) => string.Join(" ", Enumerable.Range(0, lattice.Nu + 1).Select(i => (cells[lattice.Index(i, j)] / 1e6).ToString("F3", System.Globalization.CultureInfo.InvariantCulture)));
+            for (int j = 0; j <= lattice.Nv; j++) _out.WriteLine($"row {j} (MPa): {Row(j)}");
+            _out.WriteLine("a wide cantilever's 6·q·(a − x)²/2/h² at the pieces (MPa): " + string.Join(" ", Enumerable.Range(0, lattice.Nu + 1)
+                .Select(i => (3 * q * Math.Pow(A / 2 - lattice.CentresU[i], 2) / (H * H) / 1e6).ToString("F3", System.Globalization.CultureInfo.InvariantCulture))) +
+                $"; the body's {s.EquivalentStress / 1e6:F3} MPa at {s.Where * 1e3:F0} mm");
+
+            Assert.Equal(lattice.Count, cells.Length);
+            Assert.Equal(s.EquivalentStress, cells.Max(), 6);
+            int mid = lattice.Nv / 2;
+            var row = Enumerable.Range(0, lattice.Nu + 1).Select(i => cells[lattice.Index(i, mid)]).ToArray();
+            // its root cell's side, one root piece out from the clamp: 3.88 MPa as a wide cantilever's (measured 3.63; the
+            // restraint across, ν·σ, takes von Mises a little under the bending stress)
+            double side = 3 * q * Math.Pow(A - lattice.LengthsU[0], 2) / (H * H);
+            Assert.InRange(row[0], 0.85 * side, 1.05 * side);
+            for (int i = 1; i < row.Length; i++) Assert.True(row[i] <= row[i - 1] * 1.02 + 1e3, $"cell {i} carries no more than the one nearer the clamp");
+            Assert.True(row[^1] < 0.06 * row[0], "its free edge carries next to nothing");
+            for (int j = 1; j < lattice.Nv; j++)
+                Assert.InRange(cells[lattice.Index(1, j)], 0.8 * row[1], 1.25 * row[1]);   // alike across, away from its free sides
+            for (int k = 0; k < cells.Length; k++) Assert.Equal(cells[k] / 1e6, store.Find("flexs/" + plate.Id + "/" + k)![0], 9);
+        }
+
         [Fact]
         public void ANarrowStripStaysABeamAndAThickBlockToo()
         {
