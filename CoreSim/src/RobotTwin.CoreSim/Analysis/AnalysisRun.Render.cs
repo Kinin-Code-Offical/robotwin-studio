@@ -37,6 +37,7 @@ namespace RobotTwin.CoreSim.Analysis
             public Channel? Wet;   // [vapour] the condensate on it now (a liquid's steam, the room's dew)
             public Channel[]? FlexPieces;   // 7 per piece: x y z qw qx qy qz
             public Channel[]? FlexPieceStress;   // [render] each piece's stress (MPa), for colouring the body in the replay
+            public Channel[]? Hinge;   // [canli-mentese] 4 per living hinge: its fold (°), moment (N·m), outer strain (%), fatigue (Miner)
             public Channel? LiquidTemp, LiquidVapourTemp;   // [render] a liquid's temperature and its hottest puff's
         }
 
@@ -122,6 +123,25 @@ namespace RobotTwin.CoreSim.Analysis
                     for (int i = 0; i < pieces; i++)
                         for (int k = 0; k < 7; k++)
                             pc.FlexPieces[i * 7 + k] = store.Get("flexp/" + id + "/" + i + "/" + keys[k], o.Name + " · parça " + i + " " + keys[k], k < 3 ? "m" : "", "Sahne/Poz (oynatma)");
+                }
+                else if (WorldPhysics.IsHinged(o))
+                {
+                    // [canli-mentese] its pieces (what the replay folds it with) and each band's state
+                    int pieces = WorldPhysics.FlexPieceSizes(o)!.Count;
+                    string[] keys = { "px", "py", "pz", "qw", "qx", "qy", "qz" };
+                    pc.FlexPieces = new Channel[pieces * 7];
+                    for (int i = 0; i < pieces; i++)
+                        for (int k = 0; k < 7; k++)
+                            pc.FlexPieces[i * 7 + k] = store.Get("flexp/" + id + "/" + i + "/" + keys[k], o.Name + " · parça " + i + " " + keys[k], k < 3 ? "m" : "", "Sahne/Poz (oynatma)");
+                    pc.Hinge = new Channel[(pieces - 1) * 4];
+                    for (int b = 0; b < pieces - 1; b++)
+                    {
+                        string band = "hinge/" + id + "/" + (b + 1) + "/", name = o.Name + " · menteşe " + (b + 1) + " ", group = "Canlı menteşe/" + o.Name;
+                        pc.Hinge[b * 4] = store.Get(band + "angle", name + "katlanma açısı", "°", group);
+                        pc.Hinge[b * 4 + 1] = store.Get(band + "moment", name + "eğilme momenti", "N·m", group);
+                        pc.Hinge[b * 4 + 2] = store.Get(band + "strain", name + "dış lif şekil değiştirmesi", "%", group);
+                        pc.Hinge[b * 4 + 3] = store.Get(band + "damage", name + "yorulma hasarı (Miner)", "", group);
+                    }
                 }
 
                 if (WorldPhysics.IsLiquid(o))
@@ -211,18 +231,36 @@ namespace RobotTwin.CoreSim.Analysis
                     store.Set(p.FlexSet!, (f?.ResidualTip ?? 0) * 1000);
                     store.Set(p.FlexThermal!, (f?.ThermalStress ?? 0) / 1e6);
                     store.Set(p.FlexOval!, (f?.Ovalization ?? 0) * 100);
+                    if (p.FlexPieceStress != null)
+                    {
+                        var stresses = physics?.FlexPieceStresses(p.Id);
+                        for (int i = 0; i < p.FlexPieceStress.Length; i++) store.Set(p.FlexPieceStress[i], (stresses != null && i < stresses.Length ? stresses[i] : 0) / 1e6);
+                    }
+                }
+
+                if (p.FlexPieces != null)
+                {
+                    // [flex] [canli-mentese] the pieces in the body's frame: what the replay bends or folds the body with
                     var pieces = physics?.FlexPiecesLocal(p.Id);
-                    for (int i = 0; i * 7 < p.FlexPieces!.Length; i++)
+                    for (int i = 0; i * 7 < p.FlexPieces.Length; i++)
                     {
                         var (pp, pq, _) = pieces != null && i < pieces.Count ? pieces[i] : (Vec3.Zero, Quat.Identity, 0.0);
                         double[] v = { pp.X, pp.Y, pp.Z, pq.W, pq.X, pq.Y, pq.Z };
                         for (int k = 0; k < 7; k++) store.Set(p.FlexPieces[i * 7 + k], v[k]);
                     }
+                }
 
-                    if (p.FlexPieceStress != null)
+                if (p.Hinge != null)
+                {
+                    // [canli-mentese] each band's fold, moment, outer strain and fatigue
+                    var hinges = physics?.LivingHingesOf(p.Id);
+                    for (int b = 0; b * 4 < p.Hinge.Length; b++)
                     {
-                        var stresses = physics?.FlexPieceStresses(p.Id);
-                        for (int i = 0; i < p.FlexPieceStress.Length; i++) store.Set(p.FlexPieceStress[i], (stresses != null && i < stresses.Length ? stresses[i] : 0) / 1e6);
+                        var h = hinges != null && b < hinges.Count ? hinges[b] : null;
+                        store.Set(p.Hinge[b * 4], (h?.Angle ?? 0) * 180 / Math.PI);
+                        store.Set(p.Hinge[b * 4 + 1], h?.Moment ?? 0);
+                        store.Set(p.Hinge[b * 4 + 2], (h?.Strain ?? 0) * 100);
+                        store.Set(p.Hinge[b * 4 + 3], h?.Damage ?? 0);
                     }
                 }
 

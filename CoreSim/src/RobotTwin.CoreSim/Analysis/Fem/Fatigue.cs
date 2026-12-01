@@ -49,6 +49,37 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         }
 
         /// <summary>
+        /// [canli-mentese] Cycles to failure at a fully reversed total strain amplitude (strain-life): the elastic part the
+        /// S-N line over E (Basquin, as <see cref="CyclesToFailure"/>), the plastic part Coffin–Manson's ε'f·(2N)^c
+        /// (<see cref="StructuralMaterial.FatigueDuctility"/>, <see cref="StructuralMaterial.FatigueDuctilityExponent"/>):
+        /// ε_a = S(N)/E + ε'f·(2N)^c, solved for N. Half a cycle (one reversal) at the least; ∞ past 10¹² cycles, and
+        /// under the endurance limit for steels.
+        /// </summary>
+        public static double StrainLife(StructuralMaterial m, double amplitude)
+        {
+            if (!(amplitude > 0)) return double.PositiveInfinity;
+            double sUlt = 0.9 * m.Ultimate, sE = m.FatigueStrength, slope = sUlt > sE && sE > 0 ? Math.Log10(sUlt / sE) / 4 : 0;
+            if (m.EnduranceLimit && amplitude * m.E < sE) return double.PositiveInfinity;
+            double Strain(double logN)
+            {
+                double s = Math.Min(m.Ultimate, sUlt * Math.Pow(10, -(logN - 3) * slope));   // the S-N line, no higher than the strength
+                return s / m.E + m.FatigueDuctility * Math.Pow(2 * Math.Pow(10, logN), m.FatigueDuctilityExponent);
+            }
+
+            double lo = Math.Log10(0.5), hi = 12;
+            if (Strain(lo) <= amplitude) return 0.5;
+            if (Strain(hi) > amplitude) return double.PositiveInfinity;
+            for (int i = 0; i < 60; i++)
+            {
+                double mid = (lo + hi) / 2;
+                if (Strain(mid) > amplitude) lo = mid;
+                else hi = mid;
+            }
+
+            return Math.Pow(10, (lo + hi) / 2);
+        }
+
+        /// <summary>
         /// Rainflow counting of a series (ASTM E1049-85, 5.4.4): the reversals kept, ranges of three points compared, a
         /// range closed by a larger one counts a full cycle, what remains counts half cycles. Each cycle as (range, mean, count).
         /// </summary>
@@ -158,6 +189,94 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             if (s < 172800) return (s / 3600).ToString("0.#", c) + " saat";
             if (s < 3.15e7 * 2) return (s / 86400).ToString("0.#", c) + " gün";
             return (s / 3.15e7).ToString("0.#", c) + " yıl";
+        }
+    }
+
+    /// <summary>
+    /// [canli-mentese] A strain history counted into cycles as it comes (rainflow, ASTM E1049-85's three-point rule on the
+    /// reversals so far) and its damage summed by Miner's rule on the material's strain-life
+    /// (<see cref="Fatigue.StrainLife"/>): each closed cycle at its range's half, what is still open (the residue, and the
+    /// way from its last reversal to now) as half cycles. A turn back smaller than <see cref="Gate"/> is not a reversal.
+    /// The mean strain is not corrected for (Morrow's term left out).
+    /// </summary>
+    public sealed class StrainCycles
+    {
+        private readonly StructuralMaterial _material;
+        private readonly List<double> _stack = new List<double>();
+        private double _extreme;
+        private int _direction;
+        private double _closed, _closedCycles;
+
+        public StrainCycles(StructuralMaterial material, double start = 0, double gate = 1e-4)
+        {
+            _material = material;
+            Gate = gate;
+            _stack.Add(start);
+            _extreme = start;
+        }
+
+        /// <summary>The least turn back that counts as a reversal (strain).</summary>
+        public double Gate { get; }
+
+        /// <summary>Cycles so far: the closed ones, and half for each range still open.</summary>
+        public double Cycles => _closedCycles + 0.5 * Open().Count;
+
+        /// <summary>Miner's sum so far: one when the material has cracked through.</summary>
+        public double Damage
+        {
+            get
+            {
+                double d = _closed;
+                foreach (double range in Open()) d += 0.5 / Fatigue.StrainLife(_material, range / 2);
+                return d;
+            }
+        }
+
+        public void Add(double strain)
+        {
+            double last = _stack[_stack.Count - 1];
+            if (_direction == 0)
+            {
+                if (Math.Abs(strain - last) <= Gate) return;
+                _direction = Math.Sign(strain - last);
+                _extreme = strain;
+                return;
+            }
+
+            if ((strain - _extreme) * _direction >= 0)
+            {
+                _extreme = strain;
+                return;
+            }
+
+            if ((_extreme - strain) * _direction <= Gate) return;
+            Push(_extreme);   // it turned back: its extreme is a reversal
+            _direction = -_direction;
+            _extreme = strain;
+        }
+
+        private void Push(double reversal)
+        {
+            _stack.Add(reversal);
+            while (_stack.Count >= 3)
+            {
+                int n = _stack.Count;
+                double x = Math.Abs(_stack[n - 1] - _stack[n - 2]), y = Math.Abs(_stack[n - 2] - _stack[n - 3]);
+                if (x < y) break;
+                double count = n == 3 ? 0.5 : 1;   // Y holding the start: half a cycle, the start dropped
+                _closed += count / Fatigue.StrainLife(_material, y / 2);
+                _closedCycles += count;
+                if (n == 3) _stack.RemoveAt(0);
+                else _stack.RemoveRange(n - 3, 2);
+            }
+        }
+
+        private List<double> Open()
+        {
+            var ranges = new List<double>(_stack.Count);
+            for (int i = 0; i + 1 < _stack.Count; i++) ranges.Add(Math.Abs(_stack[i + 1] - _stack[i]));
+            if (_direction != 0) ranges.Add(Math.Abs(_extreme - _stack[_stack.Count - 1]));
+            return ranges;
         }
     }
 }

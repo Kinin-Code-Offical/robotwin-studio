@@ -22,6 +22,8 @@ namespace RobotTwin.CoreSim
         public const string FlexThermalBuckled = "flex_thermal_buckled";
         public const string TubeBuckled = "tube_buckled";
         public const string TubeCollapsed = "tube_collapsed";
+        public const string LivingHingeTorn = "living_hinge_torn";
+        public const string LivingHingeCracked = "living_hinge_cracked";
         public const string IgniterFired = "igniter_fired";
         public const string GrainIgnited = "grain_ignited";
         public const string FlameSpread = "flame_spread";
@@ -178,6 +180,8 @@ namespace RobotTwin.CoreSim
             [FlexThermalBuckled] = "A beam held at both ends buckled from its own thermal expansion.",
             [TubeBuckled] = "A thin-walled tube's compressed wall buckled locally.",
             [TubeCollapsed] = "A bent tube flattened and collapsed (Brazier).",
+            [LivingHingeTorn] = "A living hinge was folded so far that its outer layer stretched past the material's elongation at break; the value is that strain.",
+            [LivingHingeCracked] = "A living hinge cracked through by fatigue (its folds' Miner sum reached one); the value is the folds counted.",
             [IgniterFired] = "A motor's igniter fired.",
             [GrainIgnited] = "A motor's propellant grain caught fire.",
             [FlameSpread] = "The flame covered a motor's whole burning surface.",

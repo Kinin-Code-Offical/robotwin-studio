@@ -42,6 +42,33 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         /// <summary>[fatigue] Below its fatigue strength the material lasts for ever (steels); otherwise the S-N line goes on.</summary>
         public bool EnduranceLimit { get; set; }
 
+        /// <summary>
+        /// [canli-mentese] Elongation at break (engineering strain): stretched past it, the material tears. 0: 5 %, a
+        /// plastic's. A brittle one (glass, a composite, wood) breaks at about its elastic strain.
+        /// </summary>
+        public double Elongation
+        {
+            get => _elongation > 0 ? _elongation : 0.05;
+            set => _elongation = value;
+        }
+
+        private double _elongation;
+
+        /// <summary>
+        /// [canli-mentese] Strain-life (Coffin–Manson): the fatigue ductility coefficient ε'f, the plastic strain amplitude
+        /// that lasts one reversal; 0: the true strain at break, ln(1 + elongation).
+        /// </summary>
+        public double FatigueDuctility
+        {
+            get => _ductility > 0 ? _ductility : Math.Log(1 + Elongation);
+            set => _ductility = value;
+        }
+
+        private double _ductility;
+
+        /// <summary>[canli-mentese] Strain-life: the fatigue ductility exponent c, Manson's universal −0.6 unless the material's own is known.</summary>
+        public double FatigueDuctilityExponent { get; set; } = -0.6;
+
         public double Density { get; set; } = 1240;
 
         /// <summary>Thermal conductivity (W/m·K).</summary>
@@ -111,30 +138,34 @@ namespace RobotTwin.CoreSim.Analysis.Fem
 
         private static readonly Dictionary<string, StructuralMaterial> Table = new Dictionary<string, StructuralMaterial>(StringComparer.OrdinalIgnoreCase)
         {
-            ["PLA"] = new StructuralMaterial { Name = "PLA", E = 3.5e9, Nu = 0.36, Yield = 50e6, Density = 1240, Conductivity = 0.13, SpecificHeat = 1800, Emissivity = 0.92, Alpha = 68e-6, GlassTransition = 60, MeltingPoint = 160, RubberyRatio = 0.02, Ultimate = 55e6, FatigueStrength = 17e6 },
-            ["ABS"] = new StructuralMaterial { Name = "ABS", E = 2.2e9, Nu = 0.35, Yield = 40e6, Density = 1050, Conductivity = 0.17, SpecificHeat = 1400, Emissivity = 0.92, Alpha = 90e-6, GlassTransition = 105, MeltingPoint = 230, RubberyRatio = 0.01, Ultimate = 42e6, FatigueStrength = 12e6 },
-            ["PETG"] = new StructuralMaterial { Name = "PETG", E = 2.1e9, Nu = 0.38, Yield = 50e6, Density = 1270, Conductivity = 0.2, SpecificHeat = 1200, Emissivity = 0.9, Alpha = 68e-6, GlassTransition = 80, MeltingPoint = 230, RubberyRatio = 0.01, Ultimate = 53e6, FatigueStrength = 15e6 },
-            ["ALÜMİNYUM"] = new StructuralMaterial { Name = "Alüminyum 6061-T6", E = 69e9, Nu = 0.33, Yield = 276e6, Density = 2700, Conductivity = 167, SpecificHeat = 896, Emissivity = 0.1, Alpha = 23e-6, SofteningPerK = 0.0004, MeltingPoint = 582, Ultimate = 310e6, FatigueStrength = 97e6 },
-            ["ÇELİK"] = new StructuralMaterial { Name = "Yapı çeliği S235", E = 200e9, Nu = 0.29, Yield = 235e6, Density = 7850, Conductivity = 50, SpecificHeat = 490, Emissivity = 0.3, Alpha = 12e-6, SofteningPerK = 0.0003, MeltingPoint = 1450, Ultimate = 360e6, FatigueStrength = 180e6, EnduranceLimit = true },
-            ["AHŞAP"] = new StructuralMaterial { Name = "Ahşap (çam, lif yönü)", E = 9e9, Nu = 0.3, Yield = 40e6, Density = 500, Conductivity = 0.12, SpecificHeat = 1700, Emissivity = 0.9, Alpha = 5e-6, SofteningPerK = 0.002, MeltingPoint = 270, Ultimate = 80e6, FatigueStrength = 24e6 },
-            ["MDF"] = new StructuralMaterial { Name = "MDF", E = 3.5e9, Nu = 0.25, Yield = 18e6, Density = 750, Conductivity = 0.1, SpecificHeat = 1700, Emissivity = 0.9, Alpha = 10e-6, SofteningPerK = 0.002, MeltingPoint = 250, Ultimate = 20e6, FatigueStrength = 6e6 },
-            ["KONTRPLAK"] = new StructuralMaterial { Name = "Kontrplak", E = 8e9, Nu = 0.3, Yield = 35e6, Density = 600, Conductivity = 0.13, SpecificHeat = 1700, Emissivity = 0.9, Alpha = 6e-6, SofteningPerK = 0.002, MeltingPoint = 270, Ultimate = 40e6, FatigueStrength = 12e6 },
-            ["FR4"] = new StructuralMaterial { Name = "FR4", E = 22e9, Nu = 0.14, Yield = 300e6, Density = 1850, Conductivity = 0.3, SpecificHeat = 1100, Emissivity = 0.9, Alpha = 14e-6, GlassTransition = 135, MeltingPoint = 300, RubberyRatio = 0.3, Ultimate = 320e6, FatigueStrength = 96e6 },
-            ["KAUÇUK"] = new StructuralMaterial { Name = "Kauçuk", E = 5e6, Nu = 0.48, Yield = 15e6, Density = 1100, Conductivity = 0.16, SpecificHeat = 2000, Emissivity = 0.92, Alpha = 200e-6, SofteningPerK = 0.003, MeltingPoint = 200, Ultimate = 20e6, FatigueStrength = 6e6 },
-            ["BALSA"] = new StructuralMaterial { Name = "Balsa (lif yönü)", E = 3.4e9, Nu = 0.3, Yield = 12e6, Density = 160, Conductivity = 0.05, SpecificHeat = 2900, Emissivity = 0.9, Alpha = 4e-6, SofteningPerK = 0.002, MeltingPoint = 270, Ultimate = 14e6, FatigueStrength = 4e6 },
-            ["KARBON"] = new StructuralMaterial { Name = "Karbon fiber (pultrüzyon)", E = 110e9, Nu = 0.3, Yield = 1200e6, Density = 1600, Conductivity = 5, SpecificHeat = 800, Emissivity = 0.9, Alpha = 1e-6, GlassTransition = 120, MeltingPoint = 300, RubberyRatio = 0.6, Ultimate = 1300e6, FatigueStrength = 780e6 },
-            ["KURŞUN"] = new StructuralMaterial { Name = "Kurşun", E = 16e9, Nu = 0.44, Yield = 12e6, Density = 11340, Conductivity = 35, SpecificHeat = 130, Emissivity = 0.08, Alpha = 29e-6, SofteningPerK = 0.002, MeltingPoint = 327, Ultimate = 17e6, FatigueStrength = 7e6 },
+            ["PLA"] = new StructuralMaterial { Name = "PLA", E = 3.5e9, Nu = 0.36, Yield = 50e6, Density = 1240, Conductivity = 0.13, SpecificHeat = 1800, Emissivity = 0.92, Alpha = 68e-6, GlassTransition = 60, MeltingPoint = 160, RubberyRatio = 0.02, Ultimate = 55e6, FatigueStrength = 17e6, Elongation = 0.06 },
+            ["ABS"] = new StructuralMaterial { Name = "ABS", E = 2.2e9, Nu = 0.35, Yield = 40e6, Density = 1050, Conductivity = 0.17, SpecificHeat = 1400, Emissivity = 0.92, Alpha = 90e-6, GlassTransition = 105, MeltingPoint = 230, RubberyRatio = 0.01, Ultimate = 42e6, FatigueStrength = 12e6, Elongation = 0.2 },
+            ["PETG"] = new StructuralMaterial { Name = "PETG", E = 2.1e9, Nu = 0.38, Yield = 50e6, Density = 1270, Conductivity = 0.2, SpecificHeat = 1200, Emissivity = 0.9, Alpha = 68e-6, GlassTransition = 80, MeltingPoint = 230, RubberyRatio = 0.01, Ultimate = 53e6, FatigueStrength = 15e6, Elongation = 0.25 },
+            ["ALÜMİNYUM"] = new StructuralMaterial { Name = "Alüminyum 6061-T6", E = 69e9, Nu = 0.33, Yield = 276e6, Density = 2700, Conductivity = 167, SpecificHeat = 896, Emissivity = 0.1, Alpha = 23e-6, SofteningPerK = 0.0004, MeltingPoint = 582, Ultimate = 310e6, FatigueStrength = 97e6, Elongation = 0.12 },
+            ["ÇELİK"] = new StructuralMaterial { Name = "Yapı çeliği S235", E = 200e9, Nu = 0.29, Yield = 235e6, Density = 7850, Conductivity = 50, SpecificHeat = 490, Emissivity = 0.3, Alpha = 12e-6, SofteningPerK = 0.0003, MeltingPoint = 1450, Ultimate = 360e6, FatigueStrength = 180e6, EnduranceLimit = true, Elongation = 0.26 },
+            ["AHŞAP"] = new StructuralMaterial { Name = "Ahşap (çam, lif yönü)", E = 9e9, Nu = 0.3, Yield = 40e6, Density = 500, Conductivity = 0.12, SpecificHeat = 1700, Emissivity = 0.9, Alpha = 5e-6, SofteningPerK = 0.002, MeltingPoint = 270, Ultimate = 80e6, FatigueStrength = 24e6, Elongation = 0.01 },
+            ["MDF"] = new StructuralMaterial { Name = "MDF", E = 3.5e9, Nu = 0.25, Yield = 18e6, Density = 750, Conductivity = 0.1, SpecificHeat = 1700, Emissivity = 0.9, Alpha = 10e-6, SofteningPerK = 0.002, MeltingPoint = 250, Ultimate = 20e6, FatigueStrength = 6e6, Elongation = 0.01 },
+            ["KONTRPLAK"] = new StructuralMaterial { Name = "Kontrplak", E = 8e9, Nu = 0.3, Yield = 35e6, Density = 600, Conductivity = 0.13, SpecificHeat = 1700, Emissivity = 0.9, Alpha = 6e-6, SofteningPerK = 0.002, MeltingPoint = 270, Ultimate = 40e6, FatigueStrength = 12e6, Elongation = 0.01 },
+            ["FR4"] = new StructuralMaterial { Name = "FR4", E = 22e9, Nu = 0.14, Yield = 300e6, Density = 1850, Conductivity = 0.3, SpecificHeat = 1100, Emissivity = 0.9, Alpha = 14e-6, GlassTransition = 135, MeltingPoint = 300, RubberyRatio = 0.3, Ultimate = 320e6, FatigueStrength = 96e6, Elongation = 0.02 },
+            ["KAUÇUK"] = new StructuralMaterial { Name = "Kauçuk", E = 5e6, Nu = 0.48, Yield = 15e6, Density = 1100, Conductivity = 0.16, SpecificHeat = 2000, Emissivity = 0.92, Alpha = 200e-6, SofteningPerK = 0.003, MeltingPoint = 200, Ultimate = 20e6, FatigueStrength = 6e6, Elongation = 5 },
+            ["BALSA"] = new StructuralMaterial { Name = "Balsa (lif yönü)", E = 3.4e9, Nu = 0.3, Yield = 12e6, Density = 160, Conductivity = 0.05, SpecificHeat = 2900, Emissivity = 0.9, Alpha = 4e-6, SofteningPerK = 0.002, MeltingPoint = 270, Ultimate = 14e6, FatigueStrength = 4e6, Elongation = 0.01 },
+            ["KARBON"] = new StructuralMaterial { Name = "Karbon fiber (pultrüzyon)", E = 110e9, Nu = 0.3, Yield = 1200e6, Density = 1600, Conductivity = 5, SpecificHeat = 800, Emissivity = 0.9, Alpha = 1e-6, GlassTransition = 120, MeltingPoint = 300, RubberyRatio = 0.6, Ultimate = 1300e6, FatigueStrength = 780e6, Elongation = 0.012 },
+            ["KURŞUN"] = new StructuralMaterial { Name = "Kurşun", E = 16e9, Nu = 0.44, Yield = 12e6, Density = 11340, Conductivity = 35, SpecificHeat = 130, Emissivity = 0.08, Alpha = 29e-6, SofteningPerK = 0.002, MeltingPoint = 327, Ultimate = 17e6, FatigueStrength = 7e6, Elongation = 0.5 },
             // [gas] bottle PET is biaxially stretched (much stronger than moulded PET); kraft paper tube for airframes.
-            ["PET"] = new StructuralMaterial { Name = "PET şişe (çift yönlü gerilmiş)", E = 4e9, Nu = 0.38, Yield = 160e6, Density = 1380, Conductivity = 0.15, SpecificHeat = 1100, Emissivity = 0.9, Alpha = 60e-6, GlassTransition = 75, MeltingPoint = 250, RubberyRatio = 0.02, Ultimate = 180e6, FatigueStrength = 54e6 },
-            ["KARTON"] = new StructuralMaterial { Name = "Karton boru (kraft)", E = 3e9, Nu = 0.3, Yield = 25e6, Density = 700, Conductivity = 0.07, SpecificHeat = 1400, Emissivity = 0.9, Alpha = 10e-6, SofteningPerK = 0.002, MeltingPoint = 230, Ultimate = 30e6, FatigueStrength = 9e6 },
-            ["AKRİLİK"] = new StructuralMaterial { Name = "Akrilik (PMMA)", E = 3.2e9, Nu = 0.37, Yield = 70e6, Density = 1180, Conductivity = 0.19, SpecificHeat = 1470, Emissivity = 0.9, Alpha = 70e-6, GlassTransition = 105, MeltingPoint = 160, RubberyRatio = 0.01, Ultimate = 72e6, FatigueStrength = 18e6 },
-            ["CAM"] = new StructuralMaterial { Name = "Cam (soda-kireç)", E = 70e9, Nu = 0.22, Yield = 40e6, Density = 2500, Conductivity = 1.0, SpecificHeat = 840, Emissivity = 0.92, Alpha = 9e-6, GlassTransition = 560, MeltingPoint = 1000, RubberyRatio = 0.01, Ultimate = 45e6, FatigueStrength = 14e6 },
-            ["BAKIR"] = new StructuralMaterial { Name = "Bakır", E = 117e9, Nu = 0.34, Yield = 70e6, Density = 8960, Conductivity = 400, SpecificHeat = 385, Emissivity = 0.05, Alpha = 17e-6, SofteningPerK = 0.0004, MeltingPoint = 1085, Ultimate = 220e6, FatigueStrength = 76e6 },
+            ["PET"] = new StructuralMaterial { Name = "PET şişe (çift yönlü gerilmiş)", E = 4e9, Nu = 0.38, Yield = 160e6, Density = 1380, Conductivity = 0.15, SpecificHeat = 1100, Emissivity = 0.9, Alpha = 60e-6, GlassTransition = 75, MeltingPoint = 250, RubberyRatio = 0.02, Ultimate = 180e6, FatigueStrength = 54e6, Elongation = 0.8 },
+            ["KARTON"] = new StructuralMaterial { Name = "Karton boru (kraft)", E = 3e9, Nu = 0.3, Yield = 25e6, Density = 700, Conductivity = 0.07, SpecificHeat = 1400, Emissivity = 0.9, Alpha = 10e-6, SofteningPerK = 0.002, MeltingPoint = 230, Ultimate = 30e6, FatigueStrength = 9e6, Elongation = 0.02 },
+            ["AKRİLİK"] = new StructuralMaterial { Name = "Akrilik (PMMA)", E = 3.2e9, Nu = 0.37, Yield = 70e6, Density = 1180, Conductivity = 0.19, SpecificHeat = 1470, Emissivity = 0.9, Alpha = 70e-6, GlassTransition = 105, MeltingPoint = 160, RubberyRatio = 0.01, Ultimate = 72e6, FatigueStrength = 18e6, Elongation = 0.04 },
+            ["CAM"] = new StructuralMaterial { Name = "Cam (soda-kireç)", E = 70e9, Nu = 0.22, Yield = 40e6, Density = 2500, Conductivity = 1.0, SpecificHeat = 840, Emissivity = 0.92, Alpha = 9e-6, GlassTransition = 560, MeltingPoint = 1000, RubberyRatio = 0.01, Ultimate = 45e6, FatigueStrength = 14e6, Elongation = 0.0007 },
+            ["BAKIR"] = new StructuralMaterial { Name = "Bakır", E = 117e9, Nu = 0.34, Yield = 70e6, Density = 8960, Conductivity = 400, SpecificHeat = 385, Emissivity = 0.05, Alpha = 17e-6, SofteningPerK = 0.0004, MeltingPoint = 1085, Ultimate = 220e6, FatigueStrength = 76e6, Elongation = 0.45 },
             // [drive] acetal gears, brass nuts and pinions, die-cast (Zamak) bearing housings.
-            ["POM"] = new StructuralMaterial { Name = "Asetal (POM)", E = 2.8e9, Nu = 0.35, Yield = 65e6, Density = 1410, Conductivity = 0.31, SpecificHeat = 1470, Emissivity = 0.9, Alpha = 110e-6, SofteningPerK = 0.004, MeltingPoint = 175, Ultimate = 70e6, FatigueStrength = 32e6 },
-            ["İNVAR"] = new StructuralMaterial { Name = "Invar (FeNi36)", E = 141e9, Nu = 0.26, Yield = 276e6, Density = 8050, Conductivity = 10.4, SpecificHeat = 515, Emissivity = 0.3, Alpha = 1.2e-6, SofteningPerK = 0.0003, MeltingPoint = 1427, Ultimate = 448e6, FatigueStrength = 180e6 },   // [shared] a bimetal strip's low-expansion side
-            ["PİRİNÇ"] = new StructuralMaterial { Name = "Pirinç (CuZn39Pb3)", E = 97e9, Nu = 0.34, Yield = 250e6, Density = 8470, Conductivity = 120, SpecificHeat = 380, Emissivity = 0.1, Alpha = 20e-6, SofteningPerK = 0.0004, MeltingPoint = 890, Ultimate = 430e6, FatigueStrength = 150e6 },
-            ["ÇİNKO"] = new StructuralMaterial { Name = "Çinko döküm (Zamak 3)", E = 85e9, Nu = 0.27, Yield = 210e6, Density = 6600, Conductivity = 113, SpecificHeat = 419, Emissivity = 0.1, Alpha = 27e-6, SofteningPerK = 0.001, MeltingPoint = 385, Ultimate = 280e6, FatigueStrength = 48e6 }
+            ["POM"] = new StructuralMaterial { Name = "Asetal (POM)", E = 2.8e9, Nu = 0.35, Yield = 65e6, Density = 1410, Conductivity = 0.31, SpecificHeat = 1470, Emissivity = 0.9, Alpha = 110e-6, SofteningPerK = 0.004, MeltingPoint = 175, Ultimate = 70e6, FatigueStrength = 32e6, Elongation = 0.3 },
+            ["İNVAR"] = new StructuralMaterial { Name = "Invar (FeNi36)", E = 141e9, Nu = 0.26, Yield = 276e6, Density = 8050, Conductivity = 10.4, SpecificHeat = 515, Emissivity = 0.3, Alpha = 1.2e-6, SofteningPerK = 0.0003, MeltingPoint = 1427, Ultimate = 448e6, FatigueStrength = 180e6, Elongation = 0.3 },   // [shared] a bimetal strip's low-expansion side
+            ["PİRİNÇ"] = new StructuralMaterial { Name = "Pirinç (CuZn39Pb3)", E = 97e9, Nu = 0.34, Yield = 250e6, Density = 8470, Conductivity = 120, SpecificHeat = 380, Emissivity = 0.1, Alpha = 20e-6, SofteningPerK = 0.0004, MeltingPoint = 890, Ultimate = 430e6, FatigueStrength = 150e6, Elongation = 0.15 },
+            // [canli-mentese] homopolymer PP, a living hinge's material; its strain-life exponent fitted to the hinge design
+            // guides (a moulded hinge 0.2–0.4 mm thick and 1.5 mm long outlasts 10⁶ folds of 180°; none failed in 3·10⁵ in
+            // MIT's guide): Manson's universal −0.6 would break it in ten
+            ["PP"] = new StructuralMaterial { Name = "Polipropilen (PP)", E = 1.5e9, Nu = 0.42, Yield = 33e6, Density = 905, Conductivity = 0.22, SpecificHeat = 1920, Emissivity = 0.9, Alpha = 100e-6, SofteningPerK = 0.006, MeltingPoint = 165, Ultimate = 35e6, FatigueStrength = 11e6, Elongation = 1.5, FatigueDuctilityExponent = -0.1 },
+            ["ÇİNKO"] = new StructuralMaterial { Name = "Çinko döküm (Zamak 3)", E = 85e9, Nu = 0.27, Yield = 210e6, Density = 6600, Conductivity = 113, SpecificHeat = 419, Emissivity = 0.1, Alpha = 27e-6, SofteningPerK = 0.001, MeltingPoint = 385, Ultimate = 280e6, FatigueStrength = 48e6, Elongation = 0.1 }
         };
 
         /// <summary>Material for a world object material name (Turkish or ASCII spelling); PLA when unknown.</summary>
@@ -152,6 +183,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                 "INVAR" => "İNVAR",
                 "ÇINKO" or "CINKO" or "ZINC" or "ZAMAK" => "ÇİNKO",
                 "CARBON" => "KARBON",
+                "POLIPROPILEN" or "POLİPROPİLEN" or "POLYPROPYLENE" => "PP",   // [canli-mentese]
                 "KURSUN" or "LEAD" => "KURŞUN",
                 "AKRILIK" or "ACRYLIC" or "PMMA" => "AKRİLİK",   // [shared] the contact table's names too
                 "GLASS" => "CAM",

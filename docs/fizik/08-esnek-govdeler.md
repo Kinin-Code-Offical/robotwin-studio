@@ -66,13 +66,46 @@ Isı modeli için esnek gövde tek parçadır: bütün kütlesi ve yüzeyiyle. A
 
 Esnek kanat açıklığı boyunca eğilir ve burulur. Her kaldırma şeridi ([Aerodinamik](04-aerodinamik.md)) havayı kendi parçasının olduğu yerde, onun eğilmiş, burulmuş ve hareket eden hâliyle görür; kaldırması, sürüklemesi ve yunuslama momenti o parçayı iter. Kanadın eğilmesi ve burulması böylece yerel hücum açısını değiştirir.
 
+## Canlı menteşe
+
+Bir kutu parçanın iki sert kısmını, parçanın kendi malzemesinden ince bir bant birleştirebilir: kapaklı kutu, klips, katlanan tepsi. Parametreler:
+
+- `hinge.at`: bandın parçanın uzun kenarı boyunca ortasından uzaklığı (m). Birden çok bant `;` ile ayrılır.
+- `hinge.thickness`: bandın kalınlığı t (varsayılan 0,4 mm).
+- `hinge.length`: bandın parça boyunca uzunluğu L (1,5 mm).
+- `hinge.face`: bandın ince kenarın hangi yüzüyle aynı hizada olduğu (+1 üst, −1 alt, 0 orta).
+- `hinge.damping`: sönüm oranı (0,02).
+
+Bandı parça düzenleyicide yüzeyleri seçerek kurmak mesh bölgeleriyle gelecek. Fizik bugün bu parametrelerle çalışır.
+
+Parça bantlardan rijit parçalara bölünür. Her bant ortasında bir mafsaldır: kısa bir eğilme elemanı merkezinin çevresinde eğilir (Howell'ın sözde rijit gövde modeli). Mafsalın momenti bandın kendisinden gelir. $`\theta/L`$ eğriliğinde, kalınlığı boyunca 40 katmanda hesaplanır; her katman önce elastiktir, sonra malzemenin akma gerilmesinde akar. Böylece bant elastikken $`E\,w\,t^3/(12L)`$ sertliğindedir, en çok tam plastik moment $`\sigma_y\,w\,t^2/4`$'ü taşır ve aktığı bükümü saklar. 90° katlanan polipropilen menteşe bırakılınca yalnız $`M/k`$ kadar geri döner ve 76°'de kalır. Yay her adımda o anki momenti ve teğet sertliğiyle örtük çözülür.
+
+Parçalar birbirine çarpar: kapak kutunun üstüne kapanır, ters yöne katlanınca oluğun kenarları birbirine değer.
+
+Bandın dış katmanının şekil değiştirmesi $`\varepsilon = t\,\theta/(2L)`$ geldikçe döngülere sayılır (rainflow). Her döngünün hasarı malzemenin şekil değiştirme–ömür eğrisinden alınır ve Miner kuralıyla toplanır:
+
+```math
+\varepsilon_a = \frac{S(N)}{E} + \varepsilon'_f\,(2N)^c, \qquad \varepsilon'_f = \ln(1 + \text{kopma uzaması})
+```
+
+Burada $`S(N)`$ malzemenin S-N doğrusudur (Basquin); ikinci terim Coffin–Manson'ın plastik kısmıdır. Toplam bire varınca bant çatlar. $`\varepsilon`$ malzemenin kopma uzamasını aşarsa hemen yırtılır. İki durumda da eklem kopar, parçalar ayrılır ve olay yazılır (`living_hinge_cracked`, `living_hinge_torn`).
+
+Bu yüzden menteşenin malzemesi belirleyicidir. 0,4 × 1,5 mm'lik bir bant için:
+
+- **PLA** (kopma uzaması %6): 26°'de yırtılır.
+- **ABS:** 60° katlanıp açılınca dört-beş katlanmada yorulup çatlar.
+- **Polipropilen:** düz katlanıp (180°) açılarak bir milyon kez katlanır.
+
+Kopma uzamaları el kitabı değerleridir. $`c`$ üssü Manson'ın genel −0,6'sıdır. Polipropileninki tasarım kılavuzlarına uydurulmuştur: düzgün kalıplanmış, 0,2–0,4 mm kalınlığında ve 1,5 mm uzunluğunda homopolimer bir menteşe 180°'lik 10⁶ katlanmayı aşar; genel −0,6 onu on katlanmada kırardı. Her bandın açısı, momenti, dış şekil değiştirmesi, kalıcı açısı, sayılan katlanmaları, hasarı ve en derin katlanmasında ne kadar dayanacağı okunur (`WorldPhysics.LivingHingesOf`).
+
 ## Doğrulama
 
-Sayılar [12. Doğrulama](../kullanim/12-dogrulama.md) sayfasının 1. bölümündedir (`FlexBodyTests`, `FlexPlateTests`, `FlexRodTests`, `FlexThermalTests`, `CurvedFlexTests`, `FlexWingTests`): çelik cetvelin sehimi ve ilk frekansı kiriş teorisinin %0,4 içinde, konsol plakanın ilk frekansı Leissa'nın %0,07 içinde, Brazier çökme yükü %0,8 içinde, bimetal şeridin kıvrılması Timoshenko'nun %0,04 içinde, çeyrek daire şerit eğri kiriş teorisinin %2,1 içinde.
+Sayılar [12. Doğrulama](../kullanim/12-dogrulama.md) sayfasının 1. bölümündedir (`FlexBodyTests`, `FlexPlateTests`, `FlexRodTests`, `FlexThermalTests`, `CurvedFlexTests`, `FlexWingTests`): çelik cetvelin sehimi ve ilk frekansı kiriş teorisinin %0,4 içinde, konsol plakanın ilk frekansı Leissa'nın %0,07 içinde, Brazier çökme yükü %0,8 içinde, bimetal şeridin kıvrılması Timoshenko'nun %0,04 içinde, çeyrek daire şerit eğri kiriş teorisinin %2,1 içinde. Canlı menteşe (`LivingHingeTests`): bandın elastik eğilmesi $`M/k`$'nin %0,3, katlanmış bandın momenti elastik-plastik kesitinkinin %0,03 içinde, PLA bandın yırtıldığı açı $`2L\varepsilon/t`$'nin 0,03° içinde.
 
 ## Sınırlar
 
 - **Kubbe yok:** çift eğrilikli kabuklar yoktur. Kubbenin noktasal yükteki davranışını zarı belirler; düzlem içinde rijit hücrelerden oluşan kafes bunu veremez.
 - **Yay ilk modunkidir:** ısıyla burkulan kirişin biçimi, fazladan boyunun verdiği genlikte ilk burkulma modudur (küçük sehimler); büyük, birden sıçrayan elastika modellenmez.
+- **Canlı menteşe:** bant ortasında bir mafsaldır. Düz katlanınca bandın ilmeği yerine mafsal bandın kalınlığı kadar esner ve yüzler birbirine oturur. Akan katmanlar pekleşmez; ortalama şekil değiştirmenin ömre etkisi (Morrow) alınmaz. Yalnız kutu parçalar ve uzun kenarına dik bantlar vardır.
 - **Plakalar ısıdan burkulmaz** (iki ucundan tutuluysa gerilmeyi taşır) ve plastik mafsalları yoktur.
 - **Maliyet:** plakanın alt adımı en hafif parçalarının kendi salınımını izler (6 hücrede 70 µs, 10 hücrede 25 µs); 10 hücre 6'nın yaklaşık on katı sürer.

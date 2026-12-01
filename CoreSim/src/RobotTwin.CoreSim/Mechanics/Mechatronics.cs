@@ -606,6 +606,7 @@ namespace RobotTwin.CoreSim.Mechanics
             "BALSA" => MaterialDensity.Balsa,
             "KARTON" or "KAĞIT" or "KAGIT" or "PAPER" or "CARDBOARD" => 700,   // [shared] it was PLA's 1240
             "PET" => 1380,
+            "PP" or "POLIPROPILEN" or "POLİPROPİLEN" or "POLYPROPYLENE" => 905,   // [canli-mentese]
             "KURŞUN" or "KURSUN" or "LEAD" => MaterialDensity.Lead,
             "KAUÇUK" or "KAUCUK" or "RUBBER" => MaterialDensity.Rubber,
             "BAKIR" or "COPPER" => MaterialDensity.Copper,

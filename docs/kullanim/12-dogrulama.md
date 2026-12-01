@@ -110,8 +110,13 @@ Her özellik üç durumdan birindedir. **Doğrulandı:** sonucu bilinen probleml
 | Aynı şeridin ucunun öne yatması | 2,910 mm | 2,933 mm | +0,023 mm | +0,8 % | ±5 % |
 | 200 mm genişliğinde çeyrek silindir panel, aynı yük: serbest kenarın yer değiştirmesi (geniş plaka D·b; şerit E·I 3,843 mm) | 3,520 mm | 3,524 mm | +0,004 mm | +0,1 % | D·b'nin −%10'u … E·I'nın +%10'u |
 | 100 × 10 × 1 mm bimetal şerit (yarısı Invar, yarısı pirinç), bir ucu ankastre, +49,7 K: ucun kıvrılması (Timoshenko) | 6,930 mm | 6,933 mm | +0,003 mm | +0,04 % | ±3 % |
+| 80 × 20 × 2 mm PP şerit, ortasında 0,4 × 1,5 mm canlı menteşe, bir yarısı tutulu: öbür yarısının ağırlığıyla bandın eğilmesi (M/k, k = E·w·t³/(12·L)) | 2,713 mrad | 2,720 mrad | +0,007 mrad | +0,3 % | ±2 % |
+| Aynı bant 90° katlanınca taşıdığı moment (elastik-plastik kesit: σy·w·t²/4·(1 − (κy/κ)²/3)) | 26,302 mN·m | 26,293 mN·m | −0,009 mN·m | −0,03 % | ±1 % |
+| Aynı bant yavaşça bırakılınca durduğu açı (θ − M/k) | 75,58° | 75,56° | −0,02° | — | ±0,5° |
+| Aynı boyda PLA bandın yırtıldığı açı (dış lifi kopma uzamasında: 2·L·ε/t) | 25,78° | 25,81° | +0,03° | — | 0 … +0,5° |
+| Aynı boyda ABS bant 60° katlanıp açılarak: çatladığı katlanma sayısı (şekil değiştirme–ömür, en derin katlanmasında) | 4,28 | 4,5 | +0,22 | — | ±0,75 |
 
-**Test:** `FlexBodyTests`, `FlexPlateTests`, `FlexRodTests`, `TubeShellTests`, `FlexThermalTests`, `CurvedFlexTests`, `SharedPhysicsTests` (esnek gövde dünyanın geri kalanı için tek parça: ısı, sabit itiş, tetik, sıcaklıkla sertlik, temasta enerji). Plaka varsayılan 6 hücreyle; burulma kipi hücreler küçüldükçe Leissa'ya yaklaşır (6 → 10 hücre: −%3,8 → −%1,9).
+**Test:** `FlexBodyTests`, `FlexPlateTests`, `FlexRodTests`, `TubeShellTests`, `FlexThermalTests`, `CurvedFlexTests`, `LivingHingeTests`, `SharedPhysicsTests` (esnek gövde dünyanın geri kalanı için tek parça: ısı, sabit itiş, tetik, sıcaklıkla sertlik, temasta enerji). Plaka varsayılan 6 hücreyle; burulma kipi hücreler küçüldükçe Leissa'ya yaklaşır (6 → 10 hücre: −%3,8 → −%1,9).
 
 ### Zaman adımı yakınsaması
 

@@ -411,7 +411,7 @@ namespace RobotTwin.CoreSim.Sandbox
             for (int i = 0; i < it.Flex.Count; i++)
             {
                 var b = it.Flex[i];
-                list.Add((b.Position, b.Orientation, it.FlexLengths[i]));
+                list.Add((DrawnMiddle(it, i), b.Orientation, it.FlexLengths[i]));
             }
 
             return list;
@@ -429,10 +429,17 @@ namespace RobotTwin.CoreSim.Sandbox
             for (int i = 0; i < it.Flex.Count; i++)
             {
                 var b = it.Flex[i];
-                list.Add((back.Rotate(b.Position - pose.Position), back * b.Orientation, it.FlexLengths[i]));
+                list.Add((back.Rotate(DrawnMiddle(it, i) - pose.Position), back * b.Orientation, it.FlexLengths[i]));
             }
 
             return list;
+        }
+
+        /// <summary>[canli-mentese] Where piece <paramref name="i"/> is drawn: its body, or a living hinge's piece's middle (its solid stops short of the band).</summary>
+        private static Vec3 DrawnMiddle(Item it, int i)
+        {
+            var b = it.Flex![i];
+            return it.FlexOffsets is { } off ? b.Position + b.Orientation.Rotate(Along(it.FlexAxis, off[i])) : b.Position;
         }
 
         /// <summary>[flex] The axis (0 x, 1 y, 2 z of the object) a flexible body bends along, or −1.</summary>
@@ -443,7 +450,7 @@ namespace RobotTwin.CoreSim.Sandbox
         {
             if (!_items.TryGetValue(objectId, out var it) || it.Flex == null || it.FlexLengths == null) return null;
             var tip = it.Flex[^1];
-            return tip.Position + tip.Orientation.Rotate(Along(it.FlexAxis, it.FlexLengths[^1] / 2));
+            return DrawnMiddle(it, it.Flex.Count - 1) + tip.Orientation.Rotate(Along(it.FlexAxis, it.FlexLengths[^1] / 2));
         }
 
         /// <summary>[flex] For a joint on a flexible body: the piece nearest the anchor (world), else the object's own body.</summary>

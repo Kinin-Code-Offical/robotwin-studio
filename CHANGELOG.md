@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Living hinges:** a box part with `hinge.at` (and `hinge.thickness`, `hinge.length`, `hinge.face`) is cut into rigid pieces joined by thin bands of its own material. Each band bends as its section does, over 40 layers that yield: it is E·w·t³/(12·L) stiff while elastic, carries at most σy·w·t²/4, and keeps the fold it was given. It tears when its outer layer passes the material's elongation at break, and cracks through by fatigue when its folds' Miner sum on the material's strain–life (Coffin–Manson and Basquin, counted by rainflow as they come) reaches one. A 0.4 × 1.5 mm PLA band tears at 26°, an ABS one folded to 60° and back cracks after four or five folds, and a polypropylene one lasts a million flat folds. The pieces collide, so a lid closes on its box. Choosing the band's faces in the part editor comes with mesh regions.
+- **Polypropylene (PP)** joins the material list (its strain–life fitted to the living hinge design guides), and every material has an elongation at break.
+
 ## [0.10.0] - 2026-12-01 (Early access)
 
 ### Added

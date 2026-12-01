@@ -66,13 +66,46 @@ To the heat model a flexible body is one part: all of its mass and its surface, 
 
 A flexible wing bends and twists along its span. Each lifting strip ([Aerodynamics](04-aerodynamics.md)) sees the air where its own piece is, bent, twisted and moving as it is, and its lift, drag and pitching moment push that piece, so the wing's bending and twist change its local angle of attack.
 
+## Living hinges
+
+A thin band of a box part's own material can join two stiffer pieces of it: a box and its lid, a clip, a tray that folds up. Its parameters:
+
+- `hinge.at`: where the band is along the part's longest side, from its middle (m). Several bands are separated by `;`.
+- `hinge.thickness`: the band's thickness t (0.4 mm by default).
+- `hinge.length`: its length along the part, L (1.5 mm).
+- `hinge.face`: the face across the thin side it is flush with (+1 the upper, −1 the lower, 0 the middle).
+- `hinge.damping`: its damping ratio (0.02).
+
+Choosing the band's faces in the part editor comes with mesh regions. The physics works with these parameters today.
+
+The part is cut at the bands into rigid pieces. Each band is a pivot at its middle: a short flexure bends about its centre (Howell's pseudo-rigid-body model). The pivot's moment is the band's own. It is computed at the curvature $`\theta/L`$ over the band's thickness in 40 layers, each elastic and then yielding at the material's yield stress. So the band is $`E\,w\,t^3/(12L)`$ stiff while elastic, carries at most the fully plastic $`\sigma_y\,w\,t^2/4`$, and keeps the bend it yielded to. A polypropylene hinge folded to 90° springs back by $`M/k`$ only and rests at 76°. Its spring is solved implicitly each step from the moment now and its tangent stiffness.
+
+The pieces collide with each other: a lid closes on its box, and folded the other way the groove's sides meet.
+
+The strain of the band's outer layer, $`\varepsilon = t\,\theta/(2L)`$, is counted into cycles as it comes (rainflow). Each cycle's damage is taken from the material's strain–life curve and summed by Miner's rule:
+
+```math
+\varepsilon_a = \frac{S(N)}{E} + \varepsilon'_f\,(2N)^c, \qquad \varepsilon'_f = \ln(1 + \text{elongation at break})
+```
+
+Here $`S(N)`$ is the material's S-N line (Basquin), and the second term is Coffin–Manson's plastic part. The band cracks through when the sum reaches one. It tears at once if $`\varepsilon`$ passes the material's elongation at break. Either way the joint breaks, the pieces come apart and an event is written (`living_hinge_cracked`, `living_hinge_torn`).
+
+So the hinge's material decides. For a band 0.4 × 1.5 mm:
+
+- **PLA** (6 % elongation at break) tears at 26°.
+- **ABS** folded to 60° and back cracks by fatigue after four or five folds.
+- **Polypropylene** folds flat (180°) and back a million times.
+
+The elongations are handbook values. The exponent $`c`$ is Manson's universal −0.6. Polypropylene's is fitted to the design guides: a properly moulded homopolymer hinge 0.2–0.4 mm thick and 1.5 mm long outlasts 10⁶ folds of 180°, where the universal −0.6 would break it in ten. Each band's angle, moment, outer strain, set, folds counted, damage, and how many folds as deep as its deepest it lasts can be read (`WorldPhysics.LivingHingesOf`).
+
 ## Validation
 
-The numbers are on the [12. Validation](../guide/12-validation.md) page, section 1 (`FlexBodyTests`, `FlexPlateTests`, `FlexRodTests`, `FlexThermalTests`, `CurvedFlexTests`, `FlexWingTests`): a steel ruler's sag and first frequency within 0.4 % of beam theory, a cantilever plate's first frequency within 0.07 % of Leissa, Brazier's collapse load within 0.8 %, a bimetal strip's curl within 0.04 % of Timoshenko, a quarter-circle strip within 2.1 % of curved-beam theory.
+The numbers are on the [12. Validation](../guide/12-validation.md) page, section 1 (`FlexBodyTests`, `FlexPlateTests`, `FlexRodTests`, `FlexThermalTests`, `CurvedFlexTests`, `FlexWingTests`): a steel ruler's sag and first frequency within 0.4 % of beam theory, a cantilever plate's first frequency within 0.07 % of Leissa, Brazier's collapse load within 0.8 %, a bimetal strip's curl within 0.04 % of Timoshenko, a quarter-circle strip within 2.1 % of curved-beam theory. Living hinges (`LivingHingeTests`): a band's elastic bend within 0.3 % of $`M/k`$, a folded band's moment within 0.03 % of the elastic-plastic section's, a PLA band's tearing angle within 0.03° of $`2L\varepsilon/t`$.
 
 ## Limits
 
 - **No dome:** doubly curved shells are not available; a dome's behaviour under a point load is its membrane's, which a lattice of in-plane rigid cells cannot give.
 - **The bow is the first mode's:** a heated beam's post-buckling shape is its first buckling mode at the amplitude its extra length gives (small deflections); a large, snapping elastica is not modelled.
+- **Living hinges:** a band is a pivot at its middle. Folded flat, the pivot gives by the band's thickness, where a real band loops, and the faces meet. Yielded layers do not harden, and the mean strain's effect on life (Morrow) is left out. Only box parts, with bands across their longest side.
 - **Plates do not buckle from heat** (held at both ends they carry the stress) and have no plastic hinges.
 - **Cost:** a plate's substep follows its lightest pieces' own swing (70 µs with 6 cells, 25 µs with 10); 10 cells cost about ten times 6.

@@ -96,6 +96,7 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>[flex] Every piece's size in the object's frame, in the order of <see cref="FlexPieces"/> (for drawing it bent); null for a rigid body.</summary>
         public static List<Vec3>? FlexPieceSizes(WorldObject o)
         {
+            if (IsHinged(o)) return HingePieceSizes(o);   // [canli-mentese] its pieces between its bands
             if (!IsFlexible(o)) return null;
             var size = FlexSize(o);
             int n = FlexSegments(o);

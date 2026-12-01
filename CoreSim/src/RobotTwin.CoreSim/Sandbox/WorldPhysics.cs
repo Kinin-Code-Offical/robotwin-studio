@@ -75,6 +75,8 @@ namespace RobotTwin.CoreSim.Sandbox
             public double[]? FlexLengths;
             public int FlexAxis;
             public FlexInfo? FlexInfo;   // [flex] stresses and yield (Sandbox/WorldPhysics.FlexState.cs)
+            public double[]? FlexOffsets;   // [canli-mentese] each drawn piece's middle from its solid's, along the axis (null: the same)
+            public List<LivingHinge>? Hinges;   // [canli-mentese] a part's living hinges (Sandbox/WorldPhysics.LivingHinge.cs)
             public SceneJoint? RotorJoint;
             public string? PortName;
             public Servo? Servo;
@@ -208,6 +210,9 @@ namespace RobotTwin.CoreSim.Sandbox
                 case var _ when IsFlexible(o):   // [flex] a beam of pieces: the first here, the rest below
                     body = FlexRoot(o, size, centre, mass, material, it);
                     break;
+                case var _ when IsHinged(o):   // [canli-mentese] pieces joined by living hinges: the first here, the rest below
+                    body = HingeRoot(o, size, centre, mass, material, it);
+                    break;
                 case "omni-y" or "mecanum-y" or "caster" or "prop-z":   // [objs]
                     body = ReadyBody(o, g, size, mass, it);
                     break;
@@ -289,6 +294,11 @@ namespace RobotTwin.CoreSim.Sandbox
             {
                 AddFlexPieces(it, size, mass, material);   // [flex]
                 foreach (var piece in it.Flex ?? new List<SceneBody>()) piece.WholeMass = mass;   // [d20-1] its blows against its whole weight
+            }
+            else if (IsHinged(o))
+            {
+                AddHingePieces(it, size, mass, material);   // [canli-mentese]
+                foreach (var piece in it.Flex ?? new List<SceneBody>()) piece.WholeMass = mass;
             }
 
             // A moving output becomes its own small rotor on a hinge.
@@ -645,6 +655,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 FlexSubstep();   // [shared] the flexible bodies' substep: finer while they touch something
                 Scene.Step(Step);
                 StepFlex();   // [flex] stresses, yield, plastic hinges (Sandbox/WorldPhysics.FlexState.cs)
+                StepHinges();   // [canli-mentese] living hinges' bending, set and fatigue (Sandbox/WorldPhysics.LivingHinge.cs)
                 StepTriggers();   // [trigger] who is inside each zone now
                 t1 = Lap(ref Times.Bodies, t1);
                 // [phys] The ropes after the bodies: their contacts are solved against where the parts are now (stepped

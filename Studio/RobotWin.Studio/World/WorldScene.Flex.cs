@@ -22,7 +22,7 @@ namespace RobotWin.Studio.World
         private void AddFlexParts(Item it, Model3DGroup group)
         {
             var o = it.Object;
-            if (!WorldPhysics.IsFlexible(o)) return;
+            if (!WorldPhysics.IsFlexible(o) && !WorldPhysics.IsHinged(o)) return;   // [canli-mentese] a living-hinged part folds as its pieces
             var sizes = WorldPhysics.FlexPieceSizes(o);   // [flex-plate] a beam's pieces, or a plate's lattice
             if (sizes == null) return;
             var (front, back) = MaterialOf(it.Model.Body);

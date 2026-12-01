@@ -2446,10 +2446,11 @@ asamalar:
     durum: yapilacak
   - id: canli-mentese
     baslik: Canlı menteşe
-    ayrinti: 'Menteşe bugün iki gövde arasındaki döner eklem. Aynı parçanın ince, esnek bir bölgesinden oluşan menteşe (kapaklı kutu, klips): eğilme sertliği bölgenin kalınlığından ve malzemesinden; çevrimle yorulma (yorulma modeli var) ve aşırı açıda kırılma. mesh-bolge üzerine kurulur.'
+    ayrinti: 'Menteşe bugün iki gövde arasındaki döner eklem. Aynı parçanın ince, esnek bir bölgesinden oluşan menteşe (kapaklı kutu, klips): eğilme sertliği bölgenin kalınlığından ve malzemesinden; çevrimle yorulma (yorulma modeli var) ve aşırı açıda kırılma. mesh-bolge üzerine kurulur. Fizik bitti (Sandbox/WorldPhysics.LivingHinge.cs): kutu parça hinge.at/thickness/length/face parametreleriyle bantlardan rijit parçalara bölünür, her bant ortasında 40 katmanlı elastik-plastik bir kesit (E·w·t³/(12L), en çok σy·w·t²/4, kalıcı büküm); dış lifin şekil değiştirmesi rainflow ile sayılır, Coffin–Manson ve Basquin ömrüyle Miner toplamı birde çatlar, kopma uzamasında yırtılır. PLA bant 26°''de yırtılır, ABS 60°''de dört-beş katlanmada çatlar, polipropilen 180°''de milyon katlanır (PP malzemesi eklendi). Kalan: bandı parça düzenleyicide yüzeyleri seçerek kurmak (mesh-bolge).'
     alan: Fizik
     oncelik: P2
-    durum: yapilacak
+    durum: kismen
+    kanit: LivingHingeTests; 08-esnek-govdeler.md (Canlı menteşe); 12-dogrulama.md (Esnek gövdeler)
   - id: l11
     baslik: Sol ray yerine proje gezgini ve proje haritası
     ayrinti: Devreler, parçalar, robotlar, dünyalar ve çalışmalar; her belgenin durumu ve kaç yerde kullanıldığı.

@@ -110,8 +110,13 @@ Every feature stands in one of three states. **Validated:** compared with proble
 | The same strip's tip leaning forward | 2.910 mm | 2.933 mm | +0.023 mm | +0.8 % | ±5 % |
 | A quarter-cylinder panel 200 mm wide, the same load: its free edge's move (a wide plate's D·b; the strip's E·I 3.843 mm) | 3.520 mm | 3.524 mm | +0.004 mm | +0.1 % | −10 % of D·b … +10 % of E·I |
 | A 100 × 10 × 1 mm bimetal strip (half Invar, half brass) clamped at one end, +49.7 K: its tip's curl (Timoshenko) | 6.930 mm | 6.933 mm | +0.003 mm | +0.04 % | ±3 % |
+| An 80 × 20 × 2 mm PP strip with a 0.4 × 1.5 mm living hinge across its middle, one half held: the band's bend under the other half's weight (M/k, k = E·w·t³/(12·L)) | 2.713 mrad | 2.720 mrad | +0.007 mrad | +0.3 % | ±2 % |
+| The same band folded to 90°: the moment it carries (the elastic-plastic section's σy·w·t²/4·(1 − (κy/κ)²/3)) | 26.302 mN·m | 26.293 mN·m | −0.009 mN·m | −0.03 % | ±1 % |
+| The same band let go slowly: where it rests (θ − M/k) | 75.58° | 75.56° | −0.02° | — | ±0.5° |
+| A PLA band the same size: the angle it tears at (its outer layer at the elongation at break: 2·L·ε/t) | 25.78° | 25.81° | +0.03° | — | 0 … +0.5° |
+| An ABS band the same size folded to 60° and back: the folds it cracks after (strain–life at its deepest fold) | 4.28 | 4.5 | +0.22 | — | ±0.75 |
 
-**Tests:** `FlexBodyTests`, `FlexPlateTests`, `FlexRodTests`, `TubeShellTests`, `FlexThermalTests`, `CurvedFlexTests`, `SharedPhysicsTests` (a flexible body is one part to the rest of the world: heat, constant push, triggers, stiffness with temperature, energy in contact). The plate with its default 6 cells; the twisting mode approaches Leissa's as the cells shrink (6 → 10 cells: −3.8 % → −1.9 %).
+**Tests:** `FlexBodyTests`, `FlexPlateTests`, `FlexRodTests`, `TubeShellTests`, `FlexThermalTests`, `CurvedFlexTests`, `LivingHingeTests`, `SharedPhysicsTests` (a flexible body is one part to the rest of the world: heat, constant push, triggers, stiffness with temperature, energy in contact). The plate with its default 6 cells; the twisting mode approaches Leissa's as the cells shrink (6 → 10 cells: −3.8 % → −1.9 %).
 
 ### Time-step convergence
 

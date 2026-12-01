@@ -119,6 +119,7 @@ namespace RobotTwin.CoreSim.Mechanics
             M("pom", 0.25, 0.20, 0.45, 0.008, 3e5, 65e6, 1410, "asetal", "acetal", "delrin");   // [drive] gears
             M("zinc", 0.60, 0.50, 0.55, 0.003, 1.5e6, 210e6, 6600, "çinko", "cinko", "zamak");   // [drive] cast housings
             M("ptfe", 0.05, 0.04, 0.40, 0.010, 1e5, 20e6, 2200, "teflon");
+            M("pp", 0.30, 0.25, 0.45, 0.010, 1.5e5, 33e6, 905, "polipropilen", "polypropylene");   // [canli-mentese] living hinges
             M("foam", 0.60, 0.50, 0.10, 0.050, 2e3, 0.3e6, 30, "köpük", "kopuk", "sünger");
 
             // Measured / commonly quoted pairs.            μs    μk    e     Crr
