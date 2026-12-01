@@ -139,7 +139,7 @@ namespace RobotWin.Studio.Pages
                 ShowToast($"{entry.Device}: {entry.Message}", W.Simulation.PartOfDevice(entry.Device) ?? (entry.Device == "Multimetre" ? "" : null));
                 MarkDiagnosisDirty();
             };
-            LogList.ItemsSource = W.Simulation.Log;
+            Simulation.EventLogView.Bind(LogList, W.Simulation.Log);   // [u8] coloured, filtered, grouped
             _toastTimer.Tick += (_, _) =>
             {
                 _toastTimer.Stop();

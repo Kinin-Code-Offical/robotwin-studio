@@ -184,7 +184,7 @@ namespace RobotWin.Studio.Pages
             {
                 c.Children.Add(Toggle("Parça hasarı (yanma, sigorta atması, dielektrik delinme)", S.EnableDamage, v => S.EnableDamage = v,
                     "Kapalıyken parçalar sınırlarının üzerinde zorlansa da bozulmaz; ısınma yine hesaplanır."));
-                c.Children.Add(Toggle("Arıza olunca simülasyonu duraklat", S.PauseOnFailure, v => S.PauseOnFailure = v, "Bir parça yandığında zaman durur; neyin neden bozulduğunu inceleyebilirsiniz."));
+                c.Children.Add(Toggle("Arıza olunca simülasyonu duraklat", S.PauseOnFailure, v => S.PauseOnFailure = v, "Bir parça yandığında, bir eklem, parça ya da kablo koptuğunda, bir makine ya da PLC arızaya geçtiğinde ya da çözücü durduğunda zaman durur; neyin neden bozulduğunu inceleyebilirsiniz."));
                 c.Children.Add(Number("Ortam sıcaklığı (°C)", S.AmbientTempC, v => S.AmbientTempC = v, -55, 125, "Parçalar bu sıcaklıktan ısınır. Dünyalarda Ortam sekmesindeki değer kullanılır."));
                 c.Children.Add(Choice("En büyük zaman adımı", new[] { ("10 µs (hassas)", 1e-5), ("50 µs", 5e-5), ("200 µs (dengeli)", 2e-4), ("1 ms (hızlı)", 1e-3) }, S.MaxStep, v => S.MaxStep = v,
                     "Kenar ve olay anları (PWM, röle, lojik) adım sınırından bağımsız olarak tam zamanında çözülür; bu değer sakin aralıklardaki en uzun adımdır."));

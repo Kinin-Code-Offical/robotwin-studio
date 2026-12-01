@@ -1788,7 +1788,8 @@ asamalar:
     ayrinti: Kart, PLC, kablo, eklem ve çözücü için tek arıza modeli; kalıcı işaret, ortak duraklatma politikası, olay listesinde renk, süzgeç ve gruplama.
     alan: Dünya
     oncelik: P1
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-01
     kaynak: U8
     dis: '8.6'
   - id: u9-k17

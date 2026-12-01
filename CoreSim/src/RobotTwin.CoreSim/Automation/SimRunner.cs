@@ -40,14 +40,22 @@ namespace RobotTwin.CoreSim.Automation
         public string Message { get; }
         public double Value { get; }
 
-        public JsonObject ToJson() => new JsonObject
+        /// <summary>[u8] A failure's area (<see cref="FaultArea"/>); null for anything else.</summary>
+        public FaultArea? Area { get; init; }
+
+        public JsonObject ToJson()
         {
-            ["time"] = J.N(Time),
-            ["source"] = Source,
-            ["kind"] = Kind.ToString().ToLowerInvariant(),
-            ["message"] = Message,
-            ["value"] = J.N(Value)
-        };
+            var o = new JsonObject
+            {
+                ["time"] = J.N(Time),
+                ["source"] = Source,
+                ["kind"] = Kind.ToString().ToLowerInvariant(),
+                ["message"] = Message,
+                ["value"] = J.N(Value)
+            };
+            if (Area is { } area) o["area"] = FaultAreas.Key(area);
+            return o;
+        }
     }
 
     /// <summary>World-frame state of an object's frame (origin = its pose point).</summary>
@@ -227,6 +235,22 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>Objects with a failed (burned, broken) part.</summary>
         public HashSet<string> Failed { get; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
+        private readonly List<(string Object, RunnerEvent Event)> _faults = new List<(string, RunnerEvent)>();
+
+        /// <summary>
+        /// [u8] Every failure of the run in order, each with the object it hit and its area: they stay until the run is reset,
+        /// as the failed set does (the events go once drained); the status lists them as "faults".
+        /// </summary>
+        public IReadOnlyList<(string Object, RunnerEvent Event)> Faults => _faults;
+
+        /// <summary>[u8] A failure: its event, the object it marks as failed, and the fault list.</summary>
+        protected void AddFault(RunnerEvent e, string objectId)
+        {
+            AddEvent(e);
+            if (objectId.Length > 0) Failed.Add(objectId);
+            if (_faults.Count < 1000) _faults.Add((objectId, e));
+        }
+
         public long StepCalls { get; private set; }
         public double LastStepWall { get; private set; }
         public double LastStepSim { get; private set; }
@@ -262,6 +286,7 @@ namespace RobotTwin.CoreSim.Automation
             Halted = false;
             HaltReason = string.Empty;
             Failed.Clear();
+            _faults.Clear();
             _events.Clear();
             _serial.Clear();
             _pinOverrides.Clear();
@@ -383,7 +408,7 @@ namespace RobotTwin.CoreSim.Automation
             {
                 Halted = true;
                 HaltReason = ex.Message;
-                AddEvent(new RunnerEvent(sim.Time, "çözücü", RunnerEventKind.Failure, "Simülasyon durdu: " + ex.Message));
+                AddFault(new RunnerEvent(sim.Time, "çözücü", RunnerEventKind.Failure, "Simülasyon durdu: " + ex.Message) { Area = FaultArea.Solver }, string.Empty);
             }
 
             StepCalls++;
@@ -415,8 +440,8 @@ namespace RobotTwin.CoreSim.Automation
             {
                 string obj = ObjectOfDevice(e.DeviceId);
                 var kind = e.Kind == AnalogEventKind.Failure ? RunnerEventKind.Failure : e.Kind == AnalogEventKind.Warning ? RunnerEventKind.Warning : RunnerEventKind.Info;
-                AddEvent(new RunnerEvent(e.Time, e.DeviceId, kind, e.Message));
-                if (kind == RunnerEventKind.Failure) Failed.Add(obj);
+                if (kind == RunnerEventKind.Failure) AddFault(new RunnerEvent(e.Time, e.DeviceId, kind, e.Message) { Area = FaultAreas.OfDevice(e.DeviceId) }, obj);
+                else AddEvent(new RunnerEvent(e.Time, e.DeviceId, kind, e.Message));
             }
         }
 
@@ -1231,6 +1256,15 @@ namespace RobotTwin.CoreSim.Automation
             ["halted"] = Halted,
             ["halt_reason"] = HaltReason,
             ["failed"] = J.Strs(Failed.OrderBy(x => x, StringComparer.Ordinal)),
+            // [u8] every failure of the run, kept until a reset: when, what, the area and why
+            ["faults"] = new JsonArray(_faults.Take(200).Select(f => (JsonNode)new JsonObject
+            {
+                ["time"] = J.N(f.Event.Time),
+                ["object"] = f.Object,
+                ["source"] = f.Event.Source,
+                ["area"] = FaultAreas.Key(f.Event.Area ?? FaultArea.Circuit),
+                ["message"] = f.Event.Message
+            }).ToArray()),
             ["rtf"] = J.N(RealtimeFactor),
             ["rtf_average"] = J.N(AverageRealtimeFactor),
             ["wall_time"] = J.N(TotalWall),

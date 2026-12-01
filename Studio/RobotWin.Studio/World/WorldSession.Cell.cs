@@ -20,7 +20,9 @@ namespace RobotWin.Studio.World
                 // Repeating notices (pallet changes, curtain clear) are capped; faults always show.
                 if (!fault && _cellLogged++ > 400) continue;
                 var o = World?.Find(objectId);
-                AddLog(new SimLogEntry(time, o?.Name ?? objectId, text, fault ? AnalogEventKind.Warning : AnalogEventKind.StateChange));
+                // [u8] a machine's or a PLC's fault (STOP, a fault, a program that did not build) is a failure, as headless
+                if (fault) RaiseFault(time, o?.Id ?? string.Empty, o?.Name ?? objectId, RobotTwin.CoreSim.Automation.FaultArea.Machine, text, false);
+                else AddLog(new SimLogEntry(time, o?.Name ?? objectId, text, AnalogEventKind.StateChange));
             }
         }
     }

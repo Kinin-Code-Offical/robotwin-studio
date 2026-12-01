@@ -114,8 +114,8 @@ namespace RobotTwin.CoreSim.Automation
             if (Mechanics == null) return;
             foreach (var m in Mechanics.DrainEvents())
             {
-                AddEvent(new RunnerEvent(m.Time, m.Source, m.Severe ? RunnerEventKind.Failure : RunnerEventKind.Info, m.Message));
-                if (m.Severe) Failed.Add(VehicleId);
+                if (m.Severe) AddFault(new RunnerEvent(m.Time, m.Source, RunnerEventKind.Failure, m.Message) { Area = FaultArea.Vehicle }, VehicleId);
+                else AddEvent(new RunnerEvent(m.Time, m.Source, RunnerEventKind.Info, m.Message));
             }
         }
 

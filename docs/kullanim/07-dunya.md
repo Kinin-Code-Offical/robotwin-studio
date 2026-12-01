@@ -65,6 +65,7 @@ Denetçi bileşen kartlarından oluşur: **Konum ve yön**, **Fizik**, nesnenin 
 - **Ortada** 3D görünüm.
 - **Sağda** denetçi: seçili nesnenin adı, konumu, fiziği, kabloları ve bağlantıları.
 - **Alt sekmeler:** **Olaylar**, **Seri monitör**, **Kablolar ve ölçümler**, **RF**, **Sensörler**.
+- **Olaylar ve arızalar:** her satırın başındaki nokta türünü söyler (kırmızı arıza, sarı uyarı, gri bilgi), arızaların metni kalındır. Listenin üstündeki üç düğme her türü sayısıyla gösterir ve basınca o türü gizler ya da gösterir; katman düğmesi satırları kaynaklarına göre gruplar, arama kutusu kaynakta ve iletide arar. Bir arızanın satırına tıklamak arızalı nesneyi seçer. Arıza tek bir modelden geçer: yanan devre parçası, kopan kablo, STOP ya da FAULT'a düşen PLC ve arızaya geçen makine, kopan eklem ya da parça, duran çözücü. Hepsi **Olaylar**'da arıza olarak yazılır, nesnesini bir sonraki çalıştırmaya dek işaretler (yanan parça kömürleşir, öteki arızalar kırmızı yanıp söner; sahne ağacında "arıza" işareti ve hangi alanın arızası olduğu, denetçide **DURUM** satırında nedeni) ve **Sorunlar**'da **Çalışmadaki arızalar** alanında listelenir. **Arıza olunca simülasyonu duraklat** ayarı açıksa hangi türden olursa olsun her arızada zaman durur. API'de aynı arızalar `failure` olayı olarak, alanlarıyla birlikte gelir.
 
 ### Panelleri yerleştirme
 

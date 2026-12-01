@@ -123,7 +123,7 @@ namespace RobotWin.Studio.Pages
             Scene.CableRequested += AddCable;
             Scene.JointTargetPicked += OnJointTarget;
             Scene.MateFacePicked += OnMateFace;   // [mate] Pages/WorldPage.Mates.cs
-            LogList.ItemsSource = _session.Log;
+            Simulation.EventLogView.Bind(LogList, _session.Log, id => Scene.Select(id));   // [u8] coloured, filtered, grouped; a failure's row selects its object
             _session.Updated += (_, _) => OnSimUpdated();
             Shell.Themes.Changed += () => ShowMode(World);   // [theme] the badge's ink follows the theme
             _session.StateChanged += (_, _) => Dispatcher.BeginInvoke(new Action(UpdateRunButton));
@@ -132,8 +132,14 @@ namespace RobotWin.Studio.Pages
             _session.Failure += (obj, msg) => Dispatcher.BeginInvoke(new Action(() =>
             {
                 Scene.Burst(obj);
-                W.Status = $"Arıza: {W.ActiveWorld?.Find(obj)?.Name ?? obj} — {msg}";
+                W.Status = $"Arıza: {_session.FaultOf(obj)?.Name ?? W.ActiveWorld?.Find(obj)?.Name ?? obj} — {msg}";
             }));
+            _session.FaultsChanged += () =>
+            {
+                // [u8] the marks and the Problems list follow the run's faults
+                if (TabScene.IsChecked == true) BuildPalette();
+                Shell.ProblemsHub.Notify();
+            };
             W.ActiveDocumentChanged += (_, _) =>
             {
                 if (IsVisible) OnShown();
@@ -1551,7 +1557,7 @@ namespace RobotWin.Studio.Pages
                 double q = ph.HeatOf(o.Id);
                 if (q > 0.001) lines.Add($"Üretilen ısı   : {SiValue.Format(q, "W")}");
             }
-            if (_session.IsFailed(o.Id)) lines.Add("DURUM          : ARIZALI (yandı / bozuldu)");
+            if (_session.FaultOf(o.Id) is { } fault) lines.Add($"DURUM          : ARIZALI · {fault.AreaName}: {fault.Message}");   // [u8]
             if (o.Kind == WorldObjectKind.Component)
             {
                 var r = _session.Circuit.ComponentRef(o.Id);
@@ -2310,6 +2316,11 @@ namespace RobotWin.Studio.Pages
             {
                 DockCables.IsChecked = true;
                 OnDockTab(this, new RoutedEventArgs());
+            }
+
+            if (Environment.GetCommandLineArgs().Contains("--dock-log"))
+            {
+                RevealDock("log", DockLog);   // [u8] the event list with its bar, for a picture (the bottom pane unfolded)
             }
 
             if (Environment.GetCommandLineArgs().Contains("--select-cable") && World is { } cw && cw.Cables.Count > 0)

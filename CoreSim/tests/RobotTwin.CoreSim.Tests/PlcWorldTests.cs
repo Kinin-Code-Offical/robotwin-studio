@@ -131,6 +131,13 @@ namespace RobotTwin.CoreSim.Tests
             var events = r.DrainEvents();
             Assert.Contains(events, e => e.Kind == RunnerEventKind.Failure && e.Source == plcObject.Id && e.Message.Contains("PLC STOP"));
             Assert.Contains(plcObject.Id, r.Failed);
+            // [u8] one fault model: the failure carries its area, and the run keeps it after the events were drained
+            var stop = events.First(e => e.Kind == RunnerEventKind.Failure && e.Source == plcObject.Id);
+            Assert.Equal(FaultArea.Machine, stop.Area);
+            Assert.Equal("machine", (string?)stop.ToJson()["area"]);
+            Assert.Contains(r.Faults, f => f.Object == plcObject.Id && f.Event.Area == FaultArea.Machine);
+            var faults = r.Status()["faults"]!.AsArray();
+            Assert.Contains(faults, f => (string?)f!["object"] == plcObject.Id && (string?)f["area"] == "machine");
             var q = MachineQuantities.Of(r.Physics, w).Where(x => x.Object.Id == plcObject.Id).ToDictionary(x => x.Key, x => x.Read());
             Assert.Equal(0, q["run"]);
             Assert.Equal(0, q["q0"]);

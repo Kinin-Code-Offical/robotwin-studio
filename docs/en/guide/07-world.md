@@ -65,6 +65,7 @@ The inspector is made of component cards: **Position and orientation**, **Physic
 - **Centre:** the 3D view.
 - **Right:** the inspector: the selected object's name, position, physics, cables and joints.
 - **Bottom tabs:** **Events**, **Serial monitor**, **Cables and measurements**, **RF**, **Sensors**.
+- **Events and failures:** the dot at the start of each line tells its kind (red a failure, yellow a warning, grey information), and a failure's text is bold. The three buttons above the list show each kind with its count and hide or show it when pressed; the layers button groups the lines by their source, and the search box searches the source and the message. A click on a failure's line selects what failed. Failures go through one model: a part of the circuit that burns out, a cable that breaks, a PLC that falls into STOP or FAULT and a machine that faults, a joint or a part that breaks, a solver that stops. Each is written to **Events** as a failure, marks its object until the next run (a burnt part is charred, any other failure pulses red; the scene tree shows a "fault" mark and which area failed, the inspector's **STATUS** line says why) and is listed in **Problems** under **Failures in the run**. With **Pause simulation on fault** on, time stops at every failure, whatever its kind. Through the API the same failures come as `failure` events with their area.
 
 ### Arranging the panels
 

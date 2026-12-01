@@ -139,7 +139,7 @@ namespace RobotWin.Studio.Pages
             if (_session.State != Simulation.SimState.Stopped)
             {
                 double t = _session.Temperature(o);
-                if (_session.IsFailed(o.Id)) sub = "ARIZALI · " + sub;
+                if (_session.FaultOf(o.Id) is { } fault) sub = fault.AreaName + " arızası · " + sub;   // [u8]
                 else if (!double.IsNaN(t) && t > 60) sub = $"{t:0} °C · " + sub;
             }
 
@@ -165,6 +165,8 @@ namespace RobotWin.Studio.Pages
             if (_session.State != Simulation.SimState.Stopped)
             {
                 if (_session.BoardState(o.Id) is { } b) return b;
+                // [u8] a failure marks its object until the next run (a PLC says its own STOP / FAULT below)
+                if (_session.FaultOf(o.Id) != null && o.PartId != RobotTwin.CoreSim.Design.CellParts.PlcId) return ("arıza", "fault");
                 if (o.PartId == RobotTwin.CoreSim.Design.CellParts.PlcId)
                 {
                     var (text, kind) = PlcBand(o.Id);

@@ -127,6 +127,15 @@ namespace RobotWin.Studio.Simulation
         public AnalogEventKind Kind { get; }
         public string TimeText => SiValue.Format(Time, "s");
         public string KindText => Kind == AnalogEventKind.Failure ? "Hasar" : Kind == AnalogEventKind.Warning ? "Uyarı" : "Durum";
+
+        /// <summary>[u8] The run's clock as the event list shows it ("1.250 s").</summary>
+        public string ClockText => Time.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture) + " s";
+
+        /// <summary>[u8] "failure", "warning" or "info": the event list's colour and filter.</summary>
+        public string KindKey => Kind == AnalogEventKind.Failure ? "failure" : Kind == AnalogEventKind.Warning ? "warning" : "info";
+
+        /// <summary>[u8] The object the event is about (a failure's), for selecting it from the list; empty when none.</summary>
+        public string ObjectId { get; init; } = string.Empty;
     }
 
     /// <summary>

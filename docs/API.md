@@ -180,9 +180,9 @@ total time gives the same poses however it is cut into calls.
 | Method | Params | Result |
 |---|---|---|
 | `sim.step` | `dt`=0.01 (≤10), `steps`=1 (or `duration`), `actions?` (applied first, see below), `observe?` (names), `pace?`, `stop_on_failure?`, `events?` | `time`, `steps`, `sim_time`, `wall_time`, `rtf`, `halted`, `failed` (object ids), `events_pending`, `observation?`, `events?` |
-| `sim.status` | – | time, seed, rtf, rtf_average, wall_time, halted, failed, boards, `cable_physics`, `geometry` (world mode; while a step runs, asked from another connection: also `stepping: {done, of}`) |
+| `sim.status` | – | time, seed, rtf, rtf_average, wall_time, halted, failed, `faults` (every failure of the run until a reset: `{time, object, source, area, message}`), boards, `cable_physics`, `geometry` (world mode; while a step runs, asked from another connection: also `stepping: {done, of}`) |
 | `sim.cancel` | – | `true` when a step was running (it stops after its current slice and answers with `"cancelled": true`), else `false` |
-| `events.poll` | `max?` | `[{time, source, kind: info\|warning\|failure\|impact, message, value}]` (drained) |
+| `events.poll` | `max?` | `[{time, source, kind: info\|warning\|failure\|impact, message, value, area?}]` (drained); a failure's `area` says where it came from: `circuit` (a part burnt or broke), `cable`, `machine` (a PLC in STOP or FAULT, a machine's fault), `mechanics` (a joint or a part broke or came off), `vehicle`, `solver` (the run stopped) |
 
 `actions` items: `{actuator, mode, value, ...}` (as `actuator.set`), `{pin, board?, mode, duty?, frequency?, angle?}`
 (as `pin.write`), `{drive: {v, w, ...}}`, `{flight: {...}}` (as `flight.set`), or `{method, params}` with one of

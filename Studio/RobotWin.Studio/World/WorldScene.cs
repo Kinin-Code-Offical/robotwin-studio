@@ -1189,13 +1189,18 @@ namespace RobotWin.Studio.World
             _beams.Content = g;
         }
 
+        private double _faultPulse;   // [u8] the faulted parts' red pulse, about once a second
+
         private void UpdateLive(double dt)
         {
+            _faultPulse = (_faultPulse + dt * 2 * Math.PI * 0.8) % (2 * Math.PI);
             UpdateBeams();
             foreach (var it in _items.Values)
             {
                 double t = Session!.Temperature(it.Object);
-                bool failed = Session.IsFailed(it.Object.Id);
+                bool failed = Session.IsBurnt(it.Object.Id);   // [u8] burnt: charred
+                // [u8] any other failure (a broken joint, a machine's fault): a slow red pulse that stays until the next run
+                bool faulted = !failed && Session.FaultOf(it.Object.Id) != null;
                 // Red-hot tint from 70 °C, full at 250 °C; plastics glow from just below their glass
                 // transition (where they start to sag) and are fully lit at their melting point.
                 double heat = double.IsNaN(t) ? 0 : Math.Max(0, Math.Min(1, (t - 70) / 180));
@@ -1207,7 +1212,9 @@ namespace RobotWin.Studio.World
                         heat = Math.Max(heat, Math.Max(0, Math.Min(1, (tb - (mat.GlassTransition - 10)) / (mat.MeltingPoint - mat.GlassTransition + 10))));
                     else heat = Math.Max(heat, Math.Max(0, Math.Min(1, (tb - 70) / 180)));
                 }
-                ((SolidColorBrush)it.Model.Heat.Brush).Color = failed ? Color.FromRgb(0x18, 0x08, 0x02) : Color.FromRgb((byte)(200 * heat), (byte)(50 * heat * heat), 0);
+                ((SolidColorBrush)it.Model.Heat.Brush).Color = failed ? Color.FromRgb(0x18, 0x08, 0x02)
+                    : faulted ? Color.FromRgb((byte)(110 + 70 * Math.Sin(_faultPulse)), 0, 0)
+                    : Color.FromRgb((byte)(200 * heat), (byte)(50 * heat * heat), 0);
                 if (it.Model.Instance is { } inst)
                 {
                     inst.SetCharred(failed);

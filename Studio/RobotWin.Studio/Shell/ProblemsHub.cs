@@ -78,6 +78,9 @@ namespace RobotWin.Studio.Shell
         /// <summary>[d19-9] Values the last run of the world had to replace (a NaN or absurd size, mass, place, joint).</summary>
         public const string RunInputs = "Çalıştırma girdileri";
 
+        /// <summary>[u8] The failures of the world's run (until the next run): a row selects what failed.</summary>
+        public const string RunFaults = "Çalışmadaki arızalar";
+
         private static readonly List<(string Area, Func<AreaReport?> Source)> Sources = new List<(string, Func<AreaReport?>)>();
 
         /// <summary>Raised when an area's result changed (a check ran, an edit made one out of date).</summary>

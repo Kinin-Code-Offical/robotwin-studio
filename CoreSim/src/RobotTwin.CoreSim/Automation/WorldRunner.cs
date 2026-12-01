@@ -426,16 +426,16 @@ namespace RobotTwin.CoreSim.Automation
             // physics' own list here, so an API client or a batch run never heard of a PLC in STOP (H2 of the 0.8.0 review).
             foreach (var (time, objectId, text, fault) in Physics.DrainMachineMessages())
             {
-                AddEvent(new RunnerEvent(time, objectId, fault ? RunnerEventKind.Failure : RunnerEventKind.Info, text));
-                if (fault && World.Find(objectId) != null) Failed.Add(objectId);
+                if (fault) AddFault(new RunnerEvent(time, objectId, RunnerEventKind.Failure, text) { Area = FaultArea.Machine }, World.Find(objectId) != null ? objectId : string.Empty);
+                else AddEvent(new RunnerEvent(time, objectId, RunnerEventKind.Info, text));
             }
 
             foreach (var pe in Physics.DrainEvents())
             {
                 bool trigger = pe.Kind is PhysicsEventKind.TriggerEnter or PhysicsEventKind.TriggerExit or PhysicsEventKind.Information;   // [trigger] information, never a failure
                 bool broke = !trigger && pe.Kind != PhysicsEventKind.Impact;
-                AddEvent(new RunnerEvent(pe.Time, pe.Source, broke ? RunnerEventKind.Failure : trigger ? RunnerEventKind.Info : RunnerEventKind.Impact, pe.Message, pe.Value));
-                if (broke && World.Find(pe.Source) != null) Failed.Add(pe.Source);
+                if (broke) AddFault(new RunnerEvent(pe.Time, pe.Source, RunnerEventKind.Failure, pe.Message, pe.Value) { Area = FaultAreas.OfPhysics(pe.Source) }, World.Find(pe.Source) != null ? pe.Source : string.Empty);
+                else AddEvent(new RunnerEvent(pe.Time, pe.Source, trigger ? RunnerEventKind.Info : RunnerEventKind.Impact, pe.Message, pe.Value));
             }
         }
 

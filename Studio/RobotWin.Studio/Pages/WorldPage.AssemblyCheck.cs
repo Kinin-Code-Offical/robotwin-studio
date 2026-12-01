@@ -71,6 +71,27 @@ namespace RobotWin.Studio.Pages
             return r;
         }
 
+        /// <summary>
+        /// [u8] The run's failures, one row each (the area and the object in the title, the reason in the text): a row selects
+        /// what failed. None while the run has had none.
+        /// </summary>
+        public AreaReport? RunFaultProblems()
+        {
+            if (_session.Faults.Count == 0) return null;
+            var r = new AreaReport();
+            foreach (var f in _session.Faults.Take(200))
+            {
+                string id = f.ObjectId;
+                r.Problems.Add(new Problem(ProblemsHub.RunFaults, ProblemLevel.Error, Shell.Lang.T(f.AreaName) + " · " + f.Name,
+                    f.Time.ToString("0.000", CultureInfo.InvariantCulture) + " s · " + Shell.Lang.T(f.Message), () =>
+                {
+                    if (id.Length > 0 && World?.Find(id) != null) Scene.Select(id);
+                }));
+            }
+
+            return r;
+        }
+
         /// <summary>[d19-9] Keeps the run's replaced values for the problems list (called when the world starts).</summary>
         private void NoteRunInputs()
         {

@@ -8,6 +8,7 @@ using System.Windows.Media;
 using System.Windows.Media.Media3D;
 using RobotTwin.CoreSim.Analog;
 using RobotTwin.CoreSim.Analog.Devices;
+using RobotTwin.CoreSim.Automation;
 using RobotTwin.CoreSim.Design;
 using RobotTwin.CoreSim.Firmware;
 using RobotTwin.CoreSim.Firmware.Esp32;
@@ -65,7 +66,8 @@ namespace RobotWin.Studio.World
 
         public event EventHandler? StateChanged;
 
-        public bool IsFailed(string objectId) => _failedObjects.Contains(objectId);
+        /// <summary>[u8] Whether a failure hit the object in this run (any kind: World/WorldSession.Faults.cs).</summary>
+        public bool IsFailed(string objectId) => _failedObjects.Contains(objectId) || _faultOf.ContainsKey(objectId);
 
         // ================================================================ start / stop
 
@@ -96,7 +98,7 @@ namespace RobotWin.Studio.World
             _serial.Clear();
             SerialTotal = 0;
             ProbeReset();   // [unified-timeline]
-            _failedObjects.Clear();
+            ClearFaults();   // [u8]
             world = world.ForRun();   // [active] [empty] switched-off objects (and what rides on them) are not in the run
             World = world;
             try
@@ -292,7 +294,7 @@ namespace RobotWin.Studio.World
         void ISimThreadWork.FailedOnSimThread(Exception error)
         {
             Pause();
-            Log.Add(new SimLogEntry(Time, "çözücü", "Simülasyon durdu: " + error.Message, AnalogEventKind.Failure));
+            RaiseFault(Time, string.Empty, "çözücü", FaultArea.Solver, "Simülasyon durdu: " + error.Message, false);   // [u8]
             System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(error).Throw();   // recorded like any other error
         }
 
@@ -565,8 +567,15 @@ namespace RobotWin.Studio.World
                     if (broke) _sounds.OnEvent(AnalogEventKind.Failure, pe.Source, pe.Message);
                     else if (!trigger) _sounds.Impact(pe.Value, pe.Source);   // [objs] heard where it hit
                     if (!broke && !trigger && _impactLogged++ > 20) continue;
-                    AddLog(new SimLogEntry(Time, o?.Name ?? pe.Source, pe.Message, broke ? AnalogEventKind.Failure : AnalogEventKind.StateChange));
-                    if (broke && o != null) Failure?.Invoke(o.Id, pe.Message);
+                    if (broke)
+                    {
+                        // [u8] a joint or a part that broke, a cable that snapped: a fault of its object, as headless
+                        bool cable = pe.Source.StartsWith("cable:", StringComparison.Ordinal);
+                        string id = o?.Id ?? (cable ? pe.Source : string.Empty);
+                        string who = o?.Name ?? (cable ? "Kablo " + (World?.Cables.FirstOrDefault(c => "cable:" + c.Id == pe.Source)?.Name ?? pe.Source.Substring(6)) : pe.Source);
+                        RaiseFault(Time, id, who, FaultAreas.OfPhysics(pe.Source), pe.Message, false);
+                    }
+                    else AddLog(new SimLogEntry(Time, o?.Name ?? pe.Source, pe.Message, AnalogEventKind.StateChange));
                 }
             }
 
@@ -579,15 +588,12 @@ namespace RobotWin.Studio.World
                 string device = e.DeviceId.StartsWith("cable:", StringComparison.Ordinal)
                     ? "Kablo " + (World?.Cables.FirstOrDefault(c => "cable:" + c.Id == e.DeviceId)?.Name ?? e.DeviceId.Substring(6))
                     : name + " · " + e.DeviceId.Substring(Math.Min(e.DeviceId.Length, obj.Length + 1));
-                var entry = new SimLogEntry(e.Time, device, e.Message, e.Kind);
-                AddLog(entry);
                 if (e.Kind == AnalogEventKind.Failure)
                 {
                     _sounds.OnEvent(e.Kind, e.DeviceId, e.Message, Simulator.Circuit.Devices.FirstOrDefault(d => d.Id == e.DeviceId));
-                    _failedObjects.Add(obj);
-                    Failure?.Invoke(obj, e.Message);
-                    if (AppSettings.Current.PauseOnFailure) Pause();
+                    RaiseFault(e.Time, obj, device, FaultAreas.OfDevice(e.DeviceId), e.Message, true);   // [u8] burnt: drawn charred
                 }
+                else AddLog(new SimLogEntry(e.Time, device, e.Message, e.Kind));
             }
         }
 
