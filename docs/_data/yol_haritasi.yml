@@ -1941,38 +1941,6 @@ asamalar:
     commit: 802140d4
     dis: '5.3'
     kanit: CoreSim/src/RobotTwin.CoreSim/Analysis/Jobs/StressJob.cs:44; Analysis/AnalysisRunTests.cs:216 (net kuvvet)
-  - id: d6-5
-    baslik: Sensör, kontrolcü, aktüatör ve fizik arası gecikmelerin ölçülmesi
-    ayrinti: Sensör gecikmeleri modelli, zaman çizelgesinde imleçle elle okunuyor; sensör→kod→aktüatör gecikmesini kendiliğinden ölçen rapor yok.
-    alan: Çoklu fizik
-    oncelik: P1
-    durum: kismen
-    dis: '6.5'
-    kanit: docs/gelistirici/YOL_HARITASI.md:210 (sensör gecikmesi), :369 (birleşik zaman çizelgesi)
-  - id: d7-3
-    baslik: Motor sürücüsü, PWM ve anahtarlama devrelerinin doğrulanması
-    ayrinti: MOSFET, motor kalkışı ve step doğrulandı; L298N, DRV8833, TB6612 ve PWM'li köprü akımı referansla karşılaştırılmadı; regülatör ortalamalı model.
-    alan: Devre ve PCB
-    oncelik: P1
-    durum: kismen
-    dis: '7.3'
-    kanit: docs/kullanim/12-dogrulama.md:287-293 (motor kalkışı, MOSFET, step motor)
-  - id: d8-2
-    baslik: ESP32 hız iddialarının gerçek firmware ile doğrulanması
-    ayrinti: Hız yalnız yerleşik şablonlarla ölçüldü (--esp32-compare, --perf-check); yoğun hesaplı ve gerçek projelerden firmware ile ölçüm tablosu yok.
-    alan: Gömülü
-    oncelik: P1
-    durum: kismen
-    dis: '8.2'
-    kanit: docs/gelistirici/ESP32_MODLARI.md:87 (donanım modu 1,2–8, hızlı mod 1,7–15 kat)
-  - id: d8-4
-    baslik: Kesme, zamanlayıcı, PWM, ADC ve GPIO zamanlama doğruluğu
-    ayrinti: AVR çevrim sayımlı, ESP32 donanım modu ve Pico PIO çevrim düzeyinde testli; hızlı modda (ESP32, Pico, STM32) komut düzeyinde zamanlama yok.
-    alan: Gömülü
-    oncelik: P1
-    durum: kismen
-    dis: '8.4'
-    kanit: docs/kullanim/12-dogrulama.md:299-311; docs/gelistirici/ESP32_MODLARI.md:14
   - id: d10-2
     baslik: İçe aktarılan geometride ölçek ve birim tutarlılığı
     ayrinti: STEP birimini OCCT çeviriyor; STL mm, OBJ/PLY metre sabit sayılıyor. CoreSim'deki MeshUnits arayüzde seçilemiyor; olağan dışı boyuta uyarı yok.
@@ -1991,14 +1959,6 @@ asamalar:
     tarih: 2026-12-01
     dis: '10.3'
     kanit: Studio/RobotWin.Studio/World/WorldScene.Collision.cs:13 (Görünüm → Çarpışma şekilleri)
-  - id: d15-1
-    baslik: Direct3D 11 çizicinin kararlılığı ve GPU uyumluluğu
-    ayrinti: FL 11.0/10.1, WARP ve aygıt kaybında WPF'ye dönüş, CI'da WARP ile --render-test var; farklı GPU ve sürücülerde uyumluluk denemesi yok
-    alan: Render
-    oncelik: P1
-    durum: kismen
-    dis: '15.1'
-    kanit: Studio/RobotWin.Studio/Render/GpuRenderer.cs:246; Render/GpuViewport.cs:64-65; .github/workflows/ci.yml:76-81
   - id: d15-2
     baslik: Grafik ayarlarının fiziği değiştirmediğinin doğrulanması
     ayrinti: 'Fizik CoreSim''de, çizimden ayrı; test yok. Kamera karesi 3B kalite profiliyle GPU''da çiziliyor, 35 ms''yi aşınca gecikiyor: sonuç ayara ve makineye bağlı'
@@ -2026,14 +1986,6 @@ asamalar:
     tarih: 2026-12-01
     dis: '17.1'
     kanit: tools/build-installer.ps1:198-213; .github/workflows/release.yml:58-75
-  - id: d18-2
-    baslik: ROS saati ile simülasyon saatinin uyumu
-    ayrinti: /clock simülasyon zamanını yayımlıyor, damgalar ona göre, use_sim_time destekli; yerine geçen sunucuyla test var, gerçek ROS 2'de denenmedi
-    alan: ROS 2
-    oncelik: P1
-    durum: kismen
-    dis: '18.2'
-    kanit: CoreSim/tests/RobotTwin.CoreSim.Tests/RosBridgeTests.cs:92-140
   - id: d19-8
     baslik: Eski projelerin yeni sürümde açılıp çalışması
     ayrinti: Biçim sürümü ve eski JSON/rtwin açılışı sınanıyor; 1.x ve 0.8.0'ın kaydettiği gerçek dosyaları açıp koşturan bir derlem yok.
@@ -2470,6 +2422,24 @@ asamalar:
     durum: yapilacak
     eski: FMU ikililerini ve C# betiklerini de ayrı süreçte
     not: '0.9''dan taşındı: başkasının dünyasını koşturan başsız ve AI kullanımının güvenliği, 0.10''un platform hedefiyle birlikte.'
+  - id: d18-2
+    baslik: ROS saati ile simülasyon saatinin uyumu
+    ayrinti: /clock simülasyon zamanını yayımlıyor, damgalar ona göre, use_sim_time destekli; yerine geçen sunucuyla test var, gerçek ROS 2'de denenmedi
+    alan: ROS 2
+    oncelik: P1
+    durum: kismen
+    dis: '18.2'
+    kanit: CoreSim/tests/RobotTwin.CoreSim.Tests/RosBridgeTests.cs:92-140
+    not: '0.9''dan taşındı: gerçek bir ROS 2 (rosbridge) kurulumuyla CI''da deneme; uygulamada deneysel diye işaretli (d21-3). 0.10''un platform hedefiyle.'
+  - id: d6-5
+    baslik: Sensör, kontrolcü, aktüatör ve fizik arası gecikmelerin ölçülmesi
+    ayrinti: Sensör gecikmeleri modelli, zaman çizelgesinde imleçle elle okunuyor; sensör→kod→aktüatör gecikmesini kendiliğinden ölçen rapor yok.
+    alan: Çoklu fizik
+    oncelik: P1
+    durum: kismen
+    dis: '6.5'
+    kanit: docs/gelistirici/YOL_HARITASI.md:210 (sensör gecikmesi), :369 (birleşik zaman çizelgesi)
+    not: '0.9''dan taşındı: sensör → kod → eyleyici gecikmesini kendiliğinden ölçen rapor, 0.10''un makinece okunan raporlarıyla (api-rapor) birlikte.'
 - id: s011
   surum: '0.11'
   ad: Proje yapısı ve arayüz
@@ -3384,6 +3354,15 @@ asamalar:
     alan: Sıvı ve ısı
     oncelik: P2
     durum: yapilacak
+  - id: d7-3
+    baslik: Motor sürücüsü, PWM ve anahtarlama devrelerinin doğrulanması
+    ayrinti: MOSFET, motor kalkışı ve step doğrulandı; L298N, DRV8833, TB6612 ve PWM'li köprü akımı referansla karşılaştırılmadı; regülatör ortalamalı model.
+    alan: Devre ve PCB
+    oncelik: P1
+    durum: kismen
+    dis: '7.3'
+    kanit: docs/kullanim/12-dogrulama.md:287-293 (motor kalkışı, MOSFET, step motor)
+    not: '0.9''dan taşındı: L298N, DRV8833, TB6612 ve PWM köprü akımının referansla karşılaştırılması, 0.12''nin bağımsız referanslarla doğrulama hedefinin kendisi.'
 - id: s013
   surum: '0.13'
   ad: Performans ve donanım
@@ -3508,6 +3487,24 @@ asamalar:
     oncelik: P2
     durum: yapilacak
     not: '0.9''dan taşındı: olay anlarında sıklaşan kayıt düzgün örneklemeye dayanan FFT, belirsizlik bandı ve adım denetimini değiştirir; kaldığı yerden sürdürme ve çekirdeklere dağıtma 0.13''ün hedefi.'
+  - id: d15-1
+    baslik: Direct3D 11 çizicinin kararlılığı ve GPU uyumluluğu
+    ayrinti: FL 11.0/10.1, WARP ve aygıt kaybında WPF'ye dönüş, CI'da WARP ile --render-test var; farklı GPU ve sürücülerde uyumluluk denemesi yok
+    alan: Render
+    oncelik: P1
+    durum: kismen
+    dis: '15.1'
+    kanit: Studio/RobotWin.Studio/Render/GpuRenderer.cs:246; Render/GpuViewport.cs:64-65; .github/workflows/ci.yml:76-81
+    not: '0.9''dan taşındı: farklı GPU ve sürücülerde deneme donanım ister; WARP ve aygıt kaybında WPF''ye dönüş CI''da sınanıyor. 0.13''ün donanım hedefiyle.'
+  - id: d8-2
+    baslik: ESP32 hız iddialarının gerçek firmware ile doğrulanması
+    ayrinti: Hız yalnız yerleşik şablonlarla ölçüldü (--esp32-compare, --perf-check); yoğun hesaplı ve gerçek projelerden firmware ile ölçüm tablosu yok.
+    alan: Gömülü
+    oncelik: P1
+    durum: kismen
+    dis: '8.2'
+    kanit: docs/gelistirici/ESP32_MODLARI.md:87 (donanım modu 1,2–8, hızlı mod 1,7–15 kat)
+    not: '0.9''dan taşındı: gerçek ve yoğun firmware ile ölçüm ESP-IDF araç zinciriyle yapılır; hız tablosu 0.13''ün performans ölçümleriyle.'
 - id: sonra
   surum: Sonra
   ad: Ertelenenler ve büyük genişlemeler
@@ -3676,3 +3673,12 @@ asamalar:
     oncelik: P2
     durum: yapilacak
     eski: Kod imzalama sertifikası
+  - id: d8-4
+    baslik: Kesme, zamanlayıcı, PWM, ADC ve GPIO zamanlama doğruluğu
+    ayrinti: AVR çevrim sayımlı, ESP32 donanım modu ve Pico PIO çevrim düzeyinde testli; hızlı modda (ESP32, Pico, STM32) komut düzeyinde zamanlama yok.
+    alan: Gömülü
+    oncelik: P1
+    durum: kismen
+    dis: '8.4'
+    kanit: docs/kullanim/12-dogrulama.md:299-311; docs/gelistirici/ESP32_MODLARI.md:14
+    not: '0.9''dan taşındı: hızlı modda komut düzeyinde zamanlama yeni bir yonga emülatörü ister (ESP32''de donanım uyumlu mod ve Pico PIO zaten çevrim düzeyinde); uygulamada deneysel diye işaretli (d21-3).'
