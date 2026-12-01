@@ -44,6 +44,23 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         [Fact]
+        public void AnUnknownPartNamesTheLikelyOneAndThoseLikeIt()
+        {
+            // [api-part] "Part 'cap-100ue' not found" alone: the library has some 600 ids
+            using var w = new ApiSession();
+            Assert.Null(Request(w, "world.load", "{\"example\":\"empty\",\"firmware\":false}")["error"]);
+            var r = Request(w, "world.edit", "{\"ops\":[{\"op\":\"add_part\",\"part\":\"cap-100ue\"}]}");
+            Assert.Equal("unknown_part", (string)r["error"]!["data"]!["reason"]!);
+            Assert.Contains("did you mean 'ecap-100u'?", (string)r["error"]!["message"]!);
+
+            using var c = new ApiSession();
+            Assert.Null(Request(c, "circuit.new", "{}")["error"]);
+            string m = (string)Request(c, "circuit.edit", "{\"ops\":[{\"op\":\"add_part\",\"part\":\"18650\"}]}")["error"]!["message"]!;
+            Assert.Contains("bat-18650", m);
+            Assert.Contains("parts.list", m);
+        }
+
+        [Fact]
         public void AnUnknownNodeIsNotFoundWithTheNetsThereAre()
         {
             // [api-node] a mistyped net, or a pin left unconnected (it has no net), was an internal error: "ArgumentException"

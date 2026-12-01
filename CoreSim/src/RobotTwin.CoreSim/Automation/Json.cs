@@ -117,6 +117,59 @@ namespace RobotTwin.CoreSim.Automation
         /// [api-fields] An edit's fields against the ones it reads: a field it does not know ("positon") is refused, naming
         /// the likely one and the ones it takes, where before it was quietly left out and the edit did something else.
         /// </summary>
+        /// <summary>
+        /// [api-part] A part id the library has not: the closest id when it is a slip away ("cap-100ue" → "ecap-100u") and
+        /// the ids that hold what was typed or its longest piece ("100u"), not ten names from the top of a 600-part list.
+        /// It said only "Part 'cap-100ue' not found".
+        /// </summary>
+        public static ApiException UnknownPart(string typed, IEnumerable<string> ids)
+        {
+            var all = ids.Where(i => !string.IsNullOrEmpty(i)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            string lower = typed.ToLowerInvariant();
+            // an id holding all of what was typed ("18650" → "bat-18650") is the likeliest, the shortest such first
+            var holding = all.Where(i => i.IndexOf(typed, StringComparison.OrdinalIgnoreCase) >= 0).OrderBy(i => i.Length).ToList();
+            string? close = holding.FirstOrDefault();
+            if (close == null)
+            {
+                // else the nearest by letters, a tie going to the one sharing the longest run ("cap-100ue" → "ecap-100u", not "cap-100p")
+                int limit = Math.Max(2, lower.Length / 3);
+                close = all.Select(i => (Id: i, Cost: Distance(lower, i.ToLowerInvariant()), Run: LongestRun(lower, i.ToLowerInvariant())))
+                    .Where(x => x.Cost <= limit).OrderBy(x => x.Cost).ThenByDescending(x => x.Run).Select(x => x.Id).FirstOrDefault();
+                foreach (var piece in typed.Split(new[] { '-', '_', ' ', '.' }, StringSplitOptions.RemoveEmptyEntries).Where(x => x.Length >= 3).OrderByDescending(x => x.Length))
+                {
+                    holding = all.Where(i => i.IndexOf(piece, StringComparison.OrdinalIgnoreCase) >= 0).OrderBy(i => i.Length).ToList();
+                    if (holding.Count > 0) break;
+                }
+            }
+
+            if (close != null) holding.Remove(close);
+            string text = "Part '" + typed + "' not found" + (close != null ? " — did you mean '" + close + "'?" : string.Empty)
+                          + (holding.Count > 0 ? " (like it: " + string.Join(", ", holding.Take(10)) + (holding.Count > 10 ? ", … " + holding.Count + " in all" : string.Empty) + ")" : string.Empty)
+                          + "; parts.list {query} searches the library";
+            return new ApiException(NotFound, text, "unknown_part");
+        }
+
+        /// <summary>The longest run of letters two names share.</summary>
+        private static int LongestRun(string a, string b)
+        {
+            int best = 0;
+            var prev = new int[b.Length + 1];
+            for (int i = 1; i <= a.Length; i++)
+            {
+                var cur = new int[b.Length + 1];
+                for (int j = 1; j <= b.Length; j++)
+                {
+                    if (a[i - 1] != b[j - 1]) continue;
+                    cur[j] = prev[j - 1] + 1;
+                    if (cur[j] > best) best = cur[j];
+                }
+
+                prev = cur;
+            }
+
+            return best;
+        }
+
         public static void OnlyFields(JsonObject op, string what, params string[] known)
         {
             foreach (var kv in op)

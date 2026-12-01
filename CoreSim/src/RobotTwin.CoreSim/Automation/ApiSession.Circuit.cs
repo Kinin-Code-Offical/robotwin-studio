@@ -120,7 +120,7 @@ namespace RobotTwin.CoreSim.Automation
                 {
                     string id = J.ReqStr(op, "part");
                     var preset = lib.FindPreset(id);
-                    var def = lib.Find(preset?.PartId ?? id) ?? throw ApiException.Missing("part", id);
+                    var def = lib.Find(preset?.PartId ?? id) ?? throw ApiException.UnknownPart(id, lib.Presets.Select(x => x.Id).Concat(lib.Parts.Select(x => x.Id)));
                     var part = new SchematicPart { Uid = Schematic.NewPartUid(), PartId = def.Id, PresetId = preset?.Id, Rotation = RotationOf(op, 0) };
                     part.RefDes = J.Str(op, "ref") is { } wanted ? FreeRef(doc, wanted, null) : NextRef(doc, def.RefPrefix);
                     SetParams(part, op);

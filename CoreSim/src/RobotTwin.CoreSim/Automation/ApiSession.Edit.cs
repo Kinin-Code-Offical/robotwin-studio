@@ -104,7 +104,8 @@ namespace RobotTwin.CoreSim.Automation
                 case "add_part":
                 {
                     string part = J.ReqStr(op, "part");
-                    if (_host.Library.FindPreset(part) == null && _host.Library.Find(part) == null) throw ApiException.Missing("part", part);
+                    if (_host.Library.FindPreset(part) == null && _host.Library.Find(part) == null)
+                        throw ApiException.UnknownPart(part, _host.Library.Presets.Select(x => x.Id).Concat(_host.Library.Parts.Select(x => x.Id)));
                     var o = doc.AddComponent(_host.Library, part, Pose(op, new WorldPose()));
                     Common(doc, o, op);
                     return o.Id;

@@ -164,7 +164,7 @@ Mekanik tam 1 ms'lik adımlarla ilerler: bir çağrının `dt`'sinden artan sür
 | `scatter` | `shape` (box, sphere, cylinder), `count`=20 (≤2000), `center` [x, y, z], `radius`=1 m, `size_min`=0.05, `size_max`=0.15 m, `seed`=1, `material?`, `fixed`=true — rastgele boy ve yönde engeller dairenin içine birbirine değmeden serpilir; kimliği yapılanların listesidir (daire ayrı tutamazsa daha az) |
 | `refresh_board` | `board` (kart nesnesinin kimliği ya da adı, ya da tasarımının kimliği) — kartın her kopyası yerinde durarak projesinin devresini, PCB'sini ve kodunu alır; kartta artık olmayan bir parçaya giden kablo kaldırılır (robotun kartı robotunu izler) |
 
-Hiçten bir dünya kurmak için boş atölyeden başlayın (`world.load {"example": "empty"}`). Python'da: `sim.parts("motor")`,
+Bir düzenlemenin almadığı alan (`positon`) olası olanıyla reddedilir; bilinmeyen parça kimliği (`cap-100ue`, `18650`) olası parçayla (`ecap-100u`, `bat-18650`) ve benzerleriyle. Hiçten bir dünya kurmak için boş atölyeden başlayın (`world.load {"example": "empty"}`). Python'da: `sim.parts("motor")`,
 `sim.edit([{"op": "add_part", "part": "bat-4aa", "name": "Pil"}, …])`.
 
 ### Adımlama ve olaylar

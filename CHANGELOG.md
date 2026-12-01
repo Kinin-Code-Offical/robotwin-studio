@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- An unknown part id in `world.edit` or `circuit.edit` said only "Part 'cap-100ue' not found" among some 600 ids; it now names the likely part (an id holding what was typed first: `18650` → `bat-18650`; else the nearest by letters, a tie going to the longest shared run: `cap-100ue` → `ecap-100u`), those like it, and points to `parts.list`.
 - `sensor.add` with its settings nested in `"params": {...}` (as `world.edit` nests a part's) kept them as one setting named `params`, so the sensor ran on its defaults; nested settings are now taken.
 - **The dew point came out 0.45 K low:** vapour was compared as densities at two temperatures (the room's and the surface's); condensation and evaporation are now worked out at the same partial pressure, and the dew point is the Magnus–Sonntag formula's within 0.02 K (16.71 °C at 25 °C and 60 %). Dew no longer forms on a face resting on the floor or another part: a block on the floor gathered 6/5 of the heat–mass analogy's rate, now exactly it.
 - `drive.differential` on a vehicle turns about its driven wheels' track (it took the body's width: on the line follower 0.13 m where the wheels stand 0.162 m apart, so an asked 1 rad/s turn came out about 0.83 rad/s; now 1.03).

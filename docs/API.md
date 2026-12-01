@@ -213,7 +213,7 @@ The edits of `world.edit` (positions in m, angles in degrees, an object by its i
 | `scatter` | `shape` (box, sphere, cylinder), `count`=20 (≤2000), `center` [x, y, z], `radius`=1 m, `size_min`=0.05, `size_max`=0.15 m, `seed`=1, `material?`, `fixed`=true — obstacles of random size and direction strewn apart within the circle; its id is the list of the ones made (fewer when the circle cannot keep them apart) |
 | `refresh_board` | `board` (a board object's id or name, or its design's id) — every copy of the board takes its project's circuit, PCB and code where it stands; a cable to a part the board no longer has is dropped (a robot's board follows its robot) |
 
-A field an edit does not take (`positon`) is refused with the likely one; so is a part parameter a slip away from one of the part's (`resistanse`). Start from the empty workshop (`world.load {"example": "empty"}`) to build a world from nothing. In Python: `sim.parts("motor")`,
+A field an edit does not take (`positon`) is refused with the likely one; an unknown part id (`cap-100ue`, `18650`) with the likely part (`ecap-100u`, `bat-18650`) and those like it; so is a part parameter a slip away from one of the part's (`resistanse`). Start from the empty workshop (`world.load {"example": "empty"}`) to build a world from nothing. In Python: `sim.parts("motor")`,
 `sim.edit([{"op": "add_part", "part": "bat-4aa", "name": "Pil"}, …])`.
 
 ### Stepping and events
