@@ -51,6 +51,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The user guide named an "Add feature" button the inspector no longer has; it is **Add component** everywhere now, and the attach tool's menu line for a motor's shaft is quoted as the app shows it.
+- The documentation check compares the guide's buttons, tabs, menus, boxes and settings with the texts the app shows (its strings and XAML values, comments left out; for the English guide only the language pack's translations of texts still in the app), so a renamed control can no longer hide behind a code comment.
 - Saving a PLC program that does not build asks first (or, from an editor window, says so at once) instead of being found at the next run as a PLC in STOP; a running PLC keeps its old program, as a real one refuses such a download.
 - An HMI element bound to a misspelt variable no longer stays dead without a word.
 - In the app a machine's or a PLC's fault was only a warning and a broken joint neither marked its object nor paused the run with Pause simulation on fault on; both are failures now, as they already were in headless and API runs.

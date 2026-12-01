@@ -8,7 +8,7 @@
 
 ## Denetçi: nesnenin özellikleri
 
-Sağdaki **Denetçi** seçili nesnenin yalnızca gerçekten kullandığı bölümleri gösterir: önce ad, konum ve yön, fizik (sabitlik, malzeme, kütle), boyut ve görünüş; sonra nesnenin türüne özgü bölümler (kart, bileşen, kanat bağlantısı, kabuk, anahtar, kumanda). Bir gövdeye eklenebilen ek fizikler (**Kabuk**, **Basınçlı kap**, **Kurtarma paraşütü**, **Hava (özel ayar)**, **Davranış**) yalnızca açıksa görünür ve başlıklarında **Kaldır** vardır; diğerleri **Özellikler → Özellik ekle ▾** menüsündedir.
+Sağdaki **Denetçi** seçili nesnenin yalnızca gerçekten kullandığı bölümleri gösterir: önce ad, konum ve yön, fizik (sabitlik, malzeme, kütle), boyut ve görünüş; sonra nesnenin türüne özgü bölümler (kart, bileşen, kanat bağlantısı, kabuk, anahtar, kumanda). Bir gövdeye eklenebilen ek fizikler (**Kabuk**, **Basınçlı kap**, **Kurtarma paraşütü**, **Hava (özel ayar)**, **Davranış**) yalnızca açıksa görünür ve başlıklarında **Kaldır** vardır; diğerleri **Özellikler → Bileşen ekle** menüsündedir.
 
 Denetçi bileşen kartlarından oluşur: **Konum ve yön**, **Fizik**, nesnenin türüne göre kinematik, araç, kabuk gibi bölümler. Kartın başlığına tıklamak onu katlar (uygulama açık kaldıkça hatırlanır). Başlıktaki ⋮ menüsü: **Konum ve yön** kartında konumu / dönüşü kopyala ve başka bir parçaya yapıştır, dönüşü sıfırla, zemine indir; **Fizik** kartında sıfırla; her kartta hepsini katla / aç. **Bileşen ekle** aranabilir bir liste açar: yazdıkça süzülür, kategoriler kendi listesini açar, Enter ilkini ekler; üzerine gelinen bileşenin ne eklediği listenin altında yazar. Eklenen bileşen kendi kartında açık gelir, görünüm ona kayar ve kart bir an vurgulanır: ayarları (kabukta duvar ve kablo delikleri, paraşütte kanopi çapı ve açılma zamanı, kapta gaz ve lüle…) hemen oradadır. Bir eklemin yayı, yatağı ya da dişli bağı **Mekanik bağlantılar** kartında o eklemin altında açılır. Bileşen, kartın başlığındaki **Kaldır** ya da ⋮ → **Bileşeni kaldır** ile çıkar. Başlıktaki **?** kılavuzu o bileşenin bölümünde açar (kendi bölümü olmayan kartta kılavuzda adını arar). Kabuk, basınçlı kap, paraşüt ve arıza senaryosunun başlığında bir kutu vardır: işareti kaldırınca bileşen kapanır, çalıştırmada hiç yokmuş gibi davranılır (kabuk yeniden dolu gövde olur), ama ayarları saklanır ve kutu yeniden işaretlenince aynen geri gelir. Bu bileşenlerin ⋮ menüsünde **Bileşeni kopyala** ve **Değerleri yapıştır** vardır; kopyalanan bileşeni taşıyabilen ama henüz taşımayan bir parçada herhangi bir kartın ⋮ menüsü **Yeni bileşen olarak yapıştır** sunar (kabuk yalnız kutuya, kap ve kabuk aynı gövdeye birlikte gelmez). **Fizik** kartının ⋮ menüsü sabitliği, malzemeyi, doluluğu, kütleyi, sönümü ve kilitleri kopyalayıp başka parçaya yapıştırır.
 
@@ -92,7 +92,7 @@ Bu örnekte bir pil bir motoru, motor da bir tekerleği döndürecek.
 2. **Parçalar** sekmesinde aramaya `pil` yazın ve **4×AA Pil 6 V**'u ekleyin. Sonra `motor` yazıp **TT Redüktörlü Motor 1:48**'i ekleyin.
 3. Motoru seçin. Sağdaki **Fizik** bölümünde **Sabit (zemine/masaya sabitlenmiş)** anahtarını açın. Böylece motor dönerken yerinden kaçmaz.
 4. **Mekanik** sekmesinden bir **Tekerlek** ekleyin.
-5. Tekerlek seçiliyken **Bağla** aracını (B) seçin ve motora tıklayın. Açılan menüden **"Motor miline sabitle (birlikte döner)"** seçeneğini seçin.
+5. Tekerlek seçiliyken **Bağla** aracını (B) seçin ve motora tıklayın. Açılan menüden motorun miline takan satırı seçin ("… · Miline tak: ucu miline oturur, birlikte döner").
 6. **Kablo çek** aracını (K) seçin. Pilin `+` pinine, sonra motorun bir pinine tıklayın. Aynısını pilin `−` pini ve motorun diğer pini için yapın. Fare bir pinin üstündeyken pinin adı, canlı gerilimi ve kaç kablo bağlı olduğu görünür.
 7. **Dünyayı çalıştır** (F5). Motor döner, tekerlek döner, motor sesi duyulur.
 8. Alttaki **Kablolar ve ölçümler** sekmesinde her kablonun akımını, gücünü ve yük yüzdesini görün.
@@ -133,7 +133,7 @@ Her parçanın katı gövdesi kendi 3D modelinden çıkarılır: yuvarlak bir mo
 
 ### Basınçlı kaplar ve roketler
 
-**Mekanik → Basınçlı kaplar ve roketler** bölümünde PET şişe (su roketi), hava tankı, katı yakıtlı motor ve roket kanatçığı vardır. Silindir, kutu veya küre bir gövdeyi denetçide **Özellik ekle → Basınçlı kap (gaz fiziği)** ile basınçlı kap yapabilirsiniz:
+**Mekanik → Basınçlı kaplar ve roketler** bölümünde PET şişe (su roketi), hava tankı, katı yakıtlı motor ve roket kanatçığı vardır. Silindir, kutu veya küre bir gövdeyi denetçide **Bileşen ekle → Basınçlı kap (gaz fiziği)** ile basınçlı kap yapabilirsiniz:
 
 - **Gaz, basınç, iç hacim, duvar, su:** kabın içindekiler. Gaz ideal gaz yasasıyla (p·V = m·R·T) hesaplanır.
 - **Lüle:** boğaz ve çıkış çapı, jetin çıktığı yüz. Akış izentropiktir; basınç oranı yeterince yüksekse boğazda ses hızına ulaşır, genişleyen lüle gazı süpersonik hızlandırır. İtki ṁ·vₑ + (pₑ − pₐ)·Aₑ olarak gövdeye lülenin olduğu yerden uygulanır.
@@ -157,7 +157,7 @@ E-kibrit, motorun **Ateşleme** ayarında seçilir ya da motora mekanik olarak b
 
 ### Paraşüt
 
-Herhangi bir gövdeye denetçide **Özellik ekle → Kurtarma paraşütü** ile paraşüt verin ve **Kanopi çapı (m)** girin. Paraşüt, altimetre tırmanmanın bittiğini görünce (ya da **Açılma zamanı**nda) atılır. Kanopi, ipler gerilince dolma süresiyle açılır; açılma şoku ve iniş hızı fizikten çıkar. Çalışırken kanopi sahnede çizilir.
+Herhangi bir gövdeye denetçide **Bileşen ekle → Kurtarma paraşütü** ile paraşüt verin ve **Kanopi çapı (m)** girin. Paraşüt, altimetre tırmanmanın bittiğini görünce (ya da **Açılma zamanı**nda) atılır. Kanopi, ipler gerilince dolma süresiyle açılır; açılma şoku ve iniş hızı fizikten çıkar. Çalışırken kanopi sahnede çizilir.
 
 ![Katı yakıtlı roket rampada: karton gövde, kanatçıklar, pil ve fırlatma anahtarı](../images/world-rocket-pad.png)
 
@@ -440,7 +440,7 @@ Yağın sıkışmasıyla oluşan basınç dalgaları milisaniyenin altında sön
 
 ### Arıza senaryoları
 
-Fotosel, sınır anahtarı, pnömatik silindir ve Modbus modülü, denetçide **Özellik ekle → Arıza senaryosu** ile belli bir anda bozulabilir: kirli lens (menzil düşer), takılı ya da ölü çıkış, yapışık kontak, kırık kol, conta kaçağı, takılı valf, düşük besleme, kopuk ağ. **Başlama zamanı** ve varsa **büyüklüğü** (kalan menzil, kaçak, basınç) ayarlanır; arıza başlayınca **Olaylar**'a yazılır. Böylece PLC programının arızaya tepkisi (sonsuza dek bekleyen bir adım, zaman aşımı alarmı) gerçek arızadan önce denenir.
+Fotosel, sınır anahtarı, pnömatik silindir ve Modbus modülü, denetçide **Bileşen ekle → Arıza senaryosu** ile belli bir anda bozulabilir: kirli lens (menzil düşer), takılı ya da ölü çıkış, yapışık kontak, kırık kol, conta kaçağı, takılı valf, düşük besleme, kopuk ağ. **Başlama zamanı** ve varsa **büyüklüğü** (kalan menzil, kaçak, basınç) ayarlanır; arıza başlayınca **Olaylar**'a yazılır. Böylece PLC programının arızaya tepkisi (sonsuza dek bekleyen bir adım, zaman aşımı alarmı) gerçek arızadan önce denenir.
 
 Hidrolik tarafın arızaları sağlam devreyle aynı debi dengesinden geçer:
 - **Hidrolik silindir:** takılı valf (sürgü olduğu yerde kalır), iç kaçak (aşınmış piston contası, L/(dk·bar): yük altında yavaşlar, uçta dururken de yağ çeker ve yağı ısıtır; emniyetten dönen debi o kadar azalır).
@@ -548,7 +548,7 @@ Kapak (kutu kapağı) ayrıca **vidalı** işaretlenebilir; kenara oturduğunda 
 
 ### Dişli, kayış ve vidalı mil
 
-Menteşeyle ya da kızakla bağlı bir parçayı seçip **Özellik ekle ▾ → Dişli, kayış, vidalı mil, kam** ile dünyadaki başka bir eklemi seçin, sonra türünü:
+Menteşeyle ya da kızakla bağlı bir parçayı seçip **Bileşen ekle → Dişli, kayış, vidalı mil, kam** ile dünyadaki başka bir eklemi seçin, sonra türünü:
 
 | Tür | Eklemler | Ne olur |
 | --- | --- | --- |
@@ -567,11 +567,11 @@ Bağ bir motor değil, bir kısıttır: iki eklem birlikte hareket eder ve sür�
 
 ### Yay ve sönüm
 
-Menteşeyle ya da kızakla bağlı bir parçaya **Özellik ekle ▾ → Yay ve sönüm** ile eklemin kendi yayı verilir. Menteşede bu bir burulma yayıdır (**N·mm/°**), kızakta helezon yay (**N/mm**). Katalogdaki yay sabiti olduğu gibi girilir. Yay, eklemi **serbest konumuna** çeker ve motorla birlikte çalışır: geri dönüş yaylı bir kolu tutan motor, yayın k·θ torkunu taşır. **Sönüm** hızla orantılı bir frendir (amortisör, gaz yay, kapı kapatıcı). Yay örtük çözülür, bu yüzden çok sert yay da kararlı kalır. Kızakta 1 kg kütle 1000 N/m yayda 9,81 mm sarkar ve 199 ms periyotla salınır; kritik sönümle hiç aşmadan yerine oturur. Çalışırken **Canlı ölçüm** yayın torkunu ya da kuvvetini ve eklemin konumunu gösterir.
+Menteşeyle ya da kızakla bağlı bir parçaya **Bileşen ekle → Yay ve sönüm** ile eklemin kendi yayı verilir. Menteşede bu bir burulma yayıdır (**N·mm/°**), kızakta helezon yay (**N/mm**). Katalogdaki yay sabiti olduğu gibi girilir. Yay, eklemi **serbest konumuna** çeker ve motorla birlikte çalışır: geri dönüş yaylı bir kolu tutan motor, yayın k·θ torkunu taşır. **Sönüm** hızla orantılı bir frendir (amortisör, gaz yay, kapı kapatıcı). Yay örtük çözülür, bu yüzden çok sert yay da kararlı kalır. Kızakta 1 kg kütle 1000 N/m yayda 9,81 mm sarkar ve 199 ms periyotla salınır; kritik sönümle hiç aşmadan yerine oturur. Çalışırken **Canlı ölçüm** yayın torkunu ya da kuvvetini ve eklemin konumunu gösterir.
 
 ### Rulman ve yatak
 
-**Özellik ekle ▾ → Rulman / yatak** ile eklemin döndüğü ya da kaydığı yatak seçilir. Yatağın sürtünmesi taşıdığı yükle artar. Menteşede sürtünme torku μ × yük × delik çapı / 2'dir (SKF'nin basitleştirilmiş sürtünme momenti). Kızakta sürtünme kuvveti μ × raya dik yüktür.
+**Bileşen ekle → Rulman / yatak** ile eklemin döndüğü ya da kaydığı yatak seçilir. Yatağın sürtünmesi taşıdığı yükle artar. Menteşede sürtünme torku μ × yük × delik çapı / 2'dir (SKF'nin basitleştirilmiş sürtünme momenti). Kızakta sürtünme kuvveti μ × raya dik yüktür.
 
 | Menteşe | μ | Kızak | μ |
 | --- | --- | --- | --- |
@@ -633,7 +633,7 @@ Sabit parça yerinde kalır, öteki parça olabildiğince az hareketle yerine ot
 
 İlişkiler parçayı yerleştirir; çalışırken parçayı tutan eklemdir. Bir ya da hiç serbestlik kaldığında **İlişkilerden eklem kur** düğmesi o eklemi kurar: dönmek kaldıysa ekseninde menteşe, kaymak kaldıysa kızak, hiçbiri kalmadıysa sabit bağlantı. Öteki ilişkilerle çelişen bir ilişki eklenmez ve çeliştiği ilişkiler adıyla yazılır. Bir parçayı sürüklediğinizde ona bağlı parçalar da ilişkileriyle birlikte gelir.
 
-Fizik bir animasyon değildir. Dişliler ve vida kısıt çözücüyle bağlanır (sanayideki çok gövdeli dinamik programları da böyle yapar). Motorun torkunu yük, verim, boşluk ve rulman sürtünmesi belirler. Dişlerin birbirine tek tek değmesini çarpışmayla çözmek hem yavaş hem kararsız olurdu; dişliler bu yüzden kendi gövdelerinde değil, kavrama kısıtında buluşur. Kendi 3B modelinizi kullanmak isterseniz **Bağla** aracıyla menteşe ya da kızak kurun, sonra **Özellik ekle → Dişli, kayış, vidalı mil, kam** ile eşleyin. Fizik aynı yoldan çalışır.
+Fizik bir animasyon değildir. Dişliler ve vida kısıt çözücüyle bağlanır (sanayideki çok gövdeli dinamik programları da böyle yapar). Motorun torkunu yük, verim, boşluk ve rulman sürtünmesi belirler. Dişlerin birbirine tek tek değmesini çarpışmayla çözmek hem yavaş hem kararsız olurdu; dişliler bu yüzden kendi gövdelerinde değil, kavrama kısıtında buluşur. Kendi 3B modelinizi kullanmak isterseniz **Bağla** aracıyla menteşe ya da kızak kurun, sonra **Bileşen ekle → Dişli, kayış, vidalı mil, kam** ile eşleyin. Fizik aynı yoldan çalışır.
 
 ### Kol kinematiği: ileri ve ters kinematik
 

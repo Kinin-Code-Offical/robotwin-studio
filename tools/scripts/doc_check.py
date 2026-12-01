@@ -5,6 +5,10 @@
   2. The .NET version: `.NET N` and `netN.0` say the version the projects target.
   3. Menu paths: each step of a **A → B → C** path in the user guide is a text the app shows (the Turkish guide against
      the app's sources, the English guide against the English language pack as well).
+  4. [d1] Buttons, tabs, menus, boxes and settings: a name in bold followed by "düğmesi", "sekmesi", "menüsü" … ("button",
+     "tab", "menu" … in the English guide) is a text the app shows too.
+  The app's texts are its string literals and XAML values, comments left out (a name kept only in a comment, such as the
+  old "Özellik ekle", is not on screen), and for the English guide the language pack's translations of those texts.
 
 Exit code 1 with --check when anything is off (CI). Intentional exceptions are listed in IGNORE below, with why.
 
@@ -30,7 +34,17 @@ IGNORE_STEPS = {
     "Uygulamalar", "RobotWin Studio", "Değiştir", "Apps", "Modify", "COMx", "Ek bilgi", "More info", "Yine de çalıştır", "Run anyway",
     # a status line the app writes with numbers in it ("NET → osiloskop CH1")
     "osiloskop CH1", "oscilloscope CH1",
+    # the English interface's names in the Turkish guide, for a first start in English ("General → Language")
+    "General", "Language",
 }
+
+# [d1] The guide's history chapter names the interface as it was then.
+SKIP_UI = {"11-yenilikler.md", "11-whats-new.md"}
+# [d1] A bold name and the word after it that makes it a control ("**Kaydet** düğmesi", "the **Save** button").
+CONTROL_TR = re.compile(r"\*\*([^*\n]{2,60}?)\*\*(?:['’][a-zçğıöşü]+)? (?:düğme(?:si|sine|siyle|sinden|leri|lerine)|sekme(?:si|sinde|sine|sinden|leri)|menü(?:sü|sünde|süne|sünden)|kutu(?:su|suna|sunu|sunda)|seçene(?:ği|ğini|ğiyle|ğinde)|ayar(?:ı|ını|ıyla|ında)|anahtar(?:ı|ını|ıyla))\b")
+CONTROL_EN = re.compile(r"\*\*([^*\n]{2,60}?)\*\* (?:button|tab|menu|box|check box|checkbox|toggle|option|setting|switch)\b")
+LITERAL = re.compile(r'@"((?:[^"]|"")*)"|"((?:[^"\\\n]|\\.)*)"')
+XAML_VALUE = re.compile(r'="([^"]*)"')
 
 DOCS = [p for p in ROOT.glob("docs/**/*.md") if "archive" not in p.parts] + [ROOT / n for n in ("README.md", "CONTRIBUTING.md", "SECURITY.md")]
 SKIP_VERSION = {"CHANGELOG.md", "11-yenilikler.md", "11-whats-new.md", "YOL_HARITASI.md", "ROADMAP.md"}   # history may name older versions
@@ -62,12 +76,34 @@ def target_major():
     return int(m.group(1)) if m else 0
 
 
+def strip_comments(text):
+    """A C# file without its // comments (a // inside a string stays)."""
+    out = []
+    for line in text.split("\n"):
+        quotes, cut = 0, len(line)
+        for i in range(len(line) - 1):
+            c = line[i]
+            if c == '"' and (i == 0 or line[i - 1] != "\\"):
+                quotes += 1
+            elif c == "/" and line[i + 1] == "/" and quotes % 2 == 0:
+                cut = i
+                break
+        out.append(line[:cut])
+    return "\n".join(out)
+
+
 def corpus(paths):
+    """[d1] The texts the app can show: string literals of its C# (comments left out) and the values in its XAML."""
     text = []
     for base in paths:
         for p in (ROOT / base).rglob("*"):
-            if p.suffix in (".cs", ".xaml") and "builds" not in p.parts:
-                text.append(p.read_text(encoding="utf-8", errors="replace"))
+            if "builds" in p.parts or "obj" in p.parts or "bin" in p.parts:
+                continue
+            if p.suffix == ".cs":
+                for m in LITERAL.finditer(strip_comments(p.read_text(encoding="utf-8", errors="replace"))):
+                    text.append(m.group(1) if m.group(1) is not None else m.group(2))
+            elif p.suffix == ".xaml":
+                text.extend(XAML_VALUE.findall(p.read_text(encoding="utf-8", errors="replace")))
     return "\n".join(text)
 
 
@@ -83,7 +119,9 @@ def main():
     bold = re.compile(r"\*\*(.+?)\*\*")
     source = corpus(["Studio/RobotWin.Studio", "CoreSim/src"])
     english = json.loads((ROOT / "Studio" / "RobotWin.Studio" / "Lang" / "en.json").read_text(encoding="utf-8"))
-    english_text = source + "\n" + "\n".join(english.get("strings", {}).values()) + "\n" + "\n".join(english.get("patterns", {}).values())
+    # [d1] the pack's translations of texts the app still has (a stale entry, "Özellik ekle ▾" → "Add feature ▾", does not count)
+    used = [v for k, v in english.get("strings", {}).items() if k in source]
+    english_text = source + "\n" + "\n".join(used) + "\n" + "\n".join(english.get("patterns", {}).values())
 
     for doc in DOCS:
         rel = str(doc.relative_to(ROOT)).replace("\\", "/")
@@ -101,8 +139,17 @@ def main():
                 for m in tfm.finditer(line):
                     if int(m.group(1)) != major and int(m.group(1)) >= 5:
                         problems.append(f"{rel}:{no}: 'net{m.group(1)}.0' but the projects target net{major}.0")
-            if doc.parent.name in ("kullanim", "guide"):
+            if doc.parent.name in ("kullanim", "guide") and doc.name not in SKIP_UI:
                 known = english_text if doc.parent.name == "guide" else source
+                # [d1] a control's name: each of "A / B / C", a path is checked below as one
+                for m in (CONTROL_EN if doc.parent.name == "guide" else CONTROL_TR).finditer(line):
+                    if "→" in m.group(1):
+                        continue
+                    for name in m.group(1).split(" / "):
+                        name = name.strip().strip('"“”').strip("…").strip(".,:;").strip()
+                        if len(name) < 2 or name in IGNORE_STEPS or name in known or name + "…" in known:
+                            continue
+                        problems.append(f"{rel}:{no}: '{name}' is not a text the app shows")
                 for m in bold.finditer(line):
                     if "→" not in m.group(1):
                         continue

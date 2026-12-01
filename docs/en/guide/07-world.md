@@ -8,7 +8,7 @@ The **World** page (Ctrl+6) is where everything comes together. Put the boards y
 
 ## Inspector: an object's properties
 
-The **Inspector** on the right shows only the sections the selected object really uses: first its name, position and orientation, physics (fixed, material, mass), size and look, then the sections of its kind (board, component, wing linkage, shell, switch, controller). The extra physics a body can be given (**Shell**, **Pressure vessel**, **Recovery parachute**, **Air (custom setting)**, **Behaviour**) appear only when they are on, with **Remove** in their header; the others are under **Properties → Add feature ▾**.
+The **Inspector** on the right shows only the sections the selected object really uses: first its name, position and orientation, physics (fixed, material, mass), size and look, then the sections of its kind (board, component, wing linkage, shell, switch, controller). The extra physics a body can be given (**Shell**, **Pressure vessel**, **Recovery parachute**, **Air (custom setting)**, **Behaviour**) appear only when they are on, with **Remove** in their header; the others are under **Properties → Add component**.
 
 The inspector is made of component cards: **Position and orientation**, **Physics**, and sections by the object's kind (kinematics, vehicle, shell …). A click on a card's header folds it (remembered while the app runs). The ⋮ menu in the header: on **Position and orientation**, copy the position / rotation and paste it onto another part, reset the rotation, drop to the floor; on **Physics**, reset; on every card, fold / unfold all. **Add component** opens a searchable list: it filters as you type, categories open their own list, Enter adds the first; what the component under the pointer adds is described under the list. An added component arrives in its own card, open, the view scrolls to it and the card is marked for a moment: its settings (a shell's wall and cable holes, a parachute's canopy and opening time, a vessel's gas and nozzle …) are right there. A joint's spring, bearing or gear link opens under that joint in the **Mechanical joints** card. A component comes off with **Remove** in its card's header or ⋮ → **Remove component**. The **?** in the header opens the guide at that component's section (a card without one searches the guide for its name). The shell, pressure vessel, parachute and fault scenario have a box in their header: untick it and the component is off, the run behaves as if it were not there (a shell is a solid body again), but its settings are kept and come back as they were when it is ticked again. These components' ⋮ menu has **Copy component** and **Paste values**; on a part that can carry the copied component but has none yet, any card's ⋮ menu offers **Paste as new component** (a shell only onto a box, never a shell and a vessel on one body). The **Physics** card's ⋮ menu copies fixed, material, infill, mass, damping and frozen axes onto another part.
 
@@ -92,7 +92,7 @@ In this example a battery turns a motor and the motor turns a wheel.
 2. In the **Parts** tab search for `battery` and add **4×AA Battery 6 V**. Then search `motor` and add **TT Gear Motor 1:48**.
 3. Select the motor. In the **Physics** section on the right switch on **Fixed (anchored to the ground/table)**, so the motor does not run away while turning.
 4. Add a **Wheel** from the **Mechanical** tab.
-5. With the wheel selected, take the **Attach** tool (B) and click the motor. In the menu that opens choose **"… · fix to Motor shaft where it is (rotates with it)"**.
+5. With the wheel selected, take the **Attach** tool (B) and click the motor. In the menu that opens choose the line that puts it on the motor's shaft ("… · Put on the shaft: its end sits on the shaft, they turn together").
 6. Take the **Draw cable** tool (K). Click the battery's `+` pin, then a pin of the motor. Do the same for the battery's `−` pin and the motor's other pin. With the mouse over a pin you see its name, live voltage and how many cables are connected.
 7. **Run the world** (F5). The motor turns, the wheel turns, you hear the motor.
 8. In the **Cables and measurements** tab below, see each cable's current, power and load percentage.
@@ -133,7 +133,7 @@ Every part's rigid body comes from its own 3D model: a round motor can rolls, a 
 
 ### Pressure vessels and rockets
 
-The **Mechanical → Pressure vessels and rockets (gas physics)** section has a PET bottle (water rocket), an air tank, a solid-propellant motor and a rocket fin. Any cylinder, box or sphere body becomes a vessel with **Add feature → Pressure vessel (gas physics)** in the inspector:
+The **Mechanical → Pressure vessels and rockets (gas physics)** section has a PET bottle (water rocket), an air tank, a solid-propellant motor and a rocket fin. Any cylinder, box or sphere body becomes a vessel with **Add component → Pressure vessel (gas physics)** in the inspector:
 
 - **Gas, pressure, inner volume, wall, water:** what the vessel holds. The gas follows the ideal gas law (p·V = m·R·T).
 - **Nozzle:** throat and exit diameter, the face the jet leaves from. The flow is isentropic; at a high enough pressure ratio it reaches the speed of sound at the throat, and an expanding nozzle accelerates the gas supersonically. The thrust ṁ·vₑ + (pₑ − pₐ)·Aₑ acts on the body where the nozzle is.
@@ -157,7 +157,7 @@ The e-match is chosen in the motor's **Ignition (e-match)** setting or mechanica
 
 ### Parachute
 
-Give any body a parachute with **Add feature → Recovery parachute** in its inspector and set its **Canopy diameter (m)**. The parachute is thrown when the altimeter sees the climb end (or at the set **Deployment time**). The canopy opens over its filling time once the lines are taut; the opening shock and the descent rate come out of the physics. While running, the canopy is drawn in the scene.
+Give any body a parachute with **Add component → Recovery parachute** in its inspector and set its **Canopy diameter (m)**. The parachute is thrown when the altimeter sees the climb end (or at the set **Deployment time**). The canopy opens over its filling time once the lines are taut; the opening shock and the descent rate come out of the physics. While running, the canopy is drawn in the scene.
 
 ![The solid rocket on its pad: kraft tube, fins, battery and launch switch](../../images/en/world-rocket-pad.png)
 
@@ -440,7 +440,7 @@ The pressure waves of the oil's compressibility die out within a millisecond, un
 
 ### Fault scenarios
 
-A photoelectric sensor, limit switch, pneumatic cylinder or Modbus module can fail at a set time with **Add feature → Fault scenario** in the inspector: a dirty lens (the range drops), a stuck or dead output, a welded contact, a broken lever, a seal leak, a stuck valve, a low supply, a lost network. Set its **start time** and, where it has one, its **size** (the range left, the leak, the pressure); when it begins it is written to **Events**. A PLC program's reaction to the fault (a step that waits forever, a timeout alarm) can so be tried before it meets the real one.
+A photoelectric sensor, limit switch, pneumatic cylinder or Modbus module can fail at a set time with **Add component → Fault scenario** in the inspector: a dirty lens (the range drops), a stuck or dead output, a welded contact, a broken lever, a seal leak, a stuck valve, a low supply, a lost network. Set its **start time** and, where it has one, its **size** (the range left, the leak, the pressure); when it begins it is written to **Events**. A PLC program's reaction to the fault (a step that waits forever, a timeout alarm) can so be tried before it meets the real one.
 
 The hydraulic side's faults go through the same flow balance as the healthy circuit:
 - **Hydraulic cylinder:** a stuck valve (the spool stays where it is), an internal leak (a worn piston seal, L/(min·bar): it slows down under load, draws oil even standing at its end stop and heats the oil; the flow over the relief valve falls by as much).
@@ -548,7 +548,7 @@ A box lid can also be set to **Lid screwed on**; it is screwed down when it seat
 
 ### Gears, belts and lead screws
 
-Select a part on a hinge or a slider, choose **Add feature ▾ → Gear, belt, lead screw, cam**, then another joint of the world and the kind:
+Select a part on a hinge or a slider, choose **Add component → Gear, belt, lead screw, cam**, then another joint of the world and the kind:
 
 | Kind | Joints | What happens |
 | --- | --- | --- |
@@ -567,11 +567,11 @@ It is a constraint, not a motor: the two joints move together and the driven sid
 
 ### Spring and damper
 
-Give a part on a hinge or a slider a spring of its own with **Add feature ▾ → Spring and damper**. On a hinge it is a torsion spring (**N·mm/°**), along a slider a coil spring (**N/mm**). Enter the spring rate as the catalogue gives it. The spring pulls the joint toward its **Free position** and works together with a motor: a motor holding a lever against its return spring carries the spring's k·θ torque. **Damping** is a brake proportional to speed (a shock absorber, a gas strut, a door closer). The spring is solved implicitly, so even a very stiff one stays stable. On a slider, 1 kg on a 1000 N/m spring sags 9.81 mm and swings with a 199 ms period; critically damped, it settles without overshooting. While running, **Live readings** show the spring's torque or force and the joint's position.
+Give a part on a hinge or a slider a spring of its own with **Add component → Spring and damper**. On a hinge it is a torsion spring (**N·mm/°**), along a slider a coil spring (**N/mm**). Enter the spring rate as the catalogue gives it. The spring pulls the joint toward its **Free position** and works together with a motor: a motor holding a lever against its return spring carries the spring's k·θ torque. **Damping** is a brake proportional to speed (a shock absorber, a gas strut, a door closer). The spring is solved implicitly, so even a very stiff one stays stable. On a slider, 1 kg on a 1000 N/m spring sags 9.81 mm and swings with a 199 ms period; critically damped, it settles without overshooting. While running, **Live readings** show the spring's torque or force and the joint's position.
 
 ### Bearings
 
-**Add feature ▾ → Bearing** chooses what the joint turns in or slides on. Its friction grows with the load it carries. On a hinge the friction torque is μ × load × bore / 2 (SKF's simplified friction moment). On a slider the friction force is μ × the load across the rail.
+**Add component → Bearing** chooses what the joint turns in or slides on. Its friction grows with the load it carries. On a hinge the friction torque is μ × load × bore / 2 (SKF's simplified friction moment). On a slider the friction force is μ × the load across the rail.
 
 | Hinge | μ | Slider | μ |
 | --- | --- | --- | --- |
@@ -633,7 +633,7 @@ A fixed part stays put and the other settles into place with as little motion as
 
 Mates place a part; while running, a joint holds it. When one degree of freedom or none is left, **Build the joint from the mates** makes that joint: a hinge on the axis if turning is left, a slider if sliding is, a fixed joint if nothing is. A mate that contradicts the others is not added, and the ones it fights are named. When you drag a part, the parts mated to it come along.
 
-The physics is not an animation. Gears and screws are joined by constraints in the solver, as engineering multibody programs do it. The motor's torque comes from the load, the efficiency, the backlash and the bearing friction. Solving each tooth touching the next with collisions would be slow and unstable, so gears meet in the meshing constraint rather than through their bodies. If you want to use your own 3D models, join them with hinges or slides using the **Join** tool, then pair them with **Add feature → Gear, belt, lead screw, cam**. The physics works the same way.
+The physics is not an animation. Gears and screws are joined by constraints in the solver, as engineering multibody programs do it. The motor's torque comes from the load, the efficiency, the backlash and the bearing friction. Solving each tooth touching the next with collisions would be slow and unstable, so gears meet in the meshing constraint rather than through their bodies. If you want to use your own 3D models, join them with hinges or slides using the **Join** tool, then pair them with **Add component → Gear, belt, lead screw, cam**. The physics works the same way.
 
 ### Arm kinematics: forward and inverse
 

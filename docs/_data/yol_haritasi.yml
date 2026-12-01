@@ -1875,7 +1875,8 @@ asamalar:
     ayrinti: Kılavuz var olmayan "Özellik ekle" düğmesini anlatıyor; belge denetimi düğme adlarını da karşılaştırmalı.
     alan: Belgeler
     oncelik: P2
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-01
     kaynak: D1
   - id: h17
     baslik: Adım sayısı yalnız pozitif tamsayı olsun
