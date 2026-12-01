@@ -37,6 +37,51 @@ namespace RobotWin.Studio.World
             return points.Count >= 4 ? points : null;
         }
 
+        /// <summary>
+        /// [d10-3] The model's solid pieces as triangles in the object frame (metres), for measuring its volume against its
+        /// collision shape: the same pieces the hull is made of (no moving output, no thin leads), not clipped.
+        /// </summary>
+        public static (List<Vec3> Vertices, List<int> Triangles) Triangles(ObjectModel m)
+        {
+            var skip = new HashSet<Model3D>();
+            if (m.Moving != null) skip.Add(m.Moving);
+            if (m.PortGroup != null) skip.Add(m.PortGroup);
+            if (m.Instance?.HaloModel is { } halo) skip.Add(halo);
+            var v = new List<Vec3>();
+            var t = new List<int>();
+            void Walk(Model3D model, Matrix3D parent)
+            {
+                if (skip.Contains(model)) return;
+                var x = model.Transform?.Value ?? Matrix3D.Identity;
+                x.Append(parent);
+                if (model is Model3DGroup g)
+                {
+                    foreach (var c in g.Children) Walk(c, x);
+                }
+                else if (model is GeometryModel3D gm && gm.Geometry is MeshGeometry3D mesh && mesh.Positions.Count > 0)
+                {
+                    var lb = mesh.Bounds;
+                    var dims = new[] { lb.SizeX, lb.SizeY, lb.SizeZ };
+                    Array.Sort(dims);
+                    if (dims[1] < ThinPiece) return;
+                    int start = v.Count;
+                    foreach (var p in mesh.Positions)
+                    {
+                        var w = x.Transform(p);
+                        v.Add(new Vec3(w.X, w.Y, w.Z));
+                    }
+
+                    if (mesh.TriangleIndices.Count > 0)
+                        foreach (int i in mesh.TriangleIndices) t.Add(start + i);
+                    else
+                        for (int i = 0; i + 2 < mesh.Positions.Count; i += 3) t.AddRange(new[] { start + i, start + i + 1, start + i + 2 });
+                }
+            }
+
+            Walk(m.Body, Matrix3D.Identity);
+            return (v, t);
+        }
+
         private static List<Vec3> Compute(ObjectModel m)
         {
             var skip = new HashSet<Model3D>();

@@ -20,6 +20,9 @@ namespace RobotWin.Studio.World
         private readonly List<(SceneBody Body, MatrixTransform3D Transform)> _collisionBodies = new List<(SceneBody, MatrixTransform3D)>();
         private bool _collisionAttached;
 
+        /// <summary>[d10-3] An object's built 3D model (its pieces in the object frame), or null when it has none.</summary>
+        public ObjectModel? ModelOf(string objectId) => _items.TryGetValue(objectId, out var it) ? it.Model : null;
+
         /// <summary>Shows the bodies of <paramref name="physics"/>, or hides the view when null.</summary>
         public void SetCollisionShapes(WorldPhysics? physics)
         {

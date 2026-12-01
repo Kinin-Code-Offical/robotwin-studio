@@ -1,3 +1,6 @@
+using RobotWin.Studio.Shell;
+using RobotTwin.CoreSim.Sandbox;
+using System.Globalization;
 using RobotWin.Studio.Simulation;
 
 namespace RobotWin.Studio.Pages
@@ -41,6 +44,34 @@ namespace RobotWin.Studio.Pages
             {
                 Scene.UpdateCollisionShapes();
             }
+        }
+
+        /// <summary>
+        /// [d10-3] The collision shape against the part's 3D model, in numbers: which shape the physics collides, its volume
+        /// as a share of the model's, and the box a headless run uses without baked geometry. Null for a primitive body,
+        /// whose shape is its model.
+        /// </summary>
+        private string? CollisionFitNote(WorldObject o)
+        {
+            if (o.Kind == WorldObjectKind.Body && o.Shape is "box" or "plate" or "sphere" or "cylinder" or "wheel") return null;
+            var model = Scene.ModelOf(o.Id);
+            if (model == null) return null;
+            var (vertices, triangles) = RobotWin.Studio.World.ModelHulls.Triangles(model);
+            if (vertices.Count < 4) return null;
+            var g = Scene.GeometryOf(o);
+            var fit = RobotTwin.CoreSim.Sandbox.CollisionFit.Of(vertices, triangles, g);
+            if (!(fit.ModelVolume > 0)) return null;
+            string shape = g.Shape switch
+            {
+                "hull" => Lang.T("dışbükey zarf"),
+                "sphere" => Lang.T("küre"),
+                "cylinder-x" or "cylinder-y" or "cylinder-z" => Lang.T("silindir"),
+                _ => Lang.T("kutu")
+            };
+            string text = string.Format(CultureInfo.CurrentCulture, Lang.T("Çarpışma şekli: {0} · hacim oranı %{1:0} (model %100)"), shape, fit.ShapeRatio * 100);
+            if (g.Shape != "box")
+                text += " · " + string.Format(CultureInfo.CurrentCulture, Lang.T("pişirilmiş geometri olmadan başsız koşuda kutu: %{0:0}"), fit.BoxRatio * 100);
+            return text.Replace("%", "%\u2060");   // the sign stays with its number at a line's end
         }
     }
 }

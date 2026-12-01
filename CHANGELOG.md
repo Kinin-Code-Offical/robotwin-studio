@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **The collision shape against the model, in numbers:** a model's or a part's inspector says which shape the physics collides (convex hull, box, sphere, cylinder), its volume as a share of the model's, and the share of the box a headless run uses without baked geometry.
 - **The unit of an STL, OBJ or PLY is asked:** before such a file is imported (in Part or into the World) a small window asks for its unit, shows the size each unit gives, suggests the one that gives a plausible size and warns when the part would be under a millimetre or over 20 metres; an OBJ exported in millimetres no longer comes in as a 50 m part.
 - **An unbalanced rotor measured:** a disc with 10 g stuck 50 mm off its axis shakes the sprung, damped frame it turns in as a forced oscillator does, below, at and above resonance, within 0.5 % of theory; at and below resonance the motor's work goes into the damper (d20-4).
 - **Files from older versions are tested as they really are:** every world example and vehicle project as 0.8.0 and 1.7.0 saved them (with those versions' own code, built from their tags) is in the test fixtures; each world opens, runs and saves again with this version, each project opens and passes its circuit check, and a new file format version cannot come without its migration step and the previous version's files.

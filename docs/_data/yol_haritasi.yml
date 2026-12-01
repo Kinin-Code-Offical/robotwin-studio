@@ -1987,7 +1987,8 @@ asamalar:
     ayrinti: Çarpışma şekilleri modelin üstüne saydam çiziliyor; fark sayıyla (hacim, uzaklık) verilmiyor, başsızın kutu yaklaşımı (API.md:267) gösterilmiyor.
     alan: CAD
     oncelik: P1
-    durum: kismen
+    durum: bitti
+    tarih: 2026-12-01
     dis: '10.3'
     kanit: Studio/RobotWin.Studio/World/WorldScene.Collision.cs:13 (Görünüm → Çarpışma şekilleri)
   - id: d15-1

@@ -129,6 +129,8 @@ Tek başına konmuş bir Arduino veya ESP32'yi **Kart tasarımına dönüştür 
 
 Her parçanın katı gövdesi kendi 3D modelinden çıkarılır: yuvarlak bir motor gövdesi yuvarlanır, kanat sivrilen biçimiyle, kumanda kendi dış hattıyla çarpışır (sınır kutusu değil). Bacaklar, pinler ve kablo uçları gibi ince parçalar gövdeye katılmaz. **Görünüm → Çarpışma şekilleri (dünya)** fiziğin gerçekten çarpıştırdığı gövdeleri modellerin üzerinde yarı saydam çizer; simülasyon çalışırken gövdelerle birlikte hareket eder. İçi boş modeller (modelleyicide yapılmış ya da içe aktarılmış tepsi, kap, boru, U braket) dışbükey parçalara ayrılır; böylece içlerine bir şey konabilir, bir bilye borunun deliğinden geçer. Örnek: **Kap ve bilyeler** şablonu. Matematiği: [Katı cisim ve temas](../fizik/02-mekanik.md).
 
+Farkı sayıyla da görürsünüz: bir modelin ya da parçanın denetçisinde **Fizik** kartının altında çarpışma şeklinin türü (dışbükey zarf, kutu, küre, silindir) ve hacminin modelin hacmine oranı yazar; %100'ün çok üstü, şeklin parçanın çevresine boşluk kattığını söyler (bir L braketin zarfı köşesini doldurur). Aynı satır, başsız bir koşunun pişirilmiş geometri olmadan kullandığı kutunun oranını da verir; başsız koşuda da modelin kendi şeklini istiyorsanız `--bake-geometry` ile geometriyi pişirin ([API](../API.md)).
+
 ![Kap ve bilyeler: tepsinin zemin ve duvar parçaları, borunun dilimleri](../images/world-containers.png)
 
 ### Basınçlı kaplar ve roketler
