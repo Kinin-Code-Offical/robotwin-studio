@@ -14,6 +14,9 @@ it can read: numbers, pictures, video, reports and test results.
   {"mcpServers": {"robotwin": {"command": "python", "args": ["-m", "robotwin.mcp", "--example", "kagit-dusurme"]}}}
   ```
 
+  An assistant on another computer reaches it over HTTP: `python -m robotwin.mcp --http 0.0.0.0:8765` with a token
+  (`--http-token` or `ROBOTWIN_MCP_TOKEN`), the endpoint `http://HOST:8765/mcp`, each client its own simulator.
+
 - **A script or an agent of your own:** `from robotwin import launch` starts a headless server in its own process and
   gives a client; every API method is `sim.call("method", ...)`, the common ones have their own Python methods. The
   methods are listed in [the API reference](../../API.md).

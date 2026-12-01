@@ -396,7 +396,20 @@ uygulamayı ya da sunucuyu kullanır; `--example AD` ya da `--world DOSYA` başl
 kartları programları olmadan çalıştırır. Araçlarının yanında kaynaklar (çalışan API'nin yöntemleri,
 `robotwin://api/methods`, ve bir kaynak kopyasında AI ajanları rehberi, bu başvuru, deney rehberi, kâğıt düşürme örneği ve
 kıyaslamalar) ve iki istem sunar: `experiment` (bir soruyu deneyle ve videolu raporla yanıtla) ve `diagnose` (bir sorunu
-yeniden üret, nedenini bul, kaydedilen durumdan bir düzeltmeyi dene). Araçlar:
+yeniden üret, nedenini bul, kaydedilen durumdan bir düzeltmeyi dene).
+
+**Başka bir bilgisayardan.** `--http [HOST:]PORT` aynı sunucuyu stdio yerine `/mcp` adresinde akışlı HTTP ile sunar: bir
+POST bir ileti taşır, yanıtı JSON olarak döner; `initialize` kendi simülatörü olan bir oturum açar (`Mcp-Session-Id`),
+`DELETE` kapatır (`--max-sessions`, varsayılan 4). Bir host verilmezse 127.0.0.1'de dinler; başka her yerde bir belirteç
+ister (`--http-token T` ya da `ROBOTWIN_MCP_TOKEN`), her istek onu `Authorization: Bearer T` olarak gönderir. Bir tarayıcı
+sayfası onu yalnız bu bilgisayardan ya da `--allow-origin` ile adı verilen bir kaynaktan çağırabilir. Başsız sunucunun
+kendi çalışma klasörü sınırı (`--workdir`) yazdığı her dosyayı bir klasörde tutar.
+
+```bash
+ROBOTWIN_MCP_TOKEN=… python -m robotwin.mcp --http 0.0.0.0:8765 --example factory-cell
+```
+
+Araçlar:
 
 | Araç | Yaptığı |
 | --- | --- |

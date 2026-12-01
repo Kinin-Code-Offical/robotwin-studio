@@ -3769,7 +3769,10 @@ asamalar:
     ayrinti: 'MCP sunucusunun HTTP (akışlı) taşıyıcısı, belirteçle kimlik doğrulama ve çalışma klasörü sınırıyla; uzaktaki bir asistan bir simülasyon sunucusunu kullanır.'
     alan: AI ajanları
     oncelik: P2
-    durum: yapilacak
+    durum: tamam
+    tarih: 2026-12-01
+    kanit: python/robotwin/mcp.py (http_server), docs/API.md (From another computer)
+    not: 'Erken geldi: --http [HOST:]PORT aynı MCP sunucusunu /mcp adresinde akışlı HTTP ile sunar (POST ileti, JSON yanıt, initialize ile oturum ve Mcp-Session-Id, DELETE ile kapanış, oturum başına ayrı simülatör, --max-sessions); bu bilgisayarın dışında Bearer belirteci zorunlu (--http-token, ROBOTWIN_MCP_TOKEN), tarayıcı kaynakları denetlenir (--allow-origin), dosyalar başsız sunucunun --workdir sınırında.'
   - id: ai-sozlesme
     baslik: 'Sürümlü gözlem ve eylem şeması'
     ayrinti: 'Sensör okumalarının, eylemlerin ve olayların JSON şeması sürümlü yayımlanır; istemciler sürüm farkını görür, eski istemciler bozulmaz.'

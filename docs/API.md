@@ -476,7 +476,20 @@ The headless simulator starts on the first tool call and stops when the assistan
 `--no-firmware` runs the boards without their programs. Besides its tools it offers resources (the running API's
 methods, `robotwin://api/methods`, and from a source checkout the AI agents guide, this reference, the experiments guide,
 the paper-drop example and the benchmarks) and two prompts: `experiment` (answer a question with an experiment and a
-report with its video) and `diagnose` (reproduce a problem, find its cause, test a fix from a saved state). The tools:
+report with its video) and `diagnose` (reproduce a problem, find its cause, test a fix from a saved state).
+
+**From another computer.** `--http [HOST:]PORT` serves the same server over streamable HTTP at `/mcp` instead of stdio:
+a POST carries a message and its answer comes back as JSON, `initialize` opens a session (`Mcp-Session-Id`) with its own
+simulator, `DELETE` closes it (`--max-sessions`, 4 by default). It listens on 127.0.0.1 unless given a host; anywhere else
+it needs a token (`--http-token T` or `ROBOTWIN_MCP_TOKEN`) that every request sends as `Authorization: Bearer T`. A
+browser page may call it only from this computer or from an origin named with `--allow-origin`. The headless server's
+own workspace limit (`--workdir`) keeps every file it writes in one folder.
+
+```bash
+ROBOTWIN_MCP_TOKEN=… python -m robotwin.mcp --http 0.0.0.0:8765 --example factory-cell
+```
+
+The tools:
 
 | Tool | Does |
 | --- | --- |

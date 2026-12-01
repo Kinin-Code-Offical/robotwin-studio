@@ -14,6 +14,9 @@ sonucu okuyabileceği biçimde alır: sayılar, resimler, video, raporlar ve tes
   {"mcpServers": {"robotwin": {"command": "python", "args": ["-m", "robotwin.mcp", "--example", "kagit-dusurme"]}}}
   ```
 
+  Başka bir bilgisayardaki asistan ona HTTP ile ulaşır: `python -m robotwin.mcp --http 0.0.0.0:8765` bir belirteçle
+  (`--http-token` ya da `ROBOTWIN_MCP_TOKEN`), uç nokta `http://HOST:8765/mcp`, her istemcinin kendi simülatörü olur.
+
 - **Kendi betiğiniz ya da ajanınız:** `from robotwin import launch` kendi sürecinde başsız bir sunucu başlatır ve bir istemci
   verir; her API yöntemi `sim.call("yöntem", ...)` ile çağrılır, sık kullanılanların kendi Python yöntemleri vardır.
   Yöntemler [API başvurusunda](../gelistirici/API.md).

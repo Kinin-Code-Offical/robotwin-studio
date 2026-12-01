@@ -2,6 +2,7 @@
 
     python -m robotwin.mcp [--example NAME | --world FILE] [--seed N] [--no-firmware] [--server PATH]
     python -m robotwin.mcp --connect HOST:PORT [--token T]          (a running app or headless server)
+    python -m robotwin.mcp --http [HOST:]PORT [--http-token T]      (remote: streamable HTTP at /mcp)
 
 An MCP client starts it as a command, for example in its configuration:
 
@@ -18,16 +19,21 @@ from __future__ import annotations
 
 import argparse
 import base64
+import hmac
 import json
 import math
 import os
+import secrets
 import struct
 import sys
-from typing import Any, Callable, Dict, List, Optional
+import threading
+import urllib.parse
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 from .client import RobotWinClient, RobotWinError, launch, png_bytes
 
-__all__ = ["McpServer", "TOOLS", "main"]
+__all__ = ["McpServer", "TOOLS", "main", "http_server"]
 
 PROTOCOLS = ("2025-06-18", "2025-03-26", "2024-11-05")   # newest first; an older client gets its own
 SERVER_INFO = {"name": "robotwin", "title": "RobotWin Studio", "version": "1.0.0"}
@@ -564,6 +570,140 @@ class McpServer:
             self.close()
 
 
+# ---------------------------------------------------------------------- remote: streamable HTTP [ai-mcp-uzak]
+
+_LOOPBACK = ("127.0.0.1", "::1", "localhost")
+
+
+def _origin_ok(origin: str, allowed: Sequence[str]) -> bool:
+    """A browser page may call only from this computer or an origin allowed by name (DNS rebinding: a page on another
+    site must not reach a server that listens here)."""
+    if origin in allowed:
+        return True
+    host = urllib.parse.urlsplit(origin).hostname or ""
+    return host in _LOOPBACK
+
+
+def http_server(make: Callable[[], "McpServer"], host: str = "127.0.0.1", port: int = 8765, token: Optional[str] = None,
+                origins: Sequence[str] = (), max_sessions: int = 4,
+                log: Callable[[str], None] = lambda m: print(m, file=sys.stderr, flush=True)) -> ThreadingHTTPServer:
+    """The MCP server over streamable HTTP (one endpoint, /mcp): a POST carries a message and its answer comes back as
+    JSON; initialize opens a session (Mcp-Session-Id), each with its own simulator, closed by DELETE or when the server
+    stops. With a token every request needs ``Authorization: Bearer <token>``. Not started: serve_forever() runs it."""
+    sessions: Dict[str, Tuple["McpServer", threading.Lock]] = {}
+    guard = threading.Lock()
+    expected = ("Bearer " + token).encode("utf-8") if token else None
+
+    def error(code: int, message: str) -> dict:
+        return {"jsonrpc": "2.0", "id": None, "error": {"code": code, "message": message}}
+
+    class Handler(BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+        server_version = "RobotWinMCP/1"
+
+        def log_message(self, fmt: str, *args: Any) -> None:   # quiet: one line for what was refused
+            pass
+
+        def _send(self, code: int, body: Any = None, headers: Optional[Dict[str, str]] = None) -> None:
+            data = b"" if body is None else json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+            self.send_response(code)
+            if body is not None:
+                self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(data)))
+            for k, v in (headers or {}).items():
+                self.send_header(k, v)
+            self.end_headers()
+            if data:
+                self.wfile.write(data)
+
+        def _allowed(self) -> bool:
+            if self.path.split("?", 1)[0].rstrip("/") != "/mcp":
+                self._send(404, error(-32601, "The MCP endpoint is /mcp"))
+                return False
+            origin = self.headers.get("Origin")
+            if origin and not _origin_ok(origin, origins):
+                log("robotwin mcp: refused a request from %s" % origin)
+                self._send(403, error(-32600, "Origin not allowed: %s" % origin))
+                return False
+            if expected is not None and not hmac.compare_digest(self.headers.get("Authorization", "").encode("utf-8"), expected):
+                self._send(401, error(-32600, "A bearer token is required"), {"WWW-Authenticate": 'Bearer realm="robotwin"'})
+                return False
+            version = self.headers.get("MCP-Protocol-Version")
+            if version and version not in PROTOCOLS:
+                self._send(400, error(-32600, "Unsupported MCP-Protocol-Version: %s" % version))
+                return False
+            return True
+
+        def do_POST(self) -> None:
+            if not self._allowed():
+                return
+            length = int(self.headers.get("Content-Length") or 0)
+            if length <= 0 or length > 16 * 1024 * 1024:
+                self._send(413 if length > 0 else 400, error(-32600, "A JSON-RPC message of up to 16 MB is expected"))
+                return
+            try:
+                msg = json.loads(self.rfile.read(length).decode("utf-8"))
+            except (ValueError, UnicodeDecodeError):
+                self._send(400, error(-32700, "Parse error"))
+                return
+            sid = self.headers.get("Mcp-Session-Id")
+            opening = isinstance(msg, dict) and msg.get("method") == "initialize"
+            if opening:
+                with guard:
+                    if len(sessions) >= max_sessions:
+                        self._send(503, error(-32603, "Too many sessions (%d); close one (DELETE) first" % max_sessions))
+                        return
+                    sid = secrets.token_hex(16)
+                    sessions[sid] = (make(), threading.Lock())
+            elif not sid:
+                self._send(400, error(-32600, "The Mcp-Session-Id header is required (initialize first)"))
+                return
+            entry = sessions.get(sid)
+            if entry is None:
+                self._send(404, error(-32001, "Session not found: initialize again"))
+                return
+            mcp, lock = entry
+            answers = []
+            with lock:   # one simulator answers one call at a time
+                for m in (msg if isinstance(msg, list) else [msg]):
+                    a = mcp.handle(m)
+                    if a is not None:
+                        answers.append(a)
+            if not answers:
+                self._send(202)
+                return
+            self._send(200, answers if isinstance(msg, list) else answers[0], {"Mcp-Session-Id": sid} if opening else None)
+
+        def do_GET(self) -> None:
+            if self._allowed():
+                self._send(405, error(-32600, "This server sends no stream: POST messages"), {"Allow": "POST, DELETE"})
+
+        def do_DELETE(self) -> None:
+            if not self._allowed():
+                return
+            with guard:
+                entry = sessions.pop(self.headers.get("Mcp-Session-Id") or "", None)
+            if entry is None:
+                self._send(404, error(-32001, "Session not found"))
+                return
+            entry[0].close()
+            self._send(200)
+
+    httpd = ThreadingHTTPServer((host, port), Handler)
+    httpd.daemon_threads = True
+
+    def close_all() -> None:
+        with guard:
+            left = list(sessions.values())
+            sessions.clear()
+        for mcp, _ in left:
+            mcp.close()
+
+    httpd.close_sessions = close_all  # type: ignore[attr-defined]
+    httpd.sessions = sessions  # type: ignore[attr-defined]
+    return httpd
+
+
 class _Launched:
     """A headless server started for this MCP session and its client, closed together."""
 
@@ -581,7 +721,7 @@ class _Launched:
 
 
 def main(argv: Optional[List[str]] = None) -> int:
-    ap = argparse.ArgumentParser(prog="python -m robotwin.mcp", description="RobotWin Studio as an MCP server (stdio).")
+    ap = argparse.ArgumentParser(prog="python -m robotwin.mcp", description="RobotWin Studio as an MCP server (stdio, or HTTP with --http).")
     ap.add_argument("--example", help="a ready-made world to load at the start (car, factory-cell, servo-arm …)")
     ap.add_argument("--world", help="a .rwworld or .rwproj file to load at the start")
     ap.add_argument("--seed", type=int, default=0)
@@ -589,6 +729,10 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--server", help="the headless simulator to start (default: found as the client finds it)")
     ap.add_argument("--connect", metavar="HOST:PORT", help="use a running app or server instead of starting one")
     ap.add_argument("--token", help="the API token of the server given with --connect")
+    ap.add_argument("--http", metavar="[HOST:]PORT", help="serve over streamable HTTP at /mcp instead of stdio (host 127.0.0.1 unless given)")
+    ap.add_argument("--http-token", help="the bearer token HTTP clients must send (or ROBOTWIN_MCP_TOKEN); required off this computer")
+    ap.add_argument("--allow-origin", action="append", default=[], metavar="ORIGIN", help="a browser origin allowed besides this computer's")
+    ap.add_argument("--max-sessions", type=int, default=4, help="HTTP sessions at once, each with its own simulator (default 4)")
     a = ap.parse_args(argv)
 
     def connect():
@@ -602,6 +746,24 @@ def main(argv: Optional[List[str]] = None) -> int:
         server = launch(world=a.world, example=a.example, seed=a.seed, firmware=not a.no_firmware,
                         command=[a.server] if a.server else None)
         return _Launched(server, server.client())
+
+    if a.http:
+        host, _, port = a.http.rpartition(":")
+        host = host.strip("[]") or "127.0.0.1"
+        token = a.http_token or os.environ.get("ROBOTWIN_MCP_TOKEN")
+        if host not in _LOOPBACK and not token:
+            print("robotwin mcp: listening on %s needs a token (--http-token or ROBOTWIN_MCP_TOKEN)" % host, file=sys.stderr)
+            return 2
+        httpd = http_server(lambda: McpServer(connect), host, int(port), token, a.allow_origin, max(1, a.max_sessions))
+        print("robotwin mcp: serving http://%s:%d/mcp" % (host, httpd.server_address[1]), file=sys.stderr, flush=True)
+        try:
+            httpd.serve_forever()
+        except KeyboardInterrupt:
+            pass
+        finally:
+            httpd.server_close()
+            httpd.close_sessions()
+        return 0
 
     McpServer(connect).serve()
     return 0

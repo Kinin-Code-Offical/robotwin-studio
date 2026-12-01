@@ -12,12 +12,15 @@ import os
 import struct
 import subprocess
 import sys
+import threading
 import unittest
+import urllib.error
+import urllib.request
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from robotwin import RobotWinError, find_server  # noqa: E402
-from robotwin.mcp import PROTOCOLS, TOOLS, McpServer  # noqa: E402
+from robotwin.mcp import PROTOCOLS, TOOLS, McpServer, http_server  # noqa: E402
 
 try:
     find_server()
@@ -196,6 +199,86 @@ class ProtocolTests(unittest.TestCase):
         self.assertEqual([1, 2, None], [a.get("id") for a in answers])
         self.assertEqual(-32700, answers[2]["error"]["code"])
         self.assertTrue(self.sim.closed)
+
+
+class HttpTests(unittest.TestCase):
+    """[ai-mcp-uzak] The same server over streamable HTTP: a token, a session per client, browsers from elsewhere refused."""
+
+    def setUp(self):
+        self.sims = []
+
+        def make():
+            sim = FakeSim()
+            self.sims.append(sim)
+            return McpServer(lambda: sim, log=lambda m: None)
+
+        self.httpd = http_server(make, "127.0.0.1", 0, token="s3cret", max_sessions=2, log=lambda m: None)
+        self.url = "http://127.0.0.1:%d/mcp" % self.httpd.server_address[1]
+        self.thread = threading.Thread(target=self.httpd.serve_forever, daemon=True)
+        self.thread.start()
+
+    def tearDown(self):
+        self.httpd.shutdown()
+        self.httpd.server_close()
+        self.httpd.close_sessions()
+
+    def post(self, body, session=None, token="s3cret", headers=None, method="POST", url=None):
+        data = None if body is None else json.dumps(body).encode()
+        req = urllib.request.Request(url or self.url, data=data, method=method)
+        req.add_header("Content-Type", "application/json")
+        req.add_header("Accept", "application/json, text/event-stream")
+        if token:
+            req.add_header("Authorization", "Bearer " + token)
+        if session:
+            req.add_header("Mcp-Session-Id", session)
+        for k, v in (headers or {}).items():
+            req.add_header(k, v)
+        try:
+            with urllib.request.urlopen(req, timeout=10) as r:
+                raw = r.read()
+                return r.status, dict(r.headers), json.loads(raw) if raw else None
+        except urllib.error.HTTPError as e:
+            raw = e.read()
+            return e.code, dict(e.headers), json.loads(raw) if raw else None
+
+    def test_a_client_opens_a_session_and_calls_a_tool(self):
+        init = {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {}}}
+        self.assertEqual(401, self.post(init, token=None)[0])
+        self.assertEqual(401, self.post(init, token="wrong")[0])
+        code, headers, answer = self.post(init)
+        self.assertEqual(200, code)
+        sid = headers["Mcp-Session-Id"]
+        self.assertEqual("2025-06-18", answer["result"]["protocolVersion"])
+
+        self.assertEqual(202, self.post({"jsonrpc": "2.0", "method": "notifications/initialized"}, sid)[0])
+        call = {"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "status", "arguments": {}}}
+        code, _, answer = self.post(call, sid)
+        self.assertEqual(200, code)
+        self.assertFalse(answer["result"]["isError"])
+        self.assertEqual(("sim.status", {}), self.sims[0].calls[-1])
+
+        self.assertEqual(400, self.post(call)[0], "no session id")
+        self.assertEqual(404, self.post(call, "nope")[0])
+        self.assertEqual(405, self.post(None, sid, method="GET")[0])
+        self.assertEqual(404, self.post(call, sid, url=self.url.replace("/mcp", "/other"))[0])
+        self.assertEqual(403, self.post(call, sid, headers={"Origin": "https://evil.example"})[0])
+        self.assertEqual(200, self.post(call, sid, headers={"Origin": "http://localhost:3000"})[0])
+        self.assertEqual(400, self.post(call, sid, headers={"MCP-Protocol-Version": "1999-01-01"})[0])
+
+        # a second client gets its own simulator; a third is one too many
+        sid2 = self.post(init)[1]["Mcp-Session-Id"]
+        self.assertNotEqual(sid, sid2)
+        self.assertEqual(503, self.post(init)[0])
+
+        # closing a session closes its simulator, and the session is gone
+        self.assertEqual(200, self.post(None, sid, method="DELETE")[0])
+        self.assertTrue(self.sims[0].closed)
+        self.assertEqual(404, self.post(call, sid)[0])
+        self.assertEqual(200, self.post(init)[0], "a place came free")
+
+    def test_off_this_computer_it_needs_a_token(self):
+        from robotwin.mcp import main
+        self.assertEqual(2, main(["--http", "0.0.0.0:0"]))
 
 
 @unittest.skipUnless(HAVE_SERVER, "RobotWin.Headless not built")
