@@ -178,7 +178,10 @@ Installer (needs Visual Studio C++ tools): `powershell -ExecutionPolicy Bypass -
 - **0.9, accuracy and visibility:** released (1 December): every fault visible in the app and as a failure event in the API, every number checked as it is typed, the guide's labels matching the app's.
 - **0.10, AI and headless:** released (1 December): an agent sees the whole simulation and gets machine-readable results; it runs the paper-drop experiment and its video report without the app (snapshots, headless rendering, datasets, benchmarks, an MCP server).
 - **0.11, project structure and interface:** links instead of copies, a project map, component cards; the render window in the shared panel system.
-- **0.12, physics depth and validation;** **0.13, performance and hardware;** then the RP2040 and STM32 chip emulators and the other large extensions.
+- **0.12, physics depth and validation;** **0.13, performance and hardware.**
+- **0.14, real hardware and digital twins:** a real board, PLC or robot in the loop; a real recording laid over the simulation's, parameters calibrated to it.
+- **0.15, sharing:** a run and its report shared as one link, replayed in a browser without the app, commented on.
+- **0.16, AI agents that learn and design:** parameter optimisation, parallel reinforcement learning, firmware tested in the loop; then the RP2040 and STM32 chip emulators and the other large extensions.
 
 ## License
 
@@ -615,7 +618,10 @@ Ayrıntılar: [docs/PROJECT_STRUCTURE.md](docs/PROJECT_STRUCTURE.md), mimari: [d
 - **0.9, doğruluk ve görünürlük:** yayımlandı (1 Aralık): her arıza uygulamada ve API'de arıza olayı olarak görünür, her sayı yazılırken denetlenir, kılavuzun etiketleri uygulamanınkilerle aynıdır.
 - **0.10, AI ve Headless:** yayımlandı (1 Aralık): bir ajan simülasyonun tamamını görür ve sonucu makinenin okuyacağı biçimde alır; kâğıt düşürme deneyini ve videolu raporunu uygulama açılmadan yapar (anlık görüntüler, ekransız render, veri setleri, kıyaslamalar, MCP sunucusu).
 - **0.11, proje yapısı ve arayüz:** kopyalar yerine bağlar, proje haritası, bileşen kartları; render penceresi ortak panel sisteminde.
-- **0.12, fizik derinliği ve doğrulama;** **0.13, performans ve donanım;** ardından RP2040 ve STM32 yonga emülatörleri ve öteki büyük genişlemeler.
+- **0.12, fizik derinliği ve doğrulama;** **0.13, performans ve donanım.**
+- **0.14, gerçek donanım ve dijital ikiz:** gerçek kart, PLC ya da robot döngüde; gerçek kayıt simülasyonunkiyle üst üste, parametreler ona göre kalibre.
+- **0.15, paylaşım:** bir koşu ve raporu tek bağlantıyla paylaşılır, uygulama kurulmadan tarayıcıda oynatılır, yorumlanır.
+- **0.16, öğrenen ve tasarlayan AI ajanları:** parametre optimizasyonu, paralel pekiştirmeli öğrenme, döngüde sınanan yazılım; ardından RP2040 ve STM32 yonga emülatörleri ve öteki büyük genişlemeler.
 
 ## Katkı, güvenlik, belgeler
 

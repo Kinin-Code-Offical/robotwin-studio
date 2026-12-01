@@ -3638,6 +3638,138 @@ asamalar:
     durum: yapilacak
     eski: FMU ikililerini ve C# betiklerini de ayrı süreçte
     not: '0.10''dan taşındı: FMU ikililerini ve C# betiklerini ayrı süreçte koşturmak (ESP32 çizimi gibi), 0.13''ün işleri mantıksal parçalara ayırma hedefiyle.'
+- id: s014
+  surum: '0.14'
+  ad: 'Gerçek donanım ve dijital ikiz'
+  hedef: 'Simülasyon gerçek kartlara, PLC''lere ve robotlara bağlanır; gerçekten ölçülen ile simülasyonun verdiği aynı zaman çizelgesinde karşılaştırılır.'
+  bitti_olcutu: 'Gerçek bir Arduino seri hattan simüle edilen bir dünyayı sürüyor ve gerçek bir robotun kaydı simülasyonla üst üste çizilip sapması raporlanıyor.'
+  maddeler:
+  - id: hil-seri
+    baslik: 'Gerçek kart döngüde (seri hat)'
+    ayrinti: 'Masadaki gerçek bir Arduino ya da ESP32, küçük bir köprü yazılımıyla seri hattan dünyaya bağlanır: pin yazmaları simüle edilen motorları ve servoları sürer, simüle edilen sensörlerin değerleri karta gider. Gecikme ve kayıp ölçülür, olaylarda yazar.'
+    alan: Gerçek donanım
+    oncelik: P1
+    durum: yapilacak
+  - id: hil-zaman
+    baslik: 'Donanımla gerçek zaman senkronu'
+    ayrinti: 'Gerçek donanım bağlıyken simülasyon duvar saatine kilitlenir; geride kalırsa ne kadar kaldığı ve hangi çözücünün yavaşlattığı (sim.profile) gösterilir, sınır aşılınca uyarır.'
+    alan: Gerçek donanım
+    oncelik: P1
+    durum: yapilacak
+  - id: hil-modbus-istemci
+    baslik: 'Gerçek PLC''ye Modbus istemcisi'
+    ayrinti: 'Simülasyon bugün Modbus sunucusu (simüle edilen cihaz); istemci olarak da gerçek bir PLC''nin giriş ve çıkışlarını okuyup yazsın: simüle edilen makineyi gerçek PLC programı sürsün.'
+    alan: Gerçek donanım
+    oncelik: P2
+    durum: yapilacak
+  - id: ikiz-kayit
+    baslik: 'Gerçek kaydın simülasyonla karşılaştırılması'
+    ayrinti: 'Gerçek robotun kaydı (CSV, rosbag2, seri günlük) yüklenir, simülasyonun kaydıyla aynı zaman çizelgesinde üst üste çizilir; kanal kanal sapma, gecikme ve hata raporu (HTML ve JUnit).'
+    alan: Gerçek donanım
+    oncelik: P1
+    durum: yapilacak
+  - id: ikiz-kalibrasyon
+    baslik: 'Ölçüme göre parametre kalibrasyonu'
+    ayrinti: 'Gerçek kayda en yakın simülasyonu veren parametreler (sürtünme, kütle, motor sabitleri, sensör gecikmesi) deney altyapısıyla en küçük kareler ya da Bayes araması ile bulunur; bulunan değerler ve belirsizlikleri rapora yazılır.'
+    alan: Gerçek donanım
+    oncelik: P2
+    durum: yapilacak
+  - id: ikiz-ros-canli
+    baslik: 'Gerçek robotun canlı gölgesi'
+    ayrinti: 'ROS 2''deki gerçek robotun eklem durumları ve konumu dünyada canlı bir gölge olarak çizilir; simülasyonun aynı komutlarla verdiği yerle fark anlık gösterilir.'
+    alan: Gerçek donanım
+    oncelik: P2
+    durum: yapilacak
+  - id: fmu-disa
+    baslik: 'Dünyanın FMU olarak dışa aktarılması'
+    ayrinti: 'Bir dünya ya da devre FMI 2/3 co-simulation FMU''su olarak dışa aktarılır: girişleri (eyleyiciler) ve çıkışları (sensörler) başka bir araçta kullanılır.'
+    alan: Gerçek donanım
+    oncelik: P2
+    durum: yapilacak
+- id: s015
+  surum: '0.15'
+  ad: 'Paylaşım ve işbirliği'
+  hedef: 'Bir proje, bir koşu ve raporu tek bağlantıyla paylaşılır; başkası uygulamayı kurmadan tarayıcıda açıp oynatır ve yorum bırakır.'
+  bitti_olcutu: 'Bir kullanıcı bir koşuyu paylaşıyor; başka bir kullanıcı uygulamayı kurmadan tarayıcıda oynatıyor, grafiklerine bakıyor ve bir ana yorum bırakıyor.'
+  maddeler:
+  - id: web-oynatici
+    baslik: 'Kaydın tarayıcıda oynatılması'
+    ayrinti: 'Bir koşunun kaydı tarayıcıda 3B oynatılır (glTF sahne ve kanallar): zaman çubuğu, grafikler, olaylar ve rapor aynı sayfada; uygulama ya da sunucu gerekmez.'
+    alan: Paylaşım
+    oncelik: P1
+    durum: yapilacak
+  - id: paylasim-paket
+    baslik: 'Tek dosyalık paylaşım paketi'
+    ayrinti: 'Proje, kayıt, rapor ve video tek bir dosyada, sürümü ve sağlamasıyla; açıldığında aynı koşu aynı tohumla yeniden üretilebilir.'
+    alan: Paylaşım
+    oncelik: P1
+    durum: yapilacak
+  - id: yorum
+    baslik: 'Nesneye ve zamana bağlı yorumlar'
+    ayrinti: 'Bir nesneye, bir ana ya da bir grafiğin bir noktasına yorum bırakılır; yorumlar pakette taşınır, uygulamada ve tarayıcıda görünür.'
+    alan: Paylaşım
+    oncelik: P2
+    durum: yapilacak
+  - id: surum-gecmisi
+    baslik: 'Proje sürüm geçmişi'
+    ayrinti: 'Projenin kaydedilmiş sürümleri ve aralarındaki fark (parçalar, bağlantılar, parametreler, yazılım) görülür, bir sürüme dönülür (d16-9 ile).'
+    alan: Paylaşım
+    oncelik: P2
+    durum: yapilacak
+  - id: ornek-galeri
+    baslik: 'Örnek galerisi'
+    ayrinti: 'Hazır dünyalar ve projeler önizlemeleri, açıklamaları ve beklenen sonuçlarıyla bir galeride; indirilip çevrimdışı açılır, katkılar inceleme ile eklenir.'
+    alan: Paylaşım
+    oncelik: P2
+    durum: yapilacak
+- id: s016
+  surum: '0.16'
+  ad: 'AI ajanları: öğrenme ve tasarım'
+  hedef: 'Bir ajan simülasyonda yalnız deney yapmaz, tasarımı da iyileştirir: parametre optimizasyonu, pekiştirmeli öğrenme ve yazılımı sınayan döngüler.'
+  bitti_olcutu: 'Bir ajan bir robotun parametrelerini optimize ediyor, denetleyicisini eğitip senaryo testlerinden geçiriyor ve sonucu videolu raporla veriyor.'
+  maddeler:
+  - id: ai-optimizasyon
+    baslik: 'Deneyle parametre optimizasyonu'
+    ayrinti: 'experiment.optimize: bir hedef ölçüt, sınırlar ve kısıtlarla (kabul ölçütleri) parametre araması (Bayes optimizasyonu, CMA-ES); her deneme kaydedilir, en iyi tasarım raporlanır, Pareto cephesi çizilir.'
+    alan: AI ajanları
+    oncelik: P1
+    durum: yapilacak
+  - id: ai-rl-paralel
+    baslik: 'Paralel pekiştirmeli öğrenme'
+    ayrinti: 'Çok süreçli vektör ortamlar, anlık görüntüden hızlı sıfırlama ve alan rastgeleleştirmesi (kütle, sürtünme, sensör gürültüsü, gecikme); eğitim sürecinin ölçüleri ve videoları rapora girer.'
+    alan: AI ajanları
+    oncelik: P1
+    durum: yapilacak
+  - id: ai-yazilim-dongusu
+    baslik: 'Yazılımı sınayan döngü'
+    ayrinti: 'Bir ajan kartın çizimini değiştirir, derler (firmware.build), senaryolarla dünyada sınar ve sonucu JUnit ile alır; derleme hataları ve test hataları API''de yapılandırılmış gelir.'
+    alan: AI ajanları
+    oncelik: P1
+    durum: yapilacak
+  - id: ai-gorev
+    baslik: 'Görev tanımı'
+    ayrinti: 'Amaç, ödül, bitiş koşulu ve gözlem/eylem uzayları JSON bir görev dosyasında; Gymnasium ortamı ve deney ondan kurulur, aynı görev başka bir dünyaya taşınır.'
+    alan: AI ajanları
+    oncelik: P2
+    durum: yapilacak
+  - id: ai-ozet
+    baslik: 'Koşunun yazılı özeti'
+    ayrinti: 'analysis.summary: bir koşunun olaylarından, kanallarından ve raporlarından kurallarla üretilen kısa özet (ne oldu, ne zaman, hangi sınır aşıldı, neye bağlı); ajanların ve insanların ilk okuyacağı yer.'
+    alan: AI ajanları
+    oncelik: P2
+    durum: yapilacak
+  - id: ai-mcp-uzak
+    baslik: 'Uzaktan MCP'
+    ayrinti: 'MCP sunucusunun HTTP (akışlı) taşıyıcısı, belirteçle kimlik doğrulama ve çalışma klasörü sınırıyla; uzaktaki bir asistan bir simülasyon sunucusunu kullanır.'
+    alan: AI ajanları
+    oncelik: P2
+    durum: yapilacak
+  - id: ai-sozlesme
+    baslik: 'Sürümlü gözlem ve eylem şeması'
+    ayrinti: 'Sensör okumalarının, eylemlerin ve olayların JSON şeması sürümlü yayımlanır; istemciler sürüm farkını görür, eski istemciler bozulmaz.'
+    alan: AI ajanları
+    oncelik: P2
+    durum: yapilacak
 - id: sonra
   surum: Sonra
   ad: Ertelenenler ve büyük genişlemeler
