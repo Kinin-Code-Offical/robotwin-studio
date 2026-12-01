@@ -2236,13 +2236,6 @@ asamalar:
   hedef: Bir AI ajanı simülasyonun tamamını görebilsin ve sonucu makine tarafından okunabilir biçimde alsın.
   bitti_olcutu: Bir AI ajanı kâğıt düşürme deneyini masaüstü uygulamaya dokunmadan baştan sona yapıyor ve videolu rapor üretiyor.
   maddeler:
-  - id: api-sablon
-    baslik: Bütün dünya şablonları API'den adıyla
-    ayrinti: 'Başsız sürüm 4 örneği adıyla açabiliyordu. 1 Aralık''ta çekirdeğin kurduğu 27 hazır dünya ve boş atölye uygulamadaki adlarıyla açılıyor (world.load {example}, --example; hello listeler; her biri testte yüklenip çalışıyor: Sandbox/WorldCatalog). Kalan 14 şablonun yerleşimi bir parçanın 3B modelinden okunuyor ya da uygulamada kurulu (sonar, mekanum, pervane standı, sensör gezgini, arazi …); bunlar fiş ve bağlantı noktaları çekirdeğe geçince (api-fis) gelir, yüklenince "yalnız uygulamada" der.'
-    alan: API ve Headless
-    oncelik: P2
-    durum: kismen
-    tarih: 2026-12-01
   - id: h12
     baslik: Gözlem yöntemleri
     ayrinti: 'PLC giriş/çıkışları ve değişkenleri, esnek gövde ağı ve gerilmesi, sıvı, buhar ve sıcaklık alanları, kablo durumu: plc.list/get/set, flex.list/get (sehim, moment, gerilmeler, akma, güvenlik, plastik mafsal, parçaların pozu ve gerilmesi), cable.list/get (akım, gerilim, ısı, yanma, fişler, halatın çekişi), thermal.list, liquid.list, vapour.get (buhar alanı parselleriyle). Parçanın içindeki sıcaklık alanı 1 Aralık''ta modele girdi (e-render-fizik); render''dakini analysis.heat_field okuyor.'
@@ -2268,19 +2261,12 @@ asamalar:
     dis: '12.8'
   - id: api-render
     baslik: Ekransız render
-    ayrinti: 'İstenen anda PNG, derinlik, kuvvet ve gerilme kaplamaları, video; GPU yoksa CPU yolu. 1 Aralık''ta render.frame: istenen anda, istenen gözden ya da bir nesneye bakarak ya da bütün sahneyi kadraja alarak resim ve derinlik, sıcaklık ve gerilme kaplamalarıyla; CPU''da ışın izleme, GPU gerekmez; MCP''de render_view resmi döndürür. Kalan: kuvvet kaplaması, video ve uygulamanın GPU çizicisiyle aynı görünüm.'
+    ayrinti: 'İstenen anda PNG, derinlik, kuvvet ve gerilme kaplamaları, video; GPU yoksa CPU yolu. 1 Aralık''ta render.frame: istenen anda, istenen gözden ya da bir nesneye bakarak ya da bütün sahneyi kadraja alarak resim ve derinlik, sıcaklık ve gerilme kaplamalarıyla; CPU''da ışın izleme, GPU gerekmez; MCP''de render_view resmi döndürür. Kalan: kuvvet kaplaması, video ve uygulamanın GPU çizicisiyle aynı görünüm. Aynı gün video: analysis.video oynatmayı GIF yapıyor (gölgeler, karelerde zaman), analysis.export videoyu rapora koyuyor; render.frame gölge, ışık yönü, pozlama ve renk tohumu alıyor. Kuvvet kaplaması render türleriyle (r-cesit-2, 0.11), uygulamanın GPU çizicisiyle aynı görünüm d11-1 ile (0.13).'
     alan: API ve Headless
     oncelik: P1
-    durum: kismen
+    durum: bitti
     tarih: 2026-12-01
     dis: '12.14'
-  - id: api-fis
-    baslik: Fiş konumları CoreSim'de
-    ayrinti: Windows'ta geometri dosyası üretme zorunluluğu kalkar; Linux'ta da tam kablo fiziği.
-    alan: API ve Headless
-    oncelik: P1
-    durum: yapilacak
-    kaynak: H11
   - id: api-mcp
     baslik: MCP sunucusu
     ayrinti: Python SDK üzerinde; AI araçları RobotWin'i doğrudan bir mühendislik aracı olarak kullanabilsin.
@@ -2297,22 +2283,6 @@ asamalar:
     durum: bitti
     tarih: 2026-12-01
     dis: 12.13, 12.17
-  - id: d6-8
-    baslik: Çözücü başına hata ve işlem yükü raporu
-    ayrinti: Göstergede ve --perf-check'te çözücü başına yük, render'da sayısal belirsizlik var; API'de yok, canlı koşuda çözücü başına hata yok (INCELEME Aşama 4).
-    alan: Çoklu fizik
-    oncelik: P2
-    durum: kismen
-    dis: '6.8'
-    kanit: Studio/RobotWin.Studio/Shell/SolverCosts.cs; docs/kullanim/12-dogrulama.md:395
-  - id: d11-1
-    baslik: Başsız kamera görüntüsünün masaüstüyle eşdeğerliği
-    ayrinti: Masaüstünde kamera parçası GPU çizimi ve görüntü hattıyla; başsız ışın kamerası düz renkli, en çok 640×480. Ekransız render ile (YOL_HARITASI.md:68).
-    alan: Sensörler
-    oncelik: P1
-    durum: kismen
-    dis: '11.1'
-    kanit: CoreSim/src/RobotTwin.CoreSim/Automation/Sensors.cs:499-503 (RayCamera, düz renk); docs/API.md:273
   - id: d11-3
     baslik: LiDAR, derinlik ve nokta bulutu verilerinin dışa aktarılması
     ayrinti: 'Nokta bulutu 1 Aralık''tan beri var: pointcloud kamerası ve render.frame output=points dünya çerçevesinde xyz verir, Python save_ply PLY yazar. Aynı gün kalanlar: LiDAR''ın kendi bulutu (Python lidar_points: her katman kendi yükselişinde, sensörün çerçevesinde), PCD (save_pcd, ASCII ya da ikili; Point Cloud Library biçimi) ve ROS''ta PointCloud2 (köprüde katmanlı LiDAR /points konusunda, rosbridge ve rclpy düğümü).'
@@ -2324,10 +2294,10 @@ asamalar:
     kanit: docs/API.md:190,193 (lidar ranges, depth); CoreSim/.../Sandbox/Sensing/SensorLog.cs:10-14 (CSV)
   - id: d11-9
     baslik: RGB, derinlik, bölütleme ve örnek maskesi çıktıları
-    ayrinti: 'RGB ve derinlik vardı; 1 Aralık''ta anlamsal bölütleme ve örnek maskesi de (segmentation, instance: mono16 kimlikler ve adları; nesne numarası kareden kareye kalır), takılı kamera ve render.frame olarak.'
+    ayrinti: 'RGB ve derinlik vardı; 1 Aralık''ta anlamsal bölütleme ve örnek maskesi de (segmentation, instance: mono16 kimlikler ve adları; nesne numarası kareden kareye kalır), takılı kamera ve render.frame olarak. Dört çıktı (RGB, derinlik, bölütleme, örnek maskesi) takılı kamerada ve render.frame''de; veri setleri COCO ve YOLO olarak da yazılıyor (d11-11).'
     alan: Sensörler
     oncelik: P2
-    durum: kismen
+    durum: bitti
     tarih: 2026-12-01
     dis: '11.9'
     kanit: docs/API.md:192-193 (rgb8, 32FC1)
@@ -2340,15 +2310,6 @@ asamalar:
     tarih: 2026-12-01
     dis: '11.11'
     kanit: CoreSim/.../Sandbox/Sensing/SensorLog.cs:10-14 (etiketli sensör CSV'si, görüntüsüz)
-  - id: d12-6
-    baslik: Dünya, devre, PCB, CAD ve montajın API'den kurulması
-    ayrinti: 'Dünya JSON''dan yüklenip kaydediliyor, engel ve sanal sensör eklenebiliyor. 1 Aralık''ta dünya API''den kuruluyor: world.edit parça ve gövde ekler, taşır, ayarlar, siler, kablo bağlar ve söker (hep ya da hiç), parts.list eklenebilenleri pinleriyle verir, boş atölye (example: empty) başlangıç olur. Kalan: devre, PCB, CAD ve montajı kurmak.'
-    alan: API ve Headless
-    oncelik: P1
-    durum: kismen
-    tarih: 2026-12-01
-    dis: '12.6'
-    kanit: docs/API.md:130 (`world.load` ile `world_json`), :133 (`world.save`)
   - id: d12-7
     baslik: Sensör görüntüleri ve analiz grafiklerinin AI'ca okunması
     ayrinti: 'Kamera görüntüsü base64 okunuyor; MCP kameranın karesini, render.frame''in resmini (render_view) ve analizin kanallarını grafik olarak (analysis.run, analysis.channel; MCP''de run_analysis, plot_channels) resim olarak verir, sayıları yanında metinle.'
@@ -2367,14 +2328,6 @@ asamalar:
     tarih: 2026-12-01
     dis: '12.9'
     kanit: CoreSim/src/RobotTwin.CoreSim/Automation/Experiment.cs:163 (runs.csv'de tohum); tools/RobotWin.Headless/Program.cs:189
-  - id: d15-8
-    baslik: Kamera kayıtları ve yüksek çözünürlüklü çıktı
-    ayrinti: Yalnız komut satırında PNG/GIF/kare çıktısı; uygulamada video, yüksek çözünürlüklü 3B görüntü ve kayıtlı kamera görünümü yok. Ekransız render (0.10) ile
-    alan: Render
-    oncelik: P2
-    durum: kismen
-    dis: '15.8'
-    kanit: docs/gelistirici/ARACLAR.md:39-40 (--snapshot GIF ve kareler)
   - id: d17-7
     baslik: Docker ile başsız kullanım
     ayrinti: Dockerfile ya da imaj yok. Linux başsız paketi kendi .NET'iyle (self-contained) geldiği için imajı kurmak kolay
@@ -2400,13 +2353,6 @@ asamalar:
     durum: kismen
     dis: '20.1'
     kanit: FlexPlateTests; PlateAeroTests.AFlatSheetLandsOnTheAirItSqueezesOut; PlateAeroTests.ASheetSkatesOnItsAirCushion; PlateAeroTests.AFlexibleSheetGivesWayWhereItsCornerMeetsTheFloor; AnalysisRunTests.AFallingBlockPushesTheAirAndTheAirBrakesIt; INCELEME:644
-  - id: e-esp32-compat
-    baslik: Tasarımdaki kartların çizimleri de uyumluluk denetiminde
-    ayrinti: --esp32-compat bugün tek başına verilen çizimleri denetliyor; bir tasarımın içindeki kartların çizimleri de denetlenmeli.
-    alan: Gömülü
-    oncelik: P3
-    durum: yapilacak
-    eski: tasarım içindeki kartların çizimleri
   - id: e-modbus-basliksiz
     baslik: Modbus TCP sunucusu başsızda da
     ayrinti: Modbus TCP sunucusu yalnız uygulamada açılıyor; başsız koşu dış bir PLC ya da SCADA ile konuşamıyor.
@@ -2422,23 +2368,6 @@ asamalar:
     oncelik: P2
     durum: bitti
     tarih: 2026-12-01
-  - id: e-ayri-surec
-    baslik: FMU ikilileri ve C# betikleri ayrı süreçte
-    ayrinti: ESP32 çizimi yalıtılmış süreçte çalışıyor; başkasından gelen projedeki FMU ikilisi ve C# betiği ise onaydan sonra uygulamanın içinde, kullanıcının yetkisiyle çalışıyor.
-    alan: Güvenlik
-    oncelik: P2
-    durum: yapilacak
-    eski: FMU ikililerini ve C# betiklerini de ayrı süreçte
-    not: '0.9''dan taşındı: başkasının dünyasını koşturan başsız ve AI kullanımının güvenliği, 0.10''un platform hedefiyle birlikte.'
-  - id: d18-2
-    baslik: ROS saati ile simülasyon saatinin uyumu
-    ayrinti: /clock simülasyon zamanını yayımlıyor, damgalar ona göre, use_sim_time destekli; yerine geçen sunucuyla test var, gerçek ROS 2'de denenmedi
-    alan: ROS 2
-    oncelik: P1
-    durum: kismen
-    dis: '18.2'
-    kanit: CoreSim/tests/RobotTwin.CoreSim.Tests/RosBridgeTests.cs:92-140
-    not: '0.9''dan taşındı: gerçek bir ROS 2 (rosbridge) kurulumuyla CI''da deneme; uygulamada deneysel diye işaretli (d21-3). 0.10''un platform hedefiyle.'
   - id: e-render-fizik
     baslik: Render analizlerinin fizik tabanı
     ayrinti: 'Render gerilme, kuvvet, hız, sıcaklık, elektrik, basınç, hava akışı, buhar ve parçalardaki yoğuşmayı kaydediyor; 30 Kasım''da kirişin parça parça gerilmesi, sıvının sıcaklığı ve en sıcak buharı da eklendi. Renk kiplerinin fizik tarafı (hangi kip, aralığı, bir anki değeri, sıvı parçacıklarının hızı) çekirdekte: RenderColourModes. 1 Aralık''ta pencereye bağlandı: gerilme kipinde esnek gövdeler parça parça, çözülen parçalarla tek ölçekte (akma ölçeğinde kendi malzemelerinin akmasına göre); ısı kamerası sıvıyı ve buharın her bulutunu sıcaklığıyla boyuyor. 1 Aralık''ta radyo da kayda girdi (gönderim ve alım hızı, kayıp, kanal; grafiklerde); aynı gün plakanın hücre gerilmeleri de: her hücre kendi kanalında, gerilme kipi plakayı hücre hücre boyuyor (kendi ağırlığıyla sarkan çelik plaka kökte 3,6 MPa, geniş konsolun 3,9''u; serbest kenarda 0,15). 1 Aralık''ta parçanın içindeki sıcaklık alanı da: malzemesi ve biçimi isteyen parça kendi katısı üstünde hücre ızgarası (kanat sönümüne göre, en çok 128 hücre); ısı geldiği hücreden girer, her bağlantı oturduğu hücrenin sıcaklığıyla zayıflar; render alanı hücre hücre kaydeder (bloğa tutturulan alüminyum çubuk kanat profiline 0,002 içinde). 1 Aralık''ta render''ın gerçek havası uçanla giden kutuda: kendi boyunun üç katından çok yol alan ve dağılmayan topluluk (kalkan uçak) bütün yolunu kaplayan kutu yerine çevresindeki kutuda çözülüyor; kutu onunla hücre hücre kayıyor, hava dünyada yerinde kalıyor (Lbm3D.Shift). PS5 uçağının 7 s''lik uçuşu 42 m''lik kutuda 19 cm hücreye düşüyordu; atılmış planörde hücre 34 mm''den 22 mm''ye indi. Kalan: radyo bağlantılarının görünümde çizimi; devre parçalarının, motorların ve esnek gövdelerin içindeki alan; pervane izinin zemine çarpıp diske geri döndüğü yakın yerde havanın kararlılığı. 1 Aralık: pervaneler havaya itki diski olarak veriliyor (90 m/s''lik uçlar adımı belirleyip havayı taşırıyordu), içeri akan yüzler dıştaki durgun havadan besleniyor (0,5 s düşen 40 mm''lik blok artık iki kutuda da kararlı, sürüklemesi formülün %10 içinde), taşma görülünce taşmaya başlamış kareler atılıyor; PS5 uçağının 7 s''lik uçuşu 211 sağlam kareyle, 5,9 cm hücrede çözülüyor.'
@@ -2455,12 +2384,6 @@ asamalar:
     oncelik: P1
     durum: bitti
     tarih: 2026-12-01
-  - id: r-cesit-2
-    baslik: Render türlerinin ikinci adımı
-    ayrinti: 'Temas noktalarının 3B''de gösterilmesi; temasların iki örnek arasındaki tepeyi de tutması; kuvvet kaplaması ve kuvvet akışı; kinematik çalışma alanı (kolun erişebildiği hacim); pilin ısınması ve devre verimi. Render''ın HTML raporu api-rapor''da (yazdırılınca PDF). 1 Aralık''ta raporlar API''den geliyor: analysis.report, Python sim.report(), MCP analysis_report. Yorulma hasarı 3B''de: gerilme görünümünün alan seçiminde Yorulma hasarı her düğümün Miner hasarını log ölçekte boyuyor, iğne okuyor.'
-    alan: Render
-    oncelik: P2
-    durum: yapilacak
   - id: r-isi
     baslik: Isı haritası
     ayrinti: 'Isı sekmesi 320 piksellik çıplak bir resimdi: ölçeği, etiketi yoktu. 1 Aralık''ta ısı haritası: hücreler arası yumuşak alan, gökkuşağı, ısı kamerası ya da gri renkler, °C ölçeği, en sıcak ve en soğuk nokta ile her ısı kaynağı sıcaklığıyla etiketli (etiketler birbirinin üstüne binmiyor), imlecin altındaki sıcaklık, haritada çizilen çizginin sıcaklık profili grafiği (Analysis/ThermalMap).'
@@ -2896,6 +2819,48 @@ asamalar:
     kaynak: U12
     eski: pencerenin arayüzü ve kullanımı baştan
     not: '0.9''dan taşındı; render sırası (birden çok render arka arkaya) ve pencerenin ortak panel sistemine (U12) alınması da bu maddede.'
+  - id: api-fis
+    baslik: Fiş konumları CoreSim'de
+    ayrinti: Windows'ta geometri dosyası üretme zorunluluğu kalkar; Linux'ta da tam kablo fiziği.
+    alan: API ve Headless
+    oncelik: P1
+    durum: yapilacak
+    kaynak: H11
+    not: '0.10''dan taşındı: fiş ve bağlantı noktalarını parçaların 3B modelinden çekirdekte okumak parça ve proje modelinin işi; 0.11''in kopyalar yerine bağlantılar hedefiyle.'
+  - id: api-sablon
+    baslik: Bütün dünya şablonları API'den adıyla
+    ayrinti: 'Başsız sürüm 4 örneği adıyla açabiliyordu. 1 Aralık''ta çekirdeğin kurduğu 27 hazır dünya ve boş atölye uygulamadaki adlarıyla açılıyor (world.load {example}, --example; hello listeler; her biri testte yüklenip çalışıyor: Sandbox/WorldCatalog). Kalan 14 şablonun yerleşimi bir parçanın 3B modelinden okunuyor ya da uygulamada kurulu (sonar, mekanum, pervane standı, sensör gezgini, arazi …); bunlar fiş ve bağlantı noktaları çekirdeğe geçince (api-fis) gelir, yüklenince "yalnız uygulamada" der.'
+    alan: API ve Headless
+    oncelik: P2
+    durum: kismen
+    tarih: 2026-12-01
+    not: '0.10''dan taşındı: kalan 14 şablon fiş konumlarını bekliyor (api-fis); onunla birlikte 0.11''de.'
+  - id: d12-6
+    baslik: Dünya, devre, PCB, CAD ve montajın API'den kurulması
+    ayrinti: 'Dünya JSON''dan yüklenip kaydediliyor, engel ve sanal sensör eklenebiliyor. 1 Aralık''ta dünya API''den kuruluyor: world.edit parça ve gövde ekler, taşır, ayarlar, siler, kablo bağlar ve söker (hep ya da hiç), parts.list eklenebilenleri pinleriyle verir, boş atölye (example: empty) başlangıç olur. Kalan: devre, PCB, CAD ve montajı kurmak.'
+    alan: API ve Headless
+    oncelik: P1
+    durum: kismen
+    tarih: 2026-12-01
+    dis: '12.6'
+    kanit: docs/API.md:130 (`world.load` ile `world_json`), :133 (`world.save`)
+    not: '0.10''dan taşındı: devre, PCB, CAD ve montajı API''den kurmak bu editörlerin proje modeline bağlı; 0.11''in proje yapısı hedefiyle.'
+  - id: d15-8
+    baslik: Kamera kayıtları ve yüksek çözünürlüklü çıktı
+    ayrinti: Yalnız komut satırında PNG/GIF/kare çıktısı; uygulamada video, yüksek çözünürlüklü 3B görüntü ve kayıtlı kamera görünümü yok. Ekransız render (0.10) ile
+    alan: Render
+    oncelik: P2
+    durum: kismen
+    dis: '15.8'
+    kanit: docs/gelistirici/ARACLAR.md:39-40 (--snapshot GIF ve kareler)
+    not: '0.10''dan taşındı: render penceresi MP4 ve GIF dışa aktarıyor, API videoyu analysis.video ile veriyor; uygulamada canlı koşunun kaydı ve yüksek çözünürlüklü 3B görüntü arayüz işi, 0.11''in arayüz hedefiyle.'
+  - id: r-cesit-2
+    baslik: Render türlerinin ikinci adımı
+    ayrinti: 'Temas noktalarının 3B''de gösterilmesi; temasların iki örnek arasındaki tepeyi de tutması; kuvvet kaplaması ve kuvvet akışı; kinematik çalışma alanı (kolun erişebildiği hacim); pilin ısınması ve devre verimi. Render''ın HTML raporu api-rapor''da (yazdırılınca PDF). 1 Aralık''ta raporlar API''den geliyor: analysis.report, Python sim.report(), MCP analysis_report. Yorulma hasarı 3B''de: gerilme görünümünün alan seçiminde Yorulma hasarı her düğümün Miner hasarını log ölçekte boyuyor, iğne okuyor.'
+    alan: Render
+    oncelik: P2
+    durum: yapilacak
+    not: '0.10''dan taşındı: temas noktaları, kuvvet kaplaması, çalışma alanı ve pilin ısınması render penceresinin türleri; r-isi-2 ile birlikte 0.11''in arayüz hedefiyle.'
 - id: s012
   surum: '0.12'
   ad: Fizik derinliği ve doğrulama
@@ -3489,6 +3454,24 @@ asamalar:
     alan: CAD
     oncelik: P3
     durum: yapilacak
+  - id: d6-8
+    baslik: Çözücü başına hata ve işlem yükü raporu
+    ayrinti: Göstergede ve --perf-check'te çözücü başına yük, render'da sayısal belirsizlik var; API'de yok, canlı koşuda çözücü başına hata yok (INCELEME Aşama 4).
+    alan: Çoklu fizik
+    oncelik: P2
+    durum: kismen
+    dis: '6.8'
+    kanit: Studio/RobotWin.Studio/Shell/SolverCosts.cs; docs/kullanim/12-dogrulama.md:395
+    not: '0.10''dan taşındı: API''deki yük 1 Aralık''ta geldi (sim.profile: çözücü başına simülasyon saniyesi başına ms ve pay, devrenin alt adımları ve Newton yinelemeleri); kalan canlı koşuda çözücü başına hata tahmini, 0.12''nin her çözücüyü doğrulama hedefiyle.'
+  - id: d18-2
+    baslik: ROS saati ile simülasyon saatinin uyumu
+    ayrinti: /clock simülasyon zamanını yayımlıyor, damgalar ona göre, use_sim_time destekli; yerine geçen sunucuyla test var, gerçek ROS 2'de denenmedi
+    alan: ROS 2
+    oncelik: P1
+    durum: kismen
+    dis: '18.2'
+    kanit: CoreSim/tests/RobotTwin.CoreSim.Tests/RosBridgeTests.cs:92-140
+    not: '0.10''dan taşındı: /clock ve use_sim_time yerine geçen sunucuyla test edildi; gerçek bir ROS 2 kurulumuyla deneme 0.12''nin bağımsız referanslarla doğrulama hedefiyle.'
 - id: s013
   surum: '0.13'
   ad: Performans ve donanım
@@ -3637,6 +3620,23 @@ asamalar:
     dis: '8.2'
     kanit: docs/gelistirici/ESP32_MODLARI.md:87 (donanım modu 1,2–8, hızlı mod 1,7–15 kat)
     not: '0.9''dan taşındı: gerçek ve yoğun firmware ile ölçüm ESP-IDF araç zinciriyle yapılır; hız tablosu 0.13''ün performans ölçümleriyle.'
+  - id: d11-1
+    baslik: Başsız kamera görüntüsünün masaüstüyle eşdeğerliği
+    ayrinti: Masaüstünde kamera parçası GPU çizimi ve görüntü hattıyla; başsız ışın kamerası düz renkli, en çok 640×480. Ekransız render ile (YOL_HARITASI.md:68).
+    alan: Sensörler
+    oncelik: P1
+    durum: kismen
+    dis: '11.1'
+    kanit: CoreSim/src/RobotTwin.CoreSim/Automation/Sensors.cs:499-503 (RayCamera, düz renk); docs/API.md:273
+    not: '0.10''dan taşındı: başsız kameranın masaüstünün GPU çizimiyle eşdeğerliği GPU''yu başsızda kullanmayı ister; 0.13''ün GPU hedefiyle.'
+  - id: e-ayri-surec
+    baslik: FMU ikilileri ve C# betikleri ayrı süreçte
+    ayrinti: ESP32 çizimi yalıtılmış süreçte çalışıyor; başkasından gelen projedeki FMU ikilisi ve C# betiği ise onaydan sonra uygulamanın içinde, kullanıcının yetkisiyle çalışıyor.
+    alan: Güvenlik
+    oncelik: P2
+    durum: yapilacak
+    eski: FMU ikililerini ve C# betiklerini de ayrı süreçte
+    not: '0.10''dan taşındı: FMU ikililerini ve C# betiklerini ayrı süreçte koşturmak (ESP32 çizimi gibi), 0.13''ün işleri mantıksal parçalara ayırma hedefiyle.'
 - id: sonra
   surum: Sonra
   ad: Ertelenenler ve büyük genişlemeler
@@ -3820,3 +3820,11 @@ asamalar:
     dis: '8.4'
     kanit: docs/kullanim/12-dogrulama.md:299-311; docs/gelistirici/ESP32_MODLARI.md:14
     not: '0.9''dan taşındı: hızlı modda komut düzeyinde zamanlama yeni bir yonga emülatörü ister (ESP32''de donanım uyumlu mod ve Pico PIO zaten çevrim düzeyinde); uygulamada deneysel diye işaretli (d21-3).'
+  - id: e-esp32-compat
+    baslik: Tasarımdaki kartların çizimleri de uyumluluk denetiminde
+    ayrinti: --esp32-compat bugün tek başına verilen çizimleri denetliyor; bir tasarımın içindeki kartların çizimleri de denetlenmeli.
+    alan: Gömülü
+    oncelik: P3
+    durum: yapilacak
+    eski: tasarım içindeki kartların çizimleri
+    not: '0.10''dan taşındı: tasarımdaki çizimleri gerçek Espressif araç zinciriyle derlemek ESP32 emülatörü işiyle birlikte (Sonra).'
