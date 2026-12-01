@@ -282,6 +282,7 @@ namespace RobotWin.Studio.World
         bool ISimThreadWork.AdvanceOnSimThread(double maxWall)
         {
             if (!_threaded || State != SimState.Running || Simulator == null || _haltedOnThread != null || _stopOnThread) return false;
+            if (CameraHeld()) return false;   // [d15-2] a camera frame is due: the world waits for it to be drawn
             double now = _wall.Elapsed.TotalSeconds;
             // Never more than 50 ms of the wall clock behind: a run the computer cannot keep up with runs as fast as it can.
             _owed = Math.Min(_owed + (now - _threadWall) * Speed, 0.05 * Speed);
@@ -330,6 +331,11 @@ namespace RobotWin.Studio.World
             {
                 _stopOnThread = false;
                 Pause();
+                if (_solverStopOnThread is { } why)
+                {
+                    _solverStopOnThread = null;
+                    RaiseFault(Time, string.Empty, "çözücü", FaultArea.Solver, why, false);   // [u8]
+                }
             }
 
             double now = _wall.Elapsed.TotalSeconds, sim = Time;
@@ -524,10 +530,12 @@ namespace RobotWin.Studio.World
                         }
 
                         if (SimThread.UiWaiting) break;
+                        if (HoldForCamera()) break;   // [d15-2]
                     }
                     else
                     {
                         DrainEvents();
+                        if (CameraDue()) break;   // [d15-2] the frame is drawn after this one, at its own simulated time
                         if (halted != null)
                         {
                             Pause();
@@ -541,9 +549,17 @@ namespace RobotWin.Studio.World
             }
             catch (AnalogSimulationException ex)
             {
-                AddLog(new SimLogEntry(Time, "çözücü", "Simülasyon durdu: " + ex.Message, AnalogEventKind.Failure));
-                if (onThread) _stopOnThread = true;
-                else Pause();
+                // [u8] the solver stopping is a fault of the run like the others (the log, the mark, Problems)
+                if (onThread)
+                {
+                    _solverStopOnThread = "Simülasyon durdu: " + ex.Message;
+                    _stopOnThread = true;
+                }
+                else
+                {
+                    Pause();
+                    RaiseFault(Time, string.Empty, "çözücü", FaultArea.Solver, "Simülasyon durdu: " + ex.Message, false);
+                }
             }
 
             return covered;

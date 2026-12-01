@@ -2326,6 +2326,11 @@ namespace RobotWin.Studio.Pages
                 RevealDock("log", DockLog);   // [u8] the event list with its bar, for a picture (the bottom pane unfolded)
             }
 
+            if (Environment.GetCommandLineArgs().Contains("--dock-sensors") && _dockSensors != null)
+            {
+                RevealDock("sensors", _dockSensors);   // [d15-2] the sensors' cards (a camera's frames), for a picture
+            }
+
             if (Environment.GetCommandLineArgs().Contains("--select-cable") && World is { } cw && cw.Cables.Count > 0)
             {
                 // The cable carrying the most current (or the first one when stopped).

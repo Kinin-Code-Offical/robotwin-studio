@@ -80,6 +80,8 @@ namespace RobotWin.Studio.World
             {
                 _gpuTried = true;
                 _gpu = RobotWin.Studio.Render.GpuRenderer.CreateOffscreen(out _);
+                // [d15-2] a camera sees with one fixed quality, whatever the view's 3D quality setting
+                _gpu?.ApplyQuality("high");
             }
 
             if (_gpu == null) return null;

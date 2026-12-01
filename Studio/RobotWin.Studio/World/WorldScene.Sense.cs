@@ -448,7 +448,9 @@ namespace RobotWin.Studio.World
             {
                 if (!force && !cam.Due(time)) continue;
                 if (!cam.Powered) continue;
-                if (sw.Elapsed.TotalMilliseconds > 35) break;   // the computer cannot keep up: the frame comes later
+                // [d15-2] every due frame is drawn: the simulation waits for it (World/WorldSession.Sense.cs); only a frame
+                // that would freeze the window for half a second is left for the next one
+                if (sw.Elapsed.TotalMilliseconds > 500) break;
                 if (!synced)
                 {
                     _offscreen.Sync(EnvironmentModel, LiveItems().Select(x => (x.Content, x.Matrix)).ToList(), _senseGeneration, TerrainModel);
@@ -466,6 +468,7 @@ namespace RobotWin.Studio.World
             }
 
             CameraRenderMs = sw.Elapsed.TotalMilliseconds;
+            session.CamerasDrawn();
         }
     }
 }

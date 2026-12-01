@@ -831,7 +831,7 @@ Sensors do not produce ready-made values. They measure the world with their data
 
 A camera (OV7670, OV2640 / ESP32-CAM, 720p USB, Pi camera v2 / IMX219) really images the scene through its own lens. The image goes through the steps the sensor itself would take, in order:
 
-1. **Capture:** the camera draws the scene from its lens position (it looks along the object's +X) at the model's horizontal field of view and the chosen resolution. For example 54.5° for the OV2640 and 62.2° for the IMX219.
+1. **Capture:** the camera draws the scene from its lens position (it looks along the object's +X) at the model's horizontal field of view and the chosen resolution. For example 54.5° for the OV2640 and 62.2° for the IMX219. A frame is taken on time: when a camera's frame is due the simulation waits at that instant and goes on once it is drawn, so what the camera sees (and what the code does with it) does not depend on how fast the computer is. The camera always draws at one quality, whatever the view's 3D quality setting.
 2. **Exposure:** auto exposure sets the shutter first, then the gain. The darker the scene, the noisier the image.
 3. **Noise:** photon shot noise (from how full the pixel well gets) and read noise grow with gain. The values come from the model's pixel size and well capacity.
 4. **Motion:** while the camera turns, motion blur builds up over the exposure. The rolling shutter reads rows one after another, so a fast turn skews the image.

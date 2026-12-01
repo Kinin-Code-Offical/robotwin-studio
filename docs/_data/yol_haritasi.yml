@@ -2004,7 +2004,8 @@ asamalar:
     ayrinti: 'Fizik CoreSim''de, çizimden ayrı; test yok. Kamera karesi 3B kalite profiliyle GPU''da çiziliyor, 35 ms''yi aşınca gecikiyor: sonuç ayara ve makineye bağlı'
     alan: Render
     oncelik: P1
-    durum: kismen
+    durum: bitti
+    tarih: 2026-12-01
     dis: '15.2'
     kanit: Studio/RobotWin.Studio/World/WorldScene.Sense.cs:451-461; World/OffscreenWorld.cs:77-91
   - id: d16-3

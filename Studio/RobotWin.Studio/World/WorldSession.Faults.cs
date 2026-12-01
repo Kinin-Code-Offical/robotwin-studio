@@ -42,6 +42,9 @@ namespace RobotWin.Studio.World
         private readonly Dictionary<string, FaultRecord> _faultOf = new Dictionary<string, FaultRecord>(StringComparer.OrdinalIgnoreCase);
         private readonly List<FaultRecord> _faults = new List<FaultRecord>();
 
+        /// <summary>The solver's stop met on the simulation thread, raised as a fault at the UI's next frame.</summary>
+        private string? _solverStopOnThread;
+
         /// <summary>Every failure of this run, in order (kept until the next run starts).</summary>
         public IReadOnlyList<FaultRecord> Faults => _faults;
 
