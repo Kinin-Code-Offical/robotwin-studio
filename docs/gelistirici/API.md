@@ -348,6 +348,7 @@ Sürme düzeyleri:
 | `serial.read` | `board?`, `clear`=true | son okumadan beri `{refdes: metin}` |
 | `serial.write` | `text`, `board?` | `true` (kartın RX'ine) |
 | `firmware.set` | `board`, `hex` ya da `path` (Intel HEX; ikisi de yoksa silinir) | kart; bir sonraki `world.reset`'te uygulanır |
+| `firmware.build` | `board?`, `source` (çizimin metni) ya da `path` (.ino), `fqbn?` (karttan: `arduino:avr:uno`, `arduino:avr:nano`), `apply`=true, `timeout_s`=300 | çizimi derler, derlenirse karta yükler ve koşuyu baştan başlatır (dünyadaki bir kart onu tutar: sıfırlama, geri dönme ve deneyin koşuları onu alır): `{ok, board, fqbn, diagnostics: [{file, line, column, severity, message}], flash_bytes, ram_bytes, applied, took_s, log?}`. Derlenmeyen çizim bir hata değil, iletileriyle bir yanıttır. AVR kart arduino-cli ile derlenir (başsız aracın `--arduino-cli`'ı, `ROBOTWIN_ARDUINO_CLI`, programın yanındaki, sonra PATH'teki; hiçbiri yoksa `no_toolchain`); dünyaya konmuş bir ESP32, Pico ya da STM32 uygulamadaki gibi koşu başlarken derlenir |
 | `firmware.enable` | `enabled` | durum; koşu sıfırlanır |
 | `circuit.voltage` | `node`: hat adı, ya da dünyada `nesne:pin` | volt (bilinmiyorsa null) |
 | `circuit.part` | `ref`: bileşen nesne kimliği, `nesne/R2` (karttaki parça) ya da bir refdes | `devices` (id, tür, arıza, `signals`: I, V, P, T …), `temperature`, `failed` |
@@ -428,6 +429,7 @@ Araçlar:
 | `solver_profile` | koşuyu hangi çözücünün yavaşlattığı: her birinin simülasyon saniyesi başına milisaniyesi ve payı |
 | `build_circuit`, `run_circuit` | bir devreyi parça parça, pinden pine kurar (hep ya da hiç; netlist'i ve kural denetimi döner), sonra simülasyon olarak çalıştırır ve .rwproj olarak kaydeder |
 | `run_experiment` | yüklü dünyada tasarlanmış bir deney: etkenler, tohumlu tekrarlar, ölçütleriyle ölçüler; karar ve her koşu |
+| `build_firmware` | bir kartın çizimini derleyip yükler: iletiler dosya, satır ve sütunuyla, ya da kart yeni kodu çalıştırır |
 | `optimize_design` | bir hedefe göre, sınırlar ve ölçütlerin kabulü içinde en iyi tasarım değerleri (CMA-ES): en iyi deneme, ilerleme, Pareto cephesi |
 | `run_analysis`, `list_channels`, `plot_channels` | bir koşuyu uygulamanın render'ı gibi kaydeder, kanallarını listeler, resim olarak çizer |
 | `render_replay`, `replay_video` | kaydedilen koşunun bir saniyesi resim olarak (bir alanla boyanmış) ya da hareketli GIF olarak |

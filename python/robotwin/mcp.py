@@ -316,6 +316,13 @@ TOOLS: List[Tool] = [
          "and what it missed, each combination's mean and 95 % confidence interval; export_report puts it in the report.",
          _schema({"spec": {"type": "object"}, "file": {"type": "string"}, "out": {"type": "string"}}),
          lambda sim, a: sim.call("experiment.run", **_pick(a, "spec", "file", "out"))),
+    Tool("build_firmware", "Build a board's code",
+         "Builds a board's sketch (source: its text) and, when it builds, loads it on the board and starts the run again; "
+         "a board of a world keeps it for resets and experiments. The answer: ok, the compiler's messages by file, line, column "
+         "and severity, the flash and RAM it takes. A sketch that does not build comes back with its messages (fix and build "
+         "again); no compiler is an error (no_toolchain).",
+         _schema({"source": {"type": "string"}, "board": {"type": "string"}, "fqbn": {"type": "string"}, "apply": {"type": "boolean"}}, ["source"]),
+         lambda sim, a: sim.call("firmware.build", **_pick(a, "source", "board", "fqbn", "apply"))),
     Tool("optimize_design", "Optimize a design",
          "Finds the best design values on the loaded world: every trial runs it as an experiment's run does, the search is "
          "CMA-ES (no gradient needed; noise and coupled variables are fine). spec: {name, duration (s), sample_interval (s), "

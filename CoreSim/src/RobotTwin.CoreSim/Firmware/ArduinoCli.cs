@@ -1,0 +1,187 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading;
+
+namespace RobotTwin.CoreSim.Firmware
+{
+    /// <summary>[ai-yazilim-dongusu] One message of a build: where (the sketch's own file, line, column), how bad, what.</summary>
+    public sealed class BuildDiagnostic
+    {
+        public string File { get; set; } = string.Empty;
+        public int Line { get; set; }
+        public int Column { get; set; }
+
+        /// <summary>error, warning or note.</summary>
+        public string Severity { get; set; } = "error";
+
+        public string Message { get; set; } = string.Empty;
+    }
+
+    /// <summary>[ai-yazilim-dongusu] What a build gave: the code (Intel HEX), its size, and every message by place.</summary>
+    public sealed class SketchBuild
+    {
+        public bool Success { get; set; }
+        public string? Hex { get; set; }
+        public List<BuildDiagnostic> Diagnostics { get; } = new List<BuildDiagnostic>();
+        public long FlashBytes { get; set; } = -1;
+        public long RamBytes { get; set; } = -1;
+        public string Log { get; set; } = string.Empty;
+        public TimeSpan Took { get; set; }
+    }
+
+    /// <summary>
+    /// [ai-yazilim-dongusu] An AVR board's sketch built with arduino-cli without the app: found as the app finds it (the one
+    /// given, ROBOTWIN_ARDUINO_CLI, the one beside the program in tools/arduino, then one on the PATH), the sketch written to
+    /// a folder of its own, compiled for the board, the HEX read back and GCC's messages parsed to their file, line and column.
+    /// </summary>
+    public static class ArduinoCli
+    {
+        public static string? Find(string? given = null, bool fromPath = true)
+        {
+            string exe = Environment.OSVersion.Platform == PlatformID.Win32NT ? "arduino-cli.exe" : "arduino-cli";
+            foreach (var c in new[] { given, Environment.GetEnvironmentVariable("ROBOTWIN_ARDUINO_CLI"), Path.Combine(AppContext.BaseDirectory, "tools", "arduino", exe) })
+                if (!string.IsNullOrWhiteSpace(c) && File.Exists(c)) return Path.GetFullPath(c!);
+            if (!fromPath) return null;
+            foreach (var dir in (Environment.GetEnvironmentVariable("PATH") ?? string.Empty).Split(Path.PathSeparator))
+            {
+                try
+                {
+                    string candidate = Path.Combine(dir.Trim('"'), exe);
+                    if (dir.Length > 0 && File.Exists(candidate)) return candidate;
+                }
+                catch (ArgumentException)
+                {
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>The board's FQBN from its part (arduino-uno → arduino:avr:uno); null for one arduino-cli does not build here.</summary>
+        public static string? FqbnFor(string partId) => partId switch
+        {
+            "arduino-uno" => "arduino:avr:uno",
+            "arduino-nano" => "arduino:avr:nano",
+            _ => null,
+        };
+
+        private static readonly Regex Gcc = new Regex(@"^(?<file>.+?):(?<line>\d+):(?<col>\d+): (?<sev>fatal error|error|warning|note): (?<msg>.*)$", RegexOptions.CultureInvariant);
+        private static readonly Regex Flash = new Regex(@"Sketch uses (\d+) bytes", RegexOptions.CultureInvariant);
+        private static readonly Regex Ram = new Regex(@"Global variables use (\d+) bytes", RegexOptions.CultureInvariant);
+
+        /// <summary>GCC's messages in a build's log, each by its file's name within the sketch.</summary>
+        public static List<BuildDiagnostic> Parse(string log, string? sketchDir = null)
+        {
+            var list = new List<BuildDiagnostic>();
+            foreach (var raw in log.Replace("\r\n", "\n").Split('\n'))
+            {
+                var m = Gcc.Match(raw.Trim());
+                if (!m.Success) continue;
+                string file = m.Groups["file"].Value.Replace('\\', '/');
+                string? root = sketchDir?.Replace('\\', '/').TrimEnd('/') + "/";
+                if (root != null && file.StartsWith(root, StringComparison.OrdinalIgnoreCase)) file = file.Substring(root.Length);
+                else file = file.Substring(file.LastIndexOf('/') + 1);
+                list.Add(new BuildDiagnostic
+                {
+                    File = file,
+                    Line = int.Parse(m.Groups["line"].Value, CultureInfo.InvariantCulture),
+                    Column = int.Parse(m.Groups["col"].Value, CultureInfo.InvariantCulture),
+                    Severity = m.Groups["sev"].Value == "fatal error" ? "error" : m.Groups["sev"].Value,
+                    Message = m.Groups["msg"].Value.Trim(),
+                });
+            }
+
+            return list;
+        }
+
+        /// <summary>Builds a sketch (its text: one .ino) for a board; a build that failed has its messages, not an exception.</summary>
+        public static SketchBuild Compile(string cli, string source, string fqbn, TimeSpan timeout, CancellationToken cancel = default)
+        {
+            var result = new SketchBuild();
+            var watch = Stopwatch.StartNew();
+            string work = Path.Combine(Path.GetTempPath(), "robotwin-build-" + Guid.NewGuid().ToString("N"));
+            string sketchDir = Path.Combine(work, "sketch"), outDir = Path.Combine(work, "out");
+            try
+            {
+                Directory.CreateDirectory(sketchDir);
+                Directory.CreateDirectory(outDir);
+                File.WriteAllText(Path.Combine(sketchDir, "sketch.ino"), source, new UTF8Encoding(false));
+                var psi = new ProcessStartInfo(cli)
+                {
+                    UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true,
+                    StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8,
+                };
+                foreach (var a in new[] { "compile", "--fqbn", fqbn, "--output-dir", outDir, "--warnings", "default", "--no-color", sketchDir }) psi.ArgumentList.Add(a);
+                var log = new StringBuilder();
+                using (var p = new Process { StartInfo = psi })
+                {
+                    p.OutputDataReceived += (_, e) =>
+                    {
+                        if (e.Data != null) lock (log) log.AppendLine(e.Data);
+                    };
+                    p.ErrorDataReceived += (_, e) =>
+                    {
+                        if (e.Data != null) lock (log) log.AppendLine(e.Data);
+                    };
+                    p.Start();
+                    p.BeginOutputReadLine();
+                    p.BeginErrorReadLine();
+                    bool done = false;
+                    while (!done && !cancel.IsCancellationRequested && watch.Elapsed < timeout) done = p.WaitForExit(100);
+                    if (!done)
+                    {
+                        try
+                        {
+#if NETSTANDARD2_1
+                            p.Kill();
+#else
+                            p.Kill(true);   // the compiler's own children (avr-gcc) with it
+#endif
+                        }
+                        catch (InvalidOperationException)
+                        {
+                        }
+
+                        p.WaitForExit(5000);
+                        lock (log) log.AppendLine(cancel.IsCancellationRequested ? "cancelled" : "timed out after " + timeout.TotalSeconds.ToString("0", CultureInfo.InvariantCulture) + " s");
+                    }
+                    else p.WaitForExit();   // the output read to its end
+
+                    result.Success = done && p.ExitCode == 0;
+                }
+
+                result.Log = log.ToString();
+                result.Diagnostics.AddRange(Parse(result.Log, sketchDir));
+                if (Flash.Match(result.Log) is { Success: true } f) result.FlashBytes = long.Parse(f.Groups[1].Value, CultureInfo.InvariantCulture);
+                if (Ram.Match(result.Log) is { Success: true } r) result.RamBytes = long.Parse(r.Groups[1].Value, CultureInfo.InvariantCulture);
+                string hex = Path.Combine(outDir, "sketch.ino.hex");
+                if (result.Success && File.Exists(hex)) result.Hex = File.ReadAllText(hex);
+                else result.Success = false;
+                if (!result.Success && result.Diagnostics.Count == 0)
+                    result.Diagnostics.Add(new BuildDiagnostic { File = "sketch.ino", Message = result.Log.Split('\n').Select(l => l.Trim()).FirstOrDefault(l => l.Length > 0) ?? "the build failed" });
+            }
+            finally
+            {
+                result.Took = watch.Elapsed;
+                try
+                {
+                    Directory.Delete(work, true);
+                }
+                catch (IOException)
+                {
+                }
+                catch (UnauthorizedAccessException)
+                {
+                }
+            }
+
+            return result;
+        }
+    }
+}

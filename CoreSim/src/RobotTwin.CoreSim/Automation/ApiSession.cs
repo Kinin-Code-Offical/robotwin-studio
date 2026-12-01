@@ -31,6 +31,12 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>[rp2040] Builds a Raspberry Pi Pico's sketch (source → co-simulation DLL); without it a Pico sits idle.</summary>
         public Func<string, string?>? Rp2040Builder { get; set; }
 
+        /// <summary>[ai-yazilim-dongusu] The arduino-cli firmware.build uses; null: ROBOTWIN_ARDUINO_CLI, the one beside the program, then the PATH's.</summary>
+        public string? ArduinoCli { get; set; }
+
+        /// <summary>[ai-yazilim-dongusu] Whether an arduino-cli found on the PATH may be used (false: only the one given or beside the program).</summary>
+        public bool ArduinoCliFromPath { get; set; } = true;
+
         /// <summary>Asked to exit by the "shutdown" method.</summary>
         public Action? Shutdown { get; set; }
 
@@ -379,6 +385,7 @@ namespace RobotTwin.CoreSim.Automation
             AddSnapshotMethods();   // [api-anlik] sim.snapshot, sim.restore, events.subscribe (Automation/ApiSession.Snapshot.cs)
             AddProfileMethods();   // [d6-8] sim.profile (Automation/ApiSession.Profile.cs)
             AddCircuitMethods();   // [d12-6] circuit.new, circuit.edit, circuit.netlist, circuit.run, circuit.save (Automation/ApiSession.Circuit.cs)
+            AddFirmwareMethods();   // [ai-yazilim-dongusu] firmware.build (Automation/ApiSession.Firmware.cs)
             Add("world.save", "{path} — yüklü dünyayı .rwworld olarak kaydeder (uygulamada açılır)", p =>
             {
                 string path = J.ReqStr(p, "path");

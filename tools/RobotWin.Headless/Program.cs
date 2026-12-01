@@ -22,7 +22,7 @@ namespace RobotWin.Headless
 Kullanım / usage:
   RobotWin.Headless --api <port> [--host 127.0.0.1] [--allow-remote] [--token T | --no-token] [--workdir DIR] [--parent-pid PID]
                     [--world FILE.rwworld | --project FILE.rwproj | --example NAME (car, factory-cell, servo-arm … the app's ready-made worlds; line-follower|obstacle-avoider|quadcopter)]
-                    [--seed N] [--no-firmware] [--firmware-dir DIR] [--network (the world's Modbus TCP and OPC UA servers)]
+                    [--seed N] [--no-firmware] [--firmware-dir DIR] [--network (the world's Modbus TCP and OPC UA servers)] [--arduino-cli PATH]
   RobotWin.Headless --run SECONDS (--world ... | --example ...) [--dt 0.01] [--seed N]   (toplu koşu / batch run, JSON on stdout)
   RobotWin.Headless --experiment SPEC.json [--world FILE.rwworld] [--out DIR]
                     (deney / experiment: runs.csv, summary.csv, report.md, experiment.json; 'progress n/total' on stdout)
@@ -83,6 +83,7 @@ The API reads and writes files only inside --workdir (default: the current folde
             var host = new ApiHostOptions { Backend = "headless", Token = Arg("--token") };
             host.FirmwareSearchPath.Add(Path.Combine(AppContext.BaseDirectory, "Firmware"));
             if (Arg("--firmware-dir") is { } fwDir) host.FirmwareSearchPath.Insert(0, Path.GetFullPath(fwDir));
+            if (Arg("--arduino-cli") is { } cli) host.ArduinoCli = Path.GetFullPath(cli);   // [ai-yazilim-dongusu] firmware.build
             using var session = new ApiSession(host);
 
             // Optional preload (same parameters as world.load).

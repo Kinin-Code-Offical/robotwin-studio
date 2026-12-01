@@ -428,6 +428,7 @@ Arming in altitude mode centres the throttle (0.5) and holds the current height 
 | `serial.read` | `board?`, `clear`=true | `{refdes: text}` since the last read |
 | `serial.write` | `text`, `board?` | `true` (to the board's RX) |
 | `firmware.set` | `board`, `hex` or `path` (Intel HEX; omit both to clear) | board — applied on the next `world.reset` |
+| `firmware.build` | `board?`, `source` (the sketch's text) or `path` (.ino), `fqbn?` (from the board: `arduino:avr:uno`, `arduino:avr:nano`), `apply`=true, `timeout_s`=300 | builds the sketch and, when it builds, loads it on the board and starts the run again (a board of a world keeps it: a reset, a restore and an experiment's runs take it): `{ok, board, fqbn, diagnostics: [{file, line, column, severity, message}], flash_bytes, ram_bytes, applied, took_s, log?}`. A build that fails is an answer with its messages, not an error. An AVR board builds with arduino-cli (the headless tool's `--arduino-cli`, `ROBOTWIN_ARDUINO_CLI`, the one beside the program, then the PATH's; none: `no_toolchain`); an ESP32, a Pico or an STM32 placed in a world builds as the run starts, as in the app |
 | `firmware.enable` | `enabled` | status — resets the run |
 | `circuit.voltage` | `node`: net name, or `object:pin` in a world | volts (null if unknown) |
 | `circuit.part` | `ref`: component object id, `object/R2` (part on a board), or a refdes | `devices` (id, type, failed, failure, `signals`: I, V, P, T …), `temperature`, `failed` |
@@ -508,6 +509,7 @@ The tools:
 | `solver_profile` | which solver holds the run back: each one's milliseconds per simulated second and share |
 | `build_circuit`, `run_circuit` | builds a circuit part by part, pin to pin (all or none; its netlist and rule check back), then runs it as the simulation and saves it as a .rwproj |
 | `run_experiment` | a designed experiment on the loaded world: factors, seeded repeats, metrics with their criteria; the verdict and every run |
+| `build_firmware` | builds a board's sketch and loads it: the messages by file, line and column, or the board running the new code |
 | `optimize_design` | the best design values by an objective, within bounds and the metrics' criteria (CMA-ES): the best trial, the progress, the Pareto front |
 | `run_analysis`, `list_channels`, `plot_channels` | records a run as the app's render does, lists its channels, charts them as a picture |
 | `render_replay`, `replay_video` | the recorded run at a second as a picture (painted by a field), or as an animated GIF |

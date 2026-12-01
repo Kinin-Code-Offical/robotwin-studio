@@ -3754,7 +3754,10 @@ asamalar:
     ayrinti: 'Bir ajan kartın çizimini değiştirir, derler (firmware.build), senaryolarla dünyada sınar ve sonucu JUnit ile alır; derleme hataları ve test hataları API''de yapılandırılmış gelir.'
     alan: AI ajanları
     oncelik: P1
-    durum: yapilacak
+    durum: kismen
+    tarih: 2026-12-01
+    kanit: CoreSim/src/RobotTwin.CoreSim/Firmware/ArduinoCli.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/FirmwareBuildTests.cs
+    not: 'firmware.build çizimi derler (AVR: arduino-cli, uygulamanın bulduğu gibi; ESP32, Pico, STM32: dünyada koşu başlarken), GCC iletilerini dosya, satır, sütun ve önemiyle verir, derlenince karta yükleyip koşuyu baştan başlatır; dünyadaki kart kodu tutar (sıfırlama, geri dönme, deney). Derlenmeyen çizim bir yanıttır, hata değil. Deney junit.xml''i zaten veriyor; MCP''de build_firmware, Python''da build_firmware(). Kalan: ESP32 ve Pico derleme iletilerinin de satır satır gelmesi.'
   - id: ai-gorev
     baslik: 'Görev tanımı'
     ayrinti: 'Amaç, ödül, bitiş koşulu ve gözlem/eylem uzayları JSON bir görev dosyasında; Gymnasium ortamı ve deney ondan kurulur, aynı görev başka bir dünyaya taşınır.'

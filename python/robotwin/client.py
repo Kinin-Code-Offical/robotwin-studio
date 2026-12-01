@@ -526,6 +526,16 @@ class RobotWinClient:
     def set_firmware(self, board: Optional[str] = None, hex: Optional[str] = None, path: Optional[str] = None) -> dict:
         return self.call("firmware.set", board=board, hex=hex, path=path)
 
+    def build_firmware(self, source: Optional[str] = None, path: Optional[str] = None, board: Optional[str] = None,
+                       fqbn: Optional[str] = None, apply: bool = True) -> dict:
+        """Builds a board's sketch and loads it (the run starts again): {ok, diagnostics: [{file, line, column, severity,
+        message}], flash_bytes, ram_bytes, applied}. A build that fails comes back with its messages, not as an error."""
+        params: Dict[str, Any] = {"apply": apply}
+        for key, value in (("source", source), ("path", path), ("board", board), ("fqbn", fqbn)):
+            if value is not None:
+                params[key] = value
+        return self.call("firmware.build", **params)
+
     def enable_firmware(self, enabled: bool) -> dict:
         return self.call("firmware.enable", enabled=enabled)
 
