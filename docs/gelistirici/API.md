@@ -360,7 +360,10 @@ Python paketi, başka bağımlılık yok). Asistan onu bir komut olarak başlat�
 
 Başsız simülatör ilk araç çağrısında başlar, asistan ayrılınca durur. `--connect HOST:PORT --token T` çalışan bir
 uygulamayı ya da sunucuyu kullanır; `--example AD` ya da `--world DOSYA` başlangıçta bir dünya yükler, `--no-firmware`
-kartları programları olmadan çalıştırır. Araçlar:
+kartları programları olmadan çalıştırır. Araçlarının yanında kaynaklar (çalışan API'nin yöntemleri,
+`robotwin://api/methods`, ve bir kaynak kopyasında AI ajanları rehberi, bu başvuru, deney rehberi, kâğıt düşürme örneği ve
+kıyaslamalar) ve iki istem sunar: `experiment` (bir soruyu deneyle ve videolu raporla yanıtla) ve `diagnose` (bir sorunu
+yeniden üret, nedenini bul, kaydedilen durumdan bir düzeltmeyi dene). Araçlar:
 
 | Araç | Yaptığı |
 | --- | --- |

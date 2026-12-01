@@ -37,6 +37,11 @@ Deney (`spec`) neyin değiştiğini (`factors`), kaç kez (`repeats`, her biri k
 sayıya indirgenir (`final`, `max`, `mean`, `time <= 0.01` gibi bir an, `period`), bir koşunun düşmesi gereken aralıkla
 (`accept`) ve teorinin verdiği değerle (`theory`). Bkz. [13. Deneyler](13-deneyler.md).
 
+MCP sunucusu asistanın kendi okuyacağı kaynaklar da sunar: çalışan API'nin yöntemleri ve parametreleri
+(`robotwin://api/methods`) ve bir kaynak kopyasında bu rehber, API başvurusu, deney rehberi, kâğıt düşürme örneği ve
+kıyaslamalar. İki istemi bütün bir işi başlatır: `experiment` bir soruyu deneyle ve videolu raporla yanıtlar, `diagnose` bir
+sorunu yeniden üretir, nedenini bulur ve kaydedilen durumdan bir düzeltmeyi dener.
+
 ## Bir ajanın yapabildikleri
 
 | İhtiyaç | API | MCP aracı |

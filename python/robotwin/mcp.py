@@ -20,6 +20,7 @@ import argparse
 import base64
 import json
 import math
+import os
 import struct
 import sys
 from typing import Any, Callable, Dict, List, Optional
@@ -36,7 +37,69 @@ INSTRUCTIONS = (
     "read it with describe_world, advance time with step, read sensors with read_sensors, act with set_actuator, "
     "and watch faults with events and status. The call tool reaches every other API method (methods lists them), among "
     "them what the simulation holds: plc.get and plc.set, cable.list, flex.get, thermal.list, liquid.list, vapour.get, machine.get. "
-    "Objects are named O1, O2 …; times are simulated seconds, lengths metres, angles radians unless a name says _deg.")
+    "Objects are named O1, O2 …; times are simulated seconds, lengths metres, angles radians unless a name says _deg. "
+    "save_state and restore_state branch a run and bring it back to the bit; run_experiment runs a designed experiment "
+    "judged by criteria and theory; run_analysis records a run, and render_replay, replay_video, export_report show and "
+    "report it; solver_profile says what is slow. The resources hold the API's methods and the guides (robotwin://), "
+    "the prompts a whole experiment and a diagnosis.")
+
+
+# ---------------------------------------------------------------------- resources and prompts [ai]
+
+def _repo_file(*parts: str) -> Optional[str]:
+    """A file of the repository this package sits in (a source checkout), or None (an installed package)."""
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", *parts)
+    return path if os.path.isfile(path) else None
+
+
+def _methods_text(sim) -> str:
+    listed = sim.call("methods") or {}
+    lines = ["RobotWin automation API: every method and its parameters (JSON-RPC 2.0; call them with the call tool).", ""]
+    lines += ["%s  %s" % (name, help_) for name, help_ in sorted(listed.items())] if isinstance(listed, dict) else [str(listed)]
+    return "\n".join(lines)
+
+
+# (uri, name, title, description, MIME type, the file's parts in the repository or None for the live list)
+RESOURCES = [
+    ("robotwin://api/methods", "api-methods", "API methods", "Every method of the running simulator's API with its parameters.", "text/plain", None),
+    ("robotwin://docs/ai-agents", "ai-agents", "AI agents (guide)", "How an agent drives RobotWin: the tools beside the API, a whole experiment, good habits.", "text/markdown", ("docs", "en", "guide", "15-ai-agents.md")),
+    ("robotwin://docs/api", "api-reference", "Automation API reference", "Every JSON-RPC method, its parameters and results.", "text/markdown", ("docs", "API.md")),
+    ("robotwin://docs/experiments", "experiments", "Experiments (guide)", "Factors, seeded repeats, metrics and their reductions, criteria, theory, reports.", "text/markdown", ("docs", "en", "guide", "13-experiments.md")),
+    ("robotwin://examples/paper_drop.py", "paper-drop-example", "The paper-drop example", "An experiment and its video report end to end without the app.", "text/x-python", ("python", "examples", "paper_drop.py")),
+    ("robotwin://benchmarks", "benchmarks", "Benchmarks", "Worlds with expected results checked against theory.", "text/markdown", ("benchmarks", "README.md")),
+]
+
+PROMPTS = {
+    "experiment": {
+        "title": "Answer a question with an experiment",
+        "description": "Load a world, design and run an experiment judged by criteria and theory, record a run and write a report with its video.",
+        "arguments": [{"name": "world", "description": "A ready-made world by name (car, sarkac, kagit-dusurme …) or a file", "required": True},
+                      {"name": "question", "description": "What to find out", "required": True}],
+        "text": ("Use RobotWin to answer this question: {question}\n\n"
+                 "1. Load the world {world} with load_world (a fixed seed) and look at it with describe_world.\n"
+                 "2. Design an experiment for run_experiment: the factors to vary, repeats, and metrics read from the objects "
+                 "(x, y, z, speed, tilt, temperature, a machine's quantity) reduced to one number (final, max, mean, time <= level, "
+                 "period). Put the range a run must meet in accept and, where a formula gives one, the value in theory.\n"
+                 "3. Run it and read the verdict, each combination's mean and confidence interval and each metric's difference from theory.\n"
+                 "4. Record one run with run_analysis (accuracy fast steps as the experiment does) and write the report with "
+                 "export_report (path .html, video true): the verdict, every run, the replay and the charts in one page.\n"
+                 "5. Answer the question with the numbers, say how sure they are, and give the report's path."),
+    },
+    "diagnose": {
+        "title": "Diagnose a problem",
+        "description": "Reproduce a problem in a world, find its cause from events, sensors and the solvers' load, and test a fix from a saved state.",
+        "arguments": [{"name": "world", "description": "The world by name or file", "required": True},
+                      {"name": "symptom", "description": "What goes wrong", "required": True}],
+        "text": ("In RobotWin, find out why this happens: {symptom}\n\n"
+                 "1. Load the world {world} with load_world (a fixed seed) and read it with describe_world.\n"
+                 "2. save_state at the start. Step in short slices (step) with observe on what the symptom concerns; read events "
+                 "after each (key on their code, not the wording) and status for faults.\n"
+                 "3. If the run is slow, solver_profile says which solver holds it back.\n"
+                 "4. When the symptom shows, record the run (run_analysis) and look at it (plot_channels, render_replay).\n"
+                 "5. Test a fix: restore_state, change one thing (set_actuator, or call with world.edit), step the same way, compare.\n"
+                 "6. Report the cause with the evidence (events by code, values over time) and what changed it."),
+    },
+}
 
 
 def _schema(properties: Dict[str, dict], required: Optional[List[str]] = None) -> dict:
@@ -337,6 +400,7 @@ class McpServer:
         self._sim: Any = None
         self._log = log
         self._tools = {t.name: t for t in TOOLS}
+        self._resources = [r for r in RESOURCES if r[5] is None or _repo_file(*r[5])]
 
     @property
     def sim(self) -> Any:
@@ -372,12 +436,43 @@ class McpServer:
             asked = params.get("protocolVersion")
             version = asked if asked in PROTOCOLS else PROTOCOLS[0]
             return {"jsonrpc": "2.0", "id": id_, "result": {
-                "protocolVersion": version, "capabilities": {"tools": {"listChanged": False}},
+                "protocolVersion": version,
+                "capabilities": {"tools": {"listChanged": False}, "resources": {"listChanged": False}, "prompts": {"listChanged": False}},
                 "serverInfo": SERVER_INFO, "instructions": INSTRUCTIONS}}
         if method == "ping":
             return {"jsonrpc": "2.0", "id": id_, "result": {}}
         if method == "tools/list":
             return {"jsonrpc": "2.0", "id": id_, "result": {"tools": [t.listing() for t in TOOLS]}}
+        if method == "resources/list":
+            return {"jsonrpc": "2.0", "id": id_, "result": {"resources": [
+                {"uri": u, "name": n, "title": t, "description": d, "mimeType": m} for u, n, t, d, m, _ in self._resources]}}
+        if method == "resources/read":
+            uri = params.get("uri")
+            found = next((r for r in self._resources if r[0] == uri), None)
+            if found is None:
+                return self._error(id_, -32002, "Resource not found: %s" % uri)
+            try:
+                if found[5] is None:
+                    text = _methods_text(self.sim)
+                else:
+                    with open(_repo_file(*found[5]), encoding="utf-8") as f:
+                        text = f.read()
+            except (RobotWinError, OSError, ConnectionError, RuntimeError) as exc:
+                return self._error(id_, -32603, "%s: %s" % (uri, exc))
+            return {"jsonrpc": "2.0", "id": id_, "result": {"contents": [{"uri": uri, "mimeType": found[4], "text": text}]}}
+        if method == "prompts/list":
+            return {"jsonrpc": "2.0", "id": id_, "result": {"prompts": [
+                {"name": k, "title": v["title"], "description": v["description"], "arguments": v["arguments"]} for k, v in PROMPTS.items()]}}
+        if method == "prompts/get":
+            prompt = PROMPTS.get(params.get("name"))
+            if prompt is None:
+                return self._error(id_, -32602, "Unknown prompt: %s" % params.get("name"))
+            args = params.get("arguments") or {}
+            missing = [a["name"] for a in prompt["arguments"] if a["required"] and not args.get(a["name"])]
+            if missing:
+                return self._error(id_, -32602, "Missing argument(s): " + ", ".join(missing))
+            return {"jsonrpc": "2.0", "id": id_, "result": {"description": prompt["description"], "messages": [
+                {"role": "user", "content": {"type": "text", "text": prompt["text"].format(**{a["name"]: args.get(a["name"], "") for a in prompt["arguments"]})}}]}}
         if method == "tools/call":
             tool = self._tools.get(params.get("name"))
             if tool is None:

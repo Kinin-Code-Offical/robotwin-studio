@@ -77,6 +77,31 @@ class ProtocolTests(unittest.TestCase):
         self.assertEqual(PROTOCOLS[0], newer["protocolVersion"])
         self.assertEqual(0, self.made, "the simulator starts on the first tool call, not at initialize")
 
+    def test_resources_hold_the_api_and_the_guides(self):
+        caps = request(self.server, "initialize", {"protocolVersion": PROTOCOLS[0]})["result"]["capabilities"]
+        self.assertIn("resources", caps)
+        self.assertIn("prompts", caps)
+        listed = {r["uri"]: r for r in request(self.server, "resources/list")["result"]["resources"]}
+        self.assertIn("robotwin://api/methods", listed)
+        self.assertIn("robotwin://docs/ai-agents", listed)   # a source checkout has the guides
+        self.assertEqual(0, self.made, "listing starts no simulator")
+        text = request(self.server, "resources/read", {"uri": "robotwin://docs/ai-agents"})["result"]["contents"][0]["text"]
+        self.assertIn("AI agents", text)
+        live = request(self.server, "resources/read", {"uri": "robotwin://api/methods"})["result"]["contents"][0]
+        self.assertEqual("text/plain", live["mimeType"])
+        self.assertEqual(("methods", {}), self.sim.calls[-1])
+        self.assertEqual(-32002, request(self.server, "resources/read", {"uri": "robotwin://nothing"})["error"]["code"])
+
+    def test_prompts_give_a_whole_experiment_and_a_diagnosis(self):
+        names = [p["name"] for p in request(self.server, "prompts/list")["result"]["prompts"]]
+        self.assertEqual(["experiment", "diagnose"], names)
+        got = request(self.server, "prompts/get", {"name": "experiment", "arguments": {"world": "sarkac", "question": "What is its period?"}})["result"]
+        text = got["messages"][0]["content"]["text"]
+        self.assertIn("sarkac", text)
+        self.assertIn("What is its period?", text)
+        self.assertIn("run_experiment", text)
+        self.assertIn("world", request(self.server, "prompts/get", {"name": "experiment", "arguments": {"question": "?"}})["error"]["message"])
+
     def test_notifications_get_no_answer(self):
         self.assertIsNone(self.server.handle({"jsonrpc": "2.0", "method": "notifications/initialized"}))
         self.assertIsNone(self.server.handle({"jsonrpc": "2.0", "method": "notifications/cancelled", "params": {"requestId": 3}}))
@@ -131,7 +156,7 @@ class ProtocolTests(unittest.TestCase):
         self.assertTrue(bad_step["isError"])
         self.assertEqual(-32602, request(self.server, "tools/call", {"name": "fly_to_the_moon", "arguments": {}})["error"]["code"])
         self.assertEqual(-32602, request(self.server, "tools/call", {"name": "get_pose", "arguments": {}})["error"]["code"])
-        self.assertEqual(-32601, request(self.server, "resources/list")["error"]["code"])
+        self.assertEqual(-32601, request(self.server, "completion/complete")["error"]["code"])
 
     def test_a_simulator_that_does_not_start_is_an_error_not_a_crash(self):
         def broken():

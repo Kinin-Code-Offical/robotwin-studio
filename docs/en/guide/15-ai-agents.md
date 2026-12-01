@@ -37,6 +37,11 @@ The experiment (`spec`) names what varies (`factors`), how often (`repeats`, eac
 (`final`, `max`, `mean`, a moment such as `time <= 0.01`, a `period`), with the range a run must meet (`accept`) and the
 value theory gives (`theory`). See [13. Experiments](13-experiments.md).
 
+The MCP server also offers resources an assistant reads by itself: the running API's methods with their parameters
+(`robotwin://api/methods`) and, from a source checkout, this guide, the API reference, the experiments guide, the paper-drop
+example and the benchmarks. Its two prompts start a whole task: `experiment` answers a question with an experiment and a
+report with its video, `diagnose` reproduces a problem, finds its cause and tests a fix from a saved state.
+
 ## What an agent can do
 
 | Need | API | MCP tool |

@@ -440,7 +440,10 @@ package only, no other dependency). The assistant starts it as a command:
 
 The headless simulator starts on the first tool call and stops when the assistant goes away; `--connect HOST:PORT
 --token T` uses a running app or server instead, `--example NAME` / `--world FILE` load a world at the start and
-`--no-firmware` runs the boards without their programs. The tools:
+`--no-firmware` runs the boards without their programs. Besides its tools it offers resources (the running API's
+methods, `robotwin://api/methods`, and from a source checkout the AI agents guide, this reference, the experiments guide,
+the paper-drop example and the benchmarks) and two prompts: `experiment` (answer a question with an experiment and a
+report with its video) and `diagnose` (reproduce a problem, find its cause, test a fix from a saved state). The tools:
 
 | Tool | Does |
 | --- | --- |
