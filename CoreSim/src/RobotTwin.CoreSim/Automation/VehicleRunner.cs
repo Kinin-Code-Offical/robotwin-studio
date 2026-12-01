@@ -293,6 +293,18 @@ namespace RobotTwin.CoreSim.Automation
             return track > 1e-3 ? track : (double?)null;
         }
 
+        /// <summary>[odom-wheels] The rover's wheel encoders: the motors' output shafts per side (a wheel that slips still turns them).</summary>
+        public override WheelTravel? DriveWheelTravel(string objectId)
+        {
+            if (Mechanics == null || Mechanics.Kind != VehicleKind.Rover || !string.Equals(objectId, VehicleId, StringComparison.OrdinalIgnoreCase)) return null;
+            var driven = Mechanics.Wheels.Where(w => w.Motor != null && !w.Detached).ToList();
+            var lefts = driven.Where(w => w.Mount.Role.StartsWith("L", StringComparison.OrdinalIgnoreCase)).ToList();
+            var rights = driven.Where(w => w.Mount.Role.StartsWith("R", StringComparison.OrdinalIgnoreCase)).ToList();
+            if (lefts.Count == 0 || rights.Count == 0 || WheelTrack() is not { } track) return null;
+            return new WheelTravel(lefts.Average(w => w.Motor!.OutputAngle), rights.Average(w => w.Motor!.OutputAngle),
+                driven.Average(w => w.Wheel.Radius), track);
+        }
+
         private AveragedPwmDriver ResolveDriver(string name)
         {
             var dev = Compiled?.Circuit.Devices.OfType<AveragedPwmDriver>().FirstOrDefault(d => string.Equals(d.Id, name, StringComparison.OrdinalIgnoreCase));

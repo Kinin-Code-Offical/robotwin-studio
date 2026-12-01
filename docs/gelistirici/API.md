@@ -298,7 +298,7 @@ salladığına ve sonunda durgun yatıp yatmadığına göre) ve on beş saniyed
 | `sensor.list` | – | açıklamalar (`name`, `type`, `object`, sınırlar, çözünürlük) |
 | `sensor.types` | – | `sensor.add` ile eklenebilen türler |
 | `sensor.read` | `name` ya da `names[]` (yoksa kameralar dışında hepsi) | okuma(lar); her okumada `time` vardır |
-| `sensor.add` | `type`, `name?`, `object?`, `offset?` [x,y,z] (nesne çerçevesi), `rpy_deg?`, türün parametreleri | açıklama |
+| `sensor.add` | `type`, `name?`, `object?`, `offset?` [x,y,z] (nesne çerçevesi), `rpy_deg?`, türün parametreleri (üst düzeyde ya da `params` içinde) | açıklama |
 | `sensor.remove` | `name` | bool |
 
 Hazır sensörler; dünya: `<nesne>.range` (HC-SR04 parçası: `range`, `in_range`, ışının `from`/`to`'su, `echo_pulse`), `<nesne>.encoder` (motor/servo çıkışı: `angle`, `velocity`, 1440 cpr'de `ticks`). Araç: `odom`, `imu`, `gps` ve takılı her sensör refdes adıyla (`value`, `triggered`, `range`).
@@ -309,7 +309,7 @@ Sanal sensör türleri (`sensor.add`), varsayılanlarıyla:
 | --- | --- | --- |
 | `imu` | `accel_noise`=0, `gyro_noise`=0 (σ), `filter_tau`=0,004 s | `orientation`, `rpy`, `angular_velocity` (sensör çerçevesi), `linear_acceleration` (özgül kuvvet, dururken z'de ≈ +9,81) |
 | `gps` | `origin_lat`=41,0082, `origin_lon`=28,9784, `origin_alt`=40, `noise`=0 m, `noise_vertical` | `latitude`, `longitude`, `altitude`, `position_enu`, `velocity_enu`, `covariance_diagonal` (x = doğu, y = kuzey) |
-| `odometry` / `pose` | `noise`=0 | `position`, `orientation`, `rpy`, `linear_velocity` / `angular_velocity` (gövde çerçevesi, ROS odometrisi), `linear_velocity_world` |
+| `odometry` / `pose` | `noise`=0; `source`: `truth` (varsayılan) / `wheels`, `cpr`=0 (tekerlek turu başına enkoder sayımı, 0 = ideal) ve `velocity_tau`=0,05 s ile | `position`, `orientation`, `rpy`, `linear_velocity` / `angular_velocity` (gövde çerçevesi, ROS odometrisi), `linear_velocity_world`; `wheels` sürüş tekerleklerinin enkoderlerinden gerçek bir robot gibi ölü hesap yapar (gerçek pozdan başlar, kaymayla sürüklenir, taşınan robotu görmez) ve `distance` ekler |
 | `lidar` | `samples`=360, `angle_min`=−π, `angle_max`=π, `range_min`=0,05, `range_max`=8, `layers`=1, `vfov_deg`, `noise`=0, `ignore_own`=true | LaserScan alanları: `angle_min/max/increment`, `range_min/max`, `ranges` (null = dönüş yok; 3B'de `layers × samples` değer) |
 | `range` | `range_min`=0.02, `range_max`=4, `noise` | `range` (null = uzaklık yok), `status`: `ok`, `below_min` (`range_min`'den yakın: `valid` false) ya da `no_return` (`range_max` içinde bir şey yok), `hit_object` |
 | `camera` | `width`=64, `height`=48 (≤640×480), `fov_deg`=60, `range_max`=20 | `encoding` "rgb8", `width`, `height`, `step`, `fx`, `fy`, `cx`, `cy`, `data` (base64, sol üstten satır sırasıyla) |

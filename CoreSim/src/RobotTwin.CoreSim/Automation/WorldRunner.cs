@@ -986,37 +986,8 @@ namespace RobotTwin.CoreSim.Automation
             if (Physics == null) throw new ApiException(ApiException.Unsupported, "The world has no physics");
             var left = J.StrList(p, "left").Select(x => ResolveObject(x).Id).ToList();
             var right = J.StrList(p, "right").Select(x => ResolveObject(x).Id).ToList();
-            string? baseId = J.Str(p, "base");
-            var wheels = new List<(string Motor, double Lateral, double Sign, double Radius)>();
-            var motors = World.Objects.Where(o => Actuated(o).Motor != null && SafeGeometry(o)?.PortName != null).ToList();
-            if (left.Count > 0 || right.Count > 0) motors = motors.Where(o => left.Contains(o.Id) || right.Contains(o.Id)).ToList();
-            if (motors.Count == 0) throw new ApiException(ApiException.Unsupported, "No wheel motor found");
-            baseId ??= BaseOf(motors[0].Id);
-            var basePose = Physics.PoseOf(baseId) ?? throw ApiException.Missing("base", baseId);
-            var fwd = basePose.Orientation.Rotate(Vec3.UnitX);
-            var leftAxis = basePose.Orientation.Rotate(Vec3.UnitY);
-            foreach (var m in motors)
-            {
-                var g = SafeGeometry(m)!;
-                var pose = Physics.PoseOf(m.Id)!.Value;
-                var axis = pose.Orientation.Rotate(g.PortAxis).Normalized();
-                var pivot = pose.Position + pose.Orientation.Rotate(g.PortPivot);
-                // Track from the wheel centres when a wheel hangs on the shaft (contact points), else the shaft pivots.
-                var wheelOn = WheelOn(m.Id);
-                var centre = wheelOn != null && Physics.Scene.FindBody(wheelOn.Id) is { } wb ? wb.Position : pivot;
-                double lateral = (centre - basePose.Position).Dot(leftAxis);
-                if (left.Contains(m.Id)) lateral = Math.Abs(lateral) + 1e-6;
-                if (right.Contains(m.Id)) lateral = -Math.Abs(lateral) - 1e-6;
-                double s = axis.Cross(Vec3.UnitZ).Dot(fwd);
-                if (Math.Abs(s) < 0.3) continue;   // not a wheel axle (a vertical or forward shaft)
-                double radius = J.Num(p, "wheel_radius") ?? WheelRadiusOn(m.Id) ?? 0.0325;
-                wheels.Add((m.Id, lateral, Math.Sign(s), radius));
-            }
-
-            if (wheels.Count == 0) throw new ApiException(ApiException.Unsupported, "No motor with a horizontal axle");
-            var lefts = wheels.Where(x => x.Lateral > 0).ToList();
-            var rights = wheels.Where(x => x.Lateral <= 0).ToList();
-            double track = J.Num(p, "track") ?? (lefts.Count > 0 && rights.Count > 0 ? lefts.Average(x => x.Lateral) - rights.Average(x => x.Lateral) : 0.12);
+            var (baseId, wheels, measuredTrack) = DriveWheels(left, right, J.Str(p, "base"), J.Num(p, "wheel_radius"));
+            double track = J.Num(p, "track") ?? measuredTrack;
             string mode = J.Str(p, "mode") ?? "speed";
             double supply = J.Num(p, "supply", 0, 1000) ?? 6.0;
             var result = new JsonArray();
@@ -1043,6 +1014,67 @@ namespace RobotTwin.CoreSim.Automation
             }
 
             return new JsonObject { ["base"] = baseId, ["track"] = J.N(track), ["wheels"] = result };
+        }
+
+        /// <summary>
+        /// [odom-wheels] A differential drive's wheels as drive.differential and the wheel odometry find them: motors with a
+        /// sideways axle, each with its lateral offset from the base (+ = left), the sign that makes its shaft turn forward,
+        /// and its wheel's radius; the track is the spacing of the two sides' mean wheel centres.
+        /// </summary>
+        private (string Base, List<(string Motor, double Lateral, double Sign, double Radius)> Wheels, double Track) DriveWheels(
+            IReadOnlyList<string> left, IReadOnlyList<string> right, string? baseId, double? wheelRadius, bool onBaseOnly = false)
+        {
+            var wheels = new List<(string Motor, double Lateral, double Sign, double Radius)>();
+            var motors = World.Objects.Where(o => Actuated(o).Motor != null && SafeGeometry(o)?.PortName != null).ToList();
+            if (left.Count > 0 || right.Count > 0) motors = motors.Where(o => left.Contains(o.Id) || right.Contains(o.Id)).ToList();
+            if (onBaseOnly && baseId != null) motors = motors.Where(o => BaseOf(o.Id) == baseId).ToList();
+            if (motors.Count == 0) throw new ApiException(ApiException.Unsupported, "No wheel motor found");
+            baseId ??= BaseOf(motors[0].Id);
+            var basePose = Physics!.PoseOf(baseId) ?? throw ApiException.Missing("base", baseId);
+            var fwd = basePose.Orientation.Rotate(Vec3.UnitX);
+            var leftAxis = basePose.Orientation.Rotate(Vec3.UnitY);
+            foreach (var m in motors)
+            {
+                var g = SafeGeometry(m)!;
+                var pose = Physics!.PoseOf(m.Id)!.Value;
+                var axis = pose.Orientation.Rotate(g.PortAxis).Normalized();
+                var pivot = pose.Position + pose.Orientation.Rotate(g.PortPivot);
+                // Track from the wheel centres when a wheel hangs on the shaft (contact points), else the shaft pivots.
+                var wheelOn = WheelOn(m.Id);
+                var centre = wheelOn != null && Physics!.Scene.FindBody(wheelOn.Id) is { } wb ? wb.Position : pivot;
+                double lateral = (centre - basePose.Position).Dot(leftAxis);
+                if (left.Contains(m.Id)) lateral = Math.Abs(lateral) + 1e-6;
+                if (right.Contains(m.Id)) lateral = -Math.Abs(lateral) - 1e-6;
+                double s = axis.Cross(Vec3.UnitZ).Dot(fwd);
+                if (Math.Abs(s) < 0.3) continue;   // not a wheel axle (a vertical or forward shaft)
+                double radius = wheelRadius ?? WheelRadiusOn(m.Id) ?? 0.0325;
+                wheels.Add((m.Id, lateral, Math.Sign(s), radius));
+            }
+
+            if (wheels.Count == 0) throw new ApiException(ApiException.Unsupported, "No motor with a horizontal axle");
+            var lefts = wheels.Where(x => x.Lateral > 0).ToList();
+            var rights = wheels.Where(x => x.Lateral <= 0).ToList();
+            double track = lefts.Count > 0 && rights.Count > 0 ? lefts.Average(x => x.Lateral) - rights.Average(x => x.Lateral) : 0.12;
+            return (baseId, wheels, track);
+        }
+
+        /// <summary>[odom-wheels] The drive wheels' shaft angles turned forward, per side, under the object the odometry rides on.</summary>
+        public override WheelTravel? DriveWheelTravel(string objectId)
+        {
+            if (Physics == null) return null;
+            try
+            {
+                var (_, wheels, track) = DriveWheels(Array.Empty<string>(), Array.Empty<string>(), ResolveObject(objectId).Id, null, onBaseOnly: true);
+                var lefts = wheels.Where(x => x.Lateral > 0).ToList();
+                var rights = wheels.Where(x => x.Lateral <= 0).ToList();
+                if (lefts.Count == 0 || rights.Count == 0) return null;
+                double Angle((string Motor, double Lateral, double Sign, double Radius) w) => w.Sign * (PortState(w.Motor)?.Angle ?? 0);
+                return new WheelTravel(lefts.Average(Angle), rights.Average(Angle), wheels.Average(w => w.Radius), track);
+            }
+            catch (ApiException)
+            {
+                return null;
+            }
         }
 
         /// <summary>The object a motor is fixed to (the chassis), following fixed joints.</summary>

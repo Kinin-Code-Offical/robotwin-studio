@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Wheel odometry: an `odometry` sensor with `source: "wheels"` dead-reckons from the drive wheels' encoders (vehicle rovers and world differential drives), with optional `cpr` counts and smoothed speeds, so it drifts with slip and misses a robot carried off as a real one does; it read only the ground truth before. Measured on the line follower: 4.9 mm off after 0.57 m straight, ~37 mm / 8° after a 4 s turn.
 - **A closed vessel's air fills with vapour:** a liquid with walls all round it and a lid over it (found by rays from its surface) evaporates into that air, not the room's; its puffs stay in it, and evaporation stops once it holds what the liquid's surface does (a covered 40 °C glass fills 79 % of it in 30 s, evaporating at 15 % of the open rate). The steam template's golden trace was recorded again: under its lid the same steam leaves the water (0.341 g in its first second) with more of it boiled and less evaporated.
 - `vapour.get` gives the steam's `balance`: what the liquids gave off against what is in the air, the mist, mixed into the room, condensed (on parts now, dripped back) and not yet a puff, with `unaccounted_kg` (0) (from an outside review: the air alone left a tenth out).
 - `actuator.list` on a vehicle says how each wheel and propeller motor runs, as a world's motors already did: the driver's `duty`, `voltage_v`, `current_a`, `speed_rpm` at the output shaft, `winding_c`, `jammed`, and a wheel's `detached` or a propeller's `broken`.
@@ -16,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `sensor.add` with its settings nested in `"params": {...}` (as `world.edit` nests a part's) kept them as one setting named `params`, so the sensor ran on its defaults; nested settings are now taken.
 - **The dew point came out 0.45 K low:** vapour was compared as densities at two temperatures (the room's and the surface's); condensation and evaporation are now worked out at the same partial pressure, and the dew point is the Magnus–Sonntag formula's within 0.02 K (16.71 °C at 25 °C and 60 %). Dew no longer forms on a face resting on the floor or another part: a block on the floor gathered 6/5 of the heat–mass analogy's rate, now exactly it.
 - `drive.differential` on a vehicle turns about its driven wheels' track (it took the body's width: on the line follower 0.13 m where the wheels stand 0.162 m apart, so an asked 1 rad/s turn came out about 0.83 rad/s; now 1.03).
 

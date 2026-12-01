@@ -361,7 +361,7 @@ through MCP `run_experiment`.
 | `sensor.list` | – | descriptions (`name`, `type`, `object`, limits, resolution) |
 | `sensor.types` | – | types available to `sensor.add` |
 | `sensor.read` | `name` or `names[]` (none = all except cameras) | reading(s); every reading has `time` |
-| `sensor.add` | `type`, `name?`, `object?`, `offset?` [x,y,z] (object frame), `rpy_deg?`, type parameters | description |
+| `sensor.add` | `type`, `name?`, `object?`, `offset?` [x,y,z] (object frame), `rpy_deg?`, type parameters (top level or nested in `params`) | description |
 | `sensor.remove` | `name` | bool |
 
 Built-in sensors — world: `<object>.range` (HC-SR04 part: `range`, `in_range`, beam `from`/`to`, `echo_pulse`),
@@ -374,7 +374,7 @@ Virtual sensor types (`sensor.add`), parameters with defaults:
 |---|---|---|
 | `imu` | `accel_noise`=0, `gyro_noise`=0 (σ), `filter_tau`=0.004 s | `orientation`, `rpy`, `angular_velocity` (sensor frame), `linear_acceleration` (specific force, ≈ +9.81 z at rest) |
 | `gps` | `origin_lat`=41.0082, `origin_lon`=28.9784, `origin_alt`=40, `noise`=0 m, `noise_vertical` | `latitude`, `longitude`, `altitude`, `position_enu`, `velocity_enu`, `covariance_diagonal` (x = east, y = north) |
-| `odometry` / `pose` | `noise`=0 | `position`, `orientation`, `rpy`, `linear_velocity` / `angular_velocity` (body frame, ROS odometry), `linear_velocity_world` |
+| `odometry` / `pose` | `noise`=0; `source`: `truth` (default) / `wheels`, with `cpr`=0 (encoder counts per wheel turn, 0 = ideal) and `velocity_tau`=0.05 s | `position`, `orientation`, `rpy`, `linear_velocity` / `angular_velocity` (body frame, ROS odometry), `linear_velocity_world`; `wheels` dead-reckons from the drive wheels' encoders like a real robot (starts at the true pose, drifts with slip, does not see a robot carried off) and adds `distance` |
 | `lidar` | `samples`=360, `angle_min`=−π, `angle_max`=π, `range_min`=0.05, `range_max`=8, `layers`=1, `vfov_deg`, `noise`=0, `ignore_own`=true | LaserScan fields: `angle_min/max/increment`, `range_min/max`, `ranges` (null = no return; `layers × samples` values for 3D) |
 | `range` | `range_min`=0.02, `range_max`=4, `noise` | `range` (null = no distance), `status`: `ok`, `below_min` (closer than `range_min`: `valid` false) or `no_return` (nothing within `range_max`), `hit_object` |
 | `camera` | `width`=64, `height`=48 (≤640×480), `fov_deg`=60, `range_max`=20 | `encoding` "rgb8", `width`, `height`, `step`, `fx`, `fy`, `cx`, `cy`, `data` (base64, row-major from top-left) |

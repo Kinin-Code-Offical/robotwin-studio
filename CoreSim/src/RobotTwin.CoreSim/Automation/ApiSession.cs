@@ -842,6 +842,15 @@ namespace RobotTwin.CoreSim.Automation
             else if (J.Quat(p, "rotation") is { } q) spec.Rotation = q;
             var prm = p != null ? (JsonObject)p.DeepClone() : new JsonObject();
             foreach (var k in new[] { "name", "type", "object", "offset", "rpy_deg", "rotation" }) prm.Remove(k);
+            // [sensor-params] the settings nested as world.edit nests a part's ("params": {...}) are the sensor's too: they
+            // were kept as one setting named "params" and the sensor ran on its defaults
+            if (prm["params"] is JsonObject nested)
+            {
+                prm.Remove("params");
+                foreach (var kv in nested)
+                    if (!prm.ContainsKey(kv.Key)) prm[kv.Key] = kv.Value?.DeepClone();
+            }
+
             spec.Params = prm;
             spec.Asked = p != null ? (JsonObject)p.DeepClone() : new JsonObject();
             var s = r.Sensors.Add(spec);

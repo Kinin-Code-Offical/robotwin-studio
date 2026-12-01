@@ -168,7 +168,10 @@ namespace RobotTwin.CoreSim.Automation
                     throw ApiException.BadParam(name, "must be a whole number within " + min + " … " + max);
             }
 
-            foreach (var name in new[] { "noise", "noise_vertical", "accel_noise", "gyro_noise", "filter_tau" }) Opt(name, 0, 1e6);
+            foreach (var name in new[] { "noise", "noise_vertical", "accel_noise", "gyro_noise", "filter_tau", "velocity_tau" }) Opt(name, 0, 1e6);
+            Whole("cpr", 0, 10_000_000);
+            if (J.Str(p, "source") is { } source && !string.Equals(source, "truth", StringComparison.OrdinalIgnoreCase) && !string.Equals(source, "wheels", StringComparison.OrdinalIgnoreCase))
+                throw ApiException.BadParam("source", "one of truth | wheels");
             Opt("threshold", 0, 1);
             Opt("rate_hz", 1e-3, 1e5);
             Whole("samples", 1, 4096);
@@ -411,15 +414,94 @@ namespace RobotTwin.CoreSim.Automation
         }
     }
 
-    /// <summary>Ground-truth pose and twist (ROS odometry convention: twist in the body frame).</summary>
-    public sealed class OdometrySensor : MountedSensor
+    /// <summary>
+    /// Pose and twist (ROS odometry convention: twist in the body frame). By default the ground truth (with optional
+    /// <c>noise</c>); with <c>source: "wheels"</c> [odom-wheels] dead reckoning from the drive wheels' encoders as a real
+    /// robot's odometry is: it starts at the true pose, integrates the sides' rolled distances every millisecond with the
+    /// mid-step heading, optionally counts <c>cpr</c> ticks per wheel turn, and does not see what the wheels do not turn
+    /// with (a wheel spinning on ice, a robot pushed or lifted), so it drifts from the truth as a real one does.
+    /// </summary>
+    public sealed class OdometrySensor : MountedSensor, ITickingSensor
     {
+        private bool _primed;
+        private double _lastLeft, _lastRight, _since, _x, _y, _z, _heading, _distance, _v, _w;
+
         public OdometrySensor(SimRunner runner, SensorSpec spec) : base(runner, spec)
         {
         }
 
+        private bool FromWheels => string.Equals(J.Str(Spec.Params, "source"), "wheels", StringComparison.OrdinalIgnoreCase);
+
+        public void Tick(double dt)
+        {
+            if (!FromWheels || Spec.Object == null) return;
+            _since += dt;
+            if (_primed && _since < 1e-3 * 0.999) return;
+            var travel = Runner.DriveWheelTravel(Spec.Object);
+            if (travel == null) return;
+            double cpr = Spec.Num("cpr", 0), tick = cpr >= 1 ? 2 * Math.PI / cpr : 0;
+            double left = tick > 0 ? Math.Floor(travel.Left / tick) * tick : travel.Left;
+            double right = tick > 0 ? Math.Floor(travel.Right / tick) * tick : travel.Right;
+            if (!_primed)
+            {
+                if (!TryPose(out var p, out var q, out _)) return;
+                _x = p.X;
+                _y = p.Y;
+                _z = p.Z;
+                _heading = q.ToEuler().Yaw;
+                _lastLeft = left;
+                _lastRight = right;
+                _primed = true;
+                _since = 0;
+                return;
+            }
+
+            double dl = (left - _lastLeft) * travel.Radius, dr = (right - _lastRight) * travel.Radius;
+            _lastLeft = left;
+            _lastRight = right;
+            double ds = (dl + dr) / 2, dh = travel.Track > 1e-6 ? (dr - dl) / travel.Track : 0;
+            double mid = _heading + dh / 2;
+            _x += ds * Math.Cos(mid);
+            _y += ds * Math.Sin(mid);
+            _heading += dh;
+            _distance += Math.Abs(ds);
+            // speeds as a driver computes them from counts: smoothed over velocity_tau (50 ms), so a coarse encoder
+            // that counts nothing in most milliseconds still reads the speed it runs at
+            double tau = Spec.Num("velocity_tau", 0.05), k = tau <= 0 ? 1 : Math.Min(1, _since / tau);
+            _v += (ds / _since - _v) * k;
+            _w += (dh / _since - _w) * k;
+            _since = 0;
+        }
+
+        public override JsonObject Describe()
+        {
+            var d = base.Describe();
+            d["source"] = FromWheels ? "wheels" : "truth";
+            return d;
+        }
+
         public override JsonObject Read()
         {
+            if (FromWheels)
+            {
+                if (!_primed) return new JsonObject { ["valid"] = false, ["source"] = "wheels" };
+                double heading = Math.IEEERemainder(_heading, 2 * Math.PI);
+                var yawQ = Quat.FromAxisAngle(Vec3.UnitZ, heading);
+                return new JsonObject
+                {
+                    ["valid"] = true,
+                    ["frame"] = Name,
+                    ["source"] = "wheels",
+                    ["position"] = J.V(new Vec3(_x, _y, _z)),
+                    ["orientation"] = J.Q(yawQ),
+                    ["rpy"] = J.Arr(new[] { 0.0, 0.0, heading }),
+                    ["linear_velocity"] = J.V(new Vec3(_v, 0, 0)),
+                    ["angular_velocity"] = J.V(new Vec3(0, 0, _w)),
+                    ["linear_velocity_world"] = J.V(new Vec3(_v * Math.Cos(heading), _v * Math.Sin(heading), 0)),
+                    ["distance"] = J.N(_distance)
+                };
+            }
+
             if (!TryPose(out var p, out var q, out var b)) return new JsonObject { ["valid"] = false };
             var v = b.Velocity + b.AngularVelocity.Cross(p - b.Position);
             double ns = Spec.Num("noise", 0);

@@ -14,6 +14,23 @@ using RobotTwin.CoreSim.Mechanics;
 
 namespace RobotTwin.CoreSim.Automation
 {
+    /// <summary>[odom-wheels] A differential drive's wheel encoders: each side's forward shaft angle (rad), the radius and the track (m).</summary>
+    public sealed class WheelTravel
+    {
+        public WheelTravel(double left, double right, double radius, double track)
+        {
+            Left = left;
+            Right = right;
+            Radius = radius;
+            Track = track;
+        }
+
+        public double Left { get; }
+        public double Right { get; }
+        public double Radius { get; }
+        public double Track { get; }
+    }
+
     public enum RunnerEventKind
     {
         Info,
@@ -1322,6 +1339,12 @@ namespace RobotTwin.CoreSim.Automation
         /// [set-velocity] Sets an object's (and what it carries) velocity as one rigid body: each part moves at v + ω × r about
         /// the object; a velocity not given is kept. Experiments need it: a projectile, a crash, a body thrown at a thin wall.
         /// </summary>
+        /// <summary>
+        /// [odom-wheels] What a differential drive's wheel encoders read under an object: each side's mean shaft angle turned
+        /// forward (rad, at the wheel), the wheels' radius and the track; null where nothing drives it on wheels.
+        /// </summary>
+        public virtual WheelTravel? DriveWheelTravel(string objectId) => null;
+
         public virtual void SetVelocity(string objectId, Vec3? linear, Vec3? angular) =>
             throw new ApiException(ApiException.Unsupported, "This run has no bodies to set moving", "unsupported", null);
 
