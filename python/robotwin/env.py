@@ -229,6 +229,8 @@ class RobotWinEnv(_BaseEnv):
                 raw[name] = self._read_pin(name)
         self._last_raw = raw
         info = {"time": result["time"], "seed": seed, "raw": raw}
+        if "randomized" in result:   # the episode's drawn masses and friction (randomize {"mass", "friction"})
+            info["randomized"] = result["randomized"]
         return self._to_obs(self._extract(raw)), info
 
     def _read_pin(self, name: str) -> dict:

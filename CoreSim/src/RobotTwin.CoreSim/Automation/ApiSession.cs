@@ -366,11 +366,12 @@ namespace RobotTwin.CoreSim.Automation
             Add("world.load", "{path | example | world_json | project_data, seed?, firmware?, max_step?, rel_tol?, damage?, geometry?, environment?, arena?, sensors?[]} → describe", p =>
             {
                 Load(p ?? new JsonObject());
+                _physicalBase = null;   // [ai-rl-paralel] the new world's own masses are its basis
                 _journal.Clear();   // [api-anlik] a snapshot from here on is this world and what is done to it
                 _profileMark = null;   // [d6-8] its solvers from its start
                 return R.Describe();
             });
-            Add("world.reset", "{seed?, randomize?: {position, yaw_deg}, observe?[]} → {time, seed, observation}", Reset);
+            Add("world.reset", "{seed?, randomize?: {position, yaw_deg, mass, friction}, observe?[]} → {time, seed, randomized?, observation}", Reset);
             Add("world.describe", "→ nesneler, kartlar, eyleyiciler, sensörler", p => R.Describe());
             AddEditMethods();   // [d12-6] parts.list, world.edit (Automation/ApiSession.Edit.cs)
             AddRenderMethods();   // [api-render] render.frame (Automation/ApiSession.Render.cs)
@@ -897,16 +898,76 @@ namespace RobotTwin.CoreSim.Automation
             // [api-atomic] everything checked before the world is reset
             int? seed = J.Int(p, "seed");
             var rnd = J.Get(p, "randomize");
-            if (rnd != null && !(rnd is JsonObject)) throw ApiException.BadParam("randomize", "expected {position, yaw_deg}");
-            double position = J.Num(rnd as JsonObject, "position", 0, 100) ?? 0.02;
-            double yaw = J.Num(rnd as JsonObject, "yaw_deg", 0, 360) ?? 5;
+            if (rnd != null && !(rnd is JsonObject)) throw ApiException.BadParam("randomize", "expected {position, yaw_deg, mass, friction}");
+            var ro = rnd as JsonObject;
+            double position = J.Num(ro, "position", 0, 100) ?? 0.02;
+            double yaw = J.Num(ro, "yaw_deg", 0, 360) ?? 5;
+            double mass = J.Num(ro, "mass", 0, 0.9) ?? 0, friction = J.Num(ro, "friction", 0, 0.9) ?? 0;
+            if ((mass > 0 || friction > 0) && !(r is WorldRunner)) throw ApiException.BadParam("randomize", "mass and friction are drawn in a world");
             var observe = J.StrList(p, "observe");
             foreach (var n in observe) CheckObservation(n);
+            var drawn = r is WorldRunner w ? Physical(w, seed ?? r.Seed, mass, friction) : null;
             r.Reset(seed);
             if (rnd != null) r.Randomize(new NoiseSource(r.Seed * 7919 + 17), position, yaw * Math.PI / 180);
             var result = new JsonObject { ["time"] = J.N(r.Time), ["seed"] = r.Seed };
+            if (drawn != null) result["randomized"] = drawn;
             if (observe.Count > 0) result["observation"] = ObserveAll(observe);
             return result;
+        }
+
+        /// <summary>[ai-rl-paralel] The world as it was loaded: each free object's mass as the run took it, its own mass setting, the floor's friction.</summary>
+        private (WorldRunner Runner, Dictionary<string, (double Built, double? Own)> Masses, double Friction)? _physicalBase;
+
+        /// <summary>
+        /// [ai-rl-paralel] Domain randomization: every free object's mass and the floor's friction drawn anew for the episode,
+        /// each within ± its spread of the world as loaded, from the episode's seed (the same seed draws the same world); no
+        /// spread puts the world back as it was. The draws, to be logged with the episode.
+        /// </summary>
+        private JsonObject? Physical(WorldRunner w, int seed, double mass, double friction)
+        {
+            if (mass <= 0 && friction <= 0)
+            {
+                if (_physicalBase is { } back && ReferenceEquals(back.Runner, w))
+                {
+                    foreach (var o in w.World.Objects)
+                        if (back.Masses.TryGetValue(o.Id, out var m)) o.MassKg = m.Own;
+                    w.World.Environment.Friction = back.Friction;
+                    _physicalBase = null;
+                }
+
+                return null;
+            }
+
+            if (!(_physicalBase is { } b0) || !ReferenceEquals(b0.Runner, w))
+            {
+                var masses = new Dictionary<string, (double, double?)>(StringComparer.OrdinalIgnoreCase);
+                foreach (var o in w.World.Objects.Where(o => !o.IsStatic))
+                    if (w.Physics?.ObjectMass(o.Id) is double built && built > 0) masses[o.Id] = (built, o.MassKg);
+                _physicalBase = (w, masses, w.World.Environment.Friction);
+            }
+
+            var basis = _physicalBase!.Value;
+            var noise = new NoiseSource(seed * 7919 + 31);
+            double Draw(double spread) => 1 + spread * (2 * noise.Uniform() - 1);
+            var drawn = new JsonObject();
+            if (mass > 0)
+            {
+                var kg = new JsonObject();
+                foreach (var o in w.World.Objects.OrderBy(o => o.Id, StringComparer.Ordinal))
+                {
+                    if (!basis.Masses.TryGetValue(o.Id, out var m)) continue;
+                    o.MassKg = m.Built * Draw(mass);
+                    kg[o.Id] = J.N(o.MassKg.Value);
+                }
+
+                drawn["mass_kg"] = kg;
+            }
+            else foreach (var o in w.World.Objects)
+                    if (basis.Masses.TryGetValue(o.Id, out var m)) o.MassKg = m.Own;
+
+            w.World.Environment.Friction = friction > 0 ? basis.Friction * Draw(friction) : basis.Friction;
+            if (friction > 0) drawn["friction"] = J.N(w.World.Environment.Friction);
+            return drawn;
         }
 
         /// <summary>[api-atomic] The shortest step a request may take (1 µs): below it a "step" is rounding, not time.</summary>

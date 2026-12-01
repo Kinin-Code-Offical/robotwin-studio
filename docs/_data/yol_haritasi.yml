@@ -3745,7 +3745,10 @@ asamalar:
     ayrinti: 'Çok süreçli vektör ortamlar, anlık görüntüden hızlı sıfırlama ve alan rastgeleleştirmesi (kütle, sürtünme, sensör gürültüsü, gecikme); eğitim sürecinin ölçüleri ve videoları rapora girer.'
     alan: AI ajanları
     oncelik: P1
-    durum: yapilacak
+    durum: kismen
+    tarih: 2026-12-01
+    kanit: CoreSim/tests/RobotTwin.CoreSim.Tests/DomainRandomizationTests.cs, docs/API.md (`world.reset`)
+    not: 'Çok süreçli vektör ortamlar zaten vardı (python/robotwin/vector.py). 1 Aralık''ta alan rastgeleleştirmesi: world.reset {randomize: {mass, friction}} her serbest nesnenin kütlesini ve zeminin sürtünmesini yüklendiği hâlin ± payı içinde bölümün tohumundan çeker (aynı tohum aynı dünya), çekilenleri randomized olarak verir, onlarsız sıfırlama dünyayı geri getirir; Gymnasium ortamının randomize alanı bunu her bölüme taşır. Kalan: sensör gürültüsü ve gecikmenin rastgeleleştirilmesi, eğitimin ölçüleri ve videolarının rapora girmesi.'
   - id: ai-yazilim-dongusu
     baslik: 'Yazılımı sınayan döngü'
     ayrinti: 'Bir ajan kartın çizimini değiştirir, derler (firmware.build), senaryolarla dünyada sınar ve sonucu JUnit ile alır; derleme hataları ve test hataları API''de yapılandırılmış gelir.'

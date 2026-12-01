@@ -1,0 +1,73 @@
+using System;
+using System.Linq;
+using System.Text.Json.Nodes;
+using RobotTwin.CoreSim.Automation;
+using Xunit;
+using Xunit.Abstractions;
+
+namespace RobotTwin.CoreSim.Tests
+{
+    /// <summary>
+    /// [ai-rl-paralel] Domain randomization at reset: every free object's mass and the floor's friction drawn within their
+    /// spreads of the world as loaded, the same seed drawing the same world, the run taking the drawn values, and a reset
+    /// without them putting the world back.
+    /// </summary>
+    public class DomainRandomizationTests
+    {
+        private readonly ITestOutputHelper _out;
+
+        public DomainRandomizationTests(ITestOutputHelper output) => _out = output;
+
+        private static JsonObject Request(ApiSession s, string method, string paramsJson)
+        {
+            string line = "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"" + method + "\",\"params\":" + paramsJson + "}";
+            return JsonNode.Parse(s.Handle(line)!)!.AsObject();
+        }
+
+        private static JsonNode Ok(ApiSession s, string method, string paramsJson = "{}")
+        {
+            var r = Request(s, method, paramsJson);
+            Assert.True(r["error"] == null, method + ": " + r["error"]?.ToJsonString());
+            return r["result"]!;
+        }
+
+        private static double MassNow(ApiSession s, string id) => ((WorldRunner)s.Runner!).Physics!.ObjectMass(id);
+
+        [Fact]
+        public void EachEpisodeDrawsItsWorldFromItsSeed()
+        {
+            using var s = new ApiSession();
+            Ok(s, "world.load", "{\"example\":\"empty\",\"firmware\":false}");
+            string box = (string)Ok(s, "world.edit", "{\"ops\":[{\"op\":\"add_body\",\"shape\":\"box\",\"size\":[0.05,0.05,0.05],\"position\":[0,0,0.025],\"name\":\"Kutu\"}]}")["ids"]![0]!;
+            double baseMass = MassNow(s, box);
+            double baseFriction = ((WorldRunner)s.Runner!).World.Environment.Friction;
+            const string Spread = "\"randomize\":{\"mass\":0.2,\"friction\":0.3,\"position\":0,\"yaw_deg\":0}";
+
+            var r1 = Ok(s, "world.reset", "{\"seed\":3," + Spread + "}");
+            double m1 = (double)r1["randomized"]!["mass_kg"]![box]!, f1 = (double)r1["randomized"]!["friction"]!;
+            _out.WriteLine($"base {baseMass:G6} kg, friction {baseFriction}; drawn {m1:G6} kg, friction {f1:G4}");
+            Assert.InRange(m1, baseMass * 0.8, baseMass * 1.2);
+            Assert.InRange(f1, baseFriction * 0.7, baseFriction * 1.3);
+            Assert.NotEqual(baseMass, m1);
+            Assert.Equal(m1, MassNow(s, box), 9);   // the run weighs what was drawn
+
+            // the same seed, the same world; another seed, another
+            var again = Ok(s, "world.reset", "{\"seed\":3," + Spread + "}");
+            Assert.Equal(m1, (double)again["randomized"]!["mass_kg"]![box]!);
+            Assert.Equal(f1, (double)again["randomized"]!["friction"]!);
+            var other = Ok(s, "world.reset", "{\"seed\":4," + Spread + "}");
+            Assert.NotEqual(m1, (double)other["randomized"]!["mass_kg"]![box]!);
+
+            // a reset without the spreads puts the world back as it was loaded
+            var plain = Ok(s, "world.reset", "{\"seed\":3}");
+            Assert.Null(plain["randomized"]);
+            Assert.Equal(baseMass, MassNow(s, box), 9);
+            Assert.Equal(baseFriction, ((WorldRunner)s.Runner!).World.Environment.Friction);
+
+            // a vehicle has no world to draw: refused before anything changed
+            Ok(s, "world.load", "{\"example\":\"line-follower\",\"firmware\":false}");
+            Assert.Equal("invalid_param", (string)Request(s, "world.reset", "{\"randomize\":{\"mass\":0.1}}")["error"]!["data"]!["reason"]!);
+            Assert.Equal("invalid_param", (string)Request(s, "world.reset", "{\"randomize\":{\"mass\":2}}")["error"]!["data"]!["reason"]!);
+        }
+    }
+}

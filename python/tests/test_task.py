@@ -3,6 +3,7 @@
     python -m unittest discover -s python/tests -v
 """
 
+import json
 import os
 import pickle
 import sys
@@ -96,6 +97,20 @@ class RunTests(unittest.TestCase):
             bad = evaluate(env, lambda obs: [-0.3], episodes=1)
             self.assertEqual("failure", bad["episodes"][0]["end"])
             self.assertLess(bad["mean_return"], good["mean_return"])
+        finally:
+            env.close()
+
+    def test_each_episode_draws_its_masses_and_friction(self):
+        from robotwin.env import RobotWinEnv
+        with open(TASK, encoding="utf-8") as f:
+            task = json.load(f)
+        task["randomize"] = {"mass": 0.2, "friction": 0.3, "position": 0, "yaw_deg": 0}
+        env = RobotWinEnv(load_task(task))
+        try:
+            first = env.reset(seed=5)[1]["randomized"]
+            self.assertIn("O1", first["mass_kg"])
+            self.assertEqual(first, env.reset(seed=5)[1]["randomized"])   # the same seed, the same world
+            self.assertNotEqual(first["friction"], env.reset(seed=6)[1]["randomized"]["friction"])
         finally:
             env.close()
 

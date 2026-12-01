@@ -54,6 +54,7 @@ report with its video, `diagnose` reproduces a problem, finds its cause and test
 | Act and observe in one call | `sim.step` with `actions` and `observe` | `step` |
 | Read sensors (a camera as a picture) and drive actuators | `sensor.read`, `actuator.set`, `pin.write` | `read_sensors`, `set_actuator` |
 | Try another way from the same point | `sim.snapshot`, `sim.restore` (to the bit) | `save_state`, `restore_state` |
+| Train for the real robot: masses and friction drawn anew every episode | `world.reset {randomize: {mass, friction}}` | `reset` |
 | Hear events without polling | `events.subscribe` (pushed while steps run), `events.poll` | `events` |
 | Record a run and read every channel | `analysis.run`, `analysis.channels`, `analysis.channel` | `run_analysis`, `list_channels`, `plot_channels` |
 | Look at the run | `analysis.frame`, `analysis.video`, `render.frame` | `render_replay`, `replay_video`, `render_view` |

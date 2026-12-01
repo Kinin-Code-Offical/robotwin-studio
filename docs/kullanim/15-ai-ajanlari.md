@@ -54,6 +54,7 @@ sorunu yeniden üretir, nedenini bulur ve kaydedilen durumdan bir düzeltmeyi de
 | Tek çağrıda etki edip gözlemek | `actions` ve `observe` ile `sim.step` | `step` |
 | Sensör okumak (kamera resim olarak), eyleyici sürmek | `sensor.read`, `actuator.set`, `pin.write` | `read_sensors`, `set_actuator` |
 | Aynı noktadan başka bir yol denemek | `sim.snapshot`, `sim.restore` (bit bit) | `save_state`, `restore_state` |
+| Gerçek robot için eğitmek: kütleler ve sürtünme her bölümde yeniden çekilir | `world.reset {randomize: {mass, friction}}` | `reset` |
 | Olayları yoklamadan duymak | `events.subscribe` (adımlar sürerken itilir), `events.poll` | `events` |
 | Bir koşuyu kaydedip her kanalını okumak | `analysis.run`, `analysis.channels`, `analysis.channel` | `run_analysis`, `list_channels`, `plot_channels` |
 | Koşuya bakmak | `analysis.frame`, `analysis.video`, `render.frame` | `render_replay`, `replay_video`, `render_view` |
