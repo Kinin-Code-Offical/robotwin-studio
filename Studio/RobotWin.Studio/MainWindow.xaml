@@ -223,14 +223,52 @@
             </Grid>
         </Grid>
 
+        <!-- ===================== [ui-bildirim] A notice in the corner: what happened, its action (Undo), gone by itself ===================== -->
+        <Border x:Name="NoticeToast" Grid.Row="1" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,16,44" Panel.ZIndex="50"
+                Visibility="Collapsed" Background="{DynamicResource B.Overlay}" BorderBrush="{DynamicResource B.BorderStrong}" BorderThickness="1"
+                CornerRadius="6" Padding="12,8,6,8" MaxWidth="520">
+            <DockPanel LastChildFill="True">
+                <Ellipse x:Name="NoticeToastMark" DockPanel.Dock="Left" Width="7" Height="7" Fill="{DynamicResource B.Info}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                <Button x:Name="NoticeToastClose" DockPanel.Dock="Right" Style="{StaticResource Btn.Icon}" ToolTip="Kapat" Click="OnNoticeToastClose" Margin="4,0,0,0">
+                    <t:Icon Data="{StaticResource I.Close}" Size="12"/>
+                </Button>
+                <Button x:Name="NoticeToastAction" DockPanel.Dock="Right" Style="{StaticResource Btn.Ghost}" Padding="8,2" Margin="10,0,0,0" Visibility="Collapsed" Click="OnNoticeToastAction"/>
+                <TextBlock x:Name="NoticeToastText" Foreground="{DynamicResource B.Text}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+            </DockPanel>
+        </Border>
+
         <!-- ===================== Status bar ===================== -->
         <Border x:Name="StatusBar" Grid.Row="2" Background="{DynamicResource B.Canvas}" BorderBrush="{DynamicResource B.Border}" BorderThickness="0,1,0,0">
             <DockPanel Margin="12,0" LastChildFill="True">
                 <!-- The counts stay readable on the right; a long message is cut short (full text in its tooltip). -->
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0">
-                    <TextBlock x:Name="StatsText" Style="{StaticResource Text.Caption}" Margin="0,0,16,0"/>
-                    <TextBlock Text="RobotWin Studio" Style="{StaticResource Text.Caption}"/>
+                    <TextBlock x:Name="StatsText" Style="{StaticResource Text.Caption}" Margin="0,0,16,0" VerticalAlignment="Center"/>
+                    <TextBlock Text="RobotWin Studio" Style="{StaticResource Text.Caption}" VerticalAlignment="Center"/>
+                    <!-- [ui-bildirim] the notices' history; the count of those not seen yet, marked by the worst of them -->
+                    <Button x:Name="NoticeBell" Style="{StaticResource Btn.Ghost}" Padding="6,0" Height="22" MinHeight="0" Margin="10,0,-6,0" ToolTip="Bildirimler" Click="OnNoticeBell">
+                        <StackPanel Orientation="Horizontal">
+                            <t:Icon Data="{StaticResource I.Bell}" Size="13" VerticalAlignment="Center"/>
+                            <Border x:Name="NoticeCountBadge" Background="{DynamicResource B.Info}" CornerRadius="8" MinWidth="16" Height="16" Padding="4,0" Margin="4,0,0,0" Visibility="Collapsed">
+                                <TextBlock x:Name="NoticeCount" FontSize="{StaticResource T.Caption}" Foreground="{DynamicResource B.OnPrimary}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                        </StackPanel>
+                    </Button>
                 </StackPanel>
+                <Popup x:Name="NoticePopup" PlacementTarget="{Binding ElementName=NoticeBell}" Placement="Top" HorizontalOffset="-340" VerticalOffset="-6"
+                       StaysOpen="False" AllowsTransparency="True">
+                    <Border Background="{DynamicResource B.Overlay}" BorderBrush="{DynamicResource B.BorderStrong}" BorderThickness="1" CornerRadius="6" Width="380">
+                        <DockPanel>
+                            <DockPanel DockPanel.Dock="Top" Margin="12,8,6,6">
+                                <Button DockPanel.Dock="Right" Style="{StaticResource Btn.Ghost}" Padding="8,2" Content="Temizle" Click="OnNoticesClear"/>
+                                <TextBlock Text="Bildirimler" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                            </DockPanel>
+                            <TextBlock x:Name="NoticeEmpty" DockPanel.Dock="Top" Text="Bildirim yok" Style="{StaticResource Text.Caption}" Margin="12,4,12,12" Visibility="Collapsed"/>
+                            <ScrollViewer MaxHeight="360" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                <StackPanel x:Name="NoticeList" Margin="0,0,0,6"/>
+                            </ScrollViewer>
+                        </DockPanel>
+                    </Border>
+                </Popup>
                 <!-- [problems] VS Code's counters: every area's errors and warnings, a mark when a check is out of date; a click lists them -->
                 <Button x:Name="ProblemsButton" DockPanel.Dock="Left" Style="{StaticResource Btn.Ghost}" Padding="6,0" Height="22" MinHeight="0" Margin="-6,0,10,0" Click="OnProblems">
                     <StackPanel Orientation="Horizontal">

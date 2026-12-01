@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Notifications:** the newest in the bottom-right corner, going by itself (a warning or an error stays 15 s, one with an action 10 s), with its action and a close button; the bell in the status bar counts those not seen, coloured by the worst, and lists the last 200 with their times and the actions that can still be taken. Failures (could not save, open, write …) come as red notifications too, and the project check's and the PCB update's banner moved into them.
+- **Undo instead of asking:** deleting in the circuit or on the PCB offers Undo in its notification (while it is still the last change); deleting a workspace and taking a project out of the Montaj no longer ask first, their notification takes them back. Deleting from disk still asks.
 - **Undo says what it undoes:** in the circuit and the PCB each step keeps the change's own words, the status bar says "Undone: R3 placed", and the undo and redo buttons' tips and the Edit menu say what they would undo and redo.
 - **Action latency per episode:** `world.reset {randomize: {action_latency_ms}}` makes every `sim.step` action arrive that long after it is sent (a fixed time, or one drawn within [low, high] from the seed), the step split at the moment it arrives; a reset without it sends actions at once.
 - **Sensor noise drawn per episode:** `world.reset {randomize: {sensor_noise}}` draws every added sensor's noise (σ) within ± a share of its own from the episode's seed, in a vehicle too, and gives the draws back; a reset without it puts each back.

@@ -119,7 +119,7 @@ namespace RobotWin.Studio
                 }
                 catch (Exception ex) when (ex is InvalidDataException || ex is IOException || ex is System.Text.Json.JsonException)
                 {
-                    W.Status = "Projedeki montaj okunamadı (" + ex.Message + "); yeniden kuruluyor";
+                    W.Fail("Projedeki montaj okunamadı (" + ex.Message + "); yeniden kuruluyor");
                 }
             }
 
@@ -261,8 +261,9 @@ namespace RobotWin.Studio
         public void RemoveProjectFromMontaj(OpenDocument tab, AssemblySource src)
         {
             if (tab.World == null) return;
-            if (Dialog.Show(this, "Projeyi montajdan çıkar", $"'{src.Title}' projesinin kartı, parçaları, kabloları ve bunlara bağlanan bağlantılar Montaj'dan kaldırılsın mı?", "Çıkar", "Vazgeç") != 0) return;
-            W.EditWorld(tab, () => RobotTwin.CoreSim.Sandbox.ProjectAssembly.RemoveProject(tab.World, src.ProjectId) >= 0, $"'{src.Title}' Montaj'dan çıkarıldı");
+            // [ui-geri-al] taken out at once; the notice puts it back (the world's own undo)
+            if (W.EditWorld(tab, () => RobotTwin.CoreSim.Sandbox.ProjectAssembly.RemoveProject(tab.World, src.ProjectId) >= 0, $"'{src.Title}' Montaj'dan çıkarıldı"))
+                W.OfferWorldUndo(tab, $"'{src.Title}' Montaj'dan çıkarıldı");
         }
 
         /// <summary>Ctrl+S on a Montaj: saves its project (the Montaj is inside it).</summary>

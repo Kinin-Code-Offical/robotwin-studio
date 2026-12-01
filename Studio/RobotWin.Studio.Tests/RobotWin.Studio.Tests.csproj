@@ -37,6 +37,7 @@
     <Compile Include="..\RobotWin.Studio\Shell\Mp4Writer.cs" Link="Linked\Mp4Writer.cs" />
     <Compile Include="..\RobotWin.Studio\Shell\SnapshotUndo.cs" Link="Linked\SnapshotUndo.cs" />
     <Compile Include="..\RobotWin.Studio\Shell\ChangeHistory.cs" Link="Linked\ChangeHistory.cs" />
+    <Compile Include="..\RobotWin.Studio\Shell\Notices.cs" Link="Linked\Notices.cs" />
     <Compile Include="..\RobotWin.Studio\Shell\TextFiles.cs" Link="Linked\TextFiles.cs" />
     <Compile Include="..\RobotWin.Studio\Shell\SafeFile.cs" Link="Linked\SafeFile.cs" />
     <Compile Include="..\RobotWin.Studio\Shell\BackupKeys.cs" Link="Linked\BackupKeys.cs" />

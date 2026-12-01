@@ -108,6 +108,7 @@ namespace RobotWin.Studio.Pages
             Canvas.BeforeEdit += (_, _) => W.BeginChange();
             Canvas.EditCancelled += (_, _) => W.CancelChange();
             Canvas.BoardEdited += (_, msg) => AfterEdit(msg);
+            Canvas.Deleted += (_, msg) => W.OfferUndo(msg);   // [ui-geri-al]
             Canvas.RouteFinished += OnRouteFinished;
             Canvas.ZoneDrawn += OnZoneDrawn;
             Canvas.OutlineDrawn += OnOutlineDrawn;
@@ -1746,11 +1747,13 @@ namespace RobotWin.Studio.Pages
         {
             var board = Board;
             var names = parts.Select(c => c.RefDes).ToList();
-            Edit(names.Count == 1 ? $"{names[0]} silindi (şemadan da)" : $"{names.Count} parça silindi (şemadan da)", () =>
+            string said = names.Count == 1 ? $"{names[0]} silindi (şemadan da)" : $"{names.Count} parça silindi (şemadan da)";
+            Edit(said, () =>
             {
                 W.Schematic.Parts.RemoveAll(p => names.Contains(p.RefDes, StringComparer.OrdinalIgnoreCase));
                 BoardDocument.Synchronize(W.Schematic, W.Library, board);
             });
+            W.OfferUndo(said);   // [ui-geri-al] the circuit and the board back together
             Canvas.Select(null);
         }
 

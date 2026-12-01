@@ -207,10 +207,17 @@ namespace RobotWin.Studio
 
         private void DeleteActiveWorkspace()
         {
-            if (WorkspaceProfiles.Active is not { } name || WorkspaceProfiles.Find(name) == null) return;
-            if (Dialog.Show(this, "Çalışma alanını sil", $"'{name}' çalışma alanı silinsin mi? Ekrandaki düzen olduğu gibi kalır.", "Sil", "Vazgeç") != 0) return;
+            if (WorkspaceProfiles.Active is not { } name || WorkspaceProfiles.Find(name) is not { } kept) return;
+            // [ui-geri-al] deleted at once, the notice taking it back (the layout on screen stays as it is either way)
             WorkspaceProfiles.Delete(name);
             UpdateWorkspaceButton();
+            Notices.Show($"'{name}' çalışma alanı silindi", NoticeKind.Info, "Geri al", () =>
+            {
+                if (WorkspaceProfiles.Find(name) != null) return false;
+                WorkspaceProfiles.Save(kept);
+                UpdateWorkspaceButton();
+                return true;
+            });
         }
 
         /// <summary>Every page's panels back to where they start (as VS Code's Reset View Locations).</summary>

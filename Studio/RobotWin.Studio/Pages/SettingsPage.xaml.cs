@@ -104,7 +104,7 @@ namespace RobotWin.Studio.Pages
                     }
                     catch (Exception ex) when (ex is System.IO.IOException || ex is UnauthorizedAccessException || ex is System.ComponentModel.Win32Exception)
                     {
-                        Workspace.Current.Status = "Klasör açılamadı: " + ex.Message;
+                        Workspace.Current.Fail("Klasör açılamadı: " + ex.Message);
                     }
                 };
                 row.Children.Add(folder);

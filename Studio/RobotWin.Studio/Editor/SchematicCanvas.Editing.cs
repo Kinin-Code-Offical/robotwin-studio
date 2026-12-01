@@ -369,6 +369,7 @@ namespace RobotWin.Studio.Editor
             int n = SchematicEditing.Delete(Doc, items);
             _selection.Clear();
             W.CommitChange($"{n} öğe silindi");
+            W.OfferUndo($"{n} öğe silindi");   // [ui-geri-al]
             NotifySelection();
         }
 

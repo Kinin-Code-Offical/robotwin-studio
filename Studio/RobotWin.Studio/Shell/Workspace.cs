@@ -656,6 +656,42 @@ namespace RobotWin.Studio.Shell
             DocumentChanged?.Invoke(this, EventArgs.Empty);
         }
 
+        /// <summary>[ui-bildirim] A failure: in the status bar, and as a red notice kept in the bell's history (no longer only in the status bar, which can be hidden).</summary>
+        public void Fail(string text)
+        {
+            Status = text;
+            Notices.Show(text, NoticeKind.Error);
+        }
+
+        /// <summary>
+        /// [ui-geri-al] The change just made (a delete) was done without asking: its notice offers to take it back while it is
+        /// still the design's last change; once another came after it, the offer is spent.
+        /// </summary>
+        public void OfferUndo(string text)
+        {
+            var history = _history;
+            int count = history.UndoCount;
+            string? label = history.UndoLabel;
+            Notices.Show(text, NoticeKind.Info, "Geri al", () =>
+            {
+                if (!ReferenceEquals(history, _history) || _active.Kind == DocumentKind.World || history.UndoCount != count || history.UndoLabel != label) return false;
+                Undo();
+                return true;
+            });
+        }
+
+        /// <summary>[ui-geri-al] The same for a world's change (a Montaj's project taken out): undone while it is still the last.</summary>
+        public void OfferWorldUndo(OpenDocument doc, string text)
+        {
+            int count = doc.WorldUndo.Count;
+            Notices.Show(text, NoticeKind.Info, "Geri al", () =>
+            {
+                if (doc != _active || doc.WorldUndo.Count != count) return false;
+                Undo();
+                return true;
+            });
+        }
+
         /// <summary>Drops the snapshot taken by the last BeginChange (nothing actually changed).</summary>
         public void CancelChange()
         {

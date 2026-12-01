@@ -17,12 +17,6 @@ namespace RobotWin.Studio
     /// </summary>
     public partial class MainWindow
     {
-        private Border? _notice;
-        private TextBlock? _noticeText;
-        private Button? _noticeAction;
-        private Action? _noticeClick;
-        private DispatcherTimer? _noticeTimer;
-
         /// <summary>Checks the active project or world: the window at once (<paramref name="quiet"/> false), or a notice when something is missing.</summary>
         public async void CheckProject(bool quiet) => await CheckProjectAsync(quiet);
 
@@ -347,60 +341,16 @@ namespace RobotWin.Studio
             return string.Join(" · ", areas);   // " · ": the language pack translates each
         }
 
-        /// <summary>A notice over the page with one action; it goes by itself after a while.</summary>
-        public void ShowNotice(string text, string action, Action click)
-        {
-            if (_notice == null)
+        /// <summary>
+        /// A notice with one action (a check's findings, the board to update): [ui-bildirim] one of the app's notices now,
+        /// in the corner and in the bell's history, its action there while it can be taken.
+        /// </summary>
+        public void ShowNotice(string text, string action, Action click) =>
+            Notices.Show(text, NoticeKind.Warning, action, () =>
             {
-                _noticeText = new TextBlock { TextWrapping = TextWrapping.Wrap, MaxWidth = 560, VerticalAlignment = VerticalAlignment.Center };
-                _noticeText.SetResourceReference(TextBlock.ForegroundProperty, "B.Text");
-                _noticeAction = new Button { Style = (Style)FindResource("Btn.Primary"), Margin = new Thickness(12, 0, 0, 0), Padding = new Thickness(10, 3, 10, 3) };
-                _noticeAction.Click += (_, _) =>
-                {
-                    HideNotice();
-                    _noticeClick?.Invoke();
-                };
-                var dismiss = new Button { Content = "Kapat", Style = (Style)FindResource("Btn.Ghost"), Margin = new Thickness(6, 0, 0, 0), Padding = new Thickness(8, 3, 8, 3) };
-                dismiss.Click += (_, _) => HideNotice();
-                var row = new StackPanel { Orientation = Orientation.Horizontal };
-                var dot = new Border { Width = 8, Height = 8, CornerRadius = new CornerRadius(4), Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center };
-                dot.SetResourceReference(Border.BackgroundProperty, "B.Warning");
-                row.Children.Add(dot);
-                row.Children.Add(_noticeText);
-                row.Children.Add(_noticeAction);
-                row.Children.Add(dismiss);
-                _notice = new Border
-                {
-                    Child = row,
-                    Padding = new Thickness(14, 9, 10, 9),
-                    Margin = new Thickness(0, 12, 0, 0),
-                    CornerRadius = new CornerRadius(8),
-                    BorderThickness = new Thickness(1),
-                    HorizontalAlignment = HorizontalAlignment.Center,
-                    VerticalAlignment = VerticalAlignment.Top,
-                };
-                _notice.SetResourceReference(Border.BackgroundProperty, "B.Overlay");
-                _notice.SetResourceReference(Border.BorderBrushProperty, "B.BorderStrong");
-                Grid.SetRow(_notice, 1);
-                Panel.SetZIndex(_notice, 950);
-                Root.Children.Add(_notice);
-                _noticeTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(45) };
-                _noticeTimer.Tick += (_, _) => HideNotice();
-            }
-
-            _noticeText!.Text = text;
-            _noticeAction!.Content = action;
-            _noticeClick = click;
-            _notice.Visibility = Visibility.Visible;
-            _noticeTimer!.Stop();
-            _noticeTimer.Start();
-        }
-
-        private void HideNotice()
-        {
-            _noticeTimer?.Stop();
-            if (_notice != null) _notice.Visibility = Visibility.Collapsed;
-        }
+                click();
+                return true;
+            });
 
         /// <summary>Settings at one category ("Derleyiciler", "Güncellemeler" …).</summary>
         public void ShowSettings(string category)

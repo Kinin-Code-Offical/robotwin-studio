@@ -1614,6 +1614,7 @@ namespace RobotWin.Studio.Pcb
                     OutlineSelection => "Çokgen kart kenarı kaldırıldı (dikdörtgen kart)",
                     _ => "Öğe silindi"
                 } : $"{other.Count} öğe silindi ({tracks} yol parçası)");
+                Deleted?.Invoke(this, other.Count == 1 ? Shell.Lang.T("Öğe silindi") : $"{other.Count} öğe silindi");
             }
 
             if (parts.Count > 0) DeleteComponentsRequested?.Invoke(this, parts);

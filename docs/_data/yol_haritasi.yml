@@ -2595,14 +2595,20 @@ asamalar:
     ayrinti: 92 engelleyici iletişim kutusu var. Silme gibi işler hemen yapılsın ve bir bildirim "Geri al" sunsun; onay yalnız geri dönüşü olmayan işlerde (diskten silme).
     alan: Arayüz
     oncelik: P1
-    durum: yapilacak
+    durum: kismen
+    tarih: 2026-12-02
+    kanit: Studio/RobotWin.Studio/Shell/Workspace.cs (OfferUndo, OfferWorldUndo)
+    not: 'Devrede ve PCB''de silme bildirimiyle Geri al sunar (değişiklik hâlâ sonuncuysa geri alır, ardından başka değişiklik geldiyse söyler); çalışma alanını silmek ve projeyi Montaj''dan çıkarmak artık sormadan yapılır, bildirim geri alır. Diskten silme ve kütüphane kaldırma (klasörü siler) onayla kalır. Kalan: öteki onay kutularının gözden geçirilmesi.'
     kaynak: '15.1'
   - id: ui-bildirim
     baslik: Bildirimler ve bildirim geçmişi
     ayrinti: Hatalar bugün yalnız gizlenebilen durum çubuğunda. Kısa süreli bildirim ve geçmişi olan bir bildirim merkezi.
     alan: Arayüz
     oncelik: P2
-    durum: yapilacak
+    durum: tamam
+    tarih: 2026-12-02
+    kanit: Studio/RobotWin.Studio/Shell/Notices.cs, Studio/RobotWin.Studio/MainWindow.Notices.cs
+    not: 'Bildirimler: en yenisi sağ altta kısa süre görünür (uyarı ve hata 15 s, eylemli olan 10 s, öteki 6 s; fare üstündeyken kapanmaz), eylemi (Geri al) ve kapatma düğmesiyle; durum çubuğunda zil görülmeyenleri sayar, rozetin rengi en kötüsününki, açılınca son 200 bildirim saatleri ve hâlâ yapılabilen eylemleriyle listelenir, Temizle siler. Hatalar (kaydedilemedi, açılamadı, yazılamadı …) artık kırmızı bildirim olarak da gelir; proje denetiminin ve PCB güncellemesinin üstteki başlığı da bu bildirimlere taşındı.'
     kaynak: U5
   - id: ui-gecersiz
     baslik: Bağlı örnekte değişen değerin işaretlenmesi

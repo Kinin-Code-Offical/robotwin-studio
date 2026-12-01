@@ -259,6 +259,9 @@ namespace RobotWin.Studio.Pcb
         public event EventHandler<PcbPoint>? TextRequested;
         public event EventHandler<object>? EditRequested;
         public event EventHandler? UndoRequested;
+
+        /// <summary>[ui-geri-al] Items were deleted (after the edit was committed): the page offers to undo it.</summary>
+        public event EventHandler<string>? Deleted;
         public event EventHandler? RedoRequested;
         public event EventHandler<string?>? HighlightChanged;
 

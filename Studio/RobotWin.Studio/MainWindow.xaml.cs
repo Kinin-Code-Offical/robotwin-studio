@@ -157,6 +157,7 @@ namespace RobotWin.Studio
             InitializeComponent();
             LogoImage.Source = Logo.Render(64);   // [logo] the boxed mark, as the app icon: the same in every theme (K36)
             Icon = Logo.Render(64);
+            InitNotices();   // [ui-bildirim] MainWindow.Notices.cs
 
             StartupTrace.Mark("Başlangıç sayfası", 0.36);
             _home = new HomePage(this);
@@ -882,6 +883,7 @@ namespace RobotWin.Studio
         /// <summary>Used by --snapshot: puts the page in a representative state.</summary>
         public void PrepareSnapshot(string page, string? simulate, string? fault = null)
         {
+            if (fault is "notices" or "notice-list") StageNoticesForSnapshot(fault == "notice-list");   // [ui-bildirim] --fault notices | notice-list
             if (page == "home" && fault == "examples")   // [examples] the example cards in view
                 Dispatcher.BeginInvoke(new Action(() => _home.ExampleList.BringIntoView(new Rect(0, 0, 10, 700))), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
 

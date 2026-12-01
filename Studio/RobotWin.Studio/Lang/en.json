@@ -2756,6 +2756,11 @@
   "Geri": "Backspace",
   "Geri (Alt+Sol ok)": "Back (Alt+Left arrow)",
   "Geri al  (Ctrl+Z)": "Undo  (Ctrl+Z)",
+  "Bildirimler": "Notifications",
+  "Bildirim yok": "No notifications",
+  "Bu artık geri alınamıyor: ardından başka bir değişiklik yapıldı": "This can no longer be undone: another change came after it",
+  "Proje kaydedilemedi: dosya başka bir programda açık": "The project could not be saved: the file is open in another program",
+  "Kart üretime hazır": "The board is ready for manufacturing",
   "Geri al": "Undo",
   "Yinele": "Redo",
   "Geri al (Ctrl+Z)": "Undo (Ctrl+Z)",
@@ -10385,6 +10390,7 @@
   "Doyma gerilimi": "Saturation voltage"
  },
  "patterns": {
+  "'{…}' çalışma alanı silindi": "Workspace '{0}' deleted",
   "Geri al: {…}": "Undo: {0}",
   "Yinele: {…}": "Redo: {0}",
   "_Geri al: {…}": "_Undo: {0}",

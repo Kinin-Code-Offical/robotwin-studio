@@ -159,7 +159,7 @@ namespace RobotWin.Studio.Pages
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
             {
-                W.Status = "Sensör kaydı yazılamadı: " + ex.Message;
+                W.Fail("Sensör kaydı yazılamadı: " + ex.Message);
             }
         }
 
