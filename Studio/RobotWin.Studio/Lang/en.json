@@ -3,6 +3,8 @@
  "culture": "en-US",
  "note": "RobotWin Studio English language pack. Keys are the interface's source texts (Turkish), values their English. Patterns: {…} in a key is any text (a number, a name), {0} {1} … in the value take them in order. To make another language, copy this file to xx.json, set \"language\" and \"culture\", and translate the values; what it does not translate falls back to English.",
  "strings": {
+  "Sensörler: kameraların görüntüsü, LiDAR taramaları, çizgi sensörlerinin lekeleri ve her sensörün bu andaki okuması": "Sensors: the cameras' pictures, the LiDAR scans, the line sensors' spots and every sensor's reading at this moment",
+  "Kameranın yazılıma giden kareleri (oynatma kameranın görüntüsünü sahneden yeniden çizer; pozlaması ve kare hızı kaydedilir)": "The camera's frames as its firmware gets them (the replay draws the camera's picture from the scene again; its exposure and frame rate are recorded)",
   "Kesit: akışın içinden geçen bir düzlemde hız haritası (yalnız akışkanın içi renkli); düzlemi ve yerini görünümün altındaki kart seçer": "Section: a speed map on a plane through the flow (only the fluid is coloured); the card at the bottom of the view picks its plane and place",
   "Kesitin düzlemi": "The section's plane",
   "Kesitin yeri: akış kutusunun bir yanından öbür yanına (%)": "The section's place: from one side of the flow's box to the other (%)",
@@ -8150,7 +8152,6 @@
   "MP4 video (*.mp4)|*.mp4": "MP4 video (*.mp4)|*.mp4",
   "Media Foundation yok": "No Media Foundation",
   "Kaydedilmeyenler": "Not recorded",
-  "Kamera görüntüleri ve LiDAR taramaları (modüllerin pinleri ve seri çıktıları kaydedilir)": "Camera images and LiDAR scans (the modules' pins and serial output are recorded)",
   "Kartların belleği ve yazmaçları (pinleri, kesmeleri ve seri çıktıları kaydedilir)": "The boards' memory and registers (their pins, interrupts and serial output are recorded)",
   "Kaydetmeden kapat": "Close without saving",
   "Eskiz": "Sketch",

@@ -190,6 +190,7 @@ namespace RobotWin.Studio.Analysis
             AttachExport(view);   // [r-disari] Analysis/RenderWindow.Export.cs
             AttachCameras(view);   // [r-kamera] Analysis/RenderWindow.Cameras.cs
             AttachSectionCard(view);   // [r-kesit] Analysis/RenderWindow.Flow.cs
+            AttachSensors(view);   // [r-sensor] Analysis/RenderWindow.Sensors.cs
             AttachLoading(view);   // [r-yukleme] Analysis/RenderWindow.Loading.cs
             center.Children.Add(view);
             var bar = BuildTimeline();
@@ -622,7 +623,7 @@ namespace RobotWin.Studio.Analysis
             rightSide.Children.Add(IconToggle(_vapour, "I.Vapour"));
             rightSide.Children.Add(IconToggle(_streamlines, "I.Route"));   // [r-akiskan]
             rightSide.Children.Add(IconToggle(_trails, "I.Move"));   // [r-cesit] the motion's trails
-            if (RobotTwin.CoreSim.Sandbox.Sensing.WorldSensing.CamerasIn(_world).Count > 0) rightSide.Children.Add(IconToggle(_camerasOn, "I.Eye"));   // [r-kamera] the cameras' pictures
+            if (HasSensors()) rightSide.Children.Add(IconToggle(_camerasOn, "I.Eye"));   // [r-kamera] [r-sensor] the cameras' pictures, the sensors' readings
             _trails.Checked += (_, _) => Seek(_t);
             _trails.Unchecked += (_, _) => Seek(_t);
             rightSide.Children.Add(IconToggle(_section, "I.Section"));
@@ -1244,6 +1245,7 @@ namespace RobotWin.Studio.Analysis
             if (_forces.IsChecked == true) ForceOverlay(overlay, i, t + t0, legend);
             TrailsOverlay(overlay, i, legend);   // [r-cesit] the bodies' paths so far
             ShowCameras(i);   // [r-kamera] the camera sensors' pictures at this moment
+            SensorsOverlay(overlay, i, t + t0);   // [r-sensor] LiDAR points, line spots, every reading
             if (_air.IsChecked == true) AirOverlay(overlay, t, legend);
             FlowOverlay(overlay, i, t, legend);   // [r-akiskan] streamlines, a section, the liquid's pressure on the parts (Analysis/RenderWindow.Flow.cs)
             _scene.SetHidden(hidden);

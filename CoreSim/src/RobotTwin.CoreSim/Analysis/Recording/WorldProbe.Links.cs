@@ -63,8 +63,8 @@ namespace RobotTwin.CoreSim.Analysis.Recording
         {
             var list = new List<string>();
             bool Has(string partId) => world.Objects.Any(o => o.PartId == partId);
-            if (Has(SensingParts.CameraId) || Has(SensingParts.LidarId))
-                list.Add("Kamera görüntüleri ve LiDAR taramaları (modüllerin pinleri ve seri çıktıları kaydedilir)");
+            if (Has(SensingParts.CameraId))
+                list.Add("Kameranın yazılıma giden kareleri (oynatma kameranın görüntüsünü sahneden yeniden çizer; pozlaması ve kare hızı kaydedilir)");
             if (world.Objects.Any(o => o.Kind == WorldObjectKind.Board))
                 list.Add("Kartların belleği ve yazmaçları (pinleri, kesmeleri ve seri çıktıları kaydedilir)");
             return list;

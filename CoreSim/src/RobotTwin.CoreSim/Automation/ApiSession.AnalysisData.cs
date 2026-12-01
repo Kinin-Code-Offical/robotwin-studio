@@ -27,6 +27,7 @@ namespace RobotTwin.CoreSim.Automation
             Add("analysis.thermal", "{object?, time?} → heated parts [{object, name, grid, sources, history}] | one part's temperature grid at a time", AnalysisThermal);
             Add("analysis.stress_field", "{object, time} → {nodes[x,y,z…], surface[…], von_mises_pa[…], displacement_m[…]}", AnalysisStressField);
             Add("analysis.heat_field", "{object?, time?} → parts with a temperature field inside [{object, name, cells, hottest_c}] | one part's cells: centres (object frame) and °C at a time", AnalysisHeatField);
+            Add("analysis.lidar", "{object?, time?} → LiDARs [{object, name, scans}] | the scan nearest time: {origin, points[x,y,z…]}", AnalysisLidar);
             Add("analysis.modal", "→ [{object, name, frequencies_hz[]}]", p => new JsonArray(AnalysisOrThrow().Stress.Where(s => s.Modal != null && s.Modal.Frequencies.Count > 0)
                 .Select(s => (JsonNode)new JsonObject { ["object"] = s.ObjectId, ["name"] = s.Name, ["frequencies_hz"] = J.Arr(s.Modal!.Frequencies) }).ToArray()));
             Add("analysis.flow", "{time?} → the air flow's frames [{time, name, cd, cl, drag_n …}] | one frame's slice fields and streamlines", AnalysisFlow);
@@ -238,6 +239,24 @@ namespace RobotTwin.CoreSim.Automation
                 ["layout"] = "centres as x,y,z per cell in the object's frame (m); values_c in the same order",
                 ["centres"] = J.Arr(centres), ["values_c"] = J.Arr(values),
                 ["hottest_c"] = J.N(values.DefaultIfEmpty(double.NaN).Max()), ["coldest_c"] = J.N(values.DefaultIfEmpty(double.NaN).Min()),
+            };
+        }
+
+        /// <summary>[r-sensor] A LiDAR's recorded scans (the other sensors are channels: analysis.channels with prefix "sense/").</summary>
+        private JsonNode AnalysisLidar(JsonObject? p)
+        {
+            var r = AnalysisOrThrow();
+            if (J.Str(p, "object") is not { } key)
+                return new JsonArray(r.Lidars.Select(l => (JsonNode)new JsonObject { ["object"] = l.ObjectId, ["name"] = l.Name, ["scans"] = l.Frames.Count }).ToArray());
+            var track = r.Lidars.FirstOrDefault(x => x.ObjectId == key || string.Equals(x.Name, key, StringComparison.OrdinalIgnoreCase)) ?? throw ApiException.Missing("lidar", key);
+            int f = track.At(J.Num(p, "time", -1e9, 1e9) ?? 0);
+            if (f < 0) throw ApiException.Missing("scan", key);
+            var fr = track.Frames[f];
+            return new JsonObject
+            {
+                ["object"] = track.ObjectId, ["name"] = track.Name, ["time"] = J.N(track.Times[f]),
+                ["origin"] = new JsonArray(J.N(fr[0]), J.N(fr[1]), J.N(fr[2])),
+                ["points"] = J.Arr(fr.Skip(3).Select(x => (double)x)), ["count"] = (fr.Length - 3) / 3,
             };
         }
 

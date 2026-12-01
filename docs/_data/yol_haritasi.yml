@@ -2479,6 +2479,20 @@ asamalar:
     oncelik: P1
     durum: bitti
     tarih: 2026-12-01
+  - id: r-sensor
+    baslik: Bütün sensörler render'da ve kayıtta
+    ayrinti: 'Render kamera görüntüsü dışında sensör göstermiyordu, okumaları da kaydedilmiyordu. 1 Aralık''ta her sensörün okuması "sense/…" kanallarında (çizgi sensörünün kanal kanal yansıması, çıkışı ve lekesi, IMU, pusula, GPS, enkoder, kamera), LiDAR''ın taramaları kayıtta (saniyede en çok 20, analysis.lidar); oynatmada LiDAR noktaları, çizgi lekeleri ve her sensörün okumasını yazan kart.'
+    alan: Render
+    oncelik: P1
+    durum: bitti
+    tarih: 2026-12-01
+  - id: r-kesit
+    baslik: Akış kesitinin okunur olması
+    ayrinti: 'Kesit, akışın ortasından geçen sabit tek bir dikey düzlemdi ve bütün kutuyu maviye boyuyordu. 1 Aralık''ta düzlem seçiliyor (boyuna, enine, yatay, üçü birden) ve kaydırıcıyla taşınıyor; parçaların bozmadığı hava saydam, değişen akış belirgin, kesit akışın değiştiği bölgeye kırpılıyor.'
+    alan: Render
+    oncelik: P1
+    durum: bitti
+    tarih: 2026-12-01
 - id: s011
   surum: '0.11'
   ad: Proje yapısı ve arayüz

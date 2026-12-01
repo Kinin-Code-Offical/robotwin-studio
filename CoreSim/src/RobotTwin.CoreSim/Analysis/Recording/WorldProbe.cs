@@ -268,6 +268,7 @@ namespace RobotTwin.CoreSim.Analysis.Recording
 
             SampleMachines();   // [analysis]
             SampleLinks();   // [r-eksikler]
+            SampleSensors();   // [r-sensor] Analysis/Recording/WorldProbe.Sensors.cs
 
             var sim = _runner.Simulator;
             if (sim != null)

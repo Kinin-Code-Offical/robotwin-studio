@@ -28,6 +28,9 @@ namespace RobotTwin.CoreSim.Analysis.Recording
         /// <summary>[r-eksikler] The run's radio (its nodes' packets are recorded), or null without one.</summary>
         Sandbox.Radio.RadioMedium? Radio { get; }
 
+        /// <summary>[r-sensor] The run's sensors (their readings are recorded), or null without any.</summary>
+        Sandbox.Sensing.WorldSensing? Sensing { get; }
+
         /// <summary>The programmable boards of the run, the same object for a board each time.</summary>
         IReadOnlyList<ProbeBoard> ProbeBoards { get; }
 

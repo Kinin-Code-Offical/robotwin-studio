@@ -193,7 +193,8 @@ namespace RobotWin.Studio.Analysis
                 group.Children.Add(new GeometryModel3D(mesh, m) { BackMaterial = m });
             }
 
-            foreach (var (origin, u, v, nu, nv, speeds) in sections) group.Children.Add(SectionQuad(origin, u, v, nu, nv, speeds, vmax));
+            foreach (var (origin, u, v, nu, nv, speeds) in sections)
+                if (SectionQuad(origin, u, v, nu, nv, speeds, vmax) is { } quad) group.Children.Add(quad);
             group.Freeze();
             var parts = new List<string>();
             if (traced.Count > 0) parts.Add($"{traced.Count} akım çizgisi");
@@ -220,27 +221,62 @@ namespace RobotWin.Studio.Analysis
         }
 
         /// <summary>A section's speeds as a picture on its plane: the fluid coloured by speed, the rest clear.</summary>
-        private static GeometryModel3D SectionQuad(Vec3 origin, Vec3 u, Vec3 v, int nu, int nv, double[] speeds, double vmax)
+        /// <summary>
+        /// [r-kesit] A section's speed map as a picture on its plane. Air the parts leave as it was (the plane's typical speed:
+        /// still air, or the wind) is clear, and the more a point's speed differs from it the more solid its colour: the wake, the
+        /// jet and the flow round the parts show, not a wall of blue. The plane is cut down to where the flow changes.
+        /// </summary>
+        private static GeometryModel3D? SectionQuad(Vec3 origin, Vec3 u, Vec3 v, int nu, int nv, double[] speeds, double vmax)
         {
-            var bmp = new WriteableBitmap(nu, nv, 96, 96, PixelFormats.Bgra32, null);
-            var px = new byte[nu * nv * 4];
+            var finite = speeds.Where(double.IsFinite).OrderBy(x => x).ToArray();
+            if (finite.Length == 0) return null;
+            double typical = finite[finite.Length / 2];
+            double spread = Math.Max(1e-6, Math.Max(finite[finite.Length - 1] - typical, typical - finite[0]));
+            var alpha = new byte[nu * nv];
+            int k0 = nu, k1 = -1, j0 = nv, j1 = -1;
             for (int j = 0; j < nv; j++)
                 for (int k = 0; k < nu; k++)
                 {
-                    double s = speeds[j * nu + k];
-                    int o = ((nv - 1 - j) * nu + k) * 4;   // row 0 of the picture is the plane's top
-                    if (!double.IsFinite(s)) continue;
-                    var c = LinePlot.Heat(Math.Max(0, Math.Min(1, s / vmax)));
-                    px[o] = c.B;
-                    px[o + 1] = c.G;
-                    px[o + 2] = c.R;
-                    px[o + 3] = 215;
+                    double sp = speeds[j * nu + k];
+                    if (!double.IsFinite(sp)) continue;
+                    double d = Math.Abs(sp - typical) / spread;
+                    if (d < 0.06) continue;   // the air as the parts left it: clear
+                    alpha[j * nu + k] = (byte)(40 + 190 * Math.Pow(Math.Min(1, d), 0.6));
+                    k0 = Math.Min(k0, k);
+                    k1 = Math.Max(k1, k);
+                    j0 = Math.Min(j0, j);
+                    j1 = Math.Max(j1, j);
                 }
 
-            bmp.WritePixels(new System.Windows.Int32Rect(0, 0, nu, nv), px, nu * 4, 0);
+            if (k1 < 0) return null;   // nothing changed on this plane
+            // a margin round what changed, so its edge fades into clear air rather than stopping at a straight line
+            k0 = Math.Max(0, k0 - 4);
+            j0 = Math.Max(0, j0 - 4);
+            k1 = Math.Min(nu - 1, k1 + 4);
+            j1 = Math.Min(nv - 1, j1 + 4);
+            int w = k1 - k0 + 1, h = j1 - j0 + 1;
+            var bmp = new WriteableBitmap(w, h, 96, 96, PixelFormats.Bgra32, null);
+            var px = new byte[w * h * 4];
+            for (int j = j0; j <= j1; j++)
+                for (int k = k0; k <= k1; k++)
+                {
+                    byte a = alpha[j * nu + k];
+                    if (a == 0) continue;
+                    var c = LinePlot.Heat(Math.Max(0, Math.Min(1, speeds[j * nu + k] / vmax)));
+                    int o = ((j1 - j) * w + (k - k0)) * 4;   // row 0 of the picture is the cut's top
+                    px[o] = c.B;   // Bgra32: straight colour, its alpha beside it
+                    px[o + 1] = c.G;
+                    px[o + 2] = c.R;
+                    px[o + 3] = a;
+                }
+
+            bmp.WritePixels(new System.Windows.Int32Rect(0, 0, w, h), px, w * 4, 0);
             bmp.Freeze();
+            var o0 = origin + u * (k0 / (double)nu) + v * (j0 / (double)nv);
+            var uu = u * (w / (double)nu);
+            var vv = v * (h / (double)nv);
             var mesh = new MeshGeometry3D();
-            foreach (var (p, tex) in new[] { (origin, new System.Windows.Point(0, 1)), (origin + u, new System.Windows.Point(1, 1)), (origin + u + v, new System.Windows.Point(1, 0)), (origin + v, new System.Windows.Point(0, 0)) })
+            foreach (var (p, tex) in new[] { (o0, new System.Windows.Point(0, 1)), (o0 + uu, new System.Windows.Point(1, 1)), (o0 + uu + vv, new System.Windows.Point(1, 0)), (o0 + vv, new System.Windows.Point(0, 0)) })
             {
                 mesh.Positions.Add(new Point3D(p.X, p.Y, p.Z));
                 mesh.TextureCoordinates.Add(tex);

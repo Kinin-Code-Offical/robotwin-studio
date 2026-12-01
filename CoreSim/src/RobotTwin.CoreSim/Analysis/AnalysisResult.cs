@@ -708,6 +708,9 @@ namespace RobotTwin.CoreSim.Analysis
         /// <summary>[e-render-fizik] The temperature field inside each part that has one, over the recording.</summary>
         public List<HeatFieldTrack> HeatFields { get; } = new List<HeatFieldTrack>();
 
+        /// <summary>[r-sensor] Every LiDAR's scans over the render (the other sensors' readings are channels, "sense/…").</summary>
+        public List<LidarTrack> Lidars { get; } = new List<LidarTrack>();
+
         /// <summary>[vapour] The puffs of vapour over the recording, for the replay (null when no liquid gave any off).</summary>
         public VapourTrack? Vapour { get; set; }
 
@@ -813,6 +816,12 @@ namespace RobotTwin.CoreSim.Analysis
                 {
                     using var s = zip.CreateEntry($"heatfields/{i}.bin", CompressionLevel.Optimal).Open();
                     WriteHeatField(s, HeatFields[i]);
+                }
+
+                for (int i = 0; i < Lidars.Count; i++)
+                {
+                    using var s = zip.CreateEntry($"lidars/{i}.bin", CompressionLevel.Optimal).Open();
+                    WriteLidar(s, Lidars[i]);
                 }
 
                 if (Vapour != null)
@@ -998,6 +1007,7 @@ namespace RobotTwin.CoreSim.Analysis
             Binary(zip, "cfd.bin", rd => r.Aero = ReadCfd(rd));
             for (int i = 0; zip.GetEntry($"liquids/{i}.bin") != null; i++) Binary(zip, $"liquids/{i}.bin", rd => r.Liquids.Add(ReadLiquid(rd)));
             for (int i = 0; zip.GetEntry($"heatfields/{i}.bin") != null; i++) Binary(zip, $"heatfields/{i}.bin", rd => r.HeatFields.Add(ReadHeatField(rd)));
+            for (int i = 0; zip.GetEntry($"lidars/{i}.bin") != null; i++) Binary(zip, $"lidars/{i}.bin", rd => r.Lidars.Add(ReadLidar(rd)));
             Binary(zip, "vapour.bin", rd => r.Vapour = ReadVapour(rd));
             Binary(zip, "condensate.bin", rd => { if (r.Vapour != null) ReadCondensate(rd, r.Vapour); });
             Binary(zip, "pressure.bin", rd => r.Pressure = ReadPressure(rd));
@@ -1594,6 +1604,32 @@ namespace RobotTwin.CoreSim.Analysis
                 w.Write(x.Times[i]);
                 W(w, x.Frames[i]);
             }
+        }
+
+        private static void WriteLidar(Stream s, LidarTrack x)
+        {
+            using var w = new BinaryWriter(s, Encoding.UTF8, true);
+            w.Write(x.ObjectId);
+            w.Write(x.Name);
+            w.Write(x.Times.Count);
+            for (int i = 0; i < x.Times.Count; i++)
+            {
+                w.Write(x.Times[i]);
+                W(w, x.Frames[i]);
+            }
+        }
+
+        private static LidarTrack ReadLidar(BinaryReader r)
+        {
+            var x = new LidarTrack { ObjectId = r.ReadString(), Name = r.ReadString() };
+            int n = r.ReadInt32();
+            for (int i = 0; i < n; i++)
+            {
+                x.Times.Add(r.ReadDouble());
+                x.Frames.Add(Fa(r) ?? System.Array.Empty<float>());
+            }
+
+            return x;
         }
 
         private static HeatFieldTrack ReadHeatField(BinaryReader r)

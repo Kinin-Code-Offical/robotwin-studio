@@ -101,6 +101,22 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         [Fact]
+        public void EverySensorsReadingIsRecorded()
+        {
+            // a line sensor (and a GPS, whose first fix comes after a second) in an empty world: the readings become "sense/…" channels
+            using var s = new ApiSession();
+            Ok(s, "world.load", "{\"example\":\"empty\"}");
+            Ok(s, "world.edit", "{\"ops\":[{\"op\":\"add_part\",\"part\":\"line-tcrt5000\",\"position\":[0,0,0.02],\"name\":\"Çizgi\"},{\"op\":\"add_part\",\"part\":\"gps\",\"position\":[0.2,0,0.02],\"name\":\"GPS\"}]}");
+            Ok(s, "analysis.run", "{\"seconds\":0.3,\"accuracy\":\"fast\",\"rate\":100}");
+            var sense = ((JsonArray)Ok(s, "analysis.channels", "{\"prefix\":\"sense/\",\"max\":5000}")).ToList();
+            var names = sense.Select(c => (string)c!["name"]!).ToList();
+            Assert.Contains(names, n => n.EndsWith("/line0", StringComparison.Ordinal));     // the channel's reflectance
+            Assert.Contains(names, n => n.EndsWith("/line0_x", StringComparison.Ordinal));   // and where its spot is
+            Assert.Contains(sense, c => ((string)c!["group"]!).StartsWith("Sensörler/", StringComparison.Ordinal));
+            Assert.Empty((JsonArray)Ok(s, "analysis.lidar"));
+        }
+
+        [Fact]
         public void ARenderIsWrittenAsAPageAndAsJson()
         {
             using var s = new ApiSession();
