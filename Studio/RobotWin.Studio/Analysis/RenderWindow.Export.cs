@@ -14,12 +14,21 @@ namespace RobotWin.Studio.Analysis
 {
     /// <summary>
     /// [r-disari] The replay out of the window, as it is shown (the colours, the overlays, the pins, the frame's line): the
-    /// frame on screen as a PNG for a report, every frame as a numbered PNG sequence (for a video editor or ffmpeg), or a
-    /// looping GIF. The frames step at the chosen playback speed, so ×0.1 gives a ten times slower film of a fast moment.
+    /// frame on screen as a PNG for a report, every frame as a numbered PNG sequence (for a video editor or ffmpeg), a
+    /// looping GIF, or an H.264 MP4 video written by Windows' own encoder (Shell/Mp4Writer.cs). The frames step at the
+    /// chosen playback speed, so ×0.1 gives a ten times slower film of a fast moment.
     /// </summary>
     public sealed partial class RenderWindow
     {
-        private readonly Button _export = new Button { IsEnabled = false, ToolTip = "Resim ve video: bu kare (PNG), bütün kareler (PNG dizisi) ya da hareketli GIF; görünümde açık olanlarla" };
+        private readonly Button _export = new Button { IsEnabled = false, ToolTip = "Resim ve video: bu kare (PNG), bütün kareler (PNG dizisi), hareketli GIF ya da MP4 video; görünümde açık olanlarla" };
+
+        /// <summary>What the frames become.</summary>
+        private enum FilmKind
+        {
+            Png,
+            Gif,
+            Mp4
+        }
         private FrameworkElement? _viewForExport;
         private bool _exporting;
 
@@ -36,8 +45,9 @@ namespace RobotWin.Studio.Analysis
             }
 
             Item("Bu kare (PNG)…", SaveFramePng);
-            Item("Bütün kareler (PNG dizisi)…", () => _ = ExportFrames(gif: false));
-            Item("Hareketli GIF…", () => _ = ExportFrames(gif: true));
+            Item("Bütün kareler (PNG dizisi)…", () => _ = ExportFrames(FilmKind.Png));
+            Item("Hareketli GIF…", () => _ = ExportFrames(FilmKind.Gif));
+            Item("Video (MP4)…", () => _ = ExportFrames(FilmKind.Mp4));
             _export.ContextMenu = menu;
             _export.Click += (_, _) =>
             {
@@ -50,15 +60,18 @@ namespace RobotWin.Studio.Analysis
         private BitmapSource CaptureView(int maxWidth = int.MaxValue)
         {
             var v = _viewForExport!;
-            // the picture is the result, not the window: the scale's own controls stay out of it
+            // the picture is the result, not the window: the scale's own controls and the mouse hint stay out of it
             var controls = _scaleControls.Visibility;
             _scaleControls.Visibility = Visibility.Collapsed;
+            bool hint = _scene.HintShown;
+            _scene.HintShown = false;
             v.UpdateLayout();
             var dpi = VisualTreeHelper.GetDpi(v);
             var rtb = new RenderTargetBitmap(Math.Max(1, (int)Math.Ceiling(v.ActualWidth * dpi.DpiScaleX)), Math.Max(1, (int)Math.Ceiling(v.ActualHeight * dpi.DpiScaleY)),
                 96 * dpi.DpiScaleX, 96 * dpi.DpiScaleY, PixelFormats.Pbgra32);
             rtb.Render(v);
             _scaleControls.Visibility = controls;
+            _scene.HintShown = hint;
             BitmapSource b = rtb;
             if (rtb.PixelWidth > maxWidth)
             {
@@ -102,17 +115,21 @@ namespace RobotWin.Studio.Analysis
         }
 
         /// <summary>
-        /// Every frame of the recording from the start at the playback speed: a numbered PNG for each, or one looping GIF
-        /// (20 frames a second, at most 300, 960 px wide at most). The replay goes back to where it was.
+        /// Every frame of the recording from the start at the playback speed: a numbered PNG for each, one looping GIF
+        /// (20 frames a second, at most 300, 960 px wide at most), or an MP4 (30 frames a second, at most 1920 px wide, an
+        /// even size as H.264 wants). The replay goes back to where it was.
         /// </summary>
-        private async Task ExportFrames(bool gif)
+        private async Task ExportFrames(FilmKind kind)
         {
+            bool gif = kind == FilmKind.Gif, mp4 = kind == FilmKind.Mp4;
             if (_result == null || _exporting || _result.Channels.Count == 0) return;
             string? target = _exportTarget;   // a script's path, or the user's choice
             if (target == null)
             {
                 var dlg = gif
                     ? new SaveFileDialog { Filter = Shell.Lang.Filter("Hareketli GIF (*.gif)|*.gif"), FileName = Name("film") + ".gif", DefaultExt = ".gif" }
+                    : mp4
+                    ? new SaveFileDialog { Filter = Shell.Lang.Filter("MP4 video (*.mp4)|*.mp4"), FileName = Name("film") + ".mp4", DefaultExt = ".mp4" }
                     : new SaveFileDialog { Filter = Shell.Lang.Filter("PNG resmi (*.png)|*.png"), FileName = Name("kare") + "-0001.png", DefaultExt = ".png", Title = Shell.Lang.T("Karelerin klasörü (adlar numaralanır)") };
                 if (dlg.ShowDialog(this) != true) return;
                 target = dlg.FileName;
@@ -127,6 +144,11 @@ namespace RobotWin.Studio.Analysis
                 fps *= 300.0 / n;   // a long recording: fewer frames a second, the same pace
                 n = 300;
             }
+            else if (mp4 && n > 9000)
+            {
+                fps *= 9000.0 / n;   // five minutes of film at most
+                n = 9000;
+            }
 
             double step = speed / fps;   // simulated seconds a frame
             double back = _t;
@@ -136,6 +158,7 @@ namespace RobotWin.Studio.Analysis
             _export.IsEnabled = false;
             var frames = new List<byte[]>();
             int w = 0, h = 0;
+            Shell.Mp4Writer? video = null;
             string folder = Path.GetDirectoryName(target) ?? ".";
             string stem = Path.GetFileNameWithoutExtension(target);
             if (stem.EndsWith("-0001", StringComparison.Ordinal)) stem = stem.Substring(0, stem.Length - 5);
@@ -146,8 +169,20 @@ namespace RobotWin.Studio.Analysis
                     Seek(Math.Min(duration, k * step));
                     await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.Background);   // the scene drawn at this frame
                     await Task.Delay(15);
-                    var shot = CaptureView(gif ? 960 : int.MaxValue);
-                    if (gif)
+                    var shot = CaptureView(gif ? 960 : mp4 ? 1920 : int.MaxValue);
+                    if (mp4)
+                    {
+                        if (video == null)
+                        {
+                            // H.264 wants an even size: the first frame's, rounded down; every frame is drawn at it
+                            w = shot.PixelWidth & ~1;
+                            h = shot.PixelHeight & ~1;
+                            video = new Shell.Mp4Writer(target, w, h, fps);
+                        }
+
+                        video.Write(Pixels(shot, w, h));
+                    }
+                    else if (gif)
                     {
                         w = shot.PixelWidth;
                         h = shot.PixelHeight;
@@ -169,16 +204,29 @@ namespace RobotWin.Studio.Analysis
                     Shell.GifWriter.Write(fs, w, h, frames, (int)Math.Round(1000 / fps));
                 }
 
+                video?.Dispose();
+                video = null;
                 _status.Text = gif
                     ? Shell.Lang.T(string.Format(CultureInfo.CurrentCulture, "GIF kaydedildi: {0} ({1} kare)", Path.GetFileName(target), n))
+                    : mp4
+                    ? Shell.Lang.T(string.Format(CultureInfo.CurrentCulture, "Video kaydedildi: {0} ({1} kare, {2:0.#} s)", Path.GetFileName(target), n, n / fps))
                     : Shell.Lang.T(string.Format(CultureInfo.CurrentCulture, "{0} kare kaydedildi: {1}", n, folder));
             }
-            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is NotSupportedException || ex is System.Runtime.InteropServices.COMException)
             {
                 _status.Text = Shell.Lang.T("Kaydedilemedi: " + ex.Message);
             }
             finally
             {
+                try
+                {
+                    video?.Dispose();
+                }
+                catch (System.Runtime.InteropServices.COMException)
+                {
+                    // the file is left as far as it got
+                }
+
                 _exporting = false;
                 _export.IsEnabled = _result != null;
                 Seek(back);
@@ -186,16 +234,17 @@ namespace RobotWin.Studio.Analysis
             }
         }
 
-        /// <summary>A GIF or a PNG sequence of the recording to a path, for snapshots and scripts (--render-export).</summary>
-        public Task ExportForSnapshot(string path, bool gif) => ExportFramesTo(path, gif);
+        /// <summary>A GIF, an MP4 or a PNG sequence of the recording to a path (by its extension), for snapshots and scripts (--render-export).</summary>
+        public Task ExportForSnapshot(string path) =>
+            ExportFramesTo(path, path.EndsWith(".gif", StringComparison.OrdinalIgnoreCase) ? FilmKind.Gif : path.EndsWith(".mp4", StringComparison.OrdinalIgnoreCase) ? FilmKind.Mp4 : FilmKind.Png);
 
-        private async Task ExportFramesTo(string path, bool gif)
+        private async Task ExportFramesTo(string path, FilmKind kind)
         {
             // the same as the menu's, with the path given
             _exportTarget = path;
             try
             {
-                await ExportFrames(gif);
+                await ExportFrames(kind);
             }
             finally
             {
@@ -204,5 +253,27 @@ namespace RobotWin.Studio.Analysis
         }
 
         private string? _exportTarget;
+
+        /// <summary>A frame's BGRA pixels at exactly <paramref name="w"/> × <paramref name="h"/> (scaled when the view changed size).</summary>
+        private static byte[] Pixels(BitmapSource shot, int w, int h)
+        {
+            BitmapSource b = shot;
+            if (shot.PixelWidth != w || shot.PixelHeight != h)
+                b = new TransformedBitmap(shot, new ScaleTransform((double)w / shot.PixelWidth, (double)h / shot.PixelHeight));
+            var px = new byte[w * h * 4];
+            var converted = new FormatConvertedBitmap(b, PixelFormats.Bgra32, null, 0);
+            if (converted.PixelWidth == w && converted.PixelHeight == h)
+            {
+                converted.CopyPixels(px, w * 4, 0);
+            }
+            else
+            {
+                // rounding left it a pixel off: the part that fits
+                int cw = Math.Min(w, converted.PixelWidth), ch = Math.Min(h, converted.PixelHeight);
+                converted.CopyPixels(new Int32Rect(0, 0, cw, ch), px, w * 4, 0);
+            }
+
+            return px;
+        }
     }
 }

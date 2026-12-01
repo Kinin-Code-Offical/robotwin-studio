@@ -1674,6 +1674,13 @@ namespace RobotWin.Studio.World
             InvalidateVisual();
         }
 
+        /// <summary>[r-disari] The mouse hint at the view's foot, hidden while a picture or a film is taken.</summary>
+        public bool HintShown
+        {
+            get => _hint.Visibility == Visibility.Visible;
+            set => _hint.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
+        }
+
         private void UpdateHint()
         {
             _hint.Text = Tool switch

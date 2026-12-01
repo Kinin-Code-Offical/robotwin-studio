@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **MP4 out of the render:** the picture button also writes an H.264 MP4 video (30 frames a second, up to 1920 pixels wide and five minutes) with Windows' own encoder, nothing to install, at the chosen playback speed; `--render-export film.mp4` does it from a script.
 - **The render records the radio and the cables too:** each radio node's packets sent, received and lost (a second and in all) and its channel, and each physical cable's pull at both plugs and whether they are still in, as channels to plot, pin and export; what is still not recorded (camera images and LiDAR scans, a flexible plate's stress cell by cell, a board's memory) is listed under the render's Recording section, so that a missing curve is not taken for a quiet signal.
 - **Undo in the sub-editors:** the dimensioned sketch, the footprint editor and the part creator undo and redo every change (Ctrl+Z, Ctrl+Y or Ctrl+Shift+Z, and two arrows in the window), small changes one after the other making one step, and closing with changes not saved asks first, as the ladder editor already did.
 - **PLC and HMI checked before they run:** a PLC program that does not build and an operator-panel element bound to a variable its PLC's program does not have (a typo such as "Sicaklk") are listed in Problems under PLC and HMI, and the HMI designer names the nearest variable the program has under the box.
@@ -53,6 +54,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The view's mouse hint no longer shows in exported pictures and films.
 - The code editor no longer writes over a file it cannot read: a binary file or one not in UTF-8 opens read-only with the reason in the status line, and a file that failed to open is no longer overwritten with the editor's note.
 - The user guide named an "Add feature" button the inspector no longer has; it is **Add component** everywhere now, and the attach tool's menu line for a motor's shaft is quoted as the app shows it.
 - The documentation check compares the guide's buttons, tabs, menus, boxes and settings with the texts the app shows (its strings and XAML values, comments left out; for the English guide only the language pack's translations of texts still in the app), so a renamed control can no longer hide behind a code comment.
