@@ -27,6 +27,9 @@ namespace RobotWin.Studio.World
         /// <summary>[flex] A flexible body's pieces in its own frame at the replay frame (null when they were not recorded).</summary>
         System.Collections.Generic.List<(Vec3 Position, Quat Orientation, double Length)>? FlexPiecesLocal(string objectId) => null;
 
+        /// <summary>[mesh-bolge] A split model's pieces in its own frame at the replay frame (null when they were not recorded).</summary>
+        System.Collections.Generic.List<(Vec3 Position, Quat Orientation)>? RegionPiecesLocal(string objectId) => null;
+
         /// <summary>[vapour] The puffs of vapour at the replay frame (null when none were recorded).</summary>
         System.Collections.Generic.IReadOnlyList<RobotTwin.CoreSim.Analysis.VapourTrack.Puff>? VapourNow => null;
 

@@ -2003,6 +2003,9 @@ namespace RobotWin.Studio.Analysis
             public System.Collections.Generic.List<(Vec3 Position, Quat Orientation, double Length)>? FlexPiecesLocal(string objectId) =>
                 Store != null ? AnalysisRun.RecordedFlexPieces(Store, objectId, Index) : null;   // [flex]
 
+            public System.Collections.Generic.List<(Vec3 Position, Quat Orientation)>? RegionPiecesLocal(string objectId) =>
+                Store != null ? AnalysisRun.RecordedRegionPieces(Store, objectId, Index) : null;   // [mesh-bolge]
+
             public double Value(string channel) =>
                 Store?.Find(channel) is { } c && Index >= 0 && Index < c.Count ? c[Index] : double.NaN;
 

@@ -42,6 +42,9 @@ namespace RobotWin.Studio.World
             public List<MatrixTransform3D>? FlexParts;
             public List<GeometryModel3D>? FlexModels;   // [render] each piece's model, to tint by its stress
             public Material? FlexFront, FlexBack;
+
+            // [mesh-bolge] a model split by its flexible regions: its bands drawn bent between its pieces (World/WorldScene.Regions.cs)
+            public List<RegionBand>? RegionBands;
         }
 
         private readonly Viewport3D _view = new Viewport3D { ClipToBounds = true };
@@ -285,6 +288,7 @@ namespace RobotWin.Studio.World
                 if (!EditorHidden(o)) _view.Children.Add(visual); // [terrain] hidden in the editor
                 var item = new Item { Object = o, Model = model, Visual = visual, Placed = placed, Current = placed, PortRotation = rot };
                 AddFlexParts(item, group);   // [flex]
+                AddRegionParts(item, group);   // [mesh-bolge] a model split by its flexible regions
                 _items[o.Id] = item;
                 built.Add((o, model, group, placed));
             }
