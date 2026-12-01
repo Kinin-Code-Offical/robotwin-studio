@@ -4105,7 +4105,7 @@ asamalar:
     durum: yapilacak
   - id: fdm-2
     baslik: 'FDM 3B yazıcı 2: soğuma, çarpılma ve basılan parça'
-    ayrinti: 'Boncukların soğuması (fan, tabla ısısı), ısıl gerilmeden çarpılma ve tabladan kalkma; basılan şeklin katı bir gövdeye dönmesi (katman yönünde zayıf malzeme) ve dünyada kullanılması. Ölçülerek basılmış bir parçayla doğrulanır.'
+    ayrinti: 'Boncukların soğuması (fan, tabla ısısı), ısıl gerilmeden çarpılma ve tabladan kalkma; basılan şeklin katı bir gövdeye dönmesi (katman yönünde zayıf malzeme) ve dünyada kullanılması. Bitti: ince uzun bir ABS ve PLA parçanın köşe kalkması yayımlanmış ölçümlerle, katman yönündeki çekme dayanımının düzlem içine oranı test verisiyle karşılaştırılmış; basılan parça dünyada bir gövde olarak çarpışıyor.'
     alan: Sıvı ve ısı
     oncelik: P3
     durum: yapilacak
@@ -4128,7 +4128,7 @@ asamalar:
     not: '2 Aralık''ta Sonra''dan 0.20 sürümüne alındı.'
   - id: e-radyo-engel
     baslik: Radyo engelinde gerçek biçim
-    ayrinti: Radyo engeli bir kutu; 3 cm'den küçük parçalar gölge yapmıyor.
+    ayrinti: 'Radyo engeli bir kutu; 3 cm''den küçük parçalar gölge yapmıyor. Parçanın kendi biçimi (silindir, küre, birleşik gövde) ve dalga boyuna göre kırınım: küçük bir parça boyutuyla orantılı zayıflatır. Bitti: metal bir levhanın kenarındaki gölge bıçak kenarı kırınımıyla (ITU-R P.526) karşılaştırılmış, 1 cm''lik bir çubuk bağlantıyı dalga boyuna oranla zayıflatıyor.'
     alan: Sensörler
     oncelik: P3
     durum: yapilacak
