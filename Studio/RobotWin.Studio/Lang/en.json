@@ -10467,7 +10467,9 @@
   "Adım adım (10 ms ilerlet)": "Step by step (advance 10 ms)",
   "Kayıtla çalıştır": "Run recorded",
   "Analiz penceresinde çalıştır": "Run in the analysis window",
-  "Durdur ve başa dön": "Stop and go back to the start"
+  "Durdur ve başa dön": "Stop and go back to the start",
+  "Seçilenlerin kütleleri farklı; yazılan değer hepsine verilir": "The selected objects' masses differ; a value typed here goes to all of them",
+  "Seçilenlerin malzemeleri farklı": "The selected objects' materials differ"
  },
  "patterns": {
   "'{…}' çalışma alanı silindi": "Workspace '{0}' deleted",
@@ -14444,6 +14446,12 @@
   "Bu proje {…} dünyada kullanılıyor: {…}. Dünyası açılınca güncellenebilir.": "This project is used in {0} worlds: {1}. They can be updated when each world opens.",
   "Robotunda: {…} · Robot kartındaki Kaynağa döndür geri alır": "On its robot: {0} · Revert to source on the Robot card puts it back",
   "{…} engel serpildi; alan {…} tanesini ayrı tutamadı, yarıçapı büyütün": "{0} obstacles scattered; the area could not keep {1} apart, make the radius larger",
-  "{…} engel serpildi (Ctrl+Z hepsini geri alır)": "{0} obstacles scattered (Ctrl+Z takes them all back)"
+  "{…} engel serpildi (Ctrl+Z hepsini geri alır)": "{0} obstacles scattered (Ctrl+Z takes them all back)",
+  "+{…} nesne daha seçili (Ctrl+tık ile ekleyin ya da çıkarın): tutamaçla taşıma ve döndürme, kopyala, kes, çoğalt ve sil hepsine uygulanır; aşağıdaki kartlar etkin olanınkidir.": "+{0} more objects selected (Ctrl+click adds or removes): moving and turning with the handle, copy, cut, duplicate and delete apply to all of them; the cards below are the active one's.",
+  "Seçilen {…} nesnenin hepsi": "All {0} selected objects",
+  "{…} nesnenin sabitliği değişti": "{0} objects' fixing changed",
+  "{…} nesnenin kütlesi değişti": "{0} objects' mass changed",
+  "{…} nesnenin malzemesi değişti": "{0} objects' material changed",
+  "Malzeme ({…} gövde)": "Material ({0} bodies)"
  }
 }

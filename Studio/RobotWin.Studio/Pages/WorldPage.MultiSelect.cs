@@ -1,7 +1,11 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
+using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
+using RobotTwin.CoreSim.Sandbox;
 
 namespace RobotWin.Studio.Pages
 {
@@ -81,7 +85,72 @@ namespace RobotWin.Studio.Pages
         {
             int n = Scene.SelectedAll.Count;
             if (n > 1)
-                Inspector.Children.Add(Note($"+{n - 1} nesne daha seçili (Ctrl+tık ile ekleyin ya da çıkarın): tutamaçla taşıma ve döndürme, kopyala, kes, çoğalt ve sil hepsine uygulanır; ayarlar etkin olanınkidir."));
+            {
+                Inspector.Children.Add(Note($"+{n - 1} nesne daha seçili (Ctrl+tık ile ekleyin ya da çıkarın): tutamaçla taşıma ve döndürme, kopyala, kes, çoğalt ve sil hepsine uygulanır; aşağıdaki kartlar etkin olanınkidir."));
+                MultiEditCard();
+            }
+        }
+
+        /// <summary>
+        /// [ui-karisik] With several objects selected, the settings they share in one card: a value that differs among them
+        /// shows "—" (a switch half way), a value set there goes to every one of them, as one change.
+        /// </summary>
+        private void MultiEditCard()
+        {
+            var world = World;
+            if (world == null) return;
+            var all = Scene.SelectedAll.Select(id => world.Find(id)).Where(o => o != null).Select(o => o!).ToList();
+            if (all.Count < 2) return;
+            Inspector.Children.Add(Caption(Shell.Lang.T($"Seçilen {all.Count} nesnenin hepsi")));
+
+            // fixed: on, off, or mixed (the switch half way; a click sets it for all)
+            bool? fixedAll = all.All(o => o.IsStatic) ? true : all.All(o => !o.IsStatic) ? false : (bool?)null;
+            var st = new CheckBox { Content = "Sabit (zemine/masaya sabitlenmiş)", IsThreeState = false, IsChecked = fixedAll, Style = (Style)FindResource("Switch"), Margin = new Thickness(0, 0, 0, 6) };
+            st.Click += (_, _) =>
+            {
+                bool on = st.IsChecked == true;
+                Edit($"{all.Count} nesnenin sabitliği değişti", () => { foreach (var o in all) o.IsStatic = on; });
+            };
+            Inspector.Children.Add(st);
+
+            // mass (g, 0 automatic): "—" while they differ, a typed value for all
+            var masses = all.Select(o => o.MassKg ?? 0).Distinct().ToList();
+            var mass = new TextBox { Text = masses.Count == 1 ? (masses[0] * 1000).ToString("0.###", CultureInfo.InvariantCulture) : "—", HorizontalContentAlignment = HorizontalAlignment.Right,
+                ToolTip = masses.Count == 1 ? null : Shell.Lang.T("Seçilenlerin kütleleri farklı; yazılan değer hepsine verilir") };
+            var check = Theme.NumberCheck.Attach(mass, "g", 0, 1e7);
+            void ApplyMass()
+            {
+                string t = mass.Text.Trim();
+                if (t == "—" || t.Length == 0) return;
+                var r = check.Take();
+                if (!r.Ok) return;
+                double kg = r.Value / 1000;
+                Edit($"{all.Count} nesnenin kütlesi değişti", () => { foreach (var o in all) o.MassKg = kg > 0 ? kg : (double?)null; });
+            }
+
+            mass.LostFocus += (_, _) => ApplyMass();
+            mass.KeyDown += (_, e) =>
+            {
+                if (e.Key == Key.Enter) ApplyMass();
+            };
+            Inspector.Children.Add(Labeled("Kütle (g, 0 = otomatik)", mass));
+
+            // material, for the bodies and models among them
+            var shaped = all.Where(o => o.Kind == WorldObjectKind.Body || o.Kind == WorldObjectKind.Model).ToList();
+            if (shaped.Count > 0)
+            {
+                var names = shaped.Select(o => RobotTwin.CoreSim.Analysis.Fem.StructuralMaterial.For(o.Material).Name).Distinct().ToList();
+                var mat = new ComboBox { Margin = new Thickness(0, 0, 0, 6) };
+                if (names.Count > 1) mat.Items.Add(new ComboBoxItem { Content = "—", Tag = null, IsSelected = true, ToolTip = Shell.Lang.T("Seçilenlerin malzemeleri farklı") });
+                foreach (var m in RobotTwin.CoreSim.Analysis.Fem.StructuralMaterial.Names)
+                    mat.Items.Add(new ComboBoxItem { Content = m, Tag = m, IsSelected = names.Count == 1 && RobotTwin.CoreSim.Analysis.Fem.StructuralMaterial.For(m).Name == names[0] });
+                mat.SelectionChanged += (_, _) =>
+                {
+                    if (mat.SelectedItem is ComboBoxItem it && it.Tag is string m)
+                        Edit($"{shaped.Count} nesnenin malzemesi değişti", () => { foreach (var o in shaped) o.Material = m; });
+                };
+                Inspector.Children.Add(Labeled(shaped.Count == all.Count ? "Malzeme" : Shell.Lang.T($"Malzeme ({shaped.Count} gövde)"), mat));
+            }
         }
     }
 }

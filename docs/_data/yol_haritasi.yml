@@ -2653,8 +2653,11 @@ asamalar:
     ayrinti: Birden çok nesne seçiliyken farklı olan alanlar "—" göstersin; yazılan değer hepsine uygulansın.
     alan: Arayüz
     oncelik: P2
-    durum: yapilacak
+    durum: bitti
     kaynak: '15.1'
+    tarih: 2026-12-02
+    kanit: Studio/RobotWin.Studio/Pages/WorldPage.MultiSelect.cs (MultiEditCard)
+    not: '2 Aralık: Dünya''da birden çok nesne seçiliyken denetçide ''Seçilen N nesnenin hepsi'' kartı: sabitlik (farklıysa anahtar yarıda), kütle (farklıysa ''—''), malzeme (gövdeler için; farklıysa ''—''); yazılan ya da seçilen değer hepsine tek değişiklik olarak gidiyor.'
   - id: ui-split
     baslik: Bölünmüş düğmeler
     ayrinti: Çalıştır ▾ (adım adım, kayıtla, hassas mod) ve Dışa aktar ▾ gibi; ana iş tek tıkta, seçenekler okun altında.
