@@ -58,6 +58,40 @@ class TrainingLogTests(unittest.TestCase):
             self.assertIn("| Success, last tenth | 100 % |", report)
             self.assertIn("![Returns](returns.png)", report)
 
+    def test_a_gymnasium_env_stays_one(self):
+        # Stable-Baselines3's Monitor takes only a gymnasium.Env: the watched environment must still be one
+        import types
+        fake = types.ModuleType("gymnasium")
+
+        class Env:
+            pass
+
+        class Wrapper(Env):
+            def __init__(self, env):
+                self.env = env
+
+        fake.Env, fake.Wrapper = Env, Wrapper
+        saved = sys.modules.get("gymnasium")
+        sys.modules["gymnasium"] = fake
+        try:
+            class GymToy(_Toy, Env):
+                pass
+
+            log = TrainingLog()
+            env = log.watch(GymToy())
+            self.assertIsInstance(env, Wrapper)
+            env.reset()
+            done = False
+            while not done:
+                _, _, terminated, truncated, _ = env.step([0])
+                done = terminated or truncated
+            self.assertEqual([3.0], log.returns)
+        finally:
+            if saved is None:
+                del sys.modules["gymnasium"]
+            else:
+                sys.modules["gymnasium"] = saved
+
     def test_an_empty_log_saves_too(self):
         with tempfile.TemporaryDirectory() as d:
             paths = TrainingLog().save(d)

@@ -181,7 +181,12 @@ Installer (needs Visual Studio C++ tools): `powershell -ExecutionPolicy Bypass -
 - **0.12, physics depth and validation;** **0.13, performance and hardware.**
 - **0.14, real hardware and digital twins:** a real board, PLC or robot in the loop; a real recording laid over the simulation's, parameters calibrated to it.
 - **0.15, sharing:** a run and its report shared as one link, replayed in a browser without the app, commented on.
-- **0.16, AI agents that learn and design:** parameter optimisation, parallel reinforcement learning, firmware tested in the loop; then the RP2040 and STM32 chip emulators and the other large extensions.
+- **0.16, AI agents that learn and design:** parameter optimisation, parallel reinforcement learning, firmware tested in the loop.
+- **0.17, RP2040 chip emulator:** Pico and Pico W firmware run instruction by instruction: the Cortex-M0+ core, both cores, PIO, DMA, USB and the Pico W radio, checked against a real board.
+- **0.18, STM32 chip emulator:** Blue Pill and Nucleo-F401RE on Cortex-M3 and M4F, STM32duino and HAL builds unchanged, timers, ADC and DMA cycle-accurate.
+- **0.19, industrial buses:** CAN and CANopen (CiA 402 drives), EtherNet/IP, PROFINET and EtherCAT; BLE gamepads; a block cache that speeds up the emulators.
+- **0.20, physics and manufacturing:** large-deformation and plastic FEM, immiscible liquids and bubbles, soil and sand, motor and impact sounds, warping FDM prints, GPS/IMU fusion and SLAM.
+- **0.21, CAD, PCB and platform:** B-rep parametric CAD, drawings and tolerance stacks, signal integrity, push-and-shove routing and board heat, a Linux desktop.
 
 ## License
 
@@ -621,7 +626,12 @@ Ayrıntılar: [docs/PROJECT_STRUCTURE.md](docs/PROJECT_STRUCTURE.md), mimari: [d
 - **0.12, fizik derinliği ve doğrulama;** **0.13, performans ve donanım.**
 - **0.14, gerçek donanım ve dijital ikiz:** gerçek kart, PLC ya da robot döngüde; gerçek kayıt simülasyonunkiyle üst üste, parametreler ona göre kalibre.
 - **0.15, paylaşım:** bir koşu ve raporu tek bağlantıyla paylaşılır, uygulama kurulmadan tarayıcıda oynatılır, yorumlanır.
-- **0.16, öğrenen ve tasarlayan AI ajanları:** parametre optimizasyonu, paralel pekiştirmeli öğrenme, döngüde sınanan yazılım; ardından RP2040 ve STM32 yonga emülatörleri ve öteki büyük genişlemeler.
+- **0.16, öğrenen ve tasarlayan AI ajanları:** parametre optimizasyonu, paralel pekiştirmeli öğrenme, döngüde sınanan yazılım.
+- **0.17, RP2040 yonga emülatörü:** Pico ve Pico W yazılımı komut komut çalışır: Cortex-M0+ çekirdeği, iki çekirdek, PIO, DMA, USB ve Pico W'nin radyosu, gerçek kartla karşılaştırılmış.
+- **0.18, STM32 yonga emülatörü:** Blue Pill ve Nucleo-F401RE, Cortex-M3 ve M4F ile; STM32duino ve HAL derlemeleri değiştirilmeden, zamanlayıcılar, ADC ve DMA çevrim doğruluğunda.
+- **0.19, endüstriyel veriyolları:** CAN ve CANopen (CiA 402 sürücüler), EtherNet/IP, PROFINET ve EtherCAT; BLE kumandalar; emülatörleri hızlandıran blok önbelleği.
+- **0.20, fizik ve imalat:** büyük şekil değiştirmeli ve plastik FEM, karışmayan sıvılar ve kabarcıklar, toprak ve kum, motor ve çarpma sesleri, çarpılan FDM baskılar, GPS/IMU füzyonu ve SLAM.
+- **0.21, CAD, PCB ve platform:** B-rep parametrik CAD, teknik resim ve tolerans yığını, sinyal bütünlüğü, itip kaydırmalı yönlendirme ve kartın ısısı, Linux masaüstü.
 
 ## Katkı, güvenlik, belgeler
 

@@ -32,13 +32,14 @@ Büyük sürüme giden liste kapandı: aşağıdaki bölümlerde 230'u aşkın m
 - **0.10, AI ve başsız:** yayımlandı (1 Aralık). Deneyler API'den ve videolu raporla, kayıt ve geri dönme (bit bit), itilen olaylar, çözücü profili, nokta bulutları, veri kümesi araçları, MCP kaynakları ve istemleri, açık kıyaslamalar, canlı menteşe.
 - **0.11, proje yapısı ve arayüz:** sürüyor; devre API'den kuruluyor (circuit.new, circuit.edit), kalan proje gezgini, robot belgesi, çok robotlu dünya, bileşen kartları.
 - **0.14–0.16 (1 Aralık'ta eklendi):** gerçek donanım ve dijital ikiz, paylaşım ve işbirliği, öğrenen ve tasarlayan AI ajanları. 0.16'dan erken gelenler: koşunun yazılı özeti (analysis.summary), deneyle optimizasyon (experiment.optimize, CMA-ES), uzaktan MCP (HTTP), görev dosyaları, sürümlü gözlem ve eylem şeması (api.schema).
+- **0.17–0.21 (2 Aralık'ta "Sonra"dan dağıtıldı):** 0.17 RP2040 yonga emülatörü (Cortex-M0+, iki çekirdek, PIO, DMA, USB, Pico W radyosu), 0.18 STM32 yonga emülatörü (Cortex-M3/M4F, F103 ve F401 çevre birimleri, STM32duino ve HAL), 0.19 endüstriyel veriyolları (CAN, CANopen, EtherNet/IP, PROFINET, EtherCAT), BLE kumandalar ve blok önbelleği, 0.20 fizik ve imalat (doğrusal olmayan FEM, çok fazlı sıvılar, toprak, ses, FDM çarpılması, füzyon ve SLAM), 0.21 CAD, PCB ve platform (B-rep, teknik resim, sinyal bütünlüğü, ısıl analiz, Linux). Her büyük iş yonga, çevre birimi ya da yöntem başına ayrı maddeye bölündü, her maddenin "Bitti:" ölçütü var. "Sonra"da yalnız proje sahibinin kararını bekleyenler kaldı (kod imzası, yayın ve barındırma).
 
 **Sürüm numarası (29 Kasım):** proje erken erişimde; sürümler 0.8.0'dan başlayarak 0.x, her yerde "Erken erişim" etiketiyle. 1.0–1.7 olarak yayımlananlar güncelleyicide 0.0–0.7 sayılır (hiçbiri 0.8'den yeni görünmez); kurulu eski 1.x'lerin kendiliğinden güncellenmesi istenmedi.
 
 Sıra böyle işledi: fizik oturumu işini ve belge yerlerini bitirip haber verdi (3070af28); belge ve sürüm oturumu onun görsellerini çekti, son okumayı ve son test turunu yaptı, büyük sürümü en son yayımladı. Bundan sonraki işler aşağıdaki "Sonraki sürüme bırakılanlar" ile başlar.
 
 **Sonraki sürüme bırakılanlar** (büyük sürümle bağlantısız):
-- **Gömülü:** RP2040 ve STM32'nin kendi yonga emülatörleri (Cortex-M çekirdeği, çevre birimleri, Pico'nun USB'si; başlangıcı `wip/stm32-cortexm` dalında; bugün hızlı modun modelinde çalışıyorlar), Pico W'nin CYW43439 radyosu, donanım uyumlu mod için blok önbelleği, emülatörde BLE kumandalar; gerçek kartla test (kart olunca).
+- **Gömülü:** RP2040 ve STM32'nin kendi yonga emülatörleri (Cortex-M çekirdeği, çevre birimleri, Pico'nun USB'si; bugün hızlı modun modelinde çalışıyorlar; 0.17 ve 0.18 aşamaları), Pico W'nin CYW43439 radyosu, donanım uyumlu mod için blok önbelleği, emülatörde BLE kumandalar; gerçek kartla test (kart olunca).
 - **Performans:** adım sırasının sonuca etkisi.
 - **Render:** pencerenin arayüzü ve kullanımı baştan, render analizlerinin fizik tabanı, render hızı (bugünkü süreler F1'in altında).
 - **Fizik:** kubbe (çift eğrilikli kabuk zarı), kapalı kapta buhar basıncının yükselmesi.

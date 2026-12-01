@@ -30,12 +30,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Moving or rotating a part with `circuit.edit`'s `set` was refused as overlapping the part's own net labels; the part's labels move with it now.
+- Clicking the notification bell while its list was open closed the list and opened it again at once; the bell toggles it now.
+- `TrainingLog.watch()` returned a plain wrapper, so Stable-Baselines3's `Monitor` refused a watched Gymnasium environment; a Gymnasium environment stays a `gymnasium.Wrapper`.
+- Six roadmap items marked with a state the roadmap page does not know showed neither done nor partial; they are done, and `doc_check.py` now rejects unknown states and priorities and repeated ids in the roadmap.
 - **A test run that could crash:** the ROS bridge tests' stand-in server, stopped before a client came, aborted its wait on its own thread unhandled and took the whole test run down (seen on a Windows CI machine); the wait is guarded too.
 - **The version a file records:** every project, world and part file recorded "1.4" (a constant from the 1.x numbering) as the version that wrote it; it now records the running one (0.10.0 …).
 - **A board's code in a saved project:** a board given only its built code (`blink.hex`) read back with no code, its empty sketch written over it; the board's identity and the build's toolchain were not saved, so code lost its board when the board was renamed after a save.
 
 ### Changed
 
+- **Roadmap: the big extensions spread over releases.** The 'Later' phase is now 0.17 (RP2040 chip emulator: Cortex-M0+, both cores, PIO, DMA, USB, the Pico W radio), 0.18 (STM32 chip emulator: Cortex-M3/M4F, F103 and F401 peripherals, STM32duino and HAL builds), 0.19 (CAN, CANopen, EtherNet/IP, PROFINET, EtherCAT, BLE gamepads, the emulators' block cache), 0.20 (nonlinear FEM, multiphase liquids, soil, sound, FDM warping, sensor fusion and SLAM) and 0.21 (B-rep CAD, drawings and tolerances, signal integrity, board heat, Linux). Each large item is broken into one item per chip, peripheral or method, each with its done criterion; 'Later' keeps only what waits on the owner's decision.
 - **Joint chains are solved as one system:** the rigid rows of joints joined through their bodies (a robot's arm, a chain of links, a weight hanging from light links) are one banded system each pass (K = J·M⁻¹·Jᵀ ordered along the chain, banded Cholesky), so each joint is as stiff as the chain it holds back. A weight hanging from two 10 g links opens their hinges 0.004 mm at every ratio from 1:1 to 100 000:1 (one by one it was 8.8 mm at 1000:1, and 17 000:1 broke the solver); swinging from 60° at 1000:1 it loses 0.26 % of its energy in 2 s instead of 82 %. A closed loop (a parallelogram, a delta robot's arms, a shaft in two bearings) is solved too: the factor leaves out each row the others already hold, judged on the geometry whatever the masses. A flexible body's own joints are solved as before. The pendulum template's golden trace was recorded again (its period moved by about 0.02 %, theory 1.1091 s).
 - **Analysis events in English:** `analysis.events` and the JSON export give each event's English message (`message`), its Turkish one (`message_tr`) and its number (`value`: an impact's force, a part's temperature …); a saved render keeps them.
 

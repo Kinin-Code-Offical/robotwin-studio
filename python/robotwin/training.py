@@ -69,28 +69,61 @@ class TrainingLog:
 
     def watch(self, env: Any) -> Any:
         """The environment with every episode recorded as it ends (its reward summed, its steps counted, its end read from
-        info: success, failure, a failed part, or the time limit)."""
+        info: success, failure, a failed part, or the time limit). A gymnasium environment stays one (a
+        ``gymnasium.Wrapper``), so Stable-Baselines3's Monitor and VecEnvs take it."""
         log = self
+
+        class _Recorder:
+            def __init__(self):
+                self.ret, self.steps = 0.0, 0
+
+            def started(self):
+                self.ret, self.steps = 0.0, 0
+
+            def stepped(self, reward, terminated, truncated, info):
+                self.ret += float(reward)
+                self.steps += 1
+                if terminated or truncated:
+                    end = ("success" if info.get("success") else "failure" if info.get("failure") or info.get("failed")
+                           else "time" if truncated else "ended")
+                    log.add(self.ret, self.steps, end)
+
+        try:
+            import gymnasium  # type: ignore
+        except ImportError:
+            gymnasium = None
+
+        if gymnasium is not None and isinstance(env, gymnasium.Env):
+            class _GymWatched(gymnasium.Wrapper):
+                def __init__(self, inner):
+                    super().__init__(inner)
+                    self._rec = _Recorder()
+
+                def reset(self, **kwargs):
+                    self._rec.started()
+                    return self.env.reset(**kwargs)
+
+                def step(self, action):
+                    obs, reward, terminated, truncated, info = self.env.step(action)
+                    self._rec.stepped(reward, terminated, truncated, info)
+                    return obs, reward, terminated, truncated, info
+
+            return _GymWatched(env)
 
         class _Watched:
             def __init__(self, inner):
-                self._inner, self._ret, self._steps = inner, 0.0, 0
+                self._inner, self._rec = inner, _Recorder()
 
             def __getattr__(self, name):
                 return getattr(self._inner, name)
 
             def reset(self, *args, **kwargs):
-                self._ret, self._steps = 0.0, 0
+                self._rec.started()
                 return self._inner.reset(*args, **kwargs)
 
             def step(self, action):
                 obs, reward, terminated, truncated, info = self._inner.step(action)
-                self._ret += float(reward)
-                self._steps += 1
-                if terminated or truncated:
-                    end = ("success" if info.get("success") else "failure" if info.get("failure") or info.get("failed")
-                           else "time" if truncated else "ended")
-                    log.add(self._ret, self._steps, end)
+                self._rec.stepped(reward, terminated, truncated, info)
                 return obs, reward, terminated, truncated, info
 
         return _Watched(env)

@@ -14,7 +14,7 @@
 # dis: dış listedeki madde numarası.
 # baglanti: isteğe bağlı başka bir bağlantı (tam adres ya da sitenin içinden bir yol).
 
-guncelleme: 2026-12-01
+guncelleme: 2026-12-02
 asamalar:
 - id: s080
   surum: 0.8.0
@@ -2514,7 +2514,7 @@ asamalar:
     ayrinti: Geri alma ne yaptığını söylesin (örneğin “Geri al, R3 taşındı”); Devre ve PCB için ayrı yığın.
     alan: Devre ve PCB
     oncelik: P1
-    durum: tamam
+    durum: bitti
     tarih: 2026-12-01
     kanit: Studio/RobotWin.Studio/Shell/ChangeHistory.cs, Studio/RobotWin.Studio.Tests/ChangeHistoryTests.cs
     not: 'Devre ve PCB''de geri alma ne yaptığını söylüyor: her adım değişikliğin kendi sözlerini taşır (R3 yerleştirildi, 2 öğe silindi), durum çubuğu Geri alındı: R3 yerleştirildi der, düğmelerin ipucu ve Düzen menüsü neyi geri alacağını ve yineleyeceğini yazar (İngilizcesi de). Ayrı yığın bilerek yapılmadı: PCB''de parça silmek şemadan da siler, çoğaltmak şemaya da ekler; tek yığın böyle bir düzenlemeyi iki belgede birlikte geri alır, ayrı yığınlar onun yarısını geri alıp devreyle kartı tutarsız bırakırdı.'
@@ -2605,7 +2605,7 @@ asamalar:
     ayrinti: Hatalar bugün yalnız gizlenebilen durum çubuğunda. Kısa süreli bildirim ve geçmişi olan bir bildirim merkezi.
     alan: Arayüz
     oncelik: P2
-    durum: tamam
+    durum: bitti
     tarih: 2026-12-02
     kanit: Studio/RobotWin.Studio/Shell/Notices.cs, Studio/RobotWin.Studio/MainWindow.Notices.cs
     not: 'Bildirimler: en yenisi sağ altta kısa süre görünür (uyarı ve hata 15 s, eylemli olan 10 s, öteki 6 s; fare üstündeyken kapanmaz), eylemi (Geri al) ve kapatma düğmesiyle; durum çubuğunda zil görülmeyenleri sayar, rozetin rengi en kötüsününki, açılınca son 200 bildirim saatleri ve hâlâ yapılabilen eylemleriyle listelenir, Temizle siler. Hatalar (kaydedilemedi, açılamadı, yazılamadı …) artık kırmızı bildirim olarak da gelir; proje denetiminin ve PCB güncellemesinin üstteki başlığı da bu bildirimlere taşındı.'
@@ -3748,7 +3748,7 @@ asamalar:
     ayrinti: 'experiment.optimize: bir hedef ölçüt, sınırlar ve kısıtlarla (kabul ölçütleri) parametre araması (Bayes optimizasyonu, CMA-ES); her deneme kaydedilir, en iyi tasarım raporlanır, Pareto cephesi çizilir.'
     alan: AI ajanları
     oncelik: P1
-    durum: tamam
+    durum: bitti
     tarih: 2026-12-01
     kanit: CoreSim/src/RobotTwin.CoreSim/Automation/ExperimentOptimizer.cs, docs/en/guide/13-experiments.md (Optimizing a design)
     not: 'Erken geldi: experiment.optimize değişkenleri sınırlarıyla, hedefi (en küçük, en büyük ya da bir değere getirilen ölçüt) ve kabul ölçütlerini kısıt olarak alır; her deneme deneyin koşusu gibi çalışır, arama CMA-ES (karşılaştırma için rastgele); en iyi deneme, kuşaklara göre ilerleme, birden çok hedefte Pareto cephesi, trials.csv, optimize.json, report.md; Python optimize(), MCP optimize_design. 0,4 s''de inen kutunun yüksekliği 36 denemede 0,815 m (serbest düşüş 0,8148 m). Aynı gün Bayes optimizasyonu (Gauss süreci, marjinal olabilirlikle seçilen uzunluk ve gürültü, beklenen iyileşme, Latin hiperküp başlangıcı; aynı yükseklik 12 denemede 0,816 m) ve iki hedefte pareto.svg (rapor gösterir) de geldi.'
@@ -3784,7 +3784,7 @@ asamalar:
     ayrinti: 'analysis.summary: bir koşunun olaylarından, kanallarından ve raporlarından kurallarla üretilen kısa özet (ne oldu, ne zaman, hangi sınır aşıldı, neye bağlı); ajanların ve insanların ilk okuyacağı yer.'
     alan: AI ajanları
     oncelik: P2
-    durum: tamam
+    durum: bitti
     tarih: 2026-12-01
     kanit: CoreSim/src/RobotTwin.CoreSim/Analysis/Reports/RunSummary.cs, docs/API.md (`analysis.summary`)
     not: 'Erken geldi: analysis.summary her arızayı zamanıyla ve hemen öncesinde olanla (aynı kaynağın son arızası, uyarısı ya da çarpması), uyarıları kodlarına göre, akma sınırını geçen ya da 1,5''tan küçük emniyet katsayısıyla dayanan parçayı, yorulmayı, rezonansı, tükenen pili, sonra bilinmeye değer sayıları yazar (İngilizce ve Türkçe); HTML raporu onunla açılır, JSON dışa aktarımı ve MCP''nin run_summary aracı onu verir.'
@@ -3793,7 +3793,7 @@ asamalar:
     ayrinti: 'MCP sunucusunun HTTP (akışlı) taşıyıcısı, belirteçle kimlik doğrulama ve çalışma klasörü sınırıyla; uzaktaki bir asistan bir simülasyon sunucusunu kullanır.'
     alan: AI ajanları
     oncelik: P2
-    durum: tamam
+    durum: bitti
     tarih: 2026-12-01
     kanit: python/robotwin/mcp.py (http_server), docs/API.md (From another computer)
     not: 'Erken geldi: --http [HOST:]PORT aynı MCP sunucusunu /mcp adresinde akışlı HTTP ile sunar (POST ileti, JSON yanıt, initialize ile oturum ve Mcp-Session-Id, DELETE ile kapanış, oturum başına ayrı simülatör, --max-sessions); bu bilgisayarın dışında Bearer belirteci zorunlu (--http-token, ROBOTWIN_MCP_TOKEN), tarayıcı kaynakları denetlenir (--allow-origin), dosyalar başsız sunucunun --workdir sınırında.'
@@ -3802,68 +3802,217 @@ asamalar:
     ayrinti: 'Sensör okumalarının, eylemlerin ve olayların JSON şeması sürümlü yayımlanır; istemciler sürüm farkını görür, eski istemciler bozulmaz.'
     alan: AI ajanları
     oncelik: P2
-    durum: tamam
+    durum: bitti
     tarih: 2026-12-01
     kanit: CoreSim/src/RobotTwin.CoreSim/Automation/ApiSchema.cs, docs/schema/robotwin-api.schema.json
     not: 'Erken geldi: api.schema sensör okumalarının (11 tür), gözlemlerin, eylemlerin, olayların ve sim.step yanıtının JSON Şemasını (2020-12) sürümüyle verir, docs/schema''da yayımlanır; hello schema_version verir, istemcinin sürümünü alınca uyup uymadığını söyler (aynı ana sürüm). Eklenen alan küçük, kaldırılan ya da adı değişen büyük sürümü artırır; bir test yayımlanan dosyayı koda eşit tutar, başka bir test bir koşunun her okumasını, olayını ve eylemini şemaya göre doğrular. MCP''de robotwin://api/schema kaynağı, Python''da schema().'
-- id: sonra
-  surum: Sonra
-  ad: Ertelenenler ve büyük genişlemeler
-  hedef: Yeni yonga emülatörleri, yeni fizik alanları, yeni protokoller ve platformlar; önceki aşamalar bitince.
+- id: s017
+  surum: '0.17'
+  ad: 'RP2040 yonga emülatörü'
+  hedef: 'Raspberry Pi Pico ve Pico W derlenmiş yazılımlarıyla komut düzeyinde simüle edilir: Arduino-Pico ve Pico SDK çizimleri değiştirilmeden, iki çekirdek, PIO, DMA ve USB ile. Bugünkü hızlı model kalır; hangisinin çalışacağı ESP32''deki gibi kartın ayarından seçilir.'
+  bitti_olcutu: 'Arduino-Pico ile derlenmiş Blink, USB seri, I²C OLED, PIO ile WS2812 şeridi ve iki çekirdekli örnek emülatörde gerçek kartla aynı çıkışı ve ölçülen zamanlamayı veriyor; hızlı mod ile emülatörün karşılaştırma tablosu belgede, örnekler CI''da.'
   maddeler:
-  - id: fdm-2
-    baslik: 'FDM 3B yazıcı 2: soğuma, çarpılma ve basılan parça'
-    ayrinti: 'Boncukların soğuması (fan, tabla ısısı), ısıl gerilmeden çarpılma ve tabladan kalkma; basılan şeklin katı bir gövdeye dönmesi (katman yönünde zayıf malzeme) ve dünyada kullanılması. Ölçülerek basılmış bir parçayla doğrulanır.'
-    alan: Sıvı ve ısı
-    oncelik: P3
-    durum: yapilacak
   - id: emulator
     baslik: RP2040 ve STM32 yonga emülatörleri
-    ayrinti: Cortex-M çekirdeği (M0+, M3, M4F) ve yongaların çevre birimleri; Pico'nun USB'si. Pico, Pico W, Blue Pill ve Nucleo-F401RE bugün hızlı modun Arduino modelinde çalışıyor; başlangıcı wip/stm32-cortexm dalında.
+    ayrinti: 'Cortex-M çekirdeği (M0+, M3, M4F) ve yongaların çevre birimleri; Pico''nun USB''si. Pico, Pico W, Blue Pill ve Nucleo-F401RE bugün hızlı modun Arduino modelinde çalışıyor. RP2040 0.17''de, STM32 0.18''de.'
     alan: Fizik ve gömülü
-    oncelik: P3
+    oncelik: P1
     durum: yapilacak
     dis: '8.12'
     eski: 'Gömülü: RP2040 ve'
-  - id: ses
-    baslik: Motorların ve çarpmaların sesi
-    ayrinti: Bugün ses yalnız buzzer'lardan geliyor.
-    alan: Fizik ve gömülü
+    not: '2 Aralık''ta Sonra''dan 0.17 sürümüne alındı. Ayrıntı: rp-* maddeleri (0.17) ve stm-* maddeleri (0.18); ikisi bitince kapanır.'
+  - id: rp-m0
+    baslik: 'Cortex-M0+ çekirdeği'
+    ayrinti: 'ARMv6-M komut kümesinin tamamı (Thumb, Thumb-2''den BL, MSR, MRS, DMB, DSB, ISB), istisna girişi ve dönüşü (yığın çerçevesi, EXC_RETURN), NVIC (32 kesme, 4 öncelik düzeyi), SysTick, WFI/WFE/SEV ve VTOR; çevrim sayımı (iki aşamalı boru hattı, dallanma ve bellek bekleme). Kod çözücü STM32''nin Cortex-M3/M4''üyle paylaşılacak biçimde yazılır. Bitti: ARMv6-M komut testleri ve bir kesme gecikmesi testi geçiyor; 125 MHz''lik çekirdek en az gerçek zamanda koşuyor.'
+    alan: Gömülü
+    oncelik: P1
+    durum: yapilacak
+  - id: rp-bellek
+    baslik: 'Bellek haritası, açılış ve yazılımın yüklenmesi'
+    ayrinti: 'Boot ROM''un işlev tablosu (memcpy, flash silme ve yazma, reset_usb_boot), boot2 ve QSPI üzerinden XIP flash (önbelleğiyle), 264 KB SRAM''in altı bankası ve SIO; UF2, ELF ve BIN yükleme; flash''a yazılanların (LittleFS, EEPROM öykünmesi) dünyayla saklanması, ESP32''nin flash saklamasının yaptığı gibi. Bitti: Arduino-Pico''nun derlediği UF2 açılıp setup()''a varıyor, LittleFS''e yazılan dosya yeniden başlatmada kalıyor.'
+    alan: Gömülü
+    oncelik: P1
+    durum: yapilacak
+  - id: rp-gpio
+    baslik: 'GPIO, saatler, zamanlayıcı ve sıfırlama'
+    ayrinti: 'IO_BANK0 işlev seçimi, PADS (çekme dirençleri, sürme gücü, Schmitt tetik, kenar hızı), iki çekirdeğe GPIO kesmeleri (kenar ve seviye), RESETS, CLOCKS (XOSC, PLL, clk_sys, clk_peri), WATCHDOG, 64 bitlik TIMER ve dört alarmı, RTC; pinler devre çözücüsüne bugünkü hızlı modla aynı yoldan bağlanır. Bitti: Blink, düğme kesmesi ve delay() gerçek kartla aynı periyodu veriyor.'
+    alan: Gömülü
+    oncelik: P1
+    durum: yapilacak
+  - id: rp-seri
+    baslik: 'UART, SPI ve I²C'
+    ayrinti: 'PL011 UART (FIFO, kesirli baud bölücü, kırılma ve hata bitleri), PL022 SPI (ana ve yardımcı, 4–16 bit, kutup ve faz), DesignWare I²C (ana ve yardımcı, saat uzatma, 10 bit adres); dünyanın I²C ve SPI aygıt modelleri (OLED, IMU, TFT, sensörler) bugünkü veriyollarına bağlanır. Bitti: I²C OLED ve SPI TFT örnekleri, UART ile başka bir kartla haberleşme, yanlış baud''da bozuk karakter.'
+    alan: Gömülü
+    oncelik: P1
+    durum: yapilacak
+  - id: rp-analog
+    baslik: 'PWM ve ADC'
+    ayrinti: 'Sekiz PWM dilimi (faz düzeltmeli mod, kesirli bölücü, giriş sayma ve kenar ölçme modları), 12 bitlik ADC (500 kS/s, round robin, FIFO, iç sıcaklık sensörü, ADC_VREF''e göre); ADC girişleri devre çözücüsünün gerilimini okur, gürültüsü ve ENOB''u veri sayfasındaki gibi. Bitti: PWM frekansı ve görev oranı ile ADC okuması gerçek bir Pico''da ölçülenle %1 içinde.'
+    alan: Gömülü
+    oncelik: P1
+    durum: yapilacak
+  - id: rp-pio
+    baslik: 'PIO durum makineleri'
+    ayrinti: 'İki PIO bloğu, sekizer durum makinesi, dokuz komut, side-set, autopush/autopull, FIFO birleştirme, IRQ bayrakları ve pin eşlemeleri, komut başına bir çevrim, saat bölücü; bugünkü PIO program yeniden yazımının (PioProgramRewrite) yerini alır. Bitti: WS2812, I²S ve PIO UART örnekleri bit zamanlamasıyla doğru, mantık analizöründe görülüyor.'
+    alan: Gömülü
+    oncelik: P1
+    durum: yapilacak
+  - id: rp-dma
+    baslik: 'DMA'
+    ayrinti: '12 kanal, DREQ''ler (PIO, UART, SPI, I²C, ADC, PWM), kanal zincirleme, halka tamponu, CRC ve toplam sniffer''ı, kesmeler; ana yol önceliği ve çatışması. Bitti: ADC''den belleğe kesintisiz örnekleme ve DMA ile PIO''ya LED akışı.'
+    alan: Gömülü
+    oncelik: P2
+    durum: yapilacak
+  - id: rp-cift
+    baslik: 'İki çekirdek'
+    ayrinti: 'Çekirdek 1''in başlatılması (multicore_launch_core1, setup1()/loop1()), çekirdekler arası FIFO, 32 spinlock, iki çekirdeğin belirlenimci sırayla adımlanması (aynı tohumda bit bit aynı koşu). Bitti: iki çekirdekli Arduino-Pico örneği ve FIFO ile haberleşen iki döngü.'
+    alan: Gömülü
+    oncelik: P1
+    durum: yapilacak
+  - id: rp-usb
+    baslik: 'USB aygıtı'
+    ayrinti: 'USB denetleyicisinin aygıt modu: TinyUSB''nin CDC''si (Serial) uygulamanın seri monitörüne ve API''nin serial.read/write''ına bağlanır, baud''dan bağımsız; HID (klavye, fare) ve MSC sonra. Bitti: USB üzerinden Serial.println seri monitörde, ana bilgisayarın bağlanıp kopması olaylarda.'
+    alan: Gömülü
+    oncelik: P2
+    durum: yapilacak
+  - id: e-cyw43
+    baslik: Pico W radyosu emülatörde
+    ayrinti: Pico W'nin CYW43439 radyosu bugün hızlı modun modelinde; yonga emülatörüyle birlikte sürücünün API'sinden bağlanacak.
+    alan: Gömülü
+    oncelik: P2
+    durum: yapilacak
+    eski: CYW43439 radyosu
+    not: '2 Aralık''ta Sonra''dan 0.17 sürümüne alındı. Ayrıntı: CYW43439''un PIO üzerinden gSPI arayüzü ve sürücüsünün komutları; Wi-Fi bugünkü hızlı modeldeki gibi dünyanın ağına bağlanır, LED kartın GPIO0''ı. Bitti: Pico W''nin Wi-Fi örneği emülatörde dünyanın sunucusuna bağlanıyor.'
+  - id: rp-hata
+    baslik: 'Hata ayıklayıcı'
+    ayrinti: 'Kesme noktası, adım, yazmaçlar, bellek, ELF sembolleri ve kaynak satırı — AVR''nin ve ESP32 donanım modunun hata ayıklayıcısıyla aynı panel; çevre birimi yazmaçları adlarıyla (SVD dosyasından). Bitti: bir Arduino-Pico çiziminde satıra kesme noktası, değişken ve yazmaç okuma.'
+    alan: Gömülü
+    oncelik: P2
+    durum: yapilacak
+  - id: rp-dogrulama
+    baslik: 'Mod seçimi ve doğrulama'
+    ayrinti: 'Kartın ayarında Hızlı (bugünkü model) ya da Emülatör; Arduino-Pico ve Pico SDK örnek takımı iki modda çalıştırılıp çıkışları karşılaştırılır (ESP32 kütüphane matrisi gibi bir tablo); gerçek bir Pico''da ölçülen zamanlamalarla (PWM, UART, PIO WS2812, ADC) karşılaştırma belgede. Bitti: tablo yayımlandı, emülatör örnekleri her CI koşusunda.'
+    alan: Gömülü
+    oncelik: P1
+    durum: yapilacak
+- id: s018
+  surum: '0.18'
+  ad: 'STM32 yonga emülatörü'
+  hedef: 'Blue Pill (STM32F103C8) ve Nucleo-F401RE derlenmiş yazılımlarıyla komut düzeyinde: Cortex-M3 ve M4F, STM32duino ve HAL/LL ile derlenmiş çizimler değiştirilmeden; zamanlayıcılar, ADC ve DMA çevrim doğruluğunda.'
+  bitti_olcutu: 'STM32duino ile derlenmiş Blink, Serial, Servo, analogRead, Wire ve SPI örnekleri iki kartta emülatörde çalışıyor; bir enkoderli motor kontrolü ve PWM zamanlaması gerçek bir Blue Pill''de ölçülenle karşılaştırılmış; d8-4 kapanmış.'
+  maddeler:
+  - id: stm-m3
+    baslik: 'Cortex-M3 çekirdeği'
+    ayrinti: 'ARMv7-M Thumb-2''nin tamamı (IT blokları, bit alanı komutları, LDREX/STREX, donanım bölme, CLZ, uzun çarpma), istisna öncelik grupları, kuyruk zincirleme ve geç varış, MPU, BusFault/UsageFault/MemManage; çevrim sayımı (flash bekleme durumları). RP2040''ın çekirdeğinin kod çözücüsü üstüne. Bitti: ARMv7-M komut testleri, kesme gecikmesi 12 çevrim.'
+    alan: Gömülü
+    oncelik: P1
+    durum: yapilacak
+  - id: stm-m4f
+    baslik: 'Cortex-M4F: DSP ve FPU'
+    ayrinti: 'M4''ün DSP komutları (SIMD, doyumlu aritmetik, MAC), tek duyarlıklı FPU (FPv4-SP, IEEE 754 uyumlu yuvarlama, tembel yığınlama), ART hızlandırıcı ve flash önbelleği. Bitti: CMSIS-DSP''nin FFT örneği ve float testleri bit bit doğru.'
+    alan: Gömülü
+    oncelik: P1
+    durum: yapilacak
+  - id: stm-f103
+    baslik: 'STM32F103 çevre birimleri'
+    ayrinti: 'RCC (HSE, PLL, AHB/APB bölücüleri), GPIO (CRL/CRH, AFIO ile yeniden eşleme), EXTI, USART1–3, SPI1–2, I²C1–2 (F1''in yazılımla düzeltilen bilinen davranışları dahil), TIM1–4 (PWM, tamamlayıcı çıkış ve ölü zaman, giriş yakalama, enkoder modu), ADC1–2 (çift mod, enjekte kanallar), DMA1, IWDG, flash''a yazma (EEPROM öykünmesi), USB FS (CDC). Bitti: Blue Pill örnekleri ve enkoderli bir motorun hız kontrolü.'
+    alan: Gömülü
+    oncelik: P1
+    durum: yapilacak
+  - id: stm-f401
+    baslik: 'STM32F401 çevre birimleri'
+    ayrinti: 'F4''ün RCC''si ve GPIO''su (MODER, AFR, OSPEEDR), USART, SPI, I²C, gelişmiş zamanlayıcılar, ADC (tarama, DMA ile), DMA2 akışları ve FIFO''ları, USB OTG FS, RTC; Nucleo''nun ST-LINK sanal seri portu uygulamanın seri monitöründe. Bitti: Nucleo örnekleri ve bugünkü nucleo-pot-imu çizimi.'
+    alan: Gömülü
+    oncelik: P1
+    durum: yapilacak
+  - id: stm-kutuphane
+    baslik: 'STM32duino, HAL ve LL ile derlenmiş yazılım'
+    ayrinti: 'STM32duino çekirdeğiyle derlenmiş çizimler ve STM32CubeIDE''nin HAL/LL projeleri (ELF) yüklenir; bugün hızlı modda çalışan Blue Pill ve Nucleo çizimleri değiştirilmeden emülatöre geçer; kartın ayarında Hızlı ya da Emülatör. Bitti: bluepill-timer-servo ve nucleo-pot-imu iki modda aynı sonucu veriyor.'
+    alan: Gömülü
+    oncelik: P1
+    durum: yapilacak
+  - id: d8-4
+    baslik: Kesme, zamanlayıcı, PWM, ADC ve GPIO zamanlama doğruluğu
+    ayrinti: AVR çevrim sayımlı, ESP32 donanım modu ve Pico PIO çevrim düzeyinde testli; hızlı modda (ESP32, Pico, STM32) komut düzeyinde zamanlama yok.
+    alan: Gömülü
+    oncelik: P1
+    durum: kismen
+    dis: '8.4'
+    kanit: docs/kullanim/12-dogrulama.md:299-311; docs/gelistirici/ESP32_MODLARI.md:14
+    not: '0.9''dan taşındı: hızlı modda komut düzeyinde zamanlama yeni bir yonga emülatörü ister (ESP32''de donanım uyumlu mod ve Pico PIO zaten çevrim düzeyinde); uygulamada deneysel diye işaretli (d21-3). 2 Aralık''ta Sonra''dan 0.18 sürümüne alındı. RP2040 (0.17) ve STM32 (0.18) emülatörleriyle hızlı modda olmayan komut düzeyinde zamanlama gelir; bu aşamada kapanır.'
+  - id: stm-hata
+    baslik: 'Hata ayıklayıcı, SWO ve HardFault çözümlemesi'
+    ayrinti: 'Kesme noktası, adım, yazmaçlar, SVD ile çevre birimi görünümü; ITM/SWO printf çıktısı seri monitörde; HardFault''ta nedeni (geçersiz adres, hizasız erişim, bölme hatası) ve yığının çözümlenmesi olaylarda satırıyla. Bitti: bilinçli bir HardFault''un nedeni ve satırı olay listesinde.'
+    alan: Gömülü
+    oncelik: P2
+    durum: yapilacak
+  - id: stm-dogrulama
+    baslik: 'Gerçek kartla karşılaştırma'
+    ayrinti: 'Gerçek bir Blue Pill ve Nucleo''da ölçülen PWM frekansı ve görev oranı, giriş yakalama, ADC doğrusallığı ve UART baud hatası emülatörün verdiğiyle yan yana; tablo belgede, örnekler CI''da. Bitti: tablo yayımlandı.'
+    alan: Gömülü
+    oncelik: P2
+    durum: yapilacak
+- id: s019
+  surum: '0.19'
+  ad: 'Endüstriyel haberleşme ve gömülü genişlemeler'
+  hedef: 'Kartlar, sürücüler ve PLC''ler endüstride kullanılan veriyollarıyla konuşur: CAN ve CANopen, EtherNet/IP, PROFINET, EtherCAT; kumandalar BLE''den bağlanır; emülatörler çözülmüş komut bloklarını önbelleğe alarak hızlanır.'
+  bitti_olcutu: 'İki kart CAN üzerinden konuşuyor ve dünyadaki bir servo sürücüsü CANopen (CiA 402) ile konuma götürülüyor; açık kaynak bir EtherNet/IP tarayıcısı simüle edilen G/Ç düğümünü okuyor; ESP32 donanım modu blok önbelleğiyle en az iki kat hızlı.'
+  maddeler:
+  - id: pro-can
+    baslik: 'CAN veriyolu'
+    ayrinti: 'MCP2515 ile TJA1050/SN65HVD230 parçaları, ESP32''nin TWAI''si ve STM32''nin bxCAN''i; veriyolu bir kablo (sonlandırma dirençleri, uzunluğa göre bit süresi sınırı), tahkim, hata çerçeveleri, hata sayaçları ve bus-off; dünyada CAN çözümleyicisi ve kayıt (candump biçimi), ROS köprüsünden can_msgs. Bitti: iki kart arasında CAN mesajları; sonlandırma eksikken hata sayaçları artıyor, kart bus-off oluyor.'
+    alan: PLC ve makineler
+    oncelik: P1
+    durum: yapilacak
+  - id: pro-canopen
+    baslik: 'CANopen ve CiA 402'
+    ayrinti: 'NMT, SDO, PDO eşleme, heartbeat ve EMCY; EDS dosyasından nesne sözlüğü; dünyadaki bir servo sürücüsünün CiA 402 durum makinesi, profil konum ve hız modları. Bitti: bir kart CANopen ana birimi olarak dünyadaki servoyu konuma götürüyor, sürücünün hatası EMCY olarak geliyor.'
+    alan: PLC ve makineler
+    oncelik: P2
+    durum: yapilacak
+  - id: pro-eip
+    baslik: 'EtherNet/IP'
+    ayrinti: 'CIP üzerinden örtük (çevrimsel) G/Ç ve açık mesajlaşma; dünyadaki bir G/Ç düğümü ve bir sürücü EtherNet/IP adaptörü olarak, EDS dosyalarıyla; bugünkü Modbus TCP ve OPC UA sunucularının yanında, aynı adres ve port ayarlarıyla. Bitti: açık kaynak bir tarayıcı (OpENer örneği) simüle edilen düğümün girişlerini okuyup çıkışlarını sürüyor.'
+    alan: PLC ve makineler
+    oncelik: P2
+    durum: yapilacak
+  - id: pro-profinet
+    baslik: 'PROFINET IO'
+    ayrinti: 'Çevrimsel gerçek zamanlı veri, GSDML dosyası, aygıt adı ve DCP keşfi; dünyadaki G/Ç düğümü PROFINET aygıtı olarak. Bitti: açık kaynak bir PROFINET denetleyicisi (p-net örneği) düğüme bağlanıp verisini okuyor.'
+    alan: PLC ve makineler
     oncelik: P3
     durum: yapilacak
-    eski: Ses yalnız buzzer’lardan
-  - id: d4-12
-    baslik: Çok fazlı akış ve farklı sıvıların karışması
-    ayrinti: 'Her sıvı yalnız katılara karşı adımlanıyor, iki sıvı birbirini görmüyor; hava kabarcığı yok. Yeni alan, büyük genişleme: sonra.'
-    alan: Sıvı ve ısı
+  - id: pro-ethercat
+    baslik: 'EtherCAT'
+    ayrinti: 'Simülasyonun içinde EtherCAT ana birimi ve alt cihazları: PDO eşleme, dağıtık saatler, INIT–OP durum makinesi; gerçek ağ kartı üzerinden değil (gerçek zamanlı ağ gerektirir). Bitti: bir EtherCAT servo düğümü dünyada senkron sürülüyor, dağıtık saat kayması ölçülüyor.'
+    alan: PLC ve makineler
     oncelik: P3
     durum: yapilacak
-    dis: '4.12'
-    kanit: WorldPhysics.Liquids.cs:185-196; 07-sivilar.md:124, :165
-  - id: d5-10
-    baslik: Geometrik ve malzeme bakımından doğrusal olmayan FEM
-    ayrinti: FEM doğrusal; esnek gövdeler büyük dönmeyi ve plastik mafsalı ayrı modelle karşılıyor. Büyük çözücü işi olduğu için sonraya; 5.4 ile örtüşür.
-    alan: FEM
-    oncelik: P3
-    durum: yapilacak
-    dis: '5.10'
-    kanit: CoreSim/src/RobotTwin.CoreSim/Analysis/Studies/PartStudy.cs:240 (doğrusal elastik, küçük yer değiştirme)
-  - id: d7-11
-    baslik: PCB sinyal bütünlüğü ve parazitik etkiler
-    ayrinti: Empedans ve uzunluk/gecikme hesabı var; yansıma, karışma ve yol parazitiklerinin devre simülasyonu yok (model dışı).
-    alan: Devre ve PCB
+  - id: d9-12
+    baslik: Daha fazla endüstriyel haberleşme protokolü
+    ayrinti: Modbus TCP ve RTU, OPC UA (sunucu, istemci) ve dünyanın MQTT'si var; PROFINET, EtherNet/IP, EtherCAT ve CANopen yok.
+    alan: PLC ve makineler
     oncelik: P3
     durum: kismen
-    dis: '7.11'
-    kanit: docs/kullanim/03-pcb.md:156-158 (empedans); docs/fizik/01-devre.md:125
-  - id: d7-12
-    baslik: Gelişmiş otomatik yönlendirme ve PCB ısıl analizi
-    ayrinti: A* çok katmanlı rota, sök-yeniden dene, dolaşan etkileşimli yol ve fark çifti var; itip kaydırma yok, kartta ısı yayılımı analizi yok.
-    alan: Devre ve PCB
+    dis: '9.12'
+    kanit: docs/gelistirici/YOL_HARITASI.md:238-239
+    not: '2 Aralık''ta Sonra''dan 0.19 sürümüne alındı. pro-can, pro-canopen, pro-eip, pro-profinet ve pro-ethercat maddeleriyle ayrıntılandı; onlar bitince kapanır.'
+  - id: e-ble-kumanda
+    baslik: Emülatörde BLE kumandalar
+    ayrinti: Bluetooth Classic kumandalar emülatörde çalışıyor; BLE kumandalar (Bluepad32'de varsayılan kapalı) sonraya bırakıldı.
+    alan: Gömülü
     oncelik: P3
-    durum: kismen
-    dis: '7.12'
-    kanit: CoreSim/src/RobotTwin.CoreSim/Pcb/Drc.cs:446 (IPC-2221 akım); Pcb/AutoLayout.cs:227
+    durum: yapilacak
+    eski: BLE kumandaları sonraki
+    not: '2 Aralık''ta Sonra''dan 0.19 sürümüne alındı. Ayrıntı: Bluepad32''nin BLE kumandaları (Xbox Series, Switch Pro BLE, genel HID) emülatörün BLE yığınıyla; Classic kumandalardaki gibi uygulamada eşleşir. Bitti: bir BLE kumandanın düğmeleri ve çubukları çizimde okunuyor.'
+  - id: e-esp32-compat
+    baslik: Tasarımdaki kartların çizimleri de uyumluluk denetiminde
+    ayrinti: --esp32-compat bugün tek başına verilen çizimleri denetliyor; bir tasarımın içindeki kartların çizimleri de denetlenmeli.
+    alan: Gömülü
+    oncelik: P3
+    durum: yapilacak
+    eski: tasarım içindeki kartların çizimleri
+    not: '0.10''dan taşındı: tasarımdaki çizimleri gerçek Espressif araç zinciriyle derlemek ESP32 emülatörü işiyle birlikte (Sonra). 2 Aralık''ta Sonra''dan 0.19 sürümüne alındı. Ayrıntı: --esp32-compat bir projenin ya da dünyanın içindeki her ESP32 kartının çizimini de denetler, sonucu kart başına verir. Bitti: çok kartlı bir dünyanın uyumluluk raporu kart kart.'
   - id: d8-11
     baslik: Çözülmüş komut bloklarının önbelleğe alınması
     ayrinti: Donanım modu için çözülmüş blok önbelleği ertelendi; bugün getirme penceresi kısa yolu var. Önce profil (INCELEME Aşama 4).
@@ -3873,30 +4022,98 @@ asamalar:
     dis: '8.11'
     kanit: docs/gelistirici/YOL_HARITASI.md:196 (blok önbelleği gerekirse sonraki sürümde)
     eski: blok önbelleği
-  - id: d9-12
-    baslik: Daha fazla endüstriyel haberleşme protokolü
-    ayrinti: Modbus TCP ve RTU, OPC UA (sunucu, istemci) ve dünyanın MQTT'si var; PROFINET, EtherNet/IP, EtherCAT ve CANopen yok.
-    alan: PLC ve makineler
-    oncelik: P3
-    durum: kismen
-    dis: '9.12'
-    kanit: docs/gelistirici/YOL_HARITASI.md:238-239
-  - id: d10-4
-    baslik: Open CASCADE tabanlı parametrik CAD'in genişletilmesi
-    ayrinti: Parametrik modelleyici ağ/CSG tabanlı; OCCT ile B-rep modelleme yok. Çekirdek değişimi büyük mimari iş, bu yüzden 0.12 değil sonra.
-    alan: CAD
-    oncelik: P2
-    durum: kismen
-    dis: '10.4'
-    kanit: docs/gelistirici/YOL_HARITASI.md:234 (OCCT yalnız dosya köprüsü), :357 (BREP ayrı, kademeli plan)
-  - id: d10-12
-    baslik: Teknik resim oluşturma ve tolerans yönetimi
-    ayrinti: 2B teknik resim, ölçülü çizim, GD&T ve tolerans yığını yok; delik sihirbazında yalnız yakın/normal/gevşek boşluk sınıfı var.
-    alan: CAD
+    not: '2 Aralık''ta Sonra''dan 0.19 sürümüne alındı. Ayrıntı: Xtensa ve Cortex-M emülatörlerinde çözülmüş temel blokların önbelleği (adres ve kod sağlamasıyla geçersizleştirme, kendini değiştiren kodda temizlenme); önce profil. Bitti: ESP32 donanım modu en az iki kat hızlı, bütün emülatör testleri aynı sonucu veriyor.'
+- id: s020
+  surum: '0.20'
+  ad: 'Fizik ve imalat genişlemeleri'
+  hedef: 'Yeni fizik alanları: doğrusal olmayan katı mekaniği, çok fazlı sıvılar, granüler zemin ve ses; 3B yazıcının basılan parçası; algılamada füzyon ve fotogerçekçi kamera.'
+  bitti_olcutu: 'Büyük şekil değiştirmede bükülen bir çubuk, akıp kalıcı şekil alan bir sac, bir bardakta karışmayan iki sıvı ve yükselen kabarcık, tekerleğin battığı kum, adım hızıyla tonu değişen bir step motor sesi ve çarpılan bir FDM baskı doğrulama sayfalarında ölçümle karşılaştırılmış.'
+  maddeler:
+  - id: d5-10
+    baslik: Geometrik ve malzeme bakımından doğrusal olmayan FEM
+    ayrinti: FEM doğrusal; esnek gövdeler büyük dönmeyi ve plastik mafsalı ayrı modelle karşılıyor. Büyük çözücü işi olduğu için sonraya; 5.4 ile örtüşür.
+    alan: FEM
     oncelik: P3
     durum: yapilacak
-    dis: '10.12'
-    kanit: CoreSim/src/RobotTwin.CoreSim/Modeling/HoleWizard.cs:29 (yalnız delik boşluk sınıfı)
+    dis: '5.10'
+    kanit: CoreSim/src/RobotTwin.CoreSim/Analysis/Studies/PartStudy.cs:240 (doğrusal elastik, küçük yer değiştirme)
+    not: '2 Aralık''ta Sonra''dan 0.20 sürümüne alındı. fem-buyuk, fem-plastik ve fem-temas maddeleriyle ayrıntılandı.'
+  - id: fem-buyuk
+    baslik: 'Büyük yer değiştirme'
+    ayrinti: 'Geometrik doğrusal olmama: corotational ya da toplam Lagrange formülasyonu, Newton–Raphson ve yay uzunluğu (arc-length) yöntemi, burkulma sonrası davranış; esnek gövdelerin bugünkü büyük dönme modeliyle karşılaştırma. Bitti: Euler burkulması sonrası ve büyük eğilmede analitik çözümlerle %2 içinde.'
+    alan: FEM
+    oncelik: P2
+    durum: yapilacak
+  - id: fem-plastik
+    baslik: 'Plastiklik ve pekleşme'
+    ayrinti: 'J2 (von Mises) plastikliği, izotropik ve kinematik pekleşme, geri dönüş (return mapping), kalıcı şekil ve artık gerilme; esnek gövdelerin plastik mafsal modelinin yerini alır. Bitti: çekme deneyinin gerilme–şekil değiştirme eğrisi ve bükülen sacın geri yaylanması ölçümle karşılaştırılmış.'
+    alan: FEM
+    oncelik: P2
+    durum: yapilacak
+  - id: fem-temas
+    baslik: 'FEM içinde temas'
+    ayrinti: 'Parçalar arası sürtünmeli temas (ceza ya da Lagrange çarpanları), cıvatalı bağlantının ön gerilmesi, geçme bağlantılar. Bitti: Hertz temas basıncı analitikle %5 içinde, ön gerilmeli cıvatanın sıkıştırdığı plakalar.'
+    alan: FEM
+    oncelik: P3
+    durum: yapilacak
+  - id: d4-12
+    baslik: Çok fazlı akış ve farklı sıvıların karışması
+    ayrinti: 'Her sıvı yalnız katılara karşı adımlanıyor, iki sıvı birbirini görmüyor; hava kabarcığı yok. Yeni alan, büyük genişleme: sonra.'
+    alan: Sıvı ve ısı
+    oncelik: P3
+    durum: yapilacak
+    dis: '4.12'
+    kanit: WorldPhysics.Liquids.cs:185-196; 07-sivilar.md:124, :165
+    not: '2 Aralık''ta Sonra''dan 0.20 sürümüne alındı. sivi-karismaz, sivi-kabarcik ve sivi-karisim maddeleriyle ayrıntılandı.'
+  - id: sivi-karismaz
+    baslik: 'Karışmayan iki sıvı'
+    ayrinti: 'Yoğunluk ve yüzey gerilimiyle ayrışan sıvılar (yağ ve su), aralarında arayüz ve arayüz gerilimi; dökülürken birbirini taşıyan akış. Bitti: yağ suyun üstüne çıkıyor, iki hacim ayrı ayrı korunuyor.'
+    alan: Sıvı ve ısı
+    oncelik: P3
+    durum: yapilacak
+  - id: sivi-kabarcik
+    baslik: 'Hava kabarcıkları ve gaz cepleri'
+    ayrinti: 'Sıvının içinde kaldırma kuvvetiyle yükselen kabarcıklar, pompanın emdiği hava, çalkalanan şişede köpürme; kabarcığın sıvıyla ısı alışverişi. Bitti: bir kabarcığın yükselme hızı ölçümle (ve Stokes/Clift bağıntılarıyla) karşılaştırılmış.'
+    alan: Sıvı ve ısı
+    oncelik: P3
+    durum: yapilacak
+  - id: sivi-karisim
+    baslik: 'Karışan sıvılar ve derişim'
+    ayrinti: 'Tuzlu suyla tatlı su gibi karışan sıvılarda derişimin yayılması (difüzyon ve akışla taşınma), yoğunluk farkıyla katmanlaşma; iletkenlik ve pH sensörleri onu okur. Bitti: tuz derişiminin yayılması analitik difüzyon çözümüyle karşılaştırılmış.'
+    alan: Sıvı ve ısı
+    oncelik: P3
+    durum: yapilacak
+  - id: fdm-2
+    baslik: 'FDM 3B yazıcı 2: soğuma, çarpılma ve basılan parça'
+    ayrinti: 'Boncukların soğuması (fan, tabla ısısı), ısıl gerilmeden çarpılma ve tabladan kalkma; basılan şeklin katı bir gövdeye dönmesi (katman yönünde zayıf malzeme) ve dünyada kullanılması. Ölçülerek basılmış bir parçayla doğrulanır.'
+    alan: Sıvı ve ısı
+    oncelik: P3
+    durum: yapilacak
+    not: '2 Aralık''ta Sonra''dan 0.20 sürümüne alındı.'
+  - id: e-toprak
+    baslik: Dünyada toprak
+    ayrinti: 'Dünyada toprak ve kum: granüler malzeme (Mohr–Coulomb ya da ayrık eleman), nem ve sıkışma; tekerleğin batması ve kayması (Bekker–Wong), kazılan ve dökülen kum; nem probu toprağın nemini okur. Bitti: bir tekerleğin batma derinliği ve çekiş kuvveti Bekker–Wong bağıntılarıyla karşılaştırılmış.'
+    alan: Dünya
+    oncelik: P3
+    durum: yapilacak
+    eski: 'Dünyada toprak yok:'
+    not: '2 Aralık''ta Sonra''dan 0.20 sürümüne alındı.'
+  - id: ses
+    baslik: Motorların ve çarpmaların sesi
+    ayrinti: 'Motorların (fırçalı, step, BLDC: devir ve yükle değişen ton), dişlilerin, pervanelerin ve çarpmaların (malzemeye ve hıza göre) sesi bilgisayarın hoparlöründen; dünyanın içinde konumlu (uzaklıkla azalan), mikrofon sensörü de duyar. Bugün ses yalnız buzzer''lardan geliyor. Bitti: bir step motorun tonu adım hızıyla, çarpmanın şiddeti hızla değişiyor; mikrofonun frekans tayfında motorun tonu görülüyor.'
+    alan: Fizik ve gömülü
+    oncelik: P3
+    durum: yapilacak
+    eski: Ses yalnız buzzer’lardan
+    not: '2 Aralık''ta Sonra''dan 0.20 sürümüne alındı.'
+  - id: e-radyo-engel
+    baslik: Radyo engelinde gerçek biçim
+    ayrinti: Radyo engeli bir kutu; 3 cm'den küçük parçalar gölge yapmıyor.
+    alan: Sensörler
+    oncelik: P3
+    durum: yapilacak
+    eski: Radyo engeli bir
+    not: '2 Aralık''ta Sonra''dan 0.20 sürümüne alındı.'
   - id: d11-12
     baslik: Sensör füzyonu ve gelişmiş algılama simülasyonları
     ayrinti: Duruş füzyonu deneyi var; GPS/IMU Kalman süzgeci, SLAM ve nesne algılama yok.
@@ -3905,14 +4122,19 @@ asamalar:
     durum: kismen
     dis: '11.12'
     kanit: CoreSim/.../Sandbox/Sensing/AttitudeFilters.cs:99-171 (tümleyen, Mahony, Madgwick); FusionExperiment.cs
-  - id: d13-13
-    baslik: Bağımlılıkların ve paket boyutlarının azaltılması
-    ayrinti: 'Uygulama, .NET, Arduino, OCCT ayrı bileşen; OCCT üçüncü tarafsız ~42 MB. Boyut hedefi ve kırpma (trim) yok. Paketleme işi, 0.12 kapsamı dışında: sonra.'
-    alan: Performans
+    not: '2 Aralık''ta Sonra''dan 0.20 sürümüne alındı. fuzyon-ekf ve fuzyon-slam maddeleriyle ayrıntılandı.'
+  - id: fuzyon-ekf
+    baslik: 'GPS ve IMU füzyonu'
+    ayrinti: 'Hazır bir genişletilmiş Kalman süzgeci bloğu (IMU ön işlemesi, GPS ve odometri güncellemesi, ölçüm gürültüsünün kestirimi); tahmin simülasyonun gerçek konumuyla aynı grafikte, hatası raporda. Bitti: bir aracın tahmini yolu gerçeğine 1 m içinde, GPS kesildiğinde hatanın büyümesi görülüyor.'
+    alan: Sensörler
     oncelik: P2
-    durum: kismen
-    dis: '13.13'
-    kanit: docs/BUILD_RELEASE.md:5-10 (bileşenli kurulum); README.md:371 (hafif kurulum)
+    durum: yapilacak
+  - id: fuzyon-slam
+    baslik: '2B SLAM'
+    ayrinti: 'LiDAR ile ızgara haritası ve konum (parçacık süzgeci); ROS 2 köprüsünden slam_toolbox ile de; harita gerçeğiyle karşılaştırılır. Bitti: dünyadaki bir odanın haritası gerçeğine 5 cm içinde.'
+    alan: Sensörler
+    oncelik: P3
+    durum: yapilacak
   - id: d15-9
     baslik: Fotogerçekçi algılayıcı görüntüsü için render seçenekleri
     ayrinti: GPU PBR karesine pozlama, gürültü, hareket bulanıklığı, kayan kepenk, vinyet ve JPEG ekleniyor; lens bozulması, alan derinliği yok, başsız kamera basit
@@ -3921,6 +4143,58 @@ asamalar:
     durum: kismen
     dis: '15.9'
     kanit: CoreSim/src/RobotTwin.CoreSim/Sandbox/Sensing/CameraModels.cs:249-254 (CameraPipeline)
+    not: '2 Aralık''ta Sonra''dan 0.20 sürümüne alındı.'
+- id: s021
+  surum: '0.21'
+  ad: 'CAD, PCB ve platform'
+  hedef: 'Parametrik CAD''in B-rep çekirdeğe geçmesi, teknik resim ve toleranslar; PCB''de sinyal bütünlüğü, itip kaydırmalı yönlendirme ve ısıl analiz; Linux masaüstü ve daha küçük kurulum.'
+  bitti_olcutu: 'Bir mahfaza OCCT B-rep ile modellenip ölçülü teknik resmi PDF olarak çıkıyor; bir USB fark çiftinin yansıması ve karışması simüle ediliyor; kartın sıcaklık haritası ölçümle karşılaştırılmış; uygulama Ubuntu''da açılıp bir dünyayı çalıştırıyor.'
+  maddeler:
+  - id: d10-4
+    baslik: Open CASCADE tabanlı parametrik CAD'in genişletilmesi
+    ayrinti: Parametrik modelleyici ağ/CSG tabanlı; OCCT ile B-rep modelleme yok. Çekirdek değişimi büyük mimari iş, bu yüzden 0.12 değil sonra.
+    alan: CAD
+    oncelik: P2
+    durum: kismen
+    dis: '10.4'
+    kanit: docs/gelistirici/YOL_HARITASI.md:234 (OCCT yalnız dosya köprüsü), :357 (BREP ayrı, kademeli plan)
+    not: '2 Aralık''ta Sonra''dan 0.21 sürümüne alındı. Ayrıntı: OCCT ile katı modelleme (ekstrüzyon, döndürme, pah, yuvarlatma, kabuk, delik özellikleri B-rep üzerinde), topolojik adlandırma (özellik ağacı değişince seçilen yüzler kaybolmasın), STEP ve IGES alıp verme B-rep olarak. Bitti: bir mahfaza 20 özellikle modellenip STEP olarak başka bir CAD''de açılıyor.'
+  - id: d10-12
+    baslik: Teknik resim oluşturma ve tolerans yönetimi
+    ayrinti: 2B teknik resim, ölçülü çizim, GD&T ve tolerans yığını yok; delik sihirbazında yalnız yakın/normal/gevşek boşluk sınıfı var.
+    alan: CAD
+    oncelik: P3
+    durum: yapilacak
+    dis: '10.12'
+    kanit: CoreSim/src/RobotTwin.CoreSim/Modeling/HoleWizard.cs:29 (yalnız delik boşluk sınıfı)
+    not: '2 Aralık''ta Sonra''dan 0.21 sürümüne alındı. Ayrıntı: 2B teknik resim (görünüşler, kesitler, detay), ölçülendirme, GD&T çerçeveleri, delik ve diş tabloları, PDF ve DXF çıktısı; tolerans yığını hesabı (en kötü durum ve RSS). Bitti: bir parçanın üç görünüşlü ölçülü resmi PDF olarak, bir montajın tolerans yığını raporu.'
+  - id: d7-11
+    baslik: PCB sinyal bütünlüğü ve parazitik etkiler
+    ayrinti: Empedans ve uzunluk/gecikme hesabı var; yansıma, karışma ve yol parazitiklerinin devre simülasyonu yok (model dışı).
+    alan: Devre ve PCB
+    oncelik: P3
+    durum: kismen
+    dis: '7.11'
+    kanit: docs/kullanim/03-pcb.md:156-158 (empedans); docs/fizik/01-devre.md:125
+    not: '2 Aralık''ta Sonra''dan 0.21 sürümüne alındı. Ayrıntı: yolların iletim hattı modeli (RLGC), yansıma ve karışmanın zaman ve frekans alanında simülasyonu, göz diyagramı; parazitiklerin devre simülasyonuna geri eklenmesi. Bitti: bir USB fark çiftinin yansıması ve yakın yolla karışması gösteriliyor.'
+  - id: d7-12
+    baslik: Gelişmiş otomatik yönlendirme ve PCB ısıl analizi
+    ayrinti: A* çok katmanlı rota, sök-yeniden dene, dolaşan etkileşimli yol ve fark çifti var; itip kaydırma yok, kartta ısı yayılımı analizi yok.
+    alan: Devre ve PCB
+    oncelik: P3
+    durum: kismen
+    dis: '7.12'
+    kanit: CoreSim/src/RobotTwin.CoreSim/Pcb/Drc.cs:446 (IPC-2221 akım); Pcb/AutoLayout.cs:227
+    not: '2 Aralık''ta Sonra''dan 0.21 sürümüne alındı. Ayrıntı: etkileşimli yönlendirmede itip kaydırma (push and shove) ve yolları yeniden sarma; kartta ısı yayılımı (bakır katmanlar, vialar, parçaların kaybı) ve sıcaklık haritası. Bitti: itip kaydırmayla yol geçiriliyor; bir regülatörün çevresinin sıcaklığı ölçümle karşılaştırılmış.'
+  - id: d13-13
+    baslik: Bağımlılıkların ve paket boyutlarının azaltılması
+    ayrinti: 'Uygulama, .NET, Arduino, OCCT ayrı bileşen; OCCT üçüncü tarafsız ~42 MB. Boyut hedefi ve kırpma (trim) yok. Paketleme işi, 0.12 kapsamı dışında: sonra.'
+    alan: Performans
+    oncelik: P2
+    durum: kismen
+    dis: '13.13'
+    kanit: docs/BUILD_RELEASE.md:5-10 (bileşenli kurulum); README.md:371 (hafif kurulum)
+    not: '2 Aralık''ta Sonra''dan 0.21 sürümüne alındı.'
   - id: d17-9
     baslik: Linux masaüstü desteği
     ayrinti: Studio WPF ve Direct3D 11'e bağlı, yalnız Windows; Linux'ta başsız paket var. Masaüstü için arayüz katmanının taşınması gerekir
@@ -3929,6 +4203,12 @@ asamalar:
     durum: yapilacak
     dis: '17.9'
     kanit: tools/RobotWin.Headless/OKUBENI.txt:25
+    not: '2 Aralık''ta Sonra''dan 0.21 sürümüne alındı. Ayrıntı: arayüz katmanının çapraz platform bir çerçeveye taşınması, Direct3D 11 çizicinin Vulkan ya da OpenGL karşılığı; önce dünya ve analiz sayfaları, sonra düzenleyiciler. Bitti: Ubuntu''da bir proje açılıp dünya çalışıyor.'
+- id: sonra
+  surum: Sonra
+  ad: Proje sahibinin kararını bekleyenler
+  hedef: 'Satın alma, yayın ve barındırma gibi proje sahibinin kararına bağlı işler; karar verilince bir sürüme alınır. Öteki büyük genişlemeler 2 Aralık''ta 0.17–0.21 sürümlerine dağıtıldı.'
+  maddeler:
   - id: d21-9
     baslik: Örnek proje videoları ve teknik demolar
     ayrinti: GIF demolar (servo kol, su bardağı, uçak, buhar, planör) var; tanıtım videosu proje sahibinin kararıyla kaldırıldı, yeniden karar gerekir.
@@ -3945,34 +4225,6 @@ asamalar:
     oncelik: P3
     durum: yapilacak
     dis: '21.12'
-  - id: e-cyw43
-    baslik: Pico W radyosu emülatörde
-    ayrinti: Pico W'nin CYW43439 radyosu bugün hızlı modun modelinde; yonga emülatörüyle birlikte sürücünün API'sinden bağlanacak.
-    alan: Gömülü
-    oncelik: P3
-    durum: yapilacak
-    eski: CYW43439 radyosu
-  - id: e-ble-kumanda
-    baslik: Emülatörde BLE kumandalar
-    ayrinti: Bluetooth Classic kumandalar emülatörde çalışıyor; BLE kumandalar (Bluepad32'de varsayılan kapalı) sonraya bırakıldı.
-    alan: Gömülü
-    oncelik: P3
-    durum: yapilacak
-    eski: BLE kumandaları sonraki
-  - id: e-toprak
-    baslik: Dünyada toprak
-    ayrinti: Dünyada toprak malzemesi yok; nem probu yalnız sıvıları ölçebiliyor.
-    alan: Dünya
-    oncelik: P3
-    durum: yapilacak
-    eski: 'Dünyada toprak yok:'
-  - id: e-radyo-engel
-    baslik: Radyo engelinde gerçek biçim
-    ayrinti: Radyo engeli bir kutu; 3 cm'den küçük parçalar gölge yapmıyor.
-    alan: Sensörler
-    oncelik: P3
-    durum: yapilacak
-    eski: Radyo engeli bir
   - id: e-kod-imza
     baslik: Kod imzalama sertifikası
     ayrinti: Kurulum programı ve uygulama imzasız; Windows uyarı gösteriyor. Sertifika satın almayı gerektirir, proje sahibinin kararı.
@@ -3980,20 +4232,3 @@ asamalar:
     oncelik: P2
     durum: yapilacak
     eski: Kod imzalama sertifikası
-  - id: d8-4
-    baslik: Kesme, zamanlayıcı, PWM, ADC ve GPIO zamanlama doğruluğu
-    ayrinti: AVR çevrim sayımlı, ESP32 donanım modu ve Pico PIO çevrim düzeyinde testli; hızlı modda (ESP32, Pico, STM32) komut düzeyinde zamanlama yok.
-    alan: Gömülü
-    oncelik: P1
-    durum: kismen
-    dis: '8.4'
-    kanit: docs/kullanim/12-dogrulama.md:299-311; docs/gelistirici/ESP32_MODLARI.md:14
-    not: '0.9''dan taşındı: hızlı modda komut düzeyinde zamanlama yeni bir yonga emülatörü ister (ESP32''de donanım uyumlu mod ve Pico PIO zaten çevrim düzeyinde); uygulamada deneysel diye işaretli (d21-3).'
-  - id: e-esp32-compat
-    baslik: Tasarımdaki kartların çizimleri de uyumluluk denetiminde
-    ayrinti: --esp32-compat bugün tek başına verilen çizimleri denetliyor; bir tasarımın içindeki kartların çizimleri de denetlenmeli.
-    alan: Gömülü
-    oncelik: P3
-    durum: yapilacak
-    eski: tasarım içindeki kartların çizimleri
-    not: '0.10''dan taşındı: tasarımdaki çizimleri gerçek Espressif araç zinciriyle derlemek ESP32 emülatörü işiyle birlikte (Sonra).'

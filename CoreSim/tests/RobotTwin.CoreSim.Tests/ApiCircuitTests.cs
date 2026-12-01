@@ -196,6 +196,11 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal("unknown_part", Fails(s, "circuit.edit", "{\"ops\":[{\"op\":\"add_part\",\"part\":\"capacitor\"},{\"op\":\"remove\",\"ref\":\"Q9\"}]}"));
             Assert.Equal(3, ((JsonArray)Ok(s, "circuit.netlist")["parts"]!).Count);
 
+            // a connected part moved and turned takes its nets with it (its own labels are no obstacle to it)
+            var moved = Ok(s, "circuit.edit", "{\"ops\":[{\"op\":\"set\",\"ref\":\"R1\",\"x\":40,\"y\":20,\"rotation\":90}]}");
+            Assert.Equal(new[] { "BT1.+", "R1.A" }, Pins(Net(moved, "VBAT")));
+            Assert.Equal(new[] { "D1.A", "R1.B" }, Pins(Net(moved, "LED_A")));
+
             // renamed, disconnected, removed: the nets follow
             var after = Ok(s, "circuit.edit", "{\"ops\":[{\"op\":\"set\",\"ref\":\"D1\",\"new_ref\":\"LED1\"},{\"op\":\"disconnect\",\"pin\":\"LED1.K\"}]}");
             Assert.Equal(new[] { "BT1.-" }, Pins(Net(after, "GND")));

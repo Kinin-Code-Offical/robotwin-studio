@@ -17,6 +17,9 @@ namespace RobotWin.Studio
         private DispatcherTimer? _toastTimer;
         private Notice? _shownNotice;
 
+        /// <summary>When the list last closed: a click on the bell that closed it (the popup closes on the press) must not open it again.</summary>
+        private DateTime _noticeListClosed;
+
         private void InitNotices()
         {
             _toastTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(6) };
@@ -27,7 +30,11 @@ namespace RobotWin.Studio
             };
             Notices.Raised += n => Dispatcher.BeginInvoke(new Action(() => ShowNoticeToast(n)));
             Notices.Changed += () => Dispatcher.BeginInvoke(new Action(UpdateNoticeBell));
-            NoticePopup.Closed += (_, _) => Notices.MarkSeen();
+            NoticePopup.Closed += (_, _) =>
+            {
+                _noticeListClosed = DateTime.UtcNow;
+                Notices.MarkSeen();
+            };
             UpdateNoticeBell();
         }
 
@@ -79,8 +86,10 @@ namespace RobotWin.Studio
 
         private void OnNoticeBell(object sender, RoutedEventArgs e)
         {
+            // the press on the bell already closed an open list (StaysOpen false): this click is that closing, not a new opening
+            if ((DateTime.UtcNow - _noticeListClosed).TotalMilliseconds < 300) return;
             FillNoticeList();
-            NoticePopup.IsOpen = !NoticePopup.IsOpen;
+            NoticePopup.IsOpen = true;
         }
 
         private void OnNoticesClear(object sender, RoutedEventArgs e)

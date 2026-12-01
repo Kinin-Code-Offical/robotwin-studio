@@ -149,7 +149,7 @@ namespace RobotTwin.CoreSim.Automation
                         part.Rotation = RotationOf(op, part.Rotation);
                         for (int i = 0; i < def.Pins.Count; i++)
                             foreach (var l in labels[i]) l.Position = Tip(part, def.Pins[i]);
-                        CheckClear(doc, part, def);
+                        CheckClear(doc, part, def, labels.SelectMany(x => x));   // its own labels came with it: they are no obstacle
                     }
 
                     return part.RefDes;
@@ -247,9 +247,10 @@ namespace RobotTwin.CoreSim.Automation
         }
 
         /// <summary>A part's pins land on nothing of another's: no pin tip, label or wire, or they would join by chance.</summary>
-        private void CheckClear(Schematic doc, SchematicPart part, PartDefinition def)
+        private void CheckClear(Schematic doc, SchematicPart part, PartDefinition def, IEnumerable<NetLabel>? own = null)
         {
             var lib = _host.Library;
+            var mine = new HashSet<NetLabel>(own ?? Enumerable.Empty<NetLabel>());
             var taken = new Dictionary<GridPoint, string>();
             foreach (var (other, pin, at) in doc.PinPositions(lib))
                 if (other != part && other.Sheet == part.Sheet) taken[at] = other.RefDes + "." + pin.Name;
@@ -257,7 +258,7 @@ namespace RobotTwin.CoreSim.Automation
             {
                 var tip = Tip(part, pin);
                 string? what = taken.TryGetValue(tip, out var hit) ? "the pin " + hit
-                    : doc.Labels.FirstOrDefault(l => l.Sheet == part.Sheet && l.Position.Equals(tip)) is { } label ? "the label " + label.Name
+                    : doc.Labels.FirstOrDefault(l => l.Sheet == part.Sheet && l.Position.Equals(tip) && !mine.Contains(l)) is { } label ? "the label " + label.Name
                     : SchematicEditing.WiresThrough(doc, tip, part.Sheet).Count > 0 ? "a wire" : null;
                 if (what != null)
                     throw ApiException.BadParam("x", part.RefDes + "." + pin.Name + " would sit on " + what + " at (" + J.N(tip.X) + ", " + J.N(tip.Y) + "); place it elsewhere or leave x and y out");

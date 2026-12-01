@@ -109,6 +109,53 @@ def corpus(paths):
     return "\n".join(text)
 
 
+ROADMAP_STATES = {"bitti", "kismen", "yapilacak"}   # what the site's roadmap page counts and filters (docs/yol-haritasi/index.html)
+ROADMAP_PRIORITIES = {"P0", "P1", "P2", "P3"}   # the page's priority filter (P0: safety, security, data loss)
+
+
+def roadmap_problems():
+    """6. The roadmap (docs/_data/yol_haritasi.yml): every item's status is one the site counts (an item marked "tamam" was
+    shown as neither done nor open), its priority P0–P3, its id used once (a link to it finds one item), every item has a
+    title. Read line by line: the file is the site's data, kept to one shape."""
+    path = ROOT / "docs" / "_data" / "yol_haritasi.yml"
+    if not path.exists():
+        return []
+    out, seen = [], {}
+    item_id, has_title = None, False
+    lines = path.read_text(encoding="utf-8").splitlines()
+
+    def close(no):
+        if item_id is not None and not has_title:
+            out.append(f"docs/_data/yol_haritasi.yml:{no}: item `{item_id}` has no baslik")
+
+    for no, line in enumerate(lines, 1):
+        m = re.match(r"^  - id: (\S+)\s*$", line)
+        if m:
+            close(no)
+            item_id, has_title = m.group(1), False
+            if item_id in seen:
+                out.append(f"docs/_data/yol_haritasi.yml:{no}: item id `{item_id}` again (first at line {seen[item_id]})")
+            else:
+                seen[item_id] = no
+            continue
+        if re.match(r"^- id: ", line):   # a phase: the items before it are closed
+            close(no)
+            item_id = None
+            continue
+        if item_id is None:
+            continue
+        if re.match(r"^    baslik: \S", line):
+            has_title = True
+        m = re.match(r"^    durum: (\S+)\s*$", line)
+        if m and m.group(1) not in ROADMAP_STATES:
+            out.append(f"docs/_data/yol_haritasi.yml:{no}: item `{item_id}` durum '{m.group(1)}' is none of {', '.join(sorted(ROADMAP_STATES))}")
+        m = re.match(r"^    oncelik: (\S+)\s*$", line)
+        if m and m.group(1) not in ROADMAP_PRIORITIES:
+            out.append(f"docs/_data/yol_haritasi.yml:{no}: item `{item_id}` oncelik '{m.group(1)}' is none of P0, P1, P2, P3")
+    close(len(lines))
+    return out
+
+
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
     check = "--check" in sys.argv[1:]
@@ -176,6 +223,8 @@ def main():
                             continue   # a guide chapter ("11. Yenilikler") is the help page's, from the guide itself
                         if step not in known and step + "…" not in known:
                             problems.append(f"{rel}:{no}: menu step '{step}' is not a text the app shows")
+
+    problems.extend(roadmap_problems())
 
     for p in problems:
         print(("::error::" if check else "") + p)
