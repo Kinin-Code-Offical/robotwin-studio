@@ -84,7 +84,10 @@ class Metric:
 
 @dataclass
 class Experiment:
-    world: Union[str, Path]
+    """A designed experiment on a world file (``world``) or on a ready-made world by name (``example``, with ``edit``:
+    ``world.edit`` operations applied first, as the API takes them)."""
+
+    world: Union[str, Path, None] = None
     factors: List[Factor] = field(default_factory=list)
     metrics: List[Metric] = field(default_factory=list)
     name: str = "Deney"
@@ -94,14 +97,17 @@ class Experiment:
     seed: int = 1
     tolerances: bool = False
     firmware: bool = True
+    example: Optional[str] = None
+    edit: Sequence[dict] = ()
 
     def spec(self) -> dict:
-        """The experiment as RobotWin reads it (the JSON of ``--experiment``)."""
+        """The experiment as RobotWin reads it (the JSON of ``--experiment``; without ``worldFile`` for an example)."""
         if not self.metrics:
             raise ValueError("an experiment needs at least one metric")
-        return {
+        if self.world is None and self.example is None:
+            raise ValueError("an experiment needs a world file or an example's name")
+        spec = {
             "name": self.name,
-            "worldFile": str(Path(self.world).resolve()),
             "duration": float(self.duration),
             "sampleInterval": float(self.sample_interval),
             "repeats": int(self.repeats),
@@ -111,12 +117,29 @@ class Experiment:
             "factors": [f.to_json() for f in self.factors],
             "metrics": [m.to_json() for m in self.metrics],
         }
+        if self.world is not None:
+            spec["worldFile"] = str(Path(self.world).resolve())
+        return spec
 
     def run(self, out: Optional[Union[str, Path]] = None, progress: Optional[Callable[[int, int], None]] = None,
             server: Optional[Sequence[str]] = None, timeout: Optional[float] = None) -> "ExperimentResult":
-        """Runs it headless and returns the result; ``out`` is the folder (a new temporary one by default)."""
+        """Runs it headless and returns the result; ``out`` is the folder (a new temporary one by default). An example runs
+        through the API (``world.load``, ``world.edit``, ``experiment.run``), a world file through ``--experiment``."""
         folder = Path(out) if out else Path(tempfile.mkdtemp(prefix="robotwin-experiment-"))
         folder.mkdir(parents=True, exist_ok=True)
+        if self.world is None:
+            from .client import launch
+            kw = {"command": list(server)} if server else {}
+            with launch(firmware=self.firmware, extra_args=["--workdir", str(folder.resolve())], **kw) as srv:
+                sim = srv.client(timeout=timeout or 3600.0)
+                try:
+                    sim.call("world.load", example=self.example, firmware=self.firmware)
+                    if self.edit:
+                        sim.call("world.edit", ops=list(self.edit))
+                    sim.experiment(self.spec(), out=str(folder.resolve()))
+                finally:
+                    sim.close()
+            return ExperimentResult.load(folder)
         spec_path = folder / "spec.json"
         spec_path.write_text(json.dumps(self.spec(), ensure_ascii=False, indent=2), encoding="utf-8")
         return run_spec(spec_path, out=folder, progress=progress, server=server, timeout=timeout)

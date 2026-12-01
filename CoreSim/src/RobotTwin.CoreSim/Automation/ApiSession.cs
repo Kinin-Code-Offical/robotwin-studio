@@ -765,7 +765,9 @@ namespace RobotTwin.CoreSim.Automation
                 string root = Path.GetFullPath(workspace).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
                 var cmp = System.Runtime.InteropServices.RuntimeInformation.IsOSPlatform(System.Runtime.InteropServices.OSPlatform.Windows)
                     ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
-                if (!full.StartsWith(root, cmp))
+                // [api-safe] inside the workspace; a folder asked for (no extension) may be the workspace itself
+                bool itself = extensions.Length == 0 && string.Equals(full.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar, root, cmp);
+                if (!full.StartsWith(root, cmp) && !itself)
                     throw new ApiException(ApiException.Unauthorized, "The file is outside the API's workspace: " + workspace, "outside_workspace", "path");
             }
 

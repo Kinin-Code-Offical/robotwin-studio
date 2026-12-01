@@ -47,3 +47,41 @@ def test_result_folder_reads_back():
     assert rows[0] == ((0.1,), 1.015, 0.95, 1.08)
     assert math.isnan(rows[1][1])
     assert r.report.startswith("# Yük")
+
+
+# ---------------------------------------------------------------- run by unittest too (CI runs "unittest discover")
+
+import unittest  # noqa: E402
+
+from robotwin import find_server  # noqa: E402
+
+try:
+    find_server()
+    HAVE_SERVER = True
+except FileNotFoundError:
+    HAVE_SERVER = False
+
+
+@unittest.skipUnless(HAVE_SERVER, "RobotWin.Headless not built")
+class ExampleExperimentTests(unittest.TestCase):
+    def test_an_example_by_name_with_edits_runs_through_the_api(self):
+        exp = Experiment(example="empty", name="Drop", duration=0.4, sample_interval=0.001, repeats=1, firmware=False,
+                         edit=[{"op": "add_body", "shape": "box", "size": [0.05, 0.05, 0.05], "position": [0, 0, 1.0], "name": "Cube"}],
+                         factors=[Factor("environment.AirDensity", [0])],
+                         metrics=[Metric("Cube.z", "time <= 0.5", "half", accept="0.318 .. 0.321", theory=0.31928)])
+        self.assertNotIn("worldFile", exp.spec())
+        with tempfile.TemporaryDirectory() as out:
+            r = exp.run(out)
+            self.assertTrue(r.passed, r.runs)
+            self.assertEqual(1, len(r.runs))
+            self.assertTrue(os.path.isfile(os.path.join(out, "junit.xml")))
+
+
+def load_tests(loader, tests, pattern):
+    """The plain test functions above (pytest's style) as unittest cases too: CI runs unittest discover, which skipped them."""
+    suite = unittest.TestSuite()
+    for name, fn in sorted(globals().items()):
+        if name.startswith("test_") and callable(fn):
+            suite.addTest(unittest.FunctionTestCase(fn, description=name))
+    suite.addTests(loader.loadTestsFromTestCase(ExampleExperimentTests))
+    return suite

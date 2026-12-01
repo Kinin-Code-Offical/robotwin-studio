@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Python experiments on a ready-made world:** `Experiment(example="sarkac", edit=[...])` runs through the API (`world.load`, `world.edit`, `experiment.run`) without a world file; a world file still runs through `--experiment`.
 - **The MCP server's resources and prompts:** an assistant reads the running API's methods (`robotwin://api/methods`) and, from a source checkout, the AI agents guide, the API reference, the experiments guide, the paper-drop example and the benchmarks; two prompts start a whole task: `experiment` (a question answered with an experiment and a report with its video) and `diagnose` (a problem reproduced, its cause found, a fix tested from a saved state).
 - **A guide page for AI agents:** 15. AI agents (both languages) shows how an agent or an AI assistant drives the simulation without the app (the MCP tools beside the API methods, a whole experiment and its report, good habits); the site gives `llms.txt` for language models, and the MCP server a `solver_profile` tool.
 - **Which solver holds a run back, through the API:** `sim.profile` gives each solver's milliseconds per simulated second and its share (firmware, circuit, and the world's physics split as its own timers split it: rigid bodies, cables, liquids, heat, drives, air and gas, scripts, ranging sensors), the run's speed against the clock and the circuit's substeps and Newton iterations; `reset` starts a new count.
@@ -61,6 +62,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The API's workspace folder itself is an output folder:** a folder asked for (an experiment's `out`) that was the workspace was refused as outside it; a sibling whose name begins as the workspace's still is. The Python experiment tests, written in pytest's style, now run under `unittest discover` too (CI skipped them).
 - **The API's tests run the servo arm's sketch:** the snapshot and profile tests had no firmware path, so the Arduino stayed idle; they now find the built-in firmware, and a restore is still the same run to the bit with the AVR running.
 - **An experiment's moment no longer depends on how finely it is sampled:** a body's quantity was dated by the clock, but the physics steps in 1 ms, so sampled finer the same state came twice and a crossing was placed up to a step late (+0.2 % at 0.1 ms); it is now dated by when the physics computed it. The pendulum template's stated period (1.15 s) is its theory's 1.109 s.
 - **A Modbus TCP module answers while the simulation is busy:** its server accepted and answered on the shared thread pool, so a run that kept the pool busy could hold a master's request past its timeout (it failed a CI run three times); it now listens and answers on threads of its own, as a real device answers whatever else it is doing.

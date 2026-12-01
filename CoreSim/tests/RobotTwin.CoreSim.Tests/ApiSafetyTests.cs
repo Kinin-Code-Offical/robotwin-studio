@@ -76,6 +76,14 @@ namespace RobotTwin.CoreSim.Tests
             Assert.False(File.Exists(Path.Combine(_dir, "overwrite.cfg")));
             Assert.Null(Request(s, "world.export_geometry", new { path = "g.json" })["error"]);
 
+            // a folder may be the workspace itself, but not a sibling whose name begins as the workspace's does
+            Assert.Null(Request(s, "world.load", new { example = "empty" })["error"]);
+            Assert.Null(Request(s, "world.edit", new { ops = new[] { new { op = "add_body", shape = "box", name = "B" } } })["error"]);
+            object Spec(string folder) => new { spec = new { duration = 0.01, repeats = 1, firmware = false, metrics = new[] { new { source = "B.z" } } }, @out = folder };
+            Assert.Null(Request(s, "experiment.run", Spec(_dir))["error"]);
+            Assert.True(File.Exists(Path.Combine(_dir, "junit.xml")));
+            Assert.Equal(ApiException.Unauthorized, (int)Request(s, "experiment.run", Spec(_dir.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + "2"))["error"]!["code"]!);
+
             // reading: outside is refused before anything looks at the file (it does not say whether it exists)
             var read = Request(s, "world.load", new { path = Path.Combine(Path.GetTempPath(), "no-such-file.rwworld") });
             Assert.Equal(ApiException.Unauthorized, (int)read["error"]!["code"]!);
