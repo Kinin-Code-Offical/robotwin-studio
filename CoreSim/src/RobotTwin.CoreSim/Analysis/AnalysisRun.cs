@@ -193,11 +193,27 @@ namespace RobotTwin.CoreSim.Analysis
             long checks = Stopwatch.GetTimestamp();
 
             if (s.UncertaintyRuns > 0 && !cancel.IsCancellationRequested) UncertaintyBands(world, s, geometry, result, cancel, progress);
+            long afterBands = Stopwatch.GetTimestamp();
             if (s.TimeStepCheck && !cancel.IsCancellationRequested) TimeStepCheck(world, s, geometry, result, cancel, progress);   // [uncertainty]
+            long afterStep = Stopwatch.GetTimestamp();
             if (s.OrderCheck && !cancel.IsCancellationRequested) OrderCheck(world, s, geometry, result, cancel, progress);   // [order]
             timing.Checks = Seconds(Stopwatch.GetTimestamp() - checks);
             result.WallSeconds = watch.Elapsed.TotalSeconds;
             timing.Note(result);
+            // [r-arayuz] the measured costs, for the window's estimate of the next render
+            result.Costs = new RenderCosts
+            {
+                Accuracy = s.Accuracy,
+                SimSeconds = result.Channels.Duration,
+                Recording = timing.Setup + timing.Steps + timing.Recording,
+                Stress = timing.Stress,
+                StressSolves = s.Stress ? s.StressInstants * stressIds.Count : 0,
+                Air = timing.Air,
+                Heat = timing.Heat,
+                Bands = Seconds(afterBands - checks),
+                StepCheck = Seconds(afterStep - afterBands),
+                OrderCheck = Seconds(Stopwatch.GetTimestamp() - afterStep)
+            };
             return result;
         }
 

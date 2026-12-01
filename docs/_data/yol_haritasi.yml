@@ -14,7 +14,7 @@
 # dis: dış listedeki madde numarası.
 # baglanti: isteğe bağlı başka bir bağlantı (tam adres ya da sitenin içinden bir yol).
 
-guncelleme: 2026-11-30
+guncelleme: 2026-12-01
 asamalar:
 - id: s080
   surum: 0.8.0
@@ -1828,31 +1828,6 @@ asamalar:
     not: 'Merdiven editörü bitti (geri al, yinele, kapatırken kaydet sorusu); ayak izi, eskiz ve parça oluşturucu sırada.'
     kaynak: K4
     dis: '9.9'
-  - id: k35
-    baslik: Kart dışı parçalar
-    ayrinti: PCB'li proje Montaj'da tek nesneye iniyor. Motor, pil ve modüller kartta konnektör olarak kalmalı, Montaj'da kabloyla bağlı ayrı gövde olmalı.
-    alan: Devre ve PCB
-    oncelik: P1
-    durum: yapilacak
-    kaynak: K35
-    dis: '7.4'
-  - id: l1-l2
-    baslik: Robot test dünyasına, kart kaynağına bağlı
-    ayrinti: Montaj dünyaya konamıyor; dünyadaki kart projenin kopyası ve kaynağı hiç okunmuyor. Robot bağlı bir örnek olarak dünyaya konmalı, kart kaynağından güncellenmeli.
-    alan: Proje yapısı
-    oncelik: P1
-    durum: yapilacak
-    kaynak: L1
-  - id: l8-l9
-    baslik: Çapraz seçim ve Sorunlar her yerde
-    ayrinti: Çapraz seçim Devre, PCB, Montaj ve Kod arasında çalışıyor; test dünyasındaki kart kopyalarına da ulaşmalı. Sorunlar paneli dünya, PLC, HMI ve parça hatalarını da saymalı.
-    alan: Proje yapısı
-    oncelik: P2
-    durum: kismen
-    tarih: 2026-12-01
-    not: 'Sorunlar artık dünyanın montaj denetimini, çalıştırma girdilerini, çalışmadaki arızaları (u8) ve PLC/HMI denetimini (k30-k31) sayıyor; çapraz seçimin test dünyasındaki kart kopyalarına ulaşması sırada.'
-    kaynak: L8
-    dis: 14.2, 14.5
   - id: k27
     baslik: İlk robot rehberi takılmasın
     ayrinti: Şablon elle açılınca ya da ilk adım atlanınca rehber bitirilemiyor.
@@ -2164,13 +2139,6 @@ asamalar:
     durum: kismen
     dis: '21.3'
     kanit: '12-dogrulama.md (doğrulananlar); 04-kod.md:260 (ESP32: nasıl denendi, bilinen sınır)'
-  - id: e-ayri-surec
-    baslik: FMU ikilileri ve C# betikleri ayrı süreçte
-    ayrinti: ESP32 çizimi yalıtılmış süreçte çalışıyor; başkasından gelen projedeki FMU ikilisi ve C# betiği ise onaydan sonra uygulamanın içinde, kullanıcının yetkisiyle çalışıyor.
-    alan: Güvenlik
-    oncelik: P2
-    durum: yapilacak
-    eski: FMU ikililerini ve C# betiklerini de ayrı süreçte
   - id: r-ornekler
     baslik: Render için örnek inceleme
     ayrinti: 'Blender''ın render ayarları, render penceresi ve zaman çizelgesi; ParaView''in sonuç görüntülemesi, renk ölçeği düzenleyicisi, kesit ve akım çizgisi süzgeçleri, animasyon araç çubuğu: yerinde açılıp incelenir, bulgular ARAC_ENVANTERI.md''ye ve buradaki maddelere.'
@@ -2181,10 +2149,11 @@ asamalar:
     commit: 7b202ece
   - id: r-arayuz
     baslik: Render penceresi baştan, kullanımıyla
-    ayrinti: 'Üç bölge: solda gruplu ayarlar (Kayıt · Analizler · Doğrulama), her analizin tahmini maliyeti ve toplam tahmini süre; ortada görünüm, kaplamalar bir simge çubuğundan, görünümün üstündeki metin bloğu yerine kaplamaya bağlı küçük bir lejant; altta tek oynatma şeridi ve sekmeler. Render sürerken iptal ve sıra; pencere ortak panel sisteminde (U12).'
+    ayrinti: 'Üç bölge: solda gruplu ayarlar (Kayıt · Analizler · Doğrulama), her analizin tahmini maliyeti ve toplam tahmini süre; ortada görünüm, kaplamalar bir simge çubuğundan, görünümün üstündeki metin bloğu yerine kaplamaya bağlı küçük bir lejant; altta tek oynatma şeridi ve sekmeler. Render sürerken iptal. Render sırası ve ortak panel sistemi (U12) calisma maddesinde.'
     alan: Render
     oncelik: P1
-    durum: suruyor
+    durum: bitti
+    tarih: 2026-12-01
     kaynak: U12
   - id: r-eksikler
     baslik: Render'ın eksikleri
@@ -2215,12 +2184,6 @@ asamalar:
     oncelik: P2
     durum: bitti
     tarih: 2026-12-01
-  - id: r-simulasyon
-    baslik: Render simülasyonunun gelişimi
-    ayrinti: Olay anlarında sıklaşan kayıt, uzun render'da ara kayıt ve kaldığı yerden sürdürme, gerilme ve akış çözümlerinin çekirdeklere dağılması.
-    alan: Render
-    oncelik: P2
-    durum: yapilacak
   - id: r-disari
     baslik: Render'dan video ve resim
     ayrinti: Seçili kaplamalarla MP4/GIF ve PNG dizisi; rapora konacak kareler.
@@ -2246,14 +2209,6 @@ asamalar:
     durum: kismen
     tarih: 2026-12-01
     eski: render analizlerinin fizik tabanı
-  - id: calisma
-    baslik: Analiz bir pencere değil, bir belge
-    ayrinti: Render penceresi kaydedilen ve yeniden koşulabilen bir "Çalışma" belgesine dönüşsün.
-    alan: Render
-    oncelik: P2
-    durum: yapilacak
-    kaynak: U12
-    eski: pencerenin arayüzü ve kullanımı baştan
   - id: r-deger
     baslik: 'Render: tıklanan noktanın değeri'
     ayrinti: 'Görünümde tıklanan noktanın gerilmesi, sıcaklığı ya da hızı, Blender''ın "Sample" aracı gibi; değer bir iğneyle sahnede kalır.'
@@ -2491,6 +2446,14 @@ asamalar:
     alan: API ve Headless
     oncelik: P2
     durum: yapilacak
+  - id: e-ayri-surec
+    baslik: FMU ikilileri ve C# betikleri ayrı süreçte
+    ayrinti: ESP32 çizimi yalıtılmış süreçte çalışıyor; başkasından gelen projedeki FMU ikilisi ve C# betiği ise onaydan sonra uygulamanın içinde, kullanıcının yetkisiyle çalışıyor.
+    alan: Güvenlik
+    oncelik: P2
+    durum: yapilacak
+    eski: FMU ikililerini ve C# betiklerini de ayrı süreçte
+    not: '0.9''dan taşındı: başkasının dünyasını koşturan başsız ve AI kullanımının güvenliği, 0.10''un platform hedefiyle birlikte.'
 - id: s011
   surum: '0.11'
   ad: Proje yapısı ve arayüz
@@ -2830,6 +2793,42 @@ asamalar:
     alan: Render
     oncelik: P2
     durum: yapilacak
+  - id: k35
+    baslik: Kart dışı parçalar
+    ayrinti: PCB'li proje Montaj'da tek nesneye iniyor. Motor, pil ve modüller kartta konnektör olarak kalmalı, Montaj'da kabloyla bağlı ayrı gövde olmalı.
+    alan: Devre ve PCB
+    oncelik: P1
+    durum: yapilacak
+    kaynak: K35
+    dis: '7.4'
+    not: '0.9''dan taşındı: kartın konnektörleri ile montajdaki ayrı gövdeler arasındaki bağ, 0.11''in kopyalar yerine bağlantılar hedefinin parçası.'
+  - id: l1-l2
+    baslik: Robot test dünyasına, kart kaynağına bağlı
+    ayrinti: Montaj dünyaya konamıyor; dünyadaki kart projenin kopyası ve kaynağı hiç okunmuyor. Robot bağlı bir örnek olarak dünyaya konmalı, kart kaynağından güncellenmeli.
+    alan: Proje yapısı
+    oncelik: P1
+    durum: yapilacak
+    kaynak: L1
+    not: '0.9''dan taşındı: robotun dünyaya kart kaynağına bağlı konması, 0.11''in kopyalar yerine bağlantılar hedefinin kendisi.'
+  - id: l8-l9
+    baslik: Çapraz seçim ve Sorunlar her yerde
+    ayrinti: Çapraz seçim Devre, PCB, Montaj ve Kod arasında çalışıyor; test dünyasındaki kart kopyalarına da ulaşmalı. Sorunlar paneli dünya, PLC, HMI ve parça hatalarını da saymalı.
+    alan: Proje yapısı
+    oncelik: P2
+    durum: kismen
+    tarih: 2026-12-01
+    not: 'Sorunlar artık dünyanın montaj denetimini, çalıştırma girdilerini, çalışmadaki arızaları (u8) ve PLC/HMI denetimini (k30-k31) sayıyor; çapraz seçimin test dünyasındaki kart kopyalarına ulaşması sırada.'
+    kaynak: L8
+    dis: 14.2, 14.5
+  - id: calisma
+    baslik: Analiz bir pencere değil, bir belge
+    ayrinti: Render penceresi kaydedilen ve yeniden koşulabilen bir "Çalışma" belgesine dönüşsün.
+    alan: Render
+    oncelik: P2
+    durum: yapilacak
+    kaynak: U12
+    eski: pencerenin arayüzü ve kullanımı baştan
+    not: '0.9''dan taşındı; render sırası (birden çok render arka arkaya) ve pencerenin ortak panel sistemine (U12) alınması da bu maddede.'
 - id: s012
   surum: '0.12'
   ad: Fizik derinliği ve doğrulama
@@ -3474,6 +3473,13 @@ asamalar:
     oncelik: P3
     durum: yapilacak
     eski: dökmede 1 ms’ye inmek
+  - id: r-simulasyon
+    baslik: Render simülasyonunun gelişimi
+    ayrinti: Olay anlarında sıklaşan kayıt, uzun render'da ara kayıt ve kaldığı yerden sürdürme, gerilme ve akış çözümlerinin çekirdeklere dağılması.
+    alan: Render
+    oncelik: P2
+    durum: yapilacak
+    not: '0.9''dan taşındı: olay anlarında sıklaşan kayıt düzgün örneklemeye dayanan FFT, belirsizlik bandı ve adım denetimini değiştirir; kaldığı yerden sürdürme ve çekirdeklere dağıtma 0.13''ün hedefi.'
 - id: sonra
   surum: Sonra
   ad: Ertelenenler ve büyük genişlemeler

@@ -662,6 +662,9 @@ namespace RobotTwin.CoreSim.Analysis
         public double WallSeconds { get; set; }
         public double SimulatedSeconds { get; set; }
         public bool Cancelled { get; set; }
+
+        /// <summary>[r-arayuz] What each part of this render cost, measured (kept in memory only: not in the saved file).</summary>
+        public RenderCosts? Costs { get; set; }
         public string HaltReason { get; set; } = string.Empty;
         public ChannelStore Channels { get; set; } = new ChannelStore();
         public List<SerialLine> Serial { get; } = new List<SerialLine>();
@@ -1645,5 +1648,30 @@ namespace RobotTwin.CoreSim.Analysis
             Sl(r, x.Notes);
             return x;
         }
+    }
+
+    /// <summary>
+    /// [r-arayuz] A render's measured costs (wall-clock seconds), from which the render window estimates the next one with
+    /// other settings: the recording scales with the simulated time, the stress with the solves (instants × parts), the
+    /// air and the heat field with the time, each check with the time.
+    /// </summary>
+    public sealed class RenderCosts
+    {
+        public AccuracyPreset Accuracy { get; set; }
+        public double SimSeconds { get; set; }
+
+        /// <summary>Building the world, stepping it and recording it.</summary>
+        public double Recording { get; set; }
+
+        public double Stress { get; set; }
+
+        /// <summary>The stress solves made: instants × parts (0 with the stress off).</summary>
+        public int StressSolves { get; set; }
+
+        public double Air { get; set; }
+        public double Heat { get; set; }
+        public double Bands { get; set; }
+        public double StepCheck { get; set; }
+        public double OrderCheck { get; set; }
     }
 }

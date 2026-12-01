@@ -363,6 +363,7 @@ namespace RobotWin.Studio.Analysis
             left.Children.Add(Group("Kayıt", record));
             left.Children.Add(Group("Analizler", Analysis(_stressOn, stress), Analysis(_aero, air), Analysis(_thermal), Analysis(_modal)));   // [modal]
             left.Children.Add(Group("Doğrulama", Analysis(_stepCheck), Analysis(_orderCheck), Analysis(_meshCheck), Analysis(_bands)));   // [order]
+            AttachEstimate(left);   // [r-arayuz] the next render's estimated time (Analysis/RenderWindow.Estimate.cs)
         }
 
         /// <summary>
@@ -510,6 +511,7 @@ namespace RobotWin.Studio.Analysis
             {
                 var result = await Task.Run(() => AnalysisRun.Run(_world, s, _geometry, token, OnProgress), token);
                 Show(result);
+                NoteCosts(result);   // [r-arayuz]
             }
             catch (OperationCanceledException)
             {
