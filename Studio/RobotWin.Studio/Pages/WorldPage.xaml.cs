@@ -120,6 +120,7 @@ namespace RobotWin.Studio.Pages
             };
             Scene.BeginEdit += () => W.BeginWorldChange();
             Scene.EmptyRightClick += ShowAddSearch;   // [men-bos] a right-click on empty room: the Add menu
+            Scene.TapeDrawn += OnTapeDrawn;   // [fir-serit] a tape drawn with the track brush (Pages/WorldPage.Sense.cs)
             Scene.EditCommitted += msg => Commit(msg, rebuild: ResolveMates());   // [mate] a dragged part takes its mated parts along
             Scene.CableRequested += AddCable;
             Scene.JointTargetPicked += OnJointTarget;

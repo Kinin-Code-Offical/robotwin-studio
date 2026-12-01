@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Track brush (0.11's fir-serit):** in the World's Environment tab, with the track brush on, a line drawn on the floor with the left button becomes a 19 mm matte line-following tape, its shaky points thinned and rounded so a drawn curve is a smooth curve and a drawn straight a straight; the first tape turns the floor white, each stroke is one undo step, Esc puts the brush away.
 - **Menus searched by typing (0.11's men-arama, men-bos):** a letter typed into any long right-click menu of the app turns it into a search over all its items, submenus flattened with where each sits, matched word by word as the command palette does; Down, Up, Enter, Escape. In the World and the Montaj, Shift+A or a right-click on empty room in the view opens the Add menu as a search: bodies, an empty, every ready part by category, a robot, a board or a model from a file.
 - **Dragging a World number field's label changes its value (0.11's ui-sayi):** every number field of the World page (108 of them) scrubs: sideways changes the value by a step that suits the field (Shift finer, Ctrl coarser), set once when let go (one undo step); a click puts the keyboard in the box, where arithmetic, an SI prefix and the unit are read as before.
 - **Project map and where a project is used (0.11's l10, l11 first step):** File → Project map lists the open document's folder by kind (projects, worlds, parts, libraries, analyses, recordings), each project with the worlds that use it as a robot or a board and whether that use is up to date; a click opens the document. Saving a project names the worlds that use it. API `project.map`, Python `project_map()`.
@@ -36,6 +37,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `sensor.add` took a sensor no real one could be, a range sensor's `range_min` 2 m with `range_max` 1 m among them, and silently clipped counts and resolutions (a LiDAR's `samples`, a camera's `width`): it now refuses each with the setting and the reason (a least range not below the most, a negative distance, noise or rate, a count, resolution or field of view outside what the sensor can have, a threshold outside 0 … 1, a scan wider than a turn).
+- A single-beam range sensor closer to an object than its `range_min` read that distance as valid: it now reads no distance, `valid: false` and `status: below_min`; nothing within its `range_max` is `status: no_return`.
 - A part's yes/no settings (a battery's protection circuit, USB-C plugged in, a PLC's autostart) showed as a list reading "false" and "true" in the World and circuit inspectors: they are switches now, and where a list holds them they read Yes and No.
 - Typing a value in the World inspector and pressing Tab dropped the keyboard out of the inspector and scrolled it to the top: the inspector built again for the same object keeps its scroll and puts the keyboard in the next field.
 - A robot from a project saved before identities read as changed the moment it was placed: its Montaj got new identities each time it was put together; such a project is compared by its circuit now, and a saved Montaj is first brought up to its circuit, so a circuit changed since the Montaj was last opened reaches the robot.

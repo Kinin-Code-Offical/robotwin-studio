@@ -373,13 +373,15 @@ Virtual sensor types (`sensor.add`), parameters with defaults:
 | `gps` | `origin_lat`=41.0082, `origin_lon`=28.9784, `origin_alt`=40, `noise`=0 m, `noise_vertical` | `latitude`, `longitude`, `altitude`, `position_enu`, `velocity_enu`, `covariance_diagonal` (x = east, y = north) |
 | `odometry` / `pose` | `noise`=0 | `position`, `orientation`, `rpy`, `linear_velocity` / `angular_velocity` (body frame, ROS odometry), `linear_velocity_world` |
 | `lidar` | `samples`=360, `angle_min`=−π, `angle_max`=π, `range_min`=0.05, `range_max`=8, `layers`=1, `vfov_deg`, `noise`=0, `ignore_own`=true | LaserScan fields: `angle_min/max/increment`, `range_min/max`, `ranges` (null = no return; `layers × samples` values for 3D) |
-| `range` | `range_max`=4, `noise` | `range` (null = nothing), `hit_object` |
+| `range` | `range_min`=0.02, `range_max`=4, `noise` | `range` (null = no distance), `status`: `ok`, `below_min` (closer than `range_min`: `valid` false) or `no_return` (nothing within `range_max`), `hit_object` |
 | `camera` | `width`=64, `height`=48 (≤640×480), `fov_deg`=60, `range_max`=20 | `encoding` "rgb8", `width`, `height`, `step`, `fx`, `fy`, `cx`, `cy`, `data` (base64, row-major from top-left) |
 | `depth` | as camera | `encoding` "32FC1" (little-endian float32 metres, +inf = nothing) |
 | `segmentation` | as camera | `encoding` "mono16" (little-endian uint16 per pixel: its class), `classes` [{id, name}] of those in view: 0 nothing, 1 floor, then board, component, body, model … (the same numbers every time) |
 | `instance` | as camera | `encoding` "mono16" (each pixel's object, 0 for the floor and the sky), `instances` [{id, object, name}]: an object keeps its number from frame to frame |
 | `pointcloud` | as camera | `encoding` "xyz32" (little-endian float32 x, y, z in the world frame, metres), `count` |
 | `line` | `threshold`=0.4, `noise` | `value` (floor reflectance: black line ≈ 0.06, white ≈ 0.85), `on_line` |
+
+A setting no real sensor has is refused with the setting and the reason (`invalid_param`), not clipped: `range_min` not below `range_max`, a negative distance, noise or rate, `samples` outside 1 … 4096, `layers` 1 … 64, `width` 1 … 640, `height` 1 … 480 (whole numbers), `fov_deg` outside (0, 180), `threshold` outside 0 … 1, `angle_min` not below `angle_max` or a scan wider than 2π.
 
 Extending (C#): other modules register part sensors with
 `SensorRegistry.RegisterProvider(runner => IEnumerable<ISimSensor>)` and new virtual types with

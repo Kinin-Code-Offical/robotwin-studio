@@ -1044,6 +1044,7 @@ namespace RobotWin.Studio
             if (fault == "project-map") ShowProjectMap();   // [l11] the open file's folder as a map
             if (fault == "inspector-tab") _world.SnapshotInspectorTab();   // [k16] Tab out of an edited field
             if (fault == "add-search") _world.SnapshotAddSearch();   // [men-bos] the World's Add menu, searched
+            if (fault == "tape-brush") _world.SnapshotTapeBrush();   // [fir-serit] a tape drawn with the track brush
 
             if (fault == "check-notice")
             {

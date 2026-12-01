@@ -193,6 +193,7 @@ namespace RobotWin.Studio.World
         private bool EditorMouseDown(MouseButtonEventArgs e, Point p)
         {
             _lastMouse = p;
+            if (TapeMouseDown(e, p)) return true;   // [fir-serit] World/WorldScene.TapeBrush.cs
             bool editable = Session == null || Session.State == Simulation.SimState.Stopped || _terrainEditing;
             if (_pendingProp != null)
             {
@@ -271,6 +272,7 @@ namespace RobotWin.Studio.World
         private bool EditorMouseMove(MouseEventArgs e, Point p)
         {
             _lastMouse = p;
+            if (TapeMouseMove(p)) return true;   // [fir-serit]
             if (GizmoMouseMove(e, p)) return true;
             if (!_terrainEditing && _pendingProp == null) return false;
             if (_orbit != null) return false; // the normal camera code orbits/pans
@@ -282,6 +284,7 @@ namespace RobotWin.Studio.World
 
         private bool EditorMouseUp(MouseButtonEventArgs e)
         {
+            if (TapeMouseUp(e)) return true;   // [fir-serit]
             if (GizmoMouseUp()) return true;
             if (!_terrainEditing || World?.Terrain is not { } map) return false;
             if (_rampStart is { } a && e.ChangedButton == MouseButton.Left)

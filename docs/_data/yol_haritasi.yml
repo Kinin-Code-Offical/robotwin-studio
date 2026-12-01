@@ -2674,8 +2674,11 @@ asamalar:
     ayrinti: Zemine istenen biçimde siyah bant çizmek; bugün pist yalnız oval ve sekiz şablonlarından geliyor.
     alan: Fırçalar
     oncelik: P1
-    durum: yapilacak
+    durum: bitti
     kaynak: '15.2'
+    tarih: 2026-12-02
+    kanit: Studio/RobotWin.Studio/World/WorldScene.TapeBrush.cs, CoreSim/src/RobotTwin.CoreSim/Sandbox/Sensing/SensingEnvironment.cs (FloorTape.FromStroke), CoreSim/tests/RobotTwin.CoreSim.Tests/FloorTapeStrokeTests.cs
+    not: '2 Aralık: Ortam › Zemindeki bantlar''da Pist fırçası açıkken zemine sol tuşla sürüklenen çizgi 19 mm mat bant oluyor: titrek noktalar 4 mm içinde sadeleşiyor (Douglas–Peucker) ve iki kez köşe kesmeyle yumuşuyor (Chaikin); düz çizgi düz, daire pürüzsüz daire kalıyor. İlk bant zemini beyaza çeker; her çizgi tek geri alma adımı; Esc fırçayı bırakır.'
   - id: fir-yuzey
     baslik: Yüzey ve sürtünme fırçası
     ayrinti: Zemine buz, kum, halı gibi bölgeler boyamak; gezgin robotları farklı zeminlerde sınamak için.

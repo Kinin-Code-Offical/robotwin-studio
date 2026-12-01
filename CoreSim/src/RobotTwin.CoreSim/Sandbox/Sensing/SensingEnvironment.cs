@@ -52,6 +52,69 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
 
         public int Seed { get; set; } = 1;
 
+        /// <summary>
+        /// [fir-serit] A tape laid along a hand-drawn stroke (the track brush): the shaky points thinned to the line they
+        /// follow (none more than <paramref name="tolerance"/> off it, Douglas–Peucker), then rounded twice by corner
+        /// cutting (Chaikin), so a drawn curve is a smooth curve and a drawn straight a straight; the ends stay where drawn.
+        /// </summary>
+        public static FloorTape FromStroke(IReadOnlyList<double[]> stroke, string name, double width = 0.019, double tolerance = 0.004)
+        {
+            var pts = stroke.Where(q => q.Length >= 2 && !double.IsNaN(q[0]) && !double.IsNaN(q[1])).Select(q => new[] { q[0], q[1] }).ToList();
+            var tape = new FloorTape { Name = name, Width = width };
+            if (pts.Count < 2) return tape;
+            var kept = Simplify(pts, tolerance);
+            for (int pass = 0; pass < 2 && kept.Count > 2; pass++)
+            {
+                var round = new List<double[]> { kept[0] };
+                for (int i = 0; i + 1 < kept.Count; i++)
+                {
+                    double[] a0 = kept[i], b0 = kept[i + 1];
+                    if (i > 0) round.Add(new[] { 0.75 * a0[0] + 0.25 * b0[0], 0.75 * a0[1] + 0.25 * b0[1] });
+                    if (i + 2 < kept.Count) round.Add(new[] { 0.25 * a0[0] + 0.75 * b0[0], 0.25 * a0[1] + 0.75 * b0[1] });
+                }
+
+                round.Add(kept[kept.Count - 1]);
+                kept = round;
+            }
+
+            tape.Points = kept;
+            return tape;
+        }
+
+        private static List<double[]> Simplify(List<double[]> pts, double tolerance)
+        {
+            var keep = new bool[pts.Count];
+            keep[0] = keep[pts.Count - 1] = true;
+            var stack = new Stack<(int, int)>();
+            stack.Push((0, pts.Count - 1));
+            while (stack.Count > 0)
+            {
+                var (i, j) = stack.Pop();
+                double ax = pts[i][0], ay = pts[i][1], bx = pts[j][0], by = pts[j][1];
+                double dx = bx - ax, dy = by - ay, len2 = dx * dx + dy * dy;
+                int far = -1;
+                double worst = tolerance;
+                for (int k = i + 1; k < j; k++)
+                {
+                    double px = pts[k][0] - ax, py = pts[k][1] - ay;
+                    double u = len2 > 0 ? Math.Max(0, Math.Min(1, (px * dx + py * dy) / len2)) : 0;
+                    double ex = px - u * dx, ey = py - u * dy, d = Math.Sqrt(ex * ex + ey * ey);
+                    if (d > worst)
+                    {
+                        worst = d;
+                        far = k;
+                    }
+                }
+
+                if (far < 0) continue;
+                keep[far] = true;
+                stack.Push((i, far));
+                stack.Push((far, j));
+            }
+
+            return pts.Where((_, k) => keep[k]).ToList();
+        }
+
         /// <summary>Optical properties of the finish: base diffuse reflectance, specular reflectance, patch amplitude.</summary>
         public (double Diffuse, double Specular, double Patch) Optics() => Finish switch
         {

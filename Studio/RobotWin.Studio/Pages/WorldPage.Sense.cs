@@ -561,6 +561,38 @@ namespace RobotWin.Studio.Pages
 
         // ================================================================ Ortam tab: light, floor, tapes, GPS
 
+        /// <summary>[fir-serit] --snapshot --fault tape-brush: the brush in hand and a shaky S drawn with it, as the picture.</summary>
+        public void SnapshotTapeBrush() =>
+            Dispatcher.BeginInvoke(new Action(DrawSnapshotTape), System.Windows.Threading.DispatcherPriority.ApplicationIdle);   // after the page has its world
+
+        private void DrawSnapshotTape()
+        {
+            Scene.TapeBrushOn = true;
+            var rng = new Random(5);
+            var stroke = new List<double[]>();
+            for (int i = 0; i <= 300; i++)
+            {
+                double u = i / 300.0;
+                stroke.Add(new[] { -0.6 + 1.2 * u + (rng.NextDouble() - 0.5) * 0.004, 0.25 * Math.Sin(2 * Math.PI * u) + (rng.NextDouble() - 0.5) * 0.004 });
+            }
+
+            OnTapeDrawn(stroke);
+        }
+
+        /// <summary>[fir-serit] A stroke of the track brush laid as a matte tape (on a white floor when it is the first one).</summary>
+        private void OnTapeDrawn(List<double[]> stroke)
+        {
+            var world = World;
+            if (world == null) return;
+            var env = world.Environment;
+            Edit("Bant çizildi", () =>
+            {
+                var se = env.Sensing ??= new SensingEnvironment { FloorReflectance = 0.3, FloorGloss = 0.02 };
+                if (se.Tapes.Count == 0) se.FloorReflectance = Math.Max(se.FloorReflectance, 0.85);
+                se.Tapes.Add(FloorTape.FromStroke(stroke, "Bant " + (se.Tapes.Count + 1)));
+            });
+        }
+
         private void SenseEnvironmentPalette(WorldDocument world)
         {
             var env = world.Environment;
@@ -654,6 +686,15 @@ namespace RobotWin.Studio.Pages
                     se.Tapes.Add(t);
                 }
             })));
+            // [fir-serit] the track brush: a tape drawn on the floor by hand, smoothed
+            var brush = new CheckBox { Content = "Pist fırçası: zemine sürükleyerek bant çiz", IsChecked = Scene.TapeBrushOn, Style = (Style)FindResource("Switch"), Margin = new Thickness(0, 4, 0, 6),
+                ToolTip = "Sol tuşla zemine çizin: her çizgi yumuşatılıp 19 mm mat bant olur; sağ tuş görünümü döndürür, Esc fırçayı bırakır" };
+            brush.Click += (_, _) =>
+            {
+                Scene.TapeBrushOn = brush.IsChecked == true;
+                W.Status = Scene.TapeBrushOn ? "Pist fırçası: zemine sol tuşla çizin · Esc bitirir" : "Pist fırçası bırakıldı";
+            };
+            Palette.Children.Add(brush);
             Palette.Children.Add(Action("Düz bant ekle (60 cm, mat)", () => Edit("Bant eklendi", () =>
             {
                 var p = Scene.DropPoint();

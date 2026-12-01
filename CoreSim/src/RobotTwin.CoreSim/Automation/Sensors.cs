@@ -149,8 +149,56 @@ namespace RobotTwin.CoreSim.Automation
             return factory(_runner, spec);
         }
 
+        /// <summary>
+        /// [sensor-check] A sensor's settings as asked, refused with the reason when they cannot describe a real one: a range
+        /// whose least is not below its most, a negative distance, noise or rate, a count or a resolution outside what the
+        /// sensor can have, a field of view of nothing or beyond a half turn, a threshold outside 0 … 1. Before, such a sensor
+        /// was taken (its counts silently clipped) and read a distance below its own least as valid.
+        /// </summary>
+        public static void Check(SensorSpec spec)
+        {
+            var p = spec.Params;
+            double? Opt(string name, double min, double max) => J.Num(p, name, min, max);
+            void Whole(string name, int min, int max)
+            {
+                if (J.Num(p, name) is { } v && (v < min || v > max || Math.Abs(v - Math.Round(v)) > 1e-9))
+                    throw ApiException.BadParam(name, "must be a whole number within " + min + " … " + max);
+            }
+
+            foreach (var name in new[] { "noise", "noise_vertical", "accel_noise", "gyro_noise", "filter_tau" }) Opt(name, 0, 1e6);
+            Opt("threshold", 0, 1);
+            Opt("rate_hz", 1e-3, 1e5);
+            Whole("samples", 1, 4096);
+            Whole("layers", 1, 64);
+            Whole("width", 1, 640);
+            Whole("height", 1, 480);
+            if (J.Num(p, "fov_deg") is { } fov && (fov <= 0 || fov >= 180)) throw ApiException.BadParam("fov_deg", "must be above 0 and below 180 (°)");
+            Opt("vfov_deg", 0, 180);
+            Opt("origin_lat", -90, 90);
+            Opt("origin_lon", -180, 180);
+            bool lidar = string.Equals(spec.Type, "lidar", StringComparison.OrdinalIgnoreCase);
+            bool ranged = lidar || string.Equals(spec.Type, "range", StringComparison.OrdinalIgnoreCase);
+            if (ranged || p.ContainsKey("range_min") || p.ContainsKey("range_max"))
+            {
+                double rmin = Opt("range_min", 0, 1e5) ?? (lidar ? 0.05 : 0.02);
+                double rmax = J.Num(p, "range_max") is { } m ? m : lidar ? 8.0 : string.Equals(spec.Type, "range", StringComparison.OrdinalIgnoreCase) ? 4.0 : 20.0;
+                if (rmax <= 0 || rmax > 1e5) throw ApiException.BadParam("range_max", "must be above 0 and at most 100 km (m)");
+                if (rmin >= rmax)
+                    throw ApiException.BadParam(p.ContainsKey("range_min") ? "range_min" : "range_max",
+                        "range_min (" + rmin.ToString(System.Globalization.CultureInfo.InvariantCulture) + " m) must be below range_max (" + rmax.ToString(System.Globalization.CultureInfo.InvariantCulture) + " m)");
+            }
+
+            if (lidar)
+            {
+                double a0 = J.Num(p, "angle_min") ?? -Math.PI, a1 = J.Num(p, "angle_max") ?? Math.PI;
+                if (a0 >= a1) throw ApiException.BadParam("angle_min", "angle_min must be below angle_max (rad)");
+                if (a1 - a0 > 2 * Math.PI + 1e-9) throw ApiException.BadParam("angle_max", "the scan spans at most a full turn (2π rad)");
+            }
+        }
+
         public ISimSensor Add(SensorSpec spec)
         {
+            Check(spec);
             if (string.IsNullOrWhiteSpace(spec.Name)) spec.Name = spec.Type + (_specs.Count(s => s.Type == spec.Type) + 1);
             if (spec.Object != null && !_runner.TryGetBody(spec.Object, out _)) throw ApiException.Missing("object", spec.Object);
             var sensor = Create(spec);
@@ -398,8 +446,8 @@ namespace RobotTwin.CoreSim.Automation
         {
         }
 
-        private int Samples => Math.Max(1, Math.Min(4096, (int)Spec.Num("samples", 360)));
-        private int Layers => Math.Max(1, Math.Min(64, (int)Spec.Num("layers", 1)));
+        private int Samples => (int)Spec.Num("samples", 360);   // [sensor-check] 1 … 4096, refused outside (SensorRegistry.Check)
+        private int Layers => (int)Spec.Num("layers", 1);   // 1 … 64
         private double AngleMin => Spec.Num("angle_min", -Math.PI);
         private double AngleMax => Spec.Num("angle_max", Math.PI);
         private double Increment => Samples > 1 ? (AngleMax - AngleMin) / (Math.Abs(AngleMax - AngleMin - 2 * Math.PI) < 1e-6 ? Samples : Samples - 1) : 0;
@@ -471,16 +519,21 @@ namespace RobotTwin.CoreSim.Automation
         public override JsonObject Read()
         {
             if (!TryPose(out var p, out var q, out _)) return new JsonObject { ["valid"] = false };
-            double rmax = Spec.Num("range_max", 4.0);
+            double rmax = Spec.Num("range_max", 4.0), rmin = Spec.Num("range_min", 0.02);
             bool hit = Runner.Raycast(p, q.Rotate(Vec3.UnitX), rmax, J.Bool(Spec.Params, "ignore_own", true) ? Spec.Object : null, out var h);
+            double r = hit ? h.Distance + Noise.Gaussian(Spec.Num("noise", 0)) : double.NaN;
+            // [sensor-check] closer than its least the sensor gives no distance (a real one reads nothing or garbage there):
+            // not valid, said why; nothing within its most: valid, no distance (sensor_msgs/Range's convention)
+            string status = !hit || r > rmax ? "no_return" : r < rmin ? "below_min" : "ok";
             return new JsonObject
             {
-                ["valid"] = true,
+                ["valid"] = status != "below_min",
+                ["status"] = status,
                 ["frame"] = Name,
-                ["range"] = hit ? J.N(h.Distance + Noise.Gaussian(Spec.Num("noise", 0))) : null,
-                ["range_min"] = J.N(Spec.Num("range_min", 0.02)),
+                ["range"] = status == "ok" ? J.N(r) : null,
+                ["range_min"] = J.N(rmin),
                 ["range_max"] = J.N(rmax),
-                ["hit_object"] = hit ? (h.Body?.Tag as WorldObject)?.Id ?? h.Body?.Id : null
+                ["hit_object"] = status == "ok" ? (h.Body?.Tag as WorldObject)?.Id ?? h.Body?.Id : null
             };
         }
     }
@@ -530,8 +583,8 @@ namespace RobotTwin.CoreSim.Automation
             _output = output;
         }
 
-        private int Width => Math.Max(1, Math.Min(640, (int)Spec.Num("width", 64)));
-        private int Height => Math.Max(1, Math.Min(480, (int)Spec.Num("height", 48)));
+        private int Width => (int)Spec.Num("width", 64);   // [sensor-check] 1 … 640, refused outside (SensorRegistry.Check)
+        private int Height => (int)Spec.Num("height", 48);   // 1 … 480
 
         public override JsonObject Describe()
         {

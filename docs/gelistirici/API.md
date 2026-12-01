@@ -308,13 +308,15 @@ Sanal sensör türleri (`sensor.add`), varsayılanlarıyla:
 | `gps` | `origin_lat`=41,0082, `origin_lon`=28,9784, `origin_alt`=40, `noise`=0 m, `noise_vertical` | `latitude`, `longitude`, `altitude`, `position_enu`, `velocity_enu`, `covariance_diagonal` (x = doğu, y = kuzey) |
 | `odometry` / `pose` | `noise`=0 | `position`, `orientation`, `rpy`, `linear_velocity` / `angular_velocity` (gövde çerçevesi, ROS odometrisi), `linear_velocity_world` |
 | `lidar` | `samples`=360, `angle_min`=−π, `angle_max`=π, `range_min`=0,05, `range_max`=8, `layers`=1, `vfov_deg`, `noise`=0, `ignore_own`=true | LaserScan alanları: `angle_min/max/increment`, `range_min/max`, `ranges` (null = dönüş yok; 3B'de `layers × samples` değer) |
-| `range` | `range_max`=4, `noise` | `range` (null = hiçbir şey), `hit_object` |
+| `range` | `range_min`=0.02, `range_max`=4, `noise` | `range` (null = uzaklık yok), `status`: `ok`, `below_min` (`range_min`'den yakın: `valid` false) ya da `no_return` (`range_max` içinde bir şey yok), `hit_object` |
 | `camera` | `width`=64, `height`=48 (≤640×480), `fov_deg`=60, `range_max`=20 | `encoding` "rgb8", `width`, `height`, `step`, `fx`, `fy`, `cx`, `cy`, `data` (base64, sol üstten satır sırasıyla) |
 | `depth` | kamera gibi | `encoding` "32FC1" (little-endian float32 metre, +inf = hiçbir şey) |
 | `segmentation` | kamera gibi | `encoding` "mono16" (piksel başına little-endian uint16: sınıfı), görünenlerin `classes`'ı [{id, name}]: 0 hiçbir şey, 1 zemin, sonra kart, bileşen, gövde, model … (her seferinde aynı numaralar) |
 | `instance` | kamera gibi | `encoding` "mono16" (her pikselin nesnesi; zemin ve gökyüzü 0), `instances` [{id, object, name}]: nesne numarasını kareden kareye korur |
 | `pointcloud` | kamera gibi | `encoding` "xyz32" (dünya çerçevesinde little-endian float32 x, y, z, metre), `count` |
 | `line` | `threshold`=0,4, `noise` | `value` (zemin yansıtma: siyah çizgi ≈ 0,06, beyaz ≈ 0,85), `on_line` |
+
+Gerçek bir sensörün olamayacağı bir ayar kırpılmaz, ayarın adı ve nedeniyle reddedilir (`invalid_param`): `range_max`'tan küçük olmayan `range_min`, negatif uzaklık, gürültü ya da hız, 1 … 4096 dışında `samples`, 1 … 64 dışında `layers`, 1 … 640 dışında `width`, 1 … 480 dışında `height` (tam sayı), (0, 180) dışında `fov_deg`, 0 … 1 dışında `threshold`, `angle_max`'tan küçük olmayan `angle_min` ya da 2π'den geniş tarama.
 
 Genişletmek (C#): başka modüller parça sensörlerini `SensorRegistry.RegisterProvider(runner => IEnumerable<ISimSensor>)`, yeni sanal türleri `SensorRegistry.RegisterType("ad", (runner, spec) => ISimSensor)` ile kaydeder; API değişmeden `sensor.list`, `sensor.read`, `sim.step observe` ve ROS köprülerinde görünürler.
 

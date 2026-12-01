@@ -10431,7 +10431,13 @@
   "Ara": "Search",
   "Eşleşen öğe yok": "No matching item",
   "Evet": "Yes",
-  "Hayır": "No"
+  "Hayır": "No",
+  "Pist fırçası: zemine sürükleyerek bant çiz": "Track brush: draw a tape on the floor",
+  "Sol tuşla zemine çizin: her çizgi yumuşatılıp 19 mm mat bant olur; sağ tuş görünümü döndürür, Esc fırçayı bırakır": "Draw on the floor with the left button: each stroke is smoothed into a 19 mm matte tape; the right button turns the view, Esc puts the brush away",
+  "Pist fırçası: zemine sol tuşla çizin · Esc bitirir": "Track brush: draw on the floor with the left button · Esc ends",
+  "Pist fırçası bırakıldı": "Track brush put away",
+  "Pist fırçası: zemine sol tuşla çizin (yumuşatılıp bant olur) · sağ: kaydır · Esc: fırçayı bırak": "Track brush: draw on the floor with the left button (smoothed into a tape) · right: pan · Esc: put the brush away",
+  "Bant çizildi": "Tape drawn"
  },
  "patterns": {
   "'{…}' çalışma alanı silindi": "Workspace '{0}' deleted",
