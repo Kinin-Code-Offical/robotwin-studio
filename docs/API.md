@@ -183,7 +183,7 @@ total time gives the same poses however it is cut into calls.
 
 | Method | Params | Result |
 |---|---|---|
-| `world.load` | one of `path` (.rwworld / .rwproj), `example`, `world_json`; `seed`=0, `firmware`=true, `network`=false (the world's Modbus TCP and OPC UA servers open while it runs, on the addresses and ports their modules give: a PLC or SCADA program reads and drives them as real modules), `max_step`=2e-4, `rel_tol`=1e-3, `damage`=true, `geometry` (baked JSON path), `environment` (world mode: `{track: "oval"\|"eight"\|"none", track_scale, friction, gravity, ambient_c, obstacles: [{x, y, size_x, size_y, height}], clear_obstacles}`), `arena` (vehicle mode: `oval`, `eight`, `obstacles`, `empty` …), `sensors` (list of `sensor.add` params) | same as `world.describe` |
+| `world.load` | one of `path` (.rwworld / .rwproj), `example`, `world_json`, `project_data` (a .rwproj in base64); `seed`=0, `firmware`=true, `network`=false (the world's Modbus TCP and OPC UA servers open while it runs, on the addresses and ports their modules give: a PLC or SCADA program reads and drives them as real modules), `max_step`=2e-4, `rel_tol`=1e-3, `damage`=true, `geometry` (baked JSON path), `environment` (world mode: `{track: "oval"\|"eight"\|"none", track_scale, friction, gravity, ambient_c, obstacles: [{x, y, size_x, size_y, height}], clear_obstacles}`), `arena` (vehicle mode: `oval`, `eight`, `obstacles`, `empty` …), `sensors` (list of `sensor.add` params) | same as `world.describe` |
 | `parts.list` | `query?`, `category?`, `max`=200 | what can be added: the catalogue's ready parts (a TT motor, a 4×AA pack) and its bare parts, `[{id, name, category, part, pins[]}]` |
 | `world.edit` | `ops`: a list of edits (below), at most 500 | `{ids, world}`: the id each edit made or touched, and `world.describe`. All of them or none: an edit that fails leaves the loaded world as it was; when they all take, the world is built again from its start with the load's settings (seed, firmware, solver) |
 | `world.reset` | `seed?`, `randomize?: {position: σ m, yaw_deg: σ}`, `observe?: [names]` | `{time: 0, seed, observation?}` — rebuilds circuit, firmware and physics; added sensors stay; actuator commands are cleared |
@@ -428,7 +428,37 @@ Arming in altitude mode centres the throttle (0.5) and holds the current height 
 | `firmware.enable` | `enabled` | status — resets the run |
 | `circuit.voltage` | `node`: net name, or `object:pin` in a world | volts (null if unknown) |
 | `circuit.part` | `ref`: component object id, `object/R2` (part on a board), or a refdes | `devices` (id, type, failed, failure, `signals`: I, V, P, T …), `temperature`, `failed` |
-| `circuit.signals` | `prefix`, `max`=500 | raw solver signals |
+| `circuit.signals` | `prefix`, `max`=500 | `circuit.signals` | `prefix`, `max`=500 | raw solver signals |
+
+### Building a circuit
+
+A circuit is built as a draft, part by part, its pins joined by net labels at their tips as the schematic editor joins
+them; it is read back as a netlist with the electrical-rule check, run as the session's simulation and saved as a
+project the app opens.
+
+| Method | Params | Result |
+|---|---|---|
+| `circuit.new` | `title?` | the draft (as `circuit.netlist`) — an empty one |
+| `circuit.open` | `path?` (.rwproj) | the draft — the project, or with no path the circuit loaded now |
+| `circuit.edit` | `ops` (all or none, at most 500) | the draft and `results` (each edit's designator or net) |
+| `circuit.netlist` | – | `title`, `parts` [{`ref`, `part`, `preset`, `params`, `pins` {pin: net or null}}], `nets` [{`name`, `ground`, `pins` ["R1.A" …]}], `unconnected`, `warnings`, `erc` [{`severity`, `code`, `message`, `ref`, `net`}], `firmware` [{`board`, `file`, `target`, `hex`, `source`}] |
+| `circuit.run` | as `world.load`: `seed`, `firmware`, `ambient`, `max_step`, `rel_tol`, `damage`, `sensors` | as `world.describe` — the draft loaded as the simulation; a snapshot taken after it restores this circuit |
+| `circuit.save` | `path` (.rwproj) | the full path |
+
+| `op` | Fields |
+|---|---|
+| `add_part` | `part` (a part or a ready part from `parts.list`: `resistor`, `led5-red`, `bat-9v`, `arduino-uno` …), `ref?` (else the next free one: R1, R2 …), `params?` (`{resistance: "4k7"}`), `x?`, `y?` (grid; else to the right of the others), `rotation?` (90° steps) |
+| `connect` | `a`, `b` as `REF.PIN` (`"R1.A"`, `"U1.D13"`; a pin by its name or pad), `net?` (else the net one of them is on, or N1, N2 …) |
+| `net` | `pins` (or `pin`), `name` — the pins on that net; `GND` is the ground |
+| `disconnect` | `pin` — its labels taken off |
+| `set` | `ref`, `params?` (null takes one off), `new_ref?`, `x?`, `y?`, `rotation?` (its nets go with it) |
+| `remove` | `ref` (its labels and code go with it) |
+| `firmware` | `board`, `path` (.hex, or .ino for an ESP32, an RP2040 or an STM32) or `hex` / `source`; neither takes the code off |
+
+Two named nets are never joined (`net_conflict`: joining 5V and GND would short them; disconnect one first); a part placed
+on another's pin, a label or a wire is refused (it would join it by chance). `world.load` takes a project's .rwproj bytes in
+base64 too (`project_data`). In Python: `sim.new_circuit()`, `sim.circuit_edit([...])`, `sim.run_circuit()`,
+`sim.save_circuit("led.rwproj")`.
 
 ## MCP server (AI assistants)
 
@@ -459,6 +489,7 @@ report with its video) and `diagnose` (reproduce a problem, find its cause, test
 | `events` | failures with their area, warnings, collisions, the boards' messages |
 | `save_state`, `restore_state` | keeps the run as it is now and brings it back to the bit, to try another way from the same point |
 | `solver_profile` | which solver holds the run back: each one's milliseconds per simulated second and share |
+| `build_circuit`, `run_circuit` | builds a circuit part by part, pin to pin (all or none; its netlist and rule check back), then runs it as the simulation and saves it as a .rwproj |
 | `run_experiment` | a designed experiment on the loaded world: factors, seeded repeats, metrics with their criteria; the verdict and every run |
 | `run_analysis`, `list_channels`, `plot_channels` | records a run as the app's render does, lists its channels, charts them as a picture |
 | `render_replay`, `replay_video` | the recorded run at a second as a picture (painted by a field), or as an animated GIF |

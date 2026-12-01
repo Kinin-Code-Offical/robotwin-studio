@@ -57,6 +57,7 @@ report with its video, `diagnose` reproduces a problem, finds its cause and test
 | Get its reports | `analysis.report`, `analysis.export` (HTML or JSON) | `analysis_report`, `export_report` |
 | Run an experiment | `experiment.run` | `run_experiment` |
 | See which solver is slow | `sim.profile` | `solver_profile` |
+| Build a circuit pin to pin, check it, run and save it | `circuit.new`, `circuit.edit`, `circuit.netlist`, `circuit.run`, `circuit.save` | `build_circuit`, `run_circuit` |
 
 ## Good habits for an agent
 

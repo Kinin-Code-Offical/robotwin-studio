@@ -72,6 +72,8 @@ namespace RobotTwin.CoreSim.Automation
             "hello", "ping", "methods", "shutdown", "world.load", "world.describe", "world.save", "world.export_geometry", "parts.list",
             "sim.status", "sim.cancel", "sim.snapshot", "sim.restore", "sim.snapshots", "sim.forget", "events.codes",
             "events.subscribe", "events.unsubscribe", "render.frame", "experiment.run",
+            // [d12-6] the circuit draft is not the run: building it again on a restore would build it twice
+            "circuit.new", "circuit.open", "circuit.edit", "circuit.netlist", "circuit.save", "circuit.run",
         };
 
         private static bool Journaled(string method) => !Pure.Contains(method) && !method.StartsWith("analysis.", StringComparison.Ordinal);

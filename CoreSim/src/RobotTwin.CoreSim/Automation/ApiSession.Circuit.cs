@@ -1,0 +1,460 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+using RobotTwin.CoreSim.Design;
+using RobotTwin.CoreSim.Formats;
+
+namespace RobotTwin.CoreSim.Automation
+{
+    /// <summary>
+    /// [d12-6] A circuit built through the API: a draft schematic that parts are added to and joined pin to pin
+    /// (circuit.new, circuit.open, circuit.edit), read back as its netlist with the electrical-rule check (circuit.netlist),
+    /// run as the session's simulation (circuit.run) and saved as a project the app opens (circuit.save). Pins are joined
+    /// by net labels at their tips, the way the schematic editor's labels join them; a net named GND is the ground.
+    /// </summary>
+    public sealed partial class ApiSession
+    {
+        private ProjectPackage? _draft;
+
+        private ProjectPackage Draft => _draft ?? throw new ApiException(ApiException.NotLoaded, "No circuit draft: call circuit.new or circuit.open first", "no_draft");
+
+        /// <summary>The names the API gives a net when none is asked for: N1, N2 …</summary>
+        private static readonly Regex AutoNet = new Regex(@"^N\d+$", RegexOptions.CultureInvariant);
+
+        private void AddCircuitMethods()
+        {
+            Add("circuit.new", "{title?} → taslak — boş bir devre taslağı; circuit.edit ile kurulur", p =>
+            {
+                var pkg = new ProjectPackage();
+                if (J.Str(p, "title") is { } title && title.Trim().Length > 0) pkg.Schematic.Title = title.Trim();
+                pkg.Schematic.EnsureProjectId();
+                _draft = pkg;
+                return DraftJson(pkg);
+            });
+            Add("circuit.open", "{path?} → taslak — bir .rwproj'u ya da (path yoksa) yüklü devreyi taslak olarak açar", p =>
+            {
+                ProjectPackage pkg;
+                if (J.Str(p, "path") is { } path)
+                {
+                    path = SafePath(path, ".rwproj", ".rwpkg");
+                    if (!File.Exists(path)) throw ApiException.Missing("file", path);
+                    pkg = ProjectPackage.Load(path);
+                }
+                else if (Runner is CircuitRunner cr)
+                {
+                    pkg = CopyOf((cr.Package ?? new ProjectPackage()).WithSchematic(cr.Schematic));
+                }
+                else
+                {
+                    throw ApiException.BadParam("path", "a .rwproj to open, or a circuit loaded (circuit.run, or world.load of a project)");
+                }
+
+                pkg.Schematic.EnsurePartUids();
+                _draft = pkg;
+                return DraftJson(pkg);
+            });
+            Add("circuit.edit", "{ops:[{op: add_part|set|remove|connect|net|disconnect|firmware, …}]} → {results[], parts, nets, …} — hep ya da hiç", CircuitEdit);
+            Add("circuit.netlist", "→ {title, parts[{ref, part, params, pins{pin: net}}], nets[{name, ground, pins[]}], unconnected[], warnings[], erc[], firmware[]}", p => DraftJson(Draft));
+            Add("circuit.run", "{seed?, firmware?, ambient?, max_step?, rel_tol?, damage?, sensors?[]} → describe — taslağı oturumun simülasyonu olarak yükler", p =>
+            {
+                // loaded the way world.load loads a project, its bytes in the load's own settings: a snapshot taken
+                // from here on restores this circuit, not the draft as it is later
+                var load = p == null ? new JsonObject() : (JsonObject)p.DeepClone();
+                foreach (var key in new[] { "path", "example", "world_json" }) load.Remove(key);
+                load["project_data"] = Convert.ToBase64String(Draft.ToBytes());
+                Load(load);
+                _journal.Clear();
+                _profileMark = null;
+                return R.Describe();
+            });
+            Add("circuit.save", "{path} → path — taslağı .rwproj olarak kaydeder (uygulamada açılır)", p =>
+            {
+                string path = SafePath(J.ReqStr(p, "path"), ProjectPackage.Extension);
+                Draft.Save(path);
+                return path;
+            });
+        }
+
+        private static ProjectPackage CopyOf(ProjectPackage pkg) => ProjectPackage.FromBytes(pkg.ToBytes());
+
+        /// <summary>The edits on a copy of the draft; the copy takes its place only when every one of them took.</summary>
+        private JsonNode CircuitEdit(JsonObject? p)
+        {
+            var draft = Draft;
+            if (!(J.Get(p, "ops") is JsonArray ops) || ops.Count == 0) throw ApiException.BadParam("ops", "expected a list of edits");
+            if (ops.Count > 500) throw ApiException.BadParam("ops", "at most 500 edits in one request");
+            var pkg = CopyOf(draft);
+            var results = new JsonArray();
+            for (int i = 0; i < ops.Count; i++)
+            {
+                if (!(ops[i] is JsonObject op)) throw ApiException.BadParam("ops[" + i + "]", "expected an edit (an object)");
+                try
+                {
+                    results.Add(CircuitOp(pkg, op));
+                }
+                catch (ApiException ex)
+                {
+                    throw new ApiException(ex.Code, "ops[" + i + "]: " + ex.Message, ex.Reason, ex.Param);
+                }
+            }
+
+            _draft = pkg;
+            var r = DraftJson(pkg);
+            r["results"] = results;
+            return r;
+        }
+
+        private JsonNode? CircuitOp(ProjectPackage pkg, JsonObject op)
+        {
+            var lib = _host.Library;
+            var doc = pkg.Schematic;
+            string kind = J.ReqStr(op, "op");
+            switch (kind)
+            {
+                case "add_part":
+                {
+                    string id = J.ReqStr(op, "part");
+                    var preset = lib.FindPreset(id);
+                    var def = lib.Find(preset?.PartId ?? id) ?? throw ApiException.Missing("part", id);
+                    var part = new SchematicPart { Uid = Schematic.NewPartUid(), PartId = def.Id, PresetId = preset?.Id, Rotation = RotationOf(op, 0) };
+                    part.RefDes = J.Str(op, "ref") is { } wanted ? FreeRef(doc, wanted, null) : NextRef(doc, def.RefPrefix);
+                    SetParams(part, op);
+                    part.Position = J.Has(op, "x") || J.Has(op, "y") ? PlaceAt(op, new GridPoint(0, 0)) : FreeSpot(doc, part, def);
+                    CheckClear(doc, part, def);
+                    doc.Parts.Add(part);
+                    return part.RefDes;
+                }
+
+                case "set":
+                {
+                    var part = PartOf(doc, J.ReqStr(op, "ref"));
+                    var def = lib.Find(part.PartId) ?? throw ApiException.Missing("part", part.PartId);
+                    if (J.Str(op, "new_ref") is { } renamed)
+                    {
+                        string old = part.RefDes;
+                        part.RefDes = FreeRef(doc, renamed, part);
+                        foreach (var f in pkg.Firmware.Where(f => string.Equals(f.BoardRefDes, old, StringComparison.OrdinalIgnoreCase))) f.BoardRefDes = part.RefDes;
+                    }
+
+                    SetParams(part, op);
+                    if (J.Has(op, "x") || J.Has(op, "y") || J.Has(op, "rotation"))
+                    {
+                        // the labels at its pins go with it, so it stays on its nets
+                        var labels = def.Pins.Select(pin => LabelsAt(doc, part, Tip(part, pin)).ToList()).ToList();
+                        part.Position = PlaceAt(op, part.Position);
+                        part.Rotation = RotationOf(op, part.Rotation);
+                        for (int i = 0; i < def.Pins.Count; i++)
+                            foreach (var l in labels[i]) l.Position = Tip(part, def.Pins[i]);
+                        CheckClear(doc, part, def);
+                    }
+
+                    return part.RefDes;
+                }
+
+                case "remove":
+                {
+                    var part = PartOf(doc, J.ReqStr(op, "ref"));
+                    if (lib.Find(part.PartId) is { } def)
+                        foreach (var pin in def.Pins)
+                            foreach (var l in LabelsAt(doc, part, Tip(part, pin)).ToList()) doc.Labels.Remove(l);
+                    doc.Parts.Remove(part);
+                    pkg.Firmware.RemoveAll(f => string.Equals(f.BoardRefDes, part.RefDes, StringComparison.OrdinalIgnoreCase));
+                    return part.RefDes;
+                }
+
+                case "connect":
+                {
+                    var a = PinOf(doc, J.ReqStr(op, "a"), "a");
+                    var b = PinOf(doc, J.ReqStr(op, "b"), "b");
+                    if (a.Part == b.Part && a.Pin == b.Pin) throw ApiException.BadParam("b", "a pin is joined to another pin, not to itself");
+                    return Join(doc, new[] { a, b }, NetName(op, "net", false), "b");
+                }
+
+                case "net":
+                {
+                    var names = J.Get(op, "pins") is JsonArray list ? list.Select(x => x?.GetValue<string>() ?? string.Empty).ToList()
+                        : J.Str(op, "pin") is { } one ? new List<string> { one } : throw ApiException.BadParam("pins", "the pins to put on the net (\"pins\": [\"R1.B\", …] or \"pin\")");
+                    if (names.Count == 0 || names.Count > 500) throw ApiException.BadParam("pins", "1 … 500 pins");
+                    var pins = names.Select((x, i) => PinOf(doc, x, "pins[" + i + "]")).ToList();
+                    return Join(doc, pins, NetName(op, "name", true), "pins");
+                }
+
+                case "disconnect":
+                {
+                    var (part, pin) = PinOf(doc, J.ReqStr(op, "pin"), "pin");
+                    var at = LabelsAt(doc, part, Tip(part, pin)).ToList();
+                    foreach (var l in at) doc.Labels.Remove(l);
+                    return at.Count;
+                }
+
+                case "firmware":
+                    return SetFirmware(pkg, op);
+
+                default:
+                    throw ApiException.BadParam("op", "one of add_part | set | remove | connect | net | disconnect | firmware");
+            }
+        }
+
+        // ------------------------------------------------------------------ parts
+
+        private static SchematicPart PartOf(Schematic doc, string refDes) =>
+            doc.Parts.FirstOrDefault(x => string.Equals(x.RefDes, refDes.Trim(), StringComparison.OrdinalIgnoreCase)) ?? throw ApiException.Missing("part", refDes);
+
+        private static string NextRef(Schematic doc, string prefix)
+        {
+            if (string.IsNullOrEmpty(prefix)) prefix = "U";
+            int last = doc.Parts.Where(x => string.Equals(Annotator.Prefix(x.RefDes), prefix, StringComparison.OrdinalIgnoreCase))
+                .Select(x => Annotator.Number(x.RefDes) ?? 0).DefaultIfEmpty(0).Max();
+            return prefix + (last + 1).ToString(CultureInfo.InvariantCulture);
+        }
+
+        private static string FreeRef(Schematic doc, string wanted, SchematicPart? self)
+        {
+            string r = wanted.Trim();
+            if (r.Length == 0 || r.Length > 32 || r.Any(c => char.IsWhiteSpace(c) || c == '.' || c == '"'))
+                throw ApiException.BadParam("ref", "a designator of 1 … 32 characters without spaces or dots (\"R1\", \"U2\")");
+            if (doc.Parts.Any(x => x != self && string.Equals(x.RefDes, r, StringComparison.OrdinalIgnoreCase)))
+                throw ApiException.BadParam("ref", "'" + r + "' is taken");
+            return r;
+        }
+
+        private static int RotationOf(JsonObject op, int current)
+        {
+            if (!(J.Int(op, "rotation") is int deg)) return current;
+            if (deg % 90 != 0) throw ApiException.BadParam("rotation", "a multiple of 90 (degrees, counter-clockwise)");
+            return ((deg % 360) + 360) % 360;
+        }
+
+        private static GridPoint PlaceAt(JsonObject op, GridPoint current) =>
+            new GridPoint(Math.Round(J.Num(op, "x", -1e5, 1e5) ?? current.X), Math.Round(J.Num(op, "y", -1e5, 1e5) ?? current.Y));
+
+        /// <summary>To the right of every part there is, a gap between, on the grid: its pins touch nothing by chance.</summary>
+        private GridPoint FreeSpot(Schematic doc, SchematicPart part, PartDefinition def)
+        {
+            if (doc.Parts.Count == 0 && doc.Labels.Count == 0 && doc.Wires.Count == 0) return new GridPoint(0, 0);
+            part.Position = new GridPoint(0, 0);
+            var own = SchematicEditing.PartBounds(part, def);
+            double right = double.MinValue;
+            foreach (var other in doc.Parts) right = Math.Max(right, SchematicEditing.PartBounds(other, _host.Library.Find(other.PartId)).MaxX);
+            foreach (var l in doc.Labels) right = Math.Max(right, l.Position.X + 4);   // a label's text runs to its right
+            foreach (var w in doc.Wires)
+                foreach (var pt in w.Points) right = Math.Max(right, pt.X);
+            return new GridPoint(Math.Ceiling(right + 6 - own.MinX), 0);
+        }
+
+        /// <summary>A part's pins land on nothing of another's: no pin tip, label or wire, or they would join by chance.</summary>
+        private void CheckClear(Schematic doc, SchematicPart part, PartDefinition def)
+        {
+            var lib = _host.Library;
+            var taken = new Dictionary<GridPoint, string>();
+            foreach (var (other, pin, at) in doc.PinPositions(lib))
+                if (other != part && other.Sheet == part.Sheet) taken[at] = other.RefDes + "." + pin.Name;
+            foreach (var pin in def.Pins)
+            {
+                var tip = Tip(part, pin);
+                string? what = taken.TryGetValue(tip, out var hit) ? "the pin " + hit
+                    : doc.Labels.FirstOrDefault(l => l.Sheet == part.Sheet && l.Position.Equals(tip)) is { } label ? "the label " + label.Name
+                    : SchematicEditing.WiresThrough(doc, tip, part.Sheet).Count > 0 ? "a wire" : null;
+                if (what != null)
+                    throw ApiException.BadParam("x", part.RefDes + "." + pin.Name + " would sit on " + what + " at (" + J.N(tip.X) + ", " + J.N(tip.Y) + "); place it elsewhere or leave x and y out");
+            }
+        }
+
+        private static void SetParams(SchematicPart part, JsonObject op)
+        {
+            if (!(J.Get(op, "params") is { } raw)) return;
+            if (!(raw is JsonObject ps)) throw ApiException.BadParam("params", "expected {name: value}");
+            foreach (var kv in ps)
+            {
+                if (kv.Value == null) part.Parameters.Remove(kv.Key);   // null takes an override off: the preset's or the part's value again
+                else if (kv.Value is JsonValue v && v.TryGetValue(out double d))
+                {
+                    if (!double.IsFinite(d)) throw ApiException.BadParam("params." + kv.Key, "must be a finite number");
+                    part.Parameters[kv.Key] = d.ToString("R", CultureInfo.InvariantCulture);
+                }
+                else if (kv.Value is JsonValue b && b.TryGetValue(out bool flag)) part.Parameters[kv.Key] = flag ? "true" : "false";
+                else if (kv.Value is JsonValue s && s.TryGetValue(out string? text)) part.Parameters[kv.Key] = text ?? string.Empty;
+                else throw ApiException.BadParam("params." + kv.Key, "a number, true or false, a text (\"4k7\", \"10u\") or null");
+            }
+        }
+
+        // ------------------------------------------------------------------ pins and nets
+
+        private static GridPoint Tip(SchematicPart part, PinDefinition pin) => part.Transform(pin.X, pin.Y);
+
+        private (SchematicPart Part, PinDefinition Pin) PinOf(Schematic doc, string text, string param)
+        {
+            int dot = text.IndexOf('.');
+            if (dot <= 0 || dot == text.Length - 1) throw ApiException.BadParam(param, "a pin as \"REF.PIN\" (\"R1.A\", \"U1.D9\"), not '" + text + "'");
+            string refDes = text.Substring(0, dot).Trim(), name = text.Substring(dot + 1).Trim();
+            var part = PartOf(doc, refDes);
+            var def = _host.Library.Find(part.PartId) ?? throw ApiException.Missing("part", part.PartId);
+            var pin = def.Pins.FirstOrDefault(x => string.Equals(x.Name, name, StringComparison.OrdinalIgnoreCase))
+                ?? def.Pins.FirstOrDefault(x => string.Equals(x.Pad, name, StringComparison.OrdinalIgnoreCase))
+                ?? throw new ApiException(ApiException.NotFound, "Pin '" + name + "' not found on " + part.RefDes + " (" + def.Id + "); its pins: "
+                    + string.Join(", ", def.Pins.Select(x => x.Name)), "unknown_pin", param);
+            return (part, pin);
+        }
+
+        private static IEnumerable<NetLabel> LabelsAt(Schematic doc, SchematicPart part, GridPoint tip) =>
+            doc.Labels.Where(l => l.Sheet == part.Sheet && l.Position.Equals(tip) && !l.IsDirective);
+
+        private static bool IsGround(string name) => string.Equals(name, "GND", StringComparison.OrdinalIgnoreCase) || name == "0";
+
+        private static string? NetName(JsonObject op, string key, bool required)
+        {
+            string? name = required ? J.ReqStr(op, key) : J.Str(op, key);
+            if (name == null) return null;
+            name = name.Trim();
+            if (name.Length == 0 || name.Length > 64 || name.Any(char.IsWhiteSpace)) throw ApiException.BadParam(key, "a net name of 1 … 64 characters without spaces (\"5V\", \"GND\", \"LED_A\")");
+            return name;
+        }
+
+        /// <summary>
+        /// Puts the pins on one net: the nets they are on already join it, and a pin on no net gets the net's label at its tip.
+        /// Two named nets (5V and GND) are never joined by it: that would short them; an API-named one (N3) joins freely.
+        /// </summary>
+        private static string Join(Schematic doc, IList<(SchematicPart Part, PinDefinition Pin)> pins, string? name, string param)
+        {
+            var tips = pins.Select(x => (x.Part, Tip: Tip(x.Part, x.Pin), Text: x.Part.RefDes + "." + x.Pin.Name)).ToList();
+            var on = tips.SelectMany(t => LabelsAt(doc, t.Part, t.Tip).Select(l => (Net: l.Name.Trim(), t.Text)))
+                .GroupBy(x => x.Net, StringComparer.OrdinalIgnoreCase).Select(g => (Net: g.Key, Pin: g.First().Text)).ToList();
+            var named = on.Where(x => !AutoNet.IsMatch(x.Net)).ToList();
+            if (name != null && !AutoNet.IsMatch(name)) named.Insert(0, (name, "the net asked for"));
+            var distinct = named.GroupBy(x => x.Net, StringComparer.OrdinalIgnoreCase).Select(g => g.First()).ToList();
+            if (distinct.Count > 1)
+                throw new ApiException(ApiException.InvalidParams, "Joining them would short " + string.Join(" and ", distinct.Select(x => x.Net + " (" + x.Pin + ")"))
+                    + "; disconnect one first", "net_conflict", param);
+
+            string target = name ?? distinct.Select(x => x.Net).FirstOrDefault() ?? on.Select(x => x.Net).FirstOrDefault() ?? NextNet(doc);
+            foreach (var (net, _) in on)
+            {
+                if (string.Equals(net, target, StringComparison.OrdinalIgnoreCase)) continue;
+                foreach (var l in doc.Labels.Where(l => string.Equals(l.Name.Trim(), net, StringComparison.OrdinalIgnoreCase))) l.Name = target;
+            }
+
+            foreach (var (part, tip, _) in tips)
+            {
+                if (LabelsAt(doc, part, tip).Any(l => string.Equals(l.Name.Trim(), target, StringComparison.OrdinalIgnoreCase))) continue;
+                // a pin on a sub-sheet joins the others by a global label: a local one joins only its own sheet
+                doc.Labels.Add(new NetLabel { Name = target, Position = tip, Sheet = part.Sheet, Global = part.Sheet != null });
+            }
+
+            return target;
+        }
+
+        private static string NextNet(Schematic doc)
+        {
+            var used = new HashSet<string>(doc.Labels.Select(l => l.Name.Trim()), StringComparer.OrdinalIgnoreCase);
+            int k = 1;
+            while (used.Contains("N" + k.ToString(CultureInfo.InvariantCulture))) k++;
+            return "N" + k.ToString(CultureInfo.InvariantCulture);
+        }
+
+        // ------------------------------------------------------------------ firmware
+
+        private JsonNode? SetFirmware(ProjectPackage pkg, JsonObject op)
+        {
+            var part = PartOf(pkg.Schematic, J.ReqStr(op, "board"));
+            var def = _host.Library.Find(part.PartId);
+            if (def?.Symbol != SymbolKind.Board) throw ApiException.BadParam("board", part.RefDes + " is not a board that runs code");
+            bool hal = SimRunner.IsHalModelPart(def.Id);
+            string? hex = J.Str(op, "hex"), source = J.Str(op, "source"), file = J.Str(op, "file_name");
+            if (J.Str(op, "path") is { } path)
+            {
+                path = SafePath(path, ".hex", ".ihex", ".ino");
+                if (!File.Exists(path)) throw ApiException.Missing("file", path);
+                if (path.EndsWith(".ino", StringComparison.OrdinalIgnoreCase)) source = File.ReadAllText(path);
+                else hex = File.ReadAllText(path);
+                file ??= Path.GetFileName(path);
+            }
+
+            pkg.Firmware.RemoveAll(f => string.Equals(f.BoardRefDes, part.RefDes, StringComparison.OrdinalIgnoreCase));
+            if (hex == null && source == null) return null;   // no code given: the board's code taken off
+            if (!hal && hex == null)
+                throw ApiException.BadParam("hex", part.RefDes + " (" + def.Id + ") runs a built .hex: build the sketch (the app, or arduino-cli) and give hex or a .hex path");
+            if (hex != null && !hex.TrimStart().StartsWith(":", StringComparison.Ordinal)) throw ApiException.BadParam("hex", "Intel HEX text (lines starting with ':')");
+            pkg.Firmware.Add(new FirmwareSource
+            {
+                BoardRefDes = part.RefDes,
+                BoardUid = part.Uid,
+                Target = def.Id == "arduino-nano" ? "arduino:avr:nano" : hal ? (SimRunner.IsEsp32Part(def.Id) ? "esp32:esp32:esp32" : def.Id) : "arduino:avr:uno",
+                FileName = file ?? (hex != null ? "sketch.hex" : "sketch.ino"),
+                Source = source ?? string.Empty,
+                Hex = hal ? null : hex,
+            });
+            return part.RefDes;
+        }
+
+        // ------------------------------------------------------------------ the draft as JSON
+
+        private JsonObject DraftJson(ProjectPackage pkg)
+        {
+            var lib = _host.Library;
+            var doc = pkg.Schematic;
+            var netlist = doc.BuildNetlist(lib);
+            var parts = new JsonArray();
+            foreach (var part in doc.Parts)
+            {
+                var def = lib.Find(part.PartId);
+                var pins = new JsonObject();
+                foreach (var pin in def?.Pins ?? Enumerable.Empty<PinDefinition>())
+                {
+                    var n = netlist.NetOf(part.RefDes, pin.Name);
+                    pins[pin.Name] = n != null && (n.Connections.Count > 1 || n.IsGround || !n.IsAutoNamed) ? n.Name : null;
+                }
+
+                var row = new JsonObject { ["ref"] = part.RefDes, ["part"] = part.PartId };
+                if (part.PresetId != null) row["preset"] = part.PresetId;
+                var prm = new JsonObject();
+                foreach (var kv in part.Parameters.OrderBy(x => x.Key, StringComparer.Ordinal)) prm[kv.Key] = kv.Value;
+                row["params"] = prm;
+                row["pins"] = pins;
+                parts.Add(row);
+            }
+
+            var nets = new JsonArray();
+            var unconnected = new List<string>();
+            foreach (var n in netlist.Nets.OrderBy(x => x.Name, Annotator.NaturalComparer))
+            {
+                bool joins = n.Connections.Count > 1 || n.IsGround || !n.IsAutoNamed;
+                if (!joins)
+                {
+                    unconnected.AddRange(n.Connections.Select(c => c.ToString()));
+                    continue;
+                }
+
+                nets.Add(new JsonObject { ["name"] = n.Name, ["ground"] = n.IsGround, ["pins"] = J.Strs(n.Connections.Select(c => c.ToString())) });
+            }
+
+            var erc = new JsonArray();
+            foreach (var v in ElectricalRulesChecker.Check(doc, lib))
+            {
+                var row = new JsonObject { ["severity"] = v.SeverityText, ["code"] = v.Code, ["message"] = v.Message };
+                if (v.RefDes != null) row["ref"] = v.RefDes;
+                if (v.Net != null) row["net"] = v.Net;
+                erc.Add(row);
+            }
+
+            var firmware = new JsonArray(pkg.Firmware.Select(f => (JsonNode)new JsonObject
+            {
+                ["board"] = f.BoardRefDes, ["file"] = f.FileName, ["target"] = f.Target, ["hex"] = f.Hex != null, ["source"] = f.Source.Length > 0,
+            }).ToArray());
+
+            return new JsonObject
+            {
+                ["title"] = doc.Title,
+                ["parts"] = parts,
+                ["nets"] = nets,
+                ["unconnected"] = J.Strs(unconnected),
+                ["warnings"] = J.Strs(netlist.Warnings),
+                ["erc"] = erc,
+                ["firmware"] = firmware,
+            };
+        }
+    }
+}

@@ -57,6 +57,7 @@ sorunu yeniden üretir, nedenini bulur ve kaydedilen durumdan bir düzeltmeyi de
 | Raporlarını almak | `analysis.report`, `analysis.export` (HTML ya da JSON) | `analysis_report`, `export_report` |
 | Deney yapmak | `experiment.run` | `run_experiment` |
 | Hangi çözücünün yavaş olduğunu görmek | `sim.profile` | `solver_profile` |
+| Devreyi pinden pine kurmak, denetlemek, çalıştırıp kaydetmek | `circuit.new`, `circuit.edit`, `circuit.netlist`, `circuit.run`, `circuit.save` | `build_circuit`, `run_circuit` |
 
 ## Bir ajan için iyi alışkanlıklar
 

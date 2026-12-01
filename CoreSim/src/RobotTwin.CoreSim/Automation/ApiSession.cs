@@ -344,7 +344,7 @@ namespace RobotTwin.CoreSim.Automation
             });
 
             // ---------------------------------------------------------------- loading
-            Add("world.load", "{path | example | world_json, seed?, firmware?, max_step?, rel_tol?, damage?, geometry?, environment?, arena?, sensors?[]} → describe", p =>
+            Add("world.load", "{path | example | world_json | project_data, seed?, firmware?, max_step?, rel_tol?, damage?, geometry?, environment?, arena?, sensors?[]} → describe", p =>
             {
                 Load(p ?? new JsonObject());
                 _journal.Clear();   // [api-anlik] a snapshot from here on is this world and what is done to it
@@ -358,6 +358,7 @@ namespace RobotTwin.CoreSim.Automation
             AddAnalysisMethods();   // [d12-7] analysis.run, analysis.channels, analysis.channel, analysis.stress (Automation/ApiSession.Analysis.cs)
             AddSnapshotMethods();   // [api-anlik] sim.snapshot, sim.restore, events.subscribe (Automation/ApiSession.Snapshot.cs)
             AddProfileMethods();   // [d6-8] sim.profile (Automation/ApiSession.Profile.cs)
+            AddCircuitMethods();   // [d12-6] circuit.new, circuit.edit, circuit.netlist, circuit.run, circuit.save (Automation/ApiSession.Circuit.cs)
             Add("world.save", "{path} — yüklü dünyayı .rwworld olarak kaydeder (uygulamada açılır)", p =>
             {
                 string path = J.ReqStr(p, "path");
@@ -668,18 +669,23 @@ namespace RobotTwin.CoreSim.Automation
                 }
                 else
                 {
-                    var pkg = ProjectPackage.Load(path);
-                    // [variants-code] a project with a robot assembly runs as a vehicle; a plain circuit runs with its boards' code
-                    if (pkg.Schematic.Assembly == null || pkg.Schematic.Assembly.Kind == VehicleKind.None)
-                    {
-                        runner = new CircuitRunner(pkg.Schematic, pkg, options, J.Num(p, "ambient", 25.0));
-                    }
-                    else
-                    {
-                        ApplyArena(pkg.Schematic, p);
-                        runner = new VehicleRunner(pkg.Schematic, pkg, options);
-                    }
+                    runner = ProjectRunner(ProjectPackage.Load(path), options, p);
                 }
+            }
+            else if (J.Str(p, "project_data") is { } data)
+            {
+                // [d12-6] a project's .rwproj bytes in base64: the circuit built through the API (circuit.run) loads this way
+                ProjectPackage pkg;
+                try
+                {
+                    pkg = ProjectPackage.FromBytes(Convert.FromBase64String(data));
+                }
+                catch (Exception ex) when (ex is FormatException || ex is InvalidDataException || ex is JsonException || ex is IOException)
+                {
+                    throw new ApiException(ApiException.InvalidParams, "'project_data': " + ex.Message, "invalid_project", "project_data");
+                }
+
+                runner = ProjectRunner(pkg, options, p);
             }
             else if (json != null)
             {
@@ -717,7 +723,7 @@ namespace RobotTwin.CoreSim.Automation
             }
             else
             {
-                throw ApiException.BadParam("path", "one of path, example or world_json is required");
+                throw ApiException.BadParam("path", "one of path, example, world_json or project_data is required");
             }
 
             // [api-atomic] The new world is whole, its sensors added, before it takes the old one's place: a sensor that
@@ -743,6 +749,15 @@ namespace RobotTwin.CoreSim.Automation
             Runner?.Dispose();
             Runner = runner;
             _loadParams = (JsonObject)p.DeepClone();
+        }
+
+        /// <summary>[variants-code] A project with a robot assembly runs as a vehicle; a plain circuit runs with its boards' code.</summary>
+        private SimRunner ProjectRunner(ProjectPackage pkg, RunnerOptions options, JsonObject p)
+        {
+            if (pkg.Schematic.Assembly == null || pkg.Schematic.Assembly.Kind == VehicleKind.None)
+                return new CircuitRunner(pkg.Schematic, pkg, options, J.Num(p, "ambient", 25.0));
+            ApplyArena(pkg.Schematic, p);
+            return new VehicleRunner(pkg.Schematic, pkg, options);
         }
 
         private JsonObject AddSensor(SimRunner r, JsonObject? p)

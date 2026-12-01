@@ -2829,13 +2829,13 @@ asamalar:
     not: '0.10''dan taşındı: kalan 14 şablon fiş konumlarını bekliyor (api-fis); onunla birlikte 0.11''de.'
   - id: d12-6
     baslik: Dünya, devre, PCB, CAD ve montajın API'den kurulması
-    ayrinti: 'Dünya JSON''dan yüklenip kaydediliyor, engel ve sanal sensör eklenebiliyor. 1 Aralık''ta dünya API''den kuruluyor: world.edit parça ve gövde ekler, taşır, ayarlar, siler, kablo bağlar ve söker (hep ya da hiç), parts.list eklenebilenleri pinleriyle verir, boş atölye (example: empty) başlangıç olur. Kalan: devre, PCB, CAD ve montajı kurmak.'
+    ayrinti: 'Dünya JSON''dan yüklenip kaydediliyor, engel ve sanal sensör eklenebiliyor. 1 Aralık''ta dünya API''den kuruluyor: world.edit parça ve gövde ekler, taşır, ayarlar, siler, kablo bağlar ve söker (hep ya da hiç), parts.list eklenebilenleri pinleriyle verir, boş atölye (example: empty) başlangıç olur. Devre de API''den kuruluyor: circuit.new ve circuit.edit parça ekler, pinleri REF.PIN olarak birbirine ya da adlı ağa bağlar, ayarlar, siler, karta kodunu verir (hep ya da hiç; adlı iki ağı birleştirmek kısa devre diye reddedilir), circuit.netlist her pinin ağını, boşta kalanları ve elektrik kuralı denetimini verir, circuit.run taslağı simülasyon olarak yükler, circuit.save uygulamanın açtığı .rwproj yazar; MCP''de build_circuit ve run_circuit. Kalan: PCB, CAD ve montajı kurmak.'
     alan: API ve Headless
     oncelik: P1
     durum: kismen
     tarih: 2026-12-01
     dis: '12.6'
-    kanit: docs/API.md:130 (`world.load` ile `world_json`), :133 (`world.save`)
+    kanit: docs/API.md (`world.load` ile `world_json`, `world.edit`, Building a circuit), CoreSim/tests/RobotTwin.CoreSim.Tests/ApiCircuitTests.cs
     not: '0.10''dan taşındı: devre, PCB, CAD ve montajı API''den kurmak bu editörlerin proje modeline bağlı; 0.11''in proje yapısı hedefiyle.'
   - id: d15-8
     baslik: Kamera kayıtları ve yüksek çözünürlüklü çıktı

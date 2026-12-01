@@ -40,7 +40,7 @@ INSTRUCTIONS = (
     "Objects are named O1, O2 …; times are simulated seconds, lengths metres, angles radians unless a name says _deg. "
     "save_state and restore_state branch a run and bring it back to the bit; run_experiment runs a designed experiment "
     "judged by criteria and theory; run_analysis records a run, and render_replay, replay_video, export_report show and "
-    "report it; solver_profile says what is slow. The resources hold the API's methods and the guides (robotwin://), "
+    "report it; solver_profile says what is slow; build_circuit builds a circuit pin to pin and run_circuit runs it. The resources hold the API's methods and the guides (robotwin://), "
     "the prompts a whole experiment and a diagnosis.")
 
 
@@ -158,6 +158,16 @@ def _read_sensors(sim, a: dict):
     return sim.call("sensor.read")
 
 
+def _build_circuit(sim, a: dict):
+    """[d12-6] A new draft (unless keep) and the edits on it, all or none; the draft's netlist and rule check back."""
+    if not a.get("keep"):
+        sim.call("circuit.new", **_pick(a, "title"))
+    ops = list(a.get("ops") or [])
+    if not ops:
+        return sim.call("circuit.netlist")
+    return sim.call("circuit.edit", ops=ops)
+
+
 TOOLS: List[Tool] = [
     Tool("load_world", "Load a world",
          "Loads a world and returns its description (objects, boards, actuators, sensors). Give one of: example, the name "
@@ -260,6 +270,24 @@ TOOLS: List[Tool] = [
          "run keeps real time while the milliseconds add up to under 1000.",
          _schema({"reset": {"type": "boolean"}}),
          lambda sim, a: sim.call("sim.profile", **_pick(a, "reset")), read_only=True),
+    Tool("build_circuit", "Build a circuit",
+         "Builds a circuit part by part as a draft and returns its netlist: each part's pins and the net each is on, the "
+         "nets, the pins on none and the electrical-rule check. ops, all or none: add_part {part (an id from parts.list, "
+         "e.g. resistor, led5-red, bat-9v, arduino-uno), ref?, params? {resistance: \"470\"}, x?, y?}; connect {a, b as "
+         "\"REF.PIN\" (\"R1.A\", \"U1.D13\"), net?}; net {pins[], name} (GND is the ground); disconnect {pin}; set {ref, "
+         "params?, new_ref?}; remove {ref}; firmware {board, path (.hex, or .ino for an ESP32) or hex}. Two named nets are "
+         "never joined (a short); keep=true edits the draft there is instead of starting a new one. run_circuit runs it.",
+         _schema({"ops": {"type": "array", "items": {"type": "object"}, "maxItems": 500},
+                  "title": {"type": "string"}, "keep": {"type": "boolean"}}),
+         _build_circuit),
+    Tool("run_circuit", "Run the circuit",
+         "Loads the circuit built with build_circuit as the simulation; then step, events and call (circuit.voltage with a "
+         "net's name, circuit.part, pin.read, serial.read) as with any world. save with path keeps it as a .rwproj the app "
+         "opens.",
+         _schema({"seed": {"type": "integer"}, "firmware": {"type": "boolean"}, "ambient": {"type": "number"},
+                  "save": {"type": "string", "description": "A .rwproj path to save the circuit to first"}}),
+         lambda sim, a: (sim.call("circuit.save", path=a["save"]) if a.get("save") else None,
+                         sim.call("circuit.run", **_pick(a, "seed", "firmware", "ambient")))[1]),
     Tool("save_state", "Save the run",
          "Keeps the run as it is now under a name (or a new id): restore_state brings it back to the bit, the boards' "
          "firmware, the physics and everything else, to try another way from the same point.",

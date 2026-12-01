@@ -516,6 +516,40 @@ class RobotWinClient:
     def signals(self, prefix: str = "", max: int = 500) -> Dict[str, float]:
         return self.call("circuit.signals", prefix=prefix, max=max)
 
+    # ---------------------------------------------------------------- a circuit built through the API [d12-6]
+
+    def new_circuit(self, title: Optional[str] = None) -> dict:
+        """Starts an empty circuit draft; circuit_edit() builds it, run_circuit() runs it, save_circuit() saves it."""
+        return self.call("circuit.new", **({"title": title} if title else {}))
+
+    def open_circuit(self, path: Optional[str] = None) -> dict:
+        """Opens a .rwproj as the draft, or (no path) the circuit loaded now."""
+        return self.call("circuit.open", **({"path": path} if path else {}))
+
+    def circuit_edit(self, ops: List[dict]) -> dict:
+        """Edits the draft (add_part, set, remove, connect, net, disconnect, firmware), all or none; returns its netlist.
+
+        >>> sim.new_circuit("LED")
+        >>> sim.circuit_edit([{"op": "add_part", "part": "battery", "params": {"cells": 6}},
+        ...                   {"op": "add_part", "part": "resistor", "params": {"resistance": "470"}},
+        ...                   {"op": "add_part", "part": "led5-red"},
+        ...                   {"op": "connect", "a": "BT1.+", "b": "R1.A"}, {"op": "connect", "a": "R1.B", "b": "D1.A"},
+        ...                   {"op": "net", "pins": ["D1.K", "BT1.-"], "name": "GND"}])
+        """
+        return self.call("circuit.edit", ops=list(ops))
+
+    def circuit_netlist(self) -> dict:
+        """The draft: its parts and the net of each pin, its nets, the pins on none, the electrical-rule check."""
+        return self.call("circuit.netlist")
+
+    def run_circuit(self, **params: Any) -> dict:
+        """Loads the draft as the simulation (seed, firmware, ambient …); then step(), voltage(), part() as with any load."""
+        return self.call("circuit.run", **params)
+
+    def save_circuit(self, path: str) -> str:
+        """Saves the draft as a .rwproj the app opens."""
+        return self.call("circuit.save", path=path)
+
     def shutdown(self) -> None:
         try:
             self.call("shutdown")

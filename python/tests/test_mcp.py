@@ -127,6 +127,15 @@ class ProtocolTests(unittest.TestCase):
         self.assertEqual(("machine.get", {"id": "O3"}), self.sim.calls[-1])
         self.assertEqual(1, self.made, "one simulator for the session")
 
+    def test_a_circuit_is_built_and_run(self):
+        ops = [{"op": "add_part", "part": "resistor"}, {"op": "connect", "a": "R1.A", "b": "R1.B"}]
+        request(self.server, "tools/call", {"name": "build_circuit", "arguments": {"title": "Test", "ops": ops}})
+        self.assertEqual([("circuit.new", {"title": "Test"}), ("circuit.edit", {"ops": ops})], self.sim.calls[-2:])
+        request(self.server, "tools/call", {"name": "build_circuit", "arguments": {"keep": True}})
+        self.assertEqual(("circuit.netlist", {}), self.sim.calls[-1])
+        request(self.server, "tools/call", {"name": "run_circuit", "arguments": {"save": "a.rwproj", "seed": 2}})
+        self.assertEqual([("circuit.save", {"path": "a.rwproj"}), ("circuit.run", {"seed": 2})], self.sim.calls[-2:])
+
     def test_a_camera_frame_comes_back_as_a_picture(self):
         r = request(self.server, "tools/call", {"name": "read_sensors", "arguments": {"names": ["cam", "imu"]}})["result"]
         text, picture = r["content"][0], r["content"][1]

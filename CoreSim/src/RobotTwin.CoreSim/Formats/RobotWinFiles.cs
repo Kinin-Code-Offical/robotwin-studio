@@ -342,6 +342,9 @@ namespace RobotTwin.CoreSim.Formats
 
         public void Save(string path) => RobotWinFormats.SaveAtomically(path, WriteTo);
 
+        /// <summary>The code's file is the built code itself ("blink.hex"): one entry, no sketch beside it.</summary>
+        private static bool HexIsTheFile(string fileName) => string.Equals(Path.GetExtension(fileName), ".hex", StringComparison.OrdinalIgnoreCase);
+
         private void WriteTo(ZipArchive zip)
         {
             var s = Schematic;
@@ -380,12 +383,17 @@ namespace RobotTwin.CoreSim.Formats
                     foreach (var f in Firmware)
                     {
                         string folder = "firmware/" + Safe(f.BoardRefDes) + "/";
-                        RobotWinFormats.WriteText(zip, folder + Safe(f.FileName), f.Source);
+                        // a board given only its built code (FileName "blink.hex") has one entry, the code: its empty sketch
+                        // written under the same name took the code's place, and the board read back with no code
+                        if (f.Hex == null || !HexIsTheFile(f.FileName)) RobotWinFormats.WriteText(zip, folder + Safe(f.FileName), f.Source);
                         if (f.Hex != null) RobotWinFormats.WriteText(zip, folder + Path.GetFileNameWithoutExtension(Safe(f.FileName)) + ".hex", f.Hex);
                         foreach (var x in f.Files) RobotWinFormats.WriteText(zip, folder + "files/" + SafePath(x.Path), x.Content);   // [code]
                         index.Add(new FirmwareSource
                         {
-                            BoardRefDes = f.BoardRefDes, Target = f.Target, FileName = f.FileName, BuiltAt = f.BuiltAt, BuiltFromHash = f.BuiltFromHash,
+                            // [integrity] the board's identity and the build's toolchain kept too: without them the code lost
+                            // its board when the board was renamed after a save, and the build forgot what it was made with
+                            BoardRefDes = f.BoardRefDes, BoardUid = f.BoardUid, Target = f.Target, FileName = f.FileName, BuiltAt = f.BuiltAt,
+                            BuiltFromHash = f.BuiltFromHash, Toolchain = f.Toolchain,
                             Files = f.Files.Select(x => new FirmwareFile { Path = x.Path }).ToList()
                         });
                     }
@@ -430,8 +438,8 @@ namespace RobotTwin.CoreSim.Formats
                 foreach (var f in JsonSerializer.Deserialize<List<FirmwareSource>>(index, RobotWinFormats.Json) ?? new List<FirmwareSource>())
                 {
                     string folder = "firmware/" + Safe(f.BoardRefDes) + "/";
-                    f.Source = RobotWinFormats.ReadText(zip, folder + Safe(f.FileName)) ?? string.Empty;
                     f.Hex = RobotWinFormats.ReadText(zip, folder + Path.GetFileNameWithoutExtension(Safe(f.FileName)) + ".hex");
+                    f.Source = f.Hex != null && HexIsTheFile(f.FileName) ? string.Empty : RobotWinFormats.ReadText(zip, folder + Safe(f.FileName)) ?? string.Empty;
                     foreach (var x in f.Files) x.Content = RobotWinFormats.ReadText(zip, folder + "files/" + SafePath(x.Path)) ?? string.Empty;   // [code]
                     pkg.Firmware.Add(f);
                 }

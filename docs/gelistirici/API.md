@@ -134,7 +134,7 @@ Mekanik tam 1 ms'lik adımlarla ilerler: bir çağrının `dt`'sinden artan sür
 
 | Yöntem | Parametreler | Sonuç |
 | --- | --- | --- |
-| `world.load` | şunlardan biri: `path` (.rwworld / .rwproj), `example`, `world_json`; `seed`=0, `firmware`=true, `network`=false (dünyanın Modbus TCP ve OPC UA sunucuları çalışırken modüllerinin verdiği adres ve portta açılır: bir PLC ya da SCADA programı onları gerçek modüller gibi okur ve sürer), `max_step`=2e-4, `rel_tol`=1e-3, `damage`=true, `geometry` (pişmiş JSON yolu), `environment` (dünya kipi: `{track: "oval"\|"eight"\|"none", track_scale, friction, gravity, ambient_c, obstacles: [{x, y, size_x, size_y, height}], clear_obstacles}`), `arena` (araç kipi: `oval`, `eight`, `obstacles`, `empty` …), `sensors` (`sensor.add` parametrelerinin listesi) | `world.describe` ile aynı |
+| `world.load` | şunlardan biri: `path` (.rwworld / .rwproj), `example`, `world_json`, `project_data` (base64 bir .rwproj); `seed`=0, `firmware`=true, `network`=false (dünyanın Modbus TCP ve OPC UA sunucuları çalışırken modüllerinin verdiği adres ve portta açılır: bir PLC ya da SCADA programı onları gerçek modüller gibi okur ve sürer), `max_step`=2e-4, `rel_tol`=1e-3, `damage`=true, `geometry` (pişmiş JSON yolu), `environment` (dünya kipi: `{track: "oval"\|"eight"\|"none", track_scale, friction, gravity, ambient_c, obstacles: [{x, y, size_x, size_y, height}], clear_obstacles}`), `arena` (araç kipi: `oval`, `eight`, `obstacles`, `empty` …), `sensors` (`sensor.add` parametrelerinin listesi) | `world.describe` ile aynı |
 | `parts.list` | `query?`, `category?`, `max`=200 | eklenebilenler: katalogun hazır parçaları (TT motor, 4×AA pil kutusu) ve çıplak parçaları, `[{id, name, category, part, pins[]}]` |
 | `world.edit` | `ops`: düzenlemeler listesi (aşağıda), en çok 500 | `{ids, world}`: her düzenlemenin yaptığı ya da dokunduğu kimlik ve `world.describe`. Ya hep ya hiç: biri başarısızsa yüklü dünya olduğu gibi kalır; hepsi tutunca dünya yüklemenin ayarlarıyla (tohum, yazılım, çözücü) baştan kurulur |
 | `world.reset` | `seed?`, `randomize?: {position: σ m, yaw_deg: σ}`, `observe?: [adlar]` | `{time: 0, seed, observation?}`: devreyi, yazılımı ve fiziği baştan kurar; eklenen sensörler kalır; eyleyici komutları silinir |
@@ -348,7 +348,37 @@ Sürme düzeyleri:
 | `firmware.enable` | `enabled` | durum; koşu sıfırlanır |
 | `circuit.voltage` | `node`: hat adı, ya da dünyada `nesne:pin` | volt (bilinmiyorsa null) |
 | `circuit.part` | `ref`: bileşen nesne kimliği, `nesne/R2` (karttaki parça) ya da bir refdes | `devices` (id, tür, arıza, `signals`: I, V, P, T …), `temperature`, `failed` |
-| `circuit.signals` | `prefix`, `max`=500 | çözücünün ham sinyalleri |
+| `circuit.signals` | `prefix`, `max`=500 | `circuit.signals` | `prefix`, `max`=500 | çözücünün ham sinyalleri |
+
+### Devre kurmak
+
+Devre bir taslak olarak parça parça kurulur, pinleri şema düzenleyicinin birleştirdiği gibi uçlarındaki ağ etiketleriyle
+birleşir; elektrik kuralı denetimiyle bir netlist olarak okunur, oturumun simülasyonu olarak çalışır ve uygulamanın açtığı
+bir proje olarak kaydedilir.
+
+| Yöntem | Parametreler | Sonuç |
+|---|---|---|
+| `circuit.new` | `title?` | taslak (`circuit.netlist` gibi) — boş bir taslak |
+| `circuit.open` | `path?` (.rwproj) | taslak — proje, ya da yol verilmezse şimdi yüklü devre |
+| `circuit.edit` | `ops` (hep ya da hiç, en çok 500) | taslak ve `results` (her düzenlemenin tanımlayıcısı ya da ağı) |
+| `circuit.netlist` | – | `title`, `parts` [{`ref`, `part`, `preset`, `params`, `pins` {pin: ağ ya da null}}], `nets` [{`name`, `ground`, `pins` ["R1.A" …]}], `unconnected`, `warnings`, `erc` [{`severity`, `code`, `message`, `ref`, `net`}], `firmware` [{`board`, `file`, `target`, `hex`, `source`}] |
+| `circuit.run` | `world.load` gibi: `seed`, `firmware`, `ambient`, `max_step`, `rel_tol`, `damage`, `sensors` | `world.describe` gibi — taslak simülasyon olarak yüklenir; ondan sonra alınan anlık görüntü bu devreye döner |
+| `circuit.save` | `path` (.rwproj) | tam yol |
+
+| `op` | Alanlar |
+|---|---|
+| `add_part` | `part` (`parts.list`'ten bir parça ya da hazır parça: `resistor`, `led5-red`, `bat-9v`, `arduino-uno` …), `ref?` (yoksa sıradaki boş tanımlayıcı: R1, R2 …), `params?` (`{resistance: "4k7"}`), `x?`, `y?` (ızgara; yoksa ötekilerin sağına), `rotation?` (90°'lik adımlarla) |
+| `connect` | `a`, `b` `REF.PIN` olarak (`"R1.A"`, `"U1.D13"`; pin adıyla ya da ped numarasıyla), `net?` (yoksa birinin bulunduğu ağ, o da yoksa N1, N2 …) |
+| `net` | `pins` (ya da `pin`), `name` — pinler o ağa; `GND` topraktır |
+| `disconnect` | `pin` — etiketleri kaldırılır |
+| `set` | `ref`, `params?` (null birini kaldırır), `new_ref?`, `x?`, `y?`, `rotation?` (ağları onunla gider) |
+| `remove` | `ref` (etiketleri ve kodu onunla gider) |
+| `firmware` | `board`, `path` (.hex; ESP32, RP2040 ya da STM32 için .ino) ya da `hex` / `source`; ikisi de verilmezse kod kaldırılır |
+
+Adı konmuş iki ağ hiç birleştirilmez (`net_conflict`: 5V ile GND'yi birleştirmek kısa devre olurdu; önce birini ayırın);
+başka bir parçanın pinine, bir etikete ya da bir tele konan parça reddedilir (onunla kendiliğinden birleşirdi). `world.load`
+bir projenin .rwproj baytlarını base64 olarak da alır (`project_data`). Python'da: `sim.new_circuit()`,
+`sim.circuit_edit([...])`, `sim.run_circuit()`, `sim.save_circuit("led.rwproj")`.
 
 ## MCP sunucusu (AI asistanları)
 
@@ -379,6 +409,7 @@ yeniden üret, nedenini bul, kaydedilen durumdan bir düzeltmeyi dene). Araçlar
 | `events` | alanıyla arızalar, uyarılar, çarpmalar, kartların iletileri |
 | `save_state`, `restore_state` | koşuyu şimdiki haliyle saklar ve bit bit geri getirir; aynı noktadan başka bir yol denenir |
 | `solver_profile` | koşuyu hangi çözücünün yavaşlattığı: her birinin simülasyon saniyesi başına milisaniyesi ve payı |
+| `build_circuit`, `run_circuit` | bir devreyi parça parça, pinden pine kurar (hep ya da hiç; netlist'i ve kural denetimi döner), sonra simülasyon olarak çalıştırır ve .rwproj olarak kaydeder |
 | `run_experiment` | yüklü dünyada tasarlanmış bir deney: etkenler, tohumlu tekrarlar, ölçütleriyle ölçüler; karar ve her koşu |
 | `run_analysis`, `list_channels`, `plot_channels` | bir koşuyu uygulamanın render'ı gibi kaydeder, kanallarını listeler, resim olarak çizer |
 | `render_replay`, `replay_video` | kaydedilen koşunun bir saniyesi resim olarak (bir alanla boyanmış) ya da hareketli GIF olarak |

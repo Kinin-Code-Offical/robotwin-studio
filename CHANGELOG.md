@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Circuits built through the API:** `circuit.new`, `circuit.edit` (add a part, join pins as `R1.A` ↔ `U1.D13`, put pins on a named net, set, remove, give a board its code; all or none), `circuit.netlist` (each pin's net, the pins on none, the electrical-rule check), `circuit.run` (the draft as the simulation, snapshots included), `circuit.save` (a .rwproj the app opens) and `circuit.open`; a short between two named nets and a part dropped on another's pin are refused. Python `new_circuit`, `circuit_edit`, `run_circuit`, `save_circuit`; MCP tools `build_circuit` and `run_circuit`; `world.load` takes a project's bytes (`project_data`).
+
+### Fixed
+
+- **A board's code in a saved project:** a board given only its built code (`blink.hex`) read back with no code, its empty sketch written over it; the board's identity and the build's toolchain were not saved, so code lost its board when the board was renamed after a save.
+
 ## [0.10.0] - 2026-12-01 (Early access)
 
 ### Added
