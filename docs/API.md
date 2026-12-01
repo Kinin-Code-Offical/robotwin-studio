@@ -212,7 +212,7 @@ The edits of `world.edit` (positions in m, angles in degrees, an object by its i
 | `revert` | `id`, `field?` (`name`, `material`, `mass`, `static`, `color`, `param:<key>`) — a robot's part back as its robot brought it, one field or every one changed in the world |
 | `refresh_board` | `board` (a board object's id or name, or its design's id) — every copy of the board takes its project's circuit, PCB and code where it stands; a cable to a part the board no longer has is dropped (a robot's board follows its robot) |
 
-Start from the empty workshop (`world.load {"example": "empty"}`) to build a world from nothing. In Python: `sim.parts("motor")`,
+A field an edit does not take (`positon`) is refused with the likely one; so is a part parameter a slip away from one of the part's (`resistanse`). Start from the empty workshop (`world.load {"example": "empty"}`) to build a world from nothing. In Python: `sim.parts("motor")`,
 `sim.edit([{"op": "add_part", "part": "bat-4aa", "name": "Pil"}, …])`.
 
 ### Stepping and events
