@@ -167,7 +167,7 @@
 
                 <Border Grid.Column="3" Background="{DynamicResource B.Border}"/>
                 <ScrollViewer x:Name="InspectorPane" Grid.Column="4" VerticalScrollBarVisibility="Auto">
-                    <StackPanel x:Name="Inspector" Margin="14,12,14,16"/>
+                    <StackPanel x:Name="Inspector" Margin="{StaticResource Pad.Panel}"/>
                 </ScrollViewer>
             </Grid>
 

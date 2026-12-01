@@ -88,5 +88,16 @@
     <CornerRadius x:Key="R.Large">8</CornerRadius>
     <CornerRadius x:Key="R.Pill">999</CornerRadius>
 
+    <!-- [d14-1] Spacing: one 4 px step for every gap and padding (S.* as numbers, Pad.* and Gap.* as thicknesses) -->
+    <sys:Double x:Key="S.XS">4</sys:Double>
+    <sys:Double x:Key="S.S">8</sys:Double>
+    <sys:Double x:Key="S.M">12</sys:Double>
+    <sys:Double x:Key="S.L">16</sys:Double>
+    <sys:Double x:Key="S.XL">24</sys:Double>
+    <Thickness x:Key="Pad.Panel">14,12,14,16</Thickness>
+    <Thickness x:Key="Pad.Card">12,10,12,10</Thickness>
+    <Thickness x:Key="Gap.Row">0,0,0,6</Thickness>
+    <Thickness x:Key="Gap.Section">0,12,0,6</Thickness>
+
     <!-- The only shadow: popups need separation from what is under them. -->
 </ResourceDictionary>

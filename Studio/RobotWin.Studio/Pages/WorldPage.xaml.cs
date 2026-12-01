@@ -312,7 +312,7 @@ namespace RobotWin.Studio.Pages
             else BuildEnvironmentPalette();
         }
 
-        private TextBlock Caption(string text, double top = 12) => new TextBlock { Text = text, Style = (Style)FindResource("Text.Overline"), Margin = new Thickness(0, top, 0, 6) };
+        private TextBlock Caption(string text, double top = 12) => new TextBlock { Text = text, Style = (Style)FindResource("Text.Overline"), Margin = top == 12 ? (Thickness)FindResource("Gap.Section") : new Thickness(0, top, 0, 6) };   // [d14-1]
 
         private TextBlock Note(string text) => new TextBlock { Text = text, Style = (Style)FindResource("Text.Caption"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 6) };
 

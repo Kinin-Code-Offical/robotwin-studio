@@ -2810,7 +2810,9 @@ asamalar:
     oncelik: P1
     durum: kismen
     dis: '14.1'
-    kanit: Studio/RobotWin.Studio/Theme/Tokens.xaml:13-89; YOL_HARITASI.md:348 (D2 tasarım tokenları)
+    tarih: 2026-12-02
+    kanit: Studio/RobotWin.Studio/Theme/Tokens.xaml (S.*, Pad.*, Gap.*), tools/scripts/token_scan.py
+    not: '2 Aralık: boşluk tokenları eklendi (4 px adımlı S.XS–S.XL, Pad.Panel, Pad.Card, Gap.Row, Gap.Section); Dünya denetçisinin dolgusu ve kart başlıklarının aralığı onlardan. token_scan''e göre sabit renk ya da boyut kullanan yer 55''ten 53''e indi. Kalan: o 53 yer ve sayfaların sabit kenar boşluklarının tokenlara taşınması.'
   - id: d14-3
     baslik: CAD, PCB, elektronik, firmware, dünya ve analiz önayarları
     ayrinti: Yedi hazır alan var (Devre, Ölçüm, Kod, PCB, Mekanik, Dünya, Dünya simülasyonu) ve kullanıcı düzenleri; analiz önayarı ve 'Başlangıç' profili (8.2) yok
