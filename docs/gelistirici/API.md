@@ -139,6 +139,7 @@ Mekanik tam 1 ms'lik adımlarla ilerler: bir çağrının `dt`'sinden artan sür
 | `parts.list` | `query?`, `category?`, `max`=200 | eklenebilenler: katalogun hazır parçaları (TT motor, 4×AA pil kutusu) ve çıplak parçaları, `[{id, name, category, part, pins[]}]` |
 | `world.edit` | `ops`: düzenlemeler listesi (aşağıda), en çok 500 | `{ids, world}`: her düzenlemenin yaptığı ya da dokunduğu kimlik ve `world.describe`. Ya hep ya hiç: biri başarısızsa yüklü dünya olduğu gibi kalır; hepsi tutunca dünya yüklemenin ayarlarıyla (tohum, yazılım, çözücü) baştan kurulur |
 | `world.reset` | `seed?`, `randomize?: {position: σ m, yaw_deg: σ, mass: yayılım, friction: yayılım, sensor_noise: yayılım, action_latency_ms: ms ya da [alt, üst]}`, `observe?: [adlar]` | `{time: 0, seed, randomized?, observation?}`: devreyi, yazılımı ve fiziği baştan kurar; eklenen sensörler kalır; eyleyici komutları silinir. Bir dünyada `mass` (0 … 0,9) her serbest nesnenin kütlesini, `friction` zeminin sürtünmesini yüklendiği hâlin ± o payı içinde tohumdan çeker (aynı tohum, aynı dünya; alan rastgeleleştirmesi için), `sensor_noise` eklenen her sensörün gürültüsünü (σ) aynı biçimde çeker, araçta da; `action_latency_ms` her `sim.step` eyleminin gönderildikten o kadar sonra ulaşmasını sağlar (bir sayı ya da [alt, üst] içinde çekilen), adım ulaştığı anda bölünür; `randomized` çekilenleri verir (nesnelere göre `mass_kg`, `friction`, sensörlere göre `sensor_noise`, `action_latency_ms`); onlarsız bir sıfırlama dünyayı yüklendiği gibi geri getirir |
+| `world.links` | – | `{robots: [{id, name, path, state, objects}], boards: [{design, name, path, state, objects}]}`: projelerinden konan robotlar ve tek başına konan kartlar; `state` `up_to_date`, `source_changed`, `source_missing` ya da `source_unreadable` (proje `path`'ten yeniden okunur) |
 | `world.describe` | – | `kind`, `title`, `environment` (pistin `start` [x, y, yaw] dahil), `objects` (id, ad, tür, parça, poz, geometri: şekil/min/max/kütle/çıkış/sensör), `joints`, `cables`, `boards`, `actuators`, `sensors` (araç kipi: tür, kütle, boyutlarla `vehicle` bloğu) |
 | `world.save` | `path` | yüklü dünyayı (`environment` değişiklikleriyle) `.rwworld` olarak kaydeder; uygulamanın Dünya sayfasında açılır |
 | `world.export_geometry` | `path?` | gövde geometrisi + kablo uzunlukları (`.geometry.json` biçimi) |
@@ -154,6 +155,11 @@ Mekanik tam 1 ms'lik adımlarla ilerler: bir çağrının `dt`'sinden artan sür
 | `remove` | `id` (kabloları ve eklemleri de gider) |
 | `connect` | `a`, `b` olarak `nesne:pin` (`"Pil:+"`; parçanın pini katalogdan denetlenir), `awg?`=24, `length?` (m), `color?` |
 | `disconnect` | `cable` (kimlik ya da ad) |
+| `add_robot` | `path` (bir `.rwproj`), `position?`, `yaw_deg?`, `name?` — projenin montajı (kaydedilen, yoksa devresinden kurulan) projesine bağlı tek bir robot olarak, ortası `position`'da; kimlik robotunkidir (`R1`) |
+| `refresh_robot` | `robot` (kimlik ya da ad) — proje değiştiyse projesinden güncellenir: yeri ve dünyaya kurulan kablolar ve eklemler korunur, parçası kalmayan bağlantı kaldırılır |
+| `unlink_robot` | `robot` — nesneleri dünyanın kendi nesneleri olarak kalır, projeyi artık izlemez |
+| `remove_robot` | `robot` — nesneleri, eklemleri ve kabloları çıkarılır |
+| `refresh_board` | `board` (kart nesnesinin kimliği ya da adı, ya da tasarımının kimliği) — kartın her kopyası yerinde durarak projesinin devresini, PCB'sini ve kodunu alır; kartta artık olmayan bir parçaya giden kablo kaldırılır (robotun kartı robotunu izler) |
 
 Hiçten bir dünya kurmak için boş atölyeden başlayın (`world.load {"example": "empty"}`). Python'da: `sim.parts("motor")`,
 `sim.edit([{"op": "add_part", "part": "bat-4aa", "name": "Pil"}, …])`.

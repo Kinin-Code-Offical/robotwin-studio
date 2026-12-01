@@ -149,6 +149,12 @@ namespace RobotTwin.CoreSim.Sandbox
         /// </summary>
         public string? PartUid { get; set; }
 
+        /// <summary>[l1-l2] The robot this object came with (<see cref="WorldRobot.Id"/>, "R1"); null for the world's own objects.</summary>
+        public string? Robot { get; set; }
+
+        /// <summary>[l1-l2] Its object in that robot's Montaj (the id there): the robot brought up to date finds it again by this.</summary>
+        public string? RobotPart { get; set; }
+
         /// <summary>
         /// [assembly] Mounted mirrored (a rover's right motor on the shared axle): a Montaj lays its cables to the
         /// opposite lead (A ↔ B), as the wires are swapped on a real kit, so "forward" in the code drives forward.
@@ -198,6 +204,9 @@ namespace RobotTwin.CoreSim.Sandbox
 
         /// <summary>[assembly] Laid by a Montaj for this net of a project ("project id/net"); cables you lay yourself have none.</summary>
         public string? ProjectNet { get; set; }
+
+        /// <summary>[l1-l2] The robot that brought it (<see cref="WorldRobot.Id"/>); null for the world's own.</summary>
+        public string? Robot { get; set; }
         public CableEnd A { get; set; } = new CableEnd();
         public CableEnd B { get; set; } = new CableEnd();
 
@@ -328,6 +337,9 @@ namespace RobotTwin.CoreSim.Sandbox
 
         /// <summary>[ros] The joint's own name (an imported robot's URDF joint name, what ROS calls it); null: its id.</summary>
         public string? Name { get; set; }
+
+        /// <summary>[l1-l2] The robot that brought it (<see cref="WorldRobot.Id"/>); null for the world's own.</summary>
+        public string? Robot { get; set; }
 
         [JsonIgnore]
         public string RosName => string.IsNullOrEmpty(Name) ? Id : Name!;
@@ -610,6 +622,13 @@ namespace RobotTwin.CoreSim.Sandbox
 
         [JsonIgnore]
         public List<WorldDesign> Designs { get; set; } = new List<WorldDesign>();
+
+        /// <summary>[d16-9] When the world was first saved (its manifest's); null until then.</summary>
+        [JsonIgnore]
+        public DateTime? Created { get; set; }
+
+        /// <summary>[l1-l2] Robots placed here from their projects' Montajs, linked to them (Sandbox/WorldRobots.cs); null when none.</summary>
+        public List<WorldRobot>? Robots { get; set; }
 
         /// <summary>Custom parts used by the world's components (and by embedded designs).</summary>
         public List<CustomPart> Parts { get; set; } = new List<CustomPart>();
@@ -955,7 +974,9 @@ namespace RobotTwin.CoreSim.Sandbox
 
         private void WriteTo(ZipArchive zip)
         {
-            var info = new Manifest { Format = Format, FormatVersion = FormatVersion, Title = Title, Description = Description };
+            // [d16-9] made once: every save wrote a new creation time, so git showed a change in a world saved unchanged
+            Created ??= DateTime.UtcNow;
+            var info = new Manifest { Format = Format, FormatVersion = FormatVersion, Title = Title, Description = Description, Created = Created.Value };
             info.Summary["objects"] = Objects.Count.ToString(CultureInfo.InvariantCulture);
             info.Summary["boards"] = Objects.Count(o => o.Kind == WorldObjectKind.Board).ToString(CultureInfo.InvariantCulture);
             info.Summary["cables"] = Cables.Count.ToString(CultureInfo.InvariantCulture);
@@ -978,7 +999,7 @@ namespace RobotTwin.CoreSim.Sandbox
 
         private static WorldDocument ReadFrom(ZipArchive zip)
         {
-            RobotWinFormats.ReadManifest(zip, Format, FormatVersion);
+            var manifest = RobotWinFormats.ReadManifest(zip, Format, FormatVersion);
             var world = JsonSerializer.Deserialize<WorldDocument>(
                 RobotWinFormats.ReadText(zip, "world.json") ?? throw new InvalidDataException("Dünya dosyasında world.json yok."), RobotWinFormats.Json)
                 ?? throw new InvalidDataException("world.json okunamadı.");
@@ -994,6 +1015,7 @@ namespace RobotTwin.CoreSim.Sandbox
             }
 
             world.Preview = RobotWinFormats.ReadBytes(zip, "preview.png");
+            world.Created = manifest.Created;
             if (RobotWinFormats.ReadBytes(zip, "terrain.bin") is { } terrain) world.Terrain = TerrainMap.FromBytes(terrain); // [terrain]
             return world;
         }
@@ -1004,6 +1026,7 @@ namespace RobotTwin.CoreSim.Sandbox
             var copy = JsonSerializer.Deserialize<WorldDocument>(JsonSerializer.Serialize(this, RobotWinFormats.Json), RobotWinFormats.Json)!;
             copy.Designs = Designs.Select(d => new WorldDesign { Id = d.Id, Name = d.Name, SourcePath = d.SourcePath, Package = d.Package }).ToList();
             copy.Preview = Preview;
+            copy.Created = Created;
             copy.Terrain = Terrain?.Clone(); // [terrain]
             return copy;
         }

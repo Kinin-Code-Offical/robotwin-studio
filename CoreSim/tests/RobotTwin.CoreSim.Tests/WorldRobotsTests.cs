@@ -1,0 +1,207 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Text.Json.Nodes;
+using RobotTwin.CoreSim.Automation;
+using RobotTwin.CoreSim.Formats;
+using RobotTwin.CoreSim.Sandbox;
+using Xunit;
+using Xunit.Abstractions;
+
+namespace RobotTwin.CoreSim.Tests
+{
+    /// <summary>
+    /// [l1-l2] A robot placed in a world from its project follows the project: it is put where it was asked, turned with its
+    /// joints, the world notices the project changed, and the robot brought up to date keeps its place and the cable made in
+    /// the world to it; a missing project leaves the robot as it is.
+    /// </summary>
+    public sealed class WorldRobotsTests : IDisposable
+    {
+        private readonly ITestOutputHelper _out;
+        private readonly string _dir = Path.Combine(Path.GetTempPath(), "rw-robots-" + Guid.NewGuid().ToString("N"));
+
+        public WorldRobotsTests(ITestOutputHelper output)
+        {
+            _out = output;
+            Directory.CreateDirectory(_dir);
+        }
+
+        public void Dispose() => Directory.Delete(_dir, true);
+
+        private static JsonObject Request(ApiSession s, string method, string paramsJson)
+        {
+            string line = "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"" + method + "\",\"params\":" + paramsJson + "}";
+            return JsonNode.Parse(s.Handle(line)!)!.AsObject();
+        }
+
+        private static JsonNode Ok(ApiSession s, string method, string paramsJson = "{}")
+        {
+            var r = Request(s, method, paramsJson);
+            Assert.True(r["error"] == null, method + ": " + r["error"]?.ToJsonString());
+            return r["result"]!;
+        }
+
+        private static string Q(string s) => JsonValue.Create(s)!.ToJsonString();
+
+        private const string LedCircuit = "{\"ops\":["
+            + "{\"op\":\"add_part\",\"part\":\"bat-9v\"},"
+            + "{\"op\":\"add_part\",\"part\":\"resistor\",\"params\":{\"resistance\":\"470\"}},"
+            + "{\"op\":\"add_part\",\"part\":\"led5-red\"},"
+            + "{\"op\":\"connect\",\"a\":\"BT1.+\",\"b\":\"R1.A\"},"
+            + "{\"op\":\"connect\",\"a\":\"R1.B\",\"b\":\"D1.A\",\"net\":\"LED_A\"},"
+            + "{\"op\":\"net\",\"pins\":[\"D1.K\",\"BT1.-\"],\"name\":\"GND\"}]}";
+
+        private static bool IsBattery(JsonObject o) => (string?)o["preset"] == "bat-9v" || (string?)o["part"] == "bat-9v";
+
+        private static JsonObject Robot(ApiSession s) => ((JsonArray)Ok(s, "world.links")["robots"]!).Single()!.AsObject();
+
+        [Fact]
+        public void ARobotFollowsItsProject()
+        {
+            string project = Path.Combine(_dir, "fener.rwproj");
+            using (var c = new ApiSession())
+            {
+                Ok(c, "circuit.new", "{\"title\":\"Fener\"}");
+                Ok(c, "circuit.edit", LedCircuit);
+                Ok(c, "circuit.save", "{\"path\":" + Q(project) + "}");
+            }
+
+            using var s = new ApiSession();
+            Ok(s, "world.load", "{\"example\":\"empty\",\"firmware\":false}");
+            var placed = Ok(s, "world.edit", "{\"ops\":[{\"op\":\"add_robot\",\"path\":" + Q(project) + ",\"position\":[0.5,0.2,0],\"yaw_deg\":90},"
+                + "{\"op\":\"add_part\",\"part\":\"bat-9v\",\"name\":\"Ek pil\",\"position\":[1,0,0]}]}");
+            string id = (string)placed["ids"]![0]!;
+            var robot = Robot(s);
+            _out.WriteLine(robot.ToJsonString());
+            Assert.Equal(id, (string)robot["id"]!);
+            Assert.Equal("Fener", (string)robot["name"]!);
+            Assert.Equal("up_to_date", (string)robot["state"]!);
+            var mine = ((JsonArray)robot["objects"]!).Select(x => (string)x!).ToList();
+            Assert.Equal(3, mine.Count);   // the battery, the resistor and the LED, each a part of its own
+
+            // put round (0.5, 0.2): their middle there
+            var objects = ((JsonArray)Ok(s, "world.describe")["objects"]!).Select(x => x!.AsObject()).ToList();
+            var placedObjects = objects.Where(o => mine.Contains((string)o["id"]!)).ToList();
+            double mx = placedObjects.Average(o => (double)o["position"]![0]!), my = placedObjects.Average(o => (double)o["position"]![1]!);
+            _out.WriteLine($"middle {mx:F3}, {my:F3}");
+            Assert.InRange(mx, 0.3, 0.7);
+            Assert.InRange(my, 0.0, 0.4);
+            string battery = (string)placedObjects.Single(o => IsBattery(o))["name"]!;
+
+            // a cable made in the world from the robot's battery to the world's own
+            Ok(s, "world.edit", "{\"ops\":[{\"op\":\"connect\",\"a\":" + Q(battery + ":-") + ",\"b\":\"Ek pil:-\"}]}");
+
+            // the project changes: a second LED on the same resistor
+            using (var c = new ApiSession())
+            {
+                Ok(c, "circuit.open", "{\"path\":" + Q(project) + "}");
+                Ok(c, "circuit.edit", "{\"ops\":[{\"op\":\"add_part\",\"part\":\"led5-red\"},{\"op\":\"connect\",\"a\":\"R1.B\",\"b\":\"D2.A\"},{\"op\":\"connect\",\"a\":\"D2.K\",\"b\":\"BT1.-\"}]}");
+                Ok(c, "circuit.save", "{\"path\":" + Q(project) + "}");
+            }
+
+            Assert.Equal("source_changed", (string)Robot(s)["state"]!);
+            var batteryBefore = objects.Single(o => (string)o["name"]! == battery)["position"]!;
+            Ok(s, "world.edit", "{\"ops\":[{\"op\":\"refresh_robot\",\"robot\":\"Fener\"}]}");
+            robot = Robot(s);
+            Assert.Equal("up_to_date", (string)robot["state"]!);
+            mine = ((JsonArray)robot["objects"]!).Select(x => (string)x!).ToList();
+            Assert.Equal(4, mine.Count);
+
+            // where it stood is kept (the battery where it was), and the world's cable is on the new battery
+            var described = Ok(s, "world.describe");
+            objects = ((JsonArray)described["objects"]!).Select(x => x!.AsObject()).ToList();
+            var newBattery = objects.Single(o => mine.Contains((string)o["id"]!) && IsBattery(o));
+            Assert.Equal((double)batteryBefore[0]!, (double)newBattery["position"]![0]!, 6);
+            Assert.Equal((double)batteryBefore[1]!, (double)newBattery["position"]![1]!, 6);
+            var cables = ((JsonArray)described["cables"]!).Select(x => x!.ToJsonString()).ToList();
+            Assert.Contains(cables, c => c.Contains((string)newBattery["id"]! + ":-", StringComparison.Ordinal) || c.Contains("\"" + (string)newBattery["id"]! + "\"", StringComparison.Ordinal));
+
+            // the project gone: the robot stays as it is, and says so
+            File.Delete(project);
+            Assert.Equal("source_missing", (string)Robot(s)["state"]!);
+            Assert.Equal("unknown_path", (string)Request(s, "world.edit", "{\"ops\":[{\"op\":\"refresh_robot\",\"robot\":" + Q(id) + "}]}")["error"]!["data"]!["reason"]!);
+
+            // taken apart from its project: the objects stay, the link goes
+            Ok(s, "world.edit", "{\"ops\":[{\"op\":\"unlink_robot\",\"robot\":" + Q(id) + "}]}");
+            Assert.Empty((JsonArray)Ok(s, "world.links")["robots"]!);
+            Assert.Equal(objects.Count, ((JsonArray)Ok(s, "world.describe")["objects"]!).Count);
+        }
+
+        [Fact]
+        public void ABoardPlacedOnItsOwnFollowsItsProjectToo()
+        {
+            string project = Path.Combine(_dir, "kart.rwproj");
+            using (var c = new ApiSession())
+            {
+                Ok(c, "circuit.new", "{\"title\":\"Kart\"}");
+                Ok(c, "circuit.edit", LedCircuit);
+                Ok(c, "circuit.save", "{\"path\":" + Q(project) + "}");
+            }
+
+            var world = new WorldDocument();
+            var design = world.AddDesign(ProjectPackage.Load(project), project);
+            var board = world.AddBoard(design, new WorldPose());
+            var supply = world.AddBody("box", 0.05, 0.05, 0.05, new WorldPose { X = 0.2 });
+            world.Connect(new CableEnd { ObjectId = board.Id, Pin = "D1.A" }, new CableEnd { ObjectId = supply.Id, Pin = "x" });
+            world.Connect(new CableEnd { ObjectId = board.Id, Pin = "BT1.+" }, new CableEnd { ObjectId = supply.Id, Pin = "y" });
+            Assert.Equal(new[] { design }, WorldRobots.LinkedDesigns(world));
+            Assert.Equal(RobotLinkState.UpToDate, WorldRobots.DesignState(design, out _));
+
+            // the LED taken off the board in its project: the board follows, the cable to the LED goes, the battery's stays
+            using (var c = new ApiSession())
+            {
+                Ok(c, "circuit.open", "{\"path\":" + Q(project) + "}");
+                Ok(c, "circuit.edit", "{\"ops\":[{\"op\":\"remove\",\"ref\":\"D1\"}]}");
+                Ok(c, "circuit.save", "{\"path\":" + Q(project) + "}");
+            }
+
+            Assert.Equal(RobotLinkState.SourceChanged, WorldRobots.DesignState(design, out var source));
+            var dropped = WorldRobots.RefreshDesign(world, design, source!);
+            Assert.Single(dropped);
+            Assert.Null(design.Package.Schematic.FindPart("D1"));
+            Assert.Equal("BT1.+", world.Cables.Single().A.Pin);
+            Assert.Equal(RobotLinkState.UpToDate, WorldRobots.DesignState(design, out _));
+        }
+
+        [Fact]
+        public void APlacedMontajKeepsItsJointsTurnedWithIt()
+        {
+            // a Montaj of two boxes hinged on a vertical axis, placed turned by 90°: the hinge's axis and anchor turn with it
+            var montaj = new WorldDocument { Title = "Kol — montaj", IsAssembly = true, ProjectId = "p1" };
+            var a = montaj.AddBody("box", 0.1, 0.1, 0.1, new WorldPose { X = 0, Y = 0, Z = 0.05 });
+            var b = montaj.AddBody("box", 0.1, 0.1, 0.1, new WorldPose { X = 0.2, Y = 0, Z = 0.05 });
+            montaj.Joints.Add(new WorldJoint { Id = "J1", Kind = WorldJointKind.Hinge, ObjectA = b.Id, ObjectB = a.Id, AnchorX = 0.1, AnchorY = 0, AnchorZ = 0.05, AxisX = 1, AxisY = 0, AxisZ = 0 });
+            var world = new WorldDocument();
+            world.AddBody("box", 1, 1, 0.02, new WorldPose());
+            var robot = WorldRobots.Place(world, montaj, Path.Combine(_dir, "kol.rwproj"), new WorldPose { X = 1, Y = 1, Yaw = 90 });
+            var placed = WorldRobots.ObjectsOf(world, robot.Id);
+            Assert.Equal(2, placed.Count);
+            var pa = placed.Single(o => o.RobotPart == a.Id);
+            var pb = placed.Single(o => o.RobotPart == b.Id);
+            Assert.Equal(1.0, pa.Pose.X, 6);   // the middle (0.1, 0) at (1, 1), turned: a at (1, 0.9), b at (1, 1.1)
+            Assert.Equal(0.9, pa.Pose.Y, 6);
+            Assert.Equal(1.1, pb.Pose.Y, 6);
+            Assert.Equal(90, pb.Pose.Yaw, 6);
+            var j = world.Joints.Single();
+            Assert.Equal((pb.Id, pa.Id, robot.Id), (j.ObjectA, j.ObjectB, j.Robot));
+            Assert.Equal(0.0, j.AxisX, 6);
+            Assert.Equal(1.0, j.AxisY, 6);
+            Assert.Equal(1.0, j.AnchorX, 6);
+            Assert.Equal(1.0, j.AnchorY, 6);
+
+            // the same Montaj again: up to date (read back from its file too); moved in it: the robot follows, the hinge stays one
+            Assert.Equal(robot.SourceHash, WorldRobots.HashOf(montaj));
+            Assert.Equal(robot.SourceHash, WorldRobots.HashOf(WorldDocument.FromBytes(montaj.ToBytes())));
+            // [d16-9] a world saved again unchanged reads the same for git (its creation time kept)
+            var saved = montaj.ToBytes();
+            System.Threading.Thread.Sleep(20);
+            Assert.Equal(ProjectText.Canonical(saved), ProjectText.Canonical(WorldDocument.FromBytes(saved).ToBytes()));
+            b.Pose.X = 0.25;
+            Assert.NotEqual(robot.SourceHash, WorldRobots.HashOf(montaj));
+            var report = WorldRobots.Refresh(world, robot, montaj);
+            Assert.Equal((2, 0, 0), (report.Objects, report.Added, report.Removed));
+            Assert.Single(world.Joints);
+            Assert.Equal(1.15, WorldRobots.ObjectsOf(world, robot.Id).Single(o => o.RobotPart == b.Id).Pose.Y, 6);   // the board-less anchor: the larger box, a
+        }
+    }
+}

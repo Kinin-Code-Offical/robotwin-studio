@@ -282,8 +282,14 @@ class RobotWinClient:
             params["category"] = category
         return self.call("parts.list", **params)
 
+    def links(self) -> dict:
+        """The robots placed in the world from their projects (world.edit add_robot) and the boards placed on their own,
+        each with its state against its project: up_to_date, source_changed, source_missing or source_unreadable."""
+        return self.call("world.links")
+
     def edit(self, ops: List[dict]) -> dict:
-        """Edits the world (add_part, add_body, move, set, remove, connect, disconnect), all or none; the world starts again.
+        """Edits the world (add_part, add_body, move, set, remove, connect, disconnect; add_robot, refresh_robot,
+        unlink_robot, remove_robot for a project's Montaj placed as a linked robot; refresh_board), all or none; the world starts again.
 
         >>> sim.load(example="empty")
         >>> sim.edit([{"op": "add_part", "part": "bat-4aa", "name": "Pil"},

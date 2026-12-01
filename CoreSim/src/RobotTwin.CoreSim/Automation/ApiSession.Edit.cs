@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using System.Text.Json.Nodes;
 using RobotTwin.CoreSim.Design;
+using RobotTwin.CoreSim.Formats;
 using RobotTwin.CoreSim.Mechanics;
 using RobotTwin.CoreSim.Sandbox;
 
@@ -40,7 +41,8 @@ namespace RobotTwin.CoreSim.Automation
                     ["pins"] = J.Strs(lib.Find(x.Part)?.Pins.Select(pin => pin.Name) ?? Enumerable.Empty<string>()),
                 }).ToArray());
             });
-            Add("world.edit", "{ops:[{op: add_part|add_body|move|set|remove|connect|disconnect, …}]} → {ids[], world} — hep ya da hiç; dünya baştan kurulur", Edit);
+            Add("world.edit", "{ops:[{op: add_part|add_body|move|set|remove|connect|disconnect|add_robot|refresh_robot|remove_robot|unlink_robot|refresh_board, …}]} → {ids[], world} — hep ya da hiç; dünya baştan kurulur", Edit);
+            Add("world.links", "→ {robots[{id, name, path, state, objects[]}], boards[{design, name, path, state, objects[]}]} — projelerine bağlı robotlar ve kartlar; state: up_to_date|source_changed|source_missing|source_unreadable", Links);
         }
 
         /// <summary>The edits on a copy of the world; the copy loaded in its place only when every one of them took.</summary>
@@ -138,9 +140,93 @@ namespace RobotTwin.CoreSim.Automation
                     return c.Id;
                 }
 
+                case "add_robot":
+                {
+                    // [l1-l2] a project's Montaj as a robot linked to it
+                    string path = SafePath(J.ReqStr(op, "path"), ProjectPackage.Extension);
+                    if (!System.IO.File.Exists(path)) throw ApiException.Missing("path", path);
+                    var montaj = WorldRobots.MontajOf(ProjectPackage.Load(path), _host.Library, path);
+                    if (montaj.Objects.Count == 0) throw ApiException.BadParam("path", "the project has nothing to put in a world (no physical part)");
+                    var at = Pose(op, new WorldPose());
+                    if (J.Num(op, "yaw_deg", -3600, 3600) is { } yaw) at.Yaw = yaw;
+                    return WorldRobots.Place(doc, montaj, path, at, J.Str(op, "name")).Id;
+                }
+
+                case "refresh_robot":
+                {
+                    var robot = RobotOf(doc, op);
+                    var state = WorldRobots.StateOf(robot, _host.Library, out var montaj);
+                    if (state == RobotLinkState.SourceMissing) throw ApiException.Missing("path", robot.SourcePath);
+                    if (state == RobotLinkState.SourceUnreadable) throw ApiException.BadParam("robot", "its project could not be read: " + robot.SourcePath);
+                    if (state == RobotLinkState.SourceChanged) WorldRobots.Refresh(doc, robot, montaj!);
+                    return robot.Id;
+                }
+
+                case "remove_robot":
+                {
+                    var robot = RobotOf(doc, op);
+                    WorldRobots.Remove(doc, robot.Id);
+                    return robot.Id;
+                }
+
+                case "unlink_robot":
+                {
+                    var robot = RobotOf(doc, op);
+                    WorldRobots.Unlink(doc, robot.Id);
+                    return robot.Id;
+                }
+
+                case "refresh_board":
+                {
+                    // [l1-l2] a board placed on its own, from its project (every copy of it)
+                    string key = J.ReqStr(op, "board");
+                    var design = doc.FindDesign(key) ?? doc.FindDesign((doc.Find(key) ?? doc.Objects.FirstOrDefault(o => string.Equals(o.Name, key, StringComparison.OrdinalIgnoreCase)))?.DesignId)
+                        ?? throw ApiException.Missing("board", key);
+                    if (doc.Objects.Any(o => o.DesignId == design.Id && o.Robot != null)) throw ApiException.BadParam("board", "a robot's board follows its robot (refresh_robot)");
+                    var state = WorldRobots.DesignState(design, out var source);
+                    if (state == RobotLinkState.SourceMissing) throw ApiException.Missing("path", design.SourcePath ?? "(none)");
+                    if (state == RobotLinkState.SourceUnreadable) throw ApiException.BadParam("board", "its project could not be read: " + design.SourcePath);
+                    if (state == RobotLinkState.SourceChanged) WorldRobots.RefreshDesign(doc, design, source!);
+                    return design.Id;
+                }
+
                 default:
-                    throw ApiException.BadParam("op", "one of add_part | add_body | move | set | remove | connect | disconnect");
+                    throw ApiException.BadParam("op", "one of add_part | add_body | move | set | remove | connect | disconnect | add_robot | refresh_robot | remove_robot | unlink_robot | refresh_board");
             }
+        }
+
+        /// <summary>[l1-l2] The robot an edit names ("robot": its id or name).</summary>
+        private static WorldRobot RobotOf(WorldDocument doc, JsonObject op)
+        {
+            string key = J.ReqStr(op, "robot");
+            return WorldRobots.Find(doc, key) ?? WorldRobots.Of(doc).FirstOrDefault(r => string.Equals(r.Name, key, StringComparison.OrdinalIgnoreCase))
+                ?? throw ApiException.Missing("robot", key);
+        }
+
+        /// <summary>[l1-l2] The world's robots and boards linked to their projects, and where each stands against its project.</summary>
+        private JsonNode Links(JsonObject? p)
+        {
+            if (!(R is WorldRunner w)) throw new ApiException(ApiException.Unsupported, "world.links needs a world (load one first)", "unsupported", null);
+            static string State(RobotLinkState s) => s switch
+            {
+                RobotLinkState.UpToDate => "up_to_date",
+                RobotLinkState.SourceChanged => "source_changed",
+                RobotLinkState.SourceMissing => "source_missing",
+                _ => "source_unreadable",
+            };
+            return new JsonObject
+            {
+                ["robots"] = new JsonArray(WorldRobots.Of(w.World).Select(r => (JsonNode)new JsonObject
+                {
+                    ["id"] = r.Id, ["name"] = r.Name, ["path"] = r.SourcePath, ["state"] = State(WorldRobots.StateOf(r, _host.Library, out _)),
+                    ["objects"] = J.Strs(WorldRobots.ObjectsOf(w.World, r.Id).Select(o => o.Id)),
+                }).ToArray()),
+                ["boards"] = new JsonArray(WorldRobots.LinkedDesigns(w.World).Select(d => (JsonNode)new JsonObject
+                {
+                    ["design"] = d.Id, ["name"] = d.Name, ["path"] = d.SourcePath, ["state"] = State(WorldRobots.DesignState(d, out _)),
+                    ["objects"] = J.Strs(w.World.Objects.Where(o => o.DesignId == d.Id).Select(o => o.Id)),
+                }).ToArray()),
+            };
         }
 
         /// <summary>A pose from "position" [x, y, z] (m) and "rpy_deg" [roll, pitch, yaw] (°), the rest kept.</summary>

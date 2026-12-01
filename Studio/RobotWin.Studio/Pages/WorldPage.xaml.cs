@@ -225,6 +225,7 @@ namespace RobotWin.Studio.Pages
             _shown = world;
             Scene.Load(world);
             BuildPalette();
+            CheckRobotLinks(world);   // [l1-l2] robots whose projects changed since (Pages/WorldPage.Robots.cs)
             BuildInspector();
             if (DockShowing("cables", DockCables)) BuildCableTable();   // [dock] the cable table may be open on a side or in a window
             UpdateRunButton();
@@ -369,6 +370,20 @@ namespace RobotWin.Studio.Pages
             }
 
             if (!montaj) Palette.Children.Add(Action("Proje dosyasından kart ekle (.rwproj)…", AddDesignFromFile));
+            if (!montaj)
+            {
+                // [l1-l2] the whole robot (its Montaj: board, parts, chassis, joints, cables), linked to its project
+                Palette.Children.Add(Caption("Robot ekle"));
+                foreach (var doc in open.Where(d => d.FilePath != null))
+                {
+                    var d = doc;
+                    Palette.Children.Add(Row("Açık sekmeden robot: " + d.BaseTitle, "Montajı projesine bağlı olarak konur", () => AddRobotFrom(d.FilePath!)));
+                }
+
+                Palette.Children.Add(Action("Proje dosyasından robot ekle (.rwproj)…", AddRobotFromFile,
+                    "Projenin montajını (kart, parçalar, şasi, eklemler, kablolar) tek parça olarak koyar; proje değişince güncellenebilir"));
+            }
+
             Palette.Children.Add(Action("Yeni boş kart tasarla", NewEmptyBoard, "Boş bir kart oluşturur ve devre sekmesinde açar; çizdikçe dünyadaki kart güncellenir."));
             Palette.Children.Add(Caption("Hazır modül kartları"));
             foreach (var id in new[] { "arduino-uno", "arduino-nano", "esp32-devkit-v1", "esp32-devkitc", "fc-brushed" })
@@ -914,6 +929,7 @@ namespace RobotWin.Studio.Pages
             Inspector.Children.Add(Note(KindText(o)));
             Inspector.Children.Add(TagLayerRow(world, o));   // [layers] Unity's Tag and Layer (Pages/WorldPage.Layers.cs)
             MultiSelectNote();   // [multiselect]
+            RobotSection(world, o);   // [l1-l2] the robot it came with, linked to its project (Pages/WorldPage.Robots.cs)
             if (WorldPhysics.IsLiquid(o))
             {
                 LiquidSection(world, o);   // [liquid] Pages/WorldPage.Liquids.cs
@@ -1161,7 +1177,9 @@ namespace RobotWin.Studio.Pages
             sp.Children.Add(new TextBlock { Text = label, Foreground = (Brush)FindResource("B.TextSecondary"), Margin = new Thickness(0, 0, 0, 3) });
             var grid = new UniformGrid { Columns = 3 };
             var exact = new[] { a, b, c };
-            var boxes = exact.Select(v => new TextBox { Text = v.ToString(format, CultureInfo.InvariantCulture), Margin = new Thickness(0, 0, 4, 0), HorizontalContentAlignment = HorizontalAlignment.Right }).ToArray();
+            // a value that rounds to nothing reads 0, not "-0" (a part turned by a robot's placement, -1e-17 m)
+            string Shown(double v) => v.ToString(format, CultureInfo.InvariantCulture) is { } s && s.StartsWith("-", StringComparison.Ordinal) && s.Trim('-', '0', '.') .Length == 0 ? s.Substring(1) : v.ToString(format, CultureInfo.InvariantCulture);
+            var boxes = exact.Select(v => new TextBox { Text = Shown(v), Margin = new Thickness(0, 0, 4, 0), HorizontalContentAlignment = HorizontalAlignment.Right }).ToArray();
             var shown = boxes.Select(x => x.Text).ToArray();
             void Apply()
             {
@@ -2232,6 +2250,8 @@ namespace RobotWin.Studio.Pages
             SnapshotParameters();   // "…:set.nozzle=3"
             OnShown();
             Scene.FrameAll();
+            if (opened && World is { Robots: { Count: > 0 } robots } shown && WorldRobots.ObjectsOf(shown, robots[0].Id).FirstOrDefault() is { } robotPart)
+                Scene.Select(robotPart.Id);   // [l1-l2] a world with a robot: its card in the picture
             HmiSnapshotSetup();   // [hmi-designer] "…:hmi" / "…:hmi-designer": a PLC and a panel to show
             if (simulate != null && double.TryParse(simulate, NumberStyles.Float, CultureInfo.InvariantCulture, out double secs))
             {

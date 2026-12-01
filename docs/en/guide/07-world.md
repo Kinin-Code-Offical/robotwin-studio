@@ -117,6 +117,16 @@ The same design can be placed several times; the copies share one circuit. With 
 - **Write the board's code**: opens its code on the Code page ([4. Code](04-code.md)).
 - **Export as a separate project file…**
 
+### Robots: an assembly linked to its project
+
+To put a project's whole assembly (board, separate parts, chassis, joints, cables) in the world rather than its board alone, use **Robot from open tab** or **Add robot from project file (.rwproj)…** under **Add robot** in the **Boards** tab. The robot comes in as one piece and stays linked to its project:
+
+- When the world opens, robots whose projects changed are named in a notification; **Update** replaces the robot with its project's current assembly. Where it stands in the world and the cables and joints you made to the world (a screw into a table, a supply's cable) are kept; a link whose part left the project is removed and named. One undo takes it back.
+- With one of the robot's parts selected, the inspector's **Robot** card shows its project's state: **Update from its project**, **Unlink** (the parts stay in the world and no longer follow the project) and **Remove robot**.
+- When its project cannot be found, the robot keeps running from its copy in the world.
+
+A board placed on its own from a project file follows its project too: a changed project is named when the world opens, and with the board selected the inspector shows **Update from its project**; cables to parts the board no longer has are removed and named.
+
 ### Parts
 
 A single catalogue part: servo, motor, battery, sensor, display, Arduino… The **Parts** tab has a search box and categories: Development, Electromechanical, Power, Sensor, Display, Switching, **Wireless and USB**. Change parameters in the inspector's **Parameters** section.

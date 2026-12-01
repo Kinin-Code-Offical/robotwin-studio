@@ -117,6 +117,16 @@ Aynı tasarımı birden çok kez koyabilirsiniz; kopyalar aynı devreyi paylaş�
 - **Kartın kodunu yaz:** kartın kodunu Kod sayfasında açar ([4. Kod](04-kod.md)).
 - **Ayrı proje dosyası olarak dışa aktar…**
 
+### Robotlar: projesine bağlı montaj
+
+Bir kartı tek başına değil, projenin bütün montajını (kart, ayrı parçalar, şasi, eklemler, kablolar) dünyaya koymak için **Kartlar** sekmesinde **Robot ekle** altından **Açık sekmeden robot** ya da **Proje dosyasından robot ekle (.rwproj)…** seçin. Robot tek parça olarak gelir ve projesine bağlı kalır:
+
+- Dünya açılırken projesi değişmiş robotlar bir bildirimle söylenir; **Güncelle** robotu projenin şimdiki montajıyla değiştirir. Robotun dünyadaki yeri, dünyaya kurduğunuz kablolar ve eklemler (bir masaya vida, bir güç kaynağının kablosu) korunur; parçası projeden çıkmış bir bağlantı kaldırılır ve söylenir. Bir adımda geri alınır.
+- Robotun bir parçası seçiliyken denetçideki **Robot** kartı projesinin durumunu gösterir: **Projesinden güncelle**, **Bağı kopar** (parçalar dünyada kalır, projeyi artık izlemez) ve **Robotu kaldır**.
+- Projesi bulunamazsa robot dünyadaki kopyasıyla çalışmaya devam eder.
+
+Proje dosyasından tek başına konan bir kart da projesini izler: proje değişmişse dünya açılırken söylenir ve kart seçiliyken denetçide **Projesinden güncelle** görünür; kartta artık olmayan bir parçaya giden kablolar kaldırılıp söylenir.
+
 ### Parçalar
 
 Katalogdaki tek bir parça: servo, motor, pil, sensör, ekran, Arduino… **Parçalar** sekmesinde arama kutusu ve kategoriler vardır: Geliştirme, Elektromekanik, Güç, Sensör, Ekran, Anahtarlama, **Kablosuz ve USB**. Parametreleri denetçideki **Parametreler** bölümünden değiştirin.

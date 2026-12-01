@@ -188,6 +188,7 @@ total time gives the same poses however it is cut into calls.
 | `parts.list` | `query?`, `category?`, `max`=200 | what can be added: the catalogue's ready parts (a TT motor, a 4×AA pack) and its bare parts, `[{id, name, category, part, pins[]}]` |
 | `world.edit` | `ops`: a list of edits (below), at most 500 | `{ids, world}`: the id each edit made or touched, and `world.describe`. All of them or none: an edit that fails leaves the loaded world as it was; when they all take, the world is built again from its start with the load's settings (seed, firmware, solver) |
 | `world.reset` | `seed?`, `randomize?: {position: σ m, yaw_deg: σ, mass: spread, friction: spread, sensor_noise: spread, action_latency_ms: ms or [low, high]}`, `observe?: [names]` | `{time: 0, seed, randomized?, observation?}` — rebuilds circuit, firmware and physics; added sensors stay; actuator commands are cleared. In a world, `mass` (0 … 0.9) draws every free object's mass and `friction` the floor's within ± that share of the world as loaded, from the seed (the same seed, the same world; for domain randomization), `sensor_noise` draws every added sensor's noise (σ) the same way, in a vehicle too; `action_latency_ms` makes every `sim.step` action arrive that long after it is sent (a number, or drawn within [low, high]), the step split where it arrives; `randomized` gives the draws (`mass_kg` by object, `friction`, `sensor_noise` by sensor, `action_latency_ms`); a reset without them puts the world back as loaded |
+| `world.links` | – | `{robots: [{id, name, path, state, objects}], boards: [{design, name, path, state, objects}]}`: the robots placed from projects and the boards placed on their own, `state` `up_to_date`, `source_changed`, `source_missing` or `source_unreadable` (the project read again from `path`) |
 | `world.describe` | – | `kind`, `title`, `environment` (incl. track `start` [x, y, yaw]), `objects` (id, name, kind, part, pose, geometry: shape/min/max/mass/port/sensor), `joints`, `cables`, `boards`, `actuators`, `sensors` (vehicle mode: `vehicle` block with type, mass, dimensions) |
 | `world.save` | `path` | saves the loaded world (with `environment` edits) as `.rwworld` — opens in the app's World page |
 | `world.export_geometry` | `path?` | body geometry + cable lengths (the `.geometry.json` format) |
@@ -203,6 +204,11 @@ The edits of `world.edit` (positions in m, angles in degrees, an object by its i
 | `remove` | `id` (its cables and joints go with it) |
 | `connect` | `a`, `b` as `object:pin` (`"Pil:+"`; a part's pin is checked against the catalogue), `awg?`=24, `length?` (m), `color?` |
 | `disconnect` | `cable` (id or name) |
+| `add_robot` | `path` (a `.rwproj`), `position?`, `yaw_deg?`, `name?` — the project's Montaj (the saved one, else one put together from its circuit) placed as one robot linked to the project, its middle at `position`; the id is the robot's (`R1`) |
+| `refresh_robot` | `robot` (id or name) — brought up to date from its project when the project changed: where it stands and the cables and joints made to the world are kept, a link whose part is gone dropped |
+| `unlink_robot` | `robot` — its objects stay as the world's own, no longer following the project |
+| `remove_robot` | `robot` — its objects, joints and cables taken out |
+| `refresh_board` | `board` (a board object's id or name, or its design's id) — every copy of the board takes its project's circuit, PCB and code where it stands; a cable to a part the board no longer has is dropped (a robot's board follows its robot) |
 
 Start from the empty workshop (`world.load {"example": "empty"}`) to build a world from nothing. In Python: `sim.parts("motor")`,
 `sim.edit([{"op": "add_part", "part": "bat-4aa", "name": "Pil"}, …])`.

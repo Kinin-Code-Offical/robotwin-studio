@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Robots in a world, linked to their projects (0.11's l1-l2):** a project's whole Montaj (board, separate parts, chassis, joints, cables, gears and mates) goes into a test world as one robot (Boards › Add robot; API `world.edit` `add_robot`), placed and turned with its joints. The world remembers where it came from: when it opens, robots and boards placed on their own whose projects changed are named with an **Update**, which brings them up to date where they stand, keeping the cables and joints made to the world and naming any whose part is gone; one undo takes it back. The inspector's **Robot** card offers **Update from its project**, **Unlink** and **Remove robot**. API `world.links`, `refresh_robot`, `refresh_board`, `unlink_robot`, `remove_robot`; Python `links()`.
 - **A real recording beside the simulation (`analysis.compare`):** a real robot's recording (CSV) set against the last analysis's channels on the recording's own times: the offset, the RMS and largest error and when it came, the correlation and the lag (by cross-correlation), judged by a tolerance per column, with comparison tables, `report.md` and `junit.xml`. A sensor 20 ms late comes out 19.95 ms late. Python `compare_recording()`, MCP `compare_recording`.
 - **Notifications:** the newest in the bottom-right corner, going by itself (a warning or an error stays 15 s, one with an action 10 s), with its action and a close button; the bell in the status bar counts those not seen, coloured by the worst, and lists the last 200 with their times and the actions that can still be taken. Failures (could not save, open, write …) come as red notifications too, and the project check's and the PCB update's banner moved into them.
 - **Undo instead of asking:** deleting in the circuit or on the PCB offers Undo in its notification (while it is still the last change); deleting a workspace and taking a project out of the Montaj no longer ask first, their notification takes them back. Deleting from disk still asks.
@@ -30,6 +31,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A world saved again unchanged read differently for git: every save wrote a new creation time into its manifest; the first one is kept.
+- A position or rotation that rounds to nothing showed as "-0" in the World inspector.
 - A build log read without the sketch's folder named a Linux file by its whole path less the first slash (`tmp/b/sketch/helpers.h`); every file is named by its own name then.
 - `analysis.compare` tried every sample step within `max_lag_s` over every sample to find the lag, so a fast logger's recording took seconds (a 50 kHz log of half a second: 7.4 s) and a long one hours; the shifts are searched coarse then sample by sample around the best, on at most 4000 samples, and the same log takes 0.2 s with the same lag.
 - Moving or rotating a part with `circuit.edit`'s `set` was refused as overlapping the part's own net labels; the part's labels move with it now.

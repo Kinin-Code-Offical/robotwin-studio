@@ -1,0 +1,182 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Windows;
+using System.Windows.Controls;
+using Microsoft.Win32;
+using RobotTwin.CoreSim.Formats;
+using RobotTwin.CoreSim.Sandbox;
+using RobotWin.Studio.Shell;
+
+namespace RobotWin.Studio.Pages
+{
+    /// <summary>
+    /// [l1-l2] A robot in a test world, linked to its project (Unity's prefab instance): a project's Montaj put in as one
+    /// piece, noticed when its project changed since, brought up to date where it stands (its cables and bolts to the world
+    /// kept), or let go to stand on its own (Sandbox/WorldRobots.cs).
+    /// </summary>
+    public partial class WorldPage
+    {
+        private void AddRobotFromFile()
+        {
+            var dlg = new OpenFileDialog { Filter = Lang.Filter("RobotWin projesi (*.rwproj)|*.rwproj"), Title = Lang.T("Dünyaya robot ekle"), Multiselect = true };
+            if (dlg.ShowDialog(Window.GetWindow(this)) != true) return;
+            foreach (var f in dlg.FileNames) AddRobotFrom(f);
+        }
+
+        /// <summary>A project's Montaj (the one it saved, else one put together from its circuit) placed as a robot.</summary>
+        private void AddRobotFrom(string path)
+        {
+            EnsureWorld();
+            WorldDocument montaj;
+            try
+            {
+                montaj = WorldRobots.MontajOf(ProjectPackage.Load(path), Lib, path);
+            }
+            catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is System.Text.Json.JsonException || ex is UnauthorizedAccessException)
+            {
+                W.Fail(Lang.T("Robot eklenemedi") + ": " + ex.Message);
+                return;
+            }
+
+            if (montaj.Objects.Count == 0)
+            {
+                Notices.Show(Lang.T("Projede dünyaya konacak fiziksel bir parça yok."), NoticeKind.Warning);
+                return;
+            }
+
+            WorldRobot? robot = null;
+            Edit("Robot eklendi", () => robot = WorldRobots.Place(World!, montaj, path, NewPose()));
+            if (robot == null) return;
+            if (WorldRobots.ObjectsOf(World!, robot.Id).FirstOrDefault() is { } first) Scene.Select(first.Id);
+            W.Status = Lang.T($"'{robot.Name}' dünyaya kondu; projesine bağlı, proje değişince güncellenebilir");
+        }
+
+        /// <summary>
+        /// When a world is shown: its robots whose projects changed since are named, with one click to bring them up to
+        /// date; a robot whose project is gone says so once (it keeps its copy and still runs).
+        /// </summary>
+        private void CheckRobotLinks(WorldDocument? world)
+        {
+            if (world == null) return;
+            CheckBoardLinks(world);
+            if (WorldRobots.Of(world).Count == 0) return;
+            var changed = WorldRobots.Of(world).Where(r => WorldRobots.StateOf(r, Lib, out _) == RobotLinkState.SourceChanged).ToList();
+            var missing = WorldRobots.Of(world).Where(r => WorldRobots.StateOf(r, Lib, out _) is RobotLinkState.SourceMissing or RobotLinkState.SourceUnreadable).ToList();
+            if (changed.Count > 0)
+            {
+                string names = string.Join(", ", changed.Select(r => r.Name));
+                Notices.Show(Lang.T($"Projesi değişen robot: {names}"), NoticeKind.Info, Lang.T("Güncelle"), () =>
+                {
+                    if (World != world) return false;
+                    RefreshRobots(changed);
+                    return true;
+                });
+            }
+
+            if (missing.Count > 0)
+                Notices.Show(Lang.T($"Projesi bulunamayan robot (dünyadaki kopyası kullanılıyor): {string.Join(", ", missing.Select(r => r.Name))}"), NoticeKind.Warning);
+        }
+
+        /// <summary>Boards placed on their own (from the Boards tab) whose projects changed since: named, one click to update.</summary>
+        private void CheckBoardLinks(WorldDocument world)
+        {
+            var changed = WorldRobots.LinkedDesigns(world).Where(d => WorldRobots.DesignState(d, out _) == RobotLinkState.SourceChanged).ToList();
+            if (changed.Count == 0) return;
+            Notices.Show(Lang.T($"Projesi değişen kart: {string.Join(", ", changed.Select(d => d.Name))}"), NoticeKind.Info, Lang.T("Güncelle"), () =>
+            {
+                if (World != world) return false;
+                RefreshBoards(changed);
+                return true;
+            });
+        }
+
+        /// <summary>Brings boards up to date from their projects, as one change; cables to parts gone from a board are named.</summary>
+        private void RefreshBoards(System.Collections.Generic.IReadOnlyList<WorldDesign> designs)
+        {
+            var world = World;
+            if (world == null) return;
+            var dropped = new System.Collections.Generic.List<string>();
+            int done = 0;
+            Edit("Kart projesinden güncellendi", () =>
+            {
+                foreach (var d in designs)
+                {
+                    if (!world.Designs.Contains(d) || WorldRobots.DesignState(d, out var source) != RobotLinkState.SourceChanged || source == null) continue;
+                    dropped.AddRange(WorldRobots.RefreshDesign(world, d, source));
+                    done++;
+                }
+            });
+            if (dropped.Count > 0) Notices.Show(Lang.T($"Kart güncellendi; artık olmayan parçalara giden kablolar kaldırıldı: {string.Join(", ", dropped)}"), NoticeKind.Warning);
+            else if (done > 0) W.Status = Lang.T($"{done} kart projesinden güncellendi");
+        }
+
+        /// <summary>Brings robots up to date from their projects, as one change (undone in one step).</summary>
+        private void RefreshRobots(System.Collections.Generic.IReadOnlyList<WorldRobot> robots)
+        {
+            var world = World;
+            if (world == null) return;
+            int done = 0, dropped = 0;
+            Edit("Robot güncellendi", () =>
+            {
+                foreach (var r in robots)
+                {
+                    if (WorldRobots.Find(world, r.Id) is not { } robot) continue;
+                    if (WorldRobots.StateOf(robot, Lib, out var montaj) != RobotLinkState.SourceChanged || montaj == null) continue;
+                    var report = WorldRobots.Refresh(world, robot, montaj);
+                    done++;
+                    dropped += report.Dropped.Count;
+                }
+            });
+            if (dropped > 0) Notices.Show(Lang.T($"Robot güncellendi; parçası kalmayan {dropped} bağlantı kaldırıldı"), NoticeKind.Warning);
+            else if (done > 0) W.Status = Lang.T($"{done} robot projesinden güncellendi");
+            else W.Status = Lang.T("Robotlar projeleriyle aynı");
+        }
+
+        /// <summary>The selected object's robot in the inspector: its project, its state, update and let go.</summary>
+        private void RobotSection(WorldDocument world, WorldObject o)
+        {
+            if (o.Robot == null && o.Kind == WorldObjectKind.Board && world.FindDesign(o.DesignId) is { } design && WorldRobots.LinkedDesigns(world).Contains(design))
+            {
+                var boardState = WorldRobots.DesignState(design, out _);
+                if (boardState == RobotLinkState.UpToDate) return;   // nothing to say while it matches its project
+                Inspector.Children.Add(Caption(Lang.T("Kaynak proje")));
+                Inspector.Children.Add(new TextBlock
+                {
+                    Text = Lang.T(boardState == RobotLinkState.SourceChanged ? "Kartın projesi değişti" : "Kartın projesi bulunamadı (dünyadaki kopyası kullanılıyor)"),
+                    Style = (Style)FindResource("Text.Body"), TextWrapping = TextWrapping.Wrap, ToolTip = design.SourcePath,
+                });
+                if (boardState == RobotLinkState.SourceChanged)
+                    Inspector.Children.Add(Action("Projesinden güncelle", () => RefreshBoards(new[] { design }), "Kartın devresini, PCB'sini ve kodunu projesindekiyle değiştirir; dünyadaki yeri korunur", primary: true));
+                return;
+            }
+
+            if (o.Robot == null || WorldRobots.Find(world, o.Robot) is not { } robot) return;
+            var state = WorldRobots.StateOf(robot, Lib, out _);
+            Inspector.Children.Add(Caption(Lang.T("Robot")));
+            string text = state switch
+            {
+                RobotLinkState.UpToDate => $"{robot.Name} · projesiyle aynı",
+                RobotLinkState.SourceChanged => $"{robot.Name} · projesi değişti",
+                RobotLinkState.SourceMissing => $"{robot.Name} · projesi bulunamadı (dünyadaki kopyası kullanılıyor)",
+                _ => $"{robot.Name} · projesi okunamadı",
+            };
+            Inspector.Children.Add(new TextBlock { Text = Lang.T(text), Style = (Style)FindResource("Text.Body"), TextWrapping = TextWrapping.Wrap, ToolTip = robot.SourcePath });
+            var row = new WrapPanel { Margin = new Thickness(0, 4, 0, 0) };
+            if (state == RobotLinkState.SourceChanged)
+                row.Children.Add(Action("Projesinden güncelle", () => RefreshRobots(new[] { robot }), "Robotu projesinin şimdiki montajıyla değiştirir; dünyadaki yeri ve dünyaya bağlı kabloları korunur", primary: true));
+            row.Children.Add(Action("Bağı kopar", () =>
+            {
+                Edit("Robotun bağı koparıldı", () => WorldRobots.Unlink(world, robot.Id));
+                Notices.Show(Lang.T($"'{robot.Name}' artık projesini izlemiyor; parçaları dünyanın kendi nesneleri"), NoticeKind.Info);
+            }, "Parçalar dünyada kalır ama projeyi artık izlemez"));
+            row.Children.Add(Action("Robotu kaldır", () =>
+            {
+                int n = 0;
+                Edit("Robot kaldırıldı", () => n = WorldRobots.Remove(world, robot.Id));
+                if (W.ActiveDocument is { } doc) W.OfferWorldUndo(doc, Lang.T($"'{robot.Name}' kaldırıldı ({n} nesne)"));
+            }, "Robotun bütün parçalarını, eklemlerini ve kablolarını dünyadan çıkarır"));
+            Inspector.Children.Add(row);
+        }
+    }
+}

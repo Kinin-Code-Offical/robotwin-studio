@@ -97,6 +97,10 @@ namespace RobotTwin.CoreSim.Sandbox
     public sealed class WorldMate
     {
         public string Id { get; set; } = "";
+
+        /// <summary>[l1-l2] The robot that brought it (<see cref="WorldRobot.Id"/>); null for the world's own.</summary>
+        public string? Robot { get; set; }
+
         public MateKind Kind { get; set; }
         public MateFeature A { get; set; } = new MateFeature();
         public MateFeature B { get; set; } = new MateFeature();

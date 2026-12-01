@@ -1,0 +1,544 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Text.Json;
+using RobotTwin.CoreSim.Design;
+using RobotTwin.CoreSim.Formats;
+using RobotTwin.CoreSim.Mechanics;
+
+namespace RobotTwin.CoreSim.Sandbox
+{
+    /// <summary>
+    /// [l1-l2] A robot placed in a world from its project: the project's Montaj (its board, parts, chassis, joints and cables)
+    /// copied in as one linked piece. The world keeps its copy (it opens and runs without the project), and remembers where
+    /// it came from and what it was, so a project changed since is noticed and the robot brought up to date in place.
+    /// </summary>
+    public sealed class WorldRobot
+    {
+        /// <summary>Its id in the world ("R1"); every object it brought carries it (<see cref="WorldObject.Robot"/>).</summary>
+        public string Id { get; set; } = string.Empty;
+
+        public string Name { get; set; } = string.Empty;
+
+        /// <summary>The project (.rwproj) whose Montaj this is; read again to bring the robot up to date.</summary>
+        public string SourcePath { get; set; } = string.Empty;
+
+        /// <summary>The project's identity (its Montaj's), so a moved project file is still recognised as this robot's.</summary>
+        public string? ProjectId { get; set; }
+
+        /// <summary>The Montaj it was copied from, as a SHA-256 of its stable text (<see cref="WorldRobots.HashOf"/>).</summary>
+        public string SourceHash { get; set; } = string.Empty;
+
+        /// <summary>Where the Montaj was put: its frame in the world (position m, orientation °), kept for a robot brought up to date.</summary>
+        public WorldPose Placement { get; set; } = new WorldPose();
+    }
+
+    /// <summary>[l1-l2] A placed robot against its project.</summary>
+    public enum RobotLinkState
+    {
+        /// <summary>The project's Montaj is the one the robot was made from.</summary>
+        UpToDate,
+
+        /// <summary>The project's Montaj changed since: the robot can be brought up to date.</summary>
+        SourceChanged,
+
+        /// <summary>The project is not where it was (moved, deleted, on another computer): the robot keeps its copy.</summary>
+        SourceMissing,
+
+        /// <summary>The file is there but could not be read as a project.</summary>
+        SourceUnreadable
+    }
+
+    /// <summary>[l1-l2] What bringing a robot up to date did.</summary>
+    public sealed class RobotRefresh
+    {
+        public int Objects { get; set; }
+
+        /// <summary>Its objects that are new in the project's Montaj.</summary>
+        public int Added { get; set; }
+
+        /// <summary>Its objects the project's Montaj no longer has.</summary>
+        public int Removed { get; set; }
+
+        /// <summary>Joints and cables made in the world between the robot and the world (a bolt to a table, a supply's cable), kept.</summary>
+        public int KeptLinks { get; set; }
+
+        /// <summary>Those whose part of the robot is gone: their names, dropped.</summary>
+        public List<string> Dropped { get; } = new List<string>();
+    }
+
+    public static class WorldRobots
+    {
+        /// <summary>The robots in a world (an empty list when it has none).</summary>
+        public static IReadOnlyList<WorldRobot> Of(WorldDocument w) => (IReadOnlyList<WorldRobot>?)w.Robots ?? Array.Empty<WorldRobot>();
+
+        public static WorldRobot? Find(WorldDocument w, string id) =>
+            w.Robots?.FirstOrDefault(r => string.Equals(r.Id, id, StringComparison.OrdinalIgnoreCase));
+
+        /// <summary>The objects a robot brought.</summary>
+        public static List<WorldObject> ObjectsOf(WorldDocument w, string robotId) =>
+            w.Objects.Where(o => string.Equals(o.Robot, robotId, StringComparison.OrdinalIgnoreCase)).ToList();
+
+        /// <summary>
+        /// A Montaj's content as a SHA-256 of its stable text (Formats/ProjectDiff.cs), its preview and screen layout left out:
+        /// the same Montaj saved again hashes the same, a moved part or a changed value does not.
+        /// </summary>
+        public static string HashOf(WorldDocument montaj)
+        {
+            var preview = montaj.Preview;
+            var settings = montaj.Settings;
+            try
+            {
+                montaj.Preview = null;
+                montaj.Settings = null;
+                // the manifests out too (its own and its boards'): when it was made and by which version is not what it is
+                return ProjectText.Sha256(Encoding.UTF8.GetBytes(WithoutManifests(ProjectText.Canonical(montaj.ToBytes()))));
+            }
+            finally
+            {
+                montaj.Preview = preview;
+                montaj.Settings = settings;
+            }
+        }
+
+        /// <summary>A board's project as a SHA-256 of its stable text, its Montaj, preview, screen layout and manifest left out.</summary>
+        public static string PackageHash(ProjectPackage package)
+        {
+            var (montaj, preview, settings) = (package.Montaj, package.Preview, package.Settings);
+            try
+            {
+                package.Montaj = null;
+                package.Preview = null;
+                package.Settings = null;
+                return ProjectText.Sha256(Encoding.UTF8.GetBytes(WithoutManifests(ProjectText.Canonical(package.ToBytes()))));
+            }
+            finally
+            {
+                (package.Montaj, package.Preview, package.Settings) = (montaj, preview, settings);
+            }
+        }
+
+        /// <summary>
+        /// [l1-l2] A board placed on its own (from the Boards tab) against the project it was copied from: the world's copy
+        /// and the project's file compared. Not for a robot's board (its robot follows the whole Montaj).
+        /// </summary>
+        public static RobotLinkState DesignState(WorldDesign design, out ProjectPackage? source)
+        {
+            source = null;
+            if (string.IsNullOrEmpty(design.SourcePath) || !File.Exists(design.SourcePath)) return RobotLinkState.SourceMissing;
+            try
+            {
+                source = ProjectPackage.Load(design.SourcePath!);
+            }
+            catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is JsonException || ex is UnauthorizedAccessException || ex is NotSupportedException)
+            {
+                return RobotLinkState.SourceUnreadable;
+            }
+
+            return PackageHash(source) == PackageHash(design.Package) ? RobotLinkState.UpToDate : RobotLinkState.SourceChanged;
+        }
+
+        /// <summary>The boards placed on their own whose projects are known (a robot's boards and the world's own designs left out).</summary>
+        public static List<WorldDesign> LinkedDesigns(WorldDocument world) =>
+            world.Designs.Where(d => !string.IsNullOrEmpty(d.SourcePath)
+                                     && world.Objects.Any(o => o.DesignId == d.Id)
+                                     && world.Objects.Where(o => o.DesignId == d.Id).All(o => o.Robot == null)).ToList();
+
+        /// <summary>
+        /// [l1-l2] A board brought up to date from its project: every copy of it in the world takes the project's circuit,
+        /// PCB and code where it stands; a cable to a part the board no longer has is dropped and named.
+        /// </summary>
+        public static List<string> RefreshDesign(WorldDocument world, WorldDesign design, ProjectPackage source)
+        {
+            var copy = ProjectPackage.FromBytes(source.ToBytes());
+            copy.Montaj = null;   // as WorldDocument.AddDesign: a board inside a world does not carry its project's Montaj
+            design.Package = copy;
+            if (!string.IsNullOrWhiteSpace(copy.Schematic.Title)) design.Name = copy.Schematic.Title;
+            var boards = new HashSet<string>(world.Objects.Where(o => o.DesignId == design.Id).Select(o => o.Id), StringComparer.OrdinalIgnoreCase);
+            var dropped = new List<string>();
+            bool Gone(CableEnd end)
+            {
+                if (!boards.Contains(end.ObjectId)) return false;
+                int dot = end.Pin.IndexOf('.');
+                string refDes = dot > 0 ? end.Pin.Substring(0, dot) : end.Pin;
+                return copy.Schematic.FindPart(refDes) == null;
+            }
+
+            foreach (var c in world.Cables.Where(c => Gone(c.A) || Gone(c.B)).ToList())
+            {
+                world.Cables.Remove(c);
+                dropped.Add(string.IsNullOrEmpty(c.Name) ? c.Id : c.Name);
+            }
+
+            return dropped;
+        }
+
+        private static string WithoutManifests(string canonical)
+        {
+            var kept = new StringBuilder();
+            int skipAbove = -1;
+            foreach (var line in canonical.Split('\n'))
+            {
+                int indent = line.Length - line.TrimStart(' ').Length;
+                string head = line.TrimStart(' ');
+                if (head.StartsWith("=== ", StringComparison.Ordinal))
+                {
+                    if (skipAbove >= 0 && indent <= skipAbove) skipAbove = -1;
+                    if (skipAbove < 0 && head.EndsWith("manifest.json ===", StringComparison.Ordinal)) skipAbove = indent;
+                }
+                else if (skipAbove >= 0 && indent < skipAbove)
+                {
+                    skipAbove = -1;
+                }
+
+                if (skipAbove < 0) kept.Append(line).Append('\n');
+            }
+
+            return kept.ToString();
+        }
+
+        /// <summary>A project's Montaj: the one saved with it, else one put together from its circuit and PCB as the Montaj page would.</summary>
+        public static WorldDocument MontajOf(ProjectPackage package, PartLibrary library, string? path = null) =>
+            package.Montaj != null ? WorldDocument.FromBytes(package.Montaj) : ProjectAssembly.Build(package, library, path);
+
+        /// <summary>
+        /// Places a project's Montaj in the world as a robot: everything in it copied with new ids, turned by
+        /// <paramref name="at"/>'s yaw about the Montaj's middle and put with that middle at <paramref name="at"/> (its height
+        /// added to the Montaj's own), the joints' anchors and axes with it.
+        /// </summary>
+        public static WorldRobot Place(WorldDocument world, WorldDocument montaj, string sourcePath, WorldPose at, string? name = null)
+        {
+            var objects = montaj.Objects;
+            double cx = objects.Count > 0 ? (objects.Min(o => o.Pose.X) + objects.Max(o => o.Pose.X)) / 2 : 0;
+            double cy = objects.Count > 0 ? (objects.Min(o => o.Pose.Y) + objects.Max(o => o.Pose.Y)) / 2 : 0;
+            // the frame: the Montaj's middle goes to at, turned by its yaw; T(p) = q·(p − c) + at
+            var q = Quat.FromAxisAngle(Vec3.UnitZ, at.Yaw * Math.PI / 180);
+            var t = new Vec3(at.X, at.Y, at.Z) - q.Rotate(new Vec3(cx, cy, 0));
+            var robot = new WorldRobot
+            {
+                Id = NextRobotId(world),
+                Name = UniqueRobotName(world, string.IsNullOrWhiteSpace(name) ? Title(montaj) : name!.Trim()),
+                SourcePath = Path.GetFullPath(sourcePath),
+                ProjectId = montaj.ProjectId,
+                SourceHash = HashOf(montaj),
+                Placement = PoseOf(t, q),
+            };
+            (world.Robots ??= new List<WorldRobot>()).Add(robot);
+            CopyIn(world, montaj, robot, t, q);
+            return robot;
+        }
+
+        /// <summary>Where a robot stands against its project (the project read from its path; nothing is changed).</summary>
+        public static RobotLinkState StateOf(WorldRobot robot, PartLibrary library, out WorldDocument? montaj)
+        {
+            montaj = null;
+            if (string.IsNullOrEmpty(robot.SourcePath) || !File.Exists(robot.SourcePath)) return RobotLinkState.SourceMissing;
+            try
+            {
+                montaj = MontajOf(ProjectPackage.Load(robot.SourcePath), library, robot.SourcePath);
+            }
+            catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is JsonException || ex is UnauthorizedAccessException || ex is NotSupportedException)
+            {
+                return RobotLinkState.SourceUnreadable;
+            }
+
+            return HashOf(montaj) == robot.SourceHash ? RobotLinkState.UpToDate : RobotLinkState.SourceChanged;
+        }
+
+        /// <summary>
+        /// Brings a robot up to date from its project's Montaj: its objects, joints and cables are the Montaj's again, where the
+        /// robot stands in the world is kept (found by an object both have, the board first; else the robot's placement), and
+        /// joints and cables made between the robot and the world are kept on the same parts — dropped, and named, when a
+        /// part is gone.
+        /// </summary>
+        public static RobotRefresh Refresh(WorldDocument world, WorldRobot robot, WorldDocument montaj)
+        {
+            var report = new RobotRefresh();
+            var old = ObjectsOf(world, robot.Id);
+            var oldIds = new HashSet<string>(old.Select(o => o.Id), StringComparer.OrdinalIgnoreCase);
+            var partOf = old.Where(o => o.RobotPart != null).ToDictionary(o => o.Id, o => o.RobotPart!, StringComparer.OrdinalIgnoreCase);
+
+            // where it stands now: an object in both, the board (or the heaviest-looking) first
+            var t = robot.Placement.Position;
+            var q = robot.Placement.Orientation;
+            var anchor = old.Where(o => o.RobotPart != null && montaj.Find(o.RobotPart) != null)
+                .OrderByDescending(o => o.Kind == WorldObjectKind.Board).ThenByDescending(o => o.SizeX * o.SizeY * o.SizeZ).FirstOrDefault();
+            if (anchor != null)
+            {
+                var m = montaj.Find(anchor.RobotPart)!;
+                q = (anchor.Pose.Orientation * m.Pose.Orientation.Conjugate).Normalized();
+                t = anchor.Pose.Position - q.Rotate(m.Pose.Position);
+            }
+
+            // what was made in the world on the robot (a bolt to a table, a supply's cable): not its own copies, touching it
+            bool Inside(string? id) => id != null && oldIds.Contains(id);
+            bool Own(string? tag) => string.Equals(tag, robot.Id, StringComparison.OrdinalIgnoreCase);
+            var keptJoints = world.Joints.Where(j => !Own(j.Robot) && (Inside(j.ObjectA) || Inside(j.ObjectB))).ToList();
+            var keptCables = world.Cables.Where(c => !Own(c.Robot) && (Inside(c.A.ObjectId) || Inside(c.B.ObjectId))).ToList();
+            var keptMates = (world.Mates ?? new List<WorldMate>()).Where(m => !Own(m.Robot) && (Inside(m.A.Object) || Inside(m.B.Object))).ToList();
+
+            // the old copy out (its own joints, cables, mates and couplings with it), the Montaj in again
+            foreach (var o in old) world.Remove(o);
+            world.Joints.AddRange(keptJoints.Where(j => !world.Joints.Contains(j)));
+            world.Cables.AddRange(keptCables.Where(c => !world.Cables.Contains(c)));
+            if (keptMates.Count > 0) (world.Mates ??= new List<WorldMate>()).AddRange(keptMates.Where(m => !world.Mates.Contains(m)));
+            var map = CopyIn(world, montaj, robot, t, q);
+            robot.Placement = PoseOf(t, q);
+            robot.SourceHash = HashOf(montaj);
+            robot.ProjectId = montaj.ProjectId ?? robot.ProjectId;
+
+            var fresh = ObjectsOf(world, robot.Id);
+            report.Objects = fresh.Count;
+            var oldParts = new HashSet<string>(partOf.Values, StringComparer.OrdinalIgnoreCase);
+            report.Added = fresh.Count(o => o.RobotPart != null && !oldParts.Contains(o.RobotPart));
+            report.Removed = partOf.Values.Count(p => !map.ContainsKey(p));
+
+            // those onto the new copy's same parts; one whose part is gone is dropped and named
+            bool Moved(ref string id)
+            {
+                if (!Inside(id)) return true;
+                if (!partOf.TryGetValue(id, out var part) || !map.TryGetValue(part, out var now)) return false;
+                id = now;
+                return true;
+            }
+
+            foreach (var j in keptJoints)
+            {
+                string a = j.ObjectA, b = j.ObjectB ?? string.Empty;
+                if (Moved(ref a) && Moved(ref b))
+                {
+                    j.ObjectA = a;
+                    if (j.ObjectB != null) j.ObjectB = b;
+                    report.KeptLinks++;
+                }
+                else
+                {
+                    world.Joints.Remove(j);
+                    report.Dropped.Add(string.IsNullOrEmpty(j.Name) ? j.Id : j.Name!);
+                }
+            }
+
+            foreach (var c in keptCables)
+            {
+                string a = c.A.ObjectId, b = c.B.ObjectId;
+                if (Moved(ref a) && Moved(ref b))
+                {
+                    c.A.ObjectId = a;
+                    c.B.ObjectId = b;
+                    report.KeptLinks++;
+                }
+                else
+                {
+                    world.Cables.Remove(c);
+                    report.Dropped.Add(string.IsNullOrEmpty(c.Name) ? c.Id : c.Name);
+                }
+            }
+
+            foreach (var m in keptMates)
+            {
+                string a = m.A.Object, b = m.B.Object;
+                if (Moved(ref a) && Moved(ref b))
+                {
+                    m.A.Object = a;
+                    m.B.Object = b;
+                    report.KeptLinks++;
+                }
+                else
+                {
+                    world.Mates!.Remove(m);
+                    report.Dropped.Add(m.Id);
+                }
+            }
+
+            if (world.Mates is { Count: 0 }) world.Mates = null;
+            return report;
+        }
+
+        /// <summary>Takes a robot out of the world: its objects (their joints and cables with them) and its record.</summary>
+        public static int Remove(WorldDocument world, string robotId)
+        {
+            var objects = ObjectsOf(world, robotId);
+            foreach (var o in objects) world.Remove(o);
+            world.Robots?.RemoveAll(r => string.Equals(r.Id, robotId, StringComparison.OrdinalIgnoreCase));
+            if (world.Robots is { Count: 0 }) world.Robots = null;
+            return objects.Count;
+        }
+
+        /// <summary>
+        /// Leaves the robot's objects in the world as its own, no longer following the project (Unity's "unpack prefab"):
+        /// they lose their robot, the record goes.
+        /// </summary>
+        public static int Unlink(WorldDocument world, string robotId)
+        {
+            var objects = ObjectsOf(world, robotId);
+            foreach (var o in objects)
+            {
+                o.Robot = null;
+                o.RobotPart = null;
+            }
+
+            bool Own(string? tag) => string.Equals(tag, robotId, StringComparison.OrdinalIgnoreCase);
+            foreach (var j in world.Joints.Where(j => Own(j.Robot))) j.Robot = null;
+            foreach (var c in world.Cables.Where(c => Own(c.Robot))) c.Robot = null;
+            foreach (var m in (world.Mates ?? new List<WorldMate>()).Where(m => Own(m.Robot))) m.Robot = null;
+            world.Robots?.RemoveAll(r => string.Equals(r.Id, robotId, StringComparison.OrdinalIgnoreCase));
+            if (world.Robots is { Count: 0 }) world.Robots = null;
+            return objects.Count;
+        }
+
+        // ------------------------------------------------------------------ copying
+
+        /// <summary>The Montaj's objects, boards, parts, joints, cables, couplings and mates into the world through T(p) = q·p + t; its ids → the new ones.</summary>
+        private static Dictionary<string, string> CopyIn(WorldDocument world, WorldDocument montaj, WorldRobot robot, Vec3 t, Quat q)
+        {
+            var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            var designs = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var part in montaj.Parts)
+                if (world.Parts.All(p => !string.Equals(p.Id, part.Id, StringComparison.OrdinalIgnoreCase))) world.Parts.Add(part);
+
+            foreach (var src in montaj.Objects)
+            {
+                var o = src.Clone();
+                o.Id = world.NextId("O");
+                o.Robot = robot.Id;
+                o.RobotPart = src.Id;
+                o.Name = world.UniqueName(src.Name);
+                Transform(o.Pose, t, q);
+                if (src.DesignId != null && montaj.FindDesign(src.DesignId) is { } design)
+                {
+                    if (!designs.TryGetValue(design.Id, out var newDesign))
+                    {
+                        var d = new WorldDesign { Id = world.NextId("D"), Name = design.Name, SourcePath = design.SourcePath ?? robot.SourcePath, Package = design.Package };
+                        world.Designs.Add(d);
+                        designs[design.Id] = newDesign = d.Id;
+                    }
+
+                    o.DesignId = newDesign;
+                }
+
+                world.Objects.Add(o);
+                map[src.Id] = o.Id;
+            }
+
+            var joints = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var src in montaj.Joints)
+            {
+                if (!map.TryGetValue(src.ObjectA, out var a)) continue;
+                string? b = null;
+                if (src.ObjectB != null && !map.TryGetValue(src.ObjectB, out b)) continue;
+                var j = src.Clone();
+                j.Id = world.NextId("J");
+                j.Robot = robot.Id;
+                j.ObjectA = a;
+                j.ObjectB = b;
+                if (j.AnchorX != 0 || j.AnchorY != 0 || j.AnchorZ != 0)   // (0, 0, 0): no anchor of its own
+                {
+                    var an = q.Rotate(new Vec3(j.AnchorX, j.AnchorY, j.AnchorZ)) + t;
+                    j.AnchorX = an.X;
+                    j.AnchorY = an.Y;
+                    j.AnchorZ = an.Z;
+                }
+
+                var ax = q.Rotate(new Vec3(j.AxisX, j.AxisY, j.AxisZ));
+                j.AxisX = ax.X;
+                j.AxisY = ax.Y;
+                j.AxisZ = ax.Z;
+                world.Joints.Add(j);
+                joints[src.Id] = j.Id;
+            }
+
+            foreach (var src in montaj.Cables)
+            {
+                if (!map.TryGetValue(src.A.ObjectId, out var a) || !map.TryGetValue(src.B.ObjectId, out var b)) continue;
+                var c = JsonSerializer.Deserialize<WorldCable>(JsonSerializer.Serialize(src, RobotWinFormats.Json), RobotWinFormats.Json)!;
+                c.Id = world.NextId("C");
+                c.Robot = robot.Id;
+                c.A.ObjectId = a;
+                c.B.ObjectId = b;
+                world.Cables.Add(c);
+            }
+
+            foreach (var src in montaj.Couplings ?? new List<WorldCoupling>())
+            {
+                if (!joints.TryGetValue(src.JointA, out var a) || !joints.TryGetValue(src.JointB, out var b)) continue;
+                var c = JsonSerializer.Deserialize<WorldCoupling>(JsonSerializer.Serialize(src, RobotWinFormats.Json), RobotWinFormats.Json)!;
+                c.Id = NextIn((world.Couplings ?? new List<WorldCoupling>()).Select(x => x.Id), Prefix(src.Id, "G"));
+                c.JointA = a;
+                c.JointB = b;
+                (world.Couplings ??= new List<WorldCoupling>()).Add(c);
+            }
+
+            foreach (var src in montaj.Mates ?? new List<WorldMate>())
+            {
+                if (!map.TryGetValue(src.A.Object, out var a) || !map.TryGetValue(src.B.Object, out var b)) continue;
+                var m = JsonSerializer.Deserialize<WorldMate>(JsonSerializer.Serialize(src, RobotWinFormats.Json), RobotWinFormats.Json)!;
+                m.Robot = robot.Id;
+                m.Id = NextIn((world.Mates ?? new List<WorldMate>()).Select(x => x.Id), Prefix(src.Id, "M"));
+                m.A.Object = a;
+                m.B.Object = b;
+                if (m.C != null && map.TryGetValue(m.C.Object, out var c)) m.C.Object = c;
+                if (m.D != null && map.TryGetValue(m.D.Object, out var d)) m.D.Object = d;
+                (world.Mates ??= new List<WorldMate>()).Add(m);
+            }
+
+            return map;
+        }
+
+        private static void Transform(WorldPose pose, Vec3 t, Quat q)
+        {
+            var at = q.Rotate(pose.Position) + t;
+            pose.X = at.X + 0.0;   // + 0.0: no "-0"
+            pose.Y = at.Y + 0.0;
+            pose.Z = at.Z + 0.0;
+            var (roll, pitch, yaw) = (q * pose.Orientation).Normalized().ToEuler();
+            pose.Roll = roll * 180 / Math.PI;
+            pose.Pitch = pitch * 180 / Math.PI;
+            pose.Yaw = (yaw * 180 / Math.PI + 360) % 360;
+        }
+
+        private static WorldPose PoseOf(Vec3 t, Quat q)
+        {
+            var (roll, pitch, yaw) = q.Normalized().ToEuler();
+            return new WorldPose { X = t.X, Y = t.Y, Z = t.Z, Roll = roll * 180 / Math.PI, Pitch = pitch * 180 / Math.PI, Yaw = yaw * 180 / Math.PI };
+        }
+
+        private static string Title(WorldDocument montaj)
+        {
+            string title = montaj.Title ?? string.Empty;
+            const string suffix = " — montaj";
+            if (title.EndsWith(suffix, StringComparison.Ordinal)) title = title.Substring(0, title.Length - suffix.Length);
+            return title.Trim().Length > 0 ? title.Trim() : "Robot";
+        }
+
+        private static string NextRobotId(WorldDocument w) => NextIn(Of(w).Select(r => r.Id), "R");
+
+        private static string UniqueRobotName(WorldDocument w, string name)
+        {
+            if (Of(w).All(r => !string.Equals(r.Name, name, StringComparison.OrdinalIgnoreCase))) return name;
+            for (int i = 2; ; i++)
+            {
+                string n = name + " " + i.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                if (Of(w).All(r => !string.Equals(r.Name, n, StringComparison.OrdinalIgnoreCase))) return n;
+            }
+        }
+
+        private static string Prefix(string id, string fallback)
+        {
+            int k = 0;
+            while (k < id.Length && char.IsLetter(id[k])) k++;
+            return k > 0 ? id.Substring(0, k) : fallback;
+        }
+
+        private static string NextIn(IEnumerable<string> ids, string prefix)
+        {
+            int max = 0;
+            foreach (var id in ids)
+                if (id.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
+                    && int.TryParse(id.Substring(prefix.Length), System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int n))
+                    max = Math.Max(max, n);
+            return prefix + (max + 1).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+    }
+}

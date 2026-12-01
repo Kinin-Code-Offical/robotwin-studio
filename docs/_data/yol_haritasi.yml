@@ -2801,9 +2801,11 @@ asamalar:
     ayrinti: Montaj dünyaya konamıyor; dünyadaki kart projenin kopyası ve kaynağı hiç okunmuyor. Robot bağlı bir örnek olarak dünyaya konmalı, kart kaynağından güncellenmeli.
     alan: Proje yapısı
     oncelik: P1
-    durum: yapilacak
+    durum: bitti
     kaynak: L1
-    not: '0.9''dan taşındı: robotun dünyaya kart kaynağına bağlı konması, 0.11''in kopyalar yerine bağlantılar hedefinin kendisi.'
+    tarih: 2026-12-02
+    kanit: CoreSim/src/RobotTwin.CoreSim/Sandbox/WorldRobots.cs, Studio/RobotWin.Studio/Pages/WorldPage.Robots.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/WorldRobotsTests.cs
+    not: '0.9''dan taşındı: robotun dünyaya kart kaynağına bağlı konması, 0.11''in kopyalar yerine bağlantılar hedefinin kendisi. 2 Aralık: bir projenin montajı (kart, parçalar, şasi, eklemler, kablolar, dişliler, eşleşmeler) dünyaya projesine bağlı tek robot olarak konuyor (Kartlar › Robot ekle; API world.edit add_robot). Dünya açılırken projesi değişen robotlar ve tek başına konan kartlar bildirimle söyleniyor; Güncelle yerini, dünyaya kurulan kablo ve eklemleri koruyarak projenin şimdiki hâlini alıyor, parçası kalmayan bağlantıyı söyleyip kaldırıyor; denetçide Robot kartı: Projesinden güncelle, Bağı kopar, Robotu kaldır. API world.links, refresh_robot, refresh_board, unlink_robot, remove_robot.'
   - id: l8-l9
     baslik: Çapraz seçim ve Sorunlar her yerde
     ayrinti: Çapraz seçim Devre, PCB, Montaj ve Kod arasında çalışıyor; test dünyasındaki kart kopyalarına da ulaşmalı. Sorunlar paneli dünya, PLC, HMI ve parça hatalarını da saymalı.
