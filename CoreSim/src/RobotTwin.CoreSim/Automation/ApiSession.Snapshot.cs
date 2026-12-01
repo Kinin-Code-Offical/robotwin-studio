@@ -1,0 +1,221 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+using System.Text.Json.Nodes;
+
+namespace RobotTwin.CoreSim.Automation
+{
+    /// <summary>
+    /// [api-anlik] A connection's way to hear from the session without asking: the events of a run pushed as JSON-RPC
+    /// notifications ({"method": "events", "params": {time, events}}) while a step runs, not polled after it. The server makes
+    /// one per connection and writes its lines; a program in the same process gives it its own sink.
+    /// </summary>
+    public sealed class ApiPush
+    {
+        private readonly Action<string> _send;
+
+        public ApiPush(Action<string> send) => _send = send;
+
+        /// <summary>The connection's writer: a pushed line and an answer never interleave.</summary>
+        public object Gate { get; } = new object();
+
+        internal HashSet<string>? Codes { get; set; }
+
+        internal HashSet<string>? Kinds { get; set; }
+
+        internal bool Wants(RunnerEvent e) =>
+            (Codes == null || Codes.Contains(e.Code)) && (Kinds == null || Kinds.Contains(e.Kind.ToString().ToLowerInvariant()));
+
+        internal void Send(string line)
+        {
+            lock (Gate) _send(line);
+        }
+    }
+
+    /// <summary>
+    /// [api-anlik] Snapshots of a run and the events pushed to subscribers. The simulation is deterministic (the same world,
+    /// seed and calls give the same run to the bit: the golden traces hold it), so a snapshot is the world as loaded and
+    /// every call that changed the run since, and a restore loads the world again and makes those calls again: every part of
+    /// the state comes back exactly (the boards' memory, the circuit, the liquids …), however it is held, an ESP32's native
+    /// code too. A restore takes as long as getting there did, without pacing. A board that talks to the outside world
+    /// (the internet, a Modbus master outside) does not hear the same answers again.
+    /// </summary>
+    public sealed partial class ApiSession
+    {
+        private readonly List<(string Method, JsonObject? Params)> _journal = new List<(string, JsonObject?)>();
+        private readonly Dictionary<string, Snapshot> _snapshots = new Dictionary<string, Snapshot>(StringComparer.Ordinal);
+        private readonly List<ApiPush> _subscribers = new List<ApiPush>();
+        private ApiPush? _caller;
+        private bool _replaying;
+        private int _snapshotCount;
+        private long _published;
+
+        /// <summary>At most this many snapshots are kept (the oldest goes).</summary>
+        public const int MaxSnapshots = 64;
+
+        private sealed class Snapshot
+        {
+            public string Id = string.Empty;
+            public double Time;
+            public JsonObject Load = new JsonObject();
+            public List<(string Method, JsonObject? Params)> Calls = new List<(string, JsonObject?)>();
+            public DateTime Taken;
+        }
+
+        /// <summary>
+        /// Calls that do not change the run (or change only a copy of it): not journaled, not made again on a restore. Every
+        /// other call is, a sensor's reading too (its noise draws from the run's random numbers).
+        /// </summary>
+        private static readonly HashSet<string> Pure = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "hello", "ping", "methods", "shutdown", "world.load", "world.describe", "world.save", "world.export_geometry", "parts.list",
+            "sim.status", "sim.cancel", "sim.snapshot", "sim.restore", "sim.snapshots", "sim.forget", "events.codes",
+            "events.subscribe", "events.unsubscribe", "render.frame", "experiment.run",
+        };
+
+        private static bool Journaled(string method) => !Pure.Contains(method) && !method.StartsWith("analysis.", StringComparison.Ordinal);
+
+        private void AddSnapshotMethods()
+        {
+            Add("sim.snapshot", "{name?} → {id, time, calls} — the run now, to come back to with sim.restore", p =>
+            {
+                var r = R;
+                if (_loadParams == null) throw new ApiException(ApiException.NotLoaded, "Nothing is loaded: call world.load first");
+                string id = J.Str(p, "name") is { Length: > 0 } name ? name : "s" + (++_snapshotCount).ToString(System.Globalization.CultureInfo.InvariantCulture);
+                if (_snapshots.Count >= MaxSnapshots && !_snapshots.ContainsKey(id))
+                    _snapshots.Remove(_snapshots.Values.OrderBy(s => s.Taken).First().Id);
+                _snapshots[id] = new Snapshot
+                {
+                    Id = id, Time = r.Time, Load = (JsonObject)_loadParams.DeepClone(), Taken = DateTime.UtcNow,
+                    Calls = _journal.Select(c => (c.Method, (JsonObject?)c.Params?.DeepClone())).ToList(),
+                };
+                return new JsonObject { ["id"] = id, ["time"] = J.N(r.Time), ["calls"] = _journal.Count };
+            });
+            Add("sim.restore", "{id} → {id, time, calls, took_s} — the run back as it was at sim.snapshot, to the bit", p =>
+            {
+                string id = J.ReqStr(p, "id");
+                if (!_snapshots.TryGetValue(id, out var snap)) throw ApiException.Missing("snapshot", id);
+                var watch = Stopwatch.StartNew();
+                _replaying = true;
+                try
+                {
+                    Load((JsonObject)snap.Load.DeepClone());
+                    _journal.Clear();
+                    foreach (var (method, prm) in snap.Calls)
+                    {
+                        try
+                        {
+                            Call(method, (JsonObject?)prm?.DeepClone());
+                        }
+                        catch (ApiException)
+                        {
+                            // it failed the same way the first time, having changed what it changed then (data.time)
+                        }
+
+                        _journal.Add((method, (JsonObject?)prm?.DeepClone()));
+                    }
+                }
+                finally
+                {
+                    _replaying = false;
+                }
+
+                _published = R.EventCount;   // what the calls made again raised was heard the first time
+                return new JsonObject { ["id"] = id, ["time"] = J.N(R.Time), ["calls"] = snap.Calls.Count, ["took_s"] = J.N(watch.Elapsed.TotalSeconds) };
+            });
+            Add("sim.snapshots", "→ [{id, time, calls}]", p => new JsonArray(_snapshots.Values.OrderBy(s => s.Taken)
+                .Select(s => (JsonNode)new JsonObject { ["id"] = s.Id, ["time"] = J.N(s.Time), ["calls"] = s.Calls.Count }).ToArray()));
+            Add("sim.forget", "{id?} → bool — drops one snapshot, or every one", p =>
+            {
+                if (J.Str(p, "id") is { } id) return _snapshots.Remove(id);
+                _snapshots.Clear();
+                return true;
+            });
+            Add("events.subscribe", "{codes?[], kinds?[]} → {subscribed} — events pushed as notifications {method: \"events\", params: {time, events}} while steps run", p =>
+            {
+                var push = _caller ?? throw new ApiException(ApiException.Unsupported, "events.subscribe needs a connection that can be written to", "unsupported", null);
+                var codes = J.StrList(p, "codes");
+                var kinds = J.StrList(p, "kinds");
+                push.Codes = codes.Count > 0 ? new HashSet<string>(codes, StringComparer.Ordinal) : null;
+                push.Kinds = kinds.Count > 0 ? new HashSet<string>(kinds.Select(k => k.ToLowerInvariant()), StringComparer.Ordinal) : null;
+                lock (_subscribers)
+                    if (!_subscribers.Contains(push)) _subscribers.Add(push);
+                if (Runner != null) _published = Runner.EventCount;   // from now on
+                return new JsonObject { ["subscribed"] = true, ["codes"] = J.Strs(codes), ["kinds"] = J.Strs(kinds) };
+            });
+            Add("events.unsubscribe", "→ bool", p => _caller != null && Unsubscribe(_caller));
+        }
+
+        /// <summary>[api-anlik] A connection that went away hears nothing more.</summary>
+        public bool Unsubscribe(ApiPush push)
+        {
+            lock (_subscribers) return _subscribers.Remove(push);
+        }
+
+        /// <summary>Called after a method ran (or failed having changed the run): kept for the snapshots.</summary>
+        private void Journal(string method, JsonObject? p, JsonNode? result)
+        {
+            if (_replaying || !Journaled(method)) return;
+            if (method == "world.reset" && J.Get(p, "seed") == null && Runner != null)
+            {
+                // a reset without a seed keeps the run's: written down, so a restore after another seed's load does the same
+                p = p == null ? new JsonObject() : (JsonObject)p.DeepClone();
+                p["seed"] = Runner.Seed;
+            }
+            else if (method == "sim.step" && result is JsonObject r)
+            {
+                // the steps it took (a wall-clock limit or sim.cancel may have stopped it short), never paced again
+                var q = p == null ? new JsonObject() : (JsonObject)p.DeepClone();
+                if (r["steps"] is JsonValue done && done.TryGetValue(out int steps)) q["steps"] = steps;
+                q.Remove("pace");
+                p = q;
+            }
+            else
+            {
+                p = (JsonObject?)p?.DeepClone();
+            }
+
+            _journal.Add((method, p));
+        }
+
+        /// <summary>[api-anlik] The events raised since the last push, to every subscriber that wants them.</summary>
+        private void Publish(SimRunner r)
+        {
+            if (_replaying) return;
+            List<ApiPush> subs;
+            lock (_subscribers)
+            {
+                if (_subscribers.Count == 0)
+                {
+                    _published = r.EventCount;
+                    return;
+                }
+
+                subs = _subscribers.ToList();
+            }
+
+            var fresh = r.EventsSince(_published);
+            _published = r.EventCount;
+            if (fresh.Count == 0) return;
+            foreach (var push in subs)
+            {
+                var mine = fresh.Where(push.Wants).ToList();
+                if (mine.Count == 0) continue;
+                string line = new JsonObject
+                {
+                    ["jsonrpc"] = "2.0", ["method"] = "events",
+                    ["params"] = new JsonObject { ["time"] = J.N(r.Time), ["events"] = new JsonArray(mine.Select(e => (JsonNode)e.ToJson()).ToArray()) },
+                }.ToJsonString(J.Wire);
+                try
+                {
+                    push.Send(line);
+                }
+                catch (Exception ex) when (ex is System.IO.IOException || ex is ObjectDisposedException || ex is InvalidOperationException)
+                {
+                    Unsubscribe(push);   // the connection is gone
+                }
+            }
+        }
+    }
+}

@@ -214,6 +214,11 @@ Start from the empty workshop (`world.load {"example": "empty"}`) to build a wor
 | `sim.status` | – | time, seed, rtf, rtf_average, wall_time, halted, failed, `faults` (every failure of the run until a reset: `{time, object, source, area, message}`), boards, `cable_physics`, `geometry` (world mode; while a step runs, asked from another connection: also `stepping: {done, of}`) |
 | `sim.cancel` | – | `true` when a step was running (it stops after its current slice and answers with `"cancelled": true`), else `false` |
 | `events.codes` | – | `[{code, description}]`: every event's permanent code with a line on what it means |
+| `sim.snapshot` | `name?` | `{id, time, calls}`: keeps the run as it is now (the world as loaded, its seed and every call that changed the run since) |
+| `sim.restore` | `id` | `{id, time, calls, took_s}`: the run back as it was at that snapshot, to the bit: the world is loaded again and the calls are made again (the simulation is deterministic), so every part of the state comes back however it is held (a board's memory, the circuit, liquids, an ESP32's native code). It takes as long as getting there did, unpaced. A board that talks to the outside (the internet, a Modbus master outside) does not hear the same answers again |
+| `sim.snapshots` / `sim.forget` | – / `id?` | the snapshots kept (at most 64; the oldest goes) / drop one or all |
+| `events.subscribe` | `codes?`, `kinds?` | `{subscribed}`: from now on the run's events are pushed to this connection while steps run (whoever steps), as JSON-RPC notifications `{"jsonrpc": "2.0", "method": "events", "params": {time, events: [...]}}` after each step slice; `codes` and `kinds` narrow them. They stay in the `events.poll` queue too. A client that does not expect them can skip any line without an `id` |
+| `events.unsubscribe` | – | `true` when this connection was subscribed |
 | `events.poll` | `max?` | `[{time, source, kind: info\|warning\|failure\|impact, code, message, message_tr, value, area?}]` (drained): `code` is the event's permanent code (`vessel_burst`, `firmware_running`, `joint_broken`, `plc_stop`, `cylinder_extended`, `light_curtain_broken`, `arm_tracking_error` … see `events.codes`; key on it, not on the wording), `message` its English text and `message_tr` the app's Turkish; a failure's `area` says where it came from: `circuit` (a part burnt or broke), `cable`, `machine` (a PLC in STOP or FAULT, a machine's fault), `mechanics` (a joint or a part broke or came off), `vehicle`, `solver` (the run stopped) |
 
 `actions` items: `{actuator, mode, value, ...}` (as `actuator.set`), `{pin, board?, mode, duty?, frequency?, angle?}`
@@ -447,6 +452,7 @@ The headless simulator starts on the first tool call and stops when the assistan
 | `read_sensors` | sensors by name; a camera's frame comes back as a PNG picture, a depth camera's as grey |
 | `set_actuator` | a motor, servo or driver: voltage, duty, speed, torque, angle or release |
 | `events` | failures with their area, warnings, collisions, the boards' messages |
+| `save_state`, `restore_state` | keeps the run as it is now and brings it back to the bit, to try another way from the same point |
 | `run_experiment` | a designed experiment on the loaded world: factors, seeded repeats, metrics with their criteria; the verdict and every run |
 | `run_analysis`, `list_channels`, `plot_channels` | records a run as the app's render does, lists its channels, charts them as a picture |
 | `render_replay`, `replay_video` | the recorded run at a second as a picture (painted by a field), or as an animated GIF |

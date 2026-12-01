@@ -88,6 +88,26 @@ class ApiTests(unittest.TestCase):
         for m in ("world.load", "sim.step", "sensor.read", "actuator.set", "flight.set", "serial.read", "circuit.part"):
             self.assertIn(m, methods)
 
+    def test_snapshot_restore_and_pushed_events(self):
+        # [api-anlik] a run kept and brought back to the bit; a box's impact pushed while the step runs
+        self.sim.load(example="empty", seed=2)
+        self.sim.call("world.edit", ops=[{"op": "add_body", "shape": "box", "size": [0.05, 0.05, 0.05],
+                                           "position": [0, 0, 0.5], "name": "Box"}])
+        batches = []
+        self.sim.subscribe(callback=batches.append)
+        self.sim.step(dt=0.01, steps=20)
+        self.sim.snapshot("before")
+        at = self.sim.call("object.get_pose", id="Box")
+        self.sim.step(dt=0.01, steps=40)
+        self.assertTrue(any(e["code"] == "impact" for b in batches for e in b["events"]), batches)
+        later = self.sim.call("object.get_pose", id="Box")
+        back = self.sim.restore("before")
+        self.assertAlmostEqual(back["time"], 0.2, places=9)
+        self.assertEqual(self.sim.call("object.get_pose", id="Box"), at)
+        self.sim.step(dt=0.01, steps=40)
+        self.assertEqual(self.sim.call("object.get_pose", id="Box"), later)
+        self.assertTrue(self.sim.unsubscribe())
+
     def test_deterministic_with_same_seed(self):
         def run(seed):
             self.sim.load(example="car", seed=seed, sensors=[{"type": "imu", "name": "imu", "object": "O1", "accel_noise": 0.05}])

@@ -114,19 +114,32 @@ namespace RobotTwin.CoreSim.Automation
             string endpoint = client.Client.RemoteEndPoint?.ToString() ?? "?";
             ClientChanged?.Invoke(endpoint, true);
             bool authorized = false;   // the session checks its host token (if any)
+            ApiPush? push = null;
             try
             {
                 using var stream = client.GetStream();
                 using var reader = new StreamReader(stream, new UTF8Encoding(false), false, 1 << 16);
                 using var writer = new StreamWriter(stream, new UTF8Encoding(false), 1 << 16) { NewLine = "\n", AutoFlush = false };
+                // [api-anlik] the session's way to this connection unasked: subscribed events while a step runs
+                push = new ApiPush(text =>
+                {
+                    writer.Write(text);
+                    writer.Write('\n');
+                    writer.Flush();
+                });
+                var pushTo = push;
                 bool first = true;
                 while (!_stopping)
                 {
                     string? line = ReadLine(reader, MaxLineChars, out bool tooLong);
                     if (tooLong)
                     {
-                        writer.Write($"{{\"jsonrpc\":\"2.0\",\"id\":null,\"error\":{{\"code\":{ApiException.InvalidRequest},\"message\":\"The line is too long (at most {MaxLineChars} characters)\",\"data\":{{\"reason\":\"line_too_long\"}}}}}}\n");
-                        writer.Flush();
+                        lock (pushTo.Gate)
+                        {
+                            writer.Write($"{{\"jsonrpc\":\"2.0\",\"id\":null,\"error\":{{\"code\":{ApiException.InvalidRequest},\"message\":\"The line is too long (at most {MaxLineChars} characters)\",\"data\":{{\"reason\":\"line_too_long\"}}}}}}\n");
+                            writer.Flush();
+                        }
+
                         break;
                     }
 
@@ -147,12 +160,12 @@ namespace RobotTwin.CoreSim.Automation
                         {
                             response = Invoker(() =>
                             {
-                                lock (_gate) return _session.Handle(line, ref auth);
+                                lock (_gate) return _session.Handle(line, ref auth, pushTo);
                             });
                         }
                         else
                         {
-                            lock (_gate) response = _session.Handle(line, ref auth);
+                            lock (_gate) response = _session.Handle(line, ref auth, pushTo);
                         }
                     }
                     catch (Exception ex) when (ex is not OutOfMemoryException && ex is not IOException && ex is not ObjectDisposedException)
@@ -163,9 +176,12 @@ namespace RobotTwin.CoreSim.Automation
 
                     authorized = auth;
                     if (response == null) continue;
-                    writer.Write(response);
-                    writer.Write('\n');
-                    writer.Flush();
+                    lock (pushTo.Gate)
+                    {
+                        writer.Write(response);
+                        writer.Write('\n');
+                        writer.Flush();
+                    }
                 }
             }
             catch (IOException)
@@ -179,6 +195,7 @@ namespace RobotTwin.CoreSim.Automation
             }
             finally
             {
+                if (push != null) _session.Unsubscribe(push);
                 lock (_clients) _clients.Remove(client);
                 client.Dispose();
                 ClientChanged?.Invoke(endpoint, false);

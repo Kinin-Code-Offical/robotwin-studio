@@ -9,6 +9,7 @@ Türkçe: RobotWin Studio otomasyon API'si için yalnızca standart kütüphane 
 from __future__ import annotations
 
 import base64
+import collections
 import itertools
 import json
 import os
@@ -20,7 +21,7 @@ import sys
 import threading
 import time
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Optional, Sequence
+from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence
 
 __all__ = ["RobotWinClient", "RobotWinError", "Server", "launch", "find_server", "decode_image", "save_ppm", "save_png",
            "png_bytes", "mask_ids", "save_mask_png", "save_ply"]
@@ -78,6 +79,8 @@ class RobotWinClient:
                 time.sleep(0.1)
         self._sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
         self._buffer = b""
+        self._pushed: "collections.deque[dict]" = collections.deque(maxlen=10000)
+        self._on_events: Optional[Callable[[dict], None]] = None
         self.info = self.call("hello", token=token) if token else self.call("hello")
 
     # ------------------------------------------------------------------ transport
@@ -122,10 +125,48 @@ class RobotWinClient:
         wait with that error."""
         while True:
             response = json.loads(self._readline().decode("utf-8"))
+            if isinstance(response, dict) and "method" in response and "id" not in response:
+                self._notified(response)  # pushed by the server (events.subscribe), not an answer
+                continue
             if mine(response):
                 return response
             if isinstance(response, dict) and response.get("id") is None and response.get("error"):
                 raise RobotWinError.from_error(response["error"])
+
+    def _notified(self, message: dict) -> None:
+        params = message.get("params") or {}
+        if message.get("method") == "events" and self._on_events is not None:
+            self._on_events(params)
+        else:
+            self._pushed.append(params)
+
+    # ------------------------------------------------------------------ snapshots and pushed events
+
+    def snapshot(self, name: Optional[str] = None) -> dict:
+        """Keeps the run as it is now: ``restore`` brings it back to the bit (firmware, physics, everything). {id, time}."""
+        return self.call("sim.snapshot", name=name)
+
+    def restore(self, snapshot: str) -> dict:
+        """The run back as it was at ``snapshot(...)``: the world loaded again and every call since made again (the
+        simulation is deterministic), so it takes as long as getting there did. {id, time, calls, took_s}."""
+        return self.call("sim.restore", id=snapshot)
+
+    def subscribe(self, codes: Optional[Sequence[str]] = None, kinds: Optional[Sequence[str]] = None,
+                  callback: Optional[Callable[[dict], None]] = None) -> dict:
+        """Events pushed while steps run, without polling: ``callback({"time", "events"})`` as each batch arrives, or kept
+        for :meth:`notifications`. ``codes`` and ``kinds`` narrow them (``events.codes`` lists the codes)."""
+        self._on_events = callback
+        return self.call("events.subscribe", codes=list(codes) if codes else None, kinds=list(kinds) if kinds else None)
+
+    def unsubscribe(self) -> bool:
+        self._on_events = None
+        return self.call("events.unsubscribe")
+
+    def notifications(self) -> List[dict]:
+        """The pushed batches received so far ({"time", "events"}), oldest first; taken out of the queue."""
+        out = list(self._pushed)
+        self._pushed.clear()
+        return out
 
     def batch(self, calls: Sequence[tuple]) -> List[Any]:
         """Several calls in one round trip: ``batch([("sensor.read", {"name": "imu"}), ...])``."""

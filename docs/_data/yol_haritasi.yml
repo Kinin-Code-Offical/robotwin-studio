@@ -2260,10 +2260,11 @@ asamalar:
     tarih: 2026-12-01
   - id: api-anlik
     baslik: Anlık görüntü ve olay aboneliği
-    ayrinti: Simülasyon durumunu kaydet ve geri yükle; olaylar yoklamayla değil bildirimle.
+    ayrinti: 'Simülasyon durumunu kaydet ve geri yükle; olaylar yoklamayla değil bildirimle. 1 Aralık''ta sim.snapshot koşuyu saklıyor, sim.restore bit bit geri getiriyor: benzetim belirlenimci olduğu için anlık görüntü yüklenen dünya, tohum ve o zamandan beri koşuyu değiştiren çağrılardır; geri yüklemede dünya yeniden kurulup çağrılar yeniden yapılır, kartın belleği, devre, sıvılar ve ESP32''nin yerel kodu dahil her şey aynı döner (Arduino''lu kol, komutla sürülen araç, düzenleme ve sıfırlamadan sonra test edildi). events.subscribe olayları adım sürerken JSON-RPC bildirimi olarak itiyor (kod ve türe göre süzülür), events.poll kuyruğu da kalıyor. Python: snapshot, restore, subscribe(callback); MCP: save_state, restore_state.'
     alan: API ve Headless
     oncelik: P2
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-01
     dis: '12.8'
   - id: api-render
     baslik: Ekransız render

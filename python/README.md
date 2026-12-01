@@ -38,6 +38,12 @@ with launch(example="car", seed=1) as server:          # kendi sürecinde başs�
 
 Çalışan bir sunucuya bağlanmak: `RobotWinClient("127.0.0.1", 5555)`.
 
+Koşuyu saklayıp aynı noktadan başka bir yol denemek: `sim.snapshot("once")`, sonra `sim.restore("once")` (bit bit aynı koşu).
+Olayları yoklamadan almak: `sim.subscribe(callback=print)`; adım sürerken gelirler. Bir koşuyu kaydedip raporlamak:
+`sim.analysis(seconds=2)`, `sim.export("rapor.html", video=True)` (videolu tek sayfa), `sim.video("oynatma.gif")`; deney:
+`sim.experiment(spec, out="sonuclar")` (karar, her koşu, `junit.xml`). Uygulama açılmadan baştan sona bir deney:
+`examples/paper_drop.py`.
+
 ### Pekiştirmeli öğrenme
 
 ```python
@@ -86,7 +92,8 @@ Her birleşim kendi tohumlarıyla çalışır; `sonuc.metric("yol")` ortalamayı
 ```
 
 Araçlar dünya yükler, zamanı ilerletir, sensörleri okur (kamera karesi resim olarak döner), eyleyicileri sürer, olayları
-ve arızaları okur; `call` aracı API'nin bütün yöntemlerine ulaşır. Ayrıntılar: [docs/gelistirici/API.md](../docs/gelistirici/API.md).
+ve arızaları okur, koşuyu saklayıp geri getirir (`save_state`, `restore_state`), koşuyu kaydedip grafiğini, resmini, videosunu
+ve videolu raporunu çıkarır, deney yapar (`run_experiment`); `call` aracı API'nin bütün yöntemlerine ulaşır. Ayrıntılar: [docs/gelistirici/API.md](../docs/gelistirici/API.md).
 
 ### Görüntü veri setleri
 
@@ -108,6 +115,7 @@ nokta bulutlarını tek başına yazar.
 | `parallel_envs.py` | N paralel simülatörün verimi |
 | `firmware_serial.py` | Gerçek Arduino yazılımı, seri çıktı, pinlerle devralma |
 | `export_urdf.py` | Robotun URDF'si |
+| `paper_drop.py` | A4 kâğıt düşürme deneyi baştan sona: üç eğim, kabul ölçütleri, videolu HTML rapor |
 
 ### Testler
 
@@ -141,6 +149,8 @@ Server lookup: `$ROBOTWIN_SERVER` (an .exe, a native binary, or a .dll run throu
 | Actuators | `actuators()`, `set_actuator(name, mode, value, **kw)`, `release(name=None)`, `pin_write(pin, mode, board, **kw)`, `pin_read`, `servo_write(pin, angle)`, `drive(v, w)`, `stop()` |
 | UAV | `arm(armed)`, `flight(throttle=, roll=, pitch=, yaw=, mode=, target_altitude=)`, `flight_status()`, `motors([d1..d4])` |
 | Board / circuit | `serial_read(board)`, `serial_write(text)`, `set_firmware(board, hex/path)`, `enable_firmware(bool)`, `voltage(node)`, `part(ref)`, `signals(prefix)` |
+| Snapshots and events | `snapshot(name)`, `restore(id)` (the run back to the bit), `subscribe(codes, kinds, callback)` (events pushed while steps run), `unsubscribe()`, `notifications()` |
+| Recording and reports | `analysis(seconds, accuracy)`, `channels(prefix)`, `channel(names)`, `report(*kinds)`, `frame(time, overlay)`, `video(path, **view)`, `export(path, video=, experiment=)`, `experiment(spec, out=)` |
 
 Helpers: `launch(world=, example=, seed=, firmware=)` → `Server` (own process, exits with Python),
 `decode_image(reading)` (numpy array if available), `save_png` / `save_ppm` (stdlib).
@@ -200,8 +210,10 @@ policy = fit_linear_policy(demos)         # pure-Python behaviour-cloning baseli
 {"mcpServers": {"robotwin": {"command": "python", "args": ["-m", "robotwin.mcp", "--example", "factory-cell"]}}}
 ```
 
-The tools load a world, step it, read its sensors (a camera's frame comes back as a picture), drive its actuators and
-read its events and faults; the `call` tool reaches every API method. Details: [docs/API.md](../docs/API.md).
+The tools load a world, step it, read its sensors (a camera's frame comes back as a picture), drive its actuators, read
+its events and faults, keep a run and bring it back (`save_state`, `restore_state`), record a run and give its charts,
+pictures, video and a report with the video, and run experiments (`run_experiment`); the `call` tool reaches every API
+method. `examples/paper_drop.py` runs a whole experiment and its report without the app. Details: [docs/API.md](../docs/API.md).
 
 ### Image datasets
 

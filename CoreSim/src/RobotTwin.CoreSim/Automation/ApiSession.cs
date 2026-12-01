@@ -101,15 +101,24 @@ namespace RobotTwin.CoreSim.Automation
         public bool Busy => Volatile.Read(ref _busy) > 0;
 
         /// <summary>Handles one JSON-RPC request (or batch) line; returns the response line (null for notifications).</summary>
-        public string? Handle(string line, ref bool authorized)
+        public string? Handle(string line, ref bool authorized) => Handle(line, ref authorized, null);
+
+        /// <summary>
+        /// One line from a connection; <paramref name="push"/> is how the session reaches that connection unasked (events it
+        /// subscribed to, while a step runs).
+        /// </summary>
+        public string? Handle(string line, ref bool authorized, ApiPush? push)
         {
             Interlocked.Increment(ref _busy);
+            var caller = _caller;
+            _caller = push;
             try
             {
                 return HandleLine(line, ref authorized);
             }
             finally
             {
+                _caller = caller;
                 Interlocked.Decrement(ref _busy);
             }
         }
@@ -235,7 +244,19 @@ namespace RobotTwin.CoreSim.Automation
                     authorized = true;
                 }
 
-                var result = Call(method, p);
+                var asked = Journaled(method) ? (JsonObject?)p?.DeepClone() : null;   // [api-anlik] as asked, for the snapshots
+                JsonNode? result;
+                try
+                {
+                    result = Call(method, p);
+                }
+                catch (ApiException ex) when (ex.Time != null)
+                {
+                    Journal(method, asked, null);   // it had changed the run before it failed: made again on a restore
+                    throw;
+                }
+
+                Journal(method, asked, result);
                 if (notification) return null;
                 return new JsonObject { ["jsonrpc"] = "2.0", ["id"] = id, ["result"] = result };
             }
@@ -326,6 +347,7 @@ namespace RobotTwin.CoreSim.Automation
             Add("world.load", "{path | example | world_json, seed?, firmware?, max_step?, rel_tol?, damage?, geometry?, environment?, arena?, sensors?[]} → describe", p =>
             {
                 Load(p ?? new JsonObject());
+                _journal.Clear();   // [api-anlik] a snapshot from here on is this world and what is done to it
                 return R.Describe();
             });
             Add("world.reset", "{seed?, randomize?: {position, yaw_deg}, observe?[]} → {time, seed, observation}", Reset);
@@ -333,6 +355,7 @@ namespace RobotTwin.CoreSim.Automation
             AddEditMethods();   // [d12-6] parts.list, world.edit (Automation/ApiSession.Edit.cs)
             AddRenderMethods();   // [api-render] render.frame (Automation/ApiSession.Render.cs)
             AddAnalysisMethods();   // [d12-7] analysis.run, analysis.channels, analysis.channel, analysis.stress (Automation/ApiSession.Analysis.cs)
+            AddSnapshotMethods();   // [api-anlik] sim.snapshot, sim.restore, events.subscribe (Automation/ApiSession.Snapshot.cs)
             Add("world.save", "{path} — yüklü dünyayı .rwworld olarak kaydeder (uygulamada açılır)", p =>
             {
                 string path = J.ReqStr(p, "path");
@@ -920,7 +943,8 @@ namespace RobotTwin.CoreSim.Automation
                 double covered = r.Step(dt);
                 simTime += covered;
                 done++;
-                if (pace > 0)
+                Publish(r);   // [api-anlik] its events to the subscribers as they come
+                if (pace > 0 && !_replaying)
                 {
                     double ahead = simTime / pace - wall.Elapsed.TotalSeconds;
                     if (ahead > 0.0005) Thread.Sleep(TimeSpan.FromSeconds(ahead));
@@ -932,14 +956,14 @@ namespace RobotTwin.CoreSim.Automation
                     LeaveStatus(r, done, steps);
                 }
 
-                if (_cancelStep)
+                if (_cancelStep && !_replaying)   // [api-anlik] a restore makes the steps the run took, whatever else is asked
                 {
                     cancelled = true;   // [api-quick] sim.cancel from another connection
                     break;
                 }
 
                 if (r.Halted || (stopOnFailure && r.Failed.Count > failedBefore)) break;
-                if (_host.MaxStepWallSeconds > 0 && wall.Elapsed.TotalSeconds > _host.MaxStepWallSeconds)
+                if (!_replaying && _host.MaxStepWallSeconds > 0 && wall.Elapsed.TotalSeconds > _host.MaxStepWallSeconds)
                 {
                     truncated = true;   // [api-safe] one call does not hold the server (and every other client) for ever
                     break;

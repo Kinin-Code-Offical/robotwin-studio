@@ -190,6 +190,16 @@ TOOLS: List[Tool] = [
                   "target": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3},
                   "width": {"type": "integer", "minimum": 8, "maximum": 1280}, "height": {"type": "integer", "minimum": 8, "maximum": 960}}, ["time"]),
          lambda sim, a: sim.call("analysis.frame", **_pick(a, "time", "object", "overlay", "output", "eye", "target", "width", "height")), read_only=True),
+    Tool("save_state", "Save the run",
+         "Keeps the run as it is now under a name (or a new id): restore_state brings it back to the bit, the boards' "
+         "firmware, the physics and everything else, to try another way from the same point.",
+         _schema({"name": {"type": "string"}}),
+         lambda sim, a: sim.call("sim.snapshot", **_pick(a, "name"))),
+    Tool("restore_state", "Go back to a saved run",
+         "Brings the run back to a save_state: the world loaded again and every call since made again (the simulation is "
+         "deterministic), so it takes as long as getting there did.",
+         _schema({"id": {"type": "string"}}, ["id"]),
+         lambda sim, a: sim.call("sim.restore", **_pick(a, "id"))),
     Tool("run_experiment", "Run a designed experiment",
          "Runs the loaded world for every combination of the factors, each with its seeded repeats, from its start, and "
          "judges each run by the metrics' criteria. spec: {name, duration (s), sample_interval (s), repeats, seed, "

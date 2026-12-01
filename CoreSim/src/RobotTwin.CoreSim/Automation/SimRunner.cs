@@ -476,6 +476,7 @@ namespace RobotTwin.CoreSim.Automation
 
         public void AddEvent(RunnerEvent e)
         {
+            EventCount++;
             _events.Add(e);
             if (_events.Count <= MaxEvents) return;
             DroppedEvents += _events.Count - MaxEvents;
@@ -494,6 +495,18 @@ namespace RobotTwin.CoreSim.Automation
         }
 
         public int PendingEvents => _events.Count;
+
+        /// <summary>[api-anlik] Every event raised so far, drained or not: a subscriber's mark.</summary>
+        public long EventCount { get; private set; }
+
+        /// <summary>[api-anlik] The events raised after the <paramref name="count"/>th that are still queued (a push to subscribers).</summary>
+        public List<RunnerEvent> EventsSince(long count)
+        {
+            long fresh = EventCount - count;
+            if (fresh <= 0) return new List<RunnerEvent>();
+            int n = (int)Math.Min(fresh, _events.Count);
+            return _events.GetRange(_events.Count - n, n);
+        }
 
         // ================================================================ firmware
 
