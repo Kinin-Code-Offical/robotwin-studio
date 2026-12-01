@@ -656,6 +656,34 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
         private double TotalInertia => Inertia + LoadInertia / (GearRatio * GearRatio);
 
+        /// <summary>
+        /// [bridge] The H-bridge outputs that feed this motor, straight or through a cable or a shunt. While a bridge coasts
+        /// part of each PWM period (fast decay), the motor's current flows only while it conducts and falls to zero in the
+        /// pauses (as at analogWrite's hundreds of hertz on a small motor): averaged, the whole loop, the winding as much as
+        /// the switches, carries current only that share of the time, so the winding's resistance (and its inductance's
+        /// companion) is taken over that share as the bridge takes its own.
+        /// </summary>
+        private readonly System.Collections.Generic.List<AveragedPwmDriver> _bridges = new System.Collections.Generic.List<AveragedPwmDriver>();
+
+        public override void Setup(AnalogCircuit circuit)
+        {
+            _bridges.Clear();
+            var ends = new System.Collections.Generic.HashSet<int> { A, B };
+            foreach (var dev in circuit.Devices)
+                if (dev is Resistor r && r.Resistance < 1.0 && (r.A == A || r.A == B || r.B == A || r.B == B)) { ends.Add(r.A); ends.Add(r.B); }
+            foreach (var dev in circuit.Devices)
+                if (dev is AveragedPwmDriver d && d.PartnerNode >= 0 && d.Output > 0 && ends.Contains(d.Output)) _bridges.Add(d);
+        }
+
+        /// <summary>[bridge] The share of the time the bridges feeding it conduct (1 without a bridge).</summary>
+        private double Conducting()
+        {
+            if (_bridges.Count == 0) return 1.0;
+            double share = 0;
+            foreach (var d in _bridges) share = Math.Max(share, d.Conduction);
+            return Math.Max(1e-3, Math.Min(1.0, share));
+        }
+
         public override void Reset()
         {
             _iPrev = _vPrev = _wPrev = _wDotPrev = 0.0;
@@ -755,12 +783,13 @@ namespace RobotTwin.CoreSim.Analog.Devices
             }
             else
             {
-                // V(A) - V(B) - (R + Req) i - Ke w = Veq
+                // V(A) - V(B) - (R + Req) i / s - Ke w = Veq / s, s the share of the time a feeding bridge conducts
+                double s = Conducting();
                 ctx.AddRowNode(ki, A, 1.0);
                 ctx.AddRowNode(ki, B, -1.0);
-                ctx.AddMatrix(ki, ki, -(HotResistance + _req));
+                ctx.AddMatrix(ki, ki, -(HotResistance + _req) / s);
                 ctx.AddMatrix(ki, kw, -K);
-                ctx.AddRhs(ki, _veq);
+                ctx.AddRhs(ki, _veq / s);
             }
 
             if (Jammed)
@@ -781,7 +810,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
             double i = ctx.Unknown(BranchBase);
             double w = ctx.Unknown(BranchBase + 1);
             double v = ctx.V(A, B);
-            double vL = v - HotResistance * i - K * w;
+            double share = Conducting();
+            double vL = share < 1.0 ? share * (v - K * w) - HotResistance * i : v - HotResistance * i - K * w;   // [bridge] the winding's own drop
             double wDot = TotalInertia > 0.0
                 ? (K * i - ViscousFriction * w - _friction) / TotalInertia
                 : 0.0;

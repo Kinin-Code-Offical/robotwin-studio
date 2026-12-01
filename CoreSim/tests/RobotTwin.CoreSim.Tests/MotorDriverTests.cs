@@ -1,0 +1,166 @@
+using System;
+using System.Linq;
+using RobotTwin.CoreSim.Analog;
+using RobotTwin.CoreSim.Analog.Devices;
+using RobotTwin.CoreSim.Design;
+using Xunit;
+using Xunit.Abstractions;
+
+namespace RobotTwin.CoreSim.Tests
+{
+    /// <summary>
+    /// [bridge] Motor drivers against their datasheets (YOL_HARITASI d7-3). The L298N's bipolar bridge drops its saturation
+    /// (typically 1.35 + 1.2 V at 1 A, 2.0 + 1.7 V at 2 A, both transistors); the DRV8833 follows its truth table: one input
+    /// high drives, both low coast, both high brake; PWM with the other input low is fast decay (coasting between the
+    /// pulses), with it high slow decay (braking between them).
+    /// </summary>
+    public class MotorDriverTests
+    {
+        private readonly ITestOutputHelper _out;
+
+        public MotorDriverTests(ITestOutputHelper output) => _out = output;
+
+        private static PartLibrary Lib => PartLibrary.Default;
+
+        private static void Tie(Schematic sch, SchematicPart part, string pin, string net) => ToleranceAndSourceTests.Tie(sch, part, pin, net);
+
+        private static SchematicPart Add(Schematic sch, string preset, double x, double y = 0) => sch.AddPart(Lib, preset, new GridPoint(x, y));
+
+        private static SchematicPart Source(Schematic sch, double volts, string net, double x)
+        {
+            var s = Add(sch, "psu-5v", x, 40);
+            s.Parameters["voltage"] = volts.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            Tie(sch, s, "+", net);
+            Tie(sch, s, "-", "GND");
+            return s;
+        }
+
+        [Theory]
+        [InlineData(1)]
+        [InlineData(2)]
+        public void AnL298nDropsItsDatasheetSaturation(int loads)
+        {
+            var sch = new Schematic();
+            var vm = Add(sch, "psu-12v", 0);
+            Tie(sch, vm, "+", "VM");
+            Tie(sch, vm, "-", "GND");
+            Source(sch, 5, "IN", 20);
+            var drv = Add(sch, "l298n-ch", 40);
+            Tie(sch, drv, "VM", "VM");
+            Tie(sch, drv, "PWM", "IN");
+            Tie(sch, drv, "OUT", "OUT");
+            Tie(sch, drv, "GND", "GND");
+            for (int k = 0; k < loads; k++)
+            {
+                var r = Add(sch, "res-10R-2W", 60 + 20 * k);
+                Tie(sch, r, "A", "OUT");
+                Tie(sch, r, "B", "GND");
+            }
+
+            var compiled = CircuitCompiler.Compile(sch, Lib);
+            var sim = new AnalogSimulator(compiled.Circuit, new AnalogOptions { MaxStep = 1e-3 });
+            sim.Initialize();
+            while (sim.Time < 0.05) sim.Step(1e-3);
+            var d = compiled.DevicesOf(drv.RefDes).OfType<AveragedPwmDriver>().Single();
+            double drop = sim.NodeVoltage("VM") - sim.NodeVoltage("OUT"), i = d.OutputCurrent;
+            // the datasheet's typical total saturation, between its 1 A and 2 A points
+            double sheet = 2.55 + (3.7 - 2.55) * (i - 1);
+            _out.WriteLine($"L298N, {loads} × 10 Ω: {i:F3} A, drop {drop:F3} V (datasheet typical {sheet:F3} V)");
+            _out.WriteLine($"  VM {sim.NodeVoltage("VM"):F3} V, OUT {sim.NodeVoltage("OUT"):F3} V, IN {sim.NodeVoltage("IN"):F3} V, duty {d.Duty:F3}, R {d.Resistance}, Vsat {d.SaturationVoltage}, share {d.Conduction}");
+            Assert.InRange(drop, sheet - 0.1, sheet + 0.1);
+        }
+
+        private (double Speed, AnalogSimulator Sim, DcMotor Motor) Drv8833(double in1, double in2, double seconds, Action<AnalogSimulator, SchematicPart, SchematicPart>? midway = null)
+        {
+            var sch = new Schematic();
+            var vm = Add(sch, "psu-5v", 0);
+            vm.Parameters["voltage"] = "6";
+            Tie(sch, vm, "+", "VM");
+            Tie(sch, vm, "-", "GND");
+            var a = Source(sch, in1, "IN1", 20);
+            var b = Source(sch, in2, "IN2", 40);
+            var drv = Add(sch, "drv8833", 60);
+            Tie(sch, drv, "VM", "VM");
+            Tie(sch, drv, "GND", "GND");
+            Tie(sch, drv, "AIN1", "IN1");
+            Tie(sch, drv, "AIN2", "IN2");
+            Tie(sch, drv, "BIN1", "GND");
+            Tie(sch, drv, "BIN2", "GND");
+            Tie(sch, drv, "AOUT1", "M1");
+            Tie(sch, drv, "AOUT2", "M2");
+            var motor = Add(sch, "motor-tt", 80);
+            Tie(sch, motor, "A", "M1");
+            Tie(sch, motor, "B", "M2");
+            var compiled = CircuitCompiler.Compile(sch, Lib);
+            var sim = new AnalogSimulator(compiled.Circuit, new AnalogOptions { MaxStep = 1e-3 });
+            sim.Initialize();
+            var m = compiled.DevicesOf(motor.RefDes).OfType<DcMotor>().Single();
+            while (sim.Time < seconds - 1e-9) sim.Step(1e-3);
+            return (m.AngularVelocity, sim, m);
+        }
+
+        [Fact]
+        public void ADrv8833DrivesCoastsAndBrakesAsItsTruthTableSays()
+        {
+            // full speed forward and backward, then the same motor let go (both low) against stopped (both high)
+            var (forward, _, _) = Drv8833(3.3, 0, 1.0);
+            var (backward, _, _) = Drv8833(0, 3.3, 1.0);
+            var (idle, _, _) = Drv8833(0, 0, 1.0);
+            _out.WriteLine($"forward {forward:F1} rad/s, backward {backward:F1}, both inputs low from rest {idle:F3}");
+            Assert.True(forward > 100 && backward < -100, "it drives both ways");
+            Assert.InRange(backward / forward, -1.01, -0.99);
+            Assert.Equal(0, idle, 6);
+
+            double Stop(double in1, double in2)
+            {
+                // run forward 1 s, then switch to the given inputs and see how far the speed falls in 50 ms
+                var sch = new Schematic();
+                var vm = Add(sch, "psu-5v", 0);
+                vm.Parameters["voltage"] = "6";
+                Tie(sch, vm, "+", "VM");
+                Tie(sch, vm, "-", "GND");
+                var a = Source(sch, 3.3, "IN1", 20);
+                var b = Source(sch, 0, "IN2", 40);
+                var drv = Add(sch, "drv8833", 60);
+                foreach (var (pin, net) in new[] { ("VM", "VM"), ("GND", "GND"), ("AIN1", "IN1"), ("AIN2", "IN2"), ("BIN1", "GND"), ("BIN2", "GND"), ("AOUT1", "M1"), ("AOUT2", "M2") }) Tie(sch, drv, pin, net);
+                var motor = Add(sch, "motor-tt", 80);
+                Tie(sch, motor, "A", "M1");
+                Tie(sch, motor, "B", "M2");
+                var compiled = CircuitCompiler.Compile(sch, Lib);
+                var sim = new AnalogSimulator(compiled.Circuit, new AnalogOptions { MaxStep = 1e-3 });
+                sim.Initialize();
+                var m = compiled.DevicesOf(motor.RefDes).OfType<DcMotor>().Single();
+                while (sim.Time < 1.0 - 1e-9) sim.Step(1e-3);
+                double w0 = m.AngularVelocity;
+                SetSource(compiled, a, in1);
+                SetSource(compiled, b, in2);
+                while (sim.Time < 1.05 - 1e-9) sim.Step(1e-3);
+                return m.AngularVelocity / w0;
+            }
+
+            double coast = Stop(0, 0), brake = Stop(3.3, 3.3);
+            _out.WriteLine($"50 ms after letting go: coasting at {coast * 100:F1} % of its speed, braked to {brake * 100:F1} %");
+            Assert.True(coast > 0.5, "both inputs low: it coasts on");
+            Assert.True(brake < 0.5 * coast, "both inputs high: it brakes, far faster than it coasts");
+        }
+
+        private static void SetSource(CompiledCircuit compiled, SchematicPart part, double volts)
+        {
+            foreach (var s in compiled.DevicesOf(part.RefDes).OfType<VoltageSource>()) s.Waveform = new DcWaveform(volts);
+        }
+
+        [Fact]
+        public void HalfDutySlowDecayHalvesTheSpeedAndFastDecayRunsFaster()
+        {
+            // 50 % PWM (the inputs' averaged level) at no load: slow decay (the other input high) averages the supply, so the
+            // motor runs near half its full speed; fast decay (the other low) lets the current fall to zero between pulses
+            // (analogWrite's hundreds of hertz on a small motor), so it runs faster than half
+            var (full, _, _) = Drv8833(3.3, 0, 1.0);
+            var (slow, _, _) = Drv8833(3.3, 1.65, 1.0);   // IN1 high, IN2 50 %: forward, slow decay, on half the time
+            var (fast, _, _) = Drv8833(1.65, 0, 1.0);    // IN1 50 %, IN2 low: forward, fast decay
+            _out.WriteLine($"full {full:F1} rad/s; half duty slow decay {slow:F1} ({slow / full * 100:F1} %), fast decay {fast:F1} ({fast / full * 100:F1} %)");
+            Assert.InRange(slow / full, 0.42, 0.55);
+            Assert.True(fast > slow * 1.2, "fast decay runs a lightly loaded motor faster than slow decay");
+        }
+    }
+}

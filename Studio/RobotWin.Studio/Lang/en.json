@@ -6856,7 +6856,7 @@
   "İki değerden büyüğü.": "The larger of two values.",
   "İki değerden küçüğü.": "The smaller of two values.",
   "İki direk arasında kızılötesi ışın perdesi (tip 4 benzeri). Bir ışın kesilince OSSD düşük olur; robotun SAFE girişine bağlayın. Bağlı değilse aynı dünyadaki kollar perdeyi doğrudan izler.": "Infrared beam curtain between two posts (similar to type 4). When a beam is interrupted, OSSD goes low; wire it to the robot's SAFE input. If it isn't wired, arms in the same world monitor the curtain directly.",
-  "İki kanal H-köprü: her çıkış kendi girişini izler (xIN1 PWM + xIN2 LOW = ileri, tersi = geri, ikisi LOW = fren).": "Two-channel H-bridge: each output follows its own input (xIN1 PWM + xIN2 LOW = forward, the reverse = backward, both LOW = brake).",
+  "İki kanal H-köprü: xIN1 HIGH + xIN2 LOW = ileri, tersi = geri, ikisi LOW = boşta (serbest döner), ikisi HIGH = fren. Bir girişte PWM, öteki LOW = hızlı sönüm; öteki HIGH = yavaş sönüm.": "Two-channel H-bridge: xIN1 HIGH + xIN2 LOW = forward, the other way round = reverse, both LOW = coast (spins freely), both HIGH = brake. PWM on one input with the other LOW = fast decay; with the other HIGH = slow decay.",
   "İki kart": "Two boards",
   "İki nesne arasında mıknatıs benzeri çekme/itme: F = F₁·(1 cm / r)ⁿ (dipol–dipol için n = 4), eşit ve zıt.": "Magnet-like attraction/repulsion between two objects: F = F₁·(1 cm / r)ⁿ (n = 4 for dipole–dipole), equal and opposite.",
   "İki tarafı değiştir": "Swap sides",
@@ -10221,7 +10221,8 @@
   "Bimetal ayağı": "Bimetal stand",
   "Bütün ayarlar varsayılan değerinde.": "Every setting is at its default.",
   "Hücre, kaydın süresine ve doğruluğa göre büyütüldü: daha ince ızgara için doğruluğu artırın ya da kaydı kısaltın.": "The cells were made larger to fit the recording's length and the accuracy: for a finer grid, raise the accuracy or shorten the recording.",
-  "rüzgârda topluluk": "the assembly in the wind"
+  "rüzgârda topluluk": "the assembly in the wind",
+  "Doyma gerilimi": "Saturation voltage"
  },
  "patterns": {
   "{…} ile {…} serigrafisi üst üste": "{0} and {1}: silkscreens overlap",

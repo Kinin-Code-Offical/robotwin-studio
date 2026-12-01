@@ -53,6 +53,31 @@ namespace RobotTwin.CoreSim.Analog.Devices
         public double LogicHigh { get; set; } = 5.0;
         public double ControlTimeConstant { get; set; } = 2e-3;
 
+        /// <summary>
+        /// [bridge] The other input of an H-bridge channel with an IN/IN interface (DRV8833: xIN1, xIN2), this output following
+        /// <see cref="ControlNode"/>. As the datasheet's table has it: one input high drives (its output high, the other low),
+        /// both low coast (both outputs off), both high brake (both low). With a = this input's share of the time high and
+        /// b = the other's (their PWM edges together, as one timer makes them), this output is high max(0, a − b) of the
+        /// time, low b of it and off the rest: PWM on one input with the other low is fast decay (coast between the pulses),
+        /// with the other high it is slow decay (brake between them).
+        /// </summary>
+        public int PartnerNode { get; set; } = -1;
+
+        /// <summary>
+        /// [bridge] Share of the time the output conducts at all (high or low; 1 = a plain half bridge). While it is off the
+        /// motor's current is taken to have fallen to zero (through the freewheel diodes) within each pause, as it does at
+        /// the hundreds of hertz of analogWrite for a small motor: averaged, the output is its high/low mix behind R / share.
+        /// </summary>
+        public double Conduction { get; set; } = 1.0;
+
+        /// <summary>
+        /// [bipolar] What the switches drop whatever the current (V): a bipolar bridge's saturation (L298N: 1.4 V across its
+        /// two transistors, then 1.15 Ω, the datasheet's typical 2.55 V at 1 A and 3.7 V at 2 A). A MOSFET bridge has none.
+        /// </summary>
+        public double SaturationVoltage { get; set; }
+
+        private double _partner, _own;
+
         // ---------------------------------------------------------------- [esc] servo-pulse throttle
 
         /// <summary>
@@ -139,6 +164,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
         {
             Thermal.Reset(25.0);
             OutputCurrent = OutputVoltage = Power = 0.0;
+            _own = _partner = 0.0;
+            if (PartnerNode >= 0) Conduction = 0.0;   // [bridge] both inputs low at the start: coasting
             Armed = false;
             Throttle = LastPulseWidth = 0.0;
             _pulseHigh = false;
@@ -157,7 +184,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
         {
             int k = BranchBase;
             double d = Failure == FailureMode.Short ? 1.0 : Failure == FailureMode.Open ? 0.0 : _duty;
-            if (Failure == FailureMode.Open)
+            double share = Failure == FailureMode.Short ? 1.0 : Conduction;
+            if (Failure == FailureMode.Open || share <= 1e-9)   // [bridge] a coasting output conducts nothing
             {
                 ctx.AddRowNode(k, Output, 0.0);
                 ctx.AddMatrix(k, k, 1.0); // no current
@@ -169,11 +197,14 @@ namespace RobotTwin.CoreSim.Analog.Devices
             if (Ground > 0) ctx.AddMatrix(Ground - 1, k, 1.0 - d);
             if (Output > 0) ctx.AddMatrix(Output - 1, k, -1.0);
 
-            // V(out) − d·V(in) − (1−d)·V(gnd) − R·i = 0
+            // V(out) = d·(V(in) − Vsat) + (1−d)·V(gnd) − (R / share)·i, i the current it sends out of OUT. [bridge] The switch's
+            // resistance stood here with the other sign: the output rose with the current it gave (a 10 Ω load on a 12 V
+            // bridge got 15 V through 2 Ω, a TT motor ran 1 % over its no-load speed), and the driver made energy.
             ctx.AddRowNode(k, Output, 1.0);
             ctx.AddRowNode(k, Input, -d);
             ctx.AddRowNode(k, Ground, -(1.0 - d));
-            ctx.AddMatrix(k, k, -Resistance);
+            ctx.AddMatrix(k, k, Resistance / share);
+            if (SaturationVoltage > 0 && Failure != FailureMode.Short) ctx.AddRhs(k, -d * SaturationVoltage);
         }
 
         public override void Accept(AcceptContext ctx)
@@ -181,14 +212,31 @@ namespace RobotTwin.CoreSim.Analog.Devices
             OutputCurrent = ctx.Unknown(BranchBase);
             OutputVoltage = ctx.V(Output, Ground);
             if (PulseNode >= 0 && !ctx.IsDc) DecodePulse(ctx);   // [esc]
+            else if (ControlNode >= 0 && PartnerNode >= 0 && !ctx.IsDc)
+            {
+                // [bridge] this input's and the other's shares high, filtered alike, give this output's high/low/off mix
+                double alpha = 1.0 - Math.Exp(-ctx.Dt / ControlTimeConstant);
+                double own = AnalogMath.Clamp(ctx.V(ControlNode, Ground) / LogicHigh, 0.0, 1.0);
+                double other = AnalogMath.Clamp(ctx.V(PartnerNode, Ground) / LogicHigh, 0.0, 1.0);
+                _own += (own - _own) * alpha;
+                _partner += (other - _partner) * alpha;
+                double high = Math.Max(0.0, _own - _partner), share = Math.Max(_own, _partner);
+                Conduction = share;
+                Duty = share > 1e-9 ? high / share : 0.0;
+            }
             else if (ControlNode >= 0 && !ctx.IsDc)
             {
                 double target = AnalogMath.Clamp(ctx.V(ControlNode, Ground) / LogicHigh, 0.0, 1.0);
                 double a = 1.0 - Math.Exp(-ctx.Dt / ControlTimeConstant);
                 Duty = _duty + (target - _duty) * a;
+                Conduction = 1.0;
             }
-            // Conduction loss in the switch plus a switching-loss term that grows with current.
-            Power = OutputCurrent * OutputCurrent * Resistance + 0.02 * Math.Abs(OutputCurrent);
+            else if (ControlNode < 0) Conduction = 1.0;   // commanded through the API: a plain half bridge
+
+            // Conduction loss in the switch (the current flows only while it conducts), a bipolar bridge's saturation, and
+            // a switching-loss term that grows with current.
+            double conducting = Math.Max(1e-9, Conduction);
+            Power = OutputCurrent * OutputCurrent * Resistance / conducting + Math.Abs(OutputCurrent) * _duty * SaturationVoltage + 0.02 * Math.Abs(OutputCurrent);
             if (ctx.IsDc) return;
             Thermal.ThermalResistance = ThermalResistance;
             Thermal.Advance(Power, ctx.Dt, ctx.AmbientTempC);

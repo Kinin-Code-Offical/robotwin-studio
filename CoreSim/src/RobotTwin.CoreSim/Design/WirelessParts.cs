@@ -174,17 +174,22 @@ namespace RobotTwin.CoreSim.Design
                 Symbol = SymbolKind.Module,
                 Footprint = "HDR-1x10",
                 ValueKey = "model",
-                Description = "İki kanal H-köprü: her çıkış kendi girişini izler (xIN1 PWM + xIN2 LOW = ileri, tersi = geri, ikisi LOW = fren).",
+                Description = "İki kanal H-köprü: xIN1 HIGH + xIN2 LOW = ileri, tersi = geri, ikisi LOW = boşta (serbest döner), ikisi HIGH = fren. Bir girişte PWM, öteki LOW = hızlı sönüm; öteki HIGH = yavaş sönüm.",
                 Build = c =>
                 {
                     int vm = c.Pin("VM"), gnd = c.Pin("GND");
                     double r = c.Num("rds", 0.36), imax = c.Num("imax", 1.5), logic = c.Num("logic", 3.3);
-                    foreach (var (input, output) in new[] { ("AIN1", "AOUT1"), ("AIN2", "AOUT2"), ("BIN1", "BOUT1"), ("BIN2", "BOUT2") })
+                    // [bridge] each output a half bridge that follows its own input and its pair's (coast, drive, brake), the
+                    // channel's HS + LS resistance split between the two outputs; 1 MΩ holds a coasting output's level
+                    foreach (var (input, output, pair) in new[] { ("AIN1", "AOUT1", "AIN2"), ("AIN2", "AOUT2", "AIN1"), ("BIN1", "BOUT1", "BIN2"), ("BIN2", "BOUT2", "BIN1") })
                     {
-                        var d = c.Add(new AveragedPwmDriver(c.Sub(output), vm, c.Pin(output), gnd) { Resistance = r, CurrentRating = imax, ThermalResistance = 60 });
+                        var d = c.Add(new AveragedPwmDriver(c.Sub(output), vm, c.Pin(output), gnd) { Resistance = r / 2, CurrentRating = imax, ThermalResistance = 60 });
                         d.ControlNode = c.Pin(input);
+                        d.PartnerNode = c.Pin(pair);
+                        d.Conduction = 0;
                         d.LogicHigh = logic;
                         c.Add(new Resistor(c.Sub("R" + input), c.Pin(input), gnd, 100e3));
+                        c.Add(new Resistor(c.Sub("Z" + output), c.Pin(output), gnd, 1e6));
                     }
 
                     c.Add(new Resistor(c.Sub("IQ"), vm, gnd, 10.0 / 1.6e-3));
