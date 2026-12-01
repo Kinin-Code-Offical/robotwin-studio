@@ -9,7 +9,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
     /// [analysis] Tetrahedral mesh, linear (4-node) or quadratic (10-node, VTK node order:
     /// corners 0–3, then mid-edge nodes of edges 01, 12, 20, 03, 13, 23).
     /// </summary>
-    public sealed class TetMesh
+    public sealed partial class TetMesh
     {
         public static readonly int[,] Edges = { { 0, 1 }, { 1, 2 }, { 2, 0 }, { 0, 3 }, { 1, 3 }, { 2, 3 } };
 
@@ -248,13 +248,13 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                 var target = solid.Project(p, h);
                 if ((target - p).Length > 1.5 * h) continue;
                 bool ok = false;
-                foreach (double f in new[] { 1.0, 0.7, 0.4 })
+                foreach (double f in SnapSteps)
                 {
                     Nodes[n] = p + (target - p) * f;
                     ok = true;
                     foreach (int e in incident[n])
                     {
-                        if (Vol(e) < 0.08 * original[e])
+                        if (Vol(e) < 0.08 * original[e] || ScaledJacobian(e) < SnapQuality)
                         {
                             ok = false;
                             break;
@@ -272,6 +272,32 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             }
 
             UnsnappedNodes = failed;
+        }
+
+        /// <summary>
+        /// [fem] The scaled Jacobian a boundary node's move onto the surface must leave every element at it (d5-2): slivers it
+        /// made before (a sphere's mesh had 2.4 % of its elements under 0.1, the worst 0.05, all on the surface where the
+        /// peak stress is read) now keep the node a little off the surface instead.
+        /// </summary>
+        internal static double SnapQuality = 0.1;
+
+        /// <summary>How far along its way onto the surface a boundary node is tried, all the way first.</summary>
+        private static readonly double[] SnapSteps = { 1.0, 0.9, 0.8, 0.7, 0.55, 0.4 };
+
+        /// <summary>An element's scaled Jacobian at its worst corner, its corners only (1 regular, 0 flat; see <see cref="MeshQuality"/>).</summary>
+        private double ScaledJacobian(int e)
+        {
+            var el = Elements[e];
+            double six = Math.Abs(6 * TetVolume(Nodes[el[0]], Nodes[el[1]], Nodes[el[2]], Nodes[el[3]])), worst = double.MaxValue;
+            for (int i = 0; i < 4; i++)
+            {
+                double lengths = 1;
+                for (int j = 0; j < 4; j++)
+                    if (j != i) lengths *= (Nodes[el[j]] - Nodes[el[i]]).Length;
+                worst = Math.Min(worst, lengths > 0 ? Math.Sqrt(2) * six / lengths : 0);
+            }
+
+            return worst;
         }
 
         private double Vol(int e)
@@ -343,19 +369,6 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         /// </summary>
         private void StraightenBadElements()
         {
-            var probes = new List<double[]>
-            {
-                new[] { 1.0, 0, 0, 0 }, new[] { 0, 1.0, 0, 0 }, new[] { 0, 0, 1.0, 0 }, new[] { 0, 0, 0, 1.0 },
-                new[] { 0.25, 0.25, 0.25, 0.25 }
-            };
-            for (int k = 0; k < 6; k++)
-            {
-                var l = new double[4];
-                l[Edges[k, 0]] = 0.5;
-                l[Edges[k, 1]] = 0.5;
-                probes.Add(l);
-            }
-
             var straight = new HashSet<int>();
             for (int pass = 0; pass < 4; pass++)
             {
@@ -366,7 +379,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                     double reference = 6 * Math.Abs(vol);
                     if (reference <= 0) continue;
                     double worst = double.MaxValue;
-                    foreach (var l in probes) worst = Math.Min(worst, DetJ(q, l) * Math.Sign(vol));
+                    foreach (var l in Probes) worst = Math.Min(worst, DetJ(q, l) * Math.Sign(vol));
                     if (worst >= 0.2 * reference) continue;
                     for (int k = 0; k < 6; k++)
                     {

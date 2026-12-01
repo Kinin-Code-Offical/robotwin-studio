@@ -14109,6 +14109,9 @@
   "Grup çözüldü ({…} öğe)": "Ungrouped ({0} items)",
   "{…} görünümle hizalandı": "{0} aligned with the view",
   "Görünüm {…} nesnesinin gözünden": "The view from {0}",
-  "{…} nokta": "{0} points"
+  "{…} nokta": "{0} points",
+  "Ağ kalitesi: en-boy oranı ortalama {…}, en kötü {…}; ölçekli Jacobian en az {…}, eğri elemanlarda Jacobian oranı en az {…}.": "Mesh quality: aspect ratio {0} on average, {1} at worst; scaled Jacobian {2} at least, Jacobian ratio of the curved elements {3} at least.",
+  "Ağ kalitesi: en-boy oranı ortalama {…}, en kötü {…}; ölçekli Jacobian en az {…}.": "Mesh quality: aspect ratio {0} on average, {1} at worst; scaled Jacobian {2} at least.",
+  "{…} eleman (%{…}) kötü biçimli (en-boy oranı 10'un üstünde, ölçekli Jacobian ya da eğri elemanın Jacobian oranı 0,1'in altında); en kötüsü ({…}; {…}; {…}) mm'de. Oradaki gerilme güvenilmez: eleman boyunu küçültün.": "{0} elements ({1}%) are badly shaped (aspect ratio over 10, scaled Jacobian or a curved element's Jacobian ratio under 0.1); the worst at ({2}; {3}; {4}) mm. The stress there is unreliable: make the elements smaller."
  }
 }

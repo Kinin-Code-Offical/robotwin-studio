@@ -1946,10 +1946,11 @@ asamalar:
     kanit: docs/kullanim/12-dogrulama.md:114 (Kt 2,946 / 3,133); CoreSim/src/RobotTwin.CoreSim/Analysis/Fem/TetMesh.cs:51
   - id: d5-2
     baslik: FEM ağ kalitesinin otomatik denetimi
-    ayrinti: T10 Jacobian denetimi, taşınamayan düğüm notu ve üç ağlı GCI var; en-boy oranı, en küçük Jacobian gibi kalite ölçütleri ve eşik uyarısı yok.
+    ayrinti: 'T10 Jacobian denetimi, taşınamayan düğüm notu ve üç ağlı GCI var; en-boy oranı, en küçük Jacobian gibi kalite ölçütleri ve eşik uyarısı yok. 1 Aralık: TetMesh.Quality her elemanın en-boy oranını, ölçekli Jacobian''ını ve eğri elemanın Jacobian oranını ölçüyor. Gerilme sonucu ve parça çalışması bunları notlarına yazıyor; eşiği aşan eleman varsa sayısını ve en kötüsünün yerini uyarıyla veriyor. Ölçüm bir zayıflık buldu: sınır düğümleri yüzeye taşınırken yüzeyde ince elemanlar kalıyordu (kürede elemanların %2,4''ü, tekerlekte %0,4''ü; ölçekli Jacobian 0,05). Taşıma artık her elemanı 0,1''in üstünde bırakıyor ve bunun için düğümü daha ince adımlarla deniyor. Yuvarlaklık korunuyor (tekerlek yarıçapı en kötü %2,6), Kt değişmedi.'
     alan: FEM
     oncelik: P1
-    durum: kismen
+    durum: bitti
+    tarih: 2026-12-01
     dis: '5.2'
     kanit: CoreSim/src/RobotTwin.CoreSim/Analysis/Fem/TetMesh.cs:338; docs/gelistirici/YOL_HARITASI.md:246 (GCI)
   - id: d5-3
@@ -2106,6 +2107,7 @@ asamalar:
     oncelik: P1
     durum: bitti
     tarih: 2026-12-01
+    commit: 14295b39
     dis: '20.11'
     kanit: AutomationApiTests.SameSeedGivesTheSameRunBitForBit; ExperimentTests (repeats)
   - id: d20-12
@@ -2115,6 +2117,7 @@ asamalar:
     oncelik: P1
     durum: bitti
     tarih: 2026-12-01
+    commit: 14295b39
     dis: '20.12'
     kanit: ExperimentTests.AFallMeasuredUnderTwoGravitiesGivesTheirSpeeds; VehicleDynamicsTests (Mars)
   - id: d20-13

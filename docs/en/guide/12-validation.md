@@ -127,6 +127,8 @@ Every other block of the stack is 2 mm off centre, so no interface is symmetric.
 | Cantilever σxx at L/4 | 45.00 MPa | 45.06 MPa | +0.06 MPa | +0.13 % | ±5 % |
 | Beam element tip deflection and root stress | 0.2000 mm / 60 MPa | same | — | 0 % | ±0.01 % / ±0.1 % |
 | Plate with a hole, stress concentration Kt (Peterson, finite width) | 3.133 | 2.946 | −0.187 | −6.0 % | ±8 % |
+| Mesh quality, a regular tetrahedron: aspect ratio / scaled Jacobian | 1 / 1 | 1.000 / 1.000 | 0 | 0 % | ±10⁻⁹ |
+| Meshes of round and holed parts (65 × 26 mm wheel, Ø40 mm sphere, holed plate): badly shaped elements; lowest scaled Jacobian | 0 | 0 / 0 / 0; 0.10 / 0.10 / 0.35 | — | — | 0 elements; > 0 (before the fix 42 / 171 / 0 elements, lowest 0.05) |
 | Freely accelerating bar (inertia relief), mid stress | 250.00 kPa | 250.00 kPa | 0 kPa | ≈0 % | ±10 % |
 | The part editor's static analysis: cantilever tip deflection (fixture and force picked on faces, 2.5 mm elements; the analysis's reference solution) | 0.2015 mm | 0.1995 mm | −0.0020 mm | −1.0 % | ±5 % |
 | Natural frequency: 200 × 10 × 10 mm steel cantilever, 1st bending (Euler–Bernoulli, βL = 1.8751) | 203.8 Hz | 204.1 Hz | +0.3 Hz | +0.15 % | ±2 % |
@@ -415,7 +417,7 @@ A lifting line reduces the wing to one vortex line; a vortex lattice also resolv
 
 These tables show how accurate the solvers are. How close your model is to reality also depends on your mesh, supports and part data:
 
-- **FEM:** the *mesh convergence check* re-solves the worst instant on a finer mesh and reports the change. The *.inp export* writes the same case for CalculiX, ANSYS or Abaqus.
+- **FEM:** every stress result writes its mesh's quality in its notes: the aspect ratio (1 for a regular tetrahedron), the scaled Jacobian (1 regular, 0 flat) and the curved elements' Jacobian ratio. Where elements have an aspect ratio over 10, or a scaled Jacobian or Jacobian ratio under 0.1, a warning gives how many and where the worst one is; do not trust the stress there, make the elements smaller. The *mesh convergence check* re-solves the worst instant on a finer mesh and reports the change. The *.inp export* writes the same case for CalculiX, ANSYS or Abaqus.
 - **CFD:** look at the grid uncertainty (GCI) and y+ in the notes of the 3D analysis.
 - **Part spread:** datasheet values are typical; clone servos and motors can differ by 30–40 % in current. The render's uncertainty band draws that range.
 - **Time step:** the render's *time-step check* runs the first 2 seconds again at half the physics step and reports how much the parts' paths and every recorded quantity change. Semi-implicit Euler is first order, so that difference measures the run's own step error: under 2 % the result counts as independent of the step, up to 10 % as slightly sensitive; above 10 %, render at a higher accuracy. Channels that jitter, barely move or count things (the number of contacts) are not compared: they change from run to run whatever the step.

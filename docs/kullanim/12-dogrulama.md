@@ -127,6 +127,8 @@ Yığında bloklar ikide bir 2 mm kaydırılmıştır, hiçbir arayüz simetrik 
 | Konsolda σxx (L/4) | 45,00 MPa | 45,06 MPa | +0,06 MPa | +0,13 % | ±5 % |
 | Kiriş elemanı uç sehimi ve kök gerilmesi | 0,2000 mm / 60 MPa | aynı | — | 0 % | ±0,01 % / ±0,1 % |
 | Delikli plaka gerilme yığılması Kt (Peterson, sonlu genişlik) | 3,133 | 2,946 | −0,187 | −6,0 % | ±8 % |
+| Ağ kalitesi, düzgün dörtyüzlü: en-boy oranı / ölçekli Jacobian | 1 / 1 | 1,000 / 1,000 | 0 | 0 % | ±10⁻⁹ |
+| Yuvarlak ve delikli parçaların ağı (65 × 26 mm tekerlek, Ø40 mm küre, delikli plaka): kötü biçimli eleman; en düşük ölçekli Jacobian | 0 | 0 / 0 / 0; 0,10 / 0,10 / 0,35 | — | — | 0 eleman; > 0 (düzeltmeden önce 42 / 171 / 0 eleman, en düşük 0,05) |
 | Serbest ivmelenen çubuk (atalet dengesi), orta gerilme | 250,00 kPa | 250,00 kPa | 0 kPa | ≈0 % | ±10 % |
 | Parça düzenleyicinin statik analizi: konsol uç sehimi (yüz seçimiyle sabitleme ve kuvvet, 2,5 mm eleman; analizin referans çözümü) | 0,2015 mm | 0,1995 mm | −0,0020 mm | −1,0 % | ±5 % |
 | Doğal frekans: 200 × 10 × 10 mm çelik konsol, 1. eğilme (Euler–Bernoulli, βL = 1,8751) | 203,8 Hz | 204,1 Hz | +0,3 Hz | +0,15 % | ±2 % |
@@ -415,7 +417,7 @@ Taşıyıcı çizgi kanadı tek bir girdap çizgisine indirir; girdap kafesi vet
 
 Bu tablolar çözücülerin doğruluğunu gösterir; sizin modelinizin gerçeğe yakınlığı ayrıca ağınıza, mesnetlerinize ve parça verilerinize bağlıdır:
 
-- **FEM:** **Ağ yakınsaması denetimi** en kötü anı daha ince ağla yeniden çözer ve farkı yazar. **.inp dışa aktarma** aynı durumu CalculiX, ANSYS ya da Abaqus'ta çözmeniz için yazar.
+- **FEM:** Her gerilme sonucu ağın kalitesini notlarına yazar: en-boy oranı (düzgün dörtyüzlüde 1), ölçekli Jacobian (1 düzgün, 0 yassı) ve eğri elemanların Jacobian oranı. En-boy oranı 10'un üstünde, ölçekli Jacobian ya da Jacobian oranı 0,1'in altında olan eleman varsa sayısını ve en kötüsünün yerini bir uyarıyla verir; oradaki gerilmeye güvenmeyin, eleman boyunu küçültün. **Ağ yakınsaması denetimi** en kötü anı daha ince ağla yeniden çözer ve farkı yazar. **.inp dışa aktarma** aynı durumu CalculiX, ANSYS ya da Abaqus'ta çözmeniz için yazar.
 - **CFD:** 3B analizin notlarındaki ızgara belirsizliği (GCI) ve y+ değerine bakın.
 - **Parça yayılımı:** datasheet değeri tipik değerdir; klon servo ve motorlar akımda %30–40 sapabilir. Render'daki belirsizlik bandı bu aralığı çizer.
 - **Zaman adımı:** Render'daki **Zaman adımı denetimi** koşunun ilk 2 saniyesini fiziğin yarım adımıyla yeniden çalıştırır ve parçaların yolunun ve kaydedilen her büyüklüğün ne kadar değiştiğini yazar. Yarı örtük Euler birinci derece olduğundan bu fark, koşunun kendi adım hatasının ölçüsüdür: %2'nin altı adımdan bağımsız, %10'a kadar az duyarlı sayılır; %10'un üstündeyse daha yüksek doğrulukla render alın. Titreşen, çok az değişen ya da sayı olan kanallar (temas sayısı) karşılaştırılmaz: adımdan bağımsız olarak koşudan koşuya değişirler.

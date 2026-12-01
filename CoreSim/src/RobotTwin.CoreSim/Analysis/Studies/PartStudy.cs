@@ -236,6 +236,9 @@ namespace RobotTwin.CoreSim.Analysis.Studies
                 mesh.Elements.Count, mesh.Nodes.Count, mesh.ElementSize * 1000, fixedNodes, loadedNodes));
             if (!sol.Solver.Converged) result.Notes.Add("Çözücü istenen artığa inmedi: sonuçlar yaklaşık.");
             if (mesh.UnsnappedNodes > 0) result.Notes.Add($"{mesh.UnsnappedNodes} sınır düğümü eğri yüzeye taşınamadı (basamaklı kaldı).");
+            var quality = mesh.Quality();   // [fem] d5-2
+            result.Notes.Add(quality.Summary);
+            if (quality.Warning is { } poor) result.Notes.Add(poor);
             foreach (string w in check.Warnings) result.Notes.Add(w);
             result.Assumptions.Add("Doğrusal elastik malzeme, küçük yer değiştirme (gerilme akma sınırının altında geçerli).");
             result.Assumptions.Add("Sabit yüzeyler tamamen tutulur (gerçek bağlantıdan daha rijit).");
