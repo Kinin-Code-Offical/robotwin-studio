@@ -2238,8 +2238,15 @@ namespace RobotTwin.CoreSim.Mechanics
 
                 if (j.SpringStiffness > 0 || j.SpringDamping > 0)
                 {
-                    // [spring] The joint's own spring and damper as a soft row: implicit, so stable at any stiffness.
-                    double ks = Math.Max(0, j.SpringStiffness), kd = Math.Max(0, j.SpringDamping), den = kd + h * ks;
+                    // [spring] The joint's own spring and damper as a soft row. Fully implicit (backward Euler) it damps by
+                    // itself, a damping ratio of ω·h/2 on top of the damper's: a 10 Hz mount at 0.25 ms substeps took 16 %
+                    // more than its 5 % damper and swung 14 % short at resonance. The spring is taken at the substep's start
+                    // (symplectic: no damping of its own) while ω·h is small, and implicit only toward a stiffness the
+                    // substep cannot follow (ω·h ≥ 1.5), where it must stay stable; the damper is implicit throughout.
+                    double ks = Math.Max(0, j.SpringStiffness), kd = Math.Max(0, j.SpringDamping);
+                    double wh = mass > 0 ? h * Math.Sqrt(ks / mass) : double.PositiveInfinity;
+                    double theta = Math.Max(0, Math.Min(1, wh - 0.5));
+                    double den = Math.Max(kd + theta * h * ks, 1e-9 * (kd + h * ks));
                     AddRow(new Row
                     {
                         P = p, C = c, Joint = ji, Slot = RoleSpring, LP = lp, AP = ap, LC = lc, AC = ac, Mass = mass, Err = value - j.SpringRest, Target = 0,

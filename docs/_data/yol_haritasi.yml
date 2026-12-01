@@ -2059,10 +2059,11 @@ asamalar:
     kanit: LiquidTests.ABlockSinkingOntoTheFloorOfAGlassStaysInIt; 07-sivilar.md:3; containers şablonu
   - id: d20-4
     baslik: Dengesiz rotorun titreşimi ve enerji dengesi
-    ayrinti: Motorun enerji bilançosu ve serbest cisimde korunum sınanıyor; dengesiz kütleli rotor ve taşıyıcı gövdenin titreşimi için test ya da şablon yok.
+    ayrinti: 'Motorun enerji bilançosu ve serbest cisimde korunum sınanıyor; dengesiz kütleli rotor ve taşıyıcı gövdenin titreşimi için test ya da şablon yok. 1 Aralık: UnbalancedRotorTests, yaylı ve sönümlü kızaktaki çerçevede dönen dengesiz rotoru zorlanmış titreşim kuramıyla karşılaştırıyor: ω/ωn 0,5, 1 ve 2''de genlik %0,5 içinde, frekans rotorunki. Test bir hata buldu: eklem yayı tam örtük çözüldüğü için kendi başına sönümlüyordu (ω·h/2; burada %5 sönüme %16 ek), rezonansta genlik %14 kısaydı. Yay artık alt adımın izleyebildiği sertlikte simplektik, enerji rezonansta %0,05 içinde. ωn''nin iki katında motorun fazla verdiği %47 eklemlerin yumuşak adım sönümü (f-eklem-sonum).'
     alan: Deneyler
     oncelik: P1
-    durum: kismen
+    durum: bitti
+    tarih: 2026-12-01
     dis: '20.4'
     kanit: EnergyBalanceTests.AGearMotorsEnergyAddsUp; ConservationTests
   - id: d20-5
@@ -2080,6 +2081,7 @@ asamalar:
     oncelik: P1
     durum: bitti
     tarih: 2026-12-01
+    commit: c6f1ffe8
     dis: '20.7'
     kanit: CouplingTests.AGearPairTurnsTheOtherWayAtItsRatioAndFeelsItsLoad; DriveAssemblyTests
   - id: d20-11
@@ -2263,7 +2265,7 @@ asamalar:
     tarih: 2026-11-30
   - id: f-eklem-sonum
     baslik: Sürtünmesiz eklemlerde sönüm
-    ayrinti: 'Yumuşak adım (240 Hz, sönüm oranı 2) eklemlerde hafif bir sönüm bırakıyor: kaotik çift sarkaç 1 ms adımda dakikada salınım enerjisinin %20''sini, 0,25 ms''de 20 s''de %5''ini kaybediyor; menteşeli çiftin açısal momentumu dakikada %2,6 kayıyor. Gevşetmenin satır kütlelerini ve eylemsizliği de döndürmek, ya da eklemler için ikinci dereceden bir adım denenmeli.'
+    ayrinti: 'Yumuşak adım (240 Hz, sönüm oranı 2) eklemlerde hafif bir sönüm bırakıyor: kaotik çift sarkaç 1 ms adımda dakikada salınım enerjisinin %20''sini, 0,25 ms''de 20 s''de %5''ini kaybediyor; menteşeli çiftin açısal momentumu dakikada %2,6 kayıyor. Gevşetmenin satır kütlelerini ve eylemsizliği de döndürmek, ya da eklemler için ikinci dereceden bir adım denenmeli. 1 Aralık ölçümü (d20-4): dönen bir yük altında eklemlerin yumuşak adım sönümü ω⁶ ile büyüyor. 10 Hz''lik yaylı çerçevede 20 Hz dönen dengesiz rotorda motor, sönümleyicinin aldığından %47 fazla veriyor (birkaç mW); 10 Hz''de %0,05, 5 Hz''de %6. Eklem yayının kendi sönümü (örtük Euler) giderildi.'
     alan: Fizik
     oncelik: P2
     durum: yapilacak
