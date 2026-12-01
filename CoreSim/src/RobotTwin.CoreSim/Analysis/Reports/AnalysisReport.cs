@@ -147,9 +147,12 @@ namespace RobotTwin.CoreSim.Analysis.Reports
 
             // each metric: what it measures, its criterion, and over each combination's runs its spread and how many passed
             var criteria = spec.Metrics.Select(m => string.IsNullOrWhiteSpace(m.Accept) ? null : Automation.AcceptCriterion.Parse(m.Accept!)).ToList();
+            bool theory = spec.Metrics.Any(m => m.Theory != null);
             var heads = new List<string> { p.T("Ölçüt", "Metric"), p.T("Ölçtüğü", "Measures"), p.T("Kabul", "Accepted at") };
             heads.AddRange(x.Factors);
-            heads.AddRange(new[] { "n", p.T("ortalama", "mean"), p.T("en az – en çok", "min – max"), p.T("%95 GA", "95 % CI"), p.T("geçen", "passed") });
+            heads.AddRange(new[] { "n", p.T("ortalama", "mean"), p.T("en az – en çok", "min – max"), p.T("%95 GA", "95 % CI") });
+            if (theory) heads.AddRange(new[] { p.T("teori", "theory"), p.T("fark", "difference") });
+            heads.Add(p.T("geçen", "passed"));
             var metricRows = new List<string[]>();
             for (int m = 0; m < x.Metrics.Count; m++)
             {
@@ -164,8 +167,15 @@ namespace RobotTwin.CoreSim.Analysis.Reports
                     {
                         s.N.ToString(CultureInfo.InvariantCulture), Num(p, s.Mean), s.N > 0 ? Num(p, s.Min) + " – " + Num(p, s.Max) : "–",
                         s.N > 1 ? Num(p, s.Mean - s.Ci95) + " – " + Num(p, s.Mean + s.Ci95) : "–",
-                        criteria[m] is { } k ? runs.Count(r => r.Error.Length == 0 && k.Holds(r.Values[mi])) + "/" + runs.Count : "–",
                     });
+                    if (theory)
+                    {
+                        double d = x.TheoryDifference(c, m);
+                        row.Add(spec.Metrics[m].Theory is double th ? Num(p, th) : "–");
+                        row.Add(double.IsNaN(d) ? "–" : (d >= 0 ? "+" : string.Empty) + p.N(d * 100, "0.##") + " %");
+                    }
+
+                    row.Add(criteria[m] is { } k ? runs.Count(r => r.Error.Length == 0 && k.Holds(r.Values[mi])) + "/" + runs.Count : "–");
                     metricRows.Add(row.ToArray());
                 }
             }

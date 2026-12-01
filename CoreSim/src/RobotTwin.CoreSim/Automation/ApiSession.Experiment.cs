@@ -24,7 +24,7 @@ namespace RobotTwin.CoreSim.Automation
 
         private void AddExperimentMethods()
         {
-            Add("experiment.run", "{spec: {name, duration, sample_interval, repeats, seed, tolerances, firmware, factors:[{target, values[] | from, to, steps}], metrics:[{name, source, reduce, accept}]} | file, out?} → {passed, runs_accepted, combinations[], runs[]}", RunExperiment);
+            Add("experiment.run", "{spec: {name, duration, sample_interval, repeats, seed, tolerances, firmware, factors:[{target, values[] | from, to, steps}], metrics:[{name, source, reduce, accept, theory}]} | file, out?} → {passed, runs_accepted, combinations[], runs[]}", RunExperiment);
         }
 
         private JsonNode RunExperiment(JsonObject? p)
@@ -210,6 +210,8 @@ namespace RobotTwin.CoreSim.Automation
                         ["n"] = s.N, ["mean"] = J.N(s.Mean), ["sd"] = J.N(s.Sd),
                         ["ci95_low"] = s.N > 1 ? J.N(s.Mean - s.Ci95) : null, ["ci95_high"] = s.N > 1 ? J.N(s.Mean + s.Ci95) : null,
                         ["min"] = J.N(s.Min), ["max"] = J.N(s.Max),
+                        ["theory"] = spec.Metrics[m].Theory is double th ? J.N(th) : null,
+                        ["difference"] = spec.Metrics[m].Theory != null ? J.N(r.TheoryDifference(c, m)) : null,   // (mean − theory) / |theory|
                         ["passed"] = criteria[m] is { } k ? runs.Count(x => x.Error.Length == 0 && k.Holds(x.Values[mi])) : null,
                     });
                 }

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Security;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -112,6 +113,12 @@ namespace RobotTwin.CoreSim.Automation
         /// "&gt;=", ".."; a decimal comma reads too). Empty: the metric is measured, not judged.
         /// </summary>
         public string? Accept { get; set; }
+
+        /// <summary>
+        /// [api-rapor] The value theory gives for it (a formula's: a free fall's √(2h/g), a drag's ½ρv²C_D·A …): the report sets
+        /// each combination's measured mean beside it with the difference, as a share of it.
+        /// </summary>
+        public double? Theory { get; set; }
     }
 
     /// <summary>[experiment-accept] A metric's acceptance criterion: the range a run's value must fall in.</summary>
@@ -302,7 +309,63 @@ namespace RobotTwin.CoreSim.Automation
             W("summary.csv", SummaryCsv());
             W("report.md", Markdown(worldTitle));
             W("experiment.json", Spec.ToJson());
+            W("junit.xml", JUnit(worldTitle));
             return files;
+        }
+
+        /// <summary>[api-rapor] The measured mean's difference from the metric's theory, as a share of it (NaN without one).</summary>
+        public double TheoryDifference(int combination, int metric)
+        {
+            if (metric >= Spec.Metrics.Count || Spec.Metrics[metric].Theory is not double theory) return double.NaN;
+            double mean = StatOf(combination, metric).Mean;
+            return Math.Abs(theory) > 1e-300 ? (mean - theory) / Math.Abs(theory) : mean - theory;
+        }
+
+        /// <summary>
+        /// [api-rapor] The runs as JUnit XML, the test report CI reads (GitHub Actions, GitLab, Jenkins): one test case per
+        /// run, named by its combination and seed; a run that missed a criterion is a failure with what it missed, one that
+        /// could not finish an error; every metric's value in its output.
+        /// </summary>
+        public string JUnit(string worldTitle)
+        {
+            var inv = CultureInfo.InvariantCulture;
+            string X(string s) => SecurityElement.Escape(s) ?? string.Empty;
+            int failures = Runs.Count(r => r.Error.Length == 0 && r.Accepted == false), errors = Runs.Count(r => r.Error.Length > 0);
+            double each = Runs.Count > 0 ? Elapsed.TotalSeconds / Runs.Count : 0;
+            var sb = new StringBuilder();
+            sb.Append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
+            sb.Append("<testsuites name=\"").Append(X(Spec.Name)).Append("\" tests=\"").Append(Runs.Count).Append("\" failures=\"").Append(failures)
+              .Append("\" errors=\"").Append(errors).Append("\" time=\"").Append(Elapsed.TotalSeconds.ToString("0.###", inv)).Append("\">\n");
+            sb.Append("  <testsuite name=\"").Append(X(Spec.Name)).Append("\" tests=\"").Append(Runs.Count).Append("\" failures=\"").Append(failures)
+              .Append("\" errors=\"").Append(errors).Append("\" time=\"").Append(Elapsed.TotalSeconds.ToString("0.###", inv))
+              .Append("\" timestamp=\"").Append(Started.ToString("yyyy-MM-ddTHH:mm:ss", inv)).Append("\">\n");
+            sb.Append("    <properties>\n");
+            sb.Append("      <property name=\"world\" value=\"").Append(X(worldTitle)).Append("\"/>\n");
+            sb.Append("      <property name=\"made_with\" value=\"").Append(X(Spec.MadeWith ?? BuildInfo.Line)).Append("\"/>\n");
+            foreach (var f in Spec.Factors) sb.Append("      <property name=\"factor ").Append(X(f.Target)).Append("\" value=\"").Append(X(string.Join(", ", f.Levels()))).Append("\"/>\n");
+            for (int m = 0; m < Spec.Metrics.Count; m++)
+            {
+                var metric = Spec.Metrics[m];
+                sb.Append("      <property name=\"metric ").Append(X(Metrics[m])).Append("\" value=\"").Append(X(metric.Reduce + " of " + metric.Source
+                    + (string.IsNullOrWhiteSpace(metric.Accept) ? string.Empty : ", accepted at " + metric.Accept!.Trim())
+                    + (metric.Theory is double th ? ", theory " + th.ToString("G6", inv) : string.Empty))).Append("\"/>\n");
+            }
+
+            sb.Append("    </properties>\n");
+            foreach (var r in Runs)
+            {
+                string name = (Factors.Count > 0 ? string.Join(", ", Factors.Select((f, k) => f + " = " + (k < r.Levels.Length ? r.Levels[k] : "?"))) + ", " : string.Empty) + "seed " + r.Seed;
+                sb.Append("    <testcase classname=\"").Append(X(Spec.Name)).Append("\" name=\"").Append(X(name)).Append("\" time=\"").Append(each.ToString("0.###", inv)).Append('"');
+                string values = string.Join("\n", Metrics.Select((m, k) => m + " = " + (k < r.Values.Length && !double.IsNaN(r.Values[k]) ? r.Values[k].ToString("G6", inv) : "—")));
+                sb.Append(">\n");
+                if (r.Error.Length > 0) sb.Append("      <error message=\"").Append(X(r.Error)).Append("\"/>\n");
+                else if (r.Accepted == false) sb.Append("      <failure message=\"").Append(X(r.Missed)).Append("\">").Append(X(r.Missed)).Append("</failure>\n");
+                sb.Append("      <system-out>").Append(X(values)).Append("</system-out>\n");
+                sb.Append("    </testcase>\n");
+            }
+
+            sb.Append("  </testsuite>\n</testsuites>\n");
+            return sb.ToString();
         }
 
         /// <summary>A readable report: what was run, then a table per metric of mean ± 95 % CI for every combination.</summary>
@@ -326,6 +389,7 @@ namespace RobotTwin.CoreSim.Automation
             {
                 sb.Append("Metric **").Append(m.Name).Append("**: ").Append(m.Reduce).Append(" of `").Append(m.Source).Append('`');
                 if (!string.IsNullOrWhiteSpace(m.Accept)) sb.Append(", accepted at ").Append(m.Accept!.Trim());
+                if (m.Theory is double th) sb.Append(", theory ").Append(N(th));
                 sb.Append('\n');
             }
 
@@ -354,10 +418,11 @@ namespace RobotTwin.CoreSim.Automation
             for (int m = 0; m < Metrics.Count; m++)
             {
                 bool judged = m < Spec.Metrics.Count && !string.IsNullOrWhiteSpace(Spec.Metrics[m].Accept);
+                bool theory = m < Spec.Metrics.Count && Spec.Metrics[m].Theory != null;
                 sb.Append("\n## ").Append(Metrics[m]).Append("\n\n| ");
                 foreach (var f in Factors) sb.Append(f).Append(" | ");
-                sb.Append("n | mean | sd | 95 % CI |").Append(judged ? " passed |" : "").Append("\n|");
-                for (int i = 0; i < Factors.Count + 4 + (judged ? 1 : 0); i++) sb.Append(" --- |");
+                sb.Append("n | mean | sd | 95 % CI |").Append(theory ? " theory | difference |" : "").Append(judged ? " passed |" : "").Append("\n|");
+                for (int i = 0; i < Factors.Count + 4 + (theory ? 2 : 0) + (judged ? 1 : 0); i++) sb.Append(" --- |");
                 sb.Append('\n');
                 AcceptCriterion? criterion = judged ? AcceptCriterion.Parse(Spec.Metrics[m].Accept!) : null;
                 for (int c = 0; c < Combinations.Count; c++)
@@ -367,6 +432,12 @@ namespace RobotTwin.CoreSim.Automation
                     foreach (var level in Combinations[c]) sb.Append(level).Append(" | ");
                     sb.Append(s.N).Append(" | ").Append(s.N > 0 ? N(Math.Round(s.Mean, 6)) : "—").Append(" | ").Append(s.N > 1 ? N(Math.Round(s.Sd, 6)) : "—").Append(" | ");
                     sb.Append(s.N > 1 ? $"{N(Math.Round(s.Mean - s.Ci95, 6))} … {N(Math.Round(s.Mean + s.Ci95, 6))}" : "—").Append(" |");
+                    if (theory)
+                    {
+                        double d = TheoryDifference(c, m);
+                        sb.Append(' ').Append(N(Spec.Metrics[m].Theory!.Value)).Append(" | ").Append(double.IsNaN(d) ? "—" : (d * 100).ToString("+0.##;-0.##;0", inv) + " %").Append(" |");
+                    }
+
                     if (criterion != null)
                     {
                         int mi = m, ci = c;
@@ -534,6 +605,7 @@ namespace RobotTwin.CoreSim.Automation
             foreach (var m in spec.Metrics)
             {
                 string label = string.IsNullOrWhiteSpace(m.Name) ? m.Source : m.Name;
+                if (m.Theory is double th && (double.IsNaN(th) || double.IsInfinity(th))) problems.Add($"Ölçüt '{label}': teorik değer bir sayı olmalı.");
                 if (!IsReduction(m.Reduce, out string? why))
                     problems.Add($"Ölçüt '{label}': " + (why ?? $"'{m.Reduce}' bir indirgeme değil: final, mean, min, max, rms, range ya da time ≤ seviye."));
                 if (!string.IsNullOrWhiteSpace(m.Accept))

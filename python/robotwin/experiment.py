@@ -63,18 +63,22 @@ class Metric:
 
     ``reduce`` turns a run's samples into one number: final, mean, min, max, rms, range, or ``"time <= level"`` /
     ``"time >= level"``: the moment (s) it first fell or rose to the level (a sheet's landing). ``accept`` (optional) is
-    what a run must give to pass: ``"<= 0.2"``, ``"< 0.2"``, ``">= 1"``, ``"> 1"`` or ``"0.1 .. 0.3"``.
+    what a run must give to pass: ``"<= 0.2"``, ``"< 0.2"``, ``">= 1"``, ``"> 1"`` or ``"0.1 .. 0.3"``. ``theory``
+    (optional) is the value a formula gives: the report sets the measured mean beside it with the difference.
     """
 
     source: str
     reduce: str = "final"
     name: str = ""
     accept: Optional[str] = None
+    theory: Optional[float] = None
 
     def to_json(self) -> dict:
         d = {"name": self.name, "source": self.source, "reduce": self.reduce}
         if self.accept:
             d["accept"] = self.accept
+        if self.theory is not None:
+            d["theory"] = float(self.theory)
         return d
 
 

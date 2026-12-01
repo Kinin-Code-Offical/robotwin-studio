@@ -75,6 +75,13 @@ placed between the two samples it crossed in; a run where it never did has no nu
 { "name": "stroke", "source": "machine:Cylinder.x", "reduce": "max", "accept": "≤ 0.2" }
 ```
 
+**theory** (optional) is the value a formula gives for the metric: the report sets each combination's measured mean beside
+it with the difference as a share of it. A box dropped 0.2 m reaches it in √(2h/g) = 0.2019 s; measured, 0.2017 s (−0.08 %):
+
+```json
+{ "name": "0.2 m down", "source": "Box.z", "reduce": "time <= 0.3", "theory": 0.2019 }
+```
+
 The whole experiment is checked before the first run: a factor's target or value, a metric's source, reduction or criterion
 that is not right stops it with every problem listed at once (exit code 2), rather than failing every run with the same
 error. Runs that still fail are summarised at the top of the report, error by error with the runs it hit, and a combination
@@ -96,6 +103,8 @@ RobotWinStudio.exe --experiment experiment.json --experiment-out results
 - **summary.csv:** each combination's n, mean, standard deviation and 95 % confidence interval per metric;
 - **report.md:** what was run, and a table per metric;
 - **experiment.json:** the experiment as run, with the world file's full path (to repeat it);
+- **junit.xml:** the runs as JUnit test cases, the test report CI reads (GitHub Actions, GitLab, Jenkins): a run that missed
+  a criterion is a failure with what it missed, one that could not finish an error, every metric's value in its output;
 - **progress.log:** progress.
 
 Exit code 0: every run finished (and met its criteria); 1: some failed (their error is in `runs.csv` and at the top of the

@@ -2290,10 +2290,11 @@ asamalar:
     dis: '12.11'
   - id: api-rapor
     baslik: Tek komutla deney raporu
-    ayrinti: 'Grafikler, olay zaman çizelgesi, teori karşılaştırması ve yeniden üretilebilir deney dosyası; CI için JUnit ya da JSON çıktısı. 1 Aralık''ta render''ın raporu: uygulamada rapor düğmesi, API''de analysis.export tek HTML sayfası (enerji, hız, gerilme, güç grafikleri SVG olarak içinde; raporlar ve olaylar tablo; çevrimdışı açılır, yazdırılır) ya da CI için JSON yazıyor. Kalan: teori karşılaştırması, deney dosyasının raporu ve JUnit.'
+    ayrinti: 'Grafikler, olay zaman çizelgesi, teori karşılaştırması ve yeniden üretilebilir deney dosyası; CI için JUnit ya da JSON çıktısı. 1 Aralık''ta render''ın raporu: uygulamada rapor düğmesi, API''de analysis.export tek HTML sayfası (enerji, hız, gerilme, güç grafikleri SVG olarak içinde; raporlar ve olaylar tablo; çevrimdışı açılır, yazdırılır) ya da CI için JSON yazıyor. Aynı gün deneyin raporu da geldi: analysis.export oturumun son deneyini kararı, ölçütleri ve her koşusuyla oynatmanın videosunun yanına koyuyor (api-deney). Teori karşılaştırması: bir ölçütün theory değeri, raporda ölçülen ortalamanın yanında farkıyla (0,2 m düşen kutu: √(2h/g) = 0,2019 s, ölçülen 0,2017 s, −%0,08). JUnit: deney klasöründe junit.xml, her koşu bir test durumu, kaçırılan ölçüt failure, bitemeyen koşu error.'
     alan: API ve Headless
     oncelik: P2
-    durum: kismen
+    durum: bitti
+    tarih: 2026-12-01
     dis: 12.13, 12.17
   - id: d6-8
     baslik: Çözücü başına hata ve işlem yükü raporu

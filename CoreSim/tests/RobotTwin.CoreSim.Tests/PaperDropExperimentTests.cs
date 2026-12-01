@@ -91,6 +91,40 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         [Fact]
+        public void TheoryStandsBesideTheMeasurementAndCiReadsTheRunsAsJUnit()
+        {
+            // [api-rapor] a box dropped 0.2 m: free fall's √(2h/g) = 0.2019 s beside the measured moment; a criterion it cannot
+            // meet (< 0.19 s) makes every run a failure in junit.xml, the report CI reads
+            string dir = Path.Combine(Path.GetTempPath(), "rw-junit-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                using var s = new ApiSession();
+                Ok(s, "world.load", "{\"example\":\"empty\"}");
+                Ok(s, "world.edit", "{\"ops\":[{\"op\":\"add_body\",\"shape\":\"box\",\"size\":[0.05,0.05,0.05],\"position\":[0,0,0.5],\"name\":\"Kutu\"}]}");
+                var ex = Ok(s, "experiment.run", "{\"spec\":{\"name\":\"Free fall\",\"duration\":0.4,\"sample_interval\":0.001,\"repeats\":2,\"firmware\":false,"
+                    + "\"metrics\":[{\"name\":\"0.2 m down\",\"source\":\"Kutu.z\",\"reduce\":\"time <= 0.3\",\"theory\":0.2019,\"accept\":\"< 0.19\"}]},"
+                    + "\"out\":\"" + Path_(dir) + "\"}");
+                var metric = ex["combinations"]![0]!["metrics"]![0]!;
+                _out.WriteLine(metric.ToJsonString());
+                Assert.Equal(0.2019, (double)metric["theory"]!, 6);
+                Assert.InRange((double)metric["difference"]!, -0.02, 0.02);   // within 2 % of the formula
+                Assert.False((bool)ex["passed"]!);
+
+                var junit = System.Xml.Linq.XDocument.Parse(File.ReadAllText(Path.Combine(dir, "junit.xml")));
+                var suite = junit.Root!.Element("testsuite")!;
+                Assert.Equal("2", (string)suite.Attribute("tests")!);
+                Assert.Equal("2", (string)suite.Attribute("failures")!);
+                Assert.Equal(2, suite.Elements("testcase").Count(c => c.Element("failure") != null));
+                Assert.Contains("0.2 m down = 0.2", suite.Element("testcase")!.Element("system-out")!.Value);
+                Assert.Contains("theory | difference", File.ReadAllText(Path.Combine(dir, "report.md")));
+            }
+            finally
+            {
+                if (Directory.Exists(dir)) Directory.Delete(dir, true);
+            }
+        }
+
+        [Fact]
         public void AMomentAndATiltAreMeasured()
         {
             // a time reduction without a level, and a tilt on a world without the object, are refused before any run

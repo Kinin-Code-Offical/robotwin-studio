@@ -68,6 +68,10 @@ aştığı iki örneğin arasına yerleştirilir, hiç olmadıysa sayı yoktur. 
 
 **accept** (isteğe bağlı) bir koşunun geçmesi için vermesi gerekeni söyler: `"≤ 0,2"`, `"< 0,2"`, `"≥ 1"`, `"> 1"` ya da `"0,1 … 0,3"` (`<=`, `>=` ve `..` da okunur). Ölçütü olan her ölçüt aralığın içindeyse koşu geçer; rapor kararla açılır (**Passed** ya da **Not passed**, kaç koşunun bütün ölçütleri karşıladığı ve kalan her koşunun ne verdiği), ölçütü olan her tablonun bir *passed* sütunu, `runs.csv`'nin `accepted`, `summary.csv`'nin `accepted` ve `runs` sütunları olur. Pencerede her ölçüt satırının bir **kabul** kutusu var.
 
+**theory** (isteğe bağlı) bir formülün ölçüt için verdiği değerdir: rapor her birleşimin ölçülen ortalamasını onun yanına,
+farkı onun payı olarak yazar. 0,2 m bırakılan bir kutu oraya √(2h/g) = 0,2019 s'de varır; ölçülen 0,2017 s (−%0,08):
+`{ "name": "0,2 m aşağı", "source": "Kutu.z", "reduce": "time <= 0.3", "theory": 0.2019 }`.
+
 ```json
 { "name": "strok", "source": "machine:Silindir.x", "reduce": "max", "accept": "≤ 0.2" }
 ```
@@ -90,6 +94,8 @@ RobotWinStudio.exe --experiment deney.json --experiment-out sonuclar
 - **summary.csv:** her birleşimde her ölçütün n, ortalama, standart sapma ve %95 güven aralığı;
 - **report.md:** neyin çalıştırıldığı ve her ölçüt için bir tablo;
 - **experiment.json:** çalıştırılan deney, dünya dosyasının tam yoluyla (tekrar için);
+- **junit.xml:** koşular JUnit test durumları olarak, CI'ın okuduğu test raporu (GitHub Actions, GitLab, Jenkins): bir
+  ölçütü kaçıran koşu kaçırdığıyla birlikte failure, bitemeyen error, her ölçütün değeri çıktısında;
 - **progress.log:** ilerleme.
 
 Çıkış kodu 0 ise bütün koşular bitti (ve kabul ölçütlerini karşıladı), 1 ise bazıları hata verdi (hatası `runs.csv`'de ve raporun en üstünde), 2 ise deney başlayamadı (bütün sorunlar yazılır), 3 ise bütün koşular bitti ama bazıları bir kabul ölçütünü karşılamadı.
