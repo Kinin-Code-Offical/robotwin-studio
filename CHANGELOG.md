@@ -37,6 +37,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A world built with `world.edit`, snapshot and restored had its cables doubled on every restore (a battery and a resistor's 2 cables became 4, an RC circuit's 3 became 6), so the restored circuit's currents and voltages differed, and the steps taken before the edit were taken again: an edit builds the world again from its start and the snapshot's load already held it, yet the edit was also made again. An edit is now a new start, as `world.load`.
+- A sensor added with `sensor.add` was lost by the next `world.edit`; it is kept (one on an object the edit removes goes with it).
 - `sensor.add` took a sensor no real one could be, a range sensor's `range_min` 2 m with `range_max` 1 m among them, and silently clipped counts and resolutions (a LiDAR's `samples`, a camera's `width`): it now refuses each with the setting and the reason (a least range not below the most, a negative distance, noise or rate, a count, resolution or field of view outside what the sensor can have, a threshold outside 0 … 1, a scan wider than a turn).
 - A single-beam range sensor closer to an object than its `range_min` read that distance as valid: it now reads no distance, `valid: false` and `status: below_min`; nothing within its `range_max` is `status: no_return`.
 - A part's yes/no settings (a battery's protection circuit, USB-C plugged in, a PLC's autostart) showed as a list reading "false" and "true" in the World and circuit inspectors: they are switches now, and where a list holds them they read Yes and No.

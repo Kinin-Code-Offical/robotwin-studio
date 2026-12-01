@@ -804,6 +804,7 @@ namespace RobotTwin.CoreSim.Automation
             var prm = p != null ? (JsonObject)p.DeepClone() : new JsonObject();
             foreach (var k in new[] { "name", "type", "object", "offset", "rpy_deg", "rotation" }) prm.Remove(k);
             spec.Params = prm;
+            spec.Asked = p != null ? (JsonObject)p.DeepClone() : new JsonObject();
             var s = r.Sensors.Add(spec);
             var d = s.Describe();
             d["name"] = s.Name;

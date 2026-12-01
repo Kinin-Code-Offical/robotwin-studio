@@ -48,6 +48,9 @@ namespace RobotTwin.CoreSim.Automation
         public Quat Rotation { get; set; } = Quat.Identity;
         public JsonObject Params { get; set; } = new JsonObject();
 
+        /// <summary>The request it was added with (sensor.add's parameters), so a world built again adds it again as it was.</summary>
+        public JsonObject? Asked { get; set; }
+
         public double Num(string name, double fallback) => J.Num(Params, name, fallback);
     }
 

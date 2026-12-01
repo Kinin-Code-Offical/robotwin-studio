@@ -67,11 +67,23 @@ namespace RobotTwin.CoreSim.Automation
                 }
             }
 
-            // built again from its start with the load's own settings: the world as a world_json load
+            // built again from its start with the load's own settings: the world as a world_json load, the sensors added
+            // through the API with it (they were lost with the old run), those on an object the edits took away left out
             var load = (JsonObject)(_loadParams?.DeepClone() ?? new JsonObject());
             foreach (var key in new[] { "path", "example", "geometry", "sensors" }) load.Remove(key);
             load["world_json"] = doc.ToJson();
+            var carried = w.Sensors.Specs.Where(s => s.Asked != null && (s.Object == null || doc.Find(s.Object) != null))
+                .Select(s => (JsonNode)s.Asked!.DeepClone()).ToArray();
+            if (carried.Length > 0) load["sensors"] = new JsonArray(carried);
             Load(load);
+            // [snapshot] a new start, as world.load: a snapshot from here on is this world (the edits are in it) and what is
+            // done to it. The edit was journaled while the load already held it, so a restore made the edits twice (two
+            // cables became four) and made again the steps taken before it.
+            _journal.Clear();
+            _physicalBase = null;
+            _noiseBase = null;
+            _pendingActions.Clear();
+            _profileMark = null;
             return new JsonObject { ["ids"] = ids, ["world"] = R.Describe() };
         }
 
