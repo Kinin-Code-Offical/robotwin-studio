@@ -6,5 +6,9 @@
     <!-- The Studio targets Windows (WPF); this lets tools on Linux restore the whole solution too (GitHub's
          dependency graph submission, analysers). It changes nothing on Windows. -->
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <!-- [d12-9] The product's version, one for the app, the headless tool and the core (a release passes -p:Version too).
+         The .NET SDK adds the commit after a "+" in the informational version; the API's hello and every experiment
+         report give both (CoreSim Automation/BuildInfo.cs). -->
+    <RobotWinVersion>0.8.1</RobotWinVersion>
   </PropertyGroup>
 </Project>

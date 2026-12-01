@@ -2347,7 +2347,8 @@ asamalar:
     ayrinti: Tohum ve deney tanımı saklanıyor; uygulama/CoreSim sürümü, commit ve platform kaydedilmiyor (API yalnız `api_version` 1.0 verir).
     alan: API ve Headless
     oncelik: P1
-    durum: kismen
+    durum: bitti
+    tarih: 2026-12-01
     dis: '12.9'
     kanit: CoreSim/src/RobotTwin.CoreSim/Automation/Experiment.cs:163 (runs.csv'de tohum); tools/RobotWin.Headless/Program.cs:189
   - id: d15-8

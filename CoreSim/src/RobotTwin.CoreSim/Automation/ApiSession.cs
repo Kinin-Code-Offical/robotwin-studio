@@ -295,6 +295,11 @@ namespace RobotTwin.CoreSim.Automation
             {
                 ["name"] = "RobotWin Studio",
                 ["api_version"] = ApiVersion,
+                // [d12-9] what is running, for a result to be repeated
+                ["version"] = BuildInfo.Version,
+                ["commit"] = BuildInfo.Commit,
+                ["platform"] = BuildInfo.Platform,
+                ["runtime"] = BuildInfo.Runtime,
                 ["protocol"] = "JSON-RPC 2.0, satır başına bir JSON nesnesi (UTF-8, \\n)",
                 ["backend"] = _host.Backend,
                 ["loaded"] = Runner != null,

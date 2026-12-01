@@ -57,6 +57,9 @@ namespace RobotTwin.CoreSim.Tests
             var back = ExperimentSpec.FromJson(spec.ToJson());
             Assert.Equal("environment.Gravity", back.Factors.Single().Target);
             Assert.Equal(2, back.Metrics.Count);
+            // [d12-9] with what made them: the version, the commit and the system
+            Assert.Equal(BuildInfo.Line, back.MadeWith);
+            Assert.Contains("- Made with: RobotWin Studio " + BuildInfo.Version, result.Markdown("Düşen top"));
         }
 
         [Fact]

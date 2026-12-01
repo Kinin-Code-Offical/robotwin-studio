@@ -215,7 +215,8 @@ The API reads and writes files only inside --workdir (default: the current folde
                 ["status"] = session.Call("sim.status", null),
                 ["step"] = step,
                 ["events"] = session.Call("events.poll", new JsonObject { ["max"] = 200 }),
-                ["serial"] = session.Call("serial.read", null)
+                ["serial"] = session.Call("serial.read", null),
+                ["build"] = BuildInfo.ToJson()   // [d12-9] what made it: version, commit, system, runtime
             };
             Console.WriteLine(result.ToJsonString(new JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }));
             // 4: the solver halted; 5: a part or a machine failed (a PLC in STOP, a burnt part); 0: neither.

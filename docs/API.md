@@ -63,7 +63,7 @@ flowchart LR
 |---|---|
 | `RobotWin.Headless --api 5555` | Cross-platform headless server (.NET 10, Windows/Linux/macOS). |
 | `RobotWin.Headless --api 0 --example car --parent-pid 1234` | Free port, preloaded example; prints `ROBOTWIN_API_READY port=<n>`; exits with its parent. |
-| `RobotWin.Headless --run 5 --world robot.rwworld [--dt 0.01] [--seed 3]` | Batch run, JSON report on stdout (exit code 4 if the solver halted, 5 if a part or a machine failed, such as a PLC in STOP). |
+| `RobotWin.Headless --run 5 --world robot.rwworld [--dt 0.01] [--seed 3]` | Batch run, JSON report on stdout with `build` (version, commit, platform, runtime) (exit code 4 if the solver halted, 5 if a part or a machine failed, such as a PLC in STOP). |
 | `RobotWinStudio.exe --api 5555 [--world f.rwworld]` | The app itself, windowless: world bodies come from the app's 3D models (identical physics to the UI), ESP32 sketches are compiled with the app's MSVC settings. |
 | `RobotWinStudio.exe --bake-geometry f.rwworld [--out g.json]` | Writes the app's body geometry beside the world (`f.rwworld.geometry.json`); the headless tool picks it up automatically. |
 
@@ -162,7 +162,7 @@ total time gives the same poses however it is cut into calls.
 
 | Method | Params | Result |
 |---|---|---|
-| `hello` | `token?` | name, `api_version` ("1.0"), backend (`headless`/`studio`), sensor types, examples |
+| `hello` | `token?` | name, `api_version` ("1.0"), what is running (`version`, `commit`, `platform`, `runtime`: record them with a result to repeat it), backend (`headless`/`studio`), sensor types, examples |
 | `ping` | – | `"pong"` |
 | `methods` | – | `{method: help}` |
 | `shutdown` | – | `true`; the process exits |

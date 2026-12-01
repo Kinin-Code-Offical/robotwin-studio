@@ -16,10 +16,14 @@ One build of the app serves every kind of installation: its exe looks for .NET i
 Requirements: .NET 10 SDK (with the .NET 10 Desktop Runtime, which the Windows SDK has) and Visual Studio 2022 / Build Tools with the C++ workload (the script locates it with `vswhere`).
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File tools\build-installer.ps1 -Version 1.7.0
+powershell -ExecutionPolicy Bypass -File tools\build-installer.ps1 -Version 0.8.1
 # quicker, without the Arduino compiler (downloaded from arduino.cc on the first build):
-powershell -ExecutionPolicy Bypass -File tools\build-installer.ps1 -Version 1.7.0 -NoArduino
+powershell -ExecutionPolicy Bypass -File tools\build-installer.ps1 -Version 0.8.1 -NoArduino
 ```
+
+A build made without `-Version` (the app, the headless tool and the core alike) takes `RobotWinVersion` from
+`Directory.Build.props`; a release changes it there. The .NET SDK adds the commit after a "+", and the API's `hello`
+and every experiment's report give both.
 
 Output in `builds\installer\release\`: the setup and the `.rwpack` files. What the script does:
 

@@ -6,6 +6,7 @@
     <Nullable>enable</Nullable>
     <RootNamespace>RobotTwin.CoreSim</RootNamespace>
     <LangVersion>14</LangVersion>
+    <Version>$(RobotWinVersion)</Version>
     <Deterministic>true</Deterministic>
     <ContinuousIntegrationBuild>true</ContinuousIntegrationBuild>
     <PathMap>$(MSBuildProjectDirectory)=/CoreSim</PathMap>

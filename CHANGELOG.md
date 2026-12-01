@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **What ran a result is recorded:** the API's `hello` gives the version, the commit it was built from, the system and the .NET runtime; every experiment's `report.md` and `experiment.json` ("Made with") and the headless batch run's JSON (`build`) record them, so a result can be repeated with the same build.
 - **MCP server for AI assistants:** `python -m robotwin.mcp` (or `robotwin-mcp`) serves RobotWin Studio over the Model Context Protocol (stdio, standard library only): tools load a world by name or file, step it, read its sensors (a camera's frame comes back as a PNG picture, a depth camera's as grey), drive its actuators, read its events and faults, and `call` reaches every API method. The headless simulator starts on the first tool call and stops with the assistant; `--connect` uses a running app. Tested over stdio against a real headless server.
 - **The World page's ready-made worlds by name in the API:** `world.load {"example": …}` and the headless tool's `--example` open the 27 templates the core builds (`factory-cell`, `servo-arm`, `hydraulic-press`, `esnek-govdeler`, `su-bardagi` …) by the app's own names, and `hello` lists them; a template still built only in the app says so instead of a bare "unknown". Each one is loaded and run in the tests.
 - **Latency as an experiment metric:** `latency:<source>@<level> -> <source>@<level>` measures, each time a cause rises through its level, how long its effect takes to rise through its own, from any two of the metric sources. One metric per link splits a control loop's time: on a Uno loop driving a DRV8833 and a TT motor, the code takes one co-simulation step, the bridge 1.37 ms (its input filter), the motor's current 1.9 ms and its speed 19 ms to reach half (d6-5).
@@ -60,6 +61,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- One version for the app, the headless tool and the core: `RobotWinVersion` in `Directory.Build.props` (the headless tool said 2.0.0 and the core 1.0.0 in builds without `-Version`).
 - Python: `png_bytes` writes an RGB picture as PNG (used by `save_png` and the MCP server).
 - Roadmap: the fluid squeeze, local mesh refinement around holes and the rest of the render's physics base moved to 0.10, frictionless-joint damping to 0.12 with the tree solver; the sensor-to-actuator delay report is back in 0.9.
 - The accessibility page says what is true today: seventeen themes with a high-contrast one, the English interface and language packs, refused numbers and run failures written out in words, the render's exact values on its pins and its logarithmic, thresholded colour scale.

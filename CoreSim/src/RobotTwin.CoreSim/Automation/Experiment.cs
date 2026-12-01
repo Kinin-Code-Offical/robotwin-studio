@@ -43,6 +43,12 @@ namespace RobotTwin.CoreSim.Automation
 
         public List<ExperimentMetric> Metrics { get; set; } = new List<ExperimentMetric>();
 
+        /// <summary>
+        /// [d12-9] What ran it last: the program's version and commit, the system and the runtime (BuildInfo.Line), written
+        /// with the results so they can be repeated with the same build; a spec that is run again gets the new one.
+        /// </summary>
+        public string? MadeWith { get; set; }
+
         private static readonly JsonSerializerOptions Json = new JsonSerializerOptions
         {
             WriteIndented = true, PropertyNamingPolicy = JsonNamingPolicy.CamelCase, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
@@ -279,6 +285,7 @@ namespace RobotTwin.CoreSim.Automation
             var sb = new StringBuilder();
             sb.Append("# ").Append(Spec.Name).Append("\n\n");
             sb.Append("- World: ").Append(worldTitle).Append('\n');
+            sb.Append("- Made with: ").Append(Spec.MadeWith ?? BuildInfo.Line).Append('\n');   // [d12-9] the version, commit and system
             sb.Append("- Started: ").Append(Started.ToString("yyyy-MM-dd HH:mm:ss", inv)).Append(", took ").Append(Elapsed.TotalSeconds.ToString("0.0", inv)).Append(" s\n");
             sb.Append("- Each run: ").Append(Spec.Duration.ToString("0.###", inv)).Append(" s simulated, sampled every ").Append((Spec.SampleInterval * 1000).ToString("0.###", inv)).Append(" ms\n");
             sb.Append("- ").Append(Combinations.Count).Append(" combinations × ").Append(Spec.Repeats).Append(" seeds (").Append(Spec.Seed).Append('–').Append(Spec.Seed + Spec.Repeats - 1).Append(") = ").Append(Runs.Count).Append(" runs");
@@ -371,6 +378,7 @@ namespace RobotTwin.CoreSim.Automation
             var problems = Validate(spec, world);
             if (problems.Count > 0) throw new ExperimentSpecException(problems);
             var result = new ExperimentResult { Spec = spec, Started = DateTime.Now };
+            spec.MadeWith = BuildInfo.Line;   // [d12-9] saved with the results (experiment.json, report.md)
             var watch = System.Diagnostics.Stopwatch.StartNew();
             result.Factors.AddRange(spec.Factors.Select(f => f.Target));
             result.Metrics.AddRange(spec.Metrics.Select(m => string.IsNullOrWhiteSpace(m.Name) ? m.Reduce + " " + m.Source : m.Name));
