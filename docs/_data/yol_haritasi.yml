@@ -1825,7 +1825,6 @@ asamalar:
     oncelik: P1
     durum: bitti
     tarih: 2026-12-01
-    tarih: 2026-12-01
     not: 'Merdiven editörü bitti (geri al, yinele, kapatırken kaydet sorusu); ayak izi, eskiz ve parça oluşturucu sırada.'
     kaynak: K4
     dis: '9.9'
@@ -2066,7 +2065,6 @@ asamalar:
     oncelik: P1
     durum: bitti
     tarih: 2026-12-01
-    tarih: 2026-12-01
     dis: '19.9'
     kanit: INCELEME_0.8.0.md:168 (H8), :311 (K11), :619 (§6 madde 6)
   - id: d20-3
@@ -2220,7 +2218,6 @@ asamalar:
     alan: Render
     oncelik: P2
     durum: bitti
-    tarih: 2026-12-01
     tarih: 2026-12-01
   - id: e-render-hiz
     baslik: Render süresi
