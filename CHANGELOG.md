@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **A living hinge in the inspector and the API:** **Add component → Living hinge** gives a box part bands to fold at (positions, thickness, length, the face they are flush with, damping), with the band's stiffness, the folds it yields and tears at and, while running, each band's fold, strain, set, folds and fatigue; the API reads them (`hinge.list`, `hinge.get`, Python `hinges`) and an experiment measures them (`hinge:<object>.<band>.<quantity>`).
+
 ## [0.10.0] - 2026-12-01 (Early access)
 
 ### Added

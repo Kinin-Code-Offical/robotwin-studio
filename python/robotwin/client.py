@@ -143,6 +143,11 @@ class RobotWinClient:
 
     # ------------------------------------------------------------------ snapshots and pushed events
 
+    def hinges(self, obj: Optional[str] = None) -> Any:
+        """The living-hinged parts ([{id, name, bands}]), or one part's bands: each one's fold, moment, strain, set, folds
+        counted, fatigue damage and life, and whether (and how) it broke."""
+        return self.call("hinge.get", id=obj) if obj else self.call("hinge.list")
+
     def snapshot(self, name: Optional[str] = None) -> dict:
         """Keeps the run as it is now: ``restore`` brings it back to the bit (firmware, physics, everything). {id, time}."""
         return self.call("sim.snapshot", name=name)

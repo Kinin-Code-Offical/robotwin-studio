@@ -228,6 +228,16 @@ While running the card reads live: the tip deflection, the largest bending momen
 
 ![The flexible bodies template: a steel ruler bending under the weight at its tip, a twisting aluminium plate, a steel arch and a bimetal strip](../../images/en/world-flex-bodies.png)
 
+### Living hinge
+
+Giving a box-shaped body **Add component → Living hinge** makes the part fold at thin bands of its own material: a box and
+its lid, a clip, a tray that folds up. The card sets **Band positions** (along the longest side from its middle, m; several
+separated by `;`), **Band thickness** (0.4 mm), **Band length** (1.5 mm), **Face the band is flush with** and **Damping
+ratio**. It gives the band's stiffness (E·w·t³/(12·L)), the fold at which it yields and keeps a set and the fold at which it
+tears (a 0.4 mm PLA band yields at 6.1° and tears at 26°; polypropylene does not tear even folded flat), and while running
+each band's fold, strain, set, folds counted and fatigue damage. A band that tears or cracks through from fatigue is written
+to the events. The physics: [Flexible bodies](../physics/08-flexible-bodies.md).
+
 ### Constant force
 
 Add it to a part that can move with **Add component → Constant force**: **Force (N) X · Y · Z** acts on the part's centre of mass on every physics step (F = m·a), **Torque (N·m) X · Y · Z** turns it. The boxes under them give the value along the part's own axes instead of the world's, so a rocket's thrust or a propeller's pull turns with the part. Z is up. Gravity, drag, contacts and joints keep working in the same physics; a fixed part cannot take one. The card's box switches it off, and its ⋮ menu copies it to paste on another part.

@@ -133,6 +133,9 @@ namespace RobotWin.Studio.Pages
                 {
                     o.Parameters[WorldPhysics.FlexKey] = "true";   // [flex-plate] the cells from its shape: a beam's 10, a plate's 6
                 });
+            if (body && o.Shape == "box" && !WorldComponents.Has(o, WorldPhysics.HingeAtKey) && !WorldComponents.Has(o, WorldPhysics.FlexKey) && !WorldComponents.Has(o, "shell") && !WorldComponents.Has(o, "vessel"))   // [canli-mentese]
+                Item("Canlı menteşe", "Parça kendi malzemesinden ince bir bantla katlanır (kutu ve kapağı, klips, katlanan tepsi): bant önce esner, sonra akar ve katlandığı açının bir kısmını tutar; her katlanışta yorulur, uzama sınırını geçerse yırtılır. Polipropilen milyonlarca kez katlanır, 0,4 mm'lik bir PLA bandı 26°'de yırtılır.",
+                    () => o.Parameters[WorldPhysics.HingeAtKey] = "0");   // one band across the middle
             if (body && o.Shape is "cylinder" or "box" or "sphere" && !WorldComponents.Has(o, "vessel") && !WorldComponents.Has(o, "shell"))
                 Item("Basınçlı kap (gaz fiziği)", "İçinde gaz tutan kapalı kap: basınç, lüle, vana, su ya da katı yakıt; su roketi, katı yakıtlı motor.", () => o.Parameters["vessel"] = "true");
             if (body && !WorldPhysics.IsWing(o) && !WorldComponents.Has(o, "parachute"))

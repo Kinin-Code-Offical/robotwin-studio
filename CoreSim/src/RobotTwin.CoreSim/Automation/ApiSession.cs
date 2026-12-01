@@ -435,6 +435,38 @@ namespace RobotTwin.CoreSim.Automation
                 var w = WorldOnly("flex.list");
                 return new JsonArray(w.World.Objects.Where(WorldPhysics.IsFlexible).Select(o => (JsonNode)new JsonObject { ["id"] = o.Id, ["name"] = o.Name }).ToArray());
             });
+            // [canli-mentese] living hinges: each band's fold, moment, strain, set, folds counted and fatigue, and how it broke
+            Add("hinge.list", "→ [{id, name, bands}] — canlı menteşeli parçalar", p =>
+            {
+                var w = WorldOnly("hinge.list");
+                return new JsonArray(w.World.Objects.Where(WorldPhysics.IsHinged).Select(o => (JsonNode)new JsonObject
+                {
+                    ["id"] = o.Id, ["name"] = o.Name, ["bands"] = WorldPhysics.HingeCuts(o).Length,
+                }).ToArray());
+            });
+            Add("hinge.get", "{id} → {thickness_m, length_m, width_m, stiffness_nm_per_rad, yield_fold_deg, tear_fold_deg, bands:[{at_m, angle_deg, moment_nm, strain, peak_strain, yielded, set_angle_deg, cycles, damage, life_folds, broken, broken_by}]}", p =>
+            {
+                var w = WorldOnly("hinge.get");
+                string key = J.ReqStr(p, "id"), id = ObjectId(key);
+                var o = w.World.Find(id);
+                var bands = w.Physics?.LivingHingesOf(id);
+                if (o == null || bands == null || bands.Count == 0) throw ApiException.Missing("hinge", key);
+                var b = WorldPhysics.HingeBand(o);
+                const double deg = 180 / Math.PI;
+                return new JsonObject
+                {
+                    ["id"] = o.Id, ["name"] = o.Name, ["material"] = bands[0].Material.Name,
+                    ["thickness_m"] = J.N(b.Thickness), ["length_m"] = J.N(b.Length), ["width_m"] = J.N(b.Width),
+                    ["stiffness_nm_per_rad"] = J.N(b.Stiffness), ["yield_fold_deg"] = J.N(b.YieldFold * deg), ["tear_fold_deg"] = J.N(b.TearFold * deg),
+                    ["bands"] = new JsonArray(bands.Select(h => (JsonNode)new JsonObject
+                    {
+                        ["at_m"] = J.N(h.At), ["angle_deg"] = J.N(h.Angle * deg), ["moment_nm"] = J.N(h.Moment), ["strain"] = J.N(h.Strain),
+                        ["peak_strain"] = J.N(h.PeakStrain), ["yielded"] = h.Yielded, ["set_angle_deg"] = J.N(h.SetAngle * deg),
+                        ["cycles"] = J.N(h.Cycles), ["damage"] = J.N(h.Damage), ["life_folds"] = J.N(h.Life),
+                        ["broken"] = h.Broken, ["broken_by"] = h.BrokenBy,
+                    }).ToArray()),
+                };
+            });
             Add("flex.get", "{id} → {tip_deflection_m, moment_nm, equivalent_stress_pa, yield_pa, safety, plastic, pieces_stress_pa[] …}", p =>
             {
                 var w = WorldOnly("flex.get");

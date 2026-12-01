@@ -281,6 +281,7 @@ A flexible body (beam, plate, rod, thin tube, curved body, flexible wing) as the
 |---|---|---|
 | `flex.list` | – | `[{id, name}]` |
 | `flex.get` | `id` (id or name) | `tip_deflection_m`, `moment_nm` (the largest, at `where_m` from the −axis end), `bending_stress_pa`, `shear_stress_pa`, `equivalent_stress_pa` (von Mises), `yield_pa`, `safety` (yield over stress), `plastic` and `residual_tip_m` (a plastic hinge and the set it leaves), `ovalization` and `buckled` (a thin tube), `thermal_stress_pa`, `thermal_buckled`; `pieces_stress_pa` piece by piece (a plate's cell by cell, in the order of `pieces`); `pieces`: each piece's `position`, `orientation` and `length_m` |
+| `hinge.list` / `hinge.get` | – / `id` | the parts with living hinges `[{id, name, bands}]` / one part's bands: their size as the physics takes it (`thickness_m`, `length_m`, `width_m`), `stiffness_nm_per_rad` (E·w·t³/(12·L)), the folds at which they yield and tear (`yield_fold_deg`, `tear_fold_deg`), and each band now: `angle_deg`, `moment_nm`, `strain`, `peak_strain`, `yielded`, `set_angle_deg`, `cycles` (folds counted), `damage` (Miner), `life_folds`, `broken`, `broken_by` (`tore` or `fatigue`) |
 
 In Python: `sim.flexes()`, `sim.flex("Cetvel")`.
 

@@ -58,6 +58,7 @@ An object is named by its name or its id. The values are listed with `values`, o
 | `pin:<board>.<pin>` | A board pin's voltage (V) |
 | `pose:<object>.x` … | The same as `<object>.x` (the API's name) |
 | `latency:<source>@<level> -> <source>@<level>` | A delay (s): each time the first source rises through its level a clock starts, and it stops when the second rises through its own; each stop is one sample. Either source can be any of the above. For example, from a sensor's output to a motor's speed: `latency:node:Sensor.OUT@2.5 -> Motor.speed@0.1` |
+| `hinge:<object>.<band>.<quantity>` | A living hinge's band (from 1): `angle` (°), `moment` (N·m), `strain`, `peak_strain`, `set_angle` (°), `cycles` (folds), `damage` (Miner's sum), `broken` (0 or 1) |
 
 A loop's time splits this way: one latency metric from the sensor to the board's input, from the input to its output (the code's reaction), from the output to the driver and the motor, each gives one link of the chain. A code's reaction from pin to pin is resolved to the co-simulation's step (the board sees a change on its input at the next step). Measured on a Uno loop copying D2 to D9, a DRV8833 and a TT motor: the code one step (50 µs), the bridge conducting half the time 1.37 ms (its input's 2 ms filter), the motor's current at half its stall current 1.9 ms, the motor at half speed 19 ms. The same at every edge.
 

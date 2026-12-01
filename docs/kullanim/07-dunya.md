@@ -228,6 +228,16 @@ Maliyeti hücre sayısıyla hızla artar: plakanın alt adımı en hafif parçal
 
 ![Esnek gövdeler şablonu: ucundaki ağırlıkla eğilen çelik cetvel, burulan alüminyum plaka, çelik kemer ve bimetal şerit](../images/world-flex-bodies.png)
 
+### Canlı menteşe
+
+Kutu biçimli bir gövdeye **Bileşen ekle → Canlı menteşe** verince parça kendi malzemesinden ince bantlarla katlanır: kapaklı
+kutu, klips, katlanan tepsi. Kartta **Bant konumları** (uzun kenar boyunca ortadan, m; birden çoksa `;` ile), **Bant
+kalınlığı** (0,4 mm), **Bant uzunluğu** (1,5 mm), **Bandın hizalandığı yüz** ve **Sönüm oranı** değişir. Kart bandın
+rijitliğini (E·w·t³/(12·L)) ve kaç dereceye katlanınca akıp kalıcı açı tuttuğunu, kaç derecede yırtıldığını yazar (0,4 mm'lik
+bir PLA bandı 6,1°'de akar, 26°'de yırtılır; polipropilen 180° katlansa da yırtılmaz); çalışırken her bandın açısını,
+uzamasını, kalıcı açısını, sayılan katlanmalarını ve yorulma hasarını gösterir. Bant yırtılınca ya da yorularak çatlayınca
+olaylarda yazar. Fiziği: [Esnek gövdeler](../fizik/08-esnek-govdeler.md).
+
 ### Sabit kuvvet
 
 Hareket edebilen bir parçaya **Bileşen ekle → Sabit kuvvet** ile ekleyin: **Kuvvet (N) X · Y · Z** her fizik adımında parçanın kütle merkezine etkir (F = m·a), **Tork (N·m) X · Y · Z** onu döndürür. Altlarındaki kutular değeri dünya eksenleri yerine parçanın kendi eksenlerinde verir; böylece bir roketin itkisi ya da bir pervanenin çekişi parça döndükçe onunla döner. Z yukarıdır. Yerçekimi, sürükleme, temaslar ve bağlantılar aynı fizikte işlemeye devam eder; sabitlenmiş bir parçaya eklenmez. Kartın kutusuyla kapatılabilir, ⋮ menüsüyle kopyalanıp başka parçaya yapıştırılabilir.

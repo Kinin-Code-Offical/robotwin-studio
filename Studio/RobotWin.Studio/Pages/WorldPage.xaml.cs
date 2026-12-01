@@ -999,6 +999,7 @@ namespace RobotWin.Studio.Pages
             ConstantForceSection(o);   // [cforce] Unity's Constant Force (Pages/WorldPage.ConstantForce.cs)
             TriggerSection(o);   // [trigger] Unity's Is Trigger (Pages/WorldPage.Trigger.cs)
             FlexibleSection(o);   // [flex] a beam that bends (Pages/WorldPage.Flex.cs)
+            HingeSection(o);   // [canli-mentese] thin bands a box folds at (Pages/WorldPage.Hinge.cs)
             ConstraintSections(world, o);   // [constraints] Unity's aim, position, rotation, parent constraints (Pages/WorldPage.Constraints.cs)
             SdkSection(world, o);   // [sdk] its own air settings, behaviours, live forces
             FaultSection(o);   // [fault] the part's fault scenario, when it has one
@@ -2033,6 +2034,7 @@ namespace RobotWin.Studio.Pages
             UpdateGasLive();   // [gas]
             UpdateTriggerLive();   // [trigger]
             UpdateFlexLive();   // [flex]
+            UpdateHingeLive();   // [canli-mentese]
             UpdateCellLive();   // [arm]
             UpdateArmLive();   // [kin]
             UpdateVehicleLive();   // [mobile]

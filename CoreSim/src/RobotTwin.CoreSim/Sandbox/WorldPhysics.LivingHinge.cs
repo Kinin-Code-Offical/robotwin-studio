@@ -131,6 +131,20 @@ namespace RobotTwin.CoreSim.Sandbox
             return cuts.ToArray();
         }
 
+        /// <summary>
+        /// [canli-mentese] A band as the physics takes it, for the inspector and the API: its thickness and its length along
+        /// the part (m, as clamped to the part), its width across it (m), its elastic stiffness E·w·t³/(12·L) (N·m/rad), and the
+        /// folds (rad) at which its outer layers (ε = t·θ/(2·L)) reach the yield strain σy/E and the elongation at break.
+        /// </summary>
+        public static (double Thickness, double Length, double Width, double Stiffness, double YieldFold, double TearFold) HingeBand(WorldObject o)
+        {
+            var size = FlexSize(o);
+            int axis = LongestAxis(size);
+            double t = HingeThickness(o, size), l = HingeLength(o, size), w = Get(size, HingeSides(size, axis).Wide);
+            var m = StructuralMaterial.For(PhysicsMaterialOf(o));
+            return (t, l, w, m.E * w * t * t * t / (12 * l), 2 * l * (m.Yield / m.E) / t, 2 * l * m.Elongation / t);
+        }
+
         private static int LongestAxis(Vec3 size) => size.X >= size.Y && size.X >= size.Z ? 0 : size.Y >= size.Z ? 1 : 2;
 
         private static double Get(Vec3 v, int axis) => axis == 0 ? v.X : axis == 1 ? v.Y : v.Z;

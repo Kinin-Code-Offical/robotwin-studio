@@ -836,6 +836,35 @@ namespace RobotTwin.CoreSim.Automation
                 return p;
             }
 
+            if (src.StartsWith("hinge:", StringComparison.OrdinalIgnoreCase))
+            {
+                // [canli-mentese] a living hinge's band: hinge:<object>.<band, from 1>.<angle|moment|strain|peak_strain|set_angle|cycles|damage|broken>
+                string rest = src.Substring(6);
+                int q = rest.LastIndexOf('.'), k = q > 0 ? rest.LastIndexOf('.', q - 1) : -1;
+                if (k <= 0 || !int.TryParse(rest.Substring(k + 1, q - k - 1), NumberStyles.Integer, CultureInfo.InvariantCulture, out int band) || band < 1)
+                    throw new ArgumentException($"'{src}' bir ölçüt değil: hinge:nesne.bant.büyüklük yazın (bant 1'den, büyüklük angle, moment, strain, peak_strain, set_angle, cycles, damage ya da broken).");
+                var ho = Find(w, rest.Substring(0, k));
+                string what = rest.Substring(q + 1).ToLowerInvariant();
+                if (!WorldPhysics.IsHinged(ho)) throw new ArgumentException($"'{ho.Name}' canlı menteşeli bir parça değil.");
+                if (band > WorldPhysics.HingeCuts(ho).Length) throw new ArgumentException($"'{ho.Name}' parçasının {WorldPhysics.HingeCuts(ho).Length} bandı var.");
+                LivingHinge? Band() => runner.Physics?.LivingHingesOf(ho.Id) is { } list && band <= list.Count ? list[band - 1] : null;
+                const double toDeg = 180 / Math.PI;
+                p.Read = what switch
+                {
+                    "angle" => () => Band() is { } h ? h.Angle * toDeg : double.NaN,
+                    "moment" => () => Band()?.Moment ?? double.NaN,
+                    "strain" => () => Band()?.Strain ?? double.NaN,
+                    "peak_strain" => () => Band()?.PeakStrain ?? double.NaN,
+                    "set_angle" => () => Band() is { } h ? h.SetAngle * toDeg : double.NaN,
+                    "cycles" => () => Band()?.Cycles ?? double.NaN,
+                    "damage" => () => Band()?.Damage ?? double.NaN,
+                    "broken" => () => Band() is { } h ? (h.Broken ? 1 : 0) : double.NaN,
+                    _ => throw new ArgumentException($"'{what}' bir menteşe büyüklüğü değil: angle, moment, strain, peak_strain, set_angle, cycles, damage ya da broken.")
+                };
+                p.Physical = true;
+                return p;
+            }
+
             if (src.StartsWith("node:", StringComparison.OrdinalIgnoreCase))
             {
                 string node = src.Substring(5);

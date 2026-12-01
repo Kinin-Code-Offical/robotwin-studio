@@ -218,6 +218,7 @@ Esnek bir gövde (kiriş, plaka, çubuk, ince boru, eğri gövde, esnek kanat), 
 | --- | --- | --- |
 | `flex.list` | – | `[{id, name}]` |
 | `flex.get` | `id` (kimlik ya da ad) | `tip_deflection_m`, `moment_nm` (en büyüğü, −eksen ucundan `where_m` uzakta), `bending_stress_pa`, `shear_stress_pa`, `equivalent_stress_pa` (von Mises), `yield_pa`, `safety` (akmanın gerilmeye oranı), `plastic` ve `residual_tip_m` (plastik mafsal ve bıraktığı kalıcı şekil), `ovalization` ve `buckled` (ince boru), `thermal_stress_pa`, `thermal_buckled`; `pieces_stress_pa` parça parça (plakanınki hücre hücre, `pieces` sırasıyla); `pieces`: her parçanın `position`, `orientation` ve `length_m`'si |
+| `hinge.list` / `hinge.get` | – / `id` | canlı menteşeli parçalar `[{id, name, bands}]` / bir parçanın bantları: fiziğin aldığı boyutları (`thickness_m`, `length_m`, `width_m`), `stiffness_nm_per_rad` (E·w·t³/(12·L)), aktığı ve yırtıldığı katlanmalar (`yield_fold_deg`, `tear_fold_deg`) ve her bandın şimdiki hali: `angle_deg`, `moment_nm`, `strain`, `peak_strain`, `yielded`, `set_angle_deg`, `cycles` (sayılan katlanmalar), `damage` (Miner), `life_folds`, `broken`, `broken_by` (`tore` ya da `fatigue`) |
 
 Python'da: `sim.flexes()`, `sim.flex("Cetvel")`.
 

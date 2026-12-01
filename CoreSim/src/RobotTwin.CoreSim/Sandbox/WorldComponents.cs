@@ -17,7 +17,7 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>The keys of the components that can be switched off.</summary>
         public static readonly string[] Switchable =
         {
-            "shell", "vessel", "parachute", MachineFaults.Key, WorldPhysics.ConstantForceKey, WorldPhysics.TriggerKey, WorldPhysics.FlexKey,
+            "shell", "vessel", "parachute", MachineFaults.Key, WorldPhysics.ConstantForceKey, WorldPhysics.TriggerKey, WorldPhysics.FlexKey, WorldPhysics.HingeAtKey,
             WorldConstraints.AimKey, WorldConstraints.PositionKey, WorldConstraints.RotationKey, WorldConstraints.ParentKey   // [constraints]
         };
 
@@ -53,6 +53,7 @@ namespace RobotTwin.CoreSim.Sandbox
             "parachute" => new[] { "parachute", "parachute.deploy", "parachute.cd" },
             WorldPhysics.FlexKey => new[] { WorldPhysics.FlexKey, WorldPhysics.FlexSegmentsKey, WorldPhysics.FlexDampingKey, WorldPhysics.FlexRadiusKey, WorldPhysics.FlexLayerKey, WorldPhysics.FlexLayerShareKey },   // [flex] [shell]
             MachineFaults.Key => new[] { MachineFaults.Key, MachineFaults.AtKey, MachineFaults.ValueKey },
+            WorldPhysics.HingeAtKey => new[] { WorldPhysics.HingeAtKey, WorldPhysics.HingeThicknessKey, WorldPhysics.HingeLengthKey, WorldPhysics.HingeFaceKey, WorldPhysics.HingeDampingKey },   // [canli-mentese]
             WorldPhysics.ConstantForceKey => new[] { WorldPhysics.ConstantForceKey, WorldPhysics.ConstantForceLocalKey, WorldPhysics.ConstantTorqueKey, WorldPhysics.ConstantTorqueLocalKey },
             WorldConstraints.AimKey or WorldConstraints.PositionKey or WorldConstraints.RotationKey or WorldConstraints.ParentKey => WorldConstraints.KeysOf(key),
             _ => new[] { key }
@@ -78,6 +79,7 @@ namespace RobotTwin.CoreSim.Sandbox
                                  && MachineFaults.For(o.PartId).Any(f => f.Id == id),
             WorldPhysics.ConstantForceKey => o.Kind != WorldObjectKind.Empty && !o.IsStatic,
             WorldPhysics.TriggerKey => o.Kind == WorldObjectKind.Body && !Has(o, "shell") && !Has(o, "vessel"),
+            WorldPhysics.HingeAtKey => o.Kind == WorldObjectKind.Body && o.Shape == "box" && !Has(o, WorldPhysics.FlexKey) && !Has(o, "shell") && !Has(o, "vessel"),   // [canli-mentese] a box, not bending whole
             WorldConstraints.AimKey or WorldConstraints.PositionKey or WorldConstraints.RotationKey or WorldConstraints.ParentKey => true,   // [constraints] any part
             _ => false
         };
