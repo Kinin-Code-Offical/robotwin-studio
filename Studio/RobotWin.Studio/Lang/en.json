@@ -10497,7 +10497,9 @@
   "Kapalıyken bölge yalnız adlandırılmıştır, parçanın kalanıyla rijit kalır": "Off: the region is only named and stays rigid with the rest of the part",
   "Kalınlık 0: yüzlerinden ölçülür.": "Thickness 0: measured from its faces.",
   "Açıklamayı kapat": "Close the explanation",
-  "Tıklayın: bağlantı sahnede vurgulanır (noktası, ekseni ve öteki parça)": "Click: the joint shows in the scene (where it holds, its axis and the part at its other end)"
+  "Tıklayın: bağlantı sahnede vurgulanır (noktası, ekseni ve öteki parça)": "Click: the joint shows in the scene (where it holds, its axis and the part at its other end)",
+  "Sabitle / serbest bırak": "Fix / free",
+  "Etkinleştir / devre dışı bırak (Alt+Shift+A)": "Activate / deactivate (Alt+Shift+A)"
  },
  "patterns": {
   "'{…}' çalışma alanı silindi": "Workspace '{0}' deleted",
@@ -14497,6 +14499,8 @@
   "'{…}' şablonu {…} dosyasına yüklendi": "Template '{0}' put into {1}",
   "'{…}' kapatıldı: açık projedeki {…} parçası yeniden açılana kadar simüle edilemez": "'{0}' closed: {1} of its parts in the open project cannot be simulated until it is opened again",
   "{…}: {…} sürümü geri yüklendi": "{0}: the version of {1} restored",
-  "Seçim fırçası ({…} px): sol tuşla sürükleyin, altından geçtiği nesneler seçilir (Ctrl: çıkarılır) · [ ] ya da Shift+teker: boyut · Esc ya da sağ tık: fırçayı bırak": "Selection brush ({0} px): drag with the left button, the objects it passes over are selected (Ctrl: taken out) · [ ] or Shift+wheel: size · Esc or right-click: put the brush away"
+  "Seçim fırçası ({…} px): sol tuşla sürükleyin, altından geçtiği nesneler seçilir (Ctrl: çıkarılır) · [ ] ya da Shift+teker: boyut · Esc ya da sağ tık: fırçayı bırak": "Selection brush ({0} px): drag with the left button, the objects it passes over are selected (Ctrl: taken out) · [ ] or Shift+wheel: size · Esc or right-click: put the brush away",
+  "{…} nesne sabitlendi": "{0} objects fixed",
+  "{…} nesne serbest bırakıldı": "{0} objects freed"
  }
 }

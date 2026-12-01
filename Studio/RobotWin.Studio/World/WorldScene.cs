@@ -84,6 +84,7 @@ namespace RobotWin.Studio.World
             _effects.IsHitTestVisible = false;
             Children.Add(_effects);
             InitTechnical();   // [technical] the selection's label (World/WorldScene.Technical.cs)
+            InitMiniBar();   // [men-mini] the toolbar under it (World/WorldScene.MiniBar.cs)
             AddGizmoLayer();   // [gizmo] the handles, drawn over the view (World/WorldScene.Gizmo.cs)
             _hint.Foreground = new SolidColorBrush(Color.FromRgb(0x8E, 0x8E, 0x97));   // TextMuted: 5.9:1 on the canvas
             _hint.FontSize = 12;

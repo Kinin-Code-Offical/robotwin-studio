@@ -100,6 +100,7 @@ namespace RobotWin.Studio.Pages
                 BuildInspector();
                 if (DockShowing("cables", DockCables)) BuildCableTable();
             };
+            Scene.MiniBarAction += OnMiniBar;   // [men-mini] the toolbar beside the selection
             Scene.SelectionChanged += _ =>
             {
                 BuildInspector();
@@ -261,6 +262,39 @@ namespace RobotWin.Studio.Pages
             double palette = Lap();
             BuildInspector();
             LastRefreshProfile = string.Format(System.Globalization.CultureInfo.InvariantCulture, "sahne {0:F0} · çarpışma {1:F0} · palet {2:F0} · denetçi {3:F0} ms", scene, collision, palette, Lap());
+        }
+
+        /// <summary>[men-mini] The selection's mini toolbar: each button as its key does.</summary>
+        private void OnMiniBar(string action)
+        {
+            var o = World?.Find(Scene.Selected);
+            if (o == null) return;
+            switch (action)
+            {
+                case "frame":
+                    Scene.FrameSelected();
+                    break;
+                case "duplicate":
+                    Duplicate();
+                    break;
+                case "fix":
+                    var all = Scene.SelectedAll.Select(id => World!.Find(id)).Where(x => x != null).Select(x => x!).ToList();
+                    bool fix = !o.IsStatic;
+                    Edit(fix ? $"{all.Count} nesne sabitlendi" : $"{all.Count} nesne serbest bırakıldı", () =>
+                    {
+                        foreach (var x in all) x.IsStatic = fix;
+                    });
+                    break;
+                case "active":
+                    ToggleActive(o);
+                    break;
+                case "joint":
+                    SetTool(WorldTool.Joint);
+                    break;
+                case "delete":
+                    Delete();
+                    break;
+            }
         }
 
         /// <summary>[k16] The refresh an edit makes, timed (the bench's "düzenleme" line).</summary>

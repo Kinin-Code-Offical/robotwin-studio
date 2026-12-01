@@ -2835,9 +2835,11 @@ asamalar:
     ayrinti: Sol tıkla seçince seçimin yanında en olası 3–5 iş; ayarlardan kapatılabilir.
     alan: Menüler
     oncelik: P3
-    durum: yapilacak
+    durum: bitti
     kaynak: '15.3'
-    not: '0.11''den taşındı (2 Aralık): başlanmadı; seçimin yanındaki küçük araç çubuğu çoklu düzenleme kartının (0.11) işlerini sahneye taşır.'
+    tarih: 2026-12-02
+    kanit: Studio/RobotWin.Studio/World/WorldScene.MiniBar.cs; Pages/WorldPage.xaml.cs (OnMiniBar)
+    not: '0.11''den taşındı (2 Aralık): başlanmadı; seçimin yanındaki küçük araç çubuğu çoklu düzenleme kartının (0.11) işlerini sahneye taşır. 2 Aralık: Dünya görünümünde seçili parçanın etiketinin altında altı simge düğmesi: sığdır, çoğalt, sabitle/serbest bırak (bütün seçilenler), devre dışı bırak, bağla, sil; her biri tuşu gibi. Dünya çalışırken, sürüklerken ve etiket kapalıyken görünmez.'
   - id: d3-3
     baslik: Ağ yakınsaması ve GCI raporunun anlaşılır sunulması
     ayrinti: 'GCI ve gözlenen mertebe notlarda düz metin, render''da ''Sayısal belirsizlik'' başlığı var. Grafik, renkli karar ve öneri yok: arayüz işi.'

@@ -436,6 +436,7 @@ namespace RobotWin.Studio.World
             if (_techAt is not { } at)
             {
                 _techLabel.Visibility = Visibility.Collapsed;
+                PlaceMiniBar(0, 0, 0, false);   // [men-mini]
                 return;
             }
 
@@ -443,6 +444,7 @@ namespace RobotWin.Studio.World
             if (!visible || ActualWidth <= 0)
             {
                 _techLabel.Visibility = Visibility.Collapsed;
+                PlaceMiniBar(0, 0, 0, false);
                 return;
             }
 
@@ -466,6 +468,7 @@ namespace RobotWin.Studio.World
 
             _techLabelAt.X = Math.Round(x);
             _techLabelAt.Y = Math.Round(y);
+            PlaceMiniBar(x, y, d.Height, true);   // [men-mini] its toolbar under it
         }
     }
 }
