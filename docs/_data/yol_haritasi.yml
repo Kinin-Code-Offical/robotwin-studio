@@ -2515,9 +2515,12 @@ asamalar:
     ayrinti: Her alan değişikliği bütün denetçiyi ve 3B sahneyi yeniden kuruyor; Tab'la geçince odak kayboluyor.
     alan: Dünya
     oncelik: P1
-    durum: yapilacak
+    durum: kismen
     kaynak: K16
     dis: 13.5, 13.12
+    tarih: 2026-12-02
+    kanit: Studio/RobotWin.Studio/Pages/WorldPage.xaml.cs (BuildInspector, InspectorFields, SnapshotInspectorTab)
+    not: '2 Aralık, ilk adım: aynı nesne için yeniden kurulan denetçi kaydırmasını ve klavyenin bulunduğu alanı koruyor; değer yazılıp Tab''a basılınca odak bir sonraki alana geçiyor (--fault inspector-tab ile denetleniyor). Kalan: alan değişikliğinde denetçiyi ve 3B sahneyi baştan kurmadan yalnız değişeni güncellemek.'
   - id: u13
     baslik: Etiketli geri alma geçmişi
     ayrinti: Geri alma ne yaptığını söylesin (örneğin “Geri al, R3 taşındı”); Devre ve PCB için ayrı yığın.

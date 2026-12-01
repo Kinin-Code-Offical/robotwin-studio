@@ -895,8 +895,90 @@ namespace RobotWin.Studio.Pages
         /// <summary>The inspector: its sections, then each made a component card (Pages/WorldPage.Components.cs).</summary>
         private void BuildInspector()
         {
+            // [k16] built again for the same object, the inspector keeps its place: the scroll, and the field the keyboard is in
+            // (a value typed and Tab pressed lands in the next field, where before the focus fell out of the inspector)
+            string? shownFor = Scene.Selected;
+            bool same = shownFor != null && shownFor == _inspectorFor;
+            int field = same ? FocusedInspectorField() : -1;
+            double offset = InspectorPane.VerticalOffset;
             BuildInspectorSections();
             CardifyInspector();   // [components]
+            _inspectorFor = shownFor;
+            if (!same) return;
+            InspectorPane.ScrollToVerticalOffset(offset);
+            if (field >= 0)
+                Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    var fields = InspectorFields();
+                    if (field >= fields.Count) return;
+                    fields[field].Focus();
+                    if (fields[field] is TextBox box) box.SelectAll();
+                }), System.Windows.Threading.DispatcherPriority.Loaded);
+        }
+
+        /// <summary>
+        /// [k16] --snapshot --fault inspector-tab: a value typed into the selected object's first text field and Tab pressed, as
+        /// a person would; the status line then says where the keyboard landed after the inspector was built again.
+        /// </summary>
+        public void SnapshotInspectorTab()
+        {
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                var fields = InspectorFields();
+                int first = fields.FindIndex(f => f is TextBox);
+                if (first < 0 || first + 1 >= fields.Count) return;
+                var box = (TextBox)fields[first];
+                box.Focus();
+                box.Text += "1";
+                box.MoveFocus(new TraversalRequest(FocusNavigationDirection.Next));
+                Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    int now = FocusedInspectorField();
+                    W.Status = $"[k16] alan {first + 1} düzenlendi, Tab: odak {(now >= 0 ? (now + 1).ToString(CultureInfo.InvariantCulture) + ". alanda" : "denetçinin dışında")}";
+                }), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+            }), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+        }
+
+        /// <summary>[k16] Whose inspector is shown (the selected object's id), so a rebuild for the same one keeps its place.</summary>
+        private string? _inspectorFor;
+
+        /// <summary>[k16] The inspector's fields in order: text boxes, lists and switches that can take the keyboard.</summary>
+        private List<Control> InspectorFields()
+        {
+            var list = new List<Control>();
+            void Walk(DependencyObject d)
+            {
+                int n = VisualTreeHelper.GetChildrenCount(d);
+                for (int i = 0; i < n; i++)
+                {
+                    var c = VisualTreeHelper.GetChild(d, i);
+                    if (c is TextBox or ComboBox or System.Windows.Controls.Primitives.ToggleButton && c is Control ctl)
+                    {
+                        if (ctl.IsVisible && ctl.Focusable && ctl.IsEnabled) list.Add(ctl);
+                        if (c is TextBox or ComboBox) continue;   // their own parts are not fields
+                    }
+
+                    Walk(c);
+                }
+            }
+
+            Walk(Inspector);
+            return list;
+        }
+
+        /// <summary>[k16] The field the keyboard is in, as its place among <see cref="InspectorFields"/>; -1 when it is elsewhere.</summary>
+        private int FocusedInspectorField()
+        {
+            if (Keyboard.FocusedElement is not DependencyObject focused) return -1;
+            var fields = InspectorFields();
+            for (var d = focused; d != null; d = VisualTreeHelper.GetParent(d) ?? LogicalTreeHelper.GetParent(d))
+            {
+                int i = d is Control c ? fields.IndexOf(c) : -1;
+                if (i >= 0) return i;
+                if (ReferenceEquals(d, Inspector)) break;
+            }
+
+            return -1;
         }
 
         private void BuildInspectorSections()

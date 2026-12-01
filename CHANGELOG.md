@@ -33,6 +33,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Typing a value in the World inspector and pressing Tab dropped the keyboard out of the inspector and scrolled it to the top: the inspector built again for the same object keeps its scroll and puts the keyboard in the next field.
 - A robot from a project saved before identities read as changed the moment it was placed: its Montaj got new identities each time it was put together; such a project is compared by its circuit now, and a saved Montaj is first brought up to its circuit, so a circuit changed since the Montaj was last opened reaches the robot.
 - A world saved again unchanged read differently for git: every save wrote a new creation time into its manifest; the first one is kept.
 - A position or rotation that rounds to nothing showed as "-0" in the World inspector.
