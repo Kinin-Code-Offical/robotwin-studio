@@ -18,6 +18,21 @@ namespace RobotTwin.CoreSim.Tests
 
         public ApiSnapshotTests(ITestOutputHelper output) => _out = output;
 
+        /// <summary>A session that finds the built-in firmware (the servo arm's sketch runs, as in the app and the headless tool).</summary>
+        internal static ApiSession WithFirmware()
+        {
+            var host = new ApiHostOptions();
+            for (var dir = new System.IO.DirectoryInfo(AppContext.BaseDirectory); dir != null; dir = dir.Parent)
+            {
+                string candidate = System.IO.Path.Combine(dir.FullName, "Studio", "RobotWin.Studio", "Firmware");
+                if (!System.IO.Directory.Exists(candidate)) continue;
+                host.FirmwareSearchPath.Add(candidate);
+                break;
+            }
+
+            return new ApiSession(host);
+        }
+
         private static JsonObject Request(ApiSession s, string method, string paramsJson, ApiPush? push = null)
         {
             string line = "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"" + method + "\",\"params\":" + paramsJson + "}";
@@ -48,8 +63,10 @@ namespace RobotTwin.CoreSim.Tests
         [InlineData("car", "{\"drive\":{\"v\":0.3,\"w\":0.8}}")]   // a vehicle under commands sent with the steps
         public void ARestoreIsTheSameRunToTheBit(string example, string action)
         {
-            using var s = new ApiSession();
+            using var s = WithFirmware();
             Ok(s, "world.load", "{\"example\":\"" + example + "\",\"seed\":3}");
+            if (example == "servo-arm")   // the Arduino's sketch runs: its memory is part of what comes back
+                Assert.Contains(((JsonArray)Ok(s, "events.poll")), e => (string)e!["code"]! == "firmware_running");
             string actions = action.Length > 0 ? ",\"actions\":[" + action + "]" : string.Empty;
             Ok(s, "sim.step", "{\"dt\":0.01,\"steps\":30" + actions + "}");
             var snap = Ok(s, "sim.snapshot", "{\"name\":\"half\"}");

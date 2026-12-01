@@ -348,6 +348,7 @@ namespace RobotTwin.CoreSim.Automation
             {
                 Load(p ?? new JsonObject());
                 _journal.Clear();   // [api-anlik] a snapshot from here on is this world and what is done to it
+                _profileMark = null;   // [d6-8] its solvers from its start
                 return R.Describe();
             });
             Add("world.reset", "{seed?, randomize?: {position, yaw_deg}, observe?[]} → {time, seed, observation}", Reset);
@@ -356,6 +357,7 @@ namespace RobotTwin.CoreSim.Automation
             AddRenderMethods();   // [api-render] render.frame (Automation/ApiSession.Render.cs)
             AddAnalysisMethods();   // [d12-7] analysis.run, analysis.channels, analysis.channel, analysis.stress (Automation/ApiSession.Analysis.cs)
             AddSnapshotMethods();   // [api-anlik] sim.snapshot, sim.restore, events.subscribe (Automation/ApiSession.Snapshot.cs)
+            AddProfileMethods();   // [d6-8] sim.profile (Automation/ApiSession.Profile.cs)
             Add("world.save", "{path} — yüklü dünyayı .rwworld olarak kaydeder (uygulamada açılır)", p =>
             {
                 string path = J.ReqStr(p, "path");
