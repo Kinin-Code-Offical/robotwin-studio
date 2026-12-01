@@ -25,6 +25,14 @@ namespace RobotWin.Studio.Analysis
         private readonly TextBlock _sensorText = new TextBlock { Foreground = Brushes.White, FontSize = 11.5, FontFamily = new FontFamily("Consolas"), TextWrapping = TextWrapping.NoWrap };
         private readonly Border _sensorCard = new Border { Visibility = Visibility.Collapsed, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(8, 44, 8, 8), Padding = new Thickness(8, 6, 8, 6), IsHitTestVisible = false };
         private static readonly DiffuseMaterial LidarHit = Frozen3D(Color.FromRgb(0xFF, 0x3B, 0x30));
+        private static readonly EmissiveMaterial LidarRay = FrozenGlow(Color.FromArgb(0x55, 0xFF, 0x3B, 0x30));
+
+        private static EmissiveMaterial FrozenGlow(Color c)
+        {
+            var m = new EmissiveMaterial(new SolidColorBrush(c));
+            m.Freeze();
+            return m;
+        }
 
         private static DiffuseMaterial Frozen3D(Color c)
         {
@@ -62,7 +70,18 @@ namespace RobotWin.Studio.Analysis
                 if (f < 0) continue;
                 var fr = track.Frames[f];
                 var mesh = new MeshGeometry3D();
-                for (int k = 3; k + 2 < fr.Length; k += 3) Dot(mesh, fr[k], fr[k + 1], fr[k + 2], 0.006);
+                var rays = new MeshGeometry3D();
+                var o = new Point3D(fr[0], fr[1], fr[2]);
+                int n = 0;
+                for (int k = 3; k + 2 < fr.Length; k += 3)
+                {
+                    if (float.IsNaN(fr[k])) continue;
+                    Dot(mesh, fr[k], fr[k + 1], fr[k + 2], 0.006);
+                    // a faint ray from the head to every eighth hit: the scan's plane, at the head's height, shows
+                    if (n++ % 8 == 0) Ray(rays, o, new Point3D(fr[k], fr[k + 1], fr[k + 2]), 0.0008);
+                }
+
+                if (rays.Positions.Count > 0) g.Children.Add(new GeometryModel3D(rays, LidarRay) { BackMaterial = LidarRay });
                 if (mesh.Positions.Count > 0) g.Children.Add(new GeometryModel3D(mesh, LidarHit) { BackMaterial = LidarHit });
             }
 
@@ -105,6 +124,22 @@ namespace RobotWin.Studio.Analysis
 
         /// <summary>A channel's label without its sensor's name in front ("Pusula · yön" → "yön").</summary>
         private static string Short(string label, string who) => label.StartsWith(who + " · ", StringComparison.Ordinal) ? label.Substring(who.Length + 3) : label;
+
+        /// <summary>A thin flat strip from <paramref name="a"/> to <paramref name="b"/> lying in their level plane.</summary>
+        private static void Ray(MeshGeometry3D mesh, Point3D a, Point3D b, double halfWidth)
+        {
+            var d = b - a;
+            var side = Vector3D.CrossProduct(d, new Vector3D(0, 0, 1));
+            if (side.Length < 1e-9) return;
+            side.Normalize();
+            side *= halfWidth;
+            int i = mesh.Positions.Count;
+            mesh.Positions.Add(a + side);
+            mesh.Positions.Add(a - side);
+            mesh.Positions.Add(b - side);
+            mesh.Positions.Add(b + side);
+            foreach (int k in new[] { 0, 1, 2, 0, 2, 3 }) mesh.TriangleIndices.Add(i + k);
+        }
 
         /// <summary>A small flat diamond (eight triangles) round a point: cheap enough for a scan's hundreds.</summary>
         private static void Dot(MeshGeometry3D mesh, double x, double y, double z, double r)
