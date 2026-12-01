@@ -1553,14 +1553,23 @@ namespace RobotWin.Studio.Pages
                 sp.Children.Add(line);
                 var (span, len, verdict, bad) = CableFit(c);
                 double drop = CableDrop(c);
+                // [baglantilar] while it runs, the current the cable carries (its drop over its resistance)
+                double ohm = drop > 0 ? _session.CableElectrical(c).Resistance : 0;
+                string current = ohm > 1e-9 ? $" · akım {SiValue.Format(drop / ohm, "A")}" : string.Empty;
                 sp.Children.Add(new TextBlock
                 {
                     Text = $"AWG {c.Awg:0} · {len * 100:0} cm (uçlar arası {span * 100:0} cm, {verdict}) · {WorldCable.Resistance(c.Awg, len) * 1000:0.#} mΩ"
-                        + (drop > 0 ? $" · düşüm {SiValue.Format(drop, "V")}" : string.Empty) + $" · en çok {WorldCable.Ampacity(c.Awg):0.#} A",
+                        + (drop > 0 ? $" · düşüm {SiValue.Format(drop, "V")}{current}" : string.Empty) + $" · en çok {WorldCable.Ampacity(c.Awg):0.#} A",
                     Style = (Style)FindResource("Text.Caption"),
                     TextWrapping = TextWrapping.Wrap
                 });
                 if (bad) ((TextBlock)sp.Children[sp.Children.Count - 1]).Foreground = DangerBrush;
+                // [baglantilar] a click on the row shows the cable in the scene
+                string cableId = c.Id;
+                sp.Background = Brushes.Transparent;
+                sp.Cursor = Cursors.Hand;
+                sp.ToolTip = Shell.Lang.T("Tıklayın: kablo sahnede vurgulanır");
+                sp.MouseLeftButtonUp += (_, _) => Scene.SelectCable(cableId);
                 grid.Children.Add(sp);
                 var awg = new ComboBox { Width = 64, Margin = new Thickness(4, 0, 4, 0), ToolTip = "Kablo kesiti (AWG)" };
                 foreach (var g in new[] { 30, 28, 26, 24, 22, 20, 18, 16, 14, 12 }) awg.Items.Add(new ComboBoxItem { Content = g.ToString(CultureInfo.InvariantCulture), Tag = (double)g, IsSelected = Math.Abs(g - c.Awg) < 0.5 });

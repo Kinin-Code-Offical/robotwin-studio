@@ -2505,8 +2505,11 @@ asamalar:
     ayrinti: 'Seçilen nesnenin elektrik, mekanik ve ısı bağları canlı değerleriyle bir listede; satıra tıklayınca sahnede vurgulanır. Önceki önerideki sistem grafiğinin yerine: bağlar şemada ve Montaj''da zaten çiziliyor, üçüncü bir düzenleme yeri gerekmiyor.'
     alan: Dünya
     oncelik: P2
-    durum: yapilacak
+    durum: kismen
     baglanti: /yol-haritasi/arayuz/#dugum
+    tarih: 2026-12-02
+    kanit: Studio/RobotWin.Studio/Pages/WorldPage.xaml.cs (CablesSection, JointsSection)
+    not: '2 Aralık, ilk adım: denetçinin Kablolar kartı çalışırken her kablonun düşümünü ve taşıdığı akımı gösteriyor, satıra tıklayınca kablo sahnede vurgulanıyor; Mekanik bağlantılar kartı eklemleri listeliyor. Kalan: ısı bağları (temas ve ısı yolu) ve eklem satırının sahnede vurgulanması.'
   - id: robot-test
     baslik: Montaj ve Dünya tek editörde
     ayrinti: Robot ve Test sahnesi; üç 3B editörde aynı gezinme, yön küpü ve panel adları.

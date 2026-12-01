@@ -10469,7 +10469,8 @@
   "Analiz penceresinde çalıştır": "Run in the analysis window",
   "Durdur ve başa dön": "Stop and go back to the start",
   "Seçilenlerin kütleleri farklı; yazılan değer hepsine verilir": "The selected objects' masses differ; a value typed here goes to all of them",
-  "Seçilenlerin malzemeleri farklı": "The selected objects' materials differ"
+  "Seçilenlerin malzemeleri farklı": "The selected objects' materials differ",
+  "Tıklayın: kablo sahnede vurgulanır": "Click: the cable is highlighted in the scene"
  },
  "patterns": {
   "'{…}' çalışma alanı silindi": "Workspace '{0}' deleted",

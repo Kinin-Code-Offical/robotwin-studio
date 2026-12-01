@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Live links in the inspector (0.11's baglantilar, first step):** while a world runs, the inspector's cable rows give each cable's current beside its drop, and a click on a row highlights the cable in the scene.
 - **ESP32, Pico and STM32 boards run their code in the headless tool:** `RobotWin.Headless` (so Python and MCP) builds their sketches as the app does, with MSVC on Windows, keeping the builds in `%LOCALAPPDATA%/RobotWin/build`; before, only the app built them and every such board idled in a headless run. The traffic-light example's ESP32 now runs its sequence there.
 - **Editing several objects at once (0.11's ui-karisik):** with several objects selected in the World, a card sets what they share: fixed (the switch half way while they differ), mass and material ("—" while they differ); a value set there goes to all of them as one change.
 - **Run options under an arrow (0.11's ui-split, first step):** the World's Run button keeps its one click; the arrow beside it offers step by step, run recorded, run in the analysis window, and stop back to the start.
