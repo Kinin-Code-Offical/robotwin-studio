@@ -352,6 +352,7 @@ A small dish evaporates faster per square metre than a pool (its boundary layer 
 | L298N, 12 V, full duty, 10 Ω / 5 Ω load: the bridge's drop (datasheet typical: 2.55 V at 1 A, 3.7 V at 2 A) | 2.492 / 3.378 V | 2.492 / 3.378 V | 0 | ≈0 | ±0.1 V |
 | DRV8833 and a TT motor (6 V), 1 s at full speed, then 50 ms: both inputs LOW (coast) / both HIGH (brake), the speed left | coasts on / stops | 75 % / 4.5 % | — | — | > 50 % / under half the coast's |
 | The same at half duty: slow decay / fast decay, share of full speed | ≈ 50 % / faster | 47.1 % / 89.1 % | — | — | 42–55 % / over 1.2 × slow |
+| Two Unos on their real firmware (the Arduino compatibility sketch), each on one input of the same DRV8833 channel, a TT motor: A's analogWrite(9, 128) alone / with B's added, the motor's speed | runs forward / stops | 930.9 / 1.1 rad/s | — | — | > 300 / under 5 % of A's alone |
 | Same, a load raised slowly (K·I ± detent) | 0.144–0.188 N·m | 0.1854 N·m | — | in range | range |
 | LM7805 load regulation, 5 mA → 1.5 A (TI datasheet: typ. 10, max. 25 mV) | 10 mV | 11.96 mV | +1.96 mV | +20 % | max. 25 mV |
 | LM7805 output impedance, no output capacitor (datasheet Figure 7, read off the graph): 100 Hz / 1 kHz / 10 kHz / 100 kHz | 8 / 9 / 28 / 270 mΩ | 8.0 / 8.7 / 32.7 / 305 mΩ | 0 mΩ / −0.3 mΩ / +4.7 mΩ / +35 mΩ | 0 / −4 / +17 / +13 % | ±40 % |

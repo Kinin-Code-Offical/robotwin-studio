@@ -2015,6 +2015,7 @@ asamalar:
     oncelik: P1
     durum: bitti
     tarih: 2026-12-01
+    commit: 67793352
     dis: '20.5'
     kanit: DeviceHeatTests.ADraughtCoolsAPowerResistorBelowItsStillAirRating; SdkTests (fan alanı)
   - id: d20-7
@@ -2059,10 +2060,11 @@ asamalar:
     kanit: LongRestTests.AHeavyBlockOnALightOneStands (10:1, 100:1); 02-mekanik.md:156
   - id: d20-14
     baslik: Birden çok MCU'nun fiziksel sistemi birlikte sürmesi
-    ayrinti: Kartlar radyo, seri ve Modbus ile konuşuyor; iki MCU'nun aynı mekanizmayı birlikte sürdüğü test ya da şablon yok.
+    ayrinti: 'Kartlar radyo, seri ve Modbus ile konuşuyor; iki MCU''nun aynı mekanizmayı birlikte sürdüğü test ya da şablon yok. 1 Aralık: TwoBoardTests. İki Uno gerçek yazılımlarında (avr-gcc ile derlenmiş Arduino uyumluluk çizimi) aynı DRV8833 kanalının birer girişini sürüyor, kanal bir TT motoru döndürüyor. A''nın analogWrite(9, 128)''i AIN1''de tek başına motoru ileri döndürüyor (930,9 rad/s, hızlı sönüm). B aynı PWM''i AIN2''ye verince köprü fren ile boşta arasında gidip geliyor ve motor duruyor (1,1 rad/s). Motorun yaptığı, iki programın devre üzerinden birlikte yaptığı.'
     alan: Deneyler
     oncelik: P1
-    durum: kismen
+    durum: bitti
+    tarih: 2026-12-01
     dis: '20.14'
     kanit: Esp32BtClassicEmulatorTests.TwoFirmwaresTalkOverBluetoothClassic; esp32-espnow şablonu
   - id: d21-1
