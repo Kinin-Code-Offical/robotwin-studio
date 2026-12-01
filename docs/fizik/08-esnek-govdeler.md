@@ -76,7 +76,15 @@ Bir kutu parçanın iki sert kısmını, parçanın kendi malzemesinden ince bir
 - `hinge.face`: bandın ince kenarın hangi yüzüyle aynı hizada olduğu (+1 üst, −1 alt, 0 orta).
 - `hinge.damping`: sönüm oranı (0,02).
 
-Bandı parça düzenleyicide yüzeyleri seçerek kurmak mesh bölgeleriyle gelecek. Fizik bugün bu parametrelerle çalışır.
+Bir modelin (mesh) bandı yüzeyleri seçilerek kurulur: **mesh bölgeleri**. Parça belgesinde bir nesnenin yüzlerinden bölge yapılır; bölgeye esneklik, malzeme, kalınlık ve sönüm verilir, kalanı rijit kalır. Parça dünyaya gönderilince bölge, modelin üçgenleri olarak gider. API'de `region.set` ile de kurulur.
+
+Fizik bölgeyi modelin kendi yüzlerinden kurar:
+
+- **Parçalar:** Bölgelerin dışındaki yüzler, köşe paylaşmayan rijit parçalara ayrılır. Köşeler konumla birleştirilir, bu yüzden üçgen çorbası olarak gelen bir model de olur. Her parçanın bandın kestiği yere bir kapak eklenir; böylece parça kapalı bir katıdır ve kütlesi, eylemsizliği ve dışbükey parçaları kendi biçiminden gelir. Modelin kütlesi parçalara hacimleriyle bölünür. Yerinde tutulan bir modelin en büyük parçası tutulur, gerisi serbesttir.
+- **Bant:** Bir bölgenin birbirine bağlı yüzleri bir banttır. Tam iki parçaya değen bant ikisini birleştirir. Ölçüleri yüzlerinden alınır: iki parçadaki kenarlarının ana doğrultusu katlanma ekseni, aralarındaki uzaklık boyu L, eksen boyunca yayılımı eni w, ikisine dik yayılımı (bölge vermediyse) kalınlığı t'dir. Mafsal bandın ortasındadır. Bant yukarıdaki menteşedir: 40 katmanlı elastik-plastik kesit, kalıcı büküm, yorulma ve yırtılma. Malzemesi bölgenin malzemesidir (verilmediyse parçanınki).
+- **Kullanılamayan bölge:** Parçayı ayırmayan ya da ikiden fazla parçaya değen bölge bildirilir ve parçayla rijit kalır.
+
+Her parçanın yeri çalışırken (`RegionPosesOf`) ve analizde (`regp/` kanalları) okunur. Uygulama parçaları ayrı çizene kadar model ekranda tek parça görünür.
 
 Parça bantlardan rijit parçalara bölünür. Her bant ortasında bir mafsaldır: kısa bir eğilme elemanı merkezinin çevresinde eğilir (Howell'ın sözde rijit gövde modeli). Mafsalın momenti bandın kendisinden gelir. $`\theta/L`$ eğriliğinde, kalınlığı boyunca 40 katmanda hesaplanır; her katman önce elastiktir, sonra malzemenin akma gerilmesinde akar. Böylece bant elastikken $`E\,w\,t^3/(12L)`$ sertliğindedir, en çok tam plastik moment $`\sigma_y\,w\,t^2/4`$'ü taşır ve aktığı bükümü saklar. 90° katlanan polipropilen menteşe bırakılınca yalnız $`M/k`$ kadar geri döner ve 76°'de kalır. Yay her adımda o anki momenti ve teğet sertliğiyle örtük çözülür.
 
@@ -106,6 +114,6 @@ Sayılar [12. Doğrulama](../kullanim/12-dogrulama.md) sayfasının 1. bölümü
 
 - **Kubbe yok:** çift eğrilikli kabuklar yoktur. Kubbenin noktasal yükteki davranışını zarı belirler; düzlem içinde rijit hücrelerden oluşan kafes bunu veremez.
 - **Yay ilk modunkidir:** ısıyla burkulan kirişin biçimi, fazladan boyunun verdiği genlikte ilk burkulma modudur (küçük sehimler); büyük, birden sıçrayan elastika modellenmez.
-- **Canlı menteşe:** bant ortasında bir mafsaldır. Düz katlanınca bandın ilmeği yerine mafsal bandın kalınlığı kadar esner ve yüzler birbirine oturur. Akan katmanlar pekleşmez; ortalama şekil değiştirmenin ömre etkisi (Morrow) alınmaz. Yalnız kutu parçalar ve uzun kenarına dik bantlar vardır.
+- **Canlı menteşe:** bant ortasında bir mafsaldır. Düz katlanınca bandın ilmeği yerine mafsal bandın kalınlığı kadar esner ve yüzler birbirine oturur. Akan katmanlar pekleşmez; ortalama şekil değiştirmenin ömre etkisi (Morrow) alınmaz. Bir kutu parçanın bantları uzun kenarına diktir. Bir modelin bandı (mesh bölgesi) tek bir mafsaldır: uzun bir esnek bölge (boyu eninden büyük) ışın gibi bölünmez, ortasında eğilir. Bandın dolandığı parça ondan yük almaz, yalnız parçaları birbirine çarpar.
 - **Plakalar ısıdan burkulmaz** (iki ucundan tutuluysa gerilmeyi taşır) ve plastik mafsalları yoktur.
 - **Maliyet:** plakanın alt adımı en hafif parçalarının kendi salınımını izler (6 hücrede 70 µs, 10 hücrede 25 µs); 10 hücre 6'nın yaklaşık on katı sürer.

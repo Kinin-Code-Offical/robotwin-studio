@@ -77,6 +77,12 @@ namespace RobotTwin.CoreSim.Sandbox
             public FlexInfo? FlexInfo;   // [flex] stresses and yield (Sandbox/WorldPhysics.FlexState.cs)
             public double[]? FlexOffsets;   // [canli-mentese] each drawn piece's middle from its solid's, along the axis (null: the same)
             public List<LivingHinge>? Hinges;   // [canli-mentese] a part's living hinges (Sandbox/WorldPhysics.LivingHinge.cs)
+
+            // [mesh-bolge] a model split by its flexible regions: its layout, which piece is Body, every piece's body in the
+            // layout's order (Sandbox/WorldPhysics.MeshRegions.cs)
+            public MeshRegionLayout? RegionLayout;
+            public int RegionRoot;
+            public List<SceneBody>? Pieces;
             public SceneJoint? RotorJoint;
             public string? PortName;
             public Servo? Servo;
@@ -201,6 +207,7 @@ namespace RobotTwin.CoreSim.Sandbox
             double mass = SaneMass(o, size, g.MassKg);
             string material = MaterialOf(o);
             var it = new Item { Object = o, Centre = centre };
+            var regions = RegionsFor(o, g);   // [mesh-bolge]
             SceneBody body;
             switch (g.Shape)
             {
@@ -230,6 +237,9 @@ namespace RobotTwin.CoreSim.Sandbox
                     break;
                 case "cylinder-z":
                     body = SceneBody.Cylinder(o.Id, Math.Max(size.X, size.Y) / 2, size.Z, mass, default, material);
+                    break;
+                case "mesh" when regions != null:   // [mesh-bolge] split by its flexible regions: the largest piece here, the rest below
+                    body = RegionRoot(o, regions, mass, material, it);
                     break;
                 case "mesh" when g.Mesh != null:
                     body = SceneBody.FromMesh(o.Id, g.Mesh, null, mass, material, concave: true);   // hollow models hold things
@@ -299,6 +309,11 @@ namespace RobotTwin.CoreSim.Sandbox
             {
                 AddHingePieces(it, size, mass, material);   // [canli-mentese]
                 foreach (var piece in it.Flex ?? new List<SceneBody>()) piece.WholeMass = mass;
+            }
+            else if (it.RegionLayout != null)
+            {
+                AddRegionPieces(it, mass, material);   // [mesh-bolge]
+                foreach (var piece in it.Pieces ?? new List<SceneBody>()) piece.WholeMass = mass;
             }
 
             // A moving output becomes its own small rotor on a hinge.
@@ -868,6 +883,9 @@ namespace RobotTwin.CoreSim.Sandbox
             if (it.Walls != null)
                 foreach (var b in it.Walls)
                     yield return b;
+            if (it.Pieces != null)   // [mesh-bolge]
+                foreach (var b in it.Pieces)
+                    if (!ReferenceEquals(b, it.Body)) yield return b;
         }
 
         /// <summary>Current pose of an object's frame (origin = its pose point).</summary>

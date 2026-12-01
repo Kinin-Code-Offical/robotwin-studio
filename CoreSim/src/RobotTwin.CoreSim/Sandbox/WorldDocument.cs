@@ -119,6 +119,13 @@ namespace RobotTwin.CoreSim.Sandbox
         public string? MeshName { get; set; }
 
         /// <summary>
+        /// [mesh-bolge] Regions of the model picked by its faces (triangles of <see cref="Mesh"/>): a flexible band splits the
+        /// part into rigid pieces bending about it (Sandbox/WorldPhysics.MeshRegions.cs). Null when none.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public List<MeshRegion>? Regions { get; set; }
+
+        /// <summary>
         /// [assembly] The part of a Parça (model) document this object was sent from ("document id/object id"):
         /// sending that part again updates this object (shape, mass, material) and keeps where it is mounted.
         /// </summary>

@@ -169,9 +169,13 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         };
 
         /// <summary>Material for a world object material name (Turkish or ASCII spelling); PLA when unknown.</summary>
-        public static StructuralMaterial For(string? name)
-        {
-            string key = (name ?? "PLA").Trim().ToUpperInvariant() switch
+        public static StructuralMaterial For(string? name) => Table.TryGetValue(Key(name), out var m) ? m.Clone() : Table["PLA"].Clone();
+
+        /// <summary>[mesh-bolge] Whether the table knows the name (or one of its spellings), rather than falling back to PLA.</summary>
+        public static bool IsKnown(string? name) => !string.IsNullOrWhiteSpace(name) && Table.ContainsKey(Key(name));
+
+        private static string Key(string? name) =>
+            (name ?? "PLA").Trim().ToUpperInvariant() switch
             {
                 "ALUMINYUM" or "ALÜMINYUM" or "ALUMINIUM" or "ALUMINUM" => "ALÜMİNYUM",
                 "CELIK" or "ÇELIK" or "STEEL" => "ÇELİK",
@@ -191,8 +195,6 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                 "PLYWOOD" => "KONTRPLAK",
                 var k => k
             };
-            return Table.TryGetValue(key, out var m) ? m.Clone() : Table["PLA"].Clone();
-        }
 
         public static IEnumerable<string> Names => Table.Keys;
     }

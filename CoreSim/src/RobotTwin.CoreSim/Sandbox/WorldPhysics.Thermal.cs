@@ -151,7 +151,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 var size = ThermalSize(it);
                 static double BoxArea(Vec3 s) => 2 * (s.X * s.Y + s.Y * s.Z + s.Z * s.X);
                 double area = it.Walls != null ? solids.Sum(b => BoxArea(SizeOf(b))) : BoxArea(size);   // a shell's walls: both faces in the air
-                double mass = it.Flex != null || it.Walls != null
+                double mass = it.Flex != null || it.Walls != null || it.Pieces != null
                     ? solids.Sum(b => b.IsStatic ? mat.Density * Math.Max(1e-9, SizeOf(b).X * SizeOf(b).Y * SizeOf(b).Z) : b.Mass)
                     : it.Body.IsStatic ? (o.MassKg is > 0 ? o.MassKg.Value : mat.Density * Math.Max(1e-7, o.Kind == WorldObjectKind.Body ? BodyVolume(o) : size.X * size.Y * size.Z))   // [shared] a held glass weighs its 210 g, not a solid box of glass
                     : it.Body.Mass;
@@ -180,7 +180,7 @@ namespace RobotTwin.CoreSim.Sandbox
 
                 // [e-render-fizik] a part of one solid with no circuit inside: a temperature field over it where its material
                 // and shape ask for one (a plastic part, a long thin metal one); a small or well-conducting part stays one
-                if (node.Devices.Count == 0 && solids.Count == 1 && it.Flex == null && it.Walls == null)
+                if (node.Devices.Count == 0 && solids.Count == 1 && it.Flex == null && it.Walls == null && it.Pieces == null)
                     node.Field = BuildHeatField(it.Body, mat, node.Capacity, node.Area);
                 if (node.Field != null)
                     for (int c = 0; c < node.Field.Count; c++) node.Field.T[c] = node.Field.T0[c] = node.T;

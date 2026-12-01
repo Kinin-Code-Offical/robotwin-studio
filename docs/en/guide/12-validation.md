@@ -134,8 +134,12 @@ Tests: `CableStretchTests`. 22 AWG wire: 0.3255 mm² of copper, E·A 38.1 kN, yi
 | The same band let go slowly: where it rests (θ − M/k) | 75.58° | 75.56° | −0.02° | — | ±0.5° |
 | A PLA band the same size: the angle it tears at (its outer layer at the elongation at break: 2·L·ε/t) | 25.78° | 25.81° | +0.03° | — | 0 … +0.5° |
 | An ABS band the same size folded to 60° and back: the folds it cracks after (strain–life at its deepest fold) | 4.28 | 4.5 | +0.22 | — | ±0.75 |
+| A box with its lid open flat as one model (a band 40 mm wide, 1.5 mm across, 0.4 mm thick; its faces a region): the thickness × length × width measured from the band's faces | 0.4 × 1.5 × 40 mm | 0.39999932 × 1.5 × 40 mm (a world keeps its model in float32) | 0.7 nm | — | 10 nm |
+| The same model: the lid's share of the mass (the closed pieces' volumes, 1 600 / 17 600 mm³) | 1/11 = 0.09091 | 0.09091 | 0 | — | ±0.1 % |
+| The same model, the box held, a polypropylene band: the band's bend under the lid's weight (M/k) | 8.981 mrad | 8.976 mrad | −0.005 mrad | −0.06 % | ±2 % |
+| A region that does not split the part (the box's top face) | reported, rigid | reported, one body | — | — | the same |
 
-**Tests:** `FlexBodyTests`, `FlexPlateTests`, `FlexRodTests`, `TubeShellTests`, `FlexThermalTests`, `CurvedFlexTests`, `LivingHingeTests`, `SharedPhysicsTests` (a flexible body is one part to the rest of the world: heat, constant push, triggers, stiffness with temperature, energy in contact). The plate with its default 6 cells; the twisting mode approaches Leissa's as the cells shrink (6 → 10 cells: −3.8 % → −1.9 %).
+**Tests:** `FlexBodyTests`, `FlexPlateTests`, `FlexRodTests`, `TubeShellTests`, `FlexThermalTests`, `CurvedFlexTests`, `LivingHingeTests`, `MeshRegionTests`, `SharedPhysicsTests` (a flexible body is one part to the rest of the world: heat, constant push, triggers, stiffness with temperature, energy in contact). The plate with its default 6 cells; the twisting mode approaches Leissa's as the cells shrink (6 → 10 cells: −3.8 % → −1.9 %).
 
 ### Time-step convergence
 

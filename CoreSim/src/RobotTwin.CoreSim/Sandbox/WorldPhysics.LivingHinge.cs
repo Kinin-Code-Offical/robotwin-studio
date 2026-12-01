@@ -35,7 +35,7 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>The joint the band is: its angle is how far the band is folded.</summary>
         public SceneJoint Joint { get; }
 
-        /// <summary>Where the band is along the part's longest side, from its middle (m).</summary>
+        /// <summary>Where the band is along the part's longest side, from its middle (m); NaN for a model's region (not at a cut along an axis).</summary>
         public double At { get; }
 
         public double Thickness { get; }

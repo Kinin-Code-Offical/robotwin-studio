@@ -76,7 +76,15 @@ A thin band of a box part's own material can join two stiffer pieces of it: a bo
 - `hinge.face`: the face across the thin side it is flush with (+1 the upper, −1 the lower, 0 the middle).
 - `hinge.damping`: its damping ratio (0.02).
 
-Choosing the band's faces in the part editor comes with mesh regions. The physics works with these parameters today.
+A model's (mesh's) band is made by picking its faces: **mesh regions**. In a part document, a region is made from an object's faces and given flexibility, a material, a thickness and damping; the rest stays rigid. Sent to a world, the region goes as the model's triangles. The API sets one with `region.set` too.
+
+The physics builds the region from the model's own faces:
+
+- **Pieces:** The faces outside the regions fall into rigid pieces that share no vertex. Vertices are welded by position, so a model that arrives as triangle soup works too. Each piece gets a cap where the band cut it, so it is a closed solid whose mass, inertia and convex pieces come from its own shape. The model's mass is shared among the pieces by their volumes. When the model is held in place, its largest piece is held and the rest are free.
+- **Bands:** Each connected set of a region's faces is a band. A band touching exactly two pieces joins them. It is measured from its faces: its edges' main direction on the two pieces is the fold line, the distance between them its length L, its spread along the fold line its width w, and its spread across both its thickness t (unless the region gives one). The pivot is in its middle. The band is the hinge above: the 40-layer elastic–plastic section, the permanent set, fatigue and tearing. Its material is the region's (the part's when none is given).
+- **Regions that cannot be used:** A region that does not split the part, or touches more than two pieces, is reported and stays rigid with the part.
+
+Where each piece is can be read while running (`RegionPosesOf`) and in an analysis (the `regp/` channels). Until the app draws the pieces apart, the model shows as one piece on screen.
 
 The part is cut at the bands into rigid pieces. Each band is a pivot at its middle: a short flexure bends about its centre (Howell's pseudo-rigid-body model). The pivot's moment is the band's own. It is computed at the curvature $`\theta/L`$ over the band's thickness in 40 layers, each elastic and then yielding at the material's yield stress. So the band is $`E\,w\,t^3/(12L)`$ stiff while elastic, carries at most the fully plastic $`\sigma_y\,w\,t^2/4`$, and keeps the bend it yielded to. A polypropylene hinge folded to 90° springs back by $`M/k`$ only and rests at 76°. Its spring is solved implicitly each step from the moment now and its tangent stiffness.
 
@@ -106,6 +114,6 @@ The numbers are on the [12. Validation](../guide/12-validation.md) page, section
 
 - **No dome:** doubly curved shells are not available; a dome's behaviour under a point load is its membrane's, which a lattice of in-plane rigid cells cannot give.
 - **The bow is the first mode's:** a heated beam's post-buckling shape is its first buckling mode at the amplitude its extra length gives (small deflections); a large, snapping elastica is not modelled.
-- **Living hinges:** a band is a pivot at its middle. Folded flat, the pivot gives by the band's thickness, where a real band loops, and the faces meet. Yielded layers do not harden, and the mean strain's effect on life (Morrow) is left out. Only box parts, with bands across their longest side.
+- **Living hinges:** a band is a pivot at its middle. Folded flat, the pivot gives by the band's thickness, where a real band loops, and the faces meet. Yielded layers do not harden, and the mean strain's effect on life (Morrow) is left out. A box part's bands run across its longest side. A model's band (a mesh region) is a single pivot: a long flexible region (longer than it is wide) is not split like a beam; it bends at its middle. A part the band wraps around takes no load from it; only the pieces collide with each other.
 - **Plates do not buckle from heat** (held at both ends they carry the stress) and have no plastic hinges.
 - **Cost:** a plate's substep follows its lightest pieces' own swing (70 µs with 6 cells, 25 µs with 10); 10 cells cost about ten times 6.

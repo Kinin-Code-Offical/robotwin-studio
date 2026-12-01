@@ -845,8 +845,10 @@ namespace RobotTwin.CoreSim.Automation
                     throw new ArgumentException($"'{src}' bir ölçüt değil: hinge:nesne.bant.büyüklük yazın (bant 1'den, büyüklük angle, moment, strain, peak_strain, set_angle, cycles, damage ya da broken).");
                 var ho = Find(w, rest.Substring(0, k));
                 string what = rest.Substring(q + 1).ToLowerInvariant();
-                if (!WorldPhysics.IsHinged(ho)) throw new ArgumentException($"'{ho.Name}' canlı menteşeli bir parça değil.");
-                if (band > WorldPhysics.HingeCuts(ho).Length) throw new ArgumentException($"'{ho.Name}' parçasının {WorldPhysics.HingeCuts(ho).Length} bandı var.");
+                // [mesh-bolge] a model's flexible regions are living hinges too
+                int bands = WorldPhysics.IsHinged(ho) ? WorldPhysics.HingeCuts(ho).Length : WorldPhysics.SplitByRegions(ho)?.Bands.Count ?? 0;
+                if (bands == 0) throw new ArgumentException($"'{ho.Name}' canlı menteşeli bir parça değil.");
+                if (band > bands) throw new ArgumentException($"'{ho.Name}' parçasının {bands} bandı var.");
                 LivingHinge? Band() => runner.Physics?.LivingHingesOf(ho.Id) is { } list && band <= list.Count ? list[band - 1] : null;
                 const double toDeg = 180 / Math.PI;
                 p.Read = what switch

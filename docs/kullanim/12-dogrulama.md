@@ -134,8 +134,12 @@ Testler: `CableStretchTests`. 22 AWG tel: 0,3255 mm² bakır, E·A 38,1 kN, akma
 | Aynı bant yavaşça bırakılınca durduğu açı (θ − M/k) | 75,58° | 75,56° | −0,02° | — | ±0,5° |
 | Aynı boyda PLA bandın yırtıldığı açı (dış lifi kopma uzamasında: 2·L·ε/t) | 25,78° | 25,81° | +0,03° | — | 0 … +0,5° |
 | Aynı boyda ABS bant 60° katlanıp açılarak: çatladığı katlanma sayısı (şekil değiştirme–ömür, en derin katlanmasında) | 4,28 | 4,5 | +0,22 | — | ±0,75 |
+| Kapağı düz açık kutu, tek model (40 mm eninde, 1,5 mm boyunda, 0,4 mm kalınlığında bant; bandın yüzleri bölge): banttaki yüzlerden ölçülen kalınlık × boy × en | 0,4 × 1,5 × 40 mm | 0,39999932 × 1,5 × 40 mm (dünya modeli float32 tutar) | 0,7 nm | — | 10 nm |
+| Aynı model: kapağın kütle payı (kapalı parçaların hacmi, 1 600 / 17 600 mm³) | 1/11 = 0,09091 | 0,09091 | 0 | — | ±%0,1 |
+| Aynı model, kutu tutulu, polipropilen bant: kapağın ağırlığıyla bandın eğilmesi (M/k) | 8,981 mrad | 8,976 mrad | −0,005 mrad | −%0,06 | ±%2 |
+| Parçayı ayırmayan bölge (kutunun üst yüzü) | bildirilir, rijit | bildirilir, tek gövde | — | — | aynı |
 
-**Test:** `FlexBodyTests`, `FlexPlateTests`, `FlexRodTests`, `TubeShellTests`, `FlexThermalTests`, `CurvedFlexTests`, `LivingHingeTests`, `SharedPhysicsTests` (esnek gövde dünyanın geri kalanı için tek parça: ısı, sabit itiş, tetik, sıcaklıkla sertlik, temasta enerji). Plaka varsayılan 6 hücreyle; burulma kipi hücreler küçüldükçe Leissa'ya yaklaşır (6 → 10 hücre: −%3,8 → −%1,9).
+**Test:** `FlexBodyTests`, `FlexPlateTests`, `FlexRodTests`, `TubeShellTests`, `FlexThermalTests`, `CurvedFlexTests`, `LivingHingeTests`, `MeshRegionTests`, `SharedPhysicsTests` (esnek gövde dünyanın geri kalanı için tek parça: ısı, sabit itiş, tetik, sıcaklıkla sertlik, temasta enerji). Plaka varsayılan 6 hücreyle; burulma kipi hücreler küçüldükçe Leissa'ya yaklaşır (6 → 10 hücre: −%3,8 → −%1,9).
 
 ### Zaman adımı yakınsaması
 

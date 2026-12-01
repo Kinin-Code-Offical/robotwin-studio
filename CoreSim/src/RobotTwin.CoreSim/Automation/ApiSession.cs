@@ -388,6 +388,7 @@ namespace RobotTwin.CoreSim.Automation
             AddSnapshotMethods();   // [api-anlik] sim.snapshot, sim.restore, events.subscribe (Automation/ApiSession.Snapshot.cs)
             AddProfileMethods();   // [d6-8] sim.profile (Automation/ApiSession.Profile.cs)
             AddCircuitMethods();   // [d12-6] circuit.new, circuit.edit, circuit.netlist, circuit.run, circuit.save (Automation/ApiSession.Circuit.cs)
+            AddRegionMethods();   // [mesh-bolge] region.list, region.set (Automation/ApiSession.Regions.cs)
             AddFirmwareMethods();   // [ai-yazilim-dongusu] firmware.build (Automation/ApiSession.Firmware.cs)
             Add("world.save", "{path} — yüklü dünyayı .rwworld olarak kaydeder (uygulamada açılır)", p =>
             {
@@ -470,9 +471,11 @@ namespace RobotTwin.CoreSim.Automation
             Add("hinge.list", "→ [{id, name, bands}] — canlı menteşeli parçalar", p =>
             {
                 var w = WorldOnly("hinge.list");
-                return new JsonArray(w.World.Objects.Where(WorldPhysics.IsHinged).Select(o => (JsonNode)new JsonObject
+                // [mesh-bolge] a model's flexible regions bend as living hinges too
+                int Bands(WorldObject o) => WorldPhysics.IsHinged(o) ? WorldPhysics.HingeCuts(o).Length : w.Physics?.LivingHingesOf(o.Id)?.Count ?? 0;
+                return new JsonArray(w.World.Objects.Where(o => Bands(o) > 0).Select(o => (JsonNode)new JsonObject
                 {
-                    ["id"] = o.Id, ["name"] = o.Name, ["bands"] = WorldPhysics.HingeCuts(o).Length,
+                    ["id"] = o.Id, ["name"] = o.Name, ["bands"] = Bands(o),
                 }).ToArray());
             });
             Add("hinge.get", "{id} → {thickness_m, length_m, width_m, stiffness_nm_per_rad, yield_fold_deg, tear_fold_deg, bands:[{at_m, angle_deg, moment_nm, strain, peak_strain, yielded, set_angle_deg, cycles, damage, life_folds, broken, broken_by}]}", p =>
@@ -482,7 +485,10 @@ namespace RobotTwin.CoreSim.Automation
                 var o = w.World.Find(id);
                 var bands = w.Physics?.LivingHingesOf(id);
                 if (o == null || bands == null || bands.Count == 0) throw ApiException.Missing("hinge", key);
-                var b = WorldPhysics.HingeBand(o);
+                // [mesh-bolge] a model's bands are measured from their faces, each its own: the first stands for the part
+                static (double Thickness, double Length, double Width, double Stiffness, double YieldFold, double TearFold) Of(LivingHinge h) =>
+                    (h.Thickness, h.Length, h.Width, h.Stiffness, 2 * h.Length * (h.Material.Yield / h.Material.E) / h.Thickness, 2 * h.Length * h.Material.Elongation / h.Thickness);
+                var b = WorldPhysics.IsHinged(o) ? WorldPhysics.HingeBand(o) : Of(bands[0]);
                 const double deg = 180 / Math.PI;
                 return new JsonObject
                 {
@@ -491,7 +497,8 @@ namespace RobotTwin.CoreSim.Automation
                     ["stiffness_nm_per_rad"] = J.N(b.Stiffness), ["yield_fold_deg"] = J.N(b.YieldFold * deg), ["tear_fold_deg"] = J.N(b.TearFold * deg),
                     ["bands"] = new JsonArray(bands.Select(h => (JsonNode)new JsonObject
                     {
-                        ["at_m"] = J.N(h.At), ["angle_deg"] = J.N(h.Angle * deg), ["moment_nm"] = J.N(h.Moment), ["strain"] = J.N(h.Strain),
+                        ["at_m"] = J.N(h.At), ["thickness_m"] = J.N(h.Thickness), ["length_m"] = J.N(h.Length), ["width_m"] = J.N(h.Width), ["material"] = h.Material.Name,
+                        ["angle_deg"] = J.N(h.Angle * deg), ["moment_nm"] = J.N(h.Moment), ["strain"] = J.N(h.Strain),
                         ["peak_strain"] = J.N(h.PeakStrain), ["yielded"] = h.Yielded, ["set_angle_deg"] = J.N(h.SetAngle * deg),
                         ["cycles"] = J.N(h.Cycles), ["damage"] = J.N(h.Damage), ["life_folds"] = J.N(h.Life),
                         ["broken"] = h.Broken, ["broken_by"] = h.BrokenBy,

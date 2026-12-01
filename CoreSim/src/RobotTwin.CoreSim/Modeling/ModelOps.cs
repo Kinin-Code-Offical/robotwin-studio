@@ -339,12 +339,20 @@ namespace RobotTwin.CoreSim.Modeling
         /// Triangle mesh in metres for export or the world, with per-triangle colours of the
         /// objects; <paramref name="name"/> becomes the mesh name.
         /// </summary>
-        public static MeshModel ToMeshModel(ModelDocument doc, IEnumerable<ModelObject> objects, string name)
+        public static MeshModel ToMeshModel(ModelDocument doc, IEnumerable<ModelObject> objects, string name) => ToMeshModel(doc, objects, name, out _);
+
+        /// <summary>
+        /// [mesh-bolge] The objects as one triangle mesh (metres) and their regions as triangles of it, in the order the
+        /// objects' triangles are appended: what a world object sent from the part carries (<c>WorldObject.Regions</c>).
+        /// </summary>
+        public static MeshModel ToMeshModel(ModelDocument doc, IEnumerable<ModelObject> objects, string name, out List<MeshRegion> regions)
         {
             var result = new MeshModel { Name = name };
+            regions = new List<MeshRegion>();
             foreach (var o in objects)
             {
-                var tri = doc.WorldMesh(o).Triangulate();
+                var tri = doc.WorldMesh(o).Triangulate(out var triangleFace);
+                if (o.Regions is { Count: > 0 }) regions.AddRange(MeshRegion.ToTriangles(o.Regions, triangleFace, result.TriangleCount));
                 tri.Scale(0.001);
                 MeshColor col;
                 try

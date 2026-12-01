@@ -38,6 +38,7 @@ namespace RobotTwin.CoreSim.Analysis
             public Channel[]? FlexPieces;   // 7 per piece: x y z qw qx qy qz
             public Channel[]? FlexPieceStress;   // [render] each piece's stress (MPa), for colouring the body in the replay
             public Channel[]? Hinge;   // [canli-mentese] 4 per living hinge: its fold (°), moment (N·m), outer strain (%), fatigue (Miner)
+            public Channel[]? RegionPieces;   // [mesh-bolge] 7 per piece of a model split by its regions: its pose in the model's frame
             public Channel? LiquidTemp, LiquidVapourTemp;   // [render] a liquid's temperature and its hottest puff's
         }
 
@@ -135,6 +136,26 @@ namespace RobotTwin.CoreSim.Analysis
                             pc.FlexPieces[i * 7 + k] = store.Get("flexp/" + id + "/" + i + "/" + keys[k], o.Name + " · parça " + i + " " + keys[k], k < 3 ? "m" : "", "Sahne/Poz (oynatma)");
                     pc.Hinge = new Channel[(pieces - 1) * 4];
                     for (int b = 0; b < pieces - 1; b++)
+                    {
+                        string band = "hinge/" + id + "/" + (b + 1) + "/", name = o.Name + " · menteşe " + (b + 1) + " ", group = "Canlı menteşe/" + o.Name;
+                        pc.Hinge[b * 4] = store.Get(band + "angle", name + "katlanma açısı", "°", group);
+                        pc.Hinge[b * 4 + 1] = store.Get(band + "moment", name + "eğilme momenti", "N·m", group);
+                        pc.Hinge[b * 4 + 2] = store.Get(band + "strain", name + "dış lif şekil değiştirmesi", "%", group);
+                        pc.Hinge[b * 4 + 3] = store.Get(band + "damage", name + "yorulma hasarı (Miner)", "", group);
+                    }
+                }
+
+                if (WorldPhysics.SplitByRegions(o) is { } split)
+                {
+                    // [mesh-bolge] a model split by its flexible regions: each piece's pose (what the replay draws its triangles
+                    // with, in the layout's order) and each band's state, as a living hinge's
+                    string[] keys = { "px", "py", "pz", "qw", "qx", "qy", "qz" };
+                    pc.RegionPieces = new Channel[split.Pieces.Count * 7];
+                    for (int i = 0; i < split.Pieces.Count; i++)
+                        for (int k = 0; k < 7; k++)
+                            pc.RegionPieces[i * 7 + k] = store.Get("regp/" + id + "/" + i + "/" + keys[k], o.Name + " · parça " + (i + 1) + " " + keys[k], k < 3 ? "m" : "", "Sahne/Poz (oynatma)");
+                    pc.Hinge = new Channel[split.Bands.Count * 4];
+                    for (int b = 0; b < split.Bands.Count; b++)
                     {
                         string band = "hinge/" + id + "/" + (b + 1) + "/", name = o.Name + " · menteşe " + (b + 1) + " ", group = "Canlı menteşe/" + o.Name;
                         pc.Hinge[b * 4] = store.Get(band + "angle", name + "katlanma açısı", "°", group);
@@ -250,6 +271,18 @@ namespace RobotTwin.CoreSim.Analysis
                     }
                 }
 
+                if (p.RegionPieces != null)
+                {
+                    // [mesh-bolge] the pieces in the model's frame
+                    var pieces = physics?.RegionPiecesLocal(p.Id);
+                    for (int i = 0; i * 7 < p.RegionPieces.Length; i++)
+                    {
+                        var (pp, pq) = pieces != null && i < pieces.Length ? pieces[i] : (Vec3.Zero, Quat.Identity);
+                        double[] v = { pp.X, pp.Y, pp.Z, pq.W, pq.X, pq.Y, pq.Z };
+                        for (int k = 0; k < 7; k++) store.Set(p.RegionPieces[i * 7 + k], v[k]);
+                    }
+                }
+
                 if (p.Hinge != null)
                 {
                     // [canli-mentese] each band's fold, moment, outer strain and fatigue
@@ -352,6 +385,21 @@ namespace RobotTwin.CoreSim.Analysis
                 if (px == null || i < 0 || i >= px.Count) break;
                 double V(string key) => store.Find("flexp/" + objectId + "/" + k + "/" + key) is { } c && i < c.Count ? c[i] : 0;
                 list.Add((new Vec3(px[i], V("py"), V("pz")), new Quat(V("qw"), V("qx"), V("qy"), V("qz")), 0.0));
+            }
+
+            return list.Count > 0 ? list : null;
+        }
+
+        /// <summary>[mesh-bolge] A split model's recorded pieces in its own frame at sample <paramref name="i"/> (the layout's order), or null.</summary>
+        public static List<(Vec3 Position, Quat Orientation)>? RecordedRegionPieces(ChannelStore store, string objectId, int i)
+        {
+            var list = new List<(Vec3, Quat)>();
+            for (int k = 0; ; k++)
+            {
+                var px = store.Find("regp/" + objectId + "/" + k + "/px");
+                if (px == null || i < 0 || i >= px.Count) break;
+                double V(string key) => store.Find("regp/" + objectId + "/" + k + "/" + key) is { } c && i < c.Count ? c[i] : 0;
+                list.Add((new Vec3(px[i], V("py"), V("pz")), new Quat(V("qw"), V("qx"), V("qy"), V("qz"))));
             }
 
             return list.Count > 0 ? list : null;
