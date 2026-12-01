@@ -140,6 +140,16 @@ namespace RobotWin.Studio.Pages
             w.Height = owner?.Height ?? 960;
             App.SnapshotTarget = w.Content as FrameworkElement;
             if (args.Contains("--render-air")) w.SetAirFlow(true);
+            int rp = Array.IndexOf(args, "--render-preset");   // [r-cesit] --render-preset quick|structure|heat|electric|all
+            if (rp >= 0 && rp + 1 < args.Length) w.ApplyPreset(args[rp + 1]);
+            int rr = Array.IndexOf(args, "--render-reports");   // [r-cesit] --render-reports Motion,Energy,…
+            if (rr >= 0 && rr + 1 < args.Length) w.SetReports(args[rr + 1].Split(','));
+            int rt = Array.IndexOf(args, "--render-tab");   // [r-cesit] --render-tab Hareket: that result tab shown
+            void Tab()
+            {
+                if (rt >= 0 && rt + 1 < args.Length) w.ShowTab(args[rt + 1]);
+            }
+
             int fl = Array.IndexOf(args, "--render-flow");   // [r-akiskan] --render-flow lines,cut
             if (fl >= 0 && fl + 1 < args.Length) w.SetFlowView(args[fl + 1].Contains("lines"), args[fl + 1].Contains("cut"));   // [e-render-hiz] the air flow on where it would start off
             int at = Array.IndexOf(args, "--render-at");
@@ -203,6 +213,7 @@ namespace RobotWin.Studio.Pages
                 w.SeekTo(seek);
                 Pins();
                 Charts();
+                Tab();
                 Export();
                 return;
             }
@@ -216,6 +227,7 @@ namespace RobotWin.Studio.Pages
                 w.SeekTo(seek);
                 Pins();
                 Charts();
+                Tab();
                 Export();
                 if (si >= 0 && si + 1 < args.Length) w.SaveResult(args[si + 1]);   // keep the result to replay or inspect
             }, System.Threading.Tasks.TaskScheduler.FromCurrentSynchronizationContext());

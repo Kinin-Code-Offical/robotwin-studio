@@ -1005,6 +1005,18 @@ Real-time running has to keep up with the screen. A **render** recomputes a reco
 
 ![Render: stress, forces and air flow](../../images/world-render.png)
 
+**What to render?** The catalogue on the left of the render window shows every result as a tile: its icon, a line on what it shows, what it costs (**instant**, **light**, **medium**, **heavy**) and, while it is on, its own settings inside. The ready-made choices on top (**Quick look**, **Structure**, **Heat**, **Electrical and energy**, **All**) tick what they name and clear the rest. The solved analyses (stress, natural frequencies, heating, air flow) are computed with the recording; the reports are read from it in a moment, each in its own tab:
+
+- **Motion trails:** every body's path in the scene, coloured by its speed (parts that move together draw one trail; the trail button below turns them on and off); the **Motion** tab gives the path's length, the top speed and acceleration, the height range and the displacement, and a row plots its speed and acceleration.
+- **Joints:** every joint's angle range (in turns past one turn), speed, reaction force and moment, drive torque, power and the work it did.
+- **Contacts and impacts:** every body's largest contact force, when, and its impulse, and the impact events. Contacts are read at the recording's rate: a short knock between two samples shows as an impact event.
+- **Fatigue life:** the damage of every part whose stress is solved, and after how many repeats of the recorded loads, and how long, it breaks (ticking it turns the stress on too).
+- **Vibration spectrum:** the strongest frequencies of every body's acceleration and its amplitude spectrum; with the natural frequencies on, a peak within 10 % of a part's is marked as resonance.
+- **Energy balance:** kinetic, potential and mechanical energy over time; what the batteries gave, the drives' work and what turned to heat in the parts.
+- **Power and battery:** every circuit part's mean and peak power and energy; a battery's charge and how long it lasts at that draw.
+
+![A quick-look render: the catalogue's tiles, the car's trail in the scene, the bodies' paths and speed in the Motion tab](../../images/en/world-render-reports.png)
+
 **What is computed**
 
 - **Every frame:** every object's position and orientation, servo horn and motor shaft angles, velocities, accelerations, contact and joint forces, every part's current, voltage, power and temperature signals, circuit nodes, serial output.

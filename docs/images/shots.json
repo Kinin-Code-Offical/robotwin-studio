@@ -50,6 +50,7 @@
     "world-pendulum": ["--page", "world", "--fault", "sarkac", "--simulate", "0.6", "--size", "1600x1000"],
     "world-cables": ["--page", "world", "--fault", "motor-wheel", "--simulate", "1", "--select-cable", "--dock-cables", "--size", "1600x1000"],
     "world-fault-events": {"args": ["--page", "world", "--fault", "sugar-motor:set.nozzle=1.5", "--simulate", "0.25", "--dock-log", "--size", "1600x1000", "--wait", "6"], "crop": [0, 1030, 1320, 1250]},
+    "world-render-reports": ["--page", "world", "--fault", "car", "--analysis", "--render-seconds", "1.5", "--render-at", "1.45", "--render-preset", "quick", "--render-reports", "Motion,Joints,Contacts,Energy,Power,Spectrum", "--render-tab", "Hareket", "--wait", "60", "--size", "1600x1000"],
     "world-render": ["--page", "world", "--fault", "servo-arm", "--analysis", "--render-air", "--render-seconds", "0.4", "--render-at", "0.12", "--wait", "420", "--size", "1600x1000"],
     "world-vapour": {"args": ["--page", "world", "--fault", "buhar-kapak:clean", "--simulate", "6", "--size", "1600x1000"], "crop": [700, 80, 1700, 1000]},
     "world-vapour-density": {"args": ["--page", "world", "--fault", "buhar-kapak:clean:vapour", "--simulate", "6", "--size", "1600x1000"], "crop": [360, 80, 1700, 1000]},

@@ -230,6 +230,22 @@ namespace RobotWin.Studio.Analysis
             _plot.Refresh();
         }
 
+        /// <summary>[r-cesit] Ticks exactly these reports (snapshots, scripts): their kinds' names, e.g. Motion, Energy.</summary>
+        public void SetReports(IEnumerable<string> names)
+        {
+            var set = new HashSet<string>(names, StringComparer.OrdinalIgnoreCase);
+            foreach (RobotTwin.CoreSim.Analysis.Reports.RenderReportKind k in Enum.GetValues(typeof(RobotTwin.CoreSim.Analysis.Reports.RenderReportKind)))
+                ReportBox(k).IsChecked = set.Contains(k.ToString());
+        }
+
+        /// <summary>[r-cesit] Shows the result tab with this header (snapshots).</summary>
+        public void ShowTab(string header)
+        {
+            foreach (var item in _tabs.Items.OfType<TabItem>())
+                if (string.Equals(item.Header as string, header, StringComparison.OrdinalIgnoreCase) || string.Equals(item.Header as string, Shell.Lang.T(header), StringComparison.OrdinalIgnoreCase))
+                    _tabs.SelectedItem = item;
+        }
+
         /// <summary>[e-render-hiz] Turns the 3D air flow analysis on or off (snapshots, scripts).</summary>
         public void SetAirFlow(bool on) => _aero.IsChecked = on;
 
@@ -361,7 +377,7 @@ namespace RobotWin.Studio.Analysis
             air.Children.Add(_tunnel);
             air.Children.Add(tunnel);
             left.Children.Add(Group("Kayıt", record));
-            left.Children.Add(Group("Analizler", Analysis(_stressOn, stress), Analysis(_aero, air), Analysis(_thermal), Analysis(_modal)));   // [modal]
+            left.Children.Add(Catalogue(stress, air));   // [r-cesit] what the render gives, as a catalogue of tiles (Analysis/RenderWindow.Reports.cs)
             left.Children.Add(Group("Doğrulama", Analysis(_stepCheck), Analysis(_orderCheck), Analysis(_meshCheck), Analysis(_bands)));   // [order]
             AttachEstimate(left);   // [r-arayuz] the next render's estimated time (Analysis/RenderWindow.Estimate.cs)
         }
@@ -459,6 +475,7 @@ namespace RobotWin.Studio.Analysis
                 StressModal = _modal.IsChecked == true,
                 TimeStepCheck = _stepCheck.IsChecked == true,
                 OrderCheck = _orderCheck.IsChecked == true,
+                Reports = SelectedReports(),   // [r-cesit]
                 Inputs = Inputs
             };
         }
@@ -589,6 +606,9 @@ namespace RobotWin.Studio.Analysis
             rightSide.Children.Add(IconToggle(_air, "I.Wind"));
             rightSide.Children.Add(IconToggle(_vapour, "I.Vapour"));
             rightSide.Children.Add(IconToggle(_streamlines, "I.Route"));   // [r-akiskan]
+            rightSide.Children.Add(IconToggle(_trails, "I.Move"));   // [r-cesit] the motion's trails
+            _trails.Checked += (_, _) => Seek(_t);
+            _trails.Unchecked += (_, _) => Seek(_t);
             rightSide.Children.Add(IconToggle(_section, "I.Section"));
             rightSide.Children.Add(IconToggle(_follow, "I.Focus"));
             rightSide.Children.Add(IconToggle(_sample, "I.Probe"));   // [r-deger] the sample tool's pins
@@ -868,6 +888,7 @@ namespace RobotWin.Studio.Analysis
             if (!_switchingSlot) AddSlot(r);   // [r-yuvalar] every result in its own slot (Analysis/RenderWindow.Slots.cs)
             _result = r;
             RebindPins();   // [r-deger] the pins stay; those on a stress mesh find the same part's mesh in this result
+            ShowReports(r);   // [r-cesit] the reports' tabs (Analysis/RenderWindow.Reports.cs)
             _unified.Load(r);
             _playback.Store = r.Channels;
             _playback.Liquids = r.Liquids;
@@ -1186,6 +1207,7 @@ namespace RobotWin.Studio.Analysis
             _scene.CableColor = _mode.SelectedIndex == 4 ? CableCurrentColor(i, legend) : null;
             ThermalCamera(_mode.SelectedIndex == 3, i, t, legend);   // [thermal] the models themselves coloured like a thermal camera
             if (_forces.IsChecked == true) ForceOverlay(overlay, i, t + t0, legend);
+            TrailsOverlay(overlay, i, legend);   // [r-cesit] the bodies' paths so far
             if (_air.IsChecked == true) AirOverlay(overlay, t, legend);
             FlowOverlay(overlay, i, t, legend);   // [r-akiskan] streamlines, a section, the liquid's pressure on the parts (Analysis/RenderWindow.Flow.cs)
             _scene.SetHidden(hidden);

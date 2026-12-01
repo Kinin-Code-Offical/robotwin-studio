@@ -2437,6 +2437,19 @@ asamalar:
     tarih: 2026-12-01
     eski: render analizlerinin fizik tabanı
     not: '0.9''dan taşındı: kalan üç parça (plakanın hücre gerilmesi, parçanın içindeki sıcaklık alanı, radyo bağlantılarının görünümde çizimi) 0.10''un render hedefiyle.'
+  - id: r-cesit
+    baslik: Render kataloğu ve render türlerinin çoğaltılması
+    ayrinti: 'Render penceresinin solu düz bir onay listesiydi ve dört analiz sunuyordu. 1 Aralık''ta katalog: her sonuç simgeli, ne gösterdiğini ve maliyetini söyleyen bir döşeme, ayarları içinde; hazır seçimler (hızlı bakış, yapı, ısı, elektrik ve enerji, hepsi). Kayıttan anında okunan yedi yeni sonuç: hareket izleri (sahnede, hızına göre renkli), eklemler, temas ve darbe, yorulma ömrü, titreşim spektrumu (rezonans işaretiyle), enerji bilançosu, güç ve pil; her biri kendi sekmesinde tablo ve grafikle (Analysis/Reports/RenderReports).'
+    alan: Render
+    oncelik: P1
+    durum: bitti
+    tarih: 2026-12-01
+  - id: r-cesit-2
+    baslik: Render türlerinin ikinci adımı
+    ayrinti: 'Yorulma hasarının ve temas noktalarının 3B''de renklenmesi; temasların iki örnek arasındaki tepeyi de tutması; kuvvet kaplaması ve kuvvet akışı; kinematik çalışma alanı (kolun erişebildiği hacim); pilin ısınması ve devre verimi; raporların API''den (analysis.report) ve render dışa aktarımında (PDF/HTML rapor).'
+    alan: Render
+    oncelik: P2
+    durum: yapilacak
 - id: s011
   surum: '0.11'
   ad: Proje yapısı ve arayüz

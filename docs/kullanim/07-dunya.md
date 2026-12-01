@@ -1003,6 +1003,18 @@ Gerçek zamanlı çalıştırma ekrana yetişmek zorundadır. **Render** ise bir
 
 ![Render: gerilme, kuvvetler ve hava akışı](../images/world-render.png)
 
+**Ne render edilsin?** Render penceresinin solundaki katalog her sonucu bir döşeme olarak gösterir: simgesi, ne gösterdiğini söyleyen bir satır, maliyeti (**anında**, **hafif**, **orta**, **ağır**) ve açıkken içinde kendi ayarları. Üstteki hazır seçimler (**Hızlı bakış**, **Yapı**, **Isı**, **Elektrik ve enerji**, **Hepsi**) adlarındakini işaretleyip gerisini kaldırır. Çözülen analizler (gerilme, doğal frekanslar, ısınma, hava akışı) kayıtla birlikte hesaplanır; raporlar kayıttan anında okunur ve her biri kendi sekmesinde açılır:
+
+- **Hareket izleri:** her gövdenin yolu sahnede hızına göre renkli (birlikte giden parçalar tek iz çizer; alttaki iz düğmesi açıp kapar); **Hareket** sekmesinde yolun uzunluğu, en yüksek hız ve ivme, yükseklik farkı ve yer değiştirme, satıra tıklayınca hızı ve ivmesi.
+- **Eklemler:** her eklemin açı aralığı (bir turdan fazlası turla), hızı, tepki kuvveti ve momenti, sürücü torku, gücü ve yaptığı iş.
+- **Temas ve darbe:** her gövdenin en büyük temas kuvveti, zamanı ve itmesi, darbe olayları. Temaslar kayıt hızında okunur: iki örnek arasında kalan kısa bir vuruş darbe olayı olarak görünür.
+- **Yorulma ömrü:** gerilmesi çözülen her parçanın hasarı, kayıttaki yükler sürekli tekrarlanırsa kaç tekrarda ve ne kadar sürede kırılacağı (işaretlenince gerilme de açılır).
+- **Titreşim spektrumu:** her gövdenin ivmesinin en güçlü frekansları ve genlik spektrumu; doğal frekanslar da açıksa bir parçanınkine %10 yakın tepe rezonans diye işaretlenir.
+- **Enerji bilançosu:** kinetik, potansiyel ve mekanik enerji zamanla; pillerin verdiği, sürücülerin işi ve parçalarda ısıya dönen.
+- **Güç ve pil:** devrenin her parçasının ortalama ve tepe gücü, enerjisi; pilin şarjı ve bu tüketimle ne kadar dayanacağı.
+
+![Hızlı bakış render'ı: kataloğun döşemeleri, arabanın izi sahnede, Hareket sekmesinde gövdelerin yolu ve hızı](../images/world-render-reports.png)
+
 **Hesaplananlar**
 
 - **Her kare:** her nesnenin konumu ve yönü, servo kolu ve motor mili açıları, hızlar, ivmeler, temas ve eklem kuvvetleri, her parçanın akım, gerilim, güç ve sıcaklık sinyalleri, devre düğümleri, seri port çıktısı.

@@ -139,6 +139,13 @@ namespace RobotTwin.CoreSim.Analysis
         /// <summary>[modal] Also find each stressed part's lowest natural frequencies (FEM modal analysis) and list them in its notes.</summary>
         public bool StressModal { get; set; }
 
+        /// <summary>
+        /// [r-cesit] The reports asked for beyond the replay (Analysis/Reports/RenderReports: motion, joints, energy, power,
+        /// spectrum, contacts, fatigue), by their kind's name. They are worked out from the recording, so they cost nothing
+        /// during the run; the list says which result tabs the render shows.
+        /// </summary>
+        public List<string> Reports { get; set; } = new List<string>();
+
         /// <summary>[uncertainty] Repeat the run's start with half the physics step and say how much the result changes.</summary>
         public bool TimeStepCheck { get; set; }
 
@@ -287,7 +294,8 @@ namespace RobotTwin.CoreSim.Analysis
                 ["stress_mesh_check"] = StressMeshCheck,
                 ["stress_modal"] = StressModal,
                 ["time_step_check"] = TimeStepCheck,
-                ["order_check"] = OrderCheck
+                ["order_check"] = OrderCheck,
+                ["reports"] = Strs(Reports)
             };
         }
 
@@ -336,6 +344,7 @@ namespace RobotTwin.CoreSim.Analysis
                 UncertaintyRuns = I("uncertainty_runs", 0),
                 StressMeshCheck = B("stress_mesh_check", false),
                 StressModal = B("stress_modal", false),
+                Reports = L("reports"),
                 TimeStepCheck = B("time_step_check", false),
                 OrderCheck = B("order_check", false)
             };

@@ -1,0 +1,419 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using RobotTwin.CoreSim.Analysis.Fem;
+using RobotTwin.CoreSim.Analysis.Numerics;
+using RobotTwin.CoreSim.Analysis.Recording;
+using RobotTwin.CoreSim.Mechanics;
+
+namespace RobotTwin.CoreSim.Analysis.Reports
+{
+    /// <summary>[r-cesit] The kinds of result a render can give beyond its replay, each read from what the run recorded.</summary>
+    public enum RenderReportKind
+    {
+        /// <summary>Where every moving body went: its path in 3D, its length, top speed and acceleration.</summary>
+        Motion,
+
+        /// <summary>Every joint's travel, speed, reaction, drive torque and power.</summary>
+        Joints,
+
+        /// <summary>Kinetic, potential and mechanical energy; the batteries' energy out, the motors' work, the heat.</summary>
+        Energy,
+
+        /// <summary>What each part of the circuit draws, and how long the batteries last at that.</summary>
+        Power,
+
+        /// <summary>The frequencies the bodies shake at, beside the parts' natural frequencies.</summary>
+        Spectrum,
+
+        /// <summary>Contacts and impacts: how many, how hard, on which body and when.</summary>
+        Contacts,
+
+        /// <summary>How many times the recorded run can repeat before a solved part's worst point fails (S-N, rainflow, Miner).</summary>
+        Fatigue
+    }
+
+    public sealed class MotionRow
+    {
+        public string Id { get; set; } = string.Empty;
+        public string Name { get; set; } = string.Empty;
+        public double PathM { get; set; }
+        public double MaxSpeed { get; set; }
+        public double MaxAcceleration { get; set; }
+        public double RiseM { get; set; }
+        public double DisplacementM { get; set; }
+    }
+
+    public sealed class JointRow
+    {
+        public string Id { get; set; } = string.Empty;
+        public string Name { get; set; } = string.Empty;
+        public double MinAngleDeg { get; set; }
+        public double MaxAngleDeg { get; set; }
+        public double MaxSpeed { get; set; }
+        public double PeakForce { get; set; }
+        public double PeakTorque { get; set; }
+        public double PeakDrive { get; set; }
+        public double PeakPower { get; set; }
+        public double WorkJ { get; set; }
+    }
+
+    public sealed class PowerRow
+    {
+        public string Device { get; set; } = string.Empty;
+        public string Name { get; set; } = string.Empty;
+        public double MeanW { get; set; }
+        public double PeakW { get; set; }
+        public double EnergyJ { get; set; }
+        public bool Battery { get; set; }
+        public double SocStart { get; set; } = double.NaN;
+        public double SocEnd { get; set; } = double.NaN;
+
+        /// <summary>A battery's time to empty at the run's average drain (s); ∞ when it did not drain.</summary>
+        public double RuntimeS { get; set; } = double.PositiveInfinity;
+    }
+
+    public sealed class EnergySummary
+    {
+        public double KineticEnd { get; set; }
+        public double PotentialChange { get; set; }
+        public double MechanicalChange { get; set; }
+        public double BatteryOutJ { get; set; }
+        public double JointWorkJ { get; set; }
+        public double DeviceHeatJ { get; set; }
+
+        /// <summary>The batteries' energy out over time (J), cumulative, on the recording's time axis.</summary>
+        public double[] BatteryOut { get; set; } = Array.Empty<double>();
+
+        /// <summary>The joints' drive work over time (J), cumulative.</summary>
+        public double[] JointWork { get; set; } = Array.Empty<double>();
+    }
+
+    public sealed class SpectrumPeak
+    {
+        public string Body { get; set; } = string.Empty;
+        public string Channel { get; set; } = string.Empty;
+        public double FrequencyHz { get; set; }
+        public double Amplitude { get; set; }
+
+        /// <summary>A solved part's natural frequency within 10 % of the peak (resonance), or NaN.</summary>
+        public double NearModeHz { get; set; } = double.NaN;
+        public string NearModePart { get; set; } = string.Empty;
+    }
+
+    public sealed class ContactRow
+    {
+        public string Name { get; set; } = string.Empty;
+        public double PeakForce { get; set; }
+        public double PeakTime { get; set; }
+        public double ImpulseNs { get; set; }
+    }
+
+    public sealed class FatigueRow
+    {
+        public string Part { get; set; } = string.Empty;
+        public string Material { get; set; } = string.Empty;
+        public double Damage { get; set; }
+        public double Repetitions { get; set; }
+        public double LifeSeconds { get; set; }
+        public double PeakAmplitudePa { get; set; }
+        public double Cycles { get; set; }
+    }
+
+    /// <summary>
+    /// [r-cesit] The render's reports, worked out from a finished recording: nothing is solved again, so they come for any
+    /// render (an old saved one too) in a moment. The app shows each in its own tab; the API gives the same numbers.
+    /// </summary>
+    public static class RenderReports
+    {
+        /// <summary>What a channel's label names before its " · ": the body, the joint, the device.</summary>
+        public static string Subject(Channel c)
+        {
+            int dot = c.Label.IndexOf(" · ", StringComparison.Ordinal);
+            return dot > 0 ? c.Label.Substring(0, dot) : c.Label;
+        }
+
+        private static IEnumerable<string> Ids(ChannelStore s, string prefix, string suffix) =>
+            s.Channels.Where(c => c.Name.StartsWith(prefix, StringComparison.Ordinal) && c.Name.EndsWith(suffix, StringComparison.Ordinal))
+                .Select(c => c.Name.Substring(prefix.Length, c.Name.Length - prefix.Length - suffix.Length)).Distinct();
+
+        private static double At(Channel? c, int i) => c != null && i < c.Count ? c[i] : double.NaN;
+
+        private static double MaxAbs(Channel? c)
+        {
+            double m = 0;
+            if (c == null) return 0;
+            for (int i = 0; i < c.Count; i++)
+                if (double.IsFinite(c[i])) m = Math.Max(m, Math.Abs(c[i]));
+            return m;
+        }
+
+        /// <summary>∫ f dt over the recording (trapezoids), and its running total.</summary>
+        private static double Integral(ChannelStore s, Func<int, double> f, out double[] running)
+        {
+            running = new double[s.Count];
+            double total = 0;
+            for (int i = 1; i < s.Count; i++)
+            {
+                double a = f(i - 1), b = f(i);
+                if (double.IsFinite(a) && double.IsFinite(b)) total += 0.5 * (a + b) * (s.Time(i) - s.Time(i - 1));
+                running[i] = total;
+            }
+
+            return total;
+        }
+
+        // ------------------------------------------------------------------ motion
+
+        /// <summary>Every body that moved more than a tenth of a millimetre: its path's length, top speed and acceleration, how far it rose and ended up.</summary>
+        public static List<MotionRow> Motion(AnalysisResult r, double minPath = 1e-4)
+        {
+            var s = r.Channels;
+            var rows = new List<MotionRow>();
+            foreach (var id in Ids(s, "body/", "/px"))
+            {
+                Channel? px = s.Find("body/" + id + "/px"), py = s.Find("body/" + id + "/py"), pz = s.Find("body/" + id + "/pz");
+                if (px == null || py == null || pz == null || px.Count == 0) continue;
+                double path = 0, zMin = double.MaxValue, zMax = double.MinValue;
+                for (int i = 0; i < px.Count; i++)
+                {
+                    if (i > 0)
+                    {
+                        double dx = px[i] - px[i - 1], dy = py[i] - py[i - 1], dz = pz[i] - pz[i - 1];
+                        double d = Math.Sqrt(dx * dx + dy * dy + dz * dz);
+                        if (double.IsFinite(d)) path += d;
+                    }
+
+                    if (double.IsFinite(pz[i]))
+                    {
+                        zMin = Math.Min(zMin, pz[i]);
+                        zMax = Math.Max(zMax, pz[i]);
+                    }
+                }
+
+                if (path < minPath) continue;
+                int last = px.Count - 1;
+                double ex = px[last] - px[0], ey = py[last] - py[0], ez = pz[last] - pz[0];
+                rows.Add(new MotionRow
+                {
+                    Id = id,
+                    Name = Subject(px),
+                    PathM = path,
+                    MaxSpeed = MaxAbs(s.Find("body/" + id + "/v")),
+                    MaxAcceleration = MaxAbs(s.Find("body/" + id + "/a")),
+                    RiseM = zMax >= zMin ? zMax - zMin : 0,
+                    DisplacementM = Math.Sqrt(ex * ex + ey * ey + ez * ez),
+                });
+            }
+
+            return rows.OrderByDescending(x => x.PathM).ToList();
+        }
+
+        /// <summary>A body's recorded positions (one per sample), for its trail in the replay.</summary>
+        public static Vec3[] Trail(AnalysisResult r, string bodyId)
+        {
+            var s = r.Channels;
+            Channel? px = s.Find("body/" + bodyId + "/px"), py = s.Find("body/" + bodyId + "/py"), pz = s.Find("body/" + bodyId + "/pz");
+            if (px == null || py == null || pz == null) return Array.Empty<Vec3>();
+            var p = new Vec3[Math.Min(px.Count, Math.Min(py.Count, pz.Count))];
+            for (int i = 0; i < p.Length; i++) p[i] = new Vec3(px[i], py[i], pz[i]);
+            return p;
+        }
+
+        // ------------------------------------------------------------------ joints
+
+        public static List<JointRow> Joints(AnalysisResult r)
+        {
+            var s = r.Channels;
+            var rows = new List<JointRow>();
+            foreach (var id in Ids(s, "joint/", "/angle"))
+            {
+                var angle = s.Find("joint/" + id + "/angle")!;
+                double lo = double.MaxValue, hi = double.MinValue;
+                for (int i = 0; i < angle.Count; i++)
+                    if (double.IsFinite(angle[i]))
+                    {
+                        lo = Math.Min(lo, angle[i]);
+                        hi = Math.Max(hi, angle[i]);
+                    }
+
+                var power = s.Find("joint/" + id + "/power");
+                double work = power == null ? 0 : Integral(s, i => At(power, i), out _);
+                rows.Add(new JointRow
+                {
+                    Id = id,
+                    Name = Subject(angle),
+                    MinAngleDeg = lo <= hi ? lo * 180 / Math.PI : double.NaN,
+                    MaxAngleDeg = lo <= hi ? hi * 180 / Math.PI : double.NaN,
+                    MaxSpeed = MaxAbs(s.Find("joint/" + id + "/speed")),
+                    PeakForce = MaxAbs(s.Find("joint/" + id + "/f")),
+                    PeakTorque = MaxAbs(s.Find("joint/" + id + "/t")),
+                    PeakDrive = MaxAbs(s.Find("joint/" + id + "/drive")),
+                    PeakPower = MaxAbs(power),
+                    WorkJ = work,
+                });
+            }
+
+            return rows;
+        }
+
+        // ------------------------------------------------------------------ power and energy
+
+        /// <summary>The devices of the circuit with a voltage and a current: what each draws (V·I), the batteries' charge and time to empty.</summary>
+        public static List<PowerRow> Power(AnalysisResult r)
+        {
+            var s = r.Channels;
+            var rows = new List<PowerRow>();
+            foreach (var dev in Ids(s, "dev/", ":V"))
+            {
+                var v = s.Find("dev/" + dev + ":V")!;
+                var i = s.Find("dev/" + dev + ":I");
+                if (i == null) continue;
+                var soc = s.Find("dev/" + dev + ":SOC");
+                double peak = 0;
+                for (int k = 0; k < Math.Min(v.Count, i.Count); k++)
+                    if (double.IsFinite(v[k] * i[k])) peak = Math.Max(peak, Math.Abs(v[k] * i[k]));
+                double energy = Integral(s, k => At(v, k) * At(i, k), out _);
+                double span = s.Duration;
+                var row = new PowerRow
+                {
+                    Device = dev,
+                    Name = Subject(v),
+                    PeakW = peak,
+                    EnergyJ = Math.Abs(energy),
+                    MeanW = span > 0 ? Math.Abs(energy) / span : 0,
+                    Battery = soc != null,
+                };
+                if (soc != null && soc.Count > 1)
+                {
+                    row.SocStart = soc[0];
+                    row.SocEnd = soc[soc.Count - 1];
+                    double drop = row.SocStart - row.SocEnd;
+                    if (drop > 1e-9 && span > 0) row.RuntimeS = row.SocStart / (drop / span);
+                }
+
+                rows.Add(row);
+            }
+
+            return rows.Where(x => x.PeakW > 1e-6 || x.Battery).OrderByDescending(x => x.Battery).ThenByDescending(x => x.MeanW).ToList();
+        }
+
+        public static EnergySummary Energy(AnalysisResult r)
+        {
+            var s = r.Channels;
+            var e = new EnergySummary();
+            Channel? ke = s.Find("scene/ke"), pe = s.Find("scene/pe"), me = s.Find("scene/e");
+            if (s.Count > 0)
+            {
+                int last = s.Count - 1;
+                e.KineticEnd = At(ke, last);
+                e.PotentialChange = At(pe, last) - At(pe, 0);
+                e.MechanicalChange = At(me, last) - At(me, 0);
+            }
+
+            var batteries = Ids(s, "dev/", ":SOC").Select(d => (V: s.Find("dev/" + d + ":V"), I: s.Find("dev/" + d + ":I"))).Where(b => b.V != null && b.I != null).ToList();
+            e.BatteryOutJ = Math.Abs(Integral(s, k => batteries.Sum(b => At(b.V, k) * At(b.I, k)), out var battery));
+            if (battery.Length > 0 && battery[battery.Length - 1] < 0) battery = battery.Select(x => -x).ToArray();   // a battery's current is counted out of its + pin
+            e.BatteryOut = battery;
+            var joints = Ids(s, "joint/", "/power").Select(id => s.Find("joint/" + id + "/power")).ToList();
+            e.JointWorkJ = Integral(s, k => joints.Sum(c => Math.Max(0, At(c, k))), out var work);   // what the drives put in
+            e.JointWork = work;
+            var heat = Ids(s, "dev/", ":P").Select(d => s.Find("dev/" + d + ":P")).ToList();
+            e.DeviceHeatJ = Integral(s, k => heat.Sum(c => Math.Max(0, At(c, k))), out _);
+            return e;
+        }
+
+        // ------------------------------------------------------------------ vibration
+
+        /// <summary>
+        /// The strongest frequencies each moving body's acceleration carries (a Hann-windowed amplitude spectrum of each axis),
+        /// above <paramref name="minHz"/>; a peak within 10 % of a solved part's natural frequency is marked (resonance).
+        /// </summary>
+        public static List<SpectrumPeak> Spectrum(AnalysisResult r, int perBody = 2, double minHz = 1)
+        {
+            var s = r.Channels;
+            var peaks = new List<SpectrumPeak>();
+            if (s.Count < 16 || s.Duration <= 0) return peaks;
+            double fs = (s.Count - 1) / s.Duration;
+            var modes = r.Stress.Where(st => st.Modal != null).SelectMany(st => st.Modal!.Frequencies.Select(f => (Part: st.Name, Hz: f))).ToList();
+            foreach (var row in Motion(r))
+            {
+                var found = new List<SpectrumPeak>();
+                foreach (var axis in new[] { "ax", "ay", "az" })
+                {
+                    var c = s.Find("body/" + row.Id + "/" + axis);
+                    if (c == null || c.Count < 16) continue;
+                    var sp = Spectral.AmplitudeSpectrum(c, fs);
+                    for (int k = 1; k + 1 < sp.Frequency.Length; k++)
+                    {
+                        double a = sp.Amplitude[k];
+                        if (sp.Frequency[k] < minHz || !(a > sp.Amplitude[k - 1] && a >= sp.Amplitude[k + 1]) || a < 1e-3) continue;
+                        found.Add(new SpectrumPeak { Body = row.Name, Channel = c.Name, FrequencyHz = sp.Frequency[k], Amplitude = a });
+                    }
+                }
+
+                foreach (var p in found.OrderByDescending(x => x.Amplitude).GroupBy(x => Math.Round(x.FrequencyHz, 1)).Select(g => g.First()).Take(perBody))
+                {
+                    var near = modes.Where(m => Math.Abs(m.Hz - p.FrequencyHz) <= 0.1 * m.Hz).OrderBy(m => Math.Abs(m.Hz - p.FrequencyHz)).FirstOrDefault();
+                    if (near.Part != null)
+                    {
+                        p.NearModeHz = near.Hz;
+                        p.NearModePart = near.Part;
+                    }
+
+                    peaks.Add(p);
+                }
+            }
+
+            return peaks.OrderByDescending(x => x.Amplitude).ToList();
+        }
+
+        // ------------------------------------------------------------------ contacts
+
+        /// <summary>Every body's hardest contact (its net contact force), when it came and the impulse the contacts gave it.</summary>
+        public static List<ContactRow> Contacts(AnalysisResult r)
+        {
+            var s = r.Channels;
+            var rows = new List<ContactRow>();
+            foreach (var id in Ids(s, "body/", "/fc"))
+            {
+                var fc = s.Find("body/" + id + "/fc")!;
+                double peak = 0, at = 0;
+                for (int i = 0; i < fc.Count; i++)
+                    if (double.IsFinite(fc[i]) && fc[i] > peak)
+                    {
+                        peak = fc[i];
+                        at = s.Time(i) - s.Time(0);
+                    }
+
+                if (peak <= 1e-6) continue;
+                rows.Add(new ContactRow { Name = Subject(fc), PeakForce = peak, PeakTime = at, ImpulseNs = Integral(s, i => At(fc, i), out _) });
+            }
+
+            return rows.OrderByDescending(x => x.PeakForce).ToList();
+        }
+
+        /// <summary>The impacts the run reported (time, what was struck, the force).</summary>
+        public static List<EventLine> Impacts(AnalysisResult r) =>
+            r.Events.Where(e => e.Code == EventCodes.Impact || string.Equals(e.Kind, "impact", StringComparison.OrdinalIgnoreCase)).ToList();
+
+        // ------------------------------------------------------------------ fatigue
+
+        public static List<FatigueRow> Fatigue(AnalysisResult r)
+        {
+            var rows = new List<FatigueRow>();
+            foreach (var st in r.Stress.Where(x => x.Frames.Count > 1))
+            {
+                var m = StructuralMaterial.For(st.Material);
+                var f = Fem.Fatigue.Evaluate(m, st);
+                rows.Add(new FatigueRow
+                {
+                    Part = st.Name, Material = st.Material, Damage = f.Damage, Repetitions = f.Repetitions, LifeSeconds = f.LifeSeconds,
+                    PeakAmplitudePa = f.PeakAmplitude, Cycles = f.Cycles,
+                });
+            }
+
+            return rows.OrderByDescending(x => x.Damage).ToList();
+        }
+    }
+}
