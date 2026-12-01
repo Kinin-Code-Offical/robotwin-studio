@@ -2059,6 +2059,7 @@ asamalar:
     oncelik: P1
     durum: bitti
     tarih: 2026-12-01
+    commit: ea11408e
     dis: '20.3'
     kanit: LiquidTests.ABlockSinkingOntoTheFloorOfAGlassStaysInIt; 07-sivilar.md:3; containers şablonu
   - id: d20-4
@@ -2138,10 +2139,11 @@ asamalar:
     kanit: .github/workflows/ci.yml:49 (doc_check.py); YOL_HARITASI.md:341
   - id: d21-2
     baslik: Fizik modellerinin varsayım ve sınırlarının yazılması
-    ayrinti: Fizik sayfalarında sınır bölümleri, parçalarda model notları var; kâğıt çırpınması, başsız/masaüstü farkı eksik. Planda Sonra'da; belge kısmı 0.9'a alınmalı.
+    ayrinti: 'Fizik sayfalarında sınır bölümleri, parçalarda model notları var; kâğıt çırpınması, başsız/masaüstü farkı eksik. Planda Sonra''da; belge kısmı 0.9''a alınmalı. 1 Aralık: aerodinamik sayfasının sınırlarında kanat olmayan gövdelerin yalnız sürüklendiği, düşen kâğıdın çırpınmadığı yazıyor. Fizik giriş sayfasında başsız ve masaüstü bölümü var (gövde biçimleri, kablolar, ESP32, API eklentileri; API''nin aslına uygunluk notlarına bağlı). Belirlenimcilik bölümüne yüz koşu testi eklendi. Kâğıdın çırpınmasının kendisi bir model işi; ayrı madde değil, kanat olarak çizilebilir.'
     alan: Belgeler
     oncelik: P1
-    durum: kismen
+    durum: bitti
+    tarih: 2026-12-01
     dis: '21.2'
     kanit: docs/fizik/02-mekanik.md:146 (Geçerlilik aralığı); ModelLimitsTests (parça notları)
   - id: d21-3

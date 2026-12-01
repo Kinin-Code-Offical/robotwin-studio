@@ -90,6 +90,7 @@ Dünyadaki her pervane bu eğriyi kullanır: itki, pervaneye eksenden giren hava
 
 ## Sınırlar ve doğrulama
 
+- **Kanat olmayan gövdeler** havada yalnız sürüklenir: kuvvet gövdenin kütle merkezine, gövde eksenleri boyunca ½ρ·C_D·A·v² olarak gelir. Kaldırma ve basınç merkezinin momenti yoktur. Bu yüzden düşen bir kâğıt yaprağı düz düşer ve kayar; gerçek yaprak gibi çırpınmaz ya da takla atmaz (düşen levhanın kaldırması ve momenti: Andersen, Pesavento ve Wang 2005). Bunu isteyen levha kanat olarak çizilmeli.
 - **Gerçek zamanlı uçuş** her fizik adımında yukarıdaki şerit + kaldırma çizgisi modeliyle hesaplanır. Modellenmeyenler: pervane rüzgârının (slipstream) kanada ve kuyruğa etkisi, gövde–kanat girişimi, esnek kanat. Kuyruk yalnızca kanadın aşağı akışını görür.
 - **3B akış (lattice-Boltzmann)** yalnızca render'da, kaydın birkaç anında (her yarım saniyeye bir an, en çok altı) çözülür ve uçuşa geri beslenmez. Çözücü D3Q19 kafesidir:
   - **Çarpışma:** düzenlenmiş (regularized) BGK; dengesiz kısım ikinci momentinden yeniden kurulur. Bu, gevşeme süresi τ → ½'ye kadar kararlıdır, böylece akış **gerçek Reynolds sayısında** çözülür (1 m'lik model uçakta ≈ 10⁵). Hücreden küçük girdaplar Smagorinsky alt ızgara modeliyle (LES, C = 0,17) temsil edilir.

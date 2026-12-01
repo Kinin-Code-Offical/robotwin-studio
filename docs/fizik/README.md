@@ -59,7 +59,18 @@ sequenceDiagram
 
 ## Belirlenimcilik
 
-Aynı dünya ve aynı girişler bit düzeyinde aynı sonucu verir: rastgele görünen her şey (gölgeleme, tolerans çekilişleri) dünyaya ve tohum değerine bağlı sabit bir fonksiyondur. Bu sayede bir kayıt yeniden oynatılabilir, testler kesin sonuç verir ve render penceresi canlı simülasyonu aynen yeniden hesaplayabilir.
+Aynı dünya ve aynı girişler bit düzeyinde aynı sonucu verir: rastgele görünen her şey (gölgeleme, tolerans çekilişleri) dünyaya ve tohum değerine bağlı sabit bir fonksiyondur. Bu sayede bir kayıt yeniden oynatılabilir, testler kesin sonuç verir ve render penceresi canlı simülasyonu aynen yeniden hesaplayabilir. Birden çok çekirdeğe dağılan hesaplar (adalar, temas arama, kablolar, sıvı) da bunu bozmaz: hepsini kullanan bir sahne yüz kez koşulduğunda her koşunun bütün durumu bit bit aynıdır.
+
+## Başsız ve masaüstü
+
+Başsız sürüm (`RobotWin.Headless`, Python paketi) ve masaüstü uygulama aynı fizik motorunu kullanır. Fark, dünyanın motora nasıl verildiğindedir:
+
+- **Gövde biçimleri:** uygulama her parçanın gövdesini kendi 3B modelinden kurar. Başsız sürüm, uygulamanın ürettiği bir geometri dosyası yoksa birkaç parça dışındaki gövdeleri katalog ölçülerinde kutu sayar: temas noktaları, eylemsizlik ve sürükleme buna göre değişir. `--bake-geometry` ile üretilen dosya uygulamanın gövdelerini verir; `sim.status`'un `geometry` alanı hangisinin kullanıldığını söyler.
+- **Kablolar:** bir kablo ancak fişlerinin yeri biliniyorsa ip olarak simüle edilir (sarkma, çekme, takılma); bu yerler uygulamanın modellerinden gelir. Yoksa kablo akımını taşır, fiziği yoktur (`cable_physics`).
+- **ESP32:** çizim derlenemeyen bir makinede başsız sürüm ESP32 kartlarını boşta bırakır.
+- **Eklem komutları ve sanal algılayıcılar** API'nin idealleştirilmiş eklentileridir; pin ve sürücü komutları gerçek devreden geçer.
+
+Bunların tam listesi [API belgesindeki](../API.md#fidelity-notes-what-is-not-identical-to-the-app) aslına uygunluk notlarındadır. Aynı geometriyle aynı dünya iki tarafta da aynı sonucu verir.
 
 ## Doğrulama
 

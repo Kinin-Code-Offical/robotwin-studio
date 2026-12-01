@@ -91,6 +91,7 @@ Every propeller in a world uses this curve: thrust falls with the speed of the a
 
 ## Limits and validation
 
+- **Bodies that are not wings** only feel drag in the air: the force acts at the body's centre of mass, ½ρ·C_D·A·v² along the body's axes. There is no lift and no moment from a centre of pressure. A falling sheet of paper therefore falls flat and drifts; it does not flutter or tumble as a real sheet does (the lift and moment of a falling plate: Andersen, Pesavento and Wang 2005). A plate that should do so must be drawn as a wing.
 - **Real-time flight** uses the strip + lifting-line model above at every physics step. Not modelled: the propeller slipstream on the wing and tail, wing–body interference, flexible wings. The tail sees only the wing's downwash.
 - **3D flow (lattice-Boltzmann)** is solved only in the render, at a few instants of the recording (one per half second, at most six), and is not fed back into the flight. The solver is a D3Q19 lattice:
   - **Collision:** regularized BGK; the non-equilibrium part is rebuilt from its second moment. This stays stable down to a relaxation time τ → ½, so the flow is solved at the **real Reynolds number** (≈ 10⁵ on a 1 m model plane). Eddies smaller than a cell are represented by the Smagorinsky sub-grid model (LES, C = 0.17).

@@ -59,7 +59,18 @@ sequenceDiagram
 
 ## Determinism
 
-The same world and the same inputs give bit-identical results: everything that looks random (shadowing, tolerance draws) is a fixed function of the world and a seed. A recording can therefore be replayed, tests give definite answers, and the render window can recompute a live run exactly.
+The same world and the same inputs give bit-identical results: everything that looks random (shadowing, tolerance draws) is a fixed function of the world and a seed. A recording can therefore be replayed, tests give definite answers, and the render window can recompute a live run exactly. The work spread over several cores (islands, the contact search, cables, liquids) does not break this: a scene that uses all of it, run a hundred times, ends in the same whole state every time, bit for bit.
+
+## Headless and desktop
+
+The headless build (`RobotWin.Headless`, the Python package) and the desktop app run the same physics engine. What differs is how the world is handed to it:
+
+- **Body shapes:** the app builds every part's body from its own 3D model. Without a geometry file the app made, the headless build takes the bodies of all but a few parts as boxes of their catalogue size, so the contact points, inertia and drag change with it. The file `--bake-geometry` writes gives the app's bodies; `sim.status`'s `geometry` field says which is used.
+- **Cables:** a cable is simulated as a rope (sag, pull, snag) only where its plugs' places are known, and those come from the app's models. Without them a cable carries its current but has no physics (`cable_physics`).
+- **ESP32:** on a machine that cannot build sketches the headless build leaves ESP32 boards idle.
+- **Joint commands and virtual sensors** are idealised additions of the API; pin and driver commands go through the real circuit.
+
+The full list is in the [API's fidelity notes](../../API.md#fidelity-notes-what-is-not-identical-to-the-app). The same world with the same geometry gives the same result on either side.
 
 ## Validation
 
