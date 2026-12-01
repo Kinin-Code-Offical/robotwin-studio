@@ -7,15 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Added
-
-- **Living hinges:** a box part with `hinge.at` (and `hinge.thickness`, `hinge.length`, `hinge.face`) is cut into rigid pieces joined by thin bands of its own material. Each band bends as its section does, over 40 layers that yield: it is E·w·t³/(12·L) stiff while elastic, carries at most σy·w·t²/4, and keeps the fold it was given. It tears when its outer layer passes the material's elongation at break, and cracks through by fatigue when its folds' Miner sum on the material's strain–life (Coffin–Manson and Basquin, counted by rainflow as they come) reaches one. A 0.4 × 1.5 mm PLA band tears at 26°, an ABS one folded to 60° and back cracks after four or five folds, and a polypropylene one lasts a million flat folds. The pieces collide, so a lid closes on its box. Choosing the band's faces in the part editor comes with mesh regions.
-- **Polypropylene (PP)** joins the material list (its strain–life fitted to the living hinge design guides), and every material has an elongation at break.
-
 ## [0.10.0] - 2026-12-01 (Early access)
 
 ### Added
 
+- **Living hinges:** a box part with `hinge.at` (and `hinge.thickness`, `hinge.length`, `hinge.face`) is cut into rigid pieces joined by thin bands of its own material. Each band bends as its section does, over 40 layers that yield: it is E·w·t³/(12·L) stiff while elastic, carries at most σy·w·t²/4, and keeps the fold it was given. It tears when its outer layer passes the material's elongation at break, and cracks through by fatigue when its folds' Miner sum on the material's strain–life (Coffin–Manson and Basquin, counted by rainflow as they come) reaches one. A 0.4 × 1.5 mm PLA band tears at 26°, an ABS one folded to 60° and back cracks after four or five folds, and a polypropylene one lasts a million flat folds. The pieces collide, so a lid closes on its box. Choosing the band's faces in the part editor comes with mesh regions.
+- **Polypropylene (PP)** joins the material list (its strain–life fitted to the living hinge design guides), and every material has an elongation at break.
 - **Python experiments on a ready-made world:** `Experiment(example="sarkac", edit=[...])` runs through the API (`world.load`, `world.edit`, `experiment.run`) without a world file; a world file still runs through `--experiment`.
 - **The MCP server's resources and prompts:** an assistant reads the running API's methods (`robotwin://api/methods`) and, from a source checkout, the AI agents guide, the API reference, the experiments guide, the paper-drop example and the benchmarks; two prompts start a whole task: `experiment` (a question answered with an experiment and a report with its video) and `diagnose` (a problem reproduced, its cause found, a fix tested from a saved state).
 - **A guide page for AI agents:** 15. AI agents (both languages) shows how an agent or an AI assistant drives the simulation without the app (the MCP tools beside the API methods, a whole experiment and its report, good habits); the site gives `llms.txt` for language models, and the MCP server a `solver_profile` tool.

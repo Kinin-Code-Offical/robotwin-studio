@@ -25,7 +25,16 @@ What each release brought, changed and fixed. After an update, the first start s
 
 ### Physics
 
-<!-- [fizik-0.10] -->
+- **A falling sheet falls as it does:** a thin plate joined to nothing (a sheet of paper, a card, a loose plate) no longer only drags through the air. Andersen, Pesavento and Wang's (2005) falling-plate model, in three dimensions, gives it lift from its travel and its turning, drag by its angle and the air it carries: it flutters or tumbles. An aluminium plate falling in water flutters within 11 % of its measured speeds. The **A4 kâğıt düşürme** template (A4 paper drop) comes down 1.5 m in about 1.6 s.
+- **It lands on its air:** as a plate nears the floor or a table, the air under it is squeezed out past its edges (Reynolds' thin film, solved over the face). A sheet falling flat does not strike the floor but is pushed with at most 3.5 times its weight, where the report used to show a 153 g impact. It sinks the last half millimetre by Stefan's law, and a sheet pushed sideways skates 1 m on its air.
+- **Paper bends:** the template's sheet is a flexible plate 0.1 mm thick that flies as one sheet. Where its corner meets the floor it bends, and the blow is a tenth of a rigid sheet's.
+- **The temperature inside a part:** a part whose material and shape ask for it (a plastic part, a long thin metal one) is a grid of cells over its own solid, not one temperature. Heat enters where it comes in, the far end warms late, and each joint weakens with the temperature of the cell it sits on.
+- **A plate's stress cell by cell:** a flexible plate keeps every cell's stress, and the render's stress view colours the plate cell by cell.
+- **Propellers push the render's air as thrust discs:** propeller tips at 90 m/s set a tiny step for the whole flight and overflowed the air. The PS5 plane's 7 s flight is now stable, in 5.9 cm cells.
+- **Living hinges:** a box part can be cut into pieces joined by thin bands of its own material (`hinge.at`, `hinge.thickness`, `hinge.length`, `hinge.face`). A band bends as its section does, yields and keeps the fold it was given. It tears past its elongation at break, and cracks by fatigue when its folds use up the material's strain–life. A 0.4 × 1.5 mm PLA band tears at 26°; a polypropylene one folds a million times. Polypropylene (PP) joins the material list. Choosing the band in the part editor comes in a later release.
+- A body nothing holds no longer falls asleep in mid-air: a sheet sinking on its air cushion froze half a millimetre above the floor.
+- A flexible plate drawn thinner than a millimetre bends at its own thickness: a 0.1 mm sheet bent a thousand times too stiffly. A flexible body's pieces judge their blows against the whole body's weight.
+- A thin sheet's buoyancy is its own volume's: paper's was ten times too large.
 
 ## 0.9.0 — 1 December 2026 (Early access)
 

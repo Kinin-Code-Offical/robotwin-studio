@@ -25,7 +25,16 @@ Her sürümde neyin geldiği, neyin değiştiği ve neyin düzeltildiği. Uygula
 
 ### Fizik
 
-<!-- [fizik-0.10] -->
+- **Düşen kâğıt gerçekteki gibi düşer:** hiçbir şeye bağlı olmayan ince bir levha (kâğıt, kart, gevşek bir plaka) havada yalnız sürüklenmez. Andersen, Pesavento ve Wang'ın (2005) düşen levha modeli, üç boyutta, ona ötelenmesinden ve dönüşünden kaldırma, açısına göre sürükleme ve taşıdığı havayı verir: levha çırpınır ya da takla atar. Suda düşen alüminyum levha ölçülen hızların %11 içinde çırpınır. **A4 kâğıt düşürme** şablonu 1,5 m'den yaklaşık 1,6 s'de iner.
+- **Havasının üstüne iner:** yere ya da masaya yaklaşan levhanın altındaki hava kenarlarından sıkılarak çıkar (Reynolds ince filmi, yüzün üstünde çözülür). Düz düşen kâğıt yere çarpmaz, en çok ağırlığının 3,5 katıyla itilir; önceden raporda 153 g darbe görünüyordu. Son yarım milimetrede Stefan yasasıyla batar; yana itilen yaprak havasının üstünde 1 m kayar.
+- **Kâğıt eğilir:** şablonun kâğıdı 0,1 mm kalınlığında esnek bir plakadır ve tek yaprak olarak uçar. Köşesiyle yere değen yaprak orada eğilir; darbe rijit yaprağınkinin onda biri kadardır.
+- **Parçanın içindeki sıcaklık:** malzemesi ve biçimi gerektiren parça (plastik bir parça, uzun ince bir metal) tek sıcaklık değil, kendi katısı üstünde bir hücre ızgarasıdır. Isı geldiği yerden girer, uzak uç geç ısınır, her bağlantı oturduğu hücrenin sıcaklığıyla zayıflar.
+- **Plakanın gerilmesi hücre hücre:** esnek plaka her hücresinin gerilmesini tutar; render'ın gerilme görünümü plakayı hücre hücre boyar.
+- **Pervaneler render'ın havasını itki diski olarak iter:** 90 m/s'lik pervane uçları bütün uçuşa çok küçük bir adım dayatıyor ve havayı taşırıyordu. PS5 uçağının 7 s'lik uçuşu artık kararlı, 5,9 cm'lik hücrede çözülür.
+- **Canlı menteşe:** bir kutu parça, kendi malzemesinden ince bantlarla birleşen parçalara bölünebilir (`hinge.at`, `hinge.thickness`, `hinge.length`, `hinge.face`). Bant kesiti gibi eğilir, akar ve verilen katı saklar. Kopma uzamasını aşınca yırtılır; katlanmalar malzemenin şekil değiştirme–ömrünü tüketince yorulup çatlar. 0,4 × 1,5 mm'lik bir PLA bant 26°'de yırtılır, polipropilen bant bir milyon kez katlanır. Malzeme listesine polipropilen (PP) geldi. Bandı parça düzenleyicide seçmek sonraki sürümde.
+- Hiçbir şeyin tutmadığı bir gövde artık havada uyumaz: hava yastığında batan yaprak zeminin yarım milimetre üstünde donuyordu.
+- Bir milimetreden ince çizilen esnek plaka kendi kalınlığıyla eğilir: 0,1 mm'lik bir kâğıt bin kat sert eğiliyordu. Esnek gövdenin parçaları darbelerini bütün gövdenin ağırlığıyla ölçer.
+- İnce çizilen bir yaprağın kaldırma kuvveti kendi hacmindendir: kâğıdınki on kat büyüktü.
 
 ## 0.9.0 — 1 Aralık 2026 (Erken erişim)
 
