@@ -13074,6 +13074,7 @@
   "{…} pini en çok 40 mA verir; motor kalkışta {…}'e kadar akım ister. Pin yanar, motor dönmez.": "Pin {0} supplies at most 40 mA; at start-up the motor wants up to {1}. The pin burns out and the motor doesn't turn.",
   "{…} pinindeki kablo ({…}) yuvasından çıktı; devre açıldı": "the cable on pin {0} ({1}) came out of its socket; the circuit opened",
   "{…} pinindeki kablo ({…}) {…} N ile gerilip yuvasından çıktı; devre açıldı": "the cable on pin {0} ({1}) was pulled with {2} N and came out of its socket; the circuit opened",
+  "{…} pinindeki kablo ({…}) {…} N ile gerilip koptu, %{…} uzamıştı; devre açıldı": "the cable on pin {0} ({1}) broke under {2} N, stretched {3} %; the circuit opened",
   "{…} programlanabilir kart": "{0} programmable boards",
   "{…} referans öneki": "{0} reference prefix",
   "{…} s    Manyetik çekim": "{0} s    Magnetic attraction",

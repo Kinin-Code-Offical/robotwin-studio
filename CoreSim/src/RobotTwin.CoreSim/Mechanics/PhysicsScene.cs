@@ -661,6 +661,7 @@ namespace RobotTwin.CoreSim.Mechanics
         public bool RemoveBody(SceneBody body)
         {
             Joints.RemoveAll(j => j.A == body || j.B == body);
+            Tethers.RemoveAll(t => t.A == body || t.B == body);   // [d20-8]
             Couplings.RemoveAll(c => !Joints.Contains(c.A) || !Joints.Contains(c.B));   // [couple] a gear whose shaft is gone
             return Bodies.Remove(body);
         }
@@ -798,6 +799,8 @@ namespace RobotTwin.CoreSim.Mechanics
                 _noCollide.Add(PairKey(j.ParentSlot, j.ChildSlot));
             }
 
+            foreach (var t in Tethers) t.StepImpulse = 0;   // [d20-8]
+
             foreach (var (a, b) in NoCollide)
             {
                 if (a.Slot >= 0 && b.Slot >= 0 && a.Slot != b.Slot) _noCollide.Add(PairKey(a.Slot, b.Slot));
@@ -815,6 +818,14 @@ namespace RobotTwin.CoreSim.Mechanics
                 j.DriveTorque = j.StepDriveImpulse / dt;
                 j.ReactionForce = j.StepForceImpulse / dt;
                 j.ReactionTorque = j.StepTorqueImpulse / dt;
+            }
+
+            foreach (var t in Tethers)
+            {
+                // [d20-8] a sleeping wire keeps the pull it had
+                int ta = TetherSlot(t.A), tb = TetherSlot(t.B);
+                if (t.Enabled && ta >= -1 && tb >= -1 && (ta >= 0 || tb >= 0) && TetherAsleep(ta, tb)) continue;
+                t.Tension = t.StepImpulse / dt;
             }
 
             WeldReactions(dt);   // [weld] loads of the welds inside the groups, by inverse dynamics
@@ -978,6 +989,7 @@ namespace RobotTwin.CoreSim.Mechanics
             _contactCount = 0;
             Detect(h);
             PrepareJoints(h);
+            PrepareTethers(h);   // [d20-8] wires and ropes (Mechanics/PhysicsScene.Tethers.cs)
             PrepareCouplings(h);   // [couple] gears, belts, lead screws (Mechanics/PhysicsScene.Couplings.cs)
 
             Soft(Math.Min(ContactHertz * _clock, 0.25 / h), ContactDampingRatio, h, out double cBias, out double cMass, out double cImp);
@@ -1028,7 +1040,7 @@ namespace RobotTwin.CoreSim.Mechanics
             RefactorJointChains();   // [d2-1] with the arms turned
             if (_islandCount < 2) RelaxIsland(-1);
             else ForIslands(_relax ??= RelaxIsland);
-            for (int i = 0; i < _rowCount; i++) Joints[_rows[i].Joint].Impulse[_rows[i].Slot] = _rows[i].Acc;   // [solver] the rows' impulses back to their joints
+            for (int i = 0; i < _rowCount; i++) KeepRowImpulse(i);   // [solver] the rows' impulses back to their joints (and tethers)
 
             ApplyRestitution(h);
 
@@ -1875,7 +1887,7 @@ namespace RobotTwin.CoreSim.Mechanics
             for (int t = rf; t < rt; t++)
             {
                 ref var r = ref _rows[ri == null ? t : ri[t]];
-                double imp = Joints[r.Joint].Impulse[r.Slot];
+                double imp = RowImpulse(r);
                 r.Acc = imp;   // [solver] the row carries it through the passes
                 if (imp != 0) ApplyRow(ref r, imp);
             }
@@ -2600,6 +2612,13 @@ namespace RobotTwin.CoreSim.Mechanics
             for (int i = 0; i < _rowCount; i++)
             {
                 ref var r = ref _rows[i];
+                if (r.Joint < 0)
+                {
+                    var tether = Tethers[~r.Joint];   // [d20-8] its pull, pulling (the impulse is negative)
+                    tether.StepImpulse -= tether.Impulse;
+                    continue;
+                }
+
                 var j = Joints[r.Joint];
                 double imp = j.Impulse[r.Slot];
                 if (r.Slot == RoleDrive) j.SubDrive = imp;

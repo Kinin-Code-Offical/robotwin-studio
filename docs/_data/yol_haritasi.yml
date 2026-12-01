@@ -3312,12 +3312,12 @@ asamalar:
     kanit: .github/workflows/ci.yml:65 (--perf-check); tools/perf/baseline.json; YOL_HARITASI.md:162
   - id: d20-8
     baslik: İnce kablonun ağır yük altında uzaması
-    ayrinti: FEM çekme çubuğu ve kayış esnemesi var; dünyadaki kablo uzamayan ip. Esneme ve kopma modeli yeni yetenek; konnektör kopma ölçümü Aşama 4.
+    ayrinti: 'FEM çekme çubuğu ve kayış esnemesi var; dünyadaki kablo uzamayan ip. Esneme ve kopma modeli yeni yetenek; konnektör kopma ölçümü Aşama 4. 2 Aralık: yapıldı (Mechanics/CableRope.cs, Mechanics/PhysicsScene.Tethers.cs). Tel önce kıvrımını açar (%0,5), sonra bakır taşır: E·A, akma, pekleşme, kopma uzamasında kopma (ortak tablodaki tavlı bakır, 70 ve 220 MPa, %45). Düzleşen telin kuvveti katı çözücüde fişler arasında tek yönlü örtük bir yay (dolandığı parçanın çevresinden makaradaki gibi); kalıcı uzama kalır. Lehimli uç yuvadan çıkmaz, tel kopar; kopan tel en çok çekilen fişin dibinden kopar, devresi açılır (cable_broken). 30 cm 22 AWG telde 4 kg %5,109 kalıcı uzama (teori %5,109), 71,62 N''da %45,7 uzayıp kopma; bakırın 220 MPa''ı yayımlanan 215 MPa''la; tuttuğu 2 kg 25 cm''den düşünce koparır.'
     alan: Deneyler
     oncelik: P1
-    durum: kismen
+    durum: bitti
     dis: '20.8'
-    kanit: PartStudyTests.ATensileBarCarriesFOverAAndStretchesFLOverEA; CableRope.cs:435 (kablo uzamaz)
+    kanit: CableStretchTests; 02-mekanik.md (Kablonun uzaması ve kopması); 12-dogrulama.md §1
   - id: d20-9
     baslik: Saydam engelin kamera ve LiDAR'la algılanması
     ayrinti: Kamera ve LiDAR opak engeli görüyor; ışınlarda geçirgenlik yok, cam opak sayılıyor. Saydamlık modeli yeni yetenek.

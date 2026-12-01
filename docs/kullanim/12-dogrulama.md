@@ -18,7 +18,7 @@ Her özellik üç durumdan birindedir. **Doğrulandı:** sonucu bilinen probleml
 
 | Özellik | Durum | Kanıt |
 | --- | --- | --- |
-| Katı cisim, eklemler, kaynaklar, esnek gövdeler | Doğrulandı | Bölüm 1 |
+| Katı cisim, eklemler, kaynaklar, esnek gövdeler, kabloların uzaması ve kopması | Doğrulandı | Bölüm 1 |
 | Gerilme analizi (FEM) | Doğrulandı | Bölüm 2 |
 | Isı | Doğrulandı | Bölüm 3 |
 | Aerodinamik ve uçuş | Doğrulandı | Bölüm 4 |
@@ -77,6 +77,23 @@ Her özellik üç durumdan birindedir. **Doğrulandı:** sonucu bilinen probleml
 | Havada düşen kürenin son hızı | 8,5568 m/s | 8,5567 m/s | −0,0001 m/s | −0,001 % | ±0,5 % |
 | Rüzgârın kutuya kuvveti | 0,31607 N | 0,31557 N | −0,00050 N | −0,16 % | ±2 % |
 | Geçersiz değerli dünyalar (NaN ya da 1e308 boyut, kütle, konum; NaN açı, eklem noktası ve ekseni; NaN ve 1e308 yerçekimi; sıfır ve eksi boyut ve kütle), 26 durum, 0,3 s: hata / NaN hareketli cisim / yanındaki sağlam bloğun düşüşü | 0 / 0 / bozulmaz | 0 / 0 / aynı | — | — | 0 / 0 / zeminde |
+
+### Kablonun uzaması ve kopması
+
+Testler: `CableStretchTests`. 22 AWG tel: 0,3255 mm² bakır, E·A 38,1 kN, akma 22,8 N, kopma 71,6 N.
+
+| Ölçüm | Teori / referans | Simülasyon | Mutlak hata | Bağıl hata | Kabul sınırı |
+| --- | --- | --- | --- | --- | --- |
+| Bakırın kopma gerilmesi (yumuşak 22 AWG 7/30, en az 17,2 lb) | 215 MPa | 220 MPa | +5 MPa | +%2,3 | −%3 … +%5 |
+| 30 cm'lik tele yavaşça bırakılan 1,5 kg: uzama (kıvrım + W/E·A) | %0,53761 | %0,53761 | 0 | — | ±%0,003 |
+| Aynı telde 4 kg: kalıcı uzama (akma eğrisinin tersi) | %5,109 | %5,109 | 0 | — | ±%1 |
+| 4 kg'ın 3 kg'ı kaldırılınca: uzama (kalıcı uzama kalır, esnek kısmı geri gelir) | %5,6334 | %5,6334 | 0 | — | ±%0,005 |
+| 0,1 m/s ile çekilen tel: çekme eğrisi %0,2–40 boyunca | bakır eğrisi | aynı | — | <%0,01 | %1 |
+| Aynı tel: koptuğu uzama / kuvvet | %45,69 / 71,62 N | %45,70 / 71,62 N | +%0,01 / 0 N | — | ±%0,2 / ±%0,1 |
+| Dupont fişli 24 AWG / 36 AWG ve lehimli 24 AWG: ne olur, kaç N'da | çıkar 3,5 / kopar 2,79 / kopar 45,04 | çıkar 3,50 / kopar 2,79 / kopar 45,04 | 0 | — | ±%0,1 |
+| 2 kg, 5 cm gevşekten düşer: kalıcı uzama (enerji: m·g·(h + δ) = eğrinin altındaki iş) | %15,21 | %15,12 | −%0,09 | — | ±%5 |
+| 2 kg, 25 cm'den düşer | kopar | kopar | — | — | aynı |
+| Lehimli 24 AWG, 100 N ile çekilen parça (dünya): kopar, devre açılır | 45,0 N, açık | 45,0 N, 10¹² Ω | — | — | ±%5 |
 
 ### Esnek gövdeler (kiriş ve plaka)
 

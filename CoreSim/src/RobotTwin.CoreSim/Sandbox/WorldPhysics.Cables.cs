@@ -93,6 +93,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 return ms;
             }
 
+            foreach (var old in _cables) old.Rope.DetachTether(Scene);   // [d20-8] the old wires' tethers go with them
             _cables.Clear();
             _ropeById = null;   // [perf] the ropes are new
             var settle = new List<(CableRope Rope, int Steps)>();
@@ -149,8 +150,13 @@ namespace RobotTwin.CoreSim.Sandbox
                 if (_discs.Count > 0) rope.KeepOut = KeepOutPush;
                 var rigid = WeldedSet(ia.Body);   // [weld] both plugs on one rigid body: its forces on that body are internal
                 if (rigid.Contains(ib.Body)) rope.InternalTo = rigid;
+                // [d20-8] a soldered end does not come out of a socket: pulled hard enough, the wire breaks there
+                rope.A.Soldered = cable.SolderedA;
+                rope.B.Soldered = cable.SolderedB;
+                rope.AttachTether(Scene);   // the copper's pull, once the wire is pulled straight, is the solver's
                 var link = new CableLink { Cable = cable, Rope = rope };
                 rope.Unplugged += (end, force) => OnUnplugged(link, end, force);
+                rope.Broke += (end, force) => OnBroke(link, end, force);
                 if (seed?.Invoke(cable.Id) is { Count: >= 2 } previous) rope.Lay(previous);
                 else if (cable.Tied && route != null && route.Count > 2) rope.LayAlong(route.GetRange(1, route.Count - 2));   // tied along its way
                 else rope.LayClear(Scene);   // its slack bowed the way with the fewest parts in it
@@ -410,6 +416,22 @@ namespace RobotTwin.CoreSim.Sandbox
                 : Invariant($"the cable ({cable.Name}) on pin {at.Pin} came out of its socket; the circuit opened");
             Scene.Report(new PhysicsEvent(Scene.Time, at.ObjectId, PhysicsEventKind.Detached, EventCodes.CableUnplugged, message, english, force, true));
         }
+
+        /// <summary>[d20-8] A wire pulled past its elongation at break broke at a plug: the conductor no longer joins the nets.</summary>
+        private void OnBroke(CableLink link, RopeEnd end, double force)
+        {
+            var cable = link.Cable;
+            bool isA = ReferenceEquals(end, link.Rope.A);
+            var at = isA ? cable.A : cable.B;
+            if (_circuit != null && _circuit.CableDevices.TryGetValue(cable.Id, out var wire)) wire.Resistance = 1e12;
+            double stretched = link.Rope.PlasticStrain * 100;
+            string message = $"{at.Pin} pinindeki kablo ({cable.Name}) {force:F1} N ile gerilip koptu, %{stretched:F0} uzamıştı; devre açıldı";
+            string english = Invariant($"the cable ({cable.Name}) on pin {at.Pin} broke under {force:F1} N, stretched {stretched:F0} %; the circuit opened");
+            Scene.Report(new PhysicsEvent(Scene.Time, at.ObjectId, PhysicsEventKind.Detached, EventCodes.CableBroken, message, english, force, true));
+        }
+
+        /// <summary>[d20-8] Whether a cable's wire has broken.</summary>
+        public bool CableBroken(string cableId) => RopeOf(cableId)?.Broken ?? false;
 
         /// <summary>Points of a cable's rope from end A to end B (world), or null when it has none.</summary>
         public IReadOnlyList<Vec3>? CablePoints(string cableId) => RopeOf(cableId)?.Points;

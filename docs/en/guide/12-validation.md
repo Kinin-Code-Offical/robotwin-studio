@@ -18,7 +18,7 @@ Every feature stands in one of three states. **Validated:** compared with proble
 
 | Feature | State | Evidence |
 | --- | --- | --- |
-| Rigid bodies, joints, welds, flexible bodies | Validated | Section 1 |
+| Rigid bodies, joints, welds, flexible bodies, cable stretch and breaking | Validated | Section 1 |
 | Stress analysis (FEM) | Validated | Section 2 |
 | Heat | Validated | Section 3 |
 | Aerodynamics and flight | Validated | Section 4 |
@@ -77,6 +77,23 @@ Every feature stands in one of three states. **Validated:** compared with proble
 | Terminal velocity of a sphere falling in air | 8.5568 m/s | 8.5567 m/s | −0.0001 m/s | −0.001 % | ±0.5 % |
 | Wind force on a box | 0.31607 N | 0.31557 N | −0.00050 N | −0.16 % | ±2 % |
 | Worlds with invalid values (a NaN or 1e308 size, mass or place; NaN angles, joint anchor and axis; NaN and 1e308 gravity; zero and negative sizes and masses), 26 cases, 0.3 s: errors / bodies moving as NaN / the sound block beside it falling | 0 / 0 / unaffected | 0 / 0 / the same | — | — | 0 / 0 / on the floor |
+
+### Cable stretch and breaking
+
+Tests: `CableStretchTests`. 22 AWG wire: 0.3255 mm² of copper, E·A 38.1 kN, yield 22.8 N, breaking 71.6 N.
+
+| Measurement | Theory / reference | Simulation | Absolute error | Relative error | Acceptance |
+| --- | --- | --- | --- | --- | --- |
+| The copper's breaking stress (soft 22 AWG 7/30, 17.2 lb at least) | 215 MPa | 220 MPa | +5 MPa | +2.3 % | −3 … +5 % |
+| 1.5 kg let down slowly on 30 cm of wire: stretch (curl + W/E·A) | 0.53761 % | 0.53761 % | 0 | — | ±0.003 % |
+| 4 kg on the same wire: permanent stretch (the flow curve inverted) | 5.109 % | 5.109 % | 0 | — | ±1 % |
+| 3 of the 4 kg lifted off: stretch (the set stays, the elastic part springs back) | 5.6334 % | 5.6334 % | 0 | — | ±0.005 % |
+| The wire pulled at 0.1 m/s: its tensile curve from 0.2 to 40 % | the copper's curve | the same | — | <0.01 % | 1 % |
+| The same wire: the stretch / pull it breaks at | 45.69 % / 71.62 N | 45.70 % / 71.62 N | +0.01 % / 0 N | — | ±0.2 % / ±0.1 % |
+| 24 AWG / 36 AWG on a Dupont plug and 24 AWG soldered: what happens, at how many N | unplugs 3.5 / breaks 2.79 / breaks 45.04 | unplugs 3.50 / breaks 2.79 / breaks 45.04 | 0 | — | ±0.1 % |
+| 2 kg dropped through 5 cm of slack: permanent stretch (energy: m·g·(h + δ) = the work under the curve) | 15.21 % | 15.12 % | −0.09 % | — | ±5 % |
+| 2 kg dropped 25 cm | breaks | breaks | — | — | the same |
+| Soldered 24 AWG, a part dragged away with 100 N (world): it breaks, the circuit opens | 45.0 N, open | 45.0 N, 10¹² Ω | — | — | ±5 % |
 
 ### Flexible bodies (beam and plate)
 

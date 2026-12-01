@@ -431,6 +431,15 @@ namespace RobotTwin.CoreSim.Mechanics
                 _uf[Find(a)] = Find(b);
             }
 
+            // [d20-8] a taut wire ties its ends' islands (a slack one ties nothing)
+            foreach (var t in Tethers)
+            {
+                if (!t.Taut) continue;
+                int a = TetherSlot(t.A), b = TetherSlot(t.B);
+                if (a < 0 || b < 0 || a >= count || b >= count || Bodies[a].IsStatic || Bodies[b].IsStatic) continue;
+                _uf[Find(a)] = Find(b);
+            }
+
             // [couple] A gear, belt or screw ties its two shafts into one island: a driven screw keeps its nut awake.
             foreach (var c in Couplings)
             {
@@ -474,6 +483,15 @@ namespace RobotTwin.CoreSim.Mechanics
                 int a = j.ChildBody.Slot;
                 if (a >= 0 && a < count) _held[a] = true;
                 if (j.ParentBody is { } pb && pb.Slot >= 0 && pb.Slot < count) _held[pb.Slot] = true;
+            }
+
+            // [d20-8] a weight hanging on a taut wire is held; on a slack one it is falling
+            foreach (var t in Tethers)
+            {
+                if (!t.Taut) continue;
+                int a = TetherSlot(t.A), b = TetherSlot(t.B);
+                if (a >= 0 && a < count) _held[a] = true;
+                if (b >= 0 && b < count) _held[b] = true;
             }
 
             for (int i = 0; i < count; i++)

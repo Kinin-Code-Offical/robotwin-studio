@@ -16,6 +16,7 @@ namespace RobotTwin.CoreSim
         public const string Impact = "impact";
         public const string JointBroken = "joint_broken";
         public const string CableUnplugged = "cable_unplugged";
+        public const string CableBroken = "cable_broken";
         public const string FastenerWeakening = "fastener_weakening";
         public const string FastenerReleased = "fastener_released";
         public const string FlexYielded = "flex_yielded";
@@ -174,6 +175,7 @@ namespace RobotTwin.CoreSim
             [Impact] = "A body was struck hard (several times its weight); the value is the force in N.",
             [JointBroken] = "A joint broke: the force or torque on it passed what it holds.",
             [CableUnplugged] = "A cable end was pulled out of its socket; its circuit opened.",
+            [CableBroken] = "A cable's wire was stretched past its elongation at break and broke at a plug; its circuit opened. The value is the pull in N.",
             [FastenerWeakening] = "A heated fastener started to lose its strength; the value is its temperature in °C.",
             [FastenerReleased] = "A heated fastener let go of what it held.",
             [FlexYielded] = "A flexible beam or plate passed its material's yield stress and stays bent.",

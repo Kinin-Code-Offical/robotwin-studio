@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using RobotTwin.CoreSim.Analysis.Fem;
 
 namespace RobotTwin.CoreSim.Mechanics
 {
@@ -19,8 +20,17 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>False once the plug has been pulled out of its pin.</summary>
         public bool Attached { get; internal set; } = true;
 
-        /// <summary>Axial cable force at this plug, low-pass filtered over a few ms (N).</summary>
+        /// <summary>
+        /// Axial cable force at this plug (N): the wire's own pull, low-pass filtered over a few ms, and the copper's once
+        /// it is pulled straight (<see cref="CableRope.Tether"/>).
+        /// </summary>
         public double Tension { get; internal set; }
+
+        /// <summary>
+        /// [d20-8] Soldered to its pad or terminal: it does not come out of a socket; pulled hard enough, the wire breaks at
+        /// the joint instead.
+        /// </summary>
+        public bool Soldered { get; set; }
 
         public Vec3 World => Body != null ? Body.ToWorld(Local) : Local;
 
@@ -39,6 +49,7 @@ namespace RobotTwin.CoreSim.Mechanics
     {
         private Vec3[] _x, _p, _v;
         private double[] _w, _lambda;
+        private double _rest;   // [d20-8] a segment's rest length: its cut length, longer by the permanent stretch
         private Vec3[] _bendLambda;
         private readonly List<SceneBody> _near = new List<SceneBody>();
         private readonly int _pinned = 2;   // the plug housing (pin + one segment) is rigid
@@ -57,6 +68,7 @@ namespace RobotTwin.CoreSim.Mechanics
             SegmentLength = Length / Segments;
 
             double area = CrossSection(awg);
+            ConductorArea = area;
             double rCu = Math.Sqrt(area / Math.PI);
             Radius = RadiusOf(awg);
             // Copper (8960 kg/m³) plus soft-PVC insulation (1400 kg/m³).
@@ -81,6 +93,7 @@ namespace RobotTwin.CoreSim.Mechanics
             _bendLambda = new Vec3[count];
             double m = LinearDensity * SegmentLength;
             for (int i = 0; i < count; i++) _w[i] = 1.0 / m;
+            _rest = SegmentLength;
             Lay(null);
         }
 
@@ -147,6 +160,9 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>Raised when a plug is pulled out (end, force in N).</summary>
         public event Action<RopeEnd, double>? Unplugged;
 
+        /// <summary>[d20-8] Raised when the wire breaks (the end it broke at, the pull in N).</summary>
+        public event Action<RopeEnd, double>? Broke;
+
         /// <summary>
         /// [perf] While on (the cables stepped side by side on the cores), what the rope does to the scene waits, in order,
         /// for <see cref="Flush"/>: the forces on bodies and the plugs it pulls out. Its own motion is the same either way,
@@ -155,14 +171,19 @@ namespace RobotTwin.CoreSim.Mechanics
         internal bool Deferred { get; set; }
 
         private readonly List<(SceneBody Body, Vec3 Force, Vec3 At)> _forces = new List<(SceneBody Body, Vec3 Force, Vec3 At)>();
-        private readonly List<(RopeEnd End, double Force)> _releases = new List<(RopeEnd End, double Force)>();
+        private readonly List<(RopeEnd End, double Force, bool Broke)> _releases = new List<(RopeEnd End, double Force, bool Broke)>();
 
         /// <summary>[perf] Hands the scene what waited while <see cref="Deferred"/>: the forces, then the plugs that came out.</summary>
         internal void Flush()
         {
             foreach (var (body, force, at) in _forces) body.AddForceAtPoint(force, at);
             _forces.Clear();
-            foreach (var (end, force) in _releases) Unplugged?.Invoke(end, force);
+            foreach (var (end, force, broke) in _releases)
+            {
+                if (broke) Broke?.Invoke(end, force);
+                else Unplugged?.Invoke(end, force);
+            }
+
             _releases.Clear();
         }
 
@@ -381,9 +402,9 @@ namespace RobotTwin.CoreSim.Mechanics
             _coupleDt = couple ? dt : 0;
             if (couple && Sleeping(scene, dt))
             {
-                // A cable at rest keeps pulling with the force it had (its weight on the plugs).
-                Couple(A, 0, _pinned);
-                Couple(B, Segments, Segments - _pinned);
+                // A cable at rest keeps pulling with the force it had (its weight on the plugs); its copper keeps count
+                // of its stretch (a weight let down slowly onto it moves its plug less than the rope's sleep notices).
+                Ends(scene);
                 return;
             }
 
@@ -454,15 +475,274 @@ namespace RobotTwin.CoreSim.Mechanics
             tensionB /= subs;
             if (couple) NoteRest(dt);
             double a = Math.Min(1, dt / 0.004);
-            A.Tension += ((A.Attached ? tensionA : 0) - A.Tension) * a;
-            B.Tension += ((B.Attached ? tensionB : 0) - B.Tension) * a;
-            if (!couple) return;
+            _pullA += ((A.Attached ? tensionA : 0) - _pullA) * a;
+            _pullB += ((B.Attached ? tensionB : 0) - _pullB) * a;
+            if (!couple)
+            {
+                A.Tension = A.Attached ? _pullA : 0;
+                B.Tension = B.Attached ? _pullB : 0;
+                return;
+            }
 
-            Couple(A, 0, _pinned);
-            Couple(B, Segments, Segments - _pinned);
+            Ends(scene);
+        }
+
+        /// <summary>
+        /// The plugs' side of a coupled step: their pull (the wire's own, and the copper's once it is pulled straight,
+        /// carried by the solver through the tether), the wire's own pull on their parts, and what lets go: a plug pulled
+        /// past what it holds, or the wire stretched to its elongation at break.
+        /// </summary>
+        private void Ends(PhysicsScene scene)
+        {
+            bool gives = Stretch(scene);
+            A.Tension = A.Attached ? Math.Max(RopePull(_pullA), Pull) : 0;
+            B.Tension = B.Attached ? Math.Max(RopePull(_pullB), Pull) : 0;
+            // the wire's own pull: its weight while slack, its curl's (the law's: a few passes of the rope do not carry a
+            // pull along thirty segments) once it is pulled straight
+            double own = Tether != null ? Math.Min(Pull, CurlForce) : 0;
+            Couple(A, 0, _pinned, Math.Max(RopePull(_pullA), own));
+            Couple(B, Segments, Segments - _pinned, Math.Max(RopePull(_pullB), own));
             if (InternalTo != null) return;   // [weld] its tension is internal to the frame both plugs sit on
-            if (A.Attached && A.Tension > PullOutForce) Release(A, A.Tension);
-            if (B.Attached && B.Tension > PullOutForce) Release(B, B.Tension);
+            if (Tether == null)
+            {
+                if (A.Attached && !A.Soldered && A.Tension > PullOutForce) Release(A, A.Tension);
+                if (B.Attached && !B.Soldered && B.Tension > PullOutForce) Release(B, B.Tension);
+                return;
+            }
+
+            if (gives)
+            {
+                // [d20-8] the plug lets go before the copper carries more: the one pulled harder when neither is soldered
+                bool a = A.Attached && !A.Soldered, b = B.Attached && !B.Soldered;
+                var end = a && b ? (B.Tension > A.Tension ? B : A) : a ? A : B;
+                Release(end, PullOutForce);
+                return;
+            }
+
+            if (!(PlasticStrain >= Conductor.Elongation) || Broken || !A.Attached || !B.Attached) return;
+            // Stretched to its elongation at break: it breaks where it is pulled hardest, at a plug (the wire's weight
+            // adds to the pull at the upper one; a soldered joint is where the stiff, solder-filled wire meets the free).
+            PlasticStrain = Conductor.Elongation;
+            var at = B.Tension > A.Tension ? B : A;
+            Snap(at, Pull);
+        }
+
+        // ================================================================ stretch and breaking (d20-8)
+
+        /// <summary>
+        /// [d20-8] Strain the wire's curl and the bedding of its strands take before the copper carries the pull: a cut
+        /// hook-up wire is never quite straight, and its strands settle into one another (a stranded conductor's
+        /// constructional stretch).
+        /// </summary>
+        public const double CurlStrain = 0.005;
+
+        /// <summary>[d20-8] The copper's hardening from its yield to its tensile strength, as the square root of the plastic strain.</summary>
+        public const double HardeningExponent = 0.5;
+
+        /// <summary>[d20-8] The conductor: annealed copper (the shared material table's).</summary>
+        public StructuralMaterial Conductor { get; } = StructuralMaterial.For("BAKIR");
+
+        /// <summary>The copper's cross-section (m²).</summary>
+        public double ConductorArea { get; }
+
+        /// <summary>[d20-8] The straightened wire's axial stiffness E·A (N).</summary>
+        public double CopperStiffness => Conductor.E * ConductorArea;
+
+        /// <summary>
+        /// [d20-8] The pull at which the copper starts to flow (N). Annealed strands are ductile: they share the pull to the
+        /// end, so the conductor holds its copper's whole strength (the 90 % rated strength of ASTM B8 is a hard-drawn
+        /// conductor's, whose strands break one by one).
+        /// </summary>
+        public double YieldForce => Conductor.Yield * ConductorArea;
+
+        /// <summary>[d20-8] The most the wire carries (N): pulled to it, it breaks.</summary>
+        public double BreakingForce => Conductor.Ultimate * ConductorArea;
+
+        /// <summary>[d20-8] The wire's own pull when its curl is straight (N): past it the copper carries the rest.</summary>
+        public double CurlForce => AxialStiffness * CurlStrain;
+
+        /// <summary>[d20-8] The permanent stretch of the wire (over its cut length): a wire pulled past its yield stays longer.</summary>
+        public double PlasticStrain { get; private set; }
+
+        /// <summary>[d20-8] Its way's length over its cut length, less one, at the last step (negative while slack).</summary>
+        public double Strain { get; private set; }
+
+        /// <summary>[d20-8] The pull along the wire at the last step (N).</summary>
+        public double Pull { get; private set; }
+
+        /// <summary>[d20-8] True once the wire has broken.</summary>
+        public bool Broken { get; private set; }
+
+        /// <summary>[d20-8] The wire as the rigid solver sees it once it is pulled straight (null until it is attached).</summary>
+        public SceneTether? Tether { get; private set; }
+
+        /// <summary>[d20-8] The pull the copper flows at with a permanent stretch of <paramref name="plastic"/> (N).</summary>
+        public double FlowForce(double plastic)
+        {
+            double f = Math.Max(1e-6, Conductor.Elongation);
+            double x = Math.Max(0, Math.Min(1, plastic / f));
+            return YieldForce + (BreakingForce - YieldForce) * Math.Pow(x, HardeningExponent);
+        }
+
+        /// <summary>[d20-8] The pull of the wire stretched <paramref name="s"/> past its permanent stretch: its curl, then the copper.</summary>
+        public double ElasticPull(double s)
+        {
+            if (!(s > 0)) return 0;
+            return s <= CurlStrain ? AxialStiffness * s : CurlForce + CopperStiffness * (s - CurlStrain);
+        }
+
+        /// <summary>
+        /// [d20-8] The pull at a stretch of the cut length (strain), as the copper gives it: elastic, or flowing at its flow
+        /// stress, the permanent stretch grown until the elastic pull of what is left equals it (a return mapping).
+        /// </summary>
+        private double Load(double strain)
+        {
+            double t = ElasticPull(strain - PlasticStrain);
+            if (t <= FlowForce(PlasticStrain)) return t;
+            double lo = PlasticStrain, hi = strain;   // at hi nothing elastic is left
+            for (int k = 0; k < 60; k++)
+            {
+                double mid = 0.5 * (lo + hi);
+                if (ElasticPull(strain - mid) > FlowForce(mid)) lo = mid;
+                else hi = mid;
+            }
+
+            PlasticStrain = 0.5 * (lo + hi);
+            return FlowForce(PlasticStrain);
+        }
+
+        private double _pullA, _pullB;
+
+        /// <summary>The wire's own pull at a plug: once the copper carries the rest (its tether), only up to the curl's.</summary>
+        private double RopePull(double pull) => Tether != null ? Math.Min(pull, CurlForce) : pull;
+
+        /// <summary>
+        /// [d20-8] Hands the rigid solver a tether for the wire (sequentially, before the run): from then on the copper's
+        /// pull is the solver's, implicit, whatever the masses at its ends. None for a wire inside one rigid body.
+        /// </summary>
+        public SceneTether? AttachTether(PhysicsScene scene)
+        {
+            if (Tether != null)
+            {
+                if (!scene.Tethers.Contains(Tether)) scene.Tethers.Add(Tether);
+                return Tether;
+            }
+
+            if (InternalTo != null || (A.Body == null && B.Body == null)) return null;
+            Tether = new SceneTether(A.Body, A.Local, B.Body, B.Local) { Enabled = A.Attached && B.Attached && !Broken };
+            scene.Tethers.Add(Tether);
+            return Tether;
+        }
+
+        /// <summary>[d20-8] Takes the wire's tether out of the scene (the world's cables laid anew).</summary>
+        public void DetachTether(PhysicsScene scene)
+        {
+            if (Tether != null) scene.Tethers.Remove(Tether);
+        }
+
+        /// <summary>
+        /// [d20-8] The copper's side of the step: its stretch from the wire's way pulled straight (<see cref="TautWay"/>),
+        /// the pull and permanent stretch the copper gives it, and the tether set for the solver's next step (its spring
+        /// from where the curl is straight, the copper's E·A over the cut length, at most the flow force and what the
+        /// plugs hold, less the curl's pull the rope itself gives). True when a plug gives before the copper carries more
+        /// (its pull is then what the plug held, and the copper takes no set from it).
+        /// </summary>
+        private bool Stretch(PhysicsScene scene)
+        {
+            if (Tether == null && !Deferred) AttachTether(scene);
+            var t = Tether;
+            if (t == null) return false;
+            if (Broken || !A.Attached || !B.Attached)
+            {
+                t.Enabled = false;
+                Pull = 0;
+                return false;
+            }
+
+            var way = TautWay();
+            Strain = way.Length / Length - 1;
+            bool plugged = !A.Soldered || !B.Soldered;
+            double hold = plugged ? PullOutForce : double.PositiveInfinity;
+            bool gives = false;
+            if (Math.Min(ElasticPull(Strain - PlasticStrain), FlowForce(PlasticStrain)) > hold) gives = true;
+            else
+            {
+                Pull = Load(Strain);
+                gives = Pull > hold;
+            }
+
+            if (gives) Pull = hold;
+            _rest = SegmentLength * (1 + PlasticStrain);
+            t.Length = Length * (1 + CurlStrain + PlasticStrain);
+            t.Stiffness = CopperStiffness / Length;
+            t.MaxForce = Math.Max(0, Math.Min(FlowForce(PlasticStrain), hold) - CurlForce);
+            t.GuideA = way.GuideA;
+            t.GuideB = way.GuideB;
+            t.GuideLength = way.Between;
+            t.Enabled = true;
+            return gives;
+        }
+
+        /// <summary>
+        /// [d20-8] The wire's way pulled straight: from plug A to plug B, past the parts it bends around. While the wire is
+        /// slack it is the straight line (its sag and loops come out as it is pulled); taut (its own stretch past half the
+        /// curl's), it runs through the points where it bends around a part, the part on the inside of the bend, as over a
+        /// pulley. A wire lying on a part (the part on the outside of its bend, or the bend sideways) is not held there.
+        /// </summary>
+        private (double Length, Vec3? GuideA, Vec3? GuideB, double Between) TautWay()
+        {
+            var a = A.World;
+            var b = B.World;
+            double straight = (b - a).Length;
+            if (_near.Count == 0) return (straight, null, null, 0);
+            double path = 0;
+            for (int i = 0; i < Segments; i++) path += (_x[i + 1] - _x[i]).Length;
+            if (path / (Length * (1 + PlasticStrain)) - 1 < CurlStrain / 2) return (straight, null, null, 0);
+            int first = -1, last = -1;
+            double between = 0;
+            for (int i = _pinned; i <= Segments - _pinned; i++)
+            {
+                if (!Bends(i)) continue;
+                if (first >= 0) between += (_x[i] - _x[last]).Length;
+                else first = i;
+                last = i;
+            }
+
+            if (first < 0) return (straight, null, null, 0);
+            return ((_x[first] - a).Length + between + (b - _x[last]).Length, _x[first], _x[last], between);
+        }
+
+        /// <summary>[d20-8] Whether the wire bends around a part at particle <paramref name="i"/>: it touches it, the part inside the bend.</summary>
+        private bool Bends(int i)
+        {
+            if (i <= 0 || i >= Segments) return false;
+            var k = _x[i - 1] - _x[i] * 2 + _x[i + 1];   // towards the bend's centre
+            double kl = k.Length;
+            if (kl < 1e-9) return false;
+            double reach = Radius + 0.0005;
+            foreach (var body in _near)
+            {
+                if (Ignored(body, i)) continue;
+                var shape = body.EffectiveShape;
+                if (shape == null) continue;
+                var local = body.Orientation.InverseRotate(_x[i] - body.Position);
+                if (local.LengthSquared > (shape.BoundingRadius + reach) * (shape.BoundingRadius + reach)) continue;
+                if (!body.SignedDistanceSolid(shape, local, reach, out double d, out var nl) || d > reach) continue;
+                if (k.Dot(body.Orientation.Rotate(nl)) < -0.3 * kl) return true;   // out of the part, against the bend
+            }
+
+            return false;
+        }
+
+        /// <summary>[d20-8] The wire breaks at <paramref name="end"/>: it lets go of that plug, and the circuit through it opens.</summary>
+        private void Snap(RopeEnd end, double force)
+        {
+            Broken = true;
+            if (Tether != null) Tether.Enabled = false;
+            end.Attached = false;
+            end.Tension = 0;
+            if (Deferred) _releases.Add((end, force, true));
+            else Broke?.Invoke(end, force);
         }
 
         private bool _carry, _frameSeen;
@@ -677,14 +957,15 @@ namespace RobotTwin.CoreSim.Mechanics
             return n > 0 ? sum / n : 0;
         }
 
-        private void Couple(RopeEnd end, int pin, int next)
+        /// <summary>The wire's own pull on a plug (its weight, its curl; the copper's is the tether's), applied explicitly.</summary>
+        private void Couple(RopeEnd end, int pin, int next, double pull)
         {
-            if (!end.Attached || end.Body == null || end.Body.IsStatic || end.Tension <= 0) return;
+            if (!end.Attached || end.Body == null || end.Body.IsStatic || pull <= 0) return;
             if (InternalTo != null && InternalTo.Contains(end.Body)) return;   // [weld] internal to one rigid body
             var d = _x[next] - _x[pin];
             double len = d.Length;
             if (len < 1e-9) return;
-            double f = Math.Min(end.Tension, PullOutForce * 1.2);
+            double f = Math.Min(pull, PullOutForce * 1.2);
             Push(end.Body, d / len * f, end.World);
         }
 
@@ -692,7 +973,8 @@ namespace RobotTwin.CoreSim.Mechanics
         {
             end.Attached = false;
             end.Tension = 0;
-            if (Deferred) _releases.Add((end, force));
+            if (Tether != null) Tether.Enabled = false;   // [d20-8] nothing holds the wire to that plug any more
+            if (Deferred) _releases.Add((end, force, false));
             else Unplugged?.Invoke(end, force);
         }
 
@@ -705,6 +987,7 @@ namespace RobotTwin.CoreSim.Mechanics
         private void SolveStretch(double h)
         {
             double alpha = SegmentLength / AxialStiffness / (h * h);
+            double rest = _rest;   // [d20-8] longer by the permanent stretch
             for (int s = 0; s < Segments; s++)
             {
                 int i = s, j = s + 1;
@@ -714,7 +997,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 var d = _x[j] - _x[i];
                 double len = d.Length;
                 if (len < 1e-12) continue;
-                double c = len - SegmentLength;
+                double c = len - rest;
                 double dl = (-c - alpha * _lambda[s]) / (ws + alpha);
                 _lambda[s] += dl;
                 var n = d / len;
