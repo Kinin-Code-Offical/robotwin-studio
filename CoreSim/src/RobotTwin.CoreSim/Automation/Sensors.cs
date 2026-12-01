@@ -547,6 +547,110 @@ namespace RobotTwin.CoreSim.Automation
             return Render(Runner, p, q, Width, Height, Spec.Num("fov_deg", 60), Spec.Num("range_max", 20), _output, ignore, Name);
         }
 
+        /// <summary>
+        /// [api-render] Which bodies can be on a picture's rays, by 16 × 16 pixel tile: each body's bounding sphere, boxed by a
+        /// cube, projected to the picture (a convex shape in front of the camera projects inside its corners' hull; a body
+        /// reaching behind it goes in every tile). A shadow's ray tests every body only when it passes through the sphere round
+        /// all of them, else the ground alone (a hill's shadow). The hits are the ones a ray against every body finds.
+        /// </summary>
+        private sealed class RayTiles
+        {
+            private const int Size = 16;
+            private readonly List<SceneBody>[] _tiles;
+            private readonly int _across;
+            private readonly List<SceneBody> _all = new List<SceneBody>();
+            private static readonly List<SceneBody> None = new List<SceneBody>();
+            private readonly Vec3 _centre;
+            private readonly double _radius = -1;
+
+            public PhysicsScene Scene { get; }
+
+            public RayTiles(PhysicsScene scene, Vec3 eye, Quat q, int w, int h, double f)
+            {
+                Scene = scene;
+                _across = (w + Size - 1) / Size;
+                int down = (h + Size - 1) / Size;
+                _tiles = new List<SceneBody>[_across * down];
+                for (int i = 0; i < _tiles.Length; i++) _tiles[i] = new List<SceneBody>();
+                double lx = double.PositiveInfinity, ly = double.PositiveInfinity, lz = double.PositiveInfinity;
+                double hx = double.NegativeInfinity, hy = double.NegativeInfinity, hz = double.NegativeInfinity;
+                foreach (var b in scene.Bodies)
+                {
+                    var shape = b.EffectiveShape;
+                    if (shape == null) continue;
+                    double r = shape.BoundingRadius;
+                    var c = b.Position;
+                    if (!(r >= 0) || double.IsInfinity(r) || !double.IsFinite(c.X) || !double.IsFinite(c.Y) || !double.IsFinite(c.Z))
+                    {
+                        // a body without a usable bound: on every ray
+                        foreach (var t in _tiles) t.Add(b);
+                        _all.Add(b);
+                        lx = ly = lz = double.NegativeInfinity;
+                        hx = hy = hz = double.PositiveInfinity;
+                        continue;
+                    }
+
+                    _all.Add(b);
+                    lx = Math.Min(lx, c.X - r); ly = Math.Min(ly, c.Y - r); lz = Math.Min(lz, c.Z - r);
+                    hx = Math.Max(hx, c.X + r); hy = Math.Max(hy, c.Y + r); hz = Math.Max(hz, c.Z + r);
+                    double u0 = double.PositiveInfinity, u1 = double.NegativeInfinity, v0 = double.PositiveInfinity, v1 = double.NegativeInfinity;
+                    bool behind = false;
+                    for (int k = 0; k < 8 && !behind; k++)
+                    {
+                        var corner = new Vec3(c.X + ((k & 1) != 0 ? r : -r), c.Y + ((k & 2) != 0 ? r : -r), c.Z + ((k & 4) != 0 ? r : -r));
+                        var local = q.InverseRotate(corner - eye);   // +x ahead, +y left, +z up
+                        if (local.X <= 1e-6)
+                        {
+                            behind = true;
+                            break;
+                        }
+
+                        double pu = w / 2.0 - f * local.Y / local.X - 0.5, pv = h / 2.0 - f * local.Z / local.X - 0.5;
+                        u0 = Math.Min(u0, pu); u1 = Math.Max(u1, pu);
+                        v0 = Math.Min(v0, pv); v1 = Math.Max(v1, pv);
+                    }
+
+                    int tx0 = 0, tx1 = _across - 1, ty0 = 0, ty1 = down - 1;
+                    if (!behind)
+                    {
+                        if (u1 < -1 || v1 < -1 || u0 > w + 1 || v0 > h + 1) continue;   // off the picture: on no pixel's ray
+                        tx0 = Math.Max(0, (int)Math.Floor((u0 - 1) / Size)); tx1 = Math.Min(_across - 1, (int)Math.Floor((u1 + 1) / Size));
+                        ty0 = Math.Max(0, (int)Math.Floor((v0 - 1) / Size)); ty1 = Math.Min(down - 1, (int)Math.Floor((v1 + 1) / Size));
+                    }
+
+                    for (int ty = ty0; ty <= ty1; ty++)
+                        for (int tx = tx0; tx <= tx1; tx++) _tiles[ty * _across + tx].Add(b);
+                }
+
+                if (_all.Count > 0 && hx >= lx && double.IsFinite(hx - lx) && double.IsFinite(hy - ly) && double.IsFinite(hz - lz))
+                {
+                    _centre = new Vec3((lx + hx) / 2, (ly + hy) / 2, (lz + hz) / 2);
+                    _radius = new Vec3(hx - lx, hy - ly, hz - lz).Length / 2;
+                }
+                else if (_all.Count > 0) _radius = double.PositiveInfinity;
+            }
+
+            public IReadOnlyList<SceneBody> At(int u, int v) => _tiles[(v / Size) * _across + u / Size];
+
+            /// <summary>Whether anything stands between <paramref name="from"/> and the light (within 50 m).</summary>
+            public bool Shadowed(Vec3 from, Vec3 light)
+            {
+                bool near = false;
+                if (_radius > 0)
+                {
+                    if (double.IsPositiveInfinity(_radius)) near = true;
+                    else
+                    {
+                        var oc = _centre - from;
+                        double tc = oc.Dot(light);
+                        near = tc >= -_radius && tc - _radius <= 50 && (oc - light * tc).LengthSquared <= _radius * _radius;
+                    }
+                }
+
+                return Scene.RaycastAmong(from, light, 50, out _, near ? _all : None);
+            }
+        }
+
         /// <summary>The reading's encoding for an output: rgb8, 32FC1 (metres), mono16 (ids) or xyz32 (points).</summary>
         public static string Encoding(CameraOutput output) => output switch
         {
@@ -586,12 +690,15 @@ namespace RobotTwin.CoreSim.Automation
             if (output == CameraOutput.Instance && runner is WorldRunner wr)
                 foreach (var o in wr.World.Objects) instances[o.Id] = (instances.Count + 1, o.Name);
             var seen = new SortedSet<int>();
+            // [api-render] a world's picture tests on each pixel only the bodies that can be on its tile's rays (the same hits)
+            var tiles = ignore == null && runner is WorldRunner world && world.Physics?.Scene is { } scene ? new RayTiles(scene, p, q, w, h, f) : null;
             for (int v = 0; v < h; v++)
             {
                 for (int u = 0; u < w; u++)
                 {
                     var ray = q.Rotate(new Vec3(1, -(u + 0.5 - w / 2.0) / f, -(v + 0.5 - h / 2.0) / f).Normalized());
-                    bool hit = runner.Raycast(p, ray, max, ignore, out var hh);
+                    SceneRayHit hh;
+                    bool hit = tiles != null ? tiles.Scene.RaycastAmong(p, ray, max, out hh, tiles.At(u, v)) : runner.Raycast(p, ray, max, ignore, out hh);
                     int k = (v * w + u) * bpp;
                     switch (output)
                     {
@@ -661,7 +768,7 @@ namespace RobotTwin.CoreSim.Automation
                     if (hit)
                     {
                         double lit = Math.Max(0, hh.Normal.Dot(light));
-                        if (shadows && lit > 0 && runner.Raycast(hh.Point + hh.Normal * 1e-4, light, 50, null, out _)) lit = 0;
+                        if (shadows && lit > 0 && (tiles != null ? tiles.Shadowed(hh.Point + hh.Normal * 1e-4, light) : runner.Raycast(hh.Point + hh.Normal * 1e-4, light, 50, null, out _))) lit = 0;
                         double shade = 0.45 + 0.55 * lit;
                         double fog = Math.Min(1, hh.Distance / max);
                         r = r * shade * (1 - fog * 0.5) + 0.75 * fog * 0.5;

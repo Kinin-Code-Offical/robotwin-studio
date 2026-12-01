@@ -68,6 +68,11 @@ namespace RobotTwin.CoreSim.Tests
                 Ok(s, "analysis.run", "{\"seconds\":2.5,\"rate\":100}");
                 var aero = ((JsonArray)Ok(s, "analysis.channels", "{\"prefix\":\"aero/\"}")).Select(c => (string)c!["name"]!).ToList();
                 Assert.Contains(aero, n => n.EndsWith("/plate-drag", StringComparison.Ordinal));
+                // the bending sheet is one body in the reports (its middle), its lattice's joints are its bending, not joints
+                var reports = Ok(s, "analysis.report", "{\"kinds\":[\"motion\",\"joints\",\"contacts\"]}");
+                Assert.Single((JsonArray)reports["motion"]!);
+                Assert.Empty((JsonArray)reports["joints"]!);
+                Assert.True(((JsonArray)reports["contacts"]!["bodies"]!).Count <= 1);
 
                 // the video on its own, and the report with the video and the experiment inside
                 var video = Ok(s, "analysis.video", "{\"path\":\"" + Path_(Path.Combine(dir, "drop.gif")) + "\",\"fps\":10,\"width\":160,\"height\":120}");
@@ -82,6 +87,7 @@ namespace RobotTwin.CoreSim.Tests
                 Assert.Contains("Experiment: A4 paper drop", html);
                 Assert.Contains("class=\"pass\">Passed", html);
                 Assert.Contains("Falling plates", html);
+                Assert.Contains("Flexible bodies", html);
                 _out.WriteLine($"report {html.Length / 1024} kB, video {gif.Length / 1024} kB");
             }
             finally
@@ -122,6 +128,58 @@ namespace RobotTwin.CoreSim.Tests
             {
                 if (Directory.Exists(dir)) Directory.Delete(dir, true);
             }
+        }
+
+        [Theory]
+        [InlineData("kagit-dusurme", 1.0)]   // a sheet in 35 pieces, bending in the air
+        [InlineData("factory-cell", 0.5)]    // a cell of many bodies, some behind the camera's back
+        [InlineData("esnek-govdeler", 0.5)]  // flexible bodies resting on things
+        public void APictureByTilesIsThePictureOfEveryBody(string example, double seconds)
+        {
+            // [api-render] the tiles only leave out bodies a pixel's ray cannot meet: the same picture as testing every body
+            // (an ignored object no world has takes the old way), shadows included, from two sides
+            using var r = new WorldRunner(Sandbox.WorldCatalog.Build(example, Design.PartLibrary.Default)!, new RunnerOptions { Firmware = false });
+            r.Step(seconds);
+            foreach (var eye in new[] { new Mechanics.Vec3(-1.6, -1.4, 1.4), new Mechanics.Vec3(0.3, 0.2, 2.5) })
+            {
+                var q = LookAt(eye, new Mechanics.Vec3(0, 0, 0.4));
+                var tiled = RayCamera.Render(r, eye, q, 160, 120, 60, 40, CameraOutput.Rgb, null, "a", null, true);
+                var every = RayCamera.Render(r, eye, q, 160, 120, 60, 40, CameraOutput.Rgb, "no-such-object", "a", null, true);
+                Assert.Equal((string)every["data"]!, (string)tiled["data"]!);
+                var depthTiled = RayCamera.Render(r, eye, q, 160, 120, 60, 40, CameraOutput.Depth, null, "a");
+                var depthEvery = RayCamera.Render(r, eye, q, 160, 120, 60, 40, CameraOutput.Depth, "no-such-object", "a");
+                Assert.Equal((string)depthEvery["data"]!, (string)depthTiled["data"]!);
+            }
+        }
+
+        /// <summary>The turn whose +x looks from <paramref name="eye"/> at <paramref name="target"/>, +z up.</summary>
+        private static Mechanics.Quat LookAt(Mechanics.Vec3 eye, Mechanics.Vec3 target)
+        {
+            var x = (target - eye).Normalized();
+            var y = Mechanics.Vec3.UnitZ.Cross(x).Normalized();
+            var z = x.Cross(y);
+            double m00 = x.X, m01 = y.X, m02 = z.X, m10 = x.Y, m11 = y.Y, m12 = z.Y, m20 = x.Z, m21 = y.Z, m22 = z.Z;
+            double tr = m00 + m11 + m22;
+            if (tr > 0)
+            {
+                double s = Math.Sqrt(tr + 1) * 2;
+                return new Mechanics.Quat(0.25 * s, (m21 - m12) / s, (m02 - m20) / s, (m10 - m01) / s);
+            }
+
+            if (m00 > m11 && m00 > m22)
+            {
+                double s = Math.Sqrt(1 + m00 - m11 - m22) * 2;
+                return new Mechanics.Quat((m21 - m12) / s, 0.25 * s, (m01 + m10) / s, (m02 + m20) / s);
+            }
+
+            if (m11 > m22)
+            {
+                double s = Math.Sqrt(1 + m11 - m00 - m22) * 2;
+                return new Mechanics.Quat((m02 - m20) / s, (m01 + m10) / s, 0.25 * s, (m12 + m21) / s);
+            }
+
+            double s2 = Math.Sqrt(1 + m22 - m00 - m11) * 2;
+            return new Mechanics.Quat((m10 - m01) / s2, (m02 + m20) / s2, (m12 + m21) / s2, 0.25 * s2);
         }
 
         [Fact]

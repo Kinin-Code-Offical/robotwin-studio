@@ -46,6 +46,7 @@ namespace RobotTwin.CoreSim.Analysis.Reports
             EnergySection(page, r);
             MotionSection(page, r);
             PlateSection(page, r);
+            FlexSection(page, r);
             JointsSection(page, r);
             ContactsSection(page, r);
             StressSection(page, r);
@@ -107,11 +108,12 @@ namespace RobotTwin.CoreSim.Analysis.Reports
             if (rows.Count == 0) return;
             p.H2(p.T("Hareket", "Motion"));
             var store = r.Channels;
-            var speeds = rows.Take(4).Select(m => (Name: p.Name(m.Name), Ch: store.Find("body/" + m.Id + "/v"))).Where(c => c.Ch != null && c.Ch.Count > 1)
-                .Select(c => (c.Name, c.Ch!.ToArray())).ToList();
+            // a flexible body by its middle (RenderReports.Series), not by one of its pieces
+            var speeds = rows.Take(4).Select(m => (Name: p.Name(m.Name), Y: RenderReports.Series(r, m.Id, "v"))).Where(c => c.Y != null && c.Y.Length > 1)
+                .Select(c => (c.Name, c.Y!)).ToList();
             if (speeds.Count > 0) p.Chart(store.TimeArray(), speeds, "m/s");
-            var heights = rows.Take(4).Select(m => (Name: p.Name(m.Name) + " · " + p.T("yükseklik", "height"), Ch: store.Find("body/" + m.Id + "/pz")))
-                .Where(c => c.Ch != null && c.Ch.Count > 1).Select(c => (c.Name, c.Ch!.ToArray())).ToList();
+            var heights = rows.Take(4).Select(m => (Name: p.Name(m.Name) + " · " + p.T("yükseklik", "height"), Y: RenderReports.Series(r, m.Id, "pz")))
+                .Where(c => c.Y != null && c.Y.Length > 1).Select(c => (c.Name, c.Y!)).ToList();
             if (heights.Count > 0) p.Chart(store.TimeArray(), heights, "m");
             p.Table(new[] { p.T("Gövde", "Body"), p.T("Yol (m)", "Path (m)"), p.T("En yüksek hız (m/s)", "Top speed (m/s)"), p.T("En yüksek ivme (m/s²)", "Top acceleration (m/s²)"),
                     p.T("Yükseklik farkı (m)", "Height range (m)"), p.T("Yer değiştirme (m)", "Displacement (m)") },
@@ -258,6 +260,32 @@ namespace RobotTwin.CoreSim.Analysis.Reports
 
             p.Table(new[] { p.T("Plaka", "Plate"), p.T("En büyük kaldırma (N)", "Top lift (N)"), p.T("En büyük sürükleme (N)", "Top drag (N)"),
                 p.T("En büyük hava yastığı (N)", "Top air cushion (N)"), p.T("En büyük eğim (°)", "Largest tilt (°)"), p.T("En büyük hücum açısı (°)", "Largest angle of attack (°)") }, table);
+        }
+
+        /// <summary>
+        /// [flex] Every flexible body's bending: its tip's deflection over the run, and its largest deflection, bending moment
+        /// and von Mises stress with its lowest safety factor against yield (its pieces and the joints between them are its
+        /// lattice, not rows of their own).
+        /// </summary>
+        private static void FlexSection(Page p, AnalysisResult r)
+        {
+            var store = r.Channels;
+            const string Tip = "/tip";
+            var ids = store.Channels.Where(c => c.Name.StartsWith("flex/", StringComparison.Ordinal) && c.Name.EndsWith(Tip, StringComparison.Ordinal) && c.Count > 1)
+                .Select(c => c.Name.Substring(5, c.Name.Length - 5 - Tip.Length)).ToList();
+            if (ids.Count == 0) return;
+            p.H2(p.T("Esnek gövdeler", "Flexible bodies"));
+            var tips = ids.Take(6).Select(id => (Name: p.Name(id) + " · " + p.T("uç sehimi", "tip deflection"), Y: store.Find("flex/" + id + Tip)!.ToArray())).ToList();
+            p.Chart(store.TimeArray(), tips.Select(t => (t.Name, t.Y)).ToList(), "mm");
+            static double Max(double[]? a) => a == null ? double.NaN : a.Where(v => v - v == 0).Select(Math.Abs).DefaultIfEmpty(double.NaN).Max();
+            static double Min(double[]? a) => a == null ? double.NaN : a.Where(v => v - v == 0 && v > 0).DefaultIfEmpty(double.NaN).Min();
+            p.Table(new[] { p.T("Gövde", "Body"), p.T("En büyük uç sehimi (mm)", "Largest tip deflection (mm)"), p.T("En büyük eğilme momenti (N·m)", "Largest bending moment (N·m)"),
+                    p.T("En büyük von Mises (MPa)", "Largest von Mises (MPa)"), p.T("En düşük güvenlik katsayısı", "Lowest safety factor") },
+                ids.Select(id => new[]
+                {
+                    p.Name(id), p.N(Max(store.Find("flex/" + id + Tip)?.ToArray()), "0.##"), p.N(Max(store.Find("flex/" + id + "/moment")?.ToArray()), "0.####"),
+                    p.N(Max(store.Find("flex/" + id + "/stress")?.ToArray()), "0.###"), p.N(Min(store.Find("flex/" + id + "/safety")?.ToArray()), "0.#"),
+                }).ToList());
         }
 
         private static void JointsSection(Page p, AnalysisResult r)

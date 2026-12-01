@@ -163,19 +163,104 @@ namespace RobotTwin.CoreSim.Analysis.Reports
             return total;
         }
 
+        // ------------------------------------------------------------------ flexible bodies
+
+        /// <summary>
+        /// [flex] Whether a recorded body or joint is a piece of a flexible body or a joint between its pieces ("O1:esnek3",
+        /// "O1:esnek-u1-2"): the reports show the body as one object, its bending in its own section.
+        /// </summary>
+        public static bool IsFlexPiece(string id) => id.IndexOf(":esnek", StringComparison.Ordinal) > 0;
+
+        private static string OwnerOf(string id)
+        {
+            int k = id.IndexOf(":esnek", StringComparison.Ordinal);
+            return k > 0 ? id.Substring(0, k) : id;
+        }
+
+        /// <summary>The recorded bodies that make up <paramref name="id"/>: itself, and a flexible body's pieces.</summary>
+        private static Dictionary<string, List<string>> Owners(ChannelStore s)
+        {
+            var owners = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+            foreach (var id in Ids(s, "body/", "/px"))
+            {
+                string owner = OwnerOf(id);
+                if (!owners.TryGetValue(owner, out var list)) owners[owner] = list = new List<string>();
+                list.Add(id);
+            }
+
+            return owners;
+        }
+
+        /// <summary>
+        /// A body's recorded quantity sample by sample (px, py, pz, vx … , "v" and "a" their size): a flexible body's taken
+        /// over its pieces, the mean of their positions and velocities (its middle), the sum of their contact forces ("fc").
+        /// </summary>
+        public static double[]? Series(AnalysisResult r, string id, string key) => Series(r.Channels, Owners(r.Channels), id, key);
+
+        private static double[]? Series(ChannelStore s, Dictionary<string, List<string>> owners, string id, string key)
+        {
+            if (!owners.TryGetValue(id, out var pieces) || pieces.Count <= 1) return s.Find("body/" + id + "/" + key)?.ToArray();
+            if (key == "v" || key == "a")
+            {
+                string axis = key == "v" ? "v" : "a";
+                double[]? x = Series(s, owners, id, axis + "x"), y = Series(s, owners, id, axis + "y"), z = Series(s, owners, id, axis + "z");
+                if (x == null || y == null || z == null) return null;
+                int m = Math.Min(x.Length, Math.Min(y.Length, z.Length));
+                var size = new double[m];
+                for (int i = 0; i < m; i++) size[i] = Math.Sqrt(x[i] * x[i] + y[i] * y[i] + z[i] * z[i]);
+                return size;
+            }
+
+            var channels = pieces.Select(p => s.Find("body/" + p + "/" + key)).Where(c => c != null && c.Count > 0).Select(c => c!).ToList();
+            if (channels.Count == 0) return null;
+            bool sum = key == "fc";
+            int n = channels.Min(c => c.Count);
+            var series = new double[n];
+            for (int i = 0; i < n; i++)
+            {
+                double total = 0;
+                int k = 0;
+                foreach (var c in channels)
+                    if (double.IsFinite(c[i]))
+                    {
+                        total += c[i];
+                        k++;
+                    }
+
+                series[i] = k == 0 ? double.NaN : sum ? total : total / k;
+            }
+
+            return series;
+        }
+
+        private static double MaxAbs(double[]? a)
+        {
+            double m = 0;
+            if (a == null) return 0;
+            foreach (double v in a)
+                if (double.IsFinite(v)) m = Math.Max(m, Math.Abs(v));
+            return m;
+        }
+
         // ------------------------------------------------------------------ motion
 
-        /// <summary>Every body that moved more than a tenth of a millimetre: its path's length, top speed and acceleration, how far it rose and ended up.</summary>
+        /// <summary>
+        /// Every body that moved more than a tenth of a millimetre: its path's length, top speed and acceleration, how far it
+        /// rose and ended up; a flexible body as one, by its middle.
+        /// </summary>
         public static List<MotionRow> Motion(AnalysisResult r, double minPath = 1e-4)
         {
             var s = r.Channels;
             var rows = new List<MotionRow>();
-            foreach (var id in Ids(s, "body/", "/px"))
+            var owners = Owners(s);
+            foreach (var id in owners.Keys)
             {
-                Channel? px = s.Find("body/" + id + "/px"), py = s.Find("body/" + id + "/py"), pz = s.Find("body/" + id + "/pz");
-                if (px == null || py == null || pz == null || px.Count == 0) continue;
+                double[]? px = Series(s, owners, id, "px"), py = Series(s, owners, id, "py"), pz = Series(s, owners, id, "pz");
+                var label = s.Find("body/" + id + "/px") ?? s.Find("body/" + owners[id][0] + "/px");
+                if (px == null || py == null || pz == null || px.Length == 0 || label == null) continue;
+                int count = Math.Min(px.Length, Math.Min(py.Length, pz.Length));
                 double path = 0, zMin = double.MaxValue, zMax = double.MinValue;
-                for (int i = 0; i < px.Count; i++)
+                for (int i = 0; i < count; i++)
                 {
                     if (i > 0)
                     {
@@ -192,15 +277,15 @@ namespace RobotTwin.CoreSim.Analysis.Reports
                 }
 
                 if (path < minPath) continue;
-                int last = px.Count - 1;
+                int last = count - 1;
                 double ex = px[last] - px[0], ey = py[last] - py[0], ez = pz[last] - pz[0];
                 rows.Add(new MotionRow
                 {
                     Id = id,
-                    Name = Subject(px),
+                    Name = Subject(label),
                     PathM = path,
-                    MaxSpeed = MaxAbs(s.Find("body/" + id + "/v")),
-                    MaxAcceleration = MaxAbs(s.Find("body/" + id + "/a")),
+                    MaxSpeed = MaxAbs(Series(s, owners, id, "v")),
+                    MaxAcceleration = MaxAbs(Series(s, owners, id, "a")),
                     RiseM = zMax >= zMin ? zMax - zMin : 0,
                     DisplacementM = Math.Sqrt(ex * ex + ey * ey + ez * ez),
                 });
@@ -209,13 +294,13 @@ namespace RobotTwin.CoreSim.Analysis.Reports
             return rows.OrderByDescending(x => x.PathM).ToList();
         }
 
-        /// <summary>A body's recorded positions (one per sample), for its trail in the replay.</summary>
+        /// <summary>A body's recorded positions (one per sample; a flexible body's middle), for its trail in the replay.</summary>
         public static Vec3[] Trail(AnalysisResult r, string bodyId)
         {
-            var s = r.Channels;
-            Channel? px = s.Find("body/" + bodyId + "/px"), py = s.Find("body/" + bodyId + "/py"), pz = s.Find("body/" + bodyId + "/pz");
+            var owners = Owners(r.Channels);
+            double[]? px = Series(r.Channels, owners, bodyId, "px"), py = Series(r.Channels, owners, bodyId, "py"), pz = Series(r.Channels, owners, bodyId, "pz");
             if (px == null || py == null || pz == null) return Array.Empty<Vec3>();
-            var p = new Vec3[Math.Min(px.Count, Math.Min(py.Count, pz.Count))];
+            var p = new Vec3[Math.Min(px.Length, Math.Min(py.Length, pz.Length))];
             for (int i = 0; i < p.Length; i++) p[i] = new Vec3(px[i], py[i], pz[i]);
             return p;
         }
@@ -226,7 +311,7 @@ namespace RobotTwin.CoreSim.Analysis.Reports
         {
             var s = r.Channels;
             var rows = new List<JointRow>();
-            foreach (var id in Ids(s, "joint/", "/angle"))
+            foreach (var id in Ids(s, "joint/", "/angle").Where(j => !IsFlexPiece(j)))   // a flexible body's own joints: its bending
             {
                 var angle = s.Find("joint/" + id + "/angle")!;
                 double lo = double.MaxValue, hi = double.MinValue;
@@ -370,16 +455,22 @@ namespace RobotTwin.CoreSim.Analysis.Reports
 
         // ------------------------------------------------------------------ contacts
 
-        /// <summary>Every body's hardest contact (its net contact force), when it came and the impulse the contacts gave it.</summary>
+        /// <summary>
+        /// Every body's hardest contact (its net contact force), when it came and the impulse the contacts gave it; a flexible
+        /// body's over all its pieces.
+        /// </summary>
         public static List<ContactRow> Contacts(AnalysisResult r)
         {
             var s = r.Channels;
             var rows = new List<ContactRow>();
-            foreach (var id in Ids(s, "body/", "/fc"))
+            var owners = Owners(s);
+            foreach (var id in Ids(s, "body/", "/fc").Select(OwnerOf).Distinct().ToList())
             {
-                var fc = s.Find("body/" + id + "/fc")!;
+                var fc = Series(s, owners, id, "fc");
+                var label = s.Find("body/" + id + "/fc") ?? (owners.TryGetValue(id, out var ps) ? s.Find("body/" + ps[0] + "/fc") : null);
+                if (fc == null || label == null) continue;
                 double peak = 0, at = 0;
-                for (int i = 0; i < fc.Count; i++)
+                for (int i = 0; i < fc.Length; i++)
                     if (double.IsFinite(fc[i]) && fc[i] > peak)
                     {
                         peak = fc[i];
@@ -387,7 +478,7 @@ namespace RobotTwin.CoreSim.Analysis.Reports
                     }
 
                 if (peak <= 1e-6) continue;
-                rows.Add(new ContactRow { Name = Subject(fc), PeakForce = peak, PeakTime = at, ImpulseNs = Integral(s, i => At(fc, i), out _) });
+                rows.Add(new ContactRow { Name = Subject(label), PeakForce = peak, PeakTime = at, ImpulseNs = Integral(s, i => i < fc.Length ? fc[i] : double.NaN, out _) });
             }
 
             return rows.OrderByDescending(x => x.PeakForce).ToList();

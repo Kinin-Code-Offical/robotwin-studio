@@ -2651,15 +2651,26 @@ namespace RobotTwin.CoreSim.Mechanics
         // ================================================================== queries
 
         /// <summary>Nearest hit along a ray (bodies and ground). <paramref name="filter"/> may exclude bodies.</summary>
-        public bool Raycast(Vec3 origin, Vec3 direction, double maxDistance, out SceneRayHit hit, Func<SceneBody, bool>? filter = null, bool ground = true)
+        public bool Raycast(Vec3 origin, Vec3 direction, double maxDistance, out SceneRayHit hit, Func<SceneBody, bool>? filter = null, bool ground = true) =>
+            RaycastIn(Bodies, origin, direction, maxDistance, out hit, filter, ground);
+
+        /// <summary>
+        /// [api-render] The same ray against <paramref name="among"/> only (the bodies a renderer found can be on it: a picture's
+        /// tile, a shadow's way to the light), and the ground: a frame of a sheet in 35 pieces costs what one of a single body did.
+        /// </summary>
+        public bool RaycastAmong(Vec3 origin, Vec3 direction, double maxDistance, out SceneRayHit hit, IReadOnlyList<SceneBody> among, bool ground = true) =>
+            RaycastIn(among, origin, direction, maxDistance, out hit, null, ground);
+
+        private bool RaycastIn(IReadOnlyList<SceneBody> bodies, Vec3 origin, Vec3 direction, double maxDistance, out SceneRayHit hit, Func<SceneBody, bool>? filter, bool ground)
         {
             hit = default;
             var d = direction.Normalized();
             if (d.LengthSquared < 0.5) return false;
             double best = maxDistance;
             bool found = false;
-            foreach (var b in Bodies)
+            for (int i = 0; i < bodies.Count; i++)
             {
+                var b = bodies[i];
                 var shape = b.EffectiveShape;
                 if (shape == null || (filter != null && !filter(b))) continue;
                 if (shape.Kind == ShapeKind.Points && shape.Planes.Length == 0) continue;

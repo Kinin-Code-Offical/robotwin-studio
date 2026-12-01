@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **A report's flexible bodies:** a bending body's tip deflection over the run, its largest deflection, bending moment and von Mises stress and its lowest safety factor, in the HTML report.
 - **A sheet of paper bends as it falls:** the A4 paper drop's sheet is a flexible plate 0.1 mm thick in 6 × 4 cells that flies as one sheet: the whole sheet's air (lift, drag, rotation damping, the air it carries, buoyancy, the cushion under it) is taken on its mean motion and spread over its pieces as that motion, and each piece's flapping is damped by the air on its face. Its pose, tilt and speed are its mean frame's. Where its corner meets the floor it bends: a sheet let go at 10° strikes with a corner while tilted 58° at 18.5 times its weight, against a rigid sheet's 210. The air cushion is now solved over the face from Reynolds' equation, so a sheet lying on one edge falls flat in 0.4 s instead of 1.3 s.
 - **A falling sheet lands on its air:** as a plate nears the floor or a table, the air under its face is squeezed out past its edges (Reynolds' thin film with the flow's inertia, solved implicitly) and sheared under a sliding face. A sheet falling flat is pushed by at most 3.5 times its weight, where the rigid floor stopped it within one step (the paper-drop report showed a 153 g impact); over its last half millimetre it sinks at Stefan's thin-film rate (1.740 mm/s against the law's 1.744); let go just above the floor at 1 m/s, it skates 1.02 m on its air (0.16 m without). The render records the cushion as `aero/<id>/plate-cushion`.
 - **Experiments for CI and against theory:** an experiment's folder also gets `junit.xml` (every run a test case, a missed criterion a failure with what it missed, a run that could not finish an error), and a metric's `theory` sets the measured mean beside a formula's value with the difference (a box dropped 0.2 m: √(2h/g) = 0.2019 s, measured 0.2017 s).
@@ -42,6 +43,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Replay pictures and videos of many bodies are as fast as of one:** each 16 × 16 pixel tile tests only the bodies that can be on its rays and a shadow's ray the bodies only when it passes near them, the same picture to the byte (the bending A4 sheet's 101-frame video in 1.6 s instead of 8.9 s); the paper-drop example records with the experiment's own step and takes about 13 s.
 - **The steam template's stone is 900 °C:** with the lid warming where the steam meets it (a part's own temperature field), a 600 °C stone, which soon cools in the water, sent too little steam up for a drop to fall in four of six runs a billionth of a kelvin apart (Linux's run dripped nothing in 30 s). At 900 °C every run drips back, the first drop at 7.6–9.0 s.
 - **The flow's section reads as a flow:** air the parts leave as it was is clear, the further the speed departs from it the more solid the colour, and the section is cut down to where the flow changes, instead of a box-sized wall of blue.
 - **Every machine message through the API has its own code:** a PLC's build error, STOP, load and restart, a cylinder at its end, a compressor starting and stopping, a missing air source or hydraulic unit, a limit switch, a light curtain, an injected fault, a vacuum grip lost, a pallet changed, a collision on an arm's path and the arm's own messages (overload, tracking error, unreachable target, missing input or output, grip failed, safety stop, program finished …) come with a permanent code (`plc_stop`, `cylinder_extended`, `arm_tracking_error` …, 32 in all, listed by `events.codes`) and English text, the Turkish in `message_tr`.
@@ -50,6 +52,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A flexible body is one body in the render's reports:** its pieces were rows of their own (35 for the A4 sheet) and the joints between them joints; motion, trails and contacts now take it whole (its middle, its pieces' contact forces summed) and its own joints are its bending.
 - A flexible plate drawn thinner than a millimetre bends and carries stress at its own thickness: its pieces' 1 mm collision boxes made a 0.1 mm sheet bend a thousand times too stiffly.
 - A flexible body's pieces judge their impacts against the whole body's weight, not their own (a sheet's corner piece reported a hundred times its weight).
 - A body nothing holds no longer falls asleep in mid-air: only a body that a contact pushes or a joint ties can sleep (a sheet sinking on its air cushion froze half a millimetre above the floor).

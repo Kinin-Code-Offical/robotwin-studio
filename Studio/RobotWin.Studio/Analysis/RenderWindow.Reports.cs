@@ -529,9 +529,9 @@ namespace RobotWin.Studio.Analysis
                 {
                     if (_trailCache.Count >= 6 || !seen.Add((Convert.ToInt64(Math.Round(m.PathM * 40)), Convert.ToInt64(Math.Round(m.DisplacementM * 40))))) continue;
                     var pts = RenderReports.Trail(_result, m.Id);
-                    var v = _result.Channels.Find("body/" + m.Id + "/v");
+                    var v = RenderReports.Series(_result, m.Id, "v");   // a flexible body's middle
                     var speeds = new float[pts.Length];
-                    for (int k = 0; k < pts.Length; k++) speeds[k] = v != null && k < v.Count && double.IsFinite(v[k]) ? (float)v[k] : 0f;
+                    for (int k = 0; k < pts.Length; k++) speeds[k] = v != null && k < v.Length && double.IsFinite(v[k]) ? (float)v[k] : 0f;
                     _trailSpeedMax = Math.Max(_trailSpeedMax, speeds.DefaultIfEmpty(0f).Max());
                     _trailCache.Add((m.Id, pts, speeds));
                 }
