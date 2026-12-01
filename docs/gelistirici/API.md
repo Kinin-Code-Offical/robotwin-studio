@@ -327,7 +327,7 @@ Genişletmek (C#): başka modüller parça sensörlerini `SensorRegistry.Registe
 
 | Yöntem | Parametreler | Sonuç |
 | --- | --- | --- |
-| `actuator.list` | – | dünya: her hareketli çıkış için bir tane (`type` motor / servo / joint, `modes`, motor sabitleri; şu an ne yaptığı: `angle_rad`, `speed_rad_s`, `speed_rpm`; motorun `voltage_v`, `current_a`, `winding_c`, `jammed`; servonun 0 … 180° ölçeğinde `angle_deg` ve `target_deg`) ve her PWM sürücü eleman için; araç: tekerlek/pervane motorları (sürücüleriyle) ve sürücüler |
+| `actuator.list` | – | dünya: her hareketli çıkış için bir tane (`type` motor / servo / joint, `modes`, motor sabitleri; şu an ne yaptığı: `angle_rad`, `speed_rad_s`, `speed_rpm`; motorun `voltage_v`, `current_a`, `winding_c`, `jammed`; servonun 0 … 180° ölçeğinde `angle_deg` ve `target_deg`) ve her PWM sürücü eleman için; araç: tekerlek/pervane motorları (sürücüleri, `duty`, `voltage_v`, `current_a`, çıkış milinde `speed_rpm`, `winding_c`, `jammed`, tekerleğin `detached`, pervanenin `broken` alanıyla) ve sürücüler |
 | `actuator.set` | `name`, `mode`, `value`, `max_torque?`, `supply?`=6 V | aşağıya bakın |
 | `actuator.release` | `name?` (yoksa hepsi) | `true`; denetim devreye/yazılıma geri döner |
 | `pin.write` | `board?` (nesne kimliği/adı/refdes; tek kart varsa gerekmez), `pin` ("D5", "A0", "IO21"), `mode`: `high` `low` `input` `pullup` `pwm` (`duty` 0–1, `frequency`=490) `servo` (`angle` 0–180°, 50 Hz) `release` | pin durumu |
@@ -341,7 +341,7 @@ Sürme düzeyleri:
 2. **Sürücüler**: bir PWM anahtarında (motor sürücü kanalı, uçuş kartı MOSFET'i) `mode: duty`; komut verilirken lojik girişi yok sayılır. Araçlarda tekerlek/pervane motorları refdes ile adlandırılır ve sürücülerine çözülür.
 3. **Eklemler** (dünya kipi): hareketli bir çıkışın devreyi atlayan ideal komutu: `voltage` (parçanın motor sabiti, direnci ve dişli oranından DC motorun tork–hız doğrusu), `duty` (= değer × `supply`), `speed` (çıkış milinde rad/s, `max_torque` ile sınırlı), `torque` (N·m), `angle` (servo kolu, derece, 90 = orta, servonun kendi tork/hız modeliyle sürülür).
 
-`drive.differential` (dünya) tekerlek motorlarını (yan aks) bulur, taraflarını şase çerçevesinden (taban nesnesinin +x'i ileri; varsayılan: motorların sabitlendiği nesne), tekerlek yarıçapını ve iz genişliğini takılı tekerleklerden alır, sonra çıkış mili hızlarını sürer. Açık çevrimdir: doğruluk için `odom` ile çevrimi kapatın (sarhoş teker sürtünmesi ve kayma gerçek dönüş hızını düşürür). Araç kipinde sürücülerin görev oranını ayarlar (`taraf hızı / max_speed`; tek yönlü sürücüler geri gidemez).
+`drive.differential` (dünya) tekerlek motorlarını (yan aks) bulur, taraflarını şase çerçevesinden (taban nesnesinin +x'i ileri; varsayılan: motorların sabitlendiği nesne), tekerlek yarıçapını ve iz genişliğini takılı tekerleklerden alır, sonra çıkış mili hızlarını sürer. Açık çevrimdir: doğruluk için `odom` ile çevrimi kapatın (sarhoş teker sürtünmesi ve kayma gerçek dönüş hızını düşürür). Araç kipinde sürücülerin görev oranını ayarlar (`taraf hızı / max_speed`; iz genişliği sürülen tekerleklerin aralığıdır; tek yönlü sürücüler geri gidemez).
 
 ### Uçuş (İHA, araç kipi, quadcopter)
 

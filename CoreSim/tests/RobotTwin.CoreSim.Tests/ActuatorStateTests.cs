@@ -55,5 +55,34 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal(45, (double)a["target_deg"]!, 6);
             Assert.InRange((double)a["angle_deg"]!, 40, 50);
         }
+
+        [Fact]
+        public void ARoverTurnsAtTheAskedRateAndItsWheelMotorsSayHowTheyRun()
+        {
+            // [vehicle-motor-state] drive.differential turns about the driven wheels' track (it took the body's width:
+            // 0.13 m on the line follower, ~17 % slow turns), and a vehicle's wheel motor reads like a world's
+            using var s = new ApiSession();
+            Ok(s, "world.load", "{\"example\":\"line-follower\",\"firmware\":false}");
+            var cmd = Ok(s, "drive.differential", "{\"v\":0.3,\"w\":1.0}");
+            Assert.True((double)cmd["track"]! > 0.14, "track " + cmd["track"]);
+            Ok(s, "sim.step", "{\"dt\":0.01,\"steps\":150}");
+            double w = (double)Ok(s, "object.get_pose", "{\"id\":\"vehicle\"}")["angular_velocity"]![2]!;
+            double v = (double)Ok(s, "sensor.read", "{\"name\":\"odom\"}")["linear_velocity"]![0]!;
+            _out.WriteLine($"asked w 1.0 → {w:F3} rad/s, v {v:F3} m/s");
+            Assert.InRange(w, 0.9, 1.1);
+
+            var wheels = ((JsonArray)Ok(s, "actuator.list")).Where(a => (string)a!["type"]! == "wheel-motor").ToList();
+            Assert.Equal(2, wheels.Count);
+            double left = (double)wheels.First(a => (string)a!["role"]! == "L")!["speed_rpm"]!, right = (double)wheels.First(a => (string)a!["role"]! == "R")!["speed_rpm"]!;
+            Assert.True(right > left, "the outer (right) wheel turns faster in a left turn");
+            // the wheels roll without slipping: their mean speed is the body's (r 33 mm)
+            Assert.InRange((left + right) / 2 * 2 * Math.PI / 60 * 0.033, v * 0.95, v * 1.05);
+            foreach (var a in wheels)
+            {
+                Assert.InRange((double)a!["current_a"]!, 0.03, 1.0);
+                Assert.InRange((double)a["duty"]!, 0.05, 0.95);
+                Assert.False((bool)a["jammed"]!);
+            }
+        }
     }
 }

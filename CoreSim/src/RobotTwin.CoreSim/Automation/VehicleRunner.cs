@@ -226,7 +226,7 @@ namespace RobotTwin.CoreSim.Automation
             foreach (var w in Mechanics.Wheels)
             {
                 var d = w.Motor != null ? DriverOf(w.Motor) : null;
-                list.Add(new JsonObject
+                var item = new JsonObject
                 {
                     ["name"] = w.Mount.RefDes,
                     ["type"] = "wheel-motor",
@@ -234,13 +234,16 @@ namespace RobotTwin.CoreSim.Automation
                     ["driver"] = d?.Id,
                     ["modes"] = J.Strs(d != null ? new[] { "duty", "release" } : new[] { "release" }),
                     ["commanded"] = d != null && DriverOverridden(d)
-                });
+                };
+                AddMotorState(item, w.Motor, d);
+                item["detached"] = w.Detached;
+                list.Add(item);
             }
 
             foreach (var p in Mechanics.Props)
             {
                 var d = p.Motor != null ? DriverOf(p.Motor) : null;
-                list.Add(new JsonObject
+                var item = new JsonObject
                 {
                     ["name"] = p.Mount?.RefDes ?? "M" + (p.Index + 1),
                     ["type"] = "prop-motor",
@@ -248,12 +251,46 @@ namespace RobotTwin.CoreSim.Automation
                     ["driver"] = d?.Id,
                     ["modes"] = J.Strs(new[] { "duty", "release" }),
                     ["commanded"] = d != null && DriverOverridden(d)
-                });
+                };
+                AddMotorState(item, p.Motor, d);
+                item["broken"] = p.Broken;
+                list.Add(item);
             }
 
             foreach (var d in Compiled!.Circuit.Devices.OfType<AveragedPwmDriver>())
                 list.Add(new JsonObject { ["name"] = d.Id, ["type"] = "driver", ["modes"] = J.Strs(new[] { "duty", "release" }), ["commanded"] = DriverOverridden(d) });
             return list;
+        }
+
+        /// <summary>
+        /// [vehicle-motor-state] A vehicle's motor as a bench meter reads it, as a world's motors already said: the driver's
+        /// duty, the terminal voltage and current, the output shaft's speed, the winding's temperature and a stall. The
+        /// wheel and propeller motors gave only their name and driver, so a script could not tell a stalled wheel from a
+        /// spinning one, or why the rover drove at 0.29 m/s on half duty.
+        /// </summary>
+        private static void AddMotorState(JsonObject item, DcMotor? m, AveragedPwmDriver? d)
+        {
+            if (d != null) item["duty"] = J.N(d.Duty);
+            if (m == null) return;
+            item["voltage_v"] = J.N(m.Voltage);
+            item["current_a"] = J.N(m.Current);
+            item["speed_rpm"] = J.N(m.OutputRpm);
+            item["winding_c"] = J.N(m.Thermal.TemperatureC);
+            item["jammed"] = m.Jammed;
+        }
+
+        /// <summary>
+        /// [vehicle-motor-state] The spacing of the driven wheels' contact patches across the body, the track a
+        /// differential drive turns about. drive.differential took the body's width: on the line follower 0.13 m where
+        /// its wheels stand wider, so every asked turn rate came out slower than asked.
+        /// </summary>
+        private double? WheelTrack()
+        {
+            if (Mechanics == null) return null;
+            var ys = Mechanics.Wheels.Where(w => w.Motor != null && !w.Detached).Select(w => w.Wheel.Mount.Y).ToList();
+            if (ys.Count < 2) return null;
+            double track = ys.Max() - ys.Min();
+            return track > 1e-3 ? track : (double?)null;
         }
 
         private AveragedPwmDriver ResolveDriver(string name)
@@ -292,7 +329,7 @@ namespace RobotTwin.CoreSim.Automation
         {
             if (Mechanics == null || Mechanics.Kind != VehicleKind.Rover) throw new ApiException(ApiException.Unsupported, "Not a ground vehicle");
             var a = Mechanics.Assembly;
-            double track = J.Num(p, "track") ?? a.Width;
+            double track = J.Num(p, "track") ?? WheelTrack() ?? a.Width;
             double vmax = J.Num(p, "max_speed", 0.6);
             var result = new JsonArray();
             int i = 0;

@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `actuator.list` on a vehicle says how each wheel and propeller motor runs, as a world's motors already did: the driver's `duty`, `voltage_v`, `current_a`, `speed_rpm` at the output shaft, `winding_c`, `jammed`, and a wheel's `detached` or a propeller's `broken`.
+
+### Fixed
+
+- `drive.differential` on a vehicle turns about its driven wheels' track (it took the body's width: on the line follower 0.13 m where the wheels stand 0.162 m apart, so an asked 1 rad/s turn came out about 0.83 rad/s; now 1.03).
+
 ## [0.11.0] - 2026-12-02 (Early access)
 
 ### Added
