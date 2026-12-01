@@ -95,8 +95,7 @@ namespace RobotTwin.CoreSim.Tests
         /// <summary>
         /// [vapour] Under a cold lid the steam condenses: the lid takes its latent heat (it warms far more than a lid over cold
         /// water) and the film, gathered into drops of Tate's mass (75 mg for water) a Rayleigh–Taylor wavelength apart, drips
-        /// back into the glass as the water's own particles (the first after about 16 s: the lid warms where the steam meets it
-        /// and gathers less there as it does). The water is boiling (a 600 °C
+        /// back into the glass as the water's own particles (the first after about 8 s). The water is boiling (a 900 °C
         /// steel block in it).
         /// </summary>
         [Fact]
@@ -109,7 +108,7 @@ namespace RobotTwin.CoreSim.Tests
                 {
                     var block = w.AddBody("box", 0.02, 0.02, 0.02, new WorldPose { Z = 0.0065 + 0.016 }, "steel");
                     block.MassKg = 7850 * 0.02 * 0.02 * 0.02;
-                    block.Parameters["temperature"] = "600";
+                    block.Parameters["temperature"] = "900";   // [e-render-fizik] a 600 °C one dripped in two runs of six a billionth of a kelvin apart
                 }
 
                 var p = Build(w);
@@ -143,7 +142,7 @@ namespace RobotTwin.CoreSim.Tests
                 return at3;
             }
 
-            double hot = Run(99.5, 30, out double condensed, out double dripped, out double latent, out int above, out double first);
+            double hot = Run(99.5, 20, out double condensed, out double dripped, out double latent, out int above, out double first);
             double cold = Run(20, 3, out double c0, out _, out _, out _, out _);
             double capacity = 7850 * 0.12 * 0.12 * 0.002 * RobotTwin.CoreSim.Analysis.Fem.StructuralMaterial.For("steel").SpecificHeat;
             _out.WriteLine($"3 s: the lid over boiling water {hot:F2} °C, over 20 °C water {cold:F2} °C; condensed {condensed * 1e3:F2} g (latent {latent:F1} J = {latent / capacity:F2} K of the lid); " +

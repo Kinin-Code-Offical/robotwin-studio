@@ -35,6 +35,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **The steam template's stone is 900 °C:** with the lid warming where the steam meets it (a part's own temperature field), a 600 °C stone, which soon cools in the water, sent too little steam up for a drop to fall in four of six runs a billionth of a kelvin apart (Linux's run dripped nothing in 30 s). At 900 °C every run drips back, the first drop at 7.6–9.0 s.
 - **The flow's section reads as a flow:** air the parts leave as it was is clear, the further the speed departs from it the more solid the colour, and the section is cut down to where the flow changes, instead of a box-sized wall of blue.
 - **Every machine message through the API has its own code:** a PLC's build error, STOP, load and restart, a cylinder at its end, a compressor starting and stopping, a missing air source or hydraulic unit, a limit switch, a light curtain, an injected fault, a vacuum grip lost, a pallet changed, a collision on an arm's path and the arm's own messages (overload, tracking error, unreachable target, missing input or output, grip failed, safety stop, program finished …) come with a permanent code (`plc_stop`, `cylinder_extended`, `arm_tracking_error` …, 32 in all, listed by `events.codes`) and English text, the Turkish in `message_tr`.
 - The API's event `message` is English now (it was the app's Turkish, which stays as `message_tr`); its `source` is English for the runner's own sources (compiler, physics, world, sensors, radio, solver, assembly).

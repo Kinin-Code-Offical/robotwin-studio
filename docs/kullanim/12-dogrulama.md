@@ -294,13 +294,13 @@ Blok düşerken hücre 3,3 mm'dir ve akış hâlâ gelişmektedir (cisim ivmelen
 | Aynı tekne 10° yatırılmış, 1,2 s: yük tabanda / 60 mm direkte | doğrulur / alabora | 0,6° / 139° | — | — | < 4° / > 45° |
 | 95 °C su bardağının buharı, 20 °C ve %50 oda: en yoğun sis (doymuş havanın oda havasıyla karışma çizgisinin tepesi, gizli ısıyla; üçte bir buhar) | 10,1 g/m³ | 10,0 g/m³ | −0,1 g/m³ | −1 % | ±15 % |
 | Buharın korunumu: buharlaşan = havada + sis + odaya karışan + yoğuşan | 0,093 g | 0,092 g (henüz parsel olmayan 3 mm altı pay bekler) | — | −1 % | ±2 % |
-| Kaynayan suyun üstündeki soğuk çelik kapak, 3 s: gizli ısıdan ısınma / kapağın ortalamasının fazladan ısınması (duyulur ısı da; buharın değdiği yer 42 °C'ye ısınır) | 2,50 K | 2,39 K | — | — | ≥ %80'i |
+| 900 °C'lik taşla kaynayan suyun üstündeki soğuk çelik kapak, 3 s: gizli ısıdan ısınma / kapağın ortalamasının fazladan ısınması (duyulur ısı da; buharın değdiği yer çok daha sıcak) | 3,29 K | 3,05 K | — | — | ≥ %80'i |
 | Damla kütlesi (Tate, 2π·l_c·σ·0,6/g) / aralığı (Rayleigh–Taylor 2π√2·l_c), su | 75 mg / 24 mm | 75 mg / 24 mm | — | — | tanım |
 | Furmidge eşiği, çelikteki su (temas açısı 70° ± 10°): dik duvarda kayan damla / Tate kütlesinden (75 mg) önce aktığı eğim | 7 mg / 12° | 7 mg / 12° | — | — | tanım |
 | 5 °C'lik 60 mm çelik blok, 25 °C ve %60 oda, 10 s: çiyin gizli ısısı / kuru odadaki eşine göre fazladan ısınması | eşit | 38,27 / 38,21 J | −0,06 J | −0,2 % | ±10 % |
 | Aynı blok 40 °C'ye ısıtılınca 5 s'de kuruyan çiy (10 µm'lik filmin zaman sabiti ~28 s) | %16 | %16 | — | — | ≥ %10 |
 | 25° eğik soğuk çelik kapak, 900 °C'lik blokla kaynayan su, 8 s: kapakta yoğuşanın alt kenara akan ya da oradan damlayan payı (bardağın soğuk duvarı da buğulanır) | çoğu | %90 | — | — | ≥ %60 |
-| Kaynayan su ve soğuk kapak, ısıtan blok milyarda bir kelvin farklı beş koşu: 3 s'de / 12 s'de yoğuşan (parçacıklar başka yoldan gider, toplam aynı kalır) | aynı | 0,111–0,114 / 0,272–0,274 g | — | ±1 % | ±15 % |
+| Kaynayan su ve soğuk kapak, 600 °C'lik ısıtan blok milyarda bir kelvin farklı beş koşu: 3 s'de / 12 s'de yoğuşan (parçacıklar başka yoldan gider, toplam aynı kalır) | aynı | 0,111–0,114 / 0,272–0,274 g | — | ±1 % | ±15 % |
 | Etil alkol (20 °C) ve su (60 °C) buharı, 0,5 s sonra ortalama düşey hız | çöker / yükselir | −0,009 / +0,043 m/s | — | — | < 0 / > 0,02 |
 
 Bardaktaki suyun başlangıçtaki ortalama hızı, bu testte güçsüz servoya asılı bardağın hafif sallanmasından ve PBF'nin serbest yüzeyindeki birkaç parçacığın titreşiminden gelir; render'ın 0,1 ms adımında sıkışma %0,01'e iner.

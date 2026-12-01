@@ -52,7 +52,7 @@ The inspector is made of component cards: **Position and orientation**, **Physic
 | Wind, fan, conveyor and expressions | Turbulent wind, a fan, a conveyor and forces written as expressions |
 | Terrain course, Indoor workshop | Sculpted terrain, painted floor layers |
 | Flexible bodies: ruler, plate, arch, bimetal | A steel ruler bending under the weight at its tip, an aluminium plate twisting from its corner, a curved arch and a bimetal strip that curls as it warms; the card shows deflection, moment and stress live |
-| Steam: boiling water and a cold lid | A 600 °C stone boils the water; the steam turns to visible mist, condenses on a cold lid and drips back |
+| Steam: boiling water and a cold lid | A 900 °C stone boils the water; the steam turns to visible mist, condenses on a cold lid and drips back |
 
 ## The parts of the screen
 

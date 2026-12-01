@@ -80,8 +80,9 @@ namespace RobotTwin.CoreSim.Sandbox
 
         /// <summary>Sketch of <see cref="GlassPour"/>.</summary>
         /// <summary>
-        /// [vapour] Boiling water under a cold lid: a 600 °C steel stone dropped into a glass of 99 °C water boils it (a stone
-        /// boiling, as the oldest cooks did). The steam rises, turns to a visible mist where it meets the room's air (20 °C,
+        /// [vapour] Boiling water under a cold lid: a 900 °C steel stone dropped into a glass of 99 °C water boils it (a stone
+        /// boiling, as the oldest cooks did; [e-render-fizik] a 600 °C one, which soon cools in the water, sent too little up for
+        /// the lid, warming where the steam meets it, to drip in most runs). The steam rises, turns to a visible mist where it meets the room's air (20 °C,
         /// 50 %) and clears again higher up; under the steel lid over half of the glass it condenses, warms the lid with its
         /// latent heat and drips back into the water.
         /// </summary>
@@ -110,9 +111,9 @@ namespace RobotTwin.CoreSim.Sandbox
             water.Parameters["liquid"] = "water";
             water.Parameters["temperature"] = "99";
             var stone = w.AddBody("box", 0.02, 0.02, 0.02, new WorldPose { Z = top + 0.0065 + 0.036 }, "ÇELİK");
-            stone.Name = "Kızgın taş (600 °C çelik)";
+            stone.Name = "Kızgın taş (900 °C çelik)";
             stone.MassKg = 7850 * 0.02 * 0.02 * 0.02;
-            stone.Parameters["temperature"] = "600";
+            stone.Parameters["temperature"] = "900";
             // the lid over the glass's far half, on a post beside it
             var post = w.AddBody("box", 0.012, 0.012, height + 0.006, new WorldPose { X = 0.07, Z = top }, "AHŞAP");
             post.Name = "Kapak ayağı";

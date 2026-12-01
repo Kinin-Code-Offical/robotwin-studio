@@ -52,7 +52,7 @@ Denetçi bileşen kartlarından oluşur: **Konum ve yön**, **Fizik**, nesnenin 
 | Rüzgâr, fan, konveyör ve ifadeler | Türbülanslı rüzgâr, fan, konveyör ve ifadeyle yazılan kuvvetler |
 | Arazi parkuru, Kapalı atölye | Şekillendirilmiş arazi, boyalı zemin katmanları |
 | Esnek gövdeler: cetvel, plaka, kemer, bimetal | Ucundaki ağırlıkla eğilen çelik cetvel, köşesinden burulan alüminyum plaka, eğri kemer ve ısınınca kıvrılan bimetal şerit; kart canlı sehim, moment ve gerilme gösterir |
-| Buhar: kaynayan su ve soğuk kapak | 600 °C'lik taş suyu kaynatır; buhar görünür sise döner, soğuk kapakta yoğuşur ve damla damla geri düşer |
+| Buhar: kaynayan su ve soğuk kapak | 900 °C'lik taş suyu kaynatır; buhar görünür sise döner, soğuk kapakta yoğuşur ve damla damla geri düşer |
 
 ## Ekranın bölümleri
 
