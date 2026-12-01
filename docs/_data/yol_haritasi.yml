@@ -2283,10 +2283,10 @@ asamalar:
     dis: '12.11'
   - id: api-rapor
     baslik: Tek komutla deney raporu
-    ayrinti: Grafikler, olay zaman çizelgesi, teori karşılaştırması ve yeniden üretilebilir deney dosyası; CI için JUnit ya da JSON çıktısı.
+    ayrinti: 'Grafikler, olay zaman çizelgesi, teori karşılaştırması ve yeniden üretilebilir deney dosyası; CI için JUnit ya da JSON çıktısı. 1 Aralık''ta render''ın raporu: uygulamada rapor düğmesi, API''de analysis.export tek HTML sayfası (enerji, hız, gerilme, güç grafikleri SVG olarak içinde; raporlar ve olaylar tablo; çevrimdışı açılır, yazdırılır) ya da CI için JSON yazıyor. Kalan: teori karşılaştırması, deney dosyasının raporu ve JUnit.'
     alan: API ve Headless
     oncelik: P2
-    durum: yapilacak
+    durum: kismen
     dis: 12.13, 12.17
   - id: d6-8
     baslik: Çözücü başına hata ve işlem yükü raporu
@@ -2447,16 +2447,41 @@ asamalar:
     tarih: 2026-12-01
   - id: r-cesit-2
     baslik: Render türlerinin ikinci adımı
-    ayrinti: 'Yorulma hasarının ve temas noktalarının 3B''de renklenmesi; temasların iki örnek arasındaki tepeyi de tutması; kuvvet kaplaması ve kuvvet akışı; kinematik çalışma alanı (kolun erişebildiği hacim); pilin ısınması ve devre verimi; raporların render dışa aktarımında (PDF/HTML rapor). 1 Aralık''ta raporlar API''den geliyor: analysis.report, Python sim.report(), MCP analysis_report.'
+    ayrinti: 'Temas noktalarının 3B''de gösterilmesi; temasların iki örnek arasındaki tepeyi de tutması; kuvvet kaplaması ve kuvvet akışı; kinematik çalışma alanı (kolun erişebildiği hacim); pilin ısınması ve devre verimi. Render''ın HTML raporu api-rapor''da (yazdırılınca PDF). 1 Aralık''ta raporlar API''den geliyor: analysis.report, Python sim.report(), MCP analysis_report. Yorulma hasarı 3B''de: gerilme görünümünün alan seçiminde Yorulma hasarı her düğümün Miner hasarını log ölçekte boyuyor, iğne okuyor.'
     alan: Render
     oncelik: P2
     durum: yapilacak
+  - id: r-isi
+    baslik: Isı haritası
+    ayrinti: 'Isı sekmesi 320 piksellik çıplak bir resimdi: ölçeği, etiketi yoktu. 1 Aralık''ta ısı haritası: hücreler arası yumuşak alan, gökkuşağı, ısı kamerası ya da gri renkler, °C ölçeği, en sıcak ve en soğuk nokta ile her ısı kaynağı sıcaklığıyla etiketli (etiketler birbirinin üstüne binmiyor), imlecin altındaki sıcaklık, haritada çizilen çizginin sıcaklık profili grafiği (Analysis/ThermalMap).'
+    alan: Render
+    oncelik: P1
+    durum: bitti
+    tarih: 2026-12-01
 - id: s011
   surum: '0.11'
   ad: Proje yapısı ve arayüz
   hedef: Kopyalar yerine bağlantılar, boru hattı yerine proje haritası, düğme kalabalığı yerine bileşen kartları.
   bitti_olcutu: Yeni bir kullanıcı ilk robot senaryosunu kılavuza bakmadan bitiriyor (en az 5 kişiyle kullanılabilirlik testi).
   maddeler:
+  - id: r-isi-2
+    baslik: Isı ve akış görünümünün ikinci adımı
+    ayrinti: 'Sahnede ısı kamerası kipinde her parçanın en sıcak noktası °C etiketiyle; ısı haritasında bölge kutusu (en düşük, en yüksek, ortalama); gerilme ve ısı alanlarının üstünde ağ kenarları (sonlu eleman ağı) ve hava kafesinin hücreleri; parçanın içinden kesit düzlemi (fiziğin parça içi sıcaklık alanıyla); sıvıda ve havada akış alanının kesitte renklenmesi; ısı haritasının zamanla filmi.'
+    alan: Render
+    oncelik: P2
+    durum: yapilacak
+  - id: mesh-bolge
+    baslik: 'Mesh bölgeleri: bir parçanın bir kısmı esnek'
+    ayrinti: 'Esneklik bugün bütün gövdeye veriliyor ve kafes mesh''ten değil kutu boyutundan kuruluyor. Parça düzenleyicide yüzeyler seçilip bölge yapılacak; bölgeye esneklik, malzeme ve kalınlık verilecek, kalanı rijit kalacak. Fizik bölgeyi mesh''in kendi yüzeylerinden kurar (kabuk ya da katı eleman) ve rijit kısma bağlar. Canlı menteşe, katlanan kâğıt, kumaş ve 3B yazıcı maddelerinin temeli.'
+    alan: CAD
+    oncelik: P1
+    durum: yapilacak
+  - id: canli-mentese
+    baslik: Canlı menteşe
+    ayrinti: 'Menteşe bugün iki gövde arasındaki döner eklem. Aynı parçanın ince, esnek bir bölgesinden oluşan menteşe (kapaklı kutu, klips): eğilme sertliği bölgenin kalınlığından ve malzemesinden; çevrimle yorulma (yorulma modeli var) ve aşırı açıda kırılma. mesh-bolge üzerine kurulur.'
+    alan: Fizik
+    oncelik: P2
+    durum: yapilacak
   - id: l11
     baslik: Sol ray yerine proje gezgini ve proje haritası
     ayrinti: Devreler, parçalar, robotlar, dünyalar ve çalışmalar; her belgenin durumu ve kaç yerde kullanıldığı.
@@ -2832,6 +2857,18 @@ asamalar:
   hedef: Var olan çözücülerin sınırlarını genişletmek ve her birini bağımsız referanslarla doğrulamak.
   bitti_olcutu: Her çözücünün geçerlilik sınırı, referansı ve toleransı belgede; bağımsız deneyler CI'da her sürümde koşuyor.
   maddeler:
+  - id: kumas-zar
+    baslik: Kumaş ve zar modeli
+    ayrinti: 'Plaka kafesinin hücreleri düzlem içinde rijit: düzlem içi uzama ve kayma, kendine çarpma yok. Kumaş ve zar için uzama, kayma ve eğilme sertlikleri ayrı (dokuma yönleriyle); kendine ve gövdelere çarpma, sürtünme, havayla etkileşim. Dalgalanan bir bayrak ve masaya dökülen bir örtüyle doğrulanır (d2-11).'
+    alan: Fizik
+    oncelik: P2
+    durum: yapilacak
+  - id: kagit-kat
+    baslik: Katlanan kâğıt
+    ayrinti: 'Kâğıt bugün esnek plaka: katlanınca geri açılır, kat izi kalmaz. Kafeste plastik mafsal (akma sınırını geçen kıvrım kalıcı kalır) ve mesh bölgeleriyle seçilen kat çizgileri. Kâğıt uçak, bir origami adımı ve düşen kâğıdın çırpınmasıyla doğrulanır (d2-11).'
+    alan: Fizik
+    oncelik: P2
+    durum: yapilacak
   - id: gecerlilik
     baslik: Model geçerlilik sınırları
     ayrinti: Esnek levha, yüksek kütle oranları, cisim yığınları, headless kamera; her model için sınır ve ölçümle karşılaştırma.
@@ -2902,7 +2939,7 @@ asamalar:
     kanit: 08-esnek-govdeler.md:3, :17; SharedPhysicsTests.cs:102; 12-dogrulama.md:60
   - id: d2-11
     baslik: İnce kâğıt, kumaş ve zar davranışının doğrulanması
-    ayrinti: 'Kâğıt esnek plaka olarak kurulabiliyor ama çırpınması doğrulanmadı (İnceleme 7. bölüm). Plaka hücreleri düzlemde rijit: kumaş ve zar modeli yok.'
+    ayrinti: 'Kâğıt esnek plaka olarak kurulabiliyor ama çırpınması doğrulanmadı (İnceleme 7. bölüm). Plaka hücreleri düzlemde rijit: kumaş ve zar modeli yok. Modeller kumas-zar ve kagit-kat maddelerinde.'
     alan: Fizik
     oncelik: P2
     durum: yapilacak
@@ -3413,6 +3450,12 @@ asamalar:
   hedef: Bilgisayarın bütün çekirdeklerini, vektör komutlarını ve GPU'yu kullanmak; işleri mantıksal parçalara ayırmak.
   bitti_olcutu: Katı cisim, devre ve firmware ağırlıklı dünyalar 4 çekirdekte en az 2,5 kat hızlanıyor; arayüz simülasyonu hiç bekletmiyor.
   maddeler:
+  - id: fdm-1
+    baslik: 'FDM 3B yazıcı 1: nozuldan eriyik ve katmanlar'
+    ayrinti: 'Akışkan bugün SPH sıvı parçacıkları (sıcaklık, viskozite, kaynama). Bir yazıcı için gerekenler: sıcaklıkla değişen viskoziteli eriyik (PLA, PETG, ABS), G-code''la hareket eden ısıtılmış nozul ve ekstruder (adım motorları kartın firmware''i sürer), tablaya boncuk yığma ve katmanların sıcaklıkla kaynaşması. Parçacık sayısı yüzünden bu sürümün sıvı adımı hızlanmasına dayanır.'
+    alan: Sıvı ve ısı
+    oncelik: P2
+    durum: yapilacak
   - id: f-render-hiz-2
     baslik: Render hesabının ikinci hızlanması
     ayrinti: 'e-render-hiz''in ölçümünden kalanlar. (1) Gerilme: ince parçalarda her an için ~2600 CG yinelemesi yapılıyor (24 bin serbestlik derecesi, blok Jacobi). Ya parça başına bir kez seyrek Cholesky ile çarpanlara ayrılmalı (sertlik matrisi anlar boyunca aynı) ya da cebirsel çok ızgaralı bir önkoşullayıcı kullanılmalı. (2) Hava kafesi bellek bant genişliğine dayanıyor: açık hücreler için yazılmış özel yol hızlandırmadı. Tek dizide yerinde akış (AA düzeni) okuma ve yazmayı yarıya indirir. (3) Sıvı adımı: 41 bin parçacık 0,1 ms''de, 0,1 s başına 18 s sürüyor.'
@@ -3554,6 +3597,12 @@ asamalar:
   ad: Ertelenenler ve büyük genişlemeler
   hedef: Yeni yonga emülatörleri, yeni fizik alanları, yeni protokoller ve platformlar; önceki aşamalar bitince.
   maddeler:
+  - id: fdm-2
+    baslik: 'FDM 3B yazıcı 2: soğuma, çarpılma ve basılan parça'
+    ayrinti: 'Boncukların soğuması (fan, tabla ısısı), ısıl gerilmeden çarpılma ve tabladan kalkma; basılan şeklin katı bir gövdeye dönmesi (katman yönünde zayıf malzeme) ve dünyada kullanılması. Ölçülerek basılmış bir parçayla doğrulanır.'
+    alan: Sıvı ve ısı
+    oncelik: P3
+    durum: yapilacak
   - id: emulator
     baslik: RP2040 ve STM32 yonga emülatörleri
     ayrinti: Cortex-M çekirdeği (M0+, M3, M4F) ve yongaların çevre birimleri; Pico'nun USB'si. Pico, Pico W, Blue Pill ve Nucleo-F401RE bugün hızlı modun Arduino modelinde çalışıyor; başlangıcı wip/stm32-cortexm dalında.

@@ -399,6 +399,25 @@ namespace RobotTwin.CoreSim.Analysis.Reports
 
         // ------------------------------------------------------------------ fatigue
 
+        /// <summary>
+        /// [r-cesit-2] Miner's damage at every node of a solved part over its frames (1 = it breaks once the recorded loads have
+        /// been through once), what the render colours the part by; empty for a part with fewer than two frames.
+        /// </summary>
+        public static float[] FatigueDamage(StressResult st)
+        {
+            if (st.Frames.Count < 2 || st.NodeCount == 0) return Array.Empty<float>();
+            var m = StructuralMaterial.For(st.Material);
+            var damage = new float[st.NodeCount];
+            var history = new double[st.Frames.Count];
+            for (int n = 0; n < st.NodeCount; n++)
+            {
+                for (int k = 0; k < st.Frames.Count; k++) history[k] = n < st.Frames[k].VonMises.Length ? st.Frames[k].VonMises[n] : 0;
+                damage[n] = (float)Fem.Fatigue.Damage(m, history, out _, out _);
+            }
+
+            return damage;
+        }
+
         public static List<FatigueRow> Fatigue(AnalysisResult r)
         {
             var rows = new List<FatigueRow>();

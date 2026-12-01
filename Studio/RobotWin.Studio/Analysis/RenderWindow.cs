@@ -59,6 +59,7 @@ namespace RobotWin.Studio.Analysis
         private readonly ProgressBar _progress = new ProgressBar { Height = 4, Maximum = 1, Margin = new Thickness(0, 0, 0, 6) };
         private readonly TextBlock _status = new TextBlock { TextWrapping = TextWrapping.Wrap };
         private readonly Button _csv = new Button { IsEnabled = false, ToolTip = "Tüm kanallar CSV" };
+        private readonly Button _report = new Button { IsEnabled = false, ToolTip = "HTML raporu: grafikler, raporların tabloları ve olaylar tek sayfada" };   // [api-rapor]
         private readonly Button _save = new Button { IsEnabled = false, ToolTip = "Kaydet (.rwanalysis)" };
         private readonly Button _open = new Button { ToolTip = "Kayıtlı render'ı aç…" };
 
@@ -71,7 +72,7 @@ namespace RobotWin.Studio.Analysis
         private readonly ComboBox _speed = new ComboBox { Width = 72 };
         private readonly Slider _timeline = new Slider { Minimum = 0, Maximum = 1, IsMoveToPointEnabled = true, VerticalAlignment = VerticalAlignment.Center };
         private readonly ComboBox _mode = new ComboBox { Width = 210 };
-        private readonly ComboBox _vibration = new ComboBox { Width = 190, Margin = new Thickness(0, 6, 0, 0), HorizontalAlignment = HorizontalAlignment.Left, ToolTip = "Doğal frekans analizi yapıldıysa bir kipin şekli: genliğe göre renkli, oynatırken titreşir" };   // [modal]
+        private readonly ComboBox _vibration = new ComboBox { Width = 190, Margin = new Thickness(0, 6, 0, 0), HorizontalAlignment = HorizontalAlignment.Left, ToolTip = "Gösterilen alan: gerilme, yorulma hasarı ya da (doğal frekanslar çözüldüyse) bir kipin şekli" };   // [modal] [r-cesit-2]
         private readonly ComboBox _scale = new ComboBox { Width = 190, ToolTip = "Renk ölçeğinin aralığı: render'ın en yükseği, malzemenin akma sınırı ya da elle verilen sabit aralık (renderlar aynı ölçekte karşılaştırılır)" };
 
         // [colour-scale] the scale of the coloured result, on the view's top right
@@ -104,7 +105,9 @@ namespace RobotWin.Studio.Analysis
         private readonly LinePlot _stressPlot = new LinePlot { Title = "Parçaların en yüksek von Mises gerilmesi" };
         private readonly StackPanel _partList = new StackPanel();
         private readonly ComboBox _heatPart = new ComboBox { MinWidth = 160 };
-        private readonly Image _heat = new Image { Stretch = Stretch.Uniform };
+        private readonly ThermalMap _thermalMap = new ThermalMap();   // [r-isi]
+        private readonly ComboBox _heatPalette = new ComboBox { MinWidth = 130, Margin = new Thickness(6, 0, 0, 0), ToolTip = "Isı haritasının renkleri" };
+        private readonly LinePlot _profilePlot = new LinePlot { Title = "Çizgi boyunca sıcaklık (A → B)", XLabel = "mm" };
         private readonly LinePlot _heatPlot = new LinePlot { Title = "Sıcaklık" };
         private readonly TextBox _log = new TextBox { IsReadOnly = true, TextWrapping = TextWrapping.Wrap, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, BorderThickness = new Thickness(0) };
 
@@ -250,6 +253,9 @@ namespace RobotWin.Studio.Analysis
         public void SetAirFlow(bool on) => _aero.IsChecked = on;
 
         public void SetColourMode(int mode) => _mode.SelectedIndex = Math.Max(0, Math.Min(_mode.Items.Count - 1, mode));
+
+        /// <summary>[r-cesit-2] The stress view's field: 0 the stress, 1 the fatigue damage, 2… a mode shape.</summary>
+        public void SetStressField(int field) => _vibration.SelectedIndex = Math.Max(0, Math.Min(_vibration.Items.Count - 1, field));
 
         /// <summary>Jumps the replay to a time (s from the start of the render).</summary>
         public void SeekTo(double t) => Seek(t);
@@ -415,7 +421,7 @@ namespace RobotWin.Studio.Analysis
             panel.Children.Add(BuildSlots());   // [r-yuvalar] shown from the second result on
             panel.Children.Add(_render);
             var files = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 8, 0, 0) };
-            foreach (var (b, icon) in new[] { (_open, "I.Folder"), (_save, "I.Save"), (_csv, "I.Export"), (_export, "I.Picture") })
+            foreach (var (b, icon) in new[] { (_open, "I.Folder"), (_save, "I.Save"), (_csv, "I.Export"), (_report, "I.Sheet"), (_export, "I.Picture") })
             {
                 b.Style = (Style)Application.Current.FindResource("Btn.Icon");
                 b.Content = new RobotWin.Studio.Theme.Icon { Data = (Geometry)Application.Current.FindResource(icon), Size = 16 };
@@ -424,6 +430,7 @@ namespace RobotWin.Studio.Analysis
             }
 
             _csv.Click += (_, _) => ExportCsv();
+            _report.Click += (_, _) => ExportReport();
             _save.Click += (_, _) => Save();
             _open.Click += (_, _) => Open();
             panel.Children.Add(files);
@@ -492,7 +499,7 @@ namespace RobotWin.Studio.Analysis
             _cancel = new CancellationTokenSource();
             var token = _cancel.Token;
             _render.Content = "İptal et";
-            _csv.IsEnabled = _save.IsEnabled = false;
+            _csv.IsEnabled = _report.IsEnabled = _save.IsEnabled = false;
             _status.Text = "Render başlıyor…";
             string shownPhase = string.Empty;
             var phaseClock = System.Diagnostics.Stopwatch.StartNew();
@@ -704,6 +711,7 @@ namespace RobotWin.Studio.Analysis
             AttachFieldScale(_scaleControls);   // [r-alanlar] logarithmic, threshold (Analysis/RenderWindow.Scale.cs)
             // [modal] the stress, or one of the parts' natural modes
             _vibration.Items.Add("Gerilme");
+            _vibration.Items.Add("Yorulma hasarı");   // [r-cesit-2] index 1; the modes from 2
             for (int k = 1; k <= 6; k++) _vibration.Items.Add($"Kip {k}");
             _vibration.SelectedIndex = 0;
             _vibration.SelectionChanged += (_, _) => Seek(_t);
@@ -863,14 +871,32 @@ namespace RobotWin.Studio.Analysis
             _tabs.Items.Add(new TabItem { Header = "Parçalar · gerilme", Content = parts });
 
             var heat = new DockPanel { Margin = new Thickness(6) };
-            var heatLeft = new DockPanel { Width = 320, Margin = new Thickness(0, 0, 6, 0) };
-            DockPanel.SetDock(_heatPart, Dock.Top);
-            heatLeft.Children.Add(_heatPart);
-            heatLeft.Children.Add(new Border { Background = Res("B.Base"), Child = _heat, Margin = new Thickness(0, 6, 0, 0) });
+            // [r-isi] the thermal map (palette, labelled hot and cold points, sources, a profile line) beside its two charts
+            var heatLeft = new DockPanel { Width = 560, Margin = new Thickness(0, 0, 6, 0) };
+            var heatBar = new StackPanel { Orientation = Orientation.Horizontal };
+            heatBar.Children.Add(_heatPart);
+            foreach (var name in new[] { "Gökkuşağı", "Isı kamerası", "Gri" }) _heatPalette.Items.Add(name);
+            _heatPalette.SelectedIndex = 0;
+            _heatPalette.SelectionChanged += (_, _) => _thermalMap.Palette = (ThermalMap.MapPalette)Math.Max(0, _heatPalette.SelectedIndex);
+            heatBar.Children.Add(_heatPalette);
+            DockPanel.SetDock(heatBar, Dock.Top);
+            heatLeft.Children.Add(heatBar);
+            heatLeft.Children.Add(new Border { Background = Res("B.Base"), Child = _thermalMap, Margin = new Thickness(0, 6, 0, 0) });
             DockPanel.SetDock(heatLeft, Dock.Left);
             heat.Children.Add(heatLeft);
-            heat.Children.Add(_heatPlot);
-            _heatPart.SelectionChanged += (_, _) => ShowHeatPlot();
+            var heatCharts = new Grid();
+            heatCharts.RowDefinitions.Add(new RowDefinition());
+            heatCharts.RowDefinitions.Add(new RowDefinition());
+            Grid.SetRow(_profilePlot, 1);
+            heatCharts.Children.Add(_heatPlot);
+            heatCharts.Children.Add(_profilePlot);
+            heat.Children.Add(heatCharts);
+            _thermalMap.ProfileChanged += ShowProfile;
+            _heatPart.SelectionChanged += (_, _) =>
+            {
+                ShowHeatPlot();
+                ShowThermalMap(_t);
+            };
             _heatPlot.Seek += Seek;
             _tabs.Items.Add(new TabItem { Header = "Isı", Content = heat });
 
@@ -896,7 +922,7 @@ namespace RobotWin.Studio.Analysis
             _vapour.IsEnabled = r.Vapour != null;
             _playback.Cables = r.Cables;
             if (r.AeroFrames.Count > 0) _air.IsChecked = true;   // the air was computed: show it
-            _csv.IsEnabled = _save.IsEnabled = _export.IsEnabled = true;
+            _csv.IsEnabled = _report.IsEnabled = _save.IsEnabled = _export.IsEnabled = true;
             _status.Text = $"{r.SimulatedSeconds:0.###} s hesaplandı: {r.Channels.Count} kare × {r.Channels.Channels.Count} kanal, {r.Stress.Count} parçada {r.Stress.Sum(x => x.Frames.Count)} gerilme çözümü, {r.AeroFrames.Count} akış karesi; {r.WallSeconds:0.0} s sürdü."
                 + (r.HaltReason.Length > 0 ? " Durdu: " + r.HaltReason : string.Empty)
                 + (r.StepCheck is { } sc ? "\n" + StepCheckLine(sc) : string.Empty)
@@ -1236,8 +1262,12 @@ namespace RobotWin.Studio.Analysis
             bool stressMode = _mode.SelectedIndex == 0;
             _scaleControls.Visibility = _mode.SelectedIndex is 0 or 3 or 4 ? Visibility.Visible : Visibility.Collapsed;
             _fixedRange.Visibility = _scale.SelectedIndex == 2 && (!stressMode || _vibration.SelectedIndex == 0) ? Visibility.Visible : Visibility.Collapsed;
-            _vibration.Visibility = stressMode && _result?.Stress.Any(st => st.Modal != null && st.Modal.Shapes.Count > 0) == true ? Visibility.Visible : Visibility.Collapsed;   // [modal]
+            _vibration.Visibility = stressMode && _result?.Stress.Any(st => st.Frames.Count > 1 || st.Modal != null && st.Modal.Shapes.Count > 0) == true ? Visibility.Visible : Visibility.Collapsed;   // [modal] [r-cesit-2]
             _unit.Visibility = stressMode ? Visibility.Visible : Visibility.Collapsed;
+            // [r-cesit-2] the fatigue damage has its own log scale: the stress's range, unit, log and threshold stay out of it
+            bool damage = stressMode && _vibration.SelectedIndex == 1;
+            _scale.Visibility = _logScale.Visibility = _thresholdRow.Visibility = damage ? Visibility.Collapsed : Visibility.Visible;
+            if (damage) _unit.Visibility = _fixedRange.Visibility = Visibility.Collapsed;
             _scaleUnit.Text = _thresholdUnit.Text = stressMode ? StressUnit().Unit : _mode.SelectedIndex == 3 ? "°C" : "A";
 
             _plot.Cursor = t;
@@ -1246,26 +1276,43 @@ namespace RobotWin.Studio.Analysis
             _stressPlot.Refresh();
             _heatPlot.Cursor = t;
             _heatPlot.Refresh();
+            ShowThermalMap(t);
+        }
+
+        /// <summary>[r-isi] The chosen part's thermal map at the frame for time <paramref name="t"/>.</summary>
+        private void ShowThermalMap(double t)
+        {
             if (_heatPart.SelectedItem is ComboBoxItem { Tag: ThermalResult th } && th.Frames.Count > 0)
             {
                 int f = 0;
                 for (int k = 0; k < th.Times.Count; k++)
                     if (th.Times[k] <= t + 1e-9) f = k;
-                _heat.Source = HeatImage.Render(th, f);
+                _thermalMap.Show(th, f);
             }
+            else _thermalMap.Show(null, 0);
+        }
+
+        /// <summary>[r-isi] The temperature along the map's line.</summary>
+        private void ShowProfile()
+        {
+            var (mm, c) = _thermalMap.Profile();
+            _profilePlot.Series.Clear();
+            if (mm.Length > 1) _profilePlot.Series.Add(new PlotSeries { Name = "A → B", Unit = "°C", X = mm, Y = c, Color = LinePlot.Palette[3] });
+            _profilePlot.Refresh();
         }
 
         private void StressOverlay(Model3DGroup g, int i, double time, List<string> hidden, StringBuilder legend)
         {
             if (_result == null || _result.Stress.Count == 0) return;
-            int modeIx = _vibration.SelectedIndex - 1;   // [modal] −1: the stress
+            int modeIx = _vibration.SelectedIndex - 2;   // [modal] −2: the stress, −1: the fatigue damage
             bool vib = modeIx >= 0;
+            bool fatigue = _vibration.SelectedIndex == 1;   // [r-cesit-2]
             var modeLines = new List<string>();
             bool yield = _scale.SelectedIndex == 1;
             // [r-alanlar] the one stress scale of this frame, the flexible bodies' too; log; the threshold (Analysis/RenderWindow.Scale.cs)
             var scale = StressScale(i, time, out bool fixedRange);
             double low = scale.Low, high = scale.High;
-            double thr = vib ? double.NaN : Threshold(StressUnit().Factor);
+            double thr = vib || fatigue ? double.NaN : Threshold(StressUnit().Factor);
             _fieldShown = (low, high, StressUnit().Factor);
             string worst = string.Empty;
             double worstRatio = -1;
@@ -1280,12 +1327,19 @@ namespace RobotWin.Studio.Analysis
                     modeLines.Add($"{st.Name}: {st.Modal.Frequencies[modeIx]:0.#} Hz");
                 }
 
+                if (fatigue)
+                {
+                    // the damage field on the frame's deformed shape: each node's Miner damage on the log scale
+                    if (FatigueField(st) is not { } field) continue;
+                    f = new StressFrame { Time = f.Time, VonMises = field.Shade, MaxVonMises = 1, MaxDisplacement = f.MaxDisplacement, Displacement = f.Displacement };
+                }
+
                 if (f.VonMises.Length < st.NodeCount) continue;
                 var pose = AnalysisRun.RecordedPose(_result.Channels, st.ObjectId, i);
                 if (pose == null) continue;
                 var (pos, q, _) = pose.Value;
                 double vlo = vib || yield ? 0 : low, vhi = vib ? 1 : yield ? Math.Max(1, st.Yield) : high;
-                double U(double v) => vib ? TextureU(Math.Clamp(v, 0, 1)) : TextureU(Frac(v, vlo, vhi, thr));
+                double U(double v) => vib || fatigue ? TextureU(Math.Clamp(v, 0, 1)) : TextureU(Frac(v, vlo, vhi, thr));
                 double maxDisp = vib ? f.MaxDisplacement : st.Frames.Max(x => x.MaxDisplacement);
                 double size = 0;
                 for (int n = 0; n < st.NodeCount; n++) size = Math.Max(size, st.Node(n).Length);
@@ -1328,13 +1382,19 @@ namespace RobotWin.Studio.Analysis
                 _stressModels[model] = st;   // [r-deger]
                 g.Children.Add(model);
                 hidden.Add(st.ObjectId);
-                if (vib) continue;
+                if (vib || fatigue) continue;
                 double ratio = f.MaxVonMises / Math.Max(1, st.Yield);
                 if (ratio > worstRatio)
                 {
                     worstRatio = ratio;
                     worst = $"{st.Name}: σ = {StressText(f.MaxVonMises)} (akmanın %{ratio * 100:0.#}'i)";
                 }
+            }
+
+            if (fatigue)
+            {
+                FatigueLegend(legend);
+                return;
             }
 
             if (vib)
@@ -1856,6 +1916,31 @@ namespace RobotWin.Studio.Analysis
 
         /// <summary>Saves the shown result to a file (snapshot runs: --render-save).</summary>
         public void SaveResult(string path) => _result?.Save(path);
+
+        /// <summary>[api-rapor] The render as one HTML page: the charts, the reports' tables and the events, opened when written.</summary>
+        private void ExportReport()
+        {
+            if (_result == null) return;
+            var dlg = new SaveFileDialog { Filter = RobotWin.Studio.Shell.Lang.Filter("HTML raporu (*.html)|*.html"), FileName = _world.Title + "-" + RobotWin.Studio.Shell.Lang.T("rapor") + ".html", DefaultExt = ".html" };
+            if (dlg.ShowDialog(this) != true) return;
+            WriteReport(dlg.FileName);
+            _status.Text = RobotWin.Studio.Shell.Lang.T("Rapor yazıldı: ") + dlg.FileName;
+            try
+            {
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(dlg.FileName) { UseShellExecute = true });
+            }
+            catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+            {
+                // no browser for .html: the file is written all the same
+            }
+        }
+
+        /// <summary>Writes the HTML report in the app's language (Turkish, or English for every other language).</summary>
+        public void WriteReport(string path)
+        {
+            if (_result == null) return;
+            File.WriteAllText(path, RobotTwin.CoreSim.Analysis.Reports.AnalysisReport.Html(_result, RobotWin.Studio.Shell.Lang.Current != "tr", Friendly), new UTF8Encoding(false));
+        }
 
         private void ExportCsv()
         {

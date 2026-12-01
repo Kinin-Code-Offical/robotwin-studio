@@ -464,6 +464,56 @@ namespace RobotWin.Studio.Analysis
 
         // ================================================================ the trails in the replay
 
+        private AnalysisResult? _fatigueFor;
+        private readonly Dictionary<StressResult, (float[] Damage, float[] Shade)> _fatigueFields = new Dictionary<StressResult, (float[], float[])>();
+        private (string Part, double Damage) _fatigueWorst;
+        private double _fatigueLogHigh;
+
+        /// <summary>Decades of damage the colour spans below the worst node's (a part a million times safer is blue).</summary>
+        private const double FatigueDecades = 6;
+
+        /// <summary>
+        /// [r-cesit-2] A solved part's fatigue damage at every node and its shade on the render's log scale (the worst node of
+        /// the render red, six decades below it blue), worked out once a render; null for a part with too few frames.
+        /// </summary>
+        private (float[] Damage, float[] Shade)? FatigueField(StressResult st)
+        {
+            if (_result == null) return null;
+            if (!ReferenceEquals(_fatigueFor, _result))
+            {
+                _fatigueFor = _result;
+                _fatigueFields.Clear();
+                _fatigueWorst = (string.Empty, 0);
+                var raw = new List<(StressResult St, float[] Damage)>();
+                foreach (var part in _result.Stress)
+                {
+                    var d = RenderReports.FatigueDamage(part);
+                    if (d.Length == 0) continue;
+                    raw.Add((part, d));
+                    double peak = d.Max();
+                    if (peak > _fatigueWorst.Damage) _fatigueWorst = (part.Name, peak);
+                }
+
+                _fatigueLogHigh = _fatigueWorst.Damage > 0 ? Math.Log10(_fatigueWorst.Damage) : 0;
+                double low = _fatigueLogHigh - FatigueDecades;
+                foreach (var (part, d) in raw)
+                    _fatigueFields[part] = (d, d.Select(v => v > 0 ? (float)Math.Clamp((Math.Log10(v) - low) / FatigueDecades, 0, 1) : 0f).ToArray());
+            }
+
+            return _fatigueFields.TryGetValue(st, out var field) ? field : null;
+        }
+
+        /// <summary>[r-cesit-2] What the fatigue colours mean, the most damaged part and the scale.</summary>
+        private void FatigueLegend(System.Text.StringBuilder legend)
+        {
+            legend.AppendLine("Renk: yorulma hasarı (Miner kuralı, log ölçek; 1 = kırılma), kayıttaki yükler tekrarlandıkça");
+            if (_fatigueWorst.Damage > 0)
+                legend.AppendLine($"En hasarlı: {_fatigueWorst.Part}, hasar {_fatigueWorst.Damage.ToString("0.##E+0", CultureInfo.InvariantCulture)} ({N(1 / _fatigueWorst.Damage, "0.##E+0")} tekrarda kırılır)");
+            else legend.AppendLine("Hasar yok: yükler yorulma sınırının altında");
+            _colorBar.Show("Yorulma hasarı", _fatigueLogHigh - FatigueDecades, _fatigueLogHigh, LinePlot.Heat,
+                v => Math.Pow(10, v).ToString("0.#E+0", CultureInfo.InvariantCulture));
+        }
+
         /// <summary>[r-cesit] The moving bodies' paths up to now, thin tubes coloured by speed: one a way gone (at most six).</summary>
         private void TrailsOverlay(Model3DGroup g, int i, System.Text.StringBuilder legend)
         {

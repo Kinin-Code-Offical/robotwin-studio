@@ -48,6 +48,26 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         [Fact]
+        public void EveryNodesDamageIsTheWorstNodesAtMost()
+        {
+            // a part loaded harder at one end: the damage field peaks where the stress does, and its peak is the part's damage
+            var st = new StressResult { ObjectId = "O1", Name = "Kol", Material = "PLA" };
+            st.Nodes = new float[] { 0, 0, 0, 0.1f, 0, 0, 0.2f, 0, 0 };
+            for (int k = 0; k < 40; k++)
+            {
+                double s = (k % 2 == 0 ? 1 : 0.1) * 30e6;   // 30 MPa on and off
+                st.Frames.Add(new StressFrame { Time = k * 0.01, VonMises = new[] { (float)s, (float)(s * 0.5), (float)(s * 0.1) } });
+            }
+
+            var d = RenderReports.FatigueDamage(st);
+            Assert.Equal(3, d.Length);
+            Assert.True(d[0] > d[1] && d[1] > d[2], string.Join(", ", d));
+            var whole = RobotTwin.CoreSim.Analysis.Fem.Fatigue.Evaluate(RobotTwin.CoreSim.Analysis.Fem.StructuralMaterial.For("PLA"), st);
+            Assert.Equal(whole.Damage, d[0], 3);
+            Assert.Empty(RenderReports.FatigueDamage(new StressResult()));
+        }
+
+        [Fact]
         public void TheCarsBatteryFeedsItsMotors()
         {
             var r = AnalysisRun.Run(WorldExamples.CarDetailed(PartLibrary.Default),

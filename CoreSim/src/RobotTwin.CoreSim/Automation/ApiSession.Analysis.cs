@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using System.Text;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Threading;
 using RobotTwin.CoreSim.Analysis;
@@ -77,6 +80,7 @@ namespace RobotTwin.CoreSim.Automation
                     ["frames"] = new JsonArray(s.Frames.Select(f => (JsonNode)new JsonObject { ["time"] = J.N(f.Time), ["max_von_mises_pa"] = J.N(f.MaxVonMises) }).ToArray()),
                 }).ToArray()));
             Add("analysis.report", "{kinds?: [motion, joints, contacts, fatigue, spectrum, energy, power] = all} → {motion:[…], joints:[…], …}", p => Report(AnalysisOrThrow(), p));
+            Add("analysis.export", "{path, format?: html | json (from the extension), language?: en | tr = en} → {path, format, bytes}", p => Export(AnalysisOrThrow(), p));
         }
 
         private static readonly string[] ReportKinds = { "motion", "joints", "contacts", "fatigue", "spectrum", "energy", "power" };
@@ -138,6 +142,47 @@ namespace RobotTwin.CoreSim.Automation
             }
 
             return o;
+        }
+
+        /// <summary>
+        /// [api-rapor] The last analysis as a file: an HTML page (the charts drawn in it, the reports as tables, the events) to
+        /// read, keep or print, or JSON (the summary, every report and the events) for a CI job to check.
+        /// </summary>
+        private JsonNode Export(AnalysisResult r, JsonObject? p)
+        {
+            string path = J.Str(p, "path") ?? throw ApiException.BadParam("path", "a file to write, .html or .json");
+            string format = (J.Str(p, "format") ?? (path.EndsWith(".json", StringComparison.OrdinalIgnoreCase) ? "json" : "html")).ToLowerInvariant();
+            string language = J.Str(p, "language") ?? "en";
+            if (language != "en" && language != "tr") throw ApiException.BadParam("language", "en or tr");
+            var world = (R as WorldRunner)?.World;
+            string Name(string key)
+            {
+                int cut = key.IndexOfAny(new[] { ':', '/' });
+                var o = world?.Find(cut > 0 ? key.Substring(0, cut) : key);
+                return o == null ? key : cut > 0 ? o.Name + " · " + key.Substring(cut + 1) : o.Name;
+            }
+
+            string text = format switch
+            {
+                "html" => AnalysisReport.Html(r, language == "en", Name),
+                "json" => new JsonObject
+                {
+                    ["world"] = r.WorldTitle,
+                    ["simulated_s"] = J.N(r.SimulatedSeconds),
+                    ["took_s"] = J.N(r.WallSeconds),
+                    ["cancelled"] = r.Cancelled,
+                    ["halted"] = r.HaltReason.Length > 0 ? r.HaltReason : null,
+                    ["samples"] = r.Channels.Count,
+                    ["channels"] = r.Channels.Channels.Count,
+                    ["reports"] = Report(r, null),
+                    ["events"] = new JsonArray(r.Events.Select(e => (JsonNode)new JsonObject { ["time"] = J.N(e.Time), ["source"] = e.Source, ["kind"] = e.Kind, ["code"] = e.Code, ["message"] = e.Message }).ToArray()),
+                }.ToJsonString(new JsonSerializerOptions { WriteIndented = true }),
+                _ => throw ApiException.BadParam("format", "html or json"),
+            };
+            string full = SafePath(path, format == "json" ? ".json" : ".html");
+            if (Path.GetDirectoryName(full) is { Length: > 0 } folder) Directory.CreateDirectory(folder);
+            File.WriteAllText(full, text, new UTF8Encoding(false));
+            return new JsonObject { ["path"] = full, ["format"] = format, ["bytes"] = new FileInfo(full).Length };
         }
 
         private static JsonArray Rows<T>(IEnumerable<T> rows, Func<T, JsonObject> row) => new JsonArray(rows.Select(x => (JsonNode)row(x)).ToArray());

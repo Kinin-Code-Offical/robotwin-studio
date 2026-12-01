@@ -145,15 +145,19 @@ namespace RobotWin.Studio.Pages
             int rr = Array.IndexOf(args, "--render-reports");   // [r-cesit] --render-reports Motion,Energy,…
             if (rr >= 0 && rr + 1 < args.Length) w.SetReports(args[rr + 1].Split(','));
             int rt = Array.IndexOf(args, "--render-tab");   // [r-cesit] --render-tab Hareket: that result tab shown
+            int rh = Array.IndexOf(args, "--render-report");   // [api-rapor] --render-report out.html: the render's HTML report written too
             void Tab()
             {
                 if (rt >= 0 && rt + 1 < args.Length) w.ShowTab(args[rt + 1]);
+                if (rh >= 0 && rh + 1 < args.Length) w.WriteReport(args[rh + 1]);
             }
 
             int fl = Array.IndexOf(args, "--render-flow");   // [r-akiskan] --render-flow lines,cut
             if (fl >= 0 && fl + 1 < args.Length) w.SetFlowView(args[fl + 1].Contains("lines"), args[fl + 1].Contains("cut"));   // [e-render-hiz] the air flow on where it would start off
             int at = Array.IndexOf(args, "--render-at");
             double seek = at >= 0 && at + 1 < args.Length && double.TryParse(args[at + 1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double sv) ? sv : secs / 2;
+            int sf = Array.IndexOf(args, "--render-field");   // [r-cesit-2] --render-field 1: the fatigue damage (0 stress, 2… a mode)
+            if (sf >= 0 && sf + 1 < args.Length && int.TryParse(args[sf + 1], out int fv)) w.SetStressField(fv);
             int mi = Array.IndexOf(args, "--render-mode");
             int mode = mi >= 0 && mi + 1 < args.Length && int.TryParse(args[mi + 1], out int mv) ? mv : 0;
             // [colour-scale] --render-scale <0|1|2>[:low:high[:unit]], e.g. 2:0:50:MPa (a fixed range)

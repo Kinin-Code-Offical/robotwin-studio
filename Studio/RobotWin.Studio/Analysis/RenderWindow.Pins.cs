@@ -204,7 +204,13 @@ namespace RobotWin.Studio.Analysis
             var inv = CultureInfo.InvariantCulture;
             if (_mode.SelectedIndex == 0 && p.Stress is { } st && st.Frames.Count > 0)
             {
-                int modeIx = _vibration.SelectedIndex - 1;
+                if (_vibration.SelectedIndex == 1 && FatigueField(st) is { } field)   // [r-cesit-2] the damage there
+                {
+                    double d = Interpolate(field.Damage, p, st.NodeCount);
+                    if (double.IsFinite(d)) return "D " + d.ToString("0.##E+0", inv) + " (" + Shell.Lang.T("yorulma hasarı") + ")";
+                }
+
+                int modeIx = _vibration.SelectedIndex - 2;
                 var f = modeIx >= 0 && st.Modal != null && st.Modal.Shapes.Count > modeIx ? ModeFrame(st.Modal.Shapes[modeIx], st.NodeCount, time) : st.Frames.OrderBy(x => Math.Abs(x.Time - time)).First();
                 double v = Interpolate(f.VonMises, p, st.NodeCount);
                 if (double.IsFinite(v)) return modeIx >= 0 ? (v * 100).ToString("0", inv) + " % (" + Shell.Lang.T("kip genliği") + ")" : "σ " + StressText(v);

@@ -292,6 +292,10 @@ class RobotWinClient:
         """The render's reports of the last analysis (motion, joints, contacts, fatigue, spectrum, energy, power; all without kinds)."""
         return self.call("analysis.report", **({"kinds": list(kinds)} if kinds else {}))
 
+    def export(self, path: str, language: str = "en") -> dict:
+        """Writes the last analysis as an HTML page (charts, reports, events) or, for a .json path, as JSON for CI."""
+        return self.call("analysis.export", path=path, language=language)
+
     def temperatures(self) -> List[dict]:
         """Every object's temperature (°C): [{id, name, temperature_c}]."""
         return self.call("thermal.list")

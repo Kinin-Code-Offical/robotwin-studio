@@ -19,6 +19,7 @@ namespace RobotWin.Studio.Analysis
         private const int ScaleFrame = 3;
 
         private readonly CheckBox _logScale = new CheckBox { Content = "Logaritmik", Foreground = Brushes.White, Margin = new Thickness(0, 6, 0, 0), ToolTip = "Ölçek onlu adımlarla: on kat küçük değerler de renk alır (en alt, en üstün on binde biri)" };
+        private readonly StackPanel _thresholdRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 0) };
         private readonly TextBox _threshold = new TextBox { Width = 60, ToolTip = "Eşik: altındaki değerler gri (boş: eşik yok)" };
         private readonly TextBlock _thresholdUnit = new TextBlock { Foreground = Brushes.White, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 0, 0) };
         private static readonly Color Neutral = Color.FromRgb(0x5A, 0x5A, 0x60);
@@ -28,7 +29,7 @@ namespace RobotWin.Studio.Analysis
         private void AttachFieldScale(StackPanel controls)
         {
             _logScale.Click += (_, _) => Seek(_t);
-            var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 0) };
+            var row = _thresholdRow;
             row.Children.Add(new TextBlock { Text = "Eşik", Foreground = Brushes.White, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) });
             row.Children.Add(_threshold);
             row.Children.Add(_thresholdUnit);

@@ -69,5 +69,41 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True((double)two["energy"]!["potential_change_j"]! < 0, "the box went down");
             Assert.Equal("invalid_param", Reason(s, "analysis.report", "{\"kinds\":[\"horoscope\"]}"));
         }
+
+        [Fact]
+        public void ARenderIsWrittenAsAPageAndAsJson()
+        {
+            using var s = new ApiSession();
+            Ok(s, "world.load", "{\"example\":\"empty\"}");
+            Ok(s, "world.edit", "{\"ops\":[{\"op\":\"add_body\",\"shape\":\"box\",\"size\":[0.05,0.05,0.05],\"position\":[0,0,0.5],\"name\":\"Kutu\"}]}");
+            Ok(s, "analysis.run", "{\"seconds\":0.25,\"accuracy\":\"fast\",\"rate\":200}");
+            string dir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "rw-report-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                string html = System.IO.Path.Combine(dir, "box.html");
+                var page = Ok(s, "analysis.export", "{\"path\":" + System.Text.Json.JsonSerializer.Serialize(html) + "}");
+                Assert.Equal("html", (string)page["format"]!);
+                string text = System.IO.File.ReadAllText(html);
+                Assert.StartsWith("<!doctype html>", text);
+                Assert.Contains("<svg", text);              // the charts are in the page
+                Assert.Contains("Energy balance", text);
+                Assert.Contains("Kutu", text);
+                Assert.DoesNotContain("http", text);        // nothing outside the file
+
+                Ok(s, "analysis.export", "{\"path\":" + System.Text.Json.JsonSerializer.Serialize(System.IO.Path.Combine(dir, "box-tr.html")) + ",\"language\":\"tr\"}");
+                Assert.Contains("Enerji bilançosu", System.IO.File.ReadAllText(System.IO.Path.Combine(dir, "box-tr.html")));
+
+                string json = System.IO.Path.Combine(dir, "box.json");
+                Assert.Equal("json", (string)Ok(s, "analysis.export", "{\"path\":" + System.Text.Json.JsonSerializer.Serialize(json) + "}")["format"]!);
+                var doc = JsonNode.Parse(System.IO.File.ReadAllText(json))!;
+                Assert.InRange((double)doc["simulated_s"]!, 0.24, 0.26);
+                Assert.Contains(((JsonArray)doc["reports"]!["motion"]!), m => (string)m!["name"]! == "Kutu");
+                Assert.Equal("invalid_param", Reason(s, "analysis.export", "{\"path\":\"x.html\",\"language\":\"fr\"}"));
+            }
+            finally
+            {
+                if (System.IO.Directory.Exists(dir)) System.IO.Directory.Delete(dir, true);
+            }
+        }
     }
 }
