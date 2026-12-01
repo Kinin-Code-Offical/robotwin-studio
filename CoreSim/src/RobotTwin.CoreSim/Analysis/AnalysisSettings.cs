@@ -163,6 +163,12 @@ namespace RobotTwin.CoreSim.Analysis
 
         public double AeroSmagorinsky { get; set; } = 0.17;
 
+        /// <summary>
+        /// [air-follow] The render's real air follows an assembly that travels far for its size and stays together (a box around
+        /// it, moving with it by whole cells) instead of one fixed box over its whole path.
+        /// </summary>
+        public bool AeroFollow { get; set; } = true;
+
         public (double PhysicsStep, double MaxSubstep, int Iterations, double AnalogMaxStep, double RelTol, bool Sleep) AccuracyValues => Accuracy switch
         {
             AccuracyPreset.Fast => (1e-3, 5e-4, 16, 2e-4, 1e-3, true),
@@ -290,6 +296,7 @@ namespace RobotTwin.CoreSim.Analysis
                 ["aero_resolution"] = AeroResolution,
                 ["aero_passes"] = AeroPasses,
                 ["aero_smagorinsky"] = AeroSmagorinsky,
+                ["aero_follow"] = AeroFollow,
                 ["uncertainty_runs"] = UncertaintyRuns,
                 ["stress_mesh_check"] = StressMeshCheck,
                 ["stress_modal"] = StressModal,
@@ -341,6 +348,7 @@ namespace RobotTwin.CoreSim.Analysis
                 AeroResolution = I("aero_resolution", 32),
                 AeroPasses = D("aero_passes", 30),
                 AeroSmagorinsky = D("aero_smagorinsky", 0.17),
+                AeroFollow = B("aero_follow", true),
                 UncertaintyRuns = I("uncertainty_runs", 0),
                 StressMeshCheck = B("stress_mesh_check", false),
                 StressModal = B("stress_modal", false),

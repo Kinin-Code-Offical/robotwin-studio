@@ -238,6 +238,57 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
             CurvedLinks = curved;
         }
 
+        /// <summary>
+        /// [air-follow] Moves the box over the world by whole cells: cell (x, y, z) takes what was at (x + sx, y + sy, z + sz),
+        /// so every bit of air keeps its place in the world while the box goes with what flies through it. Cells the box
+        /// leaves are dropped; those it enters start as the undisturbed air, at rest density with the ambient velocity
+        /// (<see cref="AmbientX"/>…). <see cref="Solid"/> moves with it; the caller lays its parts and walls out again.
+        /// </summary>
+        public void Shift(int sx, int sy, int sz)
+        {
+            if (sx == 0 && sy == 0 && sz == 0) return;
+            int nx = Nx, ny = Ny, nz = Nz, n = nx * ny * nz;
+            double ax = AmbientX, ay = AmbientY, az = AmbientZ;
+            var feq = new float[19];
+            for (int q = 0; q < 19; q++) feq[q] = (float)Equilibrium(q, 1, ax, ay, az);
+            var dst = _g;
+            Parallel.For(0, nz, z =>
+            {
+                for (int y = 0; y < ny; y++)
+                for (int x = 0; x < nx; x++)
+                {
+                    int i = (z * ny + y) * nx + x, ox = x + sx, oy = y + sy, oz = z + sz;
+                    bool inside = ox >= 0 && oy >= 0 && oz >= 0 && ox < nx && oy < ny && oz < nz;
+                    int o = inside ? (oz * ny + oy) * nx + ox : -1;
+                    for (int q = 0; q < 19; q++) dst[q * n + i] = inside ? _f[q * n + o] : feq[q];
+                }
+            });
+            (_f, _g) = (_g, _f);
+            Shifted(Solid, sx, sy, sz, false);
+            Shifted(Rho, sx, sy, sz, 1f);
+            Shifted(Ux, sx, sy, sz, (float)ax);
+            Shifted(Uy, sx, sy, sz, (float)ay);
+            Shifted(Uz, sx, sy, sz, (float)az);
+            _wallBase = null;   // the walls are laid out again
+            _wall = Array.Empty<float>();
+        }
+
+        /// <summary>[air-follow] One of the box's fields moved by whole cells as <see cref="Shift"/> moves the air, <paramref name="fill"/> where it enters.</summary>
+        public void Shifted<T>(T[] a, int sx, int sy, int sz, T fill)
+        {
+            int nx = Nx, ny = Ny, nz = Nz;
+            var copy = (T[])a.Clone();
+            Parallel.For(0, nz, z =>
+            {
+                for (int y = 0; y < ny; y++)
+                for (int x = 0; x < nx; x++)
+                {
+                    int ox = x + sx, oy = y + sy, oz = z + sz;
+                    a[(z * ny + y) * nx + x] = ox >= 0 && oy >= 0 && oz >= 0 && ox < nx && oy < ny && oz < nz ? copy[(oz * ny + oy) * nx + ox] : fill;
+                }
+            });
+        }
+
         public void Step(int count = 1, CancellationToken cancel = default)
         {
             for (int s = 0; s < count; s++)

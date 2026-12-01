@@ -190,14 +190,60 @@ namespace RobotTwin.CoreSim.Analysis
                 return frames;
             }
 
+            // ---------------------------------------------------------------- [air-follow] a box that goes with what flies
+            // An assembly that travels far over the recording and stays together (a plane taking off, a car driving away) is
+            // followed: the box is fitted around it, not around its whole path, and moves with its middle by whole cells, the
+            // air staying where it is in the world. A plane's 7 s flight swept a 42 m box of 19 cm cells, a cell to its chord.
+            var centroid = new Vec3[ns];
+            for (int i = 0; i < ns; i++)
+            {
+                var c = Vec3.Zero;
+                foreach (var ap in shaped) c += ap.C[i];
+                centroid[i] = c / shaped.Count;
+            }
+
+            var relLo = new Vec3(double.MaxValue, double.MaxValue, double.MaxValue);
+            var relHi = new Vec3(double.MinValue, double.MinValue, double.MinValue);
+            var pathLo = relLo;
+            var pathHi = relHi;
+            for (int i = 0; i < ns; i++)
+            {
+                if (i % stride != 0 && i != ns - 1) continue;
+                pathLo = Vec3.Min(pathLo, centroid[i]);
+                pathHi = Vec3.Max(pathHi, centroid[i]);
+                foreach (var ap in shaped)
+                {
+                    var b = ap.Local;
+                    for (int c = 0; c < 8; c++)
+                    {
+                        var corner = ap.C[i] + ap.Q[i].Rotate(new Vec3((c & 1) != 0 ? b.Max.X : b.Min.X, (c & 2) != 0 ? b.Max.Y : b.Min.Y, (c & 4) != 0 ? b.Max.Z : b.Min.Z));
+                        relLo = Vec3.Min(relLo, corner - centroid[i]);
+                        relHi = Vec3.Max(relHi, corner - centroid[i]);
+                    }
+                }
+            }
+
+            var pathExt = pathHi - pathLo;
+            var relExt = relHi - relLo;
+            double travel = Math.Max(pathExt.X, Math.Max(pathExt.Y, pathExt.Z));
+            bool follow = s.AeroFollow && moving.Count > 0 && travel > 3 * d && Math.Max(relExt.X, Math.Max(relExt.Y, relExt.Z)) < 2.5 * d;
+
             // ---------------------------------------------------------------- the box and the lattice
             double margin = Math.Max(0.5 * d, 0.03);
+            var through = (centroid[ns - 1] - centroid[0]) - meanWind * duration;   // [air-follow] how it moved through the air
+            if (follow)
+            {
+                lo = relLo;   // about its middle
+                hi = relHi;
+            }
+
             lo -= new Vec3(margin, margin, margin);
             hi += new Vec3(margin, margin, margin);
-            if (meanWind.Length > 0.05)
+            // Room for the wake: downstream of the assembly in the wind, behind it where it flies.
+            var wake = follow ? (through.Length > 1e-6 ? -through.Normalized() : Vec3.Zero) : meanWind.Length > 0.05 ? meanWind.Normalized() : Vec3.Zero;
+            if (wake.LengthSquared > 0)
             {
-                // Room for the wake downstream of the assembly.
-                var dn = meanWind.Normalized() * (1.5 * d);
+                var dn = wake * (1.5 * d);
                 lo = Vec3.Min(lo, lo + dn);
                 hi = Vec3.Max(hi, hi + dn);
             }
@@ -213,12 +259,13 @@ namespace RobotTwin.CoreSim.Analysis
             double budget = AirBudget(s.Accuracy);
             if (work > budget) dx *= Math.Pow(work / budget, 0.25);
             if (volume / (dx * dx * dx) > 3e6) dx = Math.Pow(volume / 3e6, 1.0 / 3);
-            bool floor = lo.Z < 0;
+            bool floor = !follow && lo.Z < 0;
             if (floor) lo = new Vec3(lo.X, lo.Y, -2 * dx);
+            bool ground = floor || (follow && scene.GroundEnabled);   // [air-follow] the box may reach under the ground anywhere on the path
             ext = hi - lo;
             int nx = Math.Max(8, (int)Math.Ceiling(ext.X / dx)), ny = Math.Max(8, (int)Math.Ceiling(ext.Y / dx)), nz = Math.Max(8, (int)Math.Ceiling(ext.Z / dx));
             int n = nx * ny * nz;
-            var origin = lo;
+            var origin = follow ? centroid[0] + lo : lo;
             double dtL = u * dx / speed;
             int steps = (int)Math.Ceiling(duration / dtL);
             double nuLat = AirViscosity * dtL / (dx * dx);
@@ -255,21 +302,23 @@ namespace RobotTwin.CoreSim.Analysis
             var staticDist = new float[n];
             var staticSolid = new bool[n];
             var near = new List<Solid>();
+            var reachLo = follow ? pathLo + lo : lo;
+            var reachHi = follow ? pathHi + hi : hi;
             foreach (var so in fixedSolids)
             {
                 var b = so.Bounds;
-                if (b.Max.X < lo.X - 2 * dx || b.Min.X > hi.X + 2 * dx || b.Max.Y < lo.Y - 2 * dx || b.Min.Y > hi.Y + 2 * dx || b.Max.Z < lo.Z - 2 * dx || b.Min.Z > hi.Z + 2 * dx) continue;
+                if (b.Max.X < reachLo.X - 2 * dx || b.Min.X > reachHi.X + 2 * dx || b.Max.Y < reachLo.Y - 2 * dx || b.Min.Y > reachHi.Y + 2 * dx || b.Max.Z < reachLo.Z - 2 * dx || b.Min.Z > reachHi.Z + 2 * dx) continue;
                 near.Add(so);
             }
 
-            Parallel.For(0, nz, z =>
+            void Statics() => Parallel.For(0, nz, z =>
             {
                 for (int y = 0; y < ny; y++)
                 for (int x = 0; x < nx; x++)
                 {
                     int i = (z * ny + y) * nx + x;
                     var w = Centre(i);
-                    double best = floor ? w.Z / dx : 1e9;
+                    double best = ground ? w.Z / dx : 1e9;
                     foreach (var so in near)
                     {
                         var b = so.Bounds;
@@ -285,6 +334,7 @@ namespace RobotTwin.CoreSim.Analysis
                     staticSolid[i] = best < 0;
                 }
             });
+            Statics();
             var next = (bool[])staticSolid.Clone();
             Array.Copy(staticDist, dist, n);
             Array.Copy(staticSolid, lbm.Solid, n);
@@ -348,7 +398,14 @@ namespace RobotTwin.CoreSim.Analysis
                     body((z * ny + y) * nx + x);
             }
 
-            int revoxels = 0, uncovered = 0;
+            int revoxels = 0, uncovered = 0, shifts = 0;
+            Vec3 Middle()
+            {
+                var c = Vec3.Zero;
+                foreach (var ap in moving) c += ap.Cn;
+                return c / Math.Max(1, moving.Count);
+            }
+
             void Voxelize()
             {
                 revoxels++;
@@ -501,10 +558,71 @@ namespace RobotTwin.CoreSim.Analysis
             double forceScale = rho * Math.Pow(dx, 4) / (dtL * dtL);   // lattice force → N
             Vec3 forceAcc = Vec3.Zero;
             int forceCount = 0;
+            // [air-follow] when the assembly's middle has gone a cell from the box's, the box goes after it by whole cells: the
+            // air shifts in the lattice, the fixed parts and the ground are laid out where the box is now, the parts again,
+            // and every cell that changed between air and solid settles (one step of the run)
+            bool Follow(double t)
+            {
+                var want = Middle() + lo;
+                int sx = (int)Math.Round((want.X - origin.X) / dx), sy = (int)Math.Round((want.Y - origin.Y) / dx), sz = (int)Math.Round((want.Z - origin.Z) / dx);
+                if (sx == 0 && sy == 0 && sz == 0) return false;
+                var amb = scene.WindAt(Middle(), t0 + t) * toLat;
+                lbm.AmbientX = amb.X;
+                lbm.AmbientY = amb.Y;
+                lbm.AmbientZ = amb.Z;
+                lbm.Shift(sx, sy, sz);
+                origin += new Vec3(sx, sy, sz) * dx;
+                shifts++;
+                for (int k = 0; k < nt; k++)
+                {
+                    tx[k] -= sx;
+                    ty[k] -= sy;
+                    tz[k] -= sz;
+                }
+
+                Statics();
+                Array.Copy(staticSolid, next, n);
+                Array.Copy(staticDist, dist, n);
+                Array.Clear(mask, 0, n);
+                Array.Clear(wv, 0, wv.Length);
+                // the cells the parts filled, moved with the air, keep the parts' own speed: one they have left becomes air
+                // moving as its wall did (still air there gave the falling block a kick at every shift, its drag 2.3 times)
+                foreach (var ap in moving)
+                {
+                    Box(ap, out int x0, out int x1, out int y0, out int y1, out int z0, out int z1);
+                    var part = ap;
+                    ForBox(Math.Max(0, x0 - 3), Math.Min(nx - 1, x1 + 3), Math.Max(0, y0 - 3), Math.Min(ny - 1, y1 + 3), Math.Max(0, z0 - 3), Math.Min(nz - 1, z1 + 3), i =>
+                    {
+                        if (!lbm.Solid[i] || staticSolid[i]) return;
+                        var v = (part.V + part.W.Cross(Centre(i) - part.Cn)) * toLat;
+                        wv[3 * i] = (float)v.X;
+                        wv[3 * i + 1] = (float)v.Y;
+                        wv[3 * i + 2] = (float)v.Z;
+                    });
+                }
+
+                for (int i = 0; i < n; i++) owner[i] = -1;
+                foreach (var ap in moving)
+                {
+                    ap.X0 = 1;
+                    ap.X1 = 0;
+                }
+
+                Voxelize();
+                for (int i = 0; i < n; i++) Settle(i);
+                WallVelocities();
+                lbm.Step();
+                forceAcc += new Vec3(lbm.BodyFx, lbm.BodyFy, lbm.BodyFz);
+                forceCount++;
+                return true;
+            }
+
             double slow = 0.03 * speed;
             var notes = new List<string>
             {
-                $"Gerçek hava, zamanla: dünyaya sabit {nx}×{ny}×{nz} kutu, hücre {dx * 1000:0.#} mm, adım {dtL * 1e6:0.#} µs ({steps} adım). Parçalar kayıttaki gibi hareket eder ve havayı kendi yüzey hızlarıyla iter; rüzgâr kutunun yüzlerinden girer{(floor ? ", zemin duvardır" : string.Empty)}.",
+                follow
+                    ? $"Gerçek hava, zamanla: uçanla giden {nx}×{ny}×{nz} kutu ({nx * dx:0.##} × {ny * dx:0.##} × {nz * dx:0.##} m; topluluk kayıtta {travel:0.#} m yol alıyor), hücre {dx * 1000:0.#} mm, adım {dtL * 1e6:0.#} µs ({steps} adım). Kutu topluluğun ortasıyla hücre hücre kayar; hava dünyada yerinde kalır, kutunun önünden dokunulmamış hava girer, iz arkasından çıkar{(ground ? ", zemin duvardır" : string.Empty)}."
+                    : $"Gerçek hava, zamanla: dünyaya sabit {nx}×{ny}×{nz} kutu, hücre {dx * 1000:0.#} mm, adım {dtL * 1e6:0.#} µs ({steps} adım). Parçalar kayıttaki gibi hareket eder ve havayı kendi yüzey hızlarıyla iter; rüzgâr kutunun yüzlerinden girer{(floor ? ", zemin duvardır" : string.Empty)}.",
                 $"En hızlı hava {speed:0.##} m/s (parçalar {partSpeed:0.##} m/s, rüzgâr {windSpeed:0.##} m/s), Re ≈ {re:0}; düzenlenmiş çarpışma + Smagorinsky LES, eğri ve hareketli duvar.",
                 "Havayı en hızlı iten parçalar: " + string.Join(", ", moving.OrderByDescending(a => a.Fastest).Take(3).Select(a => $"{a.Part.Name} {a.Fastest:0.##} m/s (t = {a.FastestAt:0.###} s)")) + "."
             };
@@ -600,6 +718,7 @@ namespace RobotTwin.CoreSim.Analysis
 
                 if (step == steps) break;
                 Pose(t);
+                if (follow && Follow(t)) continue;
                 bool moved = false;
                 foreach (var ap in moving)
                 {
@@ -610,7 +729,7 @@ namespace RobotTwin.CoreSim.Analysis
 
                 if (moved) Voxelize();
                 WallVelocities();
-                var amb = scene.WindAt(mid, t0 + t) * toLat;
+                var amb = scene.WindAt(follow ? Middle() : mid, t0 + t) * toLat;
                 lbm.AmbientX = amb.X;
                 lbm.AmbientY = amb.Y;
                 lbm.AmbientZ = amb.Z;
@@ -619,6 +738,14 @@ namespace RobotTwin.CoreSim.Analysis
                 forceCount++;
 
                 // Smoke moves with the air; what leaves the box comes back in with the wind (or anywhere in still air).
+                if (follow)
+                {
+                    // the air comes at a followed box from ahead of the assembly
+                    var v = Vec3.Zero;
+                    foreach (var ap in moving) v += ap.V;
+                    amb -= v / Math.Max(1, moving.Count) * toLat;
+                }
+
                 bool wind = amb.Length > 1e-5;
                 for (int k = 0; k < nt; k++)
                 {
@@ -644,7 +771,8 @@ namespace RobotTwin.CoreSim.Analysis
             }
 
             if (frames.Count > 0)
-                frames[0].Notes.Add($"Parçalar ızgarada {revoxels} kez yeniden yerleştirildi; geride bıraktıkları {uncovered} hücre duvar hızıyla havaya katıldı. Duman: {nt} parçacık, en hızlı havanın %3'ünden yavaş olanlar çizilmez.");
+                frames[0].Notes.Add($"Parçalar ızgarada {revoxels} kez yeniden yerleştirildi; geride bıraktıkları {uncovered} hücre duvar hızıyla havaya katıldı. Duman: {nt} parçacık, en hızlı havanın %3'ünden yavaş olanlar çizilmez." +
+                    (follow ? $" Kutu topluluğun ardından {shifts} kez kaydı." : string.Empty));
             return frames;
         }
 
