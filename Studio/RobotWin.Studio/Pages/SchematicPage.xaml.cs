@@ -306,6 +306,7 @@ namespace RobotWin.Studio.Pages
         {
             UndoButton.IsEnabled = W.CanUndo;
             RedoButton.IsEnabled = W.CanRedo;
+            UndoTips.Set(UndoButton, RedoButton, W);   // [u13] what each would do
             EmptyHint.Visibility = !W.Schematic.Parts.Any(p => Schematic.SameSheet(p.Sheet, Canvas.CurrentSheet)) && !W.Schematic.SheetsOn(Canvas.CurrentSheet).Any() ? Visibility.Visible : Visibility.Collapsed;   // [sheets] the shown sheet
             ListWorldBoards();
         }

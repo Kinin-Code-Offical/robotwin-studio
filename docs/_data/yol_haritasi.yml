@@ -2514,7 +2514,10 @@ asamalar:
     ayrinti: Geri alma ne yaptığını söylesin (örneğin “Geri al, R3 taşındı”); Devre ve PCB için ayrı yığın.
     alan: Devre ve PCB
     oncelik: P1
-    durum: yapilacak
+    durum: kismen
+    tarih: 2026-12-01
+    kanit: Studio/RobotWin.Studio/Shell/ChangeHistory.cs, Studio/RobotWin.Studio.Tests/ChangeHistoryTests.cs
+    not: 'Devre ve PCB''de geri alma ne yaptığını söylüyor: her adım değişikliğin kendi sözlerini taşır (R3 yerleştirildi, 2 öğe silindi), durum çubuğu Geri alındı: R3 yerleştirildi der, düğmelerin ipucu ve Düzen menüsü neyi geri alacağını ve yineleyeceğini yazar (İngilizcesi de). Kalan: Devre ve PCB için ayrı yığın.'
     kaynak: U13
     dis: '14.11'
   - id: araclar

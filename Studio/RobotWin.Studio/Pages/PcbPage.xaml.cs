@@ -167,6 +167,7 @@ namespace RobotWin.Studio.Pages
             {
                 UndoButton.IsEnabled = W.CanUndo;   // [bars]
                 RedoButton.IsEnabled = W.CanRedo;
+                UndoTips.Set(UndoButton, RedoButton, W);   // [u13] what each would do
                 // Undo/redo replace the board object.
                 if (!ReferenceEquals(Canvas.Board, W.Schematic.Board) && W.Schematic.Board != null && Canvas.Board != null)
                 {

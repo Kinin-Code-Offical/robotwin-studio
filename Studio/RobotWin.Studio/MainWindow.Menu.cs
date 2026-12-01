@@ -152,8 +152,9 @@ namespace RobotWin.Studio
 
         private void EditMenu(MenuItem m)
         {
-            m.Items.Add(Item("_Geri al", "Ctrl+Z", () => W.Undo(), W.CanUndo));
-            m.Items.Add(Item("_Yinele", "Ctrl+Y", () => W.Redo(), W.CanRedo));
+            // [u13] what each would do, in the change's own words
+            m.Items.Add(Item(W.UndoLabel is { } undo ? "_Geri al: " + undo : "_Geri al", "Ctrl+Z", () => W.Undo(), W.CanUndo));
+            m.Items.Add(Item(W.RedoLabel is { } redo ? "_Yinele: " + redo : "_Yinele", "Ctrl+Y", () => W.Redo(), W.CanRedo));
             m.Items.Add(new Separator());
             m.Items.Add(Item("Komut paleti: her şeyi ara…", "Ctrl+K", OpenPalette));
             m.Items.Add(Item("Parça ekle…", null, OpenPalette));

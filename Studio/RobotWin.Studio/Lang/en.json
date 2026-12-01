@@ -2756,6 +2756,8 @@
   "Geri": "Backspace",
   "Geri (Alt+Sol ok)": "Back (Alt+Left arrow)",
   "Geri al  (Ctrl+Z)": "Undo  (Ctrl+Z)",
+  "Geri al": "Undo",
+  "Yinele": "Redo",
   "Geri al (Ctrl+Z)": "Undo (Ctrl+Z)",
   "Geri al / Yinele": "Undo / Redo",
   "Geri al · yinele": "Undo · redo",
@@ -10383,6 +10385,12 @@
   "Doyma gerilimi": "Saturation voltage"
  },
  "patterns": {
+  "Geri al: {…}": "Undo: {0}",
+  "Yinele: {…}": "Redo: {0}",
+  "_Geri al: {…}": "_Undo: {0}",
+  "_Yinele: {…}": "_Redo: {0}",
+  "Geri alındı: {…}": "Undone: {0}",
+  "Yinelendi: {…}": "Redone: {0}",
   "{0} kesit": "{0} sections",
   "Bitti: {0} kare × {1} kanal, {2} s": "Done: {0} frames × {1} channels, {2} s",
   "En hasarlı: {…}, hasar {…} ({…} tekrarda kırılır)": "Most damaged: {0}, damage {1} (breaks after {2} repeats)",

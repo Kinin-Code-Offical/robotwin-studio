@@ -43,8 +43,8 @@ namespace RobotWin.Studio.Shell
 
         // ---- design state (while the tab is not active; the workspace holds the live copy)
         public ProjectPackage Package { get; set; } = new ProjectPackage();
-        internal Stack<string> Undo { get; } = new Stack<string>();
-        internal Stack<string> Redo { get; } = new Stack<string>();
+        /// <summary>[u13] The design's undo and redo, each step with what it did.</summary>
+        internal ChangeHistory History { get; } = new ChangeHistory();
 
         /// <summary>For a board being edited out of a world: the world tab and the design id.</summary>
         public OpenDocument? OwnerWorld { get; set; }
@@ -189,8 +189,7 @@ namespace RobotWin.Studio.Shell
     public sealed class Workspace : INotifyPropertyChanged
     {
         private const int MaxUndo = 200;
-        private Stack<string> _undo;
-        private Stack<string> _redo;
+        private ChangeHistory _history;
         private Schematic _schematic = new Schematic();
         private string _status = "Hazır";
         private OpenDocument _design;
@@ -203,8 +202,7 @@ namespace RobotWin.Studio.Shell
             Simulation = new SimulationSession(this);
             _design = new OpenDocument(DocumentKind.Design) { Package = Project };
             _design.Package.Schematic = _schematic;
-            _undo = _design.Undo;
-            _redo = _design.Redo;
+            _history = _design.History;
             _active = _design;
             _design.IsActive = true;
             Documents.Add(_design);
@@ -517,8 +515,7 @@ namespace RobotWin.Studio.Shell
 
             _design = doc;
             Project = doc.Package;
-            _undo = doc.Undo;
-            _redo = doc.Redo;
+            _history = doc.History;
             Schematic = doc.Package.Schematic;
             OnPropertyChanged(nameof(DesignDocument));
             DocumentReplaced?.Invoke(this, EventArgs.Empty);
@@ -592,8 +589,14 @@ namespace RobotWin.Studio.Shell
             }
         }
 
-        public bool CanUndo => _active.Kind == DocumentKind.World ? _active.WorldUndo.Count > 0 : _undo.Count > 0;
-        public bool CanRedo => _active.Kind == DocumentKind.World ? _active.WorldRedo.Count > 0 : _redo.Count > 0;
+        public bool CanUndo => _active.Kind == DocumentKind.World ? _active.WorldUndo.Count > 0 : _history.UndoCount > 0;
+        public bool CanRedo => _active.Kind == DocumentKind.World ? _active.WorldRedo.Count > 0 : _history.RedoCount > 0;
+
+        /// <summary>[u13] What Undo would take back, in the change's own words ("R3 yerleştirildi"); null when it does not say.</summary>
+        public string? UndoLabel => _active.Kind == DocumentKind.World ? null : _history.UndoLabel;
+
+        /// <summary>[u13] What Redo would make again.</summary>
+        public string? RedoLabel => _active.Kind == DocumentKind.World ? null : _history.RedoLabel;
 
         /// <summary>Raised after any edit (including undo/redo).</summary>
         public event EventHandler? DocumentChanged;
@@ -631,12 +634,7 @@ namespace RobotWin.Studio.Shell
         }
 
         /// <summary>Takes a snapshot for undo. Call before mutating the schematic.</summary>
-        public void BeginChange()
-        {
-            _undo.Push(Schematic.ToJson());
-            Trim(_undo);
-            _redo.Clear();
-        }
+        public void BeginChange() => _history.Begin(Schematic.ToJson());
 
         private static void Trim<T>(Stack<T> stack)
         {
@@ -649,6 +647,7 @@ namespace RobotWin.Studio.Shell
         /// <summary>Notifies that the schematic changed (after BeginChange + mutation).</summary>
         public void CommitChange(string? status = null)
         {
+            _history.Commit(status);   // [u13] the step says what it did
             SetDesignDirty(true);
             FlushActiveDesign();
             if (status != null) Status = status;
@@ -660,7 +659,7 @@ namespace RobotWin.Studio.Shell
         /// <summary>Drops the snapshot taken by the last BeginChange (nothing actually changed).</summary>
         public void CancelChange()
         {
-            if (_undo.Count > 0) _undo.Pop();
+            _history.Cancel();
         }
 
         public void Undo()
@@ -671,10 +670,9 @@ namespace RobotWin.Studio.Shell
                 return;
             }
 
-            if (_undo.Count == 0) return;
-            _redo.Push(Schematic.ToJson());
-            RestoreSnapshot(_undo.Pop());
-            Status = "Geri alındı";
+            if (_history.Undo(Schematic.ToJson()) is not { } step) return;
+            RestoreSnapshot(step.State);
+            Status = step.Label != null ? "Geri alındı: " + step.Label : "Geri alındı";
         }
 
         public void Redo()
@@ -685,10 +683,9 @@ namespace RobotWin.Studio.Shell
                 return;
             }
 
-            if (_redo.Count == 0) return;
-            _undo.Push(Schematic.ToJson());
-            RestoreSnapshot(_redo.Pop());
-            Status = "Yinelendi";
+            if (_history.Redo(Schematic.ToJson()) is not { } step) return;
+            RestoreSnapshot(step.State);
+            Status = step.Label != null ? "Yinelendi: " + step.Label : "Yinelendi";
         }
 
         private void RestoreSnapshot(string json)
@@ -730,8 +727,7 @@ namespace RobotWin.Studio.Shell
             var doc = NewDesignTab();
             doc.Package = package;
             doc.FilePath = path;
-            doc.Undo.Clear();
-            doc.Redo.Clear();
+            doc.History.Clear();
             Simulation.Stop();
             RestoreDesign(doc);
             SetDesignDirty(false);
