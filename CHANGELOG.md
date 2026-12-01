@@ -52,6 +52,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A Modbus TCP module answers while the simulation is busy:** its server accepted and answered on the shared thread pool, so a run that kept the pool busy could hold a master's request past its timeout (it failed a CI run three times); it now listens and answers on threads of its own, as a real device answers whatever else it is doing.
 - **A flexible body is one body in the render's reports:** its pieces were rows of their own (35 for the A4 sheet) and the joints between them joints; motion, trails and contacts now take it whole (its middle, its pieces' contact forces summed) and its own joints are its bending.
 - A flexible plate drawn thinner than a millimetre bends and carries stress at its own thickness: its pieces' 1 mm collision boxes made a 0.1 mm sheet bend a thousand times too stiffly.
 - A flexible body's pieces judge their impacts against the whole body's weight, not their own (a sheet's corner piece reported a hundred times its weight).

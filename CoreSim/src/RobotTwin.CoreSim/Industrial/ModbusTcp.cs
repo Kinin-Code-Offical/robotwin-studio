@@ -5,7 +5,6 @@ using System.Linq;
 using System.Net;
 using System.Net.Sockets;
 using System.Threading;
-using System.Threading.Tasks;
 
 namespace RobotTwin.CoreSim.Industrial
 {
@@ -72,21 +71,26 @@ namespace RobotTwin.CoreSim.Industrial
 
         public string? Error { get; private set; }
 
+        /// <summary>
+        /// Opens the port. The server listens and answers on threads of its own, not the shared pool's: a run that keeps the
+        /// pool busy (the solvers, a test suite's runs side by side) kept a master waiting past its timeout, where a real
+        /// device answers within milliseconds whatever else it is doing.
+        /// </summary>
         public void Start()
         {
             _listener.Start();
             Port = ((IPEndPoint)_listener.LocalEndpoint).Port;
-            _ = Task.Run(AcceptLoop);
+            new Thread(AcceptLoop) { IsBackground = true, Name = "Modbus TCP :" + Port }.Start();
         }
 
-        private async Task AcceptLoop()
+        private void AcceptLoop()
         {
             while (!_stop.IsCancellationRequested)
             {
                 TcpClient client;
                 try
                 {
-                    client = await _listener.AcceptTcpClientAsync().ConfigureAwait(false);
+                    client = _listener.AcceptTcpClient();
                 }
                 catch (Exception ex) when (ex is ObjectDisposedException || ex is SocketException || ex is InvalidOperationException)
                 {
@@ -94,12 +98,22 @@ namespace RobotTwin.CoreSim.Industrial
                     return;
                 }
 
-                lock (_clients) _clients.Add(client);
-                _ = Task.Run(() => Serve(client));
+                lock (_clients)
+                {
+                    if (_stop.IsCancellationRequested)
+                    {
+                        client.Dispose();   // came in as the server closed
+                        return;
+                    }
+
+                    _clients.Add(client);
+                }
+
+                new Thread(() => Serve(client)) { IsBackground = true, Name = "Modbus TCP client" }.Start();
             }
         }
 
-        private async Task Serve(TcpClient client)
+        private void Serve(TcpClient client)
         {
             Interlocked.Increment(ref _connected);
             try
@@ -109,11 +123,11 @@ namespace RobotTwin.CoreSim.Industrial
                 var header = new byte[7];
                 while (!_stop.IsCancellationRequested)
                 {
-                    if (!await Fill(stream, header).ConfigureAwait(false)) break;
+                    if (!Fill(stream, header)) break;
                     int length = header[4] << 8 | header[5];   // unit id + PDU
                     if (header[2] != 0 || header[3] != 0 || length < 2 || length > 254) break;   // not Modbus: drop the connection
                     var pdu = new byte[length - 1];
-                    if (!await Fill(stream, pdu).ConfigureAwait(false)) break;
+                    if (!Fill(stream, pdu)) break;
                     byte unit = header[6];
                     var image = Image(unit);
                     if (image != null && image.Offline) continue;   // [fault] no answer from a device off the network
@@ -125,10 +139,10 @@ namespace RobotTwin.CoreSim.Industrial
                     frame[5] = (byte)(reply.Length + 1);
                     frame[6] = unit;
                     Buffer.BlockCopy(reply, 0, frame, 7, reply.Length);
-                    await stream.WriteAsync(frame, 0, frame.Length, _stop.Token).ConfigureAwait(false);
+                    stream.Write(frame, 0, frame.Length);
                 }
             }
-            catch (Exception ex) when (ex is IOException || ex is SocketException || ex is ObjectDisposedException || ex is OperationCanceledException)
+            catch (Exception ex) when (ex is IOException || ex is SocketException || ex is ObjectDisposedException || ex is InvalidOperationException)
             {
             }
             finally
@@ -139,12 +153,12 @@ namespace RobotTwin.CoreSim.Industrial
             }
         }
 
-        private async Task<bool> Fill(NetworkStream stream, byte[] buffer)
+        private static bool Fill(NetworkStream stream, byte[] buffer)
         {
             int got = 0;
             while (got < buffer.Length)
             {
-                int n = await stream.ReadAsync(buffer, got, buffer.Length - got, _stop.Token).ConfigureAwait(false);
+                int n = stream.Read(buffer, got, buffer.Length - got);   // the server's Dispose closes the client: this throws
                 if (n == 0) return false;
                 got += n;
             }
