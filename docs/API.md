@@ -295,6 +295,18 @@ In Python: `sim.temperatures()`, `sim.liquids()`, `sim.vapour()`.
 
 In Python: `save_png(sim.render(overlay="stress"), "stress.png")`. Through MCP the `render_view` tool returns the picture.
 
+### Recording a run (the render's analysis)
+
+| Method | Params | Result |
+|---|---|---|
+| `analysis.run` | `seconds`=2, `accuracy`: `fast`, `standard` (default), `fine` or `reference`, `rate`=200 samples/s, `stress?` and `thermal?` (true for every body, or a list of objects), `firmware?` | runs the loaded world from its start as the app's render does, on a copy (the live run stays where it is), and keeps the result: `simulated_s`, `took_s`, `samples`, `channels`, `groups`, `stress`, `thermal`, `events`. `sim.status` says how far it is and `sim.cancel` stops it |
+| `analysis.channels` | `prefix?`, `group?`, `max`=2000 | `[{name, label, unit, group, count}]` |
+| `analysis.channel` | `name` or `names` (up to 32), `from?`, `to?` (s), `max`=2000 points | `{time, every, channels: [{name, label, unit, values, min, max, mean, last}]}`, thinned evenly to `max` points with the last sample kept |
+| `analysis.stress` | – | the solved parts: `object`, `name`, `material`, `yield_pa`, `frames` [{time, max_von_mises_pa}] |
+
+In Python: `sim.analysis(seconds=1)`, `sim.channels("body/")`, `sim.channel(["body/O1/pz"])`. Through MCP `run_analysis`,
+`list_channels` and `plot_channels` (the chart as a picture, its lines' labels and numbers in text).
+
 ### Sensors
 
 | Method | Params | Result |

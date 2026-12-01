@@ -39,6 +39,9 @@ class FakeSim:
             rgb = bytes([255, 0, 0, 0, 255, 0])
             return {"cam": {"width": 2, "height": 1, "encoding": "rgb8", "data": base64.b64encode(rgb).decode()},
                     "imu": {"yaw": 0.5}}
+        if method == "analysis.channel":
+            return {"time": [0, 0.1, 0.2], "every": 1, "channels": [
+                {"name": "body/O1/pz", "label": "Kutu z", "unit": "m", "values": [0.5, 0.45, 0.3], "min": 0.3, "max": 0.5, "mean": 0.42, "last": 0.3}]}
         if method == "object.get_pose" and params.get("id") == "NOPE":
             raise RobotWinError(-32004, "No object 'NOPE'", method, {"reason": "unknown_object"})
         return {"method": method, "params": params}
@@ -110,6 +113,15 @@ class ProtocolTests(unittest.TestCase):
         png = base64.b64decode(picture["data"])
         self.assertEqual(b"\x89PNG\r\n\x1a\n", png[:8])
         self.assertEqual((2, 1), struct.unpack(">II", png[16:24]))
+
+    def test_a_plot_is_a_picture_with_its_legend_in_text(self):
+        r = request(self.server, "tools/call", {"name": "plot_channels", "arguments": {"names": ["body/O1/pz"], "to": 0.2}})["result"]
+        self.assertFalse(r["isError"])
+        self.assertEqual(("analysis.channel", {"names": ["body/O1/pz"], "max": 600, "to": 0.2}), self.sim.calls[-1])
+        text, picture = r["content"]
+        self.assertIn("blue: Kutu z (body/O1/pz) [m]", text["text"])
+        self.assertEqual("image/png", picture["mimeType"])
+        self.assertEqual(b"\x89PNG", base64.b64decode(picture["data"])[:4])
 
     def test_errors_say_why(self):
         r = request(self.server, "tools/call", {"name": "get_pose", "arguments": {"id": "NOPE"}})["result"]

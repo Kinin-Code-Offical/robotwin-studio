@@ -330,6 +330,7 @@ namespace RobotTwin.CoreSim.Automation
             Add("world.describe", "→ nesneler, kartlar, eyleyiciler, sensörler", p => R.Describe());
             AddEditMethods();   // [d12-6] parts.list, world.edit (Automation/ApiSession.Edit.cs)
             AddRenderMethods();   // [api-render] render.frame (Automation/ApiSession.Render.cs)
+            AddAnalysisMethods();   // [d12-7] analysis.run, analysis.channels, analysis.channel, analysis.stress (Automation/ApiSession.Analysis.cs)
             Add("world.save", "{path} — yüklü dünyayı .rwworld olarak kaydeder (uygulamada açılır)", p =>
             {
                 string path = J.ReqStr(p, "path");

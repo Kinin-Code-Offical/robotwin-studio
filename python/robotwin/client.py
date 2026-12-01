@@ -261,6 +261,33 @@ class RobotWinClient:
             params["overlay"] = overlay
         return self.call("render.frame", **params)
 
+    def analysis(self, seconds: float = 2.0, accuracy: str = "standard", rate: float = 200, stress: Any = None,
+                 thermal: Any = None, firmware: Optional[bool] = None) -> dict:
+        """Runs the loaded world from its start as the app's render does (on a copy) and records every channel; returns a summary."""
+        params: Dict[str, Any] = {"seconds": seconds, "accuracy": accuracy, "rate": rate}
+        for key, value in (("stress", stress), ("thermal", thermal), ("firmware", firmware)):
+            if value is not None:
+                params[key] = value
+        return self.call("analysis.run", **params)
+
+    def channels(self, prefix: Optional[str] = None, group: Optional[str] = None) -> List[dict]:
+        """The last analysis' channels: [{name, label, unit, group, count}]."""
+        params: Dict[str, Any] = {}
+        if prefix:
+            params["prefix"] = prefix
+        if group:
+            params["group"] = group
+        return self.call("analysis.channels", **params)
+
+    def channel(self, names, start: Optional[float] = None, end: Optional[float] = None, max: int = 2000) -> dict:
+        """Time series of one or more channels of the last analysis: {time, channels: [{name, unit, values, min, max, mean, last}]}."""
+        params: Dict[str, Any] = {"names": [names] if isinstance(names, str) else list(names), "max": max}
+        if start is not None:
+            params["from"] = start
+        if end is not None:
+            params["to"] = end
+        return self.call("analysis.channel", **params)
+
     def temperatures(self) -> List[dict]:
         """Every object's temperature (°C): [{id, name, temperature_c}]."""
         return self.call("thermal.list")

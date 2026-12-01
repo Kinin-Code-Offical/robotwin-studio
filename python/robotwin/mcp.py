@@ -60,6 +60,24 @@ class Tool:
                 "annotations": {"readOnlyHint": self.read_only, "openWorldHint": False}}
 
 
+def _plot(sim, a: dict):
+    """[d12-7] Channels of the last analysis as a chart picture, with the legend and the numbers in text beside it."""
+    from .plot import chart_png, COLOUR_NAMES
+    names = list(a["names"])[:8]
+    params: Dict[str, Any] = {"names": names, "max": 600}
+    params.update(_pick(a, "from", "to"))
+    data = sim.call("analysis.channel", **params)
+    time = data["time"]
+    shared = bool(a.get("shared_y", len({c["unit"] for c in data["channels"]}) <= 1))
+    png = chart_png([(time, c["values"]) for c in data["channels"]], width=int(a.get("width", 640)), height=int(a.get("height", 360)), shared_y=shared)
+    lines = ["time %.4g … %.4g s; %s vertical scale" % (time[0] if time else 0, time[-1] if time else 0, "one shared" if shared else "each its own")]
+    for n, c in enumerate(data["channels"]):
+        lines.append("%s: %s (%s) [%s] min %s, max %s, mean %s, last %s" % (
+            COLOUR_NAMES[n % len(COLOUR_NAMES)], c["label"], c["name"], c["unit"], c["min"], c["max"], c["mean"], c["last"]))
+    return {"__mcp_content__": [{"type": "text", "text": "\n".join(lines)},
+                                {"type": "image", "data": base64.b64encode(png).decode("ascii"), "mimeType": "image/png"}]}
+
+
 def _step(sim, a: dict):
     dt = float(a.get("dt", 0.01))
     seconds = float(a.get("seconds", 0.1))
@@ -140,6 +158,27 @@ TOOLS: List[Tool] = [
                   "width": {"type": "integer", "minimum": 8, "maximum": 1280}, "height": {"type": "integer", "minimum": 8, "maximum": 960},
                   "overlay": {"type": "string", "enum": ["temperature", "stress"]}, "depth": {"type": "boolean"}}),
          lambda sim, a: sim.call("render.frame", **_pick(a, "object", "output", "eye", "target", "width", "height", "overlay", "depth")), read_only=True),
+    Tool("run_analysis", "Record a run",
+         "Runs the loaded world from its start for seconds (a copy: the live run is not touched) the way the app's render does "
+         "and records every channel: positions, speeds, forces, currents, voltages, temperatures, machines, radio. stress "
+         "(true or object ids) also solves the parts' stress, thermal their temperature fields. Then list_channels and "
+         "plot_channels read it.",
+         _schema({"seconds": {"type": "number", "exclusiveMinimum": 0, "maximum": 600},
+                  "accuracy": {"type": "string", "enum": ["fast", "standard", "fine", "reference"]},
+                  "rate": {"type": "number"}, "stress": {}, "thermal": {}, "firmware": {"type": "boolean"}}),
+         lambda sim, a: sim.call("analysis.run", **_pick(a, "seconds", "accuracy", "rate", "stress", "thermal", "firmware"))),
+    Tool("list_channels", "List recorded channels",
+         "The channels of the last run_analysis: name, label, unit, group. prefix narrows by name (body/, motor/, cable/, "
+         "radio/ …), group by the group's name.",
+         _schema({"prefix": {"type": "string"}, "group": {"type": "string"}, "max": {"type": "integer", "minimum": 1}}),
+         lambda sim, a: sim.call("analysis.channels", **_pick(a, "prefix", "group", "max")), read_only=True),
+    Tool("plot_channels", "Plot recorded channels",
+         "A chart of up to 8 channels of the last run_analysis over time, as a picture, with each line's colour, label, unit "
+         "and its min, max, mean and last value in text. from and to narrow the time (s).",
+         _schema({"names": {"type": "array", "items": {"type": "string"}, "minItems": 1, "maxItems": 8},
+                  "from": {"type": "number"}, "to": {"type": "number"}, "shared_y": {"type": "boolean"},
+                  "width": {"type": "integer", "minimum": 64, "maximum": 1600}, "height": {"type": "integer", "minimum": 48, "maximum": 1200}}, ["names"]),
+         _plot, read_only=True),
     Tool("set_actuator", "Drive an actuator",
          "Sets a motor, servo or driver: mode is voltage, duty, speed, torque, angle or release; value in volts, 0..1, "
          "rad/s, N·m or degrees. Takes effect from the next step.",
@@ -285,7 +324,8 @@ class McpServer:
             if missing:
                 return self._error(id_, -32602, "Missing argument(s): " + ", ".join(missing))
             try:
-                content = _content(tool.run(self.sim, args))
+                out = tool.run(self.sim, args)
+                content = out["__mcp_content__"] if isinstance(out, dict) and "__mcp_content__" in out else _content(out)
                 return {"jsonrpc": "2.0", "id": id_, "result": {"content": content, "isError": False}}
             except RobotWinError as exc:
                 text = "%s failed [%s]: %s" % (exc.method or tool.name, exc.reason or exc.code, exc.message)

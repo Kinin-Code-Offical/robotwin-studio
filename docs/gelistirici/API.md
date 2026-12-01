@@ -232,6 +232,18 @@ Python'da: `sim.temperatures()`, `sim.liquids()`, `sim.vapour()`.
 
 Python'da: `save_png(sim.render(overlay="stress"), "gerilme.png")`. MCP'de `render_view` aracı resmi döndürür.
 
+### Bir koşuyu kaydetmek (render'ın analizi)
+
+| Yöntem | Parametreler | Sonuç |
+| --- | --- | --- |
+| `analysis.run` | `seconds`=2, `accuracy`: `fast`, `standard` (varsayılan), `fine` ya da `reference`, `rate`=200 örnek/s, `stress?` ve `thermal?` (her gövde için true ya da nesne listesi), `firmware?` | yüklü dünyayı uygulamanın render'ı gibi baştan, bir kopyasında koşar (canlı koşu yerinde kalır) ve sonucu tutar: `simulated_s`, `took_s`, `samples`, `channels`, `groups`, `stress`, `thermal`, `events`. `sim.status` ne kadar ilerlediğini söyler, `sim.cancel` durdurur |
+| `analysis.channels` | `prefix?`, `group?`, `max`=2000 | `[{name, label, unit, group, count}]` |
+| `analysis.channel` | `name` ya da `names` (en çok 32), `from?`, `to?` (s), `max`=2000 nokta | `{time, every, channels: [{name, label, unit, values, min, max, mean, last}]}`, `max` noktaya eşit seyreltilir, son örnek hep kalır |
+| `analysis.stress` | – | çözülen parçalar: `object`, `name`, `material`, `yield_pa`, `frames` [{time, max_von_mises_pa}] |
+
+Python'da: `sim.analysis(seconds=1)`, `sim.channels("body/")`, `sim.channel(["body/O1/pz"])`. MCP'de `run_analysis`,
+`list_channels` ve `plot_channels` (grafik resim olarak; çizgilerin adları ve sayıları metinde).
+
 ### Sensörler
 
 | Yöntem | Parametreler | Sonuç |

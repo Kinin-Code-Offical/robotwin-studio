@@ -1,0 +1,51 @@
+using System;
+using System.Linq;
+using System.Text.Json.Nodes;
+using RobotTwin.CoreSim.Automation;
+using Xunit;
+
+namespace RobotTwin.CoreSim.Tests
+{
+    /// <summary>[d12-7] The render's analysis through the API: run on a copy of the world, its channels read as time series.</summary>
+    public class ApiAnalysisTests
+    {
+        private static JsonObject Request(ApiSession s, string method, string paramsJson)
+        {
+            string line = "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"" + method + "\",\"params\":" + paramsJson + "}";
+            return JsonNode.Parse(s.Handle(line)!)!.AsObject();
+        }
+
+        private static JsonNode Ok(ApiSession s, string method, string paramsJson = "{}")
+        {
+            var r = Request(s, method, paramsJson);
+            Assert.True(r["error"] == null, method + ": " + r["error"]?.ToJsonString());
+            return r["result"]!;
+        }
+
+        private static string Reason(ApiSession s, string method, string paramsJson) => (string)Request(s, method, paramsJson)["error"]!["data"]!["reason"]!;
+
+        [Fact]
+        public void AFallingBoxIsRecordedAndReadBack()
+        {
+            using var s = new ApiSession();
+            Ok(s, "world.load", "{\"example\":\"empty\"}");
+            Ok(s, "world.edit", "{\"ops\":[{\"op\":\"add_body\",\"shape\":\"box\",\"size\":[0.05,0.05,0.05],\"position\":[0,0,0.5],\"name\":\"Kutu\"}]}");
+            Assert.Equal("no_analysis", Reason(s, "analysis.channels", "{}"));
+
+            var run = Ok(s, "analysis.run", "{\"seconds\":0.25,\"accuracy\":\"fast\",\"rate\":200}");
+            Assert.InRange((double)run["simulated_s"]!, 0.24, 0.26);
+            Assert.True((int)run["channels"]! > 5);
+            Assert.Equal(0.0, (double)Ok(s, "sim.status")["time"]!);   // the session's own run did not move
+
+            var z = ((JsonArray)Ok(s, "analysis.channels", "{\"prefix\":\"body/\"}")).Select(c => (string)c!["name"]!).FirstOrDefault(n => n.EndsWith("/z", StringComparison.Ordinal) || n.EndsWith("/pz", StringComparison.Ordinal));
+            Assert.False(z == null, "a height channel for the box");
+            var series = Ok(s, "analysis.channel", "{\"name\":\"" + z + "\",\"max\":20}");
+            var values = ((JsonArray)series["channels"]![0]!["values"]!).Select(v => (double)v!).ToList();
+            Assert.True(values.Count <= 21 && values.Count >= 10, "decimated to about 20: " + values.Count);
+            // free fall from 0.5 m: after 0.25 s it has dropped g·t²/2 ≈ 0.31 m
+            Assert.InRange(values[0] - values[values.Count - 1], 0.25, 0.36);
+            Assert.Equal("unknown_channel", Reason(s, "analysis.channel", "{\"name\":\"no/such\"}"));
+            Assert.Equal("invalid_param", Reason(s, "analysis.run", "{\"accuracy\":\"heroic\"}"));
+        }
+    }
+}

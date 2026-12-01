@@ -2342,10 +2342,11 @@ asamalar:
     kanit: docs/API.md:130 (`world.load` ile `world_json`), :133 (`world.save`)
   - id: d12-7
     baslik: Sensör görüntüleri ve analiz grafiklerinin AI'ca okunması
-    ayrinti: 'Kamera görüntüsü base64 okunuyor; MCP sunucusu kameranın karesini resim olarak verir (1 Aralık), dünyanın resmi de render.frame ve MCP''nin render_view''uyla istenen gözden alınır. Kalan: analiz grafiklerinin (render''ın kanalları) API''den okunması.'
+    ayrinti: 'Kamera görüntüsü base64 okunuyor; MCP kameranın karesini, render.frame''in resmini (render_view) ve analizin kanallarını grafik olarak (analysis.run, analysis.channel; MCP''de run_analysis, plot_channels) resim olarak verir, sayıları yanında metinle.'
     alan: API ve Headless
     oncelik: P1
-    durum: kismen
+    durum: bitti
+    tarih: 2026-12-01
     dis: '12.7'
     kanit: docs/API.md:192 (kamera); docs/gelistirici/INCELEME_0.8.0.md:495 (ekransız render)
   - id: d12-9
