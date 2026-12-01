@@ -196,18 +196,12 @@ namespace RobotWin.Studio.Libraries
             enabled.Click += (_, _) =>
             {
                 bool on = enabled.IsChecked == true;
-                if (!on)
-                {
-                    int used = LibraryManager.UsedInOpenProject(lib.PartIds);
-                    if (used > 0 && Dialog.Show(_w, "Kütüphane kapatılsın mı?", $"Açık projede bu kütüphaneden {used} parça yerleştirilmiş. Kapatırsanız bu parçalar yeniden açılana kadar simüle edilemez.", "Kapat", "Vazgeç") != 0)
-                    {
-                        enabled.IsChecked = true;
-                        return;
-                    }
-                }
-
+                // [ui-geri-al] no question: the switch itself turns it back on; what closing it means is said where it shows
+                int used = on ? 0 : LibraryManager.UsedInOpenProject(lib.PartIds);
                 LibraryManager.SetEnabled(_lib, lib.Id, on);
-                Workspace.Current.Status = $"'{lib.Name}' {(on ? "açıldı" : "kapatıldı")}";
+                Workspace.Current.Status = used > 0
+                    ? Lang.T($"'{lib.Name}' kapatıldı: açık projedeki {used} parçası yeniden açılana kadar simüle edilemez")
+                    : $"'{lib.Name}' {(on ? "açıldı" : "kapatıldı")}";
             };
             DockPanel.SetDock(enabled, Dock.Right);
             top.Children.Add(enabled);

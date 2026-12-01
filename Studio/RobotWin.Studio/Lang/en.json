@@ -14491,6 +14491,9 @@
   "'{…}' bölgesine {…} yüz eklendi": "{1} faces added to region '{0}'",
   "'{…}' bölgesinden yüz çıkarıldı": "Faces removed from region '{0}'",
   "'{…}' bölgesinin yüzleri yeniden seçildi": "Region '{0}' has its faces picked again",
-  "'{…}' bölgesi yapıldı ({…} yüz)": "Region '{0}' made ({1} faces)"
+  "'{…}' bölgesi yapıldı ({…} yüz)": "Region '{0}' made ({1} faces)",
+  "'{…}' şablonu {…} dosyasına yüklendi": "Template '{0}' put into {1}",
+  "'{…}' kapatıldı: açık projedeki {…} parçası yeniden açılana kadar simüle edilemez": "'{0}' closed: {1} of its parts in the open project cannot be simulated until it is opened again",
+  "{…}: {…} sürümü geri yüklendi": "{0}: the version of {1} restored"
  }
 }

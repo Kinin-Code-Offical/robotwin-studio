@@ -550,14 +550,19 @@ namespace RobotWin.Studio.Pages
             source = Shell.Lang.Code(source);
             TemplateBox.SelectedIndex = 0;
             if (_folder == null || _file == null) return;
-            if (Editor.Text.Trim().Length > 0 && Editor.Text != source)
-            {
-                int answer = Dialog.Show(Window.GetWindow(this), "Şablonu yükle", $"'{name}' şablonu {_file} dosyasının yerine geçsin mi?", "Değiştir", "Vazgeç");
-                if (answer != 0) return;
-            }
-
+            // [ui-geri-al] put in at once; the notice puts the file's code back (setting the text empties the editor's own undo)
+            string before = Editor.Text;
+            var file = _file;
             Editor.Text = source;
             OnTextChanged(this, EventArgs.Empty);
+            if (before.Trim().Length > 0 && before != source)
+                Notices.Show(Lang.T($"'{name}' şablonu {file} dosyasına yüklendi"), NoticeKind.Info, Lang.T("Geri al"), () =>
+                {
+                    if (_file != file || Editor.Text != source) return false;   // another file open, or written on since
+                    Editor.Text = before;
+                    OnTextChanged(this, EventArgs.Empty);
+                    return true;
+                });
         }
 
         private void OnAddUno(object sender, RoutedEventArgs e) => (Window.GetWindow(this) as MainWindow)?.PlacePart("arduino-uno");

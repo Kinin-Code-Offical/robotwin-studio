@@ -2780,10 +2780,10 @@ asamalar:
     alan: Arayüz
     oncelik: P1
     durum: kismen
-    tarih: 2026-12-02
-    kanit: Studio/RobotWin.Studio/Shell/Workspace.cs (OfferUndo, OfferWorldUndo)
     kaynak: '15.1'
-    not: 'Devrede ve PCB''de silme bildirimiyle Geri al sunar (değişiklik hâlâ sonuncuysa geri alır, ardından başka değişiklik geldiyse söyler); çalışma alanını silmek ve projeyi Montaj''dan çıkarmak artık sormadan yapılır, bildirim geri alır. Diskten silme ve kütüphane kaldırma (klasörü siler) onayla kalır. Kalan: öteki onay kutularının gözden geçirilmesi. 0.11''den taşındı (2 Aralık): silme ve çıkarma soruları Geri al''lı bildirim oldu; kalan öteki onay kutularının gözden geçirilmesi.'
+    tarih: 2026-12-02
+    kanit: Studio/RobotWin.Studio/Shell/Workspace.cs (OfferUndo, OfferWorldUndo); Pages/CodePage.xaml.cs (OnTemplate); MainWindow.Versions.cs (RestoreVersion); Libraries/LibraryManagerWindow.cs
+    not: 'Devrede ve PCB''de silme bildirimiyle Geri al sunar (değişiklik hâlâ sonuncuysa geri alır, ardından başka değişiklik geldiyse söyler); çalışma alanını silmek ve projeyi Montaj''dan çıkarmak artık sormadan yapılır, bildirim geri alır. Diskten silme ve kütüphane kaldırma (klasörü siler) onayla kalır. Kalan: öteki onay kutularının gözden geçirilmesi. 0.11''den taşındı (2 Aralık): silme ve çıkarma soruları Geri al''lı bildirim oldu; kalan öteki onay kutularının gözden geçirilmesi. 2 Aralık: üç soru daha geri alınabilir işlem oldu: kod şablonu açık dosyaya hemen yükleniyor, bildirimin Geri al''ı dosyanın kodunu geri koyuyor; kaydedilmemiş değişikliği olmayan bir dosyanın eski sürümü sormadan geri yükleniyor, Geri al yerine geçtiği hâli yazıyor; kütüphane yöneticisinde kütüphane kapatmak sormuyor (anahtarı geri açar, durum satırı açık projede bekleyen parça sayısını söyler). Kalan: karta başka klasörün kodunu yükleme sorusu (kartın derlenmiş kodunu da geri getirmek gerekir).'
   - id: ui-split
     baslik: Bölünmüş düğmeler
     ayrinti: Çalıştır ▾ (adım adım, kayıtla, hassas mod) ve Dışa aktar ▾ gibi; ana iş tek tıkta, seçenekler okun altında.

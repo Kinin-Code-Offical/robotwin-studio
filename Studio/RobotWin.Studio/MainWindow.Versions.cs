@@ -1,6 +1,7 @@
 using System;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Windows;
 using System.Windows.Media;
 using RobotTwin.CoreSim.Formats;
@@ -92,9 +93,12 @@ namespace RobotWin.Studio
             string when = VersionsWindow.When(v.Time);
             string message = $"{Path.GetFileName(path)}, {when} hâline döner. Şu anki hâli de önceki sürüm olarak saklanır: bu adım da aynı yoldan geri alınabilir." +
                              (doc.IsDirty ? "\n\nSekmedeki kaydedilmemiş değişiklikler kaybolur." : string.Empty);
-            if (Dialog.Show(this, "Bu sürüm geri yüklensin mi?", message, "Geri yükle", "Vazgeç") != 0) return false;
+            // [ui-geri-al] asked only when unsaved changes would be lost; otherwise done at once, the notice taking it back
+            if (doc.IsDirty && Dialog.Show(this, "Bu sürüm geri yüklensin mi?", message, "Geri yükle", "Vazgeç") != 0) return false;
+            byte[] now;
             try
             {
+                now = File.ReadAllBytes(path);
                 Backups.KeepPrevious(path, always: true);
                 File.Copy(v.File.FullName, path, true);
             }
@@ -107,6 +111,22 @@ namespace RobotWin.Studio
             W.Close(doc);
             OpenFile(path);
             W.Status = $"{Path.GetFileName(path)}: {when} sürümü geri yüklendi (önceki hâli yedeklerde).";
+            Notices.Show(Lang.T($"{Path.GetFileName(path)}: {when} sürümü geri yüklendi"), NoticeKind.Info, Lang.T("Geri al"), () =>
+            {
+                if (W.Documents.FirstOrDefault(d => string.Equals(d.FilePath, path, StringComparison.OrdinalIgnoreCase)) is { IsDirty: true }) return false;   // written on since
+                try
+                {
+                    File.WriteAllBytes(path, now);
+                }
+                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+                {
+                    return false;
+                }
+
+                if (W.Documents.FirstOrDefault(d => string.Equals(d.FilePath, path, StringComparison.OrdinalIgnoreCase)) is { } open) W.Close(open);
+                OpenFile(path);
+                return true;
+            });
             return true;
         }
 
