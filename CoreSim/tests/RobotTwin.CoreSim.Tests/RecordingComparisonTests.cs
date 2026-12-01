@@ -95,5 +95,44 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal("invalid_param", (string)Request(s, "analysis.compare", "{\"path\":" + Q(file) + ",\"channels\":{\"nope\":\"" + z + "\"}}")["error"]!["data"]!["reason"]!);
             Assert.Equal("unknown_channel", (string)Request(s, "analysis.compare", "{\"path\":" + Q(file) + ",\"channels\":{\"height\":\"no/such\"}}")["error"]!["data"]!["reason"]!);
         }
+
+        [Fact]
+        public void AFastLoggersRecordingIsComparedQuickly()
+        {
+            // a 50 kHz logger: the lag search must not try every one of its 25 000 sample steps within half a second
+            using var s = new ApiSession();
+            Ok(s, "world.load", "{\"example\":\"empty\",\"firmware\":false}");
+            Ok(s, "world.edit", "{\"ops\":[{\"op\":\"add_body\",\"shape\":\"box\",\"size\":[0.05,0.05,0.05],\"position\":[0,0,0.8],\"name\":\"Kutu\"}]}");
+            Ok(s, "analysis.run", "{\"seconds\":0.6,\"accuracy\":\"fast\",\"rate\":500}");
+            string z = ((JsonArray)Ok(s, "analysis.channels", "{\"prefix\":\"body/\"}")).Select(c => (string)c!["name"]!).First(n => n.EndsWith("/pz", StringComparison.Ordinal));
+            var series = Ok(s, "analysis.channel", "{\"name\":\"" + z + "\",\"max\":5000}");
+            var t = ((JsonArray)series["time"]!).Select(v => (double)v!).ToArray();
+            var h = ((JsonArray)series["channels"]![0]!["values"]!).Select(v => (double)v!).ToArray();
+            double At(double time)
+            {
+                int k = Array.BinarySearch(t, time);
+                if (k >= 0) return h[k];
+                k = ~k;
+                if (k <= 0) return h[0];
+                if (k >= t.Length) return h[^1];
+                return h[k - 1] + (h[k] - h[k - 1]) * (time - t[k - 1]) / (t[k] - t[k - 1]);
+            }
+
+            var csv = new StringBuilder("time,late\n");
+            for (int i = 0; i < 27000; i++)
+            {
+                double time = 0.03 + i * 2e-5;
+                csv.Append(time.ToString("R", CultureInfo.InvariantCulture)).Append(',').Append(At(time - 0.02).ToString("R", CultureInfo.InvariantCulture)).Append('\n');
+            }
+
+            string file = Path.Combine(_dir, "fast.csv");
+            File.WriteAllText(file, csv.ToString());
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            var late = Ok(s, "analysis.compare", "{\"path\":" + Q(file) + ",\"channels\":{\"late\":\"" + z + "\"}}")["channels"]![0]!;
+            _out.WriteLine(clock.ElapsedMilliseconds + " ms: " + late.ToJsonString());
+            Assert.Equal(27000, (int)late["samples"]!);
+            Assert.InRange((double)late["lag_s"]!, -0.0205, -0.0195);
+            Assert.True(clock.Elapsed.TotalSeconds < 3, clock.ElapsedMilliseconds + " ms");   // was 7.4 s trying every step; now 0.2 s
+        }
     }
 }

@@ -145,6 +145,9 @@ namespace RobotTwin.CoreSim.Analysis.Reports
             return result;
         }
 
+        /// <summary>The lag search's bounds: shifts tried before the fine search, and samples judging each shift.</summary>
+        private const int LagSteps = 400, LagSamples = 4000;
+
         private static double Interpolate(double[] x, double[] y, double at)
         {
             int n = Math.Min(x.Length, y.Length);
@@ -185,11 +188,18 @@ namespace RobotTwin.CoreSim.Analysis.Reports
             double dt = span / (t.Count - 1);
             if (!(dt > 0)) return double.NaN;
             int steps = (int)Math.Ceiling(maxLag / dt);
+            // A fast or long logger: every stride-th sample judges a shift, and the shifts are searched coarse first, then
+            // sample by sample around the best, so the work stays bounded (a 50 kHz log has 25 000 steps in half a second).
+            int stride = Math.Max(1, t.Count / LagSamples);
+            int used = (t.Count + stride - 1) / stride;
+            int coarse = Math.Max(1, (int)Math.Ceiling((double)steps / LagSteps));
+            var costs = new Dictionary<int, double>();
             double Cost(int k)
             {
+                if (costs.TryGetValue(k, out double known)) return known;
                 double shift = k * dt, sq = 0;
                 int n = 0;
-                for (int i = 0; i < t.Count; i++)
+                for (int i = 0; i < t.Count; i += stride)
                 {
                     double at = t[i] + shift;
                     if (at < simTime[0] || at > simTime[simTime.Length - 1]) continue;
@@ -198,16 +208,14 @@ namespace RobotTwin.CoreSim.Analysis.Reports
                     n++;
                 }
 
-                return n > t.Count / 2 ? sq / n : double.PositiveInfinity;
+                return costs[k] = n > used / 2 ? sq / n : double.PositiveInfinity;
             }
 
             int best = 0;
             double bestCost = double.PositiveInfinity;
-            var costs = new Dictionary<int, double>();
-            for (int k = -steps; k <= steps; k++)
+            void Try(int k)
             {
                 double cost = Cost(k);
-                costs[k] = cost;
                 if (cost < bestCost)
                 {
                     bestCost = cost;
@@ -215,11 +223,17 @@ namespace RobotTwin.CoreSim.Analysis.Reports
                 }
             }
 
+            for (int k = -steps; k <= steps; k += coarse) Try(k);
+            Try(steps);
+            if (coarse > 1)
+                for (int k = Math.Max(-steps, best - coarse); k <= Math.Min(steps, best + coarse); k++) Try(k);
+
             double refined = best;
-            if (costs.TryGetValue(best - 1, out double cm) && costs.TryGetValue(best + 1, out double cp) && double.IsFinite(cm) && double.IsFinite(cp))
+            if (best - 1 >= -steps && best + 1 <= steps)
             {
+                double cm = Cost(best - 1), cp = Cost(best + 1);
                 double denom = cm - 2 * bestCost + cp;
-                if (denom > 0) refined = best + 0.5 * (cm - cp) / denom;
+                if (double.IsFinite(cm) && double.IsFinite(cp) && denom > 0) refined = best + 0.5 * (cm - cp) / denom;
             }
 
             return refined * dt;
