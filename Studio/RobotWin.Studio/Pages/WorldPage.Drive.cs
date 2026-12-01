@@ -19,7 +19,7 @@ namespace RobotWin.Studio.Pages
         private void DrivePalette()
         {
             Palette.Children.Add(Caption(DriveParts.Group));
-            Palette.Children.Add(Note("Gerçek ölçülü dişli, kasnak, rulman, mil ve vidalı mil. Gerçekteki gibi yerleştirin: mili rulmanların deliğinden geçirin, dişliyi mile oturtun, iki dişliyi eksen mesafesine koyun. Mekanizma parçaların yerinden kurulur."));
+            Palette.Children.Add(Tip("Gerçek ölçülü dişli, kasnak, rulman, mil ve vidalı mil. Gerçekteki gibi yerleştirin: mili rulmanların deliğinden geçirin, dişliyi mile oturtun, iki dişliyi eksen mesafesine koyun. Mekanizma parçaların yerinden kurulur."));
             Palette.Children.Add(Action("Mekanizmayı kur", AssembleDrive, "Parçaların yerinden milleri rulmanlara, dişlileri millere bağlar; kavrayan dişlileri ve vidalı mil ile somunu eşler; tutulmayan parçaları söyler."));
             foreach (var s in DriveParts.All)
             {

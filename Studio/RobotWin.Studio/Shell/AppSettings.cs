@@ -84,6 +84,9 @@ namespace RobotWin.Studio.Shell
         /// <summary>[ui-ikon-yazi] Words beside the toolbars' icons (Shell/ToolbarLabels.cs); the Yeni başlayan workspace turns it on.</summary>
         public bool ToolbarLabels { get; set; }
 
+        /// <summary>[u18] The explanations put away with their ×, by the start of their words (Settings brings them back).</summary>
+        public List<string> DismissedTips { get; set; } = new List<string>();
+
         /// <summary>Particle effects (smoke, sparks, fire) in 2D and 3D.</summary>
         public bool Effects { get; set; } = true;
 

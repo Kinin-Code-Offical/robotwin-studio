@@ -24,7 +24,7 @@ namespace RobotWin.Studio.Pages
         private void GasPalette()
         {
             Palette.Children.Add(Caption("Basınçlı kaplar ve roketler (gaz fiziği)"));
-            Palette.Children.Add(Note("Kabın içindeki gaz ideal gaz yasasıyla (sıcak yanma ürünlerinde Noble–Abel gerçek gaz düzeltmesi), lüleden çıkış izentropik akışla (boğazda kısılma, aşırı genişlemede Schmucker ayrılması), su Bernoulli ile hesaplanır. Katı yakıtı ateşleyicinin sıcak gazı ısıtır, yüzey tutuşma sıcaklığına çıkınca yanar ve alev yayılır; yanma hızı basınca ve kanal akışına (aşındırıcı yanma) bağlıdır. İtki, kütle kaybı, çeper ve lüle ısınması, patlama aynı fizikten çıkar."));
+            Palette.Children.Add(Tip("Kabın içindeki gaz ideal gaz yasasıyla (sıcak yanma ürünlerinde Noble–Abel gerçek gaz düzeltmesi), lüleden çıkış izentropik akışla (boğazda kısılma, aşırı genişlemede Schmucker ayrılması), su Bernoulli ile hesaplanır. Katı yakıtı ateşleyicinin sıcak gazı ısıtır, yüzey tutuşma sıcaklığına çıkınca yanar ve alev yayılır; yanma hızı basınca ve kanal akışına (aşındırıcı yanma) bağlıdır. İtki, kütle kaybı, çeper ve lüle ısınması, patlama aynı fizikten çıkar."));
             Palette.Children.Add(Row("PET şişe 2 L (su roketi)", "0.6 L su, 4 bar hava, 21.5 mm ağız, 1 s sonra rampadan bırakılır", () => AddBody("cylinder", 0.105, 0.105, 0.30, o =>
             {
                 o.Material = "PET";

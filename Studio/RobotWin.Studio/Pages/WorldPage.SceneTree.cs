@@ -29,7 +29,7 @@ namespace RobotWin.Studio.Pages
                                       "Bir nesneye bağlanan (vidalanan, kola / mile takılan) her şey onun altında görünür; bir satırı başka bir satırın üstüne sürüklemek onu oraya sabitler, boş yere bırakmak ayırır."));
             if (world.Objects.Count == 0)
             {
-                Palette.Children.Add(Note("Dünya boş. Kartlar, Parçalar veya Mekanik sekmesinden nesne ekleyin."));
+                Palette.Children.Add(Tip("Dünya boş. Kartlar, Parçalar veya Mekanik sekmesinden nesne ekleyin."));
                 return;
             }
 

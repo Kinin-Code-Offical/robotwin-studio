@@ -19,7 +19,7 @@ namespace RobotWin.Studio.Pages
         private void ShellPalette()
         {
             Palette.Children.Add(Caption("Gövde kabukları (içi boş, kapaklı)"));
-            Palette.Children.Add(Note("İçine kart, pil, servo koyup kabloları geçirebileceğiniz içi boş gövdeler. Duvarlar içerideki parçalarla çarpışır; kapak vidalanır. Seçince “Sığma denetimi” kapağın kapanıp kapanmadığını ve ezilen kabloları gösterir."));
+            Palette.Children.Add(Tip("İçine kart, pil, servo koyup kabloları geçirebileceğiniz içi boş gövdeler. Duvarlar içerideki parçalarla çarpışır; kapak vidalanır. Seçince “Sığma denetimi” kapağın kapanıp kapanmadığını ve ezilen kabloları gösterir."));
             Palette.Children.Add(Row("Elektronik kutusu + vidalı kapak", "120 × 80 × 40 mm PLA, 2 mm duvar", () => AddShell(0.12, 0.08, 0.04, "PLA", 0.002, "Kutu")));
             Palette.Children.Add(Row("Uçak gövdesi (pod) + kapak", "260 × 50 × 45 mm balsa, 2 mm duvar", () => AddShell(0.26, 0.05, 0.045, "BALSA", 0.002, "Gövde")));
             Palette.Children.Add(Row("Robot şasesi kabuğu + kapak", "200 × 150 × 60 mm PLA, 2.5 mm duvar", () => AddShell(0.2, 0.15, 0.06, "PLA", 0.0025, "Şase")));

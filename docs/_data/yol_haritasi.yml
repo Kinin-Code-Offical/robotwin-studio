@@ -2551,8 +2551,11 @@ asamalar:
     ayrinti: Yaklaşık 170 sabit açıklama paragrafı; açıklama "?" kartına, boş duruma ya da bir kezlik ipucuna.
     alan: Arayüz
     oncelik: P2
-    durum: yapilacak
+    durum: kismen
     kaynak: U18
+    tarih: 2026-12-02
+    kanit: Studio/RobotWin.Studio/Pages/WorldPage.xaml.cs (Tip), Studio/RobotWin.Studio/Shell/AppSettings.cs (DismissedTips)
+    not: '2 Aralık, ilk adım: Dünya paletinin 29 sabit açıklama paragrafı bir kez okunup × ile kapatılan ipuçları; kapatılan bir daha gösterilmiyor, Ayarlar''daki ''Kapatılan açıklamaları geri getir'' hepsini döndürüyor. Kalan: öteki sayfaların (devre, PCB, model, ayarlar) yaklaşık 140 paragrafı.'
   - id: cok-kart
     baslik: Çok kartlı proje
     ayrinti: Bir şemadan birden çok kart, kartlar arası kablo demeti ve konnektörler, kartlar arası ERC.

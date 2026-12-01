@@ -316,6 +316,35 @@ namespace RobotWin.Studio.Pages
 
         private TextBlock Note(string text) => new TextBlock { Text = text, Style = (Style)FindResource("Text.Caption"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 6) };
 
+        /// <summary>
+        /// [u18] A paragraph that explains rather than shows: read once, put away with its × for good (Settings → Bring back
+        /// the explanations returns them). The palette's standing explanations are these; data and warnings stay notes.
+        /// </summary>
+        private FrameworkElement Tip(string text)
+        {
+            string key = "world:" + (text.Length > 80 ? text.Substring(0, 80) : text);
+            if (AppSettings.Current.DismissedTips.Contains(key)) return new Border { Visibility = Visibility.Collapsed };
+            var dock = new DockPanel { Margin = new Thickness(0, 2, 0, 6) };
+            var close = new Button
+            {
+                Style = (Style)FindResource("Btn.Icon"), Width = 20, Height = 20, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(4, 0, 0, 0),
+                Content = new Theme.Icon { Data = (Geometry)FindResource("I.Close"), Size = 10 },
+                ToolTip = Shell.Lang.T("Bu açıklamayı bir daha gösterme (Ayarlar'dan geri getirilir)"),
+            };
+            close.Click += (_, _) =>
+            {
+                AppSettings.Current.DismissedTips.Add(key);
+                AppSettings.Current.Save();
+                dock.Visibility = Visibility.Collapsed;
+            };
+            DockPanel.SetDock(close, Dock.Right);
+            dock.Children.Add(close);
+            var note = Note(text);
+            note.Margin = new Thickness(0);
+            dock.Children.Add(note);
+            return dock;
+        }
+
         private Button Action(string text, Action click, string? tip = null, bool primary = false)
         {
             var b = new Button { Content = text, Margin = new Thickness(0, 0, 0, 6), HorizontalContentAlignment = HorizontalAlignment.Left, Padding = new Thickness(10, 5, 10, 5), ToolTip = tip };
@@ -340,7 +369,7 @@ namespace RobotWin.Studio.Pages
         private void BuildBoardsPalette()
         {
             var world = World;
-            Palette.Children.Add(Note("Kendi tasarladığınız kartlar (devre + PCB + kod) bu dünyaya ayrı nesneler olarak girer. Aynı kartı istediğiniz kadar yerleştirebilirsiniz."));
+            Palette.Children.Add(Tip("Kendi tasarladığınız kartlar (devre + PCB + kod) bu dünyaya ayrı nesneler olarak girer. Aynı kartı istediğiniz kadar yerleştirebilirsiniz."));
             if (world != null && world.Designs.Count > 0 && !world.IsAssembly)   // [assembly] a Montaj's boards are its projects
             {
                 Palette.Children.Add(Caption("Bu dünyadaki kartlar"));
@@ -429,12 +458,12 @@ namespace RobotWin.Studio.Pages
                 }
             }
 
-            if (shown == 0) Palette.Children.Add(Note("Eşleşen parça yok."));
+            if (shown == 0) Palette.Children.Add(Tip("Eşleşen parça yok."));
         }
 
         private void BuildMechPalette()
         {
-            Palette.Children.Add(Note("Gövde, şase, kol, tekerlek ve platform parçaları. Malzeme ve dolulukla kütlesi hesaplanır; servo koluna, motor miline veya birbirine bağlanabilir."));
+            Palette.Children.Add(Tip("Gövde, şase, kol, tekerlek ve platform parçaları. Malzeme ve dolulukla kütlesi hesaplanır; servo koluna, motor miline veya birbirine bağlanabilir."));
             Palette.Children.Add(Caption("Temel şekiller"));
             Palette.Children.Add(Row("Kutu", "100 × 60 × 40 mm", () => AddBody("box", 0.1, 0.06, 0.04)));
             Palette.Children.Add(Row("Plaka / şase", "200 × 150 × 3 mm", () => AddBody("plate", 0.2, 0.15, 0.003)));

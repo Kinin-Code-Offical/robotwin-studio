@@ -39,7 +39,7 @@ namespace RobotWin.Studio.Pages
                     W.Status = error == null ? "ROS 2'ye bağlandı: " + _rosAddress : "ROS 2'ye bağlanılamadı: " + error;
                     BuildEnvironmentPalette();
                 }, "Çalışan dünya /clock ve /joint_states yayımlar; /joint_command ve /joint_trajectory ile gelen hedefleri eklem motorlarına verir"));
-                if (ros?.Error is { } why) Palette.Children.Add(Note("Bağlantı koptu: " + why));
+                if (ros?.Error is { } why) Palette.Children.Add(Tip("Bağlantı koptu: " + why));
                 return;
             }
 

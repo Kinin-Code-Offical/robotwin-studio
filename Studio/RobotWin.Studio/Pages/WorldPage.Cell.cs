@@ -33,7 +33,7 @@ namespace RobotWin.Studio.Pages
         private void CellPalette()
         {
             Palette.Children.Add(Caption("Robot hücresi"));
-            Palette.Children.Add(Note("Endüstriyel kollar, tutucular, konveyör, ışık perdesi, palet ve çit. Bir kol seçiliyken eklenen tutucu/vantuz otomatik olarak kolun flanşına takılır."));
+            Palette.Children.Add(Tip("Endüstriyel kollar, tutucular, konveyör, ışık perdesi, palet ve çit. Bir kol seçiliyken eklenen tutucu/vantuz otomatik olarak kolun flanşına takılır."));
             foreach (var p in Lib.Presets.Where(x => x.Category == CellParts.Category))
             {
                 var id = p.Id;

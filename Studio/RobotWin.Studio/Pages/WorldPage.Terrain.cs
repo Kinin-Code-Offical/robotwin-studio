@@ -76,7 +76,7 @@ namespace RobotWin.Studio.Pages
             var world = World;
             if (world == null)
             {
-                Palette.Children.Add(Note("Önce bir dünya açın veya oluşturun."));
+                Palette.Children.Add(Tip("Önce bir dünya açın veya oluşturun."));
                 return;
             }
 
@@ -130,14 +130,14 @@ namespace RobotWin.Studio.Pages
                     break;
                 case TerrainTool.Noise:
                     Palette.Children.Add(NumberField("Pürüz boyu (cm)", brush.NoiseScale * 100, v => brush.NoiseScale = v / 100, 1, 500, "0.#"));
-                    Palette.Children.Add(Note("Engebe ekler (fraktal gürültü); Shift ile ters yönde. Küçük pürüz boyu: taşlı/bozuk zemin, büyük: dalgalı arazi."));
+                    Palette.Children.Add(Tip("Engebe ekler (fraktal gürültü); Shift ile ters yönde. Küçük pürüz boyu: taşlı/bozuk zemin, büyük: dalgalı arazi."));
                     break;
                 case TerrainTool.Erode:
-                    Palette.Children.Add(Note("Termal erozyon: 30°'den dik yamaçlardan malzeme aşağı kayar; sırtlar yuvarlanır, eteklerde birikir."));
+                    Palette.Children.Add(Tip("Termal erozyon: 30°'den dik yamaçlardan malzeme aşağı kayar; sırtlar yuvarlanır, eteklerde birikir."));
                     break;
                 case TerrainTool.Ramp:
                     Palette.Children.Add(NumberField("Bitiş yüksekliği (Ctrl, mm)", brush.TargetHeight * 1000, v => brush.TargetHeight = v / 1000, -10000, 10000, "0.#"));
-                    Palette.Children.Add(Note("Rampanın başından sonuna sürükleyin: iki uçtaki zemin yüksekliği doğrusal olarak birleştirilir, genişlik = fırça çapı. Ctrl ile bitiş yüksekliği yukarıdaki değer olur."));
+                    Palette.Children.Add(Tip("Rampanın başından sonuna sürükleyin: iki uçtaki zemin yüksekliği doğrusal olarak birleştirilir, genişlik = fırça çapı. Ctrl ile bitiş yüksekliği yukarıdaki değer olur."));
                     break;
                 case TerrainTool.Stamp:
                     BuildStampOptions(brush);
@@ -158,7 +158,7 @@ namespace RobotWin.Studio.Pages
                     var flat = new CheckBox { Content = "Enine düzleştir (yol yatay, boyuna eğimi izler)", IsChecked = brush.RoadFlatten, Style = (Style)FindResource("Switch"), Margin = new Thickness(0, 4, 0, 6) };
                     flat.Click += (_, _) => brush.RoadFlatten = flat.IsChecked == true;
                     Palette.Children.Add(flat);
-                    Palette.Children.Add(Note("Araziye noktalar tıklayın; eğri (spline) bu noktalardan geçer. Enter veya çift tık yolu döşer, Geri tuşu son noktayı siler."));
+                    Palette.Children.Add(Tip("Araziye noktalar tıklayın; eğri (spline) bu noktalardan geçer. Enter veya çift tık yolu döşer, Geri tuşu son noktayı siler."));
                     Palette.Children.Add(Action($"Yolu döşe (Enter) · {Scene.RoadPoints} nokta", () => Scene.FinishRoad(), primary: true));
                     BuildLayerList(brush, map);
                     break;
@@ -219,7 +219,7 @@ namespace RobotWin.Studio.Pages
         {
             var env = world.Environment;
             Palette.Children.Add(Caption("Arazi oluştur", 0));
-            Palette.Children.Add(Note("Yükseklik haritası tabanlı, şekillendirilebilir ve boyanabilir zemin. Fiziği gerçektir: tekerler eğimde, tümseklerde ve gevşek zeminde (kum, çakıl, çamur) batarak ve kayarak hareket eder."));
+            Palette.Children.Add(Tip("Yükseklik haritası tabanlı, şekillendirilebilir ve boyanabilir zemin. Fiziği gerçektir: tekerler eğimde, tümseklerde ve gevşek zeminde (kum, çakıl, çamur) batarak ve kayarak hareket eder."));
             double w = Math.Max(2, env.Width), d = Math.Max(2, env.Depth);
             double cell = Math.Max(2, Math.Round(Math.Max(w, d) / 300 * 100));
             int layer = TerrainLayers.IndexOf("grass");
@@ -242,7 +242,7 @@ namespace RobotWin.Studio.Pages
                 Edit("Arazi geri getirildi", () => world.Terrain = back);
                 BuildPalette();
             }));
-            Palette.Children.Add(Note("Hazır şablonlar: Dosya → Yeni dünya → 'Arazi parkuru' veya 'Kapalı atölye'."));
+            Palette.Children.Add(Tip("Hazır şablonlar: Dosya → Yeni dünya → 'Arazi parkuru' veya 'Kapalı atölye'."));
         }
 
         private void CreateTerrain(WorldDocument world, double w, double d, double cell, int layer, bool bumpy)
@@ -301,7 +301,7 @@ namespace RobotWin.Studio.Pages
                 Palette.Children.Add(NumberField("Yön (°)  Q / E", brush.Angle, v => brush.Angle = v, -360, 360, "0"));
             }
 
-            Palette.Children.Add(Note("Tıklayın: şekil zemine eklenir (Shift: ters, ör. tümsek yerine çukur). Not: dikey yüzler bir hücre genişliğinde eğime dönüşür; keskin bordür/basamak için Nesneler'den katı parça koyun."));
+            Palette.Children.Add(Tip("Tıklayın: şekil zemine eklenir (Shift: ters, ör. tümsek yerine çukur). Not: dikey yüzler bir hücre genişliğinde eğime dönüşür; keskin bordür/basamak için Nesneler'den katı parça koyun."));
         }
 
         private void BuildLayerList(TerrainBrush brush, TerrainMap map)

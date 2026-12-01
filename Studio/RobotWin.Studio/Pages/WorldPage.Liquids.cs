@@ -14,7 +14,7 @@ namespace RobotWin.Studio.Pages
         private void LiquidPalette()
         {
             Palette.Children.Add(Caption("Sıvılar (parçacıklarla gerçek akış)"));
-            Palette.Children.Add(Note("Su, yağ, bal … gerçek yoğunluk, viskozite ve yüzey gerilimiyle akar; kabın duvarlarına basınç, kaba ağırlık, içindekilere kaldırma kuvveti uygular. Kutu ya da silindir, dünya başlarken sıvının dolduracağı hacimdir."));
+            Palette.Children.Add(Tip("Su, yağ, bal … gerçek yoğunluk, viskozite ve yüzey gerilimiyle akar; kabın duvarlarına basınç, kaba ağırlık, içindekilere kaldırma kuvveti uygular. Kutu ya da silindir, dünya başlarken sıvının dolduracağı hacimdir."));
             Palette.Children.Add(Row("Cam bardak (su dolu)", "Ø70 × 100 mm, 2,5 mm cam, 193 ml su", () => AddGlass(true)));
             Palette.Children.Add(Row("Cam bardak (boş)", "Ø70 × 100 mm, 2,5 mm cam", () => AddGlass(false)));
             Palette.Children.Add(Row("Su (silindir hacim)", "Ø60 × 60 mm, 170 ml", () => AddLiquid("cylinder", 0.06, 0.06, 0.06)));

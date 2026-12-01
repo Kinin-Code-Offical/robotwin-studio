@@ -628,7 +628,7 @@ namespace RobotWin.Studio.Pages
             Palette.Children.Add(NumberField("Ortam IR (güneş = 1)", view.AmbientIr, v => Edit("Ortam IR ışığı değişti", () => Se().AmbientIr = v), 0, 2));
             Palette.Children.Add(NumberField("Işık yüksekliği (°)", view.LightElevationDeg, v => Edit("Işık yönü değişti", () => Se().LightElevationDeg = v), 0, 90, "0"));
             Palette.Children.Add(NumberField("Işık yönü (° +X'ten)", view.LightAzimuthDeg, v => Edit("Işık yönü değişti", () => Se().LightAzimuthDeg = v), -360, 360, "0"));
-            Palette.Children.Add(Note("Parlak bant ve parlak zemin, ışık kaynağını tam yansıtma açısında sensöre aynalar: o noktalarda siyah bant beyaz okunur. TCRT5000'in gün ışığı filtresi güneşi tam kesmez."));
+            Palette.Children.Add(Tip("Parlak bant ve parlak zemin, ışık kaynağını tam yansıtma açısında sensöre aynalar: o noktalarda siyah bant beyaz okunur. TCRT5000'in gün ışığı filtresi güneşi tam kesmez."));
 
             Palette.Children.Add(Caption("Zemin (IR yansıtma)"));
             Palette.Children.Add(NumberField("Yayınık yansıtma (0–1)", view.FloorReflectance, v => Edit("Zemin yansıtması değişti", () => Se().FloorReflectance = v), 0.01, 0.98, "0.00"));
@@ -636,7 +636,7 @@ namespace RobotWin.Studio.Pages
 
             Palette.Children.Add(Caption("Zemindeki bantlar"));
             var tapes = view.Tapes;
-            if (tapes.Count == 0) Palette.Children.Add(Note("Henüz bant yok. Pist ekleyin; her bölümün cinsi (mat, solmuş, parlak, metalik) ayrı seçilir."));
+            if (tapes.Count == 0) Palette.Children.Add(Tip("Henüz bant yok. Pist ekleyin; her bölümün cinsi (mat, solmuş, parlak, metalik) ayrı seçilir."));
             foreach (var tape in tapes.ToList())
             {
                 var t = tape;

@@ -144,6 +144,19 @@ namespace RobotWin.Studio.Pages
             Card("Arayüz", "Boyut ve göstergeler.", c =>
             {
                 // [uiscale] 0 stands for automatic: proportional to the window
+                if (S.DismissedTips.Count > 0)
+                {
+                    // [u18] the explanations put away with their ×
+                    var back = new Button { Content = Lang.T($"Kapatılan açıklamaları geri getir ({S.DismissedTips.Count})"), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 8) };
+                    back.Click += (_, _) =>
+                    {
+                        S.DismissedTips.Clear();
+                        S.Save();
+                        back.IsEnabled = false;
+                    };
+                    c.Children.Add(back);
+                }
+
                 c.Children.Add(Toggle("Araç çubuklarında simgelerin yanında yazı", S.ToolbarLabels, v =>
                 {
                     S.ToolbarLabels = v;

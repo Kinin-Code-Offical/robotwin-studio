@@ -32,7 +32,7 @@ namespace RobotWin.Studio.Pages
         private void ReadyMechPalette()
         {
             Palette.Children.Add(Caption(ReadyParts.GroupWheels));
-            Palette.Children.Add(Note("Gerçek ölçü, kütle ve lastik. Bir motor seçiliyken eklerseniz miline takılır; sonradan da motor milinin yanına sürükleyip bırakmanız yeterli."));
+            Palette.Children.Add(Tip("Gerçek ölçü, kütle ve lastik. Bir motor seçiliyken eklerseniz miline takılır; sonradan da motor milinin yanına sürükleyip bırakmanız yeterli."));
             foreach (var s in ReadyParts.All.Where(x => x.Kind != ReadyPartKind.Propeller))
             {
                 var id = s.Id;
@@ -40,7 +40,7 @@ namespace RobotWin.Studio.Pages
             }
 
             Palette.Children.Add(Caption(ReadyParts.GroupProps));
-            Palette.Children.Add(Note("Motor miline takılınca dönerken itki T = C_T·ρ·n²·D⁴ üretir, sürükleme torku Q = C_Q·ρ·n²·D⁵ motoru yükler. Çapraz motorlarda CCW ve CW pervaneleri eşleyin."));
+            Palette.Children.Add(Tip("Motor miline takılınca dönerken itki T = C_T·ρ·n²·D⁴ üretir, sürükleme torku Q = C_Q·ρ·n²·D⁵ motoru yükler. Çapraz motorlarda CCW ve CW pervaneleri eşleyin."));
             foreach (var s in ReadyParts.All.Where(x => x.Kind == ReadyPartKind.Propeller))
             {
                 var id = s.Id;
@@ -51,7 +51,7 @@ namespace RobotWin.Studio.Pages
         private void ReadyLightsPalette()
         {
             Palette.Children.Add(Caption("Işıklar (sahneyi aydınlatır)", 0));
-            Palette.Children.Add(Note("Kabloyla beslenen LED'ler ve lambalar dünyayı gerçekten aydınlatır: rengi ve parlaklığı simüle edilen akımdan gelir."));
+            Palette.Children.Add(Tip("Kabloyla beslenen LED'ler ve lambalar dünyayı gerçekten aydınlatır: rengi ve parlaklığı simüle edilen akımdan gelir."));
             foreach (var id in new[] { "led5-red", "led5-green", "led5-blue", "led5-white", "led3-red", "led-rgb-5mm", "led-1w-white", "led-3w-white", "led-3w-red", "led-strip-12v", "lamp-3v8-0w3", "lamp-6v-0w6", "lamp-12v-5w" })
             {
                 var p = Lib.FindPreset(id);

@@ -165,7 +165,7 @@ namespace RobotWin.Studio.Pages
                 "F = ½·ρ·Cd·A·|v|·v; A nesnenin izdüşüm alanı. Kutu Cd 1.05, küre 0.47, silindir 1.0 (yandan) / 0.9 (uçtan)."));
             Palette.Children.Add(SdkSwitch("Kaldırma kuvveti (ρ·V·g, her nesneye)", s.Aero.Buoyancy, v => SdkEdit("Kaldırma değişti", () => s.Aero.Buoyancy = v)));
             Palette.Children.Add(NumberField("Dönme sönümü katsayısı", s.Aero.AngularDamping, v => SdkEdit("Dönme sönümü değişti", () => s.Aero.AngularDamping = v), 0, 10, "0.###"));
-            Palette.Children.Add(Note("Nesne başına Cd, alan ve kaldırma sağ paneldeki 'Ortam ve davranışlar' bölümünden değiştirilir."));
+            Palette.Children.Add(Tip("Nesne başına Cd, alan ve kaldırma sağ paneldeki 'Ortam ve davranışlar' bölümünden değiştirilir."));
 
             Palette.Children.Add(Caption("Kuvvet alanları ve hava akımları"));
             foreach (var f in s.Fields.ToList()) Palette.Children.Add(FieldCard(world, f));
@@ -552,7 +552,7 @@ namespace RobotWin.Studio.Pages
         private void BuildSdkPalette()
         {
             var world = World;
-            Palette.Children.Add(Note("Kendi fizik kodunuz: ifadeler (anında), C# betikleri (.NET SDK ile derlenir) ve eklenti DLL'leri. Hepsi sabit 1 ms fizik adımının içinde, tekrarlanabilir şekilde çalışır."));
+            Palette.Children.Add(Tip("Kendi fizik kodunuz: ifadeler (anında), C# betikleri (.NET SDK ile derlenir) ve eklenti DLL'leri. Hepsi sabit 1 ms fizik adımının içinde, tekrarlanabilir şekilde çalışır."));
 
             Palette.Children.Add(Caption("Çalışma durumu", 4));
             _sdkStatus = new TextBlock { FontFamily = (FontFamily)FindResource("F.Mono"), FontSize = 12, TextWrapping = TextWrapping.Wrap, Foreground = (Brush)FindResource("B.TextSecondary") };
@@ -563,7 +563,7 @@ namespace RobotWin.Studio.Pages
             {
                 var s = world.Sdk;
                 Palette.Children.Add(Caption("Bu dünyadaki davranışlar"));
-                if (s.Behaviors.Count == 0) Palette.Children.Add(Note("Henüz yok. Bir nesne seçip sağ panelden 'Davranış ekle' deyin."));
+                if (s.Behaviors.Count == 0) Palette.Children.Add(Tip("Henüz yok. Bir nesne seçip sağ panelden 'Davranış ekle' deyin."));
                 foreach (var a in s.Behaviors)
                 {
                     var o = world.Find(a.ObjectId);
@@ -622,7 +622,7 @@ namespace RobotWin.Studio.Pages
 
             // ---------------- plugins
             Palette.Children.Add(Caption("Eklentiler"));
-            Palette.Children.Add(Note("Klasör: " + PluginHost.UserPluginDirectory + " (ve dünya dosyasının yanındaki 'Plugins'). Her eklenti kendi alt klasöründe bir DLL ve plugin.json'dan oluşur."));
+            Palette.Children.Add(Tip("Klasör: " + PluginHost.UserPluginDirectory + " (ve dünya dosyasının yanındaki 'Plugins'). Her eklenti kendi alt klasöründe bir DLL ve plugin.json'dan oluşur."));
             foreach (var p in PluginHost.Shared.Plugins.Where(p => p.Source != "builtin"))
             {
                 var plugin = p;
@@ -668,8 +668,8 @@ namespace RobotWin.Studio.Pages
             }));
 
             Palette.Children.Add(Caption("Şablon ve belgeler"));
-            Palette.Children.Add(Note("Eklenti şablonu: sdk/templates/RobotWinPlugin (rüzgâr türbini, manyetik çekim, özel sürükleme, termal yükselme, özel sensör örnekleri). Belge: docs/SDK.md."));
-            Palette.Children.Add(Note("İfade fonksiyonları: " + RobotTwin.CoreSim.Sdk.Expressions.ExpressionHelp.FunctionList()));
+            Palette.Children.Add(Tip("Eklenti şablonu: sdk/templates/RobotWinPlugin (rüzgâr türbini, manyetik çekim, özel sürükleme, termal yükselme, özel sensör örnekleri). Belge: docs/SDK.md."));
+            Palette.Children.Add(Tip("İfade fonksiyonları: " + RobotTwin.CoreSim.Sdk.Expressions.ExpressionHelp.FunctionList()));
         }
 
         private void CompileScriptsNow(WorldDocument world)
