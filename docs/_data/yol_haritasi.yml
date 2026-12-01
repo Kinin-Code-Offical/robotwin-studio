@@ -3583,6 +3583,64 @@ asamalar:
     tarih: 2026-12-01
     eski: render analizlerinin fizik tabanı
     not: '0.9''dan taşındı: kalan üç parça (plakanın hücre gerilmesi, parçanın içindeki sıcaklık alanı, radyo bağlantılarının görünümde çizimi) 0.10''un render hedefiyle. 0.10''dan taşındı: plakanın hücre gerilmesi ve parçanın içindeki sıcaklık alanı 0.10''da bitti; kalan iki fizik parçası (alanın devre parçalarına, motorlara ve esnek gövdelere genişlemesi, pervane izinin zemine çarptığı yakın yerde havanın kararlılığı) çözücülerin sınırını genişletme işi, 0.12''nin fizik derinliği hedefiyle. Radyo bağlantılarının görünümde çizimi render penceresinin bir türü: r-cesit-2 ile 0.11''de.'
+  - id: cf-pil-sicaklik
+    baslik: Pilin iç direnci ve kapasitesi sıcaklığa bağlı
+    ayrinti: 'Ölçüldü (2 Aralık): 18650 hücre 2 Ω yükte −10, 25 ve 45 °C ortamda aynı iç direnci (0,050 Ω) ve aynı uç gerilimini (4,0967 V) veriyor; hücre sıcaklığı ortamı izliyor ama yalnız termal kaçakta kullanılıyor. Gerçek Li-ion hücrede doğru akım direnci 0 °C''de iki, −10 °C''de üç-dört katına çıkar (Arrhenius, Ea ≈ 20–35 kJ/mol), kullanılabilir kapasite −10 °C''de %20–30 düşer; alkalin pilde fark daha büyük. Yapılacak: kimyaya göre tabloyla R_iç(T) ve kapasite(T), hücrenin kendi sıcaklığıyla; soğuk bir drone paketi çökmeli, ısınıp toparlanmalı. Bitti: üç sıcaklıkta yayımlanmış hücre eğrileriyle karşılaştırma testi.'
+    alan: Fizik
+    oncelik: P1
+    durum: yapilacak
+    tarih: 2026-12-02
+  - id: cf-akiskan-guc
+    baslik: Hidrolik ünite ve kompresör devreden akım çeker
+    ayrinti: 'Ölçüldü (2 Aralık): hydraulic-unit ve compressor motor gücünü hesaplıyor (MotorWatts: hidrolikte mil gücü + 50 W, kompresörde motor_w = 750 W) ama pinleri yalnız RUN, PS ve GND; 750 W''lık kompresör hiçbir kaynaktan, sigortadan ya da kesiciden akım çekmiyor, pompanın yükü akımda görünmüyor. Yapılacak: güç pinleri (V+/GND ya da L/N), akım = MotorWatts/V ve kalkışta ani akım; basınç → tork → akım döngüsü kapanır, kaynağın sınırı ve sigorta onu görür. Bitti: basınç arttıkça şebeke akımının pV/η ile yükseldiği test.'
+    alan: Fizik
+    oncelik: P1
+    durum: yapilacak
+    tarih: 2026-12-02
+  - id: cf-surtunme-isi
+    baslik: Kayan temasın sürtünme işi ısıya gider
+    ayrinti: 'Yatak ve motor sürtünmesi parçalarını ısıtıyor; kayan temasın işi (frenlenen teker, sürüklenen kutu, tekerin yanal sürtünmesi) kayboluyor. Yapılacak: her temasta μ·N·v_kayma gücü, iki gövdenin ısıl düğümüne ısıl etkinliklerine göre bölünerek. Bitti: eğik düzlemde sabit hızla kayan bloğun kaybettiği potansiyel enerjinin ısıya %2 içinde geçtiği test.'
+    alan: Fizik
+    oncelik: P2
+    durum: yapilacak
+    tarih: 2026-12-02
+  - id: cf-manyetik
+    baslik: Manyetik kuvvet; solenoid, elektromıknatıs ve mıknatıs
+    ayrinti: 'Dünyada hiçbir manyetik kuvvet yok: solenoid pistonu, elektromıknatıs, çeliği tutan mıknatıs ve rölenin armatürü mekanik olarak çalışmıyor. Yapılacak: bobinin direnci ve endüktansı devreden, pistona kuvvet ∝ (N·I)²·dL/dx; mıknatısın ve elektromıknatısın çekmesi aralığa göre. Bitti: bir solenoidin kuvvet–strok eğrisi ile bir mıknatısın çekme–aralık eğrisi veri sayfasıyla %10 içinde.'
+    alan: Fizik
+    oncelik: P2
+    durum: yapilacak
+    tarih: 2026-12-02
+  - id: cf-aktuator
+    baslik: Çift yönlü eyleyiciler; ısıtıcı, Peltier, fan, sıvı pompası, selenoid valf
+    ayrinti: 'parts.list''te ısıtıcı kartuş ya da ısıtıcı ped (elektrik → ısı), Peltier modülü (elektrik ↔ ısı: Seebeck, Peltier ve Joule birlikte), fan (elektrik → hava akışı → zorlanmış taşınım; pervane izinin yolu var, fan onu kapatır), sıvı pompası ve selenoid valf (elektrik → sıvı debisi) yok. Bitti: her biri devreden akım çekiyor ve etkisi dünyada ölçülüyor (bir Peltier''in ΔT–akım eğrisi, bir fanın parçayı soğutması veri sayfasıyla).'
+    alan: Fizik
+    oncelik: P2
+    durum: yapilacak
+    tarih: 2026-12-02
+  - id: cf-parca-boyutu
+    baslik: Dünyadaki elektronik parçanın gövdesi paketinden
+    ayrinti: 'Ölçüldü (2 Aralık): res-10R-2W dünyada 30×20×12 mm, 10 g''lık bir kutu; gerçek 2 W''lık direnç yaklaşık Ø5×15 mm ve 1 g. Elemanı gövdenin ısıl düğümüne bağlı (sabit fark 14–17 K, kararlı durumda eleman 40 K/W, gövde 24 K/W: gerçekçi), ama gövdenin zaman sabiti ~400 s (gerçekte 60–100 s). Dış incelemenin 86,8 °C''ye 26,9 °C farkı bu gecikmeden. Yapılacak: dünyadaki gövdenin boyutu ve kütlesi parçanın paketinden; diğer parçalar da taranacak.'
+    alan: Fizik
+    oncelik: P2
+    durum: yapilacak
+    tarih: 2026-12-02
+  - id: odom-tekerlek
+    baslik: Tekerlek enkoderlerinden odometri
+    ayrinti: 'Odometri sensörü yalnız yer gerçeğini okuyordu, hiçbir robotun sahip olmadığı kusursuz bir kestirim; konumlama kodu kaymaya karşı hiç sınanmıyordu. source: "wheels" ile sürüş tekerleklerinin enkoderlerinden (araç kipinde motor milleri, dünyada diferansiyel sürüşün portları) her milisaniye ölü hesap yapıyor, isteğe bağlı cpr sayımı ve velocity_tau ile yumuşatılmış hız; kaymayla sürükleniyor, taşınan robotu görmüyor. Çizgi izleyende 0,57 m düz yolda 4,9 mm, 4 s dönüşte ~37 mm ve 8° sapma.'
+    alan: API
+    oncelik: P2
+    durum: bitti
+    tarih: 2026-12-02
+    kanit: WheelOdometryTests; Automation/Sensors.cs (OdometrySensor); API.md (odometry)
+  - id: arac-motor-durum
+    baslik: Araç motorlarının canlı durumu ve doğru iz genişliği
+    ayrinti: 'actuator.list araçta tekerlek ve pervane motorlarının görev oranını, gerilimini, akımını, çıkış devrini, sargı sıcaklığını, sıkışmasını ve kopmasını veriyor (yalnız adları ve sürücüleri vardı). drive.differential gövde genişliğini iz sayıyordu (çizgi izleyende 0,13 m, tekerlekler 0,162 m aralıklı): istenen 1 rad/s dönüş 0,83''tü, şimdi 1,03.'
+    alan: API
+    oncelik: P2
+    durum: bitti
+    tarih: 2026-12-02
+    kanit: ActuatorStateTests (ARoverTurnsAtTheAskedRateAndItsWheelMotorsSayHowTheyRun); Automation/VehicleRunner.cs
 - id: s013
   surum: '0.13'
   ad: Performans ve donanım
