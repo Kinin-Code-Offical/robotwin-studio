@@ -34,6 +34,21 @@ namespace RobotTwin.CoreSim.Sandbox
             }
         }
 
+        /// <summary>
+        /// [d20-1] Whether a drawn body flies as a free plate (what <see cref="BuildPlates"/> decides from its built shape): a
+        /// box body, not static, not a wing, a liquid or a flexible body, joined to nothing, its thickness at most
+        /// <see cref="PlateRatio"/> of its shorter side. A part whose shape comes from its own model is known only to the physics.
+        /// </summary>
+        public static bool IsFreePlate(WorldDocument world, WorldObject o)
+        {
+            if (o.Kind != WorldObjectKind.Body || o.IsStatic || !string.Equals(o.Shape, "box", StringComparison.OrdinalIgnoreCase)) return false;
+            if (IsWing(o) || IsLiquid(o) || IsFlexible(o)) return false;
+            if (world.Joints.Any(j => j.ObjectA == o.Id || j.ObjectB == o.Id)) return false;
+            var d = new[] { o.SizeX, o.SizeY, o.SizeZ };
+            Array.Sort(d);
+            return d[0] > 0 && d[0] <= PlateRatio * d[1];
+        }
+
         /// <summary>[d20-1] A body's falling-plate model, or null when it flies by the generic drag.</summary>
         public PlateAero? PlateOf(string objectId) => _items.TryGetValue(objectId, out var it) ? it.Body?.Plate : null;
     }

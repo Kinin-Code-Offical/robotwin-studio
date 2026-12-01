@@ -170,5 +170,44 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True(body.Velocity.Length < 0.01 && body.AngularVelocity.Length < 0.1, "it lies still on the floor");
             Assert.InRange(body.Position.Z, -0.002, 0.003);
         }
+
+        /// <summary>
+        /// [d20-1] A render of the paper drop records the sheet's air channel by channel: while it falls its drag carries
+        /// about its weight (it falls near its terminal speed) at a steep angle of attack (it falls nearly flat), and once it lies
+        /// on the floor the air does nothing.
+        /// </summary>
+        [Fact]
+        public void ARenderRecordsTheSheetsAir()
+        {
+            var w = RobotTwin.CoreSim.Sandbox.WorldCatalog.Build("kagit-dusurme", RobotTwin.CoreSim.Design.PartLibrary.Default)!;
+            var sheet = w.Objects.Single();
+            Assert.True(RobotTwin.CoreSim.Sandbox.WorldPhysics.IsFreePlate(w, sheet));
+            var s = new RobotTwin.CoreSim.Analysis.AnalysisSettings
+            {
+                Preset = RobotTwin.CoreSim.Analysis.AnalysisPreset.Custom, Duration = 2.5, OutputRate = 100,
+                Accuracy = RobotTwin.CoreSim.Analysis.AccuracyPreset.Fast, Firmware = false
+            };
+            var r = RobotTwin.CoreSim.Analysis.AnalysisRun.Run(w, s);
+            var drag = r.Channels.Find("aero/" + sheet.Id + "/plate-drag")!;
+            var alpha = r.Channels.Find("aero/" + sheet.Id + "/plate-alpha")!;
+            var z = r.Channels.Find("pose/" + sheet.Id + "/pz")!;
+            foreach (var key in new[] { "lift", "torque", "circulation" }) Assert.NotNull(r.Channels.Find("aero/" + sheet.Id + "/plate-" + key));
+            double weight = sheet.MassKg!.Value * 9.81, peak = 0, steep = 0;
+            int falling = 0, last = drag.Count - 1;
+            for (int i = 0; i < drag.Count; i++)
+            {
+                if (r.Channels.Time(i) < 0.8 || z[i] < 0.2) continue;   // past its first fall, before it lands
+                peak = Math.Max(peak, drag[i]);
+                steep += alpha[i];
+                falling++;
+            }
+
+            steep /= Math.Max(1, falling);
+            _out.WriteLine($"falling: peak drag {peak * 1000:F1} mN (weight {weight * 1000:F1} mN), mean angle of attack {steep:F0}°; at the end drag {drag[last] * 1000:F2} mN, z {z[last] * 1000:F1} mm");
+            Assert.True(falling > 20);
+            Assert.InRange(peak, 0.7 * weight, 1.5 * weight);
+            Assert.True(steep > 60, "it falls nearly flat, the air coming at its face");
+            Assert.True(drag[last] < 0.01 * weight, "lying on the floor, the air does nothing");
+        }
     }
 }

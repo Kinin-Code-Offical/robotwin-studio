@@ -24,6 +24,7 @@ namespace RobotTwin.CoreSim.Analysis
             public string Id = string.Empty;
             public Channel Px = null!, Py = null!, Pz = null!, Qw = null!, Qx = null!, Qy = null!, Qz = null!, Port = null!, Temp = null!;
             public Channel? Lift, Drag, Deflection, Horn, ServoLoad, RodForce;
+            public Channel? PlateLift, PlateDrag, PlateTorque, PlateAlpha, PlateCirculation;   // [d20-1] a free plate's air
             public Channel? GasP, GasT, Thrust, MassFlow, ExitV, Lit, Surface, Grain, Smoke, Hot, Water;   // [gas]
             public Channel? ChuteOpen, ChuteX, ChuteY, ChuteZ;   // [launch]
 
@@ -65,6 +66,16 @@ namespace RobotTwin.CoreSim.Analysis
                 });
                 var pc = list[list.Count - 1];
                 if (damp && !WorldPhysics.IsLiquid(o)) pc.Wet = store.Get("wet/" + id, o.Name + " · üstündeki yoğuşma", "g", "Sıvılar/Yoğuşma");
+                if (WorldPhysics.IsFreePlate(world, o))
+                {
+                    // [d20-1] a sheet, a card falling free: what its air does (Mechanics/PlateAero.cs)
+                    Channel P(string key, string label, string unit) => store.Get("aero/" + id + "/plate-" + key, o.Name + " · " + label, unit, "Uçuş/Düşen plaka");
+                    pc.PlateLift = P("lift", "plakanın kaldırması", "N");
+                    pc.PlateDrag = P("drag", "plakanın sürüklemesi", "N");
+                    pc.PlateTorque = P("torque", "havanın torku", "N·m");
+                    pc.PlateAlpha = P("alpha", "hücum açısı", "°");
+                    pc.PlateCirculation = P("circulation", "dolaşım", "m²/s");
+                }
                 if (WorldPhysics.IsVessel(o))
                 {
                     // [gas] the chamber and the jet, for graphs and for drawing the plume in the replay
@@ -248,6 +259,16 @@ namespace RobotTwin.CoreSim.Analysis
                     store.Set(p.ChuteY!, c?.Pull.Y ?? 0);
                     store.Set(p.ChuteZ!, c?.Pull.Z ?? 1);
                 }
+                if (p.PlateLift != null && physics?.PlateOf(p.Id) is { } plate)
+                {
+                    var air = plate.Last;
+                    store.Set(p.PlateLift, air.Lift.Length);
+                    store.Set(p.PlateDrag!, air.Drag.Length);
+                    store.Set(p.PlateTorque!, air.Torque.Length);
+                    store.Set(p.PlateAlpha!, air.AngleOfAttack * 180 / Math.PI);
+                    store.Set(p.PlateCirculation!, air.Circulation);
+                }
+
                 if (p.Lift != null && physics?.WingLoads(p.Id) is { } wl)
                 {
                     // Wind axes from the reference angle of attack (sideslip is small for these parts).
