@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Menus searched by typing (0.11's men-arama, men-bos):** a letter typed into any long right-click menu of the app turns it into a search over all its items, submenus flattened with where each sits, matched word by word as the command palette does; Down, Up, Enter, Escape. In the World and the Montaj, Shift+A or a right-click on empty room in the view opens the Add menu as a search: bodies, an empty, every ready part by category, a robot, a board or a model from a file.
 - **Dragging a World number field's label changes its value (0.11's ui-sayi):** every number field of the World page (108 of them) scrubs: sideways changes the value by a step that suits the field (Shift finer, Ctrl coarser), set once when let go (one undo step); a click puts the keyboard in the box, where arithmetic, an SI prefix and the unit are read as before.
 - **Project map and where a project is used (0.11's l10, l11 first step):** File → Project map lists the open document's folder by kind (projects, worlds, parts, libraries, analyses, recordings), each project with the worlds that use it as a robot or a board and whether that use is up to date; a click opens the document. Saving a project names the worlds that use it. API `project.map`, Python `project_map()`.
 - **Several robots in one world (0.11's l3):** robots from the same project or different ones are placed side by side, each board running its own code: the released line follower placed twice drives along two lines at once.

@@ -193,6 +193,7 @@ namespace RobotWin.Studio
             // the guide's pictures are written for it. The app itself opens in the language of the settings.
             bool automated = args.Any(a => a is "--snapshot" or "--selftest" or "--bench" or "--soak" or "--startup-report" or "--overlap-report" or "--gallery" or "--api");
             Shell.Lang.Load(Arg("--lang") ?? (automated ? "tr" : Shell.AppSettings.Current.Language));
+            Shell.SearchMenu.RegisterEverywhere();   // [men-arama] a letter typed into a long right-click menu searches it
             if (Shell.Lang.Current != "tr")
             {
                 // Numbers and dates in the language's own way (1.5 mm, not 1,5 mm), on every thread from here on.

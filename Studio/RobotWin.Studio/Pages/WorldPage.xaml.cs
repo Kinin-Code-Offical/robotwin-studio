@@ -119,6 +119,7 @@ namespace RobotWin.Studio.Pages
                 if (IsVisible) Dispatcher.BeginInvoke(new Action(FollowCrossSelection), System.Windows.Threading.DispatcherPriority.Background);
             };
             Scene.BeginEdit += () => W.BeginWorldChange();
+            Scene.EmptyRightClick += ShowAddSearch;   // [men-bos] a right-click on empty room: the Add menu
             Scene.EditCommitted += msg => Commit(msg, rebuild: ResolveMates());   // [mate] a dragged part takes its mated parts along
             Scene.CableRequested += AddCable;
             Scene.JointTargetPicked += OnJointTarget;
@@ -1872,6 +1873,9 @@ namespace RobotWin.Studio.Pages
                     break;
                 case Key.I when mods == ModifierKeys.Control:   // [multiselect] Unity's Select Invert
                     InvertSelection();
+                    break;
+                case Key.A when mods == ModifierKeys.Shift:   // [men-bos] the Add menu, searched by typing
+                    ShowAddSearch();
                     break;
                 case Key.A when mods == (ModifierKeys.Alt | ModifierKeys.Shift):   // [active] Unity's Toggle Active State
                     ToggleActive(World?.Find(Scene.Selected));

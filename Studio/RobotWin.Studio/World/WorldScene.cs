@@ -1425,6 +1425,7 @@ namespace RobotWin.Studio.World
             {
                 _orbit = p;
                 _pan = true;
+                _rightDown = e.ChangedButton == MouseButton.Right ? p : null;   // [men-bos] a right-click that does not pan
                 CaptureMouse();
                 return;
             }
@@ -1607,8 +1608,27 @@ namespace RobotWin.Studio.World
             UpdateCamera();
         }
 
+        /// <summary>[men-bos] Where the right button went down, until it moves away (then it pans).</summary>
+        private Point? _rightDown;
+
+        /// <summary>[men-bos] A right-click on empty room (not dragged, nothing under it): the page opens its Add menu there.</summary>
+        public event Action? EmptyRightClick;
+
         private void OnMouseUp(object sender, MouseButtonEventArgs e)
         {
+            if (e.ChangedButton == MouseButton.Right && _rightDown is { } down)
+            {
+                _rightDown = null;
+                var up = e.GetPosition(this);
+                if ((up - down).Length < 4 && Pick(up).ObjectId == null && !ReadOnly)
+                {
+                    _orbit = null;
+                    ReleaseMouseCapture();
+                    EmptyRightClick?.Invoke();
+                    return;
+                }
+            }
+
             if (MarqueeUp(e.GetPosition(this))) return;   // [multiselect]
             _vertexOffset = null;   // [vertex-snap] the next drag takes its own corner
             if (EditorMouseUp(e)) return; // [terrain]

@@ -2703,8 +2703,11 @@ asamalar:
     ayrinti: Menü açıkken yazınca öğeler süzülsün (Blender'daki F3 gibi); uzun Oluştur ve Bileşen ekle menülerinde.
     alan: Menüler
     oncelik: P2
-    durum: yapilacak
+    durum: bitti
     kaynak: '15.3'
+    tarih: 2026-12-02
+    kanit: Studio/RobotWin.Studio/Shell/SearchMenu.cs, Studio/RobotWin.Studio/App.xaml.cs (RegisterEverywhere)
+    not: '2 Aralık: uygulamanın bütün uzun sağ tık menüleri (8 öğeden çok) açıkken bir harf yazılınca aramaya dönüşüyor: alt menüler düzleşip her öğe nerede durduğuyla listeleniyor, komut paletinin kelime eşleşmesiyle (Türkçe harfler katlanır, İngilizcesi de) süzülüyor; aşağı/yukarı, Enter, Esc. Bir öğenin erişim tuşu (_Kaydet) yine onu basar. Bileşen ekle zaten aranabiliyordu.'
   - id: men-ozel
     baslik: Menüyü özelleştirmek
     ayrinti: Sık kullanılanı en üste sabitlemek, kullanılmayanı gizlemek, sırayı değiştirmek; çalışma alanı profiliyle birlikte kaydedilir.
@@ -2717,8 +2720,11 @@ asamalar:
     ayrinti: Tuvalde ya da sahnede boş yere sağ tıklayınca o sayfaya uygun Ekle menüsü (Shift+A ile de).
     alan: Menüler
     oncelik: P2
-    durum: yapilacak
+    durum: bitti
     kaynak: '15.3'
+    tarih: 2026-12-02
+    kanit: Studio/RobotWin.Studio/Pages/WorldPage.AddSearch.cs, Studio/RobotWin.Studio/World/WorldScene.cs (EmptyRightClick)
+    not: '2 Aralık: Dünya ve Montaj''da Shift+A ya da görünümde boş yere sürüklemeden sağ tık aranabilir Ekle menüsünü açıyor: gövdeler, boş nesne, kütüphanenin bütün hazır parçaları kategorileriyle, dosyadan robot, kart ve 3B model. Devre tuvalinde A (Shift+A da) parça aramasını açıyor, boş tuvalin sağ tık menüsü yazınca aranıyor.'
   - id: men-pasta
     baslik: 3B görünümde pasta menü
     ayrinti: Bir tuşu basılı tutunca imlecin çevresinde açılan görünüm ve araç menüsü (Blender gibi); sık işler tek harekette.
