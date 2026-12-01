@@ -30,7 +30,7 @@ The xUnit project is `CoreSim/tests/RobotTwin.CoreSim.Tests`. It needs no UI and
 | World, radio | `WorldTests`, `WorldPhysicsTests`, `RadioTests`, `GamepadCarTests` (designed board, one axle, drives straight and turns on the controller) |
 | Flight, gas, heat, batteries | `AeroWingTests`, `MotorGliderTests`, `QuadFlightTests`, `GasPhysicsTests` (blowdown, KNSB motor, water rocket, bursting), `ThermalWorldTests`, `UsbcBatteryTests` (CC/CV charging, protection board, regulated AA) |
 | SDK | `SdkTests` (terminal velocity, wind, turbulence, expressions, plugins) |
-| Files, repo hygiene | `FileFormatTests`, `RtwinRoundTripTests`, `TemplateTests`, `GoldenTraceHarnessTests`, `WorkflowReferenceTests` |
+| Files, repo hygiene | `FileFormatTests`, `RtwinRoundTripTests`, `LegacyFilesTests` (worlds and projects as 0.8.0 and 1.7.0 saved them, in `Fixtures/legacy`: each opens, runs and saves again), `TemplateTests`, `GoldenTraceHarnessTests`, `WorkflowReferenceTests` |
 
 The Studio's own tests are in `Studio/RobotWin.Studio.Tests` (WPF-free parts linked in). `SolverCostsTests` checks the performance overlay's solver table (costs per simulated second, shares, the run's speed) and that every solver name has its English. `LangTests` checks the language packs: exact texts, patterns, joined texts, column-aligned readouts, sketch lines, two-language search, and that every Turkish label in the Studio's XAML has its English (`EveryXamlLabelHasItsEnglish`), so a label added without one fails the build's tests.
 

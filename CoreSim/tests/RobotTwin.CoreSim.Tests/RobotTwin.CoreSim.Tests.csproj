@@ -75,4 +75,15 @@
     </None>
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- [d19-8] worlds and projects as released versions saved them (their own CoreSim, built from the tags) -->
+    <None Update="Fixtures\legacy\**\*.rwworld">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <!-- a .rwproj is left out of the default items as an MSBuild project would be: included by name -->
+    <None Include="Fixtures\legacy\**\*.rwproj">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
 </Project>

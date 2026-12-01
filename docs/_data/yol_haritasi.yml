@@ -2009,7 +2009,8 @@ asamalar:
     ayrinti: Tek JSON'dan paket biçimine dönüşüm ve 'daha yeni sürüm' reddi var; sürüm başına göç adımları ve eski sürümlerin gerçek dosyalarıyla test yok
     alan: Dosya ve veri
     oncelik: P1
-    durum: kismen
+    durum: bitti
+    tarih: 2026-12-01
     dis: '16.3'
     kanit: CoreSim/tests/RobotTwin.CoreSim.Tests/FileFormatTests.cs:86-97; Formats/RobotWinFiles.cs:404-412
   - id: d17-1
@@ -2033,7 +2034,8 @@ asamalar:
     ayrinti: Biçim sürümü ve eski JSON/rtwin açılışı sınanıyor; 1.x ve 0.8.0'ın kaydettiği gerçek dosyaları açıp koşturan bir derlem yok.
     alan: Test ve CI
     oncelik: P1
-    durum: kismen
+    durum: bitti
+    tarih: 2026-12-01
     dis: '19.8'
     kanit: FileFormatTests.LegacyJsonProjectsStillOpen; RtwinRoundTripTests (fixture_v1); RobotWinFiles.cs:130
   - id: d19-9
