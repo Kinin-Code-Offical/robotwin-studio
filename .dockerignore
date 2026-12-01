@@ -1,0 +1,10 @@
+# The headless image needs the core, the headless tool and the app's built-in firmware; nothing else goes to the build.
+*
+!global.json
+!Directory.Build.props
+!CoreSim/
+!tools/RobotWin.Headless/
+!Studio/RobotWin.Studio/Firmware/
+CoreSim/tests/
+**/bin/
+**/obj/

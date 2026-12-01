@@ -15,7 +15,8 @@ namespace RobotWin.Studio.Shell
         /// <summary>A small "deneysel" tag; <paramref name="why"/> says what is not yet compared, in its tooltip.</summary>
         public static FrameworkElement Experimental(string why)
         {
-            var text = new TextBlock { Text = Lang.T("deneysel"), FontSize = 11, VerticalAlignment = VerticalAlignment.Center };
+            var text = new TextBlock { Text = Lang.T("deneysel"), VerticalAlignment = VerticalAlignment.Center };
+            text.SetResourceReference(FrameworkElement.StyleProperty, "Text.Caption");   // the caption token, not a fixed size
             text.SetResourceReference(TextBlock.ForegroundProperty, "B.Warning");
             var tag = new Border
             {

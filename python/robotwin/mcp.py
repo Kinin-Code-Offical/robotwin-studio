@@ -34,7 +34,8 @@ INSTRUCTIONS = (
     "RobotWin Studio simulates robots, circuits, firmware and machines with real physics. Load a world first "
     "(load_world; ready-made worlds by name such as car, factory-cell, servo-arm, hydraulic-press, esnek-govdeler), "
     "read it with describe_world, advance time with step, read sensors with read_sensors, act with set_actuator, "
-    "and watch faults with events and status. The call tool reaches every other API method (methods lists them). "
+    "and watch faults with events and status. The call tool reaches every other API method (methods lists them), among "
+    "them what the simulation holds: plc.get and plc.set, cable.list, flex.get, thermal.list, liquid.list, vapour.get, machine.get. "
     "Objects are named O1, O2 …; times are simulated seconds, lengths metres, angles radians unless a name says _deg.")
 
 
@@ -88,6 +89,19 @@ TOOLS: List[Tool] = [
                   "seed": {"type": "integer", "description": "Random seed (default 0)"},
                   "firmware": {"type": "boolean", "description": "Run the boards' programs (default true)"}}),
          lambda sim, a: sim.call("world.load", **_pick(a, "example", "path", "seed", "firmware"))),
+    Tool("list_parts", "List parts to add",
+         "What can be added to a world with edit_world: the catalogue's ready parts and bare parts with their pins. query "
+         "narrows by id, name or description (e.g. motor, battery, led, esp32, servo); category by the catalogue's category.",
+         _schema({"query": {"type": "string"}, "category": {"type": "string"}, "max": {"type": "integer", "minimum": 1, "maximum": 5000}}),
+         lambda sim, a: sim.call("parts.list", **_pick(a, "query", "category", "max")), read_only=True),
+    Tool("edit_world", "Build or change the world",
+         "Edits the loaded world, all of the edits or none, then starts it again from its beginning. Start from the empty "
+         "workshop (load_world example=empty) to build one. Each op: add_part {part, name?, position? [x,y,z] m, rpy_deg?, "
+         "fixed?, params?}; add_body {shape: box|plate|cylinder|sphere|wheel, size [x,y,z] m, material?, ...}; move {id, "
+         "position?, rpy_deg?}; set {id, name?, fixed?, mass_g?, params?}; remove {id}; connect {a: 'object:pin', b: "
+         "'object:pin', awg?}; disconnect {cable}. Returns the ids made and the world's description.",
+         _schema({"ops": {"type": "array", "items": {"type": "object"}, "minItems": 1, "maxItems": 500}}, ["ops"]),
+         lambda sim, a: sim.call("world.edit", ops=a["ops"])),
     Tool("describe_world", "Describe the world",
          "The loaded world: its objects with ids, boards, actuators (motors, servos, drivers), sensors and machines.",
          _schema({}), lambda sim, a: sim.call("world.describe"), read_only=True),
@@ -115,6 +129,15 @@ TOOLS: List[Tool] = [
          "Reads sensors by name (sensor names come from describe_world); without names, every sensor but the cameras. "
          "A camera's frame comes back as a picture, a depth camera's as a grey picture (near is light).",
          _schema({"names": {"type": "array", "items": {"type": "string"}}}), _read_sensors, read_only=True),
+    Tool("render_view", "Look at the world",
+         "A picture of the world now from any viewpoint: with nothing given the whole scene is framed; object looks at one "
+         "object; eye and target ([x, y, z] m) place the camera. overlay \"temperature\" tints every part by its temperature, "
+         "\"stress\" the flexible bodies by their stress against their yield (blue low, red at yield). depth gives distances.",
+         _schema({"object": {"type": "string"}, "eye": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3},
+                  "target": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3},
+                  "width": {"type": "integer", "minimum": 8, "maximum": 1280}, "height": {"type": "integer", "minimum": 8, "maximum": 960},
+                  "overlay": {"type": "string", "enum": ["temperature", "stress"]}, "depth": {"type": "boolean"}}),
+         lambda sim, a: sim.call("render.frame", **_pick(a, "object", "eye", "target", "width", "height", "overlay", "depth")), read_only=True),
     Tool("set_actuator", "Drive an actuator",
          "Sets a motor, servo or driver: mode is voltage, duty, speed, torque, angle or release; value in volts, 0..1, "
          "rad/s, N·m or degrees. Takes effect from the next step.",
@@ -127,7 +150,7 @@ TOOLS: List[Tool] = [
          _schema({"max": {"type": "integer", "minimum": 1}}), lambda sim, a: sim.call("events.poll", **_pick(a, "max"))),
     Tool("call", "Call any API method",
          "Calls any method of the RobotWin automation API by name with its parameters, e.g. method \"machine.get\" "
-         "with params {\"id\": \"O3\"}, \"pin.write\", \"serial.read\", \"circuit.voltage\", \"world.save\". The "
+         "with params {\"id\": \"O3\"}, \"plc.get\", \"plc.set\", \"pin.write\", \"serial.read\", \"circuit.voltage\", \"world.save\". The "
          "method \"methods\" lists them all; docs/API.md describes each.",
          _schema({"method": {"type": "string"}, "params": {"type": "object"}}, ["method"]),
          lambda sim, a: sim.call(a["method"], **(a.get("params") or {}))),

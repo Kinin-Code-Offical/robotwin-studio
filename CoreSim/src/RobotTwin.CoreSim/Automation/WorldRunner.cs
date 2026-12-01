@@ -537,6 +537,9 @@ namespace RobotTwin.CoreSim.Automation
             }
         }
 
+        /// <summary>[api-render] The world's object a scene body belongs to (a piece of a flexible body too), or null.</summary>
+        public WorldObject? ObjectOf(SceneBody? body) => body == null ? null : body.Tag as WorldObject ?? World.Find(body.Id.Split(':')[0]);
+
         public override (double R, double G, double B) ColorOf(SceneBody? body)
         {
             if (body == null) return (0.55, 0.55, 0.57);
@@ -961,6 +964,47 @@ namespace RobotTwin.CoreSim.Automation
         }
 
         // ================================================================ circuit
+
+        /// <summary>
+        /// [h12] A cable now, as the app's inspector shows it: its ends, gauge and length; in the circuit its current (A, from
+        /// end A to end B), the voltage across it, the power it turns to heat, its resistance (copper and both contacts) and
+        /// whether it burnt; physically whether each plug is still in its pin and the rope's pull at each end (N).
+        /// </summary>
+        public JsonObject CableState(WorldCable c)
+        {
+            var rope = Physics?.RopeOf(c.Id);
+            var o = new JsonObject
+            {
+                ["id"] = c.Id,
+                ["name"] = c.Name,
+                ["a"] = c.A.ObjectId + ":" + c.A.Pin,
+                ["b"] = c.B.ObjectId + ":" + c.B.Pin,
+                ["awg"] = J.N(c.Awg),
+                ["length_m"] = J.N(rope?.Length ?? c.Length),
+            };
+            if (Circuit != null && Simulator != null && Circuit.CableDevices.TryGetValue(c.Id, out var r))
+            {
+                double v = r.IsFailed ? 0 : Simulator.NodeVoltage(r.A) - Simulator.NodeVoltage(r.B);
+                double i = r.IsFailed ? 0 : v / Math.Max(1e-9, r.Resistance);
+                o["current_a"] = J.N(i);
+                o["drop_v"] = J.N(v);
+                o["power_w"] = J.N(i * i * r.Resistance);
+                o["resistance_ohm"] = J.N(r.EffectiveResistance);
+                o["burnt"] = r.IsFailed;
+                if (r.IsFailed) o["failure"] = r.FailureReason;
+            }
+
+            if (rope != null)
+            {
+                o["plug_a"] = rope.A.Attached;
+                o["plug_b"] = rope.B.Attached;
+                o["tension_a_n"] = J.N(rope.A.Tension);
+                o["tension_b_n"] = J.N(rope.B.Tension);
+            }
+
+            o["physics"] = rope != null;   // false: the cable has no rope here (cable physics off or not placed)
+            return o;
+        }
 
         public override double NodeVoltage(string node)
         {

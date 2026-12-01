@@ -71,6 +71,18 @@ Common options: `--seed N`, `--no-firmware`, `--firmware-dir DIR` (for `builtin:
 `--host ADDR --allow-remote` (non-loopback), `--token T`, `--workdir DIR`. Build the tool with
 `dotnet build tools/RobotWin.Headless -c Release` (output in `builds/RobotWin.Headless/Release/net10.0/`).
 
+**In a container.** The repository's `Dockerfile` builds the headless tool for Linux x64 on its own .NET:
+
+```bash
+docker build -t robotwin-headless .
+docker run --rm -p 5555:5555 robotwin-headless                     # the API; its token is on the ready line
+docker run --rm robotwin-headless --run 2 --example car            # a batch run, the JSON report on stdout
+docker run --rm -v "$PWD:/work" robotwin-headless --experiment /work/sweep.json --out /work/results
+```
+
+The API listens on every address inside the container and asks for its token; it reads and writes files only under `/work`.
+CI builds the image and runs it on every push.
+
 ## Security
 
 - **A token by default.** A server makes a token for its run unless `--token T` gives one, and prints it in its ready line
@@ -172,10 +184,27 @@ total time gives the same poses however it is cut into calls.
 | Method | Params | Result |
 |---|---|---|
 | `world.load` | one of `path` (.rwworld / .rwproj), `example`, `world_json`; `seed`=0, `firmware`=true, `max_step`=2e-4, `rel_tol`=1e-3, `damage`=true, `geometry` (baked JSON path), `environment` (world mode: `{track: "oval"\|"eight"\|"none", track_scale, friction, gravity, ambient_c, obstacles: [{x, y, size_x, size_y, height}], clear_obstacles}`), `arena` (vehicle mode: `oval`, `eight`, `obstacles`, `empty` …), `sensors` (list of `sensor.add` params) | same as `world.describe` |
+| `parts.list` | `query?`, `category?`, `max`=200 | what can be added: the catalogue's ready parts (a TT motor, a 4×AA pack) and its bare parts, `[{id, name, category, part, pins[]}]` |
+| `world.edit` | `ops`: a list of edits (below), at most 500 | `{ids, world}`: the id each edit made or touched, and `world.describe`. All of them or none: an edit that fails leaves the loaded world as it was; when they all take, the world is built again from its start with the load's settings (seed, firmware, solver) |
 | `world.reset` | `seed?`, `randomize?: {position: σ m, yaw_deg: σ}`, `observe?: [names]` | `{time: 0, seed, observation?}` — rebuilds circuit, firmware and physics; added sensors stay; actuator commands are cleared |
 | `world.describe` | – | `kind`, `title`, `environment` (incl. track `start` [x, y, yaw]), `objects` (id, name, kind, part, pose, geometry: shape/min/max/mass/port/sensor), `joints`, `cables`, `boards`, `actuators`, `sensors` (vehicle mode: `vehicle` block with type, mass, dimensions) |
 | `world.save` | `path` | saves the loaded world (with `environment` edits) as `.rwworld` — opens in the app's World page |
 | `world.export_geometry` | `path?` | body geometry + cable lengths (the `.geometry.json` format) |
+
+The edits of `world.edit` (positions in m, angles in degrees, an object by its id or name):
+
+| `op` | Fields |
+|---|---|
+| `add_part` | `part` (an id from `parts.list`), `name?`, `position?`, `rpy_deg?`, `fixed?`, `mass_g?`, `params?` |
+| `add_body` | `shape` (box, plate, cylinder, sphere, wheel), `size` [x, y, z], `material?`, `name?`, `position?`, `rpy_deg?`, `fixed?`, `mass_g?`, `params?` |
+| `move` | `id`, `position?`, `rpy_deg?` |
+| `set` | `id`, `name?`, `fixed?`, `mass_g?`, `material?` (a body), `params?` (`{name: value}`, null takes one off) |
+| `remove` | `id` (its cables and joints go with it) |
+| `connect` | `a`, `b` as `object:pin` (`"Pil:+"`; a part's pin is checked against the catalogue), `awg?`=24, `length?` (m), `color?` |
+| `disconnect` | `cable` (id or name) |
+
+Start from the empty workshop (`world.load {"example": "empty"}`) to build a world from nothing. In Python: `sim.parts("motor")`,
+`sim.edit([{"op": "add_part", "part": "bat-4aa", "name": "Pil"}, …])`.
 
 ### Stepping and events
 
@@ -213,6 +242,58 @@ The same quantities a render records for the world's machines (its *Machines* ch
 | `machine.get` | `id` (id or name) | `{key: value}` now: e.g. a hydraulic cylinder's `x` (m, within its stroke), `over` (m past an end stop, 0 within the stroke), `v` (m/s), `pa`, `pb` (bar gauge), `f` (N), `q` (L/min), `spool`; a hydraulic unit's `p`, `qp`, `qr`, `power`, `oil`, `run`; a PLC's `run`, `step`, `scan` (µs); an arm's `q1`…`qN` (rad) |
 
 In Python: `sim.machines()` and `sim.machine("Silindir")`; in a step, `observe=["machine:Silindir"]`.
+
+### PLCs
+
+A world's PLC seen whole: its process image, every variable of its program and why it is not running.
+
+| Method | Params | Result |
+|---|---|---|
+| `plc.list` | – | `[{id, name, running, fault}]` |
+| `plc.get` | `id` (id or name) | `running`, `fault` (a run-time fault, the build errors or "no program"), `scans`, `scan_us`, `clock_ms`, `inputs` and `outputs` (%IX0.0–0.7 and %QX0.0–0.7 as true or false), `variables` (every variable by its upper-case name: a BOOL as true or false, a STRING as text, an array's elements one by one), `step` (a sequence program's step) |
+| `plc.set` | `id`, `name`, `value` | writes a variable as an operator panel does: it holds until the program changes it; an input (its pin sets it every scan) and a value its type does not take are refused. Returns `plc.get` |
+
+In Python: `sim.plcs()`, `sim.plc("PLC")`, `sim.plc_set("PLC", "Hedef", 40)`.
+
+### Cables
+
+A world's cables as the app's inspector shows them (a vehicle has none).
+
+| Method | Params | Result |
+|---|---|---|
+| `cable.list` | – | every cable: `id`, `name`, `a` and `b` (`object:pin`), `awg`, `length_m`; in the circuit `current_a` (from end A to end B), `drop_v`, `power_w` (turned to heat), `resistance_ohm` (copper and both contacts), `burnt` (and `failure`); physically `plug_a`, `plug_b` (still in its pin), `tension_a_n`, `tension_b_n` (the rope's pull), `physics` (false: no rope here) |
+| `cable.get` | `id` (id or name) | one of them |
+
+In Python: `sim.cables()`, `sim.cable("C1")`.
+
+### Flexible bodies
+
+A flexible body (beam, plate, rod, thin tube, curved body, flexible wing) as the inspector reads it while it runs.
+
+| Method | Params | Result |
+|---|---|---|
+| `flex.list` | – | `[{id, name}]` |
+| `flex.get` | `id` (id or name) | `tip_deflection_m`, `moment_nm` (the largest, at `where_m` from the −axis end), `bending_stress_pa`, `shear_stress_pa`, `equivalent_stress_pa` (von Mises), `yield_pa`, `safety` (yield over stress), `plastic` and `residual_tip_m` (a plastic hinge and the set it leaves), `ovalization` and `buckled` (a thin tube), `thermal_stress_pa`, `thermal_buckled`; a beam's `pieces_stress_pa` piece by piece (a plate's cells are not kept); `pieces`: each piece's `position`, `orientation` and `length_m` |
+
+In Python: `sim.flexes()`, `sim.flex("Cetvel")`.
+
+### Heat, liquids and steam
+
+| Method | Params | Result |
+|---|---|---|
+| `thermal.list` | – | every object's `temperature_c` (its hottest outer surface; a liquid's own; the room's when it exchanges no heat) |
+| `liquid.list` | – | every liquid: `temperature_c`, `boiling_c` (at the room's pressure), `boiled_kg`, `evaporated_kg`, `vapour_rate_kg_s` (leaving it now), `condensed_kg` (dripped back) |
+| `vapour.get` | `max`=200 (0 … 3000) | the steam above the liquids: `parcels`, `vapour_kg`, `mist_kg`, and the field as its parcels, the densest first: `position`, `radius_m`, `vapour_density` and `mist_density` (kg/m³ above the room's), `opacity` (0–1), `temperature_c`, `age_s`, `species`, `source` |
+
+In Python: `sim.temperatures()`, `sim.liquids()`, `sim.vapour()`.
+
+### Pictures without a screen
+
+| Method | Params | Result |
+|---|---|---|
+| `render.frame` | `eye?` [x, y, z], and `target?` [x, y, z] or `object?` (looked at), `width`=320 (8 … 1280), `height`=240 (8 … 960), `fov_deg`=60, `depth?`, `overlay?`: `temperature` or `stress`, `range_max?` | a camera's reading (`rgb8`, or `32FC1` metres with `depth`) of the world now, with `eye`, `target`, `time`, and with an overlay its `scale` (`low`, `high`, `unit`: °C, or the share of the yield). With neither eye nor target the whole scene is framed; with an object only, it is framed close. The same ray cast as the headless camera: flat colours and one light, no GPU |
+
+In Python: `save_png(sim.render(overlay="stress"), "stress.png")`. Through MCP the `render_view` tool returns the picture.
 
 ### Sensors
 

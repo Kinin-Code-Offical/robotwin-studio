@@ -36,6 +36,46 @@ jobs:
       - name: Python client tests (they start the headless tool)
         run: python3 -m unittest discover -s python/tests -v
 
+  # [d17-7] The headless tool's container image (Dockerfile) builds and runs: a batch run of the car, and the API answering
+  # a client outside the container with the token from its ready line.
+  docker:
+    name: Docker image (headless)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Build the image
+        run: docker build -t robotwin-headless .
+
+      - name: A batch run in the container
+        run: |
+          docker run --rm robotwin-headless --run 1 --example car --no-firmware > run.json
+          python3 - <<'EOF'
+          import json
+          d = json.load(open("run.json"))
+          assert d["build"]["version"], d["build"]
+          assert abs(d["status"]["time"] - 1.0) < 0.02, d["status"]
+          print(d["build"])
+          EOF
+
+      - name: The API answers from the container
+        run: |
+          docker run -d --name rw -p 5555:5555 robotwin-headless
+          for i in $(seq 1 60); do docker logs rw 2>/dev/null | grep -q ROBOTWIN_API_READY && break; sleep 1; done
+          docker logs rw | grep ROBOTWIN_API_READY
+          token=$(docker logs rw | grep -o 'token=[^ ]*' | head -1 | cut -d= -f2)
+          python3 - "$token" <<'EOF'
+          import json, socket, sys
+          s = socket.create_connection(("127.0.0.1", 5555), timeout=30)
+          s.sendall((json.dumps({"jsonrpc": "2.0", "id": 1, "method": "hello", "params": {"token": sys.argv[1]}}) + "\n").encode())
+          answer = json.loads(s.makefile().readline())
+          assert answer["result"]["name"] == "RobotWin Studio", answer
+          print(answer["result"]["version"], answer["result"]["platform"])
+          EOF
+          docker rm -f rw
+
   build:
     name: Build & Test (Windows)
     runs-on: windows-latest

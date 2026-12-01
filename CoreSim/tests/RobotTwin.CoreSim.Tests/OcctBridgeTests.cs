@@ -14,6 +14,30 @@ namespace RobotTwin.CoreSim.Tests
     {
         private readonly ITestOutputHelper _out;
 
+        /// <summary>
+        /// A test's own scratch file, deleted when Windows lets it go: on the CI runner something (a scanner looking at a new
+        /// file) held the STEP file a moment after the bridge had closed it, and the delete failed a test that had passed.
+        /// </summary>
+        private static void TryDelete(string path)
+        {
+            for (int attempt = 0; attempt < 30; attempt++)
+            {
+                try
+                {
+                    if (File.Exists(path)) File.Delete(path);
+                    return;
+                }
+                catch (IOException)
+                {
+                    System.Threading.Thread.Sleep(100);
+                }
+                catch (UnauthorizedAccessException)
+                {
+                    System.Threading.Thread.Sleep(100);
+                }
+            }
+        }
+
         public OcctBridgeTests(ITestOutputHelper output)
         {
             _out = output;
@@ -65,7 +89,7 @@ namespace RobotTwin.CoreSim.Tests
             }
             finally
             {
-                if (File.Exists(path)) File.Delete(path);
+                TryDelete(path);
             }
         }
 
@@ -83,7 +107,7 @@ namespace RobotTwin.CoreSim.Tests
             }
             finally
             {
-                File.Delete(bad);
+                TryDelete(bad);
             }
         }
     }

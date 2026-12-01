@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **What the simulation holds, through the API:** `plc.list`, `plc.get` (running or why not, scans, the 8 inputs and outputs, every variable by name, a sequence's step) and `plc.set` (writes a variable as an operator panel does; an input is refused); `cable.list` and `cable.get` (current, voltage across, heat, burnt, both plugs and the rope's pull at each end); `flex.list` and `flex.get` (tip deflection, moment, stresses against yield, safety, a plastic hinge, each piece's pose and a beam's stress piece by piece); `thermal.list` (every object's temperature), `liquid.list` (temperature, boiling point, boiled, evaporated and condensed mass) and `vapour.get` (the steam field as its parcels). In Python `sim.plcs()`, `sim.plc()`, `sim.plc_set()`, `sim.cables()`, `sim.cable()`, `sim.flexes()`, `sim.flex()`, `sim.temperatures()`, `sim.liquids()`, `sim.vapour()`.
+- **A world built through the API:** `world.edit` adds parts and bodies, moves, sets and removes them, and connects and takes off cables (`object:pin`, a part's pin checked against the catalogue), all of a request or none of it; the world then starts again with the load's own settings. `parts.list` gives what can be added with its pins, and the empty workshop (`example: "empty"`) is the place to start. The MCP server has it as `list_parts` and `edit_world`; in Python `sim.parts()` and `sim.edit()`.
+- **Pictures without a screen:** `render.frame` draws the world as it is now from any eye, at a point or an object or with the whole scene framed, in colour or depth, and tints every part by its temperature or the flexible bodies by their stress against their yield; the same CPU ray cast as the headless camera, so no GPU is needed. The MCP server's `render_view` returns the picture; in Python `sim.render()` with `save_png()`.
+- **The headless tool in a container:** the repository's `Dockerfile` builds it for Linux x64 on its own .NET; the container serves the API on port 5555 with its token on the ready line and files kept to `/work`, or runs a batch run or an experiment. CI builds the image on every push, runs the car in it and asks its API `hello` from outside.
+
+### Changed
+
+- The "experimental" tag takes the caption text style instead of a fixed size.
+
+### Fixed
+
+- A test of the Open CASCADE bridge failed now and then on the Windows CI runner: its scratch STEP file was held a moment after the bridge had closed it. The test deletes it when Windows lets it go.
+
 ## [0.9.0] - 2026-12-01 (Early access)
 
 ### Added

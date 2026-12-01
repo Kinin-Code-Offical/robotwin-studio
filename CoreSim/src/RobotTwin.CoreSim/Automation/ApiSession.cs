@@ -8,6 +8,7 @@ using System.Text.Json.Nodes;
 using System.Threading;
 using RobotTwin.CoreSim.Design;
 using RobotTwin.CoreSim.Formats;
+using RobotTwin.CoreSim.Industrial;
 using RobotTwin.CoreSim.Mechanics;
 using RobotTwin.CoreSim.Sandbox;
 
@@ -61,7 +62,7 @@ namespace RobotTwin.CoreSim.Automation
     /// <see cref="ApiServer"/> feeds it lines from TCP clients; tests call <see cref="Handle"/> directly.
     /// Not thread-safe: the server serialises calls.
     /// </summary>
-    public sealed class ApiSession : IDisposable
+    public sealed partial class ApiSession : IDisposable
     {
         public const string ApiVersion = "1.0";
 
@@ -327,6 +328,8 @@ namespace RobotTwin.CoreSim.Automation
             });
             Add("world.reset", "{seed?, randomize?: {position, yaw_deg}, observe?[]} → {time, seed, observation}", Reset);
             Add("world.describe", "→ nesneler, kartlar, eyleyiciler, sensörler", p => R.Describe());
+            AddEditMethods();   // [d12-6] parts.list, world.edit (Automation/ApiSession.Edit.cs)
+            AddRenderMethods();   // [api-render] render.frame (Automation/ApiSession.Render.cs)
             Add("world.save", "{path} — yüklü dünyayı .rwworld olarak kaydeder (uygulamada açılır)", p =>
             {
                 string path = J.ReqStr(p, "path");
@@ -381,6 +384,93 @@ namespace RobotTwin.CoreSim.Automation
                 return a;
             });
             Add("machine.get", "{id} → {anahtar: değer} — makinenin şimdiki durumu (basınç bar, konum m, debi L/dk …)", p => Machine(ObjectId(J.ReqStr(p, "id"))));
+            // [h12] a PLC seen whole: its inputs and outputs, every variable, whether it runs and why not
+            // [h12] the world's cables: current, voltage, heat, burnt; plugs and the rope's pull
+            Add("cable.list", "→ [{id, name, a, b, awg, length_m, current_a, drop_v, power_w, burnt, plug_a, plug_b, tension_a_n, tension_b_n}]", p =>
+            {
+                var w = WorldOnly("cable.list");
+                return new JsonArray(w.World.Cables.Select(c => (JsonNode)w.CableState(c)).ToArray());
+            });
+            Add("cable.get", "{id (kimlik ya da ad)} → cable.list'in bir öğesi", p =>
+            {
+                var w = WorldOnly("cable.get");
+                string key = J.ReqStr(p, "id");
+                var c = w.World.Cables.FirstOrDefault(x => x.Id == key) ?? w.World.Cables.FirstOrDefault(x => string.Equals(x.Name, key, StringComparison.OrdinalIgnoreCase))
+                    ?? throw ApiException.Missing("cable", key);
+                return w.CableState(c);
+            });
+            // [h12] the flexible bodies: deflection, moment, stresses against yield, plastic hinges, piece by piece
+            Add("flex.list", "→ [{id, name}] — esnek gövdeler", p =>
+            {
+                var w = WorldOnly("flex.list");
+                return new JsonArray(w.World.Objects.Where(WorldPhysics.IsFlexible).Select(o => (JsonNode)new JsonObject { ["id"] = o.Id, ["name"] = o.Name }).ToArray());
+            });
+            Add("flex.get", "{id} → {tip_deflection_m, moment_nm, equivalent_stress_pa, yield_pa, safety, plastic, pieces_stress_pa[] …}", p =>
+            {
+                var w = WorldOnly("flex.get");
+                string id = ObjectId(J.ReqStr(p, "id"));
+                var reading = w.Physics?.FlexStateOf(id) ?? throw ApiException.Missing("flex", J.ReqStr(p, "id"));
+                var o = Flex(id, reading, w.Physics!.FlexPieceStresses(id));
+                if (w.Physics.FlexPieces(id, render: false) is { } pieces)
+                    o["pieces"] = new JsonArray(pieces.Select(x => (JsonNode)new JsonObject { ["position"] = J.V(x.Position), ["orientation"] = J.Q(x.Orientation), ["length_m"] = J.N(x.Length) }).ToArray());
+                return o;
+            });
+            // [h12] temperatures, liquids and the steam above them
+            Add("thermal.list", "→ [{id, name, temperature_c}] — her nesnenin sıcaklığı (en sıcak dış yüzeyi)", p =>
+            {
+                var w = WorldOnly("thermal.list");
+                return new JsonArray(w.World.Objects.Select(o => (JsonNode)new JsonObject
+                {
+                    ["id"] = o.Id, ["name"] = o.Name, ["temperature_c"] = J.N(w.Physics?.TemperatureOf(o.Id) ?? w.World.Environment.AmbientC)
+                }).ToArray());
+            });
+            Add("liquid.list", "→ [{id, name, temperature_c, boiling_c, boiled_kg, evaporated_kg, vapour_rate_kg_s, condensed_kg}]", p =>
+            {
+                var w = WorldOnly("liquid.list");
+                return new JsonArray((w.Physics?.Liquids ?? Array.Empty<WorldPhysics.LiquidItem>()).Select(l => (JsonNode)new JsonObject
+                {
+                    ["id"] = l.Object.Id, ["name"] = l.Object.Name, ["temperature_c"] = J.N(w.Physics!.TemperatureOf(l.Object.Id)), ["boiling_c"] = J.N(l.BoilingTemperature),
+                    ["boiled_kg"] = J.N(l.Boiled), ["evaporated_kg"] = J.N(l.Evaporated), ["vapour_rate_kg_s"] = J.N(l.VapourRate), ["condensed_kg"] = J.N(l.Condensed),
+                }).ToArray());
+            });
+            Add("vapour.get", "{max=200} → {parcels, vapour_kg, mist_kg, field:[{position, radius_m, vapour_density, mist_density, opacity, temperature_c, age_s, species, source}]}", p =>
+            {
+                var w = WorldOnly("vapour.get");
+                int max = J.Int(p, "max") ?? 200;
+                if (max < 0 || max > 3000) throw ApiException.BadParam("max", "must be within 0 … 3000");
+                var all = w.Physics?.Vapour ?? Array.Empty<WorldPhysics.VapourParcel>();
+                return new JsonObject
+                {
+                    ["parcels"] = all.Count,
+                    ["vapour_kg"] = J.N(all.Sum(v => v.Vapour)),
+                    ["mist_kg"] = J.N(all.Sum(v => v.Mist)),
+                    // the steam field as its parcels, the densest first
+                    ["field"] = new JsonArray(all.OrderByDescending(v => v.VapourDensity).Take(max).Select(v => (JsonNode)new JsonObject
+                    {
+                        ["position"] = J.V(v.Position), ["radius_m"] = J.N(v.Radius), ["vapour_density"] = J.N(v.VapourDensity), ["mist_density"] = J.N(v.MistDensity),
+                        ["opacity"] = J.N(v.Opacity), ["temperature_c"] = J.N(v.Temperature), ["age_s"] = J.N(v.Age), ["species"] = v.Species, ["source"] = v.Source.Object.Id,
+                    }).ToArray()),
+                };
+            });
+            Add("plc.list", "→ [{id, name, running, fault}]", p => new JsonArray(Plcs().Select(m => (JsonNode)new JsonObject
+            {
+                ["id"] = m.Object.Id, ["name"] = m.Object.Name, ["running"] = m.Running, ["fault"] = PlcFault(m)
+            }).ToArray()));
+            Add("plc.get", "{id} → {running, fault, scans, scan_us, clock_ms, inputs[], outputs[], variables{}, step?}", p => Plc(PlcFor(J.ReqStr(p, "id"))));
+            Add("plc.set", "{id, name, value} — bir değişkeni HMI'nin yazdığı gibi yazar (program değiştirene dek tutar) → plc.get", p =>
+            {
+                var m = PlcFor(J.ReqStr(p, "id"));
+                string name = J.ReqStr(p, "name");
+                var prog = m.Program ?? throw new ApiException(ApiException.Unsupported, "PLC '" + m.Object.Id + "' has no program that builds", "no_program", "id");
+                var tag = prog.Tags.FirstOrDefault(t => string.Equals(t.Name, name.Trim(), StringComparison.OrdinalIgnoreCase));
+                if (tag.Name == null) throw ApiException.Missing("variable", name, m.Object.Id);
+                if (!tag.Writable) throw ApiException.BadParam("name", "'" + tag.Name + "' is an input: its pin sets it every scan");
+                bool written = tag.Type == StType.String
+                    ? prog.WriteText(tag.Name, J.ReqStr(p, "value"))
+                    : prog.Write(tag.Name, p?["value"] is JsonValue b && b.TryGetValue(out bool flag) ? (flag ? 1 : 0) : J.ReqNum(p, "value", -1e15, 1e15));
+                if (!written) throw ApiException.BadParam("value", "'" + tag.Name + "' (" + tag.TypeName + ") does not take it");
+                return Plc(m);
+            });
             Add("object.set_pose", "{id, position?, orientation?[x,y,z,w] | rpy_deg?, keep_velocity?} — tüm montaj birlikte taşınır", p =>
             {
                 string id = ObjectId(J.ReqStr(p, "id"));
@@ -979,6 +1069,83 @@ namespace RobotTwin.CoreSim.Automation
                 // [machine-events] why a PLC is in STOP (a fault while running, or a program that did not compile)
                 o["fault"] = plc.Program?.Fault ?? (plc.Errors.Count > 0 ? string.Join("; ", plc.Errors.Select(e => e.ToString())) : null);
             }
+            return o;
+        }
+
+        /// <summary>[h12] The loaded world's runner, or "unsupported" for a vehicle.</summary>
+        private WorldRunner WorldOnly(string method) =>
+            R as WorldRunner ?? throw new ApiException(ApiException.Unsupported, method + " needs a world (a vehicle has no cables)", "unsupported", null);
+
+        /// <summary>
+        /// [h12] A flexible body now, as the inspector reads it: the tip's deflection, the largest moment and where it is, the
+        /// bending, shear and equivalent stress against the yield and their ratio, a plastic hinge and the set it leaves, a thin
+        /// tube's flattening and buckling, the thermal stress; and a beam's stress piece by piece (a plate's cells are not kept).
+        /// </summary>
+        private static JsonObject Flex(string id, FlexReading f, double[]? pieces)
+        {
+            var o = new JsonObject
+            {
+                ["id"] = id,
+                ["tip_deflection_m"] = J.N(f.TipDeflection),
+                ["moment_nm"] = J.N(f.Moment),
+                ["bending_stress_pa"] = J.N(f.BendingStress),
+                ["shear_stress_pa"] = J.N(f.ShearStress),
+                ["equivalent_stress_pa"] = J.N(f.EquivalentStress),
+                ["yield_pa"] = J.N(f.Yield),
+                ["where_m"] = J.N(f.Where),
+                ["safety"] = J.N(f.SafetyFactor),
+                ["plastic"] = f.Plastic,
+                ["residual_tip_m"] = J.N(f.ResidualTip),
+                ["ovalization"] = J.N(f.Ovalization),
+                ["buckled"] = f.Buckled,
+                ["thermal_stress_pa"] = J.N(f.ThermalStress),
+                ["thermal_buckled"] = f.ThermalBuckled,
+            };
+            if (pieces != null) o["pieces_stress_pa"] = J.Arr(pieces);
+            return o;
+        }
+
+        /// <summary>[h12] The loaded world's PLCs (none in a vehicle).</summary>
+        private IReadOnlyList<MachinePlc> Plcs() => R is WorldRunner w && w.Physics != null ? w.Physics.Plcs : Array.Empty<MachinePlc>();
+
+        private MachinePlc PlcFor(string key)
+        {
+            string id = ObjectId(key);
+            return Plcs().FirstOrDefault(m => m.Object.Id == id) ?? throw ApiException.Missing("plc", key);
+        }
+
+        private static string? PlcFault(MachinePlc m) =>
+            m.Program?.Fault ?? (m.Errors.Count > 0 ? string.Join("; ", m.Errors.Select(e => e.ToString())) : m.Program == null ? "no program" : null);
+
+        /// <summary>
+        /// [h12] A PLC now: running or why not, its scans and clock, the 8 inputs and 8 outputs its pins carry (%IX0.0–0.7,
+        /// %QX0.0–0.7) and every variable with its value (a BOOL as true or false, a STRING as text), and the step of a
+        /// sequence program.
+        /// </summary>
+        private static JsonObject Plc(MachinePlc m)
+        {
+            var o = new JsonObject
+            {
+                ["id"] = m.Object.Id,
+                ["name"] = m.Object.Name,
+                ["running"] = m.Running,
+                ["fault"] = PlcFault(m),
+                ["scan_us"] = J.N(m.ScanMicros),
+            };
+            if (m.Program is { } prog)
+            {
+                o["scans"] = prog.Scans;
+                o["clock_ms"] = J.N(prog.Clock);
+                o["inputs"] = new JsonArray(prog.Inputs.Take(8).Select(b => (JsonNode)b).ToArray());
+                o["outputs"] = new JsonArray(prog.Outputs.Take(8).Select(b => (JsonNode)b).ToArray());
+                var vars = new JsonObject();
+                foreach (var t in prog.Tags)
+                    vars[t.Name] = t.Type == StType.String ? JsonValue.Create(t.Text ?? string.Empty)
+                        : t.Type == StType.Bool ? JsonValue.Create(t.Value != 0) : (JsonNode?)J.N(t.Value);
+                o["variables"] = vars;
+            }
+
+            if (m.StepVariable.Length > 0 && double.IsFinite(m.CurrentStep)) o["step"] = J.N(m.CurrentStep);
             return o;
         }
 

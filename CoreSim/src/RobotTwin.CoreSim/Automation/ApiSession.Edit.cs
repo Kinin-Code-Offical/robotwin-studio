@@ -1,0 +1,221 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Text.Json.Nodes;
+using RobotTwin.CoreSim.Design;
+using RobotTwin.CoreSim.Mechanics;
+using RobotTwin.CoreSim.Sandbox;
+
+namespace RobotTwin.CoreSim.Automation
+{
+    /// <summary>
+    /// [d12-6] Building a world through the API: parts and bodies added, moved, set, removed, cables connected and taken off,
+    /// all of a request or none of it, and the world built again from its start with the load's own settings (seed, firmware,
+    /// solver). What can be added comes from <c>parts.list</c>, the app's own part catalogue.
+    /// </summary>
+    public sealed partial class ApiSession
+    {
+        private void AddEditMethods()
+        {
+            Add("parts.list", "{query?, category?, max=200} → [{id, name, category, part, pins[]}] — dünyaya eklenebilen parçalar (hazır ayarlar ve parçalar)", p =>
+            {
+                string? query = J.Str(p, "query"), category = J.Str(p, "category");
+                int max = J.Int(p, "max") ?? 200;
+                if (max < 1 || max > 5000) throw ApiException.BadParam("max", "must be within 1 … 5000");
+                bool Wanted(string id, string name, string cat, string description) =>
+                    (category == null || string.Equals(cat, category, StringComparison.OrdinalIgnoreCase))
+                    && (query == null || id.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0 || name.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0
+                        || description.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0);
+                var lib = _host.Library;
+                // the catalogue's ready parts (a TT motor, a 4×AA pack: a part with its values) first, then the bare parts
+                var rows = lib.Presets.Where(x => Wanted(x.Id, x.Name, x.Category, x.Description))
+                    .Select(x => (x.Id, x.Name, x.Category, Part: x.PartId))
+                    .Concat(lib.Parts.Where(d => Wanted(d.Id, d.Name, d.Category, d.Description)).Select(d => (d.Id, d.Name, d.Category, Part: d.Id)))
+                    .GroupBy(x => x.Id, StringComparer.OrdinalIgnoreCase).Select(g => g.First())
+                    .Take(max);
+                return new JsonArray(rows.Select(x => (JsonNode)new JsonObject
+                {
+                    ["id"] = x.Id, ["name"] = x.Name, ["category"] = x.Category, ["part"] = x.Part,
+                    ["pins"] = J.Strs(lib.Find(x.Part)?.Pins.Select(pin => pin.Name) ?? Enumerable.Empty<string>()),
+                }).ToArray());
+            });
+            Add("world.edit", "{ops:[{op: add_part|add_body|move|set|remove|connect|disconnect, …}]} → {ids[], world} — hep ya da hiç; dünya baştan kurulur", Edit);
+        }
+
+        /// <summary>The edits on a copy of the world; the copy loaded in its place only when every one of them took.</summary>
+        private JsonNode Edit(JsonObject? p)
+        {
+            if (!(R is WorldRunner w)) throw new ApiException(ApiException.Unsupported, "world.edit needs a world (load one first; a vehicle or a circuit is not edited this way)", "unsupported", null);
+            if (!(J.Get(p, "ops") is JsonArray ops) || ops.Count == 0) throw ApiException.BadParam("ops", "expected a list of edits");
+            if (ops.Count > 500) throw ApiException.BadParam("ops", "at most 500 edits in one request");
+            var doc = WorldDocument.FromJsonStrict(w.World.ToJson());   // a copy: an edit that fails leaves the loaded world as it was
+            var ids = new JsonArray();
+            for (int i = 0; i < ops.Count; i++)
+            {
+                if (!(ops[i] is JsonObject op)) throw ApiException.BadParam("ops[" + i + "]", "expected an edit (an object)");
+                try
+                {
+                    ids.Add(EditOne(doc, op));
+                }
+                catch (ApiException ex)
+                {
+                    throw new ApiException(ex.Code, "ops[" + i + "]: " + ex.Message, ex.Reason, ex.Param);
+                }
+            }
+
+            // built again from its start with the load's own settings: the world as a world_json load
+            var load = (JsonObject)(_loadParams?.DeepClone() ?? new JsonObject());
+            foreach (var key in new[] { "path", "example", "geometry", "sensors" }) load.Remove(key);
+            load["world_json"] = doc.ToJson();
+            Load(load);
+            return new JsonObject { ["ids"] = ids, ["world"] = R.Describe() };
+        }
+
+        private JsonNode? EditOne(WorldDocument doc, JsonObject op)
+        {
+            string kind = J.ReqStr(op, "op");
+            switch (kind)
+            {
+                case "add_part":
+                {
+                    string part = J.ReqStr(op, "part");
+                    if (_host.Library.FindPreset(part) == null && _host.Library.Find(part) == null) throw ApiException.Missing("part", part);
+                    var o = doc.AddComponent(_host.Library, part, Pose(op, new WorldPose()));
+                    Common(doc, o, op);
+                    return o.Id;
+                }
+
+                case "add_body":
+                {
+                    string shape = J.Str(op, "shape") ?? "box";
+                    if (!new[] { "box", "plate", "cylinder", "sphere", "wheel" }.Contains(shape)) throw ApiException.BadParam("shape", "one of box | plate | cylinder | sphere | wheel");
+                    var size = J.Vec(op, "size", 100) ?? new Vec3(0.1, 0.1, 0.1);
+                    if (size.X <= 0 || size.Y <= 0 || size.Z <= 0) throw ApiException.BadParam("size", "every side must be above 0 (m)");
+                    var o = doc.AddBody(shape, size.X, size.Y, size.Z, Pose(op, new WorldPose()), J.Str(op, "material") ?? "PLA");
+                    Common(doc, o, op);
+                    return o.Id;
+                }
+
+                case "move":
+                {
+                    var o = Find(doc, op);
+                    o.Pose = Pose(op, o.Pose.Clone());
+                    return o.Id;
+                }
+
+                case "set":
+                {
+                    var o = Find(doc, op);
+                    Common(doc, o, op);
+                    return o.Id;
+                }
+
+                case "remove":
+                {
+                    var o = Find(doc, op);
+                    doc.Remove(o);
+                    return o.Id;
+                }
+
+                case "connect":
+                {
+                    var a = End(doc, J.ReqStr(op, "a"), "a");
+                    var b = End(doc, J.ReqStr(op, "b"), "b");
+                    if (a.ObjectId == b.ObjectId && string.Equals(a.Pin, b.Pin, StringComparison.OrdinalIgnoreCase)) throw ApiException.BadParam("b", "a cable needs two different pins");
+                    double awg = J.Num(op, "awg", 10, 40) ?? 24;
+                    var c = doc.Connect(a, b, awg, J.Str(op, "color"));
+                    if (J.Num(op, "length", 0.005, 100) is { } length) c.Length = length;
+                    return c.Id;
+                }
+
+                case "disconnect":
+                {
+                    string key = J.ReqStr(op, "cable");
+                    var c = doc.Cables.FirstOrDefault(x => x.Id == key) ?? doc.Cables.FirstOrDefault(x => string.Equals(x.Name, key, StringComparison.OrdinalIgnoreCase))
+                        ?? throw ApiException.Missing("cable", key);
+                    doc.Cables.Remove(c);
+                    return c.Id;
+                }
+
+                default:
+                    throw ApiException.BadParam("op", "one of add_part | add_body | move | set | remove | connect | disconnect");
+            }
+        }
+
+        /// <summary>A pose from "position" [x, y, z] (m) and "rpy_deg" [roll, pitch, yaw] (°), the rest kept.</summary>
+        private static WorldPose Pose(JsonObject op, WorldPose pose)
+        {
+            if (J.Vec(op, "position", 1e4) is { } at)
+            {
+                pose.X = at.X;
+                pose.Y = at.Y;
+                pose.Z = at.Z;
+            }
+
+            if (J.Vec(op, "rpy_deg", 3600) is { } rpy)
+            {
+                pose.Roll = rpy.X;
+                pose.Pitch = rpy.Y;
+                pose.Yaw = rpy.Z;
+            }
+
+            return pose;
+        }
+
+        /// <summary>What add_part, add_body and set share: the name, fixed or free, the mass, the material and the parameters.</summary>
+        private static void Common(WorldDocument doc, WorldObject o, JsonObject op)
+        {
+            if (J.Str(op, "name") is { } name)
+            {
+                if (name.Trim().Length == 0) throw ApiException.BadParam("name", "must not be empty");
+                if (doc.Objects.Any(x => x != o && string.Equals(x.Name, name.Trim(), StringComparison.OrdinalIgnoreCase))) throw ApiException.BadParam("name", "'" + name.Trim() + "' is taken");
+                o.Name = name.Trim();
+            }
+
+            if (J.Get(op, "fixed") is { }) o.IsStatic = J.Bool(op, "fixed", false);
+            if (J.Num(op, "mass_g", 0, 1e9) is { } grams) o.MassKg = grams > 0 ? grams / 1000 : null;
+            if (J.Str(op, "material") is { } material && o.Kind == WorldObjectKind.Body) o.Material = material;
+            if (J.Get(op, "position") is { } || J.Get(op, "rpy_deg") is { }) o.Pose = Pose(op, o.Pose.Clone());
+            if (J.Get(op, "params") is { } raw)
+            {
+                if (!(raw is JsonObject ps)) throw ApiException.BadParam("params", "expected {name: value}");
+                foreach (var kv in ps)
+                {
+                    if (kv.Value == null) o.Parameters.Remove(kv.Key);   // null takes a parameter off
+                    else if (kv.Value is JsonValue v && v.TryGetValue(out double d))
+                    {
+                        if (!double.IsFinite(d)) throw ApiException.BadParam("params." + kv.Key, "must be a finite number");
+                        o.Parameters[kv.Key] = d.ToString("R", CultureInfo.InvariantCulture);
+                    }
+                    else if (kv.Value is JsonValue b && b.TryGetValue(out bool flag)) o.Parameters[kv.Key] = flag ? "true" : "false";
+                    else if (kv.Value is JsonValue s && s.TryGetValue(out string? text)) o.Parameters[kv.Key] = text ?? string.Empty;
+                    else throw ApiException.BadParam("params." + kv.Key, "a number, true or false, a text or null");
+                }
+            }
+        }
+
+        private static WorldObject Find(WorldDocument doc, JsonObject op)
+        {
+            string key = J.ReqStr(op, "id");
+            return doc.Find(key) ?? doc.Objects.FirstOrDefault(x => string.Equals(x.Name, key, StringComparison.OrdinalIgnoreCase)) ?? throw ApiException.Missing("object", key);
+        }
+
+        /// <summary>"O1:5V" or "Name:5V": the object and its pin; a part's pin is checked against its catalogue entry and spelt as there.</summary>
+        private CableEnd End(WorldDocument doc, string text, string param)
+        {
+            int colon = text.LastIndexOf(':');
+            if (colon <= 0 || colon == text.Length - 1) throw ApiException.BadParam(param, "expected 'object:pin', e.g. 'O1:5V'");
+            string key = text.Substring(0, colon), pin = text.Substring(colon + 1);
+            var o = doc.Find(key) ?? doc.Objects.FirstOrDefault(x => string.Equals(x.Name, key, StringComparison.OrdinalIgnoreCase)) ?? throw ApiException.Missing("object", key);
+            if (o.Kind == WorldObjectKind.Component && o.PartId != null && _host.Library.Find(o.PartId) is { } def && def.Pins.Count > 0)
+            {
+                var known = def.Pins.FirstOrDefault(x => string.Equals(x.Name, pin, StringComparison.OrdinalIgnoreCase))
+                    ?? throw ApiException.Missing("pin", pin, o.Id + " (" + string.Join(", ", def.Pins.Select(x => x.Name).Take(40)) + ")");
+                pin = known.Name;
+            }
+
+            return new CableEnd { ObjectId = o.Id, Pin = pin };
+        }
+    }
+}

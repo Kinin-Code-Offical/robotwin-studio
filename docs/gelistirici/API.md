@@ -73,6 +73,18 @@ Sunucu varsayılan olarak yalnızca `127.0.0.1` üzerinde dinler. Başka bir mak
 - **Sınırlı istekler:** bir satır en çok 32 M karakter, bir toplu istek en çok 256 istek, tek bir `sim.step` duvar saatinde en çok 300 s (sonra `"truncated": true` ile döner); aynı anda en çok 16 istemci. İlk satırı JSON nesnesi ya da dizisi olmayan bağlantı (örneğin bir web sayfasının HTTP isteği) okunmadan kapatılır. Bir yöntemin hatası her zaman bir yanıttır, sunucunun sonu değil.
 - **Dünyaların ağ sunucuları yerel kalır:** API'den yüklenen bir dünya Modbus TCP ve OPC UA'yı yalnız 127.0.0.1'de sunar; sunucu `--allow-remote` ile başlatılmadıysa.
 
+**Kapsayıcıda.** Deponun `Dockerfile`'ı başsız aracı Linux x64 için kendi .NET'iyle kurar:
+
+```bash
+docker build -t robotwin-headless .
+docker run --rm -p 5555:5555 robotwin-headless                     # API; belirteci hazır satırında
+docker run --rm robotwin-headless --run 2 --example car            # toplu koşu, JSON raporu standart çıktıda
+docker run --rm -v "$PWD:/work" robotwin-headless --experiment /work/sweep.json --out /work/results
+```
+
+API kapsayıcının içinde her adresi dinler ve belirtecini ister; dosyaları yalnız `/work` altında okur ve yazar. CI imajı her
+push'ta kurup çalıştırır.
+
 ## Kablo protokolü
 
 TCP üzerinden JSON-RPC 2.0, **satır başına bir JSON değeri** (UTF-8, `\n`). İstekler toplu gönderilebilir (bir JSON dizisi). `id` taşımayan bildirimlere yanıt verilmez. Sonlu olmayan sayılar `null` olarak gönderilir (ör. dönüşü olmayan bir LiDAR ışını). Bütün bağlantılardan gelen istekler geliş sırasıyla birer birer yürütülür; yalnız üç hafif istek, bir adım sürerken başka bir bağlantıya hemen yanıtlanır: `ping`, `sim.status` (çalışan adımın 50 ms'de bir bıraktığı durum, `stepping: {done, of}` ile) ve `sim.cancel` (çalışan adımı şimdiki diliminden sonra durdurur; adımın sonucu `"cancelled": true` taşır).
@@ -123,10 +135,27 @@ Mekanik tam 1 ms'lik adımlarla ilerler: bir çağrının `dt`'sinden artan sür
 | Yöntem | Parametreler | Sonuç |
 | --- | --- | --- |
 | `world.load` | şunlardan biri: `path` (.rwworld / .rwproj), `example`, `world_json`; `seed`=0, `firmware`=true, `max_step`=2e-4, `rel_tol`=1e-3, `damage`=true, `geometry` (pişmiş JSON yolu), `environment` (dünya kipi: `{track: "oval"\|"eight"\|"none", track_scale, friction, gravity, ambient_c, obstacles: [{x, y, size_x, size_y, height}], clear_obstacles}`), `arena` (araç kipi: `oval`, `eight`, `obstacles`, `empty` …), `sensors` (`sensor.add` parametrelerinin listesi) | `world.describe` ile aynı |
+| `parts.list` | `query?`, `category?`, `max`=200 | eklenebilenler: katalogun hazır parçaları (TT motor, 4×AA pil kutusu) ve çıplak parçaları, `[{id, name, category, part, pins[]}]` |
+| `world.edit` | `ops`: düzenlemeler listesi (aşağıda), en çok 500 | `{ids, world}`: her düzenlemenin yaptığı ya da dokunduğu kimlik ve `world.describe`. Ya hep ya hiç: biri başarısızsa yüklü dünya olduğu gibi kalır; hepsi tutunca dünya yüklemenin ayarlarıyla (tohum, yazılım, çözücü) baştan kurulur |
 | `world.reset` | `seed?`, `randomize?: {position: σ m, yaw_deg: σ}`, `observe?: [adlar]` | `{time: 0, seed, observation?}`: devreyi, yazılımı ve fiziği baştan kurar; eklenen sensörler kalır; eyleyici komutları silinir |
 | `world.describe` | – | `kind`, `title`, `environment` (pistin `start` [x, y, yaw] dahil), `objects` (id, ad, tür, parça, poz, geometri: şekil/min/max/kütle/çıkış/sensör), `joints`, `cables`, `boards`, `actuators`, `sensors` (araç kipi: tür, kütle, boyutlarla `vehicle` bloğu) |
 | `world.save` | `path` | yüklü dünyayı (`environment` değişiklikleriyle) `.rwworld` olarak kaydeder; uygulamanın Dünya sayfasında açılır |
 | `world.export_geometry` | `path?` | gövde geometrisi + kablo uzunlukları (`.geometry.json` biçimi) |
+
+`world.edit`'in düzenlemeleri (konumlar m, açılar derece; nesne kimliği ya da adıyla):
+
+| `op` | Alanlar |
+| --- | --- |
+| `add_part` | `part` (`parts.list`'ten bir kimlik), `name?`, `position?`, `rpy_deg?`, `fixed?`, `mass_g?`, `params?` |
+| `add_body` | `shape` (box, plate, cylinder, sphere, wheel), `size` [x, y, z], `material?`, `name?`, `position?`, `rpy_deg?`, `fixed?`, `mass_g?`, `params?` |
+| `move` | `id`, `position?`, `rpy_deg?` |
+| `set` | `id`, `name?`, `fixed?`, `mass_g?`, `material?` (gövde), `params?` (`{ad: değer}`, null birini kaldırır) |
+| `remove` | `id` (kabloları ve eklemleri de gider) |
+| `connect` | `a`, `b` olarak `nesne:pin` (`"Pil:+"`; parçanın pini katalogdan denetlenir), `awg?`=24, `length?` (m), `color?` |
+| `disconnect` | `cable` (kimlik ya da ad) |
+
+Hiçten bir dünya kurmak için boş atölyeden başlayın (`world.load {"example": "empty"}`). Python'da: `sim.parts("motor")`,
+`sim.edit([{"op": "add_part", "part": "bat-4aa", "name": "Pil"}, …])`.
 
 ### Adımlama ve olaylar
 
@@ -148,6 +177,60 @@ Mekanik tam 1 ms'lik adımlarla ilerler: bir çağrının `dt`'sinden artan sür
 | `object.list` | – | `[{id, name, kind, static}]` |
 | `object.get_pose` | `id` (kimlik ya da ad) | `position`, `orientation` [x,y,z,w], `rpy` (rad), `linear_velocity`, `angular_velocity` (dünya çerçevesi) |
 | `object.set_pose` | `id`, `position?`, `orientation?` ya da `rpy_deg?`, `keep_velocity?` | yeni poz; eklemli bütün düzenek katı olarak taşınır, hızlar sıfırlanır |
+
+### Makineler ve PLC'ler
+
+Bir render'ın dünyanın makineleri için kaydettiği büyüklükler (*Makineler* kanalları), dünya çalışırken okunur; PLC'ler bütün olarak görünür.
+
+| Yöntem | Parametreler | Sonuç |
+| --- | --- | --- |
+| `machine.list` | – | `[{id, name, part, quantities: [{key, label, unit}]}]`: pnömatik ve hidrolik silindirler, kompresörler, hidrolik üniteler, tutucular ve vantuzlar, konveyörler, ışık perdeleri |
+| `machine.get` | `id` (kimlik ya da ad) | şimdiki `{anahtar: değer}`: örneğin hidrolik silindirin `x`'i (m, strok içinde), `over` (uç durdurucuyu aşan m), `v` (m/s), `pa`, `pb` (bar gösterge) |
+| `plc.list` | – | `[{id, name, running, fault}]` |
+| `plc.get` | `id` (kimlik ya da ad) | `running`, `fault` (çalışma arızası, derleme hataları ya da "no program"), `scans`, `scan_us`, `clock_ms`, `inputs` ve `outputs` (%IX0.0–0.7 ve %QX0.0–0.7, true ya da false), `variables` (programın her değişkeni büyük harfli adıyla: BOOL true ya da false, STRING metin, dizinin öğeleri tek tek), `step` (sıralı programın adımı) |
+| `plc.set` | `id`, `name`, `value` | bir değişkeni operatör paneli gibi yazar: program değiştirene dek tutar; girişler (pini her taramada belirler) ve türünün almadığı değer reddedilir. `plc.get` döndürür |
+
+Python'da: `sim.machines()`, `sim.machine("Silindir")`, `sim.plcs()`, `sim.plc("PLC")`, `sim.plc_set("PLC", "Hedef", 40)`; adımda `observe=["machine:Silindir"]`.
+
+### Kablolar
+
+Dünyanın kabloları, uygulamanın denetçisinin gösterdiği gibi (araçta kablo yoktur).
+
+| Yöntem | Parametreler | Sonuç |
+| --- | --- | --- |
+| `cable.list` | – | her kablo: `id`, `name`, `a` ve `b` (`nesne:pin`), `awg`, `length_m`; devrede `current_a` (A ucundan B ucuna), `drop_v`, `power_w` (ısıya dönen), `resistance_ohm` (bakır ve iki temas), `burnt` (ve `failure`); fiziksel olarak `plug_a`, `plug_b` (fiş pininde mi), `tension_a_n`, `tension_b_n` (halatın çekişi), `physics` (false: burada halat yok) |
+| `cable.get` | `id` (kimlik ya da ad) | bunlardan biri |
+
+Python'da: `sim.cables()`, `sim.cable("C1")`.
+
+### Esnek gövdeler
+
+Esnek bir gövde (kiriş, plaka, çubuk, ince boru, eğri gövde, esnek kanat), denetçinin çalışırken okuduğu gibi.
+
+| Yöntem | Parametreler | Sonuç |
+| --- | --- | --- |
+| `flex.list` | – | `[{id, name}]` |
+| `flex.get` | `id` (kimlik ya da ad) | `tip_deflection_m`, `moment_nm` (en büyüğü, −eksen ucundan `where_m` uzakta), `bending_stress_pa`, `shear_stress_pa`, `equivalent_stress_pa` (von Mises), `yield_pa`, `safety` (akmanın gerilmeye oranı), `plastic` ve `residual_tip_m` (plastik mafsal ve bıraktığı kalıcı şekil), `ovalization` ve `buckled` (ince boru), `thermal_stress_pa`, `thermal_buckled`; kirişin `pieces_stress_pa`'sı parça parça (plakanın hücreleri tutulmaz); `pieces`: her parçanın `position`, `orientation` ve `length_m`'si |
+
+Python'da: `sim.flexes()`, `sim.flex("Cetvel")`.
+
+### Isı, sıvılar ve buhar
+
+| Yöntem | Parametreler | Sonuç |
+| --- | --- | --- |
+| `thermal.list` | – | her nesnenin `temperature_c`'si (en sıcak dış yüzeyi; sıvının kendi sıcaklığı; ısı alışverişi yoksa odanınki) |
+| `liquid.list` | – | her sıvı: `temperature_c`, `boiling_c` (odanın basıncında), `boiled_kg`, `evaporated_kg`, `vapour_rate_kg_s` (şimdi çıkan), `condensed_kg` (geri damlayan) |
+| `vapour.get` | `max`=200 (0 … 3000) | sıvıların üstündeki buhar: `parcels`, `vapour_kg`, `mist_kg` ve parselleriyle alan, en yoğunu önce: `position`, `radius_m`, `vapour_density` ve `mist_density` (odanınkinin üstünde kg/m³), `opacity` (0–1), `temperature_c`, `age_s`, `species`, `source` |
+
+Python'da: `sim.temperatures()`, `sim.liquids()`, `sim.vapour()`.
+
+### Ekransız resim
+
+| Yöntem | Parametreler | Sonuç |
+| --- | --- | --- |
+| `render.frame` | `eye?` [x, y, z] ve `target?` [x, y, z] ya da `object?` (bakılan), `width`=320 (8 … 1280), `height`=240 (8 … 960), `fov_deg`=60, `depth?`, `overlay?`: `temperature` ya da `stress`, `range_max?` | dünyanın şimdiki hâlinin kamera okuması (`rgb8`, `depth` ile `32FC1` metre), `eye`, `target`, `time` ile; kaplamayla `scale`'i (`low`, `high`, `unit`: °C ya da akmanın payı). Göz de hedef de verilmezse bütün sahne kadraja alınır; yalnız nesne verilirse ona yakından bakılır. Başsız kamerayla aynı ışın izleme: düz renkler ve tek ışık, GPU gerekmez |
+
+Python'da: `save_png(sim.render(overlay="stress"), "gerilme.png")`. MCP'de `render_view` aracı resmi döndürür.
 
 ### Sensörler
 

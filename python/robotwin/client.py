@@ -210,6 +210,79 @@ class RobotWinClient:
         """A machine's state now, {key: value} (pressures in bar gauge, positions in m, flows in L/min)."""
         return self.call("machine.get", id=object_id)
 
+    def cables(self) -> List[dict]:
+        """The world's cables: ends, gauge, current, voltage, heat, burnt, plugs and the rope's pull."""
+        return self.call("cable.list")
+
+    def cable(self, cable_id: str) -> dict:
+        """One cable by id or name (see cables())."""
+        return self.call("cable.get", id=cable_id)
+
+    def flexes(self) -> List[dict]:
+        """The world's flexible bodies: [{id, name}]."""
+        return self.call("flex.list")
+
+    def flex(self, object_id: str) -> dict:
+        """A flexible body now: tip deflection, moment, stresses against yield, safety, plastic hinge, a beam's piece stresses."""
+        return self.call("flex.get", id=object_id)
+
+    def parts(self, query: Optional[str] = None, category: Optional[str] = None, max: int = 200) -> List[dict]:
+        """What can be added to a world: [{id, name, category, part, pins}] (ready parts first)."""
+        params: Dict[str, Any] = {"max": max}
+        if query:
+            params["query"] = query
+        if category:
+            params["category"] = category
+        return self.call("parts.list", **params)
+
+    def edit(self, ops: List[dict]) -> dict:
+        """Edits the world (add_part, add_body, move, set, remove, connect, disconnect), all or none; the world starts again.
+
+        >>> sim.load(example="empty")
+        >>> sim.edit([{"op": "add_part", "part": "bat-4aa", "name": "Pil"},
+        ...           {"op": "add_part", "part": "motor-tt", "name": "Motor", "position": [0.1, 0, 0.03]},
+        ...           {"op": "connect", "a": "Pil:+", "b": "Motor:A"}, {"op": "connect", "a": "Pil:-", "b": "Motor:B"}])
+        """
+        return self.call("world.edit", ops=list(ops))
+
+    def render(self, eye: Optional[Sequence[float]] = None, target: Optional[Sequence[float]] = None, object: Optional[str] = None,
+               width: int = 320, height: int = 240, fov_deg: float = 60, depth: bool = False, overlay: Optional[str] = None) -> dict:
+        """A picture of the world now without a screen, as a camera reading (save_png() writes it); overlay "temperature" or "stress"."""
+        params: Dict[str, Any] = {"width": width, "height": height, "fov_deg": fov_deg, "depth": depth}
+        if eye is not None:
+            params["eye"] = list(eye)
+        if target is not None:
+            params["target"] = list(target)
+        if object:
+            params["object"] = object
+        if overlay:
+            params["overlay"] = overlay
+        return self.call("render.frame", **params)
+
+    def temperatures(self) -> List[dict]:
+        """Every object's temperature (°C): [{id, name, temperature_c}]."""
+        return self.call("thermal.list")
+
+    def liquids(self) -> List[dict]:
+        """Every liquid: temperature, boiling point, boiled, evaporated and condensed mass, the vapour leaving it."""
+        return self.call("liquid.list")
+
+    def vapour(self, max: int = 200) -> dict:
+        """The steam above the liquids: totals and its densest parcels (position, size, densities, opacity, temperature)."""
+        return self.call("vapour.get", max=max)
+
+    def plcs(self) -> List[dict]:
+        """The world's PLCs: [{id, name, running, fault}]."""
+        return self.call("plc.list")
+
+    def plc(self, object_id: str) -> dict:
+        """A PLC now: running or why not, scans, its 8 inputs and 8 outputs, every variable by name, a sequence's step."""
+        return self.call("plc.get", id=object_id)
+
+    def plc_set(self, object_id: str, name: str, value: Any) -> dict:
+        """Writes a PLC variable as an operator panel does (it holds until the program changes it); returns plc()."""
+        return self.call("plc.set", id=object_id, name=name, value=value)
+
     # ------------------------------------------------------------------ sensors
 
     def sensors(self) -> List[dict]:

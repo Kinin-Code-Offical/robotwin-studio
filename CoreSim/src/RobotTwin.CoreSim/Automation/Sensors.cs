@@ -525,22 +525,31 @@ namespace RobotTwin.CoreSim.Automation
         public override JsonObject Read()
         {
             if (!TryPose(out var p, out var q, out _)) return new JsonObject { ["valid"] = false };
-            int w = Width, h = Height;
-            double fov = Spec.Num("fov_deg", 60) * Math.PI / 180;
-            double f = w / 2.0 / Math.Tan(fov / 2);
-            double max = Spec.Num("range_max", 20);
             string? ignore = J.Bool(Spec.Params, "ignore_own", true) ? Spec.Object : null;
-            var floor = Runner.Floor;
+            return Render(Runner, p, q, Width, Height, Spec.Num("fov_deg", 60), Spec.Num("range_max", 20), _depth, ignore, Name);
+        }
+
+        /// <summary>
+        /// [api-render] One frame from <paramref name="p"/> looking along <paramref name="q"/>'s +x (+z up), as a camera
+        /// reading: the sensor's own, and the API's free view (render.frame). <paramref name="tint"/> gives a body another
+        /// colour than its own (an overlay: temperature, stress); null keeps its own.
+        /// </summary>
+        public static JsonObject Render(SimRunner runner, Vec3 p, Quat q, int w, int h, double fovDeg, double max, bool depth, string? ignore, string frame,
+            Func<SceneBody?, (double R, double G, double B)?>? tint = null)
+        {
+            double fov = fovDeg * Math.PI / 180;
+            double f = w / 2.0 / Math.Tan(fov / 2);
+            var floor = runner.Floor;
             var light = new Vec3(-0.35, 0.45, 1).Normalized();
-            byte[] data = new byte[w * h * (_depth ? 4 : 3)];
+            byte[] data = new byte[w * h * (depth ? 4 : 3)];
             for (int v = 0; v < h; v++)
             {
                 for (int u = 0; u < w; u++)
                 {
                     var ray = q.Rotate(new Vec3(1, -(u + 0.5 - w / 2.0) / f, -(v + 0.5 - h / 2.0) / f).Normalized());
-                    bool hit = Runner.Raycast(p, ray, max, ignore, out var hh);
-                    int k = (v * w + u) * (_depth ? 4 : 3);
-                    if (_depth)
+                    bool hit = runner.Raycast(p, ray, max, ignore, out var hh);
+                    int k = (v * w + u) * (depth ? 4 : 3);
+                    if (depth)
                     {
                         float dist = hit ? (float)hh.Distance : float.PositiveInfinity;
                         var bytes = BitConverter.GetBytes(dist);
@@ -563,7 +572,7 @@ namespace RobotTwin.CoreSim.Automation
                     }
                     else
                     {
-                        (r, g, b) = Runner.ColorOf(hh.Body);
+                        (r, g, b) = tint?.Invoke(hh.Body) ?? runner.ColorOf(hh.Body);
                     }
 
                     if (hit)
@@ -584,11 +593,11 @@ namespace RobotTwin.CoreSim.Automation
             return new JsonObject
             {
                 ["valid"] = true,
-                ["frame"] = Name,
+                ["frame"] = frame,
                 ["width"] = w,
                 ["height"] = h,
-                ["encoding"] = _depth ? "32FC1" : "rgb8",
-                ["step"] = w * (_depth ? 4 : 3),
+                ["encoding"] = depth ? "32FC1" : "rgb8",
+                ["step"] = w * (depth ? 4 : 3),
                 ["fx"] = J.N(f),
                 ["fy"] = J.N(f),
                 ["cx"] = J.N(w / 2.0),

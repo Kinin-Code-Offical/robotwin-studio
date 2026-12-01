@@ -2238,17 +2238,18 @@ asamalar:
   maddeler:
   - id: api-sablon
     baslik: Bütün dünya şablonları API'den adıyla
-    ayrinti: 'Başsız sürüm 4 örneği adıyla açabiliyordu. 1 Aralık''ta çekirdeğin kurduğu 27 hazır dünya uygulamadaki adlarıyla açılıyor (world.load {example}, --example; hello listeler; her biri testte yüklenip çalışıyor: Sandbox/WorldCatalog). Kalan 14 şablonun yerleşimi bir parçanın 3B modelinden okunuyor ya da uygulamada kurulu (sonar, mekanum, pervane standı, sensör gezgini, arazi …); bunlar fiş ve bağlantı noktaları çekirdeğe geçince (api-fis) gelir, yüklenince "yalnız uygulamada" der.'
+    ayrinti: 'Başsız sürüm 4 örneği adıyla açabiliyordu. 1 Aralık''ta çekirdeğin kurduğu 27 hazır dünya ve boş atölye uygulamadaki adlarıyla açılıyor (world.load {example}, --example; hello listeler; her biri testte yüklenip çalışıyor: Sandbox/WorldCatalog). Kalan 14 şablonun yerleşimi bir parçanın 3B modelinden okunuyor ya da uygulamada kurulu (sonar, mekanum, pervane standı, sensör gezgini, arazi …); bunlar fiş ve bağlantı noktaları çekirdeğe geçince (api-fis) gelir, yüklenince "yalnız uygulamada" der.'
     alan: API ve Headless
     oncelik: P2
     durum: kismen
     tarih: 2026-12-01
   - id: h12
     baslik: Gözlem yöntemleri
-    ayrinti: PLC giriş/çıkışları ve değişkenleri, esnek gövde ağı ve gerilmesi, sıvı, buhar ve sıcaklık alanları, kablo durumu.
+    ayrinti: 'PLC giriş/çıkışları ve değişkenleri, esnek gövde ağı ve gerilmesi, sıvı, buhar ve sıcaklık alanları, kablo durumu: plc.list/get/set, flex.list/get (sehim, moment, gerilmeler, akma, güvenlik, plastik mafsal, parçaların pozu ve gerilmesi), cable.list/get (akım, gerilim, ısı, yanma, fişler, halatın çekişi), thermal.list, liquid.list, vapour.get (buhar alanı parselleriyle). Parçanın içindeki sıcaklık alanı modelde yok (tek sıcaklık; e-render-fizik).'
     alan: API ve Headless
     oncelik: P2
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-01
     kaynak: H12
   - id: api-anlik
     baslik: Anlık görüntü ve olay aboneliği
@@ -2259,10 +2260,11 @@ asamalar:
     dis: '12.8'
   - id: api-render
     baslik: Ekransız render
-    ayrinti: İstenen anda PNG, derinlik, kuvvet ve gerilme kaplamaları, video; GPU yoksa CPU yolu.
+    ayrinti: 'İstenen anda PNG, derinlik, kuvvet ve gerilme kaplamaları, video; GPU yoksa CPU yolu. 1 Aralık''ta render.frame: istenen anda, istenen gözden ya da bir nesneye bakarak ya da bütün sahneyi kadraja alarak resim ve derinlik, sıcaklık ve gerilme kaplamalarıyla; CPU''da ışın izleme, GPU gerekmez; MCP''de render_view resmi döndürür. Kalan: kuvvet kaplaması, video ve uygulamanın GPU çizicisiyle aynı görünüm.'
     alan: API ve Headless
     oncelik: P1
-    durum: yapilacak
+    durum: kismen
+    tarih: 2026-12-01
     dis: '12.14'
   - id: api-fis
     baslik: Fiş konumları CoreSim'de
@@ -2328,15 +2330,16 @@ asamalar:
     kanit: CoreSim/.../Sandbox/Sensing/SensorLog.cs:10-14 (etiketli sensör CSV'si, görüntüsüz)
   - id: d12-6
     baslik: Dünya, devre, PCB, CAD ve montajın API'den kurulması
-    ayrinti: Dünya JSON'dan yüklenip kaydediliyor, engel ve sanal sensör eklenebiliyor; nesne, kablo, devre, PCB, CAD, montaj kuran yöntem yok.
+    ayrinti: 'Dünya JSON''dan yüklenip kaydediliyor, engel ve sanal sensör eklenebiliyor. 1 Aralık''ta dünya API''den kuruluyor: world.edit parça ve gövde ekler, taşır, ayarlar, siler, kablo bağlar ve söker (hep ya da hiç), parts.list eklenebilenleri pinleriyle verir, boş atölye (example: empty) başlangıç olur. Kalan: devre, PCB, CAD ve montajı kurmak.'
     alan: API ve Headless
     oncelik: P1
     durum: kismen
+    tarih: 2026-12-01
     dis: '12.6'
     kanit: docs/API.md:130 (`world.load` ile `world_json`), :133 (`world.save`)
   - id: d12-7
     baslik: Sensör görüntüleri ve analiz grafiklerinin AI'ca okunması
-    ayrinti: Kamera görüntüsü base64 okunuyor; analiz grafikleri, render ve kaplamalar API'de yok (YOL_HARITASI.md:68).
+    ayrinti: 'Kamera görüntüsü base64 okunuyor; MCP sunucusu kameranın karesini resim olarak verir (1 Aralık), dünyanın resmi de render.frame ve MCP''nin render_view''uyla istenen gözden alınır. Kalan: analiz grafiklerinin (render''ın kanalları) API''den okunması.'
     alan: API ve Headless
     oncelik: P1
     durum: kismen
@@ -2364,7 +2367,8 @@ asamalar:
     ayrinti: Dockerfile ya da imaj yok. Linux başsız paketi kendi .NET'iyle (self-contained) geldiği için imajı kurmak kolay
     alan: Kurulum
     oncelik: P2
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-01
     dis: '17.7'
   - id: d19-11
     baslik: Açık kıyaslama dünyaları ve otomatik test betikleri
@@ -3378,6 +3382,12 @@ asamalar:
     dis: '5.1'
     kanit: docs/kullanim/12-dogrulama.md:114 (Kt 2,946 / 3,133); CoreSim/src/RobotTwin.CoreSim/Analysis/Fem/TetMesh.cs:51
     not: '0.9''dan taşındı: delik çevresinde yerel ağ inceltme ağ üretecinde büyük bir iş, 0.12''nin doğrulama hedefiyle; Kt bugün −%6, ±%8 sınırın içinde. 1 Aralık''tan beri ağ kalitesi ölçülüyor (d5-2).'
+  - id: d10-3b
+    baslik: Çarpışma şeklinin modelden en büyük uzaklığı
+    ayrinti: 'Denetçi çarpışma şeklinin hacmini modelinkine oranla veriyor (d10-3); şeklin model yüzeyinden en çok ne kadar taştığı ya da içeride kaldığı (mm) da söylenmeli: hacim oranı tutsa da ince bir çıkıntının kaçtığını o gösterir.'
+    alan: CAD
+    oncelik: P3
+    durum: yapilacak
 - id: s013
   surum: '0.13'
   ad: Performans ve donanım
