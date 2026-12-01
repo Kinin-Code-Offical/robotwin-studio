@@ -80,6 +80,7 @@ namespace RobotTwin.CoreSim.Automation
                     ["frames"] = new JsonArray(s.Frames.Select(f => (JsonNode)new JsonObject { ["time"] = J.N(f.Time), ["max_von_mises_pa"] = J.N(f.MaxVonMises) }).ToArray()),
                 }).ToArray()));
             Add("analysis.report", "{kinds?: [motion, joints, contacts, fatigue, spectrum, energy, power] = all} → {motion:[…], joints:[…], …}", p => Report(AnalysisOrThrow(), p));
+            AddAnalysisDataMethods();   // [api-analiz] Automation/ApiSession.AnalysisData.cs
             Add("analysis.export", "{path, format?: html | json (from the extension), language?: en | tr = en} → {path, format, bytes}", p => Export(AnalysisOrThrow(), p));
         }
 
@@ -206,7 +207,8 @@ namespace RobotTwin.CoreSim.Automation
                 "fast" => AccuracyPreset.Fast, "standard" => AccuracyPreset.Standard, "fine" => AccuracyPreset.Fine, "reference" => AccuracyPreset.Reference,
                 _ => throw ApiException.BadParam("accuracy", "one of fast | standard | fine | reference")
             };
-            var world = WorldDocument.FromJsonStrict(w.World.ToJson());   // a copy: the session's own run stays where it is
+            _analysisWorld = w.World.ToJson();   // [api-analiz] what analysis.frame replays
+            var world = WorldDocument.FromJsonStrict(_analysisWorld);   // a copy: the session's own run stays where it is
             var settings = new AnalysisSettings
             {
                 Preset = AnalysisPreset.Custom,

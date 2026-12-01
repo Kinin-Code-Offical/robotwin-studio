@@ -188,6 +188,8 @@ namespace RobotWin.Studio.Analysis
             AttachThermalHover(view);   // [thermal] Analysis/RenderWindow.Thermal.cs
             AttachPins(view);   // [r-deger] Analysis/RenderWindow.Pins.cs
             AttachExport(view);   // [r-disari] Analysis/RenderWindow.Export.cs
+            AttachCameras(view);   // [r-kamera] Analysis/RenderWindow.Cameras.cs
+            AttachLoading(view);   // [r-yukleme] Analysis/RenderWindow.Loading.cs
             center.Children.Add(view);
             var bar = BuildTimeline();
             Grid.SetRow(bar, 1);
@@ -501,6 +503,7 @@ namespace RobotWin.Studio.Analysis
             _render.Content = "İptal et";
             _csv.IsEnabled = _report.IsEnabled = _save.IsEnabled = false;
             _status.Text = "Render başlıyor…";
+            BeginLoading(s);
             string shownPhase = string.Empty;
             var phaseClock = System.Diagnostics.Stopwatch.StartNew();
             var progress = new Progress<(string Phase, double Value)>(p =>
@@ -516,6 +519,7 @@ namespace RobotWin.Studio.Analysis
                 double elapsed = phaseClock.Elapsed.TotalSeconds;
                 string left = p.Value > 0.03 && elapsed > 2 ? " · kalan ~" + Clock(elapsed * (1 - p.Value) / p.Value) : string.Empty;
                 _status.Text = $"{p.Phase} · %{p.Value * 100:0}" + left;
+                LoadingProgress(p.Phase, p.Value, left);
             });
             IProgress<(string, double)> report = progress;
             string lastPhase = string.Empty;
@@ -534,16 +538,19 @@ namespace RobotWin.Studio.Analysis
             try
             {
                 var result = await Task.Run(() => AnalysisRun.Run(_world, s, _geometry, token, OnProgress), token);
+                EndLoading(null, result);
                 Show(result);
                 NoteCosts(result);   // [r-arayuz]
             }
             catch (OperationCanceledException)
             {
                 _status.Text = "İptal edildi.";
+                EndLoading(null);
             }
             catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException || ex is IOException)
             {
                 _status.Text = "Render alınamadı: " + ex.Message;
+                EndLoading(Shell.Lang.T("Render alınamadı: ") + ex.Message);
             }
             finally
             {
@@ -614,6 +621,7 @@ namespace RobotWin.Studio.Analysis
             rightSide.Children.Add(IconToggle(_vapour, "I.Vapour"));
             rightSide.Children.Add(IconToggle(_streamlines, "I.Route"));   // [r-akiskan]
             rightSide.Children.Add(IconToggle(_trails, "I.Move"));   // [r-cesit] the motion's trails
+            if (RobotTwin.CoreSim.Sandbox.Sensing.WorldSensing.CamerasIn(_world).Count > 0) rightSide.Children.Add(IconToggle(_camerasOn, "I.Eye"));   // [r-kamera] the cameras' pictures
             _trails.Checked += (_, _) => Seek(_t);
             _trails.Unchecked += (_, _) => Seek(_t);
             rightSide.Children.Add(IconToggle(_section, "I.Section"));
@@ -1234,6 +1242,7 @@ namespace RobotWin.Studio.Analysis
             ThermalCamera(_mode.SelectedIndex == 3, i, t, legend);   // [thermal] the models themselves coloured like a thermal camera
             if (_forces.IsChecked == true) ForceOverlay(overlay, i, t + t0, legend);
             TrailsOverlay(overlay, i, legend);   // [r-cesit] the bodies' paths so far
+            ShowCameras(i);   // [r-kamera] the camera sensors' pictures at this moment
             if (_air.IsChecked == true) AirOverlay(overlay, t, legend);
             FlowOverlay(overlay, i, t, legend);   // [r-akiskan] streamlines, a section, the liquid's pressure on the parts (Analysis/RenderWindow.Flow.cs)
             _scene.SetHidden(hidden);

@@ -107,7 +107,7 @@ namespace RobotWin.Studio.Pages
             var w = new RenderWindow(copy, geometry, duration, Scene.Library, Scene.MassOf) { Owner = Window.GetWindow(this), Inputs = inputs };
             w.Show();
             if (live != null) w.ShowLive(live);
-            if (autoStart) _ = w.RenderNow();
+            if (autoStart) w.ShowChoice();   // [r-yukleme] what to render is asked first, the recorded run playing behind
             return w;
         }
 
@@ -204,6 +204,14 @@ namespace RobotWin.Studio.Pages
             {
                 if (ei >= 0 && ei + 1 < args.Length) _ = w.ExportForSnapshot(args[ei + 1]);
             }
+
+            if (args.Contains("--render-choice"))   // [r-yukleme] the first render's choice card, nothing rendered
+            {
+                w.ShowChoice();
+                return;
+            }
+
+            if (args.Contains("--render-log")) w.OpenLoadingLog();   // [r-yukleme] the loading screen with its log open
 
             int fi = Array.IndexOf(args, "--analysis-file");
             if (fi >= 0 && fi + 1 < args.Length)

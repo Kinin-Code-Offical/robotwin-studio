@@ -243,10 +243,16 @@ Python'da: `save_png(sim.render(overlay="stress"), "gerilme.png")`. MCP'de `rend
 | `analysis.stress` | – | çözülen parçalar: `object`, `name`, `material`, `yield_pa`, `frames` [{time, max_von_mises_pa}] |
 | `analysis.report` | `kinds?`: `motion`, `joints`, `contacts`, `fatigue`, `spectrum`, `energy`, `power`'tan herhangileri (verilmezse hepsi) | render'ın raporları, her biri bir anahtarda: `motion` [{body, name, path_m, max_speed_m_s, max_acceleration_m_s2, rise_m, displacement_m}], `joints` [{joint, name, min_angle_deg, max_angle_deg, max_speed, peak_force_n, peak_torque_nm, peak_drive_nm, peak_power_w, work_j}], `contacts` {bodies: [{name, peak_force_n, peak_time_s, impulse_ns}], impacts: [{time, source, code, message}]}, `fatigue` [{part, material, damage, repetitions, life_s, peak_amplitude_pa, cycles}] (gerilmesi çözülen parçalar), `spectrum` [{body, channel, frequency_hz, amplitude_m_s2, near_mode_hz, near_mode_part}], `energy` {kinetic_end_j, potential_change_j, mechanical_change_j, battery_out_j, joint_work_j, device_heat_j}, `power` [{device, name, mean_w, peak_w, energy_j, battery, soc_start, soc_end, runtime_s}] (pil tükenmiyorsa `runtime_s` null) |
 | `analysis.export` | `path` (.html ya da .json), `format?` (uzantıdan), `language?`: `en` (varsayılan) ya da `tr` | son analizi yazar: bir HTML sayfası (enerji, hız, gerilme ve güç grafikleri içinde çizili, raporlar tablo, olaylar; dosyanın dışına bir şey bağlanmaz) ya da bir CI işinin denetleyeceği JSON (özet, `analysis.report`'un verdiği `reports`, `events`); `{path, format, bytes}` |
+| `analysis.frame` | `time`, `eye?`, `target?` ya da `object?`, `width`=320, `height`=240, `fov_deg`=60, `render.frame`'deki gibi `output?`, `overlay?`: `stress`, `fatigue`, `temperature` ya da `speed` | o saniyedeki oynatmanın resmi (her gövde kayıttaki yerinde), `render.frame`'in verdiği gibi, `time` ile; bir kaplama her gövdeyi akmasına göre gerilmesiyle, yorulma hasarıyla (log₁₀), sıcaklığıyla ya da hızıyla boyar, `scale` ve her gövdenin değerini (`values`) ekler |
+| `analysis.thermal` | `object?`, `time?` | `object` yoksa: ısınan parçalar ızgaralarıyla (`nx`, `ny`, `nz`, `dx`…), ısı kaynakları, tepe ve geçmiş (en yüksek, ortalama, güç); varsa: o parçanın `time`'daki karesinin sıcaklık ızgarası (`values_c`, `values[(k·ny + j)·nx + i]`), en düşük ve en yüksek |
+| `analysis.stress_field` | `object`, `time` | çözülen bir parça en yakın karede: düğüm başına `nodes` (her biri x, y, z, m), `surface` (üçgenler), `von_mises_pa`, `displacement_m` ve `fatigue_damage` |
+| `analysis.modal` | – | doğal frekansları çözülen parçalar `[{object, name, frequencies_hz}]` |
+| `analysis.flow` | `time?` | `time` yoksa: hava akışının kareleri (`cd`, `cl`, `drag_n`, `strouhal`, ızgara, `converged`); varsa: en yakın karenin kesiti (`ux`, `uy`, `pressure_pa`, `vorticity`, `solid`) ve akım çizgileri |
+| `analysis.events` | `from?`, `to?`, `kind?`, `code?`, `max`=1000 | analizin olayları `[{time, source, kind, code, message}]` |
 
-Python'da: `sim.analysis(seconds=1)`, `sim.channels("body/")`, `sim.channel(["body/O1/pz"])`, `sim.report("motion", "energy")`, `sim.export("run.html")`.
+Python'da: `sim.analysis(seconds=1)`, `sim.channels("body/")`, `sim.channel(["body/O1/pz"])`, `sim.report("motion", "energy")`, `sim.export("run.html")`, `sim.frame(0.5, overlay="stress")`, `sim.thermal()`, `sim.stress_field("O3", 0.5)`, `sim.flow(0.5)`.
 MCP'de `run_analysis`, `list_channels`, `plot_channels` (grafik resim olarak; çizgilerin adları ve sayıları metinde) ve
-`analysis_report`.
+`analysis_report` ve `render_replay` (bir saniyedeki oynatma resim olarak, bir alanla boyanmış).
 
 ### Sensörler
 

@@ -1017,6 +1017,10 @@ Gerçek zamanlı çalıştırma ekrana yetişmek zorundadır. **Render** ise bir
 
 ![Yorulma hasarı: servo kolun parçaları her noktanın hasarına göre renkli, iğne bir noktanınkini okuyor](../images/world-render-fatigue.png)
 
+**Render alınırken** görünümün yerini bir yükleme ekranı alır: arkada fotoğraf, neyin render edildiği (seçilen analizler ve raporlar), sürmekte olan adım, çubuğu ve kalan süre. **Günlük** düğmesi o ana kadarki adımları başladıkları zamanla açar; **İptal et** render'ı durdurur. Render alınamazsa ekran nedeni ve günlüğüyle kalır, bir tıklama görünümü geri getirir. Kaydedilen bir koşunun ardından render penceresi kendiliğinden açıldığında önce **Ne render edilsin?** kartı gelir: bir hazır seçim render'ı hemen başlatır, **Seçtiklerimle** soldaki katalogda işaretli olanları render eder, **Şimdi değil** kartı kapatır; koşunun kendi kaydı arkada oynar.
+
+**Kamera sensörleri render'da da görünür:** dünyada kamera varsa oynatmada her birinin o anki görüntüsü görünümün köşesinde durur (adı, çözünürlüğü ve görüş açısıyla; en çok üç kamera). Görüntü, kameranın kayıttaki yerinden ve kendi görüş açısıyla çizilir; alttaki göz düğmesi açıp kapar.
+
 **Hesaplananlar**
 
 - **Her kare:** her nesnenin konumu ve yönü, servo kolu ve motor mili açıları, hızlar, ivmeler, temas ve eklem kuvvetleri, her parçanın akım, gerilim, güç ve sıcaklık sinyalleri, devre düğümleri, seri port çıktısı.

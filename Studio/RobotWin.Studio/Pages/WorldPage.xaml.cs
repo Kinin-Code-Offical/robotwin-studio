@@ -2116,6 +2116,8 @@ namespace RobotWin.Studio.Pages
                 OnSimUpdated();
             }
 
+            AnalysisSnapshot();   // [r-kamera] --analysis on a saved world as on a template
+
             // ROBOTWIN_INSPECT=<text>: the inspector scrolled to the section that holds that text.
             if (Environment.GetEnvironmentVariable("ROBOTWIN_INSPECT") is { Length: > 0 } inspect) ScrollInspectorTo(inspect);
 

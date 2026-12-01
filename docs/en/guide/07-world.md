@@ -1019,6 +1019,10 @@ Real-time running has to keep up with the screen. A **render** recomputes a reco
 
 ![Fatigue damage: the servo arm's parts coloured by each point's damage, a pin reading one point's](../../images/en/world-render-fatigue.png)
 
+**While a render is computed** the view gives way to a loading screen: the photo behind, what is being rendered (the analyses and reports chosen), the stage under way, its bar and the time left. **Log** opens the stages so far with the time each began; **Cancel** stops the render. When a render fails the screen stays with the reason and its log, and a click brings the view back. When the render window opens by itself after a recorded run, a **What to render?** card comes first: a ready-made choice starts the render at once, **With my choices** renders what the catalogue on the left has ticked, **Not now** closes the card; the run's own recording plays behind it.
+
+**Camera sensors show in the render too:** when the world has cameras, the replay shows each one's picture at that moment in the view's corner (its name, resolution and field of view; up to three cameras). The picture is drawn from where the recording had the camera, with its own field of view; the eye button below turns them on and off.
+
 **What is computed**
 
 - **Every frame:** every object's position and orientation, servo horn and motor shaft angles, velocities, accelerations, contact and joint forces, every part's current, voltage, power and temperature signals, circuit nodes, serial output.

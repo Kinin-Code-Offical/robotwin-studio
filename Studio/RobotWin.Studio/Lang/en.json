@@ -3,6 +3,14 @@
  "culture": "en-US",
  "note": "RobotWin Studio English language pack. Keys are the interface's source texts (Turkish), values their English. Patterns: {…} in a key is any text (a number, a name), {0} {1} … in the value take them in order. To make another language, copy this file to xx.json, set \"language\" and \"culture\", and translate the values; what it does not translate falls back to English.",
  "strings": {
+  "Kameralar: dünyadaki kamera sensörlerinin bu andaki görüntüsü": "Cameras: what the world's camera sensors see at this moment",
+  "Render alınıyor": "Rendering",
+  "Render'ın adımları: her biri ne zaman başladı, ne kadar ilerledi": "The render's stages: when each began, how far it got",
+  "Bir hazır seçim render'ı hemen başlatır. Soldaki katalogdan tek tek de seçebilirsiniz.": "A ready-made choice starts the render at once. You can also pick one by one from the catalogue on the left.",
+  "Seçtiklerimle": "With my choices",
+  "Soldaki katalogda işaretli olanlar": "What the catalogue on the left has ticked",
+  "Şimdi değil": "Not now",
+  "Hava akışı": "Air flow",
   "Isı haritasının renkleri": "The thermal map's colours",
   "Gökkuşağı": "Rainbow",
   "Isı kamerası": "Thermal camera",
@@ -10338,6 +10346,7 @@
   "Doyma gerilimi": "Saturation voltage"
  },
  "patterns": {
+  "Bitti: {0} kare × {1} kanal, {2} s": "Done: {0} frames × {1} channels, {2} s",
   "En hasarlı: {…}, hasar {…} ({…} tekrarda kırılır)": "Most damaged: {0}, damage {1} (breaks after {2} repeats)",
   "{0} tur": "{0} turns",
   "{0} darbe: ilki {1} s'de, {2}. Temaslar kayıt hızında okunur.": "{0} impacts: the first at {1} s, {2}. Contacts are read at the recording's rate.",

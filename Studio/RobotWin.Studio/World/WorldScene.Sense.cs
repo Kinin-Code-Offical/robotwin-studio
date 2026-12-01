@@ -434,6 +434,16 @@ namespace RobotWin.Studio.World
 
         // ================================================================ camera sensors
 
+        /// <summary>
+        /// [r-kamera] What a camera at this lens sees of the scene as it stands now (a render's replay places it from the
+        /// recording): BGRA pixels, row-major.
+        /// </summary>
+        public byte[] RenderView(int width, int height, Vec3 eye, Vec3 forward, Vec3 up, double hfovDeg)
+        {
+            _offscreen.Sync(EnvironmentModel, LiveItems().Select(x => (x.Content, x.Matrix)).ToList(), _senseGeneration, TerrainModel);
+            return _offscreen.Render(width, height, new Point3D(eye.X, eye.Y, eye.Z), new Vector3D(forward.X, forward.Y, forward.Z), new Vector3D(up.X, up.Y, up.Z), hfovDeg);
+        }
+
         /// <summary>Renders the cameras whose next frame is due (simulated time), within a wall-clock budget.</summary>
         public void RenderDueCameras(bool force = false)
         {

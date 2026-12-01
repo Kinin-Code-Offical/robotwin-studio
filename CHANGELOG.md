@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **A loading screen while a render is computed:** the photo full-bleed as at start-up, what is being rendered, the stage, its bar and the time left; **Log** opens the stages with the time each began, **Cancel** stops it, a failed render stays with its reason and log. A render that opens by itself after a recorded run first asks **What to render?** (the ready-made choices, with my choices, not now).
+- **Camera sensors in the render:** the replay shows each camera's picture at that moment in the view's corner, drawn from where the recording had it with its own field of view and frame shape; the eye button turns them on and off.
+- **Everything a render computed through the API:** `analysis.frame` is a picture of the replay at any second from any viewpoint, painted by stress, fatigue, temperature or speed; `analysis.thermal` the heated parts' temperature grids, `analysis.stress_field` the stress, displacement and fatigue damage at every node, `analysis.modal` the natural frequencies, `analysis.flow` the air flow's frames, slice fields and streamlines, `analysis.events` the events. Python `sim.frame`, `sim.thermal`, `sim.stress_field`, `sim.flow`; MCP `render_replay`.
 - **A thermal map in the Heat tab:** the heated part from above with its field smooth between cells, rainbow, thermal camera or grey colours, a °C scale, the hottest and coldest points and every heat source labelled with their temperatures (labels kept apart), the position and temperature under the pointer, and a line dragged across the map whose temperature profile is plotted beside it.
 - **The render as a report:** a button beside the CSV writes the render as one HTML page and opens it: what was run, the energy, speed, stress and power charts drawn in the page, the reports as tables (motion, joints, contacts, stress, fatigue, spectrum, power and battery) and the events; it loads nothing from outside, opens offline and prints. Through the API `analysis.export` writes the page (English or Turkish) or JSON for a CI job; Python `sim.export("run.html")`.
 - **Fatigue damage in 3D:** the stress view's field choice has **Fatigue damage**: every node of a solved part coloured by its Miner damage on a log scale (the render's most damaged point red, a millionth of it blue) on the frame's deformed shape; a pin reads the damage there, the legend names the most damaged part and after how many repeats it breaks (`--render-field 1` for snapshots).
@@ -34,6 +37,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `--analysis` snapshots work on a saved world file as on a template.
 - A test of the Open CASCADE bridge failed now and then on the Windows CI runner: its scratch STEP file was held a moment after the bridge had closed it. The test deletes it when Windows lets it go.
 
 ## [0.9.0] - 2026-12-01 (Early access)

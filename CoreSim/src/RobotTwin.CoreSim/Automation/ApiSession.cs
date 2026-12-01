@@ -89,6 +89,8 @@ namespace RobotTwin.CoreSim.Automation
         {
             Runner?.Dispose();
             Runner = null;
+            _replay?.Dispose();   // [api-analiz] the analysis' replay world
+            _replay = null;
         }
 
         // ================================================================ JSON-RPC framing

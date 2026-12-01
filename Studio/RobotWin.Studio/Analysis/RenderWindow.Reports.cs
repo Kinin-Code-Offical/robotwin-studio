@@ -195,6 +195,7 @@ namespace RobotWin.Studio.Analysis
             })
             {
                 _presetActions[key] = apply;
+                _presetInfo.Add((key, name, tip));   // [r-yukleme] the first render's choice offers the same
                 var b = new Button { Content = Lang.T(name), ToolTip = Lang.T(tip), FontSize = 12, Padding = new Thickness(9, 3, 9, 4), Margin = new Thickness(0, 0, 6, 6) };
                 b.Click += (_, _) => apply();
                 wrap.Children.Add(b);

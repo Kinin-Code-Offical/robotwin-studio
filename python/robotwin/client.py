@@ -296,6 +296,39 @@ class RobotWinClient:
         """Writes the last analysis as an HTML page (charts, reports, events) or, for a .json path, as JSON for CI."""
         return self.call("analysis.export", path=path, language=language)
 
+    def frame(self, time: float, overlay: Optional[str] = None, **view: Any) -> dict:
+        """A picture of the last analysis' replay at that second (eye, target or object, width, height, fov_deg, output);
+        overlay paints the bodies by stress, fatigue, temperature or speed (the scale and each body's value come with it)."""
+        params: Dict[str, Any] = dict(view, time=time)
+        if overlay:
+            params["overlay"] = overlay
+        return self.call("analysis.frame", **params)
+
+    def thermal(self, obj: Optional[str] = None, time: Optional[float] = None) -> Any:
+        """The heated parts (grid, sources, history), or one part's temperature grid at a time (°C)."""
+        params: Dict[str, Any] = {}
+        if obj:
+            params["object"] = obj
+        if time is not None:
+            params["time"] = time
+        return self.call("analysis.thermal", **params)
+
+    def stress_field(self, obj: str, time: float) -> dict:
+        """A solved part's nodes, surface, von Mises stress, displacement and fatigue damage at every node."""
+        return self.call("analysis.stress_field", object=obj, time=time)
+
+    def modal(self) -> List[dict]:
+        """Every solved part's natural frequencies (Hz)."""
+        return self.call("analysis.modal")
+
+    def flow(self, time: Optional[float] = None) -> Any:
+        """The air flow's frames (forces, coefficients), or one frame's slice fields and streamlines."""
+        return self.call("analysis.flow", **({} if time is None else {"time": time}))
+
+    def analysis_events(self, **filters: Any) -> List[dict]:
+        """The analysis' events (from, to, kind, code, max)."""
+        return self.call("analysis.events", **filters)
+
     def temperatures(self) -> List[dict]:
         """Every object's temperature (°C): [{id, name, temperature_c}]."""
         return self.call("thermal.list")

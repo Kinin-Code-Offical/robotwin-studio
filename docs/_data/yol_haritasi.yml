@@ -2458,6 +2458,27 @@ asamalar:
     oncelik: P1
     durum: bitti
     tarih: 2026-12-01
+  - id: r-yukleme
+    baslik: Render'ın yükleme ekranı ve ilk render'ın seçimi
+    ayrinti: 'Render alınırken yalnız 4 piksellik bir çubuk ve bir durum satırı vardı; kayıttan sonra açılan render seçim yapılmadan başlıyordu. 1 Aralık''ta görünümün yerini açılıştaki gibi fotoğraflı bir yükleme ekranı alıyor: neyin render edildiği, adım, çubuk, kalan süre; Günlük düğmesi adımları başlama zamanlarıyla açıyor, İptal et durduruyor, render alınamazsa ekran nedeni ve günlüğüyle kalıyor. Kendiliğinden açılan render önce Ne render edilsin? kartını gösteriyor (hazır seçimler, Seçtiklerimle, Şimdi değil).'
+    alan: Render
+    oncelik: P1
+    durum: bitti
+    tarih: 2026-12-01
+  - id: r-kamera
+    baslik: Kamera sensörleri render'da
+    ayrinti: 'Kamera sensörlerinin görüntüsü yalnız canlı koşuda vardı. 1 Aralık''ta render''ın oynatmasında her kameranın o anki görüntüsü görünümün köşesinde: kameranın kayıttaki yerinden, kendi görüş açısı ve çerçeve biçimiyle (WorldSensing.CamerasIn, WorldScene.RenderView); göz düğmesiyle açılıp kapanıyor.'
+    alan: Render
+    oncelik: P1
+    durum: bitti
+    tarih: 2026-12-01
+  - id: api-analiz
+    baslik: Render'ın bütün sonuçları API'den
+    ayrinti: 'API''de kayıt, rapor ve en büyük gerilme vardı; oynatmanın resmi ve alanlar yoktu. 1 Aralık''ta analysis.frame oynatmanın her saniyesini her açıdan resim olarak veriyor (gerilme, yorulma, sıcaklık ya da hız boyalı), analysis.thermal ısınan parçaların sıcaklık ızgaraları, analysis.stress_field düğüm başına gerilme, yer değiştirme ve yorulma hasarı, analysis.modal doğal frekanslar, analysis.flow hava akışının kareleri ve kesit alanları, analysis.events olaylar; Python sim.frame/thermal/stress_field/flow, MCP render_replay.'
+    alan: API ve Headless
+    oncelik: P1
+    durum: bitti
+    tarih: 2026-12-01
 - id: s011
   surum: '0.11'
   ad: Proje yapısı ve arayüz

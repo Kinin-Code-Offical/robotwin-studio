@@ -144,6 +144,43 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
             return s;
         }
 
+        /// <summary>[r-kamera] A camera sensor as a replay draws it: no circuit or physics needed.</summary>
+        public sealed class CameraInfo
+        {
+            internal CameraInfo(WorldObject o, Vec3 lens, double fov, int width, int height)
+            {
+                Object = o;
+                Lens = lens;
+                HorizontalFovDeg = fov;
+                Width = width;
+                Height = height;
+            }
+
+            public WorldObject Object { get; }
+
+            /// <summary>The lens in the object's frame (it looks along +X, +Z up).</summary>
+            public Vec3 Lens { get; }
+
+            public double HorizontalFovDeg { get; }
+
+            public int Width { get; }
+
+            public int Height { get; }
+        }
+
+        /// <summary>[r-kamera] The world's camera sensors, read from their parts and parameters as <see cref="Build"/> reads them.</summary>
+        public static IReadOnlyList<CameraInfo> CamerasIn(WorldDocument world)
+        {
+            var list = new List<CameraInfo>();
+            foreach (var o in world.Objects.Where(o => o.Kind == WorldObjectKind.Component && o.PartId == SensingParts.CameraId))
+            {
+                var unit = new CameraUnit(o, o.Name, Parameters(o));
+                list.Add(new CameraInfo(o, unit.Lens, unit.HorizontalFovDeg, unit.Width, unit.Height));
+            }
+
+            return list;
+        }
+
         private static Dictionary<string, string> Parameters(WorldObject o)
         {
             var lib = PartLibrary.Default;

@@ -306,10 +306,16 @@ In Python: `save_png(sim.render(overlay="stress"), "stress.png")`. Through MCP t
 | `analysis.stress` | – | the solved parts: `object`, `name`, `material`, `yield_pa`, `frames` [{time, max_von_mises_pa}] |
 | `analysis.report` | `kinds?`: any of `motion`, `joints`, `contacts`, `fatigue`, `spectrum`, `energy`, `power` (all without it) | the render's reports, one key each: `motion` [{body, name, path_m, max_speed_m_s, max_acceleration_m_s2, rise_m, displacement_m}], `joints` [{joint, name, min_angle_deg, max_angle_deg, max_speed, peak_force_n, peak_torque_nm, peak_drive_nm, peak_power_w, work_j}], `contacts` {bodies: [{name, peak_force_n, peak_time_s, impulse_ns}], impacts: [{time, source, code, message}]}, `fatigue` [{part, material, damage, repetitions, life_s, peak_amplitude_pa, cycles}] (the parts whose stress was solved), `spectrum` [{body, channel, frequency_hz, amplitude_m_s2, near_mode_hz, near_mode_part}], `energy` {kinetic_end_j, potential_change_j, mechanical_change_j, battery_out_j, joint_work_j, device_heat_j}, `power` [{device, name, mean_w, peak_w, energy_j, battery, soc_start, soc_end, runtime_s}] (`runtime_s` null when the battery does not run down) |
 | `analysis.export` | `path` (.html or .json), `format?` (from the extension), `language?`: `en` (default) or `tr` | writes the last analysis: an HTML page (the energy, speed, stress and power charts drawn in it, the reports as tables, the events; nothing outside the file) or JSON (the summary, `reports` as `analysis.report` gives them, `events`) for a CI job to check; `{path, format, bytes}` |
+| `analysis.frame` | `time`, `eye?`, `target?` or `object?`, `width`=320, `height`=240, `fov_deg`=60, `output?` as `render.frame`, `overlay?`: `stress`, `fatigue`, `temperature` or `speed` | a picture of the replay at that second (every body where the recording had it) as `render.frame` gives one, with `time`; an overlay paints each body by its stress against its yield, its fatigue damage (log₁₀), its temperature or its speed and adds `scale` and each body's value (`values`) |
+| `analysis.thermal` | `object?`, `time?` | without `object`: the heated parts with their grid (`nx`, `ny`, `nz`, `dx`…), heat sources, peak and history (max, mean, power); with it: that part's temperature grid at the frame for `time` (`values_c`, `values[(k·ny + j)·nx + i]`), min and max |
+| `analysis.stress_field` | `object`, `time` | a solved part at the nearest frame: `nodes` (x, y, z each, m), `surface` (triangles), `von_mises_pa`, `displacement_m` and `fatigue_damage` per node |
+| `analysis.modal` | – | `[{object, name, frequencies_hz}]` of the parts whose natural frequencies were solved |
+| `analysis.flow` | `time?` | without `time`: the air flow's frames (`cd`, `cl`, `drag_n`, `strouhal`, grid, `converged`); with it: the nearest frame's slice (`ux`, `uy`, `pressure_pa`, `vorticity`, `solid`) and its streamlines |
+| `analysis.events` | `from?`, `to?`, `kind?`, `code?`, `max`=1000 | the analysis' events `[{time, source, kind, code, message}]` |
 
-In Python: `sim.analysis(seconds=1)`, `sim.channels("body/")`, `sim.channel(["body/O1/pz"])`, `sim.report("motion", "energy")`, `sim.export("run.html")`.
+In Python: `sim.analysis(seconds=1)`, `sim.channels("body/")`, `sim.channel(["body/O1/pz"])`, `sim.report("motion", "energy")`, `sim.export("run.html")`, `sim.frame(0.5, overlay="stress")`, `sim.thermal()`, `sim.stress_field("O3", 0.5)`, `sim.flow(0.5)`.
 Through MCP `run_analysis`, `list_channels`, `plot_channels` (the chart as a picture, its lines' labels and numbers in text)
-and `analysis_report`.
+`analysis_report` and `render_replay` (the replay at a second as a picture, painted by a field).
 
 ### Sensors
 

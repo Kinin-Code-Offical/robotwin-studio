@@ -71,6 +71,34 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         [Fact]
+        public void TheReplayIsAPictureAndEveryFieldIsThere()
+        {
+            using var s = new ApiSession();
+            Ok(s, "world.load", "{\"example\":\"empty\"}");
+            string box = (string)Ok(s, "world.edit", "{\"ops\":[{\"op\":\"add_body\",\"shape\":\"box\",\"size\":[0.05,0.05,0.05],\"position\":[0,0,0.5],\"name\":\"Kutu\"}]}")["ids"]![0]!;
+            Assert.Equal("no_analysis", Reason(s, "analysis.frame", "{\"time\":0.1}"));
+            Ok(s, "analysis.run", "{\"seconds\":0.25,\"accuracy\":\"fast\",\"rate\":200}");
+
+            // the replay as a picture at two moments, the bodies painted by their speed
+            var early = Ok(s, "analysis.frame", "{\"time\":0.0,\"width\":64,\"height\":48,\"overlay\":\"speed\"}");
+            Assert.Equal(64, (int)early["width"]!);
+            Assert.False(string.IsNullOrEmpty((string?)early["data"]));
+            Assert.Equal("m/s", (string)early["scale"]!["unit"]!);
+            var late = Ok(s, "analysis.frame", "{\"time\":0.24,\"width\":64,\"height\":48,\"overlay\":\"speed\",\"object\":\"Kutu\"}");
+            Assert.True((double)late["values"]![box]! > (double)early["values"]![box]! + 1.5, "the box falls faster: " + late["values"]);
+            Assert.True((double)late["target"]![2]! < 0.35, "the picture looks where the box is then");
+            Assert.Equal("invalid_param", Reason(s, "analysis.frame", "{\"time\":0.1,\"overlay\":\"vibes\"}"));
+
+            // the fields: none heated, none solved, no air here; the events are there to read
+            Assert.Empty((JsonArray)Ok(s, "analysis.thermal"));
+            Assert.Empty((JsonArray)Ok(s, "analysis.modal"));
+            Assert.Empty((JsonArray)Ok(s, "analysis.flow"));
+            Assert.IsType<JsonArray>(Ok(s, "analysis.events", "{\"max\":5}"));
+            Assert.Equal("unknown_solved_part", Reason(s, "analysis.stress_field", "{\"object\":\"Kutu\"}"));
+            Assert.Equal("unknown_heated_part", Reason(s, "analysis.thermal", "{\"object\":\"Kutu\"}"));
+        }
+
+        [Fact]
         public void ARenderIsWrittenAsAPageAndAsJson()
         {
             using var s = new ApiSession();

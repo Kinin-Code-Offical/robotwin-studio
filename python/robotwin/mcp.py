@@ -179,6 +179,17 @@ TOOLS: List[Tool] = [
                   "from": {"type": "number"}, "to": {"type": "number"}, "shared_y": {"type": "boolean"},
                   "width": {"type": "integer", "minimum": 64, "maximum": 1600}, "height": {"type": "integer", "minimum": 48, "maximum": 1200}}, ["names"]),
          _plot, read_only=True),
+    Tool("render_replay", "Look at a recorded run",
+         "A picture of the last run_analysis' replay at time (s), as the app's render shows it, from any viewpoint (object, "
+         "or eye and target [x, y, z] m). overlay paints every body by its stress against its yield, its fatigue damage, its "
+         "temperature or its speed; the scale and each body's value come back in text.",
+         _schema({"time": {"type": "number"}, "object": {"type": "string"},
+                  "overlay": {"type": "string", "enum": ["stress", "fatigue", "temperature", "speed"]},
+                  "output": {"type": "string", "enum": ["rgb", "depth", "segmentation", "instance", "points"]},
+                  "eye": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3},
+                  "target": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3},
+                  "width": {"type": "integer", "minimum": 8, "maximum": 1280}, "height": {"type": "integer", "minimum": 8, "maximum": 960}}, ["time"]),
+         lambda sim, a: sim.call("analysis.frame", **_pick(a, "time", "object", "overlay", "output", "eye", "target", "width", "height")), read_only=True),
     Tool("analysis_report", "Report on a recorded run",
          "The render's reports of the last run_analysis: motion (every body's path, top speed and acceleration), joints "
          "(angle range, speed, reaction force and moment, drive torque, power, work), contacts (largest contact force, impulse, "

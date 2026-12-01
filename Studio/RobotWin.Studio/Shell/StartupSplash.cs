@@ -119,6 +119,9 @@ namespace RobotWin.Studio.Shell
         /// The splash's photo (Branding/splash-photo.jpg, embedded): decoded on the splash's own thread and frozen.
         /// A stock photo stands in until RobotWin's own artwork (THIRD_PARTY_NOTICES.md names it).
         /// </summary>
+        /// <summary>[r-yukleme] The same photo for the render's loading screen.</summary>
+        internal static BitmapSource? LoadPhoto() => Photo();
+
         private static BitmapSource? Photo()
         {
             try
