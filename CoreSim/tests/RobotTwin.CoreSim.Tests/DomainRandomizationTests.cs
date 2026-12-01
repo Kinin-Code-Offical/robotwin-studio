@@ -94,5 +94,34 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal(0.1, Param("imu", "accel_noise"), 12);
             Assert.Equal(0.01, Param("imu", "gyro_noise"), 12);
         }
+
+        [Fact]
+        public void ActionsArriveAfterTheirLatency()
+        {
+            using var s = new ApiSession();
+            Ok(s, "circuit.new");
+            Ok(s, "circuit.edit", "{\"ops\":[{\"op\":\"add_part\",\"part\":\"arduino-uno\"},{\"op\":\"add_part\",\"part\":\"resistor\"},"
+                + "{\"op\":\"connect\",\"a\":\"U1.D13\",\"b\":\"R1.1\"},{\"op\":\"net\",\"pins\":[\"R1.2\",\"U1.GND1\"],\"name\":\"GND\"}]}");
+            Ok(s, "circuit.run", "{\"firmware\":false}");
+            double Pin() => (double)Ok(s, "pin.read", "{\"pin\":\"D13\"}")["voltage"]!;
+
+            // 25 ms on its way: still low after 20 ms, high after 30 ms (the step split where it arrives, not rounded to it)
+            var r = Ok(s, "world.reset", "{\"randomize\":{\"action_latency_ms\":25,\"position\":0,\"yaw_deg\":0}}");
+            Assert.Equal(25.0, (double)r["randomized"]!["action_latency_ms"]!, 9);
+            Ok(s, "sim.step", "{\"dt\":0.01,\"steps\":2,\"actions\":[{\"pin\":\"D13\",\"mode\":\"high\"}]}");
+            Assert.True(Pin() < 0.5, "low at 20 ms: " + Pin());
+            Ok(s, "sim.step", "{\"dt\":0.01,\"steps\":1}");
+            Assert.True(Pin() > 4, "high at 30 ms: " + Pin());
+            Assert.Equal(0.03, (double)Ok(s, "sim.status")["time"]!, 9);
+
+            // drawn from the seed within a range; a reset without it sends actions at once
+            double drawn = (double)Ok(s, "world.reset", "{\"seed\":7,\"randomize\":{\"action_latency_ms\":[10,50]}}")["randomized"]!["action_latency_ms"]!;
+            Assert.InRange(drawn, 10, 50);
+            Assert.Equal(drawn, (double)Ok(s, "world.reset", "{\"seed\":7,\"randomize\":{\"action_latency_ms\":[10,50]}}")["randomized"]!["action_latency_ms"]!);
+            Ok(s, "world.reset", "{}");
+            Ok(s, "sim.step", "{\"dt\":0.01,\"steps\":1,\"actions\":[{\"pin\":\"D13\",\"mode\":\"high\"}]}");
+            Assert.True(Pin() > 4);
+            Assert.Equal("invalid_param", (string)Request(s, "world.reset", "{\"randomize\":{\"action_latency_ms\":[50,10]}}")["error"]!["data"]!["reason"]!);
+        }
     }
 }

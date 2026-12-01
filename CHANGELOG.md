@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Action latency per episode:** `world.reset {randomize: {action_latency_ms}}` makes every `sim.step` action arrive that long after it is sent (a fixed time, or one drawn within [low, high] from the seed), the step split at the moment it arrives; a reset without it sends actions at once.
 - **Sensor noise drawn per episode:** `world.reset {randomize: {sensor_noise}}` draws every added sensor's noise (σ) within ± a share of its own from the episode's seed, in a vehicle too, and gives the draws back; a reset without it puts each back.
 - **Two Python examples:** `build_circuit.py` builds a battery, resistor and LED pin to pin through the API, checks the netlist, measures the LED current against Ohm's law, saves the project and reads a change back in its words; `optimize_drop.py` finds a box's drop height for a 0.4 s landing with CMA-ES (36 trials) and Bayesian optimization (12) beside free fall's answer, then the highest drop that lands within 0.35 s.
 - **A training run's record:** `robotwin.training.TrainingLog` records every episode as it ends (return, length, success / failure / time) from a watched environment or a Stable-Baselines3 callback, and writes `training.csv`, `returns.png` (each return and the moving average) and `report.md`.

@@ -374,11 +374,13 @@ namespace RobotTwin.CoreSim.Automation
                 Load(p ?? new JsonObject());
                 _physicalBase = null;   // [ai-rl-paralel] the new world's own masses are its basis
                 _noiseBase = null;
+                _actionLatency = 0;
+                _pendingActions.Clear();
                 _journal.Clear();   // [api-anlik] a snapshot from here on is this world and what is done to it
                 _profileMark = null;   // [d6-8] its solvers from its start
                 return R.Describe();
             });
-            Add("world.reset", "{seed?, randomize?: {position, yaw_deg, mass, friction, sensor_noise}, observe?[]} → {time, seed, randomized?, observation}", Reset);
+            Add("world.reset", "{seed?, randomize?: {position, yaw_deg, mass, friction, sensor_noise, action_latency_ms}, observe?[]} → {time, seed, randomized?, observation}", Reset);
             Add("world.describe", "→ nesneler, kartlar, eyleyiciler, sensörler", p => R.Describe());
             AddEditMethods();   // [d12-6] parts.list, world.edit (Automation/ApiSession.Edit.cs)
             AddRenderMethods();   // [api-render] render.frame (Automation/ApiSession.Render.cs)
@@ -911,17 +913,44 @@ namespace RobotTwin.CoreSim.Automation
             double position = J.Num(ro, "position", 0, 100) ?? 0.02;
             double yaw = J.Num(ro, "yaw_deg", 0, 360) ?? 5;
             double mass = J.Num(ro, "mass", 0, 0.9) ?? 0, friction = J.Num(ro, "friction", 0, 0.9) ?? 0, sensorNoise = J.Num(ro, "sensor_noise", 0, 0.9) ?? 0;
+            var (latencyLo, latencyHi) = LatencyRange(ro);
             if ((mass > 0 || friction > 0) && !(r is WorldRunner)) throw ApiException.BadParam("randomize", "mass and friction are drawn in a world");
             var observe = J.StrList(p, "observe");
             foreach (var n in observe) CheckObservation(n);
             var drawn = r is WorldRunner w ? Physical(w, seed ?? r.Seed, mass, friction) : null;
             if (SensorNoise(r, seed ?? r.Seed, sensorNoise) is { } noises) (drawn ??= new JsonObject())["sensor_noise"] = noises;
+            _pendingActions.Clear();
+            _actionLatency = latencyHi > latencyLo ? latencyLo + (latencyHi - latencyLo) * new NoiseSource((seed ?? r.Seed) * 7919 + 59).Uniform() : latencyLo;
+            if (_actionLatency > 0) (drawn ??= new JsonObject())["action_latency_ms"] = J.N(_actionLatency * 1000);
             r.Reset(seed);
             if (rnd != null) r.Randomize(new NoiseSource(r.Seed * 7919 + 17), position, yaw * Math.PI / 180);
             var result = new JsonObject { ["time"] = J.N(r.Time), ["seed"] = r.Seed };
             if (drawn != null) result["randomized"] = drawn;
             if (observe.Count > 0) result["observation"] = ObserveAll(observe);
             return result;
+        }
+
+        /// <summary>
+        /// [ai-rl-paralel] How long an action takes to reach the machine (s): a command sent over a bus, a controller's cycle. The
+        /// episode's own, drawn at reset (randomize action_latency_ms: a number, or [low, high] drawn from the seed).
+        /// </summary>
+        private double _actionLatency;
+
+        /// <summary>[ai-rl-paralel] Actions on their way: each applied when the run's time reaches its due time.</summary>
+        private readonly List<(double Due, JsonObject Action)> _pendingActions = new List<(double, JsonObject)>();
+
+        private static (double Lo, double Hi) LatencyRange(JsonObject? ro)
+        {
+            switch (J.Get(ro, "action_latency_ms"))
+            {
+                case null:
+                    return (0, 0);
+                case JsonArray a when a.Count == 2 && J.TryNumber(a[0], out double lo) && J.TryNumber(a[1], out double hi) && lo >= 0 && hi >= lo && hi <= 10000:
+                    return (lo / 1000, hi / 1000);
+                default:
+                    double ms = J.Num(ro, "action_latency_ms", 0, 10000) ?? throw ApiException.BadParam("randomize.action_latency_ms", "milliseconds, or [low, high]");
+                    return (ms / 1000, ms / 1000);
+            }
         }
 
         /// <summary>[ai-rl-paralel] Each added sensor's noise settings as it was asked for, while an episode draws them anew.</summary>
@@ -1107,6 +1136,28 @@ namespace RobotTwin.CoreSim.Automation
             }
         }
 
+        /// <summary>[ai-rl-paralel] One step of dt with the actions on their way applied at their due times, the step split there.</summary>
+        private double StepWithArrivals(SimRunner r, double dt)
+        {
+            double end = r.Time + dt, covered = 0;
+            while (true)
+            {
+                for (int k = 0; k < _pendingActions.Count; k++)
+                    if (_pendingActions[k].Due <= r.Time + 1e-12)
+                    {
+                        Act(_pendingActions[k].Action);
+                        _pendingActions.RemoveAt(k--);
+                    }
+
+                double next = _pendingActions.Count > 0 ? _pendingActions.Min(x => x.Due) : double.PositiveInfinity;
+                double to = Math.Min(end, next);
+                if (to - r.Time <= 1e-12) return covered;
+                double part = r.Step(to - r.Time);
+                covered += part;
+                if (part <= 0 || r.Halted || to >= end - 1e-12) return covered;
+            }
+        }
+
         /// <summary>[api-quick] The status another connection reads while the step runs: the runner's, and how far the step is.</summary>
         private void LeaveStatus(SimRunner r, int done, int steps)
         {
@@ -1117,7 +1168,12 @@ namespace RobotTwin.CoreSim.Automation
 
         private JsonNode StepLoop(SimRunner r, List<JsonObject> actions, double dt, int steps, double pace, bool stopOnFailure, bool drain, List<string> observe)
         {
-            foreach (var a in actions) Act(a);
+            foreach (var a in actions)
+            {
+                if (_actionLatency > 0) _pendingActions.Add((r.Time + _actionLatency, a));   // [ai-rl-paralel] on its way
+                else Act(a);
+            }
+
             int failedBefore = r.Failed.Count;
             var wall = Stopwatch.StartNew();
             double simTime = 0, lastStatus = 0;
@@ -1126,7 +1182,7 @@ namespace RobotTwin.CoreSim.Automation
             LeaveStatus(r, 0, steps);
             for (int i = 0; i < steps; i++)
             {
-                double covered = r.Step(dt);
+                double covered = _pendingActions.Count == 0 ? r.Step(dt) : StepWithArrivals(r, dt);
                 simTime += covered;
                 done++;
                 Publish(r);   // [api-anlik] its events to the subscribers as they come
