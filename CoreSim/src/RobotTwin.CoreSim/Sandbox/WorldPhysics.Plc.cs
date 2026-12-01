@@ -88,7 +88,8 @@ namespace RobotTwin.CoreSim.Sandbox
 
             plc.Errors = errors;
             if (plc.Program == null)
-                MachineSay(o.Id, "PLC STOP: program derlenmedi: " + string.Join("; ", errors.Select(e => e.ToString())), true);
+                MachineSay(o.Id, "PLC STOP: program derlenmedi: " + string.Join("; ", errors.Select(e => e.ToString())), true,
+                    EventCodes.PlcBuildFailed, "PLC STOP: the program did not build: " + string.Join("; ", errors.Select(e => e.ToString())));
             var pins = IoPins(o);
             for (int i = 0; i < 8; i++)
             {
@@ -184,7 +185,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 plc.ScanMicros = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1e6 / System.Diagnostics.Stopwatch.Frequency;
                 if (!ok)
                 {
-                    if (!plc.FaultReported) MachineSay(plc.Object.Id, "PLC STOP: " + program.Fault, true);
+                    if (!plc.FaultReported) MachineSay(plc.Object.Id, "PLC STOP: " + program.Fault, true, EventCodes.PlcStop, "PLC STOP: " + program.Fault);
                     plc.FaultReported = true;
                     SafeOutputs(plc, program);
                     return;
@@ -251,7 +252,7 @@ namespace RobotTwin.CoreSim.Sandbox
             plc.Pending = 0;
             plc.OpcUa?.TakeWrites();   // [opcua] writes meant for the old program are not given to the new one
             PublishOpcUa(plc, program);
-            MachineSay(objectId, "PLC programı yüklendi: RUN", false);
+            MachineSay(objectId, "PLC programı yüklendi: RUN", false, EventCodes.PlcLoaded, "PLC program loaded: RUN");
             return errors;
         }
 
@@ -262,7 +263,7 @@ namespace RobotTwin.CoreSim.Sandbox
             if (plc?.Program == null) return;
             plc.Program.Restart();
             plc.FaultReported = false;
-            MachineSay(objectId, "PLC yeniden başlatıldı: RUN", false);
+            MachineSay(objectId, "PLC yeniden başlatıldı: RUN", false, EventCodes.PlcRestarted, "PLC restarted: RUN");
         }
     }
 }

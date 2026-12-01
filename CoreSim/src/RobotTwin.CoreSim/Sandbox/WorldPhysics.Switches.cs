@@ -114,7 +114,7 @@ namespace RobotTwin.CoreSim.Sandbox
         private string? FaultNow(WorldObject o, (MachineFaults.Fault Fault, double At, double Value)? fault, ref bool said)
         {
             if (fault is not { } f || Scene.Time < f.At) return null;
-            if (!said) MachineSay(o.Id, "Arıza: " + f.Fault.Name, true);
+            if (!said) MachineSay(o.Id, "Arıza: " + f.Fault.Name, true, EventCodes.FaultInjected, "Fault: " + f.Fault.Id);
             said = true;
             return f.Fault.Id;
         }
@@ -182,7 +182,8 @@ namespace RobotTwin.CoreSim.Sandbox
             ls.Travel = double.IsInfinity(nearest) ? 0 : ls.Reach - nearest;
             // Changes over past the pre-travel; lets go half a millimetre before it (the snap action's differential travel).
             bool pressed = ls.Pressed ? ls.Travel > ls.PreTravel - 0.0005 : ls.Travel >= ls.PreTravel;
-            if (pressed != ls.Pressed) MachineSay(ls.Object.Id, pressed ? "Sınır anahtarı basıldı" : "Sınır anahtarı bırakıldı", false);
+            if (pressed != ls.Pressed) MachineSay(ls.Object.Id, pressed ? "Sınır anahtarı basıldı" : "Sınır anahtarı bırakıldı", false,
+                pressed ? EventCodes.LimitSwitchPressed : EventCodes.LimitSwitchReleased, pressed ? "Limit switch pressed" : "Limit switch released");
             ls.Pressed = pressed;
             bool welded = fault == "contact_welded";
             if (ls.No != null) ls.No.Closed = pressed || welded;

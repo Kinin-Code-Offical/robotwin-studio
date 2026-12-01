@@ -2407,10 +2407,11 @@ asamalar:
     eski: Modbus TCP sunucusu
   - id: api-olaylar
     baslik: Olay iletileri İngilizce ve kalıcı kodlu
-    ayrinti: 'API hataları İngilizce ve data.reason taşıyor; koşucunun olayları (yazılım çalışıyor, I²C bağlandı, fizik kurulamadı …) hâlâ Türkçe, kaynakları da Türkçe sözcükler ("derleyici", "fizik"). Her olay İngilizce iletiyle ve kalıcı bir kodla (firmware_started, i2c_attached …) gelmeli; uygulama Türkçesini çevirir.'
+    ayrinti: 'API hataları İngilizce ve data.reason taşıyor; koşucunun olayları (yazılım çalışıyor, I²C bağlandı, fizik kurulamadı …) hâlâ Türkçe, kaynakları da Türkçe sözcükler ("derleyici", "fizik"). 1 Aralık''ta her olay kalıcı bir kodla (EventCodes, events.codes listeler) ve İngilizce iletiyle geliyor, Türkçesi message_tr''de: fiziğin, devrenin, aracın ve koşucuların olayları; makinelerin iletileri de kendi kodlarıyla (plc_stop, cylinder_extended, compressor_started, light_curtain_broken, vacuum_grip_lost, arm_tracking_error … 32 kod).'
     alan: API ve Headless
     oncelik: P2
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-01
   - id: e-ayri-surec
     baslik: FMU ikilileri ve C# betikleri ayrı süreçte
     ayrinti: ESP32 çizimi yalıtılmış süreçte çalışıyor; başkasından gelen projedeki FMU ikilisi ve C# betiği ise onaydan sonra uygulamanın içinde, kullanıcının yetkisiyle çalışıyor.

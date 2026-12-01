@@ -465,10 +465,11 @@ namespace RobotTwin.CoreSim.Automation
             // [machine-events] What the machines say (a PLC in STOP, a compile error, an injected fault, a cylinder with no
             // unit), as the app's run log shows it: a fault is a failure event and its object is failed. They stayed in the
             // physics' own list here, so an API client or a batch run never heard of a PLC in STOP (H2 of the 0.8.0 review).
-            foreach (var (time, objectId, text, fault) in Physics.DrainMachineMessages())
+            // [api-olaylar] each with its own code and English (a cylinder at its end, a PLC in STOP, a light curtain broken)
+            foreach (var m in Physics.DrainMachineMessages())
             {
-                if (fault) AddFault(new RunnerEvent(time, objectId, RunnerEventKind.Failure, text) { Area = FaultArea.Machine, Code = EventCodes.MachineFault }, World.Find(objectId) != null ? objectId : string.Empty);
-                else AddEvent(new RunnerEvent(time, objectId, RunnerEventKind.Info, text) { Code = EventCodes.MachineMessage });
+                if (m.Fault) AddFault(new RunnerEvent(m.Time, m.ObjectId, RunnerEventKind.Failure, m.Text) { Area = FaultArea.Machine, Code = m.Code, English = m.English }, World.Find(m.ObjectId) != null ? m.ObjectId : string.Empty);
+                else AddEvent(new RunnerEvent(m.Time, m.ObjectId, RunnerEventKind.Info, m.Text) { Code = m.Code, English = m.English });
             }
 
             foreach (var pe in Physics.DrainEvents())

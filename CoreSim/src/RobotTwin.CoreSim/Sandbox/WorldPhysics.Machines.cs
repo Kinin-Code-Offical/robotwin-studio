@@ -9,6 +9,38 @@ using RobotTwin.CoreSim.Robotics;
 
 namespace RobotTwin.CoreSim.Sandbox
 {
+    /// <summary>
+    /// What a cell machine said: the app's Turkish, and for programs its permanent code (<see cref="EventCodes"/>) and English
+    /// (api-olaylar). Deconstructs as (time, object, text, fault) as the list of tuples it replaced did.
+    /// </summary>
+    public sealed class MachineMessage
+    {
+        public MachineMessage(double time, string objectId, string text, bool fault, string code, string english)
+        {
+            Time = time;
+            ObjectId = objectId;
+            Text = text;
+            Fault = fault;
+            Code = code;
+            English = english;
+        }
+
+        public double Time { get; }
+        public string ObjectId { get; }
+        public string Text { get; }
+        public bool Fault { get; }
+        public string Code { get; }
+        public string English { get; }
+
+        public void Deconstruct(out double time, out string objectId, out string text, out bool fault)
+        {
+            time = Time;
+            objectId = ObjectId;
+            text = Text;
+            fault = Fault;
+        }
+    }
+
     /// <summary>Geometry of the end effectors shared by physics and the 3D models (tool frame, metres; +Z = approach).</summary>
     public static class ToolGeometry
     {
@@ -240,7 +272,7 @@ namespace RobotTwin.CoreSim.Sandbox
         private readonly List<MachineConveyor> _conveyors = new List<MachineConveyor>();
         private readonly List<MachineCurtain> _curtains = new List<MachineCurtain>();
         private readonly List<SpawnedPart> _spawned = new List<SpawnedPart>();
-        private readonly List<(double Time, string ObjectId, string Text, bool Fault)> _machineLog = new List<(double, string, string, bool)>();
+        private readonly List<MachineMessage> _machineLog = new List<MachineMessage>();
         private long _machineTick;
 
         public IReadOnlyList<MachineArm> Arms => _arms;
@@ -254,15 +286,16 @@ namespace RobotTwin.CoreSim.Sandbox
         public MachineConveyor? ConveyorOf(string objectId) => _conveyors.FirstOrDefault(a => string.Equals(a.ObjectId, objectId, StringComparison.OrdinalIgnoreCase));
         public MachineCurtain? CurtainOf(string objectId) => _curtains.FirstOrDefault(a => string.Equals(a.ObjectId, objectId, StringComparison.OrdinalIgnoreCase));
 
-        /// <summary>Messages of the cell machines since the last call (time, object, text, is a fault).</summary>
-        public List<(double Time, string ObjectId, string Text, bool Fault)> DrainMachineMessages()
+        /// <summary>Messages of the cell machines since the last call (time, object, text, is a fault, code, English).</summary>
+        public List<MachineMessage> DrainMachineMessages()
         {
             var r = _machineLog.ToList();
             _machineLog.Clear();
             return r;
         }
 
-        private void MachineSay(string objectId, string text, bool fault) => _machineLog.Add((Scene.Time, objectId, text, fault));
+        private void MachineSay(string objectId, string text, bool fault, string? code = null, string? english = null) =>
+            _machineLog.Add(new MachineMessage(Scene.Time, objectId, text, fault, code ?? (fault ? EventCodes.MachineFault : EventCodes.MachineMessage), english ?? string.Empty));
 
         internal static Quat ShapeTurnOf(string shape) => shape switch
         {
@@ -428,7 +461,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 {
                     if (CheckArmPath(arm, motion) is not { } hit) return null;
                     string text = hit.ToString();
-                    if (!controller.StopOnPathCollision && warned.Add(hit.Moving + "|" + hit.Other)) MachineSay(o.Id, "Yolda çarpışma: " + text, true);
+                    if (!controller.StopOnPathCollision && warned.Add(hit.Moving + "|" + hit.Other)) MachineSay(o.Id, "Yolda çarpışma: " + text, true, EventCodes.PathCollision, "Collision on the path: " + hit.English());
                     return text;
                 };
             }
@@ -808,7 +841,7 @@ namespace RobotTwin.CoreSim.Sandbox
             if (arm.Tool != null) arm.Tool.Command = c.ToolCommand;
             // [robot-control] the part in the tool is the payload the controller plans its moves for
             c.PayloadKg = arm.Tool is { Holding: true, HeldBody: { } held } ? held.Mass : 0;
-            foreach (var (_, text, fault) in c.DrainMessages()) MachineSay(arm.ObjectId, text, fault);
+            foreach (var m in c.DrainMessages()) MachineSay(arm.ObjectId, m.Text, m.Fault, m.Code.Length > 0 ? m.Code : null, m.English);
         }
 
         private void StepTool(MachineTool tool, double dt)
@@ -907,7 +940,10 @@ namespace RobotTwin.CoreSim.Sandbox
                 double equivalent = Math.Max(pull, shear / 0.5);
                 var line = _arms.FirstOrDefault(a => a.Tool == tool)?.Controller.CurrentInstruction;
                 MachineSay(tool.ObjectId, $"Vakum tutuşu kaçtı: parça {equivalent:0} N çekiyor, vantuz {tool.HoldForce:0} N tutabiliyor" +
-                    (line != null ? $" (satır {line.Line}: {line.Text})" : string.Empty) + $" [çekme {tension:0} N, kesme {shear:0} N, devrilme {tilt:0.0} N·m, baskı {compression:0} N]", true);
+                    (line != null ? $" (satır {line.Line}: {line.Text})" : string.Empty) + $" [çekme {tension:0} N, kesme {shear:0} N, devrilme {tilt:0.0} N·m, baskı {compression:0} N]", true,
+                    EventCodes.VacuumGripLost, FormattableString.Invariant($"The vacuum grip let go: the part pulls {equivalent:0} N, the cups hold {tool.HoldForce:0} N") +
+                    (line != null ? FormattableString.Invariant($" (line {line.Line}: {line.Text})") : string.Empty) +
+                    FormattableString.Invariant($" [tension {tension:0} N, shear {shear:0} N, tilt {tilt:0.0} N·m, pressure {compression:0} N]"));
                 Release(tool);
             }
         }
@@ -1021,8 +1057,8 @@ namespace RobotTwin.CoreSim.Sandbox
                 blocked = true;
             }
 
-            if (blocked && !lc.Blocked) MachineSay(lc.ObjectId, "Işık perdesi kesildi: güvenlik devresi açık", true);
-            else if (!blocked && lc.Blocked) MachineSay(lc.ObjectId, "Işık perdesi serbest", false);
+            if (blocked && !lc.Blocked) MachineSay(lc.ObjectId, "Işık perdesi kesildi: güvenlik devresi açık", true, EventCodes.LightCurtainBroken, "Light curtain broken: the safety circuit is open");
+            else if (!blocked && lc.Blocked) MachineSay(lc.ObjectId, "Işık perdesi serbest", false, EventCodes.LightCurtainClear, "Light curtain clear");
             lc.Blocked = blocked;
             Drive(lc.Ossd, !blocked);
         }
@@ -1050,7 +1086,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 removed++;
             }
 
-            MachineSay(arm.ObjectId, $"Palet değiştirildi ({removed} parça götürüldü)", false);
+            MachineSay(arm.ObjectId, $"Palet değiştirildi ({removed} parça götürüldü)", false, EventCodes.PalletChanged, $"Pallet changed ({removed} parts taken away)");
         }
 
         private bool OnConveyor(SceneBody b)

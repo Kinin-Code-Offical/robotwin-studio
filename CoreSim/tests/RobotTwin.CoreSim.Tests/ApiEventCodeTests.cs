@@ -1,6 +1,9 @@
 using System.Linq;
 using System.Text.Json.Nodes;
 using RobotTwin.CoreSim.Automation;
+using RobotTwin.CoreSim.Design;
+using RobotTwin.CoreSim.Industrial;
+using RobotTwin.CoreSim.Sandbox;
 using Xunit;
 
 namespace RobotTwin.CoreSim.Tests
@@ -39,6 +42,34 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal("failure", (string)burst!["kind"]!);
             Assert.Contains("burst", (string)burst["message"]!);
             Assert.Contains("patladı", (string)burst["message_tr"]!);
+        }
+
+        [Fact]
+        public void AMachinesMessagesHaveTheirOwnCodes()
+        {
+            // a leaking cylinder driven out by a Modbus coil: the fault begins, the cylinder reaches its end
+            var w = new WorldDocument();
+            var cy = w.AddComponent(PartLibrary.Default, "cylinder-20x100", new WorldPose { Z = 0.05 });
+            cy.IsStatic = true;
+            MachineFaults.Set(cy, MachineFaults.For(cy.PartId).Single(f => f.Id == "leak"), 0);
+            var io = w.AddComponent(PartLibrary.Default, "modbus-io-8di8do", new WorldPose { X = -0.4, Y = 0.3 });
+            io.Parameters["port"] = "0";
+            w.Connect(new CableEnd { ObjectId = io.Id, Pin = "DO1" }, new CableEnd { ObjectId = cy.Id, Pin = "SOL" });
+            w.Connect(new CableEnd { ObjectId = io.Id, Pin = "GND" }, new CableEnd { ObjectId = cy.Id, Pin = "GND" });
+            using var r = new WorldRunner(w, new RunnerOptions { Firmware = false });
+            var image = r.Physics!.ModbusDevices.Single().Image;
+            lock (image.Gate) image.Coils[0] = true;
+            r.Step(1.0);
+
+            var events = r.DrainEvents().Select(e => e.ToJson()).ToList();
+            var fault = events.Single(e => (string)e["code"]! == EventCodes.FaultInjected);
+            Assert.Equal("failure", (string)fault["kind"]!);
+            Assert.Equal("Fault: leak", (string)fault["message"]!);
+            Assert.StartsWith("Arıza: ", (string)fault["message_tr"]!);
+            var extended = events.First(e => (string)e["code"]! == EventCodes.CylinderExtended);
+            Assert.Equal("Cylinder extended", (string)extended["message"]!);
+            Assert.Equal("Silindir ileride", (string)extended["message_tr"]!);
+            Assert.DoesNotContain(events, e => (string)e["code"]! == EventCodes.MachineMessage);
         }
 
         [Fact]

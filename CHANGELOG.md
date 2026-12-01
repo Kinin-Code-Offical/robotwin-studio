@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Every machine message through the API has its own code:** a PLC's build error, STOP, load and restart, a cylinder at its end, a compressor starting and stopping, a missing air source or hydraulic unit, a limit switch, a light curtain, an injected fault, a vacuum grip lost, a pallet changed, a collision on an arm's path and the arm's own messages (overload, tracking error, unreachable target, missing input or output, grip failed, safety stop, program finished …) come with a permanent code (`plc_stop`, `cylinder_extended`, `arm_tracking_error` …, 32 in all, listed by `events.codes`) and English text, the Turkish in `message_tr`.
+- **Every machine message through the API has its own code:** a PLC's build error, STOP, load and restart, a cylinder at its end, a compressor starting and stopping, a missing air source or hydraulic unit, a limit switch, a light curtain, an injected fault, a vacuum grip lost, a pallet changed, a collision on an arm's path and the arm's own messages (overload, tracking error, unreachable target, missing input or output, grip failed, safety stop, program finished …) come with a permanent code (`plc_stop`, `cylinder_extended`, `arm_tracking_error` …, 32 in all, listed by `events.codes`) and English text, the Turkish in `message_tr`.
 - The API's event `message` is English now (it was the app's Turkish, which stays as `message_tr`); its `source` is English for the runner's own sources (compiler, physics, world, sensors, radio, solver, assembly).
 - The "experimental" tag takes the caption text style instead of a fixed size.
 

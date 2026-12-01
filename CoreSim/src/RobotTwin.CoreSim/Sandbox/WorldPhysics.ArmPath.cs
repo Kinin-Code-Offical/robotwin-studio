@@ -26,6 +26,10 @@ namespace RobotTwin.CoreSim.Sandbox
 
         public override string ToString() => string.Format(CultureInfo.InvariantCulture,
             "{0} ↔ {1}, hareketin {2:0.00} s'sinde ({3:0} mm iç içe)", Moving, Other, Time, Depth * 1000);
+
+        /// <summary>[api-olaylar] The same in English, for the API.</summary>
+        public string English() => string.Format(CultureInfo.InvariantCulture,
+            "{0} ↔ {1}, {2:0.00} s into the move ({3:0} mm overlap)", Moving, Other, Time, Depth * 1000);
     }
 
     public sealed partial class WorldPhysics

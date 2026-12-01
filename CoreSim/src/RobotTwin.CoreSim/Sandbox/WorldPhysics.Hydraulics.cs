@@ -292,7 +292,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 if (cy.UnitName.Length == 0) continue;
                 cy.Unit = _hydraulicUnits.FirstOrDefault(u => string.Equals(u.Object.Name, cy.UnitName, StringComparison.OrdinalIgnoreCase))
                           ?? _hydraulicUnits.FirstOrDefault(u => string.Equals(u.Object.Id, cy.UnitName, StringComparison.OrdinalIgnoreCase));
-                if (cy.Unit == null) MachineSay(cy.Object.Id, $"Hidrolik ünite '{cy.UnitName}' bulunamadı: kendi besleme basıncı kullanılıyor", true);
+                if (cy.Unit == null) MachineSay(cy.Object.Id, $"Hidrolik ünite '{cy.UnitName}' bulunamadı: kendi besleme basıncı kullanılıyor", true, EventCodes.HydraulicUnitMissing, $"No hydraulic unit named '{cy.UnitName}': the cylinder uses its own supply pressure");
             }
         }
 
@@ -441,8 +441,8 @@ namespace RobotTwin.CoreSim.Sandbox
 
             cy.Force = cy.Slide.DriveTorque;
             bool extended = cy.Slide.Angle >= cy.Stroke - 0.002, retracted = cy.Slide.Angle <= 0.002;
-            if (extended && !cy.Extended) MachineSay(cy.Object.Id, "Hidrolik silindir ileride", false);
-            if (retracted && !cy.Retracted) MachineSay(cy.Object.Id, "Hidrolik silindir geride", false);
+            if (extended && !cy.Extended) MachineSay(cy.Object.Id, "Hidrolik silindir ileride", false, EventCodes.CylinderExtended, "Hydraulic cylinder extended");
+            if (retracted && !cy.Retracted) MachineSay(cy.Object.Id, "Hidrolik silindir geride", false, EventCodes.CylinderRetracted, "Hydraulic cylinder retracted");
             cy.Extended = extended;
             cy.Retracted = retracted;
             Drive(cy.ExtendedPin, extended);

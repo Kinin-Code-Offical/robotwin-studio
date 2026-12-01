@@ -43,7 +43,7 @@ namespace RobotTwin.CoreSim.Robotics
         private double _faultTimer;
         private ArmState _resumeState = ArmState.Idle;
         private bool _stepOnce;
-        private readonly List<(double Time, string Text, bool Fault)> _messages = new List<(double, string, bool)>();
+        private readonly List<(double Time, string Text, bool Fault, string Code, string English)> _messages = new List<(double, string, bool, string, string)>();
 
         public ArmController(ArmModel model, IReadOnlyList<double>? start = null)
         {
@@ -161,14 +161,15 @@ namespace RobotTwin.CoreSim.Robotics
         public event Action? PalletFull;
 
         /// <summary>Messages since the last drain: (controller time, text, is a fault).</summary>
-        public List<(double Time, string Text, bool Fault)> DrainMessages()
+        public List<(double Time, string Text, bool Fault, string Code, string English)> DrainMessages()
         {
             var r = _messages.ToList();
             _messages.Clear();
             return r;
         }
 
-        private void Say(string text, bool fault = false) => _messages.Add((Time, text, fault));
+        /// <summary>A message, with its permanent code (<see cref="EventCodes"/>) and English for the API (api-olaylar).</summary>
+        private void Say(string text, bool fault = false, string code = "", string english = "") => _messages.Add((Time, text, fault, code, english));
 
         /// <summary>TCP pose of the joint reference (base frame).</summary>
         public Transform3 TcpReference => ArmKinematics.Forward(Model, _q, Tool);
@@ -185,7 +186,7 @@ namespace RobotTwin.CoreSim.Robotics
             Program = program;
             ProgramCounter = 0;
             PalletIndex = 0;
-            foreach (var e in program.Errors) Say("Program: " + e, false);
+            foreach (var e in program.Errors) Say("Program: " + e, false, EventCodes.ArmProgramError, "Program: " + e);
         }
 
         /// <summary>Starts (or resumes) the program from the current line.</summary>
@@ -193,19 +194,19 @@ namespace RobotTwin.CoreSim.Robotics
         {
             if (State == ArmState.Fault)
             {
-                Say("Arıza var: önce sıfırlayın", true);
+                Say("Arıza var: önce sıfırlayın", true, EventCodes.ArmNotReset, "The arm has a fault: reset it first");
                 return false;
             }
 
             if (Program == null || Program.Instructions.Count == 0)
             {
-                Say("Çalıştırılacak program yok");
+                Say("Çalıştırılacak program yok", false, EventCodes.ArmNoProgram, "No program to run");
                 return false;
             }
 
             if (Program.Errors.Count > 0)
             {
-                Fail("Programda hata var: " + Program.Errors[0]);
+                Fail("Programda hata var: " + Program.Errors[0], EventCodes.ArmProgramError, "The program has an error: " + Program.Errors[0]);
                 return false;
             }
 
@@ -213,7 +214,7 @@ namespace RobotTwin.CoreSim.Robotics
             {
                 State = ArmState.SafetyStop;
                 _resumeState = ArmState.Running;
-                Say("Güvenlik devresi açık: hücre boşaltılınca yeniden başlatın", true);
+                Say("Güvenlik devresi açık: hücre boşaltılınca yeniden başlatın", true, EventCodes.ArmSafetyOpen, "The safety circuit is open: start again once the cell is clear");
                 return false;
             }
 
@@ -281,7 +282,7 @@ namespace RobotTwin.CoreSim.Robotics
             StatusText = "Hazır";
         }
 
-        private void Fail(string text)
+        private void Fail(string text, string code = EventCodes.ArmFault, string english = "")
         {
             State = ArmState.Fault;
             FaultText = text;
@@ -293,7 +294,7 @@ namespace RobotTwin.CoreSim.Robotics
                 _qd[i] = 0;
             }
 
-            Say(text, true);
+            Say(text, true, code, english);
         }
 
         // ================================================================ manual motion (pendant, scripts)
@@ -301,13 +302,14 @@ namespace RobotTwin.CoreSim.Robotics
         private bool CanMoveManually()
         {
             if (State == ArmState.Idle || State == ArmState.Moving) return true;
-            Say(State switch
+            var (text, english) = State switch
             {
-                ArmState.Running => "Program çalışırken elle hareket edilemez",
-                ArmState.Fault => "Arıza var: önce sıfırlayın",
-                ArmState.SafetyStop => "Güvenlik durdurması aktif",
-                _ => "Önce programı durdurun"
-            });
+                ArmState.Running => ("Program çalışırken elle hareket edilemez", "The arm cannot be moved by hand while its program runs"),
+                ArmState.Fault => ("Arıza var: önce sıfırlayın", "The arm has a fault: reset it first"),
+                ArmState.SafetyStop => ("Güvenlik durdurması aktif", "A safety stop is on"),
+                _ => ("Önce programı durdurun", "Stop the program first")
+            };
+            Say(text, false, EventCodes.ArmBusy, english);
             return false;
         }
 
@@ -317,7 +319,7 @@ namespace RobotTwin.CoreSim.Robotics
             if (!CanMoveManually()) return false;
             if (!Model.WithinLimits(target, 1e-6))
             {
-                Say("Hedef eklem sınırları dışında");
+                Say("Hedef eklem sınırları dışında", false, EventCodes.ArmTargetUnreachable, "The target is outside the joint limits");
                 return false;
             }
 
@@ -333,7 +335,7 @@ namespace RobotTwin.CoreSim.Robotics
             var m = LinearMotion.Plan(Model, _q, target, Tool, speed, Shape, out var error);
             if (m == null)
             {
-                Say(error);
+                Say(error, false, EventCodes.ArmTargetUnreachable, "The straight move cannot be planned: " + error);
                 return false;
             }
 
@@ -373,7 +375,8 @@ namespace RobotTwin.CoreSim.Robotics
                 {
                     var still = ArmDynamics.Check(Model, m.Stretched(50), PayloadKg, Tool);
                     string axis = still.Axis >= 0 ? Model.Joints[still.Axis].Name : "?";
-                    Fail($"Aşırı yük: {axis} ekseni bu yolda {PayloadKg:0.###} kg yükün ağırlığını bile taşıyamıyor (tepe torkun %{still.Ratio * 100:0}'i)");
+                    Fail($"Aşırı yük: {axis} ekseni bu yolda {PayloadKg:0.###} kg yükün ağırlığını bile taşıyamıyor (tepe torkun %{still.Ratio * 100:0}'i)",
+                        EventCodes.ArmOverload, FormattableString.Invariant($"Overload: the {axis} axis cannot carry even the {PayloadKg:0.###} kg load's weight on this path ({still.Ratio * 100:0} % of its peak torque)"));
                     return;
                 }
 
@@ -387,7 +390,7 @@ namespace RobotTwin.CoreSim.Robotics
                 PathWarning = hit;
                 if (StopOnPathCollision)
                 {
-                    Fail("Yolda çarpışma: " + hit);
+                    Fail("Yolda çarpışma: " + hit, EventCodes.PathCollision, "Collision on the path: " + hit);
                     return;
                 }
             }
@@ -424,7 +427,7 @@ namespace RobotTwin.CoreSim.Robotics
                 _resumeState = State == ArmState.Paused ? _resumeState : State;
                 State = ArmState.SafetyStop;
                 StatusText = "GÜVENLİK DURDURMASI";
-                Say("Güvenlik devresi açıldı: kol kontrollü durduruldu", true);
+                Say("Güvenlik devresi açıldı: kol kontrollü durduruldu", true, EventCodes.ArmSafetyStop, "The safety circuit opened: the arm made a controlled stop");
             }
             else if (SafetyOk && State == ArmState.SafetyStop && AutoResumeAfterSafety)
             {
@@ -480,7 +483,9 @@ namespace RobotTwin.CoreSim.Robotics
                 {
                     var j = Model.Joints[worst];
                     double load = JointLoad[worst];
-                    Fail($"{j.Name} takip hatası {j.ToDisplay(err):0.#} {j.Unit}" + (load > 0.95 ? $" — tork sınırında (%{load * 100:0}), yük fazla" : " — engel veya çarpışma"));
+                    Fail($"{j.Name} takip hatası {j.ToDisplay(err):0.#} {j.Unit}" + (load > 0.95 ? $" — tork sınırında (%{load * 100:0}), yük fazla" : " — engel veya çarpışma"),
+                        EventCodes.ArmTrackingError, FormattableString.Invariant($"{j.Name} tracking error {j.ToDisplay(err):0.#} {j.Unit}") +
+                        (load > 0.95 ? FormattableString.Invariant($" — at its torque limit ({load * 100:0} %), the load is too heavy") : " — an obstacle or a collision"));
                 }
             }
             else
@@ -540,7 +545,7 @@ namespace RobotTwin.CoreSim.Robotics
 
                     State = ArmState.Idle;
                     StatusText = "Program bitti";
-                    Say("Program bitti");
+                    Say("Program bitti", false, EventCodes.ArmProgramDone, "Program finished");
                     return;
                 }
 
@@ -578,7 +583,7 @@ namespace RobotTwin.CoreSim.Robotics
                     bool want = ins.Args[1] != 0;
                     if (ch < 0 || ch >= DigitalIn.Length)
                     {
-                        Fail($"Satır {ins.Line}: giriş {ch + 1} yok");
+                        Fail($"Satır {ins.Line}: giriş {ch + 1} yok", EventCodes.ArmIoMissing, $"Line {ins.Line}: there is no input {ch + 1}");
                         return false;
                     }
 
@@ -591,7 +596,7 @@ namespace RobotTwin.CoreSim.Robotics
                     int ch = (int)ins.Args[0] - 1;
                     if (ch < 0 || ch >= DigitalOut.Length)
                     {
-                        Fail($"Satır {ins.Line}: çıkış {ch + 1} yok");
+                        Fail($"Satır {ins.Line}: çıkış {ch + 1} yok", EventCodes.ArmIoMissing, $"Line {ins.Line}: there is no output {ch + 1}");
                         return false;
                     }
 
@@ -612,7 +617,7 @@ namespace RobotTwin.CoreSim.Robotics
                     if (Time >= _waitUntil)
                     {
                         _waitUntil = double.NaN;
-                        Fail($"Satır {ins.Line}: parça tutulamadı ({timeout:0.#} s)");
+                        Fail($"Satır {ins.Line}: parça tutulamadı ({timeout:0.#} s)", EventCodes.ArmGripFailed, FormattableString.Invariant($"Line {ins.Line}: the part was not gripped ({timeout:0.#} s)"));
                     }
 
                     return false;
@@ -630,7 +635,7 @@ namespace RobotTwin.CoreSim.Robotics
                     if (PalletIndex >= PalletCount)
                     {
                         PalletIndex = 0;
-                        Say($"Palet doldu ({PalletCount} parça): palet değiştiriliyor");
+                        Say($"Palet doldu ({PalletCount} parça): palet değiştiriliyor", false, EventCodes.ArmPalletFull, $"Pallet full ({PalletCount} parts): changing the pallet");
                         PalletFull?.Invoke();
                     }
 
@@ -681,7 +686,7 @@ namespace RobotTwin.CoreSim.Robotics
             var target = ResolveTarget(ins, _q, out var tcp, out var error);
             if (target == null)
             {
-                Fail($"Satır {ins.Line}: {error}");
+                Fail($"Satır {ins.Line}: {error}", EventCodes.ArmTargetUnreachable, $"Line {ins.Line}: {error}");
                 return false;
             }
 
@@ -696,7 +701,7 @@ namespace RobotTwin.CoreSim.Robotics
             var lin = LinearMotion.Plan(Model, _q, tcp, Tool, speed, Shape, out var err);
             if (lin == null)
             {
-                Fail($"Satır {ins.Line}: {err}");
+                Fail($"Satır {ins.Line}: {err}", EventCodes.ArmTargetUnreachable, $"Line {ins.Line}: {err}");
                 return false;
             }
 

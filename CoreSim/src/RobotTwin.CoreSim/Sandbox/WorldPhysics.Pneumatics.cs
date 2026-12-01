@@ -161,7 +161,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 if (cy.SourceName.Length == 0) continue;
                 cy.Source = _compressors.FirstOrDefault(c => string.Equals(c.Object.Name, cy.SourceName, StringComparison.OrdinalIgnoreCase))
                             ?? _compressors.FirstOrDefault(c => string.Equals(c.Object.Id, cy.SourceName, StringComparison.OrdinalIgnoreCase));
-                if (cy.Source == null) MachineSay(cy.Object.Id, $"Hava kaynağı '{cy.SourceName}' adlı kompresör bulunamadı: sabit besleme kullanılıyor", true);
+                if (cy.Source == null) MachineSay(cy.Object.Id, $"Hava kaynağı '{cy.SourceName}' adlı kompresör bulunamadı: sabit besleme kullanılıyor", true, EventCodes.AirSourceMissing, $"No compressor named '{cy.SourceName}' for the air: a fixed supply is used");
             }
 
             foreach (var tool in _tools)
@@ -169,7 +169,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 if (!tool.Ejector || tool.AirName.Length == 0) continue;
                 tool.AirSource = _compressors.FirstOrDefault(c => string.Equals(c.Object.Name, tool.AirName, StringComparison.OrdinalIgnoreCase))
                                  ?? _compressors.FirstOrDefault(c => string.Equals(c.Object.Id, tool.AirName, StringComparison.OrdinalIgnoreCase));
-                if (tool.AirSource == null) MachineSay(tool.ObjectId, $"Hava kaynağı '{tool.AirName}' adlı kompresör bulunamadı: sabit besleme kullanılıyor", true);
+                if (tool.AirSource == null) MachineSay(tool.ObjectId, $"Hava kaynağı '{tool.AirName}' adlı kompresör bulunamadı: sabit besleme kullanılıyor", true, EventCodes.AirSourceMissing, $"No compressor named '{tool.AirName}' for the air: a fixed supply is used");
             }
         }
 
@@ -183,13 +183,13 @@ namespace RobotTwin.CoreSim.Sandbox
             if (c.Running && c.Pressure >= c.OffPressure)
             {
                 c.Running = false;
-                MachineSay(c.Object.Id, $"Kompresör durdu: tank {(c.Pressure - Atmosphere) / 1e5:0.0} bar", false);
+                MachineSay(c.Object.Id, $"Kompresör durdu: tank {(c.Pressure - Atmosphere) / 1e5:0.0} bar", false, EventCodes.CompressorStopped, FormattableString.Invariant($"Compressor stopped: tank {(c.Pressure - Atmosphere) / 1e5:0.0} bar"));
             }
             else if (!c.Running && c.Pressure <= c.OnPressure)
             {
                 c.Running = true;
                 c.Starts++;
-                MachineSay(c.Object.Id, $"Kompresör çalıştı: tank {(c.Pressure - Atmosphere) / 1e5:0.0} bar", false);
+                MachineSay(c.Object.Id, $"Kompresör çalıştı: tank {(c.Pressure - Atmosphere) / 1e5:0.0} bar", false, EventCodes.CompressorStarted, FormattableString.Invariant($"Compressor started: tank {(c.Pressure - Atmosphere) / 1e5:0.0} bar"));
             }
 
             if (c.Running)
@@ -357,8 +357,8 @@ namespace RobotTwin.CoreSim.Sandbox
             cy.Slide.Friction = cy.SealFriction;
 
             bool extended = cy.Slide.Angle >= cy.Stroke - 0.002, retracted = cy.Slide.Angle <= 0.002;
-            if (extended && !cy.Extended) MachineSay(cy.Object.Id, "Silindir ileride", false);
-            if (retracted && !cy.Retracted) MachineSay(cy.Object.Id, "Silindir geride", false);
+            if (extended && !cy.Extended) MachineSay(cy.Object.Id, "Silindir ileride", false, EventCodes.CylinderExtended, "Cylinder extended");
+            if (retracted && !cy.Retracted) MachineSay(cy.Object.Id, "Silindir geride", false, EventCodes.CylinderRetracted, "Cylinder retracted");
             cy.Extended = extended;
             cy.Retracted = retracted;
             Drive(cy.ExtendedPin, extended);

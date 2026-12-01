@@ -131,6 +131,40 @@ namespace RobotTwin.CoreSim
         public const string MachineMessage = "machine_message";
         public const string MachineFault = "machine_fault";
 
+        // ---- The cell's machines, each message with its own code (machine_message/machine_fault when none fits) ----
+        public const string CylinderExtended = "cylinder_extended";
+        public const string CylinderRetracted = "cylinder_retracted";
+        public const string HydraulicUnitMissing = "hydraulic_unit_missing";
+        public const string AirSourceMissing = "air_source_missing";
+        public const string CompressorStarted = "compressor_started";
+        public const string CompressorStopped = "compressor_stopped";
+        public const string LimitSwitchPressed = "limit_switch_pressed";
+        public const string LimitSwitchReleased = "limit_switch_released";
+        public const string LightCurtainBroken = "light_curtain_broken";
+        public const string LightCurtainClear = "light_curtain_clear";
+        public const string FaultInjected = "fault_injected";
+        public const string VacuumGripLost = "vacuum_grip_lost";
+        public const string PalletChanged = "pallet_changed";
+        public const string PathCollision = "path_collision";
+        public const string PlcBuildFailed = "plc_build_failed";
+        public const string PlcStop = "plc_stop";
+        public const string PlcLoaded = "plc_loaded";
+        public const string PlcRestarted = "plc_restarted";
+        public const string ArmProgramError = "arm_program_error";
+        public const string ArmNoProgram = "arm_no_program";
+        public const string ArmNotReset = "arm_not_reset";
+        public const string ArmBusy = "arm_busy";
+        public const string ArmSafetyOpen = "arm_safety_open";
+        public const string ArmSafetyStop = "arm_safety_stop";
+        public const string ArmFault = "arm_fault";
+        public const string ArmOverload = "arm_overload";
+        public const string ArmTrackingError = "arm_tracking_error";
+        public const string ArmTargetUnreachable = "arm_target_unreachable";
+        public const string ArmIoMissing = "arm_io_missing";
+        public const string ArmGripFailed = "arm_grip_failed";
+        public const string ArmProgramDone = "arm_program_done";
+        public const string ArmPalletFull = "arm_pallet_full";
+
         /// <summary>Every code with a line in English on what it means.</summary>
         public static IReadOnlyDictionary<string, string> Descriptions { get; } = new Dictionary<string, string>(StringComparer.Ordinal)
         {
@@ -247,7 +281,39 @@ namespace RobotTwin.CoreSim
             [OpcUaListening] = "A PLC's OPC UA server is listening.",
             [OpcUaProblem] = "An OPC UA server could not be opened.",
             [MachineMessage] = "A machine said something about its state (a cylinder at its end, a compressor started).",
-            [MachineFault] = "A machine faulted (a PLC in STOP, an injected fault, a safety circuit open)."
+            [MachineFault] = "A machine faulted (a PLC in STOP, an injected fault, a safety circuit open).",
+            [CylinderExtended] = "A pneumatic or hydraulic cylinder reached its extended end.",
+            [CylinderRetracted] = "A pneumatic or hydraulic cylinder reached its retracted end.",
+            [HydraulicUnitMissing] = "A hydraulic cylinder names a unit the world does not have; it uses its own supply pressure.",
+            [AirSourceMissing] = "A pneumatic cylinder or tool names a compressor the world does not have; it uses a fixed supply.",
+            [CompressorStarted] = "A compressor started: its tank fell to the cut-in pressure (bar in the message).",
+            [CompressorStopped] = "A compressor stopped: its tank reached the cut-out pressure (bar in the message).",
+            [LimitSwitchPressed] = "A limit switch was pressed.",
+            [LimitSwitchReleased] = "A limit switch was let go.",
+            [LightCurtainBroken] = "Something broke a light curtain's beams: its safety circuit opened.",
+            [LightCurtainClear] = "A light curtain's beams are clear again.",
+            [FaultInjected] = "A fault set on a machine began (its id in the message).",
+            [VacuumGripLost] = "A vacuum gripper let its part go: the part pulled harder than the cups hold.",
+            [PalletChanged] = "A full pallet was taken away and an empty one put in its place.",
+            [PathCollision] = "An arm's next move runs into something (checked before it starts).",
+            [PlcBuildFailed] = "A PLC program did not build: the PLC stays in STOP.",
+            [PlcStop] = "A PLC went to STOP: its program faulted.",
+            [PlcLoaded] = "A PLC program was loaded and the PLC is in RUN.",
+            [PlcRestarted] = "A PLC was restarted and is in RUN.",
+            [ArmProgramError] = "An arm program has an error (its line in the message); it will not start.",
+            [ArmNoProgram] = "An arm was started with no program.",
+            [ArmNotReset] = "An arm with a fault was started before it was reset.",
+            [ArmBusy] = "An arm refused a manual move: its program runs, it has a fault or a safety stop is on.",
+            [ArmSafetyOpen] = "An arm was started while its safety circuit was open.",
+            [ArmSafetyStop] = "The safety circuit opened while an arm moved: it made a controlled stop.",
+            [ArmFault] = "An arm faulted.",
+            [ArmOverload] = "An arm's axis cannot carry its load on this path.",
+            [ArmTrackingError] = "An arm's joint fell too far behind its path: an obstacle, a collision or too heavy a load.",
+            [ArmTargetUnreachable] = "An arm's target is outside its joint limits or its reach, or the straight path to it cannot be planned.",
+            [ArmIoMissing] = "An arm program uses an input or an output the arm does not have.",
+            [ArmGripFailed] = "An arm's gripper did not get hold of its part in time.",
+            [ArmProgramDone] = "An arm program came to its end.",
+            [ArmPalletFull] = "An arm filled its pallet pattern; the pallet is changed."
         };
 
         /// <summary>
