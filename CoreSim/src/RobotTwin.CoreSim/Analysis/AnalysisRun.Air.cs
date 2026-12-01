@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using RobotTwin.CoreSim.Analysis.Cfd;
+using RobotTwin.CoreSim.Analysis.Recording;
 using RobotTwin.CoreSim.Analysis.Geometry;
 using RobotTwin.CoreSim.Analysis.Jobs;
 using RobotTwin.CoreSim.Mechanics;
@@ -33,6 +34,13 @@ namespace RobotTwin.CoreSim.Analysis
             public Quat Qn = Quat.Identity, LastQ = Quat.Identity;
             public int X0 = 1, X1, Y0, Y1, Z0, Z1;   // cell box of the last voxelisation (X1 < X0: none)
         }
+
+        /// <summary>
+        /// [air-disk] The lattice speed at which the air has run away (Mach 0.6 of the lattice's sound speed 1/√3): the run stops
+        /// there. Frames before it whose fastest cell was past <see cref="SuspectLattice"/> (Mach 0.43; the air is meant to stay
+        /// near 0.08) had already begun to and are dropped with it.
+        /// </summary>
+        public const double RunawayLattice = 0.35, SuspectLattice = 0.25;
 
         /// <summary>Lattice cell updates a render may spend on the air, by accuracy (the cell size grows to fit).</summary>
         public static double AirBudget(AccuracyPreset a) => a switch
@@ -88,6 +96,17 @@ namespace RobotTwin.CoreSim.Analysis
                 moving.Add(ap);
             }
 
+            // [air-disk] A propeller is no spinning wall to this lattice (a 203 mm prop's tips at 90 m/s on 6 cm cells set the
+            // step for the whole flight and overflowed the air): it is its disc, its recorded thrust pushing the air through it.
+            var disks = new List<(AirPart Part, Vec3 Axis, double Diameter, Channel? Thrust)>();
+            for (int k = moving.Count - 1; k >= 0; k--)
+            {
+                var ap = moving[k];
+                if (physics?.PropDisk(ap.Part.ObjectId) is not { } disk) continue;
+                disks.Add((ap, disk.AxisInBody, disk.Diameter, store.Find("prop/" + ap.Part.ObjectId + "/thrust")));
+                moving.RemoveAt(k);
+            }
+
             // Parts that do not move over the recording (a board lying on the floor, a free base that stays put) are fixed
             // solids at their recorded pose: the box is fitted around what really moves.
             for (int k = moving.Count - 1; k >= 0; k--)
@@ -109,6 +128,7 @@ namespace RobotTwin.CoreSim.Analysis
 
             // With nothing moving only the wind can stir the air: then the box is fitted around the parts that stand in it.
             var shaped = moving.Count > 0 ? moving : still;
+            if (shaped.Count == 0 && disks.Count > 0) shaped = disks.Select(dd => dd.Part).ToList();   // [air-disk] a prop on a stand
             if (shaped.Count == 0) return frames;
 
             // Region swept by the parts, the assembly's size and the fastest surface speed.
@@ -166,6 +186,37 @@ namespace RobotTwin.CoreSim.Analysis
                 }
             }
 
+            // [air-disk] a disc draws its air from ahead and throws its slipstream behind: room for both, two diameters along its
+            // axis each way and one across (a prop at the box's edge drew its air through the open face and overflowed it)
+            IEnumerable<Vec3> DiskReach(Vec3 c, Quat q, Vec3 axisBody, double diameter)
+            {
+                var ax = q.Rotate(axisBody).Normalized();
+                var u1 = ax.AnyPerpendicular().Normalized();
+                var u2 = ax.Cross(u1);
+                yield return c + ax * (2 * diameter);
+                yield return c - ax * (2 * diameter);
+                yield return c + u1 * diameter;
+                yield return c - u1 * diameter;
+                yield return c + u2 * diameter;
+                yield return c - u2 * diameter;
+            }
+
+            foreach (var (ap, axisBody, diameter, _) in disks)
+                for (int i = 0; i < ns; i++)
+                {
+                    if (i % stride != 0 && i != ns - 1) continue;
+                    foreach (var pt in DiskReach(ap.C[i], ap.Q[i], axisBody, diameter))
+                    {
+                        lo = Vec3.Min(lo, pt);
+                        hi = Vec3.Max(hi, pt);
+                        if (i == 0)
+                        {
+                            lo0 = Vec3.Min(lo0, pt);
+                            hi0 = Vec3.Max(hi0, pt);
+                        }
+                    }
+                }
+
             var size0 = hi0 - lo0;
             double d = Math.Max(0.02, Math.Max(size0.X, Math.Max(size0.Y, size0.Z)));
             var mid = (lo + hi) * 0.5;
@@ -181,7 +232,14 @@ namespace RobotTwin.CoreSim.Analysis
             }
 
             meanWind /= Math.Max(1, windSamples);
-            double speed = Math.Max(partSpeed, windSpeed);
+            // [air-disk] the fastest air a disc makes: its far wake, twice the induced speed √(T/(2ρA))
+            double airRho = world.Environment.AirDensity ?? 1.2, slip = 0;
+            foreach (var (_, _, diameter, thrust) in disks)
+                if (thrust != null)
+                    for (int i = 0; i < thrust.Count; i++)
+                        if (double.IsFinite(thrust[i]))
+                            slip = Math.Max(slip, 2 * Math.Sqrt(Math.Abs(thrust[i]) / (2 * airRho * Math.PI * diameter * diameter / 4)));
+            double speed = Math.Max(Math.Max(partSpeed, windSpeed), slip + (disks.Count > 0 ? partSpeed : 0));
             if (speed < 0.01)
             {
                 r.Note(moving.Count == 0
@@ -221,6 +279,13 @@ namespace RobotTwin.CoreSim.Analysis
                         relHi = Vec3.Max(relHi, corner - centroid[i]);
                     }
                 }
+
+                foreach (var (ap, axisBody, diameter, _) in disks)
+                    foreach (var pt in DiskReach(ap.C[i], ap.Q[i], axisBody, diameter))
+                    {
+                        relLo = Vec3.Min(relLo, pt - centroid[i]);
+                        relHi = Vec3.Max(relHi, pt - centroid[i]);
+                    }
             }
 
             var pathExt = pathHi - pathLo;
@@ -343,12 +408,14 @@ namespace RobotTwin.CoreSim.Analysis
 
             // ---------------------------------------------------------------- motion of the parts through the lattice
             int sample = 0;
+            double poseFraction = 0;
             void Pose(double t)
             {
                 while (sample < ns - 2 && store.Time(sample + 1) - t0 <= t) sample++;
                 double ta = store.Time(sample) - t0, tb = store.Time(sample + 1) - t0, span = tb - ta;
                 double f = span > 0 ? Math.Max(0, Math.Min(1, (t - ta) / span)) : 0;
-                foreach (var ap in moving)
+                poseFraction = f;
+                foreach (var ap in moving.Concat(disks.Select(dd => dd.Part)))
                 {
                     ap.Cn = ap.C[sample] + (ap.C[sample + 1] - ap.C[sample]) * f;
                     var qa = ap.Q[sample];
@@ -611,6 +678,7 @@ namespace RobotTwin.CoreSim.Analysis
                 Voxelize();
                 for (int i = 0; i < n; i++) Settle(i);
                 WallVelocities();
+                PushDisks();
                 lbm.Step();
                 forceAcc += new Vec3(lbm.BodyFx, lbm.BodyFy, lbm.BodyFz);
                 forceCount++;
@@ -649,6 +717,47 @@ namespace RobotTwin.CoreSim.Analysis
                 ? $"Sınır tabaka ({blName}, {blSpeed:0.##} m/s, {blLength * 1000:0.#} mm boyunca) ≈ {delta * 1000:0.##} mm, hücre {dx * 1000:0.#} mm (y+ ≈ {yPlus:0}): sınır tabaka çözülmüyor; yüzey sürtünmesi eksik, basınç kuvvetleri geçerlidir."
                 : $"Sınır tabaka ({blName}, {blSpeed:0.##} m/s, {blLength * 1000:0.#} mm boyunca) ≈ {delta * 1000:0.##} mm, en az iki hücre (y+ ≈ {yPlus:0}).");
             bool unstable = false;
+            double unstableAt = double.NaN;
+            int dropped = 0;
+            var frameFastest = new List<double>();
+            var diskWeights = new List<(int Cell, double W)>();
+            void PushDisks()
+            {
+                if (disks.Count == 0) return;
+                foreach (var (ap, axisBody, diameter, thrust) in disks)
+                {
+                    if (thrust == null || sample >= thrust.Count) continue;
+                    double ta = thrust[sample], tb = sample + 1 < thrust.Count ? thrust[sample + 1] : ta;
+                    double force = ta + (tb - ta) * poseFraction;
+                    if (!double.IsFinite(force) || force == 0) continue;
+                    var axis = ap.Qn.Rotate(axisBody).Normalized();
+                    double r = diameter / 2;
+                    // the disc's cells: within its radius, a cell thick along its axis (weighted so it never falls between planes)
+                    diskWeights.Clear();
+                    double total = 0;
+                    int reach = (int)Math.Ceiling(r / dx) + 1;
+                    int cx = (int)Math.Floor((ap.Cn.X - origin.X) / dx), cy = (int)Math.Floor((ap.Cn.Y - origin.Y) / dx), cz = (int)Math.Floor((ap.Cn.Z - origin.Z) / dx);
+                    for (int z = Math.Max(0, cz - reach); z <= Math.Min(nz - 1, cz + reach); z++)
+                    for (int y = Math.Max(0, cy - reach); y <= Math.Min(ny - 1, cy + reach); y++)
+                    for (int x = Math.Max(0, cx - reach); x <= Math.Min(nx - 1, cx + reach); x++)
+                    {
+                        int i = (z * ny + y) * nx + x;
+                        if (lbm.Solid[i]) continue;
+                        var d3 = Centre(i) - ap.Cn;
+                        double along = d3.Dot(axis), radial = (d3 - axis * along).Length;
+                        if (radial > r || Math.Abs(along) >= dx) continue;
+                        double w = 1 - Math.Abs(along) / dx;
+                        diskWeights.Add((i, w));
+                        total += w;
+                    }
+
+                    if (!(total > 0)) continue;
+                    // its thrust along its axis pushes the air back the other way: Δu = F·dt²/(ρ·dx⁴) per cell in lattice units
+                    double perWeight = force * dtL * dtL / (rho * Math.Pow(dx, 4) * total);
+                    foreach (var (i, w) in diskWeights) lbm.AddMomentum(i, -axis.X * perWeight * w, -axis.Y * perWeight * w, -axis.Z * perWeight * w);
+                }
+            }
+
             Pose(0);
             Voxelize();
             WallVelocities();
@@ -659,11 +768,33 @@ namespace RobotTwin.CoreSim.Analysis
                 if (t >= nextFrame - 1e-12)
                 {
                     var f = forceCount > 0 ? forceAcc / forceCount * forceScale : Vec3.Zero;
-                    if (double.IsNaN(f.X) || double.IsInfinity(f.X))
+                    // [air-disk] the air runs away before it overflows: its fastest cell nears the lattice's speed of sound
+                    // (the overflowed frames were drawn as flow, red streamlines every way)
+                    double fastestCell = 0;
+                    for (int i = 0; i < n; i++)
+                    {
+                        if (lbm.Solid[i]) continue;
+                        double u2 = lbm.Ux[i] * lbm.Ux[i] + lbm.Uy[i] * lbm.Uy[i] + lbm.Uz[i] * lbm.Uz[i];
+                        if (!(u2 <= fastestCell)) fastestCell = double.IsFinite(u2) ? u2 : double.PositiveInfinity;
+                    }
+
+                    fastestCell = Math.Sqrt(fastestCell);
+                    if (double.IsNaN(f.X) || double.IsInfinity(f.X) || !(fastestCell < RunawayLattice))
                     {
                         unstable = true;
+                        unstableAt = t;
+                        // the frames before it that had already run away go with it
+                        while (frames.Count > 0 && frameFastest.Count > 0 && frameFastest[^1] > SuspectLattice)
+                        {
+                            frames.RemoveAt(frames.Count - 1);
+                            frameFastest.RemoveAt(frameFastest.Count - 1);
+                            dropped++;
+                        }
+
                         break;
                     }
+
+                    frameFastest.Add(fastestCell);
 
                     forceAcc = Vec3.Zero;
                     forceCount = 0;
@@ -733,6 +864,7 @@ namespace RobotTwin.CoreSim.Analysis
                 lbm.AmbientX = amb.X;
                 lbm.AmbientY = amb.Y;
                 lbm.AmbientZ = amb.Z;
+                PushDisks();
                 lbm.Step();
                 forceAcc += new Vec3(lbm.BodyFx, lbm.BodyFy, lbm.BodyFz);
                 forceCount++;
@@ -766,11 +898,14 @@ namespace RobotTwin.CoreSim.Analysis
 
             if (unstable)
             {
-                r.Note("Hava akışı kararsız oldu ve durduruldu (sayısal taşma); daha düşük doğrulukla ya da daha kısa sürede deneyin.");
+                r.Note($"Hava akışı t = {unstableAt:0.00} s'de kararsız oldu ve durduruldu (en hızlı hücresi kafesin ses hızına yaklaştı); taşmaya başlamış {dropped} kare atıldı, {frames.Count} sağlam kare kaldı. Daha düşük doğrulukla ya da daha kısa sürede deneyin.");
                 return frames;
             }
 
             if (frames.Count > 0)
+                if (disks.Count > 0)
+                    frames[0].Notes.Add("Pervaneler havaya itki diski olarak verildi (kayıttaki itkileri diskin hücrelerine momentum olarak eklenir; dönen kanatları çözülmez): " +
+                        string.Join(", ", disks.Select(dd => $"{dd.Part.Part.Name} Ø{dd.Diameter * 1000:0} mm")) + $"; en hızlı iz {slip:0.#} m/s.");
                 frames[0].Notes.Add($"Parçalar ızgarada {revoxels} kez yeniden yerleştirildi; geride bıraktıkları {uncovered} hücre duvar hızıyla havaya katıldı. Duman: {nt} parçacık, en hızlı havanın %3'ünden yavaş olanlar çizilmez." +
                     (follow ? $" Kutu topluluğun ardından {shifts} kez kaydı." : string.Empty));
             return frames;

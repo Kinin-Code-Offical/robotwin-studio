@@ -275,6 +275,18 @@ namespace RobotTwin.CoreSim.Sandbox
             return null;
         }
 
+        /// <summary>
+        /// [air-disk] A propeller's disc: its axis in its own body's frame (its thrust along it, its slipstream against it) and its
+        /// diameter (m); null for any other object.
+        /// </summary>
+        public (Vec3 AxisInBody, double Diameter)? PropDisk(string objectId)
+        {
+            foreach (var pm in _props)
+                if (string.Equals(pm.It.Object.Id, objectId, StringComparison.OrdinalIgnoreCase) && ReferenceEquals(pm.Prop.Body, pm.It.Body))
+                    return (pm.Prop.Axis.Normalized(), pm.Prop.Diameter);
+            return null;
+        }
+
         /// <summary>Spin of a ready part about its hub axis (rad/s, absolute), or NaN.</summary>
         public double HubSpeed(string objectId)
         {

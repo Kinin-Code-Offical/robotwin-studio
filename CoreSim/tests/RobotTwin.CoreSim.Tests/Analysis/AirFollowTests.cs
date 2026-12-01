@@ -96,5 +96,56 @@ namespace RobotTwin.CoreSim.Tests.Analysis
             Assert.True(moving.Last.Dx < 0.8 * fixedBox.Last.Dx, "finer cells in the box that goes with it");
             Assert.True(moving.Last.Force.Z > 0, "the air pushes up against the fall");
         }
+
+        /// <summary>
+        /// [air-disk] A propeller is its disc to the render's air: an 8520 motor on a stand half a metre up, at full throttle with
+        /// its 55 mm prop, pushes the air through the disc with its recorded thrust (200 mN), and through the disc the air runs at
+        /// actuator-disc theory's induced speed v_i = √(T/(2ρA)), 5.9 m/s (5.4 measured, a quarter-diameter off the hub all
+        /// round). The air stays stable: its spinning blades as a wall had set a 90 m/s step for a plane's whole flight and
+        /// overflowed it; the air its slipstream draws in through the box's faces comes from the still air outside (fed back the
+        /// edge's own inflow, it ran away there); and the box leaves the disc room, two diameters along its axis.
+        /// </summary>
+        [Fact]
+        public void APropellerPushesTheAirAsItsDisc()
+        {
+            var lib = RobotTwin.CoreSim.Design.PartLibrary.Default;
+            var w = new WorldDocument();
+            var bat = w.AddComponent(lib, "bat-1s-lipo-300", new WorldPose { X = -0.05 });
+            bat.IsStatic = true;   // on the floor, out of the way: the box is the motor's and its disc's
+            var stand = w.AddBody("box", 0.03, 0.03, 0.6, new WorldPose(), "AHŞAP");   // a stand half a metre up: the slipstream free of the floor
+            stand.IsStatic = true;
+            var motor = w.AddComponent(lib, "motor-8520", new WorldPose { Z = 0.6 });
+            w.Joints.Add(new WorldJoint { Id = "J1", ObjectA = motor.Id, ObjectB = stand.Id });
+            var g = new RobotTwin.CoreSim.Automation.ApproximateGeometry(w, lib).GeometryOf(motor);
+            var prop = ReadyParts.Add(w, "prop-55-ccw", new WorldPose());
+            ReadyParts.AttachToPort(w, prop, motor, "shaft", g.PortPivot, g.PortAxis);
+            w.Connect(new CableEnd { ObjectId = bat.Id, Pin = "+" }, new CableEnd { ObjectId = motor.Id, Pin = "A" }, 24);
+            w.Connect(new CableEnd { ObjectId = bat.Id, Pin = "-" }, new CableEnd { ObjectId = motor.Id, Pin = "B" }, 24);
+            var s = new AnalysisSettings
+            {
+                Preset = AnalysisPreset.Custom, Duration = 0.6, OutputRate = 200, Accuracy = AccuracyPreset.Fast, Firmware = false,
+                Aero = true, Aero3D = true, AeroResolution = 24
+            };
+            var r = AnalysisRun.Run(w, s);
+            foreach (var l in r.Log.Where(l => l.StartsWith("Hava"))) _out.WriteLine(l);
+            Assert.DoesNotContain(r.Log, l => l.Contains("kararsız"));
+            Assert.NotEmpty(r.AeroFrames);
+            foreach (var n in r.AeroFrames[0].Notes) _out.WriteLine("  " + n);
+            Assert.Contains(r.AeroFrames[0].Notes, n => n.StartsWith("Pervaneler havaya itki diski"));
+            var last = r.AeroFrames[^1];
+            int k = r.Channels.Count - 1;
+            double thrust = Math.Abs(r.Channels.Find("prop/" + prop.Id + "/thrust")![k]);
+            var hub = new Vec3(r.Channels.Find("pose/" + prop.Id + "/px")![k], r.Channels.Find("pose/" + prop.Id + "/py")![k], r.Channels.Find("pose/" + prop.Id + "/pz")![k]);
+            double dia = 0.055, area = Math.PI * dia * dia / 4, vi = Math.Sqrt(thrust / (2 * 1.2 * area));
+            var field = AirField.Of(last)!;
+            double Speed(Vec3 at) => field.TrySample(at, out var u, out _, out double air) && air > 0.5 ? u.Length : 0;
+            // through the disc a quarter-diameter off its hub, all round: the induced speed v_i
+            var ring = new[] { new Vec3(1, 0, 0), new Vec3(-1, 0, 0), new Vec3(0, 1, 0), new Vec3(0, -1, 0) }.Select(d => Speed(hub + d * (dia / 4))).ToArray();
+            double through = ring.Average();
+            double above = Speed(hub + new Vec3(dia / 4, 0, 2 * dia));
+            _out.WriteLine($"thrust {thrust * 1000:F0} mN: v_i {vi:F2} m/s by the theory; through the disc {string.Join(", ", ring.Select(v => v.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)))} m/s (mean {through:F2}); two diameters above it {above:F2} m/s; cell {last.Dx * 1000:F1} mm");
+            Assert.True(thrust > 0.05, "the prop pulls");
+            Assert.InRange(through, 0.6 * vi, 1.5 * vi);
+        }
     }
 }

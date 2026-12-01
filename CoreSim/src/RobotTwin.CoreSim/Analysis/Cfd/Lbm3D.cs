@@ -273,6 +273,21 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
             _wall = Array.Empty<float>();
         }
 
+        /// <summary>
+        /// [air-disk] Momentum added to a cell's air (lattice units: the change of its velocity at its density), as a propeller's
+        /// disc pushes it: f_q += 3·w_q·ρ·(c_q · Δu), which adds ρ·Δu and no mass. The collision keeps it.
+        /// </summary>
+        public void AddMomentum(int i, double dux, double duy, double duz)
+        {
+            int n = Nx * Ny * Nz;
+            double rho = Rho[i];
+            for (int q = 1; q < 19; q++)
+            {
+                double cu = Cx[q] * dux + Cy[q] * duy + Cz[q] * duz;
+                if (cu != 0) _f[q * n + i] += (float)(3 * W[q] * rho * cu);
+            }
+        }
+
         /// <summary>[air-follow] One of the box's fields moved by whole cells as <see cref="Shift"/> moves the air, <paramref name="fill"/> where it enters.</summary>
         public void Shifted<T>(T[] a, int sx, int sy, int sz, T fill)
         {
@@ -373,8 +388,12 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
                                 int sx = x - cxL[q], sy = y - cyL[q], sz = z - czL[q];
                                 if (boxL && (sx < 0 || sx >= nxL || sy < 0 || sy >= nyL || sz < 0 || sz >= nzL))
                                 {
-                                    // [air] Ambient air flows in along its own direction; elsewhere the face is open at ambient pressure.
-                                    fq[q] = cxL[q] * ax0 + cyL[q] * ay0 + czL[q] * az0 > 0 ? feqAmb[q] : Equilibrium(q, 1, uxL[i], uyL[i], uzL[i]);
+                                    // [air] Ambient air flows in along its own direction; elsewhere the face is open at ambient pressure, the air
+                                    // leaving with the velocity it has. [air-disk] Where the edge's air flows in, it comes from the ambient air
+                                    // at rest (or the wind): fed the edge's own inflow back, a propeller's slipstream drawing air in through a
+                                    // face ran away to 0.3 of the lattice's speed there.
+                                    double inflow = (sx < 0 ? uxL[i] : sx >= nxL ? -uxL[i] : 0) + (sy < 0 ? uyL[i] : sy >= nyL ? -uyL[i] : 0) + (sz < 0 ? uzL[i] : sz >= nzL ? -uzL[i] : 0);
+                                    fq[q] = cxL[q] * ax0 + cyL[q] * ay0 + czL[q] * az0 > 0 || inflow > 0 ? feqAmb[q] : Equilibrium(q, 1, uxL[i], uyL[i], uzL[i]);
                                     continue;
                                 }
 

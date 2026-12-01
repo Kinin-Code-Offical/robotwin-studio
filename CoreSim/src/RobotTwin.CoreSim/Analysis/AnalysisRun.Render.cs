@@ -25,6 +25,7 @@ namespace RobotTwin.CoreSim.Analysis
             public Channel Px = null!, Py = null!, Pz = null!, Qw = null!, Qx = null!, Qy = null!, Qz = null!, Port = null!, Temp = null!;
             public Channel? Lift, Drag, Deflection, Horn, ServoLoad, RodForce;
             public Channel? PlateLift, PlateDrag, PlateTorque, PlateAlpha, PlateCirculation;   // [d20-1] a free plate's air
+            public Channel? PropThrust;   // [air-disk] a propeller's thrust, which the render's air takes as a disc
             public Channel? GasP, GasT, Thrust, MassFlow, ExitV, Lit, Surface, Grain, Smoke, Hot, Water;   // [gas]
             public Channel? ChuteOpen, ChuteX, ChuteY, ChuteZ;   // [launch]
 
@@ -66,6 +67,8 @@ namespace RobotTwin.CoreSim.Analysis
                 });
                 var pc = list[list.Count - 1];
                 if (damp && !WorldPhysics.IsLiquid(o)) pc.Wet = store.Get("wet/" + id, o.Name + " · üstündeki yoğuşma", "g", "Sıvılar/Yoğuşma");
+                if (ReadyParts.Of(o)?.Kind == ReadyPartKind.Propeller)
+                    pc.PropThrust = store.Get("prop/" + id + "/thrust", o.Name + " · itki", "N", "Uçuş/Pervaneler");
                 if (WorldPhysics.IsFreePlate(world, o))
                 {
                     // [d20-1] a sheet, a card falling free: what its air does (Mechanics/PlateAero.cs)
@@ -259,6 +262,7 @@ namespace RobotTwin.CoreSim.Analysis
                     store.Set(p.ChuteY!, c?.Pull.Y ?? 0);
                     store.Set(p.ChuteZ!, c?.Pull.Z ?? 1);
                 }
+                if (p.PropThrust != null && physics?.PropReadout(p.Id) is { } prop) store.Set(p.PropThrust, prop.Thrust);
                 if (p.PlateLift != null && physics?.PlateOf(p.Id) is { } plate)
                 {
                     var air = plate.Last;
