@@ -1131,7 +1131,7 @@ namespace RobotTwin.CoreSim.Automation
                 if (!double.IsNaN(v)) return v;
             }
 
-            return sim.NodeVoltage(node);
+            return KnownNodeVoltage(sim, node);
         }
 
         /// <summary>Full refdes of a part: "object" (component), "object/R1" or "object R1" (part on a board).</summary>

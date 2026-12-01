@@ -42,5 +42,22 @@ namespace RobotTwin.CoreSim.Tests
             // a field far from every parameter is the user's own and kept
             Assert.Null(Request(c, "circuit.edit", "{\"ops\":[{\"op\":\"add_part\",\"part\":\"resistor\",\"params\":{\"resistance\":\"1k\",\"supplier_note\":\"stock\"}}]}")["error"]);
         }
+
+        [Fact]
+        public void AnUnknownNodeIsNotFoundWithTheNetsThereAre()
+        {
+            // [api-node] a mistyped net, or a pin left unconnected (it has no net), was an internal error: "ArgumentException"
+            using var c = new ApiSession();
+            Assert.Null(Request(c, "circuit.new", "{}")["error"]);
+            Assert.Null(Request(c, "circuit.edit", "{\"ops\":[{\"op\":\"add_part\",\"part\":\"bat-9v\"},{\"op\":\"add_part\",\"part\":\"resistor\"},"
+                + "{\"op\":\"connect\",\"a\":\"BT1.+\",\"b\":\"R1.1\",\"net\":\"VBAT\"},{\"op\":\"connect\",\"a\":\"R1.2\",\"b\":\"BT1.-\",\"net\":\"GND\"}]}")["error"]);
+            Assert.Null(Request(c, "circuit.run", "{\"firmware\":false}")["error"]);
+            Assert.True((double)Request(c, "circuit.voltage", "{\"node\":\"VBAT\"}")["result"]! > 8);
+            var r = Request(c, "circuit.voltage", "{\"node\":\"VBATT\"}");
+            Assert.Equal("unknown_node", (string)r["error"]!["data"]!["reason"]!);
+            string message = (string)r["error"]!["message"]!;
+            Assert.Contains("did you mean 'VBAT'?", message);
+            Assert.DoesNotContain("Exception", message);
+        }
     }
 }

@@ -443,7 +443,7 @@ Arming in altitude mode centres the throttle (0.5) and holds the current height 
 | `firmware.set` | `board`, `hex` or `path` (Intel HEX; omit both to clear) | board — applied on the next `world.reset` |
 | `firmware.build` | `board?`, `source` (the sketch's text) or `path` (.ino), `fqbn?` (from the board: `arduino:avr:uno`, `arduino:avr:nano`), `apply`=true, `timeout_s`=300 | builds the sketch and, when it builds, loads it on the board and starts the run again (a board of a world keeps it: a reset, a restore and an experiment's runs take it): `{ok, board, fqbn, diagnostics: [{file, line, column, severity, message}], flash_bytes, ram_bytes, applied, took_s, log?}`. A build that fails is an answer with its messages, not an error. An AVR board builds with arduino-cli (the headless tool's `--arduino-cli`, `ROBOTWIN_ARDUINO_CLI`, the one beside the program, then the PATH's; none: `no_toolchain`); an ESP32, a Pico or an STM32 placed in a world builds as the run starts, as in the app |
 | `firmware.enable` | `enabled` | status — resets the run |
-| `circuit.voltage` | `node`: net name, or `object:pin` in a world | volts (null if unknown) |
+| `circuit.voltage` | `node`: net name, or `object:pin` in a world | volts; an unknown net (or a pin left unconnected) is `unknown_node` with the nearest name and the nets there are |
 | `circuit.part` | `ref`: component object id, `object/R2` (part on a board), or a refdes | `devices` (id, type, failed, failure, `signals`: I, V, P, T …), `temperature`, `failed` |
 | `circuit.signals` | `prefix`, `max`=500 | `circuit.signals` | `prefix`, `max`=500 | raw solver signals |
 

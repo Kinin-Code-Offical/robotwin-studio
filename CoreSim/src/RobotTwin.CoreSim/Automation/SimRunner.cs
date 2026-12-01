@@ -1212,7 +1212,19 @@ namespace RobotTwin.CoreSim.Automation
         public virtual double NodeVoltage(string node)
         {
             var sim = Simulator ?? throw new ApiException(ApiException.NotLoaded, "Nothing is loaded");
-            return sim.NodeVoltage(node);
+            return KnownNodeVoltage(sim, node);
+        }
+
+        /// <summary>
+        /// [api-node] A node's voltage, a name the circuit has not refused as a client's slip: "Node 'VCC' not found — did you
+        /// mean 'VCC5'?" with the nets there are, not an internal error. A pin left unconnected has no net either.
+        /// </summary>
+        protected static double KnownNodeVoltage(AnalogSimulator sim, string node)
+        {
+            if (sim.Circuit.TryGetNode(node, out int index)) return sim.NodeVoltage(index);
+            var names = sim.Circuit.NodeNames.Where(n => n != "0" && n.IndexOf('#') < 0)
+                .OrderBy(n => n.IndexOf(':') >= 0 || n.IndexOf('/') >= 0 ? 1 : 0).ToList();
+            throw ApiException.Missing("node", node, names);
         }
 
         /// <summary>Devices of a part (full refdes) with their live signals (current, voltage, temperature …).</summary>

@@ -51,6 +51,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `circuit.voltage` with a net the circuit does not have (a typo, or a pin left unconnected, which has no net) was an internal error (`ArgumentException`, code -32603); it is now `unknown_node` with the nearest name and the nets there are. Found by running an Uno sketch built with arduino-cli through the API.
 - A HAL-model board (ESP32, Pico, STM32) whose code could not run said only that it "did not build": it now says why: the host has no fast-mode build (a program of its own sets `ApiHostOptions.Esp32Builder`), this computer has no MSVC, or the sketch's first error.
 - A DC motor driven through the API (`actuator.set` voltage or duty) ran without its friction, at the frictionless V/(k·G), 5–12 % above the no-load speed of the datasheet its part is built from, and drew no current; it now has the same friction as the circuit's motor model (fitted to the part's no-load current): a TT motor runs 200 rpm and draws 0.15 A at 6 V as its datasheet says.
 - A mistyped field of a `world.edit` or `circuit.edit` operation (`positon`, `agw`, `reff`) or a mistyped part parameter (`resistanse`, `capacit`) was quietly left out, so the edit did something else (the box stayed on the floor, the resistor kept 10 kΩ): it is refused now, naming the likely field and the ones the operation takes; a parameter far from every one of the part's is still kept as the user's own.
