@@ -121,6 +121,7 @@ The numbers are on the [12. Validation](../guide/12-validation.md) page:
 - **Dam break:** the surge front runs 3–8 % ahead of the Martin & Moyce (1952) experiment. Numerical methods usually lead this experiment, because its gate was not removed at once.
 - **Evaporation:** a square metre of water evaporates within 6 % of Shah's (2012) correlation of measured pool evaporation (water at 25–80 °C, a room at 20–25 °C). A small dish evaporates faster per square metre, its boundary layer being thinner.
 - **A sinking block:** a steel block let go in a glass of water reaches the floor, bounces 4.5 mm under the water and stays in the glass, and so does the water. A particle caught between the block and the floor gained speed as each wall pushed it into the other; it left at 27 m/s and threw the block out of the glass. Now only the part of a wall's push that stops the particle against the wall (an inelastic contact) gives it speed and the wall a reaction; the rest only frees it from the overlap.
+- **A floating hull:** a hollow 100 × 60 × 40 mm PLA hull with 2 mm walls, carrying 100 g, floats 1.8 mm shallower than Archimedes says (22.3 mm, theory 24.1; particle spacing 5 mm, the particles keep a little off a wall). Tipped 10° with its load on its floor it rights itself within 0.3 s; with the load on a 60 mm post (the centre of mass above the metacentre) it capsizes.
 
 ## Temperature, density and boiling
 

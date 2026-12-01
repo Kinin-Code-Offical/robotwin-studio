@@ -121,6 +121,7 @@ Sayılar [12. Doğrulama](../kullanim/12-dogrulama.md) sayfasındadır:
 - **Baraj yıkılması:** su cephesi Martin ve Moyce (1952) deneyinin %3–8 önündedir. Sayısal yöntemler bu deneyde genelde önde gider, çünkü deneyde kapak bir anda kalkmamıştır.
 - **Buharlaşma:** bir metrekare su yüzeyi, Shah'ın (2012) ölçülmüş havuz buharlaşması korelasyonunun %6 içinde buharlaşır (25–80 °C su, 20–25 °C oda). Küçük bir kap metrekare başına daha hızlı buharlaşır, çünkü sınır tabakası incedir.
 - **Dibe batan blok:** su bardağına bırakılan çelik blok tabana iner, suyun altında 4,5 mm seker ve bardakta kalır; su da bardakta kalır. Blokla taban arasında sıkışan parçacık bir duvardan ötekine itildikçe hız kazanıyor, 27 m/s ile fırlıyor ve bloğu bardaktan atıyordu. Artık bir duvarın itmesinin yalnızca parçacığı duvara karşı durduran payı (esnek olmayan temas) ona hız, duvara tepki verir; gerisi onu yalnızca çakışmadan kurtarır.
+- **Yüzen tekne:** 100 × 60 × 40 mm'lik, 2 mm duvarlı içi boş PLA tekne 100 g yükle Arşimet'in söylediğinden 1,8 mm sığ yüzer (22,3 mm, kuram 24,1; parçacık aralığı 5 mm, parçacıklar duvardan biraz uzak durur). Yükü tabanındayken 10° yatırılınca 0,3 s içinde doğrulur; yükü 60 mm'lik direğin üstündeyken (ağırlık merkezi metasantrın üstünde) alabora olur.
 
 ## Sıcaklık, yoğunluk ve kaynama
 

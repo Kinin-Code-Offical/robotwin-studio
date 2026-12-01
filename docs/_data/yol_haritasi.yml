@@ -2053,10 +2053,11 @@ asamalar:
     kanit: INCELEME_0.8.0.md:168 (H8), :311 (K11), :619 (§6 madde 6)
   - id: d20-3
     baslik: İçi boş teknenin yüzmesi, yük alması ve devrilmesi
-    ayrinti: Sıvı katıya kaldırma uyguluyor, içi boş gövde var; yüzme, yük ve devrilme testi yok. Fluids/ altındaki WaterBody ve HydroShape hiçbir yere bağlı değil.
+    ayrinti: 'Sıvı katıya kaldırma uyguluyor, içi boş gövde var; yüzme, yük ve devrilme testi yok. Fluids/ altındaki WaterBody ve HydroShape hiçbir yere bağlı değil. 1 Aralık: FloatingHullTests, 5 mm parçacıklı tankta içi boş PLA teknenin 100 g yükle su çekimini Arşimet''le karşılaştırıyor (22,3 mm, kuram 24,1: parçacıklar duvardan biraz uzak durduğu için 1,8 mm sığ). 10° yatırılan tekne yükü tabanda doğruluyor, yükü 60 mm direkteyken alabora oluyor. Fluids/ altındaki düzlem su modeli parçacığa sığmayacak kadar büyük sular için f-acik-su maddesine bağlandı.'
     alan: Deneyler
     oncelik: P1
-    durum: kismen
+    durum: bitti
+    tarih: 2026-12-01
     dis: '20.3'
     kanit: LiquidTests.ABlockSinkingOntoTheFloorOfAGlassStaysInIt; 07-sivilar.md:3; containers şablonu
   - id: d20-4
@@ -2066,6 +2067,7 @@ asamalar:
     oncelik: P1
     durum: bitti
     tarih: 2026-12-01
+    commit: f622fb8f
     dis: '20.4'
     kanit: EnergyBalanceTests.AGearMotorsEnergyAddsUp; ConservationTests
   - id: d20-5
@@ -3371,6 +3373,12 @@ asamalar:
     baslik: Doğrulama tablolarının sayıları testlerin çıktısından
     ayrinti: Doğrulama sayfasındaki ölçülen değerler, hatalar ve kabul sınırları testlerin kendi çıktısından üretilsin (elle aktarılmasın); bir testin sayısı değişince sayfa da değişsin. Belgelerde adı geçen test sınıflarının var olduğu CI'da denetleniyor (d21-1).
     alan: Belgeler
+    oncelik: P2
+    durum: yapilacak
+  - id: f-acik-su
+    baslik: Açık su (göl, havuz, deniz) ve teknelerin dalgada yüzmesi
+    ayrinti: 'Parçacıklı sıvı bir bardağa, bir tanka yetiyor; bir havuz ya da göl milyonlarca parçacık ister. Fluids/ altında hazır bekleyen düzlem su modeli (WaterBody: yüzey, dalga, akıntı; HydroShape: gövdenin su altında kalan hacmi ve kaldırma merkezi, yüzlere göre sönüm) dünyaya bir su bölgesi olarak bağlanmalı: büyük sularda tekne, şamandıra ve su altı robotu (ROV) yüzsün, dalgada salınsın. Doğrulama: parçacıklı tanktaki tekneyle aynı su çekimi ve doğrulma (d20-3), dalgada yalpa periyodu.'
+    alan: Sıvı ve ısı
     oncelik: P2
     durum: yapilacak
 - id: s013
