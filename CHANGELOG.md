@@ -53,6 +53,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The accessibility page says what is true today: seventeen themes with a high-contrast one, the English interface and language packs, refused numbers and run failures written out in words, the render's exact values on its pins and its logarithmic, thresholded colour scale.
+- The documentation check also makes sure every test class the documents cite as evidence exists; turning the validation tables' numbers into the tests' own output is a 0.12 item (d21-1b).
 - Roadmap: project-structure items (off-board parts, the robot linked to its board's source, cross-selection into the test world's boards, the render as a study document with its queue and docking) moved to 0.11 whose goal they are; running others' FMUs and scripts in their own process to 0.10; event-dense recording, resuming a render and spreading solves over the cores to 0.13.
 - **The liquid's pressure patches are drawn as the map's cells:** two particle spacings wide, where a cell's area (the wetted part of it, small at an edge or a curved wall) made them shrink.
 - **The render's air flow starts on only where there is air to move:** with no wind and no part that pushes air (a propeller, a wing) the 3D air flow box starts off, and a line under it says why it is on or off. It took 80 % of a servo arm's render (64 of 80 s, measured); with it off the same 0.4 s render takes 11 s. Turn it on to see the air of the moving parts.

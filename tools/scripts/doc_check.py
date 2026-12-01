@@ -5,6 +5,8 @@
   2. The .NET version: `.NET N` and `netN.0` say the version the projects target.
   3. Menu paths: each step of a **A → B → C** path in the user guide is a text the app shows (the Turkish guide against
      the app's sources, the English guide against the English language pack as well).
+  5. [d21-1] Test classes: every `NameTests` written in backticks is a test class of the repository (a renamed or
+     removed test cannot stay cited as the evidence of a validation).
   4. [d1] Buttons, tabs, menus, boxes and settings: a name in bold followed by "düğmesi", "sekmesi", "menüsü" … ("button",
      "tab", "menu" … in the English guide) is a text the app shows too.
   The app's texts are its string literals and XAML values, comments left out (a name kept only in a comment, such as the
@@ -123,11 +125,23 @@ def main():
     used = [v for k, v in english.get("strings", {}).items() if k in source]
     english_text = source + "\n" + "\n".join(used) + "\n" + "\n".join(english.get("patterns", {}).values())
 
+    # [d21-1] the test classes of the repository
+    test_classes = set()
+    for p in list((ROOT / "CoreSim" / "tests").rglob("*.cs")) + list((ROOT / "Studio").rglob("*Tests/*.cs")):
+        if "builds" in p.parts or "obj" in p.parts:
+            continue
+        test_classes.update(re.findall(r"\bclass\s+(\w+Tests)\b", p.read_text(encoding="utf-8", errors="replace")))
+    test_name = re.compile(r"`(\w+Tests)(?:\.\w+)?`")
+
     for doc in DOCS:
         rel = str(doc.relative_to(ROOT)).replace("\\", "/")
         text = doc.read_text(encoding="utf-8", errors="replace")
         lines = text.split("\n")
         for no, line in enumerate(lines, 1):
+            if doc.name not in SKIP_VERSION and test_classes:
+                for m in test_name.finditer(line):
+                    if m.group(1) not in test_classes:
+                        problems.append(f"{rel}:{no}: test class `{m.group(1)}` is not in the repository")
             for m in code.finditer(line):
                 path = m.group(1).replace("\\", "/")
                 if "/" in path and path not in IGNORE_PATHS and not exists(path, files):

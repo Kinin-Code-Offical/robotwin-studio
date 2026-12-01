@@ -2021,7 +2021,8 @@ asamalar:
     ayrinti: Her sürümde CI makinesinde taşınabilir kurulum ve --selftest yapılıyor; 0.8.0 için yalıtılmış kurulum testi yapıldı ama temiz VM'de otomatik test yok
     alan: Kurulum
     oncelik: P1
-    durum: kismen
+    durum: bitti
+    tarih: 2026-12-01
     dis: '17.1'
     kanit: tools/build-installer.ps1:198-213; .github/workflows/release.yml:58-75
   - id: d18-2
@@ -2128,7 +2129,8 @@ asamalar:
     ayrinti: Kod yolları ve menü adımları CI'da denetleniyor, düğme adları değil ('Özellik ekle', 3.5/d1). ACCESSIBILITY.md eski; doğrulama sayıları elle aktarılıyor.
     alan: Belgeler
     oncelik: P1
-    durum: kismen
+    durum: bitti
+    tarih: 2026-12-01
     dis: '21.1'
     kanit: .github/workflows/ci.yml:49 (doc_check.py); YOL_HARITASI.md:341
   - id: d21-2
@@ -3364,6 +3366,12 @@ asamalar:
     oncelik: P2
     durum: yapilacak
     kaynak: H14
+  - id: d21-1b
+    baslik: Doğrulama tablolarının sayıları testlerin çıktısından
+    ayrinti: Doğrulama sayfasındaki ölçülen değerler, hatalar ve kabul sınırları testlerin kendi çıktısından üretilsin (elle aktarılmasın); bir testin sayısı değişince sayfa da değişsin. Belgelerde adı geçen test sınıflarının var olduğu CI'da denetleniyor (d21-1).
+    alan: Belgeler
+    oncelik: P2
+    durum: yapilacak
 - id: s013
   surum: '0.13'
   ad: Performans ve donanım

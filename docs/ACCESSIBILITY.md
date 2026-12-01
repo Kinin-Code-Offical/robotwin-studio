@@ -46,27 +46,38 @@ Most toolbar buttons, switches and inspector fields carry a tooltip that explain
 These are real limitations today. They are listed so you can plan around them.
 
 - **Screen readers.** Standard controls such as menus, buttons, text boxes and lists expose their
-  text to Narrator and NVDA through WPF. The drawing surfaces do not: the schematic, the PCB, the 3D
-  world and the plots are custom-drawn, so they are invisible to screen readers. No UI Automation
-  names have been added for them yet.
-- **Windows High Contrast themes** are not followed. The app always uses its own dark theme.
-- **Colour maps.** Stress and speed colouring in the render window use a blue→red "jet" scale. It is
+  text to Narrator and NVDA through WPF, and the icon-only tool buttons carry their names. The drawing
+  surfaces do not: the schematic, the PCB, the 3D world and the plots are custom-drawn, so they are
+  invisible to screen readers.
+- **Windows High Contrast** is not followed by itself: choose the app's own **High contrast** theme
+  (Settings → Appearance and theme) instead.
+- **Colour maps.** Stress and speed colouring in the render window use a blue→red scale, which is
   hard to read for some kinds of colour blindness and is not perceptually uniform. The numbers are in
-  the legend, the plots and the inspector. The world's thermal camera uses the monotonic "iron"
-  palette and shows the exact temperature of the point under the mouse.
-- **Language.** The interface is in Turkish only. English (and other languages) are planned. The documentation is complete in both Turkish and English.
+  the colour bar (linear or logarithmic, with a threshold that greys out what is under it), the plots,
+  the inspector and the render's pins, which show the exact value at the point clicked. The world's
+  thermal camera uses the monotonic "iron" palette and shows the exact temperature under the mouse.
 - **Motion.** Renders and replays animate continuously. There is no "reduce motion" setting yet,
   but playback can always be paused.
 - **Mouse-heavy editing.** Placing and wiring parts, routing tracks and orbiting the 3D view need
   a mouse or touchpad. Keyboard alternatives exist for many commands, but not for every drag operation.
 
+## Also today
+
+- **Themes.** Seventeen colour themes: dark ones (graphite, OLED black, night blue, ocean, forest,
+  plum, rose night, espresso, high contrast), light ones (white, paper, pink, peach, lavender, mint,
+  sky) and a custom one. Every page's text is checked against its background in every theme (at least
+  3:1) before a release.
+- **Language.** The interface opens in English; Turkish is built in, and further languages can be
+  added as language packs (a translation file in the user's language folder).
+- **Errors in words.** A number that cannot be taken is refused with the reason under its box, a
+  failure in a run is written in the event list (a dot, bold text, its area) and in Problems, not
+  only shown as a colour.
+
 ## Planned
 
 - UI Automation names and descriptions for the canvases and the inspector.
-- Following the Windows High Contrast theme and a light theme.
-- A colour-blind-safe sequential colour map (viridis-type) as the default, plus exact values on
-  hover over the 3D model.
-- An English interface.
+- Following the Windows High Contrast setting by itself.
+- A colour-blind-safe sequential colour map (viridis-type) as the default.
 - A "reduce motion" option for replays and the 3D view.
 
 ## Reporting a problem
