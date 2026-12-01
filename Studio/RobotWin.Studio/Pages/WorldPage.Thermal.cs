@@ -36,7 +36,8 @@ namespace RobotWin.Studio.Pages
                     hot = Math.Max(hot, physics.TemperatureOf(o.Id));
             // The range only widens while running, as a camera on auto-range that never jumps back.
             _thermalHigh = Math.Max(_thermalHigh, hot);
-            Scene.SetThermalCamera((id, _) => physics?.TemperatureOf(id) ?? amb, amb, _thermalHigh);
+            // [e-render-fizik] each point of a part as its temperature field has it there (a rod hot at its held end only)
+            Scene.SetThermalCamera((id, p) => physics?.TemperatureAtLocal(id, new RobotTwin.CoreSim.Mechanics.Vec3(p.X, p.Y, p.Z)) ?? amb, amb, _thermalHigh);
         }
 
         private string? ThermalHover(string id, Point3D local)

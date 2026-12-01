@@ -389,7 +389,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 }
 
                 _thermalByBody.TryGetValue(b, out var node);
-                double ts = node?.T ?? _ambient;
+                double ts = node != null ? TempAt(node, b, surfacePoint) : _ambient;   // [e-render-fizik] where it touches
                 double area = Math.PI * Math.Max(0, r * r - Math.Max(0, d) * Math.Max(0, d));
                 double vol = v.Volume, own = RoomVapour(v.Species) + v.VapourDensity, saturated = pure.VapourDensity(ts);
                 double slip = (v.Velocity - wall).Length;
@@ -400,7 +400,7 @@ namespace RobotTwin.CoreSim.Sandbox
                     // (at most half the way to the part's temperature in a step: a small puff on a big plate)
                     double q = hc * area * (v.Temperature - ts) * h, most = 0.5 * rhoRoom * 1006 * vol * Math.Abs(v.Temperature - ts);
                     q = Math.Max(-most, Math.Min(most, q));
-                    node.T += q / Math.Max(1e-9, node.Capacity);
+                    DepositHeat(node, b, surfacePoint, q);
                     v.Temperature -= q / Math.Max(1e-12, rhoRoom * 1006 * vol);
                 }
 
@@ -411,7 +411,7 @@ namespace RobotTwin.CoreSim.Sandbox
                     double hm = hc / (rhoRoom * 1006 * Math.Pow(alpha / pure.VapourDiffusivity, 2.0 / 3));
                     kg = Math.Min(hm * area * (own - saturated) * h, (own - saturated) * vol);
                     v.Vapour -= kg;
-                    if (node != null) node.T += pure.LatentHeatAt(ts) * kg / Math.Max(1e-9, node.Capacity);
+                    if (node != null) DepositHeat(node, b, surfacePoint, pure.LatentHeatAt(ts) * kg);
                 }
 
                 // its droplets settle (10 µm: 3 mm/s) and are carried onto what it moves against

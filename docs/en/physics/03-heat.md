@@ -57,6 +57,32 @@ Bearings heat too. A joint's bearing friction (load × μ × bore/2) times its s
 
 A battery heats by its internal resistance and polarization loss: $`P = I^2R + \lvert I\,V_p \rvert`$. Lithium cells above 130 °C go into thermal runaway (they turn into an open circuit and an event is written).
 
+## The temperature inside a part
+
+Heat spreads through a part over time. In a plastic part, or in a long thin metal one, this leaves a visible temperature difference: a rod held at one end is hot there and cold at its other end. Such a part is not one temperature but a grid of cells over its own solid. Each cell holds the heat capacity of the material in it and its own share of the surface. Neighbouring cells conduct through $`G = k\,A/\Delta x`$.
+
+The number of cells comes from the part's material and shape. Along each axis a fin's decay
+
+```math
+m = \sqrt{\frac{h\,P}{k\,A}}
+```
+
+($`h = 25`$ W/m²K, $`P`$ and $`A`$ the perimeter and area of the section across that axis) gives $`m\,L / 0.25`$ cells along it. The finite volumes then give the continuous fin within about $`(m\,\Delta x)^2/12`$, half a per cent. An axis has at most 24 cells, and a part at most 128. When more are needed, the axis whose cells would stay finest gives one up, so a long plastic bar keeps its cells along its length and gives up those across its width. A 20 mm steel cube or a short thick aluminium block stays one temperature, because it spreads its heat through itself at once. Circuit parts, motors, batteries and flexible bodies are one temperature today.
+
+Heat enters where it arrives:
+
+- A joint conducts through the cell at its anchor.
+- A bearing heats the cell it turns in.
+- A liquid heats the cells its particles touch.
+- A jet heats the cell it hits.
+- A puff of steam gives the cell it touches both its warmth and its latent heat.
+
+Heat spread through the part (the gas in a vessel) goes to the cells by their capacity. Each cell loses heat to the room over its own dry surface, with radiation at its own temperature.
+
+The material responds at each place to its own temperature. Its state follows its hottest cell. Each joint weakens or melts with the cell at its anchor. A PLA bar held at one end in a 120 °C block passes its glass transition at that end, and the joint there drops to 1 % of its strength. The joint at the cold end keeps all of its strength. Glue and screws also weaken with the cell they sit on.
+
+A part's temperature (the API's `temperature_c`, the charts, the thermal camera) is its hottest cell. What the heat balance counts is its mean, its heat over its capacity. A render records the field cell by cell. In the replay, the temperature at any point of the part is read between its cells.
+
 ## How materials respond
 
 | State | Criterion | Effect |
@@ -73,7 +99,7 @@ The model's accuracy has been measured over the range below; the test behind eac
 
 | Subject | Model | Measured | Outside the model |
 | --- | --- | --- | --- |
-| Live heat network | Lumped capacity: a part is one or a few nodes, one temperature per node; 50 ms step, backward Euler (unconditionally stable) | In a gear motor the winding's heat equals its temperature rise plus what goes into the air, within 10⁻⁶ J | The temperature field inside a single-node part (hot spots: the thermal analysis); thermal events shorter than 50 ms (a part's own fast thermal model follows those, such as a burning resistor) |
+| Live heat network | A part is one or a few nodes; a part whose material and shape ask for it is a grid of cells over its solid (at most 128); 50 ms step, backward Euler (unconditionally stable) | In a gear motor the winding's heat equals its temperature rise plus what goes into the air, within 10⁻⁶ J; each cell of an aluminium rod held in a hot block on the fin's profile within 0.002 | The temperature field inside a circuit part, a motor, a battery or a flexible body (hot spots: the thermal analysis); detail smaller than a cell; thermal events shorter than 50 ms (a part's own fast thermal model follows those, such as a burning resistor) |
 | Thermal analysis | Finite-volume grid inside the part | 1-D transient conduction within 0.0174 K of the Fourier series (for an 80 K step); a heated plate's equilibrium temperature within 0.005 % of the energy balance | Detail smaller than a grid cell |
 | Convection | $`h_c = \max(6,\ 10.45 - v + 10\sqrt{v})`$, with the real air speed | — | Convection that depends on a surface's orientation and shape (vertical plate, inner channel), boundary-layer detail |
 | Radiation | Grey body, to the surroundings, linearised | — | Parts radiating to each other (view factors), sunlight |

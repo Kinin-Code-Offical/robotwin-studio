@@ -573,7 +573,7 @@ namespace RobotTwin.CoreSim.Sandbox
             foreach (var f in _fastened)
             {
                 if (f.Joint.Broken || f.Gone || double.IsNaN(f.Spec.SoftenC)) continue;
-                double t = f.B != null ? (TemperatureOf(f.A) + TemperatureOf(f.B)) / 2 : TemperatureOf(f.A);
+                double t = f.B != null ? (JointSideTemperature(f.A, f.Joint) + JointSideTemperature(f.B, f.Joint)) / 2 : JointSideTemperature(f.A, f.Joint);
                 double k = f.Spec.StrengthFactor(t);
                 f.Joint.BreakForce = Math.Max(1e-3, f.Force * k);
                 if (k < 1)

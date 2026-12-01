@@ -1449,6 +1449,21 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>[shared] The surface of <paramref name="body"/> the liquid wets now (m²): each particle touching it covers a spacing² of its face.</summary>
         public double WettedArea(SceneBody body) => _wet.TryGetValue(body, out int n) ? n * Spacing * Spacing : 0;
 
+        /// <summary>
+        /// [e-render-fizik] Where the liquid wets a body: the particles that touched it at its last coupling (world, m), one for
+        /// each patch of a spacing squared <see cref="WettedArea"/> counts.
+        /// </summary>
+        public void WetPoints(SceneBody body, List<Vec3> into)
+        {
+            if (!_wet.ContainsKey(body)) return;
+            int b = _near.IndexOf(body);
+            if (b < 0) return;
+            for (int i = 0; i < Count; i++)
+                for (int s = 1; s < Slots; s++)
+                    if (i * Slots + s < _wb.Length && _wb[i * Slots + s] == b)
+                        into.Add(new Vec3(_x[3 * i], _x[3 * i + 1], _x[3 * i + 2]));
+        }
+
         private void Couple(double h, double stepDt)
         {
             _wet.Clear();

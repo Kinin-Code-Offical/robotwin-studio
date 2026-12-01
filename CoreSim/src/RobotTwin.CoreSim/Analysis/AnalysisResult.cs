@@ -705,6 +705,9 @@ namespace RobotTwin.CoreSim.Analysis
         /// <summary>[liquid] Every liquid's particles over the recording, for the replay.</summary>
         public List<LiquidTrack> Liquids { get; } = new List<LiquidTrack>();
 
+        /// <summary>[e-render-fizik] The temperature field inside each part that has one, over the recording.</summary>
+        public List<HeatFieldTrack> HeatFields { get; } = new List<HeatFieldTrack>();
+
         /// <summary>[vapour] The puffs of vapour over the recording, for the replay (null when no liquid gave any off).</summary>
         public VapourTrack? Vapour { get; set; }
 
@@ -804,6 +807,12 @@ namespace RobotTwin.CoreSim.Analysis
                 {
                     using var s = zip.CreateEntry($"liquids/{i}.bin", CompressionLevel.Optimal).Open();
                     WriteLiquid(s, Liquids[i]);
+                }
+
+                for (int i = 0; i < HeatFields.Count; i++)
+                {
+                    using var s = zip.CreateEntry($"heatfields/{i}.bin", CompressionLevel.Optimal).Open();
+                    WriteHeatField(s, HeatFields[i]);
                 }
 
                 if (Vapour != null)
@@ -988,6 +997,7 @@ namespace RobotTwin.CoreSim.Analysis
             for (int i = 0; zip.GetEntry($"thermal/{i}.bin") != null; i++) Binary(zip, $"thermal/{i}.bin", rd => r.Thermal.Add(ReadThermal(rd)));
             Binary(zip, "cfd.bin", rd => r.Aero = ReadCfd(rd));
             for (int i = 0; zip.GetEntry($"liquids/{i}.bin") != null; i++) Binary(zip, $"liquids/{i}.bin", rd => r.Liquids.Add(ReadLiquid(rd)));
+            for (int i = 0; zip.GetEntry($"heatfields/{i}.bin") != null; i++) Binary(zip, $"heatfields/{i}.bin", rd => r.HeatFields.Add(ReadHeatField(rd)));
             Binary(zip, "vapour.bin", rd => r.Vapour = ReadVapour(rd));
             Binary(zip, "condensate.bin", rd => { if (r.Vapour != null) ReadCondensate(rd, r.Vapour); });
             Binary(zip, "pressure.bin", rd => r.Pressure = ReadPressure(rd));
@@ -1560,6 +1570,49 @@ namespace RobotTwin.CoreSim.Analysis
                 Buffer.BlockCopy(q, 0, bytes, 0, bytes.Length);
                 w.Write(bytes);
             }
+        }
+
+        private static void WriteHeatField(Stream s, HeatFieldTrack x)
+        {
+            using var w = new BinaryWriter(s, Encoding.UTF8, true);
+            w.Write(x.ObjectId);
+            w.Write(x.Name);
+            w.Write(x.Grid.Nx);
+            w.Write(x.Grid.Ny);
+            w.Write(x.Grid.Nz);
+            W(w, x.Grid.Min);
+            W(w, x.Grid.Max);
+            W(w, x.Grid.Grid);
+            W(w, x.Offset);
+            w.Write(x.Turn.W);
+            w.Write(x.Turn.X);
+            w.Write(x.Turn.Y);
+            w.Write(x.Turn.Z);
+            w.Write(x.Frames.Count);
+            for (int i = 0; i < x.Frames.Count; i++)
+            {
+                w.Write(x.Times[i]);
+                W(w, x.Frames[i]);
+            }
+        }
+
+        private static HeatFieldTrack ReadHeatField(BinaryReader r)
+        {
+            var x = new HeatFieldTrack { ObjectId = r.ReadString(), Name = r.ReadString() };
+            int nx = r.ReadInt32(), ny = r.ReadInt32(), nz = r.ReadInt32();
+            var min = V(r);
+            var max = V(r);
+            x.Grid = new RobotTwin.CoreSim.Sandbox.HeatGrid(nx, ny, nz, min, max, Ia(r) ?? Array.Empty<int>());
+            x.Offset = V(r);
+            x.Turn = new Quat(r.ReadDouble(), r.ReadDouble(), r.ReadDouble(), r.ReadDouble());
+            int n = r.ReadInt32();
+            for (int i = 0; i < n; i++)
+            {
+                x.Times.Add(r.ReadDouble());
+                x.Frames.Add(Fa(r) ?? Array.Empty<float>());
+            }
+
+            return x;
         }
 
         private static LiquidTrack ReadLiquid(BinaryReader r)

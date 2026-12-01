@@ -57,6 +57,32 @@ Rulmanlar da ısınır. Bir eklemin rulman sürtünmesi (yük × μ × çap/2) i
 
 Pilin ısısı iç direnç ve polarizasyon kaybıdır: $`P = I^2R + \lvert I\,V_p \rvert`$. Lityum hücreler 130 °C'yi aşınca termal kaçağa girer (devrede açık devre olur, olay yazılır).
 
+## Parçanın içindeki sıcaklık alanı
+
+Isı bir parçanın içinde zamanla yayılır. Plastik bir parçada ya da uzun ince bir metal parçada bu yayılma görünür bir sıcaklık farkı bırakır: ucundan tutulan bir çubuk o uçta sıcak, öbür ucunda soğuktur. Böyle bir parça tek sıcaklık değil, kendi katısının üstüne kurulan bir hücre ızgarasıdır. Her hücre içindeki malzeme kadar ısı kapasitesi ve yüzeyden kendi payını taşır. Komşu hücreler $`G = k\,A/\Delta x`$ ile iletir.
+
+Hücre sayısı parçanın malzemesinden ve biçiminden gelir. Her eksende bir kanadın sönüm uzunluğu
+
+```math
+m = \sqrt{\frac{h\,P}{k\,A}}
+```
+
+ile ($`h = 25`$ W/m²K, $`P`$ ve $`A`$ o eksene dik kesitin çevresi ve alanı) eksen boyunca $`m\,L / 0{,}25`$ hücre kurulur. Böylece sonlu hacimler sürekli kanadı yaklaşık $`(m\,\Delta x)^2/12`$, yani binde beş içinde verir. Bir eksende en çok 24, toplamda en çok 128 hücre olur. Fazlası gerekirse hücresi en ince kalacak eksen hücre bırakır; uzun plastik bir çubuk hücrelerini boyunca tutar, enindekileri bırakır. 20 mm'lik çelik küp ya da kısa kalın alüminyum blok tek sıcaklıkta kalır: ısıyı kendi içinde hemen dağıtır. Devre parçaları, motorlar, piller ve esnek gövdeler bugün tek sıcaklıktadır.
+
+Isı geldiği yerden girer:
+
+- Bir eklem, bağlantı noktasındaki hücreden iletir.
+- Bir yatak, döndüğü hücreyi ısıtır.
+- Bir sıvı, parçacıklarının değdiği hücreleri ısıtır.
+- Bir jet, çarptığı hücreyi ısıtır.
+- Bir buhar bulutu, değdiği hücreye hem ısısını hem gizli ısısını bırakır.
+
+Parçanın içinden yayılan ısı (kaptaki gazın ısısı gibi) hücrelere kapasitelerine göre dağılır. Her hücre odaya kendi kuru yüzeyinden, kendi sıcaklığındaki ışınımıyla ısı verir.
+
+Malzeme her yerinde kendi sıcaklığına göre tepki verir. Durumu en sıcak hücresi belirler. Her bağlantı, bağlantı noktasındaki hücrenin sıcaklığına göre zayıflar ya da erir. Bir ucundan 120 °C'lik bloğa tutturulan PLA çubukta o uç camsı geçişi aşar ve bağlantı dayanımının %1'ine iner. Soğuk uçtaki bağlantı ise tam dayanımını korur. Yapıştırıcı ve vidalar da üstünde oturdukları hücrenin sıcaklığıyla zayıflar.
+
+Bir parçanın sıcaklığı (API'nin `temperature_c`'si, grafikler, ısı kamerası) en sıcak hücresidir. Isı dengesinde sayılan ise ortalamasıdır, yani ısısının kapasitesine bölümü. Render alanı hücre hücre kaydeder. Oynatmada parçanın her noktasının sıcaklığı hücrelerin arasından okunur.
+
 ## Malzemenin tepkisi
 
 | Durum | Ölçüt | Etkisi |
@@ -73,7 +99,7 @@ Modelin doğruluğu aşağıdaki aralıkta ölçülmüştür; her sayının test
 
 | Konu | Model | Ölçülen | Model dışında kalan |
 | --- | --- | --- | --- |
-| Canlı ısı ağı | Toplu kapasite: parça bir ya da birkaç düğüm, düğüm içinde tek sıcaklık; 50 ms adım, geri Euler (koşulsuz kararlı) | Dişli motorda sargının ısısı, sıcaklık artışı ile havaya geçenin toplamına 10⁻⁶ J içinde eşit | Tek düğümlü parçanın içindeki sıcaklık dağılımı (sıcak nokta: ısıl analiz); 50 ms'den kısa ısıl olaylar (yanan direnç gibi hızlı olayları elemanın kendi ısıl modeli izler) |
+| Canlı ısı ağı | Parça bir ya da birkaç düğüm; malzemesi ve biçimi isteyen parça kendi katısı üstünde bir hücre ızgarası (en çok 128 hücre); 50 ms adım, geri Euler (koşulsuz kararlı) | Dişli motorda sargının ısısı, sıcaklık artışı ile havaya geçenin toplamına 10⁻⁶ J içinde eşit; bloğa tutturulan alüminyum çubuğun her hücresi kanat profiline 0,002 içinde | Devre parçasının, motorun, pilin ve esnek gövdenin içindeki sıcaklık dağılımı (sıcak nokta: ısıl analiz); bir hücreden küçük ayrıntılar; 50 ms'den kısa ısıl olaylar (yanan direnç gibi hızlı olayları elemanın kendi ısıl modeli izler) |
 | Isıl analiz | Parçanın içinde sonlu hacim ağı | 1B geçici iletim Fourier serisinden en çok 0,0174 K (80 K'lik adımda); ısıtılan plakanın denge sıcaklığı enerji dengesinden %0,005 | Ağ hücresinden küçük ayrıntılar |
 | Taşınım | $`h_c = \max(6,\ 10{,}45 - v + 10\sqrt{v})`$, gerçek hava hızıyla | — | Yüzeyin yönüne ve şekline bağlı taşınım (dikey plaka, iç kanal), sınır tabakanın ayrıntısı |
 | Işınım | Gri cisim, ortama, doğrusallaştırılmış | — | Parçaların birbirine ışınımı (görüş faktörü), güneş ışınımı |

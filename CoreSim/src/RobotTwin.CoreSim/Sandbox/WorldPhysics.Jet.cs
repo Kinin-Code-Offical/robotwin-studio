@@ -16,6 +16,9 @@ namespace RobotTwin.CoreSim.Sandbox
     {
         private readonly Dictionary<string, double> _jetHeat = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
 
+        /// <summary>[e-render-fizik] Where a jet last hit each object (world): the cell its heat goes into.</summary>
+        private readonly Dictionary<string, Vec3> _jetSpot = new Dictionary<string, Vec3>(StringComparer.OrdinalIgnoreCase);
+
         /// <summary>Where an object's nozzle exit sits (object frame, origin at the bottom centre) and which way its jet leaves.</summary>
         public static (Vec3 Point, Vec3 Axis) NozzleFrame(WorldObject o)
         {
@@ -65,7 +68,8 @@ namespace RobotTwin.CoreSim.Sandbox
             if (hit.Body?.Tag is not WorldObject target) return;
             var mix = v.Mix;
             double h = Math.Max(de, hit.Distance), ta = _ambient + 273.15;
-            double tw = (_thermal.TryGetValue(target.Id, out var tn) ? tn.T : _ambient) + 273.15;
+            double tw = (_thermal.TryGetValue(target.Id, out var tn) ? TempAt(tn, hit.Body!, hit.Point) : _ambient) + 273.15;   // [e-render-fizik] the spot's
+            _jetSpot[target.Id] = hit.Point;
             double decay = Math.Min(1, 6 * de / h);                      // potential core ≈ 6 exit diameters
             double tJet = ta + (0.9 * t0 - ta) * decay;                  // recovery temperature at the stagnation region
             double mu = SolidGrain.Viscosity(mix, t0), pr = SolidGrain.Prandtl(mix), k = mu * mix.Cp / pr;

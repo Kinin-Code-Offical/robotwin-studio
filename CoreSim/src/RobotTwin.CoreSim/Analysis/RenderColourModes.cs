@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using RobotTwin.CoreSim.Analysis.Recording;
+using RobotTwin.CoreSim.Mechanics;
 
 namespace RobotTwin.CoreSim.Analysis
 {
@@ -131,6 +132,17 @@ namespace RobotTwin.CoreSim.Analysis
         /// <summary>A flexible beam's piece's stress at a time (MPa), or null when it was not recorded.</summary>
         public static double? PieceStress(AnalysisResult r, string objectId, int piece, double time) =>
             ValueAt(r.Channels, r.Channels.Find("flexs/" + objectId + "/" + piece), time);
+
+        /// <summary>
+        /// [e-render-fizik] A part's temperature at a point of it (its object's frame, m) at a time (°C): its recorded field's
+        /// there, between the cells around it; its one recorded temperature for a part without a field; null when neither was recorded.
+        /// </summary>
+        public static double? TemperatureAt(AnalysisResult r, string objectId, Vec3 objectLocal, double time)
+        {
+            foreach (var f in r.HeatFields)
+                if (string.Equals(f.ObjectId, objectId, StringComparison.OrdinalIgnoreCase) && f.Frames.Count > 0) return f.At(objectLocal, time);
+            return Temperature(r, objectId, time);
+        }
 
         /// <summary>A part's or a liquid's temperature at a time (°C), or null when it was not recorded.</summary>
         public static double? Temperature(AnalysisResult r, string objectId, double time) =>

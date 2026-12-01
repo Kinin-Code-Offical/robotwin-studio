@@ -75,6 +75,12 @@ namespace RobotTwin.CoreSim.Analysis
                 var vapour = runner.Physics != null ? new VapourTrack() : null;
                 // [render] and how they press on the parts, for colouring a wetted surface
                 var pressure = liquids.Count > 0 ? new PressureTrack() : null;
+                // [e-render-fizik] the temperature inside each part that has a field, with the liquids' frames
+                var fields = new List<HeatFieldTrack>();
+                if (runner.Physics != null)
+                    foreach (var o in world.Objects)
+                        if (runner.Physics.HeatFieldFrame(o.Id) is { } frame)
+                            fields.Add(new HeatFieldTrack { ObjectId = o.Id, Name = o.Name, Grid = frame.Grid, Offset = frame.Offset, Turn = frame.Turn });
                 // [render] the cables' ropes as simulated, so the replay draws them where they really were
                 var cables = new List<CableTrack>();
                 if (runner.Physics != null)
@@ -93,6 +99,8 @@ namespace RobotTwin.CoreSim.Analysis
                     for (int k = 0; k < liquids.Count; k++) liquids[k].Add(runner.Time, runner.Physics.Liquids[k].Body.Snapshot());
                     vapour?.Add(runner.Time, runner.Physics.Vapour, runner.Physics.Condensate);
                     pressure?.Add(runner.Time, runner.Physics.LiquidPressures());
+                    foreach (var f in fields)
+                        if (runner.Physics.HeatFieldOf(f.ObjectId) is { } field) f.Add(runner.Time, field.T);
                     foreach (var c in cables)
                     {
                         if (runner.Physics.CablePoints(c.CableId) is not { } pts) continue;
@@ -134,6 +142,7 @@ namespace RobotTwin.CoreSim.Analysis
 
                 probe.Detach();
                 result.Liquids.AddRange(liquids);
+                result.HeatFields.AddRange(fields);
                 if (vapour != null && (vapour.Frames.Exists(f => f.Length > 0) || vapour.Drops.Exists(d => d.Length > 0))) result.Vapour = vapour;
                 if (pressure != null && pressure.Frames.Exists(f => f.Length > 0)) result.Pressure = pressure;
                 result.Cables.AddRange(cables);

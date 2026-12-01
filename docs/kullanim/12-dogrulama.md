@@ -174,16 +174,17 @@ Yığında bloklar ikide bir 2 mm kaydırılmıştır, hiçbir arayüz simetrik 
 | Isıtılan plakanın konveksiyon enerji dengesi | 18,797 K | 18,798 K | +0,001 K | +0,005 % | ±2 % |
 | Dünyada 20 mm çelik küp, 80 °C'den 20 °C durgun havada 10 s (toplu ısı dengesi: h 10,45 W/m²K ve ε 0,3 ışınım) | 79,4057 °C | 79,4057 °C | 0 K | 0 % | soğumanın ±%1'i |
 | Kilitli TT motoru 4×AA'da: sargının 130 °C'yi geçip yandığı an (gövde ~14 J/K, havaya ~35 K/W, sargı gövdenin ~45 K üstünde) | ~220 s | 203 s | — | — | 150–600 s |
-| Bardak suyundaki 80 °C'lik çelik blok, 3 s: suyun ve bardağın aldığı ısı / bloğun verdiği (183,2 + 2,5 J / 186,5 J) | 1 | 0,996 | −0,004 | −0,4 % | 0,97–1,0 |
+| Bardak suyundaki 80 °C'lik çelik blok, 3 s: suyun ve bardağın aldığı ısı / bloğun verdiği (196,8 + 4,4 J / 203,3 J; bardağın ısısı hücrelerinin ortalamasından) | 1 | 0,990 | −0,010 | −1,0 % | 0,97–1,0 |
 | Bardaktaki su sütunu 20 °C'den 80 °C'ye ısınınca, 0,9 s: yüksekliğinin oranı / yoğunlukların oranı (Kell: 998,2 / 971,8) | ×1,0272 | ×1,0289 | +0,0017 | +%6 (artışın) | artışın ±%30'u |
-| 99,5 °C'lik bardak suyuna 600 °C'lik çelik blok, 100 °C oda, 3 s: suyun ısınması + bardak + kaynayanın gizli ısısı (193 + 10,1 + 1866 J) / bloğun verdiği (2082 J); su 100,0000 °C'de, 0,827 g kaynadı | 1 | 0,994 | −0,006 | −0,6 % | 0,95–1,0 |
+| 99,5 °C'lik bardak suyuna 600 °C'lik çelik blok, 100 °C oda, 3 s: suyun ısınması + bardak + kaynayanın gizli ısısı (192 + 12,9 + 2087 J) / bloğun verdiği (2291 J); su 99,997 °C'de, 0,537 g kaynadı | 1 | 1,0004 | +0,0004 | +0,04 % | 0,95–1,002 |
 | 10 Ω 2 W direnç 4×AA'da, durgun hava, 240 s: parçanın sıcaklığı, 25 °C + P·R_th (veri sayfası 42,5 K/W) | 148,8 °C | 147,8 °C | −1,0 K | −0,8 % (artışın) | −5 / +3 % |
 | Aynı direnç güçsüz, 80 °C'lik çelik bloğa vidalı, 60 s: parçanın sıcaklığı / dünyadaki gövdesininki | 45,65 °C | 45,42 °C | −0,23 K | — | ±0,5 K |
 | Aynı direnç 4 m/s rüzgârda, 240 s: sıcaklık artışı / durgun havadaki P·R_th (89,7 K / 124,1 K) | < 1 | 0,72 | — | — | 0,5–0,93 |
 | Aynı direnç, 1S LiPo'daki 8520 motorun 55 mm pervanesinin akışında, 60 s: direncin üstündeki hava (disk teorisi v_i…2·v_i) / sıcaklık artışı, aynı hızda rüzgârdakine göre | v_i 5,63…11,3 m/s; 1 | 9,20 m/s; 80,72 / 80,76 K | — | −0,05 % | v_i…2·v_i; ±3 % (durgun hava 97,27 K) |
+| Ucundan 100 °C'lik çelik bloğa tutturulan 150 × 3 × 3 mm alüminyum çubuk, durgun 20 °C hava, dengede: dokuz hücresinin taban yükselişine oranı / kanat profili cosh(m(Lc − x))/cosh(m(Lc − x₀)), m = √(h·P/(k·A)) = 9,43 1/m, Lc = L + A/P | 1,000 … 0,491 | 1,000 … 0,492 | en çok 0,001 | — | ±0,02 |
 | 8520 motor itki standında 55 mm pervaneyle (1,49 A, 3,03 W bakır kaybı), 90 s: sargının gövdeden farkı / bakır kaybı × `rth`'nin sargı payı (10 K/W); sargı 100,2 °C'de dengede | 30,3 K | 30,0 K | −0,3 K | −1 % | ±%20 |
 
-**Test, kaynak, koşullar ve geçerlilik:** `ThermalValidationTests`, `SharedPhysicsTests`, `ThermalWorldTests`, `DeviceHeatTests`. Referanslar: 1B geçici iletimin Fourier serisi çözümü, ısıtılan plakanın enerji dengesi. Geçerlilik: [Isı](../fizik/03-isi.md) bölümünün geçerlilik aralığı.
+**Test, kaynak, koşullar ve geçerlilik:** `ThermalValidationTests`, `SharedPhysicsTests`, `ThermalWorldTests`, `DeviceHeatTests`, `HeatFieldTests`. Referanslar: 1B geçici iletimin Fourier serisi çözümü, ısıtılan plakanın enerji dengesi, kanat denklemi (uçtan taşınımlı, düzeltilmiş boy). Geçerlilik: [Isı](../fizik/03-isi.md) bölümünün geçerlilik aralığı.
 
 ## 4. Aerodinamik ve uçuş
 
@@ -289,13 +290,13 @@ Blok düşerken hücre 3,3 mm'dir ve akış hâlâ gelişmektedir (cisim ivmelen
 | Aynı tekne 10° yatırılmış, 1,2 s: yük tabanda / 60 mm direkte | doğrulur / alabora | 0,6° / 139° | — | — | < 4° / > 45° |
 | 95 °C su bardağının buharı, 20 °C ve %50 oda: en yoğun sis (doymuş havanın oda havasıyla karışma çizgisinin tepesi, gizli ısıyla; üçte bir buhar) | 10,1 g/m³ | 10,0 g/m³ | −0,1 g/m³ | −1 % | ±15 % |
 | Buharın korunumu: buharlaşan = havada + sis + odaya karışan + yoğuşan | 0,093 g | 0,092 g (henüz parsel olmayan 3 mm altı pay bekler) | — | −1 % | ±2 % |
-| Kaynayan suyun üstündeki soğuk çelik kapak, 3 s: gizli ısıdan ısınma / kapağın fazladan ısınması (duyulur ısı da) | 4,04 K | 4,4 K | — | — | ≥ %80'i |
+| Kaynayan suyun üstündeki soğuk çelik kapak, 3 s: gizli ısıdan ısınma / kapağın ortalamasının fazladan ısınması (duyulur ısı da; buharın değdiği yer 42 °C'ye ısınır) | 2,50 K | 2,39 K | — | — | ≥ %80'i |
 | Damla kütlesi (Tate, 2π·l_c·σ·0,6/g) / aralığı (Rayleigh–Taylor 2π√2·l_c), su | 75 mg / 24 mm | 75 mg / 24 mm | — | — | tanım |
 | Furmidge eşiği, çelikteki su (temas açısı 70° ± 10°): dik duvarda kayan damla / Tate kütlesinden (75 mg) önce aktığı eğim | 7 mg / 12° | 7 mg / 12° | — | — | tanım |
 | 5 °C'lik 60 mm çelik blok, 25 °C ve %60 oda, 10 s: çiyin gizli ısısı / kuru odadaki eşine göre fazladan ısınması | eşit | 38,27 / 38,21 J | −0,06 J | −0,2 % | ±10 % |
 | Aynı blok 40 °C'ye ısıtılınca 5 s'de kuruyan çiy (10 µm'lik filmin zaman sabiti ~28 s) | %16 | %16 | — | — | ≥ %10 |
-| 25° eğik soğuk çelik kapak, kaynayan su, 8 s: yoğuşanın alt kenara akan ya da oradan damlayan payı | çoğu | %81 | — | — | ≥ %60 |
-| Kaynayan su ve soğuk kapak, ısıtan blok milyarda bir kelvin farklı beş koşu: 3 s'de / 12 s'de yoğuşan (parçacıklar başka yoldan gider, toplam aynı kalır) | aynı | 0,174–0,176 / 0,654–0,660 g | — | ±1 % | ±15 % |
+| 25° eğik soğuk çelik kapak, 900 °C'lik blokla kaynayan su, 8 s: kapakta yoğuşanın alt kenara akan ya da oradan damlayan payı (bardağın soğuk duvarı da buğulanır) | çoğu | %90 | — | — | ≥ %60 |
+| Kaynayan su ve soğuk kapak, ısıtan blok milyarda bir kelvin farklı beş koşu: 3 s'de / 12 s'de yoğuşan (parçacıklar başka yoldan gider, toplam aynı kalır) | aynı | 0,111–0,114 / 0,272–0,274 g | — | ±1 % | ±15 % |
 | Etil alkol (20 °C) ve su (60 °C) buharı, 0,5 s sonra ortalama düşey hız | çöker / yükselir | −0,009 / +0,043 m/s | — | — | < 0 / > 0,02 |
 
 Bardaktaki suyun başlangıçtaki ortalama hızı, bu testte güçsüz servoya asılı bardağın hafif sallanmasından ve PBF'nin serbest yüzeyindeki birkaç parçacığın titreşiminden gelir; render'ın 0,1 ms adımında sıkışma %0,01'e iner.

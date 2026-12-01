@@ -37,6 +37,12 @@ namespace RobotTwin.CoreSim.Tests
         /// [shared] Hot steel cools by its whole surface against its whole heat capacity: a flexible bar and the same rigid bar,
         /// both at 120 °C in still 20 °C air, lose the same heat (their pieces are one body to the heat model).
         /// </summary>
+        /// <summary>
+        /// The temperature a part's heat gives (°C): its heat over its capacity; [e-render-fizik] a part with a temperature
+        /// field is hotter in its middle than <see cref="WorldPhysics.TemperatureOf"/>'s hottest cell says of the whole of it.
+        /// </summary>
+        private static double Heat(WorldPhysics p, string id) => p.HeatFieldOf(id)?.Mean() ?? p.TemperatureOf(id);
+
         [Fact]
         public void AFlexibleBarCoolsAsTheSameRigidBarDoes()
         {
@@ -47,7 +53,7 @@ namespace RobotTwin.CoreSim.Tests
                 bar.Parameters["temperature"] = "120";
                 var p = WorldPhysics.Build(w, Geometry, null);
                 for (int i = 0; i < 5000; i++) p.Advance(1e-3, null);
-                return 120 - p.TemperatureOf(bar.Id);
+                return 120 - Heat(p, bar.Id);
             }
 
             double rigid = Drop(false), flexible = Drop(true);
@@ -249,7 +255,7 @@ namespace RobotTwin.CoreSim.Tests
             var water = p.Liquids.Single().Body;
             double lost = block.MassKg!.Value * steel.SpecificHeat * (80 - p.TemperatureOf(block.Id));
             double inWater = water.TotalMass * water.Kind.SpecificHeat * (p.TemperatureOf(liquid.Id) - 20);
-            double inGlass = 0.21 * cam.SpecificHeat * (p.TemperatureOf(glass.Id) - 20);
+            double inGlass = 0.21 * cam.SpecificHeat * (Heat(p, glass.Id) - 20);
             _out.WriteLine($"3 s: block −{80 - p.TemperatureOf(block.Id):F3} K ({lost:F1} J), water +{p.TemperatureOf(liquid.Id) - 20:F4} K ({inWater:F1} J), glass +{p.TemperatureOf(glass.Id) - 20:F4} K ({inGlass:F2} J)");
             Assert.True(lost > 50, "the block gives its heat to the water");
             Assert.InRange((inWater + inGlass) / lost, 0.97, 1.0);
@@ -461,7 +467,7 @@ namespace RobotTwin.CoreSim.Tests
             var cam = RobotTwin.CoreSim.Analysis.Fem.StructuralMaterial.For("CAM");
             double lost = block.MassKg!.Value * steel.SpecificHeat * (600 - p.TemperatureOf(block.Id));
             double warmed = mass0 * LiquidKind.Water.SpecificHeat * (water.Temperature - 99.5);
-            double inGlass = 0.21 * cam.SpecificHeat * (p.TemperatureOf(glass.Id) - 99.5);
+            double inGlass = 0.21 * cam.SpecificHeat * (Heat(p, glass.Id) - 99.5);
             double latent = (water.Boiled + water.Evaporated) * LiquidKind.Water.LatentHeat;   // boiled, and evaporated off its surface
             int gone = before - water.Body.Count;
             double vapour = water.Boiled + water.Evaporated;

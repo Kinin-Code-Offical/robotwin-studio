@@ -67,12 +67,24 @@ namespace RobotTwin.CoreSim.Sandbox
 
             /// <summary>[shared] Its surface's conductance to the room in still air (W/K): natural convection and radiation over all of it.</summary>
             public double GStill;
+
+            /// <summary>[e-render-fizik] Its temperature field, or null for a part of one temperature.</summary>
+            public HeatField? Field;
+
+            /// <summary>The links it has (the link, and whether it is its A side).</summary>
+            public readonly List<(ThermalLink Link, bool AtA)> Links = new List<(ThermalLink, bool)>();
+
+            /// <summary>[e-render-fizik] With a field: the links at each of its cells.</summary>
+            public List<(ThermalLink Link, bool AtA)>?[]? CellLinks;
         }
 
         private sealed class ThermalLink
         {
             public ThermalNode A = null!, B = null!;
             public double G;                 // W/K
+
+            /// <summary>[e-render-fizik] The cells of a field part it conducts through (at the joint's anchor); −1 for the whole part.</summary>
+            public int CellA = -1, CellB = -1;
         }
 
         /// <summary>
@@ -165,6 +177,13 @@ namespace RobotTwin.CoreSim.Sandbox
                     battery.Thermal.Set(node.T);
                     _batteryThermal.Add((battery, node));
                 }
+
+                // [e-render-fizik] a part of one solid with no circuit inside: a temperature field over it where its material
+                // and shape ask for one (a plastic part, a long thin metal one); a small or well-conducting part stays one
+                if (node.Devices.Count == 0 && solids.Count == 1 && it.Flex == null && it.Walls == null)
+                    node.Field = BuildHeatField(it.Body, mat, node.Capacity, node.Area);
+                if (node.Field != null)
+                    for (int c = 0; c < node.Field.Count; c++) node.Field.T[c] = node.Field.T0[c] = node.T;
             }
 
             foreach (var j in world.Joints)
@@ -172,11 +191,39 @@ namespace RobotTwin.CoreSim.Sandbox
                 if (j.ObjectB == null || !_thermal.TryGetValue(j.ObjectA, out var a) || !_thermal.TryGetValue(j.ObjectB, out var b)) continue;
                 double fa = Footprint(a), fb = Footprint(b);
                 var fastening = j.Kind == WorldJointKind.Fixed && j.Fastening.Length > 0 ? Fastening.For(j.Fastening) : null;   // [fasten] glue conducts far better than screw heads
-                _thermalLinks.Add(new ThermalLink { A = a, B = b, G = (fastening?.Conductance ?? ContactConductance) * (fastening?.ContactShare ?? ContactShare) * Math.Min(fa, fb) });
+                var link = new ThermalLink { A = a, B = b, G = (fastening?.Conductance ?? ContactConductance) * (fastening?.ContactShare ?? ContactShare) * Math.Min(fa, fb) };
+                // [e-render-fizik] through the cells at the joint's anchor (a rod held at one end is heated at that end)
+                var anchor = new Vec3(j.AnchorX, j.AnchorY, j.AnchorZ);
+                link.CellA = CellOf(a, a.Item.Body, anchor);
+                link.CellB = CellOf(b, b.Item.Body, anchor);
+                _thermalLinks.Add(link);
             }
 
             foreach (var sj in Scene.Joints)
                 if (!double.IsInfinity(sj.BreakForce)) _baseBreak[sj] = sj.BreakForce;
+
+            // each node's links in the order they were made (the sweeps add them in that order); a field's at their cells
+            foreach (var l in _thermalLinks)
+            {
+                Attach(l.A, l, true);
+                Attach(l.B, l, false);
+            }
+        }
+
+        private static void Attach(ThermalNode n, ThermalLink l, bool atA)
+        {
+            n.Links.Add((l, atA));
+            if (n.Field == null) return;
+            int cell = atA ? l.CellA : l.CellB;
+            if (cell < 0)
+            {
+                cell = n.Field.Grid.CellAt(Vec3.Zero);
+                if (atA) l.CellA = cell;
+                else l.CellB = cell;
+            }
+
+            n.CellLinks ??= new List<(ThermalLink, bool)>?[n.Field.Count];
+            (n.CellLinks[cell] ??= new List<(ThermalLink, bool)>()).Add((l, atA));
         }
 
         /// <summary>The motor's inner nodes by its construction (see <see cref="MotorThermal"/>).</summary>
@@ -326,7 +373,10 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>[shared] Sets a part's temperature now, as a heater would bring it there (a test's shortcut).</summary>
         internal void SetTemperature(string objectId, double tempC)
         {
-            if (_thermal.TryGetValue(objectId, out var n)) n.T = n.T0 = tempC;
+            if (!_thermal.TryGetValue(objectId, out var n)) return;
+            n.T = n.T0 = tempC;
+            if (n.Field != null)
+                for (int c = 0; c < n.Field.Count; c++) n.Field.T[c] = n.Field.T0[c] = tempC;
         }
 
         /// <summary>[shared] The thermal resistance (K/W) a part's own parameters state, 0 when it takes its model's default.</summary>
@@ -360,13 +410,16 @@ namespace RobotTwin.CoreSim.Sandbox
             return Math.Max(s.X * s.Y, Math.Max(s.Y * s.Z, s.Z * s.X));
         }
 
-        /// <summary>Temperature of an object (°C): its hottest outer surface (a TT motor's can, not its gearbox); ambient when unknown.</summary>
+        /// <summary>
+        /// Temperature of an object (°C): its hottest outer surface (a TT motor's can, not its gearbox; the hottest cell of a
+        /// part with a temperature field); ambient when unknown.
+        /// </summary>
         public double TemperatureOf(string objectId)
         {
             foreach (var l in _liquids)
                 if (string.Equals(l.Object.Id, objectId, StringComparison.OrdinalIgnoreCase)) return double.IsNaN(l.T) ? Param(l.Object, "temperature", _ambient) : l.T;   // [shared] a liquid's own
             if (!_thermal.TryGetValue(objectId, out var n)) return _ambient;
-            double t = n.T;
+            double t = n.Field?.Hottest ?? n.T;
             foreach (var mt in _motorThermal)
                 if (mt.Mount == n) t = Math.Max(t, mt.Can.T);
             return t;
@@ -395,7 +448,7 @@ namespace RobotTwin.CoreSim.Sandbox
         public double HeatOf(string objectId)
         {
             if (!_thermal.TryGetValue(objectId, out var n)) return 0;
-            double p = n.Power;
+            double p = n.Power + (n.Field?.Local.Sum() ?? 0);
             foreach (var mt in _motorThermal)
                 if (mt.Mount == n) p += mt.Winding.Power + (mt.Can != n ? mt.Can.Power : 0);
             return p;
@@ -446,7 +499,11 @@ namespace RobotTwin.CoreSim.Sandbox
             _thermalPending = 0;
             if (_fastened.Count > 0) WeakenFastenings();   // [fasten] from the temperatures of the last thermal step
 
-            foreach (var n in _thermalNodes) n.Power = sim == null || n.Inner ? 0 : HeatOf(n, sim);
+            foreach (var n in _thermalNodes)
+            {
+                n.Power = sim == null || n.Inner ? 0 : HeatOf(n, sim);
+                if (n.Field != null) Array.Clear(n.Field.Local, 0, n.Field.Count);
+            }
             if (sim != null)
             {
                 foreach (var mt in _motorThermal)
@@ -472,17 +529,27 @@ namespace RobotTwin.CoreSim.Sandbox
                 _bearingHeat[sj.Id] = w;
                 var na = _thermalByBody.TryGetValue(sj.A, out var a) ? a : null;
                 var nb = sj.B != null && _thermalByBody.TryGetValue(sj.B, out var b) ? b : null;
+                // [e-render-fizik] where it turns: the cells at its anchor
+                var atA = sj.A.Position + sj.A.Orientation.Rotate(sj.LocalAnchorA);
+                var atB = sj.B != null ? sj.B.Position + sj.B.Orientation.Rotate(sj.LocalAnchorB) : atA;
                 if (na != null && nb != null)
                 {
-                    na.Power += w / 2;
-                    nb.Power += w / 2;
+                    HeatAt(na, sj.A, atA, w / 2);
+                    HeatAt(nb, sj.B!, atB, w / 2);
                 }
-                else if ((na ?? nb) is { } only) only.Power += w;
+                else if (na != null) HeatAt(na, sj.A, atA, w);
+                else if (nb != null) HeatAt(nb, sj.B!, atB, w);
             }
 
             if (_vessels.Count > 0)
                 foreach (var n in _thermalNodes)
-                    if (!n.Inner) n.Power += TakeGasHeat(n.Item.Object.Id, h) + TakeJetHeat(n.Item.Object.Id, h);   // [gas] hot gas heats the vessel wall, a jet what it hits
+                    if (!n.Inner)
+                    {
+                        n.Power += TakeGasHeat(n.Item.Object.Id, h);   // [gas] hot gas heats the vessel wall
+                        double jet = TakeJetHeat(n.Item.Object.Id, h);   // a jet what it hits, [e-render-fizik] where it hits
+                        if (jet > 0 && n.Field != null && _jetSpot.TryGetValue(n.Item.Object.Id, out var spot)) HeatAt(n, n.Item.Body, spot, jet);
+                        else n.Power += jet;
+                    }
 
             // Convection (natural → forced by the real air speed) and linearised radiation to ambient; [shared] the part of its
             // surface a liquid wets gives its heat to the liquid instead (still water ~500 W/m²K against the air's ~10).
@@ -495,6 +562,9 @@ namespace RobotTwin.CoreSim.Sandbox
                 double hr = n.Material.Emissivity * sigma * (tk * tk + ta * ta) * (tk + ta);
                 double wet = 0;
                 n.Wet.Clear();
+                var field = n.Field;
+                var wetCells = field != null && _liquids.Count > 0 ? new double[field.Count] : null;
+                field?.WetShares.Clear();
                 if (_liquids.Count > 0 && n.Solids.Count > 0)
                 {
                     foreach (var l in _liquids)
@@ -506,10 +576,23 @@ namespace RobotTwin.CoreSim.Sandbox
                         if (!(a > 0)) continue;
                         wet += a;
                         n.Wet.Add((l, LiquidConvection(l.Body.Kind, l.T) * a));
+                        if (field != null) field.WetShares.Add(WetShares(n, l, a, wetCells!));
                     }
                 }
 
                 n.GAmbient = (hc + hr) * Math.Max(0, n.Area - wet);
+                if (field != null)
+                {
+                    // [e-render-fizik] each cell to the room over its dry surface, its radiation at its own temperature
+                    n.GAmbient = 0;
+                    for (int c = 0; c < field.Count; c++)
+                    {
+                        double tc = field.T[c] + 273.15;
+                        double hrc = n.Material.Emissivity * sigma * (tc * tc + ta * ta) * (tc + ta);
+                        field.Air[c] = (hc + hrc) * Math.Max(0, field.Area[c] - (wetCells?[c] ?? 0));
+                        n.GAmbient += field.Air[c];
+                    }
+                }
                 n.Power += RoomDew(n, hc, Math.Max(0, n.Area - wet), h);   // [vapour] the room's moisture: dew on it, or its condensate drying
                 // [shared] as well cooled in still air as its best-rated part says: what its surface's still-air convection and
                 // radiation fall short of are its leads, its board, its mount, which conduct whatever the air does (a draught,
@@ -527,7 +610,11 @@ namespace RobotTwin.CoreSim.Sandbox
             // Backward Euler on the network, Gauss–Seidel sweeps (unconditionally stable). Each sweep solves the same step from
             // T(n): it used the last sweep's T instead, so three sweeps were three steps and every part heated and cooled three
             // times too fast (a 20 mm steel cube in still air lost 1.76 K in 10 s for the 0.60 K its 12.8 W/m²K give).
-            foreach (var n in _thermalNodes) n.T0 = n.T;
+            foreach (var n in _thermalNodes)
+            {
+                n.T0 = n.T;
+                if (n.Field != null) Array.Copy(n.Field.T, n.Field.T0, n.Field.Count);
+            }
             // [shared] a liquid is a node of its own: what it holds (its mass's c_p), its free surface to the air (natural
             // convection and water's radiation, ε 0.95; the surface the area it covers from above: a glass's mouth, a puddle's
             // top. Its volume over its depth fell to 1/50 when a splash threw one particle a metre up)
@@ -561,7 +648,7 @@ namespace RobotTwin.CoreSim.Sandbox
                     double num = l.Capacity / h * l.T0 + l.GAir * _ambient - l.EvaporationHeat, den = l.Capacity / h + l.GAir;
                     foreach (var (n, g) in _liquidWets[l])
                     {
-                        num += g * n.T;
+                        num += g * WetTemperature(n, l);
                         den += g;
                     }
 
@@ -578,24 +665,22 @@ namespace RobotTwin.CoreSim.Sandbox
 
                 foreach (var n in _thermalNodes)
                 {
+                    if (n.Field != null)
+                    {
+                        SweepField(n, h);
+                        continue;
+                    }
+
                     double num = n.Capacity / h * n.T0 + n.Power + (n.GAmbient + n.GRated) * _ambient, den = n.Capacity / h + n.GAmbient + n.GRated;
                     foreach (var (l, g) in n.Wet)
                     {
                         num += g * l.T;
                         den += g;
                     }
-                    foreach (var l in _thermalLinks)
+                    foreach (var (l, atA) in n.Links)
                     {
-                        if (l.A == n)
-                        {
-                            num += l.G * l.B.T;
-                            den += l.G;
-                        }
-                        else if (l.B == n)
-                        {
-                            num += l.G * l.A.T;
-                            den += l.G;
-                        }
+                        num += l.G * (atA ? TempOf(l.B, l.CellB) : TempOf(l.A, l.CellA));
+                        den += l.G;
                     }
 
                     n.T = num / den;
@@ -718,27 +803,35 @@ namespace RobotTwin.CoreSim.Sandbox
         }
 
         /// <summary>Material response to the new temperature: softening events, weaker joints, melting.</summary>
+        private readonly HashSet<SceneJoint> _meltedJoints = new HashSet<SceneJoint>();
+
+        /// <summary>
+        /// The material's state at its hottest place (its one temperature, or its field's hottest cell) and each of its joints
+        /// as strong as the material is where it sits ([e-render-fizik] its cell at the joint's anchor): a PLA bar warmed at one
+        /// end softens and lets go there while the joint at its cold end holds.
+        /// </summary>
         private void Respond(ThermalNode n)
         {
-            string state = n.Material.StateAt(n.T);
+            double hot = n.Field?.Hottest ?? n.T;
+            string state = n.Material.StateAt(hot);
             var o = n.Item.Object;
             if (state != n.State)
             {
                 string mat = n.Material.Name;
                 string msg = state switch
                 {
-                    "yumuşamaya yaklaşıyor" => $"{o.Name} ({mat}) {n.T:0} °C: camsı geçişe ({n.Material.GlassTransition:0} °C) yaklaşıyor, sertliği %{n.Material.ModulusFactor(n.T) * 100:0}'e düştü",
-                    "yumuşadı" => $"{o.Name} ({mat}) {n.T:0} °C: camsı geçişi aştı ve yumuşadı (sertlik %{n.Material.ModulusFactor(n.T) * 100:0}); vidalı/geçme bağlantıları zayıfladı",
-                    "eriyor" => $"{o.Name} ({mat}) {n.T:0} °C: eriyor — bağlantıları artık tutmuyor",
-                    _ => $"{o.Name} ({mat}) soğudu: {n.T:0} °C"
+                    "yumuşamaya yaklaşıyor" => $"{o.Name} ({mat}) {hot:0} °C: camsı geçişe ({n.Material.GlassTransition:0} °C) yaklaşıyor, sertliği %{n.Material.ModulusFactor(hot) * 100:0}'e düştü",
+                    "yumuşadı" => $"{o.Name} ({mat}) {hot:0} °C: camsı geçişi aştı ve yumuşadı (sertlik %{n.Material.ModulusFactor(hot) * 100:0}); vidalı/geçme bağlantıları zayıfladı",
+                    "eriyor" => $"{o.Name} ({mat}) {hot:0} °C: eriyor — bağlantıları artık tutmuyor",
+                    _ => $"{o.Name} ({mat}) soğudu: {hot:0} °C"
                 };
                 string matEn = EventCodes.En(mat);
                 string english = state switch
                 {
-                    "yumuşamaya yaklaşıyor" => Invariant($"{o.Name} ({matEn}) {n.T:0} °C: nearing its glass transition ({n.Material.GlassTransition:0} °C), its stiffness down to {n.Material.ModulusFactor(n.T) * 100:0} %"),
-                    "yumuşadı" => Invariant($"{o.Name} ({matEn}) {n.T:0} °C: past its glass transition and softened (stiffness {n.Material.ModulusFactor(n.T) * 100:0} %); its screwed and press-fit joints weakened"),
-                    "eriyor" => Invariant($"{o.Name} ({matEn}) {n.T:0} °C: melting — its joints no longer hold"),
-                    _ => Invariant($"{o.Name} ({matEn}) cooled: {n.T:0} °C")
+                    "yumuşamaya yaklaşıyor" => Invariant($"{o.Name} ({matEn}) {hot:0} °C: nearing its glass transition ({n.Material.GlassTransition:0} °C), its stiffness down to {n.Material.ModulusFactor(hot) * 100:0} %"),
+                    "yumuşadı" => Invariant($"{o.Name} ({matEn}) {hot:0} °C: past its glass transition and softened (stiffness {n.Material.ModulusFactor(hot) * 100:0} %); its screwed and press-fit joints weakened"),
+                    "eriyor" => Invariant($"{o.Name} ({matEn}) {hot:0} °C: melting — its joints no longer hold"),
+                    _ => Invariant($"{o.Name} ({matEn}) cooled: {hot:0} °C")
                 };
                 string code = state switch
                 {
@@ -748,24 +841,63 @@ namespace RobotTwin.CoreSim.Sandbox
                     _ => EventCodes.MaterialCooled
                 };
                 bool severe = state == "yumuşadı" || state == "eriyor";
-                Scene.Report(new PhysicsEvent(Scene.Time, o.Id, severe ? PhysicsEventKind.BodyBroken : PhysicsEventKind.Impact, code, msg, english, n.T, severe));
+                Scene.Report(new PhysicsEvent(Scene.Time, o.Id, severe ? PhysicsEventKind.BodyBroken : PhysicsEventKind.Impact, code, msg, english, hot, severe));
                 n.State = state;
             }
 
-            double factor = n.Material.YieldFactor(n.T);
             foreach (var sj in Scene.Joints)
             {
                 if (!n.Solids.Contains(sj.A) && (sj.B == null || !n.Solids.Contains(sj.B))) continue;
-                if (_baseBreak.TryGetValue(sj, out double baseForce)) sj.BreakForce = baseForce * Math.Max(0.01, factor);
-                if (state == "eriyor" && !n.Melted && sj.Enabled)
+                double at = TempAtJoint(n, sj);
+                if (_baseBreak.TryGetValue(sj, out double baseForce)) sj.BreakForce = baseForce * Math.Max(0.01, n.Material.YieldFactor(at));
+                if (n.Material.StateAt(at) == "eriyor" && !n.Melted && sj.Enabled && _meltedJoints.Add(sj))
                 {
                     sj.Enabled = false;
                     Scene.Report(new PhysicsEvent(Scene.Time, o.Id, PhysicsEventKind.JointBroken, EventCodes.JointMelted, $"{o.Name}: eriyen malzeme bağlantıyı bıraktı",
-                        $"{o.Name}: the melting material let go of the joint", n.T, true));
+                        $"{o.Name}: the melting material let go of the joint", at, true));
                 }
             }
 
-            if (state == "eriyor") n.Melted = true;
+            if (state == "eriyor" && n.Field == null) n.Melted = true;
+        }
+
+        /// <summary>[e-render-fizik] The cells of a field a liquid wets (its share of the wet area on each), from where its particles touch.</summary>
+        private double[] WetShares(ThermalNode n, LiquidItem l, double area, double[] wetCells)
+        {
+            var f = n.Field!;
+            var share = new double[f.Count];
+            _wetPoints.Clear();
+            l.Body.WetPoints(n.Item.Body, _wetPoints);
+            if (_wetPoints.Count > 0)
+            {
+                foreach (var p in _wetPoints) share[CellOf(n, n.Item.Body, p)] += 1.0 / _wetPoints.Count;
+            }
+            else
+            {
+                double total = f.Area.Sum();
+                for (int c = 0; c < f.Count; c++) share[c] = total > 0 ? f.Area[c] / total : f.Share[c];
+            }
+
+            for (int c = 0; c < f.Count; c++) wetCells[c] += area * share[c];
+            return share;
+        }
+
+        private readonly List<Vec3> _wetPoints = new List<Vec3>();
+
+        /// <summary>The temperature a liquid meets on a part: its wetted cells', each by its share of the wet area.</summary>
+        private static double WetTemperature(ThermalNode n, LiquidItem l)
+        {
+            if (n.Field is not { } f) return n.T;
+            for (int w = 0; w < n.Wet.Count && w < f.WetShares.Count; w++)
+            {
+                if (!ReferenceEquals(n.Wet[w].Liquid, l)) continue;
+                double t = 0;
+                var share = f.WetShares[w];
+                for (int c = 0; c < f.Count; c++) t += share[c] * f.T[c];
+                return t;
+            }
+
+            return n.T;
         }
     }
 }

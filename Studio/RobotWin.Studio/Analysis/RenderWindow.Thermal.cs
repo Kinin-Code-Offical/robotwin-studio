@@ -81,6 +81,10 @@ namespace RobotWin.Studio.Analysis
                 if (double.IsFinite(v)) return v;
             }
 
+            // [e-render-fizik] the part's own temperature field as the run had it, between its cells
+            var heat = _result.HeatFields.FirstOrDefault(x => string.Equals(x.ObjectId, id, StringComparison.OrdinalIgnoreCase) && x.Frames.Count > 0);
+            if (heat != null && heat.At(new Vec3(p.X, p.Y, p.Z), _thermalTime) is var at && double.IsFinite(at)) return at;
+
             if ((_result.Channels.Find("liquid/" + id + "/temp") ?? _result.Channels.Find("pose/" + id + "/temp")) is { } c && _thermalFrame < c.Count && double.IsFinite(c[_thermalFrame])) return c[_thermalFrame];   // [render] a liquid by its own
             return null;
         }

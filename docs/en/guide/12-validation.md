@@ -174,16 +174,17 @@ Every other block of the stack is 2 mm off centre, so no interface is symmetric.
 | Convective energy balance of a heated plate | 18.797 K | 18.798 K | +0.001 K | +0.005 % | ±2 % |
 | A 20 mm steel cube in the world, 10 s from 80 °C in still 20 °C air (lumped heat balance: h 10.45 W/m²K and radiation at ε 0.3) | 79.4057 °C | 79.4057 °C | 0 K | 0 % | ±1 % of the cooling |
 | A stalled TT motor on 4×AA: when its winding passes 130 °C and burns (can ~14 J/K, ~35 K/W to the air, winding ~45 K above the can) | ~220 s | 203 s | — | — | 150–600 s |
-| An 80 °C steel block in a glass of water, 3 s: the heat the water and the glass take over the heat the block gives (183.2 + 2.5 J / 186.5 J) | 1 | 0.996 | −0.004 | −0.4 % | 0.97–1.0 |
+| An 80 °C steel block in a glass of water, 3 s: the heat the water and the glass take over the heat the block gives (196.8 + 4.4 J / 203.3 J; the glass's heat from its cells' mean) | 1 | 0.990 | −0.010 | −1.0 % | 0.97–1.0 |
 | A column of water in a glass warmed from 20 to 80 °C, 0.9 s: its height ratio against the density ratio (Kell: 998.2 / 971.8) | ×1.0272 | ×1.0289 | +0.0017 | +6 % (of the rise) | ±30 % of the rise |
-| A 600 °C steel block dropped into 99.5 °C water in a glass, 100 °C room, 3 s: the water's warming + the glass + the latent heat of what boiled (193 + 10.1 + 1866 J) over the heat the block gives (2082 J); the water at 100.0000 °C, 0.827 g boiled | 1 | 0.994 | −0.006 | −0.6 % | 0.95–1.0 |
+| A 600 °C steel block dropped into 99.5 °C water in a glass, 100 °C room, 3 s: the water's warming + the glass + the latent heat of what boiled (192 + 12.9 + 2087 J) over the heat the block gives (2291 J); the water at 99.997 °C, 0.537 g boiled | 1 | 1.0004 | +0.0004 | +0.04 % | 0.95–1.002 |
 | A 10 Ω 2 W resistor on 4×AA, still air, 240 s: the part's temperature against 25 °C + P·R_th (datasheet 42.5 K/W) | 148.8 °C | 147.8 °C | −1.0 K | −0.8 % (of the rise) | −5 / +3 % |
 | The same resistor unpowered, screwed to an 80 °C steel block, 60 s: the part's temperature against its world body's | 45.65 °C | 45.42 °C | −0.23 K | — | ±0.5 K |
 | The same resistor in a 4 m/s draught, 240 s: its rise over still air's P·R_th (89.7 K / 124.1 K) | < 1 | 0.72 | — | — | 0.5–0.93 |
 | The same resistor in the slipstream of an 8520 motor's 55 mm propeller on a 1S LiPo, 60 s: the air over it (disc theory v_i…2·v_i) / its rise against a draught of that speed | v_i 5.63…11.3 m/s; 1 | 9.20 m/s; 80.72 / 80.76 K | — | −0.05 % | v_i…2·v_i; ±3 % (still air 97.27 K) |
+| A 150 × 3 × 3 mm aluminium rod held at one end in a 100 °C steel block, still 20 °C air, settled: its nine cells' share of the base's rise against the fin's profile cosh(m(Lc − x))/cosh(m(Lc − x₀)), m = √(h·P/(k·A)) = 9.43 1/m, Lc = L + A/P | 1.000 … 0.491 | 1.000 … 0.492 | at most 0.001 | — | ±0.02 |
 | An 8520 motor on a thrust stand with a 55 mm prop (1.49 A, 3.03 W copper loss), 90 s: the winding over the can against the copper loss × the winding's share of `rth` (10 K/W); winding settled at 100.2 °C | 30.3 K | 30.0 K | −0.3 K | −1 % | ±20 % |
 
-**Test, source, conditions and validity:** `ThermalValidationTests`, `SharedPhysicsTests`, `ThermalWorldTests`, `DeviceHeatTests`. References: the Fourier-series solution of 1D transient conduction, the energy balance of a heated plate. Validity: the range of validity in [Heat](../physics/03-heat.md).
+**Test, source, conditions and validity:** `ThermalValidationTests`, `SharedPhysicsTests`, `ThermalWorldTests`, `DeviceHeatTests`, `HeatFieldTests`. References: the Fourier-series solution of 1D transient conduction, the energy balance of a heated plate, the fin equation (with tip convection, corrected length). Validity: the range of validity in [Heat](../physics/03-heat.md).
 
 ## 4. Aerodynamics and flight
 
@@ -289,13 +290,13 @@ While the block falls, the cell is 3.3 mm and the flow is still developing (the 
 | The same hull tipped 10°, 1.2 s: load on its floor / on a 60 mm post | rights itself / capsizes | 0.6° / 139° | — | — | < 4° / > 45° |
 | Steam over a 95 °C glass, room at 20 °C and 50 %: densest mist (the peak of saturated air's mixing line with the room's, latent heat included; a third steam) | 10.1 g/m³ | 10.0 g/m³ | −0.1 g/m³ | −1 % | ±15 % |
 | Vapour conserved: evaporated = in the air + mist + mixed into the room + condensed | 0.093 g | 0.092 g (what is under a 3 mm puff waits) | — | −1 % | ±2 % |
-| A cold steel lid over boiling water, 3 s: warming from the latent heat / the lid's extra warming (sensible heat too) | 4.04 K | 4.4 K | — | — | ≥ 80 % of it |
+| A cold steel lid over boiling water, 3 s: warming from the latent heat / the extra warming of the lid's mean (sensible heat too; where the steam meets it warms to 42 °C) | 2.50 K | 2.39 K | — | — | ≥ 80 % of it |
 | Drop mass (Tate, 2π·l_c·σ·0.6/g) / spacing (Rayleigh–Taylor 2π√2·l_c), water | 75 mg / 24 mm | 75 mg / 24 mm | — | — | definition |
 | Furmidge's threshold, water on steel (contact angle 70° ± 10°): the drop that slides on a wall / the tilt at which it runs before Tate's mass (75 mg) | 7 mg / 12° | 7 mg / 12° | — | — | definition |
 | A 60 mm steel block at 5 °C, 25 °C room at 60 %, 10 s: the dew's latent heat / its extra warming over its twin in a dry room | equal | 38.27 / 38.21 J | −0.06 J | −0.2 % | ±10 % |
 | The same block warmed to 40 °C: the dew dried in 5 s (a 10 µm film's time constant ~28 s) | 16 % | 16 % | — | — | ≥ 10 % |
-| A cold steel lid tilted 25° over boiling water, 8 s: the share of the condensate that ran to its low edge or dripped off it | most | 81 % | — | — | ≥ 60 % |
-| Boiling water under a cold lid, five runs with the heating block a billionth of a kelvin apart: condensed in 3 s / 12 s (the particles take other paths, the totals stay) | the same | 0.174–0.176 / 0.654–0.660 g | — | ±1 % | ±15 % |
+| A cold steel lid tilted 25° over water boiled by a 900 °C block, 8 s: the share of what condensed on the lid that ran to its low edge or dripped off it (the glass's cool wall fogs too) | most | 90 % | — | — | ≥ 60 % |
+| Boiling water under a cold lid, five runs with the heating block a billionth of a kelvin apart: condensed in 3 s / 12 s (the particles take other paths, the totals stay) | the same | 0.111–0.114 / 0.272–0.274 g | — | ±1 % | ±15 % |
 | Ethanol (20 °C) and water (60 °C) vapour, mean vertical speed after 0.5 s | sinks / rises | −0.009 / +0.043 m/s | — | — | < 0 / > 0.02 |
 
 The water's speed just after the start comes from the glass rocking slightly on its unpowered servo in this test and from a few free-surface particles chattering (position-based fluids); at a render's 0.1 ms step the compression drops to 0.01 %.

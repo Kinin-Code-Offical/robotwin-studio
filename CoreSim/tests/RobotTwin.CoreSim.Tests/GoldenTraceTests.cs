@@ -122,14 +122,14 @@ namespace RobotTwin.CoreSim.Tests
                 if (nudge != 0) p.SetTemperature(stone.Id, p.TemperatureOf(stone.Id) + nudge);
                 scenes["steam"] = Run(p, 6.0, 0.5, new (string, double, double, Func<double>)[]
                 {
-                    ("stone T (°C)", 0.1, 2, () => p.TemperatureOf(stone.Id)),
+                    ("stone T (°C)", 0.1, 2, () => Heat(p, stone.Id)),
                     ("water T (°C)", 0.01, 0.2, () => l.Temperature),
                     ("boiled (g)", 0.1, 0.02, () => l.Boiled * 1000),
                     ("evaporated (g)", 0.1, 0.02, () => l.Evaporated * 1000),
                     ("puffs", 0.1, 3, () => p.Vapour.Count),
                     ("condensed (g)", 0.15, 0.02, () => p.VapourFrom(l).Condensed * 1000),
                     ("dripped back (g)", 0.5, 0.16, () => l.Condensed * 1000),   // two of Tate's 75 mg drops
-                    ("lid T (°C)", 0.05, 0.5, () => p.TemperatureOf(lid.Id)),
+                    ("lid T (°C)", 0.05, 0.5, () => Heat(p, lid.Id)),
                     ("particles", 0.02, 30, () => l.Body.Count),
                 });
             }
@@ -155,6 +155,12 @@ namespace RobotTwin.CoreSim.Tests
 
             return Path.Combine(dir?.FullName ?? AppContext.BaseDirectory, "Fixtures", "golden-traces.json");
         }
+
+        /// <summary>
+        /// [e-render-fizik] A part's temperature as its heat gives it (its field's mean): a field's hottest cell is where the
+        /// puffs of steam happened to meet the lid, which a billionth of a kelvin moves; their heat in all it does not.
+        /// </summary>
+        private static double Heat(WorldPhysics p, string id) => p.HeatFieldOf(id)?.Mean() ?? p.TemperatureOf(id);
 
         [Fact]
         public void EveryPlatformTracesTheTemplatesAsWindowsDid()
