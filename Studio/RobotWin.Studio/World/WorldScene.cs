@@ -100,6 +100,18 @@ namespace RobotWin.Studio.World
             MouseUp += OnMouseUp;
             MouseWheel += (_, e) =>
             {
+                // [fir-ortak] Shift+wheel: a brush's strength (the terrain's) or width (the track brush's), not the zoom
+                if ((Keyboard.Modifiers & ModifierKeys.Shift) != 0 && (_terrainEditing || _tapeBrush))
+                {
+                    double k = e.Delta > 0 ? 1.1 : 1 / 1.1;
+                    if (_tapeBrush) TapeWidth = Math.Max(0.005, Math.Min(0.1, TapeWidth * k));
+                    else Brush.Strength = Math.Max(0.02, Math.Min(1, Brush.Strength * k));
+                    BrushChanged?.Invoke();
+                    UpdateHint();
+                    e.Handled = true;
+                    return;
+                }
+
                 _distance = Math.Max(0.05, Math.Min(60, _distance * Math.Pow(0.9986, e.Delta)));
                 UpdateCamera();
             };
@@ -1711,7 +1723,7 @@ namespace RobotWin.Studio.World
                     : $"Kablo: {_pendingPin.Pin} seçildi, ikinci pini tıklayın · Esc: iptal",
                 WorldTool.Joint => "Bağla: seçili nesnenin takılacağı nesneyi tıklayın (servo kolu, motor mili, gövde) · Esc: iptal",
                 WorldTool.Mate => "Hizala: iki parçanın yüzünü ya da eksenini (milin, tekerin yuvarlak yanı) tıklayın, sonra ilişkiyi seçin · Esc: iptal",
-                _ when _tapeBrush => "Pist fırçası: zemine sol tuşla çizin (yumuşatılıp bant olur) · sağ: kaydır · Esc: fırçayı bırak",   // [fir-serit]
+                _ when _tapeBrush => $"Pist fırçası ({TapeWidth * 1000:0} mm): zemine sol tuşla çizin (yumuşatılıp bant olur) · [ ] ya da Shift+teker: genişlik · sağ: kaydır · Esc: fırçayı bırak",   // [fir-serit] [fir-ortak]
                 _ when ReadOnly => "Sol: döndür · sağ: kaydır · teker: yakınlaştır · çift tık: odakla/üstten",
                 _ => "Sol: seç/taşı (Shift: yükseklik, Alt: ızgarasız, Ctrl: seçime ekle) · boşlukta sol: döndür, Shift+sürükle: dikdörtgenle seç · sağ: kaydır · teker: yakınlaştır · çift tık: odakla/üstten"
             };

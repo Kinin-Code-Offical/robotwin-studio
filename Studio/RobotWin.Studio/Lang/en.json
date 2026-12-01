@@ -14455,6 +14455,8 @@
   "{…} nesnenin kütlesi değişti": "{0} objects' mass changed",
   "{…} nesnenin malzemesi değişti": "{0} objects' material changed",
   "Malzeme ({…} gövde)": "Material ({0} bodies)",
-  "Kapatılan açıklamaları geri getir ({…})": "Bring back the put-away explanations ({0})"
+  "Kapatılan açıklamaları geri getir ({…})": "Bring back the put-away explanations ({0})",
+  "Pist fırçası ({…} mm): zemine sol tuşla çizin (yumuşatılıp bant olur) · [ ] ya da Shift+teker: genişlik · sağ: kaydır · Esc: fırçayı bırak": "Track brush ({0} mm): draw on the floor with the left button (smoothed into a tape) · [ ] or Shift+wheel: width · right: pan · Esc: put the brush away",
+  "Pist fırçası: {…} mm bant": "Track brush: {0} mm tape"
  }
 }

@@ -75,6 +75,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Brushes share their controls (0.11's fir-ortak, a step): [ and ] change the terrain brush's radius and the track brush's tape width, and Shift+wheel sets the terrain brush's strength or the tape's width instead of zooming.
 - The World palette's standing explanations (29 paragraphs) are read once and put away with their × for good; Settings brings them back (0.11's u18, first step).
 - Every right-click menu of the app is in one order (0.11's men-ortak): what is particular to the thing clicked first, then cut, copy, paste, duplicate, rename and delete in one block and one order with their shortcuts from one table, then the rest.
 - An object, a sensor or a board the API cannot find is answered with the closest name when one is a slip away ("did you mean 'Kutu'?") and the names there are, so a mistyped or guessed id is put right without asking for the world again; the error's `reason` stays as it was.

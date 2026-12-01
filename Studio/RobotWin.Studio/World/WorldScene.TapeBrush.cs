@@ -32,6 +32,12 @@ namespace RobotWin.Studio.World
             }
         }
 
+        /// <summary>[fir-ortak] The track brush's tape width (m): [ and ] or Shift+wheel change it.</summary>
+        public double TapeWidth { get; set; } = 0.019;
+
+        /// <summary>[fir-ortak] A brush's setting changed from the keyboard or the wheel (the palette shows it again).</summary>
+        public event Action? BrushChanged;
+
         /// <summary>A stroke drawn with the brush, as floor points [x, y] (m), in the order drawn.</summary>
         public event Action<List<double[]>>? TapeDrawn;
 
@@ -82,7 +88,7 @@ namespace RobotWin.Studio.World
             var pts = new List<Point3D>(_tapeStroke.Count);
             foreach (var q in _tapeStroke) pts.Add(new Point3D(q[0], q[1], GroundZAt(q[0], q[1]) + 0.002));
             var ink = new DiffuseMaterial(new SolidColorBrush(Color.FromRgb(0x10, 0x10, 0x12)));
-            _tapeOverlay.Content = new GeometryModel3D(Tube(pts, 0.0095, 6), ink);
+            _tapeOverlay.Content = new GeometryModel3D(Tube(pts, TapeWidth / 2, 6), ink);
         }
     }
 }

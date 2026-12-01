@@ -589,7 +589,7 @@ namespace RobotWin.Studio.Pages
             {
                 var se = env.Sensing ??= new SensingEnvironment { FloorReflectance = 0.3, FloorGloss = 0.02 };
                 if (se.Tapes.Count == 0) se.FloorReflectance = Math.Max(se.FloorReflectance, 0.85);
-                se.Tapes.Add(FloorTape.FromStroke(stroke, "Bant " + (se.Tapes.Count + 1)));
+                se.Tapes.Add(FloorTape.FromStroke(stroke, "Bant " + (se.Tapes.Count + 1), Scene.TapeWidth));
             });
         }
 

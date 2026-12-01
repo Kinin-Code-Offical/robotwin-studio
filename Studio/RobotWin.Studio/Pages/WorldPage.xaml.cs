@@ -121,6 +121,10 @@ namespace RobotWin.Studio.Pages
             Scene.BeginEdit += () => W.BeginWorldChange();
             Scene.EmptyRightClick += ShowAddSearch;   // [men-bos] a right-click on empty room: the Add menu
             Scene.TapeDrawn += OnTapeDrawn;   // [fir-serit] a tape drawn with the track brush (Pages/WorldPage.Sense.cs)
+            Scene.BrushChanged += () =>
+            {
+                if (TabEnv.IsChecked == true) BuildPalette();   // [fir-ortak] the strength or the width set from the wheel, shown
+            };
             Scene.EditCommitted += msg => Commit(msg, rebuild: ResolveMates());   // [mate] a dragged part takes its mated parts along
             Scene.CableRequested += AddCable;
             Scene.JointTargetPicked += OnJointTarget;
@@ -1947,6 +1951,12 @@ namespace RobotWin.Studio.Pages
                     break;
                 case Key.I when mods == ModifierKeys.Control:   // [multiselect] Unity's Select Invert
                     InvertSelection();
+                    break;
+                case Key.OemOpenBrackets when Scene.TapeBrushOn:   // [fir-ortak] the track brush's width, as the terrain brush's radius
+                case Key.OemCloseBrackets when Scene.TapeBrushOn:
+                    Scene.TapeWidth = Math.Max(0.005, Math.Min(0.1, Scene.TapeWidth * (e.Key == Key.OemOpenBrackets ? 1 / 1.25 : 1.25)));
+                    Scene.TapeBrushOn = true;   // the hint again, with the new width
+                    W.Status = Shell.Lang.T($"Pist fırçası: {Scene.TapeWidth * 1000:0} mm bant");
                     break;
                 case Key.A when mods == ModifierKeys.Shift:   // [men-bos] the Add menu, searched by typing
                     ShowAddSearch();
