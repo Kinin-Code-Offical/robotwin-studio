@@ -373,6 +373,12 @@ kartları programları olmadan çalıştırır. Araçlar:
 | `read_sensors` | adıyla sensörler; kameranın karesi PNG resim, derinlik kamerasınınki gri resim olarak döner |
 | `set_actuator` | motor, servo ya da sürücü: gerilim, görev oranı, hız, tork, açı ya da bırakma |
 | `events` | alanıyla arızalar, uyarılar, çarpmalar, kartların iletileri |
+| `save_state`, `restore_state` | koşuyu şimdiki haliyle saklar ve bit bit geri getirir; aynı noktadan başka bir yol denenir |
+| `solver_profile` | koşuyu hangi çözücünün yavaşlattığı: her birinin simülasyon saniyesi başına milisaniyesi ve payı |
+| `run_experiment` | yüklü dünyada tasarlanmış bir deney: etkenler, tohumlu tekrarlar, ölçütleriyle ölçüler; karar ve her koşu |
+| `run_analysis`, `list_channels`, `plot_channels` | bir koşuyu uygulamanın render'ı gibi kaydeder, kanallarını listeler, resim olarak çizer |
+| `render_replay`, `replay_video` | kaydedilen koşunun bir saniyesi resim olarak (bir alanla boyanmış) ya da hareketli GIF olarak |
+| `analysis_report`, `export_report` | kaydedilen koşunun raporları ya da deneyin kararı, oynatma ve grafiklerle tek bir HTML sayfası |
 | `call` | bu API'nin herhangi bir yöntemi, adı ve parametreleriyle |
 
 ## Python, ROS 2, rosbridge

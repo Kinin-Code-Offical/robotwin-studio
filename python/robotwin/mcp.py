@@ -190,6 +190,13 @@ TOOLS: List[Tool] = [
                   "target": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3},
                   "width": {"type": "integer", "minimum": 8, "maximum": 1280}, "height": {"type": "integer", "minimum": 8, "maximum": 960}}, ["time"]),
          lambda sim, a: sim.call("analysis.frame", **_pick(a, "time", "object", "overlay", "output", "eye", "target", "width", "height")), read_only=True),
+    Tool("solver_profile", "See which solver holds the run back",
+         "Each solver's wall-clock milliseconds per simulated second and its share since the world was loaded (or since the "
+         "last call with reset): the boards' firmware, the circuit, and the world's physics as its timers split it (rigid "
+         "bodies, cables, liquids, heat, drives, air and gas, scripts, ranging sensors); the run's speed against the clock. A "
+         "run keeps real time while the milliseconds add up to under 1000.",
+         _schema({"reset": {"type": "boolean"}}),
+         lambda sim, a: sim.call("sim.profile", **_pick(a, "reset")), read_only=True),
     Tool("save_state", "Save the run",
          "Keeps the run as it is now under a name (or a new id): restore_state brings it back to the bit, the boards' "
          "firmware, the physics and everything else, to try another way from the same point.",

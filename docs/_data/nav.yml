@@ -21,6 +21,7 @@ tr:
       - { path: kullanim/12-dogrulama.md, title: 12. Doğrulama, alt: en/guide/12-validation.md }
       - { path: kullanim/13-deneyler.md, title: 13. Deneyler, alt: en/guide/13-experiments.md }
       - { path: kullanim/14-ogrenme-yolu.md, title: 14. Öğrenme yolu, alt: en/guide/14-learning-path.md }
+      - { path: kullanim/15-ai-ajanlari.md, title: 15. AI ajanları, alt: en/guide/15-ai-agents.md }
       - { path: haberler.md, title: Haberler, alt: en/news.md }
   - title: Fizik ve matematik
     items:
@@ -68,6 +69,7 @@ en:
       - { path: en/guide/12-validation.md, title: 12. Validation, alt: kullanim/12-dogrulama.md }
       - { path: en/guide/13-experiments.md, title: 13. Experiments, alt: kullanim/13-deneyler.md }
       - { path: en/guide/14-learning-path.md, title: 14. Learning path, alt: kullanim/14-ogrenme-yolu.md }
+      - { path: en/guide/15-ai-agents.md, title: 15. AI agents, alt: kullanim/15-ai-ajanlari.md }
       - { path: en/news.md, title: News, alt: haberler.md }
   - title: Physics and maths
     items:

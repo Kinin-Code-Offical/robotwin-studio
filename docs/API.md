@@ -454,6 +454,7 @@ The headless simulator starts on the first tool call and stops when the assistan
 | `set_actuator` | a motor, servo or driver: voltage, duty, speed, torque, angle or release |
 | `events` | failures with their area, warnings, collisions, the boards' messages |
 | `save_state`, `restore_state` | keeps the run as it is now and brings it back to the bit, to try another way from the same point |
+| `solver_profile` | which solver holds the run back: each one's milliseconds per simulated second and share |
 | `run_experiment` | a designed experiment on the loaded world: factors, seeded repeats, metrics with their criteria; the verdict and every run |
 | `run_analysis`, `list_channels`, `plot_channels` | records a run as the app's render does, lists its channels, charts them as a picture |
 | `render_replay`, `replay_video` | the recorded run at a second as a picture (painted by a field), or as an animated GIF |

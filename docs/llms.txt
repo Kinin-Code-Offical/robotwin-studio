@@ -1,0 +1,27 @@
+# RobotWin Studio
+
+> A desktop simulator for robotics and electronics (circuit, PCB, firmware, mechanics, world) that also runs headless for programs and AI agents: the same solvers over a JSON-RPC API, a Python package and an MCP server. Early access; Windows app, headless tool on Windows and Linux.
+
+An agent loads a world, steps it with actions and observations, keeps and restores snapshots to the bit, records a run with every channel, renders pictures and videos without a screen, runs designed experiments judged by criteria and theory, and writes HTML reports and JUnit results.
+
+## For AI agents
+
+- [AI agents (guide)](https://kinin-code-offical.github.io/robotwin-studio/en/guide/15-ai-agents): MCP tools, API methods, a whole experiment without the app, good habits
+- [Automation API](https://kinin-code-offical.github.io/robotwin-studio/API): every JSON-RPC method, its parameters and results; the MCP server's tools
+- [Experiments](https://kinin-code-offical.github.io/robotwin-studio/en/guide/13-experiments): factors, seeded repeats, metrics, criteria, theory, reports
+- [Python package](https://github.com/Kinin-Code-Offical/robotwin-studio/blob/main/python/README.md): client, Gymnasium environments, datasets (COCO, YOLO), point clouds, experiments
+- [Paper-drop example](https://github.com/Kinin-Code-Offical/robotwin-studio/blob/main/python/examples/paper_drop.py): an experiment and its video report end to end
+- [Benchmarks](https://github.com/Kinin-Code-Offical/robotwin-studio/blob/main/benchmarks/README.md): worlds with expected results checked against theory
+
+## Guide
+
+- [Getting started](https://kinin-code-offical.github.io/robotwin-studio/en/guide/01-getting-started)
+- [World](https://kinin-code-offical.github.io/robotwin-studio/en/guide/07-world): the world, its render and analyses
+- [Validation](https://kinin-code-offical.github.io/robotwin-studio/en/guide/12-validation): each solver against theory and benchmarks
+- [What's new](https://kinin-code-offical.github.io/robotwin-studio/en/guide/11-whats-new)
+
+## Optional
+
+- [Physics](https://github.com/Kinin-Code-Offical/robotwin-studio/blob/main/docs/en/physics/README.md): the models behind each solver and their limits
+- [Roadmap](https://kinin-code-offical.github.io/robotwin-studio/yol-haritasi/)
+- [Source](https://github.com/Kinin-Code-Offical/robotwin-studio)
