@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **The unit of an STL, OBJ or PLY is asked:** before such a file is imported (in Part or into the World) a small window asks for its unit, shows the size each unit gives, suggests the one that gives a plausible size and warns when the part would be under a millimetre or over 20 metres; an OBJ exported in millimetres no longer comes in as a 50 m part.
 - **Files from older versions are tested as they really are:** every world example and vehicle project as 0.8.0 and 1.7.0 saved them (with those versions' own code, built from their tags) is in the test fixtures; each world opens, runs and saves again with this version, each project opens and passes its circuit check, and a new file format version cannot come without its migration step and the previous version's files.
 - **The render's estimated time:** a line under the render settings says how long the next render will take, from the last render's measured times scaled to the settings now (the recording and the heat with the time, the stress with its solves), part by part; an analysis it did not measure is named rather than guessed.
 - **A hundred-gear train measured:** 100 gears, 20 and 40 teeth in turn, each mesh 98 % efficient. The last gear turns at the product of the ratios to 10⁻⁵, the motor pays the load's torque over 0.98⁹⁹ to 0.01 %, and the train runs steady (d20-7).

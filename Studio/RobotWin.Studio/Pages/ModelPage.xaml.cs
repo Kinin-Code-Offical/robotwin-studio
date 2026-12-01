@@ -739,14 +739,16 @@ namespace RobotWin.Studio.Pages
             {
                 // [occt] STEP / IGES through the Open CASCADE bridge (millimetres in the file, metres here).
                 bool cad = RobotTwin.CoreSim.Libraries.PartModelFiles.IsCad(path);
-                var mesh = cad ? RobotTwin.CoreSim.Libraries.PartModelFiles.LoadMesh(path) : MeshModel.Load(path);
+                // [d10-2] STL, OBJ and PLY carry no unit: asked, with the size it gives and a warning when it is unusual
+                var mesh = RobotWin.Studio.Shell.MeshImportUnits.Load(Owner, path);
+                if (mesh == null) return;
                 if (mesh.TriangleCount == 0) throw new InvalidDataException("Dosyada üçgen yok.");
                 var poly = ModelOps.FromImported(mesh);
                 _ed.AddMeshObject(poly, Path.GetFileNameWithoutExtension(path));
                 var b = poly.Bounds;
                 _ed.Status(cad
                     ? $"{Path.GetFileName(path)}: {mesh.TriangleCount:N0} üçgen → {poly.Faces.Count:N0} yüz, {b.Size.X:0.#} × {b.Size.Y:0.#} × {b.Size.Z:0.#} mm (CAD, Open CASCADE ile ağa çevrildi)"
-                    : $"{Path.GetFileName(path)}: {mesh.TriangleCount:N0} üçgen → {poly.Faces.Count:N0} yüz, {b.Size.X:0.#} × {b.Size.Y:0.#} × {b.Size.Z:0.#} mm (STL mm, OBJ/PLY metre kabul edilir)");
+                    : $"{Path.GetFileName(path)}: {mesh.TriangleCount:N0} üçgen → {poly.Faces.Count:N0} yüz, {b.Size.X:0.#} × {b.Size.Y:0.#} × {b.Size.Z:0.#} mm");
                 _vp.FrameSelected();
             }
             catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is FormatException || ex is NotSupportedException || ex is UnauthorizedAccessException)

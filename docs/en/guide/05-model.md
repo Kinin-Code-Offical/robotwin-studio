@@ -177,7 +177,7 @@ A part in a printed material (PLA, PETG, ABS, nylon) has a **3D printing** secti
 ## Saving and exporting
 
 - The model is saved as a `.rwmodel` file (Ctrl+S).
-- **Import**: STL, OBJ, PLY, COLLADA (`.dae`) and CAD files: STEP (.step, .stp) and IGES (.iges, .igs). CAD files are meshed with Open CASCADE; every body of an assembly comes at its place and in its colour.
+- **Import**: STL, OBJ, PLY, COLLADA (`.dae`) and CAD files: STEP (.step, .stp) and IGES (.iges, .igs). CAD files are meshed with Open CASCADE; every body of an assembly comes at its place and in its colour. STL, OBJ and PLY carry no unit: before the import a small window asks for it (mm, cm, m, in), shows the size each unit gives and suggests the one that gives a plausible size (an OBJ exported in millimetres and read as metres would be a 50 m part); it warns when the part comes out under a millimetre or over 20 metres in the unit chosen. The same is asked when a model is added in the **World**.
 - **Export**: STL (mm), OBJ, PLY and STEP (mm). In STEP the triangles are sewn and, when they close, made a solid body that CAD programs such as SolidWorks, Fusion or FreeCAD open as one. Open (not closed) meshes are warned about. Use STL for 3D printers.
 
 ## Send to the assembly

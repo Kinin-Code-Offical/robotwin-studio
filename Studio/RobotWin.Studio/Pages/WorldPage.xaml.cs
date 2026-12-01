@@ -648,7 +648,9 @@ namespace RobotWin.Studio.Pages
             try
             {
                 // [occt] STEP / IGES through the Open CASCADE bridge, every body at its placement and in its colours
-                var mesh = RobotTwin.CoreSim.Libraries.PartModelFiles.IsCad(dlg.FileName) ? RobotTwin.CoreSim.Libraries.PartModelFiles.LoadMesh(dlg.FileName) : MeshModel.Load(dlg.FileName);
+                // [d10-2] STL, OBJ and PLY carry no unit: asked, with the size it gives and a warning when it is unusual
+                var mesh = Shell.MeshImportUnits.Load(Window.GetWindow(this), dlg.FileName);
+                if (mesh == null) return;
                 EnsureWorld();
                 WorldObject? added = null;
                 Edit("Model eklendi", () => added = World!.AddModel(mesh, Path.GetFileName(dlg.FileName), NewPose()));

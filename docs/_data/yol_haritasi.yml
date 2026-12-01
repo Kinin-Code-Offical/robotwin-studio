@@ -1978,7 +1978,8 @@ asamalar:
     ayrinti: STEP birimini OCCT çeviriyor; STL mm, OBJ/PLY metre sabit sayılıyor. CoreSim'deki MeshUnits arayüzde seçilemiyor; olağan dışı boyuta uyarı yok.
     alan: CAD
     oncelik: P1
-    durum: kismen
+    durum: bitti
+    tarih: 2026-12-01
     dis: '10.2'
     kanit: Studio/RobotWin.Studio/Pages/ModelPage.xaml.cs:749 (STL mm, OBJ/PLY metre kabul edilir)
   - id: d10-3

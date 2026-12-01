@@ -177,7 +177,7 @@ Basılan bir malzemedeki (PLA, PETG, ABS, Naylon) parçanın denetçisinde **3B 
 ## Kaydetme ve dışa aktarma
 
 - Model `.rwmodel` dosyası olarak kaydedilir (Ctrl+S).
-- **İçe aktar:** STL, OBJ, PLY, COLLADA (`.dae`) ve CAD dosyaları: STEP (.step, .stp), IGES (.iges, .igs). CAD dosyaları Open CASCADE ile ağa çevrilir; montajdaki her gövde yerinde ve renginde gelir.
+- **İçe aktar:** STL, OBJ, PLY, COLLADA (`.dae`) ve CAD dosyaları: STEP (.step, .stp), IGES (.iges, .igs). CAD dosyaları Open CASCADE ile ağa çevrilir; montajdaki her gövde yerinde ve renginde gelir. STL, OBJ ve PLY birim taşımaz: içe aktarmadan önce küçük bir pencere birimi sorar (mm, cm, m, inç), her birimle çıkacak boyutu gösterir ve makul boyutu veren birimi önerir (milimetreyle dışa aktarılmış bir OBJ metre sayılırsa 50 m'lik bir parça olur); seçilen birimle parça bir milimetreden küçük ya da 20 metreden büyükse uyarır. Aynısı **Dünya**'da model eklerken de sorulur.
 - **Dışa aktar:** STL (mm), OBJ, PLY ve STEP (mm). STEP'te üçgenler dikilip kapalıysa katı gövdeye çevrilir; SolidWorks, Fusion, FreeCAD gibi CAD programları gövde olarak açar. Açık (kapalı olmayan) ağlar için uyarı verir. 3D yazıcıya göndermek için STL kullanın.
 
 ## Montaja gönder
