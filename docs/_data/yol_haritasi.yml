@@ -2809,9 +2809,11 @@ asamalar:
     ayrinti: Sahnede, PCB'de ve modelleyicide boyayarak çok sayıda nesne ya da yüzey seçmek.
     alan: Fırçalar
     oncelik: P3
-    durum: yapilacak
+    durum: bitti
     kaynak: '15.2'
-    not: '0.11''den taşındı (2 Aralık): başlanmadı; fırçaların ortak denetiminin (fir-ortak) üstüne.'
+    tarih: 2026-12-02
+    kanit: Studio/RobotWin.Studio/World/WorldScene.SelectBrush.cs; 09-kisayollar.md (C)
+    not: '0.11''den taşındı (2 Aralık): başlanmadı; fırçaların ortak denetiminin (fir-ortak) üstüne. 2 Aralık: C seçim fırçasını açıyor; sol sürükleme altından geçtiği nesneleri seçime ekliyor, Ctrl ile çıkarıyor; [ ] ve Shift+teker boyutu (öteki fırçalar gibi), Esc ya da sağ tık bırakıyor.'
   - id: men-ozel
     baslik: Menüyü özelleştirmek
     ayrinti: Sık kullanılanı en üste sabitlemek, kullanılmayanı gizlemek, sırayı değiştirmek; çalışma alanı profiliyle birlikte kaydedilir.

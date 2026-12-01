@@ -966,6 +966,22 @@ namespace RobotWin.Studio.Pages
         /// [k16] --snapshot --fault inspector-tab: a value typed into the selected object's first text field and Tab pressed, as
         /// a person would; the status line then says where the keyboard landed after the inspector was built again.
         /// </summary>
+        /// <summary>[fir-secim] --fault select-brush: the terrain course, a stroke of the selection brush across its middle.</summary>
+        public void SnapshotSelectBrush() =>
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (WorldTemplates.Find("arazi-parkuru") is { } course)
+                {
+                    _main.NewWorld(course.Build());
+                    OnShown();
+                    Scene.FrameAll();
+                }
+
+                Scene.UpdateLayout();
+                Scene.BrushStrokeFraction(0.3, 0.55, 0.7, 0.45);
+                BuildInspector();
+            }), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+
         /// <summary>[baglantilar] --fault joint-highlight: the first joint between two parts, its part selected and the joint shown.</summary>
         public void SnapshotJointHighlight() =>
             Dispatcher.BeginInvoke(new Action(() =>
@@ -1980,6 +1996,14 @@ namespace RobotWin.Studio.Pages
                     break;
                 case Key.I when mods == ModifierKeys.Control:   // [multiselect] Unity's Select Invert
                     InvertSelection();
+                    break;
+                case Key.C when mods == ModifierKeys.None && Scene.Tool == RobotWin.Studio.World.WorldTool.Select && !Scene.TapeBrushOn:   // [fir-secim] the selection brush
+                    Scene.SelectBrushOn = !Scene.SelectBrushOn;
+                    break;
+                case Key.OemOpenBrackets when Scene.SelectBrushOn:   // [fir-secim] the selection brush's size, as the others'
+                case Key.OemCloseBrackets when Scene.SelectBrushOn:
+                    Scene.SelectBrushRadius = Math.Max(8, Math.Min(300, Scene.SelectBrushRadius * (e.Key == Key.OemOpenBrackets ? 1 / 1.25 : 1.25)));
+                    Scene.SelectBrushOn = true;   // the circle and the hint again, at the new size
                     break;
                 case Key.OemOpenBrackets when Scene.TapeBrushOn:   // [fir-ortak] the track brush's width, as the terrain brush's radius
                 case Key.OemCloseBrackets when Scene.TapeBrushOn:

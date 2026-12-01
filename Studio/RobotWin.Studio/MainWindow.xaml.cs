@@ -1050,6 +1050,7 @@ namespace RobotWin.Studio
             if (fault == "add-search") _world.SnapshotAddSearch();   // [men-bos] the World's Add menu, searched
             if (fault == "tape-brush") _world.SnapshotTapeBrush();   // [fir-serit] a tape drawn with the track brush
             if (fault == "joint-highlight") _world.SnapshotJointHighlight();   // [baglantilar] a joint row clicked
+            if (fault == "select-brush") _world.SnapshotSelectBrush();   // [fir-secim] a stroke of the selection brush
 
             if (fault == "check-notice")
             {
