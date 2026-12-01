@@ -47,13 +47,15 @@ namespace RobotTwin.CoreSim.Tests
 
             private async Task Serve()
             {
-                var ctx = await _http.GetContextAsync();
-                var ws = await ctx.AcceptWebSocketAsync(null);
-                _socket = ws.WebSocket;
                 var buffer = new byte[65536];
                 var text = new StringBuilder();
+                // the wait for the client inside the guard too: a server stopped before anyone came aborted it on this
+                // thread, unhandled, and took the whole test run down with it (seen on a Windows CI machine)
                 try
                 {
+                    var ctx = await _http.GetContextAsync();
+                    var ws = await ctx.AcceptWebSocketAsync(null);
+                    _socket = ws.WebSocket;
                     while (_socket.State == WebSocketState.Open)
                     {
                         var r = await _socket.ReceiveAsync(new ArraySegment<byte>(buffer), CancellationToken.None);
@@ -64,7 +66,7 @@ namespace RobotTwin.CoreSim.Tests
                         text.Clear();
                     }
                 }
-                catch (Exception ex) when (ex is WebSocketException || ex is HttpListenerException || ex is ObjectDisposedException)
+                catch (Exception ex) when (ex is WebSocketException || ex is HttpListenerException || ex is ObjectDisposedException || ex is InvalidOperationException)
                 {
                 }
             }

@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A test run that could crash:** the ROS bridge tests' stand-in server, stopped before a client came, aborted its wait on its own thread unhandled and took the whole test run down (seen on a Windows CI machine); the wait is guarded too.
 - **The version a file records:** every project, world and part file recorded "1.4" (a constant from the 1.x numbering) as the version that wrote it; it now records the running one (0.10.0 …).
 - **A board's code in a saved project:** a board given only its built code (`blink.hex`) read back with no code, its empty sketch written over it; the board's identity and the build's toolchain were not saved, so code lost its board when the board was renamed after a save.
 
