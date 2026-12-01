@@ -127,6 +127,8 @@ nokta bulutunu Point Cloud Library'nin PCD biçiminde (ASCII ya da ikili), `lida
 | `firmware_serial.py` | Gerçek Arduino yazılımı, seri çıktı, pinlerle devralma |
 | `export_urdf.py` | Robotun URDF'si |
 | `paper_drop.py` | A4 kâğıt düşürme deneyi baştan sona: üç eğim, kabul ölçütleri, videolu HTML rapor |
+| `build_circuit.py` | Devreyi API'den pinden pine kurmak: netlist, koşu, Ohm yasası, .rwproj, iki sürümün farkı |
+| `optimize_drop.py` | Tasarım optimizasyonu: CMA-ES ve Bayes ile bırakma yüksekliği, serbest düşüşle karşılaştırma, kısıtlı en büyükleme |
 
 ### Testler
 
