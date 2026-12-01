@@ -1,0 +1,46 @@
+using System.Text.Json.Nodes;
+using RobotTwin.CoreSim.Automation;
+using Xunit;
+
+namespace RobotTwin.CoreSim.Tests
+{
+    /// <summary>
+    /// [api-fields] A mistyped field of an edit ("positon") or a mistyped parameter of a part ("resistanse") is refused with
+    /// the likely name, where it was quietly left out: the box fell from the floor instead of 1 m, the resistor kept 10 kΩ.
+    /// Found by building worlds and circuits through the API against the outside review's "parameter syntax" slips.
+    /// </summary>
+    public class ApiFieldsTests
+    {
+        private static JsonObject Request(ApiSession s, string method, string paramsJson)
+        {
+            string line = "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"" + method + "\",\"params\":" + paramsJson + "}";
+            return JsonNode.Parse(s.Handle(line)!)!.AsObject();
+        }
+
+        private static string Error(ApiSession s, string method, string paramsJson)
+        {
+            var r = Request(s, method, paramsJson);
+            Assert.True(r["error"] != null, method + " should be refused: " + paramsJson);
+            Assert.Equal("invalid_param", (string)r["error"]!["data"]!["reason"]!);
+            return (string)r["error"]!["message"]!;
+        }
+
+        [Fact]
+        public void AMistypedFieldOrParameterIsRefusedWithTheLikelyName()
+        {
+            using var w = new ApiSession();
+            Assert.Null(Request(w, "world.load", "{\"example\":\"empty\",\"firmware\":false}")["error"]);
+            Assert.Contains("did you mean 'position'?", Error(w, "world.edit", "{\"ops\":[{\"op\":\"add_body\",\"shape\":\"box\",\"positon\":[0,0,1]}]}"));
+            Assert.Contains("did you mean 'awg'?", Error(w, "world.edit", "{\"ops\":[{\"op\":\"add_part\",\"part\":\"bat-9v\",\"name\":\"P\"},{\"op\":\"connect\",\"a\":\"P:+\",\"b\":\"P:-\",\"agw\":22}]}"));
+            Assert.Contains("did you mean 'capacity'?", Error(w, "world.edit", "{\"ops\":[{\"op\":\"add_part\",\"part\":\"bat-9v\",\"params\":{\"capacit\":\"0.5\"}}]}"));
+            Assert.Null(Request(w, "world.edit", "{\"ops\":[{\"op\":\"add_part\",\"part\":\"bat-9v\",\"position\":[0,0,0.1],\"params\":{\"capacity\":\"0.5\"}}]}")["error"]);
+
+            using var c = new ApiSession();
+            Assert.Null(Request(c, "circuit.new", "{}")["error"]);
+            Assert.Contains("did you mean 'resistance'?", Error(c, "circuit.edit", "{\"ops\":[{\"op\":\"add_part\",\"part\":\"resistor\",\"params\":{\"resistanse\":\"1k\"}}]}"));
+            Assert.Contains("did you mean 'ref'?", Error(c, "circuit.edit", "{\"ops\":[{\"op\":\"add_part\",\"part\":\"resistor\",\"reff\":\"R9\"}]}"));
+            // a field far from every parameter is the user's own and kept
+            Assert.Null(Request(c, "circuit.edit", "{\"ops\":[{\"op\":\"add_part\",\"part\":\"resistor\",\"params\":{\"resistance\":\"1k\",\"supplier_note\":\"stock\"}}]}")["error"]);
+        }
+    }
+}

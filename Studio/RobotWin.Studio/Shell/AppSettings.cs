@@ -81,6 +81,9 @@ namespace RobotWin.Studio.Shell
         /// </summary>
         public bool UiScaleAuto { get; set; } = true;
 
+        /// <summary>[ui-ikon-yazi] Words beside the toolbars' icons (Shell/ToolbarLabels.cs); the Yeni başlayan workspace turns it on.</summary>
+        public bool ToolbarLabels { get; set; }
+
         /// <summary>Particle effects (smoke, sparks, fire) in 2D and 3D.</summary>
         public bool Effects { get; set; } = true;
 

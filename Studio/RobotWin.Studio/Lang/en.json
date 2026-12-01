@@ -10442,7 +10442,12 @@
   "Kaynağa döndür": "Revert to source",
   "Robotun değerlerine döndürüldü": "Reverted to the robot's values",
   "Bu parçanın dünyada değişen değerlerini robotundakilere döndürür": "Puts the values changed on this part in the world back to its robot's",
-  "otomatik": "automatic"
+  "otomatik": "automatic",
+  "Yeni başlayan": "Beginner",
+  "Sahne, altta sensör kayıtları ve analiz penceresi: koşuyu ölçme, grafikler ve rapor": "Scene, the sensors' log below and the analysis window: measuring a run, charts and the report",
+  "İlk adımlar: devre sayfası, araç çubuklarında simgelerin yanında yazıları; Ayarlar'dan kapatılır": "First steps: the circuit page, words beside the toolbars' icons; turned off in Settings",
+  "Araç çubuklarında simgelerin yanında yazı": "Words beside the toolbars' icons",
+  "Yeni başlayanlar için: her simgenin yanında kısa adı (Yeni başlayan çalışma alanında açık).": "For newcomers: each icon's short name beside it (on in the Beginner workspace)."
  },
  "patterns": {
   "'{…}' çalışma alanı silindi": "Workspace '{0}' deleted",

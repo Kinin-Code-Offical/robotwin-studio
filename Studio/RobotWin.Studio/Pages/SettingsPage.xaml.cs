@@ -144,6 +144,11 @@ namespace RobotWin.Studio.Pages
             Card("Arayüz", "Boyut ve göstergeler.", c =>
             {
                 // [uiscale] 0 stands for automatic: proportional to the window
+                c.Children.Add(Toggle("Araç çubuklarında simgelerin yanında yazı", S.ToolbarLabels, v =>
+                {
+                    S.ToolbarLabels = v;
+                    (Window.GetWindow(this) as MainWindow)?.ShowToolbarLabels();
+                }, "Yeni başlayanlar için: her simgenin yanında kısa adı (Yeni başlayan çalışma alanında açık)."));
                 c.Children.Add(Choice("Arayüz ölçeği", new[] { ("Otomatik", 0.0), ("%75", 0.75), ("%90", 0.9), ("%100", 1.0), ("%110", 1.1), ("%125", 1.25), ("%150", 1.5) }, S.UiScaleAuto ? 0.0 : S.UiScale, v =>
                 {
                     S.UiScaleAuto = v <= 0;

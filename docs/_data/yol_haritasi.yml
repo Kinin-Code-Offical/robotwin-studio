@@ -2664,8 +2664,11 @@ asamalar:
     ayrinti: Yeni başlayanlar için simgelerin yanında kısa yazı; Başlangıç profilinde açık.
     alan: Arayüz
     oncelik: P3
-    durum: yapilacak
+    durum: bitti
     kaynak: '15.1'
+    tarih: 2026-12-02
+    kanit: Studio/RobotWin.Studio/Shell/ToolbarLabels.cs, Studio/RobotWin.Studio/Shell/AppSettings.cs (ToolbarLabels)
+    not: '2 Aralık: Ayarlar''daki anahtar ya da Yeni başlayan çalışma alanı sayfaların yatay araç çubuklarındaki her simge düğmesinin yanına kısa adını koyuyor (ipucunun kısayoldan önceki kısmı); başlık çubuğu ve dikey araç şeritleri simgeli kalıyor; kapatınca yazılar kalkıyor.'
   - id: fir-ortak
     baslik: Bütün fırçalar için ortak denetim
     ayrinti: Bugün fırça yalnız arazide. Yarıçap [ ] ile, güç Shift+tekerlek ile, düşüş eğrisinin önizlemesi, kayıtlı fırça ayarları ve kalem basıncı.
@@ -2789,9 +2792,11 @@ asamalar:
     ayrinti: Yedi hazır alan var (Devre, Ölçüm, Kod, PCB, Mekanik, Dünya, Dünya simülasyonu) ve kullanıcı düzenleri; analiz önayarı ve 'Başlangıç' profili (8.2) yok
     alan: Arayüz
     oncelik: P1
-    durum: kismen
+    durum: bitti
     dis: '14.3'
-    kanit: Studio/RobotWin.Studio/Shell/WorkspaceProfiles.cs:36-42
+    tarih: 2026-12-02
+    kanit: Studio/RobotWin.Studio/Shell/WorkspaceProfiles.cs (Analiz, Yeni başlayan), Studio/RobotWin.Studio/MainWindow.Workspaces.cs
+    not: '2 Aralık: hazır çalışma alanlarına Analiz (Dünya, altta sensör kayıtları, analiz penceresi açılır) ve Yeni başlayan (devre sayfası, araç çubuklarında simgelerin yanında yazılar) eklendi; dokuz hazır alan ve kullanıcı düzenleri.'
   - id: d14-14
     baslik: Grafiklerde yakınlaştırma, imleç, işaret, FFT ve karşılaştırma
     ayrinti: Osiloskopta imleç, matematik, REF ve maske, Render'da tezgâh karşılaştırması var; FFT hiçbir grafikte yok, Render grafiklerinde yakınlaştırma ve işaret yok

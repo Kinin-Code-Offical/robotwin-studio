@@ -29,7 +29,10 @@ namespace RobotWin.Studio.Shell
         /// tool strips ("id=open|folded|closed,…"): as Fusion's workspaces change the toolbar, designing opens the tools,
         /// measuring and running fold them to their handle out of the way.
         /// </summary>
-        public sealed record Builtin(string Name, string Page, string Description, bool Bottom = false, string? Tab = null, string? Strips = null);
+        /// <param name="Opens">[d14-3] A window it opens with it: "analysis" (the analysis and render window).</param>
+        /// <param name="Labels">[ui-ikon-yazi] It turns the toolbars' words on (true) or leaves them as they are (null).</param>
+        public sealed record Builtin(string Name, string Page, string Description, bool Bottom = false, string? Tab = null, string? Strips = null,
+            string? Opens = null, bool? Labels = null);
 
         public static IReadOnlyList<Builtin> Builtins { get; } = new[]
         {
@@ -39,7 +42,11 @@ namespace RobotWin.Studio.Shell
             new Builtin("PCB", "pcb", "Kart yerleşimi, yönlendirme ve DRC; araç şeridi açık", Strips: "tools=open,draw=closed"),
             new Builtin("Mekanik", "model", "Parça modelleme; araç şeridi açık", Strips: "tools=open"),
             new Builtin("Dünya", "world", "Sahne, palet ve denetçi; araçlar, ızgara ve yakalama açık: dünyayı kurma", false, null, "tools=open,grid=open"),
-            new Builtin("Dünya simülasyonu", "world", "Sahne ve altta kablolar ve ölçümler; araçlar katlı, ızgara kapalı: çalışan dünyayı izleme", true, "cables", "tools=folded,grid=closed")
+            new Builtin("Dünya simülasyonu", "world", "Sahne ve altta kablolar ve ölçümler; araçlar katlı, ızgara kapalı: çalışan dünyayı izleme", true, "cables", "tools=folded,grid=closed"),
+            // [d14-3] measuring a run and reporting it: the sensors' log below, the analysis window beside
+            new Builtin("Analiz", "world", "Sahne, altta sensör kayıtları ve analiz penceresi: koşuyu ölçme, grafikler ve rapor", true, "sensors", "tools=folded,grid=closed", Opens: "analysis"),
+            // [d14-3] [ui-ikon-yazi] someone new: the circuit first, words beside every toolbar icon
+            new Builtin("Yeni başlayan", "schematic", "İlk adımlar: devre sayfası, araç çubuklarında simgelerin yanında yazıları; Ayarlar'dan kapatılır", Strips: "tools=open,draw=closed", Labels: true)
         };
 
         private static readonly string? TestPath = Environment.GetEnvironmentVariable("ROBOTWIN_WORKSPACES");

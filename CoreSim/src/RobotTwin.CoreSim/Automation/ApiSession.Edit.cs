@@ -98,6 +98,7 @@ namespace RobotTwin.CoreSim.Automation
         private JsonNode? EditOne(WorldDocument doc, JsonObject op)
         {
             string kind = J.ReqStr(op, "op");
+            if (EditFields.TryGetValue(kind, out var fields)) ApiException.OnlyFields(op, "'" + kind + "'", fields);   // [api-fields]
             switch (kind)
             {
                 case "add_part":
@@ -305,6 +306,24 @@ namespace RobotTwin.CoreSim.Automation
             return pose;
         }
 
+        /// <summary>[api-fields] The fields each edit reads; any other is refused (a typo was quietly left out).</summary>
+        private static readonly Dictionary<string, string[]> EditFields = new Dictionary<string, string[]>(StringComparer.Ordinal)
+        {
+            ["add_part"] = new[] { "op", "part", "name", "fixed", "mass_g", "material", "position", "rpy_deg", "params" },
+            ["add_body"] = new[] { "op", "shape", "size", "name", "fixed", "mass_g", "material", "position", "rpy_deg", "params" },
+            ["move"] = new[] { "op", "id", "position", "rpy_deg" },
+            ["set"] = new[] { "op", "id", "name", "fixed", "mass_g", "material", "position", "rpy_deg", "params" },
+            ["remove"] = new[] { "op", "id" },
+            ["connect"] = new[] { "op", "a", "b", "awg", "color", "length" },
+            ["disconnect"] = new[] { "op", "cable" },
+            ["add_robot"] = new[] { "op", "path", "position", "rpy_deg", "yaw_deg", "name" },
+            ["refresh_robot"] = new[] { "op", "robot" },
+            ["remove_robot"] = new[] { "op", "robot" },
+            ["unlink_robot"] = new[] { "op", "robot" },
+            ["revert"] = new[] { "op", "id", "field" },
+            ["refresh_board"] = new[] { "op", "board" },
+        };
+
         /// <summary>What add_part, add_body and set share: the name, fixed or free, the mass, the material and the parameters.</summary>
         private static void Common(WorldDocument doc, WorldObject o, JsonObject op)
         {
@@ -322,6 +341,8 @@ namespace RobotTwin.CoreSim.Automation
             if (J.Get(op, "params") is { } raw)
             {
                 if (!(raw is JsonObject ps)) throw ApiException.BadParam("params", "expected {name: value}");
+                if (o.PartId != null && PartLibrary.Default.Find(o.PartId) is { } def)
+                    ApiException.TypoInParams(ps, def.Id, def.Parameters.Select(x => x.Key).ToList());   // [api-fields]
                 foreach (var kv in ps)
                 {
                     if (kv.Value == null) o.Parameters.Remove(kv.Key);   // null takes a parameter off

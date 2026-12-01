@@ -30,6 +30,13 @@ namespace RobotWin.Studio
                     host.Apply();
                 }
 
+                if (b.Labels is bool labels)
+                {
+                    AppSettings.Current.ToolbarLabels = labels;   // [ui-ikon-yazi]
+                    ShowToolbarLabels();
+                }
+
+                if (b.Opens == "analysis") _world.OpenAnalysis();   // [d14-3]
                 name = b.Name;
             }
             else if (WorkspaceProfiles.Find(name) is { } p)
@@ -65,6 +72,24 @@ namespace RobotWin.Studio
             foreach (var kv in p.Strips)
                 if (StripsOf(kv.Key) is { } host && host.LoadLayout(kv.Value)) host.Apply();
             Navigate(p.Page);
+        }
+
+        private bool _labelsShown;
+
+        /// <summary>[ui-ikon-yazi] The toolbars' words as the setting says, on the page now on screen (after its layout).</summary>
+        public void ShowToolbarLabels()
+        {
+            bool on = AppSettings.Current.ToolbarLabels;
+            if (!on && !_labelsShown) return;   // never put on: nothing to take off
+            _labelsShown = on;
+            // the pages' own bars only: the title bar keeps its icons (its window buttons above all)
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (on) ToolbarLabels.Apply(PageHost, true);
+                else
+                    foreach (var page in new FrameworkElement[] { _home, _schematic, _pcb, _code, _model, _world })
+                        ToolbarLabels.Apply(page, false);
+            }), System.Windows.Threading.DispatcherPriority.Loaded);
         }
 
         /// <summary>A page's tool strips over its canvas (the Kod page has none).</summary>

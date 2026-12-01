@@ -673,6 +673,7 @@ namespace RobotWin.Studio
             }
 
             _current = page;
+            ShowToolbarLabels();   // [ui-ikon-yazi] the page's toolbars as the setting says
             var target = _pages[page];
             PageHost.Content = target;
             UpdateNav(page);

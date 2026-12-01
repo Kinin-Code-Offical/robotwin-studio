@@ -113,6 +113,35 @@ namespace RobotTwin.CoreSim.Automation
             return d[a.Length, b.Length];
         }
 
+        /// <summary>
+        /// [api-fields] An edit's fields against the ones it reads: a field it does not know ("positon") is refused, naming
+        /// the likely one and the ones it takes, where before it was quietly left out and the edit did something else.
+        /// </summary>
+        public static void OnlyFields(JsonObject op, string what, params string[] known)
+        {
+            foreach (var kv in op)
+            {
+                if (Array.IndexOf(known, kv.Key) >= 0) continue;
+                string? close = Closest(kv.Key, known);
+                throw BadParam(kv.Key, "not a field of " + what + (close != null ? " — did you mean '" + close + "'?" : string.Empty)
+                                       + " (its fields: " + string.Join(", ", known) + ")");
+            }
+        }
+
+        /// <summary>
+        /// [api-fields] A part's parameters as typed: a name that is not one of its parameters but a slip away from one
+        /// ("resistanse") is refused, naming it; a name far from all of them is kept (a field of the user's own).
+        /// </summary>
+        public static void TypoInParams(JsonObject ps, string part, IReadOnlyList<string> known)
+        {
+            foreach (var kv in ps)
+            {
+                if (known.Any(k => string.Equals(k, kv.Key, StringComparison.OrdinalIgnoreCase))) continue;
+                if (Closest(kv.Key, known) is { } close)
+                    throw BadParam("params." + kv.Key, "not a parameter of " + part + " — did you mean '" + close + "'? (its parameters: " + string.Join(", ", known) + ")");
+            }
+        }
+
         public static ApiException BadParam(string name, string why) => new ApiException(InvalidParams, "'" + name + "': " + why, null, name);
     }
 

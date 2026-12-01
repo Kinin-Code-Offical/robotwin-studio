@@ -113,6 +113,7 @@ namespace RobotTwin.CoreSim.Automation
             var lib = _host.Library;
             var doc = pkg.Schematic;
             string kind = J.ReqStr(op, "op");
+            if (CircuitFields.TryGetValue(kind, out var fields)) ApiException.OnlyFields(op, "'" + kind + "'", fields);   // [api-fields]
             switch (kind)
             {
                 case "add_part":
@@ -265,10 +266,24 @@ namespace RobotTwin.CoreSim.Automation
             }
         }
 
+        /// <summary>[api-fields] The fields each circuit edit reads; any other is refused (a typo was quietly left out).</summary>
+        private static readonly Dictionary<string, string[]> CircuitFields = new Dictionary<string, string[]>(StringComparer.Ordinal)
+        {
+            ["add_part"] = new[] { "op", "part", "ref", "x", "y", "rotation", "params" },
+            ["set"] = new[] { "op", "ref", "new_ref", "x", "y", "rotation", "params" },
+            ["remove"] = new[] { "op", "ref" },
+            ["connect"] = new[] { "op", "a", "b", "net" },
+            ["net"] = new[] { "op", "pins", "pin", "name" },
+            ["disconnect"] = new[] { "op", "pin" },
+            ["firmware"] = new[] { "op", "board", "hex", "source", "file_name", "path" },
+        };
+
         private static void SetParams(SchematicPart part, JsonObject op)
         {
             if (!(J.Get(op, "params") is { } raw)) return;
             if (!(raw is JsonObject ps)) throw ApiException.BadParam("params", "expected {name: value}");
+            if (PartLibrary.Default.Find(part.PartId) is { } def)
+                ApiException.TypoInParams(ps, part.RefDes + " (" + def.Id + ")", def.Parameters.Select(x => x.Key).ToList());   // [api-fields]
             foreach (var kv in ps)
             {
                 if (kv.Value == null) part.Parameters.Remove(kv.Key);   // null takes an override off: the preset's or the part's value again
