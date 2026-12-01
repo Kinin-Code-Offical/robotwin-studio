@@ -2,6 +2,38 @@
 
 Her sürümde neyin geldiği, neyin değiştiği ve neyin düzeltildiği. Uygulama güncellendikten sonraki ilk açılışta başlangıç sayfası bu sürümün yeniliklerini gösterir; bu sayfaya her zaman **Yardım → 11. Yenilikler** ile ulaşabilirsiniz. Tüm teknik ayrıntılar (İngilizce): [CHANGELOG.md](https://github.com/Kinin-Code-Offical/robotwin-studio/blob/main/CHANGELOG.md).
 
+## 0.9.0 — 1 Aralık 2026 (Erken erişim)
+
+**Doğruluk ve görünürlük: her arıza görünür, her giriş doğrulanır, belgeler uygulamayla aynı adları kullanır.**
+
+### Yenilikler
+
+- **Tek arıza modeli:** yanan devre parçası, kopan kablo, STOP ya da FAULT'a düşen PLC, arızaya geçen makine, kopan eklem ya da parça, duran çözücü aynı yoldan geçer: **Olaylar**'da arıza olarak yazılır, nesnesini bir sonraki çalıştırmaya dek işaretler (yanan parça kömürleşir, öteki arızalar kırmızı yanıp söner; sahne ağacında ve denetçide nedeni), **Sorunlar**'da **Çalışmadaki arızalar** altında listelenir ve **Arıza olunca simülasyonu duraklat** açıksa türü ne olursa olsun zamanı durdurur. API'de aynı arızalar alanıyla (`circuit`, `cable`, `machine`, `mechanics`, `vehicle`, `solver`) `failure` olayı olarak, `sim.status`'ta `faults` listesi olarak gelir.
+- **Olay listesi düzenli:** her satırın noktası türünü söyler; listenin üstündeki düğmeler her türü sayısıyla gizler ya da gösterir, satırlar kaynağa göre gruplanır, kutuda aranır; bir arıza satırı arızalı nesneyi seçer.
+- **Her sayı kutusu aynı kuralla okur:** sayı, hesap, elektriksel birimlerde SI öneki ("4k7", "100n", "3V3") ve ardından birim; ondalık ayırıcı nokta da virgül de olur, binlik ayırıcı yoktur. Okunamayan, sonsuz, akla yatmayacak büyüklükte ya da aralık dışı bir değer sessizce alınmaz: kutunun altında nedeni yazar ("En çok 50 m olabilir."), değer sınıra çekilmez; yazarken değerin nasıl okunduğu görünür ("= 4.7 kΩ").
+- **PLC ve HMI çalışmadan denetlenir:** derlenmeyen bir PLC programı ve PLC'sinin programında olmayan bir değişkene bağlı panel öğesi (yazım hatalı "Sicaklk") **Sorunlar**'da **PLC ve HMI** altında listelenir; HMI tasarımcısı en yakın adı önerir. Derlenmeyen bir programı kaydederken sorulur.
+- **Alt düzenleyicilerde geri alma:** ölçülü eskiz, footprint düzenleyici ve parça oluşturucu her değişikliği geri alır (Ctrl+Z, Ctrl+Y), kaydedilmemiş değişikliklerle kapatırken sorar.
+- **Render'da yeni:** görünümdeki bir noktanın değerini her karede veren iğneler; sonuç yuvaları ve grafiklerde imleçle ölçüm, FFT, ikinci eksen; akışın akım çizgileri, hız kesiti ve sıvının parçalara basıncı; gerilme, sıcaklık ve kablo akımı için ortak renk ölçeği (aralık, logaritmik, eşik); PNG, PNG dizisi, GIF ve Windows'un kendi kodlayıcısıyla MP4; bir sonraki render'ın tahmini süresi; radyonun ve fiziksel kabloların kayda girmesi ve kaydedilmeyenlerin listesi.
+- **İçe aktarmada birim sorulur:** STL, OBJ ve PLY birim taşımadığı için içe aktarmadan önce birim sorulur, çıkacak boyut gösterilir ve olağandışı boyutta uyarılır.
+- **Çarpışma şekli sayıyla:** denetçi, fiziğin çarpıştırdığı şeklin hacmini modelin hacmine oranla ve başsız koşunun kutusunu söyler.
+- **Özelliklerin durumu:** doğrulama sayfası her özelliği referansla doğrulandı, işlevi sınandı ya da deneysel diye listeler; uygulamada deneysel özelliklerin yanında bir işaret durur.
+- **Deneylerde kabul ölçütleri** ve API adlarıyla ölçüm (`machine:`, `pin:`, `pose:`); başsız araçta bir adım sürerken `ping`, `sim.status`, `sim.cancel`.
+- **AI asistanları için:** MCP sunucusu (`python -m robotwin.mcp`) RobotWin'i bir AI asistanına mühendislik aracı olarak sunar: dünya yükler, zamanı ilerletir, sensörleri okur (kameranın karesi resim olarak gelir), eyleyicileri sürer, olayları ve arızaları okur. API, Dünya sayfasının 27 hazır dünyasını uygulamadaki adlarıyla açar; `hello`, deney raporları ve toplu koşular sürümü, commit'i ve sistemi kaydeder.
+
+### Düzeltmeler
+
+- Bir kutuya yazılan değer artık sessizce alınmaz: dirence "abc" yazılınca 1 kΩ olmaz, "∞" ve "1e308" hiçbir yerde kabul edilmez.
+- Uygulamada makine ve PLC arızası yalnız uyarıydı, kopan eklem nesnesini işaretlemiyordu; ikisi de arızadır.
+- Bir kameranın gördüğü artık bilgisayarın hızına ve grafik ayarına bağlı değil: kare zamanında çekilir, hep aynı kalitede çizilir.
+- Kod düzenleyici okuyamadığı (ikili ya da UTF-8 olmayan) bir dosyanın üzerine yazmaz.
+- Çalıştır'a basınca pencere çizim derlenirken donmaz; ilk robot rehberi takılmaz; merdiven düzenleyicinin yorumları dünya çalışırken yazılabilir.
+- API istekleri ya hep ya hiç uygulanır, parametreler yalnız sonlu sayıdır, hatalar İngilizce ve kararlı bir nedenle gelir.
+- Eski sürümlerin kaydettiği dosyalar: 0.8.0 ve 1.7.0'ın kaydettiği bütün örnek dünyalar ve projeler testlerde açılıp çalıştırılır.
+
+### Fizik
+
+<!-- [fizik-0.9] -->
+
 ## 0.8.1 — 1 Aralık 2026 (Erken erişim)
 
 **Acil düzeltmeler: emniyet, güvenlik ve veri kaybı. 0.8.0'ın bağımsız incelemesinde başsız deneylerle bulunan hataların hepsi düzeltildi ve her biri bir testle korunuyor.**

@@ -16,9 +16,9 @@
 #      Compression API), writes their sizes and SHA-256 into components.h and compiles the setup again with them
 #   4. proves the result: the setup installs every component from the release folder into a portable folder, and each
 #      file must arrive as it was (-NoCheck skips it)
-# Usage:  powershell -ExecutionPolicy Bypass -File tools\build-installer.ps1 [-Version 0.8.1] [-Repo owner/name] [-NoArduino]
+# Usage:  powershell -ExecutionPolicy Bypass -File tools\build-installer.ps1 [-Version 0.9.0] [-Repo owner/name] [-NoArduino]
 param(
-    [string]$Version = "0.8.1",
+    [string]$Version = "0.9.0",
     [string]$Repo = "Kinin-Code-Offical/robotwin-studio",
     [switch]$NoArduino,
     [switch]$NoCheck,

@@ -2,6 +2,38 @@
 
 What each release brought, changed and fixed. After an update, the first start shows this release's news on the start page; this page is always under **Help → 11. What's new**. Every technical detail: [CHANGELOG.md](https://github.com/Kinin-Code-Offical/robotwin-studio/blob/main/CHANGELOG.md).
 
+## 0.9.0 — 1 December 2026 (Early access)
+
+**Accuracy and visibility: every failure shows, every input is checked, the documents use the app's own names.**
+
+### New
+
+- **One fault model:** a part of the circuit that burns out, a cable that breaks, a PLC in STOP or FAULT, a machine that faults, a joint or a part that breaks and a solver that stops all go the same way: written to **Events** as a failure, marking their object until the next run (a burnt part is charred, any other failure pulses red; the scene tree and the inspector say why), listed in **Problems** under **Failures in the run**, and stopping time at every failure when **Pause simulation on fault** is on. Through the API the same failures come as `failure` events with their area (`circuit`, `cable`, `machine`, `mechanics`, `vehicle`, `solver`), and `sim.status` lists them as `faults`.
+- **The event list, sorted:** each line's dot tells its kind; buttons above the list show or hide each kind with its count, the lines group by source and a box searches them; a failure's line selects what failed.
+- **Every number box reads the same way:** a number, arithmetic, an SI prefix in electrical units ("4k7", "100n", "3V3") and the unit after it; a point and a comma are both the decimal separator and there is no thousands separator. A value that does not read, an infinite or absurd one, or one outside the box's range is never taken silently: the box says why ("At most 50 m.") and the value is not pulled to the limit; while you type the box shows how it reads ("= 4.7 kΩ").
+- **PLC and HMI checked before they run:** a PLC program that does not build and a panel element bound to a variable its PLC's program does not have (a typo such as "Sicaklk") are listed in **Problems** under **PLC and HMI**; the HMI designer suggests the nearest name. Saving a program that does not build asks first.
+- **Undo in the sub-editors:** the dimensioned sketch, the footprint editor and the part creator take back every change (Ctrl+Z, Ctrl+Y) and ask before closing with unsaved changes.
+- **New in the render:** pins that give a point's value in every frame; result slots, and measuring with cursors, FFT and a second axis in the charts; the flow's streamlines, a speed section and the liquid's pressure on the parts; one colour scale for stress, temperature and cable current (range, logarithmic, threshold); PNG, PNG sequence, GIF and MP4 with Windows' own encoder; the next render's estimated time; the radio and the physical cables recorded too, and a list of what is not recorded.
+- **The unit asked at import:** STL, OBJ and PLY carry no unit, so the unit is asked before the import, the resulting size is shown and an unusual size is warned about.
+- **The collision shape in numbers:** the inspector gives the volume of the shape the physics collides against the model's, and the box a headless run uses.
+- **Where each feature stands:** the validation page lists every feature as validated against references, tested for function, or experimental; experimental features carry a tag in the app.
+- **Acceptance criteria in experiments** and measuring by the API's names (`machine:`, `pin:`, `pose:`); in the headless tool `ping`, `sim.status` and `sim.cancel` while a step runs.
+- **For AI assistants:** an MCP server (`python -m robotwin.mcp`) offers RobotWin to an AI assistant as an engineering tool: it loads a world, steps it, reads its sensors (a camera's frame comes back as a picture), drives its actuators and reads its events and faults. The API opens the World page's 27 ready-made worlds by the app's names; `hello`, experiment reports and batch runs record the version, the commit and the system.
+
+### Fixes
+
+- A typed value is never taken silently: "abc" in a resistance no longer becomes 1 kΩ, and "∞" and "1e308" are refused everywhere.
+- In the app a machine's or a PLC's fault was only a warning and a broken joint did not mark its object; both are failures now.
+- What a camera sees no longer depends on the computer's speed or the graphics settings: each frame is taken on time and drawn at one quality.
+- The code editor never writes over a file it cannot read (binary, or not UTF-8).
+- Pressing Run no longer freezes the window while a sketch builds; the first-robot guide no longer gets stuck; the ladder editor's comments can be typed while the world runs.
+- API requests apply all or nothing, parameters are finite numbers only, and errors come in English with a stable reason.
+- Files older versions saved: every example world and project as 0.8.0 and 1.7.0 saved them is opened and run in the tests.
+
+### Physics
+
+<!-- [fizik-0.9] -->
+
 ## 0.8.1 — 1 December 2026 (Early access)
 
 **Urgent fixes: safety, security and data loss. Every bug the independent review of 0.8.0 reproduced in headless runs is fixed, and each is held by a test.**

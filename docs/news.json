@@ -2,6 +2,18 @@
   "version": 1,
   "items": [
     {
+      "id": "2026-12-v0-9-0",
+      "date": "2026-12-01",
+      "title": "0.9: doğruluk ve görünürlük (tek arıza modeli, denetlenen sayılar, olay listesi, MCP sunucusu)",
+      "body": "Her arıza görünür, her giriş doğrulanır:\n\n- **Tek arıza modeli:** yanan parça, kopan kablo, STOP'taki PLC, arızalı makine, kopan eklem ve duran çözücü Olaylar'da, nesnesinde ve Sorunlar'da görünür; API'de alanıyla gelir.\n- **Sayı kutuları:** her kutu aynı kuralla okur; okunamayan ya da aralık dışı bir değer sessizce alınmaz, nedeni yazar.\n- **Olay listesi:** türe göre süzülür, kaynağa göre gruplanır, aranır; arıza satırı nesneyi seçer.\n- **Render:** iğneler, sonuç yuvaları, akım çizgileri, ortak renk ölçeği, MP4.\n- **AI:** MCP sunucusu; hazır dünyalar API'den adıyla; sürüm ve commit kaydı.\n\nAyrıntılar **Yardım → 11. Yenilikler** sayfasında.",
+      "link": "https://kinin-code-offical.github.io/robotwin-studio/kullanim/11-yenilikler",
+      "en": {
+        "title": "0.9: accuracy and visibility (one fault model, checked numbers, the event list, an MCP server)",
+        "body": "Every failure shows, every input is checked:\n\n- **One fault model:** a burnt part, a broken cable, a PLC in STOP, a faulted machine, a broken joint and a stopped solver show in Events, on their object and in Problems, and reach the API with their area.\n- **Number boxes:** every box reads the same way; a value that does not read or is out of range is never taken silently, the box says why.\n- **The event list:** filtered by kind, grouped by source, searchable; a failure's line selects its object.\n- **The render:** pins, result slots, streamlines, one colour scale, MP4.\n- **AI:** an MCP server; the ready-made worlds by name in the API; the version and the commit recorded.\n\nDetails on the **Help → 11. What's new** page.",
+        "link": "https://kinin-code-offical.github.io/robotwin-studio/en/guide/11-whats-new"
+      }
+    },
+    {
       "id": "2026-12-v0-8-1",
       "date": "2026-12-01",
       "title": "0.8.1: acil düzeltmeler (PLC, API güvenliği, geri alma, yedekler, imzalı güncellemeler)",

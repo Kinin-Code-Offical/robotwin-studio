@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-01 (Early access)
+
 ### Added
 
 - **What ran a result is recorded:** the API's `hello` gives the version, the commit it was built from, the system and the .NET runtime; every experiment's `report.md` and `experiment.json` ("Made with") and the headless batch run's JSON (`build`) record them, so a result can be repeated with the same build.
