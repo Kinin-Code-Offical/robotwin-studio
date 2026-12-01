@@ -260,8 +260,20 @@ namespace RobotWin.Studio.Analysis
         public void FrameMoving()
         {
             _follow.IsChecked = true;
-            _framed = false;
             Seek(_t);
+            if (_result == null || _result.Channels.Count == 0) return;
+            // what moves at this moment, by its spread: a plane of a metre, not the field it flies over
+            int i = AnalysisRun.SampleAt(_result.Channels, _t);
+            var moving = _world.Objects.Where(o => !o.IsStatic)
+                .Select(o => (Pose: AnalysisRun.RecordedPose(_result.Channels, o.Id, i), Speed: _result.Channels.Find("body/" + o.Id + "/v") is { } v && i < v.Count ? v[i] : 0))
+                .Where(x => x.Pose != null).ToList();
+            if (moving.Count == 0) return;
+            // the fastest body and what is within two metres of it (the plane, not the pad left on the ground)
+            var lead = moving.OrderByDescending(x => double.IsFinite(x.Speed) ? x.Speed : 0).First().Pose!.Value.Position;
+            var at = moving.Select(x => x.Pose!.Value.Position).Where(p => (p - lead).Length < 2).ToList();
+            var centre = new Vec3(at.Average(p => p.X), at.Average(p => p.Y), at.Average(p => p.Z));
+            double spread = at.Max(p => (p - centre).Length);
+            _scene.CenterOn(centre, Math.Max(0.6, (spread + 0.3) * 3));
         }
 
         public void SetColourMode(int mode) => _mode.SelectedIndex = Math.Max(0, Math.Min(_mode.Items.Count - 1, mode));
