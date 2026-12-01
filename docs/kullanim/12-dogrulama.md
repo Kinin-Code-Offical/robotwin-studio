@@ -35,6 +35,12 @@ Testleri kendiniz çalıştırmak için: `dotnet test RobotWinStudio.sln`. Her t
 | Aynı kutunun dönme enerjisi, 6 s | korunur | −0,29 % | — | −0,29 % | ±3 % |
 | Büyük ekseninde dönen serbest kutu, 120 s: ‖L‖ / enerji | korunur | −0,001 % / −0,004 % | — | — | ±0,5 % / ±1 % |
 | 10 g'lık iki menteşeli halkadan asılı yük, 2 s: eklemlerin dururken açılması (1:1 / 100:1 / 1000:1) | 0 | 0,017 / 0,87 / 8,8 mm | — | — | 0,05 / 1 / 10 mm |
+| 1 / 10 / 100 g, 30° ahşap eğimde kayma ivmesi / teori | 1 | 1,0000 / 0,9993 / 1,0000 | — | en çok −0,07 % | ±2 % |
+| 1 / 10 / 100 g, çelik bloğun betonda durma yolu / teori (1,5·√k m/s'den) | 1 | 0,9985 / 0,9987 / 0,9985 | — | en çok −0,15 % | ±2 % |
+| 1 / 10 / 100 g, beş ahşap küplü yığın, 1 s: kayma; küplerin birbirine basması | 0 | 0,005 / 0,004 / 0,005 mm; 0,027 / 0,028 / 0,028 mm | — | — | 1 mm; 0,05 mm |
+| 1 / 10 / 100 g, 30 cm çubuk sarkaç (5°): periyot; menteşenin açılması | 897,69 / 283,88 / 89,769 ms; 0 | 897,67 / 283,78 / 89,769 ms; 4,4 / 4,6 / 4,6 µm | — | en çok −0,03 % | ±1 %; 6 µm |
+| 1 / 10 g, kendi ağırlığıyla eğilen 300 × 25 × 2 mm çelik cetvel: kök gerilmesi; uç sarkması | 10,40 / 103,96 MPa; 1,170 / 11,696 mm | 10,37 / 103,64 MPa; 1,164 / 11,626 mm | — | −0,3 %; −0,6 % | ±3 % |
+| Aynı sahne 100 kez, 0,16 s (adalarda devrilen kuleler, yan yana adımlanan altı kablo, bardağa dökülen su): bütün durum | hepsi aynı | 100'ü bit bit aynı | 0 | — | fark yok |
 | Uzayda dönen menteşeli çift, 60 s: momentum / açısal momentum / enerji | korunur | 10⁻¹⁴ / −2,6 % / −1,6 % | — | — | 10⁻⁶ / ±5 % / ±3 % |
 | Yatay bırakılan sürtünmesiz çift sarkaç, 60 s (kaotik, 1 ms adım): enerji | korunur | en çok +0,09 %, en az −19,7 % (salınım enerjisinin) | — | — | yaratmaz; ≤ %30 kayıp |
 | Zeminde ve 15° kauçuk yokuşta duran kutular, 120 s: kayma / en hızlı | 0 | 0,0 µm / 0,000 mm/s | 0 | — | ≤ 0,1 mm (zemin), 1 mm (yokuş) |

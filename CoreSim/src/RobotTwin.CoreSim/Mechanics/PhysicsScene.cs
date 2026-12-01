@@ -525,8 +525,18 @@ namespace RobotTwin.CoreSim.Mechanics
         private readonly Dictionary<RigidBody, double> _lastImpactReport = new Dictionary<RigidBody, double>();
         private readonly List<int> _nearby = new List<int>();
         private double _h;
+        private double _clock = 1;   // [phys] this step's GravityClock
 
         public Vec3 Gravity { get; set; } = new Vec3(0, 0, -9.81);
+
+        /// <summary>
+        /// [phys] How much faster than under the Earth's gravity a scene moves under its own: √(g / 10.3 m/s²), 1 up to 5 %
+        /// over 1 g. A scene at k·g goes through the same motion as at 1 g on a clock √k times faster (a fall, a swing, a
+        /// slide take 1/√k of the time), so the solver runs it on that clock: its substeps √k times shorter, its contacts'
+        /// and joints' stiffness √k times higher. Their give under the weight (g/ω²) then stays what it is at 1 g: at
+        /// 100 g a hinge opened 0.44 mm where it opens 4.4 µm at 1 g, and five stacked cubes fell through each other.
+        /// </summary>
+        public double GravityClock => Gravity.Length is double g && g > 10.3 && double.IsFinite(g) ? Math.Sqrt(g / 10.3) : 1;
 
         /// <summary>Air density (kg/m³): 1.225 sea level, ~0.02 Mars, 0 Moon.</summary>
         public double AirDensity { get; set; } = 1.225;
@@ -738,7 +748,8 @@ namespace RobotTwin.CoreSim.Mechanics
         public void Step(double dt)
         {
             if (dt <= 0) return;
-            int n = Math.Max(1, (int)Math.Ceiling(dt / MaxSubstep - 1e-9));
+            _clock = GravityClock;
+            int n = Math.Max(1, (int)Math.Ceiling(dt * _clock / MaxSubstep - 1e-9));   // [phys] shorter under strong gravity
             n = CcdSubsteps(dt, n); // [phys] more substeps for fast thin bodies
             double h = dt / n;
             _h = h;
@@ -924,8 +935,8 @@ namespace RobotTwin.CoreSim.Mechanics
             PrepareJoints(h);
             PrepareCouplings(h);   // [couple] gears, belts, lead screws (Mechanics/PhysicsScene.Couplings.cs)
 
-            Soft(Math.Min(ContactHertz, 0.25 / h), ContactDampingRatio, h, out double cBias, out double cMass, out double cImp);
-            Soft(Math.Min(JointHertz, 0.25 / h), JointDampingRatio, h, out double jBias, out double jMass, out double jImp);
+            Soft(Math.Min(ContactHertz * _clock, 0.25 / h), ContactDampingRatio, h, out double cBias, out double cMass, out double cImp);
+            Soft(Math.Min(JointHertz * _clock, 0.25 / h), JointDampingRatio, h, out double jBias, out double jMass, out double jImp);
 
             BuildIslands();   // [islands] Mechanics/PhysicsScene.Islands.cs
             _pass = (h, cBias, cMass, cImp, jBias, jMass, jImp);

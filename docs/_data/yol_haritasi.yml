@@ -2101,18 +2101,20 @@ asamalar:
     kanit: CouplingTests.AGearPairTurnsTheOtherWayAtItsRatioAndFeelsItsLoad; DriveAssemblyTests
   - id: d20-11
     baslik: Aynı simülasyonun 100 kez tekrarlanması
-    ayrinti: 'Belirlenimcilik iki koşuyla sınanıyor; seyrek iş parçacığı yarışlarını yakalayacak 100 tekrar yok. Deney dosyasında repeats: 100 ile kolay.'
+    ayrinti: 'Belirlenimcilik iki koşuyla sınanıyor; seyrek iş parçacığı yarışlarını yakalayacak 100 tekrar yok. Deney dosyasında repeats: 100 ile kolay. 1 Aralık: RepeatRunTests aynı sahneyi 100 kez koşuyor. Çekirdeklere dağılan her geçiş içinde: adalarda devrilen kuleler, yan yana aranan temaslar, yan yana adımlanan altı kablo, bardağa dökülen su. Her koşunun bütün durumu (gövdeler, kablo noktaları, su parçacıkları) bit bit aynı, 24 çekirdekte 16 s.'
     alan: Deneyler
     oncelik: P1
-    durum: kismen
+    durum: bitti
+    tarih: 2026-12-01
     dis: '20.11'
     kanit: AutomationApiTests.SameSeedGivesTheSameRunBitForBit; ExperimentTests (repeats)
   - id: d20-12
     baslik: Düşük ve yüksek yerçekimi
-    ayrinti: Ay (1,62), Mars (3,71) ve sıfır g sınanıyor; yüksek yerçekiminde temas, eklem ve yapı testi yok.
+    ayrinti: 'Ay (1,62), Mars (3,71) ve sıfır g sınanıyor; yüksek yerçekiminde temas, eklem ve yapı testi yok. 1 Aralık: HighGravityTests 1, 10 ve 100 g''de eğimde kayma, durma yolu, beş küplü yığın, sarkaç ve çelik cetveli teoriyle karşılaştırıyor. Test bir hata buldu: 100 g''de 1 ms adımla yığın kendi içine çöküyor, blok %36 hızlı kayıyor, menteşe 0,44 mm açılıyordu (1 g''de 4,4 µm; yumuşak kısıtın esnemesi g/ω²). k·g altındaki sahne 1 g''deki hareketin aynısını √k kat hızlı yapar; çözücü artık sahneyi bu saatte koşuyor: alt adım √k kat kısa, temas ve eklem sertliği √k kat yüksek. 100 g sonuçları artık 1 g''ninkilerle aynı.'
     alan: Deneyler
     oncelik: P1
-    durum: kismen
+    durum: bitti
+    tarih: 2026-12-01
     dis: '20.12'
     kanit: ExperimentTests.AFallMeasuredUnderTwoGravitiesGivesTheirSpeeds; VehicleDynamicsTests (Mars)
   - id: d20-13
@@ -2122,6 +2124,7 @@ asamalar:
     oncelik: P1
     durum: bitti
     tarih: 2026-12-01
+    commit: af9cae34
     dis: '20.13'
     kanit: LongRestTests.AHeavyBlockOnALightOneStands (10:1, 100:1); 02-mekanik.md:156
   - id: d20-14

@@ -34,6 +34,12 @@ To run the tests yourself: `dotnet test RobotWinStudio.sln`. Each test prints wh
 | Free box about its middle axis (Dzhanibekov): it flips, ‖L‖ over 6 s | conserved | −0.14 %, direction 0.02° | — | −0.14 % | ±2 %, 1° |
 | A free box spinning about its major axis, 120 s: ‖L‖ / energy | conserved | −0.001 % / −0.004 % | — | — | ±0.5 % / ±1 % |
 | A weight hung from two hinged 10 g links, 2 s: how far the joints open at rest (1:1 / 100:1 / 1000:1) | 0 | 0.017 / 0.87 / 8.8 mm | — | — | 0.05 / 1 / 10 mm |
+| 1 / 10 / 100 g, a block's slide down a 30° wooden slope / theory | 1 | 1.0000 / 0.9993 / 1.0000 | — | at most −0.07 % | ±2 % |
+| 1 / 10 / 100 g, a steel block's stopping distance on concrete / theory (from 1.5·√k m/s) | 1 | 0.9985 / 0.9987 / 0.9985 | — | at most −0.15 % | ±2 % |
+| 1 / 10 / 100 g, five stacked wooden cubes, 1 s: drift; how far they press into each other | 0 | 0.005 / 0.004 / 0.005 mm; 0.027 / 0.028 / 0.028 mm | — | — | 1 mm; 0.05 mm |
+| 1 / 10 / 100 g, a 30 cm rod pendulum (5°): period; how far its hinge opens | 897.69 / 283.88 / 89.769 ms; 0 | 897.67 / 283.78 / 89.769 ms; 4.4 / 4.6 / 4.6 µm | — | at most −0.03 % | ±1 %; 6 µm |
+| 1 / 10 g, a 300 × 25 × 2 mm steel ruler bending under its own weight: root stress; tip sag | 10.40 / 103.96 MPa; 1.170 / 11.696 mm | 10.37 / 103.64 MPa; 1.164 / 11.626 mm | — | −0.3 %; −0.6 % | ±3 % |
+| The same scene 100 times, 0.16 s (towers toppling in islands, six cables stepped side by side, water poured into a glass): the whole state | all alike | all 100 alike, bit for bit | 0 | — | no difference |
 | A hinged pair tumbling in space, 60 s: momentum / angular momentum / energy | conserved | 10⁻¹⁴ / −2.6 % / −1.6 % | — | — | 10⁻⁶ / ±5 % / ±3 % |
 | A frictionless double pendulum released level, 60 s (chaotic, 1 ms step): energy | conserved | at most +0.09 %, at least −19.7 % (of its swing energy) | — | — | none made; ≤ 30 % lost |
 | Boxes at rest on the floor and on a 15° rubber slope, 120 s: creep / fastest | 0 | 0.0 µm / 0.000 mm/s | 0 | — | ≤ 0.1 mm (floor), 1 mm (slope) |
