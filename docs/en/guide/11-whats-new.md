@@ -2,6 +2,31 @@
 
 What each release brought, changed and fixed. After an update, the first start shows this release's news on the start page; this page is always under **Help → 11. What's new**. Every technical detail: [CHANGELOG.md](https://github.com/Kinin-Code-Offical/robotwin-studio/blob/main/CHANGELOG.md).
 
+## 0.10.0 — 1 December 2026 (Early access)
+
+**AI and headless: an agent sees the whole simulation, runs experiments on it and gets machine-readable results and reports, without the app.**
+
+### New
+
+- **An experiment and its report without the app:** `experiment.run` runs a designed experiment over the API (factors, seeded repeats, every metric judged by its criterion and set beside theory), `analysis.run` records a run as the render does, `analysis.video` writes its replay as a GIF (shadows, each frame's time, a fall seen from the side) and `analysis.export` one HTML page with the verdict, every run, the video and the charts; each experiment also writes `junit.xml` for CI. New measures: a moment (`time <= level`), a period, a tilt. `python/examples/paper_drop.py` does the A4 paper drop this way in about 13 s.
+- **Snapshots and pushed events:** `sim.snapshot` keeps a run and `sim.restore` brings it back to the bit (the boards' firmware, the circuit, the physics), to try another way from the same point; `events.subscribe` pushes the run's events while steps run instead of being polled.
+- **Everything a render computed, through the API:** the reports (motion, joints, contacts, fatigue, spectrum, energy, power), every channel, a picture of the replay at any moment with stress, fatigue, temperature or speed painted on, the temperature and stress fields, the LiDAR scans, the flow's frames and the events, each with a permanent code; `sim.profile` says which solver holds a run back.
+- **Pictures and data without a screen:** `render.frame` gives colour, depth, class and object masks and point clouds, with the light's side, the exposure and shadows; image datasets with varied light and colours are written for COCO and YOLO; point clouds as PCD and ROS `PointCloud2`; a world is built and edited through the API; the headless tool runs in a container, with Modbus TCP and OPC UA.
+- **Open benchmarks:** `benchmarks/` checks free fall, a pendulum's period, a PLC-driven hydraulic cylinder and the paper drop against theory on every CI run (free fall within 0.005 %, the pendulum within 0.1 %).
+- **For AI assistants:** the MCP server gains `run_experiment`, `save_state`, `restore_state`, `run_analysis`, `plot_channels`, `render_replay`, `replay_video`, `export_report` and `analysis_report`.
+- **The render:** a catalogue of result kinds with seven new ones and a report of them (HTML); fatigue damage in 3D; a thermal map; a loading screen with its log; the cameras' pictures and every sensor in the replay (LiDAR points and rays, line sensors' spots, a card of readings); a flow section to place where you want, readable as a flow; the air of what flies, in a box that follows it.
+
+### Fixes
+
+- A Modbus TCP module answers while the simulation is busy: its server waited on the shared thread pool and could keep a master past its timeout.
+- An experiment's moment no longer depends on how finely it is sampled (a body's state is dated by when the physics computed it).
+- A flexible body is one body in the render's reports; its pieces were rows of their own and the joints between them were listed as joints.
+- Replay pictures and videos of many bodies are as fast as of one.
+
+### Physics
+
+<!-- [fizik-0.10] -->
+
 ## 0.9.0 — 1 December 2026 (Early access)
 
 **Accuracy and visibility: every failure shows, every input is checked, the documents use the app's own names.**

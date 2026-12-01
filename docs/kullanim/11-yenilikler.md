@@ -2,6 +2,31 @@
 
 Her sürümde neyin geldiği, neyin değiştiği ve neyin düzeltildiği. Uygulama güncellendikten sonraki ilk açılışta başlangıç sayfası bu sürümün yeniliklerini gösterir; bu sayfaya her zaman **Yardım → 11. Yenilikler** ile ulaşabilirsiniz. Tüm teknik ayrıntılar (İngilizce): [CHANGELOG.md](https://github.com/Kinin-Code-Offical/robotwin-studio/blob/main/CHANGELOG.md).
 
+## 0.10.0 — 1 Aralık 2026 (Erken erişim)
+
+**AI ve başsız: bir ajan simülasyonun tamamını görür, üzerinde deney yapar ve sonuçları ile raporları makinenin okuyacağı biçimde, uygulama açılmadan alır.**
+
+### Yeni
+
+- **Uygulama açılmadan deney ve raporu:** `experiment.run` API'den tasarlanmış bir deney koşar (etkenler, tohumlu tekrarlar, her ölçüt kabul ölçütüyle değerlendirilir ve teorinin yanına konur), `analysis.run` bir koşuyu render'ın kaydettiği gibi kaydeder, `analysis.video` oynatmasını GIF yazar (gölgeler, her karenin zamanı, düşüş yandan) ve `analysis.export` kararı, her koşuyu, videoyu ve grafikleri tek bir HTML sayfasına koyar; her deney CI için `junit.xml` de yazar. Yeni ölçüler: bir an (`time <= seviye`), periyot, eğim. `python/examples/paper_drop.py` A4 kâğıt düşürmeyi böyle yaklaşık 13 s'de yapar.
+- **Anlık görüntü ve itilen olaylar:** `sim.snapshot` koşuyu saklar, `sim.restore` onu bit bit geri getirir (kartların yazılımı, devre, fizik); aynı noktadan başka bir yol denenir. `events.subscribe` koşunun olaylarını yoklanmadan, adımlar sürerken iter.
+- **Render'ın hesapladığı her şey API'den:** raporlar (hareket, eklemler, temaslar, yorulma, spektrum, enerji, güç), her kanal, oynatmanın istenen andaki resmi (gerilme, yorulma, sıcaklık ya da hızla boyanmış), sıcaklık ve gerilme alanları, LiDAR taramaları, akışın kareleri ve kalıcı kodlarıyla olaylar; `sim.profile` koşuyu hangi çözücünün yavaşlattığını söyler.
+- **Ekransız resim ve veri:** `render.frame` renk, derinlik, sınıf ve nesne maskeleri ve nokta bulutu verir; ışığın yönü, pozlama ve gölgeyle. Işığı ve renkleri değişen görüntü veri setleri COCO ve YOLO için yazılır; nokta bulutları PCD ve ROS `PointCloud2` olarak; dünya API'den kurulur ve düzenlenir; başsız araç Modbus TCP ve OPC UA ile bir kapsayıcıda çalışır.
+- **Açık kıyaslama dünyaları:** `benchmarks/` serbest düşmeyi, bir sarkacın periyodunu, PLC'li bir hidrolik silindiri ve kâğıt düşürmeyi her CI koşusunda teoriyle karşılaştırır (serbest düşme %0,005, sarkaç %0,1 içinde).
+- **AI asistanları için:** MCP sunucusuna `run_experiment`, `save_state`, `restore_state`, `run_analysis`, `plot_channels`, `render_replay`, `replay_video`, `export_report` ve `analysis_report` geldi.
+- **Render:** yedi yeni türüyle sonuç kataloğu ve raporu (HTML); 3B'de yorulma hasarı; ısıl harita; günlüğüyle yükleme ekranı; kameraların görüntüsü ve oynatmada her sensör (LiDAR noktaları ve ışınları, çizgi sensörlerinin lekeleri, okuma kartı); istenen yere konan ve akış gibi okunan akış kesiti; uçan cismin havası, onu izleyen bir kutuda.
+
+### Düzeltmeler
+
+- Modbus TCP modülü simülasyon yoğunken de yanıt verir: sunucusu ortak iş parçacığı havuzunu bekliyor ve bir istemciyi zaman aşımına düşürebiliyordu.
+- Bir deneyin anı artık ne kadar sık örneklendiğine bağlı değil (gövdenin durumu fiziğin onu hesapladığı anla tarihlenir).
+- Esnek gövde render raporlarında tek gövdedir; parçaları ayrı satırlar, aralarındaki eklemler de eklem olarak listeleniyordu.
+- Çok gövdeli oynatmanın resimleri ve videoları tek gövdelininki kadar hızlı.
+
+### Fizik
+
+<!-- [fizik-0.10] -->
+
 ## 0.9.0 — 1 Aralık 2026 (Erken erişim)
 
 **Doğruluk ve görünürlük: her arıza görünür, her giriş doğrulanır, belgeler uygulamayla aynı adları kullanır.**

@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-01 (Early access)
+
 ### Added
 
 - **Which solver holds a run back, through the API:** `sim.profile` gives each solver's milliseconds per simulated second and its share (firmware, circuit, and the world's physics split as its own timers split it: rigid bodies, cables, liquids, heat, drives, air and gas, scripts, ranging sensors), the run's speed against the clock and the circuit's substeps and Newton iterations; `reset` starts a new count.

@@ -28,9 +28,9 @@ Uygulamanın tek derlemesi her kurulum türüne yeter: exe'si .NET'i önce kendi
 Gerekenler: .NET 10 SDK (Windows SDK'sının içindeki .NET 10 Masaüstü Çalışma Zamanı'yla) ve C++ iş yüklü Visual Studio 2022 / Build Tools (betik onu `vswhere` ile bulur).
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File tools\build-installer.ps1 -Version 0.9.0
+powershell -ExecutionPolicy Bypass -File tools\build-installer.ps1 -Version 0.10.0
 # daha hızlı, Arduino derleyicisi olmadan (ilk derlemede arduino.cc'den indirilir):
-powershell -ExecutionPolicy Bypass -File tools\build-installer.ps1 -Version 0.9.0 -NoArduino
+powershell -ExecutionPolicy Bypass -File tools\build-installer.ps1 -Version 0.10.0 -NoArduino
 ```
 
 `-Version` verilmeden yapılan bir derleme (uygulama, başsız araç ve çekirdek aynı) sürümünü `Directory.Build.props` içindeki `RobotWinVersion`'dan alır; bir sürüm onu orada değiştirir. .NET SDK commit'i bir "+" ile ardına ekler; API'nin `hello`'su ve her deneyin raporu ikisini de verir.

@@ -24,6 +24,8 @@ The [documentation site](https://kinin-code-offical.github.io/robotwin-studio/en
 
 > **Early access.** RobotWin Studio is in early access: from 0.8.0 on its versions are numbered 0.x. The releases published as 1.0–1.7 came before that; the app and its updater count them as older than 0.8.0, so it never offers one of them as an update.
 >
+> **New in 0.10.0 (AI and headless):** an agent runs an experiment and its report without the app (`experiment.run`, a recorded run, its replay as a video and one HTML page with the verdict, `junit.xml`); snapshots brought back to the bit and events pushed while steps run; everything a render computed through the API; image datasets for COCO and YOLO, point clouds as PCD and ROS `PointCloud2`; open benchmarks checked against theory on every CI run; new MCP tools for AI assistants. Details: [What's new](docs/en/guide/11-whats-new.md).
+>
 > **New in 0.9.0 (accuracy and visibility):** one fault model (every failure in Events, on its object, in Problems and in the API with its area); every number box checked as it is typed; the event list sorted and searchable; PLC and HMI checked before they run; undo in the sub-editors; pins, result slots, streamlines, one colour scale and MP4 in the render; the unit asked at mesh import; an MCP server for AI assistants. Details: [11. What's new](docs/en/guide/11-whats-new.md).
 >
 > **New in 0.8.1 (urgent fixes):** a PLC in STOP drives no output; machine faults reach the API and batch runs; the automation API locked down (a token by default, files kept to a workspace, bounded requests); the World's undo restores the whole document; backups per project and settings written whole; Enter never presses "Delete"; signed releases; Linux in CI.
@@ -148,7 +150,7 @@ dotnet build RobotWinStudio.sln -c Debug
 builds\RobotWin.Studio\Debug\net10.0-windows\RobotWinStudio.exe
 ```
 
-Installer (needs Visual Studio C++ tools): `powershell -ExecutionPolicy Bypass -File tools\build-installer.ps1 -Version 0.9.0` → `builds\installer\release\RobotWinStudio-Setup-0.9.0.exe` and the components it downloads (`*.rwpack`), proven by installing them all into a portable folder. Pushing a `v*` tag runs `.github/workflows/release.yml`, which builds every release file on the system it is for (the installer and its components, the portable zip, the Windows and Linux headless packages, the source archives), checks that the portable app starts on its own .NET and that the headless simulators run, and attaches them with `SHA256SUMS.txt` to the GitHub release. See [docs/BUILD_RELEASE.md](docs/BUILD_RELEASE.md).
+Installer (needs Visual Studio C++ tools): `powershell -ExecutionPolicy Bypass -File tools\build-installer.ps1 -Version 0.10.0` → `builds\installer\release\RobotWinStudio-Setup-0.10.0.exe` and the components it downloads (`*.rwpack`), proven by installing them all into a portable folder. Pushing a `v*` tag runs `.github/workflows/release.yml`, which builds every release file on the system it is for (the installer and its components, the portable zip, the Windows and Linux headless packages, the source archives), checks that the portable app starts on its own .NET and that the headless simulators run, and attaches them with `SHA256SUMS.txt` to the GitHub release. See [docs/BUILD_RELEASE.md](docs/BUILD_RELEASE.md).
 
 ## Tests
 
@@ -174,7 +176,7 @@ Installer (needs Visual Studio C++ tools): `powershell -ExecutionPolicy Bypass -
 
 - **0.8.1, urgent fixes:** a PLC in STOP drives no output; machine faults reach the API's events and the exit codes; the API server survives a bad request and is locked down by default; the World's undo restores the whole document; backups keyed by project and settings written atomically; destructive prompts default to Cancel; a sketch never runs outside its sandbox unasked; the update's signature is checked; the logo in light themes; a Linux CI job.
 - **0.9, accuracy and visibility:** released (1 December): every fault visible in the app and as a failure event in the API, every number checked as it is typed, the guide's labels matching the app's.
-- **0.10, AI and headless:** an agent sees the whole simulation and gets machine-readable results (snapshots, headless rendering, an MCP server).
+- **0.10, AI and headless:** released (1 December): an agent sees the whole simulation and gets machine-readable results; it runs the paper-drop experiment and its video report without the app (snapshots, headless rendering, datasets, benchmarks, an MCP server).
 - **0.11, project structure and interface:** links instead of copies, a project map, component cards; the render window in the shared panel system.
 - **0.12, physics depth and validation;** **0.13, performance and hardware;** then the RP2040 and STM32 chip emulators and the other large extensions.
 
@@ -198,6 +200,8 @@ MIT. See [LICENSE](LICENSE). Documentation: [kinin-code-offical.github.io/robotw
 **RobotWin Studio** (erken erişim), robot ve elektronik projelerini baştan sona tek bir Windows uygulamasında yapmanızı sağlar: devreyi çizin, PCB'sini çıkarın, kodunu yazın, şasesini modelleyin, sonra her şeyi gerçek fizikli bir açık dünyaya koyup kablolayın ve birlikte çalıştırın. Arduino (ATmega328P) kodu gerçek derlenmiş HEX olarak emüle edilir, ESP32 kodu devreyle eş zamanlı (co-simulation) çalışır; motorlar, servolar, sensörler, kablolar ve parçalar birbirini gerçekten etkiler.
 
 > **Erken erişim.** RobotWin Studio erken erişimde: 0.8.0'dan başlayarak sürümleri 0.x olarak numaralanır. 1.0–1.7 olarak yayımlanan sürümler bundan öncedir; uygulama ve güncelleyicisi onları 0.8.0'dan eski sayar, hiçbirini güncelleme olarak önermez.
+>
+> **0.10.0'da yeni (AI ve başsız):** bir ajan uygulama açılmadan deney ve raporunu yapar (`experiment.run`, kaydedilen koşu, oynatmanın videosu ve kararıyla tek HTML sayfası, `junit.xml`); anlık görüntüler bit bit geri gelir, olaylar adımlar sürerken itilir; render'ın hesapladığı her şey API'den; COCO ve YOLO için görüntü veri setleri, PCD ve ROS `PointCloud2` olarak nokta bulutları; her CI koşusunda teoriyle karşılaştırılan açık kıyaslama dünyaları; AI asistanları için yeni MCP araçları. Ayrıntılar: [Yenilikler](docs/kullanim/11-yenilikler.md).
 >
 > **0.9.0'da yeni (doğruluk ve görünürlük):** tek arıza modeli (her arıza Olaylar'da, nesnesinde, Sorunlar'da ve API'de alanıyla); her sayı kutusu yazılırken denetlenir; olay listesi düzenli ve aranabilir; PLC ve HMI çalışmadan denetlenir; alt düzenleyicilerde geri alma; render'da iğneler, sonuç yuvaları, akım çizgileri, ortak renk ölçeği ve MP4; model içe aktarırken birim sorulur; AI asistanları için MCP sunucusu. Ayrıntılar: [11. Yenilikler](docs/kullanim/11-yenilikler.md).
 >
@@ -384,13 +388,13 @@ Mekanik, FEM ve ısı teoriyle binde birler düzeyinde uyuşur; en büyük sapma
 
 | Komut | Etki |
 | --- | --- |
-| `RobotWinStudio-Setup-0.9.0.exe /S` | Sessiz kurulum (bu kullanıcı için, tam; var olan bir kurulumu aynı tür ve bileşenlerle günceller) |
+| `RobotWinStudio-Setup-0.10.0.exe /S` | Sessiz kurulum (bu kullanıcı için, tam; var olan bir kurulumu aynı tür ve bileşenlerle günceller) |
 | `... /TYPE=lite`, `/TYPE=full`, `/COMPONENTS=app,arduino,occt` | Kurulum türü ya da tam olarak bu bileşenler |
 | `... /LANG=tr`, `/LANG=en` | Uygulamanın dili |
 | `... /S /ALLUSERS` | Tüm kullanıcılar için (`Program Files`, yönetici izni gerekir) |
 | `... /S /D=C:\Araclar\RobotWin` | Kurulum klasörünü seçer |
 | `... /S /PORTABLE /D=E:\RobotWin` | Taşınabilir: yalnızca dosyaları açar (USB bellek için; kısayol ve kayıt defteri yok) |
-| `... /SOURCE=D:\RobotWin-0.9.0` | Bileşenleri GitHub yerine bu klasörden (internetsiz) ya da bir adresten al |
+| `... /SOURCE=D:\RobotWin-0.10.0` | Bileşenleri GitHub yerine bu klasörden (internetsiz) ya da bir adresten al |
 | `... /NODESKTOP`, `/NOTYPES`, `/LAUNCH`, `/PASSIVE` | Masaüstü kısayolu yok, dosya türü ilişkilendirmesi yok, kurulumdan sonra başlat, soru sormadan yalnız ilerlemeyi göster |
 
 **İsteğe bağlı derleyiciler** (yalnızca kendi kodunuzu derlemek için; hazır örnekler derlenmiş olarak gelir):
@@ -552,8 +556,8 @@ builds\RobotWin.Studio\Debug\net10.0-windows\RobotWinStudio.exe
 Çıktılar `builds\<proje adı>\` altına gider (`Directory.Build.props`). Kurulum dosyası üretmek için Visual Studio C++ araçları gerekir:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File tools\build-installer.ps1 -Version 0.9.0
-# -> builds\installer\release\RobotWinStudio-Setup-0.9.0.exe ve indirdiği bileşenler (*.rwpack)
+powershell -ExecutionPolicy Bypass -File tools\build-installer.ps1 -Version 0.10.0
+# -> builds\installer\release\RobotWinStudio-Setup-0.10.0.exe ve indirdiği bileşenler (*.rwpack)
 ```
 
 Ayrıntılar: [docs/SETUP_WINDOWS.md](docs/SETUP_WINDOWS.md), [docs/BUILD_RELEASE.md](docs/BUILD_RELEASE.md).
@@ -609,7 +613,7 @@ Ayrıntılar: [docs/PROJECT_STRUCTURE.md](docs/PROJECT_STRUCTURE.md), mimari: [d
 
 - **0.8.1, acil düzeltmeler:** STOP'taki PLC hiçbir çıkışı sürmez; makine arızaları API'nin olaylarına ve çıkış kodlarına ulaşır; API sunucusu bozuk bir istekle çökmez ve varsayılan olarak kilitlidir; Dünya'da geri alma bütün belgeyi geri yükler; yedekler proje kimliğiyle, ayarlar atomik yazılır; yıkıcı onaylarda varsayılan Vazgeç'tir; çizim sorulmadan yalıtımın dışında çalışmaz; güncellemenin imzası denetlenir; logo açık temalarda düzgün; CI'da Linux işi.
 - **0.9, doğruluk ve görünürlük:** yayımlandı (1 Aralık): her arıza uygulamada ve API'de arıza olayı olarak görünür, her sayı yazılırken denetlenir, kılavuzun etiketleri uygulamanınkilerle aynıdır.
-- **0.10, AI ve Headless:** bir ajan simülasyonun tamamını görür ve sonucu makinenin okuyacağı biçimde alır (anlık görüntüler, ekransız render, MCP sunucusu).
+- **0.10, AI ve Headless:** yayımlandı (1 Aralık): bir ajan simülasyonun tamamını görür ve sonucu makinenin okuyacağı biçimde alır; kâğıt düşürme deneyini ve videolu raporunu uygulama açılmadan yapar (anlık görüntüler, ekransız render, veri setleri, kıyaslamalar, MCP sunucusu).
 - **0.11, proje yapısı ve arayüz:** kopyalar yerine bağlar, proje haritası, bileşen kartları; render penceresi ortak panel sisteminde.
 - **0.12, fizik derinliği ve doğrulama;** **0.13, performans ve donanım;** ardından RP2040 ve STM32 yonga emülatörleri ve öteki büyük genişlemeler.
 

@@ -2,6 +2,18 @@
   "version": 1,
   "items": [
     {
+      "id": "2026-12-v0-10-0",
+      "date": "2026-12-01",
+      "title": "0.10: AI ve başsız platform (uygulamasız deney ve videolu rapor, anlık görüntü, veri setleri, kıyaslamalar)",
+      "body": "Bir ajan simülasyonun tamamını görür ve sonucu makinenin okuyacağı biçimde alır:\n\n- **Deney ve rapor:** `experiment.run`, kaydedilen koşu, oynatmanın videosu ve kararıyla tek HTML sayfası, CI için `junit.xml`; kâğıt düşürme deneyi uygulama açılmadan yaklaşık 13 s.\n- **Anlık görüntü:** koşu saklanır ve bit bit geri gelir; olaylar adımlar sürerken itilir.\n- **Veri:** render'ın her sonucu API'den; COCO ve YOLO veri setleri, PCD ve PointCloud2 nokta bulutları; `sim.profile` çözücülerin yükü.\n- **Kıyaslamalar:** serbest düşme, sarkaç, hidrolik silindir ve kâğıt her CI koşusunda teoriyle karşılaştırılır.\n- **AI:** yeni MCP araçları (deney, durum kaydı, video, rapor).\n\nAyrıntılar **Yardım → 11. Yenilikler** sayfasında.",
+      "link": "https://kinin-code-offical.github.io/robotwin-studio/kullanim/11-yenilikler",
+      "en": {
+        "title": "0.10: AI and headless (an experiment and its video report without the app, snapshots, datasets, benchmarks)",
+        "body": "An agent sees the whole simulation and gets machine-readable results:\n\n- **Experiment and report:** `experiment.run`, a recorded run, its replay as a video and one HTML page with the verdict, `junit.xml` for CI; the paper drop without the app in about 13 s.\n- **Snapshots:** a run kept and brought back to the bit; events pushed while steps run.\n- **Data:** every result of the render through the API; COCO and YOLO datasets, PCD and PointCloud2 point clouds; `sim.profile` for the solvers' load.\n- **Benchmarks:** free fall, a pendulum, a hydraulic cylinder and the paper drop checked against theory on every CI run.\n- **AI:** new MCP tools (experiments, saved states, video, reports).\n\nDetails on the **Help → 11. What's new** page.",
+        "link": "https://kinin-code-offical.github.io/robotwin-studio/en/guide/11-whats-new"
+      }
+    },
+    {
       "id": "2026-12-v0-9-0",
       "date": "2026-12-01",
       "title": "0.9: doğruluk ve görünürlük (tek arıza modeli, denetlenen sayılar, olay listesi, MCP sunucusu)",

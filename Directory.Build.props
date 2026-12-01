@@ -9,6 +9,6 @@
     <!-- [d12-9] The product's version, one for the app, the headless tool and the core (a release passes -p:Version too).
          The .NET SDK adds the commit after a "+" in the informational version; the API's hello and every experiment
          report give both (CoreSim Automation/BuildInfo.cs). -->
-    <RobotWinVersion>0.9.0</RobotWinVersion>
+    <RobotWinVersion>0.10.0</RobotWinVersion>
   </PropertyGroup>
 </Project>
