@@ -43,14 +43,29 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>[u8] A failure's area (<see cref="FaultArea"/>); null for anything else.</summary>
         public FaultArea? Area { get; init; }
 
+        /// <summary>[api-olaylar] The event's permanent code (<see cref="EventCodes"/>): what a program keys on.</summary>
+        public string Code { get; init; } = string.Empty;
+
+        /// <summary>[api-olaylar] The message in English (what the API gives); <see cref="Message"/> stays the app's Turkish.</summary>
+        public string English { get; init; } = string.Empty;
+
+        /// <summary>The runners' own source names in English for the API (an object's or a board's name stays as it is).</summary>
+        private static readonly Dictionary<string, string> Sources = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["derleyici"] = "compiler", ["fizik"] = "physics", ["dünya"] = "world", ["sensör"] = "sensors", ["radyo"] = "radio",
+            ["çözücü"] = "solver", ["montaj"] = "assembly",
+        };
+
         public JsonObject ToJson()
         {
             var o = new JsonObject
             {
                 ["time"] = J.N(Time),
-                ["source"] = Source,
+                ["source"] = Sources.TryGetValue(Source, out var en) ? en : Source,
                 ["kind"] = Kind.ToString().ToLowerInvariant(),
-                ["message"] = Message,
+                ["code"] = Code.Length > 0 ? Code : Kind.ToString().ToLowerInvariant(),
+                ["message"] = English.Length > 0 ? English : Message,
+                ["message_tr"] = Message,
                 ["value"] = J.N(Value)
             };
             if (Area is { } area) o["area"] = FaultAreas.Key(area);
@@ -415,7 +430,7 @@ namespace RobotTwin.CoreSim.Automation
             {
                 Halted = true;
                 HaltReason = ex.Message;
-                AddFault(new RunnerEvent(sim.Time, "çözücü", RunnerEventKind.Failure, "Simülasyon durdu: " + ex.Message) { Area = FaultArea.Solver }, string.Empty);
+                AddFault(new RunnerEvent(sim.Time, "çözücü", RunnerEventKind.Failure, "Simülasyon durdu: " + ex.Message) { Area = FaultArea.Solver, Code = EventCodes.SolverStopped, English = "The simulation stopped: " + ex.Message }, string.Empty);
             }
 
             StepCalls++;
@@ -447,8 +462,8 @@ namespace RobotTwin.CoreSim.Automation
             {
                 string obj = ObjectOfDevice(e.DeviceId);
                 var kind = e.Kind == AnalogEventKind.Failure ? RunnerEventKind.Failure : e.Kind == AnalogEventKind.Warning ? RunnerEventKind.Warning : RunnerEventKind.Info;
-                if (kind == RunnerEventKind.Failure) AddFault(new RunnerEvent(e.Time, e.DeviceId, kind, e.Message) { Area = FaultAreas.OfDevice(e.DeviceId) }, obj);
-                else AddEvent(new RunnerEvent(e.Time, e.DeviceId, kind, e.Message));
+                if (kind == RunnerEventKind.Failure) AddFault(new RunnerEvent(e.Time, e.DeviceId, kind, e.Message) { Area = FaultAreas.OfDevice(e.DeviceId), Code = e.Code, English = e.English }, obj);
+                else AddEvent(new RunnerEvent(e.Time, e.DeviceId, kind, e.Message) { Code = e.Code, English = e.English });
             }
         }
 
@@ -495,12 +510,12 @@ namespace RobotTwin.CoreSim.Automation
                 board.Avr = cosim;
                 board.Running = true;
                 board.Mcu = "atmega328p";
-                AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Info, $"Yazılım çalışıyor: {board.Firmware} (ATmega328P @ 16 MHz)"));
+                AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Info, $"Yazılım çalışıyor: {board.Firmware} (ATmega328P @ 16 MHz)") { Code = EventCodes.FirmwareRunning, English = $"Firmware running: {board.Firmware} (ATmega328P @ 16 MHz)" });
                 return cosim;
             }
             catch (Exception ex) when (ex is System.IO.IOException || ex is System.IO.InvalidDataException || ex is FormatException || ex is UnauthorizedAccessException)
             {
-                AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Warning, "Yazılım yüklenemedi: " + ex.Message));
+                AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Warning, "Yazılım yüklenemedi: " + ex.Message) { Code = EventCodes.FirmwareLoadFailed, English = "The firmware could not be loaded: " + ex.Message });
                 return null;
             }
         }
@@ -514,7 +529,8 @@ namespace RobotTwin.CoreSim.Automation
             board.Mcu = rp2040 ? "rp2040" : stm32Board?.Mcu ?? "esp32";
             if (string.IsNullOrWhiteSpace(source))
             {
-                AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Warning, rp2040 ? "Pico'da kod yok." : stm32 ? "STM32'de kod yok." : "ESP32'de kod yok."));
+                AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Warning, rp2040 ? "Pico'da kod yok." : stm32 ? "STM32'de kod yok." : "ESP32'de kod yok.")
+                    { Code = EventCodes.FirmwareMissing, English = (rp2040 ? "The Pico" : stm32 ? "The STM32" : "The ESP32") + " has no code." });
                 return null;
             }
 
@@ -534,13 +550,15 @@ namespace RobotTwin.CoreSim.Automation
                 if (!hardware && msvc && Options.Esp32HardwareBuilder != null && Esp32Parts.EmulatorGap(source!) == null)
                 {
                     AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Warning,
-                        string.Format(System.Globalization.CultureInfo.InvariantCulture, Esp32Parts.FastModeFallback, "derleme hatası")));
+                        string.Format(System.Globalization.CultureInfo.InvariantCulture, Esp32Parts.FastModeFallback, "derleme hatası"))
+                    { Code = EventCodes.Esp32ModeFallback, English = "Fast mode cannot build this sketch (a build error); the board runs in hardware-compatible mode on the real chip's build." });
                     if (AttachEmulatedEsp32(board, source!) is { } fallback) return fallback;
                 }
 
                 AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Warning, msvc
                     ? "ESP32 çizimi hızlı modda derlenemedi — kart boşta."
-                    : "ESP32 çizimi bu modda derlenemiyor (MSVC yok) — kart boşta."));
+                    : "ESP32 çizimi bu modda derlenemiyor (MSVC yok) — kart boşta.")
+                { Code = EventCodes.FirmwareBuildFailed, English = msvc ? "The ESP32 sketch did not build in fast mode; the board idles." : "The ESP32 sketch cannot build in this mode (no MSVC); the board idles." });
                 return null;
             }
 
@@ -555,12 +573,12 @@ namespace RobotTwin.CoreSim.Automation
                 board.Esp = cosim;
                 board.Esp32 = cosim;
                 board.Running = true;
-                AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Info, "Yazılım çalışıyor (ESP32 HAL modeli)"));
+                AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Info, "Yazılım çalışıyor (ESP32 HAL modeli)") { Code = EventCodes.FirmwareRunning, English = "Firmware running (the ESP32 HAL model)" });
                 return cosim;
             }
             catch (Exception ex) when (ex is DllNotFoundException || ex is BadImageFormatException || ex is InvalidOperationException || ex is System.IO.IOException)
             {
-                AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Warning, "ESP32 başlatılamadı: " + ex.Message));
+                AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Warning, "ESP32 başlatılamadı: " + ex.Message) { Code = EventCodes.FirmwareStartFailed, English = "The ESP32 could not start: " + ex.Message });
                 return null;
             }
         }
@@ -573,14 +591,16 @@ namespace RobotTwin.CoreSim.Automation
         {
             if (Esp32Parts.EmulatorGap(source) is { } gap)
             {
-                AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Warning, string.Format(System.Globalization.CultureInfo.InvariantCulture, Esp32Parts.HardwareModeGapNotice, gap)));
+                AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Warning, string.Format(System.Globalization.CultureInfo.InvariantCulture, Esp32Parts.HardwareModeGapNotice, gap))
+                { Code = EventCodes.Esp32HardwareGap, English = "Hardware-compatible mode: this sketch uses " + gap + ", which the Xtensa emulator does not have yet; this board runs in fast mode." });
                 return null;
             }
 
             var build = Options.Esp32HardwareBuilder?.Invoke(source);
             if (build == null)
             {
-                AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Warning, Esp32Parts.HardwareModeNoToolchain));
+                AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Warning, Esp32Parts.HardwareModeNoToolchain)
+                { Code = EventCodes.ToolchainMissing, English = "Hardware-compatible mode needs the ESP32 toolchain (Code → Real board → install the toolchain); until then this board runs in fast mode." });
                 return null;
             }
 
@@ -590,18 +610,18 @@ namespace RobotTwin.CoreSim.Automation
                 RestoreFlash(board, emulated);   // [nvs]
                 string key = board.RefDes;
                 emulated.SerialOutput += text => AppendSerial(key, text);
-                emulated.Log += m => AddEvent(new RunnerEvent(Simulator?.Time ?? 0, board.Name, RunnerEventKind.Info, m));
+                emulated.Log += m => AddEvent(new RunnerEvent(Simulator?.Time ?? 0, board.Name, RunnerEventKind.Info, m) { Code = EventCodes.FirmwareLog });
                 Esp.Add(emulated);
                 ObserveBoard(emulated);
                 board.Esp32 = emulated;
                 board.Running = true;
                 board.Mcu = "esp32 (emülatör)";
-                AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Info, "Yazılım çalışıyor (gerçek yonga yazılımı, RobotWin Xtensa emülatörü)"));
+                AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Info, "Yazılım çalışıyor (gerçek yonga yazılımı, RobotWin Xtensa emülatörü)") { Code = EventCodes.FirmwareRunning, English = "Firmware running (the real chip's build on the RobotWin Xtensa emulator)" });
                 return emulated;
             }
             catch (Exception ex) when (ex is InvalidOperationException || ex is System.IO.IOException || ex is ArgumentException)
             {
-                AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Warning, "ESP32 emülatörü başlatılamadı: " + ex.Message));
+                AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Warning, "ESP32 emülatörü başlatılamadı: " + ex.Message) { Code = EventCodes.FirmwareStartFailed, English = "The ESP32 emulator could not start: " + ex.Message });
                 return null;
             }
         }
@@ -625,7 +645,8 @@ namespace RobotTwin.CoreSim.Automation
             {
                 AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Warning, Esp32SketchCompiler.IsToolchainAvailable
                     ? "Pico çizimi derlenemedi — kart boşta."
-                    : "Pico çizimi bu bilgisayarda derlenemiyor (MSVC yok) — kart boşta."));
+                    : "Pico çizimi bu bilgisayarda derlenemiyor (MSVC yok) — kart boşta.")
+                { Code = EventCodes.FirmwareBuildFailed, English = Esp32SketchCompiler.IsToolchainAvailable ? "The Pico sketch did not build; the board idles." : "The Pico sketch cannot build on this computer (no MSVC); the board idles." });
                 return null;
             }
 
@@ -644,12 +665,12 @@ namespace RobotTwin.CoreSim.Automation
                 board.Esp = cosim;
                 board.Esp32 = cosim;
                 board.Running = true;
-                AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Info, "Yazılım çalışıyor (RP2040, Arduino modeli)"));
+                AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Info, "Yazılım çalışıyor (RP2040, Arduino modeli)") { Code = EventCodes.FirmwareRunning, English = "Firmware running (RP2040, the Arduino model)" });
                 return cosim;
             }
             catch (Exception ex) when (ex is DllNotFoundException || ex is BadImageFormatException || ex is InvalidOperationException || ex is System.IO.IOException)
             {
-                AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Warning, "Pico başlatılamadı: " + ex.Message));
+                AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Warning, "Pico başlatılamadı: " + ex.Message) { Code = EventCodes.FirmwareStartFailed, English = "The Pico could not start: " + ex.Message });
                 return null;
             }
         }
@@ -666,7 +687,8 @@ namespace RobotTwin.CoreSim.Automation
             {
                 AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Warning, Esp32SketchCompiler.IsToolchainAvailable
                     ? "STM32 çizimi derlenemedi — kart boşta."
-                    : "STM32 çizimi bu bilgisayarda derlenemiyor (MSVC yok) — kart boşta."));
+                    : "STM32 çizimi bu bilgisayarda derlenemiyor (MSVC yok) — kart boşta.")
+                { Code = EventCodes.FirmwareBuildFailed, English = Esp32SketchCompiler.IsToolchainAvailable ? "The STM32 sketch did not build; the board idles." : "The STM32 sketch cannot build on this computer (no MSVC); the board idles." });
                 return null;
             }
 
@@ -685,12 +707,12 @@ namespace RobotTwin.CoreSim.Automation
                 board.Esp = cosim;
                 board.Esp32 = cosim;
                 board.Running = true;
-                AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Info, "Yazılım çalışıyor (" + stm.Mcu.ToUpperInvariant() + ", Arduino modeli)"));
+                AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Info, "Yazılım çalışıyor (" + stm.Mcu.ToUpperInvariant() + ", Arduino modeli)") { Code = EventCodes.FirmwareRunning, English = "Firmware running (" + stm.Mcu.ToUpperInvariant() + ", the Arduino model)" });
                 return cosim;
             }
             catch (Exception ex) when (ex is DllNotFoundException || ex is BadImageFormatException || ex is InvalidOperationException || ex is System.IO.IOException)
             {
-                AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Warning, "STM32 başlatılamadı: " + ex.Message));
+                AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Warning, "STM32 başlatılamadı: " + ex.Message) { Code = EventCodes.FirmwareStartFailed, English = "The STM32 could not start: " + ex.Message });
                 return null;
             }
         }
@@ -734,7 +756,7 @@ namespace RobotTwin.CoreSim.Automation
                 bus.Devices.Add(new GatedI2cDevice(device, () => Simulator != null &&
                     c.PinVoltage(Simulator, r, "VCC") - c.PinVoltage(Simulator, r, "GND") > 2.7));
                 I2cDevices[r] = device;
-                AddEvent(new RunnerEvent(0, r, RunnerEventKind.Info, $"I²C veri yoluna bağlandı ({boardRef}, 0x{device.Address:X2})"));
+                AddEvent(new RunnerEvent(0, r, RunnerEventKind.Info, $"I²C veri yoluna bağlandı ({boardRef}, 0x{device.Address:X2})") { Code = EventCodes.I2cAttached, English = $"Attached to the I2C bus ({boardRef}, 0x{device.Address:X2})" });
             }
         }
 
@@ -785,7 +807,7 @@ namespace RobotTwin.CoreSim.Automation
                     double vcc = c.PinNode(r, "VDD") > 0 ? c.PinVoltage(Simulator, r, "VDD") - c.PinVoltage(Simulator, r, "DGND") : c.PinVoltage(Simulator, r, "VCC") - c.PinVoltage(Simulator, r, "GND");
                     return vcc > 2.5;
                 },
-                ctx, m => AddEvent(new RunnerEvent(0, boardRef, RunnerEventKind.Info, m)), gpioPin);
+                ctx, m => AddEvent(new RunnerEvent(0, boardRef, RunnerEventKind.Info, m) { Code = EventCodes.DeviceAttached }), gpioPin);
             bus.Slaves.AddRange(slaves);
         }
 
@@ -844,7 +866,7 @@ namespace RobotTwin.CoreSim.Automation
                     }
                     else
                     {
-                        AddEvent(new RunnerEvent(0, part.RefDes, RunnerEventKind.Warning, "Firmware bulunamadı: " + fw));
+                        AddEvent(new RunnerEvent(0, part.RefDes, RunnerEventKind.Warning, "Firmware bulunamadı: " + fw) { Code = EventCodes.FirmwareMissing, English = "Firmware not found: " + fw });
                     }
                 }
 
@@ -868,10 +890,10 @@ namespace RobotTwin.CoreSim.Automation
             foreach (var (pin, strip) in strips)
             {
                 cosim.AttachLedStrip(pin, strip);
-                AddEvent(new RunnerEvent(0, strip.Id, RunnerEventKind.Info, $"LED şeridi {boardRef} {AvrPin(pin)} hattına bağlandı ({strip.Strip.Count} LED)"));
+                AddEvent(new RunnerEvent(0, strip.Id, RunnerEventKind.Info, $"LED şeridi {boardRef} {AvrPin(pin)} hattına bağlandı ({strip.Strip.Count} LED)") { Code = EventCodes.LedStripAttached, English = $"LED strip attached to {boardRef} {AvrPin(pin)} ({strip.Strip.Count} LEDs)" });
             }
 
-            cosim.Log += m => AddEvent(new RunnerEvent(0, boardRef, RunnerEventKind.Warning, m));
+            cosim.Log += m => AddEvent(new RunnerEvent(0, boardRef, RunnerEventKind.Warning, m) { Code = EventCodes.DeviceWarning });
         }
 
         /// <summary>[neopixel] The WS2812B strips whose DIN one of an ESP32's GPIOs drives (same rules as the app).</summary>
@@ -883,7 +905,7 @@ namespace RobotTwin.CoreSim.Automation
             foreach (var (gpio, strip) in strips)
             {
                 esp.AttachLedStrip(gpio, strip);
-                AddEvent(new RunnerEvent(0, strip.Id, RunnerEventKind.Info, $"LED şeridi {boardRef} {GpioPin(boardRef, gpio)} hattına bağlandı ({strip.Strip.Count} LED)"));
+                AddEvent(new RunnerEvent(0, strip.Id, RunnerEventKind.Info, $"LED şeridi {boardRef} {GpioPin(boardRef, gpio)} hattına bağlandı ({strip.Strip.Count} LED)") { Code = EventCodes.LedStripAttached, English = $"LED strip attached to {boardRef} {GpioPin(boardRef, gpio)} ({strip.Strip.Count} LEDs)" });
             }
         }
 

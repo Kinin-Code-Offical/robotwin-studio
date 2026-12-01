@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Events with permanent codes through the API:** every event a run gives (`events.poll`, a step's events, a batch run's report) carries its code (`firmware_running`, `vessel_burst`, `joint_broken` …), its English message and the app's Turkish as `message_tr`; `events.codes` lists every code with what it means, and a render keeps each event's code.
 - **A run recorded and read through the API:** `analysis.run` runs the loaded world from its start as the app's render does (on a copy, with stress and thermal solutions when asked) and `analysis.channels`, `analysis.channel` and `analysis.stress` read its channels as time series (thinned evenly, with min, max, mean and last) and its parts' stress frame by frame; `sim.cancel` stops it. The MCP server has `run_analysis`, `list_channels` and `plot_channels`, which draws the chart as a picture (`robotwin.plot`, standard library only) with each line's label and numbers in text.
 - **Modbus TCP and OPC UA in headless runs:** `world.load {"network": true}` and the headless tool's `--network` open the world's remote I/O modules' Modbus TCP servers and its PLCs' OPC UA servers while it runs, as the app does, so an outside PLC or SCADA program talks to a headless run; a run opens no port unless asked.
 - **Masks, point clouds and image datasets:** the ray-cast camera and `render.frame` give each pixel's class (`segmentation`) or object (`instance`, which keeps its number from frame to frame) as mono16 masks with their legend, and the points they see (`pointcloud`, `output: points`, x y z in the world frame); in Python `save_mask_png` (16-bit grey) and `save_ply`, and `robotwin.dataset.collect` writes a dataset of pictures, instance and class masks and object boxes from a camera turning round the scene. The MCP server shows a mask as a picture.
@@ -21,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The API's event `message` is English now (it was the app's Turkish, which stays as `message_tr`); its `source` is English for the runner's own sources (compiler, physics, world, sensors, radio, solver, assembly).
 - The "experimental" tag takes the caption text style instead of a fixed size.
 
 ### Fixed

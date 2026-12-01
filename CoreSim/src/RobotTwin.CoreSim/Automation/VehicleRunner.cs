@@ -55,13 +55,17 @@ namespace RobotTwin.CoreSim.Automation
                 throw new ApiException(ApiException.InvalidParams, "The circuit does not compile: " + ex.Message, "circuit_error");
             }
 
-            foreach (var w in Compiled.Warnings) AddEvent(new RunnerEvent(0, "derleyici", RunnerEventKind.Warning, w));
+            foreach (var w in Compiled.Warnings) AddEvent(new RunnerEvent(0, "derleyici", RunnerEventKind.Warning, w) { Code = EventCodes.CompilerWarning });
             Simulator = StartSolver(Compiled.Circuit, Schematic.Assembly?.World?.AmbientC ?? 25.0);
             AttachBoards(Schematic.Parts, Package);
             Mechanics = new MechatronicSystem(Schematic.Assembly!, Schematic, Library, Compiled, Simulator);
             _imuAcceleration.Reset();
             AddEvent(new RunnerEvent(0, "montaj", RunnerEventKind.Info,
-                $"{(Mechanics.Kind == VehicleKind.Quadcopter ? "Quadcopter" : "Robot araba")} · {Mechanics.TotalMass * 1000:F0} g · {Mechanics.Arena.Name}"));
+                $"{(Mechanics.Kind == VehicleKind.Quadcopter ? "Quadcopter" : "Robot araba")} · {Mechanics.TotalMass * 1000:F0} g · {Mechanics.Arena.Name}")
+            {
+                Code = EventCodes.AssemblyStarted,
+                English = string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0} · {1:F0} g · {2}", Mechanics.Kind == VehicleKind.Quadcopter ? "Quadcopter" : "Robot car", Mechanics.TotalMass * 1000, EventCodes.En(Mechanics.Arena.Name))
+            });
         }
 
         protected override void Teardown()
@@ -114,8 +118,8 @@ namespace RobotTwin.CoreSim.Automation
             if (Mechanics == null) return;
             foreach (var m in Mechanics.DrainEvents())
             {
-                if (m.Severe) AddFault(new RunnerEvent(m.Time, m.Source, RunnerEventKind.Failure, m.Message) { Area = FaultArea.Vehicle }, VehicleId);
-                else AddEvent(new RunnerEvent(m.Time, m.Source, RunnerEventKind.Info, m.Message));
+                if (m.Severe) AddFault(new RunnerEvent(m.Time, m.Source, RunnerEventKind.Failure, m.Message) { Area = FaultArea.Vehicle, Code = m.Code, English = m.English }, VehicleId);
+                else AddEvent(new RunnerEvent(m.Time, m.Source, RunnerEventKind.Info, m.Message) { Code = m.Code, English = m.English });
             }
         }
 

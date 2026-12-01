@@ -25,6 +25,9 @@ namespace RobotTwin.CoreSim.Analysis
         public string Source { get; set; } = string.Empty;
         public string Kind { get; set; } = string.Empty;
         public string Message { get; set; } = string.Empty;
+
+        /// <summary>[api-olaylar] The event's permanent code (EventCodes); empty in recordings made before it.</summary>
+        public string Code { get; set; } = string.Empty;
     }
 
     /// <summary>
@@ -760,7 +763,7 @@ namespace RobotTwin.CoreSim.Analysis
                 using (var s = zip.CreateEntry("channels.bin", CompressionLevel.Optimal).Open()) Channels.Write(s);
                 var serial = new JsonArray(Serial.Select(x => (JsonNode)new JsonObject { ["t"] = x.Time, ["b"] = x.Board, ["s"] = x.Text }).ToArray());
                 Text(zip, "serial.json", serial.ToJsonString());
-                var events = new JsonArray(Events.Select(x => (JsonNode)new JsonObject { ["t"] = x.Time, ["src"] = x.Source, ["k"] = x.Kind, ["m"] = x.Message }).ToArray());
+                var events = new JsonArray(Events.Select(x => (JsonNode)new JsonObject { ["t"] = x.Time, ["src"] = x.Source, ["k"] = x.Kind, ["m"] = x.Message, ["c"] = x.Code }).ToArray());
                 Text(zip, "events.json", events.ToJsonString());
                 if (BoardNames.Count > 0)
                 {
@@ -971,7 +974,7 @@ namespace RobotTwin.CoreSim.Analysis
                     r.Serial.Add(new SerialLine { Time = (double?)x["t"] ?? 0, Board = (string?)x["b"] ?? string.Empty, Text = (string?)x["s"] ?? string.Empty });
             if (JsonNode.Parse(ReadText(zip, "events.json") ?? "[]") is JsonArray events)
                 foreach (var x in events.OfType<JsonObject>())
-                    r.Events.Add(new EventLine { Time = (double?)x["t"] ?? 0, Source = (string?)x["src"] ?? string.Empty, Kind = (string?)x["k"] ?? string.Empty, Message = (string?)x["m"] ?? string.Empty });
+                    r.Events.Add(new EventLine { Time = (double?)x["t"] ?? 0, Source = (string?)x["src"] ?? string.Empty, Kind = (string?)x["k"] ?? string.Empty, Message = (string?)x["m"] ?? string.Empty, Code = (string?)x["c"] ?? string.Empty });
             Binary(zip, "logic.bin", rd => r.ReadLogic(rd));
             if (JsonNode.Parse(ReadText(zip, "boards.json") ?? "{}") is JsonObject bn)
                 foreach (var kv in bn)

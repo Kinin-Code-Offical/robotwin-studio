@@ -125,7 +125,7 @@ namespace RobotTwin.CoreSim.Automation
                 }
                 catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException || ex is NullReferenceException)
                 {
-                    _runner.AddEvent(new RunnerEvent(0, "sensör", RunnerEventKind.Warning, "Sensör sağlayıcısı hata verdi: " + ex.Message));
+                    _runner.AddEvent(new RunnerEvent(0, "sensör", RunnerEventKind.Warning, "Sensör sağlayıcısı hata verdi: " + ex.Message) { Code = EventCodes.SensorProviderFailed, English = "A sensor provider failed: " + ex.Message });
                 }
             }
 

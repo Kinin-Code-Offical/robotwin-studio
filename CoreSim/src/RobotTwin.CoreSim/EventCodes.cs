@@ -95,6 +95,42 @@ namespace RobotTwin.CoreSim
         public const string MotorsDisarmed = "motors_disarmed";
         public const string TiltCutoff = "tilt_cutoff";
 
+        // ---- The run, its boards and its networks (the runners) ----
+        public const string WorldStarted = "world_started";
+        public const string AssemblyStarted = "assembly_started";
+        public const string CompilerWarning = "compiler_warning";
+        public const string PhysicsSetupFailed = "physics_setup_failed";
+        public const string SensorsSetupFailed = "sensors_setup_failed";
+        public const string SensorProviderFailed = "sensor_provider_failed";
+        public const string RadioSetupFailed = "radio_setup_failed";
+        public const string SolverStopped = "solver_stopped";
+        public const string SupplyLow = "supply_low";
+        public const string SupplyHigh = "supply_high";
+        public const string SupplyRecovered = "supply_recovered";
+        public const string CablesWithoutPhysics = "cables_without_physics";
+        public const string InputReplaced = "input_replaced";
+        public const string GeometryStale = "geometry_stale";
+        public const string FirmwareRunning = "firmware_running";
+        public const string FirmwareLoadFailed = "firmware_load_failed";
+        public const string FirmwareMissing = "firmware_missing";
+        public const string FirmwareBuildFailed = "firmware_build_failed";
+        public const string FirmwareStartFailed = "firmware_start_failed";
+        public const string FirmwareLog = "firmware_log";
+        public const string FlashRestored = "flash_restored";
+        public const string Esp32ModeFallback = "esp32_mode_fallback";
+        public const string Esp32HardwareGap = "esp32_hardware_gap";
+        public const string ToolchainMissing = "toolchain_missing";
+        public const string I2cAttached = "i2c_attached";
+        public const string DeviceAttached = "device_attached";
+        public const string DeviceWarning = "device_warning";
+        public const string LedStripAttached = "led_strip_attached";
+        public const string ModbusListening = "modbus_listening";
+        public const string ModbusProblem = "modbus_problem";
+        public const string OpcUaListening = "opcua_listening";
+        public const string OpcUaProblem = "opcua_problem";
+        public const string MachineMessage = "machine_message";
+        public const string MachineFault = "machine_fault";
+
         /// <summary>Every code with a line in English on what it means.</summary>
         public static IReadOnlyDictionary<string, string> Descriptions { get; } = new Dictionary<string, string>(StringComparer.Ordinal)
         {
@@ -177,7 +213,41 @@ namespace RobotTwin.CoreSim
             [ServoStripped] = "A servo's gears stripped or its linkage broke.",
             [MotorsArmed] = "A flight controller armed its motors.",
             [MotorsDisarmed] = "A flight controller disarmed its motors.",
-            [TiltCutoff] = "A flight controller stopped its motors on too steep a tilt."
+            [TiltCutoff] = "A flight controller stopped its motors on too steep a tilt.",
+            [WorldStarted] = "A world started: its objects, cables and the parts solved as one circuit.",
+            [AssemblyStarted] = "A vehicle assembly started: its kind, mass and arena.",
+            [CompilerWarning] = "The circuit compiler warned about the design (a part it could not place, a pin left open).",
+            [PhysicsSetupFailed] = "The physics scene could not be built; the run goes on with the circuit alone.",
+            [SensorsSetupFailed] = "The sensors that read the world could not be built.",
+            [SensorProviderFailed] = "A module that adds sensors to a run failed.",
+            [RadioSetupFailed] = "The radio medium (Wi-Fi, BLE, ESP-NOW) could not be built.",
+            [SolverStopped] = "The simulation stopped: the solver could not go on.",
+            [SupplyLow] = "A part's supply fell below its working range (a brown-out).",
+            [SupplyHigh] = "A part's supply rose above its rating.",
+            [SupplyRecovered] = "A part's supply came back into its working range.",
+            [CablesWithoutPhysics] = "Some cables have no plug positions and run without cable physics.",
+            [InputReplaced] = "A value the physics could not use (NaN or absurd) was replaced by the part's own.",
+            [GeometryStale] = "The baked geometry was made from another state of the world.",
+            [FirmwareRunning] = "A board's program started.",
+            [FirmwareLoadFailed] = "A board's program could not be loaded.",
+            [FirmwareMissing] = "A board has no program (or its file was not found); it idles.",
+            [FirmwareBuildFailed] = "A board's sketch could not be built; the board idles.",
+            [FirmwareStartFailed] = "A board's chip model could not be started.",
+            [FirmwareLog] = "A message of a board's chip model or emulator (as it gave it).",
+            [FlashRestored] = "An ESP32 started with the flash its object kept from the previous run.",
+            [Esp32ModeFallback] = "An ESP32 sketch could not run in fast mode and runs in hardware-compatible mode.",
+            [Esp32HardwareGap] = "An ESP32 sketch uses what the hardware-compatible emulator lacks; it runs in fast mode.",
+            [ToolchainMissing] = "The ESP32 toolchain is not installed; the board runs in fast mode.",
+            [I2cAttached] = "A device joined a board's I2C bus.",
+            [DeviceAttached] = "A device was attached to a board (a bus, a pin).",
+            [DeviceWarning] = "A board's device model warned (as it gave it).",
+            [LedStripAttached] = "An LED strip was attached to a board's pin.",
+            [ModbusListening] = "A remote I/O module's Modbus TCP server is listening.",
+            [ModbusProblem] = "A Modbus TCP server could not be opened.",
+            [OpcUaListening] = "A PLC's OPC UA server is listening.",
+            [OpcUaProblem] = "An OPC UA server could not be opened.",
+            [MachineMessage] = "A machine said something about its state (a cylinder at its end, a compressor started).",
+            [MachineFault] = "A machine faulted (a PLC in STOP, an injected fault, a safety circuit open)."
         };
 
         /// <summary>

@@ -351,6 +351,8 @@ namespace RobotTwin.CoreSim.Automation
             Add("sim.step", "{dt=0.01, steps=1, actions?[], observe?[], pace?, stop_on_failure?, events?} → {time, rtf, observation, ...}", Step);
             Add("sim.status", "→ zaman, gerçek-zaman oranı, arızalar", p => R.Status());
             Add("sim.cancel", "→ bool — çalışan adımı (başka bir bağlantıdan) şimdiki diliminden sonra durdurur", p => Cancel());
+            Add("events.codes", "→ [{code, description}] — olayların kalıcı kodları", p =>
+                new JsonArray(EventCodes.Descriptions.OrderBy(kv => kv.Key, StringComparer.Ordinal).Select(kv => (JsonNode)new JsonObject { ["code"] = kv.Key, ["description"] = kv.Value }).ToArray()));
             Add("events.poll", "{max?} → olaylar (arıza, uyarı, çarpma)", p =>
                 new JsonArray(R.DrainEvents(Count(p, "max", 1000)).Select(e => (JsonNode)e.ToJson()).ToArray()));
 

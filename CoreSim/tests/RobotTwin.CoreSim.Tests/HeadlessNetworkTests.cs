@@ -21,7 +21,9 @@ namespace RobotTwin.CoreSim.Tests
 
         private const string Module = "{\"ops\":[{\"op\":\"add_part\",\"part\":\"modbus-io-8di8do\",\"name\":\"IO1\",\"params\":{\"port\":0}}]}";
 
-        private static string[] Messages(ApiSession s) => ((JsonArray)Ok(s, "events.poll")).Select(e => (string)e!["message"]!).ToArray();
+        /// <summary>[api-olaylar] The events by their permanent code, each with its (English) message.</summary>
+        private static (string Code, string Message)[] Events(ApiSession s) =>
+            ((JsonArray)Ok(s, "events.poll")).Select(e => ((string)e!["code"]!, (string)e["message"]!)).ToArray();
 
         [Fact]
         public void TheModuleAnswersAModbusMasterWhenTheNetworkIsOpen()
@@ -29,8 +31,9 @@ namespace RobotTwin.CoreSim.Tests
             using var s = new ApiSession();
             Ok(s, "world.load", "{\"example\":\"empty\",\"network\":true}");
             Ok(s, "world.edit", Module);
-            string listening = Messages(s).FirstOrDefault(m => m.StartsWith("Modbus TCP dinleniyor", StringComparison.Ordinal))
+            string listening = Events(s).FirstOrDefault(e => e.Code == EventCodes.ModbusListening).Message
                 ?? throw new Xunit.Sdk.XunitException("no Modbus server opened");
+            Assert.StartsWith("Modbus TCP listening: ", listening);
             int port = int.Parse(Regex.Match(listening, @":(\d+) \(").Groups[1].Value);
 
             using var tcp = new TcpClient("127.0.0.1", port);
@@ -52,7 +55,7 @@ namespace RobotTwin.CoreSim.Tests
             using var s = new ApiSession();
             Ok(s, "world.load", "{\"example\":\"empty\"}");
             Ok(s, "world.edit", Module);
-            Assert.DoesNotContain(Messages(s), m => m.StartsWith("Modbus TCP dinleniyor", StringComparison.Ordinal));
+            Assert.DoesNotContain(Events(s), e => e.Code == EventCodes.ModbusListening);
         }
     }
 }

@@ -122,7 +122,7 @@ namespace RobotTwin.CoreSim.Automation
             }
 
             Compiled = Circuit.Compiled;
-            foreach (var w in Compiled.Warnings) AddEvent(new RunnerEvent(0, "derleyici", RunnerEventKind.Warning, w));
+            foreach (var w in Compiled.Warnings) AddEvent(new RunnerEvent(0, "derleyici", RunnerEventKind.Warning, w) { Code = EventCodes.CompilerWarning });
             Simulator = StartSolver(Compiled.Circuit, World.Environment.AmbientC, split: true);   // [split] as the app's world
             AttachFirmware();
             try
@@ -138,7 +138,7 @@ namespace RobotTwin.CoreSim.Automation
             catch (Exception ex) when (ex is ArgumentException || ex is InvalidOperationException)
             {
                 Physics = null;
-                AddEvent(new RunnerEvent(0, "fizik", RunnerEventKind.Warning, "Fizik sahnesi kurulamadı: " + ex.Message));
+                AddEvent(new RunnerEvent(0, "fizik", RunnerEventKind.Warning, "Fizik sahnesi kurulamadı: " + ex.Message) { Code = EventCodes.PhysicsSetupFailed, English = "The physics scene could not be built: " + ex.Message });
             }
 
             StartRadio();
@@ -146,7 +146,11 @@ namespace RobotTwin.CoreSim.Automation
             StartNetwork();
 
             AddEvent(new RunnerEvent(0, "dünya", RunnerEventKind.Info,
-                $"{World.Objects.Count} nesne, {World.Cables.Count} kablo, {Compiled.DevicesByPart.Count} parça tek devrede çözülüyor"));
+                $"{World.Objects.Count} nesne, {World.Cables.Count} kablo, {Compiled.DevicesByPart.Count} parça tek devrede çözülüyor")
+            {
+                Code = EventCodes.WorldStarted,
+                English = $"{World.Objects.Count} objects, {World.Cables.Count} cables, {Compiled.DevicesByPart.Count} parts solved as one circuit"
+            });
         }
 
         /// <summary>
@@ -164,7 +168,7 @@ namespace RobotTwin.CoreSim.Automation
             }
             catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException || ex is NullReferenceException)
             {
-                AddEvent(new RunnerEvent(0, "sensör", RunnerEventKind.Warning, "Sensörler kurulamadı: " + ex.Message));
+                AddEvent(new RunnerEvent(0, "sensör", RunnerEventKind.Warning, "Sensörler kurulamadı: " + ex.Message) { Code = EventCodes.SensorsSetupFailed, English = "The sensors could not be built: " + ex.Message });
                 return;
             }
 
@@ -186,7 +190,7 @@ namespace RobotTwin.CoreSim.Automation
             }
             catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException)
             {
-                AddEvent(new RunnerEvent(0, "radyo", RunnerEventKind.Warning, "Radyo ortamı kurulamadı: " + ex.Message));
+                AddEvent(new RunnerEvent(0, "radyo", RunnerEventKind.Warning, "Radyo ortamı kurulamadı: " + ex.Message) { Code = EventCodes.RadioSetupFailed, English = "The radio medium could not be built: " + ex.Message });
                 return;
             }
 
@@ -204,7 +208,7 @@ namespace RobotTwin.CoreSim.Automation
             if (World.Find(board.ObjectId)?.Flash is not { } kept || !kept.TryGetValue(board.InnerRefDes, out var flash)) return;
             if (esp is Esp32CoSimulation fast) Esp32FlashKeeping.Restore(fast, flash);
             else if (esp is Esp32EmulatedBoard emulated) Esp32FlashKeeping.Restore(emulated, flash);
-            AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Info, "Flash önceki çalışmadan: " + flash.Summary()));
+            AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Info, "Flash önceki çalışmadan: " + flash.Summary()) { Code = EventCodes.FlashRestored, English = "Flash from the previous run: " + flash.Summary() });
         }
 
         /// <summary>[nvs] At the end of the run each ESP32's flash goes back into its world object, as through a power cut.</summary>
@@ -262,14 +266,14 @@ namespace RobotTwin.CoreSim.Automation
             if (Physics.OpcUaImages.Count > 0)
             {
                 OpcUa = new Industrial.OpcUa.OpcUaHost(Physics.OpcUaImages);
-                foreach (string where in OpcUa.Listening) AddEvent(new RunnerEvent(0, "OPC UA", RunnerEventKind.Info, "OPC UA dinleniyor: " + where));
-                foreach (string problem in OpcUa.Problems) AddEvent(new RunnerEvent(0, "OPC UA", RunnerEventKind.Warning, problem));
+                foreach (string where in OpcUa.Listening) AddEvent(new RunnerEvent(0, "OPC UA", RunnerEventKind.Info, "OPC UA dinleniyor: " + where) { Code = EventCodes.OpcUaListening, English = "OPC UA listening: " + where });
+                foreach (string problem in OpcUa.Problems) AddEvent(new RunnerEvent(0, "OPC UA", RunnerEventKind.Warning, problem) { Code = EventCodes.OpcUaProblem });
             }
 
             if (Physics.ModbusDevices.Count == 0) return;
             Modbus = new Industrial.ModbusHost(Physics.ModbusDevices);
-            foreach (string where in Modbus.Listening) AddEvent(new RunnerEvent(0, "Modbus", RunnerEventKind.Info, "Modbus TCP dinleniyor: " + where));
-            foreach (string problem in Modbus.Problems) AddEvent(new RunnerEvent(0, "Modbus", RunnerEventKind.Warning, problem));
+            foreach (string where in Modbus.Listening) AddEvent(new RunnerEvent(0, "Modbus", RunnerEventKind.Info, "Modbus TCP dinleniyor: " + where) { Code = EventCodes.ModbusListening, English = "Modbus TCP listening: " + where });
+            foreach (string problem in Modbus.Problems) AddEvent(new RunnerEvent(0, "Modbus", RunnerEventKind.Warning, problem) { Code = EventCodes.ModbusProblem });
         }
 
         private void StopNetwork()
@@ -345,7 +349,7 @@ namespace RobotTwin.CoreSim.Automation
 
                 if (hex == null)
                 {
-                    AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Warning, "Yüklü yazılım yok (kart boşta)."));
+                    AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Warning, "Yüklü yazılım yok (kart boşta).") { Code = EventCodes.FirmwareMissing, English = "No firmware loaded (the board idles)." });
                     continue;
                 }
 
@@ -425,7 +429,11 @@ namespace RobotTwin.CoreSim.Automation
             monitor.Occurred += e =>
             {
                 if (e.Kind != SupplyMonitor.EventKind.Ready)
-                    AddEvent(new RunnerEvent(e.Time, e.Watch.Name, e.Kind == SupplyMonitor.EventKind.Recovered ? RunnerEventKind.Info : RunnerEventKind.Warning, SupplyMonitor.Describe(e), e.Volts));
+                    AddEvent(new RunnerEvent(e.Time, e.Watch.Name, e.Kind == SupplyMonitor.EventKind.Recovered ? RunnerEventKind.Info : RunnerEventKind.Warning, SupplyMonitor.Describe(e), e.Volts)
+                    {
+                        Code = e.Kind == SupplyMonitor.EventKind.Recovered ? EventCodes.SupplyRecovered : e.Kind == SupplyMonitor.EventKind.BrownOut ? EventCodes.SupplyLow : EventCodes.SupplyHigh,
+                        English = SupplyMonitor.DescribeEnglish(e)
+                    });
             };
             Supply = monitor;
         }
@@ -459,16 +467,16 @@ namespace RobotTwin.CoreSim.Automation
             // physics' own list here, so an API client or a batch run never heard of a PLC in STOP (H2 of the 0.8.0 review).
             foreach (var (time, objectId, text, fault) in Physics.DrainMachineMessages())
             {
-                if (fault) AddFault(new RunnerEvent(time, objectId, RunnerEventKind.Failure, text) { Area = FaultArea.Machine }, World.Find(objectId) != null ? objectId : string.Empty);
-                else AddEvent(new RunnerEvent(time, objectId, RunnerEventKind.Info, text));
+                if (fault) AddFault(new RunnerEvent(time, objectId, RunnerEventKind.Failure, text) { Area = FaultArea.Machine, Code = EventCodes.MachineFault }, World.Find(objectId) != null ? objectId : string.Empty);
+                else AddEvent(new RunnerEvent(time, objectId, RunnerEventKind.Info, text) { Code = EventCodes.MachineMessage });
             }
 
             foreach (var pe in Physics.DrainEvents())
             {
                 bool trigger = pe.Kind is PhysicsEventKind.TriggerEnter or PhysicsEventKind.TriggerExit or PhysicsEventKind.Information;   // [trigger] information, never a failure
                 bool broke = !trigger && pe.Kind != PhysicsEventKind.Impact;
-                if (broke) AddFault(new RunnerEvent(pe.Time, pe.Source, RunnerEventKind.Failure, pe.Message, pe.Value) { Area = FaultAreas.OfPhysics(pe.Source) }, World.Find(pe.Source) != null ? pe.Source : string.Empty);
-                else AddEvent(new RunnerEvent(pe.Time, pe.Source, trigger ? RunnerEventKind.Info : RunnerEventKind.Impact, pe.Message, pe.Value));
+                if (broke) AddFault(new RunnerEvent(pe.Time, pe.Source, RunnerEventKind.Failure, pe.Message, pe.Value) { Area = FaultAreas.OfPhysics(pe.Source), Code = pe.Code, English = pe.English }, World.Find(pe.Source) != null ? pe.Source : string.Empty);
+                else AddEvent(new RunnerEvent(pe.Time, pe.Source, trigger ? RunnerEventKind.Info : RunnerEventKind.Impact, pe.Message, pe.Value) { Code = pe.Code, English = pe.English });
             }
         }
 
@@ -1098,13 +1106,13 @@ namespace RobotTwin.CoreSim.Automation
             if (CablesWithoutPhysics > 0)
                 AddEvent(new RunnerEvent(0, "cables", RunnerEventKind.Warning,
                     $"{CablesWithoutPhysics} of {total} cables have no plug positions and run without physics (no sag, pull or snag): " +
-                    "bake the world's geometry in the app (--bake-geometry) to give them their places"));
+                    "bake the world's geometry in the app (--bake-geometry) to give them their places") { Code = EventCodes.CablesWithoutPhysics });
             // [d19-9] the values the physics had to replace (a NaN or absurd size, mass, place, joint), said once at the start
             foreach (var issue in Physics?.InputIssues ?? (IReadOnlyList<string>)Array.Empty<string>())
-                AddEvent(new RunnerEvent(0, "inputs", RunnerEventKind.Warning, issue));
+                AddEvent(new RunnerEvent(0, "inputs", RunnerEventKind.Warning, issue) { Code = EventCodes.InputReplaced });
             if (GeometrySource == "stale")
                 AddEvent(new RunnerEvent(0, "geometry", RunnerEventKind.Warning,
-                    "The baked geometry was made from another state of this world (objects or cables changed since): bake it again"));
+                    "The baked geometry was made from another state of this world (objects or cables changed since): bake it again") { Code = EventCodes.GeometryStale });
         }
 
         protected override void StatusMore(JsonObject status)

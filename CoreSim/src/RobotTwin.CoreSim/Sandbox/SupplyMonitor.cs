@@ -226,6 +226,22 @@ namespace RobotTwin.CoreSim.Sandbox
         /// A line for an event, as the run's log shows it beside the part's name (the log's device column, the runner
         /// event's source), so it starts at the pin: "V+ 4.77 V'a düştü, …".
         /// </summary>
+        /// <summary>[api-olaylar] <see cref="Describe"/> in English, for the API.</summary>
+        public static string DescribeEnglish(Event e)
+        {
+            var w = e.Watch;
+            string pin = w.Rating.Pin;
+            return e.Kind switch
+            {
+                EventKind.Ready => $"{pin} {V(e.Volts)} V, within its working range (at least {V(w.Rating.Min)} V)",
+                EventKind.BrownOut when e.Folded > 0 => $"{pin} fell to {Near(e.Volts, w.Rating.Min)} V, below its working limit (at least {V(w.Rating.Min)} V); {e.Folded} more times since the last warning",
+                EventKind.BrownOut => $"{pin} fell to {Near(e.Volts, w.Rating.Min)} V, below its working limit (at least {V(w.Rating.Min)} V)",
+                EventKind.Recovered => $"{pin} recovered; {Ms(e.Duration)} ms below the limit, at least {V(e.Volts)} V",
+                _ when e.Folded > 0 => $"{pin} {Near(e.Volts, w.Rating.Max)} V, at most {V(w.Rating.Max)} V allowed; {e.Folded} more times since the last warning",
+                _ => $"{pin} {Near(e.Volts, w.Rating.Max)} V, at most {V(w.Rating.Max)} V allowed"
+            };
+        }
+
         public static string Describe(Event e)
         {
             var w = e.Watch;

@@ -304,7 +304,7 @@ namespace RobotTwin.CoreSim.Analysis.Recording
             TapFirmware();   // [unified-timeline]
             foreach (var e in _runner.TakeEvents())
             {
-                if (_result.Events.Count < 20000) _result.Events.Add(new EventLine { Time = e.Time, Source = e.Source, Kind = e.Kind.ToString().ToLowerInvariant(), Message = e.Message });
+                if (_result.Events.Count < 20000) _result.Events.Add(new EventLine { Time = e.Time, Source = e.Source, Kind = e.Kind.ToString().ToLowerInvariant(), Message = e.Message, Code = e.Code });
             }
         }
 
