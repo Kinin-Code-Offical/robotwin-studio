@@ -509,6 +509,7 @@ The tools:
 | `solver_profile` | which solver holds the run back: each one's milliseconds per simulated second and share |
 | `build_circuit`, `run_circuit` | builds a circuit part by part, pin to pin (all or none; its netlist and rule check back), then runs it as the simulation and saves it as a .rwproj |
 | `run_experiment` | a designed experiment on the loaded world: factors, seeded repeats, metrics with their criteria; the verdict and every run |
+| `compare_versions` | what changed between two versions of a project or a world, in the project's words |
 | `build_firmware` | builds a board's sketch and loads it: the messages by file, line and column, or the board running the new code |
 | `optimize_design` | the best design values by an objective, within bounds and the metrics' criteria (CMA-ES): the best trial, the progress, the Pareto front |
 | `run_analysis`, `list_channels`, `plot_channels` | records a run as the app's render does, lists its channels, charts them as a picture |

@@ -141,6 +141,8 @@ class ProtocolTests(unittest.TestCase):
         self.assertEqual(("circuit.netlist", {}), self.sim.calls[-1])
         request(self.server, "tools/call", {"name": "run_circuit", "arguments": {"save": "a.rwproj", "seed": 2}})
         self.assertEqual([("circuit.save", {"path": "a.rwproj"}), ("circuit.run", {"seed": 2})], self.sim.calls[-2:])
+        request(self.server, "tools/call", {"name": "compare_versions", "arguments": {"a": "a.rwproj", "b": "b.rwproj"}})
+        self.assertEqual(("project.diff", {"a": "a.rwproj", "b": "b.rwproj"}), self.sim.calls[-1])
 
     def test_a_design_is_optimized_and_a_run_summarised(self):
         spec = {"variables": [{"target": "Kutu.z", "min": 0.3, "max": 2}], "objective": {"metric": "landing", "goal": "min"}}

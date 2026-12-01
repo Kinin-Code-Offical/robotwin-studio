@@ -582,6 +582,11 @@ class RobotWinClient:
         """Saves the draft as a .rwproj the app opens."""
         return self.call("circuit.save", path=path)
 
+    def project_diff(self, a: str, b: str) -> dict:
+        """What changed between two versions of a project (.rwproj) or a world (.rwworld), in the project's words:
+        {same, changes: [{kind, subject, detail}]} (a part added or renamed, a value, the pins a net gained or lost …)."""
+        return self.call("project.diff", a=a, b=b)
+
     def shutdown(self) -> None:
         try:
             self.call("shutdown")

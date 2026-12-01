@@ -278,6 +278,12 @@ TOOLS: List[Tool] = [
          "run keeps real time while the milliseconds add up to under 1000.",
          _schema({"reset": {"type": "boolean"}}),
          lambda sim, a: sim.call("sim.profile", **_pick(a, "reset")), read_only=True),
+    Tool("compare_versions", "Compare two versions of a project",
+         "What changed between two .rwproj (or two .rwworld) files, in the project's words: parts added, removed or renamed, "
+         "their values, the pins each net gained or lost, the lines of a board's code; in a world the objects moved or changed "
+         "and the cables. a is the older, b the newer.",
+         _schema({"a": {"type": "string"}, "b": {"type": "string"}}, ["a", "b"]),
+         lambda sim, a: sim.call("project.diff", **_pick(a, "a", "b")), read_only=True),
     Tool("build_circuit", "Build a circuit",
          "Builds a circuit part by part as a draft and returns its netlist: each part's pins and the net each is on, the "
          "nets, the pins on none and the electrical-rule check. ops, all or none: add_part {part (an id from parts.list, "

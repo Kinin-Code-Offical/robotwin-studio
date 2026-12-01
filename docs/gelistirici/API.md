@@ -429,6 +429,7 @@ Araçlar:
 | `solver_profile` | koşuyu hangi çözücünün yavaşlattığı: her birinin simülasyon saniyesi başına milisaniyesi ve payı |
 | `build_circuit`, `run_circuit` | bir devreyi parça parça, pinden pine kurar (hep ya da hiç; netlist'i ve kural denetimi döner), sonra simülasyon olarak çalıştırır ve .rwproj olarak kaydeder |
 | `run_experiment` | yüklü dünyada tasarlanmış bir deney: etkenler, tohumlu tekrarlar, ölçütleriyle ölçüler; karar ve her koşu |
+| `compare_versions` | bir projenin ya da dünyanın iki sürümü arasında ne değişti, projenin kendi sözleriyle |
 | `build_firmware` | bir kartın çizimini derleyip yükler: iletiler dosya, satır ve sütunuyla, ya da kart yeni kodu çalıştırır |
 | `optimize_design` | bir hedefe göre, sınırlar ve ölçütlerin kabulü içinde en iyi tasarım değerleri (CMA-ES): en iyi deneme, ilerleme, Pareto cephesi |
 | `run_analysis`, `list_channels`, `plot_channels` | bir koşuyu uygulamanın render'ı gibi kaydeder, kanallarını listeler, resim olarak çizer |
