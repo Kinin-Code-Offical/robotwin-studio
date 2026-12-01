@@ -201,6 +201,10 @@ reaches the line in about 58 steps; reversing fails).
 Parallel training: `VectorEnv(spec, n)` (threads on our side, one server process per env) or
 `make_gym_vector_env(make_spec, n)` / SB3 `SubprocVecEnv` (see `examples/train_ppo.py`).
 
+The training's record: `log = TrainingLog()`, `env = log.watch(env)` (or `log.callback()` for SB3) records every episode as
+it ends (return, length, success / failure / time); `log.save("runs/ppo-1", title=...)` writes `training.csv`,
+`returns.png` (each return and the moving average) and `report.md`.
+
 ### Experiments (parameter sweeps)
 
 ```python
