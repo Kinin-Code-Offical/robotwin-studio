@@ -88,6 +88,13 @@ Her birleşim kendi tohumlarıyla çalışır; `sonuc.metric("yol")` ortalamayı
 Araçlar dünya yükler, zamanı ilerletir, sensörleri okur (kamera karesi resim olarak döner), eyleyicileri sürer, olayları
 ve arızaları okur; `call` aracı API'nin bütün yöntemlerine ulaşır. Ayrıntılar: [docs/gelistirici/API.md](../docs/gelistirici/API.md).
 
+### Görüntü veri setleri
+
+`robotwin.dataset.collect(sim, "veriseti", samples=200)` yüklü dünyayı sahnenin çevresinde dönen bir kameradan çizer ve her
+örnek için renkli resmi, 16 bit örnek ve sınıf maskelerini ve görünen her nesnenin kutusunu (`labels/*.json`) yazar;
+`randomize` ile her örnekten önce dünya kendi tohumu ve pozlarıyla yeniden başlar. `save_mask_png` ve `save_ply` maskeleri ve
+nokta bulutlarını tek başına yazar.
+
 ### Örnekler (`python/examples`)
 
 | Dosya | Ne gösterir |
@@ -195,6 +202,13 @@ policy = fit_linear_policy(demos)         # pure-Python behaviour-cloning baseli
 
 The tools load a world, step it, read its sensors (a camera's frame comes back as a picture), drive its actuators and
 read its events and faults; the `call` tool reaches every API method. Details: [docs/API.md](../docs/API.md).
+
+### Image datasets
+
+`robotwin.dataset.collect(sim, "dataset", samples=200)` renders the loaded world from a camera turning round the scene and
+writes, for each sample, the colour picture, 16-bit instance and class masks and the box of every object seen
+(`labels/*.json`); with `randomize` the world starts again with its own seed and poses before each one. `save_mask_png` and
+`save_ply` write masks and point clouds on their own.
 
 ### ROS without ROS
 

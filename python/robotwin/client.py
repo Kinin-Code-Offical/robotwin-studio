@@ -23,7 +23,7 @@ from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Sequence
 
 __all__ = ["RobotWinClient", "RobotWinError", "Server", "launch", "find_server", "decode_image", "save_ppm", "save_png",
-           "png_bytes"]
+           "png_bytes", "mask_ids", "save_mask_png", "save_ply"]
 
 DEFAULT_PORT = 5555
 
@@ -246,9 +246,11 @@ class RobotWinClient:
         return self.call("world.edit", ops=list(ops))
 
     def render(self, eye: Optional[Sequence[float]] = None, target: Optional[Sequence[float]] = None, object: Optional[str] = None,
-               width: int = 320, height: int = 240, fov_deg: float = 60, depth: bool = False, overlay: Optional[str] = None) -> dict:
-        """A picture of the world now without a screen, as a camera reading (save_png() writes it); overlay "temperature" or "stress"."""
-        params: Dict[str, Any] = {"width": width, "height": height, "fov_deg": fov_deg, "depth": depth}
+               width: int = 320, height: int = 240, fov_deg: float = 60, depth: bool = False, overlay: Optional[str] = None,
+               output: Optional[str] = None) -> dict:
+        """A picture of the world now without a screen, as a camera reading (save_png() writes it); overlay "temperature" or
+        "stress"; output "depth", "segmentation", "instance" (masks: save_mask_png()) or "points" (save_ply())."""
+        params: Dict[str, Any] = {"width": width, "height": height, "fov_deg": fov_deg, "output": output or ("depth" if depth else "rgb")}
         if eye is not None:
             params["eye"] = list(eye)
         if target is not None:
@@ -385,19 +387,67 @@ def _list(v):
 
 
 def decode_image(reading: dict):
-    """Decodes a camera reading: RGB → H×W×3 uint8, depth → H×W float32 (numpy if available)."""
+    """Decodes a camera reading: RGB → H×W×3 uint8, depth → H×W float32, a mask (mono16: class or instance ids) → H×W
+    uint16, a point cloud (xyz32) → N×3 float32 in the world frame (numpy if available, lists otherwise)."""
     w, h, enc = reading["width"], reading["height"], reading["encoding"]
     raw = base64.b64decode(reading["data"])
     try:
         import numpy as np  # optional
         if enc == "rgb8":
             return np.frombuffer(raw, dtype=np.uint8).reshape(h, w, 3)
+        if enc == "mono16":
+            return np.frombuffer(raw, dtype="<u2").reshape(h, w)
+        if enc == "xyz32":
+            return np.frombuffer(raw, dtype="<f4").reshape(-1, 3)
         return np.frombuffer(raw, dtype="<f4").reshape(h, w)
     except ImportError:
         if enc == "rgb8":
             return [[tuple(raw[(r * w + c) * 3:(r * w + c) * 3 + 3]) for c in range(w)] for r in range(h)]
+        if enc == "mono16":
+            ids = struct.unpack("<%dH" % (w * h), raw)
+            return [list(ids[r * w:(r + 1) * w]) for r in range(h)]
+        if enc == "xyz32":
+            floats = struct.unpack("<%df" % (len(raw) // 4), raw)
+            return [list(floats[i:i + 3]) for i in range(0, len(floats), 3)]
         floats = struct.unpack("<%df" % (w * h), raw)
         return [list(floats[r * w:(r + 1) * w]) for r in range(h)]
+
+
+def mask_ids(reading: dict) -> List[int]:
+    """A mask reading's ids row by row from the top-left (mono16), without numpy."""
+    raw = base64.b64decode(reading["data"])
+    return list(struct.unpack("<%dH" % (len(raw) // 2), raw))
+
+
+def save_mask_png(reading: dict, path: str) -> None:
+    """Writes a mask reading (mono16 class or instance ids) as a 16-bit greyscale PNG: each pixel's value is its id."""
+    import zlib
+    w, h = reading["width"], reading["height"]
+    raw = base64.b64decode(reading["data"])
+    rows = []
+    for r in range(h):
+        row = raw[r * w * 2:(r + 1) * w * 2]
+        rows.append(b"\x00" + b"".join(row[i + 1:i + 2] + row[i:i + 1] for i in range(0, len(row), 2)))   # PNG is big-endian
+
+    def chunk(kind: bytes, data: bytes) -> bytes:
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+
+    png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 16, 0, 0, 0, 0))
+    png += chunk(b"IDAT", zlib.compress(b"".join(rows), 6)) + chunk(b"IEND", b"")
+    with open(path, "wb") as f:
+        f.write(png)
+
+
+def save_ply(reading: dict, path: str) -> None:
+    """Writes a point cloud reading (xyz32, metres in the world frame) as an ASCII PLY file."""
+    raw = base64.b64decode(reading["data"])
+    n = len(raw) // 12
+    xyz = struct.unpack("<%df" % (n * 3), raw)
+    with open(path, "w", encoding="ascii") as f:
+        f.write("ply\nformat ascii 1.0\ncomment RobotWin Studio point cloud, metres\nelement vertex %d\n"
+                "property float x\nproperty float y\nproperty float z\nend_header\n" % n)
+        for i in range(n):
+            f.write("%.6f %.6f %.6f\n" % xyz[i * 3:i * 3 + 3])
 
 
 def save_ppm(reading: dict, path: str) -> None:

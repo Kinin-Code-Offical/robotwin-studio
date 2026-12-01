@@ -540,6 +540,9 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>[api-render] The world's object a scene body belongs to (a piece of a flexible body too), or null.</summary>
         public WorldObject? ObjectOf(SceneBody? body) => body == null ? null : body.Tag as WorldObject ?? World.Find(body.Id.Split(':')[0]);
 
+        public override (string Class, string Id, string Name) LabelOf(SceneBody body) =>
+            ObjectOf(body) is { } o ? (o.Kind.ToString().ToLowerInvariant(), o.Id, o.Name) : ("object", body.Id, body.Id);
+
         public override (double R, double G, double B) ColorOf(SceneBody? body)
         {
             if (body == null) return (0.55, 0.55, 0.57);

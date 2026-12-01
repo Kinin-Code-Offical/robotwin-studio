@@ -132,12 +132,14 @@ TOOLS: List[Tool] = [
     Tool("render_view", "Look at the world",
          "A picture of the world now from any viewpoint: with nothing given the whole scene is framed; object looks at one "
          "object; eye and target ([x, y, z] m) place the camera. overlay \"temperature\" tints every part by its temperature, "
-         "\"stress\" the flexible bodies by their stress against their yield (blue low, red at yield). depth gives distances.",
-         _schema({"object": {"type": "string"}, "eye": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3},
+         "\"stress\" the flexible bodies by their stress against their yield (blue low, red at yield). output \"segmentation\" "
+         "or \"instance\" gives each pixel's class or object (with the legend), \"points\" the point cloud's size, \"depth\" distances.",
+         _schema({"object": {"type": "string"}, "output": {"type": "string", "enum": ["rgb", "depth", "segmentation", "instance", "points"]},
+                  "eye": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3},
                   "target": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3},
                   "width": {"type": "integer", "minimum": 8, "maximum": 1280}, "height": {"type": "integer", "minimum": 8, "maximum": 960},
                   "overlay": {"type": "string", "enum": ["temperature", "stress"]}, "depth": {"type": "boolean"}}),
-         lambda sim, a: sim.call("render.frame", **_pick(a, "object", "eye", "target", "width", "height", "overlay", "depth")), read_only=True),
+         lambda sim, a: sim.call("render.frame", **_pick(a, "object", "output", "eye", "target", "width", "height", "overlay", "depth")), read_only=True),
     Tool("set_actuator", "Drive an actuator",
          "Sets a motor, servo or driver: mode is voltage, duty, speed, torque, angle or release; value in volts, 0..1, "
          "rad/s, N·m or degrees. Takes effect from the next step.",
@@ -177,14 +179,35 @@ def _picture(reading: dict) -> Optional[bytes]:
     return None
 
 
+def _mask_picture(reading: dict) -> Optional[bytes]:
+    """A mask (mono16 ids) as a picture: every id its own colour, 0 black."""
+    w, h = reading.get("width"), reading.get("height")
+    if not isinstance(w, int) or not isinstance(h, int) or w <= 0 or h <= 0:
+        return None
+    raw = base64.b64decode(reading["data"])
+    if len(raw) < w * h * 2:
+        return None
+    ids = struct.unpack("<%dH" % (w * h), raw[:w * h * 2])
+
+    def colour(i: int) -> bytes:
+        if i == 0:
+            return b"\x00\x00\x00"
+        x = (i * 2654435761) & 0xFFFFFF   # well spread, the same for an id every time
+        return bytes((64 + (x & 0xBF), 64 + ((x >> 8) & 0xBF), 64 + ((x >> 16) & 0xBF)))
+
+    return png_bytes(w, h, b"".join(colour(i) for i in ids))
+
+
 def _content(result: Any) -> List[dict]:
     """The tool's answer: the result as JSON text, with each camera frame lifted out as a picture."""
     pictures: List[dict] = []
 
     def lift(node: Any) -> Any:
         if isinstance(node, dict):
-            if "data" in node and node.get("encoding") in ("rgb8", "32FC1"):
-                png = _picture(node)
+            if "data" in node and node.get("encoding") == "xyz32":   # a point cloud: its count, not its bytes
+                return {k: v for k, v in node.items() if k != "data"}
+            if "data" in node and node.get("encoding") in ("rgb8", "32FC1", "mono16"):
+                png = _picture(node) if node.get("encoding") != "mono16" else _mask_picture(node)
                 if png is not None:
                     pictures.append({"type": "image", "data": base64.b64encode(png).decode("ascii"), "mimeType": "image/png"})
                     rest = {k: v for k, v in node.items() if k != "data"}

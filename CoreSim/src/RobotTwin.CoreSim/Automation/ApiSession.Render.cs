@@ -17,7 +17,7 @@ namespace RobotTwin.CoreSim.Automation
     {
         private void AddRenderMethods()
         {
-            Add("render.frame", "{eye?[x,y,z], target?[x,y,z] | object?, width=320, height=240, fov_deg=60, depth?, overlay?: temperature|stress, range_max?} → kamera okuması", RenderFrame);
+            Add("render.frame", "{eye?[x,y,z], target?[x,y,z] | object?, width=320, height=240, fov_deg=60, output?: rgb|depth|segmentation|instance|points, overlay?: temperature|stress, range_max?} → kamera okuması", RenderFrame);
         }
 
         private JsonNode RenderFrame(JsonObject? p)
@@ -27,7 +27,14 @@ namespace RobotTwin.CoreSim.Automation
             if (w < 8 || w > 1280) throw ApiException.BadParam("width", "must be within 8 … 1280");
             if (h < 8 || h > 960) throw ApiException.BadParam("height", "must be within 8 … 960");
             double fov = J.Num(p, "fov_deg", 5, 170) ?? 60;
-            bool depth = J.Bool(p, "depth", false);
+            // [d11-9][d11-3] colour, depth, the class or the object of each pixel, or the points seen ("depth": true as before)
+            string kind = J.Str(p, "output") ?? (J.Bool(p, "depth", false) ? "depth" : "rgb");
+            var output = kind switch
+            {
+                "rgb" => CameraOutput.Rgb, "depth" => CameraOutput.Depth, "segmentation" => CameraOutput.Segmentation,
+                "instance" => CameraOutput.Instance, "points" => CameraOutput.Points,
+                _ => throw ApiException.BadParam("output", "one of rgb | depth | segmentation | instance | points")
+            };
             string overlay = J.Str(p, "overlay") ?? "none";
             if (overlay != "none" && overlay != "temperature" && overlay != "stress") throw ApiException.BadParam("overlay", "one of none | temperature | stress");
 
@@ -72,7 +79,7 @@ namespace RobotTwin.CoreSim.Automation
                 };
             }
 
-            var reading = RayCamera.Render(r, eye, LookAt(eye, target), w, h, fov, max, depth, null, "render", tint);
+            var reading = RayCamera.Render(r, eye, LookAt(eye, target), w, h, fov, max, output, null, "render", tint);
             reading["eye"] = J.V(eye);
             reading["target"] = J.V(target);
             reading["time"] = J.N(r.Time);

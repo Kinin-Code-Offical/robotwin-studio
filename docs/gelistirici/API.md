@@ -228,7 +228,7 @@ Python'da: `sim.temperatures()`, `sim.liquids()`, `sim.vapour()`.
 
 | Yöntem | Parametreler | Sonuç |
 | --- | --- | --- |
-| `render.frame` | `eye?` [x, y, z] ve `target?` [x, y, z] ya da `object?` (bakılan), `width`=320 (8 … 1280), `height`=240 (8 … 960), `fov_deg`=60, `depth?`, `overlay?`: `temperature` ya da `stress`, `range_max?` | dünyanın şimdiki hâlinin kamera okuması (`rgb8`, `depth` ile `32FC1` metre), `eye`, `target`, `time` ile; kaplamayla `scale`'i (`low`, `high`, `unit`: °C ya da akmanın payı). Göz de hedef de verilmezse bütün sahne kadraja alınır; yalnız nesne verilirse ona yakından bakılır. Başsız kamerayla aynı ışın izleme: düz renkler ve tek ışık, GPU gerekmez |
+| `render.frame` | `eye?` [x, y, z] ve `target?` [x, y, z] ya da `object?` (bakılan), `width`=320 (8 … 1280), `height`=240 (8 … 960), `fov_deg`=60, `output?`: `rgb`, `depth`, `segmentation`, `instance` ya da `points` (`depth: true`, `output: depth` gibi), `overlay?`: `temperature` ya da `stress`, `range_max?` | dünyanın şimdiki hâlinin kamera okuması (aşağıdaki kamera sensörleri), `eye`, `target`, `time` ile; kaplamayla `scale`'i (`low`, `high`, `unit`: °C ya da akmanın payı). Göz de hedef de verilmezse bütün sahne kadraja alınır; yalnız nesne verilirse ona yakından bakılır. Başsız kamerayla aynı ışın izleme: düz renkler ve tek ışık, GPU gerekmez |
 
 Python'da: `save_png(sim.render(overlay="stress"), "gerilme.png")`. MCP'de `render_view` aracı resmi döndürür.
 
@@ -255,6 +255,9 @@ Sanal sensör türleri (`sensor.add`), varsayılanlarıyla:
 | `range` | `range_max`=4, `noise` | `range` (null = hiçbir şey), `hit_object` |
 | `camera` | `width`=64, `height`=48 (≤640×480), `fov_deg`=60, `range_max`=20 | `encoding` "rgb8", `width`, `height`, `step`, `fx`, `fy`, `cx`, `cy`, `data` (base64, sol üstten satır sırasıyla) |
 | `depth` | kamera gibi | `encoding` "32FC1" (little-endian float32 metre, +inf = hiçbir şey) |
+| `segmentation` | kamera gibi | `encoding` "mono16" (piksel başına little-endian uint16: sınıfı), görünenlerin `classes`'ı [{id, name}]: 0 hiçbir şey, 1 zemin, sonra kart, bileşen, gövde, model … (her seferinde aynı numaralar) |
+| `instance` | kamera gibi | `encoding` "mono16" (her pikselin nesnesi; zemin ve gökyüzü 0), `instances` [{id, object, name}]: nesne numarasını kareden kareye korur |
+| `pointcloud` | kamera gibi | `encoding` "xyz32" (dünya çerçevesinde little-endian float32 x, y, z, metre), `count` |
 | `line` | `threshold`=0,4, `noise` | `value` (zemin yansıtma: siyah çizgi ≈ 0,06, beyaz ≈ 0,85), `on_line` |
 
 Genişletmek (C#): başka modüller parça sensörlerini `SensorRegistry.RegisterProvider(runner => IEnumerable<ISimSensor>)`, yeni sanal türleri `SensorRegistry.RegisterType("ad", (runner, spec) => ISimSensor)` ile kaydeder; API değişmeden `sensor.list`, `sensor.read`, `sim.step observe` ve ROS köprülerinde görünürler.

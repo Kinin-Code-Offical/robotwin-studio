@@ -291,7 +291,7 @@ In Python: `sim.temperatures()`, `sim.liquids()`, `sim.vapour()`.
 
 | Method | Params | Result |
 |---|---|---|
-| `render.frame` | `eye?` [x, y, z], and `target?` [x, y, z] or `object?` (looked at), `width`=320 (8 … 1280), `height`=240 (8 … 960), `fov_deg`=60, `depth?`, `overlay?`: `temperature` or `stress`, `range_max?` | a camera's reading (`rgb8`, or `32FC1` metres with `depth`) of the world now, with `eye`, `target`, `time`, and with an overlay its `scale` (`low`, `high`, `unit`: °C, or the share of the yield). With neither eye nor target the whole scene is framed; with an object only, it is framed close. The same ray cast as the headless camera: flat colours and one light, no GPU |
+| `render.frame` | `eye?` [x, y, z], and `target?` [x, y, z] or `object?` (looked at), `width`=320 (8 … 1280), `height`=240 (8 … 960), `fov_deg`=60, `output?`: `rgb`, `depth`, `segmentation`, `instance` or `points` (`depth: true` as `output: depth`), `overlay?`: `temperature` or `stress`, `range_max?` | a camera's reading (see the camera sensors below) of the world now, with `eye`, `target`, `time`, and with an overlay its `scale` (`low`, `high`, `unit`: °C, or the share of the yield). With neither eye nor target the whole scene is framed; with an object only, it is framed close. The same ray cast as the headless camera: flat colours and one light, no GPU |
 
 In Python: `save_png(sim.render(overlay="stress"), "stress.png")`. Through MCP the `render_view` tool returns the picture.
 
@@ -320,6 +320,9 @@ Virtual sensor types (`sensor.add`), parameters with defaults:
 | `range` | `range_max`=4, `noise` | `range` (null = nothing), `hit_object` |
 | `camera` | `width`=64, `height`=48 (≤640×480), `fov_deg`=60, `range_max`=20 | `encoding` "rgb8", `width`, `height`, `step`, `fx`, `fy`, `cx`, `cy`, `data` (base64, row-major from top-left) |
 | `depth` | as camera | `encoding` "32FC1" (little-endian float32 metres, +inf = nothing) |
+| `segmentation` | as camera | `encoding` "mono16" (little-endian uint16 per pixel: its class), `classes` [{id, name}] of those in view: 0 nothing, 1 floor, then board, component, body, model … (the same numbers every time) |
+| `instance` | as camera | `encoding` "mono16" (each pixel's object, 0 for the floor and the sky), `instances` [{id, object, name}]: an object keeps its number from frame to frame |
+| `pointcloud` | as camera | `encoding` "xyz32" (little-endian float32 x, y, z in the world frame, metres), `count` |
 | `line` | `threshold`=0.4, `noise` | `value` (floor reflectance: black line ≈ 0.06, white ≈ 0.85), `on_line` |
 
 Extending (C#): other modules register part sensors with

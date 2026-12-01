@@ -65,6 +65,9 @@ namespace RobotTwin.CoreSim.Automation
                 ["range"] = (r, s) => new RangeSensor(r, s),
                 ["camera"] = (r, s) => new RayCamera(r, s, false),
                 ["depth"] = (r, s) => new RayCamera(r, s, true),
+                ["segmentation"] = (r, s) => new RayCamera(r, s, CameraOutput.Segmentation),   // [d11-9]
+                ["instance"] = (r, s) => new RayCamera(r, s, CameraOutput.Instance),
+                ["pointcloud"] = (r, s) => new RayCamera(r, s, CameraOutput.Points),   // [d11-3]
                 ["line"] = (r, s) => new LineSensor(r, s),
             };
 
@@ -495,18 +498,33 @@ namespace RobotTwin.CoreSim.Automation
         }
     }
 
+    /// <summary>[d11-9] What a ray-cast camera gives: colour, depth, the class or the object of each pixel, or the points it saw.</summary>
+    public enum CameraOutput
+    {
+        Rgb,
+        Depth,
+        Segmentation,
+        Instance,
+        Points
+    }
+
     /// <summary>
-    /// Pinhole camera rendered by ray casting (flat colours, one light): RGB8 or depth (float32 metres),
-    /// row-major from the top-left, base64 in "data". The camera looks along the sensor's +x, +z up.
+    /// Pinhole camera rendered by ray casting (flat colours, one light): RGB8, depth (float32 metres), [d11-9] semantic
+    /// segmentation and instance masks (mono16 ids with their legend) or [d11-3] a point cloud (float32 x, y, z in the
+    /// world frame), row-major from the top-left, base64 in "data". The camera looks along the sensor's +x, +z up.
     /// Meant for learning pipelines (low resolution), not for photorealism.
     /// </summary>
     public sealed class RayCamera : MountedSensor
     {
-        private readonly bool _depth;
+        private readonly CameraOutput _output;
 
-        public RayCamera(SimRunner runner, SensorSpec spec, bool depth) : base(runner, spec)
+        public RayCamera(SimRunner runner, SensorSpec spec, bool depth) : this(runner, spec, depth ? CameraOutput.Depth : CameraOutput.Rgb)
         {
-            _depth = depth;
+        }
+
+        public RayCamera(SimRunner runner, SensorSpec spec, CameraOutput output) : base(runner, spec)
+        {
+            _output = output;
         }
 
         private int Width => Math.Max(1, Math.Min(640, (int)Spec.Num("width", 64)));
@@ -518,7 +536,7 @@ namespace RobotTwin.CoreSim.Automation
             d["width"] = Width;
             d["height"] = Height;
             d["fov_deg"] = J.N(Spec.Num("fov_deg", 60));
-            d["encoding"] = _depth ? "32FC1" : "rgb8";
+            d["encoding"] = Encoding(_output);
             return d;
         }
 
@@ -526,36 +544,99 @@ namespace RobotTwin.CoreSim.Automation
         {
             if (!TryPose(out var p, out var q, out _)) return new JsonObject { ["valid"] = false };
             string? ignore = J.Bool(Spec.Params, "ignore_own", true) ? Spec.Object : null;
-            return Render(Runner, p, q, Width, Height, Spec.Num("fov_deg", 60), Spec.Num("range_max", 20), _depth, ignore, Name);
+            return Render(Runner, p, q, Width, Height, Spec.Num("fov_deg", 60), Spec.Num("range_max", 20), _output, ignore, Name);
         }
+
+        /// <summary>The reading's encoding for an output: rgb8, 32FC1 (metres), mono16 (ids) or xyz32 (points).</summary>
+        public static string Encoding(CameraOutput output) => output switch
+        {
+            CameraOutput.Depth => "32FC1",
+            CameraOutput.Segmentation or CameraOutput.Instance => "mono16",
+            CameraOutput.Points => "xyz32",
+            _ => "rgb8",
+        };
+
+        /// <summary>[d11-9] The classes a segmentation gives, by id: nothing (the sky), the floor, then each kind of object.</summary>
+        public static IReadOnlyList<string> Classes { get; } =
+            new[] { "none", "floor" }.Concat(Enum.GetNames(typeof(WorldObjectKind)).Select(n => n.ToLowerInvariant())).Concat(new[] { "object" }).ToArray();
+
+        public static JsonObject Render(SimRunner runner, Vec3 p, Quat q, int w, int h, double fovDeg, double max, bool depth, string? ignore, string frame,
+            Func<SceneBody?, (double R, double G, double B)?>? tint = null) =>
+            Render(runner, p, q, w, h, fovDeg, max, depth ? CameraOutput.Depth : CameraOutput.Rgb, ignore, frame, tint);
 
         /// <summary>
         /// [api-render] One frame from <paramref name="p"/> looking along <paramref name="q"/>'s +x (+z up), as a camera
         /// reading: the sensor's own, and the API's free view (render.frame). <paramref name="tint"/> gives a body another
         /// colour than its own (an overlay: temperature, stress); null keeps its own.
         /// </summary>
-        public static JsonObject Render(SimRunner runner, Vec3 p, Quat q, int w, int h, double fovDeg, double max, bool depth, string? ignore, string frame,
+        public static JsonObject Render(SimRunner runner, Vec3 p, Quat q, int w, int h, double fovDeg, double max, CameraOutput output, string? ignore, string frame,
             Func<SceneBody?, (double R, double G, double B)?>? tint = null)
         {
             double fov = fovDeg * Math.PI / 180;
             double f = w / 2.0 / Math.Tan(fov / 2);
             var floor = runner.Floor;
             var light = new Vec3(-0.35, 0.45, 1).Normalized();
-            byte[] data = new byte[w * h * (depth ? 4 : 3)];
+            int bpp = output switch { CameraOutput.Depth => 4, CameraOutput.Segmentation or CameraOutput.Instance => 2, CameraOutput.Points => 0, _ => 3 };
+            byte[] data = new byte[w * h * bpp];
+            var points = output == CameraOutput.Points ? new List<float>() : null;
+            // [d11-9] the objects by a number that stays from frame to frame: the world's own order, then as they are seen
+            var instances = new Dictionary<string, (int Id, string Name)>(StringComparer.OrdinalIgnoreCase);
+            if (output == CameraOutput.Instance && runner is WorldRunner wr)
+                foreach (var o in wr.World.Objects) instances[o.Id] = (instances.Count + 1, o.Name);
+            var seen = new SortedSet<int>();
             for (int v = 0; v < h; v++)
             {
                 for (int u = 0; u < w; u++)
                 {
                     var ray = q.Rotate(new Vec3(1, -(u + 0.5 - w / 2.0) / f, -(v + 0.5 - h / 2.0) / f).Normalized());
                     bool hit = runner.Raycast(p, ray, max, ignore, out var hh);
-                    int k = (v * w + u) * (depth ? 4 : 3);
-                    if (depth)
+                    int k = (v * w + u) * bpp;
+                    switch (output)
                     {
-                        float dist = hit ? (float)hh.Distance : float.PositiveInfinity;
-                        var bytes = BitConverter.GetBytes(dist);
-                        if (!BitConverter.IsLittleEndian) Array.Reverse(bytes);
-                        Buffer.BlockCopy(bytes, 0, data, k, 4);
-                        continue;
+                        case CameraOutput.Depth:
+                        {
+                            float dist = hit ? (float)hh.Distance : float.PositiveInfinity;
+                            var bytes = BitConverter.GetBytes(dist);
+                            if (!BitConverter.IsLittleEndian) Array.Reverse(bytes);
+                            Buffer.BlockCopy(bytes, 0, data, k, 4);
+                            continue;
+                        }
+
+                        case CameraOutput.Points:
+                            if (hit)
+                            {
+                                points!.Add((float)hh.Point.X);
+                                points.Add((float)hh.Point.Y);
+                                points.Add((float)hh.Point.Z);
+                            }
+
+                            continue;
+
+                        case CameraOutput.Segmentation:
+                        case CameraOutput.Instance:
+                        {
+                            int id = 0;
+                            if (hit && hh.Body == null) id = output == CameraOutput.Segmentation ? 1 : 0;   // the floor: a class of its own, no instance
+                            else if (hit)
+                            {
+                                var (cls, key, name) = runner.LabelOf(hh.Body!);
+                                if (output == CameraOutput.Segmentation)
+                                {
+                                    int c = Array.IndexOf((string[])Classes, cls);
+                                    id = c >= 0 ? c : Classes.Count - 1;
+                                }
+                                else
+                                {
+                                    if (!instances.TryGetValue(key, out var inst)) instances[key] = inst = (instances.Count + 1, name);
+                                    id = inst.Id;
+                                }
+                            }
+
+                            seen.Add(id);
+                            data[k] = (byte)(id & 0xFF);
+                            data[k + 1] = (byte)(id >> 8);
+                            continue;
+                        }
                     }
 
                     double r, g, b;
@@ -590,20 +671,41 @@ namespace RobotTwin.CoreSim.Automation
                 }
             }
 
-            return new JsonObject
+            var reading = new JsonObject
             {
                 ["valid"] = true,
                 ["frame"] = frame,
                 ["width"] = w,
                 ["height"] = h,
-                ["encoding"] = depth ? "32FC1" : "rgb8",
-                ["step"] = w * (depth ? 4 : 3),
+                ["encoding"] = Encoding(output),
+                ["step"] = w * bpp,
                 ["fx"] = J.N(f),
                 ["fy"] = J.N(f),
                 ["cx"] = J.N(w / 2.0),
                 ["cy"] = J.N(h / 2.0),
-                ["data"] = Convert.ToBase64String(data)
             };
+            if (points != null)
+            {
+                var raw = new byte[points.Count * 4];
+                for (int i = 0; i < points.Count; i++)
+                {
+                    var bytes = BitConverter.GetBytes(points[i]);
+                    if (!BitConverter.IsLittleEndian) Array.Reverse(bytes);
+                    Buffer.BlockCopy(bytes, 0, raw, i * 4, 4);
+                }
+
+                reading["count"] = points.Count / 3;
+                reading["data"] = Convert.ToBase64String(raw);
+                return reading;
+            }
+
+            reading["data"] = Convert.ToBase64String(data);
+            if (output == CameraOutput.Segmentation)
+                reading["classes"] = new JsonArray(seen.Select(id => (JsonNode)new JsonObject { ["id"] = id, ["name"] = Classes[id] }).ToArray());
+            if (output == CameraOutput.Instance)
+                reading["instances"] = new JsonArray(instances.Where(kv => seen.Contains(kv.Value.Id)).OrderBy(kv => kv.Value.Id)
+                    .Select(kv => (JsonNode)new JsonObject { ["id"] = kv.Value.Id, ["object"] = kv.Key, ["name"] = kv.Value.Name }).ToArray());
+            return reading;
         }
 
         private static byte ToByte(double x) => (byte)Math.Max(0, Math.Min(255, Math.Round(x * 255)));

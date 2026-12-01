@@ -1216,6 +1216,9 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>Colour (0–1 RGB) a camera sees on a body.</summary>
         public virtual (double R, double G, double B) ColorOf(SceneBody? body) => (0.6, 0.6, 0.62);
 
+        /// <summary>[d11-9] A body's class (RayCamera.Classes), the object it belongs to and that object's name, for masks.</summary>
+        public virtual (string Class, string Id, string Name) LabelOf(SceneBody body) => ("object", body.Id, body.Id);
+
         // ================================================================ describe / actuators (per mode)
 
         public abstract JsonObject Describe();

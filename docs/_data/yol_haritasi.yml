@@ -2306,26 +2306,29 @@ asamalar:
     kanit: CoreSim/src/RobotTwin.CoreSim/Automation/Sensors.cs:499-503 (RayCamera, düz renk); docs/API.md:273
   - id: d11-3
     baslik: LiDAR, derinlik ve nokta bulutu verilerinin dışa aktarılması
-    ayrinti: Nokta bulutu (PointCloud2/PCD/PLY) yok; ROS'ta yalnız LaserScan. API dünyadaki parçalardan yalnız ultrasonik ve enkoderi okur (Sensors.cs:200).
+    ayrinti: 'Nokta bulutu 1 Aralık''tan beri var: pointcloud kamerası ve render.frame output=points dünya çerçevesinde xyz verir, Python save_ply PLY yazar. Kalan: ROS''ta PointCloud2 ve PCD, LiDAR''ın kendi bulutu.'
     alan: Sensörler
     oncelik: P1
     durum: kismen
+    tarih: 2026-12-01
     dis: '11.3'
     kanit: docs/API.md:190,193 (lidar ranges, depth); CoreSim/.../Sandbox/Sensing/SensorLog.cs:10-14 (CSV)
   - id: d11-9
     baslik: RGB, derinlik, bölütleme ve örnek maskesi çıktıları
-    ayrinti: RGB ve derinlik var; anlamsal bölütleme ve örnek maskesi yok (menzil sensörü yalnız `hit_object` veriyor).
+    ayrinti: 'RGB ve derinlik vardı; 1 Aralık''ta anlamsal bölütleme ve örnek maskesi de (segmentation, instance: mono16 kimlikler ve adları; nesne numarası kareden kareye kalır), takılı kamera ve render.frame olarak.'
     alan: Sensörler
     oncelik: P2
     durum: kismen
+    tarih: 2026-12-01
     dis: '11.9'
     kanit: docs/API.md:192-193 (rgb8, 32FC1)
   - id: d11-11
     baslik: Sentetik görüntü veri setlerinin oluşturulması
-    ayrinti: Görüntü API kamerası ve `randomize` ile betikle toplanabilir; etiket, maske ve veri seti aracı yok (11.9 ve ekransız render gerekir).
+    ayrinti: '1 Aralık''ta robotwin.dataset: sahnenin çevresinde dönen kameradan renkli resim, 16 bit örnek ve sınıf maskesi ve nesne kutuları (etiket JSON''u), randomize ile her örnekte dünya yeniden başlar. Kalan: ışık ve doku çeşitlemesi, COCO ve YOLO dışa aktarımı.'
     alan: Sensörler
     oncelik: P2
     durum: kismen
+    tarih: 2026-12-01
     dis: '11.11'
     kanit: CoreSim/.../Sandbox/Sensing/SensorLog.cs:10-14 (etiketli sensör CSV'si, görüntüsüz)
   - id: d12-6
