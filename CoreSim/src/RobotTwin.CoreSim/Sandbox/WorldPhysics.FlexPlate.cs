@@ -27,6 +27,12 @@ namespace RobotTwin.CoreSim.Sandbox
         {
             public int AxisU, AxisV, AxisN, Nu, Nv;
             public double Lu, Lv, Thickness;
+
+            /// <summary>
+            /// [d20-1] The material's own thickness, which bends and carries the stress; <see cref="Thickness"/> is its pieces'
+            /// collision boxes', never under a millimetre (an 80 g/m² sheet is 0.1 mm: it bent a thousand times too stiffly).
+            /// </summary>
+            public double Wall;
             public double CellU => Lu / Nu;
             public double CellV => Lv / Nv;
             public double[] CentresU = Array.Empty<double>(), LengthsU = Array.Empty<double>(), CentresV = Array.Empty<double>(), LengthsV = Array.Empty<double>();
@@ -42,8 +48,15 @@ namespace RobotTwin.CoreSim.Sandbox
         public const int PlateSegments = 6;
 
         /// <summary>[flex-plate] An object's lattice, as built (its own "flex.segments", else <see cref="PlateSegments"/>); null when it is a beam.</summary>
-        public static FlexPlate? FlexPlateFor(WorldObject o, Vec3 size) =>
-            FlexPlateLayout(size, o.Parameters.ContainsKey(FlexSegmentsKey) ? FlexSegments(o) : PlateSegments);
+        public static FlexPlate? FlexPlateFor(WorldObject o, Vec3 size)
+        {
+            var p = FlexPlateLayout(size, o.Parameters.ContainsKey(FlexSegmentsKey) ? FlexSegments(o) : PlateSegments);
+            if (p == null) return null;
+            var drawn = FlexSize(o);
+            double wall = p.AxisN == 0 ? drawn.X : p.AxisN == 1 ? drawn.Y : drawn.Z;
+            if (wall > 0 && wall < p.Thickness) p.Wall = wall;   // [d20-1] thinner than its collision box
+            return p;
+        }
 
         /// <summary>[flex-plate] The lattice of a thin, wide body; null for a strip (fewer than three cells across) or a thick block (a beam then).</summary>
         public static FlexPlate? FlexPlateLayout(Vec3 size, int segments)
@@ -53,7 +66,7 @@ namespace RobotTwin.CoreSim.Sandbox
             double cell = lu / segments;
             int nv = (int)Math.Round(lv / cell);
             if (nv < 3 || h > 0.5 * Math.Min(cell, lv / nv)) return null;
-            var p = new FlexPlate { AxisU = dims[0].Axis, AxisV = dims[1].Axis, AxisN = dims[2].Axis, Nu = segments, Nv = nv, Lu = lu, Lv = lv, Thickness = h };
+            var p = new FlexPlate { AxisU = dims[0].Axis, AxisV = dims[1].Axis, AxisN = dims[2].Axis, Nu = segments, Nv = nv, Lu = lu, Lv = lv, Thickness = h, Wall = h };
             (p.CentresU, p.LengthsU) = MidpointPieces(lu, segments);
             (p.CentresV, p.LengthsV) = MidpointPieces(lv, nv);
             return p;
@@ -109,7 +122,7 @@ namespace RobotTwin.CoreSim.Sandbox
         {
             var o = it.Object;
             var mat = StructuralMaterial.For(o.Material);
-            double e = mat.E, nu = Math.Max(0, Math.Min(0.49, mat.Nu)), h = p.Thickness, cu = p.CellU, cv = p.CellV;
+            double e = mat.E, nu = Math.Max(0, Math.Min(0.49, mat.Nu)), h = p.Wall, cu = p.CellU, cv = p.CellV;
             double d = e * h * h * h / (12 * (1 - nu * nu));
             double c2 = cu * cu / (cu * cu + cv * cv), s2 = 1 - c2;
             double kd = nu * d / (4 * c2 * s2);                     // each diagonal family's energy coefficient
@@ -287,7 +300,7 @@ namespace RobotTwin.CoreSim.Sandbox
             var stresses = f.PlateStresses;
             // [flex-plate] [shared] held at both ends its thermal stress adds to the bending stress on the compressed face, in every cell
             double thermal = f.ThermalStress;
-            double best = 0, bestM = 0, bestSigma = 0, bestTau = 0, where = 0, h = p.Thickness, d = f.PlateD, nu = f.PlateNu;
+            double best = 0, bestM = 0, bestSigma = 0, bestTau = 0, where = 0, h = p.Wall, d = f.PlateD, nu = f.PlateNu;
             for (int i = 0; i <= p.Nu; i++)
             {
                 for (int j = 0; j <= p.Nv; j++)

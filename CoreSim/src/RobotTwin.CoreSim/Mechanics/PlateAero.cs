@@ -137,6 +137,11 @@ namespace RobotTwin.CoreSim.Mechanics
 
         public double Area => SideA * SideB;
 
+        /// <summary>The pressure coefficient a patch of its face meets flapping across it (its rotation's damping's).</summary>
+        public double FlappingDrag => double.IsNaN(DragDamping)
+            ? (double.IsNaN(DragBroadside) ? (FiniteSpan ? BroadsideDrag(Math.Max(SideA, SideB) / Math.Min(SideA, SideB)) : 2.0) : DragBroadside)
+            : DragDamping;
+
         /// <summary>Its face's normal in its body's frame.</summary>
         public Vec3 FaceNormal => Axis(Normal);
 
@@ -338,44 +343,63 @@ namespace RobotTwin.CoreSim.Mechanics
                 double facing = n.Dot(surfaceNormal);
                 double side = facing >= 0 ? 1 : -1;   // the face toward the surface looks along −side·N
                 double reach = Math.Min(SideA, SideB);
-                var shape = Film();
+                FilmGrid();
+                int cells = _fa * _fb;
+                double da = SideA / _fa, db = SideB / _fb, cell = da * db;
+                for (int i = 0; i < _fa; i++)
+                    for (int j = 0; j < _fb; j++)
+                    {
+                        int k = i * _fb + j;
+                        double ra = Get(Centre, aa) - SideA / 2 + (i + 0.5) * da, rb = Get(Centre, bb) - SideB / 2 + (j + 0.5) * db;
+                        var local = Make(nn, Get(Centre, nn), aa, ra, bb, rb);
+                        double h = Math.Max(0, (body.Position + q.Rotate(local) - surfacePoint).Dot(surfaceNormal) - Thickness / 2 * Math.Abs(facing));
+                        gap = double.IsNaN(gap) ? h : Math.Min(gap, h);
+                        _gap[k] = h + Waviness;
+                        // what each of its three motions moves this cell toward the surface
+                        _t0[k] = -side;
+                        _t1[k] = -side * rb;
+                        _t2[k] = side * ra;
+                    }
+
+                // a thin film while the gap is small beside the face: faded out between half and all of its shorter side
+                double s = (gap - reach / 2) / (reach / 2);
+                double fade = s <= 0 ? 1 : s >= 1 ? 0 : 1 - s * s * (3 - 2 * s);
+                if (fade > 0)
+                {
+                    // Reynolds: −∇·(h³/12μ ∇p) = v toward the surface, p = 0 at the edges where the air leaves; the outflow's
+                    // inertia as μ + ρ·v·h/6 (2ρ·v²/h² on an even gap; an inflow's speeds cancel at its middle). Its pressure
+                    // for each motion gives the film's damping; −∇·(h/ρ ∇p) = v̇ the air it must push out with it (ρ·v̇/h even).
+                    for (int k = 0; k < cells; k++)
+                    {
+                        double toward = x[0] * _t0[k] + x[1] * _t1[k] + x[2] * _t2[k], h = _gap[k];
+                        _cond[k] = h * h * h / (12 * (mu + (toward > 0 ? rho * toward * h / 6 : 0)));
+                    }
+
+                    FilmMatrix(film, fade);
+                    if (!touched)
+                    {
+                        for (int k = 0; k < cells; k++) _cond[k] = _gap[k] / rho;
+                        FilmMatrix(held, fade);
+                    }
+                }
+
+                // the face sliding over the surface shears the air between (Couette), μ·u/h on each cell
                 var shear = Vec3.Zero;
                 var shearTorque = Vec3.Zero;
                 double sheared = 0;
-                int g = GaussX.Length;
-                for (int i = 0; i < g; i++)
-                    for (int j = 0; j < g; j++)
-                    {
-                        double ra = Get(Centre, aa) + GaussX[i] * SideA / 2, rb = Get(Centre, bb) + GaussX[j] * SideB / 2;
-                        var local = Make(nn, Get(Centre, nn), aa, ra, bb, rb);
-                        double h = Math.Max(0, (body.Position + q.Rotate(local) - surfacePoint).Dot(surfaceNormal) - Thickness / 2 * Math.Abs(facing));
-                        // a thin film while the gap is small beside the face: faded out between half and all of its shorter side
-                        double s = (h - reach / 2) / (reach / 2);
-                        double fade = s <= 0 ? 1 : s >= 1 ? 0 : 1 - s * s * (3 - 2 * s);
-                        if (fade <= 0) continue;
-                        gap = double.IsNaN(gap) ? h : Math.Min(gap, h);
-                        double he = h + Waviness;
-                        double toward = -side * (x[0] + x[1] * rb - x[2] * ra);   // the patch's speed toward the surface
-                        double k = fade * shape[i * g + j];
-                        // viscous 12μ·v/h³, the outflow's 2ρ·v²/h² (an inflow's speeds cancel at its middle), the unsteady ρ·v̇/h
-                        double c = k * (12 * mu / (he * he * he) + (toward > 0 ? 2 * rho * toward / (he * he) : 0));
-                        double mg = touched ? 0 : k * rho / he;
-                        for (int r = 0; r < 3; r++)
-                            for (int cc = 0; cc < 3; cc++)
-                            {
-                                double jj = Lever(r, ra, rb) * Lever(cc, ra, rb);
-                                film[r, cc] += c * jj;
-                                held[r, cc] += mg * jj;
-                            }
-
-                        // the face sliding over the surface shears the air between (Couette), μ·u/h on the patch
-                        double a = fade * GaussW[i] * GaussW[j] * Area / 4 * mu / he;
-                        var slide = v + w.Cross(local);
-                        var tangential = Make(nn, 0, aa, -Get(slide, aa) * a, bb, -Get(slide, bb) * a);
-                        shear += tangential;
-                        shearTorque += local.Cross(tangential);
-                        sheared += a;
-                    }
+                if (fade > 0)
+                    for (int i = 0; i < _fa; i++)
+                        for (int j = 0; j < _fb; j++)
+                        {
+                            double ra = Get(Centre, aa) - SideA / 2 + (i + 0.5) * da, rb = Get(Centre, bb) - SideB / 2 + (j + 0.5) * db;
+                            var local = Make(nn, Get(Centre, nn), aa, ra, bb, rb);
+                            double a = fade * cell * mu / _gap[i * _fb + j];
+                            var slide = v + w.Cross(local);
+                            var tangential = Make(nn, 0, aa, -Get(slide, aa) * a, bb, -Get(slide, bb) * a);
+                            shear += tangential;
+                            shearTorque += local.Cross(tangential);
+                            sheared += a;
+                        }
 
                 // never more than stops its slide within the step
                 double limit = m / dt;
@@ -434,46 +458,139 @@ namespace RobotTwin.CoreSim.Mechanics
                 Last = new PlateLoads(Last.Lift, Last.Drag, Last.Torque, Last.AngleOfAttack, Last.Circulation, q.Rotate(Axis(nn) * pressed), gap);
         }
 
-        // the film's pressure shape over the face at its Gauss points, times each patch's area: ∇²φ = −1 inside, φ = 0 on the
-        // edges where the air leaves (the rectangle's double sine series; ∫φ = 0.0351·a⁴ for a square, a·b³/12 for a strip)
-        private double[]? _film;
+        // the film's grid over the face: cells along its longer side, as many across as keep them square
+        private const int FilmCells = 24;
+        private int _fa, _fb;
+        private double[] _gap = Array.Empty<double>(), _cond = Array.Empty<double>(), _t0 = Array.Empty<double>(), _t1 = Array.Empty<double>(), _t2 = Array.Empty<double>();
+        private double[] _band = Array.Empty<double>(), _rhs = Array.Empty<double>(), _p = Array.Empty<double>();
 
-        private double[] Film()
+        private void FilmGrid()
         {
-            if (_film != null) return _film;
-            int g = GaussX.Length;
-            var shape = new double[g * g];
-            const int Terms = 61;
-            for (int i = 0; i < g; i++)
-                for (int j = 0; j < g; j++)
-                {
-                    double xa = (GaussX[i] + 1) / 2, xb = (GaussX[j] + 1) / 2, phi = 0;
-                    for (int k = 1; k <= Terms; k += 2)
-                    {
-                        double sa = Math.Sin(k * Math.PI * xa);
-                        for (int l = 1; l <= Terms; l += 2)
-                            phi += sa * Math.Sin(l * Math.PI * xb) / (k * l * (k * k / (SideA * SideA) + l * l / (SideB * SideB)));
-                    }
-
-                    shape[i * g + j] = 16 / Math.Pow(Math.PI, 4) * phi * GaussW[i] * GaussW[j] * Area / 4;
-                }
-
-            return _film = shape;
+            if (_fa > 0) return;
+            double size = Math.Max(SideA, SideB) / FilmCells;
+            _fa = Math.Max(3, (int)Math.Round(SideA / size));
+            _fb = Math.Max(3, (int)Math.Round(SideB / size));
+            int cells = _fa * _fb;
+            _gap = new double[cells];
+            _cond = new double[cells];
+            _t0 = new double[cells];
+            _t1 = new double[cells];
+            _t2 = new double[cells];
+            _band = new double[cells * (_fb + 1)];
+            _rhs = new double[cells];
+            _p = new double[cells];
         }
 
-        /// <summary>∫φ over the face (m⁴): the film's force is (12μ·v/h³ + 2ρ·v²/h² + ρ·v̇/h) times this for an even gap.</summary>
+        /// <summary>
+        /// −∇·(c ∇p) = t over the face's cells with p = 0 past its edges (finite volumes, the faces' conductance harmonic, an edge
+        /// half a cell away), solved for each motion's t; <paramref name="into"/>[q, r] += fade·∫ p_r·t_q.
+        /// </summary>
+        private void FilmMatrix(double[,] into, double fade)
+        {
+            int cells = _fa * _fb, w = _fb;
+            double da = SideA / _fa, db = SideB / _fb, cell = da * db;
+            Array.Clear(_band, 0, _band.Length);
+            for (int i = 0; i < _fa; i++)
+                for (int j = 0; j < _fb; j++)
+                {
+                    int k = i * _fb + j;
+                    double c = _cond[k], diag = 0;
+                    // across A: faces db long, centres da apart; across B: faces da long, centres db apart
+                    diag += i > 0 ? Link(k, k - _fb, c, db / da, w) : 2 * c * db / da;
+                    diag += i < _fa - 1 ? Harmonic(c, _cond[k + _fb]) * db / da : 2 * c * db / da;
+                    diag += j > 0 ? Link(k, k - 1, c, da / db, w) : 2 * c * da / db;
+                    diag += j < _fb - 1 ? Harmonic(c, _cond[k + 1]) * da / db : 2 * c * da / db;
+                    _band[k * (w + 1)] = diag;
+                }
+
+            Cholesky(_band, cells, w);
+            for (int r = 0; r < 3; r++)
+            {
+                var tr = r == 0 ? _t0 : r == 1 ? _t1 : _t2;
+                for (int k = 0; k < cells; k++) _rhs[k] = tr[k] * cell;
+                Substitute(_band, cells, w, _rhs, _p);
+                for (int qq = 0; qq < 3; qq++)
+                {
+                    var tq = qq == 0 ? _t0 : qq == 1 ? _t1 : _t2;
+                    double sum = 0;
+                    for (int k = 0; k < cells; k++) sum += _p[k] * tq[k];
+                    into[qq, r] += fade * sum * cell;
+                }
+            }
+        }
+
+        private static double Harmonic(double a, double b) => a + b > 0 ? 2 * a * b / (a + b) : 0;
+
+        private double Link(int k, int lower, double c, double ratio, int w)
+        {
+            double g = Harmonic(c, _cond[lower]) * ratio;
+            _band[k * (w + 1) + (k - lower)] = -g;
+            return g;
+        }
+
+        // a symmetric positive definite band, its lower half stored a[k·(w + 1) + d] = A[k, k − d]: Cholesky in place
+        private static void Cholesky(double[] a, int n, int w)
+        {
+            int s = w + 1;
+            for (int k = 0; k < n; k++)
+            {
+                double d = a[k * s];
+                for (int m = Math.Max(0, k - w); m < k; m++)
+                {
+                    double l = a[k * s + (k - m)];
+                    d -= l * l;
+                }
+
+                double lkk = Math.Sqrt(Math.Max(d, 1e-300));
+                a[k * s] = lkk;
+                for (int r = k + 1; r <= Math.Min(n - 1, k + w); r++)
+                {
+                    double v = a[r * s + (r - k)];
+                    for (int m = Math.Max(0, r - w); m < k; m++) v -= a[r * s + (r - m)] * a[k * s + (k - m)];
+                    a[r * s + (r - k)] = v / lkk;
+                }
+            }
+        }
+
+        private static void Substitute(double[] a, int n, int w, double[] b, double[] x)
+        {
+            int s = w + 1;
+            for (int k = 0; k < n; k++)
+            {
+                double v = b[k];
+                for (int m = Math.Max(0, k - w); m < k; m++) v -= a[k * s + (k - m)] * x[m];
+                x[k] = v / a[k * s];
+            }
+
+            for (int k = n - 1; k >= 0; k--)
+            {
+                double v = x[k];
+                for (int r = k + 1; r <= Math.Min(n - 1, k + w); r++) v -= a[r * s + (r - k)] * x[r];
+                x[k] = v / a[k * s];
+            }
+        }
+
+        /// <summary>∫φ over the face (m⁴), ∇²φ = −1 inside and 0 on its edges, on the film's grid: an even gap's film force is (12μ·v/h³ + 2ρ·v²/h² + ρ·v̇/h) times it.</summary>
         public double FilmIntegral
         {
             get
             {
-                double s = 0;
-                foreach (var p in Film()) s += p;
-                return s;
+                FilmGrid();
+                int cells = _fa * _fb;
+                for (int k = 0; k < cells; k++)
+                {
+                    _cond[k] = 1;
+                    _t0[k] = 1;
+                    _t1[k] = 0;
+                    _t2[k] = 0;
+                }
+
+                var m = new double[3, 3];
+                FilmMatrix(m, 1);
+                return m[0, 0];
             }
         }
 
-        // a patch at (ra, rb) on its face: its normal speed is v_n + ω_A·rb − ω_B·ra
-        private static double Lever(int r, double ra, double rb) => r == 0 ? 1 : r == 1 ? rb : -ra;
 
         private static double[] Solve(double[,] a, double[] b)
         {

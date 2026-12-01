@@ -516,7 +516,12 @@ namespace RobotTwin.CoreSim.Automation
             var (pos, q) = pose.Value;
             var body = Physics.Scene.FindBody(objectId);
             Vec3 v = Vec3.Zero, w = Vec3.Zero;
-            if (body != null && !body.IsStatic)
+            if (body?.Sheet != null && Physics.SheetFrameOf(objectId) is { } sheet)
+            {
+                v = sheet.Velocity;   // [d20-1] a bending sheet moves as its mean frame
+                w = sheet.AngularVelocity;
+            }
+            else if (body != null && !body.IsStatic)
             {
                 w = body.AngularVelocity;
                 v = body.Velocity + w.Cross(pos - body.Position);

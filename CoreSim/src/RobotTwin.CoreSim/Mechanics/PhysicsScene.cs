@@ -119,6 +119,12 @@ namespace RobotTwin.CoreSim.Mechanics
 
         public string Id { get; set; }
 
+        /// <summary>
+        /// [d20-1] The whole body's mass when this is one piece of it (a flexible body's): its impacts are judged against the whole
+        /// body's weight, as the corner of a sheet hitting the floor is no blow of a hundred times the corner's; 0: its own.
+        /// </summary>
+        public double WholeMass { get; set; }
+
         /// <summary>[layers] The collision layer (0 … 31); <see cref="PhysicsScene.LayerMasks"/> says which it meets.</summary>
         public int CollisionLayer { get; set; }
 
@@ -878,7 +884,7 @@ namespace RobotTwin.CoreSim.Mechanics
             bool plates = false;
             if (air)
                 for (int i = 0; i < count && !plates; i++)
-                    plates = Bodies[i].Plate != null;
+                    plates = Bodies[i].Plate != null || Bodies[i].Sheet != null;
             if (plates)
             {
                 if (_touched.Length < count) _touched = new bool[Math.Max(count, 2 * _touched.Length)];
@@ -904,7 +910,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 b.Force += b.ExternalForce + g * b.Mass;
                 b.Torque += b.ExternalTorque;
                 if (air && b.Plate != null) b.Plate.Apply(b, AirDensity, WindAt(b.Position), g);   // [d20-1] a free thin plate (Mechanics/PlateAero.cs)
-                else if (air && b.HasDrag)
+                else if (air && b.HasDrag && b.Sheet == null)   // [d20-1] a sheet's piece takes the whole sheet's air below
                 {
                     var rel = b.Velocity - WindAt(b.Position);
                     double sp = rel.Length;
@@ -922,14 +928,16 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (plates && b.Plate != null)
                 {
                     // [d20-1] felt with the air it carries; near the floor or a table, with the air squeezed out from under it
-                    bool near = PlateSurface(b, out var surface, out var normal);
+                    var plateCentre = b.Position + b.Orientation.Rotate(b.Plate.Centre);
+                    bool near = PlateSurface(plateCentre, b.Orientation.Rotate(b.Plate.FaceNormal), b.Plate, o => o != b, out var surface, out var normal);
                     b.Plate.Settle(b, AirDensity, h, _touched[i], near, surface, normal);
                 }
                 _state[i].V0 = b.Velocity;   // [phys] before this substep's forces (a welded group's is set with its own)
                 _state[i].W0 = b.AngularVelocity;
-                if (!InWeldGroup(i)) b.IntegrateVelocity(h);
+                if (!InWeldGroup(i) && b.Sheet == null) b.IntegrateVelocity(h);
             }
 
+            FlySheets(count, air, g, h);   // [d20-1] a flexible sheet flies as one plate (Mechanics/PlateSheet.cs)
             IntegrateWeldVelocities(h);   // [weld]
 
             // ---------------------------------------------------------- state
@@ -2015,21 +2023,49 @@ namespace RobotTwin.CoreSim.Mechanics
             (_warm, _warmNext) = (_warmNext, _warm);
         }
 
+        /// <summary>[d20-1] Flexible sheets flying free (Mechanics/PlateSheet.cs): the whole sheet's air on its pieces, then their motion.</summary>
+        public List<PlateSheet> Sheets { get; } = new List<PlateSheet>();
+
+        private void FlySheets(int count, bool air, Vec3 g, double h)
+        {
+            foreach (var sheet in Sheets)
+            {
+                bool live = false, touched = false, gone = false;
+                foreach (var p in sheet.Pieces)
+                {
+                    int s = p.Slot;
+                    if (s < 0 || s >= count || !ReferenceEquals(Bodies[s], p)) { gone = true; break; }
+                    if (p.IsStatic || Asleep(s)) continue;
+                    live = true;
+                    touched |= s < _touched.Length && _touched[s];
+                }
+
+                if (gone || !live) continue;
+                if (air)
+                {
+                    sheet.Gather();
+                    var whole = sheet.Whole;
+                    bool near = PlateSurface(whole.Position, sheet.Face, sheet.Plate, o => o.Sheet != sheet, out var surface, out var normal);
+                    sheet.Fly(AirDensity, WindAt(whole.Position), g, h, touched, near, surface, normal);
+                }
+
+                foreach (var p in sheet.Pieces)
+                    if (!p.IsStatic && !Asleep(p.Slot) && !InWeldGroup(p.Slot)) p.IntegrateVelocity(h);
+            }
+        }
+
         /// <summary>
         /// [d20-1] The fixed surface a plate's face nears, within its shorter side: the ground, a table. Its point and its normal
         /// toward the plate. A moving body under it gets no film (its push back would land after that body has moved).
         /// </summary>
-        private bool PlateSurface(SceneBody b, out Vec3 point, out Vec3 normal)
+        private bool PlateSurface(Vec3 centre, Vec3 n, PlateAero plate, Func<SceneBody, bool> other, out Vec3 point, out Vec3 normal)
         {
             point = Vec3.Zero;
             normal = Vec3.Zero;
-            var plate = b.Plate!;
-            var centre = b.Position + b.Orientation.Rotate(plate.Centre);
-            var n = b.Orientation.Rotate(plate.FaceNormal);
             double reach = Math.Min(plate.SideA, plate.SideB) + plate.Thickness, best = double.MaxValue;
             for (int k = 0; k < 2; k++)
             {
-                if (!Raycast(centre, k == 0 ? n : -n, reach, out var hit, o => o != b && o.IsStatic && !o.IsKinematic) || hit.Distance >= best) continue;
+                if (!Raycast(centre, k == 0 ? n : -n, reach, out var hit, o => other(o) && o.IsStatic && !o.IsKinematic) || hit.Distance >= best) continue;
                 best = hit.Distance;
                 point = hit.Point;
                 normal = (centre - hit.Point).Dot(hit.Normal) < 0 ? -hit.Normal : hit.Normal;
@@ -2055,7 +2091,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 b.PeakImpactDuration = duration;
             }
 
-            double weight = b.Mass * Math.Max(1e-3, Gravity.Length);
+            double weight = (b.WholeMass > 0 ? b.WholeMass : b.Mass) * Math.Max(1e-3, Gravity.Length);   // [d20-1] a piece's blow against its whole body's weight
             if (!b.Broken && force > b.BreakImpactForce)
             {
                 b.Broken = true;

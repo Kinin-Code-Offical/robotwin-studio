@@ -160,6 +160,9 @@ namespace RobotTwin.CoreSim.Mechanics
         /// </summary>
         public PlateAero? Plate { get; set; }
 
+        /// <summary>[d20-1] The flexible sheet this body is one piece of (its air is the whole sheet's); null for any other body.</summary>
+        public PlateSheet? Sheet { get; set; }
+
         public bool HasDrag => DirectionalDrag
             ? DragForward.LengthSquared > 0 || DragBackward.LengthSquared > 0
             : _dragArea.X > 0 || _dragArea.Y > 0 || _dragArea.Z > 0;

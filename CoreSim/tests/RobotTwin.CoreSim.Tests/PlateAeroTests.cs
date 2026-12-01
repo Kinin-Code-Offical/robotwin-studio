@@ -146,13 +146,17 @@ namespace RobotTwin.CoreSim.Tests
             var p = RobotTwin.CoreSim.Sandbox.WorldPhysics.Build(w, new RobotTwin.CoreSim.Automation.ApproximateGeometry(w, RobotTwin.CoreSim.Design.PartLibrary.Default).GeometryOf, null);
             var plate = p.PlateOf(sheet.Id);
             Assert.NotNull(plate);
-            var body = p.Scene.FindBody(sheet.Id)!;
+            Assert.Single(p.Scene.Sheets);   // it bends: a lattice of pieces flying as one sheet
+            var body = p.SheetFrameOf(sheet.Id)!;
+            var pieces = p.Scene.Sheets[0].Pieces;
             var start = body.Position;
-            double landed = double.NaN, maxTilt = 0, maxSide = 0, maxDown = 0;
+            double landed = double.NaN, maxTilt = 0, maxSide = 0, maxDown = 0, blow = 0;
             var log = new System.Text.StringBuilder();
             for (int i = 1; i <= 6000; i++)
             {
                 p.Advance(1e-3, null);
+                p.SheetFrameOf(sheet.Id);   // its mean frame now
+                blow = Math.Max(blow, pieces.Sum(x => x.PeakImpactForce));
                 var up = body.Orientation.Rotate(new Vec3(0, 0, 1));
                 maxTilt = Math.Max(maxTilt, Math.Acos(Math.Min(1, Math.Abs(up.Z))) * 180 / Math.PI);
                 maxSide = Math.Max(maxSide, new Vec3(body.Velocity.X, body.Velocity.Y, 0).Length);
@@ -163,9 +167,10 @@ namespace RobotTwin.CoreSim.Tests
 
             double travel = new Vec3(body.Position.X - start.X, body.Position.Y - start.Y, 0).Length;
             double terminal = Math.Sqrt(2 * body.Mass * 9.81 / (1.2 * PlateAero.BroadsideDrag(0.297 / 0.210) * 0.297 * 0.210));
-            _out.WriteLine($"landed after {landed:F2} s (broadside terminal {terminal:F2} m/s: {1.5 / terminal:F2} s), {travel:F2} m away; tilt up to {maxTilt:F0}°, sideways up to {maxSide:F2} m/s, down up to {maxDown:F2} m/s");
+            _out.WriteLine($"landed after {landed:F2} s (broadside terminal {terminal:F2} m/s: {1.5 / terminal:F2} s), {travel:F2} m away; tilt up to {maxTilt:F0}°, sideways up to {maxSide:F2} m/s, down up to {maxDown:F2} m/s; largest blow {blow / (body.Mass * 9.81):F1} weights");
             _out.WriteLine(log.ToString());
             Assert.True(maxTilt > 12, "the air rocks it past the 8° it was let go at");
+            Assert.True(blow < 15 * body.Mass * 9.81, "it lands on its air and bends: no blow reported");
             Assert.InRange(landed, 1.5 / terminal, 3.0);
             Assert.True(body.Velocity.Length < 0.01 && body.AngularVelocity.Length < 0.1, "it lies still on the floor");
             Assert.InRange(body.Position.Z, -0.002, 0.003);
@@ -210,11 +215,12 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True(drag[last] < 0.01 * weight, "lying on the floor, the air does nothing");
         }
 
-        /// <summary>The paper-drop template's sheet let go at height <paramref name="z"/> (its middle) and the given tilt.</summary>
+        /// <summary>The paper-drop template's sheet, made rigid, let go at height <paramref name="z"/> (its middle) and the given tilt.</summary>
         private static (RobotTwin.CoreSim.Sandbox.WorldPhysics P, SceneBody Body, PlateAero Plate) Sheet(double z, double pitch, double roll)
         {
             var w = RobotTwin.CoreSim.Sandbox.WorldCatalog.Build("kagit-dusurme", RobotTwin.CoreSim.Design.PartLibrary.Default)!;
             var sheet = w.Objects.Single();
+            sheet.Parameters.Remove(RobotTwin.CoreSim.Sandbox.WorldPhysics.FlexKey);
             sheet.Pose = new RobotTwin.CoreSim.Sandbox.WorldPose { X = sheet.Pose.X, Y = sheet.Pose.Y, Z = z, Pitch = pitch, Roll = roll };
             var p = RobotTwin.CoreSim.Sandbox.WorldPhysics.Build(w, new RobotTwin.CoreSim.Automation.ApproximateGeometry(w, RobotTwin.CoreSim.Design.PartLibrary.Default).GeometryOf, null);
             return (p, p.Scene.FindBody(sheet.Id)!, p.PlateOf(sheet.Id)!);
@@ -259,7 +265,7 @@ namespace RobotTwin.CoreSim.Tests
             _out.WriteLine($"∫φ {integral:E4} m⁴ (the face's {plate.FilmIntegral:E4}), {12 * integral / (0.297 * Math.Pow(0.210, 3)):F3} of a strip's");
             _out.WriteLine($"1 cm above the floor after {landed:F3} s at {before * 1000:F0} mm/s; cushion up to {peak:F3} N ({peak / weight:F1} weights)");
             _out.WriteLine($"half a millimetre up it sinks at {sink * 1000:F3} mm/s, Stefan's {stefan * 1000:F3} mm/s; impact {body.PeakImpactForce:F3} N; z {body.Position.Z * 1000:F2} mm");
-            Assert.InRange(plate.FilmIntegral / integral, 0.99, 1.01);
+            Assert.InRange(plate.FilmIntegral / integral, 0.98, 1.02);   // the film's grid, 24 cells along its longer side
             Assert.InRange(sink / stefan, 0.95, 1.05);
             Assert.InRange(peak / weight, 2, 15);
             Assert.True(before < 0.6, "the cushion has slowed it before its last centimetre");
@@ -298,6 +304,41 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True(after > 0.85, "the film holds it off the floor and barely slows it");
             Assert.True(rubbed < 0.2, "without air the floor's friction stops it");
             Assert.True(skated > 3 * rubbed, "it skates");
+        }
+        /// <summary>
+        /// [d20-1] Tipped 10°, the sheet rocks to 58° and meets the floor with a corner while its middle is 13 cm up. Rigid, it
+        /// stopped there within a step, 210 times its weight; as paper it bends there (its pieces' blows judged against the
+        /// whole sheet's weight), the blow a tenth of that, and it lies flat on the floor after.
+        /// </summary>
+        [Fact]
+        public void AFlexibleSheetGivesWayWhereItsCornerMeetsTheFloor()
+        {
+            double Blow(bool flexible, out double flatBy)
+            {
+                var w = RobotTwin.CoreSim.Sandbox.WorldCatalog.Build("kagit-dusurme", RobotTwin.CoreSim.Design.PartLibrary.Default)!;
+                var sheet = w.Objects.Single();
+                sheet.Pose.Pitch = 10;
+                if (!flexible) sheet.Parameters.Remove(RobotTwin.CoreSim.Sandbox.WorldPhysics.FlexKey);
+                var p = RobotTwin.CoreSim.Sandbox.WorldPhysics.Build(w, new RobotTwin.CoreSim.Automation.ApproximateGeometry(w, RobotTwin.CoreSim.Design.PartLibrary.Default).GeometryOf, null);
+                var bodies = p.Scene.Bodies.Where(b => ReferenceEquals(b.Tag, sheet) || b.Id == sheet.Id).ToList();
+                double blow = 0;
+                flatBy = double.NaN;
+                for (int i = 1; i <= 3500; i++)
+                {
+                    p.Advance(1e-3, null);
+                    blow = Math.Max(blow, bodies.Sum(b => b.PeakImpactForce));
+                    var pose = p.PoseOf(sheet.Id)!.Value;
+                    if (double.IsNaN(flatBy) && pose.Position.Z < 0.002 && pose.Orientation.Rotate(Vec3.UnitZ).Z > 0.999) flatBy = i * 1e-3;
+                }
+
+                return blow / (sheet.MassKg!.Value * 9.81);
+            }
+
+            double rigid = Blow(false, out _), paper = Blow(true, out double flat);
+            _out.WriteLine($"largest blow: rigid {rigid:F0} weights, bending {paper:F1} weights; flat on the floor by {flat:F2} s");
+            Assert.True(rigid > 100, "a rigid sheet's corner stops at once");
+            Assert.True(paper < rigid / 5, "paper bends where its corner meets the floor");
+            Assert.InRange(flat, 1.6, 3.0);
         }
     }
 }

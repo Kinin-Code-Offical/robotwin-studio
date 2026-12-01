@@ -20,6 +20,7 @@ namespace RobotTwin.CoreSim.Sandbox
             foreach (var it in _items.Values)
             {
                 var b = it.Body;
+                if (b != null && it.Flex != null && it.FlexInfo?.Plate is { } lattice) BuildSheet(it, lattice);
                 if (b == null || b.IsStatic || b.Plate != null || it.Flex != null || it.Walls != null || it.Rotor != null || !b.HasDrag) continue;
                 if (IsWing(it.Object) || IsLiquid(it.Object)) continue;
                 if (Scene.Joints.Any(j => ReferenceEquals(j.A, b) || ReferenceEquals(j.B, b))) continue;
@@ -39,6 +40,33 @@ namespace RobotTwin.CoreSim.Sandbox
         }
 
         /// <summary>
+        /// [d20-1] A flexible plate joined to nothing else (a sheet of paper made flexible) flies as one plate whose pieces bend
+        /// (Mechanics/PlateSheet.cs): the whole sheet's air on its mean motion, each piece's flapping damped on its face.
+        /// </summary>
+        private void BuildSheet(Item it, FlexPlate lattice)
+        {
+            var root = it.Body!;
+            var o = it.Object;
+            if (root.IsStatic || o.IsStatic || root.Sheet != null || !root.HasDrag || IsWing(o) || IsLiquid(o) || it.Walls != null || it.Rotor != null) return;
+            if (ClampRadius(FlexRadius(o), lattice.Lu) != 0) return;   // a curved panel is no flat plate: it keeps the generic drag
+            var pieces = it.Flex!;
+            var own = new System.Collections.Generic.HashSet<SceneBody>(pieces);
+            if (Scene.Joints.Any(j => own.Contains(j.A) != (j.B != null && own.Contains(j.B)))) return;   // held by something else
+            int n = lattice.AxisN;
+            double Side(int axis) => axis == lattice.AxisU ? lattice.Lu : lattice.Lv;
+            var plate = new PlateAero(n, Side((n + 1) % 3), Side((n + 2) % 3), lattice.Thickness) { Volume = lattice.Lu * lattice.Lv * lattice.Wall };
+            var low = new int[lattice.Nv + 1];
+            var high = new int[lattice.Nv + 1];
+            for (int j = 0; j <= lattice.Nv; j++)
+            {
+                low[j] = lattice.Index(0, j);
+                high[j] = lattice.Index(lattice.Nu, j);
+            }
+
+            Scene.Sheets.Add(new PlateSheet(plate, pieces, lattice.AxisU, n, low, high));
+        }
+
+        /// <summary>
         /// [d20-1] Whether a drawn body flies as a free plate (what <see cref="BuildPlates"/> decides from its built shape): a
         /// box body, not static, not a wing, a liquid or a flexible body, joined to nothing, its thickness at most
         /// <see cref="PlateRatio"/> of its shorter side. A part whose shape comes from its own model is known only to the physics.
@@ -46,7 +74,8 @@ namespace RobotTwin.CoreSim.Sandbox
         public static bool IsFreePlate(WorldDocument world, WorldObject o)
         {
             if (o.Kind != WorldObjectKind.Body || o.IsStatic || !string.Equals(o.Shape, "box", StringComparison.OrdinalIgnoreCase)) return false;
-            if (IsWing(o) || IsLiquid(o) || IsFlexible(o)) return false;
+            if (IsWing(o) || IsLiquid(o)) return false;
+            if (IsFlexible(o) && (FlexPlateFor(o, FlexSize(o)) is not { } lattice || ClampRadius(FlexRadius(o), lattice.Lu) != 0)) return false;   // a flexible strip is a beam, a curved panel no flat plate; a flat wide one a sheet
             if (world.Joints.Any(j => j.ObjectA == o.Id || j.ObjectB == o.Id)) return false;
             var d = new[] { o.SizeX, o.SizeY, o.SizeZ };
             Array.Sort(d);
@@ -54,6 +83,6 @@ namespace RobotTwin.CoreSim.Sandbox
         }
 
         /// <summary>[d20-1] A body's falling-plate model, or null when it flies by the generic drag.</summary>
-        public PlateAero? PlateOf(string objectId) => _items.TryGetValue(objectId, out var it) ? it.Body?.Plate : null;
+        public PlateAero? PlateOf(string objectId) => _items.TryGetValue(objectId, out var it) ? it.Body?.Plate ?? it.Body?.Sheet?.Plate : null;
     }
 }

@@ -285,7 +285,11 @@ namespace RobotTwin.CoreSim.Sandbox
             Scene.AddBody(body);
             it.Body = body;
             if (IsShell(o)) AddShellWalls(it, size, mass, material);   // [shell]
-            if (IsFlexible(o)) AddFlexPieces(it, size, mass, material);   // [flex]
+            if (IsFlexible(o))
+            {
+                AddFlexPieces(it, size, mass, material);   // [flex]
+                foreach (var piece in it.Flex ?? new List<SceneBody>()) piece.WholeMass = mass;   // [d20-1] its blows against its whole weight
+            }
 
             // A moving output becomes its own small rotor on a hinge.
             if (g.PortName != null)
@@ -853,9 +857,21 @@ namespace RobotTwin.CoreSim.Sandbox
         public (Vec3 Position, Quat Orientation)? PoseOf(string objectId)
         {
             if (!_items.TryGetValue(objectId, out var it)) return null;
+            if (SheetOf(it) is { } sheet) return (sheet.Position, sheet.Orientation * it.ShapeTurn.Conjugate);   // [d20-1] a bending sheet's mean frame
             var q = it.Body.Orientation * it.ShapeTurn.Conjugate;
             return (it.Body.Position - q.Rotate(it.Centre), q);
         }
+
+        /// <summary>[d20-1] A flexible sheet flying free as one body now (its mean frame and motion), or null for anything else.</summary>
+        private static RigidBody? SheetOf(Item it)
+        {
+            if (it.Body?.Sheet is not { } sheet) return null;
+            sheet.Gather();
+            return sheet.Whole;
+        }
+
+        /// <summary>[d20-1] A flexible sheet's mean frame and motion (the whole sheet as one body), or null for anything else.</summary>
+        public RigidBody? SheetFrameOf(string objectId) => _items.TryGetValue(objectId, out var it) ? SheetOf(it) : null;
 
         /// <summary>
         /// [ros] An object's frame in motion (world): its pose, the velocity of its origin and the angular velocity (rad/s).
@@ -864,6 +880,7 @@ namespace RobotTwin.CoreSim.Sandbox
         public (Vec3 Position, Quat Orientation, Vec3 Velocity, Vec3 AngularVelocity)? MotionOf(string objectId)
         {
             if (!_items.TryGetValue(objectId, out var it)) return null;
+            if (SheetOf(it) is { } sheet) return (sheet.Position, sheet.Orientation * it.ShapeTurn.Conjugate, sheet.Velocity, sheet.AngularVelocity);
             var q = it.Body.Orientation * it.ShapeTurn.Conjugate;
             var p = it.Body.Position - q.Rotate(it.Centre);
             return (p, q, it.Body.PointVelocity(p), it.Body.AngularVelocity);
