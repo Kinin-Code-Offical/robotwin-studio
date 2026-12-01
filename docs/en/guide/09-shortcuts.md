@@ -166,6 +166,7 @@ The keys on this page are the defaults. In **Settings → Keyboard shortcuts** y
 | Ctrl+Alt+F | Move to view |
 | Ctrl+E / Ctrl+Shift+E | Rotate by the rotate step (15°, set in Grid and snap) / the other way |
 | Alt+Shift+A | Activate / deactivate the selection |
+| Shift+A / right-click on empty room | Add menu: type to search, Enter adds |
 | Ctrl+D | Duplicate |
 | Ctrl+click / Shift+click | Add to or take out of the selection / select a range in the tree |
 | Shift+drag (on empty space) | Rectangle select (Ctrl+Shift: add to the selection) |
@@ -182,6 +183,9 @@ The keys on this page are the defaults. In **Settings → Keyboard shortcuts** y
 | Ctrl+F5 | Render |
 | Shift + drag | Height |
 | Alt + drag | Ignore the grid |
+
+
+Typing a letter while a long right-click menu is open turns it into a search: every item, submenus included, is filtered; pick with the arrow keys and run with Enter. Dragging a number field's label sideways changes its value (Shift finer, Ctrl coarser); in the World inspector, a value typed and Tab pressed moves the keyboard to the next field.
 
 ---
 

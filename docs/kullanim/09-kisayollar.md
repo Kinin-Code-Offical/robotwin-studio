@@ -166,6 +166,7 @@ Bu sayfadaki tuşlar varsayılanlardır. Pencerenin kısayollarını ve Devre, P
 | Ctrl+Alt+F | Görünüme taşı |
 | Ctrl+E / Ctrl+Shift+E | Döndürme adımı kadar döndür (15°, Izgara ve yakalama'dan değişir) / ters yönde |
 | Alt+Shift+A | Seçiliyi etkinleştir / devre dışı bırak |
+| Shift+A / boş yere sağ tık | Ekle menüsü: yazarak arayın, Enter ekler |
 | Ctrl+D | Çoğalt |
 | Ctrl+tık / Shift+tık | Seçime ekle ya da çıkar / ağaçta aralık seç |
 | Shift+sürükle (boş yerde) | Dikdörtgenle seç (Ctrl+Shift: seçime ekle) |
@@ -182,6 +183,8 @@ Bu sayfadaki tuşlar varsayılanlardır. Pencerenin kısayollarını ve Devre, P
 | Ctrl+F5 | Render |
 | Shift + sürükle | Yükseklik |
 | Alt + sürükle | Izgarayı yok say |
+
+Uzun bir sağ tık menüsü açıkken bir harf yazmak onu aramaya çevirir: bütün öğeler alt menüleriyle birlikte süzülür, aşağı/yukarı oklarla seçilip Enter ile çalıştırılır. Bir sayı alanının etiketini yana sürüklemek değerini değiştirir (Shift ince, Ctrl kaba); Dünya denetçisinde değer yazıp Tab'a basınca odak bir sonraki alana geçer.
 
 ---
 
