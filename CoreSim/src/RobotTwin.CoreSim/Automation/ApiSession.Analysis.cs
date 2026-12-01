@@ -4,6 +4,7 @@ using System.Linq;
 using System.Text.Json.Nodes;
 using System.Threading;
 using RobotTwin.CoreSim.Analysis;
+using RobotTwin.CoreSim.Analysis.Reports;
 using RobotTwin.CoreSim.Sandbox;
 
 namespace RobotTwin.CoreSim.Automation
@@ -75,7 +76,77 @@ namespace RobotTwin.CoreSim.Automation
                     ["object"] = s.ObjectId, ["name"] = s.Name, ["material"] = s.Material, ["yield_pa"] = J.N(s.Yield),
                     ["frames"] = new JsonArray(s.Frames.Select(f => (JsonNode)new JsonObject { ["time"] = J.N(f.Time), ["max_von_mises_pa"] = J.N(f.MaxVonMises) }).ToArray()),
                 }).ToArray()));
+            Add("analysis.report", "{kinds?: [motion, joints, contacts, fatigue, spectrum, energy, power] = all} → {motion:[…], joints:[…], …}", p => Report(AnalysisOrThrow(), p));
         }
+
+        private static readonly string[] ReportKinds = { "motion", "joints", "contacts", "fatigue", "spectrum", "energy", "power" };
+
+        /// <summary>
+        /// [r-cesit-2] The render's reports read from the last analysis, as the render window's tabs show them: the bodies'
+        /// paths and speeds, the joints' ranges, loads and work, the contacts and impacts, the solved parts' fatigue life, the
+        /// strongest vibration frequencies, the energy balance and every circuit part's power with a battery's time to empty.
+        /// </summary>
+        private static JsonNode Report(AnalysisResult r, JsonObject? p)
+        {
+            var kinds = J.Get(p, "kinds") is JsonArray list
+                ? list.Select(k => k is JsonValue v && v.TryGetValue(out string? s) && ReportKinds.Contains(s) ? s! : throw ApiException.BadParam("kinds", "any of " + string.Join(", ", ReportKinds))).Distinct().ToList()
+                : ReportKinds.ToList();
+            var o = new JsonObject();
+            foreach (var kind in kinds)
+            {
+                o[kind] = kind switch
+                {
+                    "motion" => Rows(RenderReports.Motion(r), m => new JsonObject
+                    {
+                        ["body"] = m.Id, ["name"] = m.Name, ["path_m"] = J.N(m.PathM), ["max_speed_m_s"] = J.N(m.MaxSpeed),
+                        ["max_acceleration_m_s2"] = J.N(m.MaxAcceleration), ["rise_m"] = J.N(m.RiseM), ["displacement_m"] = J.N(m.DisplacementM),
+                    }),
+                    "joints" => Rows(RenderReports.Joints(r), j => new JsonObject
+                    {
+                        ["joint"] = j.Id, ["name"] = j.Name, ["min_angle_deg"] = J.N(j.MinAngleDeg), ["max_angle_deg"] = J.N(j.MaxAngleDeg),
+                        ["max_speed"] = J.N(j.MaxSpeed), ["peak_force_n"] = J.N(j.PeakForce), ["peak_torque_nm"] = J.N(j.PeakTorque),
+                        ["peak_drive_nm"] = J.N(j.PeakDrive), ["peak_power_w"] = J.N(j.PeakPower), ["work_j"] = J.N(j.WorkJ),
+                    }),
+                    "contacts" => new JsonObject
+                    {
+                        ["bodies"] = Rows(RenderReports.Contacts(r), c => new JsonObject
+                        {
+                            ["name"] = c.Name, ["peak_force_n"] = J.N(c.PeakForce), ["peak_time_s"] = J.N(c.PeakTime), ["impulse_ns"] = J.N(c.ImpulseNs),
+                        }),
+                        ["impacts"] = Rows(RenderReports.Impacts(r), e => new JsonObject
+                        {
+                            ["time"] = J.N(e.Time), ["source"] = e.Source, ["code"] = e.Code, ["message"] = e.Message,
+                        }),
+                    },
+                    "fatigue" => Rows(RenderReports.Fatigue(r), f => new JsonObject
+                    {
+                        ["part"] = f.Part, ["material"] = f.Material, ["damage"] = J.N(f.Damage), ["repetitions"] = J.N(f.Repetitions),
+                        ["life_s"] = J.N(f.LifeSeconds), ["peak_amplitude_pa"] = J.N(f.PeakAmplitudePa), ["cycles"] = J.N(f.Cycles),
+                    }),
+                    "spectrum" => Rows(RenderReports.Spectrum(r), s => new JsonObject
+                    {
+                        ["body"] = s.Body, ["channel"] = s.Channel, ["frequency_hz"] = J.N(s.FrequencyHz), ["amplitude_m_s2"] = J.N(s.Amplitude),
+                        ["near_mode_hz"] = J.N(s.NearModeHz), ["near_mode_part"] = s.NearModePart.Length > 0 ? s.NearModePart : null,
+                    }),
+                    "energy" => EnergyJson(RenderReports.Energy(r)),
+                    _ => Rows(RenderReports.Power(r), w => new JsonObject
+                    {
+                        ["device"] = w.Device, ["name"] = w.Name, ["mean_w"] = J.N(w.MeanW), ["peak_w"] = J.N(w.PeakW), ["energy_j"] = J.N(w.EnergyJ),
+                        ["battery"] = w.Battery, ["soc_start"] = J.N(w.SocStart), ["soc_end"] = J.N(w.SocEnd), ["runtime_s"] = J.N(w.RuntimeS),
+                    }),
+                };
+            }
+
+            return o;
+        }
+
+        private static JsonArray Rows<T>(IEnumerable<T> rows, Func<T, JsonObject> row) => new JsonArray(rows.Select(x => (JsonNode)row(x)).ToArray());
+
+        private static JsonObject EnergyJson(EnergySummary e) => new JsonObject
+        {
+            ["kinetic_end_j"] = J.N(e.KineticEnd), ["potential_change_j"] = J.N(e.PotentialChange), ["mechanical_change_j"] = J.N(e.MechanicalChange),
+            ["battery_out_j"] = J.N(e.BatteryOutJ), ["joint_work_j"] = J.N(e.JointWorkJ), ["device_heat_j"] = J.N(e.DeviceHeatJ),
+        };
 
         private AnalysisResult AnalysisOrThrow() =>
             _analysis ?? throw new ApiException(ApiException.NotLoaded, "No analysis yet: run analysis.run first", "no_analysis", null);

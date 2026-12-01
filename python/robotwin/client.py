@@ -288,6 +288,10 @@ class RobotWinClient:
             params["to"] = end
         return self.call("analysis.channel", **params)
 
+    def report(self, *kinds: str) -> dict:
+        """The render's reports of the last analysis (motion, joints, contacts, fatigue, spectrum, energy, power; all without kinds)."""
+        return self.call("analysis.report", **({"kinds": list(kinds)} if kinds else {}))
+
     def temperatures(self) -> List[dict]:
         """Every object's temperature (°C): [{id, name, temperature_c}]."""
         return self.call("thermal.list")

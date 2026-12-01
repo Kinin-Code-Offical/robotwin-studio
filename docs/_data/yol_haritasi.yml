@@ -2447,7 +2447,7 @@ asamalar:
     tarih: 2026-12-01
   - id: r-cesit-2
     baslik: Render türlerinin ikinci adımı
-    ayrinti: 'Yorulma hasarının ve temas noktalarının 3B''de renklenmesi; temasların iki örnek arasındaki tepeyi de tutması; kuvvet kaplaması ve kuvvet akışı; kinematik çalışma alanı (kolun erişebildiği hacim); pilin ısınması ve devre verimi; raporların API''den (analysis.report) ve render dışa aktarımında (PDF/HTML rapor).'
+    ayrinti: 'Yorulma hasarının ve temas noktalarının 3B''de renklenmesi; temasların iki örnek arasındaki tepeyi de tutması; kuvvet kaplaması ve kuvvet akışı; kinematik çalışma alanı (kolun erişebildiği hacim); pilin ısınması ve devre verimi; raporların render dışa aktarımında (PDF/HTML rapor). 1 Aralık''ta raporlar API''den geliyor: analysis.report, Python sim.report(), MCP analysis_report.'
     alan: Render
     oncelik: P2
     durum: yapilacak

@@ -304,9 +304,11 @@ In Python: `save_png(sim.render(overlay="stress"), "stress.png")`. Through MCP t
 | `analysis.channels` | `prefix?`, `group?`, `max`=2000 | `[{name, label, unit, group, count}]` |
 | `analysis.channel` | `name` or `names` (up to 32), `from?`, `to?` (s), `max`=2000 points | `{time, every, channels: [{name, label, unit, values, min, max, mean, last}]}`, thinned evenly to `max` points with the last sample kept |
 | `analysis.stress` | – | the solved parts: `object`, `name`, `material`, `yield_pa`, `frames` [{time, max_von_mises_pa}] |
+| `analysis.report` | `kinds?`: any of `motion`, `joints`, `contacts`, `fatigue`, `spectrum`, `energy`, `power` (all without it) | the render's reports, one key each: `motion` [{body, name, path_m, max_speed_m_s, max_acceleration_m_s2, rise_m, displacement_m}], `joints` [{joint, name, min_angle_deg, max_angle_deg, max_speed, peak_force_n, peak_torque_nm, peak_drive_nm, peak_power_w, work_j}], `contacts` {bodies: [{name, peak_force_n, peak_time_s, impulse_ns}], impacts: [{time, source, code, message}]}, `fatigue` [{part, material, damage, repetitions, life_s, peak_amplitude_pa, cycles}] (the parts whose stress was solved), `spectrum` [{body, channel, frequency_hz, amplitude_m_s2, near_mode_hz, near_mode_part}], `energy` {kinetic_end_j, potential_change_j, mechanical_change_j, battery_out_j, joint_work_j, device_heat_j}, `power` [{device, name, mean_w, peak_w, energy_j, battery, soc_start, soc_end, runtime_s}] (`runtime_s` null when the battery does not run down) |
 
-In Python: `sim.analysis(seconds=1)`, `sim.channels("body/")`, `sim.channel(["body/O1/pz"])`. Through MCP `run_analysis`,
-`list_channels` and `plot_channels` (the chart as a picture, its lines' labels and numbers in text).
+In Python: `sim.analysis(seconds=1)`, `sim.channels("body/")`, `sim.channel(["body/O1/pz"])`, `sim.report("motion", "energy")`.
+Through MCP `run_analysis`, `list_channels`, `plot_channels` (the chart as a picture, its lines' labels and numbers in text)
+and `analysis_report`.
 
 ### Sensors
 

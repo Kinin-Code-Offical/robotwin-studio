@@ -179,6 +179,14 @@ TOOLS: List[Tool] = [
                   "from": {"type": "number"}, "to": {"type": "number"}, "shared_y": {"type": "boolean"},
                   "width": {"type": "integer", "minimum": 64, "maximum": 1600}, "height": {"type": "integer", "minimum": 48, "maximum": 1200}}, ["names"]),
          _plot, read_only=True),
+    Tool("analysis_report", "Report on a recorded run",
+         "The render's reports of the last run_analysis: motion (every body's path, top speed and acceleration), joints "
+         "(angle range, speed, reaction force and moment, drive torque, power, work), contacts (largest contact force, impulse, "
+         "impacts), fatigue (the solved parts' damage and life), spectrum (the strongest vibration frequencies, resonance "
+         "against the natural frequencies), energy (kinetic, potential, what the batteries gave, the drives' work, heat) and "
+         "power (every circuit part's mean and peak power, a battery's charge and time to empty). kinds narrows it.",
+         _schema({"kinds": {"type": "array", "items": {"type": "string", "enum": ["motion", "joints", "contacts", "fatigue", "spectrum", "energy", "power"]}}}),
+         lambda sim, a: sim.call("analysis.report", **_pick(a, "kinds")), read_only=True),
     Tool("set_actuator", "Drive an actuator",
          "Sets a motor, servo or driver: mode is voltage, duty, speed, torque, angle or release; value in volts, 0..1, "
          "rad/s, N·m or degrees. Takes effect from the next step.",

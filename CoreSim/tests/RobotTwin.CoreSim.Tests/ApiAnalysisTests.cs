@@ -47,5 +47,27 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal("unknown_channel", Reason(s, "analysis.channel", "{\"name\":\"no/such\"}"));
             Assert.Equal("invalid_param", Reason(s, "analysis.run", "{\"accuracy\":\"heroic\"}"));
         }
+
+        [Fact]
+        public void TheRendersReportsComeThroughTheApi()
+        {
+            using var s = new ApiSession();
+            Ok(s, "world.load", "{\"example\":\"empty\"}");
+            Ok(s, "world.edit", "{\"ops\":[{\"op\":\"add_body\",\"shape\":\"box\",\"size\":[0.05,0.05,0.05],\"position\":[0,0,0.5],\"name\":\"Kutu\"}]}");
+            Assert.Equal("no_analysis", Reason(s, "analysis.report", "{}"));
+            Ok(s, "analysis.run", "{\"seconds\":0.25,\"accuracy\":\"fast\",\"rate\":200}");
+
+            var all = Ok(s, "analysis.report").AsObject();
+            Assert.Equal(new[] { "motion", "joints", "contacts", "fatigue", "spectrum", "energy", "power" }, all.Select(kv => kv.Key).ToArray());
+
+            var two = Ok(s, "analysis.report", "{\"kinds\":[\"motion\",\"energy\"]}").AsObject();
+            Assert.Equal(2, two.Count);
+            var box = ((JsonArray)two["motion"]!).Single(m => (string)m!["name"]! == "Kutu")!;
+            // free fall for 0.25 s: g·t²/2 ≈ 0.31 m down at g·t ≈ 2.45 m/s
+            Assert.InRange((double)box["path_m"]!, 0.25, 0.36);
+            Assert.InRange((double)box["max_speed_m_s"]!, 2.1, 2.7);
+            Assert.True((double)two["energy"]!["potential_change_j"]! < 0, "the box went down");
+            Assert.Equal("invalid_param", Reason(s, "analysis.report", "{\"kinds\":[\"horoscope\"]}"));
+        }
     }
 }
