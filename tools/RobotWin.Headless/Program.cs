@@ -84,6 +84,9 @@ The API reads and writes files only inside --workdir (default: the current folde
             host.FirmwareSearchPath.Add(Path.Combine(AppContext.BaseDirectory, "Firmware"));
             if (Arg("--firmware-dir") is { } fwDir) host.FirmwareSearchPath.Insert(0, Path.GetFullPath(fwDir));
             if (Arg("--arduino-cli") is { } cli) host.ArduinoCli = Path.GetFullPath(cli);   // [ai-yazilim-dongusu] firmware.build
+            // [esp32-headless] ESP32, Pico and STM32 boards run their code here too (MSVC on Windows), built as the app builds them
+            host.Esp32Builder = RobotTwin.CoreSim.Firmware.Esp32.Esp32SketchCache.Builder();
+            host.Rp2040Builder = RobotTwin.CoreSim.Firmware.Esp32.Esp32SketchCache.Builder(target: "rp2040");
             using var session = new ApiSession(host);
 
             // Optional preload (same parameters as world.load).

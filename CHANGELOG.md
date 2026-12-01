@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **ESP32, Pico and STM32 boards run their code in the headless tool:** `RobotWin.Headless` (so Python and MCP) builds their sketches as the app does, with MSVC on Windows, keeping the builds in `%LOCALAPPDATA%/RobotWin/build`; before, only the app built them and every such board idled in a headless run. The traffic-light example's ESP32 now runs its sequence there.
 - **Run options under an arrow (0.11's ui-split, first step):** the World's Run button keeps its one click; the arrow beside it offers step by step, run recorded, run in the analysis window, and stop back to the start.
 - **Segmented choices (0.11's ui-segment, first step):** a part's setting with two or three short choices (USB-C charging cable: No | Yes | Cable) shows them side by side in the World and circuit inspectors instead of behind a drop-down; choice values that are words of the code (cable, auto, none, on, off) read in Turkish and English.
 - `actuator.list` says what each actuator is doing: the output's angle and speed (rad/s and rpm), a motor's voltage, current, winding temperature and whether it is jammed, a servo's horn angle and its target on the 0 … 180° scale; before, a client needed an encoder of its own to close a loop.
@@ -45,6 +46,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A HAL-model board (ESP32, Pico, STM32) whose code could not run said only that it "did not build": it now says why: the host has no fast-mode build (a program of its own sets `ApiHostOptions.Esp32Builder`), this computer has no MSVC, or the sketch's first error.
 - A DC motor driven through the API (`actuator.set` voltage or duty) ran without its friction, at the frictionless V/(k·G), 5–12 % above the no-load speed of the datasheet its part is built from, and drew no current; it now has the same friction as the circuit's motor model (fitted to the part's no-load current): a TT motor runs 200 rpm and draws 0.15 A at 6 V as its datasheet says.
 - A mistyped field of a `world.edit` or `circuit.edit` operation (`positon`, `agw`, `reff`) or a mistyped part parameter (`resistanse`, `capacit`) was quietly left out, so the edit did something else (the box stayed on the floor, the resistor kept 10 kΩ): it is refused now, naming the likely field and the ones the operation takes; a parameter far from every one of the part's is still kept as the user's own.
 - A project whose PCB had a footprint for every part, its motors, battery and modules too, went into its Montaj as one object: those parts are bodies of their own now, cabled to the board, and the board's copy no longer carries them (0.11's k35).

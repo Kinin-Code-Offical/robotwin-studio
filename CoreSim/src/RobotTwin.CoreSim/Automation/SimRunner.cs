@@ -568,10 +568,7 @@ namespace RobotTwin.CoreSim.Automation
                     if (AttachEmulatedEsp32(board, source!) is { } fallback) return fallback;
                 }
 
-                AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Warning, msvc
-                    ? "ESP32 çizimi hızlı modda derlenemedi — kart boşta."
-                    : "ESP32 çizimi bu modda derlenemiyor (MSVC yok) — kart boşta.")
-                { Code = EventCodes.FirmwareBuildFailed, English = msvc ? "The ESP32 sketch did not build in fast mode; the board idles." : "The ESP32 sketch cannot build in this mode (no MSVC); the board idles." });
+                AddEvent(BuildFailed(board, "ESP32", Options.Esp32Builder != null));
                 return null;
             }
 
@@ -649,6 +646,38 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>[rp2040] A board whose sketch runs on the Arduino HAL model: an ESP32 or a Raspberry Pi Pico.</summary>
         public static bool IsHalModelPart(string partId) => IsEsp32Part(partId) || Rp2040Parts.IsRp2040Part(partId) || Stm32Parts.IsStm32Part(partId);
 
+        /// <summary>
+        /// [esp32-headless] Why a HAL-model board idles, said so it can be mended: the host has no build for the fast mode
+        /// (a program of its own gives ApiHostOptions.Esp32Builder, as the app and RobotWin.Headless do), this computer has no
+        /// MSVC, or the sketch's first error. It said "did not build" for all three, even where nothing had been tried.
+        /// </summary>
+        private static RunnerEvent BuildFailed(BoardInfo board, string chip, bool hasBuilder)
+        {
+            string tr, en;
+            if (!hasBuilder)
+            {
+                tr = chip + " çizimi derlenmedi: bu ana bilgisayarda hızlı mod derleyicisi tanımlı değil (uygulama ve RobotWin.Headless tanımlar; kendi programınızda ApiHostOptions.Esp32Builder) — kart boşta.";
+                en = "The " + chip + " sketch was not built: this host has no fast-mode build (the app and RobotWin.Headless have one; a program of its own sets ApiHostOptions.Esp32Builder); the board idles.";
+            }
+            else if (!Esp32SketchCompiler.IsToolchainAvailable)
+            {
+                tr = chip + " çizimi bu bilgisayarda derlenemiyor (MSVC yok: Visual Studio Build Tools, C++ ile masaüstü geliştirme iş yükü) — kart boşta.";
+                en = "The " + chip + " sketch cannot build on this computer (no MSVC: Visual Studio Build Tools, the Desktop development with C++ workload); the board idles.";
+            }
+            else if (Esp32SketchCache.LastError is { } why)
+            {
+                tr = chip + " çizimi derlenemedi: " + why + " — kart boşta.";
+                en = "The " + chip + " sketch did not build: " + why + "; the board idles.";
+            }
+            else
+            {
+                tr = chip + " çizimi derlenemedi — kart boşta.";
+                en = "The " + chip + " sketch did not build; the board idles.";
+            }
+
+            return new RunnerEvent(0, board.Name, RunnerEventKind.Warning, tr) { Code = EventCodes.FirmwareBuildFailed, English = en };
+        }
+
         /// <summary>[rp2040] A Raspberry Pi Pico: its sketch built as an RP2040's, run by the HAL model with the Pico's pins.</summary>
         private IEsp32Board? AttachRp2040(BoardInfo board, string source)
         {
@@ -656,10 +685,7 @@ namespace RobotTwin.CoreSim.Automation
             string? dll = Options.Rp2040Builder?.Invoke(wireless ? Rp2040Parts.PicoWMarker + source : source);   // [pico-w] built with its names
             if (dll == null)
             {
-                AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Warning, Esp32SketchCompiler.IsToolchainAvailable
-                    ? "Pico çizimi derlenemedi — kart boşta."
-                    : "Pico çizimi bu bilgisayarda derlenemiyor (MSVC yok) — kart boşta.")
-                { Code = EventCodes.FirmwareBuildFailed, English = Esp32SketchCompiler.IsToolchainAvailable ? "The Pico sketch did not build; the board idles." : "The Pico sketch cannot build on this computer (no MSVC); the board idles." });
+                AddEvent(BuildFailed(board, "Pico", Options.Rp2040Builder != null));
                 return null;
             }
 
@@ -698,10 +724,7 @@ namespace RobotTwin.CoreSim.Automation
             string? dll = builder?.Invoke(stm.Marker + source);
             if (dll == null)
             {
-                AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Warning, Esp32SketchCompiler.IsToolchainAvailable
-                    ? "STM32 çizimi derlenemedi — kart boşta."
-                    : "STM32 çizimi bu bilgisayarda derlenemiyor (MSVC yok) — kart boşta.")
-                { Code = EventCodes.FirmwareBuildFailed, English = Esp32SketchCompiler.IsToolchainAvailable ? "The STM32 sketch did not build; the board idles." : "The STM32 sketch cannot build on this computer (no MSVC); the board idles." });
+                AddEvent(BuildFailed(board, "STM32", builder != null));
                 return null;
             }
 

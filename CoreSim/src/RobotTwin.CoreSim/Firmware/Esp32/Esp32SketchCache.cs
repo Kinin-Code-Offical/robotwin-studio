@@ -1,0 +1,99 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
+using RobotTwin.CoreSim.Formats;
+
+namespace RobotTwin.CoreSim.Firmware.Esp32
+{
+    /// <summary>
+    /// [esp32-headless] The fast mode's build for a host without the app: an ESP32's (or a Pico's) sketch compiled with
+    /// MSVC against the simulation's Arduino HAL into a DLL, kept by the sketch's text, the HAL, the ABI and the libraries
+    /// it uses, and a sketch that failed remembered with its first error so it is not compiled again for nothing. Only the
+    /// app built them before: the headless tool, so Python and MCP, ran every ESP32 board without its code even where the
+    /// compiler is installed.
+    /// </summary>
+    public static class Esp32SketchCache
+    {
+        /// <summary>Where builds are kept: %LOCALAPPDATA%/RobotWin/build.</summary>
+        public static string DefaultRoot =>
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "RobotWin", "build");
+
+        /// <summary>Installed Arduino libraries a sketch may include: the app's library folder and arduino-cli's sketchbook.</summary>
+        public static IReadOnlyList<string> DefaultLibraryRoots => new[]
+        {
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "RobotWinStudio", "Arduino", "libraries"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Arduino", "libraries"),
+        };
+
+        [ThreadStatic]
+        private static string? _lastError;
+
+        /// <summary>Why the last build on this thread gave no DLL (no compiler, the sketch's first error); null after one that did.</summary>
+        public static string? LastError => _lastError;
+
+        /// <summary>A builder for <see cref="Automation.RunnerOptions.Esp32Builder"/> (or the Pico's): the DLL's path, or null.</summary>
+        public static Func<string, string?> Builder(string? root = null, IReadOnlyList<string>? libraryRoots = null, string target = "esp32") =>
+            source => Build(source, root ?? DefaultRoot, libraryRoots ?? DefaultLibraryRoots, target);
+
+        public static string? Build(string source, string root, IReadOnlyList<string> libraryRoots, string target = "esp32")
+        {
+            _lastError = null;
+            string libs = Esp32SketchCompiler.LibraryStamp(source, libraryRoots);
+            string dir = Path.Combine(root, target, "abi" + Esp32CoSimulation.AbiVersion + "-" + FirmwareSource.HashOf(target + "\n" + source)
+                + "-h" + Esp32SketchCompiler.ShimStamp + (libs.Length > 0 ? "-l" + libs : string.Empty));
+            string marker = Path.Combine(dir, "build.path"), failed = Path.Combine(dir, "fast.failed");
+            if (File.Exists(marker) && File.ReadAllText(marker).Trim() is { } cached && File.Exists(cached)) return cached;
+            if (File.Exists(failed))
+            {
+                _lastError = File.ReadAllText(failed);
+                return null;
+            }
+
+            if (!Esp32SketchCompiler.IsToolchainAvailable)
+            {
+                _lastError = Environment.OSVersion.Platform == PlatformID.Win32NT
+                    ? "MSVC was not found: install Visual Studio Build Tools with \"Desktop development with C++\""
+                    : "the fast mode builds with MSVC and runs on Windows x64 only";
+                return null;
+            }
+
+            try
+            {
+                string sketchDir = Path.Combine(dir, "sketch");
+                if (Directory.Exists(sketchDir)) Directory.Delete(sketchDir, true);
+                Directory.CreateDirectory(sketchDir);
+                string main = Path.Combine(sketchDir, "sketch.ino");
+                bool first = true;
+                foreach (var (path, content) in FirmwareSource.Unbundle(source))
+                {
+                    string full = first ? main : Path.GetFullPath(Path.Combine(sketchDir, path.Replace('/', Path.DirectorySeparatorChar)));
+                    first = false;
+                    if (!full.StartsWith(Path.GetFullPath(sketchDir), StringComparison.OrdinalIgnoreCase)) continue;   // a path climbing out is not written
+                    Directory.CreateDirectory(Path.GetDirectoryName(full)!);
+                    File.WriteAllText(full, content, new UTF8Encoding(false));
+                }
+
+                var compiler = new Esp32SketchCompiler(null, Path.Combine(root, "shim")) { Target = target };
+                compiler.LibraryRoots.AddRange(libraryRoots);
+                var build = compiler.Compile(main, Path.Combine(dir, "out"));
+                if (build.Success && build.DllPath != null && File.Exists(build.DllPath))
+                {
+                    File.WriteAllText(marker, build.DllPath);
+                    return build.DllPath;
+                }
+
+                var error = build.Diagnostics.FirstOrDefault(d => d.Severity == CompilerSeverity.Error);
+                _lastError = error != null ? Path.GetFileName(error.File) + ":" + error.Line + ": " + error.Message : "the build failed";
+                File.WriteAllText(failed, _lastError);
+                return null;
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is InvalidOperationException)
+            {
+                _lastError = ex.Message;
+                return null;
+            }
+        }
+    }
+}

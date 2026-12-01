@@ -61,7 +61,7 @@ flowchart LR
 
 | Command | What it does |
 |---|---|
-| `RobotWin.Headless --api 5555` | Cross-platform headless server (.NET 10, Windows/Linux/macOS). |
+| `RobotWin.Headless --api 5555` | Cross-platform headless server (.NET 10, Windows/Linux/macOS). On Windows with MSVC (Visual Studio Build Tools, Desktop development with C++) ESP32, Pico and STM32 boards run their code as in the app, their builds kept in `%LOCALAPPDATA%/RobotWin/build`; without it, or on Linux and macOS, they idle and an event says why. |
 | `RobotWin.Headless --api 0 --example car --parent-pid 1234` | Free port, preloaded example; prints `ROBOTWIN_API_READY port=<n>`; exits with its parent. |
 | `RobotWin.Headless --run 5 --world robot.rwworld [--dt 0.01] [--seed 3]` | Batch run, JSON report on stdout with `build` (version, commit, platform, runtime) (exit code 4 if the solver halted, 5 if a part or a machine failed, such as a PLC in STOP). |
 | `RobotWinStudio.exe --api 5555 [--world f.rwworld]` | The app itself, windowless: world bodies come from the app's 3D models (identical physics to the UI), ESP32 sketches are compiled with the app's MSVC settings. |
