@@ -58,6 +58,7 @@ Her sürümde neyin geldiği, neyin değiştiği ve neyin düzeltildiği. Uygula
     - NaN ya da saçma büyüklükte bir boyut, kütle, konum ya da yerçekimi dünyayı bozuyordu; artık okunduğu yerde parçanın kendi değeriyle değiştirilir ve Sorunlar'da listelenir. Kütlesi 0 olan parça her yerde otomatik kütle alır.
     - Bardağın basınç haritası ayna hücreleri birleştirip tabanın ortasında 500 Pa okuyordu (ρ·g·H 294), köşedeki itişin yukarı payı da kayboluyordu. Artık taban ortasından kenarına 286–297 Pa okur.
     - Aracın MPU-6050'si ivmeyi yirmi dilimden birinde yirmi katı okuyordu; artık mekaniğin kendi adımındaki ivmeyi okur.
+    - Patlayan PET şişe lülesinden 6,5 kN itkiyle kalkıyordu: yırtık, çapın %30'una büyümüş bir lüle sayılıyordu. Artık kap yan duvarındaki yırtıktan yana doğru boşalır; 10 bar'da patlayan şişe rampasında devrilir, kalkmaz.
 
 ## 0.8.1 — 1 Aralık 2026 (Erken erişim)
 

@@ -184,6 +184,7 @@ namespace RobotTwin.CoreSim.Sandbox
 
             // readout
             public double Thrust, MassFlow, ExitVelocity;
+            public double TearForce;              // N [burst] the reaction of what leaves through the tear, across the axis
             public bool Choked;
             public Vec3 PrevVelocity;
             public double HeatJ;                  // J into the wall since the last thermal step
@@ -427,8 +428,16 @@ namespace RobotTwin.CoreSim.Sandbox
                     }
                 }
 
-                bool open = v.Throat > 0 && Scene.Time >= v.ValveAt || v.Burst;
-                double thrustImpulse = 0, flowMass = 0, vExit = 0, smokeMass = 0;
+                // [burst] The nozzle keeps its own size and its launcher's valve. A wall that gave way is an outlet of its own: a
+                // tear in the side, half-way along the casing, venting across the axis, so its jet kicks the vessel sideways
+                // instead of pushing it along. It was taken for a nozzle grown to 30 % of the bore and pointing the nozzle's way:
+                // a 2 L bottle burst at 10 bar left its pad on 6.5 kN of its own water.
+                bool nozzleOpen = v.Throat > 0 && Scene.Time >= v.ValveAt;
+                double tearArea = v.Burst ? 0.3 * v.CrossArea : 0, tearAlong = 0.5 * v.InnerLength;
+                var sideLocal = v.AxisLocal.Cross(Math.Abs(v.AxisLocal.Z) < 0.9 ? Vec3.UnitZ : Vec3.UnitX).Normalized();
+                var sideW = q.Rotate(sideLocal).Normalized();
+                var tearW = nozzleW - axisW * tearAlong + sideW * (v.InnerRadius + v.Wall);
+                double thrustImpulse = 0, tearImpulse = 0, flowMass = 0, vExit = 0, smokeMass = 0;
                 bool choked = false;
 
                 // The chamber's time constant can be well under a millisecond: sub-step the gas.
@@ -438,74 +447,83 @@ namespace RobotTwin.CoreSim.Sandbox
                 {
                     var mix = v.Mix;
                     double T = Math.Max(50, v.Temperature), p = v.Pressure, m = v.GasMass;
-                    double area = v.Burst ? Math.Max(v.Throat, 0.3 * v.CrossArea) : v.Throat;
-                    double exit = v.Burst ? area : v.Exit;
                     double now = Scene.Time - dt + t;
 
                     // The igniter's hot gas (entering at the head end) and the grain's products.
                     double ign = v.IgniterLeft > 0 && now >= v.IgniterStart - 1e-12 ? v.IgniterCharge / v.IgniterTime : 0;
                     double gen = v.Charge?.Evaluate(p, ign) ?? 0;
 
-                    // Water first, while it covers the nozzle under the felt acceleration.
+                    // Water first, wherever it covers an outlet under the felt acceleration (pressed towards the nozzle, it
+                    // stands that high over the nozzle's end: over the tear only once it reaches half-way along).
                     double feltAlong = felt.Dot(-axisW);   // > 0: pressed towards the nozzle
-                    bool water = open && v.WaterVolume > 1e-9 && feltAlong > 0.5 && p > pa;
-                    double outGas = 0, outWater = 0, ve = 0, pe = pa, ae = exit;
-                    bool ch = false;
-                    if (water)
+                    double column = v.WaterVolume / Math.Max(1e-6, v.CrossArea);
+                    bool pressed = v.WaterVolume > 1e-9 && feltAlong > 0.5 && p > pa;
+
+                    (double Gas, double Water, double Ve, double Pe, double Ae, bool Choked) Flow(double area, double exit, bool wet, double head)
                     {
-                        double head = v.WaterVolume / Math.Max(1e-6, v.CrossArea);
-                        double ratio = Math.Min(0.9, area / Math.Max(area, v.CrossArea));
-                        double dv2 = Math.Max(0, 2 * (p - pa) / 998.0 + 2 * feltAlong * head) / (1 - ratio * ratio);
-                        ve = Math.Sqrt(dv2);
-                        outWater = 998.0 * 0.98 * area * ve;
-                        ae = area;
-                    }
-                    else if (open && area > 0 && p > pa * 1.0001)
-                    {
-                        double g = mix.Gamma, r = mix.R;
-                        double cr = Math.Pow(2 / (g + 1), g / (g - 1));
-                        double pr = pa / p;
-                        if (pr <= cr)
+                        if (area <= 0) return (0, 0, 0, pa, exit, false);
+                        if (wet)
                         {
-                            ch = true;
-                            outGas = v.Cd * area * p * Math.Sqrt(g / (r * T)) * Math.Pow(2 / (g + 1), (g + 1) / (2 * (g - 1)));
-                            double me = exit > area * 1.0001 ? SupersonicMach(exit / area, g) : 1.0;
-                            pe = p * Math.Pow(1 + (g - 1) / 2 * me * me, -g / (g - 1));
-                            // Over-expanded far enough, the boundary layer separates where the wall pressure falls to
-                            // Schmucker's limit p_sep = p_a·(1.88·M − 1)^−0.64, and the jet leaves the wall there.
-                            if (me > 1.05 && pe < pa * Math.Pow(1.88 * me - 1, -0.64))
+                            double ratio = Math.Min(0.9, area / Math.Max(area, v.CrossArea));
+                            double dv2 = Math.Max(0, 2 * (p - pa) / 998.0 + 2 * feltAlong * head) / (1 - ratio * ratio);
+                            double vw = Math.Sqrt(dv2);
+                            return (0, 998.0 * 0.98 * area * vw, vw, pa, area, false);
+                        }
+
+                        if (p > pa * 1.0001)
+                        {
+                            double g = mix.Gamma, r = mix.R;
+                            double cr = Math.Pow(2 / (g + 1), g / (g - 1));
+                            double pr = pa / p;
+                            if (pr <= cr)
                             {
-                                double lo = 1.0, hi = me;
-                                for (int it = 0; it < 50; it++)
+                                double gas = v.Cd * area * p * Math.Sqrt(g / (r * T)) * Math.Pow(2 / (g + 1), (g + 1) / (2 * (g - 1)));
+                                double me = exit > area * 1.0001 ? SupersonicMach(exit / area, g) : 1.0;
+                                double pe = p * Math.Pow(1 + (g - 1) / 2 * me * me, -g / (g - 1));
+                                double ae = exit;
+                                // Over-expanded far enough, the boundary layer separates where the wall pressure falls to
+                                // Schmucker's limit p_sep = p_a·(1.88·M − 1)^−0.64, and the jet leaves the wall there.
+                                if (me > 1.05 && pe < pa * Math.Pow(1.88 * me - 1, -0.64))
                                 {
-                                    double mid = 0.5 * (lo + hi);
-                                    double pm = p * Math.Pow(1 + (g - 1) / 2 * mid * mid, -g / (g - 1));
-                                    if (pm > pa * Math.Pow(Math.Max(1e-6, 1.88 * mid - 1), -0.64)) lo = mid;
-                                    else hi = mid;
+                                    double lo = 1.0, hi = me;
+                                    for (int it = 0; it < 50; it++)
+                                    {
+                                        double mid = 0.5 * (lo + hi);
+                                        double pm = p * Math.Pow(1 + (g - 1) / 2 * mid * mid, -g / (g - 1));
+                                        if (pm > pa * Math.Pow(Math.Max(1e-6, 1.88 * mid - 1), -0.64)) lo = mid;
+                                        else hi = mid;
+                                    }
+
+                                    me = 0.5 * (lo + hi);
+                                    pe = p * Math.Pow(1 + (g - 1) / 2 * me * me, -g / (g - 1));
+                                    ae = area * AreaRatioAt(me, g);
                                 }
 
-                                me = 0.5 * (lo + hi);
-                                pe = p * Math.Pow(1 + (g - 1) / 2 * me * me, -g / (g - 1));
-                                ae = area * AreaRatioAt(me, g);
+                                double tExit = T / (1 + (g - 1) / 2 * me * me);
+                                return (gas, 0, me * Math.Sqrt(g * r * tExit), pe, ae, true);
                             }
 
-                            double tExit = T / (1 + (g - 1) / 2 * me * me);
-                            ve = me * Math.Sqrt(g * r * tExit);
+                            double sub = v.Cd * area * p * Math.Sqrt(2 * g / ((g - 1) * r * T) * (Math.Pow(pr, 2 / g) - Math.Pow(pr, (g + 1) / g)));
+                            return (sub, 0, Math.Sqrt(Math.Max(0, 2 * mix.Cp * T * (1 - Math.Pow(pr, (g - 1) / g)))), pa, area, false);
                         }
-                        else
+
+                        if (p < pa * 0.999 && v.WaterVolume <= 1e-9)
                         {
-                            outGas = v.Cd * area * p * Math.Sqrt(2 * g / ((g - 1) * r * T) * (Math.Pow(pr, 2 / g) - Math.Pow(pr, (g + 1) / g)));
-                            ve = Math.Sqrt(Math.Max(0, 2 * mix.Cp * T * (1 - Math.Pow(pr, (g - 1) / g))));
-                            ae = area;
+                            // Air drawn back in once the vessel is below ambient (subsonic inflow).
+                            var air = GasSpecies.Air;
+                            double pr = p / pa, ta = Math.Max(200, (_ambient + 273.15));
+                            return (-v.Cd * area * pa * Math.Sqrt(2 * air.Gamma / ((air.Gamma - 1) * air.R * ta) * (Math.Pow(pr, 2 / air.Gamma) - Math.Pow(pr, (air.Gamma + 1) / air.Gamma))), 0, 0, pa, area, false);
                         }
+
+                        return (0, 0, 0, pa, exit, false);
                     }
-                    else if (open && area > 0 && p < pa * 0.999 && v.WaterVolume <= 1e-9)
-                    {
-                        // Air drawn back in once the vessel is below ambient (subsonic inflow).
-                        var air = GasSpecies.Air;
-                        double pr = p / pa, ta = Math.Max(200, (_ambient + 273.15));
-                        outGas = -v.Cd * area * pa * Math.Sqrt(2 * air.Gamma / ((air.Gamma - 1) * air.R * ta) * (Math.Pow(pr, 2 / air.Gamma) - Math.Pow(pr, (air.Gamma + 1) / air.Gamma)));
-                    }
+
+                    (double Gas, double Water, double Ve, double Pe, double Ae, bool Choked) nz = nozzleOpen ? Flow(v.Throat, v.Exit, pressed, column) : (0.0, 0.0, 0.0, pa, v.Exit, false);
+                    (double Gas, double Water, double Ve, double Pe, double Ae, bool Choked) tr = v.Burst ? Flow(tearArea, tearArea, pressed && column > tearAlong, column - tearAlong) : (0.0, 0.0, 0.0, pa, 0.0, false);
+                    double outGas = nz.Gas + tr.Gas, outWater = nz.Water + tr.Water;
+                    bool water = outWater > 0;
+                    bool ch = nz.Choked;
+                    double ve = nz.Ve;
 
                     // Step size: keep each sub-step a small part of the gas's turnover time, and short while the grain soaks.
                     double flow = Math.Abs(outGas) + gen + ign + 1e-12;
@@ -525,7 +543,7 @@ namespace RobotTwin.CoreSim.Sandbox
                     double qWall = hBore * exposed * (T - wallT) + eps * 5.670374e-8 * exposed * (Math.Pow(T, 4) - Math.Pow(wallT, 4));
                     if (ch && T > 500)
                     {
-                        double dt0 = Math.Sqrt(4 * area / Math.PI), g = mix.Gamma;
+                        double dt0 = Math.Sqrt(4 * v.Throat / Math.PI), g = mix.Gamma;
                         double cStar = Math.Sqrt(mix.R * T) / (Math.Sqrt(g) * Math.Pow(2 / (g + 1), (g + 1) / (2 * (g - 1))));
                         double mu = SolidGrain.Viscosity(mix, T), prn = SolidGrain.Prandtl(mix);
                         double hBartz = 0.026 / Math.Pow(dt0, 0.2) * Math.Pow(mu, 0.2) * mix.Cp / Math.Pow(prn, 0.6) * Math.Pow(p / cStar, 0.8);
@@ -593,7 +611,9 @@ namespace RobotTwin.CoreSim.Sandbox
                     if (v.U < 0) v.U = Math.Max(1e-9, v.GasMass) * v.Mix.Cv * 50;
 
                     double massFlow = Math.Max(0, outGas) + outWater;
-                    thrustImpulse += (massFlow * ve + (water ? 0 : Math.Max(0, outGas) > 0 ? (pe - pa) * ae : 0)) * h;
+                    // momentum and pressure thrust: the nozzle's along the axis, the tear's across it
+                    thrustImpulse += ((Math.Max(0, nz.Gas) + nz.Water) * nz.Ve + (nz.Water > 0 || nz.Gas <= 0 ? 0 : (nz.Pe - pa) * nz.Ae)) * h;
+                    tearImpulse += ((Math.Max(0, tr.Gas) + tr.Water) * tr.Ve + (tr.Water > 0 || tr.Gas <= 0 ? 0 : (tr.Pe - pa) * tr.Ae)) * h;
                     flowMass += massFlow * h;
                     vExit = ve;
                     choked |= ch;
@@ -620,7 +640,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 v.Thrust = thrustImpulse / dt;
                 v.MassFlow = flowMass / dt;
                 v.SmokeRate = smokeMass / dt;
-                if (v.Thrust > 0 && !v.LiftoffReported && !o.IsStatic && (body.Position - v.StartPosition).Dot(-axisW) > 0.01)
+                if (v.Thrust > 0 && !v.LiftoffReported && !v.Burst && !o.IsStatic && (body.Position - v.StartPosition).Dot(-axisW) > 0.01)
                 {
                     // Off the pad: the thrust has beaten the weight of everything joined to the motor.
                     v.LiftoffReported = true;
@@ -633,6 +653,8 @@ namespace RobotTwin.CoreSim.Sandbox
                 v.ExitVelocity = vExit;
                 v.Choked = choked;
                 if (Math.Abs(v.Thrust) > 1e-9) body.AddForceAtPoint(-axisW * v.Thrust, nozzleW);
+                v.TearForce = tearImpulse / dt;
+                if (v.TearForce > 1e-9) body.AddForceAtPoint(-sideW * v.TearForce, tearW);   // [burst] the jet leaves sideways
                 UpdateVesselMass(v);
 
                 // The wall gives way when the hoop stress reaches its strength.

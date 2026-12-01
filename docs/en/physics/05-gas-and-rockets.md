@@ -158,6 +158,8 @@ This heat goes to the motor's node in the heat network; View → Thermal camera 
 | 2 L PET bottle (r = 52 mm) | biaxially stretched PET 160 MPa, 0.3 mm | ≈ 9 bar |
 | KNSB motor casing (r = 14.5 mm) | 6061-T6 aluminium 276 MPa, 1.5 mm | ≈ 28 MPa |
 
+A vessel that bursts empties through its tear. The tear is in the side wall, half-way along the casing; it vents across the axis through 30 % of the bore's area. It lets out water while the water column reaches it, gas otherwise. The jet's reaction pushes the vessel sideways. The nozzle keeps its own size and its launcher's valve, and lets out only what its own size allows. A 2 L bottle burst on its pad at 10 bar (its wall holds 9.2) hops 3 cm sideways and falls over; it does not leave the pad.
+
 ## Validation
 
 | Experiment | Expected | Simulation |

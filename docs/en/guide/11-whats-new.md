@@ -58,6 +58,7 @@ What each release brought, changed and fixed. After an update, the first start s
     - A NaN or absurd size, mass, place or gravity broke the world; it is now replaced where it is read by the part's own value and listed in Problems. A part with a mass of 0 takes the automatic mass everywhere.
     - A glass's pressure map merged mirrored cells and read 500 Pa in the middle of its floor (ρ·g·H 294), and the corner's upward push was lost. The floor now reads 286–297 Pa from its middle to its rim.
     - A vehicle's MPU-6050 read the acceleration twenty times over in one slice of twenty; it now reads the acceleration over the mechanics' own step.
+    - A PET bottle that burst took off from its nozzle on 6.5 kN: the tear was taken for a nozzle grown to 30 % of the bore. A vessel now empties sideways through a tear in its side wall; a bottle burst at 10 bar falls over on its pad instead of taking off.
 
 ## 0.8.1 — 1 December 2026 (Early access)
 

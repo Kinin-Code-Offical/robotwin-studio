@@ -158,6 +158,8 @@ Bu ısı, ısı ağında motorun düğümüne gider; Görünüm → Isı kameras
 | 2 L PET şişe (r = 52 mm) | çift yönlü gerilmiş PET 160 MPa, 0,3 mm | ≈ 9 bar |
 | KNSB motor gövdesi (r = 14,5 mm) | 6061-T6 alüminyum 276 MPa, 1,5 mm | ≈ 28 MPa |
 
+Patlayan kap yırtığından boşalır. Yırtık yan duvarda, gövdenin yarısındadır; çapın %30'u kadar bir alandan eksene dik yönde boşalır. Su sütunu ona yetişiyorsa su, yetişmiyorsa gaz çıkar. Jetin tepkisi kabı yana iter. Lüle kendi boyunda ve fırlatıcının vanasıyla kalır; ondan ancak kendi boyunun bıraktığı kadarı akar. 10 bar'da rampasında patlayan 2 L şişe (çeperi 9,2 bar'ı tutar) yana 3 cm sıçrar ve devrilir; rampadan kalkmaz.
+
 ## Doğrulama
 
 | Deney | Beklenen | Simülasyon |
