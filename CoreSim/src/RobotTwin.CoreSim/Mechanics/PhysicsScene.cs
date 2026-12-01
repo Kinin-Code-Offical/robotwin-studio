@@ -767,6 +767,7 @@ namespace RobotTwin.CoreSim.Mechanics
         public void Step(double dt)
         {
             if (dt <= 0) return;
+            _phaseMark = System.Diagnostics.Stopwatch.GetTimestamp();   // [profil] the step's phases (Mechanics/PhysicsScene.Phases.cs)
             _clock = GravityClock;
             int n = Math.Max(1, (int)Math.Ceiling(dt * _clock / MaxSubstep - 1e-9));   // [phys] shorter under strong gravity
             n = CcdSubsteps(dt, n); // [phys] more substeps for fast thin bodies
@@ -810,7 +811,9 @@ namespace RobotTwin.CoreSim.Mechanics
             BeginSleep(dt); // [phys]
             foreach (var b in Bodies) ClearWeldAccumulators(b);
             BuildWelds(count);   // [weld] welded parts move as one rigid body (Mechanics/PhysicsScene.Welds.cs)
+            PhaseTimes.Other += Lap();
             for (int s = 0; s < n; s++) Substep(h);
+            PhaseTimes.Substeps += n;
 
             foreach (var j in Joints)
             {
@@ -849,6 +852,8 @@ namespace RobotTwin.CoreSim.Mechanics
 
             EndSleep(dt); // [phys]
             UpdateSoil(dt); // [terrain] sinkage / traction of bodies on loose ground
+            PhaseTimes.Other += Lap();
+            PhaseTimes.Steps++;
         }
 
         private static long PairKey(int a, int b) => a < b ? ((long)a << 32) | (uint)b : ((long)b << 32) | (uint)a;
@@ -873,7 +878,9 @@ namespace RobotTwin.CoreSim.Mechanics
         {
             int count = Bodies.Count;
             var g = Gravity;
+            PhaseTimes.Other += Lap();
             ComputeBounds(h);
+            PhaseTimes.Bounds += Lap();
 
             // ---------------------------------------------------------- forces
             foreach (var j in Joints)
@@ -984,10 +991,12 @@ namespace RobotTwin.CoreSim.Mechanics
             }
 
             LoadWeldStates();   // [weld] a group is one solver body at its centre of mass
+            PhaseTimes.Other += Lap();
 
             // ---------------------------------------------------------- contacts & joints
             _contactCount = 0;
             Detect(h);
+            PhaseTimes.Contacts += Lap();
             PrepareJoints(h);
             PrepareTethers(h);   // [d20-8] wires and ropes (Mechanics/PhysicsScene.Tethers.cs)
             PrepareCouplings(h);   // [couple] gears, belts, lead screws (Mechanics/PhysicsScene.Couplings.cs)
@@ -998,8 +1007,10 @@ namespace RobotTwin.CoreSim.Mechanics
             BuildIslands();   // [islands] Mechanics/PhysicsScene.Islands.cs
             BuildJointChains();   // [d2-1] joints held together through their bodies: one system each (Mechanics/PhysicsScene.JointChains.cs)
             _pass = (h, cBias, cMass, cImp, jBias, jMass, jImp);
+            PhaseTimes.Setup += Lap();
             if (_islandCount < 2) IterateIsland(-1);
             else ForIslands(_iterate ??= IterateIsland);
+            PhaseTimes.Solve += Lap();
 
             // ---------------------------------------------------------- positions
             for (int i = 0; i < count; i++)
@@ -1035,6 +1046,7 @@ namespace RobotTwin.CoreSim.Mechanics
             }
 
             IntegrateWeldPositions(h);   // [weld]
+            PhaseTimes.Integrate += Lap();
 
             TurnJointArms();   // [solver] the relaxation solves where the anchors are now
             RefactorJointChains();   // [d2-1] with the arms turned
@@ -1053,10 +1065,12 @@ namespace RobotTwin.CoreSim.Mechanics
             }
 
             FinishWeldVelocities();   // [weld]
+            PhaseTimes.Relax += Lap();
 
             StoreAndReport(h);
             FinishJoints(h);
             FinishCouplings(h);
+            PhaseTimes.Finish += Lap();
             Time += h;
         }
 
@@ -1194,6 +1208,7 @@ namespace RobotTwin.CoreSim.Mechanics
             main.Contacts = _contacts;
             main.Count = _contactCount;
             bool sideBySide = NarrowBesideEachOther(m);
+            PhaseTimes.Bounds += Lap();   // [profil] the bounds and their sort along x; the sweep and contacts after it
             long started = System.Diagnostics.Stopwatch.GetTimestamp();
             if (!sideBySide)
                 for (int ii = 0; ii < m; ii++) SweepFrom(ii, m, h, null);

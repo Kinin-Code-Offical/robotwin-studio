@@ -668,9 +668,12 @@ namespace RobotTwin.CoreSim.Sandbox
                 StepConstantForces();   // [cforce] constant pushes and twists
                 t1 = Lap(ref Times.Air, t1);
                 FlexSubstep();   // [shared] the flexible bodies' substep: finer while they touch something
+                t1 = Lap(ref Times.Flex, t1);
                 Scene.Step(Step);
+                t1 = Lap(ref Times.Bodies, t1);
                 StepFlex();   // [flex] stresses, yield, plastic hinges (Sandbox/WorldPhysics.FlexState.cs)
                 StepHinges();   // [canli-mentese] living hinges' bending, set and fatigue (Sandbox/WorldPhysics.LivingHinge.cs)
+                t1 = Lap(ref Times.Flex, t1);
                 StepTriggers();   // [trigger] who is inside each zone now
                 t1 = Lap(ref Times.Bodies, t1);
                 // [phys] The ropes after the bodies: their contacts are solved against where the parts are now (stepped

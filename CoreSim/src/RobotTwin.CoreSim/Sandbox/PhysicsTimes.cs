@@ -6,8 +6,14 @@ namespace RobotTwin.CoreSim.Sandbox
     /// </summary>
     public sealed class PhysicsTimes
     {
-        /// <summary>Rigid bodies: contacts, joints, wheels, propellers (the physics scene's step).</summary>
+        /// <summary>Rigid bodies: contacts, joints, wheels, propellers (the physics scene's step; its phases are the scene's own).</summary>
         public double Bodies;
+
+        /// <summary>
+        /// [profil] Flexible bodies and living hinges' own work after each step: their stresses, yield, plastic hinges and
+        /// bands, and their substep's choice (their pieces' joints are solved with the rigid bodies).
+        /// </summary>
+        public double Flex;
 
         /// <summary>Cables as ropes.</summary>
         public double Cables;
@@ -33,7 +39,7 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>Mechanical steps taken.</summary>
         public long Steps;
 
-        public double Total => Bodies + Cables + Liquids + Thermal + Drives + Air + Scripts + Sensors;
+        public double Total => Bodies + Flex + Cables + Liquids + Thermal + Drives + Air + Scripts + Sensors;
 
         public PhysicsTimes Copy() => (PhysicsTimes)MemberwiseClone();
     }

@@ -40,6 +40,17 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True((long)p["physics_steps"]! >= 300);
             Assert.True((long)p["circuit_substeps"]! > 0);
 
+            // [profil] inside the rigid-body solver: its phases add up to (about) its time, the costliest first, with its substeps
+            var phases = ((JsonArray)p["rigid_body_phases"]!).Select(x => (Name: (string)x!["name"]!, Seconds: (double)x["seconds"]!, Share: (double)x["share"]!)).ToList();
+            foreach (var name in new[] { "collision_bounds", "collision_contacts", "constraint_setup", "solve", "integrate", "relax", "joint_loads", "other" })
+                Assert.Contains(phases, x => x.Name == name);
+            Assert.InRange(phases.Sum(x => x.Share), 0.999, 1.001);
+            Assert.True(phases.Zip(phases.Skip(1), (a, b) => a.Seconds >= b.Seconds).All(x => x), "costliest first");
+            double rigid = solvers.Single(x => x.Name == "rigid_bodies").Ms * 0.3 / 1000;
+            Assert.InRange(phases.Sum(x => x.Seconds), 0.5 * rigid, 1.05 * rigid);   // the scene's step is most of rigid_bodies
+            Assert.True((long)p["rigid_body_substeps"]! >= 300);
+            Assert.True((int)p["bodies"]! > 0);
+
             // after reset: only what came since
             Ok(s, "sim.step", "{\"dt\":0.01,\"steps\":10}");
             var since = Ok(s, "sim.profile");
