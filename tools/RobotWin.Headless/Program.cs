@@ -26,6 +26,8 @@ Kullanım / usage:
   RobotWin.Headless --run SECONDS (--world ... | --example ...) [--dt 0.01] [--seed N]   (toplu koşu / batch run, JSON on stdout)
   RobotWin.Headless --experiment SPEC.json [--world FILE.rwworld] [--out DIR]
                     (deney / experiment: runs.csv, summary.csv, report.md, experiment.json; 'progress n/total' on stdout)
+  RobotWin.Headless --textconv FILE      (bir .rwproj/.rwworld/.rwanalysis metin olarak / a file as text, for git's textconv)
+  RobotWin.Headless --diff OLD NEW [--json]   (iki sürüm arasında ne değişti / what changed; exit 1 when something did)
 
 --api 0 picks a free port; the line 'ROBOTWIN_API_READY port=<n> ... token=<t>' on stdout tells launchers it is listening.
 A client sends hello {""token"": t} first. Without --token a token is made for the run (--no-token: none, loopback only).
@@ -49,6 +51,30 @@ The API reads and writes files only inside --workdir (default: the current folde
             {
                 Console.WriteLine(Usage);
                 return args.Length == 0 ? 1 : 0;
+            }
+
+            // [d16-9] git: a project, world or render as stable text (textconv), and what changed between two versions
+            if (Arg("--textconv") is { } converted)
+            {
+                Console.Out.Write(RobotTwin.CoreSim.Formats.ProjectText.Canonical(converted));
+                return 0;
+            }
+
+            if (Arg("--diff") is { } older)
+            {
+                int at = Array.IndexOf(args, "--diff");
+                if (at + 2 >= args.Length)
+                {
+                    Console.Error.WriteLine("--diff OLD NEW");
+                    return 2;
+                }
+
+                var changes = RobotTwin.CoreSim.Formats.ProjectDiff.Compare(older, args[at + 2], RobotTwin.CoreSim.Design.PartLibrary.Default);
+                if (Flag("--json"))
+                    Console.WriteLine(new JsonArray(changes.Select(c => (JsonNode)new JsonObject { ["kind"] = c.Kind, ["subject"] = c.Subject, ["detail"] = c.Detail }).ToArray()).ToJsonString());
+                else
+                    foreach (var c in changes) Console.WriteLine(c.ToString());
+                return changes.Count == 0 ? 0 : 1;
             }
 
             // [experiment] a designed experiment (CoreSim Automation/Experiment.cs), before any world is loaded for the API

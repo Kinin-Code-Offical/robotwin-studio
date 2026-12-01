@@ -447,6 +447,7 @@ project the app opens.
 | `circuit.netlist` | – | `title`, `parts` [{`ref`, `part`, `preset`, `params`, `pins` {pin: net or null}}], `nets` [{`name`, `ground`, `pins` ["R1.A" …]}], `unconnected`, `warnings`, `erc` [{`severity`, `code`, `message`, `ref`, `net`}], `firmware` [{`board`, `file`, `target`, `hex`, `source`}] |
 | `circuit.run` | as `world.load`: `seed`, `firmware`, `ambient`, `max_step`, `rel_tol`, `damage`, `sensors` | as `world.describe` — the draft loaded as the simulation; a snapshot taken after it restores this circuit |
 | `circuit.save` | `path` (.rwproj) | the full path |
+| `project.diff` | `a`, `b` (two .rwproj or two .rwworld) | `{same, changes: [{kind, subject, detail}]}`: what changed in the project's words — `part_added`, `part_removed`, `part_changed` (renamed, another part, values, moved), `net_added`, `net_removed`, `net_changed` (the pins it gained and lost), `firmware_added`, `firmware_removed`, `firmware_changed` (lines of the sketch, built again), `entry_changed` (the PCB, the assembly, the library, the Montaj); in a world `object_added`, `object_removed`, `object_changed` (moved, turned, size, material, mass, values, sketch), `cable_added`, `cable_removed`. The headless tool gives it as `--diff OLD NEW`, and `--textconv FILE` the file as text for git |
 
 | `op` | Fields |
 |---|---|

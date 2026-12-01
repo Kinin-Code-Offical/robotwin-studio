@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Projects in git:** `RobotWin.Headless --textconv FILE` turns a project, world or render (a ZIP) into stable text for git's textconv (each file inside by name, JSON indented, the save time left out, binaries as size and SHA-256), so `git diff` shows the lines that changed; `--diff OLD NEW` (and the API's `project.diff`) says what changed in the project's words: parts added, removed, renamed, their values, the pins each net gained or lost, the lines of a board's code; in a world the objects moved or changed and the cables. Setting it up: the FAQ (Files).
 - **A versioned schema of what an agent reads and sends:** `api.schema` gives the JSON Schema (2020-12) of the sensors' readings, the observations, the actions, the events and `sim.step`'s answer, published as `docs/schema/robotwin-api.schema.json` (version 1.0.0); `hello` gives `schema_version` and, told a client's version, whether it still fits. A field added raises the minor version, one taken away or renamed the major; tests keep the published file equal to the code and every reading of a run valid against it. Python `schema()`, MCP resource `robotwin://api/schema`.
 - **Task files:** a reinforcement-learning task as JSON (`robotwin.task`): the world, the sensors, the observations and actions, named values read from the run, and the reward, success and failure as expressions over them (evaluated safely: numbers, operators and a list of functions only). `load_task` makes the Gymnasium env, `world` / `example` move the task to another world, `evaluate` runs a policy over seeded episodes and gives the return, success rate and length. Example: `python/examples/tasks/drive-to-line.json`.
 - **Remote MCP:** `python -m robotwin.mcp --http [HOST:]PORT` serves the MCP server over streamable HTTP at `/mcp`: a session per client (`Mcp-Session-Id`), each with its own simulator, closed by `DELETE` (`--max-sessions`); off this computer a bearer token is required (`--http-token` or `ROBOTWIN_MCP_TOKEN`), and a browser page may call only from this computer or an origin named with `--allow-origin`.
@@ -18,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The version a file records:** every project, world and part file recorded "1.4" (a constant from the 1.x numbering) as the version that wrote it; it now records the running one (0.10.0 …).
 - **A board's code in a saved project:** a board given only its built code (`blink.hex`) read back with no code, its empty sketch written over it; the board's identity and the build's toolchain were not saved, so code lost its board when the board was renamed after a save.
 
 ### Changed

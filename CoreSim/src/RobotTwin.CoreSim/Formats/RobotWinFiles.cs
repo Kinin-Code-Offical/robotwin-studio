@@ -20,7 +20,8 @@ namespace RobotTwin.CoreSim.Formats
     public static class RobotWinFormats
     {
         public const string AppName = "RobotWin Studio";
-        public const string AppVersion = "1.4";
+        /// <summary>The version that wrote a file (0.10.0 …): the running build's, where a constant from the 1.x numbering wrote "1.4" into every file.</summary>
+        public static string AppVersion => Automation.BuildInfo.Version;
 
         public const string ProjectExtension = ".rwproj";
         public const string PartExtension = ".rwpart";

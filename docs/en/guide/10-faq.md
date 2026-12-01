@@ -100,6 +100,21 @@ Yes. **Export to KiCad** on the **PCB** page makes a KiCad 8 project. For a boar
 **I want to 3D-print a part.**
 Make it on the **Part** page and export it as STL: [5. Part](05-model.md).
 
+**My project is in git, and its changes show as a binary file.**
+A project, a world and a render are ZIP files. Tell git to read them as text with the headless simulator, once per
+repository:
+
+```bash
+git config diff.robotwin.textconv "RobotWin.Headless --textconv"
+echo "*.rwproj diff=robotwin" >> .gitattributes
+echo "*.rwworld diff=robotwin" >> .gitattributes
+```
+
+`git diff` and `git log -p` then show the lines that changed (each file inside, JSON indented, the save time left out).
+`RobotWin.Headless --diff OLD.rwproj NEW.rwproj` says it in the project's words: a part added or renamed, a value
+changed, the pins a net gained or lost, the lines of a board's code; for a world, the objects moved, changed, added and
+the cables. `--json` gives the same as a list; the API's `project.diff` does too.
+
 ## Reporting a bug
 
 If you find a bug, open an issue on GitHub with **Help → Report a problem…**. If possible include the steps, a screenshot and the `%APPDATA%\RobotWinStudio\crash.log` file (**Settings → About → Open settings and log folder**).

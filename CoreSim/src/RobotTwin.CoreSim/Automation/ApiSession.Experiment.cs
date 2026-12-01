@@ -25,6 +25,27 @@ namespace RobotTwin.CoreSim.Automation
         private void AddExperimentMethods()
         {
             Add("experiment.run", "{spec: {name, duration, sample_interval, repeats, seed, tolerances, firmware, factors:[{target, values[] | from, to, steps}], metrics:[{name, source, reduce, accept, theory}]} | file, out?} → {passed, runs_accepted, combinations[], runs[]}", RunExperiment);
+            Add("project.diff", "{a, b} (.rwproj | .rwworld) → {same, changes:[{kind, subject, detail}]} — iki sürüm arasında ne değişti", p =>
+            {
+                string a = SafePath(J.ReqStr(p, "a"), ".rwproj", ".rwpkg", WorldDocument.Extension), b = SafePath(J.ReqStr(p, "b"), ".rwproj", ".rwpkg", WorldDocument.Extension);
+                foreach (var (path, key) in new[] { (a, "a"), (b, "b") })
+                    if (!File.Exists(path)) throw ApiException.Missing("file", path);
+                List<Formats.ProjectChange> changes;
+                try
+                {
+                    changes = Formats.ProjectDiff.Compare(a, b, _host.Library);
+                }
+                catch (ArgumentException ex)
+                {
+                    throw ApiException.BadParam("b", ex.Message);
+                }
+
+                return new JsonObject
+                {
+                    ["same"] = changes.Count == 0,
+                    ["changes"] = new JsonArray(changes.Select(c => (JsonNode)new JsonObject { ["kind"] = c.Kind, ["subject"] = c.Subject, ["detail"] = c.Detail }).ToArray()),
+                };
+            });
             Add("experiment.optimize", "{spec: {name, duration, sample_interval, repeats=1, seed, firmware, metrics:[{name, source, reduce, accept}], variables:[{target, min, max, integer?, start?}], objective: {metric, goal: min|max|target, target?} | objectives[], budget=40, method: cmaes|random, population?} | file, out?} → {best, history[], pareto[], trials[]}", OptimizeExperiment);
         }
 

@@ -100,6 +100,21 @@ Evet. **PCB** sayfasında **KiCad'e aktar** bir KiCad 8 projesi oluşturur. Kart
 **3D yazıcıda parça basmak istiyorum.**
 Parçayı **Parça** sayfasında yapıp STL olarak dışa aktarın: [5. Parça](05-modelle.md).
 
+**Projem git'te, değişiklikleri ikili dosya olarak görünüyor.**
+Proje, dünya ve render dosyaları ZIP'tir. Git'e onları başsız simülatörle metin olarak okumasını, depo başına bir kez
+söyleyin:
+
+```bash
+git config diff.robotwin.textconv "RobotWin.Headless --textconv"
+echo "*.rwproj diff=robotwin" >> .gitattributes
+echo "*.rwworld diff=robotwin" >> .gitattributes
+```
+
+Artık `git diff` ve `git log -p` değişen satırları gösterir (içindeki her dosya, JSON girintili, kayıt zamanı dışarıda).
+`RobotWin.Headless --diff ESKI.rwproj YENI.rwproj` bunu projenin kendi sözleriyle söyler: eklenen ya da adı değişen
+parça, değişen değer, bir ağın kazandığı ya da kaybettiği pinler, bir kartın kodunun satırları; bir dünyada taşınan,
+değişen, eklenen nesneler ve kablolar. `--json` aynısını liste olarak verir; API'de `project.diff` de verir.
+
 ## Hata bildirme
 
 Bir hata bulduysanız **Yardım → Sorun bildir…** ile GitHub'da bir kayıt açın. Mümkünse adımları, ekran görüntüsünü ve `%APPDATA%\RobotWinStudio\crash.log` dosyasını ekleyin (**Ayarlar → Hakkında → Ayar ve günlük klasörünü aç**).

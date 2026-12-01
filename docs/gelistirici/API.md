@@ -367,6 +367,7 @@ bir proje olarak kaydedilir.
 | `circuit.netlist` | – | `title`, `parts` [{`ref`, `part`, `preset`, `params`, `pins` {pin: ağ ya da null}}], `nets` [{`name`, `ground`, `pins` ["R1.A" …]}], `unconnected`, `warnings`, `erc` [{`severity`, `code`, `message`, `ref`, `net`}], `firmware` [{`board`, `file`, `target`, `hex`, `source`}] |
 | `circuit.run` | `world.load` gibi: `seed`, `firmware`, `ambient`, `max_step`, `rel_tol`, `damage`, `sensors` | `world.describe` gibi — taslak simülasyon olarak yüklenir; ondan sonra alınan anlık görüntü bu devreye döner |
 | `circuit.save` | `path` (.rwproj) | tam yol |
+| `project.diff` | `a`, `b` (iki .rwproj ya da iki .rwworld) | `{same, changes: [{kind, subject, detail}]}`: projenin kendi sözleriyle ne değişti — `part_added`, `part_removed`, `part_changed` (adı değişti, başka parça, değerler, taşındı), `net_added`, `net_removed`, `net_changed` (kazandığı ve kaybettiği pinler), `firmware_added`, `firmware_removed`, `firmware_changed` (çizimin satırları, yeniden derlendi), `entry_changed` (PCB, montaj, kütüphane, Montaj); bir dünyada `object_added`, `object_removed`, `object_changed` (taşındı, döndü, boyut, malzeme, kütle, değerler, çizim), `cable_added`, `cable_removed`. Başsız araç bunu `--diff ESKI YENI` ile, dosyayı git için metin olarak `--textconv DOSYA` ile verir |
 
 | `op` | Alanlar |
 |---|---|
