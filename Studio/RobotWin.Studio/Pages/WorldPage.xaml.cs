@@ -2128,6 +2128,29 @@ namespace RobotWin.Studio.Pages
 
         private void OnStop(object sender, RoutedEventArgs e) => StopSimulation();
 
+        /// <summary>
+        /// [ui-split] The run button's arrow: the main work stays one click (Run), its other ways under the arrow — step by
+        /// step, recorded (played back at full physics), measured in the analysis window, stopped back to the start.
+        /// </summary>
+        private void OnRunMore(object sender, RoutedEventArgs e)
+        {
+            var menu = new ContextMenu { PlacementTarget = RunMore, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+            MenuItem Item(string header, string keys, Action act)
+            {
+                var m = new MenuItem { Header = header, InputGestureText = keys };
+                m.Click += (_, _) => act();
+                return m;
+            }
+
+            menu.Items.Add(Item(_session.State == SimState.Running ? "Duraklat" : "Çalıştır", "F5", Run));
+            menu.Items.Add(Item("Adım adım (10 ms ilerlet)", "", () => OnStep(this, new RoutedEventArgs())));
+            menu.Items.Add(Item("Kayıtla çalıştır", "Ctrl+R", () => OnRecord(this, new RoutedEventArgs())));
+            menu.Items.Add(Item("Analiz penceresinde çalıştır", "Ctrl+F5", () => OpenAnalysis()));
+            menu.Items.Add(new Separator());
+            menu.Items.Add(Item("Durdur ve başa dön", "Shift+F5", StopSimulation));
+            menu.IsOpen = true;
+        }
+
         /// <summary>[learning] Stops the world as the stop button does (the learning path's check, between its steps).</summary>
         internal void StopForCheck() => StopSimulation();
 

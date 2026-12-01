@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Run options under an arrow (0.11's ui-split, first step):** the World's Run button keeps its one click; the arrow beside it offers step by step, run recorded, run in the analysis window, and stop back to the start.
 - **Segmented choices (0.11's ui-segment, first step):** a part's setting with two or three short choices (USB-C charging cable: No | Yes | Cable) shows them side by side in the World and circuit inspectors instead of behind a drop-down; choice values that are words of the code (cable, auto, none, on, off) read in Turkish and English.
 - `actuator.list` says what each actuator is doing: the output's angle and speed (rad/s and rpm), a motor's voltage, current, winding temperature and whether it is jammed, a servo's horn angle and its target on the 0 … 180° scale; before, a client needed an encoder of its own to close a loop.
 - **Scattering obstacles (0.11's fir-sacma):** the World's Environment tab strews the number of boxes, stones or posts asked for at random size and direction, none touching another, within a circle round the view's middle, for LiDAR and navigation tests; one undo takes them all back. API `world.edit` `scatter`.

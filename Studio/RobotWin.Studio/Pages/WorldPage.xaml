@@ -106,6 +106,7 @@
                                 <TextBlock x:Name="RunText" Text="Dünyayı çalıştır" Visibility="Collapsed" Margin="7,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource B.OnPrimary}"/>
                             </StackPanel>
                         </Button>
+                        <Button x:Name="RunMore" Style="{StaticResource Btn.Icon}" Width="18" Margin="1,0,0,0" ToolTip="Çalıştırma seçenekleri: adım adım, kayıtla, analizle" Click="OnRunMore"><t:Icon Data="{StaticResource I.ChevronDown}" Size="11"/></Button>
                         <Button Style="{StaticResource Btn.Icon}" ToolTip="10 ms ilerlet" Click="OnStep" Margin="6,0,0,0"><t:Icon Data="{StaticResource I.Step}" Size="14"/></Button>
                         <Button Style="{StaticResource Btn.Icon}" ToolTip="Durdur ve başa dön (Shift+F5)" Click="OnStop"><t:Icon Data="{StaticResource I.Stop}" Size="14"/></Button>
                         <ToggleButton x:Name="RecordButton" Margin="6,0,0,0" Padding="9,0" MinHeight="28" Click="OnRecord" ToolTip="Kayıt al: dünyayı baştan çalıştırır; durdurunca bu süre render modunda tam fizikle yeniden hesaplanır ve video gibi oynatılır (Ctrl+R)"><StackPanel Orientation="Horizontal"><Ellipse x:Name="RecordDot" Width="10" Height="10" Fill="{DynamicResource B.Danger}" VerticalAlignment="Center"/><TextBlock x:Name="RecordText" Text="Kayıt" Visibility="Collapsed" Margin="6,0,0,0" VerticalAlignment="Center"/></StackPanel></ToggleButton>

@@ -2660,8 +2660,11 @@ asamalar:
     ayrinti: Çalıştır ▾ (adım adım, kayıtla, hassas mod) ve Dışa aktar ▾ gibi; ana iş tek tıkta, seçenekler okun altında.
     alan: Arayüz
     oncelik: P3
-    durum: yapilacak
+    durum: kismen
     kaynak: '15.1'
+    tarih: 2026-12-02
+    kanit: Studio/RobotWin.Studio/Pages/WorldPage.xaml (RunMore), Studio/RobotWin.Studio/Pages/WorldPage.xaml.cs (OnRunMore)
+    not: '2 Aralık, ilk adım: Dünya''nın Çalıştır düğmesinin yanında ok: altında adım adım, kayıtla çalıştır, analiz penceresinde çalıştır, durdur ve başa dön; ana iş tek tıkta kalıyor. Kalan: Dışa aktar ▾ ve öteki sayfaların benzer düğmeleri.'
   - id: ui-ikon-yazi
     baslik: Araç çubuğunda simge ve yazı seçeneği
     ayrinti: Yeni başlayanlar için simgelerin yanında kısa yazı; Başlangıç profilinde açık.

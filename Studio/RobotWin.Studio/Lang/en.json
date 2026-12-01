@@ -10462,7 +10462,12 @@
   "Taş": "Stone",
   "Direk": "Post",
   "Dahili": "Internal",
-  "Harici": "External"
+  "Harici": "External",
+  "Çalıştırma seçenekleri: adım adım, kayıtla, analizle": "Run options: step by step, recorded, measured",
+  "Adım adım (10 ms ilerlet)": "Step by step (advance 10 ms)",
+  "Kayıtla çalıştır": "Run recorded",
+  "Analiz penceresinde çalıştır": "Run in the analysis window",
+  "Durdur ve başa dön": "Stop and go back to the start"
  },
  "patterns": {
   "'{…}' çalışma alanı silindi": "Workspace '{0}' deleted",
