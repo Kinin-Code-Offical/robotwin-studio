@@ -1049,6 +1049,7 @@ namespace RobotWin.Studio
             if (fault == "inspector-tab") _world.SnapshotInspectorTab();   // [k16] Tab out of an edited field
             if (fault == "add-search") _world.SnapshotAddSearch();   // [men-bos] the World's Add menu, searched
             if (fault == "tape-brush") _world.SnapshotTapeBrush();   // [fir-serit] a tape drawn with the track brush
+            if (fault == "joint-highlight") _world.SnapshotJointHighlight();   // [baglantilar] a joint row clicked
 
             if (fault == "check-notice")
             {

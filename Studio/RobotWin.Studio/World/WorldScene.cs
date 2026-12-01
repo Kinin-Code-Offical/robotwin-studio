@@ -366,6 +366,7 @@ namespace RobotWin.Studio.World
 
             if (Selected == id) return;
             Selected = id;
+            HighlightedJoint = null;   // [baglantilar] a joint is shown for the part it was picked on
             RebuildOverlay();
             if (_showTechnical && World?.Cables.Count > 0) RebuildCables();   // [technical] its cables lit, the last one's not
             SelectionChanged?.Invoke(id);
@@ -685,6 +686,7 @@ namespace RobotWin.Studio.World
                 }
             }
 
+            AppendJointHighlight(g);   // [baglantilar] World/WorldScene.JointHighlight.cs
             AppendGap(g);   // [clearance] World/WorldScene.Explode.cs
             AppendTechnical(g);   // [technical] World/WorldScene.Technical.cs
             AppendGizmo(g); // [terrain] move/rotate/scale gizmo

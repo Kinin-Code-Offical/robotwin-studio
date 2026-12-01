@@ -10496,7 +10496,8 @@
   "Esnek": "Flexible",
   "Kapalıyken bölge yalnız adlandırılmıştır, parçanın kalanıyla rijit kalır": "Off: the region is only named and stays rigid with the rest of the part",
   "Kalınlık 0: yüzlerinden ölçülür.": "Thickness 0: measured from its faces.",
-  "Açıklamayı kapat": "Close the explanation"
+  "Açıklamayı kapat": "Close the explanation",
+  "Tıklayın: bağlantı sahnede vurgulanır (noktası, ekseni ve öteki parça)": "Click: the joint shows in the scene (where it holds, its axis and the part at its other end)"
  },
  "patterns": {
   "'{…}' çalışma alanı silindi": "Workspace '{0}' deleted",

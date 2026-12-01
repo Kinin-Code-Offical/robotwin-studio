@@ -2673,8 +2673,8 @@ asamalar:
     durum: kismen
     baglanti: /yol-haritasi/arayuz/#dugum
     tarih: 2026-12-02
-    kanit: Studio/RobotWin.Studio/Pages/WorldPage.xaml.cs (CablesSection, JointsSection)
-    not: '2 Aralık, ilk adım: denetçinin Kablolar kartı çalışırken her kablonun düşümünü ve taşıdığı akımı gösteriyor, satıra tıklayınca kablo sahnede vurgulanıyor; Mekanik bağlantılar kartı eklemleri listeliyor. Kalan: ısı bağları (temas ve ısı yolu) ve eklem satırının sahnede vurgulanması. 0.11''den taşındı (2 Aralık): kalan ısı bağları (temas ve ısı yolu) ve eklem satırına tıklayınca eklemin sahnede vurgulanması.'
+    kanit: Studio/RobotWin.Studio/Pages/WorldPage.xaml.cs (CablesSection, JointsSection); Studio/RobotWin.Studio/World/WorldScene.JointHighlight.cs; --fault joint-highlight
+    not: '2 Aralık, ilk adım: denetçinin Kablolar kartı çalışırken her kablonun düşümünü ve taşıdığı akımı gösteriyor, satıra tıklayınca kablo sahnede vurgulanıyor; Mekanik bağlantılar kartı eklemleri listeliyor. Kalan: ısı bağları (temas ve ısı yolu) ve eklem satırının sahnede vurgulanması. 0.11''den taşındı (2 Aralık): kalan ısı bağları (temas ve ısı yolu) ve eklem satırına tıklayınca eklemin sahnede vurgulanması. 2 Aralık: eklem satırına tıklayınca bağlantı sahnede vurgulanıyor (öteki parça turuncu çerçeve, tuttuğu nokta, menteşe ya da kızakta ekseni). Kalan: ısı bağları (temas ve ısı yolu).'
   - id: robot-test
     baslik: Montaj ve Dünya tek editörde
     ayrinti: Robot ve Test sahnesi; üç 3B editörde aynı gezinme, yön küpü ve panel adları.

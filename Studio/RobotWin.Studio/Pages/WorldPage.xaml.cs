@@ -966,6 +966,24 @@ namespace RobotWin.Studio.Pages
         /// [k16] --snapshot --fault inspector-tab: a value typed into the selected object's first text field and Tab pressed, as
         /// a person would; the status line then says where the keyboard landed after the inspector was built again.
         /// </summary>
+        /// <summary>[baglantilar] --fault joint-highlight: the first joint between two parts, its part selected and the joint shown.</summary>
+        public void SnapshotJointHighlight() =>
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (World?.Joints.Count is null or 0 && WorldTemplates.Find("servo-arm") is { } arm)
+                {
+                    _main.NewWorld(arm.Build());   // a world with joints: the servo arm on its horn
+                    OnShown();
+                    Scene.FrameAll();
+                }
+
+                if (World?.Joints.FirstOrDefault(j => j.ObjectB != null && World.Find(j.ObjectA) != null) is not { } joint) return;
+                Scene.Select(joint.ObjectA);
+                Scene.HighlightJoint(joint.Id);
+                BuildInspector();
+                if (FindText(Inspector, "Mekanik bağlantılar") is { } caption) caption.BringIntoView();
+            }), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+
         public void SnapshotInspectorTab()
         {
             Dispatcher.BeginInvoke(new Action(() =>
@@ -1656,8 +1674,18 @@ namespace RobotWin.Studio.Pages
                 {
                     Text = (j.ObjectA == o.Id ? "→ " : "← ") + (other?.Name ?? "zemin") + (port.Length > 0 ? " · " + port : string.Empty) + " (" + kind + ")",
                     VerticalAlignment = VerticalAlignment.Center,
-                    TextTrimming = TextTrimming.CharacterEllipsis
+                    TextTrimming = TextTrimming.CharacterEllipsis,
+                    FontWeight = Scene.HighlightedJoint == j.Id ? FontWeights.SemiBold : FontWeights.Normal,
                 });
+                // [baglantilar] a click on the row shows the joint in the scene (again: hides it)
+                grid.Background = Brushes.Transparent;
+                grid.Cursor = Cursors.Hand;
+                grid.ToolTip = Shell.Lang.T("Tıklayın: bağlantı sahnede vurgulanır (noktası, ekseni ve öteki parça)");
+                grid.MouseLeftButtonUp += (_, _) =>   // the remove button handles its own click
+                {
+                    Scene.HighlightJoint(Scene.HighlightedJoint == joint.Id ? null : joint.Id);
+                    BuildInspector();
+                };
                 Inspector.Children.Add(grid);
                 if (j.Kind == WorldJointKind.Fixed && string.IsNullOrEmpty(j.PortB)) FasteningRow(j);   // [fasten] Pages/WorldPage.Surface.cs
                 if (j.Driven && j.ObjectA == o.Id) DriveRow(j);   // [drive] an imported robot's axis
