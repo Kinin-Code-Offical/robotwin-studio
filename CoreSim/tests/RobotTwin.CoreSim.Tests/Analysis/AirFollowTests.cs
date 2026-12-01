@@ -147,5 +147,31 @@ namespace RobotTwin.CoreSim.Tests.Analysis
             Assert.True(thrust > 0.05, "the prop pulls");
             Assert.InRange(through, 0.6 * vi, 1.5 * vi);
         }
+
+        /// <summary>
+        /// A faster fall stays stable: the 40 mm block falling 1.2 m in 0.5 s, to 4.9 m/s, in either box, its drag the box's
+        /// ½ρv²·Cd·A within a fifth (16.6 mN fixed, 19.9 followed, 18.2 by the formula). It overflowed at 0.2 s in both while
+        /// the box's faces fed their own inflow back.
+        /// </summary>
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void AFasterFallStaysStable(bool follow)
+        {
+            var world = new WorldDocument();
+            world.AddBody("box", 0.04, 0.03, 0.02, new WorldPose { Z = 1.5 }, "PLA");
+            var s = new AnalysisSettings
+            {
+                Preset = AnalysisPreset.Custom, Duration = 0.5, OutputRate = 200, Accuracy = AccuracyPreset.Fast, Firmware = false,
+                Aero = true, Aero3D = true, AeroResolution = 12, AeroFollow = follow
+            };
+            var r = AnalysisRun.Run(world, s);
+            Assert.DoesNotContain(r.Log, l => l.Contains("kararsız"));
+            var last = r.AeroFrames[^1];
+            double v = 9.81 * last.Time, drag = 0.5 * 1.2 * v * v * 1.05 * 0.04 * 0.03;
+            _out.WriteLine($"{(follow ? "followed" : "fixed")}: {r.AeroFrames.Count} frames to t {last.Time:F2} s, cell {last.Dx * 1000:F1} mm, drag {last.Force.Z * 1000:F1} mN, expected {drag * 1000:F1}");
+            Assert.True(last.Time > 0.45);
+            Assert.InRange(last.Force.Z, 0.8 * drag, 1.2 * drag);
+        }
     }
 }
