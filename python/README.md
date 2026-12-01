@@ -60,6 +60,13 @@ eylemler (eyleyici modu, diferansiyel sürüş `v`/`w`, uçuş çubukları, pin 
 fonksiyonları, `randomize`, `camera` (render için). Hazır görevler: `tasks.obstacle_stop`,
 `tasks.line_follow`, `tasks.hover`.
 
+Görev Python yazmadan bir JSON dosyası da olabilir (`robotwin.task`): dünya, eklenecek sensörler, gözlemler, eylemler,
+koşudan okunan adlı değerler (`"x": "pose:O1.position[0]"`) ve onlar üstünde ödül, başarı ve başarısızlık ifadeleri
+(`"reward": "-abs(x - 0.5)"`, `"success": "abs(x - 0.5) < 0.03"`; yalnız sayılar, işleçler ve abs, min, max, sqrt, clip …
+çalışır). `RobotWinEnv(load_task("gorev.json"))`; `load_task(..., example="empty")` aynı görevi başka bir dünyaya taşır;
+`evaluate(env, politika, episodes=10)` her bölümün getirisini, uzunluğunu ve sonunu (başarı, başarısızlık, süre) verir.
+Örnek: `examples/tasks/drive-to-line.json`.
+
 Paralel: `VectorEnv(spec, n)` (her ortam ayrı sunucu süreci) ya da gymnasium kuruluysa
 `vector.make_gym_vector_env(make_spec, n)`.
 
@@ -177,6 +184,16 @@ tiny built-in `Box`). The spec declares:
 
 `reset(seed=None)` uses `spec.seed + episode` so runs are reproducible; failures (burned parts, crashes)
 terminate an episode unless `terminate_on_failure=False`.
+
+A task can also be a JSON file instead of Python (`robotwin.task`): the world, the sensors to add, the observations and
+actions as above, named values read from the run (`"x": "pose:O1.position[0]"`, `"v": "odom.linear_velocity[0]"`, or
+`{"sensor": "scan", "field": "ranges", "slice": [10, 20], "reduce": "min"}`) and the reward, success and failure as
+expressions over them (`"reward": "-abs(x - 0.5) - 0.1 * abs(v)"`, `"success": "abs(x - 0.5) < 0.03 and abs(v) < 0.05"`,
+`success_reward`, `failure_reward`; only numbers, operators, comparisons, and/or/not, `a if c else b` and abs, min, max,
+sqrt, exp, log, hypot, clip, sum, mean run). `RobotWinEnv(load_task("task.json"))`; `load_task(..., example="empty")`
+moves the same task to another world; `evaluate(env, policy, episodes=10)` gives each episode's return, length and end
+(success, failure, time) with their means. Example: `examples/tasks/drive-to-line.json` (a proportional controller
+reaches the line in about 58 steps; reversing fails).
 
 Parallel training: `VectorEnv(spec, n)` (threads on our side, one server process per env) or
 `make_gym_vector_env(make_spec, n)` / SB3 `SubprocVecEnv` (see `examples/train_ppo.py`).

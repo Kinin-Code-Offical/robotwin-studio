@@ -3754,7 +3754,10 @@ asamalar:
     ayrinti: 'Amaç, ödül, bitiş koşulu ve gözlem/eylem uzayları JSON bir görev dosyasında; Gymnasium ortamı ve deney ondan kurulur, aynı görev başka bir dünyaya taşınır.'
     alan: AI ajanları
     oncelik: P2
-    durum: yapilacak
+    durum: kismen
+    tarih: 2026-12-01
+    kanit: python/robotwin/task.py, python/examples/tasks/drive-to-line.json
+    not: 'Erken geldi: görev JSON dosyasında (dünya, sensörler, gözlemler, eylemler, koşudan okunan adlı değerler, ödül, başarı ve başarısızlık ifadeleri; ifadeler yalnız sayı, işleç ve beyaz listedeki işlevlerle güvenli değerlendirilir); load_task Gymnasium ortamını kurar, world/example ile görev başka dünyaya taşınır, evaluate tohumlu bölümlerde getiri, başarı oranı ve uzunluk verir. Kalan: görevden deney.json üretmek ve görevi uygulamada seçip izlemek.'
   - id: ai-ozet
     baslik: 'Koşunun yazılı özeti'
     ayrinti: 'analysis.summary: bir koşunun olaylarından, kanallarından ve raporlarından kurallarla üretilen kısa özet (ne oldu, ne zaman, hangi sınır aşıldı, neye bağlı); ajanların ve insanların ilk okuyacağı yer.'

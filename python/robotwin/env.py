@@ -72,6 +72,7 @@ class EnvSpec:
         ``{"drive": "v"|"w", "low", "high"}`` (differential drive), ``{"flight": "throttle"|"roll"|"pitch"|"yaw"|"target_altitude"}``,
         ``{"pin": "D5", "mode": "pwm"|"servo", "board"?}`` (duty 0..1 or angle 0..180).
     load_options go to world.load (e.g. environment={"obstacles": [...]}); drive_options to drive.differential.
+    watch: items read every step like observations, for reward/terminate only (robotwin.task's values).
     reward(obs_dict, info) -> float, terminate(obs_dict, info) -> bool; obs_dict maps sensor names (and
     "pose:<id>") to the raw readings, info carries time, step, failed, action.
     """
@@ -94,6 +95,7 @@ class EnvSpec:
     drive_options: Dict[str, Any] = field(default_factory=dict)
     on_reset: Optional[Callable[[RobotWinClient], None]] = None
     terminate_on_failure: bool = True
+    watch: List[dict] = field(default_factory=list)   # read every step for the reward and the ends, not observed (task files)
 
 
 _BaseEnv = _gym.Env if _gym is not None else object
@@ -116,7 +118,7 @@ class RobotWinEnv(_BaseEnv):
         self.client.load(path=spec.world, example=spec.example, seed=spec.seed, firmware=spec.firmware,
                          sensors=spec.sensors or None, **spec.load_options)
         self._sizes = [self._item_size(o) for o in spec.observations]
-        self._obs_names = sorted({self._source(o) for o in spec.observations})
+        self._obs_names = sorted({self._source(o) for o in spec.observations} | {self._source(o) for o in spec.watch})
         self._render_name = spec.camera
         low, high = [], []
         for item, n in zip(spec.observations, self._sizes):
