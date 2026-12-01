@@ -2,6 +2,30 @@
 
 Her sürümde neyin geldiği, neyin değiştiği ve neyin düzeltildiği. Uygulama güncellendikten sonraki ilk açılışta başlangıç sayfası bu sürümün yeniliklerini gösterir; bu sayfaya her zaman **Yardım → 11. Yenilikler** ile ulaşabilirsiniz. Tüm teknik ayrıntılar (İngilizce): [CHANGELOG.md](https://github.com/Kinin-Code-Offical/robotwin-studio/blob/main/CHANGELOG.md).
 
+## 0.11.0 — 2 Aralık 2026 (Erken erişim)
+
+**Proje yapısı ve arayüz: kopyalar yerine bağlar. Bir robot dünyaya projesine bağlı konur ve proje değişince güncellenir; arayüz daha az sorar, daha az tıklatır.**
+
+### Yeni
+
+- **Dünyada projesine bağlı robotlar:** bir projenin montajı (kart, parçalar, şasi, eklemler, kablolar) Kartlar › Robot ekle ile dünyaya tek parça konur. Proje değişince dünya açılırken söylenir; Güncelle robotu yerini, dünyaya kurulan kablo ve eklemleri ve dünyada değiştirilen değerleri (kalın ve noktalı görünür, Kaynağa döndür geri alır) koruyarak getirir. Tek başına konan kartlar da projelerini izler. Birden çok robot bir dünyada kendi koduyla koşar. PCB'de ayak izi olsa da motor, pil ve modüller montajda ayrı gövdedir.
+- **Proje haritası:** Dosya → Proje haritası klasördeki projeleri, dünyaları, parçaları, analizleri ve kayıtları gösterir; her projenin hangi dünyada robot ya da kart olarak kullanıldığı ve güncel olup olmadığıyla. Bir proje kaydedilince onu kullanan dünyalar söylenir.
+- **Arayüz:** soru yerine Geri al'lı bildirimler ve zil; Geri al neyi geri aldığını söyler; uzun sağ tık menüleri yazınca aranır, Dünya'da Shift+A ya da boş yere sağ tık aranabilir Ekle menüsünü açar; bütün sağ tık menüleri tek düzende; sayı alanlarının etiketi sürüklenince değer değişir; iki-üç kısa seçenek yan yana, evet/hayır ayarları anahtar; birden çok nesne birlikte düzenlenir; Bileşen ekle en üstte; Çalıştır'ın yanında seçenekler oku; Tab ile denetçide alandan alana geçilir; sol ray ve kart başlıkları klavyeyle ve ekran okuyucuyla kullanılır; Analiz ve Yeni başlayan çalışma alanları (simgelerin yanında yazılar).
+- **Fırçalar:** pist fırçası zemine çizilen çizgiyi yumuşatıp çizgi izleme bandı yapar; engel serpme kutu, taş ya da direkleri birbirine değmeden dağıtır; [ ] ve Shift+teker fırçaların ortak denetimi.
+- **API ve başsız:** devre API'den kurulur (`circuit.new`, `circuit.edit`); çizim arduino-cli ile derlenir (`firmware.build`); tasarım optimize edilir (`experiment.optimize`: CMA-ES, Bayes, Pareto); koşu birkaç satırla anlatılır (`analysis.summary`); gerçek bir kayıt simülasyonun yanına konur (`analysis.compare`); projeler git'te okunur fark verir; sürümlü gözlem şeması, görev dosyaları, uzak MCP; robotlar ve proje haritası (`world.links`, `project.map`); yanlış yazılmış alanlar ve yakın adlar önerilerle; ESP32, Pico ve STM32 kodu başsız araçta.
+- **Öğrenme:** sıfırlamada alan rastgeleleştirme (kütle, sürtünme, sensör gürültüsü, eylem gecikmesi), eğitimin kaydı ve grafiği (`TrainingLog`).
+
+### Düzeltmeler
+
+- `world.edit` ile kurulan bir dünyanın anlık görüntüsü geri yüklenince kabloları ikiye katlanıyor (2 → 4, RC devresinde 3 → 6) ve devrenin değerleri değişiyordu; düzenlemeden önceki adımlar da yeniden atılıyordu.
+- Tek ışınlı mesafe sensörü alt sınırının altındaki uzaklığı geçerli okuyordu; `sensor.add` en küçüğü en büyüğünden büyük aralığı, negatif uzaklığı ve sınır dışı sayıları kabul edip sessizce kırpıyordu.
+- `sensor.add` ile eklenen sensör bir sonraki `world.edit`'te kayboluyordu.
+- Dış incelemenin öteki bulguları: API'den sürülen motorlar veri sayfası hızında, yanlış yazılmış alanlar reddediliyor, bulunamayan ad en yakınıyla söyleniyor.
+
+### Fizik
+
+<!-- [fizik-0.11] -->
+
 ## 0.10.0 — 1 Aralık 2026 (Erken erişim)
 
 **AI ve başsız: bir ajan simülasyonun tamamını görür, üzerinde deney yapar ve sonuçları ile raporları makinenin okuyacağı biçimde, uygulama açılmadan alır.**

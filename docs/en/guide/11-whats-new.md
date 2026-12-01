@@ -2,6 +2,30 @@
 
 What each release brought, changed and fixed. After an update, the first start shows this release's news on the start page; this page is always under **Help → 11. What's new**. Every technical detail: [CHANGELOG.md](https://github.com/Kinin-Code-Offical/robotwin-studio/blob/main/CHANGELOG.md).
 
+## 0.11.0 — 2 December 2026 (Early access)
+
+**Project structure and interface: links instead of copies. A robot goes into a world linked to its project and is brought up to date when the project changes; the interface asks less and takes fewer clicks.**
+
+### New
+
+- **Robots in a world, linked to their projects:** a project's assembly (board, parts, chassis, joints, cables) goes into a world as one piece with Boards › Add robot. A changed project is named when the world opens; Update brings the robot along keeping where it stands, the cables and joints made to the world and the values changed on it in the world (bold and dotted, Revert to source puts them back). Boards placed on their own follow their projects too. Several robots run their own code in one world. Motors, batteries and modules are bodies of their own in the assembly even with a footprint on the PCB.
+- **Project map:** File → Project map shows a folder's projects, worlds, parts, analyses and recordings, with the worlds each project is used in as a robot or a board and whether that use is up to date. Saving a project names the worlds that use it.
+- **Interface:** notifications with Undo and a bell instead of questions; Undo says what it undoes; long right-click menus are searched by typing, and in the World Shift+A or a right-click on empty room opens a searched Add menu; every right-click menu in one order; dragging a number field's label changes its value; two or three short choices side by side, yes/no settings as switches; several objects edited at once; Add component first; an arrow beside Run with its options; Tab moves from field to field in the inspector; the left rail and the card headers work with the keyboard and a screen reader; Analysis and Beginner workspaces (words beside the icons).
+- **Brushes:** the track brush turns a line drawn on the floor into a smooth line-following tape; scattering strews boxes, stones or posts none touching another; [ ] and Shift+wheel are the brushes' shared controls.
+- **API and headless:** circuits built through the API (`circuit.new`, `circuit.edit`); sketches compiled with arduino-cli (`firmware.build`); designs optimised (`experiment.optimize`: CMA-ES, Bayesian, Pareto); a run told in a few lines (`analysis.summary`); a real recording beside the simulation (`analysis.compare`); projects read as diffs in git; a versioned observation schema, task files, remote MCP; robots and the project map (`world.links`, `project.map`); mistyped fields refused and close names suggested; ESP32, Pico and STM32 code in the headless tool.
+- **Learning:** domain randomization at reset (mass, friction, sensor noise, action latency), a training run's record and chart (`TrainingLog`).
+
+### Fixes
+
+- A world built with `world.edit`, snapshot and restored had its cables doubled (2 → 4, an RC circuit's 3 → 6) and its circuit's values changed; the steps before the edit were taken again.
+- A single-beam range sensor read a distance below its least range as valid; `sensor.add` took a least range above the most, negative distances and out-of-range counts, silently clipped.
+- A sensor added with `sensor.add` was lost by the next `world.edit`.
+- The outside review's other findings: motors driven through the API run at their datasheet speed, mistyped fields are refused, a name not found is answered with the closest.
+
+### Physics
+
+<!-- [fizik-0.11] -->
+
 ## 0.10.0 — 1 December 2026 (Early access)
 
 **AI and headless: an agent sees the whole simulation, runs experiments on it and gets machine-readable results and reports, without the app.**

@@ -2,6 +2,18 @@
   "version": 1,
   "items": [
     {
+      "id": "2026-12-v0-11-0",
+      "date": "2026-12-02",
+      "title": "0.11: proje yapısı ve arayüz (projesine bağlı robotlar, proje haritası, Geri al'lı bildirimler, aranan menüler, pist fırçası)",
+      "body": "Kopyalar yerine bağlar:\n\n- **Robotlar dünyada projelerine bağlı:** proje değişince güncellenir, dünyada değiştirilen değerler korunur.\n- **Proje haritası:** neyin neyi kullandığı.\n- **Arayüz:** Geri al'lı bildirimler, yazarak aranan menüler (Shift+A), sürüklenen sayı alanları, çoklu düzenleme.\n- **Fırçalar:** pist fırçası ve engel serpme.\n- **API:** devre kurma, derleme, optimizasyon, gerçek kayıt karşılaştırması.",
+      "link": "https://kinin-code-offical.github.io/robotwin-studio/kullanim/11-yenilikler",
+      "en": {
+        "title": "0.11: project structure and interface (robots linked to their projects, a project map, notifications with undo, searched menus, the track brush)",
+        "body": "Links instead of copies:\n\n- **Robots in a world, linked to their projects:** brought up to date when the project changes, values changed in the world kept.\n- **Project map:** what uses what.\n- **Interface:** notifications with Undo, menus searched by typing (Shift+A), dragged number fields, editing several at once.\n- **Brushes:** the track brush and scattered obstacles.\n- **API:** building circuits, compiling, optimising, comparing a real recording.",
+        "link": "https://kinin-code-offical.github.io/robotwin-studio/en/guide/11-whats-new"
+      }
+    },
+    {
       "id": "2026-12-v0-10-0",
       "date": "2026-12-01",
       "title": "0.10: AI ve başsız platform (uygulamasız deney ve videolu rapor, anlık görüntü, veri setleri, kıyaslamalar)",

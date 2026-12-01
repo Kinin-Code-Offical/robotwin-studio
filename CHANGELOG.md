@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-02 (Early access)
+
 ### Added
 
 - `object.set_pose` takes `velocity` and `angular_velocity`: a body (and what is jointed to it) set moving as one rigid body, for throws, shots and crashes from the API. A 2 cm steel ball thrown at 5 m/s and 45° lands 0.6 % short of the vacuum range, as air takes off; a 1 cm ball shot at 300 and 1000 m/s does not pass through a 2 mm plate.

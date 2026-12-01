@@ -2423,44 +2423,6 @@ asamalar:
   hedef: Kopyalar yerine bağlantılar, boru hattı yerine proje haritası, düğme kalabalığı yerine bileşen kartları.
   bitti_olcutu: Yeni bir kullanıcı ilk robot senaryosunu kılavuza bakmadan bitiriyor (en az 5 kişiyle kullanılabilirlik testi).
   maddeler:
-  - id: r-isi-2
-    baslik: Isı ve akış görünümünün ikinci adımı
-    ayrinti: 'Sahnede ısı kamerası kipinde her parçanın en sıcak noktası °C etiketiyle; ısı haritasında bölge kutusu (en düşük, en yüksek, ortalama); gerilme ve ısı alanlarının üstünde ağ kenarları (sonlu eleman ağı) ve hava kafesinin hücreleri; parçanın içinden kesit düzlemi (fiziğin parça içi sıcaklık alanıyla); sıvıda ve havada akış alanının kesitte renklenmesi; ısı haritasının zamanla filmi.'
-    alan: Render
-    oncelik: P2
-    durum: yapilacak
-  - id: mesh-bolge
-    baslik: 'Mesh bölgeleri: bir parçanın bir kısmı esnek'
-    ayrinti: 'Esneklik bugün bütün gövdeye veriliyor ve kafes mesh''ten değil kutu boyutundan kuruluyor. Parça düzenleyicide yüzeyler seçilip bölge yapılacak; bölgeye esneklik, malzeme ve kalınlık verilecek, kalanı rijit kalacak. Fizik bölgeyi mesh''in kendi yüzeylerinden kurar (kabuk ya da katı eleman) ve rijit kısma bağlar. Canlı menteşe, katlanan kâğıt, kumaş ve 3B yazıcı maddelerinin temeli. 2 Aralık: model ve fizik yapıldı (Mechanics/MeshRegion.cs, Sandbox/WorldPhysics.MeshRegions.cs). Parça belgesinde ModelObject.Regions (yüz kümesi, esneklik, malzeme, kalınlık, sönüm); dünyaya modelin üçgenleri olarak gider (ModelOps.ToMeshModel). Fizik modeli bölgenin ayırdığı rijit parçalara böler (konumla birleştirilmiş köşeler, kesiklere kapak, hacimle kütle) ve iki parça arasındaki her bandı yüzlerinden ölçülen canlı menteşe olarak eğer. Kapağı düz açık kutu polipropilen bandında 8,976 mrad sarkar (M/k 8,981). API: region.list, region.set; hinge.list/get ve deneyin hinge: ölçüsü modelin bantlarını da alır; oynatma için regp/ kanalları. Kalan: parça düzenleyicide yüz seçme arayüzü ve modelin parçalarını çizmek (uygulama).'
-    alan: CAD
-    oncelik: P1
-    durum: kismen
-    kanit: MeshRegionTests; 08-esnek-govdeler.md (Canlı menteşe, mesh bölgeleri); 12-dogrulama.md (Esnek gövdeler); API.md (region.list, region.set)
-  - id: canli-mentese
-    baslik: Canlı menteşe
-    ayrinti: 'Menteşe bugün iki gövde arasındaki döner eklem. Aynı parçanın ince, esnek bir bölgesinden oluşan menteşe (kapaklı kutu, klips): eğilme sertliği bölgenin kalınlığından ve malzemesinden; çevrimle yorulma (yorulma modeli var) ve aşırı açıda kırılma. mesh-bolge üzerine kurulur. Fizik bitti (Sandbox/WorldPhysics.LivingHinge.cs): kutu parça hinge.at/thickness/length/face parametreleriyle bantlardan rijit parçalara bölünür, her bant ortasında 40 katmanlı elastik-plastik bir kesit (E·w·t³/(12L), en çok σy·w·t²/4, kalıcı büküm); dış lifin şekil değiştirmesi rainflow ile sayılır, Coffin–Manson ve Basquin ömrüyle Miner toplamı birde çatlar, kopma uzamasında yırtılır. PLA bant 26°''de yırtılır, ABS 60°''de dört-beş katlanmada çatlar, polipropilen 180°''de milyon katlanır (PP malzemesi eklendi). Kalan: bandı parça düzenleyicide yüzeyleri seçerek kurmak (mesh-bolge). 2 Aralık: bir modelin bandı mesh bölgesiyle kurulup yüzlerinden ölçülüyor (Sandbox/WorldPhysics.MeshRegions.cs); kalan yalnız yüz seçme arayüzü. Arayüzü ve API''si de aynı gün: denetçide Bileşen ekle → Canlı menteşe kartı (bantlar, kalınlık, uzunluk, yüz, sönüm; bandın rijitliği, akma ve yırtılma açıları, çalışırken her bandın açısı, uzaması, kalıcı açısı, katlanmaları ve hasarı), API''de hinge.list ve hinge.get, deneyde hinge:nesne.bant.büyüklük ölçüsü.'
-    alan: Fizik
-    oncelik: P2
-    durum: kismen
-    kanit: LivingHingeTests; 08-esnek-govdeler.md (Canlı menteşe); 12-dogrulama.md (Esnek gövdeler)
-  - id: l11
-    baslik: Sol ray yerine proje gezgini ve proje haritası
-    ayrinti: Devreler, parçalar, robotlar, dünyalar ve çalışmalar; her belgenin durumu ve kaç yerde kullanıldığı.
-    alan: Proje yapısı
-    oncelik: P1
-    durum: kismen
-    kaynak: L11
-    tarih: 2026-12-02
-    kanit: Studio/RobotWin.Studio/Shell/ProjectMapWindow.cs, CoreSim/src/RobotTwin.CoreSim/Sandbox/ProjectMap.cs
-    not: '2 Aralık, ilk adım: Dosya → Proje haritası açık belgenin klasöründeki projeleri, dünyaları, parçaları, kütüphaneleri, analizleri ve kayıtları türlerine göre gösteriyor; her projenin nerede kullanıldığı ve güncelliği, tıklayınca açılması. Kalan: sol rayın yerini alan kalıcı bir gezgin paneli ve robot belgesi (l6).'
-  - id: l6
-    baslik: Robot kendi belgesi, proje bir klasör
-    ayrinti: Montaj bugün sahibi olan projenin dosyasında; birden çok proje aldığı için kendi belgesi olmalı.
-    alan: Proje yapısı
-    oncelik: P1
-    durum: yapilacak
-    kaynak: L6
-    dis: '16.8'
   - id: l3
     baslik: Bir dünyada birden çok robot
     ayrinti: İki robotun aynı pistte yarışması, bir robot kolunun konveyörle çalışması.
@@ -2472,13 +2434,6 @@ asamalar:
     tarih: 2026-12-02
     kanit: CoreSim/tests/RobotTwin.CoreSim.Tests/WorldRobotsTests.cs (TwoRobotsRunTheirOwnCodeInOneWorld), CoreSim/src/RobotTwin.CoreSim/Sandbox/WorldRobots.cs
     not: '2 Aralık: aynı ya da farklı projelerden robotlar bir dünyaya ayrı ayrı konuyor (l1-l2), her birinin kartı kendi kodunu koşuyor: yayımlanmış çizgi izleyen iki kez konup biri x, öteki 90° dönük y boyunca kendi başına sürüyor; robot kolu ve konveyör aynı dünyada zaten çalışıyordu.'
-  - id: l4-l5
-    baslik: Parça dünyaya eklemleriyle, canlı bağlarla
-    ayrinti: Bugün parça dünyaya yalnız tek gövde olarak ve elle yeniden gönderilerek gidiyor.
-    alan: Proje yapısı
-    oncelik: P2
-    durum: yapilacak
-    kaynak: L4
   - id: l10
     baslik: Kullanıldığı yerler
     ayrinti: Bir devreyi değiştirmeden önce hangi robotların ve dünyaların etkileneceği görülsün.
@@ -2500,34 +2455,6 @@ asamalar:
     tarih: 2026-12-02
     kanit: Studio/RobotWin.Studio/Pages/WorldPage.Components.cs (CardifyInspector), Studio/RobotWin.Studio/Pages/WorldPage.Features.cs
     not: '2 Aralık: denetçi nesnenin taşıdığı bileşen kartlarından oluşuyor (Konum ve yön, Fizik, Parametreler ve yalnız eklenmiş özellikler; her kartın katlanması, ⋮ menüsü, açma kapama anahtarı), Fizik varsayılan açık; Bileşen ekle artık en üstte, adın, etiketin ve katmanın altında, aranabilir listeyle.'
-  - id: baglantilar
-    baslik: Denetçide bağlantılar
-    ayrinti: 'Seçilen nesnenin elektrik, mekanik ve ısı bağları canlı değerleriyle bir listede; satıra tıklayınca sahnede vurgulanır. Önceki önerideki sistem grafiğinin yerine: bağlar şemada ve Montaj''da zaten çiziliyor, üçüncü bir düzenleme yeri gerekmiyor.'
-    alan: Dünya
-    oncelik: P2
-    durum: kismen
-    baglanti: /yol-haritasi/arayuz/#dugum
-    tarih: 2026-12-02
-    kanit: Studio/RobotWin.Studio/Pages/WorldPage.xaml.cs (CablesSection, JointsSection)
-    not: '2 Aralık, ilk adım: denetçinin Kablolar kartı çalışırken her kablonun düşümünü ve taşıdığı akımı gösteriyor, satıra tıklayınca kablo sahnede vurgulanıyor; Mekanik bağlantılar kartı eklemleri listeliyor. Kalan: ısı bağları (temas ve ısı yolu) ve eklem satırının sahnede vurgulanması.'
-  - id: robot-test
-    baslik: Montaj ve Dünya tek editörde
-    ayrinti: Robot ve Test sahnesi; üç 3B editörde aynı gezinme, yön küpü ve panel adları.
-    alan: Proje yapısı
-    oncelik: P1
-    durum: yapilacak
-    kaynak: '8.3'
-  - id: k16
-    baslik: Denetçi yerinde güncellensin
-    ayrinti: Her alan değişikliği bütün denetçiyi ve 3B sahneyi yeniden kuruyor; Tab'la geçince odak kayboluyor.
-    alan: Dünya
-    oncelik: P1
-    durum: kismen
-    kaynak: K16
-    dis: 13.5, 13.12
-    tarih: 2026-12-02
-    kanit: Studio/RobotWin.Studio/Pages/WorldPage.xaml.cs (BuildInspector, InspectorFields, SnapshotInspectorTab)
-    not: '2 Aralık, ilk adım: aynı nesne için yeniden kurulan denetçi kaydırmasını ve klavyenin bulunduğu alanı koruyor; değer yazılıp Tab''a basılınca odak bir sonraki alana geçiyor (--fault inspector-tab ile denetleniyor). Kalan: alan değişikliğinde denetçiyi ve 3B sahneyi baştan kurmadan yalnız değişeni güncellemek.'
   - id: u13
     baslik: Etiketli geri alma geçmişi
     ayrinti: Geri alma ne yaptığını söylesin (örneğin “Geri al, R3 taşındı”); Devre ve PCB için ayrı yığın.
@@ -2539,81 +2466,6 @@ asamalar:
     not: 'Devre ve PCB''de geri alma ne yaptığını söylüyor: her adım değişikliğin kendi sözlerini taşır (R3 yerleştirildi, 2 öğe silindi), durum çubuğu Geri alındı: R3 yerleştirildi der, düğmelerin ipucu ve Düzen menüsü neyi geri alacağını ve yineleyeceğini yazar (İngilizcesi de). Ayrı yığın bilerek yapılmadı: PCB''de parça silmek şemadan da siler, çoğaltmak şemaya da ekler; tek yığın böyle bir düzenlemeyi iki belgede birlikte geri alır, ayrı yığınlar onun yarısını geri alıp devreyle kartı tutarsız bırakırdı.'
     kaynak: U13
     dis: '14.11'
-  - id: araclar
-    baslik: Sayfa başına tek araç çubuğu
-    ayrinti: PCB'de dört grupta yaklaşık 42 etiketsiz simge; Devre'de iki ayrı şerit. Seyrek işler bağlam menüsüne ve komut paletine.
-    alan: Arayüz
-    oncelik: P2
-    durum: yapilacak
-    kaynak: '11'
-  - id: u18
-    baslik: Sabit açıklama metinleri kalksın
-    ayrinti: Yaklaşık 170 sabit açıklama paragrafı; açıklama "?" kartına, boş duruma ya da bir kezlik ipucuna.
-    alan: Arayüz
-    oncelik: P2
-    durum: kismen
-    kaynak: U18
-    tarih: 2026-12-02
-    kanit: Studio/RobotWin.Studio/Pages/WorldPage.xaml.cs (Tip), Studio/RobotWin.Studio/Shell/AppSettings.cs (DismissedTips)
-    not: '2 Aralık, ilk adım: Dünya paletinin 29 sabit açıklama paragrafı bir kez okunup × ile kapatılan ipuçları; kapatılan bir daha gösterilmiyor, Ayarlar''daki ''Kapatılan açıklamaları geri getir'' hepsini döndürüyor. Kalan: öteki sayfaların (devre, PCB, model, ayarlar) yaklaşık 140 paragrafı.'
-  - id: cok-kart
-    baslik: Çok kartlı proje
-    ayrinti: Bir şemadan birden çok kart, kartlar arası kablo demeti ve konnektörler, kartlar arası ERC.
-    alan: Devre ve PCB
-    oncelik: P2
-    durum: yapilacak
-    kaynak: '9.3'
-  - id: u2-u3
-    baslik: Erişilebilirlik ve okunur ölçek
-    ayrinti: Ray ve kartlar klavyeyle ve ekran okuyucuyla kullanılabilsin; otomatik ölçek 1'in altına inmesin.
-    alan: Arayüz
-    oncelik: P1
-    durum: kismen
-    kaynak: U2
-    dis: 14.4, 14.16
-    tarih: 2026-12-02
-    kanit: Studio/RobotWin.Studio/Shell/ActivatableGrid.cs, Studio/RobotWin.Studio/Shell/FlowRail.cs, Studio/RobotWin.Studio/Pages/WorldPage.Components.cs
-    not: '2 Aralık, ilk adım: sol rayın aşamaları ve araçları ile denetçideki bileşen kartlarının başlıkları klavyeyle kullanılıyor (Tab ile ulaşılır, Enter ya da Boşluk basar, odak halkası görünür) ve ekran okuyucuya adı ve ipucuyla birer düğme (UI Automation Invoke); keyboard_check temiz. Kalan: otomatik ölçeğin 1''in altına inmemesi; küçük pencerede düzenin paneller daraltılarak sığması gerektiği için ayrı bir düzen işi.'
-  - id: olcum-grafigi
-    baslik: Ölçüm grafiği
-    ayrinti: Kanal → süzgeç, fark, integral, RMS, FFT, eşik → osiloskop izi, CSV, deney ölçütü, kabul ölçütü. Osiloskobun iki kanallı matematiği ve deneyin tek kanallı ölçütü bu düğüm editöründe birleşir; başsız deney ve AI aynı dosyayı kullanır.
-    alan: Deneyler
-    oncelik: P2
-    durum: yapilacak
-    baglanti: /yol-haritasi/arayuz/#dugum
-  - id: plc-fbd
-    baslik: PLC'de fonksiyon blok diyagramı (FBD)
-    ayrinti: IEC 61131-3'ün grafik dili; bugün Yapısal Metin ve merdiven var. Var olan bloklarla (TON, TOF, TP, CTU, R_TRIG, SR, SEL, LIMIT…) bir düğüm editörü; ağ Yapısal Metne derlenir, çalışırken bağlarda canlı değer.
-    alan: PLC ve makineler
-    oncelik: P2
-    durum: yapilacak
-    baglanti: /yol-haritasi/arayuz/#dugum
-  - id: siniflar
-    baslik: Büyük sınıfların bölünmesi
-    ayrinti: WorldPage, PcbPage, BoardCanvas, MainWindow ve SchematicPage; ortak iletişim kutusu tabanı, tek düzenleme işlemi yardımcısı.
-    alan: Arayüz
-    oncelik: P3
-    durum: yapilacak
-  - id: ui-anahtar
-    baslik: 'Anahtar mı, onay kutusu mu: tek kural'
-    ayrinti: 126 onay kutusundan yalnız 38'i anahtar biçiminde. Hemen etki eden aç/kapa ayarları anahtar; listeden seçim ve sonradan uygulanan seçenekler onay kutusu; çoklu seçimde karışık değer için üç durumlu kutu.
-    alan: Arayüz
-    oncelik: P2
-    durum: kismen
-    kaynak: '15.1'
-    tarih: 2026-12-02
-    kanit: CoreSim/src/RobotTwin.CoreSim/Design/PartLibrary.cs (IsYesNo), Studio/RobotWin.Studio/Pages/WorldPage.xaml.cs, Studio/RobotWin.Studio/Pages/SchematicPage.xaml.cs, Studio/RobotWin.Studio/Shell/Lang.Core.cs (ChoiceText)
-    not: '2 Aralık, ilk adım: parçaların evet/hayır ayarları Dünya ve Devre denetçisinde anahtar (önce "false" ve "true" yazan liste); seçenekli listelerde true/false Evet/Hayır olarak okunuyor. Kalan: uygulamanın öteki onay kutularının hemen etki eden aç/kapa ise anahtara çevrilmesi.'
-  - id: ui-segment
-    baslik: Kısa seçenekler için bölmeli düğme
-    ayrinti: 67 radyo düğmesi ve 2–3 seçenekli açılır listeler yerine tek bakışta görülen bölmeli düğme (örneğin Kartta / Kart dışı).
-    alan: Arayüz
-    oncelik: P2
-    durum: kismen
-    kaynak: '15.1'
-    tarih: 2026-12-02
-    kanit: Studio/RobotWin.Studio/Theme/Segmented.cs, Studio/RobotWin.Studio/Pages/WorldPage.xaml.cs, Studio/RobotWin.Studio/Pages/SchematicPage.xaml.cs
-    not: '2 Aralık, ilk adım: Theme/Segmented bölmeli düğmesi; Dünya ve Devre denetçisinde parçaların iki ya da üç kısa seçenekli parametreleri (USB-C şarj kablosu: Hayır | Evet | Kablo gibi) açılır liste yerine yan yana; engel serpme türü de. Kodun sözcükleri olan seçenekler (cable, auto, none, on/off) Türkçe ve İngilizce okunuyor. Kalan: uygulamadaki radyo düğmesi gruplarının ve öteki iki-üç seçenekli listelerin çevrilmesi.'
   - id: ui-sayi
     baslik: Sürüklenebilir sayı alanı
     ayrinti: Etiketi sürükleyerek değer değiştirme, alanda işlem yazma (25,4*2), birim ve SI öneki; kaydırıcıyla eşli alan. 0.9'daki doğrulayan alanın üstüne kurulur.
@@ -2624,16 +2476,6 @@ asamalar:
     tarih: 2026-12-02
     kanit: Studio/RobotWin.Studio/Theme/NumberScrub.cs, Studio/RobotWin.Studio/Theme/NumberScrub.Step.cs, Studio/RobotWin.Studio/Pages/WorldPage.xaml.cs (NumberField), Studio/RobotWin.Studio.Tests/NumberScrubTests.cs
     not: '2 Aralık: Dünya''nın bütün sayı alanlarında (108 alan) etiket yana sürüklenince değer değişiyor (Shift ince, Ctrl kaba; adım alanın aralığına göre 1, 2 ya da 5 basamaklı), bırakınca bir kez ayarlanıyor (tek geri alma adımı); tıklayınca alana yazılıyor. Model sayfasının alanları zaten sürükleniyordu; işlem (25,4*2), SI öneki (4k7) ve birim 0.9''dan beri her alanda okunuyor, kaydırıcılar yazılan değerle eşli (SliderInput).'
-  - id: ui-geri-al
-    baslik: Onay yerine geri alınabilir işlem
-    ayrinti: 92 engelleyici iletişim kutusu var. Silme gibi işler hemen yapılsın ve bir bildirim "Geri al" sunsun; onay yalnız geri dönüşü olmayan işlerde (diskten silme).
-    alan: Arayüz
-    oncelik: P1
-    durum: kismen
-    tarih: 2026-12-02
-    kanit: Studio/RobotWin.Studio/Shell/Workspace.cs (OfferUndo, OfferWorldUndo)
-    not: 'Devrede ve PCB''de silme bildirimiyle Geri al sunar (değişiklik hâlâ sonuncuysa geri alır, ardından başka değişiklik geldiyse söyler); çalışma alanını silmek ve projeyi Montaj''dan çıkarmak artık sormadan yapılır, bildirim geri alır. Diskten silme ve kütüphane kaldırma (klasörü siler) onayla kalır. Kalan: öteki onay kutularının gözden geçirilmesi.'
-    kaynak: '15.1'
   - id: ui-bildirim
     baslik: Bildirimler ve bildirim geçmişi
     ayrinti: Hatalar bugün yalnız gizlenebilen durum çubuğunda. Kısa süreli bildirim ve geçmişi olan bir bildirim merkezi.
@@ -2664,16 +2506,6 @@ asamalar:
     tarih: 2026-12-02
     kanit: Studio/RobotWin.Studio/Pages/WorldPage.MultiSelect.cs (MultiEditCard)
     not: '2 Aralık: Dünya''da birden çok nesne seçiliyken denetçide ''Seçilen N nesnenin hepsi'' kartı: sabitlik (farklıysa anahtar yarıda), kütle (farklıysa ''—''), malzeme (gövdeler için; farklıysa ''—''); yazılan ya da seçilen değer hepsine tek değişiklik olarak gidiyor.'
-  - id: ui-split
-    baslik: Bölünmüş düğmeler
-    ayrinti: Çalıştır ▾ (adım adım, kayıtla, hassas mod) ve Dışa aktar ▾ gibi; ana iş tek tıkta, seçenekler okun altında.
-    alan: Arayüz
-    oncelik: P3
-    durum: kismen
-    kaynak: '15.1'
-    tarih: 2026-12-02
-    kanit: Studio/RobotWin.Studio/Pages/WorldPage.xaml (RunMore), Studio/RobotWin.Studio/Pages/WorldPage.xaml.cs (OnRunMore)
-    not: '2 Aralık, ilk adım: Dünya''nın Çalıştır düğmesinin yanında ok: altında adım adım, kayıtla çalıştır, analiz penceresinde çalıştır, durdur ve başa dön; ana iş tek tıkta kalıyor. Kalan: Dışa aktar ▾ ve öteki sayfaların benzer düğmeleri.'
   - id: ui-ikon-yazi
     baslik: Araç çubuğunda simge ve yazı seçeneği
     ayrinti: Yeni başlayanlar için simgelerin yanında kısa yazı; Başlangıç profilinde açık.
@@ -2684,16 +2516,6 @@ asamalar:
     tarih: 2026-12-02
     kanit: Studio/RobotWin.Studio/Shell/ToolbarLabels.cs, Studio/RobotWin.Studio/Shell/AppSettings.cs (ToolbarLabels)
     not: '2 Aralık: Ayarlar''daki anahtar ya da Yeni başlayan çalışma alanı sayfaların yatay araç çubuklarındaki her simge düğmesinin yanına kısa adını koyuyor (ipucunun kısayoldan önceki kısmı); başlık çubuğu ve dikey araç şeritleri simgeli kalıyor; kapatınca yazılar kalkıyor.'
-  - id: fir-ortak
-    baslik: Bütün fırçalar için ortak denetim
-    ayrinti: Bugün fırça yalnız arazide. Yarıçap [ ] ile, güç Shift+tekerlek ile, düşüş eğrisinin önizlemesi, kayıtlı fırça ayarları ve kalem basıncı.
-    alan: Fırçalar
-    oncelik: P2
-    durum: kismen
-    kaynak: '15.2'
-    tarih: 2026-12-02
-    kanit: Studio/RobotWin.Studio/World/WorldScene.cs (MouseWheel), Studio/RobotWin.Studio/World/WorldScene.TapeBrush.cs, Studio/RobotWin.Studio/Pages/WorldPage.Terrain.cs
-    not: '2 Aralık: fırçalar aynı denetimleri paylaşıyor: [ ] arazi fırçasının yarıçapını, pist fırçasının bant genişliğini değiştiriyor; Shift+teker yakınlaştırmak yerine arazide fırça gücünü, pistte genişliği ayarlıyor; arazi fırçasının sertliği halka önizlemesiyle görünüyor. Kalan: kayıtlı fırça ayarları ve kalem basıncı.'
   - id: fir-serit
     baslik: Çizgi izleyen pist fırçası
     ayrinti: Zemine istenen biçimde siyah bant çizmek; bugün pist yalnız oval ve sekiz şablonlarından geliyor.
@@ -2724,13 +2546,6 @@ asamalar:
     tarih: 2026-12-02
     kanit: CoreSim/src/RobotTwin.CoreSim/Sandbox/WorldScatter.cs, Studio/RobotWin.Studio/Pages/WorldPage.Scatter.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/WorldRobotsTests.cs (ObstaclesStrewnApartWithinTheirCircle)
     not: '2 Aralık: Ortam › Engel serp kutu, taş ya da direkleri rastgele boy ve yönde dairenin içine birbirine değmeden koyuyor; aynı tohum aynı alanı veriyor, tek geri alma hepsini kaldırıyor. API world.edit scatter.'
-  - id: fir-secim
-    baslik: Seçim fırçası
-    ayrinti: Sahnede, PCB'de ve modelleyicide boyayarak çok sayıda nesne ya da yüzey seçmek.
-    alan: Fırçalar
-    oncelik: P3
-    durum: yapilacak
-    kaynak: '15.2'
   - id: men-ortak
     baslik: Tek bağlam menüsü düzeni
     ayrinti: 32 bağlam menüsü her sayfada farklı sırada. Önce nesneye özgü işler, sonra ortak düzenleme, sonra "Diğer"; kısayollar tek kaynaktan.
@@ -2751,13 +2566,6 @@ asamalar:
     tarih: 2026-12-02
     kanit: Studio/RobotWin.Studio/Shell/SearchMenu.cs, Studio/RobotWin.Studio/App.xaml.cs (RegisterEverywhere)
     not: '2 Aralık: uygulamanın bütün uzun sağ tık menüleri (8 öğeden çok) açıkken bir harf yazılınca aramaya dönüşüyor: alt menüler düzleşip her öğe nerede durduğuyla listeleniyor, komut paletinin kelime eşleşmesiyle (Türkçe harfler katlanır, İngilizcesi de) süzülüyor; aşağı/yukarı, Enter, Esc. Bir öğenin erişim tuşu (_Kaydet) yine onu basar. Bileşen ekle zaten aranabiliyordu.'
-  - id: men-ozel
-    baslik: Menüyü özelleştirmek
-    ayrinti: Sık kullanılanı en üste sabitlemek, kullanılmayanı gizlemek, sırayı değiştirmek; çalışma alanı profiliyle birlikte kaydedilir.
-    alan: Menüler
-    oncelik: P2
-    durum: yapilacak
-    kaynak: '15.3'
   - id: men-bos
     baslik: 'Boş alana sağ tık: aranabilir Ekle menüsü'
     ayrinti: Tuvalde ya da sahnede boş yere sağ tıklayınca o sayfaya uygun Ekle menüsü (Shift+A ile de).
@@ -2768,54 +2576,6 @@ asamalar:
     tarih: 2026-12-02
     kanit: Studio/RobotWin.Studio/Pages/WorldPage.AddSearch.cs, Studio/RobotWin.Studio/World/WorldScene.cs (EmptyRightClick)
     not: '2 Aralık: Dünya ve Montaj''da Shift+A ya da görünümde boş yere sürüklemeden sağ tık aranabilir Ekle menüsünü açıyor: gövdeler, boş nesne, kütüphanenin bütün hazır parçaları kategorileriyle, dosyadan robot, kart ve 3B model. Devre tuvalinde A (Shift+A da) parça aramasını açıyor, boş tuvalin sağ tık menüsü yazınca aranıyor.'
-  - id: men-pasta
-    baslik: 3B görünümde pasta menü
-    ayrinti: Bir tuşu basılı tutunca imlecin çevresinde açılan görünüm ve araç menüsü (Blender gibi); sık işler tek harekette.
-    alan: Menüler
-    oncelik: P3
-    durum: yapilacak
-    kaynak: '15.3'
-  - id: men-mini
-    baslik: Seçimin yanında küçük araç çubuğu
-    ayrinti: Sol tıkla seçince seçimin yanında en olası 3–5 iş; ayarlardan kapatılabilir.
-    alan: Menüler
-    oncelik: P3
-    durum: yapilacak
-    kaynak: '15.3'
-  - id: d3-3
-    baslik: Ağ yakınsaması ve GCI raporunun anlaşılır sunulması
-    ayrinti: 'GCI ve gözlenen mertebe notlarda düz metin, render''da ''Sayısal belirsizlik'' başlığı var. Grafik, renkli karar ve öneri yok: arayüz işi.'
-    alan: CFD ve aerodinamik
-    oncelik: P1
-    durum: kismen
-    dis: '3.3'
-    kanit: AnalysisRun.Render.cs:449-453; YOL_HARITASI.md:150
-  - id: d7-7
-    baslik: PCB'de parça sıcaklığı ve güç kaybının gösterilmesi
-    ayrinti: Seçili parçanın akımı ve sıcaklığı panelde, 3B kartta ısınan parça kızarıyor; 2B kartta bütün parçalar için sıcaklık ve güç kaybı katmanı yok.
-    alan: Devre ve PCB
-    oncelik: P2
-    durum: kismen
-    dis: '7.7'
-    kanit: docs/kullanim/03-pcb.md:168; Studio/RobotWin.Studio/Pages/PcbPage.Live.cs
-  - id: d7-8
-    baslik: Bode, geçici, AC ve DC analizleri için ortak grafik
-    ayrinti: Osiloskop (geçici), frekans cevabı (Bode, AC), multimetre (DC) ayrı sekmelerde; ortak grafik ve DC tarama yok. INCELEME 11'deki gruplamayla.
-    alan: Devre ve PCB
-    oncelik: P2
-    durum: kismen
-    dis: '7.8'
-    kanit: docs/kullanim/08-olcu-aletleri.md:7, 73, 139; INCELEME 11. bölüm (Devre)
-  - id: d14-1
-    baslik: Tutarlı renk, ikon, yazı ve boşluk sistemi
-    ayrinti: Renk, yazı boyu ve köşe tokenları, ikon hizası denetimi (AlignAudit) var; boşluk/aralık tokenı yok, token_scan'e göre 55 sabit renk/boyut yeri kalıyor
-    alan: Arayüz
-    oncelik: P1
-    durum: kismen
-    dis: '14.1'
-    tarih: 2026-12-02
-    kanit: Studio/RobotWin.Studio/Theme/Tokens.xaml (S.*, Pad.*, Gap.*), tools/scripts/token_scan.py
-    not: '2 Aralık: boşluk tokenları eklendi (4 px adımlı S.XS–S.XL, Pad.Panel, Pad.Card, Gap.Row, Gap.Section); Dünya denetçisinin dolgusu ve kart başlıklarının aralığı onlardan. token_scan''e göre sabit renk ya da boyut kullanan yer 55''ten 53''e indi. Kalan: o 53 yer ve sayfaların sabit kenar boşluklarının tokenlara taşınması.'
   - id: d14-3
     baslik: CAD, PCB, elektronik, firmware, dünya ve analiz önayarları
     ayrinti: Yedi hazır alan var (Devre, Ölçüm, Kod, PCB, Mekanik, Dünya, Dünya simülasyonu) ve kullanıcı düzenleri; analiz önayarı ve 'Başlangıç' profili (8.2) yok
@@ -2826,38 +2586,6 @@ asamalar:
     tarih: 2026-12-02
     kanit: Studio/RobotWin.Studio/Shell/WorkspaceProfiles.cs (Analiz, Yeni başlayan), Studio/RobotWin.Studio/MainWindow.Workspaces.cs
     not: '2 Aralık: hazır çalışma alanlarına Analiz (Dünya, altta sensör kayıtları, analiz penceresi açılır) ve Yeni başlayan (devre sayfası, araç çubuklarında simgelerin yanında yazılar) eklendi; dokuz hazır alan ve kullanıcı düzenleri.'
-  - id: d14-14
-    baslik: Grafiklerde yakınlaştırma, imleç, işaret, FFT ve karşılaştırma
-    ayrinti: Osiloskopta imleç, matematik, REF ve maske, Render'da tezgâh karşılaştırması var; FFT hiçbir grafikte yok, Render grafiklerinde yakınlaştırma ve işaret yok
-    alan: Arayüz
-    oncelik: P2
-    durum: kismen
-    dis: '14.14'
-    kanit: Studio/RobotWin.Studio/Simulation/ScopePanel.cs:210-212; Analysis/LinePlot.cs:49-50
-  - id: d16-9
-    baslik: Git ile uyumlu proje farkı karşılaştırması
-    ayrinti: Dosyalar ZIP, git'te ikili görünüyor; fark görünümü yok. Önceki sürümü geri yükleme ve varyant karşılaştırması var
-    alan: Dosya ve veri
-    oncelik: P2
-    durum: kismen
-    tarih: 2026-12-01
-    kanit: CoreSim/src/RobotTwin.CoreSim/Formats/ProjectDiff.cs, docs/en/guide/10-faq.md (git)
-    not: 'Git''te: RobotWin.Headless --textconv bir .rwproj, .rwworld ya da .rwanalysis''i kararlı metne çevirir (içindeki her dosya adına göre, JSON girintili, kayıt zamanı dışarıda, ikililer boyut ve SHA-256 olarak); .gitattributes ve git config ile git diff değişen satırları gösterir. --diff ESKI YENI ve API''de project.diff değişikliği projenin sözleriyle verir (parça, değer, ağın pinleri, kartın kodu; dünyada nesneler ve kablolar). Kalan: uygulamada iki sürümü yan yana gösteren fark görünümü (0.15''in sürüm geçmişiyle).'
-    dis: '16.9'
-    kanit: CoreSim/src/RobotTwin.CoreSim/Formats/RobotWinFiles.cs:15-18 (ZIP kap)
-  - id: e-cad-olcum
-    baslik: Kütle ve kesit özelliklerinde eksikler
-    ayrinti: Kütle özelliklerinde çıktı koordinat sistemi; ölçümde seçilen yüzün alanı, çevresi ve birim seçimi; kesit özellikleri (alan, ağırlık merkezi, alan atalet momentleri).
-    alan: CAD
-    oncelik: P3
-    durum: yapilacak
-    eski: çıktı koordinat sistemi seçimi
-  - id: r-esdeger
-    baslik: Alanların kesiti ve eş değer yüzeyi
-    ayrinti: Sıcaklık, gerilme ve buhar yoğunluğu alanlarında bir kesit düzlemi ve eş değer (izo) yüzeyi; buhar yoğunluğunun da ortak renk ölçeğine bağlanması.
-    alan: Render
-    oncelik: P2
-    durum: yapilacak
   - id: k35
     baslik: Kart dışı parçalar
     ayrinti: PCB'li proje Montaj'da tek nesneye iniyor. Motor, pil ve modüller kartta konnektör olarak kalmalı, Montaj'da kabloyla bağlı ayrı gövde olmalı.
@@ -2879,6 +2607,305 @@ asamalar:
     tarih: 2026-12-02
     kanit: CoreSim/src/RobotTwin.CoreSim/Sandbox/WorldRobots.cs, Studio/RobotWin.Studio/Pages/WorldPage.Robots.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/WorldRobotsTests.cs
     not: '0.9''dan taşındı: robotun dünyaya kart kaynağına bağlı konması, 0.11''in kopyalar yerine bağlantılar hedefinin kendisi. 2 Aralık: bir projenin montajı (kart, parçalar, şasi, eklemler, kablolar, dişliler, eşleşmeler) dünyaya projesine bağlı tek robot olarak konuyor (Kartlar › Robot ekle; API world.edit add_robot). Dünya açılırken projesi değişen robotlar ve tek başına konan kartlar bildirimle söyleniyor; Güncelle yerini, dünyaya kurulan kablo ve eklemleri koruyarak projenin şimdiki hâlini alıyor, parçası kalmayan bağlantıyı söyleyip kaldırıyor; denetçide Robot kartı: Projesinden güncelle, Bağı kopar, Robotu kaldır. API world.links, refresh_robot, refresh_board, unlink_robot, remove_robot.'
+- id: s012
+  surum: '0.12'
+  ad: Fizik derinliği ve doğrulama
+  hedef: Var olan çözücülerin sınırlarını genişletmek ve her birini bağımsız referanslarla doğrulamak.
+  bitti_olcutu: Her çözücünün geçerlilik sınırı, referansı ve toleransı belgede; bağımsız deneyler CI'da her sürümde koşuyor.
+  maddeler:
+  - id: r-isi-2
+    baslik: Isı ve akış görünümünün ikinci adımı
+    ayrinti: 'Sahnede ısı kamerası kipinde her parçanın en sıcak noktası °C etiketiyle; ısı haritasında bölge kutusu (en düşük, en yüksek, ortalama); gerilme ve ısı alanlarının üstünde ağ kenarları (sonlu eleman ağı) ve hava kafesinin hücreleri; parçanın içinden kesit düzlemi (fiziğin parça içi sıcaklık alanıyla); sıvıda ve havada akış alanının kesitte renklenmesi; ısı haritasının zamanla filmi.'
+    alan: Render
+    oncelik: P2
+    durum: yapilacak
+    not: '0.11''den taşındı (2 Aralık): başlanmadı; 0.11 proje yapısı ve arayüz işleriyle doldu. Isı kamerasının etiketleri, kesit düzlemi ve ısı filmi render penceresinin türleri, r-cesit-2 ile birlikte.'
+  - id: mesh-bolge
+    baslik: 'Mesh bölgeleri: bir parçanın bir kısmı esnek'
+    ayrinti: 'Esneklik bugün bütün gövdeye veriliyor ve kafes mesh''ten değil kutu boyutundan kuruluyor. Parça düzenleyicide yüzeyler seçilip bölge yapılacak; bölgeye esneklik, malzeme ve kalınlık verilecek, kalanı rijit kalacak. Fizik bölgeyi mesh''in kendi yüzeylerinden kurar (kabuk ya da katı eleman) ve rijit kısma bağlar. Canlı menteşe, katlanan kâğıt, kumaş ve 3B yazıcı maddelerinin temeli. 2 Aralık: model ve fizik yapıldı (Mechanics/MeshRegion.cs, Sandbox/WorldPhysics.MeshRegions.cs). Parça belgesinde ModelObject.Regions (yüz kümesi, esneklik, malzeme, kalınlık, sönüm); dünyaya modelin üçgenleri olarak gider (ModelOps.ToMeshModel). Fizik modeli bölgenin ayırdığı rijit parçalara böler (konumla birleştirilmiş köşeler, kesiklere kapak, hacimle kütle) ve iki parça arasındaki her bandı yüzlerinden ölçülen canlı menteşe olarak eğer. Kapağı düz açık kutu polipropilen bandında 8,976 mrad sarkar (M/k 8,981). API: region.list, region.set; hinge.list/get ve deneyin hinge: ölçüsü modelin bantlarını da alır; oynatma için regp/ kanalları. Kalan: parça düzenleyicide yüz seçme arayüzü ve modelin parçalarını çizmek (uygulama).'
+    alan: CAD
+    oncelik: P1
+    durum: kismen
+    kanit: MeshRegionTests; 08-esnek-govdeler.md (Canlı menteşe, mesh bölgeleri); 12-dogrulama.md (Esnek gövdeler); API.md (region.list, region.set)
+    not: '0.11''den taşındı (2 Aralık): model ve fizik bitti (MeshRegion, WorldPhysics.MeshRegions); kalan parça düzenleyicide yüz seçme arayüzü ve modelin parçalarını sahnede çizmek.'
+  - id: canli-mentese
+    baslik: Canlı menteşe
+    ayrinti: 'Menteşe bugün iki gövde arasındaki döner eklem. Aynı parçanın ince, esnek bir bölgesinden oluşan menteşe (kapaklı kutu, klips): eğilme sertliği bölgenin kalınlığından ve malzemesinden; çevrimle yorulma (yorulma modeli var) ve aşırı açıda kırılma. mesh-bolge üzerine kurulur. Fizik bitti (Sandbox/WorldPhysics.LivingHinge.cs): kutu parça hinge.at/thickness/length/face parametreleriyle bantlardan rijit parçalara bölünür, her bant ortasında 40 katmanlı elastik-plastik bir kesit (E·w·t³/(12L), en çok σy·w·t²/4, kalıcı büküm); dış lifin şekil değiştirmesi rainflow ile sayılır, Coffin–Manson ve Basquin ömrüyle Miner toplamı birde çatlar, kopma uzamasında yırtılır. PLA bant 26°''de yırtılır, ABS 60°''de dört-beş katlanmada çatlar, polipropilen 180°''de milyon katlanır (PP malzemesi eklendi). Kalan: bandı parça düzenleyicide yüzeyleri seçerek kurmak (mesh-bolge). 2 Aralık: bir modelin bandı mesh bölgesiyle kurulup yüzlerinden ölçülüyor (Sandbox/WorldPhysics.MeshRegions.cs); kalan yalnız yüz seçme arayüzü. Arayüzü ve API''si de aynı gün: denetçide Bileşen ekle → Canlı menteşe kartı (bantlar, kalınlık, uzunluk, yüz, sönüm; bandın rijitliği, akma ve yırtılma açıları, çalışırken her bandın açısı, uzaması, kalıcı açısı, katlanmaları ve hasarı), API''de hinge.list ve hinge.get, deneyde hinge:nesne.bant.büyüklük ölçüsü.'
+    alan: Fizik
+    oncelik: P2
+    durum: kismen
+    kanit: LivingHingeTests; 08-esnek-govdeler.md (Canlı menteşe); 12-dogrulama.md (Esnek gövdeler)
+    not: '0.11''den taşındı (2 Aralık): bandın fiziği ve yüzlerinden ölçülmesi bitti; kalan bandı yüzleri seçerek kurmak (mesh-bolge''nin arayüzüyle).'
+  - id: l11
+    baslik: Sol ray yerine proje gezgini ve proje haritası
+    ayrinti: Devreler, parçalar, robotlar, dünyalar ve çalışmalar; her belgenin durumu ve kaç yerde kullanıldığı.
+    alan: Proje yapısı
+    oncelik: P1
+    durum: kismen
+    kaynak: L11
+    tarih: 2026-12-02
+    kanit: Studio/RobotWin.Studio/Shell/ProjectMapWindow.cs, CoreSim/src/RobotTwin.CoreSim/Sandbox/ProjectMap.cs
+    not: '2 Aralık, ilk adım: Dosya → Proje haritası açık belgenin klasöründeki projeleri, dünyaları, parçaları, kütüphaneleri, analizleri ve kayıtları türlerine göre gösteriyor; her projenin nerede kullanıldığı ve güncelliği, tıklayınca açılması. Kalan: sol rayın yerini alan kalıcı bir gezgin paneli ve robot belgesi (l6). 0.11''den taşındı (2 Aralık): proje haritası bitti (Dosya → Proje haritası, kaydedince kullanan dünyalar); kalıcı gezgin paneli robotun kendi belgesini (l6) bekliyor.'
+  - id: l6
+    baslik: Robot kendi belgesi, proje bir klasör
+    ayrinti: Montaj bugün sahibi olan projenin dosyasında; birden çok proje aldığı için kendi belgesi olmalı.
+    alan: Proje yapısı
+    oncelik: P1
+    durum: yapilacak
+    kaynak: L6
+    dis: '16.8'
+    not: '0.11''den taşındı (2 Aralık): robotlar dünyaya projelerine bağlı konuyor ve güncelleniyor (WorldRobots); robotun kendi belgesi ve projenin klasör olması dosya biçimini değiştirir, eski projelerin geçişiyle birlikte yapılacak.'
+  - id: l4-l5
+    baslik: Parça dünyaya eklemleriyle, canlı bağlarla
+    ayrinti: Bugün parça dünyaya yalnız tek gövde olarak ve elle yeniden gönderilerek gidiyor.
+    alan: Proje yapısı
+    oncelik: P2
+    durum: yapilacak
+    kaynak: L4
+    not: '0.11''den taşındı (2 Aralık): başlanmadı; parçanın dünyaya eklemleri ve canlı bağlarıyla gitmesi 0.11''in robot bağlarının (WorldRobots: kaynağın özeti, güncelleme, değiştirilen değerler) üstüne kurulacak.'
+  - id: baglantilar
+    baslik: Denetçide bağlantılar
+    ayrinti: 'Seçilen nesnenin elektrik, mekanik ve ısı bağları canlı değerleriyle bir listede; satıra tıklayınca sahnede vurgulanır. Önceki önerideki sistem grafiğinin yerine: bağlar şemada ve Montaj''da zaten çiziliyor, üçüncü bir düzenleme yeri gerekmiyor.'
+    alan: Dünya
+    oncelik: P2
+    durum: kismen
+    baglanti: /yol-haritasi/arayuz/#dugum
+    tarih: 2026-12-02
+    kanit: Studio/RobotWin.Studio/Pages/WorldPage.xaml.cs (CablesSection, JointsSection)
+    not: '2 Aralık, ilk adım: denetçinin Kablolar kartı çalışırken her kablonun düşümünü ve taşıdığı akımı gösteriyor, satıra tıklayınca kablo sahnede vurgulanıyor; Mekanik bağlantılar kartı eklemleri listeliyor. Kalan: ısı bağları (temas ve ısı yolu) ve eklem satırının sahnede vurgulanması. 0.11''den taşındı (2 Aralık): kalan ısı bağları (temas ve ısı yolu) ve eklem satırına tıklayınca eklemin sahnede vurgulanması.'
+  - id: robot-test
+    baslik: Montaj ve Dünya tek editörde
+    ayrinti: Robot ve Test sahnesi; üç 3B editörde aynı gezinme, yön küpü ve panel adları.
+    alan: Proje yapısı
+    oncelik: P1
+    durum: yapilacak
+    kaynak: '8.3'
+    not: '0.11''den taşındı (2 Aralık): başlanmadı; Montaj ile Dünya''nın tek editörde birleşmesi ortak editör özelliklerinin (dönüştürme araçları, sahne ağacı, bileşen denetçisi) üstüne kurulacak büyük bir sayfa işi.'
+  - id: k16
+    baslik: Denetçi yerinde güncellensin
+    ayrinti: Her alan değişikliği bütün denetçiyi ve 3B sahneyi yeniden kuruyor; Tab'la geçince odak kayboluyor.
+    alan: Dünya
+    oncelik: P1
+    durum: kismen
+    kaynak: K16
+    dis: 13.5, 13.12
+    tarih: 2026-12-02
+    kanit: Studio/RobotWin.Studio/Pages/WorldPage.xaml.cs (BuildInspector, InspectorFields, SnapshotInspectorTab)
+    not: '2 Aralık, ilk adım: aynı nesne için yeniden kurulan denetçi kaydırmasını ve klavyenin bulunduğu alanı koruyor; değer yazılıp Tab''a basılınca odak bir sonraki alana geçiyor (--fault inspector-tab ile denetleniyor). Kalan: alan değişikliğinde denetçiyi ve 3B sahneyi baştan kurmadan yalnız değişeni güncellemek. 0.11''den taşındı (2 Aralık): Tab ile alandan alana geçiş ve kaydırmanın korunması bitti; kalan bir alan değişince denetçiyi ve sahneyi baştan kurmadan yalnız değişeni güncellemek.'
+  - id: araclar
+    baslik: Sayfa başına tek araç çubuğu
+    ayrinti: PCB'de dört grupta yaklaşık 42 etiketsiz simge; Devre'de iki ayrı şerit. Seyrek işler bağlam menüsüne ve komut paletine.
+    alan: Arayüz
+    oncelik: P2
+    durum: yapilacak
+    kaynak: '11'
+    not: '0.11''den taşındı (2 Aralık): araç çubuklarında yazılar ve çalışma alanları bitti; sayfa başına tek araç çubuğu sayfaların düzenini değiştirdiğinden büyük sınıfların bölünmesiyle (siniflar) birlikte.'
+  - id: u18
+    baslik: Sabit açıklama metinleri kalksın
+    ayrinti: Yaklaşık 170 sabit açıklama paragrafı; açıklama "?" kartına, boş duruma ya da bir kezlik ipucuna.
+    alan: Arayüz
+    oncelik: P2
+    durum: kismen
+    kaynak: U18
+    tarih: 2026-12-02
+    kanit: Studio/RobotWin.Studio/Pages/WorldPage.xaml.cs (Tip), Studio/RobotWin.Studio/Shell/AppSettings.cs (DismissedTips)
+    not: '2 Aralık, ilk adım: Dünya paletinin 29 sabit açıklama paragrafı bir kez okunup × ile kapatılan ipuçları; kapatılan bir daha gösterilmiyor, Ayarlar''daki ''Kapatılan açıklamaları geri getir'' hepsini döndürüyor. Kalan: öteki sayfaların (devre, PCB, model, ayarlar) yaklaşık 140 paragrafı. 0.11''den taşındı (2 Aralık): Dünya paletinin 29 paragrafı kapatılabilen ipucu oldu; kalan devre, PCB, model ve ayarlar sayfalarının yaklaşık 140 paragrafı.'
+  - id: cok-kart
+    baslik: Çok kartlı proje
+    ayrinti: Bir şemadan birden çok kart, kartlar arası kablo demeti ve konnektörler, kartlar arası ERC.
+    alan: Devre ve PCB
+    oncelik: P2
+    durum: yapilacak
+    kaynak: '9.3'
+    not: '0.11''den taşındı (2 Aralık): başlanmadı; birden çok robot bir dünyada kendi koduyla koşuyor, bir şemadan birden çok kart devre ve PCB modelinin işi.'
+  - id: u2-u3
+    baslik: Erişilebilirlik ve okunur ölçek
+    ayrinti: Ray ve kartlar klavyeyle ve ekran okuyucuyla kullanılabilsin; otomatik ölçek 1'in altına inmesin.
+    alan: Arayüz
+    oncelik: P1
+    durum: kismen
+    kaynak: U2
+    dis: 14.4, 14.16
+    tarih: 2026-12-02
+    kanit: Studio/RobotWin.Studio/Shell/ActivatableGrid.cs, Studio/RobotWin.Studio/Shell/FlowRail.cs, Studio/RobotWin.Studio/Pages/WorldPage.Components.cs
+    not: '2 Aralık, ilk adım: sol rayın aşamaları ve araçları ile denetçideki bileşen kartlarının başlıkları klavyeyle kullanılıyor (Tab ile ulaşılır, Enter ya da Boşluk basar, odak halkası görünür) ve ekran okuyucuya adı ve ipucuyla birer düğme (UI Automation Invoke); keyboard_check temiz. Kalan: otomatik ölçeğin 1''in altına inmemesi; küçük pencerede düzenin paneller daraltılarak sığması gerektiği için ayrı bir düzen işi. 0.11''den taşındı (2 Aralık): klavye ve ekran okuyucu bitti; kalan küçük pencerede panellerin daraltılarak sığması (otomatik ölçeğin 1''in altına inmemesi).'
+  - id: olcum-grafigi
+    baslik: Ölçüm grafiği
+    ayrinti: Kanal → süzgeç, fark, integral, RMS, FFT, eşik → osiloskop izi, CSV, deney ölçütü, kabul ölçütü. Osiloskobun iki kanallı matematiği ve deneyin tek kanallı ölçütü bu düğüm editöründe birleşir; başsız deney ve AI aynı dosyayı kullanır.
+    alan: Deneyler
+    oncelik: P2
+    durum: yapilacak
+    baglanti: /yol-haritasi/arayuz/#dugum
+    not: '0.11''den taşındı (2 Aralık): başlanmadı; ölçü aletlerinin ortak grafiğiyle (d7-8) birlikte.'
+  - id: plc-fbd
+    baslik: PLC'de fonksiyon blok diyagramı (FBD)
+    ayrinti: IEC 61131-3'ün grafik dili; bugün Yapısal Metin ve merdiven var. Var olan bloklarla (TON, TOF, TP, CTU, R_TRIG, SR, SEL, LIMIT…) bir düğüm editörü; ağ Yapısal Metne derlenir, çalışırken bağlarda canlı değer.
+    alan: PLC ve makineler
+    oncelik: P2
+    durum: yapilacak
+    baglanti: /yol-haritasi/arayuz/#dugum
+    not: '0.11''den taşındı (2 Aralık): başlanmadı; PLC editörünün merdiven ve ST''den sonraki dili.'
+  - id: siniflar
+    baslik: Büyük sınıfların bölünmesi
+    ayrinti: WorldPage, PcbPage, BoardCanvas, MainWindow ve SchematicPage; ortak iletişim kutusu tabanı, tek düzenleme işlemi yardımcısı.
+    alan: Arayüz
+    oncelik: P3
+    durum: yapilacak
+    not: '0.11''den taşındı (2 Aralık): 0.11''in yeni işleri ayrı dosyalarda (WorldPage.Robots, AddSearch, Scatter, ToolbarLabels, NumberScrub); var olan büyük sınıfların bölünmesi sürüyor.'
+  - id: ui-anahtar
+    baslik: 'Anahtar mı, onay kutusu mu: tek kural'
+    ayrinti: 126 onay kutusundan yalnız 38'i anahtar biçiminde. Hemen etki eden aç/kapa ayarları anahtar; listeden seçim ve sonradan uygulanan seçenekler onay kutusu; çoklu seçimde karışık değer için üç durumlu kutu.
+    alan: Arayüz
+    oncelik: P2
+    durum: kismen
+    kaynak: '15.1'
+    tarih: 2026-12-02
+    kanit: CoreSim/src/RobotTwin.CoreSim/Design/PartLibrary.cs (IsYesNo), Studio/RobotWin.Studio/Pages/WorldPage.xaml.cs, Studio/RobotWin.Studio/Pages/SchematicPage.xaml.cs, Studio/RobotWin.Studio/Shell/Lang.Core.cs (ChoiceText)
+    not: '2 Aralık, ilk adım: parçaların evet/hayır ayarları Dünya ve Devre denetçisinde anahtar (önce "false" ve "true" yazan liste); seçenekli listelerde true/false Evet/Hayır olarak okunuyor. Kalan: uygulamanın öteki onay kutularının hemen etki eden aç/kapa ise anahtara çevrilmesi. 0.11''den taşındı (2 Aralık): evet/hayır ayarları anahtar oldu; kalan uygulamanın öteki hemen etki eden onay kutuları.'
+  - id: ui-segment
+    baslik: Kısa seçenekler için bölmeli düğme
+    ayrinti: 67 radyo düğmesi ve 2–3 seçenekli açılır listeler yerine tek bakışta görülen bölmeli düğme (örneğin Kartta / Kart dışı).
+    alan: Arayüz
+    oncelik: P2
+    durum: kismen
+    kaynak: '15.1'
+    tarih: 2026-12-02
+    kanit: Studio/RobotWin.Studio/Theme/Segmented.cs, Studio/RobotWin.Studio/Pages/WorldPage.xaml.cs, Studio/RobotWin.Studio/Pages/SchematicPage.xaml.cs
+    not: '2 Aralık, ilk adım: Theme/Segmented bölmeli düğmesi; Dünya ve Devre denetçisinde parçaların iki ya da üç kısa seçenekli parametreleri (USB-C şarj kablosu: Hayır | Evet | Kablo gibi) açılır liste yerine yan yana; engel serpme türü de. Kodun sözcükleri olan seçenekler (cable, auto, none, on/off) Türkçe ve İngilizce okunuyor. Kalan: uygulamadaki radyo düğmesi gruplarının ve öteki iki-üç seçenekli listelerin çevrilmesi. 0.11''den taşındı (2 Aralık): Dünya ve şema denetçisinin kısa seçenekleri bölmeli düğme oldu; kalan radyo düğmesi grupları ve öteki iki-üç seçenekli listeler.'
+  - id: ui-geri-al
+    baslik: Onay yerine geri alınabilir işlem
+    ayrinti: 92 engelleyici iletişim kutusu var. Silme gibi işler hemen yapılsın ve bir bildirim "Geri al" sunsun; onay yalnız geri dönüşü olmayan işlerde (diskten silme).
+    alan: Arayüz
+    oncelik: P1
+    durum: kismen
+    tarih: 2026-12-02
+    kanit: Studio/RobotWin.Studio/Shell/Workspace.cs (OfferUndo, OfferWorldUndo)
+    kaynak: '15.1'
+    not: 'Devrede ve PCB''de silme bildirimiyle Geri al sunar (değişiklik hâlâ sonuncuysa geri alır, ardından başka değişiklik geldiyse söyler); çalışma alanını silmek ve projeyi Montaj''dan çıkarmak artık sormadan yapılır, bildirim geri alır. Diskten silme ve kütüphane kaldırma (klasörü siler) onayla kalır. Kalan: öteki onay kutularının gözden geçirilmesi. 0.11''den taşındı (2 Aralık): silme ve çıkarma soruları Geri al''lı bildirim oldu; kalan öteki onay kutularının gözden geçirilmesi.'
+  - id: ui-split
+    baslik: Bölünmüş düğmeler
+    ayrinti: Çalıştır ▾ (adım adım, kayıtla, hassas mod) ve Dışa aktar ▾ gibi; ana iş tek tıkta, seçenekler okun altında.
+    alan: Arayüz
+    oncelik: P3
+    durum: kismen
+    kaynak: '15.1'
+    tarih: 2026-12-02
+    kanit: Studio/RobotWin.Studio/Pages/WorldPage.xaml (RunMore), Studio/RobotWin.Studio/Pages/WorldPage.xaml.cs (OnRunMore)
+    not: '2 Aralık, ilk adım: Dünya''nın Çalıştır düğmesinin yanında ok: altında adım adım, kayıtla çalıştır, analiz penceresinde çalıştır, durdur ve başa dön; ana iş tek tıkta kalıyor. Kalan: Dışa aktar ▾ ve öteki sayfaların benzer düğmeleri. 0.11''den taşındı (2 Aralık): Çalıştır''ın yanındaki ok bitti; kalan Dışa aktar ▾ ve öteki sayfaların benzer düğmeleri.'
+  - id: fir-ortak
+    baslik: Bütün fırçalar için ortak denetim
+    ayrinti: Bugün fırça yalnız arazide. Yarıçap [ ] ile, güç Shift+tekerlek ile, düşüş eğrisinin önizlemesi, kayıtlı fırça ayarları ve kalem basıncı.
+    alan: Fırçalar
+    oncelik: P2
+    durum: kismen
+    kaynak: '15.2'
+    tarih: 2026-12-02
+    kanit: Studio/RobotWin.Studio/World/WorldScene.cs (MouseWheel), Studio/RobotWin.Studio/World/WorldScene.TapeBrush.cs, Studio/RobotWin.Studio/Pages/WorldPage.Terrain.cs
+    not: '2 Aralık: fırçalar aynı denetimleri paylaşıyor: [ ] arazi fırçasının yarıçapını, pist fırçasının bant genişliğini değiştiriyor; Shift+teker yakınlaştırmak yerine arazide fırça gücünü, pistte genişliği ayarlıyor; arazi fırçasının sertliği halka önizlemesiyle görünüyor. Kalan: kayıtlı fırça ayarları ve kalem basıncı. 0.11''den taşındı (2 Aralık): [ ] ve Shift+teker bütün fırçalarda; kalan kayıtlı fırça ayarları ve kalem basıncı.'
+  - id: fir-secim
+    baslik: Seçim fırçası
+    ayrinti: Sahnede, PCB'de ve modelleyicide boyayarak çok sayıda nesne ya da yüzey seçmek.
+    alan: Fırçalar
+    oncelik: P3
+    durum: yapilacak
+    kaynak: '15.2'
+    not: '0.11''den taşındı (2 Aralık): başlanmadı; fırçaların ortak denetiminin (fir-ortak) üstüne.'
+  - id: men-ozel
+    baslik: Menüyü özelleştirmek
+    ayrinti: Sık kullanılanı en üste sabitlemek, kullanılmayanı gizlemek, sırayı değiştirmek; çalışma alanı profiliyle birlikte kaydedilir.
+    alan: Menüler
+    oncelik: P2
+    durum: yapilacak
+    kaynak: '15.3'
+    not: '0.11''den taşındı (2 Aralık): başlanmadı; menülerin ortak düzeni ve yazarak arama 0.11''de bitti, menüyü özelleştirmek onların üstüne.'
+  - id: men-pasta
+    baslik: 3B görünümde pasta menü
+    ayrinti: Bir tuşu basılı tutunca imlecin çevresinde açılan görünüm ve araç menüsü (Blender gibi); sık işler tek harekette.
+    alan: Menüler
+    oncelik: P3
+    durum: yapilacak
+    kaynak: '15.3'
+    not: '0.11''den taşındı (2 Aralık): başlanmadı; aranan Ekle menüsü (Shift+A) 0.11''de bitti, pasta menü onun yanında.'
+  - id: men-mini
+    baslik: Seçimin yanında küçük araç çubuğu
+    ayrinti: Sol tıkla seçince seçimin yanında en olası 3–5 iş; ayarlardan kapatılabilir.
+    alan: Menüler
+    oncelik: P3
+    durum: yapilacak
+    kaynak: '15.3'
+    not: '0.11''den taşındı (2 Aralık): başlanmadı; seçimin yanındaki küçük araç çubuğu çoklu düzenleme kartının (0.11) işlerini sahneye taşır.'
+  - id: d3-3
+    baslik: Ağ yakınsaması ve GCI raporunun anlaşılır sunulması
+    ayrinti: 'GCI ve gözlenen mertebe notlarda düz metin, render''da ''Sayısal belirsizlik'' başlığı var. Grafik, renkli karar ve öneri yok: arayüz işi.'
+    alan: CFD ve aerodinamik
+    oncelik: P1
+    durum: kismen
+    dis: '3.3'
+    kanit: AnalysisRun.Render.cs:449-453; YOL_HARITASI.md:150
+    not: '0.11''den taşındı (2 Aralık): GCI ve gözlenen mertebe raporda metin olarak var; kalan grafik, renkli karar ve öneri (arayüz).'
+  - id: d7-7
+    baslik: PCB'de parça sıcaklığı ve güç kaybının gösterilmesi
+    ayrinti: Seçili parçanın akımı ve sıcaklığı panelde, 3B kartta ısınan parça kızarıyor; 2B kartta bütün parçalar için sıcaklık ve güç kaybı katmanı yok.
+    alan: Devre ve PCB
+    oncelik: P2
+    durum: kismen
+    dis: '7.7'
+    kanit: docs/kullanim/03-pcb.md:168; Studio/RobotWin.Studio/Pages/PcbPage.Live.cs
+    not: '0.11''den taşındı (2 Aralık): seçili parçanın akımı ve sıcaklığı panelde, 3B kartta ısınan parça kızarıyor; kalan 2B kartta bütün parçalar için sıcaklık ve güç kaybı katmanı.'
+  - id: d7-8
+    baslik: Bode, geçici, AC ve DC analizleri için ortak grafik
+    ayrinti: Osiloskop (geçici), frekans cevabı (Bode, AC), multimetre (DC) ayrı sekmelerde; ortak grafik ve DC tarama yok. INCELEME 11'deki gruplamayla.
+    alan: Devre ve PCB
+    oncelik: P2
+    durum: kismen
+    dis: '7.8'
+    kanit: docs/kullanim/08-olcu-aletleri.md:7, 73, 139; INCELEME 11. bölüm (Devre)
+    not: '0.11''den taşındı (2 Aralık): kalan geçici, AC ve DC analizlerinin ortak grafiği ve DC tarama.'
+  - id: d14-1
+    baslik: Tutarlı renk, ikon, yazı ve boşluk sistemi
+    ayrinti: Renk, yazı boyu ve köşe tokenları, ikon hizası denetimi (AlignAudit) var; boşluk/aralık tokenı yok, token_scan'e göre 55 sabit renk/boyut yeri kalıyor
+    alan: Arayüz
+    oncelik: P1
+    durum: kismen
+    dis: '14.1'
+    tarih: 2026-12-02
+    kanit: Studio/RobotWin.Studio/Theme/Tokens.xaml (S.*, Pad.*, Gap.*), tools/scripts/token_scan.py
+    not: '2 Aralık: boşluk tokenları eklendi (4 px adımlı S.XS–S.XL, Pad.Panel, Pad.Card, Gap.Row, Gap.Section); Dünya denetçisinin dolgusu ve kart başlıklarının aralığı onlardan. token_scan''e göre sabit renk ya da boyut kullanan yer 55''ten 53''e indi. Kalan: o 53 yer ve sayfaların sabit kenar boşluklarının tokenlara taşınması. 0.11''den taşındı (2 Aralık): renk ve boşluk tokenları bitti; kalan token_scan''in saydığı 53 yer ve sayfaların sabit kenar boşlukları.'
+  - id: d14-14
+    baslik: Grafiklerde yakınlaştırma, imleç, işaret, FFT ve karşılaştırma
+    ayrinti: Osiloskopta imleç, matematik, REF ve maske, Render'da tezgâh karşılaştırması var; FFT hiçbir grafikte yok, Render grafiklerinde yakınlaştırma ve işaret yok
+    alan: Arayüz
+    oncelik: P2
+    durum: kismen
+    dis: '14.14'
+    kanit: Studio/RobotWin.Studio/Simulation/ScopePanel.cs:210-212; Analysis/LinePlot.cs:49-50
+    not: '0.11''den taşındı (2 Aralık): osiloskopta imleç, matematik, REF ve maske var; kalan FFT ve Render grafiklerinde yakınlaştırma ve işaret.'
+  - id: d16-9
+    baslik: Git ile uyumlu proje farkı karşılaştırması
+    ayrinti: Dosyalar ZIP, git'te ikili görünüyor; fark görünümü yok. Önceki sürümü geri yükleme ve varyant karşılaştırması var
+    alan: Dosya ve veri
+    oncelik: P2
+    durum: kismen
+    tarih: 2026-12-01
+    kanit: CoreSim/src/RobotTwin.CoreSim/Formats/ProjectDiff.cs, docs/en/guide/10-faq.md (git)
+    dis: '16.9'
+    kanit: CoreSim/src/RobotTwin.CoreSim/Formats/RobotWinFiles.cs:15-18 (ZIP kap)
+    not: 'Git''te: RobotWin.Headless --textconv bir .rwproj, .rwworld ya da .rwanalysis''i kararlı metne çevirir (içindeki her dosya adına göre, JSON girintili, kayıt zamanı dışarıda, ikililer boyut ve SHA-256 olarak); .gitattributes ve git config ile git diff değişen satırları gösterir. --diff ESKI YENI ve API''de project.diff değişikliği projenin sözleriyle verir (parça, değer, ağın pinleri, kartın kodu; dünyada nesneler ve kablolar). Kalan: uygulamada iki sürümü yan yana gösteren fark görünümü (0.15''in sürüm geçmişiyle). 0.11''den taşındı (2 Aralık): projeler git''te okunur fark veriyor; kalan uygulamada iki sürümü yan yana gösteren fark görünümü (0.15''in sürüm geçmişiyle).'
+  - id: e-cad-olcum
+    baslik: Kütle ve kesit özelliklerinde eksikler
+    ayrinti: Kütle özelliklerinde çıktı koordinat sistemi; ölçümde seçilen yüzün alanı, çevresi ve birim seçimi; kesit özellikleri (alan, ağırlık merkezi, alan atalet momentleri).
+    alan: CAD
+    oncelik: P3
+    durum: yapilacak
+    eski: çıktı koordinat sistemi seçimi
+    not: '0.11''den taşındı (2 Aralık): başlanmadı; parça editörünün ölçüm aracının ikinci adımı.'
+  - id: r-esdeger
+    baslik: Alanların kesiti ve eş değer yüzeyi
+    ayrinti: Sıcaklık, gerilme ve buhar yoğunluğu alanlarında bir kesit düzlemi ve eş değer (izo) yüzeyi; buhar yoğunluğunun da ortak renk ölçeğine bağlanması.
+    alan: Render
+    oncelik: P2
+    durum: yapilacak
+    not: '0.11''den taşındı (2 Aralık): başlanmadı; render türleriyle (r-cesit-2, r-isi-2) birlikte.'
   - id: l8-l9
     baslik: Çapraz seçim ve Sorunlar her yerde
     ayrinti: Çapraz seçim Devre, PCB, Montaj ve Kod arasında çalışıyor; test dünyasındaki kart kopyalarına da ulaşmalı. Sorunlar paneli dünya, PLC, HMI ve parça hatalarını da saymalı.
@@ -2886,9 +2913,9 @@ asamalar:
     oncelik: P2
     durum: kismen
     tarih: 2026-12-01
-    not: 'Sorunlar artık dünyanın montaj denetimini, çalıştırma girdilerini, çalışmadaki arızaları (u8) ve PLC/HMI denetimini (k30-k31) sayıyor; çapraz seçimin test dünyasındaki kart kopyalarına ulaşması sırada.'
     kaynak: L8
     dis: 14.2, 14.5
+    not: 'Sorunlar artık dünyanın montaj denetimini, çalıştırma girdilerini, çalışmadaki arızaları (u8) ve PLC/HMI denetimini (k30-k31) sayıyor; çapraz seçimin test dünyasındaki kart kopyalarına ulaşması sırada. 0.11''den taşındı (2 Aralık): Sorunlar her yerde sayılıyor; kalan çapraz seçimin test dünyasındaki kart kopyalarına ulaşması.'
   - id: calisma
     baslik: Analiz bir pencere değil, bir belge
     ayrinti: Render penceresi kaydedilen ve yeniden koşulabilen bir "Çalışma" belgesine dönüşsün.
@@ -2897,7 +2924,7 @@ asamalar:
     durum: yapilacak
     kaynak: U12
     eski: pencerenin arayüzü ve kullanımı baştan
-    not: '0.9''dan taşındı; render sırası (birden çok render arka arkaya) ve pencerenin ortak panel sistemine (U12) alınması da bu maddede.'
+    not: '0.9''dan taşındı; render sırası (birden çok render arka arkaya) ve pencerenin ortak panel sistemine (U12) alınması da bu maddede. 0.11''den taşındı (2 Aralık): başlanmadı; analizin belge olması proje haritasının gezgin paneliyle (l11) birlikte.'
   - id: api-fis
     baslik: Fiş konumları CoreSim'de
     ayrinti: Windows'ta geometri dosyası üretme zorunluluğu kalkar; Linux'ta da tam kablo fiziği.
@@ -2905,7 +2932,7 @@ asamalar:
     oncelik: P1
     durum: yapilacak
     kaynak: H11
-    not: '0.10''dan taşındı: fiş ve bağlantı noktalarını parçaların 3B modelinden çekirdekte okumak parça ve proje modelinin işi; 0.11''in kopyalar yerine bağlantılar hedefiyle.'
+    not: '0.10''dan taşındı: fiş ve bağlantı noktalarını parçaların 3B modelinden çekirdekte okumak parça ve proje modelinin işi; 0.11''in kopyalar yerine bağlantılar hedefiyle. 0.11''den taşındı (2 Aralık): fiş konumlarının çekirdeğe geçmesi parça modelinin işi; api-sablon''un kalan 14 şablonu onu bekliyor.'
   - id: api-sablon
     baslik: Bütün dünya şablonları API'den adıyla
     ayrinti: 'Başsız sürüm 4 örneği adıyla açabiliyordu. 1 Aralık''ta çekirdeğin kurduğu 27 hazır dünya ve boş atölye uygulamadaki adlarıyla açılıyor (world.load {example}, --example; hello listeler; her biri testte yüklenip çalışıyor: Sandbox/WorldCatalog). Kalan 14 şablonun yerleşimi bir parçanın 3B modelinden okunuyor ya da uygulamada kurulu (sonar, mekanum, pervane standı, sensör gezgini, arazi …); bunlar fiş ve bağlantı noktaları çekirdeğe geçince (api-fis) gelir, yüklenince "yalnız uygulamada" der.'
@@ -2913,7 +2940,7 @@ asamalar:
     oncelik: P2
     durum: kismen
     tarih: 2026-12-01
-    not: '0.10''dan taşındı: kalan 14 şablon fiş konumlarını bekliyor (api-fis); onunla birlikte 0.11''de.'
+    not: '0.10''dan taşındı: kalan 14 şablon fiş konumlarını bekliyor (api-fis); onunla birlikte 0.11''de. 0.11''den taşındı (2 Aralık): kalan 14 şablon fiş konumlarını (api-fis) bekliyor.'
   - id: d12-6
     baslik: Dünya, devre, PCB, CAD ve montajın API'den kurulması
     ayrinti: 'Dünya JSON''dan yüklenip kaydediliyor, engel ve sanal sensör eklenebiliyor. 1 Aralık''ta dünya API''den kuruluyor: world.edit parça ve gövde ekler, taşır, ayarlar, siler, kablo bağlar ve söker (hep ya da hiç), parts.list eklenebilenleri pinleriyle verir, boş atölye (example: empty) başlangıç olur. Devre de API''den kuruluyor: circuit.new ve circuit.edit parça ekler, pinleri REF.PIN olarak birbirine ya da adlı ağa bağlar, ayarlar, siler, karta kodunu verir (hep ya da hiç; adlı iki ağı birleştirmek kısa devre diye reddedilir), circuit.netlist her pinin ağını, boşta kalanları ve elektrik kuralı denetimini verir, circuit.run taslağı simülasyon olarak yükler, circuit.save uygulamanın açtığı .rwproj yazar; MCP''de build_circuit ve run_circuit. Kalan: PCB, CAD ve montajı kurmak.'
@@ -2923,7 +2950,7 @@ asamalar:
     tarih: 2026-12-01
     dis: '12.6'
     kanit: docs/API.md (`world.load` ile `world_json`, `world.edit`, Building a circuit), CoreSim/tests/RobotTwin.CoreSim.Tests/ApiCircuitTests.cs
-    not: '0.10''dan taşındı: devre, PCB, CAD ve montajı API''den kurmak bu editörlerin proje modeline bağlı; 0.11''in proje yapısı hedefiyle.'
+    not: '0.10''dan taşındı: devre, PCB, CAD ve montajı API''den kurmak bu editörlerin proje modeline bağlı; 0.11''in proje yapısı hedefiyle. 0.11''den taşındı (2 Aralık): devre API''den kuruluyor (circuit.new, circuit.edit, circuit.netlist, circuit.run, circuit.save); kalan PCB, CAD ve montajı kurmak.'
   - id: d15-8
     baslik: Kamera kayıtları ve yüksek çözünürlüklü çıktı
     ayrinti: Yalnız komut satırında PNG/GIF/kare çıktısı; uygulamada video, yüksek çözünürlüklü 3B görüntü ve kayıtlı kamera görünümü yok. Ekransız render (0.10) ile
@@ -2932,20 +2959,14 @@ asamalar:
     durum: kismen
     dis: '15.8'
     kanit: docs/gelistirici/ARACLAR.md:39-40 (--snapshot GIF ve kareler)
-    not: '0.10''dan taşındı: render penceresi MP4 ve GIF dışa aktarıyor, API videoyu analysis.video ile veriyor; uygulamada canlı koşunun kaydı ve yüksek çözünürlüklü 3B görüntü arayüz işi, 0.11''in arayüz hedefiyle.'
+    not: '0.10''dan taşındı: render penceresi MP4 ve GIF dışa aktarıyor, API videoyu analysis.video ile veriyor; uygulamada canlı koşunun kaydı ve yüksek çözünürlüklü 3B görüntü arayüz işi, 0.11''in arayüz hedefiyle. 0.11''den taşındı (2 Aralık): render penceresi MP4 ve GIF, API analysis.video veriyor; kalan uygulamada canlı koşunun kaydı ve yüksek çözünürlüklü 3B görüntü.'
   - id: r-cesit-2
     baslik: Render türlerinin ikinci adımı
     ayrinti: 'Temas noktalarının 3B''de gösterilmesi; temasların iki örnek arasındaki tepeyi de tutması; kuvvet kaplaması ve kuvvet akışı; kinematik çalışma alanı (kolun erişebildiği hacim); pilin ısınması ve devre verimi. Render''ın HTML raporu api-rapor''da (yazdırılınca PDF). 1 Aralık''ta raporlar API''den geliyor: analysis.report, Python sim.report(), MCP analysis_report. Yorulma hasarı 3B''de: gerilme görünümünün alan seçiminde Yorulma hasarı her düğümün Miner hasarını log ölçekte boyuyor, iğne okuyor. Radyo bağlantılarının görünümde çizimi (gönderen ile alan arasında, kaybına göre; kaydı var): e-render-fizik''ten.'
     alan: Render
     oncelik: P2
     durum: yapilacak
-    not: '0.10''dan taşındı: temas noktaları, kuvvet kaplaması, çalışma alanı ve pilin ısınması render penceresinin türleri; r-isi-2 ile birlikte 0.11''in arayüz hedefiyle.'
-- id: s012
-  surum: '0.12'
-  ad: Fizik derinliği ve doğrulama
-  hedef: Var olan çözücülerin sınırlarını genişletmek ve her birini bağımsız referanslarla doğrulamak.
-  bitti_olcutu: Her çözücünün geçerlilik sınırı, referansı ve toleransı belgede; bağımsız deneyler CI'da her sürümde koşuyor.
-  maddeler:
+    not: '0.10''dan taşındı: temas noktaları, kuvvet kaplaması, çalışma alanı ve pilin ısınması render penceresinin türleri; r-isi-2 ile birlikte 0.11''in arayüz hedefiyle. 0.11''den taşındı (2 Aralık): başlanmadı; render penceresinin türleri r-isi-2 ile birlikte.'
   - id: kumas-zar
     baslik: Kumaş ve zar modeli
     ayrinti: 'Plaka kafesinin hücreleri düzlem içinde rijit: düzlem içi uzama ve kayma, kendine çarpma yok. Kumaş ve zar için uzama, kayma ve eğilme sertlikleri ayrı (dokuma yönleriyle); kendine ve gövdelere çarpma, sürtünme, havayla etkileşim. Dalgalanan bir bayrak ve masaya dökülen bir örtüyle doğrulanır (d2-11).'
