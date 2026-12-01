@@ -1,4 +1,5 @@
 using System;
+using static System.FormattableString;
 
 namespace RobotTwin.CoreSim.Analog.Devices
 {
@@ -97,7 +98,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
             Thermal.Advance(Power, ctx.Dt, ctx.AmbientTempC);
             if (ctx.EnableDamage && !IsFailed && Thermal.TemperatureC >= MaxTempC)
             {
-                Fail(FailureMode.Open, $"{Thermal.TemperatureC:F0} °C'de yandı ({PowerRating:G3} W'lık parçada {Power:F2} W)", ctx);
+                Fail(FailureMode.Open, EventCodes.ResistorBurnt, $"{Thermal.TemperatureC:F0} °C'de yandı ({PowerRating:G3} W'lık parçada {Power:F2} W)",
+                    Invariant($"burnt out at {Thermal.TemperatureC:F0} °C ({Power:F2} W in a {PowerRating:G3} W part)"), ctx);
             }
         }
 
@@ -231,11 +233,13 @@ namespace RobotTwin.CoreSim.Analog.Devices
             if (!ctx.EnableDamage || ctx.IsDc) return;
             if (VoltageRating > 0.0 && Math.Abs(v) > VoltageRating * 1.3)
             {
-                Fail(FailureMode.Short, $"dielektrik delindi, kondansatör patladı: {v:F1} V (anma {VoltageRating:G3} V)", ctx);
+                Fail(FailureMode.Short, EventCodes.CapacitorOvervoltage, $"dielektrik delindi, kondansatör patladı: {v:F1} V (anma {VoltageRating:G3} V)",
+                    Invariant($"dielectric broke down, the capacitor burst: {v:F1} V (rated {VoltageRating:G3} V)"), ctx);
             }
             else if (Polarized && v < -1.5)
             {
-                Fail(FailureMode.Short, $"ters gerilim {v:F1} V: elektrolitik kondansatör patladı", ctx);
+                Fail(FailureMode.Short, EventCodes.CapacitorReversed, $"ters gerilim {v:F1} V: elektrolitik kondansatör patladı",
+                    Invariant($"reverse voltage {v:F1} V: the electrolytic capacitor burst"), ctx);
             }
         }
 
@@ -498,7 +502,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
             double limit = 1.35 * RatedCurrent;
             if (ctx.EnableDamage && _heat >= limit * limit * TimeConstant * (1.0 - 1e-9))
             {
-                Fail(FailureMode.Open, $"{Math.Abs(Current):F2} A ile attı (anma {RatedCurrent:G3} A)", ctx);
+                Fail(FailureMode.Open, EventCodes.FuseBlown, $"{Math.Abs(Current):F2} A ile attı (anma {RatedCurrent:G3} A)",
+                    Invariant($"blew at {Math.Abs(Current):F2} A (rated {RatedCurrent:G3} A)"), ctx);
             }
         }
 

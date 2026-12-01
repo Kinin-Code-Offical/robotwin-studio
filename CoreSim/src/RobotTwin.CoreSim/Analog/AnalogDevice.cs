@@ -68,20 +68,30 @@ namespace RobotTwin.CoreSim.Analog
 
         public string FailureReason { get; protected set; } = string.Empty;
 
+        /// <summary>[api-olaylar] The failure's permanent code (<see cref="EventCodes"/>); empty while the part works.</summary>
+        public string FailureCode { get; protected set; } = string.Empty;
+
+        /// <summary>[api-olaylar] <see cref="FailureReason"/> in English.</summary>
+        public string FailureReasonEnglish { get; protected set; } = string.Empty;
+
         public virtual void Repair()
         {
             Failure = FailureMode.None;
             FailureReason = string.Empty;
+            FailureCode = string.Empty;
+            FailureReasonEnglish = string.Empty;
             PendingDiscontinuity = true;
         }
 
-        protected void Fail(FailureMode mode, string reason, AcceptContext ctx)
+        protected void Fail(FailureMode mode, string code, string reason, string english, AcceptContext ctx)
         {
             if (IsFailed) return;
             Failure = mode;
+            FailureCode = code;
             FailureReason = reason;
+            FailureReasonEnglish = english;
             ctx.RequestDiscontinuity();
-            ctx.Events.Add(new AnalogEvent(ctx.Time, Id, AnalogEventKind.Failure, reason));
+            ctx.Events.Add(new AnalogEvent(ctx.Time, Id, AnalogEventKind.Failure, code, reason, english));
         }
 
         /// <summary>Called once before simulation; allocate internal nodes or child devices here.</summary>
@@ -143,18 +153,28 @@ namespace RobotTwin.CoreSim.Analog
 
     public readonly struct AnalogEvent
     {
-        public AnalogEvent(double time, string deviceId, AnalogEventKind kind, string message)
+        public AnalogEvent(double time, string deviceId, AnalogEventKind kind, string code, string message, string english)
         {
             Time = time;
             DeviceId = deviceId;
             Kind = kind;
+            Code = code;
             Message = message;
+            English = english;
         }
 
         public double Time { get; }
         public string DeviceId { get; }
         public AnalogEventKind Kind { get; }
+
+        /// <summary>[api-olaylar] The event's permanent code (<see cref="EventCodes"/>).</summary>
+        public string Code { get; }
+
+        /// <summary>The message in Turkish (the app translates it with its language pack).</summary>
         public string Message { get; }
+
+        /// <summary>[api-olaylar] The message in English, its numbers in the invariant culture.</summary>
+        public string English { get; }
 
         public override string ToString() => $"[{Time:G6}s] {Kind} {DeviceId}: {Message}";
     }

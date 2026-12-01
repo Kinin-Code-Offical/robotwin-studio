@@ -1,4 +1,5 @@
 using System;
+using static System.FormattableString;
 
 namespace RobotTwin.CoreSim.Analog.Devices
 {
@@ -235,7 +236,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
             if (Thermal != null && Thermal.TemperatureC >= MaxJunctionTempC)
             {
-                Fail(FailureMode.Open, $"jonksiyon aşırı ısındı ({Thermal.TemperatureC:F0} °C, {Current * 1000.0:F0} mA)", ctx);
+                Fail(FailureMode.Open, EventCodes.DiodeOverheated, $"jonksiyon aşırı ısındı ({Thermal.TemperatureC:F0} °C, {Current * 1000.0:F0} mA)",
+                    Invariant($"junction overheated ({Thermal.TemperatureC:F0} °C, {Current * 1000.0:F0} mA)"), ctx);
             }
             else if (MaxCurrent > 0.0)
             {
@@ -249,7 +251,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
                 _acceptedAt = ctx.Time;
                 if (i > 3.0 * surge || _overloadI2t >= limit * (1.0 - 1e-9))
                 {
-                    Fail(FailureMode.Open, $"{Current * 1000.0:F0} mA ile yandı (anma {MaxCurrent * 1000.0:F0} mA, darbe sınırı {surge:F1} A)", ctx);
+                    Fail(FailureMode.Open, EventCodes.DiodeOvercurrent, $"{Current * 1000.0:F0} mA ile yandı (anma {MaxCurrent * 1000.0:F0} mA, darbe sınırı {surge:F1} A)",
+                    Invariant($"burnt out at {Current * 1000.0:F0} mA (rated {MaxCurrent * 1000.0:F0} mA, surge limit {surge:F1} A)"), ctx);
                 }
             }
         }
@@ -569,15 +572,18 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
             if (Thermal != null && Thermal.TemperatureC >= MaxJunctionTempC)
             {
-                Fail(FailureMode.Short, $"jonksiyon aşırı ısındı ({Thermal.TemperatureC:F0} °C, {Power:F2} W)", ctx);
+                Fail(FailureMode.Short, EventCodes.TransistorOverheated, $"jonksiyon aşırı ısındı ({Thermal.TemperatureC:F0} °C, {Power:F2} W)",
+                    Invariant($"junction overheated ({Thermal.TemperatureC:F0} °C, {Power:F2} W)"), ctx);
             }
             else if (MaxCollectorCurrent > 0.0 && Math.Abs(CollectorCurrent) > MaxCollectorCurrent * 5.0)
             {
-                Fail(FailureMode.Open, $"kollektör akımı {CollectorCurrent:F2} A, {MaxCollectorCurrent:G3} A sınırının çok üstünde: transistör yandı", ctx);
+                Fail(FailureMode.Open, EventCodes.TransistorOvercurrent, $"kollektör akımı {CollectorCurrent:F2} A, {MaxCollectorCurrent:G3} A sınırının çok üstünde: transistör yandı",
+                    Invariant($"collector current {CollectorCurrent:F2} A, far past its {MaxCollectorCurrent:G3} A limit: the transistor burnt out"), ctx);
             }
             else if (MaxCollectorEmitterVoltage > 0.0 && p * Vce > MaxCollectorEmitterVoltage * 1.2)
             {
-                Fail(FailureMode.Short, $"kollektör-emetör {Vce:F0} V'ta delindi", ctx);
+                Fail(FailureMode.Short, EventCodes.TransistorBreakdown, $"kollektör-emetör {Vce:F0} V'ta delindi",
+                    Invariant($"collector-emitter broke down at {Vce:F0} V"), ctx);
             }
         }
 
@@ -833,15 +839,18 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
             if (Thermal != null && Thermal.TemperatureC >= MaxJunctionTempC)
             {
-                Fail(FailureMode.Short, $"jonksiyon aşırı ısındı ({Thermal.TemperatureC:F0} °C, {Power:F1} W)", ctx);
+                Fail(FailureMode.Short, EventCodes.MosfetOverheated, $"jonksiyon aşırı ısındı ({Thermal.TemperatureC:F0} °C, {Power:F1} W)",
+                    Invariant($"junction overheated ({Thermal.TemperatureC:F0} °C, {Power:F1} W)"), ctx);
             }
             else if (MaxGateSourceVoltage > 0.0 && Math.Abs(Vgs) > MaxGateSourceVoltage * 1.25)
             {
-                Fail(FailureMode.Short, $"gate oksidi delindi (Vgs = {Vgs:F0} V)", ctx);
+                Fail(FailureMode.Short, EventCodes.MosfetGateBreakdown, $"gate oksidi delindi (Vgs = {Vgs:F0} V)",
+                    Invariant($"gate oxide broke down (Vgs = {Vgs:F0} V)"), ctx);
             }
             else if (MaxDrainSourceVoltage > 0.0 && p * Vds > MaxDrainSourceVoltage * 1.2)
             {
-                Fail(FailureMode.Short, $"drain-source çığ kırılması {Vds:F0} V'ta", ctx);
+                Fail(FailureMode.Short, EventCodes.MosfetAvalanche, $"drain-source çığ kırılması {Vds:F0} V'ta",
+                    Invariant($"drain-source avalanche breakdown at {Vds:F0} V"), ctx);
             }
         }
 

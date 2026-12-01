@@ -242,8 +242,9 @@ namespace RobotTwin.CoreSim.Analog.Devices
             {
                 _ovpTripped = true;
                 ctx.RequestDiscontinuity();
-                ctx.Events.Add(new AnalogEvent(ctx.Time, Id, AnalogEventKind.Warning,
-                    I($"OVP devreye girdi: çıkış {OutputVoltage:F2} V > {OvpLevel:G3} V, çıkış kapatıldı")));
+                ctx.Events.Add(new AnalogEvent(ctx.Time, Id, AnalogEventKind.Warning, EventCodes.SupplyOvp,
+                    I($"OVP devreye girdi: çıkış {OutputVoltage:F2} V > {OvpLevel:G3} V, çıkış kapatıldı"),
+                    I($"OVP tripped: output {OutputVoltage:F2} V > {OvpLevel:G3} V, output turned off")));
             }
         }
 

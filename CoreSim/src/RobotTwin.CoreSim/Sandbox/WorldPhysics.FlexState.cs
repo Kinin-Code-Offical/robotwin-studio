@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using RobotTwin.CoreSim.Analysis.Fem;
 using RobotTwin.CoreSim.Mechanics;
+using static System.FormattableString;
 
 namespace RobotTwin.CoreSim.Sandbox
 {
@@ -318,8 +319,9 @@ namespace RobotTwin.CoreSim.Sandbox
                     if (!f.ThermalBuckled)
                     {
                         f.ThermalBuckled = true;
-                        Scene.Report(new PhysicsEvent(Scene.Time, it.Object.Id, PhysicsEventKind.Yielded,
+                        Scene.Report(new PhysicsEvent(Scene.Time, it.Object.Id, PhysicsEventKind.Yielded, EventCodes.FlexThermalBuckled,
                             $"{it.Object.Name}: ısıl burkulma: iki ucu tutulu, {tempC - f.ThermalRef:0} K ısınınca basma gerilmesi Euler sınırına ({e * critical / 1e6:0.#} MPa) vardı; kiriş burkuldu",
+                            Invariant($"{it.Object.Name}: thermal buckling: held at both ends and warmed {tempC - f.ThermalRef:0} K, its compressive stress reached the Euler limit ({e * critical / 1e6:0.#} MPa); the beam buckled"),
                             e * critical, false));
                     }
                 }
@@ -692,9 +694,14 @@ namespace RobotTwin.CoreSim.Sandbox
                         {
                             f.Buckled = true;
                             double at0 = (i + 0.5) * f.Piece;
-                            Scene.Report(new PhysicsEvent(Scene.Time, it.Object.Id, PhysicsEventKind.Yielded, limit == "local"
-                                ? $"{it.Object.Name}: ince cidarlı borunun basılan duvarı yerel burkuldu: σ {cap * f.RodOuter / (Math.PI * (Math.Pow(f.RodOuter, 4) - Math.Pow(f.RodInner, 4)) / 4) / 1e6:0} MPa, burkulma gerilmesi {b.SigmaCr / 1e6:0} MPa (r/t {b.R / b.T:0}), kökten {at0 * 1000:0} mm; kesit büküldü"
+                            double sigmaTube = cap * f.RodOuter / (Math.PI * (Math.Pow(f.RodOuter, 4) - Math.Pow(f.RodInner, 4)) / 4);
+                            bool isLocal = limit == "local";
+                            Scene.Report(new PhysicsEvent(Scene.Time, it.Object.Id, PhysicsEventKind.Yielded, isLocal ? EventCodes.TubeBuckled : EventCodes.TubeCollapsed, isLocal
+                                ? $"{it.Object.Name}: ince cidarlı borunun basılan duvarı yerel burkuldu: σ {sigmaTube / 1e6:0} MPa, burkulma gerilmesi {b.SigmaCr / 1e6:0} MPa (r/t {b.R / b.T:0}), kökten {at0 * 1000:0} mm; kesit büküldü"
                                 : $"{it.Object.Name}: boru ovalleşip çöktü (Brazier sınırı {b.Brazier:0.0} N·m, kesit %22 yassıldı), kökten {at0 * 1000:0} mm; kesit büküldü",
+                                isLocal
+                                ? Invariant($"{it.Object.Name}: the thin-walled tube's compressed wall buckled locally: σ {sigmaTube / 1e6:0} MPa, buckling stress {b.SigmaCr / 1e6:0} MPa (r/t {b.R / b.T:0}), {at0 * 1000:0} mm from the root; the section kinked")
+                                : Invariant($"{it.Object.Name}: the tube ovalised and collapsed (Brazier limit {b.Brazier:0.0} N·m, section 22 % flattened), {at0 * 1000:0} mm from the root; the section kinked"),
                                 cap, true));
                         }
 
@@ -756,8 +763,9 @@ namespace RobotTwin.CoreSim.Sandbox
                 if (!f.Yielded && best >= f.Yield && f.Yield > 0)
                 {
                     f.Yielded = true;
-                    Scene.Report(new PhysicsEvent(Scene.Time, it.Object.Id, PhysicsEventKind.Yielded,
+                    Scene.Report(new PhysicsEvent(Scene.Time, it.Object.Id, PhysicsEventKind.Yielded, EventCodes.FlexYielded,
                         $"{it.Object.Name}: akma sınırı aşıldı, σeş {best / 1e6:0} MPa (akma {f.Yield / 1e6:0} MPa), kökten {where * 1000:0} mm; plastik momente varan kesit kalıcı eğilir",
+                        Invariant($"{it.Object.Name}: past its yield, σeq {best / 1e6:0} MPa (yield {f.Yield / 1e6:0} MPa), {where * 1000:0} mm from the root; the section reaching its plastic moment stays bent"),
                         best, true));
                 }
             }

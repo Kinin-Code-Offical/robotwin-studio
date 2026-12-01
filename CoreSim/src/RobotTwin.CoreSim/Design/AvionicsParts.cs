@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using RobotTwin.CoreSim.Analog;
 using RobotTwin.CoreSim.Analog.Devices;
+using static System.FormattableString;
 
 namespace RobotTwin.CoreSim.Design
 {
@@ -66,7 +67,8 @@ namespace RobotTwin.CoreSim.Design
                 Fired = true;
                 FireTime = ctx.Time;
                 ctx.RequestDiscontinuity();
-                ctx.Events.Add(new AnalogEvent(ctx.Time, Id, AnalogEventKind.StateChange, $"ateşlendi ({Math.Abs(Current):F2} A), köprü teli açıldı"));
+                ctx.Events.Add(new AnalogEvent(ctx.Time, Id, AnalogEventKind.StateChange, EventCodes.EmatchFired,
+                    $"ateşlendi ({Math.Abs(Current):F2} A), köprü teli açıldı", Invariant($"fired ({Math.Abs(Current):F2} A), the bridge wire opened")));
                 Ignited?.Invoke(ctx.Time);
             }
         }

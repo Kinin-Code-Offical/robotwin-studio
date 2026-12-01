@@ -377,8 +377,9 @@ namespace RobotTwin.CoreSim.Analog
                         // Nothing smaller to try: accept the best iterate and report it.
                         forced = true;
                         stats.ForcedSteps++;
-                        p.Events.Add(new AnalogEvent(p.Time + h, "solver", AnalogEventKind.Warning,
-                            "Newton yinelemesi en küçük zaman adımında yakınsamadı."));
+                        p.Events.Add(new AnalogEvent(p.Time + h, "solver", AnalogEventKind.Warning, EventCodes.SolverNotConverged,
+                            "Newton yinelemesi en küçük zaman adımında yakınsamadı.",
+                            "The Newton iteration did not converge at the smallest time step."));
                     }
                     else
                     {
@@ -757,8 +758,9 @@ namespace RobotTwin.CoreSim.Analog
                         // [split] said once per part, so parts solved side by side decide it alone (deterministic)
                         p.FloatingReported = true;
                         if (ReferenceEquals(p, _whole)) _floatingReported = true;
-                        p.Events.Add(new AnalogEvent(stamp.Time, "solver", AnalogEventKind.Warning,
-                            "Devrede referanssız (boşta) kısımlar var; toprağa yüksek dirençle bağlanarak çözüldü."));
+                        p.Events.Add(new AnalogEvent(stamp.Time, "solver", AnalogEventKind.Warning, EventCodes.CircuitFloating,
+                            "Devrede referanssız (boşta) kısımlar var; toprağa yüksek dirençle bağlanarak çözüldü.",
+                            "Parts of the circuit have no reference (they float); they were solved tied to ground through a high resistance."));
                     }
                 }
 

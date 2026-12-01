@@ -1,4 +1,5 @@
 using System;
+using static System.FormattableString;
 
 namespace RobotTwin.CoreSim.Analog.Devices
 {
@@ -214,7 +215,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
             if (ctx.IsDc) return;
             Thermal.Advance((ia * ia + ib * ib) * r + Math.Abs(_friction * w), ctx.Dt, ctx.AmbientTempC);
             if (ctx.EnableDamage && !IsFailed && Thermal.TemperatureC > MaxWindingTempC)
-                Fail(FailureMode.Open, $"sargı {Thermal.TemperatureC:F0} °C'de yandı ({Math.Max(Math.Abs(ia), Math.Abs(ib)):F2} A)", ctx);
+                Fail(FailureMode.Open, EventCodes.StepperWindingBurnt, $"sargı {Thermal.TemperatureC:F0} °C'de yandı ({Math.Max(Math.Abs(ia), Math.Abs(ib)):F2} A)",
+                    Invariant($"winding burnt out at {Thermal.TemperatureC:F0} °C ({Math.Max(Math.Abs(ia), Math.Abs(ib)):F2} A)"), ctx);
         }
 
         public override void Report(ISignalSink sink)

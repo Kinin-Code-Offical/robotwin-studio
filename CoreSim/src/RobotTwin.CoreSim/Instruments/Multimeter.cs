@@ -640,9 +640,11 @@ namespace RobotTwin.CoreSim.Instruments
             if (!ctx.EnableDamage || heat < limit * limit * tau) return;
             if (milliAmp) MilliAmpFuseBlown = true;
             else AmpFuseBlown = true;
-            ctx.Events.Add(new AnalogEvent(ctx.Time, Id, AnalogEventKind.Failure,
+            ctx.Events.Add(new AnalogEvent(ctx.Time, Id, AnalogEventKind.Failure, EventCodes.MeterFuseBlown,
                 I($"{(milliAmp ? "mA" : "A")} girişinin sigortası attı: {Math.Abs(current):F2} A aktı (sigorta F {rating:G3} A). ") +
-                (MultimeterSpec.IsCurrent(_mode) ? "Ölçülen akım aralığı aşıyor." : "Kırmızı prob akım girişindeyken gerilim ölçülmeye çalışıldı: kaynak kısa devre oldu.")));
+                (MultimeterSpec.IsCurrent(_mode) ? "Ölçülen akım aralığı aşıyor." : "Kırmızı prob akım girişindeyken gerilim ölçülmeye çalışıldı: kaynak kısa devre oldu."),
+                I($"the {(milliAmp ? "mA" : "A")} input's fuse blew: {Math.Abs(current):F2} A flowed (fuse F {rating:G3} A). ") +
+                (MultimeterSpec.IsCurrent(_mode) ? "The current measured is past the range." : "A voltage was measured with the red probe in a current input: the source was shorted.")));
             ctx.RequestDiscontinuity();
         }
 

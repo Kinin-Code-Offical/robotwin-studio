@@ -5,6 +5,7 @@ using System.Linq;
 using RobotTwin.CoreSim.Aero;
 using RobotTwin.CoreSim.Analog.Devices;
 using RobotTwin.CoreSim.Mechanics;
+using static System.FormattableString;
 
 namespace RobotTwin.CoreSim.Sandbox
 {
@@ -76,7 +77,8 @@ namespace RobotTwin.CoreSim.Sandbox
                 {
                     if (s.Closed == closed) continue;
                     s.Closed = closed;
-                    Scene.Report(new PhysicsEvent(Scene.Time, o.Id, PhysicsEventKind.Impact, $"{o.Name}: {(closed ? "kapandı" : "açıldı")}", 0, false));
+                    Scene.Report(new PhysicsEvent(Scene.Time, o.Id, PhysicsEventKind.Impact, closed ? EventCodes.SwitchClosed : EventCodes.SwitchOpened,
+                        $"{o.Name}: {(closed ? "kapandı" : "açıldı")}", $"{o.Name}: {(closed ? "closed" : "opened")}", 0, false));
                 }
             }
         }
@@ -112,8 +114,9 @@ namespace RobotTwin.CoreSim.Sandbox
                         : c.PeakZ > c.StartZ + 3 && body.Velocity.Z < 0 && z < c.PeakZ - 0.2;   // the altimeter sees it falling
                     if (!now) continue;
                     c.Model.Deploy(Scene.Time);
-                    Scene.Report(new PhysicsEvent(Scene.Time, o.Id, PhysicsEventKind.Impact,
-                        $"{o.Name}: paraşüt atıldı ({c.PeakZ - c.StartZ:0.0} m tepe, {body.Velocity.Length:0.0} m/s)", 0, false));
+                    Scene.Report(new PhysicsEvent(Scene.Time, o.Id, PhysicsEventKind.Impact, EventCodes.ParachuteDeployed,
+                        $"{o.Name}: paraşüt atıldı ({c.PeakZ - c.StartZ:0.0} m tepe, {body.Velocity.Length:0.0} m/s)",
+                        Invariant($"{o.Name}: parachute deployed ({c.PeakZ - c.StartZ:0.0} m apogee, {body.Velocity.Length:0.0} m/s)"), 0, false));
                 }
 
                 // Lines meet the body at its top (object frame +z); the canopy pulls along the relative air.
@@ -126,8 +129,9 @@ namespace RobotTwin.CoreSim.Sandbox
                 if (!c.FullReported && c.Model.FullyOpen(Scene.Time))
                 {
                     c.FullReported = true;
-                    Scene.Report(new PhysicsEvent(Scene.Time, o.Id, PhysicsEventKind.Impact,
-                        $"{o.Name}: paraşüt tam açıldı (açılma şoku en çok {c.Model.PeakForce:0.0} N)", c.Model.PeakForce, false));
+                    Scene.Report(new PhysicsEvent(Scene.Time, o.Id, PhysicsEventKind.Impact, EventCodes.ParachuteOpen,
+                        $"{o.Name}: paraşüt tam açıldı (açılma şoku en çok {c.Model.PeakForce:0.0} N)",
+                        Invariant($"{o.Name}: parachute fully open (opening shock at most {c.Model.PeakForce:0.0} N)"), c.Model.PeakForce, false));
                 }
             }
         }

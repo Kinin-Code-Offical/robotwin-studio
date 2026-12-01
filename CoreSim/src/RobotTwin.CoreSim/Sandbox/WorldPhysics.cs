@@ -5,6 +5,7 @@ using RobotTwin.CoreSim.Analog;
 using RobotTwin.CoreSim.Analog.Devices;
 using RobotTwin.CoreSim.Design;
 using RobotTwin.CoreSim.Mechanics;
+using static System.FormattableString;
 
 namespace RobotTwin.CoreSim.Sandbox
 {
@@ -584,14 +585,16 @@ namespace RobotTwin.CoreSim.Sandbox
                 if (k < 1 && !f.Softening)
                 {
                     f.Softening = true;
-                    Scene.Report(new PhysicsEvent(Scene.Time, f.A, PhysicsEventKind.Impact, $"{f.Spec.Name}: {t:0} °C, bağlantı zayıflıyor (dayanım %{k * 100:0})", t, false));
+                    Scene.Report(new PhysicsEvent(Scene.Time, f.A, PhysicsEventKind.Impact, EventCodes.FastenerWeakening, $"{f.Spec.Name}: {t:0} °C, bağlantı zayıflıyor (dayanım %{k * 100:0})",
+                        Invariant($"{EventCodes.En(f.Spec.Name)}: {t:0} °C, the joint is weakening ({k * 100:0} % of its strength)"), t, false));
                 }
 
                 if (k <= 0)
                 {
                     f.Gone = true;
                     f.Joint.Broken = true;   // nothing left to hold
-                    Scene.Report(new PhysicsEvent(Scene.Time, f.A, PhysicsEventKind.BodyBroken, $"{f.Spec.Name} {t:0} °C'de tuttuğunu bıraktı", t, true));
+                    Scene.Report(new PhysicsEvent(Scene.Time, f.A, PhysicsEventKind.BodyBroken, EventCodes.FastenerReleased, $"{f.Spec.Name} {t:0} °C'de tuttuğunu bıraktı",
+                        Invariant($"{EventCodes.En(f.Spec.Name)} let go at {t:0} °C"), t, true));
                 }
             }
         }

@@ -1,4 +1,5 @@
 using System;
+using static System.FormattableString;
 
 namespace RobotTwin.CoreSim.Analog.Devices
 {
@@ -65,7 +66,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
             _heat = target + (_heat - target) * Math.Exp(-ctx.Dt / FilamentTimeConstant);
             if (ctx.EnableDamage && !IsFailed && Math.Abs(Voltage) > RatedVoltage * 1.6)
             {
-                Fail(FailureMode.Open, $"flaman {Math.Abs(Voltage):F1} V'ta koptu", ctx);
+                Fail(FailureMode.Open, EventCodes.LampFilamentBroken, $"flaman {Math.Abs(Voltage):F1} V'ta koptu",
+                    Invariant($"filament broke at {Math.Abs(Voltage):F1} V"), ctx);
             }
         }
 

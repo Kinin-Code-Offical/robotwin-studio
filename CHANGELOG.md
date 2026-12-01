@@ -16,6 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Pictures without a screen:** `render.frame` draws the world as it is now from any eye, at a point or an object or with the whole scene framed, in colour or depth, and tints every part by its temperature or the flexible bodies by their stress against their yield; the same CPU ray cast as the headless camera, so no GPU is needed. The MCP server's `render_view` returns the picture; in Python `sim.render()` with `save_png()`.
 - **The headless tool in a container:** the repository's `Dockerfile` builds it for Linux x64 on its own .NET; the container serves the API on port 5555 with its token on the ready line and files kept to `/work`, or runs a batch run or an experiment. CI builds the image on every push, runs the car in it and asks its API `hello` from outside.
 
+- **Events with permanent codes:** every event the physics raises (bodies, joints, cables, flexible parts, rockets and launchers, heat, triggers, 38 circuit failures and warnings, vehicles) carries a code that never changes (`vessel_burst`, `resistor_burnt`, `liftoff` …, 78 in all, each described in a line) and its text in English beside the Turkish one, numbers written the same in every culture. A failed circuit part keeps its failure's code and English reason too.
+
 ### Changed
 
 - The "experimental" tag takes the caption text style instead of a fixed size.

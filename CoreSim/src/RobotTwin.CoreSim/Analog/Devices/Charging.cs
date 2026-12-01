@@ -1,4 +1,5 @@
 using System;
+using static System.FormattableString;
 
 namespace RobotTwin.CoreSim.Analog.Devices
 {
@@ -79,15 +80,27 @@ namespace RobotTwin.CoreSim.Analog.Devices
             _acceptedAt = ctx.Time;
             if (Tripped.Length == 0)
             {
-                string reason = string.Empty;
-                if (CellVoltage < OverDischargeV) reason = $"aşırı deşarj koruması: hücre {CellVoltage:F2} V";
-                else if (CellVoltage > OverChargeV) reason = $"aşırı şarj koruması: hücre {CellVoltage:F2} V";
+                string reason = string.Empty, code = string.Empty, english = string.Empty;
+                if (CellVoltage < OverDischargeV)
+                {
+                    reason = $"aşırı deşarj koruması: hücre {CellVoltage:F2} V";
+                    code = EventCodes.BmsOverDischarge;
+                    english = Invariant($"over-discharge protection: cell {CellVoltage:F2} V");
+                }
+                else if (CellVoltage > OverChargeV)
+                {
+                    reason = $"aşırı şarj koruması: hücre {CellVoltage:F2} V";
+                    code = EventCodes.BmsOverCharge;
+                    english = Invariant($"over-charge protection: cell {CellVoltage:F2} V");
+                }
                 else
                 {
                     _overTime = discharge > OverCurrentA ? _overTime + ctx.Dt : 0;
                     if (_overTime >= OverCurrentDelay - 1e-12)
                     {
                         reason = $"aşırı akım koruması: {discharge:F1} A";
+                        code = EventCodes.BmsOverCurrent;
+                        english = Invariant($"over-current protection: {discharge:F1} A");
                         _retryAt = ctx.Time + 1.0;
                     }
                 }
@@ -96,7 +109,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
                 {
                     Tripped = reason;
                     Fet.Closed = false;
-                    ctx.Events.Add(new AnalogEvent(ctx.Time, Id, AnalogEventKind.StateChange, "koruma devresi kesti: " + reason));
+                    ctx.Events.Add(new AnalogEvent(ctx.Time, Id, AnalogEventKind.StateChange, code, "koruma devresi kesti: " + reason,
+                        "the protection cut the cell off: " + english));
                     ctx.RequestDiscontinuity();
                 }
 
@@ -115,7 +129,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
             _overTime = 0;
             _retryAt = double.NaN;
             Fet.Closed = true;
-            ctx.Events.Add(new AnalogEvent(ctx.Time, Id, AnalogEventKind.StateChange, "koruma devresi yeniden bağladı"));
+            ctx.Events.Add(new AnalogEvent(ctx.Time, Id, AnalogEventKind.StateChange, EventCodes.BmsReconnected, "koruma devresi yeniden bağladı",
+                "the protection reconnected the cell"));
             ctx.RequestDiscontinuity();
         }
 

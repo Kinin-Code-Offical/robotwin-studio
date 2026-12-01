@@ -95,9 +95,9 @@ namespace RobotTwin.CoreSim.Sandbox
                     }
                     string id = it.Object.Id;
                     if (inside && z.Inside.Add(id))
-                        Scene.Report(new PhysicsEvent(Scene.Time, z.Object.Id, PhysicsEventKind.TriggerEnter, $"{it.Object.Name} girdi", 0, false));
+                        Scene.Report(new PhysicsEvent(Scene.Time, z.Object.Id, PhysicsEventKind.TriggerEnter, EventCodes.TriggerEnter, $"{it.Object.Name} girdi", $"{it.Object.Name} entered", 0, false));
                     else if (!inside && z.Inside.Remove(id))
-                        Scene.Report(new PhysicsEvent(Scene.Time, z.Object.Id, PhysicsEventKind.TriggerExit, $"{it.Object.Name} çıktı", 0, false));
+                        Scene.Report(new PhysicsEvent(Scene.Time, z.Object.Id, PhysicsEventKind.TriggerExit, EventCodes.TriggerExit, $"{it.Object.Name} çıktı", $"{it.Object.Name} left", 0, false));
                 }
             }
         }

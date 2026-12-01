@@ -5,22 +5,33 @@ using RobotTwin.CoreSim.Analog;
 using RobotTwin.CoreSim.Analog.Devices;
 using RobotTwin.CoreSim.Design;
 using RobotTwin.CoreSim.Sandbox.Sensing;
+using static System.FormattableString;
 
 namespace RobotTwin.CoreSim.Mechanics
 {
     public sealed class MechEvent
     {
-        public MechEvent(double time, string source, string message, bool severe)
+        public MechEvent(double time, string source, string code, string message, string english, bool severe)
         {
             Time = time;
             Source = source;
+            Code = code;
             Message = message;
+            English = english;
             Severe = severe;
         }
 
         public double Time { get; }
         public string Source { get; }
+
+        /// <summary>[api-olaylar] The event's permanent code (<see cref="EventCodes"/>).</summary>
+        public string Code { get; }
+
+        /// <summary>The message in Turkish (the app translates it with its language pack).</summary>
         public string Message { get; }
+
+        /// <summary>[api-olaylar] The message in English, its numbers in the invariant culture.</summary>
+        public string English { get; }
         public bool Severe { get; }
     }
 
@@ -730,21 +741,21 @@ namespace RobotTwin.CoreSim.Mechanics
         {
             if (index < 0 || index >= _props.Count || _props[index].Broken) return;
             _props[index].Broken = true;
-            _events.Add(new MechEvent(Time, _props[index].Mount?.RefDes ?? "M" + (index + 1), "pervane kırıldı (arıza deneyi)", true));
+            _events.Add(new MechEvent(Time, _props[index].Mount?.RefDes ?? "M" + (index + 1), EventCodes.PropellerBroken, "pervane kırıldı (arıza deneyi)", "propeller broke (fault test)", true));
         }
 
         /// <summary>Fault injection: snaps a quadcopter arm (its motor and propeller stop producing thrust).</summary>
         public void BreakArm(int index)
         {
             if (index < 0 || index >= _props.Count || _props[index].ArmBroken) return;
-            SnapArm(_props[index], "kol kırıldı (arıza deneyi)");
+            SnapArm(_props[index], "kol kırıldı (arıza deneyi)", "arm broke (fault test)");
         }
 
         /// <summary>Fault injection: a wheel comes off its shaft.</summary>
         public void DetachWheel(int index)
         {
             if (index < 0 || index >= _wheels.Count || _wheels[index].Wheel.Detached) return;
-            LoseWheel(_wheels[index], "teker yerinden çıktı (arıza deneyi)");
+            LoseWheel(_wheels[index], "teker yerinden çıktı (arıza deneyi)", "wheel came off (fault test)");
         }
 
         public void Reset()
@@ -856,7 +867,7 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 Flight.Powered = FcVoltage() > 3.0;
                 Flight.Update(Body, h);
-                foreach (var msg in Flight.DrainMessages()) _events.Add(new MechEvent(Time, _fcRef ?? "FC", msg, false));
+                foreach (var msg in Flight.DrainMessages()) _events.Add(new MechEvent(Time, _fcRef ?? "FC", msg.Code, msg.Text, msg.English, false));
             }
 
             World.Step(h);
@@ -1069,12 +1080,14 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (e.Kind == PhysicsEventKind.JointBroken)
                 {
                     var link = _links.FirstOrDefault(l => l.Joint.Id == e.Source);
-                    string what = link?.ServoMotor != null ? "servo dişlisi sıyırdı / bağlantı koptu" : "bağlantı koptu";
-                    _events.Add(new MechEvent(Time, e.Source, $"{what} ({e.Message})", true));
+                    bool servo = link?.ServoMotor != null;
+                    string what = servo ? "servo dişlisi sıyırdı / bağlantı koptu" : "bağlantı koptu";
+                    string whatEn = servo ? "servo gears stripped / joint broke" : "joint broke";
+                    _events.Add(new MechEvent(Time, e.Source, servo ? EventCodes.ServoStripped : e.Code, $"{what} ({e.Message})", $"{whatEn} ({e.English})", true));
                 }
                 else if (e.Kind == PhysicsEventKind.BodyBroken)
                 {
-                    _events.Add(new MechEvent(Time, e.Source, e.Message, true));
+                    _events.Add(new MechEvent(Time, e.Source, e.Code, e.Message, e.English, true));
                 }
             }
 
@@ -1096,7 +1109,8 @@ namespace RobotTwin.CoreSim.Mechanics
                 _lastCrash = Time;
                 double speed = Math.Max(Body.Velocity.Length, body.PeakImpactSpeed);
                 _impacts.Add(new ImpactRecord(Time, force, accel, body.PeakImpactSpeed, "gövde"));
-                _events.Add(new MechEvent(Time, "gövde", $"sert çarpma ({force:F1} N, {accel / 9.81:F0} g, {speed:F2} m/s)", true));
+                _events.Add(new MechEvent(Time, "gövde", EventCodes.VehicleCrash, $"sert çarpma ({force:F1} N, {accel / 9.81:F0} g, {speed:F2} m/s)",
+                    Invariant($"hard crash ({force:F1} N, {accel / 9.81:F0} g, {speed:F2} m/s)"), true));
                 foreach (var p in _props)
                 {
                     if (p.Broken || Math.Abs(p.Prop.AngularVelocity) < 400) continue;
@@ -1105,7 +1119,7 @@ namespace RobotTwin.CoreSim.Mechanics
                                Math.Abs(at.X) > Arena.Width / 2 - 0.03 || Math.Abs(at.Y) > Arena.Depth / 2 - 0.03;
                     if (!hit) continue;
                     p.Broken = true;
-                    _events.Add(new MechEvent(Time, p.Mount?.RefDes ?? "M" + (p.Index + 1), "pervane kırıldı", true));
+                    _events.Add(new MechEvent(Time, p.Mount?.RefDes ?? "M" + (p.Index + 1), EventCodes.PropellerBroken, "pervane kırıldı", "propeller broke", true));
                 }
             }
 
@@ -1118,7 +1132,8 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (!_flippedReported && Time - _upsideSince > 0.4)
                 {
                     _flippedReported = true;
-                    _events.Add(new MechEvent(Time, "gövde", Kind == VehicleKind.Quadcopter ? "drone ters döndü" : "araç devrildi", true));
+                    _events.Add(new MechEvent(Time, "gövde", EventCodes.VehicleFlipped, Kind == VehicleKind.Quadcopter ? "drone ters döndü" : "araç devrildi",
+                        Kind == VehicleKind.Quadcopter ? "drone turned upside down" : "vehicle turned over", true));
                     if (Flight != null) Flight.Armed = false;
                 }
             }
@@ -1142,7 +1157,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     double dxy = Math.Sqrt((local.X - tip.X) * (local.X - tip.X) + (local.Y - tip.Y) * (local.Y - tip.Y));
                     if (dxy > Assembly.ArmLength * 0.4) continue;
                     double peak = body.PeakImpactSpeed * Math.Sqrt(_armStiffness * Math.Max(1e-5, body.PeakImpactMass));
-                    if (peak > _armBreakForce) SnapArm(p, $"kol kırıldı ({peak:F0} N > {_armBreakForce:F0} N)");
+                    if (peak > _armBreakForce) SnapArm(p, $"kol kırıldı ({peak:F0} N > {_armBreakForce:F0} N)", Invariant($"arm broke ({peak:F0} N > {_armBreakForce:F0} N)"));
                 }
             }
 
@@ -1151,9 +1166,11 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 if (w.Wheel.Detached) continue;
                 if (w.Wheel.PeakAxialLoad > _wheelAxialHold)
-                    LoseWheel(w, $"teker milden çıktı (yanal {w.Wheel.PeakAxialLoad:F0} N > {_wheelAxialHold:F0} N)");
+                    LoseWheel(w, $"teker milden çıktı (yanal {w.Wheel.PeakAxialLoad:F0} N > {_wheelAxialHold:F0} N)",
+                        Invariant($"wheel slid off its axle (sideways {w.Wheel.PeakAxialLoad:F0} N > {_wheelAxialHold:F0} N)"));
                 else if (w.Wheel.PeakLoad > _wheelRadialStrength)
-                    LoseWheel(w, $"teker bağlantısı kırıldı ({w.Wheel.PeakLoad:F0} N > {_wheelRadialStrength:F0} N)");
+                    LoseWheel(w, $"teker bağlantısı kırıldı ({w.Wheel.PeakLoad:F0} N > {_wheelRadialStrength:F0} N)",
+                        Invariant($"wheel mount broke ({w.Wheel.PeakLoad:F0} N > {_wheelRadialStrength:F0} N)"));
             }
 
             // Modules tear off when the force in their fastening exceeds what it holds. The mount
@@ -1175,15 +1192,15 @@ namespace RobotTwin.CoreSim.Mechanics
             }
         }
 
-        private void SnapArm(PropLink p, string message)
+        private void SnapArm(PropLink p, string message, string english)
         {
             p.ArmBroken = true;
             p.Broken = true;
             p.Prop.Detached = true;
-            _events.Add(new MechEvent(Time, p.Mount?.RefDes ?? "M" + (p.Index + 1), message, true));
+            _events.Add(new MechEvent(Time, p.Mount?.RefDes ?? "M" + (p.Index + 1), EventCodes.ArmBroken, message, english, true));
         }
 
-        private void LoseWheel(WheelLink w, string message)
+        private void LoseWheel(WheelLink w, string message, string english)
         {
             w.Wheel.Detached = true;
             if (w.Motor != null)
@@ -1195,7 +1212,7 @@ namespace RobotTwin.CoreSim.Mechanics
             // The chassis now rests on its corner where the wheel was.
             var hub = w.Wheel.Mount;
             Body.ContactPoints.Add(new Vec3(hub.X, hub.Y * 0.8, hub.Z - w.Wheel.Radius * 0.3));
-            _events.Add(new MechEvent(Time, string.IsNullOrEmpty(w.Mount.RefDes) ? "teker " + w.Mount.Role : w.Mount.RefDes, message, true));
+            _events.Add(new MechEvent(Time, string.IsNullOrEmpty(w.Mount.RefDes) ? "teker " + w.Mount.Role : w.Mount.RefDes, EventCodes.WheelLost, message, english, true));
         }
 
         private void DetachModule(ModuleMount mount, MassProperties mp, Vec3 at, double force)
@@ -1216,7 +1233,8 @@ namespace RobotTwin.CoreSim.Mechanics
             piece.SensorVisible = true;
             World.Scene.AddBody(piece);
             _detached.Add(new DetachedModule(mount, piece, mp, at));
-            _events.Add(new MechEvent(Time, mount.RefDes, $"modül yerinden koptu ({force:F0} N > {mount.HoldForce ?? DefaultHoldForce:F0} N tutma)", true));
+            _events.Add(new MechEvent(Time, mount.RefDes, EventCodes.ModuleDetached, $"modül yerinden koptu ({force:F0} N > {mount.HoldForce ?? DefaultHoldForce:F0} N tutma)",
+                Invariant($"module tore off its mount ({force:F0} N > {mount.HoldForce ?? DefaultHoldForce:F0} N hold)"), true));
         }
     }
 
@@ -1237,7 +1255,7 @@ namespace RobotTwin.CoreSim.Mechanics
     /// </summary>
     public sealed class FlightController
     {
-        private readonly List<string> _messages = new List<string>();
+        private readonly List<(string Code, string Text, string English)> _messages = new List<(string Code, string Text, string English)>();
         private double _ix, _iy, _iz, _ialt;
         private double _lastPx, _lastPy;
         private bool _armed;
@@ -1257,7 +1275,9 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (_armed == value) return;
                 _armed = value;
                 ResetIntegrators();
-                _messages.Add(value ? "motorlar kuruldu (ARM)" : "motorlar kapatıldı (DISARM)");
+                _messages.Add(value
+                    ? (EventCodes.MotorsArmed, "motorlar kuruldu (ARM)", "motors armed (ARM)")
+                    : (EventCodes.MotorsDisarmed, "motorlar kapatıldı (DISARM)", "motors disarmed (DISARM)"));
             }
         }
 
@@ -1299,7 +1319,8 @@ namespace RobotTwin.CoreSim.Mechanics
         public double Pitch { get; private set; }
         public double Yaw { get; private set; }
 
-        public IReadOnlyList<string> DrainMessages()
+        /// <summary>The flight controller's messages since the last call: code, Turkish, English.</summary>
+        public IReadOnlyList<(string Code, string Text, string English)> DrainMessages()
         {
             var copy = _messages.ToArray();
             _messages.Clear();
@@ -1337,7 +1358,7 @@ namespace RobotTwin.CoreSim.Mechanics
             if (Math.Abs(roll) > 1.3 || Math.Abs(pitch) > 1.3)
             {
                 Armed = false;
-                _messages.Add("aşırı eğim: güvenlik için motorlar durduruldu");
+                _messages.Add((EventCodes.TiltCutoff, "aşırı eğim: güvenlik için motorlar durduruldu", "too steep a tilt: motors stopped for safety"));
                 Update(body, dt);
                 return;
             }

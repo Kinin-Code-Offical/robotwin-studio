@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using RobotTwin.CoreSim.Mechanics;
+using static System.FormattableString;
 
 namespace RobotTwin.CoreSim.Sandbox
 {
@@ -404,7 +405,10 @@ namespace RobotTwin.CoreSim.Sandbox
             string message = force > 0
                 ? $"{at.Pin} pinindeki kablo ({cable.Name}) {force:F1} N ile gerilip yuvasından çıktı; devre açıldı"
                 : $"{at.Pin} pinindeki kablo ({cable.Name}) yuvasından çıktı; devre açıldı";
-            Scene.Report(new PhysicsEvent(Scene.Time, at.ObjectId, PhysicsEventKind.Detached, message, force, true));
+            string english = force > 0
+                ? Invariant($"the cable ({cable.Name}) on pin {at.Pin} was pulled out of its socket by {force:F1} N; the circuit opened")
+                : Invariant($"the cable ({cable.Name}) on pin {at.Pin} came out of its socket; the circuit opened");
+            Scene.Report(new PhysicsEvent(Scene.Time, at.ObjectId, PhysicsEventKind.Detached, EventCodes.CableUnplugged, message, english, force, true));
         }
 
         /// <summary>Points of a cable's rope from end A to end B (world), or null when it has none.</summary>

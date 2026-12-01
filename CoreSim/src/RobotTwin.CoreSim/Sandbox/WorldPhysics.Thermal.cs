@@ -5,6 +5,7 @@ using RobotTwin.CoreSim.Analog;
 using RobotTwin.CoreSim.Analog.Devices;
 using RobotTwin.CoreSim.Analysis.Fem;
 using RobotTwin.CoreSim.Mechanics;
+using static System.FormattableString;
 
 namespace RobotTwin.CoreSim.Sandbox
 {
@@ -263,7 +264,8 @@ namespace RobotTwin.CoreSim.Sandbox
             l.BoilPending += kg;
             if (l.Boiling) return;
             l.Boiling = true;
-            Scene.Report(new PhysicsEvent(Scene.Time, l.Object.Id, PhysicsEventKind.Information, $"{l.Object.Name} ({kind.Name}) {l.BoilingPoint:0.#} °C'de kaynıyor", l.T, false));
+            Scene.Report(new PhysicsEvent(Scene.Time, l.Object.Id, PhysicsEventKind.Information, EventCodes.LiquidBoiling, $"{l.Object.Name} ({kind.Name}) {l.BoilingPoint:0.#} °C'de kaynıyor",
+                Invariant($"{l.Object.Name} ({EventCodes.En(kind.Name)}) is boiling at {l.BoilingPoint:0.#} °C"), l.T, false));
         }
 
         /// <summary>[shared] What has left a liquid as vapour, boiled or evaporated, leaves its surface a particle at a time.</summary>
@@ -730,8 +732,23 @@ namespace RobotTwin.CoreSim.Sandbox
                     "eriyor" => $"{o.Name} ({mat}) {n.T:0} °C: eriyor — bağlantıları artık tutmuyor",
                     _ => $"{o.Name} ({mat}) soğudu: {n.T:0} °C"
                 };
+                string matEn = EventCodes.En(mat);
+                string english = state switch
+                {
+                    "yumuşamaya yaklaşıyor" => Invariant($"{o.Name} ({matEn}) {n.T:0} °C: nearing its glass transition ({n.Material.GlassTransition:0} °C), its stiffness down to {n.Material.ModulusFactor(n.T) * 100:0} %"),
+                    "yumuşadı" => Invariant($"{o.Name} ({matEn}) {n.T:0} °C: past its glass transition and softened (stiffness {n.Material.ModulusFactor(n.T) * 100:0} %); its screwed and press-fit joints weakened"),
+                    "eriyor" => Invariant($"{o.Name} ({matEn}) {n.T:0} °C: melting — its joints no longer hold"),
+                    _ => Invariant($"{o.Name} ({matEn}) cooled: {n.T:0} °C")
+                };
+                string code = state switch
+                {
+                    "yumuşamaya yaklaşıyor" => EventCodes.MaterialSoftening,
+                    "yumuşadı" => EventCodes.MaterialSoftened,
+                    "eriyor" => EventCodes.MaterialMelting,
+                    _ => EventCodes.MaterialCooled
+                };
                 bool severe = state == "yumuşadı" || state == "eriyor";
-                Scene.Report(new PhysicsEvent(Scene.Time, o.Id, severe ? PhysicsEventKind.BodyBroken : PhysicsEventKind.Impact, msg, n.T, severe));
+                Scene.Report(new PhysicsEvent(Scene.Time, o.Id, severe ? PhysicsEventKind.BodyBroken : PhysicsEventKind.Impact, code, msg, english, n.T, severe));
                 n.State = state;
             }
 
@@ -743,7 +760,8 @@ namespace RobotTwin.CoreSim.Sandbox
                 if (state == "eriyor" && !n.Melted && sj.Enabled)
                 {
                     sj.Enabled = false;
-                    Scene.Report(new PhysicsEvent(Scene.Time, o.Id, PhysicsEventKind.JointBroken, $"{o.Name}: eriyen malzeme bağlantıyı bıraktı", n.T, true));
+                    Scene.Report(new PhysicsEvent(Scene.Time, o.Id, PhysicsEventKind.JointBroken, EventCodes.JointMelted, $"{o.Name}: eriyen malzeme bağlantıyı bıraktı",
+                        $"{o.Name}: the melting material let go of the joint", n.T, true));
                 }
             }
 

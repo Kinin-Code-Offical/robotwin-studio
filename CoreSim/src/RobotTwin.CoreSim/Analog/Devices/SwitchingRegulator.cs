@@ -1,4 +1,5 @@
 using System;
+using static System.FormattableString;
 
 namespace RobotTwin.CoreSim.Analog.Devices
 {
@@ -361,7 +362,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
             if (!_hot && Thermal.TemperatureC > ShutdownC)
             {
                 _hot = true;
-                ctx.Events.Add(new AnalogEvent(ctx.Time, Id, AnalogEventKind.Warning, $"ısıl kapanma: {Thermal.TemperatureC:F0} °C ({Losses:F1} W kayıp)"));
+                ctx.Events.Add(new AnalogEvent(ctx.Time, Id, AnalogEventKind.Warning, EventCodes.ConverterThermalShutdown,
+                    $"ısıl kapanma: {Thermal.TemperatureC:F0} °C ({Losses:F1} W kayıp)", Invariant($"thermal shutdown: {Thermal.TemperatureC:F0} °C ({Losses:F1} W lost)")));
                 ctx.RequestDiscontinuity();
             }
             else if (_hot && Thermal.TemperatureC < ShutdownC - 20)
@@ -371,7 +373,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
             }
 
             if (ctx.EnableDamage && !IsFailed && MaxInput > 0 && _vin > MaxInput * 1.15)
-                Fail(FailureMode.Short, $"giriş aşırı gerilimi {_vin:F1} V (en çok {MaxInput:G3} V): anahtar kısa devre oldu", ctx);
+                Fail(FailureMode.Short, EventCodes.ConverterOvervoltage, $"giriş aşırı gerilimi {_vin:F1} V (en çok {MaxInput:G3} V): anahtar kısa devre oldu",
+                    Invariant($"input overvoltage {_vin:F1} V (at most {MaxInput:G3} V): the switch failed short"), ctx);
         }
 
         public override void Report(ISignalSink sink)

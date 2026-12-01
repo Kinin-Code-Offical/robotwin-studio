@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using static System.FormattableString;
 
 namespace RobotTwin.CoreSim.Mechanics
 {
@@ -58,12 +59,14 @@ namespace RobotTwin.CoreSim.Mechanics
 
     public sealed class PhysicsEvent
     {
-        public PhysicsEvent(double time, string source, PhysicsEventKind kind, string message, double value, bool severe)
+        public PhysicsEvent(double time, string source, PhysicsEventKind kind, string code, string message, string english, double value, bool severe)
         {
             Time = time;
             Source = source;
             Kind = kind;
+            Code = code;
             Message = message;
+            English = english;
             Value = value;
             Severe = severe;
         }
@@ -71,7 +74,15 @@ namespace RobotTwin.CoreSim.Mechanics
         public double Time { get; }
         public string Source { get; }
         public PhysicsEventKind Kind { get; }
+
+        /// <summary>[api-olaylar] The event's permanent code (<see cref="EventCodes"/>).</summary>
+        public string Code { get; }
+
+        /// <summary>The message in Turkish (the app translates it with its language pack).</summary>
         public string Message { get; }
+
+        /// <summary>[api-olaylar] The message in English, its numbers in the invariant culture.</summary>
+        public string English { get; }
 
         /// <summary>Force (N) or torque (N·m) that caused the event.</summary>
         public double Value { get; }
@@ -1999,13 +2010,13 @@ namespace RobotTwin.CoreSim.Mechanics
             if (!b.Broken && force > b.BreakImpactForce)
             {
                 b.Broken = true;
-                Report(new PhysicsEvent(Time, b.Id, PhysicsEventKind.BodyBroken, $"kırıldı ({force:F0} N darbe)", force, true));
+                Report(new PhysicsEvent(Time, b.Id, PhysicsEventKind.BodyBroken, EventCodes.BodyBroken, $"kırıldı ({force:F0} N darbe)", Invariant($"broke ({force:F0} N impact)"), force, true));
             }
             else if (force > ImpactReportG * weight)
             {
                 if (_lastImpactReport.TryGetValue(b, out double last) && Time - last < 0.25) return;
                 _lastImpactReport[b] = Time;
-                Report(new PhysicsEvent(Time, b.Id, PhysicsEventKind.Impact, $"darbe {force:F1} N ({force / weight:F0} g) · {HitName(other)}", force, force > 4 * ImpactReportG * weight));
+                Report(new PhysicsEvent(Time, b.Id, PhysicsEventKind.Impact, EventCodes.Impact, $"darbe {force:F1} N ({force / weight:F0} g) · {HitName(other)}", Invariant($"impact {force:F1} N ({force / weight:F0} g) · {EventCodes.En(HitName(other))}"), force, force > 4 * ImpactReportG * weight));
             }
         }
 
@@ -2525,8 +2536,9 @@ namespace RobotTwin.CoreSim.Mechanics
                     j.Broken = true;
                     bool byForce = j.ForceFilter > j.BreakForce;
                     double value = byForce ? j.ForceFilter : j.TorqueFilter;
-                    Report(new PhysicsEvent(Time, j.Id, PhysicsEventKind.JointBroken,
-                        byForce ? $"bağlantı koptu ({value:F1} N)" : $"bağlantı koptu ({value:F2} N·m)", value, true));
+                    Report(new PhysicsEvent(Time, j.Id, PhysicsEventKind.JointBroken, EventCodes.JointBroken,
+                        byForce ? $"bağlantı koptu ({value:F1} N)" : $"bağlantı koptu ({value:F2} N·m)",
+                        byForce ? Invariant($"joint broke ({value:F1} N)") : Invariant($"joint broke ({value:F2} N·m)"), value, true));
                 }
             }
 

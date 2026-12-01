@@ -1,4 +1,5 @@
 using System;
+using static System.FormattableString;
 
 namespace RobotTwin.CoreSim.Analog.Devices
 {
@@ -336,9 +337,11 @@ namespace RobotTwin.CoreSim.Analog.Devices
                 double limit = IsLithium ? RunawayTempC : 95.0;
                 if (Thermal.TemperatureC >= limit)
                 {
-                    Fail(FailureMode.Open, IsLithium
+                    Fail(FailureMode.Open, IsLithium ? EventCodes.BatteryRunaway : EventCodes.BatteryOverheated, IsLithium
                         ? $"termal kaçak: {Thermal.TemperatureC:F0} °C, hücre alev aldı ({Math.Abs(Current):F1} A)"
-                        : $"aşırı ısındı ve sızdırdı ({Thermal.TemperatureC:F0} °C)", ctx);
+                        : $"aşırı ısındı ve sızdırdı ({Thermal.TemperatureC:F0} °C)", IsLithium
+                        ? Invariant($"thermal runaway: {Thermal.TemperatureC:F0} °C, the cell caught fire ({Math.Abs(Current):F1} A)")
+                        : Invariant($"overheated and leaked ({Thermal.TemperatureC:F0} °C)"), ctx);
                     StateOfCharge = 0.0;
                 }
             }
@@ -349,7 +352,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             StateOfCharge = AnalogMath.Clamp(StateOfCharge - deltaAh / CapacityAh, 0.0, 1.0);
             if (wasAlive && StateOfCharge <= 0.0)
             {
-                ctx.Events.Add(new AnalogEvent(ctx.Time, Id, AnalogEventKind.StateChange, "pil bitti"));
+                ctx.Events.Add(new AnalogEvent(ctx.Time, Id, AnalogEventKind.StateChange, EventCodes.BatteryEmpty, "pil bitti", "battery ran flat"));
                 ctx.RequestDiscontinuity();
             }
         }

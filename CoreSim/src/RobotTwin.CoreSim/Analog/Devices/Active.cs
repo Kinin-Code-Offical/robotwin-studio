@@ -1,4 +1,5 @@
 using System;
+using static System.FormattableString;
 
 namespace RobotTwin.CoreSim.Analog.Devices
 {
@@ -491,22 +492,25 @@ namespace RobotTwin.CoreSim.Analog.Devices
                 if (!_shutdown && hot)
                 {
                     _shutdown = true;
-                    ctx.Events.Add(new AnalogEvent(ctx.Time, Id, AnalogEventKind.Warning,
-                        $"ısıl kapanma: {Thermal.TemperatureC:F0} °C ({Power:F1} W)"));
+                    ctx.Events.Add(new AnalogEvent(ctx.Time, Id, AnalogEventKind.Warning, EventCodes.RegulatorThermalShutdown,
+                        $"ısıl kapanma: {Thermal.TemperatureC:F0} °C ({Power:F1} W)",
+                        Invariant($"thermal shutdown: {Thermal.TemperatureC:F0} °C ({Power:F1} W)")));
                     ctx.RequestDiscontinuity();
                 }
                 else if (_shutdown && cool)
                 {
                     _shutdown = false;
                     _stage.Mode = StageMode.Regulating;
-                    ctx.Events.Add(new AnalogEvent(ctx.Time, Id, AnalogEventKind.StateChange, "ısıl kapanmadan çıktı (soğudu, yeniden çalışıyor)"));
+                    ctx.Events.Add(new AnalogEvent(ctx.Time, Id, AnalogEventKind.StateChange, EventCodes.RegulatorThermalRecovered,
+                        "ısıl kapanmadan çıktı (soğudu, yeniden çalışıyor)", "out of thermal shutdown (cooled, running again)"));
                     ctx.RequestDiscontinuity();
                 }
             }
 
             if (ctx.EnableDamage && !IsFailed && MaxInputVoltage > 0.0 && Vin > MaxInputVoltage * 1.15)
             {
-                Fail(FailureMode.Short, $"giriş aşırı gerilimi {Vin:F1} V (en çok {MaxInputVoltage:G3} V), regülatör kısa devre oldu", ctx);
+                Fail(FailureMode.Short, EventCodes.RegulatorOvervoltage, $"giriş aşırı gerilimi {Vin:F1} V (en çok {MaxInputVoltage:G3} V), regülatör kısa devre oldu",
+                    Invariant($"input overvoltage {Vin:F1} V (at most {MaxInputVoltage:G3} V), the regulator failed short"), ctx);
             }
         }
 
@@ -831,7 +835,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
             AdvanceThermal(i * i * HotResistance, FrictionLoss + GearLoss, ctx.Dt, ctx.AmbientTempC);   // [motor-thermal]
             if (ctx.EnableDamage && !IsFailed && Thermal.TemperatureC > MaxWindingTempC)
             {
-                Fail(FailureMode.Open, $"sargı {Thermal.TemperatureC:F0} °C'de yandı ({Math.Abs(i):F2} A, motor zorlanıyor/kilitli olabilir)", ctx);
+                Fail(FailureMode.Open, EventCodes.MotorWindingBurnt, $"sargı {Thermal.TemperatureC:F0} °C'de yandı ({Math.Abs(i):F2} A, motor zorlanıyor/kilitli olabilir)",
+                    Invariant($"winding burnt out at {Thermal.TemperatureC:F0} °C ({Math.Abs(i):F2} A; the motor may be overloaded or stalled)"), ctx);
             }
         }
 
@@ -937,7 +942,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
             _no!.Closed = energized;
             _nc!.Closed = !energized;
             ctx.RequestDiscontinuity();
-            ctx.Events.Add(new AnalogEvent(ctx.Time, Id, AnalogEventKind.StateChange, energized ? "çekti" : "bıraktı"));
+            ctx.Events.Add(new AnalogEvent(ctx.Time, Id, AnalogEventKind.StateChange, energized ? EventCodes.RelayPulledIn : EventCodes.RelayReleased,
+                energized ? "çekti" : "bıraktı", energized ? "pulled in" : "released"));
         }
 
         public override void Report(ISignalSink sink)
@@ -1182,13 +1188,15 @@ namespace RobotTwin.CoreSim.Analog.Devices
             _heat += (power - _heat) * (1 - Math.Exp(-Math.Max(0, ctx.Dt) / ThermalTime));
             if (_heat > rated * 6.25)   // as hot as 2.5 × the rated current held
             {
-                Fail(FailureMode.Open, $"pin sürücüsü {Current * 1000.0:F0} mA ile yandı (mutlak sınır {AbsoluteMaxCurrent * 1000.0:F0} mA)", ctx);
+                Fail(FailureMode.Open, EventCodes.PinDriverBurnt, $"pin sürücüsü {Current * 1000.0:F0} mA ile yandı (mutlak sınır {AbsoluteMaxCurrent * 1000.0:F0} mA)",
+                    Invariant($"pin driver burnt out at {Current * 1000.0:F0} mA (absolute limit {AbsoluteMaxCurrent * 1000.0:F0} mA)"), ctx);
             }
             else if (_heat > rated && !_overRated)
             {
                 _overRated = true;
-                ctx.Events.Add(new AnalogEvent(ctx.Time, Id, AnalogEventKind.Warning,
-                    $"pin akımı {Math.Sqrt(_heat / r) * 1000.0:F0} mA, sınırı ({AbsoluteMaxCurrent * 1000.0:F0} mA) aşıyor"));
+                ctx.Events.Add(new AnalogEvent(ctx.Time, Id, AnalogEventKind.Warning, EventCodes.PinOvercurrent,
+                    $"pin akımı {Math.Sqrt(_heat / r) * 1000.0:F0} mA, sınırı ({AbsoluteMaxCurrent * 1000.0:F0} mA) aşıyor",
+                    Invariant($"pin current {Math.Sqrt(_heat / r) * 1000.0:F0} mA, past its limit ({AbsoluteMaxCurrent * 1000.0:F0} mA)")));
             }
             else if (_heat < rated * 0.8)
             {

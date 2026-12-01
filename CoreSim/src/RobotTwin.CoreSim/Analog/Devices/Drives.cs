@@ -1,4 +1,5 @@
 using System;
+using static System.FormattableString;
 
 namespace RobotTwin.CoreSim.Analog.Devices
 {
@@ -243,11 +244,13 @@ namespace RobotTwin.CoreSim.Analog.Devices
             if (!ctx.EnableDamage || IsFailed) return;
             if (Thermal.TemperatureC > 160.0)
             {
-                Fail(FailureMode.Short, $"MOSFET aşırı ısındı ({Thermal.TemperatureC:F0} °C) ve kısa devre oldu", ctx);
+                Fail(FailureMode.Short, EventCodes.DriverOverheated, $"MOSFET aşırı ısındı ({Thermal.TemperatureC:F0} °C) ve kısa devre oldu",
+                    Invariant($"MOSFET overheated ({Thermal.TemperatureC:F0} °C) and failed short"), ctx);
             }
             else if (Math.Abs(OutputCurrent) > CurrentRating * 4.0)
             {
-                Fail(FailureMode.Short, $"{Math.Abs(OutputCurrent):F1} A ile sürücü yandı (sınır {CurrentRating:G3} A)", ctx);
+                Fail(FailureMode.Short, EventCodes.DriverOvercurrent, $"{Math.Abs(OutputCurrent):F1} A ile sürücü yandı (sınır {CurrentRating:G3} A)",
+                    Invariant($"driver burnt out at {Math.Abs(OutputCurrent):F1} A (limit {CurrentRating:G3} A)"), ctx);
             }
         }
 

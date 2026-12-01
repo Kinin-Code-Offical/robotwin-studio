@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using RobotTwin.CoreSim.Analysis.Fem;
 using RobotTwin.CoreSim.Mechanics;
+using static System.FormattableString;
 
 namespace RobotTwin.CoreSim.Sandbox
 {
@@ -317,8 +318,9 @@ namespace RobotTwin.CoreSim.Sandbox
             if (!f.Yielded && best >= f.Yield && f.Yield > 0)
             {
                 f.Yielded = true;
-                Scene.Report(new PhysicsEvent(Scene.Time, it.Object.Id, PhysicsEventKind.Yielded,
+                Scene.Report(new PhysicsEvent(Scene.Time, it.Object.Id, PhysicsEventKind.Yielded, EventCodes.FlexYielded,
                     $"{it.Object.Name}: akma sınırı aşıldı, σeş {best / 1e6:0} MPa (akma {f.Yield / 1e6:0} MPa), kökten {where * 1000:0} mm",
+                    Invariant($"{it.Object.Name}: past its yield, σeq {best / 1e6:0} MPa (yield {f.Yield / 1e6:0} MPa), {where * 1000:0} mm from the root"),
                     best, true));
             }
         }

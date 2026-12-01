@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using RobotTwin.CoreSim.Analysis.Fem;
 using RobotTwin.CoreSim.Mechanics;
+using static System.FormattableString;
 
 namespace RobotTwin.CoreSim.Sandbox
 {
@@ -423,8 +424,9 @@ namespace RobotTwin.CoreSim.Sandbox
                         v.Ignited = true;
                         v.IgniterStart = Math.Max(at, Scene.Time - dt);
                         v.IgniterLeft = v.IgniterCharge;
-                        Scene.Report(new PhysicsEvent(Scene.Time, o.Id, PhysicsEventKind.Impact,
-                            $"{o.Name}: ateşleyici yandı ({v.IgniterCharge * 1000:0.00} g barut, {v.IgniterTime * 1000:0} ms)", 0, false));
+                        Scene.Report(new PhysicsEvent(Scene.Time, o.Id, PhysicsEventKind.Impact, EventCodes.IgniterFired,
+                            $"{o.Name}: ateşleyici yandı ({v.IgniterCharge * 1000:0.00} g barut, {v.IgniterTime * 1000:0} ms)",
+                            Invariant($"{o.Name}: igniter fired ({v.IgniterCharge * 1000:0.00} g of powder, {v.IgniterTime * 1000:0} ms)"), 0, false));
                     }
                 }
 
@@ -561,15 +563,18 @@ namespace RobotTwin.CoreSim.Sandbox
                             v.FirstLitReported = true;
                             int z = lit[0];
                             string where = z < gch.Zones / 3.0 ? "baş tarafında" : z >= 2 * gch.Zones / 3.0 ? "lüle tarafında" : "ortasında";
-                            Scene.Report(new PhysicsEvent(now, o.Id, PhysicsEventKind.Impact,
-                                $"{o.Name}: yakıt ({v.Grain!.Name}) {where} tutuştu, ateşleyiciden {(now - v.IgniterStart) * 1000:0.0} ms sonra", 0, false));
+                            string whereEn = z < gch.Zones / 3.0 ? "at its head end" : z >= 2 * gch.Zones / 3.0 ? "at its nozzle end" : "in its middle";
+                            Scene.Report(new PhysicsEvent(now, o.Id, PhysicsEventKind.Impact, EventCodes.GrainIgnited,
+                                $"{o.Name}: yakıt ({v.Grain!.Name}) {where} tutuştu, ateşleyiciden {(now - v.IgniterStart) * 1000:0.0} ms sonra",
+                                Invariant($"{o.Name}: the propellant ({EventCodes.En(v.Grain!.Name)}) caught fire {whereEn}, {(now - v.IgniterStart) * 1000:0.0} ms after the igniter"), 0, false));
                         }
 
                         if (!v.FlameSpreadReported && gch.LitFraction > 0.999)
                         {
                             v.FlameSpreadReported = true;
-                            Scene.Report(new PhysicsEvent(now, o.Id, PhysicsEventKind.Impact,
-                                $"{o.Name}: alev tüm yüzeye yayıldı ({(now - v.IgniterStart) * 1000:0.0} ms)", 0, false));
+                            Scene.Report(new PhysicsEvent(now, o.Id, PhysicsEventKind.Impact, EventCodes.FlameSpread,
+                                $"{o.Name}: alev tüm yüzeye yayıldı ({(now - v.IgniterStart) * 1000:0.0} ms)",
+                                Invariant($"{o.Name}: the flame covered the whole surface ({(now - v.IgniterStart) * 1000:0.0} ms)"), 0, false));
                         }
                     }
 
@@ -605,7 +610,7 @@ namespace RobotTwin.CoreSim.Sandbox
                     if (v.WaterVolume <= 1e-9 && !v.WaterOut && water)
                     {
                         v.WaterOut = true;
-                        Scene.Report(new PhysicsEvent(now, o.Id, PhysicsEventKind.Impact, $"{o.Name}: su bitti, hava çıkıyor", 0, false));
+                        Scene.Report(new PhysicsEvent(now, o.Id, PhysicsEventKind.Impact, EventCodes.WaterOut, $"{o.Name}: su bitti, hava çıkıyor", $"{o.Name}: out of water, air is leaving", 0, false));
                     }
 
                     if (v.U < 0) v.U = Math.Max(1e-9, v.GasMass) * v.Mix.Cv * 50;
@@ -625,15 +630,16 @@ namespace RobotTwin.CoreSim.Sandbox
                     if (v.Ignited && !c.EverLit && !v.IgnitionFailed && v.IgniterLeft <= 0 && Scene.Time > v.IgniterStart + v.IgniterTime + 0.3)
                     {
                         v.IgnitionFailed = true;
-                        Scene.Report(new PhysicsEvent(Scene.Time, o.Id, PhysicsEventKind.Impact,
-                            $"{o.Name}: ateşlenemedi — yakıt yüzeyi en çok {v.HottestSurface - 273.15:0} °C oldu, {v.Grain!.Name} {v.Grain.IgnitionTemperature - 273.15:0} °C'de tutuşur (ateşleyici {v.IgniterCharge * 1000:0.00} g)", 0, false));
+                        Scene.Report(new PhysicsEvent(Scene.Time, o.Id, PhysicsEventKind.Impact, EventCodes.IgnitionFailed,
+                            $"{o.Name}: ateşlenemedi — yakıt yüzeyi en çok {v.HottestSurface - 273.15:0} °C oldu, {v.Grain!.Name} {v.Grain.IgnitionTemperature - 273.15:0} °C'de tutuşur (ateşleyici {v.IgniterCharge * 1000:0.00} g)",
+                            Invariant($"{o.Name}: did not ignite — the propellant's surface reached at most {v.HottestSurface - 273.15:0} °C, {EventCodes.En(v.Grain!.Name)} ignites at {v.Grain.IgnitionTemperature - 273.15:0} °C (igniter {v.IgniterCharge * 1000:0.00} g)"), 0, false));
                     }
 
                     if (!c.EverLit) v.HottestSurface = Math.Max(v.HottestSurface, c.HottestUnlitSurface);
                     if (c.EverLit && c.BurnedOut && !v.BurnoutReported)
                     {
                         v.BurnoutReported = true;
-                        Scene.Report(new PhysicsEvent(Scene.Time, o.Id, PhysicsEventKind.Impact, $"{o.Name}: yakıt bitti", 0, false));
+                        Scene.Report(new PhysicsEvent(Scene.Time, o.Id, PhysicsEventKind.Impact, EventCodes.FuelOut, $"{o.Name}: yakıt bitti", $"{o.Name}: propellant burnt out", 0, false));
                     }
                 }
 
@@ -645,8 +651,9 @@ namespace RobotTwin.CoreSim.Sandbox
                     // Off the pad: the thrust has beaten the weight of everything joined to the motor.
                     v.LiftoffReported = true;
                     double weight = AssemblyMass(body) * Scene.Gravity.Length;
-                    Scene.Report(new PhysicsEvent(Scene.Time, o.Id, PhysicsEventKind.Impact,
-                        $"{o.Name}: rampadan kalktı — itki {v.Thrust:0.0} N, kalkan kütlenin ağırlığı {weight:0.0} N (itki/ağırlık {v.Thrust / Math.Max(1e-9, weight):0.0})", v.Thrust, false));
+                    Scene.Report(new PhysicsEvent(Scene.Time, o.Id, PhysicsEventKind.Impact, EventCodes.Liftoff,
+                        $"{o.Name}: rampadan kalktı — itki {v.Thrust:0.0} N, kalkan kütlenin ağırlığı {weight:0.0} N (itki/ağırlık {v.Thrust / Math.Max(1e-9, weight):0.0})",
+                        Invariant($"{o.Name}: left the pad — thrust {v.Thrust:0.0} N, weight of what lifted {weight:0.0} N (thrust/weight {v.Thrust / Math.Max(1e-9, weight):0.0})"), v.Thrust, false));
                 }
 
                 ImpingeJet(v, nozzleW, axisW, dt);
@@ -661,8 +668,9 @@ namespace RobotTwin.CoreSim.Sandbox
                 if (!v.Burst && v.Pressure - pa > v.BurstGauge)
                 {
                     v.Burst = true;
-                    Scene.Report(new PhysicsEvent(Scene.Time, o.Id, PhysicsEventKind.BodyBroken,
-                        $"{o.Name} patladı: {(v.Pressure - pa) / 1e5:0.0} bar (çeper dayanımı {v.BurstGauge / 1e5:0.0} bar)", v.Pressure - pa, true));
+                    Scene.Report(new PhysicsEvent(Scene.Time, o.Id, PhysicsEventKind.BodyBroken, EventCodes.VesselBurst,
+                        $"{o.Name} patladı: {(v.Pressure - pa) / 1e5:0.0} bar (çeper dayanımı {v.BurstGauge / 1e5:0.0} bar)",
+                        Invariant($"{o.Name} burst: {(v.Pressure - pa) / 1e5:0.0} bar (the wall holds {v.BurstGauge / 1e5:0.0} bar)"), v.Pressure - pa, true));
                 }
             }
         }
