@@ -309,7 +309,7 @@ namespace RobotWin.Studio.Pages
 
         private void Esp32RadioSection(WorldObject o)
         {
-            Inspector.Children.Add(Caption("Radyo (Wi-Fi / BLE / Bluetooth)"));
+            Inspector.Children.Add(Shell.Maturity.Heading(Caption("Radyo (Wi-Fi / BLE / Bluetooth)"), "yayılım ve RSSI modeli bir ölçümle karşılaştırılmadı; protokoller ve paket akışı sınandı."));   // [d21-3]
             Inspector.Children.Add(LiveText());
             if (o.Kind == WorldObjectKind.Component)
             {

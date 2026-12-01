@@ -2146,7 +2146,8 @@ asamalar:
     ayrinti: Doğrulama sayfası ve ESP32 tablosu neyin sınandığını gösteriyor; özellik başına 'doğrulandı / deneysel' işareti belgede ve arayüzde yok.
     alan: Belgeler
     oncelik: P1
-    durum: kismen
+    durum: bitti
+    tarih: 2026-12-01
     dis: '21.3'
     kanit: '12-dogrulama.md (doğrulananlar); 04-kod.md:260 (ESP32: nasıl denendi, bilinen sınır)'
   - id: r-ornekler

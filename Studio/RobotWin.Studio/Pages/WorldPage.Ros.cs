@@ -13,7 +13,7 @@ namespace RobotWin.Studio.Pages
 
         private void RosPalette()
         {
-            Palette.Children.Add(Caption("ROS 2 (rosbridge)"));
+            Palette.Children.Add(Shell.Maturity.Heading(Caption("ROS 2 (rosbridge)"), "köprü rosbridge protokolüne göre yazılan bir sunucuyla sınandı, gerçek bir ROS 2 kurulumuyla değil."));   // [d21-3]
             var ros = _session.Ros;
             bool on = ros != null && ros.Connected;
             if (!on)

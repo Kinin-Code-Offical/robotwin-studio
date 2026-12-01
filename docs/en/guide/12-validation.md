@@ -12,6 +12,29 @@ Every solver in RobotWin Studio is checked against problems with a known answer:
 
 To run the tests yourself: `dotnet test RobotWinStudio.sln`. Each test prints what it measured. In the app this chapter opens from the command palette (**Validation report**) and from the reliability section of a part's static analysis.
 
+## Where each feature stands
+
+Every feature stands in one of three states. **Validated:** compared with problems whose answer is known (an analytical solution, a published benchmark, a datasheet) within an acceptance limit checked in CI; these are the sections below. **Tested:** its function is covered by automated tests, not compared number by number with a reference. **Experimental:** it works but has not been compared with the real thing or a measurement; in the app a yellow **experimental** tag stands beside it and its tooltip says what is missing.
+
+| Feature | State | Evidence |
+| --- | --- | --- |
+| Rigid bodies, joints, welds, flexible bodies | Validated | Section 1 |
+| Stress analysis (FEM) | Validated | Section 2 |
+| Heat | Validated | Section 3 |
+| Aerodynamics and flight | Validated | Section 4 |
+| Flow (CFD) | Validated | Section 5 |
+| Liquids | Validated | Section 6 |
+| Gas, rockets, hydraulics | Validated | Section 7 |
+| Circuits, electromechanical parts, sensors | Validated | Section 8 |
+| AVR (Arduino Uno, Nano) emulation | Validated | `ArduinoCompatTests` (cycle-counted, the real compiler's output) |
+| ESP32 hardware-compatible mode | Tested | `Esp32EmulatedBoardTests`, `Esp32SocPeripheralTests` |
+| PLC (Structured Text, ladder), HMI | Tested | `StructuredTextTests`, `LadderTests`, `PlcWorldTests`, `HmiCheckTests` |
+| Modbus, OPC UA | Tested | `ModbusTests`, `OpcUaTests` |
+| FMU co-simulation | Tested | `FmuTests` |
+| The timing of the ESP32, Pico and STM32 fast simulation | Experimental | the code runs natively; no instruction-level timing |
+| Radio propagation and RSSI | Experimental | `Esp32RadioTests` test the protocol; the propagation is not compared with a measurement |
+| ROS 2 bridge | Experimental | `RosBridgeTests` against a server written to the rosbridge protocol; not tried with a real ROS 2 |
+
 ## 1. Mechanics (rigid bodies, joints, welds)
 
 | Measurement | Theory / reference | Simulation | Absolute error | Relative error | Tolerance |

@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Where each feature stands:** the validation page lists every feature as validated against references, tested for function, or experimental, with its tests; in the app a yellow "experimental" tag with the reason stands beside the ROS 2 bridge and the radio, and the fast simulation's badge says its instruction timing is experimental.
 - **The collision shape against the model, in numbers:** a model's or a part's inspector says which shape the physics collides (convex hull, box, sphere, cylinder), its volume as a share of the model's, and the share of the box a headless run uses without baked geometry.
 - **The unit of an STL, OBJ or PLY is asked:** before such a file is imported (in Part or into the World) a small window asks for its unit, shows the size each unit gives, suggests the one that gives a plausible size and warns when the part would be under a millimetre or over 20 metres; an OBJ exported in millimetres no longer comes in as a 50 m part.
 - **An unbalanced rotor measured:** a disc with 10 g stuck 50 mm off its axis shakes the sprung, damped frame it turns in as a forced oscillator does, below, at and above resonance, within 0.5 % of theory; at and below resonance the motor's work goes into the damper (d20-4).

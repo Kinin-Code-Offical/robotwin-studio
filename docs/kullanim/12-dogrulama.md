@@ -12,6 +12,29 @@ RobotWin Studio'daki her çözücü, sonucu bilinen problemlerle sınanır: anal
 
 Testleri kendiniz çalıştırmak için: `dotnet test RobotWinStudio.sln`. Her test ölçtüğü değeri çıktısına yazar. Uygulamada bu bölüm komut paletinden (**Doğrulama raporu**) ve parçanın statik analizindeki güvenilirlik bölümünden açılır.
 
+## Özelliklerin durumu
+
+Her özellik üç durumdan birindedir. **Doğrulandı:** sonucu bilinen problemlerle (analitik çözüm, yayımlanmış kıyaslama, datasheet) karşılaştırılır, kabul sınırı CI'da denetlenir; aşağıdaki bölümler bunlardır. **Sınandı:** işlevi otomatik testlerle sınanır, bir referansla sayı sayı karşılaştırılmaz. **Deneysel:** çalışır, ama gerçeğiyle ya da bir ölçümle karşılaştırılmadı; uygulamada yanında sarı bir **deneysel** işareti durur ve ipucu neyin eksik olduğunu söyler.
+
+| Özellik | Durum | Kanıt |
+| --- | --- | --- |
+| Katı cisim, eklemler, kaynaklar, esnek gövdeler | Doğrulandı | Bölüm 1 |
+| Gerilme analizi (FEM) | Doğrulandı | Bölüm 2 |
+| Isı | Doğrulandı | Bölüm 3 |
+| Aerodinamik ve uçuş | Doğrulandı | Bölüm 4 |
+| Akış (CFD) | Doğrulandı | Bölüm 5 |
+| Sıvılar | Doğrulandı | Bölüm 6 |
+| Gaz, roket, hidrolik | Doğrulandı | Bölüm 7 |
+| Devre, elektromekanik parçalar, sensörler | Doğrulandı | Bölüm 8 |
+| AVR (Arduino Uno, Nano) emülasyonu | Doğrulandı | `ArduinoCompatTests` (çevrim sayımlı, gerçek derleyicinin çıktısı) |
+| ESP32 donanım uyumlu mod | Sınandı | `Esp32EmulatedBoardTests`, `Esp32SocPeripheralTests` |
+| PLC (Yapısal Metin, merdiven), HMI | Sınandı | `StructuredTextTests`, `LadderTests`, `PlcWorldTests`, `HmiCheckTests` |
+| Modbus, OPC UA | Sınandı | `ModbusTests`, `OpcUaTests` |
+| FMU eş benzetimi | Sınandı | `FmuTests` |
+| ESP32, Pico ve STM32 hızlı simülasyonun zamanlaması | Deneysel | kod yerelde çalışır; komut düzeyinde zamanlama yok |
+| Radyo yayılımı ve RSSI | Deneysel | `Esp32RadioTests` protokolü sınar; yayılım bir ölçümle karşılaştırılmadı |
+| ROS 2 köprüsü | Deneysel | `RosBridgeTests` rosbridge protokolüne göre yazılmış bir sunucuyla; gerçek ROS 2 ile denenmedi |
+
 ## 1. Mekanik (katı cisim, eklemler, kaynaklar)
 
 | Ölçüm | Teori / referans | Simülasyon | Mutlak hata | Bağıl hata | Kabul sınırı |
