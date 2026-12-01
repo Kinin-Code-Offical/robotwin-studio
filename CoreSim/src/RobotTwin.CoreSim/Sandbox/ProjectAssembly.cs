@@ -163,7 +163,7 @@ namespace RobotTwin.CoreSim.Sandbox
 
             bool usePcb = UsePcb(form, sch, report);
             source.UsedPcb = usePcb;
-            var onBoard = OnBoard(sch, usePcb);
+            var onBoard = OnBoard(sch, usePcb, library);
             var board = usePcb ? AddBoard(w, package, library, onBoard, sourcePath, new WorldPose()) : null;
             var loose = new Dictionary<string, WorldObject>(StringComparer.OrdinalIgnoreCase);
             var ordered = PhysicalParts(sch, library).Where(p => !onBoard.Contains(p.RefDes))
@@ -213,7 +213,7 @@ namespace RobotTwin.CoreSim.Sandbox
             source.Title = TitleOf(sch);
             bool usePcb = UsePcb(source.Form, sch, report);
             source.UsedPcb = usePcb;
-            var onBoard = OnBoard(sch, usePcb);
+            var onBoard = OnBoard(sch, usePcb, library);
             var mine = w.Objects.Where(o => IsFrom(o, pid) || BoardProject(w, o) == pid).ToList();
 
             // ---- the board: the current PCB and code (or gone, now that nothing is placed on it)
@@ -686,8 +686,24 @@ namespace RobotTwin.CoreSim.Sandbox
             return has;
         }
 
-        private static HashSet<string> OnBoard(Schematic sch, bool usePcb) =>
-            new HashSet<string>(usePcb ? sch.Board!.Components.Select(c => c.RefDes) : Enumerable.Empty<string>(), StringComparer.OrdinalIgnoreCase);
+        private static HashSet<string> OnBoard(Schematic sch, bool usePcb, PartLibrary library) =>
+            new HashSet<string>(usePcb
+                ? sch.Board!.Components.Select(c => c.RefDes).Where(r => !(sch.FindPart(r) is { } p && library.Find(p.PartId) is { } d && OffBoard(d)))
+                : Enumerable.Empty<string>(), StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>
+        /// [k35] A part that does not sit on a PCB even when the PCB has a footprint for it (where its leads are soldered or
+        /// plugged): a motor, a servo, a module, a bench supply, a battery other than a coin cell. In the Montaj it is a body
+        /// of its own, cabled to the board at those pads, and the board carries no copy of it (before, a PCB with such a
+        /// footprint put the whole project into one object).
+        /// </summary>
+        public static bool OffBoard(PartDefinition def)
+        {
+            if (def.Symbol is SymbolKind.Motor or SymbolKind.Servo or SymbolKind.Module or SymbolKind.BenchSupply) return true;
+            if (def.Symbol != SymbolKind.Battery) return false;
+            string name = (def.Id + " " + def.Name).ToLowerInvariant();
+            return !(name.Contains("cr20") || name.Contains("cr12") || name.Contains("cr16") || name.Contains("coin") || name.Contains("düğme"));
+        }
 
         private static bool IsFrom(WorldObject o, string pid) =>
             o.ProjectRef != null && o.ProjectRef.StartsWith(pid + "/", StringComparison.OrdinalIgnoreCase);
@@ -705,6 +721,7 @@ namespace RobotTwin.CoreSim.Sandbox
             var copy = ProjectPackage.FromBytes(package.ToBytes());
             copy.Montaj = null;
             copy.Schematic.Parts.RemoveAll(p => !onBoard.Contains(p.RefDes) && library.Find(p.PartId) is { } d && !IsVirtual(d));
+            copy.Schematic.Board?.Components.RemoveAll(c => !onBoard.Contains(c.RefDes) && copy.Schematic.FindPart(c.RefDes) == null);   // [k35]
             return copy;
         }
 

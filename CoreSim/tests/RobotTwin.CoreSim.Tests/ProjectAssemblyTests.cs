@@ -130,6 +130,35 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         [Fact]
+        public void APcbWithEveryFootprintStillHasItsMotorsAndBatteryApart()
+        {
+            // [k35] every part of the project given a footprint on its PCB, motors, battery and sonar module too: those are
+            // bodies of their own in the Montaj, cabled to the board, and the board carries no copy of them
+            var sch = VehicleTemplates.ObstacleAvoider(Lib);
+            sch.Assembly = null;
+            sch.Board ??= new BoardDocument();
+            sch.Board.Components.Clear();
+            foreach (var p in sch.Parts.Where(p => Lib.Find(p.PartId) is { } d && d.Symbol != SymbolKind.Ground)) sch.Board.Components.Add(new BoardComponent { RefDes = p.RefDes });
+            var w = ProjectAssembly.Build(new ProjectPackage { Schematic = sch }, Lib);
+            var board = Assert.Single(w.Objects, o => o.Kind == WorldObjectKind.Board);
+            var onBoard = w.FindDesign(board.DesignId)!.Package.Schematic;
+            var apart = sch.Parts.Where(p => Lib.Find(p.PartId) is { } d && ProjectAssembly.OffBoard(d)).Select(p => p.RefDes).ToList();
+            _out.WriteLine("apart: " + string.Join(", ", apart));
+            Assert.Contains(apart, r => Lib.Find(sch.FindPart(r)!.PartId)!.Symbol == SymbolKind.Motor);
+            Assert.Contains(apart, r => Lib.Find(sch.FindPart(r)!.PartId)!.Symbol == SymbolKind.Battery);
+            foreach (var r in apart)
+            {
+                Assert.Null(onBoard.FindPart(r));
+                Assert.DoesNotContain(onBoard.Board!.Components, c => c.RefDes == r);
+                var body = Assert.Single(w.Objects, o => o.Kind == WorldObjectKind.Component && o.Name.StartsWith(r + " ", StringComparison.Ordinal));
+                Assert.Contains(w.Cables, c => (c.A.ObjectId == body.Id && c.B.ObjectId == board.Id) || (c.B.ObjectId == body.Id && c.A.ObjectId == board.Id));
+            }
+
+            var wc = WorldCompiler.Compile(w, Lib, c => c.Length);
+            Assert.DoesNotContain(wc.Compiled.Warnings, x => x.Contains("pini bulamadı"));
+        }
+
+        [Fact]
         public void ARoverProjectIsPutTogetherOnItsChassisInItsArena()
         {
             var sch = VehicleTemplates.ObstacleAvoider(Lib);

@@ -2834,10 +2834,12 @@ asamalar:
     ayrinti: PCB'li proje Montaj'da tek nesneye iniyor. Motor, pil ve modüller kartta konnektör olarak kalmalı, Montaj'da kabloyla bağlı ayrı gövde olmalı.
     alan: Devre ve PCB
     oncelik: P1
-    durum: yapilacak
+    durum: bitti
     kaynak: K35
     dis: '7.4'
-    not: '0.9''dan taşındı: kartın konnektörleri ile montajdaki ayrı gövdeler arasındaki bağ, 0.11''in kopyalar yerine bağlantılar hedefinin parçası.'
+    tarih: 2026-12-02
+    kanit: CoreSim/src/RobotTwin.CoreSim/Sandbox/ProjectAssembly.cs (OffBoard), CoreSim/tests/RobotTwin.CoreSim.Tests/ProjectAssemblyTests.cs (APcbWithEveryFootprintStillHasItsMotorsAndBatteryApart)
+    not: '0.9''dan taşındı: kartın konnektörleri ile montajdaki ayrı gövdeler arasındaki bağ, 0.11''in kopyalar yerine bağlantılar hedefinin parçası. 2 Aralık: PCB''de ayak izleri olsa da motor, servo, modül, tezgâh kaynağı ve düğme pil dışındaki piller Montaj''da kendi gövdeleri, karta o pedlerden kabloyla bağlı; kartın kopyası onları taşımıyor (ne şemada ne kart yerleşiminde), böylece iki kez görünmüyor ve iki kez simüle edilmiyor.'
   - id: l1-l2
     baslik: Robot test dünyasına, kart kaynağına bağlı
     ayrinti: Montaj dünyaya konamıyor; dünyadaki kart projenin kopyası ve kaynağı hiç okunmuyor. Robot bağlı bir örnek olarak dünyaya konmalı, kart kaynağından güncellenmeli.
