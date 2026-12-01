@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **A real recording beside the simulation (`analysis.compare`):** a real robot's recording (CSV) set against the last analysis's channels on the recording's own times: the offset, the RMS and largest error and when it came, the correlation and the lag (by cross-correlation), judged by a tolerance per column, with comparison tables, `report.md` and `junit.xml`. A sensor 20 ms late comes out 19.95 ms late. Python `compare_recording()`, MCP `compare_recording`.
 - **Notifications:** the newest in the bottom-right corner, going by itself (a warning or an error stays 15 s, one with an action 10 s), with its action and a close button; the bell in the status bar counts those not seen, coloured by the worst, and lists the last 200 with their times and the actions that can still be taken. Failures (could not save, open, write …) come as red notifications too, and the project check's and the PCB update's banner moved into them.
 - **Undo instead of asking:** deleting in the circuit or on the PCB offers Undo in its notification (while it is still the last change); deleting a workspace and taking a project out of the Montaj no longer ask first, their notification takes them back. Deleting from disk still asks.
 - **Undo says what it undoes:** in the circuit and the PCB each step keeps the change's own words, the status bar says "Undone: R3 placed", and the undo and redo buttons' tips and the Edit menu say what they would undo and redo.

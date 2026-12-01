@@ -3679,7 +3679,10 @@ asamalar:
     ayrinti: 'Gerçek robotun kaydı (CSV, rosbag2, seri günlük) yüklenir, simülasyonun kaydıyla aynı zaman çizelgesinde üst üste çizilir; kanal kanal sapma, gecikme ve hata raporu (HTML ve JUnit).'
     alan: Gerçek donanım
     oncelik: P1
-    durum: yapilacak
+    durum: kismen
+    tarih: 2026-12-02
+    kanit: CoreSim/src/RobotTwin.CoreSim/Analysis/Reports/RecordingComparison.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/RecordingComparisonTests.cs
+    not: 'Erken geldi: analysis.compare gerçek bir kaydı (CSV) son analizin kanallarıyla kaydın kendi zamanlarında karşılaştırır: sapma, RMS ve en büyük hata (ne zaman), RMS/aralık, korelasyon, çapraz korelasyonla gecikme; sütun başına toleransla karar, comparison CSV''leri, report.md ve junit.xml. Python compare_recording(), MCP compare_recording. 20 ms geç gelen bir sensörün gecikmesi 19,95 ms, 3 mm''lik kayması 3 mm çıkıyor. Kalan: rosbag2 ve seri günlükten okumak, HTML raporda üst üste grafik.'
   - id: ikiz-kalibrasyon
     baslik: 'Ölçüme göre parametre kalibrasyonu'
     ayrinti: 'Gerçek kayda en yakın simülasyonu veren parametreler (sürtünme, kütle, motor sabitleri, sensör gecikmesi) deney altyapısıyla en küçük kareler ya da Bayes araması ile bulunur; bulunan değerler ve belirsizlikleri rapora yazılır.'

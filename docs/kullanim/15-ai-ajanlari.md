@@ -61,6 +61,7 @@ sorunu yeniden üretir, nedenini bulur ve kaydedilen durumdan bir düzeltmeyi de
 | Önce ne olduğunu birkaç satırda okumak | `analysis.summary` (arızalar ve en olası nedenleri, uyarılar, geçilen sınırlar) | `run_summary` |
 | Raporlarını almak | `analysis.report`, `analysis.export` (HTML ya da JSON) | `analysis_report`, `export_report` |
 | Deney yapmak | `experiment.run` | `run_experiment` |
+| Gerçek robotun kaydını simülasyonun yanına koymak (sapma, hata, gecikme, karar) | `analysis.compare` | `compare_recording` |
 | Bir kartın kodunu değiştirip derlemek, dünyada sınamak | `firmware.build` (satır satır iletiler), sonra `experiment.run` (`junit.xml`) | `build_firmware`, `run_experiment` |
 | JSON olarak yazılmış bir görevde politika eğitmek (dünya, gözlemler, eylemler, ödül, başarı) | Python `robotwin.task.load_task`, `evaluate` | – |
 | Sınırlar ve ölçütler içinde en iyi tasarım değerlerini bulmak | `experiment.optimize` | `optimize_design` |

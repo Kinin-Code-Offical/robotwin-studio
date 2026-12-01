@@ -25,6 +25,7 @@ namespace RobotTwin.CoreSim.Automation
         private void AddAnalysisMethods()
         {
             Add("analysis.run", "{seconds=2, accuracy: fast|standard|fine|reference = standard, rate=200, stress?: bool | [id], thermal?: bool | [id], firmware?} → özet", RunAnalysis);
+            Add("analysis.compare", "{path (.csv), time_column=time, channels: {column: channel}, tolerance?: {column: rms}, offset_s?, max_lag_s=0.5, out?} → {passed, channels:[{column, channel, samples, bias, rms, max_error, max_error_time, nrms, correlation, lag_s, tolerance, passed}], files}", CompareRecording);
             Add("analysis.channels", "{prefix?, group?, max=2000} → [{name, label, unit, group, count}]", p =>
             {
                 var r = AnalysisOrThrow();
@@ -256,6 +257,56 @@ namespace RobotTwin.CoreSim.Automation
                     return (JsonNode)o;
                 }).ToArray()),
                 ["text"] = s.Text(turkish),
+            };
+        }
+
+        /// <summary>
+        /// [ikiz-kayit] A real robot's recording (CSV) beside the last analysis: each column against its channel on the
+        /// recording's own times (Analysis/Reports/RecordingComparison), with the offset, errors, correlation and lag, judged
+        /// by a tolerance per column; comparison CSVs, report.md and junit.xml when asked.
+        /// </summary>
+        private JsonNode CompareRecording(JsonObject? p)
+        {
+            var r = AnalysisOrThrow();
+            string path = SafePath(J.ReqStr(p, "path"), ".csv", ".tsv", ".txt");
+            if (!File.Exists(path)) throw ApiException.Missing("file", path);
+            if (!(J.Get(p, "channels") is JsonObject map) || map.Count == 0)
+                throw ApiException.BadParam("channels", "the recording's columns and the channels to set them beside: {\"z\": \"body/O1/pz\"}");
+            var channels = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var kv in map)
+                channels[kv.Key] = kv.Value is JsonValue v && v.TryGetValue(out string? name) && name!.Length > 0 ? name : throw ApiException.BadParam("channels." + kv.Key, "a channel's name");
+            var tolerances = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+            if (J.Get(p, "tolerance") is JsonObject tol)
+                foreach (var kv in tol)
+                    tolerances[kv.Key] = J.TryNumber(kv.Value, out double d) && d >= 0 ? d : throw ApiException.BadParam("tolerance." + kv.Key, "an RMS (≥ 0) in the channel's unit");
+            List<ChannelComparison> rows;
+            try
+            {
+                var recording = RecordingComparison.ReadCsv(File.ReadAllText(path));
+                rows = RecordingComparison.Compare(r.Channels, recording, J.Str(p, "time_column") ?? "time", channels, tolerances,
+                    J.Num(p, "offset_s", -1e6, 1e6) ?? 0, J.Num(p, "max_lag_s", 0, 600) ?? 0.5);
+            }
+            catch (ArgumentException ex)
+            {
+                throw ApiException.BadParam("path", ex.Message);
+            }
+            catch (KeyNotFoundException ex)
+            {
+                throw ApiException.Missing("channel", ex.Message);
+            }
+
+            var files = J.Str(p, "out") is { } o ? RecordingComparison.Save(rows, SafePath(o), r.WorldTitle.Length > 0 ? r.WorldTitle : "Recording") : null;
+            return new JsonObject
+            {
+                ["passed"] = rows.Any(x => x.Passed != null) ? rows.All(x => x.Passed != false) : null,
+                ["channels"] = new JsonArray(rows.Select(x => (JsonNode)new JsonObject
+                {
+                    ["column"] = x.Column, ["channel"] = x.Channel, ["unit"] = x.Unit, ["samples"] = x.Samples,
+                    ["bias"] = J.N(x.Bias), ["rms"] = J.N(x.Rms), ["max_error"] = J.N(x.MaxError), ["max_error_time"] = J.N(x.MaxErrorTime),
+                    ["nrms"] = J.N(x.NormalisedRms), ["correlation"] = J.N(x.Correlation), ["lag_s"] = J.N(x.Lag),
+                    ["tolerance"] = J.N(x.Tolerance), ["passed"] = x.Passed,
+                }).ToArray()),
+                ["files"] = files != null ? J.Strs(files) : null,
             };
         }
 

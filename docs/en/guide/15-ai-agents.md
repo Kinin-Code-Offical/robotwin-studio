@@ -61,6 +61,7 @@ report with its video, `diagnose` reproduces a problem, finds its cause and test
 | Read what happened first, in a few lines | `analysis.summary` (failures with their likeliest cause, warnings, limits passed) | `run_summary` |
 | Get its reports | `analysis.report`, `analysis.export` (HTML or JSON) | `analysis_report`, `export_report` |
 | Run an experiment | `experiment.run` | `run_experiment` |
+| Set a real robot's recording beside the simulation (offset, error, lag, verdict) | `analysis.compare` | `compare_recording` |
 | Change a board's code, build it, test it in the world | `firmware.build` (messages by line), then `experiment.run` (`junit.xml`) | `build_firmware`, `run_experiment` |
 | Train a policy on a task written as JSON (world, observations, actions, reward, success) | Python `robotwin.task.load_task`, `evaluate` | – |
 | Find the best design values within bounds and criteria | `experiment.optimize` | `optimize_design` |

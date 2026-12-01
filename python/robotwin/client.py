@@ -343,6 +343,17 @@ class RobotWinClient:
         """The last analysis told by rules: headline, failures in order with what came just before each, warnings, limits passed, the numbers worth knowing; ``text`` holds it in lines."""
         return self.call("analysis.summary", language=language, max_notes=max_notes)
 
+    def compare_recording(self, path: str, channels: Dict[str, str], tolerance: Optional[Dict[str, float]] = None,
+                          time_column: str = "time", offset_s: float = 0.0, max_lag_s: float = 0.5, out: Optional[str] = None) -> dict:
+        """A real robot's recording (CSV: a time column and measured quantities) beside the last analysis: for each column
+        {column: channel}, the bias, RMS and largest error, correlation and lag, judged by its tolerance (RMS)."""
+        params: Dict[str, Any] = {"path": path, "channels": dict(channels), "time_column": time_column, "offset_s": offset_s, "max_lag_s": max_lag_s}
+        if tolerance:
+            params["tolerance"] = dict(tolerance)
+        if out:
+            params["out"] = out
+        return self.call("analysis.compare", **params)
+
     def report(self, *kinds: str) -> dict:
         """The render's reports of the last analysis (motion, joints, contacts, fatigue, spectrum, energy, power; all without kinds)."""
         return self.call("analysis.report", **({"kinds": list(kinds)} if kinds else {}))
