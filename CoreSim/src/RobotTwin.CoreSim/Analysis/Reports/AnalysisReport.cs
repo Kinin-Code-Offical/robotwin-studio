@@ -213,8 +213,8 @@ namespace RobotTwin.CoreSim.Analysis.Reports
         }
 
         /// <summary>
-        /// [api-deney] A sheet or card falling free (Mechanics/PlateAero): the lift and drag its air gave, how far it leaned
-        /// from lying flat and its angle of attack over the fall.
+        /// [api-deney] A sheet or card falling free (Mechanics/PlateAero): the lift and drag its air gave, the cushion of air
+        /// squeezed under it as it nears the floor, how far it leaned from lying flat and its angle of attack over the fall.
         /// </summary>
         private static void PlateSection(Page p, AnalysisResult r)
         {
@@ -232,9 +232,11 @@ namespace RobotTwin.CoreSim.Analysis.Reports
                 var lift = store.Find("aero/" + id + "/plate-lift")?.ToArray();
                 var drag = store.Find("aero/" + id + "/plate-drag")?.ToArray();
                 var alpha = store.Find("aero/" + id + "/plate-alpha")?.ToArray();
+                var cushion = store.Find("aero/" + id + "/plate-cushion")?.ToArray();
                 var forces = new List<(string, double[])>();
                 if (lift != null) forces.Add((name + " · " + p.T("kaldırma", "lift"), lift));
                 if (drag != null) forces.Add((name + " · " + p.T("sürükleme", "drag"), drag));
+                if (cushion != null && cushion.Any(v => v > 0)) forces.Add((name + " · " + p.T("altındaki hava yastığı", "air cushion under it"), cushion));
                 if (forces.Count > 0) p.Chart(time, forces, "N");
                 // its tilt from lying flat, from the recorded orientation: its own up's height is 1 − 2(qx² + qy²)
                 double[]? tilt = null;
@@ -251,11 +253,11 @@ namespace RobotTwin.CoreSim.Analysis.Reports
                 if (alpha != null) angles.Add((name + " · " + p.T("hücum açısı", "angle of attack"), alpha));
                 if (angles.Count > 0) p.Chart(time, angles, "°");
                 static double Max(double[]? a) => a == null ? double.NaN : a.Where(v => v - v == 0).DefaultIfEmpty(double.NaN).Max();
-                table.Add(new[] { name, p.N(Max(lift), "0.####"), p.N(Max(drag), "0.####"), p.N(Max(tilt), "0.#"), p.N(Max(alpha?.Select(Math.Abs).ToArray()), "0.#") });
+                table.Add(new[] { name, p.N(Max(lift), "0.####"), p.N(Max(drag), "0.####"), p.N(Max(cushion), "0.####"), p.N(Max(tilt), "0.#"), p.N(Max(alpha?.Select(Math.Abs).ToArray()), "0.#") });
             }
 
             p.Table(new[] { p.T("Plaka", "Plate"), p.T("En büyük kaldırma (N)", "Top lift (N)"), p.T("En büyük sürükleme (N)", "Top drag (N)"),
-                p.T("En büyük eğim (°)", "Largest tilt (°)"), p.T("En büyük hücum açısı (°)", "Largest angle of attack (°)") }, table);
+                p.T("En büyük hava yastığı (N)", "Top air cushion (N)"), p.T("En büyük eğim (°)", "Largest tilt (°)"), p.T("En büyük hücum açısı (°)", "Largest angle of attack (°)") }, table);
         }
 
         private static void JointsSection(Page p, AnalysisResult r)

@@ -45,9 +45,9 @@ def main(out: str) -> int:
             values = ", ".join(f"{k} {v:.3g}" if v is not None else f"{k} –" for k, v in run["values"].items())
             print(run["levels"], values, "passed" if run["accepted"] else "missed: " + (run["missed"] or run["error"] or ""))
 
-        sim.analysis(seconds=2.6, rate=100)   # the template's tip (8°), every channel recorded as the render does
-        page = sim.export(os.path.join(out, "paper-drop.html"),
-                          video={"fps": 20, "speed": 0.5, "width": 480, "height": 360})   # half speed
+        # the template's tip (8°), every channel recorded as the render does, until it lies still after skating on its air
+        sim.analysis(seconds=SPEC["duration"], rate=100)
+        page = sim.export(os.path.join(out, "paper-drop.html"), video={"fps": 20, "width": 480, "height": 360})
         print("report:", page["path"])
         print("passed" if result["passed"] else "not passed", f"({result['runs_accepted']} of {result['runs_total']} runs)")
     return 0 if result["passed"] else 1

@@ -133,7 +133,7 @@ bodies' shadows on the floor) and the charts. `python/examples/paper_drop.py` do
 
 A sheet falling flat at its terminal speed (about 1.06 m/s) would take 1.43 s for the 1.5 m. Tipped 8°, 9° and 10° about
 its short side, the sheets land at 1.71, 1.71 and 2.42 s and their air rocks them up to 19°, 29° and 58°. A sheet that lands
-drifting sideways skates on the air under it for a while; each lies still and flat after: all three pass. The experiment, the recording, a 105-frame video and the page take about three seconds.
+drifting sideways skates on the air under it for a while; each lies still and flat after: all three pass. The experiment, a 5 s recording of the fall and the skate after it, its 101-frame video and the page take under four seconds.
 Through MCP the tools are `run_experiment`, `run_analysis`, `replay_video` and `export_report`.
 
 ## Python and Jupyter

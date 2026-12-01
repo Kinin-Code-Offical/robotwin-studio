@@ -330,7 +330,7 @@ Through MCP `run_analysis`, `list_channels`, `plot_channels` (the chart as a pic
 An agent runs a whole experiment and its report without the app: `world.load`, `experiment.run`, `analysis.run`, then
 `analysis.export` with `video` gives one page with the verdict, every run, the replay and the charts.
 `python/examples/paper_drop.py` does it for the A4 paper drop (three tips, each judged by its landing time, how far its
-air rocks it and whether it lies still after) in about three seconds. In Python `sim.experiment(spec, out="results")`;
+air rocks it and whether it lies still after) in under four seconds. In Python `sim.experiment(spec, out="results")`;
 through MCP `run_experiment`.
 
 ### Sensors

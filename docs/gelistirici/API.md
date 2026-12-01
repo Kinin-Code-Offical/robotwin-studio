@@ -267,7 +267,7 @@ MCP'de `run_analysis`, `list_channels`, `plot_channels` (grafik resim olarak; ç
 Bir ajan bütün bir deneyi ve raporunu uygulama açılmadan yapar: `world.load`, `experiment.run`, `analysis.run`, sonra
 `video` ile `analysis.export` kararı, her koşuyu, oynatmayı ve grafikleri tek sayfada verir.
 `python/examples/paper_drop.py` bunu A4 kâğıt düşürme için yapar (üç eğim; her biri inişine, havanın onu ne kadar
-salladığına ve sonunda durgun yatıp yatmadığına göre) ve yaklaşık üç saniye sürer. Python'da
+salladığına ve sonunda durgun yatıp yatmadığına göre) ve dört saniyeden kısa sürer. Python'da
 `sim.experiment(spec, out="results")`; MCP'de `run_experiment`.
 
 ### Sensörler
