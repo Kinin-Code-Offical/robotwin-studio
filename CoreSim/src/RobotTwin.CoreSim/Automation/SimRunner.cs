@@ -1250,6 +1250,12 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>First hit along a ray (ground, bodies, obstacles); <paramref name="ignoreObject"/>'s whole assembly is skipped.</summary>
         public abstract bool Raycast(Vec3 origin, Vec3 direction, double maxDistance, string? ignoreObject, out SceneRayHit hit);
 
+        /// <summary>
+        /// [d19-11] How much older the bodies' state (<see cref="TryGetBody"/>) is than <see cref="Time"/>: a world's physics
+        /// runs in whole steps and keeps the rest for the next; 0 where the bodies move with the clock.
+        /// </summary>
+        public virtual double StateLag => 0;
+
         public abstract Vec3 Gravity { get; }
 
         /// <summary>Floor appearance (line tracks) for cameras; null = plain floor.</summary>

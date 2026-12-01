@@ -96,7 +96,8 @@ namespace RobotTwin.CoreSim.Automation
     /// a unit's p …), "pin:&lt;board&gt;.&lt;pin&gt;" (V), "pose:&lt;object&gt;.x" (as "&lt;object&gt;.x"), or a delay between two of
     /// these, "latency:&lt;source&gt;@&lt;level&gt; -> &lt;source&gt;@&lt;level&gt;" (s, one sample each time the first rises through its
     /// level and the second then rises through its own: <see cref="LatencyMeter"/>);
-    /// <see cref="Reduce"/> turns its samples into one number: final, mean, min, max, rms, range, or "time ≤ level" /
+    /// <see cref="Reduce"/> turns its samples into one number: final, mean, min, max, rms, range, "period" (s: the mean
+    /// time between its rising passes through the middle of its swing, a pendulum's or a spring's), or "time ≤ level" /
     /// "time ≥ level": the moment (s) it first fell to or rose to the level, placed between the two samples it crossed in
     /// (a sheet's landing: "time ≤ 0.01" of its height); no number when it never did.
     /// </summary>
@@ -528,7 +529,7 @@ namespace RobotTwin.CoreSim.Automation
             return result;
         }
 
-        private static readonly string[] Reductions = { "final", "mean", "min", "max", "rms", "range", "ortalama", "en az", "en çok", "aralık" };
+        private static readonly string[] Reductions = { "final", "mean", "min", "max", "rms", "range", "period", "ortalama", "en az", "en çok", "aralık", "periyot" };
 
         /// <summary>
         /// [api-deney] "time ≤ 0.01" (also "time <= 0.01", "zaman ≤ 0,01"): the level a value first falls to (≤) or rises to
@@ -607,7 +608,7 @@ namespace RobotTwin.CoreSim.Automation
                 string label = string.IsNullOrWhiteSpace(m.Name) ? m.Source : m.Name;
                 if (m.Theory is double th && (double.IsNaN(th) || double.IsInfinity(th))) problems.Add($"Ölçüt '{label}': teorik değer bir sayı olmalı.");
                 if (!IsReduction(m.Reduce, out string? why))
-                    problems.Add($"Ölçüt '{label}': " + (why ?? $"'{m.Reduce}' bir indirgeme değil: final, mean, min, max, rms, range ya da time ≤ seviye."));
+                    problems.Add($"Ölçüt '{label}': " + (why ?? $"'{m.Reduce}' bir indirgeme değil: final, mean, min, max, rms, range, period ya da time ≤ seviye."));
                 if (!string.IsNullOrWhiteSpace(m.Accept))
                 {
                     try
@@ -717,6 +718,34 @@ namespace RobotTwin.CoreSim.Automation
             // [api-deney] a "time ≤ level" reduction: the previous sample, and the moment it crossed
             public (double Level, bool Falling)? Until;
             public double PrevT = double.NaN, PrevV = double.NaN, Crossed = double.NaN;
+
+            // [d19-11] a "period" reduction: every sample, its time
+            public List<(double T, double V)>? Swing;
+
+            // [d19-11] a body's or a machine's quantity: its state is as old as the physics' last step, and dated so
+            public bool Physical;
+        }
+
+        /// <summary>
+        /// [d19-11] The mean time between a signal's rising passes through the middle of its swing ((largest + smallest) / 2),
+        /// each placed between its two samples; NaN with fewer than two passes.
+        /// </summary>
+        internal static double Period(IReadOnlyList<(double T, double V)> s)
+        {
+            if (s.Count < 3) return double.NaN;
+            double lo = s.Min(x => x.V), hi = s.Max(x => x.V), mid = (lo + hi) / 2;
+            if (!(hi > lo)) return double.NaN;
+            double first = double.NaN, last = double.NaN;
+            int passes = 0;
+            for (int i = 1; i < s.Count; i++)
+            {
+                if (!(s[i - 1].V < mid && s[i].V >= mid)) continue;
+                double t = s[i - 1].T + (s[i].T - s[i - 1].T) * (mid - s[i - 1].V) / (s[i].V - s[i - 1].V);
+                if (passes++ == 0) first = t;
+                last = t;
+            }
+
+            return passes >= 2 ? (last - first) / (passes - 1) : double.NaN;
         }
 
         private static double[] Measure(WorldDocument w, ExperimentSpec spec, int seed, CancellationToken cancel)
@@ -743,14 +772,18 @@ namespace RobotTwin.CoreSim.Automation
                     }
 
                     if (double.IsNaN(v)) continue;
-                    if (p.Until is { } u && double.IsNaN(p.Crossed))
+                    // [d19-11] when the value was so: a body's state is the physics' last step, up to a step before the clock
+                    // (sampled finer than the step, the same state came twice and a crossing was placed up to a step late)
+                    double at = p.Physical ? runner.Time - runner.StateLag : runner.Time;
+                    if (p.Swing != null && (p.Swing.Count == 0 || at > p.Swing[p.Swing.Count - 1].T + 1e-12)) p.Swing.Add((at, v));
+                    if (p.Until is { } u && double.IsNaN(p.Crossed) && (double.IsNaN(p.PrevT) || at > p.PrevT + 1e-12))
                     {
                         // [api-deney] the first sample at or past the level, the moment placed where the line between the two crosses it
                         bool past = u.Falling ? v <= u.Level : v >= u.Level;
                         if (past)
-                            p.Crossed = double.IsNaN(p.PrevV) || p.PrevV == v ? runner.Time
-                                : p.PrevT + (runner.Time - p.PrevT) * Math.Max(0, Math.Min(1, (u.Level - p.PrevV) / (v - p.PrevV)));
-                        p.PrevT = runner.Time;
+                            p.Crossed = double.IsNaN(p.PrevV) || p.PrevV == v ? at
+                                : p.PrevT + (at - p.PrevT) * Math.Max(0, Math.Min(1, (u.Level - p.PrevV) / (v - p.PrevV)));
+                        p.PrevT = at;
                         p.PrevV = v;
                     }
 
@@ -775,7 +808,7 @@ namespace RobotTwin.CoreSim.Automation
             if (runner.Physics?.Plcs.FirstOrDefault(p => p.Program?.Fault != null) is { } stopped)
                 throw new InvalidOperationException($"{stopped.Object.Name}: PLC STOP: {stopped.Program!.Fault}");
 
-            return probes.Select(p => p.Count == 0 ? double.NaN : p.Until != null ? p.Crossed : p.Reduce switch
+            return probes.Select(p => p.Count == 0 ? double.NaN : p.Until != null ? p.Crossed : p.Swing != null ? Period(p.Swing) : p.Reduce switch
             {
                 "mean" or "ortalama" => p.Sum / p.Count,
                 "min" or "en az" => p.Min,
@@ -790,6 +823,7 @@ namespace RobotTwin.CoreSim.Automation
         {
             var p = new Probe { Reduce = (m.Reduce ?? "final").Trim().ToLowerInvariant() };
             p.Until = TimeReduction(p.Reduce);
+            if (p.Reduce == "period" || p.Reduce == "periyot") p.Swing = new List<(double, double)>();
             string src = m.Source.Trim();
             if (src.StartsWith("latency:", StringComparison.OrdinalIgnoreCase))
             {
@@ -822,6 +856,7 @@ namespace RobotTwin.CoreSim.Automation
                 var quantity = all.FirstOrDefault(q => string.Equals(q.Key, qk, StringComparison.OrdinalIgnoreCase))
                                ?? throw new ArgumentException($"'{mo.Name}' makinesinin '{qk}' büyüklüğü yok ({string.Join(", ", all.Select(q => q.Key))}).");
                 p.Read = quantity.Read;
+                p.Physical = true;
                 return p;
             }
 
@@ -841,6 +876,7 @@ namespace RobotTwin.CoreSim.Automation
             var o = Find(w, src.Substring(0, dot));
             string key = src.Substring(dot + 1).ToLowerInvariant();
             BodyState? State() => runner.TryGetBody(o.Id, out var s) ? s : (BodyState?)null;
+            p.Physical = true;
             const double deg = 180 / Math.PI;
             switch (key)
             {

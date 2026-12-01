@@ -1,0 +1,22 @@
+{
+  "name": "A4 paper drop",
+  "about": {
+    "en": "The A4 paper drop template: an 80 g/m² sheet let go 1.5 m up, tipped 8°, 9° and 10° about its short side. Falling flat at its terminal speed (about 1.06 m/s) it would take 1.43 s; rocking in its own air it takes longer, its air tips it past 12°, and it lies still and flat on the floor after. Bounds, not one number: the flutter is chaotic.",
+    "tr": "A4 kâğıt düşürme şablonu: 80 g/m²'lik yaprak 1,5 m'den, kısa kenarı çevresinde 8°, 9° ve 10° eğik bırakılır. Son hızında (yaklaşık 1,06 m/s) düz düşseydi 1,43 s sürerdi; kendi havasında sallanarak daha uzun sürer, havası onu 12°'nin üstünde eğer ve sonunda zeminde düz ve durgun yatar. Tek bir sayı değil sınırlar: çırpınma kaotiktir."
+  },
+  "example": "kagit-dusurme",
+  "experiment": {
+    "name": "A4 paper drop",
+    "duration": 5.0,
+    "sample_interval": 0.005,
+    "repeats": 1,
+    "firmware": false,
+    "factors": [ { "target": "A4 kâğıt (80 g/m²).pitch", "values": [8, 9, 10] } ],
+    "metrics": [
+      { "name": "landing (s)", "source": "A4 kâğıt (80 g/m²).z", "reduce": "time <= 0.01", "accept": "1.43 .. 3" },
+      { "name": "largest tilt (°)", "source": "A4 kâğıt (80 g/m²).tilt", "reduce": "max", "accept": "> 12" },
+      { "name": "speed at the end (m/s)", "source": "A4 kâğıt (80 g/m²).speed", "reduce": "final", "accept": "<= 0.01" },
+      { "name": "tilt at the end (°)", "source": "A4 kâğıt (80 g/m²).tilt", "reduce": "final", "accept": "<= 1" }
+    ]
+  }
+}

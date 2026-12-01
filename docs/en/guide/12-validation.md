@@ -452,6 +452,20 @@ The exported board also turned each reference with its part, so a turned-over pa
 
 A lifting line reduces the wing to one vortex line; a vortex lattice also resolves the chord and finds less lift at a small aspect ratio. The difference grows as the aspect ratio falls (4 % at AR 10, 11 % at AR 4). RobotWin's e is within 0.5 % of Glauert's solution; AVL's, from its Trefftz plane, is 0.96–1.00. On the AR 6–10 wings of model planes the lift slope is therefore 4–8 % high, the known limit of a lifting-line model.
 
+## Open benchmarks
+
+`benchmarks/` holds worlds with their expected results, run headless through the API and checked against theory on every
+CI run (`python benchmarks/run.py`; [benchmarks/README.md](https://github.com/Kinin-Code-Offical/robotwin-studio/blob/main/benchmarks/README.md)).
+Each is a template and an experiment whose metrics carry the theory's value and the range a run must meet; the run writes
+one `junit.xml` and a table of every metric beside its theory.
+
+| Benchmark | Theory | Measured |
+| --- | --- | --- |
+| A 50 mm cube falling 0.5 m | √(2h/g) = 0.31928 s | 0.31930 s (+0.005 %; in a vacuum 0.31903 s, the 1 ms step's integration) |
+| The pendulum template from 30° | 2π√(I/(m·g·h)) · 2K(sin 15°)/π = 1.1091 s | 1.1080 s (−0.10 %) |
+| A PLC-driven Ø40 mm cylinder | Q/A = 0.14308 m/s, the relief valve's 110 bar | 0.14308 m/s, 110 bar |
+| An A4 sheet from 1.5 m at three tips | lands after 1.43 s, tips past 12°, lies still | 1.73, 1.78, 1.98 s; 18°, 28°, 58° |
+
 ## For your own model
 
 These tables show how accurate the solvers are. How close your model is to reality also depends on your mesh, supports and part data:

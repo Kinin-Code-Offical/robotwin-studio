@@ -1,0 +1,46 @@
+# Benchmarks / Kıyaslama dünyaları
+
+Open benchmark worlds with their expected results, run headless through the API and checked against theory. Each `*.json`
+is a world (a template by name, with edits) and an experiment whose metrics carry what theory gives (`theory`) and the range
+a run must fall in (`accept`):
+
+```powershell
+python benchmarks/run.py --out benchmark-results
+```
+
+The folder gets each benchmark's tables (`runs.csv`, `summary.csv`, `report.md`, `experiment.json`, `junit.xml`), one
+`junit.xml` for CI and `summary.md`: every metric measured, beside its theory, with the difference and the runs that passed.
+The exit code is 0 when every run passed. The Python tests run the whole suite (`python/tests/test_benchmarks.py`).
+
+| Benchmark | What it checks | Theory | Measured |
+|---|---|---|---|
+| `free-fall.json` | A 50 mm cube falls 0.5 m | √(2h/g) = 0.31928 s; g·t = 3.1392 m/s at 0.32 s | 0.31930 s (+0.005 %); 3.1286 m/s (−0.34 %, its air drag) |
+| `pendulum.json` | The pendulum template's period from 30° | 2π√(I/(m·g·h)) · 2K(sin 15°)/π = 1.1091 s | 1.1080 s (−0.10 %) |
+| `hydraulic-stroke.json` | A PLC-driven cylinder's stroke | Q/A = 0.14308 m/s; the relief valve's 110 bar | 0.14308 m/s; 110 bar; 200 mm in 1.41 s |
+| `paper-drop.json` | An A4 sheet falling from 1.5 m at three tips | lands after 1.43 s (flat at its terminal speed), tips past 12°, lies still | 1.73, 1.78, 1.98 s; 18°, 28°, 58° |
+
+A benchmark file:
+
+```json
+{
+  "name": "Free fall",
+  "about": { "en": "…", "tr": "…" },
+  "example": "empty",
+  "edit": [ { "op": "add_body", "shape": "box", "size": [0.05, 0.05, 0.05], "position": [0, 0, 1.0], "name": "Cube" } ],
+  "experiment": { "duration": 0.32, "sample_interval": 0.0005, "repeats": 1,
+                  "metrics": [ { "name": "0.5 m down (s)", "source": "Cube.z", "reduce": "time <= 0.5", "theory": 0.31928, "accept": "0.3177 .. 0.3209" } ] }
+}
+```
+
+`experiment` is an experiment as in the guide ([docs/en/guide/13-experiments.md](../docs/en/guide/13-experiments.md)): factors,
+seeded repeats, metrics with their reductions (`time <= level`, `period`, `max` …), criteria and theory.
+
+---
+
+Beklenen sonuçlarıyla açık kıyaslama dünyaları: API üzerinden başsız çalıştırılır, teoriyle karşılaştırılır. Her `*.json` bir
+dünya (adıyla bir şablon ve düzenlemeleri) ve ölçütleri teorinin verdiğini (`theory`) ve bir koşunun düşmesi gereken aralığı
+(`accept`) taşıyan bir deneydir. `python benchmarks/run.py --out sonuclar` hepsini çalıştırır; klasöre her kıyaslamanın
+tabloları, CI için tek bir `junit.xml` ve her ölçütü teorisinin yanında farkıyla gösteren `summary.md` yazılır. Her koşu
+geçtiyse çıkış kodu 0'dır. Python testleri bütün paketi çalıştırır (`python/tests/test_benchmarks.py`). Tablo yukarıda:
+serbest düşme (√(2h/g), havanın sürüklemesi), sarkacın periyodu (2π√(I/(m·g·h)) ve 30° düzeltmesi), PLC'li hidrolik
+silindirin hızı (Q/A) ve emniyet basıncı, A4 kâğıdın üç eğimle düşüşü (sınırlar: çırpınma kaotiktir).

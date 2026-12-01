@@ -2385,10 +2385,11 @@ asamalar:
     dis: '17.7'
   - id: d19-11
     baslik: Açık kıyaslama dünyaları ve otomatik test betikleri
-    ayrinti: Betikler ve 42 şablon açık; beklenen sonuçlu bir kıyaslama paketi yok, API şablonların yalnız 4'ünü adıyla açıyor (INCELEME:506, 0.10).
+    ayrinti: 'Betikler ve 42 şablon açık; beklenen sonuçlu bir kıyaslama paketi yok, API şablonların yalnız 4''ünü adıyla açıyor (INCELEME:506, 0.10). 1 Aralık''ta benchmarks/: dört dünya beklenen sonuçlarıyla (serbest düşme √(2h/g) +%0,005, sarkaç periyodu 2π√(I/(m·g·h)) 30° düzeltmesiyle −%0,10, PLC''li hidrolik silindir Q/A %0,000 ve 110 bar, A4 kâğıt sınırları), API üzerinden başsız koşar, tek junit.xml ve teoriyle karşılaştırma tablosu yazar; Python testleri her CI koşusunda çalıştırır. Yolda bulunan: deneyin bir anı örnek saatiyle tarihleniyordu, fizik 1 ms adımla ilerlediği için ince örneklemede geç çıkıyordu (0,1 ms''de +%0,2); artık fiziğin hesapladığı anla. Sarkaç şablonunun açıklamasındaki 1,15 s 1,109 s oldu.'
     alan: Test ve CI
     oncelik: P2
-    durum: kismen
+    durum: bitti
+    tarih: 2026-12-01
     dis: '19.11'
     kanit: tools/compare/*.py (6 betik); --perf-check ve --longrun bütün şablonlarda
   - id: d20-1

@@ -64,7 +64,9 @@ Bir döngünün süresi böyle bölünür: algılayıcıdan kartın girişine, g
 **reduce** örnekleri tek sayıya indirir: `final` (son değer), `mean`, `min`, `max`, `rms`, `range` (en büyük − en küçük)
 ya da bir an: `time ≤ 0,01` (`time <= 0.01` da olur) değerin ilk kez 0,01'e indiği, `time ≥ 1` ilk kez 1'e çıktığı an (s);
 aştığı iki örneğin arasına yerleştirilir, hiç olmadıysa sayı yoktur. Bir kâğıdın inişi
-`{ "source": "Kâğıt.z", "reduce": "time <= 0.01" }`.
+`{ "source": "Kâğıt.z", "reduce": "time <= 0.01" }`. `period` değerin salınımının ortasından her yukarı geçişi arasındaki
+ortalama süredir (s): bir sarkacınki, bir yayınki. Bir gövdenin ya da makinenin anı, fiziğin onu hesapladığı anla
+tarihlenir (fizik 1 ms'lik adımlarla ilerler, kalanı bir sonrakine bırakır); böylece ne kadar sık örneklenirse örneklensin aynı çıkar.
 
 **accept** (isteğe bağlı) bir koşunun geçmesi için vermesi gerekeni söyler: `"≤ 0,2"`, `"< 0,2"`, `"≥ 1"`, `"> 1"` ya da `"0,1 … 0,3"` (`<=`, `>=` ve `..` da okunur). Ölçütü olan her ölçüt aralığın içindeyse koşu geçer; rapor kararla açılır (**Passed** ya da **Not passed**, kaç koşunun bütün ölçütleri karşıladığı ve kalan her koşunun ne verdiği), ölçütü olan her tablonun bir *passed* sütunu, `runs.csv`'nin `accepted`, `summary.csv`'nin `accepted` ve `runs` sütunları olur. Pencerede her ölçüt satırının bir **kabul** kutusu var.
 

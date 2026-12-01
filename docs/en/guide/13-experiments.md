@@ -64,7 +64,9 @@ A loop's time splits this way: one latency metric from the sensor to the board's
 **reduce** turns the samples into one number: `final` (the last value), `mean`, `min`, `max`, `rms`, `range` (largest − smallest),
 or a moment: `time ≤ 0.01` (also `time <= 0.01`) is when the value first fell to 0.01, `time ≥ 1` when it first rose to 1 (s),
 placed between the two samples it crossed in; a run where it never did has no number. A sheet's landing is
-`{ "source": "Sheet.z", "reduce": "time <= 0.01" }`.
+`{ "source": "Sheet.z", "reduce": "time <= 0.01" }`. `period` is the mean time between the value's rising passes through
+the middle of its swing (s): a pendulum's, a spring's. A body's or a machine's moment is dated by when the physics computed
+it (it steps in 1 ms and keeps the rest for the next), so it comes out the same however finely it is sampled.
 
 **accept** (optional) is what a run must give to pass: `"≤ 0.2"`, `"< 0.2"`, `"≥ 1"`, `"> 1"` or `"0.1 … 0.3"` (`<=`, `>=` and
 `..` read too). A run passes when every metric with a criterion falls in it; the report opens with the verdict (**Passed** or

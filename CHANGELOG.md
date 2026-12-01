@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Open benchmarks with expected results:** `benchmarks/` runs four worlds headless through the API and checks them against theory (free fall √(2h/g) within 0.005 %, the pendulum's period 2π√(I/(m·g·h)) with its 30° correction within 0.1 %, a PLC-driven hydraulic cylinder's Q/A to the digit and its relief pressure, the A4 paper drop's bounds), writing one `junit.xml` and a table of every metric beside its theory; the Python tests run them on every CI run. Experiments gain a `period` reduction.
 - **Point clouds out:** `lidar_points` turns a LiDAR scan into points in the sensor's frame (each layer at its elevation), `save_pcd` writes PCD (ASCII or binary) and the ROS bridges publish a layered LiDAR on `/points` as `sensor_msgs/PointCloud2`.
 - **Datasets for detector training:** `robotwin.dataset.collect` varies the light (its side and the exposure, the shadows turning with it) and the objects' colours per sample, and writes the dataset for the usual trainers: COCO (`annotations/instances.json`: boxes, areas, run-length masks) and YOLO (`labels/*.txt`, `data.yaml`); `render.frame` takes `light`, `exposure`, `shadows` and `colour_seed`.
 - **Snapshots and pushed events in the API:** `sim.snapshot` keeps a run and `sim.restore` brings it back to the bit (the world loaded again and every call since made again: the boards' memory, the circuit, liquids and an ESP32's native code come back too), to try another way from the same point; `events.subscribe` pushes the run's events as JSON-RPC notifications while steps run instead of being polled. Python `snapshot`, `restore`, `subscribe(callback)`; MCP `save_state`, `restore_state`.
@@ -55,6 +56,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **An experiment's moment no longer depends on how finely it is sampled:** a body's quantity was dated by the clock, but the physics steps in 1 ms, so sampled finer the same state came twice and a crossing was placed up to a step late (+0.2 % at 0.1 ms); it is now dated by when the physics computed it. The pendulum template's stated period (1.15 s) is its theory's 1.109 s.
 - **A Modbus TCP module answers while the simulation is busy:** its server accepted and answered on the shared thread pool, so a run that kept the pool busy could hold a master's request past its timeout (it failed a CI run three times); it now listens and answers on threads of its own, as a real device answers whatever else it is doing.
 - **A flexible body is one body in the render's reports:** its pieces were rows of their own (35 for the A4 sheet) and the joints between them joints; motion, trails and contacts now take it whole (its middle, its pieces' contact forces summed) and its own joints are its bending.
 - A flexible plate drawn thinner than a millimetre bends and carries stress at its own thickness: its pieces' 1 mm collision boxes made a 0.1 mm sheet bend a thousand times too stiffly.

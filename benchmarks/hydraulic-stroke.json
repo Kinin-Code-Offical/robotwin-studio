@@ -1,0 +1,20 @@
+{
+  "name": "Hydraulic stroke",
+  "about": {
+    "en": "The hydraulic-press template: a PLC sends a Ø40/22 × 200 mm cylinder out. The unit's pump gives Q = 10.788 L/min (1.798·10⁻⁴ m³/s), so the rod goes out at Q/A = 0.14308 m/s (A = π·0.02² m²) and the stroke takes about 1.39 s, plus the moment the valve and the line take to start it. At the end the line rises to the relief valve's 110 bar.",
+    "tr": "Hidrolik pres şablonu: PLC Ø40/22 × 200 mm'lik silindiri dışarı gönderir. Ünitenin pompası Q = 10,788 L/dk (1,798·10⁻⁴ m³/s) verir; mil Q/A = 0,14308 m/s ile çıkar (A = π·0,02² m²) ve strok yaklaşık 1,39 s sürer, buna valfin ve hattın harekete geçirdiği an eklenir. Sonda hat emniyet valfinin 110 bar'ına çıkar."
+  },
+  "example": "hydraulic-press",
+  "experiment": {
+    "name": "Hydraulic stroke",
+    "duration": 2.0,
+    "sample_interval": 0.001,
+    "repeats": 1,
+    "firmware": false,
+    "metrics": [
+      { "name": "rod speed out (m/s)", "source": "machine:Silindir.v", "reduce": "max", "theory": 0.14308, "accept": "0.1416 .. 0.1446" },
+      { "name": "stroke out (s)", "source": "machine:Silindir.x", "reduce": "time >= 0.199", "accept": "1.39 .. 1.45" },
+      { "name": "line at the end (bar)", "source": "machine:HPU1.p", "reduce": "final", "theory": 110, "accept": "108 .. 112" }
+    ]
+  }
+}

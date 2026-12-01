@@ -604,6 +604,12 @@ namespace RobotTwin.CoreSim.Sandbox
             }
         }
 
+        /// <summary>
+        /// [d19-11] The time given but not yet stepped (less than a step): the bodies' state is this much older than the clock.
+        /// A measurement placing a moment between two states (an experiment's "time ≤ level") dates them by it.
+        /// </summary>
+        public double Lag => _pending;
+
         /// <summary>Advances the mechanics by <paramref name="dt"/> (accumulated into fixed steps) and couples actuators to the circuit.</summary>
         public void Advance(double dt, AnalogSimulator? sim)
         {

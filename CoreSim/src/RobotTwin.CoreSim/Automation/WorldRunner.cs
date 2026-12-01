@@ -507,6 +507,9 @@ namespace RobotTwin.CoreSim.Automation
             return Physics?.TemperatureOf(slash > 0 ? fullRef.Substring(0, slash) : fullRef) ?? AmbientC;
         }
 
+        /// <summary>[d19-11] How much older the bodies' state is than <see cref="SimRunner.Time"/> (the physics' unstepped rest).</summary>
+        public override double StateLag => Physics?.Lag ?? 0;
+
         public override bool TryGetBody(string objectId, out BodyState state)
         {
             state = default;

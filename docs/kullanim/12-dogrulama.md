@@ -452,6 +452,20 @@ Ayrıca dışa aktarılan kartta referans yazıları parçayla dönüyordu; ters
 
 Taşıyıcı çizgi kanadı tek bir girdap çizgisine indirir; girdap kafesi veter boyunca da çözer ve küçük açıklık oranında daha az kaldırma bulur. Fark açıklık oranı küçüldükçe büyür (AR 10'da %4, AR 4'te %11). RobotWin'in e'si Glauert'ün çözümüyle %0,5 içindedir; AVL'nin Trefftz düzleminden hesapladığı e 0,96–1,00'dır. Model uçakların AR 6–10 kanatlarında kaldırma eğimi bu yüzden %4–8 yüksektir; bu, taşıyıcı çizgi modelinin bilinen sınırıdır.
 
+## Açık kıyaslama dünyaları
+
+`benchmarks/` beklenen sonuçlarıyla dünyalar taşır: API üzerinden başsız çalıştırılır ve her CI koşusunda teoriyle
+karşılaştırılır (`python benchmarks/run.py`; [benchmarks/README.md](https://github.com/Kinin-Code-Offical/robotwin-studio/blob/main/benchmarks/README.md)).
+Her biri bir şablon ve ölçütleri teorinin değerini ve bir koşunun düşmesi gereken aralığı taşıyan bir deneydir; koşu tek bir
+`junit.xml` ve her ölçütü teorisinin yanında gösteren bir tablo yazar.
+
+| Kıyaslama | Teori | Ölçülen |
+| --- | --- | --- |
+| 0,5 m düşen 50 mm'lik küp | √(2h/g) = 0,31928 s | 0,31930 s (+%0,005; havasızda 0,31903 s, 1 ms'lik adımın integrasyonu) |
+| 30°'den bırakılan sarkaç şablonu | 2π√(I/(m·g·h)) · 2K(sin 15°)/π = 1,1091 s | 1,1080 s (−%0,10) |
+| PLC'nin sürdüğü Ø40 mm silindir | Q/A = 0,14308 m/s, emniyet valfinin 110 bar'ı | 0,14308 m/s, 110 bar |
+| 1,5 m'den üç eğimle A4 kâğıt | 1,43 s'den sonra iner, 12°'yi geçer, durgun yatar | 1,73, 1,78, 1,98 s; 18°, 28°, 58° |
+
 ## Sizin modeliniz için
 
 Bu tablolar çözücülerin doğruluğunu gösterir; sizin modelinizin gerçeğe yakınlığı ayrıca ağınıza, mesnetlerinize ve parça verilerinize bağlıdır:

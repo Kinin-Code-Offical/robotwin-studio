@@ -140,7 +140,7 @@ void loop() {
 
         /// <summary>
         /// A compound pendulum on a ball-bearing pivot: a 280 mm aluminium flat bar and a 40 mm steel ball, let go from
-        /// 30°. Its period follows T = 2π√(I/(m·g·h)) (with the large-swing correction, ≈ 1.15 s here) and its swing dies
+        /// 30°. Its period follows T = 2π√(I/(m·g·h)) (with the large-swing correction: 1.109 s here, benchmarks/pendulum.json) and its swing dies
         /// away slowly through air drag and the bearing's friction.
         /// </summary>
         public static WorldDocument Pendulum(PartLibrary lib)

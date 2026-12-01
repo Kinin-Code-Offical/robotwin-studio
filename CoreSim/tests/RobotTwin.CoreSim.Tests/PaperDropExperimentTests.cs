@@ -185,6 +185,39 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         [Fact]
+        public void AMomentIsDatedByTheStateNotTheClock()
+        {
+            // [d19-11] the physics steps in 1 ms: sampled finer, the same state came twice and a crossing was placed up to a
+            // step late (0.3199 s at 0.1 ms, 0.3190 at 1 ms); dated by the state, a cube falling 0.5 m in a vacuum gets there
+            // at the same moment however it is sampled, 0.08 % before √(2h/g) (the step's own integration)
+            using var s = new ApiSession();
+            Ok(s, "world.load", "{\"example\":\"empty\",\"environment\":{\"AirDensity\":0}}");
+            Ok(s, "world.edit", "{\"ops\":[{\"op\":\"add_body\",\"shape\":\"box\",\"size\":[0.05,0.05,0.05],\"position\":[0,0,1.0],\"name\":\"Cube\"}]}");
+            double At(double every) => (double)Ok(s, "experiment.run", "{\"spec\":{\"duration\":0.32,\"repeats\":1,\"firmware\":false,\"sample_interval\":"
+                + every.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                + ",\"factors\":[{\"target\":\"environment.AirDensity\",\"values\":[0]}],\"metrics\":[{\"name\":\"t\",\"source\":\"Cube.z\",\"reduce\":\"time <= 0.5\"}]}}")["runs"]![0]!["values"]!["t"]!;
+            double fine = At(0.0001), step = At(0.001), coarse = At(0.0025);
+            _out.WriteLine($"0.1 ms {fine:F6} s, 1 ms {step:F6} s, 2.5 ms {coarse:F6} s");
+            Assert.Equal(step, fine, 9);
+            Assert.InRange(coarse - step, -1e-5, 1e-5);
+            Assert.InRange(step / Math.Sqrt(2 * 0.5 / 9.81) - 1, -0.0015, 0);
+        }
+
+        [Fact]
+        public void APendulumsPeriodIsItsTheory()
+        {
+            // [d19-11] the pendulum template from 30°: 2π√(I/(m·g·h)) · 2K(sin 15°)/π = 1.1091 s (benchmarks/pendulum.json)
+            using var s = new ApiSession();
+            Ok(s, "world.load", "{\"example\":\"sarkac\"}");
+            var ex = Ok(s, "experiment.run", "{\"spec\":{\"duration\":4.5,\"sample_interval\":0.001,\"repeats\":1,\"firmware\":false,"
+                + "\"metrics\":[{\"name\":\"T\",\"source\":\"Sarkaç topu (Ø40 çelik).x\",\"reduce\":\"period\",\"theory\":1.1091}]}}");
+            var m = ex["combinations"]![0]!["metrics"]![0]!;
+            _out.WriteLine(m.ToJsonString());
+            Assert.InRange((double)m["difference"]!, -0.003, 0.003);
+            Assert.Contains("period", (string)Request(s, "experiment.run", "{\"spec\":{\"duration\":1,\"metrics\":[{\"source\":\"x.z\",\"reduce\":\"perhaps\"}]}}")["error"]!["message"]!);
+        }
+
+        [Fact]
         public void AMomentAndATiltAreMeasured()
         {
             // a time reduction without a level, and a tilt on a world without the object, are refused before any run

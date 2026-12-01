@@ -1,0 +1,48 @@
+{
+  "name": "Free fall",
+  "about": {
+    "en": "A 50 mm PLA cube let go 1 m up falls 0.5 m in √(2h/g) = 0.31928 s and at 0.32 s falls at g·t = 3.1392 m/s. The physics steps in 1 ms: in a vacuum (environment.AirDensity 0) the cube gets there 0.08 % early (0.31903 s, the step's own integration), its speed at 0.32 s exactly g·t; in air its drag (C_D ≈ 1.05 on a face) holds it back to 0.31930 s and 3.1286 m/s, 0.34 % under the vacuum's.",
+    "tr": "1 m yükseklikten bırakılan 50 mm'lik PLA küp 0,5 m'yi √(2h/g) = 0,31928 s'de düşer, 0,32 s'de hızı g·t = 3,1392 m/s'dir. Fizik 1 ms'lik adımlarla ilerler: havasızda (environment.AirDensity 0) küp oraya %0,08 erken varır (0,31903 s, adımın kendi integrasyonu), 0,32 s'deki hızı tam g·t'dir; havada sürüklemesi (bir yüzde C_D ≈ 1,05) onu 0,31930 s'ye ve 3,1286 m/s'ye, havasızınkinin %0,34 altına tutar."
+  },
+  "example": "empty",
+  "edit": [
+    {
+      "op": "add_body",
+      "shape": "box",
+      "size": [
+        0.05,
+        0.05,
+        0.05
+      ],
+      "position": [
+        0,
+        0,
+        1.0
+      ],
+      "name": "Cube"
+    }
+  ],
+  "experiment": {
+    "name": "Free fall",
+    "duration": 0.32,
+    "sample_interval": 0.0005,
+    "repeats": 1,
+    "firmware": false,
+    "metrics": [
+      {
+        "name": "0.5 m down (s)",
+        "source": "Cube.z",
+        "reduce": "time <= 0.5",
+        "theory": 0.31928,
+        "accept": "0.3177 .. 0.3209"
+      },
+      {
+        "name": "speed at 0.32 s (m/s)",
+        "source": "Cube.speed",
+        "reduce": "final",
+        "theory": 3.1392,
+        "accept": "3.123 .. 3.155"
+      }
+    ]
+  }
+}

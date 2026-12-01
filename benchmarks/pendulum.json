@@ -1,0 +1,18 @@
+{
+  "name": "Compound pendulum",
+  "about": {
+    "en": "The pendulum template: a 286 mm aluminium flat bar (27.8 g) and a Ø40 mm steel ball (263 g, its centre 300 mm below the axle) on a ball-bearing pivot, let go from 30°. About the axle I = 0.024424 kg·m² and m·h = 0.082709 kg·m, so the small-swing period is 2π√(I/(m·g·h)) = 1.0901 s and from 30° (the elliptic integral, 2K(sin 15°)/π = 1.01741) 1.1091 s. The swing dies away slowly through air drag and the bearing's friction, which shortens the mean period a little.",
+    "tr": "Sarkaç şablonu: rulmanlı mile takılı 286 mm'lik alüminyum lama (27,8 g) ve Ø40 mm çelik top (263 g, merkezi milin 300 mm altında), 30°'den bırakılır. Mil çevresinde I = 0,024424 kg·m², m·h = 0,082709 kg·m; küçük salınım periyodu 2π√(I/(m·g·h)) = 1,0901 s, 30°'den (eliptik integral, 2K(sin 15°)/π = 1,01741) 1,1091 s. Salınım hava direnci ve yatak sürtünmesiyle yavaşça söner; bu, ortalama periyodu biraz kısaltır."
+  },
+  "example": "sarkac",
+  "experiment": {
+    "name": "Compound pendulum",
+    "duration": 4.5,
+    "sample_interval": 0.001,
+    "repeats": 1,
+    "firmware": false,
+    "metrics": [
+      { "name": "period (s)", "source": "Sarkaç topu (Ø40 çelik).x", "reduce": "period", "theory": 1.1091, "accept": "1.098 .. 1.120" }
+    ]
+  }
+}
