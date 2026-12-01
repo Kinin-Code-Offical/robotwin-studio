@@ -24,7 +24,12 @@ What each release brought, changed and fixed. After an update, the first start s
 
 ### Physics
 
-<!-- [fizik-0.11] -->
+- **Joint chains as one system:** joints joined through their bodies (a robot's arm, a chain of links, a weight hanging from light links) are solved as one system each pass. A weight hanging from two 10 g links opens their hinges 0.004 mm at every ratio from 1:1 to 100 000:1; before, it opened them 8.8 mm at 1000:1, and 17 000:1 broke the solver. Closed loops such as a parallelogram linkage or a shaft in two bearings are solved too.
+- **Wires stretch and break:** a pulled wire first straightens its curl, then its copper carries the load: it flows, hardens and breaks at its elongation at break, and its circuit opens. Once the wire is straight, the rigid solver carries its pull, so a thin wire holding a heavy load is solved stably. 30 cm of 22 AWG wire breaks at 71.6 N, stretched 45.7 %. The permanent stretch stays. A 2 kg weight the wire holds still breaks it when dropped 25 cm.
+- **Mesh regions:** a region made from a model's chosen faces bends, and the rest stays rigid. The physics splits the model into the rigid pieces the region separates, measures the band between them from its faces (thickness, length, width, fold line) and bends it as a living hinge. The API has `region.list` and `region.set`; choosing the faces in the part editor comes in 0.12.
+- **The profile shows the solver's inside:** `sim.profile` gives the rigid solver's phases apart: the collision's bounds and contacts, the constraints' setup, the solver's passes, relaxation and the joints' loads. It also gives the substep count and the flexible bodies' own work.
+- **Vapour's mass balance checked:** under a lid, every gram of the water is somewhere at every step: in the glass, as vapour or mist, on the lid, dripped back or mixed into the room. The total holds to the last microgram.
+- A soldered wire end came out of its pad like a plugged one; now it holds, and a wire pulled too hard breaks.
 
 ## 0.10.0 — 1 December 2026 (Early access)
 

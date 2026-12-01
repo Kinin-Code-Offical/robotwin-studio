@@ -24,7 +24,12 @@ Her sürümde neyin geldiği, neyin değiştiği ve neyin düzeltildiği. Uygula
 
 ### Fizik
 
-<!-- [fizik-0.11] -->
+- **Eklem zincirleri tek sistem:** gövdeleri üzerinden bağlı eklemler (robot kolu, halka zinciri, hafif halkalardan asılı yük) her geçişte tek sistem olarak çözülür. İki 10 g'lık halkadan asılı yük, 1:1'den 100 000:1'e her oranda menteşeleri 0,004 mm açar; önceden 1000:1'de 8,8 mm açıyordu, 17 000:1'de çözücü bozuluyordu. Paralelkenar bağlantı ve iki yataktaki mil gibi kapalı döngüler de çözülür.
+- **Teller uzar ve kopar:** gerilen tel önce kıvrımını açar, sonra yükü bakır taşır: akar, pekleşir, kopma uzamasında kopar ve devresi açılır. Düzleşen telin kuvvetini katı çözücü taşır, bu yüzden ağır bir yükü tutan ince tel de kararlı çözülür. 30 cm'lik 22 AWG tel 71,6 N'da %45,7 uzayıp kopar. Kalıcı uzama kalır. Tuttuğu 2 kg'lık yük 25 cm'den düşünce teli koparır.
+- **Mesh bölgeleri:** bir modelin seçilen yüzlerinden oluşan bölge esner, kalanı rijit kalır. Fizik modeli bölgenin ayırdığı rijit parçalara böler; aradaki bandı yüzlerinden ölçer (kalınlık, boy, en, katlanma ekseni) ve canlı menteşe olarak eğer. API'de `region.list` ve `region.set` var; yüzleri parça düzenleyicide seçmek 0.12'de geliyor.
+- **Profil çözücünün içini gösterir:** `sim.profile`, katı cisim çözücüsünün evrelerini ayrı verir: çarpışmanın kutuları ve temasları, kısıtların kurulumu, çözücünün geçişleri, gevşetme, eklem yükleri. Alt adım sayısını ve esnek gövdelerin kendi işini de verir.
+- **Buharın kütle dengesi doğrulandı:** kapaklı bardakta suyun her gramı her adımda bir yerdedir: bardakta, buharda, siste, kapakta, geri damlamış ya da odaya karışmış. Toplamı son mikrograma kadar korunur.
+- Lehimli bir tel ucu, fişli uç gibi yuvasından çıkıyordu; artık tutar, çok çekilen tel kopar.
 
 ## 0.10.0 — 1 Aralık 2026 (Erken erişim)
 
