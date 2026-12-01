@@ -326,7 +326,7 @@ Genişletmek (C#): başka modüller parça sensörlerini `SensorRegistry.Registe
 
 | Yöntem | Parametreler | Sonuç |
 | --- | --- | --- |
-| `actuator.list` | – | dünya: her hareketli çıkış için bir tane (`type` motor / servo / joint, `modes`, motor sabitleri) ve her PWM sürücü eleman için; araç: tekerlek/pervane motorları (sürücüleriyle) ve sürücüler |
+| `actuator.list` | – | dünya: her hareketli çıkış için bir tane (`type` motor / servo / joint, `modes`, motor sabitleri; şu an ne yaptığı: `angle_rad`, `speed_rad_s`, `speed_rpm`; motorun `voltage_v`, `current_a`, `winding_c`, `jammed`; servonun 0 … 180° ölçeğinde `angle_deg` ve `target_deg`) ve her PWM sürücü eleman için; araç: tekerlek/pervane motorları (sürücüleriyle) ve sürücüler |
 | `actuator.set` | `name`, `mode`, `value`, `max_torque?`, `supply?`=6 V | aşağıya bakın |
 | `actuator.release` | `name?` (yoksa hepsi) | `true`; denetim devreye/yazılıma geri döner |
 | `pin.write` | `board?` (nesne kimliği/adı/refdes; tek kart varsa gerekmez), `pin` ("D5", "A0", "IO21"), `mode`: `high` `low` `input` `pullup` `pwm` (`duty` 0–1, `frequency`=490) `servo` (`angle` 0–180°, 50 Hz) `release` | pin durumu |

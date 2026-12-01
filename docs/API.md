@@ -394,7 +394,7 @@ Extending (C#): other modules register part sensors with
 
 | Method | Params | Result |
 |---|---|---|
-| `actuator.list` | – | world: one per moving port (`type` motor / servo / joint, `modes`, motor constants) and per PWM driver device; vehicle: wheel/prop motors (with their driver) and drivers |
+| `actuator.list` | – | world: one per moving port (`type` motor / servo / joint, `modes`, motor constants; what it does now: `angle_rad`, `speed_rad_s`, `speed_rpm`; a motor's `voltage_v`, `current_a`, `winding_c`, `jammed`; a servo's `angle_deg` and `target_deg` on its 0 … 180° scale) and per PWM driver device; vehicle: wheel/prop motors (with their driver) and drivers |
 | `actuator.set` | `name`, `mode`, `value`, `max_torque?`, `supply?`=6 V | see below |
 | `actuator.release` | `name?` (all when omitted) | `true` — back to the circuit/firmware |
 | `pin.write` | `board?` (object id/name/refdes; optional with one board), `pin` ("D5", "A0", "IO21"), `mode`: `high` `low` `input` `pullup` `pwm` (`duty` 0–1, `frequency`=490) `servo` (`angle` 0–180°, 50 Hz) `release` | pin state |

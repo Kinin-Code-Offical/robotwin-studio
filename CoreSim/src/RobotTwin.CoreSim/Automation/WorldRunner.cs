@@ -82,6 +82,9 @@ namespace RobotTwin.CoreSim.Automation
 
             /// <summary>[pid] Voltage mode: the output shaft's speed the motor's own rotor has reached (rad/s).</summary>
             public double Omega = double.NaN;
+
+            /// <summary>[actuator-state] Voltage mode: the winding's current at that speed, (V − k·ω·G) / R (A).</summary>
+            public double Current;
         }
 
         private readonly Dictionary<string, PortCommand> _ports = new Dictionary<string, PortCommand>(StringComparer.OrdinalIgnoreCase);
@@ -709,6 +712,42 @@ namespace RobotTwin.CoreSim.Automation
                     a["resistance"] = J.N(motor.Resistance);
                 }
 
+                // [actuator-state] what it is doing now, so a client can close a loop on it without an encoder of its own
+                if (PortState(o.Id) is { } ps)
+                {
+                    a["angle_rad"] = J.N(ps.Angle);
+                    a["speed_rad_s"] = J.N(ps.Speed);
+                    a["speed_rpm"] = J.N(ps.Speed * 60 / (2 * Math.PI));
+                }
+
+                if (motor != null && _ports.TryGetValue(o.Id, out var bench) && bench.Mode == PortMode.Voltage)
+                {
+                    a["voltage_v"] = J.N(bench.Value);   // driven by the API as on a bench supply
+                    a["current_a"] = J.N(bench.Current);
+                    a["winding_c"] = J.N(motor.Thermal.TemperatureC);
+                    a["jammed"] = motor.Jammed;
+                }
+                else if (motor != null)
+                {
+                    a["voltage_v"] = J.N(motor.Voltage);
+                    a["current_a"] = J.N(motor.Current);
+                    a["winding_c"] = J.N(motor.Thermal.TemperatureC);
+                    a["jammed"] = motor.Jammed;
+                }
+
+                if (_ports.TryGetValue(o.Id, out var held) && held.Mode == PortMode.Angle && held.Servo != null && PortState(o.Id) is { } horn)
+                {
+                    // driven by the API: the horn's own angle and the commanded one, on the servo's 0 … 180° scale
+                    a["angle_deg"] = J.N(horn.Angle * 180 / Math.PI + 90);
+                    a["target_deg"] = J.N(held.Servo.CommandAngle * 180 / Math.PI + 90);
+                }
+                else if (servo != null)
+                {
+                    a["angle_deg"] = J.N(servo.AngleDeg);
+                    a["target_deg"] = double.IsNaN(servo.TargetAngleDeg) ? null : J.N(servo.TargetAngleDeg);
+                    a["current_a"] = J.N(servo.SupplyCurrent);
+                }
+
                 list.Add(a);
             }
 
@@ -875,10 +914,16 @@ namespace RobotTwin.CoreSim.Automation
                     // positive (|stall| / w0 turned it negative for a negative voltage: reversing a turning motor ran it
                     // away instead of braking it).
                     double slope = Math.Abs(StallTorque(m, 1.0)) * m.MotorConstant * m.GearRatio;
-                    double drive = slope * (w0 - cmd.Omega);   // the torque–speed line, signed
                     double load = joint.Drive == JointDrive.Velocity ? joint.DriveTorque : 0;
-                    // Implicit in the line's own slope: stable for any step however light the rotor.
-                    cmd.Omega = (rotor * cmd.Omega + h * (drive - load + slope * cmd.Omega)) / (rotor + h * slope);
+                    // [motor-friction] the rotor's own friction, as the circuit's motor model has it (fitted to the part's no-load
+                    // current: Coulomb plus viscous), at the output: without it an API-driven motor ran at the frictionless
+                    // V/(k·G), 5–12 % above the no-load speed of the datasheet the part was built from, and drew no current
+                    double g = m.GearRatio, eta = m.GearEfficiency;
+                    double viscousOut = m.ViscousFriction * g * g * eta;
+                    double coulombOut = m.CoulombFriction * Math.Tanh(cmd.Omega * g / 0.5) * g * eta;
+                    // Implicit in the line's slope and the viscous part: stable for any step however light the rotor.
+                    cmd.Omega = (rotor * cmd.Omega + h * (slope * w0 - coulombOut - load)) / (rotor + h * (slope + viscousOut));
+                    cmd.Current = (cmd.Value - m.MotorConstant * cmd.Omega * g) / Math.Max(1e-9, m.Resistance);
                     joint.Drive = JointDrive.Velocity;
                     joint.TargetSpeed = cmd.Omega;
                     joint.Damping = 0;
