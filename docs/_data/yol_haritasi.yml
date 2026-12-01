@@ -2227,6 +2227,7 @@ asamalar:
     oncelik: P1
     durum: bitti
     tarih: 2026-12-01
+    commit: df3c204d
     dis: '6.5'
     kanit: docs/gelistirici/YOL_HARITASI.md:210 (sensör gecikmesi), :369 (birleşik zaman çizelgesi)
 - id: s010
