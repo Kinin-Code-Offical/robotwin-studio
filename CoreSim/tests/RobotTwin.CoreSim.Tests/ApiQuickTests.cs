@@ -51,8 +51,11 @@ namespace RobotTwin.CoreSim.Tests
             // without the boards' code: the test is about the server, and a loaded CI machine emulates an AVR slowly
             Assert.Null(runner.Call("world.load", "{\"example\":\"car\",\"firmware\":false}")["error"]);
 
-            // 30 s of simulation at real time: half a minute of wall clock unless it is cancelled.
-            var step = Task.Run(() => runner.Call("sim.step", "{\"dt\":0.01,\"steps\":3000,\"pace\":1}"));
+            // 30 s of simulation at real time: half a minute of wall clock unless it is cancelled. On a thread of its own:
+            // a pool task waited behind the other tests' work on a loaded CI machine, and the step had not begun a minute on.
+            JsonNode? stepAnswer = null;
+            var step = new System.Threading.Thread(() => stepAnswer = runner.Call("sim.step", "{\"dt\":0.01,\"steps\":3000,\"pace\":1}")) { IsBackground = true };
+            step.Start();
             var wait = Stopwatch.StartNew();
             JsonObject? status = null;
             while (wait.Elapsed.TotalSeconds < 60)
@@ -76,8 +79,8 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True(ping.Elapsed.TotalSeconds < 0.5, "a ping waited " + ping.Elapsed.TotalSeconds + " s behind the step");
 
             Assert.True((bool)watcher.Call("sim.cancel")["result"]!);
-            Assert.True(step.Wait(TimeSpan.FromSeconds(5)), "the step went on after sim.cancel");
-            var result = step.Result["result"]!;
+            Assert.True(step.Join(TimeSpan.FromSeconds(5)), "the step went on after sim.cancel");
+            var result = stepAnswer!["result"]!;
             Assert.True((bool)result["cancelled"]!);
             Assert.True((int)result["steps"]! < 3000);
 
