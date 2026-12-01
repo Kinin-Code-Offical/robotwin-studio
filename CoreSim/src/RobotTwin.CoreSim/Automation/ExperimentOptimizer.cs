@@ -70,7 +70,7 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>The most trials it may take.</summary>
         public int Budget { get; set; } = 40;
 
-        /// <summary>"cmaes" (default) or "random".</summary>
+        /// <summary>"cmaes" (default), "bayes" (few trials of a slow run: a Gaussian process and the expected improvement) or "random".</summary>
         public string Method { get; set; } = "cmaes";
 
         /// <summary>Trials per CMA-ES generation (4 + 3·ln n when not given).</summary>
@@ -101,7 +101,7 @@ namespace RobotTwin.CoreSim.Automation
     }
 
     /// <summary>[ai-optimizasyon] What an optimization gave: every trial, the best design, the progress and the Pareto front.</summary>
-    public sealed class OptimizeResult
+    public sealed partial class OptimizeResult
     {
         public sealed class Trial
         {
@@ -167,6 +167,13 @@ namespace RobotTwin.CoreSim.Automation
             files.Add(trials);
             files.Add(spec);
             files.Add(report);
+            if (Pareto.Count > 0)
+            {
+                string chart = Path.Combine(folder, "pareto.svg");
+                File.WriteAllText(chart, ParetoSvg());
+                files.Add(chart);
+            }
+
             return files;
         }
 
@@ -204,7 +211,7 @@ namespace RobotTwin.CoreSim.Automation
             for (int g = 0; g < History.Count; g++) sb.Append("| ").Append(g + 1).Append(" | ").Append(N(History[g])).Append(" |\n");
             if (Pareto.Count > 0)
             {
-                sb.Append("\n## Pareto front\n\nThe tried designs no other beats in every objective.\n\n| Trial |");
+                sb.Append("\n## Pareto front\n\nThe tried designs no other beats in every objective.\n\n![Pareto front](pareto.svg)\n\n| Trial |");
                 foreach (var v in Spec.Variables) sb.Append(' ').Append(v.Target).Append(" |");
                 foreach (var o in objectives) sb.Append(' ').Append(o.Metric).Append(" |");
                 sb.Append('\n').Append(string.Concat(Enumerable.Repeat("|---", 1 + Spec.Variables.Count + objectives.Count))).Append("|\n");
@@ -234,7 +241,7 @@ namespace RobotTwin.CoreSim.Automation
     /// gradient and copes with noise, coupled variables and runs that fail. A design outside a metric's criterion ranks after
     /// every one inside them (the nearer the better), so the criteria are the design's constraints.
     /// </summary>
-    public static class ExperimentOptimizer
+    public static partial class ExperimentOptimizer
     {
         public static OptimizeResult Run(OptimizeSpec spec, WorldDocument world, IProgress<(int Done, int Total)>? progress = null, CancellationToken cancel = default)
         {
@@ -337,6 +344,10 @@ namespace RobotTwin.CoreSim.Automation
 
                 result.Stop = "budget";
             }
+            else if (spec.Method == "bayes")
+            {
+                Bayes(spec, rng, budget, (u, g) => Evaluate(u, g), objectives[0], result, Record);
+            }
             else
             {
                 Cmaes(spec, rng, budget, (u, g) => Evaluate(u, g), ranked, result, Record);
@@ -419,7 +430,7 @@ namespace RobotTwin.CoreSim.Automation
             }
 
             if (spec.Budget < 1 || spec.Budget > 5000) problems.Add("Deneme sayısı (budget) 1 … 5000 olmalı.");
-            if (spec.Method != "cmaes" && spec.Method != "random") problems.Add("Yöntem cmaes ya da random olmalı.");
+            if (spec.Method != "cmaes" && spec.Method != "bayes" && spec.Method != "random") problems.Add("Yöntem cmaes, bayes ya da random olmalı.");
             if (spec.Population is int pop && (pop < 2 || pop > 500)) problems.Add("Nüfus (population) 2 … 500 olmalı.");
             // the rest as an experiment checks it: the run's numbers, every variable at both bounds, every metric found
             if (spec.Variables.All(v => double.IsFinite(v.Min) && double.IsFinite(v.Max))) problems.AddRange(ExperimentRunner.Validate(spec.ToExperiment(), world));

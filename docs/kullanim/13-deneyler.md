@@ -157,7 +157,10 @@ m'lik sınırın hemen altına yerleşir:
 Birden çok `objectives` verilince arama ilkini izler, yanıta **Pareto cephesi** eklenir: denenen tasarımlardan hiçbir
 başkasının her hedefte geçemediği olanlar. `out` `trials.csv` (her deneme), `optimize.json` (yeniden çalıştırmak için
 tanım) ve `report.md` (en iyi tasarım, kuşaklara göre en iyi hedef, cephe) yazar. `method: "random"` sınırlar içinde
-rastgele noktalar dener: karşılaştırmak için bir taban. Python'da `sim.optimize(spec)`; MCP'de `optimize_design`.
+rastgele noktalar dener: karşılaştırmak için bir taban. Uzun süren bir koşuda `method: "bayes"` çok daha az deneme ister:
+bir Gauss süreci hedefi o ana kadarki denemelerden öğrenir, sonraki deneme beklenen iyileşmenin en büyük olduğu yere gider
+(Latin hiperküp başlangıcından sonra); kutunun 0,4 s'lik yüksekliği 12 denemede 0,816 m çıkar. İki hedefte `out` cepheyi
+de çizer, `pareto.svg`; rapor onu gösterir. Python'da `sim.optimize(spec)`; MCP'de `optimize_design`.
 
 ## Python ve Jupyter
 

@@ -167,7 +167,11 @@ drop that still lands within 0.35 s, it settles just under the 0.631 m edge:
 With several `objectives` the search follows the first and the answer adds the **Pareto front**: the tried designs no
 other one beats in every objective. `out` writes `trials.csv` (every trial), `optimize.json` (the spec, to run it again)
 and `report.md` (the best design, the best objective by generation, the front). `method: "random"` tries points anywhere
-within the bounds, a baseline to compare against. In Python `sim.optimize(spec)`; through MCP `optimize_design`.
+within the bounds, a baseline to compare against. For a run that takes long, `method: "bayes"` needs far fewer trials: a
+Gaussian process learns the objective from the trials so far and the next one goes where the expected improvement is
+largest (after a Latin-hypercube start); the box's 0.4 s height comes out at 0.816 m in 12 trials. With two objectives
+`out` also draws the front, `pareto.svg`, which the report shows. In Python `sim.optimize(spec)`; through MCP
+`optimize_design`.
 
 ## Python and Jupyter
 

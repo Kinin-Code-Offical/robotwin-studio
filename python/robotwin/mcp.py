@@ -322,7 +322,7 @@ TOOLS: List[Tool] = [
          "repeats (default 1), metrics (as run_experiment's; their accept criteria are constraints: a design outside them ranks "
          "after every one inside), variables: [{target (as a factor's), min, max, integer?, start?}], objective: {metric, "
          "goal: min | max | target, target?} or objectives (the first is searched; with more, the Pareto front of the tried "
-         "designs comes too), budget (trials, default 40), method: cmaes | random}. The result: the best trial with its "
+         "designs comes too), budget (trials, default 40), method: cmaes | bayes (a slow run: few trials) | random}. The result: the best trial with its "
          "values, the best objective by generation, the Pareto front, every trial; out also writes its tables.",
          _schema({"spec": {"type": "object"}, "file": {"type": "string"}, "out": {"type": "string"}}),
          lambda sim, a: sim.call("experiment.optimize", **_pick(a, "spec", "file", "out"))),

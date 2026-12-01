@@ -3736,10 +3736,10 @@ asamalar:
     ayrinti: 'experiment.optimize: bir hedef ölçüt, sınırlar ve kısıtlarla (kabul ölçütleri) parametre araması (Bayes optimizasyonu, CMA-ES); her deneme kaydedilir, en iyi tasarım raporlanır, Pareto cephesi çizilir.'
     alan: AI ajanları
     oncelik: P1
-    durum: kismen
+    durum: tamam
     tarih: 2026-12-01
     kanit: CoreSim/src/RobotTwin.CoreSim/Automation/ExperimentOptimizer.cs, docs/en/guide/13-experiments.md (Optimizing a design)
-    not: 'Erken geldi: experiment.optimize değişkenleri sınırlarıyla, hedefi (en küçük, en büyük ya da bir değere getirilen ölçüt) ve kabul ölçütlerini kısıt olarak alır; her deneme deneyin koşusu gibi çalışır, arama CMA-ES (karşılaştırma için rastgele); en iyi deneme, kuşaklara göre ilerleme, birden çok hedefte Pareto cephesi, trials.csv, optimize.json, report.md; Python optimize(), MCP optimize_design. 0,4 s''de inen kutunun yüksekliği 36 denemede 0,815 m (serbest düşüş 0,8148 m). Kalan: az denemeli pahalı koşular için Bayes optimizasyonu ve Pareto cephesinin raporda grafiği.'
+    not: 'Erken geldi: experiment.optimize değişkenleri sınırlarıyla, hedefi (en küçük, en büyük ya da bir değere getirilen ölçüt) ve kabul ölçütlerini kısıt olarak alır; her deneme deneyin koşusu gibi çalışır, arama CMA-ES (karşılaştırma için rastgele); en iyi deneme, kuşaklara göre ilerleme, birden çok hedefte Pareto cephesi, trials.csv, optimize.json, report.md; Python optimize(), MCP optimize_design. 0,4 s''de inen kutunun yüksekliği 36 denemede 0,815 m (serbest düşüş 0,8148 m). Aynı gün Bayes optimizasyonu (Gauss süreci, marjinal olabilirlikle seçilen uzunluk ve gürültü, beklenen iyileşme, Latin hiperküp başlangıcı; aynı yükseklik 12 denemede 0,816 m) ve iki hedefte pareto.svg (rapor gösterir) de geldi.'
   - id: ai-rl-paralel
     baslik: 'Paralel pekiştirmeli öğrenme'
     ayrinti: 'Çok süreçli vektör ortamlar, anlık görüntüden hızlı sıfırlama ve alan rastgeleleştirmesi (kütle, sürtünme, sensör gürültüsü, gecikme); eğitim sürecinin ölçüleri ve videoları rapora girer.'

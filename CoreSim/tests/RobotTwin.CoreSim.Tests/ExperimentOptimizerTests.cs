@@ -103,15 +103,45 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         [Fact]
+        public void BayesianOptimizationNeedsFewTrials()
+        {
+            // a slow run's way: a Gaussian process of the trials so far picks the next where the expected improvement is largest
+            using var s = Drop();
+            var r = Ok(s, "experiment.optimize", "{\"spec\":{\"duration\":0.6,\"sample_interval\":0.002,\"firmware\":false,\"method\":\"bayes\",\"seed\":2,"
+                + "\"variables\":[{\"target\":\"Kutu.z\",\"min\":0.3,\"max\":2.0}],\"metrics\":[" + Landing + "}],"
+                + "\"objective\":{\"metric\":\"landing\",\"goal\":\"target\",\"target\":0.4},\"budget\":12}}");
+            var best = r["best"]!;
+            double z = (double)best["levels"]!["Kutu.z"]!, t = (double)best["values"]!["landing"]!;
+            _out.WriteLine($"bayes: z {z:F4} m, landing {t:F4} s in {(int)r["trials_total"]!} trials; {r["history"]!.ToJsonString()}");
+            Assert.Equal(12, (int)r["trials_total"]!);
+            Assert.True(Math.Abs(t - 0.4) < 0.005, "landing " + t);
+            Assert.InRange(z, 0.80, 0.83);   // free fall: 0.815 m, found in a third of the trials CMA-ES takes
+        }
+
+        [Fact]
         public void TwoObjectivesGiveTheirParetoFront()
         {
             // a shorter fall and a higher start pull apart: every tried height is on the front
+            string dir = Path.Combine(Path.GetTempPath(), "rw-pareto-" + Guid.NewGuid().ToString("N"));
             using var s = Drop();
             var r = Ok(s, "experiment.optimize", "{\"spec\":{\"duration\":0.8,\"sample_interval\":0.002,\"firmware\":false,\"method\":\"random\",\"seed\":3,"
                 + "\"variables\":[{\"target\":\"Kutu.z\",\"min\":0.3,\"max\":1.5}],\"metrics\":[" + Landing + "},{\"name\":\"height\",\"source\":\"Kutu.z\",\"reduce\":\"max\"}],"
-                + "\"objectives\":[{\"metric\":\"landing\",\"goal\":\"min\"},{\"metric\":\"height\",\"goal\":\"max\"}],\"budget\":8}}");
+                + "\"objectives\":[{\"metric\":\"landing\",\"goal\":\"min\"},{\"metric\":\"height\",\"goal\":\"max\"}],\"budget\":8},"
+                + "\"out\":" + JsonValue.Create(dir)!.ToJsonString() + "}");
             Assert.Equal(8, (int)r["trials_total"]!);
             Assert.Equal(8, ((JsonArray)r["pareto"]!).Count);
+            try
+            {
+                // the front drawn: every point, the front joined; the report shows it
+                string svg = File.ReadAllText(Path.Combine(dir, "pareto.svg"));
+                Assert.Equal(8, svg.Split("<circle").Length - 1 - 8);   // grey and blue: each point twice
+                Assert.Contains("<polyline", svg);
+                Assert.Contains("![Pareto front](pareto.svg)", File.ReadAllText(Path.Combine(dir, "report.md")));
+            }
+            finally
+            {
+                Directory.Delete(dir, true);
+            }
             // the best by the first objective is the lowest drop
             double z = (double)r["best"]!["levels"]!["Kutu.z"]!;
             Assert.Equal(((JsonArray)r["trials"]!).Min(x => (double)x!["levels"]!["Kutu.z"]!), z);
