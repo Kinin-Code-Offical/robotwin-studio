@@ -122,8 +122,8 @@ zamanı, gövdelerin gölgesi zeminde) ve grafikler. `python/examples/paper_drop
 ```
 
 Düz düşen bir kâğıt son hızında (yaklaşık 1,06 m/s) 1,5 m'yi 1,43 s'de alırdı. Kısa kenarı çevresinde 8°, 9° ve 10° eğik
-bırakılan kâğıtlar 1,71, 1,71 ve 2,42 s'de iner; havaları onları 19°, 29° ve 58°'ye kadar sallar. Yana kayarak inen kâğıt
-altındaki havanın üstünde bir süre kayar; her biri sonunda düz ve durgun yatar: üçü de geçer. Deney, düşüşün ve ardından kaymanın 5 s'lik kaydı, 101 karelik videosu ve sayfa dört saniyeden kısa sürer. MCP'de araçlar
+bırakılan kâğıtlar 1,73, 1,78 ve 1,98 s'de iner; havaları onları 18°, 28° ve 58°'ye kadar sallar, yere değen kenarları eğilir. Yana kayarak inen kâğıt
+altındaki havanın üstünde bir süre kayar; her biri sonunda düz ve durgun yatar: üçü de geçer. Deney, düşüşün ve ardından kaymanın 5 s'lik kaydı, 101 karelik videosu ve sayfa on beş saniyeden kısa sürer (eğilen kâğıt 35 parçadır). MCP'de araçlar
 `run_experiment`, `run_analysis`, `replay_video` ve `export_report`.
 
 ## Python ve Jupyter
