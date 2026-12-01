@@ -88,6 +88,8 @@ namespace RobotTwin.CoreSim.Tests
                 Assert.Contains("class=\"pass\">Passed", html);
                 Assert.Contains("Falling plates", html);
                 Assert.Contains("Flexible bodies", html);
+                // the sheet's bending moment (tens of µN·m) by its significant digits, not a "0"
+                Assert.Matches(@"<td>[1-9][0-9.]*·10⁻[⁰¹²³⁴⁵⁶⁷⁸⁹]+</td>", html.Substring(html.IndexOf("Flexible bodies", StringComparison.Ordinal)));
                 _out.WriteLine($"report {html.Length / 1024} kB, video {gif.Length / 1024} kB");
             }
             finally

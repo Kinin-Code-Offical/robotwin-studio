@@ -201,8 +201,25 @@ namespace RobotTwin.CoreSim.Analysis.Reports
             if (x.Runs.Count > 200) p.Note(string.Format(CultureInfo.InvariantCulture, p.T("İlk 200 koşu; toplam {0}.", "The first 200 runs of {0}."), x.Runs.Count));
         }
 
-        /// <summary>A measured value as it reads: four decimals, or powers of ten below a thousandth (a body's speed at rest).</summary>
-        private static string Num(Page p, double v) => v != 0 && Math.Abs(v) < 1e-3 && v - v == 0 ? p.N(v, "0.##E+0") : p.N(v, "0.####");
+        /// <summary>
+        /// A measured value as it reads: four decimals, or below a thousandth its significant digits times a power of ten
+        /// (a body's speed at rest 8.54·10⁻⁷, a sheet's bending moment 1.68·10⁻⁵), never a "0" for what is not nothing.
+        /// </summary>
+        private static string Num(Page p, double v)
+        {
+            if (v == 0 || !(v - v == 0) || Math.Abs(v) >= 1e-3) return p.N(v, "0.####");
+            int exp = (int)Math.Floor(Math.Log10(Math.Abs(v)));
+            double mantissa = v / Math.Pow(10, exp);
+            if (Math.Abs(Math.Round(mantissa, 2)) >= 10)
+            {
+                mantissa /= 10;
+                exp++;
+            }
+
+            const string Sup = "⁰¹²³⁴⁵⁶⁷⁸⁹";
+            string power = string.Concat(Math.Abs(exp).ToString(CultureInfo.InvariantCulture).Select(c => Sup[c - '0']));
+            return p.N(mantissa, "0.##") + "·10" + (exp < 0 ? "⁻" : string.Empty) + power;
+        }
 
         /// <summary>[api-deney] The replay as a moving picture, inside the page (an animated GIF needs no player).</summary>
         private static void ReplaySection(Page p, byte[] gif, string caption)
@@ -283,8 +300,8 @@ namespace RobotTwin.CoreSim.Analysis.Reports
                     p.T("En büyük von Mises (MPa)", "Largest von Mises (MPa)"), p.T("En düşük güvenlik katsayısı", "Lowest safety factor") },
                 ids.Select(id => new[]
                 {
-                    p.Name(id), p.N(Max(store.Find("flex/" + id + Tip)?.ToArray()), "0.##"), p.N(Max(store.Find("flex/" + id + "/moment")?.ToArray()), "0.####"),
-                    p.N(Max(store.Find("flex/" + id + "/stress")?.ToArray()), "0.###"), p.N(Min(store.Find("flex/" + id + "/safety")?.ToArray()), "0.#"),
+                    p.Name(id), Num(p, Max(store.Find("flex/" + id + Tip)?.ToArray())), Num(p, Max(store.Find("flex/" + id + "/moment")?.ToArray())),
+                    Num(p, Max(store.Find("flex/" + id + "/stress")?.ToArray())), p.N(Min(store.Find("flex/" + id + "/safety")?.ToArray()), "0.#"),
                 }).ToList());
         }
 
