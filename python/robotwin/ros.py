@@ -14,7 +14,7 @@ import math
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Tuple
 
-from .client import RobotWinClient, RobotWinError
+from .client import RobotWinClient, RobotWinError, lidar_points
 
 TOPIC_TYPES: Dict[str, str] = {
     "/clock": "rosgraph_msgs/msg/Clock",
@@ -22,6 +22,7 @@ TOPIC_TYPES: Dict[str, str] = {
     "/tf_static": "tf2_msgs/msg/TFMessage",
     "/odom": "nav_msgs/msg/Odometry",
     "/scan": "sensor_msgs/msg/LaserScan",
+    "/points": "sensor_msgs/msg/PointCloud2",
     "/imu": "sensor_msgs/msg/Imu",
     "/fix": "sensor_msgs/msg/NavSatFix",
     "/camera/image_raw": "sensor_msgs/msg/Image",
@@ -85,6 +86,17 @@ def laser_scan(r: dict, t: float, frame: str = "laser", scan_time: float = 0.0) 
     return {"header": header(t, frame), "angle_min": float(r["angle_min"]), "angle_max": float(r["angle_max"]),
             "angle_increment": float(r["angle_increment"]), "time_increment": 0.0, "scan_time": scan_time,
             "range_min": float(r["range_min"]), "range_max": rmax, "ranges": ranges[:n], "intensities": []}
+
+
+def point_cloud2(points, t: float, frame: str = "laser") -> dict:
+    """sensor_msgs/PointCloud2 of (x, y, z) points: float32 x, y, z, one row, ``data`` as base64 text (rosbridge convention;
+    the rclpy node decodes it)."""
+    import base64
+    import struct
+    data = b"".join(struct.pack("<3f", *p[:3]) for p in points)
+    fields = [{"name": name, "offset": 4 * k, "datatype": 7, "count": 1} for k, name in enumerate("xyz")]   # 7: FLOAT32
+    return {"header": header(t, frame), "height": 1, "width": len(points), "fields": fields, "is_bigendian": False,
+            "point_step": 12, "row_step": 12 * len(points), "data": base64.b64encode(data).decode("ascii"), "is_dense": True}
 
 
 def imu(r: dict, t: float, frame: str = "imu_link", accel_var: float = 0.0, gyro_var: float = 0.0) -> dict:
@@ -329,6 +341,8 @@ class SimBridge:
             out.append(("/fix", TOPIC_TYPES["/fix"], nav_sat_fix(obs["gps"], t, self.cfg.base_frame)))
         if "ros_scan" in obs and obs["ros_scan"].get("valid", True):
             out.append(("/scan", TOPIC_TYPES["/scan"], laser_scan(obs["ros_scan"], t, "laser", period)))
+            if int(obs["ros_scan"].get("layers") or 1) > 1:   # a 3D LiDAR: its every layer as a cloud too
+                out.append(("/points", TOPIC_TYPES["/points"], point_cloud2(lidar_points(obs["ros_scan"]), t, "laser")))
         if cam and obs.get("ros_camera", {}).get("valid", True) and "ros_camera" in obs:
             out.append(("/camera/image_raw", TOPIC_TYPES["/camera/image_raw"], image(obs["ros_camera"], t)))
             out.append(("/camera/camera_info", TOPIC_TYPES["/camera/camera_info"], camera_info(obs["ros_camera"], t)))

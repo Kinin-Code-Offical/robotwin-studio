@@ -3,11 +3,11 @@
 Türkçe: RobotWin Studio otomasyonu — başsız simülasyon istemcisi, Gymnasium ortamları, taklit öğrenme.
 """
 
-from .client import RobotWinClient, RobotWinError, Server, launch, find_server, decode_image, save_ppm, save_png, save_mask_png, save_ply
+from .client import RobotWinClient, RobotWinError, Server, launch, find_server, decode_image, save_ppm, save_png, save_mask_png, save_ply, save_pcd, lidar_points, cloud_points
 
 __version__ = "1.0.0"
 
-__all__ = ["RobotWinClient", "RobotWinError", "Server", "launch", "find_server", "decode_image", "save_ppm", "save_png", "save_mask_png", "save_ply",
+__all__ = ["RobotWinClient", "RobotWinError", "Server", "launch", "find_server", "decode_image", "save_ppm", "save_png", "save_mask_png", "save_ply", "save_pcd", "lidar_points", "cloud_points",
            "RobotWinEnv", "EnvSpec", "VectorEnv", "DemoRecorder", "load_demos",
            "Experiment", "Factor", "Metric", "ExperimentResult", "run_spec"]
 

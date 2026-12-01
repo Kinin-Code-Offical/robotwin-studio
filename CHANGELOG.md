@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Point clouds out:** `lidar_points` turns a LiDAR scan into points in the sensor's frame (each layer at its elevation), `save_pcd` writes PCD (ASCII or binary) and the ROS bridges publish a layered LiDAR on `/points` as `sensor_msgs/PointCloud2`.
 - **Datasets for detector training:** `robotwin.dataset.collect` varies the light (its side and the exposure, the shadows turning with it) and the objects' colours per sample, and writes the dataset for the usual trainers: COCO (`annotations/instances.json`: boxes, areas, run-length masks) and YOLO (`labels/*.txt`, `data.yaml`); `render.frame` takes `light`, `exposure`, `shadows` and `colour_seed`.
 - **Snapshots and pushed events in the API:** `sim.snapshot` keeps a run and `sim.restore` brings it back to the bit (the world loaded again and every call since made again: the boards' memory, the circuit, liquids and an ESP32's native code come back too), to try another way from the same point; `events.subscribe` pushes the run's events as JSON-RPC notifications while steps run instead of being polled. Python `snapshot`, `restore`, `subscribe(callback)`; MCP `save_state`, `restore_state`.
 - **A report's flexible bodies:** a bending body's tip deflection over the run, its largest deflection, bending moment and von Mises stress and its lowest safety factor, in the HTML report.

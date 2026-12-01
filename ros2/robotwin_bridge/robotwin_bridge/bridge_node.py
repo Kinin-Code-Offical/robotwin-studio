@@ -26,7 +26,7 @@ from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from geometry_msgs.msg import Twist
 from nav_msgs.msg import Odometry
 from rosgraph_msgs.msg import Clock
-from sensor_msgs.msg import CameraInfo, Image, Imu, JointState, LaserScan, NavSatFix, Range
+from sensor_msgs.msg import CameraInfo, Image, Imu, JointState, LaserScan, NavSatFix, PointCloud2, Range
 from std_msgs.msg import Bool, Float64, String
 from std_srvs.srv import Empty
 from tf2_msgs.msg import TFMessage
@@ -54,6 +54,7 @@ MSG_TYPES = {
     "rosgraph_msgs/msg/Clock": Clock, "tf2_msgs/msg/TFMessage": TFMessage, "nav_msgs/msg/Odometry": Odometry,
     "sensor_msgs/msg/LaserScan": LaserScan, "sensor_msgs/msg/Imu": Imu, "sensor_msgs/msg/NavSatFix": NavSatFix,
     "sensor_msgs/msg/Image": Image, "sensor_msgs/msg/CameraInfo": CameraInfo, "sensor_msgs/msg/JointState": JointState,
+    "sensor_msgs/msg/PointCloud2": PointCloud2,
     "sensor_msgs/msg/Range": Range, "std_msgs/msg/String": String,
 }
 
@@ -66,7 +67,7 @@ except ImportError:  # very old distributions
 
 def to_msg(cls, data: Dict[str, Any]):
     """ROS-shaped dict → message: rosidl_runtime_py does the work, :func:`fill` is the fallback."""
-    if cls is Image and isinstance(data.get("data"), str):
+    if cls in (Image, PointCloud2) and isinstance(data.get("data"), str):
         data = dict(data, data=list(base64.b64decode(data["data"])))
     msg = cls()
     if set_message_fields is not None:
@@ -97,7 +98,7 @@ def fill(msg, data: Dict[str, Any]):
                     cls = getattr(mod, slot.value_type.name)
                 items.append(fill(cls(), v))
             setattr(msg, key, items)
-        elif key == "data" and isinstance(msg, Image) and isinstance(value, str):
+        elif key == "data" and isinstance(msg, (Image, PointCloud2)) and isinstance(value, str):
             msg.data = base64.b64decode(value)
         else:
             if isinstance(current, float) and isinstance(value, int):

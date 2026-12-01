@@ -19,6 +19,7 @@
 | yayın | `/tf`, `/tf_static` | `odom → base_link`, `map → rw_<nesne>` (her dünya nesnesi), `base_link → laser / camera_link → camera_optical_frame` |
 | yayın | `/odom` | `nav_msgs/Odometry` (gövde çerçevesinde hız) |
 | yayın | `/scan` | `sensor_msgs/LaserScan` (ışın izlemeli sanal LiDAR, varsayılan 360 ışın, 8 m) |
+| yayın | `/points` | `sensor_msgs/PointCloud2` (katmanlı bir LiDAR'ın her katmanı, `laser` çerçevesinde float32 x, y, z; `scan` ayarında `layers` > 1 ile) |
 | yayın | `/imu`, `/fix` | `sensor_msgs/Imu`, `sensor_msgs/NavSatFix` |
 | yayın | `/camera/image_raw`, `/camera/camera_info` | `rgb8`, `camera:=true` ile |
 | yayın | `/joint_states` | motor milleri / servo kolları (URDF eklem adlarıyla) |
@@ -60,7 +61,8 @@ Windows'ta uygulamanın birebir geometrisi için önce `RobotWinStudio.exe --api
 ### Topics
 
 Published: `/clock`, `/tf` (odom→base_link, map→rw_&lt;object&gt; for every world object), `/tf_static`
-(base_link→laser, base_link→camera_link→camera_optical_frame), `/odom`, `/scan`, `/imu`, `/fix`,
+(base_link→laser, base_link→camera_link→camera_optical_frame), `/odom`, `/scan`, `/points` (`sensor_msgs/PointCloud2`, every layer of
+a layered LiDAR in the `laser` frame, float32 x, y, z: `layers` > 1 in the `scan` settings), `/imu`, `/fix`,
 `/camera/image_raw` + `/camera/camera_info` (`camera:=true`), `/joint_states` (URDF joint names
 `<object>_<port>_joint`), `/range/<sensor>` (HC-SR04 parts), `/robot_description` (latched URDF),
 `/robotwin/events`, `/robotwin/serial`, `/robotwin/flight` (JSON strings).

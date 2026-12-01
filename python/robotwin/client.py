@@ -12,6 +12,7 @@ import base64
 import collections
 import itertools
 import json
+import math
 import os
 import shutil
 import socket
@@ -21,7 +22,7 @@ import sys
 import threading
 import time
 from pathlib import Path
-from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence
+from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence, Tuple
 
 __all__ = ["RobotWinClient", "RobotWinError", "Server", "launch", "find_server", "decode_image", "save_ppm", "save_png",
            "png_bytes", "mask_ids", "save_mask_png", "save_ply"]
@@ -573,16 +574,64 @@ def save_mask_png(reading: dict, path: str) -> None:
         f.write(png)
 
 
-def save_ply(reading: dict, path: str) -> None:
-    """Writes a point cloud reading (xyz32, metres in the world frame) as an ASCII PLY file."""
-    raw = base64.b64decode(reading["data"])
-    n = len(raw) // 12
-    xyz = struct.unpack("<%df" % (n * 3), raw)
+def lidar_points(reading: dict) -> List[Tuple[float, float, float]]:
+    """A LiDAR reading's hits as points in the sensor's frame (x ahead, y left, z up; metres): every layer's beams at their
+    bearing and elevation, the beams that hit nothing (or too near) left out."""
+    layers = max(1, int(reading.get("layers") or 1))
+    ranges = reading["ranges"]
+    n = len(ranges) // layers
+    a0, inc = float(reading["angle_min"]), float(reading["angle_increment"])
+    vfov = float(reading.get("vfov") or 0.0)
+    points = []
+    for layer in range(layers):
+        el = -vfov / 2 + vfov * layer / (layers - 1) if layers > 1 else 0.0
+        ce, se = math.cos(el), math.sin(el)
+        for i in range(n):
+            r = ranges[layer * n + i]
+            if r is None or not math.isfinite(r):
+                continue
+            a = a0 + i * inc
+            points.append((r * ce * math.cos(a), r * ce * math.sin(a), r * se))
+    return points
+
+
+def cloud_points(cloud: Any) -> List[Tuple[float, float, float]]:
+    """Points from a point cloud reading (xyz32, as ``render.frame output=points`` and the pointcloud camera give), a LiDAR
+    reading (:func:`lidar_points`) or a list of (x, y, z)."""
+    if isinstance(cloud, dict) and "ranges" in cloud:
+        return lidar_points(cloud)
+    if isinstance(cloud, dict):
+        raw = base64.b64decode(cloud["data"])
+        n = len(raw) // 12
+        xyz = struct.unpack("<%df" % (n * 3), raw)
+        return [tuple(xyz[i * 3:i * 3 + 3]) for i in range(n)]
+    return [tuple(float(v) for v in p[:3]) for p in cloud]
+
+
+def save_pcd(cloud: Any, path: str, binary: bool = False) -> int:
+    """Writes a point cloud (a reading, a LiDAR scan or a list of points) as PCD v0.7, the Point Cloud Library's format
+    (``binary`` for large clouds); returns the number of points."""
+    points = cloud_points(cloud)
+    head = ("# .PCD v0.7 - Point Cloud Data file format (RobotWin Studio, metres)\nVERSION 0.7\nFIELDS x y z\nSIZE 4 4 4\n"
+            "TYPE F F F\nCOUNT 1 1 1\nWIDTH %d\nHEIGHT 1\nVIEWPOINT 0 0 0 1 0 0 0\nPOINTS %d\nDATA %s\n"
+            % (len(points), len(points), "binary" if binary else "ascii"))
+    with open(path, "wb") as f:
+        f.write(head.encode("ascii"))
+        if binary:
+            f.write(b"".join(struct.pack("<3f", *p) for p in points))
+        else:
+            f.write("".join("%.6f %.6f %.6f\n" % p for p in points).encode("ascii"))
+    return len(points)
+
+
+def save_ply(reading: Any, path: str) -> None:
+    """Writes a point cloud (a reading in xyz32, metres in the world frame; a LiDAR scan; a list of points) as an ASCII PLY file."""
+    pts = cloud_points(reading)
     with open(path, "w", encoding="ascii") as f:
         f.write("ply\nformat ascii 1.0\ncomment RobotWin Studio point cloud, metres\nelement vertex %d\n"
-                "property float x\nproperty float y\nproperty float z\nend_header\n" % n)
-        for i in range(n):
-            f.write("%.6f %.6f %.6f\n" % xyz[i * 3:i * 3 + 3])
+                "property float x\nproperty float y\nproperty float z\nend_header\n" % len(pts))
+        for p in pts:
+            f.write("%.6f %.6f %.6f\n" % p)
 
 
 def save_ppm(reading: dict, path: str) -> None:

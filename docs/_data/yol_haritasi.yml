@@ -2315,10 +2315,10 @@ asamalar:
     kanit: CoreSim/src/RobotTwin.CoreSim/Automation/Sensors.cs:499-503 (RayCamera, düz renk); docs/API.md:273
   - id: d11-3
     baslik: LiDAR, derinlik ve nokta bulutu verilerinin dışa aktarılması
-    ayrinti: 'Nokta bulutu 1 Aralık''tan beri var: pointcloud kamerası ve render.frame output=points dünya çerçevesinde xyz verir, Python save_ply PLY yazar. Kalan: ROS''ta PointCloud2 ve PCD, LiDAR''ın kendi bulutu.'
+    ayrinti: 'Nokta bulutu 1 Aralık''tan beri var: pointcloud kamerası ve render.frame output=points dünya çerçevesinde xyz verir, Python save_ply PLY yazar. Aynı gün kalanlar: LiDAR''ın kendi bulutu (Python lidar_points: her katman kendi yükselişinde, sensörün çerçevesinde), PCD (save_pcd, ASCII ya da ikili; Point Cloud Library biçimi) ve ROS''ta PointCloud2 (köprüde katmanlı LiDAR /points konusunda, rosbridge ve rclpy düğümü).'
     alan: Sensörler
     oncelik: P1
-    durum: kismen
+    durum: bitti
     tarih: 2026-12-01
     dis: '11.3'
     kanit: docs/API.md:190,193 (lidar ranges, depth); CoreSim/.../Sandbox/Sensing/SensorLog.cs:10-14 (CSV)

@@ -102,7 +102,9 @@ ve videolu raporunu çıkarır, deney yapar (`run_experiment`); `call` aracı AP
 `randomize` ile her örnekten önce dünya kendi tohumu ve pozlarıyla yeniden başlar. `vary_light` her örnekte ışığın yönünü ve
 pozlamayı, `vary_colours` nesnelerin rengini değiştirir (gölgeler ışıkla döner); `formats=("coco", "yolo")` veri setini eğitim
 araçları için de yazar: COCO (`annotations/instances.json`: kutular, alanlar, maskelerin koşu uzunlukları) ve YOLO
-(`labels/0000.txt`, `data.yaml`). `save_mask_png` ve `save_ply` maskeleri ve nokta bulutlarını tek başına yazar.
+(`labels/0000.txt`, `data.yaml`). `save_mask_png` ve `save_ply` maskeleri ve nokta bulutlarını tek başına yazar; `save_pcd`
+nokta bulutunu Point Cloud Library'nin PCD biçiminde (ASCII ya da ikili), `lidar_points` bir LiDAR taramasını sensörün
+çerçevesinde noktalar olarak verir (her katman kendi yükselişinde).
 
 ### Örnekler (`python/examples`)
 
@@ -224,7 +226,9 @@ writes, for each sample, the colour picture, 16-bit instance and class masks and
 (`labels/*.json`); with `randomize` the world starts again with its own seed and poses before each one. `vary_light` draws the
 light's side and the exposure for each sample and `vary_colours` the objects' colours (the shadows turn with the light);
 `formats=("coco", "yolo")` also writes it for the usual trainers: COCO (`annotations/instances.json`: boxes, areas and
-run-length masks) and YOLO (`labels/0000.txt`, `data.yaml`). `save_mask_png` and `save_ply` write masks and point clouds on
+run-length masks) and YOLO (`labels/0000.txt`, `data.yaml`). `save_pcd` writes a point cloud as the Point Cloud Library's
+PCD (ASCII or binary) and `lidar_points` turns a LiDAR scan into points in the sensor's frame (each layer at its elevation);
+`save_mask_png` and `save_ply` write masks and point clouds on
 their own.
 
 ### ROS without ROS
