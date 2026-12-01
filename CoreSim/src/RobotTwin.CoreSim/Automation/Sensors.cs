@@ -676,12 +676,13 @@ namespace RobotTwin.CoreSim.Automation
         /// where a falling sheet's shadow on the floor shows how high it is.
         /// </summary>
         public static JsonObject Render(SimRunner runner, Vec3 p, Quat q, int w, int h, double fovDeg, double max, CameraOutput output, string? ignore, string frame,
-            Func<SceneBody?, (double R, double G, double B)?>? tint = null, bool shadows = false)
+            Func<SceneBody?, (double R, double G, double B)?>? tint = null, bool shadows = false, Vec3? lightTo = null, double exposure = 1)
         {
             double fov = fovDeg * Math.PI / 180;
             double f = w / 2.0 / Math.Tan(fov / 2);
             var floor = runner.Floor;
-            var light = new Vec3(-0.35, 0.45, 1).Normalized();
+            // [d11-11] the direction to the light and the exposure: varied per picture, a dataset's light is not one light
+            var light = lightTo is { } to && to.Length > 1e-9 ? to.Normalized() : new Vec3(-0.35, 0.45, 1).Normalized();
             int bpp = output switch { CameraOutput.Depth => 4, CameraOutput.Segmentation or CameraOutput.Instance => 2, CameraOutput.Points => 0, _ => 3 };
             byte[] data = new byte[w * h * bpp];
             var points = output == CameraOutput.Points ? new List<float>() : null;
@@ -776,9 +777,9 @@ namespace RobotTwin.CoreSim.Automation
                         b = b * shade * (1 - fog * 0.5) + 0.88 * fog * 0.5;
                     }
 
-                    data[k] = ToByte(r);
-                    data[k + 1] = ToByte(g);
-                    data[k + 2] = ToByte(b);
+                    data[k] = ToByte(r * exposure);
+                    data[k + 1] = ToByte(g * exposure);
+                    data[k + 2] = ToByte(b * exposure);
                 }
             }
 

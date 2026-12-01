@@ -17,7 +17,7 @@ namespace RobotTwin.CoreSim.Automation
     {
         private void AddRenderMethods()
         {
-            Add("render.frame", "{eye?[x,y,z], target?[x,y,z] | object?, width=320, height=240, fov_deg=60, output?: rgb|depth|segmentation|instance|points, overlay?: temperature|stress, range_max?} → kamera okuması", RenderFrame);
+            Add("render.frame", "{eye?[x,y,z], target?[x,y,z] | object?, width=320, height=240, fov_deg=60, output?: rgb|depth|segmentation|instance|points, overlay?: temperature|stress, range_max?, shadows?, light?[x,y,z], exposure=1, colour_seed?} → kamera okuması", RenderFrame);
         }
 
         private JsonNode RenderFrame(JsonObject? p)
@@ -79,7 +79,14 @@ namespace RobotTwin.CoreSim.Automation
                 };
             }
 
-            var reading = RayCamera.Render(r, eye, LookAt(eye, target), w, h, fov, max, output, null, "render", tint);
+            // [d11-11] a dataset's variety: each object in a colour drawn from a seed (in place of textures, which the ray
+            // camera has none of), the light from another side, brighter or darker
+            if (tint == null && J.Int(p, "colour_seed") is int colourSeed && r is WorldRunner coloured)
+                tint = body => coloured.ObjectOf(body) is { } o ? SeededColour(o.Id, colourSeed) : null;
+            var light = J.Vec(p, "light", 1e6);
+            if (light is { } l && l.Length < 1e-9) throw ApiException.BadParam("light", "a direction, not [0, 0, 0]");
+            double exposure = J.Num(p, "exposure", 0.05, 20) ?? 1;
+            var reading = RayCamera.Render(r, eye, LookAt(eye, target), w, h, fov, max, output, null, "render", tint, J.Bool(p, "shadows", false), light, exposure);
             reading["eye"] = J.V(eye);
             reading["target"] = J.V(target);
             reading["time"] = J.N(r.Time);
@@ -90,6 +97,24 @@ namespace RobotTwin.CoreSim.Automation
             }
 
             return reading;
+        }
+
+        /// <summary>[d11-11] An object's colour for a seed: the same object, the same seed, the same colour (a stable hash, not .NET's).</summary>
+        private static (double R, double G, double B) SeededColour(string id, int seed)
+        {
+            uint hash = 2166136261;
+            foreach (char c in id + "#" + seed.ToString(System.Globalization.CultureInfo.InvariantCulture)) hash = (hash ^ c) * 16777619;
+            // the low bits of an FNV hash hardly change between "O1" and "O2": mixed (MurmurHash3's finish), the objects of one
+            // picture get hues apart, not one family of pinks
+            hash ^= hash >> 16;
+            hash *= 0x85ebca6b;
+            hash ^= hash >> 13;
+            hash *= 0xc2b2ae35;
+            hash ^= hash >> 16;
+            double hue = (hash % 3600) / 10.0, sat = 0.35 + ((hash >> 12) % 50) / 100.0, val = 0.45 + ((hash >> 20) % 50) / 100.0;
+            double cc = val * sat, x = cc * (1 - Math.Abs(hue / 60 % 2 - 1)), m = val - cc;
+            var (r, g, b) = hue < 60 ? (cc, x, 0.0) : hue < 120 ? (x, cc, 0.0) : hue < 180 ? (0.0, cc, x) : hue < 240 ? (0.0, x, cc) : hue < 300 ? (x, 0.0, cc) : (cc, 0.0, x);
+            return (r + m, g + m, b + m);
         }
 
         /// <summary>The middle of every body there is and how far the farthest is from it (m).</summary>

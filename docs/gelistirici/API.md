@@ -234,7 +234,7 @@ Python'da: `sim.temperatures()`, `sim.liquids()`, `sim.vapour()`.
 
 | Yöntem | Parametreler | Sonuç |
 | --- | --- | --- |
-| `render.frame` | `eye?` [x, y, z] ve `target?` [x, y, z] ya da `object?` (bakılan), `width`=320 (8 … 1280), `height`=240 (8 … 960), `fov_deg`=60, `output?`: `rgb`, `depth`, `segmentation`, `instance` ya da `points` (`depth: true`, `output: depth` gibi), `overlay?`: `temperature` ya da `stress`, `range_max?` | dünyanın şimdiki hâlinin kamera okuması (aşağıdaki kamera sensörleri), `eye`, `target`, `time` ile; kaplamayla `scale`'i (`low`, `high`, `unit`: °C ya da akmanın payı). Göz de hedef de verilmezse bütün sahne kadraja alınır; yalnız nesne verilirse ona yakından bakılır. Başsız kamerayla aynı ışın izleme: düz renkler ve tek ışık, GPU gerekmez |
+| `render.frame` | `eye?` [x, y, z] ve `target?` [x, y, z] ya da `object?` (bakılan), `width`=320 (8 … 1280), `height`=240 (8 … 960), `fov_deg`=60, `output?`: `rgb`, `depth`, `segmentation`, `instance` ya da `points` (`depth: true`, `output: depth` gibi), `overlay?`: `temperature` ya da `stress`, `range_max?`, `shadows?`, `light?` [x, y, z] (ışığa doğru), `exposure`=1, `colour_seed?` (her nesne tohumdan çekilen bir renkte: veri setinin çeşitliliği) | dünyanın şimdiki hâlinin kamera okuması (aşağıdaki kamera sensörleri), `eye`, `target`, `time` ile; kaplamayla `scale`'i (`low`, `high`, `unit`: °C ya da akmanın payı). Göz de hedef de verilmezse bütün sahne kadraja alınır; yalnız nesne verilirse ona yakından bakılır. Başsız kamerayla aynı ışın izleme: düz renkler ve tek ışık, GPU gerekmez |
 
 Python'da: `save_png(sim.render(overlay="stress"), "gerilme.png")`. MCP'de `render_view` aracı resmi döndürür.
 

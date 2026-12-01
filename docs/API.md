@@ -297,7 +297,7 @@ In Python: `sim.temperatures()`, `sim.liquids()`, `sim.vapour()`.
 
 | Method | Params | Result |
 |---|---|---|
-| `render.frame` | `eye?` [x, y, z], and `target?` [x, y, z] or `object?` (looked at), `width`=320 (8 … 1280), `height`=240 (8 … 960), `fov_deg`=60, `output?`: `rgb`, `depth`, `segmentation`, `instance` or `points` (`depth: true` as `output: depth`), `overlay?`: `temperature` or `stress`, `range_max?` | a camera's reading (see the camera sensors below) of the world now, with `eye`, `target`, `time`, and with an overlay its `scale` (`low`, `high`, `unit`: °C, or the share of the yield). With neither eye nor target the whole scene is framed; with an object only, it is framed close. The same ray cast as the headless camera: flat colours and one light, no GPU |
+| `render.frame` | `eye?` [x, y, z], and `target?` [x, y, z] or `object?` (looked at), `width`=320 (8 … 1280), `height`=240 (8 … 960), `fov_deg`=60, `output?`: `rgb`, `depth`, `segmentation`, `instance` or `points` (`depth: true` as `output: depth`), `overlay?`: `temperature` or `stress`, `range_max?`, `shadows?`, `light?` [x, y, z] (towards the light), `exposure`=1, `colour_seed?` (each object in a colour drawn from the seed: a dataset's variety) | a camera's reading (see the camera sensors below) of the world now, with `eye`, `target`, `time`, and with an overlay its `scale` (`low`, `high`, `unit`: °C, or the share of the yield). With neither eye nor target the whole scene is framed; with an object only, it is framed close. The same ray cast as the headless camera: flat colours and one light, no GPU |
 
 In Python: `save_png(sim.render(overlay="stress"), "stress.png")`. Through MCP the `render_view` tool returns the picture.
 

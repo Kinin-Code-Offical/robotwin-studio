@@ -99,8 +99,10 @@ ve videolu raporunu çıkarır, deney yapar (`run_experiment`); `call` aracı AP
 
 `robotwin.dataset.collect(sim, "veriseti", samples=200)` yüklü dünyayı sahnenin çevresinde dönen bir kameradan çizer ve her
 örnek için renkli resmi, 16 bit örnek ve sınıf maskelerini ve görünen her nesnenin kutusunu (`labels/*.json`) yazar;
-`randomize` ile her örnekten önce dünya kendi tohumu ve pozlarıyla yeniden başlar. `save_mask_png` ve `save_ply` maskeleri ve
-nokta bulutlarını tek başına yazar.
+`randomize` ile her örnekten önce dünya kendi tohumu ve pozlarıyla yeniden başlar. `vary_light` her örnekte ışığın yönünü ve
+pozlamayı, `vary_colours` nesnelerin rengini değiştirir (gölgeler ışıkla döner); `formats=("coco", "yolo")` veri setini eğitim
+araçları için de yazar: COCO (`annotations/instances.json`: kutular, alanlar, maskelerin koşu uzunlukları) ve YOLO
+(`labels/0000.txt`, `data.yaml`). `save_mask_png` ve `save_ply` maskeleri ve nokta bulutlarını tek başına yazar.
 
 ### Örnekler (`python/examples`)
 
@@ -219,8 +221,11 @@ method. `examples/paper_drop.py` runs a whole experiment and its report without 
 
 `robotwin.dataset.collect(sim, "dataset", samples=200)` renders the loaded world from a camera turning round the scene and
 writes, for each sample, the colour picture, 16-bit instance and class masks and the box of every object seen
-(`labels/*.json`); with `randomize` the world starts again with its own seed and poses before each one. `save_mask_png` and
-`save_ply` write masks and point clouds on their own.
+(`labels/*.json`); with `randomize` the world starts again with its own seed and poses before each one. `vary_light` draws the
+light's side and the exposure for each sample and `vary_colours` the objects' colours (the shadows turn with the light);
+`formats=("coco", "yolo")` also writes it for the usual trainers: COCO (`annotations/instances.json`: boxes, areas and
+run-length masks) and YOLO (`labels/0000.txt`, `data.yaml`). `save_mask_png` and `save_ply` write masks and point clouds on
+their own.
 
 ### ROS without ROS
 

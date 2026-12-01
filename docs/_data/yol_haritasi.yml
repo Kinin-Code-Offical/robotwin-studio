@@ -2333,10 +2333,10 @@ asamalar:
     kanit: docs/API.md:192-193 (rgb8, 32FC1)
   - id: d11-11
     baslik: Sentetik görüntü veri setlerinin oluşturulması
-    ayrinti: '1 Aralık''ta robotwin.dataset: sahnenin çevresinde dönen kameradan renkli resim, 16 bit örnek ve sınıf maskesi ve nesne kutuları (etiket JSON''u), randomize ile her örnekte dünya yeniden başlar. Kalan: ışık ve doku çeşitlemesi, COCO ve YOLO dışa aktarımı.'
+    ayrinti: '1 Aralık''ta robotwin.dataset: sahnenin çevresinde dönen kameradan renkli resim, 16 bit örnek ve sınıf maskesi ve nesne kutuları (etiket JSON''u), randomize ile her örnekte dünya yeniden başlar. Aynı gün ışık ve renk çeşitlemesi (vary_light: her örnekte ışığın yönü ve pozlama, gölgeler onunla döner; vary_colours: nesnelerin rengi, ışın kamerasında doku olmadığından onun yerine) ve eğitim araçları için dışa aktarım: COCO (annotations/instances.json, kutular, alanlar, koşu uzunluklu maskeler) ve YOLO (labels/*.txt, data.yaml).'
     alan: Sensörler
     oncelik: P2
-    durum: kismen
+    durum: bitti
     tarih: 2026-12-01
     dis: '11.11'
     kanit: CoreSim/.../Sandbox/Sensing/SensorLog.cs:10-14 (etiketli sensör CSV'si, görüntüsüz)

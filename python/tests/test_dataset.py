@@ -14,7 +14,7 @@ import unittest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from robotwin import find_server, launch  # noqa: E402
-from robotwin.dataset import boxes, collect  # noqa: E402
+from robotwin.dataset import boxes, collect, rle  # noqa: E402
 
 try:
     find_server()
@@ -43,6 +43,14 @@ class BoxTests(unittest.TestCase):
         self.assertEqual(("O1", "A", [1, 0, 2, 1], 4, "body"), (a["object"], a["name"], a["box"], a["pixels"], a["class"]))
         self.assertEqual(([3, 1, 3, 2], 2, "component"), (b["box"], b["pixels"], b["class"]))
 
+    def test_run_lengths_go_column_by_column(self):
+        inst = mask(4, 3, [0, 1, 1, 0,
+                           0, 1, 1, 2,
+                           0, 0, 0, 2])
+        # COCO's order: down the first column, then the next; the background's count first
+        self.assertEqual({"size": [3, 4], "counts": [3, 2, 1, 2, 4]}, rle(inst, 1))
+        self.assertEqual({"size": [3, 4], "counts": [10, 2]}, rle(inst, 2))
+
 
 @unittest.skipUnless(HAVE_SERVER, "RobotWin.Headless not built")
 class CollectTests(unittest.TestCase):
@@ -64,6 +72,25 @@ class CollectTests(unittest.TestCase):
                 with open(os.path.join(out, info["samples"][0]["mask"]), "rb") as f:
                     head = f.read(26)
                 self.assertEqual(16, head[24])   # a 16-bit mask
+            with tempfile.TemporaryDirectory() as out:
+                # [d11-11] light and colours varied per sample, written for COCO and YOLO trainers too
+                collect(sim, out, samples=2, width=48, height=36, seed=3, vary_light=True, vary_colours=True, formats=("coco", "yolo"))
+                with open(os.path.join(out, "annotations", "instances.json"), encoding="utf-8") as f:
+                    coco = json.load(f)
+                self.assertEqual(2, len(coco["images"]))
+                self.assertEqual(["body"], [c["name"] for c in coco["categories"]])
+                self.assertEqual(4, len(coco["annotations"]))
+                a = coco["annotations"][0]
+                self.assertEqual(a["area"], sum(a["segmentation"]["counts"][1::2]))   # the mask's pixels are its area
+                self.assertEqual([36, 48], a["segmentation"]["size"])
+                with open(os.path.join(out, "labels", "0000.txt"), encoding="utf-8") as f:
+                    rows = [line.split() for line in f.read().splitlines()]
+                self.assertEqual(2, len(rows))
+                self.assertTrue(all(r[0] == "0" and all(0 < float(v) <= 1 for v in r[1:]) for r in rows), rows)
+                with open(os.path.join(out, "data.yaml"), encoding="utf-8") as f:
+                    self.assertIn('0: "body"', f.read())
+                with open(os.path.join(out, "labels", "0000.json"), encoding="utf-8") as f:
+                    self.assertEqual(3, len(json.load(f)["light"]))
             sim.close()
 
 
