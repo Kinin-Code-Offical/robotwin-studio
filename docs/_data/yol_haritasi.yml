@@ -2727,8 +2727,11 @@ asamalar:
     ayrinti: 32 bağlam menüsü her sayfada farklı sırada. Önce nesneye özgü işler, sonra ortak düzenleme, sonra "Diğer"; kısayollar tek kaynaktan.
     alan: Menüler
     oncelik: P2
-    durum: yapilacak
+    durum: bitti
     kaynak: '15.3'
+    tarih: 2026-12-02
+    kanit: Studio/RobotWin.Studio/Shell/MenuOrder.cs, Studio/RobotWin.Studio/App.xaml.cs
+    not: '2 Aralık: uygulamanın bütün sağ tık menüleri açılırken aynı düzene giriyor: sayfanın nesneye özgü işleri önce, ortak düzenleme komutları tek blokta ve tek sırada (Kes, Kopyala, Yapıştır, Çoğalt, Yeniden adlandır, Sil), kısayolları tek tablodan (eksik olanlara eklenir), geri kalanı sonra; art arda ya da uçta ayırıcı kalmıyor.'
   - id: men-arama
     baslik: Aranabilir menüler
     ayrinti: Menü açıkken yazınca öğeler süzülsün (Blender'daki F3 gibi); uzun Oluştur ve Bileşen ekle menülerinde.

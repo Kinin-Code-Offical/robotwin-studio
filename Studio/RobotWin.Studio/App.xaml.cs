@@ -194,6 +194,7 @@ namespace RobotWin.Studio
             bool automated = args.Any(a => a is "--snapshot" or "--selftest" or "--bench" or "--soak" or "--startup-report" or "--overlap-report" or "--gallery" or "--api");
             Shell.Lang.Load(Arg("--lang") ?? (automated ? "tr" : Shell.AppSettings.Current.Language));
             Shell.SearchMenu.RegisterEverywhere();   // [men-arama] a letter typed into a long right-click menu searches it
+            Shell.MenuOrder.RegisterEverywhere();   // [men-ortak] every right-click menu in one order, its shortcuts from one table
             if (Shell.Lang.Current != "tr")
             {
                 // Numbers and dates in the language's own way (1.5 mm, not 1,5 mm), on every thread from here on.
