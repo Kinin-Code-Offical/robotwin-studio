@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **The air solved over time says how well its grid sees the parts:** its notes give the cell size, how many cells the smallest part and the assembly span, and the boundary layer and y+ of the part that pushes the air hardest, as the wind tunnel's already did. A part under four cells wide, and cells made larger to fit the recording's length, are warned of (d3-2).
 - **One colour scale for the render's fields:** stress, temperature and cable current share a scale editor: the range over the whole recording, this frame's own or a fixed one typed in the field's unit, a logarithmic scale in steps of ten, and a threshold under which the field stays grey so only what goes over a limit stands out; the scale's labels follow the same mapping (`--render-log`, `--render-threshold` for scripts).
 - **Mesh quality in every stress result:** each element's aspect ratio, scaled Jacobian and (curved elements) Jacobian ratio are measured. A stress result and a part study write the mean and the worst in their notes. Where elements are badly shaped (aspect ratio over 10, scaled Jacobian or Jacobian ratio under 0.1), a warning says how many and where the worst one is, as the stress there is unreliable (d5-2).
 - **MP4 out of the render:** the picture button also writes an H.264 MP4 video (30 frames a second, up to 1920 pixels wide and five minutes) with Windows' own encoder, nothing to install, at the chosen playback speed; `--render-export film.mp4` does it from a script.

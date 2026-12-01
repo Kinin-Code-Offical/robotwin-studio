@@ -119,12 +119,20 @@ namespace RobotTwin.CoreSim.Analysis
             int stride = Math.Max(1, ns / 400);
             double partSpeed = 0;
             double finest = double.MaxValue;   // the smallest part's middle extent: the cell must resolve it
+            string finestName = string.Empty;
+            var middle = new Dictionary<AirPart, double>();
             foreach (var ap in shaped)
             {
                 var b = ap.Local;
                 var ext3 = new[] { b.Max.X - b.Min.X, b.Max.Y - b.Min.Y, b.Max.Z - b.Min.Z };
                 Array.Sort(ext3);
-                finest = Math.Min(finest, ext3[1]);
+                middle[ap] = ext3[1];
+                if (ext3[1] < finest)
+                {
+                    finest = ext3[1];
+                    finestName = ap.Part.Name;
+                }
+
                 for (int i = 0; i < ns; i++)
                 {
                     if (i > 0)
@@ -197,6 +205,7 @@ namespace RobotTwin.CoreSim.Analysis
             int res = Math.Max(10, Math.Min(40, s.AeroResolution));
             // A quarter of the smallest moving part's width (an 18 mm servo arm: 4.5 mm), unless the budget says coarser.
             double dx = Math.Max(1e-3, Math.Min(d / res, finest / 4));
+            double dxWanted = dx;
             const double u = 0.08;   // lattice speed of the fastest air: Mach 0.14
             var ext = hi - lo;
             double volume = ext.X * ext.Y * ext.Z;
@@ -499,6 +508,28 @@ namespace RobotTwin.CoreSim.Analysis
                 $"En hızlı hava {speed:0.##} m/s (parçalar {partSpeed:0.##} m/s, rüzgâr {windSpeed:0.##} m/s), Re ≈ {re:0}; düzenlenmiş çarpışma + Smagorinsky LES, eğri ve hareketli duvar.",
                 "Havayı en hızlı iten parçalar: " + string.Join(", ", moving.OrderByDescending(a => a.Fastest).Take(3).Select(a => $"{a.Part.Name} {a.Fastest:0.##} m/s (t = {a.FastestAt:0.###} s)")) + "."
             };
+
+            // [air] d3-2: how well the lattice resolves the parts and their boundary layer, as the wind tunnel says it
+            notes.Add($"Izgara: hücre {dx * 1000:0.#} mm; en küçük parça ({finestName}, {finest * 1000:0.#} mm) {finest / dx:0.#} hücre, topluluk boyda {d / dx:0} hücre.");
+            if (finest / dx < 4)
+            {
+                notes.Add($"En küçük parça dört hücreden az ({finest / dx:0.#}): çevresindeki girdaplar ve iz çözülmüyor, ona etkiyen hava kuvveti yaklaşıktır.");
+                if (dx > 1.001 * dxWanted) notes.Add("Hücre, kaydın süresine ve doğruluğa göre büyütüldü: daha ince ızgara için doğruluğu artırın ya da kaydı kısaltın.");
+            }
+
+            // the boundary layer of the part that pushes the air hardest (or of the assembly in the wind), along its middle extent
+            var lead = moving.OrderByDescending(a => a.Fastest).FirstOrDefault();
+            bool byWind = lead == null || windSpeed > lead.Fastest;
+            double blSpeed = byWind ? windSpeed : lead!.Fastest, blLength = byWind ? d : middle[lead!];
+            string blName = byWind ? "rüzgârda topluluk" : lead!.Part.Name;
+            double reL = Math.Max(1, blSpeed * blLength / AirViscosity);
+            bool turbulentBl = reL > 5e5;
+            double delta = turbulentBl ? 0.37 * blLength * Math.Pow(reL, -0.2) : 5 * blLength / Math.Sqrt(reL);
+            double cf = turbulentBl ? 0.0576 * Math.Pow(reL, -0.2) : 0.664 / Math.Sqrt(reL);
+            double yPlus = 0.5 * dx * blSpeed * Math.Sqrt(cf / 2) / AirViscosity;
+            notes.Add(delta < 2 * dx
+                ? $"Sınır tabaka ({blName}, {blSpeed:0.##} m/s, {blLength * 1000:0.#} mm boyunca) ≈ {delta * 1000:0.##} mm, hücre {dx * 1000:0.#} mm (y+ ≈ {yPlus:0}): sınır tabaka çözülmüyor; yüzey sürtünmesi eksik, basınç kuvvetleri geçerlidir."
+                : $"Sınır tabaka ({blName}, {blSpeed:0.##} m/s, {blLength * 1000:0.#} mm boyunca) ≈ {delta * 1000:0.##} mm, en az iki hücre (y+ ≈ {yPlus:0}).");
             bool unstable = false;
             Pose(0);
             Voxelize();
@@ -549,6 +580,7 @@ namespace RobotTwin.CoreSim.Analysis
                         LatticeSpeed = u,
                         AirDensity = rho,
                         TimeStep = dtL,
+                        WallYPlus = yPlus,
                         Origin = origin,
                         Force = f,
                         Converged = true,

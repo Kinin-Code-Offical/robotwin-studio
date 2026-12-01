@@ -10199,7 +10199,9 @@
   "Çelik kemer (r 100 mm)": "Steel arch (r 100 mm)",
   "Bimetal şerit (invar + pirinç, 120 °C)": "Bimetal strip (Invar + brass, 120 °C)",
   "Bimetal ayağı": "Bimetal stand",
-  "Bütün ayarlar varsayılan değerinde.": "Every setting is at its default."
+  "Bütün ayarlar varsayılan değerinde.": "Every setting is at its default.",
+  "Hücre, kaydın süresine ve doğruluğa göre büyütüldü: daha ince ızgara için doğruluğu artırın ya da kaydı kısaltın.": "The cells were made larger to fit the recording's length and the accuracy: for a finer grid, raise the accuracy or shorten the recording.",
+  "rüzgârda topluluk": "the assembly in the wind"
  },
  "patterns": {
   "{…} ile {…} serigrafisi üst üste": "{0} and {1}: silkscreens overlap",
@@ -14112,6 +14114,10 @@
   "{…} nokta": "{0} points",
   "Ağ kalitesi: en-boy oranı ortalama {…}, en kötü {…}; ölçekli Jacobian en az {…}, eğri elemanlarda Jacobian oranı en az {…}.": "Mesh quality: aspect ratio {0} on average, {1} at worst; scaled Jacobian {2} at least, Jacobian ratio of the curved elements {3} at least.",
   "Ağ kalitesi: en-boy oranı ortalama {…}, en kötü {…}; ölçekli Jacobian en az {…}.": "Mesh quality: aspect ratio {0} on average, {1} at worst; scaled Jacobian {2} at least.",
-  "{…} eleman (%{…}) kötü biçimli (en-boy oranı 10'un üstünde, ölçekli Jacobian ya da eğri elemanın Jacobian oranı 0,1'in altında); en kötüsü ({…}; {…}; {…}) mm'de. Oradaki gerilme güvenilmez: eleman boyunu küçültün.": "{0} elements ({1}%) are badly shaped (aspect ratio over 10, scaled Jacobian or a curved element's Jacobian ratio under 0.1); the worst at ({2}; {3}; {4}) mm. The stress there is unreliable: make the elements smaller."
+  "{…} eleman (%{…}) kötü biçimli (en-boy oranı 10'un üstünde, ölçekli Jacobian ya da eğri elemanın Jacobian oranı 0,1'in altında); en kötüsü ({…}; {…}; {…}) mm'de. Oradaki gerilme güvenilmez: eleman boyunu küçültün.": "{0} elements ({1}%) are badly shaped (aspect ratio over 10, scaled Jacobian or a curved element's Jacobian ratio under 0.1); the worst at ({2}; {3}; {4}) mm. The stress there is unreliable: make the elements smaller.",
+  "Izgara: hücre {…} mm; en küçük parça ({…}, {…} mm) {…} hücre, topluluk boyda {…} hücre.": "Grid: {0} mm cells; the smallest part ({1}, {2} mm) spans {3} cells, the assembly {4} cells across.",
+  "En küçük parça dört hücreden az ({…}): çevresindeki girdaplar ve iz çözülmüyor, ona etkiyen hava kuvveti yaklaşıktır.": "The smallest part spans under four cells ({0}): the eddies and the wake around it are not resolved, and the air's force on it is approximate.",
+  "Sınır tabaka ({…}, {…} m/s, {…} mm boyunca) ≈ {…} mm, hücre {…} mm (y+ ≈ {…}): sınır tabaka çözülmüyor; yüzey sürtünmesi eksik, basınç kuvvetleri geçerlidir.": "Boundary layer ({0}, {1} m/s, over {2} mm) ≈ {3} mm, cells {4} mm (y+ ≈ {5}): the boundary layer is not resolved; skin friction is missing, the pressure forces hold.",
+  "Sınır tabaka ({…}, {…} m/s, {…} mm boyunca) ≈ {…} mm, en az iki hücre (y+ ≈ {…}).": "Boundary layer ({0}, {1} m/s, over {2} mm) ≈ {3} mm, at least two cells (y+ ≈ {4})."
  }
 }

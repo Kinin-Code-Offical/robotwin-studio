@@ -1922,10 +1922,11 @@ asamalar:
     kanit: ConservationTests.cs:108-120; PhysicsSceneTests.cs:285; 12-dogrulama.md:21, :28-37
   - id: d3-2
     baslik: Ağ ve sınır tabakası yetersizliğinin kullanıcıya bildirilmesi
-    ayrinti: Rüzgâr tüneli notları y+, tıkanma ve GCI'yı yazıyor, 'yüzey sürtünmesi eksik' diyor. Zamanla çözülen gerçek havada (3B akış) y+ ve ızgara uyarısı yok.
+    ayrinti: 'Rüzgâr tüneli notları y+, tıkanma ve GCI''yı yazıyor, ''yüzey sürtünmesi eksik'' diyor. Zamanla çözülen gerçek havada (3B akış) y+ ve ızgara uyarısı yok. 1 Aralık: zamanla çözülen hava da hücre boyunu, en küçük parçanın ve topluluğun kaç hücre olduğunu, havayı en hızlı iten parçanın sınır tabakasını ve y+''yı yazıyor (karede WallYPlus). En küçük parça dört hücreden azsa ve hücre bütçeye göre büyütüldüyse uyarıyor. Düşen blokta: hücre 3,3 mm, blok 9 hücre, sınır tabaka 2,41 mm (y+ ≈ 16, çözülmüyor).'
     alan: CFD ve aerodinamik
     oncelik: P1
-    durum: kismen
+    durum: bitti
+    tarih: 2026-12-01
     dis: '3.2'
     kanit: AnalysisRun.Render.cs:434-453; AnalysisRun.Air.cs:496-501; 04-aerodinamik.md:99
   - id: d4-1
@@ -1951,6 +1952,7 @@ asamalar:
     oncelik: P1
     durum: bitti
     tarih: 2026-12-01
+    commit: 1fb4fa98
     dis: '5.2'
     kanit: CoreSim/src/RobotTwin.CoreSim/Analysis/Fem/TetMesh.cs:338; docs/gelistirici/YOL_HARITASI.md:246 (GCI)
   - id: d5-3

@@ -193,6 +193,10 @@ namespace RobotTwin.CoreSim.Tests.Analysis
             Assert.True(last.Force.Z > 0, "the air pushes up against the fall");
             Assert.InRange(last.Force.Z, 0.6 * drag, 1.4 * drag);   // coarse (3.3 mm) transient flow: measured −12 %
             Assert.True(last.Tracers!.Length / 6 > 20, "the pushed air carries smoke");
+            // [air] d3-2: the notes say how well the grid resolves the block and its boundary layer
+            Assert.Contains(r.AeroFrames[0].Notes, n => n.StartsWith("Izgara: hücre", StringComparison.Ordinal) && n.Contains("hücre, topluluk"));
+            Assert.Contains(r.AeroFrames[0].Notes, n => n.StartsWith("Sınır tabaka", StringComparison.Ordinal) && n.Contains("y+"));
+            Assert.True(last.WallYPlus > 0);
             Assert.All(r.AeroFrames, f => Assert.True(f.Tracers != null));
 
             // [render] and the whole field of the air it pushes is kept, frame by frame: some of it moves fast
