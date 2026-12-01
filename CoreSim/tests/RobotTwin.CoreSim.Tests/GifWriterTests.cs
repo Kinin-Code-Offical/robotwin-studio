@@ -1,10 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using RobotWin.Studio.Shell;
+using RobotTwin.CoreSim.Analysis.Reports;
 using Xunit;
 
-namespace RobotWin.Studio.Tests
+namespace RobotTwin.CoreSim.Tests
 {
     /// <summary>[gif] The guide's moving pictures: frames written as GIF89a read back pixel for pixel by a decoder written to the spec.</summary>
     public class GifWriterTests

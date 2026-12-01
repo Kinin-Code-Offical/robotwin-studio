@@ -11,12 +11,27 @@ namespace RobotTwin.CoreSim.Analysis.Reports
     /// stress, the circuit's power) drawn as SVG in the page, the render's reports as tables and the events. Nothing outside
     /// the file: it opens in any browser, offline, and prints. In English, or in Turkish for the app's Turkish.
     /// </summary>
+    /// <summary>
+    /// [api-deney] What a report carries besides the recording: the replay as a moving picture (an animated GIF, inside the
+    /// page) and the experiment it was run for (its verdict, criteria and every run).
+    /// </summary>
+    public sealed class ReportExtras
+    {
+        public byte[]? Gif { get; set; }
+
+        public string GifCaption { get; set; } = string.Empty;
+
+        public Automation.ExperimentResult? Experiment { get; set; }
+
+        public string ExperimentWorld { get; set; } = string.Empty;
+    }
+
     public static class AnalysisReport
     {
         private static readonly string[] Palette = { "#2563eb", "#dc2626", "#16a34a", "#d97706", "#7c3aed", "#0891b2" };
 
         /// <summary>The page. <paramref name="nameOf"/> turns a recording's key (an object id, "O2:shaft") into the world's name.</summary>
-        public static string Html(AnalysisResult r, bool english = true, Func<string, string>? nameOf = null)
+        public static string Html(AnalysisResult r, bool english = true, Func<string, string>? nameOf = null, ReportExtras? extras = null)
         {
             var page = new Page(english, nameOf);
             string title = r.WorldTitle.Length > 0 ? r.WorldTitle : "RobotWin";
@@ -26,8 +41,11 @@ namespace RobotTwin.CoreSim.Analysis.Reports
               .Append(page.T("render raporu", "render report")).Append("</title><style>").Append(Css).Append("</style></head><body><main>");
             sb.Append("<h1>").Append(E(title)).Append("</h1>");
             Summary(page, r);
+            if (extras?.Experiment is { } experiment) ExperimentSection(page, experiment, extras.ExperimentWorld);
+            if (extras?.Gif is { Length: > 0 } gif) ReplaySection(page, gif, extras.GifCaption);
             EnergySection(page, r);
             MotionSection(page, r);
+            PlateSection(page, r);
             JointsSection(page, r);
             ContactsSection(page, r);
             StressSection(page, r);
@@ -92,9 +110,142 @@ namespace RobotTwin.CoreSim.Analysis.Reports
             var speeds = rows.Take(4).Select(m => (Name: p.Name(m.Name), Ch: store.Find("body/" + m.Id + "/v"))).Where(c => c.Ch != null && c.Ch.Count > 1)
                 .Select(c => (c.Name, c.Ch!.ToArray())).ToList();
             if (speeds.Count > 0) p.Chart(store.TimeArray(), speeds, "m/s");
+            var heights = rows.Take(4).Select(m => (Name: p.Name(m.Name) + " · " + p.T("yükseklik", "height"), Ch: store.Find("body/" + m.Id + "/pz")))
+                .Where(c => c.Ch != null && c.Ch.Count > 1).Select(c => (c.Name, c.Ch!.ToArray())).ToList();
+            if (heights.Count > 0) p.Chart(store.TimeArray(), heights, "m");
             p.Table(new[] { p.T("Gövde", "Body"), p.T("Yol (m)", "Path (m)"), p.T("En yüksek hız (m/s)", "Top speed (m/s)"), p.T("En yüksek ivme (m/s²)", "Top acceleration (m/s²)"),
                     p.T("Yükseklik farkı (m)", "Height range (m)"), p.T("Yer değiştirme (m)", "Displacement (m)") },
                 rows.Select(m => new[] { p.Name(m.Name), p.N(m.PathM), p.N(m.MaxSpeed), p.N(m.MaxAcceleration, "0.##"), p.N(m.RiseM), p.N(m.DisplacementM) }).ToList());
+        }
+
+        /// <summary>
+        /// [api-deney] The experiment: its verdict first, what it ran, each metric's criterion with its statistics, then
+        /// every run's values and what it missed.
+        /// </summary>
+        private static void ExperimentSection(Page p, Automation.ExperimentResult x, string world)
+        {
+            var spec = x.Spec;
+            p.H2(p.T("Deney", "Experiment") + ": " + spec.Name);
+            int total = x.Runs.Count, failed = x.Runs.Count(r => r.Error.Length > 0);
+            if (x.HasCriteria)
+            {
+                bool ok = x.AcceptedRuns == total && total > 0;
+                p.Verdict(ok, ok ? p.T("Geçti", "Passed") : p.T("Geçmedi", "Not passed"),
+                    string.Format(CultureInfo.InvariantCulture, p.T("{0} koşunun {1} tanesi her ölçütü sağladı.", "{1} of {0} runs met every criterion."), total, x.AcceptedRuns));
+            }
+
+            var rows = new List<string[]>();
+            if (world.Length > 0) rows.Add(new[] { p.T("Dünya", "World"), world });
+            rows.Add(new[] { p.T("Her koşu", "Each run"), p.N(spec.Duration) + " s, " + p.T("örnekleme", "sampled every") + " " + p.N(spec.SampleInterval * 1000) + " ms" });
+            rows.Add(new[] { p.T("Koşular", "Runs"), x.Combinations.Count + " × " + spec.Repeats + " " + p.T("tohum", "seeds") + " (" + spec.Seed + "–" + (spec.Seed + spec.Repeats - 1) + ") = " + total
+                + (failed > 0 ? ", " + failed + " " + p.T("başarısız", "failed") : string.Empty) });
+            rows.Add(new[] { p.T("Parça toleransları", "Part tolerances"), spec.Tolerances ? p.T("her koşuda çekildi (Monte Carlo)", "drawn per run (Monte Carlo)") : p.T("anma değerleri", "nominal") });
+            foreach (var f in spec.Factors) rows.Add(new[] { p.T("Etken", "Factor") + " " + f.Target, string.Join(", ", f.Levels()) });
+            if (spec.MadeWith is { Length: > 0 } made) rows.Add(new[] { p.T("Sürüm", "Made with"), made });
+            rows.Add(new[] { p.T("Hesap süresi", "Took"), p.N(x.Elapsed.TotalSeconds, "0.#") + " s" });
+            p.Table(null, rows, "summary");
+
+            // each metric: what it measures, its criterion, and over each combination's runs its spread and how many passed
+            var criteria = spec.Metrics.Select(m => string.IsNullOrWhiteSpace(m.Accept) ? null : Automation.AcceptCriterion.Parse(m.Accept!)).ToList();
+            var heads = new List<string> { p.T("Ölçüt", "Metric"), p.T("Ölçtüğü", "Measures"), p.T("Kabul", "Accepted at") };
+            heads.AddRange(x.Factors);
+            heads.AddRange(new[] { "n", p.T("ortalama", "mean"), p.T("en az – en çok", "min – max"), p.T("%95 GA", "95 % CI"), p.T("geçen", "passed") });
+            var metricRows = new List<string[]>();
+            for (int m = 0; m < x.Metrics.Count; m++)
+            {
+                for (int c = 0; c < x.Combinations.Count; c++)
+                {
+                    var s = x.StatOf(c, m);
+                    var row = new List<string> { x.Metrics[m], spec.Metrics[m].Reduce + " · " + spec.Metrics[m].Source, criteria[m]?.Text ?? "–" };
+                    row.AddRange(x.Combinations[c]);
+                    int mi = m, ci = c;
+                    var runs = x.Runs.Where(r => r.Combination == ci).ToList();
+                    row.AddRange(new[]
+                    {
+                        s.N.ToString(CultureInfo.InvariantCulture), Num(p, s.Mean), s.N > 0 ? Num(p, s.Min) + " – " + Num(p, s.Max) : "–",
+                        s.N > 1 ? Num(p, s.Mean - s.Ci95) + " – " + Num(p, s.Mean + s.Ci95) : "–",
+                        criteria[m] is { } k ? runs.Count(r => r.Error.Length == 0 && k.Holds(r.Values[mi])) + "/" + runs.Count : "–",
+                    });
+                    metricRows.Add(row.ToArray());
+                }
+            }
+
+            p.Table(heads.ToArray(), metricRows);
+
+            // every run, its values and what it missed
+            var runHeads = new List<string> { p.T("Koşu", "Run"), p.T("Tohum", "Seed") };
+            runHeads.AddRange(x.Factors);
+            runHeads.AddRange(x.Metrics);
+            runHeads.Add(p.T("Sonuç", "Result"));
+            p.Table(runHeads.ToArray(), x.Runs.Take(200).Select(r =>
+            {
+                var row = new List<string> { (r.Combination + 1).ToString(CultureInfo.InvariantCulture), r.Seed.ToString(CultureInfo.InvariantCulture) };
+                row.AddRange(r.Levels);
+                row.AddRange(r.Values.Select(v => Num(p, v)));
+                row.Add(r.Error.Length > 0 ? p.T("hata: ", "error: ") + r.Error
+                    : r.Accepted == true ? "✓" : r.Accepted == false ? "✗ " + r.Missed : string.Empty);
+                return row.ToArray();
+            }).ToList());
+            if (x.Runs.Count > 200) p.Note(string.Format(CultureInfo.InvariantCulture, p.T("İlk 200 koşu; toplam {0}.", "The first 200 runs of {0}."), x.Runs.Count));
+        }
+
+        /// <summary>A measured value as it reads: four decimals, or powers of ten below a thousandth (a body's speed at rest).</summary>
+        private static string Num(Page p, double v) => v != 0 && Math.Abs(v) < 1e-3 && v - v == 0 ? p.N(v, "0.##E+0") : p.N(v, "0.####");
+
+        /// <summary>[api-deney] The replay as a moving picture, inside the page (an animated GIF needs no player).</summary>
+        private static void ReplaySection(Page p, byte[] gif, string caption)
+        {
+            p.H2(p.T("Oynatma", "Replay"));
+            p.Sb.Append("<figure class=\"video\"><img alt=\"").Append(E(p.T("Kaydın oynatması", "The recording's replay") + (caption.Length > 0 ? ", " + caption : string.Empty)))
+              .Append("\" src=\"data:image/gif;base64,").Append(Convert.ToBase64String(gif)).Append("\">");
+            if (caption.Length > 0) p.Sb.Append("<figcaption>").Append(E(caption)).Append("</figcaption>");
+            p.Sb.Append("</figure>");
+        }
+
+        /// <summary>
+        /// [api-deney] A sheet or card falling free (Mechanics/PlateAero): the lift and drag its air gave, how far it leaned
+        /// from lying flat and its angle of attack over the fall.
+        /// </summary>
+        private static void PlateSection(Page p, AnalysisResult r)
+        {
+            var store = r.Channels;
+            const string Drag = "/plate-drag";
+            var ids = store.Channels.Where(c => c.Name.StartsWith("aero/", StringComparison.Ordinal) && c.Name.EndsWith(Drag, StringComparison.Ordinal) && c.Count > 1)
+                .Select(c => c.Name.Substring(5, c.Name.Length - 5 - Drag.Length)).Take(4).ToList();
+            if (ids.Count == 0) return;
+            p.H2(p.T("Düşen plakalar", "Falling plates"));
+            var time = store.TimeArray();
+            var table = new List<string[]>();
+            foreach (var id in ids)
+            {
+                string name = p.Name(id);
+                var lift = store.Find("aero/" + id + "/plate-lift")?.ToArray();
+                var drag = store.Find("aero/" + id + "/plate-drag")?.ToArray();
+                var alpha = store.Find("aero/" + id + "/plate-alpha")?.ToArray();
+                var forces = new List<(string, double[])>();
+                if (lift != null) forces.Add((name + " · " + p.T("kaldırma", "lift"), lift));
+                if (drag != null) forces.Add((name + " · " + p.T("sürükleme", "drag"), drag));
+                if (forces.Count > 0) p.Chart(time, forces, "N");
+                // its tilt from lying flat, from the recorded orientation: its own up's height is 1 − 2(qx² + qy²)
+                double[]? tilt = null;
+                if (store.Find("body/" + id + "/qx") is { } qx && store.Find("body/" + id + "/qy") is { } qy)
+                {
+                    int n = Math.Min(qx.Count, qy.Count);
+                    tilt = new double[n];
+                    for (int i = 0; i < n; i++)
+                        tilt[i] = Math.Acos(Math.Max(-1, Math.Min(1, 1 - 2 * (qx[i] * qx[i] + qy[i] * qy[i])))) * 180 / Math.PI;
+                }
+
+                var angles = new List<(string, double[])>();
+                if (tilt != null) angles.Add((name + " · " + p.T("yataydan eğim", "tilt from flat"), tilt));
+                if (alpha != null) angles.Add((name + " · " + p.T("hücum açısı", "angle of attack"), alpha));
+                if (angles.Count > 0) p.Chart(time, angles, "°");
+                static double Max(double[]? a) => a == null ? double.NaN : a.Where(v => v - v == 0).DefaultIfEmpty(double.NaN).Max();
+                table.Add(new[] { name, p.N(Max(lift), "0.####"), p.N(Max(drag), "0.####"), p.N(Max(tilt), "0.#"), p.N(Max(alpha?.Select(Math.Abs).ToArray()), "0.#") });
+            }
+
+            p.Table(new[] { p.T("Plaka", "Plate"), p.T("En büyük kaldırma (N)", "Top lift (N)"), p.T("En büyük sürükleme (N)", "Top drag (N)"),
+                p.T("En büyük eğim (°)", "Largest tilt (°)"), p.T("En büyük hücum açısı (°)", "Largest angle of attack (°)") }, table);
         }
 
         private static void JointsSection(Page p, AnalysisResult r)
@@ -229,6 +380,10 @@ namespace RobotTwin.CoreSim.Analysis.Reports
 
             public void Note(string text) => Sb.Append("<p class=\"note\">").Append(E(text)).Append("</p>");
 
+            /// <summary>[api-deney] A verdict in a flat badge: green when it passed, red when not, and why.</summary>
+            public void Verdict(bool ok, string word, string why) =>
+                Sb.Append("<p class=\"verdict\"><b class=\"").Append(ok ? "pass" : "fail").Append("\">").Append(E(word)).Append("</b> ").Append(E(why)).Append("</p>");
+
             public void Table(string[]? heads, IList<string[]> rows, string css = "")
             {
                 Sb.Append("<div class=\"scroll\"><table").Append(css.Length > 0 ? " class=\"" + css + "\"" : string.Empty).Append('>');
@@ -338,6 +493,10 @@ namespace RobotTwin.CoreSim.Analysis.Reports
             "figcaption{display:flex;flex-wrap:wrap;gap:6px 16px;color:var(--muted);font-size:13px}" +
             "figcaption i{display:inline-block;width:14px;height:3px;margin-right:6px;vertical-align:middle}" +
             ".note{color:var(--muted);font-size:13px;margin:4px 0}footer{margin-top:32px;color:var(--muted);font-size:12px}" +
+            ".verdict{margin:6px 0 10px}.verdict b{display:inline-block;padding:3px 10px;border-radius:4px;margin-right:8px}" +
+            ".pass{background:#dcfce7;color:#14532d}.fail{background:#fee2e2;color:#7f1d1d}" +
+            "@media (prefers-color-scheme:dark){.pass{background:#14532d;color:#dcfce7}.fail{background:#7f1d1d;color:#fee2e2}}" +
+            "figure.video img{max-width:100%;height:auto;display:block;border:1px solid var(--line)}" +
             "@media print{body{background:#fff;color:#000}h2{break-after:avoid}figure,table{break-inside:avoid}}";
     }
 }

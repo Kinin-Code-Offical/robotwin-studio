@@ -185,12 +185,8 @@ The API reads and writes files only inside --workdir (default: the current folde
                 string folder = Path.GetFullPath(outFolder ?? Path.Combine(specDir, stem + "-" + DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture)));
                 Directory.CreateDirectory(folder);
                 var result = ExperimentRunner.Run(spec, doc, new ConsoleProgress());
-                var utf8 = new System.Text.UTF8Encoding(false);
-                File.WriteAllText(Path.Combine(folder, "runs.csv"), result.RunsCsv(), utf8);
-                File.WriteAllText(Path.Combine(folder, "summary.csv"), result.SummaryCsv(), utf8);
-                File.WriteAllText(Path.Combine(folder, "report.md"), result.Markdown(doc.Title), utf8);
                 spec.WorldFile = Path.GetFullPath(world);
-                File.WriteAllText(Path.Combine(folder, "experiment.json"), spec.ToJson(), utf8);
+                result.Save(folder, doc.Title);   // runs.csv, summary.csv, report.md, experiment.json
                 Console.WriteLine("ROBOTWIN_EXPERIMENT_DONE folder=" + folder);
                 return result.Runs.Exists(r => r.Error.Length > 0) ? 1 : result.HasCriteria && result.AcceptedRuns < result.Runs.Count ? 3 : 0;
             }

@@ -292,9 +292,35 @@ class RobotWinClient:
         """The render's reports of the last analysis (motion, joints, contacts, fatigue, spectrum, energy, power; all without kinds)."""
         return self.call("analysis.report", **({"kinds": list(kinds)} if kinds else {}))
 
-    def export(self, path: str, language: str = "en") -> dict:
-        """Writes the last analysis as an HTML page (charts, reports, events) or, for a .json path, as JSON for CI."""
-        return self.call("analysis.export", path=path, language=language)
+    def export(self, path: str, language: str = "en", video: Any = None, experiment: bool = True) -> dict:
+        """Writes the last analysis as an HTML page (charts, reports, events) or, for a .json path, as JSON for CI.
+
+        ``video`` (True, or {from, to, fps, speed, width, height, object, overlay}) puts the replay in the page as a moving
+        picture (beside a .json, as a .gif); the session's last :meth:`experiment` goes in with its verdict unless
+        ``experiment`` is False."""
+        params: Dict[str, Any] = {"path": path, "language": language, "experiment": experiment}
+        if video is not None:
+            params["video"] = video
+        return self.call("analysis.export", **params)
+
+    def video(self, path: str, **options: Any) -> dict:
+        """The last analysis' replay as an animated GIF (from, to, fps, speed, width, height, fov_deg, eye, target or object,
+        overlay): one view holds the whole of what moved unless it follows an object. Returns {path, frames, bytes}."""
+        return self.call("analysis.video", path=path, **options)
+
+    def experiment(self, spec: Optional[dict] = None, file: Optional[str] = None, out: Optional[str] = None) -> dict:
+        """Runs a designed experiment on the loaded world (or the spec's world_file): every combination of its factors with
+        its seeded repeats, each metric reduced and judged by its criterion. ``spec`` as :class:`robotwin.experiment.Experiment`
+        writes it ({name, duration, sample_interval, repeats, factors, metrics}); ``out`` also writes runs.csv, summary.csv,
+        report.md and experiment.json there. Returns {passed, runs_accepted, combinations, runs}."""
+        params: Dict[str, Any] = {}
+        if spec is not None:
+            params["spec"] = spec
+        if file:
+            params["file"] = file
+        if out:
+            params["out"] = out
+        return self.call("experiment.run", **params)
 
     def frame(self, time: float, overlay: Optional[str] = None, **view: Any) -> dict:
         """A picture of the last analysis' replay at that second (eye, target or object, width, height, fov_deg, output);

@@ -2251,6 +2251,13 @@ asamalar:
     durum: bitti
     tarih: 2026-12-01
     kaynak: H12
+  - id: api-deney
+    baslik: Kâğıt düşürme deneyi baştan sona API'den, videolu raporla
+    ayrinti: 'Deneyler yalnız komut satırından ve uygulamanın penceresinden çalışıyordu; API''de deney, başsız video ve kararlı rapor yoktu. 1 Aralık''ta experiment.run yüklü dünyayı etkenlerin her birleşiminde çalıştırıp kararı, istatistikleri ve her koşuyu veriyor; analysis.video oynatmayı GIF yapıyor (gölgeler, karelerde zaman, düşüşte yandan bakış); analysis.export kararı, koşuları, videoyu ve düşen kâğıdın kaldırma, sürükleme ve eğim grafiklerini tek sayfaya koyuyor. Yeni ölçüler: bir anın zamanı (time ≤ seviye), eğim (tilt), roll ve pitch etkenleri. python/examples/paper_drop.py: üç eğim (8°, 9°, 10°) 1,68, 1,74 ve 2,14 s''de iniyor, 19°, 29° ve 58°''ye kadar sallanıyor, sonunda düz ve durgun; üçü de geçiyor, hepsi yaklaşık 3 s. MCP: run_experiment, replay_video, export_report. 0.10''un bitiş ölçütü sağlandı.'
+    alan: API ve Headless
+    oncelik: P1
+    durum: bitti
+    tarih: 2026-12-01
   - id: api-anlik
     baslik: Anlık görüntü ve olay aboneliği
     ayrinti: Simülasyon durumunu kaydet ve geri yükle; olaylar yoklamayla değil bildirimle.

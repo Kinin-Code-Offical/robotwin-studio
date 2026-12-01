@@ -34,7 +34,7 @@ __all__ = ["Factor", "Metric", "Experiment", "ExperimentResult", "run_spec"]
 
 @dataclass
 class Factor:
-    """What to vary: ``environment.AmbientC``, ``<object>.<parameter>``, ``<object>.x|y|z|yaw``, ``<object>.mass``.
+    """What to vary: ``environment.AmbientC``, ``<object>.<parameter>``, ``<object>.x|y|z|roll|pitch|yaw``, ``<object>.mass``.
 
     Give the levels as ``values``, or as a range ``start``..``stop`` in ``steps``.
     """
@@ -58,11 +58,12 @@ class Factor:
 
 @dataclass
 class Metric:
-    """What to measure: ``<object>.x|y|z|speed|distance|roll|pitch|yaw|temperature``, ``node:<net or part.pin>``, or the
-    API's names ``machine:<object>.<quantity>`` (``machine.get``'s keys), ``pin:<board>.<pin>``, ``pose:<object>.x``.
+    """What to measure: ``<object>.x|y|z|speed|distance|roll|pitch|yaw|tilt|temperature``, ``node:<net or part.pin>``, or
+    the API's names ``machine:<object>.<quantity>`` (``machine.get``'s keys), ``pin:<board>.<pin>``, ``pose:<object>.x``.
 
-    ``reduce`` turns a run's samples into one number: final, mean, min, max, rms, range. ``accept`` (optional) is what a
-    run must give to pass: ``"<= 0.2"``, ``"< 0.2"``, ``">= 1"``, ``"> 1"`` or ``"0.1 .. 0.3"``.
+    ``reduce`` turns a run's samples into one number: final, mean, min, max, rms, range, or ``"time <= level"`` /
+    ``"time >= level"``: the moment (s) it first fell or rose to the level (a sheet's landing). ``accept`` (optional) is
+    what a run must give to pass: ``"<= 0.2"``, ``"< 0.2"``, ``">= 1"``, ``"> 1"`` or ``"0.1 .. 0.3"``.
     """
 
     source: str

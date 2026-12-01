@@ -38,7 +38,7 @@ Deney bir JSON dosyasıdır:
 | --- | --- |
 | `environment.<ayar>` | Ortam: `AmbientC`, `Gravity`, `Friction`, `WindX`, `WallHeight`, `AirDensity` … |
 | `<nesne>.<parametre>` | Bir parçanın parametresi, anahtarıyla: `rpm`, `fault`, `fault_value`, `model` … |
-| `<nesne>.x`, `.y`, `.z`, `.yaw` | Yerleştirildiği konum (m) ve yönü (°) |
+| `<nesne>.x`, `.y`, `.z`, `.roll`, `.pitch`, `.yaw` | Yerleştirildiği konum (m) ve duruşu (°) |
 | `<nesne>.mass` | Kütlesi (kg) |
 
 Nesne adıyla ya da kimliğiyle yazılır. Değerler `values` ile tek tek ya da `from`–`to` aralığında `steps` adımla verilir. Birden çok etkenin her değeri birbiriyle birleştirilir.
@@ -51,6 +51,7 @@ Nesne adıyla ya da kimliğiyle yazılır. Değerler `values` ile tek tek ya da 
 | `<nesne>.speed` | Hızı (m/s) |
 | `<nesne>.distance` | Koşu boyunca aldığı yol (m) |
 | `<nesne>.roll`, `.pitch`, `.yaw` | Duruşu (°) |
+| `<nesne>.tilt` | Kendi yukarısının düşeyden ne kadar eğildiği (°): bir kâğıdın düz yatmaktan eğimi, hangi yöne olursa |
 | `<nesne>.temperature` | Sıcaklığı (°C) |
 | `node:<ağ ya da parça.pin>` | Gerilimi (V) |
 | `machine:<nesne>.<büyüklük>` | Bir makinenin büyüklüğü, API'deki `machine.get` anahtarlarıyla: silindirin `x` (m), `v`, `pa`, `pb` (bar), ünitenin `p` … |
@@ -60,7 +61,10 @@ Nesne adıyla ya da kimliğiyle yazılır. Değerler `values` ile tek tek ya da 
 
 Bir döngünün süresi böyle bölünür: algılayıcıdan kartın girişine, girişten çıkışa (kodun tepkisi), çıkıştan sürücüye ve motora birer gecikme ölçütü, her biri zincirin bir halkasını verir. Bir pinden pine kodun tepkisi, ortak benzetimin adımı kadar çözülür (kart girişindeki değişimi bir sonraki adımda görür). Bir Uno'da D2'yi D9'a kopyalayan bir döngü, DRV8833 ve TT motorla ölçüldüğünde: kod bir adım (50 µs), köprünün yarı iletime geçmesi 1,37 ms (girişinin 2 ms'lik süzgeci), motorun akımının durma akımının yarısına çıkması 1,9 ms, motorun yarı hızına varması 19 ms. Her kenarda aynı.
 
-**reduce** örnekleri tek sayıya indirir: `final` (son değer), `mean`, `min`, `max`, `rms`, `range` (en büyük − en küçük).
+**reduce** örnekleri tek sayıya indirir: `final` (son değer), `mean`, `min`, `max`, `rms`, `range` (en büyük − en küçük)
+ya da bir an: `time ≤ 0,01` (`time <= 0.01` da olur) değerin ilk kez 0,01'e indiği, `time ≥ 1` ilk kez 1'e çıktığı an (s);
+aştığı iki örneğin arasına yerleştirilir, hiç olmadıysa sayı yoktur. Bir kâğıdın inişi
+`{ "source": "Kâğıt.z", "reduce": "time <= 0.01" }`.
 
 **accept** (isteğe bağlı) bir koşunun geçmesi için vermesi gerekeni söyler: `"≤ 0,2"`, `"< 0,2"`, `"≥ 1"`, `"> 1"` ya da `"0,1 … 0,3"` (`<=`, `>=` ve `..` da okunur). Ölçütü olan her ölçüt aralığın içindeyse koşu geçer; rapor kararla açılır (**Passed** ya da **Not passed**, kaç koşunun bütün ölçütleri karşıladığı ve kalan her koşunun ne verdiği), ölçütü olan her tablonun bir *passed* sütunu, `runs.csv`'nin `accepted`, `summary.csv`'nin `accepted` ve `runs` sütunları olur. Pencerede her ölçüt satırının bir **kabul** kutusu var.
 
@@ -89,6 +93,32 @@ RobotWinStudio.exe --experiment deney.json --experiment-out sonuclar
 - **progress.log:** ilerleme.
 
 Çıkış kodu 0 ise bütün koşular bitti (ve kabul ölçütlerini karşıladı), 1 ise bazıları hata verdi (hatası `runs.csv`'de ve raporun en üstünde), 2 ise deney başlayamadı (bütün sorunlar yazılır), 3 ise bütün koşular bitti ama bazıları bir kabul ölçütünü karşılamadı.
+
+## API'den, uygulama açılmadan
+
+Bir ajan ya da betik aynı deneyi API'den çalıştırır: deney `spec` olarak (ya da kaydedilmiş bir `file`) verilince
+`experiment.run` yüklü dünyayı çalıştırır, kararı, her birleşimin istatistiklerini ve her koşuyu döndürür; `out` aynı dört
+dosyayı yazar. Sonra `analysis.run` bir koşuyu render'ın kaydettiği gibi kaydeder ve `video` ile `analysis.export` tek bir
+HTML sayfası yazar: önce deneyin kararı, ölçütleri ve koşuları, sonra hareketli resim olarak oynatma (her karenin köşesinde
+zamanı, gövdelerin gölgesi zeminde) ve grafikler. `python/examples/paper_drop.py` bunu A4 kâğıt düşürme için yapar:
+
+```json
+{
+  "name": "A4 kâğıt düşürme", "duration": 3, "sample_interval": 0.005, "repeats": 1, "firmware": false,
+  "factors": [{ "target": "A4 kâğıt (80 g/m²).pitch", "values": [8, 9, 10] }],
+  "metrics": [
+    { "name": "iniş (s)", "source": "A4 kâğıt (80 g/m²).z", "reduce": "time <= 0.01", "accept": "1.43 .. 3" },
+    { "name": "en büyük eğim (°)", "source": "A4 kâğıt (80 g/m²).tilt", "reduce": "max", "accept": "> 12" },
+    { "name": "sondaki hız (m/s)", "source": "A4 kâğıt (80 g/m²).speed", "reduce": "final", "accept": "<= 0.01" },
+    { "name": "sondaki eğim (°)", "source": "A4 kâğıt (80 g/m²).tilt", "reduce": "final", "accept": "<= 1" }
+  ]
+}
+```
+
+Düz düşen bir kâğıt son hızında (yaklaşık 1,06 m/s) 1,5 m'yi 1,43 s'de alırdı. Kısa kenarı çevresinde 8°, 9° ve 10° eğik
+bırakılan kâğıtlar 1,68, 1,74 ve 2,14 s'de iner; havaları onları 19°, 29° ve 58°'ye kadar sallar; her biri sonunda düz ve
+durgun yatar: üçü de geçer. Deney, kayıt, 105 karelik video ve sayfa yaklaşık üç saniye sürer. MCP'de araçlar
+`run_experiment`, `run_analysis`, `replay_video` ve `export_report`.
 
 ## Python ve Jupyter
 

@@ -502,7 +502,7 @@ namespace RobotWin.Studio
                 else if (gif)
                 {
                     using var gs = File.Create(path);
-                    Shell.GifWriter.Write(gs, gifW, gifH, gifFrames, gifInterval);
+                    RobotTwin.CoreSim.Analysis.Reports.GifWriter.Write(gs, gifW, gifH, gifFrames, gifInterval);
                 }
                 else
                 {

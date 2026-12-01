@@ -38,7 +38,7 @@ An experiment is a JSON file:
 | --- | --- |
 | `environment.<setting>` | The environment: `AmbientC`, `Gravity`, `Friction`, `WindX`, `WallHeight`, `AirDensity` … |
 | `<object>.<parameter>` | A part's parameter, by its key: `rpm`, `fault`, `fault_value`, `model` … |
-| `<object>.x`, `.y`, `.z`, `.yaw` | Where it is placed (m) and its heading (°) |
+| `<object>.x`, `.y`, `.z`, `.roll`, `.pitch`, `.yaw` | Where it is placed (m) and how it is turned (°) |
 | `<object>.mass` | Its mass (kg) |
 
 An object is named by its name or its id. The values are listed with `values`, or a range `from`–`to` in `steps`. Every value of every factor is combined with every other.
@@ -51,6 +51,7 @@ An object is named by its name or its id. The values are listed with `values`, o
 | `<object>.speed` | Its speed (m/s) |
 | `<object>.distance` | The path it travelled through the run (m) |
 | `<object>.roll`, `.pitch`, `.yaw` | Its attitude (°) |
+| `<object>.tilt` | How far its own up leans from the vertical (°): a sheet's tilt from lying flat, whichever way |
 | `<object>.temperature` | Its temperature (°C) |
 | `node:<net or part.pin>` | A voltage (V) |
 | `machine:<object>.<quantity>` | A machine's quantity, by the API's `machine.get` keys: a cylinder's `x` (m), `v`, `pa`, `pb` (bar), a unit's `p` … |
@@ -60,7 +61,10 @@ An object is named by its name or its id. The values are listed with `values`, o
 
 A loop's time splits this way: one latency metric from the sensor to the board's input, from the input to its output (the code's reaction), from the output to the driver and the motor, each gives one link of the chain. A code's reaction from pin to pin is resolved to the co-simulation's step (the board sees a change on its input at the next step). Measured on a Uno loop copying D2 to D9, a DRV8833 and a TT motor: the code one step (50 µs), the bridge conducting half the time 1.37 ms (its input's 2 ms filter), the motor's current at half its stall current 1.9 ms, the motor at half speed 19 ms. The same at every edge.
 
-**reduce** turns the samples into one number: `final` (the last value), `mean`, `min`, `max`, `rms`, `range` (largest − smallest).
+**reduce** turns the samples into one number: `final` (the last value), `mean`, `min`, `max`, `rms`, `range` (largest − smallest),
+or a moment: `time ≤ 0.01` (also `time <= 0.01`) is when the value first fell to 0.01, `time ≥ 1` when it first rose to 1 (s),
+placed between the two samples it crossed in; a run where it never did has no number. A sheet's landing is
+`{ "source": "Sheet.z", "reduce": "time <= 0.01" }`.
 
 **accept** (optional) is what a run must give to pass: `"≤ 0.2"`, `"< 0.2"`, `"≥ 1"`, `"> 1"` or `"0.1 … 0.3"` (`<=`, `>=` and
 `..` read too). A run passes when every metric with a criterion falls in it; the report opens with the verdict (**Passed** or
@@ -96,6 +100,32 @@ RobotWinStudio.exe --experiment experiment.json --experiment-out results
 
 Exit code 0: every run finished (and met its criteria); 1: some failed (their error is in `runs.csv` and at the top of the
 report); 2: the experiment could not start (every problem is printed); 3: every run finished, but some missed a criterion.
+
+## Through the API, without the app
+
+An agent or a script runs the same experiment over the API: `experiment.run` with the experiment as `spec` (or a saved
+`file`) runs the loaded world and returns the verdict, every combination's statistics and every run; `out` writes the same
+four files. Then `analysis.run` records one run as the render does, and `analysis.export` with `video` writes one HTML page:
+the experiment's verdict, criteria and runs first, then the replay as a moving picture (each frame's time in its corner, the
+bodies' shadows on the floor) and the charts. `python/examples/paper_drop.py` does this for the A4 paper drop:
+
+```json
+{
+  "name": "A4 paper drop", "duration": 3, "sample_interval": 0.005, "repeats": 1, "firmware": false,
+  "factors": [{ "target": "A4 kâğıt (80 g/m²).pitch", "values": [8, 9, 10] }],
+  "metrics": [
+    { "name": "landing (s)", "source": "A4 kâğıt (80 g/m²).z", "reduce": "time <= 0.01", "accept": "1.43 .. 3" },
+    { "name": "largest tilt (°)", "source": "A4 kâğıt (80 g/m²).tilt", "reduce": "max", "accept": "> 12" },
+    { "name": "speed at the end (m/s)", "source": "A4 kâğıt (80 g/m²).speed", "reduce": "final", "accept": "<= 0.01" },
+    { "name": "tilt at the end (°)", "source": "A4 kâğıt (80 g/m²).tilt", "reduce": "final", "accept": "<= 1" }
+  ]
+}
+```
+
+A sheet falling flat at its terminal speed (about 1.06 m/s) would take 1.43 s for the 1.5 m. Tipped 8°, 9° and 10° about
+its short side, the sheets land at 1.68, 1.74 and 2.14 s, their air rocks them up to 19°, 29° and 58°, and each lies still
+and flat after: all three pass. The experiment, the recording, a 105-frame video and the page take about three seconds.
+Through MCP the tools are `run_experiment`, `run_analysis`, `replay_video` and `export_report`.
 
 ## Python and Jupyter
 

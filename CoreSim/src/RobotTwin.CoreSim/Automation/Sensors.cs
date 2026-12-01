@@ -567,10 +567,12 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>
         /// [api-render] One frame from <paramref name="p"/> looking along <paramref name="q"/>'s +x (+z up), as a camera
         /// reading: the sensor's own, and the API's free view (render.frame). <paramref name="tint"/> gives a body another
-        /// colour than its own (an overlay: temperature, stress); null keeps its own.
+        /// colour than its own (an overlay: temperature, stress); null keeps its own. <paramref name="shadows"/> darkens what
+        /// a body stands between the light and (a ray to the light from every lit point): the replay's pictures and videos,
+        /// where a falling sheet's shadow on the floor shows how high it is.
         /// </summary>
         public static JsonObject Render(SimRunner runner, Vec3 p, Quat q, int w, int h, double fovDeg, double max, CameraOutput output, string? ignore, string frame,
-            Func<SceneBody?, (double R, double G, double B)?>? tint = null)
+            Func<SceneBody?, (double R, double G, double B)?>? tint = null, bool shadows = false)
         {
             double fov = fovDeg * Math.PI / 180;
             double f = w / 2.0 / Math.Tan(fov / 2);
@@ -658,7 +660,9 @@ namespace RobotTwin.CoreSim.Automation
 
                     if (hit)
                     {
-                        double shade = 0.45 + 0.55 * Math.Max(0, hh.Normal.Dot(light));
+                        double lit = Math.Max(0, hh.Normal.Dot(light));
+                        if (shadows && lit > 0 && runner.Raycast(hh.Point + hh.Normal * 1e-4, light, 50, null, out _)) lit = 0;
+                        double shade = 0.45 + 0.55 * lit;
                         double fog = Math.Min(1, hh.Distance / max);
                         r = r * shade * (1 - fog * 0.5) + 0.75 * fog * 0.5;
                         g = g * shade * (1 - fog * 0.5) + 0.8 * fog * 0.5;

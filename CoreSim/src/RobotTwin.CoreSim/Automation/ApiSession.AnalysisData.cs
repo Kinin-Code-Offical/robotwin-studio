@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Text.Json.Nodes;
 using RobotTwin.CoreSim.Analysis;
@@ -23,7 +25,7 @@ namespace RobotTwin.CoreSim.Automation
 
         private void AddAnalysisDataMethods()
         {
-            Add("analysis.frame", "{time, eye?[x,y,z], target?[x,y,z] | object?, width=320, height=240, fov_deg=60, output?: rgb|depth|segmentation|instance|points, overlay?: stress|fatigue|temperature|speed} → a picture of the replay", AnalysisFrame);
+            Add("analysis.frame", "{time, eye?[x,y,z], target?[x,y,z] | object?, width=320, height=240, fov_deg=60, output?: rgb|depth|segmentation|instance|points, overlay?: stress|fatigue|temperature|speed, shadows=true} → a picture of the replay", AnalysisFrame);
             Add("analysis.thermal", "{object?, time?} → heated parts [{object, name, grid, sources, history}] | one part's temperature grid at a time", AnalysisThermal);
             Add("analysis.stress_field", "{object, time} → {nodes[x,y,z…], surface[…], von_mises_pa[…], displacement_m[…]}", AnalysisStressField);
             Add("analysis.heat_field", "{object?, time?} → parts with a temperature field inside [{object, name, cells, hottest_c}] | one part's cells: centres (object frame) and °C at a time", AnalysisHeatField);
@@ -32,6 +34,7 @@ namespace RobotTwin.CoreSim.Automation
                 .Select(s => (JsonNode)new JsonObject { ["object"] = s.ObjectId, ["name"] = s.Name, ["frequencies_hz"] = J.Arr(s.Modal!.Frequencies) }).ToArray()));
             Add("analysis.flow", "{time?} → the air flow's frames [{time, name, cd, cl, drag_n …}] | one frame's slice fields and streamlines", AnalysisFlow);
             Add("analysis.events", "{from?, to?, kind?, code?, max=1000} → [{time, source, kind, code, message}]", AnalysisEvents);
+            Add("analysis.video", "{path (.gif), from?, to?, fps=20, speed=1, width=480, height=360, fov_deg=50, eye?[x,y,z], target?[x,y,z] | object?, overlay?} → {path, frames, bytes}", AnalysisVideo);
         }
 
         // ================================================================ the replay as a picture
@@ -105,7 +108,7 @@ namespace RobotTwin.CoreSim.Automation
                     return Heat((v - low) / Math.Max(1e-12, high - low));
                 };
 
-            var reading = RayCamera.Render(replay, eye, LookAt(eye, target), w, h, fov, max, output, null, "analysis", tint);
+            var reading = RayCamera.Render(replay, eye, LookAt(eye, target), w, h, fov, max, output, null, "analysis", tint, J.Bool(p, "shadows", true));
             reading["time"] = J.N(time);
             reading["eye"] = J.V(eye);
             reading["target"] = J.V(target);
@@ -118,6 +121,159 @@ namespace RobotTwin.CoreSim.Automation
 
             return reading;
         }
+
+        // ================================================================ the replay as a moving picture
+
+        private JsonNode AnalysisVideo(JsonObject? p)
+        {
+            string path = SafePath(J.ReqStr(p, "path"), ".gif");
+            var v = ReplayGif(AnalysisOrThrow(), p, "en");
+            if (Path.GetDirectoryName(path) is { Length: > 0 } folder) Directory.CreateDirectory(folder);
+            File.WriteAllBytes(path, v.Gif);
+            return new JsonObject
+            {
+                ["path"] = path, ["bytes"] = v.Gif.Length, ["frames"] = v.Frames, ["width"] = v.Width, ["height"] = v.Height,
+                ["fps"] = J.N(v.Fps), ["from"] = J.N(v.From), ["to"] = J.N(v.To), ["eye"] = v.Eye, ["target"] = v.Target,
+            };
+        }
+
+        /// <summary>
+        /// [api-deney] The replay from <c>from</c> to <c>to</c> as an animated GIF, frame by frame as analysis.frame draws it
+        /// (an overlay too). Unless it follows an object or is given a viewpoint, one view holds the whole video: aimed at the
+        /// middle of everywhere the moving bodies went, far enough for all of it (a falling sheet from its start to the floor).
+        /// <c>speed</c> below 1 is slow motion.
+        /// </summary>
+        private (byte[] Gif, int Frames, int Width, int Height, double Fps, double From, double To, string Caption, JsonNode? Eye, JsonNode? Target) ReplayGif(AnalysisResult r, JsonObject? p, string language)
+        {
+            var store = r.Channels;
+            if (store.Count == 0) throw ApiException.Missing("recording", "analysis");
+            double start = store.Time(0), end = store.Time(store.Count - 1);
+            double from = Math.Max(start, J.Num(p, "from", -1e9, 1e9) ?? start), to = Math.Min(end, J.Num(p, "to", -1e9, 1e9) ?? end);
+            if (!(to > from)) throw ApiException.BadParam("to", "must be after from, within the recording (" + start.ToString("0.###", CultureInfo.InvariantCulture) + " … " + end.ToString("0.###", CultureInfo.InvariantCulture) + " s)");
+            double fps = J.Num(p, "fps", 1, 60) ?? 20, speed = J.Num(p, "speed", 0.01, 100) ?? 1;
+            int w = J.Int(p, "width") ?? 480, h = J.Int(p, "height") ?? 360;
+            if (w < 16 || w > 1280) throw ApiException.BadParam("width", "must be within 16 … 1280");
+            if (h < 16 || h > 960) throw ApiException.BadParam("height", "must be within 16 … 960");
+            int frames = (int)Math.Floor((to - from) / speed * fps + 1e-9) + 1;
+            if (frames > 1500) throw ApiException.BadParam("fps", "at most 1500 frames: fewer a second, a shorter span or a faster speed");
+            double fov = J.Num(p, "fov_deg", 5, 170) ?? 50;
+            var view = new JsonObject { ["width"] = w, ["height"] = h, ["fov_deg"] = J.N(fov) };
+            foreach (string key in new[] { "object", "overlay", "eye", "target", "range_max", "shadows" })
+                if (J.Get(p, key) is { } n) view[key] = JsonNode.Parse(n.ToJsonString());
+            if (!view.ContainsKey("object") && !view.ContainsKey("eye") && !view.ContainsKey("target"))
+            {
+                // from above and aside, as the render's own view; from nearly level when what moved went up or down more
+                // than across (a fall, a jump, a lift): the height it lost reads against the floor
+                var (centre, radius, upright) = MotionBounds(r, from, to);
+                // far enough for the narrower of the two angles (a 4:3 frame sees less up and down than across)
+                double half = Math.Min(fov * Math.PI / 360, Math.Atan(Math.Tan(fov * Math.PI / 360) * h / w));
+                double distance = Math.Max(0.15, radius / Math.Sin(half) * 1.15);
+                view["target"] = J.V(centre);
+                view["eye"] = J.V(centre + new Vec3(-0.62, -0.55, upright ? 0.22 : 0.56).Normalized() * distance);
+            }
+
+            var pictures = new List<byte[]>(frames);
+            for (int k = 0; k < frames; k++)
+            {
+                view["time"] = J.N(Math.Min(to, from + k * speed / fps));
+                var reading = (JsonObject)AnalysisFrame(view);
+                var rgb = Convert.FromBase64String((string)reading["data"]!);
+                var bgra = new byte[w * h * 4];
+                for (int i = 0, n = w * h; i < n; i++)
+                {
+                    bgra[i * 4] = rgb[i * 3 + 2];
+                    bgra[i * 4 + 1] = rgb[i * 3 + 1];
+                    bgra[i * 4 + 2] = rgb[i * 3];
+                    bgra[i * 4 + 3] = 255;
+                }
+
+                Stamp(bgra, w, h, "t=" + ((double)view["time"]!).ToString("0.00", CultureInfo.InvariantCulture) + "s");
+                pictures.Add(bgra);
+            }
+
+            using var ms = new MemoryStream();
+            GifWriter.Write(ms, w, h, pictures, (int)Math.Round(1000 / fps));
+            var inv = CultureInfo.InvariantCulture;
+            string caption = language == "tr"
+                ? string.Format(CultureInfo.GetCultureInfo("tr-TR"), "{0:0.##}–{1:0.##} s, saniyede {2:0.#} kare, {3:0.##}× hız{4}", from, to, fps, speed, view.ContainsKey("overlay") ? ", " + J.Str(view, "overlay") : string.Empty)
+                : string.Format(inv, "{0:0.##}–{1:0.##} s at {2:0.#} frames a second, {3:0.##}× speed{4}", from, to, fps, speed, view.ContainsKey("overlay") ? ", " + J.Str(view, "overlay") : string.Empty);
+            return (ms.ToArray(), frames, w, h, fps, from, to, caption, view["eye"]?.ToJsonString() is { } e ? JsonNode.Parse(e) : null,
+                view["target"]?.ToJsonString() is { } t ? JsonNode.Parse(t) : null);
+        }
+
+        /// <summary>
+        /// The middle of everywhere the recorded bodies went between two times, how far the farthest place is (m), and whether
+        /// they went up or down more than across.
+        /// </summary>
+        private (Vec3 Centre, double Radius, bool Upright) MotionBounds(AnalysisResult r, double from, double to)
+        {
+            var store = r.Channels;
+            double lo0 = double.PositiveInfinity, lo1 = double.PositiveInfinity, lo2 = double.PositiveInfinity;
+            double hi0 = double.NegativeInfinity, hi1 = double.NegativeInfinity, hi2 = double.NegativeInfinity;
+            foreach (var cx in store.Channels.Where(c => c.Name.StartsWith("body/", StringComparison.Ordinal) && c.Name.EndsWith("/px", StringComparison.Ordinal)))
+            {
+                string stem = cx.Name.Substring(0, cx.Name.Length - 3);
+                if (store.Find(stem + "/py") is not { } cy || store.Find(stem + "/pz") is not { } cz) continue;
+                for (int i = 0; i < store.Count && i < cx.Count && i < cy.Count && i < cz.Count; i++)
+                {
+                    double t = store.Time(i);
+                    if (t < from - 1e-9 || t > to + 1e-9 || !double.IsFinite(cx[i]) || !double.IsFinite(cy[i]) || !double.IsFinite(cz[i])) continue;
+                    lo0 = Math.Min(lo0, cx[i]); hi0 = Math.Max(hi0, cx[i]);
+                    lo1 = Math.Min(lo1, cy[i]); hi1 = Math.Max(hi1, cy[i]);
+                    lo2 = Math.Min(lo2, cz[i]); hi2 = Math.Max(hi2, cz[i]);
+                }
+            }
+
+            if (!(hi0 >= lo0))
+            {
+                var (c, radius) = SceneBounds(ReplayAt(r, AnalysisRun.SampleAt(store, from)));
+                return (c, radius, false);
+            }
+
+            var centre = new Vec3((lo0 + hi0) / 2, (lo1 + hi1) / 2, (lo2 + hi2) / 2);
+            // the bodies' size round their centres: a sheet's half width, a robot's half length
+            return (centre, Math.Max(0.1, new Vec3(hi0 - lo0, hi1 - lo1, hi2 - lo2).Length / 2 + 0.15), hi2 - lo2 > Math.Max(hi0 - lo0, hi1 - lo1));
+        }
+
+        /// <summary>
+        /// The moment burnt into a video's frame, top left: light digits on a dark plate, from a 3 × 5 font scaled to the
+        /// frame (a GIF has no captions; a report's reader sees when each frame was).
+        /// </summary>
+        private static void Stamp(byte[] bgra, int w, int h, string text)
+        {
+            int s = Math.Max(1, Math.Min(4, w / 160)), pad = s * 2, x0 = s * 4, y0 = s * 4;
+            int width = text.Length * 4 * s - s + 2 * pad, height = 5 * s + 2 * pad;
+            void Px(int x, int y, byte v)
+            {
+                if (x < 0 || y < 0 || x >= w || y >= h) return;
+                int k = (y * w + x) * 4;
+                bgra[k] = bgra[k + 1] = bgra[k + 2] = v;
+            }
+
+            for (int y = 0; y < height; y++)
+                for (int x = 0; x < width; x++) Px(x0 + x, y0 + y, 0x22);
+            for (int c = 0; c < text.Length; c++)
+            {
+                if (!Glyphs.TryGetValue(text[c], out var rows)) continue;
+                for (int gy = 0; gy < 5; gy++)
+                    for (int gx = 0; gx < 3; gx++)
+                        if (rows[gy][gx] == '1')
+                            for (int dy = 0; dy < s; dy++)
+                                for (int dx = 0; dx < s; dx++) Px(x0 + pad + (c * 4 + gx) * s + dx, y0 + pad + gy * s + dy, 0xF2);
+            }
+        }
+
+        private static readonly Dictionary<char, string[]> Glyphs = new Dictionary<char, string[]>
+        {
+            ['0'] = new[] { "111", "101", "101", "101", "111" }, ['1'] = new[] { "010", "110", "010", "010", "111" },
+            ['2'] = new[] { "111", "001", "111", "100", "111" }, ['3'] = new[] { "111", "001", "111", "001", "111" },
+            ['4'] = new[] { "101", "101", "111", "001", "001" }, ['5'] = new[] { "111", "100", "111", "001", "111" },
+            ['6'] = new[] { "111", "100", "111", "101", "111" }, ['7'] = new[] { "111", "001", "010", "010", "010" },
+            ['8'] = new[] { "111", "101", "111", "101", "111" }, ['9'] = new[] { "111", "101", "111", "001", "111" },
+            ['.'] = new[] { "000", "000", "000", "000", "010" }, ['='] = new[] { "000", "111", "000", "111", "000" },
+            ['t'] = new[] { "010", "111", "010", "010", "011" }, ['s'] = new[] { "011", "100", "010", "001", "110" },
+            ['-'] = new[] { "000", "000", "111", "000", "000" }, [' '] = new[] { "000", "000", "000", "000", "000" },
+        };
 
         private static StressFrame Nearest(StressResult s, double time) => s.Frames.OrderBy(f => Math.Abs(f.Time - time)).First();
 

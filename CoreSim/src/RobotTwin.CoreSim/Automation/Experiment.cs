@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.Json;
@@ -62,7 +63,7 @@ namespace RobotTwin.CoreSim.Automation
     /// <summary>
     /// [experiment] One factor: what it sets and the values it takes. <see cref="Target"/> is
     /// "environment.&lt;setting&gt;" (AmbientC, Gravity, Friction, WindX …), "&lt;object&gt;.&lt;parameter&gt;" (a part's
-    /// parameter by its key: "rpm", "fault_value" …), "&lt;object&gt;.x|y|z|yaw" (its placed pose, m and degrees) or
+    /// parameter by its key: "rpm", "fault_value" …), "&lt;object&gt;.x|y|z|roll|pitch|yaw" (its placed pose, m and degrees) or
     /// "&lt;object&gt;.mass" (kg); an object by its name or id. Values are listed, or a range From–To in Steps.
     /// </summary>
     public sealed class ExperimentFactor
@@ -88,12 +89,15 @@ namespace RobotTwin.CoreSim.Automation
 
     /// <summary>
     /// [experiment] One measurement per run: <see cref="Source"/> is "&lt;object&gt;.x|y|z" (m), ".speed" (m/s), ".distance"
-    /// (path travelled, m), ".roll|pitch|yaw" (degrees), ".temperature" (°C) of an object, "node:&lt;net or part.pin&gt;" (V),
+    /// (path travelled, m), ".roll|pitch|yaw" (degrees), ".tilt" (degrees its own up leans from the vertical: a sheet's from
+    /// lying flat), ".temperature" (°C) of an object, "node:&lt;net or part.pin&gt;" (V),
     /// or one of the API's observation names: "machine:&lt;object&gt;.&lt;quantity&gt;" (machine.get's keys: a cylinder's x,
     /// a unit's p …), "pin:&lt;board&gt;.&lt;pin&gt;" (V), "pose:&lt;object&gt;.x" (as "&lt;object&gt;.x"), or a delay between two of
     /// these, "latency:&lt;source&gt;@&lt;level&gt; -> &lt;source&gt;@&lt;level&gt;" (s, one sample each time the first rises through its
     /// level and the second then rises through its own: <see cref="LatencyMeter"/>);
-    /// <see cref="Reduce"/> turns its samples into one number: final, mean, min, max, rms, range.
+    /// <see cref="Reduce"/> turns its samples into one number: final, mean, min, max, rms, range, or "time ≤ level" /
+    /// "time ≥ level": the moment (s) it first fell to or rose to the level, placed between the two samples it crossed in
+    /// (a sheet's landing: "time ≤ 0.01" of its height); no number when it never did.
     /// </summary>
     public sealed class ExperimentMetric
     {
@@ -278,6 +282,29 @@ namespace RobotTwin.CoreSim.Automation
             return sb.ToString();
         }
 
+        /// <summary>
+        /// [api-deney] The folder of results: runs.csv, summary.csv, report.md and experiment.json (the spec as run, with its
+        /// seeds and build), as the headless command, the app and the API write it. Returns the files' paths.
+        /// </summary>
+        public IReadOnlyList<string> Save(string folder, string worldTitle)
+        {
+            Directory.CreateDirectory(folder);
+            var utf8 = new UTF8Encoding(false);
+            var files = new List<string>();
+            void W(string name, string text)
+            {
+                string path = Path.Combine(folder, name);
+                File.WriteAllText(path, text, utf8);
+                files.Add(path);
+            }
+
+            W("runs.csv", RunsCsv());
+            W("summary.csv", SummaryCsv());
+            W("report.md", Markdown(worldTitle));
+            W("experiment.json", Spec.ToJson());
+            return files;
+        }
+
         /// <summary>A readable report: what was run, then a table per metric of mean ± 95 % CI for every combination.</summary>
         public string Markdown(string worldTitle)
         {
@@ -433,6 +460,42 @@ namespace RobotTwin.CoreSim.Automation
         private static readonly string[] Reductions = { "final", "mean", "min", "max", "rms", "range", "ortalama", "en az", "en çok", "aralık" };
 
         /// <summary>
+        /// [api-deney] "time ≤ 0.01" (also "time <= 0.01", "zaman ≤ 0,01"): the level a value first falls to (≤) or rises to
+        /// (≥), whose moment is the metric; null for the other reductions. Throws on a time reduction without a level.
+        /// </summary>
+        internal static (double Level, bool Falling)? TimeReduction(string reduce)
+        {
+            string t = reduce.Trim().ToLowerInvariant().Replace("<=", "≤").Replace(">=", "≥");
+            string rest;
+            if (t.StartsWith("time", StringComparison.Ordinal)) rest = t.Substring(4);
+            else if (t.StartsWith("zaman", StringComparison.Ordinal)) rest = t.Substring(5);
+            else return null;
+            rest = rest.Trim();
+            if (rest.Length < 2 || (rest[0] != '≤' && rest[0] != '≥')
+                || !double.TryParse(rest.Substring(1).Trim().Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out double level) || !double.IsFinite(level))
+                throw new ArgumentException($"'{reduce}' bir zaman indirgemesi değil: time ≤ 0,01 ya da time ≥ 1 yazın.");
+            return (level, rest[0] == '≤');
+        }
+
+        private static bool IsReduction(string? reduce, out string? why)
+        {
+            why = null;
+            string r = (reduce ?? "final").Trim().ToLowerInvariant();
+            if (Reductions.Contains(r)) return true;
+            try
+            {
+                if (TimeReduction(r) != null) return true;
+            }
+            catch (ArgumentException ex)
+            {
+                why = ex.Message;
+                return false;
+            }
+
+            return false;
+        }
+
+        /// <summary>
         /// [experiment] Everything wrong with a definition, at once, before any run: the run's numbers, every factor's every
         /// level set on a copy of the world, every metric's reduction and criterion, and every metric's source found in a
         /// world built once (without the boards' code, which a name does not need).
@@ -471,8 +534,8 @@ namespace RobotTwin.CoreSim.Automation
             foreach (var m in spec.Metrics)
             {
                 string label = string.IsNullOrWhiteSpace(m.Name) ? m.Source : m.Name;
-                if (!Reductions.Contains((m.Reduce ?? "final").Trim().ToLowerInvariant()))
-                    problems.Add($"Ölçüt '{label}': '{m.Reduce}' bir indirgeme değil: final, mean, min, max, rms ya da range.");
+                if (!IsReduction(m.Reduce, out string? why))
+                    problems.Add($"Ölçüt '{label}': " + (why ?? $"'{m.Reduce}' bir indirgeme değil: final, mean, min, max, rms, range ya da time ≤ seviye."));
                 if (!string.IsNullOrWhiteSpace(m.Accept))
                 {
                     try
@@ -554,6 +617,12 @@ namespace RobotTwin.CoreSim.Automation
                 case "yaw":
                     o.Pose = new WorldPose { X = pose.X, Y = pose.Y, Z = pose.Z, Roll = pose.Roll, Pitch = pose.Pitch, Yaw = Num(value) };
                     return;
+                case "roll":
+                    o.Pose = new WorldPose { X = pose.X, Y = pose.Y, Z = pose.Z, Roll = Num(value), Pitch = pose.Pitch, Yaw = pose.Yaw };
+                    return;
+                case "pitch":
+                    o.Pose = new WorldPose { X = pose.X, Y = pose.Y, Z = pose.Z, Roll = pose.Roll, Pitch = Num(value), Yaw = pose.Yaw };
+                    return;
                 case "mass":
                     o.MassKg = Num(value);
                     return;
@@ -572,6 +641,10 @@ namespace RobotTwin.CoreSim.Automation
             public Vec3? LastPos;
             public double Distance;
             public bool IsDistance;
+
+            // [api-deney] a "time ≤ level" reduction: the previous sample, and the moment it crossed
+            public (double Level, bool Falling)? Until;
+            public double PrevT = double.NaN, PrevV = double.NaN, Crossed = double.NaN;
         }
 
         private static double[] Measure(WorldDocument w, ExperimentSpec spec, int seed, CancellationToken cancel)
@@ -598,6 +671,17 @@ namespace RobotTwin.CoreSim.Automation
                     }
 
                     if (double.IsNaN(v)) continue;
+                    if (p.Until is { } u && double.IsNaN(p.Crossed))
+                    {
+                        // [api-deney] the first sample at or past the level, the moment placed where the line between the two crosses it
+                        bool past = u.Falling ? v <= u.Level : v >= u.Level;
+                        if (past)
+                            p.Crossed = double.IsNaN(p.PrevV) || p.PrevV == v ? runner.Time
+                                : p.PrevT + (runner.Time - p.PrevT) * Math.Max(0, Math.Min(1, (u.Level - p.PrevV) / (v - p.PrevV)));
+                        p.PrevT = runner.Time;
+                        p.PrevV = v;
+                    }
+
                     p.Last = v;
                     p.Sum += v;
                     p.SumSq += v * v;
@@ -619,7 +703,7 @@ namespace RobotTwin.CoreSim.Automation
             if (runner.Physics?.Plcs.FirstOrDefault(p => p.Program?.Fault != null) is { } stopped)
                 throw new InvalidOperationException($"{stopped.Object.Name}: PLC STOP: {stopped.Program!.Fault}");
 
-            return probes.Select(p => p.Count == 0 ? double.NaN : p.Reduce switch
+            return probes.Select(p => p.Count == 0 ? double.NaN : p.Until != null ? p.Crossed : p.Reduce switch
             {
                 "mean" or "ortalama" => p.Sum / p.Count,
                 "min" or "en az" => p.Min,
@@ -633,6 +717,7 @@ namespace RobotTwin.CoreSim.Automation
         private static Probe ProbeOf(WorldRunner runner, WorldDocument w, ExperimentMetric m)
         {
             var p = new Probe { Reduce = (m.Reduce ?? "final").Trim().ToLowerInvariant() };
+            p.Until = TimeReduction(p.Reduce);
             string src = m.Source.Trim();
             if (src.StartsWith("latency:", StringComparison.OrdinalIgnoreCase))
             {
@@ -708,6 +793,10 @@ namespace RobotTwin.CoreSim.Automation
                 case "yaw":
                     p.Read = () => State() is { } s ? s.Orientation.ToEuler().Yaw * deg : double.NaN;
                     break;
+                case "tilt":
+                    // [api-deney] how far its own up leans from the world's: a sheet's tilt from lying flat, whichever way
+                    p.Read = () => State() is { } s ? Math.Acos(Math.Max(-1, Math.Min(1, s.Orientation.Rotate(Vec3.UnitZ).Z))) * deg : double.NaN;
+                    break;
                 case "temperature":
                     p.Read = () => runner.Physics?.TemperatureOf(o.Id) ?? double.NaN;
                     break;
@@ -722,7 +811,7 @@ namespace RobotTwin.CoreSim.Automation
                     };
                     break;
                 default:
-                    throw new ArgumentException($"'{key}' ölçülemiyor: x, y, z, speed, distance, roll, pitch, yaw, temperature ya da node:… kullanın.");
+                    throw new ArgumentException($"'{key}' ölçülemiyor: x, y, z, speed, distance, roll, pitch, yaw, tilt, temperature ya da node:… kullanın.");
             }
 
             return p;

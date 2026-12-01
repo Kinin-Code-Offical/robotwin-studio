@@ -305,8 +305,9 @@ In Python: `save_png(sim.render(overlay="stress"), "stress.png")`. Through MCP t
 | `analysis.channel` | `name` or `names` (up to 32), `from?`, `to?` (s), `max`=2000 points | `{time, every, channels: [{name, label, unit, values, min, max, mean, last}]}`, thinned evenly to `max` points with the last sample kept |
 | `analysis.stress` | – | the solved parts: `object`, `name`, `material`, `yield_pa`, `frames` [{time, max_von_mises_pa}] |
 | `analysis.report` | `kinds?`: any of `motion`, `joints`, `contacts`, `fatigue`, `spectrum`, `energy`, `power` (all without it) | the render's reports, one key each: `motion` [{body, name, path_m, max_speed_m_s, max_acceleration_m_s2, rise_m, displacement_m}], `joints` [{joint, name, min_angle_deg, max_angle_deg, max_speed, peak_force_n, peak_torque_nm, peak_drive_nm, peak_power_w, work_j}], `contacts` {bodies: [{name, peak_force_n, peak_time_s, impulse_ns}], impacts: [{time, source, code, message}]}, `fatigue` [{part, material, damage, repetitions, life_s, peak_amplitude_pa, cycles}] (the parts whose stress was solved), `spectrum` [{body, channel, frequency_hz, amplitude_m_s2, near_mode_hz, near_mode_part}], `energy` {kinetic_end_j, potential_change_j, mechanical_change_j, battery_out_j, joint_work_j, device_heat_j}, `power` [{device, name, mean_w, peak_w, energy_j, battery, soc_start, soc_end, runtime_s}] (`runtime_s` null when the battery does not run down) |
-| `analysis.export` | `path` (.html or .json), `format?` (from the extension), `language?`: `en` (default) or `tr` | writes the last analysis: an HTML page (the energy, speed, stress and power charts drawn in it, the reports as tables, the events; nothing outside the file) or JSON (the summary, `reports` as `analysis.report` gives them, `events`) for a CI job to check; `{path, format, bytes}` |
-| `analysis.frame` | `time`, `eye?`, `target?` or `object?`, `width`=320, `height`=240, `fov_deg`=60, `output?` as `render.frame`, `overlay?`: `stress`, `fatigue`, `temperature` or `speed` | a picture of the replay at that second (every body where the recording had it) as `render.frame` gives one, with `time`; an overlay paints each body by its stress against its yield, its fatigue damage (log₁₀), its temperature or its speed and adds `scale` and each body's value (`values`) |
+| `analysis.export` | `path` (.html or .json), `format?` (from the extension), `language?`: `en` (default) or `tr`, `video?`: true or `{from, to, fps, speed, width, height, object, overlay}`, `experiment?`=true | writes the last analysis: an HTML page (the energy, speed, height, stress and power charts drawn in it, a falling sheet's lift, drag and tilt, the reports as tables, the events; nothing outside the file) or JSON (the summary, `reports` as `analysis.report` gives them, `events`) for a CI job to check. `video` puts the replay in the page as a moving picture (as `analysis.video` makes it; beside a .json file as a .gif); the session's last `experiment.run` goes in first, with its verdict, criteria and every run (`experiment: false` leaves it out); `{path, format, bytes, video, experiment}` |
+| `analysis.frame` | `time`, `eye?`, `target?` or `object?`, `width`=320, `height`=240, `fov_deg`=60, `output?` as `render.frame`, `overlay?`: `stress`, `fatigue`, `temperature` or `speed`, `shadows`=true | a picture of the replay at that second (every body where the recording had it, its shadow on what is under it) as `render.frame` gives one, with `time`; an overlay paints each body by its stress against its yield, its fatigue damage (log₁₀), its temperature or its speed and adds `scale` and each body's value (`values`) |
+| `analysis.video` | `path` (.gif), `from?`, `to?` (s), `fps`=20, `speed`=1 (0.5: slow motion), `width`=480, `height`=360, `fov_deg`=50, `eye?`, `target?` or `object?`, `overlay?`, `shadows`=true | the replay as an animated GIF, frame by frame as `analysis.frame` draws it, each frame's time in its corner. Without `object`, `eye` or `target` one view holds everything that moved, from nearly level when it moved up or down more than across (a fall); `{path, bytes, frames, width, height, fps, from, to, eye, target}` |
 | `analysis.thermal` | `object?`, `time?` | without `object`: the heated parts with their grid (`nx`, `ny`, `nz`, `dx`…), heat sources, peak and history (max, mean, power); with it: that part's temperature grid at the frame for `time` (`values_c`, `values[(k·ny + j)·nx + i]`), min and max |
 | `analysis.heat_field` | `object?`, `time?` | the temperature inside a part (a part whose material and shape ask for it holds a grid of cells on its solid): without `object` the parts that have one (`cells`, `hottest_c`, `coldest_c`); with it each cell's centre in the object's frame (`centres`, x, y, z each, m) and its temperature at `time` (`values_c`) |
 | `analysis.lidar` | `object?`, `time?` | the LiDARs' recorded scans (up to 20 a second): without `object` `[{object, name, scans}]`; with it the scan nearest `time`: `origin` and `points` (x, y, z each, world, m). The other sensors' readings are channels: `analysis.channels` with `prefix` `sense/` (line sensors' reflectance, output and spot, IMU acceleration and turn rate, compass heading, GPS fix, encoder count and rpm, camera exposure and frame rate) |
@@ -315,9 +316,22 @@ In Python: `save_png(sim.render(overlay="stress"), "stress.png")`. Through MCP t
 | `analysis.flow` | `time?` | without `time`: the air flow's frames (`cd`, `cl`, `drag_n`, `strouhal`, grid, `converged`); with it: the nearest frame's slice (`ux`, `uy`, `pressure_pa`, `vorticity`, `solid`) and its streamlines |
 | `analysis.events` | `from?`, `to?`, `kind?`, `code?`, `max`=1000 | the analysis' events `[{time, source, kind, code, message}]` |
 
-In Python: `sim.analysis(seconds=1)`, `sim.channels("body/")`, `sim.channel(["body/O1/pz"])`, `sim.report("motion", "energy")`, `sim.export("run.html")`, `sim.frame(0.5, overlay="stress")`, `sim.thermal()`, `sim.stress_field("O3", 0.5)`, `sim.flow(0.5)`.
+In Python: `sim.analysis(seconds=1)`, `sim.channels("body/")`, `sim.channel(["body/O1/pz"])`, `sim.report("motion", "energy")`, `sim.export("run.html", video=True)`, `sim.video("run.gif", speed=0.5)`, `sim.frame(0.5, overlay="stress")`, `sim.thermal()`, `sim.stress_field("O3", 0.5)`, `sim.flow(0.5)`.
 Through MCP `run_analysis`, `list_channels`, `plot_channels` (the chart as a picture, its lines' labels and numbers in text)
-`analysis_report` and `render_replay` (the replay at a second as a picture, painted by a field).
+`analysis_report`, `render_replay` (the replay at a second as a picture, painted by a field), `replay_video` and
+`export_report`.
+
+### Experiments
+
+| Method | Params | Result |
+|---|---|---|
+| `experiment.run` | `spec` (an experiment as in [the guide](en/guide/13-experiments.md): `name`, `duration`, `sample_interval`, `repeats`, `seed`, `tolerances`, `firmware`, `factors`, `metrics`; snake_case or camelCase, a factor's levels as numbers or text) or `file` (a saved one), `out?` (a folder) | runs the loaded world, or the spec's `world_file`, for every combination of the factors with its seeded repeats, each run from the world's start, every metric reduced and judged by its criterion; `{name, world, made_with, took_s, runs_total, runs_failed, runs_accepted, passed, combinations: [{levels, runs, accepted, metrics: [{name, source, reduce, accept, n, mean, sd, ci95_low, ci95_high, min, max, passed}]}], runs: [{combination, seed, levels, values, accepted, missed, error}], files}`. `out` also writes `runs.csv`, `summary.csv`, `report.md` and `experiment.json`. A definition that cannot run is refused with every problem at once; `sim.status` says how many runs are done and `sim.cancel` stops it |
+
+An agent runs a whole experiment and its report without the app: `world.load`, `experiment.run`, `analysis.run`, then
+`analysis.export` with `video` gives one page with the verdict, every run, the replay and the charts.
+`python/examples/paper_drop.py` does it for the A4 paper drop (three tips, each judged by its landing time, how far its
+air rocks it and whether it lies still after) in about three seconds. In Python `sim.experiment(spec, out="results")`;
+through MCP `run_experiment`.
 
 ### Sensors
 
@@ -433,6 +447,10 @@ The headless simulator starts on the first tool call and stops when the assistan
 | `read_sensors` | sensors by name; a camera's frame comes back as a PNG picture, a depth camera's as grey |
 | `set_actuator` | a motor, servo or driver: voltage, duty, speed, torque, angle or release |
 | `events` | failures with their area, warnings, collisions, the boards' messages |
+| `run_experiment` | a designed experiment on the loaded world: factors, seeded repeats, metrics with their criteria; the verdict and every run |
+| `run_analysis`, `list_channels`, `plot_channels` | records a run as the app's render does, lists its channels, charts them as a picture |
+| `render_replay`, `replay_video` | the recorded run at a second as a picture (painted by a field), or as an animated GIF |
+| `analysis_report`, `export_report` | the recorded run's reports, or one HTML page with the experiment's verdict, the replay and the charts |
 | `call` | any method of this API by name with its parameters |
 
 ## Python, ROS 2, rosbridge

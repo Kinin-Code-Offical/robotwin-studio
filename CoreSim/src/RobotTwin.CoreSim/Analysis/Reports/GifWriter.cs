@@ -3,15 +3,16 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 
-namespace RobotWin.Studio.Shell
+namespace RobotTwin.CoreSim.Analysis.Reports
 {
     /// <summary>
-    /// [gif] An animated GIF89a from BGRA frames, for the guide's moving pictures (--snapshot out.gif --frames N): each
+    /// [gif] An animated GIF89a from BGRA frames, for the guide's moving pictures (--snapshot out.gif --frames N), the render's
+    /// export and the API's replay video (analysis.video, a report's replay: plain C#, so a headless run makes it too): each
     /// frame with its own palette of 256 colours (median cut over its pixels: a sky and a field in one frame do not take
     /// the colours a white plane needs in another), LZW-coded at its delay, looping. WPF's GIF encoder writes neither
     /// delays nor a loop.
     /// </summary>
-    internal static class GifWriter
+    public static class GifWriter
     {
         public static void Write(Stream output, int width, int height, IReadOnlyList<byte[]> bgraFrames, int delayMs)
         {

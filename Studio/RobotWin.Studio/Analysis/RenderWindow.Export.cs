@@ -201,7 +201,7 @@ namespace RobotWin.Studio.Analysis
                 if (gif)
                 {
                     using var fs = File.Create(target);
-                    Shell.GifWriter.Write(fs, w, h, frames, (int)Math.Round(1000 / fps));
+                    RobotTwin.CoreSim.Analysis.Reports.GifWriter.Write(fs, w, h, frames, (int)Math.Round(1000 / fps));
                 }
 
                 video?.Dispose();

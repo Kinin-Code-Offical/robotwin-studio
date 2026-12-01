@@ -190,6 +190,35 @@ TOOLS: List[Tool] = [
                   "target": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3},
                   "width": {"type": "integer", "minimum": 8, "maximum": 1280}, "height": {"type": "integer", "minimum": 8, "maximum": 960}}, ["time"]),
          lambda sim, a: sim.call("analysis.frame", **_pick(a, "time", "object", "overlay", "output", "eye", "target", "width", "height")), read_only=True),
+    Tool("run_experiment", "Run a designed experiment",
+         "Runs the loaded world for every combination of the factors, each with its seeded repeats, from its start, and "
+         "judges each run by the metrics' criteria. spec: {name, duration (s), sample_interval (s), repeats, seed, "
+         "factors: [{target: environment.<setting> | <object>.<parameter> | <object>.x|y|z|roll|pitch|yaw|mass, values}], "
+         "metrics: [{name, source: <object>.x|y|z|speed|distance|roll|pitch|yaw|tilt|temperature | node:<net> | "
+         "machine:<object>.<quantity> | pin:<board>.<pin>, reduce: final|mean|min|max|rms|range|time <= level|time >= level, "
+         "accept: '<= 0.2' | '> 1' | '0.1 .. 0.3'}]}. out also writes its tables. The result: passed, every run's values "
+         "and what it missed, each combination's mean and 95 % confidence interval; export_report puts it in the report.",
+         _schema({"spec": {"type": "object"}, "file": {"type": "string"}, "out": {"type": "string"}}),
+         lambda sim, a: sim.call("experiment.run", **_pick(a, "spec", "file", "out"))),
+    Tool("replay_video", "Record a run's replay as a video",
+         "Writes the last run_analysis' replay as an animated GIF (path ends in .gif): from and to (s), fps, speed (0.5 = "
+         "slow motion), width, height; one view holds everything that moved unless object follows one or eye and target "
+         "set it; overlay paints the bodies by stress, fatigue, temperature or speed.",
+         _schema({"path": {"type": "string"}, "from": {"type": "number"}, "to": {"type": "number"},
+                  "fps": {"type": "number", "minimum": 1, "maximum": 60}, "speed": {"type": "number", "exclusiveMinimum": 0},
+                  "width": {"type": "integer", "minimum": 16, "maximum": 1280}, "height": {"type": "integer", "minimum": 16, "maximum": 960},
+                  "object": {"type": "string"}, "overlay": {"type": "string", "enum": ["stress", "fatigue", "temperature", "speed"]},
+                  "eye": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3},
+                  "target": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3}}, ["path"]),
+         lambda sim, a: sim.call("analysis.video", **_pick(a, "path", "from", "to", "fps", "speed", "width", "height", "object", "overlay", "eye", "target"))),
+    Tool("export_report", "Write a run's report",
+         "Writes the last run_analysis as one self-contained HTML page (path .html: charts, motion, joints, contacts, "
+         "fatigue, falling plates, power, events) or as JSON (.json). video (true or {from, to, fps, speed, width, height, "
+         "object, overlay}) puts the replay in the page as a moving picture; the last run_experiment goes in with its "
+         "verdict, criteria and every run.",
+         _schema({"path": {"type": "string"}, "language": {"type": "string", "enum": ["en", "tr"]}, "video": {},
+                  "experiment": {"type": "boolean"}}, ["path"]),
+         lambda sim, a: sim.call("analysis.export", **_pick(a, "path", "language", "video", "experiment"))),
     Tool("analysis_report", "Report on a recorded run",
          "The render's reports of the last run_analysis: motion (every body's path, top speed and acceleration), joints "
          "(angle range, speed, reaction force and moment, drive torque, power, work), contacts (largest contact force, impulse, "

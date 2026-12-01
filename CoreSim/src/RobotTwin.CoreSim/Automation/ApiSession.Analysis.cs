@@ -81,7 +81,8 @@ namespace RobotTwin.CoreSim.Automation
                 }).ToArray()));
             Add("analysis.report", "{kinds?: [motion, joints, contacts, fatigue, spectrum, energy, power] = all} → {motion:[…], joints:[…], …}", p => Report(AnalysisOrThrow(), p));
             AddAnalysisDataMethods();   // [api-analiz] Automation/ApiSession.AnalysisData.cs
-            Add("analysis.export", "{path, format?: html | json (from the extension), language?: en | tr = en} → {path, format, bytes}", p => Export(AnalysisOrThrow(), p));
+            AddExperimentMethods();   // [api-deney] Automation/ApiSession.Experiment.cs
+            Add("analysis.export", "{path, format?: html | json (from the extension), language?: en | tr = en, video?: bool | {from, to, fps, speed, width, height, object, overlay}, experiment?: bool = true} → {path, format, bytes}", p => Export(AnalysisOrThrow(), p));
         }
 
         private static readonly string[] ReportKinds = { "motion", "joints", "contacts", "fatigue", "spectrum", "energy", "power" };
@@ -163,9 +164,34 @@ namespace RobotTwin.CoreSim.Automation
                 return o == null ? key : cut > 0 ? o.Name + " · " + key.Substring(cut + 1) : o.Name;
             }
 
+            // [api-deney] the replay as a moving picture, and the experiment this session ran last (its verdict and every run)
+            string full = SafePath(path, format == "json" ? ".json" : ".html");
+            var extras = new ReportExtras();
+            var video = J.Get(p, "video");
+            if (video is JsonObject || (video != null && J.Bool(p, "video", false)))
+            {
+                var v = ReplayGif(r, video as JsonObject, language);
+                extras.Gif = v.Gif;
+                extras.GifCaption = v.Caption;
+            }
+
+            if (_experiment != null && J.Bool(p, "experiment", true))
+            {
+                extras.Experiment = _experiment;
+                extras.ExperimentWorld = _experimentWorld;
+            }
+
+            string? gifPath = null;
+            if (format == "json" && extras.Gif != null)
+            {
+                gifPath = Path.ChangeExtension(full, ".gif");
+                if (Path.GetDirectoryName(gifPath) is { Length: > 0 } dir) Directory.CreateDirectory(dir);
+                File.WriteAllBytes(gifPath, extras.Gif);
+            }
+
             string text = format switch
             {
-                "html" => AnalysisReport.Html(r, language == "en", Name),
+                "html" => AnalysisReport.Html(r, language == "en", Name, extras),
                 "json" => new JsonObject
                 {
                     ["world"] = r.WorldTitle,
@@ -177,13 +203,19 @@ namespace RobotTwin.CoreSim.Automation
                     ["channels"] = r.Channels.Channels.Count,
                     ["reports"] = Report(r, null),
                     ["events"] = new JsonArray(r.Events.Select(e => (JsonNode)new JsonObject { ["time"] = J.N(e.Time), ["source"] = e.Source, ["kind"] = e.Kind, ["code"] = e.Code, ["message"] = e.Message }).ToArray()),
+                    ["experiment"] = extras.Experiment != null ? ExperimentJson(extras.Experiment, extras.ExperimentWorld, null) : null,
+                    ["video"] = gifPath,
                 }.ToJsonString(new JsonSerializerOptions { WriteIndented = true }),
                 _ => throw ApiException.BadParam("format", "html or json"),
             };
-            string full = SafePath(path, format == "json" ? ".json" : ".html");
             if (Path.GetDirectoryName(full) is { Length: > 0 } folder) Directory.CreateDirectory(folder);
             File.WriteAllText(full, text, new UTF8Encoding(false));
-            return new JsonObject { ["path"] = full, ["format"] = format, ["bytes"] = new FileInfo(full).Length };
+            return new JsonObject
+            {
+                ["path"] = full, ["format"] = format, ["bytes"] = new FileInfo(full).Length,
+                ["video"] = gifPath ?? (extras.Gif != null ? "embedded" : null),
+                ["experiment"] = extras.Experiment?.Spec.Name,
+            };
         }
 
         private static JsonArray Rows<T>(IEnumerable<T> rows, Func<T, JsonObject> row) => new JsonArray(rows.Select(x => (JsonNode)row(x)).ToArray());
