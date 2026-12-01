@@ -133,6 +133,78 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         /// <summary>
+        /// [vapour] Through the API the steam's balance adds up (from an outside review: the air alone, 2048 of 2277 mg after
+        /// 5 s of the steam template, left a tenth out): what the water gave off is in the air, in the mist, mixed into the
+        /// room, condensed (on the lid now, dripped back or dried off it) or waiting to become a puff.
+        /// </summary>
+        [Fact]
+        public void TheSteamsBalanceThroughTheApiAddsUp()
+        {
+            using var s = new RobotTwin.CoreSim.Automation.ApiSession();
+            System.Text.Json.Nodes.JsonNode Call(string method, string json)
+            {
+                var r = System.Text.Json.Nodes.JsonNode.Parse(s.Handle("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"" + method + "\",\"params\":" + json + "}")!)!;
+                Assert.True(r["error"] == null, method + ": " + r["error"]?.ToJsonString());
+                return r["result"]!;
+            }
+
+            Call("world.load", "{\"example\":\"buhar-kapak\",\"firmware\":false}");
+            Call("sim.step", "{\"dt\":0.01,\"steps\":150}");
+            var b = Call("vapour.get", "{\"max\":0}")["balance"]!;
+            _out.WriteLine(b.ToJsonString());
+            double left = (double)b["left_kg"]!;
+            Assert.True(left > 1e-4, "the boiling water gives off steam");
+            Assert.True((double)b["condensed_kg"]! > 0, "some of it condensed on the lid");
+            Assert.InRange((double)b["unaccounted_kg"]!, -1e-9 * Math.Max(1, left), 1e-9);
+        }
+
+        /// <summary>
+        /// [vapour] A closed glass stops evaporating once the air over its water holds all it can: everything at 40 °C (the
+        /// room, the glass, its water and its lid), the room's air at 50 %. Open, the water evaporates on into the room;
+        /// under the lid it evaporates into the headspace's air (the walls round it and the lid over it, found by rays), whose
+        /// vapour slows it until that air is saturated: what evaporated is what the headspace holds over the room's air,
+        /// (ρ_sat(40 °C) − 0.5·ρ_sat(40 °C))·V, less what leaks out under the lid's edge. It fills as 1 − e^(−t/τ), τ the
+        /// headspace's height over the surface's mass transfer coefficient (some 15 s here): 30 s is two of them.
+        /// </summary>
+        [Fact]
+        public void AClosedGlassStopsEvaporatingWhenItsHeadspaceIsSaturated()
+        {
+            (double Evaporated, double Rate, WorldPhysics.Headspace? Space, double Held) Run(bool lid)
+            {
+                var (w, _, cover) = Glass("water", 40, lid, spacing: 0.004);
+                w.Environment.AmbientC = 40;
+                if (cover != null) cover.Parameters["temperature"] = "40";
+                var p = Build(w);
+                var l = p.Liquids.Single();
+                double at26 = 0;
+                for (int i = 0; i < 30000; i++)
+                {
+                    p.Advance(1e-3, null);
+                    if (i == 25999) at26 = l.Evaporated;
+                }
+
+                var hs = p.HeadspaceOf(l);
+                double held = hs != null ? p.Vapour.Where(v => hs.Holds(v.Position)).Sum(v => v.Vapour) : 0;
+                return (l.Evaporated, (l.Evaporated - at26) / 4, hs, held);
+            }
+
+            var open = Run(false);
+            var closed = Run(true);
+            double excess = LiquidKind.Water.VapourDensity(40) * (1 - 0.5);
+            double capacity = excess * closed.Space!.Volume;
+            _out.WriteLine($"open: {open.Evaporated * 1e6:F2} mg in 30 s, {open.Rate * 1e9:F1} µg/s at the end (headspace: {(open.Space == null ? "none" : "?")}); " +
+                           $"closed: {closed.Evaporated * 1e6:F2} mg, {closed.Rate * 1e9:F1} µg/s at the end; headspace {closed.Space.Volume * 1e6:F1} cm³ (r {closed.Space.Radius * 1000:F1} mm, {(closed.Space.Top - closed.Space.Bottom) * 1000:F1} mm high), " +
+                           $"holds {closed.Held * 1e6:F2} mg of the {capacity * 1e6:F2} mg it can over the room's air");
+            Assert.Null(open.Space);
+            Assert.InRange(closed.Space.Radius, 0.028, 0.036);   // the glass's bore
+            // two time constants fill it to 1 − e^(−2) (86 %); some 5 % leaks under the lid's edge
+            Assert.True(closed.Held > 0.75 * capacity, "the headspace's air nearly saturated");
+            Assert.True(closed.Evaporated < 1.3 * capacity, "and no more evaporated than it holds (with what leaked under the lid's edge)");
+            Assert.True(closed.Rate < 0.2 * open.Rate, "evaporation all but stopped under the lid");
+            Assert.True(open.Evaporated > 2 * closed.Evaporated, "while the open glass evaporated on");
+        }
+
+        /// <summary>
         /// [vapour] Under a cold lid the steam condenses: the lid takes its latent heat (it warms far more than a lid over cold
         /// water) and the film, gathered into drops of Tate's mass (75 mg for water) a Rayleigh–Taylor wavelength apart, drips
         /// back into the glass as the water's own particles (the first after about 8 s). The water is boiling (a 900 °C
@@ -300,6 +372,57 @@ namespace RobotTwin.CoreSim.Tests
             Assert.InRange(drops.Sum(d => d.Kg), 0.999 * humid.DewCondensed, 1.001 * humid.DewCondensed);
             Assert.True(drops.All(d => d.Normal.Z > -0.5), "none under it, where it rests on the floor");
             Assert.Empty(humid.Liquids);   // it has not fallen yet
+        }
+
+        /// <summary>
+        /// [vapour] Dew starts at the dew point (from an outside review): a block a third of a kelvin under the room air's dew
+        /// point gathers it, one a third over does not. The model's dew point (where water's saturation pressure at the block
+        /// is the room air's vapour pressure) is the Magnus formula's (Sonntag: a = 17.62, b = 243.12 °C) to a few hundredths
+        /// of a kelvin at 25 °C and 60 %, 16.69 °C (compared as densities at the two temperatures it came out 16.25 °C); and
+        /// the dew's first rate is the heat–mass analogy's, h/(ρ·c_p·Le^⅔) times the vapour densities' difference at the
+        /// block's temperature, over its surface in the air (not the face it rests on: it gathered 6/5 of it), with the h that
+        /// cools it.
+        /// </summary>
+        [Fact]
+        public void DewStartsAtTheDewPointAndGathersAsTheAnalogyGives()
+        {
+            const double room = 25, rh = 0.6;
+            double gamma = Math.Log(rh) + 17.62 * room / (243.12 + room);
+            double magnus = 243.12 * gamma / (17.62 - gamma);
+            // the model's: where the saturation pressure is the room air's vapour pressure (densities at one temperature)
+            double target = rh * LiquidKind.Water.VapourDensity(room), lo = 0, hi = room;
+            for (int i = 0; i < 60; i++)
+            {
+                double mid = (lo + hi) / 2;
+                if (LiquidKind.Water.VapourDensity(mid) < WorldPhysics.SamePressure(target, room, mid)) lo = mid;
+                else hi = mid;
+            }
+
+            double model = (lo + hi) / 2;
+            var (below, _) = ColdBlock(rh, model - 0.3);
+            var (above, _) = ColdBlock(rh, model + 0.3);
+            var (cold, block) = ColdBlock(rh, 5);
+            for (int i = 0; i < 200; i++)
+            {
+                below.Advance(1e-3, null);
+                above.Advance(1e-3, null);
+                cold.Advance(1e-3, null);
+            }
+
+            // the analogy over its five faces in the air (not the one on the floor), with the still air's h the model cools it by
+            const double hc = 10.45, side = 0.06;
+            double ts = cold.TemperatureOf(block.Id);
+            double rho = RobotTwin.CoreSim.Sdk.Atmosphere.Density(room, 101325, rh);
+            double alpha = (0.0241 + 7.6e-5 * ts) / (rho * 1006);
+            double hm = hc / (rho * 1006 * Math.Pow(alpha / LiquidKind.Water.VapourDiffusivity, 2.0 / 3));
+            double rate = hm * 5 * side * side * (WorldPhysics.SamePressure(target, room, ts) - LiquidKind.Water.VapourDensity(ts));
+            double measured = cold.DewCondensed / 0.2;
+            _out.WriteLine($"dew point: model {model:F3} °C, Magnus {magnus:F3} °C; 0.3 K under it {below.DewCondensed * 1e9:F2} µg, over it {above.DewCondensed * 1e9:F2} µg; " +
+                           $"a 5 °C block gathers {measured * 1e6:F3} mg/s, the analogy {rate * 1e6:F3} mg/s ({(measured / rate - 1) * 100:F1} %)");
+            Assert.InRange(model - magnus, -0.05, 0.05);
+            Assert.True(below.DewCondensed > 0, "under the dew point it gathers dew");
+            Assert.Equal(0, above.DewCondensed);
+            Assert.InRange(measured / rate, 0.95, 1.05);
         }
 
         /// <summary>

@@ -171,6 +171,86 @@ namespace RobotTwin.CoreSim.Sandbox
             return (air, mist, l.Condensed + film);
         }
 
+        /// <summary>
+        /// [vapour] The air closed in over a liquid: its container's walls all round it and something over it (a lid, a cap).
+        /// Found by rays from its surface: one up to the cover (half a metre at most), eight across at half that height to the
+        /// walls; open on any side, or with nothing over it, it has none and evaporates into the room. Its volume is the
+        /// walls' mean circle times the height to the cover.
+        /// </summary>
+        public sealed class Headspace
+        {
+            public Vec3 Centre { get; internal set; }
+            public double Radius { get; internal set; }
+            public double Bottom { get; internal set; }
+            public double Top { get; internal set; }
+            public double Volume => Math.PI * Radius * Radius * Math.Max(0, Top - Bottom);
+
+            /// <summary>Whether a point is in it.</summary>
+            public bool Holds(Vec3 p) =>
+                p.Z >= Bottom && p.Z <= Top && (p.X - Centre.X) * (p.X - Centre.X) + (p.Y - Centre.Y) * (p.Y - Centre.Y) <= Radius * Radius;
+        }
+
+        private readonly Dictionary<LiquidItem, Headspace?> _headspaces = new Dictionary<LiquidItem, Headspace?>();
+
+        /// <summary>[vapour] A liquid's headspace now (see <see cref="Headspace"/>), or null when it evaporates into the room.</summary>
+        public Headspace? HeadspaceOf(LiquidItem l) => _headspaces.TryGetValue(l, out var hs) ? hs : null;
+
+        /// <summary>[vapour] Finds a liquid's headspace over its pools' surface now.</summary>
+        private Headspace? FindHeadspace(LiquidItem l)
+        {
+            if (l.Body.Count == 0) return null;
+            var pool = l.Body.Pools();
+            double top = double.MinValue, sx = 0, sy = 0;
+            int n = 0;
+            for (int i = 0; i < l.Body.Count; i++)
+            {
+                if (!pool[i]) continue;
+                var q = l.Body.Position(i);
+                top = Math.Max(top, q.Z);
+                sx += q.X;
+                sy += q.Y;
+                n++;
+            }
+
+            if (n == 0) return null;
+            var start = new Vec3(sx / n, sy / n, top + l.Body.Radius + 1e-4);
+            if (!Scene.Raycast(start, Vec3.UnitZ, 0.5, out var up, ground: false) || up.Body == null) return null;
+            double reach = 3 * Math.Sqrt(Math.Max(l.Surface, l.Body.Spacing * l.Body.Spacing) / Math.PI) + 0.05;
+            var middle = start + Vec3.UnitZ * (up.Distance / 2);
+            double sum = 0;
+            for (int k = 0; k < 8; k++)
+            {
+                double a = k * Math.PI / 4;
+                if (!Scene.Raycast(middle, new Vec3(Math.Cos(a), Math.Sin(a), 0), reach, out var side, ground: false) || side.Body == null) return null;
+                sum += side.Distance;
+            }
+
+            return new Headspace { Centre = start, Radius = sum / 8, Bottom = top, Top = start.Z + up.Distance };
+        }
+
+        /// <summary>
+        /// [vapour] A liquid's own vapour in its headspace's air above the room's (kg/m³): the puffs of it in there over the
+        /// headspace's volume; 0 when it has none.
+        /// </summary>
+        private double HeadspaceVapour(LiquidItem l)
+        {
+            var hs = FindHeadspace(l);
+            _headspaces[l] = hs;
+            if (hs == null || !(hs.Volume > 0) || l.Body.Kind.Vapour is not { } species) return 0;
+            double kg = 0;
+            foreach (var v in _vapour)
+                if (string.Equals(v.Species, species, StringComparison.OrdinalIgnoreCase) && hs.Holds(v.Position)) kg += v.Vapour;
+            return Math.Max(0, kg) / hs.Volume;
+        }
+
+        /// <summary>[vapour] Whether a puff is shut in a liquid's headspace (it then stays there: it cannot mix into the room).</summary>
+        private bool ShutIn(VapourParcel v)
+        {
+            foreach (var hs in _headspaces.Values)
+                if (hs != null && hs.Holds(v.Position)) return true;
+            return false;
+        }
+
         /// <summary>[vapour] A liquid's vapour that has left it but is not yet a puff (under 3 mm; it joins the next one), kg.</summary>
         internal double VapourPendingOf(LiquidItem l) => _vapourPending.TryGetValue(l, out double kg) ? kg : 0;
 
@@ -188,6 +268,13 @@ namespace RobotTwin.CoreSim.Sandbox
 
         /// <summary>[vapour] The pure liquid a species condenses to: sea water's and milk's vapour is water's.</summary>
         internal static LiquidKind PureOf(string species) => LiquidKind.Find(species) ?? LiquidKind.Water;
+
+        /// <summary>
+        /// [vapour] A vapour density at one temperature as the same partial pressure at another (ideal gas, ρ ∝ e/T). What
+        /// decides whether vapour condenses on a surface or evaporates off it is its partial pressure against the surface's
+        /// saturation pressure: compared as densities at two temperatures, the room's dew point came out 0.45 K low (25 °C, 60 %).
+        /// </summary>
+        internal static double SamePressure(double density, double fromC, double toC) => density * (fromC + 273.15) / (toC + 273.15);
 
         /// <summary>[vapour] The room's own vapour of a species (kg/m³): its humidity's water; no other.</summary>
         private double RoomVapour(string species) => species == "water" ? _humidity * LiquidKind.Water.VapourDensity(_ambient) : 0;
@@ -215,7 +302,7 @@ namespace RobotTwin.CoreSim.Sandbox
             pending += kg;
             double area = Math.Max(l.Surface, l.Body.Spacing * l.Body.Spacing);
             var pure = PureOf(species);
-            double saturated = Math.Max(1e-6, pure.VapourDensity(l.T)), excess = saturated - RoomVapour(species);
+            double saturated = Math.Max(1e-6, pure.VapourDensity(l.T)), excess = saturated - SamePressure(RoomVapour(species), _ambient, l.T);
             // a puff of 3 mm at least: smaller ones join the next steps'
             if (!(excess > 1e-9) || pending < 4.0 / 3 * Math.PI * 27e-9 * excess)
             {
@@ -346,7 +433,8 @@ namespace RobotTwin.CoreSim.Sandbox
                 // gone: thinned to a hundredth of what saturates the room's air, its mist gone, or far away
                 double tell = 0.01 * Math.Max(1e-3, PureOf(v.Species).VapourDensity(_ambient));
                 bool thin = Math.Abs(v.VapourDensity) < tell && v.Mist < 1e-9 && Math.Abs(v.Temperature - _ambient) < 0.1;
-                if (thin || v.Position.Z > 50 || v.Position.Z < -20 || v.Radius > 5) Dissolve(i);
+                // [vapour] shut in under a lid it stays in the headspace's air, however thin (it holds that air's vapour)
+                if ((thin && !ShutIn(v)) || v.Position.Z > 50 || v.Position.Z < -20 || v.Radius > 5) Dissolve(i);
             }
 
             SlideCondensate(h);
@@ -394,7 +482,8 @@ namespace RobotTwin.CoreSim.Sandbox
                 _thermalByBody.TryGetValue(b, out var node);
                 double ts = node != null ? TempAt(node, b, surfacePoint) : _ambient;   // [e-render-fizik] where it touches
                 double area = Math.PI * Math.Max(0, r * r - Math.Max(0, d) * Math.Max(0, d));
-                double vol = v.Volume, own = RoomVapour(v.Species) + v.VapourDensity, saturated = pure.VapourDensity(ts);
+                // its vapour at the surface's temperature, as the same partial pressure (what condenses is decided by pressure)
+                double vol = v.Volume, own = SamePressure(RoomVapour(v.Species) + v.VapourDensity, v.Temperature, ts), saturated = pure.VapourDensity(ts);
                 double slip = (v.Velocity - wall).Length;
                 double hc = Math.Max(4, 10.45 - slip + 10 * Math.Sqrt(slip));
                 // the warm puff heats the part it touches as the room's air would at its temperature (and is cooled by it)
@@ -412,7 +501,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 {
                     double alpha = (0.0241 + 7.6e-5 * ts) / (rhoRoom * 1006);
                     double hm = hc / (rhoRoom * 1006 * Math.Pow(alpha / pure.VapourDiffusivity, 2.0 / 3));
-                    kg = Math.Min(hm * area * (own - saturated) * h, (own - saturated) * vol);
+                    kg = Math.Min(hm * area * (own - saturated) * h, SamePressure(own - saturated, ts, v.Temperature) * vol);
                     v.Vapour -= kg;
                     if (node != null) DepositHeat(node, b, surfacePoint, pure.LatentHeatAt(ts) * kg);
                 }
@@ -466,7 +555,7 @@ namespace RobotTwin.CoreSim.Sandbox
             double alpha = (0.0241 + 7.6e-5 * ts) / (rhoAir * 1006);
             double Hm(LiquidKind kind) => hc / (rhoAir * 1006 * Math.Pow(alpha / kind.VapourDiffusivity, 2.0 / 3));
             var water = LiquidKind.Water;
-            double room = RoomVapour("water"), saturated = water.VapourDensity(ts);
+            double room = SamePressure(RoomVapour("water"), _ambient, ts), saturated = water.VapourDensity(ts);   // at the part's temperature
             if (room > saturated)
             {
                 double kg = DepositDew(n, Hm(water) * area * (room - saturated) * h, ts);
@@ -479,7 +568,7 @@ namespace RobotTwin.CoreSim.Sandbox
             {
                 if (!(s.Kg > 0) || !n.Solids.Contains(s.Body) || _steamed.Contains(s.Body)) continue;
                 var pure = PureOf(s.Species);
-                double over = pure.VapourDensity(ts) - RoomVapour(s.Species);
+                double over = pure.VapourDensity(ts) - SamePressure(RoomVapour(s.Species), _ambient, ts);
                 if (!(over > 0)) continue;
                 // over the area it wets: its drop's, or, while it is still dew's fine droplets, its cell as far as a 10 µm
                 // film of it would reach (a single cap of its mass dried a sweating can's dew thirty times too slowly)
@@ -516,26 +605,73 @@ namespace RobotTwin.CoreSim.Sandbox
                 foreach (var (local, nl) in SurfaceSamples(b, cell))
                 {
                     var p = b.Position + b.Orientation.Rotate(local);
-                    if (!Covered(n, p)) at.Add((b, p, b.Orientation.Rotate(nl)));
+                    var normal = b.Orientation.Rotate(nl);
+                    if (!Covered(n, p, normal)) at.Add((b, p, normal));
                 }
 
             if (at.Count == 0) return 0;
+            // only over the surface in the air: what rests on the floor or another part gathers none (the whole surface's
+            // rate laid it on the faces in the air: a block on the floor gathered 6/5 of the analogy's)
+            kg *= AirShare(n);
             double share = kg / at.Count;
             foreach (var (b, p, nw) in at) Condense(b, p, nw, share, tempC, into, "water", fromRoom: true);
             return kg;
         }
 
-        /// <summary>[vapour] Whether a point of a part's surface rests on another part or the ground (no air there).</summary>
-        private bool Covered(ThermalNode n, Vec3 at)
+        private readonly Dictionary<ThermalNode, (double Time, double Share)> _airShares = new Dictionary<ThermalNode, (double, double)>();
+
+        /// <summary>
+        /// [vapour] The share of a part's surface in the air (not resting on the floor or another part), by area: rays at it
+        /// from its box's six sides, 8 × 8 a side, each hit counted as covered or not (a cube on the floor: 5/6). Kept a
+        /// quarter of a second.
+        /// </summary>
+        private double AirShare(ThermalNode n)
         {
-            if (Scene.GroundEnabled && at.Z < Scene.GroundHeight(at.X, at.Y) + 1e-3) return true;
+            if (_airShares.TryGetValue(n, out var kept) && Scene.Time - kept.Time < 0.25) return kept.Share;
+            int hits = 0, open = 0;
+            var one = new SceneBody[1];
+            foreach (var b in n.Solids)
+            {
+                var shape = b.EffectiveShape;
+                if (shape == null || !shape.HasSolid) continue;
+                double r = Math.Max(1e-4, shape.BoundingRadius);
+                one[0] = b;
+                const int k = 8;
+                for (int axis = 0; axis < 3; axis++)
+                    for (int sign = -1; sign <= 1; sign += 2)
+                        for (int i = 0; i < k; i++)
+                            for (int j = 0; j < k; j++)
+                            {
+                                double u = -r + (i + 0.5) * 2 * r / k, v = -r + (j + 0.5) * 2 * r / k, w = sign * (r + 1e-3);
+                                var local = axis == 0 ? new Vec3(w, u, v) : axis == 1 ? new Vec3(u, w, v) : new Vec3(u, v, w);
+                                var inward = axis == 0 ? new Vec3(-sign, 0, 0) : axis == 1 ? new Vec3(0, -sign, 0) : new Vec3(0, 0, -sign);
+                                var from = b.Position + b.Orientation.Rotate(local);
+                                if (!Scene.RaycastAmong(from, b.Orientation.Rotate(inward), 2 * r + 2e-3, out var hit, one, ground: false)) continue;
+                                hits++;
+                                if (!Covered(n, hit.Point, hit.Normal)) open++;
+                            }
+            }
+
+            double share = hits > 0 ? open / (double)hits : 1;
+            _airShares[n] = (Scene.Time, share);
+            return share;
+        }
+
+        /// <summary>
+        /// [vapour] Whether a point of a part's surface rests on another part or the ground (no air there): touching it, and
+        /// facing it (a side face's lowest row, touching the floor at its edge, is in the air).
+        /// </summary>
+        private bool Covered(ThermalNode n, Vec3 at, Vec3 normal)
+        {
+            if (Scene.GroundEnabled && at.Z < Scene.GroundHeight(at.X, at.Y) + 1e-3 && normal.Dot(Scene.GroundNormal(at.X, at.Y)) < -0.5) return true;
             foreach (var o in Scene.Bodies)
             {
                 if (!o.Collides || n.Solids.Contains(o)) continue;
                 var shape = o.EffectiveShape;
                 if (shape == null || !shape.HasSolid) continue;
                 if (shape.Kind != ShapeKind.Mesh && (at - o.Position).Length > shape.BoundingRadius + 2e-3) continue;
-                if (o.SignedDistanceSolid(shape, o.Orientation.InverseRotate(at - o.Position), 2e-3, out double d, out _) && d < 1e-3) return true;
+                if (o.SignedDistanceSolid(shape, o.Orientation.InverseRotate(at - o.Position), 2e-3, out double d, out var on) && d < 1e-3
+                    && normal.Dot(o.Orientation.Rotate(on)) < -0.5) return true;
             }
 
             return false;

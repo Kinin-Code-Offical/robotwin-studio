@@ -328,14 +328,14 @@ namespace RobotTwin.CoreSim.Sandbox
         /// density at the surface (saturated) and in the room (kg/m³: its humidity's water; no other vapour).
         /// </summary>
         private static (double Rho, double K, double Nu, double Alpha, double D, double AtSurface, double InRoom) AirFilm(
-            LiquidKind kind, double surfaceC, double airC, double humidity, double pressurePa)
+            LiquidKind kind, double surfaceC, double airC, double humidity, double pressurePa, double extraVapour = 0)
         {
             double tf = (surfaceC + airC) / 2;
             double rho = RobotTwin.CoreSim.Sdk.Atmosphere.Density(tf, pressurePa, humidity);
             double k = 0.0241 + 7.6e-5 * tf;
             double nu = RobotTwin.CoreSim.Sdk.Atmosphere.Viscosity(tf) / rho, alpha = k / (rho * 1006);
             double d = kind.VapourDiffusivity * Math.Pow((tf + 273.15) / 298.15, 1.75) * 101325 / pressurePa;
-            double inRoom = kind.Vapour == "water" ? humidity * LiquidKind.Water.VapourDensity(airC) : 0;
+            double inRoom = (kind.Vapour == "water" ? humidity * LiquidKind.Water.VapourDensity(airC) : 0) + Math.Max(0, extraVapour);
             return (rho, k, nu, alpha, d, kind.VapourDensity(surfaceC), inRoom);
         }
 
@@ -349,9 +349,14 @@ namespace RobotTwin.CoreSim.Sandbox
         /// in mole fractions, a third more off 80 °C water). A square metre of water in a room evaporates as Shah's correlation of
         /// pool measurements gives, a small dish faster for each square metre (its thinner boundary layer).
         /// </summary>
-        internal static double SurfaceExchange(LiquidKind kind, double tempC, double airC, double humidity, double pressurePa, double area, out double evaporation)
+        /// <remarks>
+        /// [vapour] <paramref name="extraVapour"/> (kg/m³): the liquid's own vapour in the air it evaporates into, above the
+        /// room's (a closed container's headspace filling with it): evaporation stops once that air holds as much as the
+        /// surface does.
+        /// </remarks>
+        internal static double SurfaceExchange(LiquidKind kind, double tempC, double airC, double humidity, double pressurePa, double area, out double evaporation, double extraVapour = 0)
         {
-            var f = AirFilm(kind, tempC, airC, humidity, pressurePa);
+            var f = AirFilm(kind, tempC, airC, humidity, pressurePa, extraVapour);
             double film = (tempC + airC) / 2 + 273.15;
             double buoyancy = (tempC - airC) / film + (kind.MolarMass > 0 ? (0.028965 / kind.MolarMass - 1) * (f.AtSurface - f.InRoom) / f.Rho : 0);
             double lc = Math.Max(1e-3, Math.Sqrt(Math.Max(area, 1e-8) / Math.PI) / 2);
@@ -359,12 +364,15 @@ namespace RobotTwin.CoreSim.Sandbox
             double nusselt = buoyancy > 0 ? (ra < 1e7 ? 0.54 * Math.Pow(ra, 0.25) : 0.15 * Math.Pow(ra, 1.0 / 3)) : 0.27 * Math.Pow(ra, 0.25);
             double hc = Math.Max(2, nusselt * f.K / lc);
             evaporation = 0;
-            if (kind.MolarMass > 0 && f.AtSurface > f.InRoom)
+            // [vapour] the air's vapour at the surface's temperature, as the same partial pressure (Sandbox/WorldPhysics.Vapour.cs)
+            double far = SamePressure(f.InRoom, airC, tempC);
+            if (kind.MolarMass > 0 && f.AtSurface > far)
             {
                 double xs = Math.Min(0.99, kind.VapourPressure(tempC) / pressurePa);
-                double xr = kind.Vapour == "water" ? Math.Min(xs, humidity * LiquidKind.Water.VapourPressure(airC) / pressurePa) : 0;
+                // the far air's vapour as a mole fraction (ideal gas): the room's humidity, and a headspace's own
+                double xr = Math.Min(xs, f.InRoom * 8.314462 * (airC + 273.15) / (Math.Max(1e-3, kind.MolarMass) * pressurePa));
                 double stefan = xs - xr > 1e-9 ? Math.Log((1 - xr) / (1 - xs)) / (xs - xr) : 1;
-                evaporation = hc / (f.Rho * 1006 * Math.Pow(f.Alpha / f.D, 2.0 / 3)) * area * (f.AtSurface - f.InRoom) * stefan;
+                evaporation = hc / (f.Rho * 1006 * Math.Pow(f.Alpha / f.D, 2.0 / 3)) * area * (f.AtSurface - far) * stefan;
             }
 
             return hc;
@@ -627,7 +635,8 @@ namespace RobotTwin.CoreSim.Sandbox
                 double tk = l.T + 273.15, ta = _ambient + 273.15;
                 // [shared] natural convection over its free surface, the air over it lighter for its warmth and its vapour, and
                 // what evaporates off it (it used to lose heat to the air at a still 10.45 W/m²K and never evaporate)
-                double hc = SurfaceExchange(l.Body.Kind, l.T, _ambient, _humidity, _pressure, surface, out double evaporation);
+                // [vapour] under a lid it evaporates into the headspace's air, not the room's (Sandbox/WorldPhysics.Vapour.cs)
+                double hc = SurfaceExchange(l.Body.Kind, l.T, _ambient, _humidity, _pressure, surface, out double evaporation, HeadspaceVapour(l));
                 l.GAir = (hc + 0.95 * sigma * (tk * tk + ta * ta) * (tk + ta)) * surface;
                 l.Surface = surface;
                 l.Evaporation = evaporation;

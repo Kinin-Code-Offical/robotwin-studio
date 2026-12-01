@@ -533,17 +533,46 @@ namespace RobotTwin.CoreSim.Automation
                     ["boiled_kg"] = J.N(l.Boiled), ["evaporated_kg"] = J.N(l.Evaporated), ["vapour_rate_kg_s"] = J.N(l.VapourRate), ["condensed_kg"] = J.N(l.Condensed),
                 }).ToArray());
             });
-            Add("vapour.get", "{max=200} → {parcels, vapour_kg, mist_kg, field:[{position, radius_m, vapour_density, mist_density, opacity, temperature_c, age_s, species, source}]}", p =>
+            Add("vapour.get", "{max=200} → {parcels, vapour_kg, mist_kg, balance:{left_kg, in_air_kg, mist_kg, mixed_kg, condensed_kg, film_kg, dripped_kg, pending_kg, unaccounted_kg, dew_kg, dried_kg}, field:[{position, radius_m, vapour_density, mist_density, opacity, temperature_c, age_s, species, source}]}", p =>
             {
                 var w = WorldOnly("vapour.get");
                 int max = J.Int(p, "max") ?? 200;
                 if (max < 0 || max > 3000) throw ApiException.BadParam("max", "must be within 0 … 3000");
                 var all = w.Physics?.Vapour ?? Array.Empty<WorldPhysics.VapourParcel>();
+                // [vapour] where everything the liquids gave off is (from an outside review: the air alone left a tenth out)
+                var ph = w.Physics;
+                double left = 0, mixed = 0, condensed = 0, film = 0, dripped = 0, pending = 0;
+                if (ph != null)
+                {
+                    foreach (var l in ph.Liquids)
+                    {
+                        left += l.Evaporated + l.Boiled;
+                        dripped += l.Condensed;
+                        pending += ph.VapourPendingOf(l);
+                        film += ph.VapourFrom(l).Condensed - l.Condensed;
+                    }
+
+                    foreach (var sp in ph.VapourSpecies)
+                    {
+                        var t = ph.VapourOf(sp);
+                        mixed += t.Mixed;
+                        condensed += t.Condensed;
+                    }
+                }
+
+                double air = all.Sum(v => v.Vapour), mist = all.Sum(v => v.Mist);
                 return new JsonObject
                 {
                     ["parcels"] = all.Count,
-                    ["vapour_kg"] = J.N(all.Sum(v => v.Vapour)),
-                    ["mist_kg"] = J.N(all.Sum(v => v.Mist)),
+                    ["vapour_kg"] = J.N(air),
+                    ["mist_kg"] = J.N(mist),
+                    ["balance"] = new JsonObject
+                    {
+                        ["left_kg"] = J.N(left), ["in_air_kg"] = J.N(air), ["mist_kg"] = J.N(mist), ["mixed_kg"] = J.N(mixed),
+                        ["condensed_kg"] = J.N(condensed), ["film_kg"] = J.N(film), ["dripped_kg"] = J.N(dripped), ["pending_kg"] = J.N(pending),
+                        ["unaccounted_kg"] = J.N(left - (air + mist + mixed + condensed + pending)),
+                        ["dew_kg"] = J.N(ph?.DewCondensed ?? 0), ["dried_kg"] = J.N(ph?.CondensateDried ?? 0),
+                    },
                     // the steam field as its parcels, the densest first
                     ["field"] = new JsonArray(all.OrderByDescending(v => v.VapourDensity).Take(max).Select(v => (JsonNode)new JsonObject
                     {

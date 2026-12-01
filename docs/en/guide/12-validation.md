@@ -325,8 +325,12 @@ While the block falls, the cell is 3.3 mm and the flow is still developing (the 
 | A cold steel lid over water boiled by a 900 °C stone, 3 s: warming from the latent heat / the extra warming of the lid's mean (sensible heat too; where the steam meets it is far warmer) | 3.29 K | 3.05 K | — | — | ≥ 80 % of it |
 | Drop mass (Tate, 2π·l_c·σ·0.6/g) / spacing (Rayleigh–Taylor 2π√2·l_c), water | 75 mg / 24 mm | 75 mg / 24 mm | — | — | definition |
 | Furmidge's threshold, water on steel (contact angle 70° ± 10°): the drop that slides on a wall / the tilt at which it runs before Tate's mass (75 mg) | 7 mg / 12° | 7 mg / 12° | — | — | definition |
-| A 60 mm steel block at 5 °C, 25 °C room at 60 %, 10 s: the dew's latent heat / its extra warming over its twin in a dry room | equal | 38.27 / 38.21 J | −0.06 J | −0.2 % | ±10 % |
+| A 60 mm steel block at 5 °C, 25 °C room at 60 %, 10 s: the dew's latent heat / its extra warming over its twin in a dry room | equal | 36.40 / 36.34 J | −0.06 J | −0.2 % | ±10 % |
 | The same block warmed to 40 °C: the dew dried in 5 s (a 10 µm film's time constant ~28 s) | 16 % | 16 % | — | — | ≥ 10 % |
+| The dew point, 25 °C room at 60 % (Magnus–Sonntag: a = 17.62, b = 243.12 °C); a block 0.3 K under it gathers dew, one 0.3 K over it none | 16.693 °C | 16.713 °C | +0.020 K | — | ±0.05 K |
+| The same 5 °C block's first dew rate (the heat–mass analogy over its five faces in the air, at the same partial pressure) | 1.445 mg/s | 1.445 mg/s | 0 | 0 % | ±5 % |
+| A covered glass, everything at 40 °C, room at 50 %, 30 s: the vapour its air holds / what it can hold; the evaporation rate / the open glass's | nears saturation | 79 % (5.74 / 7.23 mg); 73.7 / 484.3 µg/s | — | — | ≥ 75 %; ≤ 20 % |
+| 60 °C water under a 10 °C lid, 6 s: the water's total at every step (glass, vapour, mist, film, dripped, mixed into the room, dried, waiting) | constant | 0.0000 µg off | 0 | 0 | 10⁻⁶ mg |
 | A cold steel lid tilted 25° over water boiled by a 900 °C block, 8 s: the share of what condensed on the lid that ran to its low edge or dripped off it (the glass's cool wall fogs too) | most | 90 % | — | — | ≥ 60 % |
 | Boiling water under a cold lid, five runs with the 600 °C heating block a billionth of a kelvin apart: condensed in 3 s / 12 s (the particles take other paths, the totals stay) | the same | 0.111–0.114 / 0.272–0.274 g | — | ±1 % | ±15 % |
 | Ethanol (20 °C) and water (60 °C) vapour, mean vertical speed after 0.5 s | sinks / rises | −0.009 / +0.043 m/s | — | — | < 0 / > 0.02 |

@@ -239,7 +239,7 @@ Python'da: `sim.flexes()`, `sim.flex("Cetvel")`.
 | --- | --- | --- |
 | `thermal.list` | – | her nesnenin `temperature_c`'si (en sıcak dış yüzeyi; sıvının kendi sıcaklığı; ısı alışverişi yoksa odanınki) |
 | `liquid.list` | – | her sıvı: `temperature_c`, `boiling_c` (odanın basıncında), `boiled_kg`, `evaporated_kg`, `vapour_rate_kg_s` (şimdi çıkan), `condensed_kg` (geri damlayan) |
-| `vapour.get` | `max`=200 (0 … 3000) | sıvıların üstündeki buhar: `parcels`, `vapour_kg`, `mist_kg` ve parselleriyle alan, en yoğunu önce: `position`, `radius_m`, `vapour_density` ve `mist_density` (odanınkinin üstünde kg/m³), `opacity` (0–1), `temperature_c`, `age_s`, `species`, `source` |
+| `vapour.get` | `max`=200 (0 … 3000) | sıvıların üstündeki buhar: `parcels`, `vapour_kg`, `mist_kg`, `balance` (sıvıların bıraktığı her şeyin yeri: `left_kg` ile `in_air_kg`, `mist_kg`, odaya karışan `mixed_kg`, yoğuşan `condensed_kg` (bundan parçalarda şimdi `film_kg`, geri damlayan `dripped_kg`), henüz puf olmayan `pending_kg` ve hep 0 kalan `unaccounted_kg`; `dew_kg` ve `dried_kg` odanın kendi nemi) ve parselleriyle alan, en yoğunu önce: `position`, `radius_m`, `vapour_density` ve `mist_density` (odanınkinin üstünde kg/m³), `opacity` (0–1), `temperature_c`, `age_s`, `species`, `source` |
 
 Python'da: `sim.temperatures()`, `sim.liquids()`, `sim.vapour()`.
 

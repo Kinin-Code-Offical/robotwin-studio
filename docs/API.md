@@ -302,7 +302,7 @@ In Python: `sim.flexes()`, `sim.flex("Cetvel")`.
 |---|---|---|
 | `thermal.list` | – | every object's `temperature_c` (its hottest outer surface; a liquid's own; the room's when it exchanges no heat) |
 | `liquid.list` | – | every liquid: `temperature_c`, `boiling_c` (at the room's pressure), `boiled_kg`, `evaporated_kg`, `vapour_rate_kg_s` (leaving it now), `condensed_kg` (dripped back) |
-| `vapour.get` | `max`=200 (0 … 3000) | the steam above the liquids: `parcels`, `vapour_kg`, `mist_kg`, and the field as its parcels, the densest first: `position`, `radius_m`, `vapour_density` and `mist_density` (kg/m³ above the room's), `opacity` (0–1), `temperature_c`, `age_s`, `species`, `source` |
+| `vapour.get` | `max`=200 (0 … 3000) | the steam above the liquids: `parcels`, `vapour_kg`, `mist_kg`, `balance` (where everything the liquids gave off is: `left_kg` against `in_air_kg`, `mist_kg`, `mixed_kg` into the room, `condensed_kg` (of it `film_kg` on parts now and `dripped_kg` back), `pending_kg` not yet a puff, and `unaccounted_kg`, which stays 0; `dew_kg` and `dried_kg` are the room's own moisture), and the field as its parcels, the densest first: `position`, `radius_m`, `vapour_density` and `mist_density` (kg/m³ above the room's), `opacity` (0–1), `temperature_c`, `age_s`, `species`, `source` |
 
 In Python: `sim.temperatures()`, `sim.liquids()`, `sim.vapour()`.
 
