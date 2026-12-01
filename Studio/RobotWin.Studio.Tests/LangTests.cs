@@ -46,6 +46,23 @@ public class LangTests
     }
 
     [Fact]
+    public void AYesNoChoiceReadsAsWords()
+    {
+        // [ui-anahtar] a setting's "true" and "false" are shown as words, the other choices as the pack has them
+        Assert.Equal("Evet", Lang.ChoiceText("true"));
+        Assert.Equal("Hayır", Lang.ChoiceText("False"));
+        Lang.LoadJson("en", """{ "strings": { "Evet": "Yes", "Hayır": "No", "Kablo": "Cable" } }""");
+        try
+        {
+            Assert.Equal(("Yes", "No", "Cable", "cable"), (Lang.ChoiceText("true"), Lang.ChoiceText("false"), Lang.ChoiceText("Kablo"), Lang.ChoiceText("cable")));
+        }
+        finally
+        {
+            Lang.Load("tr");
+        }
+    }
+
+    [Fact]
     public void AWordlessPatternIsIgnoredAndNothingLoops()
     {
         // "{…}" alone and "{…}: {…}" would match every text (the first one forever, its part being the text itself).

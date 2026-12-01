@@ -169,7 +169,9 @@ namespace RobotWin.Studio.Pages
             add.Margin = new Thickness(0, 10, 0, 6);
             behaviours.Click += (_, _) => BehaviorMenu(world, o.Id, add);
             add.Click += (_, _) => ShowComponentPicker(add, menu);
-            Inspector.Children.Add(add);
+            // [bilesen] first, under the name, tag and layer (before the cards are made): what can be given, then what it has
+            add.Margin = new Thickness(0, 6, 0, 8);
+            Inspector.Children.Insert(Math.Min(3, Inspector.Children.Count), add);
         }
     }
 }

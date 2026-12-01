@@ -2494,8 +2494,11 @@ asamalar:
     ayrinti: 31 bölüm yerine nesnenin taşıdığı birkaç kart; "Bileşen ekle" en üstte. Fizik varsayılan açık, bileşenler onu inceltir.
     alan: Dünya
     oncelik: P1
-    durum: yapilacak
+    durum: bitti
     kaynak: '8.1'
+    tarih: 2026-12-02
+    kanit: Studio/RobotWin.Studio/Pages/WorldPage.Components.cs (CardifyInspector), Studio/RobotWin.Studio/Pages/WorldPage.Features.cs
+    not: '2 Aralık: denetçi nesnenin taşıdığı bileşen kartlarından oluşuyor (Konum ve yön, Fizik, Parametreler ve yalnız eklenmiş özellikler; her kartın katlanması, ⋮ menüsü, açma kapama anahtarı), Fizik varsayılan açık; Bileşen ekle artık en üstte, adın, etiketin ve katmanın altında, aranabilir listeyle.'
   - id: baglantilar
     baslik: Denetçide bağlantılar
     ayrinti: 'Seçilen nesnenin elektrik, mekanik ve ısı bağları canlı değerleriyle bir listede; satıra tıklayınca sahnede vurgulanır. Önceki önerideki sistem grafiğinin yerine: bağlar şemada ve Montaj''da zaten çiziliyor, üçüncü bir düzenleme yeri gerekmiyor.'
@@ -2589,8 +2592,11 @@ asamalar:
     ayrinti: 126 onay kutusundan yalnız 38'i anahtar biçiminde. Hemen etki eden aç/kapa ayarları anahtar; listeden seçim ve sonradan uygulanan seçenekler onay kutusu; çoklu seçimde karışık değer için üç durumlu kutu.
     alan: Arayüz
     oncelik: P2
-    durum: yapilacak
+    durum: kismen
     kaynak: '15.1'
+    tarih: 2026-12-02
+    kanit: CoreSim/src/RobotTwin.CoreSim/Design/PartLibrary.cs (IsYesNo), Studio/RobotWin.Studio/Pages/WorldPage.xaml.cs, Studio/RobotWin.Studio/Pages/SchematicPage.xaml.cs, Studio/RobotWin.Studio/Shell/Lang.Core.cs (ChoiceText)
+    not: '2 Aralık, ilk adım: parçaların evet/hayır ayarları Dünya ve Devre denetçisinde anahtar (önce "false" ve "true" yazan liste); seçenekli listelerde true/false Evet/Hayır olarak okunuyor. Kalan: uygulamanın öteki onay kutularının hemen etki eden aç/kapa ise anahtara çevrilmesi.'
   - id: ui-segment
     baslik: Kısa seçenekler için bölmeli düğme
     ayrinti: 67 radyo düğmesi ve 2–3 seçenekli açılır listeler yerine tek bakışta görülen bölmeli düğme (örneğin Kartta / Kart dışı).

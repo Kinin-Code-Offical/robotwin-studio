@@ -816,12 +816,19 @@ namespace RobotWin.Studio.Pages
                 row.Children.Add(label);
                 string current = parameters.TryGetValue(p.Key, out var v) ? v : p.DefaultValue;
                 FrameworkElement editor;
-                if (p.Choices != null)
+                if (p.IsYesNo)
+                {
+                    // [ui-anahtar] a yes/no setting is a switch, not a list reading "false" and "true"
+                    var sw = new CheckBox { IsChecked = current.Trim().Equals("true", StringComparison.OrdinalIgnoreCase), IsEnabled = !locked, Style = (Style)FindResource("Switch"), VerticalAlignment = VerticalAlignment.Center };
+                    sw.Click += (_, _) => SetParameter(part, p.Key, sw.IsChecked == true ? "true" : "false");
+                    editor = sw;
+                }
+                else if (p.Choices != null)
                 {
                     var combo = new ComboBox { IsEnabled = !locked };
-                    foreach (var choice in p.Choices) combo.Items.Add(choice);
-                    combo.SelectedItem = p.Choices.FirstOrDefault(c => string.Equals(c, current, StringComparison.OrdinalIgnoreCase)) ?? current;
-                    combo.SelectionChanged += (_, _) => SetParameter(part, p.Key, combo.SelectedItem as string ?? string.Empty);
+                    foreach (var choice in p.Choices)
+                        combo.Items.Add(new ComboBoxItem { Content = Lang.ChoiceText(choice), Tag = choice, IsSelected = string.Equals(choice, current, StringComparison.OrdinalIgnoreCase) });   // [lang] "true" reads Evet
+                    combo.SelectionChanged += (_, _) => SetParameter(part, p.Key, (combo.SelectedItem as ComboBoxItem)?.Tag as string ?? string.Empty);
                     editor = combo;
                 }
                 else if (IsQuantity(p))

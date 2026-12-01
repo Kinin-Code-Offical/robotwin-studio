@@ -388,6 +388,12 @@ namespace RobotWin.Studio.Shell
             return Exact.TryGetValue(text + "@" + place, out var hit) ? hit : T(text);
         }
 
+        /// <summary>[ui-anahtar] A choice as it reads: "true" and "false" as Evet and Hayır (the value itself is kept as it is).</summary>
+        public static string ChoiceText(string choice) =>
+            choice.Equals("true", StringComparison.OrdinalIgnoreCase) ? T("Evet")
+            : choice.Equals("false", StringComparison.OrdinalIgnoreCase) ? T("Hayır")
+            : T(choice);
+
         /// <summary>A Turkish text in the language in use (itself when the pack has none).</summary>
         public static string T(string text)
         {

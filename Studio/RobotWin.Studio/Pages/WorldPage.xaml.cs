@@ -1411,10 +1411,21 @@ namespace RobotWin.Studio.Pages
                 string current = resolved.TryGetValue(p.Key, out var v) ? v : p.DefaultValue;
                 string key = p.Key;
                 FrameworkElement editor;
-                if (p.Choices != null && p.Choices.Length > 0)
+                if (p.IsYesNo)
+                {
+                    // [ui-anahtar] a yes/no setting is a switch, not a list reading "false" and "true"
+                    var sw = new CheckBox { IsChecked = current.Trim().Equals("true", StringComparison.OrdinalIgnoreCase), Style = (Style)FindResource("Switch"), VerticalAlignment = VerticalAlignment.Center };
+                    sw.Click += (_, _) =>
+                    {
+                        string c = sw.IsChecked == true ? "true" : "false";
+                        if (!c.Equals(current, StringComparison.OrdinalIgnoreCase)) Edit(p.Label + " değişti", () => o.Parameters[key] = c);
+                    };
+                    editor = sw;
+                }
+                else if (p.Choices != null && p.Choices.Length > 0)
                 {
                     var cb = new ComboBox();
-                    foreach (var c in p.Choices) cb.Items.Add(new ComboBoxItem { Content = c, Tag = c, IsSelected = c == current });   // [lang] the value in Tag
+                    foreach (var c in p.Choices) cb.Items.Add(new ComboBoxItem { Content = Shell.Lang.ChoiceText(c), Tag = c, IsSelected = c == current });   // [lang] the value in Tag
                     cb.SelectionChanged += (_, _) =>
                     {
                         if (cb.SelectedItem is ComboBoxItem it && it.Tag is string c && c != current) Edit(p.Label + " değişti", () => o.Parameters[key] = c);

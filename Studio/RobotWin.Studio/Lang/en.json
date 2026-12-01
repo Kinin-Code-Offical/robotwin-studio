@@ -10429,7 +10429,9 @@
   "Kartı aç / kapat (Enter)": "Open / close the card (Enter)",
   "Sürükleyin: değeri değiştirir (Shift ince, Ctrl kaba) · tıklayın: yazın (25,4*2, 4k7, birimiyle)": "Drag: changes the value (Shift finer, Ctrl coarser) · click: type it (25.4*2, 4k7, with its unit)",
   "Ara": "Search",
-  "Eşleşen öğe yok": "No matching item"
+  "Eşleşen öğe yok": "No matching item",
+  "Evet": "Yes",
+  "Hayır": "No"
  },
  "patterns": {
   "'{…}' çalışma alanı silindi": "Workspace '{0}' deleted",

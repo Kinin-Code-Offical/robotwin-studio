@@ -61,6 +61,11 @@ namespace RobotTwin.CoreSim.Design
         public string Unit { get; }
         public string[]? Choices { get; }
 
+        /// <summary>[ui-anahtar] A yes/no setting (its choices "true" and "false"): an editor shows it as a switch.</summary>
+        public bool IsYesNo => Choices is { Length: 2 } c
+                               && Array.TrueForAll(c, x => x.Equals("true", StringComparison.OrdinalIgnoreCase) || x.Equals("false", StringComparison.OrdinalIgnoreCase))
+                               && !c[0].Equals(c[1], StringComparison.OrdinalIgnoreCase);
+
         /// <summary>[uncluttered] Shown only while another parameter has this value (the OPC UA port while OPC UA is on …).</summary>
         public (string Key, string Value)? ShownWhen { get; init; }
     }
