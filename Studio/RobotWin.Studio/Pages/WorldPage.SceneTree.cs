@@ -19,8 +19,63 @@ namespace RobotWin.Studio.Pages
     {
         private readonly HashSet<string> _collapsed = new HashSet<string>(StringComparer.Ordinal);
 
+        /// <summary>[k16] What the scene tree last showed (0: something else, or a search's list).</summary>
+        private int _sceneTreeShown;
+
+        /// <summary>
+        /// [k16] What the scene tree's rows show: each object's name, kind, part or shape and material, whether it is fixed or
+        /// switched off, what it is mounted on and where; the cables' names, ends and gauge; the boards' part counts; the
+        /// folded rows, the selection and whether the world runs. An edit that changes none of it (a mass, a value, a pose,
+        /// a colour) leaves the tree as it is.
+        /// </summary>
+        private int SceneTreeSignature()
+        {
+            var world = World;
+            if (world == null) return 0;
+            var h = new HashCode();
+            h.Add(System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(world));
+            foreach (var o in world.Objects)
+            {
+                h.Add(o.Id);
+                h.Add(o.Name);
+                h.Add(o.Kind);
+                h.Add(o.PartId);
+                h.Add(o.Shape);
+                h.Add(o.Material);
+                h.Add(o.IsStatic);
+                h.Add(WorldBuilding.IsActive(o));
+                h.Add(WorldLayers.TagOf(o));
+                if (o.Kind == WorldObjectKind.Board) h.Add(world.FindDesign(o.DesignId)?.Package.Schematic.Parts.Count ?? -1);
+                if (o.Kind == WorldObjectKind.Body) h.Add(RobotTwin.CoreSim.Sandbox.ReadyParts.Of(o)?.Name ?? RobotTwin.CoreSim.Sandbox.DriveParts.Of(o)?.Name);
+            }
+
+            foreach (var j in world.Joints)
+            {
+                h.Add(j.ObjectA);
+                h.Add(j.ObjectB);
+                h.Add(j.PortB);
+            }
+
+            foreach (var c in world.Cables)
+            {
+                h.Add(c.Name);
+                h.Add(c.A.ObjectId);
+                h.Add(c.A.Pin);
+                h.Add(c.B.ObjectId);
+                h.Add(c.B.Pin);
+                h.Add(c.Awg);
+            }
+
+            foreach (var id in _collapsed.OrderBy(x => x, StringComparer.Ordinal)) h.Add(id);
+            foreach (var id in Scene.SelectedAll) h.Add(id);
+            h.Add(Scene.Selected);
+            h.Add(_session.State);
+            return h.ToHashCode();
+        }
+
         private void BuildScenePalette()
         {
+            _sceneTreeShown = SearchBox.Text.Trim().Length == 0 && _session.State == Simulation.SimState.Stopped ? SceneTreeSignature() : 0;   // [k16]
             _treeOrder.Clear();   // [multiselect] the rows' order, for a Shift+click range
             TreeRootDrop();   // [reparent] a row dropped on empty room leaves its parent
             var world = World;

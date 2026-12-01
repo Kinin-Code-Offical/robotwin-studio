@@ -2692,8 +2692,8 @@ asamalar:
     kaynak: K16
     dis: 13.5, 13.12
     tarih: 2026-12-02
-    kanit: Studio/RobotWin.Studio/Pages/WorldPage.xaml.cs (BuildInspector, InspectorFields, SnapshotInspectorTab)
-    not: '2 Aralık, ilk adım: aynı nesne için yeniden kurulan denetçi kaydırmasını ve klavyenin bulunduğu alanı koruyor; değer yazılıp Tab''a basılınca odak bir sonraki alana geçiyor (--fault inspector-tab ile denetleniyor). Kalan: alan değişikliğinde denetçiyi ve 3B sahneyi baştan kurmadan yalnız değişeni güncellemek. 0.11''den taşındı (2 Aralık): Tab ile alandan alana geçiş ve kaydırmanın korunması bitti; kalan bir alan değişince denetçiyi ve sahneyi baştan kurmadan yalnız değişeni güncellemek.'
+    kanit: Studio/RobotWin.Studio/Pages/WorldPage.xaml.cs (BuildInspector, InspectorFields, SnapshotInspectorTab, Refresh); World/WorldScene.Cables.cs (ShapeSignature); Pages/WorldPage.SceneTree.cs (SceneTreeSignature); --bench düzenleme satırı
+    not: '2 Aralık, ilk adım: aynı nesne için yeniden kurulan denetçi kaydırmasını ve klavyenin bulunduğu alanı koruyor; değer yazılıp Tab''a basılınca odak bir sonraki alana geçiyor (--fault inspector-tab ile denetleniyor). Kalan: alan değişikliğinde denetçiyi ve 3B sahneyi baştan kurmadan yalnız değişeni güncellemek. 0.11''den taşındı (2 Aralık): Tab ile alandan alana geçiş ve kaydırmanın korunması bitti; kalan bir alan değişince denetçiyi ve sahneyi baştan kurmadan yalnız değişeni güncellemek. 2 Aralık: bir düzenleme sahnenin kablo yerleşimini (her düzenlemede bütün dünyanın fiziği kurulup gevşetiliyordu) parçaların şekli değişmedikçe koruyor, taşınan parçada kabloları bıraktıkları yerden seriyor; sahne ağacı satırlarının gösterdiği değişmedikçe baştan kurulmuyor. ×4 şablonlarda bir düzenleme: fabrika hücresi 1223 → 45 ms, çizgi izleyen 374 → 46 ms, arazi parkuru 401 → 68 ms. Kalan: nesne modellerinin önbelleği (sahne 39–63 ms).'
   - id: araclar
     baslik: Sayfa başına tek araç çubuğu
     ayrinti: PCB'de dört grupta yaklaşık 42 etiketsiz simge; Devre'de iki ayrı şerit. Seyrek işler bağlam menüsüne ve komut paletine.

@@ -303,7 +303,7 @@ namespace RobotWin.Studio.World
             if (Selected != null && !_items.ContainsKey(Selected)) Select(null);
             _alsoSelected.RemoveAll(x => !_items.ContainsKey(x));   // [multiselect] what was deleted leaves the selection
             UpdateKinematics();
-            _cableLayoutStale = true;   // [phys] parts changed: lay the cables out again
+            CablesAfterRebuild();   // [phys] parts changed shape: lay the cables out again ([k16] not for a mass, a material, a name)
             Lap();
             RebuildCables();
             double cables = Lap();

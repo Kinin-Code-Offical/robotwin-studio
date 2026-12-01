@@ -238,14 +238,37 @@ namespace RobotWin.Studio.Pages
             RefreshCollisionView();   // [hull]
         }
 
+        /// <summary>[k16] Where the last refresh after a change went (ms): the scene, the collision view, the palette, the inspector.</summary>
+        internal string LastRefreshProfile { get; private set; } = string.Empty;
+
         /// <summary>After any change of the world document.</summary>
         private void Refresh()
         {
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            double Lap()
+            {
+                double ms = clock.Elapsed.TotalMilliseconds;
+                clock.Restart();
+                return ms;
+            }
+
             Scene.Rebuild();
+            double scene = Lap();
             RefreshCollisionView();   // [hull] the parts moved or changed: rebuild their bodies
-            if (TabScene.IsChecked == true || TabBoards.IsChecked == true || TabEnv.IsChecked == true) BuildPalette();
-            else if (TabSdk.IsChecked == true) BuildPalette();   // [sdk]
+            double collision = Lap();
+            bool treeAsShown = TabScene.IsChecked == true && _sceneTreeShown != 0 && _sceneTreeShown == SceneTreeSignature();   // [k16] its rows would show the same
+            if (!treeAsShown && (TabScene.IsChecked == true || TabBoards.IsChecked == true || TabEnv.IsChecked == true || TabSdk.IsChecked == true)) BuildPalette();   // [sdk]
+            double palette = Lap();
             BuildInspector();
+            LastRefreshProfile = string.Format(System.Globalization.CultureInfo.InvariantCulture, "sahne {0:F0} · çarpışma {1:F0} · palet {2:F0} · denetçi {3:F0} ms", scene, collision, palette, Lap());
+        }
+
+        /// <summary>[k16] The refresh an edit makes, timed (the bench's "düzenleme" line).</summary>
+        internal (double Ms, string Profile) RefreshForBench()
+        {
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            Refresh();
+            return (clock.Elapsed.TotalMilliseconds, LastRefreshProfile + " | " + Scene.LastLoadProfile);
         }
 
         private void Commit(string status, bool rebuild = true)
@@ -302,6 +325,7 @@ namespace RobotWin.Studio.Pages
 
         private void BuildPalette()
         {
+            _sceneTreeShown = 0;   // [k16] set again by the scene tree when it is the one shown
             Palette.Children.Clear();
             Palette.ContextMenu = null;   // [hierarchy] the scene tab sets its own
             SearchRow.Visibility = TabParts.IsChecked == true || TabScene.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;   // [tree-search] the scene tab searches too

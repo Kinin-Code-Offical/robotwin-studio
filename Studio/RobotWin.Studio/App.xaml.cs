@@ -711,6 +711,9 @@ namespace RobotWin.Studio
                     case 1 when elapsed > 1.5:
                         log.AppendLine($"{templates[index].Id,-14} durgun     {Perf.EndRecording()}");
                         log.AppendLine($"{string.Empty,-14} yükleme    {window.WorldLoadProfile}");   // [perf] where opening it went
+                        var edited = window.EditWorldForBench();   // [k16] what an edit costs: the page's refresh, twice (the second warm)
+                        edited = window.EditWorldForBench();
+                        log.AppendLine(string.Format(CultureInfo.InvariantCulture, "{0,-14} düzenleme  {1:F0} ms · {2}", string.Empty, edited.Ms, edited.Profile));
                         Write($"{templates[index].Id,-14} çalıştırılıyor…");
                         window.RunWorldForBench();
                         Write($"{templates[index].Id,-14} ısınıyor…");

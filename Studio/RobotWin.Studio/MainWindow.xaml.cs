@@ -111,6 +111,9 @@ namespace RobotWin.Studio
         /// <summary>--bench: run / stop the active world.</summary>
         public void RunWorldForBench() => _world.ToggleRun();
 
+        /// <summary>[k16] What one edit of the world costs: the World page's refresh after a change (ms), and where the scene's went.</summary>
+        public (double Ms, string Profile) EditWorldForBench() => _world.RefreshForBench();
+
         /// <summary>[gif] The snapshot's world stepped on for the next frame of a moving picture.</summary>
         public void SnapshotAdvance(double seconds) => _world.SnapshotAdvance(seconds);
 

@@ -103,6 +103,63 @@ namespace RobotWin.Studio.World
             return cable.Tied ? CableRope.TiedLength(span) : CableRope.DefaultLength(span);
         }
 
+        private int _cableLayoutShape;
+
+        /// <summary>
+        /// [k16] What the cables' layout is built from besides where the parts stand: the very objects, joints and cables
+        /// (an undo puts new ones in), each part's kind, shape, size, model, parameters and fixing, each joint's ends, each
+        /// cable's ends, length and gauge. A mass, a material, a name, a colour or a code change leaves it as it was, and the
+        /// layout with it.
+        /// </summary>
+        private int ShapeSignature()
+        {
+            var h = new HashCode();
+            if (World == null) return 0;
+            h.Add(System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(World));
+            foreach (var o in World.Objects)
+            {
+                h.Add(System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(o));
+                h.Add(o.Kind);
+                h.Add(o.Shape);
+                h.Add(o.SizeX);
+                h.Add(o.SizeY);
+                h.Add(o.SizeZ);
+                h.Add(o.PartId);
+                h.Add(o.PresetId);
+                h.Add(o.DesignId);
+                h.Add(o.IsStatic);
+                h.Add(o.Mesh == null ? 0 : System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(o.Mesh));
+                h.Add(o.Regions?.Count ?? 0);
+                foreach (var kv in o.Parameters.OrderBy(kv => kv.Key, StringComparer.Ordinal))
+                {
+                    h.Add(kv.Key);
+                    h.Add(kv.Value);
+                }
+            }
+
+            foreach (var j in World.Joints) h.Add(System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(j));
+            foreach (var c in World.Cables)
+            {
+                h.Add(System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(c));
+                h.Add(c.A.ObjectId);
+                h.Add(c.A.Pin);
+                h.Add(c.B.ObjectId);
+                h.Add(c.B.Pin);
+                h.Add(c.Tied);
+            }
+
+            return h.ToHashCode();
+        }
+
+        /// <summary>[k16] After a rebuild: the cables are laid out again only when what they are laid over changed.</summary>
+        private void CablesAfterRebuild()
+        {
+            int shape = ShapeSignature();
+            if (shape == _cableLayoutShape && _cableLayout != null) return;   // where parts stand is the pose signature's
+            _cableLayoutStale = true;
+            _cableLayoutShape = shape;
+        }
+
         private int PoseSignature()
         {
             var h = new HashCode();
@@ -138,7 +195,11 @@ namespace RobotWin.Studio.World
             }
 
             int poses = PoseSignature();
-            if (!_cableLayoutStale && _cableLayout != null && poses == _cableLayoutPoses) return;
+            if (!_cableLayoutStale && _cableLayout != null && poses == _cableLayoutPoses)
+            {
+                LastCableProfile = "yerleşim korundu";   // [k16] nothing they lie over changed
+                return;
+            }
             StopSettling();   // [perf] the layout is about to change: the worker gives it back first
             try
             {
