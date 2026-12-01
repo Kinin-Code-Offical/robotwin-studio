@@ -130,6 +130,10 @@ A board placed on its own from a project file follows its project too: a changed
 
 **File → Project map…** lists the projects, worlds, parts, libraries, analyses and recordings in the open document's folder: which world uses each project as a robot or a board, and whether that use is up to date; a click on a row opens the document. When a project is saved, the worlds that use it (in its folder and among the recent ones) are named in a notification.
 
+### Scattering obstacles
+
+The **Scatter obstacles** section of the **Environment** tab puts the number of boxes, stones (spheres) or posts (cylinders) you ask for at random size and direction, none touching another, within a circle round the view's middle (for LiDAR and navigation tests). Choose the smallest and largest size, the count and the area's radius; each press strews another field, and Ctrl+Z takes them all back.
+
 ### Parts
 
 A single catalogue part: servo, motor, battery, sensor, display, Arduino… The **Parts** tab has a search box and categories: Development, Electromechanical, Power, Sensor, Display, Switching, **Wireless and USB**. Change parameters in the inspector's **Parameters** section.

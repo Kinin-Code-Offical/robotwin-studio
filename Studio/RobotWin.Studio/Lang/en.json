@@ -10447,7 +10447,20 @@
   "Sahne, altta sensör kayıtları ve analiz penceresi: koşuyu ölçme, grafikler ve rapor": "Scene, the sensors' log below and the analysis window: measuring a run, charts and the report",
   "İlk adımlar: devre sayfası, araç çubuklarında simgelerin yanında yazıları; Ayarlar'dan kapatılır": "First steps: the circuit page, words beside the toolbars' icons; turned off in Settings",
   "Araç çubuklarında simgelerin yanında yazı": "Words beside the toolbars' icons",
-  "Yeni başlayanlar için: her simgenin yanında kısa adı (Yeni başlayan çalışma alanında açık).": "For newcomers: each icon's short name beside it (on in the Beginner workspace)."
+  "Yeni başlayanlar için: her simgenin yanında kısa adı (Yeni başlayan çalışma alanında açık).": "For newcomers: each icon's short name beside it (on in the Beginner workspace).",
+  "Engel serp": "Scatter obstacles",
+  "Kutular": "Boxes",
+  "Taşlar (küre)": "Stones (spheres)",
+  "Direkler (silindir)": "Posts (cylinders)",
+  "Ne": "What",
+  "Alanın yarıçapı (m)": "Area radius (m)",
+  "En küçük boy (mm)": "Smallest size (mm)",
+  "En büyük boy (mm)": "Largest size (mm)",
+  "Serp": "Scatter",
+  "Engeller serpildi": "Obstacles scattered",
+  "Görünümün ortasındaki dairenin içine rastgele boy ve yönde, birbirine değmeyen sabit engeller koyar; her basışta başka bir dağılım": "Puts fixed obstacles of random size and direction, none touching another, within a circle round the view's middle; each press strews another field",
+  "Taş": "Stone",
+  "Direk": "Post"
  },
  "patterns": {
   "'{…}' çalışma alanı silindi": "Workspace '{0}' deleted",
@@ -14422,6 +14435,8 @@
   "{…} · {…} belge": "{0} · {1} documents",
   "Projesi değişmiş {…} robot ya da kart var: dünyası açılınca güncellenebilir.": "{0} robots or boards have changed projects: they can be updated when their world opens.",
   "Bu proje {…} dünyada kullanılıyor: {…}. Dünyası açılınca güncellenebilir.": "This project is used in {0} worlds: {1}. They can be updated when each world opens.",
-  "Robotunda: {…} · Robot kartındaki Kaynağa döndür geri alır": "On its robot: {0} · Revert to source on the Robot card puts it back"
+  "Robotunda: {…} · Robot kartındaki Kaynağa döndür geri alır": "On its robot: {0} · Revert to source on the Robot card puts it back",
+  "{…} engel serpildi; alan {…} tanesini ayrı tutamadı, yarıçapı büyütün": "{0} obstacles scattered; the area could not keep {1} apart, make the radius larger",
+  "{…} engel serpildi (Ctrl+Z hepsini geri alır)": "{0} obstacles scattered (Ctrl+Z takes them all back)"
  }
 }

@@ -161,6 +161,7 @@ Mekanik tam 1 ms'lik adımlarla ilerler: bir çağrının `dt`'sinden artan sür
 | `unlink_robot` | `robot` — nesneleri dünyanın kendi nesneleri olarak kalır, projeyi artık izlemez |
 | `remove_robot` | `robot` — nesneleri, eklemleri ve kabloları çıkarılır |
 | `revert` | `id`, `field?` (`name`, `material`, `mass`, `static`, `color`, `param:<anahtar>`) — robotun bir parçası robotunun getirdiği hâline döner: tek alan ya da dünyada değişen hepsi |
+| `scatter` | `shape` (box, sphere, cylinder), `count`=20 (≤2000), `center` [x, y, z], `radius`=1 m, `size_min`=0.05, `size_max`=0.15 m, `seed`=1, `material?`, `fixed`=true — rastgele boy ve yönde engeller dairenin içine birbirine değmeden serpilir; kimliği yapılanların listesidir (daire ayrı tutamazsa daha az) |
 | `refresh_board` | `board` (kart nesnesinin kimliği ya da adı, ya da tasarımının kimliği) — kartın her kopyası yerinde durarak projesinin devresini, PCB'sini ve kodunu alır; kartta artık olmayan bir parçaya giden kablo kaldırılır (robotun kartı robotunu izler) |
 
 Hiçten bir dünya kurmak için boş atölyeden başlayın (`world.load {"example": "empty"}`). Python'da: `sim.parts("motor")`,

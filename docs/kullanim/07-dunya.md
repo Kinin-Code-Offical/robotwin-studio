@@ -130,6 +130,10 @@ Proje dosyasından tek başına konan bir kart da projesini izler: proje değiş
 
 **Dosya → Proje haritası…** açık belgenin klasöründeki projeleri, dünyaları, parçaları, kütüphaneleri, analizleri ve kayıtları listeler: her projenin hangi dünyada robot ya da kart olarak kullanıldığını ve bu kullanımın güncel olup olmadığını gösterir; bir satıra tıklamak belgeyi açar. Bir proje kaydedildiğinde onu kullanan dünyalar (klasöründekiler ve son açılanlar) bir bildirimle söylenir.
 
+### Engel serpmek
+
+**Ortam** sekmesindeki **Engel serp** bölümü kutu, taş (küre) ya da direk (silindir) türünden istenen sayıda engeli rastgele boy ve yönde, görünümün ortasındaki dairenin içine birbirine değmeden koyar (LiDAR ve gezinme denemeleri için). En küçük ve en büyük boy, sayı ve alanın yarıçapı seçilir; her basış başka bir dağılım verir, Ctrl+Z hepsini birden geri alır.
+
 ### Parçalar
 
 Katalogdaki tek bir parça: servo, motor, pil, sensör, ekran, Arduino… **Parçalar** sekmesinde arama kutusu ve kategoriler vardır: Geliştirme, Elektromekanik, Güç, Sensör, Ekran, Anahtarlama, **Kablosuz ve USB**. Parametreleri denetçideki **Parametreler** bölümünden değiştirin.

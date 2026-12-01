@@ -210,6 +210,7 @@ The edits of `world.edit` (positions in m, angles in degrees, an object by its i
 | `unlink_robot` | `robot` — its objects stay as the world's own, no longer following the project |
 | `remove_robot` | `robot` — its objects, joints and cables taken out |
 | `revert` | `id`, `field?` (`name`, `material`, `mass`, `static`, `color`, `param:<key>`) — a robot's part back as its robot brought it, one field or every one changed in the world |
+| `scatter` | `shape` (box, sphere, cylinder), `count`=20 (≤2000), `center` [x, y, z], `radius`=1 m, `size_min`=0.05, `size_max`=0.15 m, `seed`=1, `material?`, `fixed`=true — obstacles of random size and direction strewn apart within the circle; its id is the list of the ones made (fewer when the circle cannot keep them apart) |
 | `refresh_board` | `board` (a board object's id or name, or its design's id) — every copy of the board takes its project's circuit, PCB and code where it stands; a cable to a part the board no longer has is dropped (a robot's board follows its robot) |
 
 A field an edit does not take (`positon`) is refused with the likely one; so is a part parameter a slip away from one of the part's (`resistanse`). Start from the empty workshop (`world.load {"example": "empty"}`) to build a world from nothing. In Python: `sim.parts("motor")`,

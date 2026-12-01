@@ -298,6 +298,32 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         [Fact]
+        public void ObstaclesStrewnApartWithinTheirCircle()
+        {
+            // [fir-sacma] 40 stones and boxes of 3–8 cm within 0.6 m: none inside another, all within the circle, the same seed the same field
+            using var s = new ApiSession();
+            Ok(s, "world.load", "{\"example\":\"empty\",\"firmware\":false}");
+            var ids = (JsonArray)Ok(s, "world.edit", "{\"ops\":[{\"op\":\"scatter\",\"shape\":\"box\",\"count\":40,\"center\":[0.5,0,0],\"radius\":0.6,\"size_min\":0.03,\"size_max\":0.08,\"seed\":4}]}")["ids"]![0]!;
+            Assert.Equal(40, ids.Count);
+            var world = new WorldDocument();
+            var a = WorldScatter.Scatter(world, "sphere", 40, 0.5, 0, 0.6, 0.03, 0.08, seed: 4);
+            for (int i = 0; i < a.Count; i++)
+            {
+                Assert.InRange(Math.Sqrt((a[i].Pose.X - 0.5) * (a[i].Pose.X - 0.5) + a[i].Pose.Y * a[i].Pose.Y), 0, 0.6);
+                Assert.InRange(a[i].SizeX, 0.03, 0.08);
+                Assert.True(a[i].IsStatic);
+                for (int j = 0; j < i; j++)
+                {
+                    double d = Math.Sqrt(Math.Pow(a[i].Pose.X - a[j].Pose.X, 2) + Math.Pow(a[i].Pose.Y - a[j].Pose.Y, 2));
+                    Assert.True(d > (a[i].SizeX + a[j].SizeX) / 2, $"{a[i].Name} inside {a[j].Name}");
+                }
+            }
+
+            var again = WorldScatter.Scatter(new WorldDocument(), "sphere", 40, 0.5, 0, 0.6, 0.03, 0.08, seed: 4);
+            Assert.Equal(a.Select(o => o.Pose.X), again.Select(o => o.Pose.X));
+        }
+
+        [Fact]
         public void APlacedMontajKeepsItsJointsTurnedWithIt()
         {
             // a Montaj of two boxes hinged on a vertical axis, placed turned by 90°: the hinge's axis and anchor turn with it

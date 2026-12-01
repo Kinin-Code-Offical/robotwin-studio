@@ -503,6 +503,7 @@ namespace RobotWin.Studio.Pages
                 env.Obstacles.Add(new WorldObstacle { X = p.X + 0.3, Y = p.Y });
             })));
             if (env.Obstacles.Count > 0) Palette.Children.Add(Action($"Engelleri temizle ({env.Obstacles.Count})", () => Edit("Engeller silindi", () => env.Obstacles.Clear())));
+            ScatterPalette(world);   // [fir-sacma] Pages/WorldPage.Scatter.cs
             SenseEnvironmentPalette(world);   // [sense] light, floor, tapes, GPS origin
             SdkEnvironmentPalette(world);   // [sdk] atmosphere, wind, aerodynamics, force fields
             RosPalette();   // [ros] Pages/WorldPage.Ros.cs

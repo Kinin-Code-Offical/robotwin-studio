@@ -41,7 +41,7 @@ namespace RobotTwin.CoreSim.Automation
                     ["pins"] = J.Strs(lib.Find(x.Part)?.Pins.Select(pin => pin.Name) ?? Enumerable.Empty<string>()),
                 }).ToArray());
             });
-            Add("world.edit", "{ops:[{op: add_part|add_body|move|set|remove|connect|disconnect|add_robot|refresh_robot|remove_robot|unlink_robot|refresh_board|revert, …}]} → {ids[], world} — hep ya da hiç; dünya baştan kurulur", Edit);
+            Add("world.edit", "{ops:[{op: add_part|add_body|move|set|remove|connect|disconnect|add_robot|refresh_robot|remove_robot|unlink_robot|refresh_board|revert|scatter, …}]} → {ids[], world} — hep ya da hiç; dünya baştan kurulur", Edit);
             Add("project.map", "{folder, depth=3} → {folder, documents[{path, kind, title, modified, unreadable, used_in[], uses[]}]} — klasördeki belgeler; hangi dünya hangi projeyi robot ya da kart olarak kullanıyor ve güncel mi", Map);
             Add("world.links", "→ {robots[{id, name, path, state, objects[]}], boards[{design, name, path, state, objects[]}]} — projelerine bağlı robotlar ve kartlar; state: up_to_date|source_changed|source_missing|source_unreadable", Links);
         }
@@ -108,6 +108,21 @@ namespace RobotTwin.CoreSim.Automation
                     var o = doc.AddComponent(_host.Library, part, Pose(op, new WorldPose()));
                     Common(doc, o, op);
                     return o.Id;
+                }
+
+                case "scatter":
+                {
+                    // [fir-sacma] many obstacles strewn at once; the ids of all of them, as a list
+                    string shape = J.Str(op, "shape") ?? "box";
+                    if (!new[] { "box", "sphere", "cylinder" }.Contains(shape)) throw ApiException.BadParam("shape", "one of box | sphere | cylinder");
+                    int count = (int)(J.Num(op, "count", 1, 2000) ?? 20);
+                    var at = J.Vec(op, "center", 1e4) ?? new Vec3(0, 0, 0);
+                    double radius = J.Num(op, "radius", 0.01, 1000) ?? 1.0;
+                    double least = J.Num(op, "size_min", 0.002, 100) ?? 0.05, most = J.Num(op, "size_max", 0.002, 100) ?? 0.15;
+                    if (most < least) throw ApiException.BadParam("size_max", "must be at least size_min");
+                    var made = WorldScatter.Scatter(doc, shape, count, at.X, at.Y, radius, least, most, J.Int(op, "seed", 1), J.Str(op, "material") ?? "PLA",
+                        J.Get(op, "fixed") == null || J.Bool(op, "fixed", true));
+                    return J.Strs(made.Select(o => o.Id));
                 }
 
                 case "add_body":
@@ -222,7 +237,7 @@ namespace RobotTwin.CoreSim.Automation
                 }
 
                 default:
-                    throw ApiException.BadParam("op", "one of add_part | add_body | move | set | remove | connect | disconnect | add_robot | refresh_robot | remove_robot | unlink_robot | refresh_board | revert");
+                    throw ApiException.BadParam("op", "one of add_part | add_body | move | set | remove | connect | disconnect | add_robot | refresh_robot | remove_robot | unlink_robot | refresh_board | revert | scatter");
             }
         }
 
@@ -311,6 +326,7 @@ namespace RobotTwin.CoreSim.Automation
         {
             ["add_part"] = new[] { "op", "part", "name", "fixed", "mass_g", "material", "position", "rpy_deg", "params" },
             ["add_body"] = new[] { "op", "shape", "size", "name", "fixed", "mass_g", "material", "position", "rpy_deg", "params" },
+            ["scatter"] = new[] { "op", "shape", "count", "center", "radius", "size_min", "size_max", "seed", "material", "fixed" },
             ["move"] = new[] { "op", "id", "position", "rpy_deg" },
             ["set"] = new[] { "op", "id", "name", "fixed", "mass_g", "material", "position", "rpy_deg", "params" },
             ["remove"] = new[] { "op", "id" },

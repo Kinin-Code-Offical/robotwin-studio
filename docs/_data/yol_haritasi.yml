@@ -2691,15 +2691,21 @@ asamalar:
     ayrinti: Zemine buz, kum, halı gibi bölgeler boyamak; gezgin robotları farklı zeminlerde sınamak için.
     alan: Fırçalar
     oncelik: P2
-    durum: yapilacak
+    durum: bitti
     kaynak: '15.2'
+    tarih: 2026-12-02
+    kanit: CoreSim/src/RobotTwin.CoreSim/Mechanics/Landscape/TerrainLayers.cs
+    not: '2 Aralık: Arazi sekmesinin boya fırçası zemine 12 katman boyuyor (buz, kum, halı, kauçuk paspas, çamur, ıslak zemin, çim, çakıl, toprak, beton, asfalt, fayans); her birinin kauçuk, plastik ve çelikle sürtünmesi ve yuvarlanma direnci, kum ve çamurda Bekker zemini var; gezgin robotlar bölgeden bölgeye farklı tutunuyor.'
   - id: fir-sacma
     baslik: Saçma fırçası
     ayrinti: Çok sayıda engel, taş ya da kutuyu rastgele boyut ve yönle serpiştirmek; LiDAR ve gezinme testleri için.
     alan: Fırçalar
     oncelik: P2
-    durum: yapilacak
+    durum: bitti
     kaynak: '15.2'
+    tarih: 2026-12-02
+    kanit: CoreSim/src/RobotTwin.CoreSim/Sandbox/WorldScatter.cs, Studio/RobotWin.Studio/Pages/WorldPage.Scatter.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/WorldRobotsTests.cs (ObstaclesStrewnApartWithinTheirCircle)
+    not: '2 Aralık: Ortam › Engel serp kutu, taş ya da direkleri rastgele boy ve yönde dairenin içine birbirine değmeden koyuyor; aynı tohum aynı alanı veriyor, tek geri alma hepsini kaldırıyor. API world.edit scatter.'
   - id: fir-secim
     baslik: Seçim fırçası
     ayrinti: Sahnede, PCB'de ve modelleyicide boyayarak çok sayıda nesne ya da yüzey seçmek.
