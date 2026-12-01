@@ -143,6 +143,7 @@ namespace RobotTwin.CoreSim.Automation
 
             StartRadio();
             StartSupply();
+            StartNetwork();
 
             AddEvent(new RunnerEvent(0, "dünya", RunnerEventKind.Info,
                 $"{World.Objects.Count} nesne, {World.Cables.Count} kablo, {Compiled.DevicesByPart.Count} parça tek devrede çözülüyor"));
@@ -248,9 +249,41 @@ namespace RobotTwin.CoreSim.Automation
             }
         }
 
+        /// <summary>[e-modbus-basliksiz] The open Modbus TCP and OPC UA servers of this run (with <see cref="RunnerOptions.Network"/>).</summary>
+        public Industrial.ModbusHost? Modbus { get; private set; }
+
+        public Industrial.OpcUa.OpcUaHost? OpcUa { get; private set; }
+
+        /// <summary>[e-modbus-basliksiz] The world's remote I/O modules and PLCs on the network, as the app's world session opens them.</summary>
+        private void StartNetwork()
+        {
+            StopNetwork();
+            if (!Options.Network || Physics == null) return;
+            if (Physics.OpcUaImages.Count > 0)
+            {
+                OpcUa = new Industrial.OpcUa.OpcUaHost(Physics.OpcUaImages);
+                foreach (string where in OpcUa.Listening) AddEvent(new RunnerEvent(0, "OPC UA", RunnerEventKind.Info, "OPC UA dinleniyor: " + where));
+                foreach (string problem in OpcUa.Problems) AddEvent(new RunnerEvent(0, "OPC UA", RunnerEventKind.Warning, problem));
+            }
+
+            if (Physics.ModbusDevices.Count == 0) return;
+            Modbus = new Industrial.ModbusHost(Physics.ModbusDevices);
+            foreach (string where in Modbus.Listening) AddEvent(new RunnerEvent(0, "Modbus", RunnerEventKind.Info, "Modbus TCP dinleniyor: " + where));
+            foreach (string problem in Modbus.Problems) AddEvent(new RunnerEvent(0, "Modbus", RunnerEventKind.Warning, problem));
+        }
+
+        private void StopNetwork()
+        {
+            OpcUa?.Dispose();
+            OpcUa = null;
+            Modbus?.Dispose();
+            Modbus = null;
+        }
+
         protected override void Teardown()
         {
             KeepFlash();   // [nvs] before the boards are disposed
+            StopNetwork();   // [e-modbus-basliksiz] the ports close with the run
             base.Teardown();
             Radio = null;
             Sensing = null;

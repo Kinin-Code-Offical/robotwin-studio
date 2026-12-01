@@ -86,6 +86,13 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>Run the boards' firmware; false = boards are idle and the client drives their pins.</summary>
         public bool Firmware { get; set; } = true;
 
+        /// <summary>
+        /// [e-modbus-basliksiz] The world's industrial servers on the network while it runs, as in the app: each remote I/O
+        /// module's Modbus TCP server and each PLC's OPC UA server, on the address and port its parameters give. Off unless
+        /// asked: a headless run opens no port of its own accord.
+        /// </summary>
+        public bool Network { get; set; }
+
         /// <summary>[liquid] How finely liquids are solved (the live view's settings by default).</summary>
         public Sandbox.WorldPhysics.LiquidQuality Liquid { get; set; } = Sandbox.WorldPhysics.LiquidQuality.Live;
 

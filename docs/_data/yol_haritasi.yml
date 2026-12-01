@@ -2401,7 +2401,8 @@ asamalar:
     ayrinti: Modbus TCP sunucusu yalnız uygulamada açılıyor; başsız koşu dış bir PLC ya da SCADA ile konuşamıyor.
     alan: API ve Headless
     oncelik: P3
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-01
     eski: Modbus TCP sunucusu
   - id: api-olaylar
     baslik: Olay iletileri İngilizce ve kalıcı kodlu

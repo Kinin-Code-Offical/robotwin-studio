@@ -22,7 +22,7 @@ namespace RobotWin.Headless
 Kullanım / usage:
   RobotWin.Headless --api <port> [--host 127.0.0.1] [--allow-remote] [--token T | --no-token] [--workdir DIR] [--parent-pid PID]
                     [--world FILE.rwworld | --project FILE.rwproj | --example NAME (car, factory-cell, servo-arm … the app's ready-made worlds; line-follower|obstacle-avoider|quadcopter)]
-                    [--seed N] [--no-firmware] [--firmware-dir DIR]
+                    [--seed N] [--no-firmware] [--firmware-dir DIR] [--network (the world's Modbus TCP and OPC UA servers)]
   RobotWin.Headless --run SECONDS (--world ... | --example ...) [--dt 0.01] [--seed N]   (toplu koşu / batch run, JSON on stdout)
   RobotWin.Headless --experiment SPEC.json [--world FILE.rwworld] [--out DIR]
                     (deney / experiment: runs.csv, summary.csv, report.md, experiment.json; 'progress n/total' on stdout)
@@ -60,7 +60,7 @@ The API reads and writes files only inside --workdir (default: the current folde
             using var session = new ApiSession(host);
 
             // Optional preload (same parameters as world.load).
-            var load = new JsonObject { ["seed"] = int.Parse(Arg("--seed") ?? "0", CultureInfo.InvariantCulture), ["firmware"] = !Flag("--no-firmware") };
+            var load = new JsonObject { ["seed"] = int.Parse(Arg("--seed") ?? "0", CultureInfo.InvariantCulture), ["firmware"] = !Flag("--no-firmware"), ["network"] = Flag("--network") };
             if (Arg("--world") is { } world) load["path"] = Path.GetFullPath(world);
             else if (Arg("--project") is { } project) load["path"] = Path.GetFullPath(project);
             else if (Arg("--example") is { } example) load["example"] = example;

@@ -582,6 +582,7 @@ namespace RobotTwin.CoreSim.Automation
                 Library = _host.Library,
                 Seed = J.Int(p, "seed", 0),
                 Firmware = J.Bool(p, "firmware", true),
+                Network = J.Bool(p, "network", false),   // [e-modbus-basliksiz] the world's Modbus TCP and OPC UA servers
                 MaxStep = J.Num(p, "max_step", 1e-9, 0.1) ?? 2e-4,
                 RelTol = J.Num(p, "rel_tol", 1e-9, 0.5) ?? 1e-3,
                 EnableDamage = J.Bool(p, "damage", true),
