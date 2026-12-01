@@ -1240,9 +1240,9 @@ namespace RobotWin.Studio.Analysis
             bool vib = modeIx >= 0;
             var modeLines = new List<string>();
             bool yield = _scale.SelectedIndex == 1;
-            // [r-alanlar] the run's, this frame's or the fixed range; log; the threshold (Analysis/RenderWindow.Scale.cs)
-            double frameHigh = _result.Stress.Where(st => st.Frames.Count > 0).Select(st => st.Frames.OrderBy(x => Math.Abs(x.Time - time)).First().MaxVonMises).DefaultIfEmpty(0).Max();
-            var (low, high, fixedRange) = FieldRange(0, _stressMax, 0, frameHigh, StressUnit().Factor);
+            // [r-alanlar] the one stress scale of this frame, the flexible bodies' too; log; the threshold (Analysis/RenderWindow.Scale.cs)
+            var scale = StressScale(i, time, out bool fixedRange);
+            double low = scale.Low, high = scale.High;
             double thr = vib ? double.NaN : Threshold(StressUnit().Factor);
             _fieldShown = (low, high, StressUnit().Factor);
             string worst = string.Empty;

@@ -1757,14 +1757,6 @@ asamalar:
     tarih: 2026-11-30
     kaynak: H11
     dis: 12.2, 17.5, 19.7
-  - id: h14-sivi
-    baslik: Dibe çarpan bloğun sıkıştırdığı su bardaktan fırlamasın
-    ayrinti: 'Parçacıktan küçük türbülans (Smagorinsky girdap viskozitesi) sıkışan suyun jetini çevresine yayıyor: cam bardakta sekiz dürtülmüş koşunun hepsinde su 74–99 mm''de kalıyor (önce 200 mm''ye çıkıyordu), test yeniden açık; baraj yıkılması da deneye biraz yaklaştı. Kalan: parçacıktan dar aralıkta sıkışan suyun direnci (ıslanmayan bardakta bir koşuda su 170 mm, blok 57 mm sekiyor).'
-    alan: Sıvı ve ısı
-    oncelik: P1
-    durum: kismen
-    tarih: 2026-11-30
-    kaynak: H14
   - id: h14-buhar
     baslik: Windows ile Linux aynı sonucu versin
     ayrinti: 'Damlamanın Linux''ta kesilmesi platformdan değil kaostandı: milyarda bir kelvin farklı koşuların üçte ikisi damlatmıyordu (kapağın altına sıçrayan parça yüzey sanılıyordu). Buhar artık havuzun serbest yüzeyinden çıkıyor, koşular %1 içinde. Altın iz testi (GoldenTraceTests) ve dürtülmüş eşi Linux CI''da da geçiyor.'
@@ -1913,14 +1905,6 @@ asamalar:
     tarih: 2026-11-30
     dis: '4.1'
     kanit: LiquidTests.cs:45-58, :308-330; 12-dogrulama.md:221-228
-  - id: d5-1
-    baslik: Delik ve keskin köşede gerilme yığılması doğruluğu
-    ayrinti: Delikli plakada Kt %6 düşük (sınır ±%8); ağ düzgün ızgaradan, delik ve köşe çevresinde yerel inceltme yok; keskin köşede %98'lik değer kullanılıyor.
-    alan: FEM
-    oncelik: P1
-    durum: kismen
-    dis: '5.1'
-    kanit: docs/kullanim/12-dogrulama.md:114 (Kt 2,946 / 3,133); CoreSim/src/RobotTwin.CoreSim/Analysis/Fem/TetMesh.cs:51
   - id: d5-2
     baslik: FEM ağ kalitesinin otomatik denetimi
     ayrinti: 'T10 Jacobian denetimi, taşınamayan düğüm notu ve üç ağlı GCI var; en-boy oranı, en küçük Jacobian gibi kalite ölçütleri ve eşik uyarısı yok. 1 Aralık: TetMesh.Quality her elemanın en-boy oranını, ölçekli Jacobian''ını ve eğri elemanın Jacobian oranını ölçüyor. Gerilme sonucu ve parça çalışması bunları notlarına yazıyor; eşiği aşan eleman varsa sayısını ve en kötüsünün yerini uyarıyla veriyor. Ölçüm bir zayıflık buldu: sınır düğümleri yüzeye taşınırken yüzeyde ince elemanlar kalıyordu (kürede elemanların %2,4''ü, tekerlekte %0,4''ü; ölçekli Jacobian 0,05). Taşıma artık her elemanı 0,1''in üstünde bırakıyor ve bunun için düğümü daha ince adımlarla deniyor. Yuvarlaklık korunuyor (tekerlek yarıçapı en kötü %2,6), Kt değişmedi.'
@@ -2169,14 +2153,6 @@ asamalar:
     commit: 75085929
     eski: render 77 s sürdü
     arayuz: 'Hava akışı yalnız dünyada rüzgâr ya da hava iten bir parça varsa açık başlar (servo kolda render 80 s → 11 s, f36867cf); kutunun altında ve ipucunda nedeni ve seçili doğrulukla tahmini süresi yazar.'
-  - id: e-render-fizik
-    baslik: Render analizlerinin fizik tabanı
-    ayrinti: 'Render gerilme, kuvvet, hız, sıcaklık, elektrik, basınç, hava akışı, buhar ve parçalardaki yoğuşmayı kaydediyor; 30 Kasım''da kirişin parça parça gerilmesi, sıvının sıcaklığı ve en sıcak buharı da eklendi. Renk kiplerinin fizik tarafı (hangi kip, aralığı, bir anki değeri, sıvı parçacıklarının hızı) çekirdekte: RenderColourModes. 1 Aralık''ta pencereye bağlandı: gerilme kipinde esnek gövdeler parça parça, çözülen parçalarla tek ölçekte (akma ölçeğinde kendi malzemelerinin akmasına göre); ısı kamerası sıvıyı ve buharın her bulutunu sıcaklığıyla boyuyor. Kalan: plakanın hücre gerilmeleri, parçanın içindeki sıcaklık alanı (bugün tek sıcaklık), radyo bağlantıları.'
-    alan: Render
-    oncelik: P3
-    durum: kismen
-    tarih: 2026-12-01
-    eski: render analizlerinin fizik tabanı
   - id: r-deger
     baslik: 'Render: tıklanan noktanın değeri'
     ayrinti: 'Görünümde tıklanan noktanın gerilmesi, sıcaklığı ya da hızı, Blender''ın "Sample" aracı gibi; değer bir iğneyle sahnede kalır.'
@@ -2224,12 +2200,6 @@ asamalar:
     alan: Sıvı ve ısı
     durum: bitti
     tarih: 2026-11-30
-  - id: f-eklem-sonum
-    baslik: Sürtünmesiz eklemlerde sönüm
-    ayrinti: 'Yumuşak adım (240 Hz, sönüm oranı 2) eklemlerde hafif bir sönüm bırakıyor: kaotik çift sarkaç 1 ms adımda dakikada salınım enerjisinin %20''sini, 0,25 ms''de 20 s''de %5''ini kaybediyor; menteşeli çiftin açısal momentumu dakikada %2,6 kayıyor. Gevşetmenin satır kütlelerini ve eylemsizliği de döndürmek, ya da eklemler için ikinci dereceden bir adım denenmeli. 1 Aralık ölçümü (d20-4): dönen bir yük altında eklemlerin yumuşak adım sönümü ω⁶ ile büyüyor. 10 Hz''lik yaylı çerçevede 20 Hz dönen dengesiz rotorda motor, sönümleyicinin aldığından %47 fazla veriyor (birkaç mW); 10 Hz''de %0,05, 5 Hz''de %6. Eklem yayının kendi sönümü (örtük Euler) giderildi.'
-    alan: Fizik
-    oncelik: P2
-    durum: yapilacak
   - id: f-kose-basinci
     baslik: İç köşede sıvı basıncı düzgün olsun
     ayrinti: 'Sorun çözücüde değil haritadaydı: hücre anahtarı (x·p₁ ⊕ y·p₂ ⊕ z·p₃) iki indisi tek olan bir hücreyle aynasına aynı anahtarı veriyordu; bardağın karşı yanlarındaki taban hücreleri tek hücre sayılıp itişleri bir hücrenin alanına bölünüyor, yerleri ortada görünüyordu (480–520 Pa, ρ·g·H 294). Her hücre artık kendi anahtarını alıyor, alanı da ıslattığı yüzey: taban ortasından kenarına 286–297 Pa. Aynı anahtar soğuk plakadaki çiy beneklerini de karşı yarılarla birleştiriyordu. Yan duvarın alt yarısındaki %4–13 fazlalık çözücünün kendisi.'
@@ -2245,6 +2215,14 @@ asamalar:
     oncelik: P3
     durum: bitti
     tarih: 2026-12-01
+  - id: d6-5
+    baslik: Sensör, kontrolcü, aktüatör ve fizik arası gecikmelerin ölçülmesi
+    ayrinti: Sensör gecikmeleri modelli, zaman çizelgesinde imleçle elle okunuyor; sensör→kod→aktüatör gecikmesini kendiliğinden ölçen rapor yok.
+    alan: Çoklu fizik
+    oncelik: P1
+    durum: kismen
+    dis: '6.5'
+    kanit: docs/gelistirici/YOL_HARITASI.md:210 (sensör gecikmesi), :369 (birleşik zaman çizelgesi)
 - id: s010
   surum: '0.10'
   ad: AI ve Headless platformu
@@ -2431,15 +2409,33 @@ asamalar:
     dis: '18.2'
     kanit: CoreSim/tests/RobotTwin.CoreSim.Tests/RosBridgeTests.cs:92-140
     not: '0.9''dan taşındı: gerçek bir ROS 2 (rosbridge) kurulumuyla CI''da deneme; uygulamada deneysel diye işaretli (d21-3). 0.10''un platform hedefiyle.'
-  - id: d6-5
-    baslik: Sensör, kontrolcü, aktüatör ve fizik arası gecikmelerin ölçülmesi
-    ayrinti: Sensör gecikmeleri modelli, zaman çizelgesinde imleçle elle okunuyor; sensör→kod→aktüatör gecikmesini kendiliğinden ölçen rapor yok.
-    alan: Çoklu fizik
+  - id: h14-sivi
+    baslik: Dibe çarpan bloğun sıkıştırdığı su bardaktan fırlamasın
+    ayrinti: 'Parçacıktan küçük türbülans (Smagorinsky girdap viskozitesi) sıkışan suyun jetini çevresine yayıyor: cam bardakta sekiz dürtülmüş koşunun hepsinde su 74–99 mm''de kalıyor (önce 200 mm''ye çıkıyordu), test yeniden açık; baraj yıkılması da deneye biraz yaklaştı. Kalan: parçacıktan dar aralıkta sıkışan suyun direnci (ıslanmayan bardakta bir koşuda su 170 mm, blok 57 mm sekiyor).'
+    alan: Sıvı ve ısı
     oncelik: P1
     durum: kismen
-    dis: '6.5'
-    kanit: docs/gelistirici/YOL_HARITASI.md:210 (sensör gecikmesi), :369 (birleşik zaman çizelgesi)
-    not: '0.9''dan taşındı: sensör → kod → eyleyici gecikmesini kendiliğinden ölçen rapor, 0.10''un makinece okunan raporlarıyla (api-rapor) birlikte.'
+    tarih: 2026-11-30
+    kaynak: H14
+    not: '0.9''dan taşındı: dar aralıkta sıkışan suyun direnci araştırma işi; sıçrama bugün 74–99 mm''de, test açık.'
+  - id: d5-1
+    baslik: Delik ve keskin köşede gerilme yığılması doğruluğu
+    ayrinti: Delikli plakada Kt %6 düşük (sınır ±%8); ağ düzgün ızgaradan, delik ve köşe çevresinde yerel inceltme yok; keskin köşede %98'lik değer kullanılıyor.
+    alan: FEM
+    oncelik: P1
+    durum: kismen
+    dis: '5.1'
+    kanit: docs/kullanim/12-dogrulama.md:114 (Kt 2,946 / 3,133); CoreSim/src/RobotTwin.CoreSim/Analysis/Fem/TetMesh.cs:51
+    not: '0.9''dan taşındı: delik çevresinde yerel ağ inceltme ağ üretecinde büyük bir iş; Kt bugün −%6, ±%8 sınırın içinde.'
+  - id: e-render-fizik
+    baslik: Render analizlerinin fizik tabanı
+    ayrinti: 'Render gerilme, kuvvet, hız, sıcaklık, elektrik, basınç, hava akışı, buhar ve parçalardaki yoğuşmayı kaydediyor; 30 Kasım''da kirişin parça parça gerilmesi, sıvının sıcaklığı ve en sıcak buharı da eklendi. Renk kiplerinin fizik tarafı (hangi kip, aralığı, bir anki değeri, sıvı parçacıklarının hızı) çekirdekte: RenderColourModes. 1 Aralık''ta pencereye bağlandı: gerilme kipinde esnek gövdeler parça parça, çözülen parçalarla tek ölçekte (akma ölçeğinde kendi malzemelerinin akmasına göre); ısı kamerası sıvıyı ve buharın her bulutunu sıcaklığıyla boyuyor. 1 Aralık''ta radyo da kayda girdi (gönderim ve alım hızı, kayıp, kanal; grafiklerde). Kalan: plakanın hücre gerilmeleri, parçanın içindeki sıcaklık alanı (bugün tek sıcaklık), radyo bağlantılarının görünümde çizimi.'
+    alan: Render
+    oncelik: P3
+    durum: kismen
+    tarih: 2026-12-01
+    eski: render analizlerinin fizik tabanı
+    not: '0.9''dan taşındı: kalan üç parça (plakanın hücre gerilmesi, parçanın içindeki sıcaklık alanı, radyo bağlantılarının görünümde çizimi) 0.10''un render hedefiyle.'
 - id: s011
   surum: '0.11'
   ad: Proje yapısı ve arayüz
@@ -3363,6 +3359,13 @@ asamalar:
     dis: '7.3'
     kanit: docs/kullanim/12-dogrulama.md:287-293 (motor kalkışı, MOSFET, step motor)
     not: '0.9''dan taşındı: L298N, DRV8833, TB6612 ve PWM köprü akımının referansla karşılaştırılması, 0.12''nin bağımsız referanslarla doğrulama hedefinin kendisi.'
+  - id: f-eklem-sonum
+    baslik: Sürtünmesiz eklemlerde sönüm
+    ayrinti: 'Yumuşak adım (240 Hz, sönüm oranı 2) eklemlerde hafif bir sönüm bırakıyor: kaotik çift sarkaç 1 ms adımda dakikada salınım enerjisinin %20''sini, 0,25 ms''de 20 s''de %5''ini kaybediyor; menteşeli çiftin açısal momentumu dakikada %2,6 kayıyor. Gevşetmenin satır kütlelerini ve eylemsizliği de döndürmek, ya da eklemler için ikinci dereceden bir adım denenmeli. 1 Aralık ölçümü (d20-4): dönen bir yük altında eklemlerin yumuşak adım sönümü ω⁶ ile büyüyor. 10 Hz''lik yaylı çerçevede 20 Hz dönen dengesiz rotorda motor, sönümleyicinin aldığından %47 fazla veriyor (birkaç mW); 10 Hz''de %0,05, 5 Hz''de %6. Eklem yayının kendi sönümü (örtük Euler) giderildi.'
+    alan: Fizik
+    oncelik: P2
+    durum: yapilacak
+    not: '0.9''dan taşındı: eklem sönümü d2-1''in ağaç çözücüsüyle birlikte gelir.'
 - id: s013
   surum: '0.13'
   ad: Performans ve donanım

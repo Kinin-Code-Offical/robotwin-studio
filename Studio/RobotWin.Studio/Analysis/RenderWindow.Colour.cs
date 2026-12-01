@@ -16,15 +16,29 @@ namespace RobotWin.Studio.Analysis
     /// </summary>
     public sealed partial class RenderWindow
     {
-        /// <summary>The highest stress (Pa) any flexible body's piece carries in the render, 0 when none kept its stress.</summary>
-        private static double FlexStressPeak(AnalysisResult r)
+        /// <summary>
+        /// The highest stress (Pa) any flexible body's piece carries in the render, 0 when none kept its stress: the stress
+        /// colour mode's own automatic range (RenderColourModes.ScaleFor, in MPa).
+        /// </summary>
+        private static double FlexStressPeak(AnalysisResult r) =>
+            r.Channels.Channels.Any(c => c.Name.StartsWith("flexs/", StringComparison.Ordinal) && c.Count > 0)
+                ? RenderColourModes.ScaleFor(RenderColourMode.Stress, r).High * 1e6   // the scale keeps high above low: none kept → 1 MPa, hence the guard
+                : 0;
+
+        /// <summary>
+        /// [r-alanlar] The stress scale of frame <paramref name="i"/> (at <paramref name="time"/>), one for the solved parts and
+        /// the flexible bodies so that one colour is one stress: the run's (the solved parts' highest with the colour mode's
+        /// automatic range), this frame's (the highest of both now), or the fixed one typed.
+        /// </summary>
+        private RenderColourScale StressScale(int i, double time, out bool fixedRange)
         {
-            double peak = 0;
-            foreach (var c in r.Channels.Channels)
-                if (c.Name.StartsWith("flexs/", StringComparison.Ordinal))
-                    for (int k = 0; k < c.Count; k++)
-                        if (double.IsFinite(c[k])) peak = Math.Max(peak, c[k] * 1e6);
-            return peak;
+            double frame = _result == null ? 0 : _result.Stress.Where(st => st.Frames.Count > 0).Select(st => st.Frames.OrderBy(x => Math.Abs(x.Time - time)).First().MaxVonMises).DefaultIfEmpty(0).Max();
+            if (_result != null)
+                foreach (var c in _result.Channels.Channels)
+                    if (c.Name.StartsWith("flexs/", StringComparison.Ordinal) && i < c.Count && double.IsFinite(c[i])) frame = Math.Max(frame, c[i] * 1e6);
+            var (low, high, fx) = FieldRange(0, _stressMax, 0, frame, StressUnit().Factor);
+            fixedRange = fx;
+            return new RenderColourScale(RenderColourMode.Stress, "Gerilme (von Mises)", "Pa", low, high);
         }
 
         /// <summary>The flexible bodies' piece colours at frame <paramref name="i"/>, or null when the render kept no piece stress.</summary>
@@ -48,8 +62,9 @@ namespace RobotWin.Studio.Analysis
                     }
                 }
 
-            // [r-alanlar] the run's, this frame's or the fixed range; log; the threshold (Analysis/RenderWindow.Scale.cs)
-            var (low, high, fixedRange) = FieldRange(0, _stressMax, 0, worst * 1e6, StressUnit().Factor);
+            // [r-alanlar] the one stress scale of this frame (the solved parts' too); log; the threshold (Analysis/RenderWindow.Scale.cs)
+            var scale = StressScale(i, _result.Channels.Time(i), out bool fixedRange);
+            double low = scale.Low, high = scale.High;
             double thr = Threshold(StressUnit().Factor);
             if (_result.Stress.Count == 0)
             {

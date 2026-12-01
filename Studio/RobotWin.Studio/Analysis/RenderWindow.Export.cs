@@ -94,7 +94,7 @@ namespace RobotWin.Studio.Analysis
         private void SaveFramePng()
         {
             if (_result == null) return;
-            var dlg = new SaveFileDialog { Filter = Shell.Lang.Filter("PNG resmi (*.png)|*.png"), FileName = Name("kare") + ".png", DefaultExt = ".png" };
+            var dlg = new SaveFileDialog { Filter = Shell.Lang.Filter("PNG resmi (*.png)|*.png"), FileName = ExportName("kare") + ".png", DefaultExt = ".png" };
             if (dlg.ShowDialog(this) != true) return;
             try
             {
@@ -108,7 +108,7 @@ namespace RobotWin.Studio.Analysis
         }
 
         /// <summary>A file name from the world's title and the shown time.</summary>
-        private string Name(string what)
+        private string ExportName(string what)
         {
             string title = string.Concat((_world.Title.Length > 0 ? _world.Title : "render").Split(Path.GetInvalidFileNameChars())).Replace(' ', '-');
             return $"{title}-{what}-{_t.ToString("0.000", CultureInfo.InvariantCulture).Replace('.', '_')}s";
@@ -127,10 +127,10 @@ namespace RobotWin.Studio.Analysis
             if (target == null)
             {
                 var dlg = gif
-                    ? new SaveFileDialog { Filter = Shell.Lang.Filter("Hareketli GIF (*.gif)|*.gif"), FileName = Name("film") + ".gif", DefaultExt = ".gif" }
+                    ? new SaveFileDialog { Filter = Shell.Lang.Filter("Hareketli GIF (*.gif)|*.gif"), FileName = ExportName("film") + ".gif", DefaultExt = ".gif" }
                     : mp4
-                    ? new SaveFileDialog { Filter = Shell.Lang.Filter("MP4 video (*.mp4)|*.mp4"), FileName = Name("film") + ".mp4", DefaultExt = ".mp4" }
-                    : new SaveFileDialog { Filter = Shell.Lang.Filter("PNG resmi (*.png)|*.png"), FileName = Name("kare") + "-0001.png", DefaultExt = ".png", Title = Shell.Lang.T("Karelerin klasörü (adlar numaralanır)") };
+                    ? new SaveFileDialog { Filter = Shell.Lang.Filter("MP4 video (*.mp4)|*.mp4"), FileName = ExportName("film") + ".mp4", DefaultExt = ".mp4" }
+                    : new SaveFileDialog { Filter = Shell.Lang.Filter("PNG resmi (*.png)|*.png"), FileName = ExportName("kare") + "-0001.png", DefaultExt = ".png", Title = Shell.Lang.T("Karelerin klasörü (adlar numaralanır)") };
                 if (dlg.ShowDialog(this) != true) return;
                 target = dlg.FileName;
             }

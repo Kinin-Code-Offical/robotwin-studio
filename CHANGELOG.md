@@ -55,6 +55,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Roadmap: the fluid squeeze, local mesh refinement around holes and the rest of the render's physics base moved to 0.10, frictionless-joint damping to 0.12 with the tree solver; the sensor-to-actuator delay report is back in 0.9.
 - The accessibility page says what is true today: seventeen themes with a high-contrast one, the English interface and language packs, refused numbers and run failures written out in words, the render's exact values on its pins and its logarithmic, thresholded colour scale.
 - The documentation check also makes sure every test class the documents cite as evidence exists; turning the validation tables' numbers into the tests' own output is a 0.12 item (d21-1b).
 - Roadmap: project-structure items (off-board parts, the robot linked to its board's source, cross-selection into the test world's boards, the render as a study document with its queue and docking) moved to 0.11 whose goal they are; running others' FMUs and scripts in their own process to 0.10; event-dense recording, resuming a render and spreading solves over the cores to 0.13.
@@ -69,6 +70,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Render: in the stress colouring the solved parts and the flexible bodies share one scale in every range mode, "this frame's highest" too, so one colour is one stress on both.
 - A camera's frames no longer depend on the computer or the graphics settings: when a frame is due the simulation waits at that instant until it is drawn (it used to be dropped to a later moment when drawing took over 35 ms), and the camera draws at one fixed quality whatever the view's 3D quality.
 - The circuit solver stopping in the app is a failure of the run like the others (Problems, the mark, the pause), not only a log line.
 - **Joint springs no longer damp by themselves:** a hinge's or slider's own spring was solved fully implicitly, which adds damping of ω·h/2: a 10 Hz sprung frame with a 5 % damper lost 16 % more energy than its damper took and swung 14 % short at resonance. Where the substep can follow it, the spring now pushes with its stretch at the substep's start, so the damping is the damper's alone (at resonance within 0.05 %); a spring too stiff for the substep is still solved implicitly and stays stable.
