@@ -32,14 +32,6 @@ namespace RobotWin.Studio.Analysis
         {
             if (_result == null || !RenderColourModes.Available(_result).Contains(RenderColourMode.Stress)) return null;
             bool yield = _scale.SelectedIndex == 1;
-            var (low, high, fixedRange) = StressRange();
-            if (_result.Stress.Count == 0)
-            {
-                // no solved part drew the scale: the flexible bodies show it
-                if (yield) _colorBar.Show("von Mises / akma sınırı", 0, 1, LinePlot.Heat, v => v.ToString("0.##", CultureInfo.InvariantCulture));
-                else _colorBar.Show("von Mises gerilmesi", low, high, LinePlot.Heat, StressText, fixedRange ? "Sabit aralık: dışındaki değerler uç renklerde" : string.Empty);
-            }
-
             var yields = new Dictionary<string, double>();
             double worst = 0;
             string worstName = string.Empty;
@@ -56,14 +48,24 @@ namespace RobotWin.Studio.Analysis
                     }
                 }
 
+            // [r-alanlar] the run's, this frame's or the fixed range; log; the threshold (Analysis/RenderWindow.Scale.cs)
+            var (low, high, fixedRange) = FieldRange(0, _stressMax, 0, worst * 1e6, StressUnit().Factor);
+            double thr = Threshold(StressUnit().Factor);
+            if (_result.Stress.Count == 0)
+            {
+                // no solved part drew the scale: the flexible bodies show it
+                _fieldShown = (low, high, StressUnit().Factor);
+                ShowStressBar(yield, low, high, fixedRange, thr);
+            }
+
             if (worstName.Length > 0) legend.AppendLine($"Esnek gövdeler parça parça gerilmeleriyle; en yükseği {worstName} {StressText(worst * 1e6)}");
             return (id, piece) =>
             {
                 var c = _result.Channels.Find("flexs/" + id + "/" + piece);
                 if (c == null || i >= c.Count || !double.IsFinite(c[i])) return null;
                 double pa = c[i] * 1e6;
-                double share = yield ? pa / Math.Max(1, yields.TryGetValue(id, out double y) ? y : 0) : (pa - low) / Math.Max(1e-9, high - low);
-                return LinePlot.Heat(Math.Clamp(share, 0, 1));
+                double share = yield ? Frac(pa, 0, Math.Max(1, yields.TryGetValue(id, out double y) ? y : 0), thr) : Frac(pa, low, high, thr);
+                return double.IsNaN(share) ? Neutral : LinePlot.Heat(share);
             };
         }
     }

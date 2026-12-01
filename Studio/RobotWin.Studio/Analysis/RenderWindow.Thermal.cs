@@ -104,8 +104,18 @@ namespace RobotWin.Studio.Analysis
                 if (double.IsFinite(th.PeakTemperature)) high = Math.Max(high, th.PeakTemperature);
             high = Math.Max(high, RenderColourModes.ScaleFor(RenderColourMode.Temperature, _result).High);   // [render] the liquids too
 
-            _scene.SetThermalCamera(SurfaceTemperature, low, high);
-            _colorBar.Show("Sıcaklık", low, high, RobotWin.Studio.World.WorldScene.Iron, v => v.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + " °C");   // [colour-scale]
+            // [r-alanlar] the run's, this frame's or the fixed range; log; the threshold (under it: the part's own colour)
+            double runLow = low, runHigh = high, frameHigh = low;
+            foreach (var o in _world.Objects)
+                if (_result.Channels.Find("pose/" + o.Id + "/temp") is { } fc && i < fc.Count && double.IsFinite(fc[i])) frameHigh = Math.Max(frameHigh, fc[i]);
+            bool fixedRange;
+            (low, high, fixedRange) = FieldRange(runLow, runHigh, runLow, frameHigh, 1);
+            double thr = Threshold(1);
+            _fieldShown = (low, high, 1);
+            double sLow = low, sHigh = high;
+            _scene.SetThermalCamera((id, p) => SurfaceTemperature(id, p) is double v && Frac(v, sLow, sHigh, thr) is var f && !double.IsNaN(f) ? sLow + f * (sHigh - sLow) : null, low, high);
+            string Deg(double v) => v.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + " °C";
+            _colorBar.Show("Sıcaklık", low, high, BarPalette(RobotWin.Studio.World.WorldScene.Iron, low, high, thr), Deg, ScaleNote(fixedRange, thr, Deg), f => ValueAt(f, sLow, sHigh));   // [colour-scale]
             string hottest = string.Empty;
             double hot = double.MinValue;
             foreach (var o in _world.Objects)

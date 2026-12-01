@@ -644,7 +644,7 @@ namespace RobotWin.Studio.Analysis
         /// </summary>
         private FrameworkElement BuildScalePanel()
         {
-            foreach (var m in new[] { "Render'ın en yükseği", "Akma sınırı", "Sabit aralık" }) _scale.Items.Add(m);   // [render-layout] short: the box is the scale's, its tooltip says so
+            foreach (var m in new[] { "Render'ın en yükseği", "Akma sınırı", "Sabit aralık", "Bu karenin en yükseği" }) _scale.Items.Add(m);   // [render-layout] short: the box is the scale's, its tooltip says so
             _scale.SelectedIndex = 0;
             foreach (var (label, factor) in new[] { ("Otomatik birim", 0.0), ("MPa", 1e6), ("kPa", 1e3), ("Pa", 1.0) }) _unit.Items.Add(new ComboBoxItem { Content = label, Tag = factor });
             _unit.SelectedIndex = 0;
@@ -652,10 +652,9 @@ namespace RobotWin.Studio.Analysis
             {
                 if (_scale.SelectedIndex == 2 && !_rangeTyped)
                 {
-                    // The fixed range starts from what the render shows now, in the unit chosen.
-                    var (f, _) = StressUnit();
-                    _scaleLow.Text = "0";
-                    _scaleHigh.Text = Fmt(_stressMax / f);
+                    // The fixed range starts from what the field shows now, in its unit ([r-alanlar] the field drawn last).
+                    _scaleLow.Text = Fmt(_fieldShown.Low / _fieldShown.Factor);
+                    _scaleHigh.Text = Fmt(_fieldShown.High / _fieldShown.Factor);
                 }
 
                 Seek(_t);
@@ -680,6 +679,7 @@ namespace RobotWin.Studio.Analysis
             _unit.HorizontalAlignment = HorizontalAlignment.Left;
             _scaleControls.Children.Add(_unit);
             _scaleControls.Children.Add(_fixedRange);
+            AttachFieldScale(_scaleControls);   // [r-alanlar] logarithmic, threshold (Analysis/RenderWindow.Scale.cs)
             // [modal] the stress, or one of the parts' natural modes
             _vibration.Items.Add("Gerilme");
             for (int k = 1; k <= 6; k++) _vibration.Items.Add($"Kip {k}");
@@ -714,6 +714,16 @@ namespace RobotWin.Studio.Analysis
         }
 
         private static bool TryNumber(TextBox box, out double v) => RobotWin.Studio.Theme.NumberCheck.TryTake(box, out v);   // [k10-k14]
+
+        /// <summary>[r-alanlar] The field drawn last: its range and its unit's size, where the fixed range starts from.</summary>
+        private (double Low, double High, double Factor) _fieldShown = (0, 1e6, 1e6);
+
+        /// <summary>[r-alanlar] The stress bar: over the yield, or the range with the log and the threshold.</summary>
+        private void ShowStressBar(bool yield, double low, double high, bool fixedRange, double thr)
+        {
+            if (yield) _colorBar.Show("von Mises / akma sınırı", 0, 1, BarPalette(LinePlot.Heat, 0, 1, double.NaN), v => v.ToString("0.##", CultureInfo.InvariantCulture), LogScale ? "logaritmik" : string.Empty, f => ValueAt(f, 0, 1));
+            else _colorBar.Show("von Mises gerilmesi", low, high, BarPalette(LinePlot.Heat, low, high, thr), StressText, ScaleNote(fixedRange, thr, StressText), f => ValueAt(f, low, high));
+        }
 
         /// <summary>The stress range the colours span (Pa): the fixed one when it is valid, else 0 to the render's highest.</summary>
         private (double Low, double High, bool Fixed) StressRange()
@@ -1198,10 +1208,13 @@ namespace RobotWin.Studio.Analysis
             _details.IsEnabled = _legend.Text.Length > 0;
             _colorBar.End();
             _scalePanel.Visibility = _colorBar.Visibility;
-            _scaleControls.Visibility = _mode.SelectedIndex == 0 ? Visibility.Visible : Visibility.Collapsed;
-            _fixedRange.Visibility = _scale.SelectedIndex == 2 && _vibration.SelectedIndex == 0 ? Visibility.Visible : Visibility.Collapsed;
-            _vibration.Visibility = _result?.Stress.Any(st => st.Modal != null && st.Modal.Shapes.Count > 0) == true ? Visibility.Visible : Visibility.Collapsed;   // [modal]
-            _scaleUnit.Text = StressUnit().Unit;
+            // [r-alanlar] the scale's boxes for every field with one: stress, temperature, cable current
+            bool stressMode = _mode.SelectedIndex == 0;
+            _scaleControls.Visibility = _mode.SelectedIndex is 0 or 3 or 4 ? Visibility.Visible : Visibility.Collapsed;
+            _fixedRange.Visibility = _scale.SelectedIndex == 2 && (!stressMode || _vibration.SelectedIndex == 0) ? Visibility.Visible : Visibility.Collapsed;
+            _vibration.Visibility = stressMode && _result?.Stress.Any(st => st.Modal != null && st.Modal.Shapes.Count > 0) == true ? Visibility.Visible : Visibility.Collapsed;   // [modal]
+            _unit.Visibility = stressMode ? Visibility.Visible : Visibility.Collapsed;
+            _scaleUnit.Text = _thresholdUnit.Text = stressMode ? StressUnit().Unit : _mode.SelectedIndex == 3 ? "°C" : "A";
 
             _plot.Cursor = t;
             _plot.Refresh();
@@ -1225,7 +1238,11 @@ namespace RobotWin.Studio.Analysis
             bool vib = modeIx >= 0;
             var modeLines = new List<string>();
             bool yield = _scale.SelectedIndex == 1;
-            var (low, high, fixedRange) = StressRange();
+            // [r-alanlar] the run's, this frame's or the fixed range; log; the threshold (Analysis/RenderWindow.Scale.cs)
+            double frameHigh = _result.Stress.Where(st => st.Frames.Count > 0).Select(st => st.Frames.OrderBy(x => Math.Abs(x.Time - time)).First().MaxVonMises).DefaultIfEmpty(0).Max();
+            var (low, high, fixedRange) = FieldRange(0, _stressMax, 0, frameHigh, StressUnit().Factor);
+            double thr = vib ? double.NaN : Threshold(StressUnit().Factor);
+            _fieldShown = (low, high, StressUnit().Factor);
             string worst = string.Empty;
             double worstRatio = -1;
             foreach (var st in _result.Stress)
@@ -1244,7 +1261,7 @@ namespace RobotWin.Studio.Analysis
                 if (pose == null) continue;
                 var (pos, q, _) = pose.Value;
                 double vlo = vib || yield ? 0 : low, vhi = vib ? 1 : yield ? Math.Max(1, st.Yield) : high;
-                double span = Math.Max(1e-9, vhi - vlo);
+                double U(double v) => vib ? TextureU(Math.Clamp(v, 0, 1)) : TextureU(Frac(v, vlo, vhi, thr));
                 double maxDisp = vib ? f.MaxDisplacement : st.Frames.Max(x => x.MaxDisplacement);
                 double size = 0;
                 for (int n = 0; n < st.NodeCount; n++) size = Math.Max(size, st.Node(n).Length);
@@ -1259,11 +1276,11 @@ namespace RobotWin.Studio.Analysis
                         p += new Vec3(f.Displacement[3 * n], f.Displacement[3 * n + 1], f.Displacement[3 * n + 2]) * exaggerate;
                     var w = centre + qb.Rotate(p);
                     mesh.Positions.Add(new Point3D(w.X, w.Y, w.Z));
-                    mesh.TextureCoordinates.Add(new Point(Math.Max(0.002, Math.Min(0.998, (f.VonMises[n] - vlo) / span)), 0.5));
+                    mesh.TextureCoordinates.Add(new Point(U(f.VonMises[n]), 0.5));
                 }
 
                 int stride = st.Order == 2 ? 6 : 3;
-                if (st.Method == "beam") BeamMesh(mesh, st, f, centre, q, exaggerate, vlo, span);
+                if (st.Method == "beam") BeamMesh(mesh, st, f, centre, q, exaggerate, U);
                 else if (st.Surface.Length < stride) continue;
                 else for (int k = 0; k + stride <= st.Surface.Length; k += stride)
                 {
@@ -1280,8 +1297,9 @@ namespace RobotWin.Studio.Analysis
                 }
 
                 var mat = new MaterialGroup();
-                mat.Children.Add(new DiffuseMaterial(HeatBrush));
-                mat.Children.Add(new EmissiveMaterial(HeatBrush) { Color = Color.FromRgb(170, 170, 170) });
+                var brush = StressBrush(thr);
+                mat.Children.Add(new DiffuseMaterial(brush));
+                mat.Children.Add(new EmissiveMaterial(brush) { Color = Color.FromRgb(170, 170, 170) });
                 var model = new GeometryModel3D(mesh, mat) { BackMaterial = mat };
                 _stressModels[model] = st;   // [r-deger]
                 g.Children.Add(model);
@@ -1304,8 +1322,7 @@ namespace RobotWin.Studio.Analysis
             }
 
             legend.AppendLine("Renk: von Mises gerilmesi (sağdaki ölçek); deformasyon büyütülmüş");
-            if (yield) _colorBar.Show("von Mises / akma sınırı", 0, 1, LinePlot.Heat, v => v.ToString("0.##", CultureInfo.InvariantCulture));
-            else _colorBar.Show("von Mises gerilmesi", low, high, LinePlot.Heat, StressText, fixedRange ? "Sabit aralık: dışındaki değerler uç renklerde" : string.Empty);
+            ShowStressBar(yield, low, high, fixedRange, thr);
             if (worst.Length > 0) legend.AppendLine("En zorlanan: " + worst);
         }
 
@@ -1334,7 +1351,7 @@ namespace RobotWin.Studio.Analysis
         }
 
         /// <summary>A beam drawn with its real cross-section along the deformed axis, coloured per node.</summary>
-        private static void BeamMesh(MeshGeometry3D mesh, StressResult st, StressFrame f, Vec3 centre, Quat q, double exaggerate, double vlo, double span)
+        private static void BeamMesh(MeshGeometry3D mesh, StressResult st, StressFrame f, Vec3 centre, Quat q, double exaggerate, Func<double, double> textureU)
         {
             mesh.Positions.Clear();
             mesh.TextureCoordinates.Clear();
@@ -1350,7 +1367,7 @@ namespace RobotWin.Studio.Analysis
             {
                 var p = st.Node(i);
                 if (f.Displacement.Length >= 3 * n) p += new Vec3(f.Displacement[3 * i], f.Displacement[3 * i + 1], f.Displacement[3 * i + 2]) * exaggerate;
-                double u = Math.Max(0.002, Math.Min(0.998, f.VonMises.Length > i ? (f.VonMises[i] - vlo) / span : 0));
+                double u = textureU(f.VonMises.Length > i ? f.VonMises[i] : 0);
                 foreach (var c in corners)
                 {
                     var w = centre + q.Rotate(p + c);
@@ -1391,9 +1408,14 @@ namespace RobotWin.Studio.Analysis
 
             var top = now.OrderByDescending(kv => kv.Value).Take(3)
                 .Select(kv => (_world.Cables.FirstOrDefault(x => x.Id == kv.Key) is { } cb ? CableName(cb) : kv.Key) + " " + SiValue.Format(kv.Value, "A"));
-            legend.AppendLine($"Kablolar akımla renkli: koyu mavi akım yok, kırmızı {SiValue.Format(peak, "A")}; en yüklü: " + string.Join(", ", top));
-            if (now.Count > 0) _colorBar.Show("Kablo akımı", 0, peak, x => LinePlot.Heat(0.08 + 0.92 * x), v => SiValue.Format(v, "A"));
-            return c => now.TryGetValue(c.Id, out double a) ? LinePlot.Heat(0.08 + 0.92 * Math.Min(1, a / peak)) : (Color?)null;
+            // [r-alanlar] the run's, this frame's or the fixed range; log; the threshold
+            var (low, high, fixedRange) = FieldRange(0, peak, 0, now.Values.DefaultIfEmpty(0).Max(), 1);
+            double thr = Threshold(1);
+            _fieldShown = (low, high, 1);
+            legend.AppendLine($"Kablolar akımla renkli: koyu mavi {SiValue.Format(low, "A")}, kırmızı {SiValue.Format(high, "A")}; en yüklü: " + string.Join(", ", top));
+            Color Paint(double x) => LinePlot.Heat(0.08 + 0.92 * x);
+            if (now.Count > 0) _colorBar.Show("Kablo akımı", low, high, BarPalette(Paint, low, high, thr), v => SiValue.Format(v, "A"), ScaleNote(fixedRange, thr, v => SiValue.Format(v, "A")), f => ValueAt(f, low, high));
+            return c => now.TryGetValue(c.Id, out double a) ? (Frac(a, low, high, thr) is var f && double.IsNaN(f) ? Neutral : Paint(f)) : (Color?)null;
         }
 
         private string CableName(WorldCable c) => $"{_world.Find(c.A.ObjectId)?.Name} {c.A.Pin} → {_world.Find(c.B.ObjectId)?.Name} {c.B.Pin}";

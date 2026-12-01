@@ -150,6 +150,10 @@ namespace RobotWin.Studio.Pages
             int sci = Array.IndexOf(args, "--render-scale");
             void Scale()
             {
+                // [r-alanlar] --render-log, --render-threshold <value in the field's unit>
+                int ti = Array.IndexOf(args, "--render-threshold");
+                if (args.Contains("--render-log") || ti >= 0)
+                    w.SetFieldScale(args.Contains("--render-log"), ti >= 0 && ti + 1 < args.Length && double.TryParse(args[ti + 1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double tv) ? tv : double.NaN);
                 if (sci < 0 || sci + 1 >= args.Length) return;
                 var p = args[sci + 1].Split(':');
                 double N(int k) => k < p.Length && double.TryParse(p[k], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double x) ? x : 0;

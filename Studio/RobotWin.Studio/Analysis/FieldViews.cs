@@ -134,6 +134,7 @@ namespace RobotWin.Studio.Analysis
         private Func<double, Color> _palette = LinePlot.Heat;
         private Func<double, string> _label = v => v.ToString("0.###", CultureInfo.InvariantCulture);
         private string _note = string.Empty;
+        private Func<double, double>? _valueAt;
         private bool _wanted;
 
         /// <summary>A frame's overlays start: the bar stays as it is until <see cref="End"/> unless a scale is shown again.</summary>
@@ -146,8 +147,9 @@ namespace RobotWin.Studio.Analysis
         }
 
         /// <summary>Shows a scale: <paramref name="palette"/> takes 0..1, <paramref name="label"/> formats a value of the range.</summary>
-        public void Show(string title, double low, double high, Func<double, Color> palette, Func<double, string> label, string note = "")
+        public void Show(string title, double low, double high, Func<double, Color> palette, Func<double, string> label, string note = "", Func<double, double>? valueAt = null)
         {
+            _valueAt = valueAt;   // [r-alanlar] a logarithmic scale labels its ticks where they really are
             bool resize = (_note.Length > 0) != (note.Length > 0);
             _wanted = true;
             _title = title;
@@ -194,7 +196,7 @@ namespace RobotWin.Studio.Analysis
                 double f = k / (double)(ticks - 1);
                 double y = top + height * (1 - f);
                 dc.DrawLine(new Pen(Brushes.White, 1), new Point(x + 14, y), new Point(x + 18, y));
-                var label = T(_label(_low + (_high - _low) * f), 10, 120);
+                var label = T(_label(_valueAt?.Invoke(f) ?? _low + (_high - _low) * f), 10, 120);
                 dc.DrawText(label, new Point(x + 22, y - label.Height / 2));
             }
 

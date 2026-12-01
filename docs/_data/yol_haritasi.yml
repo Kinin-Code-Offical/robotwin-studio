@@ -2198,10 +2198,11 @@ asamalar:
     tarih: 2026-12-01
   - id: r-alanlar
     baslik: Alanların çizimi ve renk ölçeği
-    ayrinti: 'Gerilme, sıcaklık, buhar yoğunluğu gibi alanlar için ortak bir renk ölçeği düzenleyicisi (aralık sabit, zamanla ya da kareye göre; logaritmik; eşik), kesit ve eş değer yüzeyi; ölçek görünümün kenarında küçük.'
+    ayrinti: 'Gerilme, sıcaklık ve kablo akımı için ortak bir renk ölçeği düzenleyicisi: aralık bütün kaydın, bu karenin ya da sabit; logaritmik; eşik; ölçek görünümün kenarında küçük. Kesit ve eş değer yüzeyi r-esdeger maddesinde.'
     alan: Render
     oncelik: P2
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-01
   - id: r-grafikler
     baslik: 'Grafikler: ölçüm ve karşılaştırma'
     ayrinti: İmleçle Δt ve Δy ölçümü, birden çok eksen, kanal arama, iki render'ı üst üste karşılaştırma, FFT, olaylar grafiğin üstünde.
@@ -2818,6 +2819,12 @@ asamalar:
     oncelik: P3
     durum: yapilacak
     eski: çıktı koordinat sistemi seçimi
+  - id: r-esdeger
+    baslik: Alanların kesiti ve eş değer yüzeyi
+    ayrinti: Sıcaklık, gerilme ve buhar yoğunluğu alanlarında bir kesit düzlemi ve eş değer (izo) yüzeyi; buhar yoğunluğunun da ortak renk ölçeğine bağlanması.
+    alan: Render
+    oncelik: P2
+    durum: yapilacak
 - id: s012
   surum: '0.12'
   ad: Fizik derinliği ve doğrulama
