@@ -692,6 +692,23 @@ namespace RobotWin.Studio.Pages
             return parts[0];
         }
 
+        /// <summary>
+        /// --snapshot "…:set.&lt;parameter&gt;=&lt;value&gt;": that parameter of every object that has it, for a picture of what it
+        /// changes (a narrower throat bursts the sugar motor: a real failure in Events and on its object).
+        /// </summary>
+        private void SnapshotParameters()
+        {
+            if (World == null) return;
+            foreach (var m in _snapshotModes)
+            {
+                int eq = m.IndexOf('=');
+                if (!m.StartsWith("set.", StringComparison.Ordinal) || eq < 5) continue;
+                string key = m.Substring(4, eq - 4), value = m.Substring(eq + 1);
+                foreach (var o in World.Objects)
+                    if (o.Parameters.ContainsKey(key)) o.Parameters[key] = value;
+            }
+        }
+
         private void SenseSnapshotFinish()
         {
             if (_snapshotModes.Length == 0) return;

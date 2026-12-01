@@ -26,6 +26,7 @@ Her sürümde neyin geldiği, neyin değiştiği ve neyin düzeltildiği. Uygula
 - Uygulamada makine ve PLC arızası yalnız uyarıydı, kopan eklem nesnesini işaretlemiyordu; ikisi de arızadır.
 - Bir kameranın gördüğü artık bilgisayarın hızına ve grafik ayarına bağlı değil: kare zamanında çekilir, hep aynı kalitede çizilir.
 - Kod düzenleyici okuyamadığı (ikili ya da UTF-8 olmayan) bir dosyanın üzerine yazmaz.
+- Dünya'nın olay listesi, sonu görünürken en yeni satırı izler; okumak için yukarı kaydırılmışsa yerinde kalır.
 - Çalıştır'a basınca pencere çizim derlenirken donmaz; ilk robot rehberi takılmaz; merdiven düzenleyicinin yorumları dünya çalışırken yazılabilir.
 - API istekleri ya hep ya hiç uygulanır, parametreler yalnız sonlu sayıdır, hatalar İngilizce ve kararlı bir nedenle gelir.
 - Eski sürümlerin kaydettiği dosyalar: 0.8.0 ve 1.7.0'ın kaydettiği bütün örnek dünyalar ve projeler testlerde açılıp çalıştırılır.

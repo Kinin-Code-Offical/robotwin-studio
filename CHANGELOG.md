@@ -80,6 +80,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The World's event list follows its newest line while it shows the end, as the circuit's did, and stays where it is when scrolled up to read; a failure no longer happens below the visible lines.
 - Render: in the stress colouring the solved parts and the flexible bodies share one scale in every range mode, "this frame's highest" too, so one colour is one stress on both.
 - **Motor drivers no longer make energy:** the averaged PWM stage behind every motor driver, flight-controller MOSFET and ESC had its switch resistance with the wrong sign: the output rose with the current it gave, so a 12 V bridge with 2 Ω put 15 V on a 10 Ω load and a TT motor ran 1 % over its no-load speed. The output now falls with the current, by the switch's resistance.
 - **The DRV8833 coasts with both inputs low:** it braked, as if both outputs were pulled low. As its datasheet says, both low now leaves the motor free and both high brakes. PWM on one input with the other low is fast decay, with the other high slow decay; in fast decay the current flows only while the bridge conducts, so a lightly loaded motor at half duty runs faster than in slow decay (89 % against 47 % of full speed).

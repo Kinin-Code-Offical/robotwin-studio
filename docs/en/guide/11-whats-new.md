@@ -26,6 +26,7 @@ What each release brought, changed and fixed. After an update, the first start s
 - In the app a machine's or a PLC's fault was only a warning and a broken joint did not mark its object; both are failures now.
 - What a camera sees no longer depends on the computer's speed or the graphics settings: each frame is taken on time and drawn at one quality.
 - The code editor never writes over a file it cannot read (binary, or not UTF-8).
+- The World's event list follows its newest line while it shows the end, and stays where it is when scrolled up to read.
 - Pressing Run no longer freezes the window while a sketch builds; the first-robot guide no longer gets stuck; the ladder editor's comments can be typed while the world runs.
 - API requests apply all or nothing, parameters are finite numbers only, and errors come in English with a stable reason.
 - Files older versions saved: every example world and project as 0.8.0 and 1.7.0 saved them is opened and run in the tests.

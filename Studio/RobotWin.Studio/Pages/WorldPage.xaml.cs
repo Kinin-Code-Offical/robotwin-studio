@@ -2225,6 +2225,7 @@ namespace RobotWin.Studio.Pages
                 var t = WorldTemplates.Find(template ?? "servo-arm") ?? WorldTemplates.All[1];
                 if (World == null || World.Title != t.Build().Title) _main.NewWorld(t.Build());
             }
+            SnapshotParameters();   // "…:set.nozzle=3"
             OnShown();
             Scene.FrameAll();
             HmiSnapshotSetup();   // [hmi-designer] "…:hmi" / "…:hmi-designer": a PLC and a panel to show

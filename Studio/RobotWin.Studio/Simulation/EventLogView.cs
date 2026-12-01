@@ -26,7 +26,7 @@ namespace RobotWin.Studio.Simulation
 <ControlTemplate TargetType=""ListBox"" {Presentation}>
   <DockPanel Background=""{{TemplateBinding Background}}"">
     <Border x:Name=""PART_Bar"" DockPanel.Dock=""Top"" Padding=""0,0,0,6""/>
-    <ScrollViewer Focusable=""False"" CanContentScroll=""True"" HorizontalScrollBarVisibility=""Disabled"" VerticalScrollBarVisibility=""Auto"">
+    <ScrollViewer x:Name=""PART_Scroll"" Focusable=""False"" CanContentScroll=""True"" HorizontalScrollBarVisibility=""Disabled"" VerticalScrollBarVisibility=""Auto"">
       <ItemsPresenter/>
     </ScrollViewer>
   </DockPanel>
@@ -136,6 +136,8 @@ namespace RobotWin.Studio.Simulation
             bar.Children.Add(find);
 
             int nFailure = 0, nWarning = 0, nInfo = 0;
+            bool following = false;
+
             void Show()
             {
                 ((TextBlock)failures.Tag).Text = nFailure.ToString(CultureInfo.CurrentCulture);
@@ -161,11 +163,25 @@ namespace RobotWin.Studio.Simulation
             {
                 if (e.Action == NotifyCollectionChangedAction.Add && e.NewItems != null)
                 {
+                    // the list follows the newest line while it shows the end; scrolled up to read, it stays where it is
+                    bool atEnd = list.Template?.FindName("PART_Scroll", list) is not ScrollViewer sv || sv.VerticalOffset >= sv.ScrollableHeight - 0.5;
                     foreach (SimLogEntry x in e.NewItems) Count(x, 1);
                     Show();
+                    if (atEnd) FollowEnd();
                 }
                 else Recount();
             };
+
+            void FollowEnd()
+            {
+                if (following) return;
+                following = true;
+                list.Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    following = false;
+                    if (view.Count > 0) list.ScrollIntoView(view.GetItemAt(view.Count - 1));
+                }), System.Windows.Threading.DispatcherPriority.Background);
+            }
             Recount();
 
             void Place()

@@ -453,8 +453,7 @@ namespace RobotWin.Studio.Pages
             if (W.Simulation.Log.Count != _lastLogCount)
             {
                 _lastLogCount = W.Simulation.Log.Count;
-                LogHeader.Text = _lastLogCount > 0 ? $"Olaylar ({_lastLogCount})" : "Olaylar";
-                if (_lastLogCount > 0) LogList.ScrollIntoView(W.Simulation.Log[^1]);
+                LogHeader.Text = _lastLogCount > 0 ? $"Olaylar ({_lastLogCount})" : "Olaylar";   // the list follows its newest line itself (Simulation/EventLogView)
             }
         }
 
