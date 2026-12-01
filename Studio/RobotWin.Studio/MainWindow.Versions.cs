@@ -36,6 +36,24 @@ namespace RobotWin.Studio
             window.ShowDialog();
         }
 
+        /// <summary>[l11] The project map of the open document's folder (else the documents folder): what is there and what uses what.</summary>
+        public void ShowProjectMap()
+        {
+            string? path = W.ActiveDocument.FilePath ?? W.FilePath;
+            string folder = path != null && Path.GetDirectoryName(Path.GetFullPath(path)) is { } dir ? dir : Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+            var window = new ProjectMapWindow(this, folder);
+            if (App.IsSnapshot)
+            {
+                window.ShowActivated = false;
+                window.Show();
+                window.UpdateLayout();
+                App.SnapshotTarget = VisualTreeHelper.GetChildrenCount(window) > 0 ? VisualTreeHelper.GetChild(window, 0) as FrameworkElement : null;
+                return;
+            }
+
+            window.Show();
+        }
+
         /// <summary>A version in a tab of its own, unsaved (its name says when it is from), beside the document.</summary>
         internal void OpenVersionCopy(BackupVersion v)
         {

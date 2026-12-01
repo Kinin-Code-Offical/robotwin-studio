@@ -232,6 +232,7 @@ namespace RobotWin.Studio
             Command("file.open", "Dosya", "Aç", "Ctrl+O", () => OnOpen(this, new RoutedEventArgs()));
             Command("file.check", "Dosya", "Projeyi denetle", string.Empty, () => CheckProject(quiet: false));   // [integrity]
             Command("file.versions", "Dosya", "Önceki sürümler", string.Empty, ShowVersions);   // [versions]
+            Command("file.map", "Dosya", "Proje haritası", string.Empty, ShowProjectMap);   // [l11]
             Command("file.save", "Dosya", "Kaydet", "Ctrl+S", () => OnSave(this, new RoutedEventArgs()));
             Command("file.saveAs", "Dosya", "Farklı kaydet", "Ctrl+Shift+S", () => SaveAs());
             Command("tabs.close", "Sekmeler", "Sekmeyi kapat", "Ctrl+W", () => CloseTab(W.ActiveDocument));
@@ -1040,6 +1041,7 @@ namespace RobotWin.Studio
             }
 
             if (fault == "versions-demo") LoadVersionsDemo();   // [versions]
+            if (fault == "project-map") ShowProjectMap();   // [l11] the open file's folder as a map
 
             if (fault == "check-notice")
             {

@@ -42,6 +42,7 @@ namespace RobotTwin.CoreSim.Automation
                 }).ToArray());
             });
             Add("world.edit", "{ops:[{op: add_part|add_body|move|set|remove|connect|disconnect|add_robot|refresh_robot|remove_robot|unlink_robot|refresh_board, …}]} → {ids[], world} — hep ya da hiç; dünya baştan kurulur", Edit);
+            Add("project.map", "{folder, depth=3} → {folder, documents[{path, kind, title, modified, unreadable, used_in[], uses[]}]} — klasördeki belgeler; hangi dünya hangi projeyi robot ya da kart olarak kullanıyor ve güncel mi", Map);
             Add("world.links", "→ {robots[{id, name, path, state, objects[]}], boards[{design, name, path, state, objects[]}]} — projelerine bağlı robotlar ve kartlar; state: up_to_date|source_changed|source_missing|source_unreadable", Links);
         }
 
@@ -203,17 +204,39 @@ namespace RobotTwin.CoreSim.Automation
                 ?? throw ApiException.Missing("robot", key);
         }
 
+        private static string State(RobotLinkState s) => s switch
+        {
+            RobotLinkState.UpToDate => "up_to_date",
+            RobotLinkState.SourceChanged => "source_changed",
+            RobotLinkState.SourceMissing => "source_missing",
+            _ => "source_unreadable",
+        };
+
+        /// <summary>[l10] [l11] A folder's documents, and which world uses which project as a robot or a board.</summary>
+        private JsonNode Map(JsonObject? p)
+        {
+            string folder = SafePath(J.ReqStr(p, "folder"));
+            if (!System.IO.Directory.Exists(folder)) throw ApiException.Missing("folder", folder);
+            int depth = J.Int(p, "depth") ?? 3;
+            if (depth < 0 || depth > 8) throw ApiException.BadParam("depth", "must be within 0 … 8");
+            static JsonNode Use(ProjectUse u) => new JsonObject { ["world"] = u.World, ["project"] = u.Project, ["as"] = u.As, ["name"] = u.Name, ["state"] = State(u.State) };
+            return new JsonObject
+            {
+                ["folder"] = folder,
+                ["documents"] = new JsonArray(ProjectMap.Scan(folder, _host.Library, depth).Select(e => (JsonNode)new JsonObject
+                {
+                    ["path"] = e.Path, ["kind"] = e.Kind, ["title"] = e.Title, ["modified"] = e.Modified.ToString("o", CultureInfo.InvariantCulture),
+                    ["unreadable"] = e.Unreadable,
+                    ["used_in"] = new JsonArray(e.UsedIn.Select(Use).ToArray()),
+                    ["uses"] = new JsonArray(e.Uses.Select(Use).ToArray()),
+                }).ToArray()),
+            };
+        }
+
         /// <summary>[l1-l2] The world's robots and boards linked to their projects, and where each stands against its project.</summary>
         private JsonNode Links(JsonObject? p)
         {
             if (!(R is WorldRunner w)) throw new ApiException(ApiException.Unsupported, "world.links needs a world (load one first)", "unsupported", null);
-            static string State(RobotLinkState s) => s switch
-            {
-                RobotLinkState.UpToDate => "up_to_date",
-                RobotLinkState.SourceChanged => "source_changed",
-                RobotLinkState.SourceMissing => "source_missing",
-                _ => "source_unreadable",
-            };
             return new JsonObject
             {
                 ["robots"] = new JsonArray(WorldRobots.Of(w.World).Select(r => (JsonNode)new JsonObject

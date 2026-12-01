@@ -193,6 +193,42 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         [Fact]
+        public void AFoldersMapTellsWhereEachProjectIsUsed()
+        {
+            // [l10] [l11] a project used as a robot in one world of the folder (in a subfolder), not in another
+            string project = Path.Combine(_dir, "fener.rwproj");
+            Directory.CreateDirectory(Path.Combine(_dir, "dunyalar"));
+            string used = Path.Combine(_dir, "dunyalar", "pist.rwworld"), other = Path.Combine(_dir, "bos.rwworld");
+            using (var c = new ApiSession())
+            {
+                Ok(c, "circuit.new", "{\"title\":\"Fener\"}");
+                Ok(c, "circuit.edit", LedCircuit);
+                Ok(c, "circuit.save", "{\"path\":" + Q(project) + "}");
+            }
+
+            using (var s = new ApiSession())
+            {
+                Ok(s, "world.load", "{\"example\":\"empty\",\"firmware\":false}");
+                Ok(s, "world.save", "{\"path\":" + Q(other) + "}");
+                Ok(s, "world.edit", "{\"ops\":[{\"op\":\"add_robot\",\"path\":" + Q(project) + "}]}");
+                Ok(s, "world.save", "{\"path\":" + Q(used) + "}");
+                var map = Ok(s, "project.map", "{\"folder\":" + Q(_dir) + "}");
+                _out.WriteLine(map.ToJsonString());
+                var docs = ((JsonArray)map["documents"]!).Select(x => x!.AsObject()).ToList();
+                Assert.Equal(new[] { "project", "world", "world" }, docs.Select(d => (string)d["kind"]!).ToArray());
+                var p = docs[0];
+                Assert.Equal("Fener", (string)p["title"]!);
+                var use = ((JsonArray)p["used_in"]!).Single()!;
+                Assert.Equal(("robot", "Fener", "up_to_date"), ((string)use["as"]!, (string)use["name"]!, (string)use["state"]!));
+                Assert.EndsWith("pist.rwworld", (string)use["world"]!, StringComparison.Ordinal);
+                Assert.Single((JsonArray)docs.Single(d => ((string)d["path"]!).EndsWith("pist.rwworld", StringComparison.Ordinal))["uses"]!);
+                Assert.Empty((JsonArray)docs.Single(d => ((string)d["path"]!).EndsWith("bos.rwworld", StringComparison.Ordinal))["uses"]!);
+            }
+
+            Assert.Single(ProjectMap.WhereUsed(project, new[] { used, other, Path.Combine(_dir, "yok.rwworld") }, PartLibrary.Default));
+        }
+
+        [Fact]
         public void ABoardPlacedOnItsOwnFollowsItsProjectToo()
         {
             string project = Path.Combine(_dir, "kart.rwproj");

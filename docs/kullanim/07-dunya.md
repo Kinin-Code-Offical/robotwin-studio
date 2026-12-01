@@ -127,6 +127,8 @@ Bir kartı tek başına değil, projenin bütün montajını (kart, ayrı parça
 
 Proje dosyasından tek başına konan bir kart da projesini izler: proje değişmişse dünya açılırken söylenir ve kart seçiliyken denetçide **Projesinden güncelle** görünür; kartta artık olmayan bir parçaya giden kablolar kaldırılıp söylenir.
 
+**Dosya → Proje haritası…** açık belgenin klasöründeki projeleri, dünyaları, parçaları, kütüphaneleri, analizleri ve kayıtları listeler: her projenin hangi dünyada robot ya da kart olarak kullanıldığını ve bu kullanımın güncel olup olmadığını gösterir; bir satıra tıklamak belgeyi açar. Bir proje kaydedildiğinde onu kullanan dünyalar (klasöründekiler ve son açılanlar) bir bildirimle söylenir.
+
 ### Parçalar
 
 Katalogdaki tek bir parça: servo, motor, pil, sensör, ekran, Arduino… **Parçalar** sekmesinde arama kutusu ve kategoriler vardır: Geliştirme, Elektromekanik, Güç, Sensör, Ekran, Anahtarlama, **Kablosuz ve USB**. Parametreleri denetçideki **Parametreler** bölümünden değiştirin.

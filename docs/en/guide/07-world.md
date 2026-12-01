@@ -127,6 +127,8 @@ To put a project's whole assembly (board, separate parts, chassis, joints, cable
 
 A board placed on its own from a project file follows its project too: a changed project is named when the world opens, and with the board selected the inspector shows **Update from its project**; cables to parts the board no longer has are removed and named.
 
+**File → Project map…** lists the projects, worlds, parts, libraries, analyses and recordings in the open document's folder: which world uses each project as a robot or a board, and whether that use is up to date; a click on a row opens the document. When a project is saved, the worlds that use it (in its folder and among the recent ones) are named in a notification.
+
 ### Parts
 
 A single catalogue part: servo, motor, battery, sensor, display, Arduino… The **Parts** tab has a search box and categories: Development, Electromechanical, Power, Sensor, Display, Switching, **Wireless and USB**. Change parameters in the inspector's **Parameters** section.

@@ -282,6 +282,10 @@ class RobotWinClient:
             params["category"] = category
         return self.call("parts.list", **params)
 
+    def project_map(self, folder: str, depth: int = 3) -> dict:
+        """A folder's RobotWin documents, and which world uses which project as a robot or a board (and whether it is up to date)."""
+        return self.call("project.map", folder=folder, depth=depth)
+
     def links(self) -> dict:
         """The robots placed in the world from their projects (world.edit add_robot) and the boards placed on their own,
         each with its state against its project: up_to_date, source_changed, source_missing or source_unreadable."""

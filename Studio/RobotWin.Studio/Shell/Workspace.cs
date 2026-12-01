@@ -831,6 +831,7 @@ namespace RobotWin.Studio.Shell
             OnPropertyChanged(nameof(FilePath));
             Status = "Kaydedildi: " + Path.GetFileName(path);
             RecentFiles.Add(path);
+            ProjectMapWindow.TellWhereUsed(path);   // [l10] the worlds that use it as a robot or a board, said
         }
 
         /// <summary>For a board opened out of a world: writes it back (the world still has to be saved to disk).</summary>

@@ -10410,7 +10410,22 @@
   "Kaynak proje": "Source project",
   "Kartın projesi değişti": "The board's project changed",
   "Kartın projesi bulunamadı (dünyadaki kopyası kullanılıyor)": "The board's project was not found (its copy in the world is used)",
-  "Kartın devresini, PCB'sini ve kodunu projesindekiyle değiştirir; dünyadaki yeri korunur": "Replaces the board's circuit, PCB and code with its project's; its place in the world is kept"
+  "Kartın devresini, PCB'sini ve kodunu projesindekiyle değiştirir; dünyadaki yeri korunur": "Replaces the board's circuit, PCB and code with its project's; its place in the world is kept",
+  "Proje haritası": "Project map",
+  "Proje haritası…": "Project map…",
+  "Klasör seç…": "Choose folder…",
+  "Klasör taranıyor…": "Scanning the folder…",
+  "Projeler (devre, PCB, kod, montaj)": "Projects (circuit, PCB, code, assembly)",
+  "Simülasyon kayıtları": "Simulation recordings",
+  "Bu klasördeki hiçbir dünyada kullanılmıyor": "Not used in any world of this folder",
+  "Kullanıldığı yerler": "Used in",
+  "İçindekiler": "Contains",
+  "robot": "robot",
+  "kart": "board",
+  "güncel": "up to date",
+  "projesi değişti": "its project changed",
+  "projesi bulunamadı": "project not found",
+  "projesi okunamadı": "project could not be read"
  },
  "patterns": {
   "'{…}' çalışma alanı silindi": "Workspace '{0}' deleted",
@@ -14379,6 +14394,10 @@
   "Robot eklenemedi: {…}": "Couldn't add the robot: {0}",
   "Projesi değişen kart: {…}": "Board whose project changed: {0}",
   "Kart güncellendi; artık olmayan parçalara giden kablolar kaldırıldı: {…}": "Board updated; the cables to parts it no longer has were removed: {0}",
-  "{…} kart projesinden güncellendi": "{0} board(s) updated from their projects"
+  "{…} kart projesinden güncellendi": "{0} board(s) updated from their projects",
+  "{…} klasöründe RobotWin belgesi yok.": "No RobotWin document in {0}.",
+  "{…} · {…} belge": "{0} · {1} documents",
+  "Projesi değişmiş {…} robot ya da kart var: dünyası açılınca güncellenebilir.": "{0} robots or boards have changed projects: they can be updated when their world opens.",
+  "Bu proje {…} dünyada kullanılıyor: {…}. Dünyası açılınca güncellenebilir.": "This project is used in {0} worlds: {1}. They can be updated when each world opens."
  }
 }

@@ -130,6 +130,7 @@ namespace RobotWin.Studio
             }, W.Schematic.Board != null));
             m.Items.Add(new Separator());
             m.Items.Add(Item("Projeyi denetle…", null, () => CheckProject(quiet: false)));   // [integrity] what this computer lacks for it
+            m.Items.Add(Item("Proje haritası…", null, ShowProjectMap));   // [l11] the folder's documents and what uses what
             m.Items.Add(Item("Önceki sürümler…", null, ShowVersions));   // [versions] autosaves and the versions before each save
             m.Items.Add(Item("Otomatik yedekler klasörü", null, () => RevealInExplorer(BackupFolder, true)));
             m.Items.Add(Item("Dosya türlerini bu uygulamayla ilişkilendir", null, () =>
