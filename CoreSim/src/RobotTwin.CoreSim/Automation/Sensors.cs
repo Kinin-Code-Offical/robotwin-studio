@@ -109,6 +109,9 @@ namespace RobotTwin.CoreSim.Automation
 
         public IEnumerable<ISimSensor> All => _sensors.Values;
 
+        /// <summary>[ai-rl-paralel] The sensors added through the API, as they were asked for (they outlive a reset).</summary>
+        public IReadOnlyList<SensorSpec> Specs => _specs;
+
         /// <summary>Re-creates every sensor for the freshly built run.</summary>
         public void Rebuild()
         {

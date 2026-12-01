@@ -69,5 +69,30 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal("invalid_param", (string)Request(s, "world.reset", "{\"randomize\":{\"mass\":0.1}}")["error"]!["data"]!["reason"]!);
             Assert.Equal("invalid_param", (string)Request(s, "world.reset", "{\"randomize\":{\"mass\":2}}")["error"]!["data"]!["reason"]!);
         }
+
+        [Fact]
+        public void EachEpisodeDrawsItsSensorsNoise()
+        {
+            using var s = new ApiSession();
+            Ok(s, "world.load", "{\"example\":\"car\",\"firmware\":false}");
+            Ok(s, "sensor.add", "{\"type\":\"imu\",\"name\":\"imu\",\"object\":\"O1\",\"accel_noise\":0.1,\"gyro_noise\":0.01}");
+            Ok(s, "sensor.add", "{\"type\":\"odometry\",\"name\":\"odom\",\"object\":\"O1\"}");
+            double Param(string sensor, string key) => (double)((JsonArray)Ok(s, "sensor.list")).First(x => (string)x!["name"]! == sensor)!["params"]![key]!;
+            const string Spread = "\"randomize\":{\"sensor_noise\":0.5,\"position\":0,\"yaw_deg\":0}";
+
+            var r = Ok(s, "world.reset", "{\"seed\":3," + Spread + "}");
+            var drawn = r["randomized"]!["sensor_noise"]!;
+            _out.WriteLine(drawn.ToJsonString());
+            double accel = (double)drawn["imu"]!["accel_noise"]!, gyro = (double)drawn["imu"]!["gyro_noise"]!;
+            Assert.InRange(accel, 0.05, 0.15);
+            Assert.InRange(gyro, 0.005, 0.015);
+            Assert.Null(drawn["odom"]);   // a sensor without noise stays without
+            Assert.Equal(accel, Param("imu", "accel_noise"), 9);
+            Assert.Equal(accel, (double)Ok(s, "world.reset", "{\"seed\":3," + Spread + "}")["randomized"]!["sensor_noise"]!["imu"]!["accel_noise"]!);
+
+            Ok(s, "world.reset", "{\"seed\":3}");
+            Assert.Equal(0.1, Param("imu", "accel_noise"), 12);
+            Assert.Equal(0.01, Param("imu", "gyro_noise"), 12);
+        }
     }
 }

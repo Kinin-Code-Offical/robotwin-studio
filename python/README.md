@@ -181,8 +181,8 @@ tiny built-in `Box`). The spec declares:
 * `actions`: `{"actuator": "O2", "mode": "voltage", "low": -6, "high": 6}`, `{"drive": "v"|"w"}`,
   `{"flight": "throttle"|"roll"|"pitch"|"yaw"}`, `{"pin": "D5", "mode": "pwm"|"servo"}`.
 * `reward(raw, info)`, `terminate(raw, info)`, `max_episode_steps`, `dt`, `frame_skip`, `randomize` (also
-  `{"mass": 0.2, "friction": 0.3}`: every episode draws the free objects' masses and the floor's friction within ±20 % and
-  ±30 % of the world as loaded, from its seed, for a policy that holds on a real robot; `reset()`'s `info["randomized"]` holds
+  `{"mass": 0.2, "friction": 0.3, "sensor_noise": 0.5}`: every episode draws the free objects' masses, the floor's friction
+  and the added sensors' noise within ±20 %, ±30 % and ±50 % of the world as loaded, from its seed, for a policy that holds on a real robot; `reset()`'s `info["randomized"]` holds
   the draws),
   `on_reset(client)`, `camera` (→ `render()` RGB array), `load_options` (e.g. `environment={"obstacles": [...]}`),
   `drive_options`.

@@ -373,11 +373,12 @@ namespace RobotTwin.CoreSim.Automation
             {
                 Load(p ?? new JsonObject());
                 _physicalBase = null;   // [ai-rl-paralel] the new world's own masses are its basis
+                _noiseBase = null;
                 _journal.Clear();   // [api-anlik] a snapshot from here on is this world and what is done to it
                 _profileMark = null;   // [d6-8] its solvers from its start
                 return R.Describe();
             });
-            Add("world.reset", "{seed?, randomize?: {position, yaw_deg, mass, friction}, observe?[]} → {time, seed, randomized?, observation}", Reset);
+            Add("world.reset", "{seed?, randomize?: {position, yaw_deg, mass, friction, sensor_noise}, observe?[]} → {time, seed, randomized?, observation}", Reset);
             Add("world.describe", "→ nesneler, kartlar, eyleyiciler, sensörler", p => R.Describe());
             AddEditMethods();   // [d12-6] parts.list, world.edit (Automation/ApiSession.Edit.cs)
             AddRenderMethods();   // [api-render] render.frame (Automation/ApiSession.Render.cs)
@@ -909,17 +910,64 @@ namespace RobotTwin.CoreSim.Automation
             var ro = rnd as JsonObject;
             double position = J.Num(ro, "position", 0, 100) ?? 0.02;
             double yaw = J.Num(ro, "yaw_deg", 0, 360) ?? 5;
-            double mass = J.Num(ro, "mass", 0, 0.9) ?? 0, friction = J.Num(ro, "friction", 0, 0.9) ?? 0;
+            double mass = J.Num(ro, "mass", 0, 0.9) ?? 0, friction = J.Num(ro, "friction", 0, 0.9) ?? 0, sensorNoise = J.Num(ro, "sensor_noise", 0, 0.9) ?? 0;
             if ((mass > 0 || friction > 0) && !(r is WorldRunner)) throw ApiException.BadParam("randomize", "mass and friction are drawn in a world");
             var observe = J.StrList(p, "observe");
             foreach (var n in observe) CheckObservation(n);
             var drawn = r is WorldRunner w ? Physical(w, seed ?? r.Seed, mass, friction) : null;
+            if (SensorNoise(r, seed ?? r.Seed, sensorNoise) is { } noises) (drawn ??= new JsonObject())["sensor_noise"] = noises;
             r.Reset(seed);
             if (rnd != null) r.Randomize(new NoiseSource(r.Seed * 7919 + 17), position, yaw * Math.PI / 180);
             var result = new JsonObject { ["time"] = J.N(r.Time), ["seed"] = r.Seed };
             if (drawn != null) result["randomized"] = drawn;
             if (observe.Count > 0) result["observation"] = ObserveAll(observe);
             return result;
+        }
+
+        /// <summary>[ai-rl-paralel] Each added sensor's noise settings as it was asked for, while an episode draws them anew.</summary>
+        private Dictionary<SensorSpec, Dictionary<string, double>>? _noiseBase;
+
+        private static readonly string[] NoiseKeys = { "noise", "noise_vertical", "accel_noise", "gyro_noise" };
+
+        /// <summary>
+        /// [ai-rl-paralel] Every added sensor's noise (σ: noise, noise_vertical, accel_noise, gyro_noise) drawn within ± the
+        /// spread of its own from the episode's seed; no spread puts each back. A sensor without noise stays without.
+        /// </summary>
+        private JsonObject? SensorNoise(SimRunner r, int seed, double spread)
+        {
+            if (spread <= 0)
+            {
+                if (_noiseBase != null)
+                    foreach (var (spec, keys) in _noiseBase.Select(kv => (kv.Key, kv.Value)))
+                        foreach (var kv in keys) spec.Params[kv.Key] = kv.Value;
+                _noiseBase = null;
+                return null;
+            }
+
+            _noiseBase ??= new Dictionary<SensorSpec, Dictionary<string, double>>();
+            var noise = new NoiseSource(seed * 7919 + 47);
+            var drawn = new JsonObject();
+            foreach (var spec in r.Sensors.Specs.OrderBy(s => s.Name, StringComparer.Ordinal))
+            {
+                if (!_noiseBase.TryGetValue(spec, out var basis))
+                {
+                    basis = NoiseKeys.Where(k => J.Num(spec.Params, k) is double v && v > 0).ToDictionary(k => k, k => J.Num(spec.Params, k)!.Value);
+                    _noiseBase[spec] = basis;
+                }
+
+                if (basis.Count == 0) continue;
+                var mine = new JsonObject();
+                foreach (var kv in basis.OrderBy(kv => kv.Key, StringComparer.Ordinal))
+                {
+                    double v = kv.Value * (1 + spread * (2 * noise.Uniform() - 1));
+                    spec.Params[kv.Key] = v;
+                    mine[kv.Key] = J.N(v);
+                }
+
+                drawn[spec.Name] = mine;
+            }
+
+            return drawn.Count > 0 ? drawn : null;
         }
 
         /// <summary>[ai-rl-paralel] The world as it was loaded: each free object's mass as the run took it, its own mass setting, the floor's friction.</summary>
