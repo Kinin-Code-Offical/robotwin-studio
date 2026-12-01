@@ -116,6 +116,7 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal("expected ';' before '}' token", d[0].Message);
             Assert.Equal(("helpers.h", "warning"), (d[1].File, d[1].Severity));
             Assert.Equal(("stdio.h", "error"), (d[2].File, d[2].Severity));
+            Assert.Equal(new[] { "sketch.ino", "helpers.h", "stdio.h" }, ArduinoCli.Parse(log).Select(x => x.File));   // no folder: by the file's name, Linux paths too
             Assert.Equal("arduino:avr:uno", ArduinoCli.FqbnFor("arduino-uno"));
         }
 

@@ -79,12 +79,13 @@ namespace RobotTwin.CoreSim.Firmware
         public static List<BuildDiagnostic> Parse(string log, string? sketchDir = null)
         {
             var list = new List<BuildDiagnostic>();
+            // without a folder, every file by its own name ("/" would make "/tmp/x/a.h" read "tmp/x/a.h")
+            string? root = sketchDir == null ? null : sketchDir.Replace('\\', '/').TrimEnd('/') + "/";
             foreach (var raw in log.Replace("\r\n", "\n").Split('\n'))
             {
                 var m = Gcc.Match(raw.Trim());
                 if (!m.Success) continue;
                 string file = m.Groups["file"].Value.Replace('\\', '/');
-                string? root = sketchDir?.Replace('\\', '/').TrimEnd('/') + "/";
                 if (root != null && file.StartsWith(root, StringComparison.OrdinalIgnoreCase)) file = file.Substring(root.Length);
                 else file = file.Substring(file.LastIndexOf('/') + 1);
                 list.Add(new BuildDiagnostic

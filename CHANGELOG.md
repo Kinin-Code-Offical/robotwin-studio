@@ -30,6 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A build log read without the sketch's folder named a Linux file by its whole path less the first slash (`tmp/b/sketch/helpers.h`); every file is named by its own name then.
 - `analysis.compare` tried every sample step within `max_lag_s` over every sample to find the lag, so a fast logger's recording took seconds (a 50 kHz log of half a second: 7.4 s) and a long one hours; the shifts are searched coarse then sample by sample around the best, on at most 4000 samples, and the same log takes 0.2 s with the same lag.
 - Moving or rotating a part with `circuit.edit`'s `set` was refused as overlapping the part's own net labels; the part's labels move with it now.
 - Clicking the notification bell while its list was open closed the list and opened it again at once; the bell toggles it now.
