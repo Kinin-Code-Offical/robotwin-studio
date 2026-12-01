@@ -204,12 +204,16 @@ Yığında bloklar ikide bir 2 mm kaydırılmıştır, hiçbir arayüz simetrik 
 | Esnek ama sert (12 mm çelik) kanadın kaldırması, aynı rijit kanada göre (15 m/s, 5°) | 6,087 N | 6,088 N | +0,001 N | +0,02 % | ±1 % |
 | 10 mm PLA kanadın kendi kaldırmasıyla uç sehimi, o şerit yükleriyle konsol hesabı Σ Fᵢ·aᵢ²·(3L − aᵢ)/(6EI) | 9,03 mm | 8,98 mm | −0,05 mm | −0,6 % | ±5 % |
 | Model roket Cd (OpenRocket sınıfı) | 0,5–0,7 | 0,64 | — | aralıkta | 0,4–0,8 |
+| Düşen plakanın yarı-durağan modeli, kendi katsayılarıyla (2005b: C_T 1,2, C_R π, A 1,4, B 1,0, μ 0,2), sonsuz şerit: I* = 1,1 / 1,4 | çırpınır / takla atar | ±87° / 4 s'de 16 tur | — | — | tanım |
+| Suda düşen alüminyum levha, 19 cm × 0,81 mm, eni kalınlığının 14 katı (Andersen ve ark. 2005a, tablo 1): ortalama yana / aşağı hız, dönüş | 19,8 / 9,0 cm/s, 6,8 rad/s | 21,1 / 8,0 cm/s, 9,2 rad/s | — | +7 % / −11 %, +35 % | hızlar ±%20, dönüş −%20…+%60 |
+| Aynı levha, eni kalınlığının 8 katı, 60°'den: takla, ortalama yana hız ve dönüş | 15,9 cm/s, 14,5 rad/s | takla; 12,1 cm/s, 25,6 rad/s | — | −24 %, +77 % | takla; yana ±%30, dönüş ×1–2 |
+| A4 kâğıt (80 g/m²), 1,5 m: iniş süresi / düz düşen yaprağın son hızıyla (C_D 1,19) | ≥ 1,43 s | 1,63 s; 19°'ye kadar sallanır | — | — | 1,43–3 s |
 
 Stall'dan sonra kaldırma, Re'den neredeyse bağımsız bir doğruya (ayrılmış akış, derece başına ≈ 0,054) düşer; düşüş Re 1,6·10⁵'te bir dereceden kısa sürer, 10⁶'da birkaç dereceye yayılır. Model bu ikisini tablodan alır (`LeadingEdgeStall`); düşük hızda stall'a giren model uçak kaldırmanın çoğunu gerçekteki gibi birden kaybeder.
 
 İndüklenmiş sürüklemenin eliptik yükten fazlası dikdörtgen kanadın gerçek açıklık verimidir (e 0,95) ve kesit sürüklemesinin α ile artmasıdır. Eskiden her kanat tek bir e = 0,85 kullanıyordu; dikdörtgen AR 6 kanatta indüklenmiş sürükleme %12 fazlaydı.
 
-**Test, kaynak, koşullar ve geçerlilik:** `AeroWingTests`, `AirfoilValidationTests`, `FlexWingTests` ve uçuş testleri. Referanslar: Prandtl'ın taşıyıcı çizgi teorisi ve Glauert'ün seri çözümü, Sheldahl ve Klimas 1981 (SAND80-2114) NACA 0012 tabloları. Koşullar: açıklık oranı, hücum açısı ve Reynolds sayısı satırlarda. Geçerlilik: Re 8·10⁴–2·10⁶ ve 0–90° (tablonun kapsadığı); [Aerodinamik](../fizik/04-aerodinamik.md) bölümünün Sınırlar ve doğrulama kısmı.
+**Test, kaynak, koşullar ve geçerlilik:** `AeroWingTests`, `AirfoilValidationTests`, `FlexWingTests`, `PlateAeroTests` ve uçuş testleri. Referanslar: Andersen, Pesavento ve Wang 2005 (J. Fluid Mech. 541: düşen levhanın ölçümü ve yarı-durağan modeli), Prandtl'ın taşıyıcı çizgi teorisi ve Glauert'ün seri çözümü, Sheldahl ve Klimas 1981 (SAND80-2114) NACA 0012 tabloları. Koşullar: açıklık oranı, hücum açısı ve Reynolds sayısı satırlarda. Geçerlilik: Re 8·10⁴–2·10⁶ ve 0–90° (tablonun kapsadığı); [Aerodinamik](../fizik/04-aerodinamik.md) bölümünün Sınırlar ve doğrulama kısmı.
 
 ## 5. Akış (CFD, kafes Boltzmann)
 

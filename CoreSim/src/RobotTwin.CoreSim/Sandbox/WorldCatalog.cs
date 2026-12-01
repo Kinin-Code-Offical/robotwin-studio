@@ -48,6 +48,7 @@ namespace RobotTwin.CoreSim.Sandbox
             ("esnek-govdeler", WorldExamples.FlexShowcase),
             ("buhar-kapak", WorldExamples.SteamLid),
             ("sarkac", WorldExamples.Pendulum),
+            ("kagit-dusurme", WorldExamples.PaperDrop),   // [d20-1]
         };
 
         /// <summary>The app's templates the core cannot build yet: their layout reads a part's 3D model or lives in the app (0.10, api-sablon).</summary>

@@ -2245,7 +2245,7 @@ asamalar:
     tarih: 2026-12-01
   - id: h12
     baslik: Gözlem yöntemleri
-    ayrinti: 'PLC giriş/çıkışları ve değişkenleri, esnek gövde ağı ve gerilmesi, sıvı, buhar ve sıcaklık alanları, kablo durumu: plc.list/get/set, flex.list/get (sehim, moment, gerilmeler, akma, güvenlik, plastik mafsal, parçaların pozu ve gerilmesi), cable.list/get (akım, gerilim, ısı, yanma, fişler, halatın çekişi), thermal.list, liquid.list, vapour.get (buhar alanı parselleriyle). Parçanın içindeki sıcaklık alanı modelde yok (tek sıcaklık; e-render-fizik).'
+    ayrinti: 'PLC giriş/çıkışları ve değişkenleri, esnek gövde ağı ve gerilmesi, sıvı, buhar ve sıcaklık alanları, kablo durumu: plc.list/get/set, flex.list/get (sehim, moment, gerilmeler, akma, güvenlik, plastik mafsal, parçaların pozu ve gerilmesi), cable.list/get (akım, gerilim, ısı, yanma, fişler, halatın çekişi), thermal.list, liquid.list, vapour.get (buhar alanı parselleriyle). Parçanın içindeki sıcaklık alanı 1 Aralık''ta modele girdi (e-render-fizik); render''dakini analysis.heat_field okuyor.'
     alan: API ve Headless
     oncelik: P2
     durum: bitti
@@ -2384,7 +2384,7 @@ asamalar:
     kanit: tools/compare/*.py (6 betik); --perf-check ve --longrun bütün şablonlarda
   - id: d20-1
     baslik: A4 kâğıdın havada salınarak düşmesi
-    ayrinti: Esnek plaka ve hava var; kâğıt deneyi yok, çırpınma doğrulanmadı (§7). 0.10'un bitti ölçütündeki senaryo; ölçümle karşılaştırma Aşama 4.
+    ayrinti: 'Esnek plaka ve hava vardı; kâğıt deneyi yoktu, çırpınma doğrulanmamıştı (§7). 1 Aralık''ta düşen plaka modeli (Andersen, Pesavento ve Wang 2005, üç boyuta taşınmış; Mechanics/PlateAero): bağsız ince kutu ötelenmesinden ve dönüşünden kaldırma, açısına göre sürükleme, yüzünün basıncıyla sönen dönüş, taşıdığı hava ve kaldırma kuvvetiyle uçar. Modelin kendi katsayılarıyla sonsuz şerit makaledeki gibi çırpınır ve takla atar; suda düşen alüminyum levha ölçülen hızlarla %11 içinde çırpınır, ölçülen takla atan levha takla atar. A4 kâğıt düşürme şablonu (kagit-dusurme) 1,5 m''den 1,6 s''de iner. Kalan: kâğıdın esnekliği (bugün rijit plaka), deneyle karşılaştırma (Aşama 4).'
     alan: Deneyler
     oncelik: P1
     durum: kismen

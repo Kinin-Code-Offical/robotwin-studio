@@ -73,6 +73,25 @@ It is solved together with the section polars (a nonlinear $`C_l`$ into stall; P
 
 ![The motor glider climbing under power: its wings on the lifting line, the flight board keeping them level with the rudder](../../images/en/world-motor-glider-run.gif)
 
+## A falling plate: paper, a card, a sheet
+
+A thin box joined to nothing (its thickness under a quarter of its shorter side; not a wing) flies as a plate. A sheet of paper, a card and a loose plate are such boxes. The model is the quasi-steady model of Andersen, Pesavento and Wang (J. Fluid Mech. 541, 2005), taken to three dimensions. The plane through the plate's normal and its motion is the model's plane, with the chord along the motion and the span across it.
+
+- **Lift** comes from the circulation $`\Gamma = -C_T\,c\,u\,v/|V| + \tfrac12 C_R\,c^2\,\omega`$. The first term comes from its translation and stalls at high angles; the second comes from its own rotation and lifts a tumbling card. The force is $`\rho\,\Gamma`$ over the span, across the motion. $`C_T = 1.0`$ and $`C_R = 1.2`$ are the values fitted to the paper's experiment (1.0–1.4).
+- **Drag** acts against the motion: $`\tfrac12\rho A\,(C_D(0)\cos^2\alpha + C_D(\pi/2)\sin^2\alpha)\,|V|\,V`$. Edge-on it is the edge's pressure on a thick plate ($`1.1\,h/c`$; the paper's 0.08 and 0.13) and the faces' laminar friction on a thin one ($`2\cdot1.328/\sqrt{Re}`$).
+- **The rotation is damped** by the pressure on each patch of the face at its own normal speed, $`\tfrac12\rho\,C_D(\pi/2)\,|v_n|\,v_n`$. The uniform part gives no moment about the centre; the speed that the rotation varies across the face does.
+- **The fluid it carries** (Kirchhoff's added mass) is $`\alpha\,\rho\,\tfrac{\pi}{4}\,a^2 b`$ across its face (DNV-RP-C205: 0.579 for a square, 1 for an endless strip). The coupling force and the moment $`(M_a V) \times V`$ that turns the plate broadside to the flow come from it as well. The plate accelerates with that mass only while it flies; lying on something, its whole weight is there.
+- **Buoyancy**: the fluid it displaces lifts it.
+
+For a finite span, the translation's lift is cut by the lifting line's $`AR/(AR + 2)`$ (the attached flow of a glide). The rotation's lift is not: a short plate pitching through large angles keeps it in the vortices off its edges, and with that lift cut too an A4 sheet fell flat. The broadside drag follows Hoerner's table of aspect ratios (1.18 for a square, 2.0 for an endless strip).
+
+With the paper's own coefficients (C_T 1.2, C_R π, A 1.4, B 1.0, μ₁ = μ₂ = 0.2), an endless strip flutters at I* = 1.1 and tumbles at 1.4, as the paper's figure 3 shows. Against the measured aluminium plates falling in water (19 cm long, 0.81 mm thick):
+
+- The plate 14 times as wide as thick flutters. The model moves 21.1 cm/s sideways and 8.0 cm/s down (measured 19.8 and 9.0) and turns 35 % faster.
+- The plate 8 times as wide, released at 60°, tumbles. The model moves 12.1 cm/s sideways (measured 15.9).
+
+An A4 sheet (the **A4 kâğıt düşürme** template, A4 paper drop) comes down 1.5 m in 1.6 s, 0.2 s later than a sheet falling flat at its terminal speed, rocking by up to 19°.
+
 ## Propellers
 
 With the advance ratio $`J = V/(nD)`$ (fitted to the trends of the UIUC database, Brandt & Selig 2011):
@@ -91,7 +110,8 @@ Every propeller in a world uses this curve: thrust falls with the speed of the a
 
 ## Limits and validation
 
-- **Bodies that are not wings** only feel drag in the air: the force acts at the body's centre of mass, ½ρ·C_D·A·v² along the body's axes. There is no lift and no moment from a centre of pressure. A falling sheet of paper therefore falls flat and drifts; it does not flutter or tumble as a real sheet does (the lift and moment of a falling plate: Andersen, Pesavento and Wang 2005). A plate that should do so must be drawn as a wing.
+- **Bodies that are neither wings nor free plates** only feel drag in the air: the force acts at the body's centre of mass, ½ρ·C_D·A·v² along the body's axes. There is no lift and no moment from a centre of pressure. A thin plate joined into an assembly takes the assembly's drag.
+- **The falling plate** is quasi-steady: vortices hitting the plate's own wake and the delay of lift while it accelerates (Wagner) are not modelled. Its change from fluttering to tumbling is at a heavier plate than measured. A plate near that change has more than one motion: the aluminium plate 8 times as wide as thick rocks and turns over at times when released at 15°, and tumbles when released at 60°. How fast the tumbling one sinks hangs on its rotational lift (4–10 cm/s; measured 11.5). A flexible sheet's curling is not modelled yet: paper is a rigid plate.
 - **Real-time flight** uses the strip + lifting-line model above at every physics step. Not modelled: the propeller slipstream on the wing and tail, wing–body interference, flexible wings. The tail sees only the wing's downwash.
 - **3D flow (lattice-Boltzmann)** is solved only in the render, at a few instants of the recording (one per half second, at most six), and is not fed back into the flight. The solver is a D3Q19 lattice:
   - **Collision:** regularized BGK; the non-equilibrium part is rebuilt from its second moment. This stays stable down to a relaxation time τ → ½, so the flow is solved at the **real Reynolds number** (≈ 10⁵ on a 1 m model plane). Eddies smaller than a cell are represented by the Smagorinsky sub-grid model (LES, C = 0.17).

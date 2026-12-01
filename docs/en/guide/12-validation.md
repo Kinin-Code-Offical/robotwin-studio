@@ -204,12 +204,16 @@ Every other block of the stack is 2 mm off centre, so no interface is symmetric.
 | A flexible but stiff (12 mm steel) wing's lift against the same rigid wing (15 m/s, 5°) | 6.087 N | 6.088 N | +0.001 N | +0.02 % | ±1 % |
 | A 10 mm PLA wing's tip sag under its own lift, against the cantilever with those strip loads Σ Fᵢ·aᵢ²·(3L − aᵢ)/(6EI) | 9.03 mm | 8.98 mm | −0.05 mm | −0.6 % | ±5 % |
 | Model rocket Cd (OpenRocket class) | 0.5–0.7 | 0.64 | — | in range | 0.4–0.8 |
+| The falling plate's quasi-steady model with its own coefficients (2005b: C_T 1.2, C_R π, A 1.4, B 1.0, μ 0.2), an endless strip: I* = 1.1 / 1.4 | flutters / tumbles | ±87° / 16 turns in 4 s | — | — | definition |
+| An aluminium plate falling in water, 19 cm × 0.81 mm, 14 times as wide as thick (Andersen et al. 2005a, table 1): mean speed sideways / down, rotation | 19.8 / 9.0 cm/s, 6.8 rad/s | 21.1 / 8.0 cm/s, 9.2 rad/s | — | +7 % / −11 %, +35 % | speeds ±20 %, rotation −20…+60 % |
+| The same plate 8 times as wide, released at 60°: tumbling, mean speed sideways and rotation | 15.9 cm/s, 14.5 rad/s | tumbles; 12.1 cm/s, 25.6 rad/s | — | −24 %, +77 % | tumbles; sideways ±30 %, rotation ×1–2 |
+| An A4 sheet (80 g/m²), 1.5 m: the time to land / at the terminal speed of a sheet falling flat (C_D 1.19) | ≥ 1.43 s | 1.63 s; rocks by up to 19° | — | — | 1.43–3 s |
 
 Past the stall the lift falls onto a line almost independent of Re (the separated flow's, ≈ 0.054 per degree); the fall takes less than a degree at Re 1.6·10⁵ and spreads over a few degrees at 10⁶. The model takes both from the table (`LeadingEdgeStall`), so a model plane stalling at low speed loses most of its lift at once, as a real one does.
 
 The induced drag above elliptic loading is the rectangular wing's real span efficiency (e 0.95) and the section drag rising with α. Every wing used one e = 0.85 before; a rectangular AR 6 wing had 12 % too much induced drag.
 
-**Test, source, conditions and validity:** `AeroWingTests`, `AirfoilValidationTests`, `FlexWingTests` and the flight tests. References: Prandtl's lifting-line theory and Glauert's series solution, the NACA 0012 tables of Sheldahl and Klimas 1981 (SAND80-2114). Conditions: aspect ratio, angle of attack and Reynolds number in the rows. Validity: Re 8·10⁴–2·10⁶ and 0–90° (what the table covers); the Limits and validation part of [Aerodynamics](../physics/04-aerodynamics.md).
+**Test, source, conditions and validity:** `AeroWingTests`, `AirfoilValidationTests`, `FlexWingTests`, `PlateAeroTests` and the flight tests. References: Andersen, Pesavento and Wang 2005 (J. Fluid Mech. 541: falling plates measured and their quasi-steady model), Prandtl's lifting-line theory and Glauert's series solution, the NACA 0012 tables of Sheldahl and Klimas 1981 (SAND80-2114). Conditions: aspect ratio, angle of attack and Reynolds number in the rows. Validity: Re 8·10⁴–2·10⁶ and 0–90° (what the table covers); the Limits and validation part of [Aerodynamics](../physics/04-aerodynamics.md).
 
 ## 5. Flow (CFD, lattice Boltzmann)
 

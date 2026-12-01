@@ -163,6 +163,7 @@ namespace RobotTwin.CoreSim.Sandbox
             p.Sdk = RobotTwin.CoreSim.Sdk.WorldSdkRuntime.Attach(world, p, circuit);   // [sdk] environment, force fields, behaviours
             p.BuildWings();   // [aero] lifting surfaces replace the generic drag the environment just gave every body (Sandbox/WorldPhysics.Wings.cs)
             p.ShieldEnclosedDrag();   // [drag] parts inside a closed shell are out of the airflow (Sandbox/WorldPhysics.Drag.cs)
+            p.BuildPlates();   // [d20-1] a free thin plate falls as a plate does (Sandbox/WorldPhysics.Plates.cs)
             p.ApplyLaunches(world);   // [aero] hand-launched aircraft
             p.BuildThermal(world);   // [thermal] part temperatures, softening, melting (Sandbox/WorldPhysics.Thermal.cs)
             p.BuildGas(world);   // [gas] pressure vessels, propellant grains, nozzles, water (Sandbox/WorldPhysics.Gas.cs)

@@ -73,6 +73,25 @@ Denklem kesitin kutup eğrisiyle birlikte (tutunma kaybında doğrusal olmayan $
 
 ![Motorlu planör güç altında tırmanıyor: kanatlar taşıyıcı çizgiyle, uçuş kartı yön dümeniyle kanatları düz tutuyor](../images/world-motor-glider-run.gif)
 
+## Düşen plaka: kâğıt, kart, levha
+
+Hiçbir parçaya bağlı olmayan ince bir kutu (kalınlığı kısa kenarının dörtte birinden az; kanat değil) havada plaka gibi uçar. Bir kâğıt yaprağı, bir kart, serbest bir levha böyledir. Model Andersen, Pesavento ve Wang'ın (J. Fluid Mech. 541, 2005) yarı-durağan modelidir, üç boyuta taşınmıştır. Plakanın normali ile hareketinin oluşturduğu düzlem modelin düzlemidir; veter hareket yönünde, açıklık ona dik yöndedir.
+
+- **Kaldırma** dolaşımdan gelir: $`\Gamma = -C_T\,c\,u\,v/|V| + \tfrac12 C_R\,c^2\,\omega`$. Birinci terim ötelenmeden gelir ve büyük açıda tutunmayı kaybeder; ikincisi plakanın kendi dönüşünden gelir ve takla atan kartı kaldırır. Kuvvet $`\rho\,\Gamma`$ çarpı açıklıktır ve harekete diktir. $`C_T = 1{,}0`$ ve $`C_R = 1{,}2`$, makalenin deneyine uydurulmuş değerlerdir (1,0–1,4).
+- **Sürükleme** harekete karşıdır: $`\tfrac12\rho A\,(C_D(0)\cos^2\alpha + C_D(\pi/2)\sin^2\alpha)\,|V|\,V`$. Yandan sürükleme kalın plakada kenarın basıncıdır ($`1{,}1\,h/c`$; makalenin 0,08 ve 0,13'ü), ince plakada yüzlerin laminer sürtünmesidir ($`2\cdot1{,}328/\sqrt{Re}`$).
+- **Dönüşün sönümü**: yüzün her parçası kendi normal hızıyla bastırılır, $`\tfrac12\rho\,C_D(\pi/2)\,|v_n|\,v_n`$. Düzgün kısım merkezde moment vermez, dönüşün yüz boyunca değişen hızı verir.
+- **Taşıdığı akışkan** (Kirchhoff'un eklenmiş kütlesi): yüzüne dik yönde $`\alpha\,\rho\,\tfrac{\pi}{4}\,a^2 b`$ (DNV-RP-C205: karede 0,579, sonsuz şeritte 1). Bağlaşım kuvveti ile plakayı akışa yüzünü dönmeye zorlayan $`(M_a V) \times V`$ momenti de buradan gelir. Plaka yalnız uçarken bu kütleyle ivmelenir; bir şeyin üstünde yatarken bütün ağırlığı oradadır.
+- **Kaldırma kuvveti**: yerinden ettiği akışkan onu kaldırır.
+
+Sonlu açıklık için: ötelenmenin kaldırması taşıyıcı çizginin $`AR/(AR + 2)`$ eğimiyle düşer (süzülmenin bağlı akışı). Dönüşün kaldırması düşmez: büyük açılarda dönen kısa plaka onu kenarlarından kopan girdaplarda tutar, onu da düşürünce A4 kâğıt düz düştü. Yüzüne dik sürükleme Hoerner'in açıklık oranı tablosundandır (karede 1,18, sonsuz şeritte 2,0).
+
+Modelin kendi makalesindeki katsayılarla (C_T 1,2, C_R π, A 1,4, B 1,0, μ₁ = μ₂ = 0,2) sonsuz şerit I* = 1,1'de çırpınır, 1,4'te takla atar; makalenin 3. şekli de böyledir. Suda düşen alüminyum levhaların ölçümüne (19 cm boy, 0,81 mm kalınlık) göre:
+
+- Eninin 14'te biri kalınlıktaki levha çırpınır. Model yana 21,1, aşağı 8,0 cm/s gider (ölçülen 19,8 ve 9,0) ve %35 hızlı döner.
+- 8'de biri kalınlıktaki, 60°'den bırakılan levha takla atar. Model yana 12,1 cm/s gider (ölçülen 15,9).
+
+A4 kâğıt (**A4 kâğıt düşürme** şablonu) 1,5 m'den 1,6 s'de iner: düz düşen bir yaprağın son hızından 0,2 s geç, 19°'ye kadar sallanarak.
+
 ## Pervaneler
 
 İlerleme oranı $`J = V/(nD)`$ ile (UIUC veritabanı eğilimlerine uyum, Brandt & Selig 2011):
@@ -90,7 +109,8 @@ Dünyadaki her pervane bu eğriyi kullanır: itki, pervaneye eksenden giren hava
 
 ## Sınırlar ve doğrulama
 
-- **Kanat olmayan gövdeler** havada yalnız sürüklenir: kuvvet gövdenin kütle merkezine, gövde eksenleri boyunca ½ρ·C_D·A·v² olarak gelir. Kaldırma ve basınç merkezinin momenti yoktur. Bu yüzden düşen bir kâğıt yaprağı düz düşer ve kayar; gerçek yaprak gibi çırpınmaz ya da takla atmaz (düşen levhanın kaldırması ve momenti: Andersen, Pesavento ve Wang 2005). Bunu isteyen levha kanat olarak çizilmeli.
+- **Kanat ve serbest plaka olmayan gövdeler** havada yalnız sürüklenir: kuvvet gövdenin kütle merkezine, gövde eksenleri boyunca ½ρ·C_D·A·v² olarak gelir. Kaldırma ve basınç merkezinin momenti yoktur. Bir montaja bağlı ince levha montajın sürüklemesini alır.
+- **Düşen plaka** yarı-durağandır: girdapların plakanın kendi izine çarpması ve hızlanırken kaldırmanın gecikmesi (Wagner) yoktur. Çırpınmadan taklaya geçiş ölçülenden ağır plakadadır. Geçişe yakın plakanın birden çok hareketi vardır: 8'de biri kalınlıktaki alüminyum levha 15°'den bırakılınca sallanıp arada döner, 60°'den takla atar. Takla atanın batma hızı dönüş kaldırmasına çok bağlıdır (4–10 cm/s, ölçülen 11,5). Esnek kâğıdın kıvrılması henüz yoktur: kâğıt rijit plakadır.
 - **Gerçek zamanlı uçuş** her fizik adımında yukarıdaki şerit + kaldırma çizgisi modeliyle hesaplanır. Modellenmeyenler: pervane rüzgârının (slipstream) kanada ve kuyruğa etkisi, gövde–kanat girişimi, esnek kanat. Kuyruk yalnızca kanadın aşağı akışını görür.
 - **3B akış (lattice-Boltzmann)** yalnızca render'da, kaydın birkaç anında (her yarım saniyeye bir an, en çok altı) çözülür ve uçuşa geri beslenmez. Çözücü D3Q19 kafesidir:
   - **Çarpışma:** düzenlenmiş (regularized) BGK; dengesiz kısım ikinci momentinden yeniden kurulur. Bu, gevşeme süresi τ → ½'ye kadar kararlıdır, böylece akış **gerçek Reynolds sayısında** çözülür (1 m'lik model uçakta ≈ 10⁵). Hücreden küçük girdaplar Smagorinsky alt ızgara modeliyle (LES, C = 0,17) temsil edilir.

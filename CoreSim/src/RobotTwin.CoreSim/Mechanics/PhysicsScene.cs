@@ -518,6 +518,7 @@ namespace RobotTwin.CoreSim.Mechanics
 
         private BodyState[] _state = new BodyState[16];
         private Contact[] _contacts = new Contact[64];
+        private bool[] _touched = Array.Empty<bool>();   // [d20-1] the bodies a contact held at the last substep
         private int _contactCount;
         private Row[] _rows = new Row[32];
         private int _rowCount;
@@ -872,6 +873,23 @@ namespace RobotTwin.CoreSim.Mechanics
                     p.Apply(this, h);
 
             bool air = AirDensity > 0;
+            // [d20-1] a plate carries the air along only in flight: one that rested on something at the last substep feels its
+            // whole weight against what holds it (its added mass would have taken two thirds of a sheet's off the table)
+            bool plates = false;
+            if (air)
+                for (int i = 0; i < count && !plates; i++)
+                    plates = Bodies[i].Plate != null;
+            if (plates)
+            {
+                if (_touched.Length < count) _touched = new bool[Math.Max(count, 2 * _touched.Length)];
+                Array.Clear(_touched, 0, _touched.Length);
+                for (int k = 0; k < _contactCount; k++)
+                {
+                    if (_contacts[k].A >= 0 && _contacts[k].A < count) _touched[_contacts[k].A] = true;
+                    if (_contacts[k].B >= 0 && _contacts[k].B < count) _touched[_contacts[k].B] = true;
+                }
+            }
+
             for (int i = 0; i < count; i++)
             {
                 var b = Bodies[i];
@@ -884,7 +902,8 @@ namespace RobotTwin.CoreSim.Mechanics
 
                 b.Force += b.ExternalForce + g * b.Mass;
                 b.Torque += b.ExternalTorque;
-                if (air && b.HasDrag)
+                if (air && b.Plate != null) b.Plate.Apply(b, AirDensity, WindAt(b.Position), g);   // [d20-1] a free thin plate (Mechanics/PlateAero.cs)
+                else if (air && b.HasDrag)
                 {
                     var rel = b.Velocity - WindAt(b.Position);
                     double sp = rel.Length;
@@ -899,6 +918,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     }
                 }
 
+                if (plates && b.Plate != null && !_touched[i]) b.Plate.Inertial(b, AirDensity);   // [d20-1] felt with the air it carries
                 _state[i].V0 = b.Velocity;   // [phys] before this substep's forces (a welded group's is set with its own)
                 _state[i].W0 = b.AngularVelocity;
                 if (!InWeldGroup(i)) b.IntegrateVelocity(h);

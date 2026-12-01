@@ -159,7 +159,7 @@ total time gives the same poses however it is cut into calls.
 
 * **World** (`.rwworld`, or `example` with the name of one of the World page's ready-made worlds): sandbox worlds of the
   World page. Objects have ids `O1`, `O2` …; components with a moving port (motor shaft, servo horn) are actuators; boards
-  are programmable. The names are the app's template names: `servo-arm`, `z-axis`, `car`, `factory-cell`, `scara-cell`, `esp32-quad`, `shell-box`, `motor-glider`, `glider`, `esp32-mdns`, `esp32-internet`, `hydraulic-press`, `esp32-espnow`, `esp32-neopixel`, `trafik-isigi`, `ps5-car`, `kapali-gezgin`, `ps5-plane`, `water-rocket`, `sugar-motor`, `solid-rocket`, `surfaces`, `containers`, `su-bardagi`, `esnek-govdeler`, `buhar-kapak`, `sarkac`; `hello` lists them. A few
+  are programmable. The names are the app's template names: `servo-arm`, `z-axis`, `car`, `factory-cell`, `scara-cell`, `esp32-quad`, `shell-box`, `motor-glider`, `glider`, `esp32-mdns`, `esp32-internet`, `hydraulic-press`, `esp32-espnow`, `esp32-neopixel`, `trafik-isigi`, `ps5-car`, `kapali-gezgin`, `ps5-plane`, `water-rocket`, `sugar-motor`, `solid-rocket`, `surfaces`, `containers`, `su-bardagi`, `esnek-govdeler`, `buhar-kapak`, `sarkac`, `kagit-dusurme`; `hello` lists them. A few
   templates are still built only in the app (their layout reads a part's 3D model); loading one says so.
 * **Vehicle** (`.rwproj` with a Montaj-page assembly, or `example: "line-follower" | "obstacle-avoider" | "quadcopter"`):
   the robot car / quadcopter of the schematic simulation with its arena. The body is object `vehicle`;

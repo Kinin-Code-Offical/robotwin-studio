@@ -154,6 +154,12 @@ namespace RobotTwin.CoreSim.Mechanics
             return new Vec3(r[0], r[1], r[2]);
         }
 
+        /// <summary>
+        /// [d20-1] A thin plate flying free in the air (a sheet of paper, a card): its lift, drag, damping, added mass and
+        /// buoyancy are this model's instead of the generic drag; null for any other body.
+        /// </summary>
+        public PlateAero? Plate { get; set; }
+
         public bool HasDrag => DirectionalDrag
             ? DragForward.LengthSquared > 0 || DragBackward.LengthSquared > 0
             : _dragArea.X > 0 || _dragArea.Y > 0 || _dragArea.Z > 0;
