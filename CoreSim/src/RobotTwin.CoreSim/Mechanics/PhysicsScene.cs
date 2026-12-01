@@ -984,6 +984,7 @@ namespace RobotTwin.CoreSim.Mechanics
             Soft(Math.Min(JointHertz * _clock, 0.25 / h), JointDampingRatio, h, out double jBias, out double jMass, out double jImp);
 
             BuildIslands();   // [islands] Mechanics/PhysicsScene.Islands.cs
+            BuildJointChains();   // [d2-1] joints held together through their bodies: one system each (Mechanics/PhysicsScene.JointChains.cs)
             _pass = (h, cBias, cMass, cImp, jBias, jMass, jImp);
             if (_islandCount < 2) IterateIsland(-1);
             else ForIslands(_iterate ??= IterateIsland);
@@ -1024,6 +1025,7 @@ namespace RobotTwin.CoreSim.Mechanics
             IntegrateWeldPositions(h);   // [weld]
 
             TurnJointArms();   // [solver] the relaxation solves where the anchors are now
+            RefactorJointChains();   // [d2-1] with the arms turned
             if (_islandCount < 2) RelaxIsland(-1);
             else ForIslands(_relax ??= RelaxIsland);
             for (int i = 0; i < _rowCount; i++) Joints[_rows[i].Joint].Impulse[_rows[i].Slot] = _rows[i].Acc;   // [solver] the rows' impulses back to their joints
@@ -2438,7 +2440,16 @@ namespace RobotTwin.CoreSim.Mechanics
             var order = island < 0 ? _rowPassAll : _islRowPassIndex;
             for (int t = rf; t < rt; t++)
             {
-                ref var r = ref _rows[order[t]];
+                int ri = order[t];
+                if (_jointChainCount > 0 && _jointChainOfRow[ri] >= 0)
+                {
+                    // [d2-1] a chain's rigid rows: its leader's turn solves them all, with its point blocks
+                    var chain = _jointChains[_jointChainOfRow[ri]];
+                    if (chain.Leader == ri) SolveJointChain(chain, useBias, biasRate, massScale, impulseScale);
+                    continue;
+                }
+
+                ref var r = ref _rows[ri];
                 ref var sc = ref _state[r.C];
                 double cdot = r.LC.Dot(sc.V) + r.AC.Dot(sc.W);
                 if (r.P >= 0)
@@ -2504,7 +2515,15 @@ namespace RobotTwin.CoreSim.Mechanics
             var (pf, pt, pi) = IslandRange(island, _pointCount, _islPointStart, _islPointIndex);
             for (int t = pf; t < pt; t++)
             {
-                ref var pr = ref _points[pi == null ? t : pi[t]];
+                int ti = pi == null ? t : pi[t];
+                if (_jointChainCount > 0 && _jointChainOfPoint[ti] >= 0)
+                {
+                    var chain = _jointChains[_jointChainOfPoint[ti]];   // [d2-1] a chain of ball joints is led by a point block
+                    if (chain.Leader == -(1 + 3 * ti)) SolveJointChain(chain, useBias, biasRate, massScale, impulseScale);
+                    continue;
+                }
+
+                ref var pr = ref _points[ti];
                 var j = Joints[pr.Joint];
                 ref var sc = ref _state[pr.C];
                 var cdot = sc.V + sc.W.Cross(pr.RC);

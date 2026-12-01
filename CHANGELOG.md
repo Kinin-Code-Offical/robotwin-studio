@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Joint chains are solved as one system:** the rigid rows of joints joined through their bodies (a robot's arm, a chain of links, a weight hanging from light links) are one banded system each pass (K = J·M⁻¹·Jᵀ ordered along the chain, banded Cholesky), so each joint is as stiff as the chain it holds back. A weight hanging from two 10 g links opens their hinges 0.004 mm at every ratio from 1:1 to 100 000:1 (one by one it was 8.8 mm at 1000:1, and 17 000:1 broke the solver); swinging from 60° at 1000:1 it loses 0.26 % of its energy in 2 s instead of 82 %. A closed loop (a parallelogram, a delta robot's arms, a shaft in two bearings) is solved too: the factor leaves out each row the others already hold, judged on the geometry whatever the masses. A flexible body's own joints are solved as before. The pendulum template's golden trace was recorded again (its period moved by about 0.02 %, theory 1.1091 s).
 - **Analysis events in English:** `analysis.events` and the JSON export give each event's English message (`message`), its Turkish one (`message_tr`) and its number (`value`: an impact's force, a part's temperature …); a saved render keeps them.
 
 ## [0.10.0] - 2026-12-01 (Early access)

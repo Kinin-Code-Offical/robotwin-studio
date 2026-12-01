@@ -56,7 +56,9 @@ Every feature stands in one of three states. **Validated:** compared with proble
 | Off-centre hit: momentum and angular momentum | conserved | 3·10⁻¹⁶ (‖L‖ 0.225) | — | ≈0 | 1 % |
 | Free box about its middle axis (Dzhanibekov): it flips, ‖L‖ over 6 s | conserved | −0.14 %, direction 0.02° | — | −0.14 % | ±2 %, 1° |
 | A free box spinning about its major axis, 120 s: ‖L‖ / energy | conserved | −0.001 % / −0.004 % | — | — | ±0.5 % / ±1 % |
-| A weight hung from two hinged 10 g links, 2 s: how far the joints open at rest (1:1 / 100:1 / 1000:1) | 0 | 0.017 / 0.87 / 8.8 mm | — | — | 0.05 / 1 / 10 mm |
+| A weight hung from two hinged 10 g links, 2 s: how far the joints open at rest (1:1 / 100:1 / 1000:1 / 17 000:1 / 100 000:1; the joint chain one system) | 0 | 0.0043 mm at every ratio (one by one: 0.017 / 0.87 / 8.8 mm; 17 000:1 broke) | +0.0043 mm | — | 0.01 mm |
+| The same 1000:1 weight let go from 60°, 2 s: the hinges' largest opening / the swing's energy change | 0 / 0 | 0.030 mm / −0.26 % (one by one: 18 mm / −82 %) | — | −0.26 % | 0.05 mm / −0.5 … +0.1 % |
+| A 10 kg bar on two 10 g cranks (a parallelogram, a closed loop), from 45°, 2 s: the hinges' opening / the bar's tilt / energy | 0 / 0 / 0 | 0.0072 mm / 0.0000° / −0.11 % (one by one: 3.8 mm / −21 %) | — | −0.11 % | 0.05 mm / 0.01° / −1 … +0.1 % |
 | 1 / 10 / 100 g, a block's slide down a 30° wooden slope / theory | 1 | 1.0000 / 0.9993 / 1.0000 | — | at most −0.07 % | ±2 % |
 | 1 / 10 / 100 g, a steel block's stopping distance on concrete / theory (from 1.5·√k m/s) | 1 | 0.9985 / 0.9987 / 0.9985 | — | at most −0.15 % | ±2 % |
 | 1 / 10 / 100 g, five stacked wooden cubes, 1 s: drift; how far they press into each other | 0 | 0.005 / 0.004 / 0.005 mm; 0.027 / 0.028 / 0.028 mm | — | — | 1 mm; 0.05 mm |

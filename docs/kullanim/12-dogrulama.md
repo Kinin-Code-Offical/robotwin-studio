@@ -57,7 +57,9 @@ Her özellik üç durumdan birindedir. **Doğrulandı:** sonucu bilinen probleml
 | Serbest kutu ara ekseninde (Dzhanibekov): devrilir, ‖L‖ 6 s'de | korunur | −0,14 %, yönü 0,02° | — | −0,14 % | ±2 %, 1° |
 | Aynı kutunun dönme enerjisi, 6 s | korunur | −0,29 % | — | −0,29 % | ±3 % |
 | Büyük ekseninde dönen serbest kutu, 120 s: ‖L‖ / enerji | korunur | −0,001 % / −0,004 % | — | — | ±0,5 % / ±1 % |
-| 10 g'lık iki menteşeli halkadan asılı yük, 2 s: eklemlerin dururken açılması (1:1 / 100:1 / 1000:1) | 0 | 0,017 / 0,87 / 8,8 mm | — | — | 0,05 / 1 / 10 mm |
+| 10 g'lık iki menteşeli halkadan asılı yük, 2 s: eklemlerin dururken açılması (1:1 / 100:1 / 1000:1 / 17 000:1 / 100 000:1; eklem zinciri tek sistem) | 0 | 0,0043 mm her oranda (tek tek: 0,017 / 0,87 / 8,8 mm; 17 000:1 bozuluyordu) | +0,0043 mm | — | 0,01 mm |
+| Aynı 1000:1 yük 60°'den bırakılınca 2 s: menteşelerin en çok açılması / salınım enerjisinin değişimi | 0 / 0 | 0,030 mm / −%0,26 (tek tek: 18 mm / −%82) | — | −%0,26 | 0,05 mm / −%0,5 … +%0,1 |
+| 10 g'lık iki krank üstünde 10 kg'lık çubuk (paralelkenar, kapalı döngü), 45°'den 2 s: menteşelerin açılması / çubuğun eğilmesi / enerji | 0 / 0 / 0 | 0,0072 mm / 0,0000° / −%0,11 (tek tek: 3,8 mm / −%21) | — | −%0,11 | 0,05 mm / 0,01° / −%1 … +%0,1 |
 | 1 / 10 / 100 g, 30° ahşap eğimde kayma ivmesi / teori | 1 | 1,0000 / 0,9993 / 1,0000 | — | en çok −0,07 % | ±2 % |
 | 1 / 10 / 100 g, çelik bloğun betonda durma yolu / teori (1,5·√k m/s'den) | 1 | 0,9985 / 0,9987 / 0,9985 | — | en çok −0,15 % | ±2 % |
 | 1 / 10 / 100 g, beş ahşap küplü yığın, 1 s: kayma; küplerin birbirine basması | 0 | 0,005 / 0,004 / 0,005 mm; 0,027 / 0,028 / 0,028 mm | — | — | 1 mm; 0,05 mm |

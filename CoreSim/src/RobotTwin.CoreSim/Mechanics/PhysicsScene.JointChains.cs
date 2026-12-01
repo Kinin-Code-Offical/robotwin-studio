@@ -1,0 +1,510 @@
+using System;
+using System.Collections.Generic;
+
+namespace RobotTwin.CoreSim.Mechanics
+{
+    public sealed partial class PhysicsScene
+    {
+        /// <summary>
+        /// [d2-1] Joints joined through the bodies they hold (a robot's arm, a chain of links, a weight hanging from light
+        /// links) have their rigid rows (the anchors held together, the turns a hinge or a weld forbids) solved as one system
+        /// each pass, not one after the other. One after the other, a joint's give under load was its light link's
+        /// effective mass × ω² (the soft step's stiffness), however heavy what it carried: a weight a thousand times its two
+        /// links' mass opened their hinges by 8.8 mm, and more passes did not help. Solved together, each joint is as stiff
+        /// as the whole chain it holds back. K = J M⁻¹ Jᵀ over the rows is banded (rows ordered along the chain,
+        /// Cuthill–McKee), factored once a substep and again after the arms turn (banded Cholesky, n·b²) and solved each pass
+        /// (n·b). Limits, drives, springs and friction stay rows of their own; a flexible body's material (a hard point) is
+        /// solved one by one as before. A closed loop (a parallelogram linkage, a delta robot's arms) holds some of its units
+        /// twice: K is singular there, and the factor leaves out each unit the units before it already hold (its pivot only
+        /// rounding), as a rank-revealing factor does; the rest hold it.
+        /// </summary>
+        private sealed class JointChain
+        {
+            // a unit: a row of _rows (≥ 0), or one axis of a point block, −(1 + 3·point + axis)
+            public int[] Units = Array.Empty<int>();
+            public int Count, Band, Leader;   // the leader: the unit whose turn in a pass solves the whole chain
+            public double[] Factor = Array.Empty<double>();   // lower band, unit i's [i − Band … i] at i·(Band + 1)
+            public double[] R = Array.Empty<double>(), X = Array.Empty<double>();
+
+            /// <summary>Units another set of units already holds (a closed loop's): left out of the system.</summary>
+            public bool[] Dropped = Array.Empty<bool>();
+        }
+
+        /// <summary>Joints joined through a moving body are solved together from this many (a large number turns it off).</summary>
+        internal int JointChainsFrom { get; set; } = 2;
+
+        /// <summary>Largest n·b² a joint chain's factor may cost; beyond it its joints are solved one by one.</summary>
+        private const double JointChainWork = 4e6;
+
+        private readonly List<JointChain> _jointChains = new List<JointChain>();
+        private int _jointChainCount;
+        private int[] _jointChainOfRow = new int[8], _jointChainOfPoint = new int[8];
+        private long _jointChainSignature;
+        private bool _jointChainKnown;
+        private readonly List<int> _jointUnits = new List<int>();
+
+        /// <summary>[d2-1] How many joint chains this substep solves as one (for tests and the profiler).</summary>
+        internal int JointChains => _jointChainCount;
+
+        private bool Chained(ref Row r) => r.Type == RowType.Equality && !Joints[r.Joint].HardPoint && Moves(r.P) | Moves(r.C);
+
+        private bool Chained(ref PointRow p) => !Joints[p.Joint].HardPoint && Moves(p.P) | Moves(p.C);
+
+        /// <summary>Finds the chains among this substep's joint rows and factors each one's system (after the islands, which set the rows' unit responses).</summary>
+        private void BuildJointChains()
+        {
+            FindJointChains();
+            if (_jointChainCount == 0) return;
+            // A hinge's limit, drive or spring is solved on its own point's manifold (a Schur mass and a compensating push on
+            // the point). Where the point is a chain's, the chain holds it each pass: the row is a plain one. Kept, a loop
+            // that left the point out (the shaft's other bearing holds it) took the row's push and gave it back: a pinion
+            // driven at its speed rolled its cart 5 % too far.
+            for (int i = 0; i < _rowCount; i++)
+            {
+                ref var r = ref _rows[i];
+                if (r.PointPlus1 <= 0 || _jointChainOfPoint[r.PointPlus1 - 1] < 0) continue;
+                r.PointPlus1 = 0;
+                r.Mass = RowMass(r.P, r.C, r.LP, r.AP, r.LC, r.AC);
+            }
+        }
+
+        private void FindJointChains()
+        {
+            if (_jointChainOfRow.Length < _rowCount) _jointChainOfRow = new int[2 * _rowCount];
+            if (_jointChainOfPoint.Length < _pointCount) _jointChainOfPoint = new int[2 * _pointCount];
+            for (int i = 0; i < _rowCount; i++) _jointChainOfRow[i] = -1;
+            for (int i = 0; i < _pointCount; i++) _jointChainOfPoint[i] = -1;
+            if (JointChainsFrom < 2 || _rowCount + _pointCount == 0)
+            {
+                _jointChainCount = 0;
+                return;
+            }
+
+            // the units: every rigid row and every axis of a point block, of a joint that is not a flexible body's material
+            var units = _jointUnits;
+            units.Clear();
+            for (int i = 0; i < _rowCount; i++)
+                if (Chained(ref _rows[i])) units.Add(i);
+            for (int t = 0; t < _pointCount; t++)
+                if (Chained(ref _points[t]))
+                    for (int a = 0; a < 3; a++) units.Add(-(1 + 3 * t + a));
+
+            // [perf] the same units on the same bodies as the last substep: the same chains, only K changed (the bodies turned)
+            long signature = units.Count;
+            foreach (int u in units)
+            {
+                UnitBodies(u, out int p, out int c);
+                signature = (signature * 1000003 + u) * 1000003 + ((p + 2) * 65537 + c) * 4 + (Moves(p) ? 2 : 0) + (Moves(c) ? 1 : 0);
+            }
+
+            if (signature == _jointChainSignature && _jointChainKnown)
+            {
+                bool all = true;
+                for (int k = 0; k < _jointChainCount && all; k++) all = FactorJointChain(_jointChains[k]);
+                if (all)
+                {
+                    for (int k = 0; k < _jointChainCount; k++) Mark(_jointChains[k]);
+                    return;
+                }
+            }
+
+            _jointChainSignature = signature;
+            _jointChainKnown = true;
+            _jointChainCount = 0;
+            if (units.Count < 2) return;
+
+            // units by the moving bodies they act on: two units on one such body are coupled
+            var unitsOf = new Dictionary<int, List<int>>();
+            for (int k = 0; k < units.Count; k++)
+            {
+                UnitBodies(units[k], out int p, out int c);
+                if (Moves(p)) Add(p, k);
+                if (Moves(c)) Add(c, k);
+            }
+
+            void Add(int body, int k)
+            {
+                if (!unitsOf.TryGetValue(body, out var list)) unitsOf[body] = list = new List<int>(6);
+                list.Add(k);
+            }
+
+            var near = new List<int>?[units.Count];
+            List<int> Near(int k)
+            {
+                if (near[k] != null) return near[k]!;
+                var result = new List<int>();
+                UnitBodies(units[k], out int p, out int c);
+                foreach (int body in new[] { p, c })
+                {
+                    if (!Moves(body)) continue;
+                    foreach (int other in unitsOf[body])
+                        if (other != k && !result.Contains(other)) result.Add(other);
+                }
+
+                result.Sort();
+                return near[k] = result;
+            }
+
+            var seen = new bool[units.Count];
+            var queue = new List<int>();
+            for (int start = 0; start < units.Count; start++)
+            {
+                if (seen[start]) continue;
+                var component = new List<int>();
+                var stack = new Stack<int>();
+                stack.Push(start);
+                seen[start] = true;
+                while (stack.Count > 0)
+                {
+                    int k = stack.Pop();
+                    component.Add(k);
+                    foreach (int m in Near(k))
+                    {
+                        if (seen[m]) continue;
+                        seen[m] = true;
+                        stack.Push(m);
+                    }
+                }
+
+                // how many joints it holds together: one joint's rows stay its own (its point block and turns as before)
+                var joints = new HashSet<int>();
+                foreach (int k in component) joints.Add(UnitJoint(units[k]));
+                if (joints.Count < JointChainsFrom) continue;
+
+                // Cuthill–McKee from a unit with the fewest neighbours (a chain's free end)
+                int first = component[0], fewest = int.MaxValue;
+                foreach (int k in component)
+                {
+                    int d = Near(k).Count;
+                    if (d < fewest || (d == fewest && k < first))
+                    {
+                        fewest = d;
+                        first = k;
+                    }
+                }
+
+                var placed = new Dictionary<int, int>(component.Count);
+                queue.Clear();
+                queue.Add(first);
+                placed[first] = 0;
+                for (int q = 0; q < queue.Count; q++)
+                {
+                    var next = new List<int>(Near(queue[q]));
+                    next.Sort((a, b) =>
+                    {
+                        int byDegree = Near(a).Count.CompareTo(Near(b).Count);
+                        return byDegree != 0 ? byDegree : a.CompareTo(b);
+                    });
+                    foreach (int k in next)
+                    {
+                        if (placed.ContainsKey(k)) continue;
+                        placed[k] = queue.Count;
+                        queue.Add(k);
+                    }
+                }
+
+                int n = queue.Count, band = 0;
+                for (int i = 0; i < n; i++)
+                    foreach (int k in Near(queue[i]))
+                        band = Math.Max(band, Math.Abs(placed[k] - i));
+
+                if ((double)n * band * band > JointChainWork) continue;
+                var chain = NextJointChain(n, band);
+                int leaderRow = int.MaxValue, leaderPoint = int.MaxValue;
+                for (int i = 0; i < n; i++)
+                {
+                    int u = units[queue[i]];
+                    chain.Units[i] = u;
+                    if (u >= 0) leaderRow = Math.Min(leaderRow, u);
+                    else leaderPoint = Math.Min(leaderPoint, (-u - 1) / 3);
+                }
+
+                // the first rigid row in the pass's order, or (a chain of ball joints) its first point block
+                chain.Leader = leaderRow != int.MaxValue ? leaderRow : -(1 + 3 * leaderPoint);
+                if (!FactorJointChain(chain))
+                {
+                    _jointChainCount--;   // nothing left once the repeats are out: its rows one by one
+                    continue;
+                }
+
+                Mark(chain);
+            }
+
+            void Mark(JointChain ch)
+            {
+                int index = _jointChains.IndexOf(ch);
+                for (int i = 0; i < ch.Count; i++)
+                {
+                    int u = ch.Units[i];
+                    if (u >= 0) _jointChainOfRow[u] = index;
+                    else _jointChainOfPoint[(-u - 1) / 3] = index;
+                }
+            }
+        }
+
+        /// <summary>[d2-1] The chains' systems again with the arms where they are now (before the relaxation).</summary>
+        private void RefactorJointChains()
+        {
+            for (int k = 0; k < _jointChainCount; k++)
+            {
+                var ch = _jointChains[k];
+                if (FactorJointChain(ch)) continue;
+                // nothing left of it (cannot happen while one unit stands): its rows one by one for the relaxation
+                for (int i = 0; i < ch.Count; i++)
+                {
+                    int u = ch.Units[i];
+                    if (u >= 0) _jointChainOfRow[u] = -1;
+                    else _jointChainOfPoint[(-u - 1) / 3] = -1;
+                }
+
+                ch.Count = 0;
+            }
+        }
+
+        private JointChain NextJointChain(int count, int band)
+        {
+            if (_jointChainCount == _jointChains.Count) _jointChains.Add(new JointChain());
+            var c = _jointChains[_jointChainCount++];
+            c.Count = count;
+            c.Band = band;
+            if (c.Units.Length < count) c.Units = new int[count];
+            if (c.R.Length < count)
+            {
+                c.R = new double[count];
+                c.X = new double[count];
+            }
+
+            int size = count * (band + 1);
+            if (c.Factor.Length < size) c.Factor = new double[size];
+            if (c.Dropped.Length < count) c.Dropped = new bool[count];
+            return c;
+        }
+
+        private void UnitBodies(int u, out int p, out int c)
+        {
+            if (u >= 0)
+            {
+                p = _rows[u].P;
+                c = _rows[u].C;
+            }
+            else
+            {
+                ref var pr = ref _points[(-u - 1) / 3];
+                p = pr.P;
+                c = pr.C;
+            }
+        }
+
+        private int UnitJoint(int u) => u >= 0 ? _rows[u].Joint : _points[(-u - 1) / 3].Joint;
+
+        private static Vec3 Axis(int a) => a == 0 ? Vec3.UnitX : a == 1 ? Vec3.UnitY : Vec3.UnitZ;
+
+        /// <summary>A unit's Jacobian: its linear and angular parts on the parent and the child.</summary>
+        private void UnitJacobian(int u, out int p, out int c, out Vec3 lp, out Vec3 ap, out Vec3 lc, out Vec3 ac)
+        {
+            if (u >= 0)
+            {
+                ref var r = ref _rows[u];
+                p = r.P;
+                c = r.C;
+                lp = r.LP;
+                ap = r.AP;
+                lc = r.LC;
+                ac = r.AC;
+                return;
+            }
+
+            int t = (-u - 1) / 3;
+            var e = Axis((-u - 1) % 3);
+            ref var pr = ref _points[t];
+            p = pr.P;
+            c = pr.C;
+            lp = -e;
+            ap = -pr.RP.Cross(e);
+            lc = e;
+            ac = pr.RC.Cross(e);
+        }
+
+        /// <summary>
+        /// K's entry between two units: the effective inverse mass through the moving bodies they share. Shaped
+        /// (<paramref name="shape"/>), each body counts as of unit mass with its own radii of gyration: the geometry alone,
+        /// whatever the masses, to tell which units repeat others.
+        /// </summary>
+        private double JointCoupled(int u, int w, bool shape = false)
+        {
+            UnitJacobian(u, out int pu, out int cu, out var lpu, out var apu, out var lcu, out var acu);
+            UnitJacobian(w, out int pw, out int cw, out var lpw, out var apw, out var lcw, out var acw);
+            double k = 0;
+            void Term(int body, Vec3 la, Vec3 aa, int other, Vec3 lb, Vec3 ab)
+            {
+                if (body != other || !Moves(body)) return;
+                ref var s = ref _state[body];
+                double scale = shape ? 1 / s.InvMass : 1;
+                k += (la.Dot(lb) * s.InvMass + aa.Dot(s.InvI * ab)) * scale;
+            }
+
+            Term(pu, lpu, apu, pw, lpw, apw);
+            Term(pu, lpu, apu, cw, lcw, acw);
+            Term(cu, lcu, acu, pw, lpw, apw);
+            Term(cu, lcu, acu, cw, lcw, acw);
+            return k;
+        }
+
+        /// <summary>
+        /// Banded Cholesky of the chain's K (in place in its factor), the units that repeat others left out (their row and
+        /// column the identity's); false when every unit is.
+        /// Which units repeat others is the geometry's question, asked of K shaped (every body of unit mass): a unit whose pivot
+        /// there is under a millionth of its own entry adds nothing the units before it do not hold (a shaft's second bearing,
+        /// coaxial with its first to within 0.1 % of their spacing). Asked of K itself the masses answered too: under a weight
+        /// 100 000 times its links' mass a link's own pivot is 10⁻⁵ of its entry and yet holds; and a second bearing a few
+        /// micrometres off its first's axis, kept, held the shaft as misaligned bearings do (a driven pinion slowed 3.5 %).
+        /// </summary>
+        private bool FactorJointChain(JointChain ch)
+        {
+            int n = ch.Count;
+            if (n == 0) return false;
+            var dropped = ch.Dropped;
+            for (int i = 0; i < n; i++) dropped[i] = false;
+            Cholesky(ch, true, 1e-6);
+            return Cholesky(ch, false, 1e-13) > 0;
+        }
+
+        /// <summary>The band's factor of K (shaped or not), leaving out the units already out and those whose pivot is under <paramref name="least"/> of their entry; the units kept.</summary>
+        private int Cholesky(JointChain ch, bool shape, double least)
+        {
+            int n = ch.Count, b = ch.Band, w = b + 1, kept = 0;
+            var f = ch.Factor;
+            var dropped = ch.Dropped;
+            for (int i = 0; i < n; i++)
+            {
+                if (dropped[i])
+                {
+                    for (int k = Math.Max(0, i - b); k < i; k++) f[i * w + (i - k)] = 0;
+                    f[i * w] = 1;
+                    continue;
+                }
+
+                int ui = ch.Units[i];
+                for (int j = Math.Max(0, i - b); j <= i; j++)
+                {
+                    if (j < i && dropped[j])
+                    {
+                        f[i * w + (i - j)] = 0;
+                        continue;
+                    }
+
+                    double kij = JointCoupled(ui, ch.Units[j], shape), sum = kij;
+                    for (int k = Math.Max(0, i - b); k < j; k++)
+                        if (k >= j - b) sum -= f[i * w + (i - k)] * f[j * w + (j - k)];
+                    if (i == j)
+                    {
+                        if (sum > least * kij)
+                        {
+                            f[i * w] = Math.Sqrt(sum);
+                            kept++;
+                            continue;
+                        }
+
+                        // what is left of it the units before it already hold
+                        dropped[i] = true;
+                        for (int k = Math.Max(0, i - b); k < i; k++) f[i * w + (i - k)] = 0;
+                        f[i * w] = 1;
+                    }
+                    else f[i * w + (i - j)] = sum / f[j * w];
+                }
+            }
+
+            return kept;
+        }
+
+        /// <summary>
+        /// One pass over a chain: every unit's error at once, K x = (ċ + β·C), then the soft step's impulses (or, relaxing,
+        /// the rigid ones) applied together: λ = −s·x − ι·(what it carries), as each row's own.
+        /// </summary>
+        private void SolveJointChain(JointChain ch, bool useBias, double biasRate, double massScale, double impulseScale)
+        {
+            int n = ch.Count, b = ch.Band, w = b + 1;
+            var f = ch.Factor;
+            var y = ch.R;
+            for (int i = 0; i < n; i++)
+            {
+                int u = ch.Units[i];
+                UnitJacobian(u, out int p, out int c, out var lp, out var ap, out var lc, out var ac);
+                ref var sc = ref _state[c];
+                double cdot = lc.Dot(sc.V) + ac.Dot(sc.W);
+                if (p >= 0)
+                {
+                    ref var sp = ref _state[p];
+                    cdot += lp.Dot(sp.V) + ap.Dot(sp.W);
+                }
+
+                double err = u >= 0 ? _rows[u].Err : Component(_points[(-u - 1) / 3].Err, (-u - 1) % 3);
+                y[i] = ch.Dropped[i] ? 0 : useBias ? cdot + biasRate * err : cdot;
+            }
+
+            // L y = rhs, then Lᵀ x = y (a left-out unit's row and column are the identity's, its right side 0)
+            for (int i = 0; i < n; i++)
+            {
+                double s = y[i];
+                for (int k = Math.Max(0, i - b); k < i; k++) s -= f[i * w + (i - k)] * y[k];
+                y[i] = s / f[i * w];
+            }
+
+            var x = ch.X;
+            for (int i = n - 1; i >= 0; i--)
+            {
+                double s = y[i];
+                for (int k = i + 1; k <= Math.Min(n - 1, i + b); k++) s -= f[k * w + (k - i)] * x[k];
+                x[i] = s / f[i * w];
+            }
+
+            for (int i = 0; i < n; i++)
+            {
+                int u = ch.Units[i];
+                if (ch.Dropped[i])
+                {
+                    // a left-out unit lets go of what it carried, as a soft row does (relaxing, it is left)
+                    if (!useBias) continue;
+                    if (u >= 0)
+                    {
+                        ref var rd = ref _rows[u];
+                        double give = -impulseScale * rd.Acc;
+                        rd.Acc += give;
+                        ApplyRow(ref rd, give);
+                    }
+                    else
+                    {
+                        int td = (-u - 1) / 3, ad = (-u - 1) % 3;
+                        ref var pd = ref _points[td];
+                        var jd = Joints[pd.Joint];
+                        var give = Axis(ad) * (-impulseScale * Component(jd.PointImpulse, ad));
+                        jd.PointImpulse += give;
+                        ApplyJointImpulse(pd.P, pd.C, pd.RP, pd.RC, give);
+                    }
+
+                    continue;
+                }
+
+                if (u >= 0)
+                {
+                    ref var r = ref _rows[u];
+                    double lambda = useBias ? -massScale * x[i] - impulseScale * r.Acc : -x[i];
+                    r.Acc += lambda;
+                    ApplyRow(ref r, lambda);
+                }
+                else
+                {
+                    int t = (-u - 1) / 3, a = (-u - 1) % 3;
+                    ref var pr = ref _points[t];
+                    var j = Joints[pr.Joint];
+                    double lambda = useBias ? -massScale * x[i] - impulseScale * Component(j.PointImpulse, a) : -x[i];
+                    var imp = Axis(a) * lambda;
+                    j.PointImpulse += imp;
+                    ApplyJointImpulse(pr.P, pr.C, pr.RP, pr.RC, imp);
+                }
+            }
+        }
+
+        private static double Component(Vec3 v, int a) => a == 0 ? v.X : a == 1 ? v.Y : v.Z;
+    }
+}
