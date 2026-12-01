@@ -2185,7 +2185,8 @@ asamalar:
     ayrinti: 'Kayda girmeyen çözücüler ve büyüklükler tek tek listelenir (PLC G/Ç ve adımı, esnek gövde ağı ve gerilmesi, kablo, sıvının ve buharın sıcaklığı, radyo bağlantıları…) ve her biri bir kanala bağlanır; pencere neyin kaydedilmediğini söyler.'
     alan: Render
     oncelik: P1
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-01
     kaynak: H12
   - id: r-akiskan
     baslik: Akışkanın kendi çizimi

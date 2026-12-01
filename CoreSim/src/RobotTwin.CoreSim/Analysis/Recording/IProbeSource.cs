@@ -25,6 +25,9 @@ namespace RobotTwin.CoreSim.Analysis.Recording
         AnalogSimulator? Simulator { get; }
         CompiledCircuit? Compiled { get; }
 
+        /// <summary>[r-eksikler] The run's radio (its nodes' packets are recorded), or null without one.</summary>
+        Sandbox.Radio.RadioMedium? Radio { get; }
+
         /// <summary>The programmable boards of the run, the same object for a board each time.</summary>
         IReadOnlyList<ProbeBoard> ProbeBoards { get; }
 

@@ -297,6 +297,18 @@ namespace RobotWin.Studio.Analysis
             if (ra >= 0 && ra + 1 < Environment.GetCommandLineArgs().Length && Enum.TryParse<AccuracyPreset>(Environment.GetCommandLineArgs()[ra + 1], out var acc)) _accuracy.SelectedIndex = (int)acc;
             _accuracy.MinWidth = 150;
             record.Children.Add(Row("Doğruluk", _accuracy));
+            // [r-eksikler] what the recording does not hold, said before it runs (a missing curve is not a quiet signal)
+            var missing = RobotTwin.CoreSim.Analysis.Recording.RecordingCoverage.NotRecorded(_world);
+            if (missing.Count > 0)
+            {
+                var note = new TextBlock
+                {
+                    Text = Shell.Lang.T("Kaydedilmeyenler") + ": " + string.Join("; ", missing.Select(m => Shell.Lang.T(m))),
+                    TextWrapping = TextWrapping.Wrap, FontSize = 11.5, Margin = new Thickness(0, 6, 0, 0)
+                };
+                note.SetResourceReference(TextBlock.ForegroundProperty, "B.TextSecondary");
+                record.Children.Add(note);
+            }
             var stress = new StackPanel();
             stress.Children.Add(Row("Kare hızı (fps)", _stressFps));
             stress.Children.Add(Caption("Gerilmesi hesaplanacak parçalar"));

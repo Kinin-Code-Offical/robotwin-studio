@@ -130,6 +130,7 @@ namespace RobotTwin.CoreSim.Analysis.Recording
             }
 
             DiscoverMachines();   // [analysis] WorldProbe.Machines.cs
+            DiscoverLinks();   // [r-eksikler] WorldProbe.Links.cs: radio nodes, cable ropes
 
             if (_settings.RecordNodes && _runner.Compiled != null)
             {
@@ -266,6 +267,7 @@ namespace RobotTwin.CoreSim.Analysis.Recording
             }
 
             SampleMachines();   // [analysis]
+            SampleLinks();   // [r-eksikler]
 
             var sim = _runner.Simulator;
             if (sim != null)
