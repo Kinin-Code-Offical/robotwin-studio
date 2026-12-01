@@ -2235,10 +2235,11 @@ asamalar:
   maddeler:
   - id: api-sablon
     baslik: Bütün dünya şablonları API'den adıyla
-    ayrinti: Bugün başsız sürüm 4 örneği adıyla açabiliyor.
+    ayrinti: 'Başsız sürüm 4 örneği adıyla açabiliyordu. 1 Aralık''ta çekirdeğin kurduğu 27 hazır dünya uygulamadaki adlarıyla açılıyor (world.load {example}, --example; hello listeler; her biri testte yüklenip çalışıyor: Sandbox/WorldCatalog). Kalan 14 şablonun yerleşimi bir parçanın 3B modelinden okunuyor ya da uygulamada kurulu (sonar, mekanum, pervane standı, sensör gezgini, arazi …); bunlar fiş ve bağlantı noktaları çekirdeğe geçince (api-fis) gelir, yüklenince "yalnız uygulamada" der.'
     alan: API ve Headless
     oncelik: P2
-    durum: yapilacak
+    durum: kismen
+    tarih: 2026-12-01
   - id: h12
     baslik: Gözlem yöntemleri
     ayrinti: PLC giriş/çıkışları ve değişkenleri, esnek gövde ağı ve gerilmesi, sıvı, buhar ve sıcaklık alanları, kablo durumu.

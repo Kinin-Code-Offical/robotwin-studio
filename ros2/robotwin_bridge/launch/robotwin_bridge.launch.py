@@ -29,7 +29,7 @@ def _robot_state_publisher(context, *args, **kwargs):
 
 def generate_launch_description():
     args = [
-        DeclareLaunchArgument("example", default_value="car", description="car | line-follower | obstacle-avoider | quadcopter"),
+        DeclareLaunchArgument("example", default_value="car", description="a ready-made world (car, factory-cell, servo-arm …) or a vehicle (line-follower | obstacle-avoider | quadcopter)"),
         DeclareLaunchArgument("world", default_value="", description=".rwworld or .rwproj file (overrides example)"),
         DeclareLaunchArgument("host", default_value="", description="connect to a running RobotWin API server"),
         DeclareLaunchArgument("port", default_value="5555"),

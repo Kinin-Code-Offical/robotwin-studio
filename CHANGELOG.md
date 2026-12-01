@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **The World page's ready-made worlds by name in the API:** `world.load {"example": …}` and the headless tool's `--example` open the 27 templates the core builds (`factory-cell`, `servo-arm`, `hydraulic-press`, `esnek-govdeler`, `su-bardagi` …) by the app's own names, and `hello` lists them; a template still built only in the app says so instead of a bare "unknown". Each one is loaded and run in the tests.
 - **Two microcontrollers driving one motor measured:** two Unos on their real firmware, each on one input of the same DRV8833 channel: one board's PWM alone runs the motor forward, and once the other puts the same PWM on the other input the motor stops, as the bridge alternates brake and coast between them (d20-14).
 - **A fan cooling a circuit measured:** a propeller on an 8520 motor powered by a 1S LiPo blows 9.2 m/s of air over a 10 Ω 2 W resistor beside it; in a minute the resistor warms 81 K instead of still air's 97 K, exactly as a 9.2 m/s draught makes it: the fan's slipstream goes through the wind's own convection (d20-5).
 - **Where each feature stands:** the validation page lists every feature as validated against references, tested for function, or experimental, with its tests; in the app a yellow "experimental" tag with the reason stands beside the ROS 2 bridge and the radio, and the fast simulation's badge says its instruction timing is experimental.

@@ -21,7 +21,7 @@ namespace RobotWin.Headless
 
 Kullanım / usage:
   RobotWin.Headless --api <port> [--host 127.0.0.1] [--allow-remote] [--token T | --no-token] [--workdir DIR] [--parent-pid PID]
-                    [--world FILE.rwworld | --project FILE.rwproj | --example car|line-follower|obstacle-avoider|quadcopter]
+                    [--world FILE.rwworld | --project FILE.rwproj | --example NAME (car, factory-cell, servo-arm … the app's ready-made worlds; line-follower|obstacle-avoider|quadcopter)]
                     [--seed N] [--no-firmware] [--firmware-dir DIR]
   RobotWin.Headless --run SECONDS (--world ... | --example ...) [--dt 0.01] [--seed N]   (toplu koşu / batch run, JSON on stdout)
   RobotWin.Headless --experiment SPEC.json [--world FILE.rwworld] [--out DIR]

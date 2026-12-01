@@ -65,6 +65,9 @@ namespace RobotTwin.CoreSim.Automation
     {
         public const string ApiVersion = "1.0";
 
+        /// <summary>[api-sablon] The names world.load takes as "example": the built-in vehicles, then every world the core builds by the app's template names.</summary>
+        public static IReadOnlyList<string> Examples { get; } = new[] { "line-follower", "obstacle-avoider", "quadcopter" }.Concat(WorldCatalog.Names).ToArray();
+
         private readonly ApiHostOptions _host;
         private readonly Dictionary<string, (Func<JsonObject?, JsonNode?> Run, string Help)> _methods =
             new Dictionary<string, (Func<JsonObject?, JsonNode?>, string)>(StringComparer.Ordinal);
@@ -296,7 +299,7 @@ namespace RobotTwin.CoreSim.Automation
                 ["backend"] = _host.Backend,
                 ["loaded"] = Runner != null,
                 ["sensor_types"] = J.Strs(SensorRegistry.Types),
-                ["examples"] = J.Strs(new[] { "car", "line-follower", "obstacle-avoider", "quadcopter" })
+                ["examples"] = J.Strs(Examples)
             });
             Add("ping", "→ \"pong\"", p => "pong");
             Add("methods", "→ yöntem listesi", p =>
@@ -537,17 +540,21 @@ namespace RobotTwin.CoreSim.Automation
             }
             else if (example != null)
             {
-                if (example == "car")
+                // [api-sablon] the built-in vehicles first (their names came first), then every world the core builds by
+                // the app's template names (Sandbox/WorldCatalog)
+                if (VehicleRunner.Template(example, options.Library) is { } sch)
                 {
-                    var world = WorldExamples.CarDetailed(options.Library);
-                    ApplyEnvironment(world, p);
-                    runner = new WorldRunner(world, options, GeometryFor(world, null, J.Str(p, "geometry")));
+                    ApplyArena(sch, p);
+                    runner = new VehicleRunner(sch, null, options);
                 }
                 else
                 {
-                    var sch = VehicleRunner.Template(example, options.Library) ?? throw ApiException.BadParam("example", "one of car | line-follower | obstacle-avoider | quadcopter");
-                    ApplyArena(sch, p);
-                    runner = new VehicleRunner(sch, null, options);
+                    var world = WorldCatalog.Build(example, options.Library)
+                        ?? throw ApiException.BadParam("example", WorldCatalog.AppOnly.Contains(example, StringComparer.OrdinalIgnoreCase)
+                            ? "'" + example + "' is built only in the app for now; one of " + string.Join(" | ", Examples)
+                            : "one of " + string.Join(" | ", Examples));
+                    ApplyEnvironment(world, p);
+                    runner = new WorldRunner(world, options, GeometryFor(world, null, J.Str(p, "geometry")));
                 }
             }
             else

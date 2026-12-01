@@ -149,7 +149,7 @@ class RobotWinClient:
 
     def load(self, path: Optional[str] = None, example: Optional[str] = None, seed: int = 0,
              firmware: bool = True, sensors: Optional[List[dict]] = None, **options: Any) -> dict:
-        """Loads a .rwworld / .rwproj file or a built-in example (car, line-follower, obstacle-avoider, quadcopter)."""
+        """Loads a .rwworld / .rwproj file or a built-in example: the World page's ready-made worlds by name (car, factory-cell, servo-arm …; info['examples'] lists them) or a vehicle (line-follower, obstacle-avoider, quadcopter)."""
         if path is not None:
             path = str(Path(path).resolve())
         return self.call("world.load", path=path, example=example, seed=seed, firmware=firmware, sensors=sensors, **options)

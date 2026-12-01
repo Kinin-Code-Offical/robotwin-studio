@@ -81,7 +81,7 @@ source install/setup.bash
 ros2 launch robotwin_bridge robotwin_bridge.launch.py example:=car rviz:=true
 ```
 
-Launch arguments: `example` (car | line-follower | obstacle-avoider | quadcopter), `world` (.rwworld/.rwproj),
+Launch arguments: `example` (a ready-made world such as `car`, `factory-cell`, `servo-arm`; or `line-follower` | `obstacle-avoider` | `quadcopter`), `world` (.rwworld/.rwproj),
 `host`/`port` (attach to a running `RobotWin.Headless --api` or `RobotWinStudio.exe --api` instead of launching
 one), `seed`, `realtime` (false = as fast as possible; everything is stamped with `/clock`), `camera`, `scan`,
 `rate`, `robot_state_publisher` (exports the URDF and starts robot_state_publisher), `rviz`.
