@@ -92,6 +92,8 @@ namespace RobotTwin.CoreSim.Tests
             // the fields: none heated, none solved, no air here; the events are there to read
             Assert.Empty((JsonArray)Ok(s, "analysis.thermal"));
             Assert.Empty((JsonArray)Ok(s, "analysis.modal"));
+            Assert.IsType<JsonArray>(Ok(s, "analysis.heat_field"));
+            Assert.Equal("unknown_heat_field", Reason(s, "analysis.heat_field", "{\"object\":\"nothing\"}"));
             Assert.Empty((JsonArray)Ok(s, "analysis.flow"));
             Assert.IsType<JsonArray>(Ok(s, "analysis.events", "{\"max\":5}"));
             Assert.Equal("unknown_solved_part", Reason(s, "analysis.stress_field", "{\"object\":\"Kutu\"}"));

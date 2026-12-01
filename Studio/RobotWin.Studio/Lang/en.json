@@ -3,6 +3,12 @@
  "culture": "en-US",
  "note": "RobotWin Studio English language pack. Keys are the interface's source texts (Turkish), values their English. Patterns: {…} in a key is any text (a number, a name), {0} {1} … in the value take them in order. To make another language, copy this file to xx.json, set \"language\" and \"culture\", and translate the values; what it does not translate falls back to English.",
  "strings": {
+  "Kesit: akışın içinden geçen bir düzlemde hız haritası (yalnız akışkanın içi renkli); düzlemi ve yerini görünümün altındaki kart seçer": "Section: a speed map on a plane through the flow (only the fluid is coloured); the card at the bottom of the view picks its plane and place",
+  "Kesitin düzlemi": "The section's plane",
+  "Kesitin yeri: akış kutusunun bir yanından öbür yanına (%)": "The section's place: from one side of the flow's box to the other (%)",
+  "Boyuna (akış yönünde, dikey)": "Along (with the flow, vertical)",
+  "Enine (akışa dik)": "Across (square to the flow)",
+  "Üçü birden": "All three",
   "Kameralar: dünyadaki kamera sensörlerinin bu andaki görüntüsü": "Cameras: what the world's camera sensors see at this moment",
   "Render alınıyor": "Rendering",
   "Render'ın adımları: her biri ne zaman başladı, ne kadar ilerledi": "The render's stages: when each began, how far it got",
@@ -10346,6 +10352,7 @@
   "Doyma gerilimi": "Saturation voltage"
  },
  "patterns": {
+  "{0} kesit": "{0} sections",
   "Bitti: {0} kare × {1} kanal, {2} s": "Done: {0} frames × {1} channels, {2} s",
   "En hasarlı: {…}, hasar {…} ({…} tekrarda kırılır)": "Most damaged: {0}, damage {1} (breaks after {2} repeats)",
   "{0} tur": "{0} turns",

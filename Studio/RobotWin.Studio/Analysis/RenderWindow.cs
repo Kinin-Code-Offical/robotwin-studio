@@ -189,6 +189,7 @@ namespace RobotWin.Studio.Analysis
             AttachPins(view);   // [r-deger] Analysis/RenderWindow.Pins.cs
             AttachExport(view);   // [r-disari] Analysis/RenderWindow.Export.cs
             AttachCameras(view);   // [r-kamera] Analysis/RenderWindow.Cameras.cs
+            AttachSectionCard(view);   // [r-kesit] Analysis/RenderWindow.Flow.cs
             AttachLoading(view);   // [r-yukleme] Analysis/RenderWindow.Loading.cs
             center.Children.Add(view);
             var bar = BuildTimeline();

@@ -153,7 +153,14 @@ namespace RobotWin.Studio.Pages
             }
 
             int fl = Array.IndexOf(args, "--render-flow");   // [r-akiskan] --render-flow lines,cut
-            if (fl >= 0 && fl + 1 < args.Length) w.SetFlowView(args[fl + 1].Contains("lines"), args[fl + 1].Contains("cut"));   // [e-render-hiz] the air flow on where it would start off
+            if (fl >= 0 && fl + 1 < args.Length) w.SetFlowView(args[fl + 1].Contains("lines"), args[fl + 1].Contains("cut"));
+            int sc = Array.IndexOf(args, "--render-section");   // [r-kesit] --render-section <0 along | 1 across | 2 level | 3 all>[:place 0…1]
+            if (sc >= 0 && sc + 1 < args.Length)
+            {
+                var part = args[sc + 1].Split(':');
+                w.SetSection(int.TryParse(part[0], out int pl) ? pl : 0,
+                    part.Length > 1 && double.TryParse(part[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double pv) ? pv : 0.5);
+            }   // [e-render-hiz] the air flow on where it would start off
             int at = Array.IndexOf(args, "--render-at");
             double seek = at >= 0 && at + 1 < args.Length && double.TryParse(args[at + 1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double sv) ? sv : secs / 2;
             int sf = Array.IndexOf(args, "--render-field");   // [r-cesit-2] --render-field 1: the fatigue damage (0 stress, 2… a mode)

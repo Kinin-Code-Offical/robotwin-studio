@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -22,8 +23,41 @@ namespace RobotWin.Studio.Analysis
     public sealed partial class RenderWindow
     {
         private readonly CheckBox _streamlines = new CheckBox { IsChecked = false, ToolTip = "Akım çizgileri: sıvının ve havanın o anki akışından geçen çizgiler, hızla renklenmiş (mavi yavaş, kırmızı hızlı)" };
-        private readonly CheckBox _section = new CheckBox { IsChecked = false, ToolTip = "Kesit: akışın ortasından geçen dikey düzlemde hız haritası (yalnız akışkanın içi renkli)" };
-        private readonly Dictionary<(int Frame, bool Lines, bool Cut), (Model3DGroup Model, string Legend)> _flowCache = new Dictionary<(int, bool, bool), (Model3DGroup, string)>();
+        private readonly CheckBox _section = new CheckBox { IsChecked = false, ToolTip = "Kesit: akışın içinden geçen bir düzlemde hız haritası (yalnız akışkanın içi renkli); düzlemi ve yerini görünümün altındaki kart seçer" };
+        // [r-kesit] which plane through the 3D flow and where: along the flow (vertical), across it, level, or all three
+        private readonly ComboBox _sectionPlane = new ComboBox { MinWidth = 150, ToolTip = "Kesitin düzlemi" };
+        private readonly Slider _sectionAt = new Slider { Minimum = 0, Maximum = 100, Value = 50, Width = 150, VerticalAlignment = VerticalAlignment.Center, ToolTip = "Kesitin yeri: akış kutusunun bir yanından öbür yanına (%)" };
+        private readonly Border _sectionCard = new Border { Visibility = Visibility.Collapsed, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(8, 8, 8, 30), Padding = new Thickness(8, 6, 8, 6) };
+        private readonly Dictionary<(int Frame, bool Lines, bool Cut, int Plane, int At), (Model3DGroup Model, string Legend)> _flowCache = new Dictionary<(int, bool, bool, int, int), (Model3DGroup, string)>();
+
+        private static readonly string[] SectionPlanes = { "Boyuna (akış yönünde, dikey)", "Enine (akışa dik)", "Yatay", "Üçü birden" };
+
+        /// <summary>[r-kesit] The section's card in the view's corner: its plane and its place, shown while the section is on.</summary>
+        private void AttachSectionCard(Grid view)
+        {
+            foreach (var p in SectionPlanes) _sectionPlane.Items.Add(p);
+            _sectionPlane.SelectedIndex = 0;
+            _sectionPlane.SelectionChanged += (_, _) => Seek(_t);
+            _sectionAt.ValueChanged += (_, _) => Seek(_t);
+            var row = new StackPanel { Orientation = Orientation.Horizontal };
+            row.Children.Add(new TextBlock { Text = RobotWin.Studio.Shell.Lang.T("Kesit"), Foreground = Brushes.White, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) });
+            row.Children.Add(_sectionPlane);
+            row.Children.Add(new Border { Width = 10 });
+            row.Children.Add(_sectionAt);
+            row.Children.Add(RobotWin.Studio.Theme.SliderInput.Create(_sectionAt, "0", "%"));
+            _sectionCard.Background = new SolidColorBrush(Color.FromArgb(0xD0, 0x10, 0x10, 0x14));
+            _sectionCard.Child = row;
+            view.Children.Add(_sectionCard);
+            _section.Checked += (_, _) => _sectionCard.Visibility = Visibility.Visible;
+            _section.Unchecked += (_, _) => _sectionCard.Visibility = Visibility.Collapsed;
+        }
+
+        /// <summary>[r-kesit] The section's plane (0 along, 1 across, 2 level, 3 all three) and place (0 … 1), as the card sets them.</summary>
+        public void SetSection(int plane, double at)
+        {
+            _sectionPlane.SelectedIndex = Math.Max(0, Math.Min(SectionPlanes.Length - 1, plane));
+            _sectionAt.Value = Math.Max(0, Math.Min(100, at * 100));
+        }
         private AnalysisResult? _flowCacheOf;
 
         /// <summary>Streamlines and the section on or off (snapshots, scripts).</summary>
@@ -45,11 +79,12 @@ namespace RobotWin.Studio.Analysis
                 _flowCacheOf = _result;
             }
 
-            if (!_flowCache.TryGetValue((i, lines, cut), out var hit))
+            var key = (i, lines, cut, _sectionPlane.SelectedIndex, (int)Math.Round(_sectionAt.Value));
+            if (!_flowCache.TryGetValue(key, out var hit))
             {
                 hit = BuildFlow(i, t, lines, cut);
                 if (_flowCache.Count > 120) _flowCache.Clear();   // a replay's worth of frames, not every render's
-                _flowCache[(i, lines, cut)] = hit;
+                _flowCache[key] = hit;
             }
 
             g.Children.Add(hit.Model);
@@ -115,12 +150,23 @@ namespace RobotWin.Studio.Analysis
 
                 if (cut)
                 {
-                    double ratio = Math.Max(0.2, Math.Min(5, u.Length / Math.Max(1e-9, v.Length)));
-                    int nu = ratio >= 1 ? 120 : Math.Max(12, (int)(120 * ratio)), nv = ratio >= 1 ? Math.Max(12, (int)(120 / ratio)) : 120;
-                    var (speeds, _) = FlowLines.Section(field, origin, u, v, nu, nv);
-                    foreach (double s in speeds)
-                        if (double.IsFinite(s)) vmax = Math.Max(vmax, s);
-                    sections.Add((origin, u, v, nu, nv, speeds));
+                    // [r-kesit] the flow's box: its corner and its three sides (along, up, across); the chosen plane at the chosen place
+                    var corner = origin - depth * 0.5;
+                    double f = _sectionAt.Value / 100;
+                    int plane = _sectionPlane.SelectedIndex;
+                    var planes = new List<(Vec3 O, Vec3 A, Vec3 B)>();
+                    if (plane == 0 || plane == 3) planes.Add((corner + depth * f, u, v));
+                    if (plane == 1 || plane == 3) planes.Add((corner + u * f, depth, v));
+                    if (plane == 2 || plane == 3) planes.Add((corner + v * f, u, depth));
+                    foreach (var (o, a, b) in planes)
+                    {
+                        double ratio = Math.Max(0.2, Math.Min(5, a.Length / Math.Max(1e-9, b.Length)));
+                        int nu = ratio >= 1 ? 120 : Math.Max(12, (int)(120 * ratio)), nv = ratio >= 1 ? Math.Max(12, (int)(120 / ratio)) : 120;
+                        var (speeds, _) = FlowLines.Section(field, o, a, b, nu, nv);
+                        foreach (double s in speeds)
+                            if (double.IsFinite(s)) vmax = Math.Max(vmax, s);
+                        sections.Add((o, a, b, nu, nv, speeds));
+                    }
                 }
             }
 
@@ -151,7 +197,7 @@ namespace RobotWin.Studio.Analysis
             group.Freeze();
             var parts = new List<string>();
             if (traced.Count > 0) parts.Add($"{traced.Count} akım çizgisi");
-            if (sections.Count > 0) parts.Add("kesit");
+            if (sections.Count > 0) parts.Add(sections.Count > 1 ? $"{sections.Count} kesit" : "kesit");
             string legendLine = parts.Count == 0 ? string.Empty
                 : $"Akış ({string.Join(", ", flows.Select(f => f.Name).Distinct())}): {string.Join(" ve ", parts)}, hız 0 … {SiValue.Format(vmax, "m/s")} (mavi yavaş, kırmızı hızlı)";
             return (group, legendLine);

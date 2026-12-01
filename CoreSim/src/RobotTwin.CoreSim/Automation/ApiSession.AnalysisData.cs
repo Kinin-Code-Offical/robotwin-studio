@@ -26,6 +26,7 @@ namespace RobotTwin.CoreSim.Automation
             Add("analysis.frame", "{time, eye?[x,y,z], target?[x,y,z] | object?, width=320, height=240, fov_deg=60, output?: rgb|depth|segmentation|instance|points, overlay?: stress|fatigue|temperature|speed} → a picture of the replay", AnalysisFrame);
             Add("analysis.thermal", "{object?, time?} → heated parts [{object, name, grid, sources, history}] | one part's temperature grid at a time", AnalysisThermal);
             Add("analysis.stress_field", "{object, time} → {nodes[x,y,z…], surface[…], von_mises_pa[…], displacement_m[…]}", AnalysisStressField);
+            Add("analysis.heat_field", "{object?, time?} → parts with a temperature field inside [{object, name, cells, hottest_c}] | one part's cells: centres (object frame) and °C at a time", AnalysisHeatField);
             Add("analysis.modal", "→ [{object, name, frequencies_hz[]}]", p => new JsonArray(AnalysisOrThrow().Stress.Where(s => s.Modal != null && s.Modal.Frequencies.Count > 0)
                 .Select(s => (JsonNode)new JsonObject { ["object"] = s.ObjectId, ["name"] = s.Name, ["frequencies_hz"] = J.Arr(s.Modal!.Frequencies) }).ToArray()));
             Add("analysis.flow", "{time?} → the air flow's frames [{time, name, cd, cl, drag_n …}] | one frame's slice fields and streamlines", AnalysisFlow);
@@ -203,6 +204,40 @@ namespace RobotTwin.CoreSim.Automation
                 ["values_c"] = J.Arr(grid.Select(x => (double)x)),
                 ["min_c"] = J.N(grid.Where(x => float.IsFinite(x)).DefaultIfEmpty(float.NaN).Min()),
                 ["max_c"] = J.N(grid.Where(x => float.IsFinite(x)).DefaultIfEmpty(float.NaN).Max()),
+            };
+        }
+
+        /// <summary>[e-render-fizik] The temperature inside a part (WorldPhysics.HeatField): its cells' centres in the object's frame and °C.</summary>
+        private JsonNode AnalysisHeatField(JsonObject? p)
+        {
+            var r = AnalysisOrThrow();
+            if (J.Str(p, "object") is not { } key)
+                return new JsonArray(r.HeatFields.Select(h => (JsonNode)new JsonObject
+                {
+                    ["object"] = h.ObjectId, ["name"] = h.Name, ["cells"] = h.Grid.Count, ["frames"] = h.Frames.Count,
+                    ["hottest_c"] = J.N(h.Hottest), ["coldest_c"] = J.N(h.Coldest),
+                }).ToArray());
+
+            var f = r.HeatFields.FirstOrDefault(x => x.ObjectId == key || string.Equals(x.Name, key, StringComparison.OrdinalIgnoreCase))
+                    ?? throw ApiException.Missing("heat_field", key);
+            double time = J.Num(p, "time", -1e9, 1e9) ?? (f.Times.Count > 0 ? f.Times[f.Times.Count - 1] : 0);
+            var centres = new List<double>(f.Grid.Count * 3);
+            var values = new List<double>(f.Grid.Count);
+            for (int c = 0; c < f.Grid.Count; c++)
+            {
+                var at = f.CentreInObject(c);
+                centres.Add(at.X);
+                centres.Add(at.Y);
+                centres.Add(at.Z);
+                values.Add(f.Cell(c, time));
+            }
+
+            return new JsonObject
+            {
+                ["object"] = f.ObjectId, ["name"] = f.Name, ["time"] = J.N(time), ["cells"] = f.Grid.Count, ["cell_size"] = J.V(f.Grid.CellSize),
+                ["layout"] = "centres as x,y,z per cell in the object's frame (m); values_c in the same order",
+                ["centres"] = J.Arr(centres), ["values_c"] = J.Arr(values),
+                ["hottest_c"] = J.N(values.DefaultIfEmpty(double.NaN).Max()), ["coldest_c"] = J.N(values.DefaultIfEmpty(double.NaN).Min()),
             };
         }
 
