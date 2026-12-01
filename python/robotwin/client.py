@@ -373,6 +373,20 @@ class RobotWinClient:
             params["out"] = out
         return self.call("experiment.run", **params)
 
+    def optimize(self, spec: Optional[dict] = None, file: Optional[str] = None, out: Optional[str] = None) -> dict:
+        """Finds the best design values by an objective within bounds and the metrics' criteria (CMA-ES), every trial run as
+        an experiment's run. ``spec``: {name, duration, sample_interval, repeats, metrics, variables: [{target, min, max,
+        integer, start}], objective: {metric, goal: min | max | target, target} or objectives, budget, method}; ``out``
+        also writes trials.csv, optimize.json and report.md there. Returns {best, history, pareto, trials}."""
+        params: Dict[str, Any] = {}
+        if spec is not None:
+            params["spec"] = spec
+        if file:
+            params["file"] = file
+        if out:
+            params["out"] = out
+        return self.call("experiment.optimize", **params)
+
     def frame(self, time: float, overlay: Optional[str] = None, **view: Any) -> dict:
         """A picture of the last analysis' replay at that second (eye, target or object, width, height, fov_deg, output);
         overlay paints the bodies by stress, fatigue, temperature or speed (the scale and each body's value come with it)."""

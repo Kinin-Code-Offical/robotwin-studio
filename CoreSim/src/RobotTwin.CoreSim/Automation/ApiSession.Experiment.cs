@@ -25,6 +25,127 @@ namespace RobotTwin.CoreSim.Automation
         private void AddExperimentMethods()
         {
             Add("experiment.run", "{spec: {name, duration, sample_interval, repeats, seed, tolerances, firmware, factors:[{target, values[] | from, to, steps}], metrics:[{name, source, reduce, accept, theory}]} | file, out?} → {passed, runs_accepted, combinations[], runs[]}", RunExperiment);
+            Add("experiment.optimize", "{spec: {name, duration, sample_interval, repeats=1, seed, firmware, metrics:[{name, source, reduce, accept}], variables:[{target, min, max, integer?, start?}], objective: {metric, goal: min|max|target, target?} | objectives[], budget=40, method: cmaes|random, population?} | file, out?} → {best, history[], pareto[], trials[]}", OptimizeExperiment);
+        }
+
+        /// <summary>
+        /// [ai-optimizasyon] The best design values by an objective, within bounds and the metrics' criteria: every trial run as
+        /// an experiment runs it (Automation/ExperimentOptimizer, CMA-ES); trials.csv, optimize.json and report.md when asked.
+        /// </summary>
+        private JsonNode OptimizeExperiment(JsonObject? p)
+        {
+            OptimizeSpec spec;
+            string? specDir = null;
+            try
+            {
+                if (J.Get(p, "spec") is JsonObject inline) spec = OptimizeSpec.FromJson(Camelised(inline));
+                else if (J.Str(p, "file") is { } file)
+                {
+                    string full = SafePath(file, ".json");
+                    if (!File.Exists(full)) throw ApiException.Missing("file", file);
+                    spec = OptimizeSpec.FromJson(File.ReadAllText(full));
+                    specDir = Path.GetDirectoryName(full);
+                }
+                else throw ApiException.BadParam("spec", "an optimization {variables, metrics, objective, budget} or file: a saved one (.json)");
+            }
+            catch (JsonException ex)
+            {
+                throw ApiException.BadParam("spec", "not an optimization: " + ex.Message);
+            }
+
+            var world = ExperimentWorld(spec.WorldFile, specDir, "experiment.optimize", out string? worldPath);
+            if (worldPath != null) spec.WorldFile = worldPath;
+            string? outFolder = J.Str(p, "out") is { } o ? SafePath(o) : null;
+            OptimizeResult result;
+            try
+            {
+                result = Cancellable(token => ExperimentOptimizer.Run(spec, world, new StatusProgress(this), token));
+            }
+            catch (ExperimentSpecException ex)
+            {
+                throw ApiException.BadParam("spec", string.Join(" ", ex.Problems));
+            }
+            catch (OperationCanceledException)
+            {
+                return new JsonObject { ["name"] = spec.Name, ["cancelled"] = true };
+            }
+
+            var files = outFolder != null ? result.Save(outFolder, world.Title) : null;
+            return OptimizeJson(result, world.Title, files);
+        }
+
+        /// <summary>The world an experiment or an optimization runs on: its spec's own file, or the loaded world as placed.</summary>
+        private WorldDocument ExperimentWorld(string? worldFile, string? specDir, string method, out string? path)
+        {
+            path = null;
+            if (worldFile is { Length: > 0 } wf)
+            {
+                path = SafePath(specDir != null && !Path.IsPathRooted(wf) ? Path.Combine(specDir, wf) : wf, ".rwworld", ".json");
+                if (!File.Exists(path)) throw ApiException.Missing("world_file", wf);
+                return WorldDocument.Load(path);
+            }
+
+            if (R is WorldRunner w) return WorldDocument.FromJsonStrict(w.World.ToJson());   // the world as placed: every run starts from it
+            throw new ApiException(ApiException.Unsupported, method + " needs a world: world.load one, or give the spec a world_file", "unsupported", null);
+        }
+
+        /// <summary>Long work that sim.cancel stops between its runs, sim.status following how far it is.</summary>
+        private T Cancellable<T>(Func<CancellationToken, T> work)
+        {
+            using var cancel = new CancellationTokenSource();
+            _stepping = true;
+            try
+            {
+                using var poll = new Timer(_ =>
+                {
+                    try
+                    {
+                        if (_cancelStep) cancel.Cancel();
+                    }
+                    catch (ObjectDisposedException)
+                    {
+                    }
+                }, null, 100, 100);
+                return work(cancel.Token);
+            }
+            finally
+            {
+                _stepping = false;
+                _cancelStep = false;
+                _stepStatus = null;
+            }
+        }
+
+        /// <summary>An optimization's result: the best design, the best objective by generation, the Pareto front and every trial.</summary>
+        internal static JsonObject OptimizeJson(OptimizeResult r, string world, IReadOnlyList<string>? files)
+        {
+            var spec = r.Spec;
+            JsonObject Levels(double[] x) => Keyed(spec.Variables.Select((v, i) => (v.Target, (JsonNode?)J.Exact(i < x.Length ? x[i] : double.NaN))));
+            JsonObject Values(double[] x) => Keyed(r.Metrics.Select((m, i) => (m, J.N(i < x.Length ? x[i] : double.NaN))));
+            JsonObject Trial(OptimizeResult.Trial t) => new JsonObject
+            {
+                ["trial"] = t.Index, ["generation"] = t.Generation, ["levels"] = Levels(t.X), ["values"] = Values(t.Values),
+                ["objective"] = J.N(t.Objectives.Length > 0 ? t.Objectives[0] : double.NaN), ["feasible"] = t.Feasible,
+                ["violation"] = t.Violation > 0 ? J.N(t.Violation) : null, ["missed"] = t.Missed.Length > 0 ? t.Missed : null, ["error"] = t.Error.Length > 0 ? t.Error : null,
+            };
+
+            return new JsonObject
+            {
+                ["name"] = spec.Name,
+                ["world"] = world,
+                ["made_with"] = spec.MadeWith,
+                ["method"] = spec.Method,
+                ["took_s"] = J.N(r.Elapsed.TotalSeconds),
+                ["trials_total"] = r.Trials.Count,
+                ["generations"] = r.Generations,
+                ["converged"] = r.Converged,
+                ["stop"] = r.Stop,
+                ["best"] = r.Best != null ? Trial(r.Best) : null,
+                ["history"] = new JsonArray(r.History.Select(h => J.N(h)).ToArray()),
+                ["pareto"] = new JsonArray(r.Pareto.Select(t => (JsonNode)Trial(t)).ToArray()),
+                ["trials"] = new JsonArray(r.Trials.Select(t => (JsonNode)Trial(t)).ToArray()),
+                ["files"] = files != null ? J.Strs(files) : null,
+            };
         }
 
         private JsonNode RunExperiment(JsonObject? p)
@@ -52,37 +173,13 @@ namespace RobotTwin.CoreSim.Automation
             }
             else throw ApiException.BadParam("spec", "an experiment {name, duration, repeats, factors, metrics} or file: a saved one (.json)");
 
-            WorldDocument world;
-            if (spec.WorldFile is { Length: > 0 } wf)
-            {
-                string path = SafePath(specDir != null && !Path.IsPathRooted(wf) ? Path.Combine(specDir, wf) : wf, ".rwworld", ".json");
-                if (!File.Exists(path)) throw ApiException.Missing("world_file", wf);
-                world = WorldDocument.Load(path);
-                spec.WorldFile = path;
-            }
-            else if (R is WorldRunner w)
-            {
-                world = WorldDocument.FromJsonStrict(w.World.ToJson());   // the world as placed: every run starts from it
-            }
-            else throw new ApiException(ApiException.Unsupported, "experiment.run needs a world: world.load one, or give the spec a world_file", "unsupported", null);
-
+            var world = ExperimentWorld(spec.WorldFile, specDir, "experiment.run", out string? worldPath);
+            if (worldPath != null) spec.WorldFile = worldPath;
             string? outFolder = J.Str(p, "out") is { } o ? SafePath(o) : null;
-            using var cancel = new CancellationTokenSource();
-            _stepping = true;   // sim.cancel stops it between steps, and sim.status says how far it is
             ExperimentResult result;
             try
             {
-                using var poll = new Timer(_ =>
-                {
-                    try
-                    {
-                        if (_cancelStep) cancel.Cancel();
-                    }
-                    catch (ObjectDisposedException)
-                    {
-                    }
-                }, null, 100, 100);
-                result = ExperimentRunner.Run(spec, world, new StatusProgress(this), cancel.Token);
+                result = Cancellable(token => ExperimentRunner.Run(spec, world, new StatusProgress(this), token));   // sim.cancel stops it between steps
             }
             catch (ExperimentSpecException ex)
             {
@@ -91,12 +188,6 @@ namespace RobotTwin.CoreSim.Automation
             catch (OperationCanceledException)
             {
                 return new JsonObject { ["name"] = spec.Name, ["cancelled"] = true };
-            }
-            finally
-            {
-                _stepping = false;
-                _cancelStep = false;
-                _stepStatus = null;
             }
 
             _experiment = result;
@@ -121,6 +212,19 @@ namespace RobotTwin.CoreSim.Automation
         /// levels as numbers or text.
         /// </summary>
         private static ExperimentSpec ParseSpec(JsonObject spec)
+        {
+            try
+            {
+                return ExperimentSpec.FromJson(Camelised(spec));
+            }
+            catch (JsonException ex)
+            {
+                throw ApiException.BadParam("spec", ex.Message);
+            }
+        }
+
+        /// <summary>A spec's JSON with the file's camelCase keys, its factors' levels as text.</summary>
+        private static string Camelised(JsonObject spec)
         {
             var copy = JsonNode.Parse(spec.ToJsonString())!;
             void Camel(JsonNode? n)
@@ -154,14 +258,7 @@ namespace RobotTwin.CoreSim.Automation
             }
 
             Camel(copy);
-            try
-            {
-                return ExperimentSpec.FromJson(copy.ToJsonString());
-            }
-            catch (JsonException ex)
-            {
-                throw ApiException.BadParam("spec", ex.Message);
-            }
+            return copy.ToJsonString();
         }
 
         private static string CamelKey(string key)

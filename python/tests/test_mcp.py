@@ -136,6 +136,13 @@ class ProtocolTests(unittest.TestCase):
         request(self.server, "tools/call", {"name": "run_circuit", "arguments": {"save": "a.rwproj", "seed": 2}})
         self.assertEqual([("circuit.save", {"path": "a.rwproj"}), ("circuit.run", {"seed": 2})], self.sim.calls[-2:])
 
+    def test_a_design_is_optimized_and_a_run_summarised(self):
+        spec = {"variables": [{"target": "Kutu.z", "min": 0.3, "max": 2}], "objective": {"metric": "landing", "goal": "min"}}
+        request(self.server, "tools/call", {"name": "optimize_design", "arguments": {"spec": spec, "out": "opt"}})
+        self.assertEqual(("experiment.optimize", {"spec": spec, "out": "opt"}), self.sim.calls[-1])
+        request(self.server, "tools/call", {"name": "run_summary", "arguments": {"language": "tr"}})
+        self.assertEqual(("analysis.summary", {"language": "tr"}), self.sim.calls[-1])
+
     def test_a_camera_frame_comes_back_as_a_picture(self):
         r = request(self.server, "tools/call", {"name": "read_sensors", "arguments": {"names": ["cam", "imu"]}})["result"]
         text, picture = r["content"][0], r["content"][1]

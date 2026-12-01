@@ -129,6 +129,36 @@ bırakılan kâğıtlar 1,73, 1,78 ve 1,98 s'de iner; havaları onları 18°, 28
 altındaki havanın üstünde bir süre kayar; her biri sonunda düz ve durgun yatar: üçü de geçer. Deney, düşüşün ve ardından kaymanın 5 s'lik kaydı, 101 karelik videosu ve sayfa on beş saniyeden kısa sürer (eğilen kâğıt 35 parçadır). MCP'de araçlar
 `run_experiment`, `run_analysis`, `replay_video` ve `export_report`.
 
+## Bir tasarımı optimize etmek
+
+Deney kendisine verilen düzeyleri ölçer; `experiment.optimize` en iyilerini kendisi arar. Tanımında deneyin koşu ayarları
+ve ölçütleri, etkenlerin yerine de **değişkenler** vardır: her biri sınırlarıyla (`min`, `max`; sayılan bir şey için
+`integer`, nereden başlanacağı için `start`); bir de **hedef** (olabildiğince küçültülen ya da büyütülen bir ölçüt, ya da
+bir değere getirilen: `goal: "target"`) ve deneme **bütçesi**. Her deneme dünyayı bir deneyin koşusu gibi çalıştırır.
+Arama CMA-ES'tir: her kuşağın denemelerini sıralayıp hangi yöne ve ne kadar gideceğini öğrenir; türev istemez, gürültüyle
+ve birlikte etki eden değişkenlerle başa çıkar. Ölçütlerin kabul aralıkları (`accept`) tasarımın kısıtlarıdır: dışında
+kalan bir tasarım içindekilerin hepsinden sonra sıralanır, yakın olan önce; bu yüzden bulunan en iyi tasarım çoğu zaman
+bir ölçütün sınırındadır.
+
+Yere bırakılan bir kutu serbest düşüşte t = √(2(z₀ − 0,03)/g) sonra iner: 0,4 s'de indiren yükseklik istenince arama 36
+denemede 0,815 m'yi bulur (formül 0,8148 m verir, iniş 0,4004 s); 0,35 s içinde inen en yüksek bırakma istenince 0,631
+m'lik sınırın hemen altına yerleşir:
+
+```json
+{
+  "name": "0,4 s'de inen düşüş", "duration": 0.6, "sample_interval": 0.002, "firmware": false,
+  "variables": [{ "target": "Kutu.z", "min": 0.3, "max": 2.0 }],
+  "metrics": [{ "name": "landing", "source": "Kutu.z", "reduce": "time <= 0.03" }],
+  "objective": { "metric": "landing", "goal": "target", "target": 0.4 },
+  "budget": 36
+}
+```
+
+Birden çok `objectives` verilince arama ilkini izler, yanıta **Pareto cephesi** eklenir: denenen tasarımlardan hiçbir
+başkasının her hedefte geçemediği olanlar. `out` `trials.csv` (her deneme), `optimize.json` (yeniden çalıştırmak için
+tanım) ve `report.md` (en iyi tasarım, kuşaklara göre en iyi hedef, cephe) yazar. `method: "random"` sınırlar içinde
+rastgele noktalar dener: karşılaştırmak için bir taban. Python'da `sim.optimize(spec)`; MCP'de `optimize_design`.
+
 ## Python ve Jupyter
 
 `python/robotwin/experiment.py` aynı deneyi Python'dan kurar ve çalıştırır (başsız çalıştırıcı `RobotWin.Headless --experiment` ile); sonuç tabloları `to_pandas()` ile DataFrame olur. `python/examples/experiment.ipynb` sıcaklık ve kütle taramasını güven aralığı çubuklarıyla çizer. Ayrıntı: [python/README.md](https://github.com/Kinin-Code-Offical/robotwin-studio/blob/main/python/README.md).

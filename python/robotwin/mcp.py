@@ -39,7 +39,7 @@ INSTRUCTIONS = (
     "them what the simulation holds: plc.get and plc.set, cable.list, flex.get, thermal.list, liquid.list, vapour.get, machine.get. "
     "Objects are named O1, O2 …; times are simulated seconds, lengths metres, angles radians unless a name says _deg. "
     "save_state and restore_state branch a run and bring it back to the bit; run_experiment runs a designed experiment "
-    "judged by criteria and theory; run_analysis records a run, run_summary tells it in a few lines, and render_replay, replay_video, export_report show and "
+    "judged by criteria and theory, optimize_design searches the best design values within bounds and criteria; run_analysis records a run, run_summary tells it in a few lines, and render_replay, replay_video, export_report show and "
     "report it; solver_profile says what is slow; build_circuit builds a circuit pin to pin and run_circuit runs it. The resources hold the API's methods and the guides (robotwin://), "
     "the prompts a whole experiment and a diagnosis.")
 
@@ -309,6 +309,16 @@ TOOLS: List[Tool] = [
          "and what it missed, each combination's mean and 95 % confidence interval; export_report puts it in the report.",
          _schema({"spec": {"type": "object"}, "file": {"type": "string"}, "out": {"type": "string"}}),
          lambda sim, a: sim.call("experiment.run", **_pick(a, "spec", "file", "out"))),
+    Tool("optimize_design", "Optimize a design",
+         "Finds the best design values on the loaded world: every trial runs it as an experiment's run does, the search is "
+         "CMA-ES (no gradient needed; noise and coupled variables are fine). spec: {name, duration (s), sample_interval (s), "
+         "repeats (default 1), metrics (as run_experiment's; their accept criteria are constraints: a design outside them ranks "
+         "after every one inside), variables: [{target (as a factor's), min, max, integer?, start?}], objective: {metric, "
+         "goal: min | max | target, target?} or objectives (the first is searched; with more, the Pareto front of the tried "
+         "designs comes too), budget (trials, default 40), method: cmaes | random}. The result: the best trial with its "
+         "values, the best objective by generation, the Pareto front, every trial; out also writes its tables.",
+         _schema({"spec": {"type": "object"}, "file": {"type": "string"}, "out": {"type": "string"}}),
+         lambda sim, a: sim.call("experiment.optimize", **_pick(a, "spec", "file", "out"))),
     Tool("replay_video", "Record a run's replay as a video",
          "Writes the last run_analysis' replay as an animated GIF (path ends in .gif): from and to (s), fps, speed (0.5 = "
          "slow motion), width, height; one view holds everything that moved unless object follows one or eye and target "

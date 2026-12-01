@@ -57,6 +57,7 @@ sorunu yeniden üretir, nedenini bulur ve kaydedilen durumdan bir düzeltmeyi de
 | Önce ne olduğunu birkaç satırda okumak | `analysis.summary` (arızalar ve en olası nedenleri, uyarılar, geçilen sınırlar) | `run_summary` |
 | Raporlarını almak | `analysis.report`, `analysis.export` (HTML ya da JSON) | `analysis_report`, `export_report` |
 | Deney yapmak | `experiment.run` | `run_experiment` |
+| Sınırlar ve ölçütler içinde en iyi tasarım değerlerini bulmak | `experiment.optimize` | `optimize_design` |
 | Hangi çözücünün yavaş olduğunu görmek | `sim.profile` | `solver_profile` |
 | Devreyi pinden pine kurmak, denetlemek, çalıştırıp kaydetmek | `circuit.new`, `circuit.edit`, `circuit.netlist`, `circuit.run`, `circuit.save` | `build_circuit`, `run_circuit` |
 

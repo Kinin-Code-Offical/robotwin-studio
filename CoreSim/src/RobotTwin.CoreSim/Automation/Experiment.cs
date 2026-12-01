@@ -748,7 +748,7 @@ namespace RobotTwin.CoreSim.Automation
             return passes >= 2 ? (last - first) / (passes - 1) : double.NaN;
         }
 
-        private static double[] Measure(WorldDocument w, ExperimentSpec spec, int seed, CancellationToken cancel)
+        internal static double[] Measure(WorldDocument w, ExperimentSpec spec, int seed, CancellationToken cancel)
         {
             var options = new RunnerOptions { Seed = seed, Firmware = spec.Firmware, Esp32Builder = Esp32Builder, Rp2040Builder = Rp2040Builder };
             if (spec.Tolerances)

@@ -139,6 +139,36 @@ its short side, the sheets land at 1.73, 1.78 and 1.98 s, their air rocks them u
 drifting sideways skates on the air under it for a while; each lies still and flat after: all three pass. The experiment, a 5 s recording of the fall and the skate after it, its 101-frame video and the page take under fifteen seconds (the bending sheet is 35 pieces).
 Through MCP the tools are `run_experiment`, `run_analysis`, `replay_video` and `export_report`.
 
+## Optimizing a design
+
+An experiment measures the levels it is given; `experiment.optimize` looks for the best ones itself. Its spec has the
+experiment's run settings and metrics, and instead of factors the **variables**, each with its bounds (`min`, `max`;
+`integer` for a count, `start` for where to begin), the **objective** (a metric made as small or as large as it goes, or
+brought to a value: `goal: "target"`) and a **budget** of trials. Every trial runs the world as an experiment's run does.
+The search is CMA-ES: from each generation of trials, ranked, it learns which way to move and how far, so it needs no
+gradient and copes with noise and with variables that act together. The metrics' criteria (`accept`) are the design's
+constraints: a design outside them ranks after every design inside them, the nearer the better, so the best one found
+often sits on a criterion's edge.
+
+A box dropped onto the floor lands, falling freely, after t = √(2(z₀ − 0.03)/g): asked for the height that lands it at
+0.4 s, the search finds 0.815 m in 36 trials (the formula gives 0.8148 m, the landing 0.4004 s); asked for the highest
+drop that still lands within 0.35 s, it settles just under the 0.631 m edge:
+
+```json
+{
+  "name": "Drop to 0.4 s", "duration": 0.6, "sample_interval": 0.002, "firmware": false,
+  "variables": [{ "target": "Kutu.z", "min": 0.3, "max": 2.0 }],
+  "metrics": [{ "name": "landing", "source": "Kutu.z", "reduce": "time <= 0.03" }],
+  "objective": { "metric": "landing", "goal": "target", "target": 0.4 },
+  "budget": 36
+}
+```
+
+With several `objectives` the search follows the first and the answer adds the **Pareto front**: the tried designs no
+other one beats in every objective. `out` writes `trials.csv` (every trial), `optimize.json` (the spec, to run it again)
+and `report.md` (the best design, the best objective by generation, the front). `method: "random"` tries points anywhere
+within the bounds, a baseline to compare against. In Python `sim.optimize(spec)`; through MCP `optimize_design`.
+
 ## Python and Jupyter
 
 `python/robotwin/experiment.py` builds and runs the same experiment from Python (through the headless runner `RobotWin.Headless --experiment`); `to_pandas()` turns the result tables into DataFrames. `python/examples/experiment.ipynb` sweeps temperature and mass and plots them with confidence-interval bars. Details: [python/README.md](https://github.com/Kinin-Code-Offical/robotwin-studio/blob/main/python/README.md).
