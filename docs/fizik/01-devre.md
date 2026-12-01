@@ -72,6 +72,14 @@ J\frac{d\omega}{dt} = K_t I - b\,\omega - T_c\tanh\!\left(\frac{\omega}{\omega_0
 
 Sargı direnci bakırın sıcaklık katsayısıyla ısınır: $`R(T) = R_{25}\,[1 + 0{,}00393\,(T - 25)]`$. Sargı sıcaklığı [ısı ağından](03-isi.md) gelir; yük torku $`T_\text{yük}`$ milin bağlı olduğu [katı cisimden](02-mekanik.md) gelir.
 
+### Motor sürücüleri
+
+Motor sürücüleri ve uçuş kartının MOSFET'leri ortalama modelle çözülür. On binlerce hertzlik anahtarlamayı adım adım izlemek her adımı küçültür ama motorun gördüğünü değiştirmez. Bir yarım köprünün çıkışı, PWM'in yüksek olduğu payda besleme, düşük olduğu payda topraktır; anahtarın direnci arkasında bu ikisinin ortalaması verilir. Girişten çekilen akım çıkışın payı kadardır, güç korunur.
+
+- **H-köprü (DRV8833):** veri sayfasının tablosu uygulanır. Bir giriş yüksekken sürer: çıkışı yüksek, öteki düşük. İkisi düşükken boşta kalır, iki çıkış da açıktır ve motor serbest döner. İkisi yüksekken fren yapar, iki çıkış da düşüktür.
+- **PWM:** bir girişte PWM, öteki düşükken hızlı sönümdür; darbelerin arasında köprü açıktır. Öteki yüksekken yavaş sönümdür; arada fren yapar. Hızlı sönümde motorun akımı her aranın içinde sıfıra iner. Bu, küçük bir motorda analogWrite'ın yüzlerce hertzinde böyledir. Ortalamada akım yalnız köprünün iletim payında akar; köprünün direnci gibi sargınınki de o paya bölünür. Bu yüzden yarım çevrimde yükü hafif motor yavaş sönümde tam hızının yarısında, hızlı sönümde daha hızlı döner. On binlerce hertzde akım aralarda diyotlardan akmayı sürdürür; orada hızlı sönüm modelin söylediğinden yavaştır.
+- **Bipolar köprü (L298N):** anahtarları akımdan bağımsız bir doyma gerilimi düşürür, üstüne bir direnç gelir: 1,4 V + 1,15 Ω. Bu, veri sayfasının tipik 1 A'de 2,55 V'u ve 2 A'de 3,7 V'udur. MOSFET köprülerinde (TB6612 0,5 Ω, DRV8833 0,36 Ω) yalnız direnç vardır.
+
 ### Pil
 
 ```math

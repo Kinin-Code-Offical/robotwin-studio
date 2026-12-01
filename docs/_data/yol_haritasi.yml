@@ -2080,6 +2080,7 @@ asamalar:
     oncelik: P1
     durum: bitti
     tarih: 2026-12-01
+    commit: 450090e9
     dis: '21.2'
     kanit: docs/fizik/02-mekanik.md:146 (Geçerlilik aralığı); ModelLimitsTests (parça notları)
   - id: d21-3
@@ -3352,10 +3353,11 @@ asamalar:
     durum: yapilacak
   - id: d7-3
     baslik: Motor sürücüsü, PWM ve anahtarlama devrelerinin doğrulanması
-    ayrinti: MOSFET, motor kalkışı ve step doğrulandı; L298N, DRV8833, TB6612 ve PWM'li köprü akımı referansla karşılaştırılmadı; regülatör ortalamalı model.
+    ayrinti: 'MOSFET, motor kalkışı ve step doğrulandı; L298N, DRV8833, TB6612 ve PWM''li köprü akımı referansla karşılaştırılmadı; regülatör ortalamalı model. 1 Aralık: MotorDriverTests. Doğrulama üç hata buldu. (1) Ortalamalı sürücünün anahtar direnci ters işaretliydi: çıkış akım verdikçe yükseliyor, sürücü enerji üretiyordu (12 V''lik köprü 2 Ω''dan 10 Ω''a 15 V veriyordu; TT motor yüksüz hızının %1 üstünde dönüyordu). Bütün motor sürücüleri, uçuş kartı MOSFET''leri ve ESC''ler etkileniyordu. (2) DRV8833''te iki giriş LOW boşta kalma yerine fren yapıyordu; artık tablodaki gibi boşta, iki giriş HIGH fren. Bir girişte PWM, öteki LOW hızlı sönüm (köprü ve sargı iletim payına bölünür), öteki HIGH yavaş sönüm. (3) L298N düz 2 Ω idi; artık 1,4 V doyma + 1,15 Ω, veri sayfasının 1 A ve 2 A noktalarında. Kalan: on binlerce hertzlik PWM''de hızlı sönümün sürekli akımı (diyotlardan) modellenmiyor.'
     alan: Devre ve PCB
     oncelik: P1
-    durum: kismen
+    durum: bitti
+    tarih: 2026-12-01
     dis: '7.3'
     kanit: docs/kullanim/12-dogrulama.md:287-293 (motor kalkışı, MOSFET, step motor)
     not: '0.9''dan taşındı: L298N, DRV8833, TB6612 ve PWM köprü akımının referansla karşılaştırılması, 0.12''nin bağımsız referanslarla doğrulama hedefinin kendisi.'

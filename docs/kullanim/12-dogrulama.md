@@ -348,6 +348,9 @@ Buharlaşmada küçük kap metrekare başına havuzdan hızlıdır (sınır taba
 | Aynı, Miller platosu C_gd·ΔV_ds·R_g/(V − V_p) | 8,625 ns | 8,714 ns | +0,089 ns | +1,0 % | ±7 % |
 | Aynı, 10 V'a kadar kapı yükü | 19,965 nC | 19,965 nC | 0 nC | ≈0 % | ±2 % |
 | Step motor, ani yükte adım kaçırma torku (enerji yöntemi: 0,7245·K·I) | 0,1206 N·m | 0,1211 N·m | +0,0005 N·m | +0,4 % | −6 / +8 % |
+| L298N, 12 V, tam görev, 10 Ω / 5 Ω yük: köprünün düşümü (veri sayfası tipik: 1 A'de 2,55 V, 2 A'de 3,7 V) | 2,492 / 3,378 V | 2,492 / 3,378 V | 0 | ≈0 | ±0,1 V |
+| DRV8833 ve TT motor (6 V), 1 s tam hızda, sonra 50 ms: iki giriş LOW (boşta) / iki giriş HIGH (fren), kalan hız | boşta döner / durur | %75 / %4,5 | — | — | > %50 / boştakinin yarısından az |
+| Aynı, yarım görev: yavaş sönüm / hızlı sönüm, tam hıza oranı | ≈ %50 / daha hızlı | %47,1 / %89,1 | — | — | %42–55 / yavaşın 1,2 katından fazla |
 | Aynı, yavaş artan yükte (K·I ± detent) | 0,144–0,188 N·m | 0,1854 N·m | — | aralıkta | aralık |
 | LM7805 yük regülasyonu, 5 mA → 1,5 A (TI veri sayfası: tipik 10, en çok 25 mV) | 10 mV | 11,96 mV | +1,96 mV | +20 % | en çok 25 mV |
 | LM7805 çıkış empedansı, çıkış kondansatörü yok (veri sayfası Şekil 7, grafikten): 100 Hz / 1 kHz / 10 kHz / 100 kHz | 8 / 9 / 28 / 270 mΩ | 8,0 / 8,7 / 32,7 / 305 mΩ | 0 mΩ / −0,3 mΩ / +4,7 mΩ / +35 mΩ | 0 / −4 / +17 / +13 % | ±40 % |

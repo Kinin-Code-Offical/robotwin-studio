@@ -72,6 +72,14 @@ J\frac{d\omega}{dt} = K_t I - b\,\omega - T_c\tanh\!\left(\frac{\omega}{\omega_0
 
 The winding resistance follows copper's temperature coefficient: $`R(T) = R_{25}\,[1 + 0.00393\,(T - 25)]`$. The winding temperature comes from the [heat network](03-heat.md); the load torque $`T_\text{load}`$ from the [rigid body](02-mechanics.md) on the shaft.
 
+### Motor drivers
+
+Motor drivers and a flight controller's MOSFETs are solved with an averaged model. Following switching at tens of kilohertz step by step would make every step tiny without changing what the motor sees. A half bridge's output is the supply for the share of the time its PWM is high and ground for the rest; their average is given behind the switch's resistance. The current drawn from the input is the output's times that share, so power is conserved.
+
+- **H-bridge (DRV8833):** the datasheet's table applies. With one input high it drives: its output high, the other low. With both low it coasts: both outputs off, the motor turns freely. With both high it brakes: both outputs low.
+- **PWM:** PWM on one input with the other low is fast decay; between the pulses the bridge is off. With the other high it is slow decay; between the pulses it brakes. In fast decay the motor's current falls to zero within each pause, as it does at analogWrite's hundreds of hertz on a small motor. Averaged, the current flows only for the bridge's share of the time, so the winding's resistance is taken over that share as the bridge's is. At half duty a lightly loaded motor therefore runs at half its full speed in slow decay and faster in fast decay. At tens of kilohertz the current keeps flowing through the diodes between the pulses; there fast decay is slower than the model says.
+- **Bipolar bridge (L298N):** its switches drop a saturation voltage whatever the current, plus a resistance: 1.4 V + 1.15 Ω. That is the datasheet's typical 2.55 V at 1 A and 3.7 V at 2 A. MOSFET bridges (TB6612 0.5 Ω, DRV8833 0.36 Ω) have the resistance only.
+
 ### Battery
 
 ```math
