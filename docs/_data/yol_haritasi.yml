@@ -1823,7 +1823,8 @@ asamalar:
     ayrinti: Ayak izi, eskiz, merdiven ve parça oluşturucuda geri alma ve "kaydedilmedi" sorusu; kod editörünün okunamayan dosyayı ezme riski.
     alan: Arayüz
     oncelik: P1
-    durum: kismen
+    durum: bitti
+    tarih: 2026-12-01
     tarih: 2026-12-01
     not: 'Merdiven editörü bitti (geri al, yinele, kapatırken kaydet sorusu); ayak izi, eskiz ve parça oluşturucu sırada.'
     kaynak: K4

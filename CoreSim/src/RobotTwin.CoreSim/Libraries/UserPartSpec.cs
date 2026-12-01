@@ -187,6 +187,22 @@ namespace RobotTwin.CoreSim.Libraries
         /// <summary>Free-form tags for search.</summary>
         public string Keywords { get; set; } = string.Empty;
 
+        /// <summary>[k4-k5] Takes another spec's content (deep copies) into this one: the part creator's undo.</summary>
+        public void CopyFrom(UserPartSpec other)
+        {
+            var c = other.Clone();
+            Version = c.Version;
+            RefPrefix = c.RefPrefix;
+            Pins = c.Pins;
+            Symbol = c.Symbol;
+            BodyLabel = c.BodyLabel;
+            Model = c.Model;
+            Parameters = c.Parameters;
+            Source = c.Source;
+            BreadboardSvg = c.BreadboardSvg;
+            Keywords = c.Keywords;
+        }
+
         public UserPartSpec Clone() => new UserPartSpec
         {
             Version = Version,

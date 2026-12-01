@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Undo in the sub-editors:** the dimensioned sketch, the footprint editor and the part creator undo and redo every change (Ctrl+Z, Ctrl+Y or Ctrl+Shift+Z, and two arrows in the window), small changes one after the other making one step, and closing with changes not saved asks first, as the ladder editor already did.
 - **PLC and HMI checked before they run:** a PLC program that does not build and an operator-panel element bound to a variable its PLC's program does not have (a typo such as "Sicaklk") are listed in Problems under PLC and HMI, and the HMI designer names the nearest variable the program has under the box.
 - **One fault model for the run:** a part of the circuit that burns out, a cable that breaks, a PLC in STOP or FAULT and a machine that faults, a joint or a part that breaks, a solver that stops all enter the run the same way: a failure in Events, a mark on its object until the next run (a burnt part is charred, any other failure pulses red; the scene tree says which area failed, the inspector's STATUS line why), a row under Failures in the run in Problems, and a pause when Pause simulation on fault is on, whatever the kind.
 - **The event list, sorted:** each line's dot tells its kind (red failure, yellow warning, grey information); toggles above the list show or hide each kind with its count, another groups the lines by source, a box searches them, and a failure's line selects what failed. The circuit's event list works the same way.
@@ -51,6 +52,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The code editor no longer writes over a file it cannot read: a binary file or one not in UTF-8 opens read-only with the reason in the status line, and a file that failed to open is no longer overwritten with the editor's note.
 - The user guide named an "Add feature" button the inspector no longer has; it is **Add component** everywhere now, and the attach tool's menu line for a motor's shaft is quoted as the app shows it.
 - The documentation check compares the guide's buttons, tabs, menus, boxes and settings with the texts the app shows (its strings and XAML values, comments left out; for the English guide only the language pack's translations of texts still in the app), so a renamed control can no longer hide behind a code comment.
 - Saving a PLC program that does not build asks first (or, from an editor window, says so at once) instead of being found at the next run as a PLC in STOP; a running PLC keeps its old program, as a real one refuses such a download.

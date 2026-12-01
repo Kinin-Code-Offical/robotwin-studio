@@ -26,6 +26,9 @@ namespace RobotWin.Studio.Pages
 
         public abstract string Read(string path);
         public abstract void Write(string path, string content);
+
+        /// <summary>[k4-k5] Why a file cannot be edited as text (binary, not UTF-8), or null when it can.</summary>
+        public virtual string? Unreadable(string path) => null;
         public abstract void Delete(string path);
         public abstract void Rename(string from, string to);
         public virtual void AddFolder(string path) { }
@@ -265,6 +268,12 @@ namespace RobotWin.Studio.Pages
         }
 
         public override string Read(string path) => File.Exists(Full(path)) ? File.ReadAllText(Full(path)) : string.Empty;
+
+        /// <summary>
+        /// [k4-k5] A file on disk that is not text the editor can write back as it was: binary or not UTF-8 (Shell/TextFiles.cs).
+        /// It opens read-only and is never written over.
+        /// </summary>
+        public override string? Unreadable(string path) => Shell.TextFiles.Unreadable(Full(path));
 
         public override void Write(string path, string content)
         {

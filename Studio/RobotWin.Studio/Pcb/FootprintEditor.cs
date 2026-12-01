@@ -9,6 +9,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using RobotTwin.CoreSim.Pcb;
 using RobotWin.Studio.Editor;
+using RobotWin.Studio.Shell;
 using static RobotWin.Studio.Pcb.PcbForms;
 
 namespace RobotWin.Studio.Pcb
@@ -526,6 +527,9 @@ namespace RobotWin.Studio.Pcb
         private readonly Dictionary<FootprintTool, ToggleButton> _toolButtons = new Dictionary<FootprintTool, ToggleButton>();
         private readonly string? _refDes;
 
+        // [k4-k5] every change (on the canvas and in the boxes) can be taken back; closing with changes not saved asks
+        private readonly RobotWin.Studio.Shell.SnapshotUndo<Footprint> _history;
+
         public FootprintEditorWindow(Footprint? source, string? refDes = null)
         {
             _refDes = refDes;
@@ -545,6 +549,19 @@ namespace RobotWin.Studio.Pcb
             else id = source.Id;
             _fp = source != null ? source.Clone(id) : NewFootprint(id);
             _canvas = new FootprintEditCanvas(_fp);
+            _history = new RobotWin.Studio.Shell.SnapshotUndo<Footprint>(() => _fp.Clone(_fp.Id), s =>
+            {
+                _fp.CopyFrom(s);
+                _canvas.Select(null);
+                BuildProps();
+                UpdateSummary();
+            });
+            _history.Keys(this);
+            _canvas.Changed += (_, _) => _history.Changed();
+            Closing += (_, e) =>
+            {
+                if (DialogResult != true && !_history.MayClose(this, "Footprint")) e.Cancel = true;
+            };
             _canvas.Changed += (_, _) => UpdateSummary();
             _canvas.SelectionChanged += (_, _) => BuildSelection();
 
@@ -552,6 +569,9 @@ namespace RobotWin.Studio.Pcb
             // Toolbar
             var bar = new Border { BorderBrush = B("B.Border"), BorderThickness = new Thickness(0, 0, 0, 1), Padding = new Thickness(10, 6, 10, 6) };
             var tools = new WrapPanel { VerticalAlignment = VerticalAlignment.Center };
+            var undoRow = UndoButtons(_history);
+            undoRow.Margin = new Thickness(0, 0, 10, 0);
+            tools.Children.Add(undoRow);
             void Tool(FootprintTool t, string text, string tip)
             {
                 var b = new ToggleButton { Content = text, Style = S("Chip"), ToolTip = tip, Margin = new Thickness(0, 0, 4, 0), IsChecked = t == FootprintTool.Select };
@@ -582,7 +602,7 @@ namespace RobotWin.Studio.Pcb
             {
                 _fp.FitCourtyard();
                 BuildProps();
-                _canvas.InvalidateVisual();
+                Edited();
             };
             tools.Children.Add(fitCourt);
             var fit = new Button { Content = "Sığdır (F)", Style = S("Btn"), Margin = new Thickness(6, 0, 0, 0) };
@@ -674,10 +694,10 @@ namespace RobotWin.Studio.Pcb
             for (int i = 0; i < 4; i++) court.ColumnDefinitions.Add(new ColumnDefinition());
             var boxes = new[]
             {
-                Number(_fp.CourtyardMinX, v => { _fp.CourtyardMinX = v; _canvas.InvalidateVisual(); }, -1e6, 1e6),
-                Number(_fp.CourtyardMinY, v => { _fp.CourtyardMinY = v; _canvas.InvalidateVisual(); }, -1e6, 1e6),
-                Number(_fp.CourtyardMaxX, v => { _fp.CourtyardMaxX = v; _canvas.InvalidateVisual(); }, -1e6, 1e6),
-                Number(_fp.CourtyardMaxY, v => { _fp.CourtyardMaxY = v; _canvas.InvalidateVisual(); }, -1e6, 1e6)
+                Number(_fp.CourtyardMinX, v => { _fp.CourtyardMinX = v; Edited(); }, -1e6, 1e6),
+                Number(_fp.CourtyardMinY, v => { _fp.CourtyardMinY = v; Edited(); }, -1e6, 1e6),
+                Number(_fp.CourtyardMaxX, v => { _fp.CourtyardMaxX = v; Edited(); }, -1e6, 1e6),
+                Number(_fp.CourtyardMaxY, v => { _fp.CourtyardMaxY = v; Edited(); }, -1e6, 1e6)
             };
             for (int i = 0; i < 4; i++)
             {
@@ -774,7 +794,7 @@ namespace RobotWin.Studio.Pcb
                 case Pad pad:
                 {
                     _selection.Children.Add(Overline("Seçili ped"));
-                    _selection.Children.Add(Row("Numara", Text(pad.Name, v => { pad.Name = v.Trim(); _canvas.InvalidateVisual(); UpdateSummary(); }), 130));
+                    _selection.Children.Add(Row("Numara", Text(pad.Name, v => { pad.Name = v.Trim(); Edited(); UpdateSummary(); }), 130));
                     string kind = pad.IsThroughHole ? (pad.NonPlated ? "NPTH" : "THT") : "SMD";
                     _selection.Children.Add(Row("Tür", Combo(new[] { "SMD", "THT", "NPTH" }, kind, v =>
                     {
@@ -790,15 +810,15 @@ namespace RobotWin.Studio.Pcb
                         }
 
                         BuildSelection();
-                        _canvas.InvalidateVisual();
+                        Edited();
                         UpdateSummary();
                     }), 130));
-                    _selection.Children.Add(Row("Şekil", Combo(new[] { PadShape.Rect, PadShape.Circle, PadShape.Oval, PadShape.RoundRect }, pad.Shape, v => { pad.Shape = v; _canvas.InvalidateVisual(); }, ShapeName), 130));
-                    _selection.Children.Add(Row("Genişlik × yükseklik", PairEditor(pad.Width, pad.Height, v => { pad.Width = v; _canvas.InvalidateVisual(); }, v => { pad.Height = v; _canvas.InvalidateVisual(); }), 130));
-                    if (pad.Shape == PadShape.RoundRect) _selection.Children.Add(Row("Köşe oranı", Number(pad.CornerRatio, v => { pad.CornerRatio = v; _canvas.InvalidateVisual(); }, 0, 0.5, true)));
-                    if (pad.IsThroughHole) _selection.Children.Add(Row("Delik (mm)", Number(pad.Drill, v => { pad.Drill = v; _canvas.InvalidateVisual(); }, 0.05, 20)));
-                    else _selection.Children.Add(Row("Katman", Combo(new[] { CopperLayer.Top, CopperLayer.Bottom }, pad.Layer, v => { pad.Layer = v; _canvas.InvalidateVisual(); }, PcbLayers.DisplayName), 130));
-                    _selection.Children.Add(Row("X / Y (mm)", PairEditor(pad.X, pad.Y, v => { pad.X = v; _canvas.InvalidateVisual(); }, v => { pad.Y = v; _canvas.InvalidateVisual(); }), 130));
+                    _selection.Children.Add(Row("Şekil", Combo(new[] { PadShape.Rect, PadShape.Circle, PadShape.Oval, PadShape.RoundRect }, pad.Shape, v => { pad.Shape = v; Edited(); }, ShapeName), 130));
+                    _selection.Children.Add(Row("Genişlik × yükseklik", PairEditor(pad.Width, pad.Height, v => { pad.Width = v; Edited(); }, v => { pad.Height = v; Edited(); }), 130));
+                    if (pad.Shape == PadShape.RoundRect) _selection.Children.Add(Row("Köşe oranı", Number(pad.CornerRatio, v => { pad.CornerRatio = v; Edited(); }, 0, 0.5, true)));
+                    if (pad.IsThroughHole) _selection.Children.Add(Row("Delik (mm)", Number(pad.Drill, v => { pad.Drill = v; Edited(); }, 0.05, 20)));
+                    else _selection.Children.Add(Row("Katman", Combo(new[] { CopperLayer.Top, CopperLayer.Bottom }, pad.Layer, v => { pad.Layer = v; Edited(); }, PcbLayers.DisplayName), 130));
+                    _selection.Children.Add(Row("X / Y (mm)", PairEditor(pad.X, pad.Y, v => { pad.X = v; Edited(); }, v => { pad.Y = v; Edited(); }), 130));
                     if (pad.IsThroughHole && !pad.NonPlated && (Math.Min(pad.Width, pad.Height) - pad.Drill) / 2 < 0.13)
                     {
                         _selection.Children.Add(new TextBlock { Text = "Halka 0.13 mm'den dar: DRC hatası verir.", Foreground = B("B.Warning"), FontSize = 12, TextWrapping = TextWrapping.Wrap });
@@ -816,9 +836,9 @@ namespace RobotWin.Studio.Pcb
 
                 case FootprintText t:
                     _selection.Children.Add(Overline("Seçili yazı"));
-                    _selection.Children.Add(Row("Metin (%R = referans)", Text(t.Text, v => { t.Text = v; _canvas.InvalidateVisual(); }), 130));
-                    _selection.Children.Add(Row("Yükseklik (mm)", Number(t.Size, v => { t.Size = v; _canvas.InvalidateVisual(); }, 0.2, 20)));
-                    _selection.Children.Add(Row("Katman", Combo(new[] { GraphicLayer.SilkTop, GraphicLayer.FabTop }, t.Layer, v => { t.Layer = v; _canvas.InvalidateVisual(); }, v => v == GraphicLayer.SilkTop ? "Serigrafi" : "Fab"), 130));
+                    _selection.Children.Add(Row("Metin (%R = referans)", Text(t.Text, v => { t.Text = v; Edited(); }), 130));
+                    _selection.Children.Add(Row("Yükseklik (mm)", Number(t.Size, v => { t.Size = v; Edited(); }, 0.2, 20)));
+                    _selection.Children.Add(Row("Katman", Combo(new[] { GraphicLayer.SilkTop, GraphicLayer.FabTop }, t.Layer, v => { t.Layer = v; Edited(); }, v => v == GraphicLayer.SilkTop ? "Serigrafi" : "Fab"), 130));
                     _selection.Children.Add(Buttons(Button("Sil", (_, _) => _canvas.DeleteSelected())));
                     break;
                 case ValueTuple<string, int> s:
@@ -865,6 +885,40 @@ namespace RobotWin.Studio.Pcb
             Saved = saved;
             AssignToPart = assign;
             DialogResult = true;
+        }
+
+        /// <summary>[k4-k5] A box changed the footprint: drawn again and kept for undo.</summary>
+        private void Edited()
+        {
+            _canvas.InvalidateVisual();
+            _history.Changed();
+        }
+
+        /// <summary>[k4-k5] Undo and redo as two icon buttons, enabled as the history allows.</summary>
+        private static StackPanel UndoButtons<T>(RobotWin.Studio.Shell.SnapshotUndo<T> history) where T : class
+        {
+            var row = new StackPanel { Orientation = Orientation.Horizontal };
+            foreach (var (icon, tip, redo) in new[] { ("I.Undo", "Geri al (Ctrl+Z)", false), ("I.Redo", "Yinele (Ctrl+Y)", true) })
+            {
+                var glyph = new RobotWin.Studio.Theme.Icon { Size = 16 };
+                glyph.SetResourceReference(RobotWin.Studio.Theme.Icon.DataProperty, icon);
+                glyph.SetResourceReference(RobotWin.Studio.Theme.Icon.ForegroundProperty, "B.TextSecondary");
+                var b = new Button { Content = glyph, ToolTip = RobotWin.Studio.Shell.Lang.T(tip), Margin = new Thickness(0, 0, 4, 0), IsEnabled = false, Opacity = 0.4 };
+                b.SetResourceReference(FrameworkElement.StyleProperty, "Btn.Icon");
+                b.Click += (_, _) =>
+                {
+                    if (redo) history.Redo();
+                    else history.Undo();
+                };
+                history.StateChanged += () =>
+                {
+                    b.IsEnabled = redo ? history.CanRedo : history.CanUndo;
+                    b.Opacity = b.IsEnabled ? 1 : 0.4;   // the icon's ink does not follow the button's state
+                };
+                row.Children.Add(b);
+            }
+
+            return row;
         }
 
         /// <summary>For snapshots: select the first pad so the property panel is populated.</summary>

@@ -9,6 +9,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shapes;
 using RobotTwin.CoreSim.Modeling;
+using RobotWin.Studio.Shell;
 
 namespace RobotWin.Studio.Modeling
 {
@@ -48,6 +49,11 @@ namespace RobotWin.Studio.Modeling
 
         private ConstrainedSketch _sk;
         private readonly Action<ConstrainedSketch> _apply;
+
+        // [k4-k5] every accepted change can be taken back; closing with changes not applied asks
+        private readonly Shell.SnapshotUndo<ConstrainedSketch> _history;
+        private bool _applied;
+        private bool _dragMoved;
         private readonly Canvas _canvas = new Canvas { ClipToBounds = true };
         private readonly Border _canvasHost;
         private readonly StackPanel _relations = new StackPanel();
@@ -78,6 +84,25 @@ namespace RobotWin.Studio.Modeling
         {
             _sk = sketch.Clone();
             _apply = apply;
+            _history = new Shell.SnapshotUndo<ConstrainedSketch>(() => _sk.Clone(), s =>
+            {
+                _sk = s.Clone();
+                _selection.Clear();
+                _clicks.Clear();
+                Solve(null);
+            });
+            _history.Keys(this);
+            Closing += (_, e) =>
+            {
+                if (_applied) return;
+                if (!_history.MayClose(this, "Eskiz", "Uygula", () =>
+                {
+                    if (_result?.State == SketchState.Conflicting) return false;
+                    _applied = true;
+                    _apply(_sk.Clone());
+                    return true;
+                })) e.Cancel = true;
+            };
             Owner = owner;
             Title = "Ölçülü eskiz";
             WindowStyle = WindowStyle.None;
@@ -109,6 +134,7 @@ namespace RobotWin.Studio.Modeling
             ok.Click += (_, _) =>
             {
                 if (_result?.State == SketchState.Conflicting) return;
+                _applied = true;
                 _apply(_sk.Clone());
                 Close();
             };
@@ -119,6 +145,9 @@ namespace RobotWin.Studio.Modeling
 
             // Left: the tools.
             var left = new StackPanel { Width = 150, Margin = new Thickness(0, 0, 12, 0) };
+            var undoRow = UndoButtons(_history);
+            undoRow.Margin = new Thickness(0, 0, 0, 10);
+            left.Children.Add(undoRow);
             left.Children.Add(new TextBlock { Text = "Çizim", Style = R<Style>("Text.Overline"), Margin = new Thickness(0, 0, 0, 6) });
             foreach (var (tool, name, tip) in new[]
             {
@@ -755,6 +784,7 @@ namespace RobotWin.Studio.Modeling
                 else
                 {
                     _sk = trial;
+                    _dragMoved = true;
                     _message = null;
                 }
 
@@ -769,10 +799,13 @@ namespace RobotWin.Studio.Modeling
         {
             if (_dragPoint != null)
             {
+                bool moved = _dragMoved;
+                _dragMoved = false;
                 _dragPoint = null;
                 _dragStart = null;
                 _canvas.ReleaseMouseCapture();
                 Solve(null);
+                if (moved) _history.Changed();   // [k4-k5] a drag is one step
             }
         }
 
@@ -805,9 +838,37 @@ namespace RobotWin.Studio.Modeling
             {
                 _result = r;
                 _message = null;
+                if (before != null) _history.Changed();   // [k4-k5]
             }
 
             Refresh();
+        }
+
+        /// <summary>[k4-k5] Undo and redo as two icon buttons, enabled as the history allows.</summary>
+        private static StackPanel UndoButtons<T>(Shell.SnapshotUndo<T> history) where T : class
+        {
+            var row = new StackPanel { Orientation = Orientation.Horizontal };
+            foreach (var (icon, tip, redo) in new[] { ("I.Undo", "Geri al (Ctrl+Z)", false), ("I.Redo", "Yinele (Ctrl+Y)", true) })
+            {
+                var glyph = new Theme.Icon { Size = 16 };
+                glyph.SetResourceReference(Theme.Icon.DataProperty, icon);
+                glyph.SetResourceReference(Theme.Icon.ForegroundProperty, "B.TextSecondary");
+                var b = new Button { Content = glyph, ToolTip = Shell.Lang.T(tip), Margin = new Thickness(0, 0, 4, 0), IsEnabled = false, Opacity = 0.4 };
+                b.SetResourceReference(FrameworkElement.StyleProperty, "Btn.Icon");
+                b.Click += (_, _) =>
+                {
+                    if (redo) history.Redo();
+                    else history.Undo();
+                };
+                history.StateChanged += () =>
+                {
+                    b.IsEnabled = redo ? history.CanRedo : history.CanUndo;
+                    b.Opacity = b.IsEnabled ? 1 : 0.4;   // the icon's ink does not follow the button's state
+                };
+                row.Children.Add(b);
+            }
+
+            return row;
         }
 
         private void Refresh()

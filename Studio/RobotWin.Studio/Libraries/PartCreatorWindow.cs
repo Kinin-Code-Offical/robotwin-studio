@@ -49,6 +49,26 @@ namespace RobotWin.Studio.Libraries
         private FootprintMode _fpMode = FootprintMode.Library;
         private string _fpLibraryId = string.Empty;
         private PackageSpec _pkg = PackageSpec.Default(PackageFamily.Dip);
+
+        /// <summary>[k4-k5] What the creator edits, for undo: the spec, the package and where the footprint comes from.</summary>
+        private sealed class CreatorState
+        {
+            public CreatorState(UserPartSpec spec, PackageSpec pkg, FootprintMode mode)
+            {
+                Spec = spec;
+                Pkg = pkg;
+                Mode = mode;
+            }
+
+            public UserPartSpec Spec { get; }
+            public PackageSpec Pkg { get; }
+            public FootprintMode Mode { get; }
+        }
+
+        private static PackageSpec CopyOf(PackageSpec p) =>
+            (PackageSpec)typeof(object).GetMethod("MemberwiseClone", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.Invoke(p, null)!;
+
+        private Shell.SnapshotUndo<CreatorState>? _history;
         private Footprint? _fpFile;
 
         private ModelMode _modelMode = ModelMode.FromFootprint;
@@ -162,13 +182,31 @@ namespace RobotWin.Studio.Libraries
             _w.Content = root;
             Go(0);
             UpdatePreview();
+            // [k4-k5] undo and redo through every change; closing with changes not saved asks
+            _history = new Shell.SnapshotUndo<CreatorState>(() => new CreatorState(_spec.Clone(), CopyOf(_pkg), _fpMode), s =>
+            {
+                _spec.CopyFrom(s.Spec);
+                _pkg = CopyOf(s.Pkg);
+                _fpMode = s.Mode;
+                Go(_step);
+                UpdatePreview();
+            });
+            _history.Keys(_w);
+            _w.Closing += (_, e) =>
+            {
+                if (_w.DialogResult != true && !_history.MayClose(_w, "Parça")) e.Cancel = true;
+            };
         }
 
         public Window Window => _w;
 
         public bool? ShowDialog() => _w.ShowDialog();
 
-        private void Changed() => _debounce.Start();
+        private void Changed()
+        {
+            _debounce.Start();
+            _history?.Changed();   // [k4-k5]
+        }
 
         private UserPartSpec FromPreset(CustomPart p)
         {

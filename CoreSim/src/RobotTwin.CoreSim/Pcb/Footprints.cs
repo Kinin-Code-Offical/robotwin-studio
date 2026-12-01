@@ -160,6 +160,27 @@ namespace RobotTwin.CoreSim.Pcb
             return fp;
         }
 
+        /// <summary>[k4-k5] Takes another footprint's pads and graphics (deep copies) and keeps its own id: an editor's undo.</summary>
+        public void CopyFrom(Footprint other)
+        {
+            Description = other.Description;
+            Height = other.Height;
+            CourtyardMinX = other.CourtyardMinX;
+            CourtyardMinY = other.CourtyardMinY;
+            CourtyardMaxX = other.CourtyardMaxX;
+            CourtyardMaxY = other.CourtyardMaxY;
+            Pads.Clear();
+            foreach (var p in other.Pads) Pads.Add(p.Clone());
+            Silkscreen.Clear();
+            Silkscreen.AddRange(other.Silkscreen);
+            SilkCircles.Clear();
+            SilkCircles.AddRange(other.SilkCircles);
+            FabLines.Clear();
+            FabLines.AddRange(other.FabLines);
+            Texts.Clear();
+            foreach (var t in other.Texts) Texts.Add(new FootprintText { Text = t.Text, X = t.X, Y = t.Y, Size = t.Size, Layer = t.Layer });
+        }
+
         /// <summary>Sets the courtyard to the bounding box of pads and graphics plus a margin (IPC-7351: 0.25 mm).</summary>
         public void FitCourtyard(double margin = 0.25)
         {

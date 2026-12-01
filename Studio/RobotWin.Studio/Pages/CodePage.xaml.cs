@@ -375,14 +375,28 @@ namespace RobotWin.Studio.Pages
             }
 
             _loading = true;
+            _unreadable = null;
             try
             {
-                Editor.Text = folder != null && file != null ? folder.Read(file) : string.Empty;
-                Editor.IsReadOnly = folder == null || file == null;
+                // [k4-k5] a binary file or one not in UTF-8 opens read-only and is never written back (it was saved over garbled)
+                if (folder != null && file != null && folder.Unreadable(file) is { } why)
+                {
+                    _unreadable = why;
+                    Editor.Text = why.StartsWith("ikili", StringComparison.Ordinal) ? string.Empty : folder.Read(file);
+                    Editor.IsReadOnly = true;
+                    W.Status = string.Format(System.Globalization.CultureInfo.CurrentCulture, Shell.Lang.T("{0}: {1}; salt okunur açıldı, üzerine yazılmaz."), file, Shell.Lang.T(why));
+                }
+                else
+                {
+                    Editor.Text = folder != null && file != null ? folder.Read(file) : string.Empty;
+                    Editor.IsReadOnly = folder == null || file == null;
+                }
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
             {
                 Editor.Text = "// okunamadı: " + ex.Message;
+                Editor.IsReadOnly = true;   // [k4-k5] the note is not written over the file
+                _unreadable = ex.Message;
             }
             finally
             {
@@ -390,7 +404,7 @@ namespace RobotWin.Studio.Pages
             }
 
             ShowDiagnostics();
-            FileTitle.Text = folder == null ? string.Empty : folder.Title + "  ›  " + (file ?? string.Empty) + "     " + folder.Subtitle;
+            FileTitle.Text = folder == null ? string.Empty : folder.Title + "  ›  " + (file ?? string.Empty) + (_unreadable != null ? "  ·  " + Shell.Lang.T("salt okunur") : string.Empty) + "     " + folder.Subtitle;
             UpdateTargetText();
             UpdateBuildState();
             if (rebuild) BuildTree();
@@ -469,9 +483,12 @@ namespace RobotWin.Studio.Pages
             }
         }
 
+        /// <summary>[k4-k5] Why the open file is read-only (binary, not UTF-8, unreadable); null when it is edited.</summary>
+        private string? _unreadable;
+
         private void OnTextChanged(object? sender, EventArgs e)
         {
-            if (_loading || _folder == null || _file == null) return;
+            if (_loading || _unreadable != null || _folder == null || _file == null) return;
             if (_folder is DiskCode)
             {
                 _saveTimer.Stop();
@@ -488,7 +505,7 @@ namespace RobotWin.Studio.Pages
         private void FlushDisk()
         {
             _saveTimer.Stop();
-            if (_loading || _folder is not DiskCode || _file == null) return;
+            if (_loading || _unreadable != null || _folder is not DiskCode || _file == null) return;
             try
             {
                 _folder.Write(_file, Editor.Text);
