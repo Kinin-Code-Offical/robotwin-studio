@@ -851,6 +851,8 @@ Sensörler hazır değer üretmez. Gerçek veri sayfası özellikleriyle dünyay
 | **Enkoderli motor** | Dönüş | Motor milinin fizikteki açısı | Darbe sayısı motor modelinden |
 | **Kamera** | Görüntü | Aşağıya bakın | |
 
+**Cam ışığa saydam, sese katıdır.** Cam, saydam akrilik ve PET ışığı geçirir (iki yüzü birlikte 0,92, 0,92 ve 0,89'unu; bir parçanın 0 ile 1 arasındaki `transmittance` ayarı herhangi bir parçaya kendi değerini verir). LiDAR'ın, IR ya da ToF mesafe ölçerin ve derinlik kamerasının ışını açıyla karşılaştığı camdan geçip arkasındakini ölçer; 3° içinde dik gelinen cam ışını ayna gibi geri yollar ve ölçülen o olur. Tarayıcılar camı böyle görür; açıyla yaklaştığı cam kapıya robotun çarpması da bundandır. Kamera camın arkasındakini camın payı kadar sönük görür; ultrasonik sensörün yankısı camdan her açıda döner; gün ışığı pencereden içeri girer. 1 m önde 6 mm'lik cam ve 2 m'de duvarla IR mesafe ölçer cam dikken 0,967 m, cam 20° döndürülmüşken 1,920 m okur; ultrasonik sensör iki durumda da 0,967 m okur.
+
 - **I²C ekranlar** (SSD1306 OLED, 16×2 LCD) kartın yazdıklarını 3D modelin üzerinde canlı gösterir.
 - LED'ler ve lambalar yanar; aşırı ısınan parçalar kızarır, bozulan parçalardan kıvılcım çıkar. 3D görünümün çizdiği ışıkla LDR'nin gördüğü ışık aynı modelden gelir: LED'in akımı ve rengi, ışık akısı, ışın açısı (5 mm dağınık mercek 60°, güç LED'i ve şerit 120°, ampul her yöne).
 - Odanın aydınlığı **Aydınlık (lx)** × **Oda ışığı**'dır: oda ışığı kısılınca LDR'ler ve kameralar da karanlığı görür.

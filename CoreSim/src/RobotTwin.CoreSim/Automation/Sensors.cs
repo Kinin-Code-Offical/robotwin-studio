@@ -566,7 +566,8 @@ namespace RobotTwin.CoreSim.Automation
                     double a = AngleMin + i * Increment;
                     var local = new Vec3(Math.Cos(el) * Math.Cos(a), Math.Cos(el) * Math.Sin(a), Math.Sin(el));
                     double r = double.PositiveInfinity;
-                    if (Runner.Raycast(p, q.Rotate(local), rmax, ignoreOwn ? Spec.Object : null, out var hit))
+                    // [d20-9] light: through glass to what is behind it, a pane square on sends the beam back
+                    if (Runner.RaycastOptical(p, q.Rotate(local), rmax, ignoreOwn ? Spec.Object : null, Optics.ReturnAngle, out var hit, out _))
                     {
                         r = hit.Distance + Noise.Gaussian(sigma);
                         if (r < rmin) r = double.NegativeInfinity;
@@ -605,7 +606,12 @@ namespace RobotTwin.CoreSim.Automation
         {
             if (!TryPose(out var p, out var q, out _)) return new JsonObject { ["valid"] = false };
             double rmax = Spec.Num("range_max", 4.0), rmin = Spec.Num("range_min", 0.02);
-            bool hit = Runner.Raycast(p, q.Rotate(Vec3.UnitX), rmax, J.Bool(Spec.Params, "ignore_own", true) ? Spec.Object : null, out var h);
+            // [d20-9] an IR or ToF beam is light: through glass (a pane square on returns it); "sound": true, an echo off anything
+            string? own = J.Bool(Spec.Params, "ignore_own", true) ? Spec.Object : null;
+            var axis = q.Rotate(Vec3.UnitX);
+            bool hit = J.Bool(Spec.Params, "sound", false)
+                ? Runner.Raycast(p, axis, rmax, own, out var h)
+                : Runner.RaycastOptical(p, axis, rmax, own, Optics.ReturnAngle, out h, out _);
             double r = hit ? h.Distance + Noise.Gaussian(Spec.Num("noise", 0)) : double.NaN;
             // [sensor-check] closer than its least the sensor gives no distance (a real one reads nothing or garbage there):
             // not valid, said why; nothing within its most: valid, no distance (sensor_msgs/Range's convention)
@@ -842,6 +848,21 @@ namespace RobotTwin.CoreSim.Automation
                     SceneRayHit hh;
                     bool hit = tiles != null ? tiles.Scene.RaycastAmong(p, ray, max, out hh, tiles.At(u, v)) : runner.Raycast(p, ray, max, ignore, out hh);
                     int k = (v * w + u) * bpp;
+                    // [d20-9] a clear body in the way: what is behind it, and how much of its light gets through
+                    double clear = hit && hh.Body != null ? Optics.Of(hh.Body) : 0;
+                    SceneRayHit behind = default;
+                    bool behindHit = false;
+                    double through = 0;
+                    if (clear > 0 && output != CameraOutput.Segmentation && output != CameraOutput.Instance)
+                    {
+                        behindHit = runner.RaycastOptical(p, ray, max, ignore, 0, out behind, out through);
+                        if (output == CameraOutput.Depth || output == CameraOutput.Points)
+                        {
+                            hit = behindHit;   // a depth camera's light goes through glass too
+                            hh = behind;
+                        }
+                    }
+
                     switch (output)
                     {
                         case CameraOutput.Depth:
@@ -890,32 +911,39 @@ namespace RobotTwin.CoreSim.Automation
                         }
                     }
 
-                    double r, g, b;
-                    if (!hit)
+                    (double R, double G, double B) Shade(bool any, SceneRayHit at)
                     {
-                        double t = Math.Max(0, Math.Min(1, ray.Z * 2 + 0.3));
-                        (r, g, b) = (0.62 + 0.2 * t, 0.72 + 0.15 * t, 0.86 + 0.1 * t);
-                    }
-                    else if (hh.Body == null && hh.Normal.Z > 0.8)
-                    {
-                        // Floor: track lines from the arena, otherwise a light checker of 25 cm tiles.
-                        double refl = floor != null ? floor.Reflectance(hh.Point.X, hh.Point.Y) : (((int)Math.Floor(hh.Point.X / 0.25) + (int)Math.Floor(hh.Point.Y / 0.25)) & 1) == 0 ? 0.62 : 0.55;
-                        (r, g, b) = (refl, refl, refl * 0.98);
-                    }
-                    else
-                    {
-                        (r, g, b) = tint?.Invoke(hh.Body) ?? runner.ColorOf(hh.Body);
+                        double r, g, b;
+                        if (!any)
+                        {
+                            double t = Math.Max(0, Math.Min(1, ray.Z * 2 + 0.3));
+                            return (0.62 + 0.2 * t, 0.72 + 0.15 * t, 0.86 + 0.1 * t);
+                        }
+
+                        if (at.Body == null && at.Normal.Z > 0.8)
+                        {
+                            // Floor: track lines from the arena, otherwise a light checker of 25 cm tiles.
+                            double refl = floor != null ? floor.Reflectance(at.Point.X, at.Point.Y) : (((int)Math.Floor(at.Point.X / 0.25) + (int)Math.Floor(at.Point.Y / 0.25)) & 1) == 0 ? 0.62 : 0.55;
+                            (r, g, b) = (refl, refl, refl * 0.98);
+                        }
+                        else
+                        {
+                            (r, g, b) = tint?.Invoke(at.Body) ?? runner.ColorOf(at.Body);
+                        }
+
+                        double lit = Math.Max(0, at.Normal.Dot(light));
+                        if (shadows && lit > 0 && (tiles != null ? tiles.Shadowed(at.Point + at.Normal * 1e-4, light) : runner.Raycast(at.Point + at.Normal * 1e-4, light, 50, null, out _))) lit = 0;
+                        double shade = 0.45 + 0.55 * lit;
+                        double fog = Math.Min(1, at.Distance / max);
+                        return (r * shade * (1 - fog * 0.5) + 0.75 * fog * 0.5, g * shade * (1 - fog * 0.5) + 0.8 * fog * 0.5, b * shade * (1 - fog * 0.5) + 0.88 * fog * 0.5);
                     }
 
-                    if (hit)
+                    var (r, g, b) = Shade(hit, hh);
+                    if (clear > 0)
                     {
-                        double lit = Math.Max(0, hh.Normal.Dot(light));
-                        if (shadows && lit > 0 && (tiles != null ? tiles.Shadowed(hh.Point + hh.Normal * 1e-4, light) : runner.Raycast(hh.Point + hh.Normal * 1e-4, light, 50, null, out _))) lit = 0;
-                        double shade = 0.45 + 0.55 * lit;
-                        double fog = Math.Min(1, hh.Distance / max);
-                        r = r * shade * (1 - fog * 0.5) + 0.75 * fog * 0.5;
-                        g = g * shade * (1 - fog * 0.5) + 0.8 * fog * 0.5;
-                        b = b * shade * (1 - fog * 0.5) + 0.88 * fog * 0.5;
+                        // [d20-9] the glass's own colour where it reflects, what is behind it where it lets the light through
+                        var back = Shade(behindHit, behind);
+                        (r, g, b) = (through * back.R + (1 - through) * r, through * back.G + (1 - through) * g, through * back.B + (1 - through) * b);
                     }
 
                     data[k] = ToByte(r * exposure);

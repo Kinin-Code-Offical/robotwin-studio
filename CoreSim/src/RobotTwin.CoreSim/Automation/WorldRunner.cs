@@ -568,6 +568,16 @@ namespace RobotTwin.CoreSim.Automation
             return Physics.Scene.Raycast(origin, direction, maxDistance, out hit, ignore == null || ignore.Count == 0 ? null : b => !ignore.Contains(b));
         }
 
+        public override bool RaycastOptical(Vec3 origin, Vec3 direction, double maxDistance, string? ignoreObject, double returnAngle, out SceneRayHit hit, out double transmitted)
+        {
+            hit = default;
+            transmitted = 1;
+            if (Physics == null) return false;
+            var ignore = ignoreObject != null ? AssemblyOf(ignoreObject) : null;
+            return Physics.Scene.RaycastOptical(origin, direction, maxDistance, out hit, out transmitted,
+                ignore == null || ignore.Count == 0 ? null : b => !ignore.Contains(b), true, returnAngle);
+        }
+
         public override Vec3 Gravity => new Vec3(0, 0, -World.Environment.RunGravity);
 
         public override Arena? Floor

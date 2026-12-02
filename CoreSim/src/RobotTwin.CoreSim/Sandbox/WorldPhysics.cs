@@ -181,7 +181,19 @@ namespace RobotTwin.CoreSim.Sandbox
             p.BuildChutes();   // [launch] recovery parachutes (Sandbox/WorldPhysics.Launch.cs)
             p.BuildConstantForces();   // [cforce] Unity's Constant Force (Sandbox/WorldPhysics.ConstantForce.cs)
             p.BuildTriggers(world, geometry);   // [trigger] Unity's trigger zones
+            p.ApplyTransmittance();   // [d20-9] a part's own clarity (Mechanics/PhysicsScene.Optics.cs)
             return p;
+        }
+
+        /// <summary>[d20-9] A part's "transmittance" setting (0 opaque … 1 clear) on all its solids; without it, its material's.</summary>
+        private void ApplyTransmittance()
+        {
+            foreach (var it in _items.Values)
+            {
+                if (!it.Object.Parameters.TryGetValue("transmittance", out var text) ||
+                    !double.TryParse(text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double t) || !double.IsFinite(t)) continue;
+                foreach (var b in SolidsOf(it)) b.Transmittance = Math.Max(0, Math.Min(1, t));
+            }
         }
 
         private static string MaterialOf(WorldObject o) => (o.Material ?? string.Empty).ToUpperInvariant() switch

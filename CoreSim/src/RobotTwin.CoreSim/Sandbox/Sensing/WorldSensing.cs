@@ -337,10 +337,10 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
         public (double Distance, double Reflectance) Cast(string ownerId, Vec3 origin, Vec3 dir, double max)
         {
             double best = double.PositiveInfinity, refl = 0;
-            if (_physics != null && _physics.Scene.Raycast(origin, dir, max, out var hit, b => !SameAssembly(ownerId, b), false))
+            if (_physics != null && _physics.Scene.RaycastOptical(origin, dir, max, out var hit, out double through, b => !SameAssembly(ownerId, b), false, Optics.ReturnAngle))
             {
                 best = hit.Distance;
-                refl = MechatronicSystem.Reflectance(hit.Material ?? string.Empty);
+                refl = LightBack(hit, through);
             }
 
             var env = _world.Environment;
@@ -505,13 +505,20 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
 
         private (double Distance, double Reflectance) CastObjects(string ownerId, Vec3 origin, Vec3 dir, double max)
         {
-            if (_physics != null && _physics.Scene.Raycast(origin, dir, max, out var hit, b => !SameAssembly(ownerId, b), false))
+            if (_physics != null && _physics.Scene.RaycastOptical(origin, dir, max, out var hit, out double through, b => !SameAssembly(ownerId, b), false, Optics.ReturnAngle))
             {
-                return (hit.Distance, MechatronicSystem.Reflectance(hit.Material ?? string.Empty));
+                return (hit.Distance, LightBack(hit, through));
             }
 
             return (double.PositiveInfinity, 0);
         }
+
+        /// <summary>
+        /// [d20-9] What of a light beam comes back from where it stopped: a clear pane square on sends it straight back, as a
+        /// mirror (0.9); anything else its reflectance, dimmed by the glass the beam went through, there and back.
+        /// </summary>
+        private static double LightBack(SceneRayHit hit, double through) =>
+            hit.Body != null && Optics.Of(hit.Body) > 0 ? 0.9 : MechatronicSystem.Reflectance(hit.Material ?? string.Empty) * through * through;
 
         // ================================================================ LiDAR
 

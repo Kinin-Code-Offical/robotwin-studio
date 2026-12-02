@@ -119,6 +119,9 @@ namespace RobotTwin.CoreSim.Mechanics
 
         public string Id { get; set; }
 
+        /// <summary>[d20-9] The share of light it lets through (0 opaque … 1 clear); NaN: its material's (see <see cref="Optics"/>).</summary>
+        public double Transmittance { get; set; } = double.NaN;
+
         /// <summary>
         /// [d20-1] The whole body's mass when this is one piece of it (a flexible body's): its impacts are judged against the whole
         /// body's weight, as the corner of a sheet hitting the floor is no blow of a hundred times the corner's; 0: its own.

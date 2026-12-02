@@ -3418,9 +3418,10 @@ asamalar:
     ayrinti: Kamera ve LiDAR opak engeli görüyor; ışınlarda geçirgenlik yok, cam opak sayılıyor. Saydamlık modeli yeni yetenek.
     alan: Deneyler
     oncelik: P1
-    durum: kismen
+    durum: bitti
     dis: '20.9'
-    kanit: AutomationApiTests.VirtualLidarAndCameraSeeAnObstacle; LidarModel.cs:197 (yalnız yansıtma)
+    kanit: TransparencyTests.cs; Mechanics/PhysicsScene.Optics.cs; AutomationApiTests.VirtualLidarAndCameraSeeAnObstacle
+    not: '2 Aralık: ışık saydam gövdelerden geçiyor (cam ve saydam akrilik 0,92, PET 0,89; parçanın transmittance ayarı): LiDAR, IR ve ToF mesafe ölçer ve derinlik kamerası açıyla karşılaştığı camın arkasını ölçüyor, 3° içinde dik gelinen cam ışını ayna gibi geri yolluyor; kamera camın arkasını payı kadar sönük görüyor; ultrasonik yankı camdan her açıda dönüyor; ışık sensörleri pencereden gün ışığı alıyor. 1 m''deki cam, 2 m''deki duvar: IR dikken 0,967 m, 20°''de 1,920 m; ultrasonik iki durumda 0,967 m.'
   - id: d20-15
     baslik: Yüksek hızda dönen tekerleğin zeminle etkileşimi
     ayrinti: Kayma, çekiş ve gömülme sınanıyor; yüksek devirde kayma, jiroskopik etki ve lastik ısınması testi yok.

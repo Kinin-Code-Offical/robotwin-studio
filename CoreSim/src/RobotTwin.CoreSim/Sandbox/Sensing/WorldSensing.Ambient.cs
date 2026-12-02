@@ -305,12 +305,13 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
         private Surface Trace(Vec3 origin, Vec3 dir, double max, Func<SceneBody, bool>? filter)
         {
             var s = new Surface { Distance = double.PositiveInfinity };
-            if (_physics != null && _physics.Scene.Raycast(origin, dir, max, out var hit, filter, false))
+            // [d20-9] light goes through clear bodies: a window lets the daylight in, a glass box shows what is in it
+            if (_physics != null && _physics.Scene.RaycastOptical(origin, dir, max, out var hit, out double through, filter, false))
             {
                 var normal = hit.Normal.Dot(dir) > 0 ? hit.Normal * -1 : hit.Normal;
                 s = new Surface
                 {
-                    Hit = true, Distance = hit.Distance, Point = hit.Point, Normal = normal, Reflectance = MechatronicSystem.Reflectance(hit.Material ?? string.Empty),
+                    Hit = true, Distance = hit.Distance, Point = hit.Point, Normal = normal, Reflectance = MechatronicSystem.Reflectance(hit.Material ?? string.Empty) * through,
                     ObjectId = hit.Body != null ? ObjectIdOf(hit.Body) : null
                 };
             }

@@ -1312,6 +1312,17 @@ namespace RobotTwin.CoreSim.Automation
         public abstract bool Raycast(Vec3 origin, Vec3 direction, double maxDistance, string? ignoreObject, out SceneRayHit hit);
 
         /// <summary>
+        /// [d20-9] A ray of light: through clear bodies (glass, clear acrylic) to the first opaque surface, or a clear one hit
+        /// within <paramref name="returnAngle"/> of square on; <paramref name="transmitted"/> the share of light that got
+        /// through on the way (Mechanics/PhysicsScene.Optics.cs). Where nothing is clear, the plain ray.
+        /// </summary>
+        public virtual bool RaycastOptical(Vec3 origin, Vec3 direction, double maxDistance, string? ignoreObject, double returnAngle, out SceneRayHit hit, out double transmitted)
+        {
+            transmitted = 1;
+            return Raycast(origin, direction, maxDistance, ignoreObject, out hit);
+        }
+
+        /// <summary>
         /// [d19-11] How much older the bodies' state (<see cref="TryGetBody"/>) is than <see cref="Time"/>: a world's physics
         /// runs in whole steps and keeps the rest for the next; 0 where the bodies move with the clock.
         /// </summary>
