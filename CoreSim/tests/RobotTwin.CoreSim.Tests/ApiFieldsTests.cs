@@ -44,6 +44,18 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         [Fact]
+        public void TheEnvironmentTakesItsHumidityAndRefusesAMistypedField()
+        {
+            // [vapour] a world built through the API had no way to set its room's humidity (it was 0, bone dry); [api-fields]
+            // "ambient" for "ambient_c" was left out and the room stayed at its own temperature
+            using var w = new ApiSession();
+            Assert.Contains("did you mean 'ambient_c'?", Error(w, "world.load", "{\"example\":\"empty\",\"firmware\":false,\"environment\":{\"ambient\":40}}"));
+            Assert.Null(Request(w, "world.load", "{\"example\":\"empty\",\"firmware\":false,\"environment\":{\"ambient_c\":40,\"humidity\":0.5}}")["error"]);
+            var r = Request(w, "world.load", "{\"example\":\"empty\",\"firmware\":false,\"environment\":{\"humidity\":50}}");
+            Assert.Equal("invalid_param", (string)r["error"]!["data"]!["reason"]!);   // a share, 0 … 1, not per cent
+        }
+
+        [Fact]
         public void AnUnknownPartNamesTheLikelyOneAndThoseLikeIt()
         {
             // [api-part] "Part 'cap-100ue' not found" alone: the library has some 600 ids

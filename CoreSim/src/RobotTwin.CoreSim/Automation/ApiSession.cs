@@ -920,7 +920,11 @@ namespace RobotTwin.CoreSim.Automation
         {
             LocalServersOnly(world);
             if (!(J.Get(p, "environment") is JsonObject e)) return;
+            // [api-fields] a mistyped field ("ambient") was left out and the world ran at its own
+            ApiException.OnlyFields(e, "'environment'", "track", "track_scale", "friction", "gravity", "ambient_c", "humidity", "clear_obstacles", "obstacles");
             var env = world.Environment;
+            // [vapour] the room's relative humidity (0 … 1): evaporation, dew and mist follow it; a world built here had none (0)
+            if (J.Num(e, "humidity", 0, 1) is { } rh) world.Sdk.Atmosphere.Humidity = rh;
             if (J.Str(e, "track") is { } track) env.Track = track;
             if (J.Num(e, "track_scale") is { } scale) env.TrackScale = scale;
             if (J.Num(e, "friction") is { } fr) env.Friction = fr;
