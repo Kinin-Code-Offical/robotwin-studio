@@ -1,0 +1,120 @@
+using System;
+using System.Linq;
+using RobotTwin.CoreSim.Mechanics;
+using RobotTwin.CoreSim.Sandbox;
+using Xunit;
+using Xunit.Abstractions;
+
+namespace RobotTwin.CoreSim.Tests
+{
+    /// <summary>
+    /// [contact-heat] What friction and impacts take out of the motion warms the surfaces (from the test session's coupling
+    /// survey: a dragged box's or a braked wheel's work, and a collision's loss, went nowhere). A box sliding to a stop turns
+    /// its kinetic energy into heat, a bounce ½·m·v²·(1 − e²), a box at rest none; in a world the two surfaces share it by
+    /// their effusivities √(kρc).
+    /// </summary>
+    public class ContactHeatTests
+    {
+        private readonly ITestOutputHelper _out;
+
+        public ContactHeatTests(ITestOutputHelper output) => _out = output;
+
+        private static PhysicsScene Scene(string floor) =>
+            new PhysicsScene { GroundMaterial = floor, AirDensity = 0, ContactHeatShare = (a, b) => 1.0 };
+
+        [Fact]
+        public void ABoxSlidingToAStopTurnsItsMotionIntoHeat()
+        {
+            var s = Scene("concrete");
+            var b = s.AddBody(SceneBody.Box("box", new Vec3(0.1, 0.1, 0.04), 1.0, new Vec3(0, 0, 0.0198), "steel"));
+            for (int i = 0; i < 200; i++) s.Step(5e-4);   // settle
+            double before = s.ContactHeatTotal;
+            b.Velocity = new Vec3(3, 0, 0);
+            for (int i = 0; i < 4000; i++) s.Step(5e-4);
+            double heat = s.ContactHeatTotal - before, ke = 0.5 * 1.0 * 9;
+            _out.WriteLine($"slid {b.Position.X:F3} m and stopped ({b.Velocity.Length:E1} m/s): heat {heat:F4} J for ½mv² {ke:F4} J");
+            Assert.True(b.Velocity.Length < 1e-3);
+            Assert.InRange(heat, 0.98 * ke, 1.02 * ke);
+        }
+
+        [Fact]
+        public void ABounceLosesHalfMvSquaredTimesOneMinusESquared()
+        {
+            var s = Scene("concrete");
+            var ball = s.AddBody(SceneBody.Sphere("ball", 0.01, 0.033, new Vec3(0, 0, 0.51), "steel"));
+            double impact = 0, heat = 0;
+            for (int i = 0; i < 6000; i++)
+            {
+                double vz = ball.Velocity.Z;
+                s.Step(1e-4);
+                if (vz < -1 && ball.Velocity.Z > 0.1)
+                {
+                    impact = -vz;
+                    heat = s.ContactHeatTotal;
+                    break;
+                }
+            }
+
+            double e = Materials.Pair("steel", "concrete").Restitution, expected = 0.5 * 0.033 * impact * impact * (1 - e * e);
+            _out.WriteLine($"steel ball on concrete at {impact:F3} m/s (e {e:F3}): heat {heat * 1000:F3} mJ for ½mv²(1 − e²) {expected * 1000:F3} mJ");
+            Assert.InRange(heat, 0.97 * expected, 1.03 * expected);
+        }
+
+        [Fact]
+        public void ABlockSlidingDownAnInclineTurnsItsLostEnergyIntoHeat()
+        {
+            // steel on a 30° steel ramp: μk 0.57 against tan 30° = 0.577, so it slides on at nearly constant speed and the
+            // potential energy it loses, less its little gain in speed, is heat
+            var s = Scene("concrete");
+            double th = 30 * Math.PI / 180;
+            var tilt = Quat.FromAxisAngle(Vec3.UnitY, th);
+            Vec3 down = new Vec3(Math.Cos(th), 0, -Math.Sin(th)), up = new Vec3(Math.Sin(th), 0, Math.Cos(th));
+            var ramp = s.AddBody(SceneBody.Box("ramp", new Vec3(2.0, 0.3, 0.05), 100, new Vec3(0, 0, 1.2), "steel"));
+            ramp.Orientation = tilt;
+            ramp.IsStatic = true;
+            var block = s.AddBody(SceneBody.Box("block", new Vec3(0.1, 0.1, 0.04), 1.0, new Vec3(0, 0, 1.2) - down * 0.6 + up * 0.0451, "steel"));
+            block.Orientation = tilt;
+            for (int i = 0; i < 100; i++) s.Step(5e-4);   // settle: static friction holds it
+            block.Velocity = down * 1.0;
+            double z0 = block.Position.Z, heat0 = s.ContactHeatTotal;
+            for (int i = 0; i < 1600; i++) s.Step(5e-4);
+            double v1 = block.Velocity.Length, lost = 1.0 * 9.81 * (z0 - block.Position.Z) - 0.5 * 1.0 * (v1 * v1 - 1.0);
+            double heat = s.ContactHeatTotal - heat0;
+            _out.WriteLine($"slid {(z0 - block.Position.Z) / Math.Sin(th):F3} m down 30°, 1.000 → {v1:F3} m/s: energy lost {lost:F4} J, heat {heat:F4} J");
+            Assert.InRange(v1, 1.0, 1.2);
+            Assert.InRange(heat, 0.98 * lost, 1.02 * lost);
+        }
+
+        [Fact]
+        public void ABoxAtRestMakesNoHeat()
+        {
+            var s = Scene("wood");
+            s.AddBody(SceneBody.Box("box", new Vec3(0.1, 0.1, 0.1), 0.5, new Vec3(0, 0, 0.05), "abs"));
+            for (int i = 0; i < 4000; i++) s.Step(5e-4);
+            _out.WriteLine($"a box resting 2 s: {s.ContactHeatTotal:E2} J");
+            Assert.True(s.ContactHeatTotal < 1e-6);
+        }
+
+        [Fact]
+        public void ABlockSlidingOnConcreteWarmsByItsShareOfTheHeat()
+        {
+            var w = new WorldDocument();
+            w.Environment.AmbientC = 20;
+            w.Environment.FloorMaterial = "concrete";
+            var block = w.AddBody("box", 0.1, 0.05, 0.015, new WorldPose { Z = 0.0075 }, "ALÜMİNYUM");
+            block.MassKg = 0.2;
+            var p = WorldPhysics.Build(w, new Automation.ApproximateGeometry(w, Design.PartLibrary.Default).GeometryOf, null);
+            var body = p.Scene.Bodies.First(b => b.Tag == block);
+            for (int i = 0; i < 200; i++) p.Advance(5e-4, null);   // settle
+            double t0 = p.MountTemperatureOf(block.Id);   // its mean (TemperatureOf gives its hottest cell: the rubbing face)
+            body.Velocity = new Vec3(5, 0, 0);
+            double heat0 = p.Scene.ContactHeatTotal;
+            for (int i = 0; i < 6000; i++) p.Advance(5e-4, null);
+            double rise = p.MountTemperatureOf(block.Id) - t0, hottest = p.TemperatureOf(block.Id) - t0, heat = p.Scene.ContactHeatTotal - heat0;
+            double ea = Math.Sqrt(167 * 2700 * 896.0), share = ea / (ea + 1680), expected = share * heat / (0.2 * 896);
+            _out.WriteLine($"0.2 kg aluminium block from 5 m/s on concrete: heat {heat:F3} J (½mv² 2.5 J), its share {share:P1}: +{rise * 1000:F2} mK on the mean for {expected * 1000:F2} mK, its rubbing face +{hottest * 1000:F2} mK");
+            Assert.InRange(heat, 2.4, 2.55);
+            Assert.InRange(rise, 0.95 * expected, 1.02 * expected);
+        }
+    }
+}

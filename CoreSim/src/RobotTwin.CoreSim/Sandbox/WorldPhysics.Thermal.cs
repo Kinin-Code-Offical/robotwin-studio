@@ -213,6 +213,8 @@ namespace RobotTwin.CoreSim.Sandbox
             foreach (var sj in Scene.Joints)
                 if (!double.IsInfinity(sj.BreakForce)) _baseBreak[sj] = sj.BreakForce;
 
+            Scene.ContactHeatShare = _thermalNodes.Count > 0 ? ContactHeatSplit : null;   // [contact-heat]
+
             // each node's links in the order they were made (the sweeps add them in that order); a field's at their cells
             foreach (var l in _thermalLinks)
             {
@@ -509,6 +511,44 @@ namespace RobotTwin.CoreSim.Sandbox
             return v + n.SelfAir;
         }
 
+        /// <summary>
+        /// [contact-heat] The share of a rubbing or striking contact's heat the first body takes: the surfaces' effusivities
+        /// √(kρc) decide it (both see the same contact temperature): a steel block on a wooden floor keeps 98 % of it, a PLA
+        /// one on concrete 24 %.
+        /// </summary>
+        private double ContactHeatSplit(SceneBody a, SceneBody? b)
+        {
+            double ea = Effusivity(a), eb = b != null ? Effusivity(b) : FloorEffusivity(Scene.GroundMaterialAt(a.Position.X, a.Position.Y));
+            return ea / (ea + eb);
+        }
+
+        private double Effusivity(SceneBody body)
+        {
+            var m = _thermalByBody.TryGetValue(body, out var n) ? n.Material : null;
+            return m != null ? Math.Sqrt(m.Conductivity * m.Density * m.SpecificHeat) : 600;
+        }
+
+        /// <summary>[contact-heat] A floor's effusivity √(kρc) (W·s^½/m²K), by its surface material.</summary>
+        private static double FloorEffusivity(string floor) => floor switch
+        {
+            "concrete" => 1680,
+            "asphalt" => 1260,
+            "tile" => 1390,
+            "glass" => 1450,
+            "ice" => 2030,
+            "steel" => 13900,
+            "aluminium" => 20100,
+            "carpet" => 120,
+            "grass" => 600,
+            "sand" => 600,
+            "regolith" => 300,
+            "rubber" => 590,
+            "wood" => 320,
+            "mdf" => 360,
+            "paper" => 330,
+            _ => 540   // a plastic
+        };
+
         private void StepThermal(double dt, AnalogSimulator? sim)
         {
             if (_thermal.Count == 0) return;
@@ -558,6 +598,15 @@ namespace RobotTwin.CoreSim.Sandbox
                 }
                 else if (na != null) HeatAt(na, sj.A, atA, w);
                 else if (nb != null) HeatAt(nb, sj.B!, atB, w);
+            }
+
+            // [contact-heat] friction's and impacts' heat where the surfaces touched
+            foreach (var b in Scene.Bodies)
+            {
+                if (!(b.ContactHeat > 0)) continue;
+                if (_thermalByBody.TryGetValue(b, out var n)) HeatAt(n, b, b.ContactHeatAt / b.ContactHeat, b.ContactHeat / h);
+                b.ContactHeat = 0;
+                b.ContactHeatAt = Vec3.Zero;
             }
 
             if (_vessels.Count > 0)

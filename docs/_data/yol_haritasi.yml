@@ -3599,8 +3599,10 @@ asamalar:
     ayrinti: 'Ölçüldü (2 Aralık): 18650 hücre 2 Ω yükte −10, 25 ve 45 °C ortamda aynı iç direnci (0,050 Ω) ve aynı uç gerilimini (4,0967 V) veriyor; hücre sıcaklığı ortamı izliyor ama yalnız termal kaçakta kullanılıyor. Gerçek Li-ion hücrede doğru akım direnci 0 °C''de iki, −10 °C''de üç-dört katına çıkar (Arrhenius, Ea ≈ 20–35 kJ/mol), kullanılabilir kapasite −10 °C''de %20–30 düşer; alkalin pilde fark daha büyük. Yapılacak: kimyaya göre tabloyla R_iç(T) ve kapasite(T), hücrenin kendi sıcaklığıyla; soğuk bir drone paketi çökmeli, ısınıp toparlanmalı. Bitti: üç sıcaklıkta yayımlanmış hücre eğrileriyle karşılaştırma testi.'
     alan: Fizik
     oncelik: P1
-    durum: yapilacak
+    durum: bitti
     tarih: 2026-12-02
+    kanit: CoreSim/src/RobotTwin.CoreSim/Analog/Devices/Sources.cs (Battery.ResistanceFactor, AvailableShare); ColdCellTests.cs; 01-devre.md (Pil)
+    not: '2 Aralık: hücrenin direnci ve polarizasyon direnci Arrhenius''a uyuyor, beşte biri sabit (Ea lityum iyon 25, LiFePO4 ve alkalin 30, çinko–karbon 32, kurşun–asit 22 kJ/mol); verebildiği yük soğukta kimyasına göre azalıyor (lityum iyon −10 °C''de %82, alkalin %45), soğuğun tuttuğu pay ısınınca geri geliyor (AVAIL sinyali, olay). 18650 2 Ω''da 0 / −10 / 45 °C''de 25 °C''nin 2,21 / 3,26 / 0,62 katı; −10 °C''de 7 A çeken 3 Ah hücre beş dakikada 5 °C''ye ısınıyor, direnci %43 düşüyor. Test oturumu bağımsız doğruladı (−20 °C''de ×5, %70). Her devre parçası koşuya odanın sıcaklığında başlıyor (e8f334cf).'
   - id: cf-akiskan-guc
     baslik: Hidrolik ünite ve kompresör devreden akım çeker
     ayrinti: 'Ölçüldü (2 Aralık): hydraulic-unit ve compressor motor gücünü hesaplıyor (MotorWatts: hidrolikte mil gücü + 50 W, kompresörde motor_w = 750 W) ama pinleri yalnız RUN, PS ve GND; 750 W''lık kompresör hiçbir kaynaktan, sigortadan ya da kesiciden akım çekmiyor, pompanın yükü akımda görünmüyor. Yapılacak: güç pinleri (V+/GND ya da L/N), akım = MotorWatts/V ve kalkışta ani akım; basınç → tork → akım döngüsü kapanır, kaynağın sınırı ve sigorta onu görür. Bitti: basınç arttıkça şebeke akımının pV/η ile yükseldiği test.'
@@ -3613,8 +3615,10 @@ asamalar:
     ayrinti: 'Yatak ve motor sürtünmesi parçalarını ısıtıyor; kayan temasın işi (frenlenen teker, sürüklenen kutu, tekerin yanal sürtünmesi) kayboluyor. Yapılacak: her temasta μ·N·v_kayma gücü, iki gövdenin ısıl düğümüne ısıl etkinliklerine göre bölünerek. Bitti: eğik düzlemde sabit hızla kayan bloğun kaybettiği potansiyel enerjinin ısıya %2 içinde geçtiği test.'
     alan: Fizik
     oncelik: P2
-    durum: yapilacak
+    durum: bitti
     tarih: 2026-12-02
+    kanit: CoreSim/src/RobotTwin.CoreSim/Mechanics/PhysicsScene.cs (ContactLoss); Sandbox/WorldPhysics.Thermal.cs (ContactHeatSplit); ContactHeatTests.cs; 03-isi.md
+    not: '2 Aralık: temasın kaymadaki kinetik sürtünmesi ve çarpmanın esnek olmayan payı (½·m·(1 − e²)·v²) iki yüzeyi değdikleri hücrede ısıtıyor, ısıl efüzyonlarına (√(kρc)) göre bölünerek; zeminin payı zemine. 30° çelik rampada kayan blok: kaybettiği enerji 3,9709 J, ısı 3,9709 J; duruncaya kayan kutu 4,5 J''ye 4,4967 J; sekme ½mv²(1 − e²)''nin %0,06 içinde; duran kutu ısı üretmiyor.'
   - id: cf-manyetik
     baslik: Manyetik kuvvet; solenoid, elektromıknatıs ve mıknatıs
     ayrinti: 'Dünyada hiçbir manyetik kuvvet yok: solenoid pistonu, elektromıknatıs, çeliği tutan mıknatıs ve rölenin armatürü mekanik olarak çalışmıyor. Yapılacak: bobinin direnci ve endüktansı devreden, pistona kuvvet ∝ (N·I)²·dL/dx; mıknatısın ve elektromıknatısın çekmesi aralığa göre. Bitti: bir solenoidin kuvvet–strok eğrisi ile bir mıknatısın çekme–aralık eğrisi veri sayfasıyla %10 içinde.'

@@ -2046,6 +2046,37 @@ namespace RobotTwin.CoreSim.Mechanics
             }
         }
 
+        /// <summary>
+        /// [contact-heat] The share of a contact's heat its first body takes (the rest goes to the second, or to the ground
+        /// when that is null), from the two surfaces' effusivities; null: contacts warm nothing (no heat network).
+        /// </summary>
+        public Func<SceneBody, SceneBody?, double>? ContactHeatShare { get; set; }
+
+        /// <summary>[contact-heat] All the heat contacts have made (J), the ground's share included.</summary>
+        public double ContactHeatTotal { get; private set; }
+
+        /// <summary>
+        /// [contact-heat] What a contact takes out of the motion warms its two surfaces: its kinetic friction at the slip left
+        /// after the solve (μN·v_slip over the step; a sticking contact makes none), and an impact's inelastic part, the work
+        /// of its normal impulse over the mean of its approach and its rebound, ½·m·(1 − e²)·v_n².
+        /// </summary>
+        private void ContactLoss(ref Contact c, Vec3 at)
+        {
+            var dv = RelativeVelocity(c);
+            double q = -(c.Pt1 * dv.Dot(c.T1) + c.Pt2 * dv.Dot(c.T2));
+            if (c.Vn0 < -RestitutionThreshold) q -= c.Pn * (c.Vn0 + dv.Dot(c.N)) / 2;
+            if (!(q > 0) || !double.IsFinite(q)) return;
+            ContactHeatTotal += q;
+            var a = Bodies[c.A];
+            var b = c.B >= 0 ? Bodies[c.B] : null;
+            double share = Math.Max(0, Math.Min(1, ContactHeatShare!(a, b)));
+            a.ContactHeat += q * share;
+            a.ContactHeatAt += at * (q * share);
+            if (b == null) return;
+            b.ContactHeat += q * (1 - share);
+            b.ContactHeatAt += at * (q * (1 - share));
+        }
+
         private void StoreAndReport(double h)
         {
             _warmNext.Clear();
@@ -2058,6 +2089,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 // spread over the physical contact time π·√(m/k) of the material pair.
                 var p = c.N * c.Pn + c.T1 * c.Pt1 + c.T2 * c.Pt2;
                 var point = _state[c.SA].X + c.RA;
+                if (ContactHeatShare != null) ContactLoss(ref c, point);   // [contact-heat]
                 var couple = c.T1 * c.Pr1 + c.T2 * c.Pr2 + c.N * c.Ps;   // rolling resistance and spin friction act as torques
                 Bodies[c.A].StepContactImpulse += p;
                 Bodies[c.A].StepContactAngular += (point - Bodies[c.A].Position).Cross(p) + couple;   // [weld]

@@ -298,6 +298,14 @@ namespace RobotTwin.CoreSim.Mechanics
         internal Vec3 Torque;
         internal Vec3 ExternalForce, ExternalTorque, StepContactImpulse;
 
+        /// <summary>
+        /// [contact-heat] Heat (J) its contacts' friction and impacts gave it since the heat network last took it, and where
+        /// (the sum of joules × world point).
+        /// </summary>
+        internal double ContactHeat;
+
+        internal Vec3 ContactHeatAt;
+
         /// <summary>[weld] Impulses on this part over the step (applied forces, contact torque, other joints), for the loads of the welds it sits in.</summary>
         internal Vec3 StepApplied, StepAppliedAngular, StepContactAngular, StepJointImpulse, StepJointAngular;
         internal int Slot = -1;
