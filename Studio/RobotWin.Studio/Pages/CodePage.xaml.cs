@@ -949,14 +949,34 @@ namespace RobotWin.Studio.Pages
             var boardCode = _folders.OfType<BoardCode>().FirstOrDefault(b => b.Target == target) ?? new BoardCode(target);
             if (folder != boardCode)
             {
+                // [ui-geri-al] another folder's code goes on the board at once; the notice's Undo puts the board's code back
+                // with its build (it asked first, and the old code was lost once replaced)
                 var existing = target.Firmware;
-                if (existing != null && existing.Source.Trim().Length > 0 && existing.Bundle() != folder.ToFirmware(target.Fqbn).Bundle()
-                    && Dialog.Show(OwnerWindow!, "Karta yükle", $"{target} üzerindeki kod, '{folder.Title}' klasöründekiyle değiştirilsin mi?", "Değiştir ve yükle", "Vazgeç") != 0) return;
+                var kept = existing != null && existing.Source.Trim().Length > 0 && existing.Bundle() != folder.ToFirmware(target.Fqbn).Bundle() ? boardCode.Keep() : null;
                 FlushDisk();
                 boardCode.ReplaceWith(folder);
+                if (kept != null)
+                {
+                    string put = target.Firmware?.Bundle() ?? string.Empty;
+                    Notices.Show(Lang.T($"{target.Title} üzerindeki kod '{folder.Title}' klasöründekiyle değiştirildi"), NoticeKind.Info, Lang.T("Geri al"), () =>
+                    {
+                        if (target.Firmware?.Bundle() != put) return false;   // written on since
+                        boardCode.Restore(kept);
+                        W.Status = Lang.T($"{target.Title}: önceki kod geri yüklendi");
+                        _ = RunUploaded(boardCode, target);
+                        return true;
+                    });
+                }
             }
 
-            if (!await Build(boardCode, target)) return;
+            if (!await RunUploaded(boardCode, target)) return;
+            Uploaded?.Invoke(target);   // [guide]
+        }
+
+        /// <summary>Builds the board's code and runs it: the project's circuit for a project board, the world for a board in the world.</summary>
+        private async System.Threading.Tasks.Task<bool> RunUploaded(BoardCode boardCode, CodeTarget target)
+        {
+            if (!await Build(boardCode, target)) return false;
             if (!target.InWorld)
             {
                 // The project's board runs the project's code.
@@ -988,8 +1008,8 @@ namespace RobotWin.Studio.Pages
                 (Window.GetWindow(this) as MainWindow)?.RunWorld();
             }
 
-            Uploaded?.Invoke(target);   // [guide]
             Refresh();
+            return true;
         }
 
         private void OnStop(object sender, RoutedEventArgs e) => W.Simulation.Stop();

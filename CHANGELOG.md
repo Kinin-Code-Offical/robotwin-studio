@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Uploading another folder's code to a board asks nothing (0.13's ui-geri-al, finished):** the code goes on at once and the notice's Undo puts the board's code back with its build (its files, HEX, the hash it was built from and the toolchain), then runs it again; it does nothing if the board's code changed meanwhile. The question used to stand between the click and the upload. `BoardCode.Keep` and `Restore` (BoardCodeUndoTests; the Studio tests now link the code page's folders and reference the core). The Code guide (both languages).
 - The World palette's scene tree heads with its counts alone (objects, cables, mechanical joints); how the tree reads (joined parts under their object, drag a row onto another to fix it) is a tip put away once read, as the other pages' are (u18).
 - **No colour or font size bypasses the theme in the interface any more (d14-1, a step):** the token scan's 53 places are gone. The editors' own colours live in one place (`Shell/StageColors.cs`: the rail's pads, the World scene tree's kinds, the World and Montaj accents); a PLC rung that carries power and a cable in the scene tree take the theme's tokens; technical colours kept on purpose (analysis colour maps, a sensor's own picture, a chip on a photo, a print, probe traces, the frame-time overlay) are marked `[palette]` on their line with why, and the scan leaves them out. The baseline is 0, so any new hard-coded colour or size fails the check.
 

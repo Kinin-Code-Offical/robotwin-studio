@@ -16,6 +16,11 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5" />
   </ItemGroup>
 
+  <!-- [ui-geri-al] the code page's folders (Pages/CodeWorkspace.cs) hold the core's firmware sources: the core, WPF-free too -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\CoreSim\src\RobotTwin.CoreSim\RobotTwin.CoreSim.csproj" />
+  </ItemGroup>
+
   <ItemGroup>
     <Using Include="Xunit" />
   </ItemGroup>
@@ -44,6 +49,7 @@
     <Compile Include="..\RobotWin.Studio\Shell\SafeFile.cs" Link="Linked\SafeFile.cs" />
     <Compile Include="..\RobotWin.Studio\Shell\BackupKeys.cs" Link="Linked\BackupKeys.cs" />
     <Compile Include="..\RobotWin.Studio\Shell\DestructiveLabels.cs" Link="Linked\DestructiveLabels.cs" />
+    <Compile Include="..\RobotWin.Studio\Pages\CodeWorkspace.cs" Link="Linked\CodeWorkspace.cs" />
     <EmbeddedResource Include="..\RobotWin.Studio\Lang\*.json" LogicalName="RobotWin.Studio.Lang.%(Filename)%(Extension)" />
   </ItemGroup>
 

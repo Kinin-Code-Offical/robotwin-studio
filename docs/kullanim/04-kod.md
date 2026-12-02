@@ -61,7 +61,7 @@ Bir çizim birden çok dosyadan oluşabilir: ana `.ino`, yanında `.h` / `.cpp` 
 2. Klasör boşsa **Örnek** listesinden bir şablon seçin, örneğin **Blink (D13 LED)**.
 3. **Kart** listesinden kodun yükleneceği kartı seçin. Listede projedeki ve açık dünyadaki her Uno, Nano ve ESP32 vardır.
 4. **Derle** düğmesine veya **F7**'ye basın. Alttaki **Derleyici** sekmesinde çıktı görünür. Hatalar Türkçe açıklanır; hatanın olduğu dosya açılır ve satır işaretlenir.
-5. **Karta yükle ve çalıştır** düğmesine veya **F5**'e basın. Klasördeki kod karta kopyalanır, derlenir ve simülasyon başlar. Kart dünyadaysa dünya çalışmaya başlar.
+5. **Karta yükle ve çalıştır** düğmesine veya **F5**'e basın. Klasördeki kod karta kopyalanır, derlenir ve simülasyon başlar. Kart dünyadaysa dünya çalışmaya başlar. Kartta başka bir kod varsa soru sorulmaz: yeni kod hemen yüklenir, köşedeki bildirimin **Geri al**'ı kartın önceki kodunu derlenmiş hâliyle geri getirip yeniden çalıştırır (kartın kodu o arada değişmediyse).
 6. **Seri monitör** sekmesinde `Serial.print` çıktısını görün. Alttaki kutuya yazıp **Gönder** ile karta veri yollayın.
 
 Gezgin ve alttaki sekmeler (Derleyici, Seri monitör, Değişkenler, Yazmaçlar, Zaman çizelgesi, Kütüphaneler) öbür sayfalardaki paneller gibidir: başlığından ya da sekmesinden sürüklenip öbür yana, alta ya da ayrı pencereye (ikinci ekrana da) alınır, şeride küçültülür ya da gizlenir; yerleşim saklanır ve çalışma alanlarına girer. Alt bölme açılışta kapalıdır; bir sekmeye tıklamak ya da derlemek onu açar.

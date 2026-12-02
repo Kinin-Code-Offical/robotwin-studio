@@ -61,7 +61,7 @@ A sketch can have several files: the main `.ino`, `.h` / `.cpp` files next to it
 2. If the folder is empty, pick a template from the **Example** list, e.g. **Blink (D13 LED)**.
 3. Pick the board to load onto from the **Board** list. It lists every Uno, Nano and ESP32 of the project and of the open world.
 4. Press **Compile** or **F7**. The build output appears in the **Compiler** tab below. Errors are explained in Turkish; the file with the error opens and the line is marked.
-5. Press **Upload to board and run** or **F5**. The folder's code is copied into the board, compiled, and the simulation starts. If the board is in a world, the world starts running.
+5. Press **Upload to board and run** or **F5**. The folder's code is copied into the board, compiled, and the simulation starts. If the board is in a world, the world starts running. When the board holds other code, nothing is asked: the new code goes on at once, and **Undo** on the notice in the corner puts the board's code back as it was, built, and runs it again (if the board's code has not changed meanwhile).
 6. See the `Serial.print` output in the **Serial monitor** tab. Type in the box below and press **Send** to send data to the board.
 
 The explorer and the bottom tabs (Compiler, Serial monitor, Variables, Registers, Timeline, Libraries) are panels as on the other pages: drag one by its header or tab to the other side, the bottom or a window of its own (a second screen too), minimize it to a strip or hide it; the layout is kept and goes into the workspaces. The bottom pane starts closed; clicking a tab or building opens it.

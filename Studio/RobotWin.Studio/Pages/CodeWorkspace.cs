@@ -199,6 +199,33 @@ namespace RobotWin.Studio.Pages
             if (!_emptyFolders.Contains(path)) _emptyFolders.Add(path);
         }
 
+        /// <summary>[ui-geri-al] The board's code as it is now, its files and its last build, to be put back.</summary>
+        public FirmwareSource? Keep()
+        {
+            var fw = Target.Firmware;
+            if (fw == null) return null;
+            return new FirmwareSource
+            {
+                BoardRefDes = fw.BoardRefDes, BoardUid = fw.BoardUid, Target = fw.Target, FileName = fw.FileName, Source = fw.Source, Hex = fw.Hex,
+                BuiltAt = fw.BuiltAt, BuiltFromHash = fw.BuiltFromHash, Toolchain = fw.Toolchain,
+                Files = fw.Files.Select(f => new FirmwareFile { Path = f.Path, Content = f.Content }).ToList(),
+            };
+        }
+
+        /// <summary>[ui-geri-al] Puts kept code back on the board with its build, so it runs as it did.</summary>
+        public void Restore(FirmwareSource kept)
+        {
+            var fw = Target.EnsureFirmware();
+            fw.FileName = kept.FileName;
+            fw.Source = kept.Source;
+            fw.Files = kept.Files.Select(f => new FirmwareFile { Path = f.Path, Content = f.Content }).ToList();
+            fw.Hex = kept.Hex;
+            fw.BuiltAt = kept.BuiltAt;
+            fw.BuiltFromHash = kept.BuiltFromHash;
+            fw.Toolchain = kept.Toolchain;
+            Target.Changed(null);
+        }
+
         /// <summary>Puts another folder's files in place of this board's (uploading a sketch to the board).</summary>
         public void ReplaceWith(CodeFolder other)
         {
