@@ -440,6 +440,7 @@ With **Valve** set to `double coil` (or with the *double solenoid* ready-made pa
 - name the compressor (e.g. `KMP1`) as a cylinder's **Air source** and the cylinder takes its air from that tank. Its supply is the lower of its own **supply pressure** (the regulator) and the tank's;
 - the air the cylinders draw leaves the tank: if the compressor cannot keep up, the pressure falls and the cylinders slow down and weaken. A line stroking a Ø32 × 200 mm cylinder twice a second wants about 116 NL a minute, which a small 30 L/min compressor cannot keep up with;
 - **RUN** is high while the motor runs, **PS** while the tank is above the cut-in pressure: a PLC builds its "no air" alarm from it;
+- **L** and **N** are its motor's supply (**Motor supply voltage**, 230 V by default). Wired, the motor draws its power from the circuit: 750 W at 230 V is 3.26 A, five times that for the first 0.3 s of a start, so a fuse, a breaker or a supply's limit sees it (and a thin wire burns). A supply under 80 % of the rating will not start it, and one that sags under it stalls it (event `motor_supply_low`). The hydraulic unit has the same pins: its current follows the pressure its pump works against. Left open, either runs off an ideal supply of its own, as before;
 - the panel shows the tank pressure, the motor's duty, how often it cut in, and the air pumped and drawn.
 
 With a vacuum cup's **Vacuum generator** set to `ejector` (or with the *with ejector* ready-made part) its vacuum comes from a venturi run on compressed air:

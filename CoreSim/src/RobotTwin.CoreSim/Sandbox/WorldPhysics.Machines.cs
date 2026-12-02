@@ -388,12 +388,14 @@ namespace RobotTwin.CoreSim.Sandbox
                         break;
                     case CellParts.CompressorId:
                         BuildCompressor(o, p);
+                        _compressors[_compressors.Count - 1].Supply = SupplyOf(world, o);   // [cf-akiskan-guc]
                         break;
                     case CellParts.HydraulicCylinderId:
                         BuildHydraulicCylinder(o, it, p);   // [hydr] Sandbox/WorldPhysics.Hydraulics.cs
                         break;
                     case CellParts.HydraulicUnitId:
                         BuildHydraulicUnit(o, p);
+                        _hydraulicUnits[_hydraulicUnits.Count - 1].Supply = SupplyOf(world, o);   // [cf-akiskan-guc]
                         break;
                     case CellParts.PlcId:
                         BuildPlc(o, p);   // [plc] Sandbox/WorldPhysics.Plc.cs

@@ -141,6 +141,7 @@ namespace RobotTwin.CoreSim
         public const string AirSourceMissing = "air_source_missing";
         public const string CompressorStarted = "compressor_started";
         public const string CompressorStopped = "compressor_stopped";
+        public const string MotorSupplyLow = "motor_supply_low";
         public const string LimitSwitchPressed = "limit_switch_pressed";
         public const string LimitSwitchReleased = "limit_switch_released";
         public const string LightCurtainBroken = "light_curtain_broken";
@@ -294,6 +295,7 @@ namespace RobotTwin.CoreSim
             [AirSourceMissing] = "A pneumatic cylinder or tool names a compressor the world does not have; it uses a fixed supply.",
             [CompressorStarted] = "A compressor started: its tank fell to the cut-in pressure (bar in the message).",
             [CompressorStopped] = "A compressor stopped: its tank reached the cut-out pressure (bar in the message).",
+            [MotorSupplyLow] = "A machine's motor (a compressor, a hydraulic unit) wired to a supply cannot start or stalls: the supply's voltage at its L and N is under 80 % of the motor's rating (volts in the message).",
             [LimitSwitchPressed] = "A limit switch was pressed.",
             [LimitSwitchReleased] = "A limit switch was let go.",
             [LightCurtainBroken] = "Something broke a light curtain's beams: its safety circuit opened.",

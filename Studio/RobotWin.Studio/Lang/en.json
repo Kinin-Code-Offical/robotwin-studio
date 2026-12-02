@@ -10565,7 +10565,8 @@
   "Sonuçlardan biri sayısal ayarlara duyarlı (%10'un üstünde): o büyüklüğü karar için kullanmadan önce aşağıdaki öneriyi uygulayın.": "One of the results is sensitive to the numerical settings (over 10 %): follow the advice below before using it for a decision.",
   "İnce çizgiler %2 ve %10 sınırları": "The thin lines are the 2 % and 10 % bounds",
   "Sınırlar: %2'ye kadar değişim bağımsız, %10'a kadar az duyarlı, üstü duyarlı sayılır (ağ yakınsama indeksinin mühendislikteki kullanımı gibi).": "Bounds: a change up to 2 % counts as independent, up to 10 % as slightly sensitive, more as sensitive (as the grid convergence index is used in engineering).",
-  "Çarpışma şekli: modelin kendi ağı (dışbükey parçalara bölünür; başsız koşuda da)": "Collision shape: the model's own mesh (in convex pieces; headless too)"
+  "Çarpışma şekli: modelin kendi ağı (dışbükey parçalara bölünür; başsız koşuda da)": "Collision shape: the model's own mesh (in convex pieces; headless too)",
+  "Motor besleme gerilimi": "Motor supply voltage"
  },
  "patterns": {
   "'{…}' çalışma alanı silindi": "Workspace '{0}' deleted",

@@ -3613,11 +3613,12 @@ asamalar:
     not: '2 Aralık: hücrenin direnci ve polarizasyon direnci Arrhenius''a uyuyor, beşte biri sabit (Ea lityum iyon 25, LiFePO4 ve alkalin 30, çinko–karbon 32, kurşun–asit 22 kJ/mol); verebildiği yük soğukta kimyasına göre azalıyor (lityum iyon −10 °C''de %82, alkalin %45), soğuğun tuttuğu pay ısınınca geri geliyor (AVAIL sinyali, olay). 18650 2 Ω''da 0 / −10 / 45 °C''de 25 °C''nin 2,21 / 3,26 / 0,62 katı; −10 °C''de 7 A çeken 3 Ah hücre beş dakikada 5 °C''ye ısınıyor, direnci %43 düşüyor. Test oturumu bağımsız doğruladı (−20 °C''de ×5, %70). Her devre parçası koşuya odanın sıcaklığında başlıyor (e8f334cf).'
   - id: cf-akiskan-guc
     baslik: Hidrolik ünite ve kompresör devreden akım çeker
-    ayrinti: 'Ölçüldü (2 Aralık): hydraulic-unit ve compressor motor gücünü hesaplıyor (MotorWatts: hidrolikte mil gücü + 50 W, kompresörde motor_w = 750 W) ama pinleri yalnız RUN, PS ve GND; 750 W''lık kompresör hiçbir kaynaktan, sigortadan ya da kesiciden akım çekmiyor, pompanın yükü akımda görünmüyor. Yapılacak: güç pinleri (V+/GND ya da L/N), akım = MotorWatts/V ve kalkışta ani akım; basınç → tork → akım döngüsü kapanır, kaynağın sınırı ve sigorta onu görür. Bitti: basınç arttıkça şebeke akımının pV/η ile yükseldiği test.'
+    ayrinti: 'Ölçüldü (2 Aralık): hydraulic-unit ve compressor motor gücünü hesaplıyor (MotorWatts: hidrolikte mil gücü + 50 W, kompresörde motor_w = 750 W) ama pinleri yalnız RUN, PS ve GND; 750 W''lık kompresör hiçbir kaynaktan, sigortadan ya da kesiciden akım çekmiyor, pompanın yükü akımda görünmüyor. Yapılacak: güç pinleri (V+/GND ya da L/N), akım = MotorWatts/V ve kalkışta ani akım; basınç → tork → akım döngüsü kapanır, kaynağın sınırı ve sigorta onu görür. Bitti: basınç arttıkça şebeke akımının pV/η ile yükseldiği test. 2 Aralık: L ve N pinleri ve Motor besleme gerilimi (supply_v, 230 V); devrede MotorLoad (G = P/V², kalkışta 0,3 s boyunca 5 kat), %80''in altındaki besleme motoru kaldırmaz ya da durdurur (motor_supply_low), 1 s sonra yeniden dener; boş pinlerde eski ideal besleme. Ölçüldü: 750 W kompresör 230 V''ta 3,26 A, kalkışta 16,2 A; 26 AWG kablo kalkışta yanar; 8 cm³ hidrolik ünite 100 bar''da 10,9 A (2,52 kW).'
     alan: Fizik
     oncelik: P1
-    durum: yapilacak
+    durum: bitti
     tarih: 2026-12-02
+    kanit: MotorSupplyTests; Analog/Devices/MotorLoad.cs; Sandbox/WorldPhysics.MotorSupply.cs; 07-dunya.md (Kompresör)
   - id: cf-surtunme-isi
     baslik: Kayan temasın sürtünme işi ısıya gider
     ayrinti: 'Yatak ve motor sürtünmesi parçalarını ısıtıyor; kayan temasın işi (frenlenen teker, sürüklenen kutu, tekerin yanal sürtünmesi) kayboluyor. Yapılacak: her temasta μ·N·v_kayma gücü, iki gövdenin ısıl düğümüne ısıl etkinliklerine göre bölünerek. Bitti: eğik düzlemde sabit hızla kayan bloğun kaybettiği potansiyel enerjinin ısıya %2 içinde geçtiği test.'

@@ -440,6 +440,7 @@ Dünya çalışırken panel canlıdır: lambalar, sayılar, çubuk ve kadran pro
 - silindirin **Hava kaynağı**na kompresörün adı yazılırsa (ör. `KMP1`) silindir havasını o tanktan alır. Besleme, silindirin kendi **besleme basıncı** (regülatör) ile tank basıncından küçük olanıdır;
 - silindirlerin çektiği hava tanktan eksilir: kompresör yetişemezse basınç düşer, silindirler yavaşlar ve zayıflar. Ø32 × 200 mm'lik bir silindiri saniyede iki kez süren hat dakikada yaklaşık 116 NL ister; 30 L/dk'lık küçük bir kompresör buna yetişemez;
 - **RUN** motor çalışırken, **PS** tank basıncı çalışma basıncının üstündeyken yüksektir: bir PLC "hava yok" alarmını buradan kurar;
+- **L** ve **N** motorun beslemesidir (**Motor besleme gerilimi**, öntanımlı 230 V). Bağlanınca motor gücünü devreden çeker: 230 V'ta 750 W 3,26 A eder, kalkışın ilk 0,3 s'sinde bunun beş katı; sigorta, kesici ya da kaynağın akım sınırı bunu görür (ince kablo yanar). Anma geriliminin %80'inin altındaki besleme motoru kaldırmaz, çalışırken o kadar düşerse motor durur (`motor_supply_low` olayı). Hidrolik ünitede de aynı pinler var: akımı pompanın karşı koyduğu basınçla değişir. Boş bırakılınca ikisi de eskisi gibi kendi ideal beslemesiyle çalışır;
 - panelde tank basıncı, motorun çalışma oranı, kaç kez devreye girdiği, basılan ve çekilen hava görünür.
 
 Vakum vantuzunun **Vakum üreteci** `ejektör` yapılırsa (ya da *ejektörlü* hazır parçayla) vakumu basınçlı havayla çalışan bir venturi üretir:

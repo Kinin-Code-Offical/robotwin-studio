@@ -89,6 +89,9 @@ namespace RobotTwin.CoreSim.Sandbox
         internal double Drawn;   // kg the cylinders took since the last step
         internal DigitalPin? RunPin, PressurePin;
 
+        /// <summary>[cf-akiskan-guc] Its motor's supply when its L and N are wired; null runs it off an ideal supply.</summary>
+        internal MotorSupply? Supply;
+
         /// <summary>Tank pressure, absolute (Pa).</summary>
         public double Pressure { get; internal set; }
 
@@ -185,7 +188,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 c.Running = false;
                 MachineSay(c.Object.Id, $"Kompresör durdu: tank {(c.Pressure - Atmosphere) / 1e5:0.0} bar", false, EventCodes.CompressorStopped, FormattableString.Invariant($"Compressor stopped: tank {(c.Pressure - Atmosphere) / 1e5:0.0} bar"));
             }
-            else if (!c.Running && c.Pressure <= c.OnPressure)
+            else if (!c.Running && c.Pressure <= c.OnPressure && CanStart(c.Supply, c.Object.Id))
             {
                 c.Running = true;
                 c.Starts++;
@@ -203,6 +206,8 @@ namespace RobotTwin.CoreSim.Sandbox
                 c.Pressure = c.Mass * AirR * RoomK / c.Volume;
             }
 
+            if (c.Running && !KeepsRunning(c.Supply, c.Object.Id)) c.Running = false;   // the supply sagged under it
+            Feed(c.Supply, c.Running ? c.MotorWatts : 0);
             Drive(c.RunPin, c.Running);
             Drive(c.PressurePin, c.Pressure > c.OnPressure);
         }

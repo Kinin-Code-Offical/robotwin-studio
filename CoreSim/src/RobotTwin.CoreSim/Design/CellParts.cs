@@ -323,9 +323,15 @@ namespace RobotTwin.CoreSim.Design
                 new ParameterDefinition("off", "Durma basıncı (üst)", "8", "bar"),
                 new ParameterDefinition("start", "Başlangıç basıncı", "8", "bar"),
                 new ParameterDefinition("motor_w", "Motor gücü", "750", "W"),
+                new ParameterDefinition("supply_v", "Motor besleme gerilimi", "230", "V", new[] { "12", "24", "230", "400" }),
                 new ParameterDefinition("io_v", "Sinyal gerilimi", "24", "V", new[] { "5", "24" }));
-            compressor.Build = c => BuildIo(c, Array.Empty<string>(), new[] { "RUN", "PS" });
+            compressor.Build = c =>
+            {
+                BuildIo(c, Array.Empty<string>(), new[] { "RUN", "PS" });
+                BuildMotorSupply(c);
+            };
             AddPins(compressor, Array.Empty<string>(), new[] { "RUN", "PS" });
+            AddSupplyPins(compressor);
             Preset(lib, "compressor-24l", "Kompresör · 24 L tank, 60 L/dk", CompressorId, "6–8 bar basınç anahtarı, 750 W");
             Preset(lib, "compressor-6l", "Kompresör · 6 L tank, 30 L/dk (sessiz)", CompressorId, "6–8 bar, küçük tank: sık devreye girer", "tank=6;fad=30;motor_w=250");
 
@@ -364,9 +370,15 @@ namespace RobotTwin.CoreSim.Design
                 new ParameterDefinition("rpm", "Motor devri", "1450", "dev/dk", new[] { "960", "1450", "2900" }),
                 new ParameterDefinition("relief", "Emniyet valfi ayarı", "100", "bar"),
                 new ParameterDefinition("tank", "Yağ tankı", "20", "L", new[] { "10", "20", "40", "100" }),
+                new ParameterDefinition("supply_v", "Motor besleme gerilimi", "230", "V", new[] { "24", "230", "400" }),
                 new ParameterDefinition("io_v", "Sinyal gerilimi", "24", "V", new[] { "5", "24" }));
-            hpu.Build = c => BuildIo(c, Array.Empty<string>(), new[] { "RUN", "PS" });
+            hpu.Build = c =>
+            {
+                BuildIo(c, Array.Empty<string>(), new[] { "RUN", "PS" });
+                BuildMotorSupply(c);
+            };
             AddPins(hpu, Array.Empty<string>(), new[] { "RUN", "PS" });
+            AddSupplyPins(hpu);
             Preset(lib, "hydraulic-unit-8cc", "Hidrolik Ünite · 8 cm³ pompa, 100 bar, 20 L", HydraulicUnitId, "1450 dev/dk: 10,8 L/dk");
             Preset(lib, "hydraulic-unit-16cc", "Hidrolik Ünite · 16 cm³ pompa, 160 bar, 40 L", HydraulicUnitId, "1450 dev/dk: 21,6 L/dk", "displacement=16;relief=160;tank=40");
 
@@ -410,6 +422,23 @@ namespace RobotTwin.CoreSim.Design
             lib.Add(part);
             return part;
         }
+
+        /// <summary>
+        /// [cf-akiskan-guc] A machine's motor supply: L and N at the top of its symbol. Wired, the machine's motor draws its
+        /// power from them (and does not turn on a supply too weak to start it); left open, it runs as before, off an ideal
+        /// supply of its own.
+        /// </summary>
+        public const string SupplyLine = "L", SupplyNeutral = "N";
+
+        private static void AddSupplyPins(PartDefinition part)
+        {
+            int pad = part.Pins.Count + 1;
+            part.Pins.Add(new PinDefinition(SupplyLine, pad.ToString(System.Globalization.CultureInfo.InvariantCulture), -2, -part.HalfHeight));
+            part.Pins.Add(new PinDefinition(SupplyNeutral, (pad + 1).ToString(System.Globalization.CultureInfo.InvariantCulture), 2, -part.HalfHeight));
+        }
+
+        private static void BuildMotorSupply(PartBuildContext c) =>
+            c.Add(new MotorLoad(c.Sub("MOTOR"), c.Pin(SupplyLine), c.Pin(SupplyNeutral), c.Num("supply_v", 230)));
 
         private static void AddPins(PartDefinition part, IReadOnlyList<string> inputs, IReadOnlyList<string> outputs)
         {

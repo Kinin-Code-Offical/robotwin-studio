@@ -158,6 +158,9 @@ namespace RobotTwin.CoreSim.Sandbox
 
         internal double Displacement, Rpm, VolumetricEfficiency = 0.93, TotalEfficiency = 0.8, OilVolume, CoolingWPerK, Override = 0.1;
         internal DigitalPin? RunPin, PressurePin;
+
+        /// <summary>[cf-akiskan-guc] Its motor's supply when its L and N are wired; null runs it off an ideal supply.</summary>
+        internal MotorSupply? Supply;
         internal (MachineFaults.Fault Fault, double At, double Value)? Fault;   // [fault]
         internal bool FaultSaid;
 
@@ -308,7 +311,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 // relief spring opens early
                 string? fault = FaultNow(u.Object, u.Fault, ref u.FaultSaid);
                 double size = u.Fault?.Value ?? 0;
-                u.Running = fault != "motor_trip";
+                u.Running = fault != "motor_trip" && (u.Running ? KeepsRunning(u.Supply, u.Object.Id) : CanStart(u.Supply, u.Object.Id));
                 u.ActiveRelief = fault == "relief_low" ? Math.Min(u.Relief, Math.Max(1, size) * 1e5) : u.Relief;
                 double volumetric = fault == "pump_worn" ? Math.Max(0.02, Math.Min(u.VolumetricEfficiency, size / 100)) : u.VolumetricEfficiency;
                 double geometric = u.Running ? u.Displacement * u.Rpm / 60 : 0;
@@ -340,6 +343,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 double mechanical = u.TotalEfficiency / u.VolumetricEfficiency;
                 double shaft = u.Pressure * geometric / mechanical;
                 u.MotorWatts = u.Running ? shaft + 50 : 0;
+                Feed(u.Supply, u.MotorWatts);
                 // all the shaft's power ends as heat in the oil but the work the rods do on their loads (the relief valve, the
                 // metering edges, the pump's leaks and friction); the tank's walls take it to the room
                 double work = users.Sum(c => Math.Max(0, c.Force * c.Speed));
