@@ -30,7 +30,7 @@ namespace RobotWin.Studio.World
             get => _selectBrush;
             set
             {
-                if (value && TapeBrushOn) TapeBrushOn = false;   // one brush at a time
+                if (value) OtherBrushesOff(select: true);   // one brush at a time
                 _selectBrush = value;
                 _selectBrushDown = false;
                 if (_selectCircle == null)
@@ -104,6 +104,20 @@ namespace RobotWin.Studio.World
                 PaintSelection(p);
                 PlaceSelectCircle(p);
             }
+        }
+
+        /// <summary>[fir-isi] The objects a brush's circle would pass over along a line across the view (fractions of it), for the snapshot.</summary>
+        public List<string> ObjectsAcross(double x0, double y0, double x1, double y1)
+        {
+            var all = new List<string>();
+            for (int i = 0; i <= 20; i++)
+            {
+                var p = new Point((x0 + (x1 - x0) * i / 20) * ActualWidth, (y0 + (y1 - y0) * i / 20) * ActualHeight);
+                foreach (var id in ObjectsWithin(p, HeatBrushRadius))
+                    if (!all.Contains(id, StringComparer.OrdinalIgnoreCase)) all.Add(id);
+            }
+
+            return all;
         }
 
         /// <summary>The objects under the circle join the selection (or leave it); the selection's order is kept.</summary>

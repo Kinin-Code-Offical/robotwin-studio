@@ -106,10 +106,15 @@ namespace RobotWin.Studio.World
             MouseWheel += (_, e) =>
             {
                 // [fir-ortak] Shift+wheel: a brush's strength (the terrain's) or width (the track brush's), not the zoom
-                if ((Keyboard.Modifiers & ModifierKeys.Shift) != 0 && (_terrainEditing || _tapeBrush || _selectBrush))
+                if ((Keyboard.Modifiers & ModifierKeys.Shift) != 0 && (_terrainEditing || _tapeBrush || _selectBrush || _heatBrush))
                 {
                     double k = e.Delta > 0 ? 1.1 : 1 / 1.1;
-                    if (_selectBrush)
+                    if (_heatBrush)
+                    {
+                        HeatBrushRadius = Math.Max(8, Math.Min(300, HeatBrushRadius * k));   // [fir-isi]
+                        PlaceHeatCircle(e.GetPosition(this));
+                    }
+                    else if (_selectBrush)
                     {
                         SelectBrushRadius = Math.Max(8, Math.Min(300, SelectBrushRadius * k));   // [fir-secim]
                         PlaceSelectCircle(e.GetPosition(this));
@@ -1446,6 +1451,7 @@ namespace RobotWin.Studio.World
             var p = e.GetPosition(this);
             if (PointPickDown(e, p)) return;   // [kin] a target point for an arm (World/WorldScene.Kinematics.cs)
             if (SelectBrushDown(e, p)) return;   // [fir-secim] World/WorldScene.SelectBrush.cs
+            if (!ReadOnly && PaintBrushDown(e, p)) return;   // [fir-sivi] [fir-isi] World/WorldScene.PaintBrushes.cs
             if (!ReadOnly && e.ChangedButton == MouseButton.Left && ShowsRotate && SurfaceSnapHeld && TurnSelectedToward(p)) return;   // [look-at] Unity's rotate towards a surface
             if (!ReadOnly && EditorMouseDown(e, p)) return; // [terrain] terrain brush, prop placement, gizmo
             if (e.ChangedButton != MouseButton.Left)
@@ -1561,6 +1567,7 @@ namespace RobotWin.Studio.World
             var p = e.GetPosition(this);
             TakePressure(e);   // [fir-ortak] a pen paints as hard as it is pressed
             if (SelectBrushMove(p)) return;   // [fir-secim] painting the selection
+            if (PaintBrushMove(p)) return;   // [fir-sivi] [fir-isi]
             if (EditorMouseMove(e, p)) return; // [terrain]
             if (_drag != null && World?.Find(_drag) is { } o && _items.TryGetValue(_drag, out var it))
             {
@@ -1646,6 +1653,7 @@ namespace RobotWin.Studio.World
         private void OnMouseUp(object sender, MouseButtonEventArgs e)
         {
             if (SelectBrushUp()) return;   // [fir-secim]
+            if (PaintBrushUp(e)) return;   // [fir-sivi] [fir-isi]
             if (e.ChangedButton == MouseButton.Right && _rightDown is { } down)
             {
                 _rightDown = null;
@@ -1708,6 +1716,8 @@ namespace RobotWin.Studio.World
             _pendingPin = null;
             if (_tapeBrush) TapeBrushOn = false;   // [fir-serit] Esc puts the track brush away
             if (_selectBrush) SelectBrushOn = false;   // [fir-secim] and the selection brush
+            if (_liquidBrush) LiquidBrushOn = false;   // [fir-sivi]
+            if (_heatBrush) HeatBrushOn = false;   // [fir-isi]
             RebuildOverlay();
             UpdateHint();
         }
@@ -1743,6 +1753,8 @@ namespace RobotWin.Studio.World
                 WorldTool.Joint => "Bağla: seçili nesnenin takılacağı nesneyi tıklayın (servo kolu, motor mili, gövde) · Esc: iptal",
                 WorldTool.Mate => "Hizala: iki parçanın yüzünü ya da eksenini (milin, tekerin yuvarlak yanı) tıklayın, sonra ilişkiyi seçin · Esc: iptal",
                 _ when _selectBrush => $"Seçim fırçası ({SelectBrushRadius:0} px): sol tuşla sürükleyin, altından geçtiği nesneler seçilir (Ctrl: çıkarılır) · [ ] ya da Shift+teker: boyut · Esc ya da sağ tık: fırçayı bırak",   // [fir-secim]
+                _ when _liquidBrush => $"Sıvı fırçası: bir kabı tıklayın, %{FillLevel * 100:0} dolar · zemine ya da bir parçanın üstüne sürükleyin, {PourDepth * 1000:0} mm sıvı serilir · Esc ya da sağ tık: fırçayı bırak",   // [fir-sivi]
+                _ when _heatBrush => $"Isı fırçası ({HeatBrushC:0.#} °C): sol tuşla sürükleyin, altından geçtiği nesneler bu sıcaklıkta başlar (Ctrl: oda sıcaklığına döner) · [ ] ya da Shift+teker: boyut · Esc ya da sağ tık: fırçayı bırak",   // [fir-isi]
                 _ when _tapeBrush => $"Pist fırçası ({TapeWidth * 1000:0} mm): zemine sol tuşla çizin (yumuşatılıp bant olur) · [ ] ya da Shift+teker: genişlik · sağ: kaydır · Esc: fırçayı bırak",   // [fir-serit] [fir-ortak]
                 _ when ReadOnly => "Sol: döndür · sağ: kaydır · teker: yakınlaştır · çift tık: odakla/üstten",
                 _ => "Sol: seç/taşı (Shift: yükseklik, Alt: ızgarasız, Ctrl: seçime ekle) · boşlukta sol: döndür, Shift+sürükle: dikdörtgenle seç · sağ: kaydır · teker: yakınlaştır · çift tık: odakla/üstten"

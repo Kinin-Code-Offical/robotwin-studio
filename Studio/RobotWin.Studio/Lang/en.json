@@ -10696,7 +10696,25 @@
   "Koruma kapısı kapandı": "Guard door closed",
   "Koruma kapısı açıldı: emniyet kanalları açık": "Guard door opened: its safety channels are open",
   "emniyet rölesi kapandı: makine çalışabilir": "safety relay on: the machine may run",
-  "emniyet rölesi açıldı: güvenlik zinciri kesildi": "safety relay opened: the safety chain broke"
+  "emniyet rölesi açıldı: güvenlik zinciri kesildi": "safety relay opened: the safety chain broke",
+  "Sıvı fırçası": "Liquid brush",
+  "Sıvı fırçası: kabı tıkla ya da yüzeye sürükle": "Liquid brush: click a cup or drag on a surface",
+  "Bir bardağa ya da kâseye tıklamak onu seçilen sıvıyla doldurur; zemine ya da bir parçanın üstüne sürüklemek oraya bir sıvı tabakası serer, gerçekte olduğu gibi yayılır. Sağ tuş ya da Esc fırçayı bırakır.": "A click on a glass or a bowl fills it with the liquid picked; a drag on the floor or a part's top pours a layer of the liquid there, which spreads as it would. A right-click or Esc puts the brush away.",
+  "Sıvı fırçası: bir kabı tıklayın ya da bir yüzeye sürükleyin · Esc bitirir": "Liquid brush: click a cup or drag on a surface · Esc ends it",
+  "Sıvı fırçası bırakıldı": "Liquid brush put away",
+  "Kabın doluluğu (%)": "How full a cup fills (%)",
+  "Serilen tabakanın derinliği (mm)": "Depth of a poured layer (mm)",
+  "Isı fırçası": "Heat brush",
+  "Isı fırçası: nesnelere başlangıç sıcaklığı boya": "Heat brush: paint a starting temperature on objects",
+  "Sol tuşla sürükleyin: dairenin altından geçen nesneler dünya başlarken bu sıcaklıkta olur (ısıl testler için); Ctrl ile oda sıcaklığına döner. [ ] ya da Shift+teker daireyi büyütür, Esc fırçayı bırakır.": "Drag with the left button: the objects under the circle start the world at this temperature (for thermal tests); with Ctrl they go back to the room's. [ ] or Shift+wheel size the circle, Esc puts the brush away.",
+  "Isı fırçası: nesnelerin üstünden sürükleyin · Esc bitirir": "Heat brush: drag over objects · Esc ends it",
+  "Isı fırçası bırakıldı": "Heat brush put away",
+  "Başlangıç sıcaklığı boyandı": "Starting temperature painted",
+  "Başlangıç sıcaklığı kaldırıldı": "Starting temperature taken away",
+  "{0}: {1:0.#} ml {2} (çalışınca parçacıklarla akar)": "{0}: {1:0.#} ml of {2} (it flows as particles when the world runs)",
+  "{0:0} × {1:0} mm, {2:0.#} ml {3} serildi (çalışınca yayılır)": "{0:0} × {1:0} mm, {2:0.#} ml of {3} poured (it spreads when the world runs)",
+  "{0} nesne oda sıcaklığında başlar": "{0} objects start at the room's temperature",
+  "{0} nesne {1:0.#} °C'de başlar": "{0} objects start at {1:0.#} °C"
  },
  "patterns": {
   "'{…}' çalışma alanı silindi": "Workspace '{0}' deleted",
@@ -14723,6 +14741,10 @@
   "{…} nesne · {…} kablo · {…} mekanik bağlantı": "{0} objects · {1} cables · {2} mechanical joints",
   "{…} üzerindeki kod '{…}' klasöründekiyle değiştirildi": "{0}'s code was replaced with the '{1}' folder's",
   "{…}: önceki kod geri yüklendi": "{0}: the code it had before is back",
-  "emniyet rölesi kilitlendi: iki kanal {…} s'den uzun ayrı (kaynamış ya da kopmuş kontak); iki kanal da açılınca sıfırlanır": "safety relay locked out: its channels disagreed for over {0} s (a welded or broken contact); both must open to clear it"
+  "emniyet rölesi kilitlendi: iki kanal {…} s'den uzun ayrı (kaynamış ya da kopmuş kontak); iki kanal da açılınca sıfırlanır": "safety relay locked out: its channels disagreed for over {0} s (a welded or broken contact); both must open to clear it",
+  "{…} {…} ile dolduruldu": "{0} filled with {1}",
+  "{…} serildi": "{0} poured",
+  "Sıvı fırçası: bir kabı tıklayın, %{…} dolar · zemine ya da bir parçanın üstüne sürükleyin, {…} mm sıvı serilir · Esc ya da sağ tık: fırçayı bırak": "Liquid brush: a cup clicked fills to {0}% · a drag on the floor or a part's top pours {1} mm of liquid · Esc or right-click: put the brush away",
+  "Isı fırçası ({…} °C): sol tuşla sürükleyin, altından geçtiği nesneler bu sıcaklıkta başlar (Ctrl: oda sıcaklığına döner) · [ ] ya da Shift+teker: boyut · Esc ya da sağ tık: fırçayı bırak": "Heat brush ({0} °C): drag with the left button, the objects it passes start at this temperature (Ctrl: back to the room's) · [ ] or Shift+wheel: size · Esc or right-click: put the brush away"
  }
 }

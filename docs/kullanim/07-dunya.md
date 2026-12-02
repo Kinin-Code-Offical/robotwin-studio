@@ -134,6 +134,12 @@ Sayfa rayının yanındaki **proje gezgini** (raydaki **Proje**, **Ctrl+Shift+E*
 
 **Ortam** sekmesindeki **Engel serp** bölümü kutu, taş (küre) ya da direk (silindir) türünden istenen sayıda engeli rastgele boy ve yönde, görünümün ortasındaki dairenin içine birbirine değmeden koyar (LiDAR ve gezinme denemeleri için). En küçük ve en büyük boy, sayı ve alanın yarıçapı seçilir; her basış başka bir dağılım verir, Ctrl+Z hepsini birden geri alır.
 
+### Sıvı ve ısı fırçaları
+
+**Mekanik** sekmesindeki sıvıların altında **Sıvı fırçası** var: sıvının türünü (su, deniz suyu, etanol, süt, yağ, gliserin, bal), bir kabın ne kadar dolacağını ve serilen tabakanın derinliğini seçin, anahtarı açın. Bir bardağa ya da kâseye (duvarı ve tabanı olan dik bir silindir) tıklamak onu duvarının içinde, tabanının üstünde o seviyeye kadar doldurur; zemine ya da bir parçanın üstüne sürüklemek sürüklenen dikdörtgene o derinlikte bir sıvı tabakası serer, tek tık 10 cm'lik bir kare serer. Dünya çalışınca sıvı parçacıklarla akar: serilen tabaka gerçekte olduğu gibi yayılır.
+
+**Ortam** sekmesindeki **Isı fırçası** nesnelere başlangıç sıcaklığı boyar: sıcaklığı yazın, anahtarı açın ve dairenin altından geçecek biçimde nesnelerin üstünden sürükleyin. Geçtiği nesneler dünya başlarken o sıcaklıkta olur (ısı ağı, sıvılar ve enerji defteri bunu okur); Ctrl ile sürüklemek onları yeniden oda sıcaklığında başlatır. **[ ]** ya da **Shift+teker** daireyi büyütür ya da küçültür. Her iki fırça da **Esc** ya da sağ tıkla bırakılır, bir vuruş tek bir geri almayla geri alınır; aynı anda yalnız bir fırça elde olur.
+
 ### Parçalar
 
 Katalogdaki tek bir parça: servo, motor, pil, sensör, ekran, Arduino… **Parçalar** sekmesinde arama kutusu ve kategoriler vardır: Geliştirme, Elektromekanik, Güç, Sensör, Ekran, Anahtarlama, **Kablosuz ve USB**. Parametreleri denetçideki **Parametreler** bölümünden değiştirin.

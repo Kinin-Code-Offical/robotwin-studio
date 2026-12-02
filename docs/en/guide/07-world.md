@@ -134,6 +134,12 @@ The **project explorer** beside the page rail (**Project** on the rail, **Ctrl+S
 
 The **Scatter obstacles** section of the **Environment** tab puts the number of boxes, stones (spheres) or posts (cylinders) you ask for at random size and direction, none touching another, within a circle round the view's middle (for LiDAR and navigation tests). Choose the smallest and largest size, the count and the area's radius; each press strews another field, and Ctrl+Z takes them all back.
 
+### The liquid and heat brushes
+
+Under the liquids in the **Mechanical** tab there is the **Liquid brush**: pick the liquid (water, sea water, ethanol, milk, oil, glycerol, honey), how full a cup fills and how deep a poured layer is, and switch it on. A click on a glass or a bowl (an upright cylinder with a wall and a bottom) fills it to that level inside its wall, on its bottom; a drag on the floor or on a part's top pours a layer of the liquid that deep over the rectangle dragged, and a single click pours a 10 cm square. When the world runs the liquid flows as particles: a poured layer spreads as it would.
+
+The **Heat brush** in the **Environment** tab paints a starting temperature on objects: type the temperature, switch it on and drag so that its circle passes over the objects. Those it passes start the world at that temperature (the heat network, the liquids and the energy ledger read it); dragging with Ctrl starts them at the room's again. **[ ]** or **Shift+wheel** size the circle. Either brush is put away with **Esc** or a right-click, a stroke is one undo, and one brush is in the hand at a time.
+
 ### Parts
 
 A single catalogue part: servo, motor, battery, sensor, display, Arduino… The **Parts** tab has a search box and categories: Development, Electromechanical, Power, Sensor, Display, Switching, **Wireless and USB**. Change parameters in the inspector's **Parameters** section.

@@ -121,7 +121,10 @@ namespace RobotWin.Studio.Pages
             };
             Scene.BeginEdit += () => W.BeginWorldChange();
             Scene.EmptyRightClick += ShowAddSearch;   // [men-bos] a right-click on empty room: the Add menu
-            Scene.TapeDrawn += OnTapeDrawn;   // [fir-serit] a tape drawn with the track brush (Pages/WorldPage.Sense.cs)
+            Scene.TapeDrawn += OnTapeDrawn;
+            Scene.LiquidFillRequested += OnLiquidFill;   // [fir-sivi] Pages/WorldPage.PaintBrushes.cs
+            Scene.LiquidPourRequested += OnLiquidPour;
+            Scene.HeatPainted += OnHeatPainted;   // [fir-isi]   // [fir-serit] a tape drawn with the track brush (Pages/WorldPage.Sense.cs)
             Scene.BrushChanged += () =>
             {
                 if (TabEnv.IsChecked == true) BuildPalette();   // [fir-ortak] the strength or the width set from the wheel, shown
@@ -607,6 +610,7 @@ namespace RobotWin.Studio.Pages
             ShellPalette();   // [shell] hollow bodies with lids (Pages/WorldPage.Shells.cs)
             GasPalette();   // [gas] pressure vessels, motors, fins (Pages/WorldPage.Gas.cs)
             LiquidPalette();   // [liquid] water, oil, honey; a glass (Pages/WorldPage.Liquids.cs)
+            LiquidBrushPalette();   // [fir-sivi] Pages/WorldPage.PaintBrushes.cs
             Palette.Children.Add(Caption("Uçuş yüzeyleri (gerçek kaldırma, sürükleme, moment)"));
             Palette.Children.Add(Row("Kanat", "1000 mm açıklık, 150 mm veter, Clark Y", () => AddBody("wing", 0.15, 1.0, 0.012, o => { o.Material = "AHŞAP"; o.MassKg = 0.08; o.Name = World!.UniqueName("Kanat"); o.Parameters["airfoil"] = "clarky"; o.Parameters["incidence"] = "2"; o.Parameters["control"] = "aileron"; })));
             Palette.Children.Add(Row("Yatay kuyruk + irtifa dümeni", "300 × 80 mm, NACA 0012", () => AddBody("wing", 0.08, 0.30, 0.006, o => { o.Material = "AHŞAP"; o.MassKg = 0.015; o.Name = World!.UniqueName("Yatay kuyruk"); o.Parameters["airfoil"] = "naca0012"; o.Parameters["incidence"] = "-2"; o.Parameters["control"] = "elevator"; o.Parameters["control.chord"] = "0.35"; })));
@@ -666,6 +670,7 @@ namespace RobotWin.Studio.Pages
             })));
             if (env.Obstacles.Count > 0) Palette.Children.Add(Action($"Engelleri temizle ({env.Obstacles.Count})", () => Edit("Engeller silindi", () => env.Obstacles.Clear())));
             ScatterPalette(world);   // [fir-sacma] Pages/WorldPage.Scatter.cs
+            HeatBrushPalette();   // [fir-isi] Pages/WorldPage.PaintBrushes.cs
             SenseEnvironmentPalette(world);   // [sense] light, floor, tapes, GPS origin
             SdkEnvironmentPalette(world);   // [sdk] atmosphere, wind, aerodynamics, force fields
             RosPalette();   // [ros] Pages/WorldPage.Ros.cs
@@ -2133,6 +2138,11 @@ namespace RobotWin.Studio.Pages
                 case Key.OemCloseBrackets when Scene.SelectBrushOn:
                     Scene.SelectBrushRadius = Math.Max(8, Math.Min(300, Scene.SelectBrushRadius * (e.Key == Key.OemOpenBrackets ? 1 / 1.25 : 1.25)));
                     Scene.SelectBrushOn = true;   // the circle and the hint again, at the new size
+                    break;
+                case Key.OemOpenBrackets when Scene.HeatBrushOn:   // [fir-isi] the heat brush's size, as the others'
+                case Key.OemCloseBrackets when Scene.HeatBrushOn:
+                    Scene.HeatBrushRadius = Math.Max(8, Math.Min(300, Scene.HeatBrushRadius * (e.Key == Key.OemOpenBrackets ? 1 / 1.25 : 1.25)));
+                    Scene.HeatBrushOn = true;   // the circle and the hint again, at the new size
                     break;
                 case Key.OemOpenBrackets when Scene.TapeBrushOn:   // [fir-ortak] the track brush's width, as the terrain brush's radius
                 case Key.OemCloseBrackets when Scene.TapeBrushOn:

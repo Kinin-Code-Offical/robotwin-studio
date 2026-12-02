@@ -24,6 +24,7 @@ namespace RobotWin.Studio.World
             get => _tapeBrush;
             set
             {
+                if (value) OtherBrushesOff(tape: true);   // one brush at a time
                 _tapeBrush = value;
                 _tapeStroke = null;
                 _tapeOverlay.Content = null;
