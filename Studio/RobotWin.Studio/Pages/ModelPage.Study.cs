@@ -98,15 +98,34 @@ namespace RobotWin.Studio.Pages
         {
             _study.Children.Clear();
             var o = StudyTarget;
-            _study.Children.Add(new TextBlock { Text = Lang.T("Statik analiz"), Style = (Style)FindResource("Text.Subtitle"), Margin = new Thickness(0, 0, 0, 2) });
-            if (o == null)
+            var s = o == null ? null : StudyOf(o) ?? new PartStudy { ObjectId = o.Id, Material = string.IsNullOrWhiteSpace(o.Material) ? "PLA" : o.Material };
+            string kindName = s?.Kind switch { PartStudy.Frequency => "Frekans yanıtı", PartStudy.Transient => "Geçici yük", _ => "Statik analiz" };
+            _study.Children.Add(new TextBlock { Text = Lang.T(kindName), Style = (Style)FindResource("Text.Subtitle"), Margin = new Thickness(0, 0, 0, 2) });
+            if (o == null || s == null)
             {
                 _study.Children.Add(Pcb.PcbForms.Caption(Lang.T("Önce bir parça modelleyin ya da seçin."), 0));
                 return;
             }
 
-            var s = StudyOf(o) ?? new PartStudy { ObjectId = o.Id, Material = string.IsNullOrWhiteSpace(o.Material) ? "PLA" : o.Material };
-            _study.Children.Add(Pcb.PcbForms.Caption(Lang.T($"Parça: {o.Name} · doğrusal statik"), 0));
+            _study.Children.Add(Pcb.PcbForms.Caption(Lang.T($"Parça: {o.Name}"), 0));
+
+            // [d5-6] what is asked: the loads held still, swinging, or put on in time
+            var kinds = new[] { PartStudy.Static, PartStudy.Frequency, PartStudy.Transient };
+            _study.Children.Add(Overline(Lang.T("Analiz türü")));
+            _study.Children.Add(Combo(kinds, s.Kind, k => StudyEdit("analiz türü", st => st.Kind = k),
+                k => Lang.T(k switch { PartStudy.Frequency => "Frekans yanıtı (yük sallanır)", PartStudy.Transient => "Geçici yük (ani yük ya da darbe)", _ => "Statik (yük durur)" })));
+            if (s.Kind != PartStudy.Static)
+            {
+                _study.Children.Add(Row(Lang.T("Sönüm oranı ζ"), Number(s.Damping, v => StudyEdit("sönüm", st => st.Damping = v), 0.001, 0.5, true), 110,
+                    Lang.T("Metal parça 0,01–0,02, plastik 0,03–0,05, vidalı birleşim 0,05'e kadar")));
+            }
+
+            if (s.Kind == PartStudy.Transient)
+            {
+                _study.Children.Add(Row(Lang.T("Yük"), Combo(new[] { "step", "pulse" }, s.Pulse, p => StudyEdit("yükün biçimi", st => st.Pulse = p),
+                    p => Lang.T(p == "pulse" ? "Darbe" : "Ani yük")), 110, Lang.T("Ani yük: konur ve kalır · Darbe: yarım sinüs, verilen sürede")));
+                if (s.Pulse == "pulse") _study.Children.Add(Row(Lang.T("Darbenin süresi (ms)"), Number(s.PulseMs, v => StudyEdit("darbe süresi", st => st.PulseMs = v), 0.01, 1000, true), 110));
+            }
 
             // material
             _study.Children.Add(Overline(Lang.T("Malzeme")));
@@ -192,7 +211,9 @@ namespace RobotWin.Studio.Pages
             if (pre.Ready && pre.Warnings.Count == 0) _study.Children.Add(Pcb.PcbForms.Caption(Lang.T("Çözmeye hazır."), 0));
             foreach (string e in pre.Errors) _study.Children.Add(Colored(Lang.T(e), "B.Danger"));
             foreach (string w in pre.Warnings) _study.Children.Add(Colored(Lang.T(w), "B.Warning"));
-            var solve = Button(Lang.T("Çöz"), (_, _) => Solve(o, s), primary: true, tip: Lang.T("Parçayı ağlar ve çözer; sonuç parçanın üstünde renklerle görünür"));
+            var solve = Button(Lang.T("Çöz"), (_, _) => Solve(o, s), primary: true, tip: Lang.T(s.Kind == PartStudy.Static
+                ? "Parçayı ağlar ve çözer; sonuç parçanın üstünde renklerle görünür"
+                : "Parçayı ağlar, doğal frekanslarını bulur ve yükün zamanla ya da frekansla etkisini çözer; yük dururkenki sonuç parçanın üstünde, dinamik yanıt eğride"));
             solve.IsEnabled = pre.Ready && _studyCancel == null;
             _study.Children.Add(Buttons(solve));
             if (_studyStatus.Length > 0) _study.Children.Add(Pcb.PcbForms.Caption(_studyStatus, 2));
@@ -432,7 +453,8 @@ namespace RobotWin.Studio.Pages
 
         private void Results(PartStudyResult r)
         {
-            _study.Children.Add(Overline(Lang.T("Sonuçlar")));
+            if (r.Kind != PartStudy.Static && r.Modes.Length > 0) DynamicResults(r);
+            _study.Children.Add(Overline(Lang.T(r.Kind == PartStudy.Static ? "Sonuçlar" : "Yük dururken")));
             var plots = new WrapPanel();
             foreach (var (key, name) in new[] { ("mises", "von Mises"), ("disp", "Yer değiştirme"), ("sf", "Emniyet katsayısı") })
             {
@@ -574,7 +596,7 @@ namespace RobotWin.Studio.Pages
         }
 
         /// <summary>--snapshot "study": a bar held at one end and pushed down at the other, solved, its stress on view.</summary>
-        internal void StudyForSnapshot(string plot, bool sideBySide = false)
+        internal void StudyForSnapshot(string plot, bool sideBySide = false, string kind = PartStudy.Static)
         {
             _sideBySide = sideBySide;
             var bar = PrimitiveBuilder.Box(100, 10, 10);
@@ -583,11 +605,11 @@ namespace RobotWin.Studio.Pages
             _ed.Doc.Add(o);
             _ed.Select(o.Id);
             int root = Enumerable.Range(0, bar.Faces.Count).First(f => bar.FaceNormal(f).X < -0.9), tip = Enumerable.Range(0, bar.Faces.Count).First(f => bar.FaceNormal(f).X > 0.9);
-            var study = new PartStudy { ObjectId = o.Id, Material = "ÇELİK", ElementSize = 2.5, MeshCheck = true };
+            var study = new PartStudy { ObjectId = o.Id, Material = "ÇELİK", ElementSize = kind == PartStudy.Static ? 2.5 : 4, MeshCheck = kind == PartStudy.Static, Kind = kind };
             study.Fixtures.Add(new StudyFixture { Faces = { root } });
             study.Loads.Add(new StudyLoad { Faces = { tip }, Magnitude = 100 });
             _ed.Doc.Studies = new List<PartStudy> { study };
-            _studyPrevious = PartStudyRunner.Run(bar, new PartStudy { Material = "ALÜMİNYUM", ElementSize = 2.5, Fixtures = study.Clone().Fixtures, Loads = study.Clone().Loads });
+            if (kind == PartStudy.Static) _studyPrevious = PartStudyRunner.Run(bar, new PartStudy { Material = "ALÜMİNYUM", ElementSize = 2.5, Fixtures = study.Clone().Fixtures, Loads = study.Clone().Loads });
             _studyResult = PartStudyRunner.Run(bar, study);
             PartStudyRunner.Reference();
             _studyResultFor = o.Id;

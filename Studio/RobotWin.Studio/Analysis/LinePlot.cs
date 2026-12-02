@@ -401,7 +401,9 @@ namespace RobotWin.Studio.Analysis
 
         private static void DrawSeries(DrawingContext dc, PlotSeries s, Rect area, Func<double, double> X, Func<double, double> Y)
         {
-            var pen = new Pen(new SolidColorBrush(s.Color), 1.4);
+            // Round joins: the min/max column turns back on itself, and a mitred turn-back throws a spike up to ten times
+            // the pen's half width past the curve (a comb of false peaks wherever two samples share a pixel column).
+            var pen = new Pen(new SolidColorBrush(s.Color), 1.4) { LineJoin = PenLineJoin.Round };
             if (s.Dashed) pen.DashStyle = new DashStyle(new[] { 4.0, 3.0 }, 0);
             pen.Freeze();
             var geo = new StreamGeometry();

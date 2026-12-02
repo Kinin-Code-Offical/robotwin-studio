@@ -61,6 +61,41 @@ namespace RobotTwin.CoreSim.Tests.Analysis
             Assert.True(r.DisplacementAt(atRoot) < 1e-12);
         }
 
+        /// <summary>
+        /// [d5-6] The same cantilever shaken and knocked: its first bending mode where beam theory puts it, f₁ = 1.875²/(2π)
+        /// · √(EI/ρAL⁴) ≈ 815 Hz; swung there its tip goes about 1/(2ζ) times as far as under the load held still; a load
+        /// put on at once takes it about twice as far, less what the damping takes in half a swing.
+        /// </summary>
+        [Fact]
+        public void TheCantileverShakenAndKnockedAnswersAsItsFirstModeSays()
+        {
+            var (bar, root, tip) = Bar();
+            var study = new PartStudy { Material = "ÇELİK", ElementSize = 4, Kind = PartStudy.Frequency, Damping = 0.02 };
+            study.Fixtures.Add(new StudyFixture { Faces = { root } });
+            study.Loads.Add(new StudyLoad { Faces = { tip }, Kind = StudyLoad.Force, Magnitude = 100, X = 0, Y = 0, Z = -1 });
+            var fr = PartStudyRunner.Run(bar, study);
+            foreach (string n in fr.Notes) _out.WriteLine(n);
+            double f1 = 1.875 * 1.875 / (2 * Math.PI) * Math.Sqrt(200e9 * (0.01 * 0.01 * 0.01 * 0.01 / 12) / (7850 * 1e-4 * 1e-4));
+            Assert.NotEmpty(fr.Modes);
+            Assert.InRange(fr.Modes[0] / f1, 0.9, 1.1);
+            Assert.Equal(2, fr.WatchAxis);
+            Assert.InRange(fr.PeakAt / fr.Modes[0], 0.97, 1.03);
+            Assert.InRange(fr.Amplification, 0.75 / (2 * 0.02), 1.1 / (2 * 0.02));
+
+            study.Kind = PartStudy.Transient;
+            var tr = PartStudyRunner.Run(bar, study);
+            foreach (string n in tr.Notes) _out.WriteLine(n);
+            double expected = 1 + Math.Exp(-Math.PI * 0.02 / Math.Sqrt(1 - 0.02 * 0.02));
+            Assert.InRange(tr.Amplification, expected - 0.12, expected + 0.05);
+            Assert.InRange(tr.PeakAt * tr.Modes[0], 0.4, 0.6);   // half a period of the first mode
+            Assert.Equal(tr.TransientTime.Length, tr.TransientDisplacement.Length);
+
+            study.Pulse = "pulse";
+            study.PulseMs = 0.1;   // far shorter than a swing: the tip only rings a little
+            var knock = PartStudyRunner.Run(bar, study);
+            Assert.True(knock.Amplification < 0.6, $"a 0.1 ms knock: {knock.Amplification:0.###} of the held load's deflection");
+        }
+
         [Fact]
         public void TheReferenceSolutionTheSummaryQuotesMatchesBeamTheory()
         {

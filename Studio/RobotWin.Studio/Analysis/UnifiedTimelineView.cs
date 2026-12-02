@@ -236,7 +236,7 @@ namespace RobotWin.Studio.Analysis
         private void DrawLane(DrawingContext dc, TimelineLane lane, double y, double lh, double t0, double t1, Func<string, Brush, double, bool, FormattedText> f)
         {
             var brush = ToneBrush(lane.Tone);
-            var pen = new Pen(brush, 1.2);
+            var pen = new Pen(brush, 1.2) { LineJoin = PenLineJoin.Round };   // a column turning back on itself: no mitred spike
             double pw = PlotWidth, perPx = _viewSpan / pw;
             switch (lane.Kind)
             {

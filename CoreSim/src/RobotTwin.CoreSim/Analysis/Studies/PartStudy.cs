@@ -68,9 +68,28 @@ namespace RobotTwin.CoreSim.Analysis.Studies
         /// <summary>Re-solve on two coarser meshes and report the mesh's convergence (GCI).</summary>
         public bool MeshCheck { get; set; }
 
+        /// <summary>
+        /// [d5-6] What is asked: <see cref="Static"/> (the loads held still), <see cref="Frequency"/> (the loads swinging, at
+        /// each frequency up past the part's modes: how far it moves) or <see cref="Transient"/> (the loads put on at once or
+        /// as a knock: how it moves over time).
+        /// </summary>
+        public string Kind { get; set; } = Static;
+
+        public const string Static = "static", Frequency = "frequency", Transient = "transient";
+
+        /// <summary>[d5-6] The damping ratio ζ of every mode (a metal part 0.01–0.02, a plastic one 0.03–0.05).</summary>
+        public double Damping { get; set; } = 0.02;
+
+        /// <summary>[d5-6] A transient's load: "step" (put on at once and held) or "pulse" (a half sine, a knock).</summary>
+        public string Pulse { get; set; } = "step";
+
+        /// <summary>[d5-6] A knock's length (ms).</summary>
+        public double PulseMs { get; set; } = 2;
+
         public PartStudy Clone() => new PartStudy
         {
             Name = Name, ObjectId = ObjectId, Material = Material, Gravity = Gravity, ElementSize = ElementSize, MeshCheck = MeshCheck,
+            Kind = Kind, Damping = Damping, Pulse = Pulse, PulseMs = PulseMs,
             Fixtures = Fixtures.Select(f => new StudyFixture { Faces = f.Faces.ToList() }).ToList(),
             Loads = Loads.Select(l => new StudyLoad { Faces = l.Faces.ToList(), Kind = l.Kind, Magnitude = l.Magnitude, X = l.X, Y = l.Y, Z = l.Z }).ToList(),
         };
@@ -84,7 +103,6 @@ namespace RobotTwin.CoreSim.Analysis.Studies
         public bool Ready => Errors.Count == 0;
     }
 
-    /// <summary>[part-study] A solved study: the mesh and its fields, the extremes, and how far to trust them.</summary>
     /// <summary>[part-study] The solver on a case with a known answer: its tip deflection beside beam theory's (m).</summary>
     public sealed class StudyReference
     {
@@ -96,8 +114,38 @@ namespace RobotTwin.CoreSim.Analysis.Studies
         public double Deviation => Theory > 0 ? Fem / Theory - 1 : double.NaN;
     }
 
+    /// <summary>[part-study] A solved study: the mesh and its fields, the extremes, and how far to trust them.</summary>
     public sealed class PartStudyResult
     {
+        /// <summary>[d5-6] The study's kind (<see cref="PartStudy.Kind"/>).</summary>
+        public string Kind { get; set; } = PartStudy.Static;
+
+        /// <summary>[d5-6] The part's lowest natural frequencies where it is held (Hz); empty for a static study.</summary>
+        public double[] Modes { get; set; } = Array.Empty<double>();
+
+        /// <summary>[d5-6] The point a dynamic study follows: the node the loads held still move most, and along which axis (0 x, 1 y, 2 z).</summary>
+        public int WatchNode { get; set; } = -1;
+
+        public int WatchAxis { get; set; }
+
+        /// <summary>[d5-6] The followed point's displacement under the loads held still (m, signed).</summary>
+        public double WatchStatic { get; set; }
+
+        /// <summary>[d5-6] Frequency response: the frequencies (Hz) and the followed point's amplitude at each (m).</summary>
+        public double[] ResponseHz { get; set; } = Array.Empty<double>();
+
+        public double[] ResponseAmplitude { get; set; } = Array.Empty<double>();
+
+        /// <summary>[d5-6] Transient: the times (s) and the followed point's displacement (m, signed).</summary>
+        public double[] TransientTime { get; set; } = Array.Empty<double>();
+
+        public double[] TransientDisplacement { get; set; } = Array.Empty<double>();
+
+        /// <summary>[d5-6] The largest response over the loads held still (the dynamic amplification), where (Hz) or when (s).</summary>
+        public double Amplification { get; set; } = double.NaN;
+
+        public double PeakAt { get; set; } = double.NaN;
+
         public string Material { get; set; } = string.Empty;
         public double Yield { get; set; }
 
@@ -260,7 +308,7 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             var size = solid.Bounds.Size;
             double h = study.ElementSize > 0 ? study.ElementSize * 0.001 : AutoSize(size);
             progress?.Invoke("ağ");
-            var sol = Solve(part, study, solid, mat, h, cancel, out var mesh, out int fixedNodes, out int loadedNodes);
+            var sol = Solve(part, study, solid, mat, h, cancel, out var mesh, out int fixedNodes, out int loadedNodes, out var model, out var loadCase);
             result.Nodes = mesh.Nodes.ToArray();
             result.Surface = mesh.Surface.SelectMany(f => f).ToArray();
             result.Elements = mesh.Elements.Count;
@@ -294,8 +342,8 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             {
                 progress?.Invoke("yakınsama");
                 // two coarser meshes beside the user's: a three-grid study of the representative stress
-                var medium = Solve(part, study, solid, mat, h * 1.4, cancel, out var m2, out _, out _);
-                var coarse = Solve(part, study, solid, mat, h * 1.96, cancel, out var m3, out _, out _);
+                var medium = Solve(part, study, solid, mat, h * 1.4, cancel, out var m2, out _, out _, out _, out _);
+                var coarse = Solve(part, study, solid, mat, h * 1.96, cancel, out var m3, out _, out _, out _, out _);
                 double f2 = StressJob.P98(medium.VonMises.Select(v => (float)v).ToArray()), f3 = StressJob.P98(coarse.VonMises.Select(v => (float)v).ToArray());
                 if (m3.ElementSize > m2.ElementSize * 1.05 && m2.ElementSize > mesh.ElementSize * 1.05)
                 {
@@ -309,7 +357,86 @@ namespace RobotTwin.CoreSim.Analysis.Studies
                 }
             }
 
+            result.Kind = study.Kind;
+            if (study.Kind == PartStudy.Frequency || study.Kind == PartStudy.Transient) Dynamic(study, model, loadCase, sol, result, cancel, progress);
             return result;
+        }
+
+        /// <summary>
+        /// [d5-6] The study's loads swinging (frequency response) or put on in time (transient), by modal superposition on the
+        /// part's lowest eight modes where it is held (Analysis/Fem/ElasticModel.Dynamic.cs), the modes left out answering as
+        /// the load stands. It follows the point the loads held still move most, along the way it moves most there.
+        /// </summary>
+        private static void Dynamic(PartStudy study, ElasticModel model, FemLoadCase loadCase, FemSolution sol, PartStudyResult result, CancellationToken cancel, Action<string>? progress)
+        {
+            progress?.Invoke("doğal frekanslar");
+            var modes = model.NaturalFrequencies(8, model.Fixed, false, cancel);
+            if (modes.Frequencies.Count == 0)
+            {
+                result.Notes.Add("Doğal frekanslar bulunamadı: dinamik analiz yapılamadı.");
+                return;
+            }
+
+            result.Modes = modes.Frequencies.ToArray();
+            int node = 0;
+            for (int i = 1; i < result.Nodes.Length; i++)
+                if (result.DisplacementAt(i) > result.DisplacementAt(node)) node = i;
+            int axis = 0;
+            for (int a = 1; a < 3; a++)
+                if (Math.Abs(sol.Displacement[3 * node + a]) > Math.Abs(sol.Displacement[3 * node + axis])) axis = a;
+            int dof = 3 * node + axis;
+            result.WatchNode = node;
+            result.WatchAxis = axis;
+            result.WatchStatic = sol.Displacement[dof];
+            var force = model.LoadVector(loadCase, out _, out _);
+            double zeta = Math.Max(0.001, Math.Min(0.5, study.Damping));
+            double f1 = modes.Frequencies[0], top = modes.Frequencies[modes.Frequencies.Count - 1];
+            double still = Math.Max(1e-18, Math.Abs(result.WatchStatic));
+            string Hz(double f) => f >= 1000 ? (f / 1000).ToString("0.00", CultureInfo.CurrentCulture) + " kHz" : f.ToString("0.0", CultureInfo.CurrentCulture) + " Hz";
+            if (study.Kind == PartStudy.Frequency)
+            {
+                progress?.Invoke("frekans yanıtı");
+                // log-spaced from a tenth of the first mode to half again over the last, each mode's peak and half-power points added
+                var hz = new List<double>();
+                double lo = f1 * 0.1, hi = top * 1.5;
+                const int n = 240;
+                for (int i = 0; i < n; i++) hz.Add(lo * Math.Pow(hi / lo, i / (double)(n - 1)));
+                foreach (double f in modes.Frequencies)
+                    foreach (double k in new[] { 1 - zeta, 1 - zeta / 2, 1, 1 + zeta / 2, 1 + zeta })
+                        hz.Add(f * k);
+                hz.Sort();
+                var fr = model.FrequencyResponse(modes, force, hz, zeta, new[] { dof }, sol.Displacement);
+                result.ResponseHz = fr.Frequencies;
+                result.ResponseAmplitude = Enumerable.Range(0, fr.Frequencies.Length).Select(i => fr.Amplitude(i, 0)).ToArray();
+                int peak = 0;
+                for (int i = 1; i < result.ResponseAmplitude.Length; i++)
+                    if (result.ResponseAmplitude[i] > result.ResponseAmplitude[peak]) peak = i;
+                result.Amplification = result.ResponseAmplitude[peak] / still;
+                result.PeakAt = result.ResponseHz[peak];
+                result.Notes.Add(string.Format(CultureInfo.CurrentCulture, "Frekans yanıtı: en büyük titreşim {0}'de, yük dururkenkinin {1:0.#} katı (sönüm oranı ζ = {2:0.###}).", Hz(result.PeakAt), result.Amplification, zeta));
+            }
+            else
+            {
+                progress?.Invoke("geçici yük");
+                bool knock = study.Pulse == "pulse";
+                double width = Math.Max(1e-5, study.PulseMs * 1e-3);
+                Func<double, double> history = knock ? t => t < width ? Math.Sin(Math.PI * t / width) : 0 : _ => 1;
+                double duration = Math.Max(6 / f1, knock ? 4 * width : 0);
+                double step = Math.Max(duration / 20000, Math.Min(1 / (20 * top), duration / 2000));
+                var tr = model.Transient(modes, force, history, duration, step, zeta, new[] { dof }, sol.Displacement);
+                result.TransientTime = Enumerable.Range(0, tr.Steps).Select(s => s * step).ToArray();
+                result.TransientDisplacement = Enumerable.Range(0, tr.Steps).Select(s => tr.Displacement[s, 0]).ToArray();
+                var (value, at) = tr.Peak(0);
+                result.Amplification = value / still;
+                result.PeakAt = at;
+                result.Notes.Add(string.Format(CultureInfo.CurrentCulture, knock
+                        ? "Darbe ({0:0.##} ms yarım sinüs): en büyük yer değiştirme {1:0.###} ms'de, aynı yük dururkenkinin {2:0.##} katı."
+                        : "Ani yük: en büyük yer değiştirme {1:0.###} ms'de, yük dururkenkinin {2:0.##} katı (sönümsüz bir yay iki kat gider).",
+                    study.PulseMs, at * 1000, result.Amplification));
+            }
+
+            result.Notes.Add("Doğal frekanslar (mesnetli): " + string.Join(", ", modes.Frequencies.Select(Hz)) + (modes.Converged ? string.Empty : " (yakınsamadı)"));
+            result.Assumptions.Add("Dinamik: en düşük sekiz titreşim biçimi, her biri aynı sönüm oranıyla; dışarıda kalanlar yükü durur gibi karşılar.");
         }
 
         /// <summary>Distance from <paramref name="p"/> to the triangle a, b, c (its closest point, as Ericson finds it).</summary>
@@ -343,9 +470,11 @@ namespace RobotTwin.CoreSim.Analysis.Studies
         }
 
         private static FemSolution Solve(PolyMesh part, PartStudy study, Solid solid, StructuralMaterial mat, double h, CancellationToken cancel,
-            out TetMesh mesh, out int fixedNodes, out int loadedNodes)
+            out TetMesh mesh, out int fixedNodes, out int loadedNodes, out ElasticModel solved, out FemLoadCase loadCase)
         {
             var (model, lc) = Prepare(part, study, solid, mat, h, cancel, out mesh, out fixedNodes, out loadedNodes);
+            solved = model;
+            loadCase = lc;
             return model.Solve(lc, cancel);
         }
 

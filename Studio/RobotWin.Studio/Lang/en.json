@@ -11217,7 +11217,25 @@
   "koşunun en büyük eklem kuvveti": "the run's largest joint force",
   "en yüklü": "most loaded",
   "Kuvvet akışı: yükün eklemlerden geçişi; çubuğun kalınlığı ve rengi eklemin taşıdığı kuvvet": "Force flow: how the load goes through the joints; a bar's thickness and colour are the force its joint carries",
-  "Kısayollar · F1": "Shortcuts · F1"
+  "Kısayollar · F1": "Shortcuts · F1",
+  "Dayanım analizi": "Strength analysis",
+  "Frekans yanıtı": "Frequency response",
+  "Geçici yük": "Transient load",
+  "Analiz türü": "Analysis type",
+  "Statik (yük durur)": "Static (the load held still)",
+  "Frekans yanıtı (yük sallanır)": "Frequency response (the load swings)",
+  "Geçici yük (ani yük ya da darbe)": "Transient (a sudden load or a knock)",
+  "Sönüm oranı ζ": "Damping ratio ζ",
+  "Metal parça 0,01–0,02, plastik 0,03–0,05, vidalı birleşim 0,05'e kadar": "A metal part 0.01–0.02, a plastic one 0.03–0.05, a bolted joint up to 0.05",
+  "Ani yük": "Sudden load",
+  "Darbe": "Knock",
+  "Ani yük: konur ve kalır · Darbe: yarım sinüs, verilen sürede": "Sudden load: put on and held · Knock: a half sine over the given time",
+  "Darbenin süresi (ms)": "Knock length (ms)",
+  "Dinamik yanıt": "Dynamic response",
+  "Yük dururken": "Load held still",
+  "Parçayı ağlar, doğal frekanslarını bulur ve yükün zamanla ya da frekansla etkisini çözer; yük dururkenki sonuç parçanın üstünde, dinamik yanıt eğride": "Meshes the part, finds its natural frequencies and solves the load's effect over frequency or time; the held load's result on the part, the dynamic response in the plot",
+  "Dinamik: en düşük sekiz titreşim biçimi, her biri aynı sönüm oranıyla; dışarıda kalanlar yükü durur gibi karşılar.": "Dynamic: the lowest eight mode shapes, each with the same damping ratio; the modes left out answer the load as if it were held still.",
+  "Doğal frekanslar bulunamadı: dinamik analiz yapılamadı.": "No natural frequencies found: the dynamic analysis could not be run."
  },
  "patterns": {
   "'{…}' çalışma alanı silindi": "Workspace '{0}' deleted",
@@ -15288,6 +15306,13 @@
   "{…} boşta.": "{0} is free.",
   "{…} üzerinde takılı: {…}.": "On the {0}: {1}.",
   "+{…} nesne daha seçili": "+{0} more objects selected",
-  "Çokgen kenar: {…} köşe, {…}×{…} mm": "Polygon outline: {0} corners, {1}×{2} mm"
+  "Çokgen kenar: {…} köşe, {…}×{…} mm": "Polygon outline: {0} corners, {1}×{2} mm",
+  "Genlik, {…} ekseni": "Amplitude, {0} axis",
+  "Yer değiştirme, {…} ekseni": "Displacement, {0} axis",
+  "Tepe {…} · yük dururkenkinin {…} katı": "Peak {0} · {1}× the held load's",
+  "Gerilme de {…} kat: emniyet katsayısı {…}'e bölünür": "The stress {0}× too: the safety factor divides by {1}",
+  "Frekans yanıtı: en büyük titreşim {…}'de, yük dururkenkinin {…} katı (sönüm oranı ζ = {…}).": "Frequency response: the largest vibration at {0}, {1}× the held load's (damping ratio ζ = {2}).",
+  "Ani yük: en büyük yer değiştirme {…} ms'de, yük dururkenkinin {…} katı (sönümsüz bir yay iki kat gider).": "Sudden load: the largest displacement at {0} ms, {1}× the held load's (an undamped spring goes twice as far).",
+  "Darbe ({…} ms yarım sinüs): en büyük yer değiştirme {…} ms'de, aynı yük dururkenkinin {…} katı.": "Knock ({0} ms half sine): the largest displacement at {1} ms, {2}× the same load held still."
  }
 }

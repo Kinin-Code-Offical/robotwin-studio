@@ -8,6 +8,7 @@ using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using RobotTwin.CoreSim.Mechanics;
 using RobotTwin.CoreSim.Modeling;
+using RobotTwin.CoreSim.Analysis.Studies;
 using RobotWin.Studio.Modeling;
 
 namespace RobotWin.Studio.Pages
@@ -74,11 +75,12 @@ namespace RobotWin.Studio.Pages
             if (demo.StartsWith("study", StringComparison.Ordinal))
             {
                 // [part-study] "study[:disp|:sf][:compare]": a steel bar held at one end and pushed at the other, solved
-                // (":compare": beside the aluminium one in two views)
+                // (":compare": beside the aluminium one in two views); [d5-6] "study:freq", "study:transient": shaken, knocked
                 _ed.Load(ModelEditor.NewDocument(), null);
                 bool compare = demo.EndsWith(":compare", StringComparison.Ordinal);
                 string kind = compare ? demo.Substring(0, demo.Length - ":compare".Length) : demo;
-                StudyForSnapshot(kind.EndsWith(":disp", StringComparison.Ordinal) ? "disp" : kind.EndsWith(":sf", StringComparison.Ordinal) ? "sf" : "mises", compare);
+                StudyForSnapshot(kind.EndsWith(":disp", StringComparison.Ordinal) ? "disp" : kind.EndsWith(":sf", StringComparison.Ordinal) ? "sf" : "mises", compare,
+                    kind.EndsWith(":freq", StringComparison.Ordinal) ? PartStudy.Frequency : kind.EndsWith(":transient", StringComparison.Ordinal) ? PartStudy.Transient : PartStudy.Static);
                 _vp.FrameAll();
                 return;
             }
