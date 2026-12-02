@@ -306,6 +306,9 @@ namespace RobotTwin.CoreSim.Mechanics
 
         internal Vec3 ContactHeatAt;
 
+        /// <summary>[contact-heat] The weight of <see cref="ContactHeatAt"/>: the joules' sizes (a soft contact springing back gives some back).</summary>
+        internal double ContactHeatWeight;
+
         /// <summary>
         /// [cf-enerji-defteri] Over the last step, its mean velocity × time in the force phases (Σ (v0 + v1)/2·h) and its
         /// spin's: a force F and torque τ applied to it over the step did F·ForceTravel + τ·ForceTurn of work on it.

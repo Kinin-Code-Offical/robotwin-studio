@@ -729,15 +729,16 @@ namespace RobotTwin.CoreSim.Sandbox
             double intoBodies = 0;
             foreach (var b in Scene.Bodies)
             {
-                if (!(b.ContactHeat > 0)) continue;
+                if (!(b.ContactHeat > 0)) continue;   // a soft contact's give-back still to net against its heat
                 if (_thermalByBody.TryGetValue(b, out var n))
                 {
-                    HeatAt(n, b, b.ContactHeatAt / b.ContactHeat, b.ContactHeat / h);
+                    HeatAt(n, b, b.ContactHeatAt / b.ContactHeatWeight, b.ContactHeat / h);
                     intoBodies += b.ContactHeat;
                 }
 
                 b.ContactHeat = 0;
                 b.ContactHeatAt = Vec3.Zero;
+                b.ContactHeatWeight = 0;
             }
 
             BookContacts(intoBodies);   // [cf-enerji-defteri]

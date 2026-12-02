@@ -468,7 +468,7 @@ namespace RobotTwin.CoreSim.Mechanics
             public double Pn, Pt1, Pt2, Pr1, Pr2, MaxPn;
             public double Mu, E, Crr, RollR, Stiff, Vn0;
             public Vec3 Dv0, Dw0;   // [contact-heat] the contact point's relative velocity and spin as the solve starts
-            public double Vb0;   // [contact-heat] its approach before the substep's forces (a resting contact's is nought)
+            public Vec3 Dvb, Dwb;   // [contact-heat] and before the substep's forces (a resting contact's are nought)
             public bool Rolling;
             public long Key;
             public double Ps, MassS, SpinR; // [phys] torsional (spin) friction
@@ -1835,8 +1835,9 @@ namespace RobotTwin.CoreSim.Mechanics
             c.E = props.Restitution;
             c.Vn0 = vn;
             c.Dv0 = dv;
-            c.Vb0 = dv0.Dot(n);
             c.Dw0 = sa.W - (b >= 0 ? _state[b].W : Vec3.Zero);
+            c.Dvb = dv0;
+            c.Dwb = sa.W0 - (b >= 0 ? _state[b].W0 : Vec3.Zero);
             c.Crr = props.RollingResistance;
             c.RollR = rollRadius;
             c.Stiff = props.Stiffness;
@@ -2101,13 +2102,16 @@ namespace RobotTwin.CoreSim.Mechanics
         public double ContactHeatTotal { get; private set; }
 
         /// <summary>
-        /// [contact-heat] What a contact takes out of the motion warms its two surfaces: its kinetic friction at the slip left
-        /// after the solve (μN·v_slip over the step; a sticking contact makes none), and an impact's inelastic part, the work
-        /// of its normal impulse over the mean of its approach and its rebound, ½·m·(1 − e²)·v_n². In an impact the slip
-        /// itself changes over the solve (a slanted body's edge starts still and leaves sliding), so there its friction and
-        /// couples work over the mean of the slip and spin at the solve's start and end too: −½·P·(v₀ + v₁) over every row,
-        /// which is the change of the motion's energy the impulses make, exactly, however the solve shares them out
-        /// (v₁ = v₀ + K·P with K = J·M⁻¹·Jᵀ symmetric gives ΔE = P·v₀ + ½·Pᵀ·K·P).
+        /// [contact-heat] What a contact takes out of the motion warms its two surfaces: the work of its impulses over the
+        /// mean of the contact's relative motion before the substep's forces and at its end, −½·P·(v_b + v₁), its normal,
+        /// friction and couples alike. With x₁ = x₀ + v₁·h a body's energy changes by (F·h + ΣP)·(v_b + v₁)/2 less the
+        /// force's work over x₁ − x₀; each impulse's part is its own, however the solve shares them out over its passes
+        /// (the soft solve, the relaxation, restitution) and substeps. A body at rest makes none (v_b = v₁ = 0), a sliding
+        /// one μN·v_slip, an impact ½·m·(1 − e²)·v_n². A soft contact springing back gives some of it back in its later
+        /// substeps (negative here). A hard impact counts from where the solve starts: its approach is all the fall's, which
+        /// the integrator's free flight left short by ½·g·h·v. Counted only at hard impacts and otherwise as −½·P·v_b, a
+        /// stack dropped 25 mm left a quarter of its loss unbooked: its inner contact takes its load over the following
+        /// substeps, still closing.
         /// </summary>
         private void ContactLoss(ref Contact c, Vec3 at)
         {
@@ -2115,26 +2119,26 @@ namespace RobotTwin.CoreSim.Mechanics
             // [cf-enerji-defteri] rolling resistance and spin friction (the contact's couples) heat it too, by the spin they
             // brake; a moving surface (a belt, a kinematic body) pushes with its own motion
             var dw = _state[c.SA].W - (c.B >= 0 ? _state[c.SB].W : Vec3.Zero);
+            // (½·m·g²·h a second aloft: the substep's gravity a hard impact stops makes it up)
             bool impact = c.Vn0 < -RestitutionThreshold;
-            var slip = impact ? (dv + c.Dv0) * 0.5 : dv;
-            var spin = impact ? (dw + c.Dw0) * 0.5 : dw;
-            double q = -(c.Pt1 * slip.Dot(c.T1) + c.Pt2 * slip.Dot(c.T2));
-            if (impact) q -= c.Pn * (c.Vn0 + dv.Dot(c.N)) / 2;
-            // under the impact's threshold the approach it stops is heat too (a faceted wheel's rollers striking the floor
-            // as it rolls): as it was before the substep's own forces, so a body at rest makes none of the step's gravity kick
-            else if (c.Vb0 < 0) q -= c.Pn * c.Vb0 / 2;
+            var slip = (dv + (impact ? c.Dv0 : c.Dvb)) * 0.5;
+            var spin = (dw + (impact ? c.Dw0 : c.Dwb)) * 0.5;
+            double q = -(c.Pn * slip.Dot(c.N) + c.Pt1 * slip.Dot(c.T1) + c.Pt2 * slip.Dot(c.T2));
             q -= c.Pr1 * spin.Dot(c.T1) + c.Pr2 * spin.Dot(c.T2) + c.Ps * spin.Dot(c.N);
             MeterSurface(c);
-            if (!(q > 0) || !double.IsFinite(q)) return;
+            if (q == 0 || !double.IsFinite(q)) return;
             ContactHeatTotal += q;
             var a = Bodies[c.A];
             var b = c.B >= 0 ? Bodies[c.B] : null;
             double share = Math.Max(0, Math.Min(1, ContactHeatShare!(a, b)));
-            a.ContactHeat += q * share;
-            a.ContactHeatAt += at * (q * share);
+            double qa = q * share, qb = q - qa;
+            a.ContactHeat += qa;
+            a.ContactHeatAt += at * Math.Abs(qa);
+            a.ContactHeatWeight += Math.Abs(qa);
             if (b == null) return;
-            b.ContactHeat += q * (1 - share);
-            b.ContactHeatAt += at * (q * (1 - share));
+            b.ContactHeat += qb;
+            b.ContactHeatAt += at * Math.Abs(qb);
+            b.ContactHeatWeight += Math.Abs(qb);
         }
 
         private void StoreAndReport(double h)

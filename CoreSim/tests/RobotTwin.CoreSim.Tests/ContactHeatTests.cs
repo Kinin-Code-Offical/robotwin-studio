@@ -116,5 +116,35 @@ namespace RobotTwin.CoreSim.Tests
             Assert.InRange(heat, 2.4, 2.55);
             Assert.InRange(rise, 0.95 * expected, 1.02 * expected);
         }
+
+        /// <summary>
+        /// [contact-heat] A stack of 1 kg boxes dropped 25 mm onto the floor, together, settles: what its contacts book as
+        /// heat is what the stack lost. Its inner contacts take their load over the substeps after the floor's, still
+        /// closing slowly, and only a hard impact's work was counted whole: a pair left a quarter of its loss unbooked.
+        /// What stays is the integrator's own (a body aloft lags its fall by ½·g²·h a second in energy per kilogram, 24 mJ
+        /// at 0.5 ms, which a hard impact's count makes up and a soft bounce's does not).
+        /// </summary>
+        [Theory]
+        [InlineData(1, 0.02)]
+        [InlineData(2, 0.015)]
+        [InlineData(10, 0.005)]
+        public void AStackDroppedOntoTheFloorBooksWhatItLostAsHeat(int boxes, double unbookedShare)
+        {
+            var s = new PhysicsScene { ContactHeatShare = (a, b) => 0.5 };
+            var all = Enumerable.Range(0, boxes)
+                .Select(k => s.AddBody(SceneBody.Box("b" + k, new Vec3(0.05, 0.05, 0.05), 1.0, new Vec3(0, 0, 0.05 + 0.05 * k)))).ToList();
+            double Energy() => all.Sum(b =>
+            {
+                var w = (b.Orientation * b.PrincipalAxes).InverseRotate(b.AngularVelocity);
+                return 0.5 * b.Mass * b.Velocity.LengthSquared + 0.5 * (b.Inertia.X * w.X * w.X + b.Inertia.Y * w.Y * w.Y + b.Inertia.Z * w.Z * w.Z)
+                       - b.Mass * s.Gravity.Dot(b.Position);
+            });
+            double e0 = Energy();
+            for (int i = 0; i < 1000; i++) s.Step(1e-3);
+            double lost = e0 - Energy(), heat = s.ContactHeatTotal;
+            _out.WriteLine($"{boxes} boxes: lost {lost * 1e3:F2} mJ, heat {heat * 1e3:F2} mJ, unbooked {(lost - heat) / lost * 100:F2} %");
+            Assert.InRange(lost, 0.99 * boxes * 9.81 * 0.025, 1.01 * boxes * 9.81 * 0.025);   // all of its fall: it comes to rest
+            Assert.True(Math.Abs(lost - heat) < unbookedShare * lost, $"{(lost - heat) / lost * 100:F2} % unbooked");
+        }
     }
 }
