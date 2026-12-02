@@ -20,7 +20,7 @@ namespace RobotWin.Studio.Pages
     /// (bodies and board plates, brackets and fasteners, motion, power). One list, shown two ways: in the Add panel the
     /// toolbar's + and Shift+A open over the view (the page opens without a library column), and in the Library panel
     /// for whoever keeps it open. Each row is a small picture of what it adds and its name; held under the pointer a
-    /// moment, a preview shows it large with what it is, its material and how many measures it takes. Groups start folded;
+    /// moment, the app's hover card shows it large with what it is, its material and how many measures it takes. Groups start folded;
     /// a search opens what it finds; a click adds at the view's centre, a drag onto the view where it is dropped.
     /// </summary>
     public partial class ModelPage
@@ -230,15 +230,9 @@ namespace RobotWin.Studio.Pages
                 Padding = new Thickness(18, 2, 6, 2), Margin = new Thickness(0, 0, 0, 1), MinHeight = 28
             };
 
-            // the preview: built when first shown, after the pointer has rested on the row
-            var big = new Image { Width = 160, Height = 120, Stretch = Stretch.Uniform, Margin = new Thickness(0, 0, 0, 8) };
-            var preview = new StackPanel { Width = 220 };
-            preview.Children.Add(big);
-            preview.Children.Add(new TextBlock { Text = Shell.Lang.T(item.Name), FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 4) });
-            preview.Children.Add(new TextBlock { Text = item.Tip, TextWrapping = TextWrapping.Wrap, FontSize = 12, Foreground = Res("B.TextSecondary") });
-            b.ToolTip = new ToolTip { Content = preview, Placement = PlacementMode.Right, HorizontalOffset = 8 };
-            ToolTipService.SetInitialShowDelay(b, 500);
-            ToolTipService.SetShowDuration(b, 20000);
+            // the preview: the app's shared hover card (Shell/HoverPreview.cs), built when the pointer has rested on the row
+            Shell.HoverPreview.Attach(b, () => Shell.HoverPreview.Card(item.Name, item.Tip, null,
+                image.Source is { } pic ? new Image { Source = pic, Width = 200, Height = 150, Stretch = Stretch.Uniform } : null));
 
             b.Click += (_, _) =>
             {
@@ -257,11 +251,7 @@ namespace RobotWin.Studio.Pages
                 DragDrop.DoDragDrop(b, new DataObject(LibraryFormat, key), DragDropEffects.Copy);
             };
             b.PreviewMouseLeftButtonUp += (_, _) => down = null;
-            void Show(BitmapSource? bmp)
-            {
-                image.Source = bmp;
-                big.Source = bmp;
-            }
+            void Show(BitmapSource? bmp) => image.Source = bmp;
 
             if (LibraryPictures.TryGetValue(key, out var cached)) Show(cached);
             else if (Shell.Unattended.Active)
