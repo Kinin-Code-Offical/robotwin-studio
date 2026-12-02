@@ -2,6 +2,31 @@
 
 Her sürümde neyin geldiği, neyin değiştiği ve neyin düzeltildiği. Uygulama güncellendikten sonraki ilk açılışta başlangıç sayfası bu sürümün yeniliklerini gösterir; bu sayfaya her zaman **Yardım → 11. Yenilikler** ile ulaşabilirsiniz. Tüm teknik ayrıntılar (İngilizce): [CHANGELOG.md](https://github.com/Kinin-Code-Offical/robotwin-studio/blob/main/CHANGELOG.md).
 
+## 0.12.0 — 2 Aralık 2026 (Erken erişim)
+
+**Fizik derinliği ve doğrulama: çözücüler arasında bir enerji defteri; sıvı, ısı ve temas birbirini doğru görür. Arayüzde proje gezgini, pasta menü, seçim fırçası ve CAD gibi ölçüm.**
+
+### Yeni
+
+- **Proje gezgini:** rayın yanında, açık belgenin klasöründeki projeler, parçalar, dünyalar, çalışmalar ve kayıtlar; her birinin durumu (yeşil güncel, sarı projesi değişmiş robot, kırmızı okunamayan) ve kaç dünyada kullanıldığı. Tıklayınca kendi editöründe açılır; klasördeki dosyalar değişince kendiliğinden güncellenir. Raydaki **Proje** ya da **Ctrl+Shift+E**. Raydaki editörler artık bir çizgiyle bağlı değil: sırayla geçilen adımlar değil, aynı projenin görünümleri.
+- **Menüler ve seçim:** Dünya'da Z basılıyken imlecin çevresinde pasta menü (görünümler, ölçü, sığdır); seçilen parçanın yanında altı düğmeli küçük araç çubuğu; her sağ tık menüsünün son satırı **Menüyü düzenle…** ile öğeler üste sabitlenir ya da gizlenir; **C** seçim fırçası geçtiği nesneleri seçer. Fırçaların ayarları saklanır ve kalem basıncını okur.
+- **Parça düzenleyici:** yüz kipinde seçilen yüzler esnek bir bölge olur, aradaki bant canlı menteşe olarak eğilir ve dünyada ekranda da eğilir; ölçüm aracı düz bir yüzün alanını ve çevresini, deliğin çapını verir; kütle özellikleri parçanın kendi eksenlerinde.
+- **Dünya:** denetçinin Bağlantılar kartında bir eklem satırı eklemi sahnede vurgular, ısı bağları kartı her bağlı parçaya giden ısıyı gösterir; kablo satırı kopan ve kalıcı uzayan teli söyler; devrede ya da PCB'de seçilen parça dünyadaki her kartta parlar; bir düzenleme saniye değil onlarca milisaniye sürer.
+- **Devre, PCB ve ölçüm:** DC tarama (`circuit.dc_sweep`), osiloskopta FFT, render grafiklerinde yakınlaştırma, PCB'de parçaların sıcaklık ve güç kaybı katmanı, Üretim düğmesinin seçenek oku; **Ayarlar → Simülasyon ve fizik → Devre boştan başlasın**. Render'ın **Doğruluk** sekmesi koşunun sayısal belirsizliğini, **Enerji** sekmesi enerji defterini gösterir.
+- **API ve başsız:** `energy.balance`; `world.edit` ile iki nesneyi vidalamak, yapıştırmak ya da lehimlemek (`join`, `unjoin`); `environment` nemi ve deneyin değiştirebildiği her ayarı alır; `start: rest`; tekerlek enkoderlerinden odometri; araç motorlarının canlı durumu.
+- **Arayüz:** devre, PCB, parça ve ayarlar sayfalarındaki sabit açıklamalar okunduktan sonra kapatılabilen ipucu; hemen etki eden ayarlar anahtar; küçük pencerede yazılar okunur kalır (ölçek %85'in altına inmez, sol paneller katlanır); kod şablonu, sürüm geri yükleme ve kütüphane kapatma Geri al'lı bildirim.
+
+### Düzeltmeler
+
+- Araçta `drive.differential` gövdenin enini iz genişliği sanıyordu; tekerleklerin arası kullanılıyor.
+- `sensor.add` ayarları `params` içinde verilince sensör varsayılanlarıyla çalışıyordu.
+- Parça ölçümü Türkçede sayıları noktayla yazıyordu; pilin kimyası kodun sözcüğüyle ("LithiumIon") okunuyordu; servonun hızı "Hız (s/60°) (s)" diye birimini iki kez yazıyordu.
+- Bir parça belgesi (.rwmodel) ana pencereden açılınca proje yükleyicisine gidiyordu; Parça editöründe açılıyor.
+
+### Fizik
+
+<!-- [fizik-0.12] Side chat bu bölümü doldurur -->
+
 ## 0.11.0 — 2 Aralık 2026 (Erken erişim)
 
 **Proje yapısı ve arayüz: kopyalar yerine bağlar. Bir robot dünyaya projesine bağlı konur ve proje değişince güncellenir; arayüz daha az sorar, daha az tıklatır.**

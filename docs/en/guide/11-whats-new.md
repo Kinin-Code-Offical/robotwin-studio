@@ -2,6 +2,31 @@
 
 What each release brought, changed and fixed. After an update, the first start shows this release's news on the start page; this page is always under **Help → 11. What's new**. Every technical detail: [CHANGELOG.md](https://github.com/Kinin-Code-Offical/robotwin-studio/blob/main/CHANGELOG.md).
 
+## 0.12.0 — 2 December 2026 (Early access)
+
+**Physics depth and validation: an energy ledger across the solvers; liquids, heat and contacts see each other right. In the app: a project explorer, a pie menu, a selection brush and measuring as CAD does.**
+
+### New
+
+- **Project explorer:** beside the rail, the projects, parts, worlds, studies and recordings in the open document's folder, each with its state (green up to date, amber a robot whose project changed, red unreadable) and in how many worlds it is used. A click opens it in its editor; it follows the folder's files as they change. **Project** on the rail or **Ctrl+Shift+E**. The rail's editors are no longer joined by a line: they are views of the same project, not steps taken in order.
+- **Menus and selection:** in the World, a pie menu round the pointer while Z is held (the views, measure, fit); a small toolbar of six buttons beside the selected part; the last row of every right-click menu, **Edit the menu…**, pins items to the top or hides them; **C** is a selection brush that picks what it passes over. The brushes keep their settings and follow a pen's pressure.
+- **Part editor:** faces picked in face mode become a flexible region, the band between bends as a living hinge and bends on screen in the world too; the measure tool gives a flat face's area and perimeter and a hole's diameter; mass properties in the part's own axes.
+- **World:** a joint row in the inspector's Links card outlines the joint in the scene, and a Heat links card shows the heat going to each joined part; a cable row says when a wire broke or stretched for good; a part picked on the circuit or the PCB glows on every board in the world; an edit takes tens of milliseconds, not a second.
+- **Circuit, PCB and measurement:** a DC sweep (`circuit.dc_sweep`), the oscilloscope's FFT, zoom in the render's graphs, a heat layer of the parts' temperature and power loss on the PCB, the Manufacturing button's arrow; **Settings → Simulation and physics → Start the circuit at rest**. The render's **Accuracy** tab gives a run's numerical uncertainty, its **Energy** tab the energy ledger.
+- **API and headless:** `energy.balance`; `world.edit` screws, glues or solders two objects together (`join`, `unjoin`); `environment` takes humidity and every setting an experiment can vary; `start: rest`; odometry from the wheels' encoders; the live state of a vehicle's motors.
+- **Interface:** the standing explanations on the circuit, PCB, part and settings pages become tips put away once read; settings that act at once are switches; text stays readable in a small window (the scale goes no lower than 85 %, the left panels fold); a code template, a version restored and a library closed come with Undo.
+
+### Fixes
+
+- `drive.differential` on a vehicle took the body's width for its track; it uses the wheels' spacing.
+- `sensor.add` with its settings inside `params` ran the sensor on its defaults.
+- The part measure wrote numbers with a dot in Turkish; a battery's chemistry read the code's word ("LithiumIon"); a servo's speed wrote its unit twice.
+- A part document (.rwmodel) opened through the main window went to the project loader; it opens in the Part editor.
+
+### Physics
+
+<!-- [fizik-0.12] Side chat fills this section -->
+
 ## 0.11.0 — 2 December 2026 (Early access)
 
 **Project structure and interface: links instead of copies. A robot goes into a world linked to its project and is brought up to date when the project changes; the interface asks less and takes fewer clicks.**

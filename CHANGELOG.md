@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-02 (Early access)
+
 ### Added
 
 - **Project explorer (0.12's l11, finished):** beside the rail, the open document's folder by kind (projects, parts, worlds, studies, recordings, library parts), each with its state and where it is used: in how many worlds a project is a robot or a board, how many robots a world holds; a green dot up to date, amber a project changed since it was put in a world, red unreadable or a missing source. A click opens the document in its editor and the open one is highlighted; a right-click shows it in its folder or copies its path. It follows the folder's files as they change (a watcher; a document opened from a subfolder keeps the folder above). Shown once a saved document is open; **Project** on the rail and **Ctrl+Shift+E** show and hide it, kept between sessions; it folds on a narrow window and in focus mode. The project map (`project.map` and File → Project map) lists the Parça page's documents (`.rwmodel`, kind `model`) too. Snapshot: `--fault explorer`; the layout, keyboard and contrast audits include it. Getting started and World guides (both languages), with a new picture.

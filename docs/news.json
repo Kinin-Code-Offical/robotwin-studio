@@ -2,6 +2,18 @@
   "version": 1,
   "items": [
     {
+      "id": "2026-12-v0-12-0",
+      "date": "2026-12-02",
+      "title": "0.12: fizik derinliği ve doğrulama (enerji defteri, sıvı ve ısı, proje gezgini, pasta menü, seçim fırçası)",
+      "body": "Çözücüler birbirini doğru görüyor:\n\n- **Enerji defteri:** her bağın taşıdığı her joule (`energy.balance`, render'ın Enerji sekmesi).\n- **Sıvı ve ısı:** sıvı gövdeyi aynı adımda iter, buharlaşma hava sütunundan, parçalar paketlerinin ısısıyla, Peltier.\n- **Proje gezgini:** klasördeki belgeler, durumları ve kullanıldıkları yerler.\n- **Seçim ve menüler:** pasta menü, seçimin yanında araç çubuğu, düzenlenen menüler, seçim fırçası.\n- **Parça:** yüzlerden seçilen esnek bölgeler, CAD gibi ölçüm.",
+      "link": "https://kinin-code-offical.github.io/robotwin-studio/kullanim/11-yenilikler",
+      "en": {
+        "title": "0.12: physics depth and validation (an energy ledger, liquids and heat, the project explorer, a pie menu, a selection brush)",
+        "body": "The solvers see each other right:\n\n- **Energy ledger:** every joule each coupling moves (`energy.balance`, the render's Energy tab).\n- **Liquids and heat:** a liquid pushes bodies in the same step, evaporation up the air column, parts with their package's heat, a Peltier.\n- **Project explorer:** the folder's documents, their state and where they are used.\n- **Selection and menus:** a pie menu, a toolbar beside the selection, menus you arrange, a selection brush.\n- **Part:** flexible regions picked on faces, measuring as CAD does.",
+        "link": "https://kinin-code-offical.github.io/robotwin-studio/en/guide/11-whats-new"
+      }
+    },
+    {
       "id": "2026-12-v0-11-0",
       "date": "2026-12-02",
       "title": "0.11: proje yapısı ve arayüz (projesine bağlı robotlar, proje haritası, Geri al'lı bildirimler, aranan menüler, pist fırçası)",

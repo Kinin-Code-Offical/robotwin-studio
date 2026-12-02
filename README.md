@@ -24,6 +24,8 @@ The [documentation site](https://kinin-code-offical.github.io/robotwin-studio/en
 
 > **Early access.** RobotWin Studio is in early access: from 0.8.0 on its versions are numbered 0.x. The releases published as 1.0–1.7 came before that; the app and its updater count them as older than 0.8.0, so it never offers one of them as an update.
 >
+> **New in 0.12.0 (physics depth and validation):** an energy ledger across the solvers books every joule each coupling moves (`energy.balance`, the render's Energy tab); liquids push bodies in the same step, a glass evaporates up its air column, parts hold their package's heat, a Peltier cools one face and heats the other, friction and impacts warm the surfaces, a cold cell sags. In the app: a project explorer beside the rail, a pie menu, a toolbar beside the selection, menus you arrange, a selection brush, flexible regions picked on a part's faces, measuring as CAD does, heat links in the inspector, a DC sweep, the oscilloscope's FFT and a heat layer on the PCB. Details: [What's new](docs/en/guide/11-whats-new.md).
+>
 > **New in 0.11.0 (project structure and interface):** a project's whole robot goes into a world linked to its project and is brought up to date when the project changes, keeping where it stands, its cables to the world and the values changed on it; several robots run their own code in one world; File → Project map shows what uses what. The interface asks less: notifications with Undo instead of questions, menus searched by typing (Shift+A adds), one order for every right-click menu, number labels dragged to change values, short choices side by side, several objects edited at once, Analysis and Beginner workspaces, the track brush and scattered obstacles. Through the API a circuit is built, a sketch compiled, a design optimised and a real recording compared; mistyped fields and impossible sensors are refused with the reason.
 >
 > **New in 0.10.0 (AI and headless):** an agent runs an experiment and its report without the app (`experiment.run`, a recorded run, its replay as a video and one HTML page with the verdict, `junit.xml`); snapshots brought back to the bit and events pushed while steps run; everything a render computed through the API; image datasets for COCO and YOLO, point clouds as PCD and ROS `PointCloud2`; open benchmarks checked against theory on every CI run; new MCP tools for AI assistants. Details: [What's new](docs/en/guide/11-whats-new.md).
@@ -152,7 +154,7 @@ dotnet build RobotWinStudio.sln -c Debug
 builds\RobotWin.Studio\Debug\net10.0-windows\RobotWinStudio.exe
 ```
 
-Installer (needs Visual Studio C++ tools): `powershell -ExecutionPolicy Bypass -File tools\build-installer.ps1 -Version 0.11.0` → `builds\installer\release\RobotWinStudio-Setup-0.11.0.exe` and the components it downloads (`*.rwpack`), proven by installing them all into a portable folder. Pushing a `v*` tag runs `.github/workflows/release.yml`, which builds every release file on the system it is for (the installer and its components, the portable zip, the Windows and Linux headless packages, the source archives), checks that the portable app starts on its own .NET and that the headless simulators run, and attaches them with `SHA256SUMS.txt` to the GitHub release. See [docs/BUILD_RELEASE.md](docs/BUILD_RELEASE.md).
+Installer (needs Visual Studio C++ tools): `powershell -ExecutionPolicy Bypass -File tools\build-installer.ps1 -Version 0.12.0` → `builds\installer\release\RobotWinStudio-Setup-0.12.0.exe` and the components it downloads (`*.rwpack`), proven by installing them all into a portable folder. Pushing a `v*` tag runs `.github/workflows/release.yml`, which builds every release file on the system it is for (the installer and its components, the portable zip, the Windows and Linux headless packages, the source archives), checks that the portable app starts on its own .NET and that the headless simulators run, and attaches them with `SHA256SUMS.txt` to the GitHub release. See [docs/BUILD_RELEASE.md](docs/BUILD_RELEASE.md).
 
 ## Tests
 
@@ -180,7 +182,8 @@ Installer (needs Visual Studio C++ tools): `powershell -ExecutionPolicy Bypass -
 - **0.9, accuracy and visibility:** released (1 December): every fault visible in the app and as a failure event in the API, every number checked as it is typed, the guide's labels matching the app's.
 - **0.10, AI and headless:** released (1 December): an agent sees the whole simulation and gets machine-readable results; it runs the paper-drop experiment and its video report without the app (snapshots, headless rendering, datasets, benchmarks, an MCP server).
 - **0.11, project structure and interface:** released (2 December): robots linked to their projects in a world, a project map, component cards, notifications with undo, searched menus, the track brush; what was left moved to 0.12.
-- **0.12, physics depth and validation;** **0.13, performance and hardware.**
+- **0.12, physics depth and validation:** released (2 December): an energy ledger across the solvers, liquids, heat and contacts that see each other right, the project explorer, the pie menu and the selection brush; what was left moved to 0.13.
+- **0.13, performance and hardware.**
 - **0.14, real hardware and digital twins:** a real board, PLC or robot in the loop; a real recording laid over the simulation's, parameters calibrated to it.
 - **0.15, sharing:** a run and its report shared as one link, replayed in a browser without the app, commented on.
 - **0.16, AI agents that learn and design:** parameter optimisation, parallel reinforcement learning, firmware tested in the loop.
@@ -210,6 +213,8 @@ MIT. See [LICENSE](LICENSE). Documentation: [kinin-code-offical.github.io/robotw
 **RobotWin Studio** (erken erişim), robot ve elektronik projelerini baştan sona tek bir Windows uygulamasında yapmanızı sağlar: devreyi çizin, PCB'sini çıkarın, kodunu yazın, şasesini modelleyin, sonra her şeyi gerçek fizikli bir açık dünyaya koyup kablolayın ve birlikte çalıştırın. Arduino (ATmega328P) kodu gerçek derlenmiş HEX olarak emüle edilir, ESP32 kodu devreyle eş zamanlı (co-simulation) çalışır; motorlar, servolar, sensörler, kablolar ve parçalar birbirini gerçekten etkiler.
 
 > **Erken erişim.** RobotWin Studio erken erişimde: 0.8.0'dan başlayarak sürümleri 0.x olarak numaralanır. 1.0–1.7 olarak yayımlanan sürümler bundan öncedir; uygulama ve güncelleyicisi onları 0.8.0'dan eski sayar, hiçbirini güncelleme olarak önermez.
+>
+> **0.12.0'da yeni (fizik derinliği ve doğrulama):** çözücüler arasında bir enerji defteri, her bağın taşıdığı her joule'ü yazar (`energy.balance`, render'ın Enerji sekmesi); sıvı gövdeyi aynı adımda iter, bardaktaki su hava sütunundan buharlaşır, parçalar paketlerinin ısısını tutar, Peltier bir yüzünü soğutup ötekini ısıtır, sürtünme ve çarpma yüzeyleri ısıtır, soğuk pil düşer. Uygulamada: rayın yanında proje gezgini, pasta menü, seçimin yanında küçük araç çubuğu, düzenlenen menüler, seçim fırçası, parçanın yüzlerinden seçilen esnek bölgeler, CAD gibi ölçüm, denetçide ısı bağları, DC tarama, osiloskopta FFT ve PCB'de ısı katmanı. Ayrıntılar: [Yenilikler](docs/kullanim/11-yenilikler.md).
 >
 > **0.11.0'da yeni (proje yapısı ve arayüz):** bir projenin bütün robotu dünyaya projesine bağlı konur, proje değişince yerini, dünyaya kabloları ve üzerinde değiştirilen değerleri koruyarak güncellenir; birden çok robot bir dünyada kendi koduyla koşar; Dosya → Proje haritası neyin neyi kullandığını gösterir. Arayüz daha az sorar: sorular yerine Geri al'lı bildirimler, yazarak aranan menüler (Shift+A ekler), bütün sağ tık menülerinde tek düzen, etiketi sürüklenen sayı alanları, yan yana kısa seçenekler, çoklu düzenleme, Analiz ve Yeni başlayan çalışma alanları, pist fırçası ve engel serpme. API'den devre kurulur, çizim derlenir, tasarım optimize edilir ve gerçek bir kayıt karşılaştırılır; yanlış yazılmış alanlar ve olamayacak sensörler nedeniyle reddedilir.
 >
@@ -400,13 +405,13 @@ Mekanik, FEM ve ısı teoriyle binde birler düzeyinde uyuşur; en büyük sapma
 
 | Komut | Etki |
 | --- | --- |
-| `RobotWinStudio-Setup-0.11.0.exe /S` | Sessiz kurulum (bu kullanıcı için, tam; var olan bir kurulumu aynı tür ve bileşenlerle günceller) |
+| `RobotWinStudio-Setup-0.12.0.exe /S` | Sessiz kurulum (bu kullanıcı için, tam; var olan bir kurulumu aynı tür ve bileşenlerle günceller) |
 | `... /TYPE=lite`, `/TYPE=full`, `/COMPONENTS=app,arduino,occt` | Kurulum türü ya da tam olarak bu bileşenler |
 | `... /LANG=tr`, `/LANG=en` | Uygulamanın dili |
 | `... /S /ALLUSERS` | Tüm kullanıcılar için (`Program Files`, yönetici izni gerekir) |
 | `... /S /D=C:\Araclar\RobotWin` | Kurulum klasörünü seçer |
 | `... /S /PORTABLE /D=E:\RobotWin` | Taşınabilir: yalnızca dosyaları açar (USB bellek için; kısayol ve kayıt defteri yok) |
-| `... /SOURCE=D:\RobotWin-0.11.0` | Bileşenleri GitHub yerine bu klasörden (internetsiz) ya da bir adresten al |
+| `... /SOURCE=D:\RobotWin-0.12.0` | Bileşenleri GitHub yerine bu klasörden (internetsiz) ya da bir adresten al |
 | `... /NODESKTOP`, `/NOTYPES`, `/LAUNCH`, `/PASSIVE` | Masaüstü kısayolu yok, dosya türü ilişkilendirmesi yok, kurulumdan sonra başlat, soru sormadan yalnız ilerlemeyi göster |
 
 **İsteğe bağlı derleyiciler** (yalnızca kendi kodunuzu derlemek için; hazır örnekler derlenmiş olarak gelir):
@@ -568,8 +573,8 @@ builds\RobotWin.Studio\Debug\net10.0-windows\RobotWinStudio.exe
 Çıktılar `builds\<proje adı>\` altına gider (`Directory.Build.props`). Kurulum dosyası üretmek için Visual Studio C++ araçları gerekir:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File tools\build-installer.ps1 -Version 0.11.0
-# -> builds\installer\release\RobotWinStudio-Setup-0.11.0.exe ve indirdiği bileşenler (*.rwpack)
+powershell -ExecutionPolicy Bypass -File tools\build-installer.ps1 -Version 0.12.0
+# -> builds\installer\release\RobotWinStudio-Setup-0.12.0.exe ve indirdiği bileşenler (*.rwpack)
 ```
 
 Ayrıntılar: [docs/SETUP_WINDOWS.md](docs/SETUP_WINDOWS.md), [docs/BUILD_RELEASE.md](docs/BUILD_RELEASE.md).
@@ -627,7 +632,8 @@ Ayrıntılar: [docs/PROJECT_STRUCTURE.md](docs/PROJECT_STRUCTURE.md), mimari: [d
 - **0.9, doğruluk ve görünürlük:** yayımlandı (1 Aralık): her arıza uygulamada ve API'de arıza olayı olarak görünür, her sayı yazılırken denetlenir, kılavuzun etiketleri uygulamanınkilerle aynıdır.
 - **0.10, AI ve Headless:** yayımlandı (1 Aralık): bir ajan simülasyonun tamamını görür ve sonucu makinenin okuyacağı biçimde alır; kâğıt düşürme deneyini ve videolu raporunu uygulama açılmadan yapar (anlık görüntüler, ekransız render, veri setleri, kıyaslamalar, MCP sunucusu).
 - **0.11, proje yapısı ve arayüz:** yayımlandı (2 Aralık): dünyada projesine bağlı robotlar, proje haritası, bileşen kartları, Geri al'lı bildirimler, aranan menüler, pist fırçası; kalanlar 0.12'ye taşındı.
-- **0.12, fizik derinliği ve doğrulama;** **0.13, performans ve donanım.**
+- **0.12, fizik derinliği ve doğrulama:** yayımlandı (2 Aralık): çözücüler arasında enerji defteri, birbirini doğru gören sıvı, ısı ve temas, proje gezgini, pasta menü ve seçim fırçası; kalanlar 0.13'e taşındı.
+- **0.13, performans ve donanım.**
 - **0.14, gerçek donanım ve dijital ikiz:** gerçek kart, PLC ya da robot döngüde; gerçek kayıt simülasyonunkiyle üst üste, parametreler ona göre kalibre.
 - **0.15, paylaşım:** bir koşu ve raporu tek bağlantıyla paylaşılır, uygulama kurulmadan tarayıcıda oynatılır, yorumlanır.
 - **0.16, öğrenen ve tasarlayan AI ajanları:** parametre optimizasyonu, paralel pekiştirmeli öğrenme, döngüde sınanan yazılım.
