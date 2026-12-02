@@ -134,6 +134,7 @@ namespace RobotTwin.CoreSim.Sandbox
             _thermalNodes.Clear();
             _thermalLinks.Clear();
             _motorThermal.Clear();
+            _peltierThermal.Clear();   // [cf-aktuator]
             _batteryThermal.Clear();
             _ambient = world.Environment.AmbientC;
             // [shared] the world's air (its atmosphere settings): where liquids boil and how much vapour the room already holds
@@ -176,6 +177,7 @@ namespace RobotTwin.CoreSim.Sandbox
                     if (!_thermalByBody.ContainsKey(b)) _thermalByBody[b] = node;   // [bearing-heat] a bearing on any of its solids
                 _thermalNodes.Add(node);
                 if (node.Devices.OfType<DcMotor>().FirstOrDefault() is { } motor) SplitMotor(o, node, motor, mass);
+                if (node.Devices.OfType<Peltier>().FirstOrDefault() is { } tec) SplitPeltier(node, tec);   // [cf-aktuator]
                 // [shared] a stand-in body (nothing known of the part's shape: a 30 × 20 × 12 mm, 10 g box) holds the heat its
                 // datasheet gives the part, not the box's: a quarter-watt resistor's body held fifty times its own and stayed
                 // near the room's while its element read 87 °C (the test session). A mass given for the part is its own.
@@ -207,6 +209,8 @@ namespace RobotTwin.CoreSim.Sandbox
             foreach (var j in world.Joints)
             {
                 if (j.ObjectB == null || !_thermal.TryGetValue(j.ObjectA, out var a) || !_thermal.TryGetValue(j.ObjectB, out var b)) continue;
+                a = FaceToward(a, b);   // [cf-aktuator] a thermoelectric module's face on the other part's side
+                b = FaceToward(b, a);
                 double fa = Footprint(a), fb = Footprint(b);
                 var fastening = j.Kind == WorldJointKind.Fixed && j.Fastening.Length > 0 ? Fastening.For(j.Fastening) : null;   // [fasten] glue conducts far better than screw heads
                 var link = new ThermalLink { A = a, B = b, G = (fastening?.Conductance ?? ContactConductance) * (fastening?.ContactShare ?? ContactShare) * Math.Min(fa, fb) };
@@ -247,6 +251,45 @@ namespace RobotTwin.CoreSim.Sandbox
         }
 
         /// <summary>The motor's inner nodes by its construction (see <see cref="MotorThermal"/>).</summary>
+        private readonly List<(Peltier Tec, ThermalNode Hot, ThermalNode Cold)> _peltierThermal = new List<(Peltier, ThermalNode, ThermalNode)>();
+
+        /// <summary>
+        /// [cf-aktuator] A thermoelectric module's two faces: its object's node is its hot face (its +Z side, the module's
+        /// top), an inner node its cold face (−Z); each holds half its heat and half its surface, and a part joined to it
+        /// warms or cools the face on its side. The module's pumped heat goes in each thermal step (Q_h into the hot face,
+        /// Q_c out of the cold one, its own conduction K·ΔT counted in them) and it reads both faces' temperatures, so its
+        /// Seebeck EMF and its pumping follow them: powered it cools what is under it, heated across it generates.
+        /// </summary>
+        private void SplitPeltier(ThermalNode hot, Peltier tec)
+        {
+            hot.Capacity = Math.Max(0.01, hot.Capacity / 2);
+            hot.Area /= 2;
+            hot.Label = "sıcak yüz";
+            var cold = new ThermalNode
+            {
+                Item = hot.Item, Material = hot.Material, Capacity = hot.Capacity, Area = hot.Area, Across = hot.Across, T = hot.T,
+                Label = "soğuk yüz", Inner = true
+            };
+            _thermalNodes.Add(cold);
+            _peltierThermal.Add((tec, hot, cold));
+            tec.HotC = hot.T;
+            tec.ColdC = cold.T;
+        }
+
+        /// <summary>[cf-aktuator] A thermoelectric module's face on the side of <paramref name="other"/>'s part (its hot face otherwise any node itself).</summary>
+        private ThermalNode FaceToward(ThermalNode n, ThermalNode other)
+        {
+            foreach (var (_, hot, cold) in _peltierThermal)
+            {
+                if (n != hot) continue;
+                var body = hot.Item.Body;
+                var local = body.Orientation.InverseRotate(other.Item.Body.Position - body.Position);
+                return local.Z < 0 ? cold : hot;
+            }
+
+            return n;
+        }
+
         private void SplitMotor(WorldObject o, ThermalNode mount, DcMotor motor, double mass)
         {
             string model = ((o.Parameters.TryGetValue("model", out var m) ? m : string.Empty) + " " + (o.PresetId ?? o.PartId ?? string.Empty)).ToUpperInvariant();
@@ -632,6 +675,13 @@ namespace RobotTwin.CoreSim.Sandbox
                     n.Power += Math.Abs(b.Current) * (Math.Abs(b.Current) * b.SeriesResistance + Math.Abs(b.PolarizationVoltage));
             }
 
+            // [cf-aktuator] a thermoelectric module's pumped heat: Q_h into its hot face, Q_c out of its cold one
+            foreach (var (tec, hot, cold) in _peltierThermal)
+            {
+                hot.Power += tec.HotHeat;
+                cold.Power -= tec.ColdHeat;
+            }
+
             // [bearing-heat] a bearing's friction turns into heat where it sits: half in each part it joins (a pin in a
             // printed hinge warms the PLA around it, which softens near its glass transition as any warm part does)
             _bearingHeat.Clear();
@@ -829,6 +879,12 @@ namespace RobotTwin.CoreSim.Sandbox
                 mt.Motor.DriveCaseTemperature(mt.Can.T);   // [motor-thermal] the magnets' flux the can
             }
             foreach (var (b, n) in _batteryThermal) b.Thermal.Set(n.T);
+            foreach (var (tec, hot, cold) in _peltierThermal)
+            {
+                tec.HotC = hot.T;   // [cf-aktuator] its Seebeck EMF and its pumping from its faces' temperatures
+                tec.ColdC = cold.T;
+            }
+
             CoupleDevices();
             // [shared] a liquid flows as thick as its temperature makes it (honey at 40 °C runs about ten times thinner)
             foreach (var l in _liquids)
