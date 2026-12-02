@@ -437,7 +437,7 @@
     </Style>
     <Style TargetType="ListBoxItem">
         <Setter Property="Foreground" Value="{DynamicResource B.Text}"/>
-        <Setter Property="Padding" Value="8,6"/>
+        <Setter Property="Padding" Value="8,3"/>   <!-- [yogunluk] lists show more rows: 3 px above and below, was 6 -->
         <Setter Property="Margin" Value="0"/>
         <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
         <Setter Property="HorizontalContentAlignment" Value="Stretch"/>

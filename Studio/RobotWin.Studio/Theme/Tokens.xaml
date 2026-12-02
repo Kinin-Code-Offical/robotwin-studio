@@ -74,13 +74,13 @@
     <FontFamily x:Key="F.Ui">Segoe UI Variable Text, Segoe UI</FontFamily>
     <FontFamily x:Key="F.Display">Segoe UI Variable Display, Segoe UI</FontFamily>
     <FontFamily x:Key="F.Mono">Cascadia Mono, Consolas</FontFamily>
-    <sys:Double x:Key="T.Caption">12</sys:Double>
-    <sys:Double x:Key="T.Body">13</sys:Double>
-    <sys:Double x:Key="T.Subtitle">14</sys:Double>
-    <sys:Double x:Key="T.Heading">17</sys:Double>
-    <sys:Double x:Key="T.Title">20</sys:Double>
-    <sys:Double x:Key="T.Headline">24</sys:Double>
-    <sys:Double x:Key="T.Hero">30</sys:Double>
+    <sys:Double x:Key="T.Caption">11.5</sys:Double>
+    <sys:Double x:Key="T.Body">12.5</sys:Double>
+    <sys:Double x:Key="T.Subtitle">13.5</sys:Double>
+    <sys:Double x:Key="T.Heading">16</sys:Double>
+    <sys:Double x:Key="T.Title">19</sys:Double>
+    <sys:Double x:Key="T.Headline">22</sys:Double>
+    <sys:Double x:Key="T.Hero">28</sys:Double>
 
     <!-- Geometry -->
     <CornerRadius x:Key="R.Small">4</CornerRadius>

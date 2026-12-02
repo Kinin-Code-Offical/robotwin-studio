@@ -13,7 +13,7 @@ The parts of the page:
 
 ## A new circuit
 
-1. **File → New circuit / board** (Ctrl+N).
+1. Open a project or make one with **File → New project…** (Ctrl+N); then **File → Add a new circuit and board to the project**, or **+** → **New circuit and board** in the project explorer. The circuit is saved in the project's folder and opens.
 2. The empty canvas says: pick a part on the left and click on the canvas; start at a pin and click another pin to draw a wire.
 
 ## Adding parts

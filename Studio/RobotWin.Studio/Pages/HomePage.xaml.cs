@@ -23,18 +23,15 @@ namespace RobotWin.Studio.Pages
             InitializeComponent();
             HeroLogo.Source = Logo.Render(144);
 
-            foreach (var t in WorldTemplates.All)
-            {
-                var template = t;
-                WorldList.Children.Add(Row(t.Title, t.Description, "Dünya", () => _shell.NewWorld(template.Build())));
-            }
+            foreach (var t in WorldTemplates.All) WorldList.Children.Add(WorldCard(t));   // [proje] [kapak] a project from the template, its cover its scene
+            WorldList.SizeChanged += (_, _) => FitCards(WorldList, 240);
 
             foreach (var ex in ExampleProjects.All) ExampleList.Children.Add(ExampleCard(ex));   // [examples] Pages/HomePage.Examples.cs
             ExampleList.SizeChanged += (_, _) => FitCards(ExampleList, 240);   // [home] the cards share the column's width
 
             foreach (var (keys, what) in new[]
             {
-                ("Ctrl N", "Yeni devre"), ("Ctrl ⇧ N", "Yeni dünya"), ("Ctrl O", "Aç"), ("Ctrl S", "Kaydet"), ("Ctrl W", "Sekmeyi kapat"),
+                ("Ctrl N", "Yeni proje"), ("Ctrl ⇧ N", "Projeye dünya ekle"), ("Ctrl O", "Aç"), ("Ctrl S", "Kaydet"), ("Ctrl W", "Sekmeyi kapat"),
                 ("Ctrl \\", "Bölünmüş görünüm"), ("F11", "Tam ekran"), ("F5", "Simülasyon")
             })
             {
@@ -59,7 +56,7 @@ namespace RobotWin.Studio.Pages
 
         private void OnNew(object sender, RoutedEventArgs e) => _shell.NewProject();
 
-        private void OnNewWorld(object sender, RoutedEventArgs e) => _shell.NewWorld();
+        private void OnOpenProject(object sender, RoutedEventArgs e) => _shell.OpenProjectFolder();   // [proje]
 
         private void OnOpen(object sender, RoutedEventArgs e)
         {
@@ -315,7 +312,8 @@ namespace RobotWin.Studio.Pages
             if (w <= 0) return;
             int cols = Math.Max(1, (int)(w / (min + 12)));
             double card = Math.Floor(w / cols - 12 - 0.5);
-            foreach (var c in list.Children.OfType<FrameworkElement>()) c.Width = card;
+            foreach (var c in list.Children.OfType<FrameworkElement>())
+                if (Math.Abs(c.Width - card) >= 1) c.Width = card;   // only a real change: no layout pass for nothing
         }
     }
 }

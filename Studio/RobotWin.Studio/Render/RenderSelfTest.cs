@@ -52,6 +52,19 @@ namespace RobotWin.Studio.Render
             Check("kamera algılayıcısı (ekran dışı)", world.LastRenderer == "GPU" && frame[mid + 2] > 90 && frame[mid + 2] > 2 * frame[mid + 1],
                 $"{world.LastRenderer}, orta ({frame[mid + 2]},{frame[mid + 1]},{frame[mid]})");
 
+            // [kapak] a world template's cover: its scene off screen, drawn on the GPU
+            {
+                var sw = System.Diagnostics.Stopwatch.StartNew();
+                var coverScene = new RobotWin.Studio.World.WorldScene { Library = RobotTwin.CoreSim.Design.PartLibrary.Default };
+                log.AppendLine("kapak: sahne kuruldu " + sw.ElapsedMilliseconds + " ms");
+                File.WriteAllText(outPath, log.ToString());
+                coverScene.Load(RobotWin.Studio.Examples.WorldTemplates.Find("servo-arm")!.Build());
+                log.AppendLine("kapak: dünya yüklendi " + sw.ElapsedMilliseconds + " ms");
+                File.WriteAllText(outPath, log.ToString());
+                var cover = coverScene.RenderCover(480, 270, Color.FromRgb(0x16, 0x16, 0x1A));
+                Check("şablon kapağı", cover is { PixelWidth: 480 }, $"{cover?.PixelWidth}×{cover?.PixelHeight}, {sw.ElapsedMilliseconds} ms");
+            }
+
             log.AppendLine(failures == 0 ? "sonuç: geçti" : $"sonuç: {failures} hata");
             File.WriteAllText(outPath, log.ToString());
             return failures == 0 ? 0 : 1;

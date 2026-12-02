@@ -126,6 +126,12 @@ namespace RobotWin.Studio.Shell
         /// <summary>[l11] The project explorer beside the rail is shown once a saved document is open (Proje on the rail, Ctrl+Shift+E).</summary>
         public bool ExplorerShown { get; set; } = true;
 
+        /// <summary>[proje] The project open last (its folder), shown in the explorer at the next start; empty: none.</summary>
+        public string LastProject { get; set; } = string.Empty;
+
+        /// <summary>[proje] Where new projects go (the folder above them); empty: Documents\RobotWin Projeleri.</summary>
+        public string ProjectsFolder { get; set; } = string.Empty;
+
         /// <summary>[guide] The first-robot guide was offered on a first start (it is offered once).</summary>
         public bool FirstRunGuideOffered { get; set; }
 

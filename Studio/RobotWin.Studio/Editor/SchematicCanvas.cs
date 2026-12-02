@@ -335,7 +335,7 @@ namespace RobotWin.Studio.Editor
             if (ActualWidth < 10 || ActualHeight < 10) return;
             if (!SheetParts.Any() && !SheetWires.Any() && !SheetSymbols.Any())   // [sheets] the shown sheet's
             {
-                _scale = 14;
+                _scale = 12;
                 _offset = new Vector(ActualWidth / 2, ActualHeight / 2);
                 InvalidateVisual();
                 return;
@@ -369,7 +369,8 @@ namespace RobotWin.Studio.Editor
             // both sides so the outermost ones are not cut by the edge.
             double labelRoom = SheetLabels.Any() ? 12 : 0;
             double w2 = Math.Max(10, maxX - minX + 8 + labelRoom), h2 = Math.Max(8, maxY - minY + 8);
-            _scale = Math.Max(MinScale, Math.Min(26, Math.Min(ActualWidth / w2, ActualHeight / h2)));
+            // [sema-yogunluk] a small circuit is not blown up to fill the view: at most 14 px a grid step, a sheet's scale
+            _scale = Math.Max(MinScale, Math.Min(14, Math.Min(ActualWidth / w2, ActualHeight / h2)));
             _offset = new Vector(ActualWidth / 2 - (minX + maxX) / 2 * _scale, ActualHeight / 2 - (minY + maxY) / 2 * _scale);
             InvalidateVisual();
         }
@@ -459,12 +460,12 @@ namespace RobotWin.Studio.Editor
             if (label.IsDirective)
             {
                 // [directive] a stalk up from the wire, a diamond at its top and the class in braces beside it
-                var dt = Text("{" + label.NetClass + "}", 11 * k, LabelColor, true);
+                var dt = Text("{" + label.NetClass + "}", 10 * k, LabelColor, true);
                 double stalk = Math.Max(14 * k, 1.2 * _scale);
                 return new Rect(origin.X - 6 * k, origin.Y - stalk - dt.Height / 2 - 2 * k, dt.Width + 22 * k, stalk + dt.Height / 2 + 4 * k);
             }
 
-            var ft = Text(label.Name, 11.5 * k, LabelColor, true);
+            var ft = Text(label.Name, 10.5 * k, LabelColor, true);
             double w = ft.Width + 18 * k;
             return LabelFacesLeft(label)
                 ? new Rect(origin.X - w, origin.Y - ft.Height / 2 - 3 * k, w, ft.Height + 6 * k)
@@ -506,7 +507,7 @@ namespace RobotWin.Studio.Editor
 
             diamond.Freeze();
             dc.DrawGeometry(SymbolRenderer.Brush(CanvasColor), pen, diamond);
-            var ft = Text("{" + label.NetClass + "}", 11 * k, color, true);
+            var ft = Text("{" + label.NetClass + "}", 10 * k, color, true);
             dc.DrawText(ft, new Point(top.X + 8 * k, top.Y - ft.Height / 2));
             dc.DrawEllipse(SymbolRenderer.Brush(WireColor), null, at, 2.2 * k, 2.2 * k);
         }
@@ -574,14 +575,16 @@ namespace RobotWin.Studio.Editor
                 if (net != null && _highlightNets.Contains(net) && Sim.WallTime <= _highlightUntil)   // [path] the current path glows
                     dc.DrawGeometry(null, MakePen(Color.FromArgb(0x70, CanvasColors.CurrentPath.R, CanvasColors.CurrentPath.G, CanvasColors.CurrentPath.B), 7), geo);
                 if (selected || hovered) dc.DrawGeometry(null, MakePen(Color.FromArgb(selected ? (byte)0x40 : (byte)0x22, Accent.R, Accent.G, Accent.B), 5), geo);
-                dc.DrawGeometry(null, MakePen(selected ? Accent : color, Math.Max(wire.Bus ? 3.2 : 1.3, _scale * (wire.Bus ? 0.3 : 0.1))), geo);
+                // [sema-yogunluk] a wire stays a fine line at any zoom (1.1–1.8 px), a bus a bolder one; joints are dots well over it
+                double weight = wire.Bus ? Math.Max(2.2, Math.Min(4.0, _scale * 0.16)) : Math.Max(1.1, Math.Min(1.8, _scale * 0.06));
+                dc.DrawGeometry(null, MakePen(selected ? Accent : color, weight), geo);
             }
 
             // Junctions
             for (int k = 0; k < netlist.Junctions.Count; k++)
             {
                 if (k < netlist.JunctionSheets.Count && !Schematic.SameSheet(netlist.JunctionSheets[k], CurrentSheet)) continue;   // [sheets]
-                dc.DrawEllipse(SymbolRenderer.Brush(WireColor), null, ToScreen(netlist.Junctions[k]), Math.Max(2.5, _scale * 0.2), Math.Max(2.5, _scale * 0.2));
+                dc.DrawEllipse(SymbolRenderer.Brush(WireColor), null, ToScreen(netlist.Junctions[k]), Math.Max(2.4, Math.Min(4.2, _scale * 0.17)), Math.Max(2.4, Math.Min(4.2, _scale * 0.17)));
             }
 
             // Parts
@@ -788,7 +791,7 @@ namespace RobotWin.Studio.Editor
             {
                 var net = parameters.TryGetValue("net", out var n) ? n : "VCC";
                 var top = ToScreen(part.Transform(0, -0.9));
-                var ftNet = Text(net, Math.Max(10, _scale * 0.8), LabelColor, true);
+                var ftNet = Text(net, Math.Max(9, Math.Min(12, _scale * 0.62)), LabelColor, true);
                 dc.DrawText(ftNet, new Point(top.X - ftNet.Width / 2, top.Y - ftNet.Height));
                 return;
             }
@@ -796,7 +799,7 @@ namespace RobotWin.Studio.Editor
             string value = ValueText(def, parameters);
             var b = PartBounds(part);
             var r = new Rect(ToScreen(b.Left, b.Top), ToScreen(b.Right, b.Bottom));
-            double size = Math.Max(10, Math.Min(14, _scale * 0.78));
+            double size = Math.Max(9, Math.Min(12, _scale * 0.62));   // [sema-yogunluk] a reference and a value in small type
             var refText = Text(part.RefDes, size, ghost ? MutedText : LabelColor, false);
             var valText = string.IsNullOrEmpty(value) ? null : Text(value, size * 0.92, changed ? Accent : MutedText);   // [variants] changed in the active alternative
 
@@ -894,7 +897,7 @@ namespace RobotWin.Studio.Editor
             }
 
             dc.DrawGeometry(SymbolRenderer.Brush(label.Global ? PanelColor : CanvasColor), outline, g);
-            var ft = Text(label.Name, 11.5 * k, color, false);
+            var ft = Text(label.Name, 10.5 * k, color, false);
             dc.DrawText(ft, new Point(left ? r.Left + 6 * k : r.Left + 12 * k, r.Top + 3 * k));
             dc.DrawEllipse(SymbolRenderer.Brush(WireColor), null, ToScreen(label.Position), 2.2 * k, 2.2 * k);
 

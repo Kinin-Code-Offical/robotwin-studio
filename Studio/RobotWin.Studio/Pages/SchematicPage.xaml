@@ -180,16 +180,16 @@
                     <ListBox x:Name="PartList" SelectionChanged="OnPartPicked" PreviewMouseLeftButtonUp="OnPartListClick">
                         <ListBox.ItemTemplate>
                             <DataTemplate>
-                                <Grid Height="34" ToolTip="{Binding Description}">
+                                <!-- [yogunluk] one line a part; its symbol large and its details in the hover preview -->
+                                <Grid Height="24" Loaded="OnPartRowLoaded">
                                     <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="40"/>
+                                        <ColumnDefinition Width="28"/>
+                                        <ColumnDefinition Width="Auto"/>
                                         <ColumnDefinition Width="*"/>
                                     </Grid.ColumnDefinitions>
-                                    <ed:SymbolPreview PresetId="{Binding Id}" Margin="2,5,10,5"/>
-                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                        <TextBlock Text="{Binding Name}" Foreground="{DynamicResource B.Text}" FontSize="{StaticResource T.Body}" TextTrimming="CharacterEllipsis"/>
-                                        <TextBlock Text="{Binding Description}" Foreground="{DynamicResource B.TextMuted}" FontSize="12" TextTrimming="CharacterEllipsis"/>
-                                    </StackPanel>
+                                    <ed:SymbolPreview PresetId="{Binding Id}" Margin="2,3,6,3"/>
+                                    <TextBlock Grid.Column="1" Text="{Binding Name}" Foreground="{DynamicResource B.Text}" FontSize="{StaticResource T.Body}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                    <TextBlock Grid.Column="2" Text="{Binding Description}" Foreground="{DynamicResource B.TextMuted}" FontSize="{StaticResource T.Caption}" VerticalAlignment="Center" Margin="8,0,4,0" TextTrimming="CharacterEllipsis"/>
                                 </Grid>
                             </DataTemplate>
                         </ListBox.ItemTemplate>

@@ -16,5 +16,8 @@ namespace RobotWin.Studio.Shell
         public static readonly Color Model = Color.FromRgb(0xE0, 0xB0, 0x4A);
         public static readonly Color Assembly = Color.FromRgb(0xF0, 0x8A, 0x3C);
         public static readonly Color World = Color.FromRgb(0x2F, 0xC2, 0xB0);
+
+        /// <summary>[kapak] Text on a stage colour (a template card's kind chip): dark on every one of them, in every theme.</summary>
+        public static readonly Color OnStage = Color.FromRgb(0x10, 0x10, 0x14);
     }
 }

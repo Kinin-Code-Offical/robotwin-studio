@@ -230,8 +230,8 @@ namespace RobotWin.Studio
             SetupTabDrag();
             SetupTabStrip();   // [tabs] MainWindow.Tabs.cs
 
-            Command("file.newProject", "Dosya", "Yeni devre projesi", "Ctrl+N", () => NewProject());
-            Command("file.newWorld", "Dosya", "Yeni dünya", "Ctrl+Shift+N", () => NewWorld());
+            Command("file.newProject", "Dosya", "Yeni proje…", "Ctrl+N", () => NewProject());
+            Command("file.newWorld", "Dosya", "Projeye yeni dünya ekle", "Ctrl+Shift+N", () => AddToProject("world"));
             Command("file.open", "Dosya", "Aç", "Ctrl+O", () => OnOpen(this, new RoutedEventArgs()));
             Command("file.check", "Dosya", "Projeyi denetle", string.Empty, () => CheckProject(quiet: false));   // [integrity]
             Command("file.versions", "Dosya", "Önceki sürümler", string.Empty, ShowVersions);   // [versions]
@@ -297,8 +297,12 @@ namespace RobotWin.Studio
                 yield return new PaletteCommand(go, kv.Value, () => Navigate(page));
             }
 
-            yield return new PaletteCommand(file, "Yeni devre / kart", () => NewProject(), "Ctrl+N");
-            yield return new PaletteCommand(file, "Yeni dünya", () => NewWorld(), "Ctrl+Shift+N");
+            yield return new PaletteCommand(file, "Yeni proje…", () => NewProject(), "Ctrl+N");
+            yield return new PaletteCommand(file, "Proje aç…", () => OpenProjectFolder());
+            yield return new PaletteCommand(file, "Projeye yeni devre ve kart ekle", () => AddToProject("project"));
+            yield return new PaletteCommand(file, "Projeye yeni parça ekle", () => AddToProject("model"));
+            yield return new PaletteCommand(file, "Projeye yeni dünya ekle", () => AddToProject("world"), "Ctrl+Shift+N");
+            yield return new PaletteCommand(file, "Projeye içe aktar…", () => ImportIntoProject());
             yield return new PaletteCommand(file, "Aç…", () => OnOpen(this, new RoutedEventArgs()), "Ctrl+O");
             yield return new PaletteCommand(file, "Kaydet", () => OnSave(this, new RoutedEventArgs()), "Ctrl+S");
             yield return new PaletteCommand(file, "Farklı kaydet…", () => SaveAs(), "Ctrl+Shift+S");
@@ -939,6 +943,7 @@ namespace RobotWin.Studio
             }
 
             if (fault == "explorer") SnapshotExplorer();   // [l11] MainWindow.Explorer.cs
+            if (fault == "new-project") SnapshotNewProject();   // [proje] the Yeni proje dialog, a world template chosen
             if (page == "model") _model.PrepareSnapshot(fault);
             if (page == "library") Library.PrepareSnapshot(fault);
             if (page == "settings" && fault != null) ((Pages.SettingsPage)_pages["settings"]).PrepareSnapshot(fault);   // [settings] // [libs] part creator / manager / import previews
@@ -1170,7 +1175,11 @@ namespace RobotWin.Studio
 
         // ================================================================ files
 
-        public void NewProject()
+        /// <summary>[proje] Yeni proje: the dialog (a name, a place, a template); the project made opens in the explorer.</summary>
+        public void NewProject() => NewProjectDialog();
+
+        /// <summary>A new, unsaved circuit in a tab of its own (scripts, imports; the user adds one to a project instead).</summary>
+        public void NewCircuitTab()
         {
             W.NewDocument();
             Navigate("schematic");
@@ -1196,25 +1205,23 @@ namespace RobotWin.Studio
 
         private void OnNewMenu(object sender, RoutedEventArgs e)
         {
+            // [proje] a project is made from a template and opened; its documents are added to it
             var menu = new ContextMenu { PlacementTarget = NewButton, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
-            menu.Items.Add(MenuItem("Yeni devre projesi", "Ctrl+N", () => NewProject()));
-            menu.Items.Add(MenuItem("Yeni dünya", "Ctrl+Shift+N", () => NewWorld()));
+            menu.Items.Add(MenuItem("Yeni proje…", "Ctrl+N", () => NewProject()));
+            menu.Items.Add(MenuItem("Proje aç…", null, () => OpenProjectFolder()));
             menu.Items.Add(new Separator());
-            var worlds = new MenuItem { Header = "Dünya şablonları" };
-            foreach (var t in Examples.WorldTemplates.All) worlds.Items.Add(MenuItem(t.Title, null, () => NewWorld(t.Build())));
-            menu.Items.Add(worlds);
-            var circuits = new MenuItem { Header = "Devre örnekleri" };
-            foreach (var ex in Examples.ExampleProjects.All)
+            bool project = ProjectFolder != null;
+            foreach (var (kind, name, _, _) in ProjectActions.Makeable)
             {
-                var x = ex;
-                circuits.Items.Add(MenuItem(x.Title, null, () =>
-                {
-                    W.Load(x.Build(), null);
-                    Navigate(x.Page);
-                }));
+                var k = kind;
+                var item = MenuItem("Projeye yeni " + name.ToLower(System.Globalization.CultureInfo.GetCultureInfo("tr-TR")) + " ekle", k == "world" ? "Ctrl+Shift+N" : null, () => AddToProject(k));
+                item.IsEnabled = project;
+                menu.Items.Add(item);
             }
 
-            menu.Items.Add(circuits);
+            var import = MenuItem("Projeye içe aktar…", null, () => ImportIntoProject());
+            import.IsEnabled = project;
+            menu.Items.Add(import);
             menu.IsOpen = true;
         }
 
@@ -1774,8 +1781,9 @@ namespace RobotWin.Studio
         private double _uiScale = 1.0;
 
         /// <summary>
-        /// Scales the whole interface (Ayarlar → Görünüm). [uiscale] Automatic (the default): by the window, so the layout
-        /// keeps its proportions on any screen and at any display scale (60–150 %).
+        /// Scales the whole interface (Ayarlar → Görünüm). [uiscale] Automatic (the default): by the window, shrinking a
+        /// layout that does not fit a small window, never enlarging it: [yogunluk] a big screen gives more room for the work,
+        /// not bigger letters (it used to grow everything up to 150 %).
         /// </summary>
         public void ApplyUiScale(double scale)
         {
@@ -1783,7 +1791,7 @@ namespace RobotWin.Studio
                 scale = Math.Round(Math.Min(ActualWidth / DesignWidth, ActualHeight / DesignHeight), 2);
             // [u2-u3] automatic: never below 85 % (12 px text stays 10 px); a window too small for the layout at that size
             // folds its left side panels instead (FitPanels)
-            scale = AppSettings.Current.UiScaleAuto ? Math.Max(MinAutoScale, Math.Min(1.5, scale)) : Math.Max(0.75, Math.Min(1.75, scale));
+            scale = AppSettings.Current.UiScaleAuto ? Math.Max(MinAutoScale, Math.Min(1.0, scale)) : Math.Max(0.75, Math.Min(1.75, scale));
             FitPanels(scale);
             if (Math.Abs(scale - _uiScale) < 0.005 && Root.LayoutTransform is not null && (Root.LayoutTransform != Transform.Identity || Math.Abs(scale - 1) < 1e-3)) return;
             _uiScale = scale;

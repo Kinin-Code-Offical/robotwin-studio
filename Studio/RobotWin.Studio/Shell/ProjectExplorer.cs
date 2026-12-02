@@ -16,11 +16,13 @@ using RobotWin.Studio.Theme;
 namespace RobotWin.Studio.Shell
 {
     /// <summary>
-    /// [l11] The project explorer, the window's left panel: the open document's folder by kind (projects, parts, worlds, studies,
-    /// recordings, library parts), each with its state and where it is used, from the project map (Sandbox/ProjectMap.cs):
-    /// a project in how many worlds and whether one holds it out of date, a world's robots and boards. A click opens the
-    /// document in its editor and the open one is marked. It follows the folder's files as they change (saved here or
-    /// anywhere else). A document opened from a subfolder keeps the folder above it.
+    /// [l11] [proje] The project explorer, the window's left panel and its one way round a project: the project's folder by
+    /// kind (circuits and boards, parts, worlds, studies, recordings, library parts), each with its state and where it is
+    /// used, from the project map (Sandbox/ProjectMap.cs). A click opens the document in its editor and the open one is
+    /// marked; the open circuit shows its views under it (Devre, PCB, Kod, Montaj). New documents come from its Yeni ekle
+    /// (and a right click on the list), others from another project with İçe aktar; a document's right click renames,
+    /// duplicates, exports or deletes it (Shell/ProjectActions.cs). It follows the folder's files as they change (saved
+    /// here or anywhere else). A document opened from outside the project opens its own folder as the project.
     /// </summary>
     internal sealed class ProjectExplorer : Border
     {
@@ -59,6 +61,16 @@ namespace RobotWin.Studio.Shell
             var close = Small("I.Close", "Gezgini kapat (Ctrl+B)", () => CloseRequested?.Invoke());
             DockPanel.SetDock(close, Dock.Right);
             head.Children.Add(close);
+            Button? add = null;
+            add = Small("I.Plus", "Yeni ekle: devre ve kart, parça, dünya; ya da başka bir projeden içe aktar", () =>
+            {
+                var menu = AddMenu();
+                menu.PlacementTarget = add;
+                menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
+                menu.IsOpen = true;
+            });
+            DockPanel.SetDock(add, Dock.Right);
+            head.Children.Add(add);
             var map = Small("I.Table", "Proje haritası: her belge ve kullanıldığı yerler, ayrıntılı", () => _main.ShowProjectMap());
             DockPanel.SetDock(map, Dock.Right);
             head.Children.Add(map);
@@ -72,10 +84,36 @@ namespace RobotWin.Studio.Shell
             dock.Children.Add(head);
             DockPanel.SetDock(_note, Dock.Top);
             dock.Children.Add(_note);
-            dock.Children.Add(new ScrollViewer
+            var scroll = new ScrollViewer
             {
-                Content = _list, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false
-            });
+                Content = _list, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false,
+                Background = Brushes.Transparent,
+            };
+            // a right click on the list's empty part: what can be added to the project
+            scroll.ContextMenuOpening += (_, e) =>
+            {
+                if (_folder == null || IsOnRow(e.OriginalSource as DependencyObject))
+                {
+                    if (_folder == null) e.Handled = true;
+                    return;
+                }
+
+                scroll.ContextMenu = AddMenu();
+            };
+            scroll.ContextMenu = new ContextMenu();
+            dock.Children.Add(scroll);
+            // [proje] documents dropped from Windows' explorer (another project, a download) join the project
+            AllowDrop = true;
+            DragOver += (_, e) =>
+            {
+                e.Effects = _folder != null && Dropped(e) is { Length: > 0 } ? DragDropEffects.Copy : DragDropEffects.None;
+                e.Handled = true;
+            };
+            Drop += (_, e) =>
+            {
+                if (_folder != null && Dropped(e) is { Length: > 0 } files) _main.ImportFiles(files);
+                e.Handled = true;
+            };
             Child = dock;
             IsVisibleChanged += (_, _) => Watch(IsVisible ? _folder : null);
             Show();
@@ -83,6 +121,70 @@ namespace RobotWin.Studio.Shell
 
         /// <summary>A folder is shown (a saved document has been open).</summary>
         public bool HasFolder => _folder != null;
+
+        /// <summary>[proje] The project's folder (null: no project yet).</summary>
+        public string? ProjectFolder => _folder;
+
+        /// <summary>[proje] Shows a project: its folder, scanned now and watched.</summary>
+        public void SetProject(string folder)
+        {
+            _folder = System.IO.Path.GetFullPath(folder);
+            if (IsVisible) Watch(_folder);
+            _ = Rescan();
+        }
+
+        /// <summary>[proje] The row of a view of the open circuit (the guide points at it), or null.</summary>
+        public FrameworkElement? PageRow(string page) => _pageRows.TryGetValue(page, out var row) ? row : null;
+
+        private readonly Dictionary<string, FrameworkElement> _pageRows = new Dictionary<string, FrameworkElement>();
+
+        /// <summary>Marks the view shown now among the open circuit's views.</summary>
+        public void PageShown() => Show();
+
+        /// <summary>The RobotWin documents a drag carries.</summary>
+        private static string[]? Dropped(DragEventArgs e) =>
+            e.Data.GetDataPresent(DataFormats.FileDrop) && e.Data.GetData(DataFormats.FileDrop) is string[] files
+                ? files.Where(f => ProjectMap.KindOf(f) is "project" or "model" or "world").ToArray()
+                : null;
+
+        private bool IsOnRow(DependencyObject? d)
+        {
+            for (var x = d; x != null && x != _list; x = x is Visual || x is System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(x) : LogicalTreeHelper.GetParent(x))
+                if (x is ActivatableGrid) return true;
+            return false;
+        }
+
+        /// <summary>[proje] What can be added to the project: a new document of each kind, or documents from another project.</summary>
+        private ContextMenu AddMenu()
+        {
+            var menu = new ContextMenu();
+            foreach (var (kind, name, icon, _) in ProjectActions.Makeable)
+            {
+                var k = kind;
+                var item = Item("Yeni " + name.ToLower(CultureInfo.GetCultureInfo("tr-TR")), () => _main.AddToProject(k));
+                item.Header = Lang.T("Yeni") + " " + Lang.T(name).ToLower(CultureInfo.CurrentCulture);
+                item.Icon = MenuIcon(icon);
+                menu.Items.Add(item);
+            }
+
+            menu.Items.Add(new Separator());
+            var import = Item("İçe aktar…", () => _main.ImportIntoProject());
+            import.Icon = MenuIcon("I.Import");
+            menu.Items.Add(import);
+            menu.Items.Add(Item("Klasörde göster", () =>
+            {
+                if (_folder != null) MainWindow.RevealInExplorer(_folder, true);
+            }));
+            return menu;
+        }
+
+        private static Icon MenuIcon(string key)
+        {
+            var i = new Icon { Size = 13 };
+            i.SetResourceReference(Icon.DataProperty, key);
+            i.SetResourceReference(Icon.ForegroundProperty, "B.TextSecondary");
+            return i;
+        }
 
         /// <summary>
         /// Follows the document open now: its folder is shown (unless it lies inside the one shown) and it is marked.
@@ -207,20 +309,22 @@ namespace RobotWin.Studio.Shell
 
         private static readonly (string Kind, string Heading)[] Groups =
         {
-            ("project", "Projeler"), ("model", "Parçalar"), ("world", "Dünyalar"), ("analysis", "Çalışmalar"), ("recording", "Kayıtlar"),
+            ("project", "Devreler ve kartlar"), ("model", "Parçalar"), ("world", "Dünyalar"), ("analysis", "Çalışmalar"), ("recording", "Kayıtlar"),
             ("part", "Kütüphane parçaları"), ("library", "Kütüphaneler"),
         };
 
         private void Show()
         {
             _list.Children.Clear();
+            _pageRows.Clear();
             if (_folder == null)
             {
                 _title.Text = Lang.T("Proje");
-                _note.Text = Lang.T("Kaydedilmiş bir belge açınca klasöründeki projeler, parçalar ve dünyalar burada görünür.");
-                // nothing saved yet: what to start with, in the panel's place
+                _note.Text = Lang.T("Bir proje açın ya da yenisini oluşturun: devreleri, parçaları ve dünyaları burada durur.");
+                // no project yet: what to start with, in the panel's place
                 _list.Children.Add(Start("I.Plus", "Yeni proje", () => _main.NewProject()));
-                _list.Children.Add(Start("I.Folder", "Aç…", () => _main.OpenWithDialog()));
+                _list.Children.Add(Start("I.Folder", "Proje aç…", () => _main.OpenProjectFolder()));
+                _list.Children.Add(Start("I.Import", "Belge aç…", () => _main.OpenWithDialog()));
                 return;
             }
 
@@ -228,8 +332,20 @@ namespace RobotWin.Studio.Shell
             _title.Text = name.Length > 0 ? name : _folder;
             _title.ToolTip = _folder;
             int stale = _entries.Sum(e => e.Uses.Count(u => u.State == RobotLinkState.SourceChanged));
-            _note.Text = _entries.Count == 0 ? Lang.T("Bu klasörde RobotWin belgesi yok.")
+            _note.Text = _entries.Count == 0 ? Lang.T("Proje boş: ilk belgesini ekleyin.")
                 : Count(_entries.Count, "1 belge", "{0} belge") + (stale > 0 ? " · " + Count(stale, "1 robot ya da kart eskide", "{0} robot ya da kart eskide") : string.Empty);
+            if (_entries.Count == 0)
+            {
+                // an empty project: its first document, one click away
+                foreach (var (kind, kindName, icon, _) in ProjectActions.Makeable)
+                {
+                    var k = kind;
+                    _list.Children.Add(Start(icon, Lang.T("Yeni") + " " + Lang.T(kindName).ToLower(CultureInfo.CurrentCulture), () => _main.AddToProject(k)));
+                }
+
+                _list.Children.Add(Start("I.Import", "İçe aktar…", () => _main.ImportIntoProject()));
+                return;
+            }
             foreach (var (kind, heading) in Groups)
             {
                 var group = _entries.Where(e => e.Kind == kind).ToList();
@@ -237,7 +353,25 @@ namespace RobotWin.Studio.Shell
                 var caption = new TextBlock { Text = Lang.T(heading), Margin = new Thickness(8, _list.Children.Count == 0 ? 2 : 12, 8, 4) };
                 caption.SetResourceReference(StyleProperty, "Text.Overline");
                 _list.Children.Add(caption);
-                foreach (var e in group) _list.Children.Add(Row(e));
+                foreach (var e in group)
+                {
+                    _list.Children.Add(Row(e));
+                    if (kind == "project" && _active != null && string.Equals(e.Path, _active, StringComparison.OrdinalIgnoreCase)) Views(e);
+                }
+            }
+        }
+
+        /// <summary>[proje] The open circuit's views under it: its schematic, its board, its code, its assembly.</summary>
+        private void Views(ProjectMapEntry e)
+        {
+            string current = _main.CurrentPage;
+            foreach (var (page, name, icon) in new[] { ("schematic", "Devre", "I.Schematic"), ("pcb", "PCB", "I.Pcb"), ("code", "Kod", "I.Chip"), ("assembly", "Montaj", "I.Assembly") })
+            {
+                var p = page;
+                var row = Start(icon, name, () => _main.NavigateStage(p), 26);
+                if (current == p) row.SetResourceReference(Panel.BackgroundProperty, "B.Selection");
+                _pageRows[p] = row;
+                _list.Children.Add(row);
             }
         }
 
@@ -245,7 +379,7 @@ namespace RobotWin.Studio.Shell
         {
             var (severity, info, detail) = StateOf(e);
             bool open = _active != null && string.Equals(e.Path, _active, StringComparison.OrdinalIgnoreCase);
-            var row = new ActivatableGrid { Cursor = System.Windows.Input.Cursors.Hand, MinHeight = 30, Activate = () => Open(e) };
+            var row = new ActivatableGrid { Cursor = System.Windows.Input.Cursors.Hand, MinHeight = 24, Activate = () => Open(e) };
             row.Describe(e.Title, info);
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -278,13 +412,43 @@ namespace RobotWin.Studio.Shell
             Grid.SetColumn(right, 2);
             row.Children.Add(right);
 
-            row.ToolTip = e.Path + (detail != null ? "\n" + detail : string.Empty);
+            // [onizleme] what it is, where it is used and where it lies, a moment's rest away
+            Shell.HoverPreview.Attach(row, () => Shell.HoverPreview.Card(e.Title, info, new[]
+            {
+                (Lang.T("Dosya"), System.IO.Path.GetFileName(e.Path)),
+                (Lang.T("Değişti"), e.Modified.ToLocalTime().ToString("g", CultureInfo.CurrentCulture)),
+                (Lang.T("Kullanıldığı yer"), detail ?? string.Empty),
+            }));
             void Paint(bool hover) => row.SetResourceReference(Panel.BackgroundProperty, open ? "B.Selection" : hover ? "B.Hover" : "B.Transparent");
             Paint(false);
             row.MouseEnter += (_, _) => Paint(true);
             row.MouseLeave += (_, _) => Paint(false);
             var menu = new ContextMenu();
             menu.Items.Add(Item("Aç", () => Open(e)));
+            if (e.Kind == "project")
+            {
+                // its views, each a click away
+                foreach (var (page, name) in new[] { ("schematic", "Devre"), ("pcb", "PCB"), ("code", "Kod"), ("assembly", "Montaj") })
+                {
+                    var p = page;
+                    menu.Items.Add(Item(name, () =>
+                    {
+                        Open(e);
+                        _main.NavigateStage(p);
+                    }));
+                }
+            }
+
+            menu.Items.Add(new Separator());
+            var rename = Item("Yeniden adlandır…", () => _main.RenameDocument(e.Path));
+            rename.InputGestureText = "F2";
+            menu.Items.Add(rename);
+            menu.Items.Add(Item("Çoğalt", () => _main.DuplicateDocument(e.Path)));
+            menu.Items.Add(Item("Dışa aktar…", () => _main.ExportDocument(e.Path)));
+            var delete = Item("Sil…", () => _main.DeleteDocument(e.Path));
+            delete.InputGestureText = Lang.T("Del");
+            menu.Items.Add(delete);
+            menu.Items.Add(new Separator());
             menu.Items.Add(Item("Klasörde göster", () => MainWindow.RevealInExplorer(e.Path, false)));
             menu.Items.Add(Item("Yolu kopyala", () =>
             {
@@ -298,12 +462,26 @@ namespace RobotWin.Studio.Shell
                 }
             }));
             row.ContextMenu = menu;
+            // the keys a file list answers to: F2 renames, Delete deletes
+            row.KeyDown += (_, k) =>
+            {
+                if (k.Key == System.Windows.Input.Key.F2)
+                {
+                    _main.RenameDocument(e.Path);
+                    k.Handled = true;
+                }
+                else if (k.Key == System.Windows.Input.Key.Delete)
+                {
+                    _main.DeleteDocument(e.Path);
+                    k.Handled = true;
+                }
+            };
             return row;
         }
 
-        private static FrameworkElement Start(string icon, string text, Action run)
+        private static FrameworkElement Start(string icon, string text, Action run, double indent = 0)
         {
-            var row = new ActivatableGrid { MinHeight = 30, Cursor = System.Windows.Input.Cursors.Hand, Activate = run };
+            var row = new ActivatableGrid { MinHeight = 24, Cursor = System.Windows.Input.Cursors.Hand, Activate = run, Margin = new Thickness(indent, 0, 0, 0) };
             row.Describe(text);
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });

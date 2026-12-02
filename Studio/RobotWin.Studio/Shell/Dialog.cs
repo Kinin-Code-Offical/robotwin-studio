@@ -8,8 +8,20 @@ namespace RobotWin.Studio.Shell
     /// <summary>Themed modal message box. Returns the index of the button pressed (-1 when closed).</summary>
     public static class Dialog
     {
+        /// <summary>
+        /// [proje] A run that drives the app on its own (--journeys) cannot answer a question: while this is set, a dialog is
+        /// not shown, its title goes here and it answers as if closed (no button, no text).
+        /// </summary>
+        internal static System.Action<string>? Unanswered { get; set; }
+
         public static int Show(Window owner, string title, string message, params string[] buttons)
         {
+            if (Unanswered != null)
+            {
+                Unanswered(title + ": " + message);
+                return -1;
+            }
+
             int result = -1;
             var window = new Window
             {
@@ -82,6 +94,12 @@ namespace RobotWin.Studio.Shell
         /// <summary>Asks for one line of text (a file or folder name); null when cancelled (or left empty, unless <paramref name="allowEmpty"/>).</summary>
         public static string? Prompt(Window owner, string title, string message, string initial = "", bool allowEmpty = false)
         {
+            if (Unanswered != null)
+            {
+                Unanswered(title + ": " + message);
+                return null;
+            }
+
             string? result = null;
             var window = new Window
             {

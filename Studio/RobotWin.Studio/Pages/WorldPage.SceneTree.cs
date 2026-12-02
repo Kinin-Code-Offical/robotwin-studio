@@ -112,16 +112,28 @@ namespace RobotWin.Studio.Pages
             }
 
             var children = world.Objects.ToLookup(o => parent.TryGetValue(o.Id, out var p) ? p.Parent : string.Empty);
-            Palette.Children.Add(Caption("Sahne", 6));
-            foreach (var root in children[string.Empty].OrderBy(o => Rank(o.Kind)).ThenBy(o => o.Name, StringComparer.CurrentCulture))
+            Palette.Children.Add(GroupingSwitch());
+            if (_treeByKind)
             {
-                AddNode(root, 0, children, parent);
+                // [sahne-agaci] grouped by what each thing is, each group folding on its own
+                var none = Enumerable.Empty<WorldObject>().ToLookup(o => string.Empty);
+                foreach (var (group, members) in world.Objects.GroupBy(KindGroup).OrderBy(g => GroupRank(g.Key)).Select(g => (g.Key, g.OrderBy(o => o.Name, StringComparer.CurrentCulture).ToList())))
+                {
+                    if (!Section("§" + group, group, members.Count)) continue;
+                    foreach (var o in members) AddNode(o, 0, none, parent);
+                }
+            }
+            else if (Section("§scene", "Sahne", world.Objects.Count))
+            {
+                foreach (var root in children[string.Empty].OrderBy(o => Rank(o.Kind)).ThenBy(o => o.Name, StringComparer.CurrentCulture))
+                {
+                    AddNode(root, 0, children, parent);
+                }
             }
 
-            if (world.Cables.Count > 0)
+            if (world.Cables.Count > 0 && Section("§cables", "Kablolar", world.Cables.Count))
             {
-                Palette.Children.Add(Caption("Kablolar"));
-                foreach (var c in world.Cables.Take(60))
+                foreach (var c in world.Cables.Take(200))
                 {
                     var a = world.Find(c.A.ObjectId);
                     var b = world.Find(c.B.ObjectId);
@@ -152,6 +164,86 @@ namespace RobotWin.Studio.Pages
             WorldObjectKind.Body => 2,
             _ => 3
         };
+
+        // [sahne-agaci] the tree by hierarchy (what hangs on what) or by kind (the boards, the parts, the mechanics …)
+        private bool _treeByKind;
+
+        /// <summary>The switch between the hierarchy and the groups by kind, at the tree's top.</summary>
+        private FrameworkElement GroupingSwitch()
+        {
+            var pick = new Theme.Segmented(new[] { ("tree", Shell.Lang.T("Hiyerarşi")), ("kind", Shell.Lang.T("Türe göre")) }, _treeByKind ? "kind" : "tree")
+            {
+                HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(6, 2, 0, 4), ToolTip = Shell.Lang.T("Sahne ağacı: neyin neye bağlı olduğu, ya da türlerine göre gruplar"),
+            };
+            pick.Changed += v =>
+            {
+                _treeByKind = v == "kind";
+                BuildPalette();
+            };
+            return pick;
+        }
+
+        /// <summary>A section's heading with its count; a click folds it. Whether it is open.</summary>
+        private bool Section(string key, string title, int count)
+        {
+            bool open = !_collapsed.Contains(key);
+            var head = new DockPanel { Cursor = Cursors.Hand, Margin = new Thickness(2, 6, 4, 2), Background = Brushes.Transparent };
+            var chevron = new Theme.Icon { Data = Geometry.Parse(open ? "M6,9 L12,15 L18,9" : "M9,6 L15,12 L9,18"), Size = 11, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 4, 0) };
+            chevron.SetResourceReference(Theme.Icon.ForegroundProperty, "B.TextMuted");
+            DockPanel.SetDock(chevron, Dock.Left);
+            head.Children.Add(chevron);
+            var label = new TextBlock { Text = Shell.Lang.T(title) + "  " + count, VerticalAlignment = VerticalAlignment.Center };
+            label.SetResourceReference(StyleProperty, "Text.Overline");
+            head.Children.Add(label);
+            head.MouseLeftButtonUp += (_, e) =>
+            {
+                if (!_collapsed.Remove(key)) _collapsed.Add(key);
+                BuildPalette();
+                e.Handled = true;
+            };
+            Palette.Children.Add(head);
+            return open;
+        }
+
+        /// <summary>The group an object goes in when the tree is by kind.</summary>
+        private string KindGroup(WorldObject o) =>
+            o.Kind == WorldObjectKind.Board ? "Kartlar"
+            : WorldPhysics.IsLiquid(o) ? "Sıvılar"
+            : o.Kind == WorldObjectKind.Component ? "Parçalar"
+            : o.Kind == WorldObjectKind.Model ? "3D modeller"
+            : o.Kind == WorldObjectKind.Empty ? "Boş nesneler"
+            : "Mekanik";
+
+        private static int GroupRank(string g) => g switch { "Kartlar" => 0, "Parçalar" => 1, "Mekanik" => 2, "Sıvılar" => 3, "3D modeller" => 4, _ => 5 };
+
+        /// <summary>
+        /// [sahne-agaci] An object's icon and its colour: a board, a part by what it does (a motor or servo, a battery, a lamp
+        /// or LED, a sensor), a liquid, a body by its shape (a box, a cylinder, a sphere, a wheel), a 3D model, an empty.
+        /// </summary>
+        private (string Glyph, Brush Brush) IconOf(Kind kind, WorldObject? o)
+        {
+            Brush Stage(Color c) => new SolidColorBrush(c);
+            if (kind == Kind.Cable) return ("I.Cable", (Brush)FindResource("B.TextMuted"));
+            if (o == null) return ("I.Cube", Stage(Shell.StageColors.Code));
+            if (o.Kind == WorldObjectKind.Board) return ("I.Pcb", Stage(Shell.StageColors.Pcb));
+            if (WorldPhysics.IsLiquid(o)) return ("I.Drop", (Brush)FindResource("B.Info"));
+            if (o.Kind == WorldObjectKind.Empty) return ("I.Empty", (Brush)FindResource("B.TextMuted"));
+            if (o.Kind == WorldObjectKind.Model) return ("I.Part", Stage(Shell.StageColors.Assembly));
+            if (o.Kind == WorldObjectKind.Component)
+            {
+                string what = ((o.PartId ?? string.Empty) + " " + (Lib.Find(o.PartId ?? string.Empty)?.Category ?? string.Empty)).ToLowerInvariant();
+                string glyph = what.Contains("servo") || what.Contains("motor") || what.Contains("stepper") || what.Contains("fan") || what.Contains("pump") || what.Contains("esc") ? "I.Motor"
+                    : what.Contains("bat") || what.Contains("lipo") || what.Contains("güç") || what.Contains("power") || what.Contains("supply") ? "I.Battery"
+                    : what.Contains("led") || what.Contains("lamp") || what.Contains("light") || what.Contains("ışık") ? "I.Bulb"
+                    : what.Contains("sensor") || what.Contains("sensör") || what.Contains("ultrason") || what.Contains("lidar") || what.Contains("camera") || what.Contains("imu") || what.Contains("hc-sr") ? "I.Sensor"
+                    : "I.Chip";
+                return (glyph, Stage(Shell.StageColors.Schematic));
+            }
+
+            string shape = (o.Shape ?? string.Empty).ToLowerInvariant();
+            string body = shape switch { "cylinder" => "I.Cylinder", "sphere" => "I.Sphere", "wheel" => "I.Wheel", _ => "I.Cube" };
+            return (body, Stage(Shell.StageColors.Code));
+        }
 
         private enum Kind
         {
@@ -248,11 +340,22 @@ namespace RobotWin.Studio.Pages
         private FrameworkElement TreeRow(int depth, Kind kind, string title, string subtitle, bool hasKids, bool open, string? id, (string Text, string Kind)? chip, Action click, Action? toggle)
         {
             bool selected = id != null && Scene.IsSelected(id);   // [multiselect]
-            var row = new Grid { Cursor = Cursors.Hand, Background = selected ? (Brush)FindResource("B.AccentSoft") : Brushes.Transparent, Margin = new Thickness(0, 0, 4, 1) };
-            if (id != null && World is { } tw && tw.Find(id) is { } to && !WorldBuilding.ActiveInHierarchy(tw, to)) row.Opacity = 0.5;   // [active] Unity greys inactive rows
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(8 + depth * 16) });
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(16) });
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(22) });
+            // [sahne-agaci] one line a row: what it is (its icon), its name, then a short muted note; the note in full in its tooltip
+            var row = new Grid { Cursor = Cursors.Hand, Background = selected ? (Brush)FindResource("B.AccentSoft") : Brushes.Transparent, Margin = new Thickness(0, 0, 4, 0), MinHeight = 22 };
+            var obj = id != null ? World?.Find(id) : null;
+            // [onizleme] its details a moment's rest away, the row itself one line
+            Shell.HoverPreview.Attach(row, () => Shell.HoverPreview.Card(title, subtitle, obj == null ? null : new[]
+            {
+                (Shell.Lang.T("Tür"), Shell.Lang.T(KindText(obj))),
+                (Shell.Lang.T("Malzeme"), obj.Material ?? string.Empty),
+                (Shell.Lang.T("Boyut"), $"{obj.SizeX * 1000:0.#} × {obj.SizeY * 1000:0.#} × {obj.SizeZ * 1000:0.#} mm"),
+                (Shell.Lang.T("Konum"), $"{obj.Pose.X * 1000:0}, {obj.Pose.Y * 1000:0}, {obj.Pose.Z * 1000:0} mm"),
+                (Shell.Lang.T("Katman"), Shell.Lang.T(WorldLayers.NameOf(World!, WorldLayers.LayerOf(obj)))),
+            }));
+            if (obj != null && World is { } tw && !WorldBuilding.ActiveInHierarchy(tw, obj)) row.Opacity = 0.5;   // [active] Unity greys inactive rows
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(6 + depth * 14) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(14) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(19) });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
             // Guide lines of the hierarchy.
@@ -281,46 +384,32 @@ namespace RobotWin.Studio.Pages
                 row.Children.Add(hit);
             }
 
-            // [d14-1] a kind in its editor's colour (Shell/StageColors.cs); a cable in the theme's muted ink
-            var (glyph, brush) = kind switch
-            {
-                Kind.Board => ("I.Pcb", (Brush)new SolidColorBrush(Shell.StageColors.Pcb)),
-                Kind.Part => ("I.Chip", new SolidColorBrush(Shell.StageColors.Schematic)),
-                Kind.Model => ("I.Cube", new SolidColorBrush(Shell.StageColors.Assembly)),
-                Kind.Cable => ("I.Cable", (Brush)FindResource("B.TextMuted")),
-                _ => ("I.Cube", new SolidColorBrush(Shell.StageColors.Code))
-            };
-            var icon = new Theme.Icon { Data = (Geometry)FindResource(glyph), Size = 14, Foreground = brush, VerticalAlignment = VerticalAlignment.Center };
+            // [d14-1] [sahne-agaci] what it is at a glance: its shape or kind's icon, in its editor's colour (Shell/StageColors.cs)
+            var (glyph, brush) = IconOf(kind, obj);
+            var icon = new Theme.Icon { Data = (Geometry)FindResource(glyph), Size = 13, Foreground = brush, VerticalAlignment = VerticalAlignment.Center };
             Grid.SetColumn(icon, 2);
             row.Children.Add(icon);
 
-            var text = new StackPanel { Margin = new Thickness(0, 5, 0, 5) };
+            var text = new DockPanel { Margin = new Thickness(0, 2, 0, 2), LastChildFill = true };
             if (id != null && id == _renaming && World?.Find(id) is { } renamed) text.Children.Add(RenameBox(renamed));   // [hierarchy] F2
             else text.Children.Add(new TextBlock
             {
-                Text = title, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = (Brush)FindResource(selected ? "B.Text" : "B.TextSecondary"),
+                Text = title, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = (Brush)FindResource(selected ? "B.Text" : "B.TextSecondary"), VerticalAlignment = VerticalAlignment.Center,
                 FontWeight = id != null && string.Equals(World?.DefaultParent, id, StringComparison.OrdinalIgnoreCase) ? FontWeights.Bold : FontWeights.Normal,   // [default-parent] bold, as Unity shows it
                 ToolTip = id != null && string.Equals(World?.DefaultParent, id, StringComparison.OrdinalIgnoreCase) ? Shell.Lang.T("Varsayılan üst nesne: yeni nesneler buna takılır") : null
             });
-            var subLine = new TextBlock { Text = subtitle, Style = (Style)FindResource("Text.Caption"), TextTrimming = TextTrimming.CharacterEllipsis };
+            if (text.Children[0] is FrameworkElement name) DockPanel.SetDock(name, Dock.Left);
+            var subLine = new TextBlock { Text = subtitle, Style = (Style)FindResource("Text.Caption"), TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, FontSize = Shell.TypeScale.Caption - 0.5 };
             if (chip is { } c)
             {
-                // [u9] the state first: a coloured dot and its word, then the subtitle
-                var dot = new Ellipse { Width = 7, Height = 7, Margin = new Thickness(0, 0, 5, 0), VerticalAlignment = VerticalAlignment.Center };
+                // [u9] the state first: a coloured dot (its word in the tooltip), then the note
+                var dot = new Ellipse { Width = 6, Height = 6, Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, ToolTip = Shell.Lang.T(c.Text) };
                 dot.SetResourceReference(Shape.FillProperty, c.Kind switch { "run" => "B.Success", "fault" => "B.Danger", "stop" => "B.Warning", _ => "B.TextMuted" });
-                var word = new TextBlock { Text = Shell.Lang.T(c.Text), Style = (Style)FindResource("Text.Caption"), Margin = new Thickness(0, 0, 6, 0) };
-                var line = new DockPanel();
                 DockPanel.SetDock(dot, Dock.Left);
-                DockPanel.SetDock(word, Dock.Left);
-                line.Children.Add(dot);
-                line.Children.Add(word);
-                line.Children.Add(subLine);
-                text.Children.Add(line);
+                text.Children.Add(dot);
             }
-            else
-            {
-                text.Children.Add(subLine);
-            }
+
+            text.Children.Add(subLine);
             Grid.SetColumn(text, 3);
             row.Children.Add(text);
 

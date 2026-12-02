@@ -13,7 +13,7 @@ Sayfanın bölümleri:
 
 ## Yeni bir devre
 
-1. **Dosya → Yeni devre / kart** (Ctrl+N).
+1. Bir proje açın ya da **Dosya → Yeni proje…** (Ctrl+N) ile oluşturun; sonra **Dosya → Projeye yeni devre ve kart ekle** ya da proje gezginindeki **+** → **Yeni devre ve kart**. Devre projenin klasörüne kaydedilir ve açılır.
 2. Boş tuvalde şu yazar: "Soldan bir parça seçip tuvale tıklayın. Bir pinden başlayıp başka bir pine tıklayarak kablo çekin."
 
 ## Parça ekleme

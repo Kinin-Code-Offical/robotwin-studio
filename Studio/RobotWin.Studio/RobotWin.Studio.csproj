@@ -34,6 +34,8 @@
     <EmbeddedResource Include="Lang\*.json" LogicalName="RobotWin.Studio.Lang.%(Filename)%(Extension)" />
     <!-- [startup] the splash's photo (Simon Kadula, Unsplash License; see THIRD_PARTY_NOTICES.md), until our own artwork -->
     <EmbeddedResource Include="Branding\splash-photo.jpg" LogicalName="RobotWin.Studio.Branding.splash-photo.jpg" />
+    <!-- [kapak] the templates' covers, drawn from them by the make-covers switch into Branding\Covers -->
+    <EmbeddedResource Include="Branding\Covers\*.jpg" LogicalName="RobotWin.Studio.Covers.%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>

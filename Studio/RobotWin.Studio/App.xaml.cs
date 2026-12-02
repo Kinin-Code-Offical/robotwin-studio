@@ -246,6 +246,40 @@ namespace RobotWin.Studio
                 }
             };
 
+            if (Arg("--make-covers") is { } coversFolder)
+            {
+                // [kapak] every template's cover drawn into the app's Branding\Covers (Shell/TemplateCovers.cs)
+                window.Left = -3000;
+                window.ShowActivated = false;
+                window.ShowInTaskbar = false;
+                window.Show();
+                string coverReport = Arg("--covers-report") ?? Path.Combine(coversFolder, "kapaklar.txt");
+                window.Dispatcher.BeginInvoke(new Action(async () =>
+                {
+                    int missing = await Shell.TemplateCovers.MakeAll(coversFolder, coverReport);
+                    window.ForceClose();
+                    Shutdown(missing);
+                }), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+                return;
+            }
+
+            if (Arg("--journeys") is { } journeysPath)
+            {
+                // [proje] the app used as a user would, project after project (MainWindow.Journeys.cs)
+                window.Left = -3000;
+                window.ShowActivated = false;
+                window.ShowInTaskbar = false;
+                window.Show();
+                int most = int.TryParse(Arg("--journeys-count"), out int m) && m > 0 ? m : int.MaxValue;
+                window.Dispatcher.BeginInvoke(new Action(async () =>
+                {
+                    int failed = await window.RunProjectJourneys(journeysPath, most);
+                    window.ForceClose();
+                    Shutdown(failed);
+                }), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+                return;
+            }
+
             if (Arg("--overlap-report") is { } overlapPath)
             {
                 window.Left = -2000;

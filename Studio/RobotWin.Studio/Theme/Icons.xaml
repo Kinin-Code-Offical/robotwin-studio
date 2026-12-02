@@ -67,6 +67,16 @@
     <Geometry x:Key="I.Spark">M12,3 L13.8,10.2 L21,12 L13.8,13.8 L12,21 L10.2,13.8 L3,12 L10.2,10.2 Z</Geometry>
     <Geometry x:Key="I.Pan">M12,3 V21 M3,12 H21 M9,6 L12,3 L15,6 M9,18 L12,21 L15,18 M6,9 L3,12 L6,15 M18,9 L21,12 L18,15</Geometry>
     <Geometry x:Key="I.Eye">M2.5,12 C5,7 8.5,5 12,5 C15.5,5 19,7 21.5,12 C19,17 15.5,19 12,19 C8.5,19 5,17 2.5,12 Z M12,9.5 A2.5,2.5 0 1 1 11.99,9.5</Geometry>
+    <!-- [sahne-agaci] what a world object is, at a glance: its shape or its kind -->
+    <Geometry x:Key="I.Cylinder">M5,6 C5,4.3 19,4.3 19,6 C19,7.7 5,7.7 5,6 Z M5,6 V18 C5,19.7 19,19.7 19,18 V6</Geometry>
+    <Geometry x:Key="I.Sphere">M12,4 A8,8 0 1 1 11.99,4 Z M4,12 C4,14.5 20,14.5 20,12</Geometry>
+    <Geometry x:Key="I.Wheel">M12,4 A8,8 0 1 1 11.99,4 Z M12,9.5 A2.5,2.5 0 1 1 11.99,9.5 Z M12,4 V9.5 M12,14.5 V20 M4,12 H9.5 M14.5,12 H20</Geometry>
+    <Geometry x:Key="I.Motor">M4,7 H15 V17 H4 Z M15,12 H20 M7,7 V5 M12,7 V5 M8,10.5 L10,12 L8,13.5</Geometry>
+    <Geometry x:Key="I.Battery">M4,8 H18 V16 H4 Z M18,10.5 H20 V13.5 H18 M7,10.5 V13.5 M10,10.5 V13.5</Geometry>
+    <Geometry x:Key="I.Drop">M12,4 C12,4 18,11 18,14.5 A6,6 0 0 1 6,14.5 C6,11 12,4 12,4 Z</Geometry>
+    <Geometry x:Key="I.Bulb">M12,3.5 A6,6 0 0 1 15.5,14.5 V17 H8.5 V14.5 A6,6 0 0 1 12,3.5 Z M9.5,20 H14.5</Geometry>
+    <Geometry x:Key="I.Sensor">M12,13 A1.5,1.5 0 1 1 11.99,13 M8.5,9.5 A5,5 0 0 1 15.5,9.5 M6,7 A8.5,8.5 0 0 1 18,7 M7,20 H17</Geometry>
+    <Geometry x:Key="I.Empty">M12,4 V20 M4,12 H20 M12,9 A3,3 0 1 1 11.99,9</Geometry>
     <Geometry x:Key="I.Cube">M12,3 L20,7.5 V16.5 L12,21 L4,16.5 V7.5 Z M4,7.5 L12,12 L20,7.5 M12,12 V21</Geometry>
     <Geometry x:Key="I.World">M12,3 A9,9 0 1 1 11.99,3 Z M3,12 H21 M12,3 C8.5,6.5 8.5,17.5 12,21 M12,3 C15.5,6.5 15.5,17.5 12,21 M5,7.5 H19 M5,16.5 H19</Geometry>
     <Geometry x:Key="I.Cable">M4,18 C9,18 8,6 14,6 H17 M17,4 V8 M17,6 H20 M4,16 V20</Geometry>

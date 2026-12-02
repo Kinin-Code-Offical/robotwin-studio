@@ -87,23 +87,62 @@ namespace RobotWin.Studio.Pages
             return bmp;
         }
 
+        /// <summary>
+        /// [kapak] A template card's top: its cover (what the template makes, in 3D), a chip saying what kind it is in its
+        /// editor's colour, the icon while the cover is drawn.
+        /// </summary>
+        private (Grid Area, Image Image, Theme.Icon Icon) CoverArea(string kind, Color colour, string iconKey)
+        {
+            var image = new Image { Stretch = Stretch.UniformToFill, Height = 136 };
+            RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.HighQuality);
+            var icon = new Theme.Icon { Data = TryFindResource(iconKey) as Geometry, Size = 30, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Opacity = 0.6 };
+            var area = new Grid { Height = 136, ClipToBounds = true };
+            area.SetResourceReference(Panel.BackgroundProperty, "B.Canvas");
+            area.Children.Add(icon);
+            area.Children.Add(image);
+            var chip = new Border { Background = new SolidColorBrush(colour), CornerRadius = new CornerRadius(4), Padding = new Thickness(7, 2, 7, 2), Margin = new Thickness(8), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
+            chip.Child = new TextBlock { Text = Lang.T(kind), FontSize = TypeScale.Caption, FontWeight = FontWeights.SemiBold, Foreground = new SolidColorBrush(StageColors.OnStage) };
+            area.Children.Add(chip);
+            return (area, image, icon);
+        }
+
+        /// <summary>[kapak] A world template as a card: its scene as the cover; a click starts a new project from it.</summary>
+        private FrameworkElement WorldCard(WorldTemplate t)
+        {
+            var (area, image, icon) = CoverArea("Dünya", StageColors.World, "I.World");
+            var title = new TextBlock { Text = t.Title, FontSize = TypeScale.Body, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(12, 9, 12, 2) };
+            title.SetResourceReference(TextBlock.ForegroundProperty, "B.Text");
+            var meta = new TextBlock { Text = t.Description, Style = (Style)FindResource("Text.Caption"), Margin = new Thickness(12, 0, 12, 10), TextTrimming = TextTrimming.CharacterEllipsis };
+            var stack = new StackPanel();
+            stack.Children.Add(area);
+            stack.Children.Add(title);
+            stack.Children.Add(meta);
+            var card = new Border { Child = stack, Width = 260, Margin = new Thickness(0, 0, 12, 12), CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1), Cursor = Cursors.Hand, ClipToBounds = true };
+            card.SetResourceReference(Border.BorderBrushProperty, "B.Border");
+            card.SetResourceReference(Border.BackgroundProperty, "B.Surface");
+            card.MouseEnter += (_, _) => card.SetResourceReference(Border.BorderBrushProperty, "B.BorderStrong");
+            card.MouseLeave += (_, _) => card.SetResourceReference(Border.BorderBrushProperty, "B.Border");
+            card.MouseLeftButtonUp += (_, _) => _shell.NewProjectDialog("world:" + t.Id);
+            Shell.HoverPreview.Attach(card, () => Shell.HoverPreview.Card(t.Title, t.Description, null, image.Source is { } s ? new Image { Source = s, Width = 320, Stretch = Stretch.Uniform } : null));
+            image.Source = TemplateCovers.OfWorld(t);
+            icon.Visibility = image.Source != null ? Visibility.Collapsed : Visibility.Visible;
+            return card;
+        }
+
         /// <summary>A card: the picture (drawn when the page is idle), the title, the level and the areas.</summary>
         private FrameworkElement ExampleCard(ExampleProject ex)
         {
-            var image = new Image { Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly, Height = 120, Margin = new Thickness(10, 10, 10, 6) };
-            var icon = new Theme.Icon { Data = TryFindResource(ex.Icon) as Geometry, Size = 30, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Opacity = 0.6 };
-            var pictureArea = new Grid { Height = 136 };
-            pictureArea.SetResourceReference(Panel.BackgroundProperty, "B.Canvas");
-            pictureArea.Children.Add(icon);
-            pictureArea.Children.Add(image);
-            var title = new TextBlock { Text = ex.Title, FontSize = 13, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(12, 10, 12, 2) };
+            bool robot = ex.Page == "assembly";
+            var (pictureArea, image, icon) = CoverArea(robot ? "Robot" : "Devre", robot ? StageColors.Assembly : StageColors.Schematic, ex.Icon);
+            var title = new TextBlock { Text = ex.Title, FontSize = TypeScale.Body, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(12, 10, 12, 2) };
             title.SetResourceReference(TextBlock.ForegroundProperty, "B.Text");
             var meta = new TextBlock { Text = LevelText(ex.Level), Style = (Style)FindResource("Text.Caption"), Margin = new Thickness(12, 0, 12, 10), TextTrimming = TextTrimming.CharacterEllipsis };
             var stack = new StackPanel();
             stack.Children.Add(pictureArea);
             stack.Children.Add(title);
             stack.Children.Add(meta);
-            var card = new Border { Child = stack, Width = 260, Margin = new Thickness(0, 0, 12, 12), CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1), Cursor = Cursors.Hand, ToolTip = ex.Description, ClipToBounds = true };
+            var card = new Border { Child = stack, Width = 260, Margin = new Thickness(0, 0, 12, 12), CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1), Cursor = Cursors.Hand, ClipToBounds = true };
+            Shell.HoverPreview.Attach(card, () => Shell.HoverPreview.Card(ex.Title, ex.Description, null, image.Source is { } s ? new Image { Source = s, Width = 320, Stretch = Stretch.Uniform } : null));
             card.SetResourceReference(Border.BorderBrushProperty, "B.Border");
             card.SetResourceReference(Border.BackgroundProperty, "B.Surface");
             card.MouseEnter += (_, _) => card.SetResourceReference(Border.BorderBrushProperty, "B.BorderStrong");
@@ -114,7 +153,10 @@ namespace RobotWin.Studio.Pages
             {
                 var facts = FactsOf(ex);
                 meta.Text = MetaText(ex.Level, facts.Areas);
-                image.Source = Picture(ex, facts.Circuit, 240, 120);
+                // [kapak] the board or the robot in 3D; its circuit's drawing when the GPU cannot draw it
+                var cover = TemplateCovers.OfExample(ex);
+                image.Stretch = cover != null ? Stretch.UniformToFill : Stretch.Uniform;
+                image.Source = cover ?? Picture(ex, facts.Circuit, 240, 120);
                 icon.Visibility = image.Source != null ? Visibility.Collapsed : Visibility.Visible;
             }), DispatcherPriority.Background);
             return card;
@@ -182,8 +224,7 @@ namespace RobotWin.Studio.Pages
                 guide.Click += (_, _) =>
                 {
                     window.Close();
-                    OpenExample(ex);
-                    _shell.StartLearningGuide(level);   // its first card sees the example open and moves on
+                    if (OpenExample(ex)) _shell.StartLearningGuide(level);   // its first card sees the example open and moves on
                 };
             Lang.Translate(root);
             window.Show();
@@ -194,7 +235,16 @@ namespace RobotWin.Studio.Pages
             }
         }
 
-        private void OpenExample(ExampleProject example)
+        /// <summary>[proje] An example becomes a project of its own (named and placed in the dialog); false when cancelled.</summary>
+        private bool OpenExample(ExampleProject example)
+        {
+            if (Unattended.Active) return OpenExampleUnsaved(example);   // a snapshot shows it without a dialog
+            string? before = _shell.ProjectFolder;
+            _shell.NewProjectDialog("example:" + example.Id);
+            return !string.Equals(before, _shell.ProjectFolder, StringComparison.OrdinalIgnoreCase);
+        }
+
+        private bool OpenExampleUnsaved(ExampleProject example)
         {
             Workspace.Current.Load(example.Build(), null);
             Workspace.Current.Status = $"{example.Title} açıldı — F5 ile simüle edin";
@@ -202,6 +252,7 @@ namespace RobotWin.Studio.Pages
             else _shell.Navigate(example.Page);
             // [assembly] a robot example opens on its Montaj: the robot put together, ▶ runs it on its own code
             if (example.Page == "assembly") Workspace.Current.Status = $"{example.Title}: robot Montaj'da kuruldu — ▶ Dünyayı çalıştır ile kendi koduyla sürün";
+            return true;
         }
 
         /// <summary>--snapshot --page home --fault example-info: the info screen of the first robot example.</summary>

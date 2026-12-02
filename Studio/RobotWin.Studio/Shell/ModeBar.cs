@@ -62,15 +62,8 @@ namespace RobotWin.Studio.Shell
         {
             Orientation = Orientation.Horizontal;
             VerticalAlignment = VerticalAlignment.Center;
-            Add("schematic", "Devre", "I.Schematic", StageColors.Schematic, "Devre şeması (Ctrl+1)", true);
-            Add("pcb", "PCB", "I.Pcb", StageColors.Pcb, "Baskı devre kartı (Ctrl+2)", true);
-            Add("code", "Kod", "I.Chip", StageColors.Code, "Kartların yazılımı (Ctrl+3)", true);
-            Add("model", "Parça", "I.Part", StageColors.Model, "Parça tasarımı (Ctrl+4)", true);
-            Add("assembly", "Montaj", "I.Assembly", StageColors.Assembly, "Montaj: kartlar, parçalar ve bağlantılar bir arada (Ctrl+5)", true);
-            Add("world", "Dünya", "I.World", StageColors.World, "Dünya: robotu bir ortamda deneyin (Ctrl+6)", true);
-            var line = new Border { Width = 1, Height = 16, Margin = new Thickness(6, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center };
-            line.SetResourceReference(Border.BackgroundProperty, "B.Border");
-            Children.Add(line);
+            // [proje] no line of editors: a project's documents are opened from the project explorer, each in its editor;
+            // the title bar keeps the tools every project shares
             Add("library", "Kütüphane", "I.Library", Colors.Transparent, "Parçalar, modeller, ayak izleri (Ctrl+7)", false);
             Add("help", "Yardım", "I.Help", Colors.Transparent, "Kullanım kılavuzu, haberler ve güncellemeler (F1)", false);
             Themes.Changed += () =>

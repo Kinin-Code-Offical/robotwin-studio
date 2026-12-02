@@ -1,0 +1,264 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Threading;
+using RobotTwin.CoreSim.Design;
+using RobotTwin.CoreSim.Formats;
+using RobotTwin.CoreSim.Sandbox;
+using RobotWin.Studio.Shell;
+
+namespace RobotWin.Studio
+{
+    /// <summary>
+    /// [proje] --journeys report.txt [--journeys-count N]: the app used as a user uses it, project after project, through the
+    /// same commands its buttons and menus run: a project made from every template (an empty one, each circuit and robot
+    /// example, each world), its main document opened and every view of a circuit shown, a circuit, a part and a world
+    /// added, the circuit renamed while a world of the project uses it as a robot (the world must follow), the main
+    /// document duplicated and the copy deleted, it exported and imported into the next project, everything opened again
+    /// and closed. Every step that throws, and every error the window's dispatcher catches meanwhile, is written to the
+    /// report with its project and step; the exit code is the count of failed journeys.
+    /// </summary>
+    public partial class MainWindow
+    {
+        public async Task<int> RunProjectJourneys(string reportPath, int most = int.MaxValue)
+        {
+            var report = new StringBuilder();
+            string root = Path.Combine(Path.GetTempPath(), "rw-journeys");
+            try
+            {
+                if (Directory.Exists(root)) Directory.Delete(root, true);
+            }
+            catch (IOException)
+            {
+                root = Path.Combine(Path.GetTempPath(), "rw-journeys-" + Guid.NewGuid().ToString("N").Substring(0, 6));
+            }
+
+            Directory.CreateDirectory(root);
+            string exports = Path.Combine(root, "_dışa aktarılan");
+            Directory.CreateDirectory(exports);
+            var dispatcherErrors = new List<string>();
+            void OnError(object sender, DispatcherUnhandledExceptionEventArgs e)
+            {
+                dispatcherErrors.Add(e.Exception.GetType().Name + ": " + e.Exception.Message + " @ " + FirstFrame(e.Exception));
+                e.Handled = true;
+            }
+
+            _journeying = true;
+            var dialogs = new List<string>();
+            Dialog.Unanswered = d => dialogs.Add(d.Replace('\n', ' '));   // a question the user would have had to answer
+            Application.Current.DispatcherUnhandledException += OnError;
+            int failed = 0, steps = 0;
+            var watch = Stopwatch.StartNew();
+            string? previousFolder = null, previousExport = null;
+            var templates = NewProjectWindow.Templates().Select(x => x.Template).Take(most).ToList();
+            foreach (var t in templates)
+            {
+                var problems = new List<string>();
+                int errorsBefore = dispatcherErrors.Count;
+                var sw = Stopwatch.StartNew();
+                string? folder = null, main = null;
+                async Task Step(string name, Func<Task> act)
+                {
+                    steps++;
+                    // a watchdog: a step that waits on a window of its own (a question no dialog helper asked) is told,
+                    // and that window closed, so the run goes on and the report says where it stood
+                    var dog = new DispatcherTimer(DispatcherPriority.Send) { Interval = TimeSpan.FromSeconds(15) };
+                    dog.Tick += (_, _) =>
+                    {
+                        foreach (Window w in Application.Current.Windows.OfType<Window>().ToList())
+                        {
+                            if (w == this || !w.IsVisible) continue;
+                            problems.Add(name + " (beklenmeyen pencere): " + w.GetType().Name + " '" + w.Title + "'");
+                            w.Close();
+                        }
+                    };
+                    dog.Start();
+                    try
+                    {
+                        await act();
+                        await Settle();
+                    }
+                    catch (Exception ex)
+                    {
+                        problems.Add(name + ": " + ex.GetType().Name + ": " + ex.Message + " @ " + FirstFrame(ex));
+                    }
+                    finally
+                    {
+                        dog.Stop();
+                    }
+
+                    for (int k = errorsBefore; k < dispatcherErrors.Count; k++) problems.Add(name + " (pencere): " + dispatcherErrors[k]);
+                    errorsBefore = dispatcherErrors.Count;
+                    foreach (var d in dialogs) problems.Add(name + " (soru): " + d);
+                    dialogs.Clear();
+                }
+
+                Task Do(Action a)
+                {
+                    a();
+                    return Task.CompletedTask;
+                }
+
+                await Step("proje oluştur", () => Do(() =>
+                {
+                    string page;
+                    (folder, main, page) = NewProjectWindow.Create(root, t.Key.Replace(':', '-'), t);
+                    OpenProject(folder, main, page);
+                    if (ProjectFolder == null || !string.Equals(Path.GetFullPath(ProjectFolder), Path.GetFullPath(folder), StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidOperationException("gezgin projeyi göstermiyor");
+                }));
+                if (folder == null)
+                {
+                    failed++;
+                    report.AppendLine("HATA  " + t.Key + ": " + string.Join(" | ", problems));
+                    continue;
+                }
+
+                if (main != null && ProjectMap.KindOf(main) == "project")
+                {
+                    // the circuit's views as the explorer lists them; its Montaj when it has one (else that asks first)
+                    bool montaj = ProjectPackage.Load(main).Montaj != null;
+                    foreach (var page in montaj ? new[] { "schematic", "pcb", "code", "assembly" } : new[] { "schematic", "pcb", "code" })
+                        await Step("görünüm " + page, () => Do(() => NavigateStage(page)));
+                }
+                else if (main != null) await Step("dünya", () => Do(() => Navigate("world")));
+
+                string? circuit = null, part = null, world = null;
+                await Step("yeni devre", () => Do(() => circuit = AddAndFind("project")));
+                await Step("yeni parça", () => Do(() => part = AddAndFind("model")));
+                await Step("yeni dünya", () => Do(() => world = AddAndFind("world")));
+
+                // the project's circuit (the template's, else the one added) placed in the added world as a robot
+                string? robotSource = main != null && ProjectMap.KindOf(main) == "project" ? main : circuit;
+                if (robotSource != null && world != null)
+                    await Step("robot dünyaya", () => Do(() =>
+                    {
+                        CloseAllDocuments();
+                        var w = WorldDocument.Load(world);
+                        var source = WorldRobots.SourceOf(ProjectPackage.Load(robotSource), W.Library, robotSource);
+                        WorldRobots.Place(w, source.Montaj, robotSource, new WorldPose { X = 0.2 }, null, source.Hash);
+                        w.Save(world);
+                    }));
+
+                if (robotSource != null)
+                    await Step("devreyi yeniden adlandır", () => Do(() =>
+                    {
+                        string to = RenameDocument(robotSource, "Ana kart") ?? throw new InvalidOperationException("adlandırılamadı");
+                        if (File.Exists(robotSource) || !File.Exists(to)) throw new InvalidOperationException("dosya taşınmadı");
+                        if (ProjectPackage.Load(to).Schematic.Title != "Ana kart") throw new InvalidOperationException("başlığı değişmedi");
+                        if (world != null && WorldDocument.Load(world).Robots is { Count: > 0 } robots)
+                        {
+                            if (!robots.All(r => string.Equals(Path.GetFullPath(r.SourcePath), Path.GetFullPath(to), StringComparison.OrdinalIgnoreCase)))
+                                throw new InvalidOperationException("dünya robotu eski adla arıyor");
+                            if (WorldRobots.StateOf(robots[0], W.Library, out _) != RobotLinkState.UpToDate)
+                                throw new InvalidOperationException("dünyadaki robot güncel değil: " + WorldRobots.StateOf(robots[0], W.Library, out _));
+                        }
+
+                        if (main == robotSource) main = to;
+                        if (circuit == robotSource) circuit = to;
+                    }));
+
+                string? keep = main ?? circuit;
+                if (keep != null)
+                {
+                    await Step("çoğalt ve sil", () => Do(() =>
+                    {
+                        string copy = ProjectActions.Duplicate(keep);
+                        if (!File.Exists(copy)) throw new InvalidOperationException("kopya yok");
+                        ProjectActions.Delete(copy);
+                        if (File.Exists(copy)) throw new InvalidOperationException("kopya silinmedi");
+                    }));
+                    string export = Path.Combine(exports, t.Key.Replace(':', '-') + Path.GetExtension(keep));
+                    await Step("dışa aktar", () => Do(() => File.Copy(keep, export, overwrite: true)));
+                    if (previousExport != null)
+                    {
+                        string from = previousExport;
+                        await Step("içe aktar", () => Do(() =>
+                        {
+                            var made = ProjectActions.Import(folder, new[] { from });
+                            if (made.Count != 1) throw new InvalidOperationException("içe aktarılmadı");
+                            OpenFile(made[0]);
+                        }));
+                    }
+
+                    previousExport = export;
+                }
+
+                // everything in the project opened once more, then closed
+                await Step("hepsini aç", async () =>
+                {
+                    foreach (var e in ProjectMap.Scan(folder, PartLibrary.Default))
+                    {
+                        if (e.Unreadable) throw new InvalidOperationException("okunamadı: " + Path.GetFileName(e.Path));
+                        OpenFile(e.Path);
+                        await Settle();
+                    }
+                });
+                await Step("kapat", () => Do(CloseAllDocuments));
+                if (part == null && problems.Count == 0) problems.Add("parça eklenmedi");
+                if (problems.Count > 0) failed++;
+                report.AppendLine((problems.Count == 0 ? "ok    " : "HATA  ") + t.Key + $" ({sw.Elapsed.TotalSeconds:0.0} s)" + (problems.Count > 0 ? ": " + string.Join(" | ", problems) : string.Empty));
+                previousFolder = folder;
+                File.WriteAllText(reportPath, report.ToString());   // as it goes: a hang shows how far it got
+            }
+
+            Application.Current.DispatcherUnhandledException -= OnError;
+            Dialog.Unanswered = null;
+            report.AppendLine($"sonuç: {templates.Count} proje, {steps} adım, {failed} hatalı proje, {watch.Elapsed.TotalSeconds:0} s");
+            File.WriteAllText(reportPath, report.ToString());
+            try
+            {
+                Directory.Delete(root, true);
+            }
+            catch (IOException)
+            {
+                // a file still held: the next run clears it
+            }
+
+            return failed;
+        }
+
+        /// <summary>Adds a document of a kind to the project as its Yeni ekle does; the new file's path.</summary>
+        private string AddAndFind(string kind)
+        {
+            string folder = ProjectFolder ?? throw new InvalidOperationException("proje yok");
+            var before = new HashSet<string>(Directory.GetFiles(folder), StringComparer.OrdinalIgnoreCase);
+            AddToProject(kind);
+            var made = Directory.GetFiles(folder).Where(f => !before.Contains(f)).ToList();
+            if (made.Count != 1) throw new InvalidOperationException(made.Count + " dosya oluştu");
+            if (!string.Equals(ExplorerActivePath() is { } open ? Path.GetFullPath(open) : null, Path.GetFullPath(made[0]), StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("eklenen belge açılmadı");
+            return made[0];
+        }
+
+        private void CloseAllDocuments()
+        {
+            foreach (var d in W.Documents.ToList())
+            {
+                if (W.Documents.Count <= 1) break;
+                W.Close(d);
+            }
+        }
+
+        /// <summary>
+        /// Lets the window draw and settle (the layout, the pages' own deferred work); bounded in time: a 3D page draws every
+        /// frame and is never idle.
+        /// </summary>
+        private async Task Settle()
+        {
+            await Dispatcher.Yield(DispatcherPriority.Background);
+            await Task.WhenAny(Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ContextIdle).Task, Task.Delay(400));
+        }
+
+        private static string FirstFrame(Exception ex)
+        {
+            var line = (ex.StackTrace ?? string.Empty).Split('\n').Select(l => l.Trim()).FirstOrDefault(l => l.Contains("RobotWin", StringComparison.Ordinal));
+            return line ?? string.Empty;
+        }
+    }
+}

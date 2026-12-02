@@ -74,8 +74,12 @@ namespace RobotWin.Studio
 
         private void FileMenu(MenuItem m)
         {
-            m.Items.Add(Item("Yeni devre / kart", "Ctrl+N", () => NewProject()));
-            m.Items.Add(Item("Yeni dünya", "Ctrl+Shift+N", () => NewWorld()));
+            m.Items.Add(Item("Yeni proje…", "Ctrl+N", () => NewProject()));
+            m.Items.Add(Item("Proje aç…", null, () => OpenProjectFolder()));
+            m.Items.Add(Item("Projeye yeni devre ve kart ekle", null, () => AddToProject("project")));
+            m.Items.Add(Item("Projeye yeni parça ekle", null, () => AddToProject("model")));
+            m.Items.Add(Item("Projeye yeni dünya ekle", "Ctrl+Shift+N", () => AddToProject("world")));
+            m.Items.Add(Item("Projeye içe aktar…", null, () => ImportIntoProject()));
             m.Items.Add(Item("Yeni 3D model", null, () => Navigate("model")));
             var templates = Sub("Dünya şablonundan");
             foreach (var t in Examples.WorldTemplates.All)

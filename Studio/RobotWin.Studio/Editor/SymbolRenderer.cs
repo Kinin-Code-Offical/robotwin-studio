@@ -127,9 +127,10 @@ namespace RobotWin.Studio.Editor
                 Scale = scale,
                 Ink = inkBrush,
                 Fill = Brush(fill),
-                Line = Pen(inkBrush, 1.6 / scale),
-                Thin = Pen(inkBrush, 1.1 / scale),
-                Thick = Pen(inkBrush, 2.6 / scale)
+                // [sema-yogunluk] a technical drawing's line weights: a symbol's outline 1.25 px, its fine detail 0.9, a plate 2
+                Line = Pen(inkBrush, 1.25 / scale),
+                Thin = Pen(inkBrush, 0.9 / scale),
+                Thick = Pen(inkBrush, 2.0 / scale)
             };
 
             // Leads from each pin tip towards the body.

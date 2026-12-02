@@ -1,14 +1,17 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Windows;
 using RobotWin.Studio.Shell;
 
 namespace RobotWin.Studio
 {
     /// <summary>
-    /// [l11] The project explorer, the left panel (Shell/ProjectExplorer.cs): the title bar's sidebar button and Ctrl+B
-    /// show or hide it (kept between sessions); folded on a narrow window and in focus mode. The editors are in the title
-    /// bar (Shell/ModeBar.cs).
+    /// [l11] [proje] The project explorer, the left panel (Shell/ProjectExplorer.cs) and the way round a project: the title
+    /// bar's sidebar button and Ctrl+B show or hide it (kept between sessions); folded on a narrow window and in focus mode.
+    /// A project is a folder: Yeni proje makes one from a template, Proje aç opens one, and its documents are added,
+    /// renamed, duplicated, exported, imported and deleted here (Shell/ProjectActions.cs). The project open last comes back
+    /// at the next start.
     /// </summary>
     public partial class MainWindow
     {
@@ -21,7 +24,208 @@ namespace RobotWin.Studio
             _explorer.CloseRequested += () => SetExplorerShown(false);
             ExplorerHost.Child = _explorer;
             Command("view.explorer", "Görünüm", "Proje gezgini", "Ctrl+B", () => SetExplorerShown(ExplorerHost.Visibility != Visibility.Visible));
+            // [proje] the project open last, as it was left
+            if (!Unattended.Active && AppSettings.Current.LastProject is { Length: > 0 } last && Directory.Exists(last)) _explorer.SetProject(last);
             FollowExplorer();
+        }
+
+        /// <summary>[proje] What a guide points at for an editor: the open circuit's view in the explorer (or the title bar's tool).</summary>
+        private FrameworkElement? StageTarget(string page) => _explorer?.PageRow(page) ?? Rail.StageElement(page);
+
+        /// <summary>[proje] The project's folder, or null.</summary>
+        public string? ProjectFolder => _explorer?.ProjectFolder;
+
+        /// <summary>[proje] Yeni proje: a name, a place and a template; the project made opens (<paramref name="template"/> chosen).</summary>
+        public void NewProjectDialog(string? template = null)
+        {
+            var dlg = new NewProjectWindow(this, template);
+            if (dlg.ShowDialog() != true || dlg.Folder == null) return;
+            OpenProject(dlg.Folder, dlg.MainDocument, dlg.Page);
+        }
+
+        /// <summary>[proje] Proje aç: a project's folder picked and shown.</summary>
+        public void OpenProjectFolder()
+        {
+            var dlg = new Microsoft.Win32.OpenFolderDialog { Title = Lang.T("Proje aç (projenin klasörü)") };
+            string root = AppSettings.Current.ProjectsFolder is { Length: > 0 } f ? f : ProjectActions.DefaultRoot;
+            if (Directory.Exists(root)) dlg.InitialDirectory = root;
+            if (dlg.ShowDialog(this) != true) return;
+            OpenProject(dlg.FolderName, null);
+        }
+
+        /// <summary>[proje] Shows a project and opens its main document (if any) on <paramref name="page"/>.</summary>
+        public void OpenProject(string folder, string? main, string page = "schematic")
+        {
+            _explorer?.SetProject(folder);
+            if (!Unattended.Active)
+            {
+                AppSettings.Current.LastProject = Path.GetFullPath(folder);
+                AppSettings.Current.Save();
+            }
+
+            SetExplorerShown(true, save: false);
+            if (main != null && File.Exists(main))
+            {
+                OpenFile(main);
+                if (page == "assembly") OpenProjectAssembly(ask: false);   // a robot template's Montaj is ready: nothing to ask
+                else if (page != "schematic" && page != "world") NavigateStage(page);
+            }
+            else
+            {
+                Navigate("home");
+                W.Status = Lang.T("Proje açıldı") + ": " + Path.GetFileName(folder.TrimEnd(Path.DirectorySeparatorChar));
+            }
+        }
+
+        /// <summary>[proje] Yeni ekle: a new document of <paramref name="kind"/> saved in the project and opened (no project: one is made first).</summary>
+        public void AddToProject(string kind)
+        {
+            if (ProjectFolder is not { } folder)
+            {
+                NewProjectDialog();
+                if (ProjectFolder is not { } made) return;
+                folder = made;
+            }
+
+            try
+            {
+                string path = ProjectActions.Create(folder, kind);
+                _ = _explorer?.Rescan();
+                OpenFile(path);
+                W.Status = Lang.T("Projeye eklendi") + ": " + Path.GetFileName(path);
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException)
+            {
+                Dialog.Show(this, Lang.T("Belge eklenemedi"), ex.Message, Lang.T("Tamam"));
+            }
+        }
+
+        /// <summary>[proje] İçe aktar: documents from another project copied into this one (a name taken gets a number).</summary>
+        public void ImportIntoProject()
+        {
+            if (ProjectFolder is not { } folder) return;
+            var dlg = new Microsoft.Win32.OpenFileDialog { Title = Lang.T("Projeye içe aktar"), Filter = ProjectActions.Filter, Multiselect = true };
+            if (dlg.ShowDialog(this) != true) return;
+            ImportFiles(dlg.FileNames);
+        }
+
+        /// <summary>[proje] Documents copied into the project (from the import dialog or dropped on the explorer).</summary>
+        public void ImportFiles(string[] files)
+        {
+            if (ProjectFolder is not { } folder) return;
+            try
+            {
+                var made = ProjectActions.Import(folder, files);
+                _ = _explorer?.Rescan();
+                W.Status = made.Count == 0 ? Lang.T("İçe aktarılacak yeni belge yok (zaten projede)")
+                    : string.Format(System.Globalization.CultureInfo.CurrentCulture, Lang.T("{0} belge içe aktarıldı"), made.Count) + ": " + string.Join(", ", made.Select(Path.GetFileName));
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                Dialog.Show(this, Lang.T("İçe aktarılamadı"), ex.Message, Lang.T("Tamam"));
+            }
+        }
+
+        /// <summary>[proje] Renames a document (its file and title; the project's worlds follow it). An open one with unsaved changes is saved first.</summary>
+        public void RenameDocument(string path)
+        {
+            var open = W.FindOpen(path);
+            if (open is { IsDirty: true })
+            {
+                Dialog.Show(this, Lang.T("Önce kaydedin"), Lang.T("Bu belgede kaydedilmemiş değişiklik var; yeniden adlandırmadan önce kaydedin."), Lang.T("Tamam"));
+                return;
+            }
+
+            string? name = Dialog.Prompt(this, Lang.T("Yeniden adlandır"), Lang.T("Belgenin yeni adı"), Path.GetFileNameWithoutExtension(path));
+            if (name == null) return;
+            RenameDocument(path, name);
+        }
+
+        /// <summary>[proje] Renames a document to <paramref name="name"/> (its file, its title, the worlds that use it); the new path, or null.</summary>
+        public string? RenameDocument(string path, string name)
+        {
+            var open = W.FindOpen(path);
+            try
+            {
+                string to = ProjectActions.Rename(path, name, ProjectFolder ?? Path.GetDirectoryName(path)!);
+                if (open != null)
+                {
+                    open.FilePath = to;
+                    if (open.Kind == DocumentKind.Design && open == W.ActiveDocument) W.Project.Schematic.Title = Path.GetFileNameWithoutExtension(to);
+                }
+
+                _ = _explorer?.Rescan();
+                FollowExplorer();
+                W.Status = Lang.T("Yeniden adlandırıldı") + ": " + Path.GetFileName(to);
+                return to;
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is InvalidDataException || ex is System.Text.Json.JsonException)
+            {
+                if (Unattended.Active) throw;
+                Dialog.Show(this, Lang.T("Yeniden adlandırılamadı"), ex.Message, Lang.T("Tamam"));
+                return null;
+            }
+        }
+
+        /// <summary>[proje] A copy of a document beside it, opened.</summary>
+        public void DuplicateDocument(string path)
+        {
+            try
+            {
+                string copy = ProjectActions.Duplicate(path);
+                _ = _explorer?.Rescan();
+                W.Status = Lang.T("Çoğaltıldı") + ": " + Path.GetFileName(copy);
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is InvalidDataException || ex is System.Text.Json.JsonException)
+            {
+                Dialog.Show(this, Lang.T("Çoğaltılamadı"), ex.Message, Lang.T("Tamam"));
+            }
+        }
+
+        /// <summary>[proje] Dışa aktar: a copy of a document to a file elsewhere (another project imports it from there).</summary>
+        public void ExportDocument(string path)
+        {
+            string ext = Path.GetExtension(path);
+            var dlg = new Microsoft.Win32.SaveFileDialog
+            {
+                Title = Lang.T("Dışa aktar"), FileName = Path.GetFileName(path), DefaultExt = ext,
+                Filter = Lang.Filter("RobotWin belgesi|*" + ext),
+            };
+            if (dlg.ShowDialog(this) != true) return;
+            try
+            {
+                if (W.FindOpen(path) is { IsDirty: true } open && open == W.ActiveDocument) W.Save(path);   // what is on screen is what goes
+                File.Copy(path, dlg.FileName, overwrite: true);
+                W.Status = Lang.T("Dışa aktarıldı") + ": " + dlg.FileName;
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                Dialog.Show(this, Lang.T("Dışa aktarılamadı"), ex.Message, Lang.T("Tamam"));
+            }
+        }
+
+        /// <summary>[proje] Sil: a document to the recycle bin (closed first if open), after asking.</summary>
+        public void DeleteDocument(string path)
+        {
+            string name = Path.GetFileName(path);
+            if (Dialog.Show(this, Lang.T("Belge silinsin mi?"), string.Format(System.Globalization.CultureInfo.CurrentCulture, Lang.T("{0} geri dönüşüm kutusuna gider; oradan geri alınabilir. Onu kullanan dünyalar kendi kopyalarıyla açılmaya devam eder."), name),
+                    Lang.T("Sil"), Lang.T("Vazgeç")) != 0) return;
+            if (W.FindOpen(path) is { } open)
+            {
+                CloseTab(open);
+                if (W.FindOpen(path) != null) return;   // the user kept it open (unsaved changes)
+            }
+
+            try
+            {
+                ProjectActions.Delete(path);
+                _ = _explorer?.Rescan();
+                W.Status = Lang.T("Silindi") + ": " + name;
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is OperationCanceledException)
+            {
+                Dialog.Show(this, Lang.T("Silinemedi"), ex.Message, Lang.T("Tamam"));
+            }
         }
 
         /// <summary>The document the explorer marks and whose folder it shows: the Parça page's model there, else the open tab's file (a Montaj's project).</summary>
@@ -36,8 +240,12 @@ namespace RobotWin.Studio
         private void FollowExplorer()
         {
             if (_explorer == null) return;
-            if (Unattended.Active && !_explorerSnapshot) return;   // a snapshot shows it only when asked (--fault explorer)
-            if (!_explorerSnapshot) _explorer.Follow(ExplorerActivePath());
+            if (Unattended.Active && !_explorerSnapshot && !_journeying) return;   // a snapshot shows it only when asked (--fault explorer)
+            if (!_explorerSnapshot)
+            {
+                _explorer.Follow(ExplorerActivePath());
+                _explorer.PageShown();   // [proje] the open circuit's view marked
+            }
             // the left panel: shown as the setting says (with nothing saved yet it offers a new project or opening one)
             bool show = _explorerSnapshot || (AppSettings.Current.ExplorerShown && !_explorerFolded && !_focusMode);
             var v = show ? Visibility.Visible : Visibility.Collapsed;
@@ -67,14 +275,25 @@ namespace RobotWin.Studio
         }
 
         private bool _explorerSnapshot;
+        private bool _journeying;   // [proje] --journeys: the explorer works as for a user
 
         /// <summary>[l11] File → Open's dialog (the explorer's start when nothing is saved yet).</summary>
         public void OpenWithDialog() => OnOpen(this, new RoutedEventArgs());
 
+        /// <summary>[snapshot] --fault new-project: the Yeni proje dialog open with a world template chosen.</summary>
+        private void SnapshotNewProject()
+        {
+            var w = new NewProjectWindow(this, "world:servo-arm");
+            w.Show();
+            w.UpdateLayout();
+            App.SnapshotTarget = w.Content as FrameworkElement;
+        }
+
         /// <summary>[snapshot] --fault explorer: a folder with two robot projects, a part and a world holding both robots, one of them changed since.</summary>
         private void SnapshotExplorer()
         {
-            string dir = Path.Combine(Path.GetTempPath(), "rw-explorer-snapshot");
+            // a project's own name in the picture (the explorer shows the folder's name as the project's)
+            string dir = Path.Combine(Path.GetTempPath(), "rw-snapshots", "Depo robotları");
             try
             {
                 if (Directory.Exists(dir)) Directory.Delete(dir, true);

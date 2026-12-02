@@ -224,6 +224,24 @@ namespace RobotWin.Studio.Pages
             LibraryCount.Text = items.Count.ToString(CultureInfo.InvariantCulture);
         }
 
+        /// <summary>
+        /// [onizleme] A part's row in the list: its symbol large, its category path, its description and its values in the
+        /// hover preview, the row itself one line.
+        /// </summary>
+        private void OnPartRowLoaded(object sender, RoutedEventArgs e)
+        {
+            if (sender is not FrameworkElement row || row.Tag is "preview") return;
+            row.Tag = "preview";
+            RobotWin.Studio.Shell.HoverPreview.Attach(row, () =>
+            {
+                if (row.DataContext is not RobotTwin.CoreSim.Design.PartPreset p) return null;
+                var symbol = new RobotWin.Studio.Editor.SymbolPreview { PresetId = p.Id, Width = 150, Height = 96, Margin = new Thickness(8) };
+                var facts = new List<(string, string)> { (RobotWin.Studio.Shell.Lang.T("Kategori"), RobotTwin.CoreSim.Design.PartCategories.PathOf(p)) };
+                foreach (var kv in p.Parameters.Take(6)) facts.Add((kv.Key, kv.Value));
+                return RobotWin.Studio.Shell.HoverPreview.Card(p.Name, p.Description, facts, symbol);
+            });
+        }
+
         private void OnPartPicked(object sender, SelectionChangedEventArgs e)
         {
         }

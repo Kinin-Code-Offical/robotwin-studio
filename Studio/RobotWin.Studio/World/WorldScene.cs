@@ -385,7 +385,110 @@ namespace RobotWin.Studio.World
             SelectionChanged?.Invoke(id);
         }
 
-        /// <summary>Moves the camera so every object is in view.</summary>
+        /// <summary>
+        /// [kapak] The world as a template's cover, off screen: laid out at <paramref name="width"/> × <paramref name="height"/>,
+        /// framed on what the template is about (<see cref="FrameSubject"/>) from a three-quarter view, drawn on the GPU (null: no
+        /// GPU picture).
+        /// </summary>
+        public System.Windows.Media.Imaging.BitmapSource? RenderCover(int width, int height, Color background)
+        {
+            if (World == null || World.Objects.Count == 0) return null;
+            Measure(new Size(width, height));
+            Arrange(new Rect(0, 0, width, height));
+            UpdateLayout();
+            _yaw = 0.95;
+            _pitch = 0.5;
+            FrameSubject();
+            return RobotWin.Studio.Render.GpuSnapshot.Draw(_view, width, height, background);
+        }
+
+        /// <summary>
+        /// [kapak] The camera on what a scene is about rather than on all of it: a floor, a table top or a sheet (a slab far
+        /// wider than it is thick) stays in the picture but does not set the frame, nor does a part lying far from where the
+        /// others stand (an LED at the end of a long wire); the rest is fitted to the view, its projection centred and filling
+        /// it to a small margin, so the board, the robot, the machine fill the picture instead of floating in it.
+        /// </summary>
+        public void FrameSubject()
+        {
+            var boxes = new List<Rect3D>();
+            foreach (var it in _items.Values)
+                if (it.Visual.Content.Bounds is { IsEmpty: false } bb) boxes.Add(it.Visual.Transform.TransformBounds(bb));
+            static bool Slab(Rect3D r) => Math.Max(r.SizeX, r.SizeY) > 0.25 && r.SizeZ < 0.06 * Math.Max(r.SizeX, r.SizeY);
+            static Point3D Mid(Rect3D r) => new Point3D(r.X + r.SizeX / 2, r.Y + r.SizeY / 2, r.Z + r.SizeZ / 2);
+            var standing = boxes.Where(r => !Slab(r)).ToList();
+            if (standing.Count == 0) standing = boxes;
+            if (standing.Count == 0 || ActualWidth < 20 || ActualHeight < 20)
+            {
+                FrameAll();
+                return;
+            }
+
+            // where the parts stand: the median point; a part more than three times the median distance from it is left out
+            static double Median(IEnumerable<double> xs)
+            {
+                var s = xs.OrderBy(x => x).ToList();
+                return s.Count % 2 == 1 ? s[s.Count / 2] : (s[s.Count / 2 - 1] + s[s.Count / 2]) / 2;
+            }
+
+            var centre = new Point3D(Median(standing.Select(r => Mid(r).X)), Median(standing.Select(r => Mid(r).Y)), Median(standing.Select(r => Mid(r).Z)));
+            double typical = Median(standing.Select(r => (Mid(r) - centre).Length));
+            var kept = standing.Where(r => standing.Count < 3 || (Mid(r) - centre).Length <= 3 * typical + 1e-6).ToList();
+            if (kept.Count == 0) kept.Add(standing[0]);
+            var core = Rect3D.Empty;
+            foreach (var r in kept) core.Union(r);
+
+            // each part's own corners, not the corners of the box round them all: an empty corner of the table is not fitted
+            var corners = new List<Point3D>(8 * kept.Count);
+            foreach (var r in kept)
+                for (int i = 0; i < 8; i++)
+                    corners.Add(new Point3D(r.X + ((i & 1) != 0 ? r.SizeX : 0), r.Y + ((i & 2) != 0 ? r.SizeY : 0), r.Z + ((i & 4) != 0 ? r.SizeZ : 0)));
+            double w = ActualWidth, h = ActualHeight, margin = 0.06 * Math.Min(w, h);
+            Rect Spread()
+            {
+                var rect = Rect.Empty;
+                foreach (var c in corners)
+                {
+                    var (s, _, visible) = Project(c);
+                    if (!visible) return new Rect(-1e6, -1e6, 2e6, 2e6);
+                    rect.Union(s);
+                }
+
+                return rect;
+            }
+
+            bool Fits() => Spread() is var r && r.Left >= margin && r.Top >= margin && r.Right <= w - margin && r.Bottom <= h - margin;
+            _target = Mid(core);
+            for (int round = 0; round < 3; round++)
+            {
+                // the nearest distance at which it all fits, then its projection centred
+                double lo = 0.02, hi = Math.Max(0.3, (core.SizeX + core.SizeY + core.SizeZ) * 4);
+                _distance = hi;
+                UpdateCamera();
+                for (int k = 0; k < 40; k++)
+                {
+                    _distance = (lo + hi) / 2;
+                    UpdateCamera();
+                    if (Fits()) hi = _distance;
+                    else lo = _distance;
+                }
+
+                _distance = hi;
+                UpdateCamera();
+                var spread = Spread();
+                double dx = (spread.Left + spread.Right) / 2 - w / 2, dy = (spread.Top + spread.Bottom) / 2 - h / 2;
+                if (Math.Abs(dx) < 1 && Math.Abs(dy) < 1) break;
+                var look = _camera.LookDirection;
+                look.Normalize();
+                var right = Vector3D.CrossProduct(look, _camera.UpDirection);
+                right.Normalize();
+                var up = Vector3D.CrossProduct(right, look);
+                double f = w / 2 / Math.Tan(_camera.FieldOfView * Math.PI / 360);
+                _target += right * (dx * _distance / f) - up * (dy * _distance / f);
+            }
+
+            UpdateCamera();
+        }
+
         /// <summary>
         /// [home] The world as a picture for its file: every object framed from a three-quarter view (front left, from above),
         /// on a clear background (the start page puts its own sky behind it). The view on screen does not move.
@@ -417,6 +520,7 @@ namespace RobotWin.Studio.World
             }
         }
 
+        /// <summary>Moves the camera so every object is in view.</summary>
         public void FrameAll()
         {
             if (World == null || World.Objects.Count == 0)

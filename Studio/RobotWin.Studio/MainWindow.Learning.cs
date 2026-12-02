@@ -145,7 +145,7 @@ namespace RobotWin.Studio
 
         private GuideStep GuidePage(string page, string title, string text) => new GuideStep
         {
-            Title = title, Text = text, DoText = "Geç", Do = () => Navigate(page), Done = () => _current == page, Target = () => Rail.StageElement(page)
+            Title = title, Text = text, DoText = "Geç", Do = () => Navigate(page), Done = () => _current == page, Target = () => StageTarget(page)
         };
 
         /// <summary>The level's own task, and the way on to the next level.</summary>

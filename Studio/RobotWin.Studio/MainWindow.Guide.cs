@@ -195,7 +195,7 @@ namespace RobotWin.Studio
                     }
                 },
                 Done = () => _current == "code" && GuideUno() is { } uno && _code.CurrentTarget?.Key == "w:" + uno.Id,
-                Target = () => Rail.StageElement("code")
+                Target = () => StageTarget("code")
             },
             new GuideStep
             {

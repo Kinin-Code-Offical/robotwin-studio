@@ -4,8 +4,10 @@
              Background="{DynamicResource B.Base}">
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <!-- [home] the window's width used: the examples flow into as many columns as fit, news and shortcuts at the right;
-             past 1680 px the page sits in the middle (it used to stop at 1100 px on the left, an empty band on the right) -->
-        <Grid Margin="72,56,72,48" MaxWidth="1680" HorizontalAlignment="Center">
+             past 1680 px the page sits in the middle (it used to stop at 1100 px on the left, an empty band on the right).
+             Stretched, not centred: a centred grid takes its cards' width, the cards take the grid's, and each pass shrank
+             them a pixel more, for ever (the start page never went idle); held at MaxWidth a stretched grid is centred. -->
+        <Grid Margin="72,56,72,48" MaxWidth="1680">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" MinWidth="520"/>
                 <ColumnDefinition Width="64"/>
@@ -17,9 +19,10 @@
                 <TextBlock Text="RobotWin Studio" Style="{StaticResource Text.Hero}" Margin="0,24,0,0"/>
                 <TextBlock Text="Kartlarını tasarla, dünyaya koy, kablola ve hepsini birlikte gerçek fizikle simüle et." Style="{StaticResource Text.Body}" FontSize="14" Margin="0,8,0,26" TextWrapping="Wrap"/>
                 <StackPanel Orientation="Horizontal">
-                    <Button Style="{StaticResource Btn.Primary}" Content="Yeni dünya" Padding="16,7" Click="OnNewWorld"/>
-                    <Button Content="Yeni devre / kart" Padding="16,7" Margin="8,0,0,0" Click="OnNew"/>
-                    <Button Content="Aç…" Padding="16,7" Margin="8,0,0,0" Click="OnOpen"/>
+                    <!-- [proje] a project is the way in: made from a template, or opened; its documents are added in the explorer -->
+                    <Button Style="{StaticResource Btn.Primary}" Content="Yeni proje" Padding="16,7" Click="OnNew"/>
+                    <Button Content="Proje aç…" Padding="16,7" Margin="8,0,0,0" Click="OnOpenProject"/>
+                    <Button Content="Belge aç…" Padding="16,7" Margin="8,0,0,0" Click="OnOpen"/>
                 </StackPanel>
                 <Button HorizontalAlignment="Left" Margin="0,12,0,0" Padding="14,7" Click="OnGuide"
                         ToolTip="Hazır servo kolu aç, Arduino kodunu değiştir, hareketi izle, akımı ölç, kaydet: her adımda neye basacağınız gösterilir">
@@ -33,13 +36,11 @@
                 <TextBlock x:Name="RecentEmpty" Text="Henüz kaydedilmiş bir proje yok." Style="{StaticResource Text.Caption}"/>
 
                 <!-- [examples] the examples as cards first (Pages/HomePage.Examples.cs), the world templates under them -->
-                <TextBlock Text="Devre ve robot örnekleri" Style="{StaticResource Text.Overline}" Margin="0,40,0,6"/>
+                <TextBlock Text="Şablondan yeni proje: devre ve robot" Style="{StaticResource Text.Overline}" Margin="0,40,0,6"/>
                 <WrapPanel x:Name="ExampleList" Margin="0,8,0,0"/>
 
-                <TextBlock Text="Dünyalar" Style="{StaticResource Text.Overline}" Margin="0,30,0,6"/>
-                <Border BorderBrush="{DynamicResource B.Border}" BorderThickness="0,1,0,0">
-                    <StackPanel x:Name="WorldList"/>
-                </Border>
+                <TextBlock Text="Şablondan yeni proje: dünya" Style="{StaticResource Text.Overline}" Margin="0,30,0,6"/>
+                <WrapPanel x:Name="WorldList" Margin="0,8,0,0"/>
 
             </StackPanel>
 
