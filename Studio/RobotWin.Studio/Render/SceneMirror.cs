@@ -34,8 +34,10 @@ namespace RobotWin.Studio.Render
     /// <summary>A material as the renderer shades it: physically based (base colour, roughness, metalness, emission).</summary>
     internal readonly struct PbrMaterial
     {
-        public PbrMaterial(Vector4 baseColor, TextureMap? albedo, Vector3 emissive, TextureMap? glow, Vector3 glowTint, float roughness, float metallic, bool unlit, Vector4 overlay, float ior = 0, float thickness = 0)
+        public PbrMaterial(Vector4 baseColor, TextureMap? albedo, Vector3 emissive, TextureMap? glow, Vector3 glowTint, float roughness, float metallic, bool unlit, Vector4 overlay, float ior = 0, float thickness = 0, TextureMap? relief = null, Vector2 reliefAmount = default)
         {
+            Relief = relief;
+            ReliefAmount = reliefAmount;
             Ior = ior;
             Thickness = thickness;
             BaseColor = baseColor;
@@ -73,6 +75,12 @@ namespace RobotWin.Studio.Render
 
         /// <summary>[optics] How far light goes through it (m; its wall), or 0: across its smallest size.</summary>
         public float Thickness { get; }
+
+        /// <summary>[pbr] Its relief (a normal map, mapped as its picture), or null.</summary>
+        public TextureMap? Relief { get; }
+
+        /// <summary>[pbr] How strongly the relief tilts the light (x), and how much the roughness follows its height (y).</summary>
+        public Vector2 ReliefAmount { get; }
 
         public bool Transparent => BaseColor.W + Overlay.W * (1 - BaseColor.W) < 0.995f;
     }
@@ -348,8 +356,13 @@ namespace RobotWin.Studio.Render
             bool diffuse = false;
             Vector3 overColor = Vector3.Zero;
             float overAlpha = 0, ior = 0, thickness = 0;
+            float roughnessGiven = 0, metallicGiven = -1;
+            System.Windows.Media.Imaging.BitmapSource? relief = null;
+            Vector2 reliefAmount = default;
             void Take(Material mat)
             {
+                if (Pbr.GetRoughness(mat) is var pr && pr > 0) roughnessGiven = (float)pr;
+                if (Pbr.GetMetallic(mat) is var pm && pm >= 0) metallicGiven = (float)pm;
                 if (Optics.GetIor(mat) is var n && n > 1)
                 {
                     ior = (float)n;
@@ -368,6 +381,12 @@ namespace RobotWin.Studio.Render
                             diffuse = true;
                             baseColor = dc;
                             albedo = dm;
+                            if (Pbr.GetRelief(d) is { } reliefImage)
+                            {
+                                relief = reliefImage;
+                                var amount = Pbr.GetReliefAmount(d);
+                                reliefAmount = new Vector2((float)amount.X, (float)amount.Y);
+                            }
                         }
                         else if (dc.W > 0)
                         {
@@ -429,7 +448,10 @@ namespace RobotWin.Studio.Render
             float specLevel = Math.Max(specular.X, Math.Max(specular.Y, specular.Z));
             float tint = specLevel > 0 ? (specLevel - Math.Min(specular.X, Math.Min(specular.Y, specular.Z))) / specLevel : 0;
             float metallic = specLevel > 0.55f && specularPower >= 30 ? Math.Clamp(0.6f + tint, 0, 1) : 0;
-            return new PbrMaterial(baseColor, albedo, unlit ? Vector3.Zero : emissive, glow, glowTint, roughness, metallic, unlit, new Vector4(overColor, overAlpha), unlit ? 0 : ior, thickness);
+            if (roughnessGiven > 0) roughness = Math.Clamp(roughnessGiven, 0.03f, 1);   // [pbr] measured, not guessed
+            if (metallicGiven >= 0) metallic = Math.Clamp(metallicGiven, 0, 1);
+            TextureMap? reliefMap = relief != null && albedo is { } am ? new TextureMap(relief, am.UvRect, am.Relative, am.Tile) : null;
+            return new PbrMaterial(baseColor, albedo, unlit ? Vector3.Zero : emissive, glow, glowTint, roughness, metallic, unlit, new Vector4(overColor, overAlpha), unlit ? 0 : ior, thickness, unlit ? null : reliefMap, reliefAmount);
         }
 
         private static float LinearToSrgb(float c) => (float)(c <= 0.0031308 ? 12.92 * c : 1.055 * Math.Pow(c, 1 / 2.4) - 0.055);

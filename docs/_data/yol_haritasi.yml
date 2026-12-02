@@ -3370,12 +3370,14 @@ asamalar:
     not: '2 Aralık: merceğin bozulması (Brown–Conrady k1, k2, p1, p2) masaüstü kamerasında görüntüyü büker (parçanın k1, k2 değerleri), başsız ışın kamerasında ışınları büker (fıçı bozulmasında kenar ışınları daha uzağa bakar); başsız kamerada exposure_ms boyunca kamera hareket ederse beş bakışın ortalaması hareket bulanıklığı verir. LensDistortionTests: geri dönüş 1e-9, fıçıda düz çizgi dışa eğilir, duran kamera bulanmaz, yana kayan bulanır.'
   - id: d15-3
     baslik: PBR malzeme sistemi ve gerçekçi teknik malzemeler
-    ayrinti: GGX gölgelendirme var; pürüzlülük ve metallik WPF malzemesinin parlaklığından tahmin ediliyor. PBR malzeme kütüphanesi, normal ve pürüzlülük haritası yok
+    ayrinti: GGX gölgelendirme, yüzeylerin ölçülmüş pürüzlülük ve metalliği, dokularından türetilen normal ve pürüzlülük haritaları var
     alan: Render
     oncelik: P2
-    durum: kismen
+    durum: bitti
     dis: '15.3'
-    kanit: Studio/RobotWin.Studio/Render/SceneMirror.cs:412-417; YOL_HARITASI.md:158
+    tarih: 2026-12-02
+    kanit: Studio/RobotWin.Studio/World/SurfaceLook.cs (Physical, Relief), Studio/RobotWin.Studio/Render/Pbr.cs, Studio/RobotWin.Studio/Render/Shaders.cs (ReliefMap), Studio/RobotWin.Studio/Render/RenderSelfTest.cs (ölçülmüş pürüzlülük, yüzey kabartması)
+    not: '2 Aralık: teknik malzeme kütüphanesi yüzeylere bağlandı. Her yüzeyin ölçülmüş pürüzlülüğü ve metalliği var (mat boya 0,85, parlak boya 0,22, parlatılmış metal 0,10, fırçalanmış metal 0,38, eloksal 0,45, pas 0,90, ahşap 0,68, karbon reçine 0,28, kraft 0,95, kauçuk 0,82, PLA baskı 0,50); parlaklıktan tahmin edilmez. Dokulu yüzeylerin deseninden normal ve pürüzlülük haritası türetilir (açıklık yükseklik): baskı katmanlarının oyukları, fırça çizikleri, ahşap halkaları ışığı büker, oyuklar daha pürüzlü. Ağda teğet olmadığı için çerçeve doku koordinatlarının türevlerinden kurulur. Çizim sınaması: eğik güneş altında baskı katmanlarında parlaklık sapması kabartmayla 3,3''ten 5,9''a.'
   - id: d15-4
     baslik: Gölge, ortam perdelemesi ve kenar yumuşatma
     ayrinti: Üç kademeli yumuşak gölge, 4× MSAA, ACES, kalite profilleri ve ekran uzayında ortam perdelemesi (AO) var

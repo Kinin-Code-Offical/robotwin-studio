@@ -841,7 +841,7 @@ Her nesnenin denetçisinde **Fizik** bölümü:
 **Görünüş ve yüzey** bölümü (gövdeler ve içe aktarılan modeller):
 
 - **Renk:** hazır renk kutularından birine tıklayın, **Renk kodu**na `#RRGGBB` yazın ya da **Malzeme rengi** ile malzemenin kendi rengine dönün.
-- **Yüzey:** mat boya, parlak boya/vernik, parlatılmış metal, fırçalanmış metal, siyah eloksal, oksitli/paslı, ahşap damarı, karbon örgü, kraft kâğıt, kauçuk kaplama, 3B baskı katmanları. Doku gerçek ölçekte çizilir (0,2 mm baskı katmanı, 2×2 dimi karbon örgü…). Yüzey yalnız görüntü değildir: ısıl ışınımı (ε) belirler. Parlatılmış alüminyum (ε 0,05) ısısını çok az ışınımla verir, siyah eloksal (ε 0,85) çok daha hızlı soğur. Isı ağı, soğuma ve ısı kamerası bu değerle hesaplanır. Örnek: **Malzeme ve yüzey vitrini** şablonu.
+- **Yüzey:** mat boya, parlak boya/vernik, parlatılmış metal, fırçalanmış metal, siyah eloksal, oksitli/paslı, ahşap damarı, karbon örgü, kraft kâğıt, kauçuk kaplama, 3B baskı katmanları. Doku gerçek ölçekte çizilir (0,2 mm baskı katmanı, 2×2 dimi karbon örgü…). GPU çizicisinde her yüzeyin ölçülmüş pürüzlülüğü ve metalliği vardır (fırçalanmış metal 0,38 ve metal, parlak boya 0,22, mat boya 0,85), dokusunun deseni de kabartma olarak ışığı büker: baskı katmanlarının oyukları, fırça çizikleri, ahşabın yıllık halkaları ışıkta görünür. Yüzey yalnız görüntü değildir: ısıl ışınımı (ε) belirler. Parlatılmış alüminyum (ε 0,05) ısısını çok az ışınımla verir, siyah eloksal (ε 0,85) çok daha hızlı soğur. Isı ağı, soğuma ve ısı kamerası bu değerle hesaplanır. Örnek: **Malzeme ve yüzey vitrini** şablonu.
 
 ![Malzeme ve yüzey vitrini: ahşap, karbon, fırçalanmış alüminyum, pas, kraft, kauçuk, PLA baskı](../images/world-surfaces.png)
 

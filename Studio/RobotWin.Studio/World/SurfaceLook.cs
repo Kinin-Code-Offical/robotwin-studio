@@ -54,6 +54,78 @@ namespace RobotWin.Studio.World
             _ => (0.12, 40)
         };
 
+        /// <summary>
+        /// [pbr] A finish as measured: its roughness (GGX, α = r²), its metalness, how deep its relief reads and how much
+        /// its roughness follows the relief (a print's layer grooves are rougher than their crests, a rusty pit rougher still).
+        /// </summary>
+        public static (double Roughness, double Metallic, double Relief, double Spread) Physical(string id) => id switch
+        {
+            "mat-boya" => (0.85, 0, 0, 0),
+            "parlak-boya" => (0.22, 0, 0, 0),
+            "parlatilmis" => (0.1, 1, 0, 0),
+            "fircalanmis" => (0.38, 1, 0.35, 0.25),
+            "eloksal" => (0.45, 0.8, 0, 0),
+            "oksitli" => (0.9, 0, 0.8, 0.1),
+            "ahsap" => (0.68, 0, 0.35, 0.2),
+            "kontrplak-kenar" => (0.75, 0, 0.6, 0.15),
+            "karbon" => (0.28, 0, 0.25, 0.2),
+            "kraft" => (0.95, 0, 0.5, 0.05),
+            "kaucuk" => (0.82, 0, 0, 0),
+            "baski" or "baski-ust" => (0.5, 0, 1.0, 0.3),
+            _ => (0, -1, 0, 0)
+        };
+
+        private static readonly Dictionary<string, BitmapSource> Reliefs = new Dictionary<string, BitmapSource>(StringComparer.Ordinal);
+
+        /// <summary>
+        /// [pbr] The finish's relief as a normal map, from its own pattern: the tile's lightness (on white) is its height,
+        /// so a print's dark layer lines are grooves, a brush's streaks scratches, wood's late rings ridges. rgb: the
+        /// surface's tilt (tangent space, +v down the picture), a: the height. Null for a finish without a picture.
+        /// </summary>
+        public static BitmapSource? Relief(string id)
+        {
+            lock (Reliefs)
+            {
+                if (Reliefs.TryGetValue(id, out var cached)) return cached;
+            }
+
+            var tile = Tile(id, Colors.White);
+            if (tile == null) return null;
+            int w = tile.PixelWidth, h = tile.PixelHeight;
+            var src = new byte[w * h * 4];
+            tile.CopyPixels(src, w * 4, 0);
+            var height = new double[w * h];
+            double lo = double.MaxValue, hi = double.MinValue;
+            for (int i = 0; i < w * h; i++)
+            {
+                height[i] = (0.0722 * src[i * 4] + 0.7152 * src[i * 4 + 1] + 0.2126 * src[i * 4 + 2]) / 255;
+                lo = Math.Min(lo, height[i]);
+                hi = Math.Max(hi, height[i]);
+            }
+
+            double span = Math.Max(hi - lo, 1e-6);
+            var px = new byte[w * h * 4];
+            // the steepest slope of the pattern tilts the light by about 45° at a relief of 1
+            const double k = 6;
+            for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                double H(int xx, int yy) => (height[((yy + h) % h) * w + (xx + w) % w] - lo) / span;
+                double dx = (H(x + 1, y) - H(x - 1, y)) * k, dy = (H(x, y + 1) - H(x, y - 1)) * k;
+                double nx = -dx, ny = -dy, len = Math.Sqrt(nx * nx + ny * ny + 1);
+                int o = (y * w + x) * 4;
+                px[o] = (byte)Math.Round((1 / len * 0.5 + 0.5) * 255);
+                px[o + 1] = (byte)Math.Round((ny / len * 0.5 + 0.5) * 255);
+                px[o + 2] = (byte)Math.Round((nx / len * 0.5 + 0.5) * 255);
+                px[o + 3] = (byte)Math.Round(H(x, y) * 255);
+            }
+
+            var bmp = BitmapSource.Create(w, h, 96, 96, PixelFormats.Bgra32, null, px, w * 4);
+            bmp.Freeze();
+            lock (Reliefs) Reliefs[id] = bmp;
+            return bmp;
+        }
+
         /// <summary>The surface a material shows when the part has no finish of its own ("" for a plain one).</summary>
         public static string ByMaterial(string? material) => RobotTwin.CoreSim.Mechanics.Materials.Canonical(material) switch
         {
@@ -264,6 +336,7 @@ namespace RobotWin.Studio.World
                 _ => c
             };
 
+            var physical = Physical(id);
             Material made = null!;
             Material Make()
             {
@@ -274,9 +347,24 @@ namespace RobotWin.Studio.World
                     var ib = new ImageBrush(tile) { TileMode = TileMode.Tile, ViewportUnits = BrushMappingMode.Absolute, Viewport = new Rect(0, 0, 1, 1) };
                     RenderOptions.SetBitmapScalingMode(ib, BitmapScalingMode.HighQuality);
                     ib.Freeze();
-                    g.Children.Add(new DiffuseMaterial(ib));
+                    var picture = new DiffuseMaterial(ib);
+                    if (physical.Relief > 0)
+                    {
+                        // [pbr] the pattern's relief, mapped as the picture is
+                        Render.Pbr.SetRelief(picture, Relief(id));
+                        Render.Pbr.SetReliefAmount(picture, new Point(physical.Relief, physical.Spread));
+                    }
+
+                    g.Children.Add(picture);
                 }
                 else g.Children.Add(new DiffuseMaterial(new SolidColorBrush(shown)));
+
+                if (physical.Roughness > 0)
+                {
+                    // [pbr] the finish's measured roughness and metalness, not read off the highlight
+                    Render.Pbr.SetRoughness(g, physical.Roughness);
+                    Render.Pbr.SetMetallic(g, physical.Metallic);
+                }
 
                 if (heat != null) g.Children.Add(heat);
                 if (spec > 0) g.Children.Add(new SpecularMaterial(new SolidColorBrush(Color.FromArgb((byte)(spec * 255), 255, 255, 255)), power));

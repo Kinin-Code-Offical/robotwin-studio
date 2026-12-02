@@ -47,6 +47,7 @@ struct ObjectData
     float4 GlowUv;        // the glowing picture's own mapping
     float4 GlowTint;      // its tint; w: there is one
     float4 Optics;        // x: refractive index (0: light goes through unbent), y: how far light goes through it (m)
+    float4 Relief;        // x: has a relief map, y: how strongly it tilts the light, z: how much the roughness follows its height
 };
 
 StructuredBuffer<ObjectData> Objects : register(t3);
@@ -71,6 +72,7 @@ Texture2D<float>   AoMap        : register(t5);   // how open each pixel is to t
 Texture2DMS<float> SceneDepthMs : register(t6);   // the opaque things' depth, multisampled
 Texture2D<float>   SceneDepth1  : register(t7);   // … or not
 SamplerState LinearClamp : register(s4);
+Texture2D    ReliefMap : register(t8);   // rgb: the surface's tilt (tangent space), a: its height; mapped as the picture
 SamplerComparisonState ShadowCmp : register(s1);
 
 struct VSIn  { float3 Pos : POSITION; float3 Nrm : NORMAL; float2 Uv : TEXCOORD0; uint Object : OBJECT; };
@@ -282,7 +284,31 @@ float4 PS(PSIn i, bool front : SV_IsFrontFace) : SV_TARGET
     float3 n = normalize(i.Nrm);
     if (!front) n = -n;
     float3 v = normalize(CameraPos - i.WorldPos);
-    float a = max(ob.Roughness * ob.Roughness, 0.002);
+    float rough = ob.Roughness;
+    // [pbr] The surface's relief (a print's layer grooves, a brush's scratches, wood's rings) tilts the normal: its frame
+    // comes from how the picture's coordinates run across the face (the mesh has no tangents: the picture is projected
+    // per face), and the roughness follows the height.
+    float3 dp1 = ddx(i.WorldPos), dp2 = ddy(i.WorldPos);
+    float2 duv1 = ddx(i.Uv), duv2 = ddy(i.Uv);
+    if (ob.Relief.x > 0.5)
+    {
+        float4 rm = ReliefMap.SampleGrad(Linear, i.Uv, duv1, duv2);
+        float3 dp2perp = cross(dp2, n), dp1perp = cross(n, dp1);
+        float3 T = dp2perp * duv1.x + dp1perp * duv2.x;
+        float3 B = dp2perp * duv1.y + dp1perp * duv2.y;
+        float m2 = max(dot(T, T), dot(B, B));
+        if (m2 > 1e-30)
+        {
+            float s = rsqrt(m2);
+            float3 tn = float3((rm.xy * 2 - 1) * ob.Relief.y, 1);
+            float3 bent = normalize(tn.x * T * s + tn.y * B * s + tn.z * n);
+            if (dot(bent, v) > 0) n = bent;   // never turned away from the eye
+        }
+
+        rough = saturate(rough * lerp(1 + ob.Relief.z, 1 - ob.Relief.z, rm.a));
+    }
+
+    float a = max(rough * rough, 0.002);
     float3 albedo = base.rgb;
     float3 f0 = lerp(float3(0.04, 0.04, 0.04), albedo, ob.Metallic);
 
@@ -308,8 +334,8 @@ float4 PS(PSIn i, bool front : SV_IsFrontFace) : SV_TARGET
     float nv = saturate(dot(n, v));
     float3 hemi = lerp(GroundColor, SkyColor, n.z * 0.5 + 0.5) * AmbientScale;
     float3 r = reflect(-v, n);
-    float3 hemiSpec = lerp(GroundColor, SkyColor, saturate(lerp(r.z, n.z, ob.Roughness) * 0.5 + 0.5)) * AmbientScale;
-    float4 q = ob.Roughness * float4(-1, -0.0275, -0.572, 0.022) + float4(1, 0.0425, 1.04, -0.04);
+    float3 hemiSpec = lerp(GroundColor, SkyColor, saturate(lerp(r.z, n.z, rough) * 0.5 + 0.5)) * AmbientScale;
+    float4 q = rough * float4(-1, -0.0275, -0.572, 0.022) + float4(1, 0.0425, 1.04, -0.04);
     float a004 = min(q.x * q.x, exp2(-9.28 * nv)) * q.x + q.y;
     float2 ab = float2(-1.04, 1.04) * a004 + q.zw;
     float3 envSpec = f0 * ab.x + ab.y;

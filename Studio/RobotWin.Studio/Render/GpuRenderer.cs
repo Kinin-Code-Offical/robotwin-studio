@@ -52,6 +52,7 @@ namespace RobotWin.Studio.Render
             public Vector4 GlowUv;
             public Vector4 GlowTint;   // w: has a glowing picture
             public Vector4 Optics;     // [optics] x: refractive index (0: not bent), y: how far light goes through it (m)
+            public Vector4 Relief;     // [pbr] x: has a relief map, y: how strongly it tilts the light, z: roughness follows its height
         }
 
         private sealed class GpuMesh
@@ -134,8 +135,8 @@ namespace RobotWin.Studio.Render
         private long[] _orderKey = Array.Empty<long>();
         private (int Start, int Length) _opaqueSeg, _transparentSeg, _glowSeg;
         private readonly (int Start, int Length)[] _cascadeSeg = new (int Start, int Length)[MaxCascades];
-        private ID3D11ShaderResourceView?[] _drawAlbedo = Array.Empty<ID3D11ShaderResourceView?>(), _drawGlow = Array.Empty<ID3D11ShaderResourceView?>();
-        private readonly Dictionary<(ID3D11ShaderResourceView?, ID3D11ShaderResourceView?, bool, bool), int> _looks = new Dictionary<(ID3D11ShaderResourceView?, ID3D11ShaderResourceView?, bool, bool), int>();
+        private ID3D11ShaderResourceView?[] _drawAlbedo = Array.Empty<ID3D11ShaderResourceView?>(), _drawGlow = Array.Empty<ID3D11ShaderResourceView?>(), _drawRelief = Array.Empty<ID3D11ShaderResourceView?>();
+        private readonly Dictionary<(ID3D11ShaderResourceView?, ID3D11ShaderResourceView?, ID3D11ShaderResourceView?, bool, bool), int> _looks = new Dictionary<(ID3D11ShaderResourceView?, ID3D11ShaderResourceView?, ID3D11ShaderResourceView?, bool, bool), int>();
         private int _nextMeshId;
         private ID3D11ShaderResourceView? _objectsView;
         private int _objectCapacity;
@@ -152,7 +153,7 @@ namespace RobotWin.Studio.Render
         /// <summary>Which pass draws a thing.</summary>
         private enum Pass : byte { None, Opaque, Transparent, Glow }
 
-        private const int ObjectStride = 256;
+        private const int ObjectStride = 272;
         private readonly Vector4[] _lampData = new Vector4[1 + 4 * MaxLamps];
         private readonly ID3D11RasterizerState _cullBack, _cullFront, _shadowRaster;
         private readonly ID3D11BlendState _opaque, _alpha, _additive;
@@ -882,6 +883,8 @@ namespace RobotWin.Studio.Render
                 // [instancing] its pictures, looked up once for the frame (the sort and the draw both need them)
                 _drawAlbedo[i] = it.Material.Albedo is { } a && Texture(a.Image) is { } at ? at.View : null;
                 _drawGlow[i] = it.Material.Glow is { } g && Texture(g.Image) is { } gt ? gt.View : null;
+                _drawRelief[i] = it.Material.Relief is { } rm && Texture(rm.Image) is { } rt ? rt.View : null;
+                if (_drawRelief[i] == null) _objectData[i].Relief.X = 0;
                 var w = it.World;
                 float scale = MathF.Sqrt(MathF.Max(new Vector3(w.M11, w.M12, w.M13).LengthSquared(), MathF.Max(new Vector3(w.M21, w.M22, w.M23).LengthSquared(), new Vector3(w.M31, w.M32, w.M33).LengthSquared())));
                 _drawSphere[i] = new Vector4(Vector3.Transform((gm.Min + gm.Max) / 2, w), (gm.Max - gm.Min).Length() / 2 * scale);
@@ -985,6 +988,7 @@ namespace RobotWin.Studio.Render
             Array.Resize(ref _orderKey, cap * (1 + MaxCascades));
             Array.Resize(ref _drawAlbedo, cap);
             Array.Resize(ref _drawGlow, cap);
+            Array.Resize(ref _drawRelief, cap);
             Array.Resize(ref _objectData, cap);
             Array.Resize(ref _drawMesh, cap);
             Array.Resize(ref _drawPass, cap);
@@ -1000,7 +1004,7 @@ namespace RobotWin.Studio.Render
         private GpuMesh? _boundMesh;
         private ID3D11Buffer? _boundIndices;
         private ID3D11RasterizerState? _boundRaster;
-        private ID3D11ShaderResourceView? _boundAlbedo, _boundGlow;
+        private ID3D11ShaderResourceView? _boundAlbedo, _boundGlow, _boundRelief;
         private ID3D11SamplerState? _boundAlbedoSampler, _boundGlowSampler;
 
         private void ResetFilter()
@@ -1008,7 +1012,7 @@ namespace RobotWin.Studio.Render
             _boundMesh = null;
             _boundIndices = null;
             _boundRaster = null;
-            _boundAlbedo = _boundGlow = null;
+            _boundAlbedo = _boundGlow = _boundRelief = null;
             _boundAlbedoSampler = _boundGlowSampler = null;
         }
 
@@ -1024,7 +1028,7 @@ namespace RobotWin.Studio.Render
             int Look(int i)
             {
                 var m = items[i].Material;
-                var key = (_drawAlbedo[i], _drawGlow[i], m.Albedo is { Tile: true }, m.Glow is { Tile: true });
+                var key = (_drawAlbedo[i], _drawGlow[i], _drawRelief[i], m.Albedo is { Tile: true }, m.Glow is { Tile: true });
                 if (!_looks.TryGetValue(key, out int id)) _looks[key] = id = _looks.Count;
                 return id;
             }
@@ -1125,6 +1129,8 @@ namespace RobotWin.Studio.Render
             if (glow != _boundGlow) _ctx.PSSetShaderResource(2, _boundGlow = glow);
             var glowSampler = m.Glow is { Tile: true } ? _wrap : _clamp;
             if (glowSampler != _boundGlowSampler) _ctx.PSSetSampler(2, _boundGlowSampler = glowSampler);
+            var relief = _drawRelief[index] ?? _white;   // [pbr] read with the picture's sampler: it is mapped as the picture is
+            if (relief != _boundRelief) _ctx.PSSetShaderResource(8, _boundRelief = relief);
             Draw(index, at, instances);
         }
 
@@ -1227,6 +1233,7 @@ namespace RobotWin.Studio.Render
                 GlowUv = m.Glow is { } g ? UvTransform(g, gm) : new Vector4(1, 1, 0, 0),
                 GlowTint = new Vector4(m.GlowTint, m.Glow != null ? 1 : 0),
                 Optics = new Vector4(m.Ior, 0, 0, 0),
+                Relief = new Vector4(m.Relief != null ? 1 : 0, m.ReliefAmount.X, m.ReliefAmount.Y, 0),
             };
         }
 

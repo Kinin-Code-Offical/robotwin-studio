@@ -842,7 +842,7 @@ Every object's inspector has a **Physics** section:
 The **Appearance and surface** section, for bodies and imported models:
 
 - **Colour**: click a swatch, type `#RRGGBB` in **Colour code**, or go back to the material's own colour with **Material colour**.
-- **Surface**: matte paint, gloss paint/varnish, polished metal, brushed metal, black anodising, oxidised/rusty, wood grain, carbon twill, kraft paper, rubber coating, 3D-print layers. The texture is drawn at real size (0.2 mm print layers, 2×2 twill carbon…). The finish is not only a look: it sets the thermal emissivity (ε). Polished aluminium (ε 0.05) radiates very little heat, black anodising (ε 0.85) cools much faster. The heat network, cooling and the thermal camera use this value. Example: the **Material and surface showcase** template.
+- **Surface**: matte paint, gloss paint/varnish, polished metal, brushed metal, black anodising, oxidised/rusty, wood grain, carbon twill, kraft paper, rubber coating, 3D-print layers. The texture is drawn at real size (0.2 mm print layers, 2×2 twill carbon…). In the GPU renderer every finish has its measured roughness and metalness (brushed metal 0.38 and metallic, gloss paint 0.22, matte paint 0.85), and its texture's pattern bends the light as relief: a print's layer grooves, a brush's scratches, wood's growth rings show in the light. The finish is not only a look: it sets the thermal emissivity (ε). Polished aluminium (ε 0.05) radiates very little heat, black anodising (ε 0.85) cools much faster. The heat network, cooling and the thermal camera use this value. Example: the **Material and surface showcase** template.
 
 ![Materials and finishes: wood, carbon, brushed aluminium, rust, kraft, rubber, printed PLA](../../images/en/world-surfaces.png)
 

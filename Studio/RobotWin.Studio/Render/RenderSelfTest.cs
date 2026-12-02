@@ -106,6 +106,14 @@ namespace RobotWin.Studio.Render
             var p = System.Numerics.Vector3.Transform(new System.Numerics.Vector3(1, 0, 0), mirror.Items.Single().World);
             check("iç içe dönüşümler", (p - new System.Numerics.Vector3(3, 1, 0)).Length() < 1e-5, $"(1,0,0) → {p}");
 
+            // [pbr] A finish's measured roughness and metalness pass through as given, not read off the highlight.
+            var brushed = Layers(new DiffuseMaterial(Brushes.Silver), new SpecularMaterial(Brushes.White, 10));
+            Pbr.SetRoughness(brushed, 0.38);
+            Pbr.SetMetallic(brushed, 1);
+            mirror.Read(View(Model(Box(0, 0, 0, 0.1, 0.1, 0.1), brushed)));
+            m = mirror.Items.Single().Material;
+            check("ölçülmüş pürüzlülük ve metallik", Math.Abs(m.Roughness - 0.38f) < 1e-4 && m.Metallic == 1, $"pürüzlülük {m.Roughness:0.00}, metallik {m.Metallic:0.00}");
+
             // Lights: the sun, a lamp moved with its group, a spot's cone.
             var lights = new Model3DGroup();
             lights.Children.Add(new DirectionalLight(Colors.White, new Vector3D(0, 0, -1)));
@@ -318,7 +326,49 @@ namespace RobotWin.Studio.Render
                 return Size;
             }
 
-            // 12) [ao] A 10 cm box on a white floor lit mostly by the sky, seen at a slant: the floor at its foot gets less of
+            // 12) [pbr] A printed part's layer lines under a slanting sun: with its relief the grooves catch the light
+            //     differently from the crests, so the picture varies across the lines far more than the colour alone.
+            double Ripple(bool relief)
+            {
+                var print = new Model3DGroup();
+                print.Children.Add(Sun(new Vector3D(0.6, 0, -0.8)));
+                print.Children.Add(new AmbientLight(Color.FromRgb(0x30, 0x30, 0x30)));
+                var tile = RobotWin.Studio.World.SurfaceLook.Tile("baski", Colors.White)!;
+                var ib = new ImageBrush(tile) { TileMode = TileMode.Tile, ViewportUnits = BrushMappingMode.Absolute, Viewport = new System.Windows.Rect(0, 0, 0.02, 0.02) };
+                ib.Freeze();
+                var picture = new DiffuseMaterial(ib);
+                if (relief)
+                {
+                    Pbr.SetRelief(picture, RobotWin.Studio.World.SurfaceLook.Relief("baski"));
+                    Pbr.SetReliefAmount(picture, new System.Windows.Point(1, 0.3));
+                }
+
+                var plate = new MeshGeometry3D
+                {
+                    Positions = new Point3DCollection { new Point3D(-0.02, -0.02, 0), new Point3D(0.02, -0.02, 0), new Point3D(0.02, 0.02, 0), new Point3D(-0.02, 0.02, 0) },
+                    TextureCoordinates = new PointCollection { new System.Windows.Point(0, 0.04), new System.Windows.Point(0.04, 0.04), new System.Windows.Point(0.04, 0), new System.Windows.Point(0, 0) },
+                    TriangleIndices = new Int32Collection { 0, 1, 2, 0, 2, 3 },
+                };
+                print.Children.Add(new GeometryModel3D(plate, Layers(picture, new SpecularMaterial(new SolidColorBrush(Color.FromArgb(0x30, 255, 255, 255)), 25))));
+                var pixels = Draw(print, new GpuRenderer.Camera(new Point3D(0, 0, 0.06), new Vector3D(0, 0, -1), new Vector3D(0, 1, 0), 30, 0.001, 1), Colors.Black);
+                double sum = 0, sum2 = 0;
+                int nn = 0;
+                for (int y = Size / 4; y < 3 * Size / 4; y++)
+                for (int x = Size / 4; x < 3 * Size / 4; x++)
+                {
+                    double l = Luma(At(pixels, x, y));
+                    sum += l;
+                    sum2 += l * l;
+                    nn++;
+                }
+
+                return Math.Sqrt(Math.Max(0, sum2 / nn - sum * sum / nn / nn));
+            }
+
+            double flatRipple = Ripple(false), reliefRipple = Ripple(true);
+            check("yüzey kabartması (normal haritası)", reliefRipple > 1.5 * flatRipple, $"parlaklık sapması: düz {flatRipple:0.0}, kabartmalı {reliefRipple:0.0}");
+
+            // 13) [ao] A 10 cm box on a white floor lit mostly by the sky, seen at a slant: the floor at its foot gets less of
             //     the sky than the open floor beside it (6 mm from it 5 % darker or more, fading out over 2 cm), and only
             //     with ambient occlusion on.
             var foot = new Model3DGroup();
