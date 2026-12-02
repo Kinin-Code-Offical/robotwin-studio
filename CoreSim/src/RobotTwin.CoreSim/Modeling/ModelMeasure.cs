@@ -86,7 +86,10 @@ namespace RobotTwin.CoreSim.Modeling
         /// [mass-props] The report as SolidWorks' Mass Properties dialog writes it (copied to the clipboard): mass, volume,
         /// area, centre of mass, principal axes and moments, the tensor about the centre of mass.
         /// </summary>
-        public string Report(string title, Func<string, string>? translate = null)
+        public string Report(string title, Func<string, string>? translate = null) => Report(title, translate, null);
+
+        /// <summary>The report, its centre of mass and tensor said to be along <paramref name="axes"/> (null: the world's).</summary>
+        public string Report(string title, Func<string, string>? translate, string? axes)
         {
             var t = translate ?? (x => x);
             var c = System.Globalization.CultureInfo.InvariantCulture;
@@ -97,7 +100,7 @@ namespace RobotTwin.CoreSim.Modeling
             b.AppendLine(t("Kütle") + " = " + F(MassG) + " g");
             b.AppendLine(t("Hacim") + " = " + F(VolumeMm3) + " mm³");
             b.AppendLine(t("Yüzey alanı") + " = " + F(AreaMm2) + " mm²");
-            b.AppendLine(t("Ağırlık merkezi") + " (mm): " + V(CenterOfMass));
+            b.AppendLine(axes == null ? t("Ağırlık merkezi") + " (mm): " + V(CenterOfMass) : t("Ağırlık merkezi (mm, " + t(axes) + ")") + ": " + V(CenterOfMass));
             b.AppendLine(t("Asal eksenler ve asal atalet momentleri (g·mm², ağırlık merkezinde)") + ":");
             for (int i = 0; i < 3; i++)
             {
@@ -105,13 +108,33 @@ namespace RobotTwin.CoreSim.Modeling
                 b.AppendLine($"    I{i + 1} = ({V(PrincipalAxes[i], "0.####")})    P{i + 1} = {F(m, "0.##")}");
             }
 
-            b.AppendLine(t("Atalet momentleri (g·mm², ağırlık merkezinde, dünya eksenleri)") + ":");
+            b.AppendLine((axes == null ? t("Atalet momentleri (g·mm², ağırlık merkezinde, dünya eksenleri)") : t("Atalet momentleri (g·mm², ağırlık merkezinde, " + t(axes) + ")")) + ":");
             var I = InertiaGmm2;
             b.AppendLine($"    Lxx = {F(I.M00, "0.##")}    Lxy = {F(I.M01, "0.##")}    Lxz = {F(I.M02, "0.##")}");
             b.AppendLine($"    Lyx = {F(I.M10, "0.##")}    Lyy = {F(I.M11, "0.##")}    Lyz = {F(I.M12, "0.##")}");
             b.AppendLine($"    Lzx = {F(I.M20, "0.##")}    Lzy = {F(I.M21, "0.##")}    Lzz = {F(I.M22, "0.##")}");
             if (!Closed) b.AppendLine(t("Not: ağ kapalı değil; değerler tahmindir."));
             return b.ToString();
+        }
+
+        /// <summary>
+        /// [e-cad-olcum] The same properties in another frame's axes (an object's own, as SolidWorks' "report relative to"):
+        /// the centre of mass measured from the frame's origin along its axes, the tensor and principal axes turned into
+        /// them. Only the frame's turn counts (its scale is taken out of its axes); mass, volume and area stay.
+        /// </summary>
+        public ModelStats InFrame(Affine frame)
+        {
+            var x = new Vec3(frame.M00, frame.M10, frame.M20).Normalized();
+            var y = new Vec3(frame.M01, frame.M11, frame.M21);
+            y = (y - x * y.Dot(x)).Normalized();
+            var z = x.Cross(y);
+            var r = new Mat3(x.X, y.X, z.X, x.Y, y.Y, z.Y, x.Z, y.Z, z.Z);   // the frame's axes as columns
+            var rt = r.Transpose();
+            var copy = (ModelStats)MemberwiseClone();
+            copy.CenterOfMass = rt * (CenterOfMass - frame.Translation);
+            copy.InertiaGmm2 = rt * InertiaGmm2 * r;
+            copy.PrincipalAxes = PrincipalAxes.Select(a => rt * a).ToArray();
+            return copy;
         }
 
         /// <summary>Fills the inertia fields from SI mass properties (the mesh already in world coordinates).</summary>
@@ -194,5 +217,64 @@ namespace RobotTwin.CoreSim.Modeling
 
         /// <summary>Distance between two points (mm) and its axis components.</summary>
         public static (double Distance, Vec3 Delta) Distance(Vec3 a, Vec3 b) => ((b - a).Length, b - a);
+
+        /// <summary>
+        /// [e-cad-olcum] The flat face a picked polygon belongs to, as a CAD measure reads it: the polygons joined to it edge
+        /// to edge that lie in its plane (within <paramref name="angleDeg"/> and a hair of its plane), their area and the
+        /// length of the region's outline (holes included). <paramref name="verts"/> are the mesh's vertices where they are
+        /// (world, mm).
+        /// </summary>
+        public static (int[] Faces, double Area, double Perimeter) PlanarFace(PolyMesh mesh, IReadOnlyList<Vec3> verts, int face, double angleDeg = 0.5)
+        {
+            if (face < 0 || face >= mesh.Faces.Count) return (Array.Empty<int>(), 0, 0);
+            var edges = mesh.EdgeFaces();
+            var n0 = PolyMesh.NewellNormal(mesh.Faces[face], verts).Normalized();
+            var p0 = verts[mesh.Faces[face][0]];
+            double cos = Math.Cos(angleDeg * Math.PI / 180);
+            double size = 0;
+            foreach (int v in mesh.Faces[face]) size = Math.Max(size, (verts[v] - p0).Length);
+            double tol = Math.Max(1e-6, size * 1e-4);
+            bool InPlane(int f)
+            {
+                var n = PolyMesh.NewellNormal(mesh.Faces[f], verts);
+                if (n.Length < 1e-12 || n.Normalized().Dot(n0) < cos) return false;
+                foreach (int v in mesh.Faces[f])
+                    if (Math.Abs((verts[v] - p0).Dot(n0)) > tol) return false;
+                return true;
+            }
+
+            var region = new HashSet<int> { face };
+            var todo = new Stack<int>();
+            todo.Push(face);
+            while (todo.Count > 0)
+            {
+                var f = mesh.Faces[todo.Pop()];
+                for (int i = 0; i < f.Length; i++)
+                {
+                    if (!edges.TryGetValue(PolyMesh.EdgeKey(f[i], f[(i + 1) % f.Length]), out var near)) continue;
+                    foreach (int g in near)
+                        if (!region.Contains(g) && InPlane(g))
+                        {
+                            region.Add(g);
+                            todo.Push(g);
+                        }
+                }
+            }
+
+            double area = 0, perimeter = 0;
+            foreach (int f in region) area += PolyMesh.NewellNormal(mesh.Faces[f], verts).Length / 2;
+            foreach (int f in region)
+            {
+                var loop = mesh.Faces[f];
+                for (int i = 0; i < loop.Length; i++)
+                {
+                    int a = loop[i], b = loop[(i + 1) % loop.Length];
+                    bool inner = edges.TryGetValue(PolyMesh.EdgeKey(a, b), out var near) && near.Count(region.Contains) > 1;
+                    if (!inner) perimeter += (verts[b] - verts[a]).Length;
+                }
+            }
+
+            return (region.OrderBy(f => f).ToArray(), area, perimeter);
+        }
     }
 }

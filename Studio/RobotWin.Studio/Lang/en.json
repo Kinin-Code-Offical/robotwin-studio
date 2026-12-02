@@ -10527,7 +10527,12 @@
   "Öğe": "Item",
   "En üstte": "At the top",
   "Görünsün": "Shown",
-  "En üstteki öğeler bulundukları her menünün başında durur; gizlenenler menünün sonundaki Gizlenenler'e girer ve yazarak aramada bulunur.": "Items at the top stand first in every menu they are in; hidden ones go under Hidden at the menu's end and are still found by typing."
+  "En üstteki öğeler bulundukları her menünün başında durur; gizlenenler menünün sonundaki Gizlenenler'e girer ve yazarak aramada bulunur.": "Items at the top stand first in every menu they are in; hidden ones go under Hidden at the menu's end and are still found by typing.",
+  "çevre": "perimeter",
+  "Dünya eksenleri": "World axes",
+  "Nesnenin eksenleri": "The object's axes",
+  "nesnenin eksenleri": "the object's axes",
+  "Malzemenin yoğunluğu ve doluluk oranıyla; ağırlık merkezi ve tensör seçilen eksenlerde.": "With the material's density and the infill; the centre of mass and the tensor along the chosen axes."
  },
  "patterns": {
   "'{…}' çalışma alanı silindi": "Workspace '{0}' deleted",
@@ -14532,6 +14537,9 @@
   "{…} nesne serbest bırakıldı": "{0} objects freed",
   "{…}: {…} → {…}, {…} adım": "{…}: {…} → {…}, {…} steps",
   "{…} adımda çalışma noktası bulunamadı": "no operating point at {…} steps",
-  "Gizlenenler ({…})": "Hidden ({0})"
+  "Gizlenenler ({…})": "Hidden ({0})",
+  "{…} çokgen": "{0} polygons",
+  "Ağırlık merkezi (mm, {…})": "Centre of mass (mm, {0})",
+  "Atalet momentleri (g·mm², ağırlık merkezinde, {…})": "Moments of inertia (g·mm², at the centre of mass, {0})"
  }
 }

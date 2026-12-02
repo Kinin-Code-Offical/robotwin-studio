@@ -2907,9 +2907,11 @@ asamalar:
     ayrinti: Kütle özelliklerinde çıktı koordinat sistemi; ölçümde seçilen yüzün alanı, çevresi ve birim seçimi; kesit özellikleri (alan, ağırlık merkezi, alan atalet momentleri).
     alan: CAD
     oncelik: P3
-    durum: yapilacak
+    durum: bitti
     eski: çıktı koordinat sistemi seçimi
-    not: '0.11''den taşındı (2 Aralık): başlanmadı; parça editörünün ölçüm aracının ikinci adımı.'
+    tarih: 2026-12-02
+    kanit: CoreSim/src/RobotTwin.CoreSim/Modeling/ModelMeasure.cs (PlanarFace, ModelStats.InFrame); CadMeasureTests; Studio/RobotWin.Studio/Modeling/ModelViewport.Input.cs (PlanarFaceText); Pages/ModelPage.Panels.cs (ShowMassProperties); Pages/ModelPage.SectionProps.cs; 05-modelle.md
+    not: '0.11''den taşındı (2 Aralık): başlanmadı; parça editörünün ölçüm aracının ikinci adımı. 2 Aralık: ölçüm aracı düz bir yüzün alanını ve çevresini (aynı düzlemde bitişik çokgenler tek yüz, deliklerin çevresi dahil) uygulamanın uzunluk biriminde veriyor; kütle özellikleri tek nesnede dünya ya da nesnenin kendi eksenlerinde; kesit özellikleri zaten vardı (ModelPage.SectionProps).'
   - id: r-esdeger
     baslik: Alanların kesiti ve eş değer yüzeyi
     ayrinti: Sıcaklık, gerilme ve buhar yoğunluğu alanlarında bir kesit düzlemi ve eş değer (izo) yüzeyi; buhar yoğunluğunun da ortak renk ölçeğine bağlanması.

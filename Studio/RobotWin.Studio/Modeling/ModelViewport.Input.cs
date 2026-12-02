@@ -1118,19 +1118,41 @@ namespace RobotWin.Studio.Modeling
                 _measureB = null;
                 _measureFixed = false;
                 _measureFaceA = face;
-                if (HoleAt(face, hit.Value) is { } hole) _ed.Status(HoleText("Delik", hole));
+                // [e-cad-olcum] the flat face clicked: its area and outline, in the app's length unit
+                var faceText = PlanarFaceText(p);
+                if (HoleAt(face, hit.Value) is { } hole) _ed.Status(HoleText("Delik", hole) + (faceText.Length > 0 ? "  ·  " + faceText : string.Empty));
+                else if (faceText.Length > 0) _ed.Status(faceText);
             }
             else
             {
                 _measureB = hit;
                 _measureFixed = true;
                 var d = _measureB.Value - _measureA.Value;
-                _ed.Status(string.Format(CultureInfo.InvariantCulture, "Ölçü: {0:0.###} mm  (ΔX {1:0.###} · ΔY {2:0.###} · ΔZ {3:0.###})", d.Length, d.X + 0.0, d.Y + 0.0, d.Z + 0.0)
+                _ed.Status(Shell.Lang.T("Ölçü") + ": " + Len(d.Length) + string.Format(CultureInfo.InvariantCulture, "  (ΔX {0} · ΔY {1} · ΔZ {2})", Num(d.X), Num(d.Y), Num(d.Z))
                            + MeasureExtras(_measureFaceA, face, _measureA.Value, hit.Value));
             }
 
             RefreshOverlays();
             _overlay.InvalidateVisual();
+        }
+
+        /// <summary>[e-cad-olcum] A length in the app's unit (Settings → Birimler), with the unit.</summary>
+        private static string Len(double mm) => Num(mm) + " " + Shell.LengthUnits.Current;
+
+        private static string Num(double mm) => (Math.Round(Shell.LengthUnits.ToShown(mm), 3) + 0.0).ToString("0.###", CultureInfo.InvariantCulture);   // rounded, then + 0.0: no "-0"
+
+        /// <summary>[e-cad-olcum] The flat face under a point: its area and outline (the coplanar polygons joined to it).</summary>
+        private string PlanarFaceText(Point screen)
+        {
+            var (e, _, _, f) = RayPick(screen);
+            if (e == null || f < 0 || f >= e.Mesh.Faces.Count) return string.Empty;
+            e.EnsureWorld();
+            var (faces, area, perimeter) = ModelMeasure.PlanarFace(e.Mesh, e.WV!, f);
+            if (faces.Length == 0) return string.Empty;
+            double k = Shell.LengthUnits.PerMm(Shell.LengthUnits.Current);
+            string unit = Shell.LengthUnits.Current;
+            return Shell.Lang.T("Yüz") + ": " + Shell.Lang.T("alan") + " " + (area * k * k).ToString("0.###", CultureInfo.InvariantCulture) + " " + unit + "² · "
+                   + Shell.Lang.T("çevre") + " " + Len(perimeter) + (faces.Length > 1 ? " (" + Shell.Lang.T($"{faces.Length} çokgen") + ")" : string.Empty);
         }
 
         /// <summary>--snapshot: the first hole of an object (world), to measure on its wall.</summary>
@@ -1197,7 +1219,7 @@ namespace RobotWin.Studio.Modeling
         }
 
         private static string HoleText(string which, (Vec3 Center, Vec3 Axis, double Radius, double Depth) h) =>
-            Shell.Lang.T(string.Format(CultureInfo.InvariantCulture, "{0} Ø{1:0.###} mm · merkez ({2:0.##}, {3:0.##}, {4:0.##}) · derinlik {5:0.##} mm", which, h.Radius * 2, h.Center.X + 0.0, h.Center.Y + 0.0, h.Center.Z + 0.0, h.Depth));   // + 0.0: no "-0"
+            Shell.Lang.T(string.Format(CultureInfo.InvariantCulture, "{0} Ø{1:0.###} mm · merkez ({2:0.##}, {3:0.##}, {4:0.##}) · derinlik {5:0.##} mm", which, h.Radius * 2, Math.Round(h.Center.X, 2) + 0.0, Math.Round(h.Center.Y, 2) + 0.0, Math.Round(h.Center.Z, 2) + 0.0, h.Depth));   // rounded, then + 0.0: no "-0" (a -0.0001 printed as -0)
 
         /// <summary>[measure] What two picked faces say besides the distance: their angle, a parallel pair's gap, a hole's size.</summary>
         private string MeasureExtras((Entry Entry, Vec3 Normal)? a, (Entry Entry, Vec3 Normal)? b, Vec3 pa, Vec3 pb)
