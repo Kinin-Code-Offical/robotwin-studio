@@ -468,6 +468,7 @@ namespace RobotTwin.CoreSim.Mechanics
             public double Pn, Pt1, Pt2, Pr1, Pr2, MaxPn;
             public int Film;   // [f-sikisma-filmi] its patch's squeeze film, from 1 (on the patch's first contact)
             public double Mu, E, Crr, RollR, Stiff, Vn0;
+            public double Wet;   // [f-islak-surtunme] its friction's wet share of the dry
             public Vec3 Dv0, Dw0;   // [contact-heat] the contact point's relative velocity and spin as the solve starts
             public Vec3 Dvb, Dwb;   // [contact-heat] and before the substep's forces (a resting contact's are nought)
             public bool Rolling;
@@ -1834,6 +1835,7 @@ namespace RobotTwin.CoreSim.Mechanics
             // down a slope, a push) is what static friction is there to cancel, so it must not decide it: judged after
             // them, a box a slope holds slipped as soon as the step was long enough for gravity to add StickVelocity.
             c.Mu = (dv0 - n * dv0.Dot(n)).Length < StickVelocity ? props.StaticFriction : props.KineticFriction;
+            c.Wet = props.WetFactor;   // [f-islak-surtunme]
             c.E = props.Restitution;
             c.Vn0 = vn;
             c.Dv0 = dv;

@@ -17,10 +17,12 @@ namespace RobotTwin.CoreSim.Mechanics
     public sealed partial class PhysicsScene
     {
         /// <summary>
-        /// [f-sikisma-filmi] The liquid round a point, within a reach (m): its dynamic viscosity (Pa·s) and its particles'
-        /// spacing (m); null when the point is dry. Set by the world when it has liquids.
+        /// [f-sikisma-filmi] The liquid between two bodies round a point, within a reach (m): its dynamic viscosity (Pa·s) and
+        /// how thick a film it makes there before it is the liquid's own particles' business (m: their spacing in a liquid,
+        /// a condensate's or dew's own thickness); null when the point is dry. Set by the world when it has liquids or
+        /// condensate. The second body is null for the ground.
         /// </summary>
-        public Func<Vec3, double, (double Viscosity, double Spacing)?>? Wetting { get; set; }
+        public Func<Vec3, double, SceneBody, SceneBody?, (double Viscosity, double Spacing)?>? Wetting { get; set; }
 
         /// <summary>[f-sikisma-filmi] The film's least thickness (m): where the surfaces' roughness meets.</summary>
         public const double FilmFloor = 10e-6;
@@ -58,13 +60,13 @@ namespace RobotTwin.CoreSim.Mechanics
         {
             if (_filmPoints.Length < n) _filmPoints = new Vec3[Math.Max(n, 2 * _filmPoints.Length)];
             ref var first = ref _contacts[t];
-            if (first.MassN <= 0 || first.TreadCount > 0) return;
             var centre = Vec3.Zero;
             double gap = 0;
+            bool tread = false;
             for (int k = 0; k < n; k++)
             {
                 ref var c = ref _contacts[t + k];
-                if (c.TreadCount > 0) return;
+                tread |= c.TreadCount > 0;
                 _filmPoints[k] = _state[c.SA].X + c.RA;
                 centre += _filmPoints[k];
                 gap += Math.Max(c.Sep, FilmFloor);
@@ -73,11 +75,13 @@ namespace RobotTwin.CoreSim.Mechanics
             centre /= n;
             gap /= n;
             var normal = first.N;
-            double area = n >= 3 ? CapArea(first.A, normal) ?? CapArea(first.B, normal) ?? PatchArea(n, centre, normal) : 0;
+            double area = n >= 3 && !tread ? CapArea(first.A, normal) ?? CapArea(first.B, normal) ?? PatchArea(n, centre, normal) : 0;
             double roll = first.RollR;
-            if (!(area > 0) && !(roll > 0)) return;   // an edge or a corner: no film to speak of
-            double reach = area > 0 ? Math.Sqrt(area) : roll;
-            if (Wetting(centre, reach) is not { } wet || !(wet.Viscosity > 0) || gap >= wet.Spacing) return;
+            double reach = area > 0 ? Math.Sqrt(area) : Math.Max(roll, 0.005);
+            if (Wetting(centre, reach, Bodies[first.A], first.B >= 0 ? Bodies[first.B] : null) is not { } wet || !(wet.Viscosity > 0)) return;
+            // [f-islak-surtunme] the liquid between them lubricates them: their friction is the wet one while it is there
+            for (int k = 0; k < n; k++) _contacts[t + k].Mu *= _contacts[t + k].Wet;
+            if (first.MassN <= 0 || tread || !(area > 0) && !(roll > 0) || gap >= wet.Spacing) return;   // an edge, a corner, a tyre: no film to speak of
             double fade = 1 - gap / wet.Spacing, mu = wet.Viscosity * fade;
             double across, tilt = 0, wetted;
             if (area > 0)

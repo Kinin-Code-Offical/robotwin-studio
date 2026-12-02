@@ -580,7 +580,11 @@ namespace RobotTwin.CoreSim.Sandbox
             var local = b.Orientation.InverseRotate(point - b.Position);
             long key = CellKey(local, cell);
             if (!_condensate.TryGetValue((b, key), out var spot))
+                {
                 _condensate[(b, key)] = spot = new CondensateSpot { Body = b, Local = local, NormalLocal = b.Orientation.InverseRotate(normal), Into = into, Species = species, Temperature = tempC };
+                WireWetting();   // [f-islak-surtunme] a wet surface's contacts are lubricated
+            }
+
             spot.Into ??= into;
             spot.Kg += kg;
             spot.Temperature = tempC;
@@ -786,6 +790,27 @@ namespace RobotTwin.CoreSim.Sandbox
             _liquids.Add(item);
             WireWetting();   // [f-sikisma-filmi]
             return item;
+        }
+
+        /// <summary>
+        /// [f-islak-surtunme] The film of condensate or dew on a body round a point: its liquid's viscosity and the film's
+        /// thickness (its spot's mass over its cell, 1 µm at least to count); null when the body is dry there.
+        /// </summary>
+        private (double Viscosity, double Spacing)? FilmOn(SceneBody body, Vec3 at)
+        {
+            if (_condensate.Count == 0) return null;
+            var local = body.Orientation.InverseRotate(at - body.Position);
+            foreach (var spot in _condensate.Values)
+            {
+                if (!ReferenceEquals(spot.Body, body) || !(spot.Kg > 0)) continue;
+                var kind = PureOf(spot.Species);
+                double cell = CondensateCell(spot.Into, kind);
+                if ((spot.Local - local).LengthSquared > cell * cell) continue;
+                double thick = spot.Kg / (kind.Density * cell * cell);
+                if (thick >= 1e-6) return (kind.KinematicViscosity * kind.Density, thick);
+            }
+
+            return null;
         }
 
         /// <summary>[vapour] The spacing of a condensate's spots (m): its drops' Rayleigh–Taylor wavelength, a particle at least.</summary>

@@ -24,7 +24,7 @@ namespace RobotTwin.CoreSim.Tests
         public void ADiscSettlingThroughWaterClosesItsGapAsStefanSays(double substep)
         {
             const double R = 0.02, Thick = 0.005, Mu = 1.0e-3, H0 = 0.3e-3;
-            var s = new PhysicsScene { AirDensity = 0, MaxSubstep = substep, Wetting = (_, _) => (Mu, 1.0), ContactHeatShare = (_, _) => 1 };
+            var s = new PhysicsScene { AirDensity = 0, MaxSubstep = substep, Wetting = (_, _, _, _) => (Mu, 1.0), ContactHeatShare = (_, _) => 1 };
             var disc = s.AddBody(SceneBody.Cylinder("disc", R, Thick, 7850 * Math.PI * R * R * Thick, new Vec3(0, 0, Thick / 2 + H0), "steel"));
             double w = disc.Mass * 9.81, k = 3 * Math.PI * Mu * Math.Pow(R, 4) / (4 * w), z0 = disc.Position.Z;
             double worst = 0, tilt = 0;
@@ -49,7 +49,7 @@ namespace RobotTwin.CoreSim.Tests
         public void ABallSettlingThroughHoneyClosesItsGapAsLubricationSays()
         {
             const double R = 0.005, Mu = 10, H0 = 0.5e-3;
-            var s = new PhysicsScene { AirDensity = 0, Wetting = (_, _) => (Mu, 1.0) };
+            var s = new PhysicsScene { AirDensity = 0, Wetting = (_, _, _, _) => (Mu, 1.0) };
             var ball = s.AddBody(SceneBody.Sphere("ball", R, 7850 * 4.0 / 3 * Math.PI * R * R * R, new Vec3(0, 0, R + H0), "steel"));
             double rate = ball.Mass * 9.81 / (6 * Math.PI * Mu * R * R), worst = 0;
             for (int i = 1; i <= 300; i++)

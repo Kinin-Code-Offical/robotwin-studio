@@ -17,7 +17,22 @@ namespace RobotTwin.CoreSim.Mechanics
             Restitution = Math.Max(0, Math.Min(1, restitution));
             RollingResistance = Math.Max(0, rollingResistance);
             Stiffness = Math.Max(1, stiffness);
+            _wet = 0;
         }
+
+        private readonly double _wet;
+
+        private ContactProperties(in ContactProperties dry, double wet) : this(dry.StaticFriction, dry.KineticFriction, dry.Restitution, dry.RollingResistance, dry.Stiffness) =>
+            _wet = Math.Max(0, Math.Min(1, wet));
+
+        /// <summary>
+        /// [f-islak-surtunme] Its friction wetted by water (a liquid, condensate or dew between the surfaces), as a share of
+        /// the dry: the film lubricates the contact (boundary lubrication). 1 when the pair is not known to change.
+        /// </summary>
+        public double WetFactor => _wet > 0 ? _wet : 1;
+
+        /// <summary>The same pair with its wet friction a share <paramref name="wet"/> of the dry.</summary>
+        public ContactProperties WithWet(double wet) => new ContactProperties(this, wet);
 
         public double StaticFriction { get; }
         public double KineticFriction { get; }
@@ -30,7 +45,7 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>Duration of a short elastic impact of mass <paramref name="mass"/> (half period of m on k), seconds.</summary>
         public double ImpactDuration(double mass) => Math.PI * Math.Sqrt(Math.Max(mass, 1e-9) / Stiffness);
 
-        public ContactProperties WithFriction(double mu) => new ContactProperties(mu, mu, Restitution, RollingResistance, Stiffness);
+        public ContactProperties WithFriction(double mu) => new ContactProperties(mu, mu, Restitution, RollingResistance, Stiffness).WithWet(WetFactor);
 
         public override string ToString() => $"μs={StaticFriction:G3} μk={KineticFriction:G3} e={Restitution:G2} Crr={RollingResistance:G3}";
     }
@@ -127,6 +142,15 @@ namespace RobotTwin.CoreSim.Mechanics
             M("pp", 0.30, 0.25, 0.45, 0.010, 1.5e5, 33e6, 905, "polipropilen", "polypropylene");   // [canli-mentese] living hinges
             M("foam", 0.60, 0.50, 0.10, 0.050, 2e3, 0.3e6, 30, "köpük", "kopuk", "sünger");
 
+            // [f-islak-surtunme] Water between the surfaces, as a share of the dry friction: a rough, porous surface drains it
+            // (a tyre on a wet road keeps about 0.7 of its grip), a smooth hard one is lubricated by it (wet glass, tile and
+            // polished metal: 0.3–0.6), plastics barely change, PTFE not at all. Typical values (Engineering ToolBox's friction
+            // tables, dry and wet or lubricated; a wet road's 0.4–0.7 against a dry one's 0.8–1.0).
+            Wet(0.80, "rubber"); Wet(0.85, "asphalt", "concrete"); Wet(0.60, "wood", "mdf", "balsa"); Wet(1.0, "paper");
+            Wet(0.45, "tile"); Wet(0.90, "carpet", "sand", "regolith", "foam"); Wet(0.60, "grass"); Wet(0.35, "ice");
+            Wet(0.40, "glass"); Wet(0.85, "plastic", "pla", "petg", "abs", "nylon", "acrylic", "fr4", "carbon", "pet", "pom", "pp");
+            Wet(0.60, "aluminium", "steel", "brass", "invar", "copper", "lead", "zinc"); Wet(1.0, "ptfe");
+
             // Measured / commonly quoted pairs ([restitution] e from the two sides where it is not listed).
             const double Sides = double.NaN;
             //                                              μs    μk    e      Crr
@@ -191,11 +215,22 @@ namespace RobotTwin.CoreSim.Mechanics
 
         public static string NameOf(int index) => List[index].Name;
 
+        private static readonly Dictionary<string, double> WaterFactor = new Dictionary<string, double>(StringComparer.Ordinal);
+
+        private static void Wet(double share, params string[] names)
+        {
+            foreach (var n in names) WaterFactor[n] = share;
+        }
+
+        /// <summary>[f-islak-surtunme] A pair's wet share of its dry friction: the two sides' together (√(wa·wb)).</summary>
+        private static double WetShare(string a, string b) =>
+            Math.Sqrt((WaterFactor.TryGetValue(a, out var wa) ? wa : 1) * (WaterFactor.TryGetValue(b, out var wb) ? wb : 1));
+
         private static void P(string a, string b, double us, double uk, double e, double crr)
         {
             var ma = ByName[a];
             var mb = ByName[b];
-            var props = new ContactProperties(us, uk, double.IsNaN(e) ? Bounce(ma, mb) : e, crr, Series(ma.Stiffness, mb.Stiffness));
+            var props = new ContactProperties(us, uk, double.IsNaN(e) ? Bounce(ma, mb) : e, crr, Series(ma.Stiffness, mb.Stiffness)).WithWet(WetShare(a, b));
             PairTable[(a, b)] = props;
             PairTable[(b, a)] = props;
         }
@@ -238,7 +273,7 @@ namespace RobotTwin.CoreSim.Mechanics
             var ma = ByName[ca];
             var mb = ByName[cb];
             return new ContactProperties(Math.Sqrt(ma.StaticFriction * mb.StaticFriction), Math.Sqrt(ma.KineticFriction * mb.KineticFriction),
-                Bounce(ma, mb), Math.Max(ma.RollingResistance, mb.RollingResistance), Series(ma.Stiffness, mb.Stiffness));
+                Bounce(ma, mb), Math.Max(ma.RollingResistance, mb.RollingResistance), Series(ma.Stiffness, mb.Stiffness)).WithWet(WetShare(ca, cb));
         }
 
         /// <summary>True when the pair comes from the measured table rather than the mixing rule.</summary>

@@ -212,18 +212,21 @@ namespace RobotTwin.CoreSim.Sandbox
                 _liquids.Add(new LiquidItem(o, liquid));
             }
 
-            WireWetting();
+            if (_liquids.Count > 0) WireWetting();
         }
 
-        /// <summary>[f-sikisma-filmi] With liquids, the scene's contacts ask where they are wet (their squeeze films).</summary>
+        /// <summary>
+        /// [f-sikisma-filmi] [f-islak-surtunme] With liquids or condensate, the scene's contacts ask where they are wet: in a
+        /// liquid (its particles round them), or on a film of condensate or dew on either body.
+        /// </summary>
         private void WireWetting()
         {
-            if (_liquids.Count == 0 || Scene.Wetting != null) return;
-            Scene.Wetting = (at, reach) =>
+            if (Scene.Wetting != null) return;
+            Scene.Wetting = (at, reach, a, b) =>
             {
                 foreach (var it in _liquids)
                     if (it.Body.Wets(at, reach)) return (it.Body.DynamicViscosity, it.Body.Spacing);
-                return null;
+                return FilmOn(a, at) ?? (b != null ? FilmOn(b, at) : null);
             };
         }
 
