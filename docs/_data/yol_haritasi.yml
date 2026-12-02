@@ -2769,11 +2769,11 @@ asamalar:
     ayrinti: 67 radyo düğmesi ve 2–3 seçenekli açılır listeler yerine tek bakışta görülen bölmeli düğme (örneğin Kartta / Kart dışı).
     alan: Arayüz
     oncelik: P2
-    durum: kismen
+    durum: bitti
     kaynak: '15.1'
     tarih: 2026-12-02
-    kanit: Studio/RobotWin.Studio/Theme/Segmented.cs, Studio/RobotWin.Studio/Pages/WorldPage.xaml.cs, Studio/RobotWin.Studio/Pages/SchematicPage.xaml.cs
-    not: '2 Aralık, ilk adım: Theme/Segmented bölmeli düğmesi; Dünya ve Devre denetçisinde parçaların iki ya da üç kısa seçenekli parametreleri (USB-C şarj kablosu: Hayır | Evet | Kablo gibi) açılır liste yerine yan yana; engel serpme türü de. Kodun sözcükleri olan seçenekler (cable, auto, none, on/off) Türkçe ve İngilizce okunuyor. Kalan: uygulamadaki radyo düğmesi gruplarının ve öteki iki-üç seçenekli listelerin çevrilmesi. 0.11''den taşındı (2 Aralık): Dünya ve şema denetçisinin kısa seçenekleri bölmeli düğme oldu; kalan radyo düğmesi grupları ve öteki iki-üç seçenekli listeler.'
+    kanit: Studio/RobotWin.Studio/Theme/Segmented.cs, Pages/WorldPage.xaml.cs, Pages/SchematicPage.xaml.cs, Pages/WorldPage.Rigidbody.cs, Pages/WorldPage.Sense.cs, Pages/WorldPage.Explode.cs, Pages/WorldPage.Pattern.cs
+    not: '2 Aralık, ilk adım: Theme/Segmented bölmeli düğmesi; Dünya ve Devre denetçisinde parçaların iki ya da üç kısa seçenekli parametreleri (USB-C şarj kablosu: Hayır | Evet | Kablo gibi) açılır liste yerine yan yana; engel serpme türü de. Kodun sözcükleri olan seçenekler (cable, auto, none, on/off) Türkçe ve İngilizce okunuyor. Kalan: uygulamadaki radyo düğmesi gruplarının ve öteki iki-üç seçenekli listelerin çevrilmesi. 0.11''den taşındı (2 Aralık): Dünya ve şema denetçisinin kısa seçenekleri bölmeli düğme oldu; kalan radyo düğmesi grupları ve öteki iki-üç seçenekli listeler. 2 Aralık: kalan kısa listeler de bölmeli düğme: ara değerleme (Yok, Ara değerle, Öngör), GPS gökyüzü (Açık gök, Şehir içi, Kapalı alan; ne demek oldukları ipucunda), patlatma ve desen ekseni. Uygulamada iki-üç kısa seçenekli açılır liste kalmadı. Kalan radyo düğmeleri uzun açıklamalı seçenekler (çizim biçimi, numaralandırma sırası, parça oluşturucunun adımları, KiCad içe aktarma): kurala göre onlar radyo kalır; simgeli araç düğmeleri de radyo grubu ama araç biçiminde.'
   - id: ui-geri-al
     baslik: Onay yerine geri alınabilir işlem
     ayrinti: 92 engelleyici iletişim kutusu var. Silme gibi işler hemen yapılsın ve bir bildirim "Geri al" sunsun; onay yalnız geri dönüşü olmayan işlerde (diskten silme).

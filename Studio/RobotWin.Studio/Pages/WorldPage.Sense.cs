@@ -706,15 +706,15 @@ namespace RobotWin.Studio.Pages
             Palette.Children.Add(NumberField("Başlangıç enlemi (°)", view.OriginLatitude, v => Edit("Konum değişti", () => Se().OriginLatitude = v), -89.9, 89.9, "0.000000"));
             Palette.Children.Add(NumberField("Başlangıç boylamı (°)", view.OriginLongitude, v => Edit("Konum değişti", () => Se().OriginLongitude = v), -180, 180, "0.000000"));
             Palette.Children.Add(NumberField("Rakım (m)", view.OriginAltitude, v => Edit("Konum değişti", () => Se().OriginAltitude = v), -400, 9000, "0"));
-            var sky = new ComboBox { Margin = new Thickness(0, 0, 0, 6) };
-            foreach (var (name, v) in new[] { ("Açık gökyüzü", "open"), ("Şehir içi (yansıma)", "urban"), ("Kapalı mekân", "indoor") })
+            // [ui-segment] three short choices side by side; what each means in the tooltip
+            var sky = new Theme.Segmented(new[] { ("open", Shell.Lang.T("Açık gök")), ("urban", Shell.Lang.T("Şehir içi")), ("indoor", Shell.Lang.T("Kapalı alan")) }, view.Sky ?? "open")
             {
-                sky.Items.Add(new ComboBoxItem { Content = name, Tag = v, IsSelected = view.Sky == v });
-            }
-
-            sky.SelectionChanged += (_, _) =>
+                Margin = new Thickness(0, 0, 0, 6),
+                ToolTip = Shell.Lang.T("Açık gökyüzü: bütün uydular görünür · Şehir içi: binalardan yansıma, konum sapar · Kapalı mekân: uydu yok, GPS konum vermez"),
+            };
+            sky.Changed += v =>
             {
-                if (sky.SelectedItem is ComboBoxItem it && (string)it.Tag != view.Sky) Edit("Gökyüzü görünürlüğü değişti", () => Se().Sky = (string)it.Tag);
+                if (v != view.Sky) Edit("Gökyüzü görünürlüğü değişti", () => Se().Sky = v);
             };
             Palette.Children.Add(Labeled("GPS gökyüzü", sky));
             Palette.Children.Add(NumberField("Manyetik alan (µT)", view.MagneticFieldMicroTesla, v => Edit("Manyetik alan değişti", () => Se().MagneticFieldMicroTesla = v), 20, 70, "0.0"));

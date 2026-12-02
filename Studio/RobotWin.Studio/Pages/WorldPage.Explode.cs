@@ -209,9 +209,7 @@ namespace RobotWin.Studio.Pages
             layout.Items.Add(Lang.T("Dışa doğru (ortadan)"));
             layout.SelectedIndex = 0;
             panel.Children.Add(Field("Düzen", layout));
-            var axis = new ComboBox { Width = 200, HorizontalAlignment = HorizontalAlignment.Left };
-            foreach (var a in new[] { "Z (yukarı)", "X", "Y" }) axis.Items.Add(Lang.T(a));
-            axis.SelectedIndex = 0;
+            var axis = new Theme.Segmented(new[] { ("Z", "Z"), ("X", "X"), ("Y", "Y") }, "Z") { Width = 200, HorizontalAlignment = HorizontalAlignment.Left, ToolTip = Lang.T("Parçaların ayrıldığı eksen (Z yukarı)") };   // [ui-segment]
             panel.Children.Add(Field("Eksen", axis));
             var spacing = new TextBox { Text = "30", Width = 80, HorizontalAlignment = HorizontalAlignment.Left };
             panel.Children.Add(Field("Aralık (mm)", spacing));
@@ -299,7 +297,7 @@ namespace RobotWin.Studio.Pages
             auto.Click += (_, _) =>
             {
                 if (World == null) return;
-                var ax = axis.SelectedIndex switch { 1 => Vec3.UnitX, 2 => Vec3.UnitY, _ => Vec3.UnitZ };
+                var ax = axis.Value switch { "X" => Vec3.UnitX, "Y" => Vec3.UnitY, _ => Vec3.UnitZ };
                 var made = ExplodedView.Auto(World, new SceneGeometry(Scene), layout.SelectedIndex == 1 ? ExplodeLayout.Radial : ExplodeLayout.Axis, ax, Mm(spacing, 30) / 1000);
                 if (made.Count == 0)
                 {

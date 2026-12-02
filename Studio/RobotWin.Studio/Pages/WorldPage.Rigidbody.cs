@@ -63,12 +63,14 @@ namespace RobotWin.Studio.Pages
         private void InterpolationField(WorldObject o)
         {
             string now = o.Parameters.TryGetValue(WorldPhysics.InterpolationKey, out var v) ? v : "interpolate";
-            var box = new ComboBox { MinWidth = 150, ToolTip = "Çalışırken parçanın fizik adımları arasında nasıl çizildiği (fiziği, sensörleri ve betikleri değiştirmez)" };
-            foreach (var (key, label) in new[] { ("none", "Yok"), ("interpolate", "Ara değerle"), ("extrapolate", "Öngör") })
-                box.Items.Add(new ComboBoxItem { Content = label, Tag = key, IsSelected = key == now });
-            box.SelectionChanged += (_, _) =>
+            // [ui-segment] three short choices side by side
+            var box = new Theme.Segmented(new[] { ("none", Shell.Lang.T("Yok")), ("interpolate", Shell.Lang.T("Ara değerle")), ("extrapolate", Shell.Lang.T("Öngör")) }, now)
             {
-                if (box.SelectedItem is not ComboBoxItem { Tag: string key } || key == now) return;
+                ToolTip = Shell.Lang.T("Çalışırken parçanın fizik adımları arasında nasıl çizildiği (fiziği, sensörleri ve betikleri değiştirmez)"),
+            };
+            box.Changed += key =>
+            {
+                if (key == now) return;
                 Edit("Ara değerleme değişti", () =>
                 {
                     if (key == "interpolate") o.Parameters.Remove(WorldPhysics.InterpolationKey);

@@ -10670,7 +10670,12 @@
   "Sahnede ara (t: etiket, l: katman)": "Search the scene (t: tag, l: layer)",
   "Ada ya da türe göre arar; t: ile etikete, l: ile katmana göre süzer (t:robot, l:engeller)": "Searches by name or kind; t: filters by tag, l: by layer (t:robot, l:obstacles)",
   "Parçanın adına, numarasına ve açıklamasına göre arar": "Searches a part's name, number and description",
-  "Kendi dil paketinizi de ekleyebilirsiniz: kaynak metinlerin (Türkçe) karşılıklarını içeren bir JSON dosyasını dil paketleri klasörüne koyun.": "You can add a language pack of your own: put a JSON file with the source texts (Turkish) and their translations in the language packs folder."
+  "Kendi dil paketinizi de ekleyebilirsiniz: kaynak metinlerin (Türkçe) karşılıklarını içeren bir JSON dosyasını dil paketleri klasörüne koyun.": "You can add a language pack of your own: put a JSON file with the source texts (Turkish) and their translations in the language packs folder.",
+  "Açık gök": "Open sky",
+  "Şehir içi": "City",
+  "Kapalı alan": "Indoors",
+  "Açık gökyüzü: bütün uydular görünür · Şehir içi: binalardan yansıma, konum sapar · Kapalı mekân: uydu yok, GPS konum vermez": "Open sky: every satellite in view · City: reflections off buildings, the position wanders · Indoors: no satellites, GPS gives no position",
+  "Parçaların ayrıldığı eksen (Z yukarı)": "The axis the parts move apart along (Z is up)"
  },
  "patterns": {
   "'{…}' çalışma alanı silindi": "Workspace '{0}' deleted",

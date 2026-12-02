@@ -54,10 +54,9 @@ namespace RobotWin.Studio.Pages
             linearBox.Children.Add(Vector3Row("Adım (mm) X · Y · Z", step.X * 1000, step.Y * 1000, step.Z * 1000, (x, y, z) => step = new Vec3(x / 1000, y / 1000, z / 1000)));
             panel.Children.Add(linearBox);
 
-            var axis = new ComboBox { Margin = new Thickness(0, 0, 0, 8) };
-            foreach (var a in new[] { "X", "Y", "Z" }) axis.Items.Add(a);
-            axis.SelectedIndex = axisIndex;
-            axis.SelectionChanged += (_, _) => axisIndex = axis.SelectedIndex;
+            var axisNames = new[] { "X", "Y", "Z" };
+            var axis = new Theme.Segmented(axisNames.Select(a => (a, a)), axisNames[axisIndex]) { Margin = new Thickness(0, 0, 0, 8) };   // [ui-segment]
+            axis.Changed += a => axisIndex = Array.IndexOf(axisNames, a);
             circularBox.Children.Add(Labeled("Eksen", axis));
             circularBox.Children.Add(Vector3Row("Merkez (mm) X · Y · Z", centre.X * 1000, centre.Y * 1000, centre.Z * 1000, (x, y, z) => centre = new Vec3(x / 1000, y / 1000, z / 1000)));
             circularBox.Children.Add(NumberField("Toplam açı (°, 360 = tam tur)", angle, v => angle = v, -360, 360, "0.##"));
