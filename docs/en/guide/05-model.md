@@ -105,9 +105,8 @@ The tool objects leave the scene but are not lost: each becomes a feature in the
 Difference, union, intersection and the hole wizard's holes do not turn the part into a mesh. The part's base (a box and its sizes, say) stays as it is, the operations are listed in order under **Feature history** in the inspector, and the part is rebuilt from them on every change. So a longer box is still cut through by its groove.
 
 - Each feature's box **suppresses** it: it is left out of the part but kept.
-- **↑ / ↓** changes the order (a boss joined before a hole is drilled gets drilled too).
-- **Edit** opens a feature: the tool's own sizes (a cylinder's diameter and height) and its **Position X / Y / Z** on the part; for a hole, **Size**, **Type** and **Depth**.
-- **Separate** gives the tool back as an object of its own; **Delete** takes the feature out of the history.
+- The base heads the list (◆ Box); a click on a feature's name opens it: the tool's own sizes (a cylinder's diameter and height) and its **Position X / Y / Z** on the part; for a hole, **Size**, **Type** and **Depth**.
+- The row's **⋯** menu: **Edit**, **Move up** / **Move down** (the order changes: a boss joined before a hole is drilled gets drilled too), **Separate the tool** (the tool becomes an object of its own again) and **Delete** (the feature leaves the history).
 - **Rib…** (Cut, trim, join section): give a line's two ends in one of the part's own XZ, YZ or XY planes, the plane's place and a thickness. The rib fills from the line towards the near side of the part, out to the part's bounds, equally thick either side of the plane. In an L bracket's inside corner it fills the triangle between the line and the walls (a gusset). It joins the history as **Rib**; its ends and thickness can change later.
 - **Apply history to mesh** turns the base and its features into one editable mesh (on a part whose base is already a mesh too). Edit mode (Tab) and mesh operations such as fillet and chamfer do the same.
 - A feature that does not do its work or fails is marked in the history with ⚠ in yellow, its reason under it: an empty tool, a cut or a hole that misses the part, a union that stays inside it, an intersection that does not overlap, a cut that removes the whole part; when an operation cannot be applied the part stays as it was before that feature. The hole feature's boxes are labelled **Size** and **Type**.
@@ -129,6 +128,15 @@ Other object operations: **Ctrl+J** join, mirror copy (X / Y / Z), linear and ci
 **Reference geometry**: **Add** (Shift+A) ▸ **Reference plane**, **Reference axis** or **Reference point** is made from what is selected. A plane: through three points selected in edit mode, 20 mm from a selected plane, half way between two selected parallel planes, or square to a selected axis. An axis: through two points, along a selected round part (cylinder, cone, tube, torus, revolve), or where two selected planes meet. A point: at a selected point or at the middle of the selected parts. With nothing selected, a level plane, an upright axis or a point comes at the middle of the view. References have no solid: they stay out of export, mass and the assembly; each is drawn as a thin frame, a dashed axis line or a cross, with its name, and is selected by clicking its line. Moving, turning and parenting work as on any object; the inspector shows only its place and drawn size. With a plane selected together with parts, right-click ▸ **Mirror copy · across Plane1** mirrors the parts in that plane; with an axis selected, **Circular array…** spreads the copies round that axis.
 
 The panels work as on the other pages: **Library** on the left, **Parts** and **Properties** on the right. Drag one by its header to the other side or into a window of its own, or minimize it to a strip or hide it with the buttons in its header; the layout is kept. **N** minimizes the right-hand panels to a strip and brings them back, **T** hides and brings back the tool strip on the left; **Ctrl+Space** clears everything round the view.
+
+With a part selected, **Properties** is split into four tabs under its name; one shows at a time, and the tab chosen stays from part to part. The chosen tab shows its name, the others their icon (the name on hover):
+
+| Tab | What is in it |
+| --- | --- |
+| **Object** | Transform (Position, Rotation and Scale, each on one row as X · Y · Z; dragging the letter changes the value), Size and the shape's own dimensions |
+| **History** | The feature history and **Cut, trim, join**; a ⚠ on the tab when a feature does nothing |
+| **Material** | Material, infill, colour (the colour box opens the palette, a #RRGGBB is typed beside it) and shading |
+| **Analysis** | Measurement (size, volume, mass, centre of mass, inertia) and the 3D print check |
 
 ## Edit mode
 

@@ -791,6 +791,7 @@ namespace RobotWin.Studio.Pages
                     ShowDemo(doc);
                     _ed.Select(stem.Id);
                     if (demo == "print-turned") _ed.Do("Baskı yönü", () => TurnDown(stem, new Vec3(0, 0, 1)));   // as its button does
+                    _propsTab = "analysis";   // [props-tabs] the print check's category
                     _ed.Notify(ModelChange.All);
                     // The inspector scrolled to the print checks.
                     Dispatcher.BeginInvoke(new Action(() =>

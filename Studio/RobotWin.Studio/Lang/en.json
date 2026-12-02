@@ -11030,7 +11030,18 @@
   "Ağ onarıldı:": "Mesh repaired:",
   "Vida ölçüsü: deliğin çapı ondan gelir": "Screw size: the hole's diameter comes from it",
   "Deliğin türü: geçiş, havşa, gömme başlık, kılavuz": "The hole's type: clearance, countersink, counterbore, tapped",
-  "Kaçan delik": "Stray hole"
+  "Kaçan delik": "Stray hole",
+  "Konum, döndürme, ölçek, boyutlar ve şeklin ölçüleri": "Position, rotation, scale, size and the shape's dimensions",
+  "Özellik geçmişi: kesmeler, birleşimler, delikler; kes, kırp, birleştir": "Feature history: cuts, unions, holes; slice, trim, join",
+  "Malzeme, doluluk, renk ve gölgelendirme": "Material, infill, colour and shading",
+  "Kütle, hacim, ağırlık merkezi ve 3B baskı denetimi": "Mass, volume, centre of mass and the 3D print check",
+  "Bir özellik işini yapmıyor": "A feature does nothing",
+  "Renk paletini aç": "Open the colour palette",
+  "Özellik menüsü": "Feature menu",
+  "Yukarı al": "Move up",
+  "Aşağı al": "Move down",
+  "Aracı ayır": "Separate the tool",
+  "Taban: özellikler sırayla bunun üzerine uygulanır; kutu bir özelliği bastırır": "Base: the features apply on it in order; a box suppresses one"
  },
  "patterns": {
   "'{…}' çalışma alanı silindi": "Workspace '{0}' deleted",

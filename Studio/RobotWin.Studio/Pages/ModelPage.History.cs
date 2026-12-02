@@ -25,7 +25,14 @@ namespace RobotWin.Studio.Pages
             var list = o.Features;
             if (list == null || list.Count == 0) return;
             Section("Özellik geçmişi", $"{list.Count} özellik");
-            Caption("Taban: " + (o.Primitive != null ? PrimitiveSchema.Name(o.Primitive.Kind) + " (ölçüleri yukarıda)" : "düzenlenebilir ağ") + ". Özellikler sırayla uygulanır; kutu bir özelliği bastırır.");
+            // [props-tabs] the base as the history's first row, as a CAD timeline starts from it; what it means on hover
+            var baseRow = new TextBlock
+            {
+                Text = "◆ " + Shell.Lang.T(o.Primitive != null ? PrimitiveSchema.Name(o.Primitive.Kind) : "Düzenlenebilir ağ"), Margin = new Thickness(4, 0, 0, 4), FontSize = 12,
+                ToolTip = Shell.Lang.T("Taban: özellikler sırayla bunun üzerine uygulanır; kutu bir özelliği bastırır")
+            };
+            baseRow.SetResourceReference(TextBlock.ForegroundProperty, "B.TextSecondary");
+            Props.Children.Add(baseRow);
             var notes = o.FeatureNotes;   // [d10-7] why a feature did nothing or failed
             for (int i = 0; i < list.Count; i++)
             {
@@ -38,38 +45,51 @@ namespace RobotWin.Studio.Pages
                 DockPanel.SetDock(on, Dock.Left);
                 row.Children.Add(on);
                 bool open = _openFeature == (o.Id, index);
-                var tools = new StackPanel { Orientation = Orientation.Horizontal };
-                DockPanel.SetDock(tools, Dock.Right);
-                void Tool(string text, Action click, string tip, bool enabled = true)
+                // [props-tabs] the row's actions behind one ⋯ (four text buttons stood on every row); a click on its name opens it
+                var more = new Button { Width = 24, Height = 22, Cursor = System.Windows.Input.Cursors.Arrow, ToolTip = Shell.Lang.T("Özellik menüsü"), Content = new Theme.Icon { Data = (Geometry)FindResource("I.More"), Size = 12 } };
+                more.SetResourceReference(StyleProperty, "Btn.Icon");
+                DockPanel.SetDock(more, Dock.Right);
+                more.Click += (_, _) =>
                 {
-                    var b = SmallButton(text, click, tip);
-                    b.Margin = new Thickness(2, 0, 0, 0);
-                    b.Padding = new Thickness(6, 2, 6, 2);
-                    b.IsEnabled = enabled;
-                    tools.Children.Add(b);
-                }
+                    var menu = new ContextMenu { PlacementTarget = more };
+                    MenuItem Item(string text, Action click, bool enabled = true)
+                    {
+                        var mi = new MenuItem { Header = Shell.Lang.T(text), IsEnabled = enabled };
+                        mi.Click += (_, _) => click();
+                        menu.Items.Add(mi);
+                        return mi;
+                    }
 
-                Tool("↑", () => _ed.Do("Özellik yukarı alındı", () => ModelFeatures.Move(o, index, -1)), "Bir önceki özellikten önce uygulansın", index > 0);
-                Tool("↓", () => _ed.Do("Özellik aşağı alındı", () => ModelFeatures.Move(o, index, 1)), "Bir sonraki özellikten sonra uygulansın", index < list.Count - 1);
-                Tool(open ? "Kapat" : "Düzenle", () =>
+                    Item(open ? "Kapat" : "Düzenle", () =>
+                    {
+                        _openFeature = open ? null : (o.Id, index);
+                        BuildProperties();
+                    });
+                    Item("Yukarı al", () => _ed.Do("Özellik yukarı alındı", () => ModelFeatures.Move(o, index, -1)), index > 0);
+                    Item("Aşağı al", () => _ed.Do("Özellik aşağı alındı", () => ModelFeatures.Move(o, index, 1)), index < list.Count - 1);
+                    menu.Items.Add(new Separator());
+                    if (f.Kind is not (FeatureKind.Hole or FeatureKind.Rib))
+                        Item("Aracı ayır", () => _ed.Do("Araç geri alındı", () =>
+                        {
+                            var t = ModelFeatures.Extract(_ed.Doc, o, index);
+                            _openFeature = null;
+                            if (t != null) _ed.Select(t.Id);
+                        }, ModelChange.All));
+                    Item("Sil", () => _ed.Do("Özellik silindi", () =>
+                    {
+                        ModelFeatures.Remove(o, index);
+                        _openFeature = null;
+                    }, ModelChange.All));
+                    menu.IsOpen = true;
+                };
+                row.Children.Add(more);
+                var name = new TextBlock { Text = (index + 1) + ". " + Shell.Lang.T(f.Name), VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, Cursor = System.Windows.Input.Cursors.Hand, ToolTip = Shell.Lang.T(f.Name) };
+                name.MouseLeftButtonUp += (_, _) =>
                 {
                     _openFeature = open ? null : (o.Id, index);
                     BuildProperties();
-                }, "Özelliğin ölçülerini ve yerini değiştirin");
-                if (f.Kind is not (FeatureKind.Hole or FeatureKind.Rib))
-                    Tool("Ayır", () => _ed.Do("Araç geri alındı", () =>
-                    {
-                        var t = ModelFeatures.Extract(_ed.Doc, o, index);
-                        _openFeature = null;
-                        if (t != null) _ed.Select(t.Id);
-                    }, ModelChange.All), "Özelliği kaldırıp aracını yeniden ayrı bir nesne yapar");
-                Tool("Sil", () => _ed.Do("Özellik silindi", () =>
-                {
-                    ModelFeatures.Remove(o, index);
-                    _openFeature = null;
-                }, ModelChange.All), "Özelliği geçmişten çıkarır");
-                row.Children.Add(tools);
-                var name = new TextBlock { Text = (index + 1) + ". " + Shell.Lang.T(f.Name), VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+                };
+                if (open) name.FontWeight = FontWeights.SemiBold;
                 if (f.Suppressed)
                 {
                     name.SetResourceReference(TextBlock.ForegroundProperty, "B.TextMuted");
@@ -104,6 +124,7 @@ namespace RobotWin.Studio.Pages
         /// <summary>Scrolls the properties to a section by its title (for the snapshots).</summary>
         private void ScrollPropsTo(string title)
         {
+            if (_ed.Mode != EditorMode.Edit) ShowPropsTab(Environment.GetEnvironmentVariable("ROBOTWIN_PROPS_TAB") is { Length: > 0 } shown ? shown : TabOf(title));   // [props-tabs] the section's category first (a picture may ask for another)
             if (Props.Parent is not ScrollViewer scroll) return;
             Props.UpdateLayout();
             string text = Shell.Lang.T(title);

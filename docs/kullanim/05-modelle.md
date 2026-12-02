@@ -105,9 +105,8 @@ Araç nesneleri sahneden kalkar ama kaybolmaz: her biri etkin nesnenin **Özelli
 Fark, birleşim, kesişim ve delik sihirbazının delikleri parçayı ağa çevirmez. Parçanın tabanı (örneğin kutu ve ölçüleri) olduğu gibi kalır, işlemler denetçide **Özellik geçmişi** altında sırayla listelenir ve parça her değişiklikte bunlardan yeniden kurulur. Bu yüzden kutuyu uzatınca yuva yine boydan boya keser.
 
 - Her özelliğin kutusu onu **bastırır**: parçaya uygulanmaz, ama silinmez.
-- **↑ / ↓** sırasını değiştirir (önce göbek eklenip sonra delinirse delik göbeği de deler).
-- **Düzenle** özelliği açar: aracın kendi ölçüleri (silindirin çapı, boyu) ve parçaya göre **Konum X / Y / Z**; deliklerde **Ölçü**, **Tür** ve **Derinlik**.
-- **Ayır** aracı yeniden ayrı bir nesne yapar; **Sil** özelliği geçmişten çıkarır.
+- Listenin başında tabanı durur (◆ Kutu); özelliğin adına tıklamak onu açar: aracın kendi ölçüleri (silindirin çapı, boyu) ve parçaya göre **Konum X / Y / Z**; deliklerde **Ölçü**, **Tür** ve **Derinlik**.
+- Satırın **⋯** menüsü: **Düzenle**, **Yukarı al** / **Aşağı al** (sıra değişir: önce göbek eklenip sonra delinirse delik göbeği de deler), **Aracı ayır** (araç yeniden ayrı bir nesne olur) ve **Sil** (özellik geçmişten çıkar).
 - **Kaburga…** (Kes, kırp, birleştir bölümü): parçanın kendi XZ, YZ ya da XY düzleminde bir çizginin iki ucunu, düzlemin yerini ve bir kalınlık verin. Kaburga çizgiden parçanın yakın olan tarafına doğru, parçanın sınırlarına kadar dolar ve düzlemin iki yanına eşit kalınlıkta olur. Bir L braketin iç köşesinde çizgiyle duvarlar arasındaki üçgeni doldurur (payanda). Geçmişe **Kaburga** olarak girer; uçları ve kalınlığı sonradan değişir.
 - **Geçmişi ağa uygula** tabanı ve özellikleri tek bir düzenlenebilir ağa çevirir (tabanı zaten ağ olan bir parçada da). Düzenleme kipi (Tab) ve yuvarla, pah gibi ağ işlemleri de bunu yapar.
 - İşini yapmayan ya da başarısız olan özellik geçmişte ⚠ ve sarıyla işaretlenir, nedeni altında yazar: aracı boş, parçaya değmeyen kesme ya da delik, parçanın içinde kalan birleşim, örtüşmeyen kesişim, parçanın hepsini kaldıran kesme; uygulanamayan bir işlemde parça o özellikten önceki hâliyle kalır. Delik özelliğinin kutuları **Ölçü** ve **Tür** diye adlandırılmıştır.
@@ -129,6 +128,15 @@ Diğer nesne işlemleri: **Ctrl+J** birleştir, ayna kopya (X / Y / Z), doğrusa
 **Referans geometri**: **Ekle** (Shift+A) ▸ **Referans düzlem**, **Referans eksen** ya da **Referans nokta** seçime göre yapılır. Düzlem: düzenleme kipinde seçili üç noktadan, seçili bir düzlemden 20 mm uzakta, seçili iki paralel düzlemin ortasında ya da seçili bir eksene dik. Eksen: iki noktadan, seçili yuvarlak bir parçanın (silindir, koni, boru, simit, döner gövde) ekseninde ya da seçili iki düzlemin kesiştiği yerde. Nokta: seçili noktada ya da seçili parçaların ortasında. Seçim yoksa görünümün ortasında yatay bir düzlem, dik bir eksen ya da bir nokta gelir. Referansların katısı yoktur: dışa aktarmaya, kütleye ve montaja girmez; ince bir çerçeve, kesik bir eksen çizgisi ya da bir artı olarak adıyla çizilir ve çizgisine tıklanarak seçilir. Taşıma, döndürme ve ebeveyn bağı her nesnedeki gibidir; denetçide yalnız yeri ve çizim boyu vardır. Bir düzlem parçalarla birlikte seçiliyken sağ tık ▸ **Ayna kopyası · Düzlem1 düzlemine göre** parçaları o düzleme göre aynalar; bir eksen seçiliyken **Dairesel dizi…** kopyaları o eksenin çevresinde dağıtır.
 
 Paneller öbür sayfalardaki gibidir: **Kütüphane** solda, **Parçalar** ve **Özellikler** sağda durur. Her biri başlığından sürüklenip öbür yana ya da ayrı pencereye alınır, başlıktaki düğmeyle şeride küçültülür ya da gizlenir; yerleşim saklanır. **N** sağdaki panelleri şeride küçültür ve geri getirir, **T** soldaki araç şeridini gizler ve geri getirir; **Ctrl+Space** görünümün çevresindeki her şeyi kaldırır.
+
+**Özellikler** bir parça seçiliyken adının altında dört sekmeye ayrılır; her seferinde yalnız biri görünür ve seçilen sekme parçadan parçaya korunur. Seçili sekme adıyla, ötekiler simgesiyle durur (adı üstüne gelince):
+
+| Sekme | İçinde |
+| --- | --- |
+| **Nesne** | Dönüşüm (Konum, Döndürme ve Ölçek, her biri tek satırda X · Y · Z; harfi sürüklemek değeri değiştirir), Boyut ve şeklin kendi ölçüleri |
+| **Geçmiş** | Özellik geçmişi ve **Kes, kırp, birleştir**; işini yapmayan bir özellik varsa sekmede ⚠ |
+| **Malzeme** | Malzeme, doluluk, renk (renk kutusu paleti açar, yanına #RRGGBB yazılır) ve gölgelendirme |
+| **Analiz** | Ölçüm (boyut, hacim, kütle, ağırlık merkezi, atalet) ve 3B baskı denetimi |
 
 ## Düzenleme modu
 

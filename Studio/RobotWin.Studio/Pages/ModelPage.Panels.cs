@@ -282,6 +282,38 @@ namespace RobotWin.Studio.Pages
             return f;
         }
 
+        /// <summary>
+        /// [props-tabs] A vector on one row: its name, then X, Y and Z fields side by side, each with its letter to drag (as the
+        /// single fields' labels are), each committed and undone on its own.
+        /// </summary>
+        private void Triple(Panel host, string label, string unit, string undo, double step, int decimals,
+            (double Value, Action<double> Set) x, (double Value, Action<double> Set) y, (double Value, Action<double> Set) z)
+        {
+            var g = new Grid { Margin = new Thickness(0, 0, 0, 4) };
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(64) });
+            for (int i = 0; i < 3; i++) g.ColumnDefinitions.Add(new ColumnDefinition());
+            g.Children.Add(new TextBlock
+            {
+                Text = Shell.Lang.T(label), FontSize = 12, Foreground = Res("B.TextSecondary"), VerticalAlignment = VerticalAlignment.Center,
+                TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = Shell.Lang.T(label) + (unit.Length > 0 ? " (" + unit + ")" : string.Empty)
+            });
+            var parts = new[] { ("X", x), ("Y", y), ("Z", z) };
+            for (int i = 0; i < 3; i++)
+            {
+                var cell = new StackPanel { Margin = new Thickness(i == 0 ? 0 : 4, 0, 0, 0) };
+                Grid.SetColumn(cell, i + 1);
+                g.Children.Add(cell);
+                var f = Num(cell, parts[i].Item1, parts[i].Item2.Value, unit, parts[i].Item2.Set, undo, false, step, decimals);
+                f.Margin = new Thickness(0);
+                f.ColumnDefinitions[0].Width = GridLength.Auto;
+                f.ColumnDefinitions[1].Width = new GridLength(1, GridUnitType.Star);
+                if (f.Children.OfType<TextBlock>().FirstOrDefault() is { } letter) letter.Margin = new Thickness(0, 0, 4, 0);
+                if (f.Children.OfType<TextBox>().FirstOrDefault() is { } box) box.Padding = new Thickness(3, 2, 3, 2);
+            }
+
+            host.Children.Add(g);
+        }
+
         private Button SmallButton(string text, Action click, string? tip = null)
         {
             var b = new Button { Content = text, Padding = new Thickness(10, 0, 10, 0), MinHeight = 26, FontSize = 12, Margin = new Thickness(0, 0, 6, 6), ToolTip = tip };
@@ -317,15 +349,93 @@ namespace RobotWin.Studio.Pages
                 return;
             }
 
-            TransformSection(o);
-            ShapeOpsSection(objs);
-            if (o.Primitive != null) PrimitiveSection(o);
-            FeatureHistorySection(o);   // [history] Pages/ModelPage.History.cs
-            MaterialSection(o);
-            RegionsSection(o, false);   // [mesh-bolge] Pages/ModelPage.Regions.cs, when the part has regions
-            ShadingSection(o);
-            StatsSection(o, objs);
-            PrintSection(o);
+            // [props-tabs] Blender's Properties editor: the part's settings by category, one category at a time
+            PropsTabs(o);
+            switch (_propsTab)
+            {
+                case "history":
+                    FeatureHistorySection(o);   // [history] Pages/ModelPage.History.cs
+                    ShapeOpsSection(objs);
+                    break;
+                case "material":
+                    MaterialSection(o);
+                    ShadingSection(o);
+                    break;
+                case "analysis":
+                    StatsSection(o, objs);
+                    PrintSection(o);
+                    break;
+                default:
+                    TransformSection(o);
+                    if (o.Primitive != null) PrimitiveSection(o);
+                    RegionsSection(o, false);   // [mesh-bolge] Pages/ModelPage.Regions.cs, when the part has regions
+                    break;
+            }
+        }
+
+        /// <summary>[props-tabs] The category shown; kept from part to part, as Blender keeps its Properties tab.</summary>
+        private static string _propsTab = "object";
+
+        /// <summary>[props-tabs] The category a section is under (for the snapshots that scroll to one).</summary>
+        internal static string TabOf(string section) => section switch
+        {
+            "Özellik geçmişi" or "Kes, kırp, birleştir" => "history",
+            "Malzeme ve baskı" or "Gölgelendirme" => "material",
+            "Ölçüm" or "Seçim toplamı" or "3B baskı" => "analysis",
+            _ => "object"
+        };
+
+        internal void ShowPropsTab(string tab)
+        {
+            if (_propsTab == tab) return;
+            _propsTab = tab;
+            BuildProperties();
+        }
+
+        /// <summary>
+        /// [props-tabs] The four categories as a row of icon tabs under the part's name: Nesne (place, size, shape), Geçmiş
+        /// (features, cut and join), Malzeme (material, infill, colour, shading), Analiz (mass, the print check). A tab whose
+        /// part has a feature that failed carries a warning mark.
+        /// </summary>
+        private void PropsTabs(ModelObject o)
+        {
+            bool warn = o.Features is { Count: > 0 } && o.FeatureNotes.Any(n => n != null);
+            var tabs = new (string Key, string Label, string Icon, string Tip)[]
+            {
+                ("object", "Nesne", "I.Transform", "Konum, döndürme, ölçek, boyutlar ve şeklin ölçüleri"),
+                ("history", "Geçmiş", "I.Checklist", "Özellik geçmişi: kesmeler, birleşimler, delikler; kes, kırp, birleştir"),
+                ("material", "Malzeme", "I.Fill", "Malzeme, doluluk, renk ve gölgelendirme"),
+                ("analysis", "Analiz", "I.Analysis", "Kütle, hacim, ağırlık merkezi ve 3B baskı denetimi"),
+            };
+            var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 2, 0, 8) };
+            foreach (var (key, label, icon, tip) in tabs)
+            {
+                var content = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
+                var glyph = new Theme.Icon { Data = (Geometry)FindResource(icon), Size = 13, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 5, 0) };
+                glyph.SetResourceReference(Theme.Icon.ForegroundProperty, "B.TextSecondary");
+                content.Children.Add(glyph);
+                // the chosen category says its name; the others are their icon (the name on hover), so four fit any width
+                if (_propsTab == key) content.Children.Add(new TextBlock { Text = Shell.Lang.T(label), VerticalAlignment = VerticalAlignment.Center, FontSize = 12 });
+                else glyph.Margin = new Thickness(0);
+                if (key == "history" && warn)
+                {
+                    var mark = new Theme.Icon { Data = (Geometry)FindResource("I.Warning"), Size = 11, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 0, 0) };
+                    mark.SetResourceReference(Theme.Icon.ForegroundProperty, "B.Warning");
+                    content.Children.Add(mark);
+                }
+
+                var tab = new RadioButton
+                {
+                    Content = content, GroupName = "modelprops", IsChecked = _propsTab == key, Margin = new Thickness(0, 0, 4, 0), MinWidth = 36,
+                    HorizontalContentAlignment = HorizontalAlignment.Center, ToolTip = Shell.Lang.T(label) + ": " + Shell.Lang.T(tip) + (key == "history" && warn ? "\n" + Shell.Lang.T("Bir özellik işini yapmıyor") : string.Empty)
+                };
+                tab.SetResourceReference(StyleProperty, "Chip");
+                string chosen = key;
+                tab.Checked += (_, _) => Dispatcher.BeginInvoke(new Action(() => ShowPropsTab(chosen)));
+                row.Children.Add(tab);
+            }
+
+            Props.Children.Add(row);
         }
 
         /// <summary>Boolean and slicing in plain sight (they were only in the right-click menu).</summary>
@@ -353,7 +463,7 @@ namespace RobotWin.Studio.Pages
             wrap.Children.Add(rib);
             wrap.Children.Add(SmallButton("Delik sihirbazı…", OpenHoleWizard, "Vida ölçüsüne göre delik: geçiş, silindir başlı, havşa başlı, kılavuz, ısıyla gömme somun; yüzeye tıklayarak yerleştirin"));
             Props.Children.Add(wrap);
-            Caption(objs.Count > 1
+            TipCaption(objs.Count > 1
                 ? "Boolean hedefi en son seçilen (etkin) nesnedir; diğerleri araçtır ve işlemden sonra kaldırılır."
                 : "Boolean için önce araç nesnesini, sonra Shift+tık ile hedefi seçin. Ayrıntılı nokta/kenar/yüz düzenleme: Tab.");
         }
@@ -386,33 +496,34 @@ namespace RobotWin.Studio.Pages
             Section("Dönüşüm", "mm · derece");
             var host = new StackPanel();
             Props.Children.Add(host);
-            Num(host, "Konum X", t.X, "mm", v => t.X = v, "Konum", false, 1, 3);
-            Num(host, "Konum Y", t.Y, "mm", v => t.Y = v, "Konum", false, 1, 3);
-            Num(host, "Konum Z", t.Z, "mm", v => t.Z = v, "Konum", false, 1, 3);
-            Num(host, "Döndürme X", t.RX, "°", v => t.RX = v, "Döndürme", false, 5, 2);
-            Num(host, "Döndürme Y", t.RY, "°", v => t.RY = v, "Döndürme", false, 5, 2);
-            Num(host, "Döndürme Z", t.RZ, "°", v => t.RZ = v, "Döndürme", false, 5, 2);
+            // [props-tabs] one row each, X · Y · Z side by side (Unity's Transform), each axis letter dragged to scrub
+            Triple(host, "Konum", "mm", "Konum", 1, 3, (t.X, v => t.X = v), (t.Y, v => t.Y = v), (t.Z, v => t.Z = v));
+            Triple(host, "Döndürme", "°", "Döndürme", 5, 2, (t.RX, v => t.RX = v), (t.RY, v => t.RY = v), (t.RZ, v => t.RZ = v));
             if (o.IsReference) return;   // [refgeom] no scale and no size: a reference's size is its drawn size
-            Num(host, "Ölçek X", t.SX, "", v => t.SX = v == 0 ? 1e-4 : v, "Ölçek", false, 0.05, 4);
-            Num(host, "Ölçek Y", t.SY, "", v => t.SY = v == 0 ? 1e-4 : v, "Ölçek", false, 0.05, 4);
-            Num(host, "Ölçek Z", t.SZ, "", v => t.SZ = v == 0 ? 1e-4 : v, "Ölçek", false, 0.05, 4);
+            Triple(host, "Ölçek", "", "Ölçek", 0.05, 4, (t.SX, v => t.SX = v == 0 ? 1e-4 : v), (t.SY, v => t.SY = v == 0 ? 1e-4 : v), (t.SZ, v => t.SZ = v == 0 ? 1e-4 : v));
             var size = o.LocalMesh().Bounds.Size;
             Section("Boyutlar", "nesne eksenlerinde");
             var dims = new StackPanel();
             Props.Children.Add(dims);
-            void Dim(string label, double local, Func<double> getScale, Action<double> setScale)
+            (double, Action<double>)? Dim(double local, Func<double> getScale, Action<double> setScale)
             {
-                if (local <= 1e-9) return;
-                Num(dims, label, Math.Abs(local * getScale()), "mm", v =>
+                if (local <= 1e-9) return null;
+                return (Math.Abs(local * getScale()), v =>
                 {
                     double s = getScale();
                     setScale((s < 0 ? -1 : 1) * Math.Max(1e-4, v) / local);
-                }, "Boyut", false, 1, 3, 0.001);
+                });
             }
 
-            Dim("Boyut X", size.X, () => t.SX, v => t.SX = v);
-            Dim("Boyut Y", size.Y, () => t.SY, v => t.SY = v);
-            Dim("Boyut Z", size.Z, () => t.SZ, v => t.SZ = v);
+            var axes = new[] { Dim(size.X, () => t.SX, v => t.SX = v), Dim(size.Y, () => t.SY, v => t.SY = v), Dim(size.Z, () => t.SZ, v => t.SZ = v) };
+            if (axes.All(a => a != null)) Triple(dims, "Boyut", "mm", "Boyut", 1, 3, axes[0]!.Value, axes[1]!.Value, axes[2]!.Value);
+            else
+            {
+                // a flat part (a sheet, a profile): its sizes one by one, the empty one left out
+                string[] names = { "Boyut X", "Boyut Y", "Boyut Z" };
+                for (int i = 0; i < 3; i++)
+                    if (axes[i] is { } a) Num(dims, names[i], a.Item1, "mm", a.Item2, "Boyut", false, 1, 3, 0.001);
+            }
             if (o.ParentId != null && _ed.Doc.Find(o.ParentId) is { } parent) Caption($"Ebeveyn: {parent.Name} (değerler ebeveyne göredir)");
         }
 
@@ -757,7 +868,23 @@ namespace RobotWin.Studio.Pages
                 }, "Doluluk", false, 5, 0, 0, 100);
             }
 
-            var wrap = new WrapPanel { Margin = new Thickness(0, 4, 0, 4) };
+            // [props-tabs] the colour on one row, the palette behind it (it stood open, two rows of dots, for every part)
+            var colorRow = new DockPanel { Margin = new Thickness(0, 4, 0, 4) };
+            colorRow.Children.Add(new TextBlock { Text = Shell.Lang.T("Renk"), Width = 90, VerticalAlignment = VerticalAlignment.Center, Foreground = Res("B.TextMuted"), FontSize = 12 });
+            var chip = new Border
+            {
+                Width = 26, Height = 22, CornerRadius = new CornerRadius(4), BorderThickness = new Thickness(1), Margin = new Thickness(0, 0, 6, 0),
+                Background = new SolidColorBrush(ModelGeometry.ParseColor(o.Color, Colors.Gray)), BorderBrush = Res("B.BorderStrong")
+            };
+            var pick = new Button { Content = chip, Padding = new Thickness(0), BorderThickness = new Thickness(0), Background = Brushes.Transparent, Cursor = Cursors.Hand, ToolTip = Shell.Lang.T("Renk paletini aç") };
+            colorRow.Children.Add(pick);
+            var wrap = new WrapPanel { Margin = new Thickness(8), Width = 8 * 27 };
+            var palette = new System.Windows.Controls.Primitives.Popup { StaysOpen = false, AllowsTransparency = true, PlacementTarget = pick, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+            var paletteBox = new Border { Child = wrap, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(6) };
+            paletteBox.SetResourceReference(Border.BackgroundProperty, "B.Raised");
+            paletteBox.SetResourceReference(Border.BorderBrushProperty, "B.Border");
+            palette.Child = paletteBox;
+            pick.Click += (_, _) => palette.IsOpen = true;
             foreach (var hex in Swatches.Concat(new[] { mat.Color }).Distinct())
             {
                 var c = ModelGeometry.ParseColor(hex, Colors.Gray);
@@ -777,6 +904,7 @@ namespace RobotWin.Studio.Pages
                 string h = hex;
                 sw.MouseLeftButtonUp += (_, _) =>
                 {
+                    palette.IsOpen = false;
                     var objs = _ed.SelectedObjects.ToList();
                     _ed.Do("Renk " + h, () =>
                     {
@@ -786,8 +914,7 @@ namespace RobotWin.Studio.Pages
                 wrap.Children.Add(sw);
             }
 
-            Props.Children.Add(wrap);
-            var hexBox = new TextBox { Text = o.Color, FontFamily = (FontFamily)FindResource("F.Mono"), FontSize = 12, Padding = new Thickness(6, 2, 6, 2), Width = 110, HorizontalAlignment = HorizontalAlignment.Left, ToolTip = "Renk #RRGGBB" };
+            var hexBox = new TextBox { Text = o.Color, FontFamily = (FontFamily)FindResource("F.Mono"), FontSize = 12, Padding = new Thickness(6, 2, 6, 2), Width = 96, HorizontalAlignment = HorizontalAlignment.Left, ToolTip = "Renk #RRGGBB" };
             hexBox.KeyDown += (_, e) =>
             {
                 if (e.Key != Key.Enter) return;
@@ -802,7 +929,8 @@ namespace RobotWin.Studio.Pages
                     });
                 }
             };
-            Props.Children.Add(hexBox);
+            colorRow.Children.Add(hexBox);
+            Props.Children.Add(colorRow);
         }
 
         private void ShadingSection(ModelObject o)
