@@ -374,7 +374,7 @@ namespace RobotTwin.CoreSim.Mechanics
         }
 
         /// <summary>Forces → velocities (symplectic Euler, implicit gyroscopic and drag terms); clears the accumulators.</summary>
-        internal void IntegrateVelocity(double dt)
+        internal void IntegrateVelocity(double dt, bool heldRotor = false)
         {
             if (IsStatic)
             {
@@ -393,7 +393,7 @@ namespace RobotTwin.CoreSim.Mechanics
             // Implicit gyroscopic term: one Newton step on I(ω − ω₀) + h·ω × Iω = 0 (Catto 2015),
             // unconditionally stable for fast spinning asymmetric bodies.
             var iw = I.Mul(w);
-            if (iw.LengthSquared > 0)
+            if (iw.LengthSquared > 0 && !heldRotor)   // [rotor-girdap] a fast hinged rotor's momentum is turned by its frame (PhysicsScene.Rotors.cs)
             {
                 double e0 = w.Dot(iw);
                 var f = w.Cross(iw) * dt;

@@ -61,6 +61,12 @@ Her özellik üç durumdan birindedir. **Doğrulandı:** sonucu bilinen probleml
 | Serbest kutu ara ekseninde (Dzhanibekov): devrilir, ‖L‖ 6 s'de | korunur | −0,14 %, yönü 0,02° | — | −0,14 % | ±2 %, 1° |
 | Aynı kutunun dönme enerjisi, 6 s | korunur | −0,29 % | — | −0,29 % | ±3 % |
 | Büyük ekseninde dönen serbest kutu, 120 s: ‖L‖ / enerji | korunur | −0,001 % / −0,004 % | — | — | ±0,5 % / ±1 % |
+| Menteşesinde 0,3 kg'lık disk 2000 rad/s dönen, 3,2 rad/s yalpalayan 1 kg'lık çerçeve, boşlukta, 0,5 / 0,1 ms alt adımla 1 s: nütasyonun frekansı, h/√(I₁I₂) | 64,26 Hz | 64,0 / 64,5 Hz | −0,26 / +0,24 Hz | −%0,4 / +%0,4 | ±%2 |
+| Aynı: çerçevenin diskin eksenine dik dönüşü (I₁ω₁² + I₂ω₂² korunur) | 2,266 … 3,343 rad/s | 2,268 … 3,352 / 2,267 … 3,345 rad/s | — | en çok +%0,3 | −3 … +%1 |
+| Aynı: ‖L‖ / enerji / diskin kendi dönüşü | korunur | %0,13 / %0,03 kaydı; −%0,00004 / −%0,00001; 2000,5000 rad/s | — | — | %0,5 / %0,001 / 0,01 rad/s |
+| Aynı disk duran çerçevede, eksenine dik sabit 0,05 N·m altında 1 s: ekseninin döndüğü açı (τ/h hızında presesyon) | 46,263 mrad | 46,228 mrad (0,011 mrad yana) | −0,035 mrad | −%0,08 | ±%1 |
+| Dört pervanesi ±2500 rad/s dönen, 5 rad/s yuvarlanan 30 g'lık drone, 0,5 / 0,1 ms'de 1 s: yuvarlanması / enerjisi | 5 rad/s; korunur | 5,0000 rad/s; +%0,00017 | 0 | %0 | ±%0,2; %0,001 |
+| Serbest çerçevede diski döndüren motor (0,1 N·m, 0,5 s, diskin jirostat olarak adımlandığı hızın üstüne): ikisinin açısal momentumu / enerji ve motorun işi | 0; eşit | 6·10⁻¹⁶ N·m·s (diskinki 0,050); 2,5906 / 2,5906 J | — | %0 | diskinkinin %0,1'i; ±%0,5 |
 | 10 g'lık iki menteşeli halkadan asılı yük, 2 s: eklemlerin dururken açılması (1:1 / 100:1 / 1000:1 / 17 000:1 / 100 000:1; eklem zinciri tek sistem) | 0 | 0,0043 mm her oranda (tek tek: 0,017 / 0,87 / 8,8 mm; 17 000:1 bozuluyordu) | +0,0043 mm | — | 0,01 mm |
 | Aynı 1000:1 yük 60°'den bırakılınca 2 s: menteşelerin en çok açılması / salınım enerjisinin değişimi | 0 / 0 | 0,030 mm / −%0,26 (tek tek: 18 mm / −%82) | — | −%0,26 | 0,05 mm / −%0,5 … +%0,1 |
 | 10 g'lık iki krank üstünde 10 kg'lık çubuk (paralelkenar, kapalı döngü), 45°'den 2 s: menteşelerin açılması / çubuğun eğilmesi / enerji | 0 / 0 / 0 | 0,0072 mm / 0,0000° / −%0,11 (tek tek: 3,8 mm / −%21) | — | −%0,11 | 0,05 mm / 0,01° / −%1 … +%0,1 |

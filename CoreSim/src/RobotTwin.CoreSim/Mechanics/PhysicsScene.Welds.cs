@@ -242,7 +242,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 g.V += force / g.Mass * h;
                 var w = g.W;
                 var iw = I * w;
-                if (iw.LengthSquared > 0)
+                if (iw.LengthSquared > 0 && !_spinHeld[g.Rep])   // [rotor-girdap] a fast hinged rotor's momentum is turned by its frame
                 {
                     double e0 = w.Dot(iw);
                     var jac = I + (Mat3.Skew(w) * I - Mat3.Skew(iw)) * h;
@@ -280,10 +280,12 @@ namespace RobotTwin.CoreSim.Mechanics
                 g.V = st.V;
                 g.W = st.W;
                 var x0 = g.X;
-                g.Q = g.Q.Spun(g.W, h);
-                g.X += g.V * h;
+                bool rotor = _turnParent[g.Rep] >= 0;   // [rotor-girdap] with its frame, then about its hinge
+                var w = Turning(g.Rep);   // [rotor-girdap] a frame's and its rotors' midpoint
+                g.Q = rotor ? (_turn[g.Rep] * g.Q).Normalized() : g.Q.Spun(w, h);
+                g.X += Moving(g.Rep) * h;
                 st.DX = g.X - x0;
-                st.DTheta = g.W * h;
+                st.DTheta = rotor ? RotationVector(_turn[g.Rep]) : w * h;
                 SyncGroupMembers(g, true);
             }
         }

@@ -890,6 +890,8 @@ namespace RobotTwin.CoreSim.Mechanics
             ComputeBounds(h);
             PhaseTimes.Bounds += Lap();
 
+            FindFastRotors(count, h);   // [rotor-girdap] Mechanics/PhysicsScene.Rotors.cs
+
             // ---------------------------------------------------------- forces
             foreach (var j in Joints)
             {
@@ -975,7 +977,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 MeterStart(i, b);
                 _state[i].V0 = b.Velocity;   // [phys] before this substep's forces (a welded group's is set with its own)
                 _state[i].W0 = b.AngularVelocity;
-                if (!InWeldGroup(i) && b.Sheet == null) b.IntegrateVelocity(h);
+                if (!InWeldGroup(i) && b.Sheet == null) b.IntegrateVelocity(h, _spinHeld[i]);
             }
 
             FlySheets(count, air, g, h);   // [d20-1] a flexible sheet flies as one plate (Mechanics/PlateSheet.cs)
@@ -1043,6 +1045,8 @@ namespace RobotTwin.CoreSim.Mechanics
             PhaseTimes.Solve += Lap();
 
             // ---------------------------------------------------------- positions
+            CoupleRotors(h);   // [rotor-girdap] each frame and its fast rotors turned as one by the rotors' momentum
+            PlanRotorTurns(count, h);   // [rotor-girdap] a fast rotor turns with its frame, then about its hinge
             for (int i = 0; i < count; i++)
             {
                 var b = Bodies[i];
@@ -1063,7 +1067,13 @@ namespace RobotTwin.CoreSim.Mechanics
                 b.Velocity = st.V;
                 b.AngularVelocity = st.W;
                 var x0 = b.Position;
-                b.IntegratePosition(h);
+                bool rotor = _turnParent[i] >= 0, mid = _mid[i];   // [rotor-girdap] a frame and its fast rotors
+                if (rotor || mid)
+                {
+                    b.Position += RigidBody.Unlocked(Moving(i), b.LockPosition) * h;
+                    b.Orientation = rotor ? (_turn[i] * b.Orientation).Normalized() : b.Orientation.Spun(Turning(i), h);
+                }
+                else b.IntegratePosition(h);
                 if (b.LockPosition != 0)
                 {
                     var p = b.Position;
@@ -1072,10 +1082,11 @@ namespace RobotTwin.CoreSim.Mechanics
                 }
 
                 st.DX = b.Position - x0;
-                st.DTheta = st.W * h;
+                st.DTheta = rotor ? RotationVector(_turn[i]) : mid ? Turning(i) * h : st.W * h;
             }
 
             IntegrateWeldPositions(h);   // [weld]
+            TurnRotorSpins(h);   // [rotor-girdap] a fast rotor's spin turned with its frame
             MeterForces(count, h);   // [cf-enerji-defteri] the work of what pushed the bodies: force × how far they went
             PhaseTimes.Integrate += Lap();
 

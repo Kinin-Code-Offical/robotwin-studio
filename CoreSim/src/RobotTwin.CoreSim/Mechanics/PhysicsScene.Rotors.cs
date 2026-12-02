@@ -1,0 +1,214 @@
+using System;
+using System.Collections.Generic;
+
+namespace RobotTwin.CoreSim.Mechanics
+{
+    /// <summary>
+    /// [rotor-girdap] A fast rotor on a hinge (a prop on its motor, a flywheel, a disc on a frame) turns with the frame it rides
+    /// on across its axis and spins about it: the two are a gyrostat. Stepped as a free body, its own gyroscopic step turned
+    /// its momentum by its own spin, precessing it at nearly its spin rate (a radian a substep at 2000 rad/s), and the hinge
+    /// dragged it back to the frame a substep late. The frame's turning across the rotor's axis died away (a 30 g drone's
+    /// 5 rad/s roll lost to 0.06 rad/s in a second with its props turning) or, with a heavy rotor, grew without end (a 1 kg
+    /// frame's 3.2 rad/s tumble past 150 rad/s with a 0.3 kg disc at 2000 rad/s).
+    /// <para>
+    /// A rotor whose spin turns it more than <see cref="FastRotorAngle"/> a substep relative to its frame is stepped as a
+    /// gyrostat's: its own gyroscopic step is left out, and its whole angular momentum L_r is turned by the frame's turning
+    /// instead. The frame and its rotors turn as one about their centre of mass (the rotors with the frame across their axes,
+    /// not about them: a free hinge passes no torque along its axis) under τ = L_r × Ω, by the implicit midpoint rule
+    /// Ω₁ = (I − ½h·S)⁻¹(I + ½h·S)·Ω₀ with S = [ΣL_r]×, which keeps ½Ωᵀ·I·Ω: the gyrostat's nutation neither dies nor grows.
+    /// After the solve the rotor turns with its frame and then about its hinge, and its spin is turned with the frame's turn,
+    /// so it stays about its shaft and the hinge has nothing to drag back. On a still frame (or the world) the hinge takes it all.
+    /// </para>
+    /// </summary>
+    public sealed partial class PhysicsScene
+    {
+        /// <summary>[rotor-girdap] How far a hinged rotor's spin relative to its frame turns it in a substep (rad) to be stepped as a gyrostat's.</summary>
+        public const double FastRotorAngle = 0.02;
+
+        private bool[] _spinHeld = new bool[16];
+        private readonly List<(int Frame, int Rotor, Vec3 Axis)> _rotors = new List<(int, int, Vec3)>();
+        private int[] _turnParent = new int[16];   // by solver body: the frame a fast rotor turns with, else −1
+        private Quat[] _turn = new Quat[16];
+        private bool[] _mid = new bool[16];   // by solver body: moved by the midpoint of its velocities (a frame and its rotors)
+        private Vec3[] _midV = new Vec3[16], _midW = new Vec3[16];
+
+        /// <summary>
+        /// Before the bodies' velocities are integrated: the fast hinged rotors, their own gyroscopic step left out. Of the
+        /// hinge's two bodies the rotor is the one spinning about the axis (a prop on its frame, a flywheel on a light cradle,
+        /// whichever the hinge names its child).
+        /// </summary>
+        private void FindFastRotors(int count, double h)
+        {
+            if (_spinHeld.Length < count)
+            {
+                int n = Math.Max(count, 2 * _spinHeld.Length);
+                _spinHeld = new bool[n];
+                _turnParent = new int[n];
+                _turn = new Quat[n];
+                _mid = new bool[n];
+                _midV = new Vec3[n];
+                _midW = new Vec3[n];
+            }
+
+            Array.Clear(_spinHeld, 0, count);
+            Array.Clear(_mid, 0, count);
+            _rotors.Clear();
+            foreach (var j in Joints)
+            {
+                if (!j.Enabled || j.Broken || j.Kind != JointKind.Hinge || j.ChildSlot < 0) continue;
+                int c = j.ChildSlot, p = j.ParentSlot;
+                if (SameWeldGroup(p, c)) continue;
+                var child = Bodies[c];
+                if (child.IsStatic || Asleep(c)) continue;
+                int sc = SolverIndex(c), sp = p >= 0 ? SolverIndex(p) : -1;
+                var axis = child.Orientation.Rotate(j.AxisC).Normalized();
+                var wc = SpinOf(sc);
+                bool still = sp < 0 || Bodies[p].IsStatic || Asleep(p);
+                var wp = still ? Vec3.Zero : SpinOf(sp);
+                if (Math.Abs((wc - wp).Dot(axis)) * h < FastRotorAngle) continue;
+                if (!still && Math.Abs(wp.Dot(axis)) > Math.Abs(wc.Dot(axis))) (sc, sp) = (sp, sc);   // the parent spins
+                _spinHeld[sc] = true;
+                if (still) continue;
+                _spinHeld[sp] = true;   // the frame's own momentum is turned with its rotors'
+                _rotors.Add((sp, sc, axis));
+            }
+        }
+
+        /// <summary>
+        /// After the solve: each frame and its fast rotors turned as one by the rotors' angular momentum. Their positions then
+        /// move by the midpoint of their velocities, as the rule turns them by it: moved by the new ones, the rotors' momentum
+        /// would be turned by one spin and carried round by another, ½h·σI_a·τ/I a substep apart (under a steady 0.05 N·m a
+        /// disc's axis went 7 mrad aside in a second at 0.5 ms).
+        /// </summary>
+        private void CoupleRotors(double h)
+        {
+            if (_rotors.Count == 0) return;
+            for (int k = 0; k < _rotors.Count; k++)
+            {
+                int frame = _rotors[k].Frame;
+                bool first = true;
+                for (int q = 0; q < k && first; q++)
+                    if (_rotors[q].Frame == frame) first = false;
+                if (!first) continue;
+
+                // the frame and its rotors turn as one about their centre of mass; the rotors with the frame across their
+                // axes, not about them (a free hinge passes no torque along it)
+                double mass = MassOf(frame);
+                var centre = CentreOf(frame) * mass;
+                for (int q = k; q < _rotors.Count; q++)
+                    if (_rotors[q].Frame == frame)
+                    {
+                        mass += MassOf(_rotors[q].Rotor);
+                        centre += CentreOf(_rotors[q].Rotor) * MassOf(_rotors[q].Rotor);
+                    }
+
+                centre /= mass;
+                var inertia = InertiaOf(frame) + Carried(MassOf(frame), CentreOf(frame) - centre);
+                var momentum = InertiaOf(frame) * _state[frame].W;
+                for (int q = k; q < _rotors.Count; q++)
+                {
+                    if (_rotors[q].Frame != frame) continue;
+                    int r = _rotors[q].Rotor;
+                    var I = InertiaOf(r);
+                    var a = _rotors[q].Axis;
+                    inertia = inertia + I - Mat3.Outer(a, a) * a.Dot(I * a) + Carried(MassOf(r), CentreOf(r) - centre);
+                    momentum += I * _state[r].W;
+                }
+
+                // their own angular momentum (the frame's and the rotors') turned by the frame's turning, τ = L × Ω̄, by the
+                // implicit midpoint rule
+                var w0 = _state[frame].W;
+                var s = Mat3.Skew(momentum);
+                var w1 = (inertia - s * (0.5 * h)).Inverse() * ((inertia + s * (0.5 * h)) * w0);
+                var d = w1 - w0;
+                if (!double.IsFinite(d.X) || !double.IsFinite(d.Y) || !double.IsFinite(d.Z)) continue;
+                AddMotion(frame, d, d.Cross(CentreOf(frame) - centre));
+                for (int q = k; q < _rotors.Count; q++)
+                    if (_rotors[q].Frame == frame)
+                    {
+                        int r = _rotors[q].Rotor;
+                        AddMotion(r, d - _rotors[q].Axis * d.Dot(_rotors[q].Axis), d.Cross(CentreOf(r) - centre));
+                    }
+            }
+        }
+
+        /// <summary>
+        /// After the solve: a fast rotor turns as its frame does and then about its hinge by the difference,
+        /// exp(ω_P·h)·exp((ω_C − ω_P)·h), as a tree of joints moves, so its shaft stays on the hinge's axis. Turned by its own
+        /// spin, exp(ω_C·h), a rotor turning a radian a substep on a frame turning across it turned about an axis tilted off
+        /// its shaft.
+        /// </summary>
+        private void PlanRotorTurns(int count, double h)
+        {
+            for (int i = 0; i < count; i++) _turnParent[i] = -1;
+            if (_rotors.Count == 0) return;
+            foreach (var (frame, rotor, _) in _rotors) _turnParent[rotor] = _turnParent[rotor] == -1 ? frame : -2;
+            for (int i = 0; i < count; i++)
+            {
+                int p = _turnParent[i];
+                if (p < 0) continue;
+                var wp = Turning(p);
+                _turn[i] = (Quat.Identity.Spun(wp, h) * Quat.Identity.Spun(Turning(i) - wp, h)).Normalized();
+            }
+        }
+
+        /// <summary>
+        /// After the positions: a fast rotor's spin turned with its frame's turn, so it stays about its shaft (its momentum
+        /// carried round with the frame, which <see cref="CoupleRotors"/> took from the frame's turning). Its own spin about
+        /// the shaft stays what it was: a free hinge turns nothing about it.
+        /// </summary>
+        private void TurnRotorSpins(double h)
+        {
+            foreach (var (frame, rotor, axis) in _rotors)
+            {
+                if (_turnParent[rotor] != frame) continue;
+                var wp = _state[frame].W;
+                var wr = _state[rotor].W;
+                var turn = Quat.Identity.Spun(Turning(frame), h);
+                var across = wr - wp - axis * (wr - wp).Dot(axis);
+                var shaft = turn.Rotate(axis);
+                _state[rotor].W = wp + turn.Rotate(across) + shaft * (wr.Dot(axis) - wp.Dot(shaft));
+            }
+        }
+
+        /// <summary>A solver body's spin as the positions take it (a lone body's frozen axes left out, as the step does).</summary>
+        private Vec3 Turning(int i)
+        {
+            var w = _mid[i] ? _midW[i] : _state[i].W;
+            return InWeldGroup(i) || Bodies[i].IsStatic ? w : RigidBody.Unlocked(w, Bodies[i].LockRotation);
+        }
+
+        /// <summary>A solver body's velocity as the positions take it.</summary>
+        private Vec3 Moving(int i) => _mid[i] ? _midV[i] : _state[i].V;
+
+        /// <summary>The rotation vector of a turn (its axis × its angle, the short way round).</summary>
+        private static Vec3 RotationVector(Quat q)
+        {
+            if (q.W < 0) q = new Quat(-q.W, -q.X, -q.Y, -q.Z);
+            var v = new Vec3(q.X, q.Y, q.Z);
+            double s = v.Length;
+            return s < 1e-12 ? v * 2 : v * (2 * Math.Atan2(s, q.W) / s);
+        }
+
+        private Vec3 SpinOf(int solver) => InWeldGroup(solver) ? _groupOf[solver]!.W : Bodies[solver].AngularVelocity;
+
+        private Mat3 InertiaOf(int solver) => InWeldGroup(solver) ? GroupInertia(_groupOf[solver]!) : InertiaWorld(Bodies[solver]);
+
+        private double MassOf(int solver) => InWeldGroup(solver) ? _groupOf[solver]!.Mass : Bodies[solver].Mass;
+
+        private Vec3 CentreOf(int solver) => InWeldGroup(solver) ? _groupOf[solver]!.X : Bodies[solver].Position;
+
+        /// <summary>A mass's inertia about a point <paramref name="r"/> from it: m·(|r|²·1 − r·rᵀ).</summary>
+        private static Mat3 Carried(double m, Vec3 r) => (Mat3.Identity * r.LengthSquared - Mat3.Outer(r, r)) * m;
+
+        private void AddMotion(int solver, Vec3 dw, Vec3 dv)
+        {
+            ref var st = ref _state[solver];
+            _mid[solver] = true;
+            _midW[solver] = st.W + dw * 0.5;
+            _midV[solver] = st.V + dv * 0.5;
+            st.W += dw;
+            st.V += dv;
+        }
+    }
+}
