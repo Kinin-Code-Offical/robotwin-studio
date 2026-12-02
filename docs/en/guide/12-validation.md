@@ -364,7 +364,7 @@ While the block falls, the cell is 3.3 mm and the flow is still developing (the 
 | --- | --- | --- | --- | --- | --- |
 | Force of 6 cm of still water on a side wall (ρgD²L/2) | 1.0576 N | 1.0795 N | +0.0219 N | +2.1 % | ±5 % |
 | A column of water let go in one half of a closed tank, 60 s: particles / mass / interior density / its surface at rest (its volume over the floor 30.0 mm) | conserved | 3000 / 3000; exact; 0.08 % at most; 29.8 mm | — | −0.7 % | 0 / 0 / ±1 % / ±3 % |
-| A closed tank rocked ±10 mm at 1 Hz for 60 s: particles / interior density / its surface once still (30.0 mm) | conserved | 1536 / 1536; 0.05 % at most; 29.8 mm | — | −0.7 % | 0 / ±1 % / ±3 % |
+| A closed tank rocked ±10 mm at 1 Hz for 60 s (8 mm particles): particles / interior density / its surface once still (24.0 mm) | conserved | 300 / 300; 0.01 % at most; 23.8 mm | — | −0.8 % | 0 / ±1 % / ±3 % |
 | The same wall's pressure map: its cells together / the wall's force; pressure at 6 / 14 / 22 / 30 / 38 mm (ρ·g·d 529 / 450 / 372 / 294 / 215 Pa) | the wall's; ρ·g·d | 1.0831 / 1.0831 N; 589 / 513 / 414 / 312 / 225 Pa | — | 0; +11 / +14 / +11 / +6 / +5 % | exact; ±20 % |
 | A glass with 3 cm of water: the pressure map's upward push / the water's weight; the floor's mean pressure (ρ·g·H 294 Pa) | 0.944 N; 294 Pa | 0.946 N; 290 Pa | +0.002 N; −4 Pa | +0.2 %; −1.4 % | ±1 %; ±10 % |
 | The same glass: the floor's pressure in its middle (r < 10 mm) and at its rim against the wall (r > 25 mm) | 294 Pa; 294 Pa | 296 Pa; 286 Pa | +2 Pa; −8 Pa | +0.7 %; −2.7 % | ±8 %; ±8 % |
@@ -439,7 +439,7 @@ A small dish evaporates faster per square metre than a pool (its boundary layer 
 | Force at the end stop (relief valve at full flow, 110 bar × A) | 13 823 N | 13 823 N | 0 | 0 % | −5 / +12 % |
 | The same load: overrun at the end stop; the reported position (200 mm stroke) | 0 / 200 mm | 0.000 mm / 200.00 mm | 0 | — | ≤ 0.5 mm / ≤ stroke |
 | A 12 V liquid pump (240 L/h, 3 m) lifting water 0.5 m from a tank: its flow against the head it gives (H₀s² − (H₀/Q₀²)Q² = Δz + v²/2g); what it gives out in a second | 3.654 L/min at 0.468 m, 0.995 of its speed; 60.9 mL | 3.654 L/min; 61.0 mL | 0 | 0 %; +0.2 % | ±0.1 %; −15 / +5 % (whole layers) |
-| The same pump circulating water between two tanks for 10 s (lifted 0.2 m over the second, back through a slot at the foot of the wall between them): the water's mass; what it drew less its heat and what it gave the water | conserved; 0 | 3100 particles, 0.60072 kg before and after; 0.13 mJ of 47.79 J | 0 | 0 %; 0.0003 % | exact; ≤ 0.5 % |
+| The same pump circulating water between two tanks for 6 s, steady from 2 s (lifted 0.2 m over the second, back through a slot at the foot of the wall between them): the water's mass; what it drew less its heat and what it gave the water | conserved; 0 | 3100 particles, 0.60072 kg before and after; 0.01 mJ of 28.67 J | 0 | 0 %; 0.00003 % | exact; ≤ 0.5 % |
 
 **Test, source, conditions and validity:** `HydraulicsTests`, `PumpTests`, `PumpLoopTests`. References: a fixed-displacement pump's flow (displacement × speed × volumetric efficiency), continuity (v = Q / A), force balance (F = p A). The network is solved quasi-statically: the sub-millisecond pressure waves of the oil's compressibility are not modelled.
 

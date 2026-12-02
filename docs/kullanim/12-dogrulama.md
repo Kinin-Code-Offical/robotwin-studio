@@ -364,7 +364,7 @@ Blok düşerken hücre 3,3 mm'dir ve akış hâlâ gelişmektedir (cisim ivmelen
 | --- | --- | --- | --- | --- | --- |
 | 6 cm durgun suyun yan duvara kuvveti (ρgD²L/2) | 1,0576 N | 1,0795 N | +0,0219 N | +2,1 % | ±5 % |
 | Kapalı tankın yarısındaki su sütunu bırakılır, 60 s: parçacık / kütle / iç yoğunluk / durulunca yüzey (hacmi ÷ taban 30,0 mm) | korunur | 3000 / 3000; kesin; en çok %0,08; 29,8 mm | — | −0,7 % | 0 / 0 / ±1 % / ±3 % |
-| Kapalı tank 60 s boyunca ±10 mm, 1 Hz sallanır: parçacık / iç yoğunluk / durunca yüzey (30,0 mm) | korunur | 1536 / 1536; en çok %0,05; 29,8 mm | — | −0,7 % | 0 / ±1 % / ±3 % |
+| Kapalı tank 60 s boyunca ±10 mm, 1 Hz sallanır (8 mm parçacık): parçacık / iç yoğunluk / durunca yüzey (24,0 mm) | korunur | 300 / 300; en çok %0,01; 23,8 mm | — | −0,8 % | 0 / ±1 % / ±3 % |
 | Aynı duvarın basınç haritası: hücreleri birlikte / duvarın kuvveti; 6 / 14 / 22 / 30 / 38 mm'de basınç (ρ·g·d 529 / 450 / 372 / 294 / 215 Pa) | duvarınki; ρ·g·d | 1,0831 / 1,0831 N; 589 / 513 / 414 / 312 / 225 Pa | — | 0; +11 / +14 / +11 / +6 / +5 % | tam; ±20 % |
 | 3 cm sulu bardak: basınç haritasının yukarı itişi / suyun ağırlığı; tabanın ortalama basıncı (ρ·g·H 294 Pa) | 0,944 N; 294 Pa | 0,946 N; 290 Pa | +0,002 N; −4 Pa | +0,2 %; −1,4 % | ±1 %; ±10 % |
 | Aynı bardak: tabanın ortasında (r < 10 mm) ve duvar dibindeki kenarında (r > 25 mm) basınç | 294 Pa; 294 Pa | 296 Pa; 286 Pa | +2 Pa; −8 Pa | +0,7 %; −2,7 % | ±8 %; ±8 % |
@@ -439,7 +439,7 @@ Buharlaşmada küçük kap metrekare başına havuzdan hızlıdır (sınır taba
 | Uç konumda kuvvet (emniyet valfi tam debide, 110 bar × A) | 13 823 N | 13 823 N | 0 | 0 % | −5 / +12 % |
 | Aynı yükte uç durdurucuda taşma; raporlanan konum (strok 200 mm) | 0 / 200 mm | 0,000 mm / 200,00 mm | 0 | — | ≤ 0,5 mm / ≤ strok |
 | Tanktan suyu 0,5 m kaldıran 12 V sıvı pompası (240 L/h, 3 m): verdiği basma yüksekliğine karşı debisi (H₀s² − (H₀/Q₀²)Q² = Δz + v²/2g); bir saniyede verdiği | 0,468 m'de, devrinin 0,995'inde 3,654 L/dk; 60,9 mL | 3,654 L/dk; 61,0 mL | 0 | 0 %; +0,2 % | ±%0,1; −15 / +5 % (bütün katmanlar) |
-| Aynı pompa suyu iki tank arasında 10 s döndürüyor (ikincinin 0,2 m üstüne kaldırıyor, aradaki duvarın dibindeki yarıktan geri akıyor): suyun kütlesi; çektiğinden ısısı ve suya verdiği çıkınca kalan | korunur; 0 | önce ve sonra 3100 parçacık, 0,60072 kg; 47,79 J'de 0,13 mJ | 0 | 0 %; %0,0003 | tam; ≤ %0,5 |
+| Aynı pompa suyu iki tank arasında 6 s döndürüyor, 2 s'den sonra kararlı (ikincinin 0,2 m üstüne kaldırıyor, aradaki duvarın dibindeki yarıktan geri akıyor): suyun kütlesi; çektiğinden ısısı ve suya verdiği çıkınca kalan | korunur; 0 | önce ve sonra 3100 parçacık, 0,60072 kg; 28,67 J'de 0,01 mJ | 0 | 0 %; %0,00003 | tam; ≤ %0,5 |
 
 **Test, kaynak, koşullar ve geçerlilik:** `HydraulicsTests`, `PumpTests`, `PumpLoopTests`. Referanslar: sabit deplasmanlı pompanın debisi (deplasman × devir × hacimsel verim), süreklilik (v = Q / A), kuvvet dengesi (F = p A). Ağ yarı durağan çözülür: yağın sıkışmasıyla oluşan milisaniyenin altındaki basınç dalgaları modellenmez.
 

@@ -71,9 +71,9 @@ namespace RobotTwin.CoreSim.Tests
             var pieces = Enumerable.Range(1, p.FlexPieces(tube.Id)!.Count - 1).Select(k => p.Scene.FindBody(tube.Id + ":esnek" + k)!).ToList();
             double? at = null;
             string? message = null;
-            for (int k = 1; k <= 2500; k++)
+            for (int k = 1; k <= 1250; k++)   // [ci] a 1 s ramp and a quarter second held (2 s and half a second: 8 min on Linux)
             {
-                double now = g * Math.Min(1, k / 2000.0);
+                double now = g * Math.Min(1, k / 1000.0);
                 p.Scene.Gravity = new Vec3(0, 0, -now);
                 foreach (var b in pieces) p.Scene.Wake(b);
                 p.Advance(1e-3, null);

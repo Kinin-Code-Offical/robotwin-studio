@@ -265,7 +265,8 @@ namespace RobotTwin.CoreSim.Tests
         public void AMinuteOfRockingKeepsTheWatersMassAndVolume()
         {
             var scene = new PhysicsScene();
-            double L = 0.08, t = 0.01, H = 0.12, s = 0.005, amp = 0.01, w = 2 * Math.PI;
+            // [ci] 8 mm particles: what it checks is the whole minute, not the resolution (at 5 mm, 8 min on Linux)
+            double L = 0.08, t = 0.01, H = 0.12, s = 0.008, amp = 0.01, w = 2 * Math.PI;
             var walls = new List<SceneBody>
             {
                 Wall(scene, new Vec3(-L / 2 - t / 2, 0, H / 2), new Vec3(t, L + 2 * t, H)),
