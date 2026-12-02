@@ -3602,6 +3602,13 @@ asamalar:
     tarih: 2026-12-01
     eski: render analizlerinin fizik tabanı
     not: '0.9''dan taşındı: kalan üç parça (plakanın hücre gerilmesi, parçanın içindeki sıcaklık alanı, radyo bağlantılarının görünümde çizimi) 0.10''un render hedefiyle. 0.10''dan taşındı: plakanın hücre gerilmesi ve parçanın içindeki sıcaklık alanı 0.10''da bitti; kalan iki fizik parçası (alanın devre parçalarına, motorlara ve esnek gövdelere genişlemesi, pervane izinin zemine çarptığı yakın yerde havanın kararlılığı) çözücülerin sınırını genişletme işi, 0.12''nin fizik derinliği hedefiyle. Radyo bağlantılarının görünümde çizimi render penceresinin bir türü: r-cesit-2 ile 0.11''de.'
+  - id: cf-enerji-defteri
+    baslik: Çoklu fizik çekirdeği; çözücüler arası enerji defteri
+    ayrinti: 'Çözücüler ayrı ayrı (COMSOL''un "ayrık" yaklaşımı gibi) adım atıyor; aralarındaki her bağ kendi kodunda: motorun elektrik gücü mile, direncin gücü gövdesinin ısısına, temas işi iki yüzeyin ısısına, emniyet valfinden dönen güç yağa, kompresörün motoru devreye. Hiçbiri ortak bir defterde değil, bu yüzden bir bağın eksik ya da çift sayılması ancak tek tek ölçülerek bulunuyor (buhar dengesi ve temas ısısı böyle bulundu). Yapılacak: Simscape''in güç korunumlu bağlantı fikri bir denetim katmanı olarak: her bağ bir hesaptan ötekine geçen enerjiyi (geçen × karşısındaki büyüklük: akım × gerilim, tork × açısal hız, debi × basınç, ısı akısı) adım adım yazar; her alanın tuttuğu enerji (kinetik, potansiyel, ısıl, kimyasal, basınçlı gaz, elektriksel) ve hesaplar arası akışlar toplanır; açıkta kalan (dengenin farkı) her koşuda raporlanır. API: energy.balance; render''da Enerji sekmesinde alanlar arası akış şeması. Bitti: örnek dünyaların hepsinde 10 s''de açıkta kalan enerji toplam akışın %1''inin altında ve bir bağ kapatılınca test onu yakalıyor.'
+    alan: Fizik
+    oncelik: P1
+    durum: yapilacak
+    tarih: 2026-12-02
   - id: cf-pil-sicaklik
     baslik: Pilin iç direnci ve kapasitesi sıcaklığa bağlı
     ayrinti: 'Ölçüldü (2 Aralık): 18650 hücre 2 Ω yükte −10, 25 ve 45 °C ortamda aynı iç direnci (0,050 Ω) ve aynı uç gerilimini (4,0967 V) veriyor; hücre sıcaklığı ortamı izliyor ama yalnız termal kaçakta kullanılıyor. Gerçek Li-ion hücrede doğru akım direnci 0 °C''de iki, −10 °C''de üç-dört katına çıkar (Arrhenius, Ea ≈ 20–35 kJ/mol), kullanılabilir kapasite −10 °C''de %20–30 düşer; alkalin pilde fark daha büyük. Yapılacak: kimyaya göre tabloyla R_iç(T) ve kapasite(T), hücrenin kendi sıcaklığıyla; soğuk bir drone paketi çökmeli, ısınıp toparlanmalı. Bitti: üç sıcaklıkta yayımlanmış hücre eğrileriyle karşılaştırma testi.'
