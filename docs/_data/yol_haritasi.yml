@@ -3030,9 +3030,11 @@ asamalar:
     ayrinti: Beş halkalı zincirde 10 s'de ayrılma 0,05 mm. Kapalı döngülü mekanizma (dört çubuk, dişli dizisi) için uzun koşu kayma ölçümü yok.
     alan: Fizik
     oncelik: P2
-    durum: kismen
+    durum: bitti
+    tarih: 2026-12-02
     dis: '2.6'
     kanit: 12-dogrulama.md:84; 02-mekanik.md:157
+    not: '2 Aralık, bitti (Side chat): uzun koşuda biriken hata ölçüldü (ClosedLoopDriftTests). Motorla bir dakikada 60 tur döndürülen krank-sarkaç dört çubuk tek zincir olarak çözülüyor; sarkacın salınımı 41,813° (geometri 41,810°); menteşeler ilk 10 s''de en çok 0,49 mm, son 10 s''de 0,11 mm (her turda geçen bir tepe), sonda 5 µm açık: hata birikmiyor. Yük altında bir dakika dönen on dişlinin sonuncusu orandan ilk 10 s''de 19,0, son 10 s''de 7,9 mrad sapıyor (dişlerin yük altındaki esnemesi), birikmiyor.'
   - id: d2-7
     baslik: Çok büyük ve çok küçük ölçeklerde fizik doğruluğu testi
     ayrinti: Sistematik ölçek taraması yok. Mutlak eşikler (5 mm/s yapışma, 4 mm ince parça, 0,2 mm CCD) ölçekle değişmiyor; mm altı ve 10 m üstü sınanmalı.
@@ -3191,9 +3193,11 @@ asamalar:
     ayrinti: Model kaldırma kuvveti uyguluyor ama Arşimet ve yüzme kararlılığı testi yok; tek test dibe batan blok. Doğrulama sayfası 'kaldırma' diyor, satırı yok.
     alan: Sıvı ve ısı
     oncelik: P2
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-02
     dis: '4.9'
     kanit: LiquidBody.cs:18; LiquidTests.cs:228; 12-dogrulama.md:249
+    not: '2 Aralık, bitti (Side chat): Arşimet ve yüzme kararlılığı d20-3''ün testlerinde (FloatingHullTests): 100 g taşıyan içi boş PLA tekne 22,35 mm su çekiyor (Arşimet 24,09 mm, ±3 mm içinde); 10° yatırılınca yükü tabandayken 0,3°''ye doğruluyor, 60 mm direkte 122°''ye alabora oluyor. Doğrulama sayfasının 6. bölümünde satırları var, bugünkü değerlerle.'
   - id: d4-10
     baslik: Cam-su optiği, ışığın kırılması ve saydam yüzeyler
     ayrinti: Suda köşe başına Fresnel yansıması, saydamlık karıştırmayla; cam sıvıdan sonra çiziliyor. Işığın kırılması (refraction) yok.
@@ -3446,9 +3450,11 @@ asamalar:
     ayrinti: 20 bloklu kule 20 s duruyor, 64 kutunun yalnız süresi ölçülüyor; belgede sınır 30–40 blok. 100+ yığın testi yok (Aşama 4 geçerlilik).
     alan: Deneyler
     oncelik: P2
-    durum: kismen
+    durum: bitti
+    tarih: 2026-12-02
     dis: '20.20'
     kanit: LongRestTests.ATallStackStandsForTwentySeconds; 12-dogrulama.md:339 (64 kutu); 02-mekanik.md:154
+    not: '2 Aralık, bitti (Side chat): 120 bloklu piramit (on beş genişlikte, her sıra alttakinin aralıklarında) uygulamanın adımında duruyor: tepesi 5 s''de 0,000 mm kaymıyor, hiçbir blok gömülmüyor, en büyük eğim 2,6·10⁻⁴ rad (LongRestTests). 6 s''lik koşu 17 s sürüyor, gerçek zamanın üçte biri.'
   - id: d20-21
     baslik: Rastgele parametrelerle binlerce küçük fizik deneyi
     ayrinti: Deney koşucusu ızgara taraması, tohumlu tekrar ve tolerans çekilişi yapıyor; rastgele parametre örneklemesi ve binlerce koşuluk kampanya yok (19.5).

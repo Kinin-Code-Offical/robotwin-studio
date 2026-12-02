@@ -169,6 +169,10 @@ Slow creep and drift only show over time: an impulse solver that loses a little 
 | Sliding acceleration on 30° | 2.356 m/s² | 2.357 m/s² | 2.361 m/s² |
 | Top of a twenty-block stack, 20 s (ten blocks at 2 ms) | 0 | 0.029 mm | 0.009 mm |
 | A light block under one 100 times heavier, pressed in by | 0 | 0.16 mm | — |
+| A 120-block pyramid fifteen wide, each row on the gaps of the one under it: its top's drift in 5 s / the most a block sank | 0 / 0 | 0.000 / 0.000 mm | — |
+| A crank-rocker four-bar (ground 200, crank 50, coupler 200, rocker 150 mm) turned 60 times in a minute: the rocker's swing | 41.810° | 41.813° | — |
+| … its hinges' opening: the most in the first / the last 10 s, at the end | 0 | 0.49 / 0.11 / 0.005 mm | — |
+| Ten gears (20 and 40 teeth) turned for a minute under a load: the last one's angle off the ratio's, the most in the first / the last 10 s | 0 | 19.0 / 7.9 mrad | — |
 
 Every other block of the stack is 2 mm off centre, so no interface is symmetric. Whether a contact sticks or slides is decided from the motion at the start of the step: the velocity the step's own forces add (gravity along a slope, a push) is what static friction is there to cancel. The limits of taller stacks and coarser steps are in the validity range of the [Mechanics](../physics/02-mechanics.md) chapter.
 
@@ -327,8 +331,8 @@ While the block falls, the cell is 3.3 mm and the flow is still developing (the 
 | Water's latent heat (steam tables) at 20 / 60 °C | 2.454 / 2.359 MJ/kg | 2.488 / 2.377 MJ/kg | +0.034 / +0.018 MJ/kg | +1.4 / +0.8 % | ±2 % |
 | A glass of 80 °C water, room at 20 °C and 50 %: share of the heat it gives the air that goes by evaporating | — | 89 % | — | — | 50–90 % |
 | A 20 mm steel block let go in a glass of water: its bounce on the floor / fastest water / highest water (glass 100 mm) | stays in the glass | 4.5 mm / 4.2 m/s / 82 mm | — | — | < 30 mm / < 10 m/s / in the glass |
-| A hollow 100 × 60 × 40 mm PLA hull carrying 100 g, in a tank (5 mm particles): draft (Archimedes m / ρLB) | 24.09 mm | 22.29 mm | −1.8 mm | −7.5 % | ±3 mm |
-| The same hull tipped 10°, 1.2 s: load on its floor / on a 60 mm post | rights itself / capsizes | 0.6° / 139° | — | — | < 4° / > 45° |
+| A hollow 100 × 60 × 40 mm PLA hull carrying 100 g, in a tank (5 mm particles): draft (Archimedes m / ρLB) | 24.09 mm | 22.35 mm | −1.7 mm | −7.2 % | ±3 mm |
+| The same hull tipped 10°, 1.2 s: load on its floor / on a 60 mm post | rights itself / capsizes | 0.3° / 122° | — | — | < 4° / > 45° |
 | Steam over a 95 °C glass, room at 20 °C and 50 %: densest mist (the peak of saturated air's mixing line with the room's, latent heat included; a third steam) | 10.1 g/m³ | 10.0 g/m³ | −0.1 g/m³ | −1 % | ±15 % |
 | Vapour conserved: evaporated = in the air + mist + mixed into the room + condensed | 0.093 g | 0.092 g (what is under a 3 mm puff waits) | — | −1 % | ±2 % |
 | A cold steel lid over water boiled by a 900 °C stone, 3 s: warming from the latent heat / the extra warming of the lid's mean (sensible heat too; where the steam meets it is far warmer) | 3.29 K | 3.05 K | — | — | ≥ 80 % of it |

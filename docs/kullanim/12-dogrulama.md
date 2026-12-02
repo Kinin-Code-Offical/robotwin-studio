@@ -169,6 +169,10 @@ Yavaş sürünme ve kayma ancak zamanla görünür: her adımda biraz kaybeden b
 | 30°'lik eğimde kayma ivmesi | 2,356 m/s² | 2,357 m/s² | 2,361 m/s² |
 | Yirmi bloklu yığının tepesi, 20 s (2 ms'de on blok) | 0 | 0,029 mm | 0,009 mm |
 | 100 kat ağır bloğu taşıyan hafif bloğun gömülmesi | 0 | 0,16 mm | — |
+| On beş genişlikte, her sırası alttakinin aralıklarına oturan 120 bloklu piramit: tepesinin 5 s'deki kayması / bir bloğun en çok gömülmesi | 0 / 0 | 0,000 / 0,000 mm | — |
+| Krank-sarkaç dört çubuk (zemin 200, krank 50, biyel 200, sarkaç 150 mm), bir dakikada 60 tur: sarkacın salınımı | 41,810° | 41,813° | — |
+| … menteşelerinin açılması: ilk / son 10 s'de en çok, sonda | 0 | 0,49 / 0,11 / 0,005 mm | — |
+| Yük altında bir dakika dönen on dişli (20 ve 40 diş): sonuncunun açısının orandan sapması, ilk / son 10 s'de en çok | 0 | 19,0 / 7,9 mrad | — |
 
 Yığında bloklar ikide bir 2 mm kaydırılmıştır, hiçbir arayüz simetrik değildir. Temasın yapışık mı kayıyor mu olduğuna adımın başındaki harekete bakılarak karar verilir: adımın kendi kuvvetlerinin eklediği hız (eğimde yerçekimi, bir itme) statik sürtünmenin karşılayacağı şeydir. Daha yüksek yığınların ve kaba adımların sınırı [Mekanik](../fizik/02-mekanik.md) bölümünün geçerlilik aralığında.
 
@@ -327,8 +331,8 @@ Blok düşerken hücre 3,3 mm'dir ve akış hâlâ gelişmektedir (cisim ivmelen
 | Suyun gizli ısısı (buhar tabloları) 20 / 60 °C | 2,454 / 2,359 MJ/kg | 2,488 / 2,377 MJ/kg | +0,034 / +0,018 MJ/kg | +1,4 / +0,8 % | ±2 % |
 | 80 °C su bardağı, 20 °C ve %50 oda: havaya verdiği ısının buharlaşmayla giden payı | — | %89 | — | — | %50–90 |
 | Su bardağına bırakılan 20 mm çelik blok: tabanda sekmesi / en hızlı su / suyun en yükseği (bardak 100 mm) | bardakta kalır | 4,5 mm / 4,2 m/s / 82 mm | — | — | < 30 mm / < 10 m/s / bardakta |
-| 100 × 60 × 40 mm içi boş PLA tekne, 100 g yükle, tankta (5 mm parçacık): su çekimi (Arşimet m / ρLB) | 24,09 mm | 22,29 mm | −1,8 mm | −7,5 % | ±3 mm |
-| Aynı tekne 10° yatırılmış, 1,2 s: yük tabanda / 60 mm direkte | doğrulur / alabora | 0,6° / 139° | — | — | < 4° / > 45° |
+| 100 × 60 × 40 mm içi boş PLA tekne, 100 g yükle, tankta (5 mm parçacık): su çekimi (Arşimet m / ρLB) | 24,09 mm | 22,35 mm | −1,7 mm | −7,2 % | ±3 mm |
+| Aynı tekne 10° yatırılmış, 1,2 s: yük tabanda / 60 mm direkte | doğrulur / alabora | 0,3° / 122° | — | — | < 4° / > 45° |
 | 95 °C su bardağının buharı, 20 °C ve %50 oda: en yoğun sis (doymuş havanın oda havasıyla karışma çizgisinin tepesi, gizli ısıyla; üçte bir buhar) | 10,1 g/m³ | 10,0 g/m³ | −0,1 g/m³ | −1 % | ±15 % |
 | Buharın korunumu: buharlaşan = havada + sis + odaya karışan + yoğuşan | 0,093 g | 0,092 g (henüz parsel olmayan 3 mm altı pay bekler) | — | −1 % | ±2 % |
 | 900 °C'lik taşla kaynayan suyun üstündeki soğuk çelik kapak, 3 s: gizli ısıdan ısınma / kapağın ortalamasının fazladan ısınması (duyulur ısı da; buharın değdiği yer çok daha sıcak) | 3,29 K | 3,05 K | — | — | ≥ %80'i |

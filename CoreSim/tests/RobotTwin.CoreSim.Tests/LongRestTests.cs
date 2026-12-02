@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using RobotTwin.CoreSim.Mechanics;
 using Xunit;
@@ -92,6 +94,42 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True(drift < 1e-3, $"the top drifted {drift * 1000:F2} mm in 20 s");
             Assert.InRange(top.Position.Z, height - 2e-3, height + 1e-3);
             Assert.True(maxV < 2e-3 && tilt < 1e-2, "the stack is at rest");
+        }
+
+        /// <summary>
+        /// [d20-20] A hundred and twenty wooden blocks in a pyramid fifteen wide, each row on the gaps of the one under it: it
+        /// stands for five seconds at the app's step, every block at rest and upright, the top where it settled.
+        /// </summary>
+        [Fact]
+        public void AHundredAndTwentyBlockPyramidStands()
+        {
+            const int Base = 15;
+            const double size = 0.1, pitch = 0.105, dt = 5e-4;
+            var s = new PhysicsScene { GroundMaterial = "wood" };
+            var boxes = new List<SceneBody>();
+            for (int row = 0; row < Base; row++)
+            {
+                int n = Base - row;
+                for (int k = 0; k < n; k++)
+                    boxes.Add(s.AddBody(SceneBody.Box($"b{row}_{k}", new Vec3(size, size, size), 0.2,
+                        new Vec3((k - (n - 1) / 2.0) * pitch, 0, size / 2 + row * (size + 0.0005)), "wood")));
+            }
+
+            var clock = Stopwatch.StartNew();
+            Run(s, 1, dt);
+            var top = boxes.Last();
+            var p0 = top.Position;
+            var z0 = boxes.Select(b => b.Position.Z).ToArray();
+            Run(s, 5, dt);
+            double drift = (top.Position - p0).Length, maxV = boxes.Max(b => b.Velocity.Length);
+            double tilt = boxes.Max(b => Math.Acos(Math.Min(1, b.Orientation.Rotate(Vec3.UnitZ).Z)));
+            double sank = boxes.Select((b, i) => z0[i] - b.Position.Z).Max();
+            _out.WriteLine($"{boxes.Count} blocks: the top {top.Position.Z * 1000:F2} mm up drifted {drift * 1000:F3} mm in 5 s, " +
+                           $"most sunk {sank * 1000:F3} mm, vmax {maxV:E2} m/s, tilt {tilt:E2} rad; 6 s simulated in {clock.Elapsed.TotalSeconds:F1} s");
+            Assert.Equal(120, boxes.Count);
+            Assert.True(drift < 1e-3, $"the top drifted {drift * 1000:F2} mm in 5 s");
+            Assert.True(sank < 1e-3, "no block settles into the one under it");
+            Assert.True(maxV < 2e-3 && tilt < 1e-2, "the pyramid is at rest");
         }
 
         [Theory]
