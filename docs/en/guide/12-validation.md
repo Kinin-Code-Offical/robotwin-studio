@@ -387,7 +387,7 @@ While the block falls, the cell is 3.3 mm and the flow is still developing (the 
 | A glass of 80 °C water, room at 20 °C and 50 %: share of the heat it gives the air that goes by evaporating | — | 89 % | — | — | 50–90 % |
 | A 20 mm steel block let go in a glass of water: its bounce on the floor / fastest water / highest water (glass 100 mm) | stays in the glass | 4.5 mm / 4.2 m/s / 82 mm | — | — | < 30 mm / < 10 m/s / in the glass |
 | A hollow 100 × 60 × 40 mm PLA hull carrying 100 g, in a tank (5 mm particles): draft (Archimedes m / ρLB) | 24.09 mm | 22.35 mm | −1.7 mm | −7.2 % | ±3 mm |
-| The same hull tipped 10°, 1.2 s: load on its floor / on a 60 mm post | rights itself / capsizes | 0.3° / 122° | — | — | < 4° / > 45° |
+| The same hull tipped 10°, 1.2 s (7 mm particles): load on its floor / on a 60 mm post | rights itself / capsizes | 0.0° / 160° | — | — | < 4° / > 45° |
 | Draining through a 16 mm slot at a tank's floor (Torricelli): discharge coefficient Cd at 4 / 5.3 particles across, and towards finer | 0.61 (sharp-edged) | 0.533 / 0.554 → 0.616 | — | +1 % | 0.58 … 0.66 |
 | A gap narrower than a particle (3 mm under 4 mm particles), 0.5 s | holds | 0 of 4200 out | — | — | ≤ 1 % |
 | Steam over a 95 °C glass, room at 20 °C and 50 %: densest mist (the peak of saturated air's mixing line with the room's, latent heat included; a third steam) | 10.1 g/m³ | 10.0 g/m³ | −0.1 g/m³ | −1 % | ±15 % |

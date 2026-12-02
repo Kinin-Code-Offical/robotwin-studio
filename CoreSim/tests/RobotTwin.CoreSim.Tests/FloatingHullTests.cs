@@ -24,7 +24,7 @@ namespace RobotTwin.CoreSim.Tests
 
         private const double L = 0.10, B = 0.06, H = 0.04, Wall = 0.002, Load = 0.1, Level = 0.055;
 
-        private static (WorldDocument World, WorldObject Hull, WorldObject Block, WorldObject Tank) Tank(double loadHeight, double tilt)
+        private static (WorldDocument World, WorldObject Hull, WorldObject Block, WorldObject Tank) Tank(double loadHeight, double tilt, double spacing = 0.005)
         {
             var w = new WorldDocument();
             var tank = w.AddBody("box", 0.26, 0.26, 0.10, new WorldPose(), "PLA");
@@ -33,7 +33,7 @@ namespace RobotTwin.CoreSim.Tests
             tank.Parameters["wall"] = "0.005";
             var water = w.AddBody("box", 0.248, 0.248, Level - 0.005, new WorldPose { Z = 0.005 }, "PLA");
             water.Parameters["liquid"] = "water";
-            water.Parameters["liquid.spacing"] = "0.005";
+            water.Parameters["liquid.spacing"] = spacing.ToString(System.Globalization.CultureInfo.InvariantCulture);
             var hull = w.AddBody("box", L, B, H, new WorldPose { Z = Level + 0.002, Roll = tilt }, "PLA");
             hull.Parameters["shell"] = "true";
             hull.Parameters["wall"] = Wall.ToString(System.Globalization.CultureInfo.InvariantCulture);
@@ -45,9 +45,9 @@ namespace RobotTwin.CoreSim.Tests
             return (w, hull, block, tank);
         }
 
-        private (double Draft, double Tilt, double Mass) Float(double loadHeight, double tilt, double seconds)
+        private (double Draft, double Tilt, double Mass) Float(double loadHeight, double tilt, double seconds, double spacing = 0.005)
         {
-            var (w, hull, block, _) = Tank(loadHeight, tilt);
+            var (w, hull, block, _) = Tank(loadHeight, tilt, spacing);
             var p = WorldPhysics.Build(w, new ApproximateGeometry(w, PartLibrary.Default).GeometryOf, null);
             var water = p.Liquids.Single().Body;
             double mass = p.Scene.FindBody(hull.Id)!.Mass;
@@ -90,8 +90,9 @@ namespace RobotTwin.CoreSim.Tests
         [Fact]
         public void TippedWithItsLoadLowItRightsItselfAndWithItHighItCapsizes()
         {
-            var (_, low, _) = Float(0, 10, 1.2);
-            var (_, high, _) = Float(0.06, 10, 1.2);
+            // [ci] 7 mm particles: righting or capsizing does not hang on the resolution (at 5 mm, 6 min on Linux)
+            var (_, low, _) = Float(0, 10, 1.2, 0.007);
+            var (_, high, _) = Float(0.06, 10, 1.2, 0.007);
             _out.WriteLine($"tipped 10°: with the block on the floor it lies at {low:F1}°, with it on a 60 mm post at {high:F1}°");
             Assert.True(low < 4, "with its load low it rights itself");
             Assert.True(high > 45, "with its load high it capsizes");
