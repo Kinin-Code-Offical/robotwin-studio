@@ -10663,7 +10663,8 @@
   "1 kart": "1 board",
   "{0} kart": "{0} boards",
   "Yuvaya oturtma (delik + M3 sıkma vidası)": "Fitted in a bore (hole + M3 set screw)",
-  "Kartuş ısıtıcı ya da termistör bloğun deliğinde: bütün yüzeyi değer (ince hava boşluğu, ≈ 2500 W/m²·K), sıkma vidası ≈ 200 N tutar.": "A cartridge heater or a thermistor in the block's hole: its whole surface touches (a thin air gap, ≈ 2500 W/m²·K); the set screw holds ≈ 200 N."
+  "Kartuş ısıtıcı ya da termistör bloğun deliğinde: bütün yüzeyi değer (ince hava boşluğu, ≈ 2500 W/m²·K), sıkma vidası ≈ 200 N tutar.": "A cartridge heater or a thermistor in the block's hole: its whole surface touches (a thin air gap, ≈ 2500 W/m²·K); the set screw holds ≈ 200 N.",
+  "Bir nesneye bağlanan (vidalanan, kola / mile takılan) her şey onun altında görünür; bir satırı başka bir satırın üstüne sürüklemek onu oraya sabitler, boş yere bırakmak ayırır.": "Everything joined to an object (screwed on, mounted on a horn / shaft) appears under it; dragging a row onto another row fixes it there, dropping it on empty room frees it."
  },
  "patterns": {
   "'{…}' çalışma alanı silindi": "Workspace '{0}' deleted",
@@ -14686,6 +14687,7 @@
   "{…} Ø{…} mm · merkez ({…}; {…}; {…}) · derinlik {…} mm": "{0} Ø{1} mm · centre ({2}; {3}; {4}) · depth {5} mm",
   "{…} robot": "{0} robots",
   "Gezgin örneği kurulamadı: {…}": "The explorer sample could not be built: {0}",
-  "Kartuş ısıtıcı ya da termistör bloğun deliğinde: bütün yüzeyi değer (ince hava boşluğu, ≈ {…} W/m²·K), sıkma vidası ≈ {…} N tutar.": "A cartridge heater or a thermistor in the block's hole: its whole surface touches (a thin air gap, ≈ {0} W/m²·K); the set screw holds ≈ {1} N."
+  "Kartuş ısıtıcı ya da termistör bloğun deliğinde: bütün yüzeyi değer (ince hava boşluğu, ≈ {…} W/m²·K), sıkma vidası ≈ {…} N tutar.": "A cartridge heater or a thermistor in the block's hole: its whole surface touches (a thin air gap, ≈ {0} W/m²·K); the set screw holds ≈ {1} N.",
+  "{…} nesne · {…} kablo · {…} mekanik bağlantı": "{0} objects · {1} cables · {2} mechanical joints"
  }
 }

@@ -80,8 +80,10 @@ namespace RobotWin.Studio.Pages
             TreeRootDrop();   // [reparent] a row dropped on empty room leaves its parent
             var world = World;
             if (world == null) return;
-            Palette.Children.Add(Note($"{world.Objects.Count} nesne · {world.Cables.Count} kablo · {world.Joints.Count} mekanik bağlantı. " +
-                                      "Bir nesneye bağlanan (vidalanan, kola / mile takılan) her şey onun altında görünür; bir satırı başka bir satırın üstüne sürüklemek onu oraya sabitler, boş yere bırakmak ayırır."));
+            Palette.Children.Add(Note($"{world.Objects.Count} nesne · {world.Cables.Count} kablo · {world.Joints.Count} mekanik bağlantı"));
+            // [u18] how the tree reads: a tip, put away once read
+            if (world.Objects.Count > 0)
+                Palette.Children.Add(Tip("Bir nesneye bağlanan (vidalanan, kola / mile takılan) her şey onun altında görünür; bir satırı başka bir satırın üstüne sürüklemek onu oraya sabitler, boş yere bırakmak ayırır."));
             if (world.Objects.Count == 0)
             {
                 Palette.Children.Add(Tip("Dünya boş. Kartlar, Parçalar veya Mekanik sekmesinden nesne ekleyin."));

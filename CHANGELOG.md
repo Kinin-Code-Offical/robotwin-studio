@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The World palette's scene tree heads with its counts alone (objects, cables, mechanical joints); how the tree reads (joined parts under their object, drag a row onto another to fix it) is a tip put away once read, as the other pages' are (u18).
 - **No colour or font size bypasses the theme in the interface any more (d14-1, a step):** the token scan's 53 places are gone. The editors' own colours live in one place (`Shell/StageColors.cs`: the rail's pads, the World scene tree's kinds, the World and Montaj accents); a PLC rung that carries power and a cable in the scene tree take the theme's tokens; technical colours kept on purpose (analysis colour maps, a sensor's own picture, a chip on a photo, a print, probe traces, the frame-time overlay) are marked `[palette]` on their line with why, and the scan leaves them out. The baseline is 0, so any new hard-coded colour or size fails the check.
 
 ## [0.12.0] - 2026-12-02 (Early access)
