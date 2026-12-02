@@ -152,6 +152,8 @@ namespace RobotTwin.CoreSim.Automation
                 case "HEATER-PAD-50": return Standing(0.050, 0.050, 0.0015, 6.0, Silicone);
                 case "TEC-40X40": return Standing(0.040, 0.040, 0.0039, 22.0, Tec);
                 // [cf-aktuator] cased fans: a PBT frame and impeller round a small motor, square by size × depth
+                // [cf-aktuator] a solenoid valve's body: its brass seat and coil in a 35 × 25 × 30 mm block
+                case "VALVE-SOLENOID": return Standing(0.035, 0.025, 0.030, 60.0, 600);
                 case "FAN-4010": return Standing(0.040, 0.040, 0.010, 9.0, Pbt);
                 case "FAN-6015": return Standing(0.060, 0.060, 0.015, 25.0, Pbt);
                 case "FAN-8025": return Standing(0.080, 0.080, 0.025, 55.0, Pbt);
@@ -415,7 +417,8 @@ namespace RobotTwin.CoreSim.Automation
                 // [cf-aktuator] wired parts: a heater by its body, a Peltier module by its size (their footprint is the wires')
                 string body = def.Id == "heater" ? "HEATER-" + (resolved.TryGetValue("body", out var bp) ? bp : "cartridge-6x20")
                     : def.Id == "peltier" ? "TEC-40X40"
-                    : def.Id == "fan" ? "FAN-" + (resolved.TryGetValue("body", out var fb) ? fb : "4010") : footprint;
+                    : def.Id == "fan" ? "FAN-" + (resolved.TryGetValue("body", out var fb) ? fb : "4010")
+                    : def.Id == "solenoid-valve" ? "VALVE-SOLENOID" : footprint;
                 if (PackageBody(body, def.Id) is { } package) return package;
             }
 

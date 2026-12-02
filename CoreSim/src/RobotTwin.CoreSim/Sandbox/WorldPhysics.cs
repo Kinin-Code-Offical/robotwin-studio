@@ -179,6 +179,7 @@ namespace RobotTwin.CoreSim.Sandbox
             p.BuildFans(world);   // [cf-aktuator] cased fans blow through their faces (Sandbox/WorldPhysics.Fans.cs)
             p.Liquid = liquid ?? LiquidQuality.Live;
             p.BuildLiquids(world, geometry);   // [liquid] water, oil, honey … as particles (Sandbox/WorldPhysics.Liquids.cs)
+            p.BuildValves(world);   // [cf-aktuator] solenoid valves: their seats hold the liquids or let them through (Sandbox/WorldPhysics.Valves.cs)
             p.BuildLiquidSources(world);   // [fir-sivi] a tap, a hose, a leak (Sandbox/WorldPhysics.Sources.cs)
             p.FilterAssemblyCollisions(); // only parts within two joints of each other skip collisions (WorldPhysics.Overlap.cs)
             p.ApplyLayers(world);   // [layers] Unity's layer collision matrix (Sandbox/WorldLayers.cs)
@@ -711,6 +712,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 FlexSubstep();   // [shared] the flexible bodies' substep: finer while they touch something
                 TakeForces("esnek gövdeler", EnergyAccount.Elastic);
                 t1 = Lap(ref Times.Flex, t1);
+                StepValves();   // [cf-aktuator] the solenoid valves' coils pull in or let go
                 StepLiquids(Step);   // [liquid] before the bodies, against where they are going: its push acts in this step
                 TakeForces("sıvı itişi", EnergyAccount.Fluid);
                 t1 = Lap(ref Times.Liquids, t1);
