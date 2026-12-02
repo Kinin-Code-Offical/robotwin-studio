@@ -677,6 +677,8 @@ namespace RobotWin.Studio
 
             _current = page;
             ShowToolbarLabels();   // [ui-ikon-yazi] the page's toolbars as the setting says
+            // [u2-u3] a page's panels are made after the window took its size: fold them for room when it opens too
+            if (AppSettings.Current.UiScaleAuto) Dispatcher.BeginInvoke(new Action(() => FitPanels(_uiScale)), System.Windows.Threading.DispatcherPriority.Loaded);
             var target = _pages[page];
             PageHost.Content = target;
             UpdateNav(page);

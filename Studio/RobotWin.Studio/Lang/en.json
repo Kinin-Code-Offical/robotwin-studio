@@ -10545,7 +10545,11 @@
   "Devre boştan başlasın (açılış geçici rejimi)": "Start the circuit at rest (the power-up transient)",
   "Açıkken koşu kondansatörler boş, bobinler akımsız başlar ve kaynaklar t = 0'da açılır: bir RC'nin dolması, açılış akımı ve gerilimin oturması görünür. Kapalıyken devre DC çalışma noktasından, oturmuş olarak başlar.": "On: a run starts with its capacitors empty and its inductors without current, its supplies switching on at t = 0: an RC charging, the inrush and the voltage settling show. Off: the circuit starts settled, from its DC operating point.",
   "Isı bağları": "Heat links",
-  "Bağlı parçalarla arasındaki ısı yolları (iletkenlik ve akan ısı) çalışırken burada görünür.": "The heat paths to the parts it is joined to (conductance and the heat flowing) show here while it runs."
+  "Bağlı parçalarla arasındaki ısı yolları (iletkenlik ve akan ısı) çalışırken burada görünür.": "The heat paths to the parts it is joined to (conductance and the heat flowing) show here while it runs.",
+  "Alkalin": "Alkaline",
+  "Kurşun-asit": "Lead-acid",
+  "Lityum düğme pil": "Lithium coin cell",
+  "Çinko-karbon": "Zinc-carbon"
  },
  "patterns": {
   "'{…}' çalışma alanı silindi": "Workspace '{0}' deleted",

@@ -692,6 +692,38 @@ namespace RobotWin.Studio.Pages
                     break;
                 }
 
+                case "measure-face":   // [e-cad-olcum] the same plate's top clicked once: its area and outline (hole included), in centimetres
+                {
+                    var plate = ModelOps.AddMesh(doc, PrimitiveBuilder.Box(40, 30, 8), "Plaka");
+                    plate.Transform.Position = new Vec3(0, 0, 4);
+                    plate.Color = "#3B82C4";
+                    HoleWizard.Drill(doc, plate, new Vec3(0, 0, 8), Vec3.UnitZ, new DrillSpec { Type = HoleType.Clearance, Size = "M6" });
+                    Shell.AppSettings.Current.Units = "cm";   // this run's settings only: the unit followed
+                    _ed.Load(doc, null);
+                    _ed.Notify(ModelChange.All);
+                    _ed.Tool = ModelTool.Measure;
+                    Dispatcher.BeginInvoke(new Action(() =>
+                    {
+                        _vp.UpdateLayout();
+                        if (_vp.Cam.Project(new Vec3(15, 10, 8)) is var (s, _, ok) && ok) _vp.MeasureClick(s);
+                    }), System.Windows.Threading.DispatcherPriority.Background);
+                    break;
+                }
+
+                case "massprops-own":   // [e-cad-olcum] a block turned 30° about Z: its mass properties along its own axes
+                {
+                    var block = ModelOps.AddMesh(doc, PrimitiveBuilder.Box(60, 20, 10), "Blok");
+                    block.Transform.Position = new Vec3(10, 5, 5);
+                    block.Transform.Rotation = new Vec3(0, 0, 30);
+                    block.Material = "ALÜMİNYUM";
+                    _ed.Load(doc, null);
+                    _ed.Select(block.Id);
+                    _ed.Notify(ModelChange.All);
+                    Dispatcher.BeginInvoke(new Action(() => ShowMassProperties(ModelMeasure.Of(_ed.Doc, block), block.Name, _ed.Doc.WorldMatrix(block), ownFirst: true)),
+                        System.Windows.Threading.DispatcherPriority.Loaded);
+                    break;
+                }
+
                 case "holes":   // [holes] a motor plate with four wizard holes, cut through them by the section view
                 case "holes-dialog":
                 {

@@ -401,6 +401,9 @@ namespace RobotWin.Studio.Shell
             {
                 ["cable"] = "Kablo", ["none"] = "Yok", ["auto"] = "Otomatik", ["on"] = "Açık", ["off"] = "Kapalı",
                 ["left"] = "Sol", ["right"] = "Sağ", ["internal"] = "Dahili", ["external"] = "Harici",
+                // a battery's chemistry (the enum's names)
+                ["Alkaline"] = "Alkalin", ["NiMH"] = "NiMH", ["LithiumIon"] = "Li-ion", ["LiFePO4"] = "LiFePO4", ["LeadAcid"] = "Kurşun-asit",
+                ["LithiumCoin"] = "Lityum düğme pil", ["ZincCarbon"] = "Çinko-karbon",
             };
 
         /// <summary>A Turkish text in the language in use (itself when the pack has none).</summary>

@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Snapshot hooks for the test session: the World's `--fault regions` (a lidded box on a 0.2 mm polypropylene band, run with `--simulate 1`), the part page's `--fault measure-face` (one flat face measured, in centimetres) and `--fault massprops-own` (a turned block's mass properties along its own axes).
 - **Heat links in the inspector (0.12's baglantilar, finished):** an object joined to another part shows a Heat links card under its mechanical joints: while the world runs, each path heat takes to a joined part, its conductance (W/K) and the heat flowing through it and which way, naming the piece it reaches (a motor's can or gearbox). `WorldPhysics.HeatLinksOf` reads them (HeatLinksTests). The World guide (both languages).
 - **Cross-selection reaches the boards in a world (0.12's l8-l9, finished):** a part picked on the circuit or PCB page glows blue in its own 3D model on every board in the world that carries it (a test world's copies of the project's board) and the first such board is selected; matched by the part's identity only. `--fault board-cross`; the PCB guide's cross-selection line (both languages).
 - **Settings › Simulation and physics › Start the circuit at rest:** the switch for the rest start (the core's `StartAtRest`, the test session's item): a run powers its circuit up at t = 0 instead of starting at its DC operating point. Off by default; the getting-started page (both languages) says what it does.
@@ -35,6 +36,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The left side panels did not fold in a small window until it was resized: a page's panels are made after the window takes its size, so they fold when the page opens too (the test session found it with a 1280 × 720 snapshot; folding starts below about 1275 px of window width at the 85 % floor).
+- A battery's chemistry read the code's word ("LithiumIon"): it reads Li-ion, Alkaline, Lead-acid, Lithium coin cell, Zinc-carbon (the test session's note).
+- The pie menu sat over the selection's label and toolbar: they hide while it is open.
+- The mass properties report printed "-0" for a hair-small term of a turned part's axes and tensor.
 - A servo's speed parameter read "Hız (s/60°) (s)", its unit twice: the label is "Hız", the unit "s/60°" (the test session's note).
 - The measure tool printed a hole's centre and a distance's legs as "-0" for a value a hair below zero.
 - **Steel and rubber bounced too little (the test session):** a steel ball came back from steel at 0.65 of its speed and a rubber ball from a wooden floor at 0.53; hardened steel gives 0.9–0.95 and a solid rubber ball 0.7–0.85. Steel's coefficient of restitution is now 0.92 and rubber's 0.80, each its bounce on a rigid flat, and a pair gives back the energy each side does in proportion to its compliance (two springs in series) instead of the larger of the two: rubber bounces as rubber on anything hard (0.78 on wood, 0.79 on concrete), steel on concrete 0.62 (a ball bearing measures 0.60), steel on wood 0.54. Carpet, grass and sand keep their measured pairs. The engine comparison's bounce was run again at e 0.92 (MuJoCo 4.1.0 +0.06 %, PyBullet +4.5 %).

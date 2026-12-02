@@ -27,6 +27,9 @@ namespace RobotWin.Studio.Shell
 
         public bool IsOpen { get; private set; }
 
+        /// <summary>Raised when it closes (whatever closed it).</summary>
+        public event Action? Closed;
+
         public PieMenu Add(string label, Action action)
         {
             _items.Add((label, action));
@@ -80,6 +83,7 @@ namespace RobotWin.Studio.Shell
             _host.MouseMove -= OnMove;
             _host.PreviewMouseDown -= OnClick;
             _host.Children.Remove(_canvas);
+            Closed?.Invoke();
             if (run && _hot >= 0) _items[_hot].Do();
         }
 

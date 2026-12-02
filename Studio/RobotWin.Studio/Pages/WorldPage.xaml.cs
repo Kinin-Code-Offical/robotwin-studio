@@ -295,6 +295,7 @@ namespace RobotWin.Studio.Pages
         }
 
         private Shell.PieMenu? _pie;
+        private bool _pieHooked;
 
         /// <summary>
         /// [men-pasta] The World's pie, held on Z: the views (top, front, right), framing all or the selection, and the move,
@@ -317,14 +318,15 @@ namespace RobotWin.Studio.Pages
                 .Add("Ölçekle", () => PickGizmo(RobotWin.Studio.World.GizmoMode.Scale))
                 .Add("Hepsini sığdır", () => Scene.FrameAll())
                 .Add("Taşı", () => PickGizmo(RobotWin.Studio.World.GizmoMode.Move));
-            if (force is { } at)
+            if (force is null && !Scene.IsMouseOver) return;   // round the pointer, over the view
+            if (!_pieHooked)
             {
-                _pie.Open(at);
-                return;
+                _pie.Closed += () => Scene.SelectionChromeHidden = false;
+                _pieHooked = true;
             }
 
-            if (!Scene.IsMouseOver) return;   // round the pointer, over the view
-            _pie.Open(Mouse.GetPosition(Scene));
+            Scene.SelectionChromeHidden = true;   // the selection's label and toolbar would sit under its items
+            _pie.Open(force ?? Mouse.GetPosition(Scene));
         }
 
         /// <summary>[l8-l9] --fault board-cross: the default world's LED board, its first LED picked as on the circuit page.</summary>
@@ -349,6 +351,7 @@ namespace RobotWin.Studio.Pages
             Dispatcher.BeginInvoke(new Action(() =>
             {
                 _pie = null;
+                _pieHooked = false;
                 OpenViewPie(force: new Point(Scene.ActualWidth / 2, Scene.ActualHeight / 2));
                 _pie?.LightToward(new Vector(60, 0));
             }), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
@@ -2629,6 +2632,16 @@ namespace RobotWin.Studio.Pages
 
             template = SenseSnapshotTemplate(template);   // [sense] "id:studio:sensors…" view modes
             template = ParseTerrainSnapshot(template); // [terrain] "+arazi", "+boya", "+yakın"
+            string? selectFirst = null;
+            if (template == "regions")
+            {
+                // [mesh-bolge] --fault regions [--simulate 1]: a lidded box on its 0.2 mm polypropylene band, the box held
+                var w = RegionsSnapshotWorld();
+                _main.NewWorld(w);
+                selectFirst = w.Objects[0].Id;
+                template = null;
+            }
+
             // a world file named on the command line is the picture's; without one, a template's
             bool opened = template == null && World != null && World.Objects.Count > 0;
             if (!opened)
@@ -2641,6 +2654,11 @@ namespace RobotWin.Studio.Pages
             Scene.FrameAll();
             if (opened && World is { Robots: { Count: > 0 } robots } shown && WorldRobots.ObjectsOf(shown, robots[0].Id).FirstOrDefault() is { } robotPart)
                 Scene.Select(robotPart.Id);   // [l1-l2] a world with a robot: its card in the picture
+            if (selectFirst != null)
+            {
+                Scene.Select(selectFirst);
+                Scene.FrameSelected();
+            }
             HmiSnapshotSetup();   // [hmi-designer] "…:hmi" / "…:hmi-designer": a PLC and a panel to show
             if (simulate != null && double.TryParse(simulate, NumberStyles.Float, CultureInfo.InvariantCulture, out double secs))
             {

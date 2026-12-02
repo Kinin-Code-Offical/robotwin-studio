@@ -891,9 +891,9 @@ namespace RobotWin.Studio.Pages
         /// [mass-props] SolidWorks' Mass Properties (studied in place) as a window: the full report of the object or the
         /// selection, in a monospaced box to read and select, with a copy button.
         /// </summary>
-        private void ShowMassProperties(ModelStats stats, string title, Affine? own = null)
+        private void ShowMassProperties(ModelStats stats, string title, Affine? own = null, bool ownFirst = false)
         {
-            string text = stats.Report(title, Shell.Lang.T);
+            string text = own is { } first && ownFirst ? stats.InFrame(first).Report(title, Shell.Lang.T, "nesnenin eksenleri") : stats.Report(title, Shell.Lang.T);
             var panel = new StackPanel { Width = 560 };
             panel.Children.Add(new TextBlock { Text = Shell.Lang.T("Kütle özellikleri"), Style = (Style)FindResource("Text.Title"), FontSize = Shell.TypeScale.Heading, Margin = new Thickness(0, 0, 0, 4) });
             panel.Children.Add(new TextBlock { Text = Shell.Lang.T("Malzemenin yoğunluğu ve doluluk oranıyla; ağırlık merkezi ve tensör seçilen eksenlerde."), Style = (Style)FindResource("Text.Caption"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10) });
@@ -905,7 +905,7 @@ namespace RobotWin.Studio.Pages
             if (own is { } frame)
             {
                 // [e-cad-olcum] the output's axes: the world's, or the object's own (its origin and turn), as SolidWorks reports relative to a coordinate system
-                var axes = new Theme.Segmented(new[] { ("world", Shell.Lang.T("Dünya eksenleri")), ("own", Shell.Lang.T("Nesnenin eksenleri")) }, "world");
+                var axes = new Theme.Segmented(new[] { ("world", Shell.Lang.T("Dünya eksenleri")), ("own", Shell.Lang.T("Nesnenin eksenleri")) }, ownFirst ? "own" : "world");
                 axes.Margin = new Thickness(0, 0, 0, 8);
                 axes.Changed += key =>
                 {

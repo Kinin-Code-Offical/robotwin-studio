@@ -433,7 +433,7 @@ namespace RobotWin.Studio.World
             _techMarks.Com = On(_techCom);
             if (hadMarks || _techMarks.Com != null || _techMarks.Joints.Count > 0 || _techMarks.Skeleton != null) _techMarks.InvalidateVisual();
 
-            if (_techAt is not { } at)
+            if (_techAt is not { } at || SelectionChromeHidden)
             {
                 _techLabel.Visibility = Visibility.Collapsed;
                 PlaceMiniBar(0, 0, 0, false);   // [men-mini]

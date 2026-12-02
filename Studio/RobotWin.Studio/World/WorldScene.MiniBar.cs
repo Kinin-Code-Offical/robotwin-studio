@@ -22,6 +22,20 @@ namespace RobotWin.Studio.World
 
         private readonly TranslateTransform _miniBarAt = new TranslateTransform();
 
+        private bool _chromeHidden;
+
+        /// <summary>[men-pasta] The selection's label and toolbar out of the way (a pie menu is open over them).</summary>
+        public bool SelectionChromeHidden
+        {
+            get => _chromeHidden;
+            set
+            {
+                if (_chromeHidden == value) return;
+                _chromeHidden = value;
+                PlaceTechLabel();
+            }
+        }
+
         /// <summary>A mini toolbar button was pressed: "frame", "duplicate", "fix", "active", "joint" or "delete".</summary>
         public event Action<string>? MiniBarAction;
 

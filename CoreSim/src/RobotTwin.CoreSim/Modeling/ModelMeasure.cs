@@ -93,7 +93,11 @@ namespace RobotTwin.CoreSim.Modeling
         {
             var t = translate ?? (x => x);
             var c = System.Globalization.CultureInfo.InvariantCulture;
-            string F(double v, string f = "0.###") => v.ToString(f, c);
+            string F(double v, string f = "0.###")
+            {
+                string text = v.ToString(f, c);
+                return text.Length > 1 && text.TrimStart('-').Trim('0', '.').Length == 0 ? text.TrimStart('-') : text;   // no "-0" for a hair below zero
+            }
             string V(Vec3 v, string f = "0.###") => F(v.X, f) + ", " + F(v.Y, f) + ", " + F(v.Z, f);
             var b = new System.Text.StringBuilder();
             b.AppendLine(t("Kütle özellikleri") + ": " + title);

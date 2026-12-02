@@ -60,6 +60,7 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal(0, (b.CenterOfMass - (a.CenterOfMass - doc0.WorldMatrix(straight).Translation)).Length, 6);
             Assert.Equal(a.MassG, b.MassG, 9);
             Assert.Contains("nesnenin eksenleri", b.Report("kutu", null, "nesnenin eksenleri"));
+            Assert.DoesNotContain("-0 ", b.Report("kutu", null, "nesnenin eksenleri").Replace(")", " ").Replace(",", " ") + " ");   // a turned tensor's hair-small terms read 0
         }
     }
 }
