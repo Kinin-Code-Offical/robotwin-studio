@@ -266,14 +266,16 @@ namespace RobotWin.Studio.Simulation
                     AmbientTempC = ambient,
                     EnableDamage = settings.EnableDamage
                 });
-                try
-                {
-                    Simulator.Initialize(InitialState.OperatingPoint);
-                }
-                catch (AnalogSimulationException)
-                {
-                    Simulator.Initialize(InitialState.Zero);
-                }
+                if (settings.StartAtRest) Simulator.Initialize(InitialState.Zero);   // [rest-start] powered up at t = 0
+                else
+                    try
+                    {
+                        Simulator.Initialize(InitialState.OperatingPoint);
+                    }
+                    catch (AnalogSimulationException)
+                    {
+                        Simulator.Initialize(InitialState.Zero);
+                    }
             }
             catch (AnalogSimulationException ex)
             {

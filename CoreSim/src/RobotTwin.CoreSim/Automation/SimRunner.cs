@@ -136,6 +136,13 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>Parts overheat, burn and fail like in the app.</summary>
         public bool EnableDamage { get; set; } = true;
 
+        /// <summary>
+        /// [rest-start] The circuit starts discharged and at rest, its supplies switching on at t = 0, as a circuit does when
+        /// it is powered up: a capacitor charges from 0 V through its resistor, an inductor's current builds up. Off (the
+        /// default): it starts from its DC operating point, its capacitors already charged as they would settle.
+        /// </summary>
+        public bool StartAtRest { get; set; }
+
         /// <summary>Tolerance analysis: draw part values from their bands (run index = <see cref="ToleranceRun"/>).</summary>
         public Design.ToleranceSettings? Tolerances { get; set; }
 
@@ -373,14 +380,16 @@ namespace RobotTwin.CoreSim.Automation
                 EnableDamage = Options.EnableDamage,
                 SplitIndependentParts = split
             });
-            try
-            {
-                sim.Initialize(InitialState.OperatingPoint);
-            }
-            catch (AnalogSimulationException)
-            {
-                sim.Initialize(InitialState.Zero);
-            }
+            if (Options.StartAtRest) sim.Initialize(InitialState.Zero);   // [rest-start] powered up at t = 0
+            else
+                try
+                {
+                    sim.Initialize(InitialState.OperatingPoint);
+                }
+                catch (AnalogSimulationException)
+                {
+                    sim.Initialize(InitialState.Zero);
+                }
 
             // split: each board hears the steps of its own pins' part(s) (ObserveBoard)
             if (!split)

@@ -29,6 +29,12 @@ namespace RobotWin.Studio.Shell
         /// <summary>Relative tolerance of the Newton iteration.</summary>
         public double RelTol { get; set; } = 1e-3;
 
+        /// <summary>
+        /// [rest-start] A run starts with the circuit discharged and at rest, its supplies switching on at t = 0 (a capacitor
+        /// charges from 0 V); off: from its DC operating point, as before.
+        /// </summary>
+        public bool StartAtRest { get; set; }
+
         public bool ShowCurrentFlow { get; set; } = true;
 
         /// <summary>[layers] The circuit's simulation layers: wires coloured by voltage, parts by how hard they work, faults marked.</summary>
