@@ -952,6 +952,8 @@ namespace RobotTwin.CoreSim.Sandbox
             foreach (var l in _liquids)
             {
                 l.Body.ViscosityFactor = l.Body.Kind.ViscosityAt(l.T) / l.Body.Kind.Viscosity;
+                // [d4-6] and holds together as its temperature lets it (hot water's surface tension a fifth lower at 100 °C)
+                l.Body.SurfaceTensionFactor = l.Body.Kind.SurfaceTensionAt(l.T) / l.Body.Kind.SurfaceTension;
                 // [shared] and takes as much room as its temperature makes it (water 2.7 % more at 80 °C than at 20 °C)
                 l.Body.DensityFactor = l.Body.Kind.DensityAt(l.T) / l.Body.Kind.Density;
                 double boiled = l.Boiled;

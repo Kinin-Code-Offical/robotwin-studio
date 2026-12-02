@@ -296,6 +296,37 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         /// <summary>
+        /// [d4-6] A liquid's surface tension follows its temperature: water as the IAPWS table gives it from 0 to 100 °C,
+        /// ethanol at 50 °C as measured (Vázquez et al. 1995), and a pool of water kept at 80 °C holds together with that.
+        /// </summary>
+        [Fact]
+        public void ALiquidHoldsTogetherAsItsTemperatureLetsIt()
+        {
+            foreach (var (c, mnm) in new[] { (0.0, 75.65), (20.0, 72.74), (50.0, 67.94), (80.0, 62.67), (100.0, 58.91) })   // IAPWS
+                Assert.InRange(LiquidKind.Water.SurfaceTensionAt(c) * 1000, mnm * 0.998, mnm * 1.002);
+            Assert.InRange(LiquidKind.Ethanol.SurfaceTensionAt(50) * 1000, 19.89 * 0.99, 19.89 * 1.01);
+            Assert.Equal(LiquidKind.Glycerol.SurfaceTension, LiquidKind.Glycerol.SurfaceTensionAt(20), 9);
+
+            var w = new WorldDocument();
+            const double ro = 0.035, height = 0.10, ri = ro - 0.0025 - 0.0005;
+            var glass = w.AddBody("cylinder", 2 * ro, 2 * ro, height, new WorldPose(), "CAM");
+            glass.IsStatic = true;
+            glass.Parameters["tube.wall"] = "0.0025";
+            glass.Parameters["tube.bottom"] = "0.006";
+            glass.Parameters["temperature"] = "80";
+            var water = w.AddBody("cylinder", 2 * ri, 2 * ri, 0.03, new WorldPose { Z = 0.0065 }, "PLA");
+            water.Parameters["liquid"] = "water";
+            water.Parameters["temperature"] = "80";
+            w.Environment.AmbientC = 80;
+            var p = WorldPhysics.Build(w, new Automation.ApproximateGeometry(w, Design.PartLibrary.Default).GeometryOf, null);
+            for (int i = 0; i < 100; i++) p.Advance(1e-3, null);
+            var body = p.Liquids.Single().Body;
+            double t = p.TemperatureOf(water.Id);
+            _out.WriteLine($"water at {t:F2} °C: surface tension ×{body.SurfaceTensionFactor:F4} ({LiquidKind.Water.SurfaceTensionAt(t) * 1000:F2} mN/m)");
+            Assert.InRange(body.SurfaceTensionFactor, 62.67 / 72.74 * 0.99, 62.67 / 72.74 * 1.01);
+        }
+
+        /// <summary>
         /// [shared] A liquid boils where its vapour pressure meets the room's (Antoine): water at 99.997 °C at sea level and
         /// 93.4 °C at 2000 m (steam tables 93.4), ethanol at 78.3 °C, sea water half a degree above water; an oil does not.
         /// Its latent heat falls as it warms (Watson): water's 2.49 MJ/kg at 20 °C (steam tables 2.454), 2.38 at 60 °C (2.359).

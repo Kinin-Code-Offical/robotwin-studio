@@ -1698,6 +1698,9 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>[shared] The liquid's viscosity now over its kind's at 20 °C: its temperature's (a warm honey runs).</summary>
         public double ViscosityFactor { get; set; } = 1;
 
+        /// <summary>[d4-6] Its surface tension as a share of its kind's at 20 °C (its temperature's, set by the world).</summary>
+        public double SurfaceTensionFactor { get; set; } = 1;
+
         /// <summary>
         /// [liquid] The Smagorinsky constant of the sub-particle-scale turbulence (Dalrymple and Rogers 2006 use 0.12 for SPH;
         /// 0 leaves only the liquid's own viscosity).
@@ -1707,7 +1710,7 @@ namespace RobotTwin.CoreSim.Mechanics
         private void ViscosityAndTension(double h)
         {
             int n = Count;
-            double nu = Kind.KinematicViscosity * ViscosityFactor, sigma = Kind.SurfaceTension;
+            double nu = Kind.KinematicViscosity * ViscosityFactor, sigma = Kind.SurfaceTension * SurfaceTensionFactor;
             if (nu <= 0 && sigma <= 0) return;
             if (nu > 0) Array.Copy(_v, _vsrc, 3 * n);
             // [liquid] the flow finer than the particles: at a few millimetres and metres a second water is turbulent below

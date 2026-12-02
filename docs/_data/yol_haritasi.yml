@@ -3200,9 +3200,10 @@ asamalar:
     ayrinti: Akmazlık–sıcaklık el kitabına karşı doğrulandı. Yüzey gerilimi sabit, sıcaklıkla değişmiyor; kılcallık testi yok, mm altında etkimiyor.
     alan: Sıvı ve ısı
     oncelik: P2
-    durum: kismen
+    durum: bitti
     dis: '4.6'
-    kanit: 12-dogrulama.md:229-230, :240; Liquid.cs:47-48; 07-sivilar.md:164
+    kanit: SharedPhysicsTests.ALiquidHoldsTogetherAsItsTemperatureLetsIt; 12-dogrulama.md:378
+    not: '2 Aralık, bitti (Side chat): yüzey gerilimi sıcaklığı izliyor (LiquidKind.SurfaceTensionAt): su ve çoğu su olanlar IAPWS denklemiyle (0–100 °C tablosuna %0,1 içinde), etil alkol 50 °C''de ölçüme %0,5 içinde, gliserin, yağ ve bal ölçülmüş eğimleriyle; çözücüdeki havuz sıcaklığının değerini taşıyor. Akmazlık zaten Andrade ile el kitabına karşı doğrulanmıştı. Kılcallık ise çözünürlük sınırı: 5 mm aralıklı plakalarda su 2,7 mm yükselir, bir parçacıktan (3–4 mm) az; Sıvılar sayfasının sınırlarında yazılı.'
   - id: d4-7
     baslik: Küçük açıklıklardan sızıntı ve kap geçirimsizliği testleri
     ayrinti: Parçacık duvarı aşamıyor, su bardakta kalıyor (testli). Parçacıktan (canlıda 3–4 mm) dar açıklıkta akış yok; delikten akış (Torricelli) testi yok.
@@ -3579,9 +3580,9 @@ asamalar:
     oncelik: P2
     durum: bitti
     tarih: 2026-12-02
-    kanit: SqueezeFilmTests; LiquidCouplingTests; 12-dogrulama.md:404
+    kanit: SqueezeFilmTests; LiquidCouplingTests; 12-dogrulama.md:405
     kaynak: H14
-    not: '2 Aralık, bitti (Side chat): ıslak her temas yamasına Reynolds yağlamasından sıkışma filmi, yamanın ortasında (Mechanics/PhysicsScene.Films.cs): yüze yüz değen yama alanınca bir disk, yaklaşmaya F = (3π/2)·μ·R⁴·v/h³ (Stefan), eğilmeye M = (π/8)·μ·R⁶·ω/h³; eğri gövde küre, F = 6π·μ·R²·v/h. Temaslarla birlikte çözülen örtük sönümleyici; aralık bir parçacığa genişledikçe söner, ayrılırken ortam basıncına kadar çeker (kavitasyon), 10 µm''de pürüz değer; işi temasın ısısı. Islaklığı dünyanın sıvıları söylüyor (LiquidBody.Wets). Sonuç: suyun içinde oturan 40 mm disk Stefan yasasına 0,5 ve 0,1 ms''de %0,55 / %0,37 içinde, eğilmeden; filmin ısısı düşüşün enerjisine eşit (131,72 µJ); balda oturan 10 mm bilye kürenin yasasına %0,6 içinde (SqueezeFilmTests). Bardağa bırakılan 20 mm blok sekmeden oturuyor, su 67 mm''de (önce bir koşuda blok 57 mm sekiyor, su 170 mm). Yamanın köşelerine nokta sönümleyici olarak dağıtılan film çözücünün geçişlerinde %8 güçlü çıkıyor ve eğilmeyi altı kat sert tutuyordu; silindirin tabanı altı noktayla örneklendiği için alanı gerçek dairesi.'
+    not: '2 Aralık, bitti (Side chat): ıslak her temas yamasına Reynolds yağlamasından sıkışma filmi, yamanın ortasında (Mechanics/PhysicsScene.Films.cs): yüze yüz değen yama alanınca bir disk, yaklaşmaya F = (3π/2)·μ·R⁴·v/h³ (Stefan), eğilmeye M = (π/8)·μ·R⁶·ω/h³; eğri gövde küre, F = 6π·μ·R²·v/h. Temaslarla birlikte çözülen örtük sönümleyici; aralık bir parçacığa genişledikçe söner, ayrılırken ortam basıncına kadar çeker (kavitasyon), 10 µm''de pürüz değer; işi temasın ısısı. Islaklığı dünyanın sıvıları söylüyor (LiquidBody.Wets). Sonuç: suyun içinde oturan 40 mm disk Stefan yasasına 0,5 ve 0,1 ms''de %0,55 / %0,37 içinde, eğilmeden; filmin ısısı düşüşün enerjisine eşit (131,72 µJ); balda oturan 10 mm bilye kürenin yasasına %0,6 içinde (SqueezeFilmTests). Bardağa bırakılan 20 mm blok sekmeden oturuyor, su 67 mm''de (önce bir koşuda blok 57 mm sekiyor, su 170 mm). Yamanın köşelerine nokta sönümleyici olarak dağıtılan film çözücünün geçişlerinde %8 güçlü çıkıyor ve eğilmeyi altı kat sert tutuyordu; silindirin tabanı altı noktayla örneklendiği için alanı gerçek dairesi. Düzeltme (aynı gün, Stribeck eğrisinden sonra, d2-8): bardağa bırakılan blok dürtülmüş sekiz koşuda 0–11 mm sekiyor, su 74–90 mm''de, hepsinde bardakta (100 mm); buhar şablonunun taşı tabandan en çok 0,044 m/s ile kalkıyor (kuru camda 0,610).'
   - id: d21-1b
     baslik: Doğrulama tablolarının sayıları testlerin çıktısından
     ayrinti: Doğrulama sayfasındaki ölçülen değerler, hatalar ve kabul sınırları testlerin kendi çıktısından üretilsin (elle aktarılmasın); bir testin sayısı değişince sayfa da değişsin. Belgelerde adı geçen test sınıflarının var olduğu CI'da denetleniyor (d21-1).
@@ -3630,10 +3631,11 @@ asamalar:
     ayrinti: 'Parçacıktan küçük türbülans (Smagorinsky girdap viskozitesi) sıkışan suyun jetini çevresine yayıyor: cam bardakta sekiz dürtülmüş koşunun hepsinde su 74–99 mm''de kalıyor (önce 200 mm''ye çıkıyordu), test yeniden açık; baraj yıkılması da deneye biraz yaklaştı. Kalan: parçacıktan dar aralıkta sıkışan suyun direnci (ıslanmayan bardakta bir koşuda su 170 mm, blok 57 mm sekiyor).'
     alan: Sıvı ve ısı
     oncelik: P1
-    durum: kismen
+    durum: bitti
+    kanit: LiquidTests.ABlockSinkingOntoTheFloorOfAGlassStaysInIt; 12-dogrulama.md:404
     tarih: 2026-11-30
     kaynak: H14
-    not: '0.9''dan taşındı: dar aralıkta sıkışan suyun direnci bir araştırma işi, 0.12''nin fizik derinliği hedefiyle; sıçrama bugün 74–99 mm''de, test açık. 2 Aralık (Side chat): dar aralıkta sıkışan suyun direnci sıkışma filmiyle geldi (f-sikisma-filmi). 10⁻⁷ m dürtülmüş sekiz koşunun altısında blok sekmiyor, su 67–78 mm''de; birinde 0,5 mm ve 90 mm; birinde blok 18 mm sekiyor, su 105 mm''ye çıkıyor (bardak 100 mm; önce en kötüsü 57 mm ve 170 mm). O koşuda blok tabana 0,8° eğik, 0,72 m/s ile iniyor ve tabana 1,6 mm kala son parçacık tabakası (3,85 mm) onu geri atıyor: film değil, parçacık çözünürlüğü. Kalan: blokla taban arasında son parçacık tabakasının yana kaçması.'
+    not: '0.9''dan taşındı: dar aralıkta sıkışan suyun direnci bir araştırma işi, 0.12''nin fizik derinliği hedefiyle; sıçrama bugün 74–99 mm''de, test açık. 2 Aralık (Side chat): dar aralıkta sıkışan suyun direnci sıkışma filmiyle geldi (f-sikisma-filmi). 10⁻⁷ m dürtülmüş sekiz koşunun altısında blok sekmiyor, su 67–78 mm''de; birinde 0,5 mm ve 90 mm; birinde blok 18 mm sekiyor, su 105 mm''ye çıkıyor (bardak 100 mm; önce en kötüsü 57 mm ve 170 mm). O koşuda blok tabana 0,8° eğik, 0,72 m/s ile iniyor ve tabana 1,6 mm kala son parçacık tabakası (3,85 mm) onu geri atıyor: film değil, parçacık çözünürlüğü. Kalan: blokla taban arasında son parçacık tabakasının yana kaçması. 2 Aralık, bitti (Side chat): sıkışma filmi ve Stribeck eğrisiyle dürtülmüş sekiz koşunun hepsinde su bardakta kalıyor (74–90 mm, bardak 100 mm), blok 0–11 mm sekiyor, dördü hiç sekmeden (LiquidTests).'
   - id: d5-1
     baslik: Delik ve keskin köşede gerilme yığılması doğruluğu
     ayrinti: Delikli plakada Kt %6 düşük (sınır ±%8); ağ düzgün ızgaradan, delik ve köşe çevresinde yerel inceltme yok; keskin köşede %98'lik değer kullanılıyor.
@@ -3763,7 +3765,7 @@ asamalar:
     durum: bitti
     kanit: LiquidCouplingTests; SqueezeFilmTests
     kaynak: test oturumu (b8a3ad51), Side chat'in kök neden incelemesi
-    not: '2 Aralık: sıvı gövdelerden önce, gidecekleri yere karşı adımlanıyor, itişi aynı adımda uygulanıyor; taş artık iki alt adımda da tabandan 0,05 m/s ile kalkıyor (eskiden 0,125 ms''de 0,59 m/s, kuru camdan hızlı; LiquidCouplingTests). Kalan: iki alt adımın yolları hâlâ ayrılıyor; 0,125 ms''de sıkışan su filminin parçacık ölçeğindeki asimetrisi inen küpü bir kenarına devirip yana kaydırıyor. Bu kaotik bir ayrılık, 1 mm ölçütü ise sürekli ortamdaki simetrik filmi ister. 2 Aralık, bitti (Side chat): taşla cam taban arasındaki parçacıktan ince su filmi artık sıkışma filmi (f-sikisma-filmi): taş tabana 0,5 ve 0,125 ms alt adımda da sekmeden oturuyor (tabandan kalkışı 0,000 m/s, kuru camda 0,610). İki alt adımın yolu 2 s''de: taş oturduktan sonra 0,89 mm ayrı (önce 9,6 mm); iniş anında 2,2 mm (iniş yaklaşık 3 ms kayık).'
+    not: '2 Aralık: sıvı gövdelerden önce, gidecekleri yere karşı adımlanıyor, itişi aynı adımda uygulanıyor; taş artık iki alt adımda da tabandan 0,05 m/s ile kalkıyor (eskiden 0,125 ms''de 0,59 m/s, kuru camdan hızlı; LiquidCouplingTests). Kalan: iki alt adımın yolları hâlâ ayrılıyor; 0,125 ms''de sıkışan su filminin parçacık ölçeğindeki asimetrisi inen küpü bir kenarına devirip yana kaydırıyor. Bu kaotik bir ayrılık, 1 mm ölçütü ise sürekli ortamdaki simetrik filmi ister. 2 Aralık, bitti (Side chat): taşla cam taban arasındaki parçacıktan ince su filmi artık sıkışma filmi (f-sikisma-filmi): taş tabana 0,5 ve 0,125 ms alt adımda da sekmeden oturuyor (tabandan kalkışı 0,000 m/s, kuru camda 0,610). İki alt adımın yolu 2 s''de: taş oturduktan sonra 0,89 mm ayrı (önce 9,6 mm); iniş anında 2,2 mm (iniş yaklaşık 3 ms kayık). Düzeltme (aynı gün, Stribeck eğrisinden sonra, d2-8): bardağa bırakılan blok dürtülmüş sekiz koşuda 0–11 mm sekiyor, su 74–90 mm''de, hepsinde bardakta (100 mm); buhar şablonunun taşı tabandan en çok 0,044 m/s ile kalkıyor (kuru camda 0,610).'
 - id: s013
   surum: '0.13'
   ad: Performans ve donanım

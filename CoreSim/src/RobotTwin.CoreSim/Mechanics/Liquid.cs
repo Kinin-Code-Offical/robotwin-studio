@@ -47,6 +47,27 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>Surface tension against air σ (N/m).</summary>
         public double SurfaceTension { get; }
 
+        /// <summary>
+        /// [d4-6] Its surface tension at a temperature (N/m), held from −20 °C up to its boiling point (250 °C at most). Water
+        /// and what is mostly water follow the IAPWS equation (2014), 235.8 mN/m·τ^1.256·(1 − 0.625·τ), τ = 1 − T/647.096 K,
+        /// scaled to their own value at 20 °C (72.74 mN/m at 20 °C, 58.91 at 100 °C); the others fall by their measured slope:
+        /// ethanol 0.083 mN/m per kelvin (Vázquez et al. 1995), glycerol 0.060 (Takamura et al. 2012), an oil and honey about
+        /// 0.06.
+        /// </summary>
+        public double SurfaceTensionAt(double tempC)
+        {
+            double t = Math.Max(-20, Math.Min(Math.Min(BoilingPoint, 250), tempC));
+            if (Vapour == "water") return SurfaceTension * Iapws(t) / Iapws(20);
+            double slope = Id switch { "ethanol" => 0.0832e-3, "glycerol" => 0.0598e-3, _ => 0.06e-3 };
+            return Math.Max(0.1 * SurfaceTension, SurfaceTension - slope * (t - 20));
+        }
+
+        private static double Iapws(double tempC)
+        {
+            double tau = 1 - (tempC + 273.15) / 647.096;
+            return 0.2358 * Math.Pow(tau, 1.256) * (1 - 0.625 * tau);
+        }
+
         /// <summary>[shared] Specific heat c_p (J/kg·K): how much heat the liquid holds.</summary>
         public double SpecificHeat { get; }
 
