@@ -191,6 +191,11 @@ Arduino Uno ve Nano kodunu satır satır izleyebilirsiniz. Kart bir kesme noktas
      - sağda çevre birimlerinin yazmaçları adlarıyla, gruplarına göre (portlar, zamanlayıcılar, kesmeler, ADC, USART, SPI, TWI, EEPROM): değer, ikili hali, adres ve açık olan bitlerin adları (`UCSR0A`'da `RXC0 UDRE0` gibi). 16 bitlik çiftlerin (TCNT1, OCR1A, UBRR0, ADC, SP) değeri tek sayı olarak yazılır;
      - son bakıştan beri değişen değerler turuncudur: bir adımın donanıma ne yaptığı bir bakışta görünür;
      - bakmak donanımı etkilemez: gerçek okuma UDR0'daki baytı alır, TCNT1'in yüksek baytını kilitler, SPIF'i siler; buradaki okuma hiçbirini yapmaz;
+   - **Bellek** sekmesi yonganın üç belleğini satırda on altı bayt, onaltılık ve metin olarak gösterir:
+     - **SRAM**: veri alanının tamamı; 0x0000–0x00FF yazmaçlar ve G/Ç (soluk), 0x0100'den yukarı programın değişkenleri ve dizgileri, RAMEND'den (0x08FF) aşağı yığın (vurgu renginde); üstte yığının o anki boyu ve SP;
+     - **Flash**: programın kendisi, komut kelimeleri düşük baytı önce; üstte programın kapladığı yer (32 KB'nin ne kadarı);
+     - **EEPROM**: 1 KB, silinmiş baytlar 0xFF; üstte yazılmış bayt sayısı;
+     - adres kutusuna onaltılık bir adres yazıp Enter'a basmak oraya gider, ▲ ▼ 2 KB'lik sayfalar arasında gezer; son bakıştan beri değişen baytlar turuncudur. Okuma Yazmaçlar sekmesindeki gibi donanıma dokunmaz;
    - **Zaman çizelgesi** sekmesi yongaya takılmış bir mantık analizörüdür:
      - program ilk komutundan beri her pinin seviye değişimini (çıkışları programın yazdığı, girişleri devrenin sürdüğü anda) ve her kesmenin girişini ve `RETI`'sini çevrim çevrim kaydeder;
      - değişen ya da çıkış olan her pin bir iz, servis edilen her kesme (`TIMER0_OVF`, `USART_UDRE`, `INT0`…) bir satır: işleyicinin çalıştığı süre bir çubuk;

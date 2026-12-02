@@ -388,6 +388,7 @@ namespace RobotTwin.CoreSim.Automation
             AddSnapshotMethods();   // [api-anlik] sim.snapshot, sim.restore, events.subscribe (Automation/ApiSession.Snapshot.cs)
             AddProfileMethods();   // [d6-8] sim.profile (Automation/ApiSession.Profile.cs)
             AddAccuracyMethods();   // [d6-8] sim.accuracy (Automation/ApiSession.Accuracy.cs)
+            AddMemoryMethods();   // [d8-9] firmware.registers, firmware.memory (Automation/ApiSession.Memory.cs)
             AddCircuitMethods();   // [d12-6] circuit.new, circuit.edit, circuit.netlist, circuit.run, circuit.save (Automation/ApiSession.Circuit.cs)
             AddPcbMethods();   // [d12-6] pcb.layout, pcb.edit, pcb.get, pcb.drc, pcb.gerber (Automation/ApiSession.Pcb.cs)
             AddPartDynamicsMethods();   // [d5-6] part.frequency_response, part.transient (Automation/ApiSession.PartDynamics.cs)

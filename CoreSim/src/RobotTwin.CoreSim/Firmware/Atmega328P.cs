@@ -114,6 +114,12 @@ namespace RobotTwin.CoreSim.Firmware
         /// <summary>Reads data space (registers, I/O, SRAM) without side effects.</summary>
         public byte ReadData(int address) => address >= 0 && address < DataSize ? _d[address] : (byte)0;
 
+        /// <summary>[d8-9] A program-memory word (0xFFFF where nothing is programmed), for a debugger's view of the flash.</summary>
+        public ushort ReadFlashWord(int word) => word >= 0 && word < FlashWords ? _flash[word] : (ushort)0xFFFF;
+
+        /// <summary>[d8-9] A program-memory byte by its byte address (the low byte of a word first, as LPM reads it).</summary>
+        public byte ReadFlashByte(int address) => (address & 1) == 0 ? (byte)(ReadFlashWord(address >> 1) & 0xFF) : (byte)(ReadFlashWord(address >> 1) >> 8);
+
         public void Reset()
         {
             Halted = false;

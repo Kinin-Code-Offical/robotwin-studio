@@ -191,6 +191,11 @@ You can follow Arduino Uno and Nano code line by line. When the board reaches a 
      - on the right, the peripherals' registers by name, grouped (ports, timers, interrupts, ADC, USART, SPI, TWI, EEPROM): value, binary, address and the names of the bits that are set (`RXC0 UDRE0` in `UCSR0A`, say). A 16-bit pair (TCNT1, OCR1A, UBRR0, ADC, SP) is also given as one number;
      - values that changed since the last look are orange, so you see at a glance what a step did to the hardware;
      - looking does not touch the hardware: a real read takes the byte out of UDR0, latches TCNT1's high byte and clears SPIF; this one does none of that;
+   - the **Memory** tab shows the chip's three memories, sixteen bytes a line, in hex and as text:
+     - **SRAM**: the whole data space; 0x0000–0x00FF the registers and I/O (faint), from 0x0100 up the program's variables and strings, from RAMEND (0x08FF) down the stack (in the accent colour); at the top the stack's size now and SP;
+     - **Flash**: the program itself, each instruction word low byte first; at the top how much of the 32 KB the program takes;
+     - **EEPROM**: 1 KB, erased bytes 0xFF; at the top how many bytes are written;
+     - typing a hex address in the address box and pressing Enter goes there, ▲ ▼ step through 2 KB pages; bytes that changed since the last look are orange. Like the Registers tab, reading does not touch the hardware;
    - the **Timeline** tab is a logic analyzer clipped onto the chip:
      - from the program's first instruction it records every level change of every pin (outputs when the program writes them, inputs when the circuit drives them) and every interrupt's entry and `RETI`, to the cycle;
      - each pin that moves or drives is a trace, each interrupt serviced (`TIMER0_OVF`, `USART_UDRE`, `INT0`…) a row with a bar for each run of its handler;

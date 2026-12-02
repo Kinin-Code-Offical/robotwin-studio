@@ -57,6 +57,7 @@ namespace RobotWin.Studio.Pages
                 if (_dock == null) return;
                 if (_dock.IsShowing("vars")) ShowVariables();
                 if (_dock.IsShowing("regs")) ShowRegisters();
+                if (_dock.IsShowing("mem")) ShowMemory();
                 if (_dock.IsShowing("timeline")) ShowTimeline();
             };
             _debugTimer.Start();
@@ -156,6 +157,7 @@ namespace RobotWin.Studio.Pages
             if (p != null && lines && FirmwareFor(key) is { IsBuildCurrent: false }) DebugState.Text += " · kod son yüklemeden sonra değişti: satırlar kayabilir";
             ShowVariables();
             ShowRegisters();
+            ShowMemory();
             ShowTimeline();
         }
 

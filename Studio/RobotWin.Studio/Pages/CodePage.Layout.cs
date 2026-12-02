@@ -25,6 +25,12 @@ namespace RobotWin.Studio.Pages
             _libPane.Visibility = Visibility.Collapsed;
             DockHost.Children.Add(_libPane);
 
+            // [d8-9] the memory tab, built in code (Pages/CodePage.Memory.cs)
+            var memChip = new RadioButton { Content = "Bellek", GroupName = "codedock", Margin = new Thickness(4, 0, 0, 0) };
+            memChip.SetResourceReference(StyleProperty, "Chip");
+            DockTabs.Children.Add(memChip);
+            DockHost.Children.Add(BuildMemoryPane());
+
             _dock = new DockManager("code", this, PageRoot, ContentGrid, 0, 4, DockTabs, DockHost, BottomArea, DockRow, DockLineRow, DockSplitter, DockLine);
             var framed = new Thickness(6, 4, 6, 6);
             _dock.Add(new DockItem("explorer", "Kod", ExplorerPane, DockPlace.Left));
@@ -32,6 +38,7 @@ namespace RobotWin.Studio.Pages
             _dock.Add(new DockItem("serial", "Seri monitör", SerialPane, DockPlace.Bottom) { CanBottom = true, Chip = DockSerial, FramedMargin = framed });
             _dock.Add(new DockItem("vars", "Değişkenler", VariablesPane, DockPlace.Bottom) { CanBottom = true, Chip = DockVars, FramedMargin = framed });
             _dock.Add(new DockItem("regs", "Yazmaçlar", RegistersPane, DockPlace.Bottom) { CanBottom = true, Chip = DockRegs, FramedMargin = framed });
+            _dock.Add(new DockItem("mem", "Bellek", _memPane, DockPlace.Bottom) { CanBottom = true, Chip = memChip, FramedMargin = framed });
             _dock.Add(new DockItem("timeline", "Zaman çizelgesi", TimelinePane, DockPlace.Bottom) { CanBottom = true, Chip = DockTimeline, FramedMargin = framed });
             _dock.Add(new DockItem("libs", "Kütüphaneler", _libPane, DockPlace.Bottom) { CanBottom = true, Chip = libChip, FramedMargin = framed });
             _dock.Shown += key =>
@@ -41,6 +48,7 @@ namespace RobotWin.Studio.Pages
                     case "serial": UpdateSerial(); break;
                     case "vars": ShowVariables(); break;
                     case "regs": ShowRegisters(); break;
+                    case "mem": ShowMemory(); break;
                     case "timeline": ShowTimeline(); break;
                     case "libs": ShowLibraries(); break;
                 }

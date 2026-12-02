@@ -11263,7 +11263,12 @@
   "Latin hiperküp": "Latin hypercube",
   "Çekirdeklerde yan yana": "Side by side on the cores",
   "Değerler noktalı virgülle (9.81; 1.62) ya da aralık ve adım sayısıyla (0.5..1.5/3). Örneklemede aralığın sonuna log ya da normal yazılabilir (0.001..10 log).": "Values separated by semicolons (9.81; 1.62), or a range with its number of steps (0.5..1.5/3). When sampling, a range can end in log or normal (0.001..10 log).",
-  "Deney planı": "Design"
+  "Deney planı": "Design",
+  "Bellek": "Memory",
+  "Başlangıç adresi (onaltılık)": "Start address (hex)",
+  "Önceki sayfa": "Previous page",
+  "Sonraki sayfa": "Next page",
+  "Kart çalışırken belleği burada görünür.": "The board's memory shows here while it runs."
  },
  "patterns": {
   "'{…}' çalışma alanı silindi": "Workspace '{0}' deleted",
@@ -15357,6 +15362,9 @@
   "Örnek sayısı {…}: 1 ile 1 000 000 arasında olmalı.": "{0} samples: it must be between 1 and 1 000 000.",
   "'{…}' etkeninin dağılımı '{…}' bilinmiyor: uniform, log ya da normal.": "Factor '{0}' has an unknown distribution '{1}': uniform, log or normal.",
   "'{…}' etkeninin ne değer listesi ne aralığı (from, to) var.": "Factor '{0}' has neither a list of values nor a range (from, to).",
-  "'{…}' etkeni log dağılımlı: aralığın iki ucu da sıfırdan büyük olmalı.": "Factor '{0}' is log-distributed: both ends of its range must be above zero."
+  "'{…}' etkeni log dağılımlı: aralığın iki ucu da sıfırdan büyük olmalı.": "Factor '{0}' is log-distributed: both ends of its range must be above zero.",
+  "Yığın {…} B (SP 0x{…}) · SRAM 0x0100–0x08FF": "Stack {0} B (SP 0x{1}) · SRAM 0x0100–0x08FF",
+  "Program {…} / {…} B": "Program {0} / {1} B",
+  "Yazılmış {…} / {…} B": "Written {0} / {1} B"
  }
 }
