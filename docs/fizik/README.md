@@ -57,6 +57,39 @@ sequenceDiagram
 | Esnek gövdeler | Açısal yaylarla (EI/ℓ, GJ/ℓ) bağlı rijit parça zinciri; plaka kafesi (D ve Poisson köşegenleri); Brazier ovalleşmesi ve yerel burkulma, ısıl genleşme ve gerilme, Euler burkulması, bimetal, eğri gövdeler | katı cismin alt adımı (ω·h ≤ 1,5–6) | [Esnek gövdeler](08-esnek-govdeler.md) |
 | Buhar | Sıvının buharı parsellerle: kaldırma kuvveti, ısıl sürüklenme ve karışma, aşırı doymuşlukta sis, çiy noktasının altında yoğuşma, Tate damlaları | 50 ms (ısı adımı) | [Sıvılar](07-sivilar.md#buhar-sis-ve-yoğuşma) |
 
+## Enerji defteri
+
+Çözücüler sırayla adım atar ve aralarındaki her bağ kendi kodundadır: direncin gücü gövdesinin ısısına, temasın sürtünmesi iki yüzeye, pilin yükü devreye. Defter (`WorldPhysics.Energy`, `EnergyBalance()` ile okunur) hepsini birlikte denetler: her bağ her adımda bir hesaptan ötekine taşıdığı enerjiyi kendi adıyla yazar, her hesap elinde ne tuttuğunu söyler.
+
+| Hesap | Tuttuğu |
+| --- | --- |
+| Elektrik | hiçbir şey: gelen geçer (kondansatörün ve bobinin milijoule'leri dışında) |
+| Mekanik | gövdelerin hareketi ve yüksekliği: ½mv² + ½ωᵀIω + m·g·z |
+| Isıl | parçaların ve sıvıların odanın üstündeki ısısı: Σ C·(T − T_oda) |
+| Kimyasal | hücrelerin yükü × eğrisi boyunca açık devre gerilimi |
+| Buhar | buharlaşan ve kaynayanla giden gizli ısı |
+| Oda | dünyanın dışı: hava, zemin, şebeke ya da tezgâh beslemesi |
+
+Bir hesabın açığı Δdepo − (giren − çıkan) farkıdır: bir bağın yazmadığı ya da iki kez yazdığı enerji. Şimdiye kadar yazılanlar:
+
+| Yer | Nereden → nereye |
+| --- | --- |
+| hücreler (OCV·I), beslemeler (V·I) | Kimyasal → Elektrik, Oda → Elektrik |
+| parçaların kaybı, hücrenin iç direnci, motorun bakır, sürtünme ve dişli kaybı, Peltier'in girişi | Elektrik → Isıl |
+| kabloların bakırı ve fiş temasları | Elektrik → Oda |
+| yatak sürtünmesi; temasların sürtünmesi ve çarpmaları (zeminin payı odaya) | Mekanik → Isıl (→ Oda) |
+| sıcak gaz, jetler, çiy | Oda → Isıl |
+| odanın havasına giden ısı | Isıl → Oda |
+| buharlaşma ve kaynama; yoğuşma | Isıl → Buhar; Buhar → Isıl |
+
+Henüz yazılmayanlar: motor milinin gövdelere verdiği, havanın gövdelere uyguladığı kuvvetler ve gaz, hidrolik, pnömatik depolar; yazılana kadar devrenin ve gövdelerin açığı olarak görünürler. Ölçülen (EnergyLedgerTests):
+
+- betonda 3 m/s ile kayıp duran 1 kg çelik kutu: gövdelerden 4,484 J çıkıyor, açık 0,016 J;
+- 20 s soğuyan 120 °C çelik blok: odaya 118,70 J, açık yok;
+- bir dakika 10 Ω direnç besleyen dört AA pil: devreye 212,50 J; dirence 185,33 J, pillerin kendi direncine 24,84 J, kablolara 2,33 J; açık 0,008 J (%0,004). Hücrelerin deposu yazdıklarından 0,18 J (%0,09) ayrı: açık devre eğrileri 50 noktada integre ediliyor.
+
+Defter bir denetimdir: yazmak çözücülerin yaptığı hiçbir şeyi değiştirmez.
+
 ## Belirlenimcilik
 
 Aynı dünya ve aynı girişler bit düzeyinde aynı sonucu verir: rastgele görünen her şey (gölgeleme, tolerans çekilişleri) dünyaya ve tohum değerine bağlı sabit bir fonksiyondur. Bu sayede bir kayıt yeniden oynatılabilir, testler kesin sonuç verir ve render penceresi canlı simülasyonu aynen yeniden hesaplayabilir. Birden çok çekirdeğe dağılan hesaplar (adalar, temas arama, kablolar, sıvı) da bunu bozmaz: hepsini kullanan bir sahne yüz kez koşulduğunda her koşunun bütün durumu bit bit aynıdır.

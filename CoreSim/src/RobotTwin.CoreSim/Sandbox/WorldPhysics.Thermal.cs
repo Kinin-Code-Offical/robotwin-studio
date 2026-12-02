@@ -655,11 +655,15 @@ namespace RobotTwin.CoreSim.Sandbox
             _thermalPending = 0;
             if (_fastened.Count > 0) WeakenFastenings();   // [fasten] from the temperatures of the last thermal step
 
+            double booked = 0;   // [cf-enerji-defteri] the circuit's losses into the parts' heat
             foreach (var n in _thermalNodes)
             {
                 n.Power = sim == null || n.Inner ? 0 : HeatOf(n, sim);
+                booked += n.Power;
                 if (n.Field != null) Array.Clear(n.Field.Local, 0, n.Field.Count);
             }
+
+            Energy.Book(EnergyAccount.Electrical, EnergyAccount.Thermal, booked * h, "parça kaybı");
             if (sim != null)
             {
                 foreach (var mt in _motorThermal)
@@ -668,11 +672,16 @@ namespace RobotTwin.CoreSim.Sandbox
                     double friction = mt.Motor.FrictionLoss;
                     mt.Can.Power += friction * (1 - mt.GearShare);
                     mt.Mount.Power += friction * mt.GearShare + mt.Motor.GearLoss;   // [phys] a loaded gear train heats its gearbox
+                    Energy.Book(EnergyAccount.Electrical, EnergyAccount.Thermal, (mt.Motor.CopperLoss + friction + mt.Motor.GearLoss) * h, "motor");
                     if (mt.BellRadius > 0) mt.Mount.SelfAir = 0.3 * Math.Abs(mt.Motor.AngularVelocity) * mt.BellRadius;
                 }
 
                 foreach (var (b, n) in _batteryThermal)
-                    n.Power += Math.Abs(b.Current) * (Math.Abs(b.Current) * b.SeriesResistance + Math.Abs(b.PolarizationVoltage));
+                {
+                    double q = Math.Abs(b.Current) * (Math.Abs(b.Current) * b.SeriesResistance + Math.Abs(b.PolarizationVoltage));
+                    n.Power += q;
+                    Energy.Book(EnergyAccount.Electrical, EnergyAccount.Thermal, q * h, "hücre direnci");
+                }
             }
 
             // [cf-aktuator] a thermoelectric module's pumped heat: Q_h into its hot face, Q_c out of its cold one
@@ -680,6 +689,7 @@ namespace RobotTwin.CoreSim.Sandbox
             {
                 hot.Power += tec.HotHeat;
                 cold.Power -= tec.ColdHeat;
+                Energy.Book(EnergyAccount.Electrical, EnergyAccount.Thermal, (tec.HotHeat - tec.ColdHeat) * h, "Peltier");
             }
 
             // [bearing-heat] a bearing's friction turns into heat where it sits: half in each part it joins (a pin in a
@@ -690,6 +700,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 double w = sj.BearingFriction * Math.Abs(sj.Speed);
                 if (!(w > 0) || !double.IsFinite(w)) continue;
                 _bearingHeat[sj.Id] = w;
+                Energy.Book(EnergyAccount.Mechanical, EnergyAccount.Thermal, w * h, "yatak");
                 var na = _thermalByBody.TryGetValue(sj.A, out var a) ? a : null;
                 var nb = sj.B != null && _thermalByBody.TryGetValue(sj.B, out var b) ? b : null;
                 // [e-render-fizik] where it turns: the cells at its anchor
@@ -705,20 +716,30 @@ namespace RobotTwin.CoreSim.Sandbox
             }
 
             // [contact-heat] friction's and impacts' heat where the surfaces touched
+            double intoBodies = 0;
             foreach (var b in Scene.Bodies)
             {
                 if (!(b.ContactHeat > 0)) continue;
-                if (_thermalByBody.TryGetValue(b, out var n)) HeatAt(n, b, b.ContactHeatAt / b.ContactHeat, b.ContactHeat / h);
+                if (_thermalByBody.TryGetValue(b, out var n))
+                {
+                    HeatAt(n, b, b.ContactHeatAt / b.ContactHeat, b.ContactHeat / h);
+                    intoBodies += b.ContactHeat;
+                }
+
                 b.ContactHeat = 0;
                 b.ContactHeatAt = Vec3.Zero;
             }
+
+            BookContacts(intoBodies);   // [cf-enerji-defteri]
 
             if (_vessels.Count > 0)
                 foreach (var n in _thermalNodes)
                     if (!n.Inner)
                     {
-                        n.Power += TakeGasHeat(n.Item.Object.Id, h);   // [gas] hot gas heats the vessel wall
+                        double gas = TakeGasHeat(n.Item.Object.Id, h);
+                        n.Power += gas;   // [gas] hot gas heats the vessel wall
                         double jet = TakeJetHeat(n.Item.Object.Id, h);   // a jet what it hits, [e-render-fizik] where it hits
+                        Energy.Book(EnergyAccount.Room, EnergyAccount.Thermal, (gas + jet) * h, "sıcak gaz");
                         if (jet > 0 && n.Field != null && _jetSpot.TryGetValue(n.Item.Object.Id, out var spot)) HeatAt(n, n.Item.Body, spot, jet);
                         else n.Power += jet;
                     }
@@ -765,7 +786,9 @@ namespace RobotTwin.CoreSim.Sandbox
                         n.GAmbient += field.Air[c];
                     }
                 }
-                n.Power += RoomDew(n, hc, Math.Max(0, n.Area - wet), h);   // [vapour] the room's moisture: dew on it, or its condensate drying
+                double dew = RoomDew(n, hc, Math.Max(0, n.Area - wet), h);
+                n.Power += dew;   // [vapour] the room's moisture: dew on it, or its condensate drying
+                Energy.Book(EnergyAccount.Room, EnergyAccount.Thermal, dew * h, "çiy");
                 // [shared] as well cooled in still air as its best-rated part says: what its surface's still-air convection and
                 // radiation fall short of are its leads, its board, its mount, which conduct whatever the air does (a draught,
                 // a prop's slipstream or a liquid cools the surface on top of them; they used to make up only the shortfall,
@@ -872,6 +895,26 @@ namespace RobotTwin.CoreSim.Sandbox
                     n.T = num / den;
                 }
             }
+
+            // [cf-enerji-defteri] what the parts and liquids gave the room's air over the step (at their new temperatures, as
+            // the backward Euler step takes it), and what left the liquids as vapour
+            double toRoom = 0;
+            foreach (var n in _thermalNodes)
+            {
+                if (n.Field != null)
+                    for (int c = 0; c < n.Field.Count; c++) toRoom += n.Field.Air[c] * (n.Field.T[c] - _ambient);
+                else toRoom += (n.GAmbient + n.GRated) * (n.T - _ambient);
+            }
+
+            double vapour = 0;
+            foreach (var l in _liquids)
+            {
+                toRoom += l.GAir * (l.T - _ambient);
+                vapour += l.EvaporationHeat + l.BoilPower;
+            }
+
+            Energy.Book(EnergyAccount.Thermal, EnergyAccount.Room, toRoom * h, "havaya");
+            Energy.Book(EnergyAccount.Thermal, EnergyAccount.Vapour, vapour * h, "buharlaşma ve kaynama");
 
             foreach (var mt in _motorThermal)
             {

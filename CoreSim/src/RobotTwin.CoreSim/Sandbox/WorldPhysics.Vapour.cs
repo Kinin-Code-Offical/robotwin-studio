@@ -542,6 +542,7 @@ namespace RobotTwin.CoreSim.Sandbox
                     double q = hc * area * (v.Temperature - ts) * h, most = 0.5 * rhoRoom * 1006 * vol * Math.Abs(v.Temperature - ts);
                     q = Math.Max(-most, Math.Min(most, q));
                     DepositHeat(node, b, surfacePoint, q);
+                    Energy.Book(EnergyAccount.Vapour, EnergyAccount.Thermal, q, "yoğuşma");
                     v.Temperature -= q / Math.Max(1e-12, rhoRoom * 1006 * vol);
                 }
 
@@ -552,7 +553,11 @@ namespace RobotTwin.CoreSim.Sandbox
                     double hm = hc / (rhoRoom * 1006 * Math.Pow(alpha / pure.VapourDiffusivity, 2.0 / 3));
                     kg = Math.Min(hm * area * (own - saturated) * h, SamePressure(own - saturated, ts, v.Temperature) * vol);
                     v.Vapour -= kg;
-                    if (node != null) DepositHeat(node, b, surfacePoint, pure.LatentHeatAt(ts) * kg);
+                    if (node != null)
+                    {
+                        DepositHeat(node, b, surfacePoint, pure.LatentHeatAt(ts) * kg);
+                        Energy.Book(EnergyAccount.Vapour, EnergyAccount.Thermal, pure.LatentHeatAt(ts) * kg, "yoğuşma");
+                    }
                 }
 
                 // its droplets settle (10 µm: 3 mm/s) and are carried onto what it moves against

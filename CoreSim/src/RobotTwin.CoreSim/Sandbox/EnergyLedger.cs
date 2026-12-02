@@ -1,0 +1,128 @@
+using System;
+using System.Collections.Generic;
+
+namespace RobotTwin.CoreSim.Sandbox
+{
+    /// <summary>[cf-enerji-defteri] Where energy is kept, or comes from and goes to, in a world.</summary>
+    public enum EnergyAccount
+    {
+        /// <summary>The circuit (its capacitors' and coils' few millijoules are not kept: what comes in goes on).</summary>
+        Electrical,
+
+        /// <summary>The bodies' motion and height: ½mv² + ½ωᵀIω + m·g·z.</summary>
+        Mechanical,
+
+        /// <summary>Heat in the parts and liquids above the room's temperature: Σ C·(T − T_room).</summary>
+        Thermal,
+
+        /// <summary>The cells' charge: Σ charge left × open-circuit voltage.</summary>
+        Chemical,
+
+        /// <summary>Latent heat gone with what evaporated and boiled (and given back where it condenses).</summary>
+        Vapour,
+
+        /// <summary>Outside the world: the room's air and floor, a mains supply, a bench supply.</summary>
+        Room
+    }
+
+    /// <summary>
+    /// [cf-enerji-defteri] The energy that moves between a world's solvers, as Simscape's power-conserving connections keep
+    /// it: every coupling books what it moves each step, from one account to another, under its own name (a resistor's
+    /// heat, a contact's friction, a motor's shaft), and each account with a store says what it holds. What an account is
+    /// short of is what a coupling did not book or booked twice: Δstore − (in − out) — the way the vapour balance and the
+    /// contact heat were checked one by one, for every coupling at once. An audit: the solvers step as before.
+    /// </summary>
+    public sealed class EnergyLedger
+    {
+        private static readonly int Count = Enum.GetValues(typeof(EnergyAccount)).Length;
+        private readonly double[,] _flow = new double[Count, Count];
+        private readonly Dictionary<string, (EnergyAccount From, EnergyAccount To, double Joules)> _sites =
+            new Dictionary<string, (EnergyAccount, EnergyAccount, double)>(StringComparer.Ordinal);
+        private double[] _start = new double[Count];
+        private bool _started;
+
+        /// <summary>Books <paramref name="joules"/> moved from one account to another by <paramref name="site"/> (a negative amount the other way).</summary>
+        public void Book(EnergyAccount from, EnergyAccount to, double joules, string site)
+        {
+            if (joules == 0 || !double.IsFinite(joules) || from == to) return;
+            if (joules < 0)
+            {
+                (from, to) = (to, from);
+                joules = -joules;
+            }
+
+            _flow[(int)from, (int)to] += joules;
+            string key = site + "|" + from + "|" + to;
+            _sites[key] = _sites.TryGetValue(key, out var s) ? (from, to, s.Joules + joules) : (from, to, joules);
+        }
+
+        /// <summary>What has moved from one account to another so far (J).</summary>
+        public double Flow(EnergyAccount from, EnergyAccount to) => _flow[(int)from, (int)to];
+
+        /// <summary>What has come into an account from every other (J).</summary>
+        public double In(EnergyAccount a)
+        {
+            double sum = 0;
+            for (int i = 0; i < Count; i++) sum += _flow[i, (int)a];
+            return sum;
+        }
+
+        /// <summary>What has gone out of an account to every other (J).</summary>
+        public double Out(EnergyAccount a)
+        {
+            double sum = 0;
+            for (int j = 0; j < Count; j++) sum += _flow[(int)a, j];
+            return sum;
+        }
+
+        /// <summary>Every coupling's booking so far: its name, from, to and joules, largest first.</summary>
+        public IReadOnlyList<(string Site, EnergyAccount From, EnergyAccount To, double Joules)> Sites
+        {
+            get
+            {
+                var list = new List<(string, EnergyAccount, EnergyAccount, double)>();
+                foreach (var kv in _sites) list.Add((kv.Key.Substring(0, kv.Key.IndexOf('|')), kv.Value.From, kv.Value.To, kv.Value.Joules));
+                list.Sort((a, b) => b.Item4.CompareTo(a.Item4));
+                return list;
+            }
+        }
+
+        /// <summary>Notes the stores at the start (the world's first step).</summary>
+        public void Start(IReadOnlyList<double> stores)
+        {
+            for (int i = 0; i < Count && i < stores.Count; i++) _start[i] = stores[i];
+            _started = true;
+        }
+
+        public bool Started => _started;
+
+        /// <summary>An account's store at the start (J).</summary>
+        public double StartStore(EnergyAccount a) => _start[(int)a];
+
+        /// <summary>
+        /// What an account is short of, given its store now: Δstore − (in − out) (J). Positive: it holds more than it was
+        /// given (a coupling put energy in without booking it); negative: energy left it unbooked. The room keeps no store:
+        /// its balance is all the others'.
+        /// </summary>
+        public double Unaccounted(EnergyAccount a, double storeNow) => a == EnergyAccount.Room ? 0 : storeNow - _start[(int)a] - (In(a) - Out(a));
+
+        /// <summary>Everything that has moved between accounts (J), the scale an account's shortfall is read against.</summary>
+        public double TotalFlow
+        {
+            get
+            {
+                double sum = 0;
+                foreach (double f in _flow) sum += f;
+                return sum;
+            }
+        }
+
+        public void Reset()
+        {
+            Array.Clear(_flow, 0, _flow.Length);
+            _sites.Clear();
+            _start = new double[Count];
+            _started = false;
+        }
+    }
+}

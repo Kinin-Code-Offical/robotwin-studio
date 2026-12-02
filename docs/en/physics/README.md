@@ -57,6 +57,39 @@ sequenceDiagram
 | Flexible bodies | A chain of rigid pieces joined by angular springs (EI/ℓ, GJ/ℓ); a plate lattice (D and Poisson diagonals); Brazier ovalisation and local buckling, thermal expansion and stress, Euler buckling, bimetal, curved bodies | the rigid-body substep (ω·h ≤ 1.5–6) | [Flexible bodies](08-flexible-bodies.md) |
 | Vapour | A liquid's vapour in puffs: buoyancy, thermal entrainment and mixing, mist where supersaturated, condensation below the dew point, Tate's drops | 50 ms (thermal step) | [Liquids](07-liquids.md#vapour-mist-and-condensation) |
 
+## Energy ledger
+
+The solvers step one after another, and each coupling between them is its own code: a resistor's power into its body's heat, a contact's friction into the two surfaces, a cell's charge into the circuit. The ledger (`WorldPhysics.Energy`, read with `EnergyBalance()`) checks them all at once: every coupling books the energy it moves each step from one account to another under its own name, and each account says what it holds.
+
+| Account | What it holds |
+| --- | --- |
+| Electrical | nothing kept: what comes in goes on (a capacitor's or a coil's millijoules aside) |
+| Mechanical | the bodies' motion and height: ½mv² + ½ωᵀIω + m·g·z |
+| Thermal | the parts' and liquids' heat above the room: Σ C·(T − T_room) |
+| Chemical | the cells' charge × their open-circuit voltage along its curve |
+| Vapour | the latent heat gone with what evaporated and boiled |
+| Room | outside the world: the air, the floor, a mains or bench supply |
+
+What an account is short of is Δstore − (in − out): what a coupling did not book, or booked twice. Booked so far:
+
+| Site | From → to |
+| --- | --- |
+| cells (OCV·I), supplies (V·I) | Chemical → Electrical, Room → Electrical |
+| the parts' losses, a cell's internal resistance, a motor's copper, friction and gear losses, a Peltier's input | Electrical → Thermal |
+| the cables' copper and plug contacts | Electrical → Room |
+| bearings' friction; contacts' friction and impacts (a floor's share to the room) | Mechanical → Thermal (→ Room) |
+| hot gas, jets, dew | Room → Thermal |
+| heat to the room's air | Thermal → Room |
+| evaporation and boiling; condensation | Thermal → Vapour; Vapour → Thermal |
+
+Not yet booked: a motor's shaft into the bodies, the air's forces on them, and the gas, hydraulic and pneumatic stores; until they are, they show as what the circuit and the bodies are short of. Measured (EnergyLedgerTests):
+
+- a 1 kg steel box sliding at 3 m/s to a stop on concrete: 4.484 J out of the bodies, 0.016 J short;
+- a 120 °C steel block cooling for 20 s: 118.70 J to the room, nothing short;
+- four AA cells on a 10 Ω resistor for a minute: 212.50 J into the circuit, 185.33 J into the resistor, 24.84 J into the cells' own resistance, 2.33 J into the wires, 0.008 J (0.004 %) short. The cells' store reads 0.18 J (0.09 %) off what they booked: their open-circuit curve is integrated on 50 points.
+
+The ledger is an audit: booking changes nothing the solvers do.
+
 ## Determinism
 
 The same world and the same inputs give bit-identical results: everything that looks random (shadowing, tolerance draws) is a fixed function of the world and a seed. A recording can therefore be replayed, tests give definite answers, and the render window can recompute a live run exactly. The work spread over several cores (islands, the contact search, cables, liquids) does not break this: a scene that uses all of it, run a hundred times, ends in the same whole state every time, bit for bit.

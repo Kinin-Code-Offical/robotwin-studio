@@ -678,6 +678,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 }
 
                 long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+                BookSources(Step);   // [cf-enerji-defteri] the cells' and supplies' energy into the circuit over the step
                 StepSwitches();   // [launch] timed and clicked switches (Sandbox/WorldPhysics.Launch.cs)
                 DriveJoints();   // [drive] motors on hinges and sliders (imported robots' axes)
                 DriveActuators(sim);
