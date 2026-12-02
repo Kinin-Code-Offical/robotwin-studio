@@ -100,6 +100,10 @@ namespace RobotTwin.CoreSim.Automation
                 case "LED-5MM": return Standing(0.0058, 0.0058, 0.0086, 0.35);
                 case "LED-3MM": return Standing(0.0038, 0.0038, 0.0053, 0.15);
                 case "RADIAL-2.5": return partId == "capacitor" ? Standing(0.0050, 0.0025, 0.0050, 0.20) : null;   // a dipped ceramic
+                // [cf-aktuator] a cartridge heater (stainless sheath), a silicone pad heater, a 40 × 40 mm Peltier module
+                case "HEATER-CARTRIDGE-6X20": return Axial(0.020, 0.006, 4.5);
+                case "HEATER-PAD-50": return Standing(0.050, 0.050, 0.0015, 6.0);
+                case "TEC-40X40": return Standing(0.040, 0.040, 0.0039, 22.0);
             }
 
             if (fp.StartsWith("DIP-", StringComparison.Ordinal) && int.TryParse(fp.Substring(4), out int pins) && pins >= 4 && pins <= 64)
@@ -352,7 +356,10 @@ namespace RobotTwin.CoreSim.Automation
             {
                 var resolved = _library.ResolveParameters(def, o.PresetId != null ? _library.FindPreset(o.PresetId) : null, o.Parameters);
                 string footprint = resolved.TryGetValue("footprint", out var fpParam) && !string.IsNullOrWhiteSpace(fpParam) ? fpParam : def.Footprint;
-                if (PackageBody(footprint, def.Id) is { } package) return package;
+                // [cf-aktuator] wired parts: a heater by its body, a Peltier module by its size (their footprint is the wires')
+                string body = def.Id == "heater" ? "HEATER-" + (resolved.TryGetValue("body", out var bp) ? bp : "cartridge-6x20")
+                    : def.Id == "peltier" ? "TEC-40X40" : footprint;
+                if (PackageBody(body, def.Id) is { } package) return package;
             }
 
             var standIn = Box(0.03, 0.02, 0.012, 0.01);

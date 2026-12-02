@@ -912,6 +912,43 @@ namespace RobotTwin.CoreSim.Design
 
             Preset(lib, "buzzer-5v", "Aktif Buzzer 5 V", "buzzer", Electromechanical, "Kendi osilatörlü 12 mm buzzer");
             Preset(lib, "buzzer-3v", "Aktif Buzzer 3 V", "buzzer", Electromechanical, "3 V buzzer", "voltage=3;current=25m");
+            // [cf-aktuator] a heater: a resistance of V²/P that turns all it takes into heat in its body (the world's heat
+            // network warms its object and what it is screwed or glued to); it burns open above its element's limit
+            Def(lib, "heater", "Isıtıcı", Electromechanical, "HT", SymbolKind.Resistor, "WIRE-2", "power",
+                c =>
+                {
+                    double v = Math.Max(0.1, c.Num("voltage", 12)), w = Math.Max(0.01, c.Num("power", 40));
+                    // its power is what it makes, not what it can shed: a resistor's rating stands for its heat path to the
+                    // room (85 K at rated power), a heater's path is only its leads and wires (rth), the rest its body's
+                    // surface; a cartridge out of its block overheats and burns open, as a real one does
+                    c.Add(new Resistor(c.RefDes, c.Pin("A"), c.Pin("B"), v * v / w)
+                    {
+                        PowerRating = 85.0 / Math.Max(1, c.Num("rth", 30)), TempCoefficient = c.Num("tempco", 100) * 1e-6, MaxTempC = c.Num("max_temp", 450)
+                    });
+                },
+                P("voltage", "Anma gerilimi", "12", "V"), P("power", "Anma gücü", "40", "W"), P("max_temp", "Eleman sınırı", "450", "°C"),
+                P("rth", "Bacaklardan ısı direnci", "30", "K/W"), P("body", "Gövde", "cartridge-6x20", "", "cartridge-6x20", "pad-50"),
+                P("tempco", "Sıcaklık katsayısı", "100", "ppm/K"))
+                .TwoPin();
+
+            // [cf-aktuator] a Peltier module: R in series with its Seebeck EMF S·ΔT; pumps Qc out of its cold face and gives
+            // Qc + P to its hot face (Analog/Devices/Peltier.cs). S, R, K from the datasheet's Vmax, Imax, ΔTmax.
+            Def(lib, "peltier", "Peltier modülü (TEC)", Electromechanical, "TEC", SymbolKind.Module, "WIRE-2", "imax",
+                c =>
+                {
+                    var (s, r, k) = Peltier.FromDatasheet(c.Num("vmax", 15.4), c.Num("imax", 6.4), c.Num("dtmax", 66), c.Num("th", 50));
+                    c.Add(new Peltier(c.RefDes, c.Pin("+"), c.Pin("-"), s, r, k));
+                },
+                P("vmax", "En yüksek gerilim", "15.4", "V"), P("imax", "En yüksek akım", "6.4", "A"), P("dtmax", "En büyük sıcaklık farkı", "66", "K"),
+                P("qmax", "En büyük ısı pompalama", "50", "W"), P("th", "Sıcak yüz (veri sayfası)", "50", "°C"))
+                .Pin("+", "1", -3, 0).Pin("-", "2", 3, 0).Size(3, 2);
+
+            Preset(lib, "heater-12v-40w", "Isıtıcı kartuş 12 V 40 W", "heater", Electromechanical, "Ø6 × 20 mm, 3D yazıcı nozul ısıtıcısı");
+            Preset(lib, "heater-24v-40w", "Isıtıcı kartuş 24 V 40 W", "heater", Electromechanical, "Ø6 × 20 mm", "voltage=24");
+            Preset(lib, "heater-pad-12v-10w", "Silikon ısıtıcı ped 12 V 10 W", "heater", Electromechanical, "50 × 50 mm, yapışkanlı", "power=10;max_temp=220;rth=200;body=pad-50");
+            Preset(lib, "tec1-12706", "Peltier TEC1-12706", "peltier", Electromechanical, "40 × 40 mm, 12 V, 6 A, ΔTmax 66 K, Qmax 50 W");
+            Preset(lib, "tec1-12703", "Peltier TEC1-12703", "peltier", Electromechanical, "40 × 40 mm, 12 V, 3 A, Qmax 27 W", "imax=3;qmax=27;dtmax=66;vmax=15.4");
+
             Preset(lib, "lamp-12v-5w", "Lamba 12 V 5 W", "lamp", Electromechanical, "Akkor ampul");
             Preset(lib, "lamp-6v-0w6", "Lamba 6 V 0.6 W", "lamp", Electromechanical, "Küçük gösterge ampulü", "voltage=6;power=0.6");
         }

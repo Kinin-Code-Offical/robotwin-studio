@@ -3637,11 +3637,12 @@ asamalar:
     tarih: 2026-12-02
   - id: cf-aktuator
     baslik: Çift yönlü eyleyiciler; ısıtıcı, Peltier, fan, sıvı pompası, selenoid valf
-    ayrinti: 'parts.list''te ısıtıcı kartuş ya da ısıtıcı ped (elektrik → ısı), Peltier modülü (elektrik ↔ ısı: Seebeck, Peltier ve Joule birlikte), fan (elektrik → hava akışı → zorlanmış taşınım; pervane izinin yolu var, fan onu kapatır), sıvı pompası ve selenoid valf (elektrik → sıvı debisi) yok. Bitti: her biri devreden akım çekiyor ve etkisi dünyada ölçülüyor (bir Peltier''in ΔT–akım eğrisi, bir fanın parçayı soğutması veri sayfasıyla).'
+    ayrinti: 'parts.list''te ısıtıcı kartuş ya da ısıtıcı ped (elektrik → ısı), Peltier modülü (elektrik ↔ ısı: Seebeck, Peltier ve Joule birlikte), fan (elektrik → hava akışı → zorlanmış taşınım; pervane izinin yolu var, fan onu kapatır), sıvı pompası ve selenoid valf (elektrik → sıvı debisi) yok. Bitti: her biri devreden akım çekiyor ve etkisi dünyada ölçülüyor (bir Peltier''in ΔT–akım eğrisi, bir fanın parçayı soğutması veri sayfasıyla). 2 Aralık, ilk adım: ısıtıcı (kartuş 12/24 V 40 W, silikon ped 12 V 10 W; gücü gövdesinde ısı, ısı yolu yalnız bacakları, bloksuz kartuş gerçeği gibi kaçar) ve Peltier modülü (TEC1-12706/12703; Analog/Devices/Peltier.cs, S, R, K veri sayfasından; 12 V''ta 6,2 A, ΔT = 0''da 51 W pompalar, Qmax 50 W). Kalan: Peltier yüzlerinin dünyanın ısı ağına bağlanması (Side chat), fan, sıvı pompası ve selenoid valf.'
     alan: Fizik
     oncelik: P2
-    durum: yapilacak
+    durum: kismen
     tarih: 2026-12-02
+    kanit: HeaterPeltierTests; Analog/Devices/Peltier.cs; Design/StandardParts.cs (heater, peltier)
   - id: cf-parca-boyutu
     baslik: Dünyadaki elektronik parçanın gövdesi paketinden
     ayrinti: 'Ölçüldü (2 Aralık): res-10R-2W dünyada 30×20×12 mm, 10 g''lık bir kutu; gerçek 2 W''lık direnç yaklaşık Ø5×15 mm ve 1 g. Elemanı gövdenin ısıl düğümüne bağlı (sabit fark 14–17 K, kararlı durumda eleman 40 K/W, gövde 24 K/W: gerçekçi), ama gövdenin zaman sabiti ~400 s (gerçekte 60–100 s). Dış incelemenin 86,8 °C''ye 26,9 °C farkı bu gecikmeden. Yapılacak: dünyadaki gövdenin boyutu ve kütlesi parçanın paketinden; diğer parçalar da taranacak. 2 Aralık: paket tablosu (ApproximateGeometry.PackageBody): AXIAL-300/400/500/600/800 (¼ … 2 W metal film), DO35, DO41, R0603/0805/1206, TO92, TO220, LED 3/5 mm, DIP-n, dipped seramik ve CP-çap elektrolitik; her biri çizimdeki boyutu ve olağan kütlesiyle, Assumed değil. 2 W direnç artık 15×5 mm, 1,1 g: 0,845 W''ta kararlı yükselme 35,8 K (≈42 K/W) ve zaman sabiti ≈60 s (önce ~400 s). Bilinmeyen paket yedek kutuda kalır (Side chat''in yedek kutu kuralı).'
