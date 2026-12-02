@@ -62,12 +62,71 @@ namespace RobotTwin.CoreSim.Tests
         [Fact]
         public void TwoHundredFullStepsTurnItOnce()
         {
-            var r = Build(200);
-            Run(r, 1.0);
-            _out.WriteLine($"1 s, 200 adım/s: sürücü {r.Driver.Steps} adım saydı, mil {r.Motor.FullSteps:0.00} tam adım ({r.Motor.Angle * 180 / Math.PI:0.0}°), faz akımları {r.Motor.CurrentA:0.00} / {r.Motor.CurrentB:0.00} A");
+            // 100 full steps a second, below the rotor's resonance (200 a second rings it: see the next test)
+            var r = Build(100);
+            Run(r, 2.0);
+            _out.WriteLine($"2 s, 100 adım/s: sürücü {r.Driver.Steps} adım saydı, mil {r.Motor.FullSteps:0.00} tam adım ({r.Motor.Angle * 180 / Math.PI:0.0}°), faz akımları {r.Motor.CurrentA:0.00} / {r.Motor.CurrentB:0.00} A");
             Assert.InRange(r.Driver.Steps, 199, 200);
             Assert.InRange(r.Motor.FullSteps, 198.5, 201.5);   // a turn, less the lag of the last step
             Assert.InRange(Math.Sqrt(r.Motor.CurrentA * r.Motor.CurrentA + r.Motor.CurrentB * r.Motor.CurrentB), 0.9, 1.1);   // the current limit, shared by the phases
+        }
+
+        [Fact]
+        public void FullStepsAtItsResonanceLoseStepsWhereSixteenthsDoNot()
+        {
+            // Held at 1 A the unloaded rotor is a spring of N·K·I = 50 × 0.166 × 1 = 8.3 N·m/rad on 5.4e-6 kg·m²: it rings at
+            // √(k/J)/2π ≈ 197 Hz. Full steps at that rate kick it in time with its swing and it loses steps, as a bare NEMA 17
+            // does between 100 and 300 full steps a second; 1/16 steps at the same speed move it by 1/16 of the swing and it
+            // follows. Both far from the resonance follow.
+            var full = Build(200);
+            Run(full, 1.0);
+            var micro = Build(3200, sixteenth: true);
+            Run(micro, 1.0);
+            var slow = Build(150);
+            Run(slow, 1.0);
+            var fast = Build(300);
+            Run(fast, 1.0);
+            _out.WriteLine($"1 s: tam adım 200/s mil {full.Motor.FullSteps:0.00}, 1/16 3200/s mil {micro.Motor.FullSteps:0.00}, tam adım 150/s {slow.Motor.FullSteps:0.00}, 300/s {fast.Motor.FullSteps:0.00}");
+            Assert.True(full.Motor.FullSteps < 195, "full steps at its resonance lose steps");
+            Assert.InRange(micro.Motor.FullSteps, 198, 201.5);
+            Assert.InRange(slow.Motor.FullSteps, 148.5, 151.5);
+            Assert.InRange(fast.Motor.FullSteps, 298.5, 301.5);
+        }
+
+        [Fact]
+        public void HeldStillItSettlesAtAnyStepSize()
+        {
+            // Holding at the home position (45° electrical) it swings half a step and stops there, whether the solver takes
+            // 50 µs or 1 ms steps: its angle is solved inside the step, not frozen at the step's predicted middle, which at
+            // ω·h ≈ 2 put energy in every swing and rang it at ±300 rpm for ever.
+            foreach (double maxStep in new[] { 5e-5, 1e-3 })
+            {
+                var c = new AnalogCircuit();
+                int vmot = c.Node("vmot"), vdd = c.Node("vdd"), a1 = c.Node("a1"), a2 = c.Node("a2"), b1 = c.Node("b1"), b2 = c.Node("b2");
+                c.Add(new VoltageSource("VM", vmot, 0, 12.0));
+                c.Add(new VoltageSource("VD", vdd, 0, 5.0));
+                int step = c.Node("step"), dir = c.Node("dir"), en = c.Node("en"), ms1 = c.Node("ms1"), ms2 = c.Node("ms2"), ms3 = c.Node("ms3");
+                int slp = c.Node("slp"), rst = c.Node("rst");
+                c.Add(new VoltageSource("VSLP", slp, 0, 5.0));
+                c.Add(new VoltageSource("VRST", rst, 0, 5.0));
+                var driver = c.Add(new StepperDriver("U1", StepperChip.A4988, vmot, 0, a1, a2, b1, b2, vdd, step, dir, en, ms1, ms2, ms3, slp, rst) { CurrentLimit = 1.0 });
+                var motor = c.Add(new StepperMotor("M1", a1, a2, b1, b2) { Resistance = 1.5, Inductance = 2.8e-3, TorqueConstant = 0.40 / (Math.Sqrt(2) * 1.7), DetentTorque = 0.022, Inertia = 54e-7 });
+                var sim = new AnalogSimulator(c, new AnalogOptions { MaxStep = maxStep });
+                sim.Initialize();
+                double peak = 0;
+                while (sim.Time < 0.5 - 1e-9)
+                {
+                    sim.Step(Math.Min(1e-3, 0.5 - sim.Time));
+                    if (sim.Time > 0.2) peak = Math.Max(peak, Math.Abs(motor.Rpm));
+                }
+
+                _out.WriteLine($"en büyük adım {maxStep * 1000:0.##} ms: 0,2–0,5 s arası en çok {peak:0.000} rpm, mil {motor.FullSteps:0.0000} tam adım, fazlar {motor.CurrentA:0.000} / {motor.CurrentB:0.000} A");
+                Assert.True(driver.Enabled);
+                Assert.True(peak < 0.5, $"still swinging at {peak:0.0} rpm with {maxStep * 1000} ms steps");
+                Assert.InRange(motor.FullSteps, 0.45, 0.55);
+                Assert.InRange(motor.CurrentA, 0.69, 0.72);
+                Assert.InRange(motor.CurrentB, 0.69, 0.72);
+            }
         }
 
         [Fact]

@@ -13,7 +13,15 @@ namespace RobotTwin.CoreSim.Analog.Devices
     public sealed class StepperMotor : AnalogDevice
     {
         private double _ia, _ib, _w, _wDot, _va, _vb;
-        private double _reqA, _veqA, _reqB, _veqB, _alpha, _wHist, _friction, _sin, _cos, _detent;
+        private double _reqA, _veqA, _reqB, _veqB, _alpha, _wHist, _sin, _cos;
+
+        // [stepper] The step's start: the angle and speed it leaves from, and dθ/dω of its end angle (h/2 trapezoidal, h
+        // backward Euler, 0 in the operating point), so the torque, the back-EMF and the friction are taken at the angle and
+        // speed the step ends on, inside the Newton solve.
+        private double _theta0, _w0, _beta;
+        private bool _trap;
+
+        public override bool IsNonlinear => true;
 
         public StepperMotor(string id, int a1, int a2, int b1, int b2) : base(id)
         {
@@ -117,13 +125,17 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
         public override void BeginStep(StepInfo step)
         {
-            // The rotor's electrical angle at the middle of the step, predicted from its speed.
-            double theta = Angle + (step.IsDc ? 0 : 0.5 * _w * step.Dt);
-            double e = RotorTeeth * theta;
+            // The angle is implicit: a rotor held at 1.7 A rings near 300 Hz (ω·h ≈ 2 at a 1 ms step), and its angle fixed at
+            // the step's predicted middle put energy in every cycle; it rang at ±300 rpm for ever while holding still, and
+            // the windings' back-EMF pumped a bench supply (which cannot sink) off its regulation. The Coulomb friction is
+            // implicit too: its slope at rest (0.1 N·m·s) is twenty times J/h, and taken explicitly it flipped every step.
+            _theta0 = Angle;
+            _w0 = _w;
+            _beta = step.IsDc ? 0 : step.Trapezoidal ? 0.5 * step.Dt : step.Dt;
+            _trap = !step.IsDc && step.Trapezoidal;
+            double e = RotorTeeth * Angle;
             _sin = Math.Sin(e);
             _cos = Math.Cos(e);
-            _detent = -DetentTorque * Math.Sin(4 * e);
-            _friction = CoulombFriction * Math.Tanh(_w / 0.05) + LoadTorque;
             if (step.IsDc)
             {
                 _reqA = _reqB = _veqA = _veqB = _alpha = _wHist = 0;
@@ -146,10 +158,18 @@ namespace RobotTwin.CoreSim.Analog.Devices
             }
         }
 
+        /// <summary>The step's end angle for a speed ω at its end (trapezoidal: the mean speed; backward Euler: the end's).</summary>
+        private double EndAngle(double w) => _theta0 + _beta * (w + (_trap ? _w0 : 0));
+
         public override void Stamp(StampContext ctx)
         {
             int ka = BranchBase, kb = BranchBase + 1, kw = BranchBase + 2;
-            double k = TorqueConstant, r = HotResistance;
+            double k = TorqueConstant, r = HotResistance, n = RotorTeeth;
+            // The Newton iterate: the angle, speed and currents the step is being solved at.
+            double ws = MechanicallyDriven ? (ctx.IsDc ? 0.0 : _w) : ctx.IsDc ? 0.0 : ctx.Unknown(kw);
+            double ias = ctx.Unknown(ka), ibs = ctx.Unknown(kb);
+            double e = n * EndAngle(ws), de = n * (MechanicallyDriven ? 0 : _beta);
+            double s = Math.Sin(e), c = Math.Cos(e);
             ctx.AddBranchCurrent(A1, A2, ka);
             ctx.AddBranchCurrent(B1, B2, kb);
             if (Failure == FailureMode.Open)
@@ -159,18 +179,20 @@ namespace RobotTwin.CoreSim.Analog.Devices
             }
             else
             {
-                // V(A1) − V(A2) − (R + Req)·i_A − e_A = Veq, e_A = −K·sin(Nθ)·ω
+                // V(A1) − V(A2) − (R + Req)·i_A + K·sin(Nθ(ω))·ω = Veq, linearised in ω about the iterate
+                double ga = k * s * ws, dga = k * s + k * c * de * ws;
                 ctx.AddRowNode(ka, A1, 1.0);
                 ctx.AddRowNode(ka, A2, -1.0);
                 ctx.AddMatrix(ka, ka, -(r + _reqA));
-                ctx.AddMatrix(ka, kw, k * _sin);
-                ctx.AddRhs(ka, _veqA);
-                // e_B = K·cos(Nθ)·ω
+                ctx.AddMatrix(ka, kw, dga);
+                ctx.AddRhs(ka, _veqA - ga + dga * ws);
+                // e_B = K·cos(Nθ)·ω: the row carries −K·cos(Nθ(ω))·ω
+                double gb = -k * c * ws, dgb = -k * c + k * s * de * ws;
                 ctx.AddRowNode(kb, B1, 1.0);
                 ctx.AddRowNode(kb, B2, -1.0);
                 ctx.AddMatrix(kb, kb, -(r + _reqB));
-                ctx.AddMatrix(kb, kw, -k * _cos);
-                ctx.AddRhs(kb, _veqB);
+                ctx.AddMatrix(kb, kw, dgb);
+                ctx.AddRhs(kb, _veqB - gb + dgb * ws);
             }
 
             if (MechanicallyDriven)
@@ -181,28 +203,46 @@ namespace RobotTwin.CoreSim.Analog.Devices
                 return;
             }
 
-            // (J·α + b)·ω − K·(−sin·i_A + cos·i_B) = J·history − friction − load + detent
-            ctx.AddMatrix(kw, kw, TotalInertia * _alpha + ViscousFriction + (ctx.IsDc ? 1.0 : 0.0));
-            ctx.AddMatrix(kw, ka, k * _sin);
-            ctx.AddMatrix(kw, kb, -k * _cos);
-            ctx.AddRhs(kw, ctx.IsDc ? 0.0 : _wHist - _friction + _detent);
+            if (ctx.IsDc)
+            {
+                // At rest in the operating point.
+                ctx.AddMatrix(kw, kw, 1.0);
+                return;
+            }
+
+            // f = (J·α + b)·ω − K·(−sin·i_A + cos·i_B) + T_d·sin(4Nθ) + T_c·tanh(ω/0.05) = J·history − load, each term at the
+            // step's end angle and speed, linearised about the iterate
+            double th = Math.Tanh(ws / 0.05);
+            double f = (TotalInertia * _alpha + ViscousFriction) * ws - k * (-ias * s + ibs * c) + DetentTorque * Math.Sin(4 * e) + CoulombFriction * th;
+            double dfw = TotalInertia * _alpha + ViscousFriction - k * (-ias * c - ibs * s) * de + 4 * DetentTorque * Math.Cos(4 * e) * de
+                + CoulombFriction * (1 - th * th) / 0.05;
+            double dfa = k * s, dfb = -k * c;
+            ctx.AddMatrix(kw, kw, dfw);
+            ctx.AddMatrix(kw, ka, dfa);
+            ctx.AddMatrix(kw, kb, dfb);
+            ctx.AddRhs(kw, _wHist - LoadTorque - f + dfw * ws + dfa * ias + dfb * ibs);
         }
 
         public override void Accept(AcceptContext ctx)
         {
             double ia = ctx.Unknown(BranchBase), ib = ctx.Unknown(BranchBase + 1), w = ctx.Unknown(BranchBase + 2);
             double k = TorqueConstant, r = HotResistance;
+            if (ctx.IsDc) w = 0;
+            // the end angle as the step solved it (a shaft the physics turns: its mean speed over the step)
+            Angle = ctx.IsDc ? Angle : MechanicallyDriven ? Angle + 0.5 * (w + _w) * ctx.Dt : EndAngle(w);
+            double e = RotorTeeth * Angle;
+            _sin = Math.Sin(e);
+            _cos = Math.Cos(e);
             double torque = k * (-ia * _sin + ib * _cos);
+            double friction = CoulombFriction * Math.Tanh(w / 0.05) + LoadTorque;
             if (ctx.IsDc)
             {
-                w = 0;
                 _wDot = 0;
                 _va = _vb = 0;
             }
             else
             {
-                Angle += 0.5 * (w + _w) * ctx.Dt;
-                _wDot = MechanicallyDriven ? 0 : TotalInertia > 0 ? (torque - ViscousFriction * w - _friction + _detent) / TotalInertia : 0;
+                _wDot = MechanicallyDriven ? 0 : TotalInertia > 0 ? (torque - ViscousFriction * w - friction - DetentTorque * Math.Sin(4 * e)) / TotalInertia : 0;
                 // The inductances' voltages, for the trapezoidal history.
                 _va = ctx.V(A1, A2) - r * ia + k * _sin * w;
                 _vb = ctx.V(B1, B2) - r * ib - k * _cos * w;
@@ -213,7 +253,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             _w = w;
             Torque = torque;
             if (ctx.IsDc) return;
-            Thermal.Advance((ia * ia + ib * ib) * r + Math.Abs(_friction * w), ctx.Dt, ctx.AmbientTempC);
+            Thermal.Advance((ia * ia + ib * ib) * r + Math.Abs(friction * w), ctx.Dt, ctx.AmbientTempC);
             if (ctx.EnableDamage && !IsFailed && Thermal.TemperatureC > MaxWindingTempC)
                 Fail(FailureMode.Open, EventCodes.StepperWindingBurnt, $"sargı {Thermal.TemperatureC:F0} °C'de yandı ({Math.Max(Math.Abs(ia), Math.Abs(ib)):F2} A)",
                     Invariant($"winding burnt out at {Thermal.TemperatureC:F0} °C ({Math.Max(Math.Abs(ia), Math.Abs(ib)):F2} A)"), ctx);
@@ -397,9 +437,16 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
                 // Saturate when holding the current would take more than the supply; come back only well inside it, so
                 // the bridge does not flip between the two every step at the edge.
-                double want = Gain * (_target[p] - _i[p]) + _ff[p];
+                // In the operating point the chopper has settled: it needs what the winding takes at the target current
+                // (the last pass's u/i), not the loop's first push from zero, which read as full on into a short (12 V
+                // over 2 ohm) and dragged a bench supply into its current limit and below the driver's undervoltage lockout.
+                double want = step.IsDc
+                    ? (Math.Abs(_i[p]) > 1e-6 ? _u[p] / _i[p] : 0) * _target[p] + OnResistance * _target[p]
+                    : Gain * (_target[p] - _i[p]) + _ff[p];
                 double avail = Math.Max(0, _vmot - OnResistance * Math.Abs(_i[p]));
-                int mode = _mode[p] == 0 ? (Math.Abs(want) > avail ? Math.Sign(want) : 0) : (Math.Abs(want) < 0.9 * avail || Math.Sign(want) != _mode[p] ? 0 : _mode[p]);
+                int mode = step.IsDc ? (Math.Abs(want) > _vmot ? Math.Sign(want) : 0)
+                    : _mode[p] == 0 || Math.Sign(want) != _mode[p] ? (Math.Abs(want) > avail ? Math.Sign(want) : 0)   // reversing: as from rest
+                    : Math.Abs(want) < 0.9 * avail ? 0 : _mode[p];
                 if (mode != _mode[p]) PendingDiscontinuity = true;
                 _mode[p] = mode;
             }
@@ -426,6 +473,15 @@ namespace RobotTwin.CoreSim.Analog.Devices
                     ctx.AddRowNode(k, a, 1.0);
                     ctx.AddRowNode(k, b, -1.0);
                     ctx.AddMatrix(k, k, OffResistance);
+                    continue;
+                }
+
+                if (ctx.IsDc && Enabled && _mode[p] == 0)
+                {
+                    // The operating point: the chopper holds the phase at its target (its loop has had for ever to settle).
+                    ctx.AddMatrix(k, k, 1.0);
+                    ctx.AddRhs(k, _target[p]);
+                    if (_vmot > 1) ctx.AddCurrent(Vmot, Gnd, (_u[p] + OnResistance * _i[p]) * _i[p] / _vmot);
                     continue;
                 }
 
@@ -525,7 +581,9 @@ namespace RobotTwin.CoreSim.Analog.Devices
                     ctx.RequestDiscontinuity();
                 }
 
-                if (!ctx.IsDc && _mode[p] == 0 && Enabled)
+                if (ctx.IsDc && _mode[p] == 0 && Enabled)
+                    _ff[p] = Math.Max(-_vmot, Math.Min(_vmot, _u[p] + OnResistance * _i[p]));   // what holds it there
+                else if (!ctx.IsDc && _mode[p] == 0 && Enabled)
                     _ff[p] = Math.Max(-_vmot, Math.Min(_vmot, _ff[p] + Gain * (_target[p] - _i[p]) * Math.Min(ctx.Dt, IntegralTime) / IntegralTime));
                 if (!Enabled) _ff[p] = 0;
             }

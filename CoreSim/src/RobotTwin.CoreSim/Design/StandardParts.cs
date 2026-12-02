@@ -714,13 +714,20 @@ namespace RobotTwin.CoreSim.Design
                 .Vertical();
 
             Def(lib, "bench-psu", "Laboratuvar Güç Kaynağı (CV/CC)", Instruments, "PS", SymbolKind.BenchSupply, "WIRE-2", "voltage",
-                c => c.Add(new BenchSupply(c.RefDes, c.Pin("+"), c.Pin("-"), c.Num("voltage", 12), c.Num("ilimit", 1))
+                c =>
                 {
-                    OvpLevel = c.Num("ovp", 0),
-                    OutputEnabled = c.Text("output") != "off"
-                }),
+                    c.Add(new BenchSupply(c.RefDes, c.Pin("+"), c.Pin("-"), c.Num("voltage", 12), c.Num("ilimit", 1))
+                    {
+                        OvpLevel = c.Num("ovp", 0),
+                        OutputEnabled = c.Text("output") != "off"
+                    });
+                    // Its output capacitor: a supply that cannot sink takes a load's brief return (a stepper driver's decay,
+                    // a motor braking) into it, as a real one does, instead of its terminals floating off to hundreds of volts.
+                    double cout = c.Num("cout", 470e-6);
+                    if (cout > 0) c.Add(new Capacitor(c.Sub("COUT"), c.Pin("+"), c.Pin("-"), cout));
+                },
                 P("voltage", "Gerilim ayarı (CV)", "12", "V"), P("ilimit", "Akım sınırı (CC)", "1", "A"), P("ovp", "Aşırı gerilim koruması (0 = kapalı)", "0", "V"),
-                P("output", "Çıkış", "on", "", "on", "off"))
+                P("output", "Çıkış", "on", "", "on", "off"), P("cout", "Çıkış kondansatörü", "470u", "F"))
                 .Vertical().Size(3, 2.4);
 
             // [psu] One adjustable source for DC, AC or AC on DC: the bench supply's CV/CC stage with a programmable set point.
