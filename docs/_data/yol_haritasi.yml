@@ -2613,6 +2613,13 @@ asamalar:
   hedef: Var olan çözücülerin sınırlarını genişletmek ve her birini bağımsız referanslarla doğrulamak.
   bitti_olcutu: Her çözücünün geçerlilik sınırı, referansı ve toleransı belgede; bağımsız deneyler CI'da her sürümde koşuyor.
   maddeler:
+  - id: r-isi-2
+    baslik: Isı ve akış görünümünün ikinci adımı
+    ayrinti: 'Sahnede ısı kamerası kipinde her parçanın en sıcak noktası °C etiketiyle; ısı haritasında bölge kutusu (en düşük, en yüksek, ortalama); gerilme ve ısı alanlarının üstünde ağ kenarları (sonlu eleman ağı) ve hava kafesinin hücreleri; parçanın içinden kesit düzlemi (fiziğin parça içi sıcaklık alanıyla); sıvıda ve havada akış alanının kesitte renklenmesi; ısı haritasının zamanla filmi.'
+    alan: Render
+    oncelik: P2
+    durum: yapilacak
+    not: '0.11''den taşındı (2 Aralık): başlanmadı; 0.11 proje yapısı ve arayüz işleriyle doldu. Isı kamerasının etiketleri, kesit düzlemi ve ısı filmi render penceresinin türleri, r-cesit-2 ile birlikte.'
   - id: mesh-bolge
     baslik: 'Mesh bölgeleri: bir parçanın bir kısmı esnek'
     ayrinti: 'Esneklik bugün bütün gövdeye veriliyor ve kafes mesh''ten değil kutu boyutundan kuruluyor. Parça düzenleyicide yüzeyler seçilip bölge yapılacak; bölgeye esneklik, malzeme ve kalınlık verilecek, kalanı rijit kalacak. Fizik bölgeyi mesh''in kendi yüzeylerinden kurar (kabuk ya da katı eleman) ve rijit kısma bağlar. Canlı menteşe, katlanan kâğıt, kumaş ve 3B yazıcı maddelerinin temeli. 2 Aralık: model ve fizik yapıldı (Mechanics/MeshRegion.cs, Sandbox/WorldPhysics.MeshRegions.cs). Parça belgesinde ModelObject.Regions (yüz kümesi, esneklik, malzeme, kalınlık, sönüm); dünyaya modelin üçgenleri olarak gider (ModelOps.ToMeshModel). Fizik modeli bölgenin ayırdığı rijit parçalara böler (konumla birleştirilmiş köşeler, kesiklere kapak, hacimle kütle) ve iki parça arasındaki her bandı yüzlerinden ölçülen canlı menteşe olarak eğer. Kapağı düz açık kutu polipropilen bandında 8,976 mrad sarkar (M/k 8,981). API: region.list, region.set; hinge.list/get ve deneyin hinge: ölçüsü modelin bantlarını da alır; oynatma için regp/ kanalları. Kalan: parça düzenleyicide yüz seçme arayüzü ve modelin parçalarını çizmek (uygulama).'
@@ -2641,6 +2648,23 @@ asamalar:
     tarih: 2026-12-02
     kanit: Studio/RobotWin.Studio/Shell/ProjectExplorer.cs, MainWindow.Explorer.cs, Shell/FlowRail.cs, CoreSim/src/RobotTwin.CoreSim/Sandbox/ProjectMap.cs, docs/kullanim/01-baslarken.md
     not: '2 Aralık, ilk adım: Dosya → Proje haritası açık belgenin klasöründeki projeleri, dünyaları, parçaları, kütüphaneleri, analizleri ve kayıtları türlerine göre gösteriyor; her projenin nerede kullanıldığı ve güncelliği, tıklayınca açılması. Kalan: sol rayın yerini alan kalıcı bir gezgin paneli ve robot belgesi (l6). 0.11''den taşındı (2 Aralık): proje haritası bitti (Dosya → Proje haritası, kaydedince kullanan dünyalar); kalıcı gezgin paneli robotun kendi belgesini (l6) bekliyor. 2 Aralık: kalıcı proje gezgini rayın yanında (raydaki Proje, Ctrl+Shift+E). Açık belgenin klasörü türlerine göre (projeler, parçalar, dünyalar, çalışmalar, kayıtlar, kütüphane parçaları); her belgenin durumu (yeşil güncel, sarı projesi değişmiş robot, kırmızı okunamayan ya da kaynağı olmayan) ve kaç dünyada kullanıldığı; tıklayınca kendi editöründe açılır, açık olan vurgulu; klasördeki dosyalar değişince kendiliğinden güncellenir. Raydaki çizgi kalktı, editörler kip olarak kaldı. Robotun kendi belgesi (l6) gelince gezgin Robotlar grubunu da gösterecek.'
+  - id: l6
+    baslik: Robot kendi belgesi, proje bir klasör
+    ayrinti: Montaj bugün sahibi olan projenin dosyasında; birden çok proje aldığı için kendi belgesi olmalı.
+    alan: Proje yapısı
+    oncelik: P1
+    durum: yapilacak
+    kaynak: L6
+    dis: '16.8'
+    not: '0.11''den taşındı (2 Aralık): robotlar dünyaya projelerine bağlı konuyor ve güncelleniyor (WorldRobots); robotun kendi belgesi ve projenin klasör olması dosya biçimini değiştirir, eski projelerin geçişiyle birlikte yapılacak.'
+  - id: l4-l5
+    baslik: Parça dünyaya eklemleriyle, canlı bağlarla
+    ayrinti: Bugün parça dünyaya yalnız tek gövde olarak ve elle yeniden gönderilerek gidiyor.
+    alan: Proje yapısı
+    oncelik: P2
+    durum: yapilacak
+    kaynak: L4
+    not: '0.11''den taşındı (2 Aralık): başlanmadı; parçanın dünyaya eklemleri ve canlı bağlarıyla gitmesi 0.11''in robot bağlarının (WorldRobots: kaynağın özeti, güncelleme, değiştirilen değerler) üstüne kurulacak.'
   - id: baglantilar
     baslik: Denetçide bağlantılar
     ayrinti: 'Seçilen nesnenin elektrik, mekanik ve ısı bağları canlı değerleriyle bir listede; satıra tıklayınca sahnede vurgulanır. Önceki önerideki sistem grafiğinin yerine: bağlar şemada ve Montaj''da zaten çiziliyor, üçüncü bir düzenleme yeri gerekmiyor.'
@@ -2651,6 +2675,33 @@ asamalar:
     tarih: 2026-12-02
     kanit: Studio/RobotWin.Studio/Pages/WorldPage.xaml.cs (CablesSection, JointsSection); Studio/RobotWin.Studio/World/WorldScene.JointHighlight.cs; --fault joint-highlight; CoreSim/src/RobotTwin.CoreSim/Sandbox/WorldPhysics.HeatLinks.cs (HeatLinksOf); HeatLinksTests; Pages/WorldPage.HeatLinks.cs
     not: '2 Aralık, ilk adım: denetçinin Kablolar kartı çalışırken her kablonun düşümünü ve taşıdığı akımı gösteriyor, satıra tıklayınca kablo sahnede vurgulanıyor; Mekanik bağlantılar kartı eklemleri listeliyor. Kalan: ısı bağları (temas ve ısı yolu) ve eklem satırının sahnede vurgulanması. 0.11''den taşındı (2 Aralık): kalan ısı bağları (temas ve ısı yolu) ve eklem satırına tıklayınca eklemin sahnede vurgulanması. 2 Aralık: eklem satırına tıklayınca bağlantı sahnede vurgulanıyor (öteki parça turuncu çerçeve, tuttuğu nokta, menteşe ya da kızakta ekseni). Kalan: ısı bağları (temas ve ısı yolu). 2 Aralık: ısı bağları da denetçide: başka parçaya bağlı nesnede Isı bağları kartı, çalışırken her bağlı parçaya giden ısı yolunun iletkenliğini (W/K) ve akan ısıyı yönüyle gösteriyor.'
+  - id: robot-test
+    baslik: Montaj ve Dünya tek editörde
+    ayrinti: Robot ve Test sahnesi; üç 3B editörde aynı gezinme, yön küpü ve panel adları.
+    alan: Proje yapısı
+    oncelik: P1
+    durum: yapilacak
+    kaynak: '8.3'
+    not: '0.11''den taşındı (2 Aralık): başlanmadı; Montaj ile Dünya''nın tek editörde birleşmesi ortak editör özelliklerinin (dönüştürme araçları, sahne ağacı, bileşen denetçisi) üstüne kurulacak büyük bir sayfa işi.'
+  - id: k16
+    baslik: Denetçi yerinde güncellensin
+    ayrinti: Her alan değişikliği bütün denetçiyi ve 3B sahneyi yeniden kuruyor; Tab'la geçince odak kayboluyor.
+    alan: Dünya
+    oncelik: P1
+    durum: kismen
+    kaynak: K16
+    dis: 13.5, 13.12
+    tarih: 2026-12-02
+    kanit: Studio/RobotWin.Studio/Pages/WorldPage.xaml.cs (BuildInspector, InspectorFields, SnapshotInspectorTab, Refresh); World/WorldScene.Cables.cs (ShapeSignature); Pages/WorldPage.SceneTree.cs (SceneTreeSignature); --bench düzenleme satırı
+    not: '2 Aralık, ilk adım: aynı nesne için yeniden kurulan denetçi kaydırmasını ve klavyenin bulunduğu alanı koruyor; değer yazılıp Tab''a basılınca odak bir sonraki alana geçiyor (--fault inspector-tab ile denetleniyor). Kalan: alan değişikliğinde denetçiyi ve 3B sahneyi baştan kurmadan yalnız değişeni güncellemek. 0.11''den taşındı (2 Aralık): Tab ile alandan alana geçiş ve kaydırmanın korunması bitti; kalan bir alan değişince denetçiyi ve sahneyi baştan kurmadan yalnız değişeni güncellemek. 2 Aralık: bir düzenleme sahnenin kablo yerleşimini (her düzenlemede bütün dünyanın fiziği kurulup gevşetiliyordu) parçaların şekli değişmedikçe koruyor, taşınan parçada kabloları bıraktıkları yerden seriyor; sahne ağacı satırlarının gösterdiği değişmedikçe baştan kurulmuyor. ×4 şablonlarda bir düzenleme: fabrika hücresi 1223 → 45 ms, çizgi izleyen 374 → 46 ms, arazi parkuru 401 → 68 ms. Kalan: nesne modellerinin önbelleği (sahne 39–63 ms).'
+  - id: araclar
+    baslik: Sayfa başına tek araç çubuğu
+    ayrinti: PCB'de dört grupta yaklaşık 42 etiketsiz simge; Devre'de iki ayrı şerit. Seyrek işler bağlam menüsüne ve komut paletine.
+    alan: Arayüz
+    oncelik: P2
+    durum: yapilacak
+    kaynak: '11'
+    not: '0.11''den taşındı (2 Aralık): araç çubuklarında yazılar ve çalışma alanları bitti; sayfa başına tek araç çubuğu sayfaların düzenini değiştirdiğinden büyük sınıfların bölünmesiyle (siniflar) birlikte.'
   - id: u18
     baslik: Sabit açıklama metinleri kalksın
     ayrinti: Yaklaşık 170 sabit açıklama paragrafı; açıklama "?" kartına, boş duruma ya da bir kezlik ipucuna.
@@ -2661,6 +2712,14 @@ asamalar:
     tarih: 2026-12-02
     kanit: Studio/RobotWin.Studio/Pages/WorldPage.xaml.cs (Tip), Studio/RobotWin.Studio/Shell/AppSettings.cs (DismissedTips); Studio/RobotWin.Studio/Shell/Tips.cs (Tips.Wrap); SchematicPage, PcbPage, ModelPage.Panels (Tip, TipCaption); Pages/LibraryPage.xaml.cs, CodePage.Libraries.cs, SettingsPage.Themes.cs (Tips.Wrap)
     not: '2 Aralık, ilk adım: Dünya paletinin 29 sabit açıklama paragrafı bir kez okunup × ile kapatılan ipuçları; kapatılan bir daha gösterilmiyor, Ayarlar''daki ''Kapatılan açıklamaları geri getir'' hepsini döndürüyor. Kalan: öteki sayfaların (devre, PCB, model, ayarlar) yaklaşık 140 paragrafı. 0.11''den taşındı (2 Aralık): Dünya paletinin 29 paragrafı kapatılabilen ipucu oldu; kalan devre, PCB, model ve ayarlar sayfalarının yaklaşık 140 paragrafı. 2 Aralık: ortak yardımcı (Shell/Tips.cs) her sayfanın açıklamasına × veriyor; devre denetçisinin ve ölçü aletlerinin 8, PCB''nin katman, sınıf ve seçim 7, parça düzenleyicinin profil ve düzenleme kipi 4 açıklaması kapatılabilir. Kalan: kütüphane, kod, ayarlar ve pencerelerin açıklamaları. 2 Aralık: kütüphane, kod ve ayarlar sayfalarındaki kalıcı açıklamalar da kapatılabilir (kendi parçanı yapma, ESP32 kütüphane notu, vurgu rengi). Kalan yazılar veri, uyarı, yalnız şimdi doğru olan (boş liste, eksik derleyici) ya da Ayarlar''da her ayarın altındaki kendi satırı; onlar açıklama sayılmadı.'
+  - id: cok-kart
+    baslik: Çok kartlı proje
+    ayrinti: Bir şemadan birden çok kart, kartlar arası kablo demeti ve konnektörler, kartlar arası ERC.
+    alan: Devre ve PCB
+    oncelik: P2
+    durum: yapilacak
+    kaynak: '9.3'
+    not: '0.11''den taşındı (2 Aralık): başlanmadı; birden çok robot bir dünyada kendi koduyla koşuyor, bir şemadan birden çok kart devre ve PCB modelinin işi.'
   - id: u2-u3
     baslik: Erişilebilirlik ve okunur ölçek
     ayrinti: Ray ve kartlar klavyeyle ve ekran okuyucuyla kullanılabilsin; otomatik ölçek 1'in altına inmesin.
@@ -2672,6 +2731,29 @@ asamalar:
     tarih: 2026-12-02
     kanit: Studio/RobotWin.Studio/Shell/ActivatableGrid.cs, Studio/RobotWin.Studio/Shell/FlowRail.cs, Studio/RobotWin.Studio/Pages/WorldPage.Components.cs; Studio/RobotWin.Studio/MainWindow.xaml.cs (MinAutoScale, FitPanels), Shell/DockManager.cs (Minimize, save false); layout_check
     not: '2 Aralık, ilk adım: sol rayın aşamaları ve araçları ile denetçideki bileşen kartlarının başlıkları klavyeyle kullanılıyor (Tab ile ulaşılır, Enter ya da Boşluk basar, odak halkası görünür) ve ekran okuyucuya adı ve ipucuyla birer düğme (UI Automation Invoke); keyboard_check temiz. Kalan: otomatik ölçeğin 1''in altına inmemesi; küçük pencerede düzenin paneller daraltılarak sığması gerektiği için ayrı bir düzen işi. 0.11''den taşındı (2 Aralık): klavye ve ekran okuyucu bitti; kalan küçük pencerede panellerin daraltılarak sığması (otomatik ölçeğin 1''in altına inmemesi). 2 Aralık: otomatik ölçek %85''in altına inmiyor (önce %60''a, 12 px yazı 7 px''e iniyordu); o boyutta sığmayan küçük pencerede her sayfanın sol panelleri adlarının şeridine katlanıyor, pencere büyüyünce geri açılıyor (kaydedilen düzene yazılmıyor). layout_check 1536×864, 1280×720 ve 960×540''ta temiz.'
+  - id: olcum-grafigi
+    baslik: Ölçüm grafiği
+    ayrinti: Kanal → süzgeç, fark, integral, RMS, FFT, eşik → osiloskop izi, CSV, deney ölçütü, kabul ölçütü. Osiloskobun iki kanallı matematiği ve deneyin tek kanallı ölçütü bu düğüm editöründe birleşir; başsız deney ve AI aynı dosyayı kullanır.
+    alan: Deneyler
+    oncelik: P2
+    durum: yapilacak
+    baglanti: /yol-haritasi/arayuz/#dugum
+    not: '0.11''den taşındı (2 Aralık): başlanmadı; ölçü aletlerinin ortak grafiğiyle (d7-8) birlikte.'
+  - id: plc-fbd
+    baslik: PLC'de fonksiyon blok diyagramı (FBD)
+    ayrinti: IEC 61131-3'ün grafik dili; bugün Yapısal Metin ve merdiven var. Var olan bloklarla (TON, TOF, TP, CTU, R_TRIG, SR, SEL, LIMIT…) bir düğüm editörü; ağ Yapısal Metne derlenir, çalışırken bağlarda canlı değer.
+    alan: PLC ve makineler
+    oncelik: P2
+    durum: yapilacak
+    baglanti: /yol-haritasi/arayuz/#dugum
+    not: '0.11''den taşındı (2 Aralık): başlanmadı; PLC editörünün merdiven ve ST''den sonraki dili.'
+  - id: siniflar
+    baslik: Büyük sınıfların bölünmesi
+    ayrinti: WorldPage, PcbPage, BoardCanvas, MainWindow ve SchematicPage; ortak iletişim kutusu tabanı, tek düzenleme işlemi yardımcısı.
+    alan: Arayüz
+    oncelik: P3
+    durum: yapilacak
+    not: '0.11''den taşındı (2 Aralık): 0.11''in yeni işleri ayrı dosyalarda (WorldPage.Robots, AddSearch, Scatter, ToolbarLabels, NumberScrub); var olan büyük sınıfların bölünmesi sürüyor.'
   - id: ui-anahtar
     baslik: 'Anahtar mı, onay kutusu mu: tek kural'
     ayrinti: 126 onay kutusundan yalnız 38'i anahtar biçiminde. Hemen etki eden aç/kapa ayarları anahtar; listeden seçim ve sonradan uygulanan seçenekler onay kutusu; çoklu seçimde karışık değer için üç durumlu kutu.
@@ -2682,6 +2764,26 @@ asamalar:
     tarih: 2026-12-02
     kanit: CoreSim/src/RobotTwin.CoreSim/Design/PartLibrary.cs (IsYesNo), Studio/RobotWin.Studio/Pages/WorldPage.xaml.cs, Studio/RobotWin.Studio/Pages/SchematicPage.xaml.cs, Studio/RobotWin.Studio/Shell/Lang.Core.cs (ChoiceText); Pages/ModelPage.Study.cs, SchematicPage.FieldsTable.cs, SchematicPage.xaml.cs, WorldPage.JointLimits.cs, WorldPage.GridSnap.cs, WorldPage.Radio.cs, WorldPage.ConstantForce.cs (Switch)
     not: '2 Aralık, ilk adım: parçaların evet/hayır ayarları Dünya ve Devre denetçisinde anahtar (önce "false" ve "true" yazan liste); seçenekli listelerde true/false Evet/Hayır olarak okunuyor. Kalan: uygulamanın öteki onay kutularının hemen etki eden aç/kapa ise anahtara çevrilmesi. 0.11''den taşındı (2 Aralık): evet/hayır ayarları anahtar oldu; kalan uygulamanın öteki hemen etki eden onay kutuları. 2 Aralık: kalan hemen etki eden aç/kapa ayarları anahtar oldu (13 yer: parça çalışmasının yerçekimi, ağ denetimi, şekil değişimi, sabit ölçek, yan yana; alan tablosunda gruplama; alternatifte takılmaz; eklem sınırı ve bağlı parçaların çarpışması; ızgaranın bağlı adımları; radyo görünümünün sönümü ve dalgaları; sabit kuvvetin seçenekleri). Formun ya da listenin seçimleri (çalıştırmadan önceki analiz seçenekleri, iletişim kutuları, katman ve kaplama listeleri) onay kutusu kaldı.'
+  - id: ui-segment
+    baslik: Kısa seçenekler için bölmeli düğme
+    ayrinti: 67 radyo düğmesi ve 2–3 seçenekli açılır listeler yerine tek bakışta görülen bölmeli düğme (örneğin Kartta / Kart dışı).
+    alan: Arayüz
+    oncelik: P2
+    durum: kismen
+    kaynak: '15.1'
+    tarih: 2026-12-02
+    kanit: Studio/RobotWin.Studio/Theme/Segmented.cs, Studio/RobotWin.Studio/Pages/WorldPage.xaml.cs, Studio/RobotWin.Studio/Pages/SchematicPage.xaml.cs
+    not: '2 Aralık, ilk adım: Theme/Segmented bölmeli düğmesi; Dünya ve Devre denetçisinde parçaların iki ya da üç kısa seçenekli parametreleri (USB-C şarj kablosu: Hayır | Evet | Kablo gibi) açılır liste yerine yan yana; engel serpme türü de. Kodun sözcükleri olan seçenekler (cable, auto, none, on/off) Türkçe ve İngilizce okunuyor. Kalan: uygulamadaki radyo düğmesi gruplarının ve öteki iki-üç seçenekli listelerin çevrilmesi. 0.11''den taşındı (2 Aralık): Dünya ve şema denetçisinin kısa seçenekleri bölmeli düğme oldu; kalan radyo düğmesi grupları ve öteki iki-üç seçenekli listeler.'
+  - id: ui-geri-al
+    baslik: Onay yerine geri alınabilir işlem
+    ayrinti: 92 engelleyici iletişim kutusu var. Silme gibi işler hemen yapılsın ve bir bildirim "Geri al" sunsun; onay yalnız geri dönüşü olmayan işlerde (diskten silme).
+    alan: Arayüz
+    oncelik: P1
+    durum: bitti
+    kaynak: '15.1'
+    tarih: 2026-12-02
+    kanit: Studio/RobotWin.Studio/Shell/Workspace.cs (OfferUndo, OfferWorldUndo); Pages/CodePage.xaml.cs (OnTemplate, UploadTo); Pages/CodeWorkspace.cs (BoardCode.Keep, Restore); MainWindow.Versions.cs (RestoreVersion); Libraries/LibraryManagerWindow.cs; Studio/RobotWin.Studio.Tests/BoardCodeUndoTests.cs
+    not: 'Devrede ve PCB''de silme bildirimiyle Geri al sunar (değişiklik hâlâ sonuncuysa geri alır, ardından başka değişiklik geldiyse söyler); çalışma alanını silmek ve projeyi Montaj''dan çıkarmak artık sormadan yapılır, bildirim geri alır. Diskten silme ve kütüphane kaldırma (klasörü siler) onayla kalır. Kalan: öteki onay kutularının gözden geçirilmesi. 0.11''den taşındı (2 Aralık): silme ve çıkarma soruları Geri al''lı bildirim oldu; kalan öteki onay kutularının gözden geçirilmesi. 2 Aralık: üç soru daha geri alınabilir işlem oldu: kod şablonu açık dosyaya hemen yükleniyor, bildirimin Geri al''ı dosyanın kodunu geri koyuyor; kaydedilmemiş değişikliği olmayan bir dosyanın eski sürümü sormadan geri yükleniyor, Geri al yerine geçtiği hâli yazıyor; kütüphane yöneticisinde kütüphane kapatmak sormuyor (anahtarı geri açar, durum satırı açık projede bekleyen parça sayısını söyler). Kalan: karta başka klasörün kodunu yükleme sorusu (kartın derlenmiş kodunu da geri getirmek gerekir). 2 Aralık: son soru da gitti. Karta başka klasörün kodunu yüklemek sormuyor; kod hemen yüklenir, bildirimin Geri al''ı kartın önceki kodunu dosyaları ve derlemesiyle (HEX, derlendiği özet, araç zinciri) geri getirip yeniden çalıştırır; kartın kodu o arada değiştiyse geri almaz (BoardCodeUndoTests).'
   - id: ui-split
     baslik: Bölünmüş düğmeler
     ayrinti: Çalıştır ▾ (adım adım, kayıtla, hassas mod) ve Dışa aktar ▾ gibi; ana iş tek tıkta, seçenekler okun altında.
@@ -2762,6 +2864,25 @@ asamalar:
     dis: '7.7'
     kanit: docs/kullanim/03-pcb.md:168; Studio/RobotWin.Studio/Pages/PcbPage.Live.cs; Studio/RobotWin.Studio/Pcb/BoardCanvas.Heat.cs; 03-pcb.md (Isı katmanı)
     not: '0.11''den taşındı (2 Aralık): seçili parçanın akımı ve sıcaklığı panelde, 3B kartta ısınan parça kızarıyor; kalan 2B kartta bütün parçalar için sıcaklık ve güç kaybı katmanı. 2 Aralık: Katmanlar sekmesinde Isı katmanı (Kapalı, Sıcaklık, Güç kaybı): her parçanın ayak izi sabit bantlarla boyanıyor (85 °C ticari, 125 °C endüstriyel; 125 mW, ¼ W, 1 W), değeri üstünde, gösterge sağ altta; güç yaklaşık 1 s ortalama, motorun bakır, sürtünme ve dişli kaybı ve pilin I²R''si dahil (Pcb/BoardCanvas.Heat.cs, Pages/PcbPage.Live.cs, --fault heat / heat-power).'
+  - id: d7-8
+    baslik: Bode, geçici, AC ve DC analizleri için ortak grafik
+    ayrinti: Osiloskop (geçici), frekans cevabı (Bode, AC), multimetre (DC) ayrı sekmelerde; ortak grafik ve DC tarama yok. INCELEME 11'deki gruplamayla.
+    alan: Devre ve PCB
+    oncelik: P2
+    durum: kismen
+    dis: '7.8'
+    kanit: docs/kullanim/08-olcu-aletleri.md:7, 73, 139; INCELEME 11. bölüm (Devre)
+    not: '0.11''den taşındı (2 Aralık): kalan geçici, AC ve DC analizlerinin ortak grafiği ve DC tarama. 2 Aralık: DC tarama yapıldı (SPICE .DC): devre sayfasında DC tarama sekmesi ve circuit.dc_sweep; bir gerilim kaynağı adım adım, her adımda çalışma noktası, seçili ağların gerilimi ve kaynağın akımı ortak grafikte (LinePlot: yakınlaştırma, A/B imleçleri, ikinci birim sağ eksende); parçalar yol boyunca hasar görmez (Analog/DcSweep.cs, DcSweepTests: 1 kΩ arkasındaki 1N4148 4,34 mA''de 0,657 V, 0,3 V''ta 1,6 µA). Bode, frekans cevabı ve DC tarama aynı grafik bileşenini kullanıyor. Kalan: geçici analizin (osiloskop kaydı) da bu ortak grafikte açılması ve parça değeri taraması (direnç, potansiyometre konumu).'
+  - id: d14-1
+    baslik: Tutarlı renk, ikon, yazı ve boşluk sistemi
+    ayrinti: Renk, yazı boyu ve köşe tokenları, ikon hizası denetimi (AlignAudit) var; boşluk/aralık tokenı yok, token_scan'e göre 55 sabit renk/boyut yeri kalıyor
+    alan: Arayüz
+    oncelik: P1
+    durum: kismen
+    dis: '14.1'
+    tarih: 2026-12-02
+    kanit: Studio/RobotWin.Studio/Theme/Tokens.xaml (S.*, Pad.*, Gap.*), tools/scripts/token_scan.py, Studio/RobotWin.Studio/Shell/StageColors.cs, tools/tokens/baseline.json
+    not: '2 Aralık: boşluk tokenları eklendi (4 px adımlı S.XS–S.XL, Pad.Panel, Pad.Card, Gap.Row, Gap.Section); Dünya denetçisinin dolgusu ve kart başlıklarının aralığı onlardan. token_scan''e göre sabit renk ya da boyut kullanan yer 55''ten 53''e indi. Kalan: o 53 yer ve sayfaların sabit kenar boşluklarının tokenlara taşınması. 0.11''den taşındı (2 Aralık): renk ve boşluk tokenları bitti; kalan token_scan''in saydığı 53 yer ve sayfaların sabit kenar boşlukları. 2 Aralık: token_scan''in saydığı 53 yerin hepsi bitti (tarama 0 yer). Editörlerin kendi renkleri tek yerde (Shell/StageColors.cs; ray, Dünya sahne ağacının türleri, Dünya ve Montaj vurgusu); PLC merdiveninde enerjili basamak ve sahne ağacında kablo temanın tokenlarıyla; teknik renkler (analiz renk haritaları, sensörün kendi resmi, fotoğraf üstündeki etiket, baskı, prob izleri, kare süresi göstergesi) satırında [palette] ve nedeniyle işaretli, tarama onları atlar. Kalan sayfaların sabit kenar boşluklarının tokenlara taşınması.'
   - id: d14-14
     baslik: Grafiklerde yakınlaştırma, imleç, işaret, FFT ve karşılaştırma
     ayrinti: Osiloskopta imleç, matematik, REF ve maske, Render'da tezgâh karşılaştırması var; FFT hiçbir grafikte yok, Render grafiklerinde yakınlaştırma ve işaret yok
@@ -2772,6 +2893,17 @@ asamalar:
     dis: '14.14'
     kanit: Studio/RobotWin.Studio/Simulation/ScopePanel.cs; Analysis/LinePlot.cs; Analysis/PlotZoom.cs; Instruments/ScopeMath.cs; ScopeMathTests; PlotZoomTests; 08-olcu-aletleri.md; 07-dunya.md (Grafikler)
     not: '0.11''den taşındı (2 Aralık): osiloskopta imleç, matematik, REF ve maske var; kalan FFT ve Render grafiklerinde yakınlaştırma ve işaret. 2 Aralık: Render grafiklerinde A/B ölçme imleçleri, olay işaretleri ve FFT zaten var (bcec975f). Osiloskobun matematiğine FFT eklendi: dBV/dBA, Hann penceresi, FFT aralığı (tam, ÷10, ÷100, ÷1000; otomatik ölçek en güçlü çizgiye göre), pencereye göre düzeltilmiş tepe frekansı ve seviyesi (Grandke; iki kutu arasındaki 1 kHz, 2 V sinüs 2,15 değil 3,0 dBV), çözünürlük, imleçler Hz ve dB okuyor (ScopeMath.Spectrum, ScopeMathTests). Render grafiklerinde yakınlaştırma da: Ctrl+tekerlek imlecin çevresinde, Ctrl+sürükle aralığa, orta tuş kaydırır, çift tık tümü; y ekseni görünene göre (Analysis/PlotZoom.cs, PlotZoomTests). Kalan iş kalmadı.'
+  - id: d16-9
+    baslik: Git ile uyumlu proje farkı karşılaştırması
+    ayrinti: Dosyalar ZIP, git'te ikili görünüyor; fark görünümü yok. Önceki sürümü geri yükleme ve varyant karşılaştırması var
+    alan: Dosya ve veri
+    oncelik: P2
+    durum: kismen
+    tarih: 2026-12-01
+    kanit: CoreSim/src/RobotTwin.CoreSim/Formats/ProjectDiff.cs, docs/en/guide/10-faq.md (git)
+    dis: '16.9'
+    kanit: CoreSim/src/RobotTwin.CoreSim/Formats/RobotWinFiles.cs:15-18 (ZIP kap)
+    not: 'Git''te: RobotWin.Headless --textconv bir .rwproj, .rwworld ya da .rwanalysis''i kararlı metne çevirir (içindeki her dosya adına göre, JSON girintili, kayıt zamanı dışarıda, ikililer boyut ve SHA-256 olarak); .gitattributes ve git config ile git diff değişen satırları gösterir. --diff ESKI YENI ve API''de project.diff değişikliği projenin sözleriyle verir (parça, değer, ağın pinleri, kartın kodu; dünyada nesneler ve kablolar). Kalan: uygulamada iki sürümü yan yana gösteren fark görünümü (0.15''in sürüm geçmişiyle). 0.11''den taşındı (2 Aralık): projeler git''te okunur fark veriyor; kalan uygulamada iki sürümü yan yana gösteren fark görünümü (0.15''in sürüm geçmişiyle).'
   - id: e-cad-olcum
     baslik: Kütle ve kesit özelliklerinde eksikler
     ayrinti: Kütle özelliklerinde çıktı koordinat sistemi; ölçümde seçilen yüzün alanı, çevresi ve birim seçimi; kesit özellikleri (alan, ağırlık merkezi, alan atalet momentleri).
@@ -2782,6 +2914,13 @@ asamalar:
     tarih: 2026-12-02
     kanit: CoreSim/src/RobotTwin.CoreSim/Modeling/ModelMeasure.cs (PlanarFace, ModelStats.InFrame); CadMeasureTests; Studio/RobotWin.Studio/Modeling/ModelViewport.Input.cs (PlanarFaceText); Pages/ModelPage.Panels.cs (ShowMassProperties); Pages/ModelPage.SectionProps.cs; 05-modelle.md
     not: '0.11''den taşındı (2 Aralık): başlanmadı; parça editörünün ölçüm aracının ikinci adımı. 2 Aralık: ölçüm aracı düz bir yüzün alanını ve çevresini (aynı düzlemde bitişik çokgenler tek yüz, deliklerin çevresi dahil) uygulamanın uzunluk biriminde veriyor; kütle özellikleri tek nesnede dünya ya da nesnenin kendi eksenlerinde; kesit özellikleri zaten vardı (ModelPage.SectionProps).'
+  - id: r-esdeger
+    baslik: Alanların kesiti ve eş değer yüzeyi
+    ayrinti: Sıcaklık, gerilme ve buhar yoğunluğu alanlarında bir kesit düzlemi ve eş değer (izo) yüzeyi; buhar yoğunluğunun da ortak renk ölçeğine bağlanması.
+    alan: Render
+    oncelik: P2
+    durum: yapilacak
+    not: '0.11''den taşındı (2 Aralık): başlanmadı; render türleriyle (r-cesit-2, r-isi-2) birlikte.'
   - id: l8-l9
     baslik: Çapraz seçim ve Sorunlar her yerde
     ayrinti: Çapraz seçim Devre, PCB, Montaj ve Kod arasında çalışıyor; test dünyasındaki kart kopyalarına da ulaşmalı. Sorunlar paneli dünya, PLC, HMI ve parça hatalarını da saymalı.
@@ -2793,6 +2932,90 @@ asamalar:
     tarih: 2026-12-02
     kanit: Studio/RobotWin.Studio/World/WorldScene.BoardParts.cs; Pages/WorldPage.xaml.cs (BoardCopiesOf, FollowCrossSelection); --fault board-cross
     not: 'Sorunlar artık dünyanın montaj denetimini, çalıştırma girdilerini, çalışmadaki arızaları (u8) ve PLC/HMI denetimini (k30-k31) sayıyor; çapraz seçimin test dünyasındaki kart kopyalarına ulaşması sırada. 0.11''den taşındı (2 Aralık): Sorunlar her yerde sayılıyor; kalan çapraz seçimin test dünyasındaki kart kopyalarına ulaşması. 2 Aralık: çapraz seçim dünyadaki kartlara ulaşıyor: devre ya da PCB''de seçilen parça, onu taşıyan her kartın (test dünyasındaki kopyaların) üstünde kendi 3B modeliyle mavi yanıyor ve ilk kart seçiliyor; yalnız parça kimliğiyle eşleşir.'
+  - id: calisma
+    baslik: Analiz bir pencere değil, bir belge
+    ayrinti: Render penceresi kaydedilen ve yeniden koşulabilen bir "Çalışma" belgesine dönüşsün.
+    alan: Render
+    oncelik: P2
+    durum: yapilacak
+    kaynak: U12
+    eski: pencerenin arayüzü ve kullanımı baştan
+    not: '0.9''dan taşındı; render sırası (birden çok render arka arkaya) ve pencerenin ortak panel sistemine (U12) alınması da bu maddede. 0.11''den taşındı (2 Aralık): başlanmadı; analizin belge olması proje haritasının gezgin paneliyle (l11) birlikte.'
+  - id: api-fis
+    baslik: Fiş konumları CoreSim'de
+    ayrinti: Windows'ta geometri dosyası üretme zorunluluğu kalkar; Linux'ta da tam kablo fiziği.
+    alan: API ve Headless
+    oncelik: P1
+    durum: yapilacak
+    kaynak: H11
+    tarih: 2026-12-02
+    not: '0.10''dan taşındı: fiş ve bağlantı noktalarını parçaların 3B modelinden çekirdekte okumak parça ve proje modelinin işi; 0.11''in kopyalar yerine bağlantılar hedefiyle. 0.11''den taşındı (2 Aralık): fiş konumlarının çekirdeğe geçmesi parça modelinin işi; api-sablon''un kalan 14 şablonu onu bekliyor. 2 Aralık, plan (Side chat): pinler Models3D''deki yordamsal üreticilerden (ModelKit Template().Anchors, ComponentModels.MapPins, BoardModels.ConnectorAnchors) geliyor; World/*Models.cs yalnız taşıyor. Aşama 1: çekirdekte footprint pedlerinden ve paket yüksekliğinden pin konumları (başsız koşu geometri dosyası yokken bunu kullanır, uygulama kendi kesin konumlarını korur). Aşama 2: üreticilerin pin bölümünü şablon şablon çekirdeğe taşımak. Side chat sivi-baglasim''den sonra başlıyor; o sırada World/ObjectModels, CellModels, MotionModels, PowerModels, RadioModels ve SenseModels''e yalnız o dokunur.'
+  - id: api-sablon
+    baslik: Bütün dünya şablonları API'den adıyla
+    ayrinti: 'Başsız sürüm 4 örneği adıyla açabiliyordu. 1 Aralık''ta çekirdeğin kurduğu 27 hazır dünya ve boş atölye uygulamadaki adlarıyla açılıyor (world.load {example}, --example; hello listeler; her biri testte yüklenip çalışıyor: Sandbox/WorldCatalog). Kalan 14 şablonun yerleşimi bir parçanın 3B modelinden okunuyor ya da uygulamada kurulu (sonar, mekanum, pervane standı, sensör gezgini, arazi …); bunlar fiş ve bağlantı noktaları çekirdeğe geçince (api-fis) gelir, yüklenince "yalnız uygulamada" der.'
+    alan: API ve Headless
+    oncelik: P2
+    durum: kismen
+    tarih: 2026-12-01
+    not: '0.10''dan taşındı: kalan 14 şablon fiş konumlarını bekliyor (api-fis); onunla birlikte 0.11''de. 0.11''den taşındı (2 Aralık): kalan 14 şablon fiş konumlarını (api-fis) bekliyor.'
+  - id: d12-6
+    baslik: Dünya, devre, PCB, CAD ve montajın API'den kurulması
+    ayrinti: 'Dünya JSON''dan yüklenip kaydediliyor, engel ve sanal sensör eklenebiliyor. 1 Aralık''ta dünya API''den kuruluyor: world.edit parça ve gövde ekler, taşır, ayarlar, siler, kablo bağlar ve söker (hep ya da hiç), parts.list eklenebilenleri pinleriyle verir, boş atölye (example: empty) başlangıç olur. Devre de API''den kuruluyor: circuit.new ve circuit.edit parça ekler, pinleri REF.PIN olarak birbirine ya da adlı ağa bağlar, ayarlar, siler, karta kodunu verir (hep ya da hiç; adlı iki ağı birleştirmek kısa devre diye reddedilir), circuit.netlist her pinin ağını, boşta kalanları ve elektrik kuralı denetimini verir, circuit.run taslağı simülasyon olarak yükler, circuit.save uygulamanın açtığı .rwproj yazar; MCP''de build_circuit ve run_circuit. Kalan: PCB, CAD ve montajı kurmak.'
+    alan: API ve Headless
+    oncelik: P1
+    durum: kismen
+    tarih: 2026-12-01
+    dis: '12.6'
+    kanit: docs/API.md (`world.load` ile `world_json`, `world.edit`, Building a circuit), CoreSim/tests/RobotTwin.CoreSim.Tests/ApiCircuitTests.cs
+    not: '0.10''dan taşındı: devre, PCB, CAD ve montajı API''den kurmak bu editörlerin proje modeline bağlı; 0.11''in proje yapısı hedefiyle. 0.11''den taşındı (2 Aralık): devre API''den kuruluyor (circuit.new, circuit.edit, circuit.netlist, circuit.run, circuit.save); kalan PCB, CAD ve montajı kurmak.'
+  - id: d15-8
+    baslik: Kamera kayıtları ve yüksek çözünürlüklü çıktı
+    ayrinti: Yalnız komut satırında PNG/GIF/kare çıktısı; uygulamada video, yüksek çözünürlüklü 3B görüntü ve kayıtlı kamera görünümü yok. Ekransız render (0.10) ile
+    alan: Render
+    oncelik: P2
+    durum: kismen
+    dis: '15.8'
+    kanit: docs/gelistirici/ARACLAR.md:39-40 (--snapshot GIF ve kareler)
+    not: '0.10''dan taşındı: render penceresi MP4 ve GIF dışa aktarıyor, API videoyu analysis.video ile veriyor; uygulamada canlı koşunun kaydı ve yüksek çözünürlüklü 3B görüntü arayüz işi, 0.11''in arayüz hedefiyle. 0.11''den taşındı (2 Aralık): render penceresi MP4 ve GIF, API analysis.video veriyor; kalan uygulamada canlı koşunun kaydı ve yüksek çözünürlüklü 3B görüntü.'
+  - id: r-cesit-2
+    baslik: Render türlerinin ikinci adımı
+    ayrinti: 'Temas noktalarının 3B''de gösterilmesi; temasların iki örnek arasındaki tepeyi de tutması; kuvvet kaplaması ve kuvvet akışı; kinematik çalışma alanı (kolun erişebildiği hacim); pilin ısınması ve devre verimi. Render''ın HTML raporu api-rapor''da (yazdırılınca PDF). 1 Aralık''ta raporlar API''den geliyor: analysis.report, Python sim.report(), MCP analysis_report. Yorulma hasarı 3B''de: gerilme görünümünün alan seçiminde Yorulma hasarı her düğümün Miner hasarını log ölçekte boyuyor, iğne okuyor. Radyo bağlantılarının görünümde çizimi (gönderen ile alan arasında, kaybına göre; kaydı var): e-render-fizik''ten.'
+    alan: Render
+    oncelik: P2
+    durum: yapilacak
+    not: '0.10''dan taşındı: temas noktaları, kuvvet kaplaması, çalışma alanı ve pilin ısınması render penceresinin türleri; r-isi-2 ile birlikte 0.11''in arayüz hedefiyle. 0.11''den taşındı (2 Aralık): başlanmadı; render penceresinin türleri r-isi-2 ile birlikte.'
+  - id: kumas-zar
+    baslik: Kumaş ve zar modeli
+    ayrinti: 'Plaka kafesinin hücreleri düzlem içinde rijit: düzlem içi uzama ve kayma, kendine çarpma yok. Kumaş ve zar için uzama, kayma ve eğilme sertlikleri ayrı (dokuma yönleriyle); kendine ve gövdelere çarpma, sürtünme, havayla etkileşim. Dalgalanan bir bayrak ve masaya dökülen bir örtüyle doğrulanır (d2-11).'
+    alan: Fizik
+    oncelik: P2
+    durum: yapilacak
+  - id: kagit-kat
+    baslik: Katlanan kâğıt
+    ayrinti: 'Kâğıt bugün esnek plaka: katlanınca geri açılır, kat izi kalmaz. Kafeste plastik mafsal (akma sınırını geçen kıvrım kalıcı kalır) ve mesh bölgeleriyle seçilen kat çizgileri. Kâğıt uçak, bir origami adımı ve düşen kâğıdın çırpınmasıyla doğrulanır (d2-11).'
+    alan: Fizik
+    oncelik: P2
+    durum: yapilacak
+  - id: gecerlilik
+    baslik: Model geçerlilik sınırları
+    ayrinti: Esnek levha, yüksek kütle oranları, cisim yığınları, headless kamera; her model için sınır ve ölçümle karşılaştırma.
+    alan: Fizik ve gömülü
+    oncelik: P2
+    durum: yapilacak
+  - id: fir-sivi
+    baslik: Sıvı fırçası
+    ayrinti: Bir bölgeyi sıvıyla doldurmak ya da bir kaynak tanımlamak; bugün sıvı yalnız şablonlardan geliyor.
+    alan: Fırçalar
+    oncelik: P3
+    durum: yapilacak
+    kaynak: '15.2'
+  - id: fir-isi
+    baslik: Isı fırçası
+    ayrinti: Yüzeylere başlangıç sıcaklığı ya da ısı kaynağı boyamak; ısıl testler için.
+    alan: Fırçalar
+    oncelik: P3
+    durum: yapilacak
+    kaynak: '15.2'
   - id: d2-1
     baslik: Büyük kütle oranlı gövdeler arasındaki eklemlerin kararlılığı
     ayrinti: 'Kaynaklılar tek gövde, 100:1 testli; 1000:1 üstü menteşe zinciri uzuyor (17 000:1 çözücüyü bozdu). İncelemede sınır (Aşama 4). Çözücü işi: 0.12. 1 Aralık ölçümü (d20-13): 10 g''lık iki halkadan asılı yükte eklemler dururken 100:1''de 0,9 mm, 1000:1''de 8,8 mm açılıyor. 16, 64 ya da 256 geçiş hiç değiştirmiyor; gevşetme geçişleri yalnız ilk sıçramayı azaltıyor. Neden: yumuşak adımın eklem sertliği k = m_etkin·ω² ve m_etkin hafif halkanınki, ağır yük de bu yayı geriyor. Sert nokta kısıtı (HardPoint) ardışık itmeyle kararsız (4 geçişte NaN, 16''da yük yukarı sıçrıyor). Çözüm: bir eklem ağacının eşitlik satırlarını tam çözmek (Baraff''ın doğrusal zamanlı ağaç LDLᵀ''si). Temas ve sınırlar yumuşak kalır. 1 Aralık: kuplaj zincirleri için yapıldı (dişli dizileri, redüktör kademeleri tek sistem: PhysicsScene.CouplingChains, bantlı Cholesky; d20-7). 2 Aralık: eklem zincirleri ve ağaçları da (Mechanics/PhysicsScene.JointChains.cs): gövdeleri üzerinden bağlı eklemlerin katı satırları her geçişte tek bantlı sistem (Cuthill–McKee sırası, bantlı Cholesky). Hafif halkalardan asılı yükte menteşeler 1:1''den 100 000:1''e her oranda 0,004 mm açılıyor (önce 1000:1''de 8,8 mm, 17 000:1''de çözücü bozuluyordu); 60°''den salınan 1000:1 yük 2 s''de enerjisinin %0,26''sını kaybediyor (önce %82). Kapalı döngüler de: çarpanlara ayırma başka satırların tuttuğu satırı dışarıda bırakıyor; 10 g''lık kranklar üstündeki 10 kg''lık paralelkenar çubuk 0,007 mm. Esnek gövdelerin kendi eklemleri (sert noktalar) önceki gibi.'
@@ -2802,6 +3025,369 @@ asamalar:
     tarih: 2026-12-01
     dis: '2.1'
     kanit: MassRatioChainTests; 02-mekanik.md (Eklem zincirleri); 12-dogrulama.md §1; LongRestTests.cs:100
+  - id: d2-6
+    baslik: Karmaşık mekanizmalarda biriken sayısal hata
+    ayrinti: Beş halkalı zincirde 10 s'de ayrılma 0,05 mm. Kapalı döngülü mekanizma (dört çubuk, dişli dizisi) için uzun koşu kayma ölçümü yok.
+    alan: Fizik
+    oncelik: P2
+    durum: kismen
+    dis: '2.6'
+    kanit: 12-dogrulama.md:84; 02-mekanik.md:157
+  - id: d2-7
+    baslik: Çok büyük ve çok küçük ölçeklerde fizik doğruluğu testi
+    ayrinti: Sistematik ölçek taraması yok. Mutlak eşikler (5 mm/s yapışma, 4 mm ince parça, 0,2 mm CCD) ölçekle değişmiyor; mm altı ve 10 m üstü sınanmalı.
+    alan: Fizik
+    oncelik: P2
+    durum: yapilacak
+    dis: '2.7'
+    kanit: 02-mekanik.md:39, :101; PhysicsScene.Phys.cs:179
+  - id: d2-8
+    baslik: Statik ve dinamik sürtünme arasındaki geçiş
+    ayrinti: μs ve μk ayrı, 5 mm/s yapışma eşiği, 30 s eğim testleri var. Yapış-kay titreşimi, Stribeck eğrisi ve sıcaklıkla değişen μ yok.
+    alan: Fizik
+    oncelik: P2
+    durum: kismen
+    dis: '2.8'
+    kanit: 02-mekanik.md:39, :155; LongRestTests.cs:40-58
+  - id: d2-9
+    baslik: Malzemeye bağlı çarpışma, deformasyon ve sönüm modelleri
+    ayrinti: Sürtünme ve sekme malzeme çiftinden geliyor. Temas deformasyonu (temas alanı) yok; esnek gövde sönümü malzemeden değil, varsayılan 0,02.
+    alan: Fizik
+    oncelik: P2
+    durum: kismen
+    dis: '2.9'
+    kanit: 02-mekanik.md:144, :154; 08-esnek-govdeler.md:15
+  - id: d2-10
+    baslik: Esnek gövdelerin katı cisimlerle etkileşimi
+    ayrinti: Parçalar katı gibi çarpışıyor, temasta alt adım inceliyor; cetvele düşen bilye ve blok testli. Mesnet, kavrama ve sürtünmeli temas sınanmadı.
+    alan: Fizik
+    oncelik: P2
+    durum: kismen
+    dis: '2.10'
+    kanit: 08-esnek-govdeler.md:3, :17; SharedPhysicsTests.cs:102; 12-dogrulama.md:60
+  - id: d2-11
+    baslik: İnce kâğıt, kumaş ve zar davranışının doğrulanması
+    ayrinti: 'Kâğıt esnek plaka olarak kurulabiliyor ama çırpınması doğrulanmadı (İnceleme 7. bölüm). Plaka hücreleri düzlemde rijit: kumaş ve zar modeli yok. Modeller kumas-zar ve kagit-kat maddelerinde.'
+    alan: Fizik
+    oncelik: P2
+    durum: yapilacak
+    dis: '2.11'
+    kanit: INCELEME_0.8.0.md:644; 08-esnek-govdeler.md:74
+  - id: d2-12
+    baslik: Kırılma, yorulma ve kalıcı şekil değişimi modelleri
+    ayrinti: Yorulma (rainflow, Miner) render'da, kirişte plastik mafsal, darbe ve eklem kopma eşiği var. Parçalanma, plakada plastiklik ve sürünme yok.
+    alan: Fizik
+    oncelik: P3
+    durum: kismen
+    dis: '2.12'
+    kanit: YOL_HARITASI.md:244; 08-esnek-govdeler.md:25, :76; PhysicsScene.cs:1980
+  - id: d2-13
+    baslik: Çift eğrilikli kabuk (kubbe) ve karmaşık esnek yüzey
+    ayrinti: Eğri kiriş ve silindirik panel var; kubbe zarı ertelenen fizik listesinde. Yeni fizik yeteneği olarak 0.12.
+    alan: Fizik
+    oncelik: P3
+    durum: yapilacak
+    dis: '2.13'
+    kanit: YOL_HARITASI.md:26, :519; 08-esnek-govdeler.md:74
+    eski: kubbe (çift eğrilikli kabuk zarı)
+  - id: d3-1
+    baslik: Karmaşık geometride sürükleme kuvveti doğruluğu
+    ayrinti: 'Küre +%8–11, küp −%16 (ince ağda −%4). Karmaşık şekil kıyası (Ahmed gövdesi) ve çözülmeyen sınır tabaka için duvar modeli yok. Çözücü işi: 0.12.'
+    alan: CFD ve aerodinamik
+    oncelik: P1
+    durum: kismen
+    dis: '3.1'
+    kanit: 12-dogrulama.md:180-192; 04-aerodinamik.md:99, :105
+  - id: d3-4
+    baslik: Yüksek Reynolds sayısında bağımsız doğrulama
+    ayrinti: Re 10⁵'te yalnız küp (Hoerner); kanat kesiti tabloları Re 2·10⁶'ya kadar. Rüzgâr tüneli ya da uçuş verisiyle bağımsız doğrulama yapılmadı.
+    alan: CFD ve aerodinamik
+    oncelik: P2
+    durum: kismen
+    dis: '3.4'
+    kanit: 04-aerodinamik.md:105; 12-dogrulama.md:182
+  - id: d3-5
+    baslik: Türbülans modelinin geniş deney koşullarında sınanması
+    ayrinti: Smagorinsky LES (C 0,17) yalnız Re 10⁵ küpte sınandı. Başka şekil, Reynolds sayısı ve türbülans yoğunluğuyla deney karşılaştırması yok.
+    alan: CFD ve aerodinamik
+    oncelik: P2
+    durum: kismen
+    dis: '3.5'
+    kanit: 04-aerodinamik.md:95; 12-dogrulama.md:182
+  - id: d3-6
+    baslik: Kanatta stall ve yüksek hücum açısı davranışının doğrulanması
+    ayrinti: NACA 0012 kesitinde stall açısı (altı Re), derin stall ve sonrası tabloya karşı sınandı. 3B kanatta açıklık boyunca stall deneyle sınanmadı.
+    alan: CFD ve aerodinamik
+    oncelik: P2
+    durum: kismen
+    dis: '3.6'
+    kanit: AirfoilValidationTests.cs:79-101; 12-dogrulama.md:152-156
+  - id: d3-7
+    baslik: Hareketli ve dönen geometrilerde akış testleri
+    ayrinti: Render havası hareketli duvarlarla çözülüyor; tek test düşen blok (−%12, tolerans ±%40). Dönen geometri (pervane, Magnus) testi yok.
+    alan: CFD ve aerodinamik
+    oncelik: P2
+    durum: kismen
+    dis: '3.7'
+    kanit: 12-dogrulama.md:205-212; 07-dunya.md:1006-1012
+  - id: d3-8
+    baslik: Aerodinamik kuvvetle esnek yüzeyin çift yönlü etkileşimi
+    ayrinti: Şerit modelinde esnek kanat çift yönlü. 3B akış (LBM) uçuşa ve esnek yüzeye geri beslenmiyor. 04-aerodinamik:93 'esnek kanat yok' diyor, eskimiş.
+    alan: CFD ve aerodinamik
+    oncelik: P2
+    durum: kismen
+    dis: '3.8'
+    kanit: 08-esnek-govdeler.md:64-66; FlexWingTests.cs:44-68; 04-aerodinamik.md:93-94
+  - id: d3-9
+    baslik: Akım çizgisi, hız, basınç ve girdap görselleştirmeleri
+    ayrinti: Akım çizgileri ve duman izleri var. 3B basınç ve girdap kaydedilmiyor; 2B girdap resmi (FlowImage) hiçbir yerden çağrılmıyor.
+    alan: CFD ve aerodinamik
+    oncelik: P2
+    durum: kismen
+    dis: '3.9'
+    kanit: RenderWindow.cs:1272-1306; FieldViews.cs:205-206; AnalysisRun.cs:387-388
+  - id: d3-10
+    baslik: Uyarlamalı ağ ve yerel ağ inceltme
+    ayrinti: 'Akış ızgarası tekdüze: hücre boyu bütün kutuda en ince hareketli parçaya göre. GCI için yalnız kaba ızgaralar çözülüyor; yerel inceltme yok.'
+    alan: CFD ve aerodinamik
+    oncelik: P3
+    durum: yapilacak
+    dis: '3.10'
+    kanit: 07-dunya.md:1010; AnalysisRun.Render.cs:379-384
+  - id: d4-5
+    baslik: Sıvı yüzeyinde parçacıklardan gelen titreşim
+    ayrinti: Köşe titremesi düzeldi, durgun su uyuyor, yüzey yumuşatılıyor. Başlangıçta 0,2 s'de ortalama 21,9 mm/s kalıyor, kısmen yüzey titreşimi.
+    alan: Sıvı ve ısı
+    oncelik: P2
+    durum: kismen
+    dis: '4.5'
+    kanit: YOL_HARITASI.md:104; 12-dogrulama.md:225, :243; 07-sivilar.md:91
+  - id: d4-6
+    baslik: Yüzey gerilimi, akmazlık ve sıcaklık ilişkilerinin doğrulanması
+    ayrinti: Akmazlık–sıcaklık el kitabına karşı doğrulandı. Yüzey gerilimi sabit, sıcaklıkla değişmiyor; kılcallık testi yok, mm altında etkimiyor.
+    alan: Sıvı ve ısı
+    oncelik: P2
+    durum: kismen
+    dis: '4.6'
+    kanit: 12-dogrulama.md:229-230, :240; Liquid.cs:47-48; 07-sivilar.md:164
+  - id: d4-7
+    baslik: Küçük açıklıklardan sızıntı ve kap geçirimsizliği testleri
+    ayrinti: Parçacık duvarı aşamıyor, su bardakta kalıyor (testli). Parçacıktan (canlıda 3–4 mm) dar açıklıkta akış yok; delikten akış (Torricelli) testi yok.
+    alan: Sıvı ve ısı
+    oncelik: P2
+    durum: kismen
+    dis: '4.7'
+    kanit: 07-sivilar.md:33, :163; LiquidTests.cs:228-283
+  - id: d4-8
+    baslik: Dalga, sıçrama ve damlacıkların iyileştirilmesi
+    ayrinti: Baraj yıkılması deneyin %3–8 önünde, uçan parçacıklar damla çiziliyor. Parçacıktan ince film, küçük damla salınımı ve hava kabarcığı yok.
+    alan: Sıvı ve ısı
+    oncelik: P2
+    durum: kismen
+    dis: '4.8'
+    kanit: 12-dogrulama.md:227; 07-sivilar.md:100, :162-165
+  - id: d4-9
+    baslik: Kaldırma kuvveti ve yüzen cisimlerin kararlılığı testi
+    ayrinti: Model kaldırma kuvveti uyguluyor ama Arşimet ve yüzme kararlılığı testi yok; tek test dibe batan blok. Doğrulama sayfası 'kaldırma' diyor, satırı yok.
+    alan: Sıvı ve ısı
+    oncelik: P2
+    durum: yapilacak
+    dis: '4.9'
+    kanit: LiquidBody.cs:18; LiquidTests.cs:228; 12-dogrulama.md:249
+  - id: d4-10
+    baslik: Cam-su optiği, ışığın kırılması ve saydam yüzeyler
+    ayrinti: Suda köşe başına Fresnel yansıması, saydamlık karıştırmayla; cam sıvıdan sonra çiziliyor. Işığın kırılması (refraction) yok.
+    alan: Sıvı ve ısı
+    oncelik: P2
+    durum: kismen
+    dis: '4.10'
+    kanit: LiquidLook.cs:10-11; 07-sivilar.md:102-109; GpuRenderer.cs:274
+  - id: d4-11
+    baslik: Isı iletimi, taşınım ve ışınım etkileşiminin doğrulanması
+    ayrinti: 1B iletim, toplu ısı dengesi ve rüzgârda direnç testli. Taşınım ve ışınım bağıntıları ölçümle sınanmadı; parçalar arası ışınım yok.
+    alan: Sıvı ve ısı
+    oncelik: P2
+    durum: kismen
+    dis: '4.11'
+    kanit: 12-dogrulama.md:129-139; 03-isi.md:76-77
+    not: '2 Aralık: katıların taşınımı artık boyuta ve sıcaklığa bağlı yayımlanmış bağıntılardan: durgun havada Churchill–Chu, rüzgârda Churchill–Bernstein, parçanın orta boyutu üzerinden, (Nu_n³ + Nu_f³)^⅓ ile birleşik (10,45 − v + 10·√v yerine). 20 mm çelik küpün soğuması, 3 mm çubuğun kanat profili ve çiy hızı bu bağıntılarla testli (SharedPhysicsTests, HeatFieldTests, VapourTests). Kalan: bağıntıların ölçümle karşılaştırılması, yüzeyin yönüne bağlı taşınım (dikey plaka, iç kanal) ve parçalar arası ışınım.'
+  - id: d5-4
+    baslik: Plastik şekil değiştirme
+    ayrinti: Esnek kiriş, çubuk ve boruda plastik mafsal ve kalıcı şekil var; FEM doğrusal elastik, plakada plastik mafsal ve pekleşme yok (INCELEME 7. bölüm).
+    alan: FEM
+    oncelik: P2
+    durum: kismen
+    dis: '5.4'
+    kanit: 'docs/gelistirici/YOL_HARITASI.md:244 (FlexState: elastik-tam plastik mafsal)'
+  - id: d5-5
+    baslik: Isıl genleşme ve burkulmanın geometride görünmesi
+    ayrinti: 'Kirişin ısıl uzaması ve Euler burkulması var; 0.8.1''de burkulan kiriş ilk modunun yayını yapıyor (çiziliyor, gerilmeye giriyor) ve plaka iki yönde genleşiyor. Kalan: rijit gövdede ısıl genleşme.'
+    alan: FEM
+    oncelik: P2
+    durum: kismen
+    dis: '5.5'
+    kanit: docs/gelistirici/YOL_HARITASI.md:519; docs/kullanim/12-dogrulama.md:65-67 (FlexThermalTests)
+    eski: burkulan kirişin yayının çizilmesi
+  - id: d5-6
+    baslik: Dinamik yük, darbe ve titreşim analizi
+    ayrinti: Kayıttaki yük tepelerinde yarı statik gerilme ve darbe yükü var, esnek gövdeler zamanda titreşiyor; geçici (dinamik) FEM ve frekans cevabı analizi yok.
+    alan: FEM
+    oncelik: P2
+    durum: kismen
+    dis: '5.6'
+    kanit: CoreSim/src/RobotTwin.CoreSim/Analysis/Jobs/StressJob.cs:44 (yük tepelerinde doğrusal statik)
+  - id: d6-7
+    baslik: Çözücüler arası enerji ve kuvvet aktarımının grafiği
+    ayrinti: Kinetik/potansiyel enerji ve temas kuvveti kanalları render'da çiziliyor; çözücüler arası enerji akışı grafiği yok, bilanço yalnız testte.
+    alan: Çoklu fizik
+    oncelik: P2
+    durum: kismen
+    dis: '6.7'
+    kanit: CoreSim/src/RobotTwin.CoreSim/Analysis/Recording/WorldProbe.cs:125 (enerji kanalları)
+  - id: d8-3
+    baslik: ESP-IDF projelerinin uçtan uca çalışması
+    ayrinti: Çizimler IDF API'lerini çağırabiliyor, emülatör ELF açıyor; idf.py/CMake projesi, app_main ve hazır ELF/bin yükleme yolu yok. Yeni gömülü yetenek.
+    alan: Gömülü
+    oncelik: P1
+    durum: yapilacak
+    dis: '8.3'
+    kanit: docs/kullanim/04-kod.md:245 (yalnız Arduino-ESP32 3.3.13 çizimi)
+  - id: d8-7
+    baslik: Kesme noktasında bütün simülasyonun durması
+    ayrinti: Uno/Nano'da kesme noktasında devre ve dünya birlikte duruyor; ESP32, Pico ve STM32'de kesme noktası yok. Yeni gömülü yetenek (ESP32_MODLARI planı).
+    alan: Gömülü
+    oncelik: P1
+    durum: kismen
+    dis: '8.7'
+    kanit: docs/kullanim/04-kod.md:179, 220, 300
+  - id: d8-8
+    baslik: UART, I²C, SPI ve CAN haberleşmesinin genişlemesi
+    ayrinti: UART pin düzeyinde, I²C ve SPI aygıtlarıyla, protokol çözücü ve hat arızası var; CAN (ESP32 TWAI, MCP2515) hiç yok.
+    alan: Gömülü
+    oncelik: P2
+    durum: kismen
+    dis: '8.8'
+    kanit: docs/gelistirici/YOL_HARITASI.md:189 (protokol çözücü, hat arızası); UartPinTests
+  - id: d8-9
+    baslik: Yazmaç, bellek ve çevre birimi gözlem paneli
+    ayrinti: AVR'de çekirdek ve çevre birimi yazmaçları, değişkenler, yığın var; bellek (SRAM, flash, EEPROM) görünümü ve ESP32/Pico/STM32 paneli yok. 8.7 ile.
+    alan: Gömülü
+    oncelik: P2
+    durum: kismen
+    dis: '8.9'
+    kanit: docs/kullanim/04-kod.md:189 (Yazmaçlar sekmesi); docs/gelistirici/YOL_HARITASI.md:188
+  - id: d9-6
+    baslik: Acil durdurma ve emniyet kilitlerinin simülasyonu
+    ayrinti: Işık perdesi kolun SAFE girişini kesip emniyet duruşu yaptırıyor; acil durdurma butonu, emniyet rölesi ve kapı kilidi parçası yok (yeni parça).
+    alan: PLC ve makineler
+    oncelik: P1
+    durum: kismen
+    dis: '9.6'
+    kanit: CoreSim/src/RobotTwin.CoreSim/Robotics/ArmController.cs:23, 132 (SafetyStop)
+  - id: d9-8
+    baslik: Pnömatik parça kütüphanesinin genişlemesi
+    ayrinti: Çift etkili silindir, 5/2 tek ve çift bobinli valf, kompresör, tank, vakum ejektörü var; tek etkili silindir, 3/2 valf, döner aktüatör yok.
+    alan: PLC ve makineler
+    oncelik: P2
+    durum: kismen
+    dis: '9.8'
+    kanit: docs/gelistirici/YOL_HARITASI.md:225
+  - id: d9-11
+    baslik: Konveyör, üretim hattı ve fabrika şablonları
+    ayrinti: Fabrika hücresi (kol ve konveyör), SCARA al-bırak, PLC'li hidrolik silindir ve itici istasyonu örneği var; çok istasyonlu üretim hattı şablonu yok.
+    alan: PLC ve makineler
+    oncelik: P2
+    durum: kismen
+    dis: '9.11'
+    kanit: CoreSim/src/RobotTwin.CoreSim/Sandbox/FactoryCell.cs:27, 124; WorldExamples.Hydraulics.cs:16
+  - id: d10-6
+    baslik: Extrude, revolve, sweep, loft, radyüs ve pah işlemleri
+    ayrinti: Ekstrüzyon, döndürme, süpürme, geçiş parametrik; radyüs/pah parametrik yalnız kutuda ve eskiz köşesinde, seçili kenarda ağ işlemi (geçmişi ağa çevirir).
+    alan: CAD
+    oncelik: P2
+    durum: kismen
+    dis: '10.6'
+    kanit: CoreSim/src/RobotTwin.CoreSim/Modeling/Primitives.cs:658,780,806,939; Modeling/MeshCut.cs:653 (Bevel)
+  - id: d10-7
+    baslik: Boolean işlemleri ve sağlam geometri onarımı
+    ayrinti: Boolean ve elle araçlar (birleştir, doldur, normaller) var; içe aktarılan bozuk ağın otomatik onarımı yok; başarısız özellik sessiz (K33).
+    alan: CAD
+    oncelik: P2
+    durum: kismen
+    dis: '10.7'
+    kanit: CoreSim/src/RobotTwin.CoreSim/Modeling/Csg.cs:20-27 (BSP CSG, kaynak ve T-bağlantı onarımı)
+  - id: d10-11
+    baslik: STL, OBJ, STEP ve URDF aktarım doğruluğu
+    ayrinti: STL/OBJ/PLY gidiş-dönüş ve URDF içe aktarma testli; STEP testi dar (10.1); dış araçla (FreeCAD, check_urdf) otomatik karşılaştırma yok.
+    alan: CAD
+    oncelik: P2
+    durum: kismen
+    dis: '10.11'
+    kanit: CoreSim/tests/RobotTwin.CoreSim.Tests/MeshTests.cs:534,585,653; UrdfImportTests.cs; OcctBridgeTests.cs
+  - id: d11-7
+    baslik: Saydam ve yansıtıcı yüzeylerde optik sensör davranışı
+    ayrinti: 'IR sensörde parlak yüzey yansıması, LiDAR''da yansıtmaya bağlı menzil var. LiDAR ve menzil ışını ilk yüzeyde durur: cam ve ayna yok.'
+    alan: Sensörler
+    oncelik: P2
+    durum: kismen
+    dis: '11.7'
+    kanit: CoreSim/.../Sandbox/Sensing/ReflectiveOptics.cs:116-120; Sandbox/Sensing/LidarModel.cs:25
+  - id: d11-8
+    baslik: Lens distorsiyonu, görüş açısı ve hareket bulanıklığı
+    ayrinti: Görüş açısı ve hareket bulanıklığı var (masaüstü kamera parçası); lens distorsiyonu yok; başsız ışın kamerasında bulanıklık yok.
+    alan: Sensörler
+    oncelik: P2
+    durum: kismen
+    dis: '11.8'
+    kanit: CoreSim/.../Sandbox/Sensing/CameraModels.cs:249-251 (bulanıklık, yuvarlanan deklanşör, vinyet)
+  - id: d15-3
+    baslik: PBR malzeme sistemi ve gerçekçi teknik malzemeler
+    ayrinti: GGX gölgelendirme var; pürüzlülük ve metallik WPF malzemesinin parlaklığından tahmin ediliyor. PBR malzeme kütüphanesi, normal ve pürüzlülük haritası yok
+    alan: Render
+    oncelik: P2
+    durum: kismen
+    dis: '15.3'
+    kanit: Studio/RobotWin.Studio/Render/SceneMirror.cs:412-417; YOL_HARITASI.md:158
+  - id: d15-4
+    baslik: Gölge, ortam perdelemesi ve kenar yumuşatma
+    ayrinti: Üç kademeli yumuşak gölge, 4× MSAA, ACES ve kalite profilleri var; ortam perdelemesi (AO) yok
+    alan: Render
+    oncelik: P2
+    durum: kismen
+    dis: '15.4'
+    kanit: Studio/RobotWin.Studio/Render/GpuRenderer.cs:301-308 (kalite profilleri)
+  - id: d15-5
+    baslik: Saydam malzemelerde sıralama ve kırılma
+    ayrinti: Saydam nesneler derinliğe göre arkadan öne çiziliyor; nesne içi sıralama (OIT) ve kırılma yok
+    alan: Render
+    oncelik: P2
+    durum: kismen
+    dis: '15.5'
+    kanit: Studio/RobotWin.Studio/Render/GpuRenderer.cs:644-652
+  - id: d15-6
+    baslik: Büyük sahnelerde LOD, eleme ve instancing
+    ayrinti: LOD, görüş ve yarım piksel elemesi, ağ paylaşımı var (1000 nesne ölçüldü); aynı ağın kopyaları için gerçek instancing yok, her nesne ayrı çizim
+    alan: Render
+    oncelik: P2
+    durum: kismen
+    dis: '15.6'
+    kanit: Studio/RobotWin.Studio/Render/GpuRenderer.cs:771-800; YOL_HARITASI.md:160 (LOD)
+  - id: d18-5
+    baslik: Nav2 ve MoveIt ile entegrasyon deneyleri
+    ayrinti: MoveIt için FollowJointTrajectory eylem sunucusu, Nav2 için /odom, /tf, /scan, /cmd_vel var; gerçek Nav2 ve MoveIt ile deney yapılmadı
+    alan: ROS 2
+    oncelik: P2
+    durum: kismen
+    dis: '18.5'
+    kanit: CoreSim/src/RobotTwin.CoreSim/Ros/RosWorldLink.Action.cs:9-17; YOL_HARITASI.md:236
+  - id: d19-10
+    baslik: Sürümden sürüme performans grafikleri
+    ayrinti: Her gönderimde tek bir taban çizgisine karşı uyarı veriliyor; sürüm başına sonuç geçmişi ve grafik yok.
+    alan: Test ve CI
+    oncelik: P2
+    durum: kismen
+    dis: '19.10'
+    kanit: .github/workflows/ci.yml:65 (--perf-check); tools/perf/baseline.json; YOL_HARITASI.md:162
   - id: d20-8
     baslik: İnce kablonun ağır yük altında uzaması
     ayrinti: 'FEM çekme çubuğu ve kayış esnemesi var; dünyadaki kablo uzamayan ip. Esneme ve kopma modeli yeni yetenek; konnektör kopma ölçümü Aşama 4. 2 Aralık: yapıldı (Mechanics/CableRope.cs, Mechanics/PhysicsScene.Tethers.cs). Tel önce kıvrımını açar (%0,5), sonra bakır taşır: E·A, akma, pekleşme, kopma uzamasında kopma (ortak tablodaki tavlı bakır, 70 ve 220 MPa, %45). Düzleşen telin kuvveti katı çözücüde fişler arasında tek yönlü örtük bir yay (dolandığı parçanın çevresinden makaradaki gibi); kalıcı uzama kalır. Lehimli uç yuvadan çıkmaz, tel kopar; kopan tel en çok çekilen fişin dibinden kopar, devresi açılır (cable_broken). 30 cm 22 AWG telde 4 kg %5,109 kalıcı uzama (teori %5,109), 71,62 N''da %45,7 uzayıp kopma; bakırın 220 MPa''ı yayımlanan 215 MPa''la; tuttuğu 2 kg 25 cm''den düşünce koparır.'
@@ -2822,6 +3408,53 @@ asamalar:
     dis: '20.9'
     kanit: TransparencyTests.cs; Mechanics/PhysicsScene.Optics.cs; AutomationApiTests.VirtualLidarAndCameraSeeAnObstacle
     not: '2 Aralık: ışık saydam gövdelerden geçiyor (cam ve saydam akrilik 0,92, PET 0,89; parçanın transmittance ayarı): LiDAR, IR ve ToF mesafe ölçer ve derinlik kamerası açıyla karşılaştığı camın arkasını ölçüyor, 3° içinde dik gelinen cam ışını ayna gibi geri yolluyor; kamera camın arkasını payı kadar sönük görüyor; ultrasonik yankı camdan her açıda dönüyor; ışık sensörleri pencereden gün ışığı alıyor. 1 m''deki cam, 2 m''deki duvar: IR dikken 0,967 m, 20°''de 1,920 m; ultrasonik iki durumda 0,967 m.'
+  - id: d20-15
+    baslik: Yüksek hızda dönen tekerleğin zeminle etkileşimi
+    ayrinti: Kayma, çekiş ve gömülme sınanıyor; yüksek devirde kayma, jiroskopik etki ve lastik ısınması testi yok.
+    alan: Deneyler
+    oncelik: P2
+    durum: kismen
+    dis: '20.15'
+    kanit: PhysicsRealismTests.DrivenWheelSlipsOnIceButRollsOnConcrete; TerrainTests
+  - id: d20-16
+    baslik: Su altında çalışan motorlu robot
+    ayrinti: Parçacıklı sıvı bardak ölçeğinde; su altı şablonu yok, pervane itkisi yalnız hava yoğunluğuyla. Fluids/Hydrodynamics.cs başlangıç olabilir, bağlı değil.
+    alan: Deneyler
+    oncelik: P2
+    durum: yapilacak
+    dis: '20.16'
+  - id: d20-17
+    baslik: Isıl genleşmeyle mekanik sıkışma
+    ayrinti: Esnek çubukta genleşme, ısıl gerilme ve burkulma var; katı gövde genleşmez, plaka genleşmesi ertelendi, geçmelerin sıkışması modellenmiyor.
+    alan: Deneyler
+    oncelik: P2
+    durum: kismen
+    dis: '20.17'
+    kanit: FlexThermalTests.AStockyBarHeldAtBothEndsCarriesMinusEAlphaDeltaT; 08-esnek-govdeler.md:76
+  - id: d20-19
+    baslik: Uzun süre çalışan sıvı pompasında kütle ve enerji dengesi
+    ayrinti: Hidrolik pompanın debi dengesi sınanıyor; parçacıklı sıvıda pompa parçası yok, uzun koşuda kütle ve enerji bilançosu testi yok.
+    alan: Deneyler
+    oncelik: P2
+    durum: kismen
+    dis: '20.19'
+    kanit: HydraulicsTests.TheHydraulicFaultsActThroughTheFlowBalance; 12-dogrulama.md:266
+  - id: d20-20
+    baslik: 100 ve üzeri bloktan oluşan yığın
+    ayrinti: 20 bloklu kule 20 s duruyor, 64 kutunun yalnız süresi ölçülüyor; belgede sınır 30–40 blok. 100+ yığın testi yok (Aşama 4 geçerlilik).
+    alan: Deneyler
+    oncelik: P2
+    durum: kismen
+    dis: '20.20'
+    kanit: LongRestTests.ATallStackStandsForTwentySeconds; 12-dogrulama.md:339 (64 kutu); 02-mekanik.md:154
+  - id: d20-21
+    baslik: Rastgele parametrelerle binlerce küçük fizik deneyi
+    ayrinti: Deney koşucusu ızgara taraması, tohumlu tekrar ve tolerans çekilişi yapıyor; rastgele parametre örneklemesi ve binlerce koşuluk kampanya yok (19.5).
+    alan: Deneyler
+    oncelik: P2
+    durum: kismen
+    dis: '20.21'
+    kanit: ExperimentTests; 13-deneyler.md:32 (Monte Carlo toleranslar)
   - id: e-ciy
     baslik: Oda neminden çiy
     ayrinti: 'Çiy noktasının altındaki parça odanın nemini topluyor ve gizli ısısını alıyor (5 °C blokta %0,2 içinde); üstünde yoğuşma kuruyor; dünyada su yoksa düşen damla yeni bir su oluyor.'
@@ -2840,6 +3473,13 @@ asamalar:
     tarih: 2026-11-30
     commit: b18bca95
     eski: eğik yüzeylerde film akışı
+  - id: e-buhar-basinc
+    baslik: Kapalı kapta buhar basıncı
+    ayrinti: Kapalı kapta kaynayan sıvının buharı basıncı yükseltmiyor; kaynama noktası da değişmiyor.
+    alan: Sıvı ve ısı
+    oncelik: P3
+    durum: yapilacak
+    eski: kapalı kapta buhar basıncının
   - id: sira-denetimi
     baslik: Bağlı çözücülerin sırası denetimi
     ayrinti: 'Render''ın "Adım sırası denetimi" koşunun başını her dilimde mekanik yazılımdan ve devreden önce ilerletilerek yeniden çalıştırır, yolları ve kanalları karşılaştırır; zaman adımı denetimi de açıksa sıranın etkisini adımınkiyle oranlar (arabada konumda 0,42 mm, adımınkinin beşte biri). Denetim, başsız koşucuda telsizin devreden sonra ilerlediğini de buldu; artık uygulamadaki gibi önce.'
@@ -2847,6 +3487,37 @@ asamalar:
     durum: bitti
     tarih: 2026-11-30
     commit: 11af78bc
+  - id: f-kiragi
+    baslik: Kırağı ve buzlanma
+    ayrinti: 'Çiy bugün hep su. Sıfırın altındaki bir yüzeyde odanın nemi buz olarak (kırağı) toplanmalı: süblimleşme ısısıyla, yüzeyin ısıl direncini artıran bir tabaka olarak; ısınınca erir ve damlar.'
+    alan: Sıvı ve ısı
+    oncelik: P3
+    durum: yapilacak
+  - id: f-islak-surtunme
+    baslik: Islak yüzeyde sürtünme
+    ayrinti: 'Yoğuşma, çiy ya da dökülen sıvı iki parçanın değdiği yüzeyi ıslattığında sürtünme düşmeli (su filmi, kayganlaşma); film kuruyunca eski hâline dönmeli. Temas çözücüsü ile sıvının ıslattığı alan bugün birbirini görmüyor.'
+    alan: Sıvı ve ısı
+    oncelik: P3
+    durum: yapilacak
+  - id: f-sikisma-filmi
+    baslik: Sıvı içinde yaklaşan iki parça arasındaki sıkışma filmi
+    ayrinti: 'Parçacık aralığından dar bir aralıkta sıkışan sıvı çözülemiyor; sıvının yaklaşmaya direnci (ataletli ve viskoz sıkışma filmi) iki parça arasında doğrudan uygulanmalı. Islanmayan bardağa düşen blok bir koşuda 57 mm sekiyor ve suyu 170 mm''ye sıçratıyor (h14-sivi''nin kalanı).'
+    alan: Sıvı ve ısı
+    oncelik: P2
+    durum: yapilacak
+    kaynak: H14
+  - id: d21-1b
+    baslik: Doğrulama tablolarının sayıları testlerin çıktısından
+    ayrinti: Doğrulama sayfasındaki ölçülen değerler, hatalar ve kabul sınırları testlerin kendi çıktısından üretilsin (elle aktarılmasın); bir testin sayısı değişince sayfa da değişsin. Belgelerde adı geçen test sınıflarının var olduğu CI'da denetleniyor (d21-1).
+    alan: Belgeler
+    oncelik: P2
+    durum: yapilacak
+  - id: f-acik-su
+    baslik: Açık su (göl, havuz, deniz) ve teknelerin dalgada yüzmesi
+    ayrinti: 'Parçacıklı sıvı bir bardağa, bir tanka yetiyor; bir havuz ya da göl milyonlarca parçacık ister. Fluids/ altında hazır bekleyen düzlem su modeli (WaterBody: yüzey, dalga, akıntı; HydroShape: gövdenin su altında kalan hacmi ve kaldırma merkezi, yüzlere göre sönüm) dünyaya bir su bölgesi olarak bağlanmalı: büyük sularda tekne, şamandıra ve su altı robotu (ROV) yüzsün, dalgada salınsın. Doğrulama: parçacıklı tanktaki tekneyle aynı su çekimi ve doğrulma (d20-3), dalgada yalpa periyodu.'
+    alan: Sıvı ve ısı
+    oncelik: P2
+    durum: yapilacak
   - id: d7-3
     baslik: Motor sürücüsü, PWM ve anahtarlama devrelerinin doğrulanması
     ayrinti: 'MOSFET, motor kalkışı ve step doğrulandı; L298N, DRV8833, TB6612 ve PWM''li köprü akımı referansla karşılaştırılmadı; regülatör ortalamalı model. 1 Aralık: MotorDriverTests. Doğrulama üç hata buldu. (1) Ortalamalı sürücünün anahtar direnci ters işaretliydi: çıkış akım verdikçe yükseliyor, sürücü enerji üretiyordu (12 V''lik köprü 2 Ω''dan 10 Ω''a 15 V veriyordu; TT motor yüksüz hızının %1 üstünde dönüyordu). Bütün motor sürücüleri, uçuş kartı MOSFET''leri ve ESC''ler etkileniyordu. (2) DRV8833''te iki giriş LOW boşta kalma yerine fren yapıyordu; artık tablodaki gibi boşta, iki giriş HIGH fren. Bir girişte PWM, öteki LOW hızlı sönüm (köprü ve sargı iletim payına bölünür), öteki HIGH yavaş sönüm. (3) L298N düz 2 Ω idi; artık 1,4 V doyma + 1,15 Ω, veri sayfasının 1 A ve 2 A noktalarında. Kalan: on binlerce hertzlik PWM''de hızlı sönümün sürekli akımı (diyotlardan) modellenmiyor.'
@@ -2858,6 +3529,72 @@ asamalar:
     dis: '7.3'
     kanit: docs/kullanim/12-dogrulama.md:287-293 (motor kalkışı, MOSFET, step motor)
     not: '0.9''dan taşındı: L298N, DRV8833, TB6612 ve PWM köprü akımının referansla karşılaştırılması, 0.12''nin bağımsız referanslarla doğrulama hedefinin kendisi.'
+  - id: f-eklem-sonum
+    baslik: Sürtünmesiz eklemlerde sönüm
+    ayrinti: 'Yumuşak adım (240 Hz, sönüm oranı 2) eklemlerde hafif bir sönüm bırakıyor: kaotik çift sarkaç 1 ms adımda dakikada salınım enerjisinin %20''sini, 0,25 ms''de 20 s''de %5''ini kaybediyor; menteşeli çiftin açısal momentumu dakikada %2,6 kayıyor. Gevşetmenin satır kütlelerini ve eylemsizliği de döndürmek, ya da eklemler için ikinci dereceden bir adım denenmeli. 1 Aralık ölçümü (d20-4): dönen bir yük altında eklemlerin yumuşak adım sönümü ω⁶ ile büyüyor. 10 Hz''lik yaylı çerçevede 20 Hz dönen dengesiz rotorda motor, sönümleyicinin aldığından %47 fazla veriyor (birkaç mW); 10 Hz''de %0,05, 5 Hz''de %6. Eklem yayının kendi sönümü (örtük Euler) giderildi.'
+    alan: Fizik
+    oncelik: P2
+    durum: yapilacak
+    not: '0.9''dan taşındı: eklem sönümü d2-1''in ağaç çözücüsüyle birlikte gelir.'
+  - id: h14-sivi
+    baslik: Dibe çarpan bloğun sıkıştırdığı su bardaktan fırlamasın
+    ayrinti: 'Parçacıktan küçük türbülans (Smagorinsky girdap viskozitesi) sıkışan suyun jetini çevresine yayıyor: cam bardakta sekiz dürtülmüş koşunun hepsinde su 74–99 mm''de kalıyor (önce 200 mm''ye çıkıyordu), test yeniden açık; baraj yıkılması da deneye biraz yaklaştı. Kalan: parçacıktan dar aralıkta sıkışan suyun direnci (ıslanmayan bardakta bir koşuda su 170 mm, blok 57 mm sekiyor).'
+    alan: Sıvı ve ısı
+    oncelik: P1
+    durum: kismen
+    tarih: 2026-11-30
+    kaynak: H14
+    not: '0.9''dan taşındı: dar aralıkta sıkışan suyun direnci bir araştırma işi, 0.12''nin fizik derinliği hedefiyle; sıçrama bugün 74–99 mm''de, test açık.'
+  - id: d5-1
+    baslik: Delik ve keskin köşede gerilme yığılması doğruluğu
+    ayrinti: Delikli plakada Kt %6 düşük (sınır ±%8); ağ düzgün ızgaradan, delik ve köşe çevresinde yerel inceltme yok; keskin köşede %98'lik değer kullanılıyor.
+    alan: FEM
+    oncelik: P1
+    durum: kismen
+    dis: '5.1'
+    kanit: docs/kullanim/12-dogrulama.md:114 (Kt 2,946 / 3,133); CoreSim/src/RobotTwin.CoreSim/Analysis/Fem/TetMesh.cs:51
+    not: '0.9''dan taşındı: delik çevresinde yerel ağ inceltme ağ üretecinde büyük bir iş, 0.12''nin doğrulama hedefiyle; Kt bugün −%6, ±%8 sınırın içinde. 1 Aralık''tan beri ağ kalitesi ölçülüyor (d5-2).'
+  - id: d10-3b
+    baslik: Çarpışma şeklinin modelden en büyük uzaklığı
+    ayrinti: 'Denetçi çarpışma şeklinin hacmini modelinkine oranla veriyor (d10-3); şeklin model yüzeyinden en çok ne kadar taştığı ya da içeride kaldığı (mm) da söylenmeli: hacim oranı tutsa da ince bir çıkıntının kaçtığını o gösterir.'
+    alan: CAD
+    oncelik: P3
+    durum: yapilacak
+  - id: d6-8
+    baslik: Çözücü başına hata ve işlem yükü raporu
+    ayrinti: Göstergede ve --perf-check'te çözücü başına yük, render'da sayısal belirsizlik var; API'de yok, canlı koşuda çözücü başına hata yok (INCELEME Aşama 4).
+    alan: Çoklu fizik
+    oncelik: P2
+    durum: kismen
+    dis: '6.8'
+    kanit: Studio/RobotWin.Studio/Shell/SolverCosts.cs; docs/kullanim/12-dogrulama.md:395
+    not: '0.10''dan taşındı: API''deki yük 1 Aralık''ta geldi (sim.profile: çözücü başına simülasyon saniyesi başına ms ve pay, devrenin alt adımları ve Newton yinelemeleri); kalan canlı koşuda çözücü başına hata tahmini, 0.12''nin her çözücüyü doğrulama hedefiyle.'
+  - id: d18-2
+    baslik: ROS saati ile simülasyon saatinin uyumu
+    ayrinti: /clock simülasyon zamanını yayımlıyor, damgalar ona göre, use_sim_time destekli; yerine geçen sunucuyla test var, gerçek ROS 2'de denenmedi
+    alan: ROS 2
+    oncelik: P1
+    durum: kismen
+    dis: '18.2'
+    kanit: CoreSim/tests/RobotTwin.CoreSim.Tests/RosBridgeTests.cs:92-140
+    not: '0.10''dan taşındı: /clock ve use_sim_time yerine geçen sunucuyla test edildi; gerçek bir ROS 2 kurulumuyla deneme 0.12''nin bağımsız referanslarla doğrulama hedefiyle.'
+  - id: e-render-fizik
+    baslik: Render analizlerinin fizik tabanı
+    ayrinti: 'Render gerilme, kuvvet, hız, sıcaklık, elektrik, basınç, hava akışı, buhar ve parçalardaki yoğuşmayı kaydediyor; 30 Kasım''da kirişin parça parça gerilmesi, sıvının sıcaklığı ve en sıcak buharı da eklendi. Renk kiplerinin fizik tarafı (hangi kip, aralığı, bir anki değeri, sıvı parçacıklarının hızı) çekirdekte: RenderColourModes. 1 Aralık''ta pencereye bağlandı: gerilme kipinde esnek gövdeler parça parça, çözülen parçalarla tek ölçekte (akma ölçeğinde kendi malzemelerinin akmasına göre); ısı kamerası sıvıyı ve buharın her bulutunu sıcaklığıyla boyuyor. 1 Aralık''ta radyo da kayda girdi (gönderim ve alım hızı, kayıp, kanal; grafiklerde); aynı gün plakanın hücre gerilmeleri de: her hücre kendi kanalında, gerilme kipi plakayı hücre hücre boyuyor (kendi ağırlığıyla sarkan çelik plaka kökte 3,6 MPa, geniş konsolun 3,9''u; serbest kenarda 0,15). 1 Aralık''ta parçanın içindeki sıcaklık alanı da: malzemesi ve biçimi isteyen parça kendi katısı üstünde hücre ızgarası (kanat sönümüne göre, en çok 128 hücre); ısı geldiği hücreden girer, her bağlantı oturduğu hücrenin sıcaklığıyla zayıflar; render alanı hücre hücre kaydeder (bloğa tutturulan alüminyum çubuk kanat profiline 0,002 içinde). 1 Aralık''ta render''ın gerçek havası uçanla giden kutuda: kendi boyunun üç katından çok yol alan ve dağılmayan topluluk (kalkan uçak) bütün yolunu kaplayan kutu yerine çevresindeki kutuda çözülüyor; kutu onunla hücre hücre kayıyor, hava dünyada yerinde kalıyor (Lbm3D.Shift). PS5 uçağının 7 s''lik uçuşu 42 m''lik kutuda 19 cm hücreye düşüyordu; atılmış planörde hücre 34 mm''den 22 mm''ye indi. Kalan: devre parçalarının, motorların ve esnek gövdelerin içindeki alan; pervane izinin zemine çarpıp diske geri döndüğü yakın yerde havanın kararlılığı. 1 Aralık: pervaneler havaya itki diski olarak veriliyor (90 m/s''lik uçlar adımı belirleyip havayı taşırıyordu), içeri akan yüzler dıştaki durgun havadan besleniyor (0,5 s düşen 40 mm''lik blok artık iki kutuda da kararlı, sürüklemesi formülün %10 içinde), taşma görülünce taşmaya başlamış kareler atılıyor; PS5 uçağının 7 s''lik uçuşu 211 sağlam kareyle, 5,9 cm hücrede çözülüyor.'
+    alan: Render
+    oncelik: P3
+    durum: kismen
+    tarih: 2026-12-01
+    eski: render analizlerinin fizik tabanı
+    not: '0.9''dan taşındı: kalan üç parça (plakanın hücre gerilmesi, parçanın içindeki sıcaklık alanı, radyo bağlantılarının görünümde çizimi) 0.10''un render hedefiyle. 0.10''dan taşındı: plakanın hücre gerilmesi ve parçanın içindeki sıcaklık alanı 0.10''da bitti; kalan iki fizik parçası (alanın devre parçalarına, motorlara ve esnek gövdelere genişlemesi, pervane izinin zemine çarptığı yakın yerde havanın kararlılığı) çözücülerin sınırını genişletme işi, 0.12''nin fizik derinliği hedefiyle. Radyo bağlantılarının görünümde çizimi render penceresinin bir türü: r-cesit-2 ile 0.11''de.'
+  - id: cf-enerji-defteri
+    baslik: Çoklu fizik çekirdeği; çözücüler arası enerji defteri
+    ayrinti: 'Çözücüler ayrı ayrı (COMSOL''un "ayrık" yaklaşımı gibi) adım atıyor; aralarındaki her bağ kendi kodunda: motorun elektrik gücü mile, direncin gücü gövdesinin ısısına, temas işi iki yüzeyin ısısına, emniyet valfinden dönen güç yağa, kompresörün motoru devreye. Hiçbiri ortak bir defterde değil, bu yüzden bir bağın eksik ya da çift sayılması ancak tek tek ölçülerek bulunuyor (buhar dengesi ve temas ısısı böyle bulundu). Yapılacak: Simscape''in güç korunumlu bağlantı fikri bir denetim katmanı olarak: her bağ bir hesaptan ötekine geçen enerjiyi (geçen × karşısındaki büyüklük: akım × gerilim, tork × açısal hız, debi × basınç, ısı akısı) adım adım yazar; her alanın tuttuğu enerji (kinetik, potansiyel, ısıl, kimyasal, basınçlı gaz, elektriksel) ve hesaplar arası akışlar toplanır; açıkta kalan (dengenin farkı) her koşuda raporlanır. API: energy.balance; render''da Enerji sekmesinde alanlar arası akış şeması. Bitti: örnek dünyaların hepsinde 10 s''de açıkta kalan enerji toplam akışın %1''inin altında ve bir bağ kapatılınca test onu yakalıyor.'
+    alan: Fizik
+    oncelik: P1
+    durum: bitti
+    tarih: 2026-12-02
+    not: '2 Aralık: çekirdek ve bağlar bitti. Sekiz hesap (elektrik, mekanik, ısıl, kimyasal, buhar, akışkan, esneklik, oda); pillerin, beslemelerin, parça ve motor kayıplarının, kabloların, motor, servo ve step milinin, eklemlerin (sürücü, sürtünme, yay, uç durak, tutuş), havanın, kanatların, pervanelerin, bantların, gaz itkisinin ve giden yakıtın, silindirlerin, sıvının, kabloların çekişinin, temasların (sürtünme, yuvarlanma, çarpma), havaya giden ısının, buharlaşmanın yazdığı yerler. Bütün örnek dünyalar 10 s''de taşınan enerjinin %1''inden az açık veriyor (EnergyLedgerTests), su roketi hariç: burnunun üstüne sert inişte temas çözücüsü çarpmanın ısısından 8,6 J fazla alıyor (%1,05). Kök: çarpma ısısı formülü hızlı eğik çarpmada kayıyor (20° yatık PET silindir 16 ve 25 m/s''de yitirdiği hareketten %6 fazla ısı yazıyor; dik ya da 8 m/s altı %1 içinde): ayrı bir fizik işi, temasın ısısını çözümün kendi enerji değişiminden almak. Defterin bulduğu dokuz hata düzeltildi (beslemenin gücü kendi parçasını ısıtıyordu, ESP32 ve WS2812 ısıtmıyordu, step sürücüsünün R_on·i² yoktan geliyordu, regülatörün boş akımı, servonun sabit %85''i, yatak ısısı, yuvarlanma direnci, sıvının başlangıç ısısı, buharın götürdüğü ısı). Kalan: energy.balance API''si, render''ın Enerji sekmesi ve bir bağ kapatılınca yakalayan test (test oturumu). 2 Aralık, bitti (Side chat): çarpmanın ısısı artık itkilerin çözümün başındaki ve sonundaki hareketin ortalaması üzerinden işi, −½·P·(v₀ + v₁), sürtünmesi de (20° yatık PET silindirin 16 ve 25 m/s''deki 9,1 ve 7,9 J''lük fazlası 0,04 J''e indi); defter iki hata daha buldu: takla atan gövdenin örtük jiroskopik adımı enerjisini eritiyordu (70 rad/s''de 6,5 W) ve rijit eklemli bir gövde yerden tek başına seküp eklemine çarpıyor, eklemin bu ani durdurması ölçülmüyordu (su roketinin burun konisi: 19,1 J''lük inişin 8,2 J''ü; çarpılan eklem artık itkisi × hızlarının ortalamasıyla ölçülüyor). Su roketi %0,05''e indi; bütün örnek dünyalar istisnasız %1 içinde, bitti ölçütü tuttu. Çizilmiş akış şeması d6-7''de sürüyor.'
   - id: cf-pil-sicaklik
     baslik: Pilin iç direnci ve kapasitesi sıcaklığa bağlı
     ayrinti: 'Ölçüldü (2 Aralık): 18650 hücre 2 Ω yükte −10, 25 ve 45 °C ortamda aynı iç direnci (0,050 Ω) ve aynı uç gerilimini (4,0967 V) veriyor; hücre sıcaklığı ortamı izliyor ama yalnız termal kaçakta kullanılıyor. Gerçek Li-ion hücrede doğru akım direnci 0 °C''de iki, −10 °C''de üç-dört katına çıkar (Arrhenius, Ea ≈ 20–35 kJ/mol), kullanılabilir kapasite −10 °C''de %20–30 düşer; alkalin pilde fark daha büyük. Yapılacak: kimyaya göre tabloyla R_iç(T) ve kapasite(T), hücrenin kendi sıcaklığıyla; soğuk bir drone paketi çökmeli, ısınıp toparlanmalı. Bitti: üç sıcaklıkta yayımlanmış hücre eğrileriyle karşılaştırma testi.'
@@ -2884,6 +3621,21 @@ asamalar:
     tarih: 2026-12-02
     kanit: CoreSim/src/RobotTwin.CoreSim/Mechanics/PhysicsScene.cs (ContactLoss); Sandbox/WorldPhysics.Thermal.cs (ContactHeatSplit); ContactHeatTests.cs; 03-isi.md
     not: '2 Aralık: temasın kaymadaki kinetik sürtünmesi ve çarpmanın esnek olmayan payı (½·m·(1 − e²)·v²) iki yüzeyi değdikleri hücrede ısıtıyor, ısıl efüzyonlarına (√(kρc)) göre bölünerek; zeminin payı zemine. 30° çelik rampada kayan blok: kaybettiği enerji 3,9709 J, ısı 3,9709 J; duruncaya kayan kutu 4,5 J''ye 4,4967 J; sekme ½mv²(1 − e²)''nin %0,06 içinde; duran kutu ısı üretmiyor.'
+  - id: cf-manyetik
+    baslik: Manyetik kuvvet; solenoid, elektromıknatıs ve mıknatıs
+    ayrinti: 'Dünyada hiçbir manyetik kuvvet yok: solenoid pistonu, elektromıknatıs, çeliği tutan mıknatıs ve rölenin armatürü mekanik olarak çalışmıyor. Yapılacak: bobinin direnci ve endüktansı devreden, pistona kuvvet ∝ (N·I)²·dL/dx; mıknatısın ve elektromıknatısın çekmesi aralığa göre. Bitti: bir solenoidin kuvvet–strok eğrisi ile bir mıknatısın çekme–aralık eğrisi veri sayfasıyla %10 içinde.'
+    alan: Fizik
+    oncelik: P2
+    durum: yapilacak
+    tarih: 2026-12-02
+  - id: cf-aktuator
+    baslik: Çift yönlü eyleyiciler; ısıtıcı, Peltier, fan, sıvı pompası, selenoid valf
+    ayrinti: 'parts.list''te ısıtıcı kartuş ya da ısıtıcı ped (elektrik → ısı), Peltier modülü (elektrik ↔ ısı: Seebeck, Peltier ve Joule birlikte), fan (elektrik → hava akışı → zorlanmış taşınım; pervane izinin yolu var, fan onu kapatır), sıvı pompası ve selenoid valf (elektrik → sıvı debisi) yok. Bitti: her biri devreden akım çekiyor ve etkisi dünyada ölçülüyor (bir Peltier''in ΔT–akım eğrisi, bir fanın parçayı soğutması veri sayfasıyla). 2 Aralık, ilk adım: ısıtıcı (kartuş 12/24 V 40 W, silikon ped 12 V 10 W; gücü gövdesinde ısı, ısı yolu yalnız bacakları, bloksuz kartuş gerçeği gibi kaçar) ve Peltier modülü (TEC1-12706/12703; Analog/Devices/Peltier.cs, S, R, K veri sayfasından; 12 V''ta 6,2 A, ΔT = 0''da 51 W pompalar, Qmax 50 W). Kalan: Peltier yüzlerinin dünyanın ısı ağına bağlanması (Side chat), fan, sıvı pompası ve selenoid valf.'
+    alan: Fizik
+    oncelik: P2
+    durum: kismen
+    tarih: 2026-12-02
+    kanit: HeaterPeltierTests; Analog/Devices/Peltier.cs; Design/StandardParts.cs (heater, peltier)
   - id: cf-parca-boyutu
     baslik: Dünyadaki elektronik parçanın gövdesi paketinden
     ayrinti: 'Ölçüldü (2 Aralık): res-10R-2W dünyada 30×20×12 mm, 10 g''lık bir kutu; gerçek 2 W''lık direnç yaklaşık Ø5×15 mm ve 1 g. Elemanı gövdenin ısıl düğümüne bağlı (sabit fark 14–17 K, kararlı durumda eleman 40 K/W, gövde 24 K/W: gerçekçi), ama gövdenin zaman sabiti ~400 s (gerçekte 60–100 s). Dış incelemenin 86,8 °C''ye 26,9 °C farkı bu gecikmeden. Yapılacak: dünyadaki gövdenin boyutu ve kütlesi parçanın paketinden; diğer parçalar da taranacak. 2 Aralık: paket tablosu (ApproximateGeometry.PackageBody): AXIAL-300/400/500/600/800 (¼ … 2 W metal film), DO35, DO41, R0603/0805/1206, TO92, TO220, LED 3/5 mm, DIP-n, dipped seramik ve CP-çap elektrolitik; her biri çizimdeki boyutu ve olağan kütlesiyle, Assumed değil. 2 W direnç artık 15×5 mm, 1,1 g: 0,845 W''ta kararlı yükselme 35,8 K (≈42 K/W) ve zaman sabiti ≈60 s (önce ~400 s). Bilinmeyen paket yedek kutuda kalır (Side chat''in yedek kutu kuralı).'
@@ -2908,847 +3660,6 @@ asamalar:
     durum: bitti
     tarih: 2026-12-02
     kanit: ActuatorStateTests (ARoverTurnsAtTheAskedRateAndItsWheelMotorsSayHowTheyRun); Automation/VehicleRunner.cs
-- id: s013
-  surum: '0.13'
-  ad: Performans ve donanım
-  hedef: Bilgisayarın bütün çekirdeklerini, vektör komutlarını ve GPU'yu kullanmak; işleri mantıksal parçalara ayırmak.
-  bitti_olcutu: Katı cisim, devre ve firmware ağırlıklı dünyalar 4 çekirdekte en az 2,5 kat hızlanıyor; arayüz simülasyonu hiç bekletmiyor.
-  maddeler:
-  - id: r-isi-2
-    baslik: Isı ve akış görünümünün ikinci adımı
-    ayrinti: 'Sahnede ısı kamerası kipinde her parçanın en sıcak noktası °C etiketiyle; ısı haritasında bölge kutusu (en düşük, en yüksek, ortalama); gerilme ve ısı alanlarının üstünde ağ kenarları (sonlu eleman ağı) ve hava kafesinin hücreleri; parçanın içinden kesit düzlemi (fiziğin parça içi sıcaklık alanıyla); sıvıda ve havada akış alanının kesitte renklenmesi; ısı haritasının zamanla filmi.'
-    alan: Render
-    oncelik: P2
-    durum: yapilacak
-    not: '0.11''den taşındı (2 Aralık): başlanmadı; 0.11 proje yapısı ve arayüz işleriyle doldu. Isı kamerasının etiketleri, kesit düzlemi ve ısı filmi render penceresinin türleri, r-cesit-2 ile birlikte. 0.12''den taşındı (2 Aralık): başlanmadı; render penceresinin öteki türleriyle (r-cesit-2, r-esdeger) birlikte.'
-  - id: l6
-    baslik: Robot kendi belgesi, proje bir klasör
-    ayrinti: Montaj bugün sahibi olan projenin dosyasında; birden çok proje aldığı için kendi belgesi olmalı.
-    alan: Proje yapısı
-    oncelik: P1
-    durum: yapilacak
-    kaynak: L6
-    dis: '16.8'
-    not: '0.11''den taşındı (2 Aralık): robotlar dünyaya projelerine bağlı konuyor ve güncelleniyor (WorldRobots); robotun kendi belgesi ve projenin klasör olması dosya biçimini değiştirir, eski projelerin geçişiyle birlikte yapılacak. 0.12''den taşındı (2 Aralık): başlanmadı; dosya biçimini değiştiren iş, eski projelerin geçişiyle tek seferde yapılacak.'
-  - id: l4-l5
-    baslik: Parça dünyaya eklemleriyle, canlı bağlarla
-    ayrinti: Bugün parça dünyaya yalnız tek gövde olarak ve elle yeniden gönderilerek gidiyor.
-    alan: Proje yapısı
-    oncelik: P2
-    durum: yapilacak
-    kaynak: L4
-    not: '0.11''den taşındı (2 Aralık): başlanmadı; parçanın dünyaya eklemleri ve canlı bağlarıyla gitmesi 0.11''in robot bağlarının (WorldRobots: kaynağın özeti, güncelleme, değiştirilen değerler) üstüne kurulacak. 0.12''den taşındı (2 Aralık): başlanmadı; robotun kendi belgesinin (l6) üstüne kurulacak.'
-  - id: robot-test
-    baslik: Montaj ve Dünya tek editörde
-    ayrinti: Robot ve Test sahnesi; üç 3B editörde aynı gezinme, yön küpü ve panel adları.
-    alan: Proje yapısı
-    oncelik: P1
-    durum: yapilacak
-    kaynak: '8.3'
-    not: '0.11''den taşındı (2 Aralık): başlanmadı; Montaj ile Dünya''nın tek editörde birleşmesi ortak editör özelliklerinin (dönüştürme araçları, sahne ağacı, bileşen denetçisi) üstüne kurulacak büyük bir sayfa işi. 0.12''den taşındı (2 Aralık): ortak editör özellikleri 0.12''de büyüdü (pasta menü, seçim fırçası, seçimin yanındaki araç çubuğu, menüyü özelleştirmek); Montaj ile Dünya''nın tek editörde birleşmesi başlanmadı.'
-  - id: k16
-    baslik: Denetçi yerinde güncellensin
-    ayrinti: Her alan değişikliği bütün denetçiyi ve 3B sahneyi yeniden kuruyor; Tab'la geçince odak kayboluyor.
-    alan: Dünya
-    oncelik: P1
-    durum: kismen
-    kaynak: K16
-    dis: 13.5, 13.12
-    tarih: 2026-12-02
-    kanit: Studio/RobotWin.Studio/Pages/WorldPage.xaml.cs (BuildInspector, InspectorFields, SnapshotInspectorTab, Refresh); World/WorldScene.Cables.cs (ShapeSignature); Pages/WorldPage.SceneTree.cs (SceneTreeSignature); --bench düzenleme satırı
-    not: '2 Aralık, ilk adım: aynı nesne için yeniden kurulan denetçi kaydırmasını ve klavyenin bulunduğu alanı koruyor; değer yazılıp Tab''a basılınca odak bir sonraki alana geçiyor (--fault inspector-tab ile denetleniyor). Kalan: alan değişikliğinde denetçiyi ve 3B sahneyi baştan kurmadan yalnız değişeni güncellemek. 0.11''den taşındı (2 Aralık): Tab ile alandan alana geçiş ve kaydırmanın korunması bitti; kalan bir alan değişince denetçiyi ve sahneyi baştan kurmadan yalnız değişeni güncellemek. 2 Aralık: bir düzenleme sahnenin kablo yerleşimini (her düzenlemede bütün dünyanın fiziği kurulup gevşetiliyordu) parçaların şekli değişmedikçe koruyor, taşınan parçada kabloları bıraktıkları yerden seriyor; sahne ağacı satırlarının gösterdiği değişmedikçe baştan kurulmuyor. ×4 şablonlarda bir düzenleme: fabrika hücresi 1223 → 45 ms, çizgi izleyen 374 → 46 ms, arazi parkuru 401 → 68 ms. Kalan: nesne modellerinin önbelleği (sahne 39–63 ms). 0.12''den taşındı (2 Aralık): bir düzenlemede denetçi ve sahne ağacı yalnız değişeni kuruyor, kablolar yerleşimini koruyor (fabrika hücresi ×4 1223 → 45 ms); kalan nesne modellerinin önbelleği (sahnenin kalan 39–63 ms''si).'
-  - id: araclar
-    baslik: Sayfa başına tek araç çubuğu
-    ayrinti: PCB'de dört grupta yaklaşık 42 etiketsiz simge; Devre'de iki ayrı şerit. Seyrek işler bağlam menüsüne ve komut paletine.
-    alan: Arayüz
-    oncelik: P2
-    durum: yapilacak
-    kaynak: '11'
-    not: '0.11''den taşındı (2 Aralık): araç çubuklarında yazılar ve çalışma alanları bitti; sayfa başına tek araç çubuğu sayfaların düzenini değiştirdiğinden büyük sınıfların bölünmesiyle (siniflar) birlikte. 0.12''den taşındı (2 Aralık): başlanmadı; büyük sınıfların bölünmesiyle (siniflar) birlikte.'
-  - id: cok-kart
-    baslik: Çok kartlı proje
-    ayrinti: Bir şemadan birden çok kart, kartlar arası kablo demeti ve konnektörler, kartlar arası ERC.
-    alan: Devre ve PCB
-    oncelik: P2
-    durum: yapilacak
-    kaynak: '9.3'
-    not: '0.11''den taşındı (2 Aralık): başlanmadı; birden çok robot bir dünyada kendi koduyla koşuyor, bir şemadan birden çok kart devre ve PCB modelinin işi. 0.12''den taşındı (2 Aralık): başlanmadı; robotun kendi belgesi (l6) ve proje gezgini (l11) gelince.'
-  - id: olcum-grafigi
-    baslik: Ölçüm grafiği
-    ayrinti: Kanal → süzgeç, fark, integral, RMS, FFT, eşik → osiloskop izi, CSV, deney ölçütü, kabul ölçütü. Osiloskobun iki kanallı matematiği ve deneyin tek kanallı ölçütü bu düğüm editöründe birleşir; başsız deney ve AI aynı dosyayı kullanır.
-    alan: Deneyler
-    oncelik: P2
-    durum: yapilacak
-    baglanti: /yol-haritasi/arayuz/#dugum
-    not: '0.11''den taşındı (2 Aralık): başlanmadı; ölçü aletlerinin ortak grafiğiyle (d7-8) birlikte. 0.12''den taşındı (2 Aralık): başlanmadı; ortak grafiğin (d7-8) geçici analizi almasıyla birlikte.'
-  - id: plc-fbd
-    baslik: PLC'de fonksiyon blok diyagramı (FBD)
-    ayrinti: IEC 61131-3'ün grafik dili; bugün Yapısal Metin ve merdiven var. Var olan bloklarla (TON, TOF, TP, CTU, R_TRIG, SR, SEL, LIMIT…) bir düğüm editörü; ağ Yapısal Metne derlenir, çalışırken bağlarda canlı değer.
-    alan: PLC ve makineler
-    oncelik: P2
-    durum: yapilacak
-    baglanti: /yol-haritasi/arayuz/#dugum
-    not: '0.11''den taşındı (2 Aralık): başlanmadı; PLC editörünün merdiven ve ST''den sonraki dili. 0.12''den taşındı (2 Aralık): başlanmadı; merdiven ve ST''nin ortak çalışma zamanının üstüne üçüncü dil.'
-  - id: siniflar
-    baslik: Büyük sınıfların bölünmesi
-    ayrinti: WorldPage, PcbPage, BoardCanvas, MainWindow ve SchematicPage; ortak iletişim kutusu tabanı, tek düzenleme işlemi yardımcısı.
-    alan: Arayüz
-    oncelik: P3
-    durum: yapilacak
-    not: '0.11''den taşındı (2 Aralık): 0.11''in yeni işleri ayrı dosyalarda (WorldPage.Robots, AddSearch, Scatter, ToolbarLabels, NumberScrub); var olan büyük sınıfların bölünmesi sürüyor. 0.12''den taşındı (2 Aralık): 0.12''nin yeni işleri ayrı dosyalarda (WorldScene.Regions, MiniBar, SelectBrush, Brushes, JointHighlight; WorldPage.HeatLinks; Shell/PieMenu, MenuCustom, Tips); var olan büyük sınıfların bölünmesi sürüyor.'
-  - id: ui-segment
-    baslik: Kısa seçenekler için bölmeli düğme
-    ayrinti: 67 radyo düğmesi ve 2–3 seçenekli açılır listeler yerine tek bakışta görülen bölmeli düğme (örneğin Kartta / Kart dışı).
-    alan: Arayüz
-    oncelik: P2
-    durum: kismen
-    kaynak: '15.1'
-    tarih: 2026-12-02
-    kanit: Studio/RobotWin.Studio/Theme/Segmented.cs, Studio/RobotWin.Studio/Pages/WorldPage.xaml.cs, Studio/RobotWin.Studio/Pages/SchematicPage.xaml.cs
-    not: '2 Aralık, ilk adım: Theme/Segmented bölmeli düğmesi; Dünya ve Devre denetçisinde parçaların iki ya da üç kısa seçenekli parametreleri (USB-C şarj kablosu: Hayır | Evet | Kablo gibi) açılır liste yerine yan yana; engel serpme türü de. Kodun sözcükleri olan seçenekler (cable, auto, none, on/off) Türkçe ve İngilizce okunuyor. Kalan: uygulamadaki radyo düğmesi gruplarının ve öteki iki-üç seçenekli listelerin çevrilmesi. 0.11''den taşındı (2 Aralık): Dünya ve şema denetçisinin kısa seçenekleri bölmeli düğme oldu; kalan radyo düğmesi grupları ve öteki iki-üç seçenekli listeler. 0.12''den taşındı (2 Aralık): kütle özelliklerinin ekseni bölmeli düğme oldu; kalan radyo düğmesi grupları ve öteki iki-üç seçenekli listeler.'
-  - id: ui-geri-al
-    baslik: Onay yerine geri alınabilir işlem
-    ayrinti: 92 engelleyici iletişim kutusu var. Silme gibi işler hemen yapılsın ve bir bildirim "Geri al" sunsun; onay yalnız geri dönüşü olmayan işlerde (diskten silme).
-    alan: Arayüz
-    oncelik: P1
-    durum: bitti
-    kaynak: '15.1'
-    tarih: 2026-12-02
-    kanit: Studio/RobotWin.Studio/Shell/Workspace.cs (OfferUndo, OfferWorldUndo); Pages/CodePage.xaml.cs (OnTemplate, UploadTo); Pages/CodeWorkspace.cs (BoardCode.Keep, Restore); MainWindow.Versions.cs (RestoreVersion); Libraries/LibraryManagerWindow.cs; Studio/RobotWin.Studio.Tests/BoardCodeUndoTests.cs
-    not: 'Devrede ve PCB''de silme bildirimiyle Geri al sunar (değişiklik hâlâ sonuncuysa geri alır, ardından başka değişiklik geldiyse söyler); çalışma alanını silmek ve projeyi Montaj''dan çıkarmak artık sormadan yapılır, bildirim geri alır. Diskten silme ve kütüphane kaldırma (klasörü siler) onayla kalır. Kalan: öteki onay kutularının gözden geçirilmesi. 0.11''den taşındı (2 Aralık): silme ve çıkarma soruları Geri al''lı bildirim oldu; kalan öteki onay kutularının gözden geçirilmesi. 2 Aralık: üç soru daha geri alınabilir işlem oldu: kod şablonu açık dosyaya hemen yükleniyor, bildirimin Geri al''ı dosyanın kodunu geri koyuyor; kaydedilmemiş değişikliği olmayan bir dosyanın eski sürümü sormadan geri yükleniyor, Geri al yerine geçtiği hâli yazıyor; kütüphane yöneticisinde kütüphane kapatmak sormuyor (anahtarı geri açar, durum satırı açık projede bekleyen parça sayısını söyler). Kalan: karta başka klasörün kodunu yükleme sorusu (kartın derlenmiş kodunu da geri getirmek gerekir). 0.12''den taşındı (2 Aralık): silme, çıkarma, şablon, sürüm geri yükleme ve kütüphane kapatma soruları Geri al''lı bildirim; kalan karta başka klasörün kodunu yükleme sorusu (kartın derlenmiş kodunu da geri getirmek gerekiyor). 2 Aralık: son soru da gitti. Karta başka klasörün kodunu yüklemek sormuyor; kod hemen yüklenir, bildirimin Geri al''ı kartın önceki kodunu dosyaları ve derlemesiyle (HEX, derlendiği özet, araç zinciri) geri getirip yeniden çalıştırır; kartın kodu o arada değiştiyse geri almaz (BoardCodeUndoTests).'
-  - id: d7-8
-    baslik: Bode, geçici, AC ve DC analizleri için ortak grafik
-    ayrinti: Osiloskop (geçici), frekans cevabı (Bode, AC), multimetre (DC) ayrı sekmelerde; ortak grafik ve DC tarama yok. INCELEME 11'deki gruplamayla.
-    alan: Devre ve PCB
-    oncelik: P2
-    durum: kismen
-    dis: '7.8'
-    kanit: docs/kullanim/08-olcu-aletleri.md:7, 73, 139; INCELEME 11. bölüm (Devre)
-    not: '0.11''den taşındı (2 Aralık): kalan geçici, AC ve DC analizlerinin ortak grafiği ve DC tarama. 2 Aralık: DC tarama yapıldı (SPICE .DC): devre sayfasında DC tarama sekmesi ve circuit.dc_sweep; bir gerilim kaynağı adım adım, her adımda çalışma noktası, seçili ağların gerilimi ve kaynağın akımı ortak grafikte (LinePlot: yakınlaştırma, A/B imleçleri, ikinci birim sağ eksende); parçalar yol boyunca hasar görmez (Analog/DcSweep.cs, DcSweepTests: 1 kΩ arkasındaki 1N4148 4,34 mA''de 0,657 V, 0,3 V''ta 1,6 µA). Bode, frekans cevabı ve DC tarama aynı grafik bileşenini kullanıyor. Kalan: geçici analizin (osiloskop kaydı) da bu ortak grafikte açılması ve parça değeri taraması (direnç, potansiyometre konumu). 0.12''den taşındı (2 Aralık): Bode, frekans cevabı ve DC tarama ortak grafikte; kalan geçici analizin bu grafikte açılması ve parça değeri taraması.'
-  - id: d14-1
-    baslik: Tutarlı renk, ikon, yazı ve boşluk sistemi
-    ayrinti: Renk, yazı boyu ve köşe tokenları, ikon hizası denetimi (AlignAudit) var; boşluk/aralık tokenı yok, token_scan'e göre 55 sabit renk/boyut yeri kalıyor
-    alan: Arayüz
-    oncelik: P1
-    durum: kismen
-    dis: '14.1'
-    tarih: 2026-12-02
-    kanit: Studio/RobotWin.Studio/Theme/Tokens.xaml (S.*, Pad.*, Gap.*), tools/scripts/token_scan.py, Studio/RobotWin.Studio/Shell/StageColors.cs, tools/tokens/baseline.json
-    not: '2 Aralık: boşluk tokenları eklendi (4 px adımlı S.XS–S.XL, Pad.Panel, Pad.Card, Gap.Row, Gap.Section); Dünya denetçisinin dolgusu ve kart başlıklarının aralığı onlardan. token_scan''e göre sabit renk ya da boyut kullanan yer 55''ten 53''e indi. Kalan: o 53 yer ve sayfaların sabit kenar boşluklarının tokenlara taşınması. 0.11''den taşındı (2 Aralık): renk ve boşluk tokenları bitti; kalan token_scan''in saydığı 53 yer ve sayfaların sabit kenar boşlukları. 0.12''den taşındı (2 Aralık): 0.12''nin yeni arayüzü tokenlarla yazıldı, sabit değer sayısı artmadı; kalan token_scan''in saydığı 53 yer ve sayfaların sabit kenar boşlukları. 2 Aralık: token_scan''in saydığı 53 yerin hepsi bitti (tarama 0 yer). Editörlerin kendi renkleri tek yerde (Shell/StageColors.cs; ray, Dünya sahne ağacının türleri, Dünya ve Montaj vurgusu); PLC merdiveninde enerjili basamak ve sahne ağacında kablo temanın tokenlarıyla; teknik renkler (analiz renk haritaları, sensörün kendi resmi, fotoğraf üstündeki etiket, baskı, prob izleri, kare süresi göstergesi) satırında [palette] ve nedeniyle işaretli, tarama onları atlar. Kalan sayfaların sabit kenar boşluklarının tokenlara taşınması.'
-  - id: d16-9
-    baslik: Git ile uyumlu proje farkı karşılaştırması
-    ayrinti: Dosyalar ZIP, git'te ikili görünüyor; fark görünümü yok. Önceki sürümü geri yükleme ve varyant karşılaştırması var
-    alan: Dosya ve veri
-    oncelik: P2
-    durum: kismen
-    tarih: 2026-12-01
-    kanit: CoreSim/src/RobotTwin.CoreSim/Formats/ProjectDiff.cs, docs/en/guide/10-faq.md (git)
-    dis: '16.9'
-    kanit: CoreSim/src/RobotTwin.CoreSim/Formats/RobotWinFiles.cs:15-18 (ZIP kap)
-    not: 'Git''te: RobotWin.Headless --textconv bir .rwproj, .rwworld ya da .rwanalysis''i kararlı metne çevirir (içindeki her dosya adına göre, JSON girintili, kayıt zamanı dışarıda, ikililer boyut ve SHA-256 olarak); .gitattributes ve git config ile git diff değişen satırları gösterir. --diff ESKI YENI ve API''de project.diff değişikliği projenin sözleriyle verir (parça, değer, ağın pinleri, kartın kodu; dünyada nesneler ve kablolar). Kalan: uygulamada iki sürümü yan yana gösteren fark görünümü (0.15''in sürüm geçmişiyle). 0.11''den taşındı (2 Aralık): projeler git''te okunur fark veriyor; kalan uygulamada iki sürümü yan yana gösteren fark görünümü (0.15''in sürüm geçmişiyle). 0.12''den taşındı (2 Aralık): kalan uygulamada iki sürümü yan yana gösteren fark görünümü, 0.15''in sürüm geçmişiyle.'
-  - id: r-esdeger
-    baslik: Alanların kesiti ve eş değer yüzeyi
-    ayrinti: Sıcaklık, gerilme ve buhar yoğunluğu alanlarında bir kesit düzlemi ve eş değer (izo) yüzeyi; buhar yoğunluğunun da ortak renk ölçeğine bağlanması.
-    alan: Render
-    oncelik: P2
-    durum: yapilacak
-    not: '0.11''den taşındı (2 Aralık): başlanmadı; render türleriyle (r-cesit-2, r-isi-2) birlikte. 0.12''den taşındı (2 Aralık): başlanmadı; render türleriyle (r-cesit-2, r-isi-2) birlikte.'
-  - id: calisma
-    baslik: Analiz bir pencere değil, bir belge
-    ayrinti: Render penceresi kaydedilen ve yeniden koşulabilen bir "Çalışma" belgesine dönüşsün.
-    alan: Render
-    oncelik: P2
-    durum: yapilacak
-    kaynak: U12
-    eski: pencerenin arayüzü ve kullanımı baştan
-    not: '0.9''dan taşındı; render sırası (birden çok render arka arkaya) ve pencerenin ortak panel sistemine (U12) alınması da bu maddede. 0.11''den taşındı (2 Aralık): başlanmadı; analizin belge olması proje haritasının gezgin paneliyle (l11) birlikte. 0.12''den taşındı (2 Aralık): başlanmadı; proje gezginiyle (l11) birlikte.'
-  - id: api-fis
-    baslik: Fiş konumları CoreSim'de
-    ayrinti: Windows'ta geometri dosyası üretme zorunluluğu kalkar; Linux'ta da tam kablo fiziği.
-    alan: API ve Headless
-    oncelik: P1
-    durum: yapilacak
-    kaynak: H11
-    tarih: 2026-12-02
-    not: '0.10''dan taşındı: fiş ve bağlantı noktalarını parçaların 3B modelinden çekirdekte okumak parça ve proje modelinin işi; 0.11''in kopyalar yerine bağlantılar hedefiyle. 0.11''den taşındı (2 Aralık): fiş konumlarının çekirdeğe geçmesi parça modelinin işi; api-sablon''un kalan 14 şablonu onu bekliyor. 2 Aralık, plan (Side chat): pinler Models3D''deki yordamsal üreticilerden (ModelKit Template().Anchors, ComponentModels.MapPins, BoardModels.ConnectorAnchors) geliyor; World/*Models.cs yalnız taşıyor. Aşama 1: çekirdekte footprint pedlerinden ve paket yüksekliğinden pin konumları (başsız koşu geometri dosyası yokken bunu kullanır, uygulama kendi kesin konumlarını korur). Aşama 2: üreticilerin pin bölümünü şablon şablon çekirdeğe taşımak. Side chat sivi-baglasim''den sonra başlıyor; o sırada World/ObjectModels, CellModels, MotionModels, PowerModels, RadioModels ve SenseModels''e yalnız o dokunur. 0.12''den taşındı (2 Aralık): planı yazıldı (aşama 1 fiş konumları çekirdekte footprint pedlerinden, uygulama kendi kesin konumlarını korur; aşama 2 üreticilerin pin bölümü şablon şablon); Side chat sıvı-gövde bağlaşımından sonra başlıyor.'
-  - id: api-sablon
-    baslik: Bütün dünya şablonları API'den adıyla
-    ayrinti: 'Başsız sürüm 4 örneği adıyla açabiliyordu. 1 Aralık''ta çekirdeğin kurduğu 27 hazır dünya ve boş atölye uygulamadaki adlarıyla açılıyor (world.load {example}, --example; hello listeler; her biri testte yüklenip çalışıyor: Sandbox/WorldCatalog). Kalan 14 şablonun yerleşimi bir parçanın 3B modelinden okunuyor ya da uygulamada kurulu (sonar, mekanum, pervane standı, sensör gezgini, arazi …); bunlar fiş ve bağlantı noktaları çekirdeğe geçince (api-fis) gelir, yüklenince "yalnız uygulamada" der.'
-    alan: API ve Headless
-    oncelik: P2
-    durum: kismen
-    tarih: 2026-12-01
-    not: '0.10''dan taşındı: kalan 14 şablon fiş konumlarını bekliyor (api-fis); onunla birlikte 0.11''de. 0.11''den taşındı (2 Aralık): kalan 14 şablon fiş konumlarını (api-fis) bekliyor. 0.12''den taşındı (2 Aralık): kalan 14 şablon fiş konumlarını (api-fis) bekliyor.'
-  - id: d12-6
-    baslik: Dünya, devre, PCB, CAD ve montajın API'den kurulması
-    ayrinti: 'Dünya JSON''dan yüklenip kaydediliyor, engel ve sanal sensör eklenebiliyor. 1 Aralık''ta dünya API''den kuruluyor: world.edit parça ve gövde ekler, taşır, ayarlar, siler, kablo bağlar ve söker (hep ya da hiç), parts.list eklenebilenleri pinleriyle verir, boş atölye (example: empty) başlangıç olur. Devre de API''den kuruluyor: circuit.new ve circuit.edit parça ekler, pinleri REF.PIN olarak birbirine ya da adlı ağa bağlar, ayarlar, siler, karta kodunu verir (hep ya da hiç; adlı iki ağı birleştirmek kısa devre diye reddedilir), circuit.netlist her pinin ağını, boşta kalanları ve elektrik kuralı denetimini verir, circuit.run taslağı simülasyon olarak yükler, circuit.save uygulamanın açtığı .rwproj yazar; MCP''de build_circuit ve run_circuit. Kalan: PCB, CAD ve montajı kurmak.'
-    alan: API ve Headless
-    oncelik: P1
-    durum: kismen
-    tarih: 2026-12-01
-    dis: '12.6'
-    kanit: docs/API.md (`world.load` ile `world_json`, `world.edit`, Building a circuit), CoreSim/tests/RobotTwin.CoreSim.Tests/ApiCircuitTests.cs
-    not: '0.10''dan taşındı: devre, PCB, CAD ve montajı API''den kurmak bu editörlerin proje modeline bağlı; 0.11''in proje yapısı hedefiyle. 0.11''den taşındı (2 Aralık): devre API''den kuruluyor (circuit.new, circuit.edit, circuit.netlist, circuit.run, circuit.save); kalan PCB, CAD ve montajı kurmak. 0.12''den taşındı (2 Aralık): devre API''den kuruluyor, dünya world.edit ile (0.12''de join ve unjoin ile parçaları bağlamak da); kalan PCB, CAD ve montajı API''den kurmak.'
-  - id: d15-8
-    baslik: Kamera kayıtları ve yüksek çözünürlüklü çıktı
-    ayrinti: Yalnız komut satırında PNG/GIF/kare çıktısı; uygulamada video, yüksek çözünürlüklü 3B görüntü ve kayıtlı kamera görünümü yok. Ekransız render (0.10) ile
-    alan: Render
-    oncelik: P2
-    durum: kismen
-    dis: '15.8'
-    kanit: docs/gelistirici/ARACLAR.md:39-40 (--snapshot GIF ve kareler)
-    not: '0.10''dan taşındı: render penceresi MP4 ve GIF dışa aktarıyor, API videoyu analysis.video ile veriyor; uygulamada canlı koşunun kaydı ve yüksek çözünürlüklü 3B görüntü arayüz işi, 0.11''in arayüz hedefiyle. 0.11''den taşındı (2 Aralık): render penceresi MP4 ve GIF, API analysis.video veriyor; kalan uygulamada canlı koşunun kaydı ve yüksek çözünürlüklü 3B görüntü. 0.12''den taşındı (2 Aralık): kalan uygulamada canlı koşunun kaydı ve yüksek çözünürlüklü 3B görüntü.'
-  - id: r-cesit-2
-    baslik: Render türlerinin ikinci adımı
-    ayrinti: 'Temas noktalarının 3B''de gösterilmesi; temasların iki örnek arasındaki tepeyi de tutması; kuvvet kaplaması ve kuvvet akışı; kinematik çalışma alanı (kolun erişebildiği hacim); pilin ısınması ve devre verimi. Render''ın HTML raporu api-rapor''da (yazdırılınca PDF). 1 Aralık''ta raporlar API''den geliyor: analysis.report, Python sim.report(), MCP analysis_report. Yorulma hasarı 3B''de: gerilme görünümünün alan seçiminde Yorulma hasarı her düğümün Miner hasarını log ölçekte boyuyor, iğne okuyor. Radyo bağlantılarının görünümde çizimi (gönderen ile alan arasında, kaybına göre; kaydı var): e-render-fizik''ten.'
-    alan: Render
-    oncelik: P2
-    durum: yapilacak
-    not: '0.10''dan taşındı: temas noktaları, kuvvet kaplaması, çalışma alanı ve pilin ısınması render penceresinin türleri; r-isi-2 ile birlikte 0.11''in arayüz hedefiyle. 0.11''den taşındı (2 Aralık): başlanmadı; render penceresinin türleri r-isi-2 ile birlikte. 0.12''den taşındı (2 Aralık): başlanmadı; render penceresinin türleri r-isi-2 ile birlikte.'
-  - id: kumas-zar
-    baslik: Kumaş ve zar modeli
-    ayrinti: 'Plaka kafesinin hücreleri düzlem içinde rijit: düzlem içi uzama ve kayma, kendine çarpma yok. Kumaş ve zar için uzama, kayma ve eğilme sertlikleri ayrı (dokuma yönleriyle); kendine ve gövdelere çarpma, sürtünme, havayla etkileşim. Dalgalanan bir bayrak ve masaya dökülen bir örtüyle doğrulanır (d2-11).'
-    alan: Fizik
-    oncelik: P2
-    durum: yapilacak
-    not: '0.12''den taşındı (2 Aralık): başlanmadı; plaka kafesine düzlem içi uzama ve kayma eklemek yeni bir esnek gövde modeli.'
-  - id: kagit-kat
-    baslik: Katlanan kâğıt
-    ayrinti: 'Kâğıt bugün esnek plaka: katlanınca geri açılır, kat izi kalmaz. Kafeste plastik mafsal (akma sınırını geçen kıvrım kalıcı kalır) ve mesh bölgeleriyle seçilen kat çizgileri. Kâğıt uçak, bir origami adımı ve düşen kâğıdın çırpınmasıyla doğrulanır (d2-11).'
-    alan: Fizik
-    oncelik: P2
-    durum: yapilacak
-    not: '0.12''den taşındı (2 Aralık): başlanmadı; mesh bölgeleri (0.12''de bitti) kat çizgisini seçmenin yolunu verdi, kalan kafeste plastik mafsal ve kalıcı kat.'
-  - id: gecerlilik
-    baslik: Model geçerlilik sınırları
-    ayrinti: Esnek levha, yüksek kütle oranları, cisim yığınları, headless kamera; her model için sınır ve ölçümle karşılaştırma.
-    alan: Fizik ve gömülü
-    oncelik: P2
-    durum: yapilacak
-    not: '0.12''den taşındı (2 Aralık): başlanmadı; her modelin sınırı ve ölçümle karşılaştırması d19-3 ile birlikte.'
-  - id: fir-sivi
-    baslik: Sıvı fırçası
-    ayrinti: Bir bölgeyi sıvıyla doldurmak ya da bir kaynak tanımlamak; bugün sıvı yalnız şablonlardan geliyor.
-    alan: Fırçalar
-    oncelik: P3
-    durum: yapilacak
-    kaynak: '15.2'
-    not: '0.12''den taşındı (2 Aralık): başlanmadı; fırçaların ortak denetimi ve seçim fırçası 0.12''de bitti, sıvı fırçası onların üstüne.'
-  - id: fir-isi
-    baslik: Isı fırçası
-    ayrinti: Yüzeylere başlangıç sıcaklığı ya da ısı kaynağı boyamak; ısıl testler için.
-    alan: Fırçalar
-    oncelik: P3
-    durum: yapilacak
-    kaynak: '15.2'
-    not: '0.12''den taşındı (2 Aralık): başlanmadı; fırçaların ortak denetiminin (fir-ortak) üstüne.'
-  - id: d2-6
-    baslik: Karmaşık mekanizmalarda biriken sayısal hata
-    ayrinti: Beş halkalı zincirde 10 s'de ayrılma 0,05 mm. Kapalı döngülü mekanizma (dört çubuk, dişli dizisi) için uzun koşu kayma ölçümü yok.
-    alan: Fizik
-    oncelik: P2
-    durum: kismen
-    dis: '2.6'
-    kanit: 12-dogrulama.md:84; 02-mekanik.md:157
-    not: '0.12''den taşındı (2 Aralık): kalan kapalı döngülü mekanizmada (dört çubuk, dişli dizisi) uzun koşu kayma ölçümü.'
-  - id: d2-7
-    baslik: Çok büyük ve çok küçük ölçeklerde fizik doğruluğu testi
-    ayrinti: Sistematik ölçek taraması yok. Mutlak eşikler (5 mm/s yapışma, 4 mm ince parça, 0,2 mm CCD) ölçekle değişmiyor; mm altı ve 10 m üstü sınanmalı.
-    alan: Fizik
-    oncelik: P2
-    durum: yapilacak
-    dis: '2.7'
-    kanit: 02-mekanik.md:39, :101; PhysicsScene.Phys.cs:179
-    not: '0.12''den taşındı (2 Aralık): başlanmadı; mm altı ve 10 m üstü ölçek taraması, mutlak eşiklerin ölçekle değişmesi.'
-  - id: d2-8
-    baslik: Statik ve dinamik sürtünme arasındaki geçiş
-    ayrinti: μs ve μk ayrı, 5 mm/s yapışma eşiği, 30 s eğim testleri var. Yapış-kay titreşimi, Stribeck eğrisi ve sıcaklıkla değişen μ yok.
-    alan: Fizik
-    oncelik: P2
-    durum: kismen
-    dis: '2.8'
-    kanit: 02-mekanik.md:39, :155; LongRestTests.cs:40-58
-    not: '0.12''den taşındı (2 Aralık): kalan yapış-kay titreşimi, Stribeck eğrisi ve sıcaklıkla değişen sürtünme katsayısı.'
-  - id: d2-9
-    baslik: Malzemeye bağlı çarpışma, deformasyon ve sönüm modelleri
-    ayrinti: Sürtünme ve sekme malzeme çiftinden geliyor. Temas deformasyonu (temas alanı) yok; esnek gövde sönümü malzemeden değil, varsayılan 0,02.
-    alan: Fizik
-    oncelik: P2
-    durum: kismen
-    dis: '2.9'
-    kanit: 02-mekanik.md:144, :154; 08-esnek-govdeler.md:15
-    not: '0.12''den taşındı (2 Aralık): malzeme çiftinin sekmesi artık ölçümlerden, seri esneklik kuralıyla (RestitutionTests); kalan temas deformasyonu (temas alanı) ve esnek gövde sönümünün varsayılan 0,02 yerine malzemeden gelmesi.'
-  - id: d2-10
-    baslik: Esnek gövdelerin katı cisimlerle etkileşimi
-    ayrinti: Parçalar katı gibi çarpışıyor, temasta alt adım inceliyor; cetvele düşen bilye ve blok testli. Mesnet, kavrama ve sürtünmeli temas sınanmadı.
-    alan: Fizik
-    oncelik: P2
-    durum: kismen
-    dis: '2.10'
-    kanit: 08-esnek-govdeler.md:3, :17; SharedPhysicsTests.cs:102; 12-dogrulama.md:60
-    not: '0.12''den taşındı (2 Aralık): bir parçanın yalnız bir bölgesinin esnemesi ve canlı menteşe 0.12''de bitti; kalan mesnet, kavrama ve sürtünmeli temasın sınanması.'
-  - id: d2-11
-    baslik: İnce kâğıt, kumaş ve zar davranışının doğrulanması
-    ayrinti: 'Kâğıt esnek plaka olarak kurulabiliyor ama çırpınması doğrulanmadı (İnceleme 7. bölüm). Plaka hücreleri düzlemde rijit: kumaş ve zar modeli yok. Modeller kumas-zar ve kagit-kat maddelerinde.'
-    alan: Fizik
-    oncelik: P2
-    durum: yapilacak
-    dis: '2.11'
-    kanit: INCELEME_0.8.0.md:644; 08-esnek-govdeler.md:74
-    not: '0.12''den taşındı (2 Aralık): başlanmadı; modeller kumas-zar ve kagit-kat maddelerinde.'
-  - id: d2-12
-    baslik: Kırılma, yorulma ve kalıcı şekil değişimi modelleri
-    ayrinti: Yorulma (rainflow, Miner) render'da, kirişte plastik mafsal, darbe ve eklem kopma eşiği var. Parçalanma, plakada plastiklik ve sürünme yok.
-    alan: Fizik
-    oncelik: P3
-    durum: kismen
-    dis: '2.12'
-    kanit: YOL_HARITASI.md:244; 08-esnek-govdeler.md:25, :76; PhysicsScene.cs:1980
-    not: '0.12''den taşındı (2 Aralık): kalan parçalanma, plakada plastiklik ve sürünme.'
-  - id: d2-13
-    baslik: Çift eğrilikli kabuk (kubbe) ve karmaşık esnek yüzey
-    ayrinti: Eğri kiriş ve silindirik panel var; kubbe zarı ertelenen fizik listesinde. Yeni fizik yeteneği olarak 0.12.
-    alan: Fizik
-    oncelik: P3
-    durum: yapilacak
-    dis: '2.13'
-    kanit: YOL_HARITASI.md:26, :519; 08-esnek-govdeler.md:74
-    eski: kubbe (çift eğrilikli kabuk zarı)
-    not: '0.12''den taşındı (2 Aralık): başlanmadı; kubbe zarı yeni bir kabuk modeli.'
-  - id: d3-1
-    baslik: Karmaşık geometride sürükleme kuvveti doğruluğu
-    ayrinti: 'Küre +%8–11, küp −%16 (ince ağda −%4). Karmaşık şekil kıyası (Ahmed gövdesi) ve çözülmeyen sınır tabaka için duvar modeli yok. Çözücü işi: 0.12.'
-    alan: CFD ve aerodinamik
-    oncelik: P1
-    durum: kismen
-    dis: '3.1'
-    kanit: 12-dogrulama.md:180-192; 04-aerodinamik.md:99, :105
-    not: '0.12''den taşındı (2 Aralık): kalan karmaşık şekil kıyası (Ahmed gövdesi) ve sınır tabaka için duvar modeli.'
-  - id: d3-4
-    baslik: Yüksek Reynolds sayısında bağımsız doğrulama
-    ayrinti: Re 10⁵'te yalnız küp (Hoerner); kanat kesiti tabloları Re 2·10⁶'ya kadar. Rüzgâr tüneli ya da uçuş verisiyle bağımsız doğrulama yapılmadı.
-    alan: CFD ve aerodinamik
-    oncelik: P2
-    durum: kismen
-    dis: '3.4'
-    kanit: 04-aerodinamik.md:105; 12-dogrulama.md:182
-    not: '0.12''den taşındı (2 Aralık): kalan rüzgâr tüneli ya da uçuş verisiyle bağımsız doğrulama.'
-  - id: d3-5
-    baslik: Türbülans modelinin geniş deney koşullarında sınanması
-    ayrinti: Smagorinsky LES (C 0,17) yalnız Re 10⁵ küpte sınandı. Başka şekil, Reynolds sayısı ve türbülans yoğunluğuyla deney karşılaştırması yok.
-    alan: CFD ve aerodinamik
-    oncelik: P2
-    durum: kismen
-    dis: '3.5'
-    kanit: 04-aerodinamik.md:95; 12-dogrulama.md:182
-    not: '0.12''den taşındı (2 Aralık): kalan başka şekil, Reynolds sayısı ve türbülans yoğunluğuyla deney karşılaştırması.'
-  - id: d3-6
-    baslik: Kanatta stall ve yüksek hücum açısı davranışının doğrulanması
-    ayrinti: NACA 0012 kesitinde stall açısı (altı Re), derin stall ve sonrası tabloya karşı sınandı. 3B kanatta açıklık boyunca stall deneyle sınanmadı.
-    alan: CFD ve aerodinamik
-    oncelik: P2
-    durum: kismen
-    dis: '3.6'
-    kanit: AirfoilValidationTests.cs:79-101; 12-dogrulama.md:152-156
-    not: '0.12''den taşındı (2 Aralık): kalan 3B kanatta açıklık boyunca stall''un deneyle sınanması.'
-  - id: d3-7
-    baslik: Hareketli ve dönen geometrilerde akış testleri
-    ayrinti: Render havası hareketli duvarlarla çözülüyor; tek test düşen blok (−%12, tolerans ±%40). Dönen geometri (pervane, Magnus) testi yok.
-    alan: CFD ve aerodinamik
-    oncelik: P2
-    durum: kismen
-    dis: '3.7'
-    kanit: 12-dogrulama.md:205-212; 07-dunya.md:1006-1012
-    not: '0.12''den taşındı (2 Aralık): kalan dönen geometri (pervane, Magnus) testi.'
-  - id: d3-8
-    baslik: Aerodinamik kuvvetle esnek yüzeyin çift yönlü etkileşimi
-    ayrinti: Şerit modelinde esnek kanat çift yönlü. 3B akış (LBM) uçuşa ve esnek yüzeye geri beslenmiyor. 04-aerodinamik:93 'esnek kanat yok' diyor, eskimiş.
-    alan: CFD ve aerodinamik
-    oncelik: P2
-    durum: kismen
-    dis: '3.8'
-    kanit: 08-esnek-govdeler.md:64-66; FlexWingTests.cs:44-68; 04-aerodinamik.md:93-94
-    not: '0.12''den taşındı (2 Aralık): kalan 3B akışın (LBM) uçuşa ve esnek yüzeye geri beslenmesi.'
-  - id: d3-9
-    baslik: Akım çizgisi, hız, basınç ve girdap görselleştirmeleri
-    ayrinti: Akım çizgileri ve duman izleri var. 3B basınç ve girdap kaydedilmiyor; 2B girdap resmi (FlowImage) hiçbir yerden çağrılmıyor.
-    alan: CFD ve aerodinamik
-    oncelik: P2
-    durum: kismen
-    dis: '3.9'
-    kanit: RenderWindow.cs:1272-1306; FieldViews.cs:205-206; AnalysisRun.cs:387-388
-    not: '0.12''den taşındı (2 Aralık): kalan 3B basınç ve girdabın kaydı, 2B girdap resminin pencereye bağlanması.'
-  - id: d3-10
-    baslik: Uyarlamalı ağ ve yerel ağ inceltme
-    ayrinti: 'Akış ızgarası tekdüze: hücre boyu bütün kutuda en ince hareketli parçaya göre. GCI için yalnız kaba ızgaralar çözülüyor; yerel inceltme yok.'
-    alan: CFD ve aerodinamik
-    oncelik: P3
-    durum: yapilacak
-    dis: '3.10'
-    kanit: 07-dunya.md:1010; AnalysisRun.Render.cs:379-384
-    not: '0.12''den taşındı (2 Aralık): başlanmadı; akış ızgarası hâlâ tekdüze.'
-  - id: d4-5
-    baslik: Sıvı yüzeyinde parçacıklardan gelen titreşim
-    ayrinti: Köşe titremesi düzeldi, durgun su uyuyor, yüzey yumuşatılıyor. Başlangıçta 0,2 s'de ortalama 21,9 mm/s kalıyor, kısmen yüzey titreşimi.
-    alan: Sıvı ve ısı
-    oncelik: P2
-    durum: kismen
-    dis: '4.5'
-    kanit: YOL_HARITASI.md:104; 12-dogrulama.md:225, :243; 07-sivilar.md:91
-    not: '0.12''den taşındı (2 Aralık): kalan başlangıçtaki yüzey titreşimi (0,2 s''de ortalama 21,9 mm/s).'
-  - id: d4-6
-    baslik: Yüzey gerilimi, akmazlık ve sıcaklık ilişkilerinin doğrulanması
-    ayrinti: Akmazlık–sıcaklık el kitabına karşı doğrulandı. Yüzey gerilimi sabit, sıcaklıkla değişmiyor; kılcallık testi yok, mm altında etkimiyor.
-    alan: Sıvı ve ısı
-    oncelik: P2
-    durum: kismen
-    dis: '4.6'
-    kanit: 12-dogrulama.md:229-230, :240; Liquid.cs:47-48; 07-sivilar.md:164
-    not: '0.12''den taşındı (2 Aralık): kalan sıcaklıkla değişen yüzey gerilimi ve kılcallık testi.'
-  - id: d4-7
-    baslik: Küçük açıklıklardan sızıntı ve kap geçirimsizliği testleri
-    ayrinti: Parçacık duvarı aşamıyor, su bardakta kalıyor (testli). Parçacıktan (canlıda 3–4 mm) dar açıklıkta akış yok; delikten akış (Torricelli) testi yok.
-    alan: Sıvı ve ısı
-    oncelik: P2
-    durum: kismen
-    dis: '4.7'
-    kanit: 07-sivilar.md:33, :163; LiquidTests.cs:228-283
-    not: '0.12''den taşındı (2 Aralık): kalan parçacıktan dar açıklıkta akış ve delikten akış (Torricelli) testi.'
-  - id: d4-8
-    baslik: Dalga, sıçrama ve damlacıkların iyileştirilmesi
-    ayrinti: Baraj yıkılması deneyin %3–8 önünde, uçan parçacıklar damla çiziliyor. Parçacıktan ince film, küçük damla salınımı ve hava kabarcığı yok.
-    alan: Sıvı ve ısı
-    oncelik: P2
-    durum: kismen
-    dis: '4.8'
-    kanit: 12-dogrulama.md:227; 07-sivilar.md:100, :162-165
-    not: '0.12''den taşındı (2 Aralık): kalan ince film, küçük damla salınımı ve hava kabarcığı.'
-  - id: d4-9
-    baslik: Kaldırma kuvveti ve yüzen cisimlerin kararlılığı testi
-    ayrinti: Model kaldırma kuvveti uyguluyor ama Arşimet ve yüzme kararlılığı testi yok; tek test dibe batan blok. Doğrulama sayfası 'kaldırma' diyor, satırı yok.
-    alan: Sıvı ve ısı
-    oncelik: P2
-    durum: yapilacak
-    dis: '4.9'
-    kanit: LiquidBody.cs:18; LiquidTests.cs:228; 12-dogrulama.md:249
-    not: '0.12''den taşındı (2 Aralık): başlanmadı; Arşimet ve yüzme kararlılığı testi açık su modeliyle (f-acik-su) birlikte.'
-  - id: d4-10
-    baslik: Cam-su optiği, ışığın kırılması ve saydam yüzeyler
-    ayrinti: Suda köşe başına Fresnel yansıması, saydamlık karıştırmayla; cam sıvıdan sonra çiziliyor. Işığın kırılması (refraction) yok.
-    alan: Sıvı ve ısı
-    oncelik: P2
-    durum: kismen
-    dis: '4.10'
-    kanit: LiquidLook.cs:10-11; 07-sivilar.md:102-109; GpuRenderer.cs:274
-    not: '0.12''den taşındı (2 Aralık): kalan ışığın kırılması.'
-  - id: d4-11
-    baslik: Isı iletimi, taşınım ve ışınım etkileşiminin doğrulanması
-    ayrinti: 1B iletim, toplu ısı dengesi ve rüzgârda direnç testli. Taşınım ve ışınım bağıntıları ölçümle sınanmadı; parçalar arası ışınım yok.
-    alan: Sıvı ve ısı
-    oncelik: P2
-    durum: kismen
-    dis: '4.11'
-    kanit: 12-dogrulama.md:129-139; 03-isi.md:76-77
-    not: '2 Aralık: katıların taşınımı artık boyuta ve sıcaklığa bağlı yayımlanmış bağıntılardan: durgun havada Churchill–Chu, rüzgârda Churchill–Bernstein, parçanın orta boyutu üzerinden, (Nu_n³ + Nu_f³)^⅓ ile birleşik (10,45 − v + 10·√v yerine). 20 mm çelik küpün soğuması, 3 mm çubuğun kanat profili ve çiy hızı bu bağıntılarla testli (SharedPhysicsTests, HeatFieldTests, VapourTests). Kalan: bağıntıların ölçümle karşılaştırılması, yüzeyin yönüne bağlı taşınım (dikey plaka, iç kanal) ve parçalar arası ışınım. 0.12''den taşındı (2 Aralık): 0.12''de parça paketinin özgül ısısını aldı, açık kabın buharlaşması hava sütununu aşıyor, Peltier''in iki yüzü ısı ağında; kalan bağıntıların ölçümle karşılaştırılması, yüzeyin yönüne bağlı taşınım ve parçalar arası ışınım.'
-  - id: d5-4
-    baslik: Plastik şekil değiştirme
-    ayrinti: Esnek kiriş, çubuk ve boruda plastik mafsal ve kalıcı şekil var; FEM doğrusal elastik, plakada plastik mafsal ve pekleşme yok (INCELEME 7. bölüm).
-    alan: FEM
-    oncelik: P2
-    durum: kismen
-    dis: '5.4'
-    kanit: 'docs/gelistirici/YOL_HARITASI.md:244 (FlexState: elastik-tam plastik mafsal)'
-    not: '0.12''den taşındı (2 Aralık): kalan FEM''de plastiklik, plakada plastik mafsal ve pekleşme.'
-  - id: d5-5
-    baslik: Isıl genleşme ve burkulmanın geometride görünmesi
-    ayrinti: 'Kirişin ısıl uzaması ve Euler burkulması var; 0.8.1''de burkulan kiriş ilk modunun yayını yapıyor (çiziliyor, gerilmeye giriyor) ve plaka iki yönde genleşiyor. Kalan: rijit gövdede ısıl genleşme.'
-    alan: FEM
-    oncelik: P2
-    durum: kismen
-    dis: '5.5'
-    kanit: docs/gelistirici/YOL_HARITASI.md:519; docs/kullanim/12-dogrulama.md:65-67 (FlexThermalTests)
-    eski: burkulan kirişin yayının çizilmesi
-    not: '0.12''den taşındı (2 Aralık): kalan rijit gövdede ısıl genleşme.'
-  - id: d5-6
-    baslik: Dinamik yük, darbe ve titreşim analizi
-    ayrinti: Kayıttaki yük tepelerinde yarı statik gerilme ve darbe yükü var, esnek gövdeler zamanda titreşiyor; geçici (dinamik) FEM ve frekans cevabı analizi yok.
-    alan: FEM
-    oncelik: P2
-    durum: kismen
-    dis: '5.6'
-    kanit: CoreSim/src/RobotTwin.CoreSim/Analysis/Jobs/StressJob.cs:44 (yük tepelerinde doğrusal statik)
-    not: '0.12''den taşındı (2 Aralık): kalan geçici (dinamik) FEM ve frekans cevabı analizi.'
-  - id: d6-7
-    baslik: Çözücüler arası enerji ve kuvvet aktarımının grafiği
-    ayrinti: Kinetik/potansiyel enerji ve temas kuvveti kanalları render'da çiziliyor; çözücüler arası enerji akışı grafiği yok, bilanço yalnız testte.
-    alan: Çoklu fizik
-    oncelik: P2
-    durum: kismen
-    dis: '6.7'
-    kanit: CoreSim/src/RobotTwin.CoreSim/Analysis/Recording/WorldProbe.cs:125 (enerji kanalları)
-    not: '0.12''den taşındı (2 Aralık): render''ın Enerji sekmesi her bağın taşıdığı jul''ü (nereden nereye) ve her hesabın açığını listeliyor (cf-enerji-defteri); kalan akışların çizilmiş şeması ya da zamana karşı grafiği.'
-  - id: d8-3
-    baslik: ESP-IDF projelerinin uçtan uca çalışması
-    ayrinti: Çizimler IDF API'lerini çağırabiliyor, emülatör ELF açıyor; idf.py/CMake projesi, app_main ve hazır ELF/bin yükleme yolu yok. Yeni gömülü yetenek.
-    alan: Gömülü
-    oncelik: P1
-    durum: yapilacak
-    dis: '8.3'
-    kanit: docs/kullanim/04-kod.md:245 (yalnız Arduino-ESP32 3.3.13 çizimi)
-    not: '0.12''den taşındı (2 Aralık): başlanmadı; idf.py ve CMake projesi, app_main ve hazır ELF ya da bin yükleme.'
-  - id: d8-7
-    baslik: Kesme noktasında bütün simülasyonun durması
-    ayrinti: Uno/Nano'da kesme noktasında devre ve dünya birlikte duruyor; ESP32, Pico ve STM32'de kesme noktası yok. Yeni gömülü yetenek (ESP32_MODLARI planı).
-    alan: Gömülü
-    oncelik: P1
-    durum: kismen
-    dis: '8.7'
-    kanit: docs/kullanim/04-kod.md:179, 220, 300
-    not: '0.12''den taşındı (2 Aralık): kalan ESP32, Pico ve STM32''de kesme noktası.'
-  - id: d8-8
-    baslik: UART, I²C, SPI ve CAN haberleşmesinin genişlemesi
-    ayrinti: UART pin düzeyinde, I²C ve SPI aygıtlarıyla, protokol çözücü ve hat arızası var; CAN (ESP32 TWAI, MCP2515) hiç yok.
-    alan: Gömülü
-    oncelik: P2
-    durum: kismen
-    dis: '8.8'
-    kanit: docs/gelistirici/YOL_HARITASI.md:189 (protokol çözücü, hat arızası); UartPinTests
-    not: '0.12''den taşındı (2 Aralık): kalan CAN (ESP32 TWAI, MCP2515).'
-  - id: d8-9
-    baslik: Yazmaç, bellek ve çevre birimi gözlem paneli
-    ayrinti: AVR'de çekirdek ve çevre birimi yazmaçları, değişkenler, yığın var; bellek (SRAM, flash, EEPROM) görünümü ve ESP32/Pico/STM32 paneli yok. 8.7 ile.
-    alan: Gömülü
-    oncelik: P2
-    durum: kismen
-    dis: '8.9'
-    kanit: docs/kullanim/04-kod.md:189 (Yazmaçlar sekmesi); docs/gelistirici/YOL_HARITASI.md:188
-    not: '0.12''den taşındı (2 Aralık): kalan bellek görünümü (SRAM, flash, EEPROM) ve ESP32, Pico, STM32 paneli.'
-  - id: d9-6
-    baslik: Acil durdurma ve emniyet kilitlerinin simülasyonu
-    ayrinti: Işık perdesi kolun SAFE girişini kesip emniyet duruşu yaptırıyor; acil durdurma butonu, emniyet rölesi ve kapı kilidi parçası yok (yeni parça).
-    alan: PLC ve makineler
-    oncelik: P1
-    durum: kismen
-    dis: '9.6'
-    kanit: CoreSim/src/RobotTwin.CoreSim/Robotics/ArmController.cs:23, 132 (SafetyStop)
-    not: '0.12''den taşındı (2 Aralık): kalan acil durdurma butonu, emniyet rölesi ve kapı kilidi parçaları.'
-  - id: d9-8
-    baslik: Pnömatik parça kütüphanesinin genişlemesi
-    ayrinti: Çift etkili silindir, 5/2 tek ve çift bobinli valf, kompresör, tank, vakum ejektörü var; tek etkili silindir, 3/2 valf, döner aktüatör yok.
-    alan: PLC ve makineler
-    oncelik: P2
-    durum: kismen
-    dis: '9.8'
-    kanit: docs/gelistirici/YOL_HARITASI.md:225
-    not: '0.12''den taşındı (2 Aralık): kalan tek etkili silindir, 3/2 valf ve döner aktüatör.'
-  - id: d9-11
-    baslik: Konveyör, üretim hattı ve fabrika şablonları
-    ayrinti: Fabrika hücresi (kol ve konveyör), SCARA al-bırak, PLC'li hidrolik silindir ve itici istasyonu örneği var; çok istasyonlu üretim hattı şablonu yok.
-    alan: PLC ve makineler
-    oncelik: P2
-    durum: kismen
-    dis: '9.11'
-    kanit: CoreSim/src/RobotTwin.CoreSim/Sandbox/FactoryCell.cs:27, 124; WorldExamples.Hydraulics.cs:16
-    not: '0.12''den taşındı (2 Aralık): kalan çok istasyonlu üretim hattı şablonu.'
-  - id: d10-6
-    baslik: Extrude, revolve, sweep, loft, radyüs ve pah işlemleri
-    ayrinti: Ekstrüzyon, döndürme, süpürme, geçiş parametrik; radyüs/pah parametrik yalnız kutuda ve eskiz köşesinde, seçili kenarda ağ işlemi (geçmişi ağa çevirir).
-    alan: CAD
-    oncelik: P2
-    durum: kismen
-    dis: '10.6'
-    kanit: CoreSim/src/RobotTwin.CoreSim/Modeling/Primitives.cs:658,780,806,939; Modeling/MeshCut.cs:653 (Bevel)
-    not: '0.12''den taşındı (2 Aralık): kalan seçili kenarda parametrik radyüs ve pah.'
-  - id: d10-7
-    baslik: Boolean işlemleri ve sağlam geometri onarımı
-    ayrinti: Boolean ve elle araçlar (birleştir, doldur, normaller) var; içe aktarılan bozuk ağın otomatik onarımı yok; başarısız özellik sessiz (K33).
-    alan: CAD
-    oncelik: P2
-    durum: kismen
-    dis: '10.7'
-    kanit: CoreSim/src/RobotTwin.CoreSim/Modeling/Csg.cs:20-27 (BSP CSG, kaynak ve T-bağlantı onarımı)
-    not: '0.12''den taşındı (2 Aralık): kalan içe aktarılan bozuk ağın otomatik onarımı ve başarısız özelliğin söylenmesi.'
-  - id: d10-11
-    baslik: STL, OBJ, STEP ve URDF aktarım doğruluğu
-    ayrinti: STL/OBJ/PLY gidiş-dönüş ve URDF içe aktarma testli; STEP testi dar (10.1); dış araçla (FreeCAD, check_urdf) otomatik karşılaştırma yok.
-    alan: CAD
-    oncelik: P2
-    durum: kismen
-    dis: '10.11'
-    kanit: CoreSim/tests/RobotTwin.CoreSim.Tests/MeshTests.cs:534,585,653; UrdfImportTests.cs; OcctBridgeTests.cs
-    not: '0.12''den taşındı (2 Aralık): kalan STEP testinin genişlemesi ve dış araçla otomatik karşılaştırma.'
-  - id: d11-7
-    baslik: Saydam ve yansıtıcı yüzeylerde optik sensör davranışı
-    ayrinti: 'IR sensörde parlak yüzey yansıması, LiDAR''da yansıtmaya bağlı menzil var. LiDAR ve menzil ışını ilk yüzeyde durur: cam ve ayna yok.'
-    alan: Sensörler
-    oncelik: P2
-    durum: kismen
-    dis: '11.7'
-    kanit: CoreSim/.../Sandbox/Sensing/ReflectiveOptics.cs:116-120; Sandbox/Sensing/LidarModel.cs:25
-    not: '0.12''den taşındı (2 Aralık): camın geçirgenliği 0.12''de geldi (d20-9, LiDAR, IR, ToF ve kamera camın arkasını görüyor, dik gelen ışın geri dönüyor); kalan aynalı yüzeyden yansıyan ışının yolu.'
-  - id: d11-8
-    baslik: Lens distorsiyonu, görüş açısı ve hareket bulanıklığı
-    ayrinti: Görüş açısı ve hareket bulanıklığı var (masaüstü kamera parçası); lens distorsiyonu yok; başsız ışın kamerasında bulanıklık yok.
-    alan: Sensörler
-    oncelik: P2
-    durum: kismen
-    dis: '11.8'
-    kanit: CoreSim/.../Sandbox/Sensing/CameraModels.cs:249-251 (bulanıklık, yuvarlanan deklanşör, vinyet)
-    not: '0.12''den taşındı (2 Aralık): kalan lens distorsiyonu ve başsız ışın kamerasında bulanıklık.'
-  - id: d15-3
-    baslik: PBR malzeme sistemi ve gerçekçi teknik malzemeler
-    ayrinti: GGX gölgelendirme var; pürüzlülük ve metallik WPF malzemesinin parlaklığından tahmin ediliyor. PBR malzeme kütüphanesi, normal ve pürüzlülük haritası yok
-    alan: Render
-    oncelik: P2
-    durum: kismen
-    dis: '15.3'
-    kanit: Studio/RobotWin.Studio/Render/SceneMirror.cs:412-417; YOL_HARITASI.md:158
-    not: '0.12''den taşındı (2 Aralık): kalan PBR malzeme kütüphanesi, normal ve pürüzlülük haritaları.'
-  - id: d15-4
-    baslik: Gölge, ortam perdelemesi ve kenar yumuşatma
-    ayrinti: Üç kademeli yumuşak gölge, 4× MSAA, ACES ve kalite profilleri var; ortam perdelemesi (AO) yok
-    alan: Render
-    oncelik: P2
-    durum: kismen
-    dis: '15.4'
-    kanit: Studio/RobotWin.Studio/Render/GpuRenderer.cs:301-308 (kalite profilleri)
-    not: '0.12''den taşındı (2 Aralık): kalan ortam perdelemesi (AO).'
-  - id: d15-5
-    baslik: Saydam malzemelerde sıralama ve kırılma
-    ayrinti: Saydam nesneler derinliğe göre arkadan öne çiziliyor; nesne içi sıralama (OIT) ve kırılma yok
-    alan: Render
-    oncelik: P2
-    durum: kismen
-    dis: '15.5'
-    kanit: Studio/RobotWin.Studio/Render/GpuRenderer.cs:644-652
-    not: '0.12''den taşındı (2 Aralık): kalan nesne içi sıralama (OIT) ve kırılma.'
-  - id: d15-6
-    baslik: Büyük sahnelerde LOD, eleme ve instancing
-    ayrinti: LOD, görüş ve yarım piksel elemesi, ağ paylaşımı var (1000 nesne ölçüldü); aynı ağın kopyaları için gerçek instancing yok, her nesne ayrı çizim
-    alan: Render
-    oncelik: P2
-    durum: kismen
-    dis: '15.6'
-    kanit: Studio/RobotWin.Studio/Render/GpuRenderer.cs:771-800; YOL_HARITASI.md:160 (LOD)
-    not: '0.12''den taşındı (2 Aralık): kalan aynı ağın kopyaları için gerçek instancing (d13-8 ile aynı iş).'
-  - id: d18-5
-    baslik: Nav2 ve MoveIt ile entegrasyon deneyleri
-    ayrinti: MoveIt için FollowJointTrajectory eylem sunucusu, Nav2 için /odom, /tf, /scan, /cmd_vel var; gerçek Nav2 ve MoveIt ile deney yapılmadı
-    alan: ROS 2
-    oncelik: P2
-    durum: kismen
-    dis: '18.5'
-    kanit: CoreSim/src/RobotTwin.CoreSim/Ros/RosWorldLink.Action.cs:9-17; YOL_HARITASI.md:236
-    not: '0.12''den taşındı (2 Aralık): kalan gerçek Nav2 ve MoveIt ile deney (ROS 2 kurulumu ister).'
-  - id: d18-7
-    baslik: Gerçek donanımla HIL doğrulaması
-    ayrinti: HIL planda, gerçek kart testi 'kart olunca'. Modbus TCP ve OPC UA ile dış PLC/SCADA bağlanabiliyor, ama donanımla doğrulanmadı
-    alan: ROS 2
-    oncelik: P2
-    durum: yapilacak
-    dis: '18.7'
-    kanit: docs/gelistirici/ESP32_MODLARI.md:56-58 (HIL planı)
-    eski: Gerçek kartla donanım içeren test
-    not: '0.12''den taşındı (2 Aralık): başlanmadı; gerçek kart gerekiyor.'
-  - id: d19-3
-    baslik: Gerçek deney ve akademik kıyaslamalarla karşılaştırma
-    ayrinti: 'Yayımlanmış veriler (DFG, Martin–Moyce, Sheldahl–Klimas, Shah) var; kendi ölçümlerimiz (motor ısınması, konnektör, kâğıt) yok: Aşama 4, düzenek ister.'
-    alan: Test ve CI
-    oncelik: P1
-    durum: kismen
-    dis: '19.3'
-    kanit: 12-dogrulama.md §1–9; YOL_HARITASI.md:558; 07-dunya.md:1038 (tezgâh CSV karşılaştırması)
-    not: '0.12''den taşındı (2 Aralık): kalan kendi ölçümlerimiz (motor ısınması, konnektör, kâğıt); düzenek ister.'
-  - id: d19-10
-    baslik: Sürümden sürüme performans grafikleri
-    ayrinti: Her gönderimde tek bir taban çizgisine karşı uyarı veriliyor; sürüm başına sonuç geçmişi ve grafik yok.
-    alan: Test ve CI
-    oncelik: P2
-    durum: kismen
-    dis: '19.10'
-    kanit: .github/workflows/ci.yml:65 (--perf-check); tools/perf/baseline.json; YOL_HARITASI.md:162
-    not: '0.12''den taşındı (2 Aralık): kalan sürüm başına sonuç geçmişi ve grafik.'
-  - id: d20-15
-    baslik: Yüksek hızda dönen tekerleğin zeminle etkileşimi
-    ayrinti: Kayma, çekiş ve gömülme sınanıyor; yüksek devirde kayma, jiroskopik etki ve lastik ısınması testi yok.
-    alan: Deneyler
-    oncelik: P2
-    durum: kismen
-    dis: '20.15'
-    kanit: PhysicsRealismTests.DrivenWheelSlipsOnIceButRollsOnConcrete; TerrainTests
-    not: '0.12''den taşındı (2 Aralık): kalan yüksek devirde kayma, jiroskopik etki ve lastik ısınması testi.'
-  - id: d20-16
-    baslik: Su altında çalışan motorlu robot
-    ayrinti: Parçacıklı sıvı bardak ölçeğinde; su altı şablonu yok, pervane itkisi yalnız hava yoğunluğuyla. Fluids/Hydrodynamics.cs başlangıç olabilir, bağlı değil.
-    alan: Deneyler
-    oncelik: P2
-    durum: yapilacak
-    dis: '20.16'
-    not: '0.12''den taşındı (2 Aralık): başlanmadı; su altı şablonu açık su modeliyle (f-acik-su) birlikte.'
-  - id: d20-17
-    baslik: Isıl genleşmeyle mekanik sıkışma
-    ayrinti: Esnek çubukta genleşme, ısıl gerilme ve burkulma var; katı gövde genleşmez, plaka genleşmesi ertelendi, geçmelerin sıkışması modellenmiyor.
-    alan: Deneyler
-    oncelik: P2
-    durum: kismen
-    dis: '20.17'
-    kanit: FlexThermalTests.AStockyBarHeldAtBothEndsCarriesMinusEAlphaDeltaT; 08-esnek-govdeler.md:76
-    not: '0.12''den taşındı (2 Aralık): kalan katı gövdenin genleşmesi ve geçmelerin sıkışması.'
-  - id: d20-19
-    baslik: Uzun süre çalışan sıvı pompasında kütle ve enerji dengesi
-    ayrinti: Hidrolik pompanın debi dengesi sınanıyor; parçacıklı sıvıda pompa parçası yok, uzun koşuda kütle ve enerji bilançosu testi yok.
-    alan: Deneyler
-    oncelik: P2
-    durum: kismen
-    dis: '20.19'
-    kanit: HydraulicsTests.TheHydraulicFaultsActThroughTheFlowBalance; 12-dogrulama.md:266
-    not: '0.12''den taşındı (2 Aralık): kalan parçacıklı sıvıda pompa parçası ve uzun koşuda kütle ve enerji bilançosu (bilançonun aracı, enerji defteri, 0.12''de geldi).'
-  - id: d20-20
-    baslik: 100 ve üzeri bloktan oluşan yığın
-    ayrinti: 20 bloklu kule 20 s duruyor, 64 kutunun yalnız süresi ölçülüyor; belgede sınır 30–40 blok. 100+ yığın testi yok (Aşama 4 geçerlilik).
-    alan: Deneyler
-    oncelik: P2
-    durum: kismen
-    dis: '20.20'
-    kanit: LongRestTests.ATallStackStandsForTwentySeconds; 12-dogrulama.md:339 (64 kutu); 02-mekanik.md:154
-    not: '0.12''den taşındı (2 Aralık): kalan 100 ve üzeri bloklu yığın testi.'
-  - id: d20-21
-    baslik: Rastgele parametrelerle binlerce küçük fizik deneyi
-    ayrinti: Deney koşucusu ızgara taraması, tohumlu tekrar ve tolerans çekilişi yapıyor; rastgele parametre örneklemesi ve binlerce koşuluk kampanya yok (19.5).
-    alan: Deneyler
-    oncelik: P2
-    durum: kismen
-    dis: '20.21'
-    kanit: ExperimentTests; 13-deneyler.md:32 (Monte Carlo toleranslar)
-    not: '0.12''den taşındı (2 Aralık): kalan rastgele parametre örneklemesi ve binlerce koşuluk kampanya.'
-  - id: e-buhar-basinc
-    baslik: Kapalı kapta buhar basıncı
-    ayrinti: Kapalı kapta kaynayan sıvının buharı basıncı yükseltmiyor; kaynama noktası da değişmiyor.
-    alan: Sıvı ve ısı
-    oncelik: P3
-    durum: yapilacak
-    eski: kapalı kapta buhar basıncının
-    not: '0.12''den taşındı (2 Aralık): başlanmadı.'
-  - id: f-kiragi
-    baslik: Kırağı ve buzlanma
-    ayrinti: 'Çiy bugün hep su. Sıfırın altındaki bir yüzeyde odanın nemi buz olarak (kırağı) toplanmalı: süblimleşme ısısıyla, yüzeyin ısıl direncini artıran bir tabaka olarak; ısınınca erir ve damlar.'
-    alan: Sıvı ve ısı
-    oncelik: P3
-    durum: yapilacak
-    not: '0.12''den taşındı (2 Aralık): başlanmadı; çiy (e-ciy) 0.12''de bitti, kırağı onun sıfır altındaki hâli.'
-  - id: f-islak-surtunme
-    baslik: Islak yüzeyde sürtünme
-    ayrinti: 'Yoğuşma, çiy ya da dökülen sıvı iki parçanın değdiği yüzeyi ıslattığında sürtünme düşmeli (su filmi, kayganlaşma); film kuruyunca eski hâline dönmeli. Temas çözücüsü ile sıvının ıslattığı alan bugün birbirini görmüyor.'
-    alan: Sıvı ve ısı
-    oncelik: P3
-    durum: yapilacak
-    not: '0.12''den taşındı (2 Aralık): başlanmadı.'
-  - id: f-sikisma-filmi
-    baslik: Sıvı içinde yaklaşan iki parça arasındaki sıkışma filmi
-    ayrinti: 'Parçacık aralığından dar bir aralıkta sıkışan sıvı çözülemiyor; sıvının yaklaşmaya direnci (ataletli ve viskoz sıkışma filmi) iki parça arasında doğrudan uygulanmalı. Islanmayan bardağa düşen blok bir koşuda 57 mm sekiyor ve suyu 170 mm''ye sıçratıyor (h14-sivi''nin kalanı).'
-    alan: Sıvı ve ısı
-    oncelik: P2
-    durum: yapilacak
-    kaynak: H14
-    not: '0.12''den taşındı (2 Aralık): başlanmadı; sıvının gövdeye itişi 0.12''de aynı adıma alındı (sivi-baglasim), sıkışma filmi onun kalanıyla birlikte.'
-  - id: d21-1b
-    baslik: Doğrulama tablolarının sayıları testlerin çıktısından
-    ayrinti: Doğrulama sayfasındaki ölçülen değerler, hatalar ve kabul sınırları testlerin kendi çıktısından üretilsin (elle aktarılmasın); bir testin sayısı değişince sayfa da değişsin. Belgelerde adı geçen test sınıflarının var olduğu CI'da denetleniyor (d21-1).
-    alan: Belgeler
-    oncelik: P2
-    durum: yapilacak
-    not: '0.12''den taşındı (2 Aralık): başlanmadı.'
-  - id: f-acik-su
-    baslik: Açık su (göl, havuz, deniz) ve teknelerin dalgada yüzmesi
-    ayrinti: 'Parçacıklı sıvı bir bardağa, bir tanka yetiyor; bir havuz ya da göl milyonlarca parçacık ister. Fluids/ altında hazır bekleyen düzlem su modeli (WaterBody: yüzey, dalga, akıntı; HydroShape: gövdenin su altında kalan hacmi ve kaldırma merkezi, yüzlere göre sönüm) dünyaya bir su bölgesi olarak bağlanmalı: büyük sularda tekne, şamandıra ve su altı robotu (ROV) yüzsün, dalgada salınsın. Doğrulama: parçacıklı tanktaki tekneyle aynı su çekimi ve doğrulma (d20-3), dalgada yalpa periyodu.'
-    alan: Sıvı ve ısı
-    oncelik: P2
-    durum: yapilacak
-    not: '0.12''den taşındı (2 Aralık): başlanmadı.'
-  - id: f-eklem-sonum
-    baslik: Sürtünmesiz eklemlerde sönüm
-    ayrinti: 'Yumuşak adım (240 Hz, sönüm oranı 2) eklemlerde hafif bir sönüm bırakıyor: kaotik çift sarkaç 1 ms adımda dakikada salınım enerjisinin %20''sini, 0,25 ms''de 20 s''de %5''ini kaybediyor; menteşeli çiftin açısal momentumu dakikada %2,6 kayıyor. Gevşetmenin satır kütlelerini ve eylemsizliği de döndürmek, ya da eklemler için ikinci dereceden bir adım denenmeli. 1 Aralık ölçümü (d20-4): dönen bir yük altında eklemlerin yumuşak adım sönümü ω⁶ ile büyüyor. 10 Hz''lik yaylı çerçevede 20 Hz dönen dengesiz rotorda motor, sönümleyicinin aldığından %47 fazla veriyor (birkaç mW); 10 Hz''de %0,05, 5 Hz''de %6. Eklem yayının kendi sönümü (örtük Euler) giderildi.'
-    alan: Fizik
-    oncelik: P2
-    durum: yapilacak
-    not: '0.9''dan taşındı: eklem sönümü d2-1''in ağaç çözücüsüyle birlikte gelir. 0.12''den taşındı (2 Aralık): başlanmadı; büyük kütle oranlı eklemlerin çözücüsü (d2-1) 0.12''de bitti, eklem sönümü onun üstüne.'
-  - id: h14-sivi
-    baslik: Dibe çarpan bloğun sıkıştırdığı su bardaktan fırlamasın
-    ayrinti: 'Parçacıktan küçük türbülans (Smagorinsky girdap viskozitesi) sıkışan suyun jetini çevresine yayıyor: cam bardakta sekiz dürtülmüş koşunun hepsinde su 74–99 mm''de kalıyor (önce 200 mm''ye çıkıyordu), test yeniden açık; baraj yıkılması da deneye biraz yaklaştı. Kalan: parçacıktan dar aralıkta sıkışan suyun direnci (ıslanmayan bardakta bir koşuda su 170 mm, blok 57 mm sekiyor).'
-    alan: Sıvı ve ısı
-    oncelik: P1
-    durum: kismen
-    tarih: 2026-11-30
-    kaynak: H14
-    not: '0.9''dan taşındı: dar aralıkta sıkışan suyun direnci bir araştırma işi, 0.12''nin fizik derinliği hedefiyle; sıçrama bugün 74–99 mm''de, test açık. 0.12''den taşındı (2 Aralık): kalan dar aralıkta sıkışan suyun direnci (f-sikisma-filmi).'
-  - id: d5-1
-    baslik: Delik ve keskin köşede gerilme yığılması doğruluğu
-    ayrinti: Delikli plakada Kt %6 düşük (sınır ±%8); ağ düzgün ızgaradan, delik ve köşe çevresinde yerel inceltme yok; keskin köşede %98'lik değer kullanılıyor.
-    alan: FEM
-    oncelik: P1
-    durum: kismen
-    dis: '5.1'
-    kanit: docs/kullanim/12-dogrulama.md:114 (Kt 2,946 / 3,133); CoreSim/src/RobotTwin.CoreSim/Analysis/Fem/TetMesh.cs:51
-    not: '0.9''dan taşındı: delik çevresinde yerel ağ inceltme ağ üretecinde büyük bir iş, 0.12''nin doğrulama hedefiyle; Kt bugün −%6, ±%8 sınırın içinde. 1 Aralık''tan beri ağ kalitesi ölçülüyor (d5-2). 0.12''den taşındı (2 Aralık): kalan delik çevresinde yerel ağ inceltme; Kt bugün −%6, ±%8 sınırın içinde.'
-  - id: d10-3b
-    baslik: Çarpışma şeklinin modelden en büyük uzaklığı
-    ayrinti: 'Denetçi çarpışma şeklinin hacmini modelinkine oranla veriyor (d10-3); şeklin model yüzeyinden en çok ne kadar taştığı ya da içeride kaldığı (mm) da söylenmeli: hacim oranı tutsa da ince bir çıkıntının kaçtığını o gösterir.'
-    alan: CAD
-    oncelik: P3
-    durum: yapilacak
-    not: '0.12''den taşındı (2 Aralık): başlanmadı.'
-  - id: d6-8
-    baslik: Çözücü başına hata ve işlem yükü raporu
-    ayrinti: Göstergede ve --perf-check'te çözücü başına yük, render'da sayısal belirsizlik var; API'de yok, canlı koşuda çözücü başına hata yok (INCELEME Aşama 4).
-    alan: Çoklu fizik
-    oncelik: P2
-    durum: kismen
-    dis: '6.8'
-    kanit: Studio/RobotWin.Studio/Shell/SolverCosts.cs; docs/kullanim/12-dogrulama.md:395
-    not: '0.10''dan taşındı: API''deki yük 1 Aralık''ta geldi (sim.profile: çözücü başına simülasyon saniyesi başına ms ve pay, devrenin alt adımları ve Newton yinelemeleri); kalan canlı koşuda çözücü başına hata tahmini, 0.12''nin her çözücüyü doğrulama hedefiyle. 0.12''den taşındı (2 Aralık): kalan canlı koşuda çözücü başına hata tahmini; enerji defterinin açığı (energy.balance) hesap başına bir ölçü olarak 0.12''de geldi.'
-  - id: d18-2
-    baslik: ROS saati ile simülasyon saatinin uyumu
-    ayrinti: /clock simülasyon zamanını yayımlıyor, damgalar ona göre, use_sim_time destekli; yerine geçen sunucuyla test var, gerçek ROS 2'de denenmedi
-    alan: ROS 2
-    oncelik: P1
-    durum: kismen
-    dis: '18.2'
-    kanit: CoreSim/tests/RobotTwin.CoreSim.Tests/RosBridgeTests.cs:92-140
-    not: '0.10''dan taşındı: /clock ve use_sim_time yerine geçen sunucuyla test edildi; gerçek bir ROS 2 kurulumuyla deneme 0.12''nin bağımsız referanslarla doğrulama hedefiyle. 0.12''den taşındı (2 Aralık): kalan gerçek bir ROS 2 kurulumuyla deneme.'
-  - id: e-render-fizik
-    baslik: Render analizlerinin fizik tabanı
-    ayrinti: 'Render gerilme, kuvvet, hız, sıcaklık, elektrik, basınç, hava akışı, buhar ve parçalardaki yoğuşmayı kaydediyor; 30 Kasım''da kirişin parça parça gerilmesi, sıvının sıcaklığı ve en sıcak buharı da eklendi. Renk kiplerinin fizik tarafı (hangi kip, aralığı, bir anki değeri, sıvı parçacıklarının hızı) çekirdekte: RenderColourModes. 1 Aralık''ta pencereye bağlandı: gerilme kipinde esnek gövdeler parça parça, çözülen parçalarla tek ölçekte (akma ölçeğinde kendi malzemelerinin akmasına göre); ısı kamerası sıvıyı ve buharın her bulutunu sıcaklığıyla boyuyor. 1 Aralık''ta radyo da kayda girdi (gönderim ve alım hızı, kayıp, kanal; grafiklerde); aynı gün plakanın hücre gerilmeleri de: her hücre kendi kanalında, gerilme kipi plakayı hücre hücre boyuyor (kendi ağırlığıyla sarkan çelik plaka kökte 3,6 MPa, geniş konsolun 3,9''u; serbest kenarda 0,15). 1 Aralık''ta parçanın içindeki sıcaklık alanı da: malzemesi ve biçimi isteyen parça kendi katısı üstünde hücre ızgarası (kanat sönümüne göre, en çok 128 hücre); ısı geldiği hücreden girer, her bağlantı oturduğu hücrenin sıcaklığıyla zayıflar; render alanı hücre hücre kaydeder (bloğa tutturulan alüminyum çubuk kanat profiline 0,002 içinde). 1 Aralık''ta render''ın gerçek havası uçanla giden kutuda: kendi boyunun üç katından çok yol alan ve dağılmayan topluluk (kalkan uçak) bütün yolunu kaplayan kutu yerine çevresindeki kutuda çözülüyor; kutu onunla hücre hücre kayıyor, hava dünyada yerinde kalıyor (Lbm3D.Shift). PS5 uçağının 7 s''lik uçuşu 42 m''lik kutuda 19 cm hücreye düşüyordu; atılmış planörde hücre 34 mm''den 22 mm''ye indi. Kalan: devre parçalarının, motorların ve esnek gövdelerin içindeki alan; pervane izinin zemine çarpıp diske geri döndüğü yakın yerde havanın kararlılığı. 1 Aralık: pervaneler havaya itki diski olarak veriliyor (90 m/s''lik uçlar adımı belirleyip havayı taşırıyordu), içeri akan yüzler dıştaki durgun havadan besleniyor (0,5 s düşen 40 mm''lik blok artık iki kutuda da kararlı, sürüklemesi formülün %10 içinde), taşma görülünce taşmaya başlamış kareler atılıyor; PS5 uçağının 7 s''lik uçuşu 211 sağlam kareyle, 5,9 cm hücrede çözülüyor.'
-    alan: Render
-    oncelik: P3
-    durum: kismen
-    tarih: 2026-12-01
-    eski: render analizlerinin fizik tabanı
-    not: '0.9''dan taşındı: kalan üç parça (plakanın hücre gerilmesi, parçanın içindeki sıcaklık alanı, radyo bağlantılarının görünümde çizimi) 0.10''un render hedefiyle. 0.10''dan taşındı: plakanın hücre gerilmesi ve parçanın içindeki sıcaklık alanı 0.10''da bitti; kalan iki fizik parçası (alanın devre parçalarına, motorlara ve esnek gövdelere genişlemesi, pervane izinin zemine çarptığı yakın yerde havanın kararlılığı) çözücülerin sınırını genişletme işi, 0.12''nin fizik derinliği hedefiyle. Radyo bağlantılarının görünümde çizimi render penceresinin bir türü: r-cesit-2 ile 0.11''de. 0.12''den taşındı (2 Aralık): kalan alanın devre parçalarına, motorlara ve esnek gövdelere genişlemesi ve pervane izinin zemine çarptığı yakın yerde havanın kararlılığı.'
-  - id: cf-enerji-defteri
-    baslik: Çoklu fizik çekirdeği; çözücüler arası enerji defteri
-    ayrinti: 'Çözücüler ayrı ayrı (COMSOL''un "ayrık" yaklaşımı gibi) adım atıyor; aralarındaki her bağ kendi kodunda: motorun elektrik gücü mile, direncin gücü gövdesinin ısısına, temas işi iki yüzeyin ısısına, emniyet valfinden dönen güç yağa, kompresörün motoru devreye. Hiçbiri ortak bir defterde değil, bu yüzden bir bağın eksik ya da çift sayılması ancak tek tek ölçülerek bulunuyor (buhar dengesi ve temas ısısı böyle bulundu). Yapılacak: Simscape''in güç korunumlu bağlantı fikri bir denetim katmanı olarak: her bağ bir hesaptan ötekine geçen enerjiyi (geçen × karşısındaki büyüklük: akım × gerilim, tork × açısal hız, debi × basınç, ısı akısı) adım adım yazar; her alanın tuttuğu enerji (kinetik, potansiyel, ısıl, kimyasal, basınçlı gaz, elektriksel) ve hesaplar arası akışlar toplanır; açıkta kalan (dengenin farkı) her koşuda raporlanır. API: energy.balance; render''da Enerji sekmesinde alanlar arası akış şeması. Bitti: örnek dünyaların hepsinde 10 s''de açıkta kalan enerji toplam akışın %1''inin altında ve bir bağ kapatılınca test onu yakalıyor.'
-    alan: Fizik
-    oncelik: P1
-    durum: bitti
-    tarih: 2026-12-02
-    not: '2 Aralık: çekirdek ve bağlar bitti. Sekiz hesap (elektrik, mekanik, ısıl, kimyasal, buhar, akışkan, esneklik, oda); pillerin, beslemelerin, parça ve motor kayıplarının, kabloların, motor, servo ve step milinin, eklemlerin (sürücü, sürtünme, yay, uç durak, tutuş), havanın, kanatların, pervanelerin, bantların, gaz itkisinin ve giden yakıtın, silindirlerin, sıvının, kabloların çekişinin, temasların (sürtünme, yuvarlanma, çarpma), havaya giden ısının, buharlaşmanın yazdığı yerler. Bütün örnek dünyalar 10 s''de taşınan enerjinin %1''inden az açık veriyor (EnergyLedgerTests), su roketi hariç: burnunun üstüne sert inişte temas çözücüsü çarpmanın ısısından 8,6 J fazla alıyor (%1,05). Kök: çarpma ısısı formülü hızlı eğik çarpmada kayıyor (20° yatık PET silindir 16 ve 25 m/s''de yitirdiği hareketten %6 fazla ısı yazıyor; dik ya da 8 m/s altı %1 içinde): ayrı bir fizik işi, temasın ısısını çözümün kendi enerji değişiminden almak. Defterin bulduğu dokuz hata düzeltildi (beslemenin gücü kendi parçasını ısıtıyordu, ESP32 ve WS2812 ısıtmıyordu, step sürücüsünün R_on·i² yoktan geliyordu, regülatörün boş akımı, servonun sabit %85''i, yatak ısısı, yuvarlanma direnci, sıvının başlangıç ısısı, buharın götürdüğü ısı). Kalan: energy.balance API''si, render''ın Enerji sekmesi ve bir bağ kapatılınca yakalayan test (test oturumu). 0.12''den taşındı (2 Aralık): çekirdek, bütün bağlar, energy.balance API''si, render''ın Enerji sekmesi ve susturulan bağı yakalayan test bitti; defter onuncu bir hata daha buldu (yoğuşan damlanın ısısı). Örnek dünyaların hepsi %1 içinde, su roketinin sert inişi hariç (%1,05). Kalan çarpma ısısını temas çözümünün kendi enerji değişiminden almak ve Enerji sekmesinde bugünkü listenin yerine çizilmiş akış şeması. 2 Aralık, bitti (Side chat): çarpmanın ısısı artık itkilerin çözümün başındaki ve sonundaki hareketin ortalaması üzerinden işi, −½·P·(v₀ + v₁), sürtünmesi de (20° yatık PET silindirin 16 ve 25 m/s''deki 9,1 ve 7,9 J''lük fazlası 0,04 J''e indi); defter iki hata daha buldu: takla atan gövdenin örtük jiroskopik adımı enerjisini eritiyordu (70 rad/s''de 6,5 W) ve rijit eklemli bir gövde yerden tek başına seküp eklemine çarpıyor, eklemin bu ani durdurması ölçülmüyordu (su roketinin burun konisi: 19,1 J''lük inişin 8,2 J''ü; çarpılan eklem artık itkisi × hızlarının ortalamasıyla ölçülüyor). Su roketi %0,05''e indi; bütün örnek dünyalar istisnasız %1 içinde, bitti ölçütü tuttu. Çizilmiş akış şeması d6-7''de sürüyor.'
-  - id: cf-manyetik
-    baslik: Manyetik kuvvet; solenoid, elektromıknatıs ve mıknatıs
-    ayrinti: 'Dünyada hiçbir manyetik kuvvet yok: solenoid pistonu, elektromıknatıs, çeliği tutan mıknatıs ve rölenin armatürü mekanik olarak çalışmıyor. Yapılacak: bobinin direnci ve endüktansı devreden, pistona kuvvet ∝ (N·I)²·dL/dx; mıknatısın ve elektromıknatısın çekmesi aralığa göre. Bitti: bir solenoidin kuvvet–strok eğrisi ile bir mıknatısın çekme–aralık eğrisi veri sayfasıyla %10 içinde.'
-    alan: Fizik
-    oncelik: P2
-    durum: yapilacak
-    tarih: 2026-12-02
-    not: '0.12''den taşındı (2 Aralık): başlanmadı.'
-  - id: cf-aktuator
-    baslik: Çift yönlü eyleyiciler; ısıtıcı, Peltier, fan, sıvı pompası, selenoid valf
-    ayrinti: 'parts.list''te ısıtıcı kartuş ya da ısıtıcı ped (elektrik → ısı), Peltier modülü (elektrik ↔ ısı: Seebeck, Peltier ve Joule birlikte), fan (elektrik → hava akışı → zorlanmış taşınım; pervane izinin yolu var, fan onu kapatır), sıvı pompası ve selenoid valf (elektrik → sıvı debisi) yok. Bitti: her biri devreden akım çekiyor ve etkisi dünyada ölçülüyor (bir Peltier''in ΔT–akım eğrisi, bir fanın parçayı soğutması veri sayfasıyla). 2 Aralık, ilk adım: ısıtıcı (kartuş 12/24 V 40 W, silikon ped 12 V 10 W; gücü gövdesinde ısı, ısı yolu yalnız bacakları, bloksuz kartuş gerçeği gibi kaçar) ve Peltier modülü (TEC1-12706/12703; Analog/Devices/Peltier.cs, S, R, K veri sayfasından; 12 V''ta 6,2 A, ΔT = 0''da 51 W pompalar, Qmax 50 W). Kalan: Peltier yüzlerinin dünyanın ısı ağına bağlanması (Side chat), fan, sıvı pompası ve selenoid valf.'
-    alan: Fizik
-    oncelik: P2
-    durum: kismen
-    tarih: 2026-12-02
-    kanit: HeaterPeltierTests; Analog/Devices/Peltier.cs; Design/StandardParts.cs (heater, peltier)
-    not: '0.12''den taşındı (2 Aralık): ısıtıcı kartuş ve ped, iki yüzü dünyanın ısı ağında olan Peltier bitti; kalan fan, sıvı pompası ve selenoid valf.'
   - id: sivi-baglasim
     baslik: Sıvının gövdeye itişi bir adım gecikiyor
     ayrinti: 'Test oturumunun bulgusu (render''ın Doğruluk sekmesi, b8a3ad51): buhar-kapak örneğinde taşın yolu 0,5 ms ile 0,125 ms arasında 2 s''de 9,6 mm ayrılıyor. Kuru (su yok) taş iki adımda da aynı yerde duruyor; suyla 0,125 ms''de taş tabandan kuru sekmesinden hızlı (0,59 m/s) geri fırlıyor, 0,5 ms''de su onu sönümlüyor (0,085 m/s). Kök neden: LiquidBody.Couple''ın gövdeye itişi sıvı adımı (1 ms) üzerinden ortalama kuvvet olarak bir sonraki fizik adımında, açık ve bir adım gecikmeli uygulanıyor; taşla cam taban arasında sıkışan parçacık tabakasının tepkisi taş geri sekerken de itip enerji ekliyor. Basınç tepkisini kaldırmak dikey sıçramayı gideriyor ama taşı yana kaydırıyor (basınç kaldırma kuvvetini taşıdığı için o yol fizik değil). Yapılacak: sıvı-gövde bağlaşımını alt adım içinde çözmek ya da gecikmeli itkinin gövdenin sıvıya yaptığı işi aşmaması (sıkışan film sönümler, yaylanmaz); bütün sıvı testlerine dokunur, ayrı bir adım. Bitti ölçütü: taşın yolu 0,5 ve 0,125 ms adımlarında 1 mm''den az ayrılıyor ve iniş sıçramıyor.'
@@ -3756,7 +3667,13 @@ asamalar:
     oncelik: P1
     durum: kismen
     kaynak: test oturumu (b8a3ad51), Side chat'in kök neden incelemesi
-    not: '2 Aralık: sıvı gövdelerden önce, gidecekleri yere karşı adımlanıyor, itişi aynı adımda uygulanıyor; taş artık iki alt adımda da tabandan 0,05 m/s ile kalkıyor (eskiden 0,125 ms''de 0,59 m/s, kuru camdan hızlı; LiquidCouplingTests). Kalan: iki alt adımın yolları hâlâ ayrılıyor; 0,125 ms''de sıkışan su filminin parçacık ölçeğindeki asimetrisi inen küpü bir kenarına devirip yana kaydırıyor. Bu kaotik bir ayrılık, 1 mm ölçütü ise sürekli ortamdaki simetrik filmi ister. 0.12''den taşındı (2 Aralık): sıvı gövdelerden önce adımlanıyor, itişi aynı adımda (su altındaki taş tabandan 0,05 m/s kalkıyor); kalan iki alt adımın yollarının ayrılması, sıkışan filmin küpü devirmesinden geliyor: f-sikisma-filmi''nin işi.'
+    not: '2 Aralık: sıvı gövdelerden önce, gidecekleri yere karşı adımlanıyor, itişi aynı adımda uygulanıyor; taş artık iki alt adımda da tabandan 0,05 m/s ile kalkıyor (eskiden 0,125 ms''de 0,59 m/s, kuru camdan hızlı; LiquidCouplingTests). Kalan: iki alt adımın yolları hâlâ ayrılıyor; 0,125 ms''de sıkışan su filminin parçacık ölçeğindeki asimetrisi inen küpü bir kenarına devirip yana kaydırıyor. Bu kaotik bir ayrılık, 1 mm ölçütü ise sürekli ortamdaki simetrik filmi ister.'
+- id: s013
+  surum: '0.13'
+  ad: Performans ve donanım
+  hedef: Bilgisayarın bütün çekirdeklerini, vektör komutlarını ve GPU'yu kullanmak; işleri mantıksal parçalara ayırmak.
+  bitti_olcutu: Katı cisim, devre ve firmware ağırlıklı dünyalar 4 çekirdekte en az 2,5 kat hızlanıyor; arayüz simülasyonu hiç bekletmiyor.
+  maddeler:
   - id: fdm-1
     baslik: 'FDM 3B yazıcı 1: nozuldan eriyik ve katmanlar'
     ayrinti: 'Akışkan bugün SPH sıvı parçacıkları (sıcaklık, viskozite, kaynama). Bir yazıcı için gerekenler: sıcaklıkla değişen viskoziteli eriyik (PLA, PETG, ABS), G-code''la hareket eden ısıtılmış nozul ve ekstruder (adım motorları kartın firmware''i sürer), tablaya boncuk yığma ve katmanların sıcaklıkla kaynaşması. Parçacık sayısı yüzünden bu sürümün sıvı adımı hızlanmasına dayanır.'
@@ -3929,6 +3846,25 @@ asamalar:
   hedef: 'Simülasyon gerçek kartlara, PLC''lere ve robotlara bağlanır; gerçekten ölçülen ile simülasyonun verdiği aynı zaman çizelgesinde karşılaştırılır.'
   bitti_olcutu: 'Gerçek bir Arduino seri hattan simüle edilen bir dünyayı sürüyor ve gerçek bir robotun kaydı simülasyonla üst üste çizilip sapması raporlanıyor.'
   maddeler:
+  - id: d18-7
+    baslik: Gerçek donanımla HIL doğrulaması
+    ayrinti: HIL planda, gerçek kart testi 'kart olunca'. Modbus TCP ve OPC UA ile dış PLC/SCADA bağlanabiliyor, ama donanımla doğrulanmadı
+    alan: ROS 2
+    oncelik: P2
+    durum: yapilacak
+    dis: '18.7'
+    kanit: docs/gelistirici/ESP32_MODLARI.md:56-58 (HIL planı)
+    eski: Gerçek kartla donanım içeren test
+    not: '0.12''den 0.14''e (2 Aralık): gerçek bir kart ve donanım düzeneği istiyor; gerçek donanımın döngüde olduğu 0.14''ün işi.'
+  - id: d19-3
+    baslik: Gerçek deney ve akademik kıyaslamalarla karşılaştırma
+    ayrinti: 'Yayımlanmış veriler (DFG, Martin–Moyce, Sheldahl–Klimas, Shah) var; kendi ölçümlerimiz (motor ısınması, konnektör, kâğıt) yok: Aşama 4, düzenek ister.'
+    alan: Test ve CI
+    oncelik: P1
+    durum: kismen
+    dis: '19.3'
+    kanit: 12-dogrulama.md §1–9; YOL_HARITASI.md:558; 07-dunya.md:1038 (tezgâh CSV karşılaştırması)
+    not: '0.12''den 0.14''e (2 Aralık): kendi ölçümlerimiz (motor ısınması, konnektör, kâğıt) bir ölçüm düzeneği istiyor; gerçek kaydın simülasyonla karşılaştırıldığı 0.14''ün işi.'
   - id: hil-seri
     baslik: 'Gerçek kart döngüde (seri hat)'
     ayrinti: 'Masadaki gerçek bir Arduino ya da ESP32, küçük bir köprü yazılımıyla seri hattan dünyaya bağlanır: pin yazmaları simüle edilen motorları ve servoları sürer, simüle edilen sensörlerin değerleri karta gider. Gecikme ve kayıp ölçülür, olaylarda yazar.'

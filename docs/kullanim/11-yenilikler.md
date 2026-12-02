@@ -2,40 +2,6 @@
 
 Her sürümde neyin geldiği, neyin değiştiği ve neyin düzeltildiği. Uygulama güncellendikten sonraki ilk açılışta başlangıç sayfası bu sürümün yeniliklerini gösterir; bu sayfaya her zaman **Yardım → 11. Yenilikler** ile ulaşabilirsiniz. Tüm teknik ayrıntılar (İngilizce): [CHANGELOG.md](https://github.com/Kinin-Code-Offical/robotwin-studio/blob/main/CHANGELOG.md).
 
-## 0.12.0 — 2 Aralık 2026 (Erken erişim)
-
-**Fizik derinliği ve doğrulama: çözücüler arasında bir enerji defteri; sıvı, ısı ve temas birbirini doğru görür. Arayüzde proje gezgini, pasta menü, seçim fırçası ve CAD gibi ölçüm.**
-
-### Yeni
-
-- **Proje gezgini:** rayın yanında, açık belgenin klasöründeki projeler, parçalar, dünyalar, çalışmalar ve kayıtlar; her birinin durumu (yeşil güncel, sarı projesi değişmiş robot, kırmızı okunamayan) ve kaç dünyada kullanıldığı. Tıklayınca kendi editöründe açılır; klasördeki dosyalar değişince kendiliğinden güncellenir. Raydaki **Proje** ya da **Ctrl+Shift+E**. Raydaki editörler artık bir çizgiyle bağlı değil: sırayla geçilen adımlar değil, aynı projenin görünümleri.
-- **Menüler ve seçim:** Dünya'da Z basılıyken imlecin çevresinde pasta menü (görünümler, ölçü, sığdır); seçilen parçanın yanında altı düğmeli küçük araç çubuğu; her sağ tık menüsünün son satırı **Menüyü düzenle…** ile öğeler üste sabitlenir ya da gizlenir; **C** seçim fırçası geçtiği nesneleri seçer. Fırçaların ayarları saklanır ve kalem basıncını okur.
-- **Parça düzenleyici:** yüz kipinde seçilen yüzler esnek bir bölge olur, aradaki bant canlı menteşe olarak eğilir ve dünyada ekranda da eğilir; ölçüm aracı düz bir yüzün alanını ve çevresini, deliğin çapını verir; kütle özellikleri parçanın kendi eksenlerinde.
-- **Dünya:** denetçinin Bağlantılar kartında bir eklem satırı eklemi sahnede vurgular, ısı bağları kartı her bağlı parçaya giden ısıyı gösterir; kablo satırı kopan ve kalıcı uzayan teli söyler; devrede ya da PCB'de seçilen parça dünyadaki her kartta parlar; bir düzenleme saniye değil onlarca milisaniye sürer.
-- **Devre, PCB ve ölçüm:** DC tarama (`circuit.dc_sweep`), osiloskopta FFT, render grafiklerinde yakınlaştırma, PCB'de parçaların sıcaklık ve güç kaybı katmanı, Üretim düğmesinin seçenek oku; **Ayarlar → Simülasyon ve fizik → Devre boştan başlasın**. Render'ın **Doğruluk** sekmesi koşunun sayısal belirsizliğini, **Enerji** sekmesi enerji defterini gösterir.
-- **API ve başsız:** `energy.balance`; `world.edit` ile iki nesneyi vidalamak, yapıştırmak ya da lehimlemek (`join`, `unjoin`); `environment` nemi ve deneyin değiştirebildiği her ayarı alır; `start: rest`; tekerlek enkoderlerinden odometri; araç motorlarının canlı durumu.
-- **Arayüz:** devre, PCB, parça ve ayarlar sayfalarındaki sabit açıklamalar okunduktan sonra kapatılabilen ipucu; hemen etki eden ayarlar anahtar; küçük pencerede yazılar okunur kalır (ölçek %85'in altına inmez, sol paneller katlanır); kod şablonu, sürüm geri yükleme ve kütüphane kapatma Geri al'lı bildirim.
-
-### Düzeltmeler
-
-- Araçta `drive.differential` gövdenin enini iz genişliği sanıyordu; tekerleklerin arası kullanılıyor.
-- `sensor.add` ayarları `params` içinde verilince sensör varsayılanlarıyla çalışıyordu.
-- Parça ölçümü Türkçede sayıları noktayla yazıyordu; pilin kimyası kodun sözcüğüyle ("LithiumIon") okunuyordu; servonun hızı "Hız (s/60°) (s)" diye birimini iki kez yazıyordu.
-- Bir parça belgesi (.rwmodel) ana pencereden açılınca proje yükleyicisine gidiyordu; Parça editöründe açılıyor.
-
-### Fizik
-
-- **Çözücüler arası enerji defteri:** her bağ, her adımda taşıdığı enerjiyi kendi adıyla sekiz hesap arasında yazar: elektrik, mekanik, ısıl, kimyasal, buhar, akışkan, esneklik ve oda. Direncin ısısı, motorun mili, eklemin sürtünmesi ve pilin yükü birer bağdır. Enerji tutan her hesap ne kadar açık verdiğini söyler; hiçbir şey yazmayan ya da iki kez yazan bir bağ böylece görünür. Bütün örnek dünyalar 10 s'de defterini taşınan enerjinin %1'i içinde kapatır. Tek istisna su roketinin sert inişidir (%1,05). Defteri render'ın Enerji sekmesi ve `energy.balance` gösterir. Defter on yanlış bağ buldu, hepsi düzeltildi. Kartın USB beslemesi kartı çektiği gücün tamamı kadar ısıtıyordu, ESP32 ve WS2812 ise hiç ısıtmıyordu. Step sürücüsünün anahtar kayıpları yoktan geliyordu, yoğuşan damla da havuzuna fazla soğuk katılıyordu.
-- **Sürtünme ve çarpma yüzeyleri ısıtır:** kayan bir temasın ya da çarpmanın hareketten aldığı enerji, değdikleri yerde iki yüzeyi ısıtır. Isı, her yüzeyin onu ne kadar kolay aldığına göre bölünür: ahşap zemindeki çelik blok %98'ini tutar, betondaki PLA blok %24'ünü. Durana kadar kayan kutunun ürettiği ısı, kinetik enerjisine %0,1 içinde eşittir.
-- **Soğuk pil çöker:** pilin iç direnci ve verebileceği yük kendi sıcaklığını izler. 18650'nin 50 mΩ'u −10 °C'de 163 mΩ olur. O sıcaklıkta Li-ion hücre yükünün %82'sini, alkalin pil %45'ini verir. Soğuk pil daha boş görünür ve daha erken keser, kendi I²R'si onu ısıttıkça yükü geri verir.
-- **Isıtıcılar ve Peltier modülleri:** kartuş ısıtıcılar ve silikon ped güçlerini gövdelerinde ısıya çevirir. Peltier modülü ısıyı soğuk yüzündeki parçadan sıcak yüzündeki parçaya pompalar. 12 V'ta iki 43 g'lık alüminyum blok arasındaki TEC1-12706 alttaki bloğu 30 s'de 25'ten 18,3 °C'ye soğutur, üsttekini 68,2 °C'ye ısıtır. Ters çevrilince tersini yapar.
-- **Parçalar paketleri gibi ısınır:** parçanın dünyadaki gövdesi paketinin boyunu, kütlesini ve malzemesini alır: gücüne göre boyutlanan eksenel direnç, TO-220, DIP ve SMD paketleri, elektrolitik kutu. Önceden her parça 30 × 20 × 12 mm, 10 g'lık bir yer tutucuydu. Taşınım artık her parçanın boyundan ve sıcaklığından, durgun hava ve rüzgâr için yayımlanmış bağıntılarla hesaplanır. Önceden her parça için tek bir formül vardı. ¼ W 470 Ω direnç sıcaklık artışının %92'sine 180 s'de ulaşır, veri sayfasının zaman sabitinin verdiği gibi. 4 m/s rüzgârdaki 2 W direnç, durgun havadakinin 0,45'i kadar ısınır.
-- **Düz düşen kutu düz iner:** düz bir temasın köşeleri birlikte çözülür, böylece simetrik yük eşit paylaşılır. 1 m'den düz düşen 10 cm'lik kutu artık düştüğü yerde durur. Önceden 0,14 m/s ile kayıyor, dönüyor ve 85 mm ötede duruyordu.
-- **Çelik ve kauçuk ölçüldüğü gibi seker:** çeliğin sekme katsayısı 0,92, kauçuğun 0,80. İki malzemeden oluşan bir çift, çarpmanın ne kadarını hangi tarafın üstlendiğine göre enerji geri verir. Kauçuk ahşapta 0,78, çelik betonda 0,62 seker; betonda bilyanın ölçülen değeri 0,60.
-- **Su ve buhar:** sıvının gövdeye itişi aynı adımda etkir. Su altında inen taş artık tabandan geri fırlamaz, sönümlenir: iki alt adımda da tabandan 0,05 m/s ile kalkar, önceden 0,59 m/s ile kalkıyordu. Bardak, suyunun üstündeki hava sütunu boyunca buharlaşır. 85 mm aşağıdaki 40 °C su 95 µg/s buharlaşır; çıplak yüzey olarak 484 µg/s buharlaşıyordu. Kapak altında hava buharla dolar ve buharlaşma yavaşlar. Çiy noktası Magnus–Sonntag formülünün 0,02 K içindedir; önceden 0,45 K düşüktü.
-- **Kompresör ve hidrolik ünite devreden çeker:** L ve N bağlıysa motor gücünü devreden çeker. 750 W'lık kompresör 230 V'ta 3,26 A, kalkışta 0,3 s boyunca bunun beş katını çeker; böylece sigorta, şalter ya da ince kablo onu görür. Zayıf besleme onu durdurur.
-- **Cam ışığa saydam, sese katı:** ışık cam, saydam akrilik ve PET'ten geçer. LiDAR ya da IR mesafe ölçer açıyla baktığı camın arkasını görür, dik gelen ışın ise aynadan döner gibi geri döner. Ultrasonik yankı camdan her açıda döner. Önünde 2 m'de duvar, 1 m'de cam olan bir IR mesafe ölçer dikken 0,967 m, 20° döndürülünce 1,920 m okur.
-
 ## 0.11.0 — 2 Aralık 2026 (Erken erişim)
 
 **Proje yapısı ve arayüz: kopyalar yerine bağlar. Bir robot dünyaya projesine bağlı konur ve proje değişince güncellenir; arayüz daha az sorar, daha az tıklatır.**

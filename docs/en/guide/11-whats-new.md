@@ -2,40 +2,6 @@
 
 What each release brought, changed and fixed. After an update, the first start shows this release's news on the start page; this page is always under **Help → 11. What's new**. Every technical detail: [CHANGELOG.md](https://github.com/Kinin-Code-Offical/robotwin-studio/blob/main/CHANGELOG.md).
 
-## 0.12.0 — 2 December 2026 (Early access)
-
-**Physics depth and validation: an energy ledger across the solvers; liquids, heat and contacts see each other right. In the app: a project explorer, a pie menu, a selection brush and measuring as CAD does.**
-
-### New
-
-- **Project explorer:** beside the rail, the projects, parts, worlds, studies and recordings in the open document's folder, each with its state (green up to date, amber a robot whose project changed, red unreadable) and in how many worlds it is used. A click opens it in its editor; it follows the folder's files as they change. **Project** on the rail or **Ctrl+Shift+E**. The rail's editors are no longer joined by a line: they are views of the same project, not steps taken in order.
-- **Menus and selection:** in the World, a pie menu round the pointer while Z is held (the views, measure, fit); a small toolbar of six buttons beside the selected part; the last row of every right-click menu, **Edit the menu…**, pins items to the top or hides them; **C** is a selection brush that picks what it passes over. The brushes keep their settings and follow a pen's pressure.
-- **Part editor:** faces picked in face mode become a flexible region, the band between bends as a living hinge and bends on screen in the world too; the measure tool gives a flat face's area and perimeter and a hole's diameter; mass properties in the part's own axes.
-- **World:** a joint row in the inspector's Links card outlines the joint in the scene, and a Heat links card shows the heat going to each joined part; a cable row says when a wire broke or stretched for good; a part picked on the circuit or the PCB glows on every board in the world; an edit takes tens of milliseconds, not a second.
-- **Circuit, PCB and measurement:** a DC sweep (`circuit.dc_sweep`), the oscilloscope's FFT, zoom in the render's graphs, a heat layer of the parts' temperature and power loss on the PCB, the Manufacturing button's arrow; **Settings → Simulation and physics → Start the circuit at rest**. The render's **Accuracy** tab gives a run's numerical uncertainty, its **Energy** tab the energy ledger.
-- **API and headless:** `energy.balance`; `world.edit` screws, glues or solders two objects together (`join`, `unjoin`); `environment` takes humidity and every setting an experiment can vary; `start: rest`; odometry from the wheels' encoders; the live state of a vehicle's motors.
-- **Interface:** the standing explanations on the circuit, PCB, part and settings pages become tips put away once read; settings that act at once are switches; text stays readable in a small window (the scale goes no lower than 85 %, the left panels fold); a code template, a version restored and a library closed come with Undo.
-
-### Fixes
-
-- `drive.differential` on a vehicle took the body's width for its track; it uses the wheels' spacing.
-- `sensor.add` with its settings inside `params` ran the sensor on its defaults.
-- The part measure wrote numbers with a dot in Turkish; a battery's chemistry read the code's word ("LithiumIon"); a servo's speed wrote its unit twice.
-- A part document (.rwmodel) opened through the main window went to the project loader; it opens in the Part editor.
-
-### Physics
-
-- **An energy ledger across the solvers:** every coupling books the energy it moves each step, under its own name, between eight accounts: electrical, mechanical, thermal, chemical, vapour, fluid, elastic and the room. A resistor's heat, a motor's shaft, a joint's friction and a cell's charge are all couplings. Each account that holds energy says what it is short of, so a coupling that books nothing, or books twice, shows. Every example world closes its books over 10 s within 1 % of what moved. The water rocket's hard landing is the one exception, at 1.05 %. The render's Energy tab and `energy.balance` show the books. The ledger found ten wrong couplings, all fixed. A board's USB supply warmed the board by everything the board drew, while an ESP32 and a WS2812 warmed nothing. A stepper driver's switch losses came from nowhere, and a condensate drop joined its pool too cold.
-- **Friction and impacts heat the surfaces:** what a sliding contact or an impact takes out of the motion warms the two surfaces where they touch. The heat is shared by how readily each surface takes it: a steel block on a wooden floor keeps 98 %, a PLA block on concrete 24 %. A box sliding to a stop makes heat equal to its kinetic energy within 0.1 %.
-- **Cold cells sag:** a cell's internal resistance and the charge it can deliver follow its own temperature. An 18650's 50 mΩ is 163 mΩ at −10 °C. There a lithium-ion cell gives 82 % of its charge and an alkaline one 45 %. A cold cell reads emptier and cuts out sooner, then gives the charge back as its own I²R warms it.
-- **Heaters and Peltier modules:** cartridge heaters and a silicone pad turn their power into heat in their bodies. A Peltier module pumps heat from the part on its cold face to the part on its hot face. A TEC1-12706 on 12 V between two 43 g aluminium blocks cools the lower block from 25 to 18.3 °C in 30 s and heats the upper one to 68.2 °C. Turned over, it works the other way round.
-- **Parts warm as their packages do:** a part's world body takes its package's size, mass and material: an axial resistor sized by its rating, TO-220, DIP and SMD packages, an electrolytic can. Before, every part was a 30 × 20 × 12 mm, 10 g stand-in. Convection now comes from each part's size and temperature, through published correlations for still air and for a draught. Before, one formula served every part. A ¼ W 470 Ω resistor reaches 92 % of its temperature rise in 180 s, as its datasheet's time constant gives. A 2 W resistor in a 4 m/s draught rises 0.45 as much as in still air.
-- **A box dropped flat lands flat:** a flat contact's corners are solved together, so a symmetric load is shared evenly. A 10 cm box dropped flat from 1 m now rests where it fell. It used to slide off at 0.14 m/s, spin and come to rest 85 mm away.
-- **Steel and rubber bounce as measured:** steel's coefficient of restitution is 0.92 and rubber's 0.80. A pair of materials gives back energy by how much of the impact each side takes up. Rubber bounces 0.78 on wood, and steel 0.62 on concrete, where a ball bearing measures 0.60.
-- **Water and vapour:** a liquid's push on a body acts in the same step. A stone landing under water is now damped instead of thrown back off the floor: it leaves the floor at 0.05 m/s at both substeps, where it was 0.59 m/s. A glass evaporates up the air column above its water. 40 °C water 85 mm down gives 95 µg/s, where it gave 484 as a bare surface. Under a lid, the air fills with vapour and evaporation slows. The dew point is within 0.02 K of the Magnus–Sonntag formula; it was 0.45 K low.
-- **Compressors and hydraulic units draw from the circuit:** wired by L and N, the motor draws its power through the circuit. A 750 W compressor draws 3.26 A at 230 V, and five times that for 0.3 s as it starts, so a fuse, a breaker or a thin wire sees it. A weak supply stalls it.
-- **Glass is clear to light and solid to sound:** light passes through glass, clear acrylic and PET. A LiDAR or an IR range finder sees through a pane at an angle to what is behind it, and a beam square on comes back as from a mirror. An ultrasonic sensor's echo comes off the glass at any angle. With a pane 1 m ahead of a wall 2 m away, an IR range finder reads 0.967 m square on and 1.920 m turned 20°.
-
 ## 0.11.0 — 2 December 2026 (Early access)
 
 **Project structure and interface: links instead of copies. A robot goes into a world linked to its project and is brought up to date when the project changes; the interface asks less and takes fewer clicks.**

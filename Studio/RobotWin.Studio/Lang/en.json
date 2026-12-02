@@ -14690,7 +14690,6 @@
   "Gezgin örneği kurulamadı: {…}": "The explorer sample could not be built: {0}",
   "Kartuş ısıtıcı ya da termistör bloğun deliğinde: bütün yüzeyi değer (ince hava boşluğu, ≈ {…} W/m²·K), sıkma vidası ≈ {…} N tutar.": "A cartridge heater or a thermistor in the block's hole: its whole surface touches (a thin air gap, ≈ {0} W/m²·K); the set screw holds ≈ {1} N.",
   "{…} nesne · {…} kablo · {…} mekanik bağlantı": "{0} objects · {1} cables · {2} mechanical joints",
-  "{…} nesne · {…} kablo · {…} mekanik bağlantı": "{0} objects · {1} cables · {2} mechanical joints",
   "{…} üzerindeki kod '{…}' klasöründekiyle değiştirildi": "{0}'s code was replaced with the '{1}' folder's",
   "{…}: önceki kod geri yüklendi": "{0}: the code it had before is back"
  }
