@@ -467,6 +467,7 @@ namespace RobotTwin.CoreSim.Mechanics
             public double Sep, MassN, MassT1, MassT2, MassR1, MassR2;
             public double Pn, Pt1, Pt2, Pr1, Pr2, MaxPn;
             public double Mu, E, Crr, RollR, Stiff, Vn0;
+            public Vec3 Dv0, Dw0;   // [contact-heat] the contact point's relative velocity and spin as the solve starts
             public bool Rolling;
             public long Key;
             public double Ps, MassS, SpinR; // [phys] torsional (spin) friction
@@ -1818,6 +1819,8 @@ namespace RobotTwin.CoreSim.Mechanics
             c.Mu = (dv0 - n * dv0.Dot(n)).Length < StickVelocity ? props.StaticFriction : props.KineticFriction;
             c.E = props.Restitution;
             c.Vn0 = vn;
+            c.Dv0 = dv;
+            c.Dw0 = sa.W - (b >= 0 ? _state[b].W : Vec3.Zero);
             c.Crr = props.RollingResistance;
             c.RollR = rollRadius;
             c.Stiff = props.Stiffness;
@@ -2084,17 +2087,24 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>
         /// [contact-heat] What a contact takes out of the motion warms its two surfaces: its kinetic friction at the slip left
         /// after the solve (μN·v_slip over the step; a sticking contact makes none), and an impact's inelastic part, the work
-        /// of its normal impulse over the mean of its approach and its rebound, ½·m·(1 − e²)·v_n².
+        /// of its normal impulse over the mean of its approach and its rebound, ½·m·(1 − e²)·v_n². In an impact the slip
+        /// itself changes over the solve (a slanted body's edge starts still and leaves sliding), so there its friction and
+        /// couples work over the mean of the slip and spin at the solve's start and end too: −½·P·(v₀ + v₁) over every row,
+        /// which is the change of the motion's energy the impulses make, exactly, however the solve shares them out
+        /// (v₁ = v₀ + K·P with K = J·M⁻¹·Jᵀ symmetric gives ΔE = P·v₀ + ½·Pᵀ·K·P).
         /// </summary>
         private void ContactLoss(ref Contact c, Vec3 at)
         {
             var dv = RelativeVelocity(c);
-            double q = -(c.Pt1 * dv.Dot(c.T1) + c.Pt2 * dv.Dot(c.T2));
-            if (c.Vn0 < -RestitutionThreshold) q -= c.Pn * (c.Vn0 + dv.Dot(c.N)) / 2;
             // [cf-enerji-defteri] rolling resistance and spin friction (the contact's couples) heat it too, by the spin they
             // brake; a moving surface (a belt, a kinematic body) pushes with its own motion
             var dw = _state[c.SA].W - (c.B >= 0 ? _state[c.SB].W : Vec3.Zero);
-            q -= c.Pr1 * dw.Dot(c.T1) + c.Pr2 * dw.Dot(c.T2) + c.Ps * dw.Dot(c.N);
+            bool impact = c.Vn0 < -RestitutionThreshold;
+            var slip = impact ? (dv + c.Dv0) * 0.5 : dv;
+            var spin = impact ? (dw + c.Dw0) * 0.5 : dw;
+            double q = -(c.Pt1 * slip.Dot(c.T1) + c.Pt2 * slip.Dot(c.T2));
+            if (impact) q -= c.Pn * (c.Vn0 + dv.Dot(c.N)) / 2;
+            q -= c.Pr1 * spin.Dot(c.T1) + c.Pr2 * spin.Dot(c.T2) + c.Ps * spin.Dot(c.N);
             MeterSurface(c);
             if (!(q > 0) || !double.IsFinite(q)) return;
             ContactHeatTotal += q;
@@ -2736,13 +2746,15 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (IsDriveSlot(r.Slot)) j.WorkSince += imp * RowTravel(ref r) / h;
                 else if (r.Slot == RoleFriction) j.FrictionSince -= imp * RowTravel(ref r) / h;
                 else if (r.Slot == RoleSpring) j.SpringSince += imp * RowTravel(ref r) / h;
-                else if (IsLimitSlot(r.Slot)) j.LimitSince += imp * RowTravel(ref r) / h;
-                else j.HoldSince += imp * RowTravel(ref r) / h;
+                else if (IsLimitSlot(r.Slot)) j.LimitSince += HoldWork(ref r, imp, h);
+                else j.HoldSince += HoldWork(ref r, imp, h);
                 if (r.Slot == RoleDrive) j.SubDrive = imp;
                 if (r.Slot == RoleSpring) j.SpringTorque = imp / h;   // [spring]
                 if (r.Angular) j.SubTorque += r.AC * imp;
                 else j.SubForce += r.LC * imp;
             }
+
+            MeterPoints();   // [cf-enerji-defteri] a struck point block
 
             for (int ji = 0; ji < Joints.Count; ji++)
             {

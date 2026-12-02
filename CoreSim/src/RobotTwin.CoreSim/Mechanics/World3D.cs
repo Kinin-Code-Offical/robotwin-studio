@@ -395,9 +395,11 @@ namespace RobotTwin.CoreSim.Mechanics
             var iw = I.Mul(w);
             if (iw.LengthSquared > 0)
             {
+                double e0 = w.Dot(iw);
                 var f = w.Cross(iw) * dt;
                 var jac = Mat3.Diagonal(I) + (Mat3.Skew(w) * Mat3.Diagonal(I) - Mat3.Skew(iw)) * dt;
                 w -= jac.Inverse() * f;
+                w = KeepSpinEnergy(w, I.Mul(w), e0);
             }
 
             w += new Vec3(tBody.X / I.X, tBody.Y / I.Y, tBody.Z / I.Z) * dt;
@@ -410,6 +412,18 @@ namespace RobotTwin.CoreSim.Mechanics
             AngularVelocity = frame.Rotate(w);
             Force = Vec3.Zero;
             Torque = Vec3.Zero;
+        }
+
+        /// <summary>
+        /// [cf-enerji-defteri] The gyroscopic term only turns ω (ω·(ω × Iω) = 0: it does no work), but the implicit step
+        /// that keeps it stable bleeds a tumbling body's energy off as it turns it, as numerical damping (a PET cylinder
+        /// tumbling at 70 rad/s lost 6.5 W, which nothing in the world took). The step's direction is kept and its size put
+        /// back to the energy ½ωᵀIω it had before, so a body tumbling free keeps its energy, as one does.
+        /// </summary>
+        internal static Vec3 KeepSpinEnergy(Vec3 w, Vec3 iw, double e0)
+        {
+            double e1 = w.Dot(iw);
+            return e1 > 0 && e0 > 0 ? w * Math.Sqrt(e0 / e1) : w;
         }
 
         /// <summary>Velocities → pose.</summary>

@@ -102,21 +102,111 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True(p.Energy.Flow(EnergyAccount.Electrical, EnergyAccount.Room) > 0, "the wires warmed the room");
         }
 
+        /// <summary>
+        /// A slanted body's impact: its edge strikes still and leaves sliding, so its friction works over the slip's mean, not
+        /// its end. Charged at the end it booked 9.1 J more heat than the motion lost at 16 m/s and 7.9 J at 25 m/s, and a
+        /// tumbling body's own implicit gyroscopic step bled 4 J more out unbooked.
+        /// </summary>
+        [Theory]
+        [InlineData(20.0, 16.0)]
+        [InlineData(20.0, 25.0)]
+        [InlineData(0.0, 16.0)]
+        public void ASlantedImpactBooksAsHeatTheMotionItLoses(double tiltDeg, double speed)
+        {
+            var w = new WorldDocument();
+            w.Environment.FloorMaterial = "concrete";
+            var o = w.AddBody("cylinder", 0.06, 0.06, 0.3, new WorldPose { Z = 0.3, Roll = tiltDeg }, "PET");
+            var p = WorldPhysics.Build(w, new Automation.ApproximateGeometry(w, Lib).GeometryOf, null);
+            p.Scene.Bodies.First(b => b.Tag == o).Velocity = new Vec3(0, 0, -speed);
+            p.Energy.Reset();
+            p.EnergyBalance();
+            for (int i = 0; i < 1500; i++) p.Advance(1e-3, null);
+            var mech = Line(p, EnergyAccount.Mechanical);
+            foreach (var site in p.Energy.Sites) _out.WriteLine($"  {site.Site}: {site.From} → {site.To} {site.Joules:F3} J");
+            Assert.True(mech.Out > 100, "it hit the floor at speed and came to rest");
+            Assert.True(Math.Abs(mech.Short) < 0.1, $"the motion it lost is the heat its contacts booked: short {mech.Short:F3} J");
+        }
+
+        /// <summary>The motion's energy of a scene's bodies: ½mv² + ½ωᵀIω − m·g·x (J).</summary>
+        private static double MotionEnergy(PhysicsScene s)
+        {
+            double e = 0;
+            foreach (var b in s.Bodies)
+            {
+                if (b.IsStatic) continue;
+                var w = (b.Orientation * b.PrincipalAxes).InverseRotate(b.AngularVelocity);
+                e += 0.5 * b.Mass * b.Velocity.LengthSquared + 0.5 * (b.Inertia.X * w.X * w.X + b.Inertia.Y * w.Y * w.Y + b.Inertia.Z * w.Z * w.Z)
+                     - b.Mass * s.Gravity.Dot(b.Position);
+            }
+
+            return e;
+        }
+
+        /// <summary>
+        /// A body tumbling free keeps its energy: the gyroscopic term turns its spin and does no work. A plate spun about its
+        /// middle axis flips over and over (Dzhanibekov's) and keeps ½ωᵀIω and its angular momentum; the implicit step that
+        /// keeps the term stable had bled the energy off as it turned it.
+        /// </summary>
+        [Fact]
+        public void ABodyTumblingFreeKeepsItsEnergy()
+        {
+            var s = new PhysicsScene { Gravity = Vec3.Zero, AirDensity = 0 };
+            var b = s.AddBody(SceneBody.Box("plate", new Vec3(0.05, 0.1, 0.2), 0.5, new Vec3(0, 0, 10), "steel"));
+            b.DragArea = Vec3.Zero;
+            b.AngularVelocity = new Vec3(1, 20, 1);
+            double Momentum() => (b.Orientation * b.PrincipalAxes).Rotate(b.Inertia.Mul((b.Orientation * b.PrincipalAxes).InverseRotate(b.AngularVelocity))).Length;
+            double e0 = MotionEnergy(s), l0 = Momentum(), flips = 0, last = b.AngularVelocity.Y;
+            for (int i = 0; i < 5000; i++)
+            {
+                s.Step(1e-3);
+                double y = (b.Orientation * b.PrincipalAxes).InverseRotate(b.AngularVelocity).Y;
+                if (Math.Sign(y) != Math.Sign(last)) flips++;
+                last = y;
+            }
+
+            double e1 = MotionEnergy(s), l1 = Momentum();
+            _out.WriteLine($"energy {e0:F6} → {e1:F6} J, angular momentum {l0:F6} → {l1:F6} N·m·s, {flips} flips");
+            Assert.True(flips >= 2, "it flips about its middle axis, as a tumbling body does");
+            Assert.True(Math.Abs(e1 - e0) < 1e-9 * e0, "the gyroscopic term did no work");
+            Assert.True(Math.Abs(l1 - l0) < 0.01 * l0, "its angular momentum holds");
+        }
+
+        /// <summary>
+        /// Two bodies on a joint landing: the lower bounces off the floor while the upper still comes down, and their joint
+        /// stops the two against each other at once, an inelastic collision with no travel for a force × displacement to see.
+        /// Struck, a joint's hold is metered by its impulse over the mean of its speed before and after (−½·P·(v₀ + v₁), as a
+        /// contact's impact): the motion lost is the contacts' heat and what the joint took. Unmetered, the water rocket's
+        /// nose cone lost 8.2 J of its 19.1 J landing so.
+        /// </summary>
+        [Fact]
+        public void TwoBodiesOnAJointLandingLoseWhatTheirContactsAndJointTook()
+        {
+            var s = new PhysicsScene { GroundMaterial = "concrete", AirDensity = 0, ContactHeatShare = (a, b) => 1.0 };
+            var lower = s.AddBody(SceneBody.Box("lower", new Vec3(0.04, 0.04, 0.1), 0.5, new Vec3(0, 0, 0.06), "steel"));
+            var upper = s.AddBody(SceneBody.Box("upper", new Vec3(0.04, 0.04, 0.1), 0.5, new Vec3(0, 0, 0.16), "steel"));
+            lower.DragArea = upper.DragArea = Vec3.Zero;
+            var joint = s.AddJoint(JointKind.Ball, upper, lower, new Vec3(0, 0, 0.11), Vec3.UnitZ, "j");
+            lower.Velocity = upper.Velocity = new Vec3(0, 0, -6);
+            double e0 = MotionEnergy(s), q0 = s.ContactHeatTotal, held = 0;
+            for (int i = 0; i < 4000; i++)
+            {
+                s.Step(1e-4);
+                var w = joint.TakeConstraintWork();
+                held += w.Spring + w.Limits + w.Hold;
+            }
+
+            double lost = e0 - MotionEnergy(s), heat = s.ContactHeatTotal - q0;
+            _out.WriteLine($"motion lost {lost:F4} J: contacts' heat {heat:F4} J, the joint took {-held:F4} J");
+            Assert.True(-held > 0.1 * lost, "the joint's stop took a real share");
+            Assert.True(Math.Abs(lost - heat + held) < 0.01 * lost, "the motion lost is what the contacts and the joint took");
+        }
+
         public static TheoryData<string> Worlds()
         {
             var data = new TheoryData<string>();
             foreach (var name in WorldCatalog.Names) data.Add(name);
             return data;
         }
-
-        /// <summary>
-        /// Worlds whose books stay open for a known reason, and how far: a water rocket landing nose first at speed loses
-        /// 8.6 J more in the contact solver than the impact's heat books (19.7 J of motion gone, 11.1 J booked).
-        /// </summary>
-        private static readonly System.Collections.Generic.Dictionary<string, double> Open = new System.Collections.Generic.Dictionary<string, double>
-        {
-            ["water-rocket"] = 0.02,
-        };
 
         [Theory]
         [MemberData(nameof(Worlds))]
@@ -128,7 +218,7 @@ namespace RobotTwin.CoreSim.Tests
             p.Energy.Reset();
             p.EnergyBalance();
             r.Step(10);
-            double total = p.Energy.TotalFlow, bound = Math.Max(Open.TryGetValue(name, out double share) ? share * total : 0.01 * total, 0.01);
+            double total = p.Energy.TotalFlow, bound = Math.Max(0.01 * total, 0.01);
             foreach (var l in p.EnergyBalance())
             {
                 if (l.In == 0 && l.Out == 0 && l.Unaccounted == 0) continue;

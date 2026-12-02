@@ -13,7 +13,7 @@ Forces: gravity, contacts, joints, [air](04-aerodynamics.md) (drag, wings, prope
 
 ## Integration
 
-Each physics step (1 ms) is split into fixed sub-steps. Each sub-step uses semi-implicit (symplectic) Euler with the gyroscopic term solved implicitly, so a fast-spinning propeller or wheel does not gain energy and drift:
+Each physics step (1 ms) is split into fixed sub-steps. Each sub-step uses semi-implicit (symplectic) Euler with the gyroscopic term solved implicitly, so a fast-spinning propeller or wheel does not gain energy and drift. The gyroscopic term only turns the spin (ω·(ω × Iω) = 0), but the implicit step bleeds a tumbling body's energy off as it turns it; the step's direction is kept and its size put back to the energy ½ωᵀIω it had, so a body tumbling free keeps its energy (a plate spun about its middle axis flips over and over and keeps it to a billionth):
 
 ```math
 \mathbf{v}_{n+1} = \mathbf{v}_n + h\,\frac{\mathbf{F}}{m}, \qquad

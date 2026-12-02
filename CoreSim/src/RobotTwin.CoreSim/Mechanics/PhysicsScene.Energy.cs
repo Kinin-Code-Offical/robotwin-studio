@@ -167,6 +167,59 @@ namespace RobotTwin.CoreSim.Mechanics
 
             return u;
         }
+
+        /// <summary>A row's speed on the two solver bodies, as the substep started (before its forces) or now.</summary>
+        private double RowSpeed(ref Row r, bool start)
+        {
+            ref var sc = ref _state[r.C];
+            double u = r.LC.Dot(start ? sc.V0 : sc.V) + r.AC.Dot(start ? sc.W0 : sc.W);
+            if (r.P >= 0)
+            {
+                ref var sp = ref _state[r.P];
+                u += r.LP.Dot(start ? sp.V0 : sp.V) + r.AP.Dot(start ? sp.W0 : sp.W);
+            }
+
+            return u;
+        }
+
+        /// <summary>
+        /// A rigid row's or an end stop's work over the substep. Held, its force × how far it moved (a hold pulling a sagging
+        /// body back up does the work of lifting it). Struck, its impulse over the mean of its speed as the substep started and
+        /// as it ends: a joint starts or ends a substep moving only when something after the solve changed the bodies' speeds
+        /// (a part bounced off the floor while its joint held it to another), and the joint stops it at once, an inelastic
+        /// collision with no travel to measure it by; −½·P·(v₀ + v₁) is the energy it takes, as for a contact's impact.
+        /// </summary>
+        private double HoldWork(ref Row r, double imp, double h)
+        {
+            double v0 = RowSpeed(ref r, true), v1 = RowSpeed(ref r, false);
+            return Math.Max(Math.Abs(v0), Math.Abs(v1)) > RestitutionThreshold ? imp * (v0 + v1) / 2 : imp * RowTravel(ref r) / h;
+        }
+
+        private Vec3 PointSpeed(ref PointRow pr, bool start)
+        {
+            ref var sc = ref _state[pr.C];
+            var v = (start ? sc.V0 : sc.V) + (start ? sc.W0 : sc.W).Cross(pr.RC);
+            if (pr.P >= 0)
+            {
+                ref var sp = ref _state[pr.P];
+                v -= (start ? sp.V0 : sp.V) + (start ? sp.W0 : sp.W).Cross(pr.RP);
+            }
+
+            return v;
+        }
+
+        /// <summary>A joint's point block struck (see <see cref="HoldWork"/>): what it took as it stopped the two anchors' parting.</summary>
+        private void MeterPoints()
+        {
+            for (int t = 0; t < _pointCount; t++)
+            {
+                ref var pr = ref _points[t];
+                var j = Joints[pr.Joint];
+                if (!j.Enabled || j.Broken || SameWeldGroup(j.ParentSlot, j.ChildSlot)) continue;
+                Vec3 v0 = PointSpeed(ref pr, true), v1 = PointSpeed(ref pr, false);
+                if (Math.Max(v0.Length, v1.Length) > RestitutionThreshold) j.HoldSince += j.PointImpulse.Dot(v0 + v1) / 2;
+            }
+        }
     }
 
     public sealed partial class SceneJoint

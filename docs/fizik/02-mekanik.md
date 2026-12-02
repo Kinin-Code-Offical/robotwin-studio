@@ -13,7 +13,7 @@ Kuvvetler: yerçekimi, temaslar, eklemler, [hava](04-aerodinamik.md) (sürüklem
 
 ## Tümleştirme
 
-Her fizik adımı (1 ms) sabit alt adımlara bölünür. Her alt adımda yarı örtük (simplektik) Euler uygulanır; jiroskopik terim örtük çözülür, böylece hızlı dönen bir pervane ya da tekerlek enerji kazanıp sapıtmaz:
+Her fizik adımı (1 ms) sabit alt adımlara bölünür. Her alt adımda yarı örtük (simplektik) Euler uygulanır; jiroskopik terim örtük çözülür, böylece hızlı dönen bir pervane ya da tekerlek enerji kazanıp sapıtmaz. Jiroskopik terim dönmeyi yalnız çevirir (ω·(ω × Iω) = 0), ama örtük adım takla atan bir gövdenin enerjisini çevirirken eritir; adımın yönü korunur, büyüklüğü önceki ½ωᵀIω enerjisine geri getirilir, böylece serbest takla atan bir gövde enerjisini korur (orta ekseni çevresinde döndürülen bir plaka tekrar tekrar takla atar ve enerjisini milyarda bir içinde korur):
 
 ```math
 \mathbf{v}_{n+1} = \mathbf{v}_n + h\,\frac{\mathbf{F}}{m}, \qquad

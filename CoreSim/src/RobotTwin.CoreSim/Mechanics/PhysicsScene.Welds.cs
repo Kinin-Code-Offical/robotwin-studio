@@ -244,8 +244,10 @@ namespace RobotTwin.CoreSim.Mechanics
                 var iw = I * w;
                 if (iw.LengthSquared > 0)
                 {
+                    double e0 = w.Dot(iw);
                     var jac = I + (Mat3.Skew(w) * I - Mat3.Skew(iw)) * h;
                     w -= jac.Inverse() * (w.Cross(iw) * h);
+                    w = RigidBody.KeepSpinEnergy(w, I * w, e0);   // [cf-enerji-defteri] it turns ω and does no work
                 }
 
                 g.W = w + g.InvIWorld * torque * h;
