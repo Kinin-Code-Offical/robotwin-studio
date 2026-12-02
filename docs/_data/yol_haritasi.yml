@@ -3015,7 +3015,9 @@ asamalar:
     ayrinti: Esnek levha, yüksek kütle oranları, cisim yığınları, headless kamera; her model için sınır ve ölçümle karşılaştırma.
     alan: Fizik ve gömülü
     oncelik: P2
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-02
+    not: '2 Aralık, bitti (Tester): koşu bir modelin sınandığı aralığın dışına çıkınca bunu kendisi söylüyor (Sandbox/WorldPhysics.Limits.cs): bir temas 1 mm''den derinde ya da bir eklem 1 mm açık 0,2 s kalırsa uygulamanın günlüğünde bir kez uyarı, başsızda model_limit olayı ve sim.status model_limits. ModelLimitTests ölçüyor: 1 kg''ı taşıyan hafif kutu 1:100''de 0,66 mm, 1:1000''de 5,6 mm, 1:10000''de 43 mm gömülüyor, 1:1000''den itibaren uyarı; başsız kameranın nokta bulutu zeminde 0,000 mm, 320 × 240 kare 24 ms. Doğrulama sayfasında Modellerin geçerlilik sınırları bölümü (iki dil). 44 dünyadan yalnız Z ekseni uyarıyor (taşıyıcı vida miline 1,2 mm basıyor). Esnek levha ve yığın sınırları zaten Esnek gövdeler ve yığın tablosunda. İki kutulu 1:1 yığında bile enerji defterinin ölçülmeyen kaybı Side chat''te.'
   - id: fir-sivi
     baslik: Sıvı fırçası
     ayrinti: Bir bölgeyi sıvıyla doldurmak ya da bir kaynak tanımlamak; bugün sıvı yalnız şablonlardan geliyor.

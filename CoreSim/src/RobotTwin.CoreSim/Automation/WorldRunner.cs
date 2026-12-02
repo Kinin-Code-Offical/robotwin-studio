@@ -481,6 +481,13 @@ namespace RobotTwin.CoreSim.Automation
             {
                 bool trigger = pe.Kind is PhysicsEventKind.TriggerEnter or PhysicsEventKind.TriggerExit or PhysicsEventKind.Information;   // [trigger] information, never a failure
                 bool broke = !trigger && pe.Kind != PhysicsEventKind.Impact;
+                if (pe.Code == EventCodes.ModelLimit)
+                {
+                    // [gecerlilik] past where a model was checked: a warning (Sandbox/WorldPhysics.Limits.cs)
+                    AddEvent(new RunnerEvent(pe.Time, pe.Source, RunnerEventKind.Warning, pe.Message, pe.Value) { Code = pe.Code, English = pe.English });
+                    continue;
+                }
+
                 if (broke) AddFault(new RunnerEvent(pe.Time, pe.Source, RunnerEventKind.Failure, pe.Message, pe.Value) { Area = FaultAreas.OfPhysics(pe.Source), Code = pe.Code, English = pe.English }, World.Find(pe.Source) != null ? pe.Source : string.Empty);
                 else AddEvent(new RunnerEvent(pe.Time, pe.Source, trigger ? RunnerEventKind.Info : RunnerEventKind.Impact, pe.Message, pe.Value) { Code = pe.Code, English = pe.English });
             }
@@ -1241,6 +1248,7 @@ namespace RobotTwin.CoreSim.Automation
             if (CablesWithoutPhysics > 0) status["cables_without_physics"] = CablesWithoutPhysics;
             status["geometry"] = GeometrySource;
             if (Physics?.InputIssues is { Count: > 0 } issues) status["input_issues"] = J.Strs(issues);   // [d19-9]
+            if (Physics?.ModelLimits is { Count: > 0 } limits) status["model_limits"] = J.Strs(limits);   // [gecerlilik]
             // [d1-4] the poses are the mechanics' last whole 1 ms step: the rest of a call's dt waits for the next call
             status["mechanics_time"] = J.N(Physics?.Scene.Time ?? double.NaN);
         }

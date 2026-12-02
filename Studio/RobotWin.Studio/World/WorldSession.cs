@@ -591,7 +591,7 @@ namespace RobotWin.Studio.World
                         string who = o?.Name ?? (cable ? "Kablo " + (World?.Cables.FirstOrDefault(c => "cable:" + c.Id == pe.Source)?.Name ?? pe.Source.Substring(6)) : pe.Source);
                         RaiseFault(Time, id, who, FaultAreas.OfPhysics(pe.Source), pe.Message, false);
                     }
-                    else AddLog(new SimLogEntry(Time, o?.Name ?? pe.Source, pe.Message, AnalogEventKind.StateChange));
+                    else AddLog(new SimLogEntry(Time, o?.Name ?? pe.Source, pe.Message, pe.Code == RobotTwin.CoreSim.EventCodes.ModelLimit ? AnalogEventKind.Warning : AnalogEventKind.StateChange));   // [gecerlilik] past a model's checked range: a warning, as headless
                 }
             }
 

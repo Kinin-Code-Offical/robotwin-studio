@@ -608,7 +608,9 @@ The tools:
   `cable_physics` (`none`, `on`, `partial`, `off`, with `cables_without_physics`) and `geometry` (`baked`, `stale`,
   `approximate`, `app`), and a warning event says so once at the start. A value no part can have (a NaN or absurd size, mass,
   place or joint axis in the world file) is replaced where the run reads it and listed in `sim.status` as `input_issues`, each
-  also a warning event at the start. A baked file keeps a key of the world it was
+  also a warning event at the start. A run that goes past where a model was checked (a contact held more than a millimetre
+  in, a joint held a millimetre open, for 0.2 s: a light body under one more than a hundred times heavier) says so once: a
+  `model_limit` warning event and `model_limits` in `sim.status`. A baked file keeps a key of the world it was
   made from; a world changed since (objects or cables) loads it with `geometry: "stale"` and a warning: bake it again.
 * ESP32 boards run only when the host can build sketches (the app with MSVC); the headless tool leaves them idle.
 * Joint-level actuator commands and virtual sensors are idealised additions (documented above); pin and driver

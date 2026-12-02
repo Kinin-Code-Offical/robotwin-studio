@@ -51,30 +51,58 @@ namespace RobotTwin.CoreSim.Mechanics
             return d.Length;
         }
 
+        /// <summary>[gecerlilik] The deepest contact of the last substep (m) and its bodies: what a resting load keeps pressed in.</summary>
+        public double CurrentPenetration { get; private set; }
+
+        public string CurrentPenetrationBodies { get; private set; } = string.Empty;
+
+        /// <summary>[gecerlilik] The most a joint's anchors were apart as the last step began (m), and that joint.</summary>
+        public double CurrentJointDrift { get; private set; }
+
+        public string CurrentJointDriftJoint { get; private set; } = string.Empty;
+
         private void NoteContactDepths()
         {
             int deepest = -1;
+            double depth = 0;
             for (int i = 0; i < _contactCount; i++)
-                if (-_contacts[i].Sep > DeepestPenetration)
+                if (-_contacts[i].Sep > depth)
                 {
-                    DeepestPenetration = -_contacts[i].Sep;
+                    depth = -_contacts[i].Sep;
                     deepest = i;
                 }
 
-            if (deepest < 0) return;
+            CurrentPenetration = depth;
+            if (deepest < 0)
+            {
+                CurrentPenetrationBodies = string.Empty;
+                return;
+            }
+
             string Name(int k) => k >= 0 && k < Bodies.Count ? Bodies[k].Id : "floor";
-            DeepestPenetrationBodies = Name(_contacts[deepest].A) + " · " + Name(_contacts[deepest].B);
+            CurrentPenetrationBodies = Name(_contacts[deepest].A) + " · " + Name(_contacts[deepest].B);
+            if (depth <= DeepestPenetration) return;
+            DeepestPenetration = depth;
+            DeepestPenetrationBodies = CurrentPenetrationBodies;
         }
 
         private void NoteJointDrift()
         {
+            double worst = 0;
+            string joint = string.Empty;
             for (int i = 0; i < Joints.Count; i++)
             {
                 double d = JointDrift(Joints[i]);
-                if (d <= WorstJointDrift) continue;
-                WorstJointDrift = d;
-                WorstJointDriftJoint = Joints[i].Id;
+                if (d <= worst) continue;
+                worst = d;
+                joint = Joints[i].Id;
             }
+
+            CurrentJointDrift = worst;
+            CurrentJointDriftJoint = joint;
+            if (worst <= WorstJointDrift) return;
+            WorstJointDrift = worst;
+            WorstJointDriftJoint = joint;
         }
     }
 }

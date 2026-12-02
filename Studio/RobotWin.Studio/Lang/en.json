@@ -11248,7 +11248,8 @@
   "Kartta bul": "Find on the board",
   "Kartı modül parça yap": "Make the board a module part",
   "KiCad'den yerleşimi al": "Take the layout from KiCad",
-  "KiCad'den al…": "Take from KiCad…"
+  "KiCad'den al…": "Take from KiCad…",
+  "geçerlilik": "validity"
  },
  "patterns": {
   "'{…}' çalışma alanı silindi": "Workspace '{0}' deleted",
@@ -15331,6 +15332,8 @@
   "Çalışma koşuyor ({…}/{…}): {…}": "Study running ({0}/{1}): {2}",
   "{…} çalışma yeniden koştu ve kaydedildi.": "{0} studies ran again and were saved.",
   "{…} çalışma koştu, {…} koşamadı: ": "{0} studies ran, {1} could not: ",
-  "\"{…}\" çalışmasının dünyası ({…}) yok. Bir dünya açıp çalışmayı yeniden açın.": "The study \"{0}\" has no world ({1}). Open a world and open the study again."
+  "\"{…}\" çalışmasının dünyası ({…}) yok. Bir dünya açıp çalışmayı yeniden açın.": "The study \"{0}\" has no world ({1}). Open a world and open the study again.",
+  "Bir temas {…} mm içeride kalıyor ({…}): katı temasların sınandığı aralığın dışında (yüz katından ağırını taşıyan hafif bir cisim); oradaki konumlara ve enerji defterine güvenilmez": "A contact stays {0} mm in ({1}): past the rigid contacts' checked range (a light body carrying one more than a hundred times heavier); the positions and the energy books there are not to be trusted",
+  "{…} eklemi {…} mm açık kalıyor: eklemlerin sınandığı aralığın dışında (ağır yük altında uzun bir zincir ya da kaba bir adım); yüklerine ve açılarına güvenilmez": "Joint {0} stays {1} mm open: past the joints' checked range (a long chain under a heavy load, or too coarse a step); its loads and angles are not to be trusted"
  }
 }

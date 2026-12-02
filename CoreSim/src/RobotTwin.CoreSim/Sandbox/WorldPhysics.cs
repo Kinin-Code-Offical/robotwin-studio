@@ -674,6 +674,7 @@ namespace RobotTwin.CoreSim.Sandbox
             while (_pending >= Step * (1 - 1e-9))
             {
                 _pending -= Step;
+                CheckModelLimits();   // [gecerlilik] where the last step left the contacts and joints (Sandbox/WorldPhysics.Limits.cs)
                 foreach (var it in _items.Values)
                 {
                     // [interpolate] where each body stood before this step

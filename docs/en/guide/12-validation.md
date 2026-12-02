@@ -186,6 +186,26 @@ Every other block of the stack is 2 mm off centre, so no interface is symmetric.
 
 **Test, source, conditions and validity:** `PhysicsSceneTests`, `ConservationTests`, `TimeStepConvergenceTests`, `LongRestTests` and the weld / cable / wind tests. The references are analytic: a physical pendulum's period (with the large-amplitude series), Newton's law of impact, the conservation of momentum, angular momentum and energy, Euler's equations (the intermediate axis), the terminal speed under quadratic drag. Conditions: gravity 9.81 m/s², the app's step of 0.5 ms (`PhysicsScene.MaxSubstep`); masses, angles, restitution and speeds in the rows. Validity: the range of validity in [Mechanics](../physics/02-mechanics.md).
 
+### Where the models stop being right
+
+Each model was checked over a range, and a run that leaves it says so itself. When a contact stays more than 1 mm in, or a joint stays 1 mm open, for a fifth of a second, a **validity** warning goes into the run's log once: the positions, loads and energy books there are not to be trusted. Headless, the same warning is the `model_limit` event and `model_limits` in `sim.status`. A blow, or parts placed into each other at the start, is pushed out within a few steps; the warning comes only under a load the solver cannot carry. Each solver's own error over the run is read with `sim.accuracy`.
+
+The rigid contacts' mass-ratio limit (`ModelLimitTests`): a 5 cm box of 1 kg on a lighter one, 1 s:
+
+| Lower / upper mass | Deepest contact | Warning |
+| --- | --- | --- |
+| 1 : 1 | 0.002 mm | no |
+| 1 : 10 | 0.058 mm | no |
+| 1 : 100 | 0.66 mm | no |
+| 1 : 1000 | 5.6 mm | yes |
+| 1 : 10 000 | 43 mm | yes |
+
+The sequential impulses cannot carry the load through the light body, which sinks into the floor. Joint chains are solved as one system, so a heavy load hung from light links has no such limit ([Mechanics](../physics/02-mechanics.md)). Of the 44 built-in worlds only the Z axis warns: its carriage presses 1.2 mm onto the lead screw, whose bearing opens 1.5 mm.
+
+The headless camera (`ModelLimitTests`, `ApiVisionTests`) draws by ray casting, in flat colours with one light; it has no textures or reflections, and it sees the core's bodies, not the app's models. A 320 × 240 point cloud of the floor from 1 m, looking down at 73°, lies within 0.000 mm of it (out to 1.5 m), and a frame takes 24 ms.
+
+The limits of flexible plates and tall stacks are in [Flexible bodies](../physics/08-flexible-bodies.md) and the stack table above.
+
 ### From a millimetre to thirty metres
 
 The same four measurements at every size L, at the app's step (1 ms, 0.5 ms substeps): a pendulum of length L let go 10°, a box of side L sliding at √(gL) on wood, the box held on a 20° slope for 3 s, a steel ball of radius L/10 dropped L onto steel (`ScaleTests`).

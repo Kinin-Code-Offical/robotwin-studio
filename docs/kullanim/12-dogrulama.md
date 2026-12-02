@@ -186,6 +186,26 @@ Yığında bloklar ikide bir 2 mm kaydırılmıştır, hiçbir arayüz simetrik 
 
 **Test, kaynak, koşullar ve geçerlilik:** `PhysicsSceneTests`, `ConservationTests`, `TimeStepConvergenceTests`, `LongRestTests` ve kaynak / tel / rüzgâr testleri. Referanslar analitik: fiziksel sarkacın periyodu (büyük genlik serisiyle), Newton'un çarpışma yasası, momentum, açısal momentum ve enerjinin korunumu, Euler denklemleri (ara eksen), karesel sürüklemede son hız. Koşullar: yer çekimi 9,81 m/s², uygulamanın adımı 0,5 ms (`PhysicsScene.MaxSubstep`); kütle, açı, çarpışma katsayısı ve hızlar satırlarda. Geçerlilik: [Mekanik](../fizik/02-mekanik.md) bölümünün geçerlilik aralığı.
 
+### Modellerin geçerlilik sınırları
+
+Bir model belli bir aralıkta sınanmıştır; dışına çıkan koşu bunu kendisi söyler. Bir temas 1 mm'den derinde ya da bir eklem 1 mm açık beşte bir saniye kalırsa koşunun günlüğüne bir kez **geçerlilik** uyarısı düşer: o bölgedeki konumlara, yüklere ve enerji defterine güvenilmez. Başsız koşuda aynı uyarı `model_limit` olayıdır ve `sim.status`'ta `model_limits` olarak durur. Bir darbe ya da başta birbirinin içine konmuş parçalar birkaç adımda dışarı itilir; uyarı yalnız çözücünün taşıyamadığı bir yükte çıkar. Her çözücünün kendi hatası koşu boyunca `sim.accuracy` ile okunur.
+
+Katı temasların kütle oranı sınırı (`ModelLimitTests`): 5 cm'lik, 1 kg'lık kutu kendisinden hafif bir kutunun üstünde, 1 s:
+
+| Alttaki / üstteki kütle | En derin temas | Uyarı |
+| --- | --- | --- |
+| 1 : 1 | 0,002 mm | yok |
+| 1 : 10 | 0,058 mm | yok |
+| 1 : 100 | 0,66 mm | yok |
+| 1 : 1000 | 5,6 mm | var |
+| 1 : 10 000 | 43 mm | var |
+
+Ardışık itme yükü hafif cismin içinden taşıyamaz, hafif cisim zemine gömülür. Eklem zincirleri tek sistem çözüldüğü için hafif halkalardan asılı ağır yükte bu sınır yoktur ([Mekanik](../fizik/02-mekanik.md)). 44 hazır dünyadan yalnız Z ekseni uyarı verir: taşıyıcısı vida milinin üstüne 1,2 mm basar, milin yatağı 1,5 mm açılır.
+
+Başsız kamera (`ModelLimitTests`, `ApiVisionTests`): ışın izleyerek çizer, düz renk ve tek ışıkla; doku ve yansıma yoktur, cisimleri uygulamanın modelleri değil çekirdeğin gövdeleridir. 1 m yükseklikten 73° eğik bakan 320 × 240 nokta bulutunun zemine uzaklığı en çok 0,000 mm'dir (1,5 m'ye kadar), bir kare 24 ms sürer.
+
+Esnek levhaların ve yüksek yığınların sınırları [Esnek gövdeler](../fizik/08-esnek-govdeler.md) ve yukarıdaki yığın tablosundadır.
+
 ### Bir milimetreden otuz metreye
 
 Her L boyunda aynı dört ölçüm, uygulamanın adımında (1 ms, 0,5 ms alt adım): 10° bırakılan L boyunda sarkaç, ahşapta √(gL) ile kayan L kenarlı kutu, 20° eğimde 3 s tutulan aynı kutu, çeliğe L yükseklikten bırakılan L/10 yarıçaplı çelik bilye (`ScaleTests`).
