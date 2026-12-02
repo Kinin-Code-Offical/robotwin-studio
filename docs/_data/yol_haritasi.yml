@@ -3193,9 +3193,10 @@ asamalar:
     ayrinti: Köşe titremesi düzeldi, durgun su uyuyor, yüzey yumuşatılıyor. Başlangıçta 0,2 s'de ortalama 21,9 mm/s kalıyor, kısmen yüzey titreşimi.
     alan: Sıvı ve ısı
     oncelik: P2
-    durum: kismen
+    durum: bitti
     dis: '4.5'
     kanit: YOL_HARITASI.md:104; 12-dogrulama.md:225, :243; 07-sivilar.md:91
+    not: '2 Aralık, bitti (Side chat, ölçülmüş kapsamla): kımıldamayan bardakta durgun su 0,2 s''de 22 mm/s, 1 s''de 10 mm/s rms (yüzey 29 → 16, iç 21 → 8): servodan değil, konuma dayalı çözücünün 3–4 mm parçacıktaki kalıntısı; ikinci, hafif sönümlü bir yerleşme denendi, değiştirmedi (21,1 mm/s). Sınır Sıvılar sayfasında yazılı.'
   - id: d4-6
     baslik: Yüzey gerilimi, akmazlık ve sıcaklık ilişkilerinin doğrulanması
     ayrinti: Akmazlık–sıcaklık el kitabına karşı doğrulandı. Yüzey gerilimi sabit, sıcaklıkla değişmiyor; kılcallık testi yok, mm altında etkimiyor.
