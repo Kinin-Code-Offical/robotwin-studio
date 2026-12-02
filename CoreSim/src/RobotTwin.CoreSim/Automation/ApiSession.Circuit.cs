@@ -59,6 +59,33 @@ namespace RobotTwin.CoreSim.Automation
             });
             Add("circuit.edit", "{ops:[{op: add_part|set|remove|connect|net|disconnect|firmware, …}]} → {results[], parts, nets, …} — hep ya da hiç", CircuitEdit);
             Add("circuit.netlist", "→ {title, parts[{ref, part, params, pins{pin: net}}], nets[{name, ground, pins[]}], unconnected[], warnings[], erc[], firmware[]}", p => DraftJson(Draft));
+            // [d7-8] a DC sweep of the draft, as SPICE's .DC: the running simulation is not touched
+            Add("circuit.dc_sweep", "{source, from, to, points=51, nets?[], ambient?} → {source, values[], nets{name: []}, current[], failed}", p =>
+            {
+                var compiled = CircuitCompiler.Compile(Draft.Schematic, _host.Library);
+                string source = J.ReqStr(p, "source");
+                var sweepable = Analog.DcSweep.Sweepable(compiled).Select(d => d.Id).ToList();
+                if (!sweepable.Contains(source, StringComparer.OrdinalIgnoreCase))
+                    throw ApiException.Missing("source", source, sweepable);
+                double from = J.ReqNum(p, "from"), to = J.ReqNum(p, "to");
+                if (from == to) throw ApiException.BadParam("to", "the sweep's ends must differ");
+                int points = J.Int(p, "points") ?? 51;
+                if (points < 2 || points > 10001) throw ApiException.BadParam("points", "must be within 2 … 10001");
+                var nets = J.StrList(p, "nets");
+                foreach (var n in nets)
+                    if (!compiled.NodeByNet.ContainsKey(n)) throw ApiException.Missing("node", n, compiled.NodeByNet.Keys);
+                var sweep = Analog.DcSweep.Run(compiled, source, from, to, points, nets.Count > 0 ? nets : null, J.Num(p, "ambient", 25));
+                var netJson = new JsonObject();
+                foreach (var kv in sweep.Nets.OrderBy(kv => kv.Key, StringComparer.Ordinal)) netJson[kv.Key] = J.Arr(kv.Value);
+                return new JsonObject
+                {
+                    ["source"] = sweep.Source,
+                    ["values"] = J.Arr(sweep.Values),
+                    ["nets"] = netJson,
+                    ["current"] = J.Arr(sweep.SourceCurrent),
+                    ["failed"] = sweep.Failed
+                };
+            });
             Add("circuit.run", "{seed?, firmware?, ambient?, max_step?, rel_tol?, damage?, sensors?[]} → describe — taslağı oturumun simülasyonu olarak yükler", p =>
             {
                 // loaded the way world.load loads a project, its bytes in the load's own settings: a snapshot taken

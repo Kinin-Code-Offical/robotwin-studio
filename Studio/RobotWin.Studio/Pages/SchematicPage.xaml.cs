@@ -66,6 +66,7 @@ namespace RobotWin.Studio.Pages
             };
             _diagTimer.Start();
             BuildAcDock();   // [ac] Pages/SchematicPage.Ac.cs
+            BuildDcDock();   // [d7-8] Pages/SchematicPage.Dc.cs
             BuildNetsDock();   // [net-navigator] Pages/SchematicPage.Nets.cs
             InitLayout();   // [dock] Pages/SchematicPage.Layout.cs
             SizeChanged += (_, _) => ApplyLayout();
@@ -1777,6 +1778,43 @@ namespace RobotWin.Studio.Pages
                     if (_acSource?.Items.Cast<string>().FirstOrDefault(i => i.StartsWith(gen.RefDes, StringComparison.OrdinalIgnoreCase)) is { } src) _acSource.SelectedItem = src;
                     if (_acOut != null) _acOut.SelectedItem = "CIKIS";
                     RunAc();
+                    break;
+                }
+
+                case "dc-sweep":
+                {
+                    // [d7-8] a 1N4148 behind 1 kΩ and a 10k/10k divider, the supply swept 0 … 5 V: the diode's knee, the divider's line
+                    void Pin(SchematicPart part, int index, string net)
+                    {
+                        var pd = W.Library.Get(part.PartId).Pins[index];
+                        sch.Labels.Add(new NetLabel { Name = net, Position = part.Transform(pd.X, pd.Y) });
+                    }
+
+                    var psu = sch.AddPart(W.Library, "psu-5v", new GridPoint(-34, 22));
+                    var r = sch.AddPart(W.Library, "res-1000", new GridPoint(-18, 18));
+                    var d = sch.AddPart(W.Library, "1n4148", new GridPoint(-6, 22), 270);
+                    var ra = sch.AddPart(W.Library, "res-10000", new GridPoint(-18, 30));
+                    var rb = sch.AddPart(W.Library, "res-10000", new GridPoint(-6, 34), 270);
+                    Pin(psu, 0, "VIN");
+                    Pin(psu, 1, "GND");
+                    Pin(r, 0, "VIN");
+                    Pin(r, 1, "VD");
+                    Pin(d, 0, "VD");
+                    Pin(d, 1, "GND");
+                    Pin(ra, 0, "VIN");
+                    Pin(ra, 1, "MID");
+                    Pin(rb, 0, "MID");
+                    Pin(rb, 1, "GND");
+                    ShowDock(9);
+                    RefreshDcChoices();
+                    if (_dcSource?.Items.Cast<string>().FirstOrDefault(i => i.StartsWith(psu.RefDes, StringComparison.OrdinalIgnoreCase)) is { } src) _dcSource.SelectedItem = src;
+                    if (_dcNets != null)
+                    {
+                        _dcNets.SelectedItems.Clear();
+                        foreach (var n in new[] { "VD", "MID" }) _dcNets.SelectedItems.Add(n);
+                    }
+
+                    RunDc();
                     break;
                 }
 

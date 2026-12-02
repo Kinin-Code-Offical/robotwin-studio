@@ -142,6 +142,12 @@ With a diode, Schottky, zener, NPN/PNP transistor or MOSFET selected, **Paste a 
 
 The **Frequency response** tab computes the circuit's small-signal response (as SPICE's .AC): the circuit is compiled afresh, its operating point solved, and with the chosen **input source** driven by a 1 V small signal (the other sources at rest) the voltage of the **output net**, against the **reference**, is found as a complex number at every frequency. Capacitors, inductors and motor windings come in with their real impedances; transistors, diodes and op-amps with their slopes at the operating point (small-signal models). The result is a Bode plot: gain (dB) and phase (°) on a logarithmic frequency axis, with the gain at the lowest frequency, the −3 dB corner and the peak gain written beside it. The running simulation is not touched.
 
+## DC sweep
+
+The **DC sweep** tab steps one voltage source between two values (as SPICE's .DC), solves the circuit's operating point at each step and draws the chosen **nets'** voltages and, on its own axis at the right, the **source current** against the source's value: a diode's I–V curve, a transistor's transfer curve, a regulator's dropout, a divider's line. The other sources keep their values; a battery is not swept (its voltage comes from its chemistry). Parts are not damaged on the way, so a sweep can go where the circuit would burn and show where it starts to. The plot is the shared one: Ctrl+wheel zooms, Shift+click puts the A/B cursors. The running simulation is not touched; from a script the same is `circuit.dc_sweep`.
+
+![DC sweep: a 1N4148 behind 1 kΩ and a 10 k / 10 k divider, the supply swept 0 … 5 V](../../images/en/dc-sweep.png)
+
 Validation (`AcAnalysisTests`): a 1 kΩ / 1 µF low-pass is −3.01 dB and −45° at 159.15 Hz and −20 dB a decade above; a series RLC at resonance (1591.5 Hz) passes 0 dB at 0°; a common-emitter stage's gain is within 2 % of what its operating point's gm gives.
 
 ## Fault finding

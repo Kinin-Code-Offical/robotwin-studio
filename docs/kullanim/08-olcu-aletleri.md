@@ -142,6 +142,12 @@ Bir diyot, Schottky, zener, NPN/PNP transistör ya da MOSFET seçiliyken denetç
 
 **Frekans cevabı** sekmesi devrenin küçük işaret cevabını hesaplar (SPICE'ın .AC analizi gibi): devre yeniden derlenir, çalışma noktası çözülür ve seçilen **giriş kaynağı** 1 V'luk küçük işaretle sürülürken (öteki kaynaklar dinlenir) **çıkış ağının** gerilimi, **referansa** göre, her frekansta karmaşık sayı olarak bulunur. Kondansatörler, bobinler ve motor sargıları gerçek empedanslarıyla, transistörler, diyotlar ve işlemsel yükselteçler çalışma noktasındaki eğimleriyle (küçük işaret modelleri) girer. Sonuç Bode çizimidir: logaritmik frekans ekseninde kazanç (dB) ve faz (°); yanında en düşük frekanstaki kazanç, −3 dB köşe frekansı ve en yüksek kazanç yazılır. Çalışan simülasyona dokunulmaz.
 
+## DC tarama
+
+**DC tarama** sekmesi bir gerilim kaynağını iki değer arasında adım adım değiştirir (SPICE'ın .DC analizi gibi), her adımda devrenin çalışma noktasını çözer ve seçilen **ağların** gerilimini ve sağdaki kendi ekseninde **kaynağın akımını** kaynağın değerine karşı çizer: bir diyotun akım–gerilim eğrisi, bir transistörün geçiş eğrisi, bir regülatörün düşme gerilimi, bir bölücünün doğrusu. Öteki kaynaklar değerlerinde kalır; pil taranmaz (gerilimi kimyasından gelir). Parçalar yol boyunca hasar görmez: tarama devrenin yanacağı yere kadar gidip yanmanın nerede başladığını gösterebilir. Grafik ortak grafiktir: Ctrl+tekerlek yakınlaştırır, Shift+tık A/B imleçlerini koyar. Çalışan simülasyona dokunulmaz; betikten aynısı `circuit.dc_sweep`.
+
+![DC tarama: 1 kΩ arkasında 1N4148 ve 10 k / 10 k bölücü, kaynak 0 … 5 V taranıyor](../images/dc-sweep.png)
+
 Doğrulama (`AcAnalysisTests`): 1 kΩ / 1 µF alçak geçiren süzgeç 159,15 Hz'te −3,01 dB ve −45°, on kat üstünde −20 dB; seri RLC rezonansında (1591,5 Hz) kazanç 0 dB, faz 0°; ortak emetörlü yükselticinin kazancı çalışma noktasındaki gm'den beklenenle %2 içinde.
 
 ## Arıza tespiti

@@ -42,7 +42,7 @@ namespace RobotWin.Studio.Pages
         private ToolPanel? _drawPanel;
 
         /// <summary>The bottom tabs in their original order (the code picks them by this index).</summary>
-        private static readonly string[] DockKeys = { "scope", "meter", "diag", "mc", "pins", "serial", "log", "ac", "nets" };
+        private static readonly string[] DockKeys = { "scope", "meter", "diag", "mc", "pins", "serial", "log", "ac", "nets", "dc" };
 
         private void InitLayout()
         {
@@ -64,6 +64,8 @@ namespace RobotWin.Studio.Pages
             _dock.Add(new DockItem("mc", "Monte Carlo", McPane, DockPlace.Bottom) { CanBottom = true, Chip = DockMc, FramedMargin = framed });
             if (_dockAc != null && _acPane != null)
                 _dock.Add(new DockItem("ac", "Frekans cevabı", _acPane, DockPlace.Bottom) { CanBottom = true, Chip = _dockAc, FramedMargin = framed });
+            if (_dockDc != null && _dcPane != null)
+                _dock.Add(new DockItem("dc", "DC tarama", _dcPane, DockPlace.Bottom) { CanBottom = true, Chip = _dockDc, FramedMargin = framed });   // [d7-8]
             _dock.Add(new DockItem("pins", "Kart pinleri", PinsPane, DockPlace.Bottom) { CanBottom = true, Chip = DockPins, FramedMargin = framed });
             _dock.Add(new DockItem("serial", "Seri monitör", SerialPane, DockPlace.Bottom) { CanBottom = true, Chip = DockSerial, FramedMargin = framed });
             _dock.Add(new DockItem("log", "Olaylar", LogList, DockPlace.Bottom) { CanBottom = true, Chip = DockLog, FramedMargin = framed });
@@ -75,6 +77,7 @@ namespace RobotWin.Studio.Pages
                 else if (key == "meter") BuildMeterPanel();
                 else if (key == "mc") RefreshMonteCarloNets();
                 else if (key == "ac") RefreshAcChoices();
+                else if (key == "dc") RefreshDcChoices();
                 else if (key == "nets") RefreshNets();
             };
             _dock.StartFolded = true;   // [fold] the oscilloscope and the other instruments start closed: a tab opens them
