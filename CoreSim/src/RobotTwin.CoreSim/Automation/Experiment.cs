@@ -46,6 +46,21 @@ namespace RobotTwin.CoreSim.Automation
         public List<ExperimentMetric> Metrics { get; set; } = new List<ExperimentMetric>();
 
         /// <summary>
+        /// [d20-21] "grid" (every combination of the factors' levels), "random" or "latin" (Latin hypercube): then
+        /// <see cref="Samples"/> runs' factors are drawn from each factor's distribution (Automation/ExperimentSampling.cs).
+        /// </summary>
+        public string Sampling { get; set; } = "grid";
+
+        /// <summary>[d20-21] How many samples a random or Latin hypercube campaign draws (each run <see cref="Repeats"/> times).</summary>
+        public int Samples { get; set; } = 100;
+
+        /// <summary>
+        /// [d20-21] Runs side by side on the cores, each on its own copy of the world; the results are the same and in the
+        /// same order as one after the other.
+        /// </summary>
+        public bool Parallel { get; set; }
+
+        /// <summary>
         /// [d12-9] What ran it last: the program's version and commit, the system and the runtime (BuildInfo.Line), written
         /// with the results so they can be repeated with the same build; a spec that is run again gets the new one.
         /// </summary>
@@ -78,6 +93,12 @@ namespace RobotTwin.CoreSim.Automation
         public double? To { get; set; }
 
         public int Steps { get; set; } = 3;
+
+        /// <summary>
+        /// [d20-21] In a sampled campaign: "uniform" between From and To, "log" (log-uniform, both ends above 0), "normal" (From
+        /// and To its 95 % band); a factor with listed values draws one of them.
+        /// </summary>
+        public string Distribution { get; set; } = "uniform";
 
         public IReadOnlyList<string> Levels()
         {
@@ -285,6 +306,7 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>Every combination with each metric's n, mean, standard deviation and 95 % confidence interval.</summary>
         public string SummaryCsv()
         {
+            if (ExperimentSampling.Sampled(Spec)) return ExperimentSampling.SummaryCsv(this);   // [d20-21] one row per metric
             var sb = new StringBuilder();
             sb.Append("combination,").Append(string.Join(",", Factors.Select(Q))).Append(Factors.Count > 0 ? "," : "");
             sb.Append(string.Join(",", Metrics.Select(m => $"{Q(m + " n")},{Q(m + " mean")},{Q(m + " sd")},{Q(m + " ci95_low")},{Q(m + " ci95_high")}")))
@@ -413,7 +435,9 @@ namespace RobotTwin.CoreSim.Automation
             if (HasCriteria) sb.Append(", ").Append(AcceptedRuns).Append(" passed the acceptance criteria");
             sb.Append('\n');
             sb.Append("- Part tolerances: ").Append(Spec.Tolerances ? "drawn per run (Monte Carlo)" : "nominal").Append("; firmware: ").Append(Spec.Firmware ? "on" : "off").Append("\n\n");
-            foreach (var f in Spec.Factors) sb.Append("Factor `").Append(f.Target).Append("`: ").Append(string.Join(", ", f.Levels())).Append('\n');
+            foreach (var f in Spec.Factors)
+                sb.Append("Factor `").Append(f.Target).Append("`: ").Append(ExperimentSampling.Sampled(Spec) && f.Values.Count == 0
+                    ? $"{f.Distribution} {N(f.From ?? double.NaN)} … {N(f.To ?? double.NaN)}" : string.Join(", ", f.Levels())).Append('\n');
             foreach (var m in Spec.Metrics)
             {
                 sb.Append("Metric **").Append(m.Name).Append("**: ").Append(m.Reduce).Append(" of `").Append(m.Source).Append('`');
@@ -442,6 +466,13 @@ namespace RobotTwin.CoreSim.Automation
                     foreach (var r in missed.Take(20)) sb.Append("| ").Append(r.Combination + 1).Append('/').Append(r.Seed).Append(" | ").Append(r.Missed).Append(" |\n");
                     if (missed.Count > 20) sb.Append("| … | ").Append(missed.Count - 20).Append(" more |\n");
                 }
+            }
+
+            if (ExperimentSampling.Sampled(Spec))
+            {
+                // [d20-21] thousands of samples: what they say together, not a row each (runs.csv has every run)
+                ExperimentSampling.Markdown(this, sb);
+                return sb.ToString();
             }
 
             for (int m = 0; m < Metrics.Count; m++)
@@ -513,16 +544,26 @@ namespace RobotTwin.CoreSim.Automation
             result.Factors.AddRange(spec.Factors.Select(f => f.Target));
             result.Metrics.AddRange(spec.Metrics.Select(m => string.IsNullOrWhiteSpace(m.Name) ? m.Reduce + " " + m.Source : m.Name));
             var criteria = spec.Metrics.Select(m => string.IsNullOrWhiteSpace(m.Accept) ? null : AcceptCriterion.Parse(m.Accept!)).ToList();
-            var levels = spec.Factors.Select(f => f.Levels()).ToList();
-            // Every combination, the first factor slowest.
-            var combos = new List<string[]> { Array.Empty<string>() };
-            foreach (var l in levels) combos = combos.SelectMany(c => l.Select(v => c.Append(v).ToArray())).ToList();
+            List<string[]> combos;
+            if (ExperimentSampling.Sampled(spec))
+            {
+                combos = ExperimentSampling.Draws(spec);   // [d20-21] a campaign: each sample's factors drawn from the seed
+            }
+            else
+            {
+                var levels = spec.Factors.Select(f => f.Levels()).ToList();
+                // Every combination, the first factor slowest.
+                combos = new List<string[]> { Array.Empty<string>() };
+                foreach (var l in levels) combos = combos.SelectMany(c => l.Select(v => c.Append(v).ToArray())).ToList();
+            }
+
             result.Combinations.AddRange(combos);
             string json = world.ToJson();
             int repeats = Math.Max(1, spec.Repeats), total = combos.Count * repeats, done = 0;
-            for (int c = 0; c < combos.Count; c++)
+            var runs = new ExperimentResult.Run[total];
+            void One(int index)
             {
-                for (int r = 0; r < repeats; r++)
+                int c = index / repeats, r = index % repeats;
                 {
                     cancel.ThrowIfCancellationRequested();
                     var run = new ExperimentResult.Run { Combination = c, Seed = spec.Seed + r, Levels = combos[c], Values = Enumerable.Repeat(double.NaN, spec.Metrics.Count).ToArray() };
@@ -554,11 +595,29 @@ namespace RobotTwin.CoreSim.Automation
                         run.Missed = string.Join("; ", missed);
                     }
 
-                    result.Runs.Add(run);
-                    progress?.Report((++done, total));
+                    runs[index] = run;
+                    progress?.Report((System.Threading.Interlocked.Increment(ref done), total));
                 }
             }
 
+            // [d20-21] side by side on the cores when asked, each run on its own copy of the world; kept in order either way
+            if (spec.Parallel && total > 1)
+            {
+                try
+                {
+                    System.Threading.Tasks.Parallel.For(0, total, new System.Threading.Tasks.ParallelOptions { CancellationToken = cancel }, One);
+                }
+                catch (AggregateException ex) when (ex.InnerException is OperationCanceledException oce)
+                {
+                    throw oce;
+                }
+            }
+            else
+            {
+                for (int i = 0; i < total; i++) One(i);
+            }
+
+            result.Runs.AddRange(runs);
             result.Elapsed = watch.Elapsed;
             return result;
         }
@@ -613,6 +672,7 @@ namespace RobotTwin.CoreSim.Automation
             if (!(spec.Duration > 0) || double.IsInfinity(spec.Duration)) problems.Add("Süre 0'dan büyük olmalı.");
             if (!(spec.SampleInterval > 0) || double.IsInfinity(spec.SampleInterval)) problems.Add("Örnekleme aralığı 0'dan büyük olmalı.");
             if (spec.Repeats < 1) problems.Add("Tekrar sayısı en az 1 olmalı.");
+            problems.AddRange(ExperimentSampling.Problems(spec));   // [d20-21] the campaign's sampling and distributions
             string json = world.ToJson();
             foreach (var f in spec.Factors)
             {

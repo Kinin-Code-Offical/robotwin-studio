@@ -43,6 +43,14 @@ Deney bir JSON dosyasıdır:
 
 Nesne adıyla ya da kimliğiyle yazılır. Değerler `values` ile tek tek ya da `from`–`to` aralığında `steps` adımla verilir. Birden çok etkenin her değeri birbiriyle birleştirilir.
 
+### Kampanyalar: çekilen değerlerle binlerce koşu
+
+Izgara yerine her koşunun etkenleri çekilebilir: `"sampling": "random"` ya da `"latin"` (Latin hiperküp: her etkenin aralığı örnek sayısı kadar dilime bölünür, her dilimden bir kez çekilir) ve `"samples": 2000`. Bir aralığın dağılımı `distribution` ile seçilir: `uniform` (varsayılan), `log` (oran aralıkları için: 1 g'dan 10 kg'a bir kütle), `normal` (`from` ve `to` %95 bandı); değer listesi olan etken bunlardan birini çeker. Çekilişler `seed`'den gelir, aynı kampanya aynı koşuları verir. `"parallel": true` koşuları çekirdeklere dağıtır; sonuçlar sırayla tek tek koşmuşçasına aynıdır. Uygulamada **Deney planı** kutusu, **Örnek** sayısı ve **Çekirdeklerde yan yana** anahtarı aynı şeydir; etken aralığının sonuna `log` ya da `normal` yazılır (`0.001..10 log`).
+
+Kampanyanın raporu koşuları tek tek değil birlikte okur: her ölçütün ortalaması, yayılımı ve yüzdelikleri (%5, ortanca, %95), her etkenle sıra korelasyonu (Spearman ρ: ±1 onu izler, 0'a yakın ona bağlı değil) ve ölçütünü kaçıran koşuların etken aralıkları. `summary.csv` ölçüt başına bir satırdır; her koşu `runs.csv`'dedir.
+
+`ExperimentCampaignTests` üç kampanyayla sınar. 0,1–1 m'den bırakılan, kütlesi 1 g–10 kg (log) 2000 kutunun her biri boşlukta √(2h/g)'nin %0,2 içinde iner (ρ yükseklik +1,000, kütle −0,035); havada en hafif onda bir %9,5 geç, en ağır onda bir zamanında iner. 1 g–100 kg, 0,1–2 m ve her yöne döndürülmüş 2000 kutunun hepsi bir yüzünün üstünde durur. 30 m ve 100 g'ye kadar (233 m/s) 1 mm'lik levhaya düşen 1000 bilyenin hiçbiri levhadan geçmez. 2000 koşu bu bilgisayarda 1–5 s sürer.
+
 ### Ölçütler
 
 | Kaynak | Ne okunur |

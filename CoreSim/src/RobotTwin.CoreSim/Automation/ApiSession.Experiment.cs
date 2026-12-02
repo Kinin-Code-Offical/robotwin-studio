@@ -24,7 +24,7 @@ namespace RobotTwin.CoreSim.Automation
 
         private void AddExperimentMethods()
         {
-            Add("experiment.run", "{spec: {name, duration, sample_interval, repeats, seed, tolerances, firmware, factors:[{target, values[] | from, to, steps}], metrics:[{name, source, reduce, accept, theory}]} | file, out?} → {passed, runs_accepted, combinations[], runs[]}", RunExperiment);
+            Add("experiment.run", "{spec: {name, duration, sample_interval, repeats, seed, tolerances, firmware, sampling?: grid|random|latin, samples?, parallel?, factors:[{target, values[] | from, to, steps, distribution?: uniform|log|normal}], metrics:[{name, source, reduce, accept, theory}]} | file, out?} → {passed, runs_accepted, combinations[], campaign[]?, runs[]}", RunExperiment);
             Add("project.diff", "{a, b} (.rwproj | .rwworld) → {same, changes:[{kind, subject, detail}]} — iki sürüm arasında ne değişti", p =>
             {
                 string a = SafePath(J.ReqStr(p, "a"), ".rwproj", ".rwpkg", WorldDocument.Extension), b = SafePath(J.ReqStr(p, "b"), ".rwproj", ".rwpkg", WorldDocument.Extension);
@@ -313,7 +313,8 @@ namespace RobotTwin.CoreSim.Automation
             JsonObject Levels(string[] levels) => Keyed(r.Factors.Select((f, k) => (f, (JsonNode?)(k < levels.Length ? levels[k] : null))));
 
             var combos = new JsonArray();
-            for (int c = 0; c < r.Combinations.Count; c++)
+            bool sampled = ExperimentSampling.Sampled(spec);
+            for (int c = 0; c < (sampled ? 0 : r.Combinations.Count); c++)   // [d20-21] a campaign's samples are its runs
             {
                 var runs = r.Runs.Where(x => x.Combination == c).ToList();
                 var metrics = new JsonArray();
@@ -359,6 +360,18 @@ namespace RobotTwin.CoreSim.Automation
                 ["runs_accepted"] = r.HasCriteria ? r.AcceptedRuns : null,
                 ["passed"] = r.HasCriteria ? r.AcceptedRuns == r.Runs.Count : null,
                 ["combinations"] = combos,
+                ["sampling"] = sampled ? spec.Sampling.ToLowerInvariant() : null,
+                // [d20-21] what the campaign's runs say together: each metric's spread and the factors it follows
+                ["campaign"] = sampled ? new JsonArray(r.Metrics.Select((name, m) =>
+                {
+                    var sp = ExperimentSampling.Spread(r, m);
+                    return (JsonNode)new JsonObject
+                    {
+                        ["metric"] = name, ["n"] = sp.N, ["mean"] = J.N(sp.Mean), ["sd"] = J.N(sp.Sd), ["min"] = J.N(sp.Min), ["p5"] = J.N(sp.P5),
+                        ["median"] = J.N(sp.P50), ["p95"] = J.N(sp.P95), ["max"] = J.N(sp.Max),
+                        ["rho"] = Keyed(r.Factors.Select((f, k) => (f, J.N(k < sp.Rho.Length ? sp.Rho[k] : double.NaN)))),
+                    };
+                }).ToArray()) : null,
                 ["runs"] = all,
                 ["files"] = files != null ? J.Strs(files) : null,
             };

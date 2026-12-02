@@ -11258,7 +11258,12 @@
   "Robot belgesi kaydedilemedi": "The robot document could not be saved",
   "Robot ya da proje (*.rwworld;*.rwproj)|*.rwworld;*.rwproj": "Robot or project (*.rwworld;*.rwproj)|*.rwworld;*.rwproj",
   "Küp": "Cube",
-  "Parçalar modellerinden güncellendi": "Parts updated from their models"
+  "Parçalar modellerinden güncellendi": "Parts updated from their models",
+  "Rastgele": "Random",
+  "Latin hiperküp": "Latin hypercube",
+  "Çekirdeklerde yan yana": "Side by side on the cores",
+  "Değerler noktalı virgülle (9.81; 1.62) ya da aralık ve adım sayısıyla (0.5..1.5/3). Örneklemede aralığın sonuna log ya da normal yazılabilir (0.001..10 log).": "Values separated by semicolons (9.81; 1.62), or a range with its number of steps (0.5..1.5/3). When sampling, a range can end in log or normal (0.001..10 log).",
+  "Deney planı": "Design"
  },
  "patterns": {
   "'{…}' çalışma alanı silindi": "Workspace '{0}' deleted",
@@ -15347,6 +15352,11 @@
   "Robot belgesi kaydedildi: {…}": "Robot document saved: {0}",
   "Kaydedildi: {…} · {…} parça {…} Montaj ya da dünyada güncellendi": "Saved: {0} · {1} parts updated in {2} assemblies or worlds",
   "Modeli değişen parça: {…}": "Part whose model changed: {0}",
-  "{…} parça modelinden güncellendi; yerleri, bağlantıları ve kabloları korundu": "{0} parts updated from their models; where they stand, their joints and cables kept"
+  "{…} parça modelinden güncellendi; yerleri, bağlantıları ve kabloları korundu": "{0} parts updated from their models; where they stand, their joints and cables kept",
+  "Örnekleme '{…}' bilinmiyor: grid, random ya da latin.": "Unknown sampling '{0}': grid, random or latin.",
+  "Örnek sayısı {…}: 1 ile 1 000 000 arasında olmalı.": "{0} samples: it must be between 1 and 1 000 000.",
+  "'{…}' etkeninin dağılımı '{…}' bilinmiyor: uniform, log ya da normal.": "Factor '{0}' has an unknown distribution '{1}': uniform, log or normal.",
+  "'{…}' etkeninin ne değer listesi ne aralığı (from, to) var.": "Factor '{0}' has neither a list of values nor a range (from, to).",
+  "'{…}' etkeni log dağılımlı: aralığın iki ucu da sıfırdan büyük olmalı.": "Factor '{0}' is log-distributed: both ends of its range must be above zero."
  }
 }

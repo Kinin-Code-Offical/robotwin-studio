@@ -205,6 +205,8 @@ Ardışık itme yükü hafif cismin içinden taşıyamaz, hafif cisim zemine gö
 
 Başsız kamera (`ModelLimitTests`, `ApiVisionTests`): ışın izleyerek çizer, düz renk ve tek ışıkla; doku ve yansıma yoktur, cisimleri uygulamanın modelleri değil çekirdeğin gövdeleridir. 1 m yükseklikten 73° eğik bakan 320 × 240 nokta bulutunun zemine uzaklığı en çok 0,000 mm'dir (1,5 m'ye kadar), bir kare 24 ms sürer.
 
+Hızlı dönen bir rotor, dinamik dengesizse, miline göre yuvarlak değilse ya da milinde eğikse, dönen yatak yükünü serbest bir çerçeveye aktarmaz: çerçeve onunla sarsılmaz ve açısal momentum bir turda ortalaması sıfır salınır (2000 rad/s'de 1° eğik 0,3 kg'lık diskte ±%0,9, iki kanatlı pervanede ±%0,1). Sabit bir menteşede tamdır: 1° eğik disk enerjisini %0,0000 korur (`UnbalancedRotorTests`).
+
 Esnek levhaların ve yüksek yığınların sınırları [Esnek gövdeler](../fizik/08-esnek-govdeler.md) ve yukarıdaki yığın tablosundadır.
 
 ### Bir milimetreden otuz metreye

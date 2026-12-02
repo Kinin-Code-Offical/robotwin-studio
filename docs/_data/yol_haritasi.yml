@@ -3516,9 +3516,11 @@ asamalar:
     ayrinti: Deney koşucusu ızgara taraması, tohumlu tekrar ve tolerans çekilişi yapıyor; rastgele parametre örneklemesi ve binlerce koşuluk kampanya yok (19.5).
     alan: Deneyler
     oncelik: P2
-    durum: kismen
+    durum: bitti
+    tarih: 2026-12-02
     dis: '20.21'
-    kanit: ExperimentTests; 13-deneyler.md:32 (Monte Carlo toleranslar)
+    kanit: ExperimentCampaignTests; Automation/ExperimentSampling.cs; 13-deneyler.md (Kampanyalar)
+    not: '2 Aralık, bitti (Tester): deney koşucusu etkenleri rastgele ya da Latin hiperküple çekiyor (sampling, samples; uniform, log, normal dağılım; tohumdan, tekrarlanır), koşuları çekirdeklere dağıtıyor (parallel; sonuç sırayla koşmuşla aynı), raporu kampanyayı birlikte okuyor (yayılım, yüzdelikler, Spearman ρ, kaçan koşuların aralıkları); API, başsız araç ve uygulamanın deney penceresi. Kampanyalar: 2000 düşen kutu boşlukta √(2h/g)''nin %0,2 içinde, havada hafifler %9,5 geç; 2000 yuvarlanan kutunun hepsi bir yüzünde duruyor; 233 m/s''ye kadar 1000 bilye 1 mm levhadan geçmiyor. Kampanyaların bulduğu, Side chat''e iletilen: iki kutulu yığında enerji defterinin ölçülmeyen kaybı (1:1''de %38), hafif cisim üstünde ağır yükün gömülmesi (1:1000''de 5,6 mm), üretim hattında bandın sürüklediği kablo.'
   - id: e-ciy
     baslik: Oda neminden çiy
     ayrinti: 'Çiy noktasının altındaki parça odanın nemini topluyor ve gizli ısısını alıyor (5 °C blokta %0,2 içinde); üstünde yoğuşma kuruyor; dünyada su yoksa düşen damla yeni bir su oluyor.'

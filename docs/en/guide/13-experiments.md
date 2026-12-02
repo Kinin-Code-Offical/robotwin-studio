@@ -43,6 +43,14 @@ An experiment is a JSON file:
 
 An object is named by its name or its id. The values are listed with `values`, or a range `from`–`to` in `steps`. Every value of every factor is combined with every other.
 
+### Campaigns: thousands of runs with drawn values
+
+Instead of the grid, each run's factors can be drawn: `"sampling": "random"` or `"latin"` (Latin hypercube: each factor's range is cut into as many strata as there are samples, each drawn once) and `"samples": 2000`. A range's distribution is chosen with `distribution`: `uniform` (the default), `log` (for ratio ranges: a mass from 1 g to 10 kg), `normal` (`from` and `to` its 95 % band); a factor with listed values draws one of them. The draws come from `seed`, so the same campaign gives the same runs. `"parallel": true` spreads the runs over the cores, and the results are the same as one after the other. In the app the **Design** box, the **Samples** count and the **Side by side on the cores** switch do the same; a factor's range ends in `log` or `normal` (`0.001..10 log`).
+
+A campaign's report reads its runs together rather than one by one: each metric's mean, spread and percentiles (5 %, median, 95 %), its rank correlation with each factor (Spearman's ρ: ±1 follows it, near 0 does not depend on it), and the factors' ranges over the runs that missed their criteria. `summary.csv` is one row per metric; every run is in `runs.csv`.
+
+`ExperimentCampaignTests` checks it with three campaigns. Of 2000 boxes of 1 g–10 kg (log) dropped from 0.1–1 m, each lands within 0.2 % of √(2h/g) in vacuum (ρ with the height +1.000, with the mass −0.035); in air the lightest tenth lands 9.5 % late and the heaviest tenth on time. 2000 boxes of 1 g–100 kg, dropped from 0.1–2 m turned any way, all come to rest on a face. Of 1000 balls dropped onto a 1 mm plate from up to 30 m at up to 100 g (233 m/s), none goes through. 2000 runs take 1–5 s on this computer.
+
 ### Metrics
 
 | Source | What is read |

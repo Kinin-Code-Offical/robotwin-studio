@@ -29,6 +29,12 @@ namespace RobotWin.Studio.World
         private readonly TextBox _interval = new TextBox { Text = "10" };
         private readonly TextBox _repeats = new TextBox { Text = "3" };
         private readonly TextBox _seed = new TextBox { Text = "1" };
+
+        // [d20-21] a campaign: every combination (the grid), or so many runs drawn at random or by Latin hypercube
+        private readonly ComboBox _sampling = new ComboBox { Width = 150, ItemsSource = new[] { "Izgara", "Rastgele", "Latin hiperküp" }, SelectedIndex = 0 };
+        private readonly TextBox _samples = new TextBox { Text = "100" };
+        private readonly CheckBox _parallel = new CheckBox { Content = "Çekirdeklerde yan yana" };
+        private static readonly string[] SamplingKeys = { "grid", "random", "latin" };
         private readonly CheckBox _tolerances = new CheckBox { Content = "Parça toleransları (her koşuda yeniden çekilir)" };
         private readonly CheckBox _firmware = new CheckBox { Content = "Kart yazılımları çalışsın", IsChecked = true };
         private readonly StackPanel _factors = new StackPanel();
@@ -63,7 +69,7 @@ namespace RobotWin.Studio.World
             SetResourceReference(ForegroundProperty, "B.Text");
             _report.FontFamily = R<FontFamily>("F.Mono");
             _status.Style = R<Style>("Text.Caption");
-            foreach (var c in new[] { _tolerances, _firmware }) c.Style = R<Style>("Switch");
+            foreach (var c in new[] { _tolerances, _firmware, _parallel }) c.Style = R<Style>("Switch");
 
             _targets = Targets(world);
             _sources = Sources(world);
@@ -71,11 +77,11 @@ namespace RobotWin.Studio.World
 
             var root = new DockPanel { Margin = new Thickness(22, 18, 22, 16) };
             var head = new StackPanel { Margin = new Thickness(0, 0, 0, 10) };
-            head.Children.Add(new TextBlock { Text = "Deney: parametre taraması", Style = R<Style>("Text.Title"), FontSize = 18 });
+            // [ui-sade] what the window does is the title's tooltip, not a paragraph under it
             head.Children.Add(new TextBlock
             {
-                Text = "Etkenlerin her değer birleşimi, her biri kendi tohumuyla birkaç kez, pencere açılmadan ve uygulamanın çözücüleriyle çalışır; her ölçütün ortalaması ve %95 güven aralığı çıkar.",
-                Style = R<Style>("Text.Caption"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0)
+                Text = "Deney: parametre taraması", Style = R<Style>("Text.Title"), FontSize = 18,
+                ToolTip = "Etkenlerin her değer birleşimi, her biri kendi tohumuyla birkaç kez, pencere açılmadan ve uygulamanın çözücüleriyle çalışır; her ölçütün ortalaması ve %95 güven aralığı çıkar."
             });
             head.MouseLeftButtonDown += (_, e) =>
             {
@@ -118,15 +124,31 @@ namespace RobotWin.Studio.World
             settings.Children.Add(Field("Örnekleme (ms)", _interval, 90));
             settings.Children.Add(Field("Tekrar", _repeats, 70));
             settings.Children.Add(Field("İlk tohum", _seed, 70));
+            var sampling = new StackPanel { Margin = new Thickness(0, 0, 12, 0) };
+            sampling.Children.Add(new TextBlock { Text = "Deney planı", Style = R<Style>("Text.Caption"), Margin = new Thickness(0, 0, 0, 2) });
+            sampling.Children.Add(_sampling);
+            settings.Children.Add(sampling);
+            var samples = Field("Örnek", _samples, 80);
+            settings.Children.Add(samples);
+            void SamplingChanged()
+            {
+                samples.Visibility = _sampling.SelectedIndex > 0 ? Visibility.Visible : Visibility.Collapsed;   // a grid has no sample count
+            }
+
+            _sampling.SelectionChanged += (_, _) => SamplingChanged();
+            SamplingChanged();
             body.Children.Add(settings);
             var switches = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 10) };
             _tolerances.Margin = new Thickness(0, 0, 18, 0);
             switches.Children.Add(_tolerances);
+            _firmware.Margin = new Thickness(0, 0, 18, 0);
             switches.Children.Add(_firmware);
+            switches.Children.Add(_parallel);
             body.Children.Add(switches);
 
-            body.Children.Add(new TextBlock { Text = "Etkenler", Style = R<Style>("Text.Overline"), Margin = new Thickness(0, 4, 0, 2) });
-            body.Children.Add(new TextBlock { Text = "Değerler noktalı virgülle (9.81; 1.62) ya da aralık ve adım sayısıyla (0.5..1.5/3).", Style = R<Style>("Text.Caption"), Margin = new Thickness(0, 0, 0, 4) });
+            // [ui-sade] the values' syntax is the header's tooltip, not a line under it
+            body.Children.Add(new TextBlock { Text = "Etkenler", Style = R<Style>("Text.Overline"), Margin = new Thickness(0, 4, 0, 4),
+                ToolTip = "Değerler noktalı virgülle (9.81; 1.62) ya da aralık ve adım sayısıyla (0.5..1.5/3). Örneklemede aralığın sonuna log ya da normal yazılabilir (0.001..10 log)." });
             body.Children.Add(_factors);
             var addFactor = new Button { Content = "Etken ekle", Style = R<Style>("Btn.Ghost"), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 4, 0, 10) };
             addFactor.Click += (_, _) => AddFactor(new ExperimentFactor { Target = _targets.FirstOrDefault() ?? "environment.AmbientC", Values = { "25" } });
@@ -208,7 +230,8 @@ namespace RobotWin.Studio.World
             var row = new DockPanel { Margin = new Thickness(0, 0, 0, 4) };
             var target = Choice(_targets, f.Target);
             string values = f.Values.Count > 0 ? string.Join("; ", f.Values)
-                : f.From is double a && f.To is double b ? string.Format(CultureInfo.InvariantCulture, "{0}..{1}/{2}", a, b, f.Steps) : "";
+                : f.From is double a && f.To is double b ? string.Format(CultureInfo.InvariantCulture, "{0}..{1}/{2}", a, b, f.Steps)
+                    + (string.Equals(f.Distribution, "uniform", StringComparison.OrdinalIgnoreCase) || string.IsNullOrEmpty(f.Distribution) ? "" : " " + f.Distribution) : "";
             var box = new TextBox { Text = values, Margin = new Thickness(8, 0, 8, 0) };
             var remove = new Button { Content = "Kaldır", Style = R<Style>("Btn.Ghost"), Padding = new Thickness(8, 2, 8, 2) };
             remove.Click += (_, _) => _factors.Children.Remove(row);
@@ -322,6 +345,15 @@ namespace RobotWin.Studio.World
         {
             var f = new ExperimentFactor { Target = target.Trim() };
             string t = text.Trim();
+            // [d20-21] "0.001..10 log", "9..11/3 normal": the distribution a campaign draws from
+            foreach (var d in new[] { "log", "normal", "uniform" })
+                if (t.EndsWith(" " + d, StringComparison.OrdinalIgnoreCase))
+                {
+                    f.Distribution = d;
+                    t = t.Substring(0, t.Length - d.Length - 1).TrimEnd();
+                    break;
+                }
+
             int dots = t.IndexOf("..", StringComparison.Ordinal);
             if (dots > 0)
             {
@@ -351,7 +383,10 @@ namespace RobotWin.Studio.World
                 Repeats = Math.Max(1, (int)Num(_repeats.Text)),
                 Seed = (int)Num(_seed.Text),
                 Tolerances = _tolerances.IsChecked == true,
-                Firmware = _firmware.IsChecked == true
+                Firmware = _firmware.IsChecked == true,
+                Sampling = SamplingKeys[Math.Max(0, _sampling.SelectedIndex)],
+                Samples = Math.Max(1, (int)Num(_samples.Text)),
+                Parallel = _parallel.IsChecked == true
             };
             spec.Factors.AddRange(_factors.Children.OfType<FrameworkElement>().Select(r => ((Func<ExperimentFactor>)r.Tag)()).Where(f => f.Target.Length > 0));
             spec.Metrics.AddRange(_metrics.Children.OfType<FrameworkElement>().Select(r => ((Func<ExperimentMetric>)r.Tag)()).Where(m => m.Source.Length > 0 || m.Graph != null));
@@ -368,6 +403,9 @@ namespace RobotWin.Studio.World
             _seed.Text = spec.Seed.ToString(inv);
             _tolerances.IsChecked = spec.Tolerances;
             _firmware.IsChecked = spec.Firmware;
+            _sampling.SelectedIndex = Math.Max(0, Array.IndexOf(SamplingKeys, (spec.Sampling ?? "grid").ToLowerInvariant()));
+            _samples.Text = spec.Samples.ToString(inv);
+            _parallel.IsChecked = spec.Parallel;
             _factors.Children.Clear();
             _metrics.Children.Clear();
             foreach (var f in spec.Factors) AddFactor(f);

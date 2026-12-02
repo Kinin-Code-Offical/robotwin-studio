@@ -205,6 +205,8 @@ The sequential impulses cannot carry the load through the light body, which sink
 
 The headless camera (`ModelLimitTests`, `ApiVisionTests`) draws by ray casting, in flat colours with one light; it has no textures or reflections, and it sees the core's bodies, not the app's models. A 320 × 240 point cloud of the floor from 1 m, looking down at 73°, lies within 0.000 mm of it (out to 1.5 m), and a frame takes 24 ms.
 
+A fast rotor that is dynamically unbalanced, not round about its shaft, or tilted on it does not pass its turning bearing load to a free frame: the frame does not shake with it, and the angular momentum swings with zero mean over a turn (±0.9 % for a 0.3 kg disc tilted 1° at 2000 rad/s, ±0.1 % for a two-blade prop). On a fixed hinge it is exact: the disc tilted 1° keeps its energy to 0.0000 % (`UnbalancedRotorTests`).
+
 The limits of flexible plates and tall stacks are in [Flexible bodies](../physics/08-flexible-bodies.md) and the stack table above.
 
 ### From a millimetre to thirty metres
