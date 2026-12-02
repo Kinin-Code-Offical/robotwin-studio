@@ -911,9 +911,7 @@ namespace RobotTwin.CoreSim.Sandbox
             {
                 double ahead = _pending;
                 bodyPos = b.Position + b.Velocity * ahead;
-                var w = b.AngularVelocity;
-                var dq = new Quat(0, w.X, w.Y, w.Z) * b.Orientation;
-                bodyRot = new Quat(b.Orientation.W + 0.5 * ahead * dq.W, b.Orientation.X + 0.5 * ahead * dq.X, b.Orientation.Y + 0.5 * ahead * dq.Y, b.Orientation.Z + 0.5 * ahead * dq.Z).Normalized();
+                bodyRot = b.Orientation.Spun(b.AngularVelocity, ahead);
             }
 
             var q = bodyRot * it.ShapeTurn.Conjugate;

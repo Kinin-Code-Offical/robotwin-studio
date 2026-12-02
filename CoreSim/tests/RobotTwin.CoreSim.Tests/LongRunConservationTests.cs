@@ -87,15 +87,15 @@ namespace RobotTwin.CoreSim.Tests
             double e1 = Kinetic(a, c);
             _out.WriteLine($"60 s: p off {(p1 - p0).Length:E2} of {p0.Length:F4}; L {(l1 - l0).Length / l0.Length * 100:F3} % off; E {(e1 / e0 - 1) * 100:+0.00;-0.00} %, at most {(worstE - 1) * 100:+0.00;-0.00} %");
             Assert.True((p1 - p0).Length < 1e-6 * p0.Length, "momentum");
-            Assert.True((l1 - l0).Length < 0.05 * l0.Length, "angular momentum (2.6 % in a minute: the hinge's rows are relaxed about its parent's axes of the substep's start)");
+            Assert.True((l1 - l0).Length < 0.03 * l0.Length, "angular momentum (1.5 % in a minute)");
             Assert.True(worstE < 1.005, "no energy made");
-            Assert.True(e1 > 0.97 * e0, "and little lost (1.6 % in a minute)");
+            Assert.True(e1 > 0.99 * e0, "and little lost (0.5 % in a minute)");
         }
 
         /// <summary>
-        /// A frictionless double pendulum released level swings chaotically for a minute: the joints never make energy, and
-        /// lose a fifth of the swing energy at a 1 ms step (the soft step's damping; at 0.25 ms a twentieth in 20 s). With
-        /// the anchors' arms from the substep's start in the relaxation it lost 87 %.
+        /// A frictionless double pendulum released level swings chaotically for a minute at a 1 ms step and keeps its swing
+        /// energy to 0.2 %. With the anchors' arms from the substep's start in the relaxation it lost 87 %; with the joints'
+        /// points aimed along the tangent instead of where the anchors' arcs take them (f-eklem-sonum), 8 %.
         /// </summary>
         [Fact]
         public void ADoublePendulumReleasedLevelKeepsItsEnergyForAMinute()
@@ -119,7 +119,7 @@ namespace RobotTwin.CoreSim.Tests
 
             _out.WriteLine($"60 s chaotic: energy at most {worstUp * 100:+0.00} %, at least {worstDown * 100:+0.00;-0.00} % of its swing energy; ends {(E() - e0) / drop * 100:+0.00;-0.00} %");
             Assert.True(worstUp < 0.01, "no energy made");
-            Assert.True(worstDown > -0.30, "and a fifth lost at most (the soft step's damping at 1 ms)");
+            Assert.True(worstDown > -0.02, "and little lost (0.17 % at most on Windows)");
         }
 
         [Fact]

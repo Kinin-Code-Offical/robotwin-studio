@@ -71,10 +71,11 @@ Her özellik üç durumdan birindedir. **Doğrulandı:** sonucu bilinen probleml
 | 1 / 10 g, kendi ağırlığıyla eğilen 300 × 25 × 2 mm çelik cetvel: kök gerilmesi; uç sarkması | 10,40 / 103,96 MPa; 1,170 / 11,696 mm | 10,37 / 103,64 MPa; 1,164 / 11,626 mm | — | −0,3 %; −0,6 % | ±3 % |
 | Aynı sahne 100 kez, 0,16 s (adalarda devrilen kuleler, yan yana adımlanan altı kablo, bardağa dökülen su): bütün durum | hepsi aynı | 100'ü bit bit aynı | 0 | — | fark yok |
 | 100 dişlilik dizi (20 ve 40 diş sırayla, her bağ %98 verimli), 2 s: son dişlinin hızı / oranların çarpımı; motor torku / (yük·0,5 / 0,98⁹⁹); son dişlinin açısının orandan ayrılması | 1; 1; 0 | 1,0000; 1,0000; turunun %0,21'i | — | ≈0; ≈0 | ±10⁻⁴; ±%1; %0,5 (bağ bağ çözülürken %12) |
-| Dengesiz rotor (0,5 kg disk, eksenden 50 mm'de 10 g) 2 kg'lık yaylı ve sönümlü kızakta (10 Hz, %5): çerçevenin salınımı ω/ωn = 0,5 / 1 / 2 | 0,0663 / 1,9920 / 0,2650 mm | 0,0663 / 1,9919 / 0,2662 mm | — | +0,02 / −0,01 / +0,46 % | ±%1 |
-| Aynı rotor, kararlı salınımın son saniyesinde motorun verdiği iş / sönümleyicinin aldığı | 1 | 1,056 / 1,0005 / 1,47 | — | — | ≥ 1; ≤ 1,1 (≤ 1,6 ωn'nin iki katında: eklemlerin yumuşak adım sönümü) |
-| Uzayda dönen menteşeli çift, 60 s: momentum / açısal momentum / enerji | korunur | 10⁻¹⁴ / −2,6 % / −1,6 % | — | — | 10⁻⁶ / ±5 % / ±3 % |
-| Yatay bırakılan sürtünmesiz çift sarkaç, 60 s (kaotik, 1 ms adım): enerji | korunur | en çok +0,09 %, en az −19,7 % (salınım enerjisinin) | — | — | yaratmaz; ≤ %30 kayıp |
+| Dengesiz rotor (0,5 kg disk, eksenden 50 mm'de 10 g) 2 kg'lık yaylı ve sönümlü kızakta (10 Hz, %5): çerçevenin salınımı ω/ωn = 0,5 / 1 / 2 | 0,0663 / 1,9920 / 0,2650 mm | 0,0662 / 1,9880 / 0,2644 mm | — | −0,04 / −0,20 / −0,24 % | ±%1 |
+| Aynı rotor, kararlı salınımın son saniyesinde motorun verdiği iş / sönümleyicinin aldığı | 1 | 1,004 / 1,0016 / 0,994 | — | — | ±%1 |
+| Sürtünmesiz menteşede serbest dönen, kütle merkezi eksenden 1 mm kaçık disk, 500 / 2000 rad/s'de 1 s (0,5 ms alt adım): enerji | korunur | 0,0000 / −0,0003 % | — | — | ±%0,1 |
+| Uzayda dönen menteşeli çift, 60 s: momentum / açısal momentum / enerji | korunur | 10⁻¹⁴ / 1,5 % / −0,47 % | — | — | 10⁻⁶ / ±3 % / ±1 % |
+| Yatay bırakılan sürtünmesiz çift sarkaç, 60 s (kaotik, 1 ms adım): enerji | korunur | en çok +0,17 %, en az −0,17 % (salınım enerjisinin) | — | — | yaratmaz; ≤ %2 kayıp |
 | Zeminde ve 15° kauçuk yokuşta duran kutular, 120 s: kayma / en hızlı | 0 | 0,0 µm / 0,000 mm/s | 0 | — | ≤ 0,1 mm (zemin), 1 mm (yokuş) |
 | Boşlukta atılan cismin mekanik enerjisi, 2 s | korunur | en çok %0,087 | — | 0,087 % | ±0,2 % |
 | Sekmelerde enerji artışı (pasiflik) | 0 | 5·10⁻¹¹ J | +5·10⁻¹¹ J | ≈0 | başlangıcın %1'i |

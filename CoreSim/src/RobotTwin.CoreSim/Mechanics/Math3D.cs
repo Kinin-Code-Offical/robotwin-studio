@@ -78,6 +78,20 @@ namespace RobotTwin.CoreSim.Mechanics
 
         public static Quat FromYaw(double yaw) => FromAxisAngle(Vec3.UnitZ, yaw);
 
+        /// <summary>
+        /// [solver] This orientation turned by a spin ω (world frame) for a time t: |ω|·t about ω, exactly, as the joints'
+        /// arms, the rows' travel and the energy ledger take a substep's turn. The first-order step q + ½t·(0, ω)·q,
+        /// normalised, turns 2·atan(|ω|t/2): 0.93 rad where 1 rad was due at 2000 rad/s in a 0.5 ms substep, so a fast
+        /// rotor lagged its own spin and its joint pushed at points it had not reached.
+        /// </summary>
+        public Quat Spun(Vec3 w, double t)
+        {
+            double wl = w.Length;
+            if (wl == 0 || t == 0) return this;
+            double half = wl * t / 2, s = Math.Sin(half) / wl;
+            return (new Quat(Math.Cos(half), w.X * s, w.Y * s, w.Z * s) * this).Normalized();
+        }
+
         public static Quat operator *(Quat a, Quat b) => new Quat(
             a.W * b.W - a.X * b.X - a.Y * b.Y - a.Z * b.Z,
             a.W * b.X + a.X * b.W + a.Y * b.Z - a.Z * b.Y,

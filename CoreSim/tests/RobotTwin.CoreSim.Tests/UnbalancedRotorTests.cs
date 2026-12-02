@@ -12,9 +12,10 @@ namespace RobotTwin.CoreSim.Tests
     /// resonance the damper alone holds it, far above it the frame swings so that the whole stays put (m·e/M). The motor's
     /// work goes into the damper: what it gives over a second of the steady swing is what the damper turns to heat, at and
     /// below resonance to 0.05 % and 6 %. The test found the slider's spring damping by itself (fully implicit: ω·h/2 more,
-    /// 16 % over the 5 % damper here), the swing at resonance 14 % short; it is symplectic now. What the motor gives beyond
-    /// the damper at twice the natural frequency (47 %, a few milliwatts, growing as ω⁶) is the soft joints' own damping
-    /// under the rotating load (YOL_HARITASI f-eklem-sonum).
+    /// 16 % over the 5 % damper here), the swing at resonance 14 % short; it is symplectic now. At twice the natural
+    /// frequency the motor gave 47 % more than the damper took, the joints' own loss under the rotating load (YOL_HARITASI
+    /// f-eklem-sonum): the shaft's anchor left the axis every substep and the soft joint gave under the rotor's own turning.
+    /// The motor's work is the damper's to 1 % at every speed now (the 0.05 mJ a second left either way is the swing's own).
     /// </summary>
     public class UnbalancedRotorTests
     {
@@ -78,7 +79,59 @@ namespace RobotTwin.CoreSim.Tests
                 + $"in the last second the motor gave {motor * 1000:F3} mJ, the damper took {damper * 1000:F3} mJ ({(motor / damper - 1) * 100:+0.00;-0.00} %); the rotor at {shaft.Speed:F3} rad/s");
             Assert.InRange(amplitude / theory, 0.99, 1.01);
             Assert.InRange(frequency / (w / (2 * Math.PI)), 0.999, 1.001);
-            Assert.InRange(motor / damper, 0.999, ratio <= 1 ? 1.1 : 1.6);   // never more out than in; the soft joints' share above
+            Assert.InRange(motor / damper, 0.99, 1.01);
+        }
+
+        /// <summary>
+        /// [f-eklem-sonum] A disc whose centre of mass is 1 mm off a frictionless hinge keeps its spin and its energy, as a real
+        /// one does. The solver took the radial part of its speed back every substep (its anchor left the axis outward, the
+        /// centre going straight where the arm turned on its arc) and let the joint give under its own turning: 18 % of its
+        /// energy gone in a second at 500 rad/s, 81 % at 2000 (a 0.5 ms substep turns it 1 rad).
+        /// </summary>
+        [Theory]
+        [InlineData(500.0)]
+        [InlineData(2000.0)]
+        public void AFreeUnbalancedRotorOnAFrictionlessHingeKeepsItsEnergy(double w0)
+        {
+            const double offset = 0.001;
+            var s = new PhysicsScene { GroundEnabled = false, AirDensity = 0, Gravity = Vec3.Zero, MaxSubstep = 5e-4 };
+            var disc = s.AddBody(SceneBody.Cylinder("disc", 0.03, 0.004, 0.01, new Vec3(offset, 0, 1), "steel"));
+            disc.DragArea = Vec3.Zero;
+            s.AddJoint(JointKind.Hinge, disc, null, new Vec3(0, 0, 1), Vec3.UnitZ, "shaft");
+            disc.AngularVelocity = new Vec3(0, 0, w0);
+            disc.Velocity = new Vec3(0, w0 * offset, 0);
+            double Energy()
+            {
+                var w = (disc.Orientation * disc.PrincipalAxes).InverseRotate(disc.AngularVelocity);
+                return 0.5 * disc.Mass * disc.Velocity.LengthSquared + 0.5 * (disc.Inertia.X * w.X * w.X + disc.Inertia.Y * w.Y * w.Y + disc.Inertia.Z * w.Z * w.Z);
+            }
+
+            double e0 = Energy();
+            for (int i = 0; i < 1000; i++) s.Step(1e-3);
+            double e1 = Energy(), off = Math.Sqrt(Math.Pow(disc.Position.X, 2) + Math.Pow(disc.Position.Y, 2));
+            _out.WriteLine($"{w0} rad/s: energy {e0:F5} -> {e1:F5} J ({(e1 / e0 - 1) * 100:F4} % in 1 s), spin {disc.AngularVelocity.Z:F3} rad/s, centre {off * 1000:F4} mm off the axis");
+            Assert.InRange(e1 / e0, 0.999, 1.001);
+            Assert.InRange(disc.AngularVelocity.Z / w0, 0.9995, 1.0005);
+            Assert.InRange(off, 0.99 * offset, 1.01 * offset);
+        }
+
+        /// <summary>
+        /// [f-eklem-sonum] A body turns by its spin × the time, however fast: the first-order quaternion step turned it
+        /// 2·atan(ω·h/2), 0.93 rad where 1 rad was due at 2000 rad/s in a 0.5 ms substep, while its joints' arms, the rows'
+        /// travel and the energy ledger took the whole turn.
+        /// </summary>
+        [Fact]
+        public void AFastSpinTurnsABodyByItsSpinTimesTheTime()
+        {
+            var s = new PhysicsScene { GroundEnabled = false, AirDensity = 0, Gravity = Vec3.Zero, MaxSubstep = 5e-4 };
+            var disc = s.AddBody(SceneBody.Cylinder("disc", 0.03, 0.004, 0.01, new Vec3(0, 0, 1), "steel"));
+            disc.DragArea = Vec3.Zero;
+            disc.AngularVelocity = new Vec3(0, 0, 2000);
+            s.Step(1e-3);   // two substeps of 1 rad each
+            var x = disc.Orientation.Rotate(Vec3.UnitX);
+            double turned = Math.Atan2(x.Y, x.X);
+            _out.WriteLine($"turned {turned:F6} rad in 1 ms at 2000 rad/s (2 rad due)");
+            Assert.Equal(2.0, turned, 9);
         }
     }
 }

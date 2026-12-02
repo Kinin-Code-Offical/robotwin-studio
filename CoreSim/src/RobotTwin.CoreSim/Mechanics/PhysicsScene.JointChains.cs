@@ -26,6 +26,9 @@ namespace RobotTwin.CoreSim.Mechanics
             public double[] Factor = Array.Empty<double>();   // lower band, unit i's [i − Band … i] at i·(Band + 1)
             public double[] R = Array.Empty<double>(), X = Array.Empty<double>();
 
+            /// <summary>[f-eklem-sonum] The points' arcs over the substep (PointDrift / h), and the impulses that alone hold them.</summary>
+            public double[] Arc = Array.Empty<double>(), XArc = Array.Empty<double>();
+
             /// <summary>Units another set of units already holds (a closed loop's): left out of the system.</summary>
             public bool[] Dropped = Array.Empty<bool>();
         }
@@ -272,6 +275,8 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 c.R = new double[count];
                 c.X = new double[count];
+                c.Arc = new double[count];
+                c.XArc = new double[count];
             }
 
             int size = count * (band + 1);
@@ -423,9 +428,9 @@ namespace RobotTwin.CoreSim.Mechanics
         /// </summary>
         private void SolveJointChain(JointChain ch, bool useBias, double biasRate, double massScale, double impulseScale)
         {
-            int n = ch.Count, b = ch.Band, w = b + 1;
-            var f = ch.Factor;
+            int n = ch.Count;
             var y = ch.R;
+            bool arcs = false;
             for (int i = 0; i < n; i++)
             {
                 int u = ch.Units[i];
@@ -439,24 +444,17 @@ namespace RobotTwin.CoreSim.Mechanics
                 }
 
                 double err = u >= 0 ? _rows[u].Err : Component(_points[(-u - 1) / 3].Err, (-u - 1) % 3);
-                y[i] = ch.Dropped[i] ? 0 : useBias ? cdot + biasRate * err : cdot;
-            }
-
-            // L y = rhs, then Lᵀ x = y (a left-out unit's row and column are the identity's, its right side 0)
-            for (int i = 0; i < n; i++)
-            {
-                double s = y[i];
-                for (int k = Math.Max(0, i - b); k < i; k++) s -= f[i * w + (i - k)] * y[k];
-                y[i] = s / f[i * w];
+                // [f-eklem-sonum] a point aims at where its anchors will be at the substep's end, on their arcs (PointDrift)
+                double arc = useBias && u < 0 && !ch.Dropped[i] ? Component(PointDrift(ref _points[(-u - 1) / 3], _pass.H), (-u - 1) % 3) / _pass.H : 0;
+                ch.Arc[i] = arc;
+                arcs |= arc != 0;
+                y[i] = ch.Dropped[i] ? 0 : useBias ? cdot + arc + biasRate * err : cdot;
             }
 
             var x = ch.X;
-            for (int i = n - 1; i >= 0; i--)
-            {
-                double s = y[i];
-                for (int k = i + 1; k <= Math.Min(n - 1, i + b); k++) s -= f[k * w + (k - i)] * x[k];
-                x[i] = s / f[i * w];
-            }
+            Substitute(ch, y, x);
+            // and the impulses that alone bend the points onto their arcs, held rigidly: left out of the soft step's give
+            if (arcs) Substitute(ch, ch.Arc, ch.XArc);
 
             for (int i = 0; i < n; i++)
             {
@@ -497,11 +495,32 @@ namespace RobotTwin.CoreSim.Mechanics
                     int t = (-u - 1) / 3, a = (-u - 1) % 3;
                     ref var pr = ref _points[t];
                     var j = Joints[pr.Joint];
-                    double lambda = useBias ? -massScale * x[i] - impulseScale * Component(j.PointImpulse, a) : -x[i];
+                    double lambda = useBias ? -massScale * x[i] - impulseScale * (Component(j.PointImpulse, a) + (arcs ? ch.XArc[i] : 0)) : -x[i];
                     var imp = Axis(a) * lambda;
                     j.PointImpulse += imp;
                     ApplyJointImpulse(pr.P, pr.C, pr.RP, pr.RC, imp);
                 }
+            }
+        }
+
+        /// <summary>The chain's system solved for <paramref name="rhs"/> into <paramref name="x"/>: L y = rhs, then Lᵀ x = y (in place in rhs).</summary>
+        private static void Substitute(JointChain ch, double[] rhs, double[] x)
+        {
+            // (a left-out unit's row and column are the identity's, its right side 0)
+            int n = ch.Count, b = ch.Band, w = b + 1;
+            var f = ch.Factor;
+            for (int i = 0; i < n; i++)
+            {
+                double s = rhs[i];
+                for (int k = Math.Max(0, i - b); k < i; k++) s -= f[i * w + (i - k)] * rhs[k];
+                rhs[i] = s / f[i * w];
+            }
+
+            for (int i = n - 1; i >= 0; i--)
+            {
+                double s = rhs[i];
+                for (int k = i + 1; k <= Math.Min(n - 1, i + b); k++) s -= f[k * w + (k - i)] * x[k];
+                x[i] = s / f[i * w];
             }
         }
 

@@ -2669,9 +2669,14 @@ namespace RobotTwin.CoreSim.Mechanics
                     cdot -= sp.V + sp.W.Cross(pr.RP);
                 }
 
+                // [f-eklem-sonum] where the anchors will be, on their arcs; the push that bends them onto those arcs is held
+                // rigidly, left out of the soft step's give (which is for what loads the joint)
+                var arc = useBias ? PointDrift(ref pr, h) * invH : Vec3.Zero;
+                cdot += arc;
+
                 Vec3 imp;
                 if (useBias && j.HardPoint) imp = -(pr.Mass * (cdot + pr.Err * biasRate));   // [flex]
-                else if (useBias) imp = -(pr.Mass * (cdot + pr.Err * biasRate)) * massScale - j.PointImpulse * impulseScale;
+                else if (useBias) imp = -(pr.Mass * (cdot + pr.Err * biasRate)) * massScale - (j.PointImpulse + pr.Mass * arc) * impulseScale;
                 else imp = -(pr.Mass * cdot);
                 j.PointImpulse += imp;
                 ApplyJointImpulse(pr.P, pr.C, pr.RP, pr.RC, imp);
@@ -2711,6 +2716,32 @@ namespace RobotTwin.CoreSim.Mechanics
                     r.U = PointCoupling(r.P, r.C, pr.RP, pr.RC, r.LP, r.AP, r.LC, r.AC);
                 }
             }
+        }
+
+        /// <summary>
+        /// [f-eklem-sonum] How far a joint's anchors part over the substep beyond what their velocities say: an arm turns on its
+        /// arc, R(ω·h)·r, where the velocity row takes it along the tangent, r + h·ω × r, and the centre of mass goes straight.
+        /// The solve with bias aims at where the anchors will be at the substep's end, so they meet there, and the relaxation's
+        /// push (at the arms turned) goes through the joint itself; aimed at the tangent, an unbalanced rotor's anchor left
+        /// the axis outward every substep, and the relaxation took the radial part of its speed back each time: a disc with
+        /// its centre of mass 1 mm off a frictionless hinge lost 18 % of its energy in a second at 500 rad/s, 81 % at 2000.
+        /// The push that bends the anchors onto their arcs is held rigidly: in the soft step's give, a 240 Hz joint opened
+        /// 1.8 mm under the 1 mm rotor's 4000 m/s² at 2000 rad/s, a bearing a few micrometres, and the opening, turning with
+        /// the rotor, ran through the joint's damping (half the energy in a second).
+        /// </summary>
+        private Vec3 PointDrift(ref PointRow pr, double h)
+        {
+            var d = ArmDrift(pr.C, pr.RC, h);
+            if (pr.P >= 0) d -= ArmDrift(pr.P, pr.RP, h);
+            return d;
+        }
+
+        private Vec3 ArmDrift(int slot, Vec3 r, double h)
+        {
+            var w = _state[slot].W;
+            double wl = w.Length, a = wl * h;
+            if (a < 1e-9) return Vec3.Zero;
+            return Quat.FromAxisAngle(w / wl, a).Rotate(r) - r - w.Cross(r) * h;
         }
 
         /// <summary>An arm of a solver body turned by the body's rotation over the substep.</summary>

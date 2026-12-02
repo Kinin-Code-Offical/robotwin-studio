@@ -430,13 +430,7 @@ namespace RobotTwin.CoreSim.Mechanics
         internal void IntegratePosition(double dt)
         {
             if (IsStatic && !IsKinematic) return;
-            var w = AngularVelocity;
-            var dq = new Quat(0, w.X, w.Y, w.Z) * Orientation;
-            Orientation = new Quat(
-                Orientation.W + 0.5 * dt * dq.W,
-                Orientation.X + 0.5 * dt * dq.X,
-                Orientation.Y + 0.5 * dt * dq.Y,
-                Orientation.Z + 0.5 * dt * dq.Z).Normalized();
+            Orientation = Orientation.Spun(AngularVelocity, dt);
             Position += Velocity * dt;
         }
 

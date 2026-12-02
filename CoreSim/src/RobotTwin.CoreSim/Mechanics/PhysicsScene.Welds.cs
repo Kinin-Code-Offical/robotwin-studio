@@ -280,9 +280,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 g.V = st.V;
                 g.W = st.W;
                 var x0 = g.X;
-                var w = g.W;
-                var dq = new Quat(0, w.X, w.Y, w.Z) * g.Q;
-                g.Q = new Quat(g.Q.W + 0.5 * h * dq.W, g.Q.X + 0.5 * h * dq.X, g.Q.Y + 0.5 * h * dq.Y, g.Q.Z + 0.5 * h * dq.Z).Normalized();
+                g.Q = g.Q.Spun(g.W, h);
                 g.X += g.V * h;
                 st.DX = g.X - x0;
                 st.DTheta = g.W * h;
