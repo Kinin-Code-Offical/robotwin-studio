@@ -10564,7 +10564,8 @@
   "Sonuçlar sayısal ayarlara az duyarlı (en çok %10): eğilimler güvenilir, son basamaklar değil.": "The results are slightly sensitive to the numerical settings (at most 10 %): the trends can be trusted, the last digits cannot.",
   "Sonuçlardan biri sayısal ayarlara duyarlı (%10'un üstünde): o büyüklüğü karar için kullanmadan önce aşağıdaki öneriyi uygulayın.": "One of the results is sensitive to the numerical settings (over 10 %): follow the advice below before using it for a decision.",
   "İnce çizgiler %2 ve %10 sınırları": "The thin lines are the 2 % and 10 % bounds",
-  "Sınırlar: %2'ye kadar değişim bağımsız, %10'a kadar az duyarlı, üstü duyarlı sayılır (ağ yakınsama indeksinin mühendislikteki kullanımı gibi).": "Bounds: a change up to 2 % counts as independent, up to 10 % as slightly sensitive, more as sensitive (as the grid convergence index is used in engineering)."
+  "Sınırlar: %2'ye kadar değişim bağımsız, %10'a kadar az duyarlı, üstü duyarlı sayılır (ağ yakınsama indeksinin mühendislikteki kullanımı gibi).": "Bounds: a change up to 2 % counts as independent, up to 10 % as slightly sensitive, more as sensitive (as the grid convergence index is used in engineering).",
+  "Çarpışma şekli: modelin kendi ağı (dışbükey parçalara bölünür; başsız koşuda da)": "Collision shape: the model's own mesh (in convex pieces; headless too)"
  },
  "patterns": {
   "'{…}' çalışma alanı silindi": "Workspace '{0}' deleted",
@@ -14582,6 +14583,8 @@
   "Ağ: {…}": "Mesh: {0}",
   "Akış ızgarası: {…}": "Flow grid: {0}",
   "en çok değişen: {…}": "most changed: {0}",
-  "konum farkı {…} mm": "position difference {0} mm"
+  "konum farkı {…} mm": "position difference {0} mm",
+  "Çarpışma şekli: modelin kendi ağı, esnek bölgeleriyle {…} rijit parça ve {…} bant": "Collision shape: the model's own mesh, by its flexible regions {0} rigid pieces and {1} bands",
+  "{…} Ø{…} mm · merkez ({…}; {…}; {…}) · derinlik {…} mm": "{0} Ø{1} mm · centre ({2}; {3}; {4}) · depth {5} mm"
  }
 }

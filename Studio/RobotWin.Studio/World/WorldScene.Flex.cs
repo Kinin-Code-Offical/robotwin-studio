@@ -61,8 +61,45 @@ namespace RobotWin.Studio.World
             }
         }
 
+        private DateTime _flexFrameAt;
+
+        /// <summary>
+        /// [flex] [mesh-bolge] The box a body is drawn in now (its own frame): a bending or split body's pieces where they
+        /// are shown while it runs; its model's box otherwise.
+        /// </summary>
+        private static Rect3D ShownBounds(Item it)
+        {
+            if (it.FlexParts == null || it.FlexModels == null || it.FlexHolder?.Transform is not MatrixTransform3D holder || !holder.Matrix.IsAffine || holder.Matrix.M11 != 0)
+                return it.Model.Bounds;   // stopped: the one model
+            var box = Rect3D.Empty;
+            for (int i = 0; i < it.FlexParts.Count && i < it.FlexModels.Count; i++)
+            {
+                var m = it.FlexParts[i].Matrix;
+                if (m.M11 == 0 && m.M22 == 0 && m.M33 == 0) continue;   // a hidden piece
+                if (it.FlexModels[i].Geometry is { } g) box.Union(new MatrixTransform3D(m).TransformBounds(g.Bounds));
+            }
+
+            foreach (var band in it.RegionBands ?? new List<RegionBand>())
+                box.Union(band.Geometry.Bounds);
+            return box.IsEmpty ? it.Model.Bounds : box;
+        }
+
+        /// <summary>[flex] A selected body that bends or splits: its frame drawn again where its pieces went (ten times a second at most).</summary>
+        private void FollowSelectedPieces()
+        {
+            if (DateTime.UtcNow - _flexFrameAt < TimeSpan.FromMilliseconds(100)) return;
+            foreach (var id in SelectedAll)
+            {
+                if (!_items.TryGetValue(id, out var it) || it.FlexParts == null) continue;
+                _flexFrameAt = DateTime.UtcNow;
+                RebuildOverlay();
+                return;
+            }
+        }
+
         private void UpdateFlex(WorldPhysics? physics)
         {
+            FollowSelectedPieces();
             foreach (var it in _items.Values)
             {
                 if (it.FlexParts == null || it.FlexHolder == null) continue;

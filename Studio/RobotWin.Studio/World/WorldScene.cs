@@ -682,7 +682,7 @@ namespace RobotWin.Studio.World
             {
                 if (!_items.TryGetValue(selectedId, out var sel)) continue;
                 bool active = string.Equals(selectedId, Selected, StringComparison.OrdinalIgnoreCase);
-                var b = sel.Model.Bounds;
+                var b = ShownBounds(sel);   // [flex] [mesh-bolge] a bending or split body: where its pieces are drawn
                 if (!b.IsEmpty)
                 {
                     var accent = new EmissiveMaterial(new SolidColorBrush(active ? Color.FromArgb(0xFF, 0x6E, 0x9B, 0xFF) : Color.FromArgb(0xFF, 0xA9, 0xC3, 0xFF)));

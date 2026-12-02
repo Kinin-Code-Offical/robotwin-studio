@@ -59,6 +59,15 @@ namespace RobotWin.Studio.Pages
             var (vertices, triangles) = RobotWin.Studio.World.ModelHulls.Triangles(model);
             if (vertices.Count < 4) return null;
             var g = Scene.GeometryOf(o);
+            if (g.Shape == "mesh")
+            {
+                // a model collides with its own mesh (in convex pieces), in the app and headless alike; split by its
+                // flexible regions, with each rigid piece's own
+                if (RobotTwin.CoreSim.Sandbox.WorldPhysics.SplitByRegions(o) is { } split)
+                    return string.Format(CultureInfo.CurrentCulture, Lang.T("Çarpışma şekli: modelin kendi ağı, esnek bölgeleriyle {0} rijit parça ve {1} bant"), split.Pieces.Count, split.Bands.Count);
+                return Lang.T("Çarpışma şekli: modelin kendi ağı (dışbükey parçalara bölünür; başsız koşuda da)");
+            }
+
             var fit = RobotTwin.CoreSim.Sandbox.CollisionFit.Of(vertices, triangles, g);
             if (!(fit.ModelVolume > 0)) return null;
             string shape = g.Shape switch

@@ -1128,7 +1128,7 @@ namespace RobotWin.Studio.Modeling
                 _measureB = hit;
                 _measureFixed = true;
                 var d = _measureB.Value - _measureA.Value;
-                _ed.Status(Shell.Lang.T("Ölçü") + ": " + Len(d.Length) + string.Format(CultureInfo.InvariantCulture, "  (ΔX {0} · ΔY {1} · ΔZ {2})", Num(d.X), Num(d.Y), Num(d.Z))
+                _ed.Status(Shell.Lang.T("Ölçü") + ": " + Len(d.Length) + string.Format(CultureInfo.CurrentCulture, "  (ΔX {0} · ΔY {1} · ΔZ {2})", Num(d.X), Num(d.Y), Num(d.Z))
                            + MeasureExtras(_measureFaceA, face, _measureA.Value, hit.Value));
             }
 
@@ -1139,7 +1139,7 @@ namespace RobotWin.Studio.Modeling
         /// <summary>[e-cad-olcum] A length in the app's unit (Settings → Birimler), with the unit.</summary>
         private static string Len(double mm) => Num(mm) + " " + Shell.LengthUnits.Current;
 
-        private static string Num(double mm) => (Math.Round(Shell.LengthUnits.ToShown(mm), 3) + 0.0).ToString("0.###", CultureInfo.InvariantCulture);   // rounded, then + 0.0: no "-0"
+        private static string Num(double mm) => (Math.Round(Shell.LengthUnits.ToShown(mm), 3) + 0.0).ToString("0.###", CultureInfo.CurrentCulture);   // rounded, then + 0.0: no "-0"; the UI's decimals, as every page
 
         /// <summary>[e-cad-olcum] The flat face under a point: its area and outline (the coplanar polygons joined to it).</summary>
         private string PlanarFaceText(Point screen)
@@ -1151,7 +1151,7 @@ namespace RobotWin.Studio.Modeling
             if (faces.Length == 0) return string.Empty;
             double k = Shell.LengthUnits.PerMm(Shell.LengthUnits.Current);
             string unit = Shell.LengthUnits.Current;
-            return Shell.Lang.T("Yüz") + ": " + Shell.Lang.T("alan") + " " + (area * k * k).ToString("0.###", CultureInfo.InvariantCulture) + " " + unit + "² · "
+            return Shell.Lang.T("Yüz") + ": " + Shell.Lang.T("alan") + " " + (area * k * k).ToString("0.###", CultureInfo.CurrentCulture) + " " + unit + "² · "
                    + Shell.Lang.T("çevre") + " " + Len(perimeter) + (faces.Length > 1 ? " (" + Shell.Lang.T($"{faces.Length} çokgen") + ")" : string.Empty);
         }
 
@@ -1219,7 +1219,7 @@ namespace RobotWin.Studio.Modeling
         }
 
         private static string HoleText(string which, (Vec3 Center, Vec3 Axis, double Radius, double Depth) h) =>
-            Shell.Lang.T(string.Format(CultureInfo.InvariantCulture, "{0} Ø{1:0.###} mm · merkez ({2:0.##}, {3:0.##}, {4:0.##}) · derinlik {5:0.##} mm", which, h.Radius * 2, Math.Round(h.Center.X, 2) + 0.0, Math.Round(h.Center.Y, 2) + 0.0, Math.Round(h.Center.Z, 2) + 0.0, h.Depth));   // rounded, then + 0.0: no "-0" (a -0.0001 printed as -0)
+            Shell.Lang.T(string.Format(CultureInfo.CurrentCulture, CultureInfo.CurrentCulture.NumberFormat.NumberDecimalSeparator == "," ? "{0} Ø{1:0.###} mm · merkez ({2:0.##}; {3:0.##}; {4:0.##}) · derinlik {5:0.##} mm" : "{0} Ø{1:0.###} mm · merkez ({2:0.##}, {3:0.##}, {4:0.##}) · derinlik {5:0.##} mm", which, h.Radius * 2, Math.Round(h.Center.X, 2) + 0.0, Math.Round(h.Center.Y, 2) + 0.0, Math.Round(h.Center.Z, 2) + 0.0, h.Depth));   // rounded, then + 0.0: no "-0" (a -0.0001 printed as -0)
 
         /// <summary>[measure] What two picked faces say besides the distance: their angle, a parallel pair's gap, a hole's size.</summary>
         private string MeasureExtras((Entry Entry, Vec3 Normal)? a, (Entry Entry, Vec3 Normal)? b, Vec3 pa, Vec3 pb)
@@ -1230,8 +1230,8 @@ namespace RobotWin.Studio.Modeling
                 double cos = Math.Max(-1, Math.Min(1, fa.Normal.Dot(fb.Normal)));
                 double angle = Math.Acos(Math.Abs(cos)) * 180 / Math.PI;   // between the planes (0–90°)
                 if (angle < 0.5)
-                    parts.Add(Shell.Lang.T(string.Format(CultureInfo.InvariantCulture, "paralel yüzler, aralık {0:0.###} mm", Math.Abs((pb - pa).Dot(fa.Normal)))));
-                else parts.Add(Shell.Lang.T(string.Format(CultureInfo.InvariantCulture, "yüzler arası açı {0:0.##}°", angle)));
+                    parts.Add(Shell.Lang.T(string.Format(CultureInfo.CurrentCulture, "paralel yüzler, aralık {0:0.###} mm", Math.Abs((pb - pa).Dot(fa.Normal)))));
+                else parts.Add(Shell.Lang.T(string.Format(CultureInfo.CurrentCulture, "yüzler arası açı {0:0.##}°", angle)));
             }
 
             if (HoleAt(a, pa) is { } ha) parts.Add(HoleText("A deliği", ha));

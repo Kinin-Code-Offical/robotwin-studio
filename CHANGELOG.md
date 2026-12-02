@@ -37,6 +37,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The part editor's measure wrote its numbers with a dot in Turkish ("15.013 mm") where every other page writes a comma: lengths, areas, angles and a hole's size follow the interface's language, a hole's centre separated by semicolons where the comma is the decimal sign (the test session's note).
+- The inspector said a 3D model collides as a box ("Çarpışma şekli: kutu · hacim oranı %188"): a model collides with its own mesh in convex pieces, in the app and headless alike; split by its flexible regions, the line counts its rigid pieces and bands.
+- The selection's frame stayed at a bending or split body's straight box while it ran: it follows where its pieces are drawn (ten times a second at most).
 - Six English pattern values written with "{…}" instead of {0}, {1} (the DC sweep's summary lines and the Accuracy tab's details) made the translation's format fail and the text stay Turkish; LangTests now checks that every pattern value can take its holes.
 - The left side panels did not fold in a small window until it was resized: a page's panels are made after the window takes its size, so they fold when the page opens too (the test session found it with a 1280 × 720 snapshot; folding starts below about 1275 px of window width at the 85 % floor).
 - A battery's chemistry read the code's word ("LithiumIon"): it reads Li-ion, Alkaline, Lead-acid, Lithium coin cell, Zinc-carbon (the test session's note).
