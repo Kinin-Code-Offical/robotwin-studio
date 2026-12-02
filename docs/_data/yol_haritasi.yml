@@ -3406,7 +3406,9 @@ asamalar:
     oncelik: P1
     durum: bitti
     dis: '20.8'
-    kanit: CableStretchTests; 02-mekanik.md (Kablonun uzaması ve kopması); 12-dogrulama.md §1
+    tarih: 2026-12-02
+    kanit: CableStretchTests; 02-mekanik.md (Kablonun uzaması ve kopması); 12-dogrulama.md §1; Studio/RobotWin.Studio/Pages/WorldPage.Cables.cs (CableFit, CableCauses)
+    not: '2 Aralık: arayüz de söylüyor: dünyada kablo satırı ve tanısı kopan teli ''koptu'' (kopma kuvveti ve kesitiyle), akmayı geçeni ''kalıcı uzadı (%x)'', akmanın %80''ini geçeni ''akmaya yakın'' olarak gösteriyor.'
   - id: d20-9
     baslik: Saydam engelin kamera ve LiDAR'la algılanması
     ayrinti: Kamera ve LiDAR opak engeli görüyor; ışınlarda geçirgenlik yok, cam opak sayılıyor. Saydamlık modeli yeni yetenek.

@@ -45,8 +45,11 @@ namespace RobotWin.Studio.Pages
 
             if (_session.State != SimState.Stopped && _session.Physics?.RopeOf(c.Id) is { } rope)
             {
+                if (rope.Broken) return (span, len, "koptu", true);   // [d20-8] the copper parted: the circuit is open
                 if (!rope.A.Attached || !rope.B.Attached) return (span, len, "fiş çıktı", true);
                 double pull = Math.Max(rope.A.Tension, rope.B.Tension);
+                if (rope.PlasticStrain > 1e-3) return (span, len, $"kalıcı uzadı (%{rope.PlasticStrain * 100:0.#})", true);   // [d20-8] past its yield it stays longer
+                if (rope.Pull > 0.8 * rope.YieldForce && rope.YieldForce > 0) return (span, len, $"akmaya yakın, {rope.Pull:0.0} N çekiyor", true);
                 if (pull > 0.5 * rope.PullOutForce) return (span, len, $"gergin, {pull:0.0} N çekiyor", true);
             }
 
@@ -294,10 +297,27 @@ namespace RobotWin.Studio.Pages
                 yield return $"• Kablo yandı: akım AWG {c.Awg:0} kesitin taşıyabileceği {amp:0.#} A'yı aştı. AWG {Math.Max(12, c.Awg - 4):0} kullanın ya da yükün akımını sınırlayın (sigorta, akım sınırlı kaynak).";
             }
 
-            if (verdict == "fiş çıktı")
+            var rope = live ? _session.Physics?.RopeOf(c.Id) : null;
+            if (verdict == "koptu" && rope != null)
+            {
+                // [d20-8] the wire itself parted (a soldered end does not come out: the copper gives instead)
+                n++;
+                yield return $"• Tel koptu ve devre açıldı: çekme bakırın kopma kuvvetini ({rope.BreakingForce:0.#} N, AWG {c.Awg:0}) aştı. Hareket eden parçaya daha uzun ya da gevşek kablo verin, kabloyu parçaya sabitleyin ya da kesiti büyütün.";
+            }
+            else if (verdict == "fiş çıktı")
             {
                 n++;
                 yield return "• Fiş yuvasından çıktı ve devre açıldı: kablo hareket eden parçayla gerildi. Daha uzun kablo seçin ya da kabloyu parçaya sabitleyin.";
+            }
+            else if (rope != null && rope.PlasticStrain > 1e-3)
+            {
+                n++;
+                yield return $"• Tel kalıcı olarak uzadı (%{rope.PlasticStrain * 100:0.#}): bakır akma sınırını ({rope.YieldForce:0.#} N) geçti ve incelerek zayıfladı; çekilmeye devam ederse {rope.BreakingForce:0.#} N'da kopar.";
+            }
+            else if (verdict.StartsWith("akmaya yakın", StringComparison.Ordinal))
+            {
+                n++;
+                yield return $"• Tel akmaya yakın: çekme bakırın akma sınırının ({rope!.YieldForce:0.#} N) %80'ini geçti. Biraz daha çekilirse kalıcı uzar.";
             }
             else if (verdict.StartsWith("yetmiyor", StringComparison.Ordinal) || verdict.StartsWith("gergin", StringComparison.Ordinal))
             {
@@ -332,7 +352,7 @@ namespace RobotWin.Studio.Pages
                     + (contact > copper ? "kaybın çoğu fiş temaslarında — lehimli bağlantı ya da vidalı klemens daha iyi olur." : "kaybın çoğu bakırda.");
             }
 
-            if (live && Math.Abs(i) < 1e-6 && Math.Abs(drop) < 1e-6 && verdict != "fiş çıktı")
+            if (live && Math.Abs(i) < 1e-6 && Math.Abs(drop) < 1e-6 && verdict != "fiş çıktı" && verdict != "koptu")
             {
                 n++;
                 yield return "• Akım yok: bu hat bir sinyal hattı, bağlı yük kapalı ya da devre başka bir yerde açık.";

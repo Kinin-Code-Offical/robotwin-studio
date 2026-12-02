@@ -890,7 +890,7 @@ namespace RobotTwin.CoreSim.Design
                     MovingCurrent = c.Num("imove", 0.25),
                     MaxAngleDeg = c.Num("range", 180)
                 }),
-                P("model", "Model", "SG90"), P("speed", "Hız (s/60°)", "0.1", "s"), P("istall", "Kilitlenme akımı", "0.65", "A"),
+                P("model", "Model", "SG90"), P("speed", "Hız", "0.1", "s/60°"), P("istall", "Kilitlenme akımı", "0.65", "A"),
                 P("imove", "Hareket akımı", "0.25", "A"), P("range", "Açı aralığı", "180", "°"),
                 P("variant", "Üretim", "datasheet", "", "datasheet", "klon"), P("pinmap", "Pin eşleme", "GND:1,V+:2,SIG:3"))
                 .Pin("SIG", "3", -4, -2).Pin("V+", "2", -4, 0).Pin("GND", "1", -4, 2).Size(3, 3);
