@@ -1,0 +1,520 @@
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using Microsoft.Win32;
+using RobotTwin.CoreSim.Formats;
+using RobotTwin.CoreSim.Sandbox;
+using RobotWin.Studio.Branding;
+using RobotWin.Studio.Pages;
+using RobotWin.Studio.Shell;
+using RobotWin.Studio.Simulation;
+using AutoPlacer = RobotTwin.CoreSim.Pcb.AutoPlacer;
+using AutoRouter = RobotTwin.CoreSim.Pcb.AutoRouter;
+using BoardDocument = RobotTwin.CoreSim.Pcb.BoardDocument;
+
+namespace RobotWin.Studio
+{
+    public partial class MainWindow
+    {
+        // ================================================================ navigation
+
+        public string CurrentPage => _current;
+
+        /// <summary>
+        /// A stage the user asked for (the rail, Ctrl+0…7, the Pencere menu). [assembly] Dünya is where robots are tried
+        /// out: asked for while a Montaj is open, it goes to a test world (the last one, or a new one), never the Montaj.
+        /// </summary>
+        public void NavigateStage(string page)
+        {
+            if (page == "explorer")
+            {
+                SetExplorerShown(ExplorerHost.Visibility != Visibility.Visible);   // [l11] Proje on the rail
+                return;
+            }
+
+            if (page == "world" && W.ActiveDocument.IsMontaj)
+            {
+                var test = W.Documents.LastOrDefault(d => d.Kind == DocumentKind.World && !d.IsMontaj);
+                if (test != null)
+                {
+                    W.Activate(test);
+                    if (_current != "world") Navigate("world");
+                }
+                else
+                {
+                    NewWorld();
+                    W.Status = "Yeni test dünyası açıldı. Robotu kendi montajında denemek için Montaj'da 'Denemek için ortam'ı kullanın; şablonlar Dosya → Yeni → Dünya şablonları'nda.";
+                }
+
+                return;
+            }
+
+            Navigate(page);
+        }
+
+        public void Navigate(string page)
+        {
+            if (page == "assembly")
+            {
+                OpenProjectAssembly();   // [assembly] the real assembly, not a vehicle template
+                return;
+            }
+
+            if (!_pages.ContainsKey(page)) page = "home";
+            if (_detached.TryGetValue(page, out var floating))
+            {
+                floating.Activate();
+                UpdateNav(page);
+                return;
+            }
+
+            if (_second == page)
+            {
+                // Already visible on the right: swap the two sides.
+                SwapSplit();
+                return;
+            }
+
+            _current = page;
+            ShowToolbarLabels();   // [ui-ikon-yazi] the page's toolbars as the setting says
+            // [u2-u3] a page's panels are made after the window took its size: fold them for room when it opens too
+            if (AppSettings.Current.UiScaleAuto) Dispatcher.BeginInvoke(new Action(() => FitPanels(_uiScale)), System.Windows.Threading.DispatcherPriority.Loaded);
+            var target = _pages[page];
+            PageHost.Content = target;
+            UpdateNav(page);
+            Shown(page);
+            FollowExplorer();   // [l11]
+            UpdateStats();   // [ui-review] the counts and the start's empty tab follow the page
+        }
+
+        private void UpdateNav(string page)
+        {
+            Rail.Active = RailKey(page);
+            Rail.Refresh();
+        }
+
+        /// <summary>[assembly] The project's Montaj is a world, but the rail shows it as the Montaj stage.</summary>
+        private string RailKey(string page) => page == "world" && W.ActiveWorld?.IsAssembly == true ? "assembly" : page;
+
+        private readonly System.Windows.Threading.DispatcherTimer _railTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
+        private DateTime _ercAt;
+        private (int Errors, int Warnings) _erc;
+
+        /// <summary>Wires the design-to-real line: navigation, shortcuts and the live status of every stage.</summary>
+
+        /// <summary>[l11] There is no rail to widen any more (the editors are in the title bar): kept for old snapshot command lines.</summary>
+        public void ExpandRailForSnapshot()
+        {
+        }
+
+        private void SetupRail()
+        {
+            Rail.Navigate += NavigateStage;   // [l11] the title bar's editors (Shell/ModeBar.cs)
+            Rail.StatusProvider = StageStatus;
+            Command("page.home", "Sayfalar", "Başlangıç", "Ctrl+0", () => Navigate("home"));
+            Command("page.schematic", "Sayfalar", "Devre", "Ctrl+1", () => Navigate("schematic"));
+            Command("page.pcb", "Sayfalar", "PCB", "Ctrl+2", () => Navigate("pcb"));
+            Command("page.code", "Sayfalar", "Kod", "Ctrl+3", () => Navigate("code"));
+            Command("page.model", "Sayfalar", "Parça", "Ctrl+4", () => Navigate("model"));
+            Command("page.assembly", "Sayfalar", "Montaj", "Ctrl+5", () => Navigate("assembly"));
+            Command("page.world", "Sayfalar", "Dünya", "Ctrl+6", () => NavigateStage("world"));
+            Command("page.library", "Sayfalar", "Kütüphane", "Ctrl+7", () => Navigate("library"));
+            _railTimer.Tick += (_, _) =>
+            {
+                string key = RailKey(_current);   // another world tab may have become active
+                if (Rail.Active != key && !_detached.ContainsKey(_current)) Rail.Active = key;
+                Rail.Refresh();
+                FollowExplorer();   // [l11]
+            };
+            _railTimer.Start();
+        }
+
+        private RailStatus StageStatus(string stage)
+        {
+            var sch = W.Schematic;
+            var lib = W.Library;
+            switch (stage)
+            {
+                case "schematic":
+                {
+                    if ((DateTime.UtcNow - _ercAt).TotalSeconds > 3)
+                    {
+                        _ercAt = DateTime.UtcNow;
+                        try
+                        {
+                            var v = RobotTwin.CoreSim.Design.ElectricalRulesChecker.Check(sch, lib);
+                            _erc = (v.Count(x => x.Severity == RobotTwin.CoreSim.Design.ErcSeverity.Error), v.Count(x => x.Severity == RobotTwin.CoreSim.Design.ErcSeverity.Warning));
+                        }
+                        catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException || ex is NullReferenceException || ex is KeyNotFoundException)
+                        {
+                            _erc = (0, 0);
+                        }
+                    }
+
+                    bool running = W.Simulation.State == SimState.Running;
+                    string text = sch.Parts.Count == 0 ? "Boş şema" : $"{sch.Parts.Count} parça · {sch.Wires.Count + sch.Labels.Count} bağlantı";
+                    if (_erc.Errors > 0) text += $" · {_erc.Errors} ERC hatası";
+                    else if (_erc.Warnings > 0) text += $" · {_erc.Warnings} uyarı";
+                    if (running) text = "Simülasyon çalışıyor · " + text;
+                    var sev = sch.Parts.Count == 0 ? RailSeverity.None : _erc.Errors > 0 ? RailSeverity.Error : _erc.Warnings > 0 ? RailSeverity.Warning : RailSeverity.Ok;
+                    return new RailStatus(text, sev, running);
+                }
+
+                case "pcb":
+                {
+                    var b = sch.Board;
+                    if (b == null || b.Components.Count == 0)
+                    {
+                        return new RailStatus(sch.Parts.Count == 0 ? "Kart yok" : "Yerleşim bekliyor", sch.Parts.Count == 0 ? RailSeverity.None : RailSeverity.Warning);
+                    }
+
+                    return new RailStatus($"{b.Width:0}×{b.Height:0} mm · {b.Components.Count} parça · {b.Tracks.Count} yol", b.Tracks.Count > 0 ? RailSeverity.Ok : RailSeverity.Warning);
+                }
+
+                case "code":
+                {
+                    int boards = sch.Parts.Count(p => lib.Find(p.PartId)?.Symbol == RobotTwin.CoreSim.Design.SymbolKind.Board);
+                    return new RailStatus(boards == 0 ? "Programlanabilir kart yok" : $"{boards} programlanabilir kart", boards == 0 ? RailSeverity.None : RailSeverity.Ok);
+                }
+
+                case "model":
+                {
+                    var doc = _model.Editor.Doc;
+                    int parts = doc.Objects.Count(o => o.ParentId == null);
+                    return new RailStatus(parts == 0 ? "Parça yok" : $"{parts} parça · {doc.Title}");
+                }
+
+                case "assembly":
+                    return MontajStatus();   // [assembly] MainWindow.Montaj.cs
+
+                case "world":
+                {
+                    var world = W.ActiveWorld ?? W.Documents.FirstOrDefault(d => d.Kind == DocumentKind.World)?.World;
+                    if (world == null) return new RailStatus("Açık dünya yok");
+                    var (state, time) = _world.SimulationState;
+                    bool live = state == SimState.Running;
+                    string text = live ? $"Çalışıyor · t = {time:0.0} s" : state == SimState.Paused ? $"Duraklatıldı · t = {time:0.0} s" : $"{world.Objects.Count} nesne · {world.Cables.Count} kablo";
+                    return new RailStatus(text, state == SimState.Paused ? RailSeverity.Warning : RailSeverity.None, live);
+                }
+            }
+
+            return new RailStatus(string.Empty);
+        }
+
+        private void Shown(string page)
+        {
+            switch (page)
+            {
+                case "pcb": _pcb.OnShown(); break;
+                case "code": _code.OnShown(); break;
+                case "home": _home.OnShown(); break;
+                case "world": _world.OnShown(); break;
+            }
+        }
+
+        /// <summary>Switches to the schematic with a part selected and centred (PCB "show in schematic").</summary>
+        public void ShowPartInSchematic(string refDes)
+        {
+            Navigate("schematic");
+            _schematic.RevealPart(refDes);
+        }
+
+        /// <summary>Switches to the schematic and starts placing a library part.</summary>
+        public void PlacePart(string presetId)
+        {
+            if (W.ActiveDocument.Kind == DocumentKind.World)
+            {
+                Navigate("world");
+                _world.AddComponent(presetId);
+                return;
+            }
+
+            Navigate("schematic");
+            _schematic.BeginPlace(presetId);
+        }
+
+
+        private void OnActiveDocumentChanged()
+        {
+            UpdateTitle();
+            UpdateStats();
+            var doc = W.ActiveDocument;
+            if (doc.IsMontaj) SyncMontaj(doc, quiet: true);   // [assembly] a Montaj follows its projects
+            if (doc.Kind == DocumentKind.World)
+            {
+                if (_current != "world" && _second != "world") Navigate("world");
+                else _world.OnShown();
+            }
+            else if (_current == "world" || _current == "home")
+            {
+                Navigate("schematic");
+            }
+            else
+            {
+                Shown(_current);
+            }
+
+            Tabs.UpdateLayout();
+        }
+
+        /// <summary>Cross-probe from the schematic: opens the PCB page centred on a component.</summary>
+        public void ShowPartInPcb(string refDes)
+        {
+            CrossProbe.ProbePart(this, refDes);
+            Navigate("pcb");
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                var comp = W.Schematic.Board?.Components.FirstOrDefault(c => string.Equals(c.RefDes, refDes, StringComparison.OrdinalIgnoreCase));
+                if (comp == null)
+                {
+                    W.Status = $"{refDes} PCB'de yok (önce PCB sayfasında kartı güncelleyin)";
+                    return;
+                }
+
+                _pcb.Canvas.ZoomTo(comp.X, comp.Y);
+                W.Status = $"PCB: {refDes} ({comp.X:0.0}, {comp.Y:0.0}) mm";
+            }), System.Windows.Threading.DispatcherPriority.Loaded);
+        }
+
+        /// <summary>Used by --snapshot: puts the page in a representative state.</summary>
+        public void PrepareSnapshot(string page, string? simulate, string? fault = null)
+        {
+            if (fault is "notices" or "notice-list") StageNoticesForSnapshot(fault == "notice-list");   // [ui-bildirim] --fault notices | notice-list
+            if (page == "home" && fault == "examples")   // [examples] the example cards in view
+                Dispatcher.BeginInvoke(new Action(() => _home.ExampleList.BringIntoView(new Rect(0, 0, 10, 700))), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+
+            if (fault != null && fault.StartsWith("crossselect:", StringComparison.Ordinal))   // [crossprobe] a part picked in the circuit, the picture of another page
+                Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    if (W.Schematic.FindPart(fault.Substring("crossselect:".Length)) is { } part) _schematic.Canvas.SelectItems(new object[] { part });
+                }), System.Windows.Threading.DispatcherPriority.Background);
+
+            if (page == "pcb" && fault != null && fault.StartsWith("crossreveal:", StringComparison.Ordinal))
+            {
+                // [crossprobe] proximity: the board looked at far away, the part picked in the circuit meanwhile, back to the
+                // board: it is brought into view (--page pcb --fault crossreveal:Q1)
+                Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    _pcb.Canvas.ZoomTo(-500, -500);
+                    Navigate("schematic");
+                    var part = W.Schematic.FindPart(fault.Substring("crossreveal:".Length));
+                    if (part != null) _schematic.Canvas.SelectItems(new object[] { part });
+                    Navigate("pcb");
+                }), System.Windows.Threading.DispatcherPriority.Normal);
+            }
+
+            if (fault != null && fault.StartsWith("workspace:", StringComparison.Ordinal))   // [workspaces] --fault "workspace:Ölçüm"
+                Dispatcher.BeginInvoke(new Action(() => ApplyWorkspace(fault.Substring("workspace:".Length))), System.Windows.Threading.DispatcherPriority.Background);
+
+            if (page == "home" && fault != null && fault.StartsWith("example-info", StringComparison.Ordinal))
+            {
+                // [examples] the info screen of an example (--fault example-info:line-follower)
+                string? id = fault.Contains(':') ? fault.Substring(fault.IndexOf(':') + 1) : null;
+                Dispatcher.BeginInvoke(new Action(() => _home.ShowExampleInfoForSnapshot(id)), System.Windows.Threading.DispatcherPriority.Loaded);
+            }
+
+            if (fault is "dim-group" or "label-group")
+            {
+                // [flyout] a tool group's list opened: the PCB's dimensions or the circuit's labels
+                Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    var list = Theme.ToolFlyout.OpenForSnapshot(fault == "dim-group" ? _pcb.ToolDimension : _schematic.ToolLabel);
+                    list?.UpdateLayout();
+                    App.SnapshotTarget = list;
+                }), System.Windows.Threading.DispatcherPriority.Loaded);
+            }
+
+            if (fault == "fold-demo")
+            {
+                // [fold] some inspector sections folded, as a user left them (the snapshot's settings are its own)
+                AppSettings.Current.FoldedSections.AddRange(new[] { "schematic:Kısayollar", "schematic:Simülasyon: parça toleransı", "pcb.board:Kart", "model:Dönüşüm", "world:Fizik" });
+                Shell.FoldingStack.ApplyAll();
+            }
+
+            if (fault == "explorer") SnapshotExplorer();   // [l11] MainWindow.Explorer.cs
+            if (fault == "new-project") SnapshotNewProject();   // [proje] the Yeni proje dialog, a world template chosen
+            if (page == "model") _model.PrepareSnapshot(fault);
+            if (page == "library") Library.PrepareSnapshot(fault);
+            if (page == "settings" && fault != null) ((Pages.SettingsPage)_pages["settings"]).PrepareSnapshot(fault);   // [settings] // [libs] part creator / manager / import previews
+            if (page == "pcb") _pcb.AutoLayoutForSnapshot(fault);
+            if (fault is "problems" or "problems-notes") SnapshotProblems(fault == "problems-notes");   // [problems] the status bar's counts and the list (notes open)
+            if (page == "pcb" && fault == "fpeditor")
+            {
+                // The footprint editor is a dialog: render it instead of the main window.
+                var editor = new RobotWin.Studio.Pcb.FootprintEditorWindow(RobotTwin.CoreSim.Pcb.FootprintLibrary.Get("DIP-8"), "U1")
+                {
+                    Owner = this, WindowStartupLocation = WindowStartupLocation.Manual, Left = Left, Top = 0, ShowActivated = false, Width = Width, Height = Height
+                };
+                editor.Show();
+                editor.SelectFirstPad();
+                App.SnapshotTarget = editor.Content as FrameworkElement;
+            }
+
+            if (page == "pcb" && fault != null && fault.StartsWith("stackup", StringComparison.Ordinal) && W.Schematic.Board is { } stackBoard)
+            {
+                // "stackup:12": the board setup window with that many copper layers (not applied); "stackup:4:jlcpcb" with a fab.
+                var stackParts = fault.Split(':');
+                stackBoard.Stackup.CopperLayers = stackParts.Length > 1 && int.TryParse(stackParts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out int n) ? n : 8;
+                if (stackParts.Length > 2) stackBoard.Fab = stackParts[2];
+                RobotWin.Studio.Pcb.PcbDialogs.SnapshotPreview = true;
+                try { RobotWin.Studio.Pcb.PcbDialogs.BoardSetup(this, stackBoard, out _); }
+                finally { RobotWin.Studio.Pcb.PcbDialogs.SnapshotPreview = false; }
+            }
+
+            if (page == "pcb" && fault == "module")
+            {
+                // Package the loaded example (with an auto-placed board) as a module and plug two of them into a carrier board.
+                var design = W.Schematic;
+                design.Board = BoardDocument.Synchronize(design, W.Library);
+                AutoPlacer.Place(design.Board);
+                new AutoRouter(design.Board).Route();
+                var part = CustomPart.FromDesign(design, W.Library, "snapshot-module", design.Title + " modülü");
+                part.Register(W.Library);
+                var carrier = new RobotTwin.CoreSim.Design.Schematic { Title = "Taşıyıcı kart" };
+                carrier.AddPart(W.Library, "snapshot-module", new RobotTwin.CoreSim.Design.GridPoint(0, 0));
+                carrier.AddPart(W.Library, "snapshot-module", new RobotTwin.CoreSim.Design.GridPoint(30, 0));
+                carrier.AddPart(W.Library, "term-2", new RobotTwin.CoreSim.Design.GridPoint(-20, 0));
+                W.Load(carrier, null);
+                var board = BoardDocument.Synchronize(carrier, W.Library);
+                board.Width = 110;
+                board.Height = 70;
+                AutoPlacer.Place(board);
+                carrier.Board = board;
+                _pcb.OnShown();
+                _pcb.Show3D(true);
+            }
+
+            if (page == "pcb" && fault is "3d" or "live" or "heat" or "heat-power")
+            {
+                if (simulate != null && double.TryParse(simulate, NumberStyles.Float, CultureInfo.InvariantCulture, out double s3) && W.Simulation.Start())
+                {
+                    W.Simulation.Pause();
+                    for (int i = 0; i < Math.Max(1, (int)(s3 / 2e-3)); i++) W.Simulation.StepOnce(2e-3);
+                }
+
+                if (fault == "3d") _pcb.Show3D(true);
+                else if (fault is "heat" or "heat-power") _pcb.ShowHeatForSnapshot(fault == "heat");   // [d7-7]
+                else _pcb.RefreshLiveForSnapshot();
+            }
+
+            if (page == "code") _code.SnapshotBuildAndRun(fault);
+            if (fault == "montaj-e2e" && App.SnapshotPath != null) RunMontajCheck(Path.ChangeExtension(App.SnapshotPath, ".txt"));   // [assembly]
+            if (fault == "guide") StartGuide();   // [guide] the card at its first step
+            if (fault == "quicksetup") QuickSetup.Show(this);   // [quicksetup] the first start's window (nothing is saved)
+            if (fault == "palette")   // [favorites] the palette with two starred commands and one run lately (this run only: nothing is saved)
+            {
+                var some = PaletteCommands().Where(c => !c.OnlyWhenAsked).ToList();
+                foreach (var c in some.Skip(5).Take(2)) AppSettings.Current.FavoriteCommands.Add(PaletteMatch.Key(c));
+                if (some.Count > 9) AppSettings.Current.RecentCommands.Add(PaletteMatch.Key(some[9]));
+                OpenPalette();
+            }
+            if (fault != null && fault.StartsWith("learning:", StringComparison.Ordinal) && int.TryParse(fault.Substring(9), out int learnLevel)) StartLearningGuide(learnLevel);   // [learning]
+            if (fault is "debug-e2e" or "debug-registers" or "debug-timeline" or "debug-timeline-scope" or "debug-unified" && App.SnapshotPath != null) RunDebugCheck(Path.ChangeExtension(App.SnapshotPath, ".txt"), fault.Substring("debug-".Length));   // [debug]
+            if (fault == "tabs" && App.SnapshotPath != null) RunTabsCheck(Path.ChangeExtension(App.SnapshotPath, ".txt"));   // [tabs]
+            if (fault == "keys" && App.SnapshotPath != null) RunKeysCheck(Path.ChangeExtension(App.SnapshotPath, ".txt"));   // [keys]
+            if (fault == "debug-e2e-circuit" && App.SnapshotPath != null) RunCircuitDebugCheck(Path.ChangeExtension(App.SnapshotPath, ".txt"));
+            if (fault == "learning-e2e" && App.SnapshotPath != null) RunLearningCheck(Path.ChangeExtension(App.SnapshotPath, ".txt"));   // [learning]
+            if (fault != null && fault.StartsWith("guide-e2e", StringComparison.Ordinal) && App.SnapshotPath != null)   // guide-e2e[-hand][:N] — N steps only
+            {
+                bool byHand = fault.StartsWith("guide-e2e-hand", StringComparison.Ordinal);   // [k27] the arm opened by hand, the first step skipped
+                string rest = fault.Substring(byHand ? 14 : 9);
+                RunGuideCheck(Path.ChangeExtension(App.SnapshotPath, ".txt"), rest.Length > 1 && int.TryParse(rest.Substring(1), out int steps) ? steps : int.MaxValue, byHand);
+            }
+            if (fault == "check-demo")
+            {
+                LoadCheckDemo();   // [integrity] the project check's window on a project from another computer
+                CheckProject(quiet: false);
+            }
+
+            if (fault == "problems-check")
+            {
+                LoadCheckDemo();   // [problems] the project check's findings in the Problems panel
+                SnapshotProblemsAfterCheck();
+            }
+
+            if (fault == "check-montaj")
+            {
+                LoadMontajCheckDemo();   // [integrity] the check's window on a project its Montaj is behind
+                CheckProject(quiet: false);
+            }
+
+            if (fault == "versions-demo") LoadVersionsDemo();   // [versions]
+            if (fault == "versions-compare") LoadVersionsDemo(true);   // [d16-9]
+            if (fault == "project-map") ShowProjectMap();   // [l11] the open file's folder as a map
+            if (fault == "inspector-tab") _world.SnapshotInspectorTab();   // [k16] Tab out of an edited field
+            if (fault == "add-search") _world.SnapshotAddSearch();   // [men-bos] the World's Add menu, searched
+            if (fault == "tape-brush") _world.SnapshotTapeBrush();   // [fir-serit] a tape drawn with the track brush
+            if (fault == "liquid-brush") _world.SnapshotLiquidBrush();   // [fir-sivi] a glass filled and a layer poured with the liquid brush
+            if (fault == "heat-brush") _world.SnapshotHeatBrush();   // [fir-isi] a stroke of the heat brush
+            if (fault == "joint-highlight") _world.SnapshotJointHighlight();   // [baglantilar] a joint row clicked
+            if (fault == "select-brush") _world.SnapshotSelectBrush();   // [fir-secim] a stroke of the selection brush
+            if (fault == "pie") _world.SnapshotPie();   // [men-pasta] the view pie held open
+            if (fault == "board-cross") _world.SnapshotBoardCross();   // [l8-l9] a part picked elsewhere, lit on its board
+
+            if (fault == "check-notice")
+            {
+                LoadCheckDemo();   // [integrity] the notice after opening it
+                CheckProject(quiet: true);
+            }
+
+            if (fault == "montaj-dialog")
+            {
+                // [assembly] The Montaj set-up window with a second project open beside this one.
+                var first = W.DesignDocument;
+                W.Load(RobotTwin.CoreSim.Mechanics.VehicleTemplates.LineFollower(W.Library), null);
+                W.Activate(first);
+                Shell.MontajDialog.SnapshotPreview = true;
+                try { Shell.MontajDialog.Ask(this, W, first, _model.PartCount() > 0 ? _model.PartCount() : 10, true); }
+                finally { Shell.MontajDialog.SnapshotPreview = false; }
+            }
+            // The debugger check opened its own world above: the page's template preparation would replace it with the
+            // first template ("debug-e2e" names none) and the upload would restart that one.
+            if (page == "world" && fault != null && (fault.Split('#')[0].EndsWith(".urdf", StringComparison.OrdinalIgnoreCase) || fault.Split('#')[0].EndsWith(".xacro", StringComparison.OrdinalIgnoreCase)))
+            {
+                // [urdf] --fault <file.urdf|file.xacro>[#link]: the robot in a world of its own, that link selected.
+                string file = fault.Split('#')[0];
+                NewWorld(new WorldDocument { Title = Path.GetFileNameWithoutExtension(Path.GetFileNameWithoutExtension(file)) });
+                _world.ImportRobot(file, quiet: true);
+                if (fault.Contains('#') && W.ActiveWorld?.Objects.FirstOrDefault(o => o.Name == fault.Split('#')[1]) is { } link) _world.Scene.Select(link.Id);
+                _world.RobotSnapshot();   // --arm gripper --arm-target x,y,z --arm-preview: its kinematics
+            }
+            else if (page == "world" && fault != null && fault.Split('#')[0].EndsWith(".rwworld", StringComparison.OrdinalIgnoreCase))
+            {
+                // --fault <file.rwworld>[#object] [--simulate s]: a saved world, that object selected, run for s seconds.
+                NewWorld(WorldDocument.Load(fault.Split('#')[0]));
+                _world.PrepareSavedWorldSnapshot(fault.Contains('#') ? fault.Split('#')[1] : null, simulate);
+            }
+            else if (page == "world" && fault is not ("debug-e2e" or "debug-registers" or "debug-timeline" or "debug-timeline-scope")) _world.PrepareSnapshot(fault, simulate);
+            if (page == "help") _help?.PrepareSnapshot(fault);
+
+            if (page == "schematic" && simulate != null && double.TryParse(simulate, NumberStyles.Float, CultureInfo.InvariantCulture, out double seconds))
+            {
+                _schematic.PrepareSnapshotCircuit(fault);
+                if (W.Simulation.Start())
+                {
+                    _schematic.PrepareSnapshotSimulation(fault);
+                    W.Simulation.Pause();
+                    for (int i = 0; i < Math.Max(1, (int)(seconds / 2e-3)); i++) W.Simulation.StepOnce(2e-3);
+                    _schematic.FinishSnapshot(fault);
+                }
+            }
+
+            if (page == "schematic" && simulate == null) _schematic.PrepareEditorSnapshot(fault);
+
+            if (fault == "split")
+            {
+                ShowSplit(page == "pcb" ? "schematic" : "pcb");
+            }
+        }
+    }
+}

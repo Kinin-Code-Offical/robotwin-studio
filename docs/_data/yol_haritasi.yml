@@ -2703,9 +2703,11 @@ asamalar:
     ayrinti: PCB'de dört grupta yaklaşık 42 etiketsiz simge; Devre'de iki ayrı şerit. Seyrek işler bağlam menüsüne ve komut paletine.
     alan: Arayüz
     oncelik: P2
-    durum: yapilacak
+    durum: bitti
     kaynak: '11'
-    not: '0.11''den taşındı (2 Aralık): araç çubuklarında yazılar ve çalışma alanları bitti; sayfa başına tek araç çubuğu sayfaların düzenini değiştirdiğinden büyük sınıfların bölünmesiyle (siniflar) birlikte.'
+    tarih: 2026-12-02
+    kanit: Studio/RobotWin.Studio/Pages/PcbPage.xaml (ToolbarRight; bul, ızgara, 45°, yakınlaştırma, sığdırma); PcbPage.xaml.cs (ApplyToolbarLevel; seyrek işler … menüsünde); MainWindow.Palette.cs (PCB komutları); 03-pcb.md (Araç çubuğu)
+    not: '0.11''den taşındı (2 Aralık): araç çubuklarında yazılar ve çalışma alanları bitti; sayfa başına tek araç çubuğu sayfaların düzenini değiştirdiğinden büyük sınıfların bölünmesiyle (siniflar) birlikte. 2 Aralık: her sayfa bir araç çubuğu ve kendi araç şeridi. PCB''de kartın üstünde ayrı duran görünüm şeridi araç çubuğuna geçti (bul, ızgara, 45°, uzaklaştır, yakınlaştır, seçime sığdır, kartı sığdır); footprint düzenleyici, modül yap, KiCad''e aktar ve KiCad''den al … menüsünde ve komut paletinde; döndür, öbür yüze çevir, aynala ve kilitle sağ tıkta, kısayollarında ve komut paletinde. Devrenin çizim araçları araç şeridinde (Dünya''nınkiyle aynı), üst çubuk tek.'
   - id: u18
     baslik: Sabit açıklama metinleri kalksın
     ayrinti: Yaklaşık 170 sabit açıklama paragrafı; açıklama "?" kartına, boş duruma ya da bir kezlik ipucuna.
@@ -2756,8 +2758,10 @@ asamalar:
     ayrinti: WorldPage, PcbPage, BoardCanvas, MainWindow ve SchematicPage; ortak iletişim kutusu tabanı, tek düzenleme işlemi yardımcısı.
     alan: Arayüz
     oncelik: P3
-    durum: yapilacak
-    not: '0.11''den taşındı (2 Aralık): 0.11''in yeni işleri ayrı dosyalarda (WorldPage.Robots, AddSearch, Scatter, ToolbarLabels, NumberScrub); var olan büyük sınıfların bölünmesi sürüyor.'
+    durum: bitti
+    tarih: 2026-12-02
+    kanit: Studio/RobotWin.Studio/Pages/WorldPage.{Palette,Adding,CableTable,Inspector,Toolbar,Simulation}.cs; PcbPage.{Responsive,PcbFirst,ToolPicks,Lifecycle,Exports,Parts}.cs; SchematicPage.{Simulation,BoardPins,Inspector,Multimeter,FaultDiagnosis,MonteCarlo}.cs; MainWindow.{Palette,Autosave,Navigation,Files,WindowModes}.cs; Pcb/BoardCanvas.{Input,Rendering,HitTest,Routing,Polygons}.cs; Shell/CardWindow.cs; Shell/Workspace.cs (Edit, EditWorld)
+    not: '0.11''den taşındı (2 Aralık): 0.11''in yeni işleri ayrı dosyalarda (WorldPage.Robots, AddSearch, Scatter, ToolbarLabels, NumberScrub); var olan büyük sınıfların bölünmesi sürüyor. 2 Aralık: büyük sınıflar bölümlerine göre parça dosyalarına ayrıldı: WorldPage 2857 → 812 satır, PcbPage 2595 → 1062, SchematicPage 2072 → 826, MainWindow 2037 → 581, BoardCanvas 1713 → 466. Ortak iletişim kutusu tabanı: Shell/CardWindow (pencere çerçevesi ve kart; yeni proje, proje haritası, proje denetimi, sürümler, varyantlar, hızlı kurulum, menü düzeni ve güncelleme pencereleri onu kullanıyor). Tek düzenleme yardımcısı: Workspace.Edit ve EditWorld (anlık görüntü, değişiklik, adıyla geri alma adımı; hata veren değişiklik geri konur, adım bırakmaz); PCB ve Dünya sayfalarının düzenlemeleri bunun üstünde.'
   - id: ui-anahtar
     baslik: 'Anahtar mı, onay kutusu mu: tek kural'
     ayrinti: 126 onay kutusundan yalnız 38'i anahtar biçiminde. Hemen etki eden aç/kapa ayarları anahtar; listeden seçim ve sonradan uygulanan seçenekler onay kutusu; çoklu seçimde karışık değer için üç durumlu kutu.

@@ -102,14 +102,7 @@ namespace RobotWin.Studio.Shell
             row.Children.Add(cancel);
             panel.Children.Add(row);
 
-            var card = new Border { Margin = new Thickness(20), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(14), Child = panel };
-            card.SetResourceReference(Border.BackgroundProperty, "B.Overlay");
-            card.SetResourceReference(Border.BorderBrushProperty, "B.BorderStrong");
-            card.MouseLeftButtonDown += (_, e) =>
-            {
-                if (e.OriginalSource is Border or StackPanel or TextBlock { Name: "" } && e.ButtonState == MouseButtonState.Pressed) DragMove();
-            };
-            Content = card;
+            Content = CardWindow.Card(this, panel);   // [siniflar] the dialogs' one card
 
             _where.Text = AppSettings.Current.ProjectsFolder is { Length: > 0 } f ? f : ProjectActions.DefaultRoot;
             _name.TextChanged += (_, _) =>

@@ -1,0 +1,281 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using System.Windows.Media;
+using Microsoft.Win32;
+using RobotTwin.CoreSim.Analog.Devices;
+using RobotTwin.CoreSim.Design;
+using RobotTwin.CoreSim.Formats;
+using RobotTwin.CoreSim.Mechanics;
+using RobotTwin.CoreSim.Sandbox;
+using RobotWin.Studio.Examples;
+using RobotWin.Studio.Shell;
+using RobotWin.Studio.Simulation;
+using RobotWin.Studio.World;
+
+namespace RobotWin.Studio.Pages
+{
+    public partial class WorldPage
+    {
+        // ================================================================ toolbar
+
+        private void OnTool(object sender, RoutedEventArgs e)
+        {
+            var tool = (string)((FrameworkElement)sender).Tag switch { "Cable" => WorldTool.Cable, "Joint" => WorldTool.Joint, "Mate" => WorldTool.Mate, _ => WorldTool.Select };
+            SetTool(tool);
+        }
+
+        private void SetTool(WorldTool tool)
+        {
+            Scene.Tool = tool;
+            ToolSelect.IsChecked = tool == WorldTool.Select;
+            ToolCable.IsChecked = tool is WorldTool.Cable or WorldTool.Joint or WorldTool.Mate;   // [toolbar] the connect group
+            if (tool is WorldTool.Cable or WorldTool.Joint or WorldTool.Mate) Theme.ToolFlyout.Select(ToolCable, tool.ToString());
+            if (tool != WorldTool.Mate)
+            {
+                _mateFirst = null;   // [mate] a half-made pair is dropped
+                _matePending = null;   // [mate-adv] and a symmetric or width mate waiting for its plane or faces
+            }
+            if (tool == WorldTool.Joint && Scene.Selected == null) W.Status = "Önce takılacak nesneyi seçin, sonra takılacağı yeri tıklayın";
+        }
+
+        private void OnRotate(object sender, RoutedEventArgs e) => Rotate(Keyboard.Modifiers.HasFlag(ModifierKeys.Shift) ? -RotateStepNow : RotateStepNow);
+
+        /// <summary>[grid] The rotate step of the Grid and Snap window (15° when it is 0).</summary>
+        private double RotateStepNow => Scene.RotateStep > 0 ? Scene.RotateStep : 15;
+
+        private void Rotate(double degrees)
+        {
+            var o = World?.Find(Scene.Selected);
+            if (o == null) return;
+            int mounted = World!.MountedOn(o.Id).Count;
+            Edit(mounted > 0 ? $"{o.Name} ve üstündeki {mounted} parça döndürüldü" : $"{o.Name} döndürüldü", () => World.RotateAssembly(o, degrees));
+        }
+
+        private void OnDuplicate(object sender, RoutedEventArgs e) => Duplicate();
+
+        private void Duplicate()
+        {
+            var world = World;
+            var o = world?.Find(Scene.Selected);
+            if (world == null || o == null) return;
+            // [hierarchy] with what is mounted on it, the joints, cables and mates among them; [multiselect] the whole selection
+            var ids = SelectionIds();
+            var fragment = WorldFragment.Take(world, ids);
+            List<WorldObject> copies = new List<WorldObject>();
+            Edit(ids.Count > 1 ? $"{ids.Count} nesne çoğaltıldı" : $"{o.Name} çoğaltıldı", () => copies = fragment.PasteInto(world, new RobotTwin.CoreSim.Mechanics.Vec3(0.05, 0, 0)).ToList());
+            if (copies.Count > 0) Scene.SelectMany(copies.Select(c => c.Id).ToList());
+        }
+
+        private void OnDelete(object sender, RoutedEventArgs e) => Delete();
+
+        private void Delete()
+        {
+            var world = World;
+            var o = world?.Find(Scene.Selected);
+            if (world == null || o == null) return;
+            var ids = SelectionIds();
+            if (ids.Count > 1)
+            {
+                // [multiselect] every selected one that may go (a locked one stays), with what is mounted on it
+                var gone = ids.Where(id => world.Find(id) is { } x && !DeleteBlocked(x)).ToList();
+                if (gone.Count == 0) return;
+                Edit($"{gone.Count} nesne silindi", () => WorldFragment.RemoveFrom(world, gone));
+                Scene.Select(null);
+                return;
+            }
+
+            if (DeleteBlocked(o)) return; // [terrain] locked
+            int mounted = world.MountedOn(o.Id).Count;
+            // [hierarchy] as Unity: what is mounted on it goes with it (the menu also deletes it alone)
+            Edit(mounted > 0 ? $"{o.Name} ve takılı {mounted} parça silindi" : $"{o.Name} silindi", () => WorldFragment.RemoveFrom(world, new[] { o.Id }));
+            Scene.Select(null);
+        }
+
+        private void OnUndo(object sender, RoutedEventArgs e)
+        {
+            if (!TerrainUndoRedo(false)) W.Undo(); // [terrain] terrain strokes in the Arazi tab
+        }
+
+        private void OnRedo(object sender, RoutedEventArgs e)
+        {
+            if (!TerrainUndoRedo(true)) W.Redo(); // [terrain]
+        }
+
+        private void OnTop(object sender, RoutedEventArgs e) => Scene.TopView();
+
+        private void OnFollow(object sender, RoutedEventArgs e)
+        {
+            Scene.Follow = FollowToggle.IsChecked == true;
+            W.Status = Scene.Follow ? "Kamera seçili nesneyi takip ediyor" : "Kamera takibi kapalı";
+        }
+
+        private void OnFit(object sender, RoutedEventArgs e) => Scene.FrameAll();
+
+        private void OnKeys(object sender, KeyEventArgs e)
+        {
+            if (e.OriginalSource is TextBox) return;
+            if (TerrainKeys(e)) // [terrain] Arazi tab keys
+            {
+                e.Handled = true;
+                return;
+            }
+
+            var key = e.Key == Key.System ? e.SystemKey : e.Key;
+            var mods = Keyboard.Modifiers;
+            // [keys] a key the user moved a tool to becomes the tool's own key; the tool's old key does nothing
+            if (!Shell.Shortcuts.Translate(Shell.PageShortcuts.World, ref key, ref mods))
+            {
+                e.Handled = true;
+                return;
+            }
+
+            bool ctrl = mods.HasFlag(ModifierKeys.Control);
+            switch (key)
+            {
+                case Key.Delete:
+                    Delete();
+                    break;
+                case Key.N when mods == (ModifierKeys.Control | ModifierKeys.Alt):   // [empty] Unity's Create Empty (Ctrl+Shift+N is New world here)
+                    CreateEmpty();
+                    break;
+                case Key.N when mods == (ModifierKeys.Alt | ModifierKeys.Shift):   // [empty] Create Empty Child
+                    CreateEmptyChild();
+                    break;
+                case Key.G when mods == (ModifierKeys.Control | ModifierKeys.Shift):   // [empty] Create Empty Parent
+                    CreateEmptyParent();
+                    break;
+                case Key.A when mods == ModifierKeys.Control:   // [multiselect] Unity's Select All
+                    SelectAllObjects();
+                    break;
+                case Key.I when mods == ModifierKeys.Control:   // [multiselect] Unity's Select Invert
+                    InvertSelection();
+                    break;
+                case Key.C when mods == ModifierKeys.None && Scene.Tool == RobotWin.Studio.World.WorldTool.Select && !Scene.TapeBrushOn:   // [fir-secim] the selection brush
+                    Scene.SelectBrushOn = !Scene.SelectBrushOn;
+                    break;
+                case Key.OemOpenBrackets when Scene.SelectBrushOn:   // [fir-secim] the selection brush's size, as the others'
+                case Key.OemCloseBrackets when Scene.SelectBrushOn:
+                    Scene.SelectBrushRadius = Math.Max(8, Math.Min(300, Scene.SelectBrushRadius * (e.Key == Key.OemOpenBrackets ? 1 / 1.25 : 1.25)));
+                    Scene.SelectBrushOn = true;   // the circle and the hint again, at the new size
+                    break;
+                case Key.OemOpenBrackets when Scene.HeatBrushOn:   // [fir-isi] the heat brush's size, as the others'
+                case Key.OemCloseBrackets when Scene.HeatBrushOn:
+                    Scene.HeatBrushRadius = Math.Max(8, Math.Min(300, Scene.HeatBrushRadius * (e.Key == Key.OemOpenBrackets ? 1 / 1.25 : 1.25)));
+                    Scene.HeatBrushOn = true;   // the circle and the hint again, at the new size
+                    break;
+                case Key.OemOpenBrackets when Scene.TapeBrushOn:   // [fir-ortak] the track brush's width, as the terrain brush's radius
+                case Key.OemCloseBrackets when Scene.TapeBrushOn:
+                    Scene.TapeWidth = Math.Max(0.005, Math.Min(0.1, Scene.TapeWidth * (e.Key == Key.OemOpenBrackets ? 1 / 1.25 : 1.25)));
+                    Scene.TapeBrushOn = true;   // the hint again, with the new width
+                    W.Status = Shell.Lang.T($"Pist fırçası: {Scene.TapeWidth * 1000:0} mm bant");
+                    break;
+                case Key.A when mods == ModifierKeys.Shift:   // [men-bos] the Add menu, searched by typing
+                    ShowAddSearch();
+                    break;
+                case Key.A when mods == (ModifierKeys.Alt | ModifierKeys.Shift):   // [active] Unity's Toggle Active State
+                    ToggleActive(World?.Find(Scene.Selected));
+                    break;
+                case Key.E when ctrl:   // the 15° turn (R is Unity's scale handle now)
+                    Rotate(mods.HasFlag(ModifierKeys.Shift) ? -RotateStepNow : RotateStepNow);
+                    break;
+                case Key.W when !ctrl:   // [gizmo] Unity's handles
+                    PickGizmo(GizmoMode.Move);
+                    break;
+                case Key.E:
+                    PickGizmo(GizmoMode.Rotate);
+                    break;
+                case Key.R when !ctrl:
+                    PickGizmo(GizmoMode.Scale);
+                    break;
+                case Key.Q when !ctrl:
+                    PickGizmo(GizmoMode.None);
+                    break;
+                case Key.D when ctrl:
+                    Duplicate();
+                    break;
+                case Key.C when ctrl:   // [hierarchy] the clipboard
+                    CopySelection();
+                    break;
+                case Key.X when ctrl:
+                    CutSelection();
+                    break;
+                case Key.V when ctrl:
+                    PasteClipboard(mods.HasFlag(ModifierKeys.Shift));
+                    break;
+                case Key.F2:
+                    StartRename(Scene.Selected);
+                    break;
+                case Key.F when ctrl && mods.HasFlag(ModifierKeys.Alt):
+                    MoveToView();
+                    break;
+                case Key.F when ctrl && mods.HasFlag(ModifierKeys.Shift):   // [align-view] Unity's Align With View
+                    AlignWithView();
+                    break;
+                case Key.Z when mods == ModifierKeys.None && !e.IsRepeat:   // [men-pasta] held: the view and tool pie round the pointer
+                    OpenViewPie();
+                    break;
+                case Key.Z when ctrl:
+                    W.Undo();
+                    break;
+                case Key.Y when ctrl:
+                    W.Redo();
+                    break;
+                case Key.Y:
+                    PickGizmo(GizmoMode.All);
+                    break;
+                case Key.T when !ctrl:   // [rect] Unity's Rect Tool
+                    PickGizmo(GizmoMode.Rect);
+                    break;
+                case Key.F when mods == ModifierKeys.Shift:   // Unity's Shift+F: the camera keeps the selection framed
+                    FollowToggle.IsChecked = FollowToggle.IsChecked != true;
+                    OnFollow(this, new RoutedEventArgs());
+                    break;
+                case Key.K:
+                    SetTool(WorldTool.Cable);
+                    break;
+                case Key.B:
+                    SetTool(WorldTool.Joint);
+                    break;
+                case Key.H when !ctrl:
+                    SetTool(WorldTool.Mate);
+                    break;
+                case Key.Escape:
+                    if (_pie?.IsOpen == true)
+                    {
+                        _pie.Close(false);   // [men-pasta] Esc closes the pie, nothing else
+                        break;
+                    }
+
+                    Scene.CancelTool();
+                    SetTool(WorldTool.Select);
+                    break;
+                case Key.F when !ctrl:
+                    if (Scene.Selected != null) Scene.FrameSelected();
+                    else Scene.FrameAll();
+                    break;
+                case Key.Oem3 when !ctrl:   // [overlays] Unity's ` : the overlay menu
+                    ShowOverlayMenu(OverlayButton);
+                    break;
+                case Key.R when ctrl:
+                    OnRecord(this, new RoutedEventArgs());
+                    break;
+                case Key.F5:
+                    if (mods.HasFlag(ModifierKeys.Shift)) StopSimulation();
+                    else if (ctrl) OpenAnalysis();
+                    else Run();
+                    break;
+                default:
+                    return;
+            }
+
+            e.Handled = true;
+        }
+    }
+}

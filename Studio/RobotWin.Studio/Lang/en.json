@@ -11240,7 +11240,15 @@
   "Yeniden koş": "Run again",
   "Çalışmanın dünyası bulunamadı": "The study's world was not found",
   "Çalışmalar zaten koşuyor.": "The studies are already running.",
-  "dünyası yok": "its world is missing"
+  "dünyası yok": "its world is missing",
+  "Seçimi döndür": "Rotate the selection",
+  "Seçili parçaları öbür yüze çevir": "Flip the selected parts to the other side",
+  "Seçili çizimleri aynala": "Mirror the selected drawings",
+  "Seçimi kilitle / kilidi aç": "Lock / unlock the selection",
+  "Kartta bul": "Find on the board",
+  "Kartı modül parça yap": "Make the board a module part",
+  "KiCad'den yerleşimi al": "Take the layout from KiCad",
+  "KiCad'den al…": "Take from KiCad…"
  },
  "patterns": {
   "'{…}' çalışma alanı silindi": "Workspace '{0}' deleted",

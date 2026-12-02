@@ -67,20 +67,7 @@ namespace RobotWin.Studio.Shell
             row.Children.Add(close);
             panel.Children.Add(row);
 
-            var card = new Border
-            {
-                Margin = new Thickness(20),
-                Background = R<Brush>("B.Overlay"),
-                BorderBrush = R<Brush>("B.BorderStrong"),
-                BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(14),
-                Child = panel
-            };
-            card.MouseLeftButtonDown += (_, e) =>
-            {
-                if (e.ButtonState == MouseButtonState.Pressed) DragMove();
-            };
-            Content = card;
+            Content = Shell.CardWindow.Card(this, panel);   // [siniflar] the dialogs' one card
             Loaded += async (_, _) => await Scan();
         }
 

@@ -169,14 +169,7 @@ namespace RobotWin.Studio.Shell
             buttons.Children.Add(ok);
             buttons.Children.Add(cancel);
             panel.Children.Add(buttons);
-            var card = new Border { Margin = new Thickness(20), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(14), Child = panel };
-            card.SetResourceReference(Border.BackgroundProperty, "B.Overlay");
-            card.SetResourceReference(Border.BorderBrushProperty, "B.BorderStrong");
-            card.MouseLeftButtonDown += (_, e) =>
-            {
-                if (e.ButtonState == MouseButtonState.Pressed) window.DragMove();
-            };
-            window.Content = card;
+            window.Content = CardWindow.Card(window, panel);   // [siniflar] the dialogs' one card
             if (Unattended.Active)
             {
                 window.Show();   // a snapshot shows it and waits for no one

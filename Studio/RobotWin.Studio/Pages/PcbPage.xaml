@@ -62,7 +62,15 @@
                     <ToggleButton x:Name="View3DToggle" Style="{StaticResource Toggle.Tool}" Margin="8,0,0,0" Click="OnToggle3D" ToolTip="Kartı ve parçaları 3D gösterir; simülasyon sırasında LED'ler yanar, ısınan parçalar kızarır"><t:Icon Data="{StaticResource I.Cube}" Size="16"/></ToggleButton>
                 </StackPanel>
                 <StackPanel x:Name="ToolbarRight" Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                    <Button Style="{StaticResource Btn.Icon}" ToolTip="Sığdır (F)" Click="OnFit"><t:Icon Data="{StaticResource I.ZoomFit}" Size="16"/></Button>
+                    <!-- [araclar] one toolbar: the view's actions here (they floated over the board), the rare ones in … and the palette -->
+                    <Button x:Name="FindButton" Style="{StaticResource Btn.Icon}" Click="OnHeadsFind" ToolTip="Bul: parça, değer, hat, yazı (Ctrl+F)"><t:Icon Data="{StaticResource I.Search}" Size="16"/></Button>
+                    <ToggleButton x:Name="GridToggle" Style="{StaticResource Toggle.Tool}" Margin="2,0,0,0" Click="OnHeadsGrid" IsChecked="True" ToolTip="Izgarayı göster / gizle (yakalama değişmez)"><t:Icon Data="{StaticResource I.Grid}" Size="16"/></ToggleButton>
+                    <ToggleButton x:Name="Angle45Toggle" Style="{StaticResource Toggle.Tool}" Margin="2,0,0,0" Click="OnHeads45" ToolTip="Yatay, dikey ve 45° ile sınırla: çizilen çizgiler, dolgu ve kart kenarı köşeleri"><t:Icon Data="{StaticResource I.Angle45}" Size="16"/></ToggleButton>
+                    <Border Width="1" Height="18" Margin="6,0" Background="{DynamicResource B.Border}"/>
+                    <Button Style="{StaticResource Btn.Icon}" Click="OnHeadsZoomOut" ToolTip="Uzaklaştır (−)"><t:Icon Data="{StaticResource I.ZoomOut}" Size="16"/></Button>
+                    <Button Style="{StaticResource Btn.Icon}" Click="OnHeadsZoomIn" ToolTip="Yakınlaştır (+)"><t:Icon Data="{StaticResource I.ZoomIn}" Size="16"/></Button>
+                    <Button Style="{StaticResource Btn.Icon}" Click="OnHeadsFitSelection" ToolTip="Seçime sığdır"><t:Icon Data="{StaticResource I.FitSelection}" Size="16"/></Button>
+                    <Button Style="{StaticResource Btn.Icon}" ToolTip="Kartı sığdır (Home)" Click="OnFit"><t:Icon Data="{StaticResource I.ZoomFit}" Size="16"/></Button>
                     <Button x:Name="SetupButton" Style="{StaticResource Btn.Icon}" Margin="6,0,0,0" Click="OnBoardSetup" ToolTip="Kart ayarları: katman sayısı (2/4/6), kalınlık, bakır ağırlıkları, dielektrik, kör/gömülü via, üretim kuralları">
                         <StackPanel Orientation="Horizontal"><t:Icon Data="{StaticResource I.Stackup}" Size="16"/><TextBlock Text="Kart ayarları" Margin="7,0,0,0" Tag="label" Visibility="Collapsed"/></StackPanel>
                     </Button>
@@ -132,26 +140,7 @@
 
             <pcb:BoardCanvas x:Name="Canvas" Grid.Column="3"/>
             <pcb:Board3DView x:Name="View3D" Grid.Column="3" Visibility="Collapsed"/>
-            <!-- [headsup] view and edit actions over the board, as SolidWorks' heads-up view toolbar -->
-            <Border x:Name="HeadsUp" Grid.Column="3" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,10,10,0" Padding="4,2"
-                    Background="{DynamicResource B.Overlay}" BorderBrush="{DynamicResource B.Border}" BorderThickness="1" CornerRadius="6" Panel.ZIndex="4">
-                <StackPanel Orientation="Horizontal">
-                    <Button Style="{StaticResource Btn.Icon}" Click="OnHeadsFit" ToolTip="Kartı sığdır (Home)"><t:Icon Data="{StaticResource I.ZoomFit}" Size="16"/></Button>
-                    <Button Style="{StaticResource Btn.Icon}" Click="OnHeadsFitSelection" ToolTip="Seçime sığdır"><t:Icon Data="{StaticResource I.FitSelection}" Size="16"/></Button>
-                    <Button Style="{StaticResource Btn.Icon}" Click="OnHeadsZoomIn" ToolTip="Yakınlaştır (+)"><t:Icon Data="{StaticResource I.ZoomIn}" Size="16"/></Button>
-                    <Button Style="{StaticResource Btn.Icon}" Click="OnHeadsZoomOut" ToolTip="Uzaklaştır (−)"><t:Icon Data="{StaticResource I.ZoomOut}" Size="16"/></Button>
-                    <ToggleButton x:Name="GridToggle" Style="{StaticResource Toggle.Tool}" Click="OnHeadsGrid" IsChecked="True" ToolTip="Izgarayı göster / gizle (yakalama değişmez)"><t:Icon Data="{StaticResource I.Grid}" Size="16"/></ToggleButton>
-                    <ToggleButton x:Name="Angle45Toggle" Style="{StaticResource Toggle.Tool}" Click="OnHeads45" ToolTip="Yatay, dikey ve 45° ile sınırla: çizilen çizgiler, dolgu ve kart kenarı köşeleri"><t:Icon Data="{StaticResource I.Angle45}" Size="16"/></ToggleButton>
-                    <Border Width="1" Margin="4,6" Background="{DynamicResource B.Border}"/>
-                    <Button Style="{StaticResource Btn.Icon}" Click="OnHeadsRotate" ToolTip="Seçimi döndür (R)"><t:Icon Data="{StaticResource I.Rotate}" Size="16"/></Button>
-                    <Button Style="{StaticResource Btn.Icon}" Click="OnHeadsFlip" ToolTip="Seçili parçaları öbür yüze çevir (F)"><t:Icon Data="{StaticResource I.FlipSide}" Size="16"/></Button>
-                    <Button Style="{StaticResource Btn.Icon}" Click="OnHeadsMirror" ToolTip="Seçili çizimleri ve yazıları soldan sağa aynala (parçalar F ile öbür yüze çevrilir)"><t:Icon Data="{StaticResource I.Mirror}" Size="16"/></Button>
-                    <Button Style="{StaticResource Btn.Icon}" Click="OnHeadsLock" ToolTip="Seçimi kilitle / kilidi aç (L)"><t:Icon Data="{StaticResource I.Lock}" Size="16"/></Button>
-                    <Border Width="1" Margin="4,6" Background="{DynamicResource B.Border}"/>
-                    <Button Style="{StaticResource Btn.Icon}" Click="OnHeadsFind" ToolTip="Bul: parça, değer, hat, yazı (Ctrl+F)"><t:Icon Data="{StaticResource I.Search}" Size="16"/></Button>
-                </StackPanel>
-            </Border>
-            <Popup x:Name="FindPopup" Placement="Bottom" PlacementTarget="{Binding ElementName=HeadsUp}" StaysOpen="False" AllowsTransparency="True" HorizontalOffset="-200">
+            <Popup x:Name="FindPopup" Placement="Bottom" PlacementTarget="{Binding ElementName=FindButton}" StaysOpen="False" AllowsTransparency="True" HorizontalOffset="-200">
                 <Border Background="{DynamicResource B.Overlay}" BorderBrush="{DynamicResource B.BorderStrong}" BorderThickness="1" CornerRadius="6" Padding="8" Width="320">
                     <StackPanel>
                         <TextBox x:Name="FindBox" Tag="Parça, değer, hat ya da yazı" TextChanged="OnFindChanged" KeyDown="OnFindKey"/>

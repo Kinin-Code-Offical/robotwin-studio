@@ -1,0 +1,282 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using System.Windows.Media;
+using Microsoft.Win32;
+using RobotTwin.CoreSim.Analog.Devices;
+using RobotTwin.CoreSim.Design;
+using RobotTwin.CoreSim.Formats;
+using RobotTwin.CoreSim.Mechanics;
+using RobotTwin.CoreSim.Sandbox;
+using RobotWin.Studio.Examples;
+using RobotWin.Studio.Shell;
+using RobotWin.Studio.Simulation;
+using RobotWin.Studio.World;
+
+namespace RobotWin.Studio.Pages
+{
+    public partial class WorldPage
+    {
+        // ================================================================ simulation
+
+        private void OnRun(object sender, RoutedEventArgs e) => Run();
+
+        /// <summary>Parts of the active world that start inside each other (for --overlap-report and checks).</summary>
+        public System.Collections.Generic.IReadOnlyList<string> OverlapReport()
+        {
+            var world = World;
+            if (world == null) return System.Array.Empty<string>();
+            var physics = RobotTwin.CoreSim.Sandbox.WorldPhysics.Build(world, Scene.GeometryOf, null);
+            var lines = physics.FindInterpenetrations(0.001).Select(o => $"{world.Find(o.A)?.Name ?? o.A} ↔ {world.Find(o.B)?.Name ?? o.B}: {o.Depth * 1000:F1} mm").ToList();
+            lines.AddRange(physics.JoinedOverlaps().Select(i => "bağlı: " + i.Message));   // [audit]
+            // [shell] fit problems, and where each part of a shelled world really is (pose, collision box)
+            lines.AddRange(physics.ShellFit(world).Select(i => "sığma: " + i.Message));
+            if (world.Objects.Any(RobotTwin.CoreSim.Sandbox.WorldPhysics.IsShell))
+                foreach (var o in world.Objects)
+                {
+                    var g = Scene.GeometryOf(o);
+                    var at = physics.PoseOf(o.Id)?.Position;
+                    lines.Add(FormattableString.Invariant($"geo {o.Name}: poz ({o.Pose.X * 1000:F1}, {o.Pose.Y * 1000:F1}, {o.Pose.Z * 1000:F1}) dön ({o.Pose.Roll:F0}, {o.Pose.Pitch:F0}, {o.Pose.Yaw:F0}) kutu [{g.Min.X * 1000:F1}..{g.Max.X * 1000:F1}, {g.Min.Y * 1000:F1}..{g.Max.Y * 1000:F1}, {g.Min.Z * 1000:F1}..{g.Max.Z * 1000:F1}] gövde {(at is { } a ? FormattableString.Invariant($"({a.X * 1000:F1}, {a.Y * 1000:F1}, {a.Z * 1000:F1})") : "-")}"));
+                }
+
+            return lines;
+        }
+
+        /// <summary>Run / pause / resume the world simulation (menu bar).</summary>
+        public void ToggleRun() => Run();
+
+        /// <summary>[code] Starts the world from the beginning (new code was written to one of its boards).</summary>
+        public void RestartSimulation()
+        {
+            if (_session.State != Simulation.SimState.Stopped) StopSimulation();
+            Run();
+        }
+
+        /// <summary>The running world's event log (--lang-missing checks every entry, shown or not).</summary>
+        public System.Collections.Generic.IEnumerable<Simulation.SimLogEntry> SessionLog => _session.Log;
+
+        /// <summary>A snapshot's world, run with --simulate and paused, goes on live (--perf: the solvers' costs show).</summary>
+        public void ResumeForSnapshot()
+        {
+            if (_session.State != SimState.Paused) return;
+            _session.Resume();
+            UpdateRunButton();
+        }
+
+        /// <summary>[k17] The world's sketches are being built before its start (a second press waits for it).</summary>
+        private bool _prebuilding;
+
+        private async void Run()
+        {
+            var world = World;
+            if (world == null || _prebuilding) return;
+            switch (_session.State)
+            {
+                case SimState.Running:
+                    _session.Pause();
+                    break;
+                case SimState.Paused:
+                    _session.Resume();
+                    break;
+                default:
+                    W.FlushActiveDesign();
+                    Scene.ClearEffects();
+                    AssembleDriveOnStart(world);   // [drive] parts placed as in a machine are joined as one
+                    // [trust] C# scripts of a world that came from elsewhere run only once the user trusts it
+                    if (!Shell.CodeTrust.Confirm(Window.GetWindow(this), W.ActiveDocument.FilePath, Shell.CodeTrust.CodeIn(world)))
+                    {
+                        W.Status = "Simülasyon başlamadı: dosyadaki kod onaylanmadı";
+                        return;
+                    }
+
+                    Shell.CodeTrust.BeforeRun(W.ActiveDocument.FilePath);   // [isolation] an untrusted file's sketches never run unsandboxed
+
+                    // [k17] Sketches not built yet are built first, off the window's thread, with the progress in the status bar:
+                    // the start then finds them built. (A snapshot or a script keeps the start in step with its call.)
+                    var unbuilt = Shell.Unattended.Active ? new System.Collections.Generic.List<(string Where, string Source, bool Rp2040)>() : _session.UnbuiltSketches(world, Scene.CableLength);
+                    if (unbuilt.Count > 0)
+                    {
+                        _prebuilding = true;
+                        try
+                        {
+                            for (int k = 0; k < unbuilt.Count; k++)
+                            {
+                                var (where, source, rp2040) = unbuilt[k];
+                                W.Status = $"Çizim derleniyor: {where} ({k + 1}/{unbuilt.Count})…";
+                                await System.Threading.Tasks.Task.Run(() => RobotWin.Studio.Firmware.ArduinoCompiler.CompileEsp32(source, rp2040));
+                            }
+                        }
+                        finally
+                        {
+                            _prebuilding = false;
+                        }
+
+                        if (World != world || _session.State != SimState.Stopped) return;   // another world, or started meanwhile
+                    }
+
+                    if (!_session.Start(world, Scene.CableLength, Scene.GeometryOf, out var message))
+                    {
+                        W.Status = message;
+                        return;
+                    }
+
+                    LogDriveReport();
+                    NoteRunInputs();   // [d19-9] the values the run had to replace, in the problems list
+
+                    _serialShown = 0;
+                    SerialView.Clear();
+                    W.Status = $"Dünya çalışıyor: {world.Objects.Count} nesne, {world.Cables.Count} kablo, {_session.Circuit?.Programmables.Count ?? 0} programlı kart";
+                    break;
+            }
+
+            UpdateRunButton();
+        }
+
+        private void OnStep(object sender, RoutedEventArgs e)
+        {
+            if (_session.State == SimState.Stopped) Run();
+            if (_session.State == SimState.Running) _session.Pause();
+            _session.StepOnce(0.01);
+            UpdateRunButton();
+        }
+
+        private void OnStop(object sender, RoutedEventArgs e) => StopSimulation();
+
+        /// <summary>
+        /// [ui-split] The run button's arrow: the main work stays one click (Run), its other ways under the arrow — step by
+        /// step, recorded (played back at full physics), measured in the analysis window, stopped back to the start.
+        /// </summary>
+        private void OnRunMore(object sender, RoutedEventArgs e)
+        {
+            var menu = new ContextMenu { PlacementTarget = RunMore, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+            MenuItem Item(string header, string keys, Action act)
+            {
+                var m = new MenuItem { Header = header, InputGestureText = keys };
+                m.Click += (_, _) => act();
+                return m;
+            }
+
+            menu.Items.Add(Item(_session.State == SimState.Running ? "Duraklat" : "Çalıştır", "F5", Run));
+            menu.Items.Add(Item("Adım adım (10 ms ilerlet)", "", () => OnStep(this, new RoutedEventArgs())));
+            menu.Items.Add(Item("Kayıtla çalıştır", "Ctrl+R", () => OnRecord(this, new RoutedEventArgs())));
+            menu.Items.Add(Item("Analiz penceresinde çalıştır", "Ctrl+F5", () => OpenAnalysis()));
+            menu.Items.Add(new Separator());
+            menu.Items.Add(Item("Durdur ve başa dön", "Shift+F5", StopSimulation));
+            menu.IsOpen = true;
+        }
+
+        /// <summary>[learning] Stops the world as the stop button does (the learning path's check, between its steps).</summary>
+        internal void StopForCheck() => StopSimulation();
+
+        private void OnSpeed(object sender, SelectionChangedEventArgs e)
+        {
+            if (SpeedBox?.SelectedItem is ComboBoxItem item) _session.Speed = double.Parse((string)item.Tag, CultureInfo.InvariantCulture);
+        }
+
+        /// <summary>[assembly] The badge left of the tools: MONTAJ (a project's robot, orange) or DÜNYA (a test world, teal).</summary>
+        private void ShowMode(WorldDocument? world)
+        {
+            bool montaj = world?.IsAssembly == true;
+            var accent = montaj ? Shell.StageColors.Assembly : Shell.StageColors.World;   // [d14-1]
+            var ink = Shell.Themes.Readable(accent, "Base");   // [theme] teal and orange read 1.9–2.2:1 on the light themes
+            ModeIcon.Data = (Geometry)FindResource(montaj ? "I.Assembly" : "I.World");
+            ModeIcon.Foreground = new SolidColorBrush(ink);
+            ModeText.Text = montaj ? "MONTAJ" : "DÜNYA";
+            ModeText.Foreground = new SolidColorBrush(ink);
+            string title = world?.Title ?? string.Empty;
+            if (montaj && title.EndsWith(" — montaj", StringComparison.Ordinal)) title = title.Substring(0, title.Length - 9);
+            ModeTitle.Text = string.Empty;   // the tab shows the name; the badge stays short so the tools keep their room
+            ModeTitle.Visibility = Visibility.Collapsed;
+            ModeBadge.BorderBrush = new SolidColorBrush(Color.FromArgb(0x66, accent.R, accent.G, accent.B));
+            ModeBadge.Background = new SolidColorBrush(Color.FromArgb(0x1A, accent.R, accent.G, accent.B));
+            ModeBadge.ToolTip = montaj
+                ? $"'{title}' projesinin montajı: robotun kendisi. Projeyle birlikte kaydedilir; devre, PCB ve kod değişiklikleri açılınca gelir."
+                : $"'{title}' bir dünya: robotları ve nesneleri bir ortamda denediğiniz ayrı bir belge.";
+            RunButton.ToolTip = montaj ? "Montajı simüle et / duraklat (F5): kartların yazılımı, devre ve mekanik birlikte" : "Dünyayı simüle et / duraklat (F5)";
+        }
+
+        private void UpdateRunButton()
+        {
+            bool running = _session.State == SimState.Running;
+            RunIcon.Data = (Geometry)FindResource(running ? "I.Pause" : "I.Play");
+            RunText.Text = running ? "Duraklat" : _session.State == SimState.Paused ? "Devam" : World?.IsAssembly == true ? "Montajı çalıştır" : "Dünyayı çalıştır";
+            RunButton.ToolTip = RobotWin.Studio.Shell.Lang.T(RunText.Text) + " (F5)";   // [toolbar] an icon: its word is the tooltip
+            SimStatus.Text = _session.State == SimState.Stopped ? string.Empty : $"t = {SiValue.Format(_session.Time, "s")}";
+            ArmRunStateChanged();   // [kin]
+        }
+
+        private void OnSimUpdated()
+        {
+            UpdateVehicleOdometry();   // [mobile] every frame: the encoders' change, whatever the panels' rate
+            var now = DateTime.Now;
+            // Running, the panels follow at most every 120 ms; paused or stepped, at once, so they show the state it stopped in.
+            if (_session.State == SimState.Running && (now - _lastPanels).TotalMilliseconds < 120) return;
+            _lastPanels = now;
+            if (_rosStatus != null && _rosStatus.IsLoaded) _rosStatus.Text = RosStatusText();   // [ros] traffic, joints
+            SimStatus.Text = $"t = {SiValue.Format(_session.Time, "s")}" + (_session.RealtimeFactor < 0.9 * _session.Speed ? $" · gerçek zamanın {_session.RealtimeFactor:P0}'i" : string.Empty);
+            UpdateSerial();
+            UpdateLive();
+            UpdateRadioLive();   // [radio]
+            UpdateGasLive();   // [gas]
+            UpdateTriggerLive();   // [trigger]
+            UpdateFlexLive();   // [flex]
+            UpdateHingeLive();   // [canli-mentese]
+            UpdateHeatLinksLive();   // [baglantilar]
+            UpdateHeatSourceLive();   // [fir-isi]
+            UpdateLiquidSourceLive();   // [fir-sivi]
+            UpdateCellLive();   // [arm]
+            UpdateArmLive();   // [kin]
+            UpdateVehicleLive();   // [mobile]
+            UpdateSdkLive();   // [sdk]
+            RecordCableHistory();
+            UpdateCableDiagnostics();
+            UpdateThermalView();   // [thermal] Pages/WorldPage.Thermal.cs
+            UpdateCollisionView();   // [hull] Pages/WorldPage.Collision.cs
+            if (DockShowing("cables", DockCables)) BuildCableTable();
+        }
+
+        private void UpdateSerial()
+        {
+            long total = _session.SerialTotal;
+            if (total < _serialShown) _serialShown = 0;
+            if (total == _serialShown) return;
+            string text = _session.SerialText;
+            long fresh = total - _serialShown;
+            if (_serialShown == 0 || fresh >= text.Length) SerialView.Text = text;
+            else SerialView.AppendText(text.Substring(text.Length - (int)fresh));
+            _serialShown = total;
+            if (SerialView.Text.Length > 60000) SerialView.Text = SerialView.Text.Substring(SerialView.Text.Length - 40000);
+            SerialView.ScrollToEnd();
+        }
+
+        private void OnSerialSend(object sender, RoutedEventArgs e)
+        {
+            if (SerialInput.Text.Length == 0) return;
+            _session.SendSerial(SerialInput.Text + "\n");
+            SerialInput.Clear();
+        }
+
+        private void OnSerialKey(object sender, KeyEventArgs e)
+        {
+            if (e.Key == Key.Enter) OnSerialSend(sender, e);
+        }
+
+        /// <summary>A bottom tab was picked: the dock manager shows it (and refreshes it through its Shown event).</summary>
+        private void OnDockTab(object sender, RoutedEventArgs e) => _dock?.SyncTabs();   // [dock] Pages/WorldPage.Layout.cs
+
+
+        /// <summary>
+        /// [lang] A command-line selector (--arm, --frame, --pid, --vehicle): the object's name begins with it, as given
+        /// or in the language in use (an example made in English names its parts in English).
+        /// </summary>
+        private static bool NamedLike(WorldObject o, string name) =>
+            o.Name.StartsWith(name, StringComparison.OrdinalIgnoreCase) || o.Name.StartsWith(Shell.Lang.T(name), StringComparison.OrdinalIgnoreCase)
+            || Shell.Lang.Source(o.Name) is { } tr && tr.StartsWith(name, StringComparison.OrdinalIgnoreCase);
+    }
+}

@@ -698,6 +698,47 @@ namespace RobotWin.Studio.Shell
             _history.Cancel();
         }
 
+        /// <summary>
+        /// [siniflar] One edit of the design as one undo step, the one way to make one: the snapshot, the change, the commit
+        /// with what it did. A change that throws is put back as it was and leaves no step behind.
+        /// </summary>
+        public void Edit(string status, Action change)
+        {
+            string before = Schematic.ToJson();
+            BeginChange();
+            try
+            {
+                change();
+            }
+            catch
+            {
+                CancelChange();
+                RestoreSnapshot(before);
+                throw;
+            }
+
+            CommitChange(status);
+        }
+
+        /// <summary>[siniflar] The same for the active world: a change that throws is put back and leaves no step.</summary>
+        public void EditWorld(string status, Action change)
+        {
+            if (_active.World == null) return;
+            BeginWorldChange();
+            try
+            {
+                change();
+            }
+            catch
+            {
+                _objectsBefore = null;
+                if (_active.WorldUndo.Count > 0) RestoreWorld(_active.WorldUndo.Pop());
+                throw;
+            }
+
+            CommitWorldChange(status);
+        }
+
         public void Undo()
         {
             if (_active.Kind == DocumentKind.World)
@@ -963,10 +1004,10 @@ namespace RobotWin.Studio.Shell
             return true;
         }
 
-        /// <summary>Snapshot before editing the active world.</summary>
         /// <summary>[default-parent] The objects there were when the change began: what is new is mounted on the default parent.</summary>
         private HashSet<string>? _objectsBefore;
 
+        /// <summary>Snapshot before editing the active world.</summary>
         public void BeginWorldChange()
         {
             if (_active.World == null) return;

@@ -1,0 +1,308 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using System.Windows.Media;
+using Microsoft.Win32;
+using RobotTwin.CoreSim.Analog.Devices;
+using RobotTwin.CoreSim.Design;
+using RobotTwin.CoreSim.Formats;
+using RobotTwin.CoreSim.Mechanics;
+using RobotTwin.CoreSim.Sandbox;
+using RobotWin.Studio.Examples;
+using RobotWin.Studio.Shell;
+using RobotWin.Studio.Simulation;
+using RobotWin.Studio.World;
+
+namespace RobotWin.Studio.Pages
+{
+    public partial class WorldPage
+    {
+        // ================================================================ palette
+
+        private void OnPaletteTab(object sender, RoutedEventArgs e)
+        {
+            if (SearchBox.Text.Length > 0) SearchBox.Text = string.Empty;   // [tree-search] each tab starts unfiltered (this rebuilds)
+            else BuildPalette();
+        }
+
+        private void OnSearch(object sender, TextChangedEventArgs e) => BuildPalette();
+
+        private void BuildPalette()
+        {
+            _sceneTreeShown = 0;   // [k16] set again by the scene tree when it is the one shown
+            Palette.Children.Clear();
+            Palette.ContextMenu = null;   // [hierarchy] the scene tab sets its own
+            SearchRow.Visibility = TabParts.IsChecked == true || TabScene.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;   // [tree-search] the scene tab searches too
+            string hint = TabScene.IsChecked == true ? "Sahnede ara (t: etiket, l: katman)" : "Parça ara (servo, motor, pil, sensör…)";
+            SearchBox.Tag = Shell.Lang.T(hint);
+            // [ui-review] the hint fits the box; what a search reads is in the tooltip
+            SearchBox.ToolTip = Shell.Lang.T(TabScene.IsChecked == true ? "Ada ya da türe göre arar; t: ile etikete, l: ile katmana göre süzer (t:robot, l:engeller)" : "Parçanın adına, numarasına ve açıklamasına göre arar");
+            if (TerrainPalette()) return; // [terrain] Arazi tab
+            if (TabScene.IsChecked == true) BuildScenePalette();
+            else if (TabBoards.IsChecked == true) BuildBoardsPalette();
+            else if (TabParts.IsChecked == true) BuildPartsPalette();
+            else if (TabMech.IsChecked == true) BuildMechPalette();
+            else if (TabSdk.IsChecked == true) BuildSdkPalette();   // [sdk]
+            else BuildEnvironmentPalette();
+        }
+
+        private TextBlock Caption(string text, double top = 12) => new TextBlock { Text = text, Style = (Style)FindResource("Text.Overline"), Margin = top == 12 ? (Thickness)FindResource("Gap.Section") : new Thickness(0, top, 0, 6) };   // [d14-1]
+
+        private TextBlock Note(string text) => new TextBlock { Text = text, Style = (Style)FindResource("Text.Caption"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 6) };
+
+        /// <summary>
+        /// [u18] A paragraph that explains rather than shows: read once, put away with its × for good (Settings → Bring back
+        /// the explanations returns them). The palette's standing explanations are these; data and warnings stay notes.
+        /// </summary>
+        private FrameworkElement Tip(string text) => Shell.Tips.Wrap("world", text, Note(text));
+
+        private Button Action(string text, Action click, string? tip = null, bool primary = false)
+        {
+            var b = new Button { Content = text, Margin = new Thickness(0, 0, 0, 6), HorizontalContentAlignment = HorizontalAlignment.Left, Padding = new Thickness(10, 5, 10, 5), ToolTip = tip };
+            if (primary) b.Style = (Style)FindResource("Btn.Primary");
+            b.Click += (_, _) => click();
+            return b;
+        }
+
+        private FrameworkElement Row(string title, string? subtitle, Action click, string? tip = null)
+        {
+            var border = new Border { Padding = new Thickness(8, 6, 8, 6), CornerRadius = new CornerRadius(6), Cursor = Cursors.Hand, Background = Brushes.Transparent, ToolTip = tip };
+            var sp = new StackPanel();
+            sp.Children.Add(new TextBlock { Text = title, TextTrimming = TextTrimming.CharacterEllipsis });
+            if (!string.IsNullOrEmpty(subtitle)) sp.Children.Add(new TextBlock { Text = subtitle, Style = (Style)FindResource("Text.Caption"), TextTrimming = TextTrimming.CharacterEllipsis });
+            border.Child = sp;
+            border.MouseEnter += (_, _) => border.Background = (Brush)FindResource("B.Hover");
+            border.MouseLeave += (_, _) => border.Background = Brushes.Transparent;
+            border.MouseLeftButtonUp += (_, _) => click();
+            return border;
+        }
+
+        private void BuildBoardsPalette()
+        {
+            var world = World;
+            Palette.Children.Add(Tip("Kendi tasarladığınız kartlar (devre + PCB + kod) bu dünyaya ayrı nesneler olarak girer. Aynı kartı istediğiniz kadar yerleştirebilirsiniz."));
+            if (world != null && world.Designs.Count > 0 && !world.IsAssembly)   // [assembly] a Montaj's boards are its projects
+            {
+                Palette.Children.Add(Caption("Bu dünyadaki kartlar"));
+                foreach (var d in world.Designs)
+                {
+                    int count = world.Objects.Count(o => o.DesignId == d.Id);
+                    var sch = d.Package.Schematic;
+                    var design = d;
+                    Palette.Children.Add(Row(d.Name, $"{sch.Parts.Count} parça · {count} adet yerleşik · tıklayın: bir tane daha koy", () => PlaceDesign(design),
+                        "Sağdaki panelden 'Kartı düzenle' ile devresini, PCB'sini ve kodunu açabilirsiniz."));
+                }
+            }
+
+            Palette.Children.Add(Caption("Kart ekle"));
+            bool montaj = world?.IsAssembly == true;
+            if (montaj && W.ActiveDocument is { IsMontaj: true } montajTab)
+            {
+                // [assembly] In a Montaj a project comes in as itself (with or without its PCB) and follows its project.
+                Palette.Children.Add(Action("Montaja proje ekle… (PCB'li ya da PCB'siz)", () => _main.AddProjectsToMontaj(montajTab),
+                    "Açık bir projeyi ya da bir proje dosyasını bu montaja ekler; montaj o projeyi izler"));
+            }
+
+            var open = W.Documents.Where(d => d.Kind == DocumentKind.Design && !d.IsEmbedded && !montaj).ToList();
+            foreach (var doc in open)
+            {
+                var d = doc;
+                if (d == W.DesignDocument) W.FlushActiveDesign();
+                Palette.Children.Add(Row("Açık sekmeden: " + d.BaseTitle, $"{d.Package.Schematic.Parts.Count} parça", () => AddDesignFrom(d.Package, d.FilePath)));
+            }
+
+            if (!montaj) Palette.Children.Add(Action("Proje dosyasından kart ekle (.rwproj)…", AddDesignFromFile));
+            if (!montaj)
+            {
+                // [l1-l2] the whole robot (its Montaj: board, parts, chassis, joints, cables), linked to its project
+                Palette.Children.Add(Caption("Robot ekle"));
+                foreach (var doc in open.Where(d => d.FilePath != null))
+                {
+                    var d = doc;
+                    Palette.Children.Add(Row("Açık sekmeden robot: " + d.BaseTitle, "Montajı projesine bağlı olarak konur", () => AddRobotFrom(d.FilePath!)));
+                }
+
+                Palette.Children.Add(Action("Proje dosyasından robot ekle (.rwproj)…", AddRobotFromFile,
+                    "Projenin montajını (kart, parçalar, şasi, eklemler, kablolar) tek parça olarak koyar; proje değişince güncellenebilir"));
+            }
+
+            Palette.Children.Add(Action("Yeni boş kart tasarla", NewEmptyBoard, "Boş bir kart oluşturur ve devre sekmesinde açar; çizdikçe dünyadaki kart güncellenir."));
+            Palette.Children.Add(Caption("Hazır modül kartları"));
+            foreach (var id in new[] { "arduino-uno", "arduino-nano", "esp32-devkit-v1", "esp32-devkitc", "fc-brushed" })
+            {
+                var preset = Lib.FindPreset(id);
+                if (preset == null) continue;
+                Palette.Children.Add(Row(preset.Name, preset.Description, () => AddComponent(id)));
+            }
+
+            RadioPalette();   // [radio]
+        }
+
+        private void BuildPartsPalette()
+        {
+            string q = SearchBox.Text.Trim();
+            if (q.Length == 0) ReadyLightsPalette();   // [objs] lights and room light
+            var order = new[] { "Geliştirme", "Elektromekanik", "Güç", "Sensör", "Ekran", "Anahtarlama" };
+            int Rank(string cat)
+            {
+                for (int i = 0; i < order.Length; i++)
+                {
+                    if (cat.StartsWith(order[i], StringComparison.OrdinalIgnoreCase)) return i;
+                }
+
+                return order.Length;
+            }
+
+            var groups = Lib.Presets
+                .Where(p => q.Length == 0 || Shell.Lang.Searchable(p.Name, p.Description, p.Category).Contains(Shell.Lang.Fold(q), StringComparison.Ordinal))   // [lang] both languages
+                .GroupBy(p => p.Category)
+                .OrderBy(g => Rank(g.Key)).ThenBy(g => g.Key, StringComparer.CurrentCulture);
+            int shown = 0;
+            foreach (var g in groups)
+            {
+                Palette.Children.Add(Caption(g.Key, shown == 0 ? 0 : 12));
+                foreach (var p in g.Take(q.Length == 0 ? 40 : 200))
+                {
+                    var id = p.Id;
+                    Palette.Children.Add(Row(p.Name, p.Description, () => AddComponent(id)));
+                    shown++;
+                }
+            }
+
+            if (shown == 0) Palette.Children.Add(Tip("Eşleşen parça yok."));
+        }
+
+        private void BuildMechPalette()
+        {
+            Palette.Children.Add(Tip("Gövde, şase, kol, tekerlek ve platform parçaları. Malzeme ve dolulukla kütlesi hesaplanır; servo koluna, motor miline veya birbirine bağlanabilir."));
+            Palette.Children.Add(Caption("Temel şekiller"));
+            Palette.Children.Add(Row("Kutu", "100 × 60 × 40 mm", () => AddBody("box", 0.1, 0.06, 0.04)));
+            Palette.Children.Add(Row("Plaka / şase", "200 × 150 × 3 mm", () => AddBody("plate", 0.2, 0.15, 0.003)));
+            Palette.Children.Add(Row("Kol / çubuk", "120 × 18 × 3 mm", () => AddBody("box", 0.12, 0.018, 0.003)));
+            Palette.Children.Add(Row("Silindir", "Ø 40 × 60 mm", () => AddBody("cylinder", 0.04, 0.04, 0.06)));
+            Palette.Children.Add(Row("Tekerlek", "Ø 65 × 26 mm kauçuk lastik", () => AddBody("wheel", 0.065, 0.026, 0.026)));
+            Palette.Children.Add(Row("Küre / bilye", "Ø 40 mm", () => AddBody("sphere", 0.04, 0.04, 0.04)));
+            ShellPalette();   // [shell] hollow bodies with lids (Pages/WorldPage.Shells.cs)
+            GasPalette();   // [gas] pressure vessels, motors, fins (Pages/WorldPage.Gas.cs)
+            LiquidPalette();   // [liquid] water, oil, honey; a glass (Pages/WorldPage.Liquids.cs)
+            LiquidBrushPalette();   // [fir-sivi] Pages/WorldPage.PaintBrushes.cs
+            Palette.Children.Add(Caption("Uçuş yüzeyleri (gerçek kaldırma, sürükleme, moment)"));
+            Palette.Children.Add(Row("Kanat", "1000 mm açıklık, 150 mm veter, Clark Y", () => AddBody("wing", 0.15, 1.0, 0.012, o => { o.Material = "AHŞAP"; o.MassKg = 0.08; o.Name = World!.UniqueName("Kanat"); o.Parameters["airfoil"] = "clarky"; o.Parameters["incidence"] = "2"; o.Parameters["control"] = "aileron"; })));
+            Palette.Children.Add(Row("Yatay kuyruk + irtifa dümeni", "300 × 80 mm, NACA 0012", () => AddBody("wing", 0.08, 0.30, 0.006, o => { o.Material = "AHŞAP"; o.MassKg = 0.015; o.Name = World!.UniqueName("Yatay kuyruk"); o.Parameters["airfoil"] = "naca0012"; o.Parameters["incidence"] = "-2"; o.Parameters["control"] = "elevator"; o.Parameters["control.chord"] = "0.35"; })));
+            Palette.Children.Add(Row("Dikey kuyruk + yön dümeni", "100 × 80 mm, NACA 0012", () => AddBody("wing", 0.08, 0.10, 0.006, o => { o.Material = "AHŞAP"; o.MassKg = 0.008; o.Name = World!.UniqueName("Dikey kuyruk"); o.Parameters["airfoil"] = "naca0012"; o.Parameters["symmetric"] = "false"; o.Parameters["control"] = "rudder"; })));
+            Palette.Children.Add(Row("Masa / sabit zemin", "600 × 400 × 20 mm, sabit", () =>
+            {
+                AddBody("box", 0.6, 0.4, 0.02, o => { o.IsStatic = true; o.Material = "AHŞAP"; o.Name = World!.UniqueName("Masa"); });
+            }));
+            ReadyMechPalette();   // [objs] ready wheels, casters, propellers
+            DrivePalette();   // [drive] gears, pulleys, bearings, shafts, lead screws (Pages/WorldPage.Drive.cs)
+            Palette.Children.Add(Caption("Dışarıdan model"));
+            Palette.Children.Add(Action("3D model ya da robot içe aktar (STL, OBJ, PLY, DAE, STEP, IGES, URDF)…", ImportModel,
+                "Her şekil kullanılabilir; kütle, ağırlık merkezi ve atalet malzemeden hesaplanır. Bir robot tanımı (URDF ya da xacro) parçaları, eklemleri, sınırları ve motorlarıyla gelir."));
+            CellPalette();   // [arm] robot cell parts (Pages/WorldPage.Cell.cs)
+        }
+
+        private void BuildEnvironmentPalette()
+        {
+            var world = World;
+            if (world == null) return;
+            var env = world.Environment;
+            Palette.Children.Add(Caption("Dünya", 0));
+            var title = new TextBox { Text = world.Title, Margin = new Thickness(0, 0, 0, 8) };
+            title.LostFocus += (_, _) =>
+            {
+                if (title.Text != world.Title) Edit("Dünya adı değişti", () => world.Title = title.Text);
+            };
+            Palette.Children.Add(title);
+
+            Palette.Children.Add(Caption("Yerçekimi"));
+            var g = new ComboBox { Margin = new Thickness(0, 0, 0, 8) };
+            foreach (var (name, value) in new[] { ("Dünya · 9.81 m/s²", 9.81), ("Ay · 1.62 m/s²", 1.62), ("Mars · 3.71 m/s²", 3.71), ("Jüpiter · 24.8 m/s²", 24.79), ("Sıfır yerçekimi", 0.0) })
+            {
+                var item = new ComboBoxItem { Content = name, Tag = value };
+                if (Math.Abs(env.Gravity - value) < 1e-3) item.IsSelected = true;
+                g.Items.Add(item);
+            }
+
+            g.SelectionChanged += (_, _) =>
+            {
+                if (g.SelectedItem is ComboBoxItem it && Math.Abs((double)it.Tag - env.Gravity) > 1e-6) Edit("Yerçekimi değişti", () => env.Gravity = (double)it.Tag);
+            };
+            Palette.Children.Add(g);
+
+            Palette.Children.Add(NumberField("Ortam sıcaklığı (°C)", env.AmbientC, v => Edit("Ortam sıcaklığı değişti", () => env.AmbientC = v), -40, 125));
+            Palette.Children.Add(NumberField("Zemin genişliği (m)", env.Width, v => Edit("Zemin boyutu değişti", () => env.Width = v), 0.3, 50));
+            Palette.Children.Add(NumberField("Zemin derinliği (m)", env.Depth, v => Edit("Zemin boyutu değişti", () => env.Depth = v), 0.3, 50));
+            Palette.Children.Add(NumberField("Zemin sürtünmesi (μ)", env.Friction, v => Edit("Zemin sürtünmesi değişti", () => env.Friction = v), 0.02, 2));
+            var walls = new CheckBox { Content = "Çevre duvarları", IsChecked = env.Walls, Style = (Style)FindResource("Switch"), Margin = new Thickness(0, 6, 0, 8) };
+            walls.Click += (_, _) => Edit("Duvarlar değişti", () => env.Walls = walls.IsChecked == true);
+            Palette.Children.Add(walls);
+            if (env.Walls) Palette.Children.Add(NumberField("Duvar yüksekliği (m)", env.WallHeight, v => Edit("Duvar yüksekliği değişti", () => env.WallHeight = v), 0.01, 5));
+            Palette.Children.Add(Action("Engel ekle (200 × 200 × 150 mm)", () => Edit("Engel eklendi", () =>
+            {
+                var p = Scene.DropPoint();
+                env.Obstacles.Add(new WorldObstacle { X = p.X + 0.3, Y = p.Y });
+            })));
+            if (env.Obstacles.Count > 0) Palette.Children.Add(Action($"Engelleri temizle ({env.Obstacles.Count})", () => Edit("Engeller silindi", () => env.Obstacles.Clear())));
+            ScatterPalette(world);   // [fir-sacma] Pages/WorldPage.Scatter.cs
+            HeatBrushPalette();   // [fir-isi] Pages/WorldPage.PaintBrushes.cs
+            SenseEnvironmentPalette(world);   // [sense] light, floor, tapes, GPS origin
+            SdkEnvironmentPalette(world);   // [sdk] atmosphere, wind, aerodynamics, force fields
+            RosPalette();   // [ros] Pages/WorldPage.Ros.cs
+        }
+
+        private FrameworkElement NumberField(string label, double value, Action<double> set, double min = double.MinValue, double max = double.MaxValue, string format = "0.###")
+        {
+            var grid = new Grid { Margin = new Thickness(0, 0, 0, 6) };
+            grid.ColumnDefinitions.Add(new ColumnDefinition());
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(96) });
+            var caption = new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center, Foreground = (Brush)FindResource("B.TextSecondary"), TextWrapping = TextWrapping.Wrap, Background = Brushes.Transparent };
+            grid.Children.Add(caption);
+            var box = new TextBox { Text = value.ToString(format, CultureInfo.InvariantCulture), HorizontalContentAlignment = HorizontalAlignment.Right };
+            Grid.SetColumn(box, 1);
+            grid.Children.Add(box);
+            // [k10-k14] the label's unit ("Zemin genişliği (m)") may be typed after the value; outside the range is refused with the reason
+            var unit = System.Text.RegularExpressions.Regex.Match(label, @"\(([^()]+)\)\s*$");
+            bool isUnit = unit.Success && unit.Groups[1].Value.Length <= 8 && !unit.Groups[1].Value.Any(c => char.IsDigit(c) || char.IsWhiteSpace(c) || c == '=');
+            var check = Theme.NumberCheck.Attach(box, isUnit ? unit.Groups[1].Value : string.Empty,
+                min <= double.MinValue ? double.NegativeInfinity : min, max >= double.MaxValue ? double.PositiveInfinity : max);
+            void Apply()
+            {
+                string shown = value.ToString(format, CultureInfo.InvariantCulture);
+                if (box.Text.Trim() == shown) return;
+                var r = check.Take();
+                if (r.Ok && Math.Abs(r.Value - value) > 1e-12)
+                {
+                    value = r.Value;
+                    check.SetQuietly(value.ToString(format, CultureInfo.InvariantCulture));
+                    set(r.Value);
+                }
+                else
+                {
+                    check.SetQuietly(shown);
+                }
+            }
+
+            box.LostFocus += (_, _) => Apply();
+            box.KeyDown += (_, e) =>
+            {
+                if (e.Key == Key.Enter) Apply();
+            };
+            // [ui-sayi] the label dragged sideways changes the value (Shift finer, Ctrl coarser), set once when let go
+            Theme.NumberScrub.Attach(caption, box, () => value, v =>
+            {
+                value = v;
+                check.SetQuietly(v.ToString(format, CultureInfo.InvariantCulture));
+                set(v);
+            }, min <= double.MinValue ? double.NegativeInfinity : min, max >= double.MaxValue ? double.PositiveInfinity : max, format);
+            caption.ToolTip = Shell.Lang.T("Sürükleyin: değeri değiştirir (Shift ince, Ctrl kaba) · tıklayın: yazın (25,4*2, 4k7, birimiyle)");
+            return grid;
+        }
+    }
+}

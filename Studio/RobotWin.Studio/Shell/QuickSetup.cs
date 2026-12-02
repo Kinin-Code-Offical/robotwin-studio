@@ -100,19 +100,7 @@ namespace RobotWin.Studio.Shell
             buttons.Children.Add(skip);
             panel.Children.Add(buttons);
 
-            var card = new Border
-            {
-                Margin = new Thickness(20),
-                Background = (Brush)Application.Current.FindResource("B.Overlay"),
-                BorderBrush = (Brush)Application.Current.FindResource("B.BorderStrong"),
-                BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(14),
-                Child = panel
-            };
-            card.MouseLeftButtonDown += (_, e) =>
-            {
-                if (e.ButtonState == MouseButtonState.Pressed) window.DragMove();
-            };
+            var card = CardWindow.Card(window, panel);   // [siniflar] the dialogs' one card
             var frame = new Grid { Background = Brushes.Transparent };   // the card with its margin: the whole of it in a picture
             frame.Children.Add(card);
             window.Content = frame;

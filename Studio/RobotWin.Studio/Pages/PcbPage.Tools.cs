@@ -231,8 +231,7 @@ namespace RobotWin.Studio.Pages
 
         private void PlaceToolOptions()
         {
-            bool tooWide = ToolOptions.ActualWidth + 10 + HeadsUp.ActualWidth + 24 > Canvas.ActualWidth;
-            var want = new Thickness(10, tooWide ? 10 + HeadsUp.ActualHeight + 8 : 10, 0, 0);
+            var want = new Thickness(10, 10, 0, 0);   // [araclar] nothing floats over the board's top now
             if (ToolOptions.Margin != want) ToolOptions.Margin = want;
         }
 
