@@ -13535,6 +13535,7 @@
   "{…} hattında yalnızca bir pin var ({…}): kablo/etiket başka hiçbir yere gitmiyor.": "Net {0} has only one pin ({1}): the wire/label goes nowhere else.",
   "{…} hiçbir yere bağlı değil. CMOS girişler çok yüksek empedanslıdır; boşta kalınca gürültüyle rastgele 0/1 okur ve fazladan akım çeker.": "{0} isn't connected anywhere. CMOS inputs have very high impedance; left floating, they read random 0/1 from noise and draw extra current.",
   "{…} ikinci derece dörtyüzlü (T10), {…} düğüm, eleman boyu {…} mm.": "{0} second-order tetrahedra (T10), {1} nodes, element size {2} mm.",
+  "Deliklerin, çentiklerin ve iç köşelerin çevresinde eleman {…} mm'ye inceltildi.": "Around holes, notches and inside corners the elements are refined to {0} mm.",
   "{…} ile {…} birbirine {…} mm gömülü (bağlı parçalar yalnızca yüzeyde değmeli)": "{0} and {1} are embedded {2} mm into each other (attached parts should only touch at the surface)",
   "{…} ile {…} iç içe başlıyor ({…} mm); konumlarını ayırın.": "{0} and {1} start interpenetrating ({2} mm); move them apart.",
   "{…} ile {…} üst üste": "{0} and {1} overlap",

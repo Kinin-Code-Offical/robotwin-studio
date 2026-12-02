@@ -106,13 +106,21 @@ namespace RobotTwin.CoreSim.Tests.Analysis
             Assert.InRange(root / rootTheory, 0.95, 1.05);
         }
 
-        [Fact]
-        public void PlateWithHoleHasStressConcentrationOfAboutThree()
+        /// <summary>
+        /// [d5-1] Kt read within 3 % however the grid falls on the hole: the mesh is cut three times finer around it (its
+        /// concave edge). On the uniform grid it read 6 % low at 0.8 mm, and from 13 % low to 2 % low as the grid fell on
+        /// the hole at 0.7–0.83 mm and 1.2 mm.
+        /// </summary>
+        [Theory]
+        [InlineData(0.0008)]
+        [InlineData(0.000834)]   // a grid line right on the hole's edge: the uniform grid's worst, 13.3 % low
+        [InlineData(0.0012)]
+        public void PlateWithHoleHasStressConcentrationOfAboutThree(double h)
         {
             // Quarter of a 50 × 80 mm plate with a Ø10 mm hole (d/W = 0.2) in tension σ0 along y; symmetry planes x = 0, y = 0, z = 0.
             double a = 0.005, halfW = 0.025, halfL = 0.04, t = 0.001, s0 = 1e6;
             var plate = Solid.Box(new Vec3(0, 0, 0), new Vec3(halfW, halfL, t)).Minus(Solid.CylinderAt(Vec3.Zero, a, 1));
-            var mesh = TetMesh.FromSolid(plate, 0.0008, order: 2);
+            var mesh = TetMesh.FromSolid(plate, h, order: 2);
             var model = new ElasticModel(mesh, Steel) { Tolerance = 1e-10 };
             model.FixNodes(x => x.X < 1e-9, true, false, false);
             model.FixNodes(x => x.Y < 1e-9, false, true, false);
@@ -132,10 +140,10 @@ namespace RobotTwin.CoreSim.Tests.Analysis
             double kt = peak / s0;
             double dw = 2 * a / (2 * halfW);
             double peterson = (3.0 - 3.14 * dw + 3.667 * dw * dw - 1.527 * dw * dw * dw) / (1 - dw);
-            _out.WriteLine($"{mesh.Nodes.Count} nodes, {mesh.Elements.Count} T10, unsnapped {mesh.UnsnappedNodes}, {sol.Solver}");
-            _out.WriteLine($"Kt (gross) FEM {kt:F3}; Peterson finite-width {peterson:F3}; infinite plate (Kirsch) 3.000");
-            Assert.InRange(kt, 2.8, 3.4);
-            Assert.InRange(kt / peterson, 0.92, 1.08);
+            _out.WriteLine($"{mesh.Nodes.Count} nodes, {mesh.Elements.Count} T10 ({h * 1000:F3} mm, {mesh.MinElementSize * 1000:F3} mm at the hole), unsnapped {mesh.UnsnappedNodes}, {sol.Solver}");
+            _out.WriteLine($"Kt (gross) FEM {kt:F3}; Peterson finite-width {peterson:F3} ({(kt / peterson - 1) * 100:+0.0;-0.0} %); infinite plate (Kirsch) 3.000");
+            Assert.True(mesh.MinElementSize < 0.4 * h, "cut finer around the hole");
+            Assert.InRange(kt / peterson, 0.97, 1.03);
         }
 
         [Fact]

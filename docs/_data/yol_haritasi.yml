@@ -3595,10 +3595,11 @@ asamalar:
     ayrinti: Delikli plakada Kt %6 düşük (sınır ±%8); ağ düzgün ızgaradan, delik ve köşe çevresinde yerel inceltme yok; keskin köşede %98'lik değer kullanılıyor.
     alan: FEM
     oncelik: P1
-    durum: kismen
+    durum: bitti
+    tarih: 2026-12-02
     dis: '5.1'
     kanit: docs/kullanim/12-dogrulama.md:114 (Kt 2,946 / 3,133); CoreSim/src/RobotTwin.CoreSim/Analysis/Fem/TetMesh.cs:51
-    not: '0.9''dan taşındı: delik çevresinde yerel ağ inceltme ağ üretecinde büyük bir iş, 0.12''nin doğrulama hedefiyle; Kt bugün −%6, ±%8 sınırın içinde. 1 Aralık''tan beri ağ kalitesi ölçülüyor (d5-2).'
+    not: '0.9''dan taşındı: delik çevresinde yerel ağ inceltme ağ üretecinde büyük bir iş, 0.12''nin doğrulama hedefiyle; Kt bugün −%6, ±%8 sınırın içinde. 1 Aralık''tan beri ağ kalitesi ölçülüyor (d5-2). 2 Aralık, bitti (Side chat): ölçüm hatanın nereden geldiğini gösterdi: düzgün ızgarada Kt ızgaranın deliğe nasıl düştüğüne bağlıydı; 0,8 mm''de %6, ızgara çizgisi tam delik kenarına düşünce (0,834 mm) %13,3, 0,78 mm''de %1,9, 1,2 mm''de %6,9 düşük; çemberin kestiği hücreler bir hücrenin çoğu kadar üstüne bastırılıyordu (kalınlıktaki katman sayısı değil: üç katman tek katmandan iyi değildi). Ağ artık içbükey yüzeylerin (delik, çentik, iç köşe) çevresinde inceltiliyor: uzaklık alanının boş taraftaki ikinci farkları yüzeyin malzemeden bakınca içe kıvrıldığını gösterdiği yerde, yarıçap 12 hücreden azsa, yüzeyin kıvrıldığı eksenler boyunca en çok üç kat (dereceli ızgara: hücreler kutu kalıyor, dörtyüzlüler uyumlu); ötekiler en az yarısı kadar, hücre iki kattan uzun kalmasın diye. Dış kenarlar ve çıkıntılar gerilme toplamadığı için eleman boyunda kalıyor. Kt artık 0,8 / 0,834 / 1,2 mm''de %0,4 / %2,5 / %2,0 düşük (sınır ±%3; FemValidationTests), plakanın ağı 1,6 s yerine 5,6 s. Rapor inceltilen boyu yazıyor. Keskin iç köşe doğrusal esneklikte tekil: ağ orada da inceliyor, raporlanan değer bilerek %98''lik kalıyor.'
   - id: d10-3b
     baslik: Çarpışma şeklinin modelden en büyük uzaklığı
     ayrinti: 'Denetçi çarpışma şeklinin hacmini modelinkine oranla veriyor (d10-3); şeklin model yüzeyinden en çok ne kadar taştığı ya da içeride kaldığı (mm) da söylenmeli: hacim oranı tutsa da ince bir çıkıntının kaçtığını o gösterir.'

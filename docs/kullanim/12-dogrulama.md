@@ -205,9 +205,9 @@ Adımın bıraktığı hata, hareket boyuna göre hızlandıkça büyür: sarkac
 | Konsol kök gerilmesi | 60,00 MPa | 60,06 MPa | +0,06 MPa | +0,11 % | ±5 % |
 | Konsolda σxx (L/4) | 45,00 MPa | 45,06 MPa | +0,06 MPa | +0,13 % | ±5 % |
 | Kiriş elemanı uç sehimi ve kök gerilmesi | 0,2000 mm / 60 MPa | aynı | — | 0 % | ±0,01 % / ±0,1 % |
-| Delikli plaka gerilme yığılması Kt (Peterson, sonlu genişlik) | 3,133 | 2,946 | −0,187 | −6,0 % | ±8 % |
+| Delikli plaka gerilme yığılması Kt (Peterson, sonlu genişlik), 0,8 / 0,83 / 1,2 mm hücre | 3,133 | 3,122 / 3,054 / 3,069 | −0,011 / −0,079 / −0,064 | −0,4 / −2,5 / −2,0 % (düzgün ızgarada −6,0 / −13,3 / −6,9 %) | ±%3 |
 | Ağ kalitesi, düzgün dörtyüzlü: en-boy oranı / ölçekli Jacobian | 1 / 1 | 1,000 / 1,000 | 0 | 0 % | ±10⁻⁹ |
-| Yuvarlak ve delikli parçaların ağı (65 × 26 mm tekerlek, Ø40 mm küre, delikli plaka): kötü biçimli eleman; en düşük ölçekli Jacobian | 0 | 0 / 0 / 0; 0,10 / 0,10 / 0,35 | — | — | 0 eleman; > 0 (düzeltmeden önce 42 / 171 / 0 eleman, en düşük 0,05) |
+| Yuvarlak ve delikli parçaların ağı (65 × 26 mm tekerlek, Ø40 mm küre, delikli plaka): kötü biçimli eleman; en düşük ölçekli Jacobian | 0 | 0 / 0 / 0; 0,10 / 0,10 / 0,10 | — | — | 0 eleman; > 0 (düzeltmeden önce 42 / 171 / 0 eleman, en düşük 0,05) |
 | Serbest ivmelenen çubuk (atalet dengesi), orta gerilme | 250,00 kPa | 250,00 kPa | 0 kPa | ≈0 % | ±10 % |
 | Parça düzenleyicinin statik analizi: konsol uç sehimi (yüz seçimiyle sabitleme ve kuvvet, 2,5 mm eleman; analizin referans çözümü) | 0,2015 mm | 0,1995 mm | −0,0020 mm | −1,0 % | ±5 % |
 | Doğal frekans: 200 × 10 × 10 mm çelik konsol, 1. eğilme (Euler–Bernoulli, βL = 1,8751) | 203,8 Hz | 204,1 Hz | +0,3 Hz | +0,15 % | ±2 % |

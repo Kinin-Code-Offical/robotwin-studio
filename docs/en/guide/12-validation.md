@@ -205,9 +205,9 @@ What the step leaves grows as the motion gets quicker for its size: a pendulum's
 | Cantilever root stress | 60.00 MPa | 60.06 MPa | +0.06 MPa | +0.11 % | ±5 % |
 | Cantilever σxx at L/4 | 45.00 MPa | 45.06 MPa | +0.06 MPa | +0.13 % | ±5 % |
 | Beam element tip deflection and root stress | 0.2000 mm / 60 MPa | same | — | 0 % | ±0.01 % / ±0.1 % |
-| Plate with a hole, stress concentration Kt (Peterson, finite width) | 3.133 | 2.946 | −0.187 | −6.0 % | ±8 % |
+| Plate with a hole, stress concentration Kt (Peterson, finite width), 0.8 / 0.83 / 1.2 mm cells | 3.133 | 3.122 / 3.054 / 3.069 | −0.011 / −0.079 / −0.064 | −0.4 / −2.5 / −2.0 % (a uniform grid: −6.0 / −13.3 / −6.9 %) | ±3 % |
 | Mesh quality, a regular tetrahedron: aspect ratio / scaled Jacobian | 1 / 1 | 1.000 / 1.000 | 0 | 0 % | ±10⁻⁹ |
-| Meshes of round and holed parts (65 × 26 mm wheel, Ø40 mm sphere, holed plate): badly shaped elements; lowest scaled Jacobian | 0 | 0 / 0 / 0; 0.10 / 0.10 / 0.35 | — | — | 0 elements; > 0 (before the fix 42 / 171 / 0 elements, lowest 0.05) |
+| Meshes of round and holed parts (65 × 26 mm wheel, Ø40 mm sphere, holed plate): badly shaped elements; lowest scaled Jacobian | 0 | 0 / 0 / 0; 0.10 / 0.10 / 0.10 | — | — | 0 elements; > 0 (before the fix 42 / 171 / 0 elements, lowest 0.05) |
 | Freely accelerating bar (inertia relief), mid stress | 250.00 kPa | 250.00 kPa | 0 kPa | ≈0 % | ±10 % |
 | The part editor's static analysis: cantilever tip deflection (fixture and force picked on faces, 2.5 mm elements; the analysis's reference solution) | 0.2015 mm | 0.1995 mm | −0.0020 mm | −1.0 % | ±5 % |
 | Natural frequency: 200 × 10 × 10 mm steel cantilever, 1st bending (Euler–Bernoulli, βL = 1.8751) | 203.8 Hz | 204.1 Hz | +0.3 Hz | +0.15 % | ±2 % |

@@ -30,6 +30,9 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         /// <summary>Nominal element (grid cell) size (m).</summary>
         public double ElementSize { get; set; }
 
+        /// <summary>[d5-1] The finest cell's size (m): around holes, notches and inside corners the grid is cut finer than the nominal size.</summary>
+        public double MinElementSize { get; private set; }
+
         /// <summary>Corner nodes that could not be moved onto the curved surface (would invert an element).</summary>
         public int UnsnappedNodes { get; private set; }
 
@@ -48,9 +51,23 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         public static double TetVolume(Vec3 a, Vec3 b, Vec3 c, Vec3 d) => (b - a).Dot((c - a).Cross(d - a)) / 6.0;
 
         /// <summary>
+        /// [d5-1] How many cells a concave surface's radius spans at least: a hole, a notch or an inside corner, where the
+        /// stress gathers, is meshed this fine (up to <see cref="MaxRefine"/> times the nominal cell). On a uniform grid of
+        /// 0.7–1.2 mm the stress at the edge of a Ø10 mm hole in a 50 mm wide plate read from 13 % low to 2 % low as the grid
+        /// happened to fall on the hole (Kt 2.715–3.072 against Peterson's 3.133): the cells at the edge, cut by the circle,
+        /// were squashed onto it by up to most of a cell.
+        /// </summary>
+        public const double CellsPerRadius = 12;
+
+        /// <summary>[d5-1] The most a cell is cut along an axis around a concave surface.</summary>
+        public const int MaxRefine = 3;
+
+        /// <summary>
         /// Meshes a solid: a regular grid of size ≈ <paramref name="h"/> over its bounds, cells whose centre is
         /// inside kept, each split into 6 tetrahedra (Kuhn subdivision, conforming), boundary nodes moved onto
         /// the true surface where that keeps every element valid, then mid-edge nodes added for quadratic order.
+        /// [d5-1] Around concave surfaces the axes are cut finer where the surface curves along them (a graded grid: the cells
+        /// stay boxes, so the tetrahedra stay conforming), so a hole's edge is <see cref="CellsPerRadius"/> cells to its radius.
         /// </summary>
         public static TetMesh FromSolid(Solid solid, double h, int order = 2, int maxCells = 400000)
         {
@@ -79,9 +96,30 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             // would be mechanisms or floating islands: the stiffness matrix is singular and the stresses meaningless. Only the
             // largest face-connected piece is meshed; loads on what is left out go to the nearest surface of the rest.
             int dropped = KeepLargestPiece(keep, nx, ny, nz);
-            var mesh = BuildFromCells(nx, ny, nz, hx, hy, hz, o, keep);
+            var xs = Lines(o.X, hx, nx);
+            var ys = Lines(o.Y, hy, ny);
+            var zs = Lines(o.Z, hz, nz);
+            if (Grade(solid, keep, nx, ny, nz, ref xs, ref ys, ref zs, maxCells))
+            {
+                nx = xs.Length - 1;
+                ny = ys.Length - 1;
+                nz = zs.Length - 1;
+                keep = new bool[nx * ny * nz];
+                for (int k = 0; k < nz; k++)
+                for (int j = 0; j < ny; j++)
+                for (int i = 0; i < nx; i++)
+                {
+                    var c = new Vec3((xs[i] + xs[i + 1]) / 2, (ys[j] + ys[j + 1]) / 2, (zs[k] + zs[k + 1]) / 2);
+                    keep[(k * ny + j) * nx + i] = solid.Distance(c) < 0;
+                }
+
+                dropped = KeepLargestPiece(keep, nx, ny, nz);
+            }
+
+            var mesh = BuildFromCells(xs, ys, zs, keep);
             mesh.DroppedCells = dropped;
             mesh.ElementSize = Math.Min(hx, Math.Min(hy, hz));
+            mesh.MinElementSize = Math.Min(Finest(xs), Math.Min(Finest(ys), Finest(zs)));
             mesh.Snap(solid);
             if (order == 2) mesh.MakeQuadratic(solid);
             mesh.FindSurface();
@@ -146,15 +184,122 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             var size = max - min;
             var keep = new bool[nx * ny * nz];
             for (int i = 0; i < keep.Length; i++) keep[i] = true;
-            var mesh = BuildFromCells(nx, ny, nz, size.X / nx, size.Y / ny, size.Z / nz, min, keep);
+            var mesh = BuildFromCells(Lines(min.X, size.X / nx, nx), Lines(min.Y, size.Y / ny, ny), Lines(min.Z, size.Z / nz, nz), keep);
             mesh.ElementSize = Math.Min(size.X / nx, Math.Min(size.Y / ny, size.Z / nz));
+            mesh.MinElementSize = mesh.ElementSize;
             if (order == 2) mesh.MakeQuadratic(null);
             mesh.FindSurface();
             return mesh;
         }
 
-        private static TetMesh BuildFromCells(int nx, int ny, int nz, double hx, double hy, double hz, Vec3 o, bool[] keep)
+        /// <summary>A uniform axis: n cells of size h from o, as its n + 1 lines.</summary>
+        private static double[] Lines(double o, double h, int n)
         {
+            var l = new double[n + 1];
+            for (int i = 0; i <= n; i++) l[i] = o + i * h;
+            return l;
+        }
+
+        private static double Finest(double[] lines)
+        {
+            double f = double.MaxValue;
+            for (int i = 1; i < lines.Length; i++) f = Math.Min(f, lines[i] - lines[i - 1]);
+            return f;
+        }
+
+        /// <summary>
+        /// [d5-1] Cuts the axes finer around concave surfaces: at the centre of every empty cell beside a kept one, the
+        /// distance field's second differences along x, y and z (half a cell apart) give how the surface curves there. Seen
+        /// from the material a hole, a notch or an inside corner is concave and the field's Laplacian is negative there
+        /// (−1/r just inside a hole of radius r); an outer edge or a boss is convex (positive) and gathers no stress, and is
+        /// left alone. Where the concave radius R is under <see cref="CellsPerRadius"/> cells, the cells around it are cut
+        /// along each axis the surface curves along into ⌈CellsPerRadius·h/R⌉ pieces (at most <see cref="MaxRefine"/>).
+        /// Returns false when nothing is cut or the cut grid would pass <paramref name="maxCells"/> (the uniform grid stays).
+        /// </summary>
+        private static bool Grade(Solid solid, bool[] keep, int nx, int ny, int nz, ref double[] xs, ref double[] ys, ref double[] zs, int maxCells)
+        {
+            var fx = new int[nx];
+            var fy = new int[ny];
+            var fz = new int[nz];
+            double hx = xs[1] - xs[0], hy = ys[1] - ys[0], hz = zs[1] - zs[0];
+            bool Kept(int i, int j, int k) => i >= 0 && j >= 0 && k >= 0 && i < nx && j < ny && k < nz && keep[(k * ny + j) * nx + i];
+            bool any = false;
+            void Mark(int[] f, int at, int n, int cut)
+            {
+                for (int t = Math.Max(0, at - 1); t <= Math.Min(n - 1, at + 1); t++) f[t] = Math.Max(f[t], cut);
+            }
+
+            for (int k = 0; k < nz; k++)
+            for (int j = 0; j < ny; j++)
+            for (int i = 0; i < nx; i++)
+            {
+                if (keep[(k * ny + j) * nx + i]) continue;
+                if (!Kept(i - 1, j, k) && !Kept(i + 1, j, k) && !Kept(i, j - 1, k) && !Kept(i, j + 1, k) && !Kept(i, j, k - 1) && !Kept(i, j, k + 1)) continue;
+                var c = new Vec3(xs[i] + hx / 2, ys[j] + hy / 2, zs[k] + hz / 2);
+                double d = solid.Distance(c);
+                if (d <= 0) continue;
+                double D(Vec3 e, double step) => (solid.Distance(c + e * step) + solid.Distance(c - e * step) - 2 * d) / (step * step);
+                double dxx = D(Vec3.UnitX, hx / 2), dyy = D(Vec3.UnitY, hy / 2), dzz = D(Vec3.UnitZ, hz / 2);
+                double lap = dxx + dyy + dzz;
+                if (lap >= 0) continue;
+                double radius = -1 / lap, h = Math.Max(hx, Math.Max(hy, hz));
+                int cut = Math.Min(MaxRefine, (int)Math.Ceiling(CellsPerRadius * h / radius - 1e-9));
+                if (cut < 2) continue;
+                // along the axes the surface curves along (a hole through a plate curves across it, not through it)
+                if (dxx < 0.25 * lap) Mark(fx, i, nx, cut);
+                if (dyy < 0.25 * lap) Mark(fy, j, ny, cut);
+                if (dzz < 0.25 * lap) Mark(fz, k, nz, cut);
+                any = true;
+            }
+
+            if (!any) return false;
+            {
+                // An axis no concave surface curves along is cut too, to half as fine: cells cut three times along x and y
+                // but left whole through a 1 mm plate were too slender for the hole's edge nodes to be moved onto the
+                // circle (a few dozen stayed off it, the stress there read 5.6 % low).
+                int most = 1;
+                foreach (var f in new[] { fx, fy, fz })
+                    foreach (int x in f) most = Math.Max(most, x);
+                int least = (most + 1) / 2;
+                foreach (var f in new[] { fx, fy, fz })
+                {
+                    bool touched = false;
+                    foreach (int x in f) touched |= x > 1;
+                    if (touched) continue;
+                    for (int t = 0; t < f.Length; t++) f[t] = Math.Max(f[t], least);
+                }
+            }
+
+            static int Count(int[] f)
+            {
+                int c = 0;
+                foreach (int x in f) c += Math.Max(1, x);
+                return c;
+            }
+
+            if ((long)Count(fx) * Count(fy) * Count(fz) > maxCells) return false;
+            static double[] Cut(double[] lines, int[] f)
+            {
+                var l = new List<double> { lines[0] };
+                for (int i = 0; i < f.Length; i++)
+                {
+                    int n = Math.Max(1, f[i]);
+                    for (int p = 1; p < n; p++) l.Add(lines[i] + (lines[i + 1] - lines[i]) * p / n);
+                    l.Add(lines[i + 1]);
+                }
+
+                return l.ToArray();
+            }
+
+            xs = Cut(xs, fx);
+            ys = Cut(ys, fy);
+            zs = Cut(zs, fz);
+            return true;
+        }
+
+        private static TetMesh BuildFromCells(double[] xs, double[] ys, double[] zs, bool[] keep)
+        {
+            int nx = xs.Length - 1, ny = ys.Length - 1, nz = zs.Length - 1;
             var mesh = new TetMesh();
             var index = new Dictionary<long, int>();
             int Node(int i, int j, int k)
@@ -162,7 +307,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                 long key = ((long)k * (ny + 1) + j) * (nx + 1) + i;
                 if (index.TryGetValue(key, out int n)) return n;
                 n = mesh.Nodes.Count;
-                mesh.Nodes.Add(o + new Vec3(i * hx, j * hy, k * hz));
+                mesh.Nodes.Add(new Vec3(xs[i], ys[j], zs[k]));
                 index[key] = n;
                 return n;
             }

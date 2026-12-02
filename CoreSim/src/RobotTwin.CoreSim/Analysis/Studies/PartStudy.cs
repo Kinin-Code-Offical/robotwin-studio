@@ -234,6 +234,8 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             result.Residual = sol.Solver.Residual;
             result.Notes.Add(string.Format(CultureInfo.CurrentCulture, "{0} ikinci derece dörtyüzlü (T10), {1} düğüm, eleman boyu {2:0.##} mm; {3} düğüm sabit, {4} düğüm yüklü.",
                 mesh.Elements.Count, mesh.Nodes.Count, mesh.ElementSize * 1000, fixedNodes, loadedNodes));
+            if (mesh.MinElementSize < 0.99 * mesh.ElementSize)   // [d5-1]
+                result.Notes.Add(string.Format(CultureInfo.CurrentCulture, "Deliklerin, çentiklerin ve iç köşelerin çevresinde eleman {0:0.##} mm'ye inceltildi.", mesh.MinElementSize * 1000));
             if (!sol.Solver.Converged) result.Notes.Add("Çözücü istenen artığa inmedi: sonuçlar yaklaşık.");
             if (mesh.UnsnappedNodes > 0) result.Notes.Add($"{mesh.UnsnappedNodes} sınır düğümü eğri yüzeye taşınamadı (basamaklı kaldı).");
             var quality = mesh.Quality();   // [fem] d5-2
