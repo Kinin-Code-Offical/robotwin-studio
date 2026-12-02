@@ -56,6 +56,9 @@ namespace RobotWin.Studio.Render
 
         private sealed class GpuMesh
         {
+            /// <summary>[instancing] Its number, for sorting copies of it side by side.</summary>
+            public int Id;
+
             public ID3D11Buffer? Vertices, Indices;
             public int VertexBytes, IndexBytes;
             public int IndexCount;
@@ -82,6 +85,12 @@ namespace RobotWin.Studio.Render
 
         /// <summary>[lod] Triangles drawn in the view (not the shadow) last frame.</summary>
         public int LastTriangles { get; private set; }
+
+        /// <summary>[instancing] Draw calls the view (not the shadow) took last frame.</summary>
+        public int LastDrawCalls { get; private set; }
+
+        /// <summary>[instancing] Copies of one mesh go to the GPU as one draw (on; off draws each alone, for the self-test).</summary>
+        public static bool InstancingEnabled { get; set; } = true;
 
         /// <summary>[lod] Coarser versions are drawn when far (on; off draws every mesh whole, for the self-test's comparison).</summary>
         public static bool LodEnabled { get; set; } = true;
@@ -117,6 +126,17 @@ namespace RobotWin.Studio.Render
         private readonly ID3D11InputLayout _layout;
         private readonly ID3D11Buffer _frameCb, _lampCb;
         private ID3D11Buffer? _objects, _instanceIds;
+
+        // [instancing] The frame's draw order, one buffer for every pass (each object's number, read per instance): the
+        // opaque things, then each shadow cascade's, sorted so copies of a mesh lie side by side and go as one draw; then
+        // the transparent things, farthest first, and the glows, one draw each.
+        private uint[] _order = Array.Empty<uint>();
+        private long[] _orderKey = Array.Empty<long>();
+        private (int Start, int Length) _opaqueSeg, _transparentSeg, _glowSeg;
+        private readonly (int Start, int Length)[] _cascadeSeg = new (int Start, int Length)[MaxCascades];
+        private ID3D11ShaderResourceView?[] _drawAlbedo = Array.Empty<ID3D11ShaderResourceView?>(), _drawGlow = Array.Empty<ID3D11ShaderResourceView?>();
+        private readonly Dictionary<(ID3D11ShaderResourceView?, ID3D11ShaderResourceView?, bool, bool), int> _looks = new Dictionary<(ID3D11ShaderResourceView?, ID3D11ShaderResourceView?, bool, bool), int>();
+        private int _nextMeshId;
         private ID3D11ShaderResourceView? _objectsView;
         private int _objectCapacity;
         private ObjectData[] _objectData = Array.Empty<ObjectData>();
@@ -662,6 +682,7 @@ namespace RobotWin.Studio.Render
             // ---- every object's data, once for the frame
             int count = Prepare(items, camera.Position);
             Cull(count, view, camera, aspect, height);
+            Order(items, count, cascades);
             _ctx.IASetInputLayout(_layout);
             _ctx.IASetPrimitiveTopology(PrimitiveTopology.TriangleList);
             _ctx.IASetVertexBuffer(1, _instanceIds!, 4, 0);
@@ -687,9 +708,7 @@ namespace RobotWin.Studio.Render
                     _ctx.ClearDepthStencilView(_shadowDsv[k], DepthStencilClearFlags.Depth, 1, 0);
                     _cascadeIndex[0] = (uint)k;
                     _ctx.UpdateSubresource(_cascadeIndex, _cascadeCb);
-                    for (int i = 0; i < count; i++)
-                        if (_drawPass[i] == Pass.Opaque && !items[i].Back && InCascade(i, k))
-                            Draw(i);
+                    DrawGroups(_cascadeSeg[k], null);
                 }
             }
 
@@ -711,21 +730,16 @@ namespace RobotWin.Studio.Render
             _ctx.PSSetSampler(4, _linearClamp);
             ResetFilter();
             LastTriangles = 0;
+            LastDrawCalls = 0;
             _countTriangles = true;
-            for (int i = 0; i < count; i++)
-                if (_drawPass[i] == Pass.Opaque && _drawSeen[i])
-                    DrawShaded(items[i], i);
+            DrawGroups(_opaqueSeg, items);
 
             // ---- transparent things, farthest first, over what is behind them
-            _transparentOrder.Clear();
-            for (int i = 0; i < count; i++)
-                if (_drawPass[i] == Pass.Transparent && _drawSeen[i])
-                    _transparentOrder.Add(i);
-            _transparentOrder.Sort((x, y) => _drawDepth[y].CompareTo(_drawDepth[x]));
             _ctx.OMSetBlendState(_alpha);
             _ctx.OMSetDepthStencilState(_sceneRead, 0);
-            foreach (int i in _transparentOrder)
+            for (int at = _transparentSeg.Start; at < _transparentSeg.Start + _transparentSeg.Length; at++)
             {
+                int i = (int)_order[at];
                 if (_objectData[i].Optics.X > 1 && target.Behind != null)
                 {
                     // [optics] Water and glass bend what is behind them: the picture so far (the transparent things
@@ -737,21 +751,20 @@ namespace RobotWin.Studio.Render
                     _ctx.PSSetShaderResource(4, target.BehindView!);
                     _ctx.PSSetSampler(3, _clamp);
                     _ctx.OMSetBlendState(_opaque);
-                    DrawShaded(items[i], i);
+                    DrawShaded(items[i], i, at, 1);
                     _ctx.OMSetBlendState(_alpha);
                     continue;
                 }
 
-                DrawShaded(items[i], i);
+                DrawShaded(items[i], i, at, 1);
             }
 
             _ctx.PSSetShaderResource(4, null!);
 
             // ---- light of their own (a glow, a halo, the editor's handles): added to what is behind, as WPF does
             _ctx.OMSetBlendState(_additive);
-            for (int i = 0; i < count; i++)
-                if (_drawPass[i] == Pass.Glow && _drawSeen[i])
-                    DrawShaded(items[i], i);
+            for (int at = _glowSeg.Start; at < _glowSeg.Start + _glowSeg.Length; at++)
+                DrawShaded(items[(int)_order[at]], (int)_order[at], at, 1);
 
             _countTriangles = false;
             _ctx.PSSetShaderResource(5, null!);
@@ -776,13 +789,7 @@ namespace RobotWin.Studio.Render
             _ctx.OMSetRenderTargets((ID3D11RenderTargetView)null!, target.Dsv);
             _ctx.PSSetShader(null);
             ResetFilter();
-            for (int i = 0; i < count; i++)
-            {
-                if (_drawPass[i] != Pass.Opaque || !_drawSeen[i]) continue;
-                var raster = items[i].Back ? _cullFront : _cullBack;
-                if (raster != _boundRaster) _ctx.RSSetState(_boundRaster = raster);
-                Draw(i);
-            }
+            DrawGroups(_opaqueSeg, items, depthOnly: true);
 
             _ctx.OMSetRenderTargets(target.AoRtv!, (ID3D11DepthStencilView)null!);
             bool ms = target.Samples > 1;
@@ -872,6 +879,9 @@ namespace RobotWin.Studio.Render
                 }
 
                 _objectData[i] = Object(it, gm);
+                // [instancing] its pictures, looked up once for the frame (the sort and the draw both need them)
+                _drawAlbedo[i] = it.Material.Albedo is { } a && Texture(a.Image) is { } at ? at.View : null;
+                _drawGlow[i] = it.Material.Glow is { } g && Texture(g.Image) is { } gt ? gt.View : null;
                 var w = it.World;
                 float scale = MathF.Sqrt(MathF.Max(new Vector3(w.M11, w.M12, w.M13).LengthSquared(), MathF.Max(new Vector3(w.M21, w.M22, w.M23).LengthSquared(), new Vector3(w.M31, w.M32, w.M33).LengthSquared())));
                 _drawSphere[i] = new Vector4(Vector3.Transform((gm.Min + gm.Max) / 2, w), (gm.Max - gm.Min).Length() / 2 * scale);
@@ -969,9 +979,12 @@ namespace RobotWin.Studio.Render
                 ViewDimension = ShaderResourceViewDimension.Buffer,
                 Buffer = new BufferShaderResourceView { FirstElement = 0, NumElements = (uint)cap },
             });
-            var ids = new uint[cap];
-            for (int i = 0; i < cap; i++) ids[i] = (uint)i;
-            _instanceIds = _device.CreateBuffer(ids, BindFlags.VertexBuffer, ResourceUsage.Immutable, CpuAccessFlags.None, ResourceOptionFlags.None, 0, 0);
+            // [instancing] room for the view's objects and each cascade's
+            _instanceIds = _device.CreateBuffer(new BufferDescription((uint)(cap * (1 + MaxCascades) * 4), BindFlags.VertexBuffer, ResourceUsage.Default, CpuAccessFlags.None, ResourceOptionFlags.None, 0));
+            Array.Resize(ref _order, cap * (1 + MaxCascades));
+            Array.Resize(ref _orderKey, cap * (1 + MaxCascades));
+            Array.Resize(ref _drawAlbedo, cap);
+            Array.Resize(ref _drawGlow, cap);
             Array.Resize(ref _objectData, cap);
             Array.Resize(ref _drawMesh, cap);
             Array.Resize(ref _drawPass, cap);
@@ -999,23 +1012,124 @@ namespace RobotWin.Studio.Render
             _boundAlbedoSampler = _boundGlowSampler = null;
         }
 
-        private void DrawShaded(DrawItem it, int index)
+        /// <summary>
+        /// [instancing] The frame's draw order: the opaque things in view, sorted by mesh, coarseness, side and pictures (what
+        /// one draw must share; colour, place and the rest are each object's own data); each cascade's casters by mesh and
+        /// coarseness; the transparent things farthest first; the glows. Written to the GPU once for the frame.
+        /// </summary>
+        private void Order(List<DrawItem> items, int count, int cascades)
+        {
+            _looks.Clear();
+            int n = 0;
+            int Look(int i)
+            {
+                var m = items[i].Material;
+                var key = (_drawAlbedo[i], _drawGlow[i], m.Albedo is { Tile: true }, m.Glow is { Tile: true });
+                if (!_looks.TryGetValue(key, out int id)) _looks[key] = id = _looks.Count;
+                return id;
+            }
+
+            long Key(int i, bool look)
+            {
+                if (!InstancingEnabled) return i;
+                return ((long)_drawMesh[i]!.Id << 36) | ((long)_drawLod[i] << 32) | ((items[i].Back ? 1L : 0) << 31) | (look ? Look(i) & 0x7FFFFFFF : 0);
+            }
+
+            (int, int) Sorted(int start)
+            {
+                Array.Sort(_orderKey, _order, start, n - start);
+                return (start, n - start);
+            }
+
+            int s = n;
+            for (int i = 0; i < count; i++)
+                if (_drawPass[i] == Pass.Opaque && _drawSeen[i])
+                {
+                    _orderKey[n] = Key(i, true);
+                    _order[n++] = (uint)i;
+                }
+
+            _opaqueSeg = Sorted(s);
+            for (int k = 0; k < MaxCascades; k++)
+            {
+                s = n;
+                if (k < cascades)
+                    for (int i = 0; i < count; i++)
+                        if (_drawPass[i] == Pass.Opaque && !items[i].Back && InCascade(i, k))
+                        {
+                            _orderKey[n] = Key(i, false);
+                            _order[n++] = (uint)i;
+                        }
+
+                _cascadeSeg[k] = Sorted(s);
+            }
+
+            _transparentOrder.Clear();
+            for (int i = 0; i < count; i++)
+                if (_drawPass[i] == Pass.Transparent && _drawSeen[i])
+                    _transparentOrder.Add(i);
+            _transparentOrder.Sort((x, y) => _drawDepth[y].CompareTo(_drawDepth[x]));
+            s = n;
+            foreach (int i in _transparentOrder) _order[n++] = (uint)i;
+            _transparentSeg = (s, n - s);
+            s = n;
+            for (int i = 0; i < count; i++)
+                if (_drawPass[i] == Pass.Glow && _drawSeen[i])
+                    _order[n++] = (uint)i;
+            _glowSeg = (s, n - s);
+            if (n > 0) _ctx.UpdateSubresource(new ReadOnlySpan<uint>(_order, 0, n), _instanceIds!, 0, 0, 0, new Box(0, 0, 0, n * 4, 1, 1));
+        }
+
+        /// <summary>
+        /// [instancing] Draws a sorted run of the order: each stretch of one mesh (and one look, unless
+        /// <paramref name="items"/> is null: the shadow, or <paramref name="depthOnly"/>) as one instanced draw.
+        /// </summary>
+        private void DrawGroups((int Start, int Length) seg, List<DrawItem>? items, bool depthOnly = false)
+        {
+            int end = seg.Start + seg.Length;
+            for (int at = seg.Start; at < end;)
+            {
+                int run = 1;
+                long key = _orderKey[at];
+                while (at + run < end && _orderKey[at + run] == key) run++;
+                int first = (int)_order[at];
+                if (items == null)
+                {
+                    Draw(first, at, run);   // the shadow: its casters need no look
+                }
+                else if (depthOnly)
+                {
+                    var raster = items[first].Back ? _cullFront : _cullBack;   // the depth alone: only the side matters
+                    if (raster != _boundRaster) _ctx.RSSetState(_boundRaster = raster);
+                    Draw(first, at, run);
+                }
+                else
+                {
+                    DrawShaded(items[first], first, at, run);
+                }
+
+                at += run;
+            }
+        }
+
+        private void DrawShaded(DrawItem it, int index, int at, int instances)
         {
             var raster = it.Back ? _cullFront : _cullBack;
             if (raster != _boundRaster) _ctx.RSSetState(_boundRaster = raster);
             var m = it.Material;
-            var albedo = m.Albedo is { } a && Texture(a.Image) is { } at ? at.View : _white;
+            var albedo = _drawAlbedo[index] ?? _white;
             if (albedo != _boundAlbedo) _ctx.PSSetShaderResource(0, _boundAlbedo = albedo);
             var albedoSampler = m.Albedo is { Tile: true } ? _wrap : _clamp;
             if (albedoSampler != _boundAlbedoSampler) _ctx.PSSetSampler(0, _boundAlbedoSampler = albedoSampler);
-            var glow = m.Glow is { } g && Texture(g.Image) is { } gt ? gt.View : _white;
+            var glow = _drawGlow[index] ?? _white;
             if (glow != _boundGlow) _ctx.PSSetShaderResource(2, _boundGlow = glow);
             var glowSampler = m.Glow is { Tile: true } ? _wrap : _clamp;
             if (glowSampler != _boundGlowSampler) _ctx.PSSetSampler(2, _boundGlowSampler = glowSampler);
-            Draw(index);
+            Draw(index, at, instances);
         }
 
-        private void Draw(int index)
+        /// <summary>Draws <paramref name="instances"/> copies of an object's mesh, the objects named from place <paramref name="at"/> of the order on.</summary>
+        private void Draw(int index, int at, int instances)
         {
             var gm = _drawMesh[index]!;
             if (gm != _boundMesh)
@@ -1028,9 +1142,14 @@ namespace RobotWin.Studio.Render
             var indices = lod > 0 ? gm.Lods![lod - 1].Indices! : gm.Indices!;
             int count = lod > 0 ? gm.Lods![lod - 1].Count : gm.IndexCount;
             if (indices != _boundIndices) _ctx.IASetIndexBuffer(_boundIndices = indices, Format.R32_UInt, 0);
-            if (_countTriangles) LastTriangles += count / 3;
-            // One instance, numbered as the object: the shaders read its data from the table.
-            _ctx.DrawIndexedInstanced((uint)count, 1, 0, 0, (uint)index);
+            if (_countTriangles)
+            {
+                LastTriangles += count / 3 * instances;
+                LastDrawCalls++;
+            }
+
+            // Each instance names its object through the order: the shaders read its data from the table.
+            _ctx.DrawIndexedInstanced((uint)count, (uint)instances, 0, 0, (uint)at);
         }
 
         /// <summary>As <see cref="ReversedPerspective"/> with the far plane at infinity (depth near / distance).</summary>
@@ -1417,7 +1536,7 @@ namespace RobotWin.Studio.Render
 
             if (gm == null)
             {
-                gm = new GpuMesh();
+                gm = new GpuMesh { Id = ++_nextMeshId };
                 if (!mesh.IsFrozen)
                 {
                     // A cable, a liquid's surface: built again when it changes.

@@ -279,7 +279,22 @@ namespace RobotWin.Studio.Render
             check("uzak ağır modeller (LOD)", coarse.Triangles * 4 < full.Triangles && diff < 1.5,
                 $"üçgen {full.Triangles} → {coarse.Triangles}, GPU {full.Ms:0.00} → {coarse.Ms:0.00} ms, piksel farkı ort. {diff:0.00}");
 
-            // 10) [optics] A 10 cm slab of water over a floor red far off and blue near, seen at 45°: the light bent at
+            // 10) [instancing] The same 64 balls, each its own draw and then copies of one mesh in one draw: far fewer
+            //     draw calls, the very same picture.
+            GpuRenderer.InstancingEnabled = false;
+            var alone = Draw(balls, watcher, Colors.Black);
+            int aloneCalls = renderer.LastDrawCalls;
+            GpuRenderer.InstancingEnabled = true;
+            var together = Draw(balls, watcher, Colors.Black);
+            int togetherCalls = renderer.LastDrawCalls;
+            double same = 0;
+            for (int q = 0; q < alone.Length; q += 4)
+                same += (Math.Abs(alone[q] - together[q]) + Math.Abs(alone[q + 1] - together[q + 1]) + Math.Abs(alone[q + 2] - together[q + 2])) / 3.0;
+            same /= alone.Length / 4;
+            check("aynı ağın kopyaları (instancing)", aloneCalls >= 64 && togetherCalls * 8 <= aloneCalls && same < 0.01,
+                $"çizim çağrısı {aloneCalls} → {togetherCalls}, piksel farkı ort. {same:0.000}");
+
+            // 11) [optics] A 10 cm slab of water over a floor red far off and blue near, seen at 45°: the light bent at
             //     its surface reaches the floor nearer than the straight line, so the blue reaches higher up the picture
             //     than through a slab that does not bend light (the floor looks raised, as under water).
             var cam45 = new GpuRenderer.Camera(new Point3D(0.5, 0, 0.5), new Vector3D(-1, 0, -1), new Vector3D(0, 0, 1), 40, 0.01, 10);
@@ -303,7 +318,7 @@ namespace RobotWin.Studio.Render
                 return Size;
             }
 
-            // 11) [ao] A 10 cm box on a white floor lit mostly by the sky, seen at a slant: the floor at its foot gets less of
+            // 12) [ao] A 10 cm box on a white floor lit mostly by the sky, seen at a slant: the floor at its foot gets less of
             //     the sky than the open floor beside it (6 mm from it 5 % darker or more, fading out over 2 cm), and only
             //     with ambient occlusion on.
             var foot = new Model3DGroup();

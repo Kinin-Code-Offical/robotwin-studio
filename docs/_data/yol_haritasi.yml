@@ -3398,12 +3398,14 @@ asamalar:
     not: '2 Aralık: kırılma geldi (d4-10): her kırıcı yüzeyden önce o ana kadarki resim kopyalanır, öndeki saydamlar da arkada görünür. Nesne içi sıralama (OIT) yok.'
   - id: d15-6
     baslik: Büyük sahnelerde LOD, eleme ve instancing
-    ayrinti: LOD, görüş ve yarım piksel elemesi, ağ paylaşımı var (1000 nesne ölçüldü); aynı ağın kopyaları için gerçek instancing yok, her nesne ayrı çizim
+    ayrinti: LOD, görüş ve yarım piksel elemesi, ağ paylaşımı (1000 nesne ölçüldü) ve aynı ağın kopyaları için gerçek instancing var
     alan: Render
     oncelik: P2
-    durum: kismen
+    durum: bitti
     dis: '15.6'
-    kanit: Studio/RobotWin.Studio/Render/GpuRenderer.cs:771-800; YOL_HARITASI.md:160 (LOD)
+    tarih: 2026-12-02
+    kanit: Studio/RobotWin.Studio/Render/GpuRenderer.cs (Order, DrawGroups), Studio/RobotWin.Studio/Render/RenderSelfTest.cs (instancing)
+    not: '2 Aralık: gerçek instancing geldi. Karenin çizim sırası tek bir tamponda: opak nesneler ve her gölge kademesinin nesneleri ağa, inceliğe, yüze ve resimlerine göre sıralanır; aynı ağın kopyaları tek çizim çağrısıyla gider (renk, yer ve öbürü her nesnenin kendi verisi). Saydamlar uzaktan yakına, ışımalar teker teker. Çizim sınaması: 64 aynı top 64 yerine 1 çizim çağrısı, resim aynı (piksel farkı 0).'
   - id: d18-5
     baslik: Nav2 ve MoveIt ile entegrasyon deneyleri
     ayrinti: MoveIt için FollowJointTrajectory eylem sunucusu, Nav2 için /odom, /tf, /scan, /cmd_vel var; gerçek Nav2 ve MoveIt ile deney yapılmadı
