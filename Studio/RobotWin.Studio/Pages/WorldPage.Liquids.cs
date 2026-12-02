@@ -73,6 +73,7 @@ namespace RobotWin.Studio.Pages
                     });
             };
             Inspector.Children.Add(Labeled("Tür", pick));
+            LiquidSourceFields(o);   // [fir-sivi] a tap (Pages/WorldPage.HeatSource.cs)
             double v = WorldPhysics.LiquidVolume(o);
             Inspector.Children.Add(Note(string.Format(CultureInfo.CurrentCulture,
                 "{0:0.#} ml · {1:0.#} g · yoğunluk {2:0} kg/m³ · viskozite {3:0.###} mPa·s · yüzey gerilimi {4:0.#} mN/m (20 °C)",

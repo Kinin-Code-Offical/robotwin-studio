@@ -143,6 +143,9 @@ namespace RobotWin.Studio.Pages
             if (body && !WorldComponents.Has(o, WorldPhysics.TriggerKey) && !WorldComponents.Has(o, "shell") && !WorldComponents.Has(o, "vessel"))   // [trigger]
                 Item("Tetik bölgesi", "Parça hiçbir şeyin çarpmadığı bir bölgeye döner; içine giren ve çıkan parçaları olaylara yazar, çalışırken içindekileri gösterir.",
                     () => o.Parameters[WorldPhysics.TriggerKey] = "1");
+            if (o.Kind != WorldObjectKind.Empty && !HasHeat(o))   // [fir-isi] the Heat card
+                Item("Isı (sıcaklık, kaynak, termostat)", "Parçanın dünya başlarken sıcaklığı, gövdesine sürekli ısı veren bir kaynak (W) ya da onu bir sıcaklıkta tutan termostat: ısıtıcı plaka, sıcak bir blok, soğutulan bir parça.",
+                    () => o.Parameters["temperature"] = InvText(world.Environment.AmbientC + 25));
             if (o.Kind != WorldObjectKind.Empty && !o.IsStatic && !WorldComponents.Has(o, WorldPhysics.ConstantForceKey))   // [cforce]
                 Item("Sabit kuvvet", "Her adımda etkiyen bir kuvvet (N) ve tork (N·m), dünya ya da parçanın kendi eksenlerinde; itici, rüzgâr itişi, sürekli dönen bir mil.",
                     () => o.Parameters[WorldPhysics.ConstantForceKey] = "0,0,0");

@@ -1753,8 +1753,9 @@ namespace RobotWin.Studio.World
                 WorldTool.Joint => "Bağla: seçili nesnenin takılacağı nesneyi tıklayın (servo kolu, motor mili, gövde) · Esc: iptal",
                 WorldTool.Mate => "Hizala: iki parçanın yüzünü ya da eksenini (milin, tekerin yuvarlak yanı) tıklayın, sonra ilişkiyi seçin · Esc: iptal",
                 _ when _selectBrush => $"Seçim fırçası ({SelectBrushRadius:0} px): sol tuşla sürükleyin, altından geçtiği nesneler seçilir (Ctrl: çıkarılır) · [ ] ya da Shift+teker: boyut · Esc ya da sağ tık: fırçayı bırak",   // [fir-secim]
+                _ when _liquidBrush && LiquidBrushText.Length > 0 => $"Sıvı fırçası ({LiquidBrushText}): bir kabı ya da bir yeri tıklayın, üstüne aşağı akan bir musluk konur · Esc ya da sağ tık: fırçayı bırak",   // [fir-sivi]
                 _ when _liquidBrush => $"Sıvı fırçası: bir kabı tıklayın, %{FillLevel * 100:0} dolar · zemine ya da bir parçanın üstüne sürükleyin, {PourDepth * 1000:0} mm sıvı serilir · Esc ya da sağ tık: fırçayı bırak",   // [fir-sivi]
-                _ when _heatBrush => $"Isı fırçası ({HeatBrushC:0.#} °C): sol tuşla sürükleyin, altından geçtiği nesneler bu sıcaklıkta başlar (Ctrl: oda sıcaklığına döner) · [ ] ya da Shift+teker: boyut · Esc ya da sağ tık: fırçayı bırak",   // [fir-isi]
+                _ when _heatBrush => $"Isı fırçası ({HeatBrushText}): sol tuşla sürükleyin, altından geçtiği nesnelere boyanır (Ctrl: kaldırır) · [ ] ya da Shift+teker: boyut · Esc ya da sağ tık: fırçayı bırak",   // [fir-isi]
                 _ when _tapeBrush => $"Pist fırçası ({TapeWidth * 1000:0} mm): zemine sol tuşla çizin (yumuşatılıp bant olur) · [ ] ya da Shift+teker: genişlik · sağ: kaydır · Esc: fırçayı bırak",   // [fir-serit] [fir-ortak]
                 _ when ReadOnly => "Sol: döndür · sağ: kaydır · teker: yakınlaştır · çift tık: odakla/üstten",
                 _ => "Sol: seç/taşı (Shift: yükseklik, Alt: ızgarasız, Ctrl: seçime ekle) · boşlukta sol: döndür, Shift+sürükle: dikdörtgenle seç · sağ: kaydır · teker: yakınlaştır · çift tık: odakla/üstten"

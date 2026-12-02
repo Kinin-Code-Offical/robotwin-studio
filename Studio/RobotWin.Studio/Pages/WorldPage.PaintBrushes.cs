@@ -20,6 +20,8 @@ namespace RobotWin.Studio.Pages
     public partial class WorldPage
     {
         private static string _brushLiquid = "water";
+        private static string _liquidMode = "fill", _heatMode = "start";
+        private static double _tapFlow = 1, _tapMost = 0.5, _heatWatts = 10;
 
         private void LiquidBrushPalette()
         {
@@ -42,6 +44,25 @@ namespace RobotWin.Studio.Pages
                 if (kind.SelectedItem is ComboBoxItem { Tag: string id }) _brushLiquid = id;
             };
             Palette.Children.Add(Labeled("Sıvı", kind));
+            var mode = new Theme.Segmented(new[] { ("fill", Lang.T("Doldur")), ("source", Lang.T("Musluk")) }, _liquidMode)
+            {
+                Margin = new Thickness(0, 0, 0, 6), ToolTip = Lang.T("Doldur: kabı doldurur ya da tabaka serer · Musluk: tıklanan yerin ya da kabın üstüne akan bir kaynak koyar"),
+            };
+            mode.Changed += v =>
+            {
+                _liquidMode = v;
+                Scene.LiquidBrushText = v == "source" ? Lang.T($"musluk, {_tapFlow:0.###} L/dk") : string.Empty;
+                BuildPalette();
+            };
+            Palette.Children.Add(Labeled("Ne yapar", mode));
+            Scene.LiquidBrushText = _liquidMode == "source" ? Lang.T($"musluk, {_tapFlow:0.###} L/dk") : string.Empty;
+            if (_liquidMode == "source")
+            {
+                Palette.Children.Add(NumberField("Debi (L/dk)", _tapFlow, v => _tapFlow = Math.Max(0.001, v), 0.001, 1000, "0.###"));
+                Palette.Children.Add(NumberField("En çok (L, 0 = sınırsız)", _tapMost, v => _tapMost = Math.Max(0, v), 0, 1000, "0.###"));
+                return;
+            }
+
             Palette.Children.Add(NumberField("Kabın doluluğu (%)", Scene.FillLevel * 100, v => Scene.FillLevel = Math.Max(0.05, Math.Min(1, v / 100)), 5, 100, "0"));
             Palette.Children.Add(NumberField("Serilen tabakanın derinliği (mm)", Scene.PourDepth * 1000, v => Scene.PourDepth = Math.Max(0.001, Math.Min(0.2, v / 1000)), 1, 200, "0.#"));
         }
@@ -60,11 +81,43 @@ namespace RobotWin.Studio.Pages
                 W.Status = Scene.HeatBrushOn ? "Isı fırçası: nesnelerin üstünden sürükleyin · Esc bitirir" : "Isı fırçası bırakıldı";
             };
             Palette.Children.Add(on);
-            Palette.Children.Add(NumberField("Sıcaklık (°C)", Scene.HeatBrushC, v =>
+            var mode = new Theme.Segmented(new[] { ("start", Lang.T("Sıcaklık")), ("power", Lang.T("Kaynak")), ("hold", Lang.T("Termostat")) }, _heatMode)
             {
-                Scene.HeatBrushC = v;
-                if (Scene.HeatBrushOn) Scene.HeatBrushOn = true;   // the hint again, with the new temperature
-            }, -60, 1200, "0.#"));
+                Margin = new Thickness(0, 0, 0, 6),
+                ToolTip = Lang.T("Sıcaklık: nesne dünya başlarken bu sıcaklıktadır · Kaynak: gövdesine sürekli bu kadar watt girer · Termostat: onu bu sıcaklıkta tutar"),
+            };
+            mode.Changed += v =>
+            {
+                _heatMode = v;
+                HeatBrushLabel();
+                BuildPalette();
+            };
+            Palette.Children.Add(Labeled("Ne boyar", mode));
+            if (_heatMode is "start" or "hold")
+                Palette.Children.Add(NumberField(_heatMode == "hold" ? "Tutulan sıcaklık (°C)" : "Sıcaklık (°C)", Scene.HeatBrushC, v =>
+                {
+                    Scene.HeatBrushC = v;
+                    HeatBrushLabel();
+                }, -60, 1200, "0.#"));
+            if (_heatMode is "power" or "hold")
+                Palette.Children.Add(NumberField(_heatMode == "hold" ? "En çok güç (W, 0 = sınırsız)" : "Güç (W)", _heatWatts, v =>
+                {
+                    _heatWatts = v;
+                    HeatBrushLabel();
+                }, _heatMode == "hold" ? 0 : -10000, 10000, "0.##"));
+            HeatBrushLabel();
+        }
+
+        /// <summary>What the heat brush paints, in the scene's hint.</summary>
+        private void HeatBrushLabel()
+        {
+            Scene.HeatBrushText = _heatMode switch
+            {
+                "power" => string.Format(CultureInfo.CurrentCulture, "{0:0.##} W", _heatWatts),
+                "hold" => string.Format(CultureInfo.CurrentCulture, Lang.T("{0:0.#} °C termostat"), Scene.HeatBrushC),
+                _ => string.Format(CultureInfo.CurrentCulture, "{0:0.#} °C", Scene.HeatBrushC),
+            };
+            if (Scene.HeatBrushOn) Scene.HeatBrushOn = true;   // the hint again
         }
 
         /// <summary>[fir-sivi] A cup clicked with the brush: filled to the level, inside its wall, on its bottom.</summary>
@@ -72,6 +125,12 @@ namespace RobotWin.Studio.Pages
         {
             var world = World;
             if (world?.Find(containerId) is not { } cup) return;
+            if (_liquidMode == "source")
+            {
+                PlaceTap(cup.Pose.X, cup.Pose.Y, cup.Pose.Z + cup.SizeZ + 0.05, cup.Name);   // over the cup, pouring into it
+                return;
+            }
+
             var k = LiquidKind.Find(_brushLiquid);
             double wall = WorldPhysics.TubeWall(cup), bottom = WorldPhysics.TubeBottom(cup);
             double ri = Math.Max(0.002, Math.Min(cup.SizeX, cup.SizeY) / 2 - wall - 0.0005);
@@ -98,6 +157,12 @@ namespace RobotWin.Studio.Pages
         {
             var world = World;
             if (world == null) return;
+            if (_liquidMode == "source")
+            {
+                PlaceTap((x0 + x1) / 2, (y0 + y1) / 2, z + 0.10, null);   // 10 cm over the spot
+                return;
+            }
+
             var k = LiquidKind.Find(_brushLiquid);
             double sx = x1 - x0, sy = y1 - y0, depth = Scene.PourDepth;
             WorldObject? made = null;
@@ -112,25 +177,84 @@ namespace RobotWin.Studio.Pages
                 W.Status = string.Format(CultureInfo.CurrentCulture, Lang.T("{0:0} × {1:0} mm, {2:0.#} ml {3} serildi (çalışınca yayılır)"), sx * 1000, sy * 1000, WorldPhysics.LiquidVolume(made) * 1e6, Lang.T(k.Name));
         }
 
+        /// <summary>[fir-sivi] A tap: a small liquid body that starts empty and pours down at the flow set, up to the most set.</summary>
+        private void PlaceTap(double x, double y, double z, string? over)
+        {
+            var world = World;
+            if (world == null) return;
+            var k = LiquidKind.Find(_brushLiquid);
+            WorldObject? made = null;
+            Edit(Lang.T("Musluk kondu"), () =>
+            {
+                made = world.AddBody("box", 0.02, 0.02, 0.01, new WorldPose { X = x, Y = y, Z = z }, "PLA");
+                made.Name = world.UniqueName(Lang.T("Musluk"));
+                made.Parameters["liquid"] = k.Id;
+                made.Parameters["liquid.empty"] = "true";
+                made.Parameters["liquid.flow"] = _tapFlow.ToString("0.###", CultureInfo.InvariantCulture);
+                made.Parameters["liquid.flow.dir"] = "-z";
+                if (_tapMost > 0) made.Parameters["liquid.flow.max"] = _tapMost.ToString("0.###", CultureInfo.InvariantCulture);
+                made.MassKg = 1e-4;
+            });
+            if (made == null) return;
+            Scene.Select(made.Id);
+            W.Status = over != null
+                ? string.Format(CultureInfo.CurrentCulture, Lang.T("{0} üstüne musluk: {1:0.###} L/dk {2} (çalışınca akar)"), over, _tapFlow, Lang.T(k.Name))
+                : string.Format(CultureInfo.CurrentCulture, Lang.T("Musluk: {0:0.###} L/dk {1} (çalışınca akar)"), _tapFlow, Lang.T(k.Name));
+        }
+
         /// <summary>[fir-isi] A stroke of the heat brush: the objects it passed start at its temperature (or the room's, with Ctrl).</summary>
         private void OnHeatPainted(IReadOnlyList<string> ids, bool remove)
         {
             var world = World;
             if (world == null) return;
-            var objects = ids.Select(world.Find).Where(o => o != null).Cast<WorldObject>().ToList();
+            var objects = ids.Select(world.Find).Where(o => o != null && o!.Kind != WorldObjectKind.Empty).Cast<WorldObject>().ToList();
             if (objects.Count == 0) return;
-            string c = Scene.HeatBrushC.ToString("0.###", CultureInfo.InvariantCulture);
-            Edit(remove ? "Başlangıç sıcaklığı kaldırıldı" : "Başlangıç sıcaklığı boyandı", () =>
+            string c = Scene.HeatBrushC.ToString("0.###", CultureInfo.InvariantCulture), w = _heatWatts.ToString("0.###", CultureInfo.InvariantCulture);
+            if (_heatMode != "start") objects = objects.Where(o => !WorldPhysics.IsLiquid(o)).ToList();   // a liquid's heat is its own node
+            if (objects.Count == 0) return;
+            string undo = _heatMode switch
+            {
+                "power" => remove ? "Isı kaynağı kaldırıldı" : "Isı kaynağı boyandı",
+                "hold" => remove ? "Termostat kaldırıldı" : "Termostat boyandı",
+                _ => remove ? "Başlangıç sıcaklığı kaldırıldı" : "Başlangıç sıcaklığı boyandı",
+            };
+            Edit(undo, () =>
             {
                 foreach (var o in objects)
                 {
-                    if (remove) o.Parameters.Remove("temperature");
-                    else o.Parameters["temperature"] = c;
+                    switch (_heatMode)
+                    {
+                        case "power":
+                            if (remove) o.Parameters.Remove("heat.w");
+                            else o.Parameters["heat.w"] = w;
+                            break;
+                        case "hold":
+                            if (remove)
+                            {
+                                o.Parameters.Remove("heat.hold");
+                                continue;
+                            }
+
+                            o.Parameters["heat.hold"] = c;
+                            if (_heatWatts > 0) o.Parameters["heat.w"] = w;
+                            else o.Parameters.Remove("heat.w");
+                            break;
+                        default:
+                            if (remove) o.Parameters.Remove("temperature");
+                            else o.Parameters["temperature"] = c;
+                            break;
+                    }
                 }
             });
-            W.Status = remove
-                ? string.Format(CultureInfo.CurrentCulture, Lang.T("{0} nesne oda sıcaklığında başlar"), objects.Count)
-                : string.Format(CultureInfo.CurrentCulture, Lang.T("{0} nesne {1:0.#} °C'de başlar"), objects.Count, Scene.HeatBrushC);
+            W.Status = _heatMode switch
+            {
+                "power" => remove ? string.Format(CultureInfo.CurrentCulture, Lang.T("{0} nesnenin ısı kaynağı kaldırıldı"), objects.Count)
+                    : string.Format(CultureInfo.CurrentCulture, Lang.T("{0} nesneye {1:0.##} W ısı kaynağı"), objects.Count, _heatWatts),
+                "hold" => remove ? string.Format(CultureInfo.CurrentCulture, Lang.T("{0} nesnenin termostatı kaldırıldı"), objects.Count)
+                    : string.Format(CultureInfo.CurrentCulture, Lang.T("{0} nesne {1:0.#} °C'de tutulur"), objects.Count, Scene.HeatBrushC),
+                _ => remove ? string.Format(CultureInfo.CurrentCulture, Lang.T("{0} nesne oda sıcaklığında başlar"), objects.Count)
+                    : string.Format(CultureInfo.CurrentCulture, Lang.T("{0} nesne {1:0.#} °C'de başlar"), objects.Count, Scene.HeatBrushC),
+            };
         }
 
         /// <summary>[snapshot] --fault liquid-brush: an empty glass filled by the brush and a layer poured beside it.</summary>
@@ -148,9 +272,11 @@ namespace RobotWin.Studio.Pages
         public void SnapshotHeatBrush() => Dispatcher.BeginInvoke(new Action(() =>
         {
             Scene.HeatBrushOn = true;
-            var under = Scene.ObjectsAcross(0.1, 0.3, 0.9, 0.8);
+            var under = Scene.ObjectsAcross(0.1, 0.3, 0.9, 0.8).Where(id => World?.Find(id) != null).ToList();   // the scene may still show the world before
             if (under.Count == 0 && World != null) under = World.Objects.Select(o => o.Id).ToList();   // a view whose objects lie off the stroke
             OnHeatPainted(under, false);
-        }), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+            if (under.Count > 0) Scene.Select(under[0]);   // its Heat card in the inspector
+            BuildInspector();
+        }), System.Windows.Threading.DispatcherPriority.Background);   // before the picture is taken
     }
 }

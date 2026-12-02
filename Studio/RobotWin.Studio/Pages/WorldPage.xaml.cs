@@ -1228,6 +1228,7 @@ namespace RobotWin.Studio.Pages
             if (WorldPhysics.IsLiquid(o))
             {
                 LiquidSection(world, o);   // [liquid] Pages/WorldPage.Liquids.cs
+                HeatSection(world, o);   // [fir-isi] a liquid's starting temperature
                 return;
             }
 
@@ -1306,6 +1307,7 @@ namespace RobotWin.Studio.Pages
             RadioSection(world, o);   // [radio] controller pairing, USB plug, IR keys, ESP32 radio
             GasSection(world, o);   // [gas] contents, nozzle, valve, grain, burst pressure, live readout (Pages/WorldPage.Gas.cs)
             if (!IsSwitchPart(o)) LaunchSection(world, o);   // [launch] parachute
+            HeatSection(world, o);   // [fir-isi] starting temperature, heat source, thermostat (Pages/WorldPage.HeatSource.cs)
             ConstantForceSection(o);   // [cforce] Unity's Constant Force (Pages/WorldPage.ConstantForce.cs)
             TriggerSection(o);   // [trigger] Unity's Is Trigger (Pages/WorldPage.Trigger.cs)
             FlexibleSection(o);   // [flex] a beam that bends (Pages/WorldPage.Flex.cs)
@@ -2457,6 +2459,8 @@ namespace RobotWin.Studio.Pages
             UpdateFlexLive();   // [flex]
             UpdateHingeLive();   // [canli-mentese]
             UpdateHeatLinksLive();   // [baglantilar]
+            UpdateHeatSourceLive();   // [fir-isi]
+            UpdateLiquidSourceLive();   // [fir-sivi]
             UpdateCellLive();   // [arm]
             UpdateArmLive();   // [kin]
             UpdateVehicleLive();   // [mobile]

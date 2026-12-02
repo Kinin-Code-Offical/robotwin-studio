@@ -31,6 +31,12 @@ namespace RobotWin.Studio.World
         /// <summary>The heat brush's radius on screen (px).</summary>
         public double HeatBrushRadius { get; set; } = 40;
 
+        /// <summary>What the heat brush paints, as the hint says it ("80 °C", "10 W", "50 °C termostat").</summary>
+        public string HeatBrushText { get; set; } = "80 °C";
+
+        /// <summary>The liquid brush's mode as the hint says it (empty: filling and pouring).</summary>
+        public string LiquidBrushText { get; set; } = string.Empty;
+
         /// <summary>The temperature the heat brush paints (°C).</summary>
         public double HeatBrushC { get; set; } = 80;
 
