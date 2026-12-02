@@ -292,7 +292,8 @@ namespace RobotTwin.CoreSim.Sandbox
             var (axis, centres, lengths) = FlexLayout(size, n);
             double length = axis == 0 ? size.X : axis == 1 ? size.Y : size.Z, l = length / n;
             var (eiA, eiB, gj, perMetre, axisA, axisB) = FlexSection(o, size, mass);
-            double zeta = Math.Max(0, Math.Min(1, Param(o, FlexDampingKey, 0.02)));
+            // [d2-9] its own material's damping unless set: ζ = η/2 (steel 0.0003, PLA 0.015, rubber 0.05)
+            double zeta = Math.Max(0, Math.Min(1, Param(o, FlexDampingKey, StructuralMaterial.LossFactorOf(o.Material) / 2)));
             // stiffness-proportional damping tuned at each motion's first cantilever mode (β₁L = 1.875; torsion π/2)
             double Omega(double stiffness, double inertiaPerMetre) => Math.Sqrt(stiffness / Math.Max(1e-12, inertiaPerMetre)) / (length * length);
             double wA = 1.875 * 1.875 * Omega(eiA, perMetre), wB = 1.875 * 1.875 * Omega(eiB, perMetre);

@@ -3086,9 +3086,10 @@ asamalar:
     ayrinti: Sürtünme ve sekme malzeme çiftinden geliyor. Temas deformasyonu (temas alanı) yok; esnek gövde sönümü malzemeden değil, varsayılan 0,02.
     alan: Fizik
     oncelik: P2
-    durum: kismen
+    durum: bitti
     dis: '2.9'
-    kanit: 02-mekanik.md:144, :154; 08-esnek-govdeler.md:15
+    kanit: 02-mekanik.md:144, :154; 08-esnek-govdeler.md:15; HertzImpactTests; MaterialDampingTests
+    not: '2 Aralık, bitti (Side chat): yuvarlak gövdenin darbesi Hertz temasıyla (iki malzemenin E ve ν''sinden: 20 mm çelik bilye 0,5 m''den çeliğe 56,2 µs''de 6731 N, kuram 6738 N; kauçuk 42 N, 1255 µs); esnek gövde sönümü malzemesinin kayıp katsayısından (ζ = η/2: çelik 0,0003, PLA 0,015, kauçuk 0,05) modelin kendi sönümünün (1 ms adımda 18 Hz''de 0,0095–0,010) üstüne. Sınır: düz yüze düz değmede Hertz yok (doğrusal yay); metal esnek parça modelin kendi sönümüyle gerçekten yaklaşık otuz kat hızlı söner.'
   - id: d2-10
     baslik: Esnek gövdelerin katı cisimlerle etkileşimi
     ayrinti: Parçalar katı gibi çarpışıyor, temasta alt adım inceliyor; cetvele düşen bilye ve blok testli. Mesnet, kavrama ve sürtünmeli temas sınanmadı.

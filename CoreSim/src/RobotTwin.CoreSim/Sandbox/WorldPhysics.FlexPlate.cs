@@ -129,7 +129,7 @@ namespace RobotTwin.CoreSim.Sandbox
             double kd = nu * d / (4 * c2 * s2);                     // each diagonal family's energy coefficient
             double kU = d / 2 - 2 * c2 * c2 * kd, kV = d / 2 - 2 * s2 * s2 * kd;
             double tw = Math.Max(0, d * (1 - 3 * nu) / 2);          // each side's twist
-            double zeta = Math.Max(0, Math.Min(1, Param(o, FlexDampingKey, 0.02)));
+            double zeta = Math.Max(0, Math.Min(1, Param(o, FlexDampingKey, StructuralMaterial.LossFactorOf(o.Material) / 2)));   // [d2-9] its material's
             double rhoH = mass / (p.Lu * p.Lv);
             // stiffness-proportional damping tuned at the cantilever plate's first mode (λ² ≈ 3.5 on the long side)
             double w1 = 3.5 / (p.Lu * p.Lu) * Math.Sqrt(d / Math.Max(1e-12, rhoH));

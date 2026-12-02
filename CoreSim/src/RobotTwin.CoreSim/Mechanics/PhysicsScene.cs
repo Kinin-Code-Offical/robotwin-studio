@@ -2186,6 +2186,11 @@ namespace RobotTwin.CoreSim.Mechanics
                 {
                     double tau = Math.Max(h, Math.PI * Math.Sqrt(c.MassN / c.Stiff));
                     double force = c.Pn / tau;
+                    if (c.RollR > 0 && Hertz(c, -c.Vn0) is { } hz)
+                    {
+                        tau = hz.Duration;   // [d2-9] a round body's blow as Hertz's contact gives it
+                        force = hz.Peak;
+                    }
                     var at = _state[c.SA].X + c.RA;
                     var other = c.B >= 0 ? Bodies[c.B] : null;
                     Record(Bodies[c.A], force, at, -c.Vn0, c.MassN, tau, other);
@@ -2252,6 +2257,31 @@ namespace RobotTwin.CoreSim.Mechanics
 
         /// <summary>What a body hit, for the event text: the object's name, the body id, or the ground.</summary>
         private static string HitName(SceneBody? other) => other == null ? "zemin" : other.Tag is RobotTwin.CoreSim.Sandbox.WorldObject o ? o.Name : other.Id;
+
+        /// <summary>
+        /// [d2-9] A round body's blow on another (or the floor) as Hertz's elastic contact gives it: the contact flattens by
+        /// δ = (15·m·v² / (16·E*·√R))^⅖, presses at most (4/3)·E*·√R·δ^(3/2) and lasts 2.87·(m² / (R·E*²·v))^⅕, E* the two
+        /// materials' 1/((1 − ν₁²)/E₁ + (1 − ν₂²)/E₂) (the floor as concrete: 30 GPa, 0.2), R the round body's radius at the
+        /// contact. A 20 mm steel ball dropped 0.5 m on steel presses 6.7 kN for 56 µs. Null when the materials are unknown.
+        /// </summary>
+        private (double Peak, double Duration)? Hertz(in Contact c, double v)
+        {
+            if (!(v > 0) || !(c.MassN > 0)) return null;
+            static (double E, double Nu) Elastic(SceneBody? b)
+            {
+                if (b == null) return (30e9, 0.2);
+                var m = RobotTwin.CoreSim.Analysis.Fem.StructuralMaterial.For(b.Material);
+                return (m.E, m.Nu);
+            }
+
+            var (e1, n1) = Elastic(Bodies[c.A]);
+            var (e2, n2) = Elastic(c.B >= 0 ? Bodies[c.B] : null);
+            double es = 1 / ((1 - n1 * n1) / e1 + (1 - n2 * n2) / e2), r = c.RollR, m = c.MassN;
+            double delta = Math.Pow(15 * m * v * v / (16 * es * Math.Sqrt(r)), 0.4);
+            double peak = 4.0 / 3 * es * Math.Sqrt(r) * Math.Pow(delta, 1.5);
+            double duration = 2.868 * Math.Pow(m * m / (r * es * es * v), 0.2);
+            return double.IsFinite(peak) && double.IsFinite(duration) ? (peak, duration) : null;
+        }
 
         private void Record(SceneBody b, double force, Vec3 point, double speed, double mass, double duration, SceneBody? other = null)
         {

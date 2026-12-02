@@ -171,6 +171,34 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         /// <summary>Material for a world object material name (Turkish or ASCII spelling); PLA when unknown.</summary>
         public static StructuralMaterial For(string? name) => Table.TryGetValue(Key(name), out var m) ? m.Clone() : Table["PLA"].Clone();
 
+        /// <summary>
+        /// [d2-9] Its loss factor η, the share of a vibration's energy it turns to heat each radian (2π·η a cycle): its own
+        /// internal friction, the damping ratio η/2 a flexible body of it rings down with. Typical room-temperature values
+        /// (Cremer, Heckl and Petersson, Structure-Borne Sound; Beranek and Vér, Noise and Vibration Control): metals 0.0002–0.002,
+        /// glass 0.002, wood 0.01, polymers 0.02–0.05, rubber 0.1.
+        /// </summary>
+        public static double LossFactorOf(string? name) => Key(name) switch
+        {
+            "ÇELİK" => 0.0006,
+            "İNVAR" => 0.0006,
+            "ALÜMİNYUM" => 0.0005,
+            "PİRİNÇ" => 0.001,
+            "BAKIR" => 0.002,
+            "ÇİNKO" => 0.003,
+            "KURŞUN" => 0.02,
+            "CAM" => 0.002,
+            "KARBON" => 0.004,
+            "FR4" => 0.015,
+            "AHŞAP" or "BALSA" or "KONTRPLAK" => 0.01,
+            "MDF" or "KARTON" => 0.02,
+            "AKRİLİK" => 0.03,
+            "POM" => 0.02,
+            "PP" => 0.04,
+            "PET" => 0.02,
+            "KAUÇUK" => 0.1,
+            _ => 0.03   // PLA, ABS, PETG and printed plastics
+        };
+
         /// <summary>[mesh-bolge] Whether the table knows the name (or one of its spellings), rather than falling back to PLA.</summary>
         public static bool IsKnown(string? name) => !string.IsNullOrWhiteSpace(name) && Table.ContainsKey(Key(name));
 
