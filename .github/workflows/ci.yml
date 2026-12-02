@@ -195,9 +195,14 @@ jobs:
       - name: Build
         run: dotnet build RobotWinStudio.sln -c Release --no-restore
 
+      # [d10-11] An independent STEP kernel for RealStepTests: gmsh's own Open CASCADE build, from PyPI.
+      - name: Independent STEP reader (gmsh)
+        run: python -m pip install --quiet gmsh==4.13.1
+
       - name: Test
         env:
           ROBOTWIN_VALIDATION_DIR: ${{ github.workspace }}/validation-records   # [d21-1b] the validation page's rows, as the tests measured them
+          RW_STEP_PYTHON: python   # [d10-11] tools/step/step_reference.py with gmsh
         run: dotnet test RobotWinStudio.sln -c Release --no-build --verbosity normal
 
       - name: The validation page's numbers are the tests' own (docs rows marked <!--v:id-->)

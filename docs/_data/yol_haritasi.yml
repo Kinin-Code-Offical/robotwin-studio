@@ -3381,10 +3381,10 @@ asamalar:
     ayrinti: STL/OBJ/PLY gidiş-dönüş ve URDF içe aktarma testli; STEP testi dar (10.1); dış araçla (FreeCAD, check_urdf) otomatik karşılaştırma yok.
     alan: CAD
     oncelik: P2
-    durum: kismen
+    durum: bitti
     dis: '10.11'
-    kanit: CoreSim/tests/RobotTwin.CoreSim.Tests/MeshTests.cs:534,585,653; UrdfImportTests.cs; OcctBridgeTests.cs
-    not: '2 Aralık (Tester): URDF''nin bağımsız karşılaştırması CI''nin ros2 işinde: ROS''un kendi xacro''su fikstürleri açıyor, urdfdom''un ayrıştırıcısı okuyor (tools/ros/urdf_reference.py), RealUrdfTests RobotWin''in okuduğunu bağlantı, kütle, geometri, eklem türü, ebeveyn, çocuk, köken, eksen, sınır ve mimic olarak onunla karşılaştırıyor; ilk koşuda üç fikstür (rw_arm4''ün xacro''su dahil) bire bir aynı: 4/3, 7/6, 8/7 bağlantı/eklem. Kalan: STEP''in bağımsız bir okuyucuyla karşılaştırılması.'
+    kanit: CoreSim/tests/RobotTwin.CoreSim.Tests/RealStepTests.cs; RealUrdfTests.cs; MeshTests.cs:534,585,653; OcctBridgeTests.cs
+    not: '2 Aralık (Tester): URDF ve STEP bağımsız araçlarla karşılaştırılıyor. URDF: CI''nin ros2 işinde ROS''un xacro''su fikstürleri açıyor, urdfdom okuyor (tools/ros/urdf_reference.py); RealUrdfTests bağlantı, kütle, geometri ve eklemleri karşılaştırıyor, üç fikstür bire bir aynı. STEP: gmsh''in kendi Open CASCADE çekirdeği (tools/step/step_reference.py, RealStepTests, CI''nin Windows işi): gmsh''in yazdığı kutu, silindir, küre, delikli plaka ve kenarları yuvarlatılmış blok RobotWin''de gmsh''in hacmi ve kutusuyla okunuyor (düzlemde tam, eğride ağın sapması kadar: -0,40 … +0,06 %); RobotWin''in yazdığı yedi dosya (kendi kutusu, vida fikstürü, okunan şekiller) gmsh''te birer katı, hacim 1e-6, kutu 0,1 µm içinde.'
   - id: d11-7
     baslik: Saydam ve yansıtıcı yüzeylerde optik sensör davranışı
     ayrinti: 'IR sensörde parlak yüzey yansıması, LiDAR''da yansıtmaya bağlı menzil var. LiDAR ve menzil ışını ilk yüzeyde durur: cam ve ayna yok.'
