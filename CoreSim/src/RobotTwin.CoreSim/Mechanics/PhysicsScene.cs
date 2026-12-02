@@ -468,6 +468,7 @@ namespace RobotTwin.CoreSim.Mechanics
             public double Pn, Pt1, Pt2, Pr1, Pr2, MaxPn;
             public double Mu, E, Crr, RollR, Stiff, Vn0;
             public Vec3 Dv0, Dw0;   // [contact-heat] the contact point's relative velocity and spin as the solve starts
+            public double Vb0;   // [contact-heat] its approach before the substep's forces (a resting contact's is nought)
             public bool Rolling;
             public long Key;
             public double Ps, MassS, SpinR; // [phys] torsional (spin) friction
@@ -1072,7 +1073,7 @@ namespace RobotTwin.CoreSim.Mechanics
             }
 
             IntegrateWeldPositions(h);   // [weld]
-            MeterForces(count);   // [cf-enerji-defteri] the work of what pushed the bodies: force × how far they went
+            MeterForces(count, h);   // [cf-enerji-defteri] the work of what pushed the bodies: force × how far they went
             PhaseTimes.Integrate += Lap();
 
             TurnJointArms();   // [solver] the relaxation solves where the anchors are now
@@ -1820,6 +1821,7 @@ namespace RobotTwin.CoreSim.Mechanics
             c.E = props.Restitution;
             c.Vn0 = vn;
             c.Dv0 = dv;
+            c.Vb0 = dv0.Dot(n);
             c.Dw0 = sa.W - (b >= 0 ? _state[b].W : Vec3.Zero);
             c.Crr = props.RollingResistance;
             c.RollR = rollRadius;
@@ -2104,6 +2106,9 @@ namespace RobotTwin.CoreSim.Mechanics
             var spin = impact ? (dw + c.Dw0) * 0.5 : dw;
             double q = -(c.Pt1 * slip.Dot(c.T1) + c.Pt2 * slip.Dot(c.T2));
             if (impact) q -= c.Pn * (c.Vn0 + dv.Dot(c.N)) / 2;
+            // under the impact's threshold the approach it stops is heat too (a faceted wheel's rollers striking the floor
+            // as it rolls): as it was before the substep's own forces, so a body at rest makes none of the step's gravity kick
+            else if (c.Vb0 < 0) q -= c.Pn * c.Vb0 / 2;
             q -= c.Pr1 * spin.Dot(c.T1) + c.Pr2 * spin.Dot(c.T2) + c.Ps * spin.Dot(c.N);
             MeterSurface(c);
             if (!(q > 0) || !double.IsFinite(q)) return;

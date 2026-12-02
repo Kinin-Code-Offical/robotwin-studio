@@ -89,6 +89,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The energy ledger read a fast turn short and missed a faceted wheel's small impacts (from the new templates):** a body's turn was read from its orientation (2·dq.xyz), which falls short of ω·h as the turn grows: a 65 mm prop at 2650 rad/s turns 1.32 rad in a 0.5 ms substep, and its drag torque's work read 16 % low against its motor's drive row (the prop stand 1.8 % short). Its travel and turn are its velocity and spin over the substep now, as the rows count them. A contact's approach under the impact's threshold, stopped, is heat too, as it was before the substep's forces, so a body at rest makes none: a mecanum wheel's rollers striking the floor took 1.4 % of the motion unbooked, 0.65 % now. Every example world closes within 1 % with no exception.
 - An HC-SR04 heated nothing (the energy ledger, on the sonar template): the 15 mA it draws, its ECHO output's 50 Ω and its TRIG input are its heat now (it reports `P`), 75 mW on 5 V; the template's electrical books were short by all the cell gave.
 - Headless, a robot cell's parts collide as the app's models do. The pallet, fence, pedestal, light curtain and PLC were all the 30 × 20 × 12 mm stand-in body, so the factory cell's arm stacked its cartons through the pallet onto the floor.
 - `circuit.part` (and every call that names a world's part) finds an object whose name has a space in it: "Emniyet rölesi" was looked for as an object called "Emniyet".

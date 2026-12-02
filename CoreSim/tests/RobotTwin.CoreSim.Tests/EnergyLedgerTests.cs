@@ -208,17 +208,6 @@ namespace RobotTwin.CoreSim.Tests
             return data;
         }
 
-        /// <summary>
-        /// Worlds whose books stay open for a known reason, and how far. A rotor spinning fast in a hinge (a coreless motor's
-        /// 65 mm prop, a TT motor's mecanum wheel) loses part of its spin to the soft step's damping in the hinge, which no
-        /// meter sees (0.12's f-eklem-sonum): the prop stand 1.8 % at the app's 0.5 ms substep, 0.09 % at 0.1 ms.
-        /// </summary>
-        private static readonly System.Collections.Generic.Dictionary<string, double> Open = new System.Collections.Generic.Dictionary<string, double>
-        {
-            ["prop-stand"] = 0.025,
-            ["mecanum"] = 0.02,
-        };
-
         [Theory]
         [MemberData(nameof(Worlds))]
         public void EveryExampleWorldClosesItsBooksInTenSeconds(string name)
@@ -229,7 +218,7 @@ namespace RobotTwin.CoreSim.Tests
             p.Energy.Reset();
             p.EnergyBalance();
             r.Step(10);
-            double total = p.Energy.TotalFlow, bound = Math.Max((Open.TryGetValue(name, out double share) ? share : 0.01) * total, 0.01);
+            double total = p.Energy.TotalFlow, bound = Math.Max(0.01 * total, 0.01);
             foreach (var l in p.EnergyBalance())
             {
                 if (l.In == 0 && l.Out == 0 && l.Unaccounted == 0) continue;

@@ -99,15 +99,18 @@ namespace RobotTwin.CoreSim.Mechanics
         }
 
         /// <summary>After the positions: how far each body went and turned, and the work of the scene's metered forces and joint motors.</summary>
-        private void MeterForces(int count)
+        private void MeterForces(int count, double h)
         {
             for (int i = 0; i < count; i++)
             {
                 if (!_metered[i]) continue;
                 var b = Bodies[i];
-                var travel = b.Position - _mx0[i];
-                var dq = b.Orientation * _mq0[i].Conjugate;
-                var turn = new Vec3(dq.X, dq.Y, dq.Z) * (dq.W < 0 ? -2.0 : 2.0);   // the small turn's rotation vector
+                // How far it went and turned in the substep: its velocity and spin over the step, as the joints' rows count it
+                // (RowTravel) and as its kinetic energy changes with them. Its turn read from its orientation (2·dq.xyz) fell
+                // short of ω·h as a turn grew: a 65 mm prop at 2650 rad/s turns 1.32 rad in a 0.5 ms substep, and its drag
+                // torque's work read 16 % low against the motor's drive row (the prop stand's books were 1.8 % short).
+                var travel = b.Velocity * h;
+                var turn = b.AngularVelocity * h;
                 _mTravel[i] = travel;
                 _mTurn[i] = turn;
                 b.ForceTravel += travel;
