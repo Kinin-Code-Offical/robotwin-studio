@@ -124,6 +124,7 @@ namespace RobotTwin.CoreSim.Tests
             double a = (b.Velocity.Length - v0) / 0.5;
             var pair = Materials.Pair("wood", "wood");
             double expected = G * (Math.Sin(angle) - pair.KineticFriction * Math.Cos(angle));
+            ValidationRecord.Row("mech.slope-slide", expected, a, "m/s²", 3);   // [d21-1b]
             Rel(expected, a, 0.02, "acceleration down the slope");
         }
 
@@ -156,6 +157,7 @@ namespace RobotTwin.CoreSim.Tests
                 if (bounced) apex = Math.Max(apex, b.Position.Z - r);
             });
             _out.WriteLine($"e = {e}, apex {apex:F4} m (expected {e * e * h0:F4})");
+            ValidationRecord.Row("mech.bounce", e * e * h0, apex, "m", 4);   // [d21-1b]
             Rel(e * e * h0, apex, 0.05, "rebound height");
         }
 
@@ -313,6 +315,10 @@ namespace RobotTwin.CoreSim.Tests
             double measured = (lastCross - firstCross) / (crossings - 1);
             double e1 = s.KineticEnergy() + s.PotentialEnergy();
             _out.WriteLine($"T = {measured:F5} s (analytic {period:F5}), energy drift {(e1 - e0) / (m * G * len / 2 * amp * amp / 2):P2} of the swing energy");
+            ValidationRecord.Row("mech.hinge-pendulum", period, measured, "s", 5, 3);   // [d21-1b]
+            double drift = (e1 - e0) / (m * G * len / 2 * amp * amp / 2) * 100;
+            ValidationRecord.Cells("mech.pendulum-energy", ValidationRecord.Cell.Of("0"), new ValidationRecord.Cell(drift, "+0.00", "", true),
+                new ValidationRecord.Cell(drift, "+0.00", "", true), new ValidationRecord.Cell(drift, "+0.00", "", true));
             Rel(period, measured, 0.005, "period");
             Assert.True(Math.Abs(e1 - e0) < 0.03 * (m * G * len / 2 * (1 - Math.Cos(amp))), "energy conserved within 3 % of the swing energy");
             Assert.True(hinge.WorldAnchor.Z > 1.0 - 1e-4 && Math.Abs(hinge.WorldAnchor.X) < 1e-4, "pivot stays put");
@@ -336,6 +342,7 @@ namespace RobotTwin.CoreSim.Tests
             double theta = 0;
             for (int i = 0; i < 20; i++) theta = m * G * len / 2 * Math.Cos(theta) / kp;
             _out.WriteLine($"sag {j.Angle * 180 / Math.PI:F3}° (analytic {theta * 180 / Math.PI:F3}°), drive {j.DriveTorque:F4} N·m");
+            ValidationRecord.Row("mech.p-sag", theta * 180 / Math.PI, j.Angle * 180 / Math.PI, "°", 3);   // [d21-1b]
             Rel(theta, j.Angle, 0.01, "sag");
             Rel(m * G * len / 2 * Math.Cos(theta), -j.DriveTorque, 0.01, "holding torque");
         }
@@ -478,6 +485,7 @@ namespace RobotTwin.CoreSim.Tests
             double expected = (2 * tau / r - crr * mTotal * G) / (mTotal + 4 * iw / (r * r));
             double heading = Math.Abs(chassis.Orientation.ToEuler().Yaw);
             _out.WriteLine($"a = {a:F4} m/s² (analytic {expected:F4}), heading drift {heading * 180 / Math.PI:F3}°, lateral {chassis.Position.Y - p0.Y:E2} m");
+            ValidationRecord.Row("mech.car-torque", expected, a, "m/s²", 4);   // [d21-1b]
             Rel(expected, a, 0.05, "car acceleration");
             Assert.True(heading < 0.5 * Math.PI / 180, "drives straight");
             Assert.True(Math.Abs(chassis.Position.Y - p0.Y) < 2e-3);

@@ -118,7 +118,12 @@ jobs:
         run: dotnet build RobotWinStudio.sln -c Release --no-restore
 
       - name: Test
+        env:
+          ROBOTWIN_VALIDATION_DIR: ${{ github.workspace }}/validation-records   # [d21-1b] the validation page's rows, as the tests measured them
         run: dotnet test RobotWinStudio.sln -c Release --no-build --verbosity normal
+
+      - name: The validation page's numbers are the tests' own (docs rows marked <!--v:id-->)
+        run: python tools/scripts/validation_tables.py --check validation-records
 
       - name: Self-test (examples, simulation, PCB, DRC)
         shell: pwsh

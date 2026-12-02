@@ -8,7 +8,7 @@ RobotWin Studio'daki her çözücü, sonucu bilinen problemlerle sınanır: anal
 - **Bağıl hata:** aynı farkın referansa oranı (ya da testin kendi ölçüsü).
 - **Kabul sınırı:** testin izin verdiği en büyük hata.
 - **Test, kaynak, başlangıç koşulları ve geçerlilik aralığı:** her bölümün sonunda. Satırlardaki sayılar (kütle, açı, Reynolds sayısı, devre değerleri) testin başlangıç koşullarıdır.
-- **Sürüm:** tablolar RobotWin Studio 1.7.0'dan sonraki ana dalın test paketinden (28 Kasım 2026); bir sayı değişirse testin kendisi de değişmiştir.
+- **Sürüm:** tablolar RobotWin Studio 1.7.0'dan sonraki ana dalın test paketinden (28 Kasım 2026); bir sayı değişirse testin kendisi de değişmiştir. Mekanik tablosunun ilk satırları, kütle oranı tablosu ve boyut tablosu doğrudan testlerin çıktısıdır: test sayısını yazar, CI sayfanın başka bir şey söylediği her satırda başarısız olur (`tools/scripts/validation_tables.py`).
 
 Testleri kendiniz çalıştırmak için: `dotnet test RobotWinStudio.sln`. Her test ölçtüğü değeri çıktısına yazar. Uygulamada bu bölüm komut paletinden (**Doğrulama raporu**) ve parçanın statik analizindeki güvenilirlik bölümünden açılır.
 
@@ -39,13 +39,13 @@ Her özellik üç durumdan birindedir. **Doğrulandı:** sonucu bilinen probleml
 
 | Ölçüm | Teori / referans | Simülasyon | Mutlak hata | Bağıl hata | Kabul sınırı |
 | --- | --- | --- | --- | --- | --- |
-| Menteşeli fiziksel sarkaç periyodu | 0,89769 s | 0,89767 s | −0,00002 s | −0,002 % | ±0,5 % |
+| <!--v:mech.hinge-pendulum-->Menteşeli fiziksel sarkaç periyodu | 0,89769 s | 0,89767 s | −0,00003 s | −0,003 % | ±0,5 % |
 | Sarkaç şablonu periyodu (28°, büyük genlik düzeltmeli) | 1,1069 s | 1,1073 s | +0,0004 s | +0,04 % | ±1 % |
-| Sarkaç enerjisinin korunması | 0 | −0,80 % | −0,80 % | −0,80 % | ±3 % |
-| Sekme yüksekliği e²·h | 0,4232 m | 0,4226 m | −0,0006 m | −0,14 % | ±5 % |
-| Sabit torkla araba ivmesi | 0,9714 m/s² | 0,9715 m/s² | +0,0001 m/s² | +0,01 % | ±5 % |
+| <!--v:mech.pendulum-energy-->Sarkaç enerjisinin korunması | 0 | −0,75 % | −0,75 % | −0,75 % | ±3 % |
+| <!--v:mech.bounce-->Sekme yüksekliği e²·h | 0,4232 m | 0,4226 m | −0,0006 m | −0,15 % | ±5 % |
+| <!--v:mech.car-torque-->Sabit torkla araba ivmesi | 0,9714 m/s² | 0,9714 m/s² | 0 m/s² | ≈0 % | ±5 % |
 | Eğimde kayma ivmesi | 2,894 m/s² | 2,894 m/s² | 0 m/s² | ≈0 % | ±5 % |
-| P-kontrollü kolun sarkması | 1,405° | 1,405° | 0° | ≈0 % | ±1 % |
+| <!--v:mech.p-sag-->P-kontrollü kolun sarkması | 1,405° | 1,405° | 0° | ≈0 % | ±1 % |
 | Kaynağın taşıdığı ağırlık (0,5 kg) | 4,905 N | 4,905 N | 0 N | ≈0 % | ±2 % |
 | Kaynakta eğilme momenti | 0,1962 N·m | 0,196 N·m | −0,0002 N·m | −0,1 % | ±5 % |
 | Serbest dönen kaynaklı grup, açısal momentum | korunur | −1,10 % | — | −1,10 % | ±1,5 % |
@@ -195,15 +195,17 @@ Katı temasların kütle oranı sınırı (`ModelLimitTests`): 5 cm'lik, 1 kg'l�
 
 | Alttaki / üstteki kütle | En derin temas | Uyarı |
 | --- | --- | --- |
-| 1 : 1 | 0,002 mm | yok |
-| 1 : 10 | 0,058 mm | yok |
-| 1 : 100 | 0,66 mm | yok |
-| 1 : 1000 | 5,6 mm | var |
-| 1 : 10 000 | 43 mm | var |
+| <!--v:limit.mass-ratio-1-->1 : 1 | 0,002 mm | yok |
+| <!--v:limit.mass-ratio-10-->1 : 10 | 0,058 mm | yok |
+| <!--v:limit.mass-ratio-100-->1 : 100 | 0,66 mm | yok |
+| <!--v:limit.mass-ratio-1000-->1 : 1000 | 5,6 mm | var |
+| <!--v:limit.mass-ratio-10000-->1 : 10 000 | 43 mm | var |
 
 Ardışık itme yükü hafif cismin içinden taşıyamaz, hafif cisim zemine gömülür. Eklem zincirleri tek sistem çözüldüğü için hafif halkalardan asılı ağır yükte bu sınır yoktur ([Mekanik](../fizik/02-mekanik.md)). 44 hazır dünyadan yalnız Z ekseni uyarı verir: taşıyıcısı vida milinin üstüne 1,2 mm basar, milin yatağı 1,5 mm açılır.
 
 Başsız kamera (`ModelLimitTests`, `ApiVisionTests`): ışın izleyerek çizer, düz renk ve tek ışıkla; doku ve yansıma yoktur, cisimleri uygulamanın modelleri değil çekirdeğin gövdeleridir. 1 m yükseklikten 73° eğik bakan 320 × 240 nokta bulutunun zemine uzaklığı en çok 0,000 mm'dir (1,5 m'ye kadar), bir kare 24 ms sürer.
+
+Serbest uçuşta yarı örtük Euler adımı enerjiyi saniyede ½·m·g²·h kadar geride bırakır (0,5 ms'de kilogram başına 24 mJ/s); yumuşak sekmeler bunu geri kazandırmaz, bu yüzden 25 mm'den düşen tek bir 1 kg'lık kutu enerji defterinde %1,8 açık bırakır. Bu, temasların değil tümleştiricinin payıdır.
 
 Hızlı dönen bir rotor, dinamik dengesizse, miline göre yuvarlak değilse ya da milinde eğikse, dönen yatak yükünü serbest bir çerçeveye aktarmaz: çerçeve onunla sarsılmaz ve açısal momentum bir turda ortalaması sıfır salınır (2000 rad/s'de 1° eğik 0,3 kg'lık diskte ±%0,9, iki kanatlı pervanede ±%0,1). Sabit bir menteşede tamdır: 1° eğik disk enerjisini %0,0000 korur (`UnbalancedRotorTests`).
 
@@ -215,13 +217,13 @@ Her L boyunda aynı dört ölçüm, uygulamanın adımında (1 ms, 0,5 ms alt ad
 
 | L | Sarkaç periyodu (2π√(L/g)·(1 + θ²/16)) | Kayma (v²/2μg'nin) | 20°'de sürünme | Sekme (e² = 0,846'nın) |
 | --- | --- | --- | --- | --- |
-| 1 mm | −%0,155 | %98,41 | 0 | 0,786 |
-| 1 mm, 0,1 ms'de | +%0,003 | %99,60 | 0 | 0,835 |
-| 1 cm | +%0,009 | %99,52 | 0 | 0,830 |
-| 10 cm | +%0,008 | %99,85 | 0 | 0,840 |
-| 1 m | +%0,008 | %99,95 | 0 | 0,845 |
-| 10 m | +%0,008 | %99,99 | 0 | 0,846 |
-| 30 m | +%0,008 | %99,99 | 0 | 0,846 |
+| <!--v:scale.1mm-->1 mm | −%0,173 | %98,41 | 0 | 0,786 |
+| <!--v:scale.1mm-fine-->1 mm, 0,1 ms'de | +%0,001 | %99,60 | 0 | 0,835 |
+| <!--v:scale.1cm-->1 cm | +%0,007 | %99,52 | 0 | 0,830 |
+| <!--v:scale.10cm-->10 cm | +%0,008 | %99,85 | 0 | 0,840 |
+| <!--v:scale.1m-->1 m | +%0,008 | %99,95 | 0 | 0,845 |
+| <!--v:scale.10m-->10 m | +%0,008 | %99,99 | 0 | 0,846 |
+| <!--v:scale.30m-->30 m | +%0,008 | %99,99 | 0 | 0,846 |
 
 Adımın bıraktığı hata, hareket boyuna göre hızlandıkça büyür: sarkacın periyodunda (ω·h)², sekmede yerçekiminin bir alt adımda eklediğinin çarpma hızına oranı, g·h / v (1 ms'de bir milimetre: −%7; 0,1 ms'de: −%1). Sınırlar çözücünün mutlak eşikleri: bir temas 5 mm/s'nin altında yapışır (milimetrelik kutu %1,6 erken durur), 0,1 m/s'nin altındaki çarpma bir iniştir, bu yüzden yarım milimetreden az düşen bilye sekmez.
 

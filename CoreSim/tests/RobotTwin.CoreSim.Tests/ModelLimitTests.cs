@@ -48,6 +48,10 @@ namespace RobotTwin.CoreSim.Tests
         public void ALightBodyCarriesAHeavierOneUpToAHundredTimesItsMass()
         {
             var rows = new[] { 1.0, 10, 100, 1000, 10000 }.Select(r => (Ratio: r, Result: Carry(r))).ToList();
+            foreach (var (ratio, (pen, _, warned)) in rows)   // [d21-1b] the validation page's mass-ratio table
+                ValidationRecord.Cells("limit.mass-ratio-" + ratio.ToString("0", System.Globalization.CultureInfo.InvariantCulture),
+                    new ValidationRecord.Cell(pen * 1000, pen < 1e-3 ? (pen < 1e-4 ? "0.000" : "0.00") : pen < 0.01 ? "0.0" : "0", "mm"),
+                    warned ? ValidationRecord.Cell.Of("var", "yes") : ValidationRecord.Cell.Of("yok", "no"));
             foreach (var (ratio, (pen, share, warned)) in rows)
                 _out.WriteLine($"1 : {ratio,6:0}  in {pen * 1000,7:0.000} mm  energy unbooked {share * 100,6:0.00} %  {(warned ? "warned" : "")}");
 

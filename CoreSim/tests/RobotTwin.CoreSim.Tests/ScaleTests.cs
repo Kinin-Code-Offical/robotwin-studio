@@ -101,6 +101,12 @@ namespace RobotTwin.CoreSim.Tests
             double h = Math.Min(dt, s.MaxSubstep), wh = Math.Sqrt(9.81 / L) * h, gh = 9.81 * h / Math.Sqrt(2 * 9.81 * L);
             _out.WriteLine($"L {L} m at {dt * 1000} ms: pendulum {period:F5} s / {theory:F5} s ({(period / theory - 1) * 100:+0.000;-0.000} %); slid {slid / stop * 100:F2} % of v²/2μg; " +
                            $"crept {crept / L * 100:F4} % of its size; bounced to {top / L:F3} of its drop (e² {e2:F3})");
+            // [d21-1b] the validation page's row for this size
+            string id = "scale." + (L < 0.01 ? "1mm" : L < 0.1 ? "1cm" : L < 1 ? "10cm" : L < 10 ? "1m" : L < 30 ? "10m" : "30m") + (dt < 1e-3 ? "-fine" : "");
+            ValidationRecord.Cells(id, new ValidationRecord.Cell((period / theory - 1) * 100, "+0.000", percentFirst: true),
+                new ValidationRecord.Cell(slid / stop * 100, "0.00", percentFirst: true),
+                crept < 5e-7 * L ? ValidationRecord.Cell.Of("0") : new ValidationRecord.Cell(crept / L * 100, "0.0000", percentFirst: true),
+                new ValidationRecord.Cell(top / L, "0.000"));
             Assert.InRange(period / theory, 0.9995 - wh * wh, 1.001);   // the step's (ω·h)²
             Assert.InRange(slid / stop, 0.975, 1.005);
             Assert.True(crept < 1e-4 * L, "the slope holds it");
