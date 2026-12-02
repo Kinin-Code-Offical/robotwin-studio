@@ -30,6 +30,7 @@ Denetçi bileşen kartlarından oluşur: **Konum ve yön**, **Fizik**, nesnenin 
 | Ultrasonik mesafe sensörü ve engeller | HC-SR04 önündeki engele gerçekten ölçüm yapar |
 | Pil, motor ve tekerlek | 4×AA pil TT motoru sürer, tekerlek motor milinde |
 | Fabrika hücresi (robot kol + konveyör) | 6 eksenli kol, konveyör bandı, ışık perdesi |
+| Üretim hattı (ayıklama, robot, emniyet) | 2,8 m konveyör, PLC'li ayıklama istasyonu (fotosel, itici, ret kasası), paletleyen robot, emniyet rölesinden geçen acil durdurma ve koruma kapısı |
 | SCARA al-bırak (paralel tutucu) | SCARA kol parçaları paralel tutucuyla taşır |
 | Pervane itki standı | 8520 motorlar ve pervaneler: devir, itki, tork, akım canlı |
 | Mini drone kalkışı | Dört 8520 motorlu 40 g X gövde itkiyle havalanır |
@@ -353,7 +354,7 @@ Hücre panelindeki **Sapma** satırı, kolun ucunun tuttuğu ağırlık altında
 
 ### Üretim hattı
 
-**Şablonlar → Üretim hattı** fabrika hücresini istasyonlu bir hatta büyütür. 2,8 m'lik konveyör her 5 s'de bir kutuyu
+**Üretim hattı** şablonu fabrika hücresini istasyonlu bir hatta büyütür. 2,8 m'lik konveyör her 5 s'de bir kutuyu
 ayıklama istasyonundan geçirir: kapının 35 cm önündeki fotosel PLC'ye kutunun geldiğini söyler, PLC 1,25 s sonra
 140 × 60 mm itme plakalı Ø32 × 300 mm silindiri sürer ve her ikinci kutuyu bantın yan kılavuzlarındaki açıklıktan ret
 kasasına iter. Diğer kutular sona varır, robot onları palete dizer. Acil durdurma ve bakım kapısının anahtarı emniyet

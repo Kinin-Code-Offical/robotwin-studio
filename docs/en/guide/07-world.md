@@ -354,7 +354,7 @@ The **limit switch**'s roller lever reaches out along +X. When something pushes 
 
 ### Production line
 
-**Templates → Production line** grows the factory cell into a line of stations. A 2.8 m conveyor brings a carton every
+The **Production line** template grows the factory cell into a line of stations. A 2.8 m conveyor brings a carton every
 5 s past a sorting station: a photo-eye 35 cm ahead of the gate tells the PLC a carton is coming, and 1.25 s later the PLC
 drives a Ø32 × 300 mm cylinder with a 140 × 60 mm push plate, which puts every second carton through an opening in the
 belt's side guides into the reject bin. The other cartons reach the end stop, and the arm stacks them on the pallet. The
