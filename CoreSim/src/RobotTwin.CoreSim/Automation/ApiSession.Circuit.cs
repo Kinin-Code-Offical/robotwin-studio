@@ -86,7 +86,7 @@ namespace RobotTwin.CoreSim.Automation
                     ["failed"] = sweep.Failed
                 };
             });
-            Add("circuit.run", "{seed?, firmware?, ambient?, max_step?, rel_tol?, damage?, sensors?[]} → describe — taslağı oturumun simülasyonu olarak yükler", p =>
+            Add("circuit.run", "{seed?, firmware?, start?: rest|steady, ambient?, max_step?, rel_tol?, damage?, sensors?[]} → describe — taslağı oturumun simülasyonu olarak yükler", p =>
             {
                 // loaded the way world.load loads a project, its bytes in the load's own settings: a snapshot taken
                 // from here on restores this circuit, not the draft as it is later

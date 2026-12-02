@@ -369,7 +369,7 @@ namespace RobotTwin.CoreSim.Automation
             });
 
             // ---------------------------------------------------------------- loading
-            Add("world.load", "{path | example | world_json | project_data, seed?, firmware?, max_step?, rel_tol?, damage?, geometry?, environment?, arena?, sensors?[]} → describe", p =>
+            Add("world.load", "{path | example | world_json | project_data, seed?, firmware?, start?: rest|steady, max_step?, rel_tol?, damage?, geometry?, environment?, arena?, sensors?[]} → describe", p =>
             {
                 Load(p ?? new JsonObject());
                 _physicalBase = null;   // [ai-rl-paralel] the new world's own masses are its basis
@@ -709,8 +709,13 @@ namespace RobotTwin.CoreSim.Automation
 
         private void Load(JsonObject p)
         {
+            // [rest-start] "rest": the circuit powered up at t = 0 (every capacitor empty, every inductor still), as a real one;
+            // "steady" (the default): from its DC operating point, as if it had been on for ever
+            string start = J.Str(p, "start") ?? "steady";
+            if (start != "rest" && start != "steady") throw ApiException.BadParam("start", "one of rest | steady");
             var options = new RunnerOptions
             {
+                StartAtRest = start == "rest",
                 Library = _host.Library,
                 Seed = J.Int(p, "seed", 0),
                 Firmware = J.Bool(p, "firmware", true),
