@@ -526,7 +526,6 @@ namespace RobotTwin.CoreSim.Analysis
     }
 
     /// <summary>
-    /// [render] How the liquids pressed on the parts over the recording, frame by frame (each frame the cells of the parts'
     /// [r-cesit-2] Where the bodies touched over the recording: each frame's contacts (the strongest, between which two bodies,
     /// where, the force on the first) and each body's hardest impact since the frame before (its force and where; a hit
     /// shorter than a frame is kept).
@@ -564,6 +563,51 @@ namespace RobotTwin.CoreSim.Analysis
 
         /// <summary>The hardest touch of the recording (N): a contact's force or an impact's peak.</summary>
         public double Peak => Frames.SelectMany(f => f).Select(t => Math.Max(t.Force.Length, t.Impact)).DefaultIfEmpty(0).Max();
+    }
+
+    /// <summary>
+    /// [r-cesit-2] How the load went through the joints over the recording (the force flow): each frame every working joint's
+    /// load, what it passes from the body before it (its parent, or the world) to the body after it: where, the force and the
+    /// torque on that body (a motor's own torque included).
+    /// </summary>
+    public sealed class JointTrack
+    {
+        public readonly struct Load
+        {
+            public Load(string joint, string parent, string child, Vec3 anchor, Vec3 force, Vec3 torque)
+            {
+                Joint = joint;
+                Parent = parent;
+                Child = child;
+                Anchor = anchor;
+                Force = force;
+                Torque = torque;
+            }
+
+            /// <summary>The joint's id.</summary>
+            public string Joint { get; }
+
+            /// <summary>The body the load comes from, or "" for the world (a joint to the ground).</summary>
+            public string Parent { get; }
+
+            /// <summary>The body the load goes into.</summary>
+            public string Child { get; }
+
+            /// <summary>Where (m, world).</summary>
+            public Vec3 Anchor { get; }
+
+            /// <summary>The force on <see cref="Child"/> (N, world).</summary>
+            public Vec3 Force { get; }
+
+            /// <summary>The torque on <see cref="Child"/> (N·m, world).</summary>
+            public Vec3 Torque { get; }
+        }
+
+        public List<double> Times { get; } = new List<double>();
+        public List<Load[]> Frames { get; } = new List<Load[]>();
+
+        /// <summary>The largest force any joint carried in the recording (N).</summary>
+        public double Peak => Frames.SelectMany(f => f).Select(l => l.Force.Length).DefaultIfEmpty(0).Max();
     }
 
     /// <summary>
@@ -776,6 +820,9 @@ namespace RobotTwin.CoreSim.Analysis
         /// <summary>[r-cesit-2] Where the bodies touched, frame by frame, and the hardest hits between frames (null: none recorded).</summary>
         public ContactTrack? Contacts { get; set; }
 
+        /// <summary>[r-cesit-2] What each joint carried, frame by frame: the force flow (null: no joints recorded).</summary>
+        public JointTrack? Joints { get; set; }
+
         /// <summary>[render] Cable ropes as simulated, for the replay.</summary>
         public List<CableTrack> Cables { get; } = new List<CableTrack>();
         public List<string> Log { get; } = new List<string>();
@@ -917,6 +964,12 @@ namespace RobotTwin.CoreSim.Analysis
                 {
                     using var s = zip.CreateEntry("contacts.bin", CompressionLevel.Optimal).Open();
                     WriteContacts(s, Contacts);
+                }
+
+                if (Joints != null)
+                {
+                    using var s = zip.CreateEntry("joints.bin", CompressionLevel.Optimal).Open();
+                    WriteJoints(s, Joints);
                 }
 
                 for (int i = 0; i < Cables.Count; i++)
@@ -1101,6 +1154,7 @@ namespace RobotTwin.CoreSim.Analysis
             Binary(zip, "condensate.bin", rd => { if (r.Vapour != null) ReadCondensate(rd, r.Vapour); });
             Binary(zip, "pressure.bin", rd => r.Pressure = ReadPressure(rd));
             Binary(zip, "contacts.bin", rd => r.Contacts = ReadContacts(rd));
+            Binary(zip, "joints.bin", rd => r.Joints = ReadJoints(rd));
             for (int i = 0; zip.GetEntry($"cables/{i}.bin") != null; i++) Binary(zip, $"cables/{i}.bin", rd => r.Cables.Add(ReadCable(rd)));
             for (int i = 0; zip.GetEntry($"air/{i}.bin") != null; i++)
                 Binary(zip, $"air/{i}.bin", rd =>
@@ -1613,6 +1667,60 @@ namespace RobotTwin.CoreSim.Analysis
                     w.Write(t.Impact);
                 }
             }
+        }
+
+        private static void WriteJoints(Stream s, JointTrack x)
+        {
+            using var w = new BinaryWriter(s, Encoding.UTF8, true);
+            w.Write(1);   // version
+            w.Write(x.Frames.Count);
+            for (int i = 0; i < x.Frames.Count; i++)
+            {
+                w.Write(x.Times[i]);
+                var f = x.Frames[i];
+                var ids = f.Select(l => l.Joint).Concat(f.Select(l => l.Parent)).Concat(f.Select(l => l.Child)).Distinct().ToList();
+                w.Write(ids.Count);
+                foreach (var id in ids) w.Write(id);
+                w.Write(f.Length);
+                foreach (var l in f)
+                {
+                    w.Write((short)ids.IndexOf(l.Joint));
+                    w.Write((short)ids.IndexOf(l.Parent));
+                    w.Write((short)ids.IndexOf(l.Child));
+                    foreach (var v in new[] { l.Anchor, l.Force, l.Torque })
+                    {
+                        w.Write((float)v.X);
+                        w.Write((float)v.Y);
+                        w.Write((float)v.Z);
+                    }
+                }
+            }
+        }
+
+        private static JointTrack? ReadJoints(BinaryReader r)
+        {
+            if (r.ReadInt32() != 1) return null;
+            var x = new JointTrack();
+            int n = r.ReadInt32();
+            for (int i = 0; i < n; i++)
+            {
+                x.Times.Add(r.ReadDouble());
+                var ids = new string[r.ReadInt32()];
+                for (int k = 0; k < ids.Length; k++) ids[k] = r.ReadString();
+                var f = new JointTrack.Load[r.ReadInt32()];
+                for (int k = 0; k < f.Length; k++)
+                {
+                    string joint = ids[r.ReadInt16()], parent = ids[r.ReadInt16()], child = ids[r.ReadInt16()];
+                    Vec3 V() => new Vec3(r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
+                    var anchor = V();
+                    var force = V();
+                    f[k] = new JointTrack.Load(joint, parent, child, anchor, force, V());
+                }
+
+                x.Frames.Add(f);
+            }
+
+            return x;
         }
 
         private static ContactTrack? ReadContacts(BinaryReader r)

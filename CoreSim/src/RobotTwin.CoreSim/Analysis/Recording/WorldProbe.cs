@@ -249,6 +249,28 @@ namespace RobotTwin.CoreSim.Analysis.Recording
             var track = _result.Contacts ??= new ContactTrack();
             track.Times.Add(t);
             track.Frames.Add(touches.ToArray());
+            RecordJoints(t, scene);
+        }
+
+        /// <summary>
+        /// [r-cesit-2] The force flow at this frame: every working joint's load on the body after it (its reaction, a motor's
+        /// torque added), as the stress analysis reads a joint's load.
+        /// </summary>
+        private void RecordJoints(double t, PhysicsScene scene)
+        {
+            if (scene.Joints.Count == 0) return;
+            var loads = new List<JointTrack.Load>(scene.Joints.Count);
+            foreach (var j in scene.Joints)
+            {
+                if (!j.Enabled || j.Broken) continue;
+                var torque = j.ReactionTorque;
+                if (j.Kind == JointKind.Hinge) torque += j.WorldAxis * j.MotorTorque;
+                loads.Add(new JointTrack.Load(j.Id, j.ParentBody?.Id ?? string.Empty, j.ChildBody.Id, j.WorldAnchor, j.ReactionForce, torque));
+            }
+
+            var track = _result.Joints ??= new JointTrack();
+            track.Times.Add(t);
+            track.Frames.Add(loads.ToArray());
         }
 
         /// <summary>Records one sample at the runner's current time.</summary>

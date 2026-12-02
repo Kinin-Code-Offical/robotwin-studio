@@ -33,8 +33,11 @@ namespace RobotWin.Studio.World
 
         public bool Exploded => _explode != null;
 
-        /// <summary>Shells and lids become 25 % opaque so the parts and cables inside show.</summary>
-        public void SetXRay(bool on)
+        /// <summary>
+        /// Shells and lids become 25 % opaque so the parts and cables inside show; with <paramref name="everything"/> every
+        /// part does (the render's force flow runs through the parts' insides).
+        /// </summary>
+        public void SetXRay(bool on, bool everything = false)
         {
             foreach (var kv in _xrayed)
             {
@@ -47,7 +50,7 @@ namespace RobotWin.Studio.World
             if (!on || World == null) return;
             foreach (var it in _items.Values)
             {
-                if (!WorldPhysics.IsShell(it.Object) && WorldPhysics.LidOf(it.Object) == null) continue;
+                if (!everything && !WorldPhysics.IsShell(it.Object) && WorldPhysics.LidOf(it.Object) == null) continue;
                 foreach (var gm in Geometry(it.Visual.Content))
                 {
                     if (gm.IsFrozen) continue;

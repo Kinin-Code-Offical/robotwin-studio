@@ -640,6 +640,9 @@ namespace RobotWin.Studio.Analysis
             rightSide.Children.Add(new Border { Width = 8 });
             rightSide.Children.Add(IconToggle(_forces, "I.Force"));
             rightSide.Children.Add(IconToggle(_contactsOn, "I.Spark"));   // [r-cesit-2]
+            rightSide.Children.Add(IconToggle(_loadPathOn, "I.Joint"));   // [r-cesit-2] the force flow
+            _loadPathOn.Checked += (_, _) => Seek(_t);
+            _loadPathOn.Unchecked += (_, _) => Seek(_t);
             rightSide.Children.Add(IconToggle(_radioOn, "I.Bell"));   // [r-cesit-2] the radio links
             rightSide.Children.Add(IconToggle(_workspaceOn, "I.Zone"));   // [r-cesit-2] the arms' workspaces
             _workspaceOn.Checked += (_, _) => Seek(_t);
@@ -1294,6 +1297,7 @@ namespace RobotWin.Studio.Analysis
             ThermalCamera(_mode.SelectedIndex == 3, i, t, legend);   // [thermal] the models themselves coloured like a thermal camera
             if (_forces.IsChecked == true) ForceOverlay(overlay, i, t + t0, legend);
             ContactsOverlay(overlay, i, legend);   // [r-cesit-2] where the bodies touch, the hits between frames (Analysis/RenderWindow.Contacts.cs)
+            LoadPathOverlay(overlay, i, legend);   // [r-cesit-2] the force flow through the joints (Analysis/RenderWindow.LoadPath.cs)
             RadioOverlay(overlay, i, legend);   // [r-cesit-2] the radio links by their loss (Analysis/RenderWindow.Radio.cs)
             WorkspaceOverlay(overlay, legend);   // [r-cesit-2] where each arm can reach (Analysis/RenderWindow.Workspace.cs)
             TrailsOverlay(overlay, i, legend);   // [r-cesit] the bodies' paths so far

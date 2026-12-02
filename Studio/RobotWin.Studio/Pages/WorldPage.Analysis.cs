@@ -175,6 +175,7 @@ namespace RobotWin.Studio.Pages
 
             if (args.Contains("--render-mesh")) w.SetMeshEdges(true);
             if (args.Contains("--render-contacts")) w.SetContacts(true);   // [r-cesit-2] where the bodies touch
+            if (args.Contains("--render-loadpath")) w.SetLoadPath(true);   // [r-cesit-2] the force flow through the joints
             if (args.Contains("--render-radio")) w.SetRadioLinks(true);   // [r-cesit-2] the radio links
             if (args.Contains("--render-workspace")) w.SetWorkspace(true);   // [r-cesit-2] the arms' workspaces   // [r-isi-2] the meshes under the fields
             int iso = Array.IndexOf(args, "--render-iso");   // [r-esdeger] --render-iso <0…1 of the scale>: the field's iso-surface

@@ -11211,7 +11211,12 @@
   "3D modeller": "3D models",
   "Boş nesneler": "Empty objects",
   "Değişti": "Changed",
-  "Kullanıldığı yer": "Used in"
+  "Kullanıldığı yer": "Used in",
+  "Kuvvet akışı": "Force flow",
+  "eklem yük taşıyor": "joints carrying load",
+  "koşunun en büyük eklem kuvveti": "the run's largest joint force",
+  "en yüklü": "most loaded",
+  "Kuvvet akışı: yükün eklemlerden geçişi; çubuğun kalınlığı ve rengi eklemin taşıdığı kuvvet": "Force flow: how the load goes through the joints; a bar's thickness and colour are the force its joint carries"
  },
  "patterns": {
   "'{…}' çalışma alanı silindi": "Workspace '{0}' deleted",
