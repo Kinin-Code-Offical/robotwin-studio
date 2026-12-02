@@ -3203,7 +3203,7 @@ asamalar:
     oncelik: P2
     durum: bitti
     dis: '4.6'
-    kanit: SharedPhysicsTests.ALiquidHoldsTogetherAsItsTemperatureLetsIt; 12-dogrulama.md:379
+    kanit: SharedPhysicsTests.ALiquidHoldsTogetherAsItsTemperatureLetsIt; 12-dogrulama.md:381
     not: '2 Aralık, bitti (Side chat): yüzey gerilimi sıcaklığı izliyor (LiquidKind.SurfaceTensionAt): su ve çoğu su olanlar IAPWS denklemiyle (0–100 °C tablosuna %0,1 içinde), etil alkol 50 °C''de ölçüme %0,5 içinde, gliserin, yağ ve bal ölçülmüş eğimleriyle; çözücüdeki havuz sıcaklığının değerini taşıyor. Akmazlık zaten Andrade ile el kitabına karşı doğrulanmıştı. Kılcallık ise çözünürlük sınırı: 5 mm aralıklı plakalarda su 2,7 mm yükselir, bir parçacıktan (3–4 mm) az; Sıvılar sayfasının sınırlarında yazılı.'
   - id: d4-7
     baslik: Küçük açıklıklardan sızıntı ve kap geçirimsizliği testleri
@@ -3267,7 +3267,7 @@ asamalar:
     oncelik: P2
     durum: bitti
     dis: '5.5'
-    kanit: docs/gelistirici/YOL_HARITASI.md:519; docs/kullanim/12-dogrulama.md:65-67 (FlexThermalTests); ThermalExpansionTests; 12-dogrulama.md:266
+    kanit: docs/gelistirici/YOL_HARITASI.md:519; docs/kullanim/12-dogrulama.md:65-67 (FlexThermalTests); ThermalExpansionTests; 12-dogrulama.md:268
     eski: burkulan kirişin yayının çizilmesi
     not: '2 Aralık, bitti (Side chat): rijit parçanın çarpışma şekli malzemesinin genleşmesiyle sıcaklığını izliyor (kutu, küre, silindir, dışbükey gövde; ağ ve çok parçalı parça boyutunu koruyor): 520 °C''de 100 mm çelik küp 0,30 mm uzun. Düz yataklı menteşe çalışma boşluklu (%0,25) delikteki mil: mil deliğini aşınca Lamé basıncı ve yatağın sürtünmesi eklemi tutuyor; bronz burçta çelik mil 228 °C''nin hemen altında serbest dönüyor, hemen üstünde 0,5 N·m''lik motora karşı sıkışıyor (ThermalExpansionTests). Rijit parça arada sıkışınca E·α·ΔT gerilmesini taşımıyor; esnek parça taşıyor.'
   - id: d5-6
@@ -3487,9 +3487,10 @@ asamalar:
     ayrinti: Kayma, çekiş ve gömülme sınanıyor; yüksek devirde kayma, jiroskopik etki ve lastik ısınması testi yok.
     alan: Deneyler
     oncelik: P2
-    durum: kismen
+    durum: bitti
     dis: '20.15'
-    kanit: PhysicsRealismTests.DrivenWheelSlipsOnIceButRollsOnConcrete; TerrainTests
+    kanit: PhysicsRealismTests.DrivenWheelSlipsOnIceButRollsOnConcrete; TerrainTests; FastWheelTests
+    not: '2 Aralık, bitti (Side chat): ucundan mafsallı aksta 2000 rad/s dönen tekerlek düşmüyor, m·g·r/(I·ω) hızında dönüyor (0,800 rad/s''ye 0,795 / 0,834); zemine karşı yerinde döndürülen tekerleğin motor işi sırtın kayma ısısına gidiyor (69,916 J''ye 69,915 J), ısı kaydığı yerde lastiği ısıtıyor (FastWheelTests). Hızlı tekerleğin jiroskopik adımı rotor-girdap ile geldi.'
   - id: d20-16
     baslik: Su altında çalışan motorlu robot
     ayrinti: Parçacıklı sıvı bardak ölçeğinde; su altı şablonu yok, pervane itkisi yalnız hava yoğunluğuyla. Fluids/Hydrodynamics.cs başlangıç olabilir, bağlı değil.
@@ -3504,7 +3505,7 @@ asamalar:
     oncelik: P2
     durum: bitti
     dis: '20.17'
-    kanit: FlexThermalTests.AStockyBarHeldAtBothEndsCarriesMinusEAlphaDeltaT; 08-esnek-govdeler.md:76; ThermalExpansionTests; 12-dogrulama.md:266
+    kanit: FlexThermalTests.AStockyBarHeldAtBothEndsCarriesMinusEAlphaDeltaT; 08-esnek-govdeler.md:76; ThermalExpansionTests; 12-dogrulama.md:268
     not: '2 Aralık, bitti (Side chat): rijit parçanın çarpışma şekli malzemesinin genleşmesiyle sıcaklığını izliyor (kutu, küre, silindir, dışbükey gövde; ağ ve çok parçalı parça boyutunu koruyor): 520 °C''de 100 mm çelik küp 0,30 mm uzun. Düz yataklı menteşe çalışma boşluklu (%0,25) delikteki mil: mil deliğini aşınca Lamé basıncı ve yatağın sürtünmesi eklemi tutuyor; bronz burçta çelik mil 228 °C''nin hemen altında serbest dönüyor, hemen üstünde 0,5 N·m''lik motora karşı sıkışıyor (ThermalExpansionTests). Rijit parça arada sıkışınca E·α·ΔT gerilmesini taşımıyor; esnek parça taşıyor.'
   - id: d20-19
     baslik: Uzun süre çalışan sıvı pompasında kütle ve enerji dengesi
@@ -3561,7 +3562,7 @@ asamalar:
     oncelik: P3
     durum: bitti
     tarih: 2026-12-02
-    kanit: VesselPressureTests; 12-dogrulama.md:405
+    kanit: VesselPressureTests; 12-dogrulama.md:407
     eski: kapalı kapta buhar basıncının
     not: '2 Aralık, bitti (Side chat): ağzına oturan kapağın altında gazın basıncı hapsolan havanın sıcaklığı ve hacmiyle, toplanan buharla yükseliyor; kapağı yukarı, kabı aşağı itiyor, sıvı o basınçta kaynıyor; 0,2 mm kalkan kapak salıyor, aralıklı kapak basınç yapmıyor. 5 kg kapak 8,1 kPa tutuyor, su 102,04 °C''de kaynıyor (Antoine); 0,226 kg kapak 768 Pa''da kalkıyor (ağırlığı/alan 668 Pa), 2 s''de dört kez tıkırdıyor (VesselPressureTests). Bilinen sınır: sıvıdan dışarı taşan bir gövde (sudan çıkan taş) iç hava aramasını şaşırtır. Düzeltme (aynı gün, taş sıcaklığıyla büyüyünce): 5 kg kapak 7,8 kPa, su 101,95 °C; hafif kapak 841 Pa''da kalkıyor (basınç 50 ms''lik ısıl adımda okunuyor, adımda 672 Pa''ya kadar artıyor), 2 s''de beş kez.'
   - id: sira-denetimi
@@ -3578,7 +3579,7 @@ asamalar:
     oncelik: P3
     durum: bitti
     tarih: 2026-12-02
-    kanit: FrostTests; 12-dogrulama.md:403
+    kanit: FrostTests; 12-dogrulama.md:405
     not: '2 Aralık, bitti (Side chat): 0 °C altındaki yüzey odanın nemini buzun buhar basıncına (Buck 1996) göre kırağı olarak süblimleşme ısısıyla topluyor; üstündeki su donuyor, kırağı ısınınca 0 °C üstündeki ısısının yettiği kadar eriyip su olarak akıyor ve damlıyor; kırağı akmıyor, yüzeyi yalıtıyor (150 kg/m³, 0,1 W/m·K), üstündeki temas kaygan. −10 °C çelik blok benzeşimin buz üstündeki hızıyla topluyor, süblimleşme ısısıyla %0,3 içinde ısınıyor; −1 °C plakanın kırağısı 0 °C''yi geçince suya dönüyor, kayıp yok (FrostTests). Uygulamada kırağının beyaz görünüşü henüz çizilmiyor (WorldPhysics.Frost hazır).'
   - id: f-islak-surtunme
     baslik: Islak yüzeyde sürtünme
@@ -3587,7 +3588,7 @@ asamalar:
     oncelik: P3
     durum: bitti
     tarih: 2026-12-02
-    kanit: WetFrictionTests; 12-dogrulama.md:76
+    kanit: WetFrictionTests; 12-dogrulama.md:78
     not: '2 Aralık, bitti (Side chat): ıslak temasın sürtünmesi çiftin kuruya göre ıslak payı (Mechanics/Materials.cs: her malzemenin suyla payı, çift √(wa·wb)); temas çözücüsü yamanın ıslak olduğunu dünyaya soruyor (sıvının parçacıkları, ya da iki gövdeden birinin üstündeki yoğuşma ve çiy filmi, 1 µm''den kalın), film kuruyunca kuru sürtünme geri geliyor. 20° cam rampada kuruyken tutunan çelik blok ıslanınca g·(sin θ − μk·cos θ) ile kayıyor (0,3 s''de 67,67 mm, kuram 69,70; farkı 5 mm/s yapışma hızının altındaki ilk 8 ms), kuruyunca duruyor (WetFrictionTests).'
   - id: f-sikisma-filmi
     baslik: Sıvı içinde yaklaşan iki parça arasındaki sıkışma filmi
@@ -3596,7 +3597,7 @@ asamalar:
     oncelik: P2
     durum: bitti
     tarih: 2026-12-02
-    kanit: SqueezeFilmTests; LiquidCouplingTests; 12-dogrulama.md:409
+    kanit: SqueezeFilmTests; LiquidCouplingTests; 12-dogrulama.md:411
     kaynak: H14
     not: '2 Aralık, bitti (Side chat): ıslak her temas yamasına Reynolds yağlamasından sıkışma filmi, yamanın ortasında (Mechanics/PhysicsScene.Films.cs): yüze yüz değen yama alanınca bir disk, yaklaşmaya F = (3π/2)·μ·R⁴·v/h³ (Stefan), eğilmeye M = (π/8)·μ·R⁶·ω/h³; eğri gövde küre, F = 6π·μ·R²·v/h. Temaslarla birlikte çözülen örtük sönümleyici; aralık bir parçacığa genişledikçe söner, ayrılırken ortam basıncına kadar çeker (kavitasyon), 10 µm''de pürüz değer; işi temasın ısısı. Islaklığı dünyanın sıvıları söylüyor (LiquidBody.Wets). Sonuç: suyun içinde oturan 40 mm disk Stefan yasasına 0,5 ve 0,1 ms''de %0,55 / %0,37 içinde, eğilmeden; filmin ısısı düşüşün enerjisine eşit (131,72 µJ); balda oturan 10 mm bilye kürenin yasasına %0,6 içinde (SqueezeFilmTests). Bardağa bırakılan 20 mm blok sekmeden oturuyor, su 67 mm''de (önce bir koşuda blok 57 mm sekiyor, su 170 mm). Yamanın köşelerine nokta sönümleyici olarak dağıtılan film çözücünün geçişlerinde %8 güçlü çıkıyor ve eğilmeyi altı kat sert tutuyordu; silindirin tabanı altı noktayla örneklendiği için alanı gerçek dairesi. Düzeltme (aynı gün, Stribeck eğrisinden sonra, d2-8): bardağa bırakılan blok dürtülmüş sekiz koşuda 0–11 mm sekiyor, su 74–90 mm''de, hepsinde bardakta (100 mm); buhar şablonunun taşı tabandan en çok 0,044 m/s ile kalkıyor (kuru camda 0,610).'
   - id: d21-1b
@@ -3631,7 +3632,7 @@ asamalar:
     oncelik: P2
     durum: bitti
     tarih: 2026-12-02
-    kanit: UnbalancedRotorTests; LongRunConservationTests; 12-dogrulama.md:86
+    kanit: UnbalancedRotorTests; LongRunConservationTests; 12-dogrulama.md:88
     not: '0.9''dan taşındı: eklem sönümü d2-1''in ağaç çözücüsüyle birlikte gelir. 2 Aralık ölçümü (Side chat): menteşede serbest dönen disk, yerçekimi ve hava yok, sürtünmesiz. Ekseninde ortalanmış disk hiç enerji kaybetmiyor (100–2000 rad/s). Dengesiz rotor kaybediyor: kütle merkezi eksenden 1 mm kaçık disk 0,5 ms alt adımda 1 s''de 500 rad/s''de %18, 2000 rad/s''de %81; 1° eğik (dinamik dengesiz) disk 500 rad/s''de %1,4, 2000 rad/s''de %3,5, 0,1 ms''de %0,8. Kök: noktanın kolu alt adımda ω·h döner (2000 rad/s''de 1 rad), itki tam radyal kalmaz ve dönüşü frenler; eğik diskte jiroskopik adımın eksenden kaçırdığı dönüşü açısal satırlar esnek olmayan biçimde siliyor. Gerçek sürtünmesiz dengesiz rotor enerji kaybetmez. Yol: eklemli hızlı rotorda alt adımı ω·h''ye göre küçültmek ya da jiroskopik terimi kısıtla birlikte çözmek. 2 Aralık, kısmen (Side chat): eklemin noktası artık alt adımın sonunda bağlantı noktalarının olacağı yere hedefleniyor (kol yayı üzerinde R(ω·h)·r döner, kütle merkezi düz gider) ve onları yaylarına büken itme yumuşak adımın esnemesinin dışında, rijit tutuluyor; cisim de tam ω·h dönüyor (birinci dereceden kuaterniyon adımı 2·atan(ω·h/2) döndürüyordu: 2000 rad/s''de 0,5 ms''de 1 rad yerine 0,93). Kütle merkezi eksenden 1 mm kaçık disk 1 s''de 500 rad/s''de %0,0000, 2000 rad/s''de %0,0003 kaybediyor (önce %18 ve %81); yaylı çerçevede ωn''nin iki katında motorun sönümleyiciden %47 fazla verdiği kalktı, motorun işi sönümleyicininkine %1 içinde; kaotik çift sarkaç 1 ms''de bir dakikada salınım enerjisini %0,2 içinde koruyor (ok olmadan %8); uzayda menteşeli çift bir dakikada açısal momentumun %1,5''i, enerjinin %0,47''si (UnbalancedRotorTests, LongRunConservationTests). Açık kalanlar: milinde 1° eğik (dinamik dengesiz) disk 2000 rad/s''de 1 s''de %3,5 kaybediyor (örtük jiroskopik adımın eksenden kaçırdığı dönüşü çapraz satırlar siliyor; açık adımla kayıp yok ama serbest gövdede kararsız). Yeni bulgu: menteşesinde 2000 rad/s dönen disk taşıyan serbest çerçevenin 3,2 rad/s''lik yalpası 30 ms''de sönüyor (500 rad/s''de 300 ms), enerjisi diskin dönüşüne geçiyor; yumuşaklıktan, alt adımdan ve jiroskopik adımın biçiminden bağımsız. Kök: çapraz satırlar ebeveynin eksenine dik, eklemin esnemesiyle eğilen milin üzerine de itiyor ve rotoru kuruyor. Satırları çocuğun eksenine dik almak (yatak mile tork vermez) denendi, 1 rad/alt adımda kararsız; rotorun dönüşünü eklem koordinatında çözmek gerekiyor (d2-1''in ağaç çözücüsü). Pervaneli insansız hava aracının gövde hızlarını da sönümlüyor olabilir. Düzeltme (aynı gün, Side chat): yukarıdaki "yeni bulgu" ölçümünde rotor menteşenin ebeveyniydi; dünyanın kurduğu gibi çocuğu olunca durum başka ve daha ağır, ikisi de bu değişiklikten önce de vardı. (1) Eklemlerin yumuşak adımından (240 Hz, yaklaşık 1500 rad/s) hızlı dönen ağır rotor serbest çerçeveyi kararsız kılıyor: 1 kg''lık çerçevede 2000 rad/s dönen 0,3 kg''lık disk 3,2 rad/s''lik yalpayı 0,3 s''de 150 rad/s''nin üstüne çıkarıyor, enerji %24–33 artıyor; alt adımı 0,05 ms''ye kısaltmak tutmuyor, dönüşten sert eklemler (0,1 ms''de 2400 Hz, 0,05 ms''de 5000 Hz) tutuyor: dönen sönümlü bir yatakta kritik hızın üstündeki girdap. (2) Altında ya da sert eklemlerle çerçevenin yalpası yaklaşık bir saniyede sönüyor, gerçek jiroskopik gövde onu korur; 30 g''lık drone''un dört ±2500 rad/s pervanesiyle 5 rad/s''lik yuvarlanması 1 s''de 0,06 rad/s''ye iniyor (0,1 ms''de büyüyor). Denenip yetmeyenler: çapraz satırları çocuğun eksenine dik almak, çocuğun dönüşünü ebeveyninkiyle bileştirmek, gevşetmeden önce eylemsizliği yeni yönelimde kurmak, rotorda açık jiroskopik adım (kararsız), sönüm oranı, alt adım. Yol: rotorun dönüşünü eklem koordinatında çözmek (d2-1''in ağaç çözücüsü), ya da hızlı dönen menteşede eklemi dönüşten sert tutup alt adımı ona göre kısaltmak. 2 Aralık, bitti (Side chat): kalan açık, milinde 1° eğik diskin kaybı, rotor-girdap''la kapandı: hızlı dönen menteşeli rotorun kendi jiroskopik adımı yok, dönüşünü mili tutuyor. 500 ve 2000 rad/s''de 1 s''de enerji ve dönüş %0,0000 içinde (önce %1,4 ve %3,5; UnbalancedRotorTests). Bugünkü durum: kaotik çift sarkaç 1 ms''de bir dakikada salınım enerjisini %0,2 içinde koruyor (önce %20), eksenden 1 mm kaçık disk 2000 rad/s''de %0,0003, uzayda menteşeli çift bir dakikada açısal momentumun %1,5''ini, enerjinin %0,47''sini kaybediyor (yavaş dönen menteşede yumuşak adımın kalan izi; LongRunConservationTests sınırları %3 ve %1). Geçerlilik sınırı (rotor-girdap): milinde dengesiz, ince uzun ya da eğik hızlı rotorun dönen yatak yükü serbest çerçeveye geçmiyor, çerçeve onunla titremiyor; açısal momentum dönüş başına ortalaması sıfır salınır (2000 rad/s''de 1° eğik 0,3 kg disk ±%0,9, iki kanatlı pervane ±%0,1). Bu yükü açık adımla vermek denendi: dönüşle bir alt adımda 1–2,5 rad dönen yük örneklenemedi, drone''un yuvarlanması söndü.'
   - id: rotor-girdap
     baslik: Menteşeli hızlı rotor ve serbest çerçevenin dönüşü
@@ -3648,7 +3649,7 @@ asamalar:
     alan: Sıvı ve ısı
     oncelik: P1
     durum: bitti
-    kanit: LiquidTests.ABlockSinkingOntoTheFloorOfAGlassStaysInIt; 12-dogrulama.md:408
+    kanit: LiquidTests.ABlockSinkingOntoTheFloorOfAGlassStaysInIt; 12-dogrulama.md:410
     tarih: 2026-11-30
     kaynak: H14
     not: '0.9''dan taşındı: dar aralıkta sıkışan suyun direnci bir araştırma işi, 0.12''nin fizik derinliği hedefiyle; sıçrama bugün 74–99 mm''de, test açık. 2 Aralık (Side chat): dar aralıkta sıkışan suyun direnci sıkışma filmiyle geldi (f-sikisma-filmi). 10⁻⁷ m dürtülmüş sekiz koşunun altısında blok sekmiyor, su 67–78 mm''de; birinde 0,5 mm ve 90 mm; birinde blok 18 mm sekiyor, su 105 mm''ye çıkıyor (bardak 100 mm; önce en kötüsü 57 mm ve 170 mm). O koşuda blok tabana 0,8° eğik, 0,72 m/s ile iniyor ve tabana 1,6 mm kala son parçacık tabakası (3,85 mm) onu geri atıyor: film değil, parçacık çözünürlüğü. Kalan: blokla taban arasında son parçacık tabakasının yana kaçması. 2 Aralık, bitti (Side chat): sıkışma filmi ve Stribeck eğrisiyle dürtülmüş sekiz koşunun hepsinde su bardakta kalıyor (74–90 mm, bardak 100 mm), blok 0–11 mm sekiyor, dördü hiç sekmeden (LiquidTests).'
