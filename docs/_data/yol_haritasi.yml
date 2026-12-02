@@ -3251,9 +3251,11 @@ asamalar:
     ayrinti: Kinetik/potansiyel enerji ve temas kuvveti kanalları render'da çiziliyor; çözücüler arası enerji akışı grafiği yok, bilanço yalnız testte.
     alan: Çoklu fizik
     oncelik: P2
-    durum: kismen
+    durum: bitti
     dis: '6.7'
-    kanit: CoreSim/src/RobotTwin.CoreSim/Analysis/Recording/WorldProbe.cs:125 (enerji kanalları)
+    tarih: 2026-12-02
+    kanit: Studio/RobotWin.Studio/Analysis/EnergyFlowDiagram.cs, Studio/RobotWin.Studio/Analysis/RenderWindow.Reports.cs (EnergyTab)
+    not: '2 Aralık: render''ın Enerji sekmesinde enerji defteri çizili: solda enerjinin çıktığı hesaplar, sağda vardığı hesaplar, aralarında taşıdığı joule kadar kalın bir şerit; üstüne gelince şeridin akışı yazar; Zamanla düğmesi enerjilerin zaman grafiğine geçer.'
   - id: d8-3
     baslik: ESP-IDF projelerinin uçtan uca çalışması
     ayrinti: Çizimler IDF API'lerini çağırabiliyor, emülatör ELF açıyor; idf.py/CMake projesi, app_main ve hazır ELF/bin yükleme yolu yok. Yeni gömülü yetenek.

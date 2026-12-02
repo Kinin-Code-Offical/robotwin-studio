@@ -10714,7 +10714,10 @@
   "{0}: {1:0.#} ml {2} (çalışınca parçacıklarla akar)": "{0}: {1:0.#} ml of {2} (it flows as particles when the world runs)",
   "{0:0} × {1:0} mm, {2:0.#} ml {3} serildi (çalışınca yayılır)": "{0:0} × {1:0} mm, {2:0.#} ml of {3} poured (it spreads when the world runs)",
   "{0} nesne oda sıcaklığında başlar": "{0} objects start at the room's temperature",
-  "{0} nesne {1:0.#} °C'de başlar": "{0} objects start at {1:0.#} °C"
+  "{0} nesne {1:0.#} °C'de başlar": "{0} objects start at {1:0.#} °C",
+  "Akış şeması": "Flow diagram",
+  "Zamanla": "Over time",
+  "Enerji akış şeması": "Energy flow diagram"
  },
  "patterns": {
   "'{…}' çalışma alanı silindi": "Workspace '{0}' deleted",

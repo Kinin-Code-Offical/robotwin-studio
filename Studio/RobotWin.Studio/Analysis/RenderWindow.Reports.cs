@@ -288,7 +288,7 @@ namespace RobotWin.Studio.Analysis
         }
 
         /// <summary>A tab: the table above, the chart below, a caption under the table.</summary>
-        private static FrameworkElement Split(FrameworkElement table, LinePlot plot, string? caption = null)
+        private static FrameworkElement Split(FrameworkElement table, FrameworkElement plot, string? caption = null)
         {
             var grid = new Grid { Margin = new Thickness(6) };
             grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star), MinHeight = 80 });
@@ -446,7 +446,28 @@ namespace RobotWin.Studio.Analysis
                 foreach (var (account, _, _, _, unaccounted) in r.EnergyAccounts.Where(x => x.Account is "Electrical" or "Mechanical" or "Thermal" or "Chemical"))
                     rows.Add(new[] { Lang.T(Account(account)) + " · " + Lang.T("karşılıksız"), N(unaccounted, "0.####") + " J" });
             }
-            return Split(Table(new[] { "Büyüklük", "Değer" }, new double[] { 260, 160 }, rows, null), plot,
+
+            FrameworkElement lower = plot;
+            var diagram = new EnergyFlowDiagram(r.EnergySites.Select(x => (x.From, x.To, x.Joules)), a => a switch
+            {
+                "Electrical" => "Elektrik", "Mechanical" => "Mekanik", "Thermal" => "Isı", "Chemical" => "Kimyasal", "Vapour" => "Buhar",
+                "Fluid" => "Akışkan", "Elastic" => "Esneklik", _ => "Oda"
+            });
+            if (diagram.HasFlows)
+            {
+                // [d6-7] the ledger drawn: which account the run's energy left and which it reached, a band per flow;
+                // the energies over time a click away
+                var host = new Border { Child = diagram };
+                var pick = new Theme.Segmented(new[] { ("flow", Lang.T("Akış şeması")), ("time", Lang.T("Zamanla")) }, "flow") { HorizontalAlignment = HorizontalAlignment.Left, Width = 240, Margin = new Thickness(0, 0, 0, 6) };
+                pick.Changed += v => host.Child = v == "flow" ? diagram : plot;
+                var both = new DockPanel();
+                DockPanel.SetDock(pick, Dock.Top);
+                both.Children.Add(pick);
+                both.Children.Add(host);
+                lower = both;
+            }
+
+            return Split(Table(new[] { "Büyüklük", "Değer" }, new double[] { 260, 160 }, rows, null), lower,
                 "Pillerin verdiği enerjinin sürücülerin işinden ve ısıdan büyük kalan kısmı devrenin öbür parçalarında ve sürtünmede harcanır.");
         }
 
