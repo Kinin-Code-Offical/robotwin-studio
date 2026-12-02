@@ -17,15 +17,15 @@ description: RobotWin Studio arayüzü için öneriler. Belgeler arasındaki ba�
 <section class="ux-band ux-top">
   <div>
     <h1>Arayüz yönü</h1>
-    <p class="ux-lead">Özellikler var; eksik olan aralarındaki bağlar. Önce belgeler birbirine doğru bağlanmalı, sonra ekranlar sadeleşmeli. Aşağıdaki maketler <a href="{{ review_url }}">0.8.0 incelemesinden</a> çıkan önerileri gösteriyor; her birinin <a href="{{ rm }}">yol haritasında</a> bir karşılığı var.</p>
+    <p class="ux-lead">Özellikler var; eksik olan aralarındaki bağlar. Önce belgeler birbirine doğru bağlanmalı, sonra ekranlar sadeleşmeli. Aşağıdaki maketler <a href="{{ review_url }}">0.8.0 incelemesinden</a> çıkan önerileri gösteriyor; her birinin <a href="{{ rm }}">yol haritasında</a> bir karşılığı var. Başlıkların yanındaki etiket o önerinin bugün nerede olduğunu yol haritasından okur; yapılmış bir önerinin "önce" maketi eski hâli gösterir.</p>
   </div>
 </section>
 
 <section class="ux-band ux-stack" id="baglar">
   <div class="ux-head">
-    <h2>Kopyalar ve kopuk bağlar yerine bağlantılar</h2>
+    <h2>Kopyalar ve kopuk bağlar yerine bağlantılar</h2>{% include ux-durum.html ids="l1-l2,l4-l5,l6,l3,l10" %}
     <div class="ux-seg" role="group" aria-label="Görünüm">
-      <button type="button" data-map="bugun" aria-pressed="true">Bugün</button>
+      <button type="button" data-map="bugun" aria-pressed="true">0.11'den önce</button>
       <button type="button" data-map="oneri" aria-pressed="false">Önerilen</button>
     </div>
   </div>
@@ -77,24 +77,24 @@ description: RobotWin Studio arayüzü için öneriler. Belgeler arasındaki ba�
       </svg>
     </div>
     <div class="ux-text" data-text="bugun">
-      <p>Bugün bir dünyadaki kart, projenin kopyası: proje değişince eskide kalıyor, dünyada yapılan değişiklik projeye dönmüyor. Robot (Montaj) dünyaya hiç konamıyor; ancak kendi içinde denenebiliyor. Parça dünyaya yalnız tek gövde olarak gidiyor.</p>
+      <p>0.11'den önce bir dünyadaki kart projenin kopyasıydı: proje değişince eskide kalıyor, dünyada yapılan değişiklik projeye dönmüyordu. Robot (Montaj) dünyaya konamıyor, ancak kendi içinde denenebiliyordu. 0.11'den beri robot ve kart dünyaya projesine bağlı gidiyor, proje değişince güncelleniyor; bir dünyada birden çok robot koşuyor. Parça hâlâ dünyaya yalnız tek gövde olarak gidiyor.</p>
       <ul class="ux-key">
         <li><i class="k live"></i>canlı bağ</li>
         <li><i class="k cp"></i>kopya</li>
         <li><i class="k hand"></i>elle</li>
         <li><i class="k none"></i>yok</li>
       </ul>
-      <p class="ux-refs">Yol haritasında: <a href="{{ rm }}#madde-l1-l2">robot dünyaya, kart kaynağına bağlı</a>, <a href="{{ rm }}#madde-l4-l5">eklemli parça</a></p>
+      <p class="ux-refs">Yol haritasında: {% include ux-ref.html id="l1-l2" text="robot dünyaya, kart kaynağına bağlı" %}, {% include ux-ref.html id="l4-l5" text="eklemli parça" %}</p>
     </div>
     <div class="ux-text" data-text="oneri" hidden>
       <p>Önerilen yapıda devreler ve parçalar kaynak, robotlar onları birleştirir, dünyalar robotları ve parçaları sahneye koyar, çalışmalar dünyaları ölçer. Her bağ bir bağlantıdır: kaynak değişince örnek güncellenir ya da "eskide kaldı" diye işaretlenir. Bir dünyada birden çok robot olabilir; bir kart birden çok robotta kullanılabilir.</p>
-      <p class="ux-refs">Yol haritasında: <a href="{{ rm }}#madde-l6">robot kendi belgesi</a>, <a href="{{ rm }}#madde-l3">çok robotlu dünya</a>, <a href="{{ rm }}#madde-l10">kullanıldığı yerler</a></p>
+      <p class="ux-refs">Yol haritasında: {% include ux-ref.html id="l6" text="robot kendi belgesi" %}, {% include ux-ref.html id="l3" text="çok robotlu dünya" %}, {% include ux-ref.html id="l10" text="kullanıldığı yerler" %}</p>
     </div>
   </div>
 </section>
 
 <section class="ux-band" id="gezgin">
-  <div class="ux-head"><h2>Sol ray bir boru hattı değil; yerine proje gezgini</h2></div>
+  <div class="ux-head"><h2>Sol ray bir boru hattı değil; yerine proje gezgini</h2>{% include ux-durum.html ids="l11" %}</div>
   <div class="ux-split">
     <div class="ux-pair">
       <figure class="ux-app ux-rail">
@@ -124,14 +124,14 @@ description: RobotWin Studio arayüzü için öneriler. Belgeler arasındaki ba�
     <div class="ux-text">
       <p>Ray altı aşamayı tek bir çizgiyle bağlıyor ve aralarında akan noktalar çiziyor; tek bir boru hattı izlenimi veriyor. Oysa PCB isteğe bağlı, kod bir karta bağlı, parça devreden bağımsız; bir robot birden çok devreyi, bir dünya birden çok robotu birleştiriyor.</p>
       <p>Proje gezgini belgeleri türlerine göre gösterir; her belgenin yanında durumu ve kaç yerde kullanıldığı yazar. Bir belge seçilince ilgili editör açılır. Editörler rayda kip olarak kalabilir, ama aralarındaki çizgi kalkar.</p>
-      <p class="ux-refs">Yol haritasında: <a href="{{ rm }}#madde-l11">proje gezgini ve proje haritası</a></p>
+      <p class="ux-refs">Yol haritasında: {% include ux-ref.html id="l11" text="proje gezgini ve proje haritası" %}</p>
     </div>
   </div>
 </section>
 
 <section class="ux-band" id="dugum">
   <div class="ux-head">
-    <h2>Düğüm editörü yalnız iki yerde: PLC'nin FBD'si ve ölçüm grafiği</h2>
+    <h2>Düğüm editörü yalnız iki yerde: PLC'nin FBD'si ve ölçüm grafiği</h2>{% include ux-durum.html ids="plc-fbd,olcum-grafigi,baglantilar" %}
   </div>
   <div class="ux-scroll ux-graph-wrap">
     <p class="ux-graph-cap">PLC › İtici istasyonu › FBD, ağ 1</p>
@@ -217,13 +217,13 @@ description: RobotWin Studio arayüzü için öneriler. Belgeler arasındaki ba�
     <div>
       <h3>Blender ve Unity'den alınacaklar</h3>
       <p>Türüne göre renkli soketler ve yanlış türü kabul etmeyen bağlantılar; arayarak ekleme (Shift+A); gruplar ve alt grafikler (FBD'de kendi fonksiyon bloğun); çerçeveler; yeniden yönlendirme düğümü; otomatik düzen ve mini harita. RobotWin'e özgü olan da şu: simülasyon çalışırken her bağda canlı değer.</p>
-      <p class="ux-refs">Yol haritasında: <a href="{{ rm }}#madde-plc-fbd">PLC'de FBD</a>, <a href="{{ rm }}#madde-olcum-grafigi">ölçüm grafiği</a>, <a href="{{ rm }}#madde-baglantilar">denetçide bağlantılar</a></p>
+      <p class="ux-refs">Yol haritasında: {% include ux-ref.html id="plc-fbd" text="PLC'de FBD" %}, {% include ux-ref.html id="olcum-grafigi" text="ölçüm grafiği" %}, {% include ux-ref.html id="baglantilar" text="denetçide bağlantılar" %}</p>
     </div>
   </div>
 </section>
 
 <section class="ux-band" id="kart">
-  <div class="ux-head"><h2>Kartta mı, kart dışında mı: devre, PCB ve montaj aynı şeyi söylesin</h2></div>
+  <div class="ux-head"><h2>Kartta mı, kart dışında mı: devre, PCB ve montaj aynı şeyi söylesin</h2>{% include ux-durum.html ids="k35,cok-kart" %}</div>
   <div class="ux-tri">
     <figure class="ux-app ux-prop">
       <figcaption>Devre: parçanın özellikleri</figcaption>
@@ -258,17 +258,17 @@ description: RobotWin Studio arayüzü için öneriler. Belgeler arasındaki ba�
     </figure>
   </div>
   <div class="ux-cols">
-    <div><p>Bugün PCB eşitlemesi ayak izi olan her parçayı karta koyuyor: motor iki lehim pedi, servo pin başlığı olarak. Montaj da karttaki her parçayı "lehimli" sayıyor; PCB'si olan bir robot Montaj'a tek bir kart nesnesi olarak giriyor.</p></div>
+    <div><p>0.11'den önce PCB eşitlemesi ayak izi olan her parçayı karta koyuyordu: motor iki lehim pedi, servo pin başlığı olarak. Montaj da karttaki her parçayı "lehimli" sayıyordu; PCB'si olan bir robot Montaj'a tek bir kart nesnesi olarak giriyordu.</p></div>
     <div><p>Parça başına tek bir bilgi üç görünümü birlikte düzeltir: kart dışı bir cihaz PCB'de bağlantısıyla, Montaj'da kendi gövdesi ve kablosuyla görünür. Varsayılanı parça türü belirler; motorlar, piller ve modüller kart dışında başlar.</p>
-    <p class="ux-refs">Yol haritasında: <a href="{{ rm }}#madde-k35">kart dışı parçalar</a>, <a href="{{ rm }}#madde-cok-kart">çok kartlı proje</a></p></div>
+    <p class="ux-refs">Yol haritasında: {% include ux-ref.html id="k35" text="kart dışı parçalar" %}, {% include ux-ref.html id="cok-kart" text="çok kartlı proje" %}</p></div>
   </div>
 </section>
 
 <section class="ux-band" id="denetci">
-  <div class="ux-head"><h2>Denetçi: 31 bölüm yerine nesnenin taşıdığı kartlar</h2></div>
+  <div class="ux-head"><h2>Denetçi: 31 bölüm yerine nesnenin taşıdığı kartlar</h2>{% include ux-durum.html ids="bilesen,k16" %}</div>
   <div class="ux-pair">
     <figure class="ux-app ux-insp before">
-      <figcaption>Bugün</figcaption>
+      <figcaption>{% if ux_first_done %}0.11'den önce{% else %}Bugün{% endif %}</figcaption>
       <p class="i-h">Sol tekerlek</p>
       <p>Konum ve yönelim</p><p>Fizik</p><p>Gelişmiş fizik</p><p>Malzeme</p><p>Yüzey</p><p>Çarpışma biçimi</p><p>Eklem sınırları</p><p>Eşleşmeler</p><p>Kaplinler</p><p>Kabuk</p><p>Kanat</p><p>Isı</p><p class="more">… 19 bölüm daha</p>
       <p class="mbtn">Bileşen ekle</p>
@@ -285,15 +285,15 @@ description: RobotWin Studio arayüzü için öneriler. Belgeler arasındaki ba�
   <div class="ux-cols">
     <div><p>Unity'nin denetçisi gibi: nesnede ne varsa o kadar kart; her kartın başında aç/kapa ve "⋯" menüsü (sıfırla, kopyala, başka nesneye yapıştır, kaldır). "Bileşen ekle" en üstte ve nesneye göre öneriyle açılır.</p></div>
     <div><p>Fizik eklenerek açılmaz; kütüphaneden gelen her parça kütlesi, malzemesi ve çarpışma biçimiyle hazır gelir. Bileşenler fiziği inceltir. Arka planda veri de bileşen listesi olur; Dünya'daki geri alma hatası (K1) bu dağınıklığın sonucu.</p>
-    <p class="ux-refs">Yol haritasında: <a href="{{ rm }}#madde-bilesen">bileşen kartları</a>, <a href="{{ rm }}#madde-k16">yerinde güncelleme</a></p></div>
+    <p class="ux-refs">Yol haritasında: {% include ux-ref.html id="bilesen" text="bileşen kartları" %}, {% include ux-ref.html id="k16" text="yerinde güncelleme" %}</p></div>
   </div>
 </section>
 
 <section class="ux-band" id="aciklama">
-  <div class="ux-head"><h2>Sabit açıklama yerine boş durum ve "?"</h2></div>
+  <div class="ux-head"><h2>Sabit açıklama yerine boş durum ve "?"</h2>{% include ux-durum.html ids="u18" %}</div>
   <div class="ux-pair">
     <figure class="ux-app ux-insp before">
-      <figcaption>Bugün: Montaj denetçisi</figcaption>
+      <figcaption>{% if ux_first_done %}0.12'den önce{% else %}Bugün{% endif %}: Montaj denetçisi</figcaption>
       <p class="i-h">Montaj nasıl kurulur</p>
       <p class="para">Montaj, robotun bütün parçalarının bir araya geldiği yerdir: projelerin kartları ve parçaları, Parça sayfasında modellediğiniz gövde, braket ve tekerlekler. Projeyle birlikte kaydedilir; açıldığında devre, PCB ve kod değişiklikleri buraya gelir.</p>
       <p class="para">1. Projelerin kartları, motorları, pilleri ve sensörleri gerçek 3B parçalar olarak kuruldu… 2. Gövdeyi ve braketleri Parça sayfasında modelleyin… 3. Bağlama aracı (B)… 4. Kablo aracı (K)… 5. Çalıştırın…</p>
@@ -310,14 +310,14 @@ description: RobotWin Studio arayüzü için öneriler. Belgeler arasındaki ba�
     </figure>
   </div>
   <div class="ux-cols">
-    <div><p>Kaynakta yaklaşık 170 sabit açıklama paragrafı var; Montaj denetçisinin üçte birinden fazlası tek bir metin. İlk gün yardımcı olan cümle ikinci günden sonra yalnız yer kaplıyor.</p></div>
+    <div><p>Kaynakta yaklaşık 170 sabit açıklama paragrafı vardı; Montaj denetçisinin üçte birinden fazlası tek bir metindi. İlk gün yardımcı olan cümle ikinci günden sonra yalnız yer kaplıyordu. 0.12'de bu paragraflar kapatılabilen ipucuna döndü.</p></div>
     <div><p>Sabit arayüzde yalnız etiket, birim, değer ve durum kalır. Açıklama "?" kartına, boş duruma ya da bir kez gösterilen ipucuna taşınır.</p>
-    <p class="ux-refs">Yol haritasında: <a href="{{ rm }}#madde-u18">sabit açıklamalar</a></p></div>
+    <p class="ux-refs">Yol haritasında: {% include ux-ref.html id="u18" text="sabit açıklamalar" %}</p></div>
   </div>
 </section>
 
 <section class="ux-band" id="durum">
-  <div class="ux-head"><h2>Her arıza tek yerde, kalıcı olarak</h2></div>
+  <div class="ux-head"><h2>Her arıza tek yerde, kalıcı olarak</h2>{% include ux-durum.html ids="u8,h1" %}</div>
   <div class="ux-split">
     <figure class="ux-app ux-status">
       <div class="route">
@@ -333,15 +333,15 @@ description: RobotWin Studio arayüzü için öneriler. Belgeler arasındaki ba�
       </div>
     </figure>
     <div class="ux-text">
-      <p>Bugün PLC STOP yalnız bir uyarı satırı, firmware çökmesi bilgi düzeyinde; olay listesinde renk, süzgeç ve gruplama yok. PLC durduğunda çıkışı da enerjili kalıyor (H1).</p>
-      <p>Önerilen: kart, PLC, kablo, eklem ve çözücü için tek arıza modeli; çalıştır düğmesinin yanında kalıcı işaret; tekrarlayan uyarılar gruplanır, arıza satırı sabit kalır.</p>
-      <p class="ux-refs">Yol haritasında: <a href="{{ rm }}#madde-u8">durum ve arıza merkezi</a>, <a href="{{ rm }}#madde-h1">PLC STOP</a></p>
+      <p>0.9'dan önce PLC STOP yalnız bir uyarı satırıydı, firmware çökmesi bilgi düzeyindeydi; olay listesinde renk, süzgeç ve gruplama yoktu. PLC durduğunda çıkışı da enerjili kalıyordu (H1, 0.8.1'de düzeldi).</p>
+      <p>0.9'dan beri kart, PLC, kablo, eklem ve çözücü tek arıza modelinde: her arıza Olaylar'da, nesnesinde, Sorunlar'da ve API'de alanıyla görünür; olay listesi sıralı, süzülür ve aranır.</p>
+      <p class="ux-refs">Yol haritasında: {% include ux-ref.html id="u8" text="durum ve arıza merkezi" %}, {% include ux-ref.html id="h1" text="PLC STOP" %}</p>
     </div>
   </div>
 </section>
 
 <section class="ux-band" id="denetimler">
-  <div class="ux-head"><h2>Anahtar, onay kutusu, bölmeli düğme: her biri kendi işi için</h2></div>
+  <div class="ux-head"><h2>Anahtar, onay kutusu, bölmeli düğme: her biri kendi işi için</h2>{% include ux-durum.html ids="ui-anahtar,ui-segment,ui-sayi,ui-geri-al" %}</div>
   <div class="ux-split">
     <figure class="ux-app x-sheet">
       <div class="x-row"><span class="x-l">Sabit (zemine bağlı)</span><span class="x-sw on"></span><span class="x-why">anahtar: hemen etki eder</span></div>
@@ -357,15 +357,15 @@ description: RobotWin Studio arayüzü için öneriler. Belgeler arasındaki ba�
       <div class="x-toast">Sol tekerlek silindi <b>Geri al</b></div>
     </figure>
     <div class="ux-text">
-      <p>Uygulamada 126 onay kutusu var; yalnız 38'i anahtar biçiminde, seçim tutarsız. Öneri hepsini anahtara çevirmek değil, kuralı uygulamak: hemen etki eden aç/kapa ayarı anahtar; listeden seçim ve bir düğmeyle uygulanan seçenek onay kutusu; çoklu seçimde karışık değer üç durumlu kutu.</p>
+      <p>0.12'den önce uygulamada 126 onay kutusu vardı; yalnız 38'i anahtar biçimindeydi, seçim tutarsızdı. Öneri hepsini anahtara çevirmek değil, kuralı uygulamaktı (0.12'de uygulandı): hemen etki eden aç/kapa ayarı anahtar; listeden seçim ve bir düğmeyle uygulanan seçenek onay kutusu; çoklu seçimde karışık değer üç durumlu kutu.</p>
       <p>67 radyo düğmesi ve kısa açılır listeler bölmeli düğmeye; 92 engelleyici iletişim kutusunun çoğu "geri al" bildirimine dönüşebilir: iş hemen yapılır, vazgeçmek tek tık.</p>
-      <p class="ux-refs">Yol haritasında: <a href="{{ rm }}#madde-ui-anahtar">anahtar kuralı</a>, <a href="{{ rm }}#madde-ui-segment">bölmeli düğme</a>, <a href="{{ rm }}#madde-ui-sayi">sürüklenebilir sayı</a>, <a href="{{ rm }}#madde-ui-geri-al">onay yerine geri alma</a></p>
+      <p class="ux-refs">Yol haritasında: {% include ux-ref.html id="ui-anahtar" text="anahtar kuralı" %}, {% include ux-ref.html id="ui-segment" text="bölmeli düğme" %}, {% include ux-ref.html id="ui-sayi" text="sürüklenebilir sayı" %}, {% include ux-ref.html id="ui-geri-al" text="onay yerine geri alma" %}</p>
     </div>
   </div>
 </section>
 
 <section class="ux-band" id="firca">
-  <div class="ux-head"><h2>Fırçalar: araziden zemine, pistten sıvıya</h2></div>
+  <div class="ux-head"><h2>Fırçalar: araziden zemine, pistten sıvıya</h2>{% include ux-durum.html ids="fir-serit,fir-yuzey,fir-sacma,fir-ortak,fir-secim,fir-sivi,fir-isi" %}</div>
   <div class="ux-split">
     <figure class="ux-app x-brush">
       <div class="x-chips"><span>Arazi</span><span class="on">Pist bandı</span><span>Yüzey</span><span>Saçma</span><span>Sıvı</span><span>Isı</span><span>Seçim</span></div>
@@ -380,15 +380,15 @@ description: RobotWin Studio arayüzü için öneriler. Belgeler arasındaki ba�
       <div class="x-panel"><p><b>Pist bandı</b></p><p>Genişlik <span>19 mm</span></p><p>Yansıtma <span>%6</span></p><p>Sertlik <span>%90</span></p><p class="x-mini">[ ] yarıçap, Shift+tekerlek güç</p></div>
     </figure>
     <div class="ux-text">
-      <p>Fırça bugün yalnız arazide ve iyi çalışıyor: yarıçap, güç, sertlik, düzleştirme, rampa. Aynı fırça denetimi başka işlere taşınmalı.</p>
-      <p>En değerlisi <b>pist bandı</b>: çizgi izleyen robot RobotWin'in en sık örneklerinden, ama pist bugün yalnız oval ve sekiz şablonlarından geliyor. <b>Yüzey</b> fırçası zemine buz, kum, halı boyar; <b>saçma</b> fırçası LiDAR testleri için engel serpiştirir; <b>sıvı</b> ve <b>ısı</b> fırçaları bir bölgeyi doldurur ya da ısıtır.</p>
-      <p class="ux-refs">Yol haritasında: <a href="{{ rm }}#madde-fir-serit">pist bandı</a>, <a href="{{ rm }}#madde-fir-yuzey">yüzey</a>, <a href="{{ rm }}#madde-fir-sacma">saçma</a>, <a href="{{ rm }}#madde-fir-ortak">ortak fırça denetimi</a></p>
+      <p>0.11'den önce fırça yalnız arazide çalışıyordu: yarıçap, güç, sertlik, düzleştirme, rampa. 0.11 ve 0.12'de aynı denetim pist bandına, yüzeye, saçmaya ve seçime taşındı; ayarları saklanıyor, kalem basıncını okuyor. Sıvı ve ısı fırçaları sırada.</p>
+      <p>En değerlisi <b>pist bandı</b>: çizgi izleyen robot RobotWin'in en sık örneklerinden, ama pist yalnız oval ve sekiz şablonlarından geliyordu. <b>Yüzey</b> fırçası zemine buz, kum, halı boyar; <b>saçma</b> fırçası LiDAR testleri için engel serpiştirir; <b>sıvı</b> ve <b>ısı</b> fırçaları bir bölgeyi doldurur ya da ısıtır.</p>
+      <p class="ux-refs">Yol haritasında: {% include ux-ref.html id="fir-serit" text="pist bandı" %}, {% include ux-ref.html id="fir-yuzey" text="yüzey" %}, {% include ux-ref.html id="fir-sacma" text="saçma" %}, {% include ux-ref.html id="fir-ortak" text="ortak fırça denetimi" %}, {% include ux-ref.html id="fir-secim" text="seçim fırçası" %}, {% include ux-ref.html id="fir-sivi" text="sıvı fırçası" %}, {% include ux-ref.html id="fir-isi" text="ısı fırçası" %}</p>
     </div>
   </div>
 </section>
 
 <section class="ux-band" id="menuler">
-  <div class="ux-head"><h2>Menüler: aranabilir, özelleştirilebilir, her yerde aynı düzende</h2></div>
+  <div class="ux-head"><h2>Menüler: aranabilir, özelleştirilebilir, her yerde aynı düzende</h2>{% include ux-durum.html ids="men-arama,men-ozel,men-pasta,men-bos" %}</div>
   <div class="ux-split">
     <div class="ux-pair">
       <figure class="ux-app x-menu">
@@ -419,15 +419,15 @@ description: RobotWin Studio arayüzü için öneriler. Belgeler arasındaki ba�
       </figure>
     </div>
     <div class="ux-text">
-      <p>32 bağlam menüsü her sayfada farklı sırada. Her yerde aynı düzen: önce nesneye özgü işler, sonra ortak düzenleme, sonra "Diğer"; kısayollar tek kaynaktan. Menü açıkken yazınca öğeler süzülür; sık kullanılan en üste sabitlenir, kullanılmayan gizlenir; düzen çalışma alanı profiliyle saklanır.</p>
+      <p>0.11'den önce 32 bağlam menüsü her sayfada farklı sıradaydı. 0.11 ve 0.12'den beri her yerde aynı düzen: önce nesneye özgü işler, sonra ortak düzenleme, sonra "Diğer"; kısayollar tek kaynaktan. Menü açıkken yazınca öğeler süzülür; sık kullanılan en üste sabitlenir, kullanılmayan gizlenir; düzen çalışma alanı profiliyle saklanır.</p>
       <p>3B görünümde bir tuşu basılı tutunca imlecin çevresinde pasta menü açılır: görünüm ve araç tek harekette. Boş alana sağ tık, o sayfaya uygun aranabilir "Ekle" menüsünü açar.</p>
-      <p class="ux-refs">Yol haritasında: <a href="{{ rm }}#madde-men-arama">aranabilir menü</a>, <a href="{{ rm }}#madde-men-ozel">özelleştirme</a>, <a href="{{ rm }}#madde-men-pasta">pasta menü</a>, <a href="{{ rm }}#madde-men-bos">boş alanda Ekle</a></p>
+      <p class="ux-refs">Yol haritasında: {% include ux-ref.html id="men-arama" text="aranabilir menü" %}, {% include ux-ref.html id="men-ozel" text="özelleştirme" %}, {% include ux-ref.html id="men-pasta" text="pasta menü" %}, {% include ux-ref.html id="men-bos" text="boş alanda Ekle" %}</p>
     </div>
   </div>
 </section>
 
 <section class="ux-band" id="donanim">
-  <div class="ux-head"><h2>Donanımı kullanmak: tek kilit yerine yayımlanan durum</h2></div>
+  <div class="ux-head"><h2>Donanımı kullanmak: tek kilit yerine yayımlanan durum</h2>{% include ux-durum.html ids="per-kilit,per-alt,per-deney,per-simd,per-gpu,per-surec" %}</div>
   <div class="ux-scroll">
     <svg class="x-thr" viewBox="0 0 1100 330" role="img" aria-labelledby="thr-t">
       <title id="thr-t">Bugün tek simülasyon iş parçacığı arayüzle bir kilidi paylaşıyor; önerilende simülasyon alt sistemleri çekirdeklere dağılıyor ve durumun kopyasını yayımlıyor</title>
@@ -456,7 +456,7 @@ description: RobotWin Studio arayüzü için öneriler. Belgeler arasındaki ba�
   <div class="ux-cols">
     <div><p>Bugün canlı simülasyonların hepsi tek bir iş parçacığında ve arayüzle tek bir kilidi paylaşıyor; arayüz bir girdiyi işlerken simülasyon bekliyor. Kodda hiç vektör komutu (SIMD) yok, GPU yalnız çizimde. Sıvı çözücüsü dört çekirdeği dolduruyor ama 1,73 kat hızlanıyor; işçiler dönerek bekliyor.</p></div>
     <div><p>Önerilen: simülasyon her adımda durumun bir kopyasını yayımlar, arayüz ve çizici onu okur. Alt sistemler (devre, her mikrodenetleyici, fizik adaları, ısı) ayrı çekirdeklerde, sabit sırayla birleşir; deney koşuları paralel. Uzun vadede motor ayrı bir süreçte: masaüstü ve başsız aynı motoru kullanır.</p>
-    <p class="ux-refs">Yol haritasında: <a href="{{ rm }}#madde-per-kilit">tek kilit</a>, <a href="{{ rm }}#madde-per-alt">alt sistemler</a>, <a href="{{ rm }}#madde-per-deney">paralel deney</a>, <a href="{{ rm }}#madde-per-simd">SIMD</a>, <a href="{{ rm }}#madde-per-gpu">GPU</a>, <a href="{{ rm }}#madde-per-surec">ayrı süreç</a></p></div>
+    <p class="ux-refs">Yol haritasında: {% include ux-ref.html id="per-kilit" text="tek kilit" %}, {% include ux-ref.html id="per-alt" text="alt sistemler" %}, {% include ux-ref.html id="per-deney" text="paralel deney" %}, {% include ux-ref.html id="per-simd" text="SIMD" %}, {% include ux-ref.html id="per-gpu" text="GPU" %}, {% include ux-ref.html id="per-surec" text="ayrı süreç" %}</p></div>
   </div>
 </section>
 

@@ -1,0 +1,4 @@
+{%- comment -%} [arayuz] A roadmap item's link on the UI-direction page with where it stands: include ux-ref.html id="l11" text="..." {%- endcomment -%}
+{%- assign ux_m = nil -%}{%- assign ux_v = "" -%}
+{%- for a in site.data.yol_haritasi.asamalar -%}{%- assign f = a.maddeler | where: "id", include.id | first -%}{%- if f -%}{%- assign ux_m = f -%}{%- assign ux_v = a.surum -%}{%- endif -%}{%- endfor -%}
+<a href="{{ '/yol-haritasi/' | relative_url }}#madde-{{ include.id }}">{{ include.text }}</a>{% if ux_m %} <span class="ux-st is-{{ ux_m.durum }}">{% case ux_m.durum %}{% when "bitti" %}yapıldı · {{ ux_v }}{% when "kismen" %}kısmen · {{ ux_v }}{% else %}planda · {{ ux_v }}{% endcase %}</span>{% endif %}

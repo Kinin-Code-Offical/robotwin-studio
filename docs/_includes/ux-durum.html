@@ -1,0 +1,28 @@
+{%- comment -%} [arayuz] Where a section's proposals stand, from its roadmap items: include ux-durum.html ids="a,b". Sets ux_all_done and ux_first_done (its first item, the proposal itself, is done). {%- endcomment -%}
+{%- assign ux_ids = include.ids | split: "," -%}
+{%- assign ux_n = 0 -%}{%- assign ux_d = 0 -%}{%- assign ux_p = 0 -%}
+{%- assign ux_done_keys = "|" -%}{%- assign ux_done_text = "" -%}{%- assign ux_open_keys = "|" -%}{%- assign ux_open_text = "" -%}
+{%- assign ux_first_done = false -%}
+{%- for raw in ux_ids -%}{%- assign idk = raw | strip -%}{%- assign ux_is_first = forloop.first -%}
+  {%- for a in site.data.yol_haritasi.asamalar -%}{%- assign f = a.maddeler | where: "id", idk | first -%}
+    {%- if f -%}
+      {%- assign ux_n = ux_n | plus: 1 -%}
+      {%- if ux_is_first and f.durum == "bitti" -%}{%- assign ux_first_done = true -%}{%- endif -%}
+      {%- assign key = "|" | append: a.surum | append: "|" -%}
+      {%- if f.durum == "bitti" -%}
+        {%- assign ux_d = ux_d | plus: 1 -%}
+        {%- unless ux_done_keys contains key -%}{%- assign ux_done_keys = ux_done_keys | append: a.surum | append: "|" -%}{%- if ux_done_text != "" -%}{%- assign ux_done_text = ux_done_text | append: ", " -%}{%- endif -%}{%- assign ux_done_text = ux_done_text | append: a.surum -%}{%- endunless -%}
+      {%- else -%}
+        {%- if f.durum == "kismen" -%}{%- assign ux_p = ux_p | plus: 1 -%}{%- endif -%}
+        {%- unless ux_open_keys contains key -%}{%- assign ux_open_keys = ux_open_keys | append: a.surum | append: "|" -%}{%- if ux_open_text != "" -%}{%- assign ux_open_text = ux_open_text | append: ", " -%}{%- endif -%}{%- assign ux_open_text = ux_open_text | append: a.surum -%}{%- endunless -%}
+      {%- endif -%}
+    {%- endif -%}
+  {%- endfor -%}
+{%- endfor -%}
+{%- if ux_n > 0 and ux_d == ux_n -%}{%- assign ux_all_done = true -%}
+<p class="ux-state is-bitti">Yapıldı · {{ ux_done_text }}</p>
+{%- elsif ux_d == 0 and ux_p == 0 -%}{%- assign ux_all_done = false -%}
+<p class="ux-state is-yapilacak">Planda · {{ ux_open_text }}</p>
+{%- else -%}{%- assign ux_all_done = false -%}
+<p class="ux-state is-kismen">Kısmen · {{ ux_d }}/{{ ux_n }} yapıldı, kalanı {{ ux_open_text }}</p>
+{%- endif -%}
