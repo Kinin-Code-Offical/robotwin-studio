@@ -860,7 +860,8 @@ namespace RobotTwin.CoreSim.Sandbox
                 l.Surface = surface;
                 l.Evaporation = evaporation;
                 l.EvaporationHeat = evaporation * l.Body.Kind.LatentHeatAt(l.T);
-                l.BoilingPoint = l.Body.Kind.BoilingPointAt(_pressure);
+                // [e-buhar-basinc] under a closed cover it boils at its headspace's pressure (a pressure cooker's 120 °C at 2 bar)
+                l.BoilingPoint = l.Body.Kind.BoilingPointAt(HeadspaceOf(l) is { Vented: false } shut ? shut.Pressure : _pressure);
                 if (_liquidWets.TryGetValue(l, out var list)) list.Clear();
                 else _liquidWets[l] = new List<(ThermalNode, double)>();
             }

@@ -207,6 +207,20 @@ namespace RobotTwin.CoreSim.Sandbox
             public double Top { get; internal set; }
             public double Volume => Math.PI * Radius * Radius * Math.Max(0, Top - Bottom);
 
+            /// <summary>[e-buhar-basinc] What covers it (a lid, a cap) and the vessel round it.</summary>
+            public SceneBody? Cover { get; internal set; }
+
+            public SceneBody? Vessel { get; internal set; }
+
+            /// <summary>
+            /// [e-buhar-basinc] Its gas's pressure (Pa): the air shut in when the cover came down, at its temperature and
+            /// volume now, and the vapour that has gathered in it since. The room's while it is vented.
+            /// </summary>
+            public double Pressure { get; internal set; }
+
+            /// <summary>[e-buhar-basinc] Its cover is lifted off its seat: its gas goes out round it at the room's pressure.</summary>
+            public bool Vented { get; internal set; }
+
             /// <summary>Whether a point is in it.</summary>
             public bool Holds(Vec3 p) =>
                 p.Z >= Bottom && p.Z <= Top && (p.X - Centre.X) * (p.X - Centre.X) + (p.Y - Centre.Y) * (p.Y - Centre.Y) <= Radius * Radius;
@@ -240,14 +254,92 @@ namespace RobotTwin.CoreSim.Sandbox
             double reach = 3 * Math.Sqrt(Math.Max(l.Surface, l.Body.Spacing * l.Body.Spacing) / Math.PI) + 0.05;
             var middle = start + Vec3.UnitZ * (up.Distance / 2);
             double sum = 0;
+            SceneBody? vessel = null;
             for (int k = 0; k < 8; k++)
             {
                 double a = k * Math.PI / 4;
                 if (!Scene.Raycast(middle, new Vec3(Math.Cos(a), Math.Sin(a), 0), reach, out var side, ground: false) || side.Body == null) return null;
                 sum += side.Distance;
+                vessel ??= side.Body;
             }
 
-            return new Headspace { Centre = start, Radius = sum / 8, Bottom = top, Top = start.Z + up.Distance };
+            return new Headspace { Centre = start, Radius = sum / 8, Bottom = top, Top = start.Z + up.Distance, Cover = up.Body, Vessel = vessel, Pressure = _pressure };
+        }
+
+        /// <summary>[e-buhar-basinc] How far its cover may lift off where it came down before the gas goes out round it (m).</summary>
+        internal const double LidSeat = 2e-4;
+
+        private readonly Dictionary<LiquidItem, (double Top, double T, double Air, double Volume, bool Vented)> _seals =
+            new Dictionary<LiquidItem, (double, double, double, double, bool)>();
+
+        /// <summary>
+        /// [e-buhar-basinc] A closed headspace's pressure: the air shut in under its cover when it came down (at the room's
+        /// pressure, less the vapour then in it) at its temperature and volume now, p·(T/T₀)·(V₀/V), and the vapour gathered
+        /// in it, ρ_v·(R/M)·T. A cover lifted more than <see cref="LidSeat"/> off where it came down lets it out (vented: the
+        /// room's pressure); come down again, it shuts the air in afresh. Its temperature is the liquid's.
+        /// </summary>
+        private void Pressurise(LiquidItem l, Headspace hs, double vapour, double molarMass)
+        {
+            if (!Seated(hs))
+            {
+                // a cover over a gap (a lid held over the rim, tilted on it): the gas goes out round it
+                _seals.Remove(l);
+                hs.Vented = true;
+                hs.Pressure = _pressure;
+                return;
+            }
+
+            double tk = l.T + 273.15, pv = vapour * 8.314462 / Math.Max(molarMass, 1e-6) * tk;
+            if (!_seals.TryGetValue(l, out var seal) || seal.Vented && hs.Top <= seal.Top + LidSeat)
+                _seals[l] = seal = (seal.Vented ? seal.Top : hs.Top, tk, _pressure - pv, hs.Volume, false);
+            if (hs.Top > seal.Top + LidSeat)
+            {
+                _seals[l] = (seal.Top, seal.T, seal.Air, seal.Volume, true);
+                hs.Vented = true;
+                hs.Pressure = _pressure;
+                return;
+            }
+
+            hs.Pressure = seal.Air * (tk / seal.T) * (seal.Volume / Math.Max(hs.Volume, 1e-12)) + pv;
+        }
+
+        /// <summary>
+        /// [e-buhar-basinc] Whether a headspace's cover rests on its vessel all round: eight rays across from just under the
+        /// cover (half a millimetre) all meet the vessel's wall. Over a gap they get out under it.
+        /// </summary>
+        private bool Seated(Headspace hs)
+        {
+            var from = new Vec3(hs.Centre.X, hs.Centre.Y, hs.Top - 5e-4);
+            double reach = 1.5 * hs.Radius + 0.01;
+            for (int k = 0; k < 8; k++)
+            {
+                double a = k * Math.PI / 4;
+                if (!Scene.Raycast(from, new Vec3(Math.Cos(a), Math.Sin(a), 0), reach, out var side, ground: false) || side.Body == null || ReferenceEquals(side.Body, hs.Cover)) return false;
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        /// [e-buhar-basinc] Each closed headspace's gas presses its cover up by its pressure over the room's across its area
+        /// (pulls it down when lower: a cooled pot's lid sticks), and its vessel down as much.
+        /// </summary>
+        private void PressLids()
+        {
+            foreach (var hs in _headspaces.Values)
+            {
+                if (hs?.Cover is not { } cover || hs.Vented || cover.IsStatic) continue;
+                double dp = hs.Pressure - _pressure;
+                if (dp == 0 || !double.IsFinite(dp)) continue;
+                var f = Vec3.UnitZ * (dp * Math.PI * hs.Radius * hs.Radius);
+                Scene.Wake(cover);   // a lid at rest on its pot feels its steam
+                cover.AddForceAtPoint(f, new Vec3(hs.Centre.X, hs.Centre.Y, hs.Top));
+                if (hs.Vessel is { IsStatic: false } vessel)
+                {
+                    Scene.Wake(vessel);
+                    vessel.AddForceAtPoint(-f, new Vec3(hs.Centre.X, hs.Centre.Y, hs.Bottom));
+                }
+            }
         }
 
         /// <summary>
@@ -307,11 +399,19 @@ namespace RobotTwin.CoreSim.Sandbox
         {
             var hs = FindHeadspace(l);
             _headspaces[l] = hs;
-            if (hs == null || !(hs.Volume > 0) || l.Body.Kind.Vapour is not { } species) return 0;
+            if (hs == null || !(hs.Volume > 0))
+            {
+                _seals.Remove(l);   // [e-buhar-basinc] open to the room
+                return 0;
+            }
+
             double kg = 0;
-            foreach (var v in _vapour)
-                if (string.Equals(v.Species, species, StringComparison.OrdinalIgnoreCase) && hs.Holds(v.Position)) kg += v.Vapour;
-            return Math.Max(0, kg) / hs.Volume;
+            if (l.Body.Kind.Vapour is { } species)
+                foreach (var v in _vapour)
+                    if (string.Equals(v.Species, species, StringComparison.OrdinalIgnoreCase) && hs.Holds(v.Position)) kg += v.Vapour;
+            double vapour = Math.Max(0, kg) / hs.Volume;
+            Pressurise(l, hs, vapour, l.Body.Kind.MolarMass);   // [e-buhar-basinc]
+            return l.Body.Kind.Vapour == null ? 0 : vapour;
         }
 
         /// <summary>[vapour] Whether a puff is shut in a liquid's headspace (it then stays there: it cannot mix into the room).</summary>

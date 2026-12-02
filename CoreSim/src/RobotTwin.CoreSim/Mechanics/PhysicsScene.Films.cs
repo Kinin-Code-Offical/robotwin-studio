@@ -77,8 +77,14 @@ namespace RobotTwin.CoreSim.Mechanics
             var normal = first.N;
             double area = n >= 3 && !tread ? CapArea(first.A, normal) ?? CapArea(first.B, normal) ?? PatchArea(n, centre, normal) : 0;
             double roll = first.RollR;
-            double reach = area > 0 ? Math.Sqrt(area) : Math.Max(roll, 0.005);
-            if (Wetting(centre, reach, Bodies[first.A], first.B >= 0 ? Bodies[first.B] : null) is not { } wet || !(wet.Viscosity > 0)) return;
+            // wet where the liquid reaches one of its points: a lid on its pot's rim is dry however near the water below (asked
+            // round the patch's middle as far as the patch reached, it was wet 65 mm over the water and its film held it down)
+            (double Viscosity, double Spacing)? wetting = null;
+            var bodyA = Bodies[first.A];
+            var bodyB = first.B >= 0 ? Bodies[first.B] : null;
+            for (int k = 0; k < n && wetting == null; k++)
+                if (Wetting(_filmPoints[k], 0, bodyA, bodyB) is { } at && at.Viscosity > 0) wetting = at;
+            if (wetting is not { } wet) return;
             // [f-islak-surtunme] the liquid between them lubricates them: their friction is the wet one while it is there
             for (int k = 0; k < n; k++) _contacts[t + k].Mu *= _contacts[t + k].Wet;
             if (first.MassN <= 0 || tread || !(area > 0) && !(roll > 0) || gap >= wet.Spacing) return;   // an edge, a corner, a tyre: no film to speak of

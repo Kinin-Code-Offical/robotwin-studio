@@ -706,6 +706,8 @@ namespace RobotTwin.CoreSim.Sandbox
                 TakeForces("kanatlar", EnergyAccount.Room);
                 StepGas(Step, sim);   // [gas] vessels: burn, flow, thrust (Sandbox/WorldPhysics.Gas.cs)
                 TakeForces("gaz", EnergyAccount.Fluid);
+                PressLids();   // [e-buhar-basinc] a closed vessel's gas on its lid (Sandbox/WorldPhysics.Vapour.cs)
+                TakeForces("buhar basıncı", EnergyAccount.Vapour);
                 StepChutes();   // [launch] recovery parachutes
                 TakeForces("paraşüt", EnergyAccount.Room);
                 StepConstantForces();   // [cforce] constant pushes and twists
