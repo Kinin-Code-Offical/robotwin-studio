@@ -46,6 +46,85 @@ namespace RobotTwin.CoreSim.Mechanics
 
         [ThreadStatic] private static PatchWork? _patchWork;
 
+        /// <summary>
+        /// [perf] A flat patch's system for the substep: whether it is a face on a face, its full K and K's eigenvectors and
+        /// eigenvalues. They depend on the contacts' arms and normals and the bodies' masses only, which hold through the
+        /// substep, so they are worked out once (serially, before the islands are solved side by side) for the solve's
+        /// passes, the relaxation's and the restitution's: Jacobi's method on every pass was a third of a box pile's step.
+        /// </summary>
+        private sealed class PatchCache
+        {
+            public int N, First;
+            public bool Flat, Ok, Ready;
+            public readonly double[] Full = new double[MaxPatch * MaxPatch], V = new double[MaxPatch * MaxPatch], Eig = new double[MaxPatch];
+        }
+
+        private PatchCache[] _patchPool = Array.Empty<PatchCache>();
+        private int _patchPoolCount;
+
+        /// <summary>By contact: the slot in <see cref="_patchPool"/> of the patch it starts this substep, or −1.</summary>
+        private int[] _patchOf = Array.Empty<int>();
+
+        private void PreparePatches()
+        {
+            if (_patchOf.Length < _contactCount) _patchOf = new int[Math.Max(_contactCount, 2 * _patchOf.Length)];
+            for (int i = 0; i < _contactCount; i++) _patchOf[i] = -1;
+            _patchPoolCount = 0;
+            if (!PatchesTogether) return;
+            for (int i = 0; i < _contactCount;)
+            {
+                int run = PatchRun(i, _contactCount, null);
+                if (run >= 2)
+                {
+                    if (_patchPoolCount == _patchPool.Length) Array.Resize(ref _patchPool, Math.Max(8, 2 * _patchPool.Length));
+                    var pc = _patchPool[_patchPoolCount] ??= new PatchCache();
+                    _patchOf[i] = _patchPoolCount++;
+                    pc.N = run;
+                    pc.First = i;
+                    pc.Flat = FlatPatch(i, run, null);
+                    pc.Ok = pc.Ready = false;
+                }
+
+                i += Math.Max(1, run);
+            }
+        }
+
+        /// <summary>
+        /// The patch's K and its eigenvectors, worked out the first time a pass solves it this substep (by the one island
+        /// that holds it): a patch whose points stand at different gaps is left point by point and never needs them.
+        /// </summary>
+        private void Ready(PatchCache pc, PatchWork w)
+        {
+            if (pc.Ready) return;
+            int i = pc.First, run = pc.N;
+            for (int a = 0; a < run; a++)
+            for (int b = 0; b <= a; b++)
+            {
+                double k = PatchCoupling(ref _contacts[i + a], _contacts[i + a].N, ref _contacts[i + b], _contacts[i + b].N);
+                pc.Full[a * MaxPatch + b] = pc.Full[b * MaxPatch + a] = k;
+            }
+
+            for (int a = 0; a < run; a++)
+            for (int b = 0; b < run; b++)
+                w.K[a * MaxPatch + b] = pc.Full[a * MaxPatch + b];
+            pc.Ok = Decompose(w, run);
+            if (pc.Ok)
+            {
+                Array.Copy(w.V, pc.V, MaxPatch * MaxPatch);
+                Array.Copy(w.Eig, pc.Eig, MaxPatch);
+            }
+
+            pc.Ready = true;
+        }
+
+        /// <summary>The substep's system of the patch starting at contact <paramref name="first"/> with <paramref name="n"/> points, if worked out.</summary>
+        private PatchCache? CachedPatch(int first, int n)
+        {
+            if (first >= _contactCount || _patchOf[first] < 0) return null;
+            var pc = _patchPool[_patchOf[first]];
+            return pc.N == n ? pc : null;
+        }
+
         private static PatchWork Work => _patchWork ??= new PatchWork();
 
         /// <summary>How many contacts from <paramref name="t"/> on are one patch: the same pair of solver bodies, no tread among them.</summary>
@@ -138,7 +217,10 @@ namespace RobotTwin.CoreSim.Mechanics
                 mean += s / n;
             }
 
-            if (!FlatPatch(t, n, index)) return false;
+            var cache = CachedPatch(Idx(0), n);
+            for (int q = 1; q < n && cache != null; q++)
+                if (Idx(q) != Idx(0) + q) cache = null;   // an island lists the patch's points as the scene does, or no cache
+            if (!(cache?.Flat ?? FlatPatch(t, n, index))) return false;
             double lo = double.MaxValue, hi = double.MinValue;
             for (int q = 0; q < n; q++)
             {
@@ -173,6 +255,7 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 ref var ci = ref _contacts[Idx(i)];
                 w.Acc[i] = ci.Pn;
+                if (cache != null) continue;
                 for (int j = 0; j <= i; j++)
                 {
                     ref var cj = ref _contacts[Idx(j)];
@@ -181,7 +264,13 @@ namespace RobotTwin.CoreSim.Mechanics
                 }
             }
 
-            if (!ActiveSet(w, n)) return false;
+            if (cache != null)
+            {
+                Ready(cache, w);
+                Array.Copy(cache.Full, w.Full, MaxPatch * MaxPatch);
+            }
+
+            if (!ActiveSet(w, n, cache)) return false;
             for (int q = 0; q < n; q++)
             {
                 ref var c = ref _contacts[Idx(q)];
@@ -202,7 +291,7 @@ namespace RobotTwin.CoreSim.Mechanics
         /// soft-step scaling are set (<c>Full</c>, <c>Rhs</c>, <c>Ms</c>,
         /// <c>Isc</c>, <c>Acc</c>).
         /// </summary>
-        private static bool ActiveSet(PatchWork w, int n)
+        private static bool ActiveSet(PatchWork w, int n, PatchCache? cache = null)
         {
             for (int q = 0; q < n; q++) w.On[q] = true;
             for (int round = 0; round <= n; round++)
@@ -222,7 +311,8 @@ namespace RobotTwin.CoreSim.Mechanics
                     for (int b = 0; b < m; b++) w.K[a * MaxPatch + b] = w.Full[qa * MaxPatch + w.Map[b]];
                 }
 
-                if (!PseudoSolve(w, m, w.B)) return false;
+                // all the points on: the substep's eigenvectors of K, worked out once (the same arithmetic as PseudoSolve)
+                if (m == n && cache != null ? !Apply(w, m, w.B, cache.Ok ? cache.V : null, cache.Eig) : !PseudoSolve(w, m, w.B)) return false;
                 // no more than the points would take one by one, many times over: a patch whose points' gaps no rigid motion
                 // fits (a flexible body's light piece) asked the pseudo-inverse for huge impulses along a weak direction
                 double alone = 0;
@@ -262,7 +352,8 @@ namespace RobotTwin.CoreSim.Mechanics
         /// </summary>
         private bool PatchRestitution(int t, int n)
         {
-            if (!FlatPatch(t, n, null)) return false;
+            var cache = CachedPatch(t, n);
+            if (!(cache?.Flat ?? FlatPatch(t, n, null))) return false;
             var w = Work;
             double lo = double.MaxValue, hi = double.MinValue;
             for (int q = 0; q < n; q++)
@@ -282,14 +373,20 @@ namespace RobotTwin.CoreSim.Mechanics
                 w.Acc[q] = c.Pn;
             }
 
-            for (int i = 0; i < n; i++)
-                for (int j = 0; j <= i; j++)
-                {
-                    double k = PatchCoupling(ref _contacts[t + i], _contacts[t + i].N, ref _contacts[t + j], _contacts[t + j].N);
-                    w.Full[i * MaxPatch + j] = w.Full[j * MaxPatch + i] = k;
-                }
+            if (cache != null)
+            {
+                Ready(cache, w);
+                Array.Copy(cache.Full, w.Full, MaxPatch * MaxPatch);
+            }
+            else
+                for (int i = 0; i < n; i++)
+                    for (int j = 0; j <= i; j++)
+                    {
+                        double k = PatchCoupling(ref _contacts[t + i], _contacts[t + i].N, ref _contacts[t + j], _contacts[t + j].N);
+                        w.Full[i * MaxPatch + j] = w.Full[j * MaxPatch + i] = k;
+                    }
 
-            if (!ActiveSet(w, n)) return false;
+            if (!ActiveSet(w, n, cache)) return false;
             for (int q = 0; q < n; q++)
             {
                 ref var c = ref _contacts[t + q];
@@ -307,11 +404,18 @@ namespace RobotTwin.CoreSim.Mechanics
         /// </summary>
         private static bool PseudoSolve(PatchWork w, int n, double[] rhs)
         {
+            for (int i = 0; i < n; i++)
+                if (!double.IsFinite(rhs[i])) return false;   // a body of no mass, a speed gone wrong: point by point
+            return Decompose(w, n) && Apply(w, n, rhs, w.V, w.Eig);
+        }
+
+        /// <summary>K's eigenvectors (columns of <c>V</c>) and eigenvalues (<c>Eig</c>) by Jacobi's method, <c>K</c> worked on in place; false when K is not finite.</summary>
+        private static bool Decompose(PatchWork w, int n)
+        {
             var a = w.K;
             var v = w.V;
             for (int i = 0; i < n; i++)
             {
-                if (!double.IsFinite(rhs[i])) return false;   // a body of no mass, a speed gone wrong: point by point
                 for (int j = 0; j < n; j++)
                 {
                     if (!double.IsFinite(a[i * MaxPatch + j])) return false;
@@ -358,18 +462,26 @@ namespace RobotTwin.CoreSim.Mechanics
                     }
             }
 
-            double largest = 0;
-            for (int i = 0; i < n; i++)
-            {
-                w.Eig[i] = a[i * MaxPatch + i];
-                largest = Math.Max(largest, w.Eig[i]);
-            }
+            for (int i = 0; i < n; i++) w.Eig[i] = a[i * MaxPatch + i];
+            return true;
+        }
 
+        /// <summary>
+        /// x = K⁺·rhs into <c>X</c> from K's eigenvectors <paramref name="v"/> and eigenvalues <paramref name="eig"/>, the
+        /// directions with eigenvalues under 10⁻⁶ of the largest left out; false when they could not be read or rhs is not finite.
+        /// </summary>
+        private static bool Apply(PatchWork w, int n, double[] rhs, double[]? v, double[] eig)
+        {
+            if (v == null) return false;
+            for (int i = 0; i < n; i++)
+                if (!double.IsFinite(rhs[i])) return false;
+            double largest = 0;
+            for (int i = 0; i < n; i++) largest = Math.Max(largest, eig[i]);
             if (!(largest > 0) || double.IsNaN(largest)) return false;
             for (int i = 0; i < n; i++) w.X[i] = 0;
             for (int k = 0; k < n; k++)
             {
-                double mu = w.Eig[k];
+                double mu = eig[k];
                 if (!(mu > 1e-6 * largest)) continue;
                 double dot = 0;
                 for (int i = 0; i < n; i++) dot += v[i * MaxPatch + k] * rhs[i];

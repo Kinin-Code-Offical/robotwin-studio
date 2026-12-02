@@ -1031,6 +1031,7 @@ namespace RobotTwin.CoreSim.Mechanics
             Soft(Math.Min(ContactHertz * _clock, 0.25 / h), ContactDampingRatio, h, out double cBias, out double cMass, out double cImp);
             Soft(Math.Min(JointHertz * _clock, 0.25 / h), JointDampingRatio, h, out double jBias, out double jMass, out double jImp);
 
+            PreparePatches();   // [perf] each flat patch's system once for the substep (Mechanics/PhysicsScene.Patches.cs)
             BuildIslands();   // [islands] Mechanics/PhysicsScene.Islands.cs
             BuildJointChains();   // [d2-1] joints held together through their bodies: one system each (Mechanics/PhysicsScene.JointChains.cs)
             _pass = (h, cBias, cMass, cImp, jBias, jMass, jImp);

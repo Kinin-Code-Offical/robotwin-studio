@@ -178,10 +178,41 @@ namespace RobotTwin.CoreSim.Mechanics
                 double thin = Thickness(s);
                 double allowed = Math.Max(2e-4, MaxTravelFraction * thin);
                 int k = (int)Math.Ceiling(speed * dt / allowed);
-                if (k > need) need = k;
+                if (k > need) need = Math.Max(need, Closing(i, b, s, dt, allowed));
             }
 
             return Math.Min(Math.Max(n, need), Math.Max(n, MaxCcdSubsteps));
+        }
+
+        /// <summary>
+        /// [perf] The substeps a fast body needs for what it can reach in this step, by how fast it closes on each: the floor
+        /// at its own speed, another body it may touch (its layers, its joints and its welds allowing) at the speed between
+        /// them. Nothing in reach, or everything moving with it, nothing to tunnel through: a drone climbing at full throttle
+        /// made the whole scene step four times finer for its 1 mm props, which climbed with the frame they were on.
+        /// </summary>
+        private int Closing(int i, SceneBody b, CollisionShape s, double dt, double allowed)
+        {
+            int k = 0;
+            double travel = b.Velocity.Length * dt, reach = s.BoundingRadius + travel;
+            if (GroundEnabled && (Terrain != null || b.Position.Z - reach <= GroundHeight(b.Position.X, b.Position.Y)))
+                k = (int)Math.Ceiling(travel / allowed);
+            for (int j = 0; j < Bodies.Count; j++)
+            {
+                if (j == i) continue;
+                var o = Bodies[j];
+                if (!o.Collides || o.EffectiveShape is not { } os) continue;
+                double closing = (b.Velocity - o.Velocity).Length * dt;
+                int kj = (int)Math.Ceiling(closing / allowed);
+                if (kj <= k) continue;
+                double far = s.BoundingRadius + os.BoundingRadius + closing;
+                if ((o.Position - b.Position).LengthSquared > far * far) continue;
+                if (!LayersMeet(b, o)) continue;
+                if (_noCollide.Count > 0 && _noCollide.Contains(PairKey(i, j))) continue;
+                if (SameWeldGroup(i, j)) continue;
+                k = kj;
+            }
+
+            return k;
         }
 
         private static double Thickness(CollisionShape s)
