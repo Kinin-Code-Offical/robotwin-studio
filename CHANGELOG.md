@@ -116,6 +116,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **CI:** a newer push to the same branch cancels the run still going for the older one (one concurrency group per ref), so the queue no longer piles up behind stale runs.
 - **CI:** the Linux core job may run 90 minutes while the slowest physics tests are shortened (they ran past its 45-minute limit).
 - **No explanation text in the panels:** the experiment window's description and syntax line, its sentence-long tooltips and the tolerance modes' explanation are gone.
 - **No standing explanations anywhere (at the user's word, again):** the start page's tagline and feature line, the guide button's description, the New project window's template description (now the cover's tooltip) and its folder note, the strength analysis' parenthetical kinds and advice, and the explanations in the dialogs (part creator, library manager, PCB dialogs, menu editor, PID tuner, import, HMI designer, PLC workspace, table editor, footprint editor) and in the World, Part, PCB and circuit panels are gone; what is left is names, values, states, real warnings and empty states ("Flanşta takım yok.", "Dünyada PLC yok."). Explanations kept behind a panel's ? stay there.

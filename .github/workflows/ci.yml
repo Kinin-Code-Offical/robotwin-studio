@@ -9,6 +9,11 @@ on:
 permissions:
   contents: read
 
+# A newer push to the same branch replaces the run still going for the older one.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   # [ci-linux] The headless tool ships for Linux too: its core, the tool and the Python client are tested there as well
   # (H14 and H15 of the 0.8.0 review: a Linux-only difference went unseen while CI ran on Windows alone).
