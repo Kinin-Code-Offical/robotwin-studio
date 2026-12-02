@@ -47,13 +47,19 @@ namespace RobotTwin.CoreSim.Tests
             var ids = (JsonArray)Ok(api, "world.edit", "{\"ops\":[{\"op\":\"add_part\",\"part\":\"psu-12v\",\"name\":\"P\"},{\"op\":\"add_part\",\"part\":\"heater-12v-40w\",\"name\":\"H\",\"position\":[0.1,0,0]},"
                 + "{\"op\":\"connect\",\"a\":\"P:+\",\"b\":\"H:A\",\"awg\":18},{\"op\":\"connect\",\"a\":\"P:-\",\"b\":\"H:B\",\"awg\":18}]}")["ids"]!;
             string h = (string)ids[1]!;
-            Ok(api, "sim.step", "{\"dt\":0.05,\"steps\":600}");
-            double t30 = (double)Ok(api, "circuit.part", "{\"ref\":\"" + h + "\"}")["temperature"]!;
-            Ok(api, "sim.step", "{\"dt\":0.05,\"steps\":600}");
-            double t60 = (double)Ok(api, "circuit.part", "{\"ref\":\"" + h + "\"}")["temperature"]!;
-            // 37 W into a Ø6 × 20 mm sheath: no steady state below a few hundred °C in still air
-            Assert.True(t60 > 250, "the cartridge at 60 s: " + t60);
-            Assert.True(t60 - t30 > 50, "still climbing: " + t30 + " → " + t60);
+            // 37 W into a Ø6 × 20 mm stainless sheath (4.5 g at 500 J/kgK: some 16 K/s at first): no steady state below a few
+            // hundred °C in still air; out of its block it passes its 450 °C within the minute and burns open
+            double hottest = 0;
+            JsonNode state = null!;
+            for (int k = 0; k < 60; k++)
+            {
+                Ok(api, "sim.step", "{\"dt\":0.05,\"steps\":20}");
+                state = Ok(api, "circuit.part", "{\"ref\":\"" + h + "\"}");
+                hottest = System.Math.Max(hottest, (double)state["temperature"]!);
+            }
+
+            Assert.True(hottest > 400, "the cartridge heats far past where a 40 W resistor would stop: " + hottest);
+            Assert.True(hottest >= 450 || state.ToJsonString().Contains("true", System.StringComparison.Ordinal), "and burns out within the minute: " + state.ToJsonString());
         }
     }
 }

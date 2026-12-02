@@ -156,7 +156,13 @@ namespace RobotTwin.CoreSim.Sandbox
                     ? solids.Sum(b => b.IsStatic ? mat.Density * Math.Max(1e-9, SizeOf(b).X * SizeOf(b).Y * SizeOf(b).Z) : b.Mass)
                     : it.Body.IsStatic ? (o.MassKg is > 0 ? o.MassKg.Value : mat.Density * Math.Max(1e-7, o.Kind == WorldObjectKind.Body ? BodyVolume(o) : size.X * size.Y * size.Z))   // [shared] a held glass weighs its 210 g, not a solid box of glass
                     : it.Body.Mass;
-                var node = new ThermalNode { Item = it, Material = mat, Capacity = Math.Max(0.05, mass * mat.SpecificHeat), Area = Math.Max(1e-5, area), Across = Middle(size), T = Param(o, "temperature", _ambient) };
+                // [cf-parca-boyutu] a circuit part on its package's body holds the heat its package does (a resistor's ceramic
+                // under epoxy 850 J/kgK, a cartridge heater's stainless 500), unless a material was chosen for it: the ABS of
+                // a placed part is a placeholder, and gave a quarter-watt resistor a time constant of 120 s for its 72
+                double cp = o.Kind == WorldObjectKind.Component && !double.IsNaN(it.SpecificHeat) && it.SpecificHeat > 0 &&
+                           (string.IsNullOrWhiteSpace(o.Material) || string.Equals(o.Material, "ABS", StringComparison.OrdinalIgnoreCase))
+                    ? it.SpecificHeat : mat.SpecificHeat;
+                var node = new ThermalNode { Item = it, Material = mat, Capacity = Math.Max(0.05, mass * cp), Area = Math.Max(1e-5, area), Across = Middle(size), T = Param(o, "temperature", _ambient) };
                 node.Solids.UnionWith(solids);
                 if (_circuit != null)
                 {

@@ -93,6 +93,9 @@ namespace RobotTwin.CoreSim.Sandbox
 
             /// <summary>[shared] Its body a stand-in box: nothing is known of the part's shape (its heat then the part's datasheet's).</summary>
             public bool StandIn;
+
+            /// <summary>[cf-parca-boyutu] Its body's specific heat as its package gives it (J/kg·K), NaN for its material's.</summary>
+            public double SpecificHeat = double.NaN;
             public SceneJoint? RotorJoint;
             public string? PortName;
             public Servo? Servo;
@@ -228,7 +231,7 @@ namespace RobotTwin.CoreSim.Sandbox
             if (!Finite(centre)) centre = Vec3.Zero;
             double mass = SaneMass(o, size, g.MassKg);
             string material = MaterialOf(o);
-            var it = new Item { Object = o, Centre = centre, StandIn = g.Assumed };
+            var it = new Item { Object = o, Centre = centre, StandIn = g.Assumed, SpecificHeat = g.SpecificHeat };
             var regions = RegionsFor(o, g);   // [mesh-bolge]
             SceneBody body;
             switch (g.Shape)

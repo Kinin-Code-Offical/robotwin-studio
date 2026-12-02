@@ -144,5 +144,27 @@ namespace RobotTwin.CoreSim.Tests
             Assert.InRange(part, 25 + (expected - 25) * 0.9, 25 + (expected - 25) * 1.03);
             Assert.InRange(body, part - 3, part + 0.5);
         }
+
+        /// <summary>
+        /// [cf-parca-boyutu] A quarter-watt 470 Ω resistor on its own AXIAL-400 body (6.3 × 2.4 mm, 0.25 g) heats as its package
+        /// holds heat: ceramic under epoxy, 850 J/kgK, R_th·C ≈ 340 × 0.21 ≈ 72 s, so after 180 s it is at 1 − e^(−2.5) ≈ 92 % of
+        /// its rise. It took the placed part's ABS (1400 J/kgK, 119 s) and was at 78 % (the test session).
+        /// </summary>
+        [Fact]
+        public void AQuarterWattResistorOnItsOwnBodyHeatsAsItsPackageHoldsHeat()
+        {
+            var w = new WorldDocument();
+            w.Environment.AmbientC = 25;
+            var res = w.AddComponent(Lib, "res-220", new WorldPose { Z = 0.05 });
+            res.Parameters["resistance"] = "470";
+            var bat = w.AddComponent(Lib, "bat-9v", new WorldPose { X = -0.2 });
+            w.Connect(new CableEnd { ObjectId = bat.Id, Pin = "+" }, new CableEnd { ObjectId = res.Id, Pin = "A" }, 30);
+            w.Connect(new CableEnd { ObjectId = bat.Id, Pin = "-" }, new CableEnd { ObjectId = res.Id, Pin = "B" }, 30);
+            var (p, _, device) = Run(w, res, 180, ownBody: false);   // the library's package body, not the test's 2 W one
+            double rise = device.Power * device.Thermal!.ThermalResistance, part = device.Thermal.TemperatureC - 25, body = p.TemperatureOf(res.Id) - 25;
+            _out.WriteLine($"after 180 s: {part:F1} K of its {rise:F1} K rise ({part / rise:P0}; 1 − e^(−180/72) = 92 %), its world body {body:F1} K");
+            Assert.InRange(part / rise, 0.88, 0.96);
+            Assert.InRange(body, part - 1, part + 0.5);
+        }
     }
 }

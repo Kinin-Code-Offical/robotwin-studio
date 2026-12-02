@@ -36,7 +36,7 @@ Buradaki $`v`$ parçanın üstünden geçen gerçek hava hızıdır: gövdenin h
 v_\text{akış} = v_i\left(1 + \frac{d}{\sqrt{d^2 + r^2}}\right)
 ```
 
-Bir fan da böyle çalışır: devreden beslenen bir motorun döndürdüğü pervane, akışındaki bir direnci ya da kartı rüzgârla aynı yoldan soğutur. 1S LiPo'daki 8520 motorun 55 mm pervanesi (24 000 dev/dk, 18 gf) yanındaki 10 Ω 2 W direncin (kendi 15 × 5 mm'lik gövdesi) üstüne 9,8 m/s hava gönderir; direnç bir dakikada durgun havadaki 52 K yerine 33 K ısınır, 9,8 m/s'lik bir rüzgârda da 33 K.
+Bir fan da böyle çalışır: devreden beslenen bir motorun döndürdüğü pervane, akışındaki bir direnci ya da kartı rüzgârla aynı yoldan soğutur. 1S LiPo'daki 8520 motorun 55 mm pervanesi (24 000 dev/dk, 18 gf) yanındaki 10 Ω 2 W direncin (kendi 15 × 5 mm'lik gövdesi) üstüne 9,8 m/s hava gönderir; direnç bir dakikada durgun havadaki 73 K yerine 39 K ısınır, 9,8 m/s'lik bir rüzgârda da 39 K.
 
 ## Motor: ısının gerçek yolu
 
@@ -65,7 +65,7 @@ Sürtünen ve çarpışan yüzeyler de ısınır. Bir temasın hareketten aldı�
 
 Bir devre parçasının kendi sıcaklığı dünyanın ısı ağındadır: ortamı, gövdesinin düğümüdür (ya da üstünde durduğu kartın). Veri sayfasındaki $`R_{th}`$, parça ile o düğüm arasında bölünür. Gövdenin yüzeyi durgun havada taşınım ve ışınımla ne atıyorsa atar; $`1/R_{th}`$'ye eksik kalanı bacakları, kartı, bağlantısı taşır ve bunlar havadan bağımsızdır. Bir rüzgâr, pervane akışı ya da sıvı yalnız yüzeyi ek olarak soğutur. 2 W'lık bir direncin kendi 15 × 5 mm'lik gövdesi durgun havada $`1/R_{th}`$'nin üçte birini yüzeyinden atar (ışınımla 14 W/m²K), kalanını bacakları; 4 m/s rüzgârda yüzeyinin $`h`$'si 94 W/m²K olur ve sıcaklık artışı durgun havadakinin 0,45'ine iner.
 
-Şekli bilinmeyen bir parçanın gövdesi yer tutucu bir kutudur (30 × 20 × 12 mm, 10 g). Bu kutu parçanın kendisi değildir: yüzeyi durgun havada veri sayfasının $`1/R_{th}`$'sinden fazlasını atamaz (rüzgâr bunu orantılı artırır), ısı kapasitesi de parçanın veri sayfasındaki ısı kapasitesidir (parçaya bir kütle verilmişse onunkidir). Böylece eleman ile gövdesi aynı sıcaklığı okur: 9 V pildeki ¼ W'lık 470 Ω direnç (0,19 W, 340 K/W) 90,2 °C'ye ısınır, dünyadaki gövdesi de. Kutu eskiden yüzeyinden on iki kat fazla ısı atıyor ve elli kat fazla ısı tutuyordu: eleman 87 °C okurken gövdesi 27 °C'de kalıyordu.
+Şekli bilinmeyen bir parçanın gövdesi yer tutucu bir kutudur (30 × 20 × 12 mm, 10 g). Bu kutu parçanın kendisi değildir: yüzeyi durgun havada veri sayfasının $`1/R_{th}`$'sinden fazlasını atamaz (rüzgâr bunu orantılı artırır), ısı kapasitesi de parçanın veri sayfasındaki ısı kapasitesidir (parçaya bir kütle verilmişse onunkidir). Kendi paket gövdesindeki parça, kendisine bir malzeme seçilmedikçe paketinin tuttuğu ısıyı tutar (direncin epoksi altındaki seramiği 850 J/kgK, TO-220'nin bakır tablı kalıbı 650, kartuş ısıtıcının paslanmaz çeliği 500): 0,25 g'lık AXIAL-400 gövdesindeki ¼ W'lık direnç 180 s'de artışının %92'sine varır (R_th·C ≈ 72 s). Böylece eleman ile gövdesi aynı sıcaklığı okur: 9 V pildeki ¼ W'lık 470 Ω direnç (0,19 W, 340 K/W) 90,2 °C'ye ısınır, dünyadaki gövdesi de. Kutu eskiden yüzeyinden on iki kat fazla ısı atıyor ve elli kat fazla ısı tutuyordu: eleman 87 °C okurken gövdesi 27 °C'de kalıyordu.
 
 ## Pil
 

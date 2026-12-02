@@ -36,7 +36,7 @@ Here $`v`$ is the real air speed over the part: the body's speed relative to the
 v_\text{slip} = v_i\left(1 + \frac{d}{\sqrt{d^2 + r^2}}\right)
 ```
 
-A fan works the same way: a propeller turned by a motor the circuit powers cools a resistor or a board in its slipstream along the wind's own path. An 8520 motor on a 1S LiPo with a 55 mm propeller (24,000 rpm, 18 gf) sends 9.8 m/s of air over a 10 Ω 2 W resistor beside it (its own 15 × 5 mm body); in a minute the resistor warms 33 K instead of still air's 52 K, and 33 K in a 9.8 m/s draught too.
+A fan works the same way: a propeller turned by a motor the circuit powers cools a resistor or a board in its slipstream along the wind's own path. An 8520 motor on a 1S LiPo with a 55 mm propeller (24,000 rpm, 18 gf) sends 9.8 m/s of air over a 10 Ω 2 W resistor beside it (its own 15 × 5 mm body); in a minute the resistor warms 39 K instead of still air's 73 K, and 39 K in a 9.8 m/s draught too.
 
 ## Motors: the real heat path
 
@@ -65,7 +65,7 @@ Rubbing and striking surfaces heat too. What a contact takes out of the motion i
 
 A circuit part's own temperature lives in the world's heat network: its ambient is its body's node (or the board it sits on). The datasheet's $`R_{th}`$ is split between the part and that node. The body's surface sheds what its convection and radiation give in still air; what that falls short of $`1/R_{th}`$ goes through its leads, its board and its mount, whatever the air does. A draught, a propeller's slipstream or a liquid cools only the surface, on top of them. A 2 W resistor's own 15 × 5 mm body sheds a third of $`1/R_{th}`$ from its surface in still air (14 W/m²K with radiation), its leads the rest; in a 4 m/s draught its surface's $`h`$ is 94 W/m²K and its rise falls to 0.45 of still air's.
 
-A part whose shape is unknown has a stand-in box for a body (30 × 20 × 12 mm, 10 g). The box is not the part: in still air its surface sheds no more than the datasheet's $`1/R_{th}`$ (a draught adds to it in proportion), and it holds the part's datasheet heat capacity (or the mass given for the part). The element and its body then read the same temperature: a ¼ W 470 Ω resistor on a 9 V battery (0.19 W, 340 K/W) warms to 90.2 °C, and so does its world body. The box used to shed twelve times the heat from its surface and hold fifty times as much: the element read 87 °C while its body stayed at 27 °C.
+A part whose shape is unknown has a stand-in box for a body (30 × 20 × 12 mm, 10 g). The box is not the part: in still air its surface sheds no more than the datasheet's $`1/R_{th}`$ (a draught adds to it in proportion), and it holds the part's datasheet heat capacity (or the mass given for the part). A part on its package's own body holds the heat its package does (a resistor's ceramic under epoxy 850 J/kgK, a TO-220's moulding with its copper tab 650, a cartridge heater's stainless 500), unless a material was chosen for it: a ¼ W resistor on its 0.25 g AXIAL-400 body reaches 92 % of its rise in 180 s (R_th·C ≈ 72 s). The element and its body then read the same temperature: a ¼ W 470 Ω resistor on a 9 V battery (0.19 W, 340 K/W) warms to 90.2 °C, and so does its world body. The box used to shed twelve times the heat from its surface and hold fifty times as much: the element read 87 °C while its body stayed at 27 °C.
 
 ## Battery
 
