@@ -53,8 +53,9 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True(plain.Count > 10);
             for (int i = 0; i < plain.Count; i++)
             {
-                Assert.Equal(80 - plain[i].X, mirrored[i].X, 3);
-                Assert.Equal(plain[i].Y, mirrored[i].Y, 3);
+                // to the plot's micrometre (a point on an arc can sit half-way between two)
+                Assert.InRange(System.Math.Abs(80 - plain[i].X - mirrored[i].X), 0, 0.0011);
+                Assert.InRange(System.Math.Abs(plain[i].Y - mirrored[i].Y), 0, 0.0011);
             }
         }
 

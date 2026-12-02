@@ -242,6 +242,30 @@ namespace RobotTwin.CoreSim.Pcb
             return this;
         }
 
+        /// <summary>
+        /// [silk-pads] A circle's arc on the legend, left out where it would cross a pad (as KiCad's LED and TO-92 outlines
+        /// are): segments every 6° between the angles (degrees, counter-clockwise from +X), each kept only when it stays
+        /// <paramref name="clearance"/> clear of every pad. A full circle through a 3 mm LED's pads was clipped in the Gerber
+        /// and flagged by the DRC on every new board.
+        /// </summary>
+        internal Footprint SilkArc(double cx, double cy, double r, double fromDeg = 0, double toDeg = 360, double clearance = 0.3)
+        {
+            int n = Math.Max(2, (int)Math.Ceiling(Math.Abs(toDeg - fromDeg) / 6));
+            bool Clear(double x, double y) => Pads.All(p =>
+            {
+                double dx = Math.Max(0, Math.Abs(x - p.X) - p.Width / 2), dy = Math.Max(0, Math.Abs(y - p.Y) - p.Height / 2);
+                return dx * dx + dy * dy >= clearance * clearance;
+            });
+            for (int i = 0; i < n; i++)
+            {
+                double a0 = (fromDeg + (toDeg - fromDeg) * i / n) * Math.PI / 180, a1 = (fromDeg + (toDeg - fromDeg) * (i + 1) / n) * Math.PI / 180;
+                double x0 = cx + r * Math.Cos(a0), y0 = cy + r * Math.Sin(a0), x1 = cx + r * Math.Cos(a1), y1 = cy + r * Math.Sin(a1);
+                if (Clear(x0, y0) && Clear(x1, y1) && Clear((x0 + x1) / 2, (y0 + y1) / 2)) Silkscreen.Add(new Segment2(x0, y0, x1, y1));
+            }
+
+            return this;
+        }
+
         internal Footprint Smd(string name, double x, double y, double w, double h)
         {
             Pads.Add(new Pad { Name = name, X = x, Y = y, Width = w, Height = h, Shape = PadShape.RoundRect, Layer = CopperLayer.Top });
@@ -381,8 +405,8 @@ namespace RobotTwin.CoreSim.Pcb
                     double d = parts[1] == "3MM" ? 3.0 : 5.0;
                     var fp = new Footprint { Description = $"LED {d} mm", Height = d * 1.7 }
                         .Tht("1", 0, 0, 1.8, 0.9, PadShape.Rect).Tht("2", 2.54, 0, 1.8, 0.9);
-                    fp.SilkCircles.Add((1.27, 0, d / 2 + 0.4));
-                    fp.Silkscreen.Add(new Segment2(1.27 - d / 2 - 0.4, -1.0, 1.27 - d / 2 - 0.4, 1.0));
+                    fp.SilkArc(1.27, 0, d / 2 + 0.4);   // [silk-pads] whole on a 5 mm LED, broken over a 3 mm one's pads
+                    if (d / 2 + 0.4 - 1.27 - 0.9 > 0.3) fp.Silkscreen.Add(new Segment2(1.27 - d / 2 - 0.4, -1.0, 1.27 - d / 2 - 0.4, 1.0));
                     fp.CourtyardMinX = 1.27 - d / 2 - 0.9;
                     fp.CourtyardMaxX = 1.27 + d / 2 + 0.9;
                     fp.CourtyardMinY = -d / 2 - 0.9;
@@ -410,7 +434,7 @@ namespace RobotTwin.CoreSim.Pcb
                     var fp = new Footprint { Description = "TO-92", Height = 5 }
                         .Tht("1", 0, 0, 1.5, 0.75, PadShape.Rect).Tht("2", 2.54, 0, 1.5, 0.75).Tht("3", 5.08, 0, 1.5, 0.75);
                     fp.Silkscreen.Add(new Segment2(-0.5, 1.6, 5.58, 1.6));
-                    fp.SilkCircles.Add((2.54, 0.3, 2.6));
+                    fp.SilkArc(2.54, 0, 2.6, 180, 360);   // [silk-pads] the round back, broken where the outer pads are
                     return fp.Rect(-0.8, -2.4, 5.88, 1.8, silk: false);
                 }
 
@@ -469,7 +493,12 @@ namespace RobotTwin.CoreSim.Pcb
                     var fp = new Footprint { Description = "Tactile buton 6×6 mm", Height = 5 }
                         .Tht("1", 0, 0, 2.0, 1.1).Tht("2", 6.5, 0, 2.0, 1.1).Tht("3", 0, 4.5, 2.0, 1.1).Tht("4", 6.5, 4.5, 2.0, 1.1);
                     fp.SilkCircles.Add((3.25, 2.25, 1.75));
-                    return fp.Rect(0.25, -0.75, 6.25, 5.25);
+                    // [silk-pads] the 6 × 6 mm body's sides between its corner pads (a rectangle through them was clipped)
+                    fp.Silkscreen.Add(new Segment2(1.3, -0.75, 5.2, -0.75));
+                    fp.Silkscreen.Add(new Segment2(1.3, 5.25, 5.2, 5.25));
+                    fp.Silkscreen.Add(new Segment2(0.25, 1.3, 0.25, 3.2));
+                    fp.Silkscreen.Add(new Segment2(6.25, 1.3, 6.25, 3.2));
+                    return fp.Rect(-1.0, -1.0, 7.5, 5.5, silk: false, margin: 0);
                 }
 
                 case "SW":
@@ -551,6 +580,10 @@ namespace RobotTwin.CoreSim.Pcb
             fp.Silkscreen.Add(new Segment2(x0 + 0.8, -bodyD / 2, x0 + 0.8, bodyD / 2));
             fp.CourtyardMinX = -pad;
             fp.CourtyardMaxX = pitch + pad;
+            // [silk-pads] and their height: a DO-201's 4.3 mm pads stand above its 3 mm body, and the reference set above the
+            // body's courtyard landed on pad 1
+            fp.CourtyardMinY = Math.Min(fp.CourtyardMinY, -pad * 0.8 - 0.25);
+            fp.CourtyardMaxY = Math.Max(fp.CourtyardMaxY, pad * 0.8 + 0.25);
             return fp;
         }
 
@@ -561,8 +594,10 @@ namespace RobotTwin.CoreSim.Pcb
                 .Tht("2", pitch, 0, drill * 1.8, drill, PadShape.Oval, drill * 2.4)
                 .Tht("3", 2 * pitch, 0, drill * 1.8, drill, PadShape.Oval, drill * 2.4);
             double cx = pitch;
-            fp.Rect(cx - bodyW / 2, -bodyH + 1.5, cx + bodyW / 2, 1.5);
-            if (name == "TO-220") fp.Silkscreen.Add(new Segment2(cx - bodyW / 2, -bodyH + 2.6, cx + bodyW / 2, -bodyH + 2.6));
+            // [silk-pads] the body's front edge clear of the pads (TO-220's 2.9 mm tall pads reached past it at 1.5 mm)
+            double front = Math.Max(1.5, drill * 1.2 + 0.35);
+            fp.Rect(cx - bodyW / 2, front - bodyH, cx + bodyW / 2, front);
+            if (name == "TO-220") fp.Silkscreen.Add(new Segment2(cx - bodyW / 2, front - bodyH + 1.1, cx + bodyW / 2, front - bodyH + 1.1));
             return fp;
         }
 

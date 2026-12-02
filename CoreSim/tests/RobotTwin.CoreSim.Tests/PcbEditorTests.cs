@@ -352,10 +352,12 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Contains("Delik-delik aralığı", rules);
             Assert.Contains("Bağlantısız via", rules);
 
-            // Silkscreen over pads (the tactile switch outline crosses its pads) is a warning.
+            // Silkscreen over pads is a warning: an 0805 put under the tactile switch's top edge, the edge over its pads
+            // (no footprint's own legend crosses its pads: FootprintSilkTests)
             var b2 = SmallBoard();
             b2.Components.Add(new BoardComponent { RefDes = "SW1", FootprintId = "TACT-6", X = 15, Y = 15 });
-            var silk = Assert.Single(DesignRuleChecker.Check(b2), v => v.Rule == "Serigrafi pedde");
+            b2.Components.Add(new BoardComponent { RefDes = "R9", FootprintId = "R0805", X = 18.25, Y = 14.25 });
+            var silk = Assert.Single(DesignRuleChecker.Check(b2), v => v.Rule == "Serigrafi pedde" && v.Message.Contains("SW1"));
             Assert.Equal(DrcSeverity.Warning, silk.Severity);
             Assert.Contains("SW1", silk.Message);
 
