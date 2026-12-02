@@ -2948,7 +2948,8 @@ asamalar:
     oncelik: P1
     durum: yapilacak
     kaynak: H11
-    not: '0.10''dan taşındı: fiş ve bağlantı noktalarını parçaların 3B modelinden çekirdekte okumak parça ve proje modelinin işi; 0.11''in kopyalar yerine bağlantılar hedefiyle. 0.11''den taşındı (2 Aralık): fiş konumlarının çekirdeğe geçmesi parça modelinin işi; api-sablon''un kalan 14 şablonu onu bekliyor.'
+    tarih: 2026-12-02
+    not: '0.10''dan taşındı: fiş ve bağlantı noktalarını parçaların 3B modelinden çekirdekte okumak parça ve proje modelinin işi; 0.11''in kopyalar yerine bağlantılar hedefiyle. 0.11''den taşındı (2 Aralık): fiş konumlarının çekirdeğe geçmesi parça modelinin işi; api-sablon''un kalan 14 şablonu onu bekliyor. 2 Aralık, plan (Side chat): pinler Models3D''deki yordamsal üreticilerden (ModelKit Template().Anchors, ComponentModels.MapPins, BoardModels.ConnectorAnchors) geliyor; World/*Models.cs yalnız taşıyor. Aşama 1: çekirdekte footprint pedlerinden ve paket yüksekliğinden pin konumları (başsız koşu geometri dosyası yokken bunu kullanır, uygulama kendi kesin konumlarını korur). Aşama 2: üreticilerin pin bölümünü şablon şablon çekirdeğe taşımak. Side chat sivi-baglasim''den sonra başlıyor; o sırada World/ObjectModels, CellModels, MotionModels, PowerModels, RadioModels ve SenseModels''e yalnız o dokunur.'
   - id: api-sablon
     baslik: Bütün dünya şablonları API'den adıyla
     ayrinti: 'Başsız sürüm 4 örneği adıyla açabiliyordu. 1 Aralık''ta çekirdeğin kurduğu 27 hazır dünya ve boş atölye uygulamadaki adlarıyla açılıyor (world.load {example}, --example; hello listeler; her biri testte yüklenip çalışıyor: Sandbox/WorldCatalog). Kalan 14 şablonun yerleşimi bir parçanın 3B modelinden okunuyor ya da uygulamada kurulu (sonar, mekanum, pervane standı, sensör gezgini, arazi …); bunlar fiş ve bağlantı noktaları çekirdeğe geçince (api-fis) gelir, yüklenince "yalnız uygulamada" der.'
