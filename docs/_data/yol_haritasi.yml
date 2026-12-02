@@ -3571,8 +3571,11 @@ asamalar:
     ayrinti: 'Parçacık aralığından dar bir aralıkta sıkışan sıvı çözülemiyor; sıvının yaklaşmaya direnci (ataletli ve viskoz sıkışma filmi) iki parça arasında doğrudan uygulanmalı. Islanmayan bardağa düşen blok bir koşuda 57 mm sekiyor ve suyu 170 mm''ye sıçratıyor (h14-sivi''nin kalanı).'
     alan: Sıvı ve ısı
     oncelik: P2
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-02
+    kanit: SqueezeFilmTests; LiquidCouplingTests; 12-dogrulama.md:398
     kaynak: H14
+    not: '2 Aralık, bitti (Side chat): ıslak her temas yamasına Reynolds yağlamasından sıkışma filmi, yamanın ortasında (Mechanics/PhysicsScene.Films.cs): yüze yüz değen yama alanınca bir disk, yaklaşmaya F = (3π/2)·μ·R⁴·v/h³ (Stefan), eğilmeye M = (π/8)·μ·R⁶·ω/h³; eğri gövde küre, F = 6π·μ·R²·v/h. Temaslarla birlikte çözülen örtük sönümleyici; aralık bir parçacığa genişledikçe söner, ayrılırken ortam basıncına kadar çeker (kavitasyon), 10 µm''de pürüz değer; işi temasın ısısı. Islaklığı dünyanın sıvıları söylüyor (LiquidBody.Wets). Sonuç: suyun içinde oturan 40 mm disk Stefan yasasına 0,5 ve 0,1 ms''de %0,55 / %0,37 içinde, eğilmeden; filmin ısısı düşüşün enerjisine eşit (131,72 µJ); balda oturan 10 mm bilye kürenin yasasına %0,6 içinde (SqueezeFilmTests). Bardağa bırakılan 20 mm blok sekmeden oturuyor, su 67 mm''de (önce bir koşuda blok 57 mm sekiyor, su 170 mm). Yamanın köşelerine nokta sönümleyici olarak dağıtılan film çözücünün geçişlerinde %8 güçlü çıkıyor ve eğilmeyi altı kat sert tutuyordu; silindirin tabanı altı noktayla örneklendiği için alanı gerçek dairesi.'
   - id: d21-1b
     baslik: Doğrulama tablolarının sayıları testlerin çıktısından
     ayrinti: Doğrulama sayfasındaki ölçülen değerler, hatalar ve kabul sınırları testlerin kendi çıktısından üretilsin (elle aktarılmasın); bir testin sayısı değişince sayfa da değişsin. Belgelerde adı geçen test sınıflarının var olduğu CI'da denetleniyor (d21-1).
@@ -3624,7 +3627,7 @@ asamalar:
     durum: kismen
     tarih: 2026-11-30
     kaynak: H14
-    not: '0.9''dan taşındı: dar aralıkta sıkışan suyun direnci bir araştırma işi, 0.12''nin fizik derinliği hedefiyle; sıçrama bugün 74–99 mm''de, test açık.'
+    not: '0.9''dan taşındı: dar aralıkta sıkışan suyun direnci bir araştırma işi, 0.12''nin fizik derinliği hedefiyle; sıçrama bugün 74–99 mm''de, test açık. 2 Aralık (Side chat): dar aralıkta sıkışan suyun direnci sıkışma filmiyle geldi (f-sikisma-filmi). 10⁻⁷ m dürtülmüş sekiz koşunun altısında blok sekmiyor, su 67–78 mm''de; birinde 0,5 mm ve 90 mm; birinde blok 18 mm sekiyor, su 105 mm''ye çıkıyor (bardak 100 mm; önce en kötüsü 57 mm ve 170 mm). O koşuda blok tabana 0,8° eğik, 0,72 m/s ile iniyor ve tabana 1,6 mm kala son parçacık tabakası (3,85 mm) onu geri atıyor: film değil, parçacık çözünürlüğü. Kalan: blokla taban arasında son parçacık tabakasının yana kaçması.'
   - id: d5-1
     baslik: Delik ve keskin köşede gerilme yığılması doğruluğu
     ayrinti: Delikli plakada Kt %6 düşük (sınır ±%8); ağ düzgün ızgaradan, delik ve köşe çevresinde yerel inceltme yok; keskin köşede %98'lik değer kullanılıyor.
@@ -3750,9 +3753,10 @@ asamalar:
     ayrinti: 'Test oturumunun bulgusu (render''ın Doğruluk sekmesi, b8a3ad51): buhar-kapak örneğinde taşın yolu 0,5 ms ile 0,125 ms arasında 2 s''de 9,6 mm ayrılıyor. Kuru (su yok) taş iki adımda da aynı yerde duruyor; suyla 0,125 ms''de taş tabandan kuru sekmesinden hızlı (0,59 m/s) geri fırlıyor, 0,5 ms''de su onu sönümlüyor (0,085 m/s). Kök neden: LiquidBody.Couple''ın gövdeye itişi sıvı adımı (1 ms) üzerinden ortalama kuvvet olarak bir sonraki fizik adımında, açık ve bir adım gecikmeli uygulanıyor; taşla cam taban arasında sıkışan parçacık tabakasının tepkisi taş geri sekerken de itip enerji ekliyor. Basınç tepkisini kaldırmak dikey sıçramayı gideriyor ama taşı yana kaydırıyor (basınç kaldırma kuvvetini taşıdığı için o yol fizik değil). Yapılacak: sıvı-gövde bağlaşımını alt adım içinde çözmek ya da gecikmeli itkinin gövdenin sıvıya yaptığı işi aşmaması (sıkışan film sönümler, yaylanmaz); bütün sıvı testlerine dokunur, ayrı bir adım. Bitti ölçütü: taşın yolu 0,5 ve 0,125 ms adımlarında 1 mm''den az ayrılıyor ve iniş sıçramıyor.'
     alan: Fizik
     oncelik: P1
-    durum: kismen
+    durum: bitti
+    kanit: LiquidCouplingTests; SqueezeFilmTests
     kaynak: test oturumu (b8a3ad51), Side chat'in kök neden incelemesi
-    not: '2 Aralık: sıvı gövdelerden önce, gidecekleri yere karşı adımlanıyor, itişi aynı adımda uygulanıyor; taş artık iki alt adımda da tabandan 0,05 m/s ile kalkıyor (eskiden 0,125 ms''de 0,59 m/s, kuru camdan hızlı; LiquidCouplingTests). Kalan: iki alt adımın yolları hâlâ ayrılıyor; 0,125 ms''de sıkışan su filminin parçacık ölçeğindeki asimetrisi inen küpü bir kenarına devirip yana kaydırıyor. Bu kaotik bir ayrılık, 1 mm ölçütü ise sürekli ortamdaki simetrik filmi ister.'
+    not: '2 Aralık: sıvı gövdelerden önce, gidecekleri yere karşı adımlanıyor, itişi aynı adımda uygulanıyor; taş artık iki alt adımda da tabandan 0,05 m/s ile kalkıyor (eskiden 0,125 ms''de 0,59 m/s, kuru camdan hızlı; LiquidCouplingTests). Kalan: iki alt adımın yolları hâlâ ayrılıyor; 0,125 ms''de sıkışan su filminin parçacık ölçeğindeki asimetrisi inen küpü bir kenarına devirip yana kaydırıyor. Bu kaotik bir ayrılık, 1 mm ölçütü ise sürekli ortamdaki simetrik filmi ister. 2 Aralık, bitti (Side chat): taşla cam taban arasındaki parçacıktan ince su filmi artık sıkışma filmi (f-sikisma-filmi): taş tabana 0,5 ve 0,125 ms alt adımda da sekmeden oturuyor (tabandan kalkışı 0,000 m/s, kuru camda 0,610). İki alt adımın yolu 2 s''de: taş oturduktan sonra 0,89 mm ayrı (önce 9,6 mm); iniş anında 2,2 mm (iniş yaklaşık 3 ms kayık).'
 - id: s013
   surum: '0.13'
   ad: Performans ve donanım

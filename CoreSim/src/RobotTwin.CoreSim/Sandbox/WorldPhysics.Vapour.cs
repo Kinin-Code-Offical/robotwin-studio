@@ -784,6 +784,7 @@ namespace RobotTwin.CoreSim.Sandbox
             };
             var item = new LiquidItem(o, body) { T = tempC };
             _liquids.Add(item);
+            WireWetting();   // [f-sikisma-filmi]
             return item;
         }
 

@@ -466,6 +466,7 @@ namespace RobotTwin.CoreSim.Mechanics
             public Vec3 RA, RB, N, T1, T2;
             public double Sep, MassN, MassT1, MassT2, MassR1, MassR2;
             public double Pn, Pt1, Pt2, Pr1, Pr2, MaxPn;
+            public int Film;   // [f-sikisma-filmi] its patch's squeeze film, from 1 (on the patch's first contact)
             public double Mu, E, Crr, RollR, Stiff, Vn0;
             public Vec3 Dv0, Dw0;   // [contact-heat] the contact point's relative velocity and spin as the solve starts
             public Vec3 Dvb, Dwb;   // [contact-heat] and before the substep's forces (a resting contact's are nought)
@@ -1026,6 +1027,7 @@ namespace RobotTwin.CoreSim.Mechanics
             // ---------------------------------------------------------- contacts & joints
             _contactCount = 0;
             Detect(h);
+            PrepareFilms(h);   // [f-sikisma-filmi] a wet contact's squeeze film (Mechanics/PhysicsScene.Films.cs)
             NoteContactDepths();   // [d6-8] once the contacts are joined (the narrow phase may run side by side)
             PhaseTimes.Contacts += Lap();
             PrepareJoints(h);
@@ -1854,6 +1856,7 @@ namespace RobotTwin.CoreSim.Mechanics
             c.TreadFirst = 0;
             c.TreadCount = 0;
             c.MaxPn = 0;
+            c.Film = 0;   // [f-sikisma-filmi]
             c.Key = key;
             if (_warm.TryGetValue(c.Key, out var ws))
             {
@@ -2018,6 +2021,7 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>A contact point's friction (its cone), rolling resistance and spin, against its normal load so far.</summary>
         private void ContactFriction(ref Contact c)
         {
+            if (c.Film > 0) SolveFilm(ref _films[c.Film - 1]);   // [f-sikisma-filmi]
             {
                 // Friction (cone).
                 if (c.Mu > 0)
@@ -2124,6 +2128,7 @@ namespace RobotTwin.CoreSim.Mechanics
             var slip = (dv + (impact ? c.Dv0 : c.Dvb)) * 0.5;
             var spin = (dw + (impact ? c.Dw0 : c.Dwb)) * 0.5;
             double q = -(c.Pn * slip.Dot(c.N) + c.Pt1 * slip.Dot(c.T1) + c.Pt2 * slip.Dot(c.T2));
+            if (c.Film > 0) q += FilmHeat(_films[c.Film - 1]);   // [f-sikisma-filmi] its patch's film
             q -= c.Pr1 * spin.Dot(c.T1) + c.Pr2 * spin.Dot(c.T2) + c.Ps * spin.Dot(c.N);
             MeterSurface(c);
             if (q == 0 || !double.IsFinite(q)) return;
@@ -2153,6 +2158,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 // spread over the physical contact time π·√(m/k) of the material pair.
                 var p = c.N * c.Pn + c.T1 * c.Pt1 + c.T2 * c.Pt2;
                 var point = _state[c.SA].X + c.RA;
+                if (c.Film > 0) FilmLoad(in c, _films[c.Film - 1]);   // [f-sikisma-filmi]
                 if (ContactHeatShare != null) ContactLoss(ref c, point);   // [contact-heat]
                 var couple = c.T1 * c.Pr1 + c.T2 * c.Pr2 + c.N * c.Ps;   // rolling resistance and spin friction act as torques
                 Bodies[c.A].StepContactImpulse += p;

@@ -211,6 +211,20 @@ namespace RobotTwin.CoreSim.Sandbox
                 liquid.Settle(Scene);   // at rest, at the real density, before the world starts
                 _liquids.Add(new LiquidItem(o, liquid));
             }
+
+            WireWetting();
+        }
+
+        /// <summary>[f-sikisma-filmi] With liquids, the scene's contacts ask where they are wet (their squeeze films).</summary>
+        private void WireWetting()
+        {
+            if (_liquids.Count == 0 || Scene.Wetting != null) return;
+            Scene.Wetting = (at, reach) =>
+            {
+                foreach (var it in _liquids)
+                    if (it.Body.Wets(at, reach)) return (it.Body.DynamicViscosity, it.Body.Spacing);
+                return null;
+            };
         }
 
         private void StepLiquids(double dt)

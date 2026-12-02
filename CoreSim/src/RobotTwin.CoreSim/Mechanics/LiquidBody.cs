@@ -593,6 +593,7 @@ namespace RobotTwin.CoreSim.Mechanics
         /// </summary>
         public void Step(PhysicsScene scene, double dt)
         {
+            _wetStep++;   // [f-sikisma-filmi] where it is wet is read afresh
             if (Count == 0 || dt <= 0) return;
             Gather(scene, dt);
             double vmax = 0;
@@ -1959,6 +1960,51 @@ namespace RobotTwin.CoreSim.Mechanics
             Asleep = false;
             return n;
         }
+
+        private readonly System.Collections.Generic.HashSet<long> _wetCells = new System.Collections.Generic.HashSet<long>();
+        private int _wetStep, _wetBuilt = -1, _wetCount = -1;
+
+        /// <summary>[f-sikisma-filmi] Its dynamic viscosity (Pa·s): ν·ρ at its temperature's density.</summary>
+        public double DynamicViscosity => Kind.KinematicViscosity * ViscosityFactor * RestDensity;
+
+        /// <summary>
+        /// [f-sikisma-filmi] Whether the liquid is round a point, within <paramref name="reach"/> and a particle: a film too thin
+        /// for its particles between two surfaces in it is wet all the same. Read from coarse cells of four particles the
+        /// particles were in at the end of its last step.
+        /// </summary>
+        public bool Wets(Vec3 at, double reach)
+        {
+            if (Count == 0) return false;
+            double cell = 4 * Spacing;
+            if (_wetBuilt != _wetStep || _wetCount != Count)
+            {
+                _wetCells.Clear();
+                for (int i = 0; i < Count; i++)
+                    _wetCells.Add(WetKey((long)Math.Floor(_x[3 * i] / cell), (long)Math.Floor(_x[3 * i + 1] / cell), (long)Math.Floor(_x[3 * i + 2] / cell)));
+                _wetBuilt = _wetStep;
+                _wetCount = Count;
+            }
+
+            double r = reach + 1.5 * Spacing;
+            long x0 = (long)Math.Floor((at.X - r) / cell), x1 = (long)Math.Floor((at.X + r) / cell);
+            long y0 = (long)Math.Floor((at.Y - r) / cell), y1 = (long)Math.Floor((at.Y + r) / cell);
+            long z0 = (long)Math.Floor((at.Z - r) / cell), z1 = (long)Math.Floor((at.Z + r) / cell);
+            for (long z = z0; z <= z1; z++)
+            for (long y = y0; y <= y1; y++)
+            for (long x = x0; x <= x1; x++)
+            {
+                if (!_wetCells.Contains(WetKey(x, y, z))) continue;
+                // the cell's nearest point to it within the reach
+                double dx = Math.Max(0, Math.Max(x * cell - at.X, at.X - (x + 1) * cell));
+                double dy = Math.Max(0, Math.Max(y * cell - at.Y, at.Y - (y + 1) * cell));
+                double dz = Math.Max(0, Math.Max(z * cell - at.Z, at.Z - (z + 1) * cell));
+                if (dx * dx + dy * dy + dz * dz <= r * r) return true;
+            }
+
+            return false;
+        }
+
+        private static long WetKey(long x, long y, long z) => ((x & 0x1FFFFF) << 42) | ((y & 0x1FFFFF) << 21) | (z & 0x1FFFFF);
 
         /// <summary>
         /// [cf-aktuator] Takes up to <paramref name="n"/> particles within <paramref name="radius"/> of <paramref name="at"/>, the

@@ -480,7 +480,9 @@ namespace RobotTwin.CoreSim.Tests
         /// water it lands on stays in it too. The particles caught between the block and the floor were pushed out of one into
         /// the other each substep, and each push-out became speed and a push back: one left at 27 m/s and the block leapt out.
         /// The water squeezed out from under it then surged up the glass's wall and left it (to 151 mm on Linux, 200 mm in one
-        /// of eight runs nudged by 10⁻⁷ m) until the sub-particle turbulence spread the jet into the water round it.
+        /// of eight runs nudged by 10⁻⁷ m) until the sub-particle turbulence spread the jet into the water round it. The film
+        /// it lands on, thinner than a particle, now holds it back as water does ([f-sikisma-filmi]): it settles without a
+        /// bounce, and the water squeezed out stays at two thirds of the glass.
         /// </summary>
         [Fact]
         public void ABlockSinkingOntoTheFloorOfAGlassStaysInIt()
@@ -514,8 +516,8 @@ namespace RobotTwin.CoreSim.Tests
 
             _out.WriteLine($"landed at {landed * 1000:F1} mm, bounced {bounce * 1000:F1} mm; water at most {highest * 1000:F0} mm up, fastest {fastest:F2} m/s");
             Assert.False(double.IsNaN(landed), "the block reaches the floor");
-            Assert.True(bounce < 0.03, "a bounce on the floor, under water");
-            Assert.True(highest < height + 0.02, "the water stays in the glass");
+            Assert.True(bounce < 0.002, "the film under it takes its landing");
+            Assert.True(highest < 0.08, "the water stays well in the glass");
             Assert.True(fastest < 10, "a splash squeezed out from under it, not a shot");
         }
 
