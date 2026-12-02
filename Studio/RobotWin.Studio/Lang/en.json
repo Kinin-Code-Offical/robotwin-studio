@@ -10585,7 +10585,9 @@
   "Ø6 × 20 mm, 3D yazıcı nozul ısıtıcısı": "Ø6 × 20 mm, a 3D printer's nozzle heater",
   "50 × 50 mm, yapışkanlı": "50 × 50 mm, adhesive",
   "cartridge-6x20": "cartridge Ø6 × 20",
-  "pad-50": "pad 50 × 50"
+  "pad-50": "pad 50 × 50",
+  "soğuk yüz": "cold face",
+  "sıcak yüz": "hot face"
  },
  "patterns": {
   "'{…}' çalışma alanı silindi": "Workspace '{0}' deleted",
