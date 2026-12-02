@@ -37,7 +37,7 @@ namespace RobotTwin.CoreSim.Design
             // Ekran & modül
             ["oled-ssd1306"] = "Ekran", ["lcd-i2c"] = "Ekran", ["mpu6050"] = "Sensör modülü",
             // Elektromekanik
-            ["heater"] = "Isıtma & soğutma", ["peltier"] = "Isıtma & soğutma", ["fan"] = "Isıtma & soğutma", ["solenoid-valve"] = "Hidrolik", ["pump"] = "Hidrolik",
+            ["heater"] = "Isıtma & soğutma", ["peltier"] = "Isıtma & soğutma", ["fan"] = "Isıtma & soğutma", ["solenoid-valve"] = "Hidrolik", ["solenoid"] = "Eyleyiciler", ["electromagnet"] = "Eyleyiciler", ["pump"] = "Hidrolik",
             ["dc-motor"] = "Motor", ["motor-encoder"] = "Motor", ["servo"] = "Servo", ["buzzer"] = "Ses", ["lamp"] = "Aydınlatma", ["led-strip"] = "Aydınlatma",
             ["drv8833"] = "Motor sürücü", ["motor-driver"] = "Motor sürücü", ["esc"] = "Motor sürücü",
             ["stepper"] = "Motor", ["a4988"] = "Motor sürücü", ["drv8825-stepper"] = "Motor sürücü", ["tmc2209"] = "Motor sürücü",

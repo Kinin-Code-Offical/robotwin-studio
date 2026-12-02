@@ -196,6 +196,7 @@ namespace RobotTwin.CoreSim.Sandbox
             p.BuildHeatSources();   // [fir-isi] a body's own heater or thermostat (Sandbox/WorldPhysics.Sources.cs)
             p.BuildGas(world);   // [gas] pressure vessels, propellant grains, nozzles, water (Sandbox/WorldPhysics.Gas.cs)
             p.BuildChutes();   // [launch] recovery parachutes (Sandbox/WorldPhysics.Launch.cs)
+            p.BuildMagnets(world);   // [cf-manyetik] magnets and coils pull steel (Sandbox/WorldPhysics.Magnets.cs)
             p.BuildConstantForces();   // [cforce] Unity's Constant Force (Sandbox/WorldPhysics.ConstantForce.cs)
             p.BuildTriggers(world, geometry);   // [trigger] Unity's trigger zones
             p.ApplyTransmittance();   // [d20-9] a part's own clarity (Mechanics/PhysicsScene.Optics.cs)
@@ -723,6 +724,10 @@ namespace RobotTwin.CoreSim.Sandbox
                 TakeForces("paraşüt", EnergyAccount.Room);
                 StepConstantForces();   // [cforce] constant pushes and twists
                 TakeForces("sabit kuvvet", EnergyAccount.Room);
+                StepMagnets(false);   // [cf-manyetik] the magnets pull the steel in front of their faces (their field's energy)
+                TakeForces("mıknatıs", EnergyAccount.Elastic);
+                StepMagnets(true);   // [cf-manyetik] the coils pull with their current (the circuit's energy)
+                TakeForces("bobin", EnergyAccount.Electrical);
                 t1 = Lap(ref Times.Air, t1);
                 FlexSubstep();   // [shared] the flexible bodies' substep: finer while they touch something
                 TakeForces("esnek gövdeler", EnergyAccount.Elastic);

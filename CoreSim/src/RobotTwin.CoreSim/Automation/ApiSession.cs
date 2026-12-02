@@ -1466,7 +1466,7 @@ namespace RobotTwin.CoreSim.Automation
         private static readonly Dictionary<string, string> EnergySiteEnglish = new Dictionary<string, string>(StringComparer.Ordinal)
         {
             ["hücre"] = "cell", ["besleme"] = "supply", ["parça kaybı"] = "part loss", ["motor"] = "motor", ["hücre direnci"] = "cell resistance",
-            ["Peltier"] = "Peltier", ["fan havası"] = "fan's air", ["pompa"] = "pump", ["kablo"] = "cable", ["yatak"] = "bearing", ["temas"] = "contact", ["temas (zemin)"] = "contact (floor)",
+            ["Peltier"] = "Peltier", ["fan havası"] = "fan's air", ["pompa"] = "pump", ["mıknatıs"] = "magnet", ["bobin"] = "coil", ["kablo"] = "cable", ["yatak"] = "bearing", ["temas"] = "contact", ["temas (zemin)"] = "contact (floor)",
             ["sıcak gaz"] = "hot gas", ["çiy"] = "dew", ["havaya"] = "to the air", ["buharlaşma ve kaynama"] = "evaporation and boiling", ["yoğuşma"] = "condensation", ["sıvı kaynağı"] = "liquid source", ["ısı kaynağı"] = "heat source",
             ["motor mili"] = "motor shaft", ["servo mili"] = "servo shaft", ["step motor mili"] = "stepper shaft",
             ["eklem sürücüsü"] = "joint drive", ["eklem sürtünmesi"] = "joint friction", ["eklem yayı"] = "joint spring",

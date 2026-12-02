@@ -502,6 +502,19 @@ A small dish evaporates faster per square metre than a pool (its boundary layer 
 
 **Test, source, conditions and validity:** `CircuitAccuracyTests`, `MotorStartValidationTests`, `MosfetSwitchingValidationTests`, `StepperTests`, `RegulatorLoadValidationTests`, `EnergyBalanceTests`, `EncoderMotorWorldTests`, `AmbientSensingTests` and the sensor tests. References: the analytic solutions of RC, RL and LC circuits, a fine-stepped solution of the model's own equations, datasheets (TI LM7805, SNOSBT0L), the energy method for the stepper. Conditions: circuit values in the rows. Validity: the range of validity in [Circuit](../physics/01-circuit.md).
 
+### Magnetic force
+
+Permanent magnet: the magnetic charge on a uniformly magnetised cylinder's faces against its opposite image in a thick steel plate (each face pair by a disk's closed-form axial field); a 0.02 mm contact gap for the plating and the surfaces' roughness. Solenoid and holding electromagnet: a magnetic circuit of the air gap and a saturating iron path (Fröhlich), the flux solved at each gap from the coil's current × turns, the force the co-energy's derivative.
+
+| Case | Reference | RobotWin | Difference |
+|---|---|---|---|
+| N42 disc Ø12.7 × 6.35 mm, on a steel plate (K&J D84, Case 1) | 48.4 N | 50.9 N | +5.2 % |
+| N42 disc Ø12.7 × 3.18 mm, on the plate (K&J D82) | 28.6 N | 30.9 N | +8.2 % |
+| The same disc through 0.76 mm of paper | 13.3 N | 14.2 N | +7.1 % |
+| Ledex B12 solenoid, its four duty-cycle curves (178–561 ampere-turns, 0.64–5.08 mm stroke; the 16 points the chart reads above 1 oz) | datasheet | — | at most −10.4 % |
+
+**Test and limits:** `MagneticsTests` (in the world a magnet lifts steel and leaves aluminium; a 12 V solenoid pulls its plunger in only when powered). Two magnets attract as magnet and steel, never repel; the coil's inductance (its current's rise, the plunger's back-EMF) is not in the circuit; so that a very light part does not pass through a face within a step, the pull is held to what closes the gap in that step.
+
 ## 9. Against other programs
 
 The same scenario, with the same sizes, masses, friction and step, run in other programs as well. Each engine is set against the analytic answer for its own contact model: RobotWin's rolling resistance is in its reference, MuJoCo's soft contacts and spring–damper bounce are MuJoCo's. The scripts are in `tools/compare/`, the RobotWin side is `EngineComparisonTests`.

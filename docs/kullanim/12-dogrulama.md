@@ -502,6 +502,19 @@ Buharlaşmada küçük kap metrekare başına havuzdan hızlıdır (sınır taba
 
 **Test, kaynak, koşullar ve geçerlilik:** `CircuitAccuracyTests`, `MotorStartValidationTests`, `MosfetSwitchingValidationTests`, `StepperTests`, `RegulatorLoadValidationTests`, `EnergyBalanceTests`, `EncoderMotorWorldTests`, `AmbientSensingTests` ve sensör testleri. Referanslar: RC, RL ve LC devrelerinin analitik çözümleri, modelin kendi denklemlerinin ince adımlı çözümü, veri sayfaları (TI LM7805, SNOSBT0L), step motor için enerji yöntemi. Koşullar: devre değerleri satırlarda. Geçerlilik: [Devre](../fizik/01-devre.md) bölümünün geçerlilik aralığı.
 
+### Manyetik kuvvet
+
+Kalıcı mıknatıs: düzgün mıknatıslanmış silindirin yüzlerindeki manyetik yük, kalın çelik plakanın aynasındaki karşı görüntüsüyle (her yüz çifti diskin kapalı biçimli eksenel alanıyla); kaplama ve yüzey pürüzü için 0,02 mm temas aralığı. Solenoid ve tutucu elektromıknatıs: hava aralığı ile doyan demir yolunun (Fröhlich) manyetik devresi, akı bobinin akım × sarımından her aralıkta çözülür, kuvvet ko-enerjinin türevi.
+
+| Durum | Referans | RobotWin | Fark |
+|---|---|---|---|
+| N42 disk Ø12,7 × 6,35 mm, çelik plakaya temas (K&J D84, Case 1) | 48,4 N | 50,9 N | +5,2 % |
+| N42 disk Ø12,7 × 3,18 mm, temas (K&J D82) | 28,6 N | 30,9 N | +8,2 % |
+| Aynı disk, 0,76 mm kâğıt arayla | 13,3 N | 14,2 N | +7,1 % |
+| Ledex B12 solenoid, dört görev çevrimi eğrisi (178–561 A·sarım, 0,64–5,08 mm strok; grafiğin 1 oz'dan büyük okunan 16 noktası) | veri sayfası | — | en çok −10,4 % |
+
+**Test ve sınırlar:** `MagneticsTests` (dünyada mıknatıs çeliği kaldırır, alüminyumu bırakır; 12 V solenoid pistonunu yalnız enerjiliyken çeker). İki mıknatıs birbirini mıknatıs ve çelik gibi çeker, itmez; bobinin endüktansı (akımın yükselişi, pistonun geri EMK'sı) devrede yok; çok hafif bir parça bir adımda yüzeyi geçmesin diye çekiş o adımda aralığı kapatacak kadarla sınırlı.
+
 ## 9. Diğer programlarla karşılaştırma
 
 Aynı senaryo, aynı boyutlar, kütleler, sürtünme ve adım, başka programlarda da koşturuldu. Her motor kendi temas modelinin analitik yanıtıyla karşılaştırılır: RobotWin'in yuvarlanma direnci kendi referansında, MuJoCo'nun yumuşak temasları ve yay–sönüm sekmesi kendisinde. Betikler `tools/compare/` klasöründe, RobotWin tarafı `EngineComparisonTests`.

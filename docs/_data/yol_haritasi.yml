@@ -3741,8 +3741,10 @@ asamalar:
     ayrinti: 'Dünyada hiçbir manyetik kuvvet yok: solenoid pistonu, elektromıknatıs, çeliği tutan mıknatıs ve rölenin armatürü mekanik olarak çalışmıyor. Yapılacak: bobinin direnci ve endüktansı devreden, pistona kuvvet ∝ (N·I)²·dL/dx; mıknatısın ve elektromıknatısın çekmesi aralığa göre. Bitti: bir solenoidin kuvvet–strok eğrisi ile bir mıknatısın çekme–aralık eğrisi veri sayfasıyla %10 içinde.'
     alan: Fizik
     oncelik: P2
-    durum: yapilacak
+    durum: bitti
     tarih: 2026-12-02
+    kanit: Mechanics/Magnetics.cs; Sandbox/WorldPhysics.Magnets.cs; MagneticsTests
+    not: '2 Aralık: kalıcı mıknatıs (herhangi bir parçaya magnet = sınıfı), doğrusal solenoid ve tutucu elektromıknatıs parçaları; çeliği çekerler, tepki kaynağa. Mıknatıs kalın çelik plakanın aynasıyla, K&J''nin N42 disklerine %8,2 içinde; solenoid manyetik devre ve doyan demirle, Ledex B12''nin dört eğrisinin okunabilir 16 noktasında en çok %10,4. Sınırlar: iki mıknatıs yalnız çeker, bobinin endüktansı devrede yok.'
   - id: cf-aktuator
     baslik: Çift yönlü eyleyiciler; ısıtıcı, Peltier, fan, sıvı pompası, selenoid valf
     ayrinti: 'parts.list''te ısıtıcı kartuş ya da ısıtıcı ped (elektrik → ısı), Peltier modülü (elektrik ↔ ısı: Seebeck, Peltier ve Joule birlikte), fan (elektrik → hava akışı → zorlanmış taşınım; pervane izinin yolu var, fan onu kapatır), sıvı pompası ve selenoid valf (elektrik → sıvı debisi) yok. Bitti: her biri devreden akım çekiyor ve etkisi dünyada ölçülüyor (bir Peltier''in ΔT–akım eğrisi, bir fanın parçayı soğutması veri sayfasıyla). 2 Aralık, ilk adım: ısıtıcı (kartuş 12/24 V 40 W, silikon ped 12 V 10 W; gücü gövdesinde ısı, ısı yolu yalnız bacakları, bloksuz kartuş gerçeği gibi kaçar) ve Peltier modülü (TEC1-12706/12703; Analog/Devices/Peltier.cs, S, R, K veri sayfasından; 12 V''ta 6,2 A, ΔT = 0''da 51 W pompalar, Qmax 50 W). Kalan: Peltier yüzlerinin dünyanın ısı ağına bağlanması (Side chat), fan, sıvı pompası ve selenoid valf.'

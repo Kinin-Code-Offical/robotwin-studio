@@ -971,6 +971,24 @@ namespace RobotTwin.CoreSim.Design
                 P("normally", "Enerjisizken", "NC", "", "NC", "NO"))
                 .Pin("+", "1", -3, 0).Pin("-", "2", 3, 0).Size(3, 2);
 
+            // [cf-manyetik] a linear pull solenoid and a holding electromagnet (Sandbox/WorldPhysics.Magnets.cs): their coil a
+            // copper resistance, their pull the coil's current × turns through their magnetic circuit (Mechanics/Magnetics.cs),
+            // on the steel in front of their +Z face (a solenoid's plunger: a steel pin there)
+            Def(lib, "solenoid", "Doğrusal solenoid (çeker)", Electromechanical, "SOL", SymbolKind.Module, "WIRE-2", "voltage",
+                c => c.Add(new Resistor(c.RefDes, c.Pin("+"), c.Pin("-"), Math.Max(0.1, c.Num("resistance", 110.8))) { PowerRating = 13, TempCoefficient = 3930e-6, MaxTempC = 105 }),
+                P("voltage", "Anma gerilimi", "12", "V"), P("resistance", "Bobin direnci", "110.8", "Ω"), P("turns", "Sarım", "1632", ""),
+                P("pole", "Kutup çapı", "9", "mm"), P("stroke", "Strok", "5", "mm"))
+                .Pin("+", "1", -3, 0).Pin("-", "2", 3, 0).Size(3, 2);
+            Def(lib, "electromagnet", "Tutucu elektromıknatıs", Electromechanical, "EM", SymbolKind.Module, "WIRE-2", "voltage",
+                c =>
+                {
+                    double v = Math.Max(0.1, c.Num("voltage", 12)), i = Math.Max(1e-3, c.Num("current", 0.17));
+                    c.Add(new Resistor(c.RefDes, c.Pin("+"), c.Pin("-"), v / i) { PowerRating = 1.5 * v * i, TempCoefficient = 3930e-6, MaxTempC = 130 });
+                },
+                P("voltage", "Anma gerilimi", "12", "V"), P("current", "Bobin akımı", "0.17", "A"), P("turns", "Sarım", "800", ""),
+                P("diameter", "Çap", "20", "mm"), P("hold", "Tutma kuvveti", "25", "N"))
+                .Pin("+", "1", -3, 0).Pin("-", "2", 3, 0).Size(3, 2);
+
             // [cf-aktuator] a cased brushless fan with its own driver (Analog/Devices/Fan.cs): its rated current at its rated
             // voltage, its rated speed × V/V_rated from its starting voltage; the world blows its rated airflow out of its
             // +Z face (Sandbox/WorldPhysics.Fans.cs)
@@ -993,6 +1011,10 @@ namespace RobotTwin.CoreSim.Design
             Preset(lib, "solenoid-valve-12v", "Selenoid valf 12 V NC", "solenoid-valve", Electromechanical, "Doğrudan etkili, 12 V, 0,25 A, enerjisizken kapalı");
             Preset(lib, "solenoid-valve-12v-no", "Selenoid valf 12 V NO", "solenoid-valve", Electromechanical, "Doğrudan etkili, 12 V, 0,25 A, enerjisizken açık", "normally=NO");
             Preset(lib, "solenoid-valve-24v", "Selenoid valf 24 V NC", "solenoid-valve", Electromechanical, "Doğrudan etkili, 24 V, 0,15 A, enerjisizken kapalı", "voltage=24;current=0.15");
+            Preset(lib, "solenoid-b12-12v", "Solenoid 12 V, 5 mm strok", "solenoid", Electromechanical, "Kutu gövde 16 × 10 × 8 mm, Ø4 mm piston, 110,8 Ω, 1632 sarım");
+            Preset(lib, "solenoid-b12-6v", "Solenoid 6 V, 5 mm strok", "solenoid", Electromechanical, "Kutu gövde 16 × 10 × 8 mm, Ø4 mm piston, 27,7 Ω, 824 sarım", "voltage=6;resistance=27.7;turns=824");
+            Preset(lib, "electromagnet-p20-12v", "Elektromıknatıs Ø20 mm 12 V", "electromagnet", Electromechanical, "25 N tutma, 0,17 A");
+            Preset(lib, "electromagnet-p25-12v", "Elektromıknatıs Ø25 mm 12 V", "electromagnet", Electromechanical, "50 N tutma, 0,25 A", "current=0.25;diameter=25;hold=50");
             Preset(lib, "fan-4010-12v", "Fan 40 × 10 mm 12 V", "fan", Electromechanical, "6000 dev/dk, 0,08 A, 10,2 m³/h", "voltage=12;current=0.08");
             Preset(lib, "fan-8025-12v", "Fan 80 × 25 mm 12 V", "fan", Electromechanical, "2500 dev/dk, 0,15 A, 54 m³/h", "voltage=12;current=0.15;rpm=2500;airflow=54;body=8025;spinup=1.2");
             Preset(lib, "fan-12025-12v", "Fan 120 × 25 mm 12 V", "fan", Electromechanical, "1500 dev/dk, 0,20 A, 95 m³/h", "voltage=12;current=0.2;rpm=1500;airflow=95;body=12025;spinup=1.5");

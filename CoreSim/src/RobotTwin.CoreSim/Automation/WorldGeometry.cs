@@ -155,6 +155,11 @@ namespace RobotTwin.CoreSim.Automation
                 // [cf-aktuator] cased fans: a PBT frame and impeller round a small motor, square by size × depth
                 // [cf-aktuator] a solenoid valve's body: its brass seat and coil in a 35 × 25 × 30 mm block
                 case "VALVE-SOLENOID": return Standing(0.035, 0.025, 0.030, 60.0, 600);
+                // [cf-manyetik] a box-frame solenoid standing on its back, its stop face up (16 × 10.2 × 8 mm, 8.5 g); round
+                // holding electromagnets, their pole face up (Ø × height, steel)
+                case "SOLENOID-B12": return Standing(0.0102, 0.008, 0.016, 8.5, 600);
+                case "ELECTROMAGNET-20": return Standing(0.020, 0.020, 0.015, 30.0, 600);
+                case "ELECTROMAGNET-25": return Standing(0.025, 0.025, 0.020, 60.0, 600);
                 // [cf-aktuator] a small pump: its motor and impeller in a 40 × 30 × 35 mm plastic housing
                 case "PUMP": return Standing(0.040, 0.030, 0.035, 50.0, 1200);
                 case "FAN-4010": return Standing(0.040, 0.040, 0.010, 9.0, Pbt);
@@ -422,6 +427,8 @@ namespace RobotTwin.CoreSim.Automation
                     : def.Id == "peltier" ? "TEC-40X40"
                     : def.Id == "fan" ? "FAN-" + (resolved.TryGetValue("body", out var fb) ? fb : "4010")
                     : def.Id == "solenoid-valve" ? "VALVE-SOLENOID"
+                    : def.Id == "solenoid" ? "SOLENOID-B12"
+                    : def.Id == "electromagnet" ? "ELECTROMAGNET-" + (resolved.TryGetValue("diameter", out var ed) ? ed : "20")
                     : def.Id == "pump" ? "PUMP" : footprint;
                 if (PackageBody(body, def.Id) is { } package) return package;
             }
