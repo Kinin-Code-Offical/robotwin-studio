@@ -73,6 +73,15 @@ namespace RobotTwin.CoreSim.Analog
         public double SmallestStep { get; internal set; }
         public bool Converged => ForcedSteps == 0;
 
+        /// <summary>
+        /// [d6-8] The accepted steps' largest local truncation error against its tolerance (≤ 1 where the step control held it;
+        /// 0 when no step was checked: error control off, or only steps right after a discontinuity).
+        /// </summary>
+        public double MaxErrorRatio { get; internal set; }
+
+        /// <summary>[d6-8] That step's local truncation error at its worst node (V).</summary>
+        public double MaxLocalError { get; internal set; }
+
         internal void Reset()
         {
             Substeps = 0;
@@ -80,6 +89,8 @@ namespace RobotTwin.CoreSim.Analog
             RejectedSteps = 0;
             ForcedSteps = 0;
             SmallestStep = double.PositiveInfinity;
+            MaxErrorRatio = 0;
+            MaxLocalError = 0;
         }
 
         /// <summary>[split] Adds a part's counts to the whole call's.</summary>
@@ -90,6 +101,11 @@ namespace RobotTwin.CoreSim.Analog
             RejectedSteps += part.RejectedSteps;
             ForcedSteps += part.ForcedSteps;
             if (part.SmallestStep < SmallestStep) SmallestStep = part.SmallestStep;
+            if (part.MaxErrorRatio > MaxErrorRatio)
+            {
+                MaxErrorRatio = part.MaxErrorRatio;
+                MaxLocalError = part.MaxLocalError;
+            }
         }
     }
 
@@ -414,6 +430,11 @@ namespace RobotTwin.CoreSim.Analog
                     }
 
                     growth = Math.Max(0.5, Math.Min(4.0, factor));
+                    if (ratio > stats.MaxErrorRatio)
+                    {
+                        stats.MaxErrorRatio = ratio;   // [d6-8] the accepted step's error, as the step control measured it
+                        stats.MaxLocalError = p.WorstLte;
+                    }
                 }
 
                 if (iterations > 12) growth = Math.Min(growth, 1.0);
@@ -824,6 +845,7 @@ namespace RobotTwin.CoreSim.Analog
         private double EstimateErrorRatio(Part p, double h, bool trapezoidal)
         {
             double worst = 0.0;
+            p.WorstLte = 0;
             double relTol = Options.ErrorRelTol, absTol = Options.ErrorAbsTol;
             double h1 = p.HPrev, h2 = p.HPrev2;
             bool third = trapezoidal && h2 > 0.0 && p.StepsSinceDiscontinuity >= 3;
@@ -849,7 +871,11 @@ namespace RobotTwin.CoreSim.Analog
 
                 double allowed = relTol * Math.Max(Math.Abs(xn), Math.Abs(x0)) + absTol;
                 double ratio = lte / allowed;
-                if (ratio > worst) worst = ratio;
+                if (ratio > worst)
+                {
+                    worst = ratio;
+                    p.WorstLte = lte;
+                }
             }
 
             return worst;

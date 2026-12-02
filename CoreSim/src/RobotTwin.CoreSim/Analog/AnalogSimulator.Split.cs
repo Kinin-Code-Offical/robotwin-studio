@@ -50,6 +50,7 @@ namespace RobotTwin.CoreSim.Analog
 
             internal double Time;
             internal double HNext, HPrev, HPrev2;
+            internal double WorstLte;   // [d6-8] the last error estimate at its worst node (V)
 
             /// <summary>
             /// [perf] The step the part was going at before its last discontinuity: a restart begins at a hundredth of it

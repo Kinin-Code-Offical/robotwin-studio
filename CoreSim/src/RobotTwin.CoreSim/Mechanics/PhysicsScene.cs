@@ -773,6 +773,7 @@ namespace RobotTwin.CoreSim.Mechanics
         {
             if (dt <= 0) return;
             _phaseMark = System.Diagnostics.Stopwatch.GetTimestamp();   // [profil] the step's phases (Mechanics/PhysicsScene.Phases.cs)
+            if (Joints.Count > 0) NoteJointDrift();   // [d6-8] where the last step left the joints
             _clock = GravityClock;
             int n = Math.Max(1, (int)Math.Ceiling(dt * _clock / MaxSubstep - 1e-9));   // [phys] shorter under strong gravity
             n = CcdSubsteps(dt, n); // [phys] more substeps for fast thin bodies
@@ -1023,6 +1024,7 @@ namespace RobotTwin.CoreSim.Mechanics
             // ---------------------------------------------------------- contacts & joints
             _contactCount = 0;
             Detect(h);
+            NoteContactDepths();   // [d6-8] once the contacts are joined (the narrow phase may run side by side)
             PhaseTimes.Contacts += Lap();
             PrepareJoints(h);
             PrepareTethers(h);   // [d20-8] wires and ropes (Mechanics/PhysicsScene.Tethers.cs)

@@ -3631,10 +3631,10 @@ asamalar:
     ayrinti: Göstergede ve --perf-check'te çözücü başına yük, render'da sayısal belirsizlik var; API'de yok, canlı koşuda çözücü başına hata yok (INCELEME Aşama 4).
     alan: Çoklu fizik
     oncelik: P2
-    durum: kismen
+    durum: bitti
     dis: '6.8'
     kanit: Studio/RobotWin.Studio/Shell/SolverCosts.cs; docs/kullanim/12-dogrulama.md:395
-    not: '0.10''dan taşındı: API''deki yük 1 Aralık''ta geldi (sim.profile: çözücü başına simülasyon saniyesi başına ms ve pay, devrenin alt adımları ve Newton yinelemeleri); kalan canlı koşuda çözücü başına hata tahmini, 0.12''nin her çözücüyü doğrulama hedefiyle.'
+    not: '0.10''dan taşındı: API''deki yük 1 Aralık''ta geldi (sim.profile: çözücü başına simülasyon saniyesi başına ms ve pay, devrenin alt adımları ve Newton yinelemeleri); kalan canlı koşuda çözücü başına hata tahmini, 0.12''nin her çözücüyü doğrulama hedefiyle. 2 Aralık: bitti. Canlı koşuda çözücü başına hata: sim.accuracy (Automation/ApiSession.Accuracy.cs): devrenin kabul edilen adımlarının yerel kesme hatası ve toleransa oranı, geri çevrilen ve zorla kabul edilen adımlar (AnalogSimulator StepStatistics); katı cisimlerde en derin temas ve eklemlerin iki bağlantı noktasının ayrılması (Mechanics/PhysicsScene.Accuracy.cs); kabloların uzaması, sıvıların sıkışması, enerji defterinin açığı. ApiAccuracyTests: RC''de tolerans 100 kat sıkılınca adım hatası 3,35 mV''tan 0,0012 mV''a, gerçek hata 5,2 mV''tan 0,73 mV''a; 30 cm''den düşen kutu batmıyor, 1 kg''ın altındaki 1 g''lık kutu zemine 5,6 mm giriyor; sarkacın menteşesi 4 µm.'
   - id: d18-2
     baslik: ROS saati ile simülasyon saatinin uyumu
     ayrinti: /clock simülasyon zamanını yayımlıyor, damgalar ona göre, use_sim_time destekli; yerine geçen sunucuyla test var, gerçek ROS 2'de denenmedi

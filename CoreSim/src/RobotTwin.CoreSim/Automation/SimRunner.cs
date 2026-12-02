@@ -322,6 +322,27 @@ namespace RobotTwin.CoreSim.Automation
         public double MechanicsSeconds { get; private set; }
         public long CircuitSubsteps { get; private set; }
         public long NewtonIterations { get; private set; }
+
+        /// <summary>
+        /// [d6-8] The circuit's accuracy since loading or <see cref="ResetCircuitAccuracy"/>: the accepted steps' worst local
+        /// truncation error against its tolerance and in volts, the steps the error control or Newton turned back, and the
+        /// steps accepted at the smallest step without converging.
+        /// </summary>
+        public double CircuitMaxErrorRatio { get; private set; }
+
+        public double CircuitMaxLocalError { get; private set; }
+        public long CircuitRejectedSteps { get; private set; }
+        public long CircuitForcedSteps { get; private set; }
+
+        /// <summary>[d6-8] Starts the circuit's accuracy figures afresh.</summary>
+        public void ResetCircuitAccuracy()
+        {
+            CircuitMaxErrorRatio = 0;
+            CircuitMaxLocalError = 0;
+            CircuitRejectedSteps = 0;
+            CircuitForcedSteps = 0;
+        }
+
         public double TotalSim { get; private set; }
 
         /// <summary>Simulated seconds per wall-clock second of the last step call.</summary>
@@ -456,6 +477,14 @@ namespace RobotTwin.CoreSim.Automation
                     MechanicsSeconds += (t3 - t2 + tf - t0) / (double)Stopwatch.Frequency;
                     CircuitSubsteps += sim.Statistics.Substeps;
                     NewtonIterations += sim.Statistics.NewtonIterations;
+                    CircuitRejectedSteps += sim.Statistics.RejectedSteps;   // [d6-8]
+                    CircuitForcedSteps += sim.Statistics.ForcedSteps;
+                    if (sim.Statistics.MaxErrorRatio > CircuitMaxErrorRatio)
+                    {
+                        CircuitMaxErrorRatio = sim.Statistics.MaxErrorRatio;
+                        CircuitMaxLocalError = sim.Statistics.MaxLocalError;
+                    }
+
                     covered += dt;
                     Sliced?.Invoke(dt);
                     DrainSolverEvents(sim);
