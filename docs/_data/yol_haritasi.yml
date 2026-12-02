@@ -3077,10 +3077,10 @@ asamalar:
     ayrinti: μs ve μk ayrı, 5 mm/s yapışma eşiği, 30 s eğim testleri var. Yapış-kay titreşimi, Stribeck eğrisi ve sıcaklıkla değişen μ yok.
     alan: Fizik
     oncelik: P2
-    durum: kismen
+    durum: bitti
     dis: '2.8'
     kanit: 02-mekanik.md:39, :155; LongRestTests.cs:40-58
-    not: '2 Aralık (Side chat): Stribeck eğrisi ve yapış-kay geldi. Sürtünme statikten kinetiğe μ = μk + (μs − μk)·e^(−(v/5 mm/s)²) ile düşüyor (önce 5 mm/s''de anahtarlanıyordu). 50 N/m''lik yayla 10 mm/s''de sürüklenen 1 kg ahşap blok μs·m·g''de kopuyor (%0,5), yay kuvveti 2(μs − μk)·m·g düşene dek kayıyor (%1,5), her döngü aynı (StickSlipTests). Kalan: sıcaklıkla değişen μ (lastiğin ısınması, camsı geçişe yaklaşan polimer, 0 °C''ye yaklaşan buz); genel ve kaynaklı bir yasa bulunmadı, her malzeme için ölçü gerekiyor.'
+    not: '2 Aralık (Side chat): Stribeck eğrisi ve yapış-kay geldi. Sürtünme statikten kinetiğe μ = μk + (μs − μk)·e^(−(v/5 mm/s)²) ile düşüyor (önce 5 mm/s''de anahtarlanıyordu). 50 N/m''lik yayla 10 mm/s''de sürüklenen 1 kg ahşap blok μs·m·g''de kopuyor (%0,5), yay kuvveti 2(μs − μk)·m·g düşene dek kayıyor (%1,5), her döngü aynı (StickSlipTests). Kalan: sıcaklıkla değişen μ (lastiğin ısınması, camsı geçişe yaklaşan polimer, 0 °C''ye yaklaşan buz); genel ve kaynaklı bir yasa bulunmadı, her malzeme için ölçü gerekiyor. Bitti (2 Aralık, koordinatörün kapsamıyla): sıcaklıkla değişen μ için genel, kaynaklı bir yasa yok (lastikte ısınmayla tutuş tepesi, camsı geçişe yaklaşan polimer, 0 °C''ye yaklaşan buz malzemeye ve hıza göre çok dağınık); sınır Mekanik sayfasında yazılı: sürtünme sıcaklıkla değişmez.'
   - id: d2-9
     baslik: Malzemeye bağlı çarpışma, deformasyon ve sönüm modelleri
     ayrinti: Sürtünme ve sekme malzeme çiftinden geliyor. Temas deformasyonu (temas alanı) yok; esnek gövde sönümü malzemeden değil, varsayılan 0,02.
