@@ -316,11 +316,18 @@ namespace RobotTwin.CoreSim.Analog
     /// </summary>
     public sealed class ThermalState
     {
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<Type, System.Reflection.PropertyInfo?> Property =
+            new System.Collections.Concurrent.ConcurrentDictionary<Type, System.Reflection.PropertyInfo?>();
+
         public ThermalState(double thermalResistance, double thermalCapacitance)
         {
             ThermalResistance = thermalResistance;
             ThermalCapacitance = thermalCapacitance;
         }
+
+        /// <summary>A device's own thermal state (its <c>Thermal</c> property), or null when it has none.</summary>
+        public static ThermalState? Of(AnalogDevice device) =>
+            Property.GetOrAdd(device.GetType(), t => t.GetProperty("Thermal", typeof(ThermalState)))?.GetValue(device) as ThermalState;
 
         /// <summary>Kelvin per watt, body to ambient.</summary>
         public double ThermalResistance { get; set; }

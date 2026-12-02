@@ -256,7 +256,14 @@ namespace RobotTwin.CoreSim.Analog
             _floatingReported = false;
             StartRecording();   // [split] what the devices touch from here to the end of the first step
 
-            foreach (var device in _devices) device.Reset();
+            foreach (var device in _devices)
+            {
+                device.Reset();
+                // [cold-cell] every part starts at the room's temperature, not 25 °C (a cell in a −10 °C room took over
+                // twenty minutes to cool from 25 °C); a world's heat network sets it from there
+                if (ThermalState.Of(device) is { Driven: false } thermal) thermal.Reset(Options.AmbientTempC);
+            }
+
             _initialized = true;
 
             if (state == InitialState.OperatingPoint)

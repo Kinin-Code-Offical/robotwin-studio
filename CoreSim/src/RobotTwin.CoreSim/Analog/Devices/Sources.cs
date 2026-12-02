@@ -113,7 +113,10 @@ namespace RobotTwin.CoreSim.Analog.Devices
     /// <summary>
     /// Battery pack: open-circuit voltage follows the state of charge along a
     /// chemistry-specific curve, internal resistance rises as the cells empty,
-    /// and the charge is integrated from the delivered current.
+    /// and the charge is integrated from the delivered current. [cold-cell] The
+    /// cell's temperature (its own, which the world's heat network drives) slows
+    /// its chemistry: its resistances follow Arrhenius and the charge it can
+    /// deliver shrinks in the cold, coming back as it warms.
     /// </summary>
     public sealed class Battery : VoltageSource
     {
@@ -121,6 +124,9 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
         private double _ocv;
         private double _baseResistance;
+        private double _available = 1.0;
+        private bool _coldCut;
+        private double _room = 25.0;
 
         public Battery(string id, int plus, int minus, BatteryChemistry chemistry, int cells, double capacityAh)
             : base(id, plus, minus, new DcWaveform(0.0))
@@ -230,31 +236,96 @@ namespace RobotTwin.CoreSim.Analog.Devices
             StateOfCharge = AnalogMath.Clamp(InitialStateOfCharge, 0.0, 1.0);
             Thermal.Reset(25.0);
             _polarization = 0.0;
+            _coldCut = false;
             UpdateModel();
         }
 
-        public override void BeginStep(StepInfo step) => UpdateModel();
+        public override void BeginStep(StepInfo step)
+        {
+            _room = step.AmbientTempC;
+            UpdateModel();
+        }
+
+        // [cold-cell] Activation energy of the cell's resistance (J/mol): its charge transfer and its electrolyte's
+        // conduction slow in the cold (a lithium-ion cell's DC resistance ×2.2 at 0 °C, ×3.3 at −10 °C, ×0.6 at 45 °C;
+        // alkaline and zinc–carbon worse); a fifth of it, the contacts and current collectors, does not change.
+        private static double ActivationEnergy(BatteryChemistry chemistry) => chemistry switch
+        {
+            BatteryChemistry.LiFePO4 => 30e3,
+            BatteryChemistry.Alkaline => 30e3,
+            BatteryChemistry.ZincCarbon => 32e3,
+            BatteryChemistry.LeadAcid => 22e3,
+            _ => 25e3
+        };
+
+        private const double FixedShare = 0.2;
+
+        /// <summary>[cold-cell] How much the cell's resistances are multiplied by at <paramref name="tempC"/> (1 at 25 °C).</summary>
+        public static double ResistanceFactor(BatteryChemistry chemistry, double tempC)
+        {
+            double t = Math.Max(-60.0, Math.Min(120.0, tempC)) + AnalogMath.ZeroCelsius;
+            return FixedShare + (1 - FixedShare) * Math.Exp(ActivationEnergy(chemistry) / 8.314462618 * (1 / t - 1 / 298.15));
+        }
+
+        // [cold-cell] The share of its charge a cell delivers at −20, −10, 0 and 25 °C and above (manufacturers' curves at
+        // moderate drain: a lithium-ion cell 82 % at −10 °C, an alkaline cell under half).
+        private static readonly double[] ColdTemps = { -20.0, -10.0, 0.0, 25.0 };
+
+        private static double[] ColdShares(BatteryChemistry chemistry) => chemistry switch
+        {
+            BatteryChemistry.LithiumIon => new[] { 0.70, 0.82, 0.92, 1.0 },
+            BatteryChemistry.LiFePO4 => new[] { 0.55, 0.70, 0.85, 1.0 },
+            BatteryChemistry.NiMH => new[] { 0.50, 0.70, 0.85, 1.0 },
+            BatteryChemistry.LeadAcid => new[] { 0.60, 0.72, 0.85, 1.0 },
+            BatteryChemistry.LithiumCoin => new[] { 0.70, 0.85, 0.95, 1.0 },
+            BatteryChemistry.ZincCarbon => new[] { 0.10, 0.30, 0.60, 1.0 },
+            _ => new[] { 0.20, 0.45, 0.70, 1.0 }   // alkaline
+        };
+
+        /// <summary>[cold-cell] The share of its charge the cell can deliver at <paramref name="tempC"/> (1 at 25 °C and above).</summary>
+        public static double AvailableShare(BatteryChemistry chemistry, double tempC)
+        {
+            var share = ColdShares(chemistry);
+            if (tempC >= ColdTemps[ColdTemps.Length - 1]) return 1.0;
+            int i = 1;
+            while (i < ColdTemps.Length - 1 && tempC > ColdTemps[i]) i++;
+            double f = (tempC - ColdTemps[i - 1]) / (ColdTemps[i] - ColdTemps[i - 1]);
+            return Math.Max(0.05, Math.Min(1.0, share[i - 1] + (share[i] - share[i - 1]) * f));
+        }
+
+        /// <summary>[cold-cell] The share of its charge the cell can deliver now, at its temperature.</summary>
+        public double AvailableFraction => _available;
+
+        /// <summary>
+        /// [cold-cell] The charge the cell can deliver now, as a share of what it can at its temperature: the part the cold
+        /// holds back is the last of it, so a cold cell reads emptier, cuts sooner and gives the rest back as it warms.
+        /// </summary>
+        public double DeliverableCharge => _available <= 0 ? 0 : AnalogMath.Clamp((StateOfCharge - (1.0 - _available)) / _available, 0.0, 1.0);
 
         /// <summary>A replaced pack: fresh charge, cool, no short.</summary>
         public override void Repair()
         {
             base.Repair();
             _short = 0.0;
-            Thermal.Reset(25.0);
+            Thermal.Reset(_room);
+            _coldCut = false;
             StateOfCharge = AnalogMath.Clamp(InitialStateOfCharge, 0.0, 1.0);
             UpdateModel();
         }
 
         private void UpdateModel()
         {
-            double soc = AnalogMath.Clamp(StateOfCharge, 0.0, 1.0);
+            // [cold-cell] the charge it can deliver at its temperature, and its chemistry's pace there
+            double tempC = Thermal.TemperatureC;
+            _available = AvailableShare(Chemistry, tempC);
+            double soc = DeliverableCharge;
             // The last 0.2 % of the charge: the voltage falls off the knee to zero instead of dropping in one
             // step (a cliff the solver cannot follow); a lithium pack's protection board cuts on the way down.
             _ocv = soc <= 0.0 ? 0.0 : Cells * CellVoltage(Chemistry, soc) * Math.Min(1.0, soc / EmptyKnee);
 
             // Resistance climbs steeply over the last part of the discharge.
             double depletion = 1.0 - soc;
-            SeriesResistance = _baseResistance * (1.0 + 3.0 * depletion * depletion * depletion * depletion) +
+            SeriesResistance = _baseResistance * ResistanceFactor(Chemistry, tempC) * (1.0 + 3.0 * depletion * depletion * depletion * depletion) +
                                (soc <= 0.0 ? 1e6 : 0.0);
         }
 
@@ -284,7 +355,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
                 BatteryChemistry.LiFePO4 => 0.015,
                 BatteryChemistry.LeadAcid => 0.01,
                 _ => 0.05
-            };
+            } * ResistanceFactor(Chemistry, Thermal.TemperatureC);   // [cold-cell] charge transfer slows in the cold too
             double tau = PolarizationTime > 0 ? PolarizationTime : Chemistry == BatteryChemistry.Alkaline || Chemistry == BatteryChemistry.ZincCarbon ? 15.0 : 30.0;
             return (r, tau);
         }
@@ -348,13 +419,23 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
             double deltaAh = Current * ctx.Dt / 3600.0;
             if (deltaAh < 0.0 && !Rechargeable) deltaAh = 0.0;
-            bool wasAlive = StateOfCharge > 0.0;
+            bool wasAlive = StateOfCharge > 0.0, couldDeliver = DeliverableCharge > 0.0;
             StateOfCharge = AnalogMath.Clamp(StateOfCharge - deltaAh / CapacityAh, 0.0, 1.0);
             if (wasAlive && StateOfCharge <= 0.0)
             {
                 ctx.Events.Add(new AnalogEvent(ctx.Time, Id, AnalogEventKind.StateChange, EventCodes.BatteryEmpty, "pil bitti", "battery ran flat"));
                 ctx.RequestDiscontinuity();
             }
+            else if (couldDeliver && DeliverableCharge <= 0.0 && !_coldCut)
+            {
+                // [cold-cell] charge left that the cold holds back: it comes back as the cell warms
+                _coldCut = true;
+                ctx.Events.Add(new AnalogEvent(ctx.Time, Id, AnalogEventKind.StateChange, EventCodes.BatteryEmpty,
+                    $"pil soğukta tükendi ({Thermal.TemperatureC:F0} °C): kalan %{StateOfCharge * 100:F0} yükü ısınınca verir",
+                    Invariant($"the cell is spent for the cold ({Thermal.TemperatureC:F0} °C): it gives its remaining {StateOfCharge * 100:F0} % as it warms")));
+                ctx.RequestDiscontinuity();
+            }
+            else if (DeliverableCharge > 0.0) _coldCut = false;
         }
 
         public override void Report(ISignalSink sink)
@@ -364,6 +445,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             sink.Write(Id, "OCV", _ocv);
             sink.Write(Id, "RINT", SeriesResistance);
             sink.Write(Id, "T", Thermal.TemperatureC);
+            sink.Write(Id, "AVAIL", _available);   // [cold-cell] the share of its charge it can deliver at its temperature
         }
     }
 }

@@ -772,15 +772,8 @@ namespace RobotTwin.CoreSim.Sandbox
             }
         }
 
-        private static readonly System.Collections.Concurrent.ConcurrentDictionary<Type, System.Reflection.PropertyInfo?> ThermalProperty =
-            new System.Collections.Concurrent.ConcurrentDictionary<Type, System.Reflection.PropertyInfo?>();
-
         /// <summary>[shared] A circuit part's own temperature model, if it has one (its "Thermal").</summary>
-        private static ThermalState? DeviceThermal(AnalogDevice d)
-        {
-            var p = ThermalProperty.GetOrAdd(d.GetType(), t => t.GetProperty("Thermal", typeof(ThermalState)));
-            return p?.GetValue(d) as ThermalState;
-        }
+        private static ThermalState? DeviceThermal(AnalogDevice d) => ThermalState.Of(d);
 
         /// <summary>Heat produced inside an object by its devices (W); motors and batteries are handled with their inner nodes.</summary>
         private double HeatOf(ThermalNode n, AnalogSimulator sim)

@@ -97,6 +97,14 @@ V = n\,\text{OCV}(\text{SoC}) - V_p - I\,R(\text{SoC}), \qquad
 
 The resistance rises towards the end of the discharge: $`R = R_0\,[1 + 3(1-\text{SoC})^4]`$. Over the last 0.2 % the voltage falls linearly off the knee to zero (not in one step).
 
+A cell's chemistry slows in the cold. Its resistance and its polarization resistance follow Arrhenius, a fifth of them (the contacts and current collectors) unchanged:
+
+```math
+R(T) = R_{25}\left[0.2 + 0.8\,e^{\frac{E_a}{R_g}\left(\frac{1}{T} - \frac{1}{298.15\,\text{K}}\right)}\right]
+```
+
+$`E_a`$ is 25 kJ/mol for lithium-ion, NiMH and coin cells, 30 kJ/mol for LiFePO4 and alkaline cells, 32 kJ/mol for zinc–carbon and 22 kJ/mol for lead–acid. An 18650's 50 mΩ is then 111 mΩ at 0 °C, 163 mΩ at −10 °C and 31 mΩ at 45 °C. The charge a cell can deliver also shrinks in the cold: a lithium-ion cell 92 % of it at 0 °C, 82 % at −10 °C and 70 % at −20 °C, an alkaline cell 70, 45 and 20 %. The part the cold holds back is the last of it, so a cold cell reads emptier and cuts sooner (an event says so), and gives the rest back as it warms. The temperature is the cell's own: its I²R heats it and, in a world, the heat network carries it. A 3 Ah cell under 7 A in a −10 °C room warms to 5 °C in five minutes, and its resistance falls from 163 to 92 mΩ. Every circuit part starts a run at the room's temperature.
+
 ### USB-C rechargeable lithium battery
 
 The electronics inside the pack are built from real devices:

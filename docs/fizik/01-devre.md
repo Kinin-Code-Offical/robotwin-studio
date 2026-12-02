@@ -97,6 +97,14 @@ V = n\,\text{OCV}(\text{SoC}) - V_p - I\,R(\text{SoC}), \qquad
 
 Direnç boşalmanın sonuna doğru artar: $`R = R_0\,[1 + 3(1-\text{SoC})^4]`$. Son %0,2'lik dilimde gerilim dizden sıfıra doğrusal iner (bir anda düşmez).
 
+Hücrenin kimyası soğukta yavaşlar. Direnci ve polarizasyon direnci Arrhenius'a uyar; beşte biri (kontaklar ve akım toplayıcılar) değişmez:
+
+```math
+R(T) = R_{25}\left[0.2 + 0.8\,e^{\frac{E_a}{R_g}\left(\frac{1}{T} - \frac{1}{298.15\,\text{K}}\right)}\right]
+```
+
+$`E_a`$ lityum iyon, NiMH ve düğme pillerde 25 kJ/mol, LiFePO4 ve alkalin pillerde 30 kJ/mol, çinko–karbonda 32 kJ/mol, kurşun–asitte 22 kJ/mol'dür. Bir 18650'nin 50 mΩ'u böylece 0 °C'de 111 mΩ, −10 °C'de 163 mΩ, 45 °C'de 31 mΩ olur. Hücrenin verebildiği yük de soğukta azalır: lityum iyon hücre 0 °C'de yükünün %92'sini, −10 °C'de %82'sini, −20 °C'de %70'ini verir; alkalin pil %70, %45 ve %20'sini. Soğuğun tuttuğu pay yükün sonudur; soğuk hücre daha boş görünür ve daha erken keser (bunu bir olay söyler), kalanını ısındıkça geri verir. Sıcaklık hücrenin kendisinindir: I²R'si onu ısıtır, bir dünyada ısı ağı taşır. −10 °C'lik odada 7 A çeken 3 Ah'lik hücre beş dakikada 5 °C'ye ısınır, direnci 163'ten 92 mΩ'a iner. Her devre parçası koşuya odanın sıcaklığında başlar.
+
 ### USB-C şarjlı lityum pil
 
 Pilin içindeki devre gerçek elemanlardan kurulur:
