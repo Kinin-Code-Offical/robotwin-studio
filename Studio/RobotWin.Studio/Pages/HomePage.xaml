@@ -30,11 +30,9 @@
                 <TextBlock x:Name="RecentEmpty" Text="Henüz kaydedilmiş bir proje yok." Style="{StaticResource Text.Caption}"/>
 
                 <!-- [examples] the examples as cards first (Pages/HomePage.Examples.cs), the world templates under them -->
-                <TextBlock Text="Şablondan yeni proje: devre ve robot" Style="{StaticResource Text.Overline}" Margin="0,40,0,6"/>
+                <TextBlock Text="Şablonlar" Style="{StaticResource Text.Overline}" Margin="0,40,0,6"/>
                 <WrapPanel x:Name="ExampleList" Margin="0,8,0,0"/>
 
-                <TextBlock Text="Şablondan yeni proje: dünya" Style="{StaticResource Text.Overline}" Margin="0,30,0,6"/>
-                <WrapPanel x:Name="WorldList" Margin="0,8,0,0"/>
 
             </StackPanel>
 

@@ -39,8 +39,8 @@ layout: base
     {% if page.lang == 'en' %}{% assign tpl_url = '/en/guide/16-templates.html' %}{% else %}{% assign tpl_url = '/kullanim/16-sablonlar.html' %}{% endif %}
     <div class="tpl-grid">
       {% assign picks = site.data.templates | where_exp: "x", "x.kind_en != 'Circuit'" %}
-      {% for x in picks limit: 8 %}{% if page.lang == 'en' %}{% assign xt = x.title_en %}{% assign xk = x.kind_en %}{% else %}{% assign xt = x.title_tr %}{% assign xk = x.kind_tr %}{% endif %}
-      <a class="tpl" href="{{ tpl_url | relative_url }}"><img src="{{ x.cover | relative_url }}" alt="{{ xt }}" width="480" height="270" loading="lazy"><span class="tpl-kind tpl-{{ x.kind_en | downcase }}">{{ xk }}</span><strong>{{ xt }}</strong></a>
+      {% for x in picks limit: 8 %}{% if page.lang == 'en' %}{% assign xt = x.title_en %}{% else %}{% assign xt = x.title_tr %}{% endif %}
+      <a class="tpl" href="{{ tpl_url | relative_url }}"><img src="{{ x.cover | relative_url }}" alt="{{ xt }}" width="480" height="270" loading="lazy"><strong>{{ xt }}</strong></a>
       {% endfor %}
     </div>
     <p><a href="{{ tpl_url | relative_url }}">{{ t.tpl_all }} →</a></p>

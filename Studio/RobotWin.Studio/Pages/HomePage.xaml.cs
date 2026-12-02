@@ -23,11 +23,10 @@ namespace RobotWin.Studio.Pages
             InitializeComponent();
             HeroLogo.Data = Logo.Shape;   // [logo] bare, in the text colour
 
-            foreach (var t in WorldTemplates.All) WorldList.Children.Add(WorldCard(t));   // [proje] [kapak] a project from the template, its cover its scene
-            WorldList.SizeChanged += (_, _) => FitCards(WorldList, 240);
 
             ExampleList.Children.Add(EmptyCard());   // [proje] an empty project first
             foreach (var ex in ExampleProjects.All) ExampleList.Children.Add(ExampleCard(ex));   // [examples] Pages/HomePage.Examples.cs
+            foreach (var t in WorldTemplates.All) ExampleList.Children.Add(WorldCard(t));   // [proje] [kapak] one list: a project is a project, whatever it starts with
             ExampleList.SizeChanged += (_, _) => FitCards(ExampleList, 240);   // [home] the cards share the column's width
 
             foreach (var (keys, what) in new[]

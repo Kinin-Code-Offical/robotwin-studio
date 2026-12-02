@@ -88,10 +88,10 @@ namespace RobotWin.Studio.Pages
         }
 
         /// <summary>
-        /// [kapak] A template card's top: its cover (what the template makes, in 3D), a chip saying what kind it is in its
-        /// editor's colour, the icon while the cover is drawn.
+        /// [kapak] A template card's top: its cover (what the template makes, in 3D) and the icon while the cover is drawn.
+        /// No kind chip: a project is a project, whatever it starts with.
         /// </summary>
-        private (Grid Area, Image Image, Theme.Icon Icon) CoverArea(string kind, Color colour, string iconKey)
+        private (Grid Area, Image Image, Theme.Icon Icon) CoverArea(string iconKey)
         {
             var image = new Image { Stretch = Stretch.UniformToFill, Height = 136 };
             RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.HighQuality);
@@ -100,17 +100,13 @@ namespace RobotWin.Studio.Pages
             area.SetResourceReference(Panel.BackgroundProperty, "B.Canvas");
             area.Children.Add(icon);
             area.Children.Add(image);
-            var chip = new Border { Background = new SolidColorBrush(colour), CornerRadius = new CornerRadius(4), Padding = new Thickness(8, 2, 8, 2), Margin = new Thickness(8), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
-            chip.Child = new TextBlock { Text = Lang.T(kind), FontSize = TypeScale.Caption, FontWeight = FontWeights.SemiBold, Foreground = new SolidColorBrush(StageColors.OnStage) };
-            area.Children.Add(chip);
             return (area, image, icon);
         }
 
-        /// <summary>[kapak] A world template as a card: its scene as the cover; a click starts a new project from it.</summary>
         /// <summary>[proje] An empty project, the first card: a click opens New project with nothing in it.</summary>
         private FrameworkElement EmptyCard()
         {
-            var (area, _, icon) = CoverArea("Boş", StageColors.Code, "I.Plus");
+            var (area, _, icon) = CoverArea("I.Plus");
             icon.Visibility = Visibility.Visible;
             var title = new TextBlock { Text = Lang.T("Boş proje"), FontSize = TypeScale.Body, FontWeight = FontWeights.SemiBold, Margin = new Thickness(12, 10, 12, 10) };
             title.SetResourceReference(TextBlock.ForegroundProperty, "B.Text");
@@ -126,9 +122,10 @@ namespace RobotWin.Studio.Pages
             return card;
         }
 
+        /// <summary>[kapak] A world template as a card: its scene as the cover; a click starts a new project from it.</summary>
         private FrameworkElement WorldCard(WorldTemplate t)
         {
-            var (area, image, icon) = CoverArea("Dünya", StageColors.World, "I.World");
+            var (area, image, icon) = CoverArea("I.World");
             var title = new TextBlock { Text = t.Title, FontSize = TypeScale.Body, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(12, 10, 12, 2) };
             title.SetResourceReference(TextBlock.ForegroundProperty, "B.Text");
             title.Margin = new Thickness(12, 10, 12, 10);
@@ -150,8 +147,7 @@ namespace RobotWin.Studio.Pages
         /// <summary>A card: the picture (drawn when the page is idle), the title, the level and the areas.</summary>
         private FrameworkElement ExampleCard(ExampleProject ex)
         {
-            bool robot = ex.Page == "assembly";
-            var (pictureArea, image, icon) = CoverArea(robot ? "Robot" : "Devre", robot ? StageColors.Assembly : StageColors.Schematic, ex.Icon);
+            var (pictureArea, image, icon) = CoverArea(ex.Icon);
             var title = new TextBlock { Text = ex.Title, FontSize = TypeScale.Body, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(12, 10, 12, 2) };
             title.SetResourceReference(TextBlock.ForegroundProperty, "B.Text");
             var meta = new TextBlock { Text = LevelText(ex.Level), Style = (Style)FindResource("Text.Caption"), Margin = new Thickness(12, 0, 12, 10), TextTrimming = TextTrimming.CharacterEllipsis };

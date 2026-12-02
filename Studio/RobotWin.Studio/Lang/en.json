@@ -11388,7 +11388,8 @@
   "Ölçekle tutamacı (R)": "Scale handle (R)",
   "Ölçüler (Ctrl+Shift+H)": "Dimensions (Ctrl+Shift+H)",
   "Rengi sıfırla": "Reset colour",
-  "Kart şemanın gerisinde": "Board is behind the schematic"
+  "Kart şemanın gerisinde": "Board is behind the schematic",
+  "Şablonlar": "Templates"
  },
  "patterns": {
   "'{…}' çalışma alanı silindi": "Workspace '{0}' deleted",

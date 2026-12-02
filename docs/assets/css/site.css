@@ -147,15 +147,11 @@ img { max-width: 100%; height: auto; }
 
 /* Narrow phones: the search box needs the room, the logo alone links home. */
 @media (max-width: 520px) { .brand span { display: none; } }
-/* [site] the templates gallery: each template's 3D cover, its kind and title */
+/* [site] the templates gallery: each template's 3D cover and title */
 .tpl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; margin: 12px 0; }
 .tpl { position: relative; display: flex; flex-direction: column; gap: 4px; margin: 0; color: var(--text); }
 a.tpl:hover { text-decoration: none; }
 a.tpl:hover img { border-color: var(--accent); }
 .tpl img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; border: 1px solid var(--line); border-radius: 8px; background: #16161a; }
-.tpl figcaption span, .tpl > span:not(.tpl-kind) { color: var(--muted); font-size: 14px; }
-.tpl-kind { display: inline-block; padding: 1px 7px; border-radius: 4px; font-size: 12px; font-weight: 600; color: #101014; background: #4f8df5; }
-a.tpl .tpl-kind { position: absolute; top: 8px; left: 8px; }
-.tpl-robot { background: #f59e0b; }
-.tpl-world { background: #22c55e; }
+.tpl figcaption span, .tpl > span { color: var(--muted); font-size: 14px; }
 .lead.small { font-size: 16px; }
