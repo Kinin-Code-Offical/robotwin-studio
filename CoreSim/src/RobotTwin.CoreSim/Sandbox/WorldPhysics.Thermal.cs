@@ -784,7 +784,9 @@ namespace RobotTwin.CoreSim.Sandbox
                     }
                 }
 
-                n.GAmbient = (hc + hr) * Math.Max(0, n.Area - wet);
+                // [f-kiragi] a layer of frost insulates its surface: its resistance in series with the air's
+                double frost = FrostResistance(n, Math.Max(0, n.Area - wet));
+                n.GAmbient = Math.Max(0, n.Area - wet) / (1 / (hc + hr) + frost);
                 if (field != null)
                 {
                     // [e-render-fizik] each cell to the room over its dry surface, its radiation at its own temperature
@@ -793,7 +795,7 @@ namespace RobotTwin.CoreSim.Sandbox
                     {
                         double tc = field.T[c] + 273.15;
                         double hrc = n.Material.Emissivity * sigma * (tc * tc + ta * ta) * (tc + ta);
-                        field.Air[c] = (hc + hrc) * Math.Max(0, field.Area[c] - (wetCells?[c] ?? 0));
+                        field.Air[c] = Math.Max(0, field.Area[c] - (wetCells?[c] ?? 0)) / (1 / (hc + hrc) + frost);
                         n.GAmbient += field.Air[c];
                     }
                 }

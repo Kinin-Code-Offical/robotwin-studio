@@ -67,6 +67,9 @@ namespace RobotTwin.CoreSim.Sandbox
             public Vec3 Local, NormalLocal;
             public double Kg, Temperature;
 
+            /// <summary>[f-kiragi] What of it is frozen (kg): frost, or its condensate frozen on a part below 0 °C. It does not run.</summary>
+            public double Ice;
+
             /// <summary>What it is (a liquid's vapour: water off seawater).</summary>
             public string Species = "water";
 
@@ -90,6 +93,25 @@ namespace RobotTwin.CoreSim.Sandbox
         public IReadOnlyList<(Vec3 Position, Vec3 Normal, double Kg, string Species)> Condensate =>
             _condensate.Values.Where(s => s.Kg > 0)
                 .Select(s => (s.Body.Position + s.Body.Orientation.Rotate(s.Local), s.Body.Orientation.Rotate(s.NormalLocal), s.Kg, s.Species)).ToList();
+
+        /// <summary>[f-kiragi] The frost on the parts now: where it is, its surface's normal, its mass (kg).</summary>
+        public IReadOnlyList<(Vec3 Position, Vec3 Normal, double Kg)> Frost =>
+            _condensate.Values.Where(s => s.Ice > 0)
+                .Select(s => (s.Body.Position + s.Body.Orientation.Rotate(s.Local), s.Body.Orientation.Rotate(s.NormalLocal), s.Ice)).ToList();
+
+        /// <summary>[f-kiragi] The frost on each object's parts now (kg), by the object's id.</summary>
+        public Dictionary<string, double> FrostByObject()
+        {
+            var d = new Dictionary<string, double>(StringComparer.Ordinal);
+            foreach (var s in _condensate.Values)
+                if (s.Ice > 0 && _thermalByBody.TryGetValue(s.Body, out var node))
+                {
+                    string id = node.Item.Object.Id;
+                    d[id] = (d.TryGetValue(id, out double k) ? k : 0) + s.Ice;
+                }
+
+            return d;
+        }
 
         /// <summary>[vapour] The condensate on each object's parts now (kg), by the object's id.</summary>
         public Dictionary<string, double> CondensateByObject()
@@ -167,7 +189,7 @@ namespace RobotTwin.CoreSim.Sandbox
             }
 
             foreach (var s in _condensate.Values)
-                if (s.Into == l) film += s.Kg;
+                if (s.Into == l) film += s.Kg + s.Ice;   // [f-kiragi] frozen on a cold part too
             return (air, mist, l.Condensed + film);
         }
 
@@ -574,7 +596,7 @@ namespace RobotTwin.CoreSim.Sandbox
         /// [vapour] Condensate gathering on a part, by spots as far apart as the drops a film hanging under a surface breaks into
         /// (the Rayleigh–Taylor wavelength 2π·√2·l_c: water's 24 mm).
         /// </summary>
-        private void Condense(SceneBody b, Vec3 point, Vec3 normal, double kg, double tempC, LiquidItem? into, string species, bool fromRoom = false)
+        private void Condense(SceneBody b, Vec3 point, Vec3 normal, double kg, double tempC, LiquidItem? into, string species, bool fromRoom = false, bool frozen = false)
         {
             double cell = CondensateCell(into, PureOf(species));
             var local = b.Orientation.InverseRotate(point - b.Position);
@@ -586,7 +608,8 @@ namespace RobotTwin.CoreSim.Sandbox
             }
 
             spot.Into ??= into;
-            spot.Kg += kg;
+            if (frozen) spot.Ice += kg;   // [f-kiragi] frost: straight from the vapour to ice
+            else spot.Kg += kg;
             spot.Temperature = tempC;
             if (fromRoom)
             {
@@ -613,15 +636,19 @@ namespace RobotTwin.CoreSim.Sandbox
             double alpha = (0.0241 + 7.6e-5 * ts) / (rhoAir * 1006);
             double Hm(LiquidKind kind) => hc / (rhoAir * 1006 * Math.Pow(alpha / kind.VapourDiffusivity, 2.0 / 3));
             var water = LiquidKind.Water;
-            double room = SamePressure(RoomVapour("water"), _ambient, ts), saturated = water.VapourDensity(ts);   // at the part's temperature
+            double heat = _condensate.Count > 0 ? FreezeOrMelt(n, h) : 0;   // [f-kiragi]
+            // [f-kiragi] below 0 °C the room's moisture comes out as frost, against ice's vapour pressure, with the heat of
+            // sublimation (the vapour's latent heat and the ice's)
+            bool icy = ts < 0;
+            double room = SamePressure(RoomVapour("water"), _ambient, ts), saturated = icy ? IceVapourDensity(ts) : water.VapourDensity(ts);   // at the part's temperature
+            double latent = water.LatentHeatAt(ts) + (icy ? FusionHeat : 0);
             if (room > saturated)
             {
-                double kg = DepositDew(n, Hm(water) * area * (room - saturated) * h, ts);
-                return water.LatentHeatAt(ts) * kg / h;
+                double kg = DepositDew(n, Hm(water) * area * (room - saturated) * h, ts, icy);
+                return heat + latent * kg / h;
             }
 
-            if (_condensate.Count == 0) return 0;
-            double heat = 0;
+            if (_condensate.Count == 0) return heat;
             foreach (var s in _condensate.Values)
             {
                 if (!(s.Kg > 0) || !n.Solids.Contains(s.Body) || _steamed.Contains(s.Body)) continue;
@@ -638,14 +665,89 @@ namespace RobotTwin.CoreSim.Sandbox
                 heat -= pure.LatentHeatAt(ts) * kg / h;
             }
 
+            // [f-kiragi] frost sublimes into air drier than ice's saturation, over its cell
+            if (icy && room < saturated)
+                foreach (var s in _condensate.Values)
+                {
+                    if (!(s.Ice > 0) || !n.Solids.Contains(s.Body) || _steamed.Contains(s.Body)) continue;
+                    double cell = CondensateCell(s.Into, water);
+                    double kg = Math.Min(s.Ice, Hm(water) * cell * cell * (saturated - room) * h);
+                    s.Ice -= kg;
+                    CondensateDried += kg;
+                    heat -= latent * kg / h;
+                }
+
             return heat;
+        }
+
+        /// <summary>[f-kiragi] Water's latent heat of fusion (J/kg).</summary>
+        internal const double FusionHeat = 333.55e3;
+
+        /// <summary>[f-kiragi] Fresh frost's density (kg/m³) and conductivity (W/m·K): a loose layer of crystals, 100–300 and 0.05–0.3.</summary>
+        internal const double FrostDensity = 150, FrostConductivity = 0.1;
+
+        /// <summary>
+        /// [f-kiragi] Water vapour's density over ice at a temperature (kg/m³), from Buck's (1996) pressure over ice,
+        /// e = 611.15·exp((23.036 − T/333.7)·T/(279.82 + T)) Pa: at −10 °C 260 Pa, under water's 287.
+        /// </summary>
+        internal static double IceVapourDensity(double tempC)
+        {
+            double e = 611.15 * Math.Exp((23.036 - tempC / 333.7) * tempC / (279.82 + tempC));
+            return e * 0.018015 / (8.314462 * (tempC + 273.15));
+        }
+
+        /// <summary>
+        /// [f-kiragi] Below 0 °C a part's water freezes on it, above it its frost melts and runs as water, each as far as the
+        /// part's heat over or under 0 °C goes (a frosted part stays at 0 °C while it thaws). Returns the heat's power into
+        /// the part (W: the ice's latent heat given up as it freezes, taken as it melts).
+        /// </summary>
+        private double FreezeOrMelt(ThermalNode n, double h)
+        {
+            double ts = n.T;
+            if (ts == 0 || !(n.Capacity > 0)) return 0;
+            double have = 0;
+            foreach (var s in _condensate.Values)
+                if (n.Solids.Contains(s.Body) && PureOf(s.Species) == LiquidKind.Water) have += ts > 0 ? s.Ice : s.Kg;
+            if (!(have > 0)) return 0;
+            double turn = Math.Min(have, n.Capacity * Math.Abs(ts) / FusionHeat), share = turn / have;
+            foreach (var s in _condensate.Values)
+            {
+                if (!n.Solids.Contains(s.Body) || PureOf(s.Species) != LiquidKind.Water) continue;
+                if (ts > 0)
+                {
+                    double m = s.Ice * share;
+                    s.Ice -= m;
+                    s.Kg += m;
+                }
+                else
+                {
+                    double m = s.Kg * share;
+                    s.Kg -= m;
+                    s.Ice += m;
+                }
+            }
+
+            return (ts > 0 ? -1 : 1) * FusionHeat * turn / h;
+        }
+
+        /// <summary>
+        /// [f-kiragi] The frost on a part as a resistance to its surface's heat (m²·K/W): its layer's thickness over the dry
+        /// surface, at fresh frost's density, over its conductivity. 0 with none.
+        /// </summary>
+        private double FrostResistance(ThermalNode n, double dryArea)
+        {
+            if (_condensate.Count == 0 || !(dryArea > 0)) return 0;
+            double ice = 0;
+            foreach (var s in _condensate.Values)
+                if (s.Ice > 0 && n.Solids.Contains(s.Body)) ice += s.Ice;
+            return ice / (FrostDensity * dryArea) / FrostConductivity;
         }
 
         /// <summary>
         /// [vapour] Dew of <paramref name="kg"/> spread over a part's surface in the air: its sample points (a drop spacing
         /// apart) not resting on another part or the ground. Returns what it laid (0 when nothing of it is in the air).
         /// </summary>
-        private double DepositDew(ThermalNode n, double kg, double tempC)
+        private double DepositDew(ThermalNode n, double kg, double tempC, bool frozen = false)
         {
             if (!(kg > 0)) return 0;
             var water = LiquidKind.Water;
@@ -672,7 +774,7 @@ namespace RobotTwin.CoreSim.Sandbox
             // rate laid it on the faces in the air: a block on the floor gathered 6/5 of the analogy's)
             kg *= AirShare(n);
             double share = kg / at.Count;
-            foreach (var (b, p, nw) in at) Condense(b, p, nw, share, tempC, into, "water", fromRoom: true);
+            foreach (var (b, p, nw) in at) Condense(b, p, nw, share, tempC, into, "water", fromRoom: true, frozen: frozen);
             return kg;
         }
 
@@ -802,11 +904,11 @@ namespace RobotTwin.CoreSim.Sandbox
             var local = body.Orientation.InverseRotate(at - body.Position);
             foreach (var spot in _condensate.Values)
             {
-                if (!ReferenceEquals(spot.Body, body) || !(spot.Kg > 0)) continue;
+                if (!ReferenceEquals(spot.Body, body) || !(spot.Kg > 0 || spot.Ice > 0)) continue;
                 var kind = PureOf(spot.Species);
                 double cell = CondensateCell(spot.Into, kind);
                 if ((spot.Local - local).LengthSquared > cell * cell) continue;
-                double thick = spot.Kg / (kind.Density * cell * cell);
+                double thick = (spot.Kg / kind.Density + spot.Ice / FrostDensity) / (cell * cell);   // [f-kiragi] frost too
                 if (thick >= 1e-6) return (kind.KinematicViscosity * kind.Density, thick);
             }
 
@@ -841,7 +943,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 var s = kv.Value;
                 var b = s.Body;
                 var shape = b.EffectiveShape;
-                if (s.AtPool || !(s.Kg > 0) || shape == null || !shape.HasSolid) continue;
+                if (s.AtPool || !(s.Kg > 0) || s.Ice > 0 || shape == null || !shape.HasSolid) continue;   // [f-kiragi] frost holds it
                 var pure = PureOf(s.Species);
                 var gl = b.Orientation.InverseRotate(Scene.Gravity);
                 var gt = gl - s.NormalLocal * gl.Dot(s.NormalLocal);   // gravity along the surface: g·sin α
@@ -884,6 +986,7 @@ namespace RobotTwin.CoreSim.Sandbox
                     double kg = there.Kg + s.Kg;
                     if (kg > 0) there.Temperature = (there.Temperature * there.Kg + s.Temperature * s.Kg) / kg;
                     there.Kg = kg;
+                    there.Ice += s.Ice;   // [f-kiragi]
                     there.AtPool |= s.AtPool;
                     if (s.Kg > there.Kg - s.Kg)
                     {
@@ -911,7 +1014,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 double tate = 2 * Math.PI * CapillaryLength(pure) * pure.SurfaceTension * 0.6 / 9.81;
                 if (s.Into == null && !(s.Kg >= tate))
                 {
-                    if (s.Kg <= 0) (empty ??= new List<(SceneBody, long)>()).Add(kv.Key);
+                    if (s.Kg <= 0 && !(s.Ice > 0)) (empty ??= new List<(SceneBody, long)>()).Add(kv.Key);   // [f-kiragi] frost stays
                     continue;
                 }
 
@@ -949,7 +1052,7 @@ namespace RobotTwin.CoreSim.Sandbox
                     s.Kg -= added;
                 }
 
-                if (s.Kg <= 0) (empty ??= new List<(SceneBody, long)>()).Add(kv.Key);
+                if (s.Kg <= 0 && !(s.Ice > 0)) (empty ??= new List<(SceneBody, long)>()).Add(kv.Key);   // [f-kiragi] frost stays
             }
 
             if (empty != null)
