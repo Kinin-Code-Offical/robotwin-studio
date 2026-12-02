@@ -452,34 +452,8 @@ namespace RobotWin.Studio.Pages
             return new Vec3(Math.Round(t.X / g) * g, Math.Round(t.Y / g) * g, 0);
         }
 
-        private void ShowAddMenu(UIElement? target = null)
-        {
-            var menu = new ContextMenu();
-            menu.Items.Add(MenuTitle("Ekle · temel şekiller"));
-            foreach (var kind in new[] { PrimitiveKind.Box, PrimitiveKind.Cylinder, PrimitiveKind.Cone, PrimitiveKind.Sphere, PrimitiveKind.Torus, PrimitiveKind.Tube, PrimitiveKind.Wedge, PrimitiveKind.Plate, PrimitiveKind.Extrude, PrimitiveKind.Revolve, PrimitiveKind.Loft, PrimitiveKind.Sweep, PrimitiveKind.Helix })
-            {
-                var k = kind;
-                menu.Items.Add(Item(PrimitiveSchema.Name(k), null, () => AddPrimitive(k)));
-            }
-
-            menu.Items.Add(new Separator());
-            menu.Items.Add(MenuTitle("Robot parçaları"));
-            foreach (var t in RobotParts.All.Where(t => t.Id != "enclosure-lid"))
-            {
-                var id = t.Id;
-                menu.Items.Add(Item(t.Id == "enclosure" ? "Muhafaza kutusu + kapak" : t.Name, null, () => AddPart(id)));
-            }
-
-            // [refgeom] SolidWorks' reference geometry, made from what is selected
-            menu.Items.Add(new Separator());
-            menu.Items.Add(MenuTitle("Referans geometri"));
-            menu.Items.Add(Item("Referans düzlem", null, () => _ed.AddReference(ReferenceKind.Plane, DropPoint())));
-            menu.Items.Add(Item("Referans eksen", null, () => _ed.AddReference(ReferenceKind.Axis, DropPoint())));
-            menu.Items.Add(Item("Referans nokta", null, () => _ed.AddReference(ReferenceKind.Point, DropPoint())));
-            menu.Items.Add(new Separator());
-            menu.Items.Add(Item("STL / OBJ / PLY içe aktar…", null, () => OnImport(this, new RoutedEventArgs())));
-            Open(menu, target);
-        }
+        /// <summary>[model-kutuphane] The + button and Shift+A: the Add panel (Pages/ModelPage.Library.cs).</summary>
+        private void ShowAddMenu(UIElement? target = null) => ShowAddPanel(target);
 
         private void AddPrimitive(PrimitiveKind kind)
         {

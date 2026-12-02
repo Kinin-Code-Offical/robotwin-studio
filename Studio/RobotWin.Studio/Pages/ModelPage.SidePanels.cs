@@ -25,6 +25,13 @@ namespace RobotWin.Studio.Pages
             _dock.Add(new DockItem("study", "Statik analiz", StudyPane(), DockPlace.Left));   // [part-study]
             _dock.Start();
             _dock.SetVisible("study", false);   // opened by its toolbar button
+            // [model-kutuphane] the page opens on the view: what the library adds is in the Add panel (+, Shift+A); the
+            // Library panel stays for whoever opens it again. Once, for a layout kept from before too.
+            if (!FoldingStack.IsFolded("model:library-in-add"))
+            {
+                _dock.SetVisible("library", false);
+                FoldingStack.SetFolded("model:library-in-add", true);
+            }
         }
 
         private void ToggleSidePane()

@@ -36,6 +36,19 @@ namespace RobotWin.Studio.Pages
 
         public void PrepareSnapshot(string? demo)
         {
+            // [model-kutuphane] "add-panel[:search]": the Add panel with two groups open (or a search), as the + opens it
+            if (demo != null && demo.StartsWith("add-panel", StringComparison.Ordinal))
+            {
+                _ed.Load(ModelEditor.NewDocument(), null);
+                LibraryOpen.Add("chassis");
+                LibraryOpen.Add("motion");
+                ShowAddPanel(null);
+                if (demo.Contains(':') && _addPanel?.Child is System.Windows.Controls.Border { Child: System.Windows.Controls.DockPanel { Children: var kids } } && kids[0] is System.Windows.Controls.TextBox box) box.Text = demo.Substring(demo.IndexOf(':') + 1);
+                _addPanel?.Child?.UpdateLayout();
+                App.SnapshotTarget = _addPanel?.Child as FrameworkElement;
+                return;
+            }
+
             // [occt] "cad:<file>": a STEP / IGES file imported through the Open CASCADE bridge (as File → Import does).
             if (demo != null && demo.StartsWith("cad:", StringComparison.OrdinalIgnoreCase))
             {

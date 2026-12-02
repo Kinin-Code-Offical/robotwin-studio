@@ -70,7 +70,7 @@
                         </StackPanel>
                     </Border>
                     <Border Width="1" Height="16" Background="{DynamicResource B.Border}" Margin="8,0"/>
-                    <Button Style="{StaticResource Btn.Icon}" Click="OnAddMenu" ToolTip="Ekle: temel şekiller, referans geometri, profilden katı (Shift+A)"><t:Icon Data="{StaticResource I.Plus}" Size="16"/></Button>
+                    <Button Style="{StaticResource Btn.Icon}" Click="OnAddMenu" ToolTip="Ekle: şekiller, profilden katılar, robot parçaları, referans geometri (Shift+A)"><t:Icon Data="{StaticResource I.Plus}" Size="16"/></Button>
                     <Button Style="{StaticResource Btn.Icon}" ToolTip="Birleşim (Boolean ∪): seçili araçları etkin nesneyle birleştir" Click="OnUnion"><t:Icon Data="{StaticResource M.Union}" Size="16"/></Button>
                     <Button Style="{StaticResource Btn.Icon}" ToolTip="Fark (Boolean −): seçili araçları etkin nesneden çıkar (delik, cep)" Click="OnDifference"><t:Icon Data="{StaticResource M.Difference}" Size="16"/></Button>
                     <Button Style="{StaticResource Btn.Icon}" ToolTip="Kesişim (Boolean ∩)" Click="OnIntersect"><t:Icon Data="{StaticResource M.Intersect}" Size="16"/></Button>

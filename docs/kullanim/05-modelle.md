@@ -23,14 +23,11 @@ Bir dosyada istediğiniz kadar parça olur:
 
 ## Nesne ekleme
 
-Soldaki **Kütüphane** eklenebilen her şeyi katlanan üç grupta tutar: **Şekiller**, **Profilden** (örnek bir eskizle gelirler,
-**Özellikler**'de değiştirilir) ve **Robot parçaları**. Her kutucuk, parçanın varsayılan ölçüsündeki resmidir, eklediği ağdan
-çizilir; ipucu ne olduğunu söyler (bir robot parçasının malzemesi ve kaç parametre aldığı). Üstteki arama kutusuna adını,
-açıklamasını ya da malzemesini yazarak bulunur: **Enter** bulunan ilkini ekler, **Esc** aramayı temizler. Tıklanan kutucuk
-görünümün ortasına eklenir; görünüme sürüklenirse imlecin altındaki zemine, ızgaraya oturarak eklenir. Son eklenenler
-**Son kullanılanlar** altında durur.
+Araç çubuğundaki **+ (Ekle)** ya da **Shift+A** görünümün üstünde **Ekle** panelini açar; sayfa yan tarafta bir kütüphane sütunu olmadan, görünüm geniş açılır. Panel eklenebilen her şeyi katlanan gruplarda tutar ve gruplar kapalı başlar: **Şekiller**, **Profilden** (örnek bir eskizle gelirler, **Özellikler**'de değiştirilir), **Gövde ve plakalar**, **Braket ve bağlantı**, **Hareket aktarımı** ve **Güç**. Her satır eklediği şeyin küçük resmi, adı ve malzemesidir; imleç bir satırda yarım saniye durunca yanında önizleme açılır: büyük resmi, ne olduğu, malzemesi ve kaç ölçü aldığı. Panel açılınca yazmaya başlamak arar (ad, açıklama ya da malzeme; arama bulduğu grupları açar): **Enter** bulunan ilkini ekler, **Esc** paneli kapatır. Tıklanan satır görünümün ortasına eklenir; görünüme sürüklenirse imlecin altındaki zemine, ızgaraya oturarak eklenir. Son eklenenler **Son kullanılanlar** altında durur. Panelin altında **Referans düzlem / eksen / nokta** ve **STL / OBJ / PLY içe aktar…** vardır. Aynı liste isteyen için **Pencere** menüsünden açılan **Kütüphane** panelinde de durur.
 
-Aynı şeyler **Ekle** düğmesi veya **Shift+A** ile de eklenir:
+![Ekle paneli: gruplar kapalı başlar, iki grup açık](../images/model-add-panel.png)
+
+Eklenebilenler:
 
 - **Temel şekiller:** Kutu, Silindir, Koni, Küre, Simit, Boru, Kama, Delikli plaka.
 - **Profil:** dikdörtgen, daire, çokgen, kanal veya serbest bir çizimi kalınlık vererek uzatın (ekstrüzyon). **Koniklik (draft)** açısı duvarları yukarı doğru içe eğer, delikleri genişletir: kalıptan çıkacak ya da kolay basılacak parçalar için. Eksi açı tersine genişletir.
@@ -40,7 +37,12 @@ Aynı şeyler **Ekle** düğmesi veya **Shift+A** ile de eklenir:
 - **Sarma (wrap):** bir profili silindirin çevresine sarar. Profilin X'i çevre boyunca (+X yönünden başlayarak), Y'si eksen boyuncadır; yazı ya da şekil delikleriyle çizilir. **Silindir çapı** sarılacak yüzün çapıdır. **Kabartma (+) / oyma (−)** ile gövde yüzeyden dışarı ya da içeri doğru kalınlık alır. **Bölüm açısı** eğrinin ne kadar ince izleneceğidir. Gövde yüzeyi 0,1 mm aşar: aynı çaptaki bir silindire **Birleştir** ile kabartma, **Kes** ile oyma olur (bir milin üstüne ad plakası, bir düğmeye kavrama oluğu).
 - **Sınır ile katı:** ikiden çok kesitten geçen bir gövdedir (şişe, vazo, ergonomik bir sap). Kesitler alttan üste şekil düzenleyiciyle çizilir, **Kesit yükseklikleri** `0; 25; 50` gibi yazılır; **Üste kesit ekle** ve **Üst kesiti kaldır** ile kesit sayısı değişir. Gövde kesitlerden düz parçalarla değil eğrilerle geçer. **Uçlarda dik** açıkken alt ve üst kesitlerden dik çıkar (şişe boynu gibi), kapalıyken eğri uçlarda da sürer. **Kesitler arası bölüm** eğrinin inceliğidir. Kesitler, Geçiş'teki gibi sağdan (+X) başlayarak eşlenir.
 - **Döndürme:** bir profili eksen etrafında döndürerek gövde oluşturun.
-- **Robot parçaları:** 2WD şasi plakası, SG90 servo braketi, L braket, Tekerlek göbeği, Muhafaza kutusu + kapak. Bunların ölçüleri sonradan değiştirilebilir.
+- **Gövde ve plakalar:** 2WD şasi plakası, Muhafaza kutusu + kapak, Arduino Uno montaj plakası (Uno'nun kendi dört deliğinde ara ayaklar), Raspberry Pi montaj plakası (58 × 49 mm delik deseni).
+- **Braket ve bağlantı:** SG90 servo braketi, L braket, Altıgen ara parça (M3), Ara burç, HC-SR04 tutucu, N20 motor kelepçesi, Kablo klipsi.
+- **Hareket aktarımı:** Tekerlek göbeği, Düz dişli (evolvent dişler; modül ve diş sayısıyla adım dairesi m·z, diş üstü m·(z + 2)), GT2 kasnağı, Mil kaplini.
+- **Güç:** 18650 pil yatağı (1–6 hücre).
+
+Parçaların ölçüleri sonradan **Özellikler**'de değiştirilir. Doğrulama (`RobotPartsLibraryTests`): her parça varsayılan ölçüsünde kapalı bir katıdır; m = 1,5, z = 24 dişlinin diş üstü çapı 39 mm, taban dairesi 32,25 mm; altıgen ara parça anahtar ağzı 5,5 mm; Uno plakasının ayakları kartın delik koordinatlarındadır.
 
 ### Ölçülü eskiz
 

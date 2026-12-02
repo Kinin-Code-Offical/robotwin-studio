@@ -23,14 +23,11 @@ One file holds as many parts as you like:
 
 ## Adding objects
 
-The **Library** on the left holds everything that can be added, in three groups that fold: **Shapes**, **From a profile**
-(they come with a sample sketch to change in **Properties**) and **Robot parts**. Each tile is a picture of the part
-itself at its default size, drawn from the mesh it adds; its tooltip says what it is (a robot part's material and how many
-parameters it takes). Type into the search box at the top to find one by its name, its description or its material:
-**Enter** adds the first one found, **Esc** clears the search. A click adds a tile at the view's centre; dragged onto the
-view, it is added where the floor is under the pointer, on the grid. What you added last appears under **Recently used**.
+The toolbar's **+ (Add)** or **Shift+A** opens the **Add** panel over the view; the page opens without a library column at the side, the view wide. The panel holds everything that can be added in groups that fold, and the groups start closed: **Shapes**, **From a profile** (they come with a sample sketch to change in **Properties**), **Bodies and plates**, **Brackets and fasteners**, **Motion** and **Power**. Each row is a small picture of what it adds, its name and its material; with the pointer resting on a row for half a second a preview opens beside it: the picture large, what it is, its material and how many measures it takes. With the panel open, typing searches (by name, description or material; a search opens the groups it finds in): **Enter** adds the first one found, **Esc** closes the panel. A click adds a row at the view's centre; dragged onto the view, it is added where the floor is under the pointer, on the grid. What you added last appears under **Recently used**. At the panel's foot are **Reference plane / axis / point** and **Import STL / OBJ / PLY…**. The same list stays in the **Library** panel, opened from the **Window** menu, for whoever wants it.
 
-The same things are under **Add** or **Shift+A**:
+![The Add panel: the groups start closed, two of them open](../../images/en/model-add-panel.png)
+
+What can be added:
 
 - **Basic shapes**: box, cylinder, cone, sphere, torus, tube, wedge, perforated plate.
 - **Profile**: extrude a rectangle, circle, polygon, channel or a free sketch to a thickness. A **Draft** angle leans the walls inwards going up and opens the holes, for parts that come out of a mould or print easily; a negative angle widens instead.
@@ -40,7 +37,12 @@ The same things are under **Add** or **Shift+A**:
 - **Wrap**: lays a profile round a cylinder. The profile's X runs along the circumference (starting from +X), its Y along the axis; draw it with its holes as a shape or lettering. **Cylinder diameter** is the diameter of the face it wraps. **Emboss (+) / deboss (−)** gives the body its thickness out of the surface or into it. **Step angle** is how finely it follows the curve. The body reaches 0.1 mm past the surface: with **Join** on a cylinder of the same diameter it is an emboss, with **Cut** a deboss (a nameplate on a shaft, a grip groove on a knob).
 - **Boundary solid**: a body through more than two profiles (a bottle, a vase, an ergonomic handle). Draw the profiles bottom to top with the shape editor and type their **Profile heights** as `0; 25; 50`; **Add a profile on top** and **Remove the top profile** change how many there are. The body passes through the profiles on curves rather than straight runs. With **Square to the ends** it leaves the bottom and top profiles straight up (like a bottle's neck); without it the curve runs on at the ends. **Rows between profiles** is how finely it follows the curve. The profiles are matched from the right (+X), as in a loft.
 - **Revolve**: turn a profile around an axis into a solid.
-- **Robot parts**: 2WD chassis plate, SG90 servo bracket, L bracket, wheel hub, enclosure + lid. Their dimensions can be changed later.
+- **Bodies and plates**: 2WD chassis plate, enclosure box + lid, Arduino Uno mounting plate (standoffs on the Uno's own four holes), Raspberry Pi mounting plate (the 58 × 49 mm hole pattern).
+- **Brackets and fasteners**: SG90 servo bracket, L bracket, hex standoff (M3), spacer, HC-SR04 holder, N20 motor clamp, cable clip.
+- **Motion**: wheel hub, spur gear (involute teeth; from the module and the tooth count, pitch circle m·z, tip circle m·(z + 2)), GT2 pulley, shaft coupler.
+- **Power**: 18650 cell holder (1–6 cells).
+
+The parts' measures are changed afterwards in **Properties**. Validation (`RobotPartsLibraryTests`): every part is a closed solid at its defaults; a gear of m = 1.5, z = 24 has a 39 mm tip circle and a 32.25 mm root circle; the hex standoff is 5.5 mm across the flats; the Uno plate's standoffs stand at the board's hole coordinates.
 
 ### Dimensioned sketch
 

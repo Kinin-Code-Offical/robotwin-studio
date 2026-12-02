@@ -26,20 +26,28 @@ namespace RobotTwin.CoreSim.Modeling
         public string Color { get; }
         public IReadOnlyList<ParamSpec> Params { get; }
         public Func<Func<string, double>, PolyMesh> BuildMesh { get; }
+
+        /// <summary>[model-kutuphane] The library's group it is shown under: chassis, mount, motion, power.</summary>
+        public string Category { get; init; } = "mount";
     }
 
     /// <summary>Starter library of robot parts (chassis, brackets, hubs, enclosures). Dimensions in mm.</summary>
-    public static class RobotParts
+    public static partial class RobotParts
     {
         private const int HoleSeg = 32;
 
-        public static IReadOnlyList<PartTemplate> All { get; } = new[]
+        private static IReadOnlyList<PartTemplate>? _all;
+
+        /// <summary>Every part: the first ones here, then the mounts, motion parts and holders of RobotParts.More.cs.</summary>
+        public static IReadOnlyList<PartTemplate> All => _all ??= Core().Concat(More()).ToArray();
+
+        private static PartTemplate[] Core() => new[]
         {
             new PartTemplate("chassis-2wd", "2WD şasi plakası", "İki TT motor bağlantı kulağı, sarhoş teker ve kablo delikleri olan şasi.", "PLA", "#3B82C4", new[]
             {
                 new ParamSpec("l", "Uzunluk", "mm", 150, 60, 400), new ParamSpec("w", "Genişlik", "mm", 110, 50, 300), new ParamSpec("t", "Kalınlık", "mm", 3, 1.5, 10),
                 new ParamSpec("r", "Köşe yarıçapı", "mm", 10, 0, 50), new ParamSpec("mx", "Motor ekseni X", "mm", 30, -150, 150), new ParamSpec("mounts", "Motor kulakları (1/0)", "", 1, 0, 1, true)
-            }, Chassis2Wd),
+            }, Chassis2Wd) { Category = "chassis" },
             new PartTemplate("sg90-bracket", "SG90 servo braketi", "L tipi servo yuvası: 23×12.6 mm gövde boşluğu, 27.6 mm vida aralığı, destek üçgenleri.", "PETG", "#2A2D34", new[]
             {
                 new ParamSpec("w", "Genişlik", "mm", 40, 34, 80), new ParamSpec("t", "Kalınlık", "mm", 3, 2, 6), new ParamSpec("h", "Dikme yüksekliği", "mm", 30, 22, 60),
@@ -56,9 +64,9 @@ namespace RobotTwin.CoreSim.Modeling
                 new ParamSpec("d", "Disk çapı", "mm", 40, 16, 200), new ParamSpec("t", "Disk kalınlığı", "mm", 5, 2, 20), new ParamSpec("bd", "Göbek çapı", "mm", 14, 8, 60),
                 new ParamSpec("bh", "Göbek yüksekliği", "mm", 8, 2, 40), new ParamSpec("sd", "Mil çapı", "mm", 5.4, 1, 20), new ParamSpec("sf", "Mil düzlük arası", "mm", 3.7, 0.5, 20),
                 new ParamSpec("n", "Hafifletme deliği", "", 5, 0, 12, true)
-            }, WheelHub),
-            new PartTemplate("enclosure", "Muhafaza kutusu", "Köşelerinde vida kuleleri olan elektronik kutusu.", "PETG", "#4A5060", EnclosureParams(), p => Enclosure(p, false)),
-            new PartTemplate("enclosure-lid", "Muhafaza kapağı", "Kutunun vida kulelerine oturan delikli kapak.", "PETG", "#5A6273", EnclosureParams(), p => Enclosure(p, true))
+            }, WheelHub) { Category = "motion" },
+            new PartTemplate("enclosure", "Muhafaza kutusu", "Köşelerinde vida kuleleri olan elektronik kutusu.", "PETG", "#4A5060", EnclosureParams(), p => Enclosure(p, false)) { Category = "chassis" },
+            new PartTemplate("enclosure-lid", "Muhafaza kapağı", "Kutunun vida kulelerine oturan delikli kapak.", "PETG", "#5A6273", EnclosureParams(), p => Enclosure(p, true)) { Category = "chassis" }
         };
 
         private static ParamSpec[] EnclosureParams() => new[]
