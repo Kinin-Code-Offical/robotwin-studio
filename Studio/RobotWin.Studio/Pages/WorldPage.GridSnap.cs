@@ -117,7 +117,7 @@ namespace RobotWin.Studio.Pages
                 Save();
             }, box => SliderInput.AttachLength(box.Slider, box.Box)));
             // [grid] Unity's linked step: off, Y and Z take their own
-            var linked = new CheckBox { Content = Lang.T("X, Y ve Z aynı adım"), IsChecked = s.WorldGridLinked, Margin = new Thickness(104, 0, 0, 6),
+            var linked = new CheckBox { Style = (Style)FindResource("Switch"), Content = Lang.T("X, Y ve Z aynı adım"), IsChecked = s.WorldGridLinked, Margin = new Thickness(104, 0, 0, 6),
                 ToolTip = Lang.T("Kapalıyken Y ve Z kendi taşıma adımlarını alır") };
             linked.Click += (_, _) =>
             {

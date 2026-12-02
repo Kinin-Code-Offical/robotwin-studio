@@ -182,6 +182,8 @@ Katmanlar sekmesindeki **Isı katmanı** (Kapalı, Sıcaklık, Güç kaybı) dev
 
 Gerber ZIP'ini doğrudan kart üreticisine yükleyebilirsiniz.
 
+Üretim düğmesinin yanındaki ok, kartın bütün dışa aktarmalarını tek menüde toplar: üretim dosyaları (düğmenin kendisi), üretime hazırlık denetimi, katman çizimi (PDF / SVG) ve KiCad'e aktarma.
+
 **Üretime hazırlık** (üst çubukta Üretim'in solundaki liste simgesi): dosyalar gitmeden önce bütün denetimler tek pencerede, her biri sonucuyla: kart kenarı ve ölçüler, tasarım kuralları (DRC), bağlantı bütünlüğü (bağlanmamış hatların adlarıyla), bakır dolguların güncelliği, DFM/DFT ve test erişimi, delikler (çap sayısı, en küçüğü kurala göre), Gerber ve delik dosyalarının bağımsız okuyucuyla kartla karşılaştırılması, BOM (kılıfı ya da değeri eksik parçalar) ve dizgi dosyası. **Empedans kontrolü** hedef verilmişse tutup tutmadığını, verilmemişse katman yapısından hesaplanan değerleri yazar. **Üreticinin kural seti** seçilen üreticinin sınırlarına uyup uymadığını yazar (üretici seçilmemişse **denetlenmedi**). Burada yapılmayan denetimler de (panelleme) **denetlenmedi** olarak yazar. Denetimler kartın kopyasında arka planda koşar; **Üretim dosyalarını kaydet…** ZIP'e geçer (bir sorun varsa düğme **Yine de kaydet…** olur).
 
 ### Çizdir (SVG / PDF)

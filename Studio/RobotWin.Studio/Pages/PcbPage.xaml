@@ -92,6 +92,8 @@
                             <TextBlock Text="Üretim" Margin="7,0,0,0" Foreground="{DynamicResource B.OnPrimary}" Tag="label" Visibility="Collapsed"/>
                         </StackPanel>
                     </Button>
+                    <!-- [ui-split] the button's other exports and its check, one click from it -->
+                    <Button x:Name="ExportMore" Style="{StaticResource Btn.Icon}" Width="18" Margin="1,0,0,0" ToolTip="Dışa aktarma seçenekleri: üretim dosyaları, üretime hazırlık, katman çizimi, KiCad" Click="OnExportMore"><t:Icon Data="{StaticResource I.ChevronDown}" Size="11"/></Button>
                     <ToggleButton x:Name="PanelToggle" Style="{StaticResource Toggle.Tool}" Width="32" Height="30" Margin="6,0,0,0" Click="OnPanelToggle" ToolTip="Özellik panelini göster / gizle (başlığından küçültülür, taşınır ya da ayrı pencereye alınır)" IsChecked="True">
                         <t:Icon Data="{StaticResource I.Panel}" Size="16"/>
                     </ToggleButton>

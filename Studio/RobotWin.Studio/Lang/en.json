@@ -10535,7 +10535,13 @@
   "Malzemenin yoğunluğu ve doluluk oranıyla; ağırlık merkezi ve tensör seçilen eksenlerde.": "With the material's density and the infill; the centre of mass and the tensor along the chosen axes.",
   "koptu": "broken",
   "Isı katmanı": "Heat layer",
-  "Devre çalışırken her parça sıcaklığına ya da kaybettiği güce göre boyanır; bantlar sabittir (85 °C ticari, 125 °C endüstriyel sınır; 125 mW 0805, ¼ W).": "While the circuit runs every part is coloured by its temperature or the power it loses; the bands are fixed (85 °C the commercial, 125 °C the industrial limit; 125 mW an 0805, ¼ W)."
+  "Devre çalışırken her parça sıcaklığına ya da kaybettiği güce göre boyanır; bantlar sabittir (85 °C ticari, 125 °C endüstriyel sınır; 125 mW 0805, ¼ W).": "While the circuit runs every part is coloured by its temperature or the power it loses; the bands are fixed (85 °C the commercial, 125 °C the industrial limit; 125 mW an 0805, ¼ W).",
+  "Dışa aktarma seçenekleri: üretim dosyaları, üretime hazırlık, katman çizimi, KiCad": "Export options: fabrication files, readiness, layer plot, KiCad",
+  "Üretim dosyaları (Gerber, delik, BOM, dizgi)…": "Fabrication files (Gerber, drill, BOM, placement)…",
+  "Üretime hazır mı?": "Ready for fabrication?",
+  "Kurallar, bağlantılar, dolgular, DFM, delikler, Gerber karşılaştırması, BOM ve dizgi tek listede": "Rules, connections, zones, DFM, holes, the Gerber comparison, BOM and placement in one list",
+  "Katman çizimi (PDF / SVG)…": "Layer plot (PDF / SVG)…",
+  "Her katman 1:1: yazdırmak, toner transferi, belgeye eklemek için": "Each layer 1:1: to print, for toner transfer, to put in a document"
  },
  "patterns": {
   "'{…}' çalışma alanı silindi": "Workspace '{0}' deleted",

@@ -175,14 +175,14 @@ namespace RobotWin.Studio.Pages
             _study.Children.Add(Buttons(
                 Button(Lang.T("+ Kuvvet"), (_, _) => AddLoad(StudyLoad.Force), tip: Lang.T("Seçili yüzlere toplam bir kuvvet, düğümlerine paylaştırılır")),
                 Button(Lang.T("+ Basınç"), (_, _) => AddLoad(StudyLoad.Pressure), tip: Lang.T("Seçili yüzlere dik, alanıyla orantılı bir basınç"))));
-            var gravity = new CheckBox { Content = Lang.T("Yerçekimi (parçanın kendi ağırlığı)"), IsChecked = s.Gravity, Margin = new Thickness(0, 4, 0, 0) };
+            var gravity = new CheckBox { Style = (Style)FindResource("Switch"), Content = Lang.T("Yerçekimi (parçanın kendi ağırlığı)"), IsChecked = s.Gravity, Margin = new Thickness(0, 4, 0, 0) };
             gravity.Click += (_, _) => StudyEdit("yerçekimi", st => st.Gravity = gravity.IsChecked == true);
             _study.Children.Add(gravity);
 
             // mesh
             _study.Children.Add(Overline(Lang.T("Ağ")));
             _study.Children.Add(Row(Lang.T("Eleman boyu (mm, 0 = otomatik)"), Number(s.ElementSize, v => StudyEdit("eleman boyu", st => st.ElementSize = v), 0, 1000, true), 80));
-            var check = new CheckBox { Content = Lang.T("Ağ yakınsaması denetimi (iki kaba ağla daha)"), IsChecked = s.MeshCheck };
+            var check = new CheckBox { Style = (Style)FindResource("Switch"), Content = Lang.T("Ağ yakınsaması denetimi (iki kaba ağla daha)"), IsChecked = s.MeshCheck };
             check.Click += (_, _) => StudyEdit("ağ denetimi", st => st.MeshCheck = check.IsChecked == true);
             _study.Children.Add(check);
 
@@ -457,12 +457,12 @@ namespace RobotWin.Studio.Pages
             var unitRow = new WrapPanel { Margin = new Thickness(0, 4, 0, 0) };
             if (_plot == "mises") unitRow.Children.Add(Combo(new[] { "MPa", "kPa", "Pa" }, _stressUnit, u => { _stressUnit = u; _fixedScale = false; ShowResult(); BuildStudy(); }));
             if (_plot == "disp") unitRow.Children.Add(Combo(new[] { "mm", "µm" }, _dispUnit, u => { _dispUnit = u; _fixedScale = false; ShowResult(); BuildStudy(); }));
-            var deformed = new CheckBox { Content = Lang.T("Şekil değişimi (büyütülmüş)"), IsChecked = _deformed, Margin = new Thickness(8, 4, 0, 0) };
+            var deformed = new CheckBox { Style = (Style)FindResource("Switch"), Content = Lang.T("Şekil değişimi (büyütülmüş)"), IsChecked = _deformed, Margin = new Thickness(8, 4, 0, 0) };
             deformed.Click += (_, _) => { _deformed = deformed.IsChecked == true; ShowResult(); };
             unitRow.Children.Add(deformed);
             _study.Children.Add(unitRow);
             var (lo, hi) = Range(r);
-            var fixedBox = new CheckBox { Content = Lang.T("Sabit ölçek"), IsChecked = _fixedScale, Margin = new Thickness(0, 6, 0, 2), ToolTip = Lang.T("Renk aralığını elle verin: çalışmalar aynı ölçekte karşılaştırılır") };
+            var fixedBox = new CheckBox { Style = (Style)FindResource("Switch"), Content = Lang.T("Sabit ölçek"), IsChecked = _fixedScale, Margin = new Thickness(0, 6, 0, 2), ToolTip = Lang.T("Renk aralığını elle verin: çalışmalar aynı ölçekte karşılaştırılır") };
             fixedBox.Click += (_, _) =>
             {
                 _fixedScale = fixedBox.IsChecked == true;
@@ -561,7 +561,7 @@ namespace RobotWin.Studio.Pages
                 }
 
                 _study.Children.Add(grid);
-                var side = new CheckBox { Content = Lang.T("İki görünümde yan yana"), IsChecked = _sideBySide, Margin = new Thickness(0, 8, 0, 0), ToolTip = Lang.T("Şimdiki çözüm solda, önceki sağda: aynı kamera ve aynı renk ölçeği") };
+                var side = new CheckBox { Style = (Style)FindResource("Switch"), Content = Lang.T("İki görünümde yan yana"), IsChecked = _sideBySide, Margin = new Thickness(0, 8, 0, 0), ToolTip = Lang.T("Şimdiki çözüm solda, önceki sağda: aynı kamera ve aynı renk ölçeği") };
                 side.Click += (_, _) =>
                 {
                     _sideBySide = side.IsChecked == true;

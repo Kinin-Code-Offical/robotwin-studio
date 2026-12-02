@@ -41,7 +41,7 @@ namespace RobotWin.Studio.Pages
             {
                 double scale = hinge ? 1 : 1000;   // a slider's travel in mm
                 string unit = hinge ? "°" : "mm";
-                var limited = new CheckBox { Content = "Hareket sınırlı", IsChecked = j.Lower.HasValue || j.Upper.HasValue, Margin = new Thickness(0, 0, 0, 6) };
+                var limited = new CheckBox { Style = (Style)FindResource("Switch"), Content = "Hareket sınırlı", IsChecked = j.Lower.HasValue || j.Upper.HasValue, Margin = new Thickness(0, 0, 0, 6) };
                 limited.Click += (_, _) => Edit(limited.IsChecked == true ? "Eklem sınırlandı" : "Eklem sınırı kaldırıldı", () =>
                 {
                     if (limited.IsChecked == true)
@@ -68,6 +68,7 @@ namespace RobotWin.Studio.Pages
             // [collide] its two parts strike each other (they need their clearance at the pin)
             var collide = new CheckBox
             {
+                Style = (Style)FindResource("Switch"),
                 Content = "Bağlı parçalar çarpışsın",
                 IsChecked = j.CollideConnected,
                 Margin = new Thickness(0, 6, 0, 0),

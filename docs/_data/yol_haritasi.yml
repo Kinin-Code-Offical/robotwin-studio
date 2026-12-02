@@ -2759,11 +2759,11 @@ asamalar:
     ayrinti: 126 onay kutusundan yalnız 38'i anahtar biçiminde. Hemen etki eden aç/kapa ayarları anahtar; listeden seçim ve sonradan uygulanan seçenekler onay kutusu; çoklu seçimde karışık değer için üç durumlu kutu.
     alan: Arayüz
     oncelik: P2
-    durum: kismen
+    durum: bitti
     kaynak: '15.1'
     tarih: 2026-12-02
-    kanit: CoreSim/src/RobotTwin.CoreSim/Design/PartLibrary.cs (IsYesNo), Studio/RobotWin.Studio/Pages/WorldPage.xaml.cs, Studio/RobotWin.Studio/Pages/SchematicPage.xaml.cs, Studio/RobotWin.Studio/Shell/Lang.Core.cs (ChoiceText)
-    not: '2 Aralık, ilk adım: parçaların evet/hayır ayarları Dünya ve Devre denetçisinde anahtar (önce "false" ve "true" yazan liste); seçenekli listelerde true/false Evet/Hayır olarak okunuyor. Kalan: uygulamanın öteki onay kutularının hemen etki eden aç/kapa ise anahtara çevrilmesi. 0.11''den taşındı (2 Aralık): evet/hayır ayarları anahtar oldu; kalan uygulamanın öteki hemen etki eden onay kutuları.'
+    kanit: CoreSim/src/RobotTwin.CoreSim/Design/PartLibrary.cs (IsYesNo), Studio/RobotWin.Studio/Pages/WorldPage.xaml.cs, Studio/RobotWin.Studio/Pages/SchematicPage.xaml.cs, Studio/RobotWin.Studio/Shell/Lang.Core.cs (ChoiceText); Pages/ModelPage.Study.cs, SchematicPage.FieldsTable.cs, SchematicPage.xaml.cs, WorldPage.JointLimits.cs, WorldPage.GridSnap.cs, WorldPage.Radio.cs, WorldPage.ConstantForce.cs (Switch)
+    not: '2 Aralık, ilk adım: parçaların evet/hayır ayarları Dünya ve Devre denetçisinde anahtar (önce "false" ve "true" yazan liste); seçenekli listelerde true/false Evet/Hayır olarak okunuyor. Kalan: uygulamanın öteki onay kutularının hemen etki eden aç/kapa ise anahtara çevrilmesi. 0.11''den taşındı (2 Aralık): evet/hayır ayarları anahtar oldu; kalan uygulamanın öteki hemen etki eden onay kutuları. 2 Aralık: kalan hemen etki eden aç/kapa ayarları anahtar oldu (13 yer: parça çalışmasının yerçekimi, ağ denetimi, şekil değişimi, sabit ölçek, yan yana; alan tablosunda gruplama; alternatifte takılmaz; eklem sınırı ve bağlı parçaların çarpışması; ızgaranın bağlı adımları; radyo görünümünün sönümü ve dalgaları; sabit kuvvetin seçenekleri). Formun ya da listenin seçimleri (çalıştırmadan önceki analiz seçenekleri, iletişim kutuları, katman ve kaplama listeleri) onay kutusu kaldı.'
   - id: ui-segment
     baslik: Kısa seçenekler için bölmeli düğme
     ayrinti: 67 radyo düğmesi ve 2–3 seçenekli açılır listeler yerine tek bakışta görülen bölmeli düğme (örneğin Kartta / Kart dışı).
@@ -2789,11 +2789,11 @@ asamalar:
     ayrinti: Çalıştır ▾ (adım adım, kayıtla, hassas mod) ve Dışa aktar ▾ gibi; ana iş tek tıkta, seçenekler okun altında.
     alan: Arayüz
     oncelik: P3
-    durum: kismen
+    durum: bitti
     kaynak: '15.1'
     tarih: 2026-12-02
-    kanit: Studio/RobotWin.Studio/Pages/WorldPage.xaml (RunMore), Studio/RobotWin.Studio/Pages/WorldPage.xaml.cs (OnRunMore)
-    not: '2 Aralık, ilk adım: Dünya''nın Çalıştır düğmesinin yanında ok: altında adım adım, kayıtla çalıştır, analiz penceresinde çalıştır, durdur ve başa dön; ana iş tek tıkta kalıyor. Kalan: Dışa aktar ▾ ve öteki sayfaların benzer düğmeleri. 0.11''den taşındı (2 Aralık): Çalıştır''ın yanındaki ok bitti; kalan Dışa aktar ▾ ve öteki sayfaların benzer düğmeleri.'
+    kanit: Studio/RobotWin.Studio/Pages/WorldPage.xaml (RunMore), Studio/RobotWin.Studio/Pages/WorldPage.xaml.cs (OnRunMore); Pages/WorldPage.xaml (RunMore), Pages/PcbPage.xaml (ExportMore), Pages/PcbPage.Readiness.cs (OnExportMore); 03-pcb.md
+    not: '2 Aralık, ilk adım: Dünya''nın Çalıştır düğmesinin yanında ok: altında adım adım, kayıtla çalıştır, analiz penceresinde çalıştır, durdur ve başa dön; ana iş tek tıkta kalıyor. Kalan: Dışa aktar ▾ ve öteki sayfaların benzer düğmeleri. 0.11''den taşındı (2 Aralık): Çalıştır''ın yanındaki ok bitti; kalan Dışa aktar ▾ ve öteki sayfaların benzer düğmeleri. 2 Aralık: PCB''nin Üretim düğmesinin yanında ok: üretim dosyaları, üretime hazırlık, katman çizimi (PDF/SVG) ve KiCad''e aktarma tek menüde; devre sayfasının dışa aktarması zaten menü düğmesiydi.'
   - id: fir-ortak
     baslik: Bütün fırçalar için ortak denetim
     ayrinti: Bugün fırça yalnız arazide. Yarıçap [ ] ile, güç Shift+tekerlek ile, düşüş eğrisinin önizlemesi, kayıtlı fırça ayarları ve kalem basıncı.

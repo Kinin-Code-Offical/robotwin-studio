@@ -1070,7 +1070,7 @@ namespace RobotWin.Studio.Pages
             if (variant == null || def.Symbol == SymbolKind.Ground || def.Symbol == SymbolKind.PowerRail) return;
             Section("Alternatif: " + variant.Name);
             var over = variant.For(part);
-            var off = new CheckBox { Content = "Bu alternatifte takılmaz", IsChecked = over?.NotFitted == true, IsEnabled = !locked, Margin = new Thickness(0, 0, 0, 8) };
+            var off = new CheckBox { Style = (Style)FindResource("Switch"), Content = "Bu alternatifte takılmaz", IsChecked = over?.NotFitted == true, IsEnabled = !locked, Margin = new Thickness(0, 0, 0, 8) };
             off.Click += (_, _) => EditOverride(part, variant, o => o.NotFitted = off.IsChecked == true, off.IsChecked == true ? $"{part.RefDes}: {variant.Name} alternatifinde takılmaz" : $"{part.RefDes}: {variant.Name} alternatifinde takılır");
             Inspector.Children.Add(off);
             if (!string.IsNullOrEmpty(def.ValueKey) && over?.NotFitted != true)

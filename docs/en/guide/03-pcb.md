@@ -182,6 +182,8 @@ The **Heat layer** in the Layers tab (Off, Temperature, Power loss) colours ever
 
 Upload the Gerber ZIP straight to a board maker.
 
+The arrow beside the Manufacturing button gathers the board's exports in one menu: the fabrication files (the button itself), the readiness check, a layer plot (PDF / SVG) and the export to KiCad.
+
 **Fabrication readiness** (the list icon left of Manufacturing on the top bar): every check before the files go, in one window, each with its outcome: outline and size, design rules (DRC), connectivity (with the names of unconnected nets), whether the pours are up to date, DFM/DFT and test access, drills (how many sizes, the smallest against the rule), the Gerber and drill files read back by the independent reader and laid over the board, the BOM (parts missing a footprint or a value) and the pick-and-place file. **Impedance control** says whether the targets are met, or, with none set, the values worked out from the stackup. **Manufacturer's rule set** says whether the board is inside the chosen fab's limits (**not checked** when no fab is chosen). What is not checked here (panelization) says **not checked**. The checks run on a copy of the board in the background; **Save fabrication files…** goes on to the ZIP (with a problem the button reads **Save anyway…**).
 
 ### Plot (SVG / PDF)

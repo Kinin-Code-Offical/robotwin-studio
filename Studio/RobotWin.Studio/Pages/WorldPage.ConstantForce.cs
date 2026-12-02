@@ -43,7 +43,7 @@ namespace RobotWin.Studio.Pages
 
         private CheckBox LocalAxes(WorldObject o, string key, string text, string tip)
         {
-            var box = new CheckBox { Content = text, IsChecked = o.Parameters.ContainsKey(key), Margin = new Thickness(0, 0, 0, 8), ToolTip = tip };
+            var box = new CheckBox { Style = (Style)FindResource("Switch"), Content = text, IsChecked = o.Parameters.ContainsKey(key), Margin = new Thickness(0, 0, 0, 8), ToolTip = tip };
             box.Click += (_, _) => Edit(text, () =>
             {
                 if (box.IsChecked == true) o.Parameters[key] = "1";

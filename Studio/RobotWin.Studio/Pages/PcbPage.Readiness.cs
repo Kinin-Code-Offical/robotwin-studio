@@ -21,6 +21,28 @@ namespace RobotWin.Studio.Pages
 
         private void OnReadiness(object sender, RoutedEventArgs e) => ShowReadiness();
 
+        /// <summary>
+        /// [ui-split] The Üretim button's arrow: the fabrication files (the button itself), the check before them, a layer
+        /// plot to print or look at, the KiCad project; the main job stays one click on the button.
+        /// </summary>
+        private void OnExportMore(object sender, RoutedEventArgs e)
+        {
+            var menu = new ContextMenu { PlacementTarget = ExportMore, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+            MenuItem Item(string header, Action act, string? tip = null)
+            {
+                var m = new MenuItem { Header = header, ToolTip = tip };
+                m.Click += (_, _) => act();
+                return m;
+            }
+
+            menu.Items.Add(Item("Üretim dosyaları (Gerber, delik, BOM, dizgi)…", () => OnExport(this, new RoutedEventArgs())));
+            menu.Items.Add(Item("Üretime hazır mı?", ShowReadiness, "Kurallar, bağlantılar, dolgular, DFM, delikler, Gerber karşılaştırması, BOM ve dizgi tek listede"));
+            menu.Items.Add(new Separator());
+            menu.Items.Add(Item("Katman çizimi (PDF / SVG)…", ShowPlotDialog, "Her katman 1:1: yazdırmak, toner transferi, belgeye eklemek için"));
+            menu.Items.Add(Item("KiCad'e aktar…", () => OnExportKiCad(this, new RoutedEventArgs())));
+            menu.IsOpen = true;
+        }
+
         private async void ShowReadiness()
         {
             if (_readinessWindow != null)

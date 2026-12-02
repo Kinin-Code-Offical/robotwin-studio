@@ -389,10 +389,10 @@ namespace RobotWin.Studio.Pages
                 UpdateRadioLive();
             };
             bar.Children.Add(env);
-            var fading = new CheckBox { Foreground = (Brush)FindResource("B.TextSecondary"), Content = "Sönümleme (log-normal, σ = 4 dB)", IsChecked = _fadingSigma > 0, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
+            var fading = new CheckBox { Style = (Style)FindResource("Switch"), Foreground = (Brush)FindResource("B.TextSecondary"), Content = "Sönümleme (log-normal, σ = 4 dB)", IsChecked = _fadingSigma > 0, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
             fading.Click += (_, _) => _fadingSigma = fading.IsChecked == true ? 4.0 : 0.0;
             bar.Children.Add(fading);
-            var rings = new CheckBox { Foreground = (Brush)FindResource("B.TextSecondary"), Content = "Dalgalar", IsChecked = Scene.RadioLayer?.ShowRings ?? true, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
+            var rings = new CheckBox { Style = (Style)FindResource("Switch"), Foreground = (Brush)FindResource("B.TextSecondary"), Content = "Dalgalar", IsChecked = Scene.RadioLayer?.ShowRings ?? true, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
             rings.Click += (_, _) =>
             {
                 if (Scene.RadioLayer != null) Scene.RadioLayer.ShowRings = rings.IsChecked == true;
