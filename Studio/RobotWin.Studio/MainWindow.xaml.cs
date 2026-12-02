@@ -1051,6 +1051,7 @@ namespace RobotWin.Studio
             if (fault == "tape-brush") _world.SnapshotTapeBrush();   // [fir-serit] a tape drawn with the track brush
             if (fault == "joint-highlight") _world.SnapshotJointHighlight();   // [baglantilar] a joint row clicked
             if (fault == "select-brush") _world.SnapshotSelectBrush();   // [fir-secim] a stroke of the selection brush
+            if (fault == "pie") _world.SnapshotPie();   // [men-pasta] the view pie held open
 
             if (fault == "check-notice")
             {

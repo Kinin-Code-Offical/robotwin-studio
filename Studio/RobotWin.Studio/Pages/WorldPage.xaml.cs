@@ -159,6 +159,15 @@ namespace RobotWin.Studio.Pages
             };
             AppSettings.Changed += (_, _) => ApplyGridSettings();
             PreviewKeyDown += OnKeys;
+            PreviewKeyUp += (_, e) =>
+            {
+                // [men-pasta] the view pie does its lit item when Z is let go
+                if (e.Key == Key.Z && _pie?.IsOpen == true)
+                {
+                    _pie.Close(true);
+                    e.Handled = true;
+                }
+            };
             BuildPalette();
             UpdateRunButton();
             InitRadio();   // [radio] Pages/WorldPage.Radio.cs
@@ -263,6 +272,48 @@ namespace RobotWin.Studio.Pages
             BuildInspector();
             LastRefreshProfile = string.Format(System.Globalization.CultureInfo.InvariantCulture, "sahne {0:F0} · çarpışma {1:F0} · palet {2:F0} · denetçi {3:F0} ms", scene, collision, palette, Lap());
         }
+
+        private Shell.PieMenu? _pie;
+
+        /// <summary>
+        /// [men-pasta] The World's pie, held on Z: the views (top, front, right), framing all or the selection, and the move,
+        /// turn and scale handles.
+        /// </summary>
+        private void OpenViewPie(Point? force = null)
+        {
+            // the views on the four directions (top up, right to the right, front down, framing all to the left), the handles
+            // and framing the selection on the diagonals
+            _pie ??= new Shell.PieMenu(Scene)
+                .Add("Üstten", () => Scene.TopView())
+                .Add("Seçiliyi sığdır", () =>
+                {
+                    if (Scene.Selected != null) Scene.FrameSelected();
+                    else Scene.FrameAll();
+                })
+                .Add("Sağdan", () => Scene.ViewFrom(Math.PI, 0.05))
+                .Add("Döndür", () => PickGizmo(RobotWin.Studio.World.GizmoMode.Rotate))
+                .Add("Önden", () => Scene.ViewFrom(Math.PI / 2, 0.05))
+                .Add("Ölçekle", () => PickGizmo(RobotWin.Studio.World.GizmoMode.Scale))
+                .Add("Hepsini sığdır", () => Scene.FrameAll())
+                .Add("Taşı", () => PickGizmo(RobotWin.Studio.World.GizmoMode.Move));
+            if (force is { } at)
+            {
+                _pie.Open(at);
+                return;
+            }
+
+            if (!Scene.IsMouseOver) return;   // round the pointer, over the view
+            _pie.Open(Mouse.GetPosition(Scene));
+        }
+
+        /// <summary>[men-pasta] --fault pie: the view pie open in the middle of the view, the pointer toward "Sağdan".</summary>
+        public void SnapshotPie() =>
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                _pie = null;
+                OpenViewPie(force: new Point(Scene.ActualWidth / 2, Scene.ActualHeight / 2));
+                _pie?.LightToward(new Vector(60, 0));
+            }), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
 
         /// <summary>[men-mini] The selection's mini toolbar: each button as its key does.</summary>
         private void OnMiniBar(string action)
@@ -2087,6 +2138,9 @@ namespace RobotWin.Studio.Pages
                 case Key.F when ctrl && mods.HasFlag(ModifierKeys.Shift):   // [align-view] Unity's Align With View
                     AlignWithView();
                     break;
+                case Key.Z when mods == ModifierKeys.None && !e.IsRepeat:   // [men-pasta] held: the view and tool pie round the pointer
+                    OpenViewPie();
+                    break;
                 case Key.Z when ctrl:
                     W.Undo();
                     break;
@@ -2113,6 +2167,12 @@ namespace RobotWin.Studio.Pages
                     SetTool(WorldTool.Mate);
                     break;
                 case Key.Escape:
+                    if (_pie?.IsOpen == true)
+                    {
+                        _pie.Close(false);   // [men-pasta] Esc closes the pie, nothing else
+                        break;
+                    }
+
                     Scene.CancelTool();
                     SetTool(WorldTool.Select);
                     break;

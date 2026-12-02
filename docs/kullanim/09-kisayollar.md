@@ -170,6 +170,7 @@ Bu sayfadaki tuşlar varsayılanlardır. Pencerenin kısayollarını ve Devre, P
 | Ctrl+D | Çoğalt |
 | Ctrl+tık / Shift+tık | Seçime ekle ya da çıkar / ağaçta aralık seç |
 | Shift+sürükle (boş yerde) | Dikdörtgenle seç (Ctrl+Shift: seçime ekle) |
+| Z (basılı tutun) | Pasta menü imlecin çevresinde: üstten, önden, sağdan bakış, hepsini ya da seçiliyi sığdır, taşı, döndür, ölçekle; imleci yönüne götürüp Z'yi bırakın (ya da tıklayın), ortada bırakmak hiçbir şey yapmaz, Esc kapatır |
 | C | Seçim fırçası: sürükleyince altından geçtiği nesneler seçime girer (Ctrl ile çıkar); [ ] ya da Shift+teker boyutu, Esc bırakır |
 | Ctrl+Shift (parçayı sürüklerken) | Yüzeye oturt |
 | V (parçayı sürüklerken) | Köşeden köşeye yakala |

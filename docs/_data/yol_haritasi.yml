@@ -2827,9 +2827,11 @@ asamalar:
     ayrinti: Bir tuşu basılı tutunca imlecin çevresinde açılan görünüm ve araç menüsü (Blender gibi); sık işler tek harekette.
     alan: Menüler
     oncelik: P3
-    durum: yapilacak
+    durum: bitti
     kaynak: '15.3'
-    not: '0.11''den taşındı (2 Aralık): başlanmadı; aranan Ekle menüsü (Shift+A) 0.11''de bitti, pasta menü onun yanında.'
+    tarih: 2026-12-02
+    kanit: Studio/RobotWin.Studio/Shell/PieMenu.cs; Pages/WorldPage.xaml.cs (OpenViewPie); 09-kisayollar.md (Z)
+    not: '0.11''den taşındı (2 Aralık): başlanmadı; aranan Ekle menüsü (Shift+A) 0.11''de bitti, pasta menü onun yanında. 2 Aralık: Dünya''da Z basılı tutulunca imlecin çevresinde sekiz öğe: bakışlar dört yönde (üstten yukarıda, sağdan sağda, önden aşağıda, hepsini sığdır solda), tutamaçlar ve seçiliyi sığdır köşegenlerde; imlecin yönündeki yanar, Z bırakılınca ya da tıklanınca yapılır, ortada bırakmak bir şey yapmaz, Esc kapatır. Ortak denetim (Shell/PieMenu.cs) öteki sayfaların pastalarına hazır.'
   - id: men-mini
     baslik: Seçimin yanında küçük araç çubuğu
     ayrinti: Sol tıkla seçince seçimin yanında en olası 3–5 iş; ayarlardan kapatılabilir.

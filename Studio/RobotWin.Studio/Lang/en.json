@@ -10505,7 +10505,9 @@
   "FFT aralığı": "FFT span",
   "Tam": "Full",
   "Çözünürlük": "Resolution",
-  "Ctrl+tekerlek: yakınlaştır · Ctrl+sürükle: aralığa yakınlaştır · orta tuş: kaydır · çift tık: tümü · Shift+tık: A/B imleci · sağ tık: imleçleri kaldır": "Ctrl+wheel: zoom · Ctrl+drag: zoom to a range · middle button: pan · double click: all · Shift+click: A/B cursor · right click: remove the cursors"
+  "Ctrl+tekerlek: yakınlaştır · Ctrl+sürükle: aralığa yakınlaştır · orta tuş: kaydır · çift tık: tümü · Shift+tık: A/B imleci · sağ tık: imleçleri kaldır": "Ctrl+wheel: zoom · Ctrl+drag: zoom to a range · middle button: pan · double click: all · Shift+click: A/B cursor · right click: remove the cursors",
+  "Hepsini sığdır": "Frame all",
+  "Seçiliyi sığdır": "Frame selected"
  },
  "patterns": {
   "'{…}' çalışma alanı silindi": "Workspace '{0}' deleted",
