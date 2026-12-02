@@ -24,6 +24,12 @@ namespace RobotWin.Studio.Pages
                 return;
             }
 
+            if (language?.Trim() == CellParts.PlcFbd)
+            {
+                FbdPanel(o);   // [plc-fbd]
+                return;
+            }
+
             Inspector.Children.Add(Caption("PLC programı (Yapısal Metin)"));
             o.Parameters.TryGetValue("program", out var text);
             var editor = Editor(string.IsNullOrWhiteSpace(text) ? CellParts.PlcExample : text!, 260);
@@ -130,6 +136,51 @@ namespace RobotWin.Studio.Pages
         private static string UnbuiltText(string plc, System.Collections.Generic.List<StError> errors) =>
             string.Format(System.Globalization.CultureInfo.CurrentCulture, Shell.Lang.T("{0} programı derlenmiyor ({1} hata). İlki: {2}"), plc, errors.Count, errors.Count > 0 ? errors[0].ToString() : string.Empty)
             + "\n\n" + Shell.Lang.T("Böyle kalırsa dünya bir sonraki çalıştırmada bu PLC'yi STOP'ta başlatır; çalışan bir PLC eski programıyla devam eder. Sorunlar listesinde de görünür.");
+
+        /// <summary>[plc-fbd] The FBD editor on a PLC's diagram, live while the world runs; saving loads it into a running PLC.</summary>
+        internal FbdWindow OpenFbd(WorldObject o, System.Action? saved = null)
+        {
+            var fbd = FbdProgram.Load(o.Parameters.TryGetValue("fbd", out var json) ? json : string.Empty);
+            return new FbdWindow(fbd, diagram =>
+            {
+                string text = diagram.Save();
+                Edit("FBD kaydedildi", () => o.Parameters["fbd"] = text);
+                WarnUnbuilt(o.Name, diagram.Compile(out var built) == null ? built : null);   // [k31]
+                if (_session.State != SimState.Stopped && _session.Physics is { } ph)
+                {
+                    var errors = ph.LoadPlcFbd(o.Id, diagram);
+                    W.Status = errors.Count == 0 ? "PLC programı yüklendi: RUN" : "PLC programı derlenmedi: yüklenmedi, PLC eski programıyla çalışıyor: " + errors[0];
+                }
+
+                saved?.Invoke();
+            }, name => _session.State == SimState.Stopped ? double.NaN : _session.Physics?.PlcOf(o.Id)?.Program?.Read(name) ?? double.NaN, o.Name,
+            () => PlcBand(o.Id), () => _session.Physics?.RestartPlc(o.Id))
+            {
+                Owner = Window.GetWindow(this)
+            };
+        }
+
+        /// <summary>[plc-fbd] An FBD PLC: its check, the editor window, restart, and the same live state.</summary>
+        private void FbdPanel(WorldObject o)
+        {
+            Inspector.Children.Add(Caption("PLC programı (FBD)"));
+            var check = Note(string.Empty);
+            void Validate()
+            {
+                var fbd = FbdProgram.Load(o.Parameters.TryGetValue("fbd", out var json) ? json : string.Empty);
+                var program = fbd.Compile(out var errors);
+                check.Text = program != null ? $"Diyagram geçerli: {fbd.Networks.Count} ağ." : string.Join("\n", errors.Take(4).Select(e => e.ToString()));
+                check.Foreground = (Brush)FindResource(program != null ? "B.Success" : "B.Danger");
+            }
+
+            Validate();
+            var row = new WrapPanel { Margin = new Thickness(0, 4, 0, 4) };
+            row.Children.Add(Small("FBD düzenleyiciyi aç", () => OpenFbd(o, Validate).Show(), "Blokları yerleştirip bağlayın: mantık, karşılaştırma, aritmetik, zamanlayıcılar, sayıcılar, kenarlar", true));
+            row.Children.Add(Small("Yeniden başlat", () => _session.Physics?.RestartPlc(o.Id), "Hatadan sonra PLC'yi STOP'tan RUN'a alır (değişkenler baştan)"));
+            Inspector.Children.Add(row);
+            Inspector.Children.Add(check);
+            Inspector.Children.Add(Caption("Durum"));
+        }
 
         /// <summary>[plc] A ladder PLC: its check, the editor window, restart, and the same live state.</summary>
         private void LadderPanel(WorldObject o)

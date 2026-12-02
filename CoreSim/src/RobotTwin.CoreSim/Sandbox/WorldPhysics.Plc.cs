@@ -80,6 +80,10 @@ namespace RobotTwin.CoreSim.Sandbox
             {
                 plc.Program = LdProgram.Load(p.TryGetValue("ladder", out var ladder) ? ladder : string.Empty).Compile(out errors);
             }
+            else if (language?.Trim() == CellParts.PlcFbd)
+            {
+                plc.Program = FbdProgram.Load(p.TryGetValue("fbd", out var fbd) ? fbd : string.Empty).Compile(out errors);   // [plc-fbd]
+            }
             else
             {
                 string source = p.TryGetValue("program", out var text) && !string.IsNullOrWhiteSpace(text) ? text : CellParts.PlcExample;
@@ -240,6 +244,9 @@ namespace RobotTwin.CoreSim.Sandbox
 
         /// <summary>Loads a ladder diagram into a running PLC, as <see cref="LoadPlcProgram(string, string)"/>.</summary>
         public List<StError> LoadPlcLadder(string objectId, LdProgram ladder) => LoadPlcProgram(objectId, ladder.Compile(out var errors), errors);
+
+        /// <summary>[plc-fbd] Loads a function block diagram into a running PLC, as <see cref="LoadPlcProgram(string, string)"/>.</summary>
+        public List<StError> LoadPlcFbd(string objectId, FbdProgram fbd) => LoadPlcProgram(objectId, fbd.Compile(out var errors), errors);
 
         private List<StError> LoadPlcProgram(string objectId, StProgram? program, List<StError> errors)
         {

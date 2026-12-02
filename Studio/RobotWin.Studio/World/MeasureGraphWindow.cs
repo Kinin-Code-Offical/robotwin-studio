@@ -148,7 +148,7 @@ namespace RobotWin.Studio.World
             Content = root;
 
             _canvas.TypeNames = new[] { T("sinyal"), T("0/1 sinyali"), T("sayı") };
-            _canvas.Connect = (from, to, input) =>
+            _canvas.Connect = (from, _, to, input) =>
             {
                 try
                 {
@@ -182,7 +182,7 @@ namespace RobotWin.Studio.World
             };
             _canvas.AddRequested += at => OpenAdd(at, null);
             _canvas.SelectionChanged += ShowSettings;
-            _canvas.ValueOf = id => _result == null ? null : Format(_result.ValueOf(id));
+            _canvas.ValueOf = (id, _) => _result == null ? null : Format(_result.ValueOf(id));
             Loaded += (_, _) =>
             {
                 Rebuild();
@@ -211,8 +211,8 @@ namespace RobotWin.Studio.World
             {
                 var kind = MeasureGraph.KindOf(n.Kind);
                 if (kind == null) continue;
-                var item = new NodeItem { Id = n.Id, Title = TitleOf(n, kind), X = n.X, Y = n.Y, Output = kind.Output is { } o ? (int)o : (int?)null };
-                if (kind.Output is { } ot) item.OutputLabel = T(ot == MeasurePortType.Number ? "sayı" : ot == MeasurePortType.Logic ? "0/1" : "sinyal");
+                var item = new NodeItem { Id = n.Id, Title = TitleOf(n, kind), X = n.X, Y = n.Y };
+                if (kind.Output is { } ot) item.Outputs.Add(("out", T(ot == MeasurePortType.Number ? "sayı" : ot == MeasurePortType.Logic ? "0/1" : "sinyal"), (int)ot));
                 foreach (var (key, type) in kind.Inputs) item.Inputs.Add((key, key == "in" ? T("giriş") : key.ToUpperInvariant(), (int)type));
                 foreach (var s in kind.Settings)
                 {
@@ -228,7 +228,7 @@ namespace RobotWin.Studio.World
                 _canvas.Nodes.Add(item);
             }
 
-            foreach (var l in _graph.Links) _canvas.Links.Add((l.From, l.To, l.Input));
+            foreach (var l in _graph.Links) _canvas.Links.Add((l.From, "out", l.To, l.Input));
             _canvas.InvalidateVisual();
             _plot.Series.Clear();
             int k = 0;
@@ -337,78 +337,18 @@ namespace RobotWin.Studio.World
         private void OpenAdd(Point at, UIElement? from)
         {
             _addAt = from != null ? _canvas.ToGraph(new Point(_canvas.ActualWidth / 2 - 100, _canvas.ActualHeight / 2 - 40)) : at;
-            var search = new TextBox { Margin = new Thickness(8, 8, 8, 4), Tag = T("Ara…") };
-            var list = new ListBox { MaxHeight = 360, Margin = new Thickness(4, 0, 4, 8), BorderThickness = new Thickness(0) };
-            void Fill()
+            var items = Menu.Select(m => (m.Group, m.Label, (object)m)).ToList();
+            NodeAddMenu.Open(_add, from ?? _canvas, from != null ? PlacementMode.Bottom : PlacementMode.MousePoint, items, tag =>
             {
-                list.Items.Clear();
-                string q = search.Text.Trim();
-                foreach (var g in Menu.GroupBy(m => m.Group))
-                {
-                    var matches = g.Where(m => q.Length == 0 || T(m.Label).IndexOf(q, StringComparison.CurrentCultureIgnoreCase) >= 0 || m.Label.IndexOf(q, StringComparison.CurrentCultureIgnoreCase) >= 0).ToList();
-                    if (matches.Count == 0) continue;
-                    list.Items.Add(new ListBoxItem { Content = T(g.Key), IsEnabled = false, FontWeight = FontWeights.SemiBold, Padding = new Thickness(6, 6, 6, 2) });
-                    foreach (var m in matches) list.Items.Add(new ListBoxItem { Content = T(m.Label), Tag = m, Padding = new Thickness(14, 3, 6, 3) });
-                }
-
-                list.SelectedItem = list.Items.OfType<ListBoxItem>().FirstOrDefault(i => i.Tag != null);
-            }
-
-            void Pick()
-            {
-                if (list.SelectedItem is not ListBoxItem { Tag: ValueTuple<string, string, string, string?, string?> m }) return;
+                var m = ((string Label, string Group, string Kind, string? Key, string? Value))tag;
                 var settings = new Dictionary<string, string>();
-                if (m.Item4 != null) settings[m.Item4] = m.Item5!;
-                if (m.Item3 == "channel" && _sources.Count > 0) settings["source"] = _sources[0];
-                var node = _graph.Add(m.Item3, Math.Round(_addAt.X / 4) * 4, Math.Round(_addAt.Y / 4) * 4, settings);
-                _add.IsOpen = false;
+                if (m.Key != null) settings[m.Key] = m.Value!;
+                if (m.Kind == "channel" && _sources.Count > 0) settings["source"] = _sources[0];
+                var node = _graph.Add(m.Kind, Math.Round(_addAt.X / 4) * 4, Math.Round(_addAt.Y / 4) * 4, settings);
                 Changed();
                 _canvas.Select(node.Id);
                 _canvas.Focus();
-            }
-
-            search.TextChanged += (_, _) => Fill();
-            search.PreviewKeyDown += (_, e) =>
-            {
-                var items = list.Items.OfType<ListBoxItem>().Where(i => i.Tag != null).ToList();
-                int k = items.IndexOf(list.SelectedItem as ListBoxItem);
-                if (e.Key == Key.Enter)
-                {
-                    Pick();
-                    e.Handled = true;
-                }
-                else if (e.Key == Key.Down && k + 1 < items.Count)
-                {
-                    list.SelectedItem = items[k + 1];
-                    list.ScrollIntoView(list.SelectedItem);
-                    e.Handled = true;
-                }
-                else if (e.Key == Key.Up && k > 0)
-                {
-                    list.SelectedItem = items[k - 1];
-                    list.ScrollIntoView(list.SelectedItem);
-                    e.Handled = true;
-                }
-                else if (e.Key == Key.Escape)
-                {
-                    _add.IsOpen = false;
-                    e.Handled = true;
-                }
-            };
-            list.MouseUp += (_, _) => Pick();
-            Fill();
-            var panel = new StackPanel { Width = 260 };
-            panel.Children.Add(search);
-            panel.Children.Add(list);
-            var box = new Border { Child = panel, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(6) };
-            box.SetResourceReference(Border.BackgroundProperty, "B.Raised");
-            box.SetResourceReference(Border.BorderBrushProperty, "B.Border");
-            _add.Child = box;
-            _add.PlacementTarget = from ?? _canvas;
-            _add.Placement = from != null ? PlacementMode.Bottom : PlacementMode.MousePoint;
-            _add.IsOpen = true;
-            search.Focus();
-            Keyboard.Focus(search);
+            });
         }
 
         private async Task TryAsync()

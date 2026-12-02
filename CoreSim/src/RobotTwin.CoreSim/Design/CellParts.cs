@@ -56,8 +56,8 @@ namespace RobotTwin.CoreSim.Design
         /// <summary>[pneu] What makes a vacuum tool's vacuum: an electric pump, or an ejector (venturi) run on compressed air.</summary>
         public const string VacuumPump = "pompa", VacuumEjector = "ejektör";
 
-        /// <summary>[plc] The PLC's programming languages: its program is in "program" (ST) or "ladder" (LD, as JSON).</summary>
-        public const string PlcStructuredText = "Yapısal Metin", PlcLadder = "Merdiven";
+        /// <summary>[plc] The PLC's programming languages: its program is in "program" (ST), "ladder" (LD, as JSON) or "fbd" (FBD, as JSON).</summary>
+        public const string PlcStructuredText = "Yapısal Metin", PlcLadder = "Merdiven", PlcFbd = "FBD";
 
         /// <summary>[opcua-sec] The PLC server's security: none, Basic256Sha256 signed (or signed and encrypted), encrypted only.</summary>
         public const string OpcUaSecurityNone = "yok", OpcUaSecuritySign = "imza", OpcUaSecurityEncrypt = "imza ve şifre";
@@ -395,7 +395,7 @@ namespace RobotTwin.CoreSim.Design
                 "8 sayısal giriş (I0–I7 → %IX0.0–%IX0.7), 8 sayısal çıkış (Q0–Q7 ← %QX0.0–%QX0.7). Programı Yapısal Metin'dir (ST): BOOL, INT, REAL, TIME; " +
                 "TON, TOF, TP, R_TRIG, F_TRIG, CTU, CTD, CTUD, SR, RS; IF, CASE (istasyon adımları), FOR, WHILE, REPEAT. Her çevrim süresinde girişleri okur, " +
                 "programı bir kez çalıştırır, çıkışları yazar. Derlenmeyen program ya da çalışırken hata (sıfıra bölme, bitmeyen döngü) PLC'yi STOP'a alır, çıkışlar düşer.",
-                new ParameterDefinition("language", "Dil", PlcStructuredText, "", new[] { PlcStructuredText, PlcLadder }),
+                new ParameterDefinition("language", "Dil", PlcStructuredText, "", new[] { PlcStructuredText, PlcLadder, PlcFbd }),
                 new ParameterDefinition("cycle", "Çevrim süresi", "10", "ms"),
                 new ParameterDefinition("step_var", "Adım değişkeni", "Adim", ""),
                 new ParameterDefinition("io_v", "G/Ç gerilimi", "24", "V", new[] { "5", "24" }),

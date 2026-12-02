@@ -1,0 +1,537 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace RobotTwin.CoreSim.Industrial
+{
+    /// <summary>[plc-fbd] What a pin carries: a BOOL, a number (INT, REAL), a TIME, or whatever its variable is (Any).</summary>
+    public enum FbdType
+    {
+        Bool,
+        Num,
+        Time,
+        Any
+    }
+
+    /// <summary>[plc-fbd] A block on a network: its kind, the variable or instance it names, its value (a constant, a PT, a PV), where it sits.</summary>
+    public sealed class FbdBlock
+    {
+        public string Id { get; set; } = "";
+
+        public string Kind { get; set; } = "";
+
+        /// <summary>A variable's name or address (in, out), or a function block's instance (T1); empty: one is made.</summary>
+        public string Name { get; set; } = "";
+
+        /// <summary>A constant (TRUE, 5, T#2s), or the value of an unlinked PT or PV.</summary>
+        public string Value { get; set; } = "";
+
+        public double X { get; set; }
+
+        public double Y { get; set; }
+    }
+
+    /// <summary>[plc-fbd] A link from a block's output pin (Q, ET, OUT) to another's input pin.</summary>
+    public sealed class FbdLink
+    {
+        public string From { get; set; } = "";
+
+        public string Output { get; set; } = "OUT";
+
+        public string To { get; set; } = "";
+
+        public string Input { get; set; } = "IN";
+    }
+
+    /// <summary>[plc-fbd] One network: blocks and the links between them, run in the order the links give.</summary>
+    public sealed class FbdNetwork
+    {
+        public string Comment { get; set; } = "";
+
+        public List<FbdBlock> Blocks { get; set; } = new List<FbdBlock>();
+
+        public List<FbdLink> Links { get; set; } = new List<FbdLink>();
+
+        public FbdBlock? Block(string id) => Blocks.FirstOrDefault(b => b.Id == id);
+    }
+
+    /// <summary>[plc-fbd] A kind of block: its pins (key, type; an input that may stay unlinked has its default) and whether it is a function block (an instance with memory).</summary>
+    public sealed class FbdKind
+    {
+        internal FbdKind(string key, string label, (string, FbdType, string?)[] inputs, (string, FbdType)[] outputs, bool instance, string group)
+        {
+            Key = key;
+            Label = label;
+            Inputs = inputs;
+            Outputs = outputs;
+            Instance = instance;
+            Group = group;
+        }
+
+        public string Key { get; }
+        public string Label { get; }
+
+        /// <summary>Each input: its key, type, and what it is when unlinked (null: it must be linked; "VALUE": the block's Value).</summary>
+        public IReadOnlyList<(string Key, FbdType Type, string? Default)> Inputs { get; }
+
+        public IReadOnlyList<(string Key, FbdType Type)> Outputs { get; }
+
+        public bool Instance { get; }
+        public string Group { get; }
+    }
+
+    /// <summary>
+    /// [plc-fbd] A function block diagram (IEC 61131-3 FBD), the PLC's graphical language beside Structured Text and ladder:
+    /// declarations as in Structured Text, then networks of blocks (variables read and written, constants, AND/OR/XOR/NOT,
+    /// comparisons, arithmetic, MAX/MIN/LIMIT/SEL, and the standard function blocks TON, TOF, TP, CTU, CTD, R_TRIG, F_TRIG,
+    /// SR, RS). It runs by turning into Structured Text (<see cref="ToStructuredText"/>) that the same compiler and
+    /// interpreter run: each network in the order its links give, every linked output into a hidden variable (so a link
+    /// shows its value while it runs, as the ladder's rungs show their power). Links are typed: a TIME does not go into a
+    /// BOOL; a variable's pin takes its declared type.
+    /// </summary>
+    public sealed class FbdProgram
+    {
+        private static readonly JsonSerializerOptions Json = new JsonSerializerOptions
+        {
+            WriteIndented = false, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingDefault
+        };
+
+        /// <summary>The VAR … END_VAR blocks (Structured Text): the program's variables and their addresses.</summary>
+        public string Declarations { get; set; } = "";
+
+        public List<FbdNetwork> Networks { get; set; } = new List<FbdNetwork>();
+
+        public string Save() => JsonSerializer.Serialize(this, Json);
+
+        public static FbdProgram Load(string text)
+        {
+            if (string.IsNullOrWhiteSpace(text)) return new FbdProgram();
+            try
+            {
+                return JsonSerializer.Deserialize<FbdProgram>(text, Json) ?? new FbdProgram();
+            }
+            catch (JsonException)
+            {
+                return new FbdProgram();
+            }
+        }
+
+        private static readonly (string, FbdType, string?)[] Two = { ("IN1", FbdType.Bool, null), ("IN2", FbdType.Bool, null) };
+        private static readonly (string, FbdType, string?)[] TwoNum = { ("IN1", FbdType.Num, null), ("IN2", FbdType.Num, null) };
+        private static readonly (string, FbdType)[] BoolOut = { ("OUT", FbdType.Bool) };
+        private static readonly (string, FbdType)[] NumOut = { ("OUT", FbdType.Num) };
+
+        /// <summary>Every kind of block, in the add menu's order.</summary>
+        public static readonly IReadOnlyList<FbdKind> Kinds = new[]
+        {
+            new FbdKind("in", "Değişken (oku)", Array.Empty<(string, FbdType, string?)>(), new[] { ("OUT", FbdType.Any) }, false, "Değişken"),
+            new FbdKind("const", "Sabit", Array.Empty<(string, FbdType, string?)>(), new[] { ("OUT", FbdType.Any) }, false, "Değişken"),
+            new FbdKind("out", "Değişken (yaz)", new (string, FbdType, string?)[] { ("IN", FbdType.Any, null) }, Array.Empty<(string, FbdType)>(), false, "Değişken"),
+            new FbdKind("AND", "AND", Two, BoolOut, false, "Mantık"),
+            new FbdKind("OR", "OR", Two, BoolOut, false, "Mantık"),
+            new FbdKind("XOR", "XOR", Two, BoolOut, false, "Mantık"),
+            new FbdKind("NOT", "NOT", new (string, FbdType, string?)[] { ("IN", FbdType.Bool, null) }, BoolOut, false, "Mantık"),
+            new FbdKind("TON", "TON (çekmede gecikme)", new (string, FbdType, string?)[] { ("IN", FbdType.Bool, null), ("PT", FbdType.Time, "VALUE") }, new[] { ("Q", FbdType.Bool), ("ET", FbdType.Time) }, true, "Zamanlayıcı"),
+            new FbdKind("TOF", "TOF (bırakmada gecikme)", new (string, FbdType, string?)[] { ("IN", FbdType.Bool, null), ("PT", FbdType.Time, "VALUE") }, new[] { ("Q", FbdType.Bool), ("ET", FbdType.Time) }, true, "Zamanlayıcı"),
+            new FbdKind("TP", "TP (darbe)", new (string, FbdType, string?)[] { ("IN", FbdType.Bool, null), ("PT", FbdType.Time, "VALUE") }, new[] { ("Q", FbdType.Bool), ("ET", FbdType.Time) }, true, "Zamanlayıcı"),
+            new FbdKind("CTU", "CTU (yukarı sayıcı)", new (string, FbdType, string?)[] { ("CU", FbdType.Bool, null), ("R", FbdType.Bool, "FALSE"), ("PV", FbdType.Num, "VALUE") }, new[] { ("Q", FbdType.Bool), ("CV", FbdType.Num) }, true, "Sayıcı"),
+            new FbdKind("CTD", "CTD (aşağı sayıcı)", new (string, FbdType, string?)[] { ("CD", FbdType.Bool, null), ("LD", FbdType.Bool, "FALSE"), ("PV", FbdType.Num, "VALUE") }, new[] { ("Q", FbdType.Bool), ("CV", FbdType.Num) }, true, "Sayıcı"),
+            new FbdKind("R_TRIG", "R_TRIG (yükselen kenar)", new (string, FbdType, string?)[] { ("CLK", FbdType.Bool, null) }, new[] { ("Q", FbdType.Bool) }, true, "Kenar ve tutma"),
+            new FbdKind("F_TRIG", "F_TRIG (düşen kenar)", new (string, FbdType, string?)[] { ("CLK", FbdType.Bool, null) }, new[] { ("Q", FbdType.Bool) }, true, "Kenar ve tutma"),
+            new FbdKind("SR", "SR (kurma öncelikli)", new (string, FbdType, string?)[] { ("S1", FbdType.Bool, null), ("R", FbdType.Bool, "FALSE") }, new[] { ("Q1", FbdType.Bool) }, true, "Kenar ve tutma"),
+            new FbdKind("RS", "RS (silme öncelikli)", new (string, FbdType, string?)[] { ("S", FbdType.Bool, "FALSE"), ("R1", FbdType.Bool, null) }, new[] { ("Q1", FbdType.Bool) }, true, "Kenar ve tutma"),
+            new FbdKind("GT", ">", TwoNum, BoolOut, false, "Karşılaştırma"),
+            new FbdKind("GE", "≥", TwoNum, BoolOut, false, "Karşılaştırma"),
+            new FbdKind("LT", "<", TwoNum, BoolOut, false, "Karşılaştırma"),
+            new FbdKind("LE", "≤", TwoNum, BoolOut, false, "Karşılaştırma"),
+            new FbdKind("EQ", "=", new (string, FbdType, string?)[] { ("IN1", FbdType.Any, null), ("IN2", FbdType.Any, null) }, BoolOut, false, "Karşılaştırma"),
+            new FbdKind("NE", "≠", new (string, FbdType, string?)[] { ("IN1", FbdType.Any, null), ("IN2", FbdType.Any, null) }, BoolOut, false, "Karşılaştırma"),
+            new FbdKind("ADD", "ADD (+)", TwoNum, NumOut, false, "Aritmetik"),
+            new FbdKind("SUB", "SUB (−)", TwoNum, NumOut, false, "Aritmetik"),
+            new FbdKind("MUL", "MUL (×)", TwoNum, NumOut, false, "Aritmetik"),
+            new FbdKind("DIV", "DIV (÷)", TwoNum, NumOut, false, "Aritmetik"),
+            new FbdKind("MAX", "MAX", TwoNum, NumOut, false, "Aritmetik"),
+            new FbdKind("MIN", "MIN", TwoNum, NumOut, false, "Aritmetik"),
+            new FbdKind("LIMIT", "LIMIT", new (string, FbdType, string?)[] { ("MN", FbdType.Num, null), ("IN", FbdType.Num, null), ("MX", FbdType.Num, null) }, NumOut, false, "Aritmetik"),
+            new FbdKind("SEL", "SEL", new (string, FbdType, string?)[] { ("G", FbdType.Bool, null), ("IN0", FbdType.Any, null), ("IN1", FbdType.Any, null) }, new[] { ("OUT", FbdType.Any) }, false, "Aritmetik"),
+        };
+
+        public static FbdKind? KindOf(string key) => Kinds.FirstOrDefault(k => string.Equals(k.Key, key, StringComparison.OrdinalIgnoreCase));
+
+        public static bool Fits(FbdType from, FbdType to) => from == to || from == FbdType.Any || to == FbdType.Any;
+
+        public static string TypeName(FbdType t) => t switch
+        {
+            FbdType.Bool => "BOOL",
+            FbdType.Num => "sayı",
+            FbdType.Time => "TIME",
+            _ => "herhangi"
+        };
+
+        /// <summary>A variable's or address's type as the declarations give it (Any when it is not declared).</summary>
+        public FbdType TypeOfVariable(string name)
+        {
+            string n = name.Trim();
+            if (n.StartsWith("%IX", StringComparison.OrdinalIgnoreCase) || n.StartsWith("%QX", StringComparison.OrdinalIgnoreCase)) return FbdType.Bool;
+            if (n.StartsWith("%MW", StringComparison.OrdinalIgnoreCase) || n.StartsWith("%IW", StringComparison.OrdinalIgnoreCase) || n.StartsWith("%QW", StringComparison.OrdinalIgnoreCase)) return FbdType.Num;
+            var v = StDeclarations.Read(Declarations).FirstOrDefault(x => string.Equals(x.Name, n, StringComparison.OrdinalIgnoreCase));
+            return v == null ? FbdType.Any : OfStType(v.Type);
+        }
+
+        private static FbdType OfStType(string type)
+        {
+            string t = type.Trim().ToUpperInvariant();
+            if (t == "BOOL") return FbdType.Bool;
+            if (t == "TIME") return FbdType.Time;
+            if (t is "INT" or "DINT" or "SINT" or "LINT" or "UINT" or "UDINT" or "USINT" or "ULINT" or "WORD" or "DWORD" or "BYTE" or "REAL" or "LREAL") return FbdType.Num;
+            return FbdType.Any;
+        }
+
+        /// <summary>A constant's type: TRUE/FALSE, T#…, a number.</summary>
+        public static FbdType TypeOfConstant(string value)
+        {
+            string v = value.Trim().ToUpperInvariant();
+            if (v is "TRUE" or "FALSE") return FbdType.Bool;
+            if (v.StartsWith("T#", StringComparison.Ordinal) || v.StartsWith("TIME#", StringComparison.Ordinal)) return FbdType.Time;
+            return double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out _) ? FbdType.Num : FbdType.Any;
+        }
+
+        /// <summary>The type an output carries: a variable's and a constant's their own, SEL's what goes into it.</summary>
+        public FbdType OutputType(FbdNetwork net, FbdBlock b, string output)
+        {
+            var k = KindOf(b.Kind);
+            if (k == null) return FbdType.Any;
+            switch (k.Key)
+            {
+                case "in": return TypeOfVariable(b.Name);
+                case "const": return TypeOfConstant(b.Value);
+                case "SEL":
+                    var l = net.Links.FirstOrDefault(x => x.To == b.Id && (x.Input == "IN0" || x.Input == "IN1"));
+                    return l != null && net.Block(l.From) is { } src ? OutputType(net, src, l.Output) : FbdType.Any;
+            }
+
+            var o = k.Outputs.FirstOrDefault(x => x.Key == output);
+            return o.Key == null ? FbdType.Any : o.Type;
+        }
+
+        /// <summary>The type an input takes: a written variable's its own, the rest their pin's.</summary>
+        public FbdType InputType(FbdBlock b, string input)
+        {
+            var k = KindOf(b.Kind);
+            if (k == null) return FbdType.Any;
+            if (k.Key == "out") return TypeOfVariable(b.Name);
+            var i = k.Inputs.FirstOrDefault(x => x.Key == input);
+            return i.Key == null ? FbdType.Any : i.Type;
+        }
+
+        public static string NewId(FbdNetwork net, string kind)
+        {
+            string stem = kind.ToLowerInvariant().Replace("_", "");
+            for (int i = 1; ; i++)
+            {
+                string id = stem + i.ToString(CultureInfo.InvariantCulture);
+                if (net.Block(id) == null) return id;
+            }
+        }
+
+        public FbdBlock Add(FbdNetwork net, string kind, double x = 0, double y = 0, string name = "", string value = "")
+        {
+            var k = KindOf(kind) ?? throw new ArgumentException($"'{kind}' bir blok türü değil.");
+            if (value.Length == 0 && k.Inputs.Any(i => i.Default == "VALUE")) value = k.Key is "CTU" or "CTD" ? "5" : "T#1s";
+            var b = new FbdBlock { Id = NewId(net, k.Key), Kind = k.Key, X = x, Y = y, Name = name, Value = value };
+            net.Blocks.Add(b);
+            return b;
+        }
+
+        /// <summary>Links an output to an input (replacing what that input had); refused when the types do not fit or it closes a loop.</summary>
+        public FbdLink Connect(FbdNetwork net, string from, string output, string to, string input)
+        {
+            var a = net.Block(from) ?? throw new ArgumentException($"'{from}' adlı blok yok.");
+            var b = net.Block(to) ?? throw new ArgumentException($"'{to}' adlı blok yok.");
+            var ka = KindOf(a.Kind)!;
+            var kb = KindOf(b.Kind)!;
+            if (!ka.Outputs.Any(o => o.Key == output)) throw new ArgumentException($"'{a.Id}' bloğunun '{output}' çıkışı yok.");
+            if (!kb.Inputs.Any(i => i.Key == input)) throw new ArgumentException($"'{b.Id}' bloğunun '{input}' girişi yok ({string.Join(", ", kb.Inputs.Select(i => i.Key))}).");
+            var ot = OutputType(net, a, output);
+            var it = InputType(b, input);
+            if (!Fits(ot, it)) throw new ArgumentException($"{TypeName(ot)} {TypeName(it)} girişine bağlanmaz ('{a.Id}.{output}' → '{b.Id}.{input}').");
+            if (from == to || Reaches(net, to, from)) throw new ArgumentException($"'{a.Id}' → '{b.Id}' bir geri besleme kurar: değeri bir değişkene yazıp yeniden okuyun.");
+            net.Links.RemoveAll(l => l.To == to && l.Input == input);
+            var link = new FbdLink { From = from, Output = output, To = to, Input = input };
+            net.Links.Add(link);
+            return link;
+        }
+
+        private static bool Reaches(FbdNetwork net, string from, string to)
+        {
+            var seen = new HashSet<string>();
+            var stack = new Stack<string>();
+            stack.Push(from);
+            while (stack.Count > 0)
+            {
+                string at = stack.Pop();
+                if (at == to) return true;
+                if (!seen.Add(at)) continue;
+                foreach (var l in net.Links) if (l.From == at) stack.Push(l.To);
+            }
+
+            return false;
+        }
+
+        public static void Remove(FbdNetwork net, string id)
+        {
+            net.Blocks.RemoveAll(b => b.Id == id);
+            net.Links.RemoveAll(l => l.From == id || l.To == id);
+        }
+
+        /// <summary>The hidden variable that holds a block output's value while it runs: _F‹network›_‹block›_‹pin›.</summary>
+        public static string Hidden(int network, string block, string output) =>
+            "_F" + (network + 1).ToString(CultureInfo.InvariantCulture) + "_" + block + "_" + output;
+
+        private static List<FbdBlock>? Order(FbdNetwork net)
+        {
+            var indegree = net.Blocks.ToDictionary(b => b.Id, b => net.Links.Count(l => l.To == b.Id && net.Block(l.From) != null));
+            var ready = new Queue<FbdBlock>(net.Blocks.Where(b => indegree[b.Id] == 0).OrderBy(b => b.Y).ThenBy(b => b.X));
+            var order = new List<FbdBlock>();
+            while (ready.Count > 0)
+            {
+                var b = ready.Dequeue();
+                order.Add(b);
+                foreach (var l in net.Links.Where(l => l.From == b.Id))
+                    if (indegree.ContainsKey(l.To) && --indegree[l.To] == 0) ready.Enqueue(net.Block(l.To)!);
+            }
+
+            return order.Count == net.Blocks.Count ? order : null;
+        }
+
+        private static string StTypeOf(FbdType t, string fallback = "REAL") => t switch
+        {
+            FbdType.Bool => "BOOL",
+            FbdType.Time => "TIME",
+            FbdType.Num => fallback,
+            _ => fallback
+        };
+
+        /// <summary>
+        /// The program as Structured Text: the declarations, the block instances it makes, the hidden variables of the links,
+        /// and each network's blocks in the order the links give.
+        /// </summary>
+        public string ToStructuredText(out List<StError> problems)
+        {
+            var found = new List<StError>();
+            problems = found;
+            var body = new StringBuilder();
+            var instances = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            var hidden = new List<(string Name, string Type)>();
+            var declared = new HashSet<string>(StDeclarations.Read(Declarations).Select(v => v.Name), StringComparer.OrdinalIgnoreCase);
+            var declaredTypes = StDeclarations.Read(Declarations).GroupBy(v => v.Name, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => g.First().Type.Trim().ToUpperInvariant(), StringComparer.OrdinalIgnoreCase);
+            for (int n = 0; n < Networks.Count; n++)
+            {
+                var net = Networks[n];
+                int line = n + 1;
+                body.Append("(* ağ ").Append(line.ToString(CultureInfo.InvariantCulture));
+                if (net.Comment.Length > 0) body.Append(": ").Append(net.Comment.Replace("*)", "* )"));
+                body.AppendLine(" *)");
+                var order = Order(net);
+                if (order == null)
+                {
+                    found.Add(new StError(line, $"{line}. ağda geri besleme var: bir bloğun çıkışı kendi girişine dönüyor; değeri bir değişkene yazıp yeniden okuyun."));
+                    continue;
+                }
+
+                // each output's expression, read through its hidden variable once computed
+                var expr = new Dictionary<(string, string), string>();
+                var exprType = new Dictionary<(string, string), string>();
+                foreach (var b in order)
+                {
+                    var k = KindOf(b.Kind);
+                    if (k == null)
+                    {
+                        found.Add(new StError(line, $"{line}. ağ, '{b.Id}': '{b.Kind}' bir blok türü değil."));
+                        continue;
+                    }
+
+                    string? In(string key)
+                    {
+                        var l = net.Links.FirstOrDefault(x => x.To == b.Id && x.Input == key);
+                        if (l != null) return expr.TryGetValue((l.From, l.Output), out var e) ? e : null;
+                        var spec = k.Inputs.First(i => i.Key == key);
+                        if (spec.Default == "VALUE")
+                        {
+                            if (b.Value.Trim().Length > 0) return b.Value.Trim();
+                            found.Add(new StError(line, $"{line}. ağ, '{b.Id}' ({k.Key}): {key} bağlı değil ve değeri yazılmamış."));
+                            return null;
+                        }
+
+                        if (spec.Default != null) return spec.Default;
+                        found.Add(new StError(line, $"{line}. ağ, '{b.Id}' ({k.Key}): {key} girişi bağlı değil."));
+                        return null;
+                    }
+
+                    string? TypeIn(string key)
+                    {
+                        var l = net.Links.FirstOrDefault(x => x.To == b.Id && x.Input == key);
+                        return l != null && exprType.TryGetValue((l.From, l.Output), out var t) ? t : null;
+                    }
+
+                    void Result(string output, string e, string stType)
+                    {
+                        // a linked output lands in its hidden variable, so the link can show it and later blocks read it once
+                        if (net.Links.Any(l => l.From == b.Id && l.Output == output))
+                        {
+                            string h = Hidden(n, b.Id, output);
+                            hidden.Add((h, stType));
+                            body.AppendLine($"{h} := {e};");
+                            expr[(b.Id, output)] = h;
+                        }
+                        else
+                        {
+                            expr[(b.Id, output)] = "(" + e + ")";
+                        }
+
+                        exprType[(b.Id, output)] = stType;
+                    }
+
+                    string NumType(params string?[] types) => types.Any(t => t is "REAL" or "LREAL") ? "REAL" : types.All(t => t == "TIME") ? "TIME" : "INT";
+                    switch (k.Key)
+                    {
+                        case "in":
+                        {
+                            string v = b.Name.Trim();
+                            if (v.Length == 0)
+                            {
+                                found.Add(new StError(line, $"{line}. ağ, '{b.Id}': okunacak değişkenin adını yazın."));
+                                continue;
+                            }
+
+                            Result("OUT", v, declaredTypes.TryGetValue(v, out var dt) ? dt : StTypeOf(TypeOfVariable(v), "INT"));
+                            break;
+                        }
+
+                        case "const":
+                        {
+                            string v = b.Value.Trim();
+                            if (v.Length == 0)
+                            {
+                                found.Add(new StError(line, $"{line}. ağ, '{b.Id}': sabitin değerini yazın (TRUE, 5, 2.5, T#2s)."));
+                                continue;
+                            }
+
+                            Result("OUT", v, TypeOfConstant(v) switch { FbdType.Bool => "BOOL", FbdType.Time => "TIME", _ => v.Contains('.') ? "REAL" : "INT" });
+                            break;
+                        }
+
+                        case "out":
+                        {
+                            string v = b.Name.Trim();
+                            if (v.Length == 0)
+                            {
+                                found.Add(new StError(line, $"{line}. ağ, '{b.Id}': yazılacak değişkenin adını yazın."));
+                                continue;
+                            }
+
+                            if (In("IN") is { } e) body.AppendLine($"{v} := {e};");
+                            break;
+                        }
+
+                        case "AND":
+                        case "OR":
+                        case "XOR":
+                            if (In("IN1") is { } a1 && In("IN2") is { } a2) Result("OUT", $"{a1} {k.Key} {a2}", "BOOL");
+                            break;
+                        case "NOT":
+                            if (In("IN") is { } a) Result("OUT", "NOT " + a, "BOOL");
+                            break;
+                        case "GT":
+                        case "GE":
+                        case "LT":
+                        case "LE":
+                        case "EQ":
+                        case "NE":
+                        {
+                            string op = k.Key switch { "GT" => ">", "GE" => ">=", "LT" => "<", "LE" => "<=", "EQ" => "=", _ => "<>" };
+                            if (In("IN1") is { } c1 && In("IN2") is { } c2) Result("OUT", $"{c1} {op} {c2}", "BOOL");
+                            break;
+                        }
+
+                        case "ADD":
+                        case "SUB":
+                        case "MUL":
+                        case "DIV":
+                        {
+                            string op = k.Key switch { "ADD" => "+", "SUB" => "-", "MUL" => "*", _ => "/" };
+                            if (In("IN1") is { } n1 && In("IN2") is { } n2) Result("OUT", $"{n1} {op} {n2}", NumType(TypeIn("IN1"), TypeIn("IN2")));
+                            break;
+                        }
+
+                        case "MAX":
+                        case "MIN":
+                            if (In("IN1") is { } m1 && In("IN2") is { } m2) Result("OUT", $"{k.Key}({m1}, {m2})", NumType(TypeIn("IN1"), TypeIn("IN2")));
+                            break;
+                        case "LIMIT":
+                            if (In("MN") is { } mn && In("IN") is { } mi && In("MX") is { } mx) Result("OUT", $"LIMIT({mn}, {mi}, {mx})", NumType(TypeIn("MN"), TypeIn("IN"), TypeIn("MX")));
+                            break;
+                        case "SEL":
+                            if (In("G") is { } g && In("IN0") is { } s0 && In("IN1") is { } s1) Result("OUT", $"SEL({g}, {s0}, {s1})", TypeIn("IN0") ?? TypeIn("IN1") ?? "INT");
+                            break;
+                        default:
+                        {
+                            // a function block: its instance (the user's own, or one made for it) called with its inputs
+                            string inst = b.Name.Trim().Length > 0 ? b.Name.Trim() : "_FB" + line.ToString(CultureInfo.InvariantCulture) + "_" + b.Id;
+                            if (!declared.Contains(inst))
+                            {
+                                if (instances.TryGetValue(inst, out var other) && other != k.Key)
+                                    found.Add(new StError(line, $"{line}. ağ, '{b.Id}': '{inst}' adı başka bir blok türünde ({other}) kullanılmış."));
+                                instances[inst] = k.Key;
+                            }
+
+                            var args = new List<string>();
+                            bool ok = true;
+                            foreach (var (key, _, _) in k.Inputs)
+                            {
+                                if (In(key) is { } v) args.Add($"{key} := {v}");
+                                else ok = false;
+                            }
+
+                            if (!ok) break;
+                            body.AppendLine($"{inst}({string.Join(", ", args)});");
+                            foreach (var (key, type) in k.Outputs) Result(key, inst + "." + key, type == FbdType.Bool ? "BOOL" : type == FbdType.Time ? "TIME" : "INT");
+                            break;
+                        }
+                    }
+                }
+            }
+
+            var st = new StringBuilder();
+            st.AppendLine(Declarations.Trim());
+            if (instances.Count > 0 || hidden.Count > 0)
+            {
+                st.AppendLine("VAR");
+                foreach (var i in instances) st.AppendLine($"    {i.Key} : {i.Value};");
+                foreach (var (name, type) in hidden.GroupBy(h => h.Name).Select(g => g.First())) st.AppendLine($"    {name} : {type};");
+                st.AppendLine("END_VAR");
+            }
+
+            st.Append(body);
+            return st.ToString();
+        }
+
+        /// <summary>Compiles the diagram: the program, or null with the errors (by network, or the Structured Text's).</summary>
+        public StProgram? Compile(out List<StError> errors)
+        {
+            string st = ToStructuredText(out var problems);
+            if (problems.Count > 0)
+            {
+                errors = problems;
+                return null;
+            }
+
+            return StProgram.Compile(st, out errors);
+        }
+    }
+}

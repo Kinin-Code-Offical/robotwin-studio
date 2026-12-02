@@ -19,10 +19,8 @@ namespace RobotWin.Studio.Analysis
         public double Y { get; set; }
         public List<(string Key, string Label, int Type)> Inputs { get; } = new List<(string, string, int)>();
 
-        /// <summary>The output's type; null for an end node (it has none).</summary>
-        public int? Output { get; set; }
-
-        public string OutputLabel { get; set; } = "";
+        /// <summary>Its outputs (an end node has none): a function's one, a timer's Q and ET.</summary>
+        public List<(string Key, string Label, int Type)> Outputs { get; } = new List<(string, string, int)>();
     }
 
     /// <summary>
@@ -38,18 +36,31 @@ namespace RobotWin.Studio.Analysis
 
         public List<NodeItem> Nodes { get; } = new List<NodeItem>();
 
-        public List<(string From, string To, string Input)> Links { get; } = new List<(string, string, string)>();
+        public List<(string From, string Output, string To, string Input)> Links { get; } = new List<(string, string, string, string)>();
 
         /// <summary>Each type's colour (by its number), and its name for a refusal.</summary>
         public Color[] TypeColors { get; set; } = { Color.FromRgb(0x4A, 0x9E, 0xFF), Color.FromRgb(0xF2, 0xB1, 0x3A), Color.FromRgb(0x4C, 0xC3, 0x8A) };
 
         public string[] TypeNames { get; set; } = { "sinyal", "0/1", "sayı" };
 
-        /// <summary>The value a node's output carries now (null: none yet), drawn on its links.</summary>
-        public Func<string, string?>? ValueOf { get; set; }
+        /// <summary>[plc-fbd] The FBD's pin colours: BOOL green, a number blue, a TIME orange, a variable of any type grey.</summary>
+        public static readonly Color[] FbdTypeColors =
+        {
+            Color.FromRgb(0x4C, 0xC3, 0x8A), Color.FromRgb(0x4A, 0x9E, 0xFF), Color.FromRgb(0xF2, 0xB1, 0x3A), Color.FromRgb(0x9A, 0xA0, 0xA6)
+        };
 
-        /// <summary>Asked when a link is laid: null takes it, a text refuses it (shown on the canvas).</summary>
-        public Func<string, string, string, string?>? Connect { get; set; }
+        /// <summary>The value a node's output carries now (node, output; null: none yet), drawn on its links.</summary>
+        public Func<string, string, string?>? ValueOf { get; set; }
+
+        /// <summary>Asked when a link is laid (from, output, to, input): null takes it, a text refuses it (shown on the canvas).</summary>
+        public Func<string, string, string, string, string?>? Connect { get; set; }
+
+        /// <summary>[plc-fbd] The FBD's pin colours and names on this canvas.</summary>
+        public void UseFbdTypes()
+        {
+            TypeColors = FbdTypeColors;
+            TypeNames = new[] { "BOOL", Shell.Lang.T("sayı"), "TIME", Shell.Lang.T("herhangi") };
+        }
 
         public string? Selected { get; private set; }
 
@@ -62,7 +73,7 @@ namespace RobotWin.Studio.Analysis
         private double _zoom = 1, _ox = 40, _oy = 40;
         private string? _dragNode;
         private Vector _grab;
-        private (string From, Point At)? _dragLink;
+        private (string From, string Output)? _dragLink;
         private Point _mouse;
         private Point? _panFrom;
         private string _refusal = "";
@@ -107,11 +118,11 @@ namespace RobotWin.Studio.Analysis
 
         private Point ToScreen(double x, double y) => new Point(_ox + x * _zoom, _oy + y * _zoom);
 
-        public static double HeightOf(NodeItem n) => Header + (n.Output != null ? Row : 0) + n.Inputs.Count * Row + n.Lines.Count * LineHeight + 8;
+        public static double HeightOf(NodeItem n) => Header + n.Outputs.Count * Row + n.Inputs.Count * Row + n.Lines.Count * LineHeight + 8;
 
-        private static Point OutputAt(NodeItem n) => new Point(n.X + NodeWidth, n.Y + Header + Row / 2);
+        private static Point OutputAt(NodeItem n, int i) => new Point(n.X + NodeWidth, n.Y + Header + i * Row + Row / 2);
 
-        private static Point InputAt(NodeItem n, int i) => new Point(n.X, n.Y + Header + (n.Output != null ? Row : 0) + i * Row + Row / 2);
+        private static Point InputAt(NodeItem n, int i) => new Point(n.X, n.Y + Header + n.Outputs.Count * Row + i * Row + Row / 2);
 
         private Brush Res(string key, Color fallback) => TryFindResource(key) as Brush ?? new SolidColorBrush(fallback);
 
@@ -142,15 +153,16 @@ namespace RobotWin.Studio.Analysis
 
             var byId = Nodes.ToDictionary(n => n.Id);
             // links under the nodes, each in its output's colour, its value on a pill half way
-            foreach (var (from, to, input) in Links)
+            foreach (var (from, output, to, input) in Links)
             {
                 if (!byId.TryGetValue(from, out var a) || !byId.TryGetValue(to, out var b)) continue;
                 int i = b.Inputs.FindIndex(p => p.Key == input);
-                if (i < 0) continue;
-                var p0 = OutputAt(a);
+                int o = a.Outputs.FindIndex(p => p.Key == output);
+                if (i < 0 || o < 0) continue;
+                var p0 = OutputAt(a, o);
                 var p1 = InputAt(b, i);
-                DrawLink(dc, ToScreen(p0.X, p0.Y), ToScreen(p1.X, p1.Y), TypeColor(a.Output ?? 0), from == Selected || to == Selected);
-                if (ValueOf?.Invoke(from) is { Length: > 0 } value)
+                DrawLink(dc, ToScreen(p0.X, p0.Y), ToScreen(p1.X, p1.Y), TypeColor(a.Outputs[o].Type), from == Selected || to == Selected);
+                if (ValueOf?.Invoke(from, output) is { Length: > 0 } value)
                 {
                     var s0 = ToScreen(p0.X, p0.Y);
                     var s1 = ToScreen(p1.X, p1.Y);
@@ -162,10 +174,10 @@ namespace RobotWin.Studio.Analysis
                 }
             }
 
-            if (_dragLink is { } drag && byId.TryGetValue(drag.From, out var src))
+            if (_dragLink is { } drag && byId.TryGetValue(drag.From, out var src) && src.Outputs.FindIndex(p => p.Key == drag.Output) is int so && so >= 0)
             {
-                var p0 = OutputAt(src);
-                DrawLink(dc, ToScreen(p0.X, p0.Y), _mouse, TypeColor(src.Output ?? 0), true);
+                var p0 = OutputAt(src, so);
+                DrawLink(dc, ToScreen(p0.X, p0.Y), _mouse, TypeColor(src.Outputs[so].Type), true);
             }
 
             foreach (var n in Nodes)
@@ -175,16 +187,17 @@ namespace RobotWin.Studio.Analysis
                 bool picked = n.Id == Selected;
                 dc.DrawRoundedRectangle(surface, new Pen(picked ? accent : border, picked ? 2 : 1), box, 6 * _zoom, 6 * _zoom);
                 // the header: a strip in the output's colour (an end's in the input's), the title
-                int kind = n.Output ?? (n.Inputs.Count > 0 ? n.Inputs[0].Type : 0);
+                int kind = n.Outputs.Count > 0 ? n.Outputs[0].Type : n.Inputs.Count > 0 ? n.Inputs[0].Type : 0;
                 dc.DrawRectangle(new SolidColorBrush(TypeColor(kind)), null, new Rect(box.X + 1, box.Y + 6 * _zoom, 3 * _zoom, (Header - 12) * _zoom));
                 dc.DrawText(Text(Clip(n.Title, 28), text, 12.5, Typefaces.UiSemi), new Point(box.X + 12 * _zoom, box.Y + 6 * _zoom));
                 dc.DrawLine(new Pen(border, 1), new Point(box.X, box.Y + Header * _zoom), new Point(box.Right, box.Y + Header * _zoom));
-                if (n.Output is int ot)
+                for (int i = 0; i < n.Outputs.Count; i++)
                 {
-                    var lbl = Text(n.OutputLabel, muted, 11.5, Typefaces.Ui);
-                    var op = ToScreen(OutputAt(n).X, OutputAt(n).Y);
+                    var lbl = Text(n.Outputs[i].Label, muted, 11.5, Typefaces.Ui);
+                    var at = OutputAt(n, i);
+                    var op = ToScreen(at.X, at.Y);
                     dc.DrawText(lbl, new Point(op.X - lbl.Width - 12 * _zoom, op.Y - lbl.Height / 2));
-                    Socket(dc, op, TypeColor(ot), surface);
+                    Socket(dc, op, TypeColor(n.Outputs[i].Type), surface);
                 }
 
                 for (int i = 0; i < n.Inputs.Count; i++)
@@ -196,7 +209,7 @@ namespace RobotWin.Studio.Analysis
                     Socket(dc, sp, TypeColor(n.Inputs[i].Type), surface);
                 }
 
-                double ly = n.Y + Header + (n.Output != null ? Row : 0) + n.Inputs.Count * Row + 2;
+                double ly = n.Y + Header + n.Outputs.Count * Row + n.Inputs.Count * Row + 2;
                 foreach (var line in n.Lines)
                 {
                     var lp = ToScreen(n.X + 12, ly);
@@ -247,8 +260,17 @@ namespace RobotWin.Studio.Analysis
             return null;
         }
 
-        private NodeItem? OutputUnder(Point screen) =>
-            Enumerable.Reverse(Nodes).FirstOrDefault(n => n.Output != null && (ToScreen(OutputAt(n).X, OutputAt(n).Y) - screen).Length <= 10);
+        private (NodeItem Node, int Output)? OutputUnder(Point screen)
+        {
+            foreach (var n in Enumerable.Reverse(Nodes))
+                for (int i = 0; i < n.Outputs.Count; i++)
+                {
+                    var p = OutputAt(n, i);
+                    if ((ToScreen(p.X, p.Y) - screen).Length <= 10) return (n, i);
+                }
+
+            return null;
+        }
 
         private NodeItem? NodeUnder(Point screen)
         {
@@ -276,9 +298,9 @@ namespace RobotWin.Studio.Analysis
                 return;
             }
 
-            if (OutputUnder(_mouse) is { } outNode)
+            if (OutputUnder(_mouse) is { } output)
             {
-                _dragLink = (outNode.Id, _mouse);
+                _dragLink = (output.Node.Id, output.Node.Outputs[output.Output].Key);
             }
             else if (InputUnder(_mouse) is { } input)
             {
@@ -289,7 +311,7 @@ namespace RobotWin.Studio.Analysis
                 {
                     Links.Remove(link);
                     Unlinked?.Invoke(link.To, link.Input);
-                    _dragLink = (link.From, _mouse);
+                    _dragLink = (link.From, link.Output);
                 }
             }
             else if (NodeUnder(_mouse) is { } n)
@@ -337,7 +359,7 @@ namespace RobotWin.Studio.Analysis
             if (_dragLink is { } drag && InputUnder(at) is { } input)
             {
                 var (node, i) = input;
-                var refusal = Connect?.Invoke(drag.From, node.Id, node.Inputs[i].Key);
+                var refusal = Connect?.Invoke(drag.From, drag.Output, node.Id, node.Inputs[i].Key);
                 if (refusal != null) Refuse(refusal);
             }
 

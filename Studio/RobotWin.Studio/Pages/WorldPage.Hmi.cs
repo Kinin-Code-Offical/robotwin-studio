@@ -239,6 +239,32 @@ namespace RobotWin.Studio.Pages
             if (World is not { } world || !(_snapshotModes.Contains("hmi") || _snapshotModes.Contains("hmi-designer") || _snapshotModes.Contains("plc"))) return;
             var plc = world.Objects.FirstOrDefault(o => o.PartId == CellParts.PlcId) ?? world.AddComponent(Lib, CellParts.PlcId, new WorldPose { X = 0.35, Y = 0.3, Z = 0 });
             plc.Name = "PLC";
+            if (_snapshotModes.Contains("fbd"))
+            {
+                // [plc-fbd] an FBD PLC: start / stop through SR (started from the panel), and a timer after it, its elapsed time kept
+                var fbd = new FbdProgram { Declarations = "VAR\n    Start : BOOL := TRUE;\n    Stop AT %IX0.1 : BOOL;\n    Motor AT %QX0.0 : BOOL;\n    Lamba AT %QX0.1 : BOOL;\n    Gecen : TIME;\nEND_VAR" };
+                var seal = new FbdNetwork { Comment = "Mühürlü start / stop" };
+                var timer = new FbdNetwork { Comment = "Motor 2 s çalışınca lamba" };
+                fbd.Networks.Add(seal);
+                fbd.Networks.Add(timer);
+                var startIn = fbd.Add(seal, "in", 0, 0, "Start");
+                var stop = fbd.Add(seal, "in", 0, 120, "Stop");
+                var sr = fbd.Add(seal, "SR", 280, 40, "M1");
+                var motorOut = fbd.Add(seal, "out", 560, 40, "Motor");
+                fbd.Connect(seal, startIn.Id, "OUT", sr.Id, "S1");
+                fbd.Connect(seal, stop.Id, "OUT", sr.Id, "R");
+                fbd.Connect(seal, sr.Id, "Q1", motorOut.Id, "IN");
+                var m = fbd.Add(timer, "in", 0, 40, "Motor");
+                var ton = fbd.Add(timer, "TON", 280, 40, "T1", "T#2s");
+                var lamp = fbd.Add(timer, "out", 560, 0, "Lamba");
+                var et = fbd.Add(timer, "out", 560, 120, "Gecen");
+                fbd.Connect(timer, m.Id, "OUT", ton.Id, "IN");
+                fbd.Connect(timer, ton.Id, "Q", lamp.Id, "IN");
+                fbd.Connect(timer, ton.Id, "ET", et.Id, "IN");
+                plc.Parameters["language"] = CellParts.PlcFbd;
+                plc.Parameters["fbd"] = fbd.Save();
+            }
+
             if (_snapshotModes.Contains("ld"))
             {
                 // [plc-workspace] a ladder PLC: start / stop with a seal-in, and a timer after it
@@ -298,6 +324,16 @@ namespace RobotWin.Studio.Pages
 
         private void HmiSnapshotFinish()
         {
+            if (_snapshotModes.Contains("fbd-window") && World?.Objects.FirstOrDefault(o => o.PartId == CellParts.PlcId) is { } fbdPlc)
+            {
+                // [plc-fbd] "…:plc:fbd:fbd-window[:net2]": the FBD editor, live
+                var fw = OpenFbd(fbdPlc);
+                fw.Show();
+                fw.ShowForSnapshot(_snapshotModes.Contains("net2") ? 1 : 0);
+                App.SnapshotTarget = fw.Content as FrameworkElement;
+                return;
+            }
+
             if (_snapshotModes.Contains("ladder-window") && World?.Objects.FirstOrDefault(o => o.PartId == CellParts.PlcId) is { } ladderPlc)
             {
                 // [u16-k18] "…:plc:ld:ladder-window": the ladder editor's own window with its RUN / STOP / FAULT band

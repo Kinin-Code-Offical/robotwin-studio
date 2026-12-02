@@ -70,6 +70,7 @@
     "pcb-heat": {"args": ["--page", "pcb", "--example", "motor-driver", "--fault", "heat-power", "--simulate", "3", "--size", "1600x1000"], "crop": [120, 380, 1660, 1200]},
     "dc-sweep": {"args": ["--page", "schematic", "--fault", "dc-sweep", "--simulate", "0.01", "--size", "1600x1000"], "crop": [80, 940, 1990, 1215]},
     "measure-graph": {"args": ["--page", "world", "--fault", "sarkac", "--size", "1400x800"], "env": {"ROBOTWIN_EXPERIMENT": "graph"}},
+    "fbd-editor": ["--page", "world", "--fault", "empty:plc:fbd:fbd-window:net2", "--simulate", "1.2", "--size", "1400x800"],
     "param-sweep": {"args": ["--page", "schematic", "--fault", "param-sweep", "--simulate", "0.01", "--size", "1600x1000"], "crop": [0, 940, 1990, 1225]},
     "scope-fft": {"args": ["--page", "schematic", "--example", "motor-driver", "--simulate", "0.5", "--fault", "scope-fft", "--size", "1600x1000"], "crop": [90, 950, 1670, 1215]}
   }

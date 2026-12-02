@@ -2744,9 +2744,9 @@ asamalar:
     ayrinti: IEC 61131-3'ün grafik dili; bugün Yapısal Metin ve merdiven var. Var olan bloklarla (TON, TOF, TP, CTU, R_TRIG, SR, SEL, LIMIT…) bir düğüm editörü; ağ Yapısal Metne derlenir, çalışırken bağlarda canlı değer.
     alan: PLC ve makineler
     oncelik: P2
-    durum: yapilacak
+    durum: bitti
     baglanti: /yol-haritasi/arayuz/#dugum
-    not: '0.11''den taşındı (2 Aralık): başlanmadı; PLC editörünün merdiven ve ST''den sonraki dili.'
+    not: '0.11''den taşındı (2 Aralık): başlanmadı; PLC editörünün merdiven ve ST''den sonraki dili. 2 Aralık: yapıldı. PLC''nin dili FBD seçilince program fonksiyon blok diyagramı (Industrial/Fbd.cs): ağlar; değişken oku/yaz, sabit, AND/OR/XOR/NOT, karşılaştırmalar, ADD/SUB/MUL/DIV/MAX/MIN/LIMIT/SEL, TON/TOF/TP/CTU/CTD/R_TRIG/F_TRIG/SR/RS. Ağ Yapısal Metne derlenip aynı yorumlayıcıda çalışıyor; her bağın değeri gizli değişkende, düzenleyicide (Pages/FbdWindow.cs, ölçüm grafiğiyle ortak düğüm tuvali) çalışırken her bağda canlı değer, RUN/STOP/FAULT şeridi, Kaydet ve yükle. Türlü pinler (BOOL, sayı, TIME, değişkenin türü) yanlış bağı ve geri beslemeyi reddediyor (FbdTests: SR ile mühürlü start/stop, 200 ms TON, ET bağdan 100 ms, %MW0 karşılaştırma ve LIMIT, dünyadaki PLC FBD''sini çalıştırıyor).'
   - id: siniflar
     baslik: Büyük sınıfların bölünmesi
     ayrinti: WorldPage, PcbPage, BoardCanvas, MainWindow ve SchematicPage; ortak iletişim kutusu tabanı, tek düzenleme işlemi yardımcısı.

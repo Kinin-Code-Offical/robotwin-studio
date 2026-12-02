@@ -24,6 +24,8 @@ namespace RobotTwin.CoreSim.Sandbox
             var p = plc.Parameters;
             if (p.TryGetValue("language", out var language) && language.Trim() == CellParts.PlcLadder)
                 return LdProgram.Load(p.TryGetValue("ladder", out var ladder) ? ladder : string.Empty).Compile(out errors);
+            if (language?.Trim() == CellParts.PlcFbd)
+                return FbdProgram.Load(p.TryGetValue("fbd", out var fbd) ? fbd : string.Empty).Compile(out errors);   // [plc-fbd]
             string source = p.TryGetValue("program", out var text) && !string.IsNullOrWhiteSpace(text) ? text : CellParts.PlcExample;
             return StProgram.Compile(source, out errors);
         }
