@@ -489,6 +489,26 @@ on another's pin, a label or a wire is refused (it would join it by chance). `wo
 base64 too (`project_data`). In Python: `sim.new_circuit()`, `sim.circuit_edit([...])`, `sim.run_circuit()`,
 `sim.save_circuit("led.rwproj")`.
 
+### Building the board, the part and the assembly
+
+The circuit draft's board, a part for the Part page and the project's assembly are built the same way: a draft, edits that
+all take or none does, a reading back, a file the app opens.
+
+| Method | Params | Result |
+|---|---|---|
+| `pcb.layout` | `width?`, `height?` (mm), `layers?` (2, 4, 6), `place`=true | the board (as `pcb.get`) brought up to date with the draft: a footprint for every part, its nets; what has no place yet is placed (a new board is sized to its parts) |
+| `pcb.edit` | `ops` (at most 500) | the board and `results`: `place` {`ref`, `x`, `y`, `rotation?` (90° steps), `side?` top/bottom, `locked?`}, `track` {`net`, `points` [[x, y], …], `layer?`, `width?`}, `via` {`net`, `x`, `y`, `diameter?`, `drill?`}, `board` {`width?`, `height?`, `layers?`, `corner_radius?`}, `route` {`nets?`}: the PCB page's router ({`connections`, `routed`, `vias`, `length_mm`, `failed`}), `clear` {`net?`}: its tracks and vias taken off |
+| `pcb.get` | – | `width`, `height`, `layers`, `components` [{`ref`, `footprint`, `x`, `y`, `rotation`, `side`}], `nets` [{`name`, `pads`, `routed`}], `tracks`, `vias`, `unrouted` |
+| `pcb.drc` | – | `errors`, `warnings`, `violations` [{`severity`, `rule`, `message`, `x`, `y`, `net`}], as the PCB page checks |
+| `pcb.gerber` | `path` (.zip) | `{path, files}`: the Gerber layers, the drill file, the BOM and the pick-and-place |
+| `model.new` / `model.open` | `title?` / `path` (.rwmodel) | the part draft (as `model.get`) |
+| `model.edit` | `ops` (at most 500) | the part and `results`: `add_shape` {`kind` (box, cylinder, cone, sphere, torus, tube, wedge, plate, helix, extrude, revolve, loft, sweep, wrap, boundary), `params?` (their keys, as the Properties panel; a mistyped one is refused with the likely key), `at?` [x, y, z] mm, `name?`}, `add_part` {`template` (chassis-2wd, sg90-bracket, l-bracket, wheel-hub, enclosure), `params?`, `at?`, `name?`}, `move` {`id`, `position?`, `rotation?` (°), `scale?`}, `set` {`id`, `params?`, `name?`}, `boolean` {`target`, `tools` [], `mode`: union / cut / intersect, `keep_tools?`}, `duplicate` {`id`}, `remove` {`id`}; an object by its id or name |
+| `model.get` | – | `title`, `objects` [{`id`, `name`, `kind`, `template?`, `params`, `position`, `rotation`, `scale`, `size` (mm)}], `size` |
+| `model.save` | `path` (.rwmodel) | the path: the Part page opens it |
+| `model.export` | `path` (.stl, .obj, .ply), `objects?` [] | `{path, triangles}`: a mesh in mm for a printer, or for a world (`add_body` takes a mesh file) |
+| `assembly.open` | – | the draft's assembly (its Montaj, or an empty one) as the session's world (as `world.describe`): build it with `world.edit` |
+| `assembly.save` | – | `{objects, joints}`: the world as it is now put back into the draft as its Montaj; `circuit.save` writes it into the .rwproj |
+
 ## MCP server (AI assistants)
 
 `python -m robotwin.mcp` serves RobotWin Studio to an AI assistant over the Model Context Protocol (stdio, the Python

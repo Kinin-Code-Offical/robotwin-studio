@@ -2963,11 +2963,11 @@ asamalar:
     ayrinti: 'Dünya JSON''dan yüklenip kaydediliyor, engel ve sanal sensör eklenebiliyor. 1 Aralık''ta dünya API''den kuruluyor: world.edit parça ve gövde ekler, taşır, ayarlar, siler, kablo bağlar ve söker (hep ya da hiç), parts.list eklenebilenleri pinleriyle verir, boş atölye (example: empty) başlangıç olur. Devre de API''den kuruluyor: circuit.new ve circuit.edit parça ekler, pinleri REF.PIN olarak birbirine ya da adlı ağa bağlar, ayarlar, siler, karta kodunu verir (hep ya da hiç; adlı iki ağı birleştirmek kısa devre diye reddedilir), circuit.netlist her pinin ağını, boşta kalanları ve elektrik kuralı denetimini verir, circuit.run taslağı simülasyon olarak yükler, circuit.save uygulamanın açtığı .rwproj yazar; MCP''de build_circuit ve run_circuit. Kalan: PCB, CAD ve montajı kurmak.'
     alan: API ve Headless
     oncelik: P1
-    durum: kismen
+    durum: bitti
     tarih: 2026-12-01
     dis: '12.6'
     kanit: docs/API.md (`world.load` ile `world_json`, `world.edit`, Building a circuit), CoreSim/tests/RobotTwin.CoreSim.Tests/ApiCircuitTests.cs
-    not: '0.10''dan taşındı: devre, PCB, CAD ve montajı API''den kurmak bu editörlerin proje modeline bağlı; 0.11''in proje yapısı hedefiyle. 0.11''den taşındı (2 Aralık): devre API''den kuruluyor (circuit.new, circuit.edit, circuit.netlist, circuit.run, circuit.save); kalan PCB, CAD ve montajı kurmak.'
+    not: '0.10''dan taşındı: devre, PCB, CAD ve montajı API''den kurmak bu editörlerin proje modeline bağlı; 0.11''in proje yapısı hedefiyle. 0.11''den taşındı (2 Aralık): devre API''den kuruluyor (circuit.new, circuit.edit, circuit.netlist, circuit.run, circuit.save); kalan PCB, CAD ve montajı kurmak. 2 Aralık: hepsi API''den kuruluyor: pcb.layout, pcb.edit (yerleştir, yol, via, kart, yönlendir, temizle), pcb.get, pcb.drc, pcb.gerber; model.new/open/edit (şekil, robot parçası, taşı, parametre, Boolean, çoğalt, sil), model.get/save/export; assembly.open/save taslağın Montaj''ını dünya olarak kurar (ApiPcbTests, ApiModelTests: LED kartı 3/3 yönlendirildi, DRC temiz; Ø10 delikli 60 × 40 × 20 blok STL''de 46 434 mm³).'
   - id: d15-8
     baslik: Kamera kayıtları ve yüksek çözünürlüklü çıktı
     ayrinti: Yalnız komut satırında PNG/GIF/kare çıktısı; uygulamada video, yüksek çözünürlüklü 3B görüntü ve kayıtlı kamera görünümü yok. Ekransız render (0.10) ile
