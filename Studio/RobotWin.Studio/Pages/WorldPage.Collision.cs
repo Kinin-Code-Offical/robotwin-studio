@@ -78,6 +78,11 @@ namespace RobotWin.Studio.Pages
                 _ => Lang.T("kutu")
             };
             string text = string.Format(CultureInfo.CurrentCulture, Lang.T("Çarpışma şekli: {0} · hacim oranı %{1:0} (model %100)"), shape, fit.ShapeRatio * 100);
+            // [d10-3b] where the shape and the model part most: the air it adds at its worst point, and a tab or pin it leaves out
+            if (double.IsFinite(fit.ShapeBeyond))
+                text += " · " + string.Format(CultureInfo.CurrentCulture, Lang.T("modelden en çok {0:0.#} mm taşar"), fit.ShapeBeyond * 1000);
+            if (fit.ModelBeyond > 0.0005)
+                text += " · " + string.Format(CultureInfo.CurrentCulture, Lang.T("model şeklin {0:0.#} mm dışına çıkar"), fit.ModelBeyond * 1000);
             if (g.Shape != "box")
                 text += " · " + string.Format(CultureInfo.CurrentCulture, Lang.T("pişirilmiş geometri olmadan başsız koşuda kutu: %{0:0}"), fit.BoxRatio * 100);
             return text.Replace("%", "%\u2060");   // the sign stays with its number at a line's end

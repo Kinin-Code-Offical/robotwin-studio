@@ -3587,7 +3587,10 @@ asamalar:
     ayrinti: 'Denetçi çarpışma şeklinin hacmini modelinkine oranla veriyor (d10-3); şeklin model yüzeyinden en çok ne kadar taştığı ya da içeride kaldığı (mm) da söylenmeli: hacim oranı tutsa da ince bir çıkıntının kaçtığını o gösterir.'
     alan: CAD
     oncelik: P3
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-02
+    kanit: CoreSim/src/RobotTwin.CoreSim/Sandbox/CollisionFit.cs (Distances); CoreSim/tests/RobotTwin.CoreSim.Tests/CollisionFitTests.cs
+    not: 'Denetçi şeklin modelden en çok ne kadar taştığını (şeklin yüzeyinden örnekler, model yüzeyine uzaklık) ve modelin şeklin dışına en çok ne kadar çıktığını (köşelerinin şekle uzaklığı) mm olarak veriyor: 10 mm L braketin zarfı 4 mm, Ø100 topun küpü köşelerde 36,6 mm, 20 mm blokta kutunun dışında kalan 15 mm pim.'
   - id: d6-8
     baslik: Çözücü başına hata ve işlem yükü raporu
     ayrinti: Göstergede ve --perf-check'te çözücü başına yük, render'da sayısal belirsizlik var; API'de yok, canlı koşuda çözücü başına hata yok (INCELEME Aşama 4).

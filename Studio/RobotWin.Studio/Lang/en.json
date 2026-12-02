@@ -10851,7 +10851,9 @@
   "Katsayılar": "Coefficients",
   "Parçanın kesitinin çevresindeki 2B akış; resim hızı ya da girdabı gösterir (katı hücreler koyu).": "The 2D flow round the part's section; the picture shows the speed or the vorticity (solid cells dark).",
   "Lens bozulması k1 (eksi: fıçı, geniş açı)": "Lens distortion k1 (negative: barrel, wide angle)",
-  "Lens bozulması k2": "Lens distortion k2"
+  "Lens bozulması k2": "Lens distortion k2",
+  "modelden en çok {0:0.#} mm taşar": "reaches {0:0.#} mm past the model at most",
+  "model şeklin {0:0.#} mm dışına çıkar": "the model reaches {0:0.#} mm out of it"
  },
  "patterns": {
   "'{…}' çalışma alanı silindi": "Workspace '{0}' deleted",
