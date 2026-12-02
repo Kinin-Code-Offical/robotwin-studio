@@ -14,7 +14,8 @@ namespace RobotWin.Studio.Analysis
     /// [r-isi] A heated part seen from above as a thermal map: the field smooth between its cells in one of three palettes
     /// (rainbow, the thermal camera's iron, grey), a °C scale beside it, the hottest and coldest points marked and labelled,
     /// every heat source (a board's components) with its temperature, the temperature and position under the pointer, and a
-    /// line dragged across the map whose temperature profile <see cref="Profile"/> gives (a chart draws it).
+    /// line dragged across the map whose temperature profile <see cref="Profile"/> gives (a chart draws it), and [r-isi-2] a
+    /// box dragged with Shift held whose lowest, highest and mean temperature it labels (a thermal camera's region box).
     /// </summary>
     public sealed class ThermalMap : FrameworkElement
     {
@@ -29,13 +30,15 @@ namespace RobotWin.Studio.Analysis
         private Point? _hover;
         private (Point A, Point B)? _line;   // in the part's metres (x right, y up from the grid's corner)
         private Point? _dragFrom;
+        private (Point A, Point B)? _region;   // [r-isi-2] the region box, in the part's metres
+        private bool _boxDrag;
         private MapPalette _palette = MapPalette.Rainbow;
 
         public ThermalMap()
         {
             ClipToBounds = true;
             Cursor = Cursors.Cross;
-            ToolTip = Shell.Lang.T("Sürükleyerek bir çizgi çizin: boyundaki sıcaklık sağda çizilir");
+            ToolTip = Shell.Lang.T("Sürükleyerek bir çizgi çizin: boyundaki sıcaklık sağda çizilir. Shift ile sürükleyin: kutunun içindeki en düşük, en yüksek ve ortalama sıcaklık");
         }
 
         /// <summary>The line's profile changed (a new part, frame or line).</summary>
@@ -58,6 +61,7 @@ namespace RobotWin.Studio.Analysis
             {
                 _result = result;
                 _line = null;
+                _region = null;
                 (_lo, _hi) = Range(result);
             }
 
@@ -86,6 +90,47 @@ namespace RobotWin.Studio.Analysis
             }
 
             return (mm, c);
+        }
+
+        /// <summary>[r-isi-2] The region box from fractions of the part's width and depth (snapshots, scripts).</summary>
+        public void SetRegion(double fx0, double fy0, double fx1, double fy1)
+        {
+            if (_result is not { } r) return;
+            double w = r.Nx * r.Dx, d = r.Ny * r.Dy;
+            _region = (new Point(fx0 * w, fy0 * d), new Point(fx1 * w, fy1 * d));
+            InvalidateVisual();
+        }
+
+        /// <summary>[r-isi-2] The lowest, highest and mean temperature of the cells whose centres lie in the box (NaN when none).</summary>
+        public (double Min, double Max, double Mean, int Cells) RegionStats()
+        {
+            if (_result is not { } r || _region is not { } box || _top.Length != r.Nx * r.Ny) return (double.NaN, double.NaN, double.NaN, 0);
+            double x0 = Math.Min(box.A.X, box.B.X), x1 = Math.Max(box.A.X, box.B.X), y0 = Math.Min(box.A.Y, box.B.Y), y1 = Math.Max(box.A.Y, box.B.Y);
+            double lo = double.PositiveInfinity, hi = double.NegativeInfinity, sum = 0;
+            int n = 0;
+            for (int j = 0; j < r.Ny; j++)
+            {
+                double y = (j + 0.5) * r.Dy;
+                if (y < y0 || y > y1) continue;
+                for (int i = 0; i < r.Nx; i++)
+                {
+                    double x = (i + 0.5) * r.Dx, v = _top[j * r.Nx + i];
+                    if (x < x0 || x > x1 || !double.IsFinite(v)) continue;
+                    lo = Math.Min(lo, v);
+                    hi = Math.Max(hi, v);
+                    sum += v;
+                    n++;
+                }
+            }
+
+            if (n == 0)
+            {
+                // a box narrower than a cell: the temperature at its middle
+                double c = At((x0 + x1) / 2, (y0 + y1) / 2);
+                return (c, c, c, double.IsFinite(c) ? 1 : 0);
+            }
+
+            return (lo, hi, sum / n, n);
         }
 
         // ================================================================ the field
@@ -321,6 +366,26 @@ namespace RobotWin.Studio.Analysis
                 }
             }
 
+            if (_region is { } reg)
+            {
+                // [r-isi-2] the region box and its numbers
+                Point a = ToScreen(Math.Min(reg.A.X, reg.B.X), Math.Max(reg.A.Y, reg.B.Y)), b = ToScreen(Math.Max(reg.A.X, reg.B.X), Math.Min(reg.A.Y, reg.B.Y));
+                var rect = new Rect(a, b);
+                dc.DrawRectangle(null, new Pen(Brushes.Black, 3), rect);
+                dc.DrawRectangle(null, new Pen(white, 1.5) { DashStyle = DashStyles.Dot }, rect);
+                var (lo, hi, mean, cells) = RegionStats();
+                if (cells > 0)
+                {
+                    var inv = CultureInfo.InvariantCulture;
+                    var t = T(string.Format(inv, "{0} {1:0.0} · {2} {3:0.0} · {4} {5:0.0} °C", Shell.Lang.T("en düşük"), lo, Shell.Lang.T("en yüksek"), hi, Shell.Lang.T("ortalama"), mean), white, 11);
+                    double ly = rect.Top - t.Height - 8 >= _map.Top ? rect.Top - t.Height - 8 : rect.Bottom + 4;
+                    double lx = Math.Clamp(rect.Left, _map.Left + 2, Math.Max(_map.Left + 2, _map.Right - t.Width - 10));
+                    var back = new Rect(lx, ly, t.Width + 8, t.Height + 4);
+                    dc.DrawRectangle(box, new Pen(white, 1), back);
+                    dc.DrawText(t, new Point(back.Left + 4, back.Top + 2));
+                }
+            }
+
             // the reading under the pointer, or the part and its size
             string head = _hover is { } hv && _map.Contains(hv) && ToPart(hv) is var q
                 ? string.Format(CultureInfo.InvariantCulture, "x {0:0.0} mm, y {1:0.0} mm:  {2:0.0} °C", q.X * 1000, q.Y * 1000, At(q.X, q.Y))
@@ -344,6 +409,7 @@ namespace RobotWin.Studio.Analysis
             var p = e.GetPosition(this);
             if (_result == null || !_map.Contains(p)) return;
             _dragFrom = p;
+            _boxDrag = (Keyboard.Modifiers & ModifierKeys.Shift) != 0;   // [r-isi-2] Shift: a region box, not a line
             CaptureMouse();
             e.Handled = true;
         }
@@ -352,7 +418,11 @@ namespace RobotWin.Studio.Analysis
         {
             base.OnMouseMove(e);
             _hover = e.GetPosition(this);
-            if (_dragFrom is { } from && (_hover.Value - from).Length > 4) _line = (ToPart(from), ToPart(_hover.Value));
+            if (_dragFrom is { } from && (_hover.Value - from).Length > 4)
+            {
+                if (_boxDrag) _region = (ToPart(from), ToPart(_hover.Value));
+                else _line = (ToPart(from), ToPart(_hover.Value));
+            }
             InvalidateVisual();
         }
 

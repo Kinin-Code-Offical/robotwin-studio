@@ -639,6 +639,15 @@ namespace RobotWin.Studio.Analysis
             rightSide.Children.Add(_mode);
             rightSide.Children.Add(new Border { Width = 8 });
             rightSide.Children.Add(IconToggle(_forces, "I.Force"));
+            rightSide.Children.Add(IconToggle(_contactsOn, "I.Spark"));   // [r-cesit-2]
+            rightSide.Children.Add(IconToggle(_radioOn, "I.Bell"));   // [r-cesit-2] the radio links
+            rightSide.Children.Add(IconToggle(_workspaceOn, "I.Zone"));   // [r-cesit-2] the arms' workspaces
+            _workspaceOn.Checked += (_, _) => Seek(_t);
+            _workspaceOn.Unchecked += (_, _) => Seek(_t);
+            _radioOn.Checked += (_, _) => Seek(_t);
+            _radioOn.Unchecked += (_, _) => Seek(_t);
+            _contactsOn.Checked += (_, _) => Seek(_t);
+            _contactsOn.Unchecked += (_, _) => Seek(_t);
             rightSide.Children.Add(IconToggle(_air, "I.Wind"));
             rightSide.Children.Add(IconToggle(_vapour, "I.Vapour"));
             rightSide.Children.Add(IconToggle(_streamlines, "I.Route"));   // [r-akiskan]
@@ -647,6 +656,9 @@ namespace RobotWin.Studio.Analysis
             _trails.Checked += (_, _) => Seek(_t);
             _trails.Unchecked += (_, _) => Seek(_t);
             rightSide.Children.Add(IconToggle(_section, "I.Section"));
+            rightSide.Children.Add(IconToggle(_meshEdges, "I.Grid"));   // [r-isi-2] the meshes under the fields
+            _meshEdges.Checked += (_, _) => Seek(_t);
+            _meshEdges.Unchecked += (_, _) => Seek(_t);
             rightSide.Children.Add(IconToggle(_follow, "I.Focus"));
             rightSide.Children.Add(IconToggle(_sample, "I.Probe"));   // [r-deger] the sample tool's pins
             rightSide.Children.Add(IconToggle(_details, "I.Info"));
@@ -909,6 +921,22 @@ namespace RobotWin.Studio.Analysis
             _heatPalette.SelectedIndex = 0;
             _heatPalette.SelectionChanged += (_, _) => _thermalMap.Palette = (ThermalMap.MapPalette)Math.Max(0, _heatPalette.SelectedIndex);
             heatBar.Children.Add(_heatPalette);
+            // [r-isi-2] the map's film over the recording
+            var heatFilm = new Button { Content = Shell.Lang.T("Film"), Margin = new Thickness(6, 0, 0, 0), Padding = new Thickness(10, 2, 10, 2), ToolTip = Shell.Lang.T("Isı haritasının filmi: kayıt boyunca ısınıp soğuması, sabit ölçekle (GIF ya da MP4)") };
+            var filmMenu = new ContextMenu();
+            foreach (var (text, kind) in new[] { ("Hareketli GIF…", FilmKind.Gif), ("Video (MP4)…", FilmKind.Mp4) })
+            {
+                var mi = new MenuItem { Header = Shell.Lang.T(text) };
+                mi.Click += (_, _) => _ = ExportHeatFilm(kind);
+                filmMenu.Items.Add(mi);
+            }
+
+            heatFilm.Click += (_, _) =>
+            {
+                filmMenu.PlacementTarget = heatFilm;
+                filmMenu.IsOpen = true;
+            };
+            heatBar.Children.Add(heatFilm);
             DockPanel.SetDock(heatBar, Dock.Top);
             heatLeft.Children.Add(heatBar);
             heatLeft.Children.Add(new Border { Background = Res("B.Base"), Child = _thermalMap, Margin = new Thickness(0, 6, 0, 0) });
@@ -1265,11 +1293,17 @@ namespace RobotWin.Studio.Analysis
             _scene.CableColor = _mode.SelectedIndex == 4 ? CableCurrentColor(i, legend) : null;
             ThermalCamera(_mode.SelectedIndex == 3, i, t, legend);   // [thermal] the models themselves coloured like a thermal camera
             if (_forces.IsChecked == true) ForceOverlay(overlay, i, t + t0, legend);
+            ContactsOverlay(overlay, i, legend);   // [r-cesit-2] where the bodies touch, the hits between frames (Analysis/RenderWindow.Contacts.cs)
+            RadioOverlay(overlay, i, legend);   // [r-cesit-2] the radio links by their loss (Analysis/RenderWindow.Radio.cs)
+            WorkspaceOverlay(overlay, legend);   // [r-cesit-2] where each arm can reach (Analysis/RenderWindow.Workspace.cs)
             TrailsOverlay(overlay, i, legend);   // [r-cesit] the bodies' paths so far
             ShowCameras(i);   // [r-kamera] the camera sensors' pictures at this moment
             SensorsOverlay(overlay, i, t + t0);   // [r-sensor] LiDAR points, line spots, every reading
             if (_air.IsChecked == true) AirOverlay(overlay, t, legend);
             FlowOverlay(overlay, i, t, legend);   // [r-akiskan] streamlines, a section, the liquid's pressure on the parts (Analysis/RenderWindow.Flow.cs)
+            FieldOverlay(overlay, i, t, legend, hidden);   // [r-esdeger] the parts' temperature, stress or the vapour on a section and as an iso-surface
+            MeshOverlay(overlay, i, t, legend);   // [r-isi-2] the finite elements, the heat cells, the air's lattice
+            VapourScale();   // [r-esdeger] the vapour density on the window's one scale
             _scene.SetHidden(hidden);
             _scene.ShowPlayback(overlay);
             if (_follow.IsChecked == true)

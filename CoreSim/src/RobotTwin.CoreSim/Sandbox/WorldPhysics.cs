@@ -713,6 +713,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 TakeForces("sıvı itişi", EnergyAccount.Fluid);
                 t1 = Lap(ref Times.Liquids, t1);
                 Scene.Step(Step);
+                if (KeepImpacts) KeepImpactPeaks();   // [r-cesit-2] a render's impacts between its samples (Sandbox/WorldPhysics.Impacts.cs)
                 BookPushes();   // [cf-enerji-defteri] what those forces, the air and the drives did on the bodies over the step
                 MarkForces();
                 t1 = Lap(ref Times.Bodies, t1);

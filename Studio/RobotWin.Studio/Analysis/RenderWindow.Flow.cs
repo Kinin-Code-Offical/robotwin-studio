@@ -26,12 +26,12 @@ namespace RobotWin.Studio.Analysis
         private readonly CheckBox _section = new CheckBox { IsChecked = false, ToolTip = "Kesit: akışın içinden geçen bir düzlemde hız haritası (yalnız akışkanın içi renkli); düzlemi ve yerini görünümün altındaki kart seçer" };
         // [r-kesit] which plane through the 3D flow and where: along the flow (vertical), across it, level, or all three
         private readonly ComboBox _sectionPlane = new ComboBox { MinWidth = 150, ToolTip = "Kesitin düzlemi" };
-        private readonly ComboBox _sectionWhat = new ComboBox { MinWidth = 110, ToolTip = "Kesitte ne gösterilsin: hız, basınç ya da girdap" };   // [d3-9]
+        private readonly ComboBox _sectionWhat = new ComboBox { MinWidth = 110, ToolTip = "Kesitte ne gösterilsin: akışın hızı, basıncı ya da girdabı; parçaların sıcaklığı, gerilmesi ya da buharın yoğunluğu" };   // [d3-9] [r-esdeger]
         private readonly Slider _sectionAt = new Slider { Minimum = 0, Maximum = 100, Value = 50, Width = 150, VerticalAlignment = VerticalAlignment.Center, ToolTip = "Kesitin yeri: akış kutusunun bir yanından öbür yanına (%)" };
         private readonly Border _sectionCard = new Border { Visibility = Visibility.Collapsed, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(8, 8, 8, 30), Padding = new Thickness(8, 6, 8, 6) };
         private readonly Dictionary<(int Frame, bool Lines, bool Cut, int Plane, int At, int What), (Model3DGroup Model, string Legend)> _flowCache = new Dictionary<(int, bool, bool, int, int, int), (Model3DGroup, string)>();
 
-        private static readonly string[] SectionPlanes = { "Boyuna (akış yönünde, dikey)", "Enine (akışa dik)", "Yatay", "Üçü birden" };
+        private static readonly string[] SectionPlanes = { "Boyuna (akış yönünde, dikey)", "Enine (akışa dik)", "Yatay", "Üçü birden", "Düzlem yok" };
 
         /// <summary>[r-kesit] The section's card in the view's corner: its plane and its place, shown while the section is on.</summary>
         private void AttachSectionCard(Grid view)
@@ -39,7 +39,7 @@ namespace RobotWin.Studio.Analysis
             foreach (var p in SectionPlanes) _sectionPlane.Items.Add(p);
             _sectionPlane.SelectedIndex = 0;
             _sectionPlane.SelectionChanged += (_, _) => Seek(_t);
-            foreach (var w in new[] { "Hız", "Basınç", "Girdap" }) _sectionWhat.Items.Add(RobotWin.Studio.Shell.Lang.T(w));
+            foreach (var w in new[] { "Hız", "Basınç", "Girdap", "Sıcaklık", "Gerilme", "Buhar yoğunluğu" }) _sectionWhat.Items.Add(RobotWin.Studio.Shell.Lang.T(w));
             _sectionWhat.SelectedIndex = 0;
             _sectionWhat.SelectionChanged += (_, _) => Seek(_t);
             _sectionAt.ValueChanged += (_, _) => Seek(_t);
@@ -51,6 +51,7 @@ namespace RobotWin.Studio.Analysis
             row.Children.Add(new Border { Width = 10 });
             row.Children.Add(_sectionAt);
             row.Children.Add(RobotWin.Studio.Theme.SliderInput.Create(_sectionAt, "0", "%"));
+            AttachIsoControls(row);   // [r-esdeger] Analysis/RenderWindow.Fields.cs
             _sectionCard.Background = new SolidColorBrush(Color.FromArgb(0xD0, 0x10, 0x10, 0x14));
             _sectionCard.Child = row;
             view.Children.Add(_sectionCard);
@@ -62,7 +63,7 @@ namespace RobotWin.Studio.Analysis
         public void SetSection(int plane, double at, int what = 0)
         {
             _sectionPlane.SelectedIndex = Math.Max(0, Math.Min(SectionPlanes.Length - 1, plane));
-            _sectionWhat.SelectedIndex = Math.Max(0, Math.Min(2, what));   // [d3-9] 0 speed, 1 pressure, 2 vorticity
+            _sectionWhat.SelectedIndex = Math.Max(0, Math.Min(5, what));   // [d3-9] 0 speed, 1 pressure, 2 vorticity; [r-esdeger] 3 temperature, 4 stress, 5 vapour
             _sectionAt.Value = Math.Max(0, Math.Min(100, at * 100));
         }
         private AnalysisResult? _flowCacheOf;
@@ -156,7 +157,7 @@ namespace RobotWin.Studio.Analysis
                     }
                 }
 
-                if (cut)
+                if (cut && what < FieldTemperature)
                 {
                     // [r-kesit] the flow's box: its corner and its three sides (along, up, across); the chosen plane at the chosen place
                     var corner = origin - depth * 0.5;

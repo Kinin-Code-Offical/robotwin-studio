@@ -527,6 +527,47 @@ namespace RobotTwin.CoreSim.Analysis
 
     /// <summary>
     /// [render] How the liquids pressed on the parts over the recording, frame by frame (each frame the cells of the parts'
+    /// [r-cesit-2] Where the bodies touched over the recording: each frame's contacts (the strongest, between which two bodies,
+    /// where, the force on the first) and each body's hardest impact since the frame before (its force and where; a hit
+    /// shorter than a frame is kept).
+    /// </summary>
+    public sealed class ContactTrack
+    {
+        public readonly struct Touch
+        {
+            public Touch(string a, string b, Vec3 point, Vec3 force, float impact)
+            {
+                A = a;
+                B = b;
+                Point = point;
+                Force = force;
+                Impact = impact;
+            }
+
+            /// <summary>The body (its id; a part's own when it is one body).</summary>
+            public string A { get; }
+
+            /// <summary>The other body, or "" for the ground.</summary>
+            public string B { get; }
+
+            public Vec3 Point { get; }
+
+            /// <summary>The force on <see cref="A"/> (N, world); zero on an impact's entry.</summary>
+            public Vec3 Force { get; }
+
+            /// <summary>An impact's peak force (N) since the frame before, 0 for a contact.</summary>
+            public float Impact { get; }
+        }
+
+        public List<double> Times { get; } = new List<double>();
+        public List<Touch[]> Frames { get; } = new List<Touch[]>();
+
+        /// <summary>The hardest touch of the recording (N): a contact's force or an impact's peak.</summary>
+        public double Peak => Frames.SelectMany(f => f).Select(t => Math.Max(t.Force.Length, t.Impact)).DefaultIfEmpty(0).Max();
+    }
+
+    /// <summary>
+    /// [render] How the liquids pressed on the parts over the recording, frame by frame (each frame's patches of the parts'
     /// surfaces they pressed on: the object, place, outward normal, pressure and the cell's area), what the render colours a
     /// wetted surface with.
     /// </summary>
@@ -732,6 +773,9 @@ namespace RobotTwin.CoreSim.Analysis
         /// <summary>[render] How the liquids pressed on the parts, frame by frame (null when no liquid pressed on any).</summary>
         public PressureTrack? Pressure { get; set; }
 
+        /// <summary>[r-cesit-2] Where the bodies touched, frame by frame, and the hardest hits between frames (null: none recorded).</summary>
+        public ContactTrack? Contacts { get; set; }
+
         /// <summary>[render] Cable ropes as simulated, for the replay.</summary>
         public List<CableTrack> Cables { get; } = new List<CableTrack>();
         public List<string> Log { get; } = new List<string>();
@@ -867,6 +911,12 @@ namespace RobotTwin.CoreSim.Analysis
                 {
                     using var s = zip.CreateEntry("pressure.bin", CompressionLevel.Optimal).Open();
                     WritePressure(s, Pressure);
+                }
+
+                if (Contacts != null)
+                {
+                    using var s = zip.CreateEntry("contacts.bin", CompressionLevel.Optimal).Open();
+                    WriteContacts(s, Contacts);
                 }
 
                 for (int i = 0; i < Cables.Count; i++)
@@ -1050,6 +1100,7 @@ namespace RobotTwin.CoreSim.Analysis
             Binary(zip, "vapour.bin", rd => r.Vapour = ReadVapour(rd));
             Binary(zip, "condensate.bin", rd => { if (r.Vapour != null) ReadCondensate(rd, r.Vapour); });
             Binary(zip, "pressure.bin", rd => r.Pressure = ReadPressure(rd));
+            Binary(zip, "contacts.bin", rd => r.Contacts = ReadContacts(rd));
             for (int i = 0; zip.GetEntry($"cables/{i}.bin") != null; i++) Binary(zip, $"cables/{i}.bin", rd => r.Cables.Add(ReadCable(rd)));
             for (int i = 0; zip.GetEntry($"air/{i}.bin") != null; i++)
                 Binary(zip, $"air/{i}.bin", rd =>
@@ -1528,6 +1579,59 @@ namespace RobotTwin.CoreSim.Analysis
                     var at = new Vec3(r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
                     var normal = new Vec3(r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
                     f[k] = new PressureTrack.Patch(id, at, normal, r.ReadSingle(), r.ReadSingle());
+                }
+
+                x.Frames.Add(f);
+            }
+
+            return x;
+        }
+
+        private static void WriteContacts(Stream s, ContactTrack x)
+        {
+            using var w = new BinaryWriter(s, Encoding.UTF8, true);
+            w.Write(1);   // version
+            w.Write(x.Frames.Count);
+            for (int i = 0; i < x.Frames.Count; i++)
+            {
+                w.Write(x.Times[i]);
+                var f = x.Frames[i];
+                var ids = f.Select(t => t.A).Concat(f.Select(t => t.B)).Distinct().ToList();
+                w.Write(ids.Count);
+                foreach (var id in ids) w.Write(id);
+                w.Write(f.Length);
+                foreach (var t in f)
+                {
+                    w.Write((short)ids.IndexOf(t.A));
+                    w.Write((short)ids.IndexOf(t.B));
+                    w.Write((float)t.Point.X);
+                    w.Write((float)t.Point.Y);
+                    w.Write((float)t.Point.Z);
+                    w.Write((float)t.Force.X);
+                    w.Write((float)t.Force.Y);
+                    w.Write((float)t.Force.Z);
+                    w.Write(t.Impact);
+                }
+            }
+        }
+
+        private static ContactTrack? ReadContacts(BinaryReader r)
+        {
+            if (r.ReadInt32() != 1) return null;
+            var x = new ContactTrack();
+            int n = r.ReadInt32();
+            for (int i = 0; i < n; i++)
+            {
+                x.Times.Add(r.ReadDouble());
+                var ids = new string[r.ReadInt32()];
+                for (int k = 0; k < ids.Length; k++) ids[k] = r.ReadString();
+                var f = new ContactTrack.Touch[r.ReadInt32()];
+                for (int k = 0; k < f.Length; k++)
+                {
+                    string a = ids[r.ReadInt16()], b = ids[r.ReadInt16()];
+                    var at = new Vec3(r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
+                    var force = new Vec3(r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
+                    f[k] = new ContactTrack.Touch(a, b, at, force, r.ReadSingle());
                 }
 
                 x.Frames.Add(f);

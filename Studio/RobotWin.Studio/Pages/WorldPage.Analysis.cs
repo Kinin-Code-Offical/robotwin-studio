@@ -163,7 +163,23 @@ namespace RobotWin.Studio.Pages
                 w.SetSection(int.TryParse(part[0], out int pl) ? pl : 0,
                     part.Length > 1 && double.TryParse(part[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double pv) ? pv : 0.5,
                     part.Length > 2 && int.TryParse(part[2], out int wv) ? wv : 0);
-            }   // [e-render-hiz] the air flow on where it would start off
+            }
+
+            int hb = Array.IndexOf(args, "--render-heat-box");   // [r-isi-2] --render-heat-box fx0:fy0:fx1:fy1, the heat map's region box
+            void HeatBox()
+            {
+                if (hb < 0 || hb + 1 >= args.Length) return;
+                var q = args[hb + 1].Split(':').Select(x => double.TryParse(x, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double d) ? d : 0).ToArray();
+                if (q.Length == 4) w.SetHeatBox(q[0], q[1], q[2], q[3]);
+            }
+
+            if (args.Contains("--render-mesh")) w.SetMeshEdges(true);
+            if (args.Contains("--render-contacts")) w.SetContacts(true);   // [r-cesit-2] where the bodies touch
+            if (args.Contains("--render-radio")) w.SetRadioLinks(true);   // [r-cesit-2] the radio links
+            if (args.Contains("--render-workspace")) w.SetWorkspace(true);   // [r-cesit-2] the arms' workspaces   // [r-isi-2] the meshes under the fields
+            int iso = Array.IndexOf(args, "--render-iso");   // [r-esdeger] --render-iso <0…1 of the scale>: the field's iso-surface
+            if (iso >= 0 && iso + 1 < args.Length && double.TryParse(args[iso + 1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double isoAt))
+                w.SetIso(true, isoAt);   // [e-render-hiz] the air flow on where it would start off
             int at = Array.IndexOf(args, "--render-at");
             double seek = at >= 0 && at + 1 < args.Length && double.TryParse(args[at + 1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double sv) ? sv : secs / 2;
             int sf = Array.IndexOf(args, "--render-field");   // [r-cesit-2] --render-field 1: the fatigue damage (0 stress, 2… a mode)
@@ -210,9 +226,11 @@ namespace RobotWin.Studio.Pages
 
             // [r-disari] --render-export file.gif|file.mp4|file.png: the recording as a GIF or a PNG sequence, as the menu makes them
             int ei = Array.IndexOf(args, "--render-export");
+            int hf = Array.IndexOf(args, "--render-heat-film");   // [r-isi-2] --render-heat-film file.gif|file.mp4: the heat map's film
             void Export()
             {
                 if (ei >= 0 && ei + 1 < args.Length) _ = w.ExportForSnapshot(args[ei + 1]);
+                if (hf >= 0 && hf + 1 < args.Length) _ = w.HeatFilmForSnapshot(args[hf + 1]);
             }
 
             if (args.Contains("--render-choice"))   // [r-yukleme] the first render's choice card, nothing rendered
@@ -252,6 +270,7 @@ namespace RobotWin.Studio.Pages
                 Pins();
                 Charts();
                 Tab();
+                HeatBox();
                 Export();
                 if (si >= 0 && si + 1 < args.Length) w.SaveResult(args[si + 1]);   // keep the result to replay or inspect
             }, System.Threading.Tasks.TaskScheduler.FromCurrentSynchronizationContext());

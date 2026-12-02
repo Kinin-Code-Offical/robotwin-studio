@@ -30,6 +30,7 @@ namespace RobotWin.Studio.Analysis
             Mp4
         }
         private FrameworkElement? _viewForExport;
+        private FrameworkElement? _captureTarget;   // [r-isi-2] another view to film (the heat map), else the 3D view
         private bool _exporting;
 
         /// <summary>The picture menu on the button beside the files.</summary>
@@ -59,7 +60,7 @@ namespace RobotWin.Studio.Analysis
         /// <summary>The view as drawn now, at its pixels (scaled down to at most <paramref name="maxWidth"/> wide).</summary>
         private BitmapSource CaptureView(int maxWidth = int.MaxValue)
         {
-            var v = _viewForExport!;
+            var v = _captureTarget ?? _viewForExport!;
             // the picture is the result, not the window: the scale's own controls and the mouse hint stay out of it
             var controls = _scaleControls.Visibility;
             _scaleControls.Visibility = Visibility.Collapsed;
@@ -231,6 +232,39 @@ namespace RobotWin.Studio.Analysis
                 _export.IsEnabled = _result != null;
                 Seek(back);
                 if (wasPlaying) TogglePlay();
+            }
+        }
+
+        /// <summary>
+        /// [r-isi-2] The heat map's film: the map of the part chosen in the Heat tab as it warms and cools over the recording
+        /// (its scale fixed for the whole run, its hot and cold points and its line), as a GIF or an MP4.
+        /// </summary>
+        private async Task ExportHeatFilm(FilmKind kind)
+        {
+            ShowTab("Isı");
+            UpdateLayout();
+            _captureTarget = _thermalMap;
+            try
+            {
+                await ExportFrames(kind);
+            }
+            finally
+            {
+                _captureTarget = null;
+            }
+        }
+
+        /// <summary>[r-isi-2] The heat map's film to a path (.gif or .mp4), for snapshots and scripts (--render-heat-film).</summary>
+        public async Task HeatFilmForSnapshot(string path)
+        {
+            _exportTarget = path;
+            try
+            {
+                await ExportHeatFilm(path.EndsWith(".mp4", StringComparison.OrdinalIgnoreCase) ? FilmKind.Mp4 : FilmKind.Gif);
+            }
+            finally
+            {
+                _exportTarget = null;
             }
         }
 

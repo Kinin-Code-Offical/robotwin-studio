@@ -2669,6 +2669,13 @@ namespace RobotWin.Studio.Pages
             template = SenseSnapshotTemplate(template);   // [sense] "id:studio:sensors…" view modes
             template = ParseTerrainSnapshot(template); // [terrain] "+arazi", "+boya", "+yakın"
             string? selectFirst = null;
+            if (template == "heat-fin")
+            {
+                // [r-esdeger] --fault heat-fin: a heated steel block and the aluminium fin it warms, its field inside it
+                _main.NewWorld(HeatFinWorld());
+                template = null;
+            }
+
             if (template == "regions")
             {
                 // [mesh-bolge] --fault regions [--simulate 1]: a lidded box on its 0.2 mm polypropylene band, the box held

@@ -167,6 +167,11 @@ namespace RobotWin.Studio.Analysis
 
         public string Title => _title;
 
+        /// <summary>[r-esdeger] Whether a scale was shown in this frame so far, and its palette (a section on the same field takes it).</summary>
+        public bool Shown => _wanted;
+
+        public Func<double, Color> Palette => _palette;
+
         public double Low => _low;
 
         public double High => _high;

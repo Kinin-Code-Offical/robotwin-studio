@@ -536,10 +536,16 @@ namespace RobotWin.Studio.Analysis
             }
 
             string Runtime(PowerRow p) => !p.Battery ? "–" : double.IsPositiveInfinity(p.RuntimeS) ? "∞" : p.RuntimeS > 3600 ? N(p.RuntimeS / 3600, "0.#") + " " + Lang.T("saat") : N(p.RuntimeS / 60, "0.#") + " " + Lang.T("dk");
-            var table = Table(new[] { "Parça", "Ortalama (W)", "Tepe (W)", "Enerji (J)", "Şarj (başta → sonda)", "Bu tüketimle dayanır" },
-                new double[] { 200, 100, 90, 90, 160, 160 },
-                rows.Select(p => new[] { Friendly(p.Name), N(p.MeanW, "0.###"), N(p.PeakW, "0.###"), N(p.EnergyJ, "0.###"), p.Battery ? Lang.Percent(p.SocStart * 100, "0.0") + " → " + Lang.Percent(p.SocEnd * 100, "0.0") : "–", Runtime(p) }).ToList(), Show);
-            return Split(table, plot, "Güç gerilim × akımdan; pilin süresi koşudaki ortalama tüketimle, şarjın düşüşünden.");
+            // [r-cesit-2] a battery's warming, and the circuit's efficiency over the run
+            string Warm(PowerRow p) => !p.Battery || !double.IsFinite(p.TempStart) ? "–" : N(p.TempStart, "0.0") + " → " + N(p.TempEnd, "0.0") + " °C" + (p.TempPeak > p.TempEnd + 0.05 ? " (" + Lang.T("en çok") + " " + N(p.TempPeak, "0.0") + ")" : string.Empty);
+            var table = Table(new[] { "Parça", "Ortalama (W)", "Tepe (W)", "Enerji (J)", "Şarj (başta → sonda)", "Bu tüketimle dayanır", "Sıcaklık (başta → sonda)" },
+                new double[] { 200, 100, 90, 90, 160, 160, 190 },
+                rows.Select(p => new[] { Friendly(p.Name), N(p.MeanW, "0.###"), N(p.PeakW, "0.###"), N(p.EnergyJ, "0.###"), p.Battery ? Lang.Percent(p.SocStart * 100, "0.0") + " → " + Lang.Percent(p.SocEnd * 100, "0.0") : "–", Runtime(p), Warm(p) }).ToList(), Show);
+            var energy = RenderReports.Energy(r);
+            string note = "Güç gerilim × akımdan; pilin süresi koşudaki ortalama tüketimle, şarjın düşüşünden.";
+            if (double.IsFinite(energy.Efficiency))
+                note = Lang.T("Devrenin verimi") + ": " + Lang.Percent(energy.Efficiency * 100, "0.#") + " (" + Lang.T("sürücülerin işi") + " " + N(energy.JointWorkJ, "0.###") + " J / " + Lang.T("pillerin verdiği") + " " + N(energy.BatteryOutJ, "0.###") + " J; " + Lang.T("kalanı parçalarda, kablolarda ve pillerin kendisinde ısı") + "). " + Lang.T(note);
+            return Split(table, plot, note);
         }
 
         // ================================================================ the trails in the replay

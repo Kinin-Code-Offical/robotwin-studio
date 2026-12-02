@@ -114,6 +114,17 @@ namespace RobotWin.Studio.Render
             m = mirror.Items.Single().Material;
             check("ölçülmüş pürüzlülük ve metallik", Math.Abs(m.Roughness - 0.38f) < 1e-4 && m.Metallic == 1, $"pürüzlülük {m.Roughness:0.00}, metallik {m.Metallic:0.00}");
 
+            // [r-esdeger] The iso-surface of a ball's field |p| at 0.5 lies on the sphere of radius 0.5 (to within a lattice
+            // cell), and a tetrahedron's field at its centre is the mean of its corners'.
+            var sphere = RobotWin.Studio.Analysis.RenderWindow.IsoSurface(q => q.Length, new RobotTwin.CoreSim.Mechanics.Vec3(-1, -1, -1), new RobotTwin.CoreSim.Mechanics.Vec3(1, 1, 1), 0.5);
+            double worst = sphere.Positions.Count == 0 ? double.NaN : sphere.Positions.Max(q => Math.Abs(((Vector3D)q).Length - 0.5));
+            var tet = new RobotTwin.CoreSim.Analysis.StressResult { Method = "tet", Order = 1, Nodes = new float[] { 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1 }, Elements = new[] { 0, 1, 2, 3 } };
+            var index = new RobotWin.Studio.Analysis.RenderWindow.TetIndex(tet);
+            double mid = index.At(new RobotTwin.CoreSim.Mechanics.Vec3(0.25, 0.25, 0.25), new float[] { 10, 20, 30, 40 });
+            double outside = index.At(new RobotTwin.CoreSim.Mechanics.Vec3(0.6, 0.6, 0.6), new float[] { 10, 20, 30, 40 });
+            check("eş değer yüzeyi ve dört yüzlü alanı", sphere.TriangleIndices.Count > 300 && worst < 2.0 / 48 && Math.Abs(mid - 25) < 1e-9 && double.IsNaN(outside),
+                $"{sphere.TriangleIndices.Count / 3} üçgen, küreden en çok {worst:0.0000} sapma; dört yüzlünün ortası {mid:0.##}, dışı {outside}");
+
             // Lights: the sun, a lamp moved with its group, a spot's cone.
             var lights = new Model3DGroup();
             lights.Children.Add(new DirectionalLight(Colors.White, new Vector3D(0, 0, -1)));

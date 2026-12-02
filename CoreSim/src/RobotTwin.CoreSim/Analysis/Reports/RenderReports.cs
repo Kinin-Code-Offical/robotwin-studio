@@ -71,6 +71,13 @@ namespace RobotTwin.CoreSim.Analysis.Reports
 
         /// <summary>A battery's time to empty at the run's average drain (s); ∞ when it did not drain.</summary>
         public double RuntimeS { get; set; } = double.PositiveInfinity;
+
+        /// <summary>[r-cesit-2] A battery's temperature at the start, the end and its highest (°C; NaN when not recorded).</summary>
+        public double TempStart { get; set; } = double.NaN;
+
+        public double TempEnd { get; set; } = double.NaN;
+
+        public double TempPeak { get; set; } = double.NaN;
     }
 
     public sealed class EnergySummary
@@ -79,6 +86,12 @@ namespace RobotTwin.CoreSim.Analysis.Reports
         public double PotentialChange { get; set; }
         public double MechanicalChange { get; set; }
         public double BatteryOutJ { get; set; }
+
+        /// <summary>
+        /// [r-cesit-2] The circuit's efficiency: the drives' work over the energy the batteries gave (0 … 1; NaN when they
+        /// gave none). The rest went to heat in the parts, the wires and the batteries themselves.
+        /// </summary>
+        public double Efficiency => BatteryOutJ > 1e-9 ? Math.Min(1, JointWorkJ / BatteryOutJ) : double.NaN;
         public double JointWorkJ { get; set; }
         public double DeviceHeatJ { get; set; }
 
@@ -375,6 +388,18 @@ namespace RobotTwin.CoreSim.Analysis.Reports
                     row.SocEnd = soc[soc.Count - 1];
                     double drop = row.SocStart - row.SocEnd;
                     if (drop > 1e-9 && span > 0) row.RuntimeS = row.SocStart / (drop / span);
+                }
+
+                // [r-cesit-2] a battery warms by its own losses (its cells' resistance): its part's temperature over the run
+                if (row.Battery && s.Find("pose/" + dev.Split('/')[0] + "/temp") is { } temp && temp.Count > 0)
+                {
+                    var finite = temp.ToArray().Where(double.IsFinite).ToArray();
+                    if (finite.Length > 0)
+                    {
+                        row.TempStart = finite[0];
+                        row.TempEnd = finite[finite.Length - 1];
+                        row.TempPeak = finite.Max();
+                    }
                 }
 
                 rows.Add(row);

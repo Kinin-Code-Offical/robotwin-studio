@@ -16,6 +16,26 @@ namespace RobotWin.Studio.Pages
     /// </summary>
     public partial class WorldPage
     {
+        /// <summary>
+        /// [r-esdeger] A snapshot's world: a 30 mm steel block giving off 200 W holds a 150 × 30 × 3 mm aluminium fin, so the
+        /// physics solves the temperature inside the fin cell by cell (a section and an iso-surface show it).
+        /// </summary>
+        private static RobotTwin.CoreSim.Sandbox.WorldDocument HeatFinWorld()
+        {
+            var w = new RobotTwin.CoreSim.Sandbox.WorldDocument { Title = "Isı kanadı" };
+            w.Environment.AmbientC = 20;
+            const double h = 0.05, t = 0.003;
+            var block = w.AddBody("box", 0.03, 0.03, 0.03, new RobotTwin.CoreSim.Sandbox.WorldPose { X = -0.015, Z = h - 0.0135 }, "ÇELİK");
+            block.Name = "Isıtıcı blok";
+            block.IsStatic = true;
+            block.Parameters["heat.w"] = "200";
+            var fin = w.AddBody("box", 0.15, 0.03, t, new RobotTwin.CoreSim.Sandbox.WorldPose { X = 0.075, Z = h }, "ALÜMİNYUM");
+            fin.Name = "Alüminyum kanat";
+            fin.IsStatic = true;
+            w.Joints.Add(new RobotTwin.CoreSim.Sandbox.WorldJoint { Id = "held", Kind = RobotTwin.CoreSim.Sandbox.WorldJointKind.Fixed, ObjectA = fin.Id, ObjectB = block.Id, AnchorX = 0, AnchorZ = h + t / 2 });
+            return w;
+        }
+
         private TextBlock? _heatSourceLive;
         private string? _heatSourceId;
 

@@ -84,6 +84,23 @@ namespace RobotWin.Studio.World
             }
         }
 
+        /// <summary>
+        /// [r-esdeger] The density view on a shared colour scale (the render window's): a puff's vapour density (kg/m³ over
+        /// the room's) to its colour, in place of its liquid's own colour and the legend; null keeps those.
+        /// </summary>
+        public Func<double, Color>? VapourDensityColour
+        {
+            get => _vapourDensityColour;
+            set
+            {
+                if (_vapourDensityColour == value) return;
+                _vapourDensityColour = value;
+                if (_showVapourDensity) VapourFrame(true);
+            }
+        }
+
+        private Func<double, Color>? _vapourDensityColour;
+
         /// <summary>[vapour] The colour of a liquid's vapour in the density view.</summary>
         private static Color VapourColour(string species) => species switch
         {
@@ -157,7 +174,7 @@ namespace RobotWin.Studio.World
                         double share = p.Vapour / saturated;   // over the room's own, as a share of what saturates it
                         if (share < 0.01) continue;
                         alpha = Math.Min(0.35, 0.04 + 0.08 * Math.Log(1 + share));   // on a log scale: boiling water's steam is 35 times what saturates the room
-                        colour = VapourColour(p.Species);
+                        colour = _vapourDensityColour?.Invoke(p.Vapour) ?? VapourColour(p.Species);   // [r-esdeger] the shared scale's colour
                         densest[p.Species] = Math.Max(densest.TryGetValue(p.Species, out double d) ? d : 0, p.Vapour);
                     }
                     else
@@ -198,6 +215,7 @@ namespace RobotWin.Studio.World
                     _view.Children.Add(_vapourVisual);
                 }
 
+                if (_vapourDensityColour != null) densest.Clear();   // [r-esdeger] the shared scale says it: no legend of its own
                 VapourLegend(densest);
             }
         }

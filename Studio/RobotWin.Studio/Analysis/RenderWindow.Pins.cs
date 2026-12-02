@@ -145,7 +145,7 @@ namespace RobotWin.Studio.Analysis
             _pins.Remove(pin);
             _pinLayer.Children.Remove(pin.Dot);
             _pinLayer.Children.Remove(pin.Label);
-            if (_pins.Count == 0) FollowCamera(false);
+            if (_pins.Count == 0 && _hotPins.Count == 0) FollowCamera(false);
         }
 
         /// <summary>While pins are up their labels follow the view as it turns, pans or zooms.</summary>
@@ -160,7 +160,7 @@ namespace RobotWin.Studio.Analysis
         private void PlacePins(object? sender, EventArgs e)
         {
             if (!IsVisible) return;
-            foreach (var p in _pins)
+            foreach (var p in _pins.Concat(_hotPins))
             {
                 var (screen, visible) = p.Shown ? _scene.ToScreen(new Point3D(p.World.X, p.World.Y, p.World.Z)) : (default, false);
                 var show = visible ? Visibility.Visible : Visibility.Collapsed;

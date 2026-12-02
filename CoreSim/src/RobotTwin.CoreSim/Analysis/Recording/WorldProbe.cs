@@ -42,6 +42,13 @@ namespace RobotTwin.CoreSim.Analysis.Recording
         private readonly List<(int Node, Channel Channel)> _nodes = new List<(int, Channel)>();
         private readonly List<ContactSample> _contacts = new List<ContactSample>();
         private readonly Dictionary<SceneBody, Vec3> _contactForce = new Dictionary<SceneBody, Vec3>();
+
+        // [r-cesit-2] the contacts' frames: at most this many a frame (the strongest), a frame every so often (the impacts
+        // between frames kept by the physics, Sandbox/WorldPhysics.Impacts.cs)
+        private const int MostTouches = 64;
+        private double _contactEvery, _nextContactAt = double.NegativeInfinity;
+        private readonly List<(string BodyId, double Force, Vec3 Point)> _impacts = new List<(string, double, Vec3)>();
+        private readonly Dictionary<string, List<ContactTrack.Touch>> _restingTouches = new Dictionary<string, List<ContactTrack.Touch>>();
         private readonly HashSet<string> _loadBodies;
         private Channel? _ke, _pe, _et, _nc, _pc;
         private readonly Dictionary<string, Channel> _signals = new Dictionary<string, Channel>(StringComparer.Ordinal);
@@ -193,6 +200,57 @@ namespace RobotTwin.CoreSim.Analysis.Recording
             _ => key
         };
 
+        /// <summary>
+        /// [r-cesit-2] A frame of the contacts, every 1/1200 of the run (or every sample, when that is longer): the strongest
+        /// contacts of the last substep and each body's hardest impact since the frame before.
+        /// </summary>
+        private void RecordContacts(double t)
+        {
+            if (_runner.Physics is not { } physics || !_settings.RecordBodies) return;
+            if (_contactEvery <= 0)
+            {
+                _contactEvery = Math.Max(1.0 / Math.Max(1, _settings.OutputRate), _settings.Duration / 1200);
+                physics.KeepImpacts = true;
+            }
+
+            if (t < _nextContactAt - 1e-12) return;
+            _nextContactAt = t + _contactEvery;
+            _impacts.Clear();
+            physics.TakeImpactPeaks(_impacts);
+            var touches = new List<ContactTrack.Touch>();
+            var touching = new HashSet<string>();
+            foreach (var c in _contacts.OrderByDescending(c => c.ForceOnA.LengthSquared).Take(MostTouches))
+            {
+                touches.Add(new ContactTrack.Touch(c.A.Id, c.B?.Id ?? string.Empty, c.Point, c.ForceOnA, 0));
+                touching.Add(c.A.Id);
+            }
+
+            // a body at rest sleeps and its contacts are not solved: it still stands on them, as it did when it fell asleep
+            var scene = physics.Scene;
+            foreach (var b in scene.Bodies)
+            {
+                if (b.IsStatic) continue;
+                if (touching.Contains(b.Id))
+                {
+                    _restingTouches[b.Id] = touches.Where(x => x.A == b.Id).ToList();
+                }
+                else if (scene.IsSleeping(b) && _restingTouches.TryGetValue(b.Id, out var kept))
+                {
+                    touches.AddRange(kept);
+                }
+                else
+                {
+                    _restingTouches.Remove(b.Id);
+                }
+            }
+
+            foreach (var (id, force, point) in _impacts)
+                if (force > 0) touches.Add(new ContactTrack.Touch(id, string.Empty, point, Vec3.Zero, (float)force));
+            var track = _result.Contacts ??= new ContactTrack();
+            track.Times.Add(t);
+            track.Frames.Add(touches.ToArray());
+        }
+
         /// <summary>Records one sample at the runner's current time.</summary>
         public void Sample()
         {
@@ -264,6 +322,7 @@ namespace RobotTwin.CoreSim.Analysis.Recording
                 _store.Set(_nc!, _contacts.Count);
                 _store.Set(_pc!, scene.PeakContactForce);
                 RecordLoads(scene, t);
+                RecordContacts(t);
             }
 
             SampleMachines();   // [analysis]

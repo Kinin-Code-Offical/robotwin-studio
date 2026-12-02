@@ -2618,8 +2618,10 @@ asamalar:
     ayrinti: 'Sahnede ısı kamerası kipinde her parçanın en sıcak noktası °C etiketiyle; ısı haritasında bölge kutusu (en düşük, en yüksek, ortalama); gerilme ve ısı alanlarının üstünde ağ kenarları (sonlu eleman ağı) ve hava kafesinin hücreleri; parçanın içinden kesit düzlemi (fiziğin parça içi sıcaklık alanıyla); sıvıda ve havada akış alanının kesitte renklenmesi; ısı haritasının zamanla filmi.'
     alan: Render
     oncelik: P2
-    durum: yapilacak
-    not: '0.11''den taşındı (2 Aralık): başlanmadı; 0.11 proje yapısı ve arayüz işleriyle doldu. Isı kamerasının etiketleri, kesit düzlemi ve ısı filmi render penceresinin türleri, r-cesit-2 ile birlikte.'
+    durum: bitti
+    tarih: 2026-12-02
+    kanit: Studio/RobotWin.Studio/Analysis/RenderWindow.Thermal.cs (HotSpots), Studio/RobotWin.Studio/Analysis/ThermalMap.cs (RegionStats), Studio/RobotWin.Studio/Analysis/RenderWindow.Fields.cs (FieldAt, MeshOverlay), Studio/RobotWin.Studio/Analysis/RenderWindow.Export.cs (ExportHeatFilm)
+    not: '0.11''den taşındı (2 Aralık): başlanmadı; 0.11 proje yapısı ve arayüz işleriyle doldu. Isı kamerasının etiketleri, kesit düzlemi ve ısı filmi render penceresinin türleri, r-cesit-2 ile birlikte. 2 Aralık: ısı kamerasında oda sıcaklığının yarım derece üstündeki en sıcak sekiz parçanın en sıcak noktası °C etiketiyle (kartın ve parçanın en sıcak hücresi, yekpare parçada üst ortası), görünüm döndükçe parçayla gider. Isı haritasında Shift ile sürüklenen bölge kutusu en düşük, en yüksek ve ortalama sıcaklığı yazar. Ağ kenarları simgesi gerilmesi çözülen parçanın sonlu eleman ağını (o anki şekliyle), parça içi ısı alanının hücrelerini ve hava kesitinde kafes hücrelerini çizer. Kesit sıcaklığı parçanın içinden fiziğin hücre alanıyla gösterir (kesilen parça kesit görünümündeki gibi kenara çekilir). Sıvı ve havada akış kesiti d3-9''da vardı. Isı haritasının filmi Film düğmesiyle GIF ya da MP4. Sınama dünyası --fault heat-fin: 200 W ısıtılan çelik blok ve alüminyum kanat; 40 s''de blok 95,4 °C, kanat en çok 28,3 °C.'
   - id: mesh-bolge
     baslik: 'Mesh bölgeleri: bir parçanın bir kısmı esnek'
     ayrinti: 'Esneklik bugün bütün gövdeye veriliyor ve kafes mesh''ten değil kutu boyutundan kuruluyor. Parça düzenleyicide yüzeyler seçilip bölge yapılacak; bölgeye esneklik, malzeme ve kalınlık verilecek, kalanı rijit kalacak. Fizik bölgeyi mesh''in kendi yüzeylerinden kurar (kabuk ya da katı eleman) ve rijit kısma bağlar. Canlı menteşe, katlanan kâğıt, kumaş ve 3B yazıcı maddelerinin temeli. 2 Aralık: model ve fizik yapıldı (Mechanics/MeshRegion.cs, Sandbox/WorldPhysics.MeshRegions.cs). Parça belgesinde ModelObject.Regions (yüz kümesi, esneklik, malzeme, kalınlık, sönüm); dünyaya modelin üçgenleri olarak gider (ModelOps.ToMeshModel). Fizik modeli bölgenin ayırdığı rijit parçalara böler (konumla birleştirilmiş köşeler, kesiklere kapak, hacimle kütle) ve iki parça arasındaki her bandı yüzlerinden ölçülen canlı menteşe olarak eğer. Kapağı düz açık kutu polipropilen bandında 8,976 mrad sarkar (M/k 8,981). API: region.list, region.set; hinge.list/get ve deneyin hinge: ölçüsü modelin bantlarını da alır; oynatma için regp/ kanalları. Kalan: parça düzenleyicide yüz seçme arayüzü ve modelin parçalarını çizmek (uygulama).'
@@ -2919,8 +2921,10 @@ asamalar:
     ayrinti: Sıcaklık, gerilme ve buhar yoğunluğu alanlarında bir kesit düzlemi ve eş değer (izo) yüzeyi; buhar yoğunluğunun da ortak renk ölçeğine bağlanması.
     alan: Render
     oncelik: P2
-    durum: yapilacak
-    not: '0.11''den taşındı (2 Aralık): başlanmadı; render türleriyle (r-cesit-2, r-isi-2) birlikte.'
+    durum: bitti
+    tarih: 2026-12-02
+    kanit: Studio/RobotWin.Studio/Analysis/RenderWindow.Fields.cs (FieldQuad, IsoSurface, TetIndex, VapourScale), Studio/RobotWin.Studio/World/WorldScene.Vapour.cs (VapourDensityColour), Studio/RobotWin.Studio/Render/RenderSelfTest.cs (eş değer yüzeyi)
+    not: '0.11''den taşındı (2 Aralık): başlanmadı; render türleriyle (r-cesit-2, r-isi-2) birlikte. 2 Aralık: kesit kartında Sıcaklık, Gerilme ve Buhar yoğunluğu; düzlem alanı taşıyan parçaların kutusundan geçer. Sıcaklık parçanın katı hücrelerinde, gerilme çözülen parçanın dört yüzlülerinde köşeler arasında, buhar yoğunluğu bulutlardan. Eş değer yüzeyi dört yüzlülerle yürüyen küplerle (marching tetrahedra) ölçeğin seçilen yüzdesinde, o değerin renginde yarı saydam. Renkler pencerenin tek ölçeğinde; buhar yoğunluğu görünümü de artık ortak ölçekte (kg/m³, ölçek çubuğunda). Çizim sınaması: |p| alanının 0,5 eş değer yüzeyi küreden en çok bir hücre sapar, dört yüzlünün ortası köşelerinin ortalaması.'
   - id: l8-l9
     baslik: Çapraz seçim ve Sorunlar her yerde
     ayrinti: Çapraz seçim Devre, PCB, Montaj ve Kod arasında çalışıyor; test dünyasındaki kart kopyalarına da ulaşmalı. Sorunlar paneli dünya, PLC, HMI ve parça hatalarını da saymalı.
@@ -2982,8 +2986,10 @@ asamalar:
     ayrinti: 'Temas noktalarının 3B''de gösterilmesi; temasların iki örnek arasındaki tepeyi de tutması; kuvvet kaplaması ve kuvvet akışı; kinematik çalışma alanı (kolun erişebildiği hacim); pilin ısınması ve devre verimi. Render''ın HTML raporu api-rapor''da (yazdırılınca PDF). 1 Aralık''ta raporlar API''den geliyor: analysis.report, Python sim.report(), MCP analysis_report. Yorulma hasarı 3B''de: gerilme görünümünün alan seçiminde Yorulma hasarı her düğümün Miner hasarını log ölçekte boyuyor, iğne okuyor. Radyo bağlantılarının görünümde çizimi (gönderen ile alan arasında, kaybına göre; kaydı var): e-render-fizik''ten.'
     alan: Render
     oncelik: P2
-    durum: yapilacak
-    not: '0.10''dan taşındı: temas noktaları, kuvvet kaplaması, çalışma alanı ve pilin ısınması render penceresinin türleri; r-isi-2 ile birlikte 0.11''in arayüz hedefiyle. 0.11''den taşındı (2 Aralık): başlanmadı; render penceresinin türleri r-isi-2 ile birlikte.'
+    durum: kismen
+    tarih: 2026-12-02
+    kanit: CoreSim/src/RobotTwin.CoreSim/Analysis/AnalysisResult.cs (ContactTrack), CoreSim/src/RobotTwin.CoreSim/Sandbox/WorldPhysics.Impacts.cs, Studio/RobotWin.Studio/Analysis/RenderWindow.Contacts.cs, RenderWindow.Radio.cs, RenderWindow.Workspace.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/ContactTrackTests.cs
+    not: '0.10''dan taşındı: temas noktaları, kuvvet kaplaması, çalışma alanı ve pilin ısınması render penceresinin türleri; r-isi-2 ile birlikte 0.11''in arayüz hedefiyle. 0.11''den taşındı (2 Aralık): başlanmadı; render penceresinin türleri r-isi-2 ile birlikte. 2 Aralık: temaslar 3B''de (render her karede en güçlü 64 temasın yerini, kuvvetini ve iki gövdesini kaydediyor; uyuyan gövdenin temasları taşınıyor), kareler arasındaki tepe (fizik her adımda gövde başına en sert darbeyi biriktiriyor, kırmızı halka), radyo bağlantıları görünümde (aynı kanaldaki düğümler arasında, son bir saniyedeki kayba göre yeşilden kırmızıya), kolların çalışma alanı (endüstriyel kolun altı ekseni ve servo zincirleri, yüksekliğe göre renkli bulut), pilin ısınması (Güç ve pil sekmesinde başta → sonda, en çok) ve devre verimi (sürücülerin işi / pillerin verdiği). ContactTrackTests: yere oturan çelik blok ağırlığı kadar itilir, inişi ağırlığının beş katından sert ve kareden kısa olsa da kayıtta, kayıt dosyaya yazılıp okunur. Kalan: kuvvet akışı (yükün eklemlerden geçişi).'
   - id: kumas-zar
     baslik: Kumaş ve zar modeli
     ayrinti: 'Plaka kafesinin hücreleri düzlem içinde rijit: düzlem içi uzama ve kayma, kendine çarpma yok. Kumaş ve zar için uzama, kayma ve eğilme sertlikleri ayrı (dokuma yönleriyle); kendine ve gövdelere çarpma, sürtünme, havayla etkileşim. Dalgalanan bir bayrak ve masaya dökülen bir örtüyle doğrulanır (d2-11).'
