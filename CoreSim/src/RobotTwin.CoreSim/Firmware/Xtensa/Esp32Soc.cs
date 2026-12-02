@@ -177,6 +177,20 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
 
         // ================================================================ the bus
 
+        /// <summary>
+        /// [d8-9] A byte of the chip's RAM for a debugger's view (data and instruction RAM, the RTC memories, the ROM's data),
+        /// read without touching anything; null elsewhere (the flash goes through the cache, the peripherals have side effects).
+        /// </summary>
+        public byte? Peek(uint a)
+        {
+            if (a >= DramBase && a < DramBase + DramSize) return _dram[a - DramBase];
+            if (a >= IramBase && a < IramBase + IramSize) return _iram[a - IramBase];
+            if (a >= RtcFastBase && a < RtcFastBase + RtcFastSize) return _rtcFast[a - RtcFastBase];
+            if (a >= RtcSlowBase && a < RtcSlowBase + RtcSlowSize) return _rtcSlow[a - RtcSlowBase];
+            if (a >= RomDataBase && a < RomDataEnd) return _romData[a - RomDataBase];
+            return null;
+        }
+
         private (byte[]? Memory, uint Offset) Resolve(uint a)
         {
             if (a >= DramBase && a < DramBase + DramSize) return (_dram, a - DramBase);

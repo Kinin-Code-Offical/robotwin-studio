@@ -3318,7 +3318,7 @@ asamalar:
     durum: kismen
     dis: '8.9'
     kanit: docs/kullanim/04-kod.md:189 (Yazmaçlar sekmesi); docs/gelistirici/YOL_HARITASI.md:188
-    not: '2 Aralık (Tester): ATmega328P''nin belleği: Kod sayfasında Bellek sekmesi (SRAM yığını işaretli, flash, EEPROM; değişen baytlar renkli; Pages/CodePage.Memory.cs) ve API''de firmware.memory ile firmware.registers (Firmware/AvrMemory.cs; ApiFirmwareMemoryTests). Kalan: ESP32, Pico ve STM32 için aynı panel.'
+    not: '2 Aralık (Tester): ATmega328P''nin belleği: Kod sayfasında Bellek sekmesi (SRAM yığını işaretli, flash, EEPROM; değişen baytlar renkli; Pages/CodePage.Memory.cs) ve API''de firmware.memory ile firmware.registers (Firmware/AvrMemory.cs; ApiFirmwareMemoryTests). ESP32 donanım uyumlu kipte API''den: iki çekirdeğin yazmaçları ve RAM''i (Esp32Soc.Peek: flaşa ve çevre birimlerine dokunmadan). Pico, STM32 ve ESP32''nin hızlı kipi çizimi bu bilgisayar için derlenmiş koşturuyor: bakılacak bir yongaları yok, API bunu söylüyor. Kalan: ESP32 donanım uyumlu kipin uygulamadaki paneli.'
   - id: d9-6
     baslik: Acil durdurma ve emniyet kilitlerinin simülasyonu
     ayrinti: Işık perdesi kolun SAFE girişini kesip emniyet duruşu yaptırıyor; acil durdurma butonu, emniyet rölesi ve kapı kilidi parçası yok (yeni parça).

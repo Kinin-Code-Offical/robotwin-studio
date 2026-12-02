@@ -54,5 +54,29 @@ namespace RobotTwin.CoreSim.Tests
             bad = JsonNode.Parse(s.Handle("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"firmware.memory\",\"params\":{\"space\":\"eeprom\",\"from\":1024}}"))!;
             Assert.NotNull(bad["error"]);
         }
+
+        /// <summary>An ESP32 in the hardware-compatible mode is read from its RAM; a peripheral or the flash is not touched.</summary>
+        [Fact]
+        public void AnEsp32ChipsRamIsReadAndItsPeripheralsAreLeftAlone()
+        {
+            var soc = new RobotTwin.CoreSim.Firmware.Xtensa.Esp32Soc();
+            uint at = RobotTwin.CoreSim.Firmware.Xtensa.Esp32Soc.DramBase + 0x100;
+            soc.Write8(at, 0x5A);
+            Assert.Equal((byte)0x5A, soc.Peek(at));
+            Assert.Equal((byte)0, soc.Peek(RobotTwin.CoreSim.Firmware.Xtensa.Esp32Soc.IramBase));
+            Assert.Null(soc.Peek(RobotTwin.CoreSim.Firmware.Xtensa.Esp32Soc.PeripheralBase + 0x40000));   // UART0: a read would take a byte
+            Assert.Null(soc.Peek(RobotTwin.CoreSim.Firmware.Xtensa.Esp32Soc.DromBase));   // the flash, through the cache
+        }
+
+        /// <summary>A board run as a sketch built for this computer (ESP32's fast mode, the Pico, the STM32 boards) has no chip to look into, and says so.</summary>
+        [Fact]
+        public void ABoardWithoutAnEmulatedChipSaysWhy()
+        {
+            using var s = new ApiSession();
+            Ok(s, "world.load", "{\"example\":\"esp32-quad\",\"firmware\":false}");
+            var r = JsonNode.Parse(s.Handle("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"firmware.memory\",\"params\":{}}"))!;
+            Assert.NotNull(r["error"]);
+            Assert.Contains("ATmega328P", (string)r["error"]!["message"]!);
+        }
     }
 }
