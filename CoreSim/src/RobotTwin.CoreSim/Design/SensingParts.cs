@@ -88,6 +88,8 @@ namespace RobotTwin.CoreSim.Design
                 P("framesize", "Kare boyutu", "VGA", "", "QQVGA", "QCIF", "HQVGA", "240X240", "QVGA", "CIF", "HVGA", "VGA", "SVGA", "XGA", "HD", "SXGA", "UXGA", "FHD"),
                 P("format", "Piksel biçimi", "RGB565", "", "RGB565", "GRAYSCALE", "JPEG", "YUV422", "RGB888"),
                 P("fov", "Yatay görüş açısı (0 = lens varsayılanı)", "0", "°"),
+                P("k1", "Lens bozulması k1 (eksi: fıçı, geniş açı)", "0"),   // [d11-8]
+                P("k2", "Lens bozulması k2", "0"),
                 P("fps", "Kare hızı sınırı (0 = sensörün en yükseği)", "0", "fps"),
                 P("quality", "JPEG kalitesi (0–63, düşük = iyi)", "12"),
                 P("host", "Bağlı ESP32 (nesne kimliği, boş = otomatik)", ""),

@@ -5,6 +5,7 @@ using System.Text.Json.Nodes;
 using RobotTwin.CoreSim.Analog.Devices;
 using RobotTwin.CoreSim.Mechanics;
 using RobotTwin.CoreSim.Sandbox;
+using RobotTwin.CoreSim.Sandbox.Sensing;
 
 namespace RobotTwin.CoreSim.Automation
 {
@@ -179,6 +180,11 @@ namespace RobotTwin.CoreSim.Automation
             Whole("width", 1, 640);
             Whole("height", 1, 480);
             if (J.Num(p, "fov_deg") is { } fov && (fov <= 0 || fov >= 180)) throw ApiException.BadParam("fov_deg", "must be above 0 and below 180 (°)");
+            Opt("k1", -1, 1);   // [d11-8] a lens's distortion
+            Opt("k2", -1, 1);
+            Opt("p1", -0.1, 0.1);
+            Opt("p2", -0.1, 0.1);
+            Opt("exposure_ms", 0, 1000);
             Opt("vfov_deg", 0, 180);
             Opt("origin_lat", -90, 90);
             Opt("origin_lon", -180, 180);
@@ -684,15 +690,48 @@ namespace RobotTwin.CoreSim.Automation
             d["height"] = Height;
             d["fov_deg"] = J.N(Spec.Num("fov_deg", 60));
             d["encoding"] = Encoding(_output);
+            if (!Lens.IsNone) d["distortion"] = new JsonObject { ["k1"] = J.N(Lens.K1), ["k2"] = J.N(Lens.K2), ["p1"] = J.N(Lens.P1), ["p2"] = J.N(Lens.P2) };
+            if (Spec.Num("exposure_ms", 0) > 0) d["exposure_ms"] = J.N(Spec.Num("exposure_ms", 0));
             return d;
         }
 
         public override JsonObject Read()
         {
-            if (!TryPose(out var p, out var q, out _)) return new JsonObject { ["valid"] = false };
+            if (!TryPose(out var p, out var q, out var body)) return new JsonObject { ["valid"] = false };
             string? ignore = J.Bool(Spec.Params, "ignore_own", true) ? Spec.Object : null;
-            return Render(Runner, p, q, Width, Height, Spec.Num("fov_deg", 60), Spec.Num("range_max", 20), _output, ignore, Name);
+            double fov = Spec.Num("fov_deg", 60), range = Spec.Num("range_max", 20);
+            var frame = Render(Runner, p, q, Width, Height, fov, range, _output, ignore, Name, lens: Lens);
+            // [d11-8] motion blur: the shutter stays open exposure_ms while the camera moves; five looks back over it, averaged
+            double exposure = Spec.Num("exposure_ms", 0) / 1000;
+            if (exposure <= 0 || _output != CameraOutput.Rgb || Spec.Object == null) return frame;
+            var v = body.Velocity + body.AngularVelocity.Cross(p - body.Position);
+            var w = body.AngularVelocity;
+            if (v.Length * exposure < 1e-5 && w.Length * exposure < 1e-5) return frame;
+            const int looks = 5;
+            var sum = new int[Width * Height * 3];
+            int taken = 0;
+            for (int k = 0; k < looks; k++)
+            {
+                double back = -exposure * k / (looks - 1);
+                var turned = w.Length > 1e-12 ? (Quat.FromAxisAngle(w.Normalized(), w.Length * back) * q).Normalized() : q;
+                var look = k == 0 ? frame : Render(Runner, p + v * back, turned, Width, Height, fov, range, _output, ignore, Name, lens: Lens);
+                if (look["data"] is not JsonValue data || data.GetValue<string>() is not { } b64) continue;
+                var px = Convert.FromBase64String(b64);
+                if (px.Length != sum.Length) continue;
+                for (int i = 0; i < px.Length; i++) sum[i] += px[i];
+                taken++;
+            }
+
+            if (taken == 0) return frame;
+            var blurred = new byte[sum.Length];
+            for (int i = 0; i < sum.Length; i++) blurred[i] = (byte)Math.Round(sum[i] / (double)taken);
+            frame["data"] = Convert.ToBase64String(blurred);
+            frame["exposure_ms"] = J.N(exposure * 1000);
+            return frame;
         }
+
+        /// <summary>[d11-8] The lens's distortion from the sensor's k1, k2, p1, p2 (none when not given).</summary>
+        private LensDistortion Lens => new LensDistortion(Spec.Num("k1", 0), Spec.Num("k2", 0), Spec.Num("p1", 0), Spec.Num("p2", 0));
 
         /// <summary>
         /// [api-render] Which bodies can be on a picture's rays, by 16 × 16 pixel tile: each body's bounding sphere, boxed by a
@@ -823,7 +862,7 @@ namespace RobotTwin.CoreSim.Automation
         /// where a falling sheet's shadow on the floor shows how high it is.
         /// </summary>
         public static JsonObject Render(SimRunner runner, Vec3 p, Quat q, int w, int h, double fovDeg, double max, CameraOutput output, string? ignore, string frame,
-            Func<SceneBody?, (double R, double G, double B)?>? tint = null, bool shadows = false, Vec3? lightTo = null, double exposure = 1)
+            Func<SceneBody?, (double R, double G, double B)?>? tint = null, bool shadows = false, Vec3? lightTo = null, double exposure = 1, LensDistortion lens = default)
         {
             double fov = fovDeg * Math.PI / 180;
             double f = w / 2.0 / Math.Tan(fov / 2);
@@ -844,7 +883,10 @@ namespace RobotTwin.CoreSim.Automation
             {
                 for (int u = 0; u < w; u++)
                 {
-                    var ray = q.Rotate(new Vec3(1, -(u + 0.5 - w / 2.0) / f, -(v + 0.5 - h / 2.0) / f).Normalized());
+                    // [d11-8] through the lens: the pixel's pinhole direction is where the lens takes its light from
+                    double nx = (u + 0.5 - w / 2.0) / f, ny = (v + 0.5 - h / 2.0) / f;
+                    if (!lens.IsNone) (nx, ny) = lens.Undistort(nx, ny);
+                    var ray = q.Rotate(new Vec3(1, -nx, -ny).Normalized());
                     SceneRayHit hh;
                     bool hit = tiles != null ? tiles.Scene.RaycastAmong(p, ray, max, out hh, tiles.At(u, v)) : runner.Raycast(p, ray, max, ignore, out hh);
                     int k = (v * w + u) * bpp;

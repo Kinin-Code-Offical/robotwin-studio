@@ -3361,9 +3361,11 @@ asamalar:
     ayrinti: Görüş açısı ve hareket bulanıklığı var (masaüstü kamera parçası); lens distorsiyonu yok; başsız ışın kamerasında bulanıklık yok.
     alan: Sensörler
     oncelik: P2
-    durum: kismen
+    durum: bitti
     dis: '11.8'
-    kanit: CoreSim/.../Sandbox/Sensing/CameraModels.cs:249-251 (bulanıklık, yuvarlanan deklanşör, vinyet)
+    tarih: 2026-12-02
+    kanit: CoreSim/src/RobotTwin.CoreSim/Sandbox/Sensing/CameraModels.cs (LensDistortion, CameraPipeline.Warp), CoreSim/src/RobotTwin.CoreSim/Automation/Sensors.cs (RayCamera), CoreSim/tests/RobotTwin.CoreSim.Tests/LensDistortionTests.cs
+    not: '2 Aralık: merceğin bozulması (Brown–Conrady k1, k2, p1, p2) masaüstü kamerasında görüntüyü büker (parçanın k1, k2 değerleri), başsız ışın kamerasında ışınları büker (fıçı bozulmasında kenar ışınları daha uzağa bakar); başsız kamerada exposure_ms boyunca kamera hareket ederse beş bakışın ortalaması hareket bulanıklığı verir. LensDistortionTests: geri dönüş 1e-9, fıçıda düz çizgi dışa eğilir, duran kamera bulanmaz, yana kayan bulanır.'
   - id: d15-3
     baslik: PBR malzeme sistemi ve gerçekçi teknik malzemeler
     ayrinti: GGX gölgelendirme var; pürüzlülük ve metallik WPF malzemesinin parlaklığından tahmin ediliyor. PBR malzeme kütüphanesi, normal ve pürüzlülük haritası yok

@@ -37,6 +37,9 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
             bool realism = !p.TryGetValue("noise", out var nz) || !string.Equals(nz, "false", StringComparison.OrdinalIgnoreCase);
             Pipeline.NoiseEnabled = realism;
             Pipeline.MotionEffects = realism;
+            // [d11-8] the lens's distortion: k1, k2 radial (negative barrel, a wide lens), as the part's parameters
+            double Num(string key) => p.TryGetValue(key, out var s) && double.TryParse(s, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double v) && double.IsFinite(v) ? v : 0;
+            Pipeline.Lens = new LensDistortion(Math.Max(-1, Math.Min(1, Num("k1"))), Math.Max(-1, Math.Min(1, Num("k2"))));
         }
 
         public WorldObject Object { get; }

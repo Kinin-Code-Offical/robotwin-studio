@@ -233,6 +233,54 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
         public static double FocalPixels(int width, double hfovDeg) => width / 2.0 / Math.Tan(hfovDeg * Math.PI / 360);
     }
 
+    /// <summary>
+    /// [d11-8] A lens's distortion, Brown–Conrady: on the normalised image plane a point the pinhole would put at (x, y) lands
+    /// at x·(1 + k1·r² + k2·r⁴) + 2·p1·x·y + p2·(r² + 2x²), y·(1 + k1·r² + k2·r⁴) + p1·(r² + 2y²) + 2·p2·x·y. A negative k1 is
+    /// barrel distortion (a wide lens: straight lines bow out, the corners see further), a positive one pincushion.
+    /// </summary>
+    public readonly struct LensDistortion
+    {
+        public LensDistortion(double k1, double k2 = 0, double p1 = 0, double p2 = 0)
+        {
+            K1 = k1;
+            K2 = k2;
+            P1 = p1;
+            P2 = p2;
+        }
+
+        public double K1 { get; }
+        public double K2 { get; }
+        public double P1 { get; }
+        public double P2 { get; }
+
+        public bool IsNone => K1 == 0 && K2 == 0 && P1 == 0 && P2 == 0;
+
+        /// <summary>Where the lens puts a pinhole point (normalised coordinates).</summary>
+        public (double X, double Y) Distort(double x, double y)
+        {
+            double r2 = x * x + y * y, s = 1 + K1 * r2 + K2 * r2 * r2;
+            return (x * s + 2 * P1 * x * y + P2 * (r2 + 2 * x * x), y * s + P1 * (r2 + 2 * y * y) + 2 * P2 * x * y);
+        }
+
+        /// <summary>The pinhole point a lens puts at (xd, yd): the distortion undone by fixed-point steps (exact to 1e-9 in the frame).</summary>
+        public (double X, double Y) Undistort(double xd, double yd)
+        {
+            double x = xd, y = yd;
+            for (int i = 0; i < 20; i++)
+            {
+                double r2 = x * x + y * y, s = 1 + K1 * r2 + K2 * r2 * r2;
+                if (s < 0.2) s = 0.2;   // far past a strong barrel's edge: no fold-back
+                double tx = 2 * P1 * x * y + P2 * (r2 + 2 * x * x), ty = P1 * (r2 + 2 * y * y) + 2 * P2 * x * y;
+                double nx = (xd - tx) / s, ny = (yd - ty) / s;
+                if (Math.Abs(nx - x) < 1e-12 && Math.Abs(ny - y) < 1e-12) return (nx, ny);
+                x = nx;
+                y = ny;
+            }
+
+            return (x, y);
+        }
+    }
+
     /// <summary>Motion of a camera during a frame (rad/s about its own axes, m/s), for blur and rolling shutter.</summary>
     public struct CameraMotion
     {
@@ -283,6 +331,9 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
 
         public bool MotionEffects { get; set; } = true;
 
+        /// <summary>[d11-8] The lens's distortion (none by default): the picture is warped as the lens bends it.</summary>
+        public LensDistortion Lens { get; set; }
+
         /// <summary>Auto-exposure target mean level (0–1).</summary>
         public double Target { get; set; } = 0.42;
 
@@ -332,6 +383,9 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
                 double skew = motion.Yaw * readout * f;
                 if (Math.Abs(skew) >= 1) Skew(bgra, width, height, skew);
             }
+
+            // ---- [d11-8] the lens bends the pinhole picture: each output pixel takes the point the lens brought there
+            if (!Lens.IsNone) Warp(bgra, width, height, f, Lens);
 
             // ---- exposure, vignetting, noise, quantisation
             double electronsPerUnit = Spec.FullWell / Math.Max(1, Gain);
@@ -400,6 +454,28 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
             }
 
             return g;
+        }
+
+        /// <summary>[d11-8] The picture through the lens: each pixel the pinhole picture's colour where the lens takes it from (bilinear; past the edge, the edge).</summary>
+        public static void Warp(byte[] px, int w, int h, double f, LensDistortion lens)
+        {
+            var src = (byte[])px.Clone();
+            double cx = w / 2.0, cy = h / 2.0;
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                {
+                    var (ux, uy) = lens.Undistort((x + 0.5 - cx) / f, (y + 0.5 - cy) / f);
+                    double sx = Math.Max(0, Math.Min(w - 1.001, ux * f + cx - 0.5)), sy = Math.Max(0, Math.Min(h - 1.001, uy * f + cy - 0.5));
+                    int x0 = (int)sx, y0 = (int)sy;
+                    double fx = sx - x0, fy = sy - y0;
+                    int o = (y * w + x) * 4;
+                    for (int c = 0; c < 4; c++)
+                    {
+                        double a = src[(y0 * w + x0) * 4 + c] * (1 - fx) + src[(y0 * w + x0 + 1) * 4 + c] * fx;
+                        double b = src[((y0 + 1) * w + x0) * 4 + c] * (1 - fx) + src[((y0 + 1) * w + x0 + 1) * 4 + c] * fx;
+                        px[o + c] = (byte)Math.Round(a * (1 - fy) + b * fy);
+                    }
+                }
         }
 
         private static void BoxBlur(byte[] px, int w, int h, int len, bool horizontal)
