@@ -752,6 +752,25 @@ namespace RobotTwin.CoreSim.Analysis
 
         public AnalysisSettings Settings { get; set; } = new AnalysisSettings();
         public string WorldTitle { get; set; } = string.Empty;
+
+        /// <summary>
+        /// [calisma] The world file the run was made on (absolute; empty when it was not saved), so the study opens with its
+        /// world and is run again on it. A study moved with its project finds the world beside it by its file name.
+        /// </summary>
+        public string WorldPath { get; set; } = string.Empty;
+
+        /// <summary>[calisma] The world this study belongs to: its recorded path, or a file of that name beside the study.</summary>
+        public string? WorldFileFor(string studyPath)
+        {
+            if (WorldPath.Length > 0 && File.Exists(WorldPath)) return WorldPath;
+            if (WorldPath.Length > 0 && Path.GetDirectoryName(studyPath) is { } dir)
+            {
+                string beside = Path.Combine(dir, Path.GetFileName(WorldPath));
+                if (File.Exists(beside)) return beside;
+            }
+
+            return null;
+        }
         public DateTime Created { get; set; } = DateTime.UtcNow;
         public double WallSeconds { get; set; }
         public double SimulatedSeconds { get; set; }
@@ -845,6 +864,7 @@ namespace RobotTwin.CoreSim.Analysis
                     ["format"] = Format,
                     ["version"] = 1,
                     ["world"] = WorldTitle,
+                    ["worldPath"] = WorldPath,
                     ["created"] = Created.ToString("o", CultureInfo.InvariantCulture),
                     ["wall_seconds"] = WallSeconds,
                     ["simulated_seconds"] = SimulatedSeconds,
@@ -1076,6 +1096,7 @@ namespace RobotTwin.CoreSim.Analysis
             var r = new AnalysisResult
             {
                 WorldTitle = (string?)manifest["world"] ?? string.Empty,
+                WorldPath = (string?)manifest["worldPath"] ?? string.Empty,
                 Created = DateTime.TryParse((string?)manifest["created"], CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var c) ? c : DateTime.UtcNow,
                 WallSeconds = (double?)manifest["wall_seconds"] ?? 0,
                 SimulatedSeconds = (double?)manifest["simulated_seconds"] ?? 0,

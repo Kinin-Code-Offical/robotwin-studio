@@ -425,6 +425,14 @@ namespace RobotWin.Studio.Shell
             row.MouseLeave += (_, _) => Paint(false);
             var menu = new ContextMenu();
             menu.Items.Add(Item("Aç", () => Open(e)));
+            if (e.Kind == "analysis")
+            {
+                // [calisma] the study again on its world as it now is; every study of the project one after another
+                menu.Items.Add(Item("Yeniden koş", () => _ = _main.RunStudiesAgain(new[] { e.Path })));
+                var all = _entries.Where(x => x.Kind == "analysis").Select(x => x.Path).ToList();
+                if (all.Count > 1) menu.Items.Add(Item(Lang.T($"Bütün çalışmaları sırayla koş ({all.Count})"), () => _ = _main.RunStudiesAgain(all)));
+            }
+
             if (e.Kind == "project")
             {
                 // its views, each a click away

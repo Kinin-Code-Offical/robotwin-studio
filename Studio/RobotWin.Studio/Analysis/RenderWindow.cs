@@ -1968,13 +1968,27 @@ namespace RobotWin.Studio.Analysis
                 _status.Text = $"Uyarı: bu render \"{r.WorldTitle}\" dünyasına ait; nesneler kimliklerine göre eşleştirildi.";
         }
 
+        /// <summary>[calisma] The world file this window renders (the study remembers it), or null when it was never saved.</summary>
+        public string? WorldPath { get; set; }
+
+        /// <summary>[calisma] The study file the shown result came from or was saved to: Save writes back to it.</summary>
+        public string? StudyPath { get; private set; }
+
+        /// <summary>[calisma] A saved study shown (from the project explorer): its result, its settings, its file.</summary>
+        public void OpenStudy(AnalysisResult result, string path)
+        {
+            ShowSaved(result);
+            StudyPath = path;
+            Title = Shell.Lang.T("Çalışma") + " · " + Path.GetFileNameWithoutExtension(path);
+        }
+
         private void Open()
         {
             var dlg = new OpenFileDialog { Filter = RobotWin.Studio.Shell.Lang.Filter("RobotWin analizi (*.rwanalysis)|*.rwanalysis") };
             if (dlg.ShowDialog(this) != true) return;
             try
             {
-                ShowSaved(AnalysisResult.Load(dlg.FileName));
+                OpenStudy(AnalysisResult.Load(dlg.FileName), dlg.FileName);
             }
             catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is UnauthorizedAccessException || ex is System.Text.Json.JsonException)
             {
@@ -1982,13 +1996,28 @@ namespace RobotWin.Studio.Analysis
             }
         }
 
+        /// <summary>
+        /// [calisma] The study saved as a document of the project: back to its own file when it has one, else (first time)
+        /// asked where, in the project's folder beside its world; it remembers its world so it opens with it and runs again.
+        /// </summary>
         private void Save()
         {
             if (_result == null) return;
-            var dlg = new SaveFileDialog { Filter = RobotWin.Studio.Shell.Lang.Filter("RobotWin analizi (*.rwanalysis)|*.rwanalysis"), FileName = _world.Title + AnalysisResult.Extension };
-            if (dlg.ShowDialog(this) != true) return;
-            _result.Save(dlg.FileName);
-            _status.Text = "Kaydedildi: " + dlg.FileName;
+            if (WorldPath != null) _result.WorldPath = WorldPath;
+            string? path = StudyPath;
+            if (path == null)
+            {
+                var dlg = new SaveFileDialog { Filter = RobotWin.Studio.Shell.Lang.Filter("RobotWin analizi (*.rwanalysis)|*.rwanalysis"), FileName = _world.Title + AnalysisResult.Extension };
+                string? folder = (Owner as MainWindow)?.ProjectFolder ?? (WorldPath != null ? Path.GetDirectoryName(WorldPath) : null);
+                if (folder != null && Directory.Exists(folder)) dlg.InitialDirectory = folder;
+                if (dlg.ShowDialog(this) != true) return;
+                path = dlg.FileName;
+            }
+
+            _result.Save(path);
+            StudyPath = path;
+            Title = Shell.Lang.T("Çalışma") + " · " + Path.GetFileNameWithoutExtension(path);
+            _status.Text = Shell.Lang.T("Kaydedildi: ") + path;
         }
 
         /// <summary>Saves the shown result to a file (snapshot runs: --render-save).</summary>

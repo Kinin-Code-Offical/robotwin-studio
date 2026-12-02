@@ -98,6 +98,11 @@ namespace RobotWin.Studio
                     dialogs.Clear();
                 }
 
+                void CloseRenderWindows()
+                {
+                    foreach (var rw in Application.Current.Windows.OfType<RobotWin.Studio.Analysis.RenderWindow>().ToList()) rw.Close();
+                }
+
                 Task Do(Action a)
                 {
                     a();
@@ -144,6 +149,36 @@ namespace RobotWin.Studio
                         WorldRobots.Place(w, source.Montaj, robotSource, new WorldPose { X = 0.2 }, null, source.Hash);
                         w.Save(world);
                     }));
+
+                // [calisma] a short study of the world saved in the project, opened from it as a document and run again (the
+                // first few projects: a render takes its time)
+                if (world != null && templates.IndexOf(t) < 4)
+                {
+                    string study = Path.Combine(folder!, Path.GetFileNameWithoutExtension(world) + RobotTwin.CoreSim.Analysis.AnalysisResult.Extension);
+                    string w0 = world;
+                    await Step("çalışma kaydet", () => Do(() =>
+                    {
+                        var r = RobotTwin.CoreSim.Analysis.AnalysisRun.Run(WorldDocument.Load(w0), new RobotTwin.CoreSim.Analysis.AnalysisSettings { Duration = 0.1, Firmware = false });
+                        r.WorldPath = w0;
+                        r.Save(study);
+                    }));
+                    await Step("çalışmayı aç", async () =>
+                    {
+                        OpenFile(study);
+                        await Settle();
+                        var shown = Application.Current.Windows.OfType<RobotWin.Studio.Analysis.RenderWindow>().FirstOrDefault(x => string.Equals(x.StudyPath, study, StringComparison.OrdinalIgnoreCase));
+                        if (shown == null) throw new InvalidOperationException("çalışma render penceresinde açılmadı");
+                        if (!string.Equals(W.FilePath, w0, StringComparison.OrdinalIgnoreCase)) throw new InvalidOperationException("çalışmanın dünyası açılmadı");
+                        CloseRenderWindows();
+                    });
+                    await Step("çalışmayı yeniden koş", async () =>
+                    {
+                        var before = File.GetLastWriteTimeUtc(study);
+                        await RunStudiesAgain(new[] { study });
+                        if (File.GetLastWriteTimeUtc(study) <= before) throw new InvalidOperationException("çalışma yeniden yazılmadı");
+                        if (RobotTwin.CoreSim.Analysis.AnalysisResult.Load(study).WorldPath != w0) throw new InvalidOperationException("çalışma dünyasını unuttu");
+                    });
+                }
 
                 if (robotSource != null)
                     await Step("devreyi yeniden adlandır", () => Do(() =>
@@ -197,6 +232,7 @@ namespace RobotWin.Studio
                         if (e.Unreadable) throw new InvalidOperationException("okunamadı: " + Path.GetFileName(e.Path));
                         OpenFile(e.Path);
                         await Settle();
+                        CloseRenderWindows();   // [calisma] a study opens its render window
                     }
                 });
                 await Step("kapat", () => Do(CloseAllDocuments));

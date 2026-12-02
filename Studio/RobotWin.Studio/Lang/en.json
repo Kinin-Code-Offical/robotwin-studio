@@ -11235,7 +11235,12 @@
   "Yük dururken": "Load held still",
   "Parçayı ağlar, doğal frekanslarını bulur ve yükün zamanla ya da frekansla etkisini çözer; yük dururkenki sonuç parçanın üstünde, dinamik yanıt eğride": "Meshes the part, finds its natural frequencies and solves the load's effect over frequency or time; the held load's result on the part, the dynamic response in the plot",
   "Dinamik: en düşük sekiz titreşim biçimi, her biri aynı sönüm oranıyla; dışarıda kalanlar yükü durur gibi karşılar.": "Dynamic: the lowest eight mode shapes, each with the same damping ratio; the modes left out answer the load as if it were held still.",
-  "Doğal frekanslar bulunamadı: dinamik analiz yapılamadı.": "No natural frequencies found: the dynamic analysis could not be run."
+  "Doğal frekanslar bulunamadı: dinamik analiz yapılamadı.": "No natural frequencies found: the dynamic analysis could not be run.",
+  "Çalışma": "Study",
+  "Yeniden koş": "Run again",
+  "Çalışmanın dünyası bulunamadı": "The study's world was not found",
+  "Çalışmalar zaten koşuyor.": "The studies are already running.",
+  "dünyası yok": "its world is missing"
  },
  "patterns": {
   "'{…}' çalışma alanı silindi": "Workspace '{0}' deleted",
@@ -15313,6 +15318,11 @@
   "Gerilme de {…} kat: emniyet katsayısı {…}'e bölünür": "The stress {0}× too: the safety factor divides by {1}",
   "Frekans yanıtı: en büyük titreşim {…}'de, yük dururkenkinin {…} katı (sönüm oranı ζ = {…}).": "Frequency response: the largest vibration at {0}, {1}× the held load's (damping ratio ζ = {2}).",
   "Ani yük: en büyük yer değiştirme {…} ms'de, yük dururkenkinin {…} katı (sönümsüz bir yay iki kat gider).": "Sudden load: the largest displacement at {0} ms, {1}× the held load's (an undamped spring goes twice as far).",
-  "Darbe ({…} ms yarım sinüs): en büyük yer değiştirme {…} ms'de, aynı yük dururkenkinin {…} katı.": "Knock ({0} ms half sine): the largest displacement at {1} ms, {2}× the same load held still."
+  "Darbe ({…} ms yarım sinüs): en büyük yer değiştirme {…} ms'de, aynı yük dururkenkinin {…} katı.": "Knock ({0} ms half sine): the largest displacement at {1} ms, {2}× the same load held still.",
+  "Bütün çalışmaları sırayla koş ({…})": "Run every study in turn ({0})",
+  "Çalışma koşuyor ({…}/{…}): {…}": "Study running ({0}/{1}): {2}",
+  "{…} çalışma yeniden koştu ve kaydedildi.": "{0} studies ran again and were saved.",
+  "{…} çalışma koştu, {…} koşamadı: ": "{0} studies ran, {1} could not: ",
+  "\"{…}\" çalışmasının dünyası ({…}) yok. Bir dünya açıp çalışmayı yeniden açın.": "The study \"{0}\" has no world ({1}). Open a world and open the study again."
  }
 }

@@ -2943,10 +2943,12 @@ asamalar:
     ayrinti: Render penceresi kaydedilen ve yeniden koşulabilen bir "Çalışma" belgesine dönüşsün.
     alan: Render
     oncelik: P2
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-02
+    kanit: Studio/RobotWin.Studio/MainWindow.Studies.cs (OpenStudy, RunStudiesAgain); Analysis/RenderWindow.cs (OpenStudy, StudyPath, WorldPath, Save); CoreSim/src/RobotTwin.CoreSim/Analysis/AnalysisResult.cs (WorldPath, WorldFileFor); Shell/ProjectExplorer.cs (Yeniden koş, Bütün çalışmaları sırayla koş); --journeys (çalışma kaydet, çalışmayı aç, çalışmayı yeniden koş); 07-dunya.md (Çalışma belgesi)
     kaynak: U12
     eski: pencerenin arayüzü ve kullanımı baştan
-    not: '0.9''dan taşındı; render sırası (birden çok render arka arkaya) ve pencerenin ortak panel sistemine (U12) alınması da bu maddede. 0.11''den taşındı (2 Aralık): başlanmadı; analizin belge olması proje haritasının gezgin paneliyle (l11) birlikte.'
+    not: '0.9''dan taşındı; render sırası (birden çok render arka arkaya) ve pencerenin ortak panel sistemine (U12) alınması da bu maddede. 0.11''den taşındı (2 Aralık): başlanmadı; analizin belge olması proje haritasının gezgin paneliyle (l11) birlikte. 2 Aralık: render bir belge oldu. Kaydedilen render (.rwanalysis) sonucu, ayarlarını ve alındığı dünyanın yolunu tutuyor; ilk Kaydet projenin klasörünü öneriyor, sonrakiler kendi dosyasına yazıyor. Proje gezgininde Çalışmalar altında; tıklanınca önce kendi dünyası, sonra render penceresi çalışmayla açılıyor (önceden .rwanalysis gezginden açılınca devre projesi gibi okunmaya çalışılıyordu). Sağ tıkta Yeniden koş (dünyanın şimdiki hâli, aynı ayarlar, dosyasına yazılır) ve Bütün çalışmaları sırayla koş (render sırası, arka planda, durum çubuğunda hangisi). Kullanıcı yolculuğunda üç adım: çalışma kaydet, aç, yeniden koş. Pencerenin ortak panel sistemine (U12) alınması render-panel maddesinde (0.13).'
   - id: api-fis
     baslik: Fiş konumları CoreSim'de
     ayrinti: Windows'ta geometri dosyası üretme zorunluluğu kalkar; Linux'ta da tam kablo fiziği.
@@ -3739,6 +3741,13 @@ asamalar:
   hedef: Bilgisayarın bütün çekirdeklerini, vektör komutlarını ve GPU'yu kullanmak; işleri mantıksal parçalara ayırmak.
   bitti_olcutu: Katı cisim, devre ve firmware ağırlıklı dünyalar 4 çekirdekte en az 2,5 kat hızlanıyor; arayüz simülasyonu hiç bekletmiyor.
   maddeler:
+  - id: render-panel
+    baslik: Render penceresi ortak panel sisteminde
+    ayrinti: 'Render penceresinin ayar sütunu, görünüm ve alt sekmeleri ortak panel sistemine (U12: yerleştirme, katlama, ayırma, çalışma alanına kaydetme) alınsın; bugün pencerenin kendi sabit düzeni var.'
+    alan: Render
+    oncelik: P2
+    durum: yapilacak
+    not: 'calisma maddesinden ayrıldı (2 Aralık): analizin belge olması, yeniden koşulması ve render sırası 0.12''de bitti; pencerenin 2000 satırlık düzeninin panel sistemine taşınması ayrı bir sayfa işi.'
   - id: fdm-1
     baslik: 'FDM 3B yazıcı 1: nozuldan eriyik ve katmanlar'
     ayrinti: 'Akışkan bugün SPH sıvı parçacıkları (sıcaklık, viskozite, kaynama). Bir yazıcı için gerekenler: sıcaklıkla değişen viskoziteli eriyik (PLA, PETG, ABS), G-code''la hareket eden ısıtılmış nozul ve ekstruder (adım motorları kartın firmware''i sürer), tablaya boncuk yığma ve katmanların sıcaklıkla kaynaşması. Parçacık sayısı yüzünden bu sürümün sıvı adımı hızlanmasına dayanır.'

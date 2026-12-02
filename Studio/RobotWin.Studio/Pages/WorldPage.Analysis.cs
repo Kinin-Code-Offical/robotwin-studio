@@ -104,7 +104,7 @@ namespace RobotWin.Studio.Pages
             // The cables' pin positions go along too: the render lays, settles and pulls the same physical ropes as the live world.
             var geometry = new CapturedGeometry(copy, o => Scene.GeometryOf(world.Find(o.Id) ?? o), c => Scene.CableLength(world.Cables.FirstOrDefault(x => x.Id == c.Id) ?? c),
                 c => Scene.CablePinsOf(world.Cables.FirstOrDefault(x => x.Id == c.Id) ?? c));
-            var w = new RenderWindow(copy, geometry, duration, Scene.Library, Scene.MassOf) { Owner = Window.GetWindow(this), Inputs = inputs };
+            var w = new RenderWindow(copy, geometry, duration, Scene.Library, Scene.MassOf) { Owner = Window.GetWindow(this), Inputs = inputs, WorldPath = Shell.Workspace.Current.FilePath };
             w.Show();
             if (live != null) w.ShowLive(live);
             if (autoStart) w.ShowChoice();   // [r-yukleme] what to render is asked first, the recorded run playing behind

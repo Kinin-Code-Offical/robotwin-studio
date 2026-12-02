@@ -1261,6 +1261,10 @@ namespace RobotWin.Studio
                         return;
                     }
 
+                    case RobotTwin.CoreSim.Analysis.AnalysisResult.Extension:
+                        OpenStudy(path);   // [calisma] a study opens with its world in the render window (MainWindow.Studies.cs)
+                        return;
+
                     case WorldDocument.Extension:
                         W.OpenWorld(path);
                         Navigate("world");
