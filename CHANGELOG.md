@@ -112,6 +112,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **CI:** the Linux core job may run 90 minutes while the slowest physics tests are shortened (they ran past its 45-minute limit).
 - **No explanation text in the panels:** the experiment window's description and syntax line, its sentence-long tooltips and the tolerance modes' explanation are gone.
 - The three 3D editors are gone round one way (robot-test, done): Part, Assembly and World take the same mouse (the middle drag and Alt+left turn the view, Shift+middle and the right drag pan, the wheel zooms, a right click without a drag opens the menu), the Part page has the view cube Assembly and World have (its perspective and fit-all buttons under it), and the right-hand panel is called Properties on every page (the World page's was Inspector). Assembly and World already share one editor.
 - One spacing system (d14-1, done): margins and paddings on a 2 px scale (S.XS 4 … S.XL 24; odd gaps of 5, 7, 9 and 11 px rounded up across 43 files, 1 and 3 px kept as a hairline's nudge), the panel, card, row and section spacing by their tokens, and the token check (tools/scripts/token_scan.py) watching spacing beside colours and type sizes.
