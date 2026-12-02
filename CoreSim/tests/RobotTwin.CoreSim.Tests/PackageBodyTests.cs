@@ -31,6 +31,11 @@ namespace RobotTwin.CoreSim.Tests
             Assert.NotNull(ApproximateGeometry.PackageBody("radial-2.5", "capacitor"));   // case aside
             Assert.Null(ApproximateGeometry.PackageBody("RADIAL-2.5", "electrolytic"));   // a radial of another kind: its can is not known by this
             Assert.Null(ApproximateGeometry.PackageBody("UNLISTED-PKG"));
+            // what each body is made of, for its heat capacity: ceramic under epoxy, a moulded package, an aluminium can
+            Assert.Equal(850, ApproximateGeometry.PackageBody("AXIAL-400")!.SpecificHeat);
+            Assert.Equal(900, ApproximateGeometry.PackageBody("DIP-8")!.SpecificHeat);
+            Assert.Equal(1300, ApproximateGeometry.PackageBody("CP-10-5.0")!.SpecificHeat);
+            Assert.True(double.IsNaN(new RobotTwin.CoreSim.Sandbox.WorldBodyGeometry().SpecificHeat));   // others: their material's
             Assert.Null(ApproximateGeometry.PackageBody(""));
         }
     }

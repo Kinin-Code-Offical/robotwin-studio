@@ -80,8 +80,18 @@ namespace RobotTwin.CoreSim.Automation
         {
             string fp = (footprint ?? string.Empty).Trim().ToUpperInvariant();
             if (fp.Length == 0) return null;
-            WorldBodyGeometry Axial(double length, double diameter, double grams) => Box(length, diameter, diameter, grams / 1000);
-            WorldBodyGeometry Standing(double x, double y, double h, double grams) => Box(x, y, h, grams / 1000);
+            // the body's specific heat by what it is made of (J/kg·K): a resistor's or a diode's ceramic core under epoxy, an
+            // epoxy moulding compound (a TO-220's copper tab raises it a little), a ceramic capacitor, an aluminium can with
+            // its foil and electrolyte, a stainless sheath, silicone rubber, a Peltier's ceramic plates and bismuth telluride
+            const double CeramicEpoxy = 850, Mould = 900, MouldTab = 650, Ceramic = 800, Electrolytic = 1300, Stainless = 500, Silicone = 1300, Tec = 600;
+            WorldBodyGeometry With(WorldBodyGeometry g, double c)
+            {
+                g.SpecificHeat = c;
+                return g;
+            }
+
+            WorldBodyGeometry Axial(double length, double diameter, double grams, double c = CeramicEpoxy) => With(Box(length, diameter, diameter, grams / 1000), c);
+            WorldBodyGeometry Standing(double x, double y, double h, double grams, double c = Mould) => With(Box(x, y, h, grams / 1000), c);
             switch (fp)
             {
                 // metal-film resistors by rating: ¼ W, ½ W, 1 W, 2 W
@@ -92,18 +102,18 @@ namespace RobotTwin.CoreSim.Automation
                 case "AXIAL-800": return Axial(0.0150, 0.0050, 1.10);
                 case "DO35": return Axial(0.0040, 0.0019, 0.13);
                 case "DO41": return Axial(0.0052, 0.0027, 0.35);
-                case "R0603": return Standing(0.0016, 0.0008, 0.00045, 0.002);
-                case "R0805": return Standing(0.0020, 0.00125, 0.0005, 0.005);
-                case "R1206": return Standing(0.0032, 0.0016, 0.00055, 0.010);
+                case "R0603": return Standing(0.0016, 0.0008, 0.00045, 0.002, Ceramic);
+                case "R0805": return Standing(0.0020, 0.00125, 0.0005, 0.005, Ceramic);
+                case "R1206": return Standing(0.0032, 0.0016, 0.00055, 0.010, Ceramic);
                 case "TO92": return Standing(0.0046, 0.0036, 0.0046, 0.20);
-                case "TO220": return Standing(0.0101, 0.0045, 0.0155, 2.00);   // body and tab standing, leads below the board line
+                case "TO220": return Standing(0.0101, 0.0045, 0.0155, 2.00, MouldTab);   // body and tab standing, leads below the board line
                 case "LED-5MM": return Standing(0.0058, 0.0058, 0.0086, 0.35);
                 case "LED-3MM": return Standing(0.0038, 0.0038, 0.0053, 0.15);
-                case "RADIAL-2.5": return partId == "capacitor" ? Standing(0.0050, 0.0025, 0.0050, 0.20) : null;   // a dipped ceramic
+                case "RADIAL-2.5": return partId == "capacitor" ? Standing(0.0050, 0.0025, 0.0050, 0.20, Ceramic) : null;   // a dipped ceramic
                 // [cf-aktuator] a cartridge heater (stainless sheath), a silicone pad heater, a 40 × 40 mm Peltier module
-                case "HEATER-CARTRIDGE-6X20": return Axial(0.020, 0.006, 4.5);
-                case "HEATER-PAD-50": return Standing(0.050, 0.050, 0.0015, 6.0);
-                case "TEC-40X40": return Standing(0.040, 0.040, 0.0039, 22.0);
+                case "HEATER-CARTRIDGE-6X20": return Axial(0.020, 0.006, 4.5, Stainless);
+                case "HEATER-PAD-50": return Standing(0.050, 0.050, 0.0015, 6.0, Silicone);
+                case "TEC-40X40": return Standing(0.040, 0.040, 0.0039, 22.0, Tec);
             }
 
             if (fp.StartsWith("DIP-", StringComparison.Ordinal) && int.TryParse(fp.Substring(4), out int pins) && pins >= 4 && pins <= 64)
@@ -116,7 +126,7 @@ namespace RobotTwin.CoreSim.Automation
                 {
                     double h = d <= 5 ? 11 : d <= 6.3 ? 11 : d <= 8 ? 12 : d <= 10 ? 16 : d <= 13 ? 21 : 2 * d;
                     double cm3 = Math.PI * d * d / 4 * h / 1000;
-                    return Standing(d / 1000, d / 1000, h / 1000, 1.35 * cm3);   // can, foil and electrolyte: about 1.35 g/cm³
+                    return Standing(d / 1000, d / 1000, h / 1000, 1.35 * cm3, Electrolytic);   // can, foil and electrolyte: about 1.35 g/cm³
                 }
             }
 
