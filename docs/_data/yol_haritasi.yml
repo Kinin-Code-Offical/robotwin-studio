@@ -3641,11 +3641,12 @@ asamalar:
     tarih: 2026-12-02
   - id: cf-parca-boyutu
     baslik: Dünyadaki elektronik parçanın gövdesi paketinden
-    ayrinti: 'Ölçüldü (2 Aralık): res-10R-2W dünyada 30×20×12 mm, 10 g''lık bir kutu; gerçek 2 W''lık direnç yaklaşık Ø5×15 mm ve 1 g. Elemanı gövdenin ısıl düğümüne bağlı (sabit fark 14–17 K, kararlı durumda eleman 40 K/W, gövde 24 K/W: gerçekçi), ama gövdenin zaman sabiti ~400 s (gerçekte 60–100 s). Dış incelemenin 86,8 °C''ye 26,9 °C farkı bu gecikmeden. Yapılacak: dünyadaki gövdenin boyutu ve kütlesi parçanın paketinden; diğer parçalar da taranacak.'
+    ayrinti: 'Ölçüldü (2 Aralık): res-10R-2W dünyada 30×20×12 mm, 10 g''lık bir kutu; gerçek 2 W''lık direnç yaklaşık Ø5×15 mm ve 1 g. Elemanı gövdenin ısıl düğümüne bağlı (sabit fark 14–17 K, kararlı durumda eleman 40 K/W, gövde 24 K/W: gerçekçi), ama gövdenin zaman sabiti ~400 s (gerçekte 60–100 s). Dış incelemenin 86,8 °C''ye 26,9 °C farkı bu gecikmeden. Yapılacak: dünyadaki gövdenin boyutu ve kütlesi parçanın paketinden; diğer parçalar da taranacak. 2 Aralık: paket tablosu (ApproximateGeometry.PackageBody): AXIAL-300/400/500/600/800 (¼ … 2 W metal film), DO35, DO41, R0603/0805/1206, TO92, TO220, LED 3/5 mm, DIP-n, dipped seramik ve CP-çap elektrolitik; her biri çizimdeki boyutu ve olağan kütlesiyle, Assumed değil. 2 W direnç artık 15×5 mm, 1,1 g: 0,845 W''ta kararlı yükselme 35,8 K (≈42 K/W) ve zaman sabiti ≈60 s (önce ~400 s). Bilinmeyen paket yedek kutuda kalır (Side chat''in yedek kutu kuralı).'
     alan: Fizik
     oncelik: P2
-    durum: yapilacak
+    durum: bitti
     tarih: 2026-12-02
+    kanit: PackageBodyTests; FileFormatTests (APartTheWorldKnowsNothingOfIsAStandInBox); Automation/WorldGeometry.cs
   - id: odom-tekerlek
     baslik: Tekerlek enkoderlerinden odometri
     ayrinti: 'Odometri sensörü yalnız yer gerçeğini okuyordu, hiçbir robotun sahip olmadığı kusursuz bir kestirim; konumlama kodu kaymaya karşı hiç sınanmıyordu. source: "wheels" ile sürüş tekerleklerinin enkoderlerinden (araç kipinde motor milleri, dünyada diferansiyel sürüşün portları) her milisaniye ölü hesap yapıyor, isteğe bağlı cpr sayımı ve velocity_tau ile yumuşatılmış hız; kaymayla sürükleniyor, taşınan robotu görmüyor. Çizgi izleyende 0,57 m düz yolda 4,9 mm, 4 s dönüşte ~37 mm ve 8° sapma.'

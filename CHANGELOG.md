@@ -37,6 +37,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A part's body in the world comes from its package (cf-parca-boyutu): axial resistors by rating, DO-35 / DO-41, 0603 / 0805 / 1206, TO-92, TO-220, LEDs, DIP-n, dipped ceramics and electrolytic cans, each with its drawing's size and usual mass, where every one was a 30 × 20 × 12 mm, 10 g stand-in. A 2 W resistor at 0.85 W now warms by 36 K with a time constant of about a minute (it took ~400 s).
 - The part editor's measure wrote its numbers with a dot in Turkish ("15.013 mm") where every other page writes a comma: lengths, areas, angles and a hole's size follow the interface's language, a hole's centre separated by semicolons where the comma is the decimal sign (the test session's note).
 - The inspector said a 3D model collides as a box ("Çarpışma şekli: kutu · hacim oranı %188"): a model collides with its own mesh in convex pieces, in the app and headless alike; split by its flexible regions, the line counts its rigid pieces and bands.
 - The selection's frame stayed at a bending or split body's straight box while it ran: it follows where its pieces are drawn (ten times a second at most).

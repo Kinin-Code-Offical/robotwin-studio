@@ -132,6 +132,7 @@ namespace RobotTwin.CoreSim.Tests
             w.Environment.AmbientC = 25;
             var res = w.AddComponent(Lib, "res-220", new WorldPose { Z = 0.05 });
             res.Parameters["resistance"] = "470";
+            res.Parameters["footprint"] = "UNLISTED-PKG";   // [cf-parca-boyutu] a package the body table does not know: the stand-in
             var bat = w.AddComponent(Lib, "bat-9v", new WorldPose { X = -0.2 });
             w.Connect(new CableEnd { ObjectId = bat.Id, Pin = "+" }, new CableEnd { ObjectId = res.Id, Pin = "A" }, 30);
             w.Connect(new CableEnd { ObjectId = bat.Id, Pin = "-" }, new CableEnd { ObjectId = res.Id, Pin = "B" }, 30);

@@ -128,9 +128,14 @@ namespace RobotTwin.CoreSim.Tests
         [Fact]
         public void APartTheWorldKnowsNothingOfIsAStandInBox()
         {
-            // [badges] the mechanical model badge: a resistor has no body of its own in the world's tables, a servo has one and a horn
+            // [badges] the mechanical model badge: a signal generator has no body of its own in the world's tables (no package
+            // either), a servo has one and a horn; [cf-parca-boyutu] a resistor has its package's
             var g = new RobotTwin.CoreSim.Automation.ApproximateGeometry(new RobotTwin.CoreSim.Sandbox.WorldDocument(), PartLibrary.Default);
-            var res = g.GeometryOf(new RobotTwin.CoreSim.Sandbox.WorldObject { Kind = RobotTwin.CoreSim.Sandbox.WorldObjectKind.Component, PartId = "resistor" });
+            var res = g.GeometryOf(new RobotTwin.CoreSim.Sandbox.WorldObject { Kind = RobotTwin.CoreSim.Sandbox.WorldObjectKind.Component, PartId = "signal-generator" });
+            var axial = g.GeometryOf(new RobotTwin.CoreSim.Sandbox.WorldObject { Kind = RobotTwin.CoreSim.Sandbox.WorldObjectKind.Component, PartId = "resistor" });
+            Assert.False(axial.Assumed);
+            Assert.Equal(0.0063, axial.Max.X - axial.Min.X, 6);   // a ¼ W metal film: 6.3 mm long, 2.4 mm across, 0.25 g
+            Assert.Equal(0.00025, axial.MassKg, 9);
             var servo = g.GeometryOf(new RobotTwin.CoreSim.Sandbox.WorldObject { Kind = RobotTwin.CoreSim.Sandbox.WorldObjectKind.Component, PartId = "servo", PresetId = "servo-sg90" });
             Assert.True(res.Assumed);
             Assert.False(servo.Assumed);

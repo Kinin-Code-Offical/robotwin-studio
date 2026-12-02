@@ -69,6 +69,56 @@ namespace RobotTwin.CoreSim.Automation
             }
         }
 
+        /// <summary>
+        /// [cf-parca-boyutu] A through-hole or SMD package's body as it sits on a board (axial parts lying, radial ones
+        /// standing), with its usual mass: the body a part's heat leaves through and is stored in. Sizes from the
+        /// packages' drawings (JEDEC DO-35 / DO-41 / TO-92 / TO-220, EIA 0805 / 1206, a metal-film resistor's body by its
+        /// rating, an aluminium electrolytic by its can); masses from distributors' unit weights. Null for a package not
+        /// in the table, which keeps the stand-in.
+        /// </summary>
+        public static WorldBodyGeometry? PackageBody(string? footprint, string? partId = null)
+        {
+            string fp = (footprint ?? string.Empty).Trim().ToUpperInvariant();
+            if (fp.Length == 0) return null;
+            WorldBodyGeometry Axial(double length, double diameter, double grams) => Box(length, diameter, diameter, grams / 1000);
+            WorldBodyGeometry Standing(double x, double y, double h, double grams) => Box(x, y, h, grams / 1000);
+            switch (fp)
+            {
+                // metal-film resistors by rating: ¼ W, ½ W, 1 W, 2 W
+                case "AXIAL-300":
+                case "AXIAL-400": return Axial(0.0063, 0.0024, 0.25);
+                case "AXIAL-500": return Axial(0.0090, 0.0032, 0.40);
+                case "AXIAL-600": return Axial(0.0115, 0.0045, 0.70);
+                case "AXIAL-800": return Axial(0.0150, 0.0050, 1.10);
+                case "DO35": return Axial(0.0040, 0.0019, 0.13);
+                case "DO41": return Axial(0.0052, 0.0027, 0.35);
+                case "R0603": return Standing(0.0016, 0.0008, 0.00045, 0.002);
+                case "R0805": return Standing(0.0020, 0.00125, 0.0005, 0.005);
+                case "R1206": return Standing(0.0032, 0.0016, 0.00055, 0.010);
+                case "TO92": return Standing(0.0046, 0.0036, 0.0046, 0.20);
+                case "TO220": return Standing(0.0101, 0.0045, 0.0155, 2.00);   // body and tab standing, leads below the board line
+                case "LED-5MM": return Standing(0.0058, 0.0058, 0.0086, 0.35);
+                case "LED-3MM": return Standing(0.0038, 0.0038, 0.0053, 0.15);
+                case "RADIAL-2.5": return partId == "capacitor" ? Standing(0.0050, 0.0025, 0.0050, 0.20) : null;   // a dipped ceramic
+            }
+
+            if (fp.StartsWith("DIP-", StringComparison.Ordinal) && int.TryParse(fp.Substring(4), out int pins) && pins >= 4 && pins <= 64)
+                return Standing((pins / 2) * 0.00254 + 0.0003, 0.0064, 0.0033, 0.075 * pins);   // 0.3" body (DIP-8 10.5 mm), about 75 mg a pin
+            if (fp.StartsWith("CP-", StringComparison.Ordinal))
+            {
+                // an aluminium electrolytic standing on its leads: CP-<can Ø>-<pitch>; its usual height by diameter
+                var parts = fp.Substring(3).Split('-');
+                if (double.TryParse(parts[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double d) && d >= 3 && d <= 40)
+                {
+                    double h = d <= 5 ? 11 : d <= 6.3 ? 11 : d <= 8 ? 12 : d <= 10 ? 16 : d <= 13 ? 21 : 2 * d;
+                    double cm3 = Math.PI * d * d / 4 * h / 1000;
+                    return Standing(d / 1000, d / 1000, h / 1000, 1.35 * cm3);   // can, foil and electrolyte: about 1.35 g/cm³
+                }
+            }
+
+            return null;
+        }
+
         private static WorldBodyGeometry Box(double x, double y, double z, double mass) =>
             new WorldBodyGeometry { Min = new Vec3(-x / 2, -y / 2, 0), Max = new Vec3(x / 2, y / 2, z), MassKg = mass };
 
@@ -297,6 +347,14 @@ namespace RobotTwin.CoreSim.Automation
                 if (id.Contains("pico")) return Box(0.051, 0.021, 0.004, 0.003);
                 return Box(0.0686, 0.0533, 0.012, 0.025);
             }
+            // [cf-parca-boyutu] a part with a known package gets that package's body and mass, not the 30 × 20 × 12 mm stand-in
+            if (def != null)
+            {
+                var resolved = _library.ResolveParameters(def, o.PresetId != null ? _library.FindPreset(o.PresetId) : null, o.Parameters);
+                string footprint = resolved.TryGetValue("footprint", out var fpParam) && !string.IsNullOrWhiteSpace(fpParam) ? fpParam : def.Footprint;
+                if (PackageBody(footprint, def.Id) is { } package) return package;
+            }
+
             var standIn = Box(0.03, 0.02, 0.012, 0.01);
             standIn.Assumed = true;   // [badges] nothing known of this part's body
             return standIn;
