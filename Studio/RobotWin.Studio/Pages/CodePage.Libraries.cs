@@ -122,7 +122,7 @@ namespace RobotWin.Studio.Pages
             string query = _libSearch.Text.Trim();
             _libList.Children.Clear();
             if (headers.Esp32)
-                _libList.Children.Add(Note("ESP32: kurulu kütüphaneler çizimle birlikte simülasyon katmanına (HAL) derlenir. ESP32 yazmaçlarını doğrudan kullanan kütüphaneler derlenmeyebilir."));
+                _libList.Children.Add(Shell.Tips.Wrap("code", "ESP32: kurulu kütüphaneler", Note("ESP32: kurulu kütüphaneler çizimle birlikte simülasyon katmanına (HAL) derlenir. ESP32 yazmaçlarını doğrudan kullanan kütüphaneler derlenmeyebilir.")));   // [u18]
             else if (!headers.CoreFound)
                 _libList.Children.Add(Note("Arduino AVR çekirdeği bulunamadı: Arduino derleyicisi kurulumun bir bileşenidir; Ayarlar → Güncellemeler → Bileşenleri değiştir ile ekleyin ya da Ayarlar → Derleyiciler'den kendi arduino-cli'nizi seçin. Tamamlama o zamana kadar sınırlıdır."));
 

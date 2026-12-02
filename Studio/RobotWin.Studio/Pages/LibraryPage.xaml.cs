@@ -300,11 +300,12 @@ namespace RobotWin.Studio.Pages
             var values = Lib.ResolveParameters(def, basis, null);
             Detail.Children.Add(new TextBlock { Text = "Yeni parça · " + def.Name + " modeli", Style = (Style)FindResource("Text.Overline") });
             Detail.Children.Add(new TextBlock { Text = "Kendi parçanız", Style = (Style)FindResource("Text.Title") });
-            Detail.Children.Add(new TextBlock
+            string about = "Elektriksel model, sembol ve kılıf " + basis.Name + " parçasından gelir; değerleri değiştirip kendi parça numaranızla kaydedin. Parça kullanıcı kütüphanesine .rwpart olarak yazılır.";
+            Detail.Children.Add(Shell.Tips.Wrap("library", "Elektriksel model, sembol ve kılıf", new TextBlock   // [u18] the key without the part's name: put away once for every part
             {
-                Text = "Elektriksel model, sembol ve kılıf " + basis.Name + " parçasından gelir; değerleri değiştirip kendi parça numaranızla kaydedin. Parça kullanıcı kütüphanesine .rwpart olarak yazılır.",
+                Text = about,
                 Style = (Style)FindResource("Text.Caption"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 14)
-            });
+            }));
 
             TextBox Field(string label, string value)
             {

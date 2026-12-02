@@ -47,7 +47,7 @@ namespace RobotWin.Studio.Pages
                 c.Children.Add(custom);
 
                 c.Children.Add(Group("Vurgu rengi"));
-                c.Children.Add(new TextBlock { Text = "Seçili öğeler, odak, canlı değerler ve bağlantılar bu renkle görünür. Açık temalarda karşıtlık için koyulaşır.", Style = (Style)FindResource("Text.Caption"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) });
+                c.Children.Add(Shell.Tips.Wrap("settings", "Seçili öğeler, odak, canlı değerler", new TextBlock { Text = "Seçili öğeler, odak, canlı değerler ve bağlantılar bu renkle görünür. Açık temalarda karşıtlık için koyulaşır.", Style = (Style)FindResource("Text.Caption"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) }));   // [u18]
                 var dots = new WrapPanel();
                 foreach (var (id, name, _) in Themes.Accents) dots.Children.Add(AccentDot(id, name));
                 c.Children.Add(dots);
