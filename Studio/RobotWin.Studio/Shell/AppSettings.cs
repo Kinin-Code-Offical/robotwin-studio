@@ -90,6 +90,18 @@ namespace RobotWin.Studio.Shell
         /// <summary>[ui-ikon-yazi] Words beside the toolbars' icons (Shell/ToolbarLabels.cs); the Yeni başlayan workspace turns it on.</summary>
         public bool ToolbarLabels { get; set; }
 
+        /// <summary>[fir-ortak] The brushes as they were left: the terrain brush's radius (m), strength and hardness (0–1), the track
+        /// brush's tape width (m) and the selection brush's radius (px). Kept when the app closes.</summary>
+        public double BrushRadius { get; set; } = 0.3;
+
+        public double BrushStrength { get; set; } = 0.5;
+
+        public double BrushHardness { get; set; } = 0.35;
+
+        public double TapeWidth { get; set; } = 0.019;
+
+        public double SelectBrushPx { get; set; } = 40;
+
         /// <summary>[men-ozel] Right-click menu items pinned to the top of every menu they are in, in this order (their Turkish words).</summary>
         public List<string> MenuPinned { get; set; } = new List<string>();
 

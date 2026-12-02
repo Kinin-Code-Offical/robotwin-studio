@@ -85,6 +85,7 @@ namespace RobotWin.Studio.World
             Children.Add(_effects);
             InitTechnical();   // [technical] the selection's label (World/WorldScene.Technical.cs)
             InitMiniBar();   // [men-mini] the toolbar under it (World/WorldScene.MiniBar.cs)
+            LoadBrushes();   // [fir-ortak] the brushes as they were left (World/WorldScene.Brushes.cs)
             AddGizmoLayer();   // [gizmo] the handles, drawn over the view (World/WorldScene.Gizmo.cs)
             _hint.Foreground = new SolidColorBrush(Color.FromRgb(0x8E, 0x8E, 0x97));   // TextMuted: 5.9:1 on the canvas
             _hint.FontSize = 12;
@@ -1557,6 +1558,7 @@ namespace RobotWin.Studio.World
         {
             UpdateThermalHover(e.GetPosition(_view));   // [thermal] World/WorldScene.Thermal.cs
             var p = e.GetPosition(this);
+            TakePressure(e);   // [fir-ortak] a pen paints as hard as it is pressed
             if (SelectBrushMove(p)) return;   // [fir-secim] painting the selection
             if (EditorMouseMove(e, p)) return; // [terrain]
             if (_drag != null && World?.Find(_drag) is { } o && _items.TryGetValue(_drag, out var it))

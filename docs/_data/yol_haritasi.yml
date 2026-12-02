@@ -2799,11 +2799,11 @@ asamalar:
     ayrinti: Bugün fırça yalnız arazide. Yarıçap [ ] ile, güç Shift+tekerlek ile, düşüş eğrisinin önizlemesi, kayıtlı fırça ayarları ve kalem basıncı.
     alan: Fırçalar
     oncelik: P2
-    durum: kismen
+    durum: bitti
     kaynak: '15.2'
     tarih: 2026-12-02
-    kanit: Studio/RobotWin.Studio/World/WorldScene.cs (MouseWheel), Studio/RobotWin.Studio/World/WorldScene.TapeBrush.cs, Studio/RobotWin.Studio/Pages/WorldPage.Terrain.cs
-    not: '2 Aralık: fırçalar aynı denetimleri paylaşıyor: [ ] arazi fırçasının yarıçapını, pist fırçasının bant genişliğini değiştiriyor; Shift+teker yakınlaştırmak yerine arazide fırça gücünü, pistte genişliği ayarlıyor; arazi fırçasının sertliği halka önizlemesiyle görünüyor. Kalan: kayıtlı fırça ayarları ve kalem basıncı. 0.11''den taşındı (2 Aralık): [ ] ve Shift+teker bütün fırçalarda; kalan kayıtlı fırça ayarları ve kalem basıncı.'
+    kanit: Studio/RobotWin.Studio/World/WorldScene.cs (MouseWheel), Studio/RobotWin.Studio/World/WorldScene.TapeBrush.cs, Studio/RobotWin.Studio/Pages/WorldPage.Terrain.cs; Studio/RobotWin.Studio/World/WorldScene.Brushes.cs (LoadBrushes, SaveBrushes, TakePressure); Shell/AppSettings.cs (BrushRadius, BrushStrength, BrushHardness, TapeWidth, SelectBrushPx)
+    not: '2 Aralık: fırçalar aynı denetimleri paylaşıyor: [ ] arazi fırçasının yarıçapını, pist fırçasının bant genişliğini değiştiriyor; Shift+teker yakınlaştırmak yerine arazide fırça gücünü, pistte genişliği ayarlıyor; arazi fırçasının sertliği halka önizlemesiyle görünüyor. Kalan: kayıtlı fırça ayarları ve kalem basıncı. 0.11''den taşındı (2 Aralık): [ ] ve Shift+teker bütün fırçalarda; kalan kayıtlı fırça ayarları ve kalem basıncı. 2 Aralık: fırça ayarları (arazi fırçasının yarıçapı, gücü ve sertliği, pist fırçasının genişliği, seçim fırçasının boyutu) uygulama kapanırken kaydedilip açılışta geri geliyor; kalemle arazi boyarken basınç gücü ölçekliyor (yarım basınç ayarlanan güç, hafif dokunuş beşte biri, tam basınç iki katı), fare ayarlanan güçle boyuyor.'
   - id: fir-secim
     baslik: Seçim fırçası
     ayrinti: Sahnede, PCB'de ve modelleyicide boyayarak çok sayıda nesne ya da yüzey seçmek.

@@ -324,6 +324,7 @@ namespace RobotWin.Studio.World
         private void ApplyStroke(double dt)
         {
             if (World?.Terrain is not { } map || _hover is not { } h) return;
+            dt *= _penPressure;   // [fir-ortak] a pen's pressure: as hard as it is pressed (a mouse: 1)
             var b = Brush;
             bool invert = Keyboard.Modifiers.HasFlag(ModifierKeys.Shift);
             switch (TerrainTool)
