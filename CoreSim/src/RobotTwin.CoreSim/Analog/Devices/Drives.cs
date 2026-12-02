@@ -282,6 +282,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
         private double _echoStart = -1, _echoEnd = -1;
         private bool _echoHigh;
         private double _lastAccept;
+        private double _vcc, _vEcho, _vTrig;   // [cf-enerji-defteri] its pins' voltages, for what it dissipates
 
         public UltrasonicSensor(string id, int vcc, int trig, int echo, int ground) : base(id)
         {
@@ -333,7 +334,10 @@ namespace RobotTwin.CoreSim.Analog.Devices
         public override void Accept(AcceptContext ctx)
         {
             double t = ctx.Time;
-            bool powered = ctx.V(Vcc, Ground) > 4.0;
+            _vcc = ctx.V(Vcc, Ground);
+            _vEcho = ctx.V(Echo, Ground);
+            _vTrig = ctx.V(Trig, Ground);
+            bool powered = _vcc > 4.0;
             bool trig = powered && ctx.V(Trig, Ground) > 2.0;
             // The pulse rose somewhere since the last accepted point: its width runs from there, so a 10 µs TRIG counts
             // whatever steps the solver took through it (from the first high point, a short first low step lost the edge).
@@ -391,6 +395,10 @@ namespace RobotTwin.CoreSim.Analog.Devices
         {
             sink.Write(Id, "DIST", Distance);
             sink.Write(Id, "ECHO", _echoHigh ? 1 : 0);
+            // [cf-enerji-defteri] what it draws becomes its heat (the ultrasound's few milliwatts with it): its 15 mA, its
+            // ECHO output's 50 ohm and its TRIG input; the ledger found its 75 mW going nowhere
+            double echo = _echoHigh ? (_vcc - _vEcho) * (_vcc - _vEcho) : _vEcho * _vEcho;
+            sink.Write(Id, "P", 0.015 / 5.0 * _vcc * _vcc + echo / 50.0 + 1e-5 * _vTrig * _vTrig);
         }
     }
 }

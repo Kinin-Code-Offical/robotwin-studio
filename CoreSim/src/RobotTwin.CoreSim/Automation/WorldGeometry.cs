@@ -27,6 +27,43 @@ namespace RobotTwin.CoreSim.Automation
             _library = library;
         }
 
+        private readonly Dictionary<string, Dictionary<string, Vec3>> _boardPins = new Dictionary<string, Dictionary<string, Vec3>>(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>
+        /// [api-fis] Plug the cables in at the pins the core places (<see cref="PinPlaces"/>), so each runs as a rope; off (the
+        /// default), they have no plug positions and carry their current without physics, as a headless run always did. A
+        /// design board's pins are the app's own; a part's are laid out from its footprint, close to its model's but not the
+        /// same, and a rope from a guessed pin can drag a light part or snag where the app's would not.
+        /// </summary>
+        public bool Pins { get; set; }
+
+        /// <summary>
+        /// [api-fis] Where a cable's plugs sit without the app's models (<see cref="Pins"/> on): a design board's connectors and
+        /// headers where the app's board model has them (Sandbox/PinPlaces), a part's pins over its body as its footprint lays
+        /// its pads, the top of anything else.
+        /// </summary>
+        public CablePins? PinsOf(WorldCable cable)
+        {
+            if (!Pins) return null;
+            var a = _world.Find(cable.A.ObjectId);
+            var b = _world.Find(cable.B.ObjectId);
+            if (a == null || b == null) return null;
+            return new CablePins(PinPlace(a, cable.A.Pin), PinPlace(b, cable.B.Pin));
+        }
+
+        /// <summary>[api-fis] A pin's place in its object's frame (metres).</summary>
+        public Vec3 PinPlace(WorldObject o, string pin)
+        {
+            if (o.Kind == WorldObjectKind.Board)
+            {
+                if (!_boardPins.TryGetValue(o.Id, out var pins)) _boardPins[o.Id] = pins = PinPlaces.OfBoard(_world, o, _library);
+                if (pins.TryGetValue(pin, out var at)) return at;
+            }
+
+            var body = GeometryOf(o);
+            return PinPlaces.OfComponent(o, pin, _library, body) ?? new Vec3((body.Min.X + body.Max.X) / 2, (body.Min.Y + body.Max.Y) / 2, body.Max.Z);
+        }
+
         public WorldBodyGeometry GeometryOf(WorldObject o)
         {
             if (ReadyParts.Geometry(o) is { } ready) return ready;   // ready props, wheels, casters: same shapes as in the app (a prop is its swept disc)
@@ -381,13 +418,20 @@ namespace RobotTwin.CoreSim.Automation
             return standIn;
         }
 
+        /// <summary>
+        /// A cable's length: plugged in (<see cref="Pins"/>), from its plugs' span as the app lays it (a little slack, or a tied
+        /// run's few millimetres); otherwise from the distance between its objects.
+        /// </summary>
         public double CableLength(WorldCable cable)
         {
             var a = _world.Find(cable.A.ObjectId);
             var b = _world.Find(cable.B.ObjectId);
             if (a == null || b == null) return 0.2;
-            double d = (a.Pose.Position - b.Pose.Position).Length;
-            return Math.Max(0.03, d * 1.25 + 0.05);
+            if (!Pins) return Math.Max(0.03, (a.Pose.Position - b.Pose.Position).Length * 1.25 + 0.05);
+            var pa = a.Pose.Position + a.Pose.Orientation.Rotate(PinPlace(a, cable.A.Pin));
+            var pb = b.Pose.Position + b.Pose.Orientation.Rotate(PinPlace(b, cable.B.Pin));
+            double span = (pa - pb).Length;
+            return cable.Tied ? CableRope.TiedLength(span) : CableRope.DefaultLength(span);
         }
     }
 

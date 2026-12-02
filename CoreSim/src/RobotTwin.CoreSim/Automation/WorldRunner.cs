@@ -95,6 +95,7 @@ namespace RobotTwin.CoreSim.Automation
         {
             World = world ?? throw new ArgumentNullException(nameof(world));
             Geometry = geometry ?? new ApproximateGeometry(world, Library);
+            if (Geometry is ApproximateGeometry approx && Options.CableRopes) approx.Pins = true;   // [api-fis]
             Reset();
         }
 
@@ -1225,7 +1226,7 @@ namespace RobotTwin.CoreSim.Automation
             if (CablesWithoutPhysics > 0)
                 AddEvent(new RunnerEvent(0, "cables", RunnerEventKind.Warning,
                     $"{CablesWithoutPhysics} of {total} cables have no plug positions and run without physics (no sag, pull or snag): " +
-                    "bake the world's geometry in the app (--bake-geometry) to give them their places") { Code = EventCodes.CablesWithoutPhysics });
+                    "bake the world's geometry in the app (--bake-geometry) to give them their places, or plug them in at the core's pin places (cable_ropes)") { Code = EventCodes.CablesWithoutPhysics });
             // [d19-9] the values the physics had to replace (a NaN or absurd size, mass, place, joint), said once at the start
             foreach (var issue in Physics?.InputIssues ?? (IReadOnlyList<string>)Array.Empty<string>())
                 AddEvent(new RunnerEvent(0, "inputs", RunnerEventKind.Warning, issue) { Code = EventCodes.InputReplaced });

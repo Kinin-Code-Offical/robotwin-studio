@@ -524,15 +524,9 @@ namespace RobotWin.Studio.World
             var m = new ObjectModel();
             var design = world.FindDesign(o.DesignId);
             var sch = design?.Package.Schematic;
-            var board = sch?.Board;
             if (sch == null) return m;
-            if (board == null || board.Components.Count == 0)
-            {
-                board = BoardDocument.Synchronize(sch, library);
-                AutoPlacer.Place(board);
-            }
-
-            double w = board.Width, h = board.Height, t = 1.6;
+            var board = RobotTwin.CoreSim.Sandbox.PinPlaces.BoardOf(sch, library)!;   // [api-fis] as the core places it
+            double w = board.Width, h = board.Height, t = RobotTwin.CoreSim.Sandbox.PinPlaces.BoardThickness;
             // The board's own outline from the PCB editor (cut corners, arcs, notches), not a rectangle.
             var outline = Models3D.BoardModels.OutlinePoints(board, Mm);
             var core = new Models3D.MeshBuilder(new Models3D.Frame());
@@ -560,7 +554,7 @@ namespace RobotWin.Studio.World
                 var c1 = comp.ToBoard(fp.CourtyardMaxX, fp.CourtyardMaxY);
                 double x0 = Math.Min(c0.X, c1.X) - w / 2, x1 = Math.Max(c0.X, c1.X) - w / 2;
                 double y0 = h / 2 - Math.Max(c0.Y, c1.Y), y1 = h / 2 - Math.Min(c0.Y, c1.Y);
-                double height = Math.Max(1.0, Math.Min(fp.Height, 25));
+                double height = RobotTwin.CoreSim.Sandbox.PinPlaces.BodyHeight(fp);
                 var (color, inset) = BodyColor(def, p);
                 Box(m.Body, (x0 + x1) / 2, (y0 + y1) / 2, t + height / 2, Math.Max(1, x1 - x0 - inset), Math.Max(1, y1 - y0 - inset), height, color, 0.15);
                 if (def.Symbol == SymbolKind.Led)
@@ -573,19 +567,11 @@ namespace RobotWin.Studio.World
                     m.Lights[comp.RefDes] = glow;
                 }
 
-                // Cables plug into connectors and board headers.
-                if (def.Symbol == SymbolKind.Connector || def.Symbol == SymbolKind.Board)
+                // Cables plug into connectors and board headers, where the core has them (a headless run plugs them there too).
+                foreach (var (name, px, py, pz) in RobotTwin.CoreSim.Sandbox.PinPlaces.ConnectorPins(comp, fp, def, p, w, h))
                 {
-                    foreach (var pin in def.Pins)
-                    {
-                        string padName = p != null ? def.ResolvePad(pin, p) : pin.Pad;
-                        var pad = fp.FindPad(padName);
-                        if (pad == null) continue;
-                        var bp = comp.ToBoard(pad.X, pad.Y);
-                        double px = bp.X - w / 2, py = h / 2 - bp.Y;
-                        Box(m.Body, px, py, t + height + 3, 0.64, 0.64, 6, Color.FromRgb(0xD9, 0xB0, 0x4C), 0.7);
-                        m.Pins.Add(new PinAnchor(comp.RefDes + "." + pin.Name, $"{comp.RefDes}.{pin.Name}", new Point3D(px * Mm, py * Mm, (t + height + 6) * Mm)));
-                    }
+                    Box(m.Body, px, py, pz - 3, 0.64, 0.64, 6, Color.FromRgb(0xD9, 0xB0, 0x4C), 0.7);
+                    m.Pins.Add(new PinAnchor(comp.RefDes + "." + name, $"{comp.RefDes}.{name}", new Point3D(px * Mm, py * Mm, pz * Mm)));
                 }
             }
 

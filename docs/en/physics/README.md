@@ -112,7 +112,7 @@ The same world and the same inputs give bit-identical results: everything that l
 The headless build (`RobotWin.Headless`, the Python package) and the desktop app run the same physics engine. What differs is how the world is handed to it:
 
 - **Body shapes:** the app builds every part's body from its own 3D model. Without a geometry file the app made, the headless build takes the bodies of all but a few parts as boxes of their catalogue size, so the contact points, inertia and drag change with it. The file `--bake-geometry` writes gives the app's bodies; `sim.status`'s `geometry` field says which is used.
-- **Cables:** a cable is simulated as a rope (sag, pull, snag) only where its plugs' places are known, and those come from the app's models. Without them a cable carries its current but has no physics (`cable_physics`).
+- **Cables:** a cable is simulated as a rope (sag, pull, snag) from its plugs' places, which come from the app's models. Without a geometry file a headless cable carries its current but has no physics, unless the run asks for the core's pin places (`cable_ropes`, `PinPlaces`): a design board's headers and connectors exactly where the app's board model has them (it takes them from the same place), a part's pins over its body as its footprint lays its pads, close to the app's but not the same. `cable_physics` says how many are ropes.
 - **ESP32:** on a machine that cannot build sketches the headless build leaves ESP32 boards idle.
 - **Joint commands and virtual sensors** are idealised additions of the API; pin and driver commands go through the real circuit.
 

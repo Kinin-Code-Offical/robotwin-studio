@@ -119,6 +119,12 @@ namespace RobotTwin.CoreSim.Automation
         public bool Firmware { get; set; } = true;
 
         /// <summary>
+        /// [api-fis] Without the app's baked geometry, plug the cables in at the core's pin places and run them as ropes (sag,
+        /// pull, snag): a design board's pins are the app's, a part's laid out from its footprint. Off, they carry current only.
+        /// </summary>
+        public bool CableRopes { get; set; }
+
+        /// <summary>
         /// [e-modbus-basliksiz] The world's industrial servers on the network while it runs, as in the app: each remote I/O
         /// module's Modbus TCP server and each PLC's OPC UA server, on the address and port its parameters give. Off unless
         /// asked: a headless run opens no port of its own accord.

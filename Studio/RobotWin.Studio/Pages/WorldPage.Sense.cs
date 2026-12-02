@@ -674,13 +674,13 @@ namespace RobotWin.Studio.Pages
             {
                 var se = Se();
                 se.FloorReflectance = Math.Max(se.FloorReflectance, 0.85);
-                se.Tapes.AddRange(SenseTemplates.MixedOval());
+                se.Tapes.AddRange(RobotTwin.CoreSim.Sandbox.WorldExamples.MixedOval());
             }), "1.2 m düzlükler, 45 cm yarıçaplı virajlar, 19 mm bant; beyaz zemin"));
             Palette.Children.Add(Action("Mat oval pist ekle", () => Edit("Pist eklendi", () =>
             {
                 var se = Se();
                 se.FloorReflectance = Math.Max(se.FloorReflectance, 0.85);
-                foreach (var t in SenseTemplates.MixedOval())
+                foreach (var t in RobotTwin.CoreSim.Sandbox.WorldExamples.MixedOval())
                 {
                     t.Finish = TapeFinish.Matte;
                     se.Tapes.Add(t);

@@ -26,6 +26,59 @@ namespace RobotTwin.CoreSim.Tests
             var warning = r.DrainEvents().Single(e => e.Source == "cables");
             Assert.Equal(RunnerEventKind.Warning, warning.Kind);
             Assert.Contains("--bake-geometry", warning.Message);
+            Assert.Contains("cable_ropes", warning.Message);
+        }
+
+        /// <summary>
+        /// [api-fis] Asked to (cable_ropes), a headless run without the app's baked geometry plugs every cable in where its
+        /// parts' pins are (a board's headers from its PCB, the app's own places; a part's pins from its footprint over its
+        /// body) and runs it as a rope.
+        /// </summary>
+        [Fact]
+        public void AskedToHeadlessCablesPlugInWhereTheirPartsPinsAreAndRunAsRopes()
+        {
+            var world = WorldExamples.CarDetailed(PartLibrary.Default);
+            Assert.NotEmpty(world.Cables);
+            var geometry = new ApproximateGeometry(world, PartLibrary.Default);
+            using var r = new WorldRunner(world, new RunnerOptions { Firmware = false, CableRopes = true }, geometry);
+            Assert.True(geometry.Pins);
+            var s = r.Status();
+            Assert.Equal("on", (string)s["cable_physics"]!);
+            Assert.Null(s["cables_without_physics"]);
+            Assert.Equal("approximate", (string)s["geometry"]!);
+            Assert.DoesNotContain(r.DrainEvents(), e => e.Source == "cables");
+            foreach (var c in world.Cables)
+                foreach (var end in new[] { c.A, c.B })
+                {
+                    var o = world.Find(end.ObjectId)!;
+                    var at = geometry.PinPlace(o, end.Pin);
+                    var body = geometry.GeometryOf(o);
+                    if (o.Kind == WorldObjectKind.Board)
+                    {
+                        // over the board, on a header 6 mm above its part's body
+                        Assert.InRange(at.X, body.Min.X, body.Max.X);
+                        Assert.InRange(at.Y, body.Min.Y, body.Max.Y);
+                        Assert.InRange(at.Z, 0.0086, 0.033);
+                    }
+                    else
+                    {
+                        Assert.InRange(at.X, body.Min.X - 1e-9, body.Max.X + 1e-9);
+                        Assert.InRange(at.Y, body.Min.Y - 1e-9, body.Max.Y + 1e-9);
+                        Assert.InRange(at.Z, body.Max.Z - 1e-9, body.Max.Z + 1e-9);
+                    }
+                }
+
+            // two pins of one part lie apart, as its pads do
+            var twoPinned = world.Cables.SelectMany(c => new[] { c.A, c.B }).GroupBy(e => e.ObjectId).FirstOrDefault(g => g.Select(e => e.Pin).Distinct().Count() > 1);
+            if (twoPinned != null)
+            {
+                var o = world.Find(twoPinned.Key)!;
+                var pins = twoPinned.Select(e => e.Pin).Distinct().Take(2).Select(p => geometry.PinPlace(o, p)).ToList();
+                Assert.True((pins[0] - pins[1]).Length > 1e-4, "two pins, two places");
+            }
+
+            r.Step(0.5);
+            Assert.All(world.Cables, c => Assert.NotNull(r.Physics!.CablePoints(c.Id)));
         }
 
         [Fact]

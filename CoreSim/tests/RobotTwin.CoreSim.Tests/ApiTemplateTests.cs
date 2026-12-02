@@ -42,17 +42,20 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Contains("car", names);
             Assert.Contains("factory-cell", names);
             Assert.Contains("esnek-govdeler", names);
-            Assert.True(names.Count >= 30, "only " + names.Count + " examples");
+            Assert.True(names.Count >= 44, "only " + names.Count + " examples");
             Assert.Empty(WorldCatalog.Names.Intersect(WorldCatalog.AppOnly));
         }
 
+        /// <summary>[api-sablon] Since 0.12 every template of the app opens by name (the last fourteen built in the core too); an unknown name lists them.</summary>
         [Fact]
-        public void AnAppOnlyOrUnknownExampleSaysWhy()
+        public void EveryTemplateOfTheAppOpensAndAnUnknownOneListsTheNames()
         {
+            Assert.Empty(WorldCatalog.AppOnly);
+            foreach (var name in new[] { "two-boards", "displays", "sonar", "motor-wheel", "prop-stand", "mini-drone", "mecanum", "lights",
+                                         "line-follower", "sensor-rover", "camera-line", "wind-lab", "arazi-parkuru", "kapali-atolye" })
+                Assert.Contains(name, ApiSession.Examples);
             using var s = new ApiSession();
-            var app = Request(s, "world.load", "{\"example\":\"sonar\"}")["error"]!;
-            Assert.Equal("invalid_param", (string)app["data"]!["reason"]!);
-            Assert.Contains("only in the app", (string)app["message"]!);
+            Assert.Null(Request(s, "world.load", "{\"example\":\"sonar\",\"firmware\":false}")["error"]);
             var unknown = Request(s, "world.load", "{\"example\":\"no-such-world\"}")["error"]!;
             Assert.Contains("servo-arm", (string)unknown["message"]!);
         }

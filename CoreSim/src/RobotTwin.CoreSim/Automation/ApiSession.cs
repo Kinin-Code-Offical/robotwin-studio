@@ -73,7 +73,7 @@ namespace RobotTwin.CoreSim.Automation
         public const string ApiVersion = "1.0";
 
         /// <summary>[api-sablon] The names world.load takes as "example": the built-in vehicles, then every world the core builds by the app's template names.</summary>
-        public static IReadOnlyList<string> Examples { get; } = new[] { "line-follower", "obstacle-avoider", "quadcopter" }.Concat(WorldCatalog.Names).ToArray();
+        public static IReadOnlyList<string> Examples { get; } = new[] { "line-follower", "obstacle-avoider", "quadcopter" }.Concat(WorldCatalog.Names).Distinct().ToArray();
 
         private readonly ApiHostOptions _host;
         private readonly Dictionary<string, (Func<JsonObject?, JsonNode?> Run, string Help)> _methods =
@@ -738,6 +738,7 @@ namespace RobotTwin.CoreSim.Automation
                 Library = _host.Library,
                 Seed = J.Int(p, "seed", 0),
                 Firmware = J.Bool(p, "firmware", true),
+                CableRopes = J.Bool(p, "cable_ropes", false),   // [api-fis] the cables as ropes from the core's pin places
                 Network = J.Bool(p, "network", false),   // [e-modbus-basliksiz] the world's Modbus TCP and OPC UA servers
                 MaxStep = J.Num(p, "max_step", 1e-9, 0.1) ?? 2e-4,
                 RelTol = J.Num(p, "rel_tol", 1e-9, 0.5) ?? 1e-3,
@@ -799,7 +800,8 @@ namespace RobotTwin.CoreSim.Automation
             {
                 // [api-sablon] the built-in vehicles first (their names came first), then every world the core builds by
                 // the app's template names (Sandbox/WorldCatalog)
-                if (VehicleRunner.Template(example, options.Library) is { } sch)
+                // a name both carry ("line-follower") is the vehicle; "world": true opens the app's world of that name
+                if (!J.Bool(p, "world", false) && VehicleRunner.Template(example, options.Library) is { } sch)
                 {
                     ApplyArena(sch, p);
                     runner = new VehicleRunner(sch, null, options);
