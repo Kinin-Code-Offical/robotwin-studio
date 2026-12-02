@@ -516,6 +516,9 @@ namespace RobotTwin.CoreSim.Automation
                 return o;
             });
             // [h12] temperatures, liquids and the steam above them
+            // [cf-enerji-defteri] the world's energy books: each account's store, what came in and went out, what it is short of
+            Add("energy.balance", "{reset?, mute?[]} → {accounts[{account, store_j, in_j, out_j, unaccounted_j}], flows[{from, to, joules}], sites[{site, site_tr, from, to, joules}], total_flow_j, unaccounted_share}", p =>
+                EnergyBalanceJson(WorldOnly("energy.balance"), p));
             Add("thermal.list", "→ [{id, name, temperature_c}] — her nesnenin sıcaklığı (en sıcak dış yüzeyi)", p =>
             {
                 var w = WorldOnly("thermal.list");
@@ -1403,6 +1406,65 @@ namespace RobotTwin.CoreSim.Automation
         }
 
         /// <summary>[h12] The loaded world's runner, or "unsupported" for a vehicle.</summary>
+        /// <summary>[cf-enerji-defteri] The ledger's sites in English (they are booked under Turkish names, as the app shows them).</summary>
+        private static readonly Dictionary<string, string> EnergySiteEnglish = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["hücre"] = "cell", ["besleme"] = "supply", ["parça kaybı"] = "part loss", ["motor"] = "motor", ["hücre direnci"] = "cell resistance",
+            ["Peltier"] = "Peltier", ["kablo"] = "cable", ["yatak"] = "bearing", ["temas"] = "contact", ["temas (zemin)"] = "contact (floor)",
+            ["sıcak gaz"] = "hot gas", ["çiy"] = "dew", ["havaya"] = "to the air", ["buharlaşma ve kaynama"] = "evaporation and boiling", ["yoğuşma"] = "condensation"
+        };
+
+        private static string AccountName(EnergyAccount a) => a.ToString().ToLowerInvariant();
+
+        private static JsonObject EnergyBalanceJson(WorldRunner w, JsonObject? p)
+        {
+            var physics = w.Physics ?? throw new ApiException(ApiException.Unsupported, "The world has no physics");
+            var ledger = physics.Energy;
+            if (J.Get(p, "mute") is JsonArray mute)
+            {
+                // the names as booked, or their English: a coupling switched off from here on (a test of the audit itself)
+                ledger.Muted.Clear();
+                foreach (var n in mute)
+                {
+                    string site = (string?)n ?? string.Empty;
+                    string? turkish = EnergySiteEnglish.FirstOrDefault(kv => string.Equals(kv.Value, site, StringComparison.OrdinalIgnoreCase)).Key;
+                    if (turkish == null && !EnergySiteEnglish.ContainsKey(site)) throw ApiException.Missing("site", site, EnergySiteEnglish.Values);
+                    ledger.Muted.Add(turkish ?? site);
+                }
+            }
+
+            if (J.Bool(p, "reset", false)) ledger.Reset();
+            var accounts = new JsonArray();
+            double worst = 0;
+            foreach (var (account, store, inJ, outJ, unaccounted) in physics.EnergyBalance())
+            {
+                worst = Math.Max(worst, Math.Abs(unaccounted));
+                accounts.Add(new JsonObject
+                {
+                    ["account"] = AccountName(account), ["store_j"] = J.N(store), ["in_j"] = J.N(inJ), ["out_j"] = J.N(outJ), ["unaccounted_j"] = J.N(unaccounted)
+                });
+            }
+
+            var flows = new JsonArray();
+            foreach (EnergyAccount a in Enum.GetValues(typeof(EnergyAccount)))
+                foreach (EnergyAccount b in Enum.GetValues(typeof(EnergyAccount)))
+                    if (ledger.Flow(a, b) > 0) flows.Add(new JsonObject { ["from"] = AccountName(a), ["to"] = AccountName(b), ["joules"] = J.N(ledger.Flow(a, b)) });
+            var sites = new JsonArray();
+            foreach (var (site, from, to, joules) in ledger.Sites)
+                sites.Add(new JsonObject
+                {
+                    ["site"] = EnergySiteEnglish.TryGetValue(site, out var en) ? en : site, ["site_tr"] = site,
+                    ["from"] = AccountName(from), ["to"] = AccountName(to), ["joules"] = J.N(joules)
+                });
+            double total = ledger.TotalFlow;
+            return new JsonObject
+            {
+                ["accounts"] = accounts, ["flows"] = flows, ["sites"] = sites, ["total_flow_j"] = J.N(total),
+                ["unaccounted_share"] = J.N(total > 0 ? worst / total : 0),
+                ["muted"] = J.Strs(ledger.Muted.Select(s => EnergySiteEnglish.TryGetValue(s, out var en) ? en : s))
+            };
+        }
+
         private WorldRunner WorldOnly(string method) =>
             R as WorldRunner ?? throw new ApiException(ApiException.Unsupported, method + " needs a world (a vehicle has no cables)", "unsupported", null);
 

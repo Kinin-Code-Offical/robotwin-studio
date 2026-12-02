@@ -41,10 +41,16 @@ namespace RobotTwin.CoreSim.Sandbox
         private double[] _start = new double[Count];
         private bool _started;
 
+        /// <summary>
+        /// [cf-enerji-defteri] Couplings whose bookings are left out, by their site's name: a test switches one off and the
+        /// accounts it joins must come up short by exactly what it moves (the audit catches a coupling that books nothing).
+        /// </summary>
+        public ISet<string> Muted { get; } = new HashSet<string>(StringComparer.Ordinal);
+
         /// <summary>Books <paramref name="joules"/> moved from one account to another by <paramref name="site"/> (a negative amount the other way).</summary>
         public void Book(EnergyAccount from, EnergyAccount to, double joules, string site)
         {
-            if (joules == 0 || !double.IsFinite(joules) || from == to) return;
+            if (joules == 0 || !double.IsFinite(joules) || from == to || Muted.Contains(site)) return;
             if (joules < 0)
             {
                 (from, to) = (to, from);
