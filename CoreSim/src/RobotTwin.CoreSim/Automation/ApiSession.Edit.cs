@@ -413,6 +413,17 @@ namespace RobotTwin.CoreSim.Automation
                 ?? throw ApiException.Missing("object", key, doc.Objects.SelectMany(o => new[] { o.Id, o.Name }));
         }
 
+        /// <summary>
+        /// A part's pin by its name, or "GND" for a board whose grounds are numbered (an Uno's GND1 … GND3 are one ground: the
+        /// first of them); null when it has none of that name.
+        /// </summary>
+        internal static PinDefinition? PinNamed(PartDefinition def, string name)
+        {
+            var pin = def.Pins.FirstOrDefault(x => string.Equals(x.Name, name, StringComparison.OrdinalIgnoreCase));
+            if (pin != null || !string.Equals(name, "GND", StringComparison.OrdinalIgnoreCase)) return pin;
+            return def.Pins.FirstOrDefault(x => x.Name.Length > 3 && x.Name.StartsWith("GND", StringComparison.OrdinalIgnoreCase) && x.Name.Substring(3).All(char.IsDigit));
+        }
+
         /// <summary>"O1:5V" or "Name:5V": the object and its pin; a part's pin is checked against its catalogue entry and spelt as there.</summary>
         private CableEnd End(WorldDocument doc, string text, string param)
         {
@@ -423,7 +434,7 @@ namespace RobotTwin.CoreSim.Automation
                 ?? throw ApiException.Missing("object", key, doc.Objects.SelectMany(x => new[] { x.Id, x.Name }));
             if (o.Kind == WorldObjectKind.Component && o.PartId != null && _host.Library.Find(o.PartId) is { } def && def.Pins.Count > 0)
             {
-                var known = def.Pins.FirstOrDefault(x => string.Equals(x.Name, pin, StringComparison.OrdinalIgnoreCase))
+                var known = PinNamed(def, pin)
                     ?? throw ApiException.Missing("pin", pin, o.Id + " (" + string.Join(", ", def.Pins.Select(x => x.Name).Take(40)) + ")");
                 pin = known.Name;
             }

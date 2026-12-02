@@ -203,7 +203,7 @@ The edits of `world.edit` (positions in m, angles in degrees, an object by its i
 | `move` | `id`, `position?`, `rpy_deg?` |
 | `set` | `id`, `name?`, `fixed?`, `mass_g?`, `material?` (a body), `params?` (`{name: value}`, null takes one off) |
 | `remove` | `id` (its cables and joints go with it) |
-| `connect` | `a`, `b` as `object:pin` (`"Pil:+"`; a part's pin is checked against the catalogue), `awg?`=24, `length?` (m), `color?` |
+| `connect` | `a`, `b` as `object:pin` (`"Pil:+"`; a part's pin is checked against the catalogue; `GND` is a board's first ground where they are numbered, an Uno's GND1), `awg?`=24, `length?` (m), `color?` |
 | `disconnect` | `cable` (id or name) |
 | `join` | `a`, `b` (objects), `fastening?` (`vida-somun`, `vida-plastik`, `siyanoakrilat`, `epoksi`, `sicak-tutkal`, `bant`, `kelepce`, `lehim`, `yuva`: its strength and heat path; `yuva` is `a` fitted in a bore of `b`, a cartridge heater or a thermistor in a block, touching with its whole surface), `name?` — the two fixed together as the app joins them; returns the joint id |
 | `unjoin` | `joint` (id or name) |
@@ -470,7 +470,7 @@ project the app opens.
 | `op` | Fields |
 |---|---|
 | `add_part` | `part` (a part or a ready part from `parts.list`: `resistor`, `led5-red`, `bat-9v`, `arduino-uno` …), `ref?` (else the next free one: R1, R2 …), `params?` (`{resistance: "4k7"}`), `x?`, `y?` (grid; else to the right of the others), `rotation?` (90° steps) |
-| `connect` | `a`, `b` as `REF.PIN` (`"R1.A"`, `"U1.D13"`; a pin by its name or pad), `net?` (else the net one of them is on, or N1, N2 …) |
+| `connect` | `a`, `b` as `REF.PIN` (`"R1.A"`, `"U1.D13"`; a pin by its name or pad, `U1.GND` a board's first ground), `net?` (else the net one of them is on, or N1, N2 …) |
 | `net` | `pins` (or `pin`), `name` — the pins on that net; `GND` is the ground |
 | `disconnect` | `pin` — its labels taken off |
 | `set` | `ref`, `params?` (null takes one off), `new_ref?`, `x?`, `y?`, `rotation?` (its nets go with it) |

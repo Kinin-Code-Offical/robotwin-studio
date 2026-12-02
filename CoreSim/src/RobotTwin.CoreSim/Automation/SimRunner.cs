@@ -203,6 +203,10 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>[nvs] The board's reference inside its world object (its own U1 when it stands alone).</summary>
         public string InnerRefDes { get; set; } = string.Empty;
         public string Name { get; set; } = string.Empty;
+
+        /// <summary>The world object's own name ("Uno"): a board is found by it too, when the object holds only that board.</summary>
+        public string ObjectName { get; set; } = string.Empty;
+
         public string PartId { get; set; } = string.Empty;
         public string Mcu { get; set; } = string.Empty;
         public string Firmware { get; set; } = string.Empty;
@@ -1082,6 +1086,11 @@ namespace RobotTwin.CoreSim.Automation
                     return b;
             }
 
+            // the object's own name ("Uno", as world.edit takes it), when that object holds one board
+            var named = Boards.Where(b => b.ObjectName.Length > 0 && string.Equals(b.ObjectName, key, StringComparison.OrdinalIgnoreCase)).ToList();
+            if (named.Count == 1) return named[0];
+            if (named.Count > 1)
+                throw ApiException.BadParam("board", "'" + key + "' holds several boards: name one (" + string.Join(", ", named.Select(b => b.RefDes)) + ")");
             throw ApiException.Missing("board", key, Boards.SelectMany(b => new[] { b.RefDes, b.Name }));
         }
 

@@ -338,6 +338,7 @@ namespace RobotTwin.CoreSim.Automation
             var def = _host.Library.Find(part.PartId) ?? throw ApiException.Missing("part", part.PartId);
             var pin = def.Pins.FirstOrDefault(x => string.Equals(x.Name, name, StringComparison.OrdinalIgnoreCase))
                 ?? def.Pins.FirstOrDefault(x => string.Equals(x.Pad, name, StringComparison.OrdinalIgnoreCase))
+                ?? PinNamed(def, name)
                 ?? throw new ApiException(ApiException.NotFound, "Pin '" + name + "' not found on " + part.RefDes + " (" + def.Id + "); its pins: "
                     + string.Join(", ", def.Pins.Select(x => x.Name)), "unknown_pin", param);
             return (part, pin);

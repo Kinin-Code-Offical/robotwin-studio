@@ -91,5 +91,30 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Contains("did you mean 'VBAT'?", message);
             Assert.DoesNotContain("Exception", message);
         }
+        [Fact]
+        public void ABoardsGroundAndTheBoardItselfAreFoundByTheirPlainNames()
+        {
+            // [api-fields] Building a thermostat through the API: "Uno:GND" was refused (an Uno's grounds are GND1 … GND3) and
+            // firmware.build's board "Uno" too, where world.edit had taken the same object by that name.
+            using var s = new ApiSession();
+            Assert.Null(Request(s, "world.load", "{\"example\":\"empty\",\"firmware\":false}")["error"]);
+            var r = Request(s, "world.edit", "{\"ops\":[{\"op\":\"add_part\",\"part\":\"arduino-uno\",\"name\":\"Uno\"},"
+                + "{\"op\":\"add_part\",\"part\":\"resistor\",\"name\":\"R\",\"position\":[0.1,0,0]},"
+                + "{\"op\":\"connect\",\"a\":\"R:B\",\"b\":\"Uno:GND\"},{\"op\":\"connect\",\"a\":\"R:A\",\"b\":\"Uno:gnd2\"}]}");
+            Assert.Null(r["error"]);
+            string world = Request(s, "cable.list", "{}")["result"]!.ToJsonString();
+            Assert.Contains(":GND1\"", world);   // spelt as the board has it
+            Assert.Contains(":GND2\"", world);
+            var board = Request(s, "firmware.set", "{\"board\":\"Uno\"}");
+            Assert.Null(board["error"]);
+            Assert.EndsWith("/U1", (string)board["result"]!["refdes"]!);
+            // a name that is no board's still says which there are
+            var missing = Request(s, "firmware.set", "{\"board\":\"Nano\"}");
+            Assert.Contains("Uno U1", (string)missing["error"]!["message"]!);
+            // and in a circuit: U1.GND on an Uno
+            Assert.Null(Request(s, "circuit.new", "{}")["error"]);
+            Assert.Null(Request(s, "circuit.edit", "{\"ops\":[{\"op\":\"add_part\",\"part\":\"arduino-uno\"},{\"op\":\"add_part\",\"part\":\"resistor\"},"
+                + "{\"op\":\"connect\",\"a\":\"R1.B\",\"b\":\"U1.GND\"}]}")["error"]);
+        }
     }
 }

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A board is found by its world object's name in `firmware.build`, `firmware.set`, `pin.write`, `serial.read` and the rest, as the API reference said it was. A thermostat built through the API placed an Uno named "Uno", and its `firmware.build` with board "Uno" was refused; only "O4/U1" or "Uno U1" worked. When that object holds several boards the error now names them. `GND` is a board's first ground where its grounds are numbered: "Uno:GND" in `world.edit` and "U1.GND" in `circuit.edit` were refused, since an Uno's grounds are GND1 … GND3.
+
 ## [0.12.0] - 2026-12-02 (Early access)
 
 ### Added

@@ -309,6 +309,7 @@ namespace RobotTwin.CoreSim.Automation
                     RefDes = prog.RefDes,
                     InnerRefDes = prog.InnerRefDes ?? string.Empty,
                     Name = (o?.Name ?? prog.ObjectId) + " " + prog.InnerRefDes,
+                    ObjectName = o?.Name ?? string.Empty,
                     PartId = prog.Definition.Id,
                     Mcu = IsHalModelPart(prog.Definition.Id) ? "esp32" : "atmega328p"
                 };
