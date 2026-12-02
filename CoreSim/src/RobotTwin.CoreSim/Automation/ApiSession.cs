@@ -923,8 +923,26 @@ namespace RobotTwin.CoreSim.Automation
         {
             LocalServersOnly(world);
             if (!(J.Get(p, "environment") is JsonObject e)) return;
-            // [api-fields] a mistyped field ("ambient") was left out and the world ran at its own
-            ApiException.OnlyFields(e, "'environment'", "track", "track_scale", "friction", "gravity", "ambient_c", "humidity", "clear_obstacles", "obstacles");
+            // [api-fields] a mistyped field ("ambient") was left out and the world ran at its own; any other of the world's
+            // settings an experiment can vary (air_density, wind_x … or their names as written, AirDensity) is taken too,
+            // where it was left out silently before
+            var named = new[] { "track", "track_scale", "friction", "gravity", "ambient_c", "humidity", "clear_obstacles", "obstacles" };
+            var settable = typeof(WorldSpec).GetProperties()
+                .Where(pr => pr.CanWrite && (pr.PropertyType == typeof(double) || pr.PropertyType == typeof(double?) || pr.PropertyType == typeof(bool) || pr.PropertyType == typeof(string)))
+                .ToDictionary(pr => SnakeCase(pr.Name), pr => pr, StringComparer.Ordinal);
+            var asWritten = new JsonObject();
+            foreach (var kv in e) asWritten[named.Contains(kv.Key) ? kv.Key : SnakeCase(kv.Key)] = kv.Value?.DeepClone();
+            ApiException.OnlyFields(asWritten, "'environment'", named.Concat(settable.Keys.Where(k => !named.Contains(k))).ToArray());
+            foreach (var kv in asWritten)
+            {
+                if (named.Contains(kv.Key) || !settable.TryGetValue(kv.Key, out var prop)) continue;
+                object? value = prop.PropertyType == typeof(double?) ? J.Num(asWritten, kv.Key)   // null: the world works it out
+                    : prop.PropertyType == typeof(double) ? (object)(J.Num(asWritten, kv.Key) ?? throw ApiException.BadParam(kv.Key, "a number"))
+                    : prop.PropertyType == typeof(bool) ? J.Bool(asWritten, kv.Key, false)
+                    : (object)(J.Str(asWritten, kv.Key) ?? string.Empty);
+                prop.SetValue(world.Environment, value);
+            }
+
             var env = world.Environment;
             // [vapour] the room's relative humidity (0 … 1): evaporation, dew and mist follow it; a world built here had none (0)
             if (J.Num(e, "humidity", 0, 1) is { } rh) world.Sdk.Atmosphere.Humidity = rh;
@@ -1463,6 +1481,27 @@ namespace RobotTwin.CoreSim.Automation
                 ["unaccounted_share"] = J.N(total > 0 ? worst / total : 0),
                 ["muted"] = J.Strs(ledger.Muted.Select(s => EnergySiteEnglish.TryGetValue(s, out var en) ? en : s))
             };
+        }
+
+        /// <summary>"AirDensity" → "air_density", "ambient_c" as it is.</summary>
+        private static string SnakeCase(string name)
+        {
+            var sb = new System.Text.StringBuilder();
+            for (int i = 0; i < name.Length; i++)
+            {
+                char c = name[i];
+                if (char.IsUpper(c))
+                {
+                    if (i > 0 && name[i - 1] != '_' && !char.IsUpper(name[i - 1])) sb.Append('_');
+                    sb.Append(char.ToLowerInvariant(c));
+                }
+                else
+                {
+                    sb.Append(c);
+                }
+            }
+
+            return sb.ToString();
         }
 
         private WorldRunner WorldOnly(string method) =>

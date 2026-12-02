@@ -51,6 +51,9 @@ namespace RobotTwin.CoreSim.Tests
             using var w = new ApiSession();
             Assert.Contains("did you mean 'ambient_c'?", Error(w, "world.load", "{\"example\":\"empty\",\"firmware\":false,\"environment\":{\"ambient\":40}}"));
             Assert.Null(Request(w, "world.load", "{\"example\":\"empty\",\"firmware\":false,\"environment\":{\"ambient_c\":40,\"humidity\":0.5}}")["error"]);
+            // any setting an experiment can vary is taken here too, snake_case or as the setting is named (AirDensity)
+            Assert.Null(Request(w, "world.load", "{\"example\":\"empty\",\"firmware\":false,\"environment\":{\"air_density\":0,\"AirDensity\":0}}")["error"]);
+            Assert.Contains("did you mean 'air_density'?", Error(w, "world.load", "{\"example\":\"empty\",\"firmware\":false,\"environment\":{\"air_densty\":0}}"));
             var r = Request(w, "world.load", "{\"example\":\"empty\",\"firmware\":false,\"environment\":{\"humidity\":50}}");
             Assert.Equal("invalid_param", (string)r["error"]!["data"]!["reason"]!);   // a share, 0 … 1, not per cent
         }
