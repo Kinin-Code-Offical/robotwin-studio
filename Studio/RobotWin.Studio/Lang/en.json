@@ -10853,7 +10853,22 @@
   "Lens bozulması k1 (eksi: fıçı, geniş açı)": "Lens distortion k1 (negative: barrel, wide angle)",
   "Lens bozulması k2": "Lens distortion k2",
   "modelden en çok {0:0.#} mm taşar": "reaches {0:0.#} mm past the model at most",
-  "model şeklin {0:0.#} mm dışına çıkar": "the model reaches {0:0.#} mm out of it"
+  "model şeklin {0:0.#} mm dışına çıkar": "the model reaches {0:0.#} mm out of it",
+  "Kaynak gerilimi": "Source voltage",
+  "Parça değeri": "Part value",
+  "Taranan parça": "Swept part",
+  "Parçanın akımı": "Part current",
+  "Onluk adımlar": "Steps by decades",
+  "Değeri taranan parça": "The part whose value is swept",
+  "Ne taranır: bir kaynağın gerilimi ya da bir parçanın değeri (direnç, potansiyometre konumu, …)": "What is swept: a source's voltage or a part's value (a resistance, a potentiometer's position, …)",
+  "Değer her adımda aynı oranla büyür (100 Ω, 158 Ω, 251 Ω, …): geniş aralıklar için": "Each step multiplies the value by the same ratio (100 Ω, 158 Ω, 251 Ω, …): for wide ranges",
+  "Taranan değer; parçanın öteki değerleri olduğu gibi kalır": "The swept value; the part's other values stay as they are",
+  "Değeri taranacak parça yok: bir direnç, potansiyometre ya da değer alan bir parça ekleyin.": "No part to sweep: add a resistor, a potentiometer or another part that takes a value.",
+  "Önce bir parça ve değerini seçin.": "Choose a part and its value first.",
+  "Grafik": "Plot",
+  "Osiloskop kaydı": "Oscilloscope capture",
+  "Ekrandaki kayıt ortak grafikte: yakınlaştırma (Ctrl+tekerlek), A/B imleçleri, ikinci birim sağ eksende; yeniden basınca canlı ekrana döner": "The capture on screen on the shared plot: zoom (Ctrl+wheel), A/B cursors, a second unit on the right axis; press again for the live screen",
+  "Grafikte açılacak bir kayıt yok: önce bir dalga yakalayın": "No capture to plot: capture a waveform first"
  },
  "patterns": {
   "'{…}' çalışma alanı silindi": "Workspace '{0}' deleted",

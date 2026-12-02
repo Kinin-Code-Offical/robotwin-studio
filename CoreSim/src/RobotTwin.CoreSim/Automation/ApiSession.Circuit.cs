@@ -86,6 +86,33 @@ namespace RobotTwin.CoreSim.Automation
                     ["failed"] = sweep.Failed
                 };
             });
+            // [d7-8] a part-value sweep of the draft (SPICE's .STEP over the operating point): a resistor, a pot's position, any number
+            Add("circuit.param_sweep", "{ref, param, from, to, points=21, log?, nets?[], ambient?} → {ref, param, values[], nets{name: []}, current[], failed}", p =>
+            {
+                string r = J.ReqStr(p, "ref"), param = J.ReqStr(p, "param");
+                var part = Draft.Schematic.Parts.FirstOrDefault(x => string.Equals(x.RefDes, r, StringComparison.OrdinalIgnoreCase))
+                           ?? throw ApiException.Missing("part", r, Draft.Schematic.Parts.Select(x => x.RefDes));
+                var keys = ParameterSweep.Sweepable(part, _host.Library).Select(x => x.Key).ToList();
+                if (!keys.Contains(param, StringComparer.OrdinalIgnoreCase)) throw ApiException.Missing("param", param, keys);
+                double from = J.ReqNum(p, "from"), to = J.ReqNum(p, "to");
+                if (from == to) throw ApiException.BadParam("to", "the sweep's ends must differ");
+                bool log = J.Bool(p, "log", false);
+                if (log && (from <= 0 || to <= 0)) throw ApiException.BadParam("from", "a sweep by decades needs both ends above zero");
+                int points = J.Int(p, "points") ?? 21;
+                if (points < 2 || points > 2001) throw ApiException.BadParam("points", "must be within 2 … 2001");
+                var nets = J.StrList(p, "nets");
+                var pkg = CopyOf(Draft);   // swept on a copy: the draft is not touched
+                var sweep = ParameterSweep.Run(pkg.Schematic, _host.Library, r, param, from, to, points, log, nets.Count > 0 ? nets : null, J.Num(p, "ambient", 25));
+                foreach (var n in nets)
+                    if (!sweep.Nets.ContainsKey(n)) throw ApiException.Missing("node", n, sweep.Nets.Keys);
+                var netJson = new JsonObject();
+                foreach (var kv in sweep.Nets.OrderBy(kv => kv.Key, StringComparer.Ordinal)) netJson[kv.Key] = J.Arr(kv.Value);
+                return new JsonObject
+                {
+                    ["ref"] = sweep.Part, ["param"] = sweep.Parameter, ["values"] = J.Arr(sweep.Values), ["nets"] = netJson,
+                    ["current"] = J.Arr(sweep.PartCurrent), ["failed"] = sweep.Failed
+                };
+            });
             Add("circuit.run", "{seed?, firmware?, start?: rest|steady, ambient?, max_step?, rel_tol?, damage?, sensors?[]} → describe — taslağı oturumun simülasyonu olarak yükler", p =>
             {
                 // loaded the way world.load loads a project, its bytes in the load's own settings: a snapshot taken

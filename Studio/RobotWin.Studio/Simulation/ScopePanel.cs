@@ -22,6 +22,9 @@ namespace RobotWin.Studio.Simulation
         private readonly List<Action> _refresh = new List<Action>();
         private readonly Button _run;
 
+        /// <summary>[d7-8] The "Grafik" button: the page opens the capture on the shared plot.</summary>
+        public event Action? PlotRequested;
+
         public ScopePanel(ScopeView view)
         {
             _view = view;
@@ -322,6 +325,8 @@ namespace RobotWin.Studio.Simulation
             bottom.Children.Add(save);
             bottom.Children.Add(Btn("CSV", ExportCsv, ghost: true, tip: "Ekrandaki örnekler CSV olarak: zaman ve her kanal, adı ve birimiyle"));
             bottom.Children.Add(Btn("PNG", ExportPng, ghost: true, tip: "Osiloskop ekranının görüntüsü PNG olarak"));
+            bottom.Children.Add(Btn("Grafik", () => PlotRequested?.Invoke(), ghost: true,
+                tip: "Ekrandaki kayıt ortak grafikte: yakınlaştırma (Ctrl+tekerlek), A/B imleçleri, ikinci birim sağ eksende; yeniden basınca canlı ekrana döner"));
             _root.Children.Add(bottom);
 
             Sim.InstrumentsChanged += (_, _) => Refresh();

@@ -48,6 +48,7 @@ namespace RobotWin.Studio.Pages
 
             InitEditor();
             _scopePanel = new ScopePanel(Scope);
+            _scopePanel.PlotRequested += ToggleScopePlot;
             ScopePanelHost.Child = _scopePanel;
             BuildMeterPanel();
             BuildMonteCarloPanel();
@@ -1818,6 +1819,37 @@ namespace RobotWin.Studio.Pages
                     break;
                 }
 
+                case "param-sweep":
+                {
+                    // [d7-8] a 10k/10k divider on 5 V, its lower resistor swept 1 k … 100 k by decades: the midpoint against it
+                    var psu = sch.AddPart(W.Library, "psu-5v", new GridPoint(-34, 22));
+                    var ra = sch.AddPart(W.Library, "res-10000", new GridPoint(-18, 18));
+                    var rb = sch.AddPart(W.Library, "res-10000", new GridPoint(-6, 22), 270);
+                    void Pin(SchematicPart part, int index, string net)
+                    {
+                        var pd = W.Library.Get(part.PartId).Pins[index];
+                        sch.Labels.Add(new NetLabel { Name = net, Position = part.Transform(pd.X, pd.Y) });
+                    }
+
+                    Pin(psu, 0, "VIN");
+                    Pin(psu, 1, "GND");
+                    Pin(ra, 0, "VIN");
+                    Pin(ra, 1, "MID");
+                    Pin(rb, 0, "MID");
+                    Pin(rb, 1, "GND");
+                    ShowDock(9);
+                    if (_dcMode != null) _dcMode.SelectedIndex = 1;
+                    if (_dcSource != null) _dcSource.SelectedItem = rb.RefDes;
+                    if (_dcNets != null)
+                    {
+                        _dcNets.SelectedItems.Clear();
+                        _dcNets.SelectedItems.Add("MID");
+                    }
+
+                    RunDc();
+                    break;
+                }
+
                 case "montecarlo":
                 case "tolerance":
                     sch.Tolerances = new ToleranceSettings { Mode = fault == "montecarlo" ? ToleranceMode.MonteCarlo : ToleranceMode.Realistic, Seed = 7, Runs = 80 };
@@ -1845,6 +1877,7 @@ namespace RobotWin.Studio.Pages
                     ShowDock(0);
                     break;
                 case "scope-power":
+                case "scope-plot":
                 case "scope-fft":
                     // [scope] the supply's voltage and the motor's current: their product is the power the motor branch draws
                     sim.ClearProbes();
@@ -1955,6 +1988,7 @@ namespace RobotWin.Studio.Pages
 
                     break;
                 case "scope-power":
+                case "scope-plot":
                     sim.Scope.Autoset(sim.Time);
                     sim.Scope.MathFunction = ScopeMathFunction.Multiply;
                     sim.Scope.MathSourceA = 0;
@@ -1964,6 +1998,7 @@ namespace RobotWin.Studio.Pages
                     _scopePanel.Refresh();
                     for (int i = 0; i < 40; i++) sim.StepOnce(1e-3);
                     Scope.ForceAcquire();
+                    if (fault == "scope-plot") ToggleScopePlot();   // [d7-8] the capture on the shared plot: volts left, amps right
                     break;
                 case "scope-fft":
                     // [scope-fft] the motor current's spectrum: the PWM's line and its harmonics, read by the cursors in Hz

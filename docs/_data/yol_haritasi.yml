@@ -2869,10 +2869,10 @@ asamalar:
     ayrinti: Osiloskop (geçici), frekans cevabı (Bode, AC), multimetre (DC) ayrı sekmelerde; ortak grafik ve DC tarama yok. INCELEME 11'deki gruplamayla.
     alan: Devre ve PCB
     oncelik: P2
-    durum: kismen
+    durum: bitti
     dis: '7.8'
     kanit: docs/kullanim/08-olcu-aletleri.md:7, 73, 139; INCELEME 11. bölüm (Devre)
-    not: '0.11''den taşındı (2 Aralık): kalan geçici, AC ve DC analizlerinin ortak grafiği ve DC tarama. 2 Aralık: DC tarama yapıldı (SPICE .DC): devre sayfasında DC tarama sekmesi ve circuit.dc_sweep; bir gerilim kaynağı adım adım, her adımda çalışma noktası, seçili ağların gerilimi ve kaynağın akımı ortak grafikte (LinePlot: yakınlaştırma, A/B imleçleri, ikinci birim sağ eksende); parçalar yol boyunca hasar görmez (Analog/DcSweep.cs, DcSweepTests: 1 kΩ arkasındaki 1N4148 4,34 mA''de 0,657 V, 0,3 V''ta 1,6 µA). Bode, frekans cevabı ve DC tarama aynı grafik bileşenini kullanıyor. Kalan: geçici analizin (osiloskop kaydı) da bu ortak grafikte açılması ve parça değeri taraması (direnç, potansiyometre konumu).'
+    not: '0.11''den taşındı (2 Aralık): kalan geçici, AC ve DC analizlerinin ortak grafiği ve DC tarama. 2 Aralık: DC tarama yapıldı (SPICE .DC): devre sayfasında DC tarama sekmesi ve circuit.dc_sweep; bir gerilim kaynağı adım adım, her adımda çalışma noktası, seçili ağların gerilimi ve kaynağın akımı ortak grafikte (LinePlot: yakınlaştırma, A/B imleçleri, ikinci birim sağ eksende); parçalar yol boyunca hasar görmez (Analog/DcSweep.cs, DcSweepTests: 1 kΩ arkasındaki 1N4148 4,34 mA''de 0,657 V, 0,3 V''ta 1,6 µA). Bode, frekans cevabı ve DC tarama aynı grafik bileşenini kullanıyor. Kalan: geçici analizin (osiloskop kaydı) da bu ortak grafikte açılması ve parça değeri taraması (direnç, potansiyometre konumu). 2 Aralık: ikisi de yapıldı. Parça değeri taraması (SPICE .STEP): DC tarama sekmesinde Kaynak gerilimi / Parça değeri seçimi, parça, değeri, onluk adımlar; circuit.param_sweep (Design/ParameterSweep.cs, ParameterSweepTests: 10 V''luk bölücüde R2 100 Ω … 10 kΩ onluk adımlarla her adımda 10·R2/(1 k + R2); potansiyometre sürgüsü 0 … 5 V tekdüze, ortada 2,5 V). Osiloskobun Grafik düğmesi ekrandaki kaydı aynı yerde ortak grafikte açar (V solda, A sağ eksende, zaman kaydın başından). Böylece geçici, AC ve DC analizlerinin hepsi aynı grafik bileşeninde.'
   - id: d14-1
     baslik: Tutarlı renk, ikon, yazı ve boşluk sistemi
     ayrinti: Renk, yazı boyu ve köşe tokenları, ikon hizası denetimi (AlignAudit) var; boşluk/aralık tokenı yok, token_scan'e göre 55 sabit renk/boyut yeri kalıyor
