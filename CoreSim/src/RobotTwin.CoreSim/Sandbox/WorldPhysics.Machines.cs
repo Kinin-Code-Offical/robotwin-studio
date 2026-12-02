@@ -381,6 +381,7 @@ namespace RobotTwin.CoreSim.Sandbox
                         BuildPhoto(o, it, p);   // [cell] Sandbox/WorldPhysics.Switches.cs
                         break;
                     case CellParts.LimitId:
+                    case CellParts.DoorSwitchId:   // [d9-6] a guard door switch senses its tongue as a limit switch its target
                         BuildLimit(o, it, p);
                         break;
                     case CellParts.CylinderId:

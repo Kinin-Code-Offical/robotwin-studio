@@ -446,6 +446,22 @@ namespace RobotTwin.CoreSim.Automation
                 return a;
             });
             Add("machine.get", "{id} → {anahtar: değer} — makinenin şimdiki durumu (basınç bar, konum m, debi L/dk …)", p => Machine(ObjectId(J.ReqStr(p, "id"))));
+            // [d9-6] a world's button, switch or emergency stop worked by hand, as a click in the world does (and kept so)
+            Add("switch.set", "{id, closed} → {id, closed} — dünyadaki buton, anahtar ya da acil durdurma (acil durdurma basılı: closed=false)", p =>
+            {
+                var w = WorldOnly("switch.set");
+                string id = ObjectId(J.ReqStr(p, "id"));
+                bool closed = J.Get(p, "closed") is { } c ? (bool)c : throw ApiException.BadParam("closed", "true or false");
+                if (w.Physics?.SetSwitch(id, closed) != true) throw ApiException.BadParam("id", "it has no contacts to work by hand (a button, a switch or an emergency stop)");
+                return new JsonObject { ["id"] = id, ["closed"] = w.Physics.SwitchState(id) };
+            });
+            Add("switch.get", "{id} → {id, closed}", p =>
+            {
+                var w = WorldOnly("switch.get");
+                string id = ObjectId(J.ReqStr(p, "id"));
+                var state = w.Physics?.SwitchState(id) ?? throw ApiException.BadParam("id", "it has no contacts");
+                return new JsonObject { ["id"] = id, ["closed"] = state };
+            });
             // [h12] a PLC seen whole: its inputs and outputs, every variable, whether it runs and why not
             // [h12] the world's cables: current, voltage, heat, burnt; plugs and the rope's pull
             Add("cable.list", "→ [{id, name, a, b, awg, length_m, current_a, drop_v, power_w, burnt, plug_a, plug_b, tension_a_n, tension_b_n}]", p =>

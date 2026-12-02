@@ -262,6 +262,11 @@ The same quantities a render records for the world's machines (its *Machines* ch
 
 In Python: `sim.machines()` and `sim.machine("Silindir")`; in a step, `observe=["machine:Silindir"]`.
 
+| Method | Params | Result |
+|---|---|---|
+| `switch.set` | `id` (id or name), `closed` | `{id, closed}`: works a button, a switch or an emergency stop in the world by hand, as a click on it does, and keeps it so (an emergency stop pressed is `closed: false`: its NC contacts open) |
+| `switch.get` | `id` | `{id, closed}` |
+
 ### PLCs
 
 A world's PLC seen whole: its process image, every variable of its program and why it is not running.

@@ -80,6 +80,15 @@ namespace RobotTwin.CoreSim.Sandbox
                 case CellParts.LimitId:   // the switch body, 30 × 30 × 60 mm, its roller lever reaching +X
                     return Box(new Vec3(-0.015, -0.015, 0), new Vec3(0.015, 0.015, 0.06), mass);
 
+                case CellParts.EstopId:   // [d9-6] its yellow box with the Ø40 mm mushroom on top, 70 × 70 × 95 mm
+                    return Box(new Vec3(-0.035, -0.035, 0), new Vec3(0.035, 0.035, 0.095), mass);
+
+                case CellParts.SafetyRelayId:   // [d9-6] a 22.5 mm DIN-rail module, 22.5 × 114 × 100 mm
+                    return Box(new Vec3(-0.01125, -0.057, 0), new Vec3(0.01125, 0.057, 0.1), mass);
+
+                case CellParts.DoorSwitchId:   // [d9-6] the switch body, 30 × 30 × 90 mm, its head's slot facing +X
+                    return Box(new Vec3(-0.015, -0.015, 0), new Vec3(0.015, 0.015, 0.09), mass);
+
                 case CellParts.CompressorId:   // [pneu] a horizontal tank with the pump and motor on top, 600 × 280 × 600 mm
                 {
                     double tank = CellParts.Num(p, "tank", 24);

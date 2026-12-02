@@ -3281,9 +3281,11 @@ asamalar:
     ayrinti: Işık perdesi kolun SAFE girişini kesip emniyet duruşu yaptırıyor; acil durdurma butonu, emniyet rölesi ve kapı kilidi parçası yok (yeni parça).
     alan: PLC ve makineler
     oncelik: P1
-    durum: kismen
+    durum: bitti
+    tarih: 2026-12-02
     dis: '9.6'
-    kanit: CoreSim/src/RobotTwin.CoreSim/Robotics/ArmController.cs:23, 132 (SafetyStop)
+    kanit: CoreSim/src/RobotTwin.CoreSim/Analog/Devices/SafetyRelay.cs; CoreSim/tests/RobotTwin.CoreSim.Tests/SafetyChainTests.cs
+    not: 'Acil durdurma butonu (kilitli mantar, 2 NC), iki kanallı emniyet rölesi (24 V, denetimli reset, 20 ms bırakma, 0,5 s eşzamanlılıkta kilitlenme, 2 NO + 1 NC) ve dilli koruma kapısı anahtarı (2 NC, dil 12 mm içindeyken kapalı) parça olarak var; dünyada tıklamayla ve API''de switch.set ile çalıştırılıyor. Reset ancak bırakılınca başlatır, takılı buton başlatmaz, bir kanal 20 ms''de durdurur, kaynamış kontak kilitler (SafetyChainTests).'
   - id: d9-8
     baslik: Pnömatik parça kütüphanesinin genişlemesi
     ayrinti: Çift etkili silindir, 5/2 tek ve çift bobinli valf, kompresör, tank, vakum ejektörü var; tek etkili silindir, 3/2 valf, döner aktüatör yok.

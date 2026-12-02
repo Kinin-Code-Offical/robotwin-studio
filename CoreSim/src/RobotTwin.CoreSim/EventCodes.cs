@@ -146,6 +146,11 @@ namespace RobotTwin.CoreSim
         public const string LimitSwitchReleased = "limit_switch_released";
         public const string LightCurtainBroken = "light_curtain_broken";
         public const string LightCurtainClear = "light_curtain_clear";
+        public const string SafetyRelayOn = "safety_relay_on";
+        public const string SafetyRelayOpened = "safety_relay_opened";
+        public const string SafetyRelayFault = "safety_relay_fault";
+        public const string GuardDoorOpened = "guard_door_opened";
+        public const string GuardDoorClosed = "guard_door_closed";
         public const string FaultInjected = "fault_injected";
         public const string VacuumGripLost = "vacuum_grip_lost";
         public const string PalletChanged = "pallet_changed";
@@ -300,6 +305,11 @@ namespace RobotTwin.CoreSim
             [LimitSwitchReleased] = "A limit switch was let go.",
             [LightCurtainBroken] = "Something broke a light curtain's beams: its safety circuit opened.",
             [LightCurtainClear] = "A light curtain's beams are clear again.",
+            [SafetyRelayOn] = "A safety relay closed its safety contacts: both channels closed and its reset released.",
+            [SafetyRelayOpened] = "A safety relay opened its safety contacts: an emergency stop, a guard door or a light curtain broke its chain.",
+            [SafetyRelayFault] = "A safety relay locked out: its two channels disagreed for longer than their simultaneity time (a welded or broken contact); both must open to clear it.",
+            [GuardDoorOpened] = "A guard door's safety switch opened: its actuator left the switch head.",
+            [GuardDoorClosed] = "A guard door's safety switch closed: its actuator is in the switch head.",
             [FaultInjected] = "A fault set on a machine began (its id in the message).",
             [VacuumGripLost] = "A vacuum gripper let its part go: the part pulled harder than the cups hold.",
             [PalletChanged] = "A full pallet was taken away and an empty one put in its place.",

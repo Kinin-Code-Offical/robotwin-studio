@@ -345,6 +345,18 @@ Under **Parts → Robot Cell**. The **photoelectric sensor**'s lens faces the pa
 
 The **limit switch**'s roller lever reaches out along +X. When something pushes the roller past the **pre-travel**, C–NO closes and C–NC opens; it lets go half a millimetre before. The contacts are real switches in the circuit: wire them to a PLC input, a Modbus module, a relay or straight into a motor's circuit.
 
+### Emergency stop, safety relay and guard door
+
+Under **Parts → Robot Cell** (*Safety*). The **emergency stop** is a latching red mushroom with two NC contacts (11–12, 21–22):
+a click in the world (or **Close/Open** in its inspector, `switch.set` in the API) presses it, both contacts open and stay
+open until it is twisted to release. The **guard door switch** closes its two channels while the door's tongue is in its head
+(its head faces +X; a body within 12 mm counts as the tongue, 8 mm in closes it), and forces them open when the door opens.
+The **safety relay** (24 V on A1/A2) watches both: S11–S12 and S21–S22 are its two channels, S33–S34 its monitored reset. Its
+safety contacts 13–14 and 23–24 close only when the reset button is *released* with both channels closed, so a jammed or
+bridged button never restarts the machine; either channel opening drops them within 20 ms and they stay open until the next
+reset. If the two channels disagree for longer than 0.5 s (one contact welded shut) it locks out until both open. 31–32 is an
+NC auxiliary contact for a PLC; wire 13–14 to a contactor's coil or a robot's SAFE input.
+
 ### PLC (Structured Text)
 
 **Parts → Robot Cell → PLC** is a PLC with eight digital inputs (I0–I7 → `%IX0.0`–`%IX0.7`) and eight outputs (Q0–Q7 ← `%QX0.0`–`%QX0.7`) that runs IEC 61131-3 Structured Text (ST). Every **cycle time** it reads its inputs (1 above half the I/O voltage), runs the program once and writes its outputs. The editor in the inspector checks the program as you write it and shows errors with their line. **Save and download to the PLC** also downloads the program into a running world's PLC (it starts cold). The panel shows RUN/STOP, the scan count, the input and output bits and the variables live; the PLC's lamp is green in RUN and red in STOP.

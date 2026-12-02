@@ -10675,7 +10675,28 @@
   "Şehir içi": "City",
   "Kapalı alan": "Indoors",
   "Açık gökyüzü: bütün uydular görünür · Şehir içi: binalardan yansıma, konum sapar · Kapalı mekân: uydu yok, GPS konum vermez": "Open sky: every satellite in view · City: reflections off buildings, the position wanders · Indoors: no satellites, GPS gives no position",
-  "Parçaların ayrıldığı eksen (Z yukarı)": "The axis the parts move apart along (Z is up)"
+  "Parçaların ayrıldığı eksen (Z yukarı)": "The axis the parts move apart along (Z is up)",
+  "Acil Durdurma Butonu": "Emergency stop button",
+  "Kırmızı mantar başlıklı, kilitlenen acil durdurma butonu (IEC 60947-5-5), iki NC kontaklı (11–12, 21–22): basılınca iki kontak da zorla açılır ve öyle kalır, çevirince bırakılır. Emniyet rölesinin iki kanalına bağlanır. Dünyada tıklayınca basılır, yeniden tıklayınca bırakılır.": "A latching red mushroom-head emergency stop (IEC 60947-5-5) with two NC contacts (11–12, 21–22): pressed, both contacts are forced open and stay so until it is twisted to release. Wire it to a safety relay's two channels. In the world a click presses it and another click releases it.",
+  "Acil Durdurma Butonu · Ø40 mm, 2 NC": "Emergency stop · Ø40 mm, 2 NC",
+  "Kilitli mantar başlık, çevirerek bırakılır": "Latching mushroom head, twist to release",
+  "Emniyet Rölesi (iki kanallı)": "Safety relay (dual-channel)",
+  "Acil durdurma ve koruma kapısı için iki kanallı emniyet rölesi (kategori 4, PL e). A1/A2 24 V besleme; S11–S12 ve S21–S22 iki kanal (acil durdurmanın ya da kapı anahtarının NC kontakları), S33–S34 denetimli reset: emniyet kontakları 13–14 ve 23–24 iki kanal kapalıyken reset butonu bırakılınca kapanır, takılı kalmış buton makineyi yeniden başlatmaz. Bir kanal açılınca 20 ms içinde açılır; 31–32 PLC'nin okuduğu yardımcı NC kontaktır. İki kanal 0,5 s'den uzun ayrı kalırsa (kaynamış ya da kopmuş kontak) kilitlenir, ikisi de açılınca sıfırlanır.": "A dual-channel safety relay for emergency stops and guard doors (category 4, PL e). A1/A2 its 24 V supply; S11–S12 and S21–S22 its two channels (an emergency stop's or a door switch's NC contacts), S33–S34 its monitored reset: the safety contacts 13–14 and 23–24 close when the reset button is released with both channels closed, and a jammed button never restarts the machine. A channel opening opens them within 20 ms; 31–32 is the NC auxiliary contact a PLC reads. Channels apart for longer than 0.5 s (a welded or broken contact) lock it out until both open.",
+  "Anma beslemesi": "Rated supply",
+  "Kanalların eşzamanlılık süresi": "Channel simultaneity time",
+  "Bırakma süresi": "Release time",
+  "Emniyet Rölesi · 24 V, 2 NO + 1 NC": "Safety relay · 24 V, 2 NO + 1 NC",
+  "İki kanallı, denetimli reset, kategori 4": "Dual-channel, monitored reset, category 4",
+  "Koruma Kapısı Emniyet Anahtarı (dilli)": "Guard door safety switch (tongue)",
+  "Kapıya takılan dil anahtarın başına girince iki NC kanal (CH1: 11–12, CH2: 21–22) kapanır; kapı açılıp dil çıkınca zorla açılır (pozitif açma, IEC 60947-5-1). Başı +X yönüne bakar: o yönde erişim içindeki bir cisim (kapının dili) girmiş sayılır. Emniyet rölesinin iki kanalına bağlanır.": "When the tongue fixed to the door enters the switch head, its two NC channels (CH1: 11–12, CH2: 21–22) close; when the door opens and the tongue comes out they are forced open (positive opening, IEC 60947-5-1). Its head faces +X: a body within reach in that direction (the door's tongue) counts as inserted. Wire it to a safety relay's two channels.",
+  "Dilin girdiği derinlik": "Tongue insertion depth",
+  "Kapanması için dilin girmesi": "Insertion to close",
+  "Koruma Kapısı Anahtarı · dilli, 2 NC": "Guard door switch · tongue, 2 NC",
+  "Pozitif açmalı, iki kanal": "Positive opening, two channels",
+  "Koruma kapısı kapandı": "Guard door closed",
+  "Koruma kapısı açıldı: emniyet kanalları açık": "Guard door opened: its safety channels are open",
+  "emniyet rölesi kapandı: makine çalışabilir": "safety relay on: the machine may run",
+  "emniyet rölesi açıldı: güvenlik zinciri kesildi": "safety relay opened: the safety chain broke"
  },
  "patterns": {
   "'{…}' çalışma alanı silindi": "Workspace '{0}' deleted",
@@ -14701,6 +14722,7 @@
   "Kartuş ısıtıcı ya da termistör bloğun deliğinde: bütün yüzeyi değer (ince hava boşluğu, ≈ {…} W/m²·K), sıkma vidası ≈ {…} N tutar.": "A cartridge heater or a thermistor in the block's hole: its whole surface touches (a thin air gap, ≈ {0} W/m²·K); the set screw holds ≈ {1} N.",
   "{…} nesne · {…} kablo · {…} mekanik bağlantı": "{0} objects · {1} cables · {2} mechanical joints",
   "{…} üzerindeki kod '{…}' klasöründekiyle değiştirildi": "{0}'s code was replaced with the '{1}' folder's",
-  "{…}: önceki kod geri yüklendi": "{0}: the code it had before is back"
+  "{…}: önceki kod geri yüklendi": "{0}: the code it had before is back",
+  "emniyet rölesi kilitlendi: iki kanal {…} s'den uzun ayrı (kaynamış ya da kopmuş kontak); iki kanal da açılınca sıfırlanır": "safety relay locked out: its channels disagreed for over {0} s (a welded or broken contact); both must open to clear it"
  }
 }

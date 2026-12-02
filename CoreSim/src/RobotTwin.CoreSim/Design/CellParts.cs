@@ -27,6 +27,11 @@ namespace RobotTwin.CoreSim.Design
         public const string ModbusIoId = "modbus-io";
         public const string PhotoId = "photo-sensor";
         public const string LimitId = "limit-switch";
+
+        /// <summary>[d9-6] The emergency stop, the safety relay and the guard door switch.</summary>
+        public const string EstopId = "estop";
+        public const string SafetyRelayId = "safety-relay";
+        public const string DoorSwitchId = "door-switch";
         public const string CylinderId = "pneumatic-cylinder";
         public const string PlcId = "plc";
 
@@ -105,6 +110,7 @@ namespace RobotTwin.CoreSim.Design
         public static bool IsCellPart(string? partId) =>
             partId == ArmId || partId == GripperId || partId == VacuumId || partId == ConveyorId || partId == CurtainId ||
             partId == PalletId || partId == FenceId || partId == PedestalId || partId == ModbusIoId || partId == PhotoId || partId == LimitId || partId == CylinderId || partId == PlcId ||
+            partId == EstopId || partId == SafetyRelayId || partId == DoorSwitchId ||
             partId == CompressorId || partId == HydraulicCylinderId || partId == HydraulicUnitId;
 
         public static bool IsTool(string? partId) => partId == GripperId || partId == VacuumId;
@@ -258,6 +264,66 @@ namespace RobotTwin.CoreSim.Design
             limit.Pins.Add(new PinDefinition("NC", "3", 6, 2));
             limit.HalfHeight = 4;
             Preset(lib, "limit-switch-roller", "Sınır Anahtarı · makaralı kol", LimitId, "1 NO + 1 NC, 2 mm ön strok");
+
+            // ---------------------------------------------------------------- [d9-6] emergency stop, safety relay, guard door switch
+            var estop = Part(lib, EstopId, "Acil Durdurma Butonu", "S",
+                "Kırmızı mantar başlıklı, kilitlenen acil durdurma butonu (IEC 60947-5-5), iki NC kontaklı (11–12, 21–22): basılınca iki kontak da " +
+                "zorla açılır ve öyle kalır, çevirince bırakılır. Emniyet rölesinin iki kanalına bağlanır. Dünyada tıklayınca basılır, yeniden tıklayınca bırakılır.",
+                new ParameterDefinition("pressed", "Basılı", "false", "", new[] { "false", "true" }));
+            estop.Build = c =>
+            {
+                bool pressed = c.Flag("pressed");
+                c.Add(new Switch(c.Sub("NC1"), c.Pin("11"), c.Pin("12"), closed: !pressed));
+                c.Add(new Switch(c.Sub("NC2"), c.Pin("21"), c.Pin("22"), closed: !pressed));
+            };
+            estop.Symbol = SymbolKind.Switch;
+            estop.Pins.Add(new PinDefinition("11", "1", -6, -2));
+            estop.Pins.Add(new PinDefinition("12", "2", 6, -2));
+            estop.Pins.Add(new PinDefinition("21", "3", -6, 2));
+            estop.Pins.Add(new PinDefinition("22", "4", 6, 2));
+            Preset(lib, "estop-40", "Acil Durdurma Butonu · Ø40 mm, 2 NC", EstopId, "Kilitli mantar başlık, çevirerek bırakılır");
+
+            var relay = Part(lib, SafetyRelayId, "Emniyet Rölesi (iki kanallı)", "K",
+                "Acil durdurma ve koruma kapısı için iki kanallı emniyet rölesi (kategori 4, PL e). A1/A2 24 V besleme; S11–S12 ve S21–S22 iki kanal " +
+                "(acil durdurmanın ya da kapı anahtarının NC kontakları), S33–S34 denetimli reset: emniyet kontakları 13–14 ve 23–24 iki kanal kapalıyken reset " +
+                "butonu bırakılınca kapanır, takılı kalmış buton makineyi yeniden başlatmaz. Bir kanal açılınca 20 ms içinde açılır; 31–32 PLC'nin okuduğu " +
+                "yardımcı NC kontaktır. İki kanal 0,5 s'den uzun ayrı kalırsa (kaynamış ya da kopmuş kontak) kilitlenir, ikisi de açılınca sıfırlanır.",
+                new ParameterDefinition("supply", "Anma beslemesi", "24", "V"),
+                new ParameterDefinition("simultaneity", "Kanalların eşzamanlılık süresi", "0.5", "s"),
+                new ParameterDefinition("release", "Bırakma süresi", "20", "ms"));
+            relay.Build = c =>
+            {
+                var k13 = c.Add(new Switch(c.Sub("13"), c.Pin("13"), c.Pin("14")));
+                var k23 = c.Add(new Switch(c.Sub("23"), c.Pin("23"), c.Pin("24")));
+                var k31 = c.Add(new Switch(c.Sub("31"), c.Pin("31"), c.Pin("32"), closed: true));
+                c.Add(new SafetyRelay(c.RefDes, c.Pin("A1"), c.Pin("A2"), c.Pin("S11"), c.Pin("S12"), c.Pin("S21"), c.Pin("S22"), c.Pin("S33"), c.Pin("S34"), k13, k23, k31)
+                {
+                    RatedVoltage = Math.Max(5, c.Num("supply", 24)),
+                    SimultaneityTime = Math.Max(0.01, c.Num("simultaneity", 0.5)),
+                    ReleaseTime = Math.Max(0.001, c.Num("release", 20) / 1000)
+                });
+            };
+            string[] left = { "A1", "S11", "S12", "S21", "S22", "S33", "S34", "A2" }, right = { "13", "14", "23", "24", "31", "32" };
+            for (int k = 0; k < left.Length; k++) relay.Pins.Add(new PinDefinition(left[k], (k + 1).ToString(System.Globalization.CultureInfo.InvariantCulture), -6, -7 + 2 * k));
+            for (int k = 0; k < right.Length; k++) relay.Pins.Add(new PinDefinition(right[k], (left.Length + k + 1).ToString(System.Globalization.CultureInfo.InvariantCulture), 6, -5 + 2 * k));
+            relay.HalfHeight = 8;
+            Preset(lib, "safety-relay-24", "Emniyet Rölesi · 24 V, 2 NO + 1 NC", SafetyRelayId, "İki kanallı, denetimli reset, kategori 4");
+
+            var door = Part(lib, DoorSwitchId, "Koruma Kapısı Emniyet Anahtarı (dilli)", "SQ",
+                "Kapıya takılan dil anahtarın başına girince iki NC kanal (CH1: 11–12, CH2: 21–22) kapanır; kapı açılıp dil çıkınca zorla açılır (pozitif açma, " +
+                "IEC 60947-5-1). Başı +X yönüne bakar: o yönde erişim içindeki bir cisim (kapının dili) girmiş sayılır. Emniyet rölesinin iki kanalına bağlanır.",
+                new ParameterDefinition("reach", "Dilin girdiği derinlik", "12", "mm"),
+                new ParameterDefinition("pretravel", "Kapanması için dilin girmesi", "8", "mm"));
+            door.Build = c =>
+            {
+                c.Add(new Switch(c.Sub("CH1"), c.Pin("11"), c.Pin("12")));
+                c.Add(new Switch(c.Sub("CH2"), c.Pin("21"), c.Pin("22")));
+            };
+            door.Pins.Add(new PinDefinition("11", "1", -6, -2));
+            door.Pins.Add(new PinDefinition("12", "2", 6, -2));
+            door.Pins.Add(new PinDefinition("21", "3", -6, 2));
+            door.Pins.Add(new PinDefinition("22", "4", 6, 2));
+            Preset(lib, "door-switch-tongue", "Koruma Kapısı Anahtarı · dilli, 2 NC", DoorSwitchId, "Pozitif açmalı, iki kanal");
 
             // ---------------------------------------------------------------- [pneu] pneumatic cylinder with its valve
             var cylinder = Part(lib, CylinderId, "Pnömatik Silindir (5/2 valfli)", "CYL",

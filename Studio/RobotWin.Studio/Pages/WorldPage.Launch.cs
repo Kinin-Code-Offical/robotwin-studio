@@ -15,7 +15,8 @@ namespace RobotWin.Studio.Pages
     public partial class WorldPage
     {
         private static bool IsSwitchPart(WorldObject o) =>
-            o.Kind == WorldObjectKind.Component && (string.Equals(o.PartId, "switch", StringComparison.OrdinalIgnoreCase) || string.Equals(o.PartId, "button", StringComparison.OrdinalIgnoreCase));
+            o.Kind == WorldObjectKind.Component && (string.Equals(o.PartId, "switch", StringComparison.OrdinalIgnoreCase) || string.Equals(o.PartId, "button", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(o.PartId, "estop", StringComparison.OrdinalIgnoreCase));   // [d9-6] pressed (latched) and released by hand
 
         /// <summary>Snapshot options: --frame &lt;name prefix&gt; centres the camera on that object, --thermal turns the heat camera on.</summary>
         private void LaunchSnapshot()

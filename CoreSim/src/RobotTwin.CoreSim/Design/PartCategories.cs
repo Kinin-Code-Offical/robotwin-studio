@@ -48,7 +48,7 @@ namespace RobotTwin.CoreSim.Design
             ["ir-remote"] = "Kızılötesi", ["ir-receiver"] = "Kızılötesi",
             // Robot hücresi
             ["robot-arm"] = "Robot & tutucu", ["gripper-parallel"] = "Robot & tutucu", ["vacuum-cup"] = "Robot & tutucu", ["conveyor"] = "Taşıma", ["pallet"] = "Taşıma",
-            ["light-curtain"] = "Güvenlik", ["fence-panel"] = "Güvenlik", ["robot-pedestal"] = "Montaj",
+            ["light-curtain"] = "Güvenlik", ["estop"] = "Güvenlik", ["safety-relay"] = "Güvenlik", ["door-switch"] = "Güvenlik", ["fence-panel"] = "Güvenlik", ["robot-pedestal"] = "Montaj",
             ["photo-sensor"] = "Sensör", ["limit-switch"] = "Sensör", ["plc"] = "Kontrol & haberleşme", ["modbus-io"] = "Kontrol & haberleşme",
             ["pneumatic-cylinder"] = "Pnömatik", ["compressor"] = "Pnömatik", ["hydraulic-cylinder"] = "Hidrolik", ["hydraulic-unit"] = "Hidrolik",
             // Sensör (genel)

@@ -45,6 +45,11 @@ namespace RobotTwin.CoreSim.Sandbox
         internal readonly List<SceneBody> Own = new List<SceneBody>();
         internal Switch? No, Nc;
         internal double Reach, PreTravel;
+
+        /// <summary>[d9-6] A guard door switch: its two channels close while the tongue is in.</summary>
+        internal readonly List<Switch> Channels = new List<Switch>();
+
+        internal bool Door;
         internal (MachineFaults.Fault Fault, double At, double Value)? Fault;   // [fault]
         internal bool FaultSaid;
 
@@ -91,10 +96,12 @@ namespace RobotTwin.CoreSim.Sandbox
 
         private void BuildLimit(WorldObject o, Item it, Dictionary<string, string> p)
         {
+            bool door = o.PartId == CellParts.DoorSwitchId;
             var ls = new MachineLimit(o)
             {
-                Reach = Math.Max(0.002, CellParts.Num(p, "reach", 25) / 1000),
-                PreTravel = Math.Max(0.0002, CellParts.Num(p, "pretravel", 2) / 1000)
+                Door = door,
+                Reach = Math.Max(0.002, CellParts.Num(p, "reach", door ? 12 : 25) / 1000),
+                PreTravel = Math.Max(0.0002, CellParts.Num(p, "pretravel", door ? 8 : 2) / 1000)
             };
             ls.Own.Add(it.Body);
             ls.Fault = MachineFaults.Of(o);
@@ -104,6 +111,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 {
                     if (d.Id.EndsWith(".NO", StringComparison.OrdinalIgnoreCase)) ls.No = d;
                     else if (d.Id.EndsWith(".NC", StringComparison.OrdinalIgnoreCase)) ls.Nc = d;
+                    else if (door) ls.Channels.Add(d);
                 }
             }
 
@@ -182,10 +190,16 @@ namespace RobotTwin.CoreSim.Sandbox
             ls.Travel = double.IsInfinity(nearest) ? 0 : ls.Reach - nearest;
             // Changes over past the pre-travel; lets go half a millimetre before it (the snap action's differential travel).
             bool pressed = ls.Pressed ? ls.Travel > ls.PreTravel - 0.0005 : ls.Travel >= ls.PreTravel;
-            if (pressed != ls.Pressed) MachineSay(ls.Object.Id, pressed ? "Sınır anahtarı basıldı" : "Sınır anahtarı bırakıldı", false,
+            if (pressed != ls.Pressed && ls.Door)
+                MachineSay(ls.Object.Id, pressed ? "Koruma kapısı kapandı" : "Koruma kapısı açıldı: emniyet kanalları açık", !pressed,
+                    pressed ? EventCodes.GuardDoorClosed : EventCodes.GuardDoorOpened, pressed ? "Guard door closed" : "Guard door opened: its safety channels are open");
+            else if (pressed != ls.Pressed) MachineSay(ls.Object.Id, pressed ? "Sınır anahtarı basıldı" : "Sınır anahtarı bırakıldı", false,
                 pressed ? EventCodes.LimitSwitchPressed : EventCodes.LimitSwitchReleased, pressed ? "Limit switch pressed" : "Limit switch released");
             ls.Pressed = pressed;
             bool welded = fault == "contact_welded";
+            // [d9-6] a door switch's channels: closed while the tongue is in (a welded contact stays closed on one channel only,
+            // which the safety relay's simultaneity check finds)
+            for (int k = 0; k < ls.Channels.Count; k++) ls.Channels[k].Closed = pressed || (welded && k == 0);
             if (ls.No != null) ls.No.Closed = pressed || welded;
             if (ls.Nc != null) ls.Nc.Closed = !pressed && !welded;
         }

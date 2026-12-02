@@ -345,6 +345,18 @@ Hücre panelindeki **Sapma** satırı, kolun ucunun tuttuğu ağırlık altında
 
 **Sınır anahtarı**nın makaralı kolu +X yönüne uzanır. Bir cisim makarayı **ön strok**tan fazla bastırınca C–NO kapanır, C–NC açılır; yarım milimetre geri gelince bırakır. Kontaklar devrede gerçek anahtardır: bir PLC girişine, Modbus modülüne, röleye ya da doğrudan motorun devresine bağlanır.
 
+### Acil durdurma, emniyet rölesi ve koruma kapısı
+
+**Parçalar → Robot Hücresi** altında (*Güvenlik*). **Acil durdurma** kilitlenen kırmızı bir mantar butondur, iki NC kontağı vardır
+(11–12, 21–22): dünyada tıklamak (ya da denetçideki **Kapat/Aç**, API'de `switch.set`) ona basar, iki kontak da açılır ve
+çevirerek bırakılana dek açık kalır. **Koruma kapısı anahtarı** kapının dili başındayken iki kanalını kapalı tutar (başı +X'e
+bakar; 12 mm içindeki bir cisim dil sayılır, 8 mm girince kapanır), kapı açılınca onları zorla açar. **Emniyet rölesi**
+(A1/A2'de 24 V) ikisini izler: S11–S12 ve S21–S22 iki kanalı, S33–S34 denetimli resetidir. Emniyet kontakları 13–14 ve 23–24
+yalnız iki kanal kapalıyken reset butonu *bırakılınca* kapanır; takılı ya da köprülenmiş bir buton makineyi yeniden başlatmaz.
+Bir kanal açılınca 20 ms içinde açılırlar ve bir sonraki resete dek açık kalırlar. İki kanal 0,5 s'den uzun ayrı kalırsa
+(bir kontak kaynamış) röle kilitlenir, ikisi de açılınca sıfırlanır. 31–32 PLC için yardımcı NC kontaktır; 13–14'ü bir
+kontaktörün bobinine ya da robotun SAFE girişine bağlayın.
+
 ### PLC (Yapısal Metin)
 
 **Parçalar → Robot Hücresi → PLC** sekiz sayısal girişi (I0–I7 → `%IX0.0`–`%IX0.7`) ve sekiz çıkışı (Q0–Q7 ← `%QX0.0`–`%QX0.7`) olan, IEC 61131-3 Yapısal Metin (ST) çalıştıran bir PLC'dir. Her **çevrim süresinde** girişleri okur (G/Ç geriliminin yarısının üstü 1), programı bir kez çalıştırır ve çıkışları yazar. Denetçideki düzenleyicide program yazılırken denetlenir; hata satırıyla birlikte gösterilir. **Kaydet ve PLC'ye yükle** dünya çalışırken programı PLC'ye de yükler (soğuk başlar). Panelde RUN/STOP, tarama sayısı, giriş ve çıkış bitleri ve değişkenler canlı görünür; PLC'nin lambası RUN'da yeşil, STOP'ta kırmızıdır.
