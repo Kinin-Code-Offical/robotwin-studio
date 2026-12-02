@@ -26,9 +26,10 @@ namespace RobotWin.Studio.Analysis
         private readonly CheckBox _section = new CheckBox { IsChecked = false, ToolTip = "Kesit: akışın içinden geçen bir düzlemde hız haritası (yalnız akışkanın içi renkli); düzlemi ve yerini görünümün altındaki kart seçer" };
         // [r-kesit] which plane through the 3D flow and where: along the flow (vertical), across it, level, or all three
         private readonly ComboBox _sectionPlane = new ComboBox { MinWidth = 150, ToolTip = "Kesitin düzlemi" };
+        private readonly ComboBox _sectionWhat = new ComboBox { MinWidth = 110, ToolTip = "Kesitte ne gösterilsin: hız, basınç ya da girdap" };   // [d3-9]
         private readonly Slider _sectionAt = new Slider { Minimum = 0, Maximum = 100, Value = 50, Width = 150, VerticalAlignment = VerticalAlignment.Center, ToolTip = "Kesitin yeri: akış kutusunun bir yanından öbür yanına (%)" };
         private readonly Border _sectionCard = new Border { Visibility = Visibility.Collapsed, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(8, 8, 8, 30), Padding = new Thickness(8, 6, 8, 6) };
-        private readonly Dictionary<(int Frame, bool Lines, bool Cut, int Plane, int At), (Model3DGroup Model, string Legend)> _flowCache = new Dictionary<(int, bool, bool, int, int), (Model3DGroup, string)>();
+        private readonly Dictionary<(int Frame, bool Lines, bool Cut, int Plane, int At, int What), (Model3DGroup Model, string Legend)> _flowCache = new Dictionary<(int, bool, bool, int, int, int), (Model3DGroup, string)>();
 
         private static readonly string[] SectionPlanes = { "Boyuna (akış yönünde, dikey)", "Enine (akışa dik)", "Yatay", "Üçü birden" };
 
@@ -38,10 +39,15 @@ namespace RobotWin.Studio.Analysis
             foreach (var p in SectionPlanes) _sectionPlane.Items.Add(p);
             _sectionPlane.SelectedIndex = 0;
             _sectionPlane.SelectionChanged += (_, _) => Seek(_t);
+            foreach (var w in new[] { "Hız", "Basınç", "Girdap" }) _sectionWhat.Items.Add(RobotWin.Studio.Shell.Lang.T(w));
+            _sectionWhat.SelectedIndex = 0;
+            _sectionWhat.SelectionChanged += (_, _) => Seek(_t);
             _sectionAt.ValueChanged += (_, _) => Seek(_t);
             var row = new StackPanel { Orientation = Orientation.Horizontal };
             row.Children.Add(new TextBlock { Text = RobotWin.Studio.Shell.Lang.T("Kesit"), Foreground = Brushes.White, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) });
             row.Children.Add(_sectionPlane);
+            row.Children.Add(new Border { Width = 6 });
+            row.Children.Add(_sectionWhat);
             row.Children.Add(new Border { Width = 10 });
             row.Children.Add(_sectionAt);
             row.Children.Add(RobotWin.Studio.Theme.SliderInput.Create(_sectionAt, "0", "%"));
@@ -53,9 +59,10 @@ namespace RobotWin.Studio.Analysis
         }
 
         /// <summary>[r-kesit] The section's plane (0 along, 1 across, 2 level, 3 all three) and place (0 … 1), as the card sets them.</summary>
-        public void SetSection(int plane, double at)
+        public void SetSection(int plane, double at, int what = 0)
         {
             _sectionPlane.SelectedIndex = Math.Max(0, Math.Min(SectionPlanes.Length - 1, plane));
+            _sectionWhat.SelectedIndex = Math.Max(0, Math.Min(2, what));   // [d3-9] 0 speed, 1 pressure, 2 vorticity
             _sectionAt.Value = Math.Max(0, Math.Min(100, at * 100));
         }
         private AnalysisResult? _flowCacheOf;
@@ -79,7 +86,7 @@ namespace RobotWin.Studio.Analysis
                 _flowCacheOf = _result;
             }
 
-            var key = (i, lines, cut, _sectionPlane.SelectedIndex, (int)Math.Round(_sectionAt.Value));
+            var key = (i, lines, cut, _sectionPlane.SelectedIndex, (int)Math.Round(_sectionAt.Value), _sectionWhat.SelectedIndex);
             if (!_flowCache.TryGetValue(key, out var hit))
             {
                 hit = BuildFlow(i, t, lines, cut);
@@ -133,7 +140,8 @@ namespace RobotWin.Studio.Analysis
             if (flows.Count == 0) return (group, string.Empty);
             var traced = new List<(IFlowField Field, List<(Vec3 Position, double Speed)> Line)>();
             var sections = new List<(Vec3 Origin, Vec3 U, Vec3 V, int Nu, int Nv, double[] Speed)>();
-            double vmax = 1e-6;
+            double vmax = 1e-6, cutMax = 1e-9;
+            int what = _sectionWhat.SelectedIndex;   // [d3-9] 0 speed, 1 pressure, 2 vorticity
             foreach (var (_, field, origin, u, v, depth) in flows)
             {
                 if (lines)
@@ -162,10 +170,13 @@ namespace RobotWin.Studio.Analysis
                     {
                         double ratio = Math.Max(0.2, Math.Min(5, a.Length / Math.Max(1e-9, b.Length)));
                         int nu = ratio >= 1 ? 120 : Math.Max(12, (int)(120 * ratio)), nv = ratio >= 1 ? Math.Max(12, (int)(120 / ratio)) : 120;
-                        var (speeds, _) = FlowLines.Section(field, o, a, b, nu, nv);
+                        var (speeds, pressures) = FlowLines.Section(field, o, a, b, nu, nv);
+                        var shown = what == 1 ? pressures : what == 2 ? FlowLines.VorticitySection(field, o, a, b, nu, nv) : speeds;
                         foreach (double s in speeds)
                             if (double.IsFinite(s)) vmax = Math.Max(vmax, s);
-                        sections.Add((o, a, b, nu, nv, speeds));
+                        foreach (double s in shown)
+                            if (double.IsFinite(s)) cutMax = Math.Max(cutMax, Math.Abs(s));
+                        sections.Add((o, a, b, nu, nv, shown));
                     }
                 }
             }
@@ -193,14 +204,17 @@ namespace RobotWin.Studio.Analysis
                 group.Children.Add(new GeometryModel3D(mesh, m) { BackMaterial = m });
             }
 
-            foreach (var (origin, u, v, nu, nv, speeds) in sections)
-                if (SectionQuad(origin, u, v, nu, nv, speeds, vmax) is { } quad) group.Children.Add(quad);
+            foreach (var (origin, u, v, nu, nv, values) in sections)
+                if (SectionQuad(origin, u, v, nu, nv, values, what == 0 ? vmax : cutMax, what) is { } quad) group.Children.Add(quad);
             group.Freeze();
             var parts = new List<string>();
             if (traced.Count > 0) parts.Add($"{traced.Count} akım çizgisi");
             if (sections.Count > 0) parts.Add(sections.Count > 1 ? $"{sections.Count} kesit" : "kesit");
+            string scale = sections.Count == 0 || what == 0 ? $"hız 0 … {SiValue.Format(vmax, "m/s")} (mavi yavaş, kırmızı hızlı)"
+                : what == 1 ? $"kesitte basınç ±{SiValue.Format(cutMax, "Pa")} (mavi düşük, kırmızı yüksek)"
+                : $"kesitte girdap 0 … {cutMax:0.#} 1/s (dönen hava kırmızı)";
             string legendLine = parts.Count == 0 ? string.Empty
-                : $"Akış ({string.Join(", ", flows.Select(f => f.Name).Distinct())}): {string.Join(" ve ", parts)}, hız 0 … {SiValue.Format(vmax, "m/s")} (mavi yavaş, kırmızı hızlı)";
+                : $"Akış ({string.Join(", ", flows.Select(f => f.Name).Distinct())}): {string.Join(" ve ", parts)}, {scale}";
             return (group, legendLine);
         }
 
@@ -226,8 +240,12 @@ namespace RobotWin.Studio.Analysis
         /// still air, or the wind) is clear, and the more a point's speed differs from it the more solid its colour: the wake, the
         /// jet and the flow round the parts show, not a wall of blue. The plane is cut down to where the flow changes.
         /// </summary>
-        private static GeometryModel3D? SectionQuad(Vec3 origin, Vec3 u, Vec3 v, int nu, int nv, double[] speeds, double vmax)
+        private static GeometryModel3D? SectionQuad(Vec3 origin, Vec3 u, Vec3 v, int nu, int nv, double[] speeds, double vmax, int what = 0)
         {
+            // [d3-9] pressure on a diverging scale (its sign kept), vorticity from 0: what is near zero is clear
+            if (what == 1) speeds = speeds.Select(x => double.IsFinite(x) ? 0.5 + 0.5 * x / vmax : x).ToArray();
+            else if (what == 2) speeds = speeds.Select(x => double.IsFinite(x) ? x / vmax : x).ToArray();
+            if (what != 0) vmax = 1;
             var finite = speeds.Where(double.IsFinite).OrderBy(x => x).ToArray();
             if (finite.Length == 0) return null;
             double typical = finite[finite.Length / 2];
@@ -239,7 +257,7 @@ namespace RobotWin.Studio.Analysis
                 {
                     double sp = speeds[j * nu + k];
                     if (!double.IsFinite(sp)) continue;
-                    double d = Math.Abs(sp - typical) / spread;
+                    double d = what == 1 ? Math.Abs(sp - 0.5) * 2 : what == 2 ? sp : Math.Abs(sp - typical) / spread;
                     if (d < 0.06) continue;   // the air as the parts left it: clear
                     alpha[j * nu + k] = (byte)(40 + 190 * Math.Pow(Math.Min(1, d), 0.6));
                     k0 = Math.Min(k0, k);
@@ -262,7 +280,8 @@ namespace RobotWin.Studio.Analysis
                 {
                     byte a = alpha[j * nu + k];
                     if (a == 0) continue;
-                    var c = LinePlot.Heat(Math.Max(0, Math.Min(1, speeds[j * nu + k] / vmax)));
+                    double x01 = Math.Max(0, Math.Min(1, speeds[j * nu + k] / vmax));
+                    var c = what == 1 ? LinePlot.Diverging(2 * x01 - 1) : LinePlot.Heat(x01);
                     int o = ((j1 - j) * w + (k - k0)) * 4;   // row 0 of the picture is the cut's top
                     px[o] = c.B;   // Bgra32: straight colour, its alpha beside it
                     px[o + 1] = c.G;

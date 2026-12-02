@@ -3153,9 +3153,11 @@ asamalar:
     ayrinti: Akım çizgileri ve duman izleri var. 3B basınç ve girdap kaydedilmiyor; 2B girdap resmi (FlowImage) hiçbir yerden çağrılmıyor.
     alan: CFD ve aerodinamik
     oncelik: P2
-    durum: kismen
+    durum: bitti
     dis: '3.9'
-    kanit: RenderWindow.cs:1272-1306; FieldViews.cs:205-206; AnalysisRun.cs:387-388
+    tarih: 2026-12-02
+    kanit: CoreSim/src/RobotTwin.CoreSim/Analysis/FlowField.cs (FlowLines.VorticitySection), Studio/RobotWin.Studio/Analysis/RenderWindow.Flow.cs, RenderWindow.Reports.cs (Flow2DTab), CoreSim/tests/RobotTwin.CoreSim.Tests/VorticitySectionTests.cs
+    not: '2 Aralık: 3B hava zaten hız ve basınçla kaydediliyordu (AirField); kesit artık hızı, basıncı (işaretiyle) ya da girdabı (|∇×v|, merkezi farklarla, katı cisim dönmesinde 2ω: VorticitySectionTests) gösteriyor; 2B akış sonucunun (result.Aero) kendi Akış (2B) sekmesi var: FlowImage''ın hız ve girdap resmi, katsayılar, Cd ve Cl''nin zaman grafiği. --render-section düzlem:yer:nicelik.'
   - id: d3-10
     baslik: Uyarlamalı ağ ve yerel ağ inceltme
     ayrinti: 'Akış ızgarası tekdüze: hücre boyu bütün kutuda en ince hareketli parçaya göre. GCI için yalnız kaba ızgaralar çözülüyor; yerel inceltme yok.'

@@ -10836,7 +10836,20 @@
   "Debi değişti": "Flow changed",
   "Musluğun sınırı değişti": "Tap's limit changed",
   "Musluğun yönü değişti": "Tap's face changed",
-  "Musluğun başlangıcı değişti": "Tap's start changed"
+  "Musluğun başlangıcı değişti": "Tap's start changed",
+  "Kesitte ne gösterilsin: hız, basınç ya da girdap": "What the section shows: speed, pressure or vorticity",
+  "Basınç": "Pressure",
+  "Akış (2B)": "Flow (2D)",
+  "Ortalama Cd": "Mean Cd",
+  "Ortalama Cl": "Mean Cl",
+  "Strouhal sayısı": "Strouhal number",
+  "Reynolds sayısı": "Reynolds number",
+  "Sürükleme kuvveti": "Drag force",
+  "Duvardaki y+": "y+ at the wall",
+  "Oturdu mu": "Settled",
+  "Ağ belirsizliği (GCI)": "Grid uncertainty (GCI)",
+  "Katsayılar": "Coefficients",
+  "Parçanın kesitinin çevresindeki 2B akış; resim hızı ya da girdabı gösterir (katı hücreler koyu).": "The 2D flow round the part's section; the picture shows the speed or the vorticity (solid cells dark)."
  },
  "patterns": {
   "'{…}' çalışma alanı silindi": "Workspace '{0}' deleted",
@@ -14875,6 +14888,8 @@
   "{…} parametre": "{0} parameters",
   "musluk, {…} L/dk": "tap, {0} L/min",
   "Sıvı fırçası ({…}): bir kabı ya da bir yeri tıklayın, üstüne aşağı akan bir musluk konur · Esc ya da sağ tık: fırçayı bırak": "Liquid brush ({0}): click a cup or a spot and a tap pouring down is put over it · Esc or right-click: put the brush away",
-  "Isı fırçası ({…}): sol tuşla sürükleyin, altından geçtiği nesnelere boyanır (Ctrl: kaldırır) · [ ] ya da Shift+teker: boyut · Esc ya da sağ tık: fırçayı bırak": "Heat brush ({0}): drag with the left button, it paints the objects it passes (Ctrl: takes it away) · [ ] or Shift+wheel: size · Esc or right-click: put the brush away"
+  "Isı fırçası ({…}): sol tuşla sürükleyin, altından geçtiği nesnelere boyanır (Ctrl: kaldırır) · [ ] ya da Shift+teker: boyut · Esc ya da sağ tık: fırçayı bırak": "Heat brush ({0}): drag with the left button, it paints the objects it passes (Ctrl: takes it away) · [ ] or Shift+wheel: size · Esc or right-click: put the brush away",
+  "kesitte basınç ±{…} (mavi düşük, kırmızı yüksek)": "pressure on the section ±{0} (blue low, red high)",
+  "kesitte girdap 0 … {…} 1/s (dönen hava kırmızı)": "vorticity on the section 0 … {0} 1/s (turning air red)"
  }
 }

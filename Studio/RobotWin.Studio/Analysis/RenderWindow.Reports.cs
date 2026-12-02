@@ -228,6 +228,49 @@ namespace RobotWin.Studio.Analysis
             if (asked.Contains(nameof(RenderReportKind.Spectrum))) Add("Titreşim", SpectrumTab(r));
             if (asked.Contains(nameof(RenderReportKind.Energy))) Add("Enerji", EnergyTab(r));
             if (asked.Contains(nameof(RenderReportKind.Power))) Add("Güç ve pil", PowerTab(r));
+            if (r.Aero is { Is3D: false } flow && flow.Ux.Length > 0) Add("Akış (2B)", Flow2DTab(flow));   // [d3-9] the 2D flow round a part
+        }
+
+        /// <summary>
+        /// [d3-9] The 2D flow solved round a part: its picture by speed or by vorticity (the wake's eddies), its coefficients
+        /// and Reynolds numbers, and Cd and Cl over the solve.
+        /// </summary>
+        private FrameworkElement Flow2DTab(CfdResult c)
+        {
+            var picture = new Image { Stretch = Stretch.Uniform, Margin = new Thickness(0, 0, 0, 6) };
+            RenderOptions.SetBitmapScalingMode(picture, BitmapScalingMode.NearestNeighbor);
+            void Show(bool vortex) => picture.Source = FlowImage.Render(c, vortex);
+            Show(false);
+            var pick = new Theme.Segmented(new[] { ("speed", Lang.T("Hız")), ("vortex", Lang.T("Girdap")) }, "speed") { Width = 200, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 6) };
+            pick.Changed += v => Show(v == "vortex");
+            var rows = new List<string[]>
+            {
+                new[] { Lang.T("Ortalama Cd"), N(c.MeanCd, "0.###") },
+                new[] { Lang.T("Ortalama Cl"), N(c.MeanCl, "0.###") },
+                new[] { Lang.T("Strouhal sayısı"), N(c.Strouhal, "0.###") },
+                new[] { Lang.T("Reynolds sayısı"), N(c.ReynoldsPhysical, "0") },
+                new[] { Lang.T("Sürükleme kuvveti"), RobotTwin.CoreSim.Design.SiValue.Format(c.DragForce, "N") },
+                new[] { Lang.T("Duvardaki y+"), N(c.WallYPlus, "0.#") },
+                new[] { Lang.T("Oturdu mu"), Lang.T(c.Converged ? "Evet" : "Hayır") },
+            };
+            if (double.IsFinite(c.GridUncertainty)) rows.Add(new[] { Lang.T("Ağ belirsizliği (GCI)"), Lang.Percent(c.GridUncertainty * 100, "0.#") });
+            var plot = NewPlot("Katsayılar");
+            int n = Math.Min(c.Times.Count, Math.Min(c.Cd.Count, c.Cl.Count));
+            if (n > 1)
+            {
+                plot.Series.Add(new PlotSeries { Name = "Cd", Unit = string.Empty, X = c.Times.Take(n).ToArray(), Y = c.Cd.Take(n).ToArray(), Color = LinePlot.Palette[0] });
+                plot.Series.Add(new PlotSeries { Name = "Cl", Unit = string.Empty, X = c.Times.Take(n).ToArray(), Y = c.Cl.Take(n).ToArray(), Color = LinePlot.Palette[1] });
+                plot.Refresh();
+            }
+
+            var top = new DockPanel();
+            var left = new StackPanel { Width = 300, Margin = new Thickness(0, 0, 10, 0) };
+            left.Children.Add(pick);
+            left.Children.Add(Table(new[] { "Büyüklük", "Değer" }, new double[] { 170, 120 }, rows, null));
+            DockPanel.SetDock(left, Dock.Left);
+            top.Children.Add(left);
+            top.Children.Add(picture);
+            return Split(top, plot, Lang.T("Parçanın kesitinin çevresindeki 2B akış; resim hızı ya da girdabı gösterir (katı hücreler koyu)."));
         }
 
         private static string N(double v, string format = "0.###") =>

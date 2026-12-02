@@ -99,6 +99,40 @@ namespace RobotTwin.CoreSim.Analysis
 
             return (speed, pressure);
         }
+
+        /// <summary>
+        /// [d3-9] The vorticity's size |∇×w| (1/s) on a section plane: central differences of the velocity a field's own
+        /// scale either way along the world's axes; NaN where the point or a neighbour is not in the fluid.
+        /// </summary>
+        public static double[] VorticitySection(IFlowField f, Vec3 origin, Vec3 u, Vec3 v, int nu, int nv)
+        {
+            var curl = new double[nu * nv];
+            double h = Math.Max(1e-6, f.Scale);
+            bool At(Vec3 p, out Vec3 w)
+            {
+                bool ok = f.TrySample(p, out w, out _, out double fraction);
+                return ok && fraction >= 0.5;
+            }
+
+            for (int j = 0; j < nv; j++)
+                for (int i = 0; i < nu; i++)
+                {
+                    var p = origin + u * ((i + 0.5) / nu) + v * ((j + 0.5) / nv);
+                    if (!At(p, out _) || !At(p + Vec3.UnitX * h, out var xp) || !At(p - Vec3.UnitX * h, out var xm) || !At(p + Vec3.UnitY * h, out var yp)
+                        || !At(p - Vec3.UnitY * h, out var ym) || !At(p + Vec3.UnitZ * h, out var zp) || !At(p - Vec3.UnitZ * h, out var zm))
+                    {
+                        curl[j * nu + i] = double.NaN;
+                        continue;
+                    }
+
+                    var dx = (xp - xm) / (2 * h);
+                    var dy = (yp - ym) / (2 * h);
+                    var dz = (zp - zm) / (2 * h);
+                    curl[j * nu + i] = new Vec3(dy.Z - dz.Y, dz.X - dx.Z, dx.Y - dy.X).Length;
+                }
+
+            return curl;
+        }
     }
 
     /// <summary>
