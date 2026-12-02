@@ -68,7 +68,7 @@ namespace RobotWin.Studio.Pages
                     Item("Yukarı al", () => _ed.Do("Özellik yukarı alındı", () => ModelFeatures.Move(o, index, -1)), index > 0);
                     Item("Aşağı al", () => _ed.Do("Özellik aşağı alındı", () => ModelFeatures.Move(o, index, 1)), index < list.Count - 1);
                     menu.Items.Add(new Separator());
-                    if (f.Kind is not (FeatureKind.Hole or FeatureKind.Rib))
+                    if (f.Kind is not (FeatureKind.Hole or FeatureKind.Rib or FeatureKind.Bevel))
                         Item("Aracı ayır", () => _ed.Do("Araç geri alındı", () =>
                         {
                             var t = ModelFeatures.Extract(_ed.Doc, o, index);
@@ -190,6 +190,23 @@ namespace RobotWin.Studio.Pages
                     drill.Depth = Math.Max(0, v);
                     f.Name = "Delik: " + HoleWizard.Describe(drill);
                 }, "Delik derinliği", true, 0.5, 2, 0, 1e5);
+            }
+
+            if (f.Kind == FeatureKind.Bevel)
+            {
+                // [d10-6] a chamfer's or a fillet's size and segments (1: a chamfer)
+                int edges = (f.Edges?.Length ?? 0) / 6;
+                Num(host, "Genişlik", f.Width, "mm", v =>
+                {
+                    f.Width = Math.Max(0.01, v);
+                    f.Name = ModelFeatures.BevelName(f.Width, f.Segments, edges);
+                }, "Kenar değişti", true, 0.1, 3, 0.01, 1e4);
+                Num(host, "Bölüm sayısı", f.Segments, "", v =>
+                {
+                    f.Segments = Math.Max(1, Math.Min(64, (int)Math.Round(v)));
+                    f.Name = ModelFeatures.BevelName(f.Width, f.Segments, edges);
+                }, "Kenar değişti", true, 1, 0, 1, 64);
+                return;
             }
 
             if (f.Rib is { Length: 9 } r)

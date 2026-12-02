@@ -11296,7 +11296,9 @@
   "Proje boş": "Empty project",
   "▶  İlk robot rehberi": "▶  First robot guide",
   "Kullanılan: Yerleşik katalog": "In use: the built-in catalogue",
-  "Statik": "Static"
+  "Statik": "Static",
+  "Kenar değişti": "Edge changed",
+  "Kenar bulunamadı: önceki bir adım onu değiştirmiş.": "Edge not found: a step before it changed it."
  },
  "patterns": {
   "'{…}' çalışma alanı silindi": "Workspace '{0}' deleted",
@@ -15410,6 +15412,10 @@
   "Grupta {…} nesne daha": "{0} more objects in the group",
   "Tepe {…} · ×{…}": "Peak {0} · ×{1}",
   "Tepe {…} ms · ×{…}": "Peak {0} ms · ×{1}",
-  "{…} kimlik birden çok kütüphanede": "{0} ids in several libraries"
+  "{…} kimlik birden çok kütüphanede": "{0} ids in several libraries",
+  "Yuvarlatma {…} mm · {…} kenar": "Fillet {0} mm · {1} edges",
+  "Pah {…} mm · {…} kenar": "Chamfer {0} mm · {1} edges",
+  "{…}. Yuvarlatma {…} mm · {…} kenar": "{0}. Fillet {1} mm · {2} edges",
+  "{…}. Pah {…} mm · {…} kenar": "{0}. Chamfer {1} mm · {2} edges"
  }
 }

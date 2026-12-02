@@ -191,6 +191,7 @@ namespace RobotWin.Studio.Modeling
 
         public void CommitChange(string status, ModelChange change = ModelChange.Geometry)
         {
+            if (Mode == EditorMode.Edit && (change & ModelChange.Geometry) != 0) _editTouched = true;   // [d10-6]
             if (Mode == EditorMode.Edit) FlushEditMesh();
             if (_pending != null)
             {
@@ -287,6 +288,7 @@ namespace RobotWin.Studio.Modeling
             if (s.Mode == EditorMode.Edit && Active != null)
             {
                 Mode = EditorMode.Edit;
+                _editTouched = false;
                 EditMesh = Active.LocalMesh().Clone();
                 SelVerts.UnionWith(s.Verts.Where(v => v < EditMesh.Vertices.Count));
                 SelFaces.UnionWith(s.Faces.Where(f => f < EditMesh.Faces.Count));
@@ -418,13 +420,11 @@ namespace RobotWin.Studio.Modeling
                 return;
             }
 
-            if (o.Primitive != null)
-            {
-                Do($"'{o.Name}' düzenlenebilir ağa dönüştürüldü", () => ModelOps.ConvertToMesh(o));
-            }
-
+            // [d10-6] a parametric part becomes a mesh only when its geometry is edited (FlushEditMesh): a chamfer or a fillet
+            // on its edges goes into its history instead (AddBevelFeature)
             o.Visible = true;
             Mode = EditorMode.Edit;
+            _editTouched = false;
             EditMesh = o.LocalMesh().Clone();
             SelVerts.Clear();
             SelFaces.Clear();
@@ -443,11 +443,43 @@ namespace RobotWin.Studio.Modeling
             SelFaces.Clear();
         }
 
+        /// <summary>[d10-6] Whether the working mesh's geometry changed since edit mode began (a parametric part is baked only then).</summary>
+        private bool _editTouched;
+
         /// <summary>Writes the working mesh back into the document.</summary>
         public void FlushEditMesh()
         {
             if (Mode != EditorMode.Edit || EditMesh == null || Active == null) return;
+            if (!_editTouched && (Active.Primitive != null || Active.Features is { Count: > 0 })) return;   // [d10-6] still its history
             Active.SetMesh(EditMesh.Clone());
+        }
+
+        /// <summary>
+        /// [d10-6] A chamfer or a fillet on the selected edges of a part that is still parametric (a primitive, or a mesh with a
+        /// feature history, untouched in this edit): a feature of its history, one undo step, not baked into a mesh. False when
+        /// the part is a plain mesh already (the bevel is then a mesh edit).
+        /// </summary>
+        public bool AddBevelFeature(PolyMesh evaluated, List<(int A, int B)> edges, double width, int segments, string status)
+        {
+            var o = Active;
+            if (Mode != EditorMode.Edit || o == null || _editTouched || width <= 0 || edges.Count == 0) return false;
+            if (o.Primitive == null && o.Features is not { Count: > 0 }) return false;
+            ModelFeatures.AddBevel(o, evaluated, edges, width, segments);
+            EditMesh = o.LocalMesh().Clone();
+            SelVerts.Clear();
+            SelFaces.Clear();
+            if (_pending != null)
+            {
+                _undo.Add(_pending);
+                if (_undo.Count > UndoLimit) _undo.RemoveAt(0);
+                _redo.Clear();
+                _pending = null;
+            }
+
+            IsDirty = true;
+            Status(status);
+            Changed?.Invoke(ModelChange.All);
+            return true;
         }
 
         public void SetElementMode(ElementMode mode)

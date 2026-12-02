@@ -27,7 +27,14 @@ namespace RobotTwin.CoreSim.Modeling
         /// [rib] SolidWorks' rib: a wall of a thickness standing on a line in a plane through the part, filled from the
         /// line to the part (a gusset in a bracket's corner).
         /// </summary>
-        Rib
+        Rib,
+
+        /// <summary>
+        /// [d10-6] A fillet (several segments) or a chamfer (one) on chosen edges: the edges are kept as their two ends in the
+        /// part's frame and found again on the part as the features before it leave it, so the width and the segments stay
+        /// editable and the part is rebuilt (Modeling/MeshCut.Bevel does the cut).
+        /// </summary>
+        Bevel
     }
 
     /// <summary>
@@ -60,6 +67,17 @@ namespace RobotTwin.CoreSim.Modeling
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public double[]? Rib { get; set; }
 
+        /// <summary>[d10-6] A bevel's edges: each edge's two ends x, y, z, x, y, z in the part's frame.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public double[]? Edges { get; set; }
+
+        /// <summary>[d10-6] A bevel's set-back from each edge on both faces (mm) and its segments (1: a chamfer, more: a fillet).</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public double Width { get; set; }
+
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public int Segments { get; set; }
+
         /// <summary>[rib] The rib's thickness (mm), half each side of its plane.</summary>
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
         public double Thickness { get; set; }
@@ -81,7 +99,10 @@ namespace RobotTwin.CoreSim.Modeling
             Matrix = (double[]?)Matrix?.Clone(),
             Drill = Drill == null ? null : new DrillSpec { Type = Drill.Type, Size = Drill.Size, Fit = Drill.Fit, Depth = Drill.Depth },
             Rib = (double[]?)Rib?.Clone(),
-            Thickness = Thickness
+            Thickness = Thickness,
+            Edges = (double[]?)Edges?.Clone(),
+            Width = Width,
+            Segments = Segments
         };
     }
 
@@ -122,6 +143,17 @@ namespace RobotTwin.CoreSim.Modeling
                     {
                         mesh = AddRib(mesh, f);
                     }
+                    else if (f.Kind == FeatureKind.Bevel)
+                    {
+                        var edges = FindEdges(mesh, f.Edges);
+                        if (edges.Count == 0) note = "Kenar bulunamadı: önceki bir adım onu değiştirmiş.";
+                        else
+                        {
+                            var cut = mesh.Clone();
+                            MeshCut.Bevel(cut, edges, f.Width, Math.Max(1, f.Segments));
+                            mesh = cut;
+                        }
+                    }
                     else
                     {
                         var tool = ToolMesh(f);
@@ -149,6 +181,78 @@ namespace RobotTwin.CoreSim.Modeling
 
             return mesh;
         }
+
+        /// <summary>
+        /// [d10-6] The part's edges lying along the stored edges: an edge whose two ends are on a stored edge's line (within a
+        /// thousandth of a millimetre, or a millionth of the part's size) and which overlaps it, so an edge a feature before
+        /// split in two is found in both pieces, and one the part's new size made longer is found whole.
+        /// </summary>
+        public static List<(int A, int B)> FindEdges(PolyMesh mesh, double[]? stored)
+        {
+            var found = new List<(int, int)>();
+            if (stored == null || stored.Length < 6 || mesh.IsEmpty) return found;
+            var b = mesh.Bounds;
+            double tol = Math.Max(1e-3, 1e-6 * (b.Max - b.Min).Length);
+            var refs = new List<(Vec3 P, Vec3 Q)>();
+            for (int i = 0; i + 5 < stored.Length; i += 6)
+                refs.Add((new Vec3(stored[i], stored[i + 1], stored[i + 2]), new Vec3(stored[i + 3], stored[i + 4], stored[i + 5])));
+            // a point's place along a stored edge (0 at its first end, its length at the other) and its distance from the line
+            static (double Along, double Off) OnLine(Vec3 x, Vec3 p, Vec3 q)
+            {
+                var d = q - p;
+                double l = d.Length;
+                if (l < 1e-12) return (0, (x - p).Length);
+                var u = d * (1 / l);
+                double t = (x - p).Dot(u);
+                return (t, (x - (p + u * t)).Length);
+            }
+
+            foreach (var (a, c) in mesh.Edges())
+            {
+                var pa = mesh.Vertices[a];
+                var pc = mesh.Vertices[c];
+                if ((pa - pc).Length < tol) continue;
+                foreach (var (p, q) in refs)
+                {
+                    var (ta, da) = OnLine(pa, p, q);
+                    var (tc, dc) = OnLine(pc, p, q);
+                    double len = (q - p).Length;
+                    if (da <= tol && dc <= tol && Math.Max(ta, tc) > tol && Math.Min(ta, tc) < len - tol)
+                    {
+                        found.Add((a, c));
+                        break;
+                    }
+                }
+            }
+
+            return found;
+        }
+
+        /// <summary>[d10-6] A bevel on a part's edges as a feature of its history (the part keeps its primitive and its features).</summary>
+        public static ModelFeature AddBevel(ModelObject o, PolyMesh evaluated, IEnumerable<(int A, int B)> edges, double width, int segments)
+        {
+            var ends = new List<double>();
+            foreach (var (a, c) in edges)
+            {
+                var p = evaluated.Vertices[a];
+                var q = evaluated.Vertices[c];
+                ends.AddRange(new[] { p.X, p.Y, p.Z, q.X, q.Y, q.Z });
+            }
+
+            segments = Math.Max(1, segments);
+            var f = new ModelFeature
+            {
+                Kind = FeatureKind.Bevel, Edges = ends.ToArray(), Width = width, Segments = segments,
+                Name = BevelName(width, segments, ends.Count / 6)
+            };
+            (o.Features ??= new List<ModelFeature>()).Add(f);
+            o.Invalidate();
+            return f;
+        }
+
+        /// <summary>[d10-6] A bevel's name in the history: "Yuvarlatma 2 mm · 4 kenar" or "Pah 1 mm · 1 kenar".</summary>
+        public static string BevelName(double width, int segments, int edges) =>
+            string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0} {1:0.###} mm · {2} kenar", segments > 1 ? "Yuvarlatma" : "Pah", width, edges);
 
         /// <summary>[d10-7] Why a feature that ran left no mark: the part's volume and faces as they were, or nothing left.</summary>
         private static string? Effect(PolyMesh before, PolyMesh after, ModelFeature f)

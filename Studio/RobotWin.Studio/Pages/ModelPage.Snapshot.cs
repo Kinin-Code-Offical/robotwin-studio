@@ -450,6 +450,25 @@ namespace RobotWin.Studio.Pages
                     break;
                 }
 
+                case "bevel":   // [d10-6] a box whose four top edges are rounded 4 mm as a feature of its history, open there
+                {
+                    var box = ModelOps.AddPrimitive(doc, PrimitiveKind.Box);
+                    box.Primitive!.Set("x", 60);
+                    box.Primitive.Set("y", 40);
+                    box.Primitive.Set("z", 20);
+                    box.Color = "#3B82C4";
+                    var m = box.LocalMesh();
+                    double top = m.Bounds.Max.Z;
+                    var edges = m.Edges().Where(e => System.Math.Abs(m.Vertices[e.A].Z - top) < 1e-6 && System.Math.Abs(m.Vertices[e.B].Z - top) < 1e-6).ToList();
+                    ModelFeatures.AddBevel(box, m, edges, 4, 8);
+                    ShowDemo(doc);
+                    _openFeature = (box.Id, 0);
+                    _ed.Select(box.Id);
+                    _vp.FrameAll();
+                    ScrollPropsTo("Özellik geçmişi");
+                    break;
+                }
+
                 case "history":   // [history] a block with a shaft groove cut, a boss joined and a counterbored hole: three editable features
                 case "history-check":   // [d10-7] and a fourth, a cut that misses the part: marked, with its reason
                 {

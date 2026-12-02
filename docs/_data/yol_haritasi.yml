@@ -3357,9 +3357,11 @@ asamalar:
     ayrinti: Ekstrüzyon, döndürme, süpürme, geçiş parametrik; radyüs/pah parametrik yalnız kutuda ve eskiz köşesinde, seçili kenarda ağ işlemi (geçmişi ağa çevirir).
     alan: CAD
     oncelik: P2
-    durum: kismen
+    durum: bitti
+    tarih: 2026-12-02
     dis: '10.6'
     kanit: CoreSim/src/RobotTwin.CoreSim/Modeling/Primitives.cs:658,780,806,939; Modeling/MeshCut.cs:653 (Bevel)
+    not: '2 Aralık, bitti (Tester): seçili kenarda pah ve yuvarlatma artık geçmişte bir özellik (FeatureKind.Bevel): parça parametrikken düzenleme kipinde Ctrl+B ağa pişirmiyor, Genişlik ve Bölüm sayısı sonradan değişiyor; kenarlar uçlarıyla saklanıp aynı doğru üzerinde yeniden bulunuyor (parça uzayınca bütün kenar, bir çentik bölünce iki parça). Düzenleme kipi parametrik parçayı yalnız geometri değişince ağa çeviriyor. BevelFeatureTests: 2 mm pah 80,00 mm³ (teori 80), r 2 yuvarlatma 34,54 (teori 34,34).'
   - id: d10-7
     baslik: Boolean işlemleri ve sağlam geometri onarımı
     ayrinti: Boolean ve elle araçlar (birleştir, doldur, normaller) var; içe aktarılan bozuk ağın otomatik onarımı yok; başarısız özellik sessiz (K33).

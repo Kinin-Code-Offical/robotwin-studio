@@ -61,6 +61,7 @@ namespace RobotWin.Studio.Modeling
             public Vec3 LocalDir;
             public Vec3 Dir;
             public double LocalPerWorld = 1;
+            public double Width;
             public double LastScreenAngle;
             public double Angle;
 
@@ -810,6 +811,7 @@ namespace RobotWin.Studio.Modeling
                     double width = typed ?? Math.Max(0, (p.X - m.Start.X) * px);
                     if (snap && typed == null) width = Math.Round(width / (grid / 2)) * (grid / 2);
                     var mesh = m.Base!.Clone();
+                    m.Width = width * m.LocalPerWorld;   // [d10-6] kept for a bevel that goes into the history
                     var r = MeshCut.Bevel(mesh, m.Edges, width * m.LocalPerWorld, m.Cuts);
                     _ed.SetEditMesh(mesh);
                     _ed.SelectResult(r);
@@ -940,6 +942,13 @@ namespace RobotWin.Studio.Modeling
                 ModalKind.Bevel => m.Cuts > 1 ? $"Kenar yuvarlatıldı ({m.Cuts} parça)" : "Pah kırıldı (bevel)",
                 _ => "İçe kaydırıldı (inset)"
             };
+            // [d10-6] a parametric part's chamfer or fillet: a feature of its history, editable later
+            if (m.Kind == ModalKind.Bevel && _ed.AddBevelFeature(m.Base!, m.Edges, m.Width, m.Cuts, what))
+            {
+                RefreshOverlays();
+                return;
+            }
+
             if (m.Kind == ModalKind.Extrude || m.Kind == ModalKind.Inset || (m.Kind == ModalKind.Move && m.Done != null))
             {
                 // drop zero-length walls of an extrusion cancelled at zero distance
