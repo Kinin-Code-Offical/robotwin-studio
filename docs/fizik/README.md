@@ -59,7 +59,7 @@ sequenceDiagram
 
 ## Enerji defteri
 
-Çözücüler sırayla adım atar ve aralarındaki her bağ kendi kodundadır: direncin gücü gövdesinin ısısına, temasın sürtünmesi iki yüzeye, pilin yükü devreye. Defter (`WorldPhysics.Energy`, `EnergyBalance()` ile okunur) hepsini birlikte denetler: her bağ her adımda bir hesaptan ötekine taşıdığı enerjiyi kendi adıyla yazar, her hesap elinde ne tuttuğunu söyler.
+Çözücüler sırayla adım atar ve aralarındaki her bağ kendi kodundadır: direncin gücü gövdesinin ısısına, temasın sürtünmesi iki yüzeye, motorun mili gövdelere. Defter (`WorldPhysics.Energy`, `EnergyBalance()` ile okunur) hepsini birlikte denetler: her bağ her adımda bir hesaptan ötekine taşıdığı enerjiyi kendi adıyla yazar, her hesap elinde ne tuttuğunu söyler.
 
 | Hesap | Tuttuğu |
 | --- | --- |
@@ -67,26 +67,38 @@ sequenceDiagram
 | Mekanik | gövdelerin hareketi ve yüksekliği: ½mv² + ½ωᵀIω + m·g·z |
 | Isıl | parçaların ve sıvıların odanın üstündeki ısısı: Σ C·(T − T_oda) |
 | Kimyasal | hücrelerin yükü × eğrisi boyunca açık devre gerilimi |
-| Buhar | buharlaşan ve kaynayanla giden gizli ısı |
-| Oda | dünyanın dışı: hava, zemin, şebeke ya da tezgâh beslemesi |
+| Buhar | buharlaşan ve kaynayanla giden ısı |
+| Akışkan | gaz, yakıt ve sıvılar: bir kabın basıncı ve yanması, hidrolik ya da pnömatik silindir, sıvıların itişi |
+| Esneklik | gerilen ya da bükülen: kablolar, esnek gövdeler, eklem yayları |
+| Oda | dünyanın dışı: hava, zemin, şebeke ya da tezgâh beslemesi, bir betiğin itişi |
 
-Bir hesabın açığı Δdepo − (giren − çıkan) farkıdır: bir bağın yazmadığı ya da iki kez yazdığı enerji. Şimdiye kadar yazılanlar:
+Son dördü burada depo tutmaz (kendi modelleri tutar). İlk dördünden birinin açığı Δdepo − (giren − çıkan) farkıdır: bir bağın yazmadığı ya da iki kez yazdığı enerji. Yazılan yerler:
 
 | Yer | Nereden → nereye |
 | --- | --- |
 | hücreler (OCV·I), beslemeler (V·I) | Kimyasal → Elektrik, Oda → Elektrik |
 | parçaların kaybı, hücrenin iç direnci, motorun bakır, sürtünme ve dişli kaybı, Peltier'in girişi | Elektrik → Isıl |
 | kabloların bakırı ve fiş temasları | Elektrik → Oda |
-| yatak sürtünmesi; temasların sürtünmesi ve çarpmaları (zeminin payı odaya) | Mekanik → Isıl (→ Oda) |
+| motorun, servonun ve step motorun mili | Elektrik → Mekanik |
+| öteki eklemlerin sürücüleri, uç durakları, çözücünün katı eklemleri tutuşu | Oda ↔ Mekanik |
+| eklem yayları, esnek gövdeler, çeken kablolar | Esneklik ↔ Mekanik |
+| havanın sürüklemesi ve kaldırması, kanatlar, pervaneler, paraşütler; yürüyen bant; betikler ve sabit kuvvetler | Oda ↔ Mekanik |
+| gaz itkisi ve giden yakıt, silindirler, sıvıların itişi | Akışkan ↔ Mekanik |
+| eklem ve yatak sürtünmesi; temasların sürtünmesi, yuvarlanma direnci ve çarpmaları (zeminin payı odaya) | Mekanik → Isıl (→ Oda) |
 | sıcak gaz, jetler, çiy | Oda → Isıl |
 | odanın havasına giden ısı | Isıl → Oda |
-| buharlaşma ve kaynama; yoğuşma | Isıl → Buhar; Buhar → Isıl |
+| buharlaşma ve kaynama, buharın kendi sıcaklığıyla c·(T − T_oda); yoğuşma | Isıl → Buhar; Buhar → Isıl |
 
-Henüz yazılmayanlar: motor milinin gövdelere verdiği, havanın gövdelere uyguladığı kuvvetler ve gaz, hidrolik, pnömatik depolar; yazılana kadar devrenin ve gövdelerin açığı olarak görünürler. Ölçülen (EnergyLedgerTests):
+İş nasıl ölçülür: bir kuvvetin işi kuvvet × gövdesinin alt adımda gittiği yol, bir torkunki × döndüğü açı (böylece yerçekiminin işi tam yükseklik kaybıdır). Bir eklemin sürücüsü ve sürtünmesi: alt adımdaki itkileri × eklemin hareketi; Gauss–Seidel çözümünde satırların itkileri birbirine karşı iter, geçiş geçiş toplamları eklemin yaptığı değildir. Bir gövdeyi doğrudan değiştiren bir aşama (fırlatmanın verdiği hız, roketin giden kütlesi, eklenen gövde) gövdelerin enerjisindeki değişimi kendi adıyla yazar.
+
+Ölçülen (EnergyLedgerTests):
 
 - betonda 3 m/s ile kayıp duran 1 kg çelik kutu: gövdelerden 4,484 J çıkıyor, açık 0,016 J;
 - 20 s soğuyan 120 °C çelik blok: odaya 118,70 J, açık yok;
-- bir dakika 10 Ω direnç besleyen dört AA pil: devreye 212,50 J; dirence 185,33 J, pillerin kendi direncine 24,84 J, kablolara 2,33 J; açık 0,008 J (%0,004). Hücrelerin deposu yazdıklarından 0,18 J (%0,09) ayrı: açık devre eğrileri 50 noktada integre ediliyor.
+- bir dakika 10 Ω direnç besleyen dört AA pil: devreye 212,50 J; dirence 185,33 J, pillerin kendi direncine 24,84 J, kablolara 2,33 J; açık 0,008 J (%0,004);
+- bütün örnek dünyalar 10 s: her hesabın açığı taşınan enerjinin %1'inden az (sakin bir dünyada 10 mJ). Biri açık kalıyor: su roketi burnunun üstüne iniyor, 19,7 J hareket gidiyor ve çarpmanın ısısı bunun 11,1 J'ünü yazıyor; temas çözücüsü 8,6 J fazlasını alıyor (%1,05).
+
+Defterin bulduğu, artık düzeltilmiş olanlar: bir beslemenin gücü kendi parçasında ısı sayılıyordu (kartın USB beslemesi kartı kartın çektiği her şeyle ısıtıyordu, bir Arduino'da 0,28 W; tezgâh beslemesi verdiği her şeyle); ESP32'nin kendi 0,26 W'ı ve WS2812'nin çektiği hiçbir şeyi ısıtmıyordu; step sürücüsü sargıya beslemeden çektiğinden fazlasını veriyordu, anahtarlarının R_on·i²'si (0,7 A'de tutarken 0,55 W) yoktan geliyordu, onun ve motorunun kayıpları hiçbir şeyi ısıtmıyordu; doğrusal regülatör boştaki akımını V_in·I_q diye bildiriyor, devre V_in²·I_q/12 V çekiyordu; tutan bir servo çektiğinin %85'ini ısıya, kalanını hiçbir şeye çeviriyordu; yatağın ısısı sürtünmesi × ısı adımının sonundaki hızdı, artık eklemin bütün sürtünmesi, çözücünün adım boyunca aldığı kadar; yuvarlanma direnci ve dönme sürtünmesi hareketi alıp hiçbir şeyi ısıtmıyordu; sıvının başlangıçtaki ısısı ilk ısı adımına kadar kaçıyordu, ondan ayrılan buhar sıcaklığını yazılmadan götürüyordu.
 
 Defter bir denetimdir: yazmak çözücülerin yaptığı hiçbir şeyi değiştirmez.
 

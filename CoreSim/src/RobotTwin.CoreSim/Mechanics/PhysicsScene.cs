@@ -786,6 +786,8 @@ namespace RobotTwin.CoreSim.Mechanics
                 b.ExternalTorque = b.Torque;
                 b.Force = Vec3.Zero;
                 b.Torque = Vec3.Zero;
+                b.ForceTravel = Vec3.Zero;   // [cf-enerji-defteri]
+                b.ForceTurn = Vec3.Zero;
                 b.PeakContactForce = 0;
                 b.PeakImpactForce = 0;
                 b.PeakAcceleration = 0;
@@ -892,12 +894,24 @@ namespace RobotTwin.CoreSim.Mechanics
                 ApplyJointMotor(j);
             }
 
+            MeterBegin(count);   // [cf-enerji-defteri] the work of what pushes the bodies (Mechanics/PhysicsScene.Energy.cs)
             foreach (var w in Wheels)
                 if (w.Body != null && !w.Detached)
+                {
+                    var wb = w.Body;
+                    Vec3 wf = wb.Force, wt = wb.Torque;
                     w.Apply(this, h);
+                    Meter(wb.Slot, MeterWheel, wb.Force - wf, wb.Torque - wt);
+                }
+
             foreach (var p in Propellers)
                 if (p.Body != null && !p.Detached)
+                {
+                    var pb = p.Body;
+                    Vec3 pf = pb.Force, pt = pb.Torque;
                     p.Apply(this, h);
+                    Meter(pb.Slot, MeterProp, pb.Force - pf, pb.Torque - pt);
+                }
 
             bool air = AirDensity > 0;
             // [d20-1] a plate carries the air along only in flight: one that rested on something at the last substep feels its
@@ -930,6 +944,7 @@ namespace RobotTwin.CoreSim.Mechanics
 
                 b.Force += b.ExternalForce + g * b.Mass;
                 b.Torque += b.ExternalTorque;
+                Vec3 airF = b.Force, airT = b.Torque;   // [cf-enerji-defteri] what the air adds
                 if (air && b.Plate != null) b.Plate.Apply(b, AirDensity, WindAt(b.Position), g);   // [d20-1] a free thin plate (Mechanics/PlateAero.cs)
                 else if (air && b.HasDrag && b.Sheet == null)   // [d20-1] a sheet's piece takes the whole sheet's air below
                 {
@@ -953,6 +968,8 @@ namespace RobotTwin.CoreSim.Mechanics
                     bool near = PlateSurface(plateCentre, b.Orientation.Rotate(b.Plate.FaceNormal), b.Plate, o => o != b, out var surface, out var normal);
                     b.Plate.Settle(b, AirDensity, h, _touched[i], near, surface, normal);
                 }
+                Meter(i, MeterAir, b.Force - airF, b.Torque - airT);
+                MeterStart(i, b);
                 _state[i].V0 = b.Velocity;   // [phys] before this substep's forces (a welded group's is set with its own)
                 _state[i].W0 = b.AngularVelocity;
                 if (!InWeldGroup(i) && b.Sheet == null) b.IntegrateVelocity(h);
@@ -984,8 +1001,13 @@ namespace RobotTwin.CoreSim.Mechanics
                     st.V = b.Velocity;
                     st.W = b.AngularVelocity;
                     // [rigidbody] Unity's damping (v / (1 + c·h) each step) and frozen axes
-                    if (b.LinearDamping > 0) st.V *= 1 / (1 + b.LinearDamping * h);
-                    if (b.AngularDamping > 0) st.W *= 1 / (1 + b.AngularDamping * h);
+                    if (b.LinearDamping > 0 || b.AngularDamping > 0)
+                    {
+                        Vec3 dv = st.V, dw = st.W;
+                        if (b.LinearDamping > 0) st.V *= 1 / (1 + b.LinearDamping * h);
+                        if (b.AngularDamping > 0) st.W *= 1 / (1 + b.AngularDamping * h);
+                        MeterDamping(b, dv, dw, st.V, st.W);   // [cf-enerji-defteri] what it took
+                    }
                     st.V = RigidBody.Unlocked(st.V, b.LockPosition);
                     st.W = RigidBody.Unlocked(st.W, b.LockRotation);
                     st.InvMass = 1.0 / b.Mass;
@@ -1049,6 +1071,7 @@ namespace RobotTwin.CoreSim.Mechanics
             }
 
             IntegrateWeldPositions(h);   // [weld]
+            MeterForces(count);   // [cf-enerji-defteri] the work of what pushed the bodies: force × how far they went
             PhaseTimes.Integrate += Lap();
 
             TurnJointArms();   // [solver] the relaxation solves where the anchors are now
@@ -2068,6 +2091,11 @@ namespace RobotTwin.CoreSim.Mechanics
             var dv = RelativeVelocity(c);
             double q = -(c.Pt1 * dv.Dot(c.T1) + c.Pt2 * dv.Dot(c.T2));
             if (c.Vn0 < -RestitutionThreshold) q -= c.Pn * (c.Vn0 + dv.Dot(c.N)) / 2;
+            // [cf-enerji-defteri] rolling resistance and spin friction (the contact's couples) heat it too, by the spin they
+            // brake; a moving surface (a belt, a kinematic body) pushes with its own motion
+            var dw = _state[c.SA].W - (c.B >= 0 ? _state[c.SB].W : Vec3.Zero);
+            q -= c.Pr1 * dw.Dot(c.T1) + c.Pr2 * dw.Dot(c.T2) + c.Ps * dw.Dot(c.N);
+            MeterSurface(c);
             if (!(q > 0) || !double.IsFinite(q)) return;
             ContactHeatTotal += q;
             var a = Bodies[c.A];
@@ -2139,7 +2167,9 @@ namespace RobotTwin.CoreSim.Mechanics
                     sheet.Gather();
                     var whole = sheet.Whole;
                     bool near = PlateSurface(whole.Position, sheet.Face, sheet.Plate, o => o.Sheet != sheet, out var surface, out var normal);
+                    foreach (var p in sheet.Pieces) Meter(p.Slot, MeterAir, -p.Force, -p.Torque);   // [cf-enerji-defteri] what the air adds
                     sheet.Fly(AirDensity, WindAt(whole.Position), g, h, touched, near, surface, normal);
+                    foreach (var p in sheet.Pieces) Meter(p.Slot, MeterAir, p.Force, p.Torque);
                 }
 
                 foreach (var p in sheet.Pieces)
@@ -2700,6 +2730,14 @@ namespace RobotTwin.CoreSim.Mechanics
 
                 var j = Joints[r.Joint];
                 double imp = j.Impulse[r.Slot];
+                // [cf-enerji-defteri] a drive's work and a friction row's heat: its force over the substep × how far the joint
+                // moved in it (the rows' impulses inside a Gauss–Seidel solve push against each other, so theirs summed pass
+                // by pass are not what the joint did)
+                if (IsDriveSlot(r.Slot)) j.WorkSince += imp * RowTravel(ref r) / h;
+                else if (r.Slot == RoleFriction) j.FrictionSince -= imp * RowTravel(ref r) / h;
+                else if (r.Slot == RoleSpring) j.SpringSince += imp * RowTravel(ref r) / h;
+                else if (IsLimitSlot(r.Slot)) j.LimitSince += imp * RowTravel(ref r) / h;
+                else j.HoldSince += imp * RowTravel(ref r) / h;
                 if (r.Slot == RoleDrive) j.SubDrive = imp;
                 if (r.Slot == RoleSpring) j.SpringTorque = imp / h;   // [spring]
                 if (r.Angular) j.SubTorque += r.AC * imp;

@@ -679,28 +679,44 @@ namespace RobotTwin.CoreSim.Sandbox
 
                 long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
                 BookSources(Step);   // [cf-enerji-defteri] the cells' and supplies' energy into the circuit over the step
+                // [cf-enerji-defteri] each stage's forces on the bodies under its name (Sandbox/WorldPhysics.Energy.cs); what
+                // is on them now came between two steps: a script's or the API's push
+                TakeForces("adımlar arası itiş", EnergyAccount.Room);
                 StepSwitches();   // [launch] timed and clicked switches (Sandbox/WorldPhysics.Launch.cs)
                 DriveJoints();   // [drive] motors on hinges and sliders (imported robots' axes)
                 DriveActuators(sim);
                 DriveReady();   // [objs] propeller speeds, omni/mecanum roller traction
+                TakeForces("makara çekişi", EnergyAccount.Room);
                 StepMachines(sim);   // [arm]
+                TakeForces("makineler", EnergyAccount.Fluid);
                 long t1 = Lap(ref Times.Drives, t0);
                 Sdk?.BeforeStep(Step, sim);   // [sdk]
+                TakeForces("betik", EnergyAccount.Room);
                 t1 = Lap(ref Times.Scripts, t1);
                 ReleaseLaunches();   // [uav] hand launch after a hold
+                TakeForces("fırlatma", EnergyAccount.Room);
                 StepWings(Step);   // [aero] wings, tails, fins (Sandbox/WorldPhysics.Wings.cs)
+                TakeForces("kanatlar", EnergyAccount.Room);
                 StepGas(Step, sim);   // [gas] vessels: burn, flow, thrust (Sandbox/WorldPhysics.Gas.cs)
+                TakeForces("gaz", EnergyAccount.Fluid);
                 StepChutes();   // [launch] recovery parachutes
+                TakeForces("paraşüt", EnergyAccount.Room);
                 StepConstantForces();   // [cforce] constant pushes and twists
+                TakeForces("sabit kuvvet", EnergyAccount.Room);
                 t1 = Lap(ref Times.Air, t1);
                 FlexSubstep();   // [shared] the flexible bodies' substep: finer while they touch something
+                TakeForces("esnek gövdeler", EnergyAccount.Elastic);
                 t1 = Lap(ref Times.Flex, t1);
                 StepLiquids(Step);   // [liquid] before the bodies, against where they are going: its push acts in this step
+                TakeForces("sıvı itişi", EnergyAccount.Fluid);
                 t1 = Lap(ref Times.Liquids, t1);
                 Scene.Step(Step);
+                BookPushes();   // [cf-enerji-defteri] what those forces, the air and the drives did on the bodies over the step
+                MarkForces();
                 t1 = Lap(ref Times.Bodies, t1);
                 StepFlex();   // [flex] stresses, yield, plastic hinges (Sandbox/WorldPhysics.FlexState.cs)
                 StepHinges();   // [canli-mentese] living hinges' bending, set and fatigue (Sandbox/WorldPhysics.LivingHinge.cs)
+                TakeForces("esnek gövdeler", EnergyAccount.Elastic);
                 t1 = Lap(ref Times.Flex, t1);
                 StepTriggers();   // [trigger] who is inside each zone now
                 t1 = Lap(ref Times.Bodies, t1);
@@ -708,12 +724,14 @@ namespace RobotTwin.CoreSim.Sandbox
                 // first, a wire inside a plane at 12 m/s trailed its fuselage by 12 mm), and their pull on the plugs is
                 // applied in the next step.
                 StepCables(Step);
+                TakeForces("kablo çekişi", EnergyAccount.Elastic);   // applied in the next step
                 t1 = Lap(ref Times.Cables, t1);
                 t1 = Lap(ref Times.Liquids, t1);
                 FeedBack();
                 FeedBackReady();   // [objs] propeller load without the hub's inertia
                 t1 = Lap(ref Times.Drives, t1);
                 Sdk?.AfterStep(Step, sim);   // [sdk]
+                TakeForces("betik", EnergyAccount.Room);
                 t1 = Lap(ref Times.Scripts, t1);
                 StepThermal(Step, sim);   // [thermal]
                 t1 = Lap(ref Times.Thermal, t1);

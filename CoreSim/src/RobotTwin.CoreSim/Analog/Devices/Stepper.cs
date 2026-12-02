@@ -228,6 +228,10 @@ namespace RobotTwin.CoreSim.Analog.Devices
             sink.Write(Id, "STEPS", FullSteps);
             sink.Write(Id, "TORQUE", Torque);
             sink.Write(Id, "T", Thermal.TemperatureC);
+            // [cf-enerji-defteri] its windings' copper and, turning itself, its bearings' friction: what heats it (the
+            // world's physics takes the friction when it turns the shaft)
+            double friction = MechanicallyDriven ? 0 : Math.Abs(CoulombFriction * Math.Tanh(_w / 0.05) * _w) + ViscousFriction * _w * _w;
+            sink.Write(Id, "PLOSS", (_ia * _ia + _ib * _ib) * HotResistance + friction);
         }
     }
 
@@ -262,6 +266,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
         private readonly int[] _out1, _out2;
         private readonly double[] _i = new double[2], _u = new double[2], _ff = new double[2], _target = new double[2];
+        private double _logic = 0.04;   // [cf-enerji-defteri] its logic supply's draw (W)
         private readonly int[] _mode = new int[2];   // 0 regulating, ±1 bridge full on
         private readonly int[] _decay = new int[2];   // switched off with current flowing: ∓1 while the body diodes return it to VMOT
         private bool _stepHigh, _hot;
@@ -431,7 +436,9 @@ namespace RobotTwin.CoreSim.Analog.Devices
                     // V(xA) − V(xB) = G·(i* − i) + u_ff − R_on·i; the supply delivers that power.
                     ctx.AddMatrix(k, k, Gain + OnResistance);
                     ctx.AddRhs(k, Gain * _target[p] + _ff[p]);
-                    if (_vmot > 1) ctx.AddCurrent(Vmot, Gnd, _u[p] * _i[p] / _vmot);
+                    // [cf-enerji-defteri] what it gives the winding and what its switches lose: the ledger found the 12 V
+                    // supply short by the switches' R_on·i² (0.55 W holding at 0.7 A), which came from nowhere
+                    if (_vmot > 1) ctx.AddCurrent(Vmot, Gnd, (_u[p] + OnResistance * _i[p]) * _i[p] / _vmot);
                 }
                 else
                 {
@@ -575,7 +582,9 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
             Enabled = on;
             if (ctx.IsDc) return;
-            double loss = (_i[0] * _i[0] + _i[1] * _i[1]) * OnResistance + 0.04;
+            // [cf-enerji-defteri] its switches' on-resistance and its logic's draw (8 mA at 5 V, a conductance)
+            _logic = Vdd > 0 ? 8e-3 / 5.0 * ctx.V(Vdd, Gnd) * ctx.V(Vdd, Gnd) : 0.04;
+            double loss = (_i[0] * _i[0] + _i[1] * _i[1]) * OnResistance + _logic;
             Thermal.ThermalResistance = ThermalResistance;
             Thermal.Advance(loss, ctx.Dt, ctx.AmbientTempC);
             // Thermal shutdown, back on 15 °C cooler.
@@ -591,6 +600,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             sink.Write(Id, "STEPS", Steps);
             sink.Write(Id, "EN", Enabled ? 1 : 0);
             sink.Write(Id, "T", Thermal.TemperatureC);
+            sink.Write(Id, "PLOSS", (_i[0] * _i[0] + _i[1] * _i[1]) * OnResistance + _logic);   // [cf-enerji-defteri]
         }
     }
 }

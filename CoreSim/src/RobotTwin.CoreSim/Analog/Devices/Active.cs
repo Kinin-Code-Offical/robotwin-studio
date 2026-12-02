@@ -481,7 +481,9 @@ namespace RobotTwin.CoreSim.Analog.Devices
                 if (_stage.Update(Current, ctx.V(Output), target)) ctx.RequestDiscontinuity();
             }
 
-            Power = Math.Max(0.0, (Vin - Vout) * Current) + Vin * QuiescentCurrent;
+            // [cf-enerji-defteri] what its quiescent conductance (Iq at 12 V) draws, not Vin·Iq: the ledger found a 5 V
+            // regulator reporting 15 mW more than the circuit gave it
+            Power = Math.Max(0.0, (Vin - Vout) * Current) + Vin * Vin * QuiescentCurrent / 12.0;
             if (ctx.IsDc) return;
             Thermal?.Advance(Power, ctx.Dt, ctx.AmbientTempC);
 

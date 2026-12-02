@@ -21,6 +21,12 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>Latent heat gone with what evaporated and boiled (and given back where it condenses).</summary>
         Vapour,
 
+        /// <summary>Gas, fuel and liquids: a vessel's pressure and burning, a hydraulic or pneumatic cylinder, the liquids' push (their own models keep it).</summary>
+        Fluid,
+
+        /// <summary>What is stretched or bent: cables pulled taut, flexible bodies bending (their own models keep it).</summary>
+        Elastic,
+
         /// <summary>Outside the world: the room's air and floor, a mains supply, a bench supply.</summary>
         Room
     }

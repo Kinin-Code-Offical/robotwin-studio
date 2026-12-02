@@ -306,6 +306,14 @@ namespace RobotTwin.CoreSim.Mechanics
 
         internal Vec3 ContactHeatAt;
 
+        /// <summary>
+        /// [cf-enerji-defteri] Over the last step, its mean velocity × time in the force phases (Σ (v0 + v1)/2·h) and its
+        /// spin's: a force F and torque τ applied to it over the step did F·ForceTravel + τ·ForceTurn of work on it.
+        /// </summary>
+        public Vec3 ForceTravel { get; internal set; }
+
+        public Vec3 ForceTurn { get; internal set; }
+
         /// <summary>[weld] Impulses on this part over the step (applied forces, contact torque, other joints), for the loads of the welds it sits in.</summary>
         internal Vec3 StepApplied, StepAppliedAngular, StepContactAngular, StepJointImpulse, StepJointAngular;
         internal int Slot = -1;

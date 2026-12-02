@@ -437,7 +437,8 @@ namespace RobotWin.Studio.Analysis
                 // short of (a coupling not booked, or booked twice); each piece translated before it is joined
                 static string Account(string a) => a switch
                 {
-                    "Electrical" => "Elektrik", "Mechanical" => "Mekanik", "Thermal" => "Isı", "Chemical" => "Kimyasal", "Vapour" => "Buhar", _ => "Oda"
+                    "Electrical" => "Elektrik", "Mechanical" => "Mekanik", "Thermal" => "Isı", "Chemical" => "Kimyasal", "Vapour" => "Buhar",
+                    "Fluid" => "Akışkan", "Elastic" => "Esneklik", _ => "Oda"
                 };
                 rows.Add(new[] { Lang.T("Çözücüler arası defter"), string.Empty });
                 foreach (var (site, from, to, joules) in r.EnergySites.Where(x => x.Joules > 1e-6))

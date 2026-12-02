@@ -693,16 +693,21 @@ namespace RobotTwin.CoreSim.Sandbox
             }
 
             // [bearing-heat] a bearing's friction turns into heat where it sits: half in each part it joins (a pin in a
-            // printed hinge warms the PLA around it, which softens near its glass transition as any warm part does)
+            // printed hinge warms the PLA around it, which softens near its glass transition as any warm part does).
+            // [cf-enerji-defteri] all of a joint's friction (its own, its gears' mesh, its bearing's), as the solver took
+            // it over the thermal step: it was the bearing's friction × the speed at the step's end
             _bearingHeat.Clear();
             foreach (var sj in Scene.Joints)
             {
-                double w = sj.BearingFriction * Math.Abs(sj.Speed);
+                double w = sj.TakeFrictionHeat() / h;
                 if (!(w > 0) || !double.IsFinite(w)) continue;
                 _bearingHeat[sj.Id] = w;
-                Energy.Book(EnergyAccount.Mechanical, EnergyAccount.Thermal, w * h, "yatak");
                 var na = _thermalByBody.TryGetValue(sj.A, out var a) ? a : null;
                 var nb = sj.B != null && _thermalByBody.TryGetValue(sj.B, out var b) ? b : null;
+                // [cf-enerji-defteri] into the parts it joins; a joint between parts without heat (the world's frame, a
+                // fixed anchor) warms the room
+                if (na != null || nb != null) Energy.Book(EnergyAccount.Mechanical, EnergyAccount.Thermal, w * h, "yatak");
+                else Energy.Book(EnergyAccount.Mechanical, EnergyAccount.Room, w * h, "yatak (oda)");
                 // [e-render-fizik] where it turns: the cells at its anchor
                 var atA = sj.A.Position + sj.A.Orientation.Rotate(sj.LocalAnchorA);
                 var atB = sj.B != null ? sj.B.Position + sj.B.Orientation.Rotate(sj.LocalAnchorB) : atA;
@@ -826,7 +831,11 @@ namespace RobotTwin.CoreSim.Sandbox
             {
                 if (double.IsNaN(l.T)) l.T = Param(l.Object, "temperature", _ambient);
                 l.T0 = l.T;
+                double held = l.Capacity;
                 l.Capacity = Math.Max(1e-3, l.Body.TotalMass * l.Body.Kind.SpecificHeat);
+                // [cf-enerji-defteri] what evaporated or boiled off took its warmth with it (c·(T − T_room) beside its latent
+                // heat), what dripped back brought its own
+                if (held > 0) Energy.Book(EnergyAccount.Thermal, EnergyAccount.Vapour, (held - l.Capacity) * (l.T - _ambient), "buharın duyulur ısısı");
                 double surface = l.Body.FootprintArea();
                 double tk = l.T + 273.15, ta = _ambient + 273.15;
                 // [shared] natural convection over its free surface, the air over it lighter for its warmth and its vapour, and
@@ -992,12 +1001,19 @@ namespace RobotTwin.CoreSim.Sandbox
                     case DcMotor:
                     case Battery:
                         break;
+                    case VoltageSource:   // [cf-enerji-defteri] a source's P is what it gives the circuit, not what it loses:
+                    case CurrentSource:   // a board's USB supply heated the board by all the board drew (the ledger found it)
+                    case BenchSupply:
+                        break;
                     case Servo s:
-                        // Micro servos turn ~85 % of their input into heat (motor, gears, driver); at stall all of it.
+                        // A servo turns what it draws into heat (motor, gears, driver) but for what its horn does: holding or at
+                        // stall all of it. [cf-enerji-defteri] it was a fixed 85 %, so a holding servo's last 15 % went nowhere.
                         if (_circuit != null && _circuit.ComponentRef(n.Item.Object.Id) is { } r)
                         {
                             double v = _circuit.Compiled.PinVoltage(sim, r, "V+") - _circuit.Compiled.PinVoltage(sim, r, "GND");
-                            p += 0.85 * Math.Max(0, v) * Math.Abs(s.SupplyCurrent);
+                            var horn = n.Item.RotorJoint;
+                            double shaft = horn == null ? 0 : Math.Max(0, horn.DriveTorque * horn.Speed);
+                            p += Math.Max(0, Math.Max(0, v) * Math.Abs(s.SupplyCurrent) - shaft);
                         }
 
                         break;

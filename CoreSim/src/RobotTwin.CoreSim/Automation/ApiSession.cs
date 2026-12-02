@@ -1429,7 +1429,16 @@ namespace RobotTwin.CoreSim.Automation
         {
             ["hücre"] = "cell", ["besleme"] = "supply", ["parça kaybı"] = "part loss", ["motor"] = "motor", ["hücre direnci"] = "cell resistance",
             ["Peltier"] = "Peltier", ["kablo"] = "cable", ["yatak"] = "bearing", ["temas"] = "contact", ["temas (zemin)"] = "contact (floor)",
-            ["sıcak gaz"] = "hot gas", ["çiy"] = "dew", ["havaya"] = "to the air", ["buharlaşma ve kaynama"] = "evaporation and boiling", ["yoğuşma"] = "condensation"
+            ["sıcak gaz"] = "hot gas", ["çiy"] = "dew", ["havaya"] = "to the air", ["buharlaşma ve kaynama"] = "evaporation and boiling", ["yoğuşma"] = "condensation",
+            ["motor mili"] = "motor shaft", ["servo mili"] = "servo shaft", ["step motor mili"] = "stepper shaft",
+            ["eklem sürücüsü"] = "joint drive", ["eklem sürtünmesi"] = "joint friction", ["eklem yayı"] = "joint spring",
+            ["eklem sınırı"] = "joint end stop", ["eklem kısıtı"] = "joint hold", ["yatak (oda)"] = "bearing (room)",
+            ["hava"] = "air", ["pervane"] = "propeller", ["tekerlek"] = "wheel", ["sönüm"] = "damping",
+            ["yürüyen yüzey"] = "moving surface", ["adımlar arası itiş"] = "push between steps",
+            ["makara çekişi"] = "roller traction", ["makineler"] = "machines", ["betik"] = "script", ["fırlatma"] = "launch",
+            ["kanatlar"] = "wings", ["gaz"] = "gas", ["paraşüt"] = "parachute", ["sabit kuvvet"] = "constant force",
+            ["esnek gövdeler"] = "flexible bodies", ["sıvı itişi"] = "liquid push", ["kablo çekişi"] = "cable pull",
+            ["buharın duyulur ısısı"] = "vapour's sensible heat"
         };
 
         private static string AccountName(EnergyAccount a) => a.ToString().ToLowerInvariant();

@@ -59,7 +59,7 @@ sequenceDiagram
 
 ## Energy ledger
 
-The solvers step one after another, and each coupling between them is its own code: a resistor's power into its body's heat, a contact's friction into the two surfaces, a cell's charge into the circuit. The ledger (`WorldPhysics.Energy`, read with `EnergyBalance()`) checks them all at once: every coupling books the energy it moves each step from one account to another under its own name, and each account says what it holds.
+The solvers step one after another, and each coupling between them is its own code: a resistor's power into its body's heat, a contact's friction into the two surfaces, a motor's shaft into the bodies. The ledger (`WorldPhysics.Energy`, read with `EnergyBalance()`) checks them all at once: every coupling books the energy it moves each step from one account to another under its own name, and each account says what it holds.
 
 | Account | What it holds |
 | --- | --- |
@@ -67,26 +67,38 @@ The solvers step one after another, and each coupling between them is its own co
 | Mechanical | the bodies' motion and height: ½mv² + ½ωᵀIω + m·g·z |
 | Thermal | the parts' and liquids' heat above the room: Σ C·(T − T_room) |
 | Chemical | the cells' charge × their open-circuit voltage along its curve |
-| Vapour | the latent heat gone with what evaporated and boiled |
-| Room | outside the world: the air, the floor, a mains or bench supply |
+| Vapour | the heat gone with what evaporated and boiled |
+| Fluid | gas, fuel and liquids: a vessel's pressure and burning, a hydraulic or pneumatic cylinder, the liquids' push |
+| Elastic | what is stretched or bent: cables, flexible bodies, joints' springs |
+| Room | outside the world: the air, the floor, a mains or bench supply, a script's push |
 
-What an account is short of is Δstore − (in − out): what a coupling did not book, or booked twice. Booked so far:
+The last four keep no store here (their own models do). What one of the first four is short of is Δstore − (in − out): what a coupling did not book, or booked twice. The sites:
 
 | Site | From → to |
 | --- | --- |
 | cells (OCV·I), supplies (V·I) | Chemical → Electrical, Room → Electrical |
 | the parts' losses, a cell's internal resistance, a motor's copper, friction and gear losses, a Peltier's input | Electrical → Thermal |
 | the cables' copper and plug contacts | Electrical → Room |
-| bearings' friction; contacts' friction and impacts (a floor's share to the room) | Mechanical → Thermal (→ Room) |
+| a motor's, a servo's and a stepper's shaft | Electrical → Mechanical |
+| other joints' drives, end stops, the solver's hold on rigid joints | Room ↔ Mechanical |
+| joints' springs, flexible bodies, cables pulling | Elastic ↔ Mechanical |
+| the air's drag and lift, wings, propellers, parachutes; a moving belt; scripts and constant forces | Room ↔ Mechanical |
+| gas thrust and propellant gone, cylinders, the liquids' push | Fluid ↔ Mechanical |
+| joints' and bearings' friction; contacts' friction, rolling resistance and impacts (a floor's share to the room) | Mechanical → Thermal (→ Room) |
 | hot gas, jets, dew | Room → Thermal |
 | heat to the room's air | Thermal → Room |
-| evaporation and boiling; condensation | Thermal → Vapour; Vapour → Thermal |
+| evaporation and boiling with the vapour's own warmth, c·(T − T_room); condensation | Thermal → Vapour; Vapour → Thermal |
 
-Not yet booked: a motor's shaft into the bodies, the air's forces on them, and the gas, hydraulic and pneumatic stores; until they are, they show as what the circuit and the bodies are short of. Measured (EnergyLedgerTests):
+How work is measured: a force's work is the force × how far its body went in the substep, a torque's × how far it turned (so gravity's is exactly the fall in height). A joint's drive and its friction: their impulse over the substep × how far the joint moved; the rows' impulses inside a Gauss–Seidel solve push against each other, so their pass-by-pass sums are not what a joint did. A stage that changes a body directly (a launch's velocity, a rocket's mass gone, a body added) books the change in the bodies' energy under its own name.
+
+Measured (EnergyLedgerTests):
 
 - a 1 kg steel box sliding at 3 m/s to a stop on concrete: 4.484 J out of the bodies, 0.016 J short;
 - a 120 °C steel block cooling for 20 s: 118.70 J to the room, nothing short;
-- four AA cells on a 10 Ω resistor for a minute: 212.50 J into the circuit, 185.33 J into the resistor, 24.84 J into the cells' own resistance, 2.33 J into the wires, 0.008 J (0.004 %) short. The cells' store reads 0.18 J (0.09 %) off what they booked: their open-circuit curve is integrated on 50 points.
+- four AA cells on a 10 Ω resistor for a minute: 212.50 J into the circuit, 185.33 J into the resistor, 24.84 J into the cells' own resistance, 2.33 J into the wires, 0.008 J (0.004 %) short;
+- every example world over 10 s: each account short by under 1 % of the energy moved (10 mJ in a quiet world). One stays open: the water rocket lands nose first, 19.7 J of motion goes and the impact's heat books 11.1 J of it; the contact solver takes 8.6 J more (1.05 %).
+
+What the ledger found, now fixed: a source's power counted as heat in its own part (a board's USB supply warmed the board by all the board drew, 0.28 W on an Arduino; a bench supply by all it gave); an ESP32's own 0.26 W and a WS2812's draw heated nothing; a stepper driver handed its winding more than it drew, its switches' R_on·i² (0.55 W holding at 0.7 A) coming from nowhere, and its and its motor's losses heated nothing; a linear regulator reported its quiescent draw as V_in·I_q while the circuit drew V_in²·I_q/12 V; a holding servo turned 85 % of its draw into heat and the rest into nothing; a bearing's heat was its friction × the speed at the heat step's end, now all of a joint's friction as the solver took it over the step; rolling resistance and spin friction took motion and heated nothing; a liquid's heat at the start was missed until its first heat step, and the vapour leaving it took its warmth unbooked.
 
 The ledger is an audit: booking changes nothing the solvers do.
 

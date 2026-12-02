@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using RobotTwin.CoreSim.Analog;
+using RobotTwin.CoreSim.Automation;
 using RobotTwin.CoreSim.Design;
 using RobotTwin.CoreSim.Mechanics;
 using RobotTwin.CoreSim.Sandbox;
@@ -99,6 +100,41 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True(Math.Abs(heat.Short) < 0.01 * heat.In, "the heat is in the parts or went to the room");
             Assert.True(Math.Abs(elec.Short) < 0.005 * elec.In, "the circuit passed on what it got: to the resistor, the cells' resistance and the wires");
             Assert.True(p.Energy.Flow(EnergyAccount.Electrical, EnergyAccount.Room) > 0, "the wires warmed the room");
+        }
+
+        public static TheoryData<string> Worlds()
+        {
+            var data = new TheoryData<string>();
+            foreach (var name in WorldCatalog.Names) data.Add(name);
+            return data;
+        }
+
+        /// <summary>
+        /// Worlds whose books stay open for a known reason, and how far: a water rocket landing nose first at speed loses
+        /// 8.6 J more in the contact solver than the impact's heat books (19.7 J of motion gone, 11.1 J booked).
+        /// </summary>
+        private static readonly System.Collections.Generic.Dictionary<string, double> Open = new System.Collections.Generic.Dictionary<string, double>
+        {
+            ["water-rocket"] = 0.02,
+        };
+
+        [Theory]
+        [MemberData(nameof(Worlds))]
+        public void EveryExampleWorldClosesItsBooksInTenSeconds(string name)
+        {
+            var w = WorldCatalog.Build(name, Lib)!;
+            using var r = new WorldRunner(w);
+            var p = r.Physics!;
+            p.Energy.Reset();
+            p.EnergyBalance();
+            r.Step(10);
+            double total = p.Energy.TotalFlow, bound = Math.Max(Open.TryGetValue(name, out double share) ? share * total : 0.01 * total, 0.01);
+            foreach (var l in p.EnergyBalance())
+            {
+                if (l.In == 0 && l.Out == 0 && l.Unaccounted == 0) continue;
+                _out.WriteLine($"{l.Account}: in {l.In:G4} J, out {l.Out:G4} J, short {l.Unaccounted:G4} J (of {total:G4} J moved)");
+                Assert.True(Math.Abs(l.Unaccounted) <= bound, $"{name}: {l.Account} short {l.Unaccounted:G4} J of {total:G4} J moved");
+            }
         }
     }
 }

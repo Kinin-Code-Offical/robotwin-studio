@@ -1,0 +1,207 @@
+using System;
+
+namespace RobotTwin.CoreSim.Mechanics
+{
+    /// <summary>
+    /// [cf-enerji-defteri] The work the scene's own forces do on the bodies, for the world's energy ledger: a force's work is
+    /// the force × how far its body went in the substep (and a torque × how far it turned), the way gravity's is the fall in
+    /// height. The body keeps its displacement and turn over the step (<see cref="RigidBody.ForceTravel"/>,
+    /// <see cref="RigidBody.ForceTurn"/>) for any force applied from outside the scene, and the scene meters its own: the
+    /// air's drag and lift on the bodies, the propellers, the wheel model, a joint's motor torque, the bodies' damping. A
+    /// joint's drive and its friction push through the solver: their impulse over the substep × how far the joint moved.
+    /// A held rotor that does not turn does no work, whatever its motor and its friction do within the step.
+    /// </summary>
+    public sealed partial class PhysicsScene
+    {
+        private const int MeterAir = 0, MeterProp = 1, MeterWheel = 2, MeterKinds = 3;
+        private Vec3[] _mx0 = Array.Empty<Vec3>(), _meterF = Array.Empty<Vec3>(), _meterT = Array.Empty<Vec3>(), _mTravel = Array.Empty<Vec3>(), _mTurn = Array.Empty<Vec3>();
+        private Quat[] _mq0 = Array.Empty<Quat>();
+        private bool[] _metered = Array.Empty<bool>();
+        private double _airWork, _propWork, _wheelWork, _dampingWork;
+
+        /// <summary>Work the air's drag and lift (a body's drag, a free plate's) did on the bodies since last taken (J; negative: they lost it).</summary>
+        public double TakeAirWork() => Take(ref _airWork);
+
+        /// <summary>Work the propellers' thrust, in-plane drag and torque did on the bodies since last taken (J).</summary>
+        public double TakePropellerWork() => Take(ref _propWork);
+
+        /// <summary>Work the wheel model's tyre forces did on the bodies since last taken (J).</summary>
+        public double TakeWheelWork() => Take(ref _wheelWork);
+
+        /// <summary>Kinetic energy the bodies' damping took since last taken (J, positive).</summary>
+        public double TakeDampingWork() => Take(ref _dampingWork);
+
+        /// <summary>Work moving surfaces (a conveyor's belt, a kinematic body) did on the bodies they touch since last taken (J).</summary>
+        public double TakeSurfaceWork() => Take(ref _surfaceWork);
+
+        private double _surfaceWork;
+
+        /// <summary>
+        /// A contact's heat is its slip against the other surface; a surface that moves on its own (a static belt with a
+        /// surface speed, a kinematic body) also hands the body its impulse × its own speed, from outside the bodies' stores.
+        /// </summary>
+        private void MeterSurface(in Contact c)
+        {
+            var p = c.N * c.Pn + c.T1 * c.Pt1 + c.T2 * c.Pt2;   // on A; −p on B
+            var couple = c.T1 * c.Pr1 + c.T2 * c.Pr2 + c.N * c.Ps;
+            if (c.B >= 0 && Bodies[c.B].IsStatic)
+            {
+                ref var sb = ref _state[c.SB];
+                _surfaceWork += p.Dot(sb.V + sb.W.Cross(c.RB)) + couple.Dot(sb.W);
+            }
+
+            if (Bodies[c.A].IsStatic)
+            {
+                ref var sa = ref _state[c.SA];
+                _surfaceWork -= p.Dot(sa.V + sa.W.Cross(c.RA)) + couple.Dot(sa.W);
+            }
+        }
+
+        private static double Take(ref double w)
+        {
+            double v = w;
+            w = 0;
+            return v;
+        }
+
+        private void MeterBegin(int count)
+        {
+            if (_mx0.Length < count)
+            {
+                int n = Math.Max(count, 2 * _mx0.Length);
+                _mx0 = new Vec3[n];
+                _mq0 = new Quat[n];
+                _mTravel = new Vec3[n];
+                _mTurn = new Vec3[n];
+                _metered = new bool[n];
+                _meterF = new Vec3[n * MeterKinds];
+                _meterT = new Vec3[n * MeterKinds];
+            }
+
+            Array.Clear(_metered, 0, count);
+            Array.Clear(_meterF, 0, count * MeterKinds);
+            Array.Clear(_meterT, 0, count * MeterKinds);
+        }
+
+        private void Meter(int slot, int kind, Vec3 force, Vec3 torque)
+        {
+            if (slot < 0 || slot * MeterKinds >= _meterF.Length) return;
+            _meterF[slot * MeterKinds + kind] += force;
+            _meterT[slot * MeterKinds + kind] += torque;
+        }
+
+        /// <summary>Where a body starts its substep.</summary>
+        private void MeterStart(int i, SceneBody b)
+        {
+            _mx0[i] = b.Position;
+            _mq0[i] = b.Orientation;
+            _metered[i] = true;
+        }
+
+        /// <summary>After the positions: how far each body went and turned, and the work of the scene's metered forces and joint motors.</summary>
+        private void MeterForces(int count)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                if (!_metered[i]) continue;
+                var b = Bodies[i];
+                var travel = b.Position - _mx0[i];
+                var dq = b.Orientation * _mq0[i].Conjugate;
+                var turn = new Vec3(dq.X, dq.Y, dq.Z) * (dq.W < 0 ? -2.0 : 2.0);   // the small turn's rotation vector
+                _mTravel[i] = travel;
+                _mTurn[i] = turn;
+                b.ForceTravel += travel;
+                b.ForceTurn += turn;
+                int k = i * MeterKinds;
+                _airWork += _meterF[k + MeterAir].Dot(travel) + _meterT[k + MeterAir].Dot(turn);
+                _propWork += _meterF[k + MeterProp].Dot(travel) + _meterT[k + MeterProp].Dot(turn);
+                _wheelWork += _meterF[k + MeterWheel].Dot(travel) + _meterT[k + MeterWheel].Dot(turn);
+            }
+
+            foreach (var j in Joints)
+            {
+                if (!j.Enabled || j.Broken || j.MotorTorque == 0) continue;
+                // the motor's torque (a slider's force) on the child and its reaction on the parent, over their mean motion
+                int c = j.ChildBody.Slot, p = j.ParentBody?.Slot ?? -1;
+                bool cm = c >= 0 && c < count && _metered[c], pm = p >= 0 && p < count && _metered[p];
+                var axis = j.WorldAxis;
+                double rel;
+                if (j.Kind == JointKind.Slider)
+                {
+                    var at = j.WorldAnchor;
+                    rel = (cm ? Travel(c, at) : Vec3.Zero).Dot(axis) - (pm ? Travel(p, at) : Vec3.Zero).Dot(axis);
+                }
+                else if (j.Kind == JointKind.Hinge)
+                    rel = (cm ? _mTurn[c] : Vec3.Zero).Dot(axis) - (pm ? _mTurn[p] : Vec3.Zero).Dot(axis);
+                else continue;
+
+                j.WorkSince += j.MotorTorque * rel;
+            }
+        }
+
+        /// <summary>How far a point of a body went in the substep.</summary>
+        private Vec3 Travel(int i, Vec3 point) => _mTravel[i] + _mTurn[i].Cross(point - Bodies[i].Position);
+
+        /// <summary>Kinetic energy a body's damping takes as it scales its velocity and spin from these to its solver state's.</summary>
+        private void MeterDamping(SceneBody b, Vec3 v, Vec3 w, Vec3 v1, Vec3 w1)
+        {
+            var frame = b.Orientation * b.PrincipalAxes;
+            Vec3 a = frame.InverseRotate(w), c = frame.InverseRotate(w1), I = b.Inertia;
+            _dampingWork += 0.5 * b.Mass * (v.LengthSquared - v1.LengthSquared)
+                            + 0.5 * (I.X * (a.X * a.X - c.X * c.X) + I.Y * (a.Y * a.Y - c.Y * c.Y) + I.Z * (a.Z * a.Z - c.Z * c.Z));
+        }
+
+        /// <summary>A joint's end stops (a hinge's or slider's limits, a configurable joint's linear limit and swing cone).</summary>
+        private static bool IsLimitSlot(int slot) => slot == RoleLower || slot == RoleUpper || (slot >= RoleLinLimit && slot <= RoleSwingD);
+
+        /// <summary>How far a row moved in the substep (its Jacobian on the two solver bodies' displacements and turns).</summary>
+        private double RowTravel(ref Row r)
+        {
+            ref var sc = ref _state[r.C];
+            double u = r.LC.Dot(sc.DX) + r.AC.Dot(sc.DTheta);
+            if (r.P >= 0)
+            {
+                ref var sp = ref _state[r.P];
+                u += r.LP.Dot(sp.DX) + r.AP.Dot(sp.DTheta);
+            }
+
+            return u;
+        }
+    }
+
+    public sealed partial class SceneJoint
+    {
+        /// <summary>[cf-enerji-defteri] Work its drive and its motor torque did on the bodies since last taken (J).</summary>
+        internal double WorkSince;
+
+        /// <summary>[cf-enerji-defteri] Kinetic energy its friction (plain, gear mesh, bearing) took from the bodies since last taken (J).</summary>
+        internal double FrictionSince;
+
+        /// <summary>[cf-enerji-defteri] Work its spring, its end stops and its rigid rows (what holds it together) did on the bodies since last taken (J).</summary>
+        internal double SpringSince, LimitSince, HoldSince;
+
+        /// <summary>[cf-enerji-defteri] The work its spring, its end stops and its rigid rows have done on the bodies since this was last called (J; a rigid row does none but for the solver's correction of its drift).</summary>
+        public (double Spring, double Limits, double Hold) TakeConstraintWork()
+        {
+            var w = (SpringSince, LimitSince, HoldSince);
+            SpringSince = LimitSince = HoldSince = 0;
+            return w;
+        }
+
+        /// <summary>[cf-enerji-defteri] The heat its friction (its own, its gears' mesh, its bearing's) has made since this was last called (J).</summary>
+        public double TakeFrictionHeat()
+        {
+            double w = FrictionSince;
+            FrictionSince = 0;
+            return w;
+        }
+
+        /// <summary>[cf-enerji-defteri] The work its built-in drive (velocity, position) and its motor torque have done on the bodies since this was last called (J; negative: they braked them).</summary>
+        public double TakeDriveWork()
+        {
+            double w = WorkSince;
+            WorkSince = 0;
+            return w;
+        }
+    }
+}

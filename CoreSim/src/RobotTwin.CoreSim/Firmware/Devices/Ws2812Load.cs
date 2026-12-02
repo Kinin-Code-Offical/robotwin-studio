@@ -111,6 +111,8 @@ namespace RobotTwin.CoreSim.Firmware.Devices
         {
             sink.Write(Id, "VDD", SupplyVoltage);
             sink.Write(Id, "I", double.IsNaN(SupplyVoltage) ? 0 : SupplyVoltage * Strip.SupplyCurrent / NominalVoltage);
+            // [cf-enerji-defteri] what the LEDs and their drivers draw becomes their heat and light
+            sink.Write(Id, "P", double.IsNaN(SupplyVoltage) ? 0 : SupplyVoltage * SupplyVoltage * Strip.SupplyCurrent / NominalVoltage);
         }
     }
 }

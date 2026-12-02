@@ -195,6 +195,8 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             sink.Write(Id, "VDD", SupplyVoltage);
             sink.Write(Id, "EN", EnableVoltage);
             sink.Write(Id, "I", SupplyCurrent);
+            // [cf-enerji-defteri] what it draws it turns into heat (the radio's few milliwatts aside): 0.26 W idle on 3.3 V
+            if (double.IsFinite(SupplyVoltage)) sink.Write(Id, "P", SupplyVoltage * SupplyCurrent);
         }
     }
 

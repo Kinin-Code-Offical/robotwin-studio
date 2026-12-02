@@ -28,15 +28,7 @@ namespace RobotTwin.CoreSim.Sandbox
         public double[] EnergyStores()
         {
             var s = new double[Enum.GetValues(typeof(EnergyAccount)).Length];
-            var g = Scene.Gravity;
-            foreach (var b in Scene.Bodies)
-            {
-                if (b.IsStatic) continue;
-                var w = (b.Orientation * b.PrincipalAxes).InverseRotate(b.AngularVelocity);
-                s[(int)EnergyAccount.Mechanical] += 0.5 * b.Mass * b.Velocity.LengthSquared
-                                                  + 0.5 * (b.Inertia.X * w.X * w.X + b.Inertia.Y * w.Y * w.Y + b.Inertia.Z * w.Z * w.Z)
-                                                  - b.Mass * g.Dot(b.Position);
-            }
+            s[(int)EnergyAccount.Mechanical] = MechanicalEnergy();
 
             foreach (var n in _thermalNodes)
             {
@@ -45,17 +37,38 @@ namespace RobotTwin.CoreSim.Sandbox
                 else s[(int)EnergyAccount.Thermal] += n.Capacity * (n.T - _ambient);
             }
 
+            // a liquid takes its temperature and capacity in its first thermal step: before it, what it will start with
             foreach (var l in _liquids)
-                if (!double.IsNaN(l.T)) s[(int)EnergyAccount.Thermal] += l.Capacity * (l.T - _ambient);
+            {
+                double t = double.IsNaN(l.T) ? Param(l.Object, "temperature", _ambient) : l.T;
+                double c = l.Capacity > 0 ? l.Capacity : Math.Max(1e-3, l.Body.TotalMass * l.Body.Kind.SpecificHeat);
+                s[(int)EnergyAccount.Thermal] += c * (t - _ambient);
+            }
             foreach (var b in Cells()) s[(int)EnergyAccount.Chemical] += ChemicalEnergy(b);
             return s;
+        }
+
+        /// <summary>The bodies' motion and height: Σ ½mv² + ½ωᵀIω − m·g·x (J).</summary>
+        private double MechanicalEnergy()
+        {
+            double e = 0;
+            var g = Scene.Gravity;
+            foreach (var b in Scene.Bodies)
+            {
+                if (b.IsStatic) continue;
+                var w = (b.Orientation * b.PrincipalAxes).InverseRotate(b.AngularVelocity);
+                e += 0.5 * b.Mass * b.Velocity.LengthSquared + 0.5 * (b.Inertia.X * w.X * w.X + b.Inertia.Y * w.Y * w.Y + b.Inertia.Z * w.Z * w.Z)
+                     - b.Mass * g.Dot(b.Position);
+            }
+
+            return e;
         }
 
         /// <summary>Each account now: its store, what came in and went out, and what it is short of (J).</summary>
         public IReadOnlyList<(EnergyAccount Account, double Store, double In, double Out, double Unaccounted)> EnergyBalance()
         {
             var stores = EnergyStores();
-            if (!Energy.Started) Energy.Start(stores);
+            if (!Energy.Started) StartBooks(stores);
             var list = new List<(EnergyAccount, double, double, double, double)>();
             foreach (EnergyAccount a in Enum.GetValues(typeof(EnergyAccount)))
             {
@@ -64,6 +77,14 @@ namespace RobotTwin.CoreSim.Sandbox
             }
 
             return list;
+        }
+
+        /// <summary>The books open on the stores now: what the bodies hold is also where the next stage's change is counted from.</summary>
+        private void StartBooks(double[] stores)
+        {
+            Energy.Start(stores);
+            _markStore = stores[(int)EnergyAccount.Mechanical];
+            _markedOnce = true;
         }
 
         /// <summary>The cells in the world's circuit.</summary>
@@ -92,19 +113,128 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>[cf-enerji-defteri] The circuit's sources over a physics step: the cells' chemical energy and a supply's from outside.</summary>
         private void BookSources(double dt)
         {
-            if (!Energy.Started) Energy.Start(EnergyStores());
+            if (!Energy.Started) StartBooks(EnergyStores());
             if (_circuit == null) return;
             foreach (var kv in _circuit.Compiled.DevicesByPart)
                 foreach (var d in kv.Value)
                 {
                     if (d is Battery b) Energy.Book(EnergyAccount.Chemical, EnergyAccount.Electrical, b.OpenCircuitVoltage * b.Current * dt, "hücre");
                     else if (d is VoltageSource v && !(d is Ammeter)) Energy.Book(EnergyAccount.Room, EnergyAccount.Electrical, v.Voltage * v.Current * dt, "besleme");
+                    else if (d is CurrentSource i) Energy.Book(EnergyAccount.Room, EnergyAccount.Electrical, i.Voltage * i.Current * dt, "besleme");
+                    else if (d is BenchSupply bench) Energy.Book(EnergyAccount.Room, EnergyAccount.Electrical, bench.Power * dt, "besleme");
                 }
 
             // the cables' copper and plug contacts: their heat goes to the room's air (they keep their own temperature)
             double wires = 0;
             foreach (var wire in _circuit.CableDevices.Values) wires += Math.Abs(wire.Power);
             Energy.Book(EnergyAccount.Electrical, EnergyAccount.Room, wires * dt, "kablo");
+        }
+
+        // ------------------------------------------------------------------ forces on the bodies
+
+        private Vec3[] _markF = Array.Empty<Vec3>(), _markT = Array.Empty<Vec3>();
+        private SceneBody?[] _markBody = Array.Empty<SceneBody?>();
+        private int _marked;
+        private double _markStore;
+        private bool _markedOnce;
+        private readonly List<(string Site, EnergyAccount From, SceneBody Body, Vec3 F, Vec3 T)> _pushes =
+            new List<(string, EnergyAccount, SceneBody, Vec3, Vec3)>();
+        private Dictionary<SceneJoint, (EnergyAccount From, string Site)>? _driveSources;
+        private int _driveSourcesFor = -1;
+
+        /// <summary>[cf-enerji-defteri] Notes the forces on the bodies and their energy now: what a stage adds after this is its own.</summary>
+        private void MarkForces(double? store = null)
+        {
+            _markStore = store ?? MechanicalEnergy();
+            _markedOnce = true;
+            int n = Scene.Bodies.Count;
+            if (_markF.Length < n)
+            {
+                int m = Math.Max(n, 2 * _markF.Length);
+                _markF = new Vec3[m];
+                _markT = new Vec3[m];
+                _markBody = new SceneBody?[m];
+            }
+
+            for (int i = 0; i < n; i++)
+            {
+                var b = Scene.Bodies[i];
+                _markF[i] = b.Force;
+                _markT[i] = b.Torque;
+                _markBody[i] = b;
+            }
+
+            _marked = n;
+        }
+
+        /// <summary>
+        /// [cf-enerji-defteri] What a stage put on the bodies since the last mark, booked under its name from where it came
+        /// once the bodies have stepped under it (its work: F·travel + τ·turn), and marks again.
+        /// </summary>
+        private void TakeForces(string site, EnergyAccount from)
+        {
+            // what the stage did to the bodies directly (a velocity set, a launch, a rocket's mass gone, a body added or
+            // moved) changed their energy with no force: booked as it is
+            double store = MechanicalEnergy();
+            if (_markedOnce) Energy.Book(from, EnergyAccount.Mechanical, store - _markStore, site);
+            int n = Scene.Bodies.Count;
+            for (int i = 0; i < n; i++)
+            {
+                var b = Scene.Bodies[i];
+                bool same = i < _marked && ReferenceEquals(_markBody[i], b);
+                Vec3 f = b.Force - (same ? _markF[i] : Vec3.Zero), t = b.Torque - (same ? _markT[i] : Vec3.Zero);
+                if (f.LengthSquared > 0 || t.LengthSquared > 0) _pushes.Add((site, from, b, f, t));
+            }
+
+            MarkForces(store);
+        }
+
+        /// <summary>[cf-enerji-defteri] After the bodies' step: the work of every stage's forces, the scene's own (air, propellers, wheels, damping) and the joints' drives.</summary>
+        private void BookPushes()
+        {
+            foreach (var (site, from, b, f, t) in _pushes)
+                Energy.Book(from, EnergyAccount.Mechanical, f.Dot(b.ForceTravel) + t.Dot(b.ForceTurn), site);
+            _pushes.Clear();
+            Energy.Book(EnergyAccount.Room, EnergyAccount.Mechanical, Scene.TakeAirWork(), "hava");
+            Energy.Book(EnergyAccount.Room, EnergyAccount.Mechanical, Scene.TakePropellerWork(), "pervane");
+            Energy.Book(EnergyAccount.Room, EnergyAccount.Mechanical, Scene.TakeWheelWork(), "tekerlek");
+            Energy.Book(EnergyAccount.Mechanical, EnergyAccount.Room, Scene.TakeDampingWork(), "sönüm");
+            Energy.Book(EnergyAccount.Room, EnergyAccount.Mechanical, Scene.TakeSurfaceWork(), "yürüyen yüzey");
+            if (_driveSources == null || _driveSourcesFor != Scene.Joints.Count) DriveSources();
+            foreach (var j in Scene.Joints)
+            {
+                double w = j.TakeDriveWork();
+                if (w == 0) continue;
+                var (from, site) = _driveSources!.TryGetValue(j, out var s) ? s : (EnergyAccount.Room, "eklem sürücüsü");
+                Energy.Book(from, EnergyAccount.Mechanical, w, site);
+            }
+
+            foreach (var j in Scene.Joints)
+            {
+                var (spring, limits, hold) = j.TakeConstraintWork();
+                Energy.Book(EnergyAccount.Elastic, EnergyAccount.Mechanical, spring, "eklem yayı");
+                Energy.Book(EnergyAccount.Room, EnergyAccount.Mechanical, limits, "eklem sınırı");
+                Energy.Book(EnergyAccount.Room, EnergyAccount.Mechanical, hold, "eklem kısıtı");
+            }
+
+            // a world without a heat network: the joints' friction warms the room (with one, the parts it joins: "yatak")
+            if (_thermal.Count == 0)
+                foreach (var j in Scene.Joints)
+                    Energy.Book(EnergyAccount.Mechanical, EnergyAccount.Room, j.TakeFrictionHeat(), "eklem sürtünmesi");
+        }
+
+        /// <summary>Which joints a circuit's motor turns: their drives' work comes out of the circuit, the others' from outside.</summary>
+        private void DriveSources()
+        {
+            _driveSources = new Dictionary<SceneJoint, (EnergyAccount, string)>();
+            _driveSourcesFor = Scene.Joints.Count;
+            foreach (var it in _items.Values)
+            {
+                if (it.RotorJoint == null) continue;
+                if (it.Motor != null) _driveSources[it.RotorJoint] = (EnergyAccount.Electrical, "motor mili");
+                else if (it.ServoMotor != null) _driveSources[it.RotorJoint] = (EnergyAccount.Electrical, "servo mili");
+                else if (it.Stepper != null) _driveSources[it.RotorJoint] = (EnergyAccount.Electrical, "step motor mili");
+            }
         }
 
         /// <summary>[cf-enerji-defteri] Contact friction and impacts over a thermal step: what went into the bodies' heat, the rest to the floor.</summary>
