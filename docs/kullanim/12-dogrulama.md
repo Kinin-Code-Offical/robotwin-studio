@@ -213,11 +213,14 @@ Adımın bıraktığı hata, hareket boyuna göre hızlandıkça büyür: sarkac
 | Doğal frekans: 200 × 10 × 10 mm çelik konsol, 1. eğilme (Euler–Bernoulli, βL = 1,8751) | 203,8 Hz | 204,1 Hz | +0,3 Hz | +0,15 % | ±2 % |
 | Aynı konsol, 2. eğilme (βL = 4,6941) | 1277,5 Hz | 1264,8 Hz | −12,7 Hz | −1,0 % (kayma ve dönme ataleti) | −4 / +2 % |
 | Aynı çubuk serbest-serbest, 1. eğilme (βL = 4,7300; altı rijit kip ayrıldı) | 1297,1 Hz | 1285,8 Hz | −11,3 Hz | −0,9 % | −3 / +2 % |
+| Dinamik analiz: adımlar arasında doğrusal yükle adımlanan bir kipin osilatörü (ani yük ζ = 0 / 5 / 30 %, rampa), periyotta yedi adım: en büyük hata | 0 | p/k'nın 10⁻¹⁴'ü | — | — | 10⁻⁹ |
+| 200 × 10 × 10 mm konsol ucundan sallanıyor (ζ = %2): f1/1000'de; tepede; yarım güç bandı | statik sehim; f1'de 0,9707/(2ζ) = 24,27 × statik; 2ζ = 0,040 | 1,0000 ×; 204,07 Hz'de 24,27 × (f1 204,12); 0,0403 | — | 0,00 / 0,0 / +0,8 % | ±0,1 / ±3 / ±5 % |
+| Aynı konsolun uç yükü bir anda konuyor: sönümsüz tepe; sönümlü (ζ = %5) 25 periyot sonra | 2 × statik; statik | 1,982 ×; 0,9996 × | — | −0,9 %; −0,04 % | 1,95–2,02; ±0,5 % |
 | Yorulma: rainflow sayımı, ASTM E1049-85 örnek geçmişi (−2, 1, −3, 5, −1, 3, −4, 4, −2) | aralık 3/4/6/8/9: 0,5/1,5/0,5/1/0,5 döngü | aynı | 0 | 0 | tam eşleşme |
 | Aynı çalışmada düzgün basınçlı konsol (10 kPa, alüminyum) | 21,74 µm | 21,84 µm | +0,10 µm | +0,5 % | −10 / +20 % |
 | Duvara kaynaklı 200 × 20 × 5 mm çelik konsol, ucunda kaynaklı 0,5 kg; render'ın fizikten kaydettiği kaynak kuvveti ve momentiyle: kaynağın taşıdığı / kökteki gerilme (T10; kiriş) | 6,445 N / 14,21 MPa | 6,445 N / 14,13; 14,21 MPa | 0 / −0,08; 0 MPa | 0 / −0,6 %; 0 % | ±2 % / ±10 %; ±2 % |
 
-**Test, kaynak, koşullar ve geçerlilik:** `FemValidationTests`, `PartStudyTests`, `GridConvergenceTests`. Referanslar: kiriş teorisi (Euler–Bernoulli ve Timoshenko), F/A ve F·L/(E·A), sonlu genişlikte delikli plaka için Peterson'un gerilme yığılması tabloları, ivmelenen çubukta atalet dengesi. Koşullar: malzeme, boyut ve yük satırlarda; ikinci derece T10 elemanlar. Geçerlilik: doğrusal elastik malzeme ve küçük yer değiştirme; akmanın ötesi ve burkulma bu tablonun dışında.
+**Test, kaynak, koşullar ve geçerlilik:** `FemValidationTests`, `PartStudyTests`, `GridConvergenceTests`, `DynamicAnalysisTests`. Referanslar: kiriş teorisi (Euler–Bernoulli ve Timoshenko), F/A ve F·L/(E·A), sonlu genişlikte delikli plaka için Peterson'un gerilme yığılması tabloları, ivmelenen çubukta atalet dengesi. Koşullar: malzeme, boyut ve yük satırlarda; ikinci derece T10 elemanlar. Geçerlilik: doğrusal elastik malzeme ve küçük yer değiştirme; akmanın ötesi ve burkulma bu tablonun dışında.
 
 ## 3. Isı
 

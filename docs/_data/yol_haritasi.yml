@@ -3260,6 +3260,7 @@ asamalar:
     durum: kismen
     dis: '5.6'
     kanit: CoreSim/src/RobotTwin.CoreSim/Analysis/Jobs/StressJob.cs:44 (yük tepelerinde doğrusal statik)
+    not: '2 Aralık, çözücü bitti (Side chat): frekans cevabı ve geçici (dinamik) analiz kip toplamıyla geldi (Analysis/Fem/ElasticModel.Dynamic.cs: FrequencyResponse, Transient). Her kip sönümlü bir osilatör, adımlar arasında doğrusal yük için tam adımlanıyor (Nigam–Jennings); dışarıda kalan kipler yükü durduğu gibi karşılıyor (kip ivmesi düzeltmesi), yavaş yük tam statik çözümü veriyor. Doğrulama (DynamicAnalysisTests): osilatör kapalı biçime 10⁻¹⁴ içinde; 200 × 10 × 10 mm çelik konsol ucundan sallanınca f1''de statik sehimin 24,27 katı (ilk kipin payı 0,9707/2ζ ile aynı), yarım güç bandı 0,0403 (2ζ = 0,04); bir anda konan uç yükü 1,98 kat eğiyor, %5 sönümle statik sehime oturuyor. Kalan: Parça çalışmasında ve API''de açmak (arayüz ve API oturumlarının işi).'
   - id: d6-7
     baslik: Çözücüler arası enerji ve kuvvet aktarımının grafiği
     ayrinti: Kinetik/potansiyel enerji ve temas kuvveti kanalları render'da çiziliyor; çözücüler arası enerji akışı grafiği yok, bilanço yalnız testte.
