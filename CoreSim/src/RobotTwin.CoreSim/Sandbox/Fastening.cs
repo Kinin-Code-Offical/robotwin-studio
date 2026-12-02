@@ -34,6 +34,12 @@ namespace RobotTwin.CoreSim.Sandbox
         public double Conductance { get; init; } = 400;
         public double ContactShare { get; init; } = 0.15;
 
+        /// <summary>
+        /// The part sits in a bore of the other (a cartridge heater or a thermistor in a block): its whole surface touches,
+        /// not one face, so its heat goes across all of it.
+        /// </summary>
+        public bool Fitted { get; init; }
+
         /// <summary>Strength starts to fall here and is gone here (°C); NaN = no softening.</summary>
         public double SoftenC { get; init; } = double.NaN;
         public double FailC { get; init; } = double.NaN;
@@ -72,7 +78,9 @@ namespace RobotTwin.CoreSim.Sandbox
             new Fastening { Id = "kelepce", Name = "Kelepçe (plastik zip bağı)", PerPiece = 220, Pieces = 1, Conductance = 400, ContactShare = 0.05,
                 SoftenC = 80, FailC = 160, Note = "4,8 mm naylon bağ ≈ 22 kg; temas çok az." },
             new Fastening { Id = "lehim", Name = "Lehim (Sn63/Pb37)", Strength = 30e6, Conductance = 200000, ContactShare = 0.3,
-                SoftenC = 150, FailC = 183, Note = "Metal parçalar için; ≈ 30 MPa, 183 °C'de erir, ısıyı çok iyi geçirir." }
+                SoftenC = 150, FailC = 183, Note = "Metal parçalar için; ≈ 30 MPa, 183 °C'de erir, ısıyı çok iyi geçirir." },
+            new Fastening { Id = "yuva", Name = "Yuvaya oturtma (delik + M3 sıkma vidası)", PerPiece = 200, Pieces = 1, Conductance = 2500, ContactShare = 0.8, Fitted = true,
+                Note = "Kartuş ısıtıcı ya da termistör bloğun deliğinde: bütün yüzeyi değer (ince hava boşluğu, ≈ 2500 W/m²·K), sıkma vidası ≈ 200 N tutar." }
         };
 
         public static Fastening For(string? id) =>

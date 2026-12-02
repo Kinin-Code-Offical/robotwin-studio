@@ -69,6 +69,8 @@ Bir devre parçasının kendi sıcaklığı dünyanın ısı ağındadır: ortam
 
 Termoelektrik (Peltier) modülün ağda iki yüzü vardır: +Z yanı sıcak, −Z yanı soğuk yüzdür; her biri ısısının ve yüzeyinin yarısını tutar, ona bağlanan parça kendi yanındaki yüzü ısıtır ya da soğutur. Her ısıl adımda pompaladığı ısı girer: soğuk yüzden $`Q_c = S I T_c - \tfrac12 I^2 R - K\,\Delta T`$ çıkar, sıcak yüze $`Q_h = Q_c + V I`$ girer; modül iki yüzün sıcaklığını okur, Seebeck gerilimi ve pompalaması onları izler. 12 V'ta iki 43 g'lık alüminyum blok arasına epoksiyle yapıştırılmış TEC1-12706 alttaki bloğu 30 s'de 25'ten 18,3 °C'ye soğutur, üstteki bloğu 68,2 °C'ye ısıtır; soğutucusuz sıcak yüzü öyle ısınır ki en büyük farkına (70 K) varır ve neredeyse hiç pompalamaz.
 
+Birleştirilmiş iki parça ısıyı bağlantılarından geçirir: katmanın iletkenliği çarpı küçük parçanın en büyük yüzünün gerçekten değen payı. İki M3 vida bu yüzün %15'ine 400 W/m²·K ile değer, epoksi %70'ine 2000 ile, lehim %30'una 200.000 ile. Diğerinin deliğine oturtulmuş bir parça (`yuva`: delik ve sıkma vidası, 3D yazıcının nozul bloğunun kartuşunu ve termistörünü tuttuğu gibi) bütün yüzeyiyle değer, %80'i ince bir hava boşluğundan 2500 W/m²·K ile. 6 × 20 mm'lik bir kartuş böyle 0,87 W/K geçirir; bloğun yüzüne vidalıyken 0,007 W/K geçiriyordu. 40 × 40 × 20 mm'lik alüminyum bloğa oturtulmuş 40 W'lık bir kartuş bloğun yaklaşık 30 K üstünde çalışır, blok saniyede 0,4 K ısınır; vidalıyken kartuş 40 s içinde 430 °C'yi geçiyor, blok 1 K ısınıyordu.
+
 ## Pil
 
 Pilin ısısı iç direnç ve polarizasyon kaybıdır: $`P = I^2R + \lvert I\,V_p \rvert`$. Lityum hücreler 130 °C'yi aşınca termal kaçağa girer (devrede açık devre olur, olay yazılır).

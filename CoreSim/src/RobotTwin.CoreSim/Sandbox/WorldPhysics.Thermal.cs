@@ -211,8 +211,10 @@ namespace RobotTwin.CoreSim.Sandbox
                 if (j.ObjectB == null || !_thermal.TryGetValue(j.ObjectA, out var a) || !_thermal.TryGetValue(j.ObjectB, out var b)) continue;
                 a = FaceToward(a, b);   // [cf-aktuator] a thermoelectric module's face on the other part's side
                 b = FaceToward(b, a);
-                double fa = Footprint(a), fb = Footprint(b);
                 var fastening = j.Kind == WorldJointKind.Fixed && j.Fastening.Length > 0 ? Fastening.For(j.Fastening) : null;   // [fasten] glue conducts far better than screw heads
+                // a part fitted in a bore touches with its whole surface (a 6 x 20 mm cartridge: 4.3 cm2, not its 1.2 cm2 side)
+                bool fitted = fastening?.Fitted == true;
+                double fa = fitted ? a.Area : Footprint(a), fb = fitted ? b.Area : Footprint(b);
                 var link = new ThermalLink { A = a, B = b, G = (fastening?.Conductance ?? ContactConductance) * (fastening?.ContactShare ?? ContactShare) * Math.Min(fa, fb) };
                 // [e-render-fizik] through the cells at the joint's anchor (a rod held at one end is heated at that end)
                 var anchor = new Vec3(j.AnchorX, j.AnchorY, j.AnchorZ);
