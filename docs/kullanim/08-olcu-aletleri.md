@@ -21,8 +21,10 @@ RobotWin Studio'daki ölçü aletleri gerçek cihazlar gibi davranır: osiloskob
 | Yatay | Zaman/div, konum, kayan (roll) mod |
 | Kanal | Volt/div, konum, kuplaj (DC / AC / GND), prob 1× / 10×, 20 MHz bant sınırı, ters çevir, akım probu |
 | Tetik | Mod (**Auto**, **Normal**, **Tek**), kaynak (1–4), eğim (yükselen / düşen), seviye, bekleme süresi |
-| Matematik | **A−B**, **A+B**, **A×B** (bir gerilimle bir akımın çarpımı güçtür, W), **∫A** (akımdan yük, C; güçten enerji, J), **dA/dt** (yükselme hızı, V/s); A ve B herhangi iki kanal. Ölçek sonuca göre kendiliğinden ayarlanır, ölçümler matematik kanalında da çalışır (V×I'nın **ortalaması** ortalama güçtür). |
+| Matematik | **A−B**, **A+B**, **A×B** (bir gerilimle bir akımın çarpımı güçtür, W), **∫A** (akımdan yük, C; güçten enerji, J), **dA/dt** (yükselme hızı, V/s), **FFT** (A'nın spektrumu dBV ya da dBA olarak, Hann penceresi, solda 0 Hz; **FFT aralığı** bandın tamamını ya da onda, yüzde, binde birini gösterir, otomatik ölçek en güçlü çizgiye göre ayarlar; ölçüm satırı tepenin pencereye göre düzeltilmiş frekansını ve seviyesini, çözünürlüğü (1 / kayıt süresi) verir; zaman imleçleri Hz ve dB okur); A ve B herhangi iki kanal. Ölçek sonuca göre kendiliğinden ayarlanır, ölçümler matematik kanalında da çalışır (V×I'nın **ortalaması** ortalama güçtür). |
 | Düğmeler | **RUN / STOP**, **TEK**, **AUTOSET**, **REF**, imleçler |
+
+![Motor akımının spektrumu: 490 Hz PWM ve harmonikleri](../images/scope-fft.png)
 
 **Prob yüklemesi** açıkken prob devreye 1 MΩ ∥ 110 pF (1×) veya 10 MΩ ∥ 12 pF (10×) olarak bağlanır; yüksek empedanslı devrelerde ölçümün devreyi nasıl etkilediğini görürsünüz.
 

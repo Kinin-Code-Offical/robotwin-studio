@@ -38,6 +38,37 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         [Fact]
+        public void TheSpectrumOfASineIsOneLineAtItsFrequencyAndRms()
+        {
+            // [scope-fft] 2 V amplitude at 1 kHz on 0.1 s, 10 kS/s: one line at 1 kHz, 20·log10(2/√2) = 3.01 dBV; 0 … 5 kHz across
+            var v = Trace("V", t => 2.0 * Math.Sin(2 * Math.PI * 1000 * t) + 0.5);
+            var f = ScopeMath.Compute(ScopeMathFunction.Fft, v, null, Dt, 0, 1)!;
+            Assert.Equal("dBV", f.Unit);
+            Assert.Equal("FFT CH1", f.Name);
+            Assert.Equal(5000, f.FrequencySpan, 6);
+            // 1 kHz lies 0.4 of a bin from the nearest (1024-point record): the bins alone read 2.15 dBV and 1006 Hz
+            Assert.InRange(f.PeakFrequency, 998, 1002);
+            Assert.InRange(f.PeakLevel, 2.85, 3.15);
+            Assert.Equal(f.Values.Length, v.Values.Length);
+            // the screen sample at 1 kHz holds the line; far from it the level is 60 dB lower (the window's leakage)
+            int at = (int)Math.Round(1000.0 / f.FrequencySpan * (f.Values.Length - 1));
+            Assert.InRange(f.Values[at], 1.5, 3.1);   // the screen shows the bins (the window's scalloping), as a scope does
+            Assert.True(f.Values[(int)(0.8 * (f.Values.Length - 1))] < f.PeakLevel - 60);
+        }
+
+        [Fact]
+        public void APwmsSpectrumHasItsOddHarmonics()
+        {
+            // a 50 % square of 0 … 5 V at 490 Hz (analogWrite): lines at 490, 1470, 2450 Hz, the third 9.5 dB under the first (1/3)
+            var v = Trace("V", t => (t * 490) % 1 < 0.5 ? 5.0 : 0.0, 4001);
+            var f = ScopeMath.Compute(ScopeMathFunction.Fft, v, null, Dt, 0, 1)!;
+            Assert.InRange(f.PeakFrequency, 480, 500);
+            double Level(double hz) => Enumerable.Range(-3, 7).Max(d => f.Values[Math.Max(0, (int)Math.Round(hz / f.FrequencySpan * (f.Values.Length - 1)) + d)]);
+            Assert.InRange(Level(490) - Level(1470), 8.0, 11.0);
+            Assert.True(Level(980) < Level(1470) - 20, "a 50 % square has no even harmonics");
+        }
+
+        [Fact]
         public void TheDerivativeOfARampIsItsSlewRate()
         {
             var v = Trace("V", t => 2000 * t);   // 2 V/ms

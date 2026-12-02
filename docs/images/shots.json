@@ -65,6 +65,7 @@
     "project-check-notice": ["--page", "schematic", "--fault", "check-notice", "--size", "1600x1000", "--wait", "12"],
     "project-check-montaj": ["--page", "schematic", "--fault", "check-montaj", "--size", "1600x1000", "--wait", "20"],
     "versions": ["--page", "schematic", "--example", "obstacle-avoider", "--fault", "versions-demo", "--size", "1600x1000", "--wait", "3"],
-    "scope-power": ["--page", "schematic", "--example", "motor-driver", "--simulate", "0.5", "--fault", "scope-power", "--size", "1600x1000"]
+    "scope-power": ["--page", "schematic", "--example", "motor-driver", "--simulate", "0.5", "--fault", "scope-power", "--size", "1600x1000"],
+    "scope-fft": {"args": ["--page", "schematic", "--example", "motor-driver", "--simulate", "0.5", "--fault", "scope-fft", "--size", "1600x1000"], "crop": [90, 950, 1670, 1215]}
   }
 }

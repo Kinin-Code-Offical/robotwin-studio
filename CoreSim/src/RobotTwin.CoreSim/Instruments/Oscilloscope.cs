@@ -52,7 +52,14 @@ namespace RobotTwin.CoreSim.Instruments
         Integrate,
 
         /// <summary>dA/dt: a slew rate (V/s), a current's rate of change (A/s).</summary>
-        Differentiate
+        Differentiate,
+
+        /// <summary>
+        /// [scope-fft] A's amplitude spectrum in dB of its RMS (dBV for volts, dBA for amps), from 0 Hz at the left edge to
+        /// the Nyquist frequency at the right, through a Hann window: the PWM's harmonics, a motor's commutation ripple,
+        /// a regulator's switching frequency.
+        /// </summary>
+        Fft
     }
 
     /// <summary>Vertical settings of one input channel.</summary>
@@ -136,6 +143,14 @@ namespace RobotTwin.CoreSim.Instruments
         public bool Clipped { get; set; }
 
         public ScopeMeasurements Measurements { get; set; } = ScopeMeasurements.Empty;
+
+        /// <summary>[scope-fft] A spectrum's frequency at the right edge (Hz; 0 for a trace over time): span/10 per division.</summary>
+        public double FrequencySpan { get; set; }
+
+        /// <summary>[scope-fft] A spectrum's highest line (Hz) and its level (in the trace's unit, dBV …); NaN where there is none.</summary>
+        public double PeakFrequency { get; set; } = double.NaN;
+
+        public double PeakLevel { get; set; } = double.NaN;
 
         /// <summary>Vertical screen position (divisions from the centre line, positive up) of a value.</summary>
         public double DivOf(double value) => value / Scale + Position;
@@ -249,6 +264,9 @@ namespace RobotTwin.CoreSim.Instruments
 
         /// <summary>[scope] The math's sources (channel indices): A, and B for the two-input functions.</summary>
         public int MathSourceA { get; set; }
+
+        /// <summary>[scope-fft] The FFT's span as a part of the Nyquist frequency (1, 10, 100, 1000); the autoscale fits it.</summary>
+        public int FftZoom { get; set; } = 1;
 
         public int MathSourceB { get; set; } = 1;
 
@@ -491,17 +509,42 @@ namespace RobotTwin.CoreSim.Instruments
             {
                 var a = frame.TraceOf(_channels[Math.Max(0, Math.Min(_channels.Count - 1, MathSourceA))]);
                 var b = frame.TraceOf(_channels[Math.Max(0, Math.Min(_channels.Count - 1, MathSourceB))]);
-                var math = ScopeMath.Compute(MathFunction, a, b, dt, MathSourceA, MathSourceB);
+                if (MathAutoScale && MathFunction == ScopeMathFunction.Fft)
+                {
+                    // the span first, from the whole band's highest line
+                    var whole = ScopeMath.Compute(MathFunction, a, b, dt, MathSourceA, MathSourceB, 1);
+                    FftZoom = whole != null ? ScopeMath.FitZoom(whole.PeakFrequency, whole.FrequencySpan) : 1;
+                }
+
+                var math = ScopeMath.Compute(MathFunction, a, b, dt, MathSourceA, MathSourceB, FftZoom);
                 if (math != null)
                 {
                     if (MathAutoScale)
                     {
-                        MathScale = ScopeMath.NiceScale(math.Values);
+                        if (math.FrequencySpan > 0)
+                        {
+                            // [scope-fft] 10 dB a division, the highest line just under the top edge, as a scope's FFT opens
+                            MathScale = 10;
+                            double top = double.IsNaN(math.PeakLevel) ? 0 : Math.Ceiling(math.PeakLevel / 10) * 10;
+                            MathPosition = 4 - top / 10;
+                        }
+                        else
+                        {
+                            MathScale = ScopeMath.NiceScale(math.Values);
+                        }
+
                         MathAutoScale = false;
                     }
 
-                    frame.Math = new ScopeTrace(math.Name, math.Unit, MathScale, MathPosition, math.Values) { Clipped = math.Clipped };
-                    frame.Math.Measurements = ScopeMeasurements.Compute(math.Values, dt, MathScale);
+                    frame.Math = new ScopeTrace(math.Name, math.Unit, MathScale, MathPosition, math.Values)
+                    {
+                        Clipped = math.Clipped,
+                        FrequencySpan = math.FrequencySpan,
+                        PeakFrequency = math.PeakFrequency,
+                        PeakLevel = math.PeakLevel
+                    };
+                    // a spectrum has no period, rise time or duty: its readings are its peak's
+                    frame.Math.Measurements = math.FrequencySpan > 0 ? ScopeMeasurements.Empty : ScopeMeasurements.Compute(math.Values, dt, MathScale);
                 }
             }
 

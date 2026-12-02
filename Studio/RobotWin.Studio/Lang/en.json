@@ -10499,7 +10499,12 @@
   "Açıklamayı kapat": "Close the explanation",
   "Tıklayın: bağlantı sahnede vurgulanır (noktası, ekseni ve öteki parça)": "Click: the joint shows in the scene (where it holds, its axis and the part at its other end)",
   "Sabitle / serbest bırak": "Fix / free",
-  "Etkinleştir / devre dışı bırak (Alt+Shift+A)": "Activate / deactivate (Alt+Shift+A)"
+  "Etkinleştir / devre dışı bırak (Alt+Shift+A)": "Activate / deactivate (Alt+Shift+A)",
+  "Tepe": "Peak",
+  "Frekans aralığı": "Frequency range",
+  "FFT aralığı": "FFT span",
+  "Tam": "Full",
+  "Çözünürlük": "Resolution"
  },
  "patterns": {
   "'{…}' çalışma alanı silindi": "Workspace '{0}' deleted",

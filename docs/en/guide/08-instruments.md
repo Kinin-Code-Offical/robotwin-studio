@@ -21,8 +21,10 @@ The **Oscilloscope** tab is a 4-channel digital oscilloscope.
 | Horizontal | Time/div, position, roll mode |
 | Channel | Volts/div, position, coupling (DC / AC / GND), probe 1× / 10×, 20 MHz bandwidth limit, invert, current probe |
 | Trigger | Mode (**Auto**, **Normal**, **Single**), source (1–4), slope (rising / falling), level, holdoff |
-| Maths | **A−B**, **A+B**, **A×B** (a voltage times a current is the power, W), **∫A** (a current's charge, C; a power's energy, J), **dA/dt** (slew rate, V/s); A and B are any two channels. The scale fits the result by itself, and the measurements work on the math channel too (the **mean** of V×I is the average power). |
+| Maths | **A−B**, **A+B**, **A×B** (a voltage times a current is the power, W), **∫A** (a current's charge, C; a power's energy, J), **dA/dt** (slew rate, V/s), **FFT** (A's spectrum in dBV or dBA, Hann window, 0 Hz at the left; **FFT span** shows all of the band or a tenth, hundredth, thousandth of it, and the autoscale fits it to the strongest line; the readout gives the peak's frequency and level, corrected for the window, and the resolution, 1 / record length; the time cursors read Hz and dB); A and B are any two channels. The scale fits the result by itself, and the measurements work on the math channel too (the **mean** of V×I is the average power). |
 | Buttons | **RUN / STOP**, **SINGLE**, **AUTOSET**, **REF**, cursors |
+
+![The motor current's spectrum: the 490 Hz PWM and its harmonics](../../images/en/scope-fft.png)
 
 With **Probe loading** on, the probe connects to the circuit as 1 MΩ ∥ 110 pF (1×) or 10 MΩ ∥ 12 pF (10×); in high-impedance circuits you see how the measurement disturbs the circuit.
 

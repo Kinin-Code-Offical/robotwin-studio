@@ -362,7 +362,9 @@ namespace RobotWin.Studio.Simulation
             if (Scope.MathFunction != ScopeMathFunction.Off)
             {
                 var math = Scope.Frame?.Math;   // [scope] its name and unit follow the function (CH1×CH2 in W, ∫CH2 in C …)
-                var ft = Label(math != null ? $"M {math.Name} {SiValue.Format(Scope.MathScale, math.Unit)}/div" : "M —", MathColor, 10.5);
+                // [scope-fft] a spectrum says its frequency scale too: 0 Hz at the left, the Nyquist frequency at the right
+                string across = math != null && math.FrequencySpan > 0 ? " · " + SiValue.Format(math.FrequencySpan / 10, "Hz", 3) + "/div" : string.Empty;
+                var ft = Label(math != null ? $"M {math.Name} {SiValue.Format(Scope.MathScale, math.Unit)}/div{across}" : "M —", MathColor, 10.5);
                 dc.DrawText(ft, new Point(x + 2, y + 2));
                 x += ft.Width + 12;
             }
@@ -593,7 +595,22 @@ namespace RobotWin.Studio.Simulation
             string unit = trace?.Unit ?? "V";
             double scale = trace?.Scale ?? 1.0, pos = trace?.Position ?? 0.0;
             var lines = new List<string>();
-            if (CursorMode == ScopeCursorMode.Time)
+            if (CursorMode == ScopeCursorMode.Time && trace != null && trace.FrequencySpan > 0 && frame != null)
+            {
+                // [scope-fft] on a spectrum the time cursors read frequencies and levels
+                double x1 = plot.Left + Cursors[0] * divW, x2 = plot.Left + Cursors[1] * divW;
+                dc.DrawLine(pen, new Point(x1, plot.Top), new Point(x1, plot.Bottom));
+                dc.DrawLine(pen, new Point(x2, plot.Top), new Point(x2, plot.Bottom));
+                dc.DrawText(Label("F1", CursorColor, 10), new Point(x1 + 3, plot.Bottom - 16));
+                dc.DrawText(Label("F2", CursorColor, 10), new Point(x2 + 3, plot.Bottom - 16));
+                double f1 = Cursors[0] / 10 * trace.FrequencySpan, f2 = Cursors[1] / 10 * trace.FrequencySpan;
+                double l1 = Oscilloscope.ValueAt(frame, trace, frame.StartTime + Cursors[0] * Scope.SecondsPerDiv);
+                double l2 = Oscilloscope.ValueAt(frame, trace, frame.StartTime + Cursors[1] * Scope.SecondsPerDiv);
+                lines.Add($"F1 {SiValue.Format(f1, "Hz", 4)}  F2 {SiValue.Format(f2, "Hz", 4)}");
+                lines.Add($"ΔF {SiValue.Format(f2 - f1, "Hz", 4)}");
+                lines.Add($"F1: {l1.ToString("0.0", System.Globalization.CultureInfo.CurrentCulture)} {unit}  F2: {l2.ToString("0.0", System.Globalization.CultureInfo.CurrentCulture)} {unit}");
+            }
+            else if (CursorMode == ScopeCursorMode.Time)
             {
                 double x1 = plot.Left + Cursors[0] * divW, x2 = plot.Left + Cursors[1] * divW;
                 dc.DrawLine(pen, new Point(x1, plot.Top), new Point(x1, plot.Bottom));
@@ -635,6 +652,18 @@ namespace RobotWin.Studio.Simulation
             var m = trace.Measurements;
             string u = trace.Unit;
             string F(double v, string unit, int d = 3) => double.IsNaN(v) || double.IsInfinity(v) ? "?" : SiValue.Format(v, unit, d);
+            if (trace.FrequencySpan > 0)
+            {
+                // [scope-fft] a spectrum's readings: its highest line, and the band it spans
+                string level = double.IsNaN(trace.PeakLevel) ? "?" : trace.PeakLevel.ToString("0.0", System.Globalization.CultureInfo.CurrentCulture) + " " + u;
+                var fft = Label(trace.Name + "   " + Shell.Lang.T("Tepe") + " " + F(trace.PeakFrequency, "Hz", 4) + "  " + level
+                                + "   " + Shell.Lang.T("Frekans aralığı") + " 0 … " + F(trace.FrequencySpan, "Hz", 3)
+                                // the record's length sets how close two lines can be told apart (and how far the peak can sit off)
+                                + (frame != null && frame.Length > 1 && frame.SampleInterval > 0 ? "   " + Shell.Lang.T("Çözünürlük") + " " + F(1.0 / ((frame.Length - 1) * frame.SampleInterval), "Hz", 3) : string.Empty), MathColor, 10.5);
+                dc.DrawText(fft, new Point(plot.Left, plot.Bottom + 27));
+                return;
+            }
+
             var items = new List<string>
             {
                 $"Vpp {F(m.PeakToPeak, u)}", $"Vrms {F(m.Rms, u)}", $"Ort {F(m.Mean, u)}", $"Maks {F(m.Max, u)}", $"Min {F(m.Min, u)}",

@@ -1807,6 +1807,7 @@ namespace RobotWin.Studio.Pages
                     ShowDock(0);
                     break;
                 case "scope-power":
+                case "scope-fft":
                     // [scope] the supply's voltage and the motor's current: their product is the power the motor branch draws
                     sim.ClearProbes();
                     sim.AddVoltageProbe("VBAT", 0);
@@ -1922,6 +1923,20 @@ namespace RobotWin.Studio.Pages
                     sim.Scope.MathSourceB = 1;
                     sim.Scope.MathAutoScale = true;
                     Scope.MeasureChannel = 4;   // the measurements of the math: its mean is the average power
+                    _scopePanel.Refresh();
+                    for (int i = 0; i < 40; i++) sim.StepOnce(1e-3);
+                    Scope.ForceAcquire();
+                    break;
+                case "scope-fft":
+                    // [scope-fft] the motor current's spectrum: the PWM's line and its harmonics, read by the cursors in Hz
+                    sim.Scope.Autoset(sim.Time);
+                    sim.Scope.MathFunction = ScopeMathFunction.Fft;
+                    sim.Scope.MathSourceA = sim.Scope.Channels.Count > 1 && sim.Scope.Channels[1].Source != null ? 1 : 0;
+                    sim.Scope.MathAutoScale = true;
+                    Scope.MeasureChannel = 4;
+                    Scope.CursorMode = ScopeCursorMode.Time;
+                    Scope.Cursors[0] = 1.0;
+                    Scope.Cursors[1] = 3.0;
                     _scopePanel.Refresh();
                     for (int i = 0; i < 40; i++) sim.StepOnce(1e-3);
                     Scope.ForceAcquire();

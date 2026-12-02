@@ -2885,7 +2885,7 @@ asamalar:
     durum: kismen
     dis: '14.14'
     kanit: Studio/RobotWin.Studio/Simulation/ScopePanel.cs:210-212; Analysis/LinePlot.cs:49-50
-    not: '0.11''den taşındı (2 Aralık): osiloskopta imleç, matematik, REF ve maske var; kalan FFT ve Render grafiklerinde yakınlaştırma ve işaret.'
+    not: '0.11''den taşındı (2 Aralık): osiloskopta imleç, matematik, REF ve maske var; kalan FFT ve Render grafiklerinde yakınlaştırma ve işaret. 2 Aralık: Render grafiklerinde A/B ölçme imleçleri, olay işaretleri ve FFT zaten var (bcec975f). Osiloskobun matematiğine FFT eklendi: dBV/dBA, Hann penceresi, FFT aralığı (tam, ÷10, ÷100, ÷1000; otomatik ölçek en güçlü çizgiye göre), pencereye göre düzeltilmiş tepe frekansı ve seviyesi (Grandke; iki kutu arasındaki 1 kHz, 2 V sinüs 2,15 değil 3,0 dBV), çözünürlük, imleçler Hz ve dB okuyor (ScopeMath.Spectrum, ScopeMathTests). Kalan: Render grafiklerinde yakınlaştırma.'
   - id: d16-9
     baslik: Git ile uyumlu proje farkı karşılaştırması
     ayrinti: Dosyalar ZIP, git'te ikili görünüyor; fark görünümü yok. Önceki sürümü geri yükleme ve varyant karşılaştırması var

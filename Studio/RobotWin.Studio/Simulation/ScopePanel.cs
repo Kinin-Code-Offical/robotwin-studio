@@ -209,7 +209,7 @@ namespace RobotWin.Studio.Simulation
             Section("Ekran ve ölçüm");
             Chips("İmleç", new[] { "Kapalı", "Zaman", "Gerilim" }, () => (int)_view.CursorMode, i => _view.CursorMode = (ScopeCursorMode)i);
             // [scope] A − B, A + B, A × B (V × A = power), ∫A (charge, energy), dA/dt (slew rate); the scale fits the result
-            Chips("Matematik", new[] { "Kapalı", "A−B", "A+B", "A×B", "∫A", "dA/dt" }, () => (int)Scope.MathFunction, i =>
+            Chips("Matematik", new[] { "Kapalı", "A−B", "A+B", "A×B", "∫A", "dA/dt", "FFT" }, () => (int)Scope.MathFunction, i =>
             {
                 Scope.MathFunction = (ScopeMathFunction)i;
                 Scope.MathAutoScale = true;
@@ -224,9 +224,16 @@ namespace RobotWin.Studio.Simulation
                 Scope.MathSourceB = i;
                 Scope.MathAutoScale = true;
             }, colored: true);
+            // [scope-fft] the spectrum's span: all of the band up to the Nyquist frequency, or a tenth, a hundredth, a thousandth of it
+            var span = Chips("FFT aralığı", new[] { "Tam", "÷10", "÷100", "÷1000" }, () => (int)Math.Round(Math.Log10(Math.Max(1, Scope.FftZoom))), i =>
+            {
+                Scope.FftZoom = (int)Math.Pow(10, i);
+                Changed();
+            });
             _refresh.Add(() =>
             {
                 var f = Scope.MathFunction;
+                span.Visibility = f == ScopeMathFunction.Fft ? Visibility.Visible : Visibility.Collapsed;
                 sourceA.Visibility = f == ScopeMathFunction.Off ? Visibility.Collapsed : Visibility.Visible;
                 sourceB.Visibility = f is ScopeMathFunction.Add or ScopeMathFunction.Subtract or ScopeMathFunction.Multiply ? Visibility.Visible : Visibility.Collapsed;
             });
