@@ -605,7 +605,7 @@ namespace RobotTwin.CoreSim.Automation
             {
                 try
                 {
-                    System.Threading.Tasks.Parallel.For(0, total, new System.Threading.Tasks.ParallelOptions { CancellationToken = cancel }, One);
+                    System.Threading.Tasks.Parallel.For(0, total, new System.Threading.Tasks.ParallelOptions { CancellationToken = cancel, MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount - 1) }, One);
                 }
                 catch (AggregateException ex) when (ex.InnerException is OperationCanceledException oce)
                 {

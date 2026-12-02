@@ -15,6 +15,7 @@ namespace RobotTwin.CoreSim.Tests
     /// median, a normal band), and a campaign of two thousand boxes dropped from random heights with random masses, every run against
     /// free fall: in vacuum the landing time follows the height and not the mass, in air a light box lands late.
     /// </summary>
+    [Collection("Alone")]   // thousands of runs on every core: alone, so no other test's server waits for a thread
     public class ExperimentCampaignTests
     {
         private readonly ITestOutputHelper _out;
