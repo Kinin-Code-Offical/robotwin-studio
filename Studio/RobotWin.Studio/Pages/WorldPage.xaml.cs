@@ -286,7 +286,7 @@ namespace RobotWin.Studio.Pages
                 return ms;
             }
 
-            Scene.Rebuild();
+            Scene.Rebuild(reuseModels: _session.State == SimState.Stopped);   // [k16] an edit rebuilds what it touched
             double scene = Lap();
             RefreshCollisionView();   // [hull] the parts moved or changed: rebuild their bodies
             double collision = Lap();
@@ -416,6 +416,7 @@ namespace RobotWin.Studio.Pages
 
         public void StopSimulation()
         {
+            Scene.ForgetModels();   // [k16] a run lit, wrote on and charred models in place
             _liveRecording?.Cancel();   // [unified-timeline] a recording stopped before it ended is dropped
             _liveRecording = null;
             _session.Stop();

@@ -94,6 +94,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- An edit in the world rebuilds only the object whose look it changed (k16, done): the scene keeps each object's model with what it was built from (everything but where it stands), an editing refresh reuses the unchanged ones, and a stopped run drops them (it changed them in place). An edit in the ×4 templates: factory cell 45 → 33 ms, line follower 46 → 29 ms, rough terrain 68 → 52 ms, the models' share 0 ms.
 - **The panels show no how-to paragraphs:** the Assembly and World inspectors' step lists, the circuit and part pages' shortcut lists (now one Shortcuts · F1 link), the tolerance mode's paragraph (now its tooltip; no seed in nominal mode) and 45 other explaining sentences in the inspectors, the PCB panels and the code libraries are gone; values, states, warnings and empty states stay, explanations are in the guide and the panels' "?".
 - The Part page's Add panel and Library show their hover preview in the app's shared hover card, as the scene tree, the part list and the project explorer do.
 - **The performance baseline is measured again after the physics speed-ups** (flat contact patches built once per substep, continuous collision checks counting only what a body can reach): CI now warns against today's times, not the slower ones before them.

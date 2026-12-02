@@ -235,6 +235,7 @@ namespace RobotWin.Studio.World
         public void Load(WorldDocument? world)
         {
             World = world;
+            _modelCache.Clear();
             Rebuild();
             if (world != null) FrameAll();
         }
@@ -245,9 +246,43 @@ namespace RobotWin.Studio.World
         /// </summary>
         public string LastLoadProfile { get; private set; } = string.Empty;
 
-        /// <summary>Re-creates every object visual (after an edit of the document).</summary>
-        public void Rebuild()
+        /// <summary>
+        /// [k16] Each object's model as last built and what it was built from (<see cref="ModelKey"/>): an edit's rebuild
+        /// keeps the ones whose look did not change. Only an editing refresh reuses them; a load, a stop of the simulation or
+        /// a playback builds every model afresh (a run changes models in place: lit LEDs, a screen, a charred part).
+        /// </summary>
+        private Dictionary<WorldObject, (string Key, ObjectModel Model)> _modelCache = new Dictionary<WorldObject, (string, ObjectModel)>(ReferenceEqualityComparer.Instance);
+
+        /// <summary>
+        /// [k16] What an object's model is built from, as one string: everything but where it stands. A change of any of these
+        /// (its shape, size, colour, material, part, preset, parameters, mesh, regions, its board's design) builds it again.
+        /// </summary>
+        private string ModelKey(WorldObject o)
         {
+            var b = new System.Text.StringBuilder(128);
+            b.Append((int)o.Kind).Append('|').Append(o.Shape).Append('|').Append(o.SizeX.ToString("R", System.Globalization.CultureInfo.InvariantCulture)).Append(',')
+                .Append(o.SizeY.ToString("R", System.Globalization.CultureInfo.InvariantCulture)).Append(',').Append(o.SizeZ.ToString("R", System.Globalization.CultureInfo.InvariantCulture))
+                .Append('|').Append(o.Color).Append('|').Append(o.Material).Append('|').Append(o.PartId).Append('|').Append(o.PresetId).Append('|').Append(o.IsStatic)
+                .Append('|').Append(o.MeshName).Append('|').Append(o.ModelSource).Append('|').Append(o.MirroredLeads).Append('|').Append(o.Infill.ToString("R", System.Globalization.CultureInfo.InvariantCulture))
+                .Append('|').Append(o.Link).Append('|').Append(o.Name);
+            b.Append("|m").Append(o.Mesh == null ? 0 : System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(o.Mesh));
+            b.Append("|r").Append(o.Regions == null ? 0 : System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(o.Regions)).Append(':').Append(o.Regions?.Count ?? 0);
+            b.Append("|s").Append(o.RobotSensors?.Count ?? 0);
+            if (o.ModelOrigin != null) foreach (double v in o.ModelOrigin) b.Append(',').Append(v.ToString("R", System.Globalization.CultureInfo.InvariantCulture));
+            foreach (var kv in o.Parameters.OrderBy(kv => kv.Key, StringComparer.Ordinal)) b.Append('|').Append(kv.Key).Append('=').Append(kv.Value);
+            if (o.DesignId != null && World?.FindDesign(o.DesignId) is { } design)
+                b.Append("|d").Append(System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(design)).Append(':').Append(System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(design.Package));
+            b.Append("|L").Append(Library == null ? 0 : System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(Library));
+            return b.ToString();
+        }
+
+        /// <summary>[k16] The kept models dropped: a run changed them in place, the next rebuild makes every one afresh.</summary>
+        public void ForgetModels() => _modelCache.Clear();
+
+        /// <summary>Re-creates every object visual (after an edit of the document); <paramref name="reuseModels"/>: [k16] an editing refresh, the unchanged objects keep their models.</summary>
+        public void Rebuild(bool reuseModels = false)
+        {
+            if (!reuseModels) _modelCache.Clear();
             var clock = System.Diagnostics.Stopwatch.StartNew();
             double Lap()
             {
@@ -277,10 +312,25 @@ namespace RobotWin.Studio.World
 
             double models = 0;
             var built = new List<(WorldObject Object, ObjectModel Model, Model3DGroup Group, Matrix3D Placed)>();
+            var kept = new Dictionary<WorldObject, (string Key, ObjectModel Model)>(ReferenceEqualityComparer.Instance);
+            int reused = 0;
             foreach (var o in World.Objects)
             {
                 var one = System.Diagnostics.Stopwatch.StartNew();
-                var model = ObjectModels.Build(o, World, Library);
+                // [k16] an object whose look did not change keeps the model it has: an edit rebuilds only what it touched
+                string key = ModelKey(o);
+                ObjectModel model;
+                if (reuseModels && _modelCache.TryGetValue(o, out var cached) && cached.Key == key)
+                {
+                    model = cached.Model;
+                    reused++;
+                }
+                else
+                {
+                    model = ObjectModels.Build(o, World, Library);
+                }
+
+                kept[o] = (key, model);
                 double took = one.Elapsed.TotalMilliseconds;
                 models += took;
                 slow.Add((o.Name.Length > 0 ? o.Name : o.Id, took));
@@ -311,6 +361,7 @@ namespace RobotWin.Studio.World
                 if (!WorldBuilding.IsProp(o) && FixingMarks(o, model, placed, footprints) is { } fixings)   // [terrain] props are scenery, not clamped parts
                     group.Children.Insert(Math.Min(1, group.Children.Count), fixings);
 
+            _modelCache = kept;
             double placing = Lap() - models;
             if (Selected != null && !_items.ContainsKey(Selected)) Select(null);
             _alsoSelected.RemoveAll(x => !_items.ContainsKey(x));   // [multiselect] what was deleted leaves the selection
@@ -326,8 +377,8 @@ namespace RobotWin.Studio.World
             double ready = Lap();
             var top = slow.OrderByDescending(x => x.Ms).Take(3).Where(x => x.Ms >= 5).Select(x => $"{x.Name} {x.Ms:F0}");
             LastLoadProfile = string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                "ortam {0:F0} · modeller {1:F0} ({2}) · yerleştirme {3:F0} · kablolar {4:F0} [{7}] · seçim {5:F0} · ışıklar {6:F0} ms",
-                environment, models, string.Join(", ", top), placing, cables, overlay, ready, LastCableProfile);
+                "ortam {0:F0} · modeller {1:F0} ({2}{8}/{9} korundu) · yerleştirme {3:F0} · kablolar {4:F0} [{7}] · seçim {5:F0} · ışıklar {6:F0} ms",
+                environment, models, top.Any() ? string.Join(", ", top) + "; " : string.Empty, placing, cables, overlay, ready, LastCableProfile, reused, World.Objects.Count);
         }
 
         /// <summary>Cable picked in the scene (select tool), or null.</summary>
