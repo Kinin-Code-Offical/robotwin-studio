@@ -125,8 +125,12 @@ namespace RobotWin.Studio.Pages
                 {
                     var a = world.Find(c.A.ObjectId);
                     var b = world.Find(c.B.ObjectId);
-                    Palette.Children.Add(TreeRow(0, Kind.Cable, c.Name.Length > 0 ? c.Name : "Kablo",
-                        $"{a?.Name ?? "?"}.{c.A.Pin} → {b?.Name ?? "?"}.{c.B.Pin} · {c.Awg:0} AWG", false, false, null, () => Scene.Select(c.A.ObjectId), null));
+                    // [ui-review] a cable reads by what it joins ("Uno 5V → Omuz servosu V+"); a name made of ids
+                    // ("O1:5V → O3:V+") goes under it with the gauge, a name the user gave stays on top
+                    string ends = $"{a?.Name ?? "?"} {c.A.Pin} → {b?.Name ?? "?"} {c.B.Pin}";
+                    bool ids = c.Name.Length == 0 || c.Name == $"{c.A.ObjectId}:{c.A.Pin} → {c.B.ObjectId}:{c.B.Pin}";
+                    Palette.Children.Add(TreeRow(0, Kind.Cable, ids ? ends : c.Name,
+                        (ids ? (c.Name.Length > 0 ? c.Name + " · " : string.Empty) : ends + " · ") + $"{c.Awg:0} AWG", false, false, null, () => Scene.Select(c.A.ObjectId), null));
                 }
             }
         }

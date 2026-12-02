@@ -691,6 +691,7 @@ namespace RobotWin.Studio
             UpdateNav(page);
             Shown(page);
             FollowExplorer();   // [l11]
+            UpdateStats();   // [ui-review] the counts and the start's empty tab follow the page
         }
 
         private void UpdateNav(string page)
@@ -1874,6 +1875,24 @@ namespace RobotWin.Studio
 
         private void UpdateStats()
         {
+            // [ui-review] Başlangıç, Ayarlar and Kütüphane have nothing to count; the empty circuit the app starts with is
+            // no tab on them until it is used (it is still the document the editors open on)
+            bool editorless = _current is "home" or "settings" or "library";
+            var doc = W.ActiveDocument;
+            bool pristine = W.Documents.Count == 1 && doc.Kind == DocumentKind.Design && doc.FilePath == null && !doc.IsDirty && W.Schematic.Parts.Count == 0;
+            var tabs = editorless && pristine ? Visibility.Collapsed : Visibility.Visible;
+            if (TabScroll.Visibility != tabs)
+            {
+                TabScroll.Visibility = tabs;
+                TabList.Visibility = tabs;
+            }
+
+            if (editorless)
+            {
+                StatsText.Text = string.Empty;
+                return;
+            }
+
             var world = W.ActiveWorld;
             if (world != null)
             {

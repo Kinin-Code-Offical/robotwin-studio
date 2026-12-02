@@ -22,8 +22,11 @@ namespace RobotWin.Studio.Pages
 
         private void RigidbodyFields(WorldObject o)
         {
-            if (o.IsStatic) return;   // a fixed part does not move: nothing to damp or freeze
-            bool used = new[] { "rb.damping", "rb.angdamping", "rb.lockpos", "rb.lockrot", WorldPhysics.KinematicKey, WorldPhysics.RigidbodyCentreKey, WorldPhysics.RigidbodyInertiaKey, WorldPhysics.InterpolationKey }.Any(k => o.Parameters.TryGetValue(k, out var v) && !string.IsNullOrEmpty(v) && v != "0");
+            // [ui-review] the collision shape against the model (its volume ratio, the box a headless run takes) is engine
+            // detail: it opens with the fold, a fixed part's too (others still hit it)
+            string? fit = CollisionFitNote(o);
+            if (o.IsStatic && fit == null) return;   // a fixed part does not move: nothing to damp or freeze
+            bool used = !o.IsStatic && new[] { "rb.damping", "rb.angdamping", "rb.lockpos", "rb.lockrot", WorldPhysics.KinematicKey, WorldPhysics.RigidbodyCentreKey, WorldPhysics.RigidbodyInertiaKey, WorldPhysics.InterpolationKey }.Any(k => o.Parameters.TryGetValue(k, out var v) && !string.IsNullOrEmpty(v) && v != "0");
             bool open = _rigidbodyOpen || used;
 
             var head = new Button
@@ -32,7 +35,7 @@ namespace RobotWin.Studio.Pages
                 Style = (Style)FindResource("Btn.Ghost"),
                 HorizontalAlignment = HorizontalAlignment.Left,
                 Margin = new Thickness(0, 2, 0, 4),
-                ToolTip = "Kinematik, elle kütle merkezi ve eylemsizlik, hızın ve dönüşün saniyede ne kadarının söndüğü (yağ, sıvı, fren) ve parçanın hareket edemeyeceği ya da dönemeyeceği dünya eksenleri"
+                ToolTip = "Çarpışma şeklinin modele oranı, kinematik, elle kütle merkezi ve eylemsizlik, hızın ve dönüşün saniyede ne kadarının söndüğü (yağ, sıvı, fren) ve parçanın hareket edemeyeceği ya da dönemeyeceği dünya eksenleri"
             };
             head.Click += (_, _) =>
             {
@@ -42,6 +45,8 @@ namespace RobotWin.Studio.Pages
             Inspector.Children.Add(head);
             if (!open) return;
 
+            if (fit != null) Inspector.Children.Add(Note(fit));
+            if (o.IsStatic) return;
             KinematicFields(o);
             MassFields(o);
             InterpolationField(o);

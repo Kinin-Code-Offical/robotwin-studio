@@ -85,7 +85,7 @@ namespace RobotWin.Studio.Pages
             Card("Dil", "Arayüzün dili. Yeni dil, uygulama yeniden açılınca her yerde geçerli olur.", c =>
             {
                 c.Children.Add(Choice("Dil", Lang.Available().Select(l => (l.Name, l.Id)).ToArray(), S.Language, v => S.Language = v,
-                    "Kendi dil paketinizi de ekleyebilirsiniz: Türkçe metinlerin karşılıklarını içeren bir JSON dosyasını dil paketleri klasörüne koyun."));
+                    "Kendi dil paketinizi de ekleyebilirsiniz: kaynak metinlerin (Türkçe) karşılıklarını içeren bir JSON dosyasını dil paketleri klasörüne koyun."));
                 var row = new WrapPanel { Margin = new Thickness(0, 4, 0, 0) };
                 var restart = new Button { Content = "Şimdi yeniden başlat", Style = (Style)FindResource("Btn.Ghost"), Margin = new Thickness(0, 0, 8, 0) };
                 restart.Click += (_, _) =>

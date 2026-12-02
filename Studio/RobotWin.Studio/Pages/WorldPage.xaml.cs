@@ -455,8 +455,10 @@ namespace RobotWin.Studio.Pages
             Palette.Children.Clear();
             Palette.ContextMenu = null;   // [hierarchy] the scene tab sets its own
             SearchRow.Visibility = TabParts.IsChecked == true || TabScene.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;   // [tree-search] the scene tab searches too
-            string hint = TabScene.IsChecked == true ? "Sahnede ara (ad, tür; t: etiket, l: katman)" : "Parça ara (servo, motor, pil, sensör…)";
+            string hint = TabScene.IsChecked == true ? "Sahnede ara (t: etiket, l: katman)" : "Parça ara (servo, motor, pil, sensör…)";
             SearchBox.Tag = Shell.Lang.T(hint);
+            // [ui-review] the hint fits the box; what a search reads is in the tooltip
+            SearchBox.ToolTip = Shell.Lang.T(TabScene.IsChecked == true ? "Ada ya da türe göre arar; t: ile etikete, l: ile katmana göre süzer (t:robot, l:engeller)" : "Parçanın adına, numarasına ve açıklamasına göre arar");
             if (TerrainPalette()) return; // [terrain] Arazi tab
             if (TabScene.IsChecked == true) BuildScenePalette();
             else if (TabBoards.IsChecked == true) BuildBoardsPalette();
@@ -1276,8 +1278,7 @@ namespace RobotWin.Studio.Pages
 
             Inspector.Children.Add(NumberField("Kütle (g, 0 = otomatik)", (o.MassKg ?? 0) * 1000, v => Edit("Kütle değişti", () => o.MassKg = v <= 0 ? null : v / 1000), 0, 1e6, "0.#"));
             Inspector.Children.Add(Note("Otomatik kütle: " + EstimateMass(world, o).ToString("0.#", CultureInfo.InvariantCulture) + " g"));
-            if (CollisionFitNote(o) is { } fit) Inspector.Children.Add(Note(fit));   // [d10-3] the collision shape against the model, in numbers
-            RigidbodyFields(o);   // [rigidbody] damping and frozen axes (Pages/WorldPage.Rigidbody.cs)
+            RigidbodyFields(o);   // [d10-3] the collision shape against the model is in there too   // [rigidbody] damping and frozen axes (Pages/WorldPage.Rigidbody.cs)
 
             if (o.Kind == WorldObjectKind.Body)
             {

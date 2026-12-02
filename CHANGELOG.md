@@ -50,6 +50,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- From the test session's English review: a cable in the World's scene tree reads by what it joins ("Uno 5V → Shoulder servo V+"), its id-made name and gauge under it (a name given by hand stays on top); the inspector's collision-shape line (volume ratio, the box a headless run takes) moved into Advanced physics, a fixed part's too; Start, Settings and Library show no part and wire counts, and the empty circuit the app starts with is no tab on them until it is used; the scene search's hint fits its box, what it reads is in its tooltip; the language note says the packs translate the source texts (Turkish).
 - **Uploading another folder's code to a board asks nothing (0.13's ui-geri-al, finished):** the code goes on at once and the notice's Undo puts the board's code back with its build (its files, HEX, the hash it was built from and the toolchain), then runs it again; it does nothing if the board's code changed meanwhile. The question used to stand between the click and the upload. `BoardCode.Keep` and `Restore` (BoardCodeUndoTests; the Studio tests now link the code page's folders and reference the core). The Code guide (both languages).
 - The World palette's scene tree heads with its counts alone (objects, cables, mechanical joints); how the tree reads (joined parts under their object, drag a row onto another to fix it) is a tip put away once read, as the other pages' are (u18).
 - **No colour or font size bypasses the theme in the interface any more (d14-1, a step):** the token scan's 53 places are gone. The editors' own colours live in one place (`Shell/StageColors.cs`: the rail's pads, the World scene tree's kinds, the World and Montaj accents); a PLC rung that carries power and a cable in the scene tree take the theme's tokens; technical colours kept on purpose (analysis colour maps, a sensor's own picture, a chip on a photo, a print, probe traces, the frame-time overlay) are marked `[palette]` on their line with why, and the scan leaves them out. The baseline is 0, so any new hard-coded colour or size fails the check.
@@ -67,6 +68,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The start page counted 355 parts where the library had 356: it counted them when it was made, before a late part registered; it counts them each time it is shown.
 - English texts cut short in their boxes: the PCB's snap choices read "While drawir" (their boxes are 130 px now, the grid's with them), and the Code page's board box "(no programmable board: add an Uno," (it says "(no programmable board)" and its tip says what to add, as the page's empty state does).
 - The world inspector's position row names its axes, "Position (mm) X · Y · Z", as the rotation, force and torque rows below it do; each of the three boxes names its axis on hover.
 - The Part page's pictures in English name their parts in English: the parts list read "2WD chassis plate" and the name box under it "2WD şasi plakası" (the demonstration documents now take the interface's language, as the editor names what it adds).
