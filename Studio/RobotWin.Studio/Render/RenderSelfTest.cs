@@ -287,6 +287,38 @@ namespace RobotWin.Studio.Render
             check("uzak ağır modeller (LOD)", coarse.Triangles * 4 < full.Triangles && diff < 1.5,
                 $"üçgen {full.Triangles} → {coarse.Triangles}, GPU {full.Ms:0.00} → {coarse.Ms:0.00} ms, piksel farkı ort. {diff:0.00}");
 
+            // 9b) [oit] One mesh, two see-through sheets: a red one 20 cm above a blue one, the near one first among its
+            //     triangles. Drawn one after another the far blue lands over the near red; blended in any order the near
+            //     red shows most, as it does in front.
+            var halves = new WriteableBitmap(2, 1, 96, 96, PixelFormats.Bgra32, null);
+            halves.WritePixels(new System.Windows.Int32Rect(0, 0, 2, 1), new byte[] { 0, 0, 255, 0x80, 255, 0, 0, 0x80 }, 8, 0);
+            halves.Freeze();
+            var sheets = new MeshGeometry3D
+            {
+                Positions = new Point3DCollection
+                {
+                    new Point3D(-0.05, -0.05, 0.2), new Point3D(0.05, -0.05, 0.2), new Point3D(0.05, 0.05, 0.2), new Point3D(-0.05, 0.05, 0.2),
+                    new Point3D(-0.05, -0.05, 0), new Point3D(0.05, -0.05, 0), new Point3D(0.05, 0.05, 0), new Point3D(-0.05, 0.05, 0),
+                },
+                TextureCoordinates = new PointCollection
+                {
+                    new System.Windows.Point(0, 0.5), new System.Windows.Point(0, 0.5), new System.Windows.Point(0, 0.5), new System.Windows.Point(0, 0.5),
+                    new System.Windows.Point(1, 0.5), new System.Windows.Point(1, 0.5), new System.Windows.Point(1, 0.5), new System.Windows.Point(1, 0.5),
+                },
+                TriangleIndices = new Int32Collection { 0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7 },
+            };
+            var layered = new Model3DGroup();
+            layered.Children.Add(Sun(new Vector3D(0, 0, -1)));
+            layered.Children.Add(new AmbientLight(Color.FromRgb(0x60, 0x60, 0x60)));
+            layered.Children.Add(new GeometryModel3D(sheets, new DiffuseMaterial(new ImageBrush(halves))));
+            var above = new GpuRenderer.Camera(new Point3D(0, 0, 0.4), new Vector3D(0, 0, -1), new Vector3D(0, 1, 0), 30, 0.01, 10);
+            GpuRenderer.OitEnabled = false;
+            var inOrder = At(Draw(layered, above, Colors.Black), Size / 2, Size / 2);
+            GpuRenderer.OitEnabled = true;
+            var anyOrder = At(Draw(layered, above, Colors.Black), Size / 2, Size / 2);
+            check("saydam katmanlar sırasız (OIT)", inOrder.B > inOrder.R && anyOrder.R > 1.5 * anyOrder.B,
+                $"sırayla {inOrder}, sırasız {anyOrder}");
+
             // 10) [instancing] The same 64 balls, each its own draw and then copies of one mesh in one draw: far fewer
             //     draw calls, the very same picture.
             GpuRenderer.InstancingEnabled = false;

@@ -112,7 +112,11 @@ namespace RobotWin.Studio.Render
         private readonly D3D9.IDirect3D9Ex? _d3d9;
         private readonly D3D9.IDirect3DDevice9Ex? _d9;
         private readonly ID3D11VertexShader _vs, _vsDepth, _vsFull;
-        private readonly ID3D11PixelShader _ps, _psAo;
+        private readonly ID3D11PixelShader _ps, _psAo, _psOit, _psOitComposite;
+        private readonly ID3D11BlendState _oitBlend;
+
+        /// <summary>[oit] See-through things blended in any order (on; off: one after another, farthest first, for the self-test).</summary>
+        public static bool OitEnabled { get; set; } = true;
         private readonly ID3D11RasterizerState _noCull;
         private ID3D11SamplerState _linearClamp = null!;
 
@@ -216,6 +220,11 @@ namespace RobotWin.Studio.Render
             internal ID3D11Texture2D? AoTex;
             internal ID3D11RenderTargetView? AoRtv;
 
+            /// <summary>[oit] The see-through layers' weighted sum and how much of what is behind them still shows.</summary>
+            internal ID3D11Texture2D? OitAccum, OitReveal;
+            internal ID3D11RenderTargetView? OitAccumRtv, OitRevealRtv;
+            internal ID3D11ShaderResourceView? OitAccumView, OitRevealView;
+
             /// <summary>[optics] The scene behind the see-through things, copied before a refracting one is drawn.</summary>
             internal ID3D11Texture2D? Behind;
             internal ID3D11ShaderResourceView? BehindView;
@@ -259,6 +268,13 @@ namespace RobotWin.Studio.Render
                     ViewDimension = ms ? ShaderResourceViewDimension.Texture2DMultisampled : ShaderResourceViewDimension.Texture2D,
                     Texture2D = new Texture2DShaderResourceView { MipLevels = 1 },
                 });
+                var sampled = ms ? ShaderResourceViewDimension.Texture2DMultisampled : ShaderResourceViewDimension.Texture2D;
+                OitAccum = d.CreateTexture2D(new Texture2DDescription(Format.R16G16B16A16_Float, (uint)width, (uint)height, 1, 1, BindFlags.RenderTarget | BindFlags.ShaderResource, ResourceUsage.Default, CpuAccessFlags.None, _r._samples, 0, ResourceOptionFlags.None));
+                OitReveal = d.CreateTexture2D(new Texture2DDescription(Format.R8_UNorm, (uint)width, (uint)height, 1, 1, BindFlags.RenderTarget | BindFlags.ShaderResource, ResourceUsage.Default, CpuAccessFlags.None, _r._samples, 0, ResourceOptionFlags.None));
+                OitAccumRtv = d.CreateRenderTargetView(OitAccum);
+                OitRevealRtv = d.CreateRenderTargetView(OitReveal);
+                OitAccumView = d.CreateShaderResourceView(OitAccum, new ShaderResourceViewDescription { Format = Format.R16G16B16A16_Float, ViewDimension = sampled, Texture2D = new Texture2DShaderResourceView { MipLevels = 1 } });
+                OitRevealView = d.CreateShaderResourceView(OitReveal, new ShaderResourceViewDescription { Format = Format.R8_UNorm, ViewDimension = sampled, Texture2D = new Texture2DShaderResourceView { MipLevels = 1 } });
                 AoTex = d.CreateTexture2D(new Texture2DDescription(Format.R8_UNorm, (uint)width, (uint)height, 1, 1, BindFlags.RenderTarget | BindFlags.ShaderResource, ResourceUsage.Default, CpuAccessFlags.None, 1, 0, ResourceOptionFlags.None));
                 AoRtv = d.CreateRenderTargetView(AoTex);
                 AoView = d.CreateShaderResourceView(AoTex);
@@ -278,6 +294,15 @@ namespace RobotWin.Studio.Render
                 _d9Texture?.Dispose();
                 BehindView?.Dispose();
                 Behind?.Dispose();
+                OitAccumView?.Dispose();
+                OitRevealView?.Dispose();
+                OitAccumRtv?.Dispose();
+                OitRevealRtv?.Dispose();
+                OitAccum?.Dispose();
+                OitReveal?.Dispose();
+                OitAccumView = OitRevealView = null;
+                OitAccumRtv = OitRevealRtv = null;
+                OitAccum = OitReveal = null;
                 AoView?.Dispose();
                 AoRtv?.Dispose();
                 AoTex?.Dispose();
@@ -330,6 +355,8 @@ namespace RobotWin.Studio.Render
             var aoCode = Compiler.Compile(Shaders.Source, "AoPS", "render", "ps_5_0", ShaderFlags.OptimizationLevel3, EffectFlags.None);
             _vsFull = _device.CreateVertexShader(fullCode.Span);
             _psAo = _device.CreatePixelShader(aoCode.Span);
+            _psOit = _device.CreatePixelShader(Compiler.Compile(Shaders.Source, "PSOit", "render", "ps_5_0", ShaderFlags.OptimizationLevel3, EffectFlags.None).Span);
+            _psOitComposite = _device.CreatePixelShader(Compiler.Compile(Shaders.Source, "OitCompositePS", "render", "ps_5_0", ShaderFlags.OptimizationLevel3, EffectFlags.None).Span);
             _layout = _device.CreateInputLayout(new[]
             {
                 new InputElementDescription("POSITION", 0, Format.R32G32B32_Float, 0, 0),
@@ -351,6 +378,19 @@ namespace RobotWin.Studio.Render
             _opaque = _device.CreateBlendState(new BlendDescription(Blend.One, Blend.Zero));
             _alpha = _device.CreateBlendState(new BlendDescription(Blend.SourceAlpha, Blend.InverseSourceAlpha, Blend.One, Blend.InverseSourceAlpha));
             _additive = _device.CreateBlendState(new BlendDescription(Blend.One, Blend.One, Blend.Zero, Blend.One));
+            // [oit] the weighted sum of the see-through layers adds up; how much of what is behind still shows multiplies down
+            var oit = new BlendDescription { IndependentBlendEnable = true };
+            oit.RenderTarget[0] = new RenderTargetBlendDescription
+            {
+                BlendEnable = true, SourceBlend = Blend.One, DestinationBlend = Blend.One, BlendOperation = BlendOperation.Add,
+                SourceBlendAlpha = Blend.One, DestinationBlendAlpha = Blend.One, BlendOperationAlpha = BlendOperation.Add, RenderTargetWriteMask = ColorWriteEnable.All,
+            };
+            oit.RenderTarget[1] = new RenderTargetBlendDescription
+            {
+                BlendEnable = true, SourceBlend = Blend.Zero, DestinationBlend = Blend.InverseSourceColor, BlendOperation = BlendOperation.Add,
+                SourceBlendAlpha = Blend.Zero, DestinationBlendAlpha = Blend.InverseSourceAlpha, BlendOperationAlpha = BlendOperation.Add, RenderTargetWriteMask = ColorWriteEnable.All,
+            };
+            _oitBlend = _device.CreateBlendState(oit);
             _depthWrite = _device.CreateDepthStencilState(new DepthStencilDescription(true, DepthWriteMask.All, ComparisonFunction.LessEqual));
             _sceneWrite = _device.CreateDepthStencilState(new DepthStencilDescription(true, DepthWriteMask.All, ComparisonFunction.GreaterEqual));
             _sceneRead = _device.CreateDepthStencilState(new DepthStencilDescription(true, DepthWriteMask.Zero, ComparisonFunction.GreaterEqual));
@@ -642,6 +682,7 @@ namespace RobotWin.Studio.Render
             // ---- the sun's shadow: up to three cascades along the view, each an orthographic map over its slice
             var items = scene.Items;
             float shadowFov = camera.Orthographic ? 0 : 2 * MathF.Atan(MathF.Tan(camera.HorizontalFov / 2) / aspect);
+            _focus = LooseFocus(items, camera);   // the shadow's fit refines it when there is something opaque to fit
             int cascades = FitCascades(items, camera, aspect, shadowFov, sun.Direction, ref frame);
             frame.ShadowsOn = cascades > 0 ? 1 : 0;
             bool ao = AoEnabled && _aoOn && target.DepthView != null && target.AoRtv != null;
@@ -649,13 +690,15 @@ namespace RobotWin.Studio.Render
             {
                 // [ao] it looks around a pixel over 6 % of the distance to what the view looks at (3.6 cm at 60 cm, 72 cm at 12 m)
                 frame.InvViewProj = inverse;
-                frame.Ao = new Vector4(1, Math.Clamp(_focus * 0.06f, 0.002f, 4f), target.Samples > 1 ? 1 : 0, 1);
-                frame.AoSize = new Vector4(width, height, 1f / width, 1f / height);
             }
             else
             {
                 ao = false;
             }
+
+            frame.Ao = new Vector4(ao ? 1 : 0, Math.Clamp(_focus * 0.06f, 0.002f, 4f), target.Samples > 1 ? 1 : 0, 1);
+            frame.AoSize = new Vector4(width, height, 1f / width, 1f / height);
+            frame.CameraDir.W = 10 / Math.Max(_focus, 1e-3f);   // [oit] distances weighed in tenths of the view's focus
 
             _ctx.UpdateSubresource(in frame, _frameCb);
 
@@ -738,10 +781,25 @@ namespace RobotWin.Studio.Render
             // ---- transparent things, farthest first, over what is behind them
             _ctx.OMSetBlendState(_alpha);
             _ctx.OMSetDepthStencilState(_sceneRead, 0);
+            bool oitOn = OitEnabled && target.OitAccumRtv != null;
+            int batch = -1;   // [oit] where the run of see-through things waiting to be blended starts
             for (int at = _transparentSeg.Start; at < _transparentSeg.Start + _transparentSeg.Length; at++)
             {
                 int i = (int)_order[at];
-                if (_objectData[i].Optics.X > 1 && target.Behind != null)
+                bool bends = _objectData[i].Optics.X > 1 && target.Behind != null;
+                if (oitOn && !bends)
+                {
+                    if (batch < 0) batch = at;
+                    continue;
+                }
+
+                if (batch >= 0)
+                {
+                    Blended(target, items, batch, at);
+                    batch = -1;
+                }
+
+                if (bends)
                 {
                     // [optics] Water and glass bend what is behind them: the picture so far (the transparent things
                     // drawn before this one too) is copied, and the shader looks up where the bent ray goes; it
@@ -760,6 +818,7 @@ namespace RobotWin.Studio.Render
                 DrawShaded(items[i], i, at, 1);
             }
 
+            if (batch >= 0) Blended(target, items, batch, _transparentSeg.Start + _transparentSeg.Length);
             _ctx.PSSetShaderResource(4, null!);
 
             // ---- light of their own (a glow, a halo, the editor's handles): added to what is behind, as WPF does
@@ -808,6 +867,70 @@ namespace RobotWin.Studio.Render
             _ctx.PSSetShaderResource(5, target.AoView!);
             // the depth is there already: each pixel is shaded once, where it is
             _ctx.OMSetDepthStencilState(_sceneRead, 0);
+        }
+
+        /// <summary>
+        /// [oit] A run of see-through things in any order, weighted and blended (McGuire and Bavoil): each layer adds its
+        /// colour times its coverage times a weight that falls with distance, and multiplies down how much of what is
+        /// behind still shows; then the sum, divided by its weight, goes over the picture. Where layers of one mesh
+        /// overlap (a cup's near and far wall, a tank's sides) the nearest shows most, whatever order its triangles have.
+        /// Water and glass are not in it: they bend what is behind and are drawn in order between the runs.
+        /// </summary>
+        private void Blended(Target target, List<DrawItem> items, int from, int to)
+        {
+            _ctx.ClearRenderTargetView(target.OitAccumRtv!, new Color4(0, 0, 0, 0));
+            _ctx.ClearRenderTargetView(target.OitRevealRtv!, new Color4(1, 1, 1, 1));
+            _ctx.OMSetRenderTargets(new[] { target.OitAccumRtv!, target.OitRevealRtv! }, target.Dsv);
+            _ctx.OMSetBlendState(_oitBlend);
+            _ctx.PSSetShader(_psOit);
+            for (int at = from; at < to; at++) DrawShaded(items[(int)_order[at]], (int)_order[at], at, 1);
+
+            // over the picture
+            bool ms = target.Samples > 1;
+            _ctx.OMSetRenderTargets(target.Rtv!, (ID3D11DepthStencilView)null!);
+            _ctx.PSSetShaderResource(ms ? 9u : 11u, target.OitAccumView!);
+            _ctx.PSSetShaderResource(ms ? 10u : 12u, target.OitRevealView!);
+            _ctx.OMSetBlendState(_alpha);
+            _ctx.RSSetState(_noCull);
+            _ctx.IASetInputLayout(null!);
+            _ctx.VSSetShader(_vsFull);
+            _ctx.PSSetShader(_psOitComposite);
+            _ctx.Draw(3, 0);
+            _ctx.PSSetShaderResource(ms ? 9u : 11u, null!);
+            _ctx.PSSetShaderResource(ms ? 10u : 12u, null!);
+            _ctx.IASetInputLayout(_layout);
+            _ctx.VSSetShader(_vs);
+            _ctx.PSSetShader(_ps);
+            _ctx.OMSetRenderTargets(target.Rtv!, target.Dsv);
+            _boundRaster = null;
+            _boundMesh = null;
+            _boundIndices = null;
+        }
+
+        /// <summary>
+        /// How far ahead what the view looks at stands, whatever is in the scene (a view of see-through things only has
+        /// nothing for the shadow to fit): the camera's own focus, an orbit's look drawn to its target, or the middle
+        /// distance of the things ahead.
+        /// </summary>
+        private float LooseFocus(List<DrawItem> items, Camera camera)
+        {
+            if (camera.Focus > 0) return camera.Focus;
+            float lookLength = camera.Look.Length();
+            if (MathF.Abs(lookLength - 1) > 0.01f && lookLength > 1e-6f) return lookLength;
+            var dir = Vector3.Normalize(camera.Look);
+            _depths.Clear();
+            foreach (var it in items)
+            {
+                var b = it.Mesh.Bounds;
+                if (b.IsEmpty) continue;
+                var c = Vector3.Transform(new Vector3((float)(b.X + b.SizeX / 2), (float)(b.Y + b.SizeY / 2), (float)(b.Z + b.SizeZ / 2)), it.World);
+                float d = Vector3.Dot(c - camera.Position, dir);
+                if (d > camera.Near) _depths.Add(d);
+            }
+
+            if (_depths.Count == 0) return 1;
+            _depths.Sort();
+            return _depths[_depths.Count / 2];
         }
 
         private bool _waitThisFrame = true, _pending, _countTriangles;

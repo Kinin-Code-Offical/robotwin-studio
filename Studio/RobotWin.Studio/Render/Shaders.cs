@@ -22,9 +22,9 @@ cbuffer Frame : register(b0)
     float4 FillColor[3];
     float4 Cascades;      // xyz: where each cascade ends along the view; w: how many
     float4 CascadeBias;   // xyz: a shadow texel in each map's depth units
-    float4 CameraDir;     // xyz: the way the camera looks
+    float4 CameraDir;     // xyz: the way the camera looks; w: the see-through layers' distance scale (10 / focus)
     row_major float4x4 InvViewProj;   // a pixel's depth back to where it is
-    float4 Ao;            // x: on, y: the radius looked around (m), z: the depth has samples, w: strength
+    float4 Ao;            // x: on, y: the radius looked around (m), z: the view's pictures have samples, w: strength
     float4 AoSize;        // the view's size in pixels (xy) and its inverse (zw)
 };
 
@@ -372,6 +372,54 @@ float4 PS(PSIn i, bool front : SV_IsFrontFace) : SV_TARGET
     }
 
     return float4(shaded, base.a);
+}
+
+// ---- [oit] see-through things in any order: weighted and blended (McGuire and Bavoil, 2013)
+
+struct OitOut
+{
+    float4 Accum : SV_TARGET0;    // the layers' colour times coverage times weight, and coverage times weight
+    float4 Reveal : SV_TARGET1;   // r: how much of what is behind still shows (multiplied down)
+};
+
+OitOut PSOit(PSIn i, bool front : SV_IsFrontFace)
+{
+    float4 c = PS(i, front);
+    float a = saturate(c.a);
+    // a nearer layer weighs more (their eq. 7, distances in tenths of the view's focus): where layers overlap, the
+    // nearest shows most, as if it were drawn last
+    float z = length(i.WorldPos - CameraPos) * CameraDir.w;
+    float w = clamp(10 / (1e-5 + pow(z / 5, 2) + pow(z / 200, 6)), 1e-2, 3e3);
+    OitOut o;
+    o.Accum = float4(c.rgb * a, a) * w;
+    o.Reveal = float4(a, a, a, a);
+    return o;
+}
+
+Texture2DMS<float4> OitAccumMs  : register(t9);
+Texture2DMS<float>  OitRevealMs : register(t10);
+Texture2D<float4>   OitAccum1   : register(t11);
+Texture2D<float>    OitReveal1  : register(t12);
+
+// Per sample (the edges keep their anti-aliasing): the layers' weighted mean colour, covering as much as they let through.
+float4 OitCompositePS(float4 pos : SV_POSITION, uint s : SV_SampleIndex) : SV_TARGET
+{
+    int2 px = int2(pos.xy);
+    float4 acc;
+    float rev;
+    if (Ao.z > 0.5)
+    {
+        acc = OitAccumMs.Load(px, s);
+        rev = OitRevealMs.Load(px, s);
+    }
+    else
+    {
+        acc = OitAccum1.Load(int3(px, 0));
+        rev = OitReveal1.Load(int3(px, 0));
+    }
+
+    if (rev >= 0.999) discard;
+    return float4(acc.rgb / clamp(acc.a, 1e-5, 5e4), 1 - rev);
 }
 ";
     }

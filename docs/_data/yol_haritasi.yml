@@ -3390,14 +3390,14 @@ asamalar:
     not: '2 Aralık: ortam perdelemesi geldi. Opak cisimlerin derinliği önce tek başına çizilir (gölgelendirme her pikseli bir kez çizer), sonra her pikselin yarım küresinde 12 örnek, sahnenin o yarıçap içinde ne kadarını kapattığını bulur; gölgelendirme yalnız gökten ve yerden gelen ışığı bununla kısar, güneş olduğu gibi kalır. Yarıçap görünümün baktığı yere uzaklığın %6''sı. Orta ve yüksek kalitede açık, düşükte kapalı. Çizim sınaması: 10 cm''lik kutunun 6 mm dibinde zemin %7 koyu, 2 cm''de iz yok.'
   - id: d15-5
     baslik: Saydam malzemelerde sıralama ve kırılma
-    ayrinti: Saydam nesneler derinliğe göre arkadan öne çiziliyor, su ve cam ışığı kırıyor; nesne içi sıralama (OIT) yok
+    ayrinti: Saydam katmanlar sırasız karışıyor (ağırlıklı OIT), su ve cam sıralı çizilip ışığı kırıyor
     alan: Render
     oncelik: P2
-    durum: kismen
+    durum: bitti
     dis: '15.5'
     tarih: 2026-12-02
-    kanit: Studio/RobotWin.Studio/Render/Shaders.cs, Studio/RobotWin.Studio/Render/GpuRenderer.cs
-    not: '2 Aralık: kırılma geldi (d4-10): her kırıcı yüzeyden önce o ana kadarki resim kopyalanır, öndeki saydamlar da arkada görünür. Nesne içi sıralama (OIT) yok.'
+    kanit: Studio/RobotWin.Studio/Render/GpuRenderer.cs (Blended), Studio/RobotWin.Studio/Render/Shaders.cs (PSOit, OitCompositePS), Studio/RobotWin.Studio/Render/RenderSelfTest.cs (saydam katmanlar sırasız)
+    not: '2 Aralık: kırılma geldi (d4-10): her kırıcı yüzeyden önce o ana kadarki resim kopyalanır, öndeki saydamlar da arkada görünür. Nesne içi sıralama (OIT) yok. 2 Aralık: sırasız saydamlık (ağırlıklı karışım, McGuire ve Bavoil) geldi. Saydam katmanlar renklerini örtülerine ve uzaklıkla düşen bir ağırlığa göre toplar, arkadakinin ne kadar göründüğü çarpılarak azalır; sonra toplam üste konur (kenar yumuşatma örnek başına korunur). Bir ağın üst üste binen yüzlerinde (bardağın ön ve arka duvarı, tankın yanları) üçgen sırası ne olursa olsun yakındaki baskın. Su ve cam sıralı yolda kalır; aralarındaki saydamlar gruplar hâlinde karışır. Sahnede opak bir şey yokken de odak uzaklığı bulunur. Çizim sınaması: aynı ağda 20 cm arayla kırmızı ve mavi yarı saydam iki levha, sırayla çizimde uzak mavi öne geçiyordu (64,15,115), şimdi yakın kırmızı baskın (135,14,44).'
   - id: d15-6
     baslik: Büyük sahnelerde LOD, eleme ve instancing
     ayrinti: LOD, görüş ve yarım piksel elemesi, ağ paylaşımı (1000 nesne ölçüldü) ve aynı ağın kopyaları için gerçek instancing var
