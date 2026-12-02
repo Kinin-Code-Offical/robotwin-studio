@@ -431,6 +431,20 @@ namespace RobotWin.Studio.Analysis
                 new[] { Lang.T("Sürücülerin işi"), N(e.JointWorkJ, "0.####") + " J" },
                 new[] { Lang.T("Parçalarda ısıya dönen"), N(e.DeviceHeatJ, "0.####") + " J" },
             };
+            if (r.EnergySites.Count > 0 || r.EnergyAccounts.Count > 0)
+            {
+                // [cf-enerji-defteri] the ledger between the solvers: what each coupling moved, then what each account is
+                // short of (a coupling not booked, or booked twice); each piece translated before it is joined
+                static string Account(string a) => a switch
+                {
+                    "Electrical" => "Elektrik", "Mechanical" => "Mekanik", "Thermal" => "Isı", "Chemical" => "Kimyasal", "Vapour" => "Buhar", _ => "Oda"
+                };
+                rows.Add(new[] { Lang.T("Çözücüler arası defter"), string.Empty });
+                foreach (var (site, from, to, joules) in r.EnergySites.Where(x => x.Joules > 1e-6))
+                    rows.Add(new[] { Lang.T(site) + ": " + Lang.T(Account(from)) + " → " + Lang.T(Account(to)), N(joules, "0.####") + " J" });
+                foreach (var (account, _, _, _, unaccounted) in r.EnergyAccounts.Where(x => x.Account is "Electrical" or "Mechanical" or "Thermal" or "Chemical"))
+                    rows.Add(new[] { Lang.T(Account(account)) + " · " + Lang.T("karşılıksız"), N(unaccounted, "0.####") + " J" });
+            }
             return Split(Table(new[] { "Büyüklük", "Değer" }, new double[] { 260, 160 }, rows, null), plot,
                 "Pillerin verdiği enerjinin sürücülerin işinden ve ısıdan büyük kalan kısmı devrenin öbür parçalarında ve sürtünmede harcanır.");
         }

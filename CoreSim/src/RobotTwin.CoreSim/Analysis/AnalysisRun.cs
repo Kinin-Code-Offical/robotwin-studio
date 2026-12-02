@@ -149,6 +149,14 @@ namespace RobotTwin.CoreSim.Analysis
                 foreach (var l in runner.Physics?.Liquids ?? (IReadOnlyList<WorldPhysics.LiquidItem>)Array.Empty<WorldPhysics.LiquidItem>())
                     result.Note($"Sıvı {l.Object.Name}: {l.Body.Kind.Name}, {l.Body.Count} parçacık ({l.Body.Spacing * 1000:0.#} mm aralık), {l.Body.TotalMass * 1000:0.#} g; son adımda en büyük sıkışma %{l.Body.MaxCompression * 100:0.##}.");
                 result.SimulatedSeconds = runner.Time;
+                if (runner.Physics is { } books)
+                {
+                    // [cf-enerji-defteri] the ledger at the run's end: its accounts and its couplings, for the Energy tab
+                    foreach (var (account, store, inJ, outJ, unaccounted) in books.EnergyBalance())
+                        result.EnergyAccounts.Add((account.ToString(), store, inJ, outJ, unaccounted));
+                    foreach (var (site, from, to, joules) in books.Energy.Sites)
+                        result.EnergySites.Add((site, from.ToString(), to.ToString(), joules));
+                }
                 if (replay != null)
                 {
                     result.Note($"Canlı girişler yeniden oynatıldı: {s.Inputs!.Summary()} ({replay.Applied} olay uygulandı).");

@@ -675,6 +675,15 @@ namespace RobotTwin.CoreSim.Analysis
         /// <summary>[r-arayuz] What each part of this render cost, measured (kept in memory only: not in the saved file).</summary>
         public RenderCosts? Costs { get; set; }
         public string HaltReason { get; set; } = string.Empty;
+
+        /// <summary>
+        /// [cf-enerji-defteri] The run's energy books at its end: each account (its store, in, out and what it is short of)
+        /// and every coupling's joules, from the ledger between the solvers. Empty for a run without a world.
+        /// </summary>
+        public List<(string Account, double Store, double In, double Out, double Unaccounted)> EnergyAccounts { get; } =
+            new List<(string, double, double, double, double)>();
+
+        public List<(string Site, string From, string To, double Joules)> EnergySites { get; } = new List<(string, string, string, double)>();
         public ChannelStore Channels { get; set; } = new ChannelStore();
         public List<SerialLine> Serial { get; } = new List<SerialLine>();
         public List<EventLine> Events { get; } = new List<EventLine>();
@@ -750,6 +759,14 @@ namespace RobotTwin.CoreSim.Analysis
                     ["simulated_seconds"] = SimulatedSeconds,
                     ["cancelled"] = Cancelled,
                     ["halt_reason"] = HaltReason,
+                    ["energy_accounts"] = new JsonArray(EnergyAccounts.Select(a => (JsonNode)new JsonObject
+                    {
+                        ["account"] = a.Account, ["store"] = a.Store, ["in"] = a.In, ["out"] = a.Out, ["unaccounted"] = a.Unaccounted
+                    }).ToArray()),
+                    ["energy_sites"] = new JsonArray(EnergySites.Select(e => (JsonNode)new JsonObject
+                    {
+                        ["site"] = e.Site, ["from"] = e.From, ["to"] = e.To, ["joules"] = e.Joules
+                    }).ToArray()),
                     ["settings"] = Settings.ToJson(),
                     ["step_check"] = StepCheck == null ? null : new JsonObject
                     {
@@ -964,6 +981,12 @@ namespace RobotTwin.CoreSim.Analysis
                 Settings = manifest["settings"] is JsonObject so ? AnalysisSettings.FromJson(so) : new AnalysisSettings()
             };
             if (manifest["log"] is JsonArray log) r.Log.AddRange(log.Select(x => (string?)x ?? string.Empty));
+            if (manifest["energy_accounts"] is JsonArray accounts)
+                foreach (var a in accounts.OfType<JsonObject>())
+                    r.EnergyAccounts.Add(((string?)a["account"] ?? string.Empty, (double?)a["store"] ?? 0, (double?)a["in"] ?? 0, (double?)a["out"] ?? 0, (double?)a["unaccounted"] ?? 0));
+            if (manifest["energy_sites"] is JsonArray sites)
+                foreach (var e in sites.OfType<JsonObject>())
+                    r.EnergySites.Add(((string?)e["site"] ?? string.Empty, (string?)e["from"] ?? string.Empty, (string?)e["to"] ?? string.Empty, (double?)e["joules"] ?? 0));
             if (manifest["step_check"] is JsonObject sc)
             {
                 r.StepCheck = new StepCheck

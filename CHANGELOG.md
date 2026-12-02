@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- A render keeps its energy books (cf-enerji-defteri): every account's store, in, out and shortfall and every coupling's joules at the run's end, saved in the .rwanalysis; the Energy tab lists them under "Ledger between the solvers".
 - `energy.balance` (cf-enerji-defteri): a world's energy books from the ledger between the solvers: each account's store, in, out and shortfall, the flows between accounts and every coupling's joules (in English, with its Turkish name); `mute` leaves a coupling out to test the audit itself. A 4×AA cell into 10 Ω over 60 s: 517 J moved, the largest shortfall 0.18 J; with the resistor's heat left out, the circuit is short by 185.24 J and the parts by 185.23 J, the coupling's own 185.23 J.
 - `world.edit` joins two objects (`join`: screwed, glued or soldered, with that fastening's strength and heat path) and takes a joint apart (`unjoin`); a script could not fix a part to another. A TEC1-12706 glued with epoxy between two 43 g aluminium blocks on 12 V: 18.2 °C below, 68.0 °C above after 30 s (ΔT 70 K).
 - `world.load`'s `environment` takes `humidity` (0 … 1): a world built through the API had no way to set its room's humidity and ran bone dry, so a glass evaporated twice as fast as at 50 % (226 against 92 µg/s for a 40 °C cup 85 mm down).
