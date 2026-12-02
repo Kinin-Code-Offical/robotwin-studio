@@ -314,6 +314,7 @@ namespace RobotWin.Studio.World
             Lap();
             RebuildCables();
             double cables = Lap();
+            RelightBoardParts();   // [l8-l9] a part picked elsewhere stays lit on its boards
             RebuildOverlay();
             double overlay = Lap();
             RebuildReady();   // [objs] lights, glows, room light

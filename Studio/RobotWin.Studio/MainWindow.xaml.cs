@@ -1053,6 +1053,7 @@ namespace RobotWin.Studio
             if (fault == "joint-highlight") _world.SnapshotJointHighlight();   // [baglantilar] a joint row clicked
             if (fault == "select-brush") _world.SnapshotSelectBrush();   // [fir-secim] a stroke of the selection brush
             if (fault == "pie") _world.SnapshotPie();   // [men-pasta] the view pie held open
+            if (fault == "board-cross") _world.SnapshotBoardCross();   // [l8-l9] a part picked elsewhere, lit on its board
 
             if (fault == "check-notice")
             {

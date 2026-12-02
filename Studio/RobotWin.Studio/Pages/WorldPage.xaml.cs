@@ -203,10 +203,31 @@ namespace RobotWin.Studio.Pages
         /// [crossprobe] The part picked in the circuit or on the PCB, picked in the Montaj too when it is there as an object
         /// of its own (by its identity; a part soldered on a board is in the board). The view stays where it is.
         /// </summary>
+        /// <summary>
+        /// [l8-l9] The boards in the world whose design has the part picked across the pages, with its designator there:
+        /// matched by the part's identity only, so an unrelated board's R1 is never taken for the project's.
+        /// </summary>
+        private List<(string ObjectId, string RefDes)> BoardCopiesOf(WorldDocument world)
+        {
+            var found = new List<(string, string)>();
+            string? uid = CrossProbe.SelectedUid;
+            if (string.IsNullOrEmpty(uid)) return found;
+            foreach (var board in world.Objects.Where(x => x.Kind == WorldObjectKind.Board))
+            {
+                var part = world.FindDesign(board.DesignId)?.Package.Schematic.Parts.FirstOrDefault(p => p.Uid == uid);
+                if (part != null) found.Add((board.Id, part.RefDes));
+            }
+
+            return found;
+        }
+
         private void FollowCrossSelection()
         {
             if (Scene.World is not { } world || (CrossProbe.SelectedUid == null && CrossProbe.SelectedRefDes == null)) return;
             var o = world.Objects.FirstOrDefault(x => (x.PartUid != null || x.ProjectRef != null) && CrossProbe.IsSelected(x.PartUid, RefDesOf(x)));
+            var onBoards = BoardCopiesOf(world);   // [l8-l9] the part on the boards that carry it (a test world's copies)
+            Scene.HighlightBoardParts(onBoards);
+            if (o == null && onBoards.Count > 0) o = world.Find(onBoards[0].ObjectId);
             if (o == null) return;
             if (!string.Equals(Scene.Selected, o.Id, StringComparison.OrdinalIgnoreCase))
             {
@@ -305,6 +326,23 @@ namespace RobotWin.Studio.Pages
             if (!Scene.IsMouseOver) return;   // round the pointer, over the view
             _pie.Open(Mouse.GetPosition(Scene));
         }
+
+        /// <summary>[l8-l9] --fault board-cross: the default world's LED board, its first LED picked as on the circuit page.</summary>
+        public void SnapshotBoardCross() =>
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (World is not { } world) return;
+                foreach (var board in world.Objects.Where(x => x.Kind == WorldObjectKind.Board))
+                {
+                    var led = world.FindDesign(board.DesignId)?.Package.Schematic.Parts.FirstOrDefault(p => p.RefDes.StartsWith("D", StringComparison.Ordinal) && p.Uid.Length > 0);
+                    if (led == null) continue;
+                    CrossProbe.SelectPart(null, led.Uid, led.RefDes);
+                    FollowCrossSelection();
+                    Scene.FrameSelected();
+                    W.Status = $"[l8-l9] {led.RefDes}: {Scene.LitBoardParts.Count} kartta yanıyor";
+                    return;
+                }
+            }), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
 
         /// <summary>[men-pasta] --fault pie: the view pie open in the middle of the view, the pointer toward "Sağdan".</summary>
         public void SnapshotPie() =>

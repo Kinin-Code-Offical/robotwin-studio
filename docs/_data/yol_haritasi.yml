@@ -2925,11 +2925,12 @@ asamalar:
     ayrinti: Çapraz seçim Devre, PCB, Montaj ve Kod arasında çalışıyor; test dünyasındaki kart kopyalarına da ulaşmalı. Sorunlar paneli dünya, PLC, HMI ve parça hatalarını da saymalı.
     alan: Proje yapısı
     oncelik: P2
-    durum: kismen
-    tarih: 2026-12-01
+    durum: bitti
     kaynak: L8
     dis: 14.2, 14.5
-    not: 'Sorunlar artık dünyanın montaj denetimini, çalıştırma girdilerini, çalışmadaki arızaları (u8) ve PLC/HMI denetimini (k30-k31) sayıyor; çapraz seçimin test dünyasındaki kart kopyalarına ulaşması sırada. 0.11''den taşındı (2 Aralık): Sorunlar her yerde sayılıyor; kalan çapraz seçimin test dünyasındaki kart kopyalarına ulaşması.'
+    tarih: 2026-12-02
+    kanit: Studio/RobotWin.Studio/World/WorldScene.BoardParts.cs; Pages/WorldPage.xaml.cs (BoardCopiesOf, FollowCrossSelection); --fault board-cross
+    not: 'Sorunlar artık dünyanın montaj denetimini, çalıştırma girdilerini, çalışmadaki arızaları (u8) ve PLC/HMI denetimini (k30-k31) sayıyor; çapraz seçimin test dünyasındaki kart kopyalarına ulaşması sırada. 0.11''den taşındı (2 Aralık): Sorunlar her yerde sayılıyor; kalan çapraz seçimin test dünyasındaki kart kopyalarına ulaşması. 2 Aralık: çapraz seçim dünyadaki kartlara ulaşıyor: devre ya da PCB''de seçilen parça, onu taşıyan her kartın (test dünyasındaki kopyaların) üstünde kendi 3B modeliyle mavi yanıyor ve ilk kart seçiliyor; yalnız parça kimliğiyle eşleşir.'
   - id: calisma
     baslik: Analiz bir pencere değil, bir belge
     ayrinti: Render penceresi kaydedilen ve yeniden koşulabilen bir "Çalışma" belgesine dönüşsün.
