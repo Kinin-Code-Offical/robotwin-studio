@@ -50,6 +50,9 @@ namespace RobotWin.Studio.Shell
         /// <summary>The last side or bottom it was docked to: closing its window brings it back there.</summary>
         public DockPlace LastDocked { get; internal set; }
 
+        /// <summary>[u18] The header's "?" (the panel's explanations), once the panel has its frame.</summary>
+        internal System.Windows.Controls.Button? Help { get; set; }
+
         /// <summary>It can be a tab of the bottom panel (output-like panels; the palette and inspector cannot).</summary>
         public bool CanBottom { get; init; }
 
@@ -111,6 +114,7 @@ namespace RobotWin.Studio.Shell
         {
             _layoutKey = layoutKey;
             _owner = owner;
+            Tips.Changed += CountTips;   // [u18] a panel's "?" shows while it has explanations
             _overlayHost = overlayHost;
             _main = main;
             _leftCol = leftCol;
@@ -756,7 +760,15 @@ namespace RobotWin.Studio.Shell
             more.Click += (_, _) => OpenMenu(more, it);
             var min = IconButton("I.Minimize", 12, "Küçült: bu taraf kenarda adların yazdığı ince bir şeride iner, tıklayınca açılır");   // [dock-min]
             min.Click += (_, _) => Minimize(it.Place, true);
-            foreach (var b in new[] { close, pop, min, more })
+            // [u18] the panel's explanations: a "?" that lists them, shown when there are some
+            var help = IconButton("I.Help", 12, "Bu panelin açıklamaları");
+            help.Visibility = Visibility.Collapsed;
+            help.Click += (_, _) =>
+            {
+                if (it.Body != null) Tips.Open(help, Tips.Within(it.Body));
+            };
+            it.Help = help;
+            foreach (var b in new[] { close, pop, min, more, help })
             {
                 DockPanel.SetDock(b, System.Windows.Controls.Dock.Right);
                 row.Children.Add(b);
@@ -774,10 +786,30 @@ namespace RobotWin.Studio.Shell
             Draggable(header, it, 8);
             DockPanel.SetDock(header, System.Windows.Controls.Dock.Top);
             it.Body = new Border();
+            Tips.SetHostsTips(it.Body, true);   // [u18] its explanations go to the header's "?"
             it.Frame = new DockPanel();
             it.Frame.Children.Add(header);
             it.Frame.Children.Add(it.Body);
             return it.Frame;
+        }
+
+        private bool _tipsCounting;
+
+        /// <summary>[u18] Each panel's "?" shown while its body holds explanations (once, after a palette or inspector is built).</summary>
+        private void CountTips()
+        {
+            if (_tipsCounting) return;
+            _tipsCounting = true;
+            _owner.Dispatcher.BeginInvoke(new Action(() =>
+            {
+                _tipsCounting = false;
+                foreach (var it in _items)
+                {
+                    if (it.Help == null || it.Body == null) continue;
+                    var v = Tips.Within(it.Body).Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+                    if (it.Help.Visibility != v) it.Help.Visibility = v;
+                }
+            }), System.Windows.Threading.DispatcherPriority.Background);
         }
 
         private Button IconButton(string icon, double size, string tip)

@@ -10717,7 +10717,8 @@
   "{0} nesne {1:0.#} °C'de başlar": "{0} objects start at {1:0.#} °C",
   "Akış şeması": "Flow diagram",
   "Zamanla": "Over time",
-  "Enerji akış şeması": "Energy flow diagram"
+  "Enerji akış şeması": "Energy flow diagram",
+  "Bu panelin açıklamaları": "This panel's explanations"
  },
  "patterns": {
   "'{…}' çalışma alanı silindi": "Workspace '{0}' deleted",
