@@ -524,7 +524,7 @@ Veri sayfasında besleme aralığı bilinen her modülün (GY-521, HC-SR04, GPS 
 
 ## Mekanik bağlantılar
 
-Bir nesne seçiliyken **Bağla** (B) aracıyla başka bir nesneye tıklayın:
+Bir nesne seçiliyken **Bağla** (B) aracıyla başka bir nesneye tıklayın. Denetçinin **Mekanik bağlantılar** kartında bir bağlantının satırına tıklamak onu sahnede gösterir: öteki parça turuncu çerçeveyle, tuttuğu nokta ve menteşe ya da kızaksa ekseni turuncu çizilir; ikinci tık ya da başka bir seçim gizler.
 
 | Seçenek | Ne olur |
 | --- | --- |
@@ -1008,7 +1008,7 @@ Ayarlar kaydedilir; her dünya ve montaj onlarla açılır.
 
 **Sahnede arama:** **Sahne** sekmesinin üstündeki kutuya yazılan, adında, parçasında, türünde ya da etiketinde geçen nesneleri düz bir liste olarak gösterir. `t:` ile başlayan arama yalnız etiketlere (`t:engel`), `l:` ile başlayan yalnız katmanlara bakar. Sekme değişince arama temizlenir.
 
-**Çoklu seçim:** Ctrl+tık (sahnede ya da ağaçta) nesneyi seçime ekler ya da çıkarır, ağaçta Shift+tık iki satır arasını seçer (Ctrl+Shift+tık mevcut seçime ekler), sahnede boş yerde Shift+sürükle bir dikdörtgen çizer ve ortası içinde kalan her görünen nesneyi seçer (Ctrl+Shift+sürükle seçime ekler; düz sürükleme kamerayı döndürmeye devam eder), Ctrl+A hepsini seçer, Ctrl+I seçimi tersine çevirir (seçili olmayanların hepsi). Ağaçta sağ tık ▸ **Alt nesneleri seç** nesneyi ve ona takılı her şeyi seçer. Son tıklanan **etkin** nesnedir: denetçi ve tutamaç onundur, denetçide kaç nesnenin daha seçili olduğu yazar. Tutamaçla taşıma ve döndürme seçili hepsine uygulanır (Merkez seçiliyken hepsi tek merkez çevresinde, Pivot'ta her biri kendi pivotu çevresinde döner; başka bir seçili parçaya takılı olan onunla gider, kilitli olan yerinde kalır); kopyala, kes, çoğalt ve sil de hepsini alır.
+**Çoklu seçim:** Ctrl+tık (sahnede ya da ağaçta) nesneyi seçime ekler ya da çıkarır, ağaçta Shift+tık iki satır arasını seçer (Ctrl+Shift+tık mevcut seçime ekler), sahnede boş yerde Shift+sürükle bir dikdörtgen çizer ve ortası içinde kalan her görünen nesneyi seçer (Ctrl+Shift+sürükle seçime ekler; düz sürükleme kamerayı döndürmeye devam eder), Ctrl+A hepsini seçer, Ctrl+I seçimi tersine çevirir (seçili olmayanların hepsi). **Seçim fırçası** (C) imlecin altına bir daire koyar: sol tuşla sürükleyince ortası dairenin altından geçen her nesne seçime girer, Ctrl ile sürükleyince çıkar; aralarındakini yakalamadan dağınık parçalar böyle seçilir. Boyutunu öteki fırçalar gibi [ ] ya da Shift+teker değiştirir, Esc ya da sağ tık fırçayı bırakır. Ağaçta sağ tık ▸ **Alt nesneleri seç** nesneyi ve ona takılı her şeyi seçer. Son tıklanan **etkin** nesnedir: denetçi ve tutamaç onundur, denetçide kaç nesnenin daha seçili olduğu yazar. Seçili parçanın etiketinin altında küçük bir araç çubuğu durur: sığdır, çoğalt, sabitle ya da serbest bırak (seçilenlerin hepsini), devre dışı bırak, başka bir nesneye bağla, sil; her biri tuşu gibi çalışır, dünya çalışırken ve sürüklerken gizlenir. Tutamaçla taşıma ve döndürme seçili hepsine uygulanır (Merkez seçiliyken hepsi tek merkez çevresinde, Pivot'ta her biri kendi pivotu çevresinde döner; başka bir seçili parçaya takılı olan onunla gider, kilitli olan yerinde kalır); kopyala, kes, çoğalt ve sil de hepsini alır.
 
 ## Çalıştırma
 

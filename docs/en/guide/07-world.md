@@ -524,7 +524,7 @@ Every module whose supply range its datasheet gives (GY-521, HC-SR04, GPS and co
 
 ## Mechanical joints
 
-With an object selected, click another object with the **Attach** (B) tool:
+With an object selected, click another object with the **Attach** (B) tool. A click on a joint's row in the inspector's **Mechanical joints** card shows it in the scene: the part at its other end outlined in amber, where it holds and, for a hinge or a slider, its axis drawn in amber; a second click or another selection hides it.
 
 | Option | What happens |
 | --- | --- |
@@ -1010,7 +1010,7 @@ The **Scene** tab shows everything in the world as a tree of what is attached to
 
 **Searching the scene:** what is typed in the box above the **Scene** tab lists, flat, the objects with it in their name, part, kind or tag. A search starting with `t:` looks only at tags (`t:obstacle`), one starting with `l:` only at layers. Changing tabs clears the search.
 
-**Multiple selection:** Ctrl+click (in the view or the tree) adds an object to the selection or takes it out, Shift+click in the tree selects the rows between (Ctrl+Shift+click adds them), Shift+drag on empty space in the view draws a rectangle and selects every visible object whose middle falls inside it (Ctrl+Shift+drag adds them; a plain drag still turns the camera), Ctrl+A selects everything, Ctrl+I inverts the selection (everything that was not selected). Right-click in the tree ▸ **Select children** selects the object and everything mounted on it. The last one clicked is the **active** object: the inspector and the handle are its, and the inspector says how many more are selected. Moving and turning with the handle apply to all of them (with Center they turn about one centre, with Pivot each about its own pivot; a part mounted on another selected part goes with it, a locked one stays); copy, cut, duplicate and delete take them all.
+**Multiple selection:** Ctrl+click (in the view or the tree) adds an object to the selection or takes it out, Shift+click in the tree selects the rows between (Ctrl+Shift+click adds them), Shift+drag on empty space in the view draws a rectangle and selects every visible object whose middle falls inside it (Ctrl+Shift+drag adds them; a plain drag still turns the camera), Ctrl+A selects everything, Ctrl+I inverts the selection (everything that was not selected). The **selection brush** (C) puts a circle under the pointer: dragged with the left button, every object whose middle it passes over joins the selection, dragged with Ctrl they leave it; scattered parts are picked so without catching what lies between them. [ ] or Shift+wheel sizes it as they size the other brushes, Esc or a right-click puts it away. Right-click in the tree ▸ **Select children** selects the object and everything mounted on it. The last one clicked is the **active** object: the inspector and the handle are its, and the inspector says how many more are selected. A small toolbar sits under the selected part's label: frame, duplicate, fix or free (all the selected), switch off, join to another object, delete; each works as its key does, and it hides while the world runs and while dragging. Moving and turning with the handle apply to all of them (with Center they turn about one centre, with Pivot each about its own pivot; a part mounted on another selected part goes with it, a locked one stays); copy, cut, duplicate and delete take them all.
 
 ## Running
 
