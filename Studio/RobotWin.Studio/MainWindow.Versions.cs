@@ -84,6 +84,24 @@ namespace RobotWin.Studio
             }
         }
 
+        /// <summary>[d16-9] A version beside the active document's saved file (Shell/VersionCompareWindow.cs).</summary>
+        internal void CompareVersion(BackupVersion v)
+        {
+            string? path = W.ActiveDocument.FilePath;
+            if (path == null || !File.Exists(path)) return;
+            var window = new VersionCompareWindow(this, v.File.FullName, path, VersionsWindow.When(v.Time), Lang.T("Kaydedilmiş hâli"));
+            if (App.IsSnapshot)
+            {
+                window.ShowActivated = false;
+                window.Show();
+                window.UpdateLayout();
+                App.SnapshotTarget = window.Content as FrameworkElement;
+                return;
+            }
+
+            window.ShowDialog();
+        }
+
         /// <summary>The active document's file goes back to this version (asked first); the version it replaces is kept.</summary>
         internal bool RestoreVersion(BackupVersion v)
         {
@@ -134,7 +152,7 @@ namespace RobotWin.Studio
         /// --snapshot --fault versions-demo: the open example saved into a folder of its own with a few earlier versions
         /// beside it (that folder is the backup folder for this run only), and the window on them.
         /// </summary>
-        private void LoadVersionsDemo()
+        private void LoadVersionsDemo(bool compare = false)
         {
             string dir = Path.Combine(Path.GetTempPath(), "robotwin-versions-demo");
             try
@@ -158,6 +176,20 @@ namespace RobotWin.Studio
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
             {
+                return;
+            }
+
+            if (compare)
+            {
+                // [d16-9] "versions-compare": the saved file changed since its oldest copy (a value, a part taken out), the two compared
+                var doc = W.DesignDocument;
+                var sch = doc.Package.Schematic;
+                if (sch.Parts.FirstOrDefault(p => p.Parameters.ContainsKey("resistance") || p.PartId.Contains("resistor")) is { } r) r.Parameters["resistance"] = "4k7";
+                if (sch.Parts.Count > 3) sch.Parts.RemoveAt(sch.Parts.Count - 1);
+                doc.Package.Save(doc.FilePath!);
+                var active = W.ActiveDocument;
+                var oldest = Backups.VersionsOf(Backups.KeyOf(active.FilePath, active.BaseTitle, active.BackupId), RobotWinFormats.ProjectExtension).LastOrDefault();
+                if (oldest != null) CompareVersion(oldest);
                 return;
             }
 

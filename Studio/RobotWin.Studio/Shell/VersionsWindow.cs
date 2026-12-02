@@ -107,6 +107,11 @@ namespace RobotWin.Studio.Shell
             buttons.Children.Add(copy);
             if (canRestore)
             {
+                // [d16-9] this version beside the saved file: what changed, and the text side by side
+                var compare = new Button { Content = "Karşılaştır", Padding = new Thickness(10, 3, 10, 3), Margin = new Thickness(6, 0, 0, 0), ToolTip = "Bu sürümü kaydedilmiş hâliyle karşılaştırır: değişenler ve metin yan yana." };
+                compare.Click += (_, _) => _main.CompareVersion(v);
+                buttons.Children.Add(compare);
+
                 var restore = new Button { Content = "Geri yükle", Padding = new Thickness(10, 3, 10, 3), Margin = new Thickness(6, 0, 0, 0), ToolTip = "Dosya bu sürüme döner; şu anki hâli de önceki sürüm olarak saklanır." };
                 restore.Click += (_, _) =>
                 {

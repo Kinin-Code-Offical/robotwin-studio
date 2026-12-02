@@ -1045,6 +1045,7 @@ namespace RobotWin.Studio
             }
 
             if (fault == "versions-demo") LoadVersionsDemo();   // [versions]
+            if (fault == "versions-compare") LoadVersionsDemo(true);   // [d16-9]
             if (fault == "project-map") ShowProjectMap();   // [l11] the open file's folder as a map
             if (fault == "inspector-tab") _world.SnapshotInspectorTab();   // [k16] Tab out of an edited field
             if (fault == "add-search") _world.SnapshotAddSearch();   // [men-bos] the World's Add menu, searched

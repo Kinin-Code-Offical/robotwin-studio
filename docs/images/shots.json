@@ -72,6 +72,7 @@
     "measure-graph": {"args": ["--page", "world", "--fault", "sarkac", "--size", "1400x800"], "env": {"ROBOTWIN_EXPERIMENT": "graph"}},
     "fbd-editor": ["--page", "world", "--fault", "empty:plc:fbd:fbd-window:net2", "--simulate", "1.2", "--size", "1400x800"],
     "model-add-panel": ["--page", "model", "--fault", "add-panel", "--size", "1400x900"],
+    "versions-compare": ["--page", "schematic", "--example", "obstacle-avoider", "--fault", "versions-compare", "--size", "1600x1000", "--wait", "3"],
     "param-sweep": {"args": ["--page", "schematic", "--fault", "param-sweep", "--simulate", "0.01", "--size", "1600x1000"], "crop": [0, 940, 1990, 1225]},
     "scope-fft": {"args": ["--page", "schematic", "--example", "motor-driver", "--simulate", "0.5", "--fault", "scope-fft", "--size", "1600x1000"], "crop": [90, 950, 1670, 1215]}
   }

@@ -2900,12 +2900,12 @@ asamalar:
     ayrinti: Dosyalar ZIP, git'te ikili görünüyor; fark görünümü yok. Önceki sürümü geri yükleme ve varyant karşılaştırması var
     alan: Dosya ve veri
     oncelik: P2
-    durum: kismen
+    durum: bitti
     tarih: 2026-12-01
     kanit: CoreSim/src/RobotTwin.CoreSim/Formats/ProjectDiff.cs, docs/en/guide/10-faq.md (git)
     dis: '16.9'
     kanit: CoreSim/src/RobotTwin.CoreSim/Formats/RobotWinFiles.cs:15-18 (ZIP kap)
-    not: 'Git''te: RobotWin.Headless --textconv bir .rwproj, .rwworld ya da .rwanalysis''i kararlı metne çevirir (içindeki her dosya adına göre, JSON girintili, kayıt zamanı dışarıda, ikililer boyut ve SHA-256 olarak); .gitattributes ve git config ile git diff değişen satırları gösterir. --diff ESKI YENI ve API''de project.diff değişikliği projenin sözleriyle verir (parça, değer, ağın pinleri, kartın kodu; dünyada nesneler ve kablolar). Kalan: uygulamada iki sürümü yan yana gösteren fark görünümü (0.15''in sürüm geçmişiyle). 0.11''den taşındı (2 Aralık): projeler git''te okunur fark veriyor; kalan uygulamada iki sürümü yan yana gösteren fark görünümü (0.15''in sürüm geçmişiyle).'
+    not: 'Git''te: RobotWin.Headless --textconv bir .rwproj, .rwworld ya da .rwanalysis''i kararlı metne çevirir (içindeki her dosya adına göre, JSON girintili, kayıt zamanı dışarıda, ikililer boyut ve SHA-256 olarak); .gitattributes ve git config ile git diff değişen satırları gösterir. --diff ESKI YENI ve API''de project.diff değişikliği projenin sözleriyle verir (parça, değer, ağın pinleri, kartın kodu; dünyada nesneler ve kablolar). Kalan: uygulamada iki sürümü yan yana gösteren fark görünümü (0.15''in sürüm geçmişiyle). 0.11''den taşındı (2 Aralık): projeler git''te okunur fark veriyor; kalan uygulamada iki sürümü yan yana gösteren fark görünümü (0.15''in sürüm geçmişiyle). 2 Aralık: yapıldı. Dosya → Önceki sürümler''de her sürümün Karşılaştır düğmesi onu kaydedilmiş hâliyle yan yana açıyor: üstte ProjectDiff''in değişiklikleri, altta kararlı metin iki sütunda (Formats/TextDiff.cs, Myers; aynı kısımlar üç satır bağlamla katlanır). Shell/VersionCompareWindow.cs; TextDiffTests.'
   - id: e-cad-olcum
     baslik: Kütle ve kesit özelliklerinde eksikler
     ayrinti: Kütle özelliklerinde çıktı koordinat sistemi; ölçümde seçilen yüzün alanı, çevresi ve birim seçimi; kesit özellikleri (alan, ağırlık merkezi, alan atalet momentleri).

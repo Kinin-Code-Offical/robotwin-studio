@@ -32,6 +32,10 @@ Proje, bu bilgisayarda olmayan bir şeye ihtiyaç duyuyor: kodunu derleyecek Ard
 
 ![Önceki sürümler](../images/versions.png)
 
+**Karşılaştır** o sürümü dosyanın kaydedilmiş hâliyle yan yana gösterir. Üstte değişenler projenin sözleriyle durur: eklenen ya da çıkarılan parçalar, değişen değerler, ağların pinleri, kartların kodu; dünyada nesneler ve kablolar. Altta projenin kararlı metni iki sütundadır: eski solda, değişen satır eskisinin yanında, aynı kalan kısımlar her değişikliğin çevresinde üçer satıra katlanır. Bu, git'in aşağıdaki textconv sürücüsüyle gösterdiği metnin aynısıdır.
+
+![Sürüm karşılaştırması: bir motor çıkarılmış, iki ağdan pini düşmüş](../images/versions-compare.png)
+
 ## Kod ve derleme
 
 **"arduino-cli bulunamadı" diyor.**

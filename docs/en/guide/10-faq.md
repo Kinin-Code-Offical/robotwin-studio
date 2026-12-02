@@ -32,6 +32,10 @@ The schematic has moved on from the board or the assembly. When the board waits 
 
 ![Earlier versions](../../images/en/versions.png)
 
+**Compare** shows that version beside the file as saved. At the top is what changed, in the project's own words: parts added or removed, values changed, the nets' pins, the boards' code; in a world, its objects and cables. Below is the project's stable text in two columns: the old on the left, a changed line beside its old one, the unchanged parts folded to three lines round each change. It is the same text git shows with the textconv driver below.
+
+![Version comparison: a motor taken out, its pins gone from two nets](../../images/en/versions-compare.png)
+
 ## Code and compiling
 
 **It says "arduino-cli not found".**
