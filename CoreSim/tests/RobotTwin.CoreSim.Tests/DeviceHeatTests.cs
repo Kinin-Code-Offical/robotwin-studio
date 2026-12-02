@@ -38,12 +38,19 @@ namespace RobotTwin.CoreSim.Tests
             return (w, res);
         }
 
-        private static (WorldPhysics Physics, AnalogSimulator Sim, Resistor Device) Run(WorldDocument w, WorldObject res, double seconds)
+        /// <summary>A 2 W axial resistor's own body, 15 × 5 mm (AXIAL-800), 2 g: not the stand-in box of a part whose shape is unknown.</summary>
+        private static readonly WorldBodyGeometry Axial2W = new WorldBodyGeometry
+        {
+            Min = new Vec3(-0.0075, -0.0025, 0), Max = new Vec3(0.0075, 0.0025, 0.005), MassKg = 0.002, Shape = "cylinder-x"
+        };
+
+        private static (WorldPhysics Physics, AnalogSimulator Sim, Resistor Device) Run(WorldDocument w, WorldObject res, double seconds, bool ownBody = true)
         {
             var wc = WorldCompiler.Compile(w, Lib, c => 0.25);
             var sim = new AnalogSimulator(wc.Compiled.Circuit, new AnalogOptions { MaxStep = 1e-3 });
             sim.Initialize(InitialState.OperatingPoint);
-            var p = WorldPhysics.Build(w, new Automation.ApproximateGeometry(w, Lib).GeometryOf, wc);
+            var approx = new Automation.ApproximateGeometry(w, Lib);
+            var p = WorldPhysics.Build(w, o => ownBody && o == res ? Axial2W : approx.GeometryOf(o), wc);
             var device = wc.Compiled.DevicesOf(wc.ComponentRef(res.Id)!).OfType<Resistor>().Single();
             for (int i = 0; i < (int)(seconds * 1000); i++)
             {
@@ -56,8 +63,8 @@ namespace RobotTwin.CoreSim.Tests
 
         /// <summary>
         /// A 10 Ω 2 W resistor across 4×AA in still air: after ten minutes it sits at the room's 25 °C plus P·R_th (its datasheet
-        /// 42.5 K/W, 85 K at its rated power), its world body with it (its body a stand-in box: it sheds what the datasheet
-        /// says, and its couple of grams warm with the element, R_th·C about two minutes). It used to take the room as its
+        /// 42.5 K/W, 85 K at its rated power), its world body with it (its own 15 × 5 mm body: its surface and its leads shed
+        /// what the datasheet says, and its couple of grams warm with the element, R_th·C about two minutes). It used to take the room as its
         /// ambient whatever its body did, and its body, losing heat by its box's surface alone, could run far hotter than the
         /// part said.
         /// </summary>
@@ -77,9 +84,9 @@ namespace RobotTwin.CoreSim.Tests
         /// <summary>
         /// The same resistor in a 4 m/s draught runs clearly cooler than its still-air rating: its leads conduct to the board
         /// whatever the air does, and the draught cools its body's surface on top of them. The rated path used to make up only
-        /// what the surface fell short of, so in a draught it ran exactly as hot as in still air. A 2 W resistor's 15 × 5 mm
-        /// body sheds a fifth of its 1/R_th in still air (16.5 W/m²K over 275 mm²), its leads the rest; at 4 m/s across it
-        /// (Re ≈ 1250, Hilpert's Nu ≈ 17, h ≈ 88 W/m²K) the surface's fifth is 5.3 times more: about 0.54 of the rise.
+        /// what the surface fell short of, so in a draught it ran exactly as hot as in still air. Its 15 × 5 mm body sheds a
+        /// third of its 1/R_th in still air (Churchill and Chu's 14 W/m²K and radiation over 350 mm²), its leads the rest; at
+        /// 4 m/s across it (Churchill and Bernstein's h ≈ 94 W/m²K) its surface sheds 4.6 times more: 0.46 of the rise.
         /// </summary>
         [Fact]
         public void ADraughtCoolsAPowerResistorBelowItsStillAirRating()
@@ -108,7 +115,7 @@ namespace RobotTwin.CoreSim.Tests
             var (p, _, device) = Run(w, res, 60);
             double part = device.Thermal!.TemperatureC, body = p.TemperatureOf(res.Id);
             _out.WriteLine($"unpowered: part {part:F2} °C, its world body {body:F2} °C, the block {p.TemperatureOf(block.Id):F2} °C");
-            Assert.True(body > 30, "the joint carries the block's heat into the resistor's body");
+            Assert.True(body > 27, "the joint carries the block's heat into the resistor's body (its 15 × 5 mm face takes it slowly)");
             Assert.InRange(part, body - 0.5, body + 0.5);
         }
 
@@ -128,7 +135,7 @@ namespace RobotTwin.CoreSim.Tests
             var bat = w.AddComponent(Lib, "bat-9v", new WorldPose { X = -0.2 });
             w.Connect(new CableEnd { ObjectId = bat.Id, Pin = "+" }, new CableEnd { ObjectId = res.Id, Pin = "A" }, 30);
             w.Connect(new CableEnd { ObjectId = bat.Id, Pin = "-" }, new CableEnd { ObjectId = res.Id, Pin = "B" }, 30);
-            var (p, _, device) = Run(w, res, 180);
+            var (p, _, device) = Run(w, res, 180, ownBody: false);
             double part = device.Thermal!.TemperatureC, body = p.TemperatureOf(res.Id);
             double expected = 25 + device.Power * device.Thermal.ThermalResistance;
             _out.WriteLine($"P {device.Power:F3} W, R_th {device.Thermal.ThermalResistance:F0} K/W: part {part:F1} °C (25 + P·R {expected:F1}), its world body {body:F1} °C");

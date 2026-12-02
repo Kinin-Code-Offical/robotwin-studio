@@ -20,9 +20,15 @@ The network advances in 50 ms steps. Radiation is linearised: $`h_r = \varepsilo
 
 ## Convection with the real air speed
 
+A solid's convection coefficient comes from its size, its temperature and the air speed over it, across the size the air flows round: its middle dimension $`D`$ (a rod's or a resistor's diameter, a cube's side, a board's width). Natural convection follows Churchill and Chu's correlation and forced convection Churchill and Bernstein's, the two combined as $`\text{Nu} = (\text{Nu}_n^3 + \text{Nu}_f^3)^{1/3}`$:
+
 ```math
-h_c = \max\left(6,\; 10.45 - v + 10\sqrt{v}\right)\ \text{W/m²K}
+\text{Nu}_n = \left[0.6 + \frac{0.387\,\text{Ra}^{1/6}}{\left[1 + (0.559/\text{Pr})^{9/16}\right]^{8/27}}\right]^2, \qquad
+\text{Nu}_f = 0.3 + \frac{0.62\,\text{Re}^{1/2}\,\text{Pr}^{1/3}}{\left[1 + (0.4/\text{Pr})^{2/3}\right]^{1/4}}\left[1 + \left(\frac{\text{Re}}{282000}\right)^{5/8}\right]^{4/5}, \qquad
+h_c = \frac{\text{Nu}\,k}{D}
 ```
+
+The air's properties are taken at the film temperature, and $`h_c`$ never falls under 2 W/m²K, since a room's air is never quite still. In still air a 60 mm block 20 K from the air gets 5.0 W/m²K, a board 10 K over it 4.2, a 3 mm rod 50 K over it 15, and a 2 W resistor's 5 mm body 120 K over it 14; at 4 m/s the resistor gets 94. It used to be $`\max(6, 10.45 - v + 10\sqrt v)`$ (a wind-chill formula for a person) whatever the part's size and temperature, so small hot parts cooled too little in a draught and large ones too much in still air.
 
 Here $`v`$ is the real air speed over the part: the body's speed relative to the air (wind included), the slipstream of a propeller above it and its own spinning surface (an outrunner's bell). The slipstream, from disc theory with induced velocity $`v_i`$, at a distance $`d`$ from the disc:
 
@@ -30,7 +36,7 @@ Here $`v`$ is the real air speed over the part: the body's speed relative to the
 v_\text{slip} = v_i\left(1 + \frac{d}{\sqrt{d^2 + r^2}}\right)
 ```
 
-A fan works the same way: a propeller turned by a motor the circuit powers cools a resistor or a board in its slipstream along the wind's own path. An 8520 motor on a 1S LiPo with a 55 mm propeller (24,000 rpm, 18 gf) sends 9.1 m/s of air over a 10 Ω 2 W resistor beside it; in a minute the resistor warms 39 K instead of still air's 52 K, and 39 K in a 9.1 m/s draught too.
+A fan works the same way: a propeller turned by a motor the circuit powers cools a resistor or a board in its slipstream along the wind's own path. An 8520 motor on a 1S LiPo with a 55 mm propeller (24,000 rpm, 18 gf) sends 9.5 m/s of air over a 10 Ω 2 W resistor beside it (on a stand-in box); in a minute the resistor warms 18 K instead of still air's 52 K, and 18 K in a 9.5 m/s draught too.
 
 ## Motors: the real heat path
 
@@ -57,7 +63,7 @@ Rubbing and striking surfaces heat too. What a contact takes out of the motion i
 
 ## Circuit parts
 
-A circuit part's own temperature lives in the world's heat network: its ambient is its body's node (or the board it sits on). The datasheet's $`R_{th}`$ is split between the part and that node. The body's surface sheds what its convection and radiation give in still air; what that falls short of $`1/R_{th}`$ goes through its leads, its board and its mount, whatever the air does. A draught, a propeller's slipstream or a liquid cools only the surface, on top of them. A 2 W resistor's rise in a 4 m/s draught falls to 0.52 of still air's; a real 15 × 5 mm body shedding a fifth of $`1/R_{th}`$ from its surface, its $`h`$ going from 16.5 to 88 W/m²K (Hilpert's correlation), gives 0.54.
+A circuit part's own temperature lives in the world's heat network: its ambient is its body's node (or the board it sits on). The datasheet's $`R_{th}`$ is split between the part and that node. The body's surface sheds what its convection and radiation give in still air; what that falls short of $`1/R_{th}`$ goes through its leads, its board and its mount, whatever the air does. A draught, a propeller's slipstream or a liquid cools only the surface, on top of them. A 2 W resistor's own 15 × 5 mm body sheds a third of $`1/R_{th}`$ from its surface in still air (14 W/m²K with radiation), its leads the rest; in a 4 m/s draught its surface's $`h`$ is 94 W/m²K and its rise falls to 0.45 of still air's.
 
 A part whose shape is unknown has a stand-in box for a body (30 × 20 × 12 mm, 10 g). The box is not the part: in still air its surface sheds no more than the datasheet's $`1/R_{th}`$ (a draught adds to it in proportion), and it holds the part's datasheet heat capacity (or the mass given for the part). The element and its body then read the same temperature: a ¼ W 470 Ω resistor on a 9 V battery (0.19 W, 340 K/W) warms to 90.2 °C, and so does its world body. The box used to shed twelve times the heat from its surface and hold fifty times as much: the element read 87 °C while its body stayed at 27 °C.
 
@@ -109,6 +115,6 @@ The model's accuracy has been measured over the range below; the test behind eac
 | --- | --- | --- | --- |
 | Live heat network | A part is one or a few nodes; a part whose material and shape ask for it is a grid of cells over its solid (at most 128); 50 ms step, backward Euler (unconditionally stable) | In a gear motor the winding's heat equals its temperature rise plus what goes into the air, within 10⁻⁶ J; each cell of an aluminium rod held in a hot block on the fin's profile within 0.002 | The temperature field inside a circuit part, a motor, a battery or a flexible body (hot spots: the thermal analysis); detail smaller than a cell; thermal events shorter than 50 ms (a part's own fast thermal model follows those, such as a burning resistor) |
 | Thermal analysis | Finite-volume grid inside the part | 1-D transient conduction within 0.0174 K of the Fourier series (for an 80 K step); a heated plate's equilibrium temperature within 0.005 % of the energy balance | Detail smaller than a grid cell |
-| Convection | $`h_c = \max(6,\ 10.45 - v + 10\sqrt{v})`$, with the real air speed | — | Convection that depends on a surface's orientation and shape (vertical plate, inner channel), boundary-layer detail |
+| Convection | Churchill and Chu (natural) and Churchill and Bernstein (forced) on the part's middle dimension, with the real air speed | — | Convection that depends on a surface's orientation and shape (vertical plate, inner channel), boundary-layer detail |
 | Radiation | Grey body, to the surroundings, linearised | — | Parts radiating to each other (view factors), sunlight |
 | Material | Glass transition and melting thresholds, thermal stress (FEM) | — | Creep, thermal fatigue, combustion chemistry |

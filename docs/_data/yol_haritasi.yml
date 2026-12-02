@@ -3206,6 +3206,7 @@ asamalar:
     durum: kismen
     dis: '4.11'
     kanit: 12-dogrulama.md:129-139; 03-isi.md:76-77
+    not: '2 Aralık: katıların taşınımı artık boyuta ve sıcaklığa bağlı yayımlanmış bağıntılardan: durgun havada Churchill–Chu, rüzgârda Churchill–Bernstein, parçanın orta boyutu üzerinden, (Nu_n³ + Nu_f³)^⅓ ile birleşik (10,45 − v + 10·√v yerine). 20 mm çelik küpün soğuması, 3 mm çubuğun kanat profili ve çiy hızı bu bağıntılarla testli (SharedPhysicsTests, HeatFieldTests, VapourTests). Kalan: bağıntıların ölçümle karşılaştırılması, yüzeyin yönüne bağlı taşınım (dikey plaka, iç kanal) ve parçalar arası ışınım.'
   - id: d5-4
     baslik: Plastik şekil değiştirme
     ayrinti: Esnek kiriş, çubuk ve boruda plastik mafsal ve kalıcı şekil var; FEM doğrusal elastik, plakada plastik mafsal ve pekleşme yok (INCELEME 7. bölüm).

@@ -24,6 +24,7 @@ namespace RobotTwin.CoreSim.Sandbox
             public StructuralMaterial Material = null!;
             public double Capacity;          // J/K
             public double Area;              // m² exposed
+            public double Across;            // m: [convection] the size the air flows round (its middle dimension); 0 for √(A/π)
             public double T;                 // °C
             public double Power;             // W heating it right now
             public List<AnalogDevice> Devices = new List<AnalogDevice>();
@@ -155,7 +156,7 @@ namespace RobotTwin.CoreSim.Sandbox
                     ? solids.Sum(b => b.IsStatic ? mat.Density * Math.Max(1e-9, SizeOf(b).X * SizeOf(b).Y * SizeOf(b).Z) : b.Mass)
                     : it.Body.IsStatic ? (o.MassKg is > 0 ? o.MassKg.Value : mat.Density * Math.Max(1e-7, o.Kind == WorldObjectKind.Body ? BodyVolume(o) : size.X * size.Y * size.Z))   // [shared] a held glass weighs its 210 g, not a solid box of glass
                     : it.Body.Mass;
-                var node = new ThermalNode { Item = it, Material = mat, Capacity = Math.Max(0.05, mass * mat.SpecificHeat), Area = Math.Max(1e-5, area), T = Param(o, "temperature", _ambient) };
+                var node = new ThermalNode { Item = it, Material = mat, Capacity = Math.Max(0.05, mass * mat.SpecificHeat), Area = Math.Max(1e-5, area), Across = Middle(size), T = Param(o, "temperature", _ambient) };
                 node.Solids.UnionWith(solids);
                 if (_circuit != null)
                 {
@@ -350,6 +351,40 @@ namespace RobotTwin.CoreSim.Sandbox
             double d = kind.VapourDiffusivity * Math.Pow((tf + 273.15) / 298.15, 1.75) * 101325 / pressurePa;
             double inRoom = (kind.Vapour == "water" ? humidity * LiquidKind.Water.VapourDensity(airC) : 0) + Math.Max(0, extraVapour);
             return (rho, k, nu, alpha, d, kind.VapourDensity(surfaceC), inRoom);
+        }
+
+        /// <summary>
+        /// [convection] A solid's convection coefficient in air (W/m²K), across the size the air flows round, its middle
+        /// dimension D (a rod's or a resistor's diameter, a cube's side, a board's width): natural convection by Churchill and
+        /// Chu's correlation, Nu = {0.6 + 0.387·Ra^⅙/[1 + (0.559/Pr)^(9/16)]^(8/27)}², forced by the air speed over it by
+        /// Churchill and Bernstein's, Nu = 0.3 + 0.62·Re^½·Pr^⅓/[1 + (0.4/Pr)^⅔]^¼·[1 + (Re/282000)^⅝]^⅘, the two combined as
+        /// (Nu_n³ + Nu_f³)^⅓; the air's properties at the film temperature, never under 2 W/m²K (a room's air is never quite
+        /// still). A 60 mm block 20 K from the air: 5.0 W/m²K still; a 2 W resistor's 5 mm body 120 K over it: 17 W/m²K, 91 at
+        /// 4 m/s. It was 10.45 − v + 10·√v whatever the part's size and temperature (a wind-chill formula for a person).
+        /// </summary>
+        /// <summary>[convection] The middle one of a box's three sides.</summary>
+        private static double Middle(Vec3 size)
+        {
+            double a = Math.Abs(size.X), b = Math.Abs(size.Y), c = Math.Abs(size.Z);
+            return Math.Max(Math.Min(a, b), Math.Min(Math.Max(a, b), c));
+        }
+
+        internal static double SolidConvection(double across, double surfaceC, double airC, double speed, double pressurePa, double humidity, out double still)
+        {
+            double tf = (surfaceC + airC) / 2;
+            double rho = RobotTwin.CoreSim.Sdk.Atmosphere.Density(tf, pressurePa, humidity);
+            double k = 0.0241 + 7.6e-5 * tf;
+            double nu = RobotTwin.CoreSim.Sdk.Atmosphere.Viscosity(tf) / rho, alpha = k / (rho * 1006), pr = nu / alpha;
+            double d = Math.Max(1e-4, across);
+            double ra = 9.81 * Math.Abs(surfaceC - airC) / (tf + 273.15) * d * d * d / (nu * alpha);
+            double root = 0.6 + 0.387 * Math.Pow(ra, 1.0 / 6) / Math.Pow(1 + Math.Pow(0.559 / pr, 9.0 / 16), 8.0 / 27);
+            double natural = root * root;
+            double re = Math.Max(0, speed) * d / nu;
+            double forced = re > 0
+                ? 0.3 + 0.62 * Math.Sqrt(re) * Math.Cbrt(pr) / Math.Pow(1 + Math.Pow(0.4 / pr, 2.0 / 3), 0.25) * Math.Pow(1 + Math.Pow(re / 282000, 5.0 / 8), 0.8)
+                : 0;
+            still = Math.Max(2, natural * k / d);
+            return Math.Max(2, Math.Cbrt(natural * natural * natural + forced * forced * forced) * k / d);
         }
 
         /// <summary>
@@ -625,7 +660,7 @@ namespace RobotTwin.CoreSim.Sandbox
             foreach (var n in _thermalNodes)
             {
                 double v = AirSpeedAt(n);
-                double hc = Math.Max(6, 10.45 - v + 10 * Math.Sqrt(v));
+                double hc = SolidConvection(n.Across > 0 ? n.Across : Math.Sqrt(n.Area / Math.PI), n.T, _ambient, v, _pressure, _humidity, out double hStill);   // [convection]
                 double tk = n.T + 273.15, ta = _ambient + 273.15;
                 double hr = n.Material.Emissivity * sigma * (tk * tk + ta * ta) * (tk + ta);
                 double wet = 0;
@@ -671,7 +706,7 @@ namespace RobotTwin.CoreSim.Sandbox
                     foreach (var d in n.Devices)
                         if (d is DcMotor && n.MotorRated >= 0) rated = Math.Max(rated, n.MotorRated);
                         else if (DeviceThermal(d) is { } ts && ts.ThermalResistance > 0) rated = Math.Max(rated, 1 / ts.ThermalResistance);
-                n.GStill = (10.45 + hr) * n.Area;
+                n.GStill = (hStill + hr) * n.Area;
                 n.GRated = Math.Max(0, rated - n.GStill);
                 if (n.Item.StandIn && rated > 0 && n.GStill > rated)
                 {

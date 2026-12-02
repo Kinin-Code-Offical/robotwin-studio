@@ -204,15 +204,15 @@ Yığında bloklar ikide bir 2 mm kaydırılmıştır, hiçbir arayüz simetrik 
 | --- | --- | --- | --- | --- | --- |
 | 1B geçici iletim (Fourier serisi), en büyük hata | — | 0,0174 K / 80 K | — | %0,02 | 0,1 K |
 | Isıtılan plakanın konveksiyon enerji dengesi | 18,797 K | 18,798 K | +0,001 K | +0,005 % | ±2 % |
-| Dünyada 20 mm çelik küp, 80 °C'den 20 °C durgun havada 10 s (toplu ısı dengesi: h 10,45 W/m²K ve ε 0,3 ışınım) | 79,4057 °C | 79,4057 °C | 0 K | 0 % | soğumanın ±%1'i |
+| Dünyada 20 mm çelik küp, 80 °C'den 20 °C durgun havada 10 s (toplu ısı dengesi: 20 mm kenarı üzerinden Churchill ve Chu'nun durgun hava h'si o anki sıcaklığında, başta 8,1 W/m²K, ve ε 0,3 ışınım) | 79,5149 °C | 79,5149 °C | 0 K | 0 % | soğumanın ±%1'i |
 | Kilitli TT motoru 4×AA'da: sargının 130 °C'yi geçip yandığı an (gövde ~14 J/K, havaya ~35 K/W, sargı gövdenin ~45 K üstünde) | ~220 s | 203 s | — | — | 150–600 s |
 | Bardak suyundaki 80 °C'lik çelik blok, 3 s: suyun ve bardağın aldığı ısı / bloğun verdiği (196,8 + 4,4 J / 203,3 J; bardağın ısısı hücrelerinin ortalamasından) | 1 | 0,990 | −0,010 | −1,0 % | 0,97–1,0 |
 | Bardaktaki su sütunu 20 °C'den 80 °C'ye ısınınca, 0,9 s: yüksekliğinin oranı / yoğunlukların oranı (Kell: 998,2 / 971,8) | ×1,0272 | ×1,0289 | +0,0017 | +%6 (artışın) | artışın ±%30'u |
 | 99,5 °C'lik bardak suyuna 600 °C'lik çelik blok, 100 °C oda, 3 s: suyun ısınması + bardak + kaynayanın gizli ısısı (192 + 12,9 + 2087 J) / bloğun verdiği (2291 J); su 99,997 °C'de, 0,537 g kaynadı | 1 | 1,0004 | +0,0004 | +0,04 % | 0,95–1,002 |
-| 10 Ω 2 W direnç (2 g) 4×AA'da, durgun hava, 600 s: parçanın sıcaklığı, 25 °C + P·R_th (veri sayfası 42,5 K/W); dünyadaki gövdesi 146,4 °C | 146,3 °C | 146,4 °C | +0,1 K | +0,1 % (artışın) | −5 / +3 % |
-| Aynı direnç güçsüz, 80 °C'lik çelik bloğa vidalı, 60 s: parçanın sıcaklığı / dünyadaki gövdesininki | 48,45 °C | 48,44 °C | −0,01 K | — | ±0,5 K |
-| Aynı direnç 4 m/s rüzgârda, 240 s: sıcaklık artışı / durgun havadaki P·R_th (64,6 K / 124,3 K); 15 × 5 mm gövdesi durgun havada 1/R_th'nin beşte birini yüzeyinden atar, 4 m/s'de yüzeyi h 16,5 → 88 W/m²K (Hilpert) | ~0,54 | 0,52 | −0,02 | — | 0,35–0,8 |
-| Aynı direnç, 1S LiPo'daki 8520 motorun 55 mm pervanesinin akışında, 60 s: direncin üstündeki hava (disk teorisi v_i…2·v_i) / sıcaklık artışı, aynı hızda rüzgârdakine göre | v_i 5,57…11,1 m/s; 1 | 9,10 m/s; 39,12 / 39,17 K | — | −0,1 % | v_i…2·v_i; ±3 % (durgun hava 51,73 K) |
+| 10 Ω 2 W direnç (kendi 15 × 5 mm'lik, 2 g'lık gövdesi) 4×AA'da, durgun hava, 600 s: parçanın sıcaklığı, 25 °C + P·R_th (veri sayfası 42,5 K/W); dünyadaki gövdesi 147,9 °C | 148,2 °C | 147,9 °C | −0,3 K | −0,2 % (artışın) | −5 / +3 % |
+| Aynı direnç güçsüz, 80 °C'lik çelik bloğa vidalı, 60 s: parçanın sıcaklığı / dünyadaki gövdesininki (15 × 5 mm'lik yüzü bloğun ısısını yavaş alır) | 28,95 °C | 28,94 °C | −0,01 K | — | ±0,5 K |
+| Aynı direnç 4 m/s rüzgârda, 240 s: sıcaklık artışı / durgun havadaki P·R_th (55,9 K / 125,1 K); gövdesi durgun havada 1/R_th'nin üçte birini yüzeyinden atar (Churchill ve Chu, 350 mm² üzerinde ışınımla 14 W/m²K), kalanını bacakları; 4 m/s'de yüzeyin h'si 94 W/m²K (Churchill ve Bernstein) | 0,46 | 0,45 | −0,01 | — | 0,35–0,8 |
+| Yer tutucu kutulu 10 Ω 2 W direnç, 1S LiPo'daki 8520 motorun 55 mm pervanesinin akışında, 60 s: direncin üstündeki hava (disk teorisi v_i…2·v_i) / sıcaklık artışı, aynı hızda rüzgârdakine göre | v_i 5,78…11,6 m/s; 1 | 9,45 m/s; 17,83 / 17,87 K | — | −0,2 % | v_i…2·v_i; ±3 % (durgun hava 51,77 K) |
 | 2 Ω'a bağlı 18650 (lityum iyon, 25 °C'de 50 mΩ): direnci 0 °C'de / −10 °C'de / 45 °C'de, 25 °C'dekine göre (lityum iyon hücrelerin DC direnci: yaklaşık ×2, ×3–4 ve ×0,6–0,8) | ~2; 3–4; 0,6–0,8 | 2,21; 3,26; 0,62 | — | — | 1,8–2,6; 3,0–4,0; 0,55–0,8 |
 | −10 °C'lik odada 7 A çeken 3 Ah'lik lityum iyon hücre, 5 dk: kendi ısınması / direncinin önceye oranı | ısınır; düşer | +15,2 K; 0,57 | — | — | > 5 K; < 0,8 |
 | Aynı hücre, yükünün %15'i kalmış, 10 Ω'a: 25 °C'de / −10 °C'de (orada yükünün %82'sini verir, son %18'i tutulur) / yeniden 25 °C'ye ısınınca | verir; keser; verir | 3,587 V; 0,000 V; 3,587 V | — | — | > 3,4 V; < 0,1 V; > 3,4 V |
@@ -333,11 +333,11 @@ Blok düşerken hücre 3,3 mm'dir ve akış hâlâ gelişmektedir (cisim ivmelen
 | 900 °C'lik taşla kaynayan suyun üstündeki soğuk çelik kapak, 3 s: gizli ısıdan ısınma / kapağın ortalamasının fazladan ısınması (duyulur ısı da; buharın değdiği yer çok daha sıcak) | 3,29 K | 3,05 K | — | — | ≥ %80'i |
 | Damla kütlesi (Tate, 2π·l_c·σ·0,6/g) / aralığı (Rayleigh–Taylor 2π√2·l_c), su | 75 mg / 24 mm | 75 mg / 24 mm | — | — | tanım |
 | Furmidge eşiği, çelikteki su (temas açısı 70° ± 10°): dik duvarda kayan damla / Tate kütlesinden (75 mg) önce aktığı eğim | 7 mg / 12° | 7 mg / 12° | — | — | tanım |
-| 5 °C'lik 60 mm çelik blok, 25 °C ve %60 oda, 10 s: çiyin gizli ısısı / kuru odadaki eşine göre fazladan ısınması | eşit | 36,40 / 36,34 J | −0,06 J | −0,2 % | ±10 % |
-| Aynı blok 40 °C'ye ısıtılınca 5 s'de kuruyan çiy (10 µm'lik filmin zaman sabiti ~28 s) | %16 | %16 | — | — | ≥ %10 |
+| 5 °C'lik 60 mm çelik blok, 25 °C ve %60 oda, 10 s: çiyin gizli ısısı / kuru odadaki eşine göre fazladan ısınması (6,9 mg çiy) | eşit | 17,48 / 17,41 J | −0,07 J | −0,4 % | ±10 % |
+| Aynı blok 40 °C'ye ısıtılınca 5 s'de kuruyan çiy (durgun havanın ~4,6 W/m²K'si altında 10 µm'lik filmin zaman sabiti ~64 s) | %7,5 | %7,4 | −%0,1 | — | ≥ %5 |
 | Çiy noktası, 25 °C ve %60 oda (Magnus–Sonntag: a = 17,62, b = 243,12 °C); 0,3 K altındaki blok çiy alır, 0,3 K üstündeki almaz | 16,693 °C | 16,713 °C | +0,020 K | — | ±0,05 K |
-| 5 °C'lik aynı bloğun ilk çiy hızı (ısı-kütle benzeşimi, havaya açık beş yüzü, aynı kısmi basınç) | 1,445 mg/s | 1,445 mg/s | 0 | 0 % | ±%5 |
-| Kapaklı bardak, her şey 40 °C, oda %50, 30 s: iç havanın tuttuğu buhar / tutabileceği; buharlaşma hızı / açık bardağınki | doyuma yaklaşır | %79 (5,74 / 7,23 mg); 73,7 / 484,3 µg/s | — | — | ≥ %75; ≤ %20 |
+| 5 °C'lik aynı bloğun ilk çiy hızı (ısı-kütle benzeşimi, havaya açık beş yüzü, aynı kısmi basınç, 60 mm'lik blok üzerinde Churchill ve Chu'nun durgun hava h'si) | 0,693 mg/s | 0,693 mg/s | 0 | 0 % | ±%5 |
+| Kapaklı bardak, her şey 40 °C, oda %50, 30 s: iç havanın tuttuğu buhar / tutabileceği; buharlaşma hızı / açık bardağınki | doyuma yaklaşır | %79 (5,71 / 7,23 mg); 76,0 / 484,3 µg/s | — | — | ≥ %75; ≤ %20 |
 | 60 °C su, 10 °C kapak, 6 s: suyun her adımdaki toplamı (bardak, buhar, sis, film, damlayan, odaya karışan, kuruyan, bekleyen) | sabit | 0,0000 µg sapma | 0 | 0 | 10⁻⁶ mg |
 | 25° eğik soğuk çelik kapak, 900 °C'lik blokla kaynayan su, 8 s: kapakta yoğuşanın alt kenara akan ya da oradan damlayan payı (bardağın soğuk duvarı da buğulanır) | çoğu | %90 | — | — | ≥ %60 |
 | Kaynayan su ve soğuk kapak, 600 °C'lik ısıtan blok milyarda bir kelvin farklı beş koşu: 3 s'de / 12 s'de yoğuşan (parçacıklar başka yoldan gider, toplam aynı kalır) | aynı | 0,111–0,114 / 0,272–0,274 g | — | ±1 % | ±15 % |

@@ -61,10 +61,10 @@ namespace RobotTwin.CoreSim.Tests
             }
 
             Assert.True(Math.Abs(f.T.Sum() - last) < 0.01 * f.Count, "it has settled");
-            // the model's own h: still air's 10.45 W/m²K and the radiation of the rod's surface at its mean temperature
+            // still air over the 3 mm rod (Churchill and Chu at its mean temperature) and the radiation of its surface
             var mat = p.MaterialOf(rod.Id)!;
             double tm = f.Mean() + 273.15, ta = 20 + 273.15;
-            double h = 10.45 + mat.Emissivity * 5.670374419e-8 * (tm * tm + ta * ta) * (tm + ta);
+            double h = ConvectionReference.StillAir(t, f.Mean(), 20) + mat.Emissivity * 5.670374419e-8 * (tm * tm + ta * ta) * (tm + ta);
             double perimeter = 4 * t, area = t * t, m = Math.Sqrt(h * perimeter / (mat.Conductivity * area)), lc = L + area / perimeter;
             double x0 = f.Grid.Centre(0).X - f.Grid.Min.X, theta0 = f.T[0] - 20;
             _out.WriteLine($"{f.Grid.Nx} cells along, h {h:F2} W/m²K, m {m:F2} /m, base cell {f.T[0]:F2} °C, tip {f.T[^1]:F2} °C");

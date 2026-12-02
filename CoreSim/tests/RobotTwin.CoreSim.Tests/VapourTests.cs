@@ -409,9 +409,10 @@ namespace RobotTwin.CoreSim.Tests
                 cold.Advance(1e-3, null);
             }
 
-            // the analogy over its five faces in the air (not the one on the floor), with the still air's h the model cools it by
-            const double hc = 10.45, side = 0.06;
-            double ts = cold.TemperatureOf(block.Id);
+            // the analogy over its five faces in the air (not the one on the floor), with the still air's h over the 60 mm block
+            // (Churchill and Chu at its temperature)
+            const double side = 0.06;
+            double ts = cold.TemperatureOf(block.Id), hc = ConvectionReference.StillAir(side, ts, room, rh);
             double rho = RobotTwin.CoreSim.Sdk.Atmosphere.Density(room, 101325, rh);
             double alpha = (0.0241 + 7.6e-5 * ts) / (rho * 1006);
             double hm = hc / (rho * 1006 * Math.Pow(alpha / LiquidKind.Water.VapourDiffusivity, 2.0 / 3));
@@ -445,8 +446,9 @@ namespace RobotTwin.CoreSim.Tests
             WorldPhysics.LiquidItem? made = null;
             double lowest = double.NaN;
             // A drop of Tate's mass (75 mg for l_c) can hang from the plate's 10 mm bottom edge (one of 5 mm contact radius
-            // needs ~140 mg): the next one there takes both down. Run until water reaches the floor (or 4 minutes).
-            for (int i = 1; i <= 240000 && double.IsNaN(floor); i++)
+            // needs ~140 mg): the next one there takes both down. Run until water reaches the floor (or 10 minutes; still air
+            // over the 200 mm plate is ~5 W/m²K, and its dew comes at half the rate the old fixed 10.45 W/m²K gave).
+            for (int i = 1; i <= 600000 && double.IsNaN(floor); i++)
             {
                 p.Advance(1e-3, null);
                 if (double.IsNaN(first) && p.Liquids.Count > 0) first = i * 1e-3;
@@ -477,7 +479,7 @@ namespace RobotTwin.CoreSim.Tests
             for (int i = 0; i < 5000; i++) p.Advance(1e-3, null);
             double after = p.Condensate.Sum(d => d.Kg);
             _out.WriteLine($"dew {before * 1e6:F2} mg at 5 °C; warmed to 40 °C, 5 s later {after * 1e6:F2} mg (dried {p.CondensateDried * 1e6:F2} mg)");
-            Assert.True(p.CondensateDried > 0.1 * before, "it dries (a 10 µm film of dew at 40 °C has a time constant of ~28 s: 16 % in 5 s)");
+            Assert.True(p.CondensateDried > 0.05 * before, "it dries (a 10 µm film of dew at 40 °C under still air's ~4.6 W/m²K has a time constant of ~64 s: 7.5 % in 5 s)");
             Assert.InRange(after, before - p.CondensateDried - 1e-12, before - p.CondensateDried + 1e-12);
         }
 

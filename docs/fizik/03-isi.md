@@ -20,9 +20,15 @@ Ağ 50 ms adımla ilerler. Işınım doğrusallaştırılır: $`h_r = \varepsilo
 
 ## Taşınım: gerçek hava hızıyla
 
+Bir katının taşınım katsayısı boyutundan, sıcaklığından ve üstünden geçen havanın hızından gelir; havanın etrafından aktığı boyutu, yani orta boyutu $`D`$ üzerinden (çubuğun ya da direncin çapı, küpün kenarı, kartın genişliği). Doğal taşınım Churchill ve Chu'nun, zorlanmış taşınım Churchill ve Bernstein'ın bağıntısıyla hesaplanır; ikisi $`\text{Nu} = (\text{Nu}_n^3 + \text{Nu}_f^3)^{1/3}`$ olarak birleşir:
+
 ```math
-h_c = \max\left(6,\; 10{,}45 - v + 10\sqrt{v}\right)\ \text{W/m²K}
+\text{Nu}_n = \left[0{,}6 + \frac{0{,}387\,\text{Ra}^{1/6}}{\left[1 + (0{,}559/\text{Pr})^{9/16}\right]^{8/27}}\right]^2, \qquad
+\text{Nu}_f = 0{,}3 + \frac{0{,}62\,\text{Re}^{1/2}\,\text{Pr}^{1/3}}{\left[1 + (0{,}4/\text{Pr})^{2/3}\right]^{1/4}}\left[1 + \left(\frac{\text{Re}}{282000}\right)^{5/8}\right]^{4/5}, \qquad
+h_c = \frac{\text{Nu}\,k}{D}
 ```
+
+Havanın özellikleri film sıcaklığında alınır; $`h_c`$ 2 W/m²K'nin altına inmez, çünkü odanın havası hiç tam durgun değildir. Durgun havada havadan 20 K farklı 60 mm'lik blok 5,0 W/m²K, 10 K sıcak bir kart 4,2, 50 K sıcak 3 mm'lik çubuk 15, 120 K sıcak 2 W'lık direncin 5 mm'lik gövdesi 14 alır; 4 m/s'de direnç 94 alır. Eskiden parçanın boyutu ve sıcaklığı ne olursa olsun $`\max(6, 10{,}45 - v + 10\sqrt v)`$ idi (insan için bir rüzgâr soğuğu formülü); küçük sıcak parçalar rüzgârda az, büyükler durgun havada fazla soğuyordu.
 
 Buradaki $`v`$ parçanın üstünden geçen gerçek hava hızıdır: gövdenin havaya göre hızı (rüzgâr dahil), üstündeki pervanenin itme akışı ve kendi dönen yüzeyi (dış rotorlu motorun çanı). Pervane akışı, disk teorisinden indüklenen hız $`v_i`$ ile, diskten $`d`$ uzaklıkta:
 
@@ -30,7 +36,7 @@ Buradaki $`v`$ parçanın üstünden geçen gerçek hava hızıdır: gövdenin h
 v_\text{akış} = v_i\left(1 + \frac{d}{\sqrt{d^2 + r^2}}\right)
 ```
 
-Bir fan da böyle çalışır: devreden beslenen bir motorun döndürdüğü pervane, akışındaki bir direnci ya da kartı rüzgârla aynı yoldan soğutur. 1S LiPo'daki 8520 motorun 55 mm pervanesi (24 000 dev/dk, 18 gf) yanındaki 10 Ω 2 W direncin üstüne 9,1 m/s hava gönderir; direnç bir dakikada durgun havadaki 52 K yerine 39 K ısınır, 9,1 m/s'lik bir rüzgârda da 39 K.
+Bir fan da böyle çalışır: devreden beslenen bir motorun döndürdüğü pervane, akışındaki bir direnci ya da kartı rüzgârla aynı yoldan soğutur. 1S LiPo'daki 8520 motorun 55 mm pervanesi (24 000 dev/dk, 18 gf) yanındaki 10 Ω 2 W direncin (yer tutucu kutulu) üstüne 9,5 m/s hava gönderir; direnç bir dakikada durgun havadaki 52 K yerine 18 K ısınır, 9,5 m/s'lik bir rüzgârda da 18 K.
 
 ## Motor: ısının gerçek yolu
 
@@ -57,7 +63,7 @@ Sürtünen ve çarpışan yüzeyler de ısınır. Bir temasın hareketten aldı�
 
 ## Devre parçaları
 
-Bir devre parçasının kendi sıcaklığı dünyanın ısı ağındadır: ortamı, gövdesinin düğümüdür (ya da üstünde durduğu kartın). Veri sayfasındaki $`R_{th}`$, parça ile o düğüm arasında bölünür. Gövdenin yüzeyi durgun havada taşınım ve ışınımla ne atıyorsa atar; $`1/R_{th}`$'ye eksik kalanı bacakları, kartı, bağlantısı taşır ve bunlar havadan bağımsızdır. Bir rüzgâr, pervane akışı ya da sıvı yalnız yüzeyi ek olarak soğutur. 2 W'lık bir direncin sıcaklık artışı 4 m/s rüzgârda durgun havadakinin 0,52'sine iner; $`1/R_{th}`$'nin beşte birini yüzeyinden atan gerçek 15 × 5 mm'lik bir gövde, yüzeyinin $`h`$'si 16,5'ten 88 W/m²K'e çıkınca (Hilpert bağıntısı) 0,54 verir.
+Bir devre parçasının kendi sıcaklığı dünyanın ısı ağındadır: ortamı, gövdesinin düğümüdür (ya da üstünde durduğu kartın). Veri sayfasındaki $`R_{th}`$, parça ile o düğüm arasında bölünür. Gövdenin yüzeyi durgun havada taşınım ve ışınımla ne atıyorsa atar; $`1/R_{th}`$'ye eksik kalanı bacakları, kartı, bağlantısı taşır ve bunlar havadan bağımsızdır. Bir rüzgâr, pervane akışı ya da sıvı yalnız yüzeyi ek olarak soğutur. 2 W'lık bir direncin kendi 15 × 5 mm'lik gövdesi durgun havada $`1/R_{th}`$'nin üçte birini yüzeyinden atar (ışınımla 14 W/m²K), kalanını bacakları; 4 m/s rüzgârda yüzeyinin $`h`$'si 94 W/m²K olur ve sıcaklık artışı durgun havadakinin 0,45'ine iner.
 
 Şekli bilinmeyen bir parçanın gövdesi yer tutucu bir kutudur (30 × 20 × 12 mm, 10 g). Bu kutu parçanın kendisi değildir: yüzeyi durgun havada veri sayfasının $`1/R_{th}`$'sinden fazlasını atamaz (rüzgâr bunu orantılı artırır), ısı kapasitesi de parçanın veri sayfasındaki ısı kapasitesidir (parçaya bir kütle verilmişse onunkidir). Böylece eleman ile gövdesi aynı sıcaklığı okur: 9 V pildeki ¼ W'lık 470 Ω direnç (0,19 W, 340 K/W) 90,2 °C'ye ısınır, dünyadaki gövdesi de. Kutu eskiden yüzeyinden on iki kat fazla ısı atıyor ve elli kat fazla ısı tutuyordu: eleman 87 °C okurken gövdesi 27 °C'de kalıyordu.
 
@@ -109,6 +115,6 @@ Modelin doğruluğu aşağıdaki aralıkta ölçülmüştür; her sayının test
 | --- | --- | --- | --- |
 | Canlı ısı ağı | Parça bir ya da birkaç düğüm; malzemesi ve biçimi isteyen parça kendi katısı üstünde bir hücre ızgarası (en çok 128 hücre); 50 ms adım, geri Euler (koşulsuz kararlı) | Dişli motorda sargının ısısı, sıcaklık artışı ile havaya geçenin toplamına 10⁻⁶ J içinde eşit; bloğa tutturulan alüminyum çubuğun her hücresi kanat profiline 0,002 içinde | Devre parçasının, motorun, pilin ve esnek gövdenin içindeki sıcaklık dağılımı (sıcak nokta: ısıl analiz); bir hücreden küçük ayrıntılar; 50 ms'den kısa ısıl olaylar (yanan direnç gibi hızlı olayları elemanın kendi ısıl modeli izler) |
 | Isıl analiz | Parçanın içinde sonlu hacim ağı | 1B geçici iletim Fourier serisinden en çok 0,0174 K (80 K'lik adımda); ısıtılan plakanın denge sıcaklığı enerji dengesinden %0,005 | Ağ hücresinden küçük ayrıntılar |
-| Taşınım | $`h_c = \max(6,\ 10{,}45 - v + 10\sqrt{v})`$, gerçek hava hızıyla | — | Yüzeyin yönüne ve şekline bağlı taşınım (dikey plaka, iç kanal), sınır tabakanın ayrıntısı |
+| Taşınım | Parçanın orta boyutu üzerinden Churchill ve Chu (doğal) ile Churchill ve Bernstein (zorlanmış), gerçek hava hızıyla | — | Yüzeyin yönüne ve şekline bağlı taşınım (dikey plaka, iç kanal), sınır tabakanın ayrıntısı |
 | Işınım | Gri cisim, ortama, doğrusallaştırılmış | — | Parçaların birbirine ışınımı (görüş faktörü), güneş ışınımı |
 | Malzeme | Camsı geçiş ve erime eşikleri, ısıl gerilme (FEM) | — | Sürünme (creep), ısıl yorulma, yanma kimyası |
