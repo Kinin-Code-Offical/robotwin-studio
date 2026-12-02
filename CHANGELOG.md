@@ -48,6 +48,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `energy.balance`'s `unaccounted_share` is read against at least 10 mJ: a world where next to nothing moves (the containers at rest, 16 mJ in 10 s) read a millijoule as 6 %.
 - `world.load`'s `environment` takes every world setting an experiment can vary (air_density, wind_x … in snake_case or as named, AirDensity): they were left out silently before, and the strict field check of 4a27e603 then refused AirDensity, which a test used.
 - What the energy ledger found: a source's power counted as heat in its own part (a board's USB supply warmed the board by all the board drew, 0.28 W on an Arduino; a bench supply by all it gave); an ESP32's own 0.26 W and a WS2812's draw now heat their boards; a stepper driver draws its switches' R_on·i² from its motor supply (0.55 W more holding at 0.7 A; it came from nowhere) and it and its motor report their losses (PLOSS), so they heat their parts; a linear regulator reports the quiescent draw its circuit takes (V_in²·I_q/12 V, not V_in·I_q); a servo heats by what it draws less what its horn does (it was a fixed 85 %); a joint's bearing heat is all its friction (its own, its gears' mesh, its bearing's) as the solver took it over the heat step, not the bearing's friction × the speed at its end; rolling resistance and spin friction heat the contact.
 - A mistyped `environment` field (`ambient` for `ambient_c`) was left out and the world ran at its own value; it is refused with the likely field.

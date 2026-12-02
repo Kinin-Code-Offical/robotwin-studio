@@ -1487,7 +1487,8 @@ namespace RobotTwin.CoreSim.Automation
             return new JsonObject
             {
                 ["accounts"] = accounts, ["flows"] = flows, ["sites"] = sites, ["total_flow_j"] = J.N(total),
-                ["unaccounted_share"] = J.N(total > 0 ? worst / total : 0),
+                // a world where next to nothing moves (a box at rest: 16 mJ) reads its millijoule as a share of at least 10 mJ
+                ["unaccounted_share"] = J.N(worst / Math.Max(total, 0.01)),
                 ["muted"] = J.Strs(ledger.Muted.Select(s => EnergySiteEnglish.TryGetValue(s, out var en) ? en : s))
             };
         }
