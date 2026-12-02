@@ -3185,9 +3185,11 @@ asamalar:
     ayrinti: Parçacık duvarı aşamıyor, su bardakta kalıyor (testli). Parçacıktan (canlıda 3–4 mm) dar açıklıkta akış yok; delikten akış (Torricelli) testi yok.
     alan: Sıvı ve ısı
     oncelik: P2
-    durum: kismen
+    durum: bitti
+    tarih: 2026-12-02
     dis: '4.7'
     kanit: 07-sivilar.md:33, :163; LiquidTests.cs:228-283
+    not: '2 Aralık, bitti (Side chat): delikten boşalma testli (OrificeTests). Tank tabanındaki 16 mm''lik yarıktan su √h = √h₀ − Cd·A·√(2g)/(2·A_tank)·t ile boşalıyor; parçacıklar yarık boyunca 4 parçacıkla Cd 0,533, 5,3 ile 0,554, 8 ile 0,572 veriyor ve inceldikçe 0,616''ya gidiyor (keskin kenarlı deliğin 0,61''i): eksik çözünürlüğün, birinci dereceden. Parçacıktan dar aralık (4 mm parçacığın altında 3 mm) suyu tutuyor: 0,5 s''de 4200''ün 0''ı dışarıda; sıvı kendi aralığında çözülür, ondan ince çatlaktan sızıntı görülmez (sıvılar sayfasında yazılı sınır). Kap geçirimsizliği zaten testli (bardaktaki su).'
   - id: d4-8
     baslik: Dalga, sıçrama ve damlacıkların iyileştirilmesi
     ayrinti: Baraj yıkılması deneyin %3–8 önünde, uçan parçacıklar damla çiziliyor. Parçacıktan ince film, küçük damla salınımı ve hava kabarcığı yok.
