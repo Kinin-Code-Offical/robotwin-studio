@@ -120,6 +120,17 @@ namespace RobotTwin.CoreSim.Automation
         /// each combination's measured mean beside it with the difference, as a share of it.
         /// </summary>
         public double? Theory { get; set; }
+
+        /// <summary>
+        /// [olcum-grafigi] A measurement graph in place of <see cref="Source"/> and <see cref="Reduce"/>: its channels sampled
+        /// through the run, its criterion node's value the metric's; its acceptance the criterion node's when
+        /// <see cref="Accept"/> is empty. The node editor's file, the headless runner's and the API's are this one.
+        /// </summary>
+        public MeasureGraph? Graph { get; set; }
+
+        /// <summary>[olcum-grafigi] The graph's criterion node, the one whose value the metric is.</summary>
+        [JsonIgnore]
+        public MeasureNode? GraphCriterion => Graph?.Nodes.FirstOrDefault(n => n.Kind == "criterion");
     }
 
     /// <summary>[experiment-accept] A metric's acceptance criterion: the range a run's value must fall in.</summary>
@@ -192,6 +203,9 @@ namespace RobotTwin.CoreSim.Automation
 
             /// <summary>[experiment-accept] What it missed: "top speed 2.31 (≤ 2)", one per metric, "; " between.</summary>
             public string Missed { get; internal set; } = "";
+
+            /// <summary>[olcum-grafigi] What its graphs' trace nodes drew: each trace's name and samples.</summary>
+            public List<(string Name, MeasureSeries Series)> Traces { get; } = new List<(string, MeasureSeries)>();
         }
 
         /// <summary>A metric over one combination's runs: count, mean, sample standard deviation, 95 % confidence half-width.</summary>
@@ -311,7 +325,21 @@ namespace RobotTwin.CoreSim.Automation
             W("report.md", Markdown(worldTitle));
             W("experiment.json", Spec.ToJson());
             W("junit.xml", JUnit(worldTitle));
+            if (Runs.Any(r => r.Traces.Count > 0)) W("traces.csv", TracesCsv());
             return files;
+        }
+
+        /// <summary>[olcum-grafigi] Every run's traces in one long table: combination, seed, trace, t (s), value.</summary>
+        public string TracesCsv()
+        {
+            var inv = CultureInfo.InvariantCulture;
+            var sb = new StringBuilder("combination,seed,trace,t,value\n");
+            foreach (var r in Runs)
+            foreach (var (name, series) in r.Traces)
+                for (int i = 0; i < series.Count; i++)
+                    sb.Append(r.Combination + 1).Append(',').Append(r.Seed).Append(",\"").Append(name.Replace("\"", "\"\"")).Append("\",")
+                      .Append(series.T[i].ToString("R", inv)).Append(',').Append(series.V[i].ToString("R", inv)).Append('\n');
+            return sb.ToString();
         }
 
         /// <summary>[api-rapor] The measured mean's difference from the metric's theory, as a share of it (NaN without one).</summary>
@@ -476,6 +504,9 @@ namespace RobotTwin.CoreSim.Automation
             // its reason only in runs.csv (H10 of the 0.8.0 review)
             var problems = Validate(spec, world);
             if (problems.Count > 0) throw new ExperimentSpecException(problems);
+            // [olcum-grafigi] a graph's criterion node judges when the metric itself does not say
+            foreach (var m in spec.Metrics)
+                if (string.IsNullOrWhiteSpace(m.Accept) && m.GraphCriterion?.Param("accept") is { Length: > 0 } accept) m.Accept = accept;
             var result = new ExperimentResult { Spec = spec, Started = DateTime.Now };
             spec.MadeWith = BuildInfo.Line;   // [d12-9] saved with the results (experiment.json, report.md)
             var watch = System.Diagnostics.Stopwatch.StartNew();
@@ -499,7 +530,10 @@ namespace RobotTwin.CoreSim.Automation
                     {
                         var w = WorldDocument.FromJson(json);
                         for (int f = 0; f < spec.Factors.Count; f++) Apply(w, spec.Factors[f].Target, combos[c][f]);
-                        run.Values = Measure(w, spec, run.Seed, cancel);
+                        var graphs = new List<MeasureResult?>();
+                        run.Values = Measure(w, spec, run.Seed, cancel, graphs);
+                        foreach (var g in graphs)
+                            if (g != null) run.Traces.AddRange(g.Traces.Select(x => (x.Name, x.Series)));
                     }
                     catch (Exception ex) when (ex is not OperationCanceledException)
                     {
@@ -606,6 +640,15 @@ namespace RobotTwin.CoreSim.Automation
             foreach (var m in spec.Metrics)
             {
                 string label = string.IsNullOrWhiteSpace(m.Name) ? m.Source : m.Name;
+                if (m.Graph != null)
+                {
+                    // [olcum-grafigi] the graph's own problems, and the one criterion node whose value the metric is
+                    problems.AddRange(m.Graph.Problems().Select(p => $"Ölçüt '{label}': " + p));
+                    int ends = m.Graph.Nodes.Count(n => n.Kind == "criterion");
+                    if (ends != 1) problems.Add($"Ölçüt '{label}': ölçüm grafiğinde tek bir Ölçüt düğümü olmalı ({ends} var).");
+                    continue;
+                }
+
                 if (m.Theory is double th && (double.IsNaN(th) || double.IsInfinity(th))) problems.Add($"Ölçüt '{label}': teorik değer bir sayı olmalı.");
                 if (!IsReduction(m.Reduce, out string? why))
                     problems.Add($"Ölçüt '{label}': " + (why ?? $"'{m.Reduce}' bir indirgeme değil: final, mean, min, max, rms, range, period ya da time ≤ seviye."));
@@ -629,7 +672,9 @@ namespace RobotTwin.CoreSim.Automation
                     var w = WorldDocument.FromJson(json);
                     for (int f = 0; f < spec.Factors.Count; f++) Apply(w, spec.Factors[f].Target, spec.Factors[f].Levels()[0]);
                     using var runner = new WorldRunner(w, new RunnerOptions { Seed = spec.Seed, Firmware = false });
-                    foreach (var m in spec.Metrics)
+                    foreach (var m in spec.Metrics.SelectMany(m => m.Graph != null
+                                 ? m.Graph.Sources().Select(src => new ExperimentMetric { Name = m.Name, Source = src })
+                                 : new[] { m }))
                     {
                         try
                         {
@@ -748,7 +793,26 @@ namespace RobotTwin.CoreSim.Automation
             return passes >= 2 ? (last - first) / (passes - 1) : double.NaN;
         }
 
-        internal static double[] Measure(WorldDocument w, ExperimentSpec spec, int seed, CancellationToken cancel)
+        /// <summary>
+        /// [olcum-grafigi] One run of the experiment's first combination (its first seed) measured through
+        /// <paramref name="graph"/>: every node's value, for the node editor's "Dene" to show on its links.
+        /// </summary>
+        public static MeasureResult Trial(WorldDocument world, ExperimentSpec spec, MeasureGraph graph, CancellationToken cancel = default)
+        {
+            var problems = graph.Problems();
+            if (problems.Count > 0) throw new ArgumentException(string.Join("\n", problems));
+            var one = ExperimentSpec.FromJson(spec.ToJson());
+            one.Metrics.Clear();
+            one.Metrics.Add(new ExperimentMetric { Name = "deneme", Graph = graph });
+            var w = WorldDocument.FromJson(world.ToJson());
+            foreach (var f in one.Factors)
+                if (f.Levels().Count > 0) Apply(w, f.Target, f.Levels()[0]);
+            var results = new List<MeasureResult?>();
+            Measure(w, one, one.Seed, cancel, results);
+            return results[0]!;
+        }
+
+        internal static double[] Measure(WorldDocument w, ExperimentSpec spec, int seed, CancellationToken cancel, List<MeasureResult?>? graphs = null)
         {
             var options = new RunnerOptions { Seed = seed, Firmware = spec.Firmware, Esp32Builder = Esp32Builder, Rp2040Builder = Rp2040Builder };
             if (spec.Tolerances)
@@ -759,10 +823,25 @@ namespace RobotTwin.CoreSim.Automation
             }
 
             using var runner = new WorldRunner(w, options);
-            var probes = spec.Metrics.Select(m => ProbeOf(runner, w, m)).ToList();
+            var probes = spec.Metrics.Select(m => m.Graph != null ? new Probe() : ProbeOf(runner, w, m)).ToList();
+            // [olcum-grafigi] each graph channel's source recorded whole (its times and values), once however many graphs read it
+            var recorded = new Dictionary<string, (Probe Probe, List<double> T, List<double> V)>(StringComparer.Ordinal);
+            foreach (var src in spec.Metrics.Where(m => m.Graph != null).SelectMany(m => m.Graph!.Sources()))
+                if (!recorded.ContainsKey(src)) recorded[src] = (ProbeOf(runner, w, new ExperimentMetric { Source = src }), new List<double>(), new List<double>());
             double dt = Math.Max(1e-4, spec.SampleInterval);
             void Sample()
             {
+                foreach (var (p, ts, vs) in recorded.Values)
+                {
+                    double v = p.Read();
+                    if (p.IsDistance) v = p.Distance;
+                    if (double.IsNaN(v)) continue;
+                    double at = p.Physical ? runner.Time - runner.StateLag : runner.Time;
+                    if (ts.Count > 0 && at <= ts[ts.Count - 1] + 1e-12) continue;
+                    ts.Add(at);
+                    vs.Add(v);
+                }
+
                 foreach (var p in probes)
                 {
                     double v = p.Read();
@@ -808,7 +887,17 @@ namespace RobotTwin.CoreSim.Automation
             if (runner.Physics?.Plcs.FirstOrDefault(p => p.Program?.Fault != null) is { } stopped)
                 throw new InvalidOperationException($"{stopped.Object.Name}: PLC STOP: {stopped.Program!.Fault}");
 
-            return probes.Select(p => p.Count == 0 ? double.NaN : p.Until != null ? p.Crossed : p.Swing != null ? Period(p.Swing) : p.Reduce switch
+            MeasureSeries? Channel(string src) => recorded.TryGetValue(src, out var r) ? new MeasureSeries(r.T.ToArray(), r.V.ToArray()) : null;
+            double Graphed(MeasureGraph graph)
+            {
+                var r = graph.Evaluate(Channel);
+                graphs?.Add(r);
+                return r.Criteria.Select(c => c.Value).DefaultIfEmpty(double.NaN).First();
+            }
+
+            return probes.Select((p, i) => spec.Metrics[i].Graph is { } graph
+                ? Graphed(graph)
+                : p.Count == 0 ? double.NaN : p.Until != null ? p.Crossed : p.Swing != null ? Period(p.Swing) : p.Reduce switch
             {
                 "mean" or "ortalama" => p.Sum / p.Count,
                 "min" or "en az" => p.Min,

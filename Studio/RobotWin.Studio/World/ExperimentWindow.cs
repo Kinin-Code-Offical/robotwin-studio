@@ -233,21 +233,78 @@ namespace RobotWin.Studio.World
             var name = new TextBox { Text = m.Name, Margin = new Thickness(8, 0, 8, 0), ToolTip = "Ölçütün adı (boş: kaynağı)" };
             var remove = new Button { Content = "Kaldır", Style = R<Style>("Btn.Ghost"), Padding = new Thickness(8, 2, 8, 2) };
             remove.Click += (_, _) => _metrics.Children.Remove(row);
+            // [olcum-grafigi] the metric measured through a node graph instead of a source and a reduction
+            MeasureGraph? graph = m.Graph?.Copy();
+            var graphButton = new Button { Style = R<Style>("Btn.Ghost"), Padding = new Thickness(8, 2, 8, 2), Margin = new Thickness(0, 0, 6, 0),
+                ToolTip = "Ölçüm grafiği: kanalı süzgeç, türev, integral, eşik, RMS, FFT … üzerinden ölçüte götürür" };
+            var graphNote = new TextBlock { VerticalAlignment = VerticalAlignment.Center, Width = 300, Style = R<Style>("Text.Caption") };
+            void ShowGraph()
+            {
+                bool on = graph != null;
+                graphButton.Content = on ? "Grafiği düzenle…" : "Grafik…";
+                source.Visibility = reduce.Visibility = on ? Visibility.Collapsed : Visibility.Visible;
+                graphNote.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+                if (graph != null)
+                    graphNote.Text = Shell.Lang.T("Ölçüm grafiği") + " · " + string.Join(" → ", graph.Nodes.Where(x => x.Kind == "channel").Select(x => x.Param("source")).Take(2));
+            }
+
+            graphButton.Click += (_, _) =>
+            {
+                var start = graph ?? StarterGraph((source.Text ?? "").Trim(), reduce.SelectedItem as string ?? "final", accept.Text.Trim(), name.Text.Trim());
+                var editor = OpenGraph(start, string.IsNullOrWhiteSpace(name.Text) ? (source.Text ?? "") : name.Text.Trim());
+                if (editor.ShowDialog() == true)
+                {
+                    graph = editor.Graph;
+                    if (graph.Nodes.FirstOrDefault(x => x.Kind == "criterion")?.Param("accept") is { Length: > 0 } a) accept.Text = a;
+                    ShowGraph();
+                }
+            };
+            ShowGraph();
             DockPanel.SetDock(source, Dock.Left);
             DockPanel.SetDock(reduce, Dock.Left);
+            DockPanel.SetDock(graphNote, Dock.Left);
             DockPanel.SetDock(accept, Dock.Left);
             DockPanel.SetDock(remove, Dock.Right);
+            DockPanel.SetDock(graphButton, Dock.Right);
             row.Children.Add(source);
             row.Children.Add(reduce);
+            row.Children.Add(graphNote);
             row.Children.Add(accept);
             row.Children.Add(remove);
+            row.Children.Add(graphButton);
             row.Children.Add(name);
             row.Tag = (Func<ExperimentMetric>)(() => new ExperimentMetric
             {
-                Source = (source.Text ?? "").Trim(), Reduce = reduce.SelectedItem as string ?? "final", Name = name.Text.Trim(),
-                Accept = string.IsNullOrWhiteSpace(accept.Text) ? null : accept.Text.Trim()
+                Source = graph != null ? "" : (source.Text ?? "").Trim(), Reduce = reduce.SelectedItem as string ?? "final", Name = name.Text.Trim(),
+                Accept = string.IsNullOrWhiteSpace(accept.Text) ? null : accept.Text.Trim(), Graph = graph?.Copy()
             });
             _metrics.Children.Add(row);
+        }
+
+        /// <summary>[olcum-grafigi] A metric's source and reduction as a graph to start from: channel → reduction → criterion.</summary>
+        private static MeasureGraph StarterGraph(string source, string reduce, string accept, string name)
+        {
+            var g = new MeasureGraph();
+            var ch = g.Add("channel", 0, 0, new Dictionary<string, string> { ["source"] = source });
+            bool simple = new[] { "final", "mean", "min", "max", "rms", "range", "period" }.Contains(reduce);
+            var red = g.Add("reduce", 280, 0, new Dictionary<string, string> { ["how"] = simple ? reduce : "final" });
+            var end = g.Add("criterion", 560, 0, new Dictionary<string, string> { ["name"] = name, ["accept"] = accept });
+            g.Connect(ch.Id, red.Id);
+            g.Connect(red.Id, end.Id);
+            return g;
+        }
+
+        private MeasureGraphWindow OpenGraph(MeasureGraph graph, string title) =>
+            new MeasureGraphWindow(this, graph, _sources, g => ExperimentRunner.Trial(_world, Spec(), g), title);
+
+        /// <summary>[olcum-grafigi] For the picture: the first metric's graph (or one made from it) in the editor, tried once.</summary>
+        internal FrameworkElement? GraphForSnapshot(MeasureGraph graph)
+        {
+            var editor = OpenGraph(graph, "Snapshot");
+            editor.Show();
+            editor.UpdateLayout();
+            editor.TryForSnapshot();
+            return editor.Content as FrameworkElement;
         }
 
         /// <summary>
@@ -297,7 +354,7 @@ namespace RobotWin.Studio.World
                 Firmware = _firmware.IsChecked == true
             };
             spec.Factors.AddRange(_factors.Children.OfType<FrameworkElement>().Select(r => ((Func<ExperimentFactor>)r.Tag)()).Where(f => f.Target.Length > 0));
-            spec.Metrics.AddRange(_metrics.Children.OfType<FrameworkElement>().Select(r => ((Func<ExperimentMetric>)r.Tag)()).Where(m => m.Source.Length > 0));
+            spec.Metrics.AddRange(_metrics.Children.OfType<FrameworkElement>().Select(r => ((Func<ExperimentMetric>)r.Tag)()).Where(m => m.Source.Length > 0 || m.Graph != null));
             return spec;
         }
 

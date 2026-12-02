@@ -2736,9 +2736,9 @@ asamalar:
     ayrinti: Kanal → süzgeç, fark, integral, RMS, FFT, eşik → osiloskop izi, CSV, deney ölçütü, kabul ölçütü. Osiloskobun iki kanallı matematiği ve deneyin tek kanallı ölçütü bu düğüm editöründe birleşir; başsız deney ve AI aynı dosyayı kullanır.
     alan: Deneyler
     oncelik: P2
-    durum: yapilacak
+    durum: bitti
     baglanti: /yol-haritasi/arayuz/#dugum
-    not: '0.11''den taşındı (2 Aralık): başlanmadı; ölçü aletlerinin ortak grafiğiyle (d7-8) birlikte.'
+    not: '0.11''den taşındı (2 Aralık): başlanmadı; ölçü aletlerinin ortak grafiğiyle (d7-8) birlikte. 2 Aralık: yapıldı. Deney ölçütü bir düğüm grafiğiyle ölçülüyor (Automation/MeasureGraph.cs): Kanal; alçak/yüksek geçiren süzgeç, türev, integral, ölçek, mutlak değer, iki kanal (+ − × ÷), eşik; RMS, ortalama, uçlar, son değer, periyot, FFT tepe frekansı/genliği, 0/1 sinyalinin ilk yükselişi/düşüşü, yükseliş sayısı, yüksekte kalma, doluluk; Ölçüt (kabul ölçütüyle) ve İz (traces.csv). Türlü soketler yanlış bağı reddeder, döngü kurulmaz. Ortak düğüm tuvali (Analysis/NodeCanvas.cs, FBD de kullanacak): sürükle-bağla, Shift+A ile arayarak ekleme, Delete, yakınlaştırma; Dene deneyi bir kez çalıştırıp her bağda değeri ve izleri ortak grafikte gösteriyor. Grafik deney dosyasında; başsız çalıştırma ve API aynı dosyayı kullanıyor (MeasureGraphTests: sinüsün RMS''i, FFT''si, süzgeçler; düşen topun yarı yolu 0,319 s, türevden hız ölçülenle aynı; sarkaç 0,913 Hz).'
   - id: plc-fbd
     baslik: PLC'de fonksiyon blok diyagramı (FBD)
     ayrinti: IEC 61131-3'ün grafik dili; bugün Yapısal Metin ve merdiven var. Var olan bloklarla (TON, TOF, TP, CTU, R_TRIG, SR, SEL, LIMIT…) bir düğüm editörü; ağ Yapısal Metne derlenir, çalışırken bağlarda canlı değer.

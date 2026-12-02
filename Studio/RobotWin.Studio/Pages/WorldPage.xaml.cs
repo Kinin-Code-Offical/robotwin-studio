@@ -2577,7 +2577,27 @@ namespace RobotWin.Studio.Pages
             {
                 if (experiment == "run") designer.RunForSnapshot();
                 App.SnapshotTarget = designer.Content as FrameworkElement;
+                // [olcum-grafigi] =graph: a motor's current through a low-pass and RMS to its criterion, and the spectrum's peak
+                if (experiment == "graph" && designer.GraphForSnapshot(SnapshotGraph()) is { } graph) App.SnapshotTarget = graph;
             }
+        }
+
+        /// <summary>[olcum-grafigi] The picture's graph: a swinging body's x, its drift taken off, its swing's frequency judged and drawn.</summary>
+        private RobotTwin.CoreSim.Automation.MeasureGraph SnapshotGraph()
+        {
+            var moving = World?.Objects.Where(o => !o.IsStatic).ToList() ?? new List<WorldObject>();
+            var body = moving.FirstOrDefault(o => o.Shape == "sphere") ?? moving.FirstOrDefault();   // the bob
+            var g = new RobotTwin.CoreSim.Automation.MeasureGraph();
+            var ch = g.Add("channel", 0, 60, new Dictionary<string, string> { ["source"] = (body?.Name ?? "Top") + ".x" });
+            var hp = g.Add("highpass", 260, 60, new Dictionary<string, string> { ["fc"] = "0.1" });
+            var fft = g.Add("fft", 520, 0, new Dictionary<string, string> { ["what"] = "peak_hz", ["min_hz"] = "0.2" });
+            var end = g.Add("criterion", 780, 0, new Dictionary<string, string> { ["name"] = Shell.Lang.T("Salınım frekansı"), ["accept"] = "0.5 … 1.5" });
+            var trace = g.Add("trace", 520, 180, new Dictionary<string, string> { ["name"] = Shell.Lang.T("Salınım") });
+            g.Connect(ch.Id, hp.Id);
+            g.Connect(hp.Id, fft.Id);
+            g.Connect(fft.Id, end.Id);
+            g.Connect(hp.Id, trace.Id);
+            return g;
         }
 
         /// <summary>

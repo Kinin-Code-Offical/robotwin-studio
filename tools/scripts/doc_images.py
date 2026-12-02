@@ -42,7 +42,8 @@ def main(argv):
         raw = target if isinstance(spec, list) or moving else target + '.raw.png'
         cmd = [exe, '--snapshot', raw] + args + (['--lang', lang] if lang else [])
         try:
-            subprocess.run(cmd, timeout=900, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            env = dict(os.environ, **spec.get('env', {})) if isinstance(spec, dict) else None   # a window the app opens on a variable
+            subprocess.run(cmd, timeout=900, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env)
         except subprocess.TimeoutExpired:
             failed.append(name + ' (timeout)')
             continue

@@ -85,6 +85,31 @@ Pencereden: **Simülasyon → Deney: parametre taraması…** açık dünyada et
 
 Rastgele bir şey içermeyen bir dünyada (gürültülü sensör, tolerans, `random()` yoksa) her tohum aynı sonucu verir; standart sapma 0 çıkar.
 
+### Ölçüm grafiği
+
+Bir ölçüt, kaynağı ve indirgemesi yerine bir düğüm grafiğiyle de ölçülür: satırdaki **Grafik…** onu düğüm editöründe açar (satırın kaynağı ve indirgemesiyle başlar: Kanal → özet → Ölçüt). Kanallar yukarıdaki kaynakların hepsi olabilir; aradaki düğümler **Alçak geçiren** ve **Yüksek geçiren süzgeç** (birinci derece, köşe frekansı Hz), **Türev**, **İntegral**, **Ölçek** (kazanç, kayma), **Mutlak değer**, **İki kanal** (A + B, A − B, A × B, A ÷ B; B, A'nın anlarında okunur) ve **Eşik** (seviye ve histerezis; 0/1 sinyali verir). Özetler sinyali bir sayıya indirir: **RMS**, **Ortalama** (ikisi de zamana göre ağırlıklı), **En büyük**, **En küçük**, **Aralık**, **Son değer**, **Periyot**, **FFT** (tepe frekansı ya da genliği, bir alt sınırın üstünde) ve bir 0/1 sinyalinin **İlk yükselişi**, **İlk düşüşü**, **Yükseliş sayısı**, **Yüksekte kalma süresi**, **Doluluk oranı**. Grafiğin sonunda tek bir **Ölçüt** düğümü olur: ölçütün değeri onun girişindeki sayıdır, kabul ölçütü onda da yazılabilir. **İz** düğümü bağlandığı sinyali deney klasöründe `traces.csv`'ye (birleşim, tohum, iz, t, değer) yazar.
+
+Soketler türüne göre renklidir (sinyal mavi, 0/1 turuncu, sayı yeşil) ve yanlış tür bağlanmaz: bir sayı sinyal bekleyen girişe gitmez, 0/1 sinyali her sinyal girişine gider; döngü kurulmaz. Ekleme **Düğüm ekle**, tuvalde **Shift+A** ya da çift tıkla, arayarak; bağ bir çıkıştan girişe sürüklenir, bağlı bir girişten sürüklenince söküldüğü yerden başka yere taşınır; **Delete** seçili düğümü siler, tekerlek yakınlaştırır, sağ ya da orta tuş kaydırır, **F** hepsini sığdırır. Seçili düğümün ayarları sağda, grafikte eksik ne varsa altta yazılır; eksik bir grafik kaydedilmez. **Dene** deneyin ilk birleşimini bir kez çalıştırır, her bağın değerini üstüne, Ölçüt düğümüne geçip geçmediğini yazar ve izleri altta ortak grafikte çizer.
+
+![Ölçüm grafiği: sarkaç topunun x'i yüksek geçiren süzgeçten FFT'ye ve ölçüte; denenince 0,913 Hz, geçti](../images/measure-graph.png)
+
+Grafik deney dosyasındaki ölçütün içindedir; başsız çalıştırma, API ve AI aynı dosyayla ölçer. Sarkacın salınım frekansı:
+
+```json
+{ "name": "Salınım frekansı", "accept": "0.5 … 1.5", "graph": {
+  "nodes": [
+    { "id": "channel1", "kind": "channel", "params": { "source": "Sarkaç topu (Ø40 çelik).x" } },
+    { "id": "highpass1", "kind": "highpass", "params": { "fc": "0.1" } },
+    { "id": "fft1", "kind": "fft", "params": { "what": "peak_hz", "min_hz": "0.2" } },
+    { "id": "criterion1", "kind": "criterion", "params": { "name": "Salınım frekansı" } },
+    { "id": "trace1", "kind": "trace", "params": { "name": "Salınım" } } ],
+  "links": [
+    { "from": "channel1", "to": "highpass1", "input": "in" }, { "from": "highpass1", "to": "fft1", "input": "in" },
+    { "from": "fft1", "to": "criterion1", "input": "in" }, { "from": "highpass1", "to": "trace1", "input": "in" } ] } }
+```
+
+Doğrulama (`MeasureGraphTests`): 50 Hz'lik 1 genlikli sinüs ve 0,5 DC için RMS √0,75, ortalama 0,5, FFT tepesi 50 Hz, 0,5 Hz alçak geçiren DC'yi, 1 Hz yüksek geçiren sinüsü bırakır, eşiğin üstünde yarı zaman ve periyot başına bir yükseliş; bir rampanın türevi eğimi, integrali ∫3t dt = 1,5. 1 m'den bırakılan topun yüksekliği eşikten geçince yarı yola √(2·0,5/g) = 0,319 s'de varır; yüksekliğin türevinin en büyüğü ölçülen hızla aynı (4,39 m/s); yanlış türde bağ ve Ölçüt düğümü olmayan grafik koşudan önce reddedilir. Sarkacın salınımı 0,913 Hz (periyot 1,095 s; bileşik sarkaç formülü ≈ 1,11 s).
+
 ## Çalıştırma
 
 ```powershell

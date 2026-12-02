@@ -94,6 +94,31 @@ From the window: **Simulation → Experiment: parameter sweep…** offers the op
 
 In a world with nothing random in it (no noisy sensor, no tolerances, no `random()`) every seed gives the same result, and the standard deviation is 0.
 
+### Measurement graph
+
+A metric can also be measured through a node graph instead of a source and a reduction: **Graph…** on its row opens it in the node editor (starting from the row's source and reduction: Channel → summary → Criterion). Channels can be any of the sources above; between them go the **Low-pass** and **High-pass filter** (first order, corner frequency in Hz), **Derivative**, **Integral**, **Scale** (gain, offset), **Absolute value**, **Two channels** (A + B, A − B, A × B, A ÷ B; B read at A's moments) and **Threshold** (level and hysteresis; it gives a 0/1 signal). Summaries reduce a signal to one number: **RMS**, **Mean** (both weighted by time), **Largest**, **Smallest**, **Range**, **Last value**, **Period**, **FFT** (the peak's frequency or amplitude, above a lower limit), and a 0/1 signal's **First rise**, **First fall**, **Number of rises**, **Time high**, **Duty cycle**. The graph ends in one **Criterion** node: the metric's value is the number at its input, and its acceptance can be written there too. A **Trace** node writes the signal it is linked to into `traces.csv` in the experiment's folder (combination, seed, trace, t, value).
+
+Sockets are coloured by type (signal blue, 0/1 orange, number green) and a wrong type does not link: a number does not go into an input that wants a signal, a 0/1 signal goes into any signal input, and no loop is closed. Add with **Add node**, **Shift+A** or a double-click on the canvas, by searching; drag a link from an output to an input, and drag from a linked input to take its link off and lay it elsewhere; **Delete** removes the selected node, the wheel zooms, the right or middle button pans, **F** fits everything. The selected node's settings are on the right and whatever the graph is missing is written under it; an incomplete graph is not kept. **Try** runs the experiment's first combination once, writes each link's value on it and whether the Criterion passed, and draws the traces on the shared plot below.
+
+![Measurement graph: the pendulum bob's x through a high-pass filter into an FFT and the criterion; tried, 0.913 Hz, passed](../../images/en/measure-graph.png)
+
+The graph lives inside the metric in the experiment file; a headless run, the API and the AI measure with the same file. The pendulum's swing frequency:
+
+```json
+{ "name": "Swing frequency", "accept": "0.5 … 1.5", "graph": {
+  "nodes": [
+    { "id": "channel1", "kind": "channel", "params": { "source": "Pendulum bob (Ø40 steel).x" } },
+    { "id": "highpass1", "kind": "highpass", "params": { "fc": "0.1" } },
+    { "id": "fft1", "kind": "fft", "params": { "what": "peak_hz", "min_hz": "0.2" } },
+    { "id": "criterion1", "kind": "criterion", "params": { "name": "Swing frequency" } },
+    { "id": "trace1", "kind": "trace", "params": { "name": "Swing" } } ],
+  "links": [
+    { "from": "channel1", "to": "highpass1", "input": "in" }, { "from": "highpass1", "to": "fft1", "input": "in" },
+    { "from": "fft1", "to": "criterion1", "input": "in" }, { "from": "highpass1", "to": "trace1", "input": "in" } ] } }
+```
+
+Validation (`MeasureGraphTests`): for a 50 Hz sine of amplitude 1 on 0.5 DC, RMS √0.75, mean 0.5, the FFT's peak at 50 Hz, a 0.5 Hz low-pass lets the DC through and a 1 Hz high-pass the sine, half the time above the threshold and one rise a period; a ramp's derivative is its slope and its integral ∫3t dt = 1.5. A ball let go from 1 m passes half way through the threshold at √(2·0.5/g) = 0.319 s; the largest of its height's derivative equals the measured speed (4.39 m/s); a link of the wrong type and a graph without a Criterion node are refused before any run. The pendulum swings at 0.913 Hz (period 1.095 s; the compound pendulum formula ≈ 1.11 s).
+
 ## Running it
 
 ```powershell
