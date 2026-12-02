@@ -389,6 +389,7 @@ namespace RobotTwin.CoreSim.Automation
             AddProfileMethods();   // [d6-8] sim.profile (Automation/ApiSession.Profile.cs)
             AddCircuitMethods();   // [d12-6] circuit.new, circuit.edit, circuit.netlist, circuit.run, circuit.save (Automation/ApiSession.Circuit.cs)
             AddPcbMethods();   // [d12-6] pcb.layout, pcb.edit, pcb.get, pcb.drc, pcb.gerber (Automation/ApiSession.Pcb.cs)
+            AddPartDynamicsMethods();   // [d5-6] part.frequency_response, part.transient (Automation/ApiSession.PartDynamics.cs)
             AddModelMethods();   // [d12-6] model.new, model.open, model.edit, model.get, model.save, model.export (Automation/ApiSession.Model.cs)
             AddAssemblyMethods();   // [d12-6] assembly.open, assembly.save: the draft's Montaj built as a world
             AddRegionMethods();   // [mesh-bolge] region.list, region.set (Automation/ApiSession.Regions.cs)

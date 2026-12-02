@@ -510,6 +510,25 @@ all take or none does, a reading back, a file the app opens.
 | `assembly.open` | – | the draft's assembly (its Montaj, or an empty one) as the session's world (as `world.describe`): build it with `world.edit` |
 | `assembly.save` | – | `{objects, joints}`: the world as it is now put back into the draft as its Montaj; `circuit.save` writes it into the .rwproj |
 
+### A part's dynamic analysis
+
+On the part draft (`model.new` / `model.open`), the part set up as the Part page's study is: `object?` (its id or name; the
+first part by default), `fixed` and `load` (the faces held and the faces loaded: indices as `model.get` counts them, or a side
+of the part, `"-x"`, `"+x"`, `"-y"`, `"+y"`, `"-z"`, `"+z"`: its faces looking that way at that edge), `force` [x, y, z] N
+(spread over the loaded faces), `material?` (the part's own by default), `element_size?` mm, `modes?`=8, `damping?`=0.02 (ζ,
+the same for every mode), `probe?` [x, y, z] mm (the point read: the mesh node nearest it; the loaded faces' middle by
+default). The motion is the lowest modes' (modal superposition) with the modes left out answering the load as it stands, so a
+slow load gives the static deflection exactly.
+
+| Method | Params | Result |
+|---|---|---|
+| `part.frequency_response` | the setup, `from?`, `to?` (Hz; a tenth of the first mode to 1.5 × the last by default), `points?`=120, `log?`=true | `natural_frequencies` [Hz], `frequencies`, `amplitude` {x, y, z} [mm], `magnitude` [mm], `phase` [°] along the load's main axis (`phase_axis`), `static` [x, y, z] mm, `peak` {frequency, amplitude}, `probe`: the steady swing under the load going back and forth at each frequency |
+| `part.transient` | the setup, `history?`: `step` (default), `impulse:<s>`, `sine:<Hz>`, `ramp:<s>` or [[t, scale], …] (straight between), `duration?` s (5 periods of the first mode), `step?` s (a twentieth of the highest mode's period) | `natural_frequencies`, `time` [s], `displacement` {x, y, z} [mm], `magnitude` [mm], `static`, `peak` {value mm, time s}, `dynamic_factor` (the peak over the static deflection), `probe`: the motion from rest |
+
+Checked (`ApiPartDynamicsTests`): a 100 × 10 × 10 mm steel cantilever held at one end, 100 N down at the other: first mode
+813 Hz against Euler–Bernoulli's 815 Hz, at 50 Hz the static deflection (0.1996 / 0.1989 mm), the peak at 812 Hz magnified
+24.2 times (1/2ζ = 25), a load put on at once 1.89 times its static deflection (1 + e^(−πζ) = 1.94), a 50 ms ramp 1.00.
+
 ## MCP server (AI assistants)
 
 `python -m robotwin.mcp` serves RobotWin Studio to an AI assistant over the Model Context Protocol (stdio, the Python

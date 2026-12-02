@@ -145,6 +145,50 @@ namespace RobotTwin.CoreSim.Analysis.Studies
     /// pressure as the faces' area times the pressure along their inward normals, gravity as a body force; a conjugate
     /// gradient solve; von Mises, displacement and the safety factor against the material's yield.
     /// </summary>
+    /// <summary>[d5-6] A study ready for dynamic analysis (<see cref="PartStudyRunner.Dynamics"/>).</summary>
+    public sealed class PartDynamics
+    {
+        internal PartDynamics(ElasticModel model, TetMesh mesh, double[] force, double[] stat, ModalResult modes, int loadedNodes)
+        {
+            Model = model;
+            Mesh = mesh;
+            Force = force;
+            Static = stat;
+            Modes = modes;
+            LoadedNodes = loadedNodes;
+        }
+
+        public ElasticModel Model { get; }
+        public TetMesh Mesh { get; }
+
+        /// <summary>The study's loads as one pattern (N, 3 per node).</summary>
+        public double[] Force { get; }
+
+        /// <summary>The static answer to it (m, 3 per node).</summary>
+        public double[] Static { get; }
+
+        public ModalResult Modes { get; }
+        public int LoadedNodes { get; }
+
+        /// <summary>The mesh node nearest <paramref name="point"/> (m, the part's frame).</summary>
+        public int NearestNode(Vec3 point)
+        {
+            int best = 0;
+            double d = double.MaxValue;
+            for (int i = 0; i < Mesh.Nodes.Count; i++)
+            {
+                double e = (Mesh.Nodes[i] - point).Length;
+                if (e < d)
+                {
+                    d = e;
+                    best = i;
+                }
+            }
+
+            return best;
+        }
+    }
+
     public static class PartStudyRunner
     {
         private static readonly Lazy<StudyReference> _reference = new Lazy<StudyReference>(SolveReference, LazyThreadSafetyMode.ExecutionAndPublication);
@@ -301,6 +345,33 @@ namespace RobotTwin.CoreSim.Analysis.Studies
         private static FemSolution Solve(PolyMesh part, PartStudy study, Solid solid, StructuralMaterial mat, double h, CancellationToken cancel,
             out TetMesh mesh, out int fixedNodes, out int loadedNodes)
         {
+            var (model, lc) = Prepare(part, study, solid, mat, h, cancel, out mesh, out fixedNodes, out loadedNodes);
+            return model.Solve(lc, cancel);
+        }
+
+        /// <summary>
+        /// [d5-6] A study made ready for dynamic analysis: its model (assembled, the fixed faces held), its loads as one load
+        /// pattern, the static answer to it, and the part's lowest <paramref name="modeCount"/> modes, for
+        /// <see cref="ElasticModel.FrequencyResponse"/> and <see cref="ElasticModel.Transient"/> (the Part page and the API's
+        /// part.frequency_response and part.transient use it).
+        /// </summary>
+        public static PartDynamics Dynamics(PolyMesh part, PartStudy study, int modeCount = 8, CancellationToken cancel = default)
+        {
+            var check = Check(part, study);
+            if (!check.Ready) throw new InvalidOperationException(check.Errors[0]);
+            var mat = StructuralMaterial.For(study.Material);
+            var solid = new MeshSolid(part.ToMeshModel(0.001), Vec3.Zero);
+            double h = study.ElementSize > 0 ? study.ElementSize * 0.001 : AutoSize(solid.Bounds.Size);
+            var (model, lc) = Prepare(part, study, solid, mat, h, cancel, out var mesh, out _, out var loadedNodes);
+            var force = model.LoadVector(lc, out _, out _);
+            var stat = model.Solve(lc, cancel).Displacement;
+            var modes = model.NaturalFrequencies(Math.Max(1, modeCount), model.Fixed, false, cancel);
+            return new PartDynamics(model, mesh, force, stat, modes, loadedNodes);
+        }
+
+        private static (ElasticModel Model, FemLoadCase Loads) Prepare(PolyMesh part, PartStudy study, Solid solid, StructuralMaterial mat, double h, CancellationToken cancel,
+            out TetMesh mesh, out int fixedNodes, out int loadedNodes)
+        {
             var tm = TetMesh.FromSolid(solid, h, 2);
             mesh = tm;
             if (tm.Elements.Count == 0) throw new InvalidOperationException("Ağ oluşturulamadı: eleman boyu parçaya göre büyük.");
@@ -387,7 +458,7 @@ namespace RobotTwin.CoreSim.Analysis.Studies
 
             loadedNodes = loaded.Count;
             model.Assemble(cancel);
-            return model.Solve(lc, cancel);
+            return (model, lc);
         }
     }
 }
