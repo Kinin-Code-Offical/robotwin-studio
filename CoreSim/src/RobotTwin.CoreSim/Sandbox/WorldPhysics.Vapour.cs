@@ -914,6 +914,11 @@ namespace RobotTwin.CoreSim.Sandbox
                     double before = body.TotalMass, added = count * m;
                     body.Add(points, moving);
                     if (!double.IsNaN(s.Into.T) && before + added > 0) s.Into.T = (s.Into.T * before + s.Temperature * added) / (before + added);
+                    // [cf-enerji-defteri] it brings its own warmth, c·(T_drop − T_room), and its heat capacity now: the heat step
+                    // counted it at the mixed temperature (a 75 mg drop off a 60 °C lid into 90 °C water was 9 J short)
+                    double cp = body.Kind.SpecificHeat;
+                    s.Into.Capacity += added * cp;
+                    Energy.Book(EnergyAccount.Vapour, EnergyAccount.Thermal, added * cp * (s.Temperature - _ambient), "damla");
                     s.Into.Condensed += added;
                     s.Kg -= added;
                 }

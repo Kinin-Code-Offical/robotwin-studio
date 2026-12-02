@@ -10631,7 +10631,8 @@
   "buharın duyulur ısısı": "vapour's sensible heat",
   "Akışkan": "Fluid",
   "Esneklik": "Elastic",
-  "ortam": "environment"
+  "ortam": "environment",
+  "damla": "drop"
  },
  "patterns": {
   "'{…}' çalışma alanı silindi": "Workspace '{0}' deleted",

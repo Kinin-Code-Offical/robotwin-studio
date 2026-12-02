@@ -1438,7 +1438,7 @@ namespace RobotTwin.CoreSim.Automation
             ["makara çekişi"] = "roller traction", ["makineler"] = "machines", ["betik"] = "script", ["fırlatma"] = "launch",
             ["kanatlar"] = "wings", ["gaz"] = "gas", ["paraşüt"] = "parachute", ["sabit kuvvet"] = "constant force",
             ["esnek gövdeler"] = "flexible bodies", ["sıvı itişi"] = "liquid push", ["kablo çekişi"] = "cable pull",
-            ["buharın duyulur ısısı"] = "vapour's sensible heat", ["ortam"] = "environment"
+            ["buharın duyulur ısısı"] = "vapour's sensible heat", ["ortam"] = "environment", ["damla"] = "drop"
         };
 
         private static string AccountName(EnergyAccount a) => a.ToString().ToLowerInvariant();
