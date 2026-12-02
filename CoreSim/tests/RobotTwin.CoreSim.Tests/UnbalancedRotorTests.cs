@@ -116,6 +116,37 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         /// <summary>
+        /// [f-eklem-sonum] [rotor-girdap] A disc tilted 1° on its shaft (dynamically unbalanced: its principal axis off the
+        /// hinge's) keeps its spin and its energy on a frictionless hinge, as a real one does, its bearing carrying the
+        /// turning load. Its own gyroscopic step turned its spin off the shaft, and the hinge's rows took that back as a
+        /// knock every substep: 1.4 % of its energy gone in a second at 500 rad/s, 3.5 % at 2000.
+        /// </summary>
+        [Theory]
+        [InlineData(500.0)]
+        [InlineData(2000.0)]
+        public void ADiscTiltedOnItsShaftKeepsItsEnergy(double w0)
+        {
+            var s = new PhysicsScene { GroundEnabled = false, AirDensity = 0, Gravity = Vec3.Zero, MaxSubstep = 5e-4 };
+            var disc = s.AddBody(SceneBody.Cylinder("disc", 0.03, 0.004, 0.01, new Vec3(0, 0, 1), "steel"));
+            disc.Orientation = Quat.FromAxisAngle(Vec3.UnitX, Math.PI / 180);
+            disc.DragArea = Vec3.Zero;
+            s.AddJoint(JointKind.Hinge, disc, null, new Vec3(0, 0, 1), Vec3.UnitZ, "shaft");
+            disc.AngularVelocity = new Vec3(0, 0, w0);
+            double Energy()
+            {
+                var w = (disc.Orientation * disc.PrincipalAxes).InverseRotate(disc.AngularVelocity);
+                return 0.5 * disc.Mass * disc.Velocity.LengthSquared + 0.5 * (disc.Inertia.X * w.X * w.X + disc.Inertia.Y * w.Y * w.Y + disc.Inertia.Z * w.Z * w.Z);
+            }
+
+            double e0 = Energy();
+            for (int i = 0; i < 1000; i++) s.Step(1e-3);
+            double e1 = Energy();
+            _out.WriteLine($"{w0} rad/s, tilted 1°: energy {e0:F5} -> {e1:F5} J ({(e1 / e0 - 1) * 100:F4} % in 1 s), spin {disc.AngularVelocity.Z:F3} rad/s");
+            Assert.InRange(e1 / e0, 0.9999, 1.0001);
+            Assert.InRange(disc.AngularVelocity.Z / w0, 0.9999, 1.0001);
+        }
+
+        /// <summary>
         /// [f-eklem-sonum] A body turns by its spin × the time, however fast: the first-order quaternion step turned it
         /// 2·atan(ω·h/2), 0.93 rad where 1 rad was due at 2000 rad/s in a 0.5 ms substep, while its joints' arms, the rows'
         /// travel and the energy ledger took the whole turn.
