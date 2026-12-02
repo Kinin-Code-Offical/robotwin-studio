@@ -696,7 +696,7 @@ namespace RobotWin.Studio.Pages
                 row.ColumnDefinitions.Add(new ColumnDefinition());
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                 row.Children.Add(new Rectangle { Width = 10, Height = 10, RadiusX = 2, RadiusY = 2, Fill = new SolidColorBrush(BoardCanvas.LayerColor(l)), Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
-                var name = new StackPanel { Margin = new Thickness(6, 5, 0, 5) };
+                var name = new StackPanel { Margin = new Thickness(6, 6, 0, 6) };
                 name.Children.Add(new TextBlock { Text = PcbLayers.DisplayName(l) + (active ? "  · etkin" : string.Empty), Style = S("Text.Body"), Foreground = active ? B("B.Text") : B("B.TextSecondary") });
                 int tracks = board.Tracks.Count(t => t.Layer == l), zones = board.Zones.Count(z => z.Layer == l);
                 name.Children.Add(new TextBlock { Text = $"{PcbLayers.KiCadName(l)} · {tracks} yol{(zones > 0 ? $" · {zones} dolgu" : string.Empty)}", Style = S("Text.Caption") });

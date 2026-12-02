@@ -19,19 +19,22 @@ namespace RobotWin.Studio.Pages
     {
         private void AddRobotFromFile()
         {
-            var dlg = new OpenFileDialog { Filter = Lang.Filter("RobotWin projesi (*.rwproj)|*.rwproj"), Title = Lang.T("Dünyaya robot ekle"), Multiselect = true };
+            var dlg = new OpenFileDialog { Filter = Lang.Filter("Robot ya da proje (*.rwworld;*.rwproj)|*.rwworld;*.rwproj"), Title = Lang.T("Dünyaya robot ekle"), Multiselect = true };
             if (dlg.ShowDialog(Window.GetWindow(this)) != true) return;
             foreach (var f in dlg.FileNames) AddRobotFrom(f);
         }
 
-        /// <summary>A project's Montaj (the one it saved, else one put together from its circuit) placed as a robot.</summary>
+        /// <summary>[l6] A robot document or a project's Montaj placed in the open world (the project explorer's Dünyaya koy).</summary>
+        internal void PlaceRobot(string path) => AddRobotFrom(path);
+
+        /// <summary>A robot document, or a project's Montaj (the one it saved, else one put together from its circuit), placed as a robot.</summary>
         private void AddRobotFrom(string path)
         {
             EnsureWorld();
             RobotSource source;
             try
             {
-                source = WorldRobots.SourceOf(ProjectPackage.Load(path), Lib, path);
+                source = WorldRobots.SourceOfFile(path, Lib);   // [l6] a project or a robot document
             }
             catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is System.Text.Json.JsonException || ex is UnauthorizedAccessException)
             {
@@ -60,6 +63,7 @@ namespace RobotWin.Studio.Pages
         {
             if (world == null) return;
             CheckBoardLinks(world);
+            CheckModelLinks(world);   // [l4-l5]
             if (WorldRobots.Of(world).Count == 0) return;
             var changed = WorldRobots.Of(world).Where(r => WorldRobots.StateOf(r, Lib, out _) == RobotLinkState.SourceChanged).ToList();
             var missing = WorldRobots.Of(world).Where(r => WorldRobots.StateOf(r, Lib, out _) is RobotLinkState.SourceMissing or RobotLinkState.SourceUnreadable).ToList();
@@ -76,6 +80,21 @@ namespace RobotWin.Studio.Pages
 
             if (missing.Count > 0)
                 Notices.Show(Lang.T($"Projesi bulunamayan robot (dünyadaki kopyası kullanılıyor): {string.Join(", ", missing.Select(r => r.Name))}"), NoticeKind.Warning);
+        }
+
+        /// <summary>[l4-l5] Parts from the Part page whose model changed since they were taken: named, one click to update where they stand.</summary>
+        private void CheckModelLinks(WorldDocument world)
+        {
+            var stale = ModelLinks.Stale(world);
+            if (stale.Count == 0) return;
+            Notices.Show(Lang.T($"Modeli değişen parça: {string.Join(", ", stale.Select(o => o.Name).Take(6))}"), NoticeKind.Info, Lang.T("Güncelle"), () =>
+            {
+                if (World != world) return false;
+                int n = 0;
+                Edit(Lang.T("Parçalar modellerinden güncellendi"), () => n = ModelLinks.RefreshStale(world));
+                W.Status = Lang.T($"{n} parça modelinden güncellendi; yerleri, bağlantıları ve kabloları korundu");
+                return true;
+            });
         }
 
         /// <summary>Boards placed on their own (from the Boards tab) whose projects changed since: named, one click to update.</summary>

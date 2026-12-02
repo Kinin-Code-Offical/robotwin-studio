@@ -100,7 +100,7 @@ namespace RobotWin.Studio.Pages
             area.SetResourceReference(Panel.BackgroundProperty, "B.Canvas");
             area.Children.Add(icon);
             area.Children.Add(image);
-            var chip = new Border { Background = new SolidColorBrush(colour), CornerRadius = new CornerRadius(4), Padding = new Thickness(7, 2, 7, 2), Margin = new Thickness(8), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
+            var chip = new Border { Background = new SolidColorBrush(colour), CornerRadius = new CornerRadius(4), Padding = new Thickness(8, 2, 8, 2), Margin = new Thickness(8), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
             chip.Child = new TextBlock { Text = Lang.T(kind), FontSize = TypeScale.Caption, FontWeight = FontWeights.SemiBold, Foreground = new SolidColorBrush(StageColors.OnStage) };
             area.Children.Add(chip);
             return (area, image, icon);
@@ -110,7 +110,7 @@ namespace RobotWin.Studio.Pages
         private FrameworkElement WorldCard(WorldTemplate t)
         {
             var (area, image, icon) = CoverArea("Dünya", StageColors.World, "I.World");
-            var title = new TextBlock { Text = t.Title, FontSize = TypeScale.Body, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(12, 9, 12, 2) };
+            var title = new TextBlock { Text = t.Title, FontSize = TypeScale.Body, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(12, 10, 12, 2) };
             title.SetResourceReference(TextBlock.ForegroundProperty, "B.Text");
             var meta = new TextBlock { Text = t.Description, Style = (Style)FindResource("Text.Caption"), Margin = new Thickness(12, 0, 12, 10), TextTrimming = TextTrimming.CharacterEllipsis };
             var stack = new StackPanel();

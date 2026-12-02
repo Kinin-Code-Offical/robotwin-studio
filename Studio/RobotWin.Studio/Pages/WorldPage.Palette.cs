@@ -64,7 +64,7 @@ namespace RobotWin.Studio.Pages
 
         private Button Action(string text, Action click, string? tip = null, bool primary = false)
         {
-            var b = new Button { Content = text, Margin = new Thickness(0, 0, 0, 6), HorizontalContentAlignment = HorizontalAlignment.Left, Padding = new Thickness(10, 5, 10, 5), ToolTip = tip };
+            var b = new Button { Content = text, Margin = new Thickness(0, 0, 0, 6), HorizontalContentAlignment = HorizontalAlignment.Left, Padding = new Thickness(10, 6, 10, 6), ToolTip = tip };
             if (primary) b.Style = (Style)FindResource("Btn.Primary");
             b.Click += (_, _) => click();
             return b;

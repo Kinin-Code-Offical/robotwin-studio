@@ -60,7 +60,7 @@ namespace RobotWin.Studio.Pages
             {
                 BorderBrush = (Brush)FindResource("B.Border"),
                 BorderThickness = new Thickness(0, 0, 0, 1),
-                Padding = new Thickness(4, 8, 4, 9),
+                Padding = new Thickness(4, 8, 4, 10),
                 Background = Brushes.Transparent,
                 Cursor = d.Parts.Count > 0 ? Cursors.Hand : Cursors.Arrow,
                 ToolTip = d.Parts.Count > 0 ? "Tıkla: şemada göster" : null

@@ -82,7 +82,7 @@ namespace RobotWin.Studio.Pages
             var row = new Border
             {
                 Child = grid,
-                Padding = new Thickness(10, 11, 10, 11),
+                Padding = new Thickness(10, 12, 10, 12),
                 BorderBrush = (Brush)FindResource("B.Border"),
                 BorderThickness = new Thickness(0, 0, 0, 1),
                 Background = Brushes.Transparent,

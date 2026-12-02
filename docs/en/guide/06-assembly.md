@@ -70,12 +70,17 @@ With nothing selected, the inspector has a **Projects in the assembly** section:
 - **+ Add project** adds another project.
 - **Remove from assembly** removes the project's board, parts and cables.
 
+## Robot document
+
+A robot can be a document of its own: a file holding its own Assembly. In the project explorer **New robot** on the **+** menu opens an empty robot document; on a circuit, **Save the Assembly as a robot document** makes the project's Assembly one (the project keeps its own too). A robot document may take boards and parts from several projects; each stays linked to its own. It sits under **Robots** in the explorer and opens as an Assembly. **Place in the open world as a robot** on its right-click menu places it in the world as a robot linked to the document: when the document changes the world shows it as out of date and updates it where it stands (as a project's robot).
+
 ## Parts from the Part page
 
 On the Part page, **Send to assembly** sends each part as a body of its own:
 
 - The parts arrive arranged as modelled (a chassis and its wheels in place), set up beside what is in the Assembly, on the floor.
 - Sending a changed part again updates its shape, mass and material where it stands. Even when the part grew on one side, its own origin, and with it its screw holes and joints, stays put.
+- The parts are live-linked to their model: saving the model on the Part page updates its parts in the open Assemblies and worlds by itself (one undo step each). An Assembly or a world opened after its parts' model changed says so (**Part whose model changed**); **Update** brings them up to date where they stand, with their joints and cables.
 - A part you deleted on the Part page but still in the Assembly is offered for removal.
 - Two separate parts inside each other (a tyre and its hub) get a warning. If they are one part, parent one to the other with **Ctrl+P** on the Part page; if they are separate, join them in the Assembly with **Attach**.
 

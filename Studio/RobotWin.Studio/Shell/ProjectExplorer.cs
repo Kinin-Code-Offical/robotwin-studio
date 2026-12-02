@@ -309,7 +309,7 @@ namespace RobotWin.Studio.Shell
 
         private static readonly (string Kind, string Heading)[] Groups =
         {
-            ("project", "Devreler ve kartlar"), ("model", "Parçalar"), ("world", "Dünyalar"), ("analysis", "Çalışmalar"), ("recording", "Kayıtlar"),
+            ("project", "Devreler ve kartlar"), ("robot", "Robotlar"), ("model", "Parçalar"), ("world", "Dünyalar"), ("analysis", "Çalışmalar"), ("recording", "Kayıtlar"),
             ("part", "Kütüphane parçaları"), ("library", "Kütüphaneler"),
         };
 
@@ -384,7 +384,7 @@ namespace RobotWin.Studio.Shell
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            var dot = new Ellipse { Width = 8, Height = 8, Margin = new Thickness(10, 0, 9, 0), VerticalAlignment = VerticalAlignment.Center };
+            var dot = new Ellipse { Width = 8, Height = 8, Margin = new Thickness(10, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center };
             switch (severity)
             {
                 case RailSeverity.Ok:
@@ -425,6 +425,15 @@ namespace RobotWin.Studio.Shell
             row.MouseLeave += (_, _) => Paint(false);
             var menu = new ContextMenu();
             menu.Items.Add(Item("Aç", () => Open(e)));
+            if (e.Kind == "robot")
+            {
+                // [l6] a robot document into the open world, linked to it as a robot is to its project
+                menu.Items.Add(Item("Açık dünyaya robot olarak koy", () => _main.PlaceRobotInWorld(e.Path)));
+            }
+
+            if (e.Kind == "project")
+                menu.Items.Add(Item("Montajı robot belgesi olarak kaydet", () => _main.SaveMontajAsRobot(e.Path)));   // [l6]
+
             if (e.Kind == "analysis")
             {
                 // [calisma] the study again on its world as it now is; every study of the project one after another
@@ -493,7 +502,7 @@ namespace RobotWin.Studio.Shell
             row.Describe(text);
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            var glyph = new Icon { Size = 14, Margin = new Thickness(8, 0, 9, 0), VerticalAlignment = VerticalAlignment.Center };
+            var glyph = new Icon { Size = 14, Margin = new Thickness(8, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center };
             glyph.SetResourceReference(Icon.DataProperty, icon);
             glyph.SetResourceReference(Icon.ForegroundProperty, "B.TextSecondary");
             row.Children.Add(glyph);

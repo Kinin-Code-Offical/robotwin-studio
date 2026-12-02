@@ -138,6 +138,12 @@ namespace RobotTwin.CoreSim.Sandbox
         /// </summary>
         public double[]? ModelOrigin { get; set; }
 
+        /// <summary>[l4-l5] The model file the part was taken from (absolute), its live link: the part follows when the file changes.</summary>
+        public string? ModelPath { get; set; }
+
+        /// <summary>[l4-l5] When the part was taken from <see cref="ModelPath"/> (the file's write time, UTC ticks): a later file is newer.</summary>
+        public long ModelStamp { get; set; }
+
         /// <summary>
         /// [ros] The robot-description link this part is (a URDF link's name): ROS's frame for it (<c>/tf</c>, <c>/odom</c>),
         /// whose origin is <see cref="ModelOrigin"/> in the object's frame. Null: not from a robot description.

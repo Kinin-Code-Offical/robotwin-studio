@@ -226,7 +226,7 @@ namespace RobotWin.Studio.World
             var buttons = new StackPanel { Orientation = Orientation.Horizontal };
             Button Push(string text, string role)
             {
-                var b = new Button { Content = Lang.T(text), Padding = new Thickness(12, 5, 12, 5), Margin = new Thickness(0, 0, 6, 0) };
+                var b = new Button { Content = Lang.T(text), Padding = new Thickness(12, 6, 12, 6), Margin = new Thickness(0, 0, 6, 0) };
                 b.PreviewMouseLeftButtonDown += (_, _) => write(w.Role(role), 1);
                 b.PreviewMouseLeftButtonUp += (_, _) => write(w.Role(role), 0);
                 b.MouseLeave += (_, e) =>

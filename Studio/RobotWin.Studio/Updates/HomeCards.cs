@@ -51,16 +51,16 @@ namespace RobotWin.Studio.Updates
                             ". Projeleriniz ve ayarlarınız korunur.";
             sp.Children.Add(new TextBlock { Text = detail, Style = R<Style>("Text.Caption"), Foreground = R<Brush>("B.TextSecondary"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 3, 0, 12) });
             var buttons = new WrapPanel();
-            var now = new Button { Content = um.Install.CanInstallInPlace ? "Şimdi güncelle" : "İndir", Style = R<Style>("Btn.Primary"), Padding = new Thickness(14, 5, 14, 5), Margin = new Thickness(0, 0, 8, 0) };
+            var now = new Button { Content = um.Install.CanInstallInPlace ? "Şimdi güncelle" : "İndir", Style = R<Style>("Btn.Primary"), Padding = new Thickness(14, 6, 14, 6), Margin = new Thickness(0, 0, 8, 0) };
             now.Click += (_, _) => UpdateFlow.Install(Window.GetWindow(this), r);
             buttons.Children.Add(now);
-            var notes = new Button { Content = "Sürüm notları", Padding = new Thickness(14, 5, 14, 5), Margin = new Thickness(0, 0, 8, 0) };
+            var notes = new Button { Content = "Sürüm notları", Padding = new Thickness(14, 6, 14, 6), Margin = new Thickness(0, 0, 8, 0) };
             notes.Click += (_, _) => _openHelp("news:" + NewsParser.ReleaseNewsId(r));
             buttons.Children.Add(notes);
-            var later = new Button { Content = "Daha sonra", Style = R<Style>("Btn.Ghost"), Padding = new Thickness(10, 5, 10, 5) };
+            var later = new Button { Content = "Daha sonra", Style = R<Style>("Btn.Ghost"), Padding = new Thickness(10, 6, 10, 6) };
             later.Click += (_, _) => um.Dismiss();
             buttons.Children.Add(later);
-            var skip = new Button { Content = "Bu sürümü atla", Style = R<Style>("Btn.Ghost"), Padding = new Thickness(10, 5, 10, 5), ToolTip = "Bu sürüm bir daha önerilmez; daha yenisi çıkınca yine haber verilir." };
+            var skip = new Button { Content = "Bu sürümü atla", Style = R<Style>("Btn.Ghost"), Padding = new Thickness(10, 6, 10, 6), ToolTip = "Bu sürüm bir daha önerilmez; daha yenisi çıkınca yine haber verilir." };
             skip.Click += (_, _) => um.Skip(r);
             buttons.Children.Add(skip);
             sp.Children.Add(buttons);
@@ -108,10 +108,10 @@ namespace RobotWin.Studio.Updates
             foreach (var h in headlines)
                 sp.Children.Add(new TextBlock { Text = "• " + h, Foreground = R<Brush>("B.Text"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 1, 0, 1) });
             var buttons = new WrapPanel { Margin = new Thickness(0, 12, 0, 0) };
-            var all = new Button { Content = "Tüm yenilikler", Style = R<Style>("Btn.Primary"), Padding = new Thickness(14, 5, 14, 5), Margin = new Thickness(0, 0, 8, 0) };
+            var all = new Button { Content = "Tüm yenilikler", Style = R<Style>("Btn.Primary"), Padding = new Thickness(14, 6, 14, 6), Margin = new Thickness(0, 0, 8, 0) };
             all.Click += (_, _) => openHelp(GuidePage);
             buttons.Children.Add(all);
-            var close = new Button { Content = "Kapat", Style = R<Style>("Btn.Ghost"), Padding = new Thickness(10, 5, 10, 5) };
+            var close = new Button { Content = "Kapat", Style = R<Style>("Btn.Ghost"), Padding = new Thickness(10, 6, 10, 6) };
             close.Click += (_, _) =>
             {
                 settings.LastRunVersion = version;
@@ -161,7 +161,7 @@ namespace RobotWin.Studio.Updates
             {
                 bool isNew = um.IsUnread(n);
                 var row = new DockPanel();
-                var dot = new Border { Width = 6, Height = 6, CornerRadius = new CornerRadius(3), Background = isNew ? R<Brush>("B.Accent") : Brushes.Transparent, Margin = new Thickness(0, 7, 8, 0), VerticalAlignment = VerticalAlignment.Top };
+                var dot = new Border { Width = 6, Height = 6, CornerRadius = new CornerRadius(3), Background = isNew ? R<Brush>("B.Accent") : Brushes.Transparent, Margin = new Thickness(0, 8, 8, 0), VerticalAlignment = VerticalAlignment.Top };
                 row.Children.Add(dot);
                 var text = new StackPanel();
                 text.Children.Add(new TextBlock { Text = n.Title, Foreground = R<Brush>(isNew ? "B.Text" : "B.TextSecondary"), FontSize = 13, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 270 });

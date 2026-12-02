@@ -207,7 +207,25 @@ namespace RobotWin.Studio.Modeling
             var r = (-f * 0.6 - up * 0.8).Normalized();
             _rim.Direction = new Vector3D(r.X, r.Y, r.Z);
             RefreshOverlays();
+            if (_cube == null) AddViewCube();
+            _cube?.SetCamera(Cam.Yaw, Cam.Pitch);
             ViewChanged?.Invoke();
+        }
+
+        private RobotWin.Studio.Shell.ViewCube? _cube;
+
+        /// <summary>
+        /// [robot-test] The view cube Montaj and Dünya have, top right where the axis balls were: a face or a corner looks from
+        /// there; it turns with the camera.
+        /// </summary>
+        private void AddViewCube()
+        {
+            if (_cube != null) return;
+            _cube = new RobotWin.Studio.Shell.ViewCube { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 22, 22, 0) };
+            _cube.SetCamera(Cam.Yaw, Cam.Pitch);
+            _cube.ViewRequested += (yaw, pitch) => SetView(yaw, pitch, "Küp", Cam.Ortho);
+            Children.Add(_cube);
+            _overlay.CubeShown = true;
         }
 
         public void SetView(double yaw, double pitch, string name, bool ortho = true)

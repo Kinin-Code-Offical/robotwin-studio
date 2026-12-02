@@ -242,7 +242,7 @@ namespace RobotWin.Studio
             var row = new Grid();
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(14) });
             row.ColumnDefinitions.Add(new ColumnDefinition());
-            var dot = new System.Windows.Shapes.Ellipse { Width = 7, Height = 7, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 5, 0, 0), HorizontalAlignment = HorizontalAlignment.Left };
+            var dot = new System.Windows.Shapes.Ellipse { Width = 7, Height = 7, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 6, 0, 0), HorizontalAlignment = HorizontalAlignment.Left };
             dot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, p.Level switch { ProblemLevel.Error => "B.Danger", ProblemLevel.Warning => "B.Warning", _ => "B.TextMuted" });
             row.Children.Add(dot);
             var text = new StackPanel();
@@ -266,7 +266,7 @@ namespace RobotWin.Studio
             var mend = new Button
             {
                 Content = new Theme.Icon { Data = TryFindResource("I.Fix") as Geometry, Size = 15 }, ToolTip = Lang.T(p.FixTip ?? "Düzelt"),
-                VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(2, 2, 0, 0), Padding = new Thickness(5)
+                VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(2, 2, 0, 0), Padding = new Thickness(6)
             };
             mend.SetResourceReference(StyleProperty, "Btn.Ghost");
             mend.Click += (_, _) =>

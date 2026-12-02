@@ -1,4 +1,4 @@
-"""[tokens] Hard-coded colours and font sizes in the interface, against the design tokens.
+"""[tokens] Hard-coded colours, font sizes and spacing in the interface, against the design tokens.
 
 The interface takes its colours from the theme's tokens (B.* / C.* in Theme/Tokens.xaml, set per theme by
 Shell/Themes.cs) and its text sizes from the type scale (T.Caption 12, T.Body 13, T.Subtitle 14, T.Title 20,
@@ -7,6 +7,8 @@ T.Hero 30). This lists what bypasses them in the pages, the shell and the editor
 in C# outside the drawing code, and FontSize values off the scale. Drawing code (canvases, 3D, symbols, plots) draws
 technical colours on purpose and is left out, and so is a line marked "[palette]" with why (a data colour map, a
 sensor's picture, a chip on a photo, a print), and Shell/StageColors.cs, the editors' own colours in one place.
+[d14-1] Spacing: a margin or padding is on the 2 px scale (S.XS 4 … S.XL 24; an odd 5, 7, 9 … is off it, 1 and 3 are a
+hairline's nudge), and one that is a named token's value (Pad.Panel, Pad.Card, Gap.Row, Gap.Section) uses the token.
 
     python tools/scripts/token_scan.py              # the counts per file and the total
     python tools/scripts/token_scan.py --list       # every place
@@ -36,6 +38,21 @@ XAML_COLOR = re.compile(r'(Foreground|Background|BorderBrush|Fill|Stroke)="#[0-9
 XAML_SIZE = re.compile(r'FontSize="([0-9.]+)"')
 CS_COLOR = re.compile(r'Color\.From(?:A?Rgb)\(|\bBrushes\.(?!Transparent\b)[A-Z][a-zA-Z]+')
 CS_SIZE = re.compile(r'FontSize\s*=\s*([0-9.]+)')
+XAML_SPACE = re.compile(r'\b(Margin|Padding)="([0-9.,\s-]+)"')
+CS_SPACE = re.compile(r'\b(Margin|Padding)\s*=\s*new Thickness\(([0-9.,\s-]+)\)')
+NAMED = {('Padding', '14,12,14,16'), ('Padding', '12,10,12,10'), ('Margin', '0,0,0,6'), ('Margin', '0,12,0,6')}
+
+
+def off_scale(raw):
+    """A spacing value off the 2 px scale: an odd whole number from 5 up (1 and 3 nudge a hairline)."""
+    for p in raw.replace(' ', '').split(','):
+        try:
+            f = float(p)
+        except ValueError:
+            continue
+        if f == int(f) and abs(int(f)) >= 5 and int(f) % 2:
+            return True
+    return False
 
 
 def files():
@@ -58,11 +75,14 @@ def scan():
             if path.endswith('.xaml'):
                 hits += [(n, 'renk', m.group(0)) for m in XAML_COLOR.finditer(line)]
                 hits += [(n, 'boyut', m.group(0)) for m in XAML_SIZE.finditer(line) if m.group(1) not in SCALE]
+                hits += [(n, 'boşluk', m.group(0)) for m in XAML_SPACE.finditer(line)
+                         if off_scale(m.group(2)) or (m.group(1), m.group(2).replace(' ', '')) in NAMED]
             else:
                 if line.strip().startswith('//') or '[palette]' in line:
                     continue
                 hits += [(n, 'renk', m.group(0)) for m in CS_COLOR.finditer(line)]
                 hits += [(n, 'boyut', m.group(0)) for m in CS_SIZE.finditer(line) if m.group(1) not in SCALE]
+                hits += [(n, 'boşluk', m.group(0)) for m in CS_SPACE.finditer(line) if off_scale(m.group(2))]
         if hits:
             found[rel.replace(os.sep, '/')] = hits
     return found
@@ -86,7 +106,7 @@ def main():
         base = json.load(io.open(BASELINE, encoding='utf-8')) if os.path.exists(BASELINE) else {'files': {}}
         grew = [(f, c, base['files'].get(f, 0)) for f, c in counts.items() if c > base['files'].get(f, 0)]
         for f, c, b in grew:
-            print(f'{f}: {c} (was {b}): use a token (B.*, T.*) or CanvasColors for technical colours')
+            print(f'{f}: {c} (was {b}): use a token (B.*, T.*, S.*, Pad.*, Gap.*) or CanvasColors for technical colours')
         print(f'{total} places in {len(counts)} files' + (f', {len(grew)} files grew' if grew else ', none grew'))
         return 1 if grew else 0
     for f in sorted(counts, key=lambda k: -counts[k])[:25]:

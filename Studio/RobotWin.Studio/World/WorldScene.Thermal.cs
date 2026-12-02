@@ -200,7 +200,7 @@ namespace RobotWin.Studio.World
         public Func<string, Point3D, string?>? ThermalHoverText { get; set; }
 
         private System.Windows.Controls.Border? _thermalHoverBox;
-        private readonly System.Windows.Controls.TextBlock _thermalHover = new System.Windows.Controls.TextBlock { Foreground = Brushes.White, FontSize = 12.5, Margin = new Thickness(7, 4, 7, 4), TextWrapping = TextWrapping.Wrap, MaxWidth = 420 };
+        private readonly System.Windows.Controls.TextBlock _thermalHover = new System.Windows.Controls.TextBlock { Foreground = Brushes.White, FontSize = 12.5, Margin = new Thickness(8, 4, 8, 4), TextWrapping = TextWrapping.Wrap, MaxWidth = 420 };
 
         private void UpdateThermalHover(Point p)
         {

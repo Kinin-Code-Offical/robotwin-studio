@@ -212,6 +212,15 @@ namespace RobotWin.Studio.Modeling
             int navHover = _overlay.HitNavigator(p, out _);
             object? tip = navHover == 3 ? Shell.Lang.T("Perspektif / ortografik (5)") : navHover == 4 ? Shell.Lang.T("Hepsini sığdır (Home)") : null;
             if (!Equals(ToolTip, tip)) ToolTip = tip;
+            if (_nav == Nav.None && _rightPress is { } rightFrom && e.RightButton == MouseButtonState.Pressed && (p - rightFrom).Length > 4)
+            {
+                // [robot-test] a right drag pans, in the three 3D editors alike; a right click without moving opens the menu
+                _rightPress = null;
+                _nav = Nav.Pan;
+                _navLast = rightFrom;
+                CaptureMouse();
+            }
+
             if (_nav != Nav.None)
             {
                 var d = p - _navLast;
@@ -280,7 +289,7 @@ namespace RobotWin.Studio.Modeling
         private void OnMouseUp(object sender, MouseButtonEventArgs e)
         {
             var p = e.GetPosition(this);
-            if (_nav != Nav.None && (e.ChangedButton == MouseButton.Middle || e.ChangedButton == MouseButton.Left))
+            if (_nav != Nav.None && (e.ChangedButton == MouseButton.Middle || e.ChangedButton == MouseButton.Left || e.ChangedButton == MouseButton.Right))
             {
                 _nav = Nav.None;
                 ReleaseMouseCapture();

@@ -103,13 +103,13 @@
                         <Button x:Name="RunButton" Style="{StaticResource Btn.Primary}" Padding="14,0" MinHeight="28" MinWidth="44" Click="OnRun" ToolTip="Dünyayı simüle et / duraklat (F5)">
                             <StackPanel Orientation="Horizontal">
                                 <t:Icon x:Name="RunIcon" Data="{StaticResource I.Play}" Size="13" Filled="True" Foreground="{DynamicResource B.OnPrimary}"/>
-                                <TextBlock x:Name="RunText" Text="Dünyayı çalıştır" Visibility="Collapsed" Margin="7,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource B.OnPrimary}"/>
+                                <TextBlock x:Name="RunText" Text="Dünyayı çalıştır" Visibility="Collapsed" Margin="8,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource B.OnPrimary}"/>
                             </StackPanel>
                         </Button>
                         <Button x:Name="RunMore" Style="{StaticResource Btn.Icon}" Width="18" Margin="1,0,0,0" ToolTip="Çalıştırma seçenekleri: adım adım, kayıtla, analizle" Click="OnRunMore"><t:Icon Data="{StaticResource I.ChevronDown}" Size="11"/></Button>
                         <Button Style="{StaticResource Btn.Icon}" ToolTip="10 ms ilerlet" Click="OnStep" Margin="6,0,0,0"><t:Icon Data="{StaticResource I.Step}" Size="14"/></Button>
                         <Button Style="{StaticResource Btn.Icon}" ToolTip="Durdur ve başa dön (Shift+F5)" Click="OnStop"><t:Icon Data="{StaticResource I.Stop}" Size="14"/></Button>
-                        <ToggleButton x:Name="RecordButton" Margin="6,0,0,0" Padding="9,0" MinHeight="28" Click="OnRecord" ToolTip="Kayıt al: dünyayı baştan çalıştırır; durdurunca bu süre render modunda tam fizikle yeniden hesaplanır ve video gibi oynatılır (Ctrl+R)"><StackPanel Orientation="Horizontal"><Ellipse x:Name="RecordDot" Width="10" Height="10" Fill="{DynamicResource B.Danger}" VerticalAlignment="Center"/><TextBlock x:Name="RecordText" Text="Kayıt" Visibility="Collapsed" Margin="6,0,0,0" VerticalAlignment="Center"/></StackPanel></ToggleButton>
+                        <ToggleButton x:Name="RecordButton" Margin="6,0,0,0" Padding="10,0" MinHeight="28" Click="OnRecord" ToolTip="Kayıt al: dünyayı baştan çalıştırır; durdurunca bu süre render modunda tam fizikle yeniden hesaplanır ve video gibi oynatılır (Ctrl+R)"><StackPanel Orientation="Horizontal"><Ellipse x:Name="RecordDot" Width="10" Height="10" Fill="{DynamicResource B.Danger}" VerticalAlignment="Center"/><TextBlock x:Name="RecordText" Text="Kayıt" Visibility="Collapsed" Margin="6,0,0,0" VerticalAlignment="Center"/></StackPanel></ToggleButton>
                         <ComboBox x:Name="SpeedBox" Width="76" Margin="6,0,0,0" SelectionChanged="OnSpeed" ToolTip="Simülasyon hızı">
                             <ComboBoxItem Content="0.01×" Tag="0.01"/>
                             <ComboBoxItem Content="0.1×" Tag="0.1"/>
@@ -156,7 +156,7 @@
                     </WrapPanel>
                     <Grid x:Name="SearchRow" DockPanel.Dock="Top" Margin="0,0,6,8" Visibility="Collapsed">
                         <TextBox x:Name="SearchBox" Tag="Parça ara (servo, motor, pil, sensör…)" Padding="28,4,8,4" TextChanged="OnSearch"/>
-                        <t:Icon Data="{StaticResource I.Search}" Size="14" Foreground="{DynamicResource B.TextMuted}" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="9,0,0,0" IsHitTestVisible="False"/>
+                        <t:Icon Data="{StaticResource I.Search}" Size="14" Foreground="{DynamicResource B.TextMuted}" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="10,0,0,0" IsHitTestVisible="False"/>
                     </Grid>
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
                         <StackPanel x:Name="Palette" Margin="0,0,6,12"/>

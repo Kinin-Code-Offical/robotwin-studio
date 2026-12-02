@@ -186,7 +186,7 @@ namespace RobotWin.Studio.Simulation
                 {
                     Style = Res("Chip"),
                     Margin = new Thickness(0, 0, 4, 0),
-                    Padding = new Thickness(5, 3, 5, 3),
+                    Padding = new Thickness(6, 3, 6, 3),
                     ToolTip = "Kanal rengi",
                     Content = new Border { Width = 12, Height = 12, CornerRadius = new CornerRadius(2), Background = new SolidColorBrush(c) }
                 };
@@ -401,9 +401,9 @@ namespace RobotWin.Studio.Simulation
         private Style Res(string key) => (Style)FindResource(key);
 
         private void Section(string text) =>
-            _root.Children.Add(new TextBlock { Text = text, Style = Res("Text.Overline"), Margin = new Thickness(0, 12, 0, 5) });
+            _root.Children.Add(new TextBlock { Text = text, Style = Res("Text.Overline"), Margin = new Thickness(0, 12, 0, 6) });
 
-        private WrapPanel Row() => new WrapPanel { Margin = new Thickness(0, 0, 0, 5) };
+        private WrapPanel Row() => new WrapPanel { Margin = new Thickness(0, 0, 0, 6) };
 
         private Button Btn(string text, Action click, bool primary = false, bool ghost = false, string? tip = null)
         {
@@ -427,7 +427,7 @@ namespace RobotWin.Studio.Simulation
 
         private void Stepper(string label, Func<string> value, Action<int> step, Action? reset = null, string resetText = "0")
         {
-            var row = new DockPanel { Margin = new Thickness(0, 0, 0, 5), LastChildFill = false };
+            var row = new DockPanel { Margin = new Thickness(0, 0, 0, 6), LastChildFill = false };
             var name = new TextBlock { Text = label, Width = 72, Style = Res("Text.Caption"), VerticalAlignment = VerticalAlignment.Center };
             row.Children.Add(name);
             Button Small(string t, Action a)
@@ -468,7 +468,7 @@ namespace RobotWin.Studio.Simulation
 
         private WrapPanel Chips(string? label, string[] items, Func<int> get, Action<int> set, bool colored = false)
         {
-            var row = new WrapPanel { Margin = new Thickness(0, 0, 0, 5) };
+            var row = new WrapPanel { Margin = new Thickness(0, 0, 0, 6) };
             if (label != null)
             {
                 row.Children.Add(new TextBlock { Text = label, Width = 72, Style = Res("Text.Caption"), VerticalAlignment = VerticalAlignment.Center });

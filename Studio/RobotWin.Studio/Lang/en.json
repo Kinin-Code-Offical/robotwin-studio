@@ -11249,7 +11249,16 @@
   "Kartı modül parça yap": "Make the board a module part",
   "KiCad'den yerleşimi al": "Take the layout from KiCad",
   "KiCad'den al…": "Take from KiCad…",
-  "geçerlilik": "validity"
+  "geçerlilik": "validity",
+  "Robotlar": "Robots",
+  "robotu": "robot",
+  "Açık dünyaya robot olarak koy": "Place in the open world as a robot",
+  "Montajı robot belgesi olarak kaydet": "Save the Assembly as a robot document",
+  "Projenin Montajında parça yok: robot belgesi yapılmadı.": "The project's Assembly has no parts: no robot document was made.",
+  "Robot belgesi kaydedilemedi": "The robot document could not be saved",
+  "Robot ya da proje (*.rwworld;*.rwproj)|*.rwworld;*.rwproj": "Robot or project (*.rwworld;*.rwproj)|*.rwworld;*.rwproj",
+  "Küp": "Cube",
+  "Parçalar modellerinden güncellendi": "Parts updated from their models"
  },
  "patterns": {
   "'{…}' çalışma alanı silindi": "Workspace '{0}' deleted",
@@ -15334,6 +15343,10 @@
   "{…} çalışma koştu, {…} koşamadı: ": "{0} studies ran, {1} could not: ",
   "\"{…}\" çalışmasının dünyası ({…}) yok. Bir dünya açıp çalışmayı yeniden açın.": "The study \"{0}\" has no world ({1}). Open a world and open the study again.",
   "Bir temas {…} mm içeride kalıyor ({…}): katı temasların sınandığı aralığın dışında (yüz katından ağırını taşıyan hafif bir cisim); oradaki konumlara ve enerji defterine güvenilmez": "A contact stays {0} mm in ({1}): past the rigid contacts' checked range (a light body carrying one more than a hundred times heavier); the positions and the energy books there are not to be trusted",
-  "{…} eklemi {…} mm açık kalıyor: eklemlerin sınandığı aralığın dışında (ağır yük altında uzun bir zincir ya da kaba bir adım); yüklerine ve açılarına güvenilmez": "Joint {0} stays {1} mm open: past the joints' checked range (a long chain under a heavy load, or too coarse a step); its loads and angles are not to be trusted"
+  "{…} eklemi {…} mm açık kalıyor: eklemlerin sınandığı aralığın dışında (ağır yük altında uzun bir zincir ya da kaba bir adım); yüklerine ve açılarına güvenilmez": "Joint {0} stays {1} mm open: past the joints' checked range (a long chain under a heavy load, or too coarse a step); its loads and angles are not to be trusted",
+  "Robot belgesi kaydedildi: {…}": "Robot document saved: {0}",
+  "Kaydedildi: {…} · {…} parça {…} Montaj ya da dünyada güncellendi": "Saved: {0} · {1} parts updated in {2} assemblies or worlds",
+  "Modeli değişen parça: {…}": "Part whose model changed: {0}",
+  "{…} parça modelinden güncellendi; yerleri, bağlantıları ve kabloları korundu": "{0} parts updated from their models; where they stand, their joints and cables kept"
  }
 }

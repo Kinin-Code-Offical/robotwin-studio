@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using System.Windows;
@@ -130,6 +131,14 @@ namespace RobotWin.Studio.Shell
 
             report.AppendLine($"sonuç: {missing} şablonun kapağı yok");
             File.WriteAllText(reportPath, report.ToString());
+
+            // [site] the templates as the start page lists them, for the site's gallery (tools: docs/_data/templates.yml)
+            var list = NewProjectWindow.Templates().Where(x => x.Template.Key != "empty").Select(x => new
+            {
+                key = x.Template.Key, file = NameOf(x.Template.Key), heading = x.Heading, title = x.Template.Title,
+                description = x.Template.Description, page = x.Template.Page
+            });
+            File.WriteAllText(reportPath + ".templates.json", System.Text.Json.JsonSerializer.Serialize(list, new System.Text.Json.JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }));
             return missing;
         }
     }

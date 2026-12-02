@@ -425,7 +425,7 @@ namespace RobotWin.Studio.Pages
 
         private Grid FieldRow(string label, FrameworkElement editor)
         {
-            var row = new Grid { Margin = new Thickness(0, 0, 0, 7) };
+            var row = new Grid { Margin = new Thickness(0, 0, 0, 8) };
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(150) });
             row.ColumnDefinitions.Add(new ColumnDefinition());
             row.Children.Add(new TextBlock { Text = label, Style = Res<Style>("Text.Body"), VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis });
@@ -818,7 +818,7 @@ namespace RobotWin.Studio.Pages
                 var row = new DockPanel { Margin = new Thickness(0, 2, 0, 2) };
                 var dot = new System.Windows.Shapes.Ellipse
                 {
-                    Width = 7, Height = 7, Margin = new Thickness(0, 5, 8, 0), VerticalAlignment = VerticalAlignment.Top,
+                    Width = 7, Height = 7, Margin = new Thickness(0, 6, 8, 0), VerticalAlignment = VerticalAlignment.Top,
                     Fill = ex != null ? Res<Brush>("B.TextMuted") : v.Severity == ErcSeverity.Error ? Res<Brush>("B.Danger") : v.Severity == ErcSeverity.Warning ? Res<Brush>("B.Warning") : Res<Brush>("B.TextMuted")
                 };
                 row.Children.Add(dot);

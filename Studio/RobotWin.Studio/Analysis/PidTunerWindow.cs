@@ -37,11 +37,11 @@ namespace RobotWin.Studio.Analysis
         private readonly TextBox _setpoint = new TextBox { Width = 70, Text = "" };
         private readonly ComboBox _loop = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(0, 0, 0, 8) };
         private readonly CheckBox _reverse = new CheckBox { Content = "İki yönlü sürücü (−255…255)", Margin = new Thickness(0, 4, 0, 8), ToolTip = "H köprüsü motoru geri de sürebiliyorsa: fren için negatif PWM kullanılır" };
-        private readonly Button _runStep = new Button { Content = "Adım testini çalıştır", Padding = new Thickness(12, 5, 12, 5), Margin = new Thickness(0, 4, 0, 8) };
+        private readonly Button _runStep = new Button { Content = "Adım testini çalıştır", Padding = new Thickness(12, 6, 12, 6), Margin = new Thickness(0, 4, 0, 8) };
         private readonly TextBlock _model = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) };
         private readonly ListBox _rules = new ListBox { Height = 210, Margin = new Thickness(0, 4, 0, 8) };
-        private readonly Button _tryPhysics = new Button { Content = "Gerçek fizikte dene", Padding = new Thickness(12, 5, 12, 5), IsEnabled = false };
-        private readonly Button _copy = new Button { Content = "Kodu kopyala", Padding = new Thickness(12, 5, 12, 5), Margin = new Thickness(6, 0, 0, 0), IsEnabled = false };
+        private readonly Button _tryPhysics = new Button { Content = "Gerçek fizikte dene", Padding = new Thickness(12, 6, 12, 6), IsEnabled = false };
+        private readonly Button _copy = new Button { Content = "Kodu kopyala", Padding = new Thickness(12, 6, 12, 6), Margin = new Thickness(6, 0, 0, 0), IsEnabled = false };
         private readonly TextBlock _result = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) };
         private readonly TextBlock _status = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) };
         private readonly LinePlot _stepPlot = new LinePlot { Title = "Adım testi: ölçülen hız ve model", XLabel = "t (s)" };

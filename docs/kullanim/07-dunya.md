@@ -6,9 +6,13 @@
 
 ![Çalışırken: Arduino iki servoyu sırayla döndürüyor, kollar onlarla dönüyor](../images/world-servo-arm-run.gif)
 
-## Denetçi: nesnenin özellikleri
+## Üç 3B editörde aynı gezinme
 
-Sağdaki **Denetçi** seçili nesnenin yalnızca gerçekten kullandığı bölümleri gösterir: önce ad, konum ve yön, fizik (sabitlik, malzeme, kütle), boyut ve görünüş; sonra nesnenin türüne özgü bölümler (kart, bileşen, kanat bağlantısı, kabuk, anahtar, kumanda). Bir gövdeye eklenebilen ek fizikler (**Kabuk**, **Basınçlı kap**, **Kurtarma paraşütü**, **Hava (özel ayar)**, **Davranış**) yalnızca açıksa görünür ve başlıklarında **Kaldır** vardır; diğerleri **Özellikler → Bileşen ekle** menüsündedir.
+Parça, Montaj ve Dünya aynı fareyle gezilir: orta tuşla ya da Alt+sol tuşla sürükleyince döner, Shift+orta tuşla ya da sağ tuşla sürükleyince kayar, tekerlek yakınlaştırır; sağ tıklayıp bırakınca (sürüklemeden) menü açılır. Montaj ve Dünya'da boşlukta sol tuşla sürüklemek de döndürür (Parça'da orada kutuyla seçilir). Üçünde de sağ üstte aynı görünüm küpü durur: bir yüzüne ya da köşesine tıklayınca o yönden bakılır. Parça sayfasında küpün altında perspektif/ortografik ve hepsini sığdır düğmeleri kalır. Sağdaki panelin adı her sayfada **Özellikler**.
+
+## Özellikler: nesnenin denetçisi
+
+Sağdaki **Özellikler** paneli (nesnenin denetçisi; Devre, PCB ve Parça sayfalarındakiyle aynı adda) seçili nesnenin yalnızca gerçekten kullandığı bölümleri gösterir: önce ad, konum ve yön, fizik (sabitlik, malzeme, kütle), boyut ve görünüş; sonra nesnenin türüne özgü bölümler (kart, bileşen, kanat bağlantısı, kabuk, anahtar, kumanda). Bir gövdeye eklenebilen ek fizikler (**Kabuk**, **Basınçlı kap**, **Kurtarma paraşütü**, **Hava (özel ayar)**, **Davranış**) yalnızca açıksa görünür ve başlıklarında **Kaldır** vardır; diğerleri **Özellikler → Bileşen ekle** menüsündedir.
 
 Denetçi bileşen kartlarından oluşur: **Konum ve yön**, **Fizik**, nesnenin türüne göre kinematik, araç, kabuk gibi bölümler. Kartın başlığına tıklamak onu katlar (uygulama açık kaldıkça hatırlanır). Başlıktaki ⋮ menüsü: **Konum ve yön** kartında konumu / dönüşü kopyala ve başka bir parçaya yapıştır, dönüşü sıfırla, zemine indir; **Fizik** kartında sıfırla; her kartta hepsini katla / aç. **Bileşen ekle** aranabilir bir liste açar: yazdıkça süzülür, kategoriler kendi listesini açar, Enter ilkini ekler; üzerine gelinen bileşenin ne eklediği listenin altında yazar. Eklenen bileşen kendi kartında açık gelir, görünüm ona kayar ve kart bir an vurgulanır: ayarları (kabukta duvar ve kablo delikleri, paraşütte kanopi çapı ve açılma zamanı, kapta gaz ve lüle…) hemen oradadır. Bir eklemin yayı, yatağı ya da dişli bağı **Mekanik bağlantılar** kartında o eklemin altında açılır. Bileşen, kartın başlığındaki **Kaldır** ya da ⋮ → **Bileşeni kaldır** ile çıkar. Başlıktaki **?** kılavuzu o bileşenin bölümünde açar (kendi bölümü olmayan kartta kılavuzda adını arar). Kabuk, basınçlı kap, paraşüt ve arıza senaryosunun başlığında bir kutu vardır: işareti kaldırınca bileşen kapanır, çalıştırmada hiç yokmuş gibi davranılır (kabuk yeniden dolu gövde olur), ama ayarları saklanır ve kutu yeniden işaretlenince aynen geri gelir. Bu bileşenlerin ⋮ menüsünde **Bileşeni kopyala** ve **Değerleri yapıştır** vardır; kopyalanan bileşeni taşıyabilen ama henüz taşımayan bir parçada herhangi bir kartın ⋮ menüsü **Yeni bileşen olarak yapıştır** sunar (kabuk yalnız kutuya, kap ve kabuk aynı gövdeye birlikte gelmez). **Fizik** kartının ⋮ menüsü sabitliği, malzemeyi, doluluğu, kütleyi, sönümü ve kilitleri kopyalayıp başka parçaya yapıştırır.
 
@@ -130,7 +134,7 @@ Aynı tasarımı birden çok kez koyabilirsiniz; kopyalar aynı devreyi paylaş�
 
 ### Robotlar: projesine bağlı montaj
 
-Bir kartı tek başına değil, projenin bütün montajını (kart, ayrı parçalar, şasi, eklemler, kablolar) dünyaya koymak için **Kartlar** sekmesinde **Robot ekle** altından **Açık sekmeden robot** ya da **Proje dosyasından robot ekle (.rwproj)…** seçin. Robot tek parça olarak gelir ve projesine bağlı kalır:
+Bir kartı tek başına değil, projenin bütün montajını (kart, ayrı parçalar, şasi, eklemler, kablolar) dünyaya koymak için **Kartlar** sekmesinde **Robot ekle** altından **Açık sekmeden robot** ya da **Proje dosyasından robot ekle…** seçin (bir devre projesi ya da bir robot belgesi: kendi Montajı olan dosya). Robot tek parça olarak gelir ve projesine bağlı kalır:
 
 - Dünya açılırken projesi değişmiş robotlar bir bildirimle söylenir; **Güncelle** robotu projenin şimdiki montajıyla değiştirir. Robotun dünyadaki yeri, dünyaya kurduğunuz kablolar ve eklemler (bir masaya vida, bir güç kaynağının kablosu) korunur; parçası projeden çıkmış bir bağlantı kaldırılır ve söylenir. Bir adımda geri alınır.
 - Robotun bir parçası seçiliyken denetçideki **Robot** kartı projesinin durumunu gösterir: **Projesinden güncelle**, **Bağı kopar** (parçalar dünyada kalır, projeyi artık izlemez) ve **Robotu kaldır**.

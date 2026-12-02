@@ -1609,10 +1609,12 @@ namespace RobotWin.Studio.World
             if (!ReadOnly && PaintBrushDown(e, p)) return;   // [fir-sivi] [fir-isi] World/WorldScene.PaintBrushes.cs
             if (!ReadOnly && e.ChangedButton == MouseButton.Left && ShowsRotate && SurfaceSnapHeld && TurnSelectedToward(p)) return;   // [look-at] Unity's rotate towards a surface
             if (!ReadOnly && EditorMouseDown(e, p)) return; // [terrain] terrain brush, prop placement, gizmo
-            if (e.ChangedButton != MouseButton.Left)
+            bool altLeft = e.ChangedButton == MouseButton.Left && Keyboard.Modifiers.HasFlag(ModifierKeys.Alt);
+            if (e.ChangedButton != MouseButton.Left || altLeft)
             {
+                // [robot-test] the three 3D editors alike: the middle drag and Alt+left orbit, Shift+middle and the right drag pan
                 _orbit = p;
-                _pan = true;
+                _pan = e.ChangedButton == MouseButton.Right || (e.ChangedButton == MouseButton.Middle && Keyboard.Modifiers.HasFlag(ModifierKeys.Shift));
                 _rightDown = e.ChangedButton == MouseButton.Right ? p : null;   // [men-bos] a right-click that does not pan
                 CaptureMouse();
                 return;

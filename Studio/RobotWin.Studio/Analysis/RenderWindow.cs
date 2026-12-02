@@ -316,12 +316,12 @@ namespace RobotWin.Studio.Analysis
         /// </summary>
         private FrameworkElement Analysis(CheckBox on, FrameworkElement? details = null)
         {
-            if (details == null) return new Border { Child = on, Margin = new Thickness(0, 5, 0, 0) };
+            if (details == null) return new Border { Child = on, Margin = new Thickness(0, 6, 0, 0) };
             details.Margin = new Thickness(20, 2, 0, 4);
             details.IsEnabled = on.IsChecked == true;
             on.Checked += (_, _) => details.IsEnabled = true;
             on.Unchecked += (_, _) => details.IsEnabled = false;
-            return new Expander { Header = on, Content = details, IsExpanded = false, Margin = new Thickness(0, 5, 0, 0) };
+            return new Expander { Header = on, Content = details, IsExpanded = false, Margin = new Thickness(0, 6, 0, 0) };
         }
 
         private void BuildSettings(StackPanel left, double duration)

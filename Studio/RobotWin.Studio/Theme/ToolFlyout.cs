@@ -134,7 +134,7 @@ namespace RobotWin.Studio.Theme
                     row.Children.Add(keys);
                 }
 
-                var item = new Button { Content = row, HorizontalContentAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(8, 5, 10, 5), Margin = new Thickness(0, 0, 0, 1) };
+                var item = new Button { Content = row, HorizontalContentAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(8, 6, 10, 6), Margin = new Thickness(0, 0, 0, 1) };
                 item.SetResourceReference(FrameworkElement.StyleProperty, "Btn.Ghost");
                 if (Equals(button.Tag, c.Tag)) item.SetResourceReference(Control.BackgroundProperty, "B.Pressed");
                 var choice = c;

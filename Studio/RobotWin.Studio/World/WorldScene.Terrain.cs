@@ -219,7 +219,7 @@ namespace RobotWin.Studio.World
             {
                 // Left is the brush here: right orbits, middle pans.
                 _orbit = p;
-                _pan = e.ChangedButton == MouseButton.Middle;
+                _pan = e.ChangedButton == MouseButton.Right || (e.ChangedButton == MouseButton.Middle && Keyboard.Modifiers.HasFlag(ModifierKeys.Shift));   // [robot-test] as everywhere
                 CaptureMouse();
                 return true;
             }

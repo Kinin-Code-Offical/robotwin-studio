@@ -26,6 +26,7 @@ namespace RobotWin.Studio.Shell
         {
             ("project", "Devre ve kart", "I.Schematic", RobotWinFormats.ProjectExtension),
             ("model", "Parça", "I.Part", ModelDocument.Extension),
+            ("robot", "Robot", "I.Assembly", WorldDocument.Extension),   // [l6] a Montaj of its own
             ("world", "Dünya", "I.World", WorldDocument.Extension),
         };
 
@@ -80,6 +81,14 @@ namespace RobotWin.Studio.Shell
                     var doc = RobotWin.Studio.Modeling.ModelEditor.NewDocument();
                     doc.Title = Path.GetFileNameWithoutExtension(path);
                     doc.Save(path);
+                    return path;
+                }
+
+                case "robot":
+                {
+                    // [l6] a robot document: an empty Montaj of its own, its parts and boards (from any project) added there
+                    string path = Unique(folder, name ?? Lang.T("Robot"), WorldDocument.Extension);
+                    new WorldDocument { Title = Path.GetFileNameWithoutExtension(path), IsAssembly = true }.Save(path);
                     return path;
                 }
 
@@ -203,7 +212,7 @@ namespace RobotWin.Studio.Shell
         {
             try
             {
-                return WorldRobots.SourceOf(ProjectPackage.Load(path), PartLibrary.Default, path).Hash;
+                return WorldRobots.SourceOfFile(path, PartLibrary.Default).Hash;   // [l6] a project or a robot document
             }
             catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is System.Text.Json.JsonException || ex is UnauthorizedAccessException)
             {

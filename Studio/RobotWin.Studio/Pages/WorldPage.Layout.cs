@@ -22,7 +22,7 @@ namespace RobotWin.Studio.Pages
         {
             _dock = new DockManager("world", this, PageRoot, MainArea, 0, 4, DockTabs, DockHost, BottomArea, DockRow, DockLineRow, DockSplitter, DockLine);
             _dock.Add(new DockItem("palette", "Palet", PalettePane, DockPlace.Left) { FramedMargin = new Thickness(10, 8, 4, 0) });
-            _dock.Add(new DockItem("inspector", "Denetçi", InspectorPane, DockPlace.Right));
+            _dock.Add(new DockItem("inspector", "Özellikler", InspectorPane, DockPlace.Right));   // [robot-test] the same name on every page
             var framed = new Thickness(10, 6, 10, 8);
             _dock.Add(new DockItem("log", "Olaylar", LogList, DockPlace.Bottom) { CanBottom = true, Chip = DockLog, FramedMargin = framed });
             _dock.Add(new DockItem("serial", "Seri monitör", SerialPanel, DockPlace.Bottom) { CanBottom = true, Chip = DockSerial, FramedMargin = framed });

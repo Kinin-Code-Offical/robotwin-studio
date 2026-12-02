@@ -102,7 +102,7 @@
                             ToolTip="Seçili parçaları (seçim yoksa hepsini) projenin Montaj'ına gönder: her parça ayrı bir gövde olur, modellendiği yerde durur. Daha önce gönderilen parça güncellenir, takılı olduğu yer korunur.">
                         <StackPanel Orientation="Horizontal">
                             <t:Icon Data="{StaticResource I.Assembly}" Size="13" Foreground="{DynamicResource B.OnPrimary}"/>
-                            <TextBlock Text="Montaja gönder" Visibility="Collapsed" Margin="7,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource B.OnPrimary}"/>
+                            <TextBlock Text="Montaja gönder" Visibility="Collapsed" Margin="8,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource B.OnPrimary}"/>
                         </StackPanel>
                     </Button>
                 </StackPanel>
@@ -197,7 +197,7 @@
             <DockPanel x:Name="LibraryPane" Grid.Column="0">
                 <Grid DockPanel.Dock="Top" Margin="14,10,14,8">
                     <TextBox x:Name="LibrarySearch" Tag="Şekil ya da parça ara" Padding="28,4,8,4" TextChanged="OnLibrarySearch" KeyDown="OnLibrarySearchKey"/>
-                    <t:Icon Data="{StaticResource I.Search}" Size="14" Foreground="{DynamicResource B.TextMuted}" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="9,0,0,0" IsHitTestVisible="False"/>
+                    <t:Icon Data="{StaticResource I.Search}" Size="14" Foreground="{DynamicResource B.TextMuted}" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="10,0,0,0" IsHitTestVisible="False"/>
                 </Grid>
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel x:Name="Library" Margin="14,0,14,16"/>

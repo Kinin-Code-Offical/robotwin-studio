@@ -20,7 +20,7 @@ namespace RobotWin.Studio.Analysis
     /// </summary>
     public sealed partial class RenderWindow
     {
-        private readonly TextBlock _hover = new TextBlock { Foreground = Brushes.White, FontSize = 12.5, Margin = new Thickness(7, 4, 7, 4) };
+        private readonly TextBlock _hover = new TextBlock { Foreground = Brushes.White, FontSize = 12.5, Margin = new Thickness(8, 4, 8, 4) };
         private Border? _hoverBox;
         private int _thermalFrame;
         private double _thermalTime;

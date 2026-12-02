@@ -68,7 +68,7 @@ namespace RobotWin.Studio.Pages
         private bool _powerless;   // [u16-k18] a PLC in STOP or FAULT: nothing in its rungs passes power
 
         // [u16-k18] the PLC's state over the rungs: RUN, STOP or FAULT with its reason, and a restart
-        private readonly Border _band = new Border { Padding = new Thickness(10, 5, 10, 5), Margin = new Thickness(10, 6, 10, 2), CornerRadius = new CornerRadius(3), Visibility = Visibility.Collapsed };
+        private readonly Border _band = new Border { Padding = new Thickness(10, 6, 10, 6), Margin = new Thickness(10, 6, 10, 2), CornerRadius = new CornerRadius(3), Visibility = Visibility.Collapsed };
         private readonly Ellipse _stateDot = new Ellipse { Width = 9, Height = 9, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
         private readonly TextBlock _stateText = new TextBlock { VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
         private readonly Button _restartButton = new Button { Content = "Yeniden başlat", ToolTip = "PLC'yi STOP'tan RUN'a alır (değişkenler baştan)", Padding = new Thickness(8, 2, 8, 2), Margin = new Thickness(10, 0, 0, 0), Visibility = Visibility.Collapsed };
@@ -254,9 +254,9 @@ namespace RobotWin.Studio.Pages
             bottom.Children.Add(_check);
             bottom.Children.Add(new Expander { Header = "Oluşan Yapısal Metin", Content = _generated, Margin = new Thickness(0, 6, 0, 0) });
             var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 8, 0, 0) };
-            var saveButton = new Button { Content = "Kaydet ve PLC'ye yükle", Padding = new Thickness(12, 5, 12, 5), Style = (Style)Application.Current.FindResource("Btn.Primary") };
+            var saveButton = new Button { Content = "Kaydet ve PLC'ye yükle", Padding = new Thickness(12, 6, 12, 6), Style = (Style)Application.Current.FindResource("Btn.Primary") };
             saveButton.Click += (_, _) => SaveNow();
-            var close = new Button { Content = "Kapat", Padding = new Thickness(12, 5, 12, 5), Margin = new Thickness(6, 0, 0, 0) };
+            var close = new Button { Content = "Kapat", Padding = new Thickness(12, 6, 12, 6), Margin = new Thickness(6, 0, 0, 0) };
             close.Click += (_, _) => CloseRequested?.Invoke();
             buttons.Children.Add(saveButton);
             buttons.Children.Add(close);

@@ -257,7 +257,7 @@ namespace RobotWin.Studio.Pages
             Detail.Children.Add(new TextBlock { Text = "Model parametreleri", Style = (Style)FindResource("Text.Overline"), Margin = new Thickness(0, 18, 0, 8) });
             foreach (var p in def.Parameters.Where(p => p.Key != "pinmap" && p.Key != "footprint"))
             {
-                var row = new DockPanel { Margin = new Thickness(0, 0, 0, 5) };
+                var row = new DockPanel { Margin = new Thickness(0, 0, 0, 6) };
                 string value = parameters.TryGetValue(p.Key, out var v) ? v : p.DefaultValue;
                 var val = new TextBlock { Text = WithUnit(value, p.Unit), Style = (Style)FindResource("Text.Mono"), HorizontalAlignment = HorizontalAlignment.Right };
                 DockPanel.SetDock(val, Dock.Right);

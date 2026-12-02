@@ -32,7 +32,7 @@ namespace RobotWin.Studio.Libraries
 
         public static Button Primary(string text, Action click)
         {
-            var b = new Button { Content = text, Style = S("Btn.Primary"), Padding = new Thickness(16, 7, 16, 7) };
+            var b = new Button { Content = text, Style = S("Btn.Primary"), Padding = new Thickness(16, 8, 16, 8) };
             b.Click += (_, _) => click();
             return b;
         }
@@ -90,7 +90,7 @@ namespace RobotWin.Studio.Libraries
             return new Border
             {
                 CornerRadius = new CornerRadius(9),
-                Padding = new Thickness(7, 1, 7, 2),
+                Padding = new Thickness(8, 1, 8, 2),
                 Margin = new Thickness(6, 0, 0, 0),
                 BorderBrush = B(brushKey),
                 BorderThickness = new Thickness(1),

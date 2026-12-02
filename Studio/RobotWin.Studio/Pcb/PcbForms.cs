@@ -183,7 +183,7 @@ namespace RobotWin.Studio.Pcb
             }
 
             var cancel = new Button { Content = "Vazgeç", Margin = new Thickness(0, 0, 8, 0), IsCancel = true, Style = S("Btn") };
-            ok = new Button { Content = okText, Style = S("Btn.Primary"), IsDefault = true, Padding = new Thickness(14, 5, 14, 5) };
+            ok = new Button { Content = okText, Style = S("Btn.Primary"), IsDefault = true, Padding = new Thickness(14, 6, 14, 6) };
             if (withCancel) buttons.Children.Add(cancel);   // an information window has only its close button
             buttons.Children.Add(ok);
             root.Children.Add(buttons);

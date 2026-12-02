@@ -149,7 +149,7 @@ namespace RobotWin.Studio.Analysis
                 body.Children.Add(details);
             }
 
-            var tile = new Border { Child = body, CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1), Padding = new Thickness(8, 6, 8, 7), Margin = new Thickness(0, 4, 0, 0) };
+            var tile = new Border { Child = body, CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1), Padding = new Thickness(8, 6, 8, 8), Margin = new Thickness(0, 4, 0, 0) };
             void Mark()
             {
                 tile.SetResourceReference(Border.BorderBrushProperty, box.IsChecked == true ? "B.Accent" : "B.Border");
@@ -196,7 +196,7 @@ namespace RobotWin.Studio.Analysis
             {
                 _presetActions[key] = apply;
                 _presetInfo.Add((key, name, tip));   // [r-yukleme] the first render's choice offers the same
-                var b = new Button { Content = Lang.T(name), ToolTip = Lang.T(tip), FontSize = 12, Padding = new Thickness(9, 3, 9, 4), Margin = new Thickness(0, 0, 6, 6) };
+                var b = new Button { Content = Lang.T(name), ToolTip = Lang.T(tip), FontSize = 12, Padding = new Thickness(10, 3, 10, 4), Margin = new Thickness(0, 0, 6, 6) };
                 b.Click += (_, _) => apply();
                 wrap.Children.Add(b);
             }

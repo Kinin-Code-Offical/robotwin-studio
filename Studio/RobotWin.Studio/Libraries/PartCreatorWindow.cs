@@ -139,7 +139,7 @@ namespace RobotWin.Studio.Libraries
             head.Children.Add(new TextBlock { Text = "Kendi bileşeniniz", Style = S("Text.Subtitle"), Margin = new Thickness(0, 2, 0, 12) });
             DockPanel.SetDock(head, Dock.Top);
             left.Children.Add(head);
-            foreach (var s in StepNames) _steps.Items.Add(new ListBoxItem { Content = s, Padding = new Thickness(8, 7, 8, 7) });
+            foreach (var s in StepNames) _steps.Items.Add(new ListBoxItem { Content = s, Padding = new Thickness(8, 8, 8, 8) });
             _steps.SelectionChanged += (_, _) =>
             {
                 if (_steps.SelectedIndex >= 0 && _steps.SelectedIndex != _step) Go(_steps.SelectedIndex);

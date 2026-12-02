@@ -245,7 +245,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ToggleButton">
-                    <Border x:Name="Back" Background="Transparent" CornerRadius="6" Padding="12,7">
+                    <Border x:Name="Back" Background="Transparent" CornerRadius="6" Padding="12,8">
                         <Grid>
                             <Border x:Name="Bar" Width="2" HorizontalAlignment="Left" Margin="-12,2,0,2" Background="{DynamicResource B.Accent}" Opacity="0"/>
                             <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"/>
@@ -468,7 +468,7 @@
                 <ControlTemplate TargetType="ToggleButton">
                     <Border x:Name="Bd" Background="{DynamicResource B.Base}" BorderBrush="{DynamicResource B.Border}" BorderThickness="1"
                             CornerRadius="{StaticResource R.Medium}">
-                        <t:Icon Data="{StaticResource I.ChevronDown}" Size="13" HorizontalAlignment="Right" Margin="0,0,9,0"
+                        <t:Icon Data="{StaticResource I.ChevronDown}" Size="13" HorizontalAlignment="Right" Margin="0,0,10,0"
                                 Foreground="{DynamicResource B.TextMuted}"/>
                     </Border>
                     <ControlTemplate.Triggers>
@@ -648,7 +648,7 @@
             <Setter.Value>
                 <ControlTemplate TargetType="TabItem">
                     <Grid Background="Transparent" Cursor="Hand">
-                        <ContentPresenter ContentSource="Header" Margin="8,9"/>
+                        <ContentPresenter ContentSource="Header" Margin="8,10"/>
                         <Border x:Name="Line" Height="1" VerticalAlignment="Bottom" Background="{DynamicResource B.Text}" Opacity="0"/>
                     </Grid>
                     <ControlTemplate.Triggers>
@@ -721,7 +721,7 @@
             <Setter.Value>
                 <ControlTemplate TargetType="MenuItem">
                     <Grid SnapsToDevicePixels="True">
-                        <Border x:Name="Bd" Background="Transparent" CornerRadius="4" Padding="8,5,8,5">
+                        <Border x:Name="Bd" Background="Transparent" CornerRadius="4" Padding="8,6,8,6">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="18"/>
@@ -783,7 +783,7 @@
             <Setter.Value>
                 <ControlTemplate TargetType="MenuItem">
                     <Grid SnapsToDevicePixels="True">
-                        <Border x:Name="Bd" Background="Transparent" CornerRadius="5" Padding="9,4" Margin="1,0">
+                        <Border x:Name="Bd" Background="Transparent" CornerRadius="5" Padding="10,4" Margin="1,0">
                             <ContentPresenter ContentSource="Header" RecognizesAccessKey="True" VerticalAlignment="Center"/>
                         </Border>
                         <Popup x:Name="PART_Popup" Placement="Bottom" VerticalOffset="4" AllowsTransparency="True" Focusable="False" PopupAnimation="Fade"

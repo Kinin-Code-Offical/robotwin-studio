@@ -220,7 +220,7 @@ namespace RobotWin.Studio.Shell
             BorderBrush = new SolidColorBrush(Color.FromRgb(0x32, 0x32, 0x37));   // [palette] the frame-time overlay: a dark plate over the 3D view in every theme
             BorderThickness = new Thickness(1);
             CornerRadius = new CornerRadius(6);
-            Padding = new Thickness(10, 6, 10, 7);
+            Padding = new Thickness(10, 6, 10, 8);
             HorizontalAlignment = HorizontalAlignment.Right;
             VerticalAlignment = VerticalAlignment.Bottom;
             Margin = new Thickness(0, 0, 14, 38);

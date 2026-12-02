@@ -411,7 +411,7 @@ namespace RobotWin.Studio.Pages
             foreach (var (key, label, icon, tip) in tabs)
             {
                 var content = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
-                var glyph = new Theme.Icon { Data = (Geometry)FindResource(icon), Size = 13, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 5, 0) };
+                var glyph = new Theme.Icon { Data = (Geometry)FindResource(icon), Size = 13, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) };
                 glyph.SetResourceReference(Theme.Icon.ForegroundProperty, "B.TextSecondary");
                 content.Children.Add(glyph);
                 // the chosen category says its name; the others are their icon (the name on hover), so four fit any width
@@ -895,7 +895,7 @@ namespace RobotWin.Studio.Pages
                     Background = new SolidColorBrush(c),
                     BorderBrush = current ? Res("B.Text") : Res("B.BorderStrong"),
                     BorderThickness = new Thickness(current ? 2 : 1),
-                    Margin = new Thickness(0, 0, 5, 5),
+                    Margin = new Thickness(0, 0, 6, 6),
                     Cursor = Cursors.Hand,
                     ToolTip = hex == mat.Color ? hex + " (malzeme rengi)" : hex
                 };

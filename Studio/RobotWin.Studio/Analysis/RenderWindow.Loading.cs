@@ -26,8 +26,8 @@ namespace RobotWin.Studio.Analysis
         private readonly TextBlock _loadingPhase = new TextBlock { FontSize = 14, Foreground = Brushes.White, Margin = new Thickness(0, 14, 0, 6), TextTrimming = TextTrimming.CharacterEllipsis };
         private readonly ProgressBar _loadingBar = new ProgressBar { Height = 6, Maximum = 1, Width = 460, HorizontalAlignment = HorizontalAlignment.Left };
         private readonly TextBlock _loadingLeft = new TextBlock { FontSize = 12, Foreground = new SolidColorBrush(Color.FromRgb(0xD8, 0xD9, 0xDE)), Margin = new Thickness(0, 6, 0, 0) };
-        private readonly ToggleButton _loadingLogButton = new ToggleButton { Margin = new Thickness(0, 0, 8, 0), Padding = new Thickness(12, 4, 12, 5) };
-        private readonly Button _loadingCancel = new Button { Padding = new Thickness(12, 4, 12, 5) };
+        private readonly ToggleButton _loadingLogButton = new ToggleButton { Margin = new Thickness(0, 0, 8, 0), Padding = new Thickness(12, 4, 12, 6) };
+        private readonly Button _loadingCancel = new Button { Padding = new Thickness(12, 4, 12, 6) };
         private readonly TextBox _loadingLog = new TextBox
         {
             IsReadOnly = true, FontFamily = new FontFamily("Consolas"), FontSize = 12, TextWrapping = TextWrapping.Wrap, BorderThickness = new Thickness(0),
@@ -218,7 +218,7 @@ namespace RobotWin.Studio.Analysis
                 }));
             grid.Children.Add(ChoiceButton(Lang.T("Seçtiklerimle"), Lang.T("Soldaki katalogda işaretli olanlar"), () => _ = Render()));
             card.Children.Add(grid);
-            var later = new Button { Content = Lang.T("Şimdi değil"), HorizontalAlignment = HorizontalAlignment.Right, Padding = new Thickness(12, 4, 12, 5), Margin = new Thickness(0, 10, 0, 0) };
+            var later = new Button { Content = Lang.T("Şimdi değil"), HorizontalAlignment = HorizontalAlignment.Right, Padding = new Thickness(12, 4, 12, 6), Margin = new Thickness(0, 10, 0, 0) };
             later.Click += (_, _) => _choice.Visibility = Visibility.Collapsed;
             card.Children.Add(later);
             _choice.Child = new Border
@@ -234,7 +234,7 @@ namespace RobotWin.Studio.Analysis
             var text = new StackPanel();
             text.Children.Add(new TextBlock { Text = name, FontSize = 14, FontWeight = FontWeights.SemiBold });
             text.Children.Add(new TextBlock { Text = tip, FontSize = 12, TextWrapping = TextWrapping.Wrap, Opacity = 0.85, Margin = new Thickness(0, 2, 0, 0) });
-            var b = new Button { Content = text, HorizontalContentAlignment = HorizontalAlignment.Left, Padding = new Thickness(12, 8, 12, 9), Margin = new Thickness(0, 0, 8, 8) };
+            var b = new Button { Content = text, HorizontalContentAlignment = HorizontalAlignment.Left, Padding = new Thickness(12, 8, 12, 10), Margin = new Thickness(0, 0, 8, 8) };
             b.Click += (_, _) => click();
             return b;
         }

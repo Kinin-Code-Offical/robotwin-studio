@@ -144,7 +144,7 @@ namespace RobotWin.Studio.World
     {
         private readonly Border _techLabel = new Border
         {
-            IsHitTestVisible = false, Visibility = Visibility.Collapsed, CornerRadius = new CornerRadius(4), Padding = new Thickness(7, 3, 7, 3),
+            IsHitTestVisible = false, Visibility = Visibility.Collapsed, CornerRadius = new CornerRadius(4), Padding = new Thickness(8, 3, 8, 3),
             BorderThickness = new Thickness(1), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top
         };
 

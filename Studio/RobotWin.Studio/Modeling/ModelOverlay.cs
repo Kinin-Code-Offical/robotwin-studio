@@ -174,8 +174,8 @@ namespace RobotWin.Studio.Modeling
         private void DrawNavigator(DrawingContext dc, double w)
         {
             var c = NavCenter;
-            dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(0x30, 0x40, 0x40, 0x48)), null, c, NavRadius + 6, NavRadius + 6);
-            foreach (var b in NavBubbles().OrderByDescending(b => b.Depth))
+            // [robot-test] the view cube (Shell/ViewCube.cs, a child of the viewport) stands where the axis balls were
+            foreach (var b in NavBubbles().Where(_ => !CubeShown).OrderByDescending(b => b.Depth))
             {
                 var col = b.Index == 0 ? ModelViewport.AxisXColor : b.Index == 1 ? ModelViewport.AxisYColor : ModelViewport.AxisZColor;
                 if (b.Positive)
@@ -214,6 +214,9 @@ namespace RobotWin.Studio.Modeling
             dc.Pop();
         }
 
+        /// <summary>[robot-test] The view cube is shown in the navigator's place.</summary>
+        public bool CubeShown { get; set; }
+
         private Rect OrthoButton => new Rect(NavCenter.X - 28, NavCenter.Y + NavRadius + 14, 26, 22);
         private Rect FrameButton => new Rect(NavCenter.X + 2, NavCenter.Y + NavRadius + 14, 26, 22);
 
@@ -223,6 +226,7 @@ namespace RobotWin.Studio.Modeling
             axis = Vec3.Zero;
             if (OrthoButton.Contains(p)) return 3;
             if (FrameButton.Contains(p)) return 4;
+            if (CubeShown) return 0;   // [robot-test] the cube answers its own clicks
             foreach (var b in NavBubbles().OrderBy(b => b.Depth))
             {
                 if ((b.P - p).Length <= 10)

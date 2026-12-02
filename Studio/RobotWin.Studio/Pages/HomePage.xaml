@@ -20,11 +20,11 @@
                 <TextBlock Text="Kartlarını tasarla, dünyaya koy, kablola ve hepsini birlikte gerçek fizikle simüle et." Style="{StaticResource Text.Body}" FontSize="14" Margin="0,8,0,26" TextWrapping="Wrap"/>
                 <StackPanel Orientation="Horizontal">
                     <!-- [proje] a project is the way in: made from a template, or opened; its documents are added in the explorer -->
-                    <Button Style="{StaticResource Btn.Primary}" Content="Yeni proje" Padding="16,7" Click="OnNew"/>
-                    <Button Content="Proje aç…" Padding="16,7" Margin="8,0,0,0" Click="OnOpenProject"/>
-                    <Button Content="Belge aç…" Padding="16,7" Margin="8,0,0,0" Click="OnOpen"/>
+                    <Button Style="{StaticResource Btn.Primary}" Content="Yeni proje" Padding="16,8" Click="OnNew"/>
+                    <Button Content="Proje aç…" Padding="16,8" Margin="8,0,0,0" Click="OnOpenProject"/>
+                    <Button Content="Belge aç…" Padding="16,8" Margin="8,0,0,0" Click="OnOpen"/>
                 </StackPanel>
-                <Button HorizontalAlignment="Left" Margin="0,12,0,0" Padding="14,7" Click="OnGuide"
+                <Button HorizontalAlignment="Left" Margin="0,12,0,0" Padding="14,8" Click="OnGuide"
                         ToolTip="Hazır servo kolu aç, Arduino kodunu değiştir, hareketi izle, akımı ölç, kaydet: her adımda neye basacağınız gösterilir">
                     <TextBlock Text="▶  İlk robotun: 5–10 dakikalık etkileşimli rehber"/>
                 </Button>

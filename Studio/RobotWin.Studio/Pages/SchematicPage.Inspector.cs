@@ -162,7 +162,7 @@ namespace RobotWin.Studio.Pages
             bool locked = W.Simulation.IsActive;
             foreach (var p in editable)
             {
-                var row = new Grid { Margin = new Thickness(0, 0, 0, 7) };
+                var row = new Grid { Margin = new Thickness(0, 0, 0, 8) };
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.1, GridUnitType.Star) });
                 var label = new TextBlock { Text = p.Label + (string.IsNullOrEmpty(p.Unit) ? string.Empty : $" ({p.Unit})"), Style = (Style)FindResource("Text.Body"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0), TextWrapping = TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis };
@@ -535,8 +535,8 @@ namespace RobotWin.Studio.Pages
                 Section("Uyarılar");
                 foreach (var w in netlist.Warnings.Take(12))
                 {
-                    var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 5) };
-                    row.Children.Add(new System.Windows.Shapes.Ellipse { Width = 5, Height = 5, Fill = (Brush)FindResource("B.Warning"), VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 7, 9, 0) });
+                    var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 6) };
+                    row.Children.Add(new System.Windows.Shapes.Ellipse { Width = 5, Height = 5, Fill = (Brush)FindResource("B.Warning"), VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 8, 10, 0) });
                     row.Children.Add(new TextBlock { Text = w, Style = (Style)FindResource("Text.Body"), MaxWidth = 240 });
                     Inspector.Children.Add(row);
                 }
@@ -552,7 +552,7 @@ namespace RobotWin.Studio.Pages
             Section("Simülasyon: parça toleransı");
             var settings = W.Schematic.Tolerances ?? new ToleranceSettings();
             bool locked = W.Simulation.IsActive;
-            var mode = new ComboBox { IsEnabled = !locked, Margin = new Thickness(0, 0, 0, 7), ToolTip = ToleranceTip(settings.Mode) };
+            var mode = new ComboBox { IsEnabled = !locked, Margin = new Thickness(0, 0, 0, 8), ToolTip = ToleranceTip(settings.Mode) };
             mode.Items.Add("Nominal (ideal değerler)");
             mode.Items.Add("Gerçekçi (sabit tohum)");
             mode.Items.Add("Monte Carlo (N koşu)");
@@ -561,7 +561,7 @@ namespace RobotWin.Studio.Pages
             Inspector.Children.Add(mode);
 
             if (settings.Mode == ToleranceMode.Nominal) return;   // [ui-sade] a seed only matters when values are drawn
-            var row = new Grid { Margin = new Thickness(0, 0, 0, 7) };
+            var row = new Grid { Margin = new Thickness(0, 0, 0, 8) };
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(70) });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });

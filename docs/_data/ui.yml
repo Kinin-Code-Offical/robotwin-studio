@@ -38,6 +38,9 @@ tr:
   run_arm: Arduino Uno kodunu çalıştırıyor; iki servo kolu döndürüyor.
   run_pour: Servo su dolu bardağı deviriyor; su parçacık parçacık kâseye dökülüyor.
   run_plane: PS5 kumandası ve ESP32 uçuş kartı uçağı pistten kaldırıyor (takip kamerası).
+  tpl_title: Hazır şablonlar
+  tpl_text: Her kapak şablonun kendisinden 3B çizilir; uygulamada bir tıkla yeni bir proje olur.
+  tpl_all: Bütün şablonlar
   start_title: Nereden başlamalı
   start_guide: Kullanım kılavuzu
   start_guide_text: Uygulamayı adım adım, ekran görüntüleriyle anlatır.
@@ -86,6 +89,9 @@ en:
   run_arm: An Arduino Uno runs its sketch; the two servos turn the arm.
   run_pour: A servo tips a glass of water; the water pours into the bowl particle by particle.
   run_plane: A PS5 pad and an ESP32 flight board take the plane off the runway (chase camera).
+  tpl_title: Ready-made templates
+  tpl_text: Each cover is drawn in 3D from the template itself; in the app one click makes it a new project.
+  tpl_all: All templates
   start_title: Where to start
   start_guide: User guide
   start_guide_text: The app step by step, with screenshots.

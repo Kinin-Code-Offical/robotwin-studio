@@ -82,6 +82,7 @@ namespace RobotTwin.CoreSim.Sandbox
             var byPath = entries.ToDictionary(e => Key(e.Path), StringComparer.Ordinal);
             foreach (var world in entries.Where(e => e.Kind == "world" && !e.Unreadable))
             {
+                if (WorldRobots.IsRobotFile(world.Path)) world.Kind = "robot";   // [l6] a Montaj of its own: a robot document
                 foreach (var use in UsesOf(world.Path, library))
                 {
                     world.Uses.Add(use);
@@ -185,6 +186,7 @@ namespace RobotTwin.CoreSim.Sandbox
         private static int Rank(string kind) => kind switch
         {
             "project" => 0,
+            "robot" => 1,   // [l6]
             "model" => 1,
             "world" => 2,
             "part" => 3,

@@ -670,6 +670,7 @@ namespace RobotWin.Studio.Pages
                 _ed.Doc.Preview = RenderPreview(320, 200);
                 _ed.Doc.Save(path);
                 _ed.MarkSaved(path);
+                FollowSavedModel(path);   // [l4-l5] the open Montajs and worlds take the parts as saved
                 RobotWin.Studio.Shell.RecentFiles.Add(path);   // [home] [l11] the start page's recent cards and the explorer's folder
                 _ed.Status("Kaydedildi: " + Path.GetFileName(path));
                 UpdateHint();
@@ -680,6 +681,29 @@ namespace RobotWin.Studio.Pages
                 Dialog.Show(Owner!, "Kaydedilemedi", ex.Message, "Tamam");
                 return false;
             }
+        }
+
+        /// <summary>
+        /// [l4-l5] The live link: every open Montaj and world holding parts of this model takes them as just saved, each where
+        /// it stands (its joints, bolts and cables kept), one undo step each.
+        /// </summary>
+        private void FollowSavedModel(string path)
+        {
+            var w = Workspace.Current;
+            string prefix = _ed.Doc.Uid + "/";
+            int parts = 0, worlds = 0;
+            foreach (var tab in w.Documents.Where(d => d.World != null).ToList())
+            {
+                var world = tab.World!;
+                if (!world.Objects.Any(o => o.ModelSource != null && o.ModelSource.StartsWith(prefix, StringComparison.Ordinal))) continue;
+                int n = 0;
+                w.EditWorld(tab, () => (n = ModelLinks.Refresh(world, _ed.Doc, path)) > 0);
+                if (n == 0) continue;
+                parts += n;
+                worlds++;
+            }
+
+            if (parts > 0) _ed.Status(Lang.T($"Kaydedildi: {Path.GetFileName(path)} · {parts} parça {worlds} Montaj ya da dünyada güncellendi"));
         }
 
         private static string SafeName(string s)
@@ -826,48 +850,23 @@ namespace RobotWin.Studio.Pages
             {
                 foreach (var root in roots)
                 {
-                    var set = _ed.Doc.WithDescendants(new[] { root }).Where(o => o.Visible || o == root).ToList();
-                    var mesh = ModelOps.ToMeshModel(_ed.Doc, set, root.Name);
-                    if (mesh.Vertices.Count == 0) continue;   // nothing to show
-                    // The world shows and simulates a model about its bounding box (centred, resting on z = 0) …
-                    var b = mesh.Bounds;
-                    var frame = new Vec3((b.Min.X + b.Max.X) / 2, (b.Min.Y + b.Max.Y) / 2, b.Min.Z);
-                    mesh.Translate(-frame);
-                    // … so remember where the part's own origin is in that frame.
-                    var origin = _ed.Doc.WorldMatrix(root).Translation * 0.001 - frame;
-                    var stats = ModelMeasure.Total(_ed.Doc, set);
-                    var heaviest = set.OrderByDescending(o => ModelMeasure.Of(_ed.Doc, o).VolumeMm3).First();
-                    string key = uid + "/" + root.Id;
+                    // [l4-l5] the part as a body (about its box, its own origin remembered), linked to the model's file
+                    if (ModelLinks.PartOf(_ed.Doc, root) is not { } part) continue;   // nothing to show
+                    string key = ModelLinks.KeyOf(_ed.Doc, root);
                     var wo = world.Objects.FirstOrDefault(o => o.ModelSource == key);
                     if (wo != null)
                     {
-                        // Keep the part's origin where it is in the Montaj: shift the frame by how far the box moved.
-                        if (wo.ModelOrigin is { Length: 3 } old)
-                        {
-                            var delta = new Vec3(old[0], old[1], old[2]) - origin;
-                            var shift = wo.Pose.Orientation.Rotate(delta);
-                            wo.Pose.X += shift.X;
-                            wo.Pose.Y += shift.Y;
-                            wo.Pose.Z += shift.Z;
-                        }
-
-                        wo.Mesh = mesh.ToEmbedded();
-                        wo.MeshName = root.Name;
-                        updated++;
+                        updated++;   // its origin kept where it is in the Montaj (ModelLinks.Apply)
                     }
                     else
                     {
-                        wo = world.AddModel(mesh, root.Name, new WorldPose { X = frame.X, Y = frame.Y, Z = frame.Z }, heaviest.Material);
+                        wo = world.AddModel(part.Mesh, root.Name, new WorldPose { X = part.Frame.X, Y = part.Frame.Y, Z = part.Frame.Z }, part.Material);
                         wo.ModelSource = key;
                         fresh.Add(wo);
                         added++;
                     }
 
-                    wo.ModelOrigin = new[] { origin.X, origin.Y, origin.Z };
-                    wo.Material = heaviest.Material;
-                    wo.MassKg = Math.Round(stats.MassG / 1000, 6);
-                    wo.Infill = heaviest.Infill;
-                    wo.Color = heaviest.Color;
+                    ModelLinks.Apply(wo, part, root.Name, _ed.FilePath);
                     sent.Add(wo);
                 }
 

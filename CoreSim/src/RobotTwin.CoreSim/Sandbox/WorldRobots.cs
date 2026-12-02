@@ -265,14 +265,43 @@ namespace RobotTwin.CoreSim.Sandbox
             return robot;
         }
 
-        /// <summary>Where a robot stands against its project (the project read from its path; nothing is changed).</summary>
+        /// <summary>
+        /// [l6] A robot's source read from its file: a circuit project (its Montaj) or a robot document of its own, a world file
+        /// that is a Montaj (it may take boards from several projects; they stay linked to theirs).
+        /// </summary>
+        public static RobotSource SourceOfFile(string path, PartLibrary library)
+        {
+            if (string.Equals(Path.GetExtension(path), RobotWinFormats.WorldExtension, StringComparison.OrdinalIgnoreCase))
+            {
+                var robot = WorldDocument.Load(path);
+                if (!robot.IsAssembly) throw new InvalidDataException("'" + Path.GetFileName(path) + "' bir robot belgesi değil (Montaj olmayan bir dünya)");
+                return new RobotSource(robot, HashOf(robot));
+            }
+
+            return SourceOf(ProjectPackage.Load(path), library, path);
+        }
+
+        /// <summary>[l6] Whether a world file is a robot document (a Montaj of its own), without keeping it.</summary>
+        public static bool IsRobotFile(string path)
+        {
+            try
+            {
+                return string.Equals(Path.GetExtension(path), RobotWinFormats.WorldExtension, StringComparison.OrdinalIgnoreCase) && WorldDocument.Load(path).IsAssembly;
+            }
+            catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is JsonException || ex is UnauthorizedAccessException || ex is NotSupportedException)
+            {
+                return false;
+            }
+        }
+
+        /// <summary>Where a robot stands against its source (a project or a robot document, read from its path; nothing is changed).</summary>
         public static RobotLinkState StateOf(WorldRobot robot, PartLibrary library, out RobotSource? source)
         {
             source = null;
             if (string.IsNullOrEmpty(robot.SourcePath) || !File.Exists(robot.SourcePath)) return RobotLinkState.SourceMissing;
             try
             {
-                source = SourceOf(ProjectPackage.Load(robot.SourcePath), library, robot.SourcePath);
+                source = SourceOfFile(robot.SourcePath, library);
             }
             catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is JsonException || ex is UnauthorizedAccessException || ex is NotSupportedException)
             {

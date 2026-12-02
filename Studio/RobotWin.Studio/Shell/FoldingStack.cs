@@ -119,7 +119,7 @@ namespace RobotWin.Studio.Shell
             var margin = heading.Margin;
             heading.Margin = new Thickness(0);
             heading.VerticalAlignment = VerticalAlignment.Center;
-            var chevron = new Theme.Icon { Data = Chevron(folded), Size = 11, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 5, 0) };
+            var chevron = new Theme.Icon { Data = Chevron(folded), Size = 11, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) };
             chevron.SetResourceReference(Theme.Icon.ForegroundProperty, "B.TextMuted");
             var row = new DockPanel { Tag = HeadTag, DataContext = key, Margin = margin, Background = Brushes.Transparent, Cursor = Cursors.Hand, ToolTip = Lang.T("Tıkla: bölümü katla / aç") };
             row.Children.Add(chevron);

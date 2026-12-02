@@ -133,7 +133,7 @@ namespace RobotWin.Studio.Pages
                 BorderBrush = (Brush)FindResource("B.Border"),
                 BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(6),
-                Padding = new Thickness(10, 7, 10, 8),
+                Padding = new Thickness(10, 8, 10, 8),
                 Margin = new Thickness(0, 0, 8, 8),
                 Width = 228
             };
@@ -152,7 +152,7 @@ namespace RobotWin.Studio.Pages
             var buttons = new List<ToggleButton>();
             void ModeButton(string text, Action apply, bool initial)
             {
-                var b = new ToggleButton { Content = text, Style = (Style)FindResource("Chip"), Margin = new Thickness(0, 0, 4, 0), Padding = new Thickness(7, 2, 7, 2), FontSize = 12, IsChecked = initial };
+                var b = new ToggleButton { Content = text, Style = (Style)FindResource("Chip"), Margin = new Thickness(0, 0, 4, 0), Padding = new Thickness(8, 2, 8, 2), FontSize = 12, IsChecked = initial };
                 b.Click += (_, _) =>
                 {
                     foreach (var other in buttons) other.IsChecked = ReferenceEquals(other, b);

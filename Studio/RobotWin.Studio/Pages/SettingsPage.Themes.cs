@@ -76,8 +76,8 @@ namespace RobotWin.Studio.Pages
             var card = new Border { Background = B("Raised"), BorderBrush = B("Border"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(3), Margin = new Thickness(26, 20, 10, 10) };
             var lines = new StackPanel { Margin = new Thickness(6, 6, 6, 0) };
             lines.Children.Add(new Border { Background = B("Text"), Height = 4, Width = 44, HorizontalAlignment = HorizontalAlignment.Left, CornerRadius = new CornerRadius(2) });
-            lines.Children.Add(new Border { Background = B("TextMuted"), Height = 3, Width = 64, HorizontalAlignment = HorizontalAlignment.Left, CornerRadius = new CornerRadius(1.5), Margin = new Thickness(0, 5, 0, 0) });
-            var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 7, 0, 0) };
+            lines.Children.Add(new Border { Background = B("TextMuted"), Height = 3, Width = 64, HorizontalAlignment = HorizontalAlignment.Left, CornerRadius = new CornerRadius(1.5), Margin = new Thickness(0, 6, 0, 0) });
+            var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
             row.Children.Add(new Border { Background = B("Primary"), Height = 8, Width = 22, CornerRadius = new CornerRadius(2) });
             row.Children.Add(new Ellipse { Fill = new SolidColorBrush(accent), Width = 8, Height = 8, Margin = new Thickness(6, 0, 0, 0) });
             lines.Children.Add(row);
@@ -86,7 +86,7 @@ namespace RobotWin.Studio.Pages
             bool selected = S.Theme == id;
             var body = new StackPanel();
             body.Children.Add(new Border { CornerRadius = new CornerRadius(5), ClipToBounds = true, Child = picture });
-            body.Children.Add(new TextBlock { Text = t.Name, Margin = new Thickness(2, 5, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis, FontWeight = selected ? FontWeights.SemiBold : FontWeights.Normal });
+            body.Children.Add(new TextBlock { Text = t.Name, Margin = new Thickness(2, 6, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis, FontWeight = selected ? FontWeights.SemiBold : FontWeights.Normal });
             var tile = new Border
             {
                 Child = body, Padding = new Thickness(4), Margin = new Thickness(0, 0, 8, 8), CornerRadius = new CornerRadius(8), Cursor = Cursors.Hand,

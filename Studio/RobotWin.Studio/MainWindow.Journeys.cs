@@ -198,6 +198,24 @@ namespace RobotWin.Studio
                         if (circuit == robotSource) circuit = to;
                     }));
 
+                // [l6] the project's Montaj saved as a robot document, placed in the world from it and up to date there
+                string? robotFrom = main != null && ProjectMap.KindOf(main) == "project" ? main : circuit;
+                if (robotFrom != null && world != null && templates.IndexOf(t) < 8)
+                {
+                    string w1 = world, from = robotFrom;
+                    await Step("robot belgesi", () => Do(() =>
+                    {
+                        string? doc = SaveMontajAsRobot(from);
+                        if (doc == null) return;   // a circuit with nothing physical
+                        if (!WorldRobots.IsRobotFile(doc)) throw new InvalidOperationException("robot belgesi bir Montaj değil");
+                        var w = WorldDocument.Load(w1);
+                        var src = WorldRobots.SourceOfFile(doc, W.Library);
+                        var r = WorldRobots.Place(w, src.Montaj, doc, new WorldPose { X = -0.3 }, null, src.Hash);
+                        if (WorldRobots.StateOf(r, W.Library, out _) != RobotLinkState.UpToDate) throw new InvalidOperationException("robot belgesinden konan robot güncel değil");
+                        w.Save(w1);
+                    }));
+                }
+
                 string? keep = main ?? circuit;
                 if (keep != null)
                 {

@@ -34,7 +34,7 @@ namespace RobotWin.Studio.Theme
             _text = new TextBlock { FontSize = 11.5, TextWrapping = TextWrapping.Wrap, MaxWidth = 280 };
             var card = new Border
             {
-                Padding = new Thickness(7, 3, 7, 4),
+                Padding = new Thickness(8, 3, 8, 4),
                 BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(4),
                 Child = _text

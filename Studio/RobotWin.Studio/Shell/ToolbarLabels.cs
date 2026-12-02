@@ -45,7 +45,7 @@ namespace RobotWin.Studio.Shell
                     b.Content = null;
                     var panel = new StackPanel { Orientation = Orientation.Horizontal };
                     panel.Children.Add(icon);
-                    var label = new TextBlock { Text = Short(Lang.T(tip)), Margin = new Thickness(5, 0, 2, 0), VerticalAlignment = VerticalAlignment.Center, FontSize = 12 };
+                    var label = new TextBlock { Text = Short(Lang.T(tip)), Margin = new Thickness(6, 0, 2, 0), VerticalAlignment = VerticalAlignment.Center, FontSize = 12 };
                     panel.Children.Add(label);
                     b.Content = panel;
                     if (b.Width > 0 && !double.IsNaN(b.Width)) b.Width = double.NaN;   // a square icon button grows to take its word

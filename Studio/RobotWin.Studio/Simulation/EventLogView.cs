@@ -90,7 +90,7 @@ namespace RobotWin.Studio.Simulation
             var bar = new StackPanel { Orientation = Orientation.Horizontal };
             ToggleButton Kind(string brush, string tip, Action<bool> set)
             {
-                var count = new TextBlock { Text = "0", Margin = new Thickness(5, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+                var count = new TextBlock { Text = "0", Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
                 var dot = new Ellipse { Width = 7, Height = 7, VerticalAlignment = VerticalAlignment.Center };
                 dot.SetResourceReference(Shape.FillProperty, brush);
                 var t = new ToggleButton

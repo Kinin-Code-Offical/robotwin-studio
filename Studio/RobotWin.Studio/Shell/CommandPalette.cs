@@ -51,7 +51,7 @@ namespace RobotWin.Studio.Shell
             _query.Tag = "Komut, sayfa, sekme, dosya, şablon veya parça ara…";
             _query.FontSize = Shell.TypeScale.Subtitle;
             _query.Margin = new Thickness(10, 10, 10, 6);
-            _query.Padding = new Thickness(10, 7, 10, 7);
+            _query.Padding = new Thickness(10, 8, 10, 8);
             _query.TextChanged += (_, _) => Filter();
             _query.PreviewKeyDown += OnKey;
             stack.Children.Add(_query);

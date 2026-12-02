@@ -27,7 +27,7 @@
                     <Button x:Name="RedoButton" Style="{StaticResource Btn.Icon}" ToolTip="Yinele  (Ctrl+Y)" Click="OnRedo"><t:Icon Data="{StaticResource I.Redo}" Size="16"/></Button>
                     <Border Width="1" Height="18" Background="{DynamicResource B.Border}" Margin="8,0"/>
                     <Button x:Name="AddPartButton" Style="{StaticResource Btn.Icon}" Click="OnAddPart" ToolTip="Kütüphaneden doğrudan karta parça yerleştir (şemaya da eklenir)">
-                        <StackPanel Orientation="Horizontal"><t:Icon Data="{StaticResource I.Plus}" Size="16"/><TextBlock Text="Parça ekle" Margin="7,0,0,0" Tag="label" Visibility="Collapsed"/></StackPanel>
+                        <StackPanel Orientation="Horizontal"><t:Icon Data="{StaticResource I.Plus}" Size="16"/><TextBlock Text="Parça ekle" Margin="8,0,0,0" Tag="label" Visibility="Collapsed"/></StackPanel>
                     </Button>
                     <Popup x:Name="AddPartPopup" StaysOpen="False" Placement="Bottom" PlacementTarget="{Binding ElementName=AddPartButton}" AllowsTransparency="True">
                         <Border Background="{DynamicResource B.Overlay}" BorderBrush="{DynamicResource B.BorderStrong}" BorderThickness="1" CornerRadius="6" Padding="8" Width="380">
@@ -38,26 +38,26 @@
                         </Border>
                     </Popup>
                     <Button x:Name="SyncButton" Style="{StaticResource Btn.Icon}" Click="OnSync" Margin="6,0,0,0" ToolTip="Şematikteki değişiklikleri karta aktar (yerleşim korunur)">
-                        <StackPanel Orientation="Horizontal"><t:Icon Data="{StaticResource I.Reset}" Size="16"/><TextBlock Text="Güncelle" Margin="7,0,0,0" Tag="label" Visibility="Collapsed"/></StackPanel>
+                        <StackPanel Orientation="Horizontal"><t:Icon Data="{StaticResource I.Reset}" Size="16"/><TextBlock Text="Güncelle" Margin="8,0,0,0" Tag="label" Visibility="Collapsed"/></StackPanel>
                     </Button>
                     <Button x:Name="PlaceButton" Style="{StaticResource Btn.Icon}" Click="OnPlace" Margin="6,0,0,0" ToolTip="Bağlantılara göre otomatik yerleşim (kilitli parçalar yerinde kalır)">
-                        <StackPanel Orientation="Horizontal"><t:Icon Data="{StaticResource I.Place}" Size="16"/><TextBlock Text="Yerleştir" Margin="7,0,0,0" Tag="label" Visibility="Collapsed"/></StackPanel>
+                        <StackPanel Orientation="Horizontal"><t:Icon Data="{StaticResource I.Place}" Size="16"/><TextBlock Text="Yerleştir" Margin="8,0,0,0" Tag="label" Visibility="Collapsed"/></StackPanel>
                     </Button>
                     <Button x:Name="AutoRouteButton" Style="{StaticResource Btn.Icon}" Click="OnRoute" Margin="6,0,0,0" ToolTip="Otomatik rota: tüm katmanlarda A* labirent, hat sınıfı genişlik ve boşlukları, iç düzlemlere via">
-                        <StackPanel Orientation="Horizontal"><t:Icon Data="{StaticResource I.Route}" Size="16"/><TextBlock Text="Rota çiz" Margin="7,0,0,0" Tag="label" Visibility="Collapsed"/></StackPanel>
+                        <StackPanel Orientation="Horizontal"><t:Icon Data="{StaticResource I.Route}" Size="16"/><TextBlock Text="Rota çiz" Margin="8,0,0,0" Tag="label" Visibility="Collapsed"/></StackPanel>
                     </Button>
                     <Button x:Name="DrcButton" Style="{StaticResource Btn.Icon}" Click="OnDrc" Margin="6,0,0,0" ToolTip="Tasarım kural denetimi (hat sınıfı boşlukları, halka, delik, kenar, serigrafi, bağlantı, dolgu, akım)">
-                        <StackPanel Orientation="Horizontal"><t:Icon Data="{StaticResource I.Drc}" Size="16"/><TextBlock Text="DRC" Margin="7,0,0,0" Tag="label" Visibility="Collapsed"/></StackPanel>
+                        <StackPanel Orientation="Horizontal"><t:Icon Data="{StaticResource I.Drc}" Size="16"/><TextBlock Text="DRC" Margin="8,0,0,0" Tag="label" Visibility="Collapsed"/></StackPanel>
                     </Button>
                     <Border x:Name="Sep1" Width="1" Height="22" Background="{DynamicResource B.Border}" Margin="10,0"/>
                     <Ellipse x:Name="ActiveLayerDot" Width="9" Height="9" VerticalAlignment="Center" Margin="0,0,6,0"/>
                     <ComboBox x:Name="ActiveLayerBox" Width="118" SelectionChanged="OnActiveLayerPick" ToolTip="Etkin bakır katmanı (PgUp/PgDn)"/>
                     <Button x:Name="FillButton" Style="{StaticResource Btn.Icon}" Click="OnFillZones" Margin="6,0,0,0" ToolTip="Tüm dolgu alanlarını yeniden doldur">
-                        <StackPanel Orientation="Horizontal"><t:Icon Data="{StaticResource I.Fill}" Size="16"/><TextBlock Text="Doldur" Margin="7,0,0,0" Tag="label" Visibility="Collapsed"/></StackPanel>
+                        <StackPanel Orientation="Horizontal"><t:Icon Data="{StaticResource I.Fill}" Size="16"/><TextBlock Text="Doldur" Margin="8,0,0,0" Tag="label" Visibility="Collapsed"/></StackPanel>
                     </Button>
                     <!-- [teardrop] KiCad's teardrops: tracks flaring into pads and vias (Pages/PcbPage.Teardrops.cs) -->
                     <Button x:Name="TeardropButton" Style="{StaticResource Btn.Icon}" Click="OnTeardrops" Margin="6,0,0,0" ToolTip="Damla: ince hattın ped ya da via'ya girdiği yerde bakırı genişletir (aç / kapa ve ayarlar)">
-                        <StackPanel Orientation="Horizontal"><t:Icon Data="{StaticResource I.Via}" Size="16"/><TextBlock Text="Damla" Margin="7,0,0,0" Tag="label" Visibility="Collapsed"/></StackPanel>
+                        <StackPanel Orientation="Horizontal"><t:Icon Data="{StaticResource I.Via}" Size="16"/><TextBlock Text="Damla" Margin="8,0,0,0" Tag="label" Visibility="Collapsed"/></StackPanel>
                     </Button>
                     <ToggleButton x:Name="View3DToggle" Style="{StaticResource Toggle.Tool}" Margin="8,0,0,0" Click="OnToggle3D" ToolTip="Kartı ve parçaları 3D gösterir; simülasyon sırasında LED'ler yanar, ısınan parçalar kızarır"><t:Icon Data="{StaticResource I.Cube}" Size="16"/></ToggleButton>
                 </StackPanel>
@@ -72,19 +72,19 @@
                     <Button Style="{StaticResource Btn.Icon}" Click="OnHeadsFitSelection" ToolTip="Seçime sığdır"><t:Icon Data="{StaticResource I.FitSelection}" Size="16"/></Button>
                     <Button Style="{StaticResource Btn.Icon}" ToolTip="Kartı sığdır (Home)" Click="OnFit"><t:Icon Data="{StaticResource I.ZoomFit}" Size="16"/></Button>
                     <Button x:Name="SetupButton" Style="{StaticResource Btn.Icon}" Margin="6,0,0,0" Click="OnBoardSetup" ToolTip="Kart ayarları: katman sayısı (2/4/6), kalınlık, bakır ağırlıkları, dielektrik, kör/gömülü via, üretim kuralları">
-                        <StackPanel Orientation="Horizontal"><t:Icon Data="{StaticResource I.Stackup}" Size="16"/><TextBlock Text="Kart ayarları" Margin="7,0,0,0" Tag="label" Visibility="Collapsed"/></StackPanel>
+                        <StackPanel Orientation="Horizontal"><t:Icon Data="{StaticResource I.Stackup}" Size="16"/><TextBlock Text="Kart ayarları" Margin="8,0,0,0" Tag="label" Visibility="Collapsed"/></StackPanel>
                     </Button>
                     <Button x:Name="FootprintButton" Style="{StaticResource Btn.Icon}" Margin="6,0,0,0" Click="OnFootprintEditor" ToolTip="Footprint düzenleyici: SMD/THT pedler, serigrafi, courtyard, fab; kullanıcı kütüphanesine kaydet">
-                        <StackPanel Orientation="Horizontal"><t:Icon Data="{StaticResource I.Chip}" Size="16"/><TextBlock Text="Footprint" Margin="7,0,0,0" Tag="label" Visibility="Collapsed"/></StackPanel>
+                        <StackPanel Orientation="Horizontal"><t:Icon Data="{StaticResource I.Chip}" Size="16"/><TextBlock Text="Footprint" Margin="8,0,0,0" Tag="label" Visibility="Collapsed"/></StackPanel>
                     </Button>
                     <Button x:Name="ModuleButton" Style="{StaticResource Btn.Icon}" Margin="6,0,0,0" Click="OnSaveAsModule" ToolTip="Bu kartı kütüphaneye modül parça olarak kaydet: başka devrelere tek parça olarak eklenir, içi tam simüle edilir">
-                        <StackPanel Orientation="Horizontal"><t:Icon Data="{StaticResource I.Part}" Size="16"/><TextBlock Text="Modül yap" Margin="7,0,0,0" Tag="label" Visibility="Collapsed"/></StackPanel>
+                        <StackPanel Orientation="Horizontal"><t:Icon Data="{StaticResource I.Part}" Size="16"/><TextBlock Text="Modül yap" Margin="8,0,0,0" Tag="label" Visibility="Collapsed"/></StackPanel>
                     </Button>
                     <Button x:Name="KiCadButton" Style="{StaticResource Btn.Icon}" Margin="6,0,0,0" Click="OnExportKiCad" ToolTip="KiCad 8 projesi: .kicad_pro (hat sınıfları), .kicad_sch, .kicad_pcb (tüm katmanlar, yığın, dolgular), netlist, kütüphaneler, SPICE ve Gerber">
-                        <StackPanel Orientation="Horizontal"><t:Icon Data="{StaticResource I.Export}" Size="16"/><TextBlock Text="KiCad'e aktar" Margin="7,0,0,0" Tag="label" Visibility="Collapsed"/></StackPanel>
+                        <StackPanel Orientation="Horizontal"><t:Icon Data="{StaticResource I.Export}" Size="16"/><TextBlock Text="KiCad'e aktar" Margin="8,0,0,0" Tag="label" Visibility="Collapsed"/></StackPanel>
                     </Button>
                     <Button x:Name="KiCadInButton" Style="{StaticResource Btn.Icon}" Margin="6,0,0,0" Click="OnImportKiCadLayout" ToolTip="KiCad'de düzenlenen kartın yerleşimini ve yollarını geri al: önce neyin değiştiği listelenir (taşınan, döndürülen parçalar, hat hat yollar, dolgular, delikler), sonra istenirse uygulanır">
-                        <StackPanel Orientation="Horizontal"><t:Icon Data="{StaticResource I.Import}" Size="16"/><TextBlock Text="KiCad'den al" Margin="7,0,0,0" Tag="label" Visibility="Collapsed"/></StackPanel>
+                        <StackPanel Orientation="Horizontal"><t:Icon Data="{StaticResource I.Import}" Size="16"/><TextBlock Text="KiCad'den al" Margin="8,0,0,0" Tag="label" Visibility="Collapsed"/></StackPanel>
                     </Button>
                     <Button x:Name="OverflowButton" Style="{StaticResource Btn.Icon}" Margin="6,0,0,0" Click="OnOverflow" ToolTip="Diğer işlemler" Visibility="Collapsed"><t:Icon Data="{StaticResource I.More}" Size="16"/></Button>
                     <Popup x:Name="OverflowPopup" StaysOpen="False" Placement="Bottom" PlacementTarget="{Binding ElementName=OverflowButton}" AllowsTransparency="True">
@@ -97,7 +97,7 @@
                     <Button x:Name="ExportButton" Style="{StaticResource Btn.Primary}" Padding="12,0" MinHeight="30" MinWidth="44" Margin="8,0,0,0" Click="OnExport" ToolTip="Üretim dosyaları: tüm bakır katmanlarının Gerber'i, maske, pasta, serigrafi, kenar, PTH/NPTH/kör delikler, BOM ve dizgi (CPL)">
                         <StackPanel Orientation="Horizontal">
                             <t:Icon Data="{StaticResource I.Export}" Size="16" Foreground="{DynamicResource B.OnPrimary}"/>
-                            <TextBlock Text="Üretim" Margin="7,0,0,0" Foreground="{DynamicResource B.OnPrimary}" Tag="label" Visibility="Collapsed"/>
+                            <TextBlock Text="Üretim" Margin="8,0,0,0" Foreground="{DynamicResource B.OnPrimary}" Tag="label" Visibility="Collapsed"/>
                         </StackPanel>
                     </Button>
                     <!-- [ui-split] the button's other exports and its check, one click from it -->
@@ -198,7 +198,7 @@
                             <StackPanel DockPanel.Dock="Top">
                                 <WrapPanel>
                                     <Button Click="OnDrc" Margin="0,0,8,6" Style="{StaticResource Btn.Primary}">DRC çalıştır</Button>
-                                    <CheckBox x:Name="RefillBeforeDrc" Style="{StaticResource Switch}" IsChecked="True" Content="Önce doldur" Margin="0,0,0,6" VerticalAlignment="Center"/>
+                                    <CheckBox x:Name="RefillBeforeDrc" Style="{StaticResource Switch}" IsChecked="True" Content="Önce doldur" Margin="{StaticResource Gap.Row}" VerticalAlignment="Center"/>
                                     <CheckBox x:Name="DfmCheck" Style="{StaticResource Switch}" IsChecked="False" Content="Üretim ve test (DFM/DFT)" Margin="14,0,0,6" VerticalAlignment="Center" ToolTip="DRC ile birlikte üretici ve dizgi hattının bakacağı şeyler: asit tuzakları, maske köprüleri, pedde via, kenara yakın SMD, fidüsyel, mezar taşı riski, serigrafi, delik çeşidi; test probunun erişebildiği hatlar"/>
                                     <CheckBox x:Name="EnclosureSwitch" Style="{StaticResource Switch}" IsChecked="False" Content="Kutu" Margin="14,0,0,6" VerticalAlignment="Center" Checked="OnEnclosureSwitch" Unchecked="OnEnclosureSwitch" ToolTip="Kartın gireceği kutu: parçaların gövdeleri ve delikli uçlar duvarlara, tabana ve kapağa göre denetlenir"/>
                                 </WrapPanel>
@@ -248,7 +248,7 @@
                                                 <ColumnDefinition Width="14"/>
                                                 <ColumnDefinition/>
                                             </Grid.ColumnDefinitions>
-                                            <Ellipse Width="7" Height="7" VerticalAlignment="Top" Margin="0,5,0,0" Fill="{Binding Tag}" HorizontalAlignment="Left"/>
+                                            <Ellipse Width="7" Height="7" VerticalAlignment="Top" Margin="0,6,0,0" Fill="{Binding Tag}" HorizontalAlignment="Left"/>
                                             <StackPanel Grid.Column="1">
                                                 <TextBlock Text="{Binding Rule}" Foreground="{DynamicResource B.Text}" FontSize="12"/>
                                                 <TextBlock Text="{Binding Message}" Foreground="{DynamicResource B.TextSecondary}" FontSize="12" TextWrapping="Wrap"/>
