@@ -36,7 +36,7 @@ Here $`v`$ is the real air speed over the part: the body's speed relative to the
 v_\text{slip} = v_i\left(1 + \frac{d}{\sqrt{d^2 + r^2}}\right)
 ```
 
-A fan works the same way: a propeller turned by a motor the circuit powers cools a resistor or a board in its slipstream along the wind's own path. An 8520 motor on a 1S LiPo with a 55 mm propeller (24,000 rpm, 18 gf) sends 9.5 m/s of air over a 10 Ω 2 W resistor beside it (on a stand-in box); in a minute the resistor warms 18 K instead of still air's 52 K, and 18 K in a 9.5 m/s draught too.
+A fan works the same way: a propeller turned by a motor the circuit powers cools a resistor or a board in its slipstream along the wind's own path. An 8520 motor on a 1S LiPo with a 55 mm propeller (24,000 rpm, 18 gf) sends 9.8 m/s of air over a 10 Ω 2 W resistor beside it (its own 15 × 5 mm body); in a minute the resistor warms 33 K instead of still air's 52 K, and 33 K in a 9.8 m/s draught too.
 
 ## Motors: the real heat path
 
