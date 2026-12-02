@@ -1,187 +1,187 @@
 {
-  "created": "2026-12-02 16:13",
+  "created": "2026-12-02 16:54",
   "version": "0.11.0",
-  "commit": "28262da766354d11d922006ffd1eb8f339e620a2",
+  "commit": "c391b4e94c014d22f2af4add92b332a59b364237",
   "machine": "24 \u00E7ekirdek",
   "calibration": "cpu-1",
-  "calibration_ms": 49.69,
+  "calibration_ms": 53.58,
   "seconds": 1,
   "templates": {
     "empty": {
-      "ms_per_s": 1.68,
-      "score": 0.0339
+      "ms_per_s": 1.9,
+      "score": 0.0354
     },
     "two-boards": {
-      "ms_per_s": 15.36,
-      "score": 0.3091
+      "ms_per_s": 16.23,
+      "score": 0.303
     },
     "servo-arm": {
-      "ms_per_s": 351.32,
-      "score": 7.0698
+      "ms_per_s": 306.03,
+      "score": 5.7121
     },
     "z-axis": {
-      "ms_per_s": 1907.86,
-      "score": 38.3927
+      "ms_per_s": 1834.99,
+      "score": 34.2505
     },
     "displays": {
-      "ms_per_s": 291.07,
-      "score": 5.8573
+      "ms_per_s": 286.92,
+      "score": 5.3555
     },
     "car": {
-      "ms_per_s": 119.69,
-      "score": 2.4085
+      "ms_per_s": 117.48,
+      "score": 2.1928
     },
     "sonar": {
-      "ms_per_s": 25.06,
-      "score": 0.5042
+      "ms_per_s": 23.73,
+      "score": 0.4429
     },
     "motor-wheel": {
-      "ms_per_s": 67.3,
-      "score": 1.3543
+      "ms_per_s": 64.45,
+      "score": 1.203
     },
     "production-line": {
-      "ms_per_s": 595.92,
-      "score": 11.9919
+      "ms_per_s": 577.79,
+      "score": 10.7845
     },
     "factory-cell": {
-      "ms_per_s": 359.94,
-      "score": 7.2433
+      "ms_per_s": 320.04,
+      "score": 5.9737
     },
     "scara-cell": {
-      "ms_per_s": 219.88,
-      "score": 4.4247
+      "ms_per_s": 157.57,
+      "score": 2.9411
     },
     "prop-stand": {
-      "ms_per_s": 152.96,
-      "score": 3.0781
+      "ms_per_s": 128.74,
+      "score": 2.403
     },
     "mini-drone": {
-      "ms_per_s": 519.67,
-      "score": 10.4574
+      "ms_per_s": 163.26,
+      "score": 3.0474
     },
     "esp32-quad": {
-      "ms_per_s": 956.69,
-      "score": 19.2518
+      "ms_per_s": 583.23,
+      "score": 10.8862
     },
     "shell-box": {
-      "ms_per_s": 50.84,
-      "score": 1.0231
+      "ms_per_s": 48.23,
+      "score": 0.9002
     },
     "motor-glider": {
-      "ms_per_s": 646.88,
-      "score": 13.0175
+      "ms_per_s": 467.34,
+      "score": 8.7229
     },
     "glider": {
-      "ms_per_s": 396.69,
-      "score": 7.9828
+      "ms_per_s": 175.09,
+      "score": 3.2681
     },
     "mecanum": {
-      "ms_per_s": 275.98,
-      "score": 5.5536
+      "ms_per_s": 249.43,
+      "score": 4.6557
     },
     "lights": {
-      "ms_per_s": 112.88,
-      "score": 2.2715
+      "ms_per_s": 104.59,
+      "score": 1.9523
     },
     "esp32-mdns": {
-      "ms_per_s": 238.78,
-      "score": 4.8051
+      "ms_per_s": 162.86,
+      "score": 3.0399
     },
     "esp32-internet": {
-      "ms_per_s": 341.51,
-      "score": 6.8723
+      "ms_per_s": 171.63,
+      "score": 3.2035
     },
     "hydraulic-press": {
-      "ms_per_s": 88.31,
-      "score": 1.7771
+      "ms_per_s": 74.39,
+      "score": 1.3885
     },
     "esp32-espnow": {
-      "ms_per_s": 404.26,
-      "score": 8.1351
+      "ms_per_s": 266.33,
+      "score": 4.9712
     },
     "esp32-neopixel": {
-      "ms_per_s": 146.69,
-      "score": 2.952
+      "ms_per_s": 86.83,
+      "score": 1.6207
     },
     "trafik-isigi": {
-      "ms_per_s": 282.99,
-      "score": 5.6948
+      "ms_per_s": 196.77,
+      "score": 3.6727
     },
     "ps5-car": {
-      "ms_per_s": 319.4,
-      "score": 6.4274
+      "ms_per_s": 240.8,
+      "score": 4.4945
     },
     "kapali-gezgin": {
-      "ms_per_s": 494.38,
-      "score": 9.9486
+      "ms_per_s": 396.91,
+      "score": 7.4085
     },
     "ps5-plane": {
-      "ms_per_s": 1022.69,
-      "score": 20.5799
+      "ms_per_s": 783.42,
+      "score": 14.6226
     },
     "water-rocket": {
-      "ms_per_s": 23.13,
-      "score": 0.4655
+      "ms_per_s": 15.95,
+      "score": 0.2978
     },
     "sugar-motor": {
-      "ms_per_s": 9.9,
-      "score": 0.1992
+      "ms_per_s": 9.42,
+      "score": 0.1759
     },
     "solid-rocket": {
-      "ms_per_s": 145.09,
-      "score": 2.9198
+      "ms_per_s": 138.61,
+      "score": 2.5873
     },
     "surfaces": {
-      "ms_per_s": 9.34,
-      "score": 0.1879
+      "ms_per_s": 8.63,
+      "score": 0.161
     },
     "containers": {
-      "ms_per_s": 189.35,
-      "score": 3.8104
+      "ms_per_s": 66.91,
+      "score": 1.2489
     },
     "su-bardagi": {
-      "ms_per_s": 2116.37,
-      "score": 42.5885
+      "ms_per_s": 1555.44,
+      "score": 29.0325
     },
     "esnek-govdeler": {
-      "ms_per_s": 6954.42,
-      "score": 139.9465
+      "ms_per_s": 6518.76,
+      "score": 121.6738
     },
     "buhar-kapak": {
-      "ms_per_s": 904.93,
-      "score": 18.2103
+      "ms_per_s": 937.6,
+      "score": 17.5005
     },
     "sarkac": {
-      "ms_per_s": 28.2,
-      "score": 0.5675
+      "ms_per_s": 24.59,
+      "score": 0.459
     },
     "kagit-dusurme": {
-      "ms_per_s": 1736.83,
-      "score": 34.9509
+      "ms_per_s": 483.73,
+      "score": 9.0289
     },
     "line-follower": {
-      "ms_per_s": 852.64,
-      "score": 17.1579
+      "ms_per_s": 789.68,
+      "score": 14.7395
     },
     "sensor-rover": {
-      "ms_per_s": 416.59,
-      "score": 8.3833
+      "ms_per_s": 404.6,
+      "score": 7.5519
     },
     "camera-line": {
-      "ms_per_s": 123.75,
-      "score": 2.4902
+      "ms_per_s": 121.26,
+      "score": 2.2633
     },
     "wind-lab": {
-      "ms_per_s": 48.48,
-      "score": 0.9755
+      "ms_per_s": 24.21,
+      "score": 0.4519
     },
     "arazi-parkuru": {
-      "ms_per_s": 165.31,
-      "score": 3.3267
+      "ms_per_s": 166.04,
+      "score": 3.0992
     },
     "kapali-atolye": {
-      "ms_per_s": 146.34,
-      "score": 2.9448
+      "ms_per_s": 154.18,
+      "score": 2.8778
     }
   }
 }
