@@ -3212,12 +3212,14 @@ asamalar:
     not: '2 Aralık, bitti (Side chat): Arşimet ve yüzme kararlılığı d20-3''ün testlerinde (FloatingHullTests): 100 g taşıyan içi boş PLA tekne 22,35 mm su çekiyor (Arşimet 24,09 mm, ±3 mm içinde); 10° yatırılınca yükü tabandayken 0,3°''ye doğruluyor, 60 mm direkte 122°''ye alabora oluyor. Doğrulama sayfasının 6. bölümünde satırları var, bugünkü değerlerle.'
   - id: d4-10
     baslik: Cam-su optiği, ışığın kırılması ve saydam yüzeyler
-    ayrinti: Suda köşe başına Fresnel yansıması, saydamlık karıştırmayla; cam sıvıdan sonra çiziliyor. Işığın kırılması (refraction) yok.
+    ayrinti: Suda köşe başına Fresnel yansıması, saydamlık karıştırmayla; cam sıvıdan sonra çiziliyor. Su, sıvılar, cam, akrilik ve PET arkalarındakini kırılma indisleriyle Snell yasasına göre büküyor.
     alan: Sıvı ve ısı
     oncelik: P2
-    durum: kismen
+    durum: bitti
     dis: '4.10'
-    kanit: LiquidLook.cs:10-11; 07-sivilar.md:102-109; GpuRenderer.cs:274
+    tarih: 2026-12-02
+    kanit: Studio/RobotWin.Studio/Render/Shaders.cs (PS, Optics), Studio/RobotWin.Studio/Render/GpuRenderer.cs (Target.Behind), Studio/RobotWin.Studio/Render/Optics.cs, CoreSim/src/RobotTwin.CoreSim/Mechanics/Liquid.cs (RefractiveIndex), CoreSim/tests/RobotTwin.CoreSim.Tests/RefractiveIndexTests.cs, Render/RenderSelfTest.cs (suda kırılma)
+    not: '2 Aralık: su ve cam ışığı kırıyor. Opak çizimden sonra sahnenin kopyası alınır; su, öbür sıvılar, cam, akrilik ve PET arkalarındakini kırılma indisleriyle Snell yasasına göre büker (havadan içine girerken 1/n, çıkarken n; tam iç yansımada yansır). Işığın içinden geçtiği yol bardak ve kabuklarda duvar kalınlığı, dolu cisimde en kısa boyutu. İndisler çekirdekten: LiquidKind.RefractiveIndex, StructuralMaterial.RefractiveIndexOf. Cam, akrilik ve PET artık her biçimde saydam. Çizim sınaması: 45° bakışta 10 cm suyun altındaki zemin yükselmiş görünür (sınır 128. satırdan 115.ye).'
   - id: d4-11
     baslik: Isı iletimi, taşınım ve ışınım etkileşiminin doğrulanması
     ayrinti: 1B iletim, toplu ısı dengesi ve rüzgârda direnç testli. Taşınım ve ışınım bağıntıları ölçümle sınanmadı; parçalar arası ışınım yok.
@@ -3384,12 +3386,14 @@ asamalar:
     kanit: Studio/RobotWin.Studio/Render/GpuRenderer.cs:301-308 (kalite profilleri)
   - id: d15-5
     baslik: Saydam malzemelerde sıralama ve kırılma
-    ayrinti: Saydam nesneler derinliğe göre arkadan öne çiziliyor; nesne içi sıralama (OIT) ve kırılma yok
+    ayrinti: Saydam nesneler derinliğe göre arkadan öne çiziliyor, su ve cam ışığı kırıyor; nesne içi sıralama (OIT) yok
     alan: Render
     oncelik: P2
     durum: kismen
     dis: '15.5'
-    kanit: Studio/RobotWin.Studio/Render/GpuRenderer.cs:644-652
+    tarih: 2026-12-02
+    kanit: Studio/RobotWin.Studio/Render/Shaders.cs, Studio/RobotWin.Studio/Render/GpuRenderer.cs
+    not: '2 Aralık: kırılma geldi (d4-10): her kırıcı yüzeyden önce o ana kadarki resim kopyalanır, öndeki saydamlar da arkada görünür. Nesne içi sıralama (OIT) yok.'
   - id: d15-6
     baslik: Büyük sahnelerde LOD, eleme ve instancing
     ayrinti: LOD, görüş ve yarım piksel elemesi, ağ paylaşımı var (1000 nesne ölçüldü); aynı ağın kopyaları için gerçek instancing yok, her nesne ayrı çizim

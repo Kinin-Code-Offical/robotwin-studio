@@ -279,10 +279,43 @@ namespace RobotWin.Studio.Render
             check("uzak ağır modeller (LOD)", coarse.Triangles * 4 < full.Triangles && diff < 1.5,
                 $"üçgen {full.Triangles} → {coarse.Triangles}, GPU {full.Ms:0.00} → {coarse.Ms:0.00} ms, piksel farkı ort. {diff:0.00}");
 
+            // 10) [optics] A 10 cm slab of water over a floor red far off and blue near, seen at 45°: the light bent at
+            //     its surface reaches the floor nearer than the straight line, so the blue reaches higher up the picture
+            //     than through a slab that does not bend light (the floor looks raised, as under water).
+            var cam45 = new GpuRenderer.Camera(new Point3D(0.5, 0, 0.5), new Vector3D(-1, 0, -1), new Vector3D(0, 0, 1), 40, 0.01, 10);
+            int Edge(double ior)
+            {
+                var pool = new Model3DGroup();
+                pool.Children.Add(Sun(new Vector3D(-0.3, 0.4, -0.85)));
+                pool.Children.Add(new AmbientLight(Color.FromRgb(0x50, 0x50, 0x50)));
+                pool.Children.Add(Model(Box(-0.25, 0, 0, 0.5, 1, 0.002), Plastic(Color.FromRgb(0xD0, 0x20, 0x20))));
+                pool.Children.Add(Model(Box(0.25, 0, 0, 0.5, 1, 0.002), Plastic(Color.FromRgb(0x20, 0x40, 0xD0))));
+                var water = Layers(new DiffuseMaterial(new SolidColorBrush(Color.FromArgb(0x30, 0x3F, 0x8F, 0xC9))), new SpecularMaterial(new SolidColorBrush(Color.FromArgb(0xE0, 255, 255, 255)), 80));
+                if (ior > 0) Optics.SetIor(water, ior);
+                pool.Children.Add(Model(Box(0, 0, 0.06, 0.6, 0.6, 0.1), water));
+                var pixels = Draw(pool, cam45, Colors.Black);
+                for (int y = 0; y < Size; y++)
+                {
+                    var c = At(pixels, Size / 2, y);
+                    if (c.B > c.R + 20) return y;
+                }
+
+                return Size;
+            }
+
+            mirror.Read(View(Model(Box(0, 0, 0, 0.1, 0.1, 0.1), LiquidLookMaterial())));
+            float ior0 = mirror.Items.Count > 0 ? mirror.Items[0].Material.Ior : 0;
+            int straight = Edge(0), bent = Edge(1.333);
+            check("suda kırılma", Math.Abs(ior0 - 1.333f) < 1e-3 && straight < Size && bent < straight - 3,
+                $"sıvının kırılma indisi {ior0:0.000}; mavinin başladığı satır: düz {straight}, kırılmış {bent}");
+
             target.Dispose();
         }
 
         // ================================================================ helpers
+
+        /// <summary>[optics] Water's look as the world draws it (its refractive index from the core's liquid).</summary>
+        private static Material LiquidLookMaterial() => RobotWin.Studio.World.LiquidLook.Material(RobotTwin.CoreSim.Mechanics.LiquidKind.Water, 0.5);
 
         private static Viewport3D View(Model3D content)
         {

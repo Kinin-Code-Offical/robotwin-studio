@@ -171,22 +171,39 @@ namespace RobotWin.Studio.World
             return g;
         }
 
-        /// <summary>[liquid] Clear glass: barely tinted, with a small sharp highlight (a broad one reads as metal).</summary>
-        private static Material Glass(Color c, EmissiveMaterial? heat)
+        /// <summary>
+        /// [liquid] Clear glass (acrylic, a PET bottle): barely tinted, with a small sharp highlight (a broad one reads as
+        /// metal); [optics] the GPU view bends what is behind it by its refractive index.
+        /// </summary>
+        private static Material Glass(Color c, EmissiveMaterial? heat, double ior, double wall)
         {
             var g = new MaterialGroup();
             g.Children.Add(new DiffuseMaterial(new SolidColorBrush(Color.FromArgb(0x26, c.R, c.G, c.B))));
             if (heat != null) g.Children.Add(heat);
             g.Children.Add(new SpecularMaterial(new SolidColorBrush(Color.FromArgb(0xB0, 255, 255, 255)), 160));
+            Render.Optics.SetIor(g, ior);
+            Render.Optics.SetThickness(g, wall);
             return g;
         }
 
-        private static void Box(Model3DGroup g, double cx, double cy, double cz, double sx, double sy, double sz, Color c, double spec = 0.1, EmissiveMaterial? heat = null) =>
-            g.Children.Add(M.Model(M.Box(cx * Mm, cy * Mm, cz * Mm, sx * Mm, sy * Mm, sz * Mm), Mat(c, spec, heat)));
+        /// <summary>
+        /// [optics] A body light goes through (glass, acrylic, PET): its clear look, light crossing its wall when it is a
+        /// tube or a shell (solid: its smallest size); null for any other.
+        /// </summary>
+        private static Material? ClearLook(WorldObject o, Color c, EmissiveMaterial heat)
+        {
+            double ior = RobotTwin.CoreSim.Analysis.Fem.StructuralMaterial.RefractiveIndexOf(o.Material);
+            if (ior <= 1) return null;
+            double wall = o.Shape == "cylinder" && WorldPhysics.TubeWall(o) > 0 ? WorldPhysics.TubeWall(o) : WorldPhysics.IsShell(o) ? WorldPhysics.WallOf(o) : 0;
+            return Glass(c, heat, ior, wall);
+        }
+
+        private static void Box(Model3DGroup g, double cx, double cy, double cz, double sx, double sy, double sz, Color c, double spec = 0.1, EmissiveMaterial? heat = null, Material? look = null) =>
+            g.Children.Add(M.Model(M.Box(cx * Mm, cy * Mm, cz * Mm, sx * Mm, sy * Mm, sz * Mm), look ?? Mat(c, spec, heat)));
 
         /// <summary>Cylinder along an axis (0 = X, 1 = Y, 2 = Z), centred at (cx, cy, cz), sizes in mm.</summary>
-        private static void Cyl(Model3DGroup g, double radius, double length, int axis, double cx, double cy, double cz, Color c, double spec = 0.2, EmissiveMaterial? heat = null, int seg = 28) =>
-            g.Children.Add(M.Model(M.Cylinder(radius * Mm, length * Mm, axis, seg, cx * Mm, cy * Mm, cz * Mm), Mat(c, spec, heat)));
+        private static void Cyl(Model3DGroup g, double radius, double length, int axis, double cx, double cy, double cz, Color c, double spec = 0.2, EmissiveMaterial? heat = null, int seg = 28, Material? look = null) =>
+            g.Children.Add(M.Model(M.Cylinder(radius * Mm, length * Mm, axis, seg, cx * Mm, cy * Mm, cz * Mm), look ?? Mat(c, spec, heat)));
 
         /// <summary>
         /// [tube] A hollow cylinder standing on z = 0: outer and inner wall, the rim, and with a bottom (m) the base: its
@@ -269,19 +286,19 @@ namespace RobotWin.Studio.World
                 return m;
             }
 
+            var clear = ClearLook(o, c, m.Heat);   // [optics] glass, acrylic, PET: seen through, whatever its shape
             switch (o.Shape)
             {
                 case "cylinder" when WorldPhysics.TubeWall(o) > 0:
                 {
                     // [tube] a hollow tube; with a bottom, a cup or a glass
                     double ro = sx / 2, ri = Math.Max(0.1, ro - WorldPhysics.TubeWall(o) * 1000), bottom = Math.Min(sz - 0.1, WorldPhysics.TubeBottom(o) * 1000);
-                    bool clear = (o.Material ?? string.Empty).ToUpperInvariant() is "CAM" or "GLASS";
-                    m.Body.Children.Add(M.Model(Hollow(ro * Mm, ri * Mm, sz * Mm, bottom * Mm, 64), clear ? Glass(c, m.Heat) : Mat(c, 0.6, m.Heat)));
+                    m.Body.Children.Add(M.Model(Hollow(ro * Mm, ri * Mm, sz * Mm, bottom * Mm, 64), clear ?? Mat(c, 0.6, m.Heat)));
                     break;
                 }
 
                 case "cylinder":
-                    Cyl(m.Body, sx / 2, sz, 2, 0, 0, sz / 2, c, 0.15, m.Heat, 40);
+                    Cyl(m.Body, sx / 2, sz, 2, 0, 0, sz / 2, c, 0.15, m.Heat, 40, clear);
                     break;
                 case "wheel":
                     // Tyre (rubber) on a hub; axle along local Y.
@@ -290,21 +307,21 @@ namespace RobotWin.Studio.World
                     Cyl(m.Body, 2.5, sz * 1.1, 1, 0, 0, sx / 2, Color.FromRgb(0x30, 0x30, 0x34), 0.3, null, 12);
                     break;
                 case "sphere":
-                    m.Body.Children.Add(M.Model(M.Sphere(sx / 2 * Mm, 0, 0, sx / 2 * Mm, 24), Mat(c, 0.25, m.Heat)));
+                    m.Body.Children.Add(M.Model(M.Sphere(sx / 2 * Mm, 0, 0, sx / 2 * Mm, 24), clear ?? Mat(c, 0.25, m.Heat)));
                     break;
                 case var _ when WorldPhysics.IsShell(o):
                 {
                     // [shell] hollow body: floor plus four walls, open top (the lid is its own part).
                     double t = Math.Min(WorldPhysics.WallOf(o) * 1000, Math.Min(sx, sy) / 2);
-                    Box(m.Body, 0, 0, t / 2, sx, sy, t, c, 0.12, m.Heat);
+                    Box(m.Body, 0, 0, t / 2, sx, sy, t, c, 0.12, m.Heat, clear);
                     // The walls as the physics builds them: a wall with a cable hole is the frame around the opening.
                     foreach (var (_, wc, ws) in WorldPhysics.WallBoxes(o, new RobotTwin.CoreSim.Mechanics.Vec3(o.SizeX, o.SizeY, o.SizeZ)))
-                        Box(m.Body, wc.X * 1000, wc.Y * 1000, wc.Z * 1000, ws.X * 1000, ws.Y * 1000, ws.Z * 1000, c, 0.12, m.Heat);
+                        Box(m.Body, wc.X * 1000, wc.Y * 1000, wc.Z * 1000, ws.X * 1000, ws.Y * 1000, ws.Z * 1000, c, 0.12, m.Heat, clear);
                     break;
                 }
 
                 default:
-                    Box(m.Body, 0, 0, sz / 2, sx, sy, sz, c, 0.12, m.Heat);
+                    Box(m.Body, 0, 0, sz / 2, sx, sy, sz, c, 0.12, m.Heat, clear);
                     if (WorldPhysics.LidOf(o) != null && o.Parameters.TryGetValue("screwed", out var sc) && sc == "true")
                     {
                         // [shell] screw heads in the lid's corners

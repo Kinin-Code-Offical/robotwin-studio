@@ -148,6 +148,18 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>How much light a 1 cm layer stops (0 = clear, 1 = opaque), for drawing.</summary>
         public double Opacity { get; }
 
+        /// <summary>[optics] Refractive index at 589 nm and 20 °C: how much light bends going into it (water 1.333).</summary>
+        public double RefractiveIndex => Id switch
+        {
+            "seawater" => 1.339,
+            "ethanol" => 1.361,
+            "milk" => 1.35,
+            "oil" => 1.474,
+            "glycerol" => 1.473,
+            "honey" => 1.49,
+            _ => 1.333,
+        };
+
         // Handbook values (CRC Handbook of Chemistry and Physics; Engineering Toolbox) at 20 °C.
         // [shared] β, boiling point and latent heat from the handbook: water 100 °C, 2.257 MJ/kg; ethanol 1.09e-3/K, 78.4 °C,
         // 0.846 MJ/kg; sea water 100.6 °C and milk 100.2 °C (their water boils); sunflower oil ~7e-4/K and honey ~5e-4/K smoke or

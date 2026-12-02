@@ -43,6 +43,7 @@ struct ObjectData
     float4 Overlay;       // diffuse layers over the first (charring, a tint): their colour and coverage
     float4 GlowUv;        // the glowing picture's own mapping
     float4 GlowTint;      // its tint; w: there is one
+    float4 Optics;        // x: refractive index (0: light goes through unbent), y: how far light goes through it (m)
 };
 
 StructuredBuffer<ObjectData> Objects : register(t3);
@@ -59,8 +60,10 @@ cbuffer Lamps : register(b2)
 Texture2D    Albedo    : register(t0);
 Texture2DArray ShadowMap : register(t1);
 Texture2D    GlowMap   : register(t2);
+Texture2D    Behind    : register(t4);   // the scene behind the see-through things, for refraction
 SamplerState Linear    : register(s0);
 SamplerState GlowSampler : register(s2);
+SamplerState BehindSampler : register(s3);
 SamplerComparisonState ShadowCmp : register(s1);
 
 struct VSIn  { float3 Pos : POSITION; float3 Nrm : NORMAL; float2 Uv : TEXCOORD0; uint Object : OBJECT; };
@@ -232,7 +235,27 @@ float4 PS(PSIn i, bool front : SV_IsFrontFace) : SV_TARGET
         float4 g = GlowMap.Sample(GlowSampler, i.GlowUv);
         c += ToLinear(g.rgb) * g.a * ob.GlowTint.rgb;
     }
-    return float4(ToSrgb(Aces(c * Exposure)), base.a);
+    float3 shaded = ToSrgb(Aces(c * Exposure));
+    if (ob.Optics.x > 1)
+    {
+        // Water and glass bend the light by Snell's law: from the air into it on its near side, out of it on its far side
+        // (where a ray inside meets the surface too steeply it is reflected whole). What shows through is the scene where
+        // the bent ray is once it has crossed the thing, seen through its own colour as much as it lets light through.
+        float eta = front ? 1 / ob.Optics.x : ob.Optics.x;
+        float3 t = refract(-v, n, eta);
+        if (dot(t, t) < 1e-6) t = reflect(-v, n);
+        float w, h;
+        Behind.GetDimensions(w, h);
+        float2 here = i.Pos.xy / float2(w, h);
+        float4 p = mul(float4(i.WorldPos + t * ob.Optics.y, 1), ViewProj);
+        float2 uv = p.w > 1e-6 ? float2(p.x / p.w * 0.5 + 0.5, 0.5 - p.y / p.w * 0.5) : here;
+        if (any(uv < 0) || any(uv > 1)) uv = here;
+        float4 behind = Behind.SampleLevel(BehindSampler, uv, 0);
+        // As the alpha blend would put it over the picture (premultiplied), with the bent picture in place of the straight one.
+        return float4(lerp(behind.rgb, shaded, base.a), lerp(behind.a, 1, base.a));
+    }
+
+    return float4(shaded, base.a);
 }
 ";
     }

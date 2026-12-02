@@ -31,6 +31,7 @@ namespace RobotWin.Studio.World
             var g = new MaterialGroup();
             g.Children.Add(new DiffuseMaterial(new SolidColorBrush(Body(kind, Math.Max(alpha, BaseAlpha(kind))))));
             g.Children.Add(new SpecularMaterial(new SolidColorBrush(Color.FromArgb(0xE0, 255, 255, 255)), 80));
+            Render.Optics.SetIor(g, kind.RefractiveIndex);
             g.Freeze();
             return g;
         }
@@ -52,6 +53,7 @@ namespace RobotWin.Studio.World
             g.Children.Add(new DiffuseMaterial(diffuse));
             g.Children.Add(new EmissiveMaterial(glow));
             g.Children.Add(new SpecularMaterial(new SolidColorBrush(Color.FromArgb(0xF0, 255, 255, 255)), 120));
+            Render.Optics.SetIor(g, kind.RefractiveIndex);
             g.Freeze();
             return g;
         }

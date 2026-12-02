@@ -174,6 +174,18 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         /// <summary>[mesh-bolge] Whether the table knows the name (or one of its spellings), rather than falling back to PLA.</summary>
         public static bool IsKnown(string? name) => !string.IsNullOrWhiteSpace(name) && Table.ContainsKey(Key(name));
 
+        /// <summary>
+        /// [optics] Refractive index at 589 nm of a material light goes through (soda-lime glass 1.52, acrylic 1.49, a PET
+        /// bottle 1.575); 0 for one it does not go through (a printed PETG part scatters it).
+        /// </summary>
+        public static double RefractiveIndexOf(string? name) => Key(name) switch
+        {
+            "CAM" => 1.52,
+            "AKRİLİK" => 1.49,
+            "PET" => 1.575,
+            _ => 0,
+        };
+
         private static string Key(string? name) =>
             (name ?? "PLA").Trim().ToUpperInvariant() switch
             {

@@ -34,8 +34,10 @@ namespace RobotWin.Studio.Render
     /// <summary>A material as the renderer shades it: physically based (base colour, roughness, metalness, emission).</summary>
     internal readonly struct PbrMaterial
     {
-        public PbrMaterial(Vector4 baseColor, TextureMap? albedo, Vector3 emissive, TextureMap? glow, Vector3 glowTint, float roughness, float metallic, bool unlit, Vector4 overlay)
+        public PbrMaterial(Vector4 baseColor, TextureMap? albedo, Vector3 emissive, TextureMap? glow, Vector3 glowTint, float roughness, float metallic, bool unlit, Vector4 overlay, float ior = 0, float thickness = 0)
         {
+            Ior = ior;
+            Thickness = thickness;
             BaseColor = baseColor;
             Albedo = albedo;
             Emissive = emissive;
@@ -65,6 +67,12 @@ namespace RobotWin.Studio.Render
 
         /// <summary>The diffuse layers over the first one (WPF draws each over the last): colour (linear) and coverage.</summary>
         public Vector4 Overlay { get; }
+
+        /// <summary>[optics] The refractive index light goes through it with (see <see cref="Optics"/>); 0: not bent.</summary>
+        public float Ior { get; }
+
+        /// <summary>[optics] How far light goes through it (m; its wall), or 0: across its smallest size.</summary>
+        public float Thickness { get; }
 
         public bool Transparent => BaseColor.W + Overlay.W * (1 - BaseColor.W) < 0.995f;
     }
@@ -339,9 +347,15 @@ namespace RobotWin.Studio.Render
             Vector3 specular = Vector3.Zero;
             bool diffuse = false;
             Vector3 overColor = Vector3.Zero;
-            float overAlpha = 0;
+            float overAlpha = 0, ior = 0, thickness = 0;
             void Take(Material mat)
             {
+                if (Optics.GetIor(mat) is var n && n > 1)
+                {
+                    ior = (float)n;
+                    thickness = (float)Optics.GetThickness(mat);
+                }
+
                 switch (mat)
                 {
                     case MaterialGroup g:
@@ -415,7 +429,7 @@ namespace RobotWin.Studio.Render
             float specLevel = Math.Max(specular.X, Math.Max(specular.Y, specular.Z));
             float tint = specLevel > 0 ? (specLevel - Math.Min(specular.X, Math.Min(specular.Y, specular.Z))) / specLevel : 0;
             float metallic = specLevel > 0.55f && specularPower >= 30 ? Math.Clamp(0.6f + tint, 0, 1) : 0;
-            return new PbrMaterial(baseColor, albedo, unlit ? Vector3.Zero : emissive, glow, glowTint, roughness, metallic, unlit, new Vector4(overColor, overAlpha));
+            return new PbrMaterial(baseColor, albedo, unlit ? Vector3.Zero : emissive, glow, glowTint, roughness, metallic, unlit, new Vector4(overColor, overAlpha), unlit ? 0 : ior, thickness);
         }
 
         private static float LinearToSrgb(float c) => (float)(c <= 0.0031308 ? 12.92 * c : 1.055 * Math.Pow(c, 1 / 2.4) - 0.055);

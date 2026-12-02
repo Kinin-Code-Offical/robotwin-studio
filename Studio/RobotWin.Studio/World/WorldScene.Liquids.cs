@@ -154,6 +154,6 @@ namespace RobotWin.Studio.World
             foreach (var v in clear) _view.Children.Add(v);
         }
 
-        private static bool IsSeeThrough(string? material) => (material ?? string.Empty).ToUpperInvariant() is "CAM" or "GLASS" or "AKRİLİK" or "AKRILIK";
+        private static bool IsSeeThrough(string? material) => RobotTwin.CoreSim.Analysis.Fem.StructuralMaterial.RefractiveIndexOf(material) > 1;   // [optics]
     }
 }

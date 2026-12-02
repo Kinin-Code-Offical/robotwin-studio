@@ -48,6 +48,7 @@ namespace RobotWin.Studio.Render
             public Vector4 Overlay;
             public Vector4 GlowUv;
             public Vector4 GlowTint;   // w: has a glowing picture
+            public Vector4 Optics;     // [optics] x: refractive index (0: not bent), y: how far light goes through it (m)
         }
 
         private sealed class GpuMesh
@@ -117,7 +118,7 @@ namespace RobotWin.Studio.Render
         /// <summary>Which pass draws a thing.</summary>
         private enum Pass : byte { None, Opaque, Transparent, Glow }
 
-        private const int ObjectStride = 240;
+        private const int ObjectStride = 256;
         private readonly Vector4[] _lampData = new Vector4[1 + 4 * MaxLamps];
         private readonly ID3D11RasterizerState _cullBack, _cullFront, _shadowRaster;
         private readonly ID3D11BlendState _opaque, _alpha, _additive;
@@ -174,10 +175,17 @@ namespace RobotWin.Studio.Render
             internal ID3D11Texture2D? Shared, Msaa, Depth;
             internal ID3D11RenderTargetView? Rtv;
             internal ID3D11DepthStencilView? Dsv;
+
+            /// <summary>[optics] The scene behind the see-through things, copied before a refracting one is drawn.</summary>
+            internal ID3D11Texture2D? Behind;
+            internal ID3D11ShaderResourceView? BehindView;
             private D3D9.IDirect3DTexture9? _d9Texture;
             private D3D9.IDirect3DSurface9? _surface;
 
             private uint _samples;   // the anti-aliasing samples it was made with
+
+            /// <summary>The anti-aliasing samples its colour has (1: none, copied rather than resolved).</summary>
+            internal uint Samples => _samples;
 
             internal Target(GpuRenderer r) => _r = r;
 
@@ -203,6 +211,8 @@ namespace RobotWin.Studio.Render
                 Rtv = d.CreateRenderTargetView(Msaa);
                 Depth = d.CreateTexture2D(new Texture2DDescription(Format.D32_Float, (uint)width, (uint)height, 1, 1, BindFlags.DepthStencil, ResourceUsage.Default, CpuAccessFlags.None, _r._samples, 0, ResourceOptionFlags.None));
                 Dsv = d.CreateDepthStencilView(Depth);
+                Behind = d.CreateTexture2D(new Texture2DDescription(Format.B8G8R8A8_UNorm, (uint)width, (uint)height, 1, 1, BindFlags.ShaderResource, ResourceUsage.Default, CpuAccessFlags.None, 1, 0, ResourceOptionFlags.None));
+                BehindView = d.CreateShaderResourceView(Behind);
                 if (Offscreen) return true;
                 using var resource = Shared.QueryInterface<IDXGIResource>();
                 IntPtr handle = resource.SharedHandle;
@@ -215,6 +225,10 @@ namespace RobotWin.Studio.Render
             {
                 _surface?.Dispose();
                 _d9Texture?.Dispose();
+                BehindView?.Dispose();
+                Behind?.Dispose();
+                BehindView = null;
+                Behind = null;
                 Dsv?.Dispose();
                 Depth?.Dispose();
                 Rtv?.Dispose();
@@ -650,7 +664,28 @@ namespace RobotWin.Studio.Render
             _transparentOrder.Sort((x, y) => _drawDepth[y].CompareTo(_drawDepth[x]));
             _ctx.OMSetBlendState(_alpha);
             _ctx.OMSetDepthStencilState(_sceneRead, 0);
-            foreach (int i in _transparentOrder) DrawShaded(items[i], i);
+            foreach (int i in _transparentOrder)
+            {
+                if (_objectData[i].Optics.X > 1 && target.Behind != null)
+                {
+                    // [optics] Water and glass bend what is behind them: the picture so far (the transparent things
+                    // drawn before this one too) is copied, and the shader looks up where the bent ray goes; it
+                    // writes the result whole, as the blend would have put it over the picture.
+                    _ctx.PSSetShaderResource(4, null!);
+                    if (target.Samples > 1) _ctx.ResolveSubresource(target.Behind, 0, target.Msaa, 0, Format.B8G8R8A8_UNorm);
+                    else _ctx.CopyResource(target.Behind, target.Msaa);
+                    _ctx.PSSetShaderResource(4, target.BehindView!);
+                    _ctx.PSSetSampler(3, _clamp);
+                    _ctx.OMSetBlendState(_opaque);
+                    DrawShaded(items[i], i);
+                    _ctx.OMSetBlendState(_alpha);
+                    continue;
+                }
+
+                DrawShaded(items[i], i);
+            }
+
+            _ctx.PSSetShaderResource(4, null!);
 
             // ---- light of their own (a glow, a halo, the editor's handles): added to what is behind, as WPF does
             _ctx.OMSetBlendState(_additive);
@@ -743,6 +778,13 @@ namespace RobotWin.Studio.Render
                 float scale = MathF.Sqrt(MathF.Max(new Vector3(w.M11, w.M12, w.M13).LengthSquared(), MathF.Max(new Vector3(w.M21, w.M22, w.M23).LengthSquared(), new Vector3(w.M31, w.M32, w.M33).LengthSquared())));
                 _drawSphere[i] = new Vector4(Vector3.Transform((gm.Min + gm.Max) / 2, w), (gm.Max - gm.Min).Length() / 2 * scale);
                 _drawScale[i] = scale;
+                if (it.Material.Ior > 1)
+                {
+                    // [optics] how far light goes through it: its wall, or (solid) its smallest size
+                    var size = (gm.Max - gm.Min) * new Vector3(new Vector3(w.M11, w.M12, w.M13).Length(), new Vector3(w.M21, w.M22, w.M23).Length(), new Vector3(w.M31, w.M32, w.M33).Length());
+                    _objectData[i].Optics.Y = it.Material.Thickness > 0 ? it.Material.Thickness * scale : MathF.Min(size.X, MathF.Min(size.Y, size.Z));
+                }
+
                 if (it.Material.Unlit)
                 {
                     _drawPass[i] = Pass.Glow;
@@ -967,6 +1009,7 @@ namespace RobotWin.Studio.Render
                 Overlay = m.Overlay,
                 GlowUv = m.Glow is { } g ? UvTransform(g, gm) : new Vector4(1, 1, 0, 0),
                 GlowTint = new Vector4(m.GlowTint, m.Glow != null ? 1 : 0),
+                Optics = new Vector4(m.Ior, 0, 0, 0),
             };
         }
 
