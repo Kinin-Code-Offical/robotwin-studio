@@ -39,6 +39,9 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
         public ThermalState? Thermal { get; private set; }
 
+        /// <summary>Its body's heat capacity (J/K); NaN: a few seconds' time constant at its rating (a component's).</summary>
+        public double HeatCapacity { get; set; } = double.NaN;
+
         public double Voltage { get; private set; }
         public double Current { get; private set; }
         public double Power { get; private set; }
@@ -50,7 +53,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             {
                 // A part at rated power sits roughly 85 K above ambient; time constant of a few seconds.
                 double rth = 85.0 / PowerRating;
-                Thermal = new ThermalState(rth, 4.0 / rth);
+                Thermal = new ThermalState(rth, double.IsNaN(HeatCapacity) ? 4.0 / rth : HeatCapacity);
             }
         }
 

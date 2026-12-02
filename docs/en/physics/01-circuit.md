@@ -1,6 +1,6 @@
 # Circuit solver
 
-All boards, parts and cables in a world are solved as one analog circuit. Cables are in the circuit with their real copper resistance; two boards without a GND cable between them share no ground either.
+All boards, parts and cables in a world are solved as one analog circuit. Cables are in the circuit with their real copper resistance; two boards without a GND cable between them share no ground either. Each plugged end adds its contact: a jumper's Dupont socket 25 mΩ (AWG 22 and thinner), and the plug sized for a thicker wire less with the square of its cross-section (AWG 16 1.6 mΩ, AWG 12 0.3 mΩ). A cable heats with its own copper and insulation and burns through at 160 °C. A 3S LiPo shorted through 20 cm of AWG 30 burns it within 30 ms; through AWG 12 it drives 200–300 A for 2.3 s, its cells heating by some 20 K a second, before the lead burns.
 
 ## Modified nodal analysis (MNA)
 

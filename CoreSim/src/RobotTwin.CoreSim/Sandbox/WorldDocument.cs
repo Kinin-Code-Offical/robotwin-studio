@@ -258,7 +258,32 @@ namespace RobotTwin.CoreSim.Sandbox
         {
             if (endA ? SolderedA : SolderedB) return SolderJointResistance;
             double k = Math.Max(0, Math.Min(1, pull));
-            return PlugContactResistance * (1 + 6 * k * k);
+            return PlugContactFor(Awg) * (1 + 6 * k * k);
+        }
+
+        /// <summary>
+        /// One plugged end's contact resistance for a wire of this gauge (Ω): a jumper's Dupont socket (AWG 22 and thinner,
+        /// 25 mΩ), and the plug sized for a thicker wire, its contact falling with the square of its cross-section (an
+        /// XT30 on AWG 16 ≈ 1.6 mΩ, an XT60 on AWG 12 ≈ 0.3 mΩ). A battery lead of AWG 12 had a Dupont's 50 mΩ, fifty times
+        /// its own copper's, and turned a short's current into heat in it.
+        /// </summary>
+        public static double PlugContactFor(double awg)
+        {
+            if (awg >= 22) return PlugContactResistance;
+            double ratio = CrossSection(22) / CrossSection(awg);
+            return Math.Max(0.0003, PlugContactResistance * ratio * ratio);
+        }
+
+        /// <summary>
+        /// Heat capacity of a wire of this gauge and length (J/K): its copper (8960 kg/m³, 385 J/kg·K) and its PVC
+        /// insulation (1400 kg/m³, 1000 J/kg·K; a quarter of the conductor's diameter thick, at least 0.2 mm).
+        /// </summary>
+        public static double HeatCapacity(double awg, double length)
+        {
+            double area = CrossSection(awg), d = Math.Sqrt(4 * area / Math.PI), t = Math.Max(0.2e-3, 0.25 * d);
+            double insulation = Math.PI * ((d / 2 + t) * (d / 2 + t) - d * d / 4);
+            double l = Math.Max(1e-4, length);
+            return area * l * 8960 * 385 + insulation * l * 1400 * 1000;
         }
 
         /// <summary>Contact resistance of both ends at rest (Ω).</summary>

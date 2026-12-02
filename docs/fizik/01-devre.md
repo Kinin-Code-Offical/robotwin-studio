@@ -1,6 +1,6 @@
 # Devre çözücü
 
-Bir dünyadaki bütün kartlar, parçalar ve kablolar tek bir analog devre olarak çözülür. Kablolar gerçek bakır dirençleriyle devrededir; iki kart arasında GND kablosu yoksa ortak toprakları da yoktur.
+Bir dünyadaki bütün kartlar, parçalar ve kablolar tek bir analog devre olarak çözülür. Kablolar gerçek bakır dirençleriyle devrededir. Takılı her uç kendi temasını ekler: atlama kablosunun Dupont yuvası 25 mΩ (AWG 22 ve incesi), daha kalın tel için boyutlanmış fiş kesitinin karesiyle azalan bir değer (AWG 16 1,6 mΩ, AWG 12 0,3 mΩ). Kablo kendi bakırı ve yalıtımıyla ısınır, 160 °C'de yanar: 3S LiPo 20 cm AWG 30 ile kısa devre edilince kablo 30 ms içinde yanar; AWG 12 ile 2,3 s boyunca 200–300 A akar, hücreler saniyede 20 K kadar ısınır, sonra kablo yanar. İki kart arasında GND kablosu yoksa ortak toprakları da yoktur.
 
 ## Modifiye düğüm analizi (MNA)
 

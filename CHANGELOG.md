@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A cable heats with its own copper and insulation, and a thick wire's plug is sized for it. Every cable had a 4 s thermal time constant at its rating, and a Dupont socket's 25 mΩ at each end whatever its gauge. A 3S LiPo shorted through 20 cm of AWG 12 therefore put eight times its copper's heat into its contacts, and the lead burnt in under a second, where its 2.3 g of copper takes seconds. The plug's contact now falls with the square of the wire's cross-section above AWG 22: an XT30 on AWG 16 is 1.6 mΩ, an XT60 on AWG 12 0.3 mΩ, and jumpers keep 25 mΩ. The short now drives 204 A at first, rising to 300 A as the pack warms, and the lead burns after 2.3 s; through AWG 30 it is 71 A and burns in 28 ms. Test: CableShortTests.
 - A board is found by its world object's name in `firmware.build`, `firmware.set`, `pin.write`, `serial.read` and the rest, as the API reference said it was. A thermostat built through the API placed an Uno named "Uno", and its `firmware.build` with board "Uno" was refused; only "O4/U1" or "Uno U1" worked. When that object holds several boards the error now names them. `GND` is a board's first ground where its grounds are numbered: "Uno:GND" in `world.edit` and "U1.GND" in `circuit.edit` were refused, since an Uno's grounds are GND1 … GND3.
 
 ## [0.12.0] - 2026-12-02 (Early access)

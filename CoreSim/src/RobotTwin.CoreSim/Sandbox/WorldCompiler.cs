@@ -284,7 +284,11 @@ namespace RobotTwin.CoreSim.Sandbox
                     // Insulation (PVC) softens around 105 °C and burns through well above it;
                     // rated current gives ≈ 85 K rise in free air.
                     PowerRating = amp * amp * r,
-                    MaxTempC = 160.0
+                    MaxTempC = 160.0,
+                    // [cable-heat] its copper and insulation: a short heats an AWG 12 lead over seconds, an AWG 30 one in
+                    // milliseconds (every cable had a 4 s time constant at its rating, so a 113 A short burnt an AWG 12
+                    // lead in under a second)
+                    HeatCapacity = WorldCable.HeatCapacity(cable.Awg, length)
                 };
                 circuit.Add(wire);
                 result.CableDevices[cable.Id] = wire;
