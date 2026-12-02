@@ -2849,10 +2849,11 @@ asamalar:
     ayrinti: 'GCI ve gözlenen mertebe notlarda düz metin, render''da ''Sayısal belirsizlik'' başlığı var. Grafik, renkli karar ve öneri yok: arayüz işi.'
     alan: CFD ve aerodinamik
     oncelik: P1
-    durum: kismen
+    durum: bitti
+    tarih: 2026-12-02
     dis: '3.3'
-    kanit: AnalysisRun.Render.cs:449-453; YOL_HARITASI.md:150
-    not: '0.11''den taşındı (2 Aralık): GCI ve gözlenen mertebe raporda metin olarak var; kalan grafik, renkli karar ve öneri (arayüz).'
+    kanit: AnalysisRun.Render.cs:449-453; YOL_HARITASI.md:150; AccuracyReportTests; 12-dogrulama.md (Doğruluk sekmesi)
+    not: '0.11''den taşındı (2 Aralık): GCI ve gözlenen mertebe raporda metin olarak var; kalan grafik, renkli karar ve öneri (arayüz). 2 Aralık: Render penceresinde Doğruluk sekmesi: koşunun kararı bir bantta (denetimlerin en kötüsü), her denetim (yarım adım, çözücü sırası, parçanın ağı, akış ızgarası) bir satırda %2 ve %10 sınırlı çubukla, renkli kararla ve bağımsız değilse öneriyle (Analysis/Reports/AccuracyReport.cs, AccuracyReportTests, Analysis/RenderWindow.Accuracy.cs, --render-checks).'
   - id: d7-7
     baslik: PCB'de parça sıcaklığı ve güç kaybının gösterilmesi
     ayrinti: Seçili parçanın akımı ve sıcaklığı panelde, 3B kartta ısınan parça kızarıyor; 2B kartta bütün parçalar için sıcaklık ve güç kaybı katmanı yok.

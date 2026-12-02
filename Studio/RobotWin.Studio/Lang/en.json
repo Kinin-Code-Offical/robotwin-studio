@@ -10549,7 +10549,22 @@
   "Alkalin": "Alkaline",
   "Kurşun-asit": "Lead-acid",
   "Lityum düğme pil": "Lithium coin cell",
-  "Çinko-karbon": "Zinc-carbon"
+  "Çinko-karbon": "Zinc-carbon",
+  "Sayısal belirsizlik: sonuç zaman adımına, çözücülerin sırasına, ağa ve akış ızgarasına ne kadar bağlı": "Numerical uncertainty: how much the result depends on the time step, the solvers' order, the mesh and the flow grid",
+  "bağımsız": "independent",
+  "az duyarlı": "slightly sensitive",
+  "duyarlı": "sensitive",
+  "Zaman adımı (yarım adımla)": "Time step (at half the step)",
+  "Çözücülerin sırası": "The solvers' order",
+  "Ayarlarda Doğruluk'u bir kademe yükseltip yeniden render alın.": "Raise Accuracy one step in the settings and render again.",
+  "Parçanın ağını inceltin; gerilme yığılan köşeleri yuvarlatmak da sonucu ağdan kurtarır.": "Refine the part's mesh; rounding the corners where stress gathers also frees the result from the mesh.",
+  "Akış ızgarasını inceltin ya da render alanını cismin çevresine daraltın.": "Refine the flow grid, or narrow the render's domain round the body.",
+  "Bu render'da sayısal belirsizlik ölçülmedi: ayarlarda \"Zaman adımı denetimi\" ya da \"Ağ yakınsaması denetimi\" açılıp yeniden render alınınca burada görünür.": "This render did not measure its numerical uncertainty: switch on \"Time step check\" or \"Mesh convergence check\" in the settings and render again, and it shows here.",
+  "Sonuçlar sayısal ayarlardan bağımsız sayılır (her denetimde değişim %2'nin altında).": "The results count as independent of the numerical settings (every check changed them by less than 2 %).",
+  "Sonuçlar sayısal ayarlara az duyarlı (en çok %10): eğilimler güvenilir, son basamaklar değil.": "The results are slightly sensitive to the numerical settings (at most 10 %): the trends can be trusted, the last digits cannot.",
+  "Sonuçlardan biri sayısal ayarlara duyarlı (%10'un üstünde): o büyüklüğü karar için kullanmadan önce aşağıdaki öneriyi uygulayın.": "One of the results is sensitive to the numerical settings (over 10 %): follow the advice below before using it for a decision.",
+  "İnce çizgiler %2 ve %10 sınırları": "The thin lines are the 2 % and 10 % bounds",
+  "Sınırlar: %2'ye kadar değişim bağımsız, %10'a kadar az duyarlı, üstü duyarlı sayılır (ağ yakınsama indeksinin mühendislikteki kullanımı gibi).": "Bounds: a change up to 2 % counts as independent, up to 10 % as slightly sensitive, more as sensitive (as the grid convergence index is used in engineering)."
  },
  "patterns": {
   "'{…}' çalışma alanı silindi": "Workspace '{0}' deleted",
@@ -14552,8 +14567,8 @@
   "Seçim fırçası ({…} px): sol tuşla sürükleyin, altından geçtiği nesneler seçilir (Ctrl: çıkarılır) · [ ] ya da Shift+teker: boyut · Esc ya da sağ tık: fırçayı bırak": "Selection brush ({0} px): drag with the left button, the objects it passes over are selected (Ctrl: taken out) · [ ] or Shift+wheel: size · Esc or right-click: put the brush away",
   "{…} nesne sabitlendi": "{0} objects fixed",
   "{…} nesne serbest bırakıldı": "{0} objects freed",
-  "{…}: {…} → {…}, {…} adım": "{…}: {…} → {…}, {…} steps",
-  "{…} adımda çalışma noktası bulunamadı": "no operating point at {…} steps",
+  "{…}: {…} → {…}, {…} adım": "{0}: {1} → {2}, {3} steps",
+  "{…} adımda çalışma noktası bulunamadı": "no operating point at {0} steps",
   "Gizlenenler ({…})": "Hidden ({0})",
   "{…} çokgen": "{0} polygons",
   "Ağırlık merkezi (mm, {…})": "Centre of mass (mm, {0})",
@@ -14563,6 +14578,10 @@
   "• Tel koptu ve devre açıldı: çekme bakırın kopma kuvvetini ({…} N, AWG {…}) aştı. Hareket eden parçaya daha uzun ya da gevşek kablo verin, kabloyu parçaya sabitleyin ya da kesiti büyütün.": "• The wire broke and the circuit opened: the pull passed the copper's breaking force ({0} N, AWG {1}). Give the moving part a longer or slacker cable, fix the cable to the part or use a thicker gauge.",
   "• Tel kalıcı olarak uzadı (%{…}): bakır akma sınırını ({…} N) geçti ve incelerek zayıfladı; çekilmeye devam ederse {…} N'da kopar.": "• The wire stretched for good ({0} %): the copper passed its yield ({1} N) and thinned; pulled on, it breaks at {2} N.",
   "• Tel akmaya yakın: çekme bakırın akma sınırının ({…} N) %80'ini geçti. Biraz daha çekilirse kalıcı uzar.": "• The wire is near yielding: the pull passed 80 % of the copper's yield ({0} N). A little more and it stretches for good.",
-  "{…} W/K · {…} akıyor": "{0} W/K · {1} flowing"
+  "{…} W/K · {…} akıyor": "{0} W/K · {1} flowing",
+  "Ağ: {…}": "Mesh: {0}",
+  "Akış ızgarası: {…}": "Flow grid: {0}",
+  "en çok değişen: {…}": "most changed: {0}",
+  "konum farkı {…} mm": "position difference {0} mm"
  }
 }

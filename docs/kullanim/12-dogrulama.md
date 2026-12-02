@@ -516,3 +516,7 @@ Bu tablolar çözücülerin doğruluğunu gösterir; sizin modelinizin gerçeğe
 - **Zaman adımı:** Render'daki **Zaman adımı denetimi** koşunun ilk 2 saniyesini fiziğin yarım adımıyla yeniden çalıştırır ve parçaların yolunun ve kaydedilen her büyüklüğün ne kadar değiştiğini yazar. Yarı örtük Euler birinci derece olduğundan bu fark, koşunun kendi adım hatasının ölçüsüdür: %2'nin altı adımdan bağımsız, %10'a kadar az duyarlı sayılır; %10'un üstündeyse daha yüksek doğrulukla render alın. Titreşen, çok az değişen ya da sayı olan kanallar (temas sayısı) karşılaştırılmaz: adımdan bağımsız olarak koşudan koşuya değişirler.
 
 Render bu ölçülerin hepsini kaydının başında **Sayısal belirsizlik** başlığı altında bir arada yazar: zaman adımı, gerilme ağları, akış ızgarası (GCI) ve parça toleransları.
+
+Render penceresinin **Doğruluk** sekmesi aynı ölçüleri rapor olarak gösterir: en üstte koşunun kararı (denetimlerin en kötüsü), altında her denetim bir satır: değişimini %2 ve %10 sınırlarına karşı gösteren bir çubuk, kararı rengiyle (yeşil bağımsız, sarı az duyarlı, kırmızı duyarlı) ve bağımsız değilse ne yapılacağı (doğruluğu bir kademe yükseltmek, parçanın ağını inceltmek, akış ızgarasını inceltmek).
+
+![Doğruluk sekmesi: zaman adımına duyarlı bir büyüklük ve önerisi](../images/render-accuracy.png)

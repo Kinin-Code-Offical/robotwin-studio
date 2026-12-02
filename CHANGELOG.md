@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Render's **Doğruluk** (Accuracy) tab (d3-3): the run's numerical uncertainty as a report: its verdict (the worst check) in a band, then each check (the time step halved, the solvers' order, a part's mesh refined, the flow's grid refined) with a bar against the 2 % and 10 % bounds, its verdict in colour and what to do when it is not independent (Analysis/Reports/AccuracyReport.cs). `--render-checks` turns the checks on in a snapshot.
 - Snapshot hooks for the test session: the World's `--fault regions` (a lidded box on a 0.2 mm polypropylene band, run with `--simulate 1`), the part page's `--fault measure-face` (one flat face measured, in centimetres) and `--fault massprops-own` (a turned block's mass properties along its own axes).
 - **Heat links in the inspector (0.12's baglantilar, finished):** an object joined to another part shows a Heat links card under its mechanical joints: while the world runs, each path heat takes to a joined part, its conductance (W/K) and the heat flowing through it and which way, naming the piece it reaches (a motor's can or gearbox). `WorldPhysics.HeatLinksOf` reads them (HeatLinksTests). The World guide (both languages).
 - **Cross-selection reaches the boards in a world (0.12's l8-l9, finished):** a part picked on the circuit or PCB page glows blue in its own 3D model on every board in the world that carries it (a test world's copies of the project's board) and the first such board is selected; matched by the part's identity only. `--fault board-cross`; the PCB guide's cross-selection line (both languages).
@@ -36,6 +37,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Six English pattern values written with "{…}" instead of {0}, {1} (the DC sweep's summary lines and the Accuracy tab's details) made the translation's format fail and the text stay Turkish; LangTests now checks that every pattern value can take its holes.
 - The left side panels did not fold in a small window until it was resized: a page's panels are made after the window takes its size, so they fold when the page opens too (the test session found it with a 1280 × 720 snapshot; folding starts below about 1275 px of window width at the 85 % floor).
 - A battery's chemistry read the code's word ("LithiumIon"): it reads Li-ion, Alkaline, Lead-acid, Lithium coin cell, Zinc-carbon (the test session's note).
 - The pie menu sat over the selection's label and toolbar: they hide while it is open.

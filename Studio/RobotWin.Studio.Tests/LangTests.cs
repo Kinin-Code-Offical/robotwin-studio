@@ -395,6 +395,41 @@ public class LangTests
     }
 
     [Fact]
+    public void APatternsValueNamesItsHolesByNumber()
+    {
+        // [lang] a pattern's value takes the key's holes as {0}, {1} … (string.Format): a value written with "{…}" made
+        // the format throw and the text stayed Turkish ("en çok değişen: …", "konum farkı … mm" in the render's Accuracy tab)
+        string? dir = System.AppContext.BaseDirectory;
+        while (dir != null && !System.IO.Directory.Exists(System.IO.Path.Combine(dir, "Studio", "RobotWin.Studio"))) dir = System.IO.Path.GetDirectoryName(dir);
+        Assert.NotNull(dir);
+        using var doc = System.Text.Json.JsonDocument.Parse(System.IO.File.ReadAllText(System.IO.Path.Combine(dir!, "Studio", "RobotWin.Studio", "Lang", "en.json")));
+        var bad = new System.Collections.Generic.List<string>();
+        foreach (var p in doc.RootElement.GetProperty("patterns").EnumerateObject())
+        {
+            string value = p.Value.GetString() ?? string.Empty;
+            int holes = Regex.Matches(p.Name, @"\{[^{}]*\}").Count;   // every {…} of the key is a hole, as Lang reads it
+            int k = 0;
+            if (Regex.Replace(p.Name, @"\{[^{}]*\}", _ => "{" + k++ + "}") == value) continue;   // the same text: Lang leaves it out too
+            if (value.Contains("{}")) continue;   // a sketch's code ("void loop() {}"): kept as it is, nothing to translate
+            var used = Regex.Matches(value, @"\{(\d+)[^}]*\}").Select(m => int.Parse(m.Groups[1].Value)).ToList();
+            if (value.Contains("{…}") || used.Any(n => n >= holes)) bad.Add(p.Name + " → " + value);
+            else
+            {
+                try
+                {
+                    _ = string.Format(System.Globalization.CultureInfo.InvariantCulture, value, Enumerable.Range(0, holes).Select(i => (object)"x").ToArray());
+                }
+                catch (System.FormatException)
+                {
+                    bad.Add(p.Name + " → " + value);
+                }
+            }
+        }
+
+        Assert.True(bad.Count == 0, "Pattern values that cannot take their holes:\n" + string.Join("\n", bad.Take(40)));
+    }
+
+    [Fact]
     public void EveryKeyIsInTheSectionThatCanMatchIt()
     {
         // [lang] "strings" are looked up whole, so a pattern's "{…}" there never matches (a format string's "{0:G3}" does:

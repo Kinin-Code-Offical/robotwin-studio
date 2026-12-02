@@ -933,6 +933,7 @@ namespace RobotWin.Studio.Analysis
             _log.FontFamily = (FontFamily)Application.Current.FindResource("F.Mono");
             _log.Background = Res("B.Base");
             _log.Foreground = Res("B.Text");
+            BuildAccuracyTab();   // [d3-3] Analysis/RenderWindow.Accuracy.cs
             _tabs.Items.Add(new TabItem { Header = "Günlük", Content = _log });
         }
 
@@ -994,6 +995,7 @@ namespace RobotWin.Studio.Analysis
             foreach (var e in r.Events.Take(500)) log.AppendLine($"{e.Time,9:0.0000} s  {e.Source}: {e.Message}");
             foreach (var s in r.Serial.Take(500)) log.AppendLine($"{s.Time,9:0.0000} s  [{s.Board}] {s.Text.TrimEnd()}");
             _log.Text = log.ToString();
+            FillAccuracy(r);
             Seek(0);
         }
 

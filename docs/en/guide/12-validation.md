@@ -516,3 +516,7 @@ These tables show how accurate the solvers are. How close your model is to reali
 - **Time step:** the render's *time-step check* runs the first 2 seconds again at half the physics step and reports how much the parts' paths and every recorded quantity change. Semi-implicit Euler is first order, so that difference measures the run's own step error: under 2 % the result counts as independent of the step, up to 10 % as slightly sensitive; above 10 %, render at a higher accuracy. Channels that jitter, barely move or count things (the number of contacts) are not compared: they change from run to run whatever the step.
 
 The render puts all of these together at the top of its log, under **Numerical uncertainty**: the time step, the stress meshes, the flow grid (GCI) and the part tolerances.
+
+The render window's **Accuracy** tab shows the same measures as a report: the run's verdict at the top (the worst of its checks), then each check on a row: a bar of its change against the 2 % and 10 % bounds, its verdict in colour (green independent, amber slightly sensitive, red sensitive) and, when it is not independent, what to do (raise the accuracy a step, refine the part's mesh, refine the flow grid).
+
+![The Accuracy tab: a quantity sensitive to the time step and its advice](../../images/en/render-accuracy.png)
