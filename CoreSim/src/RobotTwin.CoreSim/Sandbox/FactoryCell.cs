@@ -179,6 +179,171 @@ namespace RobotTwin.CoreSim.Sandbox
             return w;
         }
 
+        /// <summary>
+        /// [d9-11] "Üretim hattı": the factory cell grown into a line of stations. A 2.8 m conveyor brings cartons past a sorting
+        /// station, where a photo-eye and a Ø32 × 300 mm pneumatic pusher driven by a PLC put every second carton off the belt into
+        /// a reject tray; the rest reach the end stop, where the arm stacks them on the pallet. An emergency stop and the
+        /// maintenance door's safety switch run through a dual-channel safety relay: its first safety contact carries the light
+        /// curtain's OSSD on to the arm's SAFE input, its second tells the PLC the line may run (the belt and the pusher stop
+        /// with it). An operator's reset at the start (the reset button pressed for 0.2 s) closes the relay.
+        /// </summary>
+        public static WorldDocument Line()
+        {
+            var lib = PartLibrary.Default;
+            var w = Build();
+            w.Title = "Üretim hattı";
+            w.Description = "Uzun konveyör kutuları ayıklama istasyonuna getirir: fotosel ve PLC'nin sürdüğü pnömatik itici her ikinci kutuyu ret tablasına iter, kalanları robot palete dizer. Acil durdurma ve bakım kapısı emniyet rölesinden geçer; röle robotu ve hattı durdurur, reset ile yeniden başlatılır.";
+            w.Environment.Width = 7;
+            w.Environment.Depth = 5;
+            string Num(double v) => v.ToString("0.###", CultureInfo.InvariantCulture);
+            WorldObject Named(string name) => w.Objects.Find(o => o.Name == name)!;
+            void Cable(WorldObject a, string pa, WorldObject b, string pb, string color = "#F2A33B") =>
+                w.Connect(new CableEnd { ObjectId = a.Id, Pin = pa }, new CableEnd { ObjectId = b.Id, Pin = pb }, 24, color);
+
+            // the conveyor grows upstream: its end stop stays where the arm picks (x = 0.45), its feeder moves to x = 3.25
+            const double length = 2.8, end = 0.45, pusherX = 2.5;
+            var cv = Named("Konveyör");
+            cv.Pose = new WorldPose { X = end + length / 2, Yaw = 180 };
+            cv.Parameters["length"] = Num(length);
+            // the reject gate at the pusher: the belt runs toward −X, so its local +x is the world's −x
+            cv.Parameters["opening"] = Num(end + length / 2 - pusherX);
+            cv.Parameters["opening_w"] = "0.26";
+            cv.Parameters["io_v"] = "24";
+            var arm = Named("Robot");
+            arm.Parameters["io_v"] = "24";
+            arm.Parameters["safety_restart"] = "otomatik";   // the safety relay's monitored reset is the restart
+            var curtain = Named("Işık perdesi");
+            curtain.Parameters["io_v"] = "24";
+            // the light curtain's OSSD goes through the safety relay to the arm, not straight to it
+            w.Cables.RemoveAll(c => (c.A.ObjectId == curtain.Id && c.A.Pin == "OSSD") || (c.B.ObjectId == curtain.Id && c.B.Pin == "OSSD"));
+
+            // ---- the sorting station: a photo-eye across the belt and a pusher beside it, both on the PLC
+            const double beltZ = ConveyorHeight, boxMid = ConveyorHeight + 0.05;
+            var cyl = w.AddComponent(lib, "cylinder-20x100", new WorldPose { X = pusherX, Y = 0.15 + 0.01 + 0.18, Z = boxMid - 0.022, Yaw = -90 });
+            cyl.Name = "İtici";
+            cyl.IsStatic = true;
+            cyl.Parameters["bore"] = "32";
+            cyl.Parameters["rod"] = "12";
+            cyl.Parameters["stroke"] = "300";
+            cyl.Parameters["plate"] = "140x60";
+            var eye = w.AddComponent(lib, "photo-diffuse-300", new WorldPose { X = pusherX + EyeAhead, Y = -0.30, Z = boxMid - 0.025, Yaw = 90 });
+            eye.Name = "Ayıklama fotoseli";
+            eye.IsStatic = true;
+            eye.Parameters["range"] = "0.4";
+            // the reject bin right against the belt's edge, under the gate: a 0.7 × 0.5 m plywood box, its floor 0.2 m up and its
+            // walls to 0.45 m (below the belt, so a pushed carton falls over the near one and the far one stops it)
+            const double binX = pusherX - 0.05, binY0 = -0.16, binDepth = 0.5, binLength = 0.7, wall = 0.015, binTop = 0.45, binFloor = 0.2;
+            void Board(string name, double sx, double sy, double sz, double x, double y, double z)
+            {
+                var b = w.AddBody("box", sx, sy, sz, new WorldPose { X = x, Y = y, Z = z }, "AHŞAP");
+                b.Name = name;
+                b.IsStatic = true;
+                b.Color = "#B8925A";
+            }
+
+            Board("Ret kasası", binLength, binDepth, binFloor, binX, binY0 - binDepth / 2, 0);
+            Board("Ret kasası ön", binLength, wall, binTop - binFloor, binX, binY0 - wall / 2, binFloor);
+            Board("Ret kasası arka", binLength, wall, binTop - binFloor, binX, binY0 - binDepth + wall / 2, binFloor);
+            Board("Ret kasası sol", wall, binDepth, binTop - binFloor, binX - binLength / 2 + wall / 2, binY0 - binDepth / 2, binFloor);
+            Board("Ret kasası sağ", wall, binDepth, binTop - binFloor, binX + binLength / 2 - wall / 2, binY0 - binDepth / 2, binFloor);
+            var plc = w.AddComponent(lib, "plc-st-8di8do", new WorldPose { X = pusherX + 0.5, Y = 0.55, Z = 0.8 });
+            plc.Name = "PLC";
+            plc.IsStatic = true;
+            plc.Parameters["program"] = LineProgram;
+
+            // ---- the safety chain: 24 V, the emergency stop, the maintenance door, the safety relay and its reset button
+            var cabinetZ = 0.8;
+            var psu = w.AddComponent(lib, "dc-source", new WorldPose { X = pusherX - 0.4, Y = 0.55, Z = cabinetZ });
+            psu.Name = "24 V";
+            psu.IsStatic = true;
+            psu.Parameters["voltage"] = "24";
+            var relay = w.AddComponent(lib, "safety-relay-24", new WorldPose { X = pusherX - 0.15, Y = 0.55, Z = cabinetZ });
+            relay.Name = "Emniyet rölesi";
+            relay.IsStatic = true;
+            var reset = w.AddComponent(lib, "tact-6mm", new WorldPose { X = pusherX + 0.05, Y = 0.55, Z = cabinetZ });
+            reset.Name = "Reset";
+            reset.IsStatic = true;
+            reset.Parameters["close.at"] = "0.5";   // the operator's reset at the start
+            reset.Parameters["open.at"] = "0.7";
+            var stop = w.AddComponent(lib, "estop-40", new WorldPose { X = 1.2, Y = -0.95, Z = 0.9 });
+            stop.Name = "Acil durdurma";
+            stop.IsStatic = true;
+            var door = w.AddComponent(lib, "door-switch-tongue", new WorldPose { X = -1.05, Y = -0.2, Z = 0.9 });
+            door.Name = "Bakım kapısı anahtarı";
+            door.IsStatic = true;
+            var tongue = w.AddBody("box", 0.004, 0.03, 0.06, new WorldPose { X = -1.05 + 0.015 + 0.004, Y = -0.2, Z = 0.9 + 0.05 }, "ÇELİK");
+            tongue.Name = "Kapı dili";
+            tongue.IsStatic = true;
+            Stand("Kapı anahtarı ayağı", -1.05, -0.2);
+            Stand("Acil durdurma ayağı", 1.2, -0.95);
+
+            void Stand(string name, double x, double y)
+            {
+                var stand = w.AddComponent(lib, "robot-pedestal-400", new WorldPose { X = x, Y = y });
+                stand.Name = name;
+                stand.IsStatic = true;
+                stand.Parameters["height"] = "0.9";
+                stand.Parameters["size"] = "0.08";
+            }
+
+            const string red = "#E5484D", black = "#1F1F23", yellow = "#E5C04B";
+            Cable(psu, "+", relay, "A1", red);
+            Cable(psu, "-", relay, "A2", black);
+            Cable(relay, "S11", stop, "11", yellow);
+            Cable(stop, "12", door, "11", yellow);
+            Cable(door, "12", relay, "S12", yellow);
+            Cable(relay, "S21", stop, "21", yellow);
+            Cable(stop, "22", door, "21", yellow);
+            Cable(door, "22", relay, "S22", yellow);
+            Cable(relay, "S33", reset, "A", yellow);
+            Cable(reset, "B", relay, "S34", yellow);
+            Cable(curtain, "OSSD", relay, "13", yellow);   // the curtain's OSSD through the relay's first safety contact
+            Cable(relay, "14", arm, "SAFE", yellow);
+            Cable(psu, "+", relay, "23", red);   // its second safety contact: the line may run
+            Cable(relay, "24", plc, "I1", yellow);
+            Cable(eye, "OUT", plc, "I0");
+            Cable(plc, "Q0", cyl, "SOL");
+            Cable(plc, "Q1", cv, "RUN");
+            foreach (var o in new[] { plc, cyl, eye, cv, arm, curtain })
+                Cable(psu, "-", o, "GND", black);
+            return w;
+        }
+
+        /// <summary>
+        /// [d9-11] How far upstream of the pusher the sorting eye sits (m), clear of the reject tray; the PLC waits for the carton
+        /// to come from there to the gate: (0.35 + half a carton − the 45 mm it moves while the plate comes out) / 0.3 m/s ≈ 1.25 s.
+        /// </summary>
+        public const double EyeAhead = 0.35;
+
+        /// <summary>The PLC program of <see cref="Line"/> (Structured Text).</summary>
+        public const string LineProgram =
+            "(* Üretim hattı: I0 ayıklama fotoseli, I1 emniyet rölesi (hat çalışabilir); Q0 itici, Q1 konveyör.\n" +
+            "   Her ikinci kutu iticiyle ret tablasına; emniyet açılınca bant ve itici durur.\n" +
+            "   Fotosel kapının 35 cm önünde: kutu 0,3 m/s ile kapıya 1,25 s'de gelir (bant hızı değişirse bu süre de değişir). *)\n" +
+            "VAR\n" +
+            "    Foto AT %IX0.0 : BOOL;\n" +
+            "    Guvenli AT %IX0.1 : BOOL;\n" +
+            "    Itici AT %QX0.0 : BOOL;\n" +
+            "    Bant AT %QX0.1 : BOOL;\n" +
+            "    Gelen : R_TRIG;\n" +
+            "    Gecikme : TON;\n" +
+            "    Vur : TP;\n" +
+            "    Istek : BOOL;\n" +
+            "    Sayac AT %MW0 : INT := 0;\n" +
+            "    Ayiklanan AT %MW1 : INT := 0;\n" +
+            "END_VAR\n" +
+            "\n" +
+            "Gelen(CLK := Foto AND Guvenli);\n" +
+            "IF Gelen.Q THEN\n" +
+            "    Sayac := Sayac + 1;\n" +
+            "    IF Sayac MOD 2 = 0 THEN Istek := TRUE; Ayiklanan := Ayiklanan + 1; END_IF\n" +
+            "END_IF\n" +
+            "Gecikme(IN := Istek, PT := T#1250ms);\n" +
+            "IF Gecikme.Q THEN Istek := FALSE; END_IF\n" +
+            "Vur(IN := Gecikme.Q, PT := T#900ms);\n" +
+            "Itici := Vur.Q AND Guvenli;\n" +
+            "Bant := Guvenli;\n";
+
         private static string Fmt(string name, double x, double y, double z) =>
             string.Format(CultureInfo.InvariantCulture, "{0} = C({1:0.#}, {2:0.#}, {3:0.#}, 180, 0, 0)", name, x * 1000, y * 1000, z * 1000);
     }

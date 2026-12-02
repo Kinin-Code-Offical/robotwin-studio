@@ -118,6 +118,10 @@ namespace RobotWin.Studio.Pages
                     Inspector.Children.Add(Caption("Pnömatik silindir"));
                     StatusBlock();
                     break;
+                case CellParts.RotaryId:   // [d9-8]
+                    Inspector.Children.Add(Caption("Döner aktüatör"));
+                    StatusBlock();
+                    break;
                 case CellParts.CompressorId:
                     Inspector.Children.Add(Caption("Kompresör"));
                     StatusBlock();
@@ -637,6 +641,7 @@ namespace RobotWin.Studio.Pages
                 }
 
                 case CellParts.CylinderId:
+                case CellParts.RotaryId:   // [d9-8]
                 {
                     var cy = physics?.CylinderOf(o.Id);
                     if (cy == null)
@@ -646,7 +651,9 @@ namespace RobotWin.Studio.Pages
                     else
                     {
                         sb.AppendLine($"Bobin      : {(cy.Energised ? "ENERJİLİ" : "enerjisiz")}");
-                        sb.AppendLine($"Konum      : {cy.Position * 1000:0.0} mm · {cy.Speed:0.00} m/s" + (cy.Extended ? " · ileride" : cy.Retracted ? " · geride" : string.Empty));
+                        if (cy.Rotary) sb.AppendLine($"Açı        : {cy.TableAngle * 180 / Math.PI:0.0}°" + (cy.Extended ? " · sonda" : cy.Retracted ? " · başta" : string.Empty));
+                        else sb.AppendLine($"Konum      : {cy.Position * 1000:0.0} mm · {cy.Speed:0.00} m/s" + (cy.Extended ? " · ileride" : cy.Retracted ? " · geride" : string.Empty));
+                        if (cy.SingleActing) sb.AppendLine($"Yay        : {cy.SpringForce:0.0} N (tek etkili, 3/2 valf)");
                         sb.AppendLine($"Basınç     : A {(cy.PressureA - 101325) / 1e5:0.00} bar · B {(cy.PressureB - 101325) / 1e5:0.00} bar");
                         sb.AppendLine($"Kuvvet     : {cy.Force:0} N");
                         sb.AppendLine($"Besleme    : {(cy.SupplyPressure - 101325) / 1e5:0.00} bar" + (cy.Source != null ? $" · {cy.Source.Object.Name} tankından" : string.Empty) + (cy.Bistable ? " · çift bobinli valf" : string.Empty));

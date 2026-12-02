@@ -26,6 +26,7 @@ namespace RobotTwin.CoreSim.Sandbox
             ("car", WorldExamples.CarDetailed),
             ("factory-cell", _ => FactoryCell.Build()),
             ("scara-cell", _ => FactoryCell.Scara()),
+            ("production-line", _ => FactoryCell.Line()),   // [d9-11]
             ("esp32-quad", lib => WorldExamples.Quad(lib)),
             ("shell-box", WorldExamples.ShellBox),
             ("motor-glider", lib => WorldExamples.MotorGlider(lib)),

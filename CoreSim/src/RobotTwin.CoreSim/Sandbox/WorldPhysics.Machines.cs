@@ -385,6 +385,7 @@ namespace RobotTwin.CoreSim.Sandbox
                         BuildLimit(o, it, p);
                         break;
                     case CellParts.CylinderId:
+                    case CellParts.RotaryId:   // [d9-8] the same air, a pinion turning a table
                         BuildCylinder(o, it, p);   // [pneu] Sandbox/WorldPhysics.Pneumatics.cs
                         break;
                     case CellParts.CompressorId:
@@ -639,13 +640,30 @@ namespace RobotTwin.CoreSim.Sandbox
             cv.Own.Add(belt);
             // Side guides (low-friction UHMW) and the end stop.
             cv.GuideGap = cv.Feed ? Math.Min(cv.Width, by + 0.03) : cv.Width;
+            // [d9-11] a reject gate: both guides open over a stretch of the belt, so a pusher can put a part off it there
+            double openW = Math.Max(0, CellParts.Num(p, "opening_w", 0)), openAt = CellParts.Num(p, "opening", 0);
+            var stretches = new List<(double From, double To)>();
+            if (openW > 0)
+            {
+                stretches.Add((-cv.Length / 2, Math.Max(-cv.Length / 2, openAt - openW / 2)));
+                stretches.Add((Math.Min(cv.Length / 2, openAt + openW / 2), cv.Length / 2));
+            }
+            else
+            {
+                stretches.Add((-cv.Length / 2, cv.Length / 2));
+            }
+
             foreach (double side in new[] { -1.0, 1.0 })
             {
-                // Rails reach a little into the belt so nothing can wedge underneath them.
-                var g = SceneBody.StaticBox(o.Id + ":guide", new Vec3(cv.Length, 0.012, 0.06), frame.Apply(new Vec3(0, side * (cv.GuideGap / 2 + 0.006), cv.Height + 0.02)), frame.Q, "ptfe");
-                g.Tag = o;
-                Scene.AddBody(g);
-                cv.Own.Add(g);
+                foreach (var (from, to) in stretches)
+                {
+                    if (to - from < 0.01) continue;
+                    // Rails reach a little into the belt so nothing can wedge underneath them.
+                    var g = SceneBody.StaticBox(o.Id + ":guide", new Vec3(to - from, 0.012, 0.06), frame.Apply(new Vec3((from + to) / 2, side * (cv.GuideGap / 2 + 0.006), cv.Height + 0.02)), frame.Q, "ptfe");
+                    g.Tag = o;
+                    Scene.AddBody(g);
+                    cv.Own.Add(g);
+                }
             }
 
             if (CellParts.Flag(p, "stopper", true))

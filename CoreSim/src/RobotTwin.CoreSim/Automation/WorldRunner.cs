@@ -1182,13 +1182,18 @@ namespace RobotTwin.CoreSim.Automation
         {
             if (Circuit == null) throw new ApiException(ApiException.NotLoaded, "Nothing is loaded");
             if (Compiled!.DevicesOf(key).Count > 0) return key;
-            var parts = key.Split(new[] { '/', ' ' }, 2);
-            var o = World.Find(parts[0]) ?? World.Objects.FirstOrDefault(x => string.Equals(x.Name, parts[0], StringComparison.OrdinalIgnoreCase));
-            if (o != null)
+            WorldObject? Named(string k) => World.Find(k) ?? World.Objects.FirstOrDefault(x => string.Equals(x.Name, k, StringComparison.OrdinalIgnoreCase));
+            // the whole key first: an object's name may have spaces in it ("Emniyet rölesi", "Shoulder servo"), and splitting
+            // at the first space looked for an object called "Emniyet"
+            if (Named(key) is { } whole && Circuit.ComponentRef(whole.Id) is { } wholeRef) return wholeRef;
+            // then an object and a part inside it: "O3/R2", or "Uno U1" (split at the last space: "Shoulder servo U1")
+            int cut = key.IndexOf('/');
+            if (cut < 0) cut = key.LastIndexOf(' ');
+            if (cut > 0 && Named(key.Substring(0, cut)) is { } o)
             {
-                if (parts.Length == 2) return Circuit.FullRefDes(o.Id, parts[1]);
-                var r = Circuit.ComponentRef(o.Id);
-                if (r != null) return r;
+                string inner = key.Substring(cut + 1);
+                if (inner.Length > 0) return Circuit.FullRefDes(o.Id, inner);
+                if (Circuit.ComponentRef(o.Id) is { } r) return r;
             }
 
             return key;

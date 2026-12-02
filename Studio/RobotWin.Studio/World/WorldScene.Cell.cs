@@ -86,9 +86,11 @@ namespace RobotWin.Studio.World
                     }
 
                     case CellParts.CylinderId:   // [pneu] the rod where the piston is; the coil lamp
+                    case CellParts.RotaryId:   // [d9-8] the table where the pinion has turned it
                     {
                         var cy = physics?.CylinderOf(it.Object.Id);
                         if (v.Rod != null) v.Rod.OffsetX = cy?.Position ?? 0;
+                        if (v.Table != null) v.Table.Angle = (cy?.TableAngle ?? 0) * 180 / Math.PI;
                         if (v.Lamp != null) v.Lamp.Color = cy?.Energised == true ? Color.FromRgb(0xF2, 0xA3, 0x3B) : LampOff;
                         break;
                     }
@@ -170,7 +172,9 @@ namespace RobotWin.Studio.World
                     if (v.Lamp != null) v.Lamp.Color = !double.IsFinite(R("run")) ? LampOff : On("run") ? green : red;
                     break;
                 case CellParts.CylinderId:
+                case CellParts.RotaryId:
                     if (v.Rod != null) v.Rod.OffsetX = Or0(R("x"));
+                    if (v.Table != null) v.Table.Angle = Or0(R("angle"));
                     if (v.Lamp != null) v.Lamp.Color = On("coil") ? amber : LampOff;
                     break;
                 case CellParts.HydraulicCylinderId:

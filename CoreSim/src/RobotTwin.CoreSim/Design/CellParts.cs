@@ -47,6 +47,12 @@ namespace RobotTwin.CoreSim.Design
         /// <summary>[pneu] The cylinder's valve: one coil and a spring, or two coils and no spring (it stays where it was sent).</summary>
         public const string ValveSingle = "tek bobin", ValveDouble = "çift bobin";
 
+        /// <summary>[d9-8] A cylinder's action: double-acting (5/2 valve) or single-acting with a return spring (3/2 valve).</summary>
+        public const string ActionDouble = "çift etkili", ActionSingle = "tek etkili (yaylı)";
+
+        /// <summary>[d9-8] A rack-and-pinion rotary actuator: the cylinder's air turning a table.</summary>
+        public const string RotaryId = "rotary-actuator";
+
         /// <summary>[pneu] What makes a vacuum tool's vacuum: an electric pump, or an ejector (venturi) run on compressed air.</summary>
         public const string VacuumPump = "pompa", VacuumEjector = "ejektör";
 
@@ -110,7 +116,7 @@ namespace RobotTwin.CoreSim.Design
         public static bool IsCellPart(string? partId) =>
             partId == ArmId || partId == GripperId || partId == VacuumId || partId == ConveyorId || partId == CurtainId ||
             partId == PalletId || partId == FenceId || partId == PedestalId || partId == ModbusIoId || partId == PhotoId || partId == LimitId || partId == CylinderId || partId == PlcId ||
-            partId == EstopId || partId == SafetyRelayId || partId == DoorSwitchId ||
+            partId == EstopId || partId == SafetyRelayId || partId == DoorSwitchId || partId == RotaryId ||
             partId == CompressorId || partId == HydraulicCylinderId || partId == HydraulicUnitId;
 
         public static bool IsTool(string? partId) => partId == GripperId || partId == VacuumId;
@@ -173,6 +179,10 @@ namespace RobotTwin.CoreSim.Design
                 new ParameterDefinition("feed_period", "Besleme aralığı", "6", "s"),
                 new ParameterDefinition("box", "Kutu ölçüsü (mm)", "160x120x100", ""),
                 new ParameterDefinition("box_mass", "Kutu kütlesi", "0.8", "kg"),
+                // [d9-11] an opening in both side guides (a reject gate): where along the belt from its middle (+ toward the end
+                // stop) and how wide; a pusher beside it puts a part off the belt through it
+                new ParameterDefinition("opening", "Kılavuzdaki açıklık (ortadan, sona doğru +)", "0", "m"),
+                new ParameterDefinition("opening_w", "Açıklığın genişliği (0 = yok)", "0", "m"),
                 new ParameterDefinition("io_v", "G/Ç gerilimi", "5", "V", new[] { "5", "24" }));
             conveyor.Build = c => BuildIo(c, new[] { "RUN" }, new[] { "SENSOR" });
             AddPins(conveyor, new[] { "RUN" }, new[] { "SENSOR" });
@@ -339,10 +349,16 @@ namespace RobotTwin.CoreSim.Design
                 new ParameterDefinition("speed", "Hız ayarı (egzoz kısma)", "100", "%"),
                 new ParameterDefinition("coil_v", "Bobin gerilimi", "24", "V", new[] { "12", "24" }),
                 new ParameterDefinition("coil_w", "Bobin gücü", "1", "W"),
-                new ParameterDefinition("valve", "Valf", ValveSingle, "", new[] { ValveSingle, ValveDouble }),
+                // [d9-11] a push plate on the rod's end (width × height, 10 mm steel): a part is pushed squarely, not spun on a corner
+                new ParameterDefinition("plate", "İtme plakası (genişlik × yükseklik, 0 = yok)", "0", "mm"),
+                new ParameterDefinition("action", "Etki", ActionDouble, "", new[] { ActionDouble, ActionSingle }),
+                new ParameterDefinition("valve", "Valf", ValveSingle, "", new[] { ValveSingle, ValveDouble }) { ShownWhen = ("action", ActionDouble) },
+                // [d9-8] a single-acting cylinder's return spring: its force retracted and at full stroke (0 = the catalogue's, 6 % and 12 % of the full force)
+                new ParameterDefinition("spring0", "Yay kuvveti (geride)", "0", "N") { ShownWhen = ("action", ActionSingle) },
+                new ParameterDefinition("spring1", "Yay kuvveti (ileride)", "0", "N") { ShownWhen = ("action", ActionSingle) },
                 new ParameterDefinition("air", "Hava kaynağı (kompresör adı; boş = sabit besleme)", ""),
                 new ParameterDefinition("io_v", "Sensör gerilimi", "24", "V", new[] { "5", "24" }));
-            cylinder.Build = c =>
+            Action<PartBuildContext> cylinderBuild = c =>
             {
                 BuildIo(c, Array.Empty<string>(), new[] { "EXT", "RET" });
                 double volts = c.Num("coil_v", 24), watts = Math.Max(0.1, c.Num("coil_w", 1));
@@ -351,7 +367,29 @@ namespace RobotTwin.CoreSim.Design
                 bool two = c.Text("valve") == ValveDouble;
                 c.Add(new Resistor(c.Sub("COIL2"), c.Pin("SOL2"), c.Pin("GND"), two ? volts * volts / watts : 10e6));
             };
+            cylinder.Build = cylinderBuild;
             AddPins(cylinder, new[] { "SOL", "SOL2" }, new[] { "EXT", "RET" });
+
+            // ---------------------------------------------------------------- [d9-8] rack-and-pinion rotary actuator
+            var rotary = Part(lib, RotaryId, "Pnömatik Döner Aktüatör (kremayer-pinyon)", "RA",
+                "Kremayer-pinyonlu çift etkili döner aktüatör ve üstündeki 5/2 valf: SOL enerjilenince tabla +Z ekseni çevresinde açısı kadar döner, bırakılınca " +
+                "geri döner. Silindirle aynı hava modeli: pistonun yolu pinyonun yarıçapı × açı, tork basınç × alan × yarıçap (Ø32 ve 8 mm pinyonla 6 barda 3,9 N·m). " +
+                "EXT ve RET uç konumların sensörleridir; tablaya bir parça bağlanabilir.",
+                new ParameterDefinition("bore", "Piston çapı", "32", "mm", new[] { "16", "20", "25", "32", "40", "50" }),
+                new ParameterDefinition("angle", "Dönme açısı", "90", "°", new[] { "90", "180" }),
+                new ParameterDefinition("pinion", "Pinyon yarıçapı", "8", "mm"),
+                new ParameterDefinition("supply", "Besleme basıncı", "6", "bar"),
+                new ParameterDefinition("flow", "Valf ve hortum akışı (C)", "0.4", "L/(s·bar)"),
+                new ParameterDefinition("speed", "Hız ayarı (egzoz kısma)", "100", "%"),
+                new ParameterDefinition("coil_v", "Bobin gerilimi", "24", "V", new[] { "12", "24" }),
+                new ParameterDefinition("coil_w", "Bobin gücü", "1", "W"),
+                new ParameterDefinition("valve", "Valf", ValveSingle, "", new[] { ValveSingle, ValveDouble }),
+                new ParameterDefinition("air", "Hava kaynağı (kompresör adı; boş = sabit besleme)", ""),
+                new ParameterDefinition("io_v", "Sensör gerilimi", "24", "V", new[] { "5", "24" }));
+            rotary.Build = cylinderBuild;
+            AddPins(rotary, new[] { "SOL", "SOL2" }, new[] { "EXT", "RET" });
+            Preset(lib, "rotary-actuator-90", "Döner Aktüatör · Ø32, 90°", RotaryId, "Kremayer-pinyon, 6 barda 3,9 N·m, uç sensörleri");
+            Preset(lib, "rotary-actuator-180", "Döner Aktüatör · Ø32, 180°", RotaryId, "Kremayer-pinyon, 6 barda 3,9 N·m, uç sensörleri", "angle=180");
             // ---------------------------------------------------------------- [plc] a PLC running Structured Text
             var plc = Part(lib, PlcId, "PLC (Yapısal Metin, IEC 61131-3)", "PLC",
                 "8 sayısal giriş (I0–I7 → %IX0.0–%IX0.7), 8 sayısal çıkış (Q0–Q7 ← %QX0.0–%QX0.7). Programı Yapısal Metin'dir (ST): BOOL, INT, REAL, TIME; " +
@@ -375,6 +413,8 @@ namespace RobotTwin.CoreSim.Design
             Preset(lib, "plc-st-8di8do", "PLC · 8 DI / 8 DO (Yapısal Metin)", PlcId, "Örnek programla gelir: lamba, flaşör, itici istasyonu");
 
             Preset(lib, "cylinder-20x100", "Pnömatik Silindir · Ø20 × 100 mm", CylinderId, "Tek bobinli 5/2 valf, 6 bar, uç sensörleri");
+            Preset(lib, "cylinder-single-20x50", "Tek Etkili Silindir · Ø20 × 50 mm, yaylı", CylinderId, "3/2 valf, yay dönüşlü, 6 bar, uç sensörleri",
+                "action=" + ActionSingle + ";stroke=50");
             Preset(lib, "cylinder-32x200", "Pnömatik Silindir · Ø32 × 200 mm", CylinderId, "Tek bobinli 5/2 valf, 6 bar, uç sensörleri", "bore=32;stroke=200;rod=12;flow=0.9");
             Preset(lib, "cylinder-20x100-bistable", "Pnömatik Silindir · Ø20 × 100 mm, çift bobinli", CylinderId, "Çift bobinli 5/2 valf (hafızalı), 6 bar, uç sensörleri", "valve=" + ValveDouble);
 

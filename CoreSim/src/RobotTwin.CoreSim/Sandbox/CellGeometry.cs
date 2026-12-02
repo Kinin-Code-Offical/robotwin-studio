@@ -86,6 +86,9 @@ namespace RobotTwin.CoreSim.Sandbox
                 case CellParts.SafetyRelayId:   // [d9-6] a 22.5 mm DIN-rail module, 22.5 × 114 × 100 mm
                     return Box(new Vec3(-0.01125, -0.057, 0), new Vec3(0.01125, 0.057, 0.1), mass);
 
+                case CellParts.RotaryId:   // [d9-8] the actuator's body, 110 × 60 × 50 mm; its table turns on top about +Z
+                    return Box(new Vec3(-0.055, -0.03, 0), new Vec3(0.055, 0.03, 0.05), mass);
+
                 case CellParts.DoorSwitchId:   // [d9-6] the switch body, 30 × 30 × 90 mm, its head's slot facing +X
                     return Box(new Vec3(-0.015, -0.015, 0), new Vec3(0.015, 0.015, 0.09), mass);
 

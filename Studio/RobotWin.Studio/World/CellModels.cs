@@ -27,6 +27,9 @@ namespace RobotWin.Studio.World
 
         /// <summary>[pneu] A cylinder's piston rod: its travel along the part's X (metres).</summary>
         public TranslateTransform3D? Rod { get; init; }
+
+        /// <summary>[d9-8] A rotary actuator's table: its turn about the part's Z (degrees).</summary>
+        public AxisAngleRotation3D? Table { get; init; }
         public TranslateTransform3D? Belt { get; init; }
         public double BeltPitch { get; init; } = 0.1;
 
@@ -92,6 +95,18 @@ namespace RobotWin.Studio.World
                     break;
                 case CellParts.LimitId:
                     visual = BuildLimit(m);
+                    break;
+                case CellParts.EstopId:   // [d9-6]
+                    visual = BuildEstop(m);
+                    break;
+                case CellParts.SafetyRelayId:
+                    visual = BuildSafetyRelay(m);
+                    break;
+                case CellParts.DoorSwitchId:
+                    visual = BuildDoorSwitch(m);
+                    break;
+                case CellParts.RotaryId:   // [d9-8]
+                    visual = BuildRotary(m, p);
                     break;
                 case CellParts.CylinderId:
                     visual = BuildCylinder(m, p);
@@ -497,9 +512,15 @@ namespace RobotWin.Studio.World
 
             if (L > 1300) alu.Box(0, 0, 220, L - 240, 30, 30);
             double gap = (feed ? Math.Min(W / 1000, by + 0.03) : W / 1000) * 1000;
+            // [d9-11] the guides, broken over the reject gate when there is one
+            double openW = CellParts.Num(p, "opening_w", 0) * 1000, openAt = CellParts.Num(p, "opening", 0) * 1000;
+            var rails = openW > 0
+                ? new[] { (From: -L / 2 + 10, To: openAt - openW / 2), (From: openAt + openW / 2, To: L / 2 - 10) }
+                : new[] { (From: -L / 2 + 10, To: L / 2 - 10) };
             foreach (double s in new[] { -1.0, 1.0 })
             {
-                k.Box(0xEDEDEA, 0, s * (gap / 2 + 6), H + 25, L - 20, 12, 46);
+                foreach (var (from, to) in rails)
+                    if (to - from > 10) k.Box(0xEDEDEA, (from + to) / 2, s * (gap / 2 + 6), H + 25, to - from, 12, 46);
                 for (double x = -L / 2 + 150; x < L / 2 - 100; x += 400) alu.Box(x, s * (gap / 2 + 12 + (W / 2 + 15 - gap / 2 - 12) / 2), H + 20, 20, W / 2 + 15 - gap / 2 - 12, 10);
             }
 
@@ -710,6 +731,76 @@ namespace RobotWin.Studio.World
             return new CellVisual { PartId = CellParts.LimitId };
         }
 
+        // ================================================================ [d9-6] emergency stop, safety relay, guard door switch
+
+        /// <summary>A yellow push-button box with the red Ø40 mm mushroom on top; the lamp-ring lights while it is pressed.</summary>
+        private static CellVisual BuildEstop(ObjectModel m)
+        {
+            var k = new Kit();
+            k[Yellow].RoundedBox(0, 0, 0, 70, 70, 70, 4);   // the box
+            k.CylZ(Dark, 0, 0, 70, 78, 15);   // the collar
+            k.CylZ(0xC8262B, 0, 0, 78, 92, 20);   // the mushroom
+            k.CylZ(0xE04046, 0, 0, 92, 95, 16);
+            m.Body.Children.Add(k.Build());
+            var lamp = LampBrush();
+            m.Body.Children.Add(new Model3DGroup { Children = { LampModel(lamp, Assembly3D.Mesh.Box(0, -35.4 * Mm, 55 * Mm, 30 * Mm, 1 * Mm, 6 * Mm)) } });
+            AddPins(m, new[] { "11", "12", "21", "22" }, i => new Point3D((-24 + i * 16) * Mm, 35.5 * Mm, 20 * Mm));
+            return new CellVisual { PartId = CellParts.EstopId, Lamp = lamp };
+        }
+
+        /// <summary>A 22.5 mm yellow DIN-rail safety relay with its terminal rows top and bottom; the lamp is its "ON" LED.</summary>
+        private static CellVisual BuildSafetyRelay(ObjectModel m)
+        {
+            var k = new Kit();
+            k[Dark].Box(0, 0, 3.5, 20, 35, 7);   // rail clip
+            k[Yellow].RoundedBox(0, 0, 7, 22.5, 114, 93, 2);   // housing
+            for (int i = 0; i < 4; i++)
+                foreach (double side in new[] { -1.0, 1.0 })
+                    k[0x3F8F4E].Box(0, side * (40 + i * 4.5), 92, 5.4, 4, 8);   // terminals
+            m.Body.Children.Add(k.Build());
+            var lamp = LampBrush();
+            m.Body.Children.Add(new Model3DGroup { Children = { LampModel(lamp, Assembly3D.Mesh.Box(11.5 * Mm, 0, 70 * Mm, 1 * Mm, 5 * Mm, 5 * Mm)) } });
+            AddPins(m, new[] { "A1", "S11", "S12", "S21", "S22", "S33", "S34", "A2" }, i => new Point3D(0, (-48 + i * 4.5) * Mm, 100 * Mm));
+            AddPins(m, new[] { "13", "14", "23", "24", "31", "32" }, i => new Point3D(0, (24 + i * 4.5) * Mm, 100 * Mm));
+            return new CellVisual { PartId = CellParts.SafetyRelayId, Lamp = lamp };
+        }
+
+        /// <summary>A guard door switch: its body and the head whose slot (facing +X) takes the door's tongue.</summary>
+        private static CellVisual BuildDoorSwitch(ObjectModel m)
+        {
+            var k = new Kit();
+            k[Yellow].RoundedBox(0, 0, 0, 30, 30, 70, 2);   // body
+            k[Graphite].Box(0, 0, 80, 30, 30, 20);   // head
+            k.Box(Black, 13, 0, 80, 5, 18, 4);   // the tongue's slot
+            m.Body.Children.Add(k.Build());
+            var lamp = LampBrush();
+            m.Body.Children.Add(new Model3DGroup { Children = { LampModel(lamp, Assembly3D.Mesh.Box(15.4 * Mm, 0, 60 * Mm, 1 * Mm, 6 * Mm, 6 * Mm)) } });
+            AddPins(m, new[] { "11", "12", "21", "22" }, i => new Point3D(-15.5 * Mm, (-9 + i * 6) * Mm, 10 * Mm));
+            return new CellVisual { PartId = CellParts.DoorSwitchId, Lamp = lamp };
+        }
+
+        /// <summary>[d9-8] A rack-and-pinion rotary actuator: its body with the valve, and the round table on top that turns.</summary>
+        private static CellVisual BuildRotary(ObjectModel m, IReadOnlyDictionary<string, string> p)
+        {
+            var k = new Kit();
+            k.Metal(Alu).RoundedBox(0, 0, 0, 110, 60, 50, 3);   // body (the two racks' bores inside)
+            foreach (double end in new[] { -1.0, 1.0 }) k[0x5A5E66].RoundedBox(end * 52, 0, -0.5, 8, 61, 51, 1.5);   // end caps
+            k[Graphite].Box(-30, 0, 57, 40, 30, 14);   // valve block
+            k[ServoBlue].Box(-58, 0, 59, 16, 24, 16);   // coil
+            m.Body.Children.Add(k.Build());
+
+            var tk = new Kit();
+            tk.Metal(Alu).CylinderZ(0, 0, 51, 59, 25, 40);   // the table
+            tk[Dark].Box(18, 0, 60, 10, 4, 2);   // a mark to see it turn
+            var turn = new AxisAngleRotation3D(new Vector3D(0, 0, 1), 0);
+            m.Body.Children.Add(new Model3DGroup { Children = { tk.Build() }, Transform = new RotateTransform3D(turn) });
+
+            var lamp = LampBrush();
+            m.Body.Children.Add(new Model3DGroup { Children = { LampModel(lamp, Assembly3D.Mesh.Box(-58 * Mm, 0, 67.8 * Mm, 6 * Mm, 6 * Mm, 1.6 * Mm)) } });
+            AddPins(m, new[] { "SOL", "SOL2", "EXT", "RET", "GND" }, i => new Point3D((-40 + i * 12) * Mm, -30.5 * Mm, 25 * Mm));
+            return new CellVisual { PartId = CellParts.RotaryId, Table = turn, Lamp = lamp };
+        }
+
         // ================================================================ [plc] PLC
 
         /// <summary>A compact PLC on a DIN rail, 90 × 100 × 75 mm: grey housing, input terminals along one side, outputs along the other, a RUN/STOP lamp.</summary>
@@ -762,6 +853,8 @@ namespace RobotWin.Studio.World
             double rodLength = stroke + 30;
             rk.CylX(Steel, front + 20 - rodLength, front + 20, 0, S / 2, rodD / 2);
             rk.CylX(Dark, front + 20, front + 26, 0, S / 2, rodD * 0.9, 6);   // rod-end nut
+            var (plateW, plateH) = RobotTwin.CoreSim.Sandbox.WorldPhysics.PlateSize(new Dictionary<string, string>(p));
+            if (plateW > 0) rk.Metal(Steel).Box(front + 25, 0, S / 2, 10, plateW * 1000, plateH * 1000);   // [d9-11] the push plate
             var rodGroup = rk.Build();
             var slide = new TranslateTransform3D();
             m.Body.Children.Add(new Model3DGroup { Children = { rodGroup }, Transform = slide });

@@ -30,6 +30,7 @@ The inspector is made of component cards: **Position and orientation**, **Physic
 | Ultrasonic distance sensor and obstacles | An HC-SR04 really measures the obstacle in front of it |
 | Battery, motor and wheel | A 4×AA pack drives a TT motor with a wheel on its shaft |
 | Factory cell (robot arm + conveyor) | Six-axis arm, conveyor belt, light curtain |
+| Production line (sorting, robot, safety) | A 2.8 m conveyor, a PLC's sorting station (photo-eye, pusher, reject bin), the arm palletizing, an emergency stop and a guard door through a safety relay |
 | SCARA pick-and-place (parallel gripper) | A SCARA arm carries parts with a parallel gripper |
 | Propeller thrust stand | 8520 motors with propellers: speed, thrust, torque, current live |
 | Mini drone take-off | A 40 g X frame with four 8520 motors lifts off on its thrust |
@@ -351,6 +352,19 @@ Under **Parts → Robot Cell**. The **photoelectric sensor**'s lens faces the pa
 
 The **limit switch**'s roller lever reaches out along +X. When something pushes the roller past the **pre-travel**, C–NO closes and C–NC opens; it lets go half a millimetre before. The contacts are real switches in the circuit: wire them to a PLC input, a Modbus module, a relay or straight into a motor's circuit.
 
+### Production line
+
+**Templates → Production line** grows the factory cell into a line of stations. A 2.8 m conveyor brings a carton every
+5 s past a sorting station: a photo-eye 35 cm ahead of the gate tells the PLC a carton is coming, and 1.25 s later the PLC
+drives a Ø32 × 300 mm cylinder with a 140 × 60 mm push plate, which puts every second carton through an opening in the
+belt's side guides into the reject bin. The other cartons reach the end stop, and the arm stacks them on the pallet. The
+emergency stop and the maintenance door's switch run through the safety relay. Its first safety contact carries the light
+curtain's OSSD on to the arm's SAFE input; its second tells the PLC the line may run, so the belt and the pusher stop too.
+At the start the operator's reset (the Reset button, pressed for 0.2 s) closes it. Click the emergency stop, or move the
+door's tongue away: the arm makes a controlled stop and the belt stops. Release the stop or put the tongue back, and
+nothing starts until Reset. Any conveyor takes such an opening: **Opening in the guides** (where along the belt, from its
+middle) and its **width**; any cylinder takes a **push plate** (width × height, mm).
+
 ### Emergency stop, safety relay and guard door
 
 Under **Parts → Robot Cell** (*Safety*). The **emergency stop** is a latching red mushroom with two NC contacts (11–12, 21–22):
@@ -449,6 +463,17 @@ While the world runs the panel is live: lamps, numbers, the bar and the dial sho
 **Parts → Robot Cell → Pneumatic Cylinder** is a double-acting cylinder with a single-coil 5/2 valve on top; the rod comes out along the part's +X. When the **SOL** coil is energised (it pulls in at 70 % of the coil voltage and drops out at 40 %) the supply goes to the cap end, the rod end to exhaust, and the piston goes out; released, it comes back. Each chamber is solved with its own mass and temperature of air: the valve's flow follows ISO 6358 (choked below the critical pressure ratio), filling air heats, expanding air cools and the wall brings it back to room temperature. Pressure × area pushes the piston, the seals rub and the stroke ends at the stops. **Speed** throttles the exhaust (meter-out speed control). **EXT** and **RET** are the outputs of the magnetic sensors at the end positions. The coil is a real load in the circuit: drive it from a Modbus module, a board or a limit switch's contacts. The rod pushes boxes; the panel shows the position, speed, both chambers' pressures, the force and the air used (normal litres).
 
 With **Valve** set to `double coil` (or with the *double solenoid* ready-made part) the valve has no spring: **SOL** sends the piston out, **SOL2** back, with both released it stays where it was (a valve with memory), and with both energised it does not move. Choose it when the cylinder must stay where it is when the power goes.
+
+With **Action** set to `single-acting (spring)` (or with the *single-acting* ready-made part) it is a single-acting cylinder
+on a 3/2 valve: energised, the valve fills the cap end; released, it vents it and the spring pushes the piston back. The rod
+end breathes the room through its vent, so it takes no air from the supply: about half a double-acting stroke's. The spring
+pushes back with some 6 % of the full force retracted and 12 % at full stroke (set them under **Spring force**), so against
+a wall a Ø20 single-acting cylinder at 6 bar pushes 188.5 N less the spring's 18 N.
+
+**Parts → Robot Cell → Rotary actuator** is a rack-and-pinion rotary actuator with a 5/2 valve: energised, its table on top
+turns about the part's +Z through its **angle** (90° or 180°); released, it turns back. It is the cylinder's air: the rack
+travels the pinion's radius times the angle, and the torque is the pressure times the piston's area times that radius
+(Ø32 on an 8 mm pinion at 6 bar: 3.86 N·m). Fix a part to the table to turn it; EXT and RET are its end sensors.
 
 ### Compressor and air tank
 

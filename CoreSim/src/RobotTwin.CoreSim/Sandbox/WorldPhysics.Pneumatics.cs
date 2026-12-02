@@ -30,6 +30,22 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>[pneu] The second coil of a double-solenoid valve (SOL2: back); null on a single-coil valve.</summary>
         internal Resistor? Coil2;
 
+        /// <summary>[d9-8] Single-acting: a 3/2 valve fills the cap end, a spring returns it, the rod end breathes the room.</summary>
+        public bool SingleActing { get; internal set; }
+
+        internal double SpringAt0, SpringAt1;
+
+        /// <summary>[d9-8] A rotary actuator: the piston's travel turns its pinion of this radius (m); 1 for a linear cylinder.</summary>
+        public bool Rotary { get; internal set; }
+
+        internal double Radius = 1;
+
+        /// <summary>[d9-8] A rotary actuator's table angle (rad), within its range.</summary>
+        public double TableAngle => Rotary ? Math.Max(0, Math.Min(Stroke / Radius, Slide.Angle)) : 0;
+
+        /// <summary>The spring's force now (N), 0 without one.</summary>
+        public double SpringForce { get; internal set; }
+
         /// <summary>[pneu] The valve has two coils and no spring: it stays where it was last sent.</summary>
         public bool Bistable { get; internal set; }
 
@@ -50,10 +66,10 @@ namespace RobotTwin.CoreSim.Sandbox
         public double PressureB { get; internal set; }
 
         /// <summary>Piston position from the retracted end (m) and speed (m/s).</summary>
-        public double Position => Math.Max(0, Math.Min(Stroke, Slide.Angle));   // [machines] within its stroke: past its ends is Overrun
+        public double Position => Math.Max(0, Math.Min(Stroke, Slide.Angle * Radius));   // [machines] within its stroke: past its ends is Overrun
 
         /// <summary>[machines] How far its rod went past an end stop (m): what the end cap gave under the push (0 within the stroke).</summary>
-        public double Overrun => Math.Max(0, Slide.Angle - Stroke) + Math.Max(0, -Slide.Angle);
+        public double Overrun => Math.Max(0, Slide.Angle * Radius - Stroke) + Math.Max(0, -Slide.Angle * Radius);
 
         public double Speed { get; internal set; }
 
@@ -225,16 +241,50 @@ namespace RobotTwin.CoreSim.Sandbox
                 CoilVolts = Math.Max(1, CellParts.Num(p, "coil_v", 24))
             };
             cy.RatedSupply = cy.Supply;
-            cy.Bistable = p.TryGetValue("valve", out var valve) && valve.Trim() == CellParts.ValveDouble;
+            cy.SingleActing = o.PartId == CellParts.CylinderId && p.TryGetValue("action", out var action) && action.Trim() == CellParts.ActionSingle;
+            cy.Rotary = o.PartId == CellParts.RotaryId;
+            cy.Bistable = !cy.SingleActing && p.TryGetValue("valve", out var valve) && valve.Trim() == CellParts.ValveDouble;
+            if (cy.Rotary)
+            {
+                // [d9-8] the rack's travel is the pinion's radius times the table's angle
+                cy.Radius = Math.Max(0.002, CellParts.Num(p, "pinion", 8) / 1000);
+                cy.Stroke = cy.Radius * Math.Max(10, Math.Min(360, CellParts.Num(p, "angle", 90))) * Math.PI / 180;
+            }
             cy.SourceName = p.TryGetValue("air", out var air) ? air.Trim() : string.Empty;
             cy.Fault = MachineFaults.Of(o);
             cy.RodDiameter = Math.Min(cy.Bore * 0.8, Math.Max(0.003, CellParts.Num(p, "rod", 8) / 1000));
             cy.DeadVolume = cy.AreaA * 0.004 + 1.5e-6;   // 4 mm of end space and the port's tubing
             cy.SealFriction = 0.03 * (cy.Supply - Atmosphere) * cy.AreaA + 3;   // seals: a few % of the full force
+            if (cy.SingleActing)
+            {
+                // [d9-8] the catalogue's return spring: some 6 % of the full force retracted, 12 % at full stroke
+                double full = (cy.Supply - Atmosphere) * cy.AreaA;
+                double s0 = CellParts.Num(p, "spring0", 0), s1 = CellParts.Num(p, "spring1", 0);
+                cy.SpringAt0 = s0 > 0 ? s0 : Math.Max(2, 0.06 * full);
+                cy.SpringAt1 = s1 > 0 ? Math.Max(s1, cy.SpringAt0) : Math.Max(cy.SpringAt0, 0.12 * full);
+            }
 
-            // The rod: a steel bar with the piston, sliding along the part's +X out of the front face.
             var frame = FrameOf(o.Id);
             var g = CellGeometry.For(o);
+            if (cy.Rotary)
+            {
+                // [d9-8] the table: an aluminium disc on top of the body, turning about the part's +Z within its angle
+                double top = g?.Max.Z ?? 0.05, tableR = 0.025, tableH = 0.008;
+                var centre = frame.Apply(new Vec3(0, 0, top + tableH / 2 + 0.001));
+                var table = SceneBody.Cylinder(o.Id + ":table", tableR, tableH, 2700 * Math.PI * tableR * tableR * tableH, centre, "aluminium");
+                table.Orientation = frame.Q;
+                Scene.AddBody(table);
+                Scene.NoCollide.Add((it.Body, table));
+                var hinge = Scene.AddJoint(JointKind.Hinge, it.Body, table, centre, frame.ApplyVector(Vec3.UnitZ), o.Id + ":turn");
+                hinge.Lower = 0;
+                hinge.HardLimit = true;
+                hinge.Upper = cy.Stroke / cy.Radius;
+                cy.Rod = table;
+                cy.Slide = hinge;
+            }
+            else
+            {
+            // The rod: a steel bar with the piston, sliding along the part's +X out of the front face.
             double front = g?.Max.X ?? 0.08, axisZ = g != null ? (g.Min.Z + g.Max.Z) / 2 : cy.Bore;
             double rodLength = cy.Stroke + 0.03;
             double rodMass = 7850 * Math.PI / 4 * cy.RodDiameter * cy.RodDiameter * rodLength + 7850 * cy.AreaA * 0.008;
@@ -249,6 +299,21 @@ namespace RobotTwin.CoreSim.Sandbox
             slide.Upper = cy.Stroke;
             cy.Rod = rod;
             cy.Slide = slide;
+
+            // [d9-11] a push plate on the rod's end: 10 mm of steel, fixed to the rod, its face square to the stroke
+            var (plateW, plateH) = PlateSize(p);
+            if (plateW > 0 && plateH > 0)
+            {
+                const double thick = 0.01;
+                var plateCentre = frame.Apply(new Vec3(front + 0.02 + thick / 2, 0, axisZ));
+                var plate = SceneBody.Box(o.Id + ":plate", new Vec3(thick, plateW, plateH), 7850 * thick * plateW * plateH, plateCentre, "steel");
+                plate.Orientation = frame.Q;
+                Scene.AddBody(plate);
+                Scene.NoCollide.Add((it.Body, plate));
+                Scene.NoCollide.Add((rod, plate));
+                Scene.AddJoint(JointKind.Fixed, rod, plate, plateCentre, frame.ApplyVector(Vec3.UnitX), o.Id + ":plate");
+            }
+            }
 
             // Both chambers start at room pressure and temperature.
             cy.TempA = cy.TempB = RoomK;
@@ -267,6 +332,16 @@ namespace RobotTwin.CoreSim.Sandbox
             }
 
             _cylinders.Add(cy);
+        }
+
+        /// <summary>[d9-11] A cylinder's push plate (m): "120x70" or "120"; (0, 0) without one.</summary>
+        public static (double W, double H) PlateSize(Dictionary<string, string> p)
+        {
+            if (!p.TryGetValue("plate", out var s) || string.IsNullOrWhiteSpace(s)) return (0, 0);
+            var parts = s.ToLowerInvariant().Replace('×', 'x').Split('x');
+            double W(int i) => i < parts.Length && double.TryParse(parts[i].Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var v) ? v / 1000 : 0;
+            double w = W(0), h = parts.Length > 1 ? W(1) : w;
+            return (Math.Max(0, w), Math.Max(0, h));
         }
 
         /// <summary>ISO 6358 mass flow (kg/s) from <paramref name="up"/> to <paramref name="down"/> (absolute Pa) through conductance C (m³/(s·Pa)).</summary>
@@ -306,7 +381,7 @@ namespace RobotTwin.CoreSim.Sandbox
 
             // The piston's travel this step, from where it was to where the slider put it (the joint's own speed is the
             // solver's prediction before the end stops act, not how far it went).
-            double now = Math.Max(0, Math.Min(cy.Stroke, cy.Slide.Angle));
+            double now = Math.Max(0, Math.Min(cy.Stroke, cy.Slide.Angle * cy.Radius));
             double x = double.IsNaN(cy.LastX) ? now : cy.LastX;
             double v = dt > 0 ? (now - x) / dt : 0;
             cy.LastX = now;
@@ -320,8 +395,18 @@ namespace RobotTwin.CoreSim.Sandbox
                 double va = cy.DeadVolume + cy.AreaA * x, vb = cy.DeadVolume + cy.AreaB * (cy.Stroke - x);
                 double pa = cy.MassA * AirR * cy.TempA / va, pb = cy.MassB * AirR * cy.TempB / vb;
                 // 5/2 valve: energised, supply → A and B → exhaust; at rest, supply → B and A → exhaust (through the throttle).
-                double inA, inB, outA, outB;
-                if (cy.Energised)
+                double inA, inB, outA, outB, fromSupply = 0;
+                if (cy.SingleActing)
+                {
+                    // [d9-8] 3/2 valve: energised, supply → A; at rest, A → exhaust. The rod end breathes the room through
+                    // its vent (a sintered silencer: four times the valve's conductance, either way).
+                    inA = cy.Energised ? IsoFlow(cy.Conductance, cy.Supply, pa, RoomK) : 0;
+                    outA = cy.Energised ? IsoFlow(cy.Conductance, pa, cy.Supply, cy.TempA) : IsoFlow(cy.Conductance * cy.ExhaustShare, pa, Atmosphere, cy.TempA);
+                    inB = IsoFlow(cy.Conductance * 4, Atmosphere, pb, RoomK);
+                    outB = IsoFlow(cy.Conductance * 4, pb, Atmosphere, cy.TempB);
+                    fromSupply = inA;
+                }
+                else if (cy.Energised)
                 {
                     inA = IsoFlow(cy.Conductance, cy.Supply, pa, RoomK);
                     outA = IsoFlow(cy.Conductance, pa, cy.Supply, cy.TempA);   // back to supply if A is above it (never, in practice)
@@ -336,9 +421,10 @@ namespace RobotTwin.CoreSim.Sandbox
                     outA = IsoFlow(cy.Conductance * cy.ExhaustShare, pa, Atmosphere, cy.TempA);
                 }
 
+                if (!cy.SingleActing) fromSupply = inA + inB;
                 outA += IsoFlow(leak, pa, Atmosphere, cy.TempA);
-                cy.AirUsed += (inA + inB) * h / NormalDensity * 1000;
-                if (cy.Source != null) cy.Source.Drawn += (inA + inB) * h;   // [pneu] out of the tank
+                cy.AirUsed += fromSupply * h / NormalDensity * 1000;
+                if (cy.Source != null) cy.Source.Drawn += fromSupply * h;   // [pneu] out of the tank
                 // Energy of each chamber: enthalpy in and out, the piston's work, the wall's heat.
                 double dva = cy.AreaA * v, dvb = -cy.AreaB * v;
                 double ua = cy.MassA * cv * cy.TempA + (inA * cp * RoomK - outA * cp * cy.TempA - pa * dva) * h;
@@ -357,11 +443,14 @@ namespace RobotTwin.CoreSim.Sandbox
             cy.PressureA = fa;
             cy.PressureB = fb;
             // The air pushes the piston; the atmosphere pushes back on the rod's own section.
-            cy.Force = fa * cy.AreaA - fb * cy.AreaB - Atmosphere * (cy.AreaA - cy.AreaB);
-            cy.Slide.MotorForce = cy.Force;
-            cy.Slide.Friction = cy.SealFriction;
+            cy.SpringForce = cy.SingleActing ? cy.SpringAt0 + (cy.SpringAt1 - cy.SpringAt0) * x / cy.Stroke : 0;
+            cy.Force = fa * cy.AreaA - fb * cy.AreaB - Atmosphere * (cy.AreaA - cy.AreaB) - cy.SpringForce;
+            // [d9-8] on a rotary actuator the rack's force is the pinion's torque
+            cy.Slide.MotorForce = cy.Force * cy.Radius;
+            cy.Slide.Friction = cy.SealFriction * cy.Radius;
 
-            bool extended = cy.Slide.Angle >= cy.Stroke - 0.002, retracted = cy.Slide.Angle <= 0.002;
+            double travel = cy.Slide.Angle * cy.Radius, near = Math.Min(0.002, 0.02 * cy.Stroke);
+            bool extended = travel >= cy.Stroke - near, retracted = travel <= near;
             if (extended && !cy.Extended) MachineSay(cy.Object.Id, "Silindir ileride", false, EventCodes.CylinderExtended, "Cylinder extended");
             if (retracted && !cy.Retracted) MachineSay(cy.Object.Id, "Silindir geride", false, EventCodes.CylinderRetracted, "Cylinder retracted");
             cy.Extended = extended;

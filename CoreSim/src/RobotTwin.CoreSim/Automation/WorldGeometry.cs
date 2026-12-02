@@ -180,6 +180,10 @@ namespace RobotTwin.CoreSim.Automation
 
         private WorldBodyGeometry ComponentGeometry(WorldObject o)
         {
+            // [d9-11] a robot cell's parts are the bodies the app's models collide as (Sandbox/CellGeometry: the same numbers):
+            // headless they were all the 30 × 20 × 12 mm stand-in, so the arm stacked its cartons through the pallet onto the
+            // floor and nothing stopped at a fence
+            if (Sandbox.CellGeometry.For(o) is { } cell) return cell;
             string part = (o.PartId ?? string.Empty).ToLowerInvariant();
             string preset = (o.PresetId ?? string.Empty).ToUpperInvariant();
             o.Parameters.TryGetValue("model", out var modelParam);

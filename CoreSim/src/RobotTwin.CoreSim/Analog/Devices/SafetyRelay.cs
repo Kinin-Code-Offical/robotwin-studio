@@ -81,6 +81,9 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
         public SafetyRelayState State { get; private set; } = SafetyRelayState.Off;
 
+        /// <summary>What it turns into heat (W): its supply's draw and its input circuit's resistors.</summary>
+        public double Dissipation { get; private set; }
+
         public bool Channel1 { get; private set; }
         public bool Channel2 { get; private set; }
         public bool ResetPressed { get; private set; }
@@ -93,6 +96,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
         {
             State = SafetyRelayState.Off;
             Channel1 = Channel2 = ResetPressed = _armed = _resetSeenOpen = false;
+            Dissipation = 0;
             _pullAt = _dropAt = _apartSince = double.NaN;
             SetContacts(false);
         }
@@ -111,6 +115,13 @@ namespace RobotTwin.CoreSim.Analog.Devices
         public override void Accept(AcceptContext ctx)
         {
             double supply = ctx.V(A1, A2);
+            // [cf-enerji-defteri] its electronics' draw and the input circuit's resistors become heat in its housing
+            double heat = supply * supply * Math.Max(0.01, Power) / (RatedVoltage * RatedVoltage);
+            foreach (int feed in new[] { S11, S21, S33 })
+                if (feed > 0) heat += ctx.V(A1, feed) * ctx.V(A1, feed) / FeedResistance;
+            foreach (int input in new[] { S12, S22, S34 })
+                if (input > 0) heat += ctx.V(input, A2) * ctx.V(input, A2) / InputResistance;
+            Dissipation = heat;
             bool High(int pin) => pin > 0 && ctx.V(pin, A2) > 0.6 * Math.Max(1, supply);
             Channel1 = High(S12);
             Channel2 = High(S22);
@@ -231,6 +242,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             sink.Write(Id, "CH1", Channel1 ? 1 : 0);
             sink.Write(Id, "CH2", Channel2 ? 1 : 0);
             sink.Write(Id, "RESET", ResetPressed ? 1 : 0);
+            sink.Write(Id, "PLOSS", Dissipation);
         }
     }
 }

@@ -3303,17 +3303,21 @@ asamalar:
     ayrinti: Çift etkili silindir, 5/2 tek ve çift bobinli valf, kompresör, tank, vakum ejektörü var; tek etkili silindir, 3/2 valf, döner aktüatör yok.
     alan: PLC ve makineler
     oncelik: P2
-    durum: kismen
+    durum: bitti
+    tarih: 2026-12-02
     dis: '9.8'
-    kanit: docs/gelistirici/YOL_HARITASI.md:225
+    kanit: CoreSim/src/RobotTwin.CoreSim/Sandbox/WorldPhysics.Pneumatics.cs; CoreSim/tests/RobotTwin.CoreSim.Tests/PneumaticVariantTests.cs
+    not: 'Tek etkili, yay dönüşlü silindir 3/2 valfle (mil tarafı odanın havasını solur, yay tam kuvvetin %6–12''si; Ø20 duvarda 188,5 N eksi 18 N yay) ve kremayer-pinyonlu döner aktüatör (90°/180°, silindirin hava modeli pinyonun yarıçapıyla torka çevrilir: Ø32, 8 mm, 6 bar 3,86 N·m) eklendi; ikisinin de dünyada 3B modeli ve canlı durumu var.'
   - id: d9-11
     baslik: Konveyör, üretim hattı ve fabrika şablonları
     ayrinti: Fabrika hücresi (kol ve konveyör), SCARA al-bırak, PLC'li hidrolik silindir ve itici istasyonu örneği var; çok istasyonlu üretim hattı şablonu yok.
     alan: PLC ve makineler
     oncelik: P2
-    durum: kismen
+    durum: bitti
+    tarih: 2026-12-02
     dis: '9.11'
-    kanit: CoreSim/src/RobotTwin.CoreSim/Sandbox/FactoryCell.cs:27, 124; WorldExamples.Hydraulics.cs:16
+    kanit: CoreSim/src/RobotTwin.CoreSim/Sandbox/FactoryCell.cs (Line); CoreSim/tests/RobotTwin.CoreSim.Tests/ProductionLineTests.cs
+    not: 'Üretim hattı şablonu: 2,8 m konveyör, PLC''li ayıklama istasyonu (fotosel, itme plakalı Ø32 × 300 silindir, kılavuzlardaki ret kapısından ret kasasına), robotun paletlemesi, acil durdurma ve bakım kapısı emniyet rölesiyle. 120 s''de 24 kutunun 12''si kasada, 11''i palette, 1''i sonda; hiçbiri yere düşmüyor. Başsız dünyada robot hücresi parçaları artık uygulamadaki gövdelerle çarpışıyor (palet kutuları tutuyor).'
   - id: d10-6
     baslik: Extrude, revolve, sweep, loft, radyüs ve pah işlemleri
     ayrinti: Ekstrüzyon, döndürme, süpürme, geçiş parametrik; radyüs/pah parametrik yalnız kutuda ve eskiz köşesinde, seçili kenarda ağ işlemi (geçmişi ağa çevirir).

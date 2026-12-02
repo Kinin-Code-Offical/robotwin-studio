@@ -63,6 +63,8 @@ namespace RobotTwin.CoreSim.Sandbox
                 Add(c.Object, "supply", "besleme basıncı", "bar", () => (c.SupplyPressure - Atm) / 1e5);
                 Add(c.Object, "air", "harcanan hava", "NL", () => c.AirUsed);
                 Add(c.Object, "coil", "valf enerjili", "", () => B(c.Energised));
+                if (c.Rotary) Add(c.Object, "angle", "tabla açısı", "°", () => c.TableAngle * 180 / Math.PI);   // [d9-8]
+                if (c.SingleActing) Add(c.Object, "spring", "yay kuvveti", "N", () => c.SpringForce);
             }
 
             foreach (var k in ph.Compressors)

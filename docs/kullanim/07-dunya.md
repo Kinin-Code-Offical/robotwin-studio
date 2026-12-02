@@ -351,6 +351,18 @@ Hücre panelindeki **Sapma** satırı, kolun ucunun tuttuğu ağırlık altında
 
 **Sınır anahtarı**nın makaralı kolu +X yönüne uzanır. Bir cisim makarayı **ön strok**tan fazla bastırınca C–NO kapanır, C–NC açılır; yarım milimetre geri gelince bırakır. Kontaklar devrede gerçek anahtardır: bir PLC girişine, Modbus modülüne, röleye ya da doğrudan motorun devresine bağlanır.
 
+### Üretim hattı
+
+**Şablonlar → Üretim hattı** fabrika hücresini istasyonlu bir hatta büyütür. 2,8 m'lik konveyör her 5 s'de bir kutuyu
+ayıklama istasyonundan geçirir: kapının 35 cm önündeki fotosel PLC'ye kutunun geldiğini söyler, PLC 1,25 s sonra
+140 × 60 mm itme plakalı Ø32 × 300 mm silindiri sürer ve her ikinci kutuyu bantın yan kılavuzlarındaki açıklıktan ret
+kasasına iter. Diğer kutular sona varır, robot onları palete dizer. Acil durdurma ve bakım kapısının anahtarı emniyet
+rölesinden geçer: rölenin ilk emniyet kontağı ışık perdesinin OSSD'sini robotun SAFE girişine taşır, ikincisi PLC'ye hattın
+çalışabileceğini söyler; bant ve itici de durur. Başta operatörün reseti (0,2 s basılan Reset butonu) röleyi kapatır. Acil
+durdurmaya tıklayın ya da kapının dilini uzaklaştırın: robot kontrollü durur, bant durur; durdurmayı bırakınca ya da dili
+yerine koyunca Reset'e basılana dek hiçbir şey başlamaz. Her konveyöre böyle bir açıklık verilebilir: **Kılavuzdaki
+açıklık** (bant boyunca, ortadan) ve **genişliği**; her silindire **itme plakası** (genişlik × yükseklik, mm).
+
 ### Acil durdurma, emniyet rölesi ve koruma kapısı
 
 **Parçalar → Robot Hücresi** altında (*Güvenlik*). **Acil durdurma** kilitlenen kırmızı bir mantar butondur, iki NC kontağı vardır
@@ -449,6 +461,17 @@ Dünya çalışırken panel canlıdır: lambalar, sayılar, çubuk ve kadran pro
 **Parçalar → Robot Hücresi → Pnömatik Silindir** çift etkili bir silindir ve üstündeki tek bobinli 5/2 valftir; mil parçanın +X yönünde çıkar. **SOL** bobini enerjilenince (bobin gerilimin %70'inde çeker, %40'ında bırakır) besleme ön hazneye, arka hazne egzoza bağlanır ve piston ileri gider; bobin bırakılınca geri döner. Her hazne kendi hava kütlesi ve sıcaklığıyla çözülür: valften akış ISO 6358'e göredir (kritik basınç oranının altında boğulmuş), dolan hava ısınır, genleşen soğur, duvar oda sıcaklığına çeker. Pistonu basınç × alan iter, contalar sürtünür; uçlarda strok biter. **Hız ayarı** egzozu kısar (çıkış kısmalı hız denetimi). **EXT** ve **RET** uç konumlardaki manyetik sensörlerin çıkışlarıdır. Bobin devrede gerçek bir yüktür: bir Modbus modülünün, kartın ya da sınır anahtarının devresinden sürülür. Mil kutuları iter; panelde konum, hız, iki haznenin basıncı, kuvvet ve harcanan hava (normal litre) görünür.
 
 **Valf** `çift bobin` yapılırsa (ya da *çift bobinli* hazır parçayla) valf yaysızdır: **SOL** ileri, **SOL2** geri gönderir, ikisi de bırakılınca son konumunda kalır (hafızalı valf), ikisi birden enerjiliyse kımıldamaz. Elektrik kesilince silindir olduğu yerde kalsın isteniyorsa bu valf seçilir.
+
+**Etki** `tek etkili (yaylı)` yapılırsa (ya da *tek etkili* hazır parçayla) silindir 3/2 valfli tek etkili bir silindirdir:
+enerjilenince valf kapak tarafını doldurur, bırakılınca boşaltır ve yay pistonu geri iter. Mil tarafı havalandırma deliğinden
+odanın havasını solur, beslemeden hava almaz: çift etkili bir strokun yarısı kadar hava harcar. Yay geride tam kuvvetin %6'sı,
+strok sonunda %12'si kadar geri iter (**Yay kuvveti** altında ayarlanır); duvara dayalı Ø20 tek etkili silindir 6 barda
+188,5 N eksi yayın 18 N'ini iter.
+
+**Parçalar → Robot Hücresi → Döner Aktüatör** 5/2 valfli, kremayer-pinyonlu bir döner aktüatördür: enerjilenince üstündeki
+tabla parçanın +Z ekseni çevresinde **dönme açısı** kadar (90° ya da 180°) döner, bırakılınca geri döner. Silindirin havasıdır:
+kremayer pinyonun yarıçapı × açı kadar yol alır, tork basınç × piston alanı × o yarıçaptır (Ø32, 8 mm pinyon, 6 bar: 3,86 N·m).
+Döndürmek için tablaya bir parça bağlanır; EXT ve RET uç sensörleridir.
 
 ### Kompresör ve hava tankı
 
