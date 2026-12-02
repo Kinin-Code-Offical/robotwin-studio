@@ -178,6 +178,7 @@ namespace RobotTwin.CoreSim.Sandbox
             p.FinishReady(world);   // [objs] propellers on shafts, light rotors
             p.Liquid = liquid ?? LiquidQuality.Live;
             p.BuildLiquids(world, geometry);   // [liquid] water, oil, honey … as particles (Sandbox/WorldPhysics.Liquids.cs)
+            p.BuildLiquidSources(world);   // [fir-sivi] a tap, a hose, a leak (Sandbox/WorldPhysics.Sources.cs)
             p.FilterAssemblyCollisions(); // only parts within two joints of each other skip collisions (WorldPhysics.Overlap.cs)
             p.ApplyLayers(world);   // [layers] Unity's layer collision matrix (Sandbox/WorldLayers.cs)
             p.ScrewLids();   // [shell] lids seated on their shell's rim are screwed down (Sandbox/WorldPhysics.Shells.cs)
@@ -187,6 +188,7 @@ namespace RobotTwin.CoreSim.Sandbox
             p.BuildPlates();   // [d20-1] a free thin plate falls as a plate does (Sandbox/WorldPhysics.Plates.cs)
             p.ApplyLaunches(world);   // [aero] hand-launched aircraft
             p.BuildThermal(world);   // [thermal] part temperatures, softening, melting (Sandbox/WorldPhysics.Thermal.cs)
+            p.BuildHeatSources();   // [fir-isi] a body's own heater or thermostat (Sandbox/WorldPhysics.Sources.cs)
             p.BuildGas(world);   // [gas] pressure vessels, propellant grains, nozzles, water (Sandbox/WorldPhysics.Gas.cs)
             p.BuildChutes();   // [launch] recovery parachutes (Sandbox/WorldPhysics.Launch.cs)
             p.BuildConstantForces();   // [cforce] Unity's Constant Force (Sandbox/WorldPhysics.ConstantForce.cs)

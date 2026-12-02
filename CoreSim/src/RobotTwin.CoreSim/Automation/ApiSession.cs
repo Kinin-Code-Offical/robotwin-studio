@@ -1445,7 +1445,7 @@ namespace RobotTwin.CoreSim.Automation
         {
             ["hücre"] = "cell", ["besleme"] = "supply", ["parça kaybı"] = "part loss", ["motor"] = "motor", ["hücre direnci"] = "cell resistance",
             ["Peltier"] = "Peltier", ["kablo"] = "cable", ["yatak"] = "bearing", ["temas"] = "contact", ["temas (zemin)"] = "contact (floor)",
-            ["sıcak gaz"] = "hot gas", ["çiy"] = "dew", ["havaya"] = "to the air", ["buharlaşma ve kaynama"] = "evaporation and boiling", ["yoğuşma"] = "condensation",
+            ["sıcak gaz"] = "hot gas", ["çiy"] = "dew", ["havaya"] = "to the air", ["buharlaşma ve kaynama"] = "evaporation and boiling", ["yoğuşma"] = "condensation", ["sıvı kaynağı"] = "liquid source", ["ısı kaynağı"] = "heat source",
             ["motor mili"] = "motor shaft", ["servo mili"] = "servo shaft", ["step motor mili"] = "stepper shaft",
             ["eklem sürücüsü"] = "joint drive", ["eklem sürtünmesi"] = "joint friction", ["eklem yayı"] = "joint spring",
             ["eklem sınırı"] = "joint end stop", ["eklem kısıtı"] = "joint hold", ["yatak (oda)"] = "bearing (room)",

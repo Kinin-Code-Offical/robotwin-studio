@@ -75,6 +75,10 @@ Two joined parts pass heat through their fastening: its layer's conductance time
 
 A battery heats by its internal resistance and polarization loss: $`P = I^2R + \lvert I\,V_p \rvert`$. Lithium cells above 130 °C go into thermal runaway (they turn into an open circuit and an event is written).
 
+## A body's own heater or thermostat
+
+`heat.w` puts that many watts into a body's heat (a heater painted on a plate, a hot spot). With `heat.hold` (°C) it is a thermostat: each thermal step it puts in or takes out what holds the body at that temperature, inside the backward Euler step itself, at most |`heat.w`| either way when that is given and without limit when not. It comes from outside the world: the energy ledger books it from the room, to the room when it cools (`ısı kaynağı`, `heat source`). Measured (`SourceTests`): 1 W into a 10 mm steel cube for 20 s books 20.000 J; held at 50 °C it settles to 50.000 °C on the 0.153 W its surface loses; held at 10 °C in a 25 °C room it takes out 0.081 W; with only 0.02 W it heats all it can and reaches 25.15 °C in 30 s. The heat books close to within 10⁻⁴ J.
+
 ## The temperature inside a part
 
 Heat spreads through a part over time. In a plastic part, or in a long thin metal one, this leaves a visible temperature difference: a rod held at one end is hot there and cold at its other end. Such a part is not one temperature but a grid of cells over its own solid. Each cell holds the heat capacity of the material in it and its own share of the surface. Neighbouring cells conduct through $`G = k\,A/\Delta x`$.

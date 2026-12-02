@@ -10633,6 +10633,8 @@
   "Esneklik": "Elastic",
   "ortam": "environment",
   "damla": "drop",
+  "sıvı kaynağı": "liquid source",
+  "ısı kaynağı": "heat source",
   "Proje gezgini: klasördeki belgeler, durumları ve kullanıldıkları yerler (Ctrl+Shift+E)": "Project explorer: the folder's documents, their state and where they are used (Ctrl+Shift+E)",
   "Gezgini kapat (Ctrl+Shift+E)": "Close the explorer (Ctrl+Shift+E)",
   "Proje haritası: her belge ve kullanıldığı yerler, ayrıntılı": "Project map: every document and where it is used, in detail",

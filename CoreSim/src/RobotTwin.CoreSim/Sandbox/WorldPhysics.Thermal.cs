@@ -37,6 +37,9 @@ namespace RobotTwin.CoreSim.Sandbox
             /// <summary>An inner node (a winding, a can inside a gearbox): no joints, no structural response.</summary>
             public bool Inner;
 
+            /// <summary>[fir-isi] Its own heater or thermostat ("heat.w", "heat.hold").</summary>
+            public HeatSource? Source;
+
             /// <summary>Extra air speed over this node's surface (m/s), e.g. an outrunner's spinning bell.</summary>
             public double SelfAir;
 
@@ -818,6 +821,8 @@ namespace RobotTwin.CoreSim.Sandbox
                 }
             }
 
+            if (_heatSources.Count > 0) HeatSourcesIn();   // [fir-isi] a body's own heater; a thermostat's is found in the sweeps
+
             // Backward Euler on the network, Gauss–Seidel sweeps (unconditionally stable). Each sweep solves the same step from
             // T(n): it used the last sweep's T instead, so three sweeps were three steps and every part heated and cooled three
             // times too fast (a 20 mm steel cube in still air lost 1.76 K in 10 s for the 0.60 K its 12.8 W/m²K give).
@@ -903,9 +908,11 @@ namespace RobotTwin.CoreSim.Sandbox
                         den += l.G;
                     }
 
-                    n.T = num / den;
+                    n.T = n.Source is { Holds: true } ? HeldTemperature(n, num, den) : num / den;
                 }
             }
+
+            if (_heatSources.Count > 0) BookHeatSources(h);
 
             // [cf-enerji-defteri] what the parts and liquids gave the room's air over the step (at their new temperatures, as
             // the backward Euler step takes it), and what left the liquids as vapour

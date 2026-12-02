@@ -75,6 +75,10 @@ Birleştirilmiş iki parça ısıyı bağlantılarından geçirir: katmanın ile
 
 Pilin ısısı iç direnç ve polarizasyon kaybıdır: $`P = I^2R + \lvert I\,V_p \rvert`$. Lityum hücreler 130 °C'yi aşınca termal kaçağa girer (devrede açık devre olur, olay yazılır).
 
+## Gövdenin kendi ısıtıcısı ya da termostatı
+
+`heat.w` bir gövdenin ısısına o kadar watt koyar (bir plakaya boyanmış ısıtıcı, sıcak bir nokta). `heat.hold` (°C) ile termostattır: her ısı adımında gövdeyi o sıcaklıkta tutacak kadarını koyar ya da alır, geri Euler adımının içinde; `heat.w` verildiyse her iki yönde en çok |`heat.w`|, verilmediyse sınırsız. Dünyanın dışından gelir: enerji defteri onu odadan, soğuturken odaya yazar (`ısı kaynağı`). Ölçülen (`SourceTests`): 10 mm'lik çelik küpe 20 s 1 W 20,000 J yazıyor; 50 °C'de tutulunca yüzeyinin kaybettiği 0,153 W ile 50,000 °C'de duruyor; 25 °C odada 10 °C'de tutulunca 0,081 W çekiyor; yalnız 0,02 W ile gücünün hepsini veriyor ve 30 s'de 25,15 °C'ye çıkıyor. Isı defteri 10⁻⁴ J içinde kapanıyor.
+
 ## Parçanın içindeki sıcaklık alanı
 
 Isı bir parçanın içinde zamanla yayılır. Plastik bir parçada ya da uzun ince bir metal parçada bu yayılma görünür bir sıcaklık farkı bırakır: ucundan tutulan bir çubuk o uçta sıcak, öbür ucunda soğuktur. Böyle bir parça tek sıcaklık değil, kendi katısının üstüne kurulan bir hücre ızgarasıdır. Her hücre içindeki malzeme kadar ısı kapasitesi ve yüzeyden kendi payını taşır. Komşu hücreler $`G = k\,A/\Delta x`$ ile iletir.

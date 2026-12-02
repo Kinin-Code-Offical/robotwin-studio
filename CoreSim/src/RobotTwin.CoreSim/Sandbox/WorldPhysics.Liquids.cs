@@ -197,7 +197,7 @@ namespace RobotTwin.CoreSim.Sandbox
 
                     return true;
                 });
-                liquid.Add(points);
+                if (!StartsEmpty(o) || !(Param(o, "liquid.flow", 0) > 0)) liquid.Add(points);   // [fir-sivi] a source may start with none
                 liquid.Iterations = Liquid.Iterations;
                 liquid.MaxStep = Liquid.MaxStep;
                 liquid.SleepEnabled = Liquid.Sleep;
@@ -216,6 +216,7 @@ namespace RobotTwin.CoreSim.Sandbox
         private void StepLiquids(double dt)
         {
             if (_liquids.Count == 0) return;
+            if (_liquidSources.Count > 0) EmitLiquids(dt);   // [fir-sivi]
             // [liquid] The liquid is stepped before the bodies, against where they are going (their poses moved on by their
             // speeds over the step), and its push acts on them in that same step. Stepped after them, its push came a step
             // late: a steel stone squeezing the water under it against the floor of its glass was pushed by that squeeze while
