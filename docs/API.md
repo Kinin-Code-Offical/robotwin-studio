@@ -599,9 +599,12 @@ The tools:
   and 4×AA pack match the app; other parts are boxes). `RobotWinStudio.exe --api` or `--bake-geometry` give the
   app's exact bodies. Cables are ropes (sag, pull, snag) with their plugs' places, which come from the app's models in a
   baked file; without one a cable carries its current but no physics, unless `world.load`'s `cable_ropes` asks for the
-  core's pin places (`PinPlaces`): a design board's headers and connectors exactly where the app's board model has them, a
-  part's pins over its body as its footprint lays its pads (close to its model's, not the same: a rope from a guessed pin
-  can drag a light part or snag where the app's would not). `sim.status` says how it is:
+  core's pin places: a design board's headers and connectors exactly where the app's board model has them (`PinPlaces`), a
+  part's pins where the app's model generators put them (`PinTable`: a table the app writes, `RobotWinStudio --bake-pins`,
+  for every library part and preset and every part the built-in worlds place; its self-test fails when the table falls
+  behind the generators), carried onto the body the core has for the part. Off by default: on the production line the
+  conveyor's ground wire runs across the moving belt, which drags it until the supply's plug pulls out (as a real wire
+  would; the app lays the same wires). `sim.status` says how it is:
   `cable_physics` (`none`, `on`, `partial`, `off`, with `cables_without_physics`) and `geometry` (`baked`, `stale`,
   `approximate`, `app`), and a warning event says so once at the start. A value no part can have (a NaN or absurd size, mass,
   place or joint axis in the world file) is replaced where the run reads it and listed in `sim.status` as `input_issues`, each

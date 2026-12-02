@@ -1029,6 +1029,16 @@ namespace RobotWin.Studio
                 }
             }
 
+            // [api-fis] the core's plug places are the generators' own (Automation/PinBake; RobotWinStudio --bake-pins writes them)
+            {
+                var fresh = Automation.PinBake.Export(PartLibrary.Default).Split('\n');
+                var kept = RobotTwin.CoreSim.Sandbox.PinTable.Source().Split('\n');
+                var stale = fresh.Except(kept).Concat(kept.Except(fresh)).Where(l => l.Length > 0).ToList();
+                log.AppendLine($"pin-places      parts={fresh.Count(l => l.Length > 0 && l[0] != '#')} {(stale.Count == 0 ? "OK" : "STALE " + stale.Count)}");
+                foreach (var l in stale.Take(5)) log.AppendLine("    " + (l.Length > 140 ? l.Substring(0, 140) : l));
+                if (stale.Count > 0) failures++;
+            }
+
             log.AppendLine(failures == 0 ? "SELFTEST PASS" : $"SELFTEST FAIL ({failures})");
             if (outPath != null) File.WriteAllText(outPath, log.ToString());
             return failures == 0 ? 0 : 1;

@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using System.Text.Json.Nodes;
 using RobotTwin.CoreSim.Automation;
@@ -31,8 +32,8 @@ namespace RobotTwin.CoreSim.Tests
 
         /// <summary>
         /// [api-fis] Asked to (cable_ropes), a headless run without the app's baked geometry plugs every cable in where its
-        /// parts' pins are (a board's headers from its PCB, the app's own places; a part's pins from its footprint over its
-        /// body) and runs it as a rope.
+        /// parts' pins are (a board's headers from its PCB, a part's where the app's model generators put them: the app's own
+        /// places, both) and runs it as a rope.
         /// </summary>
         [Fact]
         public void AskedToHeadlessCablesPlugInWhereTheirPartsPinsAreAndRunAsRopes()
@@ -62,9 +63,14 @@ namespace RobotTwin.CoreSim.Tests
                     }
                     else
                     {
-                        Assert.InRange(at.X, body.Min.X - 1e-9, body.Max.X + 1e-9);
-                        Assert.InRange(at.Y, body.Min.Y - 1e-9, body.Max.Y + 1e-9);
-                        Assert.InRange(at.Z, body.Max.Z - 1e-9, body.Max.Z + 1e-9);
+                        // where the app's model generators put the pin (Sandbox/pin-places.txt), on the body the core has
+                        var app = PinTable.Find(o);
+                        Assert.NotNull(app);
+                        Assert.True(app!.Pins.ContainsKey(end.Pin), o.PartId + " has no pin " + end.Pin + " in the app's table");
+                        Assert.True((PinTable.PlaceOn(o, end.Pin, body)!.Value - at).Length < 1e-12);
+                        // the battery's body is the app's own: its pin is the generator's, to the micrometre
+                        if (Math.Abs(body.Max.Z - app.Max.Z) < 1e-6 && Math.Abs(body.Min.X - app.Min.X) < 1e-6 && Math.Abs(body.Max.Y - app.Max.Y) < 1e-6)
+                            Assert.True((app.Pins[end.Pin] - at).Length < 1e-9, "the generator's own place");
                     }
                 }
 

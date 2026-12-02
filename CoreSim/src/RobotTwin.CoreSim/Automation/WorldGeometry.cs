@@ -61,6 +61,7 @@ namespace RobotTwin.CoreSim.Automation
             }
 
             var body = GeometryOf(o);
+            if (o.Kind == WorldObjectKind.Component && PinTable.PlaceOn(o, pin, body) is { } app) return app;   // the app's generators' place
             return PinPlaces.OfComponent(o, pin, _library, body) ?? new Vec3((body.Min.X + body.Max.X) / 2, (body.Min.Y + body.Max.Y) / 2, body.Max.Z);
         }
 
