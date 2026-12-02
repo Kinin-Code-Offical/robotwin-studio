@@ -2670,11 +2670,11 @@ asamalar:
     ayrinti: 'Seçilen nesnenin elektrik, mekanik ve ısı bağları canlı değerleriyle bir listede; satıra tıklayınca sahnede vurgulanır. Önceki önerideki sistem grafiğinin yerine: bağlar şemada ve Montaj''da zaten çiziliyor, üçüncü bir düzenleme yeri gerekmiyor.'
     alan: Dünya
     oncelik: P2
-    durum: kismen
+    durum: bitti
     baglanti: /yol-haritasi/arayuz/#dugum
     tarih: 2026-12-02
-    kanit: Studio/RobotWin.Studio/Pages/WorldPage.xaml.cs (CablesSection, JointsSection); Studio/RobotWin.Studio/World/WorldScene.JointHighlight.cs; --fault joint-highlight
-    not: '2 Aralık, ilk adım: denetçinin Kablolar kartı çalışırken her kablonun düşümünü ve taşıdığı akımı gösteriyor, satıra tıklayınca kablo sahnede vurgulanıyor; Mekanik bağlantılar kartı eklemleri listeliyor. Kalan: ısı bağları (temas ve ısı yolu) ve eklem satırının sahnede vurgulanması. 0.11''den taşındı (2 Aralık): kalan ısı bağları (temas ve ısı yolu) ve eklem satırına tıklayınca eklemin sahnede vurgulanması. 2 Aralık: eklem satırına tıklayınca bağlantı sahnede vurgulanıyor (öteki parça turuncu çerçeve, tuttuğu nokta, menteşe ya da kızakta ekseni). Kalan: ısı bağları (temas ve ısı yolu).'
+    kanit: Studio/RobotWin.Studio/Pages/WorldPage.xaml.cs (CablesSection, JointsSection); Studio/RobotWin.Studio/World/WorldScene.JointHighlight.cs; --fault joint-highlight; CoreSim/src/RobotTwin.CoreSim/Sandbox/WorldPhysics.HeatLinks.cs (HeatLinksOf); HeatLinksTests; Pages/WorldPage.HeatLinks.cs
+    not: '2 Aralık, ilk adım: denetçinin Kablolar kartı çalışırken her kablonun düşümünü ve taşıdığı akımı gösteriyor, satıra tıklayınca kablo sahnede vurgulanıyor; Mekanik bağlantılar kartı eklemleri listeliyor. Kalan: ısı bağları (temas ve ısı yolu) ve eklem satırının sahnede vurgulanması. 0.11''den taşındı (2 Aralık): kalan ısı bağları (temas ve ısı yolu) ve eklem satırına tıklayınca eklemin sahnede vurgulanması. 2 Aralık: eklem satırına tıklayınca bağlantı sahnede vurgulanıyor (öteki parça turuncu çerçeve, tuttuğu nokta, menteşe ya da kızakta ekseni). Kalan: ısı bağları (temas ve ısı yolu). 2 Aralık: ısı bağları da denetçide: başka parçaya bağlı nesnede Isı bağları kartı, çalışırken her bağlı parçaya giden ısı yolunun iletkenliğini (W/K) ve akan ısıyı yönüyle gösteriyor.'
   - id: robot-test
     baslik: Montaj ve Dünya tek editörde
     ayrinti: Robot ve Test sahnesi; üç 3B editörde aynı gezinme, yön küpü ve panel adları.

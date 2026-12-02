@@ -1308,6 +1308,7 @@ namespace RobotWin.Studio.Pages
             PortSection(world, o);
             CablesSection(world, o);
             JointsSection(world, o);
+            HeatLinksSection(world, o);   // [baglantilar] the heat paths through its joints (Pages/WorldPage.HeatLinks.cs)
             MatesSection(world, o);   // [mate] Pages/WorldPage.Mates.cs
             LiveSection(o);
 
@@ -2440,6 +2441,7 @@ namespace RobotWin.Studio.Pages
             UpdateTriggerLive();   // [trigger]
             UpdateFlexLive();   // [flex]
             UpdateHingeLive();   // [canli-mentese]
+            UpdateHeatLinksLive();   // [baglantilar]
             UpdateCellLive();   // [arm]
             UpdateArmLive();   // [kin]
             UpdateVehicleLive();   // [mobile]

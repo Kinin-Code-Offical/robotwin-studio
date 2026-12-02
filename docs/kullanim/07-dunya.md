@@ -524,7 +524,7 @@ Veri sayfasında besleme aralığı bilinen her modülün (GY-521, HC-SR04, GPS 
 
 ## Mekanik bağlantılar
 
-Bir nesne seçiliyken **Bağla** (B) aracıyla başka bir nesneye tıklayın. Denetçinin **Mekanik bağlantılar** kartında bir bağlantının satırına tıklamak onu sahnede gösterir: öteki parça turuncu çerçeveyle, tuttuğu nokta ve menteşe ya da kızaksa ekseni turuncu çizilir; ikinci tık ya da başka bir seçim gizler.
+Bir nesne seçiliyken **Bağla** (B) aracıyla başka bir nesneye tıklayın. Denetçinin **Mekanik bağlantılar** kartında bir bağlantının satırına tıklamak onu sahnede gösterir: öteki parça turuncu çerçeveyle, tuttuğu nokta ve menteşe ya da kızaksa ekseni turuncu çizilir; ikinci tık ya da başka bir seçim gizler. Başka bir parçaya bağlı nesnede altındaki **Isı bağları** kartı, dünya çalışırken her bağlı parçaya giden ısı yolunu iletkenliği (W/K) ve akan ısıyla (yönüyle) gösterir; bir motorun gövdesi ya da dişli kutusu gibi parçasıyla birlikte.
 
 | Seçenek | Ne olur |
 | --- | --- |

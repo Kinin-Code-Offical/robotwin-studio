@@ -524,7 +524,7 @@ Every module whose supply range its datasheet gives (GY-521, HC-SR04, GPS and co
 
 ## Mechanical joints
 
-With an object selected, click another object with the **Attach** (B) tool. A click on a joint's row in the inspector's **Mechanical joints** card shows it in the scene: the part at its other end outlined in amber, where it holds and, for a hinge or a slider, its axis drawn in amber; a second click or another selection hides it.
+With an object selected, click another object with the **Attach** (B) tool. A click on a joint's row in the inspector's **Mechanical joints** card shows it in the scene: the part at its other end outlined in amber, where it holds and, for a hinge or a slider, its axis drawn in amber; a second click or another selection hides it. On an object joined to another part, the **Heat links** card under it shows, while the world runs, each heat path to a joined part with its conductance (W/K) and the heat flowing (and which way), naming the piece it reaches (a motor's can or gearbox).
 
 | Option | What happens |
 | --- | --- |

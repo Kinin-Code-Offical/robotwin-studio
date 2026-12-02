@@ -10543,7 +10543,9 @@
   "Katman çizimi (PDF / SVG)…": "Layer plot (PDF / SVG)…",
   "Her katman 1:1: yazdırmak, toner transferi, belgeye eklemek için": "Each layer 1:1: to print, for toner transfer, to put in a document",
   "Devre boştan başlasın (açılış geçici rejimi)": "Start the circuit at rest (the power-up transient)",
-  "Açıkken koşu kondansatörler boş, bobinler akımsız başlar ve kaynaklar t = 0'da açılır: bir RC'nin dolması, açılış akımı ve gerilimin oturması görünür. Kapalıyken devre DC çalışma noktasından, oturmuş olarak başlar.": "On: a run starts with its capacitors empty and its inductors without current, its supplies switching on at t = 0: an RC charging, the inrush and the voltage settling show. Off: the circuit starts settled, from its DC operating point."
+  "Açıkken koşu kondansatörler boş, bobinler akımsız başlar ve kaynaklar t = 0'da açılır: bir RC'nin dolması, açılış akımı ve gerilimin oturması görünür. Kapalıyken devre DC çalışma noktasından, oturmuş olarak başlar.": "On: a run starts with its capacitors empty and its inductors without current, its supplies switching on at t = 0: an RC charging, the inrush and the voltage settling show. Off: the circuit starts settled, from its DC operating point.",
+  "Isı bağları": "Heat links",
+  "Bağlı parçalarla arasındaki ısı yolları (iletkenlik ve akan ısı) çalışırken burada görünür.": "The heat paths to the parts it is joined to (conductance and the heat flowing) show here while it runs."
  },
  "patterns": {
   "'{…}' çalışma alanı silindi": "Workspace '{0}' deleted",
@@ -14556,6 +14558,7 @@
   "akmaya yakın, {…} N çekiyor": "near yielding, pulling {0} N",
   "• Tel koptu ve devre açıldı: çekme bakırın kopma kuvvetini ({…} N, AWG {…}) aştı. Hareket eden parçaya daha uzun ya da gevşek kablo verin, kabloyu parçaya sabitleyin ya da kesiti büyütün.": "• The wire broke and the circuit opened: the pull passed the copper's breaking force ({0} N, AWG {1}). Give the moving part a longer or slacker cable, fix the cable to the part or use a thicker gauge.",
   "• Tel kalıcı olarak uzadı (%{…}): bakır akma sınırını ({…} N) geçti ve incelerek zayıfladı; çekilmeye devam ederse {…} N'da kopar.": "• The wire stretched for good ({0} %): the copper passed its yield ({1} N) and thinned; pulled on, it breaks at {2} N.",
-  "• Tel akmaya yakın: çekme bakırın akma sınırının ({…} N) %80'ini geçti. Biraz daha çekilirse kalıcı uzar.": "• The wire is near yielding: the pull passed 80 % of the copper's yield ({0} N). A little more and it stretches for good."
+  "• Tel akmaya yakın: çekme bakırın akma sınırının ({…} N) %80'ini geçti. Biraz daha çekilirse kalıcı uzar.": "• The wire is near yielding: the pull passed 80 % of the copper's yield ({0} N). A little more and it stretches for good.",
+  "{…} W/K · {…} akıyor": "{0} W/K · {1} flowing"
  }
 }
