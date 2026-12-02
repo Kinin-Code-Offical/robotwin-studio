@@ -88,13 +88,17 @@ namespace RobotWin.Studio.Render
     /// <summary>One thing to draw: a mesh, where it is, what it is made of, and which of its sides show.</summary>
     internal readonly struct DrawItem
     {
-        public DrawItem(MeshGeometry3D mesh, Matrix4x4 world, PbrMaterial material, bool back)
+        public DrawItem(MeshGeometry3D mesh, Matrix4x4 world, PbrMaterial material, bool back, bool annotation = false)
         {
             Mesh = mesh;
             World = world;
             Material = material;
             Back = back;
+            Annotation = annotation;
         }
+
+        /// <summary>[golge] A drawing that explains the scene (Render/Annotation.cs): no shadow, no ambient occlusion.</summary>
+        public bool Annotation { get; }
 
         public MeshGeometry3D Mesh { get; }
         public Matrix4x4 World { get; }
@@ -167,53 +171,55 @@ namespace RobotWin.Studio.Render
             Suns.Clear();
             Lamps.Clear();
             Ambient = Vector3.Zero;
-            foreach (var child in children) Visit(child, Matrix3D.Identity);
+            foreach (var child in children) Visit(child, Matrix3D.Identity, false);
         }
 
-        private void Visit(Visual3D visual, Matrix3D parent)
+        private void Visit(Visual3D visual, Matrix3D parent, bool mark)
         {
             var m = visual.Transform is { } t && !t.Value.IsIdentity ? t.Value * parent : parent;
+            mark |= Annotation.GetIsAnnotation(visual);
             if (visual is ModelVisual3D mv)
             {
-                if (mv.Content != null) Visit(mv.Content, m);
-                foreach (var child in mv.Children) Visit(child, m);
+                if (mv.Content != null) Visit(mv.Content, m, mark);
+                foreach (var child in mv.Children) Visit(child, m, mark);
             }
             else if (visual is ModelUIElement3D ui && ui.Model != null)
             {
-                Visit(ui.Model, m);
+                Visit(ui.Model, m, mark);
             }
             else if (visual is ContainerUIElement3D container)
             {
-                foreach (var child in container.Children) Visit(child, m);
+                foreach (var child in container.Children) Visit(child, m, mark);
             }
         }
 
-        private void Visit(Model3D model, Matrix3D parent)
+        private void Visit(Model3D model, Matrix3D parent, bool mark)
         {
             var m = model.Transform is { } t && !t.Value.IsIdentity ? t.Value * parent : parent;
             switch (model)
             {
                 case Model3DGroup group:
+                    mark |= Annotation.GetIsAnnotation(group);
                     if (FlatOf(group) is { } flat)
                     {
                         // [perf] its meshes as flattened when it last changed: no walk of WPF's tree, no material read
                         foreach (var e in flat.Meshes)
                         {
                             var w = ToNumerics(e.Local * m);
-                            if (e.Front is { } fm) Items.Add(new DrawItem(e.Mesh, w, fm, false));
-                            if (e.Back is { } bm) Items.Add(new DrawItem(e.Mesh, w, bm, true));
+                            if (e.Front is { } fm) Items.Add(new DrawItem(e.Mesh, w, fm, false, mark || e.Mark));
+                            if (e.Back is { } bm) Items.Add(new DrawItem(e.Mesh, w, bm, true, mark || e.Mark));
                         }
                     }
                     else
                     {
-                        foreach (var child in group.Children) Visit(child, m);
+                        foreach (var child in group.Children) Visit(child, m, mark);
                     }
 
                     break;
                 case GeometryModel3D gm when gm.Geometry is MeshGeometry3D mesh && mesh.Positions.Count > 0:
                     var world = ToNumerics(m);
-                    if (gm.Material != null && ConvertCached(gm.Material) is { } front) Items.Add(new DrawItem(mesh, world, front, false));
-                    if (gm.BackMaterial != null && ConvertCached(gm.BackMaterial) is { } back) Items.Add(new DrawItem(mesh, world, back, true));
+                    if (gm.Material != null && ConvertCached(gm.Material) is { } front) Items.Add(new DrawItem(mesh, world, front, false, mark));
+                    if (gm.BackMaterial != null && ConvertCached(gm.BackMaterial) is { } back) Items.Add(new DrawItem(mesh, world, back, true, mark));
                     break;
                 case AmbientLight a:
                     Ambient += Rgb(a.Color);
@@ -247,8 +253,8 @@ namespace RobotWin.Studio.Render
         {
             public bool Valid;
             public bool HasLights;
-            public readonly List<(MeshGeometry3D Mesh, Matrix3D Local, PbrMaterial? Front, PbrMaterial? Back)> Meshes =
-                new List<(MeshGeometry3D, Matrix3D, PbrMaterial?, PbrMaterial?)>();
+            public readonly List<(MeshGeometry3D Mesh, Matrix3D Local, PbrMaterial? Front, PbrMaterial? Back, bool Mark)> Meshes =
+                new List<(MeshGeometry3D, Matrix3D, PbrMaterial?, PbrMaterial?, bool)>();
         }
 
         private sealed class MaterialBox
@@ -284,23 +290,24 @@ namespace RobotWin.Studio.Render
 
             flat.Meshes.Clear();
             flat.HasLights = false;
-            foreach (var child in group.Children) Flatten(child, Matrix3D.Identity, flat);
+            foreach (var child in group.Children) Flatten(child, Matrix3D.Identity, flat, false);
             flat.Valid = true;
             return flat.HasLights ? null : flat;
         }
 
-        private static void Flatten(Model3D model, Matrix3D parent, Flat flat)
+        private static void Flatten(Model3D model, Matrix3D parent, Flat flat, bool mark)
         {
             var m = model.Transform is { } t && !t.Value.IsIdentity ? t.Value * parent : parent;
             switch (model)
             {
                 case Model3DGroup group:
-                    foreach (var child in group.Children) Flatten(child, m, flat);
+                    mark |= Annotation.GetIsAnnotation(group);
+                    foreach (var child in group.Children) Flatten(child, m, flat, mark);
                     break;
                 case GeometryModel3D gm when gm.Geometry is MeshGeometry3D mesh && mesh.Positions.Count > 0:
                     var front = gm.Material != null ? ConvertCached(gm.Material) : null;
                     var back = gm.BackMaterial != null ? ConvertCached(gm.BackMaterial) : null;
-                    if (front != null || back != null) flat.Meshes.Add((mesh, m, front, back));
+                    if (front != null || back != null) flat.Meshes.Add((mesh, m, front, back, mark));
                     break;
                 case Light:
                     flat.HasLights = true;

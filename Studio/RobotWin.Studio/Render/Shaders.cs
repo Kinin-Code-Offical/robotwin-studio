@@ -41,7 +41,7 @@ struct ObjectData
     row_major float4x4 NormalMatrix;
     float4 BaseColor;
     float3 Emissive;    float Roughness;
-    float  Metallic;    float HasTexture;   float Unlit;   float Pad0;
+    float  Metallic;    float HasTexture;   float Unlit;   float Mark;   // Mark: an annotation (no occlusion on it)
     float4 UvTransform;   // uv * xy + zw: the brush's own mapping (its viewport, or the texture coordinates' bounds)
     float4 Overlay;       // diffuse layers over the first (charring, a tint): their colour and coverage
     float4 GlowUv;        // the glowing picture's own mapping
@@ -343,7 +343,7 @@ float4 PS(PSIn i, bool front : SV_IsFrontFace) : SV_TARGET
     // light that reaches it from all sides, so the mirrored part is weighed down (a red wire stays red, not pink).
     // [ao] what the scene around closes off of the sky dims the sky's and the ground's light (opaque things only: they
     // alone are in the depth the occlusion was found from)
-    float open = Ao.x > 0.5 && base.a > 0.99 ? Occlusion(i.Pos.xy) : 1;
+    float open = Ao.x > 0.5 && base.a > 0.99 && ob.Mark < 0.5 ? Occlusion(i.Pos.xy) : 1;
     c += (hemi * albedo * (1 - ob.Metallic) * (1 - envSpec) + hemiSpec * envSpec * lerp(0.4, 1.0, ob.Metallic)) * open;
     c += ob.Emissive;
     if (ob.GlowTint.w > 0.5)

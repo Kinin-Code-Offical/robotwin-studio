@@ -1282,6 +1282,11 @@ namespace RobotWin.Studio.Analysis
             _seeking = false;
             _frameLine.Text = $"t = {t:0.000} / {store.Duration:0.000} s · kare {i + 1}/{store.Count}";   // [render-layout]
             var overlay = new Model3DGroup();
+            // [golge] what explains the scene (paths, arrows, bars, streamlines, sections, points) casts no shadow; the
+            // stress- and speed-coloured parts stand in for the parts and keep theirs
+            var marks = new Model3DGroup();
+            RobotWin.Studio.Render.Annotation.SetIsAnnotation(marks, true);
+            overlay.Children.Add(marks);
             var legend = new StringBuilder();   // [render-layout] the frame's details, in the card the Info toggle opens
             var hidden = new List<string>();
             double t0 = store.Time(0);
@@ -1295,18 +1300,18 @@ namespace RobotWin.Studio.Analysis
             _scene.SetTints(_mode.SelectedIndex == 4 ? ElectricTints(i, legend) : _mode.SelectedIndex == 5 ? PressureTints(i, legend) : null);
             _scene.CableColor = _mode.SelectedIndex == 4 ? CableCurrentColor(i, legend) : null;
             ThermalCamera(_mode.SelectedIndex == 3, i, t, legend);   // [thermal] the models themselves coloured like a thermal camera
-            if (_forces.IsChecked == true) ForceOverlay(overlay, i, t + t0, legend);
-            ContactsOverlay(overlay, i, legend);   // [r-cesit-2] where the bodies touch, the hits between frames (Analysis/RenderWindow.Contacts.cs)
-            LoadPathOverlay(overlay, i, legend);   // [r-cesit-2] the force flow through the joints (Analysis/RenderWindow.LoadPath.cs)
-            RadioOverlay(overlay, i, legend);   // [r-cesit-2] the radio links by their loss (Analysis/RenderWindow.Radio.cs)
-            WorkspaceOverlay(overlay, legend);   // [r-cesit-2] where each arm can reach (Analysis/RenderWindow.Workspace.cs)
-            TrailsOverlay(overlay, i, legend);   // [r-cesit] the bodies' paths so far
+            if (_forces.IsChecked == true) ForceOverlay(marks, i, t + t0, legend);
+            ContactsOverlay(marks, i, legend);   // [r-cesit-2] where the bodies touch, the hits between frames (Analysis/RenderWindow.Contacts.cs)
+            LoadPathOverlay(marks, i, legend);   // [r-cesit-2] the force flow through the joints (Analysis/RenderWindow.LoadPath.cs)
+            RadioOverlay(marks, i, legend);   // [r-cesit-2] the radio links by their loss (Analysis/RenderWindow.Radio.cs)
+            WorkspaceOverlay(marks, legend);   // [r-cesit-2] where each arm can reach (Analysis/RenderWindow.Workspace.cs)
+            TrailsOverlay(marks, i, legend);   // [r-cesit] the bodies' paths so far
             ShowCameras(i);   // [r-kamera] the camera sensors' pictures at this moment
-            SensorsOverlay(overlay, i, t + t0);   // [r-sensor] LiDAR points, line spots, every reading
-            if (_air.IsChecked == true) AirOverlay(overlay, t, legend);
-            FlowOverlay(overlay, i, t, legend);   // [r-akiskan] streamlines, a section, the liquid's pressure on the parts (Analysis/RenderWindow.Flow.cs)
-            FieldOverlay(overlay, i, t, legend, hidden);   // [r-esdeger] the parts' temperature, stress or the vapour on a section and as an iso-surface
-            MeshOverlay(overlay, i, t, legend);   // [r-isi-2] the finite elements, the heat cells, the air's lattice
+            SensorsOverlay(marks, i, t + t0);   // [r-sensor] LiDAR points, line spots, every reading
+            if (_air.IsChecked == true) AirOverlay(marks, t, legend);
+            FlowOverlay(marks, i, t, legend);   // [r-akiskan] streamlines, a section, the liquid's pressure on the parts (Analysis/RenderWindow.Flow.cs)
+            FieldOverlay(marks, i, t, legend, hidden);   // [r-esdeger] the parts' temperature, stress or the vapour on a section and as an iso-surface
+            MeshOverlay(marks, i, t, legend);   // [r-isi-2] the finite elements, the heat cells, the air's lattice
             VapourScale();   // [r-esdeger] the vapour density on the window's one scale
             _scene.SetHidden(hidden);
             _scene.ShowPlayback(overlay);

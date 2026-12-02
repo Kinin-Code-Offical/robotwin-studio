@@ -46,7 +46,7 @@ namespace RobotWin.Studio.Render
             public Matrix4x4 World, NormalMatrix;
             public Vector4 BaseColor;
             public Vector3 Emissive; public float Roughness;
-            public float Metallic, HasTexture, Unlit, Pad;
+            public float Metallic, HasTexture, Unlit, Mark;   // [golge] Mark: an annotation, the occlusion leaves it alone
             public Vector4 UvTransform;
             public Vector4 Overlay;
             public Vector4 GlowUv;
@@ -138,6 +138,7 @@ namespace RobotWin.Studio.Render
         private uint[] _order = Array.Empty<uint>();
         private long[] _orderKey = Array.Empty<long>();
         private (int Start, int Length) _opaqueSeg, _transparentSeg, _glowSeg;
+        private (int Start, int Length) _solidSeg;   // [golge] the opaque things less the annotations: what the occlusion is found from
         private readonly (int Start, int Length)[] _cascadeSeg = new (int Start, int Length)[MaxCascades];
         private ID3D11ShaderResourceView?[] _drawAlbedo = Array.Empty<ID3D11ShaderResourceView?>(), _drawGlow = Array.Empty<ID3D11ShaderResourceView?>(), _drawRelief = Array.Empty<ID3D11ShaderResourceView?>();
         private readonly Dictionary<(ID3D11ShaderResourceView?, ID3D11ShaderResourceView?, ID3D11ShaderResourceView?, bool, bool), int> _looks = new Dictionary<(ID3D11ShaderResourceView?, ID3D11ShaderResourceView?, ID3D11ShaderResourceView?, bool, bool), int>();
@@ -849,7 +850,7 @@ namespace RobotWin.Studio.Render
             _ctx.OMSetRenderTargets((ID3D11RenderTargetView)null!, target.Dsv);
             _ctx.PSSetShader(null);
             ResetFilter();
-            DrawGroups(_opaqueSeg, items, depthOnly: true);
+            DrawGroups(_solidSeg, items, depthOnly: true);   // [golge] an annotation closes off no light
 
             _ctx.OMSetRenderTargets(target.AoRtv!, (ID3D11DepthStencilView)null!);
             bool ms = target.Samples > 1;
@@ -1156,10 +1157,12 @@ namespace RobotWin.Studio.Render
                 return id;
             }
 
+            // [golge] an annotation sorts after every solid thing: the occlusion's depth pass draws the solid ones only
             long Key(int i, bool look)
             {
-                if (!InstancingEnabled) return i;
-                return ((long)_drawMesh[i]!.Id << 36) | ((long)_drawLod[i] << 32) | ((items[i].Back ? 1L : 0) << 31) | (look ? Look(i) & 0x7FFFFFFF : 0);
+                long mark = items[i].Annotation ? 1L << 62 : 0;
+                if (!InstancingEnabled) return mark | (long)i;
+                return mark | ((long)_drawMesh[i]!.Id << 36) | ((long)_drawLod[i] << 32) | ((items[i].Back ? 1L : 0) << 31) | (look ? Look(i) & 0x7FFFFFFF : 0);
             }
 
             (int, int) Sorted(int start)
@@ -1177,12 +1180,15 @@ namespace RobotWin.Studio.Render
                 }
 
             _opaqueSeg = Sorted(s);
+            int solid = 0;
+            while (solid < _opaqueSeg.Item2 && (_orderKey[s + solid] & (1L << 62)) == 0) solid++;
+            _solidSeg = (s, solid);
             for (int k = 0; k < MaxCascades; k++)
             {
                 s = n;
                 if (k < cascades)
                     for (int i = 0; i < count; i++)
-                        if (_drawPass[i] == Pass.Opaque && !items[i].Back && InCascade(i, k))
+                        if (_drawPass[i] == Pass.Opaque && !items[i].Back && !items[i].Annotation && InCascade(i, k))   // [golge] an annotation throws no shade
                         {
                             _orderKey[n] = Key(i, false);
                             _order[n++] = (uint)i;
@@ -1351,6 +1357,7 @@ namespace RobotWin.Studio.Render
                 Metallic = m.Metallic,
                 HasTexture = m.Albedo != null ? 1 : 0,
                 Unlit = m.Unlit ? 1 : 0,
+                Mark = it.Annotation ? 1 : 0,
                 UvTransform = m.Albedo is { } a ? UvTransform(a, gm) : new Vector4(1, 1, 0, 0),
                 Overlay = m.Overlay,
                 GlowUv = m.Glow is { } g ? UvTransform(g, gm) : new Vector4(1, 1, 0, 0),
