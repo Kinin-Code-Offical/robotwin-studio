@@ -54,6 +54,7 @@ namespace RobotWin.Studio.Examples
             new ExampleProject("rc-filter", "RC Alçak Geçiren Filtre", "1 kHz kare dalga, 1 kΩ ve 1 µF: zaman sabitini osiloskopta görün.", "Başlangıç", "I.Scope", RcFilter),
             new ExampleProject("relay-lamp", "Röle ile Lamba", "Buton → 2N2222 → röle bobini; röle kontağı 12 V lambayı yakar. Flyback diyodu dahil.", "Orta", "I.Pcb", RelayLamp),
             new ExampleProject("nand-logic", "NAND Kapısı", "İki anahtar, pull-down dirençleri ve 74HC00. Doğruluk tablosunu deneyin.", "Başlangıç", "I.Chip", NandLogic),
+            new ExampleProject("front-panel", "İki Kart: Ön Panel", "Ana karttaki 5 V kaynak ve 330 Ω direnç, ön paneldeki LED'i iki pinli bir kablo demetiyle (J1 ⇄ J2) yakar. PCB sayfasında kartlar arasında geçin; ERC her ağın kart değiştirirken demetten geçtiğine bakar.", "Orta", "I.Chip", FrontPanel),
             new ExampleProject("line-follower", "Robot: Çizgi İzleyen", "İki TCRT5000, 74HC04 ve TB6612 ile analog çizgi izleyen araba. 3D pistte sürüşü, motor akımını ve ısınmayı izleyin.", "Robot", "I.Cube",
                 () => VehicleTemplates.LineFollower(PartLibrary.Default), "assembly"),
             new ExampleProject("obstacle-avoider", "Robot: Engelden Kaçan (Arduino)", "Uno gerçek derlenmiş yazılımla HC-SR04'ü okur, iki TB6612 kanalıyla motorları sürer. Kodu Kod sayfasında değiştirip yeniden yükleyin.", "Robot", "I.Cube",
@@ -61,6 +62,31 @@ namespace RobotWin.Studio.Examples
             new ExampleProject("quadcopter", "Drone: Mikro Quadcopter", "1S LiPo, fırçalı uçuş kontrolcüsü (PID) ve dört 8520 motor. Boşluk ile kurun, W/S/A/D ve oklarla uçurun.", "Robot", "I.Cube",
                 () => VehicleTemplates.MicroQuadcopter(PartLibrary.Default), "assembly")
         };
+
+        /// <summary>[cok-kart] Two boards of one schematic: the supply and the resistor on the main board, the LED on a front panel, a harness between.</summary>
+        private static Schematic FrontPanel()
+        {
+            var b = new B("İki Kart: Ön Panel");
+            var psu = b.Add("psu-5v", -14, 0);
+            var r = b.Add("res-330", -2, -4);
+            var j1 = b.Add("hdr-1x2", 8, 0);
+            var j2 = b.Add("hdr-1x2", 22, 0);
+            var led = b.Add("led5-blue", 32, 2, 270);
+            j2.BoardName = led.BoardName = "Ön panel";
+            b.S.MainBoardName = "Ana kart";
+            b.Rail(psu, "+", "5V");
+            b.Gnd(psu, "-");
+            b.Rail(r, "A", "5V");
+            b.Label(r, "B", "LED_A");
+            b.Label(j1, "1", "LED_A");
+            b.Gnd(j1, "2");
+            b.Label(j2, "1", "LED_A");
+            b.Gnd(j2, "2");
+            b.Label(led, "A", "LED_A");
+            b.Gnd(led, "K");
+            b.S.Harnesses.Add(new BoardHarness { Name = "W1", A = "J1", B = "J2", LengthMm = 250 });
+            return b.S;
+        }
 
         /// <summary>Uno + pot on A0 + I²C LCD and OLED on A4/A5, connected with net labels.</summary>
         private static Schematic ArduinoDisplays()

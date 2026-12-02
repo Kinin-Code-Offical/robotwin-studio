@@ -93,7 +93,7 @@ namespace RobotWin.Studio.Pages
             };
             CrossProbe.PartSelected += (sender, _) =>
             {
-                if (ReferenceEquals(sender, this) || W.Schematic.Board is not { } board) return;
+                if (ReferenceEquals(sender, this) || ShownBoard is not { } board) return;
                 var comp = board.Components.FirstOrDefault(x => CrossProbe.IsSelected(x.PartUid, x.RefDes));
                 if (comp != null) View3D.Highlight(comp.RefDes);   // [crossprobe] picked in the circuit or the Montaj: framed on the 3D board
                 if (comp == null || ReferenceEquals(Canvas.SelectedComponent, comp)) return;
@@ -173,10 +173,10 @@ namespace RobotWin.Studio.Pages
                 RedoButton.IsEnabled = W.CanRedo;
                 UndoTips.Set(UndoButton, RedoButton, W);   // [u13] what each would do
                 // Undo/redo replace the board object.
-                if (!ReferenceEquals(Canvas.Board, W.Schematic.Board) && W.Schematic.Board != null && Canvas.Board != null)
+                if (!ReferenceEquals(Canvas.Board, ShownBoard) && ShownBoard != null && Canvas.Board != null)
                 {
                     ClearDrc();
-                    Canvas.Board = W.Schematic.Board;
+                    Canvas.Board = ShownBoard;
                     UpdatePanel();
                 }
             };

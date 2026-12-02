@@ -36,7 +36,6 @@ namespace RobotWin.Studio.Pages
             var left = new StackPanel { Orientation = Orientation.Horizontal };
             left.Children.Add(_memSpace);
             _memAddress.FontFamily = (FontFamily)FindResource("F.Mono");
-            _memAddress.ToolTip = Shell.Lang.T("Başlangıç adresi (onaltılık)");
             left.Children.Add(_memAddress);
             Button Page(string glyph, int sign, string tip)
             {
@@ -91,7 +90,7 @@ namespace RobotWin.Studio.Pages
             _memLines.Children.Clear();
             if (p == null)
             {
-                _memSummary.Text = Shell.Lang.T("Kart çalışırken belleği burada görünür.");
+                _memSummary.Text = string.Empty;
                 return;
             }
 

@@ -77,11 +77,10 @@ namespace RobotWin.Studio.World
 
             var root = new DockPanel { Margin = new Thickness(22, 18, 22, 16) };
             var head = new StackPanel { Margin = new Thickness(0, 0, 0, 10) };
-            // [ui-sade] what the window does is the title's tooltip, not a paragraph under it
+            // [ui-sade] no paragraph on what the window does
             head.Children.Add(new TextBlock
             {
-                Text = "Deney: parametre taraması", Style = R<Style>("Text.Title"), FontSize = 18,
-                ToolTip = "Etkenlerin her değer birleşimi, her biri kendi tohumuyla birkaç kez, pencere açılmadan ve uygulamanın çözücüleriyle çalışır; her ölçütün ortalaması ve %95 güven aralığı çıkar."
+                Text = "Deney: parametre taraması", Style = R<Style>("Text.Title"), FontSize = 18
             });
             head.MouseLeftButtonDown += (_, e) =>
             {
@@ -146,9 +145,8 @@ namespace RobotWin.Studio.World
             switches.Children.Add(_parallel);
             body.Children.Add(switches);
 
-            // [ui-sade] the values' syntax is the header's tooltip, not a line under it
-            body.Children.Add(new TextBlock { Text = "Etkenler", Style = R<Style>("Text.Overline"), Margin = new Thickness(0, 4, 0, 4),
-                ToolTip = "Değerler noktalı virgülle (9.81; 1.62) ya da aralık ve adım sayısıyla (0.5..1.5/3). Örneklemede aralığın sonuna log ya da normal yazılabilir (0.001..10 log)." });
+            // [ui-sade] no line on the values. syntax
+            body.Children.Add(new TextBlock { Text = "Etkenler", Style = R<Style>("Text.Overline"), Margin = new Thickness(0, 4, 0, 4) });
             body.Children.Add(_factors);
             var addFactor = new Button { Content = "Etken ekle", Style = R<Style>("Btn.Ghost"), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 4, 0, 10) };
             addFactor.Click += (_, _) => AddFactor(new ExperimentFactor { Target = _targets.FirstOrDefault() ?? "environment.AmbientC", Values = { "25" } });
@@ -250,16 +248,14 @@ namespace RobotWin.Studio.World
             var source = Choice(_sources, m.Source);
             // [experiment] a source can be typed too: the API's names (machine:Silindir.x, pin:U1.D13) are not in the list
             source.IsEditable = true;
-            source.ToolTip = "Ölçülecek şey: listeden seçin ya da yazın (nesne.x, node:…, machine:nesne.büyüklük, pin:kart.pin)";
             var reduce = new ComboBox { Width = 110, Margin = new Thickness(8, 0, 0, 0), ItemsSource = new[] { "final", "mean", "min", "max", "rms", "range" }, SelectedItem = m.Reduce };
-            var accept = new TextBox { Text = m.Accept ?? "", Width = 90, Margin = new Thickness(8, 0, 0, 0), ToolTip = "Kabul ölçütü: ≤ 0,2 · ≥ 1 · 0,1 … 0,3 (boş: yok)" };
-            var name = new TextBox { Text = m.Name, Margin = new Thickness(8, 0, 8, 0), ToolTip = "Ölçütün adı (boş: kaynağı)" };
+            var accept = new TextBox { Text = m.Accept ?? "", Width = 90, Margin = new Thickness(8, 0, 0, 0) };
+            var name = new TextBox { Text = m.Name, Margin = new Thickness(8, 0, 8, 0) };
             var remove = new Button { Content = "Kaldır", Style = R<Style>("Btn.Ghost"), Padding = new Thickness(8, 2, 8, 2) };
             remove.Click += (_, _) => _metrics.Children.Remove(row);
             // [olcum-grafigi] the metric measured through a node graph instead of a source and a reduction
             MeasureGraph? graph = m.Graph?.Copy();
-            var graphButton = new Button { Style = R<Style>("Btn.Ghost"), Padding = new Thickness(8, 2, 8, 2), Margin = new Thickness(0, 0, 6, 0),
-                ToolTip = "Ölçüm grafiği: kanalı süzgeç, türev, integral, eşik, RMS, FFT … üzerinden ölçüte götürür" };
+            var graphButton = new Button { Style = R<Style>("Btn.Ghost"), Padding = new Thickness(8, 2, 8, 2), Margin = new Thickness(0, 0, 6, 0) };
             var graphNote = new TextBlock { VerticalAlignment = VerticalAlignment.Center, Width = 300, Style = R<Style>("Text.Caption") };
             void ShowGraph()
             {

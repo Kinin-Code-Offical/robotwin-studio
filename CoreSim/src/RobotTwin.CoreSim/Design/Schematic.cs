@@ -65,6 +65,9 @@ namespace RobotTwin.CoreSim.Design
         /// <summary>Parameter values that differ from the preset/definition.</summary>
         public Dictionary<string, string> Parameters { get; set; } = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
+        /// <summary>[cok-kart] The board the part sits on (Design/MultiBoard.cs); none: the main board.</summary>
+        public string? BoardName { get; set; }
+
         /// <summary>Transforms a point from symbol coordinates to sheet coordinates.</summary>
         public GridPoint Transform(double x, double y)
         {
@@ -526,6 +529,15 @@ namespace RobotTwin.CoreSim.Design
 
         /// <summary>Optional PCB layout saved alongside the schematic.</summary>
         public Pcb.BoardDocument? Board { get; set; }
+
+        /// <summary>[cok-kart] The main board's name when the project has more than one ("Ana kart" when none is given).</summary>
+        public string? MainBoardName { get; set; }
+
+        /// <summary>[cok-kart] The other boards of this schematic and their layouts (Design/MultiBoard.cs).</summary>
+        public List<ExtraBoard> ExtraBoards { get; set; } = new List<ExtraBoard>();
+
+        /// <summary>[cok-kart] The cable harnesses between connectors on different boards.</summary>
+        public List<BoardHarness> Harnesses { get; set; } = new List<BoardHarness>();
 
         /// <summary>Mechanical build (robot / drone) the circuits are mounted on.</summary>
         public Mechanics.AssemblyDocument? Assembly { get; set; }

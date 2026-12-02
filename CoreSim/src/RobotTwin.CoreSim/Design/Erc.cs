@@ -342,6 +342,9 @@ namespace RobotTwin.CoreSim.Design
                 }
             }
 
+            // [cok-kart] more than one board: the nets that cross between them, and the harnesses they cross by
+            if (MultiBoard.IsMulti(doc) || doc.Harnesses.Count > 0) result.AddRange(MultiBoard.Check(doc, library, netlist));
+
             foreach (var v in result)
                 if (v.Sheet == null && v.RefDes != null)
                     v.Sheet = doc.FindPart(v.RefDes)?.Sheet;   // [sheets] a part's violation is on its sheet

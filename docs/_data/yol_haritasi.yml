@@ -2727,9 +2727,10 @@ asamalar:
     ayrinti: Bir şemadan birden çok kart, kartlar arası kablo demeti ve konnektörler, kartlar arası ERC.
     alan: Devre ve PCB
     oncelik: P2
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-02
     kaynak: '9.3'
-    not: '0.11''den taşındı (2 Aralık): başlanmadı; birden çok robot bir dünyada kendi koduyla koşuyor, bir şemadan birden çok kart devre ve PCB modelinin işi.'
+    not: '0.11''den taşındı (2 Aralık): başlanmadı; birden çok robot bir dünyada kendi koduyla koşuyor, bir şemadan birden çok kart devre ve PCB modelinin işi. 2 Aralık, bitti (Tester): parça başına kart (SchematicPart.BoardName), her kartın kendi düzeni (Schematic.Board ve ExtraBoards; eşitleme yalnız o kartın parçalarını alır), kartlar arası demetler (Harnesses: iki konnektör, pin pin, ters, uzunluk) ve kartlar arası ERC (net-crosses-boards, harness-shorts-nets, harness-pin-count …; Design/MultiBoard.cs). Şemada parçanın Kart kutusu, PCB sayfasında kart seçici ve Demetler penceresi; örnek İki Kart: Ön Panel. MultiBoardTests.'
   - id: u2-u3
     baslik: Erişilebilirlik ve okunur ölçek
     ayrinti: Ray ve kartlar klavyeyle ve ekran okuyucuyla kullanılabilsin; otomatik ölçek 1'in altına inmesin.

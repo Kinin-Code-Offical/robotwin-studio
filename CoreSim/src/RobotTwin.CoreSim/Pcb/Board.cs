@@ -690,6 +690,12 @@ namespace RobotTwin.CoreSim.Pcb
             return Convert.ToBase64String(sha.ComputeHash(bytes));
         }
 
+        /// <summary>
+        /// [cok-kart] Which of the schematic's boards this is (Design/MultiBoard.cs): null, the main one. Synchronising takes
+        /// only that board's parts.
+        /// </summary>
+        public string? Name { get; set; }
+
         /// <summary>Board size (the outline's bounding box from the origin).</summary>
         public double Width { get; set; } = 80;
         public double Height { get; set; } = 60;
@@ -1019,6 +1025,7 @@ namespace RobotTwin.CoreSim.Pcb
 
             foreach (var part in schematic.Parts)
             {
+                if (!MultiBoard.IsOn(schematic, part, board.Name)) continue;   // [cok-kart] another board's part
                 var def = library.Find(part.PartId);
                 if (def == null) continue;
                 var parameters = schematic.ResolveParameters(library, part);

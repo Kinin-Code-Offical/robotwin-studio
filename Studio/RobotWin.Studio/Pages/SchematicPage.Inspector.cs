@@ -240,6 +240,22 @@ namespace RobotWin.Studio.Pages
             {
                 Section("PCB kılıfı");
                 Inspector.Children.Add(new TextBlock { Text = fp, Style = (Style)FindResource("Text.Mono") });
+
+                // [cok-kart] the board it sits on: one of the project's, or a new one by typing its name
+                Section("Kart");
+                var boards = RobotTwin.CoreSim.Design.MultiBoard.Names(W.Schematic);
+                var boardBox = new ComboBox { IsEditable = true, ItemsSource = boards, Text = RobotTwin.CoreSim.Design.MultiBoard.BoardOf(W.Schematic, part), IsEnabled = !locked };
+                void SetBoard()
+                {
+                    string name = (boardBox.Text ?? string.Empty).Trim();
+                    string? value = name.Length == 0 || RobotTwin.CoreSim.Design.MultiBoard.IsMain(W.Schematic, name) ? null : name;
+                    if (string.Equals(value, part.BoardName, StringComparison.Ordinal)) return;
+                    W.Edit(value == null ? "Ana karta taşındı" : "Karta taşındı: " + value, () => part.BoardName = value);
+                }
+
+                boardBox.LostFocus += (_, _) => SetBoard();
+                boardBox.SelectionChanged += (_, _) => Dispatcher.BeginInvoke(new Action(SetBoard));
+                Inspector.Children.Add(boardBox);
             }
 
             if (W.Simulation.IsActive && def.Pins.Count == 2)
@@ -552,7 +568,7 @@ namespace RobotWin.Studio.Pages
             Section("Simülasyon: parça toleransı");
             var settings = W.Schematic.Tolerances ?? new ToleranceSettings();
             bool locked = W.Simulation.IsActive;
-            var mode = new ComboBox { IsEnabled = !locked, Margin = new Thickness(0, 0, 0, 8), ToolTip = ToleranceTip(settings.Mode) };
+            var mode = new ComboBox { IsEnabled = !locked, Margin = new Thickness(0, 0, 0, 8) };
             mode.Items.Add("Nominal (ideal değerler)");
             mode.Items.Add("Gerçekçi (sabit tohum)");
             mode.Items.Add("Monte Carlo (N koşu)");
@@ -580,14 +596,6 @@ namespace RobotWin.Studio.Pages
             row.Children.Add(dice);
             Inspector.Children.Add(row);
         }
-
-        /// <summary>[ui-sade] What a tolerance mode does, on the mode's box (it was a paragraph under it).</summary>
-        private static string ToleranceTip(ToleranceMode mode) => Shell.Lang.T(mode switch
-        {
-            ToleranceMode.Realistic => "Her parça toleransı içinde (direnç ±%5, seramik ±%10, elektrolitik −20/+80 %, hFE, LED Vf...) sabit bir gerçek değer alır. Seramiklerde sıcaklık etkisi de eklenir.",
-            ToleranceMode.MonteCarlo => "Etkileşimli simülasyon tohum 0 kartıyla çalışır; dağılımı görmek için alttaki 'Monte Carlo' sekmesini kullanın.",
-            _ => "Tüm parçalar tam etiket değerinde. Gerçek devrelerde hiçbir parça tam nominal değildir."
-        });
 
         /// <summary>[ui-sade] One quiet link to the shortcut sheet, where a list of keys stood.</summary>
         private FrameworkElement ShortcutLink()

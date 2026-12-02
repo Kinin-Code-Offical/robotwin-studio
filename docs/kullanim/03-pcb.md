@@ -13,6 +13,25 @@
 
 ![Kart şemanın gerisinde: güncellemeden önce soruyor](../images/pcb-ask.png)
 
+## Birden çok kart
+
+Bir şema birden çok kartın devresi olabilir: ana kart ve bir ön panel, bir sensör kartı. Şemada bir parçayı seçip denetçinin **Kart** kutusundan bir kart seçin ya da yeni bir ad yazın; parça o kartın düzenine geçer. Proje birden çok kart taşıyınca PCB sayfasının araç çubuğunda kart seçici ve **Demetler** düğmesi çıkar: her kartın kendi düzeni, kuralları ve üretim dosyaları vardır.
+
+Kartlar arasındaki kablolar **Demetler** penceresindedir. Bir demet bir karttaki konnektörü öbür karttaki konnektöre bağlar; telleri pin pin, konnektörlerin pin sırasıyla eşleşir (**Ters**: A'nın son pini B'nin ilk pinine, ters çevrilmiş bir şerit kablo gibi). Uzunluğu milimetre olarak yazılır.
+
+Şemada kart değiştiren bir ağ, iki karttaki konnektör pinlerinden geçmelidir; ERC bunu denetler:
+
+| Kural | Ne zaman |
+| --- | --- |
+| `net-crosses-boards` (hata) | Bir ağ iki kartta pin taşıyor ama o ağın hiçbir demet teli bu kartları birleştirmiyor |
+| `harness-shorts-nets` (hata) | Bir demet teli iki ayrı ağı birleştiriyor (örneğin ters takılmış bir kablo) |
+| `harness-pin-count` (hata) | Demetin iki ucundaki konnektörlerin pin sayısı farklı |
+| `harness-end-missing` (hata) | Demetin ucundaki parça şemada yok |
+| `harness-open-end` (uyarı) | Bir tel, öbür kartta hiçbir yere bağlı olmayan bir pine gidiyor |
+| `harness-same-board`, `harness-not-connector` (uyarı) | İki uç aynı kartta; bir uç konnektör değil |
+
+Simülasyon bütün kartları tek devre olarak çözer; demet telleri ideal bağlantıdır. Dünyaya konan bir tasarımın ana kartı görünür. Örnek: **İki Kart: Ön Panel**.
+
 ## Kart ayarları
 
 **Kart ayarları** düğmesi şunları açar:

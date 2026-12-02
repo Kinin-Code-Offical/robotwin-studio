@@ -32,7 +32,7 @@ namespace RobotWin.Studio.Pages
         {
             if (!_revealCross) return;
             _revealCross = false;
-            if (W.Schematic.Board is not { } board) return;
+            if (ShownBoard is not { } board) return;
             var comp = board.Components.FirstOrDefault(x => CrossProbe.IsSelected(x.PartUid, x.RefDes));
             if (comp != null) Dispatcher.BeginInvoke(new Action(() => Canvas.EnsureVisible(comp.X, comp.Y)), System.Windows.Threading.DispatcherPriority.Loaded);
         }

@@ -32,6 +32,7 @@ namespace RobotWin.Studio.Pages
         {
             get
             {
+                if (!RobotTwin.CoreSim.Design.MultiBoard.IsMain(W.Schematic, _boardName)) return ExtraBoard();   // [cok-kart] Pages/PcbPage.Boards.cs
                 if (W.Schematic.Board == null)
                 {
                     var board = BoardDocument.Synchronize(W.Schematic, W.Library);
@@ -50,6 +51,8 @@ namespace RobotWin.Studio.Pages
         /// </summary>
         public void OnShown()
         {
+            if (_boardPicker == null) BuildBoardPicker();   // [cok-kart]
+            else RefreshBoardPicker();
             BringUpToDate(false);
             RevealCrossSelection();   // [crossprobe] the part picked elsewhere, in view (after any fit)
         }

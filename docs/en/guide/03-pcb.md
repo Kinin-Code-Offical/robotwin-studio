@@ -13,6 +13,25 @@ The **PCB** page (Ctrl+2) turns your circuit into a printed circuit board: you p
 
 ![The board behind the schematic: asked before updating](../../images/en/pcb-ask.png)
 
+## Several boards
+
+One schematic can be the circuit of several boards: a main board and a front panel, a sensor board. Select a part in the schematic and pick a board in the inspector's **Board** box, or type a new name; the part moves to that board's layout. When the project has more than one board, the PCB page's toolbar shows a board picker and a **Harnesses** button: each board has its own layout, rules and fabrication files.
+
+The cables between the boards are in the **Harnesses** window. A harness joins a connector on one board to a connector on another; its wires pair the pins in the connectors' pin order (**Reversed**: A's last pin to B's first, as a ribbon cable turned over). Its length is given in millimetres.
+
+A net that changes boards in the schematic must go through connector pins on both boards; the ERC checks it:
+
+| Rule | When |
+| --- | --- |
+| `net-crosses-boards` (error) | A net has pins on two boards but no harness wire of that net joins them |
+| `harness-shorts-nets` (error) | A harness wire joins two different nets (a cable plugged in reversed, say) |
+| `harness-pin-count` (error) | The connectors at the harness's two ends have different numbers of pins |
+| `harness-end-missing` (error) | The part at the harness's end is not in the schematic |
+| `harness-open-end` (warning) | A wire goes to a pin connected to nothing on the other board |
+| `harness-same-board`, `harness-not-connector` (warning) | Both ends on one board; an end that is not a connector |
+
+The simulation solves every board as one circuit; the harness wires are ideal connections. A design placed in the world shows its main board. Example: **Two boards: front panel**.
+
 ## Board settings
 
 **Board settings** opens:

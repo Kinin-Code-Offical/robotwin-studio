@@ -11268,7 +11268,23 @@
   "Başlangıç adresi (onaltılık)": "Start address (hex)",
   "Önceki sayfa": "Previous page",
   "Sonraki sayfa": "Next page",
-  "Kart çalışırken belleği burada görünür.": "The board's memory shows here while it runs."
+  "Kart çalışırken belleği burada görünür.": "The board's memory shows here while it runs.",
+  "Ana kart": "Main board",
+  "Demetler": "Harnesses",
+  "Kartlar arası kablo demetleri": "Cable harnesses between the boards",
+  "Kartlar arası demetler": "Harnesses between the boards",
+  "Demet ekle": "Add a harness",
+  "A'nın son pini B'nin ilk pinine (ters çevrilmiş şerit kablo)": "A's last pin to B's first (a ribbon cable turned over)",
+  "Uzunluk (mm)": "Length (mm)",
+  "Ana karta taşındı": "Moved to the main board",
+  "Demet eklendi": "Harness added",
+  "Demetin adı": "Harness name",
+  "Demetin ucu": "Harness end",
+  "Demetin yönü": "Harness direction",
+  "Demetin uzunluğu": "Harness length",
+  "Demet kaldırıldı": "Harness removed",
+  "İki Kart: Ön Panel": "Two boards: front panel",
+  "Ana karttaki 5 V kaynak ve 330 Ω direnç, ön paneldeki LED'i iki pinli bir kablo demetiyle (J1 ⇄ J2) yakar. PCB sayfasında kartlar arasında geçin; ERC her ağın kart değiştirirken demetten geçtiğine bakar.": "The 5 V supply and the 330 Ω resistor on the main board light the LED on the front panel through a two-pin harness (J1 ⇄ J2). Switch between the boards on the PCB page; the ERC checks that every net changing boards goes through the harness."
  },
  "patterns": {
   "'{…}' çalışma alanı silindi": "Workspace '{0}' deleted",
@@ -15365,6 +15381,14 @@
   "'{…}' etkeni log dağılımlı: aralığın iki ucu da sıfırdan büyük olmalı.": "Factor '{0}' is log-distributed: both ends of its range must be above zero.",
   "Yığın {…} B (SP 0x{…}) · SRAM 0x0100–0x08FF": "Stack {0} B (SP 0x{1}) · SRAM 0x0100–0x08FF",
   "Program {…} / {…} B": "Program {0} / {1} B",
-  "Yazılmış {…} / {…} B": "Written {0} / {1} B"
+  "Yazılmış {…} / {…} B": "Written {0} / {1} B",
+  "Karta taşındı: {…}": "Moved to board: {0}",
+  "{…}: demetin ucu bulunamadı ({…}).": "{0}: the harness's end was not found ({1}).",
+  "{…}: demetin bir ucu konnektör değil ({…}).": "{0}: one end of the harness is not a connector ({1}).",
+  "{…}: demetin iki ucu da aynı kartta ({…}).": "{0}: both ends of the harness are on the same board ({1}).",
+  "{…}: {…} {…} pinli, {…} {…} pinli; demetin telleri eşleşmiyor.": "{0}: {1} has {2} pins, {3} has {4}; the harness's wires do not match.",
+  "{…}: {…}.{…} ({…}) ile {…}.{…} ({…}) aynı tele bağlı; iki ayrı ağ kısa devre olur.": "{0}: {1}.{2} ({3}) and {4}.{5} ({6}) are on the same wire; two different nets would be shorted.",
+  "{…}: {…} ({…}) demetle öbür kartta bağlı olmayan bir pine gidiyor.": "{0}: {1} ({2}) goes through the harness to a pin connected to nothing on the other board.",
+  "{…} ağı {…} ile {…} arasında bir demetten geçmeden kart değiştiriyor.": "Net {0} changes boards between {1} and {2} without going through a harness."
  }
 }

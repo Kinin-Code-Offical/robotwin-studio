@@ -52,7 +52,7 @@ namespace RobotWin.Studio.Pages
         /// <summary>[problems] The PCB's share of the Problems panel: the last DRC, or that it has not run on the board as it is; null without a board.</summary>
         public AreaReport? BoardProblems()
         {
-            if (W.Schematic.Board == null) return null;
+            if (ShownBoard == null) return null;
             var r = new AreaReport { Check = RunDrc };
             if (!_drcCurrent) r.NotChecked = "DRC son değişiklikten beri çalıştırılmadı";
             foreach (var v in _drc.Shown)
