@@ -3374,7 +3374,7 @@ asamalar:
     durum: kismen
     dis: '10.11'
     kanit: CoreSim/tests/RobotTwin.CoreSim.Tests/MeshTests.cs:534,585,653; UrdfImportTests.cs; OcctBridgeTests.cs
-    not: '2 Aralık (Tester): URDF''nin bağımsız karşılaştırması CI''nin ros2 işinde: ROS''un kendi xacro''su fikstürleri açıyor, urdfdom''un ayrıştırıcısı okuyor (tools/ros/urdf_reference.py), RealUrdfTests RobotWin''in okuduğunu bağlantı, kütle, geometri, eklem türü, ebeveyn, çocuk, köken, eksen, sınır ve mimic olarak onunla karşılaştırıyor. Kalan: STEP''in bağımsız bir okuyucuyla karşılaştırılması.'
+    not: '2 Aralık (Tester): URDF''nin bağımsız karşılaştırması CI''nin ros2 işinde: ROS''un kendi xacro''su fikstürleri açıyor, urdfdom''un ayrıştırıcısı okuyor (tools/ros/urdf_reference.py), RealUrdfTests RobotWin''in okuduğunu bağlantı, kütle, geometri, eklem türü, ebeveyn, çocuk, köken, eksen, sınır ve mimic olarak onunla karşılaştırıyor; ilk koşuda üç fikstür (rw_arm4''ün xacro''su dahil) bire bir aynı: 4/3, 7/6, 8/7 bağlantı/eklem. Kalan: STEP''in bağımsız bir okuyucuyla karşılaştırılması.'
   - id: d11-7
     baslik: Saydam ve yansıtıcı yüzeylerde optik sensör davranışı
     ayrinti: 'IR sensörde parlak yüzey yansıması, LiDAR''da yansıtmaya bağlı menzil var. LiDAR ve menzil ışını ilk yüzeyde durur: cam ve ayna yok.'
@@ -3441,7 +3441,7 @@ asamalar:
     durum: kismen
     dis: '18.5'
     kanit: CoreSim/src/RobotTwin.CoreSim/Ros/RosWorldLink.Action.cs:9-17; YOL_HARITASI.md:236
-    not: '2 Aralık (Tester): MoveIt''in denetleyiciye yaptığı, gerçek bir ROS 2 düğümünden: CI''nin ros2 işinde control_msgs/FollowJointTrajectory eylem istemcisi (tools/ros/trajectory_client.py) rosbridge''in eylem köprüsü üzerinden dünyanın koluna hedef gönderiyor; RealRosTests geri bildirimin geldiğini, hedefin başardığını ve omuz ile dirseğin /joint_states''te istenen yerde durduğunu sınıyor. Kalan: Nav2 ve MoveIt''in kendileriyle (planlayıcı, harita) deney.'
+    not: '2 Aralık (Tester): MoveIt''in denetleyiciye yaptığı, gerçek bir ROS 2 düğümünden: CI''nin ros2 işinde control_msgs/FollowJointTrajectory eylem istemcisi (tools/ros/trajectory_client.py) rosbridge''in eylem köprüsü üzerinden dünyanın koluna hedef gönderiyor; RealRosTests geri bildirimin geldiğini, hedefin başardığını ve omuz ile dirseğin /joint_states''te istenen yerde durduğunu sınıyor; ilk koşu: hedef 15 geri bildirimle başardı, omuz 0,393 / dirsek −0,590 rad (istenen 0,4 / −0,6, tolerans 0,02). Kalan: Nav2 ve MoveIt''in kendileriyle (planlayıcı, harita) deney.'
   - id: d19-10
     baslik: Sürümden sürüme performans grafikleri
     ayrinti: Her gönderimde tek bir taban çizgisine karşı uyarı veriliyor; sürüm başına sonuç geçmişi ve grafik yok.
