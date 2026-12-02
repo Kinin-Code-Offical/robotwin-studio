@@ -43,6 +43,7 @@ tr:
       - { path: gelistirici/KURULUM.md, title: Windows'ta kurulum, alt: SETUP_WINDOWS.md }
       - { path: gelistirici/PROJE_YAPISI.md, title: Proje yapısı, alt: PROJECT_STRUCTURE.md }
       - { path: gelistirici/TESTLER.md, title: Testler, alt: TESTING.md }
+      - { path: gelistirici/PERFORMANS.md, title: Sürümden sürüme performans, alt: PERFORMANCE.md }
       - { path: gelistirici/DERLEME.md, title: Derleme ve sürüm, alt: BUILD_RELEASE.md }
       - { path: gelistirici/ARACLAR.md, title: Araçlar, alt: TOOLS.md }
       - { path: gelistirici/ESP32_MODLARI.md, title: ESP32 modları, alt: ESP32_MODES.md }
@@ -91,6 +92,7 @@ en:
       - { path: SETUP_WINDOWS.md, title: Setup on Windows, alt: gelistirici/KURULUM.md }
       - { path: PROJECT_STRUCTURE.md, title: Project structure, alt: gelistirici/PROJE_YAPISI.md }
       - { path: TESTING.md, title: Testing, alt: gelistirici/TESTLER.md }
+      - { path: PERFORMANCE.md, title: Performance by release, alt: gelistirici/PERFORMANS.md }
       - { path: BUILD_RELEASE.md, title: Build and release, alt: gelistirici/DERLEME.md }
       - { path: TOOLS.md, title: Tools, alt: gelistirici/ARACLAR.md }
       - { path: ESP32_MODES.md, title: ESP32 modes, alt: gelistirici/ESP32_MODLARI.md }

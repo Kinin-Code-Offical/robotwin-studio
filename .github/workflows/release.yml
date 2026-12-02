@@ -75,6 +75,29 @@ jobs:
           if ($p.ExitCode -ne 0) { throw "selftest failed with $($p.ExitCode)" }
           if (-not (Select-String -Path host-trace.txt -Pattern "Using app-relative location" -Quiet)) { throw "the portable app did not start on its own .NET" }
 
+      - name: This release's performance point (every world template; tools/scripts/perf_history.py, a warning, never a failure)
+        shell: pwsh
+        continue-on-error: true
+        timeout-minutes: 30
+        run: |
+          # [d19-10] the release measured as CI measures every push; the run is kept as an artifact, its point added to
+          # tools/perf/history.json and the pages rendered when the release is folded into main
+          $exe = Get-ChildItem check -Recurse -Filter RobotWinStudio.exe | Select-Object -First 1
+          $p = Start-Process -FilePath $exe.FullName -ArgumentList "--perf-check","perf.txt","--perf-json","perf-run.json" -Wait -PassThru
+          Get-Content perf.txt
+          python tools/scripts/perf_history.py add perf-run.json --version $env:VERSION
+          python tools/scripts/perf_history.py check --tolerance 25
+          if ($LASTEXITCODE -ne 0) { Write-Output "::warning::A template is slower than at the last release: see the line above" }
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: perf-history
+          path: |
+            perf-run.json
+            tools/perf/history.json
+          if-no-files-found: ignore
+
       - name: Installer on a clean machine (per-user install, self-test, uninstall)
         shell: pwsh
         run: |

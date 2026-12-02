@@ -3429,9 +3429,10 @@ asamalar:
     ayrinti: Her gönderimde tek bir taban çizgisine karşı uyarı veriliyor; sürüm başına sonuç geçmişi ve grafik yok.
     alan: Test ve CI
     oncelik: P2
-    durum: kismen
+    durum: bitti
     dis: '19.10'
     kanit: .github/workflows/ci.yml:65 (--perf-check); tools/perf/baseline.json; YOL_HARITASI.md:162
+    not: '2 Aralık: yapıldı. tools/perf/history.json sürüm başına bir nokta tutuyor; tools/scripts/perf_history.py add/render/check; docs/gelistirici/PERFORMANS.md (ve PERFORMANCE.md) her şablonun küçük grafiği ve sürüm sürüm tablosu; sürüm iş akışı ölçüp perf-run.json''u yapıt olarak saklıyor (--perf-json). Bulunan hata: kalibrasyon motorun kendi fiziğiydi, fizik yavaşlayınca gerilemeler hızlanma görünüyordu; sabit işlemci yüküne (cpu-1) çevrildi, taban yeniden ölçüldü. 0.8.0 → 0.11.0 aynı bilgisayarda 44 şablonun 26''sı %25''ten çok yavaş.'
   - id: d20-8
     baslik: İnce kablonun ağır yük altında uzaması
     ayrinti: 'FEM çekme çubuğu ve kayış esnemesi var; dünyadaki kablo uzamayan ip. Esneme ve kopma modeli yeni yetenek; konnektör kopma ölçümü Aşama 4. 2 Aralık: yapıldı (Mechanics/CableRope.cs, Mechanics/PhysicsScene.Tethers.cs). Tel önce kıvrımını açar (%0,5), sonra bakır taşır: E·A, akma, pekleşme, kopma uzamasında kopma (ortak tablodaki tavlı bakır, 70 ve 220 MPa, %45). Düzleşen telin kuvveti katı çözücüde fişler arasında tek yönlü örtük bir yay (dolandığı parçanın çevresinden makaradaki gibi); kalıcı uzama kalır. Lehimli uç yuvadan çıkmaz, tel kopar; kopan tel en çok çekilen fişin dibinden kopar, devresi açılır (cable_broken). 30 cm 22 AWG telde 4 kg %5,109 kalıcı uzama (teori %5,109), 71,62 N''da %45,7 uzayıp kopma; bakırın 220 MPa''ı yayımlanan 215 MPa''la; tuttuğu 2 kg 25 cm''den düşünce koparır.'

@@ -1,0 +1,252 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 854" font-family="Segoe UI, sans-serif" font-size="12">
+<rect width="900" height="854" fill="#FFFFFF"/>
+<text x="10" y="18" fill="#4A5260">score (ms per simulated second ÷ calibration), each template on its own scale; red: over 25 % slower than the first release · 0.8.0 · 0.11.0</text>
+<rect x="4" y="32" width="217" height="66" fill="none" stroke="#E3E6EB"/>
+<text x="10" y="48" fill="#1F2430">arazi-parkuru</text>
+<text x="215" y="48" text-anchor="end" fill="#C0392B">3.33 (+74 %)</text>
+<polyline fill="none" stroke="#C0392B" stroke-width="2" points="10.0,90.0 215.0,58.0"/>
+<circle cx="10.0" cy="90.0" r="2.5" fill="#C0392B"/>
+<circle cx="215.0" cy="58.0" r="2.5" fill="#C0392B"/>
+<rect x="229" y="32" width="217" height="66" fill="none" stroke="#E3E6EB"/>
+<text x="235" y="48" fill="#1F2430">buhar-kapak</text>
+<text x="440" y="48" text-anchor="end" fill="#4A5260">18.2</text>
+<circle cx="440.0" cy="90.0" r="2.5" fill="#4A5260"/>
+<rect x="454" y="32" width="217" height="66" fill="none" stroke="#E3E6EB"/>
+<text x="460" y="48" fill="#1F2430">camera-line</text>
+<text x="665" y="48" text-anchor="end" fill="#4A5260">2.49 (+19 %)</text>
+<polyline fill="none" stroke="#4A5260" stroke-width="2" points="460.0,90.0 665.0,58.0"/>
+<circle cx="460.0" cy="90.0" r="2.5" fill="#4A5260"/>
+<circle cx="665.0" cy="58.0" r="2.5" fill="#4A5260"/>
+<rect x="679" y="32" width="217" height="66" fill="none" stroke="#E3E6EB"/>
+<text x="685" y="48" fill="#1F2430">car</text>
+<text x="890" y="48" text-anchor="end" fill="#C0392B">2.41 (+67 %)</text>
+<polyline fill="none" stroke="#C0392B" stroke-width="2" points="685.0,90.0 890.0,58.0"/>
+<circle cx="685.0" cy="90.0" r="2.5" fill="#C0392B"/>
+<circle cx="890.0" cy="58.0" r="2.5" fill="#C0392B"/>
+<rect x="4" y="106" width="217" height="66" fill="none" stroke="#E3E6EB"/>
+<text x="10" y="122" fill="#1F2430">containers</text>
+<text x="215" y="122" text-anchor="end" fill="#C0392B">3.81 (+620 %)</text>
+<polyline fill="none" stroke="#C0392B" stroke-width="2" points="10.0,164.0 215.0,132.0"/>
+<circle cx="10.0" cy="164.0" r="2.5" fill="#C0392B"/>
+<circle cx="215.0" cy="132.0" r="2.5" fill="#C0392B"/>
+<rect x="229" y="106" width="217" height="66" fill="none" stroke="#E3E6EB"/>
+<text x="235" y="122" fill="#1F2430">displays</text>
+<text x="440" y="122" text-anchor="end" fill="#4A5260">5.86 (+9 %)</text>
+<polyline fill="none" stroke="#4A5260" stroke-width="2" points="235.0,164.0 440.0,132.0"/>
+<circle cx="235.0" cy="164.0" r="2.5" fill="#4A5260"/>
+<circle cx="440.0" cy="132.0" r="2.5" fill="#4A5260"/>
+<rect x="454" y="106" width="217" height="66" fill="none" stroke="#E3E6EB"/>
+<text x="460" y="122" fill="#1F2430">empty</text>
+<text x="665" y="122" text-anchor="end" fill="#C0392B">0.0339 (+67 %)</text>
+<polyline fill="none" stroke="#C0392B" stroke-width="2" points="460.0,164.0 665.0,132.0"/>
+<circle cx="460.0" cy="164.0" r="2.5" fill="#C0392B"/>
+<circle cx="665.0" cy="132.0" r="2.5" fill="#C0392B"/>
+<rect x="679" y="106" width="217" height="66" fill="none" stroke="#E3E6EB"/>
+<text x="685" y="122" fill="#1F2430">esnek-govdeler</text>
+<text x="890" y="122" text-anchor="end" fill="#4A5260">140</text>
+<circle cx="890.0" cy="164.0" r="2.5" fill="#4A5260"/>
+<rect x="4" y="180" width="217" height="66" fill="none" stroke="#E3E6EB"/>
+<text x="10" y="196" fill="#1F2430">esp32-espnow</text>
+<text x="215" y="196" text-anchor="end" fill="#4A5260">8.14</text>
+<circle cx="215.0" cy="238.0" r="2.5" fill="#4A5260"/>
+<rect x="229" y="180" width="217" height="66" fill="none" stroke="#E3E6EB"/>
+<text x="235" y="196" fill="#1F2430">esp32-internet</text>
+<text x="440" y="196" text-anchor="end" fill="#4A5260">6.87</text>
+<circle cx="440.0" cy="238.0" r="2.5" fill="#4A5260"/>
+<rect x="454" y="180" width="217" height="66" fill="none" stroke="#E3E6EB"/>
+<text x="460" y="196" fill="#1F2430">esp32-mdns</text>
+<text x="665" y="196" text-anchor="end" fill="#4A5260">4.81</text>
+<circle cx="665.0" cy="238.0" r="2.5" fill="#4A5260"/>
+<rect x="679" y="180" width="217" height="66" fill="none" stroke="#E3E6EB"/>
+<text x="685" y="196" fill="#1F2430">esp32-neopixel</text>
+<text x="890" y="196" text-anchor="end" fill="#C0392B">2.95 (+94 %)</text>
+<polyline fill="none" stroke="#C0392B" stroke-width="2" points="685.0,238.0 890.0,206.0"/>
+<circle cx="685.0" cy="238.0" r="2.5" fill="#C0392B"/>
+<circle cx="890.0" cy="206.0" r="2.5" fill="#C0392B"/>
+<rect x="4" y="254" width="217" height="66" fill="none" stroke="#E3E6EB"/>
+<text x="10" y="270" fill="#1F2430">esp32-quad</text>
+<text x="215" y="270" text-anchor="end" fill="#C0392B">19.3 (+172 %)</text>
+<polyline fill="none" stroke="#C0392B" stroke-width="2" points="10.0,312.0 215.0,280.0"/>
+<circle cx="10.0" cy="312.0" r="2.5" fill="#C0392B"/>
+<circle cx="215.0" cy="280.0" r="2.5" fill="#C0392B"/>
+<rect x="229" y="254" width="217" height="66" fill="none" stroke="#E3E6EB"/>
+<text x="235" y="270" fill="#1F2430">factory-cell</text>
+<text x="440" y="270" text-anchor="end" fill="#C0392B">7.24 (+50 %)</text>
+<polyline fill="none" stroke="#C0392B" stroke-width="2" points="235.0,312.0 440.0,280.0"/>
+<circle cx="235.0" cy="312.0" r="2.5" fill="#C0392B"/>
+<circle cx="440.0" cy="280.0" r="2.5" fill="#C0392B"/>
+<rect x="454" y="254" width="217" height="66" fill="none" stroke="#E3E6EB"/>
+<text x="460" y="270" fill="#1F2430">glider</text>
+<text x="665" y="270" text-anchor="end" fill="#C0392B">7.98 (+93 %)</text>
+<polyline fill="none" stroke="#C0392B" stroke-width="2" points="460.0,312.0 665.0,280.0"/>
+<circle cx="460.0" cy="312.0" r="2.5" fill="#C0392B"/>
+<circle cx="665.0" cy="280.0" r="2.5" fill="#C0392B"/>
+<rect x="679" y="254" width="217" height="66" fill="none" stroke="#E3E6EB"/>
+<text x="685" y="270" fill="#1F2430">hydraulic-press</text>
+<text x="890" y="270" text-anchor="end" fill="#4A5260">1.78</text>
+<circle cx="890.0" cy="312.0" r="2.5" fill="#4A5260"/>
+<rect x="4" y="328" width="217" height="66" fill="none" stroke="#E3E6EB"/>
+<text x="10" y="344" fill="#1F2430">kagit-dusurme</text>
+<text x="215" y="344" text-anchor="end" fill="#4A5260">35</text>
+<circle cx="215.0" cy="386.0" r="2.5" fill="#4A5260"/>
+<rect x="229" y="328" width="217" height="66" fill="none" stroke="#E3E6EB"/>
+<text x="235" y="344" fill="#1F2430">kapali-atolye</text>
+<text x="440" y="344" text-anchor="end" fill="#C0392B">2.94 (+72 %)</text>
+<polyline fill="none" stroke="#C0392B" stroke-width="2" points="235.0,386.0 440.0,354.0"/>
+<circle cx="235.0" cy="386.0" r="2.5" fill="#C0392B"/>
+<circle cx="440.0" cy="354.0" r="2.5" fill="#C0392B"/>
+<rect x="454" y="328" width="217" height="66" fill="none" stroke="#E3E6EB"/>
+<text x="460" y="344" fill="#1F2430">kapali-gezgin</text>
+<text x="665" y="344" text-anchor="end" fill="#C0392B">9.95 (+46 %)</text>
+<polyline fill="none" stroke="#C0392B" stroke-width="2" points="460.0,386.0 665.0,354.0"/>
+<circle cx="460.0" cy="386.0" r="2.5" fill="#C0392B"/>
+<circle cx="665.0" cy="354.0" r="2.5" fill="#C0392B"/>
+<rect x="679" y="328" width="217" height="66" fill="none" stroke="#E3E6EB"/>
+<text x="685" y="344" fill="#1F2430">lights</text>
+<text x="890" y="344" text-anchor="end" fill="#4A5260">2.27 (+11 %)</text>
+<polyline fill="none" stroke="#4A5260" stroke-width="2" points="685.0,386.0 890.0,354.0"/>
+<circle cx="685.0" cy="386.0" r="2.5" fill="#4A5260"/>
+<circle cx="890.0" cy="354.0" r="2.5" fill="#4A5260"/>
+<rect x="4" y="402" width="217" height="66" fill="none" stroke="#E3E6EB"/>
+<text x="10" y="418" fill="#1F2430">line-follower</text>
+<text x="215" y="418" text-anchor="end" fill="#4A5260">17.2 (+10 %)</text>
+<polyline fill="none" stroke="#4A5260" stroke-width="2" points="10.0,460.0 215.0,428.0"/>
+<circle cx="10.0" cy="460.0" r="2.5" fill="#4A5260"/>
+<circle cx="215.0" cy="428.0" r="2.5" fill="#4A5260"/>
+<rect x="229" y="402" width="217" height="66" fill="none" stroke="#E3E6EB"/>
+<text x="235" y="418" fill="#1F2430">mecanum</text>
+<text x="440" y="418" text-anchor="end" fill="#C0392B">5.55 (+164 %)</text>
+<polyline fill="none" stroke="#C0392B" stroke-width="2" points="235.0,460.0 440.0,428.0"/>
+<circle cx="235.0" cy="460.0" r="2.5" fill="#C0392B"/>
+<circle cx="440.0" cy="428.0" r="2.5" fill="#C0392B"/>
+<rect x="454" y="402" width="217" height="66" fill="none" stroke="#E3E6EB"/>
+<text x="460" y="418" fill="#1F2430">mini-drone</text>
+<text x="665" y="418" text-anchor="end" fill="#C0392B">10.5 (+209 %)</text>
+<polyline fill="none" stroke="#C0392B" stroke-width="2" points="460.0,460.0 665.0,428.0"/>
+<circle cx="460.0" cy="460.0" r="2.5" fill="#C0392B"/>
+<circle cx="665.0" cy="428.0" r="2.5" fill="#C0392B"/>
+<rect x="679" y="402" width="217" height="66" fill="none" stroke="#E3E6EB"/>
+<text x="685" y="418" fill="#1F2430">motor-glider</text>
+<text x="890" y="418" text-anchor="end" fill="#C0392B">13 (+76 %)</text>
+<polyline fill="none" stroke="#C0392B" stroke-width="2" points="685.0,460.0 890.0,428.0"/>
+<circle cx="685.0" cy="460.0" r="2.5" fill="#C0392B"/>
+<circle cx="890.0" cy="428.0" r="2.5" fill="#C0392B"/>
+<rect x="4" y="476" width="217" height="66" fill="none" stroke="#E3E6EB"/>
+<text x="10" y="492" fill="#1F2430">motor-wheel</text>
+<text x="215" y="492" text-anchor="end" fill="#C0392B">1.35 (+95 %)</text>
+<polyline fill="none" stroke="#C0392B" stroke-width="2" points="10.0,534.0 215.0,502.0"/>
+<circle cx="10.0" cy="534.0" r="2.5" fill="#C0392B"/>
+<circle cx="215.0" cy="502.0" r="2.5" fill="#C0392B"/>
+<rect x="229" y="476" width="217" height="66" fill="none" stroke="#E3E6EB"/>
+<text x="235" y="492" fill="#1F2430">production-line</text>
+<text x="440" y="492" text-anchor="end" fill="#4A5260">12</text>
+<circle cx="440.0" cy="534.0" r="2.5" fill="#4A5260"/>
+<rect x="454" y="476" width="217" height="66" fill="none" stroke="#E3E6EB"/>
+<text x="460" y="492" fill="#1F2430">prop-stand</text>
+<text x="665" y="492" text-anchor="end" fill="#C0392B">3.08 (+183 %)</text>
+<polyline fill="none" stroke="#C0392B" stroke-width="2" points="460.0,534.0 665.0,502.0"/>
+<circle cx="460.0" cy="534.0" r="2.5" fill="#C0392B"/>
+<circle cx="665.0" cy="502.0" r="2.5" fill="#C0392B"/>
+<rect x="679" y="476" width="217" height="66" fill="none" stroke="#E3E6EB"/>
+<text x="685" y="492" fill="#1F2430">ps5-car</text>
+<text x="890" y="492" text-anchor="end" fill="#C0392B">6.43 (+82 %)</text>
+<polyline fill="none" stroke="#C0392B" stroke-width="2" points="685.0,534.0 890.0,502.0"/>
+<circle cx="685.0" cy="534.0" r="2.5" fill="#C0392B"/>
+<circle cx="890.0" cy="502.0" r="2.5" fill="#C0392B"/>
+<rect x="4" y="550" width="217" height="66" fill="none" stroke="#E3E6EB"/>
+<text x="10" y="566" fill="#1F2430">ps5-plane</text>
+<text x="215" y="566" text-anchor="end" fill="#C0392B">20.6 (+84 %)</text>
+<polyline fill="none" stroke="#C0392B" stroke-width="2" points="10.0,608.0 215.0,576.0"/>
+<circle cx="10.0" cy="608.0" r="2.5" fill="#C0392B"/>
+<circle cx="215.0" cy="576.0" r="2.5" fill="#C0392B"/>
+<rect x="229" y="550" width="217" height="66" fill="none" stroke="#E3E6EB"/>
+<text x="235" y="566" fill="#1F2430">sarkac</text>
+<text x="440" y="566" text-anchor="end" fill="#C0392B">0.568 (+209 %)</text>
+<polyline fill="none" stroke="#C0392B" stroke-width="2" points="235.0,608.0 440.0,576.0"/>
+<circle cx="235.0" cy="608.0" r="2.5" fill="#C0392B"/>
+<circle cx="440.0" cy="576.0" r="2.5" fill="#C0392B"/>
+<rect x="454" y="550" width="217" height="66" fill="none" stroke="#E3E6EB"/>
+<text x="460" y="566" fill="#1F2430">scara-cell</text>
+<text x="665" y="566" text-anchor="end" fill="#C0392B">4.42 (+188 %)</text>
+<polyline fill="none" stroke="#C0392B" stroke-width="2" points="460.0,608.0 665.0,576.0"/>
+<circle cx="460.0" cy="608.0" r="2.5" fill="#C0392B"/>
+<circle cx="665.0" cy="576.0" r="2.5" fill="#C0392B"/>
+<rect x="679" y="550" width="217" height="66" fill="none" stroke="#E3E6EB"/>
+<text x="685" y="566" fill="#1F2430">sensor-rover</text>
+<text x="890" y="566" text-anchor="end" fill="#4A5260">8.38 (+18 %)</text>
+<polyline fill="none" stroke="#4A5260" stroke-width="2" points="685.0,608.0 890.0,576.0"/>
+<circle cx="685.0" cy="608.0" r="2.5" fill="#4A5260"/>
+<circle cx="890.0" cy="576.0" r="2.5" fill="#4A5260"/>
+<rect x="4" y="624" width="217" height="66" fill="none" stroke="#E3E6EB"/>
+<text x="10" y="640" fill="#1F2430">servo-arm</text>
+<text x="215" y="640" text-anchor="end" fill="#C0392B">7.07 (+44 %)</text>
+<polyline fill="none" stroke="#C0392B" stroke-width="2" points="10.0,682.0 215.0,650.0"/>
+<circle cx="10.0" cy="682.0" r="2.5" fill="#C0392B"/>
+<circle cx="215.0" cy="650.0" r="2.5" fill="#C0392B"/>
+<rect x="229" y="624" width="217" height="66" fill="none" stroke="#E3E6EB"/>
+<text x="235" y="640" fill="#1F2430">shell-box</text>
+<text x="440" y="640" text-anchor="end" fill="#4A5260">1.02 (+6 %)</text>
+<polyline fill="none" stroke="#4A5260" stroke-width="2" points="235.0,682.0 440.0,650.0"/>
+<circle cx="235.0" cy="682.0" r="2.5" fill="#4A5260"/>
+<circle cx="440.0" cy="650.0" r="2.5" fill="#4A5260"/>
+<rect x="454" y="624" width="217" height="66" fill="none" stroke="#E3E6EB"/>
+<text x="460" y="640" fill="#1F2430">solid-rocket</text>
+<text x="665" y="640" text-anchor="end" fill="#4A5260">2.92 (+18 %)</text>
+<polyline fill="none" stroke="#4A5260" stroke-width="2" points="460.0,682.0 665.0,650.0"/>
+<circle cx="460.0" cy="682.0" r="2.5" fill="#4A5260"/>
+<circle cx="665.0" cy="650.0" r="2.5" fill="#4A5260"/>
+<rect x="679" y="624" width="217" height="66" fill="none" stroke="#E3E6EB"/>
+<text x="685" y="640" fill="#1F2430">sonar</text>
+<text x="890" y="640" text-anchor="end" fill="#4A5260">0.504 (+20 %)</text>
+<polyline fill="none" stroke="#4A5260" stroke-width="2" points="685.0,682.0 890.0,650.0"/>
+<circle cx="685.0" cy="682.0" r="2.5" fill="#4A5260"/>
+<circle cx="890.0" cy="650.0" r="2.5" fill="#4A5260"/>
+<rect x="4" y="698" width="217" height="66" fill="none" stroke="#E3E6EB"/>
+<text x="10" y="714" fill="#1F2430">su-bardagi</text>
+<text x="215" y="714" text-anchor="end" fill="#C0392B">42.6 (+63 %)</text>
+<polyline fill="none" stroke="#C0392B" stroke-width="2" points="10.0,756.0 215.0,724.0"/>
+<circle cx="10.0" cy="756.0" r="2.5" fill="#C0392B"/>
+<circle cx="215.0" cy="724.0" r="2.5" fill="#C0392B"/>
+<rect x="229" y="698" width="217" height="66" fill="none" stroke="#E3E6EB"/>
+<text x="235" y="714" fill="#1F2430">sugar-motor</text>
+<text x="440" y="714" text-anchor="end" fill="#4A5260">0.199 (+7 %)</text>
+<polyline fill="none" stroke="#4A5260" stroke-width="2" points="235.0,756.0 440.0,724.0"/>
+<circle cx="235.0" cy="756.0" r="2.5" fill="#4A5260"/>
+<circle cx="440.0" cy="724.0" r="2.5" fill="#4A5260"/>
+<rect x="454" y="698" width="217" height="66" fill="none" stroke="#E3E6EB"/>
+<text x="460" y="714" fill="#1F2430">surfaces</text>
+<text x="665" y="714" text-anchor="end" fill="#C0392B">0.188 (+319 %)</text>
+<polyline fill="none" stroke="#C0392B" stroke-width="2" points="460.0,756.0 665.0,724.0"/>
+<circle cx="460.0" cy="756.0" r="2.5" fill="#C0392B"/>
+<circle cx="665.0" cy="724.0" r="2.5" fill="#C0392B"/>
+<rect x="679" y="698" width="217" height="66" fill="none" stroke="#E3E6EB"/>
+<text x="685" y="714" fill="#1F2430">trafik-isigi</text>
+<text x="890" y="714" text-anchor="end" fill="#C0392B">5.69 (+44 %)</text>
+<polyline fill="none" stroke="#C0392B" stroke-width="2" points="685.0,756.0 890.0,724.0"/>
+<circle cx="685.0" cy="756.0" r="2.5" fill="#C0392B"/>
+<circle cx="890.0" cy="724.0" r="2.5" fill="#C0392B"/>
+<rect x="4" y="772" width="217" height="66" fill="none" stroke="#E3E6EB"/>
+<text x="10" y="788" fill="#1F2430">two-boards</text>
+<text x="215" y="788" text-anchor="end" fill="#4A5260">0.309 (+7 %)</text>
+<polyline fill="none" stroke="#4A5260" stroke-width="2" points="10.0,830.0 215.0,798.0"/>
+<circle cx="10.0" cy="830.0" r="2.5" fill="#4A5260"/>
+<circle cx="215.0" cy="798.0" r="2.5" fill="#4A5260"/>
+<rect x="229" y="772" width="217" height="66" fill="none" stroke="#E3E6EB"/>
+<text x="235" y="788" fill="#1F2430">water-rocket</text>
+<text x="440" y="788" text-anchor="end" fill="#C0392B">0.466 (+58 %)</text>
+<polyline fill="none" stroke="#C0392B" stroke-width="2" points="235.0,830.0 440.0,798.0"/>
+<circle cx="235.0" cy="830.0" r="2.5" fill="#C0392B"/>
+<circle cx="440.0" cy="798.0" r="2.5" fill="#C0392B"/>
+<rect x="454" y="772" width="217" height="66" fill="none" stroke="#E3E6EB"/>
+<text x="460" y="788" fill="#1F2430">wind-lab</text>
+<text x="665" y="788" text-anchor="end" fill="#C0392B">0.976 (+265 %)</text>
+<polyline fill="none" stroke="#C0392B" stroke-width="2" points="460.0,830.0 665.0,798.0"/>
+<circle cx="460.0" cy="830.0" r="2.5" fill="#C0392B"/>
+<circle cx="665.0" cy="798.0" r="2.5" fill="#C0392B"/>
+<rect x="679" y="772" width="217" height="66" fill="none" stroke="#E3E6EB"/>
+<text x="685" y="788" fill="#1F2430">z-axis</text>
+<text x="890" y="788" text-anchor="end" fill="#C0392B">38.4 (+59 %)</text>
+<polyline fill="none" stroke="#C0392B" stroke-width="2" points="685.0,830.0 890.0,798.0"/>
+<circle cx="685.0" cy="830.0" r="2.5" fill="#C0392B"/>
+<circle cx="890.0" cy="798.0" r="2.5" fill="#C0392B"/>
+</svg>

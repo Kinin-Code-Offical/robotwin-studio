@@ -10,6 +10,7 @@ RobotWin Studio'yu kaynaktan derleyenler, betikleyenler ya da fiziğini genişle
 | [Windows'ta kurulum](KURULUM.md) | Kurulacak araçlar, kaynaktan derleme ve çalıştırma |
 | [Proje yapısı](PROJE_YAPISI.md) | Depoda ne nerede |
 | [Testler](TESTLER.md) | Birim testleri, `--selftest`, ekran görüntüsü çizimi, CI |
+| [Sürümden sürüme performans](PERFORMANS.md) | Her dünya şablonunun puanı sürüm sürüm, grafik ve tablo; yeni sürümün noktasını eklemek |
 | [Derleme ve sürüm](DERLEME.md) | Kurulum paketlerini derlemek, kurulum seçenekleri, sürüm iş akışı |
 | [ESP32'nin iki çalışma modu](ESP32_MODLARI.md) | Hızlı simülasyon ve donanım uyumlu derleme; kendi Xtensa emülatörümüzün planı |
 | [Yol haritası](YOL_HARITASI.md) | Bir sonraki büyük sürüme kadar yapılacakların canlı listesi |

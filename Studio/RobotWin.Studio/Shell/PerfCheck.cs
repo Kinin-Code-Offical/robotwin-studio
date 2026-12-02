@@ -17,7 +17,10 @@ namespace RobotWin.Studio.Shell
     /// bodies' shapes the world page uses, for the same simulated time, and what one simulated second costs (best of two,
     /// after a warm-up) is set against a baseline.
     /// Each cost is also divided by a fixed CPU workload timed in the same run, so a baseline from another computer still
-    /// means something; on the same computer the raw times are compared. Slower than the tolerance is a regression: the
+    /// means something; on the same computer the raw times are compared. [d19-10] That workload is a plain floating-point
+    /// kernel, not the engine: it was 64 boxes' physics, which got slower with the physics itself and made a slower engine
+    /// look faster by its scores. A baseline timed with the old workload ("calibration" missing) is compared by raw times
+    /// on the same computer only. Slower than the tolerance is a regression: the
     /// report says which and the exit code is 1. <c>--perf-update</c> makes the run the new baseline.
     /// </summary>
     internal static class PerfCheck
@@ -62,13 +65,13 @@ namespace RobotWin.Studio.Shell
         /// <summary>Simulated time each world runs before it is timed: its methods reach the optimising tier.</summary>
         private const double WarmUp = 0.5;
 
-        public static int Run(string reportPath, string? baselinePath, bool update, double seconds, double tolerance, IReadOnlyCollection<string>? only)
+        public static int Run(string reportPath, string? baselinePath, bool update, double seconds, double tolerance, IReadOnlyCollection<string>? only, string? jsonPath = null)
         {
             baselinePath ??= Path.Combine(RepoRoot() ?? AppContext.BaseDirectory, DefaultBaseline);
             var report = new StringBuilder();
             report.AppendLine($"RobotWin Studio performans denetimi · {DateTime.Now:yyyy-MM-dd HH:mm} · {seconds.ToString("0.##", CultureInfo.InvariantCulture)} s/şablon · tolerans %{tolerance * 100:0}");
             double calibration = Calibrate();
-            report.AppendLine($"Kalibrasyon (64 kutu, 1 s fizik): {calibration.ToString("0.0", CultureInfo.InvariantCulture)} ms");
+            report.AppendLine($"Kalibrasyon (sabit işlemci yükü, {CalibrationKind}): {calibration.ToString("0.0", CultureInfo.InvariantCulture)} ms");
             Write(reportPath, report);
 
             // Every world once, untimed, first: the code they share reaches the optimising tier before any is timed (that
@@ -133,11 +136,18 @@ namespace RobotWin.Studio.Shell
             }
             else
             {
-                // The same computer (calibration within 15 %): the raw times; another one: the scores.
-                bool sameMachine = Math.Abs(calibration / baseline.Value.Calibration - 1) < 0.15;
+                // The same computer (calibration within 15 %): the raw times; another one: the scores. [d19-10] A baseline timed
+                // with the old, engine-made workload has no score to compare: its raw times, on a computer of as many cores.
+                bool sameMachine = baseline.Value.SameKind
+                    ? Math.Abs(calibration / baseline.Value.Calibration - 1) < 0.15
+                    : baseline.Value.Machine == Environment.ProcessorCount.ToString(CultureInfo.InvariantCulture) + " çekirdek";
+                if (!baseline.Value.SameKind)
+                    report.AppendLine(sameMachine
+                        ? "Ölçüm eski kalibrasyonla (motorun kendi fiziği): yalnız ham süreler karşılaştırılıyor."
+                        : "Ölçüm eski kalibrasyonla ve başka bir bilgisayarda: karşılaştırılamaz; --perf-update ile yeniden ölçün.");
                 report.AppendLine();
                 report.AppendLine($"Karşılaştırma ({baseline.Value.Created}, {(sameMachine ? "aynı bilgisayar: süreler" : "başka bilgisayar: kalibrasyona göre puanlar")}):");
-                foreach (var e in entries.Where(x => x.Error == null))
+                foreach (var e in entries.Where(x => x.Error == null && (baseline.Value.SameKind || sameMachine)))
                 {
                     if (!baseline.Value.Entries.TryGetValue(e.Id, out var b)) continue;
                     double before = sameMachine ? b.MsPerSecond : b.Score, now = sameMachine ? e.MsPerSecond : e.Score;
@@ -157,6 +167,13 @@ namespace RobotWin.Studio.Shell
             {
                 Save(baselinePath, calibration, seconds, entries);
                 report.AppendLine("Ölçüm kaydedildi: " + baselinePath);
+            }
+
+            if (jsonPath != null)
+            {
+                // [d19-10] this run as the baseline's format, with the build it measured: tools/scripts/perf_history.py adds it to the history
+                Save(jsonPath, calibration, seconds, entries);
+                report.AppendLine("Koşu kaydedildi: " + jsonPath);
             }
 
             Write(reportPath, report);
@@ -201,17 +218,45 @@ namespace RobotWin.Studio.Shell
         /// A fixed piece of our own work, timed the same way: 64 boxes falling into a pile for 1 s at the solver's step,
         /// best of three (ms). What the templates cost is set against it.
         /// </summary>
+        /// <summary>[d19-10] The workload the costs are divided by, and its name in a saved run.</summary>
+        public const string CalibrationKind = "cpu-1";
+
+        private static double _sink;
+
+        /// <summary>
+        /// [d19-10] A fixed CPU workload of the solvers' kind, none of the engine's code in it: a 384 × 384 matrix product
+        /// (dense floating point over a little more memory than the caches hold close) and a square-root and sine sum, one
+        /// thread, the best of five.
+        /// </summary>
         private static double Calibrate()
         {
+            const int n = 384;
+            var a = new double[n * n];
+            var b = new double[n * n];
+            var c = new double[n * n];
+            for (int i = 0; i < a.Length; i++)
+            {
+                a[i] = Math.Sin(i * 0.001);
+                b[i] = Math.Cos(i * 0.002);
+            }
+
             double best = double.PositiveInfinity;
             for (int rep = 0; rep < 5; rep++)   // the first ones also bring its code to the optimising tier
             {
-                var s = new PhysicsScene { GroundMaterial = "wood" };
-                for (int i = 0; i < 64; i++)
-                    s.AddBody(SceneBody.Box("b" + i, new Vec3(0.05, 0.05, 0.05), 0.1, new Vec3(0.012 * (i % 8), 0.012 * (i / 8 % 8), 0.05 + 0.06 * (i / 8)), "wood"));
+                Array.Clear(c, 0, c.Length);
                 var watch = Stopwatch.StartNew();
-                for (int k = 0; k < 100; k++) s.Step(0.01);
+                for (int i = 0; i < n; i++)
+                for (int k = 0; k < n; k++)
+                {
+                    double aik = a[i * n + k];
+                    int bk = k * n, ci = i * n;
+                    for (int j = 0; j < n; j++) c[ci + j] += aik * b[bk + j];
+                }
+
+                double sum = 0;
+                for (int i = 1; i < 6_000_000; i++) sum += Math.Sqrt(i) * Math.Sin(i * 1e-3);
                 best = Math.Min(best, watch.Elapsed.TotalMilliseconds);
+                _sink += sum + c[n * n / 2];   // kept, so the work is not left out
             }
 
             return best;
@@ -231,7 +276,7 @@ namespace RobotWin.Studio.Shell
             }
         }
 
-        private readonly record struct Baseline(string Created, double Calibration, Dictionary<string, Entry> Entries);
+        private readonly record struct Baseline(string Created, double Calibration, Dictionary<string, Entry> Entries, bool SameKind = true, string Machine = "");
 
         private static Baseline? Load(string path)
         {
@@ -243,7 +288,8 @@ namespace RobotWin.Studio.Shell
                     foreach (var (id, node) in list)
                         if (node is JsonObject o)
                             entries[id] = new Entry { Id = id, MsPerSecond = (double?)o["ms_per_s"] ?? double.NaN, Score = (double?)o["score"] ?? double.NaN };
-                return new Baseline((string?)root["created"] ?? "?", (double?)root["calibration_ms"] ?? double.NaN, entries);
+                return new Baseline((string?)root["created"] ?? "?", (double?)root["calibration_ms"] ?? double.NaN, entries,
+                    (string?)root["calibration"] == CalibrationKind, (string?)root["machine"] ?? string.Empty);
             }
             catch (Exception ex) when (ex is IOException || ex is JsonException || ex is InvalidOperationException || ex is FormatException)
             {
@@ -259,7 +305,10 @@ namespace RobotWin.Studio.Shell
             var root = new JsonObject
             {
                 ["created"] = DateTime.Now.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture),
+                ["version"] = RobotTwin.CoreSim.Automation.BuildInfo.Version,
+                ["commit"] = RobotTwin.CoreSim.Automation.BuildInfo.Commit,
                 ["machine"] = Environment.ProcessorCount.ToString(CultureInfo.InvariantCulture) + " çekirdek",
+                ["calibration"] = CalibrationKind,
                 ["calibration_ms"] = Math.Round(calibration, 2),
                 ["seconds"] = seconds,
                 ["templates"] = list

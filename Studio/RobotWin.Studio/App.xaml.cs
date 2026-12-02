@@ -139,7 +139,7 @@ namespace RobotWin.Studio
                     return;
                 }
 
-                Shutdown(Shell.PerfCheck.Run(perfReport, Arg("--perf-baseline"), args.Contains("--perf-update"), perfSeconds, perfTolerance, Arg("--perf-filter")?.Split(',')));
+                Shutdown(Shell.PerfCheck.Run(perfReport, Arg("--perf-baseline"), args.Contains("--perf-update"), perfSeconds, perfTolerance, Arg("--perf-filter")?.Split(','), Arg("--perf-json")));
                 return;
             }
 
