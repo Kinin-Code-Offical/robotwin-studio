@@ -10664,7 +10664,8 @@
   "{0} kart": "{0} boards",
   "Yuvaya oturtma (delik + M3 sıkma vidası)": "Fitted in a bore (hole + M3 set screw)",
   "Kartuş ısıtıcı ya da termistör bloğun deliğinde: bütün yüzeyi değer (ince hava boşluğu, ≈ 2500 W/m²·K), sıkma vidası ≈ 200 N tutar.": "A cartridge heater or a thermistor in the block's hole: its whole surface touches (a thin air gap, ≈ 2500 W/m²·K); the set screw holds ≈ 200 N.",
-  "Bir nesneye bağlanan (vidalanan, kola / mile takılan) her şey onun altında görünür; bir satırı başka bir satırın üstüne sürüklemek onu oraya sabitler, boş yere bırakmak ayırır.": "Everything joined to an object (screwed on, mounted on a horn / shaft) appears under it; dragging a row onto another row fixes it there, dropping it on empty room frees it."
+  "Bir nesneye bağlanan (vidalanan, kola / mile takılan) her şey onun altında görünür; bir satırı başka bir satırın üstüne sürüklemek onu oraya sabitler, boş yere bırakmak ayırır.": "Everything joined to an object (screwed on, mounted on a horn / shaft) appears under it; dragging a row onto another row fixes it there, dropping it on empty room frees it.",
+  "Konum (mm) X · Y · Z": "Position (mm) X · Y · Z"
  },
  "patterns": {
   "'{…}' çalışma alanı silindi": "Workspace '{0}' deleted",

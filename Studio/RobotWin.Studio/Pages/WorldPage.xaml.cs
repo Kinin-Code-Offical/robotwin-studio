@@ -1238,7 +1238,7 @@ namespace RobotWin.Studio.Pages
             SketchPlaceNotes(o);   // [k25] where a running board's code runs
 
             Inspector.Children.Add(Caption("Konum ve yön"));
-            Inspector.Children.Add(Vector3Row("Konum (mm)", o.Pose.X * 1000, o.Pose.Y * 1000, o.Pose.Z * 1000, (x, y, z) =>
+            Inspector.Children.Add(Vector3Row("Konum (mm) X · Y · Z", o.Pose.X * 1000, o.Pose.Y * 1000, o.Pose.Z * 1000, (x, y, z) =>
                 Edit("Konum değişti", () => world.MoveAssembly(o, x / 1000 - o.Pose.X, y / 1000 - o.Pose.Y, Math.Max(0, z / 1000) - o.Pose.Z))));
             Inspector.Children.Add(Vector3Row("Dönme (°) X · Y · Z", o.Pose.Roll, o.Pose.Pitch, o.Pose.Yaw, (r, p, yw) =>
                 Edit("Yön değişti", () => TurnTo(world, o, r, p, yw))));   // [gizmo] what is mounted on it turns too
@@ -1478,7 +1478,8 @@ namespace RobotWin.Studio.Pages
             var exact = new[] { a, b, c };
             // a value that rounds to nothing reads 0, not "-0" (a part turned by a robot's placement, -1e-17 m)
             string Shown(double v) => v.ToString(format, CultureInfo.InvariantCulture) is { } s && s.StartsWith("-", StringComparison.Ordinal) && s.Trim('-', '0', '.') .Length == 0 ? s.Substring(1) : v.ToString(format, CultureInfo.InvariantCulture);
-            var boxes = exact.Select(v => new TextBox { Text = Shown(v), Margin = new Thickness(0, 0, 4, 0), HorizontalContentAlignment = HorizontalAlignment.Right }).ToArray();
+            // each box names its axis on hover too (the three read alike)
+            var boxes = exact.Select((v, i) => new TextBox { Text = Shown(v), Margin = new Thickness(0, 0, 4, 0), HorizontalContentAlignment = HorizontalAlignment.Right, ToolTip = "XYZ"[i].ToString() }).ToArray();
             var shown = boxes.Select(x => x.Text).ToArray();
             void Apply()
             {

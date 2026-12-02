@@ -18,6 +18,22 @@ namespace RobotWin.Studio.Pages
         /// Builds a demo model for screenshots / docs. <paramref name="demo"/>: "parts" (default),
         /// "edit", "boolean", "xray", "wire", "modal", "library", "empty".
         /// </summary>
+        /// <summary>
+        /// A demonstration document in the interface's language: its title and its objects' names were Turkish in an English
+        /// picture (the parts list read "2WD chassis plate", the name box under it "2WD şasi plakası"), as the editor names
+        /// what it adds in the interface's language.
+        /// </summary>
+        private void ShowDemo(ModelDocument d)
+        {
+            if (Shell.Lang.Current != "tr")
+            {
+                d.Title = Shell.Lang.T(d.Title);
+                foreach (var o in d.Objects) o.Name = ModelEditor.Local(o.Name);
+            }
+
+            _ed.Load(d, null);
+        }
+
         public void PrepareSnapshot(string? demo)
         {
             // [occt] "cad:<file>": a STEP / IGES file imported through the Open CASCADE bridge (as File → Import does).
@@ -83,7 +99,7 @@ namespace RobotWin.Studio.Pages
                 pp.Primitive!.Sketch = shapes;
                 pp.Primitive.Expressions = new System.Collections.Generic.Dictionary<string, string> { ["h"] = "kalinlik" };
                 ModelParameters.Apply(pd);
-                _ed.Load(pd, null);
+                ShowDemo(pd);
                 if (demo == "params-part") _ed.Select(pp.Id);
                 else _ed.Select(null);
                 _vp.FrameAll();
@@ -115,7 +131,7 @@ namespace RobotWin.Studio.Pages
                 plate.Primitive.Sketch = new Sketch2D { Constrained = ConstrainedSketch.Bracket() };
                 plate.Primitive.Sketch.Constrained.Solve();
                 plate.Primitive.Sketch.ApplyConstrained();
-                _ed.Load(bracket, null);
+                ShowDemo(bracket);
                 _ed.Select(plate.Id);
                 _vp.FrameAll();
                 if (demo is "sketch-editor" or "sketch-draw" or "sketch-fillet" or "sketch-mirror" or "sketch-trim" or "sketch-pattern" or "sketch-curves")
@@ -306,7 +322,7 @@ namespace RobotWin.Studio.Pages
                     var bm = bev.LocalMesh().Clone();
                     MeshCut.Bevel(bm, bm.Edges(), 4);
                     bev.SetMesh(bm);
-                    _ed.Load(doc, null);
+                    ShowDemo(doc);
                     if (demo == "cutedit")
                     {
                         _ed.Select(block.Id);
@@ -338,7 +354,7 @@ namespace RobotWin.Studio.Pages
                     MeshEdit.ExtrudeFaces(mesh, r.Faces, 12);
                     box.SetMesh(mesh);
                     box.Name = "Gövde";
-                    _ed.Load(doc, null);
+                    ShowDemo(doc);
                     _ed.Select(box.Id);
                     _ed.ToggleEditMode();
                     _ed.SetElementMode(ElementMode.Face);
@@ -392,7 +408,7 @@ namespace RobotWin.Studio.Pages
                     boss.Primitive.Set("h", 12);
                     boss.Transform.Position = new Vec3(0, 0, 8.5);
                     boss.Color = "#E0A030";
-                    _ed.Load(doc, null);
+                    ShowDemo(doc);
                     _ed.Select(plate.Id);
                     _ed.WireOverlay = true;
                     _ed.Notify(ModelChange.All);
@@ -411,7 +427,7 @@ namespace RobotWin.Studio.Pages
                     var bz = bracket.LocalMesh().Bounds;
                     double mz = (bz.Min.Z + bz.Max.Z) / 2;
                     ModelFeatures.AddRib(bracket, new Vec3(5, 30, mz), new Vec3(30, 5, mz), Vec3.UnitZ, 4);
-                    _ed.Load(doc, null);
+                    ShowDemo(doc);
                     _openFeature = (bracket.Id, 0);
                     _ed.Select(bracket.Id);
                     _vp.FrameAll();
@@ -442,7 +458,7 @@ namespace RobotWin.Studio.Pages
                     ModelFeatures.AddBoolean(doc, block, new[] { groove }, BooleanOp.Difference);
                     ModelFeatures.AddBoolean(doc, block, new[] { boss }, BooleanOp.Union);
                     ModelFeatures.AddHole(doc, block, new Vec3(16, 0, 31), Vec3.UnitZ, new DrillSpec { Type = HoleType.Counterbore, Size = "M4" });
-                    _ed.Load(doc, null);
+                    ShowDemo(doc);
                     _openFeature = (block.Id, 0);
                     _ed.Select(block.Id);
                     _vp.FrameAll();
@@ -473,7 +489,7 @@ namespace RobotWin.Studio.Pages
                     var sharp = ModelOps.AddMesh(doc, Sheet(ProportionalFalloff.Sharp), "Keskin");
                     sharp.Transform.Position = new Vec3(35, 0, 0);
                     sharp.Color = "#E0A030";
-                    _ed.Load(doc, null);
+                    ShowDemo(doc);
                     _ed.Select(smooth.Id);
                     _vp.FrameAll();
                     break;
@@ -499,7 +515,7 @@ namespace RobotWin.Studio.Pages
                     var a2 = ModelOps.AddMesh(doc, ell, "Yarım flanş");
                     a2.Transform.Position = new Vec3(20, 0, 0);
                     a2.Color = "#3B82C4";
-                    _ed.Load(doc, null);
+                    ShowDemo(doc);
                     _ed.Select(a1.Id);
                     _vp.FrameAll();
                     break;
@@ -519,7 +535,7 @@ namespace RobotWin.Studio.Pages
                     };
                     vase.Primitive.Heights = new System.Collections.Generic.List<double> { 0, 20, 45, 60 };
                     vase.Color = "#E0A030";
-                    _ed.Load(doc, null);
+                    ShowDemo(doc);
                     _ed.Select(bottle.Id);
                     _vp.FrameAll();
                     break;
@@ -544,7 +560,7 @@ namespace RobotWin.Studio.Pages
 
                     var embossed = Shaft(-25, 1.5, "Kabartma", "#8E98A8");
                     Shaft(25, -1.2, "Oyma", "#3B82C4");
-                    _ed.Load(doc, null);
+                    ShowDemo(doc);
                     _ed.Select(embossed.Id);
                     _vp.FrameAll();
                     break;
@@ -569,7 +585,7 @@ namespace RobotWin.Studio.Pages
                     tight.Primitive.Set("turns", 14);
                     tight.Primitive.Set("closed", 0);
                     tight.Color = "#3B82C4";
-                    _ed.Load(doc, null);
+                    ShowDemo(doc);
                     _ed.Select(spring.Id);
                     _vp.FrameAll();
                     break;
@@ -591,7 +607,7 @@ namespace RobotWin.Studio.Pages
                     var axis = ModelReferences.Add(doc, ReferenceKind.Axis, new Vec3(0, -40, 10), Vec3.UnitZ, size: 40);
                     ModelReferences.ArrayCircular(doc, new[] { pin }, 4, 360, axis).ForEach(c => c.Color = "#E87A2C");
                     ModelReferences.PointAt(doc, new Vec3(0, -40, 0));
-                    _ed.Load(doc, null);
+                    ShowDemo(doc);
                     _ed.Select(plane.Id);
                     _vp.FrameAll();
                     break;
@@ -610,7 +626,7 @@ namespace RobotWin.Studio.Pages
                     var handle = ModelOps.AddPrimitive(doc, PrimitiveKind.Sweep, 0, 50);   // [sweep] a bent bar beside them
                     handle.Name = "Kulp";
                     handle.Color = "#2E9E6B";
-                    _ed.Load(doc, null);
+                    ShowDemo(doc);
                     _ed.Select(funnel.Id);
                     _vp.FrameAll();
                     break;
@@ -633,7 +649,7 @@ namespace RobotWin.Studio.Pages
                     MeshCut.Bevel(chamfer, chamfer.Edges(), 3);
                     var c = ModelOps.AddMesh(doc, chamfer, "Pahlı blok");
                     c.Transform.Position = new Vec3(0, 32, 10);
-                    _ed.Load(doc, null);
+                    ShowDemo(doc);
                     _ed.Select(a.Id);
                     _ed.WireOverlay = true;
                     _ed.Notify(ModelChange.All);
@@ -655,7 +671,7 @@ namespace RobotWin.Studio.Pages
                     knob.Transform.Position = new Vec3(-16, -8, 10);
                     knob.Color = "#9AA4B2";
                     HoleWizard.Drill(doc, cover, new Vec3(-18, 10, 8), Vec3.UnitZ, new DrillSpec { Type = HoleType.Clearance, Size = "M4" });
-                    _ed.Load(doc, null);
+                    ShowDemo(doc);
                     _ed.Notify(ModelChange.All);
                     ShowAnalysis(demo == "draft" ? AnalysisMode.Draft : demo == "curvature" ? AnalysisMode.Curvature : AnalysisMode.Symmetry);
                     if (demo == "symmetry")
@@ -673,7 +689,7 @@ namespace RobotWin.Studio.Pages
                     plate.Transform.Position = new Vec3(0, 0, 4);
                     plate.Color = "#3B82C4";
                     HoleWizard.Drill(doc, plate, new Vec3(0, 0, 8), Vec3.UnitZ, new DrillSpec { Type = HoleType.Clearance, Size = "M6" });
-                    _ed.Load(doc, null);
+                    ShowDemo(doc);
                     _ed.Notify(ModelChange.All);
                     _ed.Tool = ModelTool.Measure;
                     Dispatcher.BeginInvoke(new Action(() =>
@@ -699,7 +715,7 @@ namespace RobotWin.Studio.Pages
                     plate.Color = "#3B82C4";
                     HoleWizard.Drill(doc, plate, new Vec3(0, 0, 8), Vec3.UnitZ, new DrillSpec { Type = HoleType.Clearance, Size = "M6" });
                     Shell.AppSettings.Current.Units = "cm";   // this run's settings only: the unit followed
-                    _ed.Load(doc, null);
+                    ShowDemo(doc);
                     _ed.Notify(ModelChange.All);
                     _ed.Tool = ModelTool.Measure;
                     Dispatcher.BeginInvoke(new Action(() =>
@@ -716,7 +732,7 @@ namespace RobotWin.Studio.Pages
                     block.Transform.Position = new Vec3(10, 5, 5);
                     block.Transform.Rotation = new Vec3(0, 0, 30);
                     block.Material = "ALÜMİNYUM";
-                    _ed.Load(doc, null);
+                    ShowDemo(doc);
                     _ed.Select(block.Id);
                     _ed.Notify(ModelChange.All);
                     Dispatcher.BeginInvoke(new Action(() => ShowMassProperties(ModelMeasure.Of(_ed.Doc, block), block.Name, _ed.Doc.WorldMatrix(block), ownFirst: true)),
@@ -733,7 +749,7 @@ namespace RobotWin.Studio.Pages
                     var kinds = new[] { HoleType.Counterbore, HoleType.Countersink, HoleType.Insert, HoleType.Tapped, HoleType.Clearance };
                     for (int i = 0; i < kinds.Length; i++)
                         HoleWizard.Drill(doc, plate, new Vec3(-26 + i * 13, 0, 8), Vec3.UnitZ, new DrillSpec { Type = kinds[i], Size = i == 2 ? "M4" : "M3" });
-                    _ed.Load(doc, null);
+                    ShowDemo(doc);
                     _ed.Select(plate.Id);
                     _ed.WireOverlay = true;
                     _ed.Notify(ModelChange.All);
@@ -761,7 +777,7 @@ namespace RobotWin.Studio.Pages
                     ModelOps.Boolean(doc, stem, new[] { cap }.ToList(), BooleanOp.Union);
                     stem.Material = "PLA";
                     stem.Color = "#E87A2C";
-                    _ed.Load(doc, null);
+                    ShowDemo(doc);
                     _ed.Select(stem.Id);
                     if (demo == "print-turned") _ed.Do("Baskı yönü", () => TurnDown(stem, new Vec3(0, 0, 1)));   // as its button does
                     _ed.Notify(ModelChange.All);
@@ -797,7 +813,7 @@ namespace RobotWin.Studio.Pages
                     lid.SetMesh(m);
                     var band = Enumerable.Range(0, m.Faces.Count).Where(f => Math.Abs(m.FaceCenter(f).X) < 6).ToList();
                     lid.Regions = new System.Collections.Generic.List<MeshRegion> { new MeshRegion { Name = "Menteşe", Faces = band, Material = "PP", Thickness = 0.0004 } };
-                    _ed.Load(doc, null);
+                    ShowDemo(doc);
                     _ed.Select(lid.Id);
                     if (demo == "regions")
                     {
@@ -859,7 +875,7 @@ namespace RobotWin.Studio.Pages
                     caster.Color = "#B8BCC4";
                     caster.Material = "ÇELİK";
                     caster.SmoothShading = true;
-                    _ed.Load(doc, null);
+                    ShowDemo(doc);
                     _ed.Select(chassis.Id);
                     if (demo == "xray") _ed.Shading = ShadingMode.XRay;
                     if (demo == "wire") _ed.Shading = ShadingMode.Wireframe;

@@ -1977,7 +1977,7 @@ namespace RobotWin.Studio.Pages
                 (1.0, "1 mm"), (1.27, "50 mil"), (2.54, "100 mil")
             };
             double currentGrid = grids.Select(g => g.Mm).OrderBy(g => Math.Abs(g - Canvas.GridSize)).First();
-            BoardPanel.Children.Add(Row("Yakalama ızgarası", Combo(grids.Select(g => g.Mm), currentGrid, v => { Canvas.GridSize = v; Canvas.InvalidateVisual(); UpdateCursorText(); }, v => grids.First(g => g.Mm == v).Label), 110));
+            BoardPanel.Children.Add(Row("Yakalama ızgarası", Combo(grids.Select(g => g.Mm), currentGrid, v => { Canvas.GridSize = v; Canvas.InvalidateVisual(); UpdateCursorText(); }, v => grids.First(g => g.Mm == v).Label), 130));
 
             // [magnet] KiCad's Magnetic items: before the grid, the pointer goes to what is near it
             var modes = new[] { MagnetMode.Never, MagnetMode.Creating, MagnetMode.Always };
@@ -1990,8 +1990,9 @@ namespace RobotWin.Studio.Pages
                 AppSettings.Current.Save();
             }
 
-            BoardPanel.Children.Add(Row("Pedlere yakala", Combo(modes, Canvas.MagnetPads, m => { Canvas.MagnetPads = m; SaveMagnet(); }, ModeName), 110));
-            BoardPanel.Children.Add(Row("Yollara yakala", Combo(modes, Canvas.MagnetTracks, m => { Canvas.MagnetTracks = m; SaveMagnet(); }, ModeName), 110));
+            // 130 px: "While drawing" did not fit in 110 ("While drawir")
+            BoardPanel.Children.Add(Row("Pedlere yakala", Combo(modes, Canvas.MagnetPads, m => { Canvas.MagnetPads = m; SaveMagnet(); }, ModeName), 130));
+            BoardPanel.Children.Add(Row("Yollara yakala", Combo(modes, Canvas.MagnetTracks, m => { Canvas.MagnetTracks = m; SaveMagnet(); }, ModeName), 130));
             BoardPanel.Children.Add(Switch("Çizimlere ve kart kenarına yakala", Canvas.MagnetGraphics, v => { Canvas.MagnetGraphics = v; SaveMagnet(); }));
 
             BoardPanel.Children.Add(Overline("Özet"));

@@ -636,7 +636,7 @@ namespace RobotWin.Studio.Modeling
         /// [lang] A new object's name in the language in use ("Tekerlek göbeği.002" → "Wheel hub.002"): the name is the
         /// document's own from then on.
         /// </summary>
-        private static string Local(string name)
+        internal static string Local(string name)
         {
             if (Shell.Lang.Current == "tr" || string.IsNullOrEmpty(name)) return name;
             var m = System.Text.RegularExpressions.Regex.Match(name, @"^(.*)\.(\d{3})$");

@@ -80,7 +80,7 @@ namespace RobotWin.Studio.Pages
             Inspector.Children.Add(Note("Kutu ya da silindir, dünya başlarken sıvının dolduracağı hacimdir; içindeki katı parçaların yeri boş kalır. Canlı görüntüde yaklaşık 3000 parçacık, render'da doğruluk ayarına göre 6000–30 000 parçacık kullanılır."));
 
             Inspector.Children.Add(Caption("Hacim"));
-            Inspector.Children.Add(Vector3Row("Konum (mm)", o.Pose.X * 1000, o.Pose.Y * 1000, o.Pose.Z * 1000, (x, y, z) =>
+            Inspector.Children.Add(Vector3Row("Konum (mm) X · Y · Z", o.Pose.X * 1000, o.Pose.Y * 1000, o.Pose.Z * 1000, (x, y, z) =>
                 Edit("Konum değişti", () =>
                 {
                     o.Pose.X = x / 1000;
