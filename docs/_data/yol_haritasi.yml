@@ -3046,9 +3046,11 @@ asamalar:
     ayrinti: Sistematik ölçek taraması yok. Mutlak eşikler (5 mm/s yapışma, 4 mm ince parça, 0,2 mm CCD) ölçekle değişmiyor; mm altı ve 10 m üstü sınanmalı.
     alan: Fizik
     oncelik: P2
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-02
     dis: '2.7'
     kanit: 02-mekanik.md:39, :101; PhysicsScene.Phys.cs:179
+    not: '2 Aralık, bitti (Side chat): ölçek taraması (ScaleTests), uygulamanın adımında 1 mm''den 30 m''ye: L boyundaki sarkacın periyodu 1 cm–30 m''de %0,01 içinde, L kenarlı kutu v²/2μg''nin %99,5–99,99''unu kayıyor, 20° eğim onu sürünmeden tutuyor, L''den düşen çelik bilye düşüşünün 0,830–0,846''sına sekiyor (e² 0,846). Bir milimetrede adım görünüyor (1 ms''de −%0,155 ve 0,786; 0,1 ms''de +%0,003 ve 0,835). Sınırlar mutlak eşikler: 5 mm/s''nin altında temas yapışır (milimetrelik kutu %1,6 erken durur), 0,1 m/s''nin altındaki çarpma iniştir (yarım milimetreden az düşen bilye sekmez). 4 mm ince parça ve 0,2 mm CCD eşikleri yalnız alt adım sayısını artırıyor, doğruluğu değil. Doğrulama sayfasında tablo.'
   - id: d2-8
     baslik: Statik ve dinamik sürtünme arasındaki geçiş
     ayrinti: μs ve μk ayrı, 5 mm/s yapışma eşiği, 30 s eğim testleri var. Yapış-kay titreşimi, Stribeck eğrisi ve sıcaklıkla değişen μ yok.

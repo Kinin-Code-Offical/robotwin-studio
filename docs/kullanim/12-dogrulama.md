@@ -178,6 +178,22 @@ Yığında bloklar ikide bir 2 mm kaydırılmıştır, hiçbir arayüz simetrik 
 
 **Test, kaynak, koşullar ve geçerlilik:** `PhysicsSceneTests`, `ConservationTests`, `TimeStepConvergenceTests`, `LongRestTests` ve kaynak / tel / rüzgâr testleri. Referanslar analitik: fiziksel sarkacın periyodu (büyük genlik serisiyle), Newton'un çarpışma yasası, momentum, açısal momentum ve enerjinin korunumu, Euler denklemleri (ara eksen), karesel sürüklemede son hız. Koşullar: yer çekimi 9,81 m/s², uygulamanın adımı 0,5 ms (`PhysicsScene.MaxSubstep`); kütle, açı, çarpışma katsayısı ve hızlar satırlarda. Geçerlilik: [Mekanik](../fizik/02-mekanik.md) bölümünün geçerlilik aralığı.
 
+### Bir milimetreden otuz metreye
+
+Her L boyunda aynı dört ölçüm, uygulamanın adımında (1 ms, 0,5 ms alt adım): 10° bırakılan L boyunda sarkaç, ahşapta √(gL) ile kayan L kenarlı kutu, 20° eğimde 3 s tutulan aynı kutu, çeliğe L yükseklikten bırakılan L/10 yarıçaplı çelik bilye (`ScaleTests`).
+
+| L | Sarkaç periyodu (2π√(L/g)·(1 + θ²/16)) | Kayma (v²/2μg'nin) | 20°'de sürünme | Sekme (e² = 0,846'nın) |
+| --- | --- | --- | --- | --- |
+| 1 mm | −%0,155 | %98,41 | 0 | 0,786 |
+| 1 mm, 0,1 ms'de | +%0,003 | %99,60 | 0 | 0,835 |
+| 1 cm | +%0,009 | %99,52 | 0 | 0,830 |
+| 10 cm | +%0,008 | %99,85 | 0 | 0,840 |
+| 1 m | +%0,008 | %99,95 | 0 | 0,845 |
+| 10 m | +%0,008 | %99,99 | 0 | 0,846 |
+| 30 m | +%0,008 | %99,99 | 0 | 0,846 |
+
+Adımın bıraktığı hata, hareket boyuna göre hızlandıkça büyür: sarkacın periyodunda (ω·h)², sekmede yerçekiminin bir alt adımda eklediğinin çarpma hızına oranı, g·h / v (1 ms'de bir milimetre: −%7; 0,1 ms'de: −%1). Sınırlar çözücünün mutlak eşikleri: bir temas 5 mm/s'nin altında yapışır (milimetrelik kutu %1,6 erken durur), 0,1 m/s'nin altındaki çarpma bir iniştir, bu yüzden yarım milimetreden az düşen bilye sekmez.
+
 ## 2. Gerilme analizi (FEM, ikinci derece T10 elemanlar)
 
 | Ölçüm | Teori | Simülasyon | Mutlak hata | Bağıl hata | Kabul sınırı |

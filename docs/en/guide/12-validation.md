@@ -178,6 +178,22 @@ Every other block of the stack is 2 mm off centre, so no interface is symmetric.
 
 **Test, source, conditions and validity:** `PhysicsSceneTests`, `ConservationTests`, `TimeStepConvergenceTests`, `LongRestTests` and the weld / cable / wind tests. The references are analytic: a physical pendulum's period (with the large-amplitude series), Newton's law of impact, the conservation of momentum, angular momentum and energy, Euler's equations (the intermediate axis), the terminal speed under quadratic drag. Conditions: gravity 9.81 m/s², the app's step of 0.5 ms (`PhysicsScene.MaxSubstep`); masses, angles, restitution and speeds in the rows. Validity: the range of validity in [Mechanics](../physics/02-mechanics.md).
 
+### From a millimetre to thirty metres
+
+The same four measurements at every size L, at the app's step (1 ms, 0.5 ms substeps): a pendulum of length L let go 10°, a box of side L sliding at √(gL) on wood, the box held on a 20° slope for 3 s, a steel ball of radius L/10 dropped L onto steel (`ScaleTests`).
+
+| L | Pendulum period (2π√(L/g)·(1 + θ²/16)) | Slide (of v²/2μg) | Creep on 20° | Bounce (of e² = 0.846) |
+| --- | --- | --- | --- | --- |
+| 1 mm | −0.155 % | 98.41 % | 0 | 0.786 |
+| 1 mm at 0.1 ms | +0.003 % | 99.60 % | 0 | 0.835 |
+| 1 cm | +0.009 % | 99.52 % | 0 | 0.830 |
+| 10 cm | +0.008 % | 99.85 % | 0 | 0.840 |
+| 1 m | +0.008 % | 99.95 % | 0 | 0.845 |
+| 10 m | +0.008 % | 99.99 % | 0 | 0.846 |
+| 30 m | +0.008 % | 99.99 % | 0 | 0.846 |
+
+What the step leaves grows as the motion gets quicker for its size: a pendulum's period by (ω·h)², a bounce by what gravity adds in a substep against the impact's speed, g·h / v (a millimetre at 1 ms: −7 %; at 0.1 ms: −1 %). The solver's absolute thresholds are the limits: a contact sticks below 5 mm/s (a millimetre box stops 1.6 % short), and an impact under 0.1 m/s is a landing, so a ball dropped less than half a millimetre does not bounce.
+
 ## 2. Stress analysis (FEM, quadratic T10 elements)
 
 | Measurement | Theory | Simulation | Absolute error | Relative error | Tolerance |
