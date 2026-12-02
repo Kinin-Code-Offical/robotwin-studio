@@ -40,6 +40,13 @@ namespace RobotWin.Studio.Analysis
 
         public List<PlotSeries> Series { get; } = new List<PlotSeries>();
 
+        public LinePlot()
+        {
+            // [d14-14] how to read it closer, where the pointer rests on it
+            ToolTip = "Ctrl+tekerlek: yakınlaştır · Ctrl+sürükle: aralığa yakınlaştır · orta tuş: kaydır · çift tık: tümü · Shift+tık: A/B imleci · sağ tık: imleçleri kaldır";
+            System.Windows.Controls.ToolTipService.SetInitialShowDelay(this, 1500);
+        }
+
         public string XLabel { get; set; } = "t (s)";
 
         public string Title { get; set; } = string.Empty;
@@ -68,6 +75,55 @@ namespace RobotWin.Studio.Analysis
 
         private double XAt(Point p) => _vx0 + (p.X - _varea.Left) / _varea.Width * (_vx1 - _vx0);
 
+        /// <summary>
+        /// [d14-14] The x range shown when zoomed in (null: all of it). Ctrl+wheel zooms about the pointer, Ctrl+drag zooms
+        /// to the range dragged, the middle button pans, a double click shows all; the y axis fits what is shown. The plain
+        /// wheel still scrolls the page the plot sits in.
+        /// </summary>
+        public (double From, double To)? View { get; set; }
+
+        /// <summary>[d14-14] The x and (left) y ranges the last drawing showed.</summary>
+        public (double From, double To) ShownX => (_vx0, _vx1);
+
+        public (double From, double To) ShownY { get; private set; }
+
+        private double _fullX0, _fullX1;
+        private Point? _boxFrom, _panFrom;
+        private double _boxTo;
+        private (double, double) _panView;
+
+        private void Show((double From, double To)? view)
+        {
+            View = view;
+            InvalidateVisual();
+        }
+
+        protected override void OnMouseWheel(System.Windows.Input.MouseWheelEventArgs e)
+        {
+            base.OnMouseWheel(e);
+            if ((System.Windows.Input.Keyboard.Modifiers & System.Windows.Input.ModifierKeys.Control) == 0 || _varea.IsEmpty || _varea.Width <= 0) return;
+            Show(PlotZoom.Wheel(XAt(e.GetPosition(this)), _vx0, _vx1, e.Delta > 0, _fullX0, _fullX1));
+            e.Handled = true;
+        }
+
+        protected override void OnMouseDown(System.Windows.Input.MouseButtonEventArgs e)
+        {
+            base.OnMouseDown(e);
+            if (e.ChangedButton != System.Windows.Input.MouseButton.Middle || _varea.IsEmpty) return;
+            _panFrom = e.GetPosition(this);
+            _panView = (_vx0, _vx1);
+            CaptureMouse();
+            e.Handled = true;
+        }
+
+        protected override void OnMouseUp(System.Windows.Input.MouseButtonEventArgs e)
+        {
+            base.OnMouseUp(e);
+            if (e.ChangedButton != System.Windows.Input.MouseButton.Middle || _panFrom == null) return;
+            _panFrom = null;
+            ReleaseMouseCapture();
+        }
+
         protected override void OnMouseRightButtonUp(System.Windows.Input.MouseButtonEventArgs e)
         {
             base.OnMouseRightButtonUp(e);
@@ -90,6 +146,23 @@ namespace RobotWin.Studio.Analysis
         protected override void OnMouseLeftButtonDown(System.Windows.Input.MouseButtonEventArgs e)
         {
             base.OnMouseLeftButtonDown(e);
+            if (e.ClickCount == 2 && View != null)
+            {
+                View = null;
+                InvalidateVisual();
+                e.Handled = true;
+                return;
+            }
+
+            if ((System.Windows.Input.Keyboard.Modifiers & System.Windows.Input.ModifierKeys.Control) != 0 && !_varea.IsEmpty && _varea.Width > 0)
+            {
+                _boxFrom = e.GetPosition(this);
+                _boxTo = _boxFrom.Value.X;
+                CaptureMouse();
+                e.Handled = true;
+                return;
+            }
+
             if ((System.Windows.Input.Keyboard.Modifiers & System.Windows.Input.ModifierKeys.Shift) != 0 && !_varea.IsEmpty && _varea.Width > 0)
             {
                 double x = Math.Max(_vx0, Math.Min(_vx1, XAt(e.GetPosition(this))));
@@ -114,12 +187,35 @@ namespace RobotWin.Studio.Analysis
         protected override void OnMouseMove(System.Windows.Input.MouseEventArgs e)
         {
             base.OnMouseMove(e);
-            if (IsMouseCaptured) SeekAt(e.GetPosition(this));
+            if (!IsMouseCaptured) return;
+            var p = e.GetPosition(this);
+            if (_panFrom is Point from && _varea.Width > 0)
+            {
+                Show(PlotZoom.Pan(_panView.Item1, _panView.Item2, -(p.X - from.X) / _varea.Width, _fullX0, _fullX1));
+                return;
+            }
+
+            if (_boxFrom != null)
+            {
+                _boxTo = p.X;
+                InvalidateVisual();
+                return;
+            }
+
+            SeekAt(p);
         }
 
         protected override void OnMouseLeftButtonUp(System.Windows.Input.MouseButtonEventArgs e)
         {
             base.OnMouseLeftButtonUp(e);
+            if (_boxFrom is Point from)
+            {
+                _boxFrom = null;
+                double a = XAt(from), b = XAt(e.GetPosition(this));
+                if (Math.Abs(e.GetPosition(this).X - from.X) >= 4) Show(PlotZoom.Clamp(Math.Min(a, b), Math.Max(a, b), _fullX0, _fullX1));
+                else InvalidateVisual();
+            }
+
             ReleaseMouseCapture();
         }
 
@@ -144,34 +240,19 @@ namespace RobotWin.Studio.Analysis
             }
 
             double x0 = live.Min(s => s.X[0]), x1 = live.Max(s => s.X[^1]);
+            _fullX0 = x0;
+            _fullX1 = x1;
+            (x0, x1) = PlotZoom.Shown(View, x0, x1);
             // [r-grafikler] Two units (a current and a voltage, say): the second on its own axis at the right, each series
             // scaled on its unit's axis, so neither is flattened by the other's range.
             var units = live.Select(s => s.Unit).Distinct().ToList();
             bool twin = units.Count == 2;
-            static (double Lo, double Hi) RangeOf(IEnumerable<PlotSeries> series)
-            {
-                double lo = double.PositiveInfinity, hi = double.NegativeInfinity;
-                foreach (var s in series)
-                {
-                    foreach (var arr in new[] { s.Y, s.Lo, s.Hi })
-                    {
-                        if (arr == null) continue;
-                        foreach (double v in arr)
-                        {
-                            if (!double.IsFinite(v)) continue;
-                            if (v < lo) lo = v;
-                            if (v > hi) hi = v;
-                        }
-                    }
-                }
-
-                if (!double.IsFinite(lo)) return (double.NaN, double.NaN);
-                if (hi - lo < 1e-12 * Math.Max(1, Math.Abs(hi))) { lo -= 0.5; hi += 0.5; }
-                double pad = (hi - lo) * 0.06;
-                return (lo - pad, hi + pad);
-            }
+            // the y axis over what is shown
+            (double Lo, double Hi) RangeOf(IEnumerable<PlotSeries> series) =>
+                PlotZoom.YRange(series.Select(s => (s.X, new[] { s.Y, s.Lo, s.Hi })), x0, x1);
 
             var (y0, y1) = RangeOf(twin ? live.Where(s => s.Unit == units[0]) : live);
+            ShownY = (y0, y1);
             var (r0, r1) = twin ? RangeOf(live.Where(s => s.Unit == units[1])) : (y0, y1);
             if (!double.IsFinite(y0) || !double.IsFinite(r0)) return;
             if (x1 <= x0) x1 = x0 + 1;
@@ -234,6 +315,14 @@ namespace RobotWin.Studio.Analysis
                 dc.DrawLine(markPen, new Point(X(mv), area.Top), new Point(X(mv), area.Bottom));
                 var label = T(name, Res("B.Accent", Brushes.DeepSkyBlue), 11.5);
                 dc.DrawText(label, new Point(X(mv) + 3, area.Bottom - label.Height - 2));
+            }
+
+            if (_boxFrom is Point boxFrom)
+            {
+                double bx0 = Math.Max(area.Left, Math.Min(boxFrom.X, _boxTo)), bx1 = Math.Min(area.Right, Math.Max(boxFrom.X, _boxTo));
+                var accent = Res("B.Accent", Brushes.DeepSkyBlue) as SolidColorBrush;
+                var fill = new SolidColorBrush(Color.FromArgb(0x30, accent?.Color.R ?? 0, accent?.Color.G ?? 0xBF, accent?.Color.B ?? 0xFF));
+                dc.DrawRectangle(fill, new Pen(accent ?? Brushes.DeepSkyBlue, 1), new Rect(bx0, area.Top, Math.Max(0, bx1 - bx0), area.Height));
             }
 
             dc.Pop();

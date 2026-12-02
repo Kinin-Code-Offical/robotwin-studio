@@ -2882,10 +2882,11 @@ asamalar:
     ayrinti: Osiloskopta imleç, matematik, REF ve maske, Render'da tezgâh karşılaştırması var; FFT hiçbir grafikte yok, Render grafiklerinde yakınlaştırma ve işaret yok
     alan: Arayüz
     oncelik: P2
-    durum: kismen
+    durum: bitti
+    tarih: 2026-12-02
     dis: '14.14'
-    kanit: Studio/RobotWin.Studio/Simulation/ScopePanel.cs:210-212; Analysis/LinePlot.cs:49-50
-    not: '0.11''den taşındı (2 Aralık): osiloskopta imleç, matematik, REF ve maske var; kalan FFT ve Render grafiklerinde yakınlaştırma ve işaret. 2 Aralık: Render grafiklerinde A/B ölçme imleçleri, olay işaretleri ve FFT zaten var (bcec975f). Osiloskobun matematiğine FFT eklendi: dBV/dBA, Hann penceresi, FFT aralığı (tam, ÷10, ÷100, ÷1000; otomatik ölçek en güçlü çizgiye göre), pencereye göre düzeltilmiş tepe frekansı ve seviyesi (Grandke; iki kutu arasındaki 1 kHz, 2 V sinüs 2,15 değil 3,0 dBV), çözünürlük, imleçler Hz ve dB okuyor (ScopeMath.Spectrum, ScopeMathTests). Kalan: Render grafiklerinde yakınlaştırma.'
+    kanit: Studio/RobotWin.Studio/Simulation/ScopePanel.cs; Analysis/LinePlot.cs; Analysis/PlotZoom.cs; Instruments/ScopeMath.cs; ScopeMathTests; PlotZoomTests; 08-olcu-aletleri.md; 07-dunya.md (Grafikler)
+    not: '0.11''den taşındı (2 Aralık): osiloskopta imleç, matematik, REF ve maske var; kalan FFT ve Render grafiklerinde yakınlaştırma ve işaret. 2 Aralık: Render grafiklerinde A/B ölçme imleçleri, olay işaretleri ve FFT zaten var (bcec975f). Osiloskobun matematiğine FFT eklendi: dBV/dBA, Hann penceresi, FFT aralığı (tam, ÷10, ÷100, ÷1000; otomatik ölçek en güçlü çizgiye göre), pencereye göre düzeltilmiş tepe frekansı ve seviyesi (Grandke; iki kutu arasındaki 1 kHz, 2 V sinüs 2,15 değil 3,0 dBV), çözünürlük, imleçler Hz ve dB okuyor (ScopeMath.Spectrum, ScopeMathTests). Render grafiklerinde yakınlaştırma da: Ctrl+tekerlek imlecin çevresinde, Ctrl+sürükle aralığa, orta tuş kaydırır, çift tık tümü; y ekseni görünene göre (Analysis/PlotZoom.cs, PlotZoomTests). Kalan iş kalmadı.'
   - id: d16-9
     baslik: Git ile uyumlu proje farkı karşılaştırması
     ayrinti: Dosyalar ZIP, git'te ikili görünüyor; fark görünümü yok. Önceki sürümü geri yükleme ve varyant karşılaştırması var
