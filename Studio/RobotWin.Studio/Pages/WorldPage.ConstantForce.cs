@@ -27,7 +27,6 @@ namespace RobotWin.Studio.Pages
             Inspector.Children.Add(LocalAxes(o, WorldPhysics.ConstantForceLocalKey, "Kuvvet parçanın kendi eksenlerinde", "İşaretliyse kuvvet parçanın eksenlerindedir ve parça dönünce onunla döner."));
             VectorParam(o, WorldPhysics.ConstantTorqueKey, "Tork (N·m) X · Y · Z", "Tork değişti");
             Inspector.Children.Add(LocalAxes(o, WorldPhysics.ConstantTorqueLocalKey, "Tork parçanın kendi eksenlerinde", "İşaretliyse tork parçanın eksenlerindedir."));
-            Inspector.Children.Add(Note("Her fizik adımında kütle merkezine etkir: F = m·a ile hızlanır, yerçekimi ve sürükleme de işler. Z yukarıdır; kendi eksenlerinde bir roketin itkisi gibi burnuyla döner."));
         }
 
         private void VectorParam(WorldObject o, string key, string label, string undo)

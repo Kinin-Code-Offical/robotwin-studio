@@ -1398,31 +1398,8 @@ namespace RobotWin.Studio.Pages
         {
             Inspector.Children.Add(new TextBlock { Text = world.Title, FontSize = TitleSize, Margin = new Thickness(0, 0, 0, 4), TextWrapping = TextWrapping.Wrap });
             Inspector.Children.Add(Note($"{world.Objects.Count} nesne · {world.Designs.Count} kart tasarımı · {world.Cables.Count} kablo · {world.Joints.Count} mekanik bağlantı"));
-            if (world.IsAssembly)
-            {
-                // [assembly] What Montaj is for, in the order it is done.
-                Inspector.Children.Add(Caption("Montaj nasıl yapılır"));
-                Inspector.Children.Add(Note("Montaj, robotun bütün parçalarının bir araya geldiği yerdir: projelerin kartları ve parçaları ile Parça sayfasında modellediğiniz gövde, braket ve tekerlekler. Projeyle birlikte kaydedilir; açılınca devre, PCB ve kod değişiklikleri buraya gelir."));
-                Inspector.Children.Add(Note("1. Projelerin kartları, motorları, pilleri ve sensörleri gerçek 3B parçalar olarak kablolarıyla kuruldu (araç projeleri şase ve tekerlekleriyle)."));
-                Inspector.Children.Add(Note("2. Gövde ve braketleri Parça sayfasında modelleyin, 'Montaja gönder' deyin: her parça ayrı bir gövde olarak gelir. Değiştirip yeniden gönderince yerinde güncellenir."));
-                Inspector.Children.Add(Note("3. Bağla aracı (B): bir parçayı seçin, takılacağı yere tıklayın (başka bir parça, servo kolu, motor mili). Sağ tık menüsünde menteşe gibi hareketli bağlantılar var."));
-                Inspector.Children.Add(Note("4. Kablo aracı (K) ile kendi kablolarınızı çekin; projelerin kabloları devreyi izler."));
-                Inspector.Children.Add(Note("5. Çalıştırın: kartların yazılımı, devre ve mekanik birlikte, gerçek fizikle çalışır."));
-                var go = new WrapPanel { Margin = new Thickness(0, 4, 0, 8) };
-                go.Children.Add(Action("Parça sayfasına git", () => (Window.GetWindow(this) as MainWindow)?.Navigate("model")));
-                go.Children.Add(Action("Devre'ye git", () => (Window.GetWindow(this) as MainWindow)?.Navigate("schematic")));
-                Inspector.Children.Add(go);
-                MontajSources(world);   // [assembly] which projects, how; the environment to try it in
-            }
-            else
-            {
-                Inspector.Children.Add(Caption("Nasıl kullanılır"));
-            Inspector.Children.Add(Note("1. Soldaki paletten kartlarınızı, parçaları (servo, motor, pil, sensör, ekran…), mekanik gövdeleri veya kendi 3D modelinizi ekleyin."));
-            Inspector.Children.Add(Note("2. Nesneleri sürükleyerek yerleştirin; Shift ile yükseltin, R ile döndürün."));
-            Inspector.Children.Add(Note("3. Kablo aracı (K) ile iki pine tıklayın: kablolar gerçek bakır direnci taşır, aşırı akımda ısınıp yanar."));
-            Inspector.Children.Add(Note("4. Bağla aracı (B) ile bir nesneyi servo koluna, motor miline veya başka bir gövdeye takın."));
-            Inspector.Children.Add(Note("5. 'Dünyayı çalıştır': bütün kartların yazılımları, tüm devre ve hareketli parçalar birlikte çalışır."));
-            }
+            // [ui-sade] no how-to paragraphs: the guide has them, the empty states and "?" point to it
+            if (world.IsAssembly) MontajSources(world);   // [assembly] which projects, how; the environment to try it in
 
             Inspector.Children.Add(Caption("Nesneler"));
             foreach (var o in world.Objects)
@@ -1715,8 +1692,8 @@ namespace RobotWin.Studio.Pages
             var attached = world.Joints.Where(j => j.ObjectB == o.Id && j.PortB == pf.Name).Select(j => world.Find(j.ObjectA)?.Name).Where(n => n != null).ToList();
             Inspector.Children.Add(Caption(pf.Label));
             Inspector.Children.Add(Note(attached.Count == 0
-                ? $"{pf.Label} boşta. Bir kolu, tekerleği veya başka bir parçayı buraya takmak için o parçayı seçin, Bağla aracıyla bu nesneyi tıklayın."
-                : $"{pf.Label} üzerinde takılı: {string.Join(", ", attached)} — simülasyonda birlikte dönerler."));   // no suffix to fit the label ("kolu" takes "-na", "mili" "-ne")
+                ? $"{pf.Label} boşta."
+                : $"{pf.Label} üzerinde takılı: {string.Join(", ", attached)}."));   // no suffix to fit the label ("kolu" takes "-na", "mili" "-ne")
         }
 
         private void CablesSection(WorldDocument world, WorldObject o)

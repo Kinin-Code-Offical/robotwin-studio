@@ -32,7 +32,6 @@ namespace RobotWin.Studio.Pages
             {
                 TwistFields(joint);
                 SwingFields(joint, true, true);
-                Inspector.Children.Add(Note("Bağlantı noktası yerinde kalır; parça eksen çevresinde burulma sınırları arasında döner, eksenden de iki salınım açısının çizdiği elips koni içinde sapar (omuz, kalça, bir kuklanın uzuvları)."));
                 return;
             }
 
@@ -123,7 +122,6 @@ namespace RobotWin.Studio.Pages
             Inspector.Children.Add(NumberField("Dönme sönümü (N·mm·s/°)", joint.AngularDriveDamping * perDegree, v => Edit("Sürücü değişti", () => joint.AngularDriveDamping = v / perDegree), 0, 1e7, "0.###"));
             Inspector.Children.Add(Vector3Row("Hedef burulma / salınım 1 / 2 (°)", joint.TargetTwist, joint.TargetSwing1, joint.TargetSwing2,
                 (x, y, z) => Edit("Sürücü hedefi değişti", () => (joint.TargetTwist, joint.TargetSwing1, joint.TargetSwing2) = (x, y, z))));
-            Inspector.Children.Add(Note("Kilitli eksenlerde sürücü çalışmaz; yay parçayı hedefe çeker, sönüm hızla orantılı frenler."));
         }
     }
 }

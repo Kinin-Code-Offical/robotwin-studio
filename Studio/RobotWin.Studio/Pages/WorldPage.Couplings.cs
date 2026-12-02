@@ -58,7 +58,6 @@ namespace RobotWin.Studio.Pages
                 {
                     Size("Kalkış (mm)", true, 0.1, 500, "0.##");
                     Size("Tepe sayısı (tur başına)", false, 1, 12, "0");
-                    Inspector.Children.Add(Note("İtici, mil döndükçe L/2·(1 − cos nθ) kadar kalkar: eksantrikte tek tepe. Kanallı kam gibi iki yönde de sürer; itici kızağın üstündedir."));
                 }
                 else if (linear) Size(c.Kind == WorldCoupling.Gear ? "Pinyon çapı (mm)" : "Kasnak çapı (mm)", true, 1, 1000, "0.##");
                 else if (c.Kind == WorldCoupling.Gear)
@@ -215,7 +214,6 @@ namespace RobotWin.Studio.Pages
                 Edit("Yay değişti", () => joint.SpringRest = hinge ? v : v / 1000), -1e6, 1e6, "0.#"));
             Inspector.Children.Add(NumberField(hinge ? "Sönüm (N·mm·s/°)" : "Sönüm (N·s/m)", hinge ? j.SpringDamping * perDegree : j.SpringDamping, v =>
                 Edit("Yay değişti", () => joint.SpringDamping = hinge ? v / perDegree : v), 0, 1e7, "0.###"));
-            Inspector.Children.Add(Note("Motor olsa da olmasa da eklemi serbest konumuna çeker; sönüm hızla orantılı bir frendir (amortisör, gaz yay, kapı kapatıcı)."));
         }
 
         /// <summary>[bearing] The joint's bearing: its kind, a hinge's bore, and what it loses under load (Sandbox/Bearings.cs).</summary>

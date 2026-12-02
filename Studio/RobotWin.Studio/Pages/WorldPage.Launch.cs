@@ -74,7 +74,6 @@ namespace RobotWin.Studio.Pages
                 Inspector.Children.Add(Labeled(closed == null ? "Durum: simülasyon durmuş" : $"Durum: {(closed == true ? "kapalı (akım geçiyor)" : "açık")}", toggle));
                 Inspector.Children.Add(Field(o, "close.at", "Kendiliğinden kapanır (s, geri sayım)", ""));
                 Inspector.Children.Add(Field(o, "open.at", "Kendiliğinden açılır (s)", ""));
-                Inspector.Children.Add(Note("Bir fırlatma kontrolcüsünde olduğu gibi: anahtar kapanınca devre e-kibriti ateşler. Elle değiştirdiğiniz anahtar o çalışma boyunca öyle kalır."));
                 return;
             }
 
@@ -91,7 +90,6 @@ namespace RobotWin.Studio.Pages
             {
                 Inspector.Children.Add(Field(o, "parachute.deploy", "Açılma zamanı (s, boş = tepe noktasında)", ""));
                 Inspector.Children.Add(Field(o, "parachute.cd", "Sürükleme katsayısı (boş = 0.75, düz dairesel)", ""));
-                Inspector.Children.Add(Note("Altimetre tırmanmanın bittiğini görünce paraşüt atılır; ipler gerilince kanopi Knacke'nin dolma süresiyle (t = 8·D/v) açılır ve sürüklemesi gövdenin üstüne bağlanır. Açılma şoku ve sallanma fizikten çıkar."));
             }
         }
     }

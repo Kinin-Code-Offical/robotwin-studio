@@ -11216,7 +11216,8 @@
   "eklem yük taşıyor": "joints carrying load",
   "koşunun en büyük eklem kuvveti": "the run's largest joint force",
   "en yüklü": "most loaded",
-  "Kuvvet akışı: yükün eklemlerden geçişi; çubuğun kalınlığı ve rengi eklemin taşıdığı kuvvet": "Force flow: how the load goes through the joints; a bar's thickness and colour are the force its joint carries"
+  "Kuvvet akışı: yükün eklemlerden geçişi; çubuğun kalınlığı ve rengi eklemin taşıdığı kuvvet": "Force flow: how the load goes through the joints; a bar's thickness and colour are the force its joint carries",
+  "Kısayollar · F1": "Shortcuts · F1"
  },
  "patterns": {
   "'{…}' çalışma alanı silindi": "Workspace '{0}' deleted",
@@ -15283,6 +15284,10 @@
   "{…} T-bağlantı onarıldı": "{0} T-junctions mended",
   "{…} delik dolduruldu": "{0} holes filled",
   "{…} ters yüz çevrildi": "{0} inside-out faces turned",
-  "kalan: {…} açık kenar, {…} çok yüzlü kenar (kapalı katı değil)": "left: {0} open edges, {1} edges shared by more than two faces (not a closed solid)"
+  "kalan: {…} açık kenar, {…} çok yüzlü kenar (kapalı katı değil)": "left: {0} open edges, {1} edges shared by more than two faces (not a closed solid)",
+  "{…} boşta.": "{0} is free.",
+  "{…} üzerinde takılı: {…}.": "On the {0}: {1}.",
+  "+{…} nesne daha seçili": "+{0} more objects selected",
+  "Çokgen kenar: {…} köşe, {…}×{…} mm": "Polygon outline: {0} corners, {1}×{2} mm"
  }
 }

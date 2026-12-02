@@ -86,7 +86,7 @@ namespace RobotWin.Studio.Pages
             int n = Scene.SelectedAll.Count;
             if (n > 1)
             {
-                Inspector.Children.Add(Note($"+{n - 1} nesne daha seçili (Ctrl+tık ile ekleyin ya da çıkarın): tutamaçla taşıma ve döndürme, kopyala, kes, çoğalt ve sil hepsine uygulanır; aşağıdaki kartlar etkin olanınkidir."));
+                Inspector.Children.Add(Note($"+{n - 1} nesne daha seçili"));
                 MultiEditCard();
             }
         }

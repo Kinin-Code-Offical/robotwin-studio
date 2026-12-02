@@ -200,11 +200,9 @@ namespace RobotWin.Studio.Pages
             }
             else if (s.Kind == ReadyPartKind.MecanumWheel)
             {
-                Inspector.Children.Add(Note("Makaralar yalnızca kendi eksenleri boyunca iter: A ve B tekerlekler çapraz takılınca araç yana kayabilir ve yerinde dönebilir."));
             }
             else if (s.Kind == ReadyPartKind.OmniWheel)
             {
-                Inspector.Children.Add(Note("Makaralar dik: tekerlek dönüş yönünde iter, ekseni boyunca serbestçe kayar."));
             }
 
             if (!s.MountsOnShaft) return;

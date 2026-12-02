@@ -52,7 +52,6 @@ namespace RobotWin.Studio.Pages
             EnclosurePanel.Children.Add(expander);
             var panel = fields;
 
-            panel.Children.Add(Caption("İç ölçüler: uzunluk kartın X'i, genişlik Y'si boyunca, yükseklik tabandan kapağa. Kartın sol üst köşesi kutunun iç sol ve üst duvarlarından bu kadar içeride.", 0));
             void Field(string label, double value, Action<double> set, string what, double min = 0, double max = 2000) =>
                 panel.Children.Add(Row(label, Number(value, v => { Edit($"Kutu: {what} {Fmt(v)} mm", () => set(v)); RunDrcNow(); }, min, max, true), 80));
             Field("İç uzunluk (mm)", box.InnerLength, v => box.InnerLength = v, "iç uzunluk", 1);
@@ -65,7 +64,6 @@ namespace RobotWin.Studio.Pages
             Field("Pay (mm)", box.Margin, v => box.Margin = v, "pay");
 
             panel.Children.Add(Overline("Duvardaki açıklıklar", 10));
-            panel.Children.Add(Caption("Bir konnektör duvardan dışarı çıkacaksa (USB, DC jakı) oradaki açıklığı girin: gövdesi açıklığın içinde kalan parça duvara girmiş sayılmaz.", 0));
             foreach (var o in box.Openings.ToList())
             {
                 var opening = o;

@@ -91,6 +91,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **The panels show no how-to paragraphs:** the Assembly and World inspectors' step lists, the circuit and part pages' shortcut lists (now one Shortcuts · F1 link), the tolerance mode's paragraph (now its tooltip; no seed in nominal mode) and 45 other explaining sentences in the inspectors, the PCB panels and the code libraries are gone; values, states, warnings and empty states stay, explanations are in the guide and the panels' "?".
 - The Part page's Add panel and Library show their hover preview in the app's shared hover card, as the scene tree, the part list and the project explorer do.
 - **The performance baseline is measured again after the physics speed-ups** (flat contact patches built once per substep, continuous collision checks counting only what a body can reach): CI now warns against today's times, not the slower ones before them.
 - **The Part page's library is an Add panel:** the page opens on a wide view without the library column; the toolbar's + and Shift+A open the Add panel over the view with every shape, profile solid and robot part as compact rows (a small picture, the name, the material) in groups that start closed, a search that opens what it finds, a preview with the large picture and what the part is after the pointer rests on a row, and reference geometry and import at its foot. The robot parts are sorted into Bodies and plates, Brackets and fasteners, Motion and Power.

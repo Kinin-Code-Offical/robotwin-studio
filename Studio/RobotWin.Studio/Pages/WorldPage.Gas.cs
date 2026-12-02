@@ -106,7 +106,6 @@ namespace RobotWin.Studio.Pages
                 Inspector.Children.Add(Choice(o, "igniter", "Ateşleme (e-kibrit)", matches, string.Empty));
                 Inspector.Children.Add(Field(o, "igniter.charge", "Ateşleyici barutu (g, e-match başına ek)", "0.5"));
                 Inspector.Children.Add(Field(o, "igniter.time", "Ateşleyici yanma süresi (ms)", "20"));
-                Inspector.Children.Add(Note("E-match (elektrikli ateşleyici) motora mekanik olarak bağlıysa, devreden ateşlendiği an ateşleyici yanar. Yakıt hemen yanmaz: ateşleyicinin sıcak gazı yüzeyi ısıtır, yüzey tutuşma sıcaklığına (KNSB ≈ 317 °C) çıkan bölge yanar ve alev lüleye doğru yayılır. Yalnız e-match başı (≈ 0.03 g) şekerli yakıtı genellikle tutuşturamaz."));
             }
 
             // What the wall can hold: thin-wall hoop stress at the material's strength.

@@ -454,7 +454,6 @@ namespace RobotWin.Studio.Pages
             var body = new StackPanel();
             string title = parts.Count == 1 ? $"{parts[0].RefDes} · {(parts[0].PresetId != null ? W.Library.FindPreset(parts[0].PresetId!)?.Name : null) ?? defs[0]!.Name}"
                                             : $"{parts.Count} parça: " + string.Join(", ", parts.Select(p => p.RefDes).OrderBy(r => r, Annotator.NaturalComparer).Take(8)) + (parts.Count > 8 ? "…" : string.Empty);
-            if (parts.Count > 1) body.Children.Add(Caption("Boş bırakılan alanlar (farklı değerler) değiştirilmez; doldurduğunuz alan tüm seçili parçalara uygulanır."));
 
             TextBox? refBox = null;
             if (parts.Count == 1)
@@ -564,7 +563,6 @@ namespace RobotWin.Studio.Pages
                 }
             }
 
-            Inspector.Children.Add(Hint("M taşı · G sürükle · R/Shift+R döndür · X/Y aynala · Ctrl+D çoğalt · oklar kaydır · Del sil. Tüm kısayollar: F1."));
         }
 
         // ================================================================ footprint chooser
@@ -940,7 +938,6 @@ namespace RobotWin.Studio.Pages
             }
 
             var body = new StackPanel();
-            body.Children.Add(Caption("Parçaları sayfadaki konumlarına göre R1, R2, C1… şeklinde numaralandırır. PCB ve montajdaki tanımlayıcılar da güncellenir."));
             var rows = new RadioButton { Content = "Satır satır (yukarıdan aşağı, soldan sağa)", IsChecked = true, GroupName = "order", Foreground = Res<Brush>("B.Text"), Margin = new Thickness(0, 4, 0, 4) };
             var cols = new RadioButton { Content = "Sütun sütun (soldan sağa, yukarıdan aşağı)", GroupName = "order", Foreground = Res<Brush>("B.Text"), Margin = new Thickness(0, 0, 0, 10) };
             var onlyNew = new RadioButton { Content = "Yalnızca numarasız (R?) ve çakışanlar", IsChecked = true, GroupName = "scope", Foreground = Res<Brush>("B.Text"), Margin = new Thickness(0, 0, 0, 4) };

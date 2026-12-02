@@ -469,7 +469,6 @@ namespace RobotWin.Studio.Pages
                     Inspector.Children.Add(Action("Eğime hizala", () => Edit($"{o.Name} eğime hizalandı", () => WorldBuilding.PlaceOnGround(world, o, true))));
             }
 
-            Inspector.Children.Add(Note("Seçili nesnede: renkli oklar taşır (Ctrl+ok: o eksende ölçekler), sarı halka döndürür."));
         }
 
         /// <summary>Delete hook: locked objects are kept.</summary>

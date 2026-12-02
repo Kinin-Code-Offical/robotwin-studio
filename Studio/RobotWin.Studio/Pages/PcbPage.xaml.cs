@@ -1929,7 +1929,7 @@ namespace RobotWin.Studio.Pages
             }
             else
             {
-                BoardPanel.Children.Add(Caption($"Çokgen kenar: {board.Outline.Count} köşe, {board.Width:0.##}×{board.Height:0.##} mm. Kenara tıklayıp köşeleri sürükleyin.", 2));
+                BoardPanel.Children.Add(Caption($"Çokgen kenar: {board.Outline.Count} köşe, {board.Width:0.##}×{board.Height:0.##} mm", 2));
                 BoardPanel.Children.Add(Row("Tüm köşe yarıçapları (mm)", Number(board.Outline.Max(p => p.Radius), v => Edit("Kenar köşe yarıçapı değişti", () => board.Outline.ForEach(p => p.Radius = v)), 0, 50, true)));
                 BoardPanel.Children.Add(Buttons(Button("Dikdörtgene dön", (_, _) => Edit("Dikdörtgen kart kenarı", () => board.Outline.Clear()))));
             }

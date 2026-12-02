@@ -281,7 +281,6 @@ namespace RobotWin.Studio.Pages
                 case "fan":
                     sp.Children.Add(Dir("Üfleme yönü"));
                     sp.Children.Add(NumberField("Çıkış hızı (m/s)", f.Strength, v => SdkEdit("Fan hızı değişti", () => f.Strength = v), -100, 100, "0.##"));
-                    sp.Children.Add(Note("Hava ~6 çap sonra serbest jet gibi yavaşlar; nesneleri sürüklemeyle iter, pervanelerin giriş havasını değiştirir."));
                     break;
                 case "conveyor":
                     sp.Children.Add(Dir("Bant yönü"));
@@ -291,7 +290,6 @@ namespace RobotWin.Studio.Pages
                 case "expression":
                     sp.Children.Add(ExpressionBox(f.Expression, src => ExpressionCheck.ForField(src, f.Parameters), src => SdkEdit("İfade değişti", () => f.Expression = src),
                         "Her nesne için: F.x, F.y, F.z (N) · T.x… (N·m) · FL.x… (gövde ekseninde). Rüzgâr: wind.x, wind.y, wind.z (m/s). Değişkenler: t, x, y, z, vx, vy, vz, m, g, air.x … "));
-                    sp.Children.Add(Note("Örnek: wind.x = 3*sin(t)  ·  F.z = -0.5*m*g*(z > 1)"));
                     break;
                 case "plugin":
                     var info = f.PluginType != null ? PluginHost.Shared.Registry.Find(f.PluginType) : null;
@@ -479,7 +477,6 @@ namespace RobotWin.Studio.Pages
                     });
                 };
                 sp.Children.Add(Labeled("Sabitler", pars));
-                sp.Children.Add(Note("Ör.: F.z = m*g*0.5 (ağırlığın yarısını taşı) · FL.x = 0.2*(t > 1) · T.z = -0.01*wz"));
             }
             else if (info != null)
             {

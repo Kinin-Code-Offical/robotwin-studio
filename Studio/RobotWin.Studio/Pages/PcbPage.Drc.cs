@@ -282,7 +282,6 @@ namespace RobotWin.Studio.Pages
         {
             var panel = DrcRulesPanel;
             panel.Children.Clear();
-            panel.Children.Add(Caption("Bir kural hata, uyarı ya da hiç denetlenmeyen olabilir; ayar kartla birlikte kaydedilir. Son çalıştırmadaki işaret sayısı adın yanında.", 0));
             var counts = _raw.GroupBy(v => v.Rule).ToDictionary(g => g.Key, g => g.Count());
             foreach (var group in DrcRuleCatalog.Groups)
             {

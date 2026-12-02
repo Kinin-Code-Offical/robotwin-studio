@@ -78,7 +78,6 @@ namespace RobotWin.Studio.Pages
                 }
             }
 
-            Inspector.Children.Add(Hint("Simülasyon sürerken saniyede birkaç kez yenilenir. Çubuk: sınıra ne kadar yakın (yeşil rahat, sarı sınıra yakın, kırmızı sınırın üstünde)."));
             RefreshLive();
 
             double Node(int node) => node <= 0 || sim.Simulator == null ? 0 : sim.Simulator.NodeVoltage(node);

@@ -1138,7 +1138,6 @@ namespace RobotWin.Studio.Pages
             Section("Gerçek değer");
             if (draws.Count == 0)
             {
-                Inspector.Children.Add(Hint("Simülasyon nominal değerlerle çalışıyor. Projenin 'Tolerans' ayarını 'Gerçekçi' yaparak bu parçanın üretim toleransından çekilen gerçek değerini kullanın."));
                 return;
             }
 
@@ -1167,7 +1166,6 @@ namespace RobotWin.Studio.Pages
                 });
             }
 
-            Inspector.Children.Add(Hint($"Tohum {settings?.Seed ?? 1}: aynı tohum her zaman aynı kartı üretir."));
         }
 
         private void SetParameter(SchematicPart part, string key, string value)
@@ -1214,26 +1212,8 @@ namespace RobotWin.Studio.Pages
                 }
             }
 
-            Section("Kısayollar");
-            // [keys] the editor's own keys as they are set now (Ayarlar → Klavye kısayolları can move them)
-            static string K(params string[] ids) => string.Join(" · ", ids.Select(id => Shell.Shortcuts.All.FirstOrDefault(c => c.Id == "devre." + id)?.Keys ?? "?").Select(k => k.Length == 0 ? "—" : k.Split(',')[0].Trim()));
-            foreach (var (key, what) in new[]
-            {
-                (K("parca", "guc"), "Parça · güç sembolü ekle"), (K("kablo", "etiket", "nc"), "Kablo · etiket · NC"), (K("tasi", "surukle"), "Taşı · sürükle"),
-                (K("dondur", "aynala-x", "aynala-y"), "Döndür · aynala"), (K("ozellik", "deger"), "Özellikler · değer"), ("Ctrl+C/V", "Kopyala / yapıştır"),
-                ("Ctrl+D", "Çoğalt"), ("Ctrl+F", "Bul / değiştir"), (K("hat"), "Hattı vurgula"), ("Ctrl+Z / Y", "Geri al / Yinele"),
-                (K("sigdir") + " · Home", "Sığdır"), ("F5", "Simülasyon"), ("F1 · ?", "Tüm kısayollar")
-            })
-            {
-                var row = new Grid { Margin = new Thickness(0, 0, 0, 4) };
-                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(92) });
-                row.ColumnDefinitions.Add(new ColumnDefinition());
-                row.Children.Add(new TextBlock { Text = key, FontFamily = (FontFamily)FindResource("F.Mono"), FontSize = 12, Foreground = (Brush)FindResource("B.TextMuted") });
-                var t = new TextBlock { Text = what, Style = (Style)FindResource("Text.Body") };
-                Grid.SetColumn(t, 1);
-                row.Children.Add(t);
-                Inspector.Children.Add(row);
-            }
+            // [ui-sade] the keys are in the shortcut sheet (F1), not listed here for every empty selection
+            Inspector.Children.Add(ShortcutLink());
         }
             // ================================================================ simulation settings: tolerances
 
@@ -1242,7 +1222,7 @@ namespace RobotWin.Studio.Pages
             Section("Simülasyon: parça toleransı");
             var settings = W.Schematic.Tolerances ?? new ToleranceSettings();
             bool locked = W.Simulation.IsActive;
-            var mode = new ComboBox { IsEnabled = !locked, Margin = new Thickness(0, 0, 0, 7) };
+            var mode = new ComboBox { IsEnabled = !locked, Margin = new Thickness(0, 0, 0, 7), ToolTip = ToleranceTip(settings.Mode) };
             mode.Items.Add("Nominal (ideal değerler)");
             mode.Items.Add("Gerçekçi (sabit tohum)");
             mode.Items.Add("Monte Carlo (N koşu)");
@@ -1250,6 +1230,7 @@ namespace RobotWin.Studio.Pages
             mode.SelectionChanged += (_, _) => SetTolerances(s => s.Mode = (ToleranceMode)mode.SelectedIndex);
             Inspector.Children.Add(mode);
 
+            if (settings.Mode == ToleranceMode.Nominal) return;   // [ui-sade] a seed only matters when values are drawn
             var row = new Grid { Margin = new Thickness(0, 0, 0, 7) };
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(70) });
@@ -1268,12 +1249,22 @@ namespace RobotWin.Studio.Pages
             dice.Click += (_, _) => SetTolerances(s => s.Seed = new Random().Next(1, 100000));
             row.Children.Add(dice);
             Inspector.Children.Add(row);
-            Inspector.Children.Add(Hint(settings.Mode switch
-            {
-                ToleranceMode.Realistic => "Her parça toleransı içinde (direnç ±%5, seramik ±%10, elektrolitik −20/+80 %, hFE, LED Vf...) sabit bir gerçek değer alır. Seramiklerde sıcaklık etkisi de eklenir.",
-                ToleranceMode.MonteCarlo => "Etkileşimli simülasyon tohum 0 kartıyla çalışır; dağılımı görmek için alttaki 'Monte Carlo' sekmesini kullanın.",
-                _ => "Tüm parçalar tam etiket değerinde. Gerçek devrelerde hiçbir parça tam nominal değildir."
-            }));
+        }
+
+        /// <summary>[ui-sade] What a tolerance mode does, on the mode's box (it was a paragraph under it).</summary>
+        private static string ToleranceTip(ToleranceMode mode) => Shell.Lang.T(mode switch
+        {
+            ToleranceMode.Realistic => "Her parça toleransı içinde (direnç ±%5, seramik ±%10, elektrolitik −20/+80 %, hFE, LED Vf...) sabit bir gerçek değer alır. Seramiklerde sıcaklık etkisi de eklenir.",
+            ToleranceMode.MonteCarlo => "Etkileşimli simülasyon tohum 0 kartıyla çalışır; dağılımı görmek için alttaki 'Monte Carlo' sekmesini kullanın.",
+            _ => "Tüm parçalar tam etiket değerinde. Gerçek devrelerde hiçbir parça tam nominal değildir."
+        });
+
+        /// <summary>[ui-sade] One quiet link to the shortcut sheet, where a list of keys stood.</summary>
+        private FrameworkElement ShortcutLink()
+        {
+            var b = new Button { Content = Shell.Lang.T("Kısayollar · F1"), Style = (Style)FindResource("Btn.Ghost"), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 14, 0, 0), Padding = new Thickness(6, 2, 6, 2) };
+            b.Click += (_, _) => (Window.GetWindow(this) as MainWindow)?.ShowHelp("shortcuts");
+            return b;
         }
 
         private void SetTolerances(Action<ToleranceSettings> change)
@@ -1403,7 +1394,6 @@ namespace RobotWin.Studio.Pages
             }
             else
             {
-                MeterPanel.Children.Add(Hint($"{sim.MeterPart}, şemadaki bağlantılarıyla ölçer: VΩ–COM gerilim/direnç, mA veya A–COM devreye seri akım. Fonksiyonu multimetrenin döner anahtarından seçin."));
             }
 
             var spec = new TextBlock { Style = (Style)FindResource("Text.Caption"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 0), MaxWidth = 520, HorizontalAlignment = HorizontalAlignment.Left };

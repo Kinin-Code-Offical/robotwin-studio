@@ -138,7 +138,6 @@ namespace RobotWin.Studio.Pages
             Inspector.Children.Add(Caption("Bu parçanın gerçek değerleri"));
             if (circuit == null)
             {
-                Inspector.Children.Add(Note("Klon parça: kilitlenme / hareket akımı ±%35–40, hız ±%20 sapar. Değerler simülasyon başlayınca görünür."));
                 return;
             }
 
@@ -150,7 +149,6 @@ namespace RobotWin.Studio.Pages
                     Inspector.Children.Add(Note($"{d.Label}: {SiValue.Format(d.Actual, d.Unit)}  (datasheet {SiValue.Format(d.Nominal, d.Unit)}, {d.DeviationPercent:+0;-0} %, {d.Note})"));
             }
 
-            Inspector.Children.Add(Note("Yan sanayi parçaların sargısı ve sürücü çipi farklıdır; aynı modelin iki klonu bile birbirinden farklı akım çeker. Güç kaynağını seçerken tezgâhta ölçerek doğrulayın."));
         }
 
         // ================================================================ history
@@ -453,7 +451,6 @@ namespace RobotWin.Studio.Pages
             }
 
             CableTable.Children.Add(grid);
-            CableTable.Children.Add(Note("Satıra ya da sahnedeki kabloya tıklayınca sağda ölçümü, değişimi ve olası nedeni görünür. Geçmeli (jumper) uçlar fiş başına ≈25 mΩ temas direnci ekler; PCB'de bakır yolla yapılan bağlantılarda bu yoktur."));
         }
     }
 }

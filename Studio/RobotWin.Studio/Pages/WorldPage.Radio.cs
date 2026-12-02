@@ -272,7 +272,6 @@ namespace RobotWin.Studio.Pages
                     Edit(now ? "USB takıldı" : "USB çıkarıldı", () => o.Parameters["plugged"] = now ? "true" : "false");
                 }
             }, "Takılıyken kart USB'den 5 V alır ve seri monitöre bağlanır; çıkarınca ikisi de kesilir (simülasyon sırasında da).", primary: true));
-            Inspector.Children.Add(Note("USB kablosu takılan kartlarda 'USB bağlı' parametresi yerine kablo geçerlidir. Kablosu olmayan kartlar eski davranışı korur (USB'den beslenmiş sayılır)."));
         }
 
         private bool IsUsbBoard(WorldDocument world, WorldObject b)
@@ -304,7 +303,6 @@ namespace RobotWin.Studio.Pages
             }
 
             Inspector.Children.Add(grid);
-            Inspector.Children.Add(Note("Kumandanın ön ucu nesnenin +X yönüdür; TSOP38238 alıcısının merceği de +X'e bakar. Arada engel olmamalı, açı ±30°'yi aşmamalı."));
         }
 
         private void Esp32RadioSection(WorldObject o)
@@ -409,7 +407,6 @@ namespace RobotWin.Studio.Pages
             var radio = _session.Radio;
             if (radio == null)
             {
-                RfTable.Children.Add(Note("Simülasyon çalışırken burada dünyadaki bütün radyolar (ESP32 Wi-Fi/BLE, kumandalar, modemler, beacon'lar), RSSI, kanal ve paket/s görünür."));
                 return;
             }
 

@@ -24,7 +24,6 @@ namespace RobotWin.Studio.Pages
             void Remove() => o.Parameters.Remove(key);
             if (OffCard(o, key, "Tetik bölgesi", "Tetik bölgesi kaldırıldı", Remove)) return;
             Inspector.Children.Add(FeatureHeader("Tetik bölgesi", "Tetik bölgesi kaldırıldı", Remove, toggle: key));
-            Inspector.Children.Add(Note("Hiçbir şey ona çarpmaz, içinden geçer; giren ve çıkan parçalar olaylara yazılır. Bir parçaya sabitlenirse onunla gider (tutucunun erişimi, bandın ucu)."));
             _triggerLive = new TextBlock { TextWrapping = System.Windows.TextWrapping.Wrap, Margin = new System.Windows.Thickness(0, 2, 0, 6) };
             _triggerLive.SetResourceReference(StyleProperty, "Text.Caption");
             _triggerLiveId = o.Id;

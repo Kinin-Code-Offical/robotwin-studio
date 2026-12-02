@@ -16,7 +16,6 @@ namespace RobotWin.Studio.Pages
             var stack = Board.CopperLayers();
             if (stack.Count < 2) return;
             LayersPanel.Children.Add(Overline("Katman çifti (V)"));
-            LayersPanel.Children.Add(Caption("Yol çizerken V via koyup çiftin öbür katmanına geçer; çizmiyorken etkin katmanı değiştirir.", 0));
             var (a, b) = Canvas.LayerPair;
             var grid = new System.Windows.Controls.Grid { Margin = new System.Windows.Thickness(0, 4, 0, 6) };
             grid.ColumnDefinitions.Add(new System.Windows.Controls.ColumnDefinition());

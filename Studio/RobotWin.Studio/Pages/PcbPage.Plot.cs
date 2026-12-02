@@ -31,7 +31,6 @@ namespace RobotWin.Studio.Pages
                 chosen = new HashSet<string>(layers.Where(l => l.Kind is PlotLayerKind.Copper or PlotLayerKind.Silkscreen or PlotLayerKind.Edge).Select(l => l.Id), StringComparer.OrdinalIgnoreCase);
 
             var panel = new StackPanel();
-            panel.Children.Add(Caption("Her katman Gerber'deki çiziminin aynısıyla, 1:1 ölçekte çizilir: yazıcıdan basmak, toner transferi, belgeye eklemek ya da incelemek için.", 0));
 
             panel.Children.Add(Overline("Biçim", 12));
             var formats = new[] { ("pdf", "PDF: her katman bir sayfa"), ("svg", "SVG: her katman ayrı dosya"), ("svg1", "SVG: hepsi tek dosyada") };

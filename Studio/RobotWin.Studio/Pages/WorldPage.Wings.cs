@@ -54,7 +54,6 @@ namespace RobotWin.Studio.Pages
             Inspector.Children.Add(rod);
             if (!linked)
             {
-                Inspector.Children.Add(Note("Kapalıyken yüzey servo açısını sabit oranla (control.gain) izler; hava yükü servoya yansımaz."));
                 return;
             }
 

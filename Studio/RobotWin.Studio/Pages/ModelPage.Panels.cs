@@ -555,7 +555,6 @@ namespace RobotWin.Studio.Pages
             if (spec.Kind == PrimitiveKind.Wrap)   // [wrap] the profile laid round the cylinder
             {
                 SketchSection(spec);
-                TipCaption("Profilin X'i silindirin çevresi boyunca (+X yönünden başlayarak), Y'si ekseni boyuncadır. Kabartma (+) silindirden dışarı, oyma (−) içeri doğru bir gövdedir: Birleştir ile kabartılır, Kes ile oyulur (aynı çaptaki bir silindirin üstünde).");
             }
             if (spec.Kind == PrimitiveKind.Revolve) RevolveSection(spec);
             if (spec.Kind == PrimitiveKind.Sweep) SweepSection(spec);   // [sweep] Pages/ModelPage.Sweep.cs
@@ -568,7 +567,6 @@ namespace RobotWin.Studio.Pages
                 ShapeEditor(spec.Sketch.Outer, false);
                 Section("Üst profil");
                 ShapeEditor(spec.Sketch2.Outer, false);
-                TipCaption("İki profil aynı sayıda noktaya bölünür ve sağdan (+X) başlayarak eşlenir; Burulma üst profili döndürür.");
             }
             var conv = SmallButton("Düzenlenebilir ağa dönüştür", _ed.ConvertToMesh, "Parametreler kaybolur; nokta/kenar/yüz düzenlemesi açılır (Tab da dönüştürür)");
             conv.Margin = new Thickness(0, 6, 0, 0);
@@ -1133,7 +1131,6 @@ namespace RobotWin.Studio.Pages
             var list = doc.Parameters ?? new List<ModelParameter>();
             ModelParameters.Evaluate(doc);
             Section("Parametreler", list.Count == 0 ? null : $"{list.Count} adet");
-            if (list.Count == 0) Caption("Adlı değerler (genislik = 60, delik_x = genislik / 2 - 10). Bir ölçüye \"=genislik\" yazınca ona bağlanır ve parametreyle değişir.");
             foreach (var p in list.ToList())
             {
                 var param = p;
@@ -1242,14 +1239,12 @@ namespace RobotWin.Studio.Pages
             }
 
             ParametersSection(doc);   // [param]
-            Section("Kısayollar", "Blender uyumlu");
-            foreach (var (k, v) in new[]
-                     {
-                         ("Shift+A", "şekil / parça ekle"), ("G · R · S", "taşı · döndür · ölçekle"), ("  ardından X/Y/Z", "eksen, Shift+X düzlem"), ("  sayı + Enter", "kesin değer (mm, °)"),
-                         ("Tab", "düzenleme modu"), ("1 · 2 · 3", "nokta · kenar · yüz"), ("E · I", "çıkar · içe kaydır"), ("M · F · X", "birleştir · yüz · sil"),
-                         ("K", "bıçak / dilimle"), ("Ctrl+R", "halka kesim"), ("Ctrl+B", "pah kır (bevel)"), ("L · Alt+tık", "bağlı parça · halka seçimi"), ("Ctrl+J", "birleştir (join)"), ("Sağ tık", "Boolean ve diğer işlemler"), ("Orta tuş", "döndür, Shift ile kaydır"), ("Numpad 1/3/7", "ön / sağ / üst görünüm"),
-                         ("Numpad . · Home", "seçimi / hepsini sığdır"), ("Z · Alt+Z", "görünüm · X-ray"), ("Ctrl (sürüklerken)", "ızgara adımı"), ("Ctrl+Z", "geri al")
-                     }) Line(k, v);
+            // [ui-sade] the keys are in the shortcut sheet (F1), not listed here for every empty selection
+            var keys = SmallButton(Shell.Lang.T("Kısayollar · F1"), () => (Window.GetWindow(this) as MainWindow)?.ShowHelp("shortcuts"));
+            keys.Style = (Style)FindResource("Btn.Ghost");
+            keys.HorizontalAlignment = HorizontalAlignment.Left;
+            keys.Margin = new Thickness(0, 14, 0, 0);
+            Props.Children.Add(keys);
         }
 
         private void EditProperties()
@@ -1328,8 +1323,6 @@ namespace RobotWin.Studio.Pages
             selWrap.Children.Add(SmallButton("Büyüt  Ctrl+Num+", () => { _ed.GrowSelection(true); _vp.RefreshEditMesh(); }));
             selWrap.Children.Add(SmallButton("Küçült  Ctrl+Num−", () => { _ed.GrowSelection(false); _vp.RefreshEditMesh(); }));
             Props.Children.Add(selWrap);
-            TipCaption("Alt+tık (sürüklemeden): kenar halkasını seçer, yüz modunda yüz halkasını · Shift+Alt+tık ekler");
-            TipCaption("G/R/S seçimi taşır/döndürür/ölçekler · K bıçak · Ctrl+R halka kesim · Ctrl+B pah · Shift+tık seçime ekler · sürükleyerek kutu seçimi · X-ray (Alt+Z) arkadakileri de seçer");
             RegionsSection(o, true);   // [mesh-bolge] faces made a flexible region
         }
     }
