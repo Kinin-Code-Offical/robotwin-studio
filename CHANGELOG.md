@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **ESP-IDF programs end to end on the emulated ESP32 (d8-3, done):** a program built with ESP-IDF 5.5's defaults reaches app_main and its printf lines come out of UART0: the emulator serves the ROM's qsort (heap_init sorts with it) and runs the ROM functions it does not serve, newlib's stdio among them, as the chip's own code from the ROM ELF ESP-IDF installs (found under ~/.espressif or IDF_TOOLS_PATH, or named by RW_ESP32_ROM_ELF). CI's espidf job runs it.
+- **The emulated ESP32's registers and memory on the Code page (d8-9, done):** for an ESP32 in the hardware-compatible mode the Registers tab shows both Xtensa cores (PC, PS, SAR, window base, a0–a15) and the Memory tab its address space from the data RAM, read while the chip runs.
 - **A round body's blow is Hertz's contact, and a flexible part damps as its material does (d2-9):** a ball's impact presses and lasts as Hertz's elastic contact says from the two materials' stiffness (a 20 mm steel ball dropped 0.5 m on steel: 6.7 kN for 56 µs; rubber: 42 N for 1.3 ms), where a linear spring gave it. A flexible part rings down by its material's own loss factor (steel 0.0006, wood 0.01, plastics 0.03, rubber 0.1) instead of one 0.02 for all, on top of the flexible model's own damping (about 0.01 at a 1 ms step). Tests: HertzImpactTests, MaterialDampingTests.
 - **A fast wheel, tested (d20-15):** a spinning wheel on an axle held at one end turns round the pivot at m·g·r/(I·ω) instead of falling (0.80 rad/s at 2000 rad/s, to 4 %). A wheel spun on the spot against the floor turns the motor's work into its tread's slip heat (69.915 J for 69.916 J), which warms the tyre where it slides. Tests: FastWheelTests.
 - **STEP against an independent kernel (d10-11, done):** RealStepTests compares RobotWin's STEP with gmsh's own Open CASCADE build (tools/step/step_reference.py; CI's Windows job installs gmsh). Shapes gmsh writes (box, cylinder, sphere, a plate with a hole, a block with rounded edges) read in RobotWin with gmsh's volume and bounding box (exact on flat faces, within the mesh's deviation on curved ones: -0.40 … +0.06 %), and the seven files RobotWin writes read in gmsh as one solid each with RobotWin's volume (1e-6) and box (0.1 µm).
@@ -122,6 +124,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Validation page:** thirteen more rows come from the tests' own output (d21-1b): eleven of the stress analysis table (cantilever, tensile bar, inertia relief, the part editor's reference, three natural frequencies, the pressure-loaded cantilever) and two of heat; the runs corrected three numbers that had gone stale (σxx at L/4 +0.14 %, the part editor's reference −0.0021 mm, the first mode +0.14 %, the heated plate +0.004 %).
 - **CI:** the ESP-IDF job keeps the program it built (its ELF and merged flash image) as a run artifact for two weeks.
 - **CI:** a newer push to the same branch cancels the run still going for the older one (one concurrency group per ref), so the queue no longer piles up behind stale runs.
 - **CI:** the Linux core job may run 90 minutes while the slowest physics tests are shortened (they ran past its 45-minute limit).

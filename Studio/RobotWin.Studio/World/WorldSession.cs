@@ -943,6 +943,7 @@ namespace RobotWin.Studio.World
                 };
                 board.Log += m => AddLog(new SimLogEntry(Simulator?.Time ?? 0, where, m, AnalogEventKind.StateChange));
                 _esp.Add(board);
+                Firmware.FirmwareDebugger.RegisterChip(this, DebugKeyOf(prog), where, board, () => Time, Resume);   // [d8-9]
                 TrackBoard(board, prog);
                 SetBoardState(prog.ObjectId, "çalışıyor", "run");   // [u9]
                 AddLog(new SimLogEntry(0, where, "Yazılım çalışıyor (gerçek yonga yazılımı, RobotWin Xtensa emülatörü)", AnalogEventKind.StateChange));

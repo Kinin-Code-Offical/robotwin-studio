@@ -3297,11 +3297,11 @@ asamalar:
     ayrinti: Çizimler IDF API'lerini çağırabiliyor, emülatör ELF açıyor; idf.py/CMake projesi, app_main ve hazır ELF/bin yükleme yolu yok. Yeni gömülü yetenek.
     alan: Gömülü
     oncelik: P1
-    durum: kismen
+    durum: bitti
     tarih: 2026-12-02
     dis: '8.3'
     kanit: docs/kullanim/04-kod.md:245 (yalnız Arduino-ESP32 3.3.13 çizimi)
-    not: '2 Aralık (Tester): ESP-IDF ile derlenmiş program (app_main, Arduino''suz) ESP32 kartının firmware parametresinden ya da firmware.set''ten: projenin klasörü, project_description.json ya da .elf (Firmware/Esp32/EspIdfProject.cs); başsız koşucu, uygulamanın devre ve dünya oturumları emülatörde çalıştırıyor. CI''nin espidf işi tools/espidf/hello''yu Espressif''in kalıbında idf.py ile derleyip RealIdfTests''te koşturuyor. Kalan: CI''de ilk koşunun sonucu; RobotWin içinden idf.py ile derleme.'
+    not: '2 Aralık (Tester): ESP-IDF ile derlenmiş program (app_main, Arduino''suz) ESP32 kartının firmware parametresinden ya da firmware.set''ten (projenin klasörü, project_description.json ya da .elf; Firmware/Esp32/EspIdfProject.cs) devrede, dünyada ve başsız koşucuda emülatörde çalışıyor. ESP-IDF 5.5''in varsayılanlarıyla ROM''dan gelen newlib (qsort, stdio) için emülatör ROM''un qsort''unu karşılıyor (Esp32Soc.Sort.cs) ve karşılamadığı ROM işlevlerini ESP-IDF''in kurduğu ROM ELF''inden yonganın kendi kodu olarak çalıştırıyor (Esp32Soc.RomImage.cs). CI''nin espidf işi tools/espidf/hello''yu Espressif''in kalıbında idf.py ile derleyip RealIdfTests''te koşturuyor: app_main, printf satırları, GPIO2 100 ms''de bir. RobotWin içinden idf.py ile derleme ayrı iş.'
   - id: d8-7
     baslik: Kesme noktasında bütün simülasyonun durması
     ayrinti: Uno/Nano'da kesme noktasında devre ve dünya birlikte duruyor; ESP32, Pico ve STM32'de kesme noktası yok. Yeni gömülü yetenek (ESP32_MODLARI planı).
@@ -3325,10 +3325,10 @@ asamalar:
     ayrinti: AVR'de çekirdek ve çevre birimi yazmaçları, değişkenler, yığın var; bellek (SRAM, flash, EEPROM) görünümü ve ESP32/Pico/STM32 paneli yok. 8.7 ile.
     alan: Gömülü
     oncelik: P2
-    durum: kismen
+    durum: bitti
     dis: '8.9'
     kanit: docs/kullanim/04-kod.md:189 (Yazmaçlar sekmesi); docs/gelistirici/YOL_HARITASI.md:188
-    not: '2 Aralık (Tester): ATmega328P''nin belleği: Kod sayfasında Bellek sekmesi (SRAM yığını işaretli, flash, EEPROM; değişen baytlar renkli; Pages/CodePage.Memory.cs) ve API''de firmware.memory ile firmware.registers (Firmware/AvrMemory.cs; ApiFirmwareMemoryTests). ESP32 donanım uyumlu kipte API''den: iki çekirdeğin yazmaçları ve RAM''i (Esp32Soc.Peek: flaşa ve çevre birimlerine dokunmadan). Pico, STM32 ve ESP32''nin hızlı kipi çizimi bu bilgisayar için derlenmiş koşturuyor: bakılacak bir yongaları yok, API bunu söylüyor. Kalan: ESP32 donanım uyumlu kipin uygulamadaki paneli.'
+    not: '2 Aralık (Tester): ATmega328P''de Kod sayfasının Yazmaçlar ve Bellek sekmeleri (SRAM yığını işaretli, flash, EEPROM; değişen baytlar renkli) ve API''de firmware.registers ile firmware.memory (Firmware/AvrMemory.cs; ApiFirmwareMemoryTests). Donanım uyumlu modda ESP32: aynı sekmeler iki Xtensa çekirdeğinin yazmaçlarını ve adres alanını yonga çalışırken gösteriyor (Pages/CodePage.Registers.cs, CodePage.Memory.cs; uygulamada --fault debug-chip, ESP-IDF programıyla), API''de de aynısı. Pico, STM32 ve ESP32''nin hızlı modu çizimi bu bilgisayar için derlenmiş koşturuyor: bakılacak yongaları yok.'
   - id: d9-6
     baslik: Acil durdurma ve emniyet kilitlerinin simülasyonu
     ayrinti: Işık perdesi kolun SAFE girişini kesip emniyet duruşu yaptırıyor; acil durdurma butonu, emniyet rölesi ve kapı kilidi parçası yok (yeni parça).
@@ -3609,7 +3609,7 @@ asamalar:
     oncelik: P2
     durum: kismen
     tarih: 2026-12-02
-    not: '2 Aralık, kısmen (Tester): altyapı hazır. Test bir satırın sayılarını ValidationRecord.Row / Cells ile yazıyor (ROBOTWIN_VALIDATION_DIR), tools/scripts/validation_tables.py onları sayfanın <!--v:kimlik--> işaretli satırlarına iki dilde biçimiyle koyuyor (--write), CI''nin Windows işi testlerden sonra sayfanın başka bir şey söylediği her satırda başarısız oluyor (--check). Bağlanan 26 satır: mekanik tablosunun beş satırı, kütle oranı tablosu, boyut tablosu, uzun bekleme ve yığınlar tablosu (bir satır birden çok koşudan, sütun sütun); ilk koşu dördünde eskimiş sayı buldu (sarkacın enerjisi −%0,80 değil −%0,75; 1 mm''lik sarkaç −%0,155 değil −%0,173). Kalan: sayfanın öbür ~370 satırı, bölüm bölüm aynı yolla.'
+    not: '2 Aralık, kısmen (Tester): altyapı hazır. Test bir satırın sayılarını ValidationRecord.Row / Cells ile yazıyor (ROBOTWIN_VALIDATION_DIR), tools/scripts/validation_tables.py onları sayfanın <!--v:kimlik--> işaretli satırlarına iki dilde biçimiyle koyuyor (--write), CI''nin Windows işi testlerden sonra sayfanın başka bir şey söylediği her satırda başarısız oluyor (--check). Bağlanan 39 satır: mekanik tablosunun beş satırı, kütle oranı tablosu, boyut tablosu, uzun bekleme ve yığınlar tablosu (bir satır birden çok koşudan, sütun sütun), gerilme analizinin on bir satırı (konsol, çekme çubuğu, atalet dengesi, parça düzenleyicinin referansı, üç doğal frekans, basınçlı konsol), ısının iki satırı; koşular yedi eskimiş sayı buldu (sarkacın enerjisi −%0,80 değil −%0,75; 1 mm''lik sarkaç −%0,155 değil −%0,173; σxx(L/4) +%0,13 değil +%0,14 …). Kalan: sayfanın öbür ~355 satırı, bölüm bölüm aynı yolla.'
   - id: f-acik-su
     baslik: Açık su (göl, havuz, deniz) ve teknelerin dalgada yüzmesi
     ayrinti: 'Parçacıklı sıvı bir bardağa, bir tanka yetiyor; bir havuz ya da göl milyonlarca parçacık ister. Fluids/ altında hazır bekleyen düzlem su modeli (WaterBody: yüzey, dalga, akıntı; HydroShape: gövdenin su altında kalan hacmi ve kaldırma merkezi, yüzlere göre sönüm) dünyaya bir su bölgesi olarak bağlanmalı: büyük sularda tekne, şamandıra ve su altı robotu (ROV) yüzsün, dalgada salınsın. Doğrulama: parçacıklı tanktaki tekneyle aynı su çekimi ve doğrulma (d20-3), dalgada yalpa periyodu.'

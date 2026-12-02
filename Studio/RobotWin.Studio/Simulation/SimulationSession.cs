@@ -1026,6 +1026,7 @@ namespace RobotWin.Studio.Simulation
                 board.SerialOutput += AppendSerial;
                 board.Log += m => AddLog(new SimLogEntry(Simulator?.Time ?? 0, refDes, m, AnalogEventKind.StateChange));
                 _esp32.Add(board);
+                RobotWin.Studio.Firmware.FirmwareDebugger.RegisterChip(this, "p:" + refDes, refDes, board, () => Time, Resume);   // [d8-9]
                 AddLog(new SimLogEntry(0, refDes, $"Firmware yüklendi: {fileName} (gerçek yonga yazılımı, RobotWin Xtensa emülatörü)", AnalogEventKind.StateChange));
                 AddLog(new SimLogEntry(0, refDes, RobotTwin.CoreSim.Design.Esp32Parts.HardwareModeRunning, AnalogEventKind.StateChange));
                 AttachI2c(board.I2c, part);

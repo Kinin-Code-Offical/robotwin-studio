@@ -102,6 +102,7 @@ namespace RobotTwin.CoreSim.Tests.Analysis
             var r = PartStudyRunner.Reference();
             _out.WriteLine($"reference: FEM {r.Fem * 1e3:0.0000} mm, Timoshenko {r.Theory * 1e3:0.0000} mm, {r.Deviation * 100:0.00} %");
             Assert.True(PartStudyRunner.ReferenceSolved);
+            ValidationRecord.Row("fem.part-reference", r.Theory * 1e3, r.Fem * 1e3, "mm", 4, 1);   // [d21-1b]
             Assert.InRange(r.Theory, 0.19e-3, 0.21e-3);   // F L³ / 3EI = 0.2 mm, shear adds under 1 %
             Assert.InRange(Math.Abs(r.Deviation), 0, 0.05);
         }
@@ -119,6 +120,7 @@ namespace RobotTwin.CoreSim.Tests.Analysis
             double E = 69e9, L = 0.1, I = 0.01 * Math.Pow(0.01, 3) / 12, w = 10.0 / L;
             double delta = w * Math.Pow(L, 4) / (8 * E * I);   // uniformly loaded cantilever
             _out.WriteLine($"tip {r.MaxDisplacement * 1e6:0.00} µm (beam {delta * 1e6:0.00} µm), GCI {r.MeshGci * 100:0.0} %, extrapolated {r.MeshExtrapolated / 1e6:0.00} MPa");
+            ValidationRecord.Row("fem.pressure", delta * 1e6, r.MaxDisplacement * 1e6, "µm", 2, 1);   // [d21-1b]
             Assert.InRange(r.MaxDisplacement / delta, 0.9, 1.2);
             Assert.False(double.IsNaN(r.MeshGci));
             Assert.InRange(r.TotalLoad, 9.5, 10.5);
@@ -144,6 +146,8 @@ namespace RobotTwin.CoreSim.Tests.Analysis
             double mid = middle.Average(i => r.VonMises[i]);
             double tipMove = Enumerable.Range(0, r.Nodes.Length).Where(i => r.Nodes[i].X > x1 - 1e-6).Average(i => r.Displacement[3 * i]);
             _out.WriteLine($"tension: mid σ {mid / 1e6:0.000} MPa (F/A {sigma / 1e6:0.000}), spread {middle.Min(i => r.VonMises[i]) / 1e6:0.000}–{middle.Max(i => r.VonMises[i]) / 1e6:0.000} MPa; tip {tipMove * 1e6:0.0000} µm (FL/EA {delta * 1e6:0.0000} µm, {(tipMove / delta - 1) * 100:0.00} %)");
+            ValidationRecord.Row("fem.tension-stress", sigma / 1e6, mid / 1e6, "MPa", 3);   // [d21-1b]
+            ValidationRecord.Row("fem.tension-stretch", delta * 1e6, tipMove * 1e6, "µm", 4);
             Assert.InRange(mid / sigma, 0.98, 1.02);
             Assert.InRange(tipMove / delta, 0.97, 1.01);
             Assert.InRange(r.TotalLoad, 999, 1001);

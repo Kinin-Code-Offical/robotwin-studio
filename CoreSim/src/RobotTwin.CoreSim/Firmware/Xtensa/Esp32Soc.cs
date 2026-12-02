@@ -137,6 +137,7 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
                 if (symbol.Name == "g_ticks_per_us_app") _ticksPerUsApp = symbol.Value;
             }
 
+            LoadRomImage();   // [d8-3] the ROM's own code for the functions not served here (Esp32Soc.RomImage.cs)
             BindRom();
             FillRomData(elf);
             BindAppFunctions(elf);
@@ -201,12 +202,13 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
             if (a >= RtcFastIBase && a < RtcFastIBase + RtcFastSize) return (_rtcFast, a - RtcFastIBase);
             if (a >= RtcSlowBase && a < RtcSlowBase + RtcSlowSize) return (_rtcSlow, a - RtcSlowBase);
             if (a >= RomDataBase && a < RomDataEnd) return (_romData, a - RomDataBase);
+            if (_romCode != null && a >= RomBase && a < RomEnd) return (_romCode, a - RomBase);   // [d8-3]
             return (null, 0);
         }
 
         /// <summary>Memory the firmware can read but not write: the flash through the cache, the mask ROM's data.</summary>
         private bool IsCachedFlash(uint a) => (_flash != null && ((a >= 0x400C2000 && a < IromEnd) || (a >= DromBase && a < DromEnd)))
-                                              || (a >= RomDataBase && a < RomDataEnd);
+                                              || (a >= RomDataBase && a < RomDataEnd) || (a >= RomBase && a < RomEnd);
 
         /// <summary>
         /// The mask ROM's data the firmware reads, put where the ELF's ROM symbols say: newlib's C-locale character classes
@@ -573,6 +575,7 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
         private bool ServeRom(XtensaCore core)
         {
             if (core.Pc == HostCallReturn && FinishHostCall(core)) return true;
+            if (core.Pc == SortCompareReturn && ResumeSort(core)) return true;   // [d8-3] the ROM's qsort, between comparisons
             if (core == App && core.Pc == 0x40000400)
             {
                 // The ROM's APP_CPU start: it waits until the PRO_CPU set the boot address, then calls it as the
@@ -591,6 +594,13 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
                 PadGeneration++;   // the ROM's GPIO helpers set pads without the bus
                 if (serve(core)) return true;
             }
+            // [d8-3] the ROM's own code, when its image is loaded: the instruction runs as on the chip
+            if (_romCode != null && core.Pc >= RomBase && core.Pc + 2 < RomEnd)
+            {
+                uint at = core.Pc - RomBase;
+                if (_romCode[at] != 0 || _romCode[at + 1] != 0 || _romCode[at + 2] != 0) return false;
+            }
+
             _romNames.TryGetValue(core.Pc, out var name);
             Stopped = $"ROM işlevi karşılanmadı: {name ?? "?"} @0x{core.Pc:X8} (çekirdek {core.CoreId})";
             core.AtBreak = true;

@@ -88,6 +88,7 @@ namespace RobotTwin.CoreSim.Tests.Analysis
             double w = -sol.Displacement[3 * tip + 2];
             _out.WriteLine($"T10 {mesh.Nodes.Count} nodes, {mesh.Elements.Count} el, {sol.Solver}");
             _out.WriteLine($"tip deflection FEM {w * 1e3:F5} mm, Euler–Bernoulli {eb * 1e3:F5} mm, Timoshenko {(eb + shear) * 1e3:F5} mm, error vs Timoshenko {(w / (eb + shear) - 1) * 100:F2} %");
+            ValidationRecord.Row("fem.cantilever-tip", (eb + shear) * 1e3, w * 1e3, "mm", 5);   // [d21-1b]
             Assert.InRange(w / (eb + shear), 0.97, 1.02);
 
             // Bending stress at the top fibre along the span, extrapolated to the root: σ = P·L·c / I.
@@ -102,6 +103,8 @@ namespace RobotTwin.CoreSim.Tests.Analysis
             double rootTheory = p * l * (h / 2) / inertia;
             _out.WriteLine($"σxx(L/4) = {s1 / 1e6:F2} MPa (theory {p * 0.75 * l * h / 2 / inertia / 1e6:F2}), σxx(L/2) = {s2 / 1e6:F2} MPa (theory {p * 0.5 * l * h / 2 / inertia / 1e6:F2})");
             _out.WriteLine($"root stress (extrapolated) {root / 1e6:F2} MPa, theory {rootTheory / 1e6:F2} MPa, error {(root / rootTheory - 1) * 100:F2} %");
+            ValidationRecord.Row("fem.cantilever-root", rootTheory / 1e6, root / 1e6, "MPa", 2);   // [d21-1b]
+            ValidationRecord.Row("fem.cantilever-quarter", p * 0.75 * l * h / 2 / inertia / 1e6, s1 / 1e6, "MPa", 2);
             Assert.InRange(s1 / (p * 0.75 * l * h / 2 / inertia), 0.95, 1.05);
             Assert.InRange(root / rootTheory, 0.95, 1.05);
         }
@@ -188,6 +191,7 @@ namespace RobotTwin.CoreSim.Tests.Analysis
             double mid = sol.Stress[model.NearestNode(new Vec3(l / 2, 0, 0)) * 6];
             _out.WriteLine($"relief a = {sol.ReliefAcceleration}, σ(L/2) = {mid / 1e3:F2} kPa (theory {force * 0.5 / (b * b) / 1e3:F2}), reaction ratio {sol.ReactionRatio:E2}");
             Assert.InRange(sol.ReliefAcceleration.X, force / model.Mass * 0.99, force / model.Mass * 1.01);
+            ValidationRecord.Row("fem.relief", force * 0.5 / (b * b) / 1e3, mid / 1e3, "kPa", 2);   // [d21-1b]
             Assert.InRange(mid / (force * 0.5 / (b * b)), 0.9, 1.1);
             Assert.True(sol.ReactionRatio < 1e-3);
         }

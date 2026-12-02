@@ -184,6 +184,59 @@ namespace RobotWin.Studio
         }
 
         /// <summary>
+        /// [d8-9] --snapshot --fault debug-chip: the dimmer example's ESP32 runs the real-chip program RW_CHIP_ELF names (an
+        /// ESP-IDF build: the board in the hardware-compatible mode, on the Xtensa emulator); the Code page's Yazmaçlar tab shows
+        /// both cores and the Bellek tab the data RAM, both read while the chip runs. Leaves the Yazmaçlar tab in front.
+        /// </summary>
+        internal async void RunChipPanelCheck(string logPath)
+        {
+            var log = new StringBuilder();
+            int failures = 0;
+
+            void Check(bool ok, string what)
+            {
+                if (!ok) failures++;
+                log.AppendLine((ok ? "OK   " : "FAIL ") + what);
+            }
+
+            try
+            {
+                string? elf = Environment.GetEnvironmentVariable("RW_CHIP_ELF");
+                Check(elf != null && File.Exists(elf), "RW_CHIP_ELF: " + elf);
+                var schematic = Examples.ExampleProjects.All.First(x => x.Id == "esp32-dimmer").Build();
+                schematic.Parts.First(x => x.RefDes == "U1").Parameters["firmware"] = elf ?? string.Empty;
+                W.Load(schematic, null);
+                Check(W.Simulation.Start(), "devre simülasyonu başladı");
+                await Task.Delay(3000);
+                const string key = "p:U1";
+                var p = FirmwareDebugger.ProgramFor(key);
+                Check(p?.Chip?.Chip != null, "U1 donanım uyumlu modda, emülatörde çalışıyor");
+                Navigate("code");
+                Check(_code.ShowBoard(key), "Kod sayfası U1'i açtı");
+                var first = _code.RegistersShown();
+                log.AppendLine("     " + first.Core.Replace("\n", "\n     "));
+                Check(first.Core.StartsWith("PRO  PC 0x4", StringComparison.Ordinal) && first.Core.Contains("APP  PC 0x"), "iki çekirdeğin PC'si");
+                ulong c0 = p!.Chip!.Chip!.Pro.Cycles;
+                await Task.Delay(500);
+                _code.RegistersShown();
+                ulong c1 = p.Chip.Chip!.Pro.Cycles;
+                Check(c1 > c0, $"çekirdek çalışıyor: {c0:N0} → {c1:N0} çevrim");
+                var mem = _code.MemoryShown();
+                log.AppendLine("     " + mem.Summary);
+                Check(mem.Lines == 128 && mem.Summary.StartsWith("0x3FFAE000", StringComparison.Ordinal), $"Bellek: {mem.Lines} satır, veri RAM'inden");
+                _code.ShowRegistersTab();
+            }
+            catch (Exception ex)
+            {
+                failures++;
+                log.AppendLine("FAIL beklenmeyen hata: " + ex);
+            }
+
+            log.AppendLine(failures == 0 ? "TÜMÜ GEÇTİ" : failures + " HATA");
+            File.WriteAllText(logPath, log.ToString());
+        }
+
+        /// <summary>
         /// --snapshot --fault debug-e2e: the servo arm's code is built and loaded through the real app, a breakpoint goes on
         /// "angle += step;", the world runs until the Uno reaches it, then a step and a continue. Checks that the world stopped
         /// at the program's instant, the line, the variables, the step's line and the next stop's values; leaves it stopped.

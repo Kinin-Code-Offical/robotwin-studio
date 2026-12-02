@@ -75,6 +75,7 @@ namespace RobotTwin.CoreSim.Tests.Analysis
             double expected = 1.0 / (10 * area);
             double rise = g.MeanTemperature() - 25;
             _out.WriteLine($"steady rise FV {rise:F3} K, energy balance {expected:F3} K");
+            ValidationRecord.Row("heat.plate", expected, rise, "K", 3, 3);   // [d21-1b]
             Assert.InRange(rise / expected, 0.98, 1.02);
         }
     }

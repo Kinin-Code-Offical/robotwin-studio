@@ -67,13 +67,14 @@ namespace RobotWin.Studio.Firmware
     {
         private readonly FirmwareCoSimulation? _cosim;
 
-        internal DebugProgram(object owner, string key, string where, FirmwareCoSimulation? cosim, Esp32CoSimulation? fast, IReadOnlyList<string> tabs, Func<double> time, Action resume)
+        internal DebugProgram(object owner, string key, string where, FirmwareCoSimulation? cosim, Esp32CoSimulation? fast, IReadOnlyList<string> tabs, Func<double> time, Action resume, Esp32EmulatedBoard? chip = null)
         {
             Owner = owner;
             Key = key;
             Where = where;
             _cosim = cosim;
             Fast = fast;
+            Chip = chip;
             Tabs = tabs;
             Time = time;
             ResumeOwner = resume;
@@ -84,6 +85,9 @@ namespace RobotWin.Studio.Firmware
 
         /// <summary>[d8-7] The sketch built for this computer, or null for an emulated MCU.</summary>
         public Esp32CoSimulation? Fast { get; }
+
+        /// <summary>[d8-9] An ESP32 in the hardware-compatible mode (the Xtensa emulator): its registers and memory, no lines.</summary>
+        public Esp32EmulatedBoard? Chip { get; }
 
         /// <summary>[d8-7] The build's file names in the order the line hooks count them (the main file first).</summary>
         internal IReadOnlyList<string> Tabs { get; }
@@ -102,7 +106,7 @@ namespace RobotWin.Studio.Firmware
         /// <summary>It can stop at a line: its ELF has the lines, or [d8-7] its build has the line hooks.</summary>
         public bool HasLines => Info != null || (Fast != null && Fast.BreaksSupported != false);
 
-        internal bool Stopped => _cosim != null ? _cosim.Halted : Fast!.BreakHalted;
+        internal bool Stopped => _cosim != null ? _cosim.Halted : Fast?.BreakHalted ?? false;
 
         /// <summary>The session it runs in (a world or the circuit).</summary>
         public object Owner { get; }
@@ -218,6 +222,15 @@ namespace RobotWin.Studio.Firmware
             return p;
         }
 
+        /// <summary>[d8-9] A session starts running an ESP32 in the hardware-compatible mode: the Code page shows its registers and memory.</summary>
+        public static DebugProgram RegisterChip(object owner, string key, string where, Esp32EmulatedBoard chip, Func<double> time, Action resume)
+        {
+            var p = new DebugProgram(owner, key, where, null, null, new[] { MainFile }, time, resume, chip);
+            Programs.Add(p);
+            Changed?.Invoke();
+            return p;
+        }
+
         /// <summary>A session stopped: its programs are gone.</summary>
         public static void Unregister(object owner)
         {
@@ -259,6 +272,7 @@ namespace RobotWin.Studio.Firmware
         /// <summary>One source line (over calls, into them, or out of the function); false without line information.</summary>
         public static bool Step(DebugProgram p, DebugStepKind kind)
         {
+            if (p.Chip != null) return false;
             if (p.Fast != null)
             {
                 // [d8-7] the next line any task of the sketch reaches (its line hooks know no calls or returns)
@@ -280,7 +294,7 @@ namespace RobotWin.Studio.Firmware
         /// <summary>Stops the program at its next line of the user's code.</summary>
         public static bool BreakNow(DebugProgram p)
         {
-            if (p.Fast != null) return Step(p, DebugStepKind.Into);
+            if (p.Fast != null || p.Chip != null) return Step(p, DebugStepKind.Into);
             if (!p.Debugger.BreakAtNextLine()) return false;
             p.Announced = false;
             p.ResumeOwner();
@@ -296,6 +310,7 @@ namespace RobotWin.Studio.Firmware
         private static void Release(DebugProgram p)
         {
             p.StepAsked = false;
+            if (p.Chip != null) return;
             if (p.Fast != null)
             {
                 p.Fast.Continue();
@@ -307,6 +322,7 @@ namespace RobotWin.Studio.Firmware
 
         private static void ApplyTo(DebugProgram p)
         {
+            if (p.Chip != null) return;
             if (p.Fast != null)
             {
                 // [d8-7] a line's code: its file's place in the build × 100000 + the line

@@ -68,6 +68,8 @@ namespace RobotTwin.CoreSim.Tests
             Assert.InRange(modes.Frequencies[0], 0.98 * f1, 1.02 * f1);
             Assert.InRange(modes.Frequencies[1], 0.98 * f1, 1.02 * f1);
             Assert.InRange(modes.Frequencies[2], 0.96 * f2, 1.02 * f2);   // shear and rotary inertia lower it a little
+            ValidationRecord.Row("fem.modal-1", f1, modes.Frequencies[0], "Hz", 1);   // [d21-1b]
+            ValidationRecord.Row("fem.modal-2", f2, modes.Frequencies[2], "Hz", 1, 1);
         }
 
         /// <summary>The stress study's option: a static part's natural frequencies, where it stands on its lowest face, in its notes.</summary>
@@ -128,6 +130,7 @@ namespace RobotTwin.CoreSim.Tests
             double f1 = Beam(model.Material, 4.730040745);
             _out.WriteLine($"free-free: {string.Join(", ", modes.Frequencies.Select(f => f.ToString("0.0")))} Hz (beam theory {f1:0.0}); rigid {modes.RigidModes}, {modes.Iterations} rounds");
             Assert.Equal(6, modes.RigidModes);
+            ValidationRecord.Row("fem.modal-free", f1, modes.Frequencies[0], "Hz", 1, 1);   // [d21-1b]
             Assert.InRange(modes.Frequencies[0], 0.97 * f1, 1.02 * f1);
             Assert.InRange(modes.Frequencies[1], 0.97 * f1, 1.02 * f1);
         }

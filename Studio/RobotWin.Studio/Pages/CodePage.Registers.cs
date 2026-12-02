@@ -70,6 +70,12 @@ namespace RobotWin.Studio.Pages
 
         private void ShowRegisters()
         {
+            if (DebugKey is { } chipKey && FirmwareDebugger.ProgramFor(chipKey) is { Chip.Chip: { } soc } chipProgram)
+            {
+                ShowChipRegisters(chipProgram, soc);
+                return;
+            }
+
             var p = DebugKey is { } key && FirmwareDebugger.ProgramFor(key) is { IsAvr: true } avr ? avr : null;   // [d8-7] an emulated MCU's
             if (p == null)
             {
@@ -140,6 +146,44 @@ namespace RobotWin.Studio.Pages
             RegistersList.ItemsSource = rows;
             RegistersNote.Text = (p.IsHalted ? "Değerler kartın durduğu andan" : "Değerler çalışırken okunuyor")
                 + "; turuncu: son bakıştan beri değişen. Bakmak donanımı etkilemez (UDR0'daki bayt alınmaz, sayaç kilitlenmez).";
+        }
+
+        private readonly LookBack<uint> _chipSeen = new LookBack<uint>();
+
+        private static string Hex8(uint v) => "0x" + v.ToString("X8", CultureInfo.InvariantCulture);
+
+        /// <summary>
+        /// [d8-9] An ESP32 in the hardware-compatible mode: both Xtensa cores (PC, PS, SAR, the window base, a0–a15 of the
+        /// window in view), read without stopping the chip; what changed since the last look in colour.
+        /// </summary>
+        private void ShowChipRegisters(DebugProgram p, RobotTwin.CoreSim.Firmware.Xtensa.Esp32Soc soc)
+        {
+            var normal = (Brush)FindResource("B.Text");
+            var changed = (Brush)FindResource("B.Warning");
+            _chipSeen.At(p.Key, soc.Pro.Cycles);
+            string Core(string name, RobotTwin.CoreSim.Firmware.Xtensa.XtensaCore c) =>
+                $"{name}  PC {Hex8(c.Pc)}   PS {Hex8(c.Ps)}   SAR {c.Sar.ToString(CultureInfo.InvariantCulture)}   WB {c.WindowBase.ToString(CultureInfo.InvariantCulture)}";
+            CoreLine.Text = Core("PRO", soc.Pro) + "\n" + Core("APP", soc.App);
+            CycleLine.Text = $"{soc.Pro.Cycles.ToString("N0", CultureInfo.CurrentCulture)} çevrim · t = {p.Time().ToString("0.000000", CultureInfo.CurrentCulture)} s";
+
+            var general = new List<RegisterRow>(32);
+            foreach (var (name, core) in new[] { ("PRO", soc.Pro), ("APP", soc.App) })
+            {
+                for (int r = 0; r < 16; r++)
+                {
+                    uint v = core.A(r);
+                    general.Add(new RegisterRow
+                    {
+                        Value = $"{name[0]} a{r,-2} {Hex8(v)}",
+                        ValueBrush = _chipSeen.Changed(name + r, v) ? changed : normal,
+                        Tip = $"{name} a{r} = {v} ({(int)v})",
+                    });
+                }
+            }
+
+            GeneralRegisters.ItemsSource = general;
+            RegistersList.ItemsSource = null;
+            RegistersNote.Text = string.Empty;
         }
 
         /// <summary>[registers] For checks: the core line, the peripheral registers listed and how many values (R0–R31 and I/O) are coloured as changed.</summary>

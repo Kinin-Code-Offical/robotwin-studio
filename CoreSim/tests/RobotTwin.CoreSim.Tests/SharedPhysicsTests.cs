@@ -186,6 +186,8 @@ namespace RobotTwin.CoreSim.Tests
 
             double model = p.TemperatureOf(cube.Id);
             _out.WriteLine($"10 s: {model:F4} °C (heat balance {t:F4} °C)");
+            ValidationRecord.Cells("heat.cube", new ValidationRecord.Cell(t, "0.0000", "°C"), new ValidationRecord.Cell(model, "0.0000", "°C"),   // [d21-1b]
+                new ValidationRecord.Cell(model - t, "+0.0000", "K"), new ValidationRecord.Cell((model - t) / (80 - t) * 100, "+0.0", "", true));
             Assert.InRange(80 - model, (80 - t) * 0.99, (80 - t) * 1.01);
         }
 

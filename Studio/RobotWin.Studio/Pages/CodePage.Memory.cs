@@ -43,6 +43,14 @@ namespace RobotWin.Studio.Pages
                 b.SetResourceReference(StyleProperty, "Btn.Ghost");
                 b.Click += (_, _) =>
                 {
+                    if (_memChip)
+                    {
+                        long next = (long)ChipStart() + sign * MemoryRows * 16;
+                        _memAddress.Text = Math.Max(0, Math.Min(uint.MaxValue - 0xFFF, next)).ToString("X8", CultureInfo.InvariantCulture);
+                        ShowMemory();
+                        return;
+                    }
+
                     int size = AvrMemory.Size(MemorySpace);
                     _memAddress.Text = Math.Max(0, Math.Min(size - 16, MemoryStart() + sign * MemoryRows * 16)).ToString("X4", CultureInfo.InvariantCulture);
                     ShowMemory();
@@ -74,8 +82,73 @@ namespace RobotWin.Studio.Pages
             return _memPane;
         }
 
+        /// <summary>[d8-9] For checks: the Bellek tab's summary and how many lines it shows.</summary>
+        internal (string Summary, int Lines) MemoryShown()
+        {
+            ShowMemory();
+            return (_memSummary.Text, _memLines.Children.Count);
+        }
+
         /// <summary>[d8-9] Brings the Bellek tab to the front.</summary>
         internal void ShowMemoryTab() => _dock?.Reveal("mem");
+
+        /// <summary>[d8-9] The page shows an emulated ESP32's address space (not an ATmega328P's).</summary>
+        private bool _memChip;
+
+        private uint ChipStart()
+        {
+            if (!uint.TryParse(_memAddress.Text.Trim().Replace("0x", "").Replace("0X", ""), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out uint at))
+                at = RobotTwin.CoreSim.Firmware.Xtensa.Esp32Soc.DramBase;
+            return at & ~0xFu;
+        }
+
+        /// <summary>
+        /// [d8-9] An ESP32 in the hardware-compatible mode: its address space from the typed address (its data RAM at first),
+        /// "--" where a look would touch the hardware (the peripherals, the flash through the cache) or nothing is mapped.
+        /// </summary>
+        private void ShowChipMemory(DebugProgram p, RobotTwin.CoreSim.Firmware.Xtensa.Esp32Soc soc)
+        {
+            if (!_memChip) _memAddress.Text = RobotTwin.CoreSim.Firmware.Xtensa.Esp32Soc.DramBase.ToString("X8", CultureInfo.InvariantCulture);
+            _memChip = true;
+            _memSpace.Visibility = Visibility.Collapsed;
+            _memLines.Children.Clear();
+            uint from = ChipStart();
+            _memorySeen.At(p.Key, soc.Pro.Cycles);
+            var normal = (Brush)FindResource("B.Text");
+            var changed = (Brush)FindResource("B.Warning");
+            var quiet = (Brush)FindResource("B.TextSecondary");
+            var mono = (FontFamily)FindResource("F.Mono");
+            int read = 0;
+            for (int row = 0; row < MemoryRows; row++)
+            {
+                uint at = from + (uint)(row * 16);
+                if (at < from) break;   // the end of the address space
+                var line = new TextBlock { FontFamily = mono, FontSize = 12 };
+                line.Inlines.Add(new Run(at.ToString("X8", CultureInfo.InvariantCulture) + "  ") { Foreground = quiet });
+                var text = new char[16];
+                for (int i = 0; i < 16; i++)
+                {
+                    uint a = at + (uint)i;
+                    if (soc.Peek(a) is byte v)
+                    {
+                        read++;
+                        Brush brush = _memorySeen.Changed("x" + a.ToString(CultureInfo.InvariantCulture), v) ? changed : normal;
+                        line.Inlines.Add(new Run(v.ToString("X2", CultureInfo.InvariantCulture) + (i == 7 ? "  " : " ")) { Foreground = brush });
+                        text[i] = v >= 0x20 && v < 0x7F ? (char)v : '·';
+                    }
+                    else
+                    {
+                        line.Inlines.Add(new Run("--" + (i == 7 ? "  " : " ")) { Foreground = quiet });
+                        text[i] = ' ';
+                    }
+                }
+
+                line.Inlines.Add(new Run(" " + new string(text)) { Foreground = quiet });
+                _memLines.Children.Add(line);
+            }
+
+            _memSummary.Text = $"0x{from:X8} – 0x{from + MemoryRows * 16 - 1:X8} · {read.ToString(CultureInfo.CurrentCulture)} B";
+        }
 
         private int MemoryStart()
         {
@@ -86,8 +159,21 @@ namespace RobotWin.Studio.Pages
 
         private void ShowMemory()
         {
+            if (DebugKey is { } chipKey && FirmwareDebugger.ProgramFor(chipKey) is { Chip.Chip: { } soc } chipProgram)
+            {
+                ShowChipMemory(chipProgram, soc);
+                return;
+            }
+
+            _memSpace.Visibility = Visibility.Visible;
             var p = DebugKey is { } key && FirmwareDebugger.ProgramFor(key) is { IsAvr: true } avr ? avr : null;   // [d8-7] an emulated MCU's
             _memLines.Children.Clear();
+            if (_memChip)
+            {
+                _memChip = false;   // back to an ATmega328P's spaces
+                _memAddress.Text = MemorySpace == "data" ? "0100" : "0000";
+            }
+
             if (p == null)
             {
                 _memSummary.Text = string.Empty;

@@ -223,6 +223,7 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
                 return Return(c, 0);
             });
             Rom("strlen", c => Return(c, (uint)CString(c.Argument(0)).Length));
+            Rom("qsort", StartSort);   // [d8-3] ESP-IDF 5.5's heap_init sorts its reserved regions with it (Esp32Soc.Sort.cs)
             Rom("strcmp", c => Return(c, (uint)string.CompareOrdinal(CString(c.Argument(0)), CString(c.Argument(1)))));
 
             // printing (the boot log) and time
@@ -304,7 +305,8 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
             // RF calibration's internal I2C (no radio hardware here) and newlib's ROM syscall stubs
             foreach (var name in new[] { "esp_rom_regi2c_read", "esp_rom_regi2c_read_mask", "rom_i2c_readReg", "rom_i2c_readReg_Mask" }) Rom(name, c => Return(c, 0));
             foreach (var name in new[] { "esp_rom_regi2c_write", "esp_rom_regi2c_write_mask", "rom_i2c_writeReg", "rom_i2c_writeReg_Mask" }) Rom(name, c => Return(c, 0));
-            foreach (var name in new[] { "open", "read", "write", "close" }) Rom(name, c => Return(c, unchecked((uint)-1)));
+            // [d8-3] with the ROM's own code these run as on the chip (newlib's syscalls through the firmware's syscall table: ESP-IDF's console writes through them)
+            if (_romCode == null) foreach (var name in new[] { "open", "read", "write", "close" }) Rom(name, c => Return(c, unchecked((uint)-1)));
 
             BindGpioRom();
 

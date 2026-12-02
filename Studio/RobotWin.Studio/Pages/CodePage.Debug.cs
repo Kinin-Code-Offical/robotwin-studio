@@ -152,6 +152,7 @@ namespace RobotWin.Studio.Pages
             string marks = count == 0 ? "kesme noktası yok (satır numarasına tıklayın)" : count + " kesme noktası";
             if (p == null) DebugState.Text = $"{marks} · kart çalışmıyor: Karta yükle ve çalıştır (F5) ile başlayın";
             else if (p.IsHalted) DebugState.Text = $"Durdu · {StopText(p)}";
+            else if (p.Chip != null) DebugState.Text = "Çalışıyor";   // [d8-9] the emulated ESP32: registers and memory, no lines
             else if (!lines) DebugState.Text = "Çalışıyor · bu yazılım burada derlenmedi; satırda durmak için Karta yükle ve çalıştır (F5) ile yeniden derleyin";
             else if (paused) DebugState.Text = $"Duraklatıldı · {marks} · Adım ile kodun bir sonraki satırına gidin";
             else DebugState.Text = $"Çalışıyor · {marks}";
