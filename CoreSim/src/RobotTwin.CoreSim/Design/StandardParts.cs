@@ -950,6 +950,14 @@ namespace RobotTwin.CoreSim.Design
                 P("qmax", "En büyük ısı pompalama", "50", "W"), P("th", "Sıcak yüz (veri sayfası)", "50", "°C"))
                 .Pin("+", "1", -3, 0).Pin("-", "2", 3, 0).Size(3, 2);
 
+            // [cf-aktuator] a small DC liquid pump (Analog/Devices/Pump.cs, Sandbox/WorldPhysics.Pumps.cs): its rated current at
+            // its rated voltage; its curve from its maximum flow and shut-off head, both scaling with its speed (V/V_rated)
+            Def(lib, "pump", "Sıvı pompası (DC)", Electromechanical, "PMP", SymbolKind.Module, "WIRE-2", "voltage",
+                c => c.Add(new Pump(c.RefDes, c.Pin("+"), c.Pin("-"), c.Num("voltage", 12), c.Num("current", 0.4))),
+                P("voltage", "Anma gerilimi", "12", "V"), P("current", "Anma akımı", "0.4", "A"), P("flow", "En büyük debi", "240", "L/h"),
+                P("head", "En büyük basma yüksekliği", "3", "m"), P("hose.d", "Hortum iç çapı", "8", "mm"))
+                .Pin("+", "1", -3, 0).Pin("-", "2", 3, 0).Size(3, 2);
+
             // [cf-aktuator] a direct-acting solenoid valve for liquids (Sandbox/WorldPhysics.Valves.cs): its coil a copper
             // resistance (it draws less as it warms), pulling in above 70 % of its rated voltage and letting go under 30 %;
             // normally closed (NC) or open (NO). In the world its body is the seat in the passage it sits in.
@@ -980,6 +988,8 @@ namespace RobotTwin.CoreSim.Design
             Preset(lib, "tec1-12706", "Peltier TEC1-12706", "peltier", Electromechanical, "40 × 40 mm, 12 V, 6 A, ΔTmax 66 K, Qmax 50 W");
             Preset(lib, "tec1-12703", "Peltier TEC1-12703", "peltier", Electromechanical, "40 × 40 mm, 12 V, 3 A, Qmax 27 W", "imax=3;qmax=27;dtmax=66;vmax=15.4");
             Preset(lib, "fan-4010-5v", "Fan 40 × 10 mm 5 V", "fan", Electromechanical, "6000 dev/dk, 0,10 A, 10,2 m³/h");
+            Preset(lib, "pump-12v-240lh", "Sıvı pompası 12 V 240 L/h", "pump", Electromechanical, "Fırçalı DC, 0,4 A, en çok 3 m basar");
+            Preset(lib, "pump-5v-mini", "Mini dalgıç pompa 5 V", "pump", Electromechanical, "120 L/h, 0,2 A, en çok 0,8 m basar", "voltage=5;current=0.2;flow=120;head=0.8;hose.d=6");
             Preset(lib, "solenoid-valve-12v", "Selenoid valf 12 V NC", "solenoid-valve", Electromechanical, "Doğrudan etkili, 12 V, 0,25 A, enerjisizken kapalı");
             Preset(lib, "solenoid-valve-12v-no", "Selenoid valf 12 V NO", "solenoid-valve", Electromechanical, "Doğrudan etkili, 12 V, 0,25 A, enerjisizken açık", "normally=NO");
             Preset(lib, "solenoid-valve-24v", "Selenoid valf 24 V NC", "solenoid-valve", Electromechanical, "Doğrudan etkili, 24 V, 0,15 A, enerjisizken kapalı", "voltage=24;current=0.15");

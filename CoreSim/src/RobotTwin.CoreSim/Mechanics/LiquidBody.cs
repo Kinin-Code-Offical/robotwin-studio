@@ -1960,6 +1960,41 @@ namespace RobotTwin.CoreSim.Mechanics
             return n;
         }
 
+        /// <summary>
+        /// [cf-aktuator] Takes up to <paramref name="n"/> particles within <paramref name="radius"/> of <paramref name="at"/>, the
+        /// nearest first (a pump's inlet drawing from the liquid round it). Returns how many it took; <paramref name="energy"/>
+        /// is what they carried per unit mass, summed: ½v² and g·z (J/kg).
+        /// </summary>
+        public int Take(Vec3 at, double radius, int n, double g, out double energy)
+        {
+            energy = 0;
+            if (n <= 0 || Count == 0) return 0;
+            var near = new List<(double D, int I)>();
+            double r2 = radius * radius;
+            for (int i = 0; i < Count; i++)
+            {
+                double dx = _x[3 * i] - at.X, dy = _x[3 * i + 1] - at.Y, dz = _x[3 * i + 2] - at.Z;
+                double d = dx * dx + dy * dy + dz * dz;
+                if (d <= r2) near.Add((d, i));
+            }
+
+            if (near.Count == 0) return 0;
+            near.Sort((a, b) => a.D.CompareTo(b.D));
+            n = Math.Min(n, near.Count);
+            var gone = new bool[Count];
+            for (int k = 0; k < n; k++)
+            {
+                int i = near[k].I;
+                gone[i] = true;
+                double vx = _v[3 * i], vy = _v[3 * i + 1], vz = _v[3 * i + 2];
+                energy += 0.5 * (vx * vx + vy * vy + vz * vz) + g * _x[3 * i + 2];
+            }
+
+            Compact(i => gone[i]);
+            Asleep = false;
+            return n;
+        }
+
         /// <summary>Drops the particles <paramref name="drop"/> picks (by their place now), keeping the others in order.</summary>
         private void Compact(Func<int, bool> drop)
         {
