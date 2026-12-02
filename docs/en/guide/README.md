@@ -27,6 +27,7 @@ This guide walks through the app step by step. Read it in order or jump straight
 | [13. Experiments](13-experiments.md) | Parameter sweeps, seeded repeats, means and 95 % confidence intervals, headless runs and reports |
 | [14. Learning path](14-learning-path.md) | Five levels (electronics, embedded, mechanics and PCB, robotics, industry), hands-on tasks on the examples with expected results |
 | [15. AI agents](15-ai-agents.md) | An agent or an AI assistant drives the simulation without the app: MCP tools, the API, snapshots, experiments, video reports |
+| [16. Templates](16-templates.md) | The ready-made circuit, robot and world templates; each cover is drawn in 3D from the template itself |
 
 ## What can I do in five minutes?
 

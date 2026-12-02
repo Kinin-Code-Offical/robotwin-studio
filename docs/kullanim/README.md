@@ -25,6 +25,7 @@ Bu kılavuz uygulamayı adım adım anlatır. Sırayla okuyabilir ya da doğruda
 | [13. Deneyler](13-deneyler.md) | Parametre taraması, tohumlu tekrarlar, ortalama ve %95 güven aralığı, başsız çalıştırma ve rapor |
 | [14. Öğrenme yolu](14-ogrenme-yolu.md) | Beş düzey (elektronik, gömülü, mekanik ve PCB, robotik, endüstri), örneklerle uygulamalı görevler ve beklenen sonuçlar |
 | [15. AI ajanları](15-ai-ajanlari.md) | Bir ajan ya da AI asistanı simülasyonu uygulama açılmadan sürer: MCP araçları, API, anlık görüntüler, deneyler, videolu raporlar |
+| [16. Şablonlar](16-sablonlar.md) | Hazır devre, robot ve dünya şablonları; her birinin kapağı şablonun kendisinden 3B çizilir |
 
 ## Beş dakikada ne yapabilirim?
 
