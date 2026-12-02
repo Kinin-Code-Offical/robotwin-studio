@@ -8,6 +8,9 @@ namespace RobotTwin.CoreSim.Mechanics
     /// LiDAR's beam goes on and measures what is behind it. A pane hit within <see cref="Optics.ReturnAngle"/> of square on
     /// sends the beam straight back as a mirror does, and the LiDAR measures the pane: the way scanners see glass, and why
     /// robots drive into glass doors. Sound is not light: an ultrasonic sensor's echo off glass is a plain hit.
+    /// [d11-7] A mirror (a part's "reflectance") turns the ray as light is turned, at the angle it came in, and the ray goes
+    /// on to what it meets: a LiDAR measures the whole path, and sees what the mirror shows as standing behind it; hit
+    /// within <see cref="Optics.ReturnAngle"/> of square on, the mirror sends the beam straight back and is measured itself.
     /// </summary>
     public static class Optics
     {
@@ -47,13 +50,29 @@ namespace RobotTwin.CoreSim.Mechanics
             double travelled = 0, cosReturn = returnAngle > 0 ? Math.Cos(returnAngle) : 2;
             var from = origin;
             var passed = new System.Collections.Generic.HashSet<SceneBody>();
+            SceneBody? mirror = null;
             for (int pane = 0; pane < 16; pane++)
             {
                 var skip = passed;
-                bool Keep(SceneBody b) => !skip.Contains(b) && (filter == null || filter(b));
+                var last = mirror;
+                bool Keep(SceneBody b) => !skip.Contains(b) && !ReferenceEquals(b, last) && (filter == null || filter(b));
                 if (!Raycast(from, direction, maxDistance - travelled, out hit, Keep, ground)) return false;
-                double t = hit.Body != null ? Optics.Of(hit.Body) : 0;
-                if (t <= 0 || Math.Abs(hit.Normal.Dot(direction)) >= cosReturn)
+                double t = hit.Body != null ? Optics.Of(hit.Body) : 0, r = hit.Body?.Reflectance ?? 0;
+                bool square = Math.Abs(hit.Normal.Dot(direction)) >= cosReturn;
+                if (r > 0 && !square)
+                {
+                    // [d11-7] off the mirror, as light is turned: on from where it struck it
+                    transmitted *= r;
+                    travelled += hit.Distance;
+                    from += direction * hit.Distance;
+                    var n = hit.Normal.Normalized();
+                    direction = (direction - n * (2 * direction.Dot(n))).Normalized();
+                    passed.Clear();
+                    mirror = hit.Body;
+                    continue;
+                }
+
+                if (t <= 0 || square)
                 {
                     hit.Distance += travelled;
                     return true;
@@ -63,7 +82,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 transmitted *= t;
                 passed.Add(hit.Body!);
                 travelled += hit.Distance;
-                from = origin + direction * travelled;
+                from += direction * hit.Distance;
             }
 
             hit = default;

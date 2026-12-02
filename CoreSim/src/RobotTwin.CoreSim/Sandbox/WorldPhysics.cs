@@ -211,6 +211,14 @@ namespace RobotTwin.CoreSim.Sandbox
                     !double.TryParse(text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double t) || !double.IsFinite(t)) continue;
                 foreach (var b in SolidsOf(it)) b.Transmittance = Math.Max(0, Math.Min(1, t));
             }
+
+            // [d11-7] a part's "reflectance": a mirror's share of the light it turns
+            foreach (var it in _items.Values)
+            {
+                if (!it.Object.Parameters.TryGetValue("reflectance", out var text) ||
+                    !double.TryParse(text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double r) || !double.IsFinite(r)) continue;
+                foreach (var b in SolidsOf(it)) b.Reflectance = Math.Max(0, Math.Min(1, r));
+            }
         }
 
         private static string MaterialOf(WorldObject o) => (o.Material ?? string.Empty).ToUpperInvariant() switch

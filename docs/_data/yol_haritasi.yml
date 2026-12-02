@@ -3388,9 +3388,10 @@ asamalar:
     ayrinti: 'IR sensörde parlak yüzey yansıması, LiDAR''da yansıtmaya bağlı menzil var. LiDAR ve menzil ışını ilk yüzeyde durur: cam ve ayna yok.'
     alan: Sensörler
     oncelik: P2
-    durum: kismen
+    durum: bitti
     dis: '11.7'
-    kanit: CoreSim/.../Sandbox/Sensing/ReflectiveOptics.cs:116-120; Sandbox/Sensing/LidarModel.cs:25
+    kanit: CoreSim/.../Sandbox/Sensing/ReflectiveOptics.cs:116-120; Sandbox/Sensing/LidarModel.cs:25; MirrorTests; TransparencyTests
+    not: '2 Aralık, bitti (Side chat): cam d20-9 ile geldi (ışın camdan geçer, 3° içinde dik gelen ışında cam ölçülür); ayna şimdi geldi: parçanın reflectance ayarıyla açıyla gelen ışın yansıyıp yoluna devam ediyor, okunan mesafe yolun tamamı (45° aynadan duvara 1,7886 m, yol 1,7886 m), dik gelende ayna ölçülüyor (MirrorTests).'
   - id: d11-8
     baslik: Lens distorsiyonu, görüş açısı ve hareket bulanıklığı
     ayrinti: Görüş açısı ve hareket bulanıklığı var (masaüstü kamera parçası); lens distorsiyonu yok; başsız ışın kamerasında bulanıklık yok.
