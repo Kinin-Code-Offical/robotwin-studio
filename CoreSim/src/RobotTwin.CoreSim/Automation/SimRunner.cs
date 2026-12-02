@@ -448,7 +448,7 @@ namespace RobotTwin.CoreSim.Automation
         public double Step(double seconds)
         {
             var sim = Simulator ?? throw new ApiException(ApiException.NotLoaded, "Nothing is loaded");
-            if (Halted || seconds <= 0) return 0;
+            if (Halted || seconds <= 0 || BreakBoard != null) return 0;
             var watch = Stopwatch.StartNew();
             double chunk = Math.Min(seconds, 1e-3);
             if (Avr.Count > 0) chunk = Math.Min(chunk, FirmwareSlice);
@@ -465,7 +465,16 @@ namespace RobotTwin.CoreSim.Automation
                     long tf = Stopwatch.GetTimestamp();
                     for (int i = 0; i < Avr.Count; i++) Avr[i].Advance(dt, sim.Time);
                     for (int i = 0; i < Esp.Count; i++) Esp[i].Advance(dt, sim.Time);
+                    // [d8-7] a sketch stopping at a breakpoint inside the slice stops the circuit at that very instant
+                    var stopped = BreakBoard;
+                    if (stopped != null) dt = Math.Max(0, Math.Min(dt, stopped.BreakTime - sim.Time));
                     long t1 = Stopwatch.GetTimestamp();
+                    if (stopped != null && dt <= 1e-15)
+                    {
+                        FirmwareSeconds += (t1 - tf) / (double)Stopwatch.Frequency;
+                        break;
+                    }
+
                     BeforeCircuit(sim, dt);
                     ApplyOverrides(sim);
                     sim.Step(dt);
@@ -489,6 +498,7 @@ namespace RobotTwin.CoreSim.Automation
                     Sliced?.Invoke(dt);
                     DrainSolverEvents(sim);
                     DrainMechanicsEvents();
+                    if (stopped != null) break;
                 }
             }
             catch (AnalogSimulationException ex)
@@ -504,6 +514,17 @@ namespace RobotTwin.CoreSim.Automation
             TotalWall += LastStepWall;
             TotalSim += covered;
             return covered;
+        }
+
+        /// <summary>[d8-7] The board whose sketch stands at a breakpoint (the run waits for it), or null.</summary>
+        public IEsp32Board? BreakBoard
+        {
+            get
+            {
+                for (int i = 0; i < Esp.Count; i++)
+                    if (Esp[i].BreakHalted) return Esp[i];
+                return null;
+            }
         }
 
         protected abstract void AdvanceMechanics(double dt);

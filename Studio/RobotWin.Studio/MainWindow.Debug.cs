@@ -101,6 +101,89 @@ namespace RobotWin.Studio
         }
 
         /// <summary>
+        /// [d8-7] --snapshot --fault debug-e2e-fast: an ESP32 in the fast mode (the dimmer example, its sketch built for this
+        /// computer): a breakpoint on loop()'s delay line stops the circuit at the sketch's instant; a step goes to the next
+        /// line; continue stops there again one pass later.
+        /// </summary>
+        internal async void RunFastDebugCheck(string logPath)
+        {
+            var log = new StringBuilder();
+            int failures = 0;
+
+            void Check(bool ok, string what)
+            {
+                if (!ok) failures++;
+                log.AppendLine((ok ? "OK   " : "FAIL ") + what);
+            }
+
+            async Task<DebugProgram?> WaitStop(double seconds)
+            {
+                var start = DateTime.UtcNow;
+                while ((DateTime.UtcNow - start).TotalSeconds < seconds)
+                {
+                    if (FirmwareDebugger.Halted is { } h) return h;
+                    await Task.Delay(100);
+                }
+
+                return null;
+            }
+
+            try
+            {
+                var example = Examples.ExampleProjects.All.First(x => x.Id == "esp32-dimmer");
+                W.Load(example.Build(), null);
+                const string key = "p:U1";
+                Navigate("code");
+                Check(_code.ShowBoard(key), "Kod sayfası ESP32'yi (U1) açtı");
+                var lines = _code.EditorText.Replace("\r", string.Empty).Split('\n');
+                int loop = Array.FindIndex(lines, l => l.StartsWith("void loop", StringComparison.Ordinal));
+                int delayLine = Array.FindIndex(lines, Math.Max(0, loop), l => l.TrimStart().StartsWith("delay(", StringComparison.Ordinal)) + 1;
+                Check(loop >= 0 && delayLine > 0, $"loop() içinde delay satırı: {delayLine}");
+                FirmwareDebugger.Toggle(key, FirmwareDebugger.MainFile, delayLine);
+
+                bool uploaded = false;
+                void OnUp(Pages.CodeTarget t) => uploaded |= t.Key == key;
+                _code.Uploaded += OnUp;
+                _code.Upload();
+                var t0 = DateTime.UtcNow;
+                while (!uploaded && (DateTime.UtcNow - t0).TotalSeconds < 240) await Task.Delay(100);
+                _code.Uploaded -= OnUp;
+                Check(uploaded, "çizim derlendi, karta yüklendi, devre çalışıyor");
+                var running = FirmwareDebugger.ProgramFor(key);
+                Check(running is { IsAvr: false, Fast: not null }, "hızlı modda çalışan çizim hata ayıklayıcıda");
+
+                var p = await WaitStop(30);
+                Check(p != null, "ESP32 kesme noktasında durdu");
+                if (p != null)
+                {
+                    Check(p.Place is { } pl && pl.Line == delayLine, $"durduğu yer: {p.Place?.File}:{p.Place?.Line}");
+                    Check(W.Simulation.State == SimState.Paused, "devre simülasyonu da duraklatıldı");
+                    double dt = Math.Abs(p.Time() - p.Fast!.BreakTime);
+                    Check(dt < 1e-9, $"tek saat: devre t = {p.Time():F9} s, çizim t = {p.Fast.BreakTime:F9} s");
+                    double first = p.Time();
+
+                    Check(FirmwareDebugger.Step(p, DebugStepKind.Over), "Adım");
+                    var s = await WaitStop(15);
+                    Check(s != null && s.StoppedByStep && s.Place is { } sl && sl.Line != delayLine, $"adımdan sonra: {s?.Place?.File}:{s?.Place?.Line}");
+
+                    if (s != null) FirmwareDebugger.Continue(s);
+                    var q = await WaitStop(15);
+                    Check(q != null && q.Place is { } ql && ql.Line == delayLine && !q.StoppedByStep, "Devam: bir tur sonra yine durdu (kesme noktası)");
+                    double period = (q?.Time() ?? first) - first;
+                    Check(period > 0, $"bir tur {period:F4} s");
+                }
+            }
+            catch (Exception ex)
+            {
+                failures++;
+                log.AppendLine("FAIL beklenmeyen hata: " + ex);
+            }
+
+            log.AppendLine(failures == 0 ? "TÜMÜ GEÇTİ" : failures + " HATA");
+            File.WriteAllText(logPath, log.ToString());
+        }
+
+        /// <summary>
         /// --snapshot --fault debug-e2e: the servo arm's code is built and loaded through the real app, a breakpoint goes on
         /// "angle += step;", the world runs until the Uno reaches it, then a step and a continue. Checks that the world stopped
         /// at the program's instant, the line, the variables, the step's line and the next stop's values; leaves it stopped.

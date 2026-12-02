@@ -254,7 +254,7 @@ namespace RobotWin.Studio.World
         private double _owed;                            // simulated seconds it is behind the wall clock (simulation thread)
         private double _threadWall;                      // wall clock at its last turn
         private double _frameWall, _frameSim;            // wall clock and simulated time at the last frame (UI)
-        private FirmwareCoSimulation? _haltedOnThread;   // a program stopped at a breakpoint there; the UI pauses and shows it
+        private object? _haltedOnThread;   // a program stopped at a breakpoint there (an MCU or [d8-7] a sketch built for this computer); the UI pauses and shows it
         private bool _stopOnThread;                      // a part failed ("pause on failure") or the solver gave up there
         private int _eventsSeen;                         // circuit events already looked at for failures (simulation thread)
         private readonly List<SimLogEntry> _logFromThread = new List<SimLogEntry>();   // the log lines it wrote, for the UI
@@ -473,7 +473,7 @@ namespace RobotWin.Studio.World
                     double dt = Math.Min(chunk, seconds - covered);
                     // [debug] One clock: a program that stops at a breakpoint inside the slice stops the world at that
                     // instant (the circuit, the mechanics and the other boards go exactly as far as it did).
-                    FirmwareCoSimulation? halted = null;
+                    object? halted = null;
                     long t0 = Stopwatch.GetTimestamp();
                     if (BoardsInParallel())
                     {
@@ -500,6 +500,17 @@ namespace RobotWin.Studio.World
                     {
                         for (int i = 0; i < _esp.Count; i++) _esp[i].Advance(dt, Simulator.Time);
                         t1 = Lap(ref _costEsp, t1);
+                        // [d8-7] a sketch stopping at a breakpoint inside the slice stops the world at that very instant
+                        for (int i = 0; i < _esp.Count; i++)
+                        {
+                            if (!_esp[i].BreakHalted) continue;
+                            halted ??= _esp[i];
+                            dt = Math.Max(0, Math.Min(dt, _esp[i].BreakTime - Simulator.Time));
+                        }
+                    }
+
+                    if (dt > 0)
+                    {
                         AdvanceRadio(Simulator.Time, dt);   // [radio] IR receiver outputs, radio housekeeping
                         t1 = Lap(ref _costRadio, t1);
                         Simulator.Step(dt);
@@ -843,6 +854,7 @@ namespace RobotWin.Studio.World
                     if (SerialRouted(cosim)) AppendSerial(where, text);   // [radio] only while the USB cable is plugged
                 };
                 _esp.Add(cosim);
+                Firmware.FirmwareDebugger.RegisterFast(this, DebugKeyOf(prog), where, cosim, source!, () => Time, Resume);   // [d8-7]
                 TrackBoard(cosim, prog);   // [radio] radio medium bridge
                 AttachCamera(cosim, prog);   // [sense] esp_camera bridge
                 SetBoardState(prog.ObjectId, "çalışıyor", "run");   // [u9]

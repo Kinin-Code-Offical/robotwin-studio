@@ -389,6 +389,7 @@ namespace RobotTwin.CoreSim.Automation
             AddProfileMethods();   // [d6-8] sim.profile (Automation/ApiSession.Profile.cs)
             AddAccuracyMethods();   // [d6-8] sim.accuracy (Automation/ApiSession.Accuracy.cs)
             AddMemoryMethods();   // [d8-9] firmware.registers, firmware.memory (Automation/ApiSession.Memory.cs)
+            AddDebugMethods();   // [d8-7] debug.breakpoints, debug.state, debug.continue, debug.step (Automation/ApiSession.Debug.cs)
             AddCircuitMethods();   // [d12-6] circuit.new, circuit.edit, circuit.netlist, circuit.run, circuit.save (Automation/ApiSession.Circuit.cs)
             AddPcbMethods();   // [d12-6] pcb.layout, pcb.edit, pcb.get, pcb.drc, pcb.gerber (Automation/ApiSession.Pcb.cs)
             AddPartDynamicsMethods();   // [d5-6] part.frequency_response, part.transient (Automation/ApiSession.PartDynamics.cs)
@@ -1317,6 +1318,7 @@ namespace RobotTwin.CoreSim.Automation
                 }
 
                 if (r.Halted || (stopOnFailure && r.Failed.Count > failedBefore)) break;
+                if (r.BreakBoard != null) break;   // [d8-7] a sketch stands at a breakpoint
                 if (!_replaying && _host.MaxStepWallSeconds > 0 && wall.Elapsed.TotalSeconds > _host.MaxStepWallSeconds)
                 {
                     truncated = true;   // [api-safe] one call does not hold the server (and every other client) for ever
@@ -1335,6 +1337,9 @@ namespace RobotTwin.CoreSim.Automation
                 ["halted"] = r.Halted,
                 ["failed"] = J.Strs(r.Failed.OrderBy(x => x, StringComparer.Ordinal)),
                 ["events_pending"] = r.PendingEvents,
+                ["break"] = r.BreakBoard is Firmware.Esp32.Esp32CoSimulation stop
+                    ? new JsonObject { ["board"] = stop.BoardRefDes, ["file"] = stop.BreakPlace.File, ["line"] = stop.BreakPlace.Line }
+                    : null,
                 ["truncated"] = truncated,
                 ["cancelled"] = cancelled
             };

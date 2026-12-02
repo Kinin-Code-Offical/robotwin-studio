@@ -91,7 +91,7 @@ namespace RobotWin.Studio.Pages
             Dispatcher.BeginInvoke(new Action(() =>
             {
                 if (p.Key != DebugKey) ShowBoard(p.Key);
-                if (p.Debugger.Place is { InSketch: true } place && _folder != null)
+                if (p.Place is { InSketch: true } place && _folder != null)
                 {
                     string editorFile = place.File == FirmwareDebugger.MainFile ? _folder.MainFile : place.File;
                     if (editorFile != _file && _folder.Files.Contains(editorFile)) Open(_folder, editorFile, rebuild: true);
@@ -100,16 +100,17 @@ namespace RobotWin.Studio.Pages
 
                 if (_dock != null && !_dock.IsShowing("regs") && !_dock.IsShowing("timeline")) _dock.Reveal("vars");
                 UpdateDebug();
-                string why = p.Debugger.Reason == DebugStopReason.Step ? "adım" : "kesme noktası";
+                string why = p.StoppedByStep ? "adım" : "kesme noktası";
                 W.Status = $"{p.Where} durdu ({why}): {StopText(p)} — devre ve dünya da bu anda duruyor.";
             }));
         }
 
         private static string StopText(DebugProgram p)
         {
-            var place = p.Debugger.Place;
-            string at = place is { } pl ? (pl.InSketch ? pl.File : System.IO.Path.GetFileName(pl.File)) + ":" + pl.Line.ToString(CultureInfo.InvariantCulture) : "0x" + p.Cosim.Mcu.ProgramCounter.ToString("X4", CultureInfo.InvariantCulture);
-            string fn = p.Debugger.Function is { Length: > 0 } f ? " · " + f + "()" : string.Empty;
+            var place = p.Place;
+            string at = place is { } pl ? (pl.InSketch ? pl.File : System.IO.Path.GetFileName(pl.File)) + ":" + pl.Line.ToString(CultureInfo.InvariantCulture)
+                : p.IsAvr ? "0x" + p.Cosim.Mcu.ProgramCounter.ToString("X4", CultureInfo.InvariantCulture) : "?";
+            string fn = p.Function is { Length: > 0 } f ? " · " + f + "()" : string.Empty;
             return $"{at}{fn} · t = {p.Time().ToString("0.000000", CultureInfo.CurrentCulture)} s";
         }
 
@@ -127,7 +128,7 @@ namespace RobotWin.Studio.Pages
 
             Editor.SetBreakpoints(FirmwareDebugger.LinesOf(key, file).Select(l => (l, FirmwareDebugger.Resolve(key, file, l) != -1)));
             var p = FirmwareDebugger.ProgramFor(key);
-            var place = p is { IsHalted: true } ? p.Debugger.Place : null;
+            var place = p is { IsHalted: true } ? p.Place : null;
             Editor.ExecutionLine = place is { InSketch: true } pl && string.Equals(pl.File, file, StringComparison.OrdinalIgnoreCase) ? pl.Line : 0;
 
             int count = FirmwareDebugger.CountOf(key);
@@ -142,7 +143,7 @@ namespace RobotWin.Studio.Pages
             }
 
             DebugBar.Visibility = Visibility.Visible;
-            bool lines = p?.Info != null;
+            bool lines = p?.HasLines == true;
             DebugContinue.IsEnabled = paused;
             DebugBreak.IsEnabled = p != null && !paused && lines;
             DebugOver.IsEnabled = DebugInto.IsEnabled = DebugOut.IsEnabled = paused && lines;
@@ -238,6 +239,13 @@ namespace RobotWin.Studio.Pages
             {
                 VariablesList.ItemsSource = null;
                 VariablesNote.Text = "Kart çalışırken programın değişkenleri burada görünür; bir kesme noktasında durduğunda o anki değerleriyle.";
+                return;
+            }
+
+            if (!p.IsAvr)
+            {
+                VariablesList.ItemsSource = null;   // [d8-7] a sketch built for this computer: its lines, no ELF of the chip
+                VariablesNote.Text = string.Empty;
                 return;
             }
 

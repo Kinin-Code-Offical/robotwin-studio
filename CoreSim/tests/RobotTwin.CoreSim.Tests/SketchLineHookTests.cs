@@ -1,0 +1,97 @@
+using System.Linq;
+using RobotTwin.CoreSim.Firmware.Esp32;
+using Xunit;
+
+namespace RobotTwin.CoreSim.Tests
+{
+    /// <summary>
+    /// [d8-7] The fast mode's sketches tell the runtime which line they are on (RW_LINE before a statement that starts a line),
+    /// so a breakpoint can stop them there; a hook never changes what the code means.
+    /// </summary>
+    public class SketchLineHookTests
+    {
+        private readonly Xunit.Abstractions.ITestOutputHelper _out;
+
+        public SketchLineHookTests(Xunit.Abstractions.ITestOutputHelper output) => _out = output;
+
+        private const string Sketch =
+@"struct Point {
+  int x;
+  int y;
+};
+int table[] = {
+  1,
+  2
+};
+namespace util {
+int twice(int v) {
+  return v * 2;
+}
+}
+void setup() {
+  Serial.begin(115200);
+  for (int i = 0;
+       i < 3; i++)
+    Serial.println(i);
+  if (table[0] > 0)
+    table[0]--;
+  else
+    table[1]++;
+  int sum = util::twice(table[0])
+            + table[1];
+  switch (sum) {
+    case 1:
+      sum++;
+      break;
+    default:
+      break;
+  }
+  auto f = [](int v) {
+    return v + 1;
+  };
+  do {
+    sum = f(sum);
+  } while (sum < 10);
+}
+void loop() {
+  delay(10);
+}
+";
+
+        private static string[] Lines(string code) => code.Split('\n');
+
+        /// <summary>The sketch's line <paramref name="n"/> (1-based) as the preprocessor wrote it.</summary>
+        private static string Line(string code, int n)
+        {
+            var lines = Lines(code);
+            // the generated text keeps each sketch line after its #line directive: find it by its own text
+            string original = Sketch.Replace("\r\n", "\n").Split('\n')[n - 1].Trim();
+            return lines.First(l => l.EndsWith(original) && !l.StartsWith("#line"));
+        }
+
+        [Fact]
+        public void StatementsGetAHookAndNothingElseDoes()
+        {
+            string code = ArduinoSketchPreprocessor.Process(new[] { new SketchSourceFile("sketch.ino", Sketch) }).Code;
+            _out.WriteLine(string.Join("\n", Lines(code).Where(l => !l.StartsWith("#line"))));
+            bool Hooked(int n) => Line(code, n).Contains("RW_LINE(" + n + ")");
+            foreach (int n in new[] { 11, 15, 16, 19, 23, 25, 27, 28, 32, 33, 35, 36, 40 })
+                Assert.True(Hooked(n), "line " + n + ": a statement");   // in a function, a for's and an if's start, under a case, a lambda, a do
+            foreach (int n in new[] { 2, 6, 17, 18, 20, 21, 22, 24, 26, 29, 37 })
+                Assert.False(Hooked(n), "line " + n);   // a struct's member, an initializer's element, a for's header, what an if or a for governs without braces, else, an expression's second line, case, default, } while
+            Assert.Equal(14, Lines(code).Count(l => l.Contains("RW_LINE(")));
+        }
+
+        [Fact]
+        public void ASecondTabsLinesAreItsOwn()
+        {
+            var code = ArduinoSketchPreprocessor.Process(new[]
+            {
+                new SketchSourceFile("main.ino", "void setup() {\n  helper();\n}\nvoid loop() {}\n"),
+                new SketchSourceFile("helper.ino", "void helper() {\n  delay(1);\n}\n"),
+            }).Code;
+            Assert.Contains("RW_LINE(2); helper();", code);
+            Assert.Contains("RW_LINE(100002); delay(1);", code);   // file 1, line 2
+        }
+    }
+}

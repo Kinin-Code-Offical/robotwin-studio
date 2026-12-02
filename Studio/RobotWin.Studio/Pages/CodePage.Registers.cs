@@ -70,7 +70,7 @@ namespace RobotWin.Studio.Pages
 
         private void ShowRegisters()
         {
-            var p = DebugKey is { } key ? FirmwareDebugger.ProgramFor(key) : null;
+            var p = DebugKey is { } key && FirmwareDebugger.ProgramFor(key) is { IsAvr: true } avr ? avr : null;   // [d8-7] an emulated MCU's
             if (p == null)
             {
                 CoreLine.Text = CycleLine.Text = string.Empty;

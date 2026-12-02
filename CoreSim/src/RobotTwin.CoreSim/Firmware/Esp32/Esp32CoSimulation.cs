@@ -339,6 +339,49 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
         /// <summary>Watchdog / panic report of the last crash, or null.</summary>
         public string? LastCrashMessage { get; private set; }
 
+        // ------------------------------------------------------------------ [d8-7] breakpoints
+
+        private int[] _breaks = Array.Empty<int>();
+
+        /// <summary>A breakpoint's code: the sketch's file (0 the main .ino, then its other tabs by name) and line (1-based).</summary>
+        public static int BreakCode(int file, int line) => file * 100000 + line;
+
+        public bool BreakHalted { get; private set; }
+
+        public double BreakTime { get; private set; } = double.NaN;
+
+        /// <summary>Where the sketch stands while <see cref="BreakHalted"/>: its file index and line.</summary>
+        public (int File, int Line) BreakPlace { get; private set; }
+
+        /// <summary>False when the loaded build has no line hooks (built before them); null while no sketch is loaded.</summary>
+        public bool? BreaksSupported { get; private set; }
+
+        /// <summary>The breakpoints, as <see cref="BreakCode"/>s; kept over reboots.</summary>
+        public void SetBreakpoints(IEnumerable<int> codes)
+        {
+            _breaks = codes.Distinct().OrderBy(c => c).ToArray();
+            if (_module != null) BreaksSupported = _module.Break(Esp32BreakOp.Set, _breaks, out _);
+        }
+
+        public IReadOnlyList<int> Breakpoints => _breaks;
+
+        /// <summary>The stopped sketch goes on (from the very instant it stopped at).</summary>
+        public void Continue()
+        {
+            if (!BreakHalted) return;
+            BreakHalted = false;
+            BreakTime = double.NaN;
+            _module?.Break(Esp32BreakOp.Resume, null, out _);
+        }
+
+        /// <summary>Goes on and stops at the next line any task of the sketch reaches; false when the build cannot.</summary>
+        public bool StepLine()
+        {
+            if (_module == null || !_module.Break(Esp32BreakOp.Next, null, out _)) return false;
+            Continue();
+            return true;
+        }
+
         /// <summary>Set when the sketch reported a hung task (watchdog); cleared on the next boot.</summary>
         public int WatchdogResets { get; private set; }
 
@@ -441,6 +484,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
         public void Advance(double dt, double now)
         {
             if (_disposed) throw new ObjectDisposedException(nameof(Esp32CoSimulation));
+            if (BreakHalted) return;   // [d8-7] the chip stands still at a breakpoint
             double end = now + dt;
             EndOneShots();
             foreach (var d in _pioStrips.Values) d.Poll(now);   // [pio] a frame latched by the low that followed it
@@ -502,6 +546,16 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                 ReceiveUarts(now);
 
                 int status = _module.RunUntil(Ns(end));
+                if (status == Esp32Abi.StatusBreak)
+                {
+                    // [d8-7] a task reached a breakpoint inside the slice: the board's time ends there
+                    _module.Break(Esp32BreakOp.Where, null, out int at);
+                    BreakHalted = true;
+                    BreakPlace = (at / 100000, at % 100000);
+                    end = Math.Max(now, Math.Min(end, _module.Now() * 1e-9));
+                    BreakTime = end;
+                }
+
                 CheckMemory(end);
                 if (status == Esp32Abi.StatusWatchdog || status == Esp32Abi.StatusCrashed)
                 {
@@ -595,6 +649,9 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                 if (_gpio[g].Pin != null) _module.PinChanged(g, _gpio[g].InLevel ? 1 : 0, Ns(time));
             }
 
+            BreakHalted = false;
+            BreakTime = double.NaN;
+            BreaksSupported = _module.Break(Esp32BreakOp.Set, _breaks, out _);   // [d8-7] before setup() runs
             rc = _module.Start(Ns(time + Math.Max(0.0, Options.BootDelay)));
             if (rc != 0) throw new InvalidOperationException("ESP32 yazılımı çalıştırılamadı (rw_start, kod " + rc.ToString(CultureInfo.InvariantCulture) + ").");
             State = Esp32BoardState.Running;

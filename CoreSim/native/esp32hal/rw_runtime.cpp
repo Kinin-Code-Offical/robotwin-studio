@@ -879,10 +879,13 @@ RW_EXPORT int rw_start(uint64_t start_ns) {
     return 0;
 }
 
+int rw_halted_status();
+
 RW_EXPORT int rw_run_until(uint64_t time_ns) {
     if (!g_started) return RW_STATUS_NOT_RUNNING;
     if (g_crashed) return RW_STATUS_CRASHED;
     if (g_hung) return RW_STATUS_WATCHDOG;
+    if (rw_halted_status() == RW_STATUS_BREAK) return RW_STATUS_BREAK;   // [d8-7] stopped at a breakpoint
     Lock l;
     if (time_ns <= g_limit) return RW_STATUS_OK;
     uint64_t slice_start = g_limit;
@@ -934,6 +937,7 @@ RW_EXPORT int rw_run_until(uint64_t time_ns) {
     }
 
     if (g_crashed) return RW_STATUS_CRASHED;
+    if (rw_halted_status() == RW_STATUS_BREAK) return RW_STATUS_BREAK;   // [d8-7] a task stopped at a breakpoint inside the slice
 #ifdef ROBOTWIN_RP2040
     rw::hal_pio_slice_end(time_ns);   // [pio] the in-step state machines run to the slice's end, their edges go out
 #endif
@@ -990,6 +994,61 @@ RW_EXPORT int rw_serial_rx(int port, const uint8_t* data, int length) {
 }
 
 RW_EXPORT uint64_t rw_now_ns(void) { return g_now; }
+
+/* ---------------------------------------------------------------- [d8-7] breakpoints
+   The sketch's lines call rw_line(file * 100000 + line) as they start. With no breakpoint and no step asked for it returns
+   at once. A task (not an interrupt handler) reaching a breakpoint's line, or any line after a step was asked for, gives
+   the baton to the host and waits: the slice ends at that instant, rw_run_until() answers RW_STATUS_BREAK until
+   rw_resume(), and nothing else on the chip runs meanwhile (one CPU, one baton). */
+static std::vector<int> g_breaks;
+static volatile bool g_break_any = false;
+static bool g_step = false;
+static bool g_halted = false;
+static int g_break_where = 0;
+
+extern "C" void rw_line(int where) {
+    if (!g_break_any) return;
+    Task* t = t_self;
+    if (!t || t->is_sys || t_isr_depth > 0) return;
+    Lock l;
+    bool hit = g_step;
+    for (size_t i = 0; !hit && i < g_breaks.size(); i++) hit = g_breaks[i] == where;
+    if (!hit || g_stopping) return;
+    g_step = false;
+    g_break_any = !g_breaks.empty();
+    g_break_where = where;
+    g_halted = true;
+    g_limit = g_now;          // the slice ends here: the host's clock stops at this instant
+    t->wake = g_now;          // ready again the moment the chip is resumed
+    g_running = nullptr;
+    g_host_turn = true;
+    WakeConditionVariable(&g_host_cv);
+    t->in_api++;
+    wait_turn(t);
+    t->in_api--;
+}
+
+RW_EXPORT void rw_set_breakpoints(const int* where, int count) {
+    Lock l;
+    g_breaks.assign(where, where + (count > 0 && where ? count : 0));
+    g_break_any = !g_breaks.empty() || g_step;
+}
+
+/* Stops at the next line any task reaches (a step), once the chip runs again. */
+RW_EXPORT void rw_break_next(void) {
+    Lock l;
+    g_step = true;
+    g_break_any = true;
+}
+
+RW_EXPORT int rw_break_where(void) { return g_halted ? g_break_where : 0; }
+
+RW_EXPORT void rw_resume(void) {
+    Lock l;
+    g_halted = false;
+}
+
+int rw_halted_status() { return g_halted ? RW_STATUS_BREAK : RW_STATUS_OK; }
 
 RW_EXPORT int rw_status_message(char* buffer, int capacity) {
     if (!buffer || capacity <= 0) return (int)strlen(g_status_msg);

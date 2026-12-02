@@ -19,7 +19,7 @@ namespace RobotWin.Studio.Pages
                 Timeline.ViewChanged += TimelineNoteUpdate;
             }
 
-            var p = DebugKey is { } key ? FirmwareDebugger.ProgramFor(key) : null;
+            var p = DebugKey is { } key && FirmwareDebugger.ProgramFor(key) is { IsAvr: true } avr ? avr : null;   // [d8-7] an emulated MCU's
             Timeline.Clock = p?.Owner;   // [timebase] the scope's cursor is shared on this session's time
             Timeline.Show(p?.Cosim.Mcu, p?.Time() ?? 0);
         }
@@ -54,7 +54,7 @@ namespace RobotWin.Studio.Pages
 
         private void TimelineNoteUpdate()
         {
-            var p = DebugKey is { } key ? FirmwareDebugger.ProgramFor(key) : null;
+            var p = DebugKey is { } key && FirmwareDebugger.ProgramFor(key) is { IsAvr: true } avr ? avr : null;   // [d8-7] an emulated MCU's
             if (p == null)
             {
                 TimelineNote.Text = "Kart çalışırken pinleri ve kesmeleri burada bir mantık analizörü gibi görürsünüz.";

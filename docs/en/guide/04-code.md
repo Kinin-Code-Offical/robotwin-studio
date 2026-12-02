@@ -176,7 +176,7 @@ The Arduino functions and the libraries that come with the AVR core are tried wi
 
 ## Debugging: breakpoints, steps, variables
 
-You can follow Arduino Uno and Nano code line by line. When the board reaches a breakpoint, what it runs in stops at the same instant: the simulation on the **Circuit** page, or the **World**. You see the code, the circuit's voltages and currents, the cables and the parts in the world at one moment of simulated time.
+You can follow Arduino Uno and Nano code, and ESP32, Raspberry Pi Pico and STM32 sketches running in the fast mode, line by line. When the board reaches a breakpoint, what it runs in stops at the same instant: the simulation on the **Circuit** page, or the **World**. You see the code, the circuit's voltages and currents, the cables and the parts in the world at one moment of simulated time.
 
 1. Open the board's code and click the number of the line you want to stop on. A red dot appears. A dot on a line without code (a comment, a blank line, a declaration) stops at the next line that has code. A dot on a line where the program can never stop is drawn as a hollow ring.
 2. Build and load the code with **Upload to board and run** (F5). The line information comes with the build: breakpoints work only in programs built here.
@@ -222,7 +222,20 @@ The values also refresh while the board runs. A value that changed since you las
 
 > In code compiled with `-Os`, the compiler merges some lines or inlines them into others, so steps sometimes go in a different order than you expect.
 
-ESP32 sketches run natively on the computer's processor, so for now breakpoints are only for the Arduino Uno / Nano (ATmega328P).
+### ESP32, Pico and STM32 (fast mode)
+
+These boards' sketches run natively on the computer's processor. The build puts a small call at the start of each line that tells the runtime the running task has reached it. Breakpoints, Continue and Step work with the same buttons:
+
+- When a task (`loop()`, tasks started with `xTaskCreate`) reaches a breakpoint's line, it stops before that line runs. The circuit, the world and the other boards stop at the same simulated instant.
+- While the board waits, its time stands still too: on Continue the sketch goes on from the instant it stopped at.
+- **Step** stops at the next line any task reaches. The line information has no calls or returns, so the three step buttons do the same.
+- Interrupt handlers (`attachInterrupt`, timers) do not stop.
+- Variables, registers, memory and the call stack are not shown as they are for the Uno / Nano.
+- A sketch built before the line calls came in does not stop: build it again with **Upload to board and run**.
+
+The ESP32's hardware-compatible mode has no breakpoints.
+
+Through the API, `debug.breakpoints`, `debug.state`, `debug.continue` and `debug.step` do the same. `sim.step` ends at a breakpoint and says where in its `break` field.
 
 ## How does the ESP32 work?
 
@@ -304,7 +317,7 @@ Like the Arduino table: whether each feature works in the two modes, how it was 
 | TLS | — | — | | not yet (no TLS server in the world) |
 | Floating point (FPU) | ✓ | ✓ (single-precision FPU; division, square root, 1/x and 1/√x too) | `XtensaCoreTests`; in a real-chip build `a / b`, `sqrtf`, `sinf`, `cosf`, `powf`, `atan2f`, `expf`, `logf`, `double` division, `printf("%f")`, `String(float)` | |
 | MAC16 (16-bit multiply-accumulate) | ✓ | ✓ (40-bit accumulator, M0–M3 and their auto-incrementing loads) | `XtensaCoreTests`: GCC's `mula.aa.ll` and esp-dsp's `mula.dd.ll.ldinc` form | |
-| Breakpoints, stepping | — | — | | Arduino Uno / Nano only |
+| Breakpoints, stepping | ✓ (stops at a line's start; the circuit and the world stop at the same instant; step: the next line; no variables or registers) | — | `Esp32BreakpointTests` (in an isolated process and in-process; through the API); in the app `--fault debug-e2e-fast` | not in the hardware-compatible mode |
 | Upload to a real board | ✓ | ✓ | **Upload to the real board → COMx** | |
 
 #### Third-party libraries

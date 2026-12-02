@@ -387,7 +387,7 @@ namespace RobotWin.Studio.Simulation
         private double _owed;                            // simulated seconds it is behind the wall clock (simulation thread)
         private double _threadWall;                      // wall clock at its last turn
         private double _frameWall, _frameSim;            // wall clock and simulated time at the last frame (UI)
-        private FirmwareCoSimulation? _haltedOnThread;   // a program stopped at a breakpoint there; the UI pauses and shows it
+        private object? _haltedOnThread;   // a program stopped at a breakpoint there (an MCU or [d8-7] a sketch built for this computer); the UI pauses and shows it
         private bool _pauseOnThread;                     // a part failed there with "pause on failure" on
         private string? _failOnThread;                   // the solver gave up there
         private int _eventsSeen;                         // circuit events already looked at for failures (simulation thread)
@@ -531,7 +531,7 @@ namespace RobotWin.Studio.Simulation
                 {
                     double dt = Math.Min(chunk, seconds - covered);
                     // [debug] One clock: a program stopping inside the slice stops the circuit at that very instant.
-                    FirmwareCoSimulation? halted = null;
+                    object? halted = null;
                     for (int f = 0; f < _firmware.Count; f++)
                     {
                         double ran = _firmware[f].Advance(dt, Simulator.Time);
@@ -556,6 +556,27 @@ namespace RobotWin.Studio.Simulation
                     }
 
                     for (int f = 0; f < _esp32.Count; f++) _esp32[f].Advance(dt, Simulator.Time);
+                    // [d8-7] a sketch stopping at a breakpoint inside the slice stops the circuit at that very instant
+                    for (int f = 0; f < _esp32.Count; f++)
+                    {
+                        if (!_esp32[f].BreakHalted) continue;
+                        halted ??= _esp32[f];
+                        dt = Math.Max(0, Math.Min(dt, _esp32[f].BreakTime - Simulator.Time));
+                    }
+
+                    if (halted != null && dt <= 0)
+                    {
+                        if (onThread)
+                        {
+                            _haltedOnThread = halted;
+                            break;
+                        }
+
+                        Pause();
+                        RobotWin.Studio.Firmware.FirmwareDebugger.OnHalted(halted);
+                        break;
+                    }
+
                     Simulator.Step(dt);
                     if (Simulator.Time - _lastStressSample >= 2e-3 || Simulator.Time < _lastStressSample)
                     {
@@ -912,6 +933,7 @@ namespace RobotWin.Studio.Simulation
                     : null);
                 cosim.SerialOutput += AppendSerial;
                 _esp32.Add(cosim);
+                RobotWin.Studio.Firmware.FirmwareDebugger.RegisterFast(this, "p:" + refDes, refDes, cosim, source!, () => Time, Resume);   // [d8-7]
                 AddLog(new SimLogEntry(0, refDes, stm32 ? $"Firmware yüklendi: {fileName} ({stmBoard!.Mcu.ToUpperInvariant()}, Arduino modeli, {(stmBoard == RobotTwin.CoreSim.Design.Stm32Parts.NucleoF401RE ? 84 : 72)} MHz)" : rp2040 ? $"Firmware yüklendi: {fileName} (RP2040, Arduino modeli, 133 MHz)" : $"Firmware yüklendi: {fileName} (ESP32 HAL modeli, 240 MHz)", AnalogEventKind.StateChange));
                 AttachI2c(cosim.I2c, part);
                 AttachLedStrips(cosim, part);

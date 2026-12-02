@@ -250,9 +250,13 @@ int rw_stm32_analog_index(int p);
 extern "C" {
 #endif
 volatile uint32_t* rw_port_register(int kind, int port);
+/* [d8-7] Each line of the sketch starts with RW_LINE(file * 100000 + line) (Firmware/Esp32/ArduinoSketchPreprocessor):
+   a task that reaches a breakpoint's line stops there, and with it the whole simulation. */
+void rw_line(int where);
 #ifdef __cplusplus
 }
 #endif
+#define RW_LINE(where) rw_line(where)
 #define digitalPinToPort(pin) (((pin) > 31) ? 1 : 0)
 #define digitalPinToBitMask(pin) (1UL << (digitalPinToGPIONumber(pin) % 32))
 #define digitalPinToTimer(pin) (0)

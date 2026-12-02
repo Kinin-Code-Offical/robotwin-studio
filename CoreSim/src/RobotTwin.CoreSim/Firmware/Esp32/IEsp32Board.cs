@@ -64,5 +64,14 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
 
         /// <summary>Presses EN: the firmware restarts at the next <see cref="Advance"/>.</summary>
         void Reset();
+
+        /// <summary>
+        /// [d8-7] A task of the sketch stands at a breakpoint (or the line a step asked for): the chip stays still until
+        /// it is resumed, and the circuit should stop at <see cref="BreakTime"/> with it.
+        /// </summary>
+        bool BreakHalted => false;
+
+        /// <summary>[d8-7] The simulation time the sketch stopped at (NaN while it runs).</summary>
+        double BreakTime => double.NaN;
     }
 }

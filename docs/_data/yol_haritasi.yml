@@ -3305,9 +3305,11 @@ asamalar:
     ayrinti: Uno/Nano'da kesme noktasında devre ve dünya birlikte duruyor; ESP32, Pico ve STM32'de kesme noktası yok. Yeni gömülü yetenek (ESP32_MODLARI planı).
     alan: Gömülü
     oncelik: P1
-    durum: kismen
+    durum: bitti
+    tarih: 2026-12-02
     dis: '8.7'
-    kanit: docs/kullanim/04-kod.md:179, 220, 300
+    kanit: docs/kullanim/04-kod.md:179, 225, 320
+    not: '2 Aralık (Tester): hızlı modda ESP32, Pico ve STM32 çizimlerinin her satırı RW_LINE ile çalışma zamanına yerini bildiriyor (ArduinoSketchPreprocessor.LineHooks); bir görev kesme noktasına gelince satır çalışmadan duruyor, devre, dünya ve başsız koşucu o anda duruyor (tek saat). Kod sayfasının Devam ve Adım düğmeleri, API''de debug.breakpoints, debug.state, debug.continue ve debug.step. Testler: Esp32BreakpointTests, SketchLineHookTests; uygulamada --fault debug-e2e-fast. Kalan (ayrı iş): ESP32''nin donanım uyumlu modunda kesme noktası; hızlı modda değişkenler.'
   - id: d8-8
     baslik: UART, I²C, SPI ve CAN haberleşmesinin genişlemesi
     ayrinti: UART pin düzeyinde, I²C ve SPI aygıtlarıyla, protokol çözücü ve hat arızası var; CAN (ESP32 TWAI, MCP2515) hiç yok.

@@ -134,6 +134,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
 
             string body = new string(original);
             int insertLine = definitions.Count > 0 ? LineOf(lineStart, definitions[0].HeaderStart) : -1;
+            var hooks = LineHooks(masked, lineStart);   // [d8-7] where a statement starts a line of code
 
             var sb = new StringBuilder();
             sb.Append("#include <Arduino.h>\n");
@@ -158,11 +159,114 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                     currentFile = lineFile[ln];
                 }
 
-                sb.Append(lines[ln]).Append('\n');
+                string text = lines[ln];
+                if (hooks.TryGetValue(ln, out int column) && column <= text.Length)
+                {
+                    // [d8-7] the line tells the runtime where it is: file × 100000 + its line, for breakpoints and steps
+                    int where = lineFile[ln] * 100000 + lineNumber[ln];
+                    text = text.Substring(0, column) + "RW_LINE(" + where.ToString(CultureInfo.InvariantCulture) + "); " + text.Substring(column);
+                }
+
+                sb.Append(text).Append('\n');
             }
 
             result.Code = sb.ToString();
             return result;
+        }
+
+        /// <summary>
+        /// [d8-7] The lines a breakpoint can stop at, with the column their statement starts at: a line inside a block of code
+        /// (a function's body, an if's, a loop's, a lambda's; not a class's, a namespace's or an initializer's) whose first
+        /// character starts a statement (the code before it ends one: ';', '{', '}' or a label's ':'), outside parentheses,
+        /// and is not a case, a default, an else, a label, a brace or a preprocessor line. A hook there never changes what an
+        /// if or a loop without braces governs, nor splits an expression or a for's header.
+        /// </summary>
+        internal static Dictionary<int, int> LineHooks(char[] masked, int[] lineStart)
+        {
+            var hooks = new Dictionary<int, int>();
+            var code = new Stack<bool>();
+            int parens = 0;
+            int line = 0;
+            for (int i = 0; i < masked.Length; i++)
+            {
+                while (line + 1 < lineStart.Length && lineStart[line + 1] <= i) line++;
+                char c = masked[i];
+                if (c == '(') parens++;
+                else if (c == ')') { if (parens > 0) parens--; }
+                else if (c == '{')
+                {
+                    char before = PreviousSignificant(masked, i, out string word);
+                    bool parentCode = code.Count > 0 && code.Peek();
+                    bool isCode = before == ')' || word == "else" || word == "do" || word == "try" || word == "const" || word == "noexcept"
+                                  || word == "override" || word == "mutable" || word == "final"
+                                  || (parentCode && (before == ';' || before == '{' || before == '}' || before == ':'));
+                    code.Push(isCode);
+                }
+                else if (c == '}')
+                {
+                    if (code.Count > 0) code.Pop();
+                }
+
+                // the first character of a line, inside a block of code
+                bool lineStartHere = i == lineStart[line] || IsFirstOnLine(masked, lineStart[line], i);
+                if (!lineStartHere || char.IsWhiteSpace(c) || parens > 0 || code.Count == 0 || !code.Peek()) continue;
+                if (c == '{' || c == '}' || c == '#' || c == ')') continue;
+                string first = Word(masked, i);
+                if (first == "case" || first == "default" || first == "else" || first == "public" || first == "private" || first == "protected") continue;
+                if (first.Length > 0 && IsLabel(masked, i + first.Length)) continue;
+                char prev = PreviousSignificant(masked, i, out _);
+                if (prev != ';' && prev != '{' && prev != '}' && prev != ':') continue;
+                if (prev == ':' && i >= 2 && masked[IndexOfPrevious(masked, i)] == ':' && IndexOfPrevious(masked, i) > 0 && masked[IndexOfPrevious(masked, i) - 1] == ':') continue;   // a ::
+                hooks[line] = i - lineStart[line];
+            }
+
+            return hooks;
+        }
+
+        private static bool IsFirstOnLine(char[] m, int start, int i)
+        {
+            for (int k = start; k < i; k++)
+                if (!char.IsWhiteSpace(m[k])) return false;
+            return true;
+        }
+
+        private static int IndexOfPrevious(char[] m, int i)
+        {
+            int k = i - 1;
+            while (k >= 0 && char.IsWhiteSpace(m[k])) k--;
+            return k;
+        }
+
+        /// <summary>The last non-blank character before <paramref name="i"/>, and the word it ends (when it ends one).</summary>
+        private static char PreviousSignificant(char[] m, int i, out string word)
+        {
+            int k = IndexOfPrevious(m, i);
+            word = string.Empty;
+            if (k < 0) return '\0';
+            if (char.IsLetterOrDigit(m[k]) || m[k] == '_')
+            {
+                int e = k;
+                while (k >= 0 && (char.IsLetterOrDigit(m[k]) || m[k] == '_')) k--;
+                word = new string(m, k + 1, e - k);
+                return m[e];
+            }
+
+            return m[k];
+        }
+
+        private static string Word(char[] m, int i)
+        {
+            int e = i;
+            while (e < m.Length && (char.IsLetterOrDigit(m[e]) || m[e] == '_')) e++;
+            return new string(m, i, e - i);
+        }
+
+        /// <summary>A label: an identifier followed by one ':' (not '::').</summary>
+        private static bool IsLabel(char[] m, int after)
+        {
+            int k = after;
+            while (k < m.Length && (m[k] == ' ' || m[k] == '\t')) k++;
+            return k < m.Length && m[k] == ':' && (k + 1 >= m.Length || m[k + 1] != ':');
         }
 
         private static void AppendLineDirective(StringBuilder sb, string path, int line)

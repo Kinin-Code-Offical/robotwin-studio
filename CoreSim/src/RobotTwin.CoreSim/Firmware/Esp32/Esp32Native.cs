@@ -15,6 +15,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
         public const int StatusWatchdog = 1;
         public const int StatusCrashed = 2;
         public const int StatusNotRunning = 3;
+        public const int StatusBreak = 4;   // [d8-7] a task reached a breakpoint: the chip stands still until resumed
 
         public const int EventRestart = 1;
         public const int EventDeepSleep = 2;
@@ -94,6 +95,11 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
 
         /// <summary>[mem-budget] rw_memory: the sketch's heap and its tasks' stacks (bytes); absent in builds before it.</summary>
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] public delegate void MemoryFn(out ulong heap, out ulong stacks);
+
+        /// <summary>[d8-7] rw_set_breakpoints, rw_break_next, rw_break_where, rw_resume; absent in builds before them.</summary>
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] public delegate void SetBreakpointsFn([In] int[] where, int count);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] public delegate void VoidFn();
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] public delegate int IntFn();
     }
 
     /// <summary>
@@ -155,6 +161,10 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             _statusMessage = Get<Esp32Abi.StatusMessageFn>("rw_status_message");
             IntPtr memory = Kernel32.GetProcAddress(_handle, "rw_memory");
             _memory = memory == IntPtr.Zero ? null : Marshal.GetDelegateForFunctionPointer<Esp32Abi.MemoryFn>(memory);
+            _setBreaks = Optional<Esp32Abi.SetBreakpointsFn>("rw_set_breakpoints");
+            _breakNext = Optional<Esp32Abi.VoidFn>("rw_break_next");
+            _breakWhere = Optional<Esp32Abi.IntFn>("rw_break_where");
+            _resume = Optional<Esp32Abi.VoidFn>("rw_resume");
             int abi = _abiVersion();
             if (abi != Esp32Abi.Version)
             {
@@ -173,6 +183,10 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
         private readonly Esp32Abi.NowFn _now;
         private readonly Esp32Abi.StatusMessageFn _statusMessage;
         private readonly Esp32Abi.MemoryFn? _memory;
+        private readonly Esp32Abi.SetBreakpointsFn? _setBreaks;
+        private readonly Esp32Abi.VoidFn? _breakNext;
+        private readonly Esp32Abi.IntFn? _breakWhere;
+        private readonly Esp32Abi.VoidFn? _resume;
 
         public int Init(ref Esp32Abi.HostApi api, ref Esp32Abi.Config config) => _init(ref api, ref config);
         public int Start(ulong startNs) => _start(startNs);
@@ -196,6 +210,30 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             int n = _statusMessage(buffer, buffer.Length);
             if (n <= 0) return string.Empty;
             return Encoding.UTF8.GetString(buffer, 0, Math.Min(n, buffer.Length));
+        }
+
+        public bool Break(Esp32BreakOp op, int[]? where, out int at)
+        {
+            at = 0;
+            if (_setBreaks == null || _breakNext == null || _breakWhere == null || _resume == null) return false;
+            switch (op)
+            {
+                case Esp32BreakOp.Set:
+                    var list = where ?? Array.Empty<int>();
+                    _setBreaks(list, list.Length);
+                    break;
+                case Esp32BreakOp.Next: _breakNext(); break;
+                case Esp32BreakOp.Where: at = _breakWhere(); break;
+                case Esp32BreakOp.Resume: _resume(); break;
+            }
+
+            return true;
+        }
+
+        private T? Optional<T>(string name) where T : Delegate
+        {
+            IntPtr p = Kernel32.GetProcAddress(_handle, name);
+            return p == IntPtr.Zero ? null : Marshal.GetDelegateForFunctionPointer<T>(p);
         }
 
         private T Get<T>(string name) where T : Delegate

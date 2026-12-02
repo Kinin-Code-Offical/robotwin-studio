@@ -64,7 +64,7 @@ struct Record
 static_assert(sizeof(Packet) == 64, "Packet layout");
 static_assert(sizeof(Record) == 48, "Record layout");
 
-enum Command { CmdInit = 1, CmdStart, CmdRunUntil, CmdStop, CmdPinChanged, CmdSerialRx, CmdNow, CmdStatus, CmdMemory, CmdExit };
+enum Command { CmdInit = 1, CmdStart, CmdRunUntil, CmdStop, CmdPinChanged, CmdSerialRx, CmdNow, CmdStatus, CmdMemory, CmdExit, CmdBreak };
 enum UpKind { UpDone = 100, UpDrain, UpI2cStart, UpI2cWrite, UpI2cRead, UpRadio, UpReady };
 enum RecordKind { RecLog = 1, RecPinMode, RecDigitalWrite, RecPwm, RecDac, RecSerialBegin, RecSerialWrite, RecSystemEvent, RecI2cStop };
 
@@ -83,6 +83,9 @@ typedef int (*SerialRxFn)(int, const uint8_t*, int);
 typedef uint64_t (*NowFn)(void);
 typedef int (*StatusFn)(char*, int);
 typedef void (*MemoryFn)(uint64_t*, uint64_t*);
+typedef void (*SetBreaksFn)(const int*, int);
+typedef void (*VoidFn)(void);
+typedef int (*IntFn)(void);
 
 AbiFn g_abi;
 InitFn g_init;
@@ -94,6 +97,10 @@ SerialRxFn g_serial_rx;
 NowFn g_now;
 StatusFn g_status;
 MemoryFn g_memory;
+SetBreaksFn g_set_breaks;   // [d8-7] breakpoints, absent in builds before them
+VoidFn g_break_next;
+IntFn g_break_where;
+VoidFn g_resume;
 
 Packet* Down() { return reinterpret_cast<Packet*>(g_mem + OffDown); }
 Packet* Up() { return reinterpret_cast<Packet*>(g_mem + OffUp); }
@@ -304,6 +311,10 @@ int wmain(int argc, wchar_t** argv)
               Bind(dll, "rw_run_until", g_run_until) && Bind(dll, "rw_stop", g_stop) && Bind(dll, "rw_pin_changed", g_pin_changed) &&
               Bind(dll, "rw_serial_rx", g_serial_rx) && Bind(dll, "rw_now_ns", g_now) && Bind(dll, "rw_status_message", g_status);
     Bind(dll, "rw_memory", g_memory);   // absent in builds before it
+    Bind(dll, "rw_set_breakpoints", g_set_breaks);
+    Bind(dll, "rw_break_next", g_break_next);
+    Bind(dll, "rw_break_where", g_break_where);
+    Bind(dll, "rw_resume", g_resume);
     if (!ok)
     {
         ready.l0 = -2;
@@ -388,6 +399,21 @@ int wmain(int argc, wchar_t** argv)
                     r.l0 = static_cast<int64_t>(heap);
                     r.l1 = static_cast<int64_t>(stacks);
                     r.i0 = 1;
+                }
+
+                break;
+            case CmdBreak:   // [d8-7] i0: 1 set the breakpoints (len ints in the down data), 2 stop at the next line, 3 where it stands, 4 resume
+                if (g_set_breaks && g_break_next && g_break_where && g_resume)
+                {
+                    r.i0 = 1;
+                    if (c.i0 == 1)
+                    {
+                        int n = c.len < 0 ? 0 : c.len > static_cast<int>(DataSize / sizeof(int)) ? static_cast<int>(DataSize / sizeof(int)) : c.len;
+                        g_set_breaks(reinterpret_cast<const int*>(g_mem + OffDownData), n);
+                    }
+                    else if (c.i0 == 2) g_break_next();
+                    else if (c.i0 == 3) r.l0 = g_break_where();
+                    else if (c.i0 == 4) g_resume();
                 }
 
                 break;

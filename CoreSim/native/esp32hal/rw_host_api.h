@@ -25,6 +25,7 @@ extern "C" {
 #define RW_STATUS_WATCHDOG  1  /* a task ran longer than the watchdog limit without calling the API */
 #define RW_STATUS_CRASHED   2  /* unhandled exception / access violation in sketch code (Guru Meditation) */
 #define RW_STATUS_NOT_RUNNING 3
+#define RW_STATUS_BREAK     4  /* [d8-7] a task reached a breakpoint (or the line a step asked for): the chip stands still */
 
 /* rw_host_api.system_event kinds */
 #define RW_EVENT_RESTART        1  /* ESP.restart() / esp_restart(); arg unused */

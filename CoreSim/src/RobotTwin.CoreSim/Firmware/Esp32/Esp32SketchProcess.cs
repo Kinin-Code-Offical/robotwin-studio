@@ -20,6 +20,21 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
         ulong Now();
         string StatusMessage();
         (long Heap, long Stacks)? Memory();
+
+        /// <summary>
+        /// [d8-7] The sketch's breakpoints (file * 100000 + line), "stop at the next line" (a step), where it stands
+        /// (0 = running) and resume; false when the build has no line hooks (built before them).
+        /// </summary>
+        bool Break(Esp32BreakOp op, int[]? where, out int at);
+    }
+
+    /// <summary>[d8-7] What <see cref="IEsp32SketchModule.Break"/> does.</summary>
+    internal enum Esp32BreakOp
+    {
+        Set = 1,
+        Next = 2,
+        Where = 3,
+        Resume = 4,
     }
 
     /// <summary>[isolation] How a running sketch is kept apart from the app.</summary>
@@ -114,7 +129,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
         // packet fields
         private const int POp = 0, PI0 = 4, PI1 = 8, PI2 = 12, PL0 = 16, PL1 = 24, PU0 = 32, PLen = 56, PCap = 60;
 
-        private const int CmdInit = 1, CmdStart = 2, CmdRunUntil = 3, CmdStop = 4, CmdPinChanged = 5, CmdSerialRx = 6, CmdStatus = 8, CmdMemory = 9, CmdExit = 10;
+        private const int CmdInit = 1, CmdStart = 2, CmdRunUntil = 3, CmdStop = 4, CmdPinChanged = 5, CmdSerialRx = 6, CmdStatus = 8, CmdMemory = 9, CmdExit = 10, CmdBreak = 11;
         private const int Ack = 200;
         private const int UpDone = 100, UpDrain = 101, UpI2cStart = 102, UpI2cWrite = 103, UpI2cRead = 104, UpRadio = 105, UpReady = 106;
         private const int RecLog = 1, RecPinMode = 2, RecDigitalWrite = 3, RecPwm = 4, RecDac = 5, RecSerialBegin = 6, RecSerialWrite = 7, RecSystemEvent = 8, RecI2cStop = 9;
@@ -255,6 +270,21 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
         {
             if (!Command(CmdMemory, snapshot: false) || Marshal.ReadInt32(_view, OffUp + PI0) != 1) return null;
             return (Math.Max(0, Marshal.ReadInt64(_view, OffUp + PL0)), Math.Max(0, Marshal.ReadInt64(_view, OffUp + PL1)));
+        }
+
+        public bool Break(Esp32BreakOp op, int[]? where, out int at)
+        {
+            at = 0;
+            int n = 0;
+            if (op == Esp32BreakOp.Set && where != null)
+            {
+                n = Math.Min(where.Length, DataSize / sizeof(int));
+                if (!_dead && n > 0) Marshal.Copy(where, 0, _view + OffDownData, n);
+            }
+
+            if (!Command(CmdBreak, (int)op, len: n, snapshot: false) || Marshal.ReadInt32(_view, OffUp + PI0) != 1) return false;
+            if (op == Esp32BreakOp.Where) at = (int)Marshal.ReadInt64(_view, OffUp + PL0);
+            return true;
         }
 
         private bool Command(int op, int i0 = 0, int i1 = 0, ulong u0 = 0, int len = 0, int cap = 0, bool snapshot = true)

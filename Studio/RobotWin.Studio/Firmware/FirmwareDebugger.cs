@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using RobotTwin.CoreSim.Firmware;
 using RobotTwin.CoreSim.Firmware.Debug;
+using RobotTwin.CoreSim.Firmware.Esp32;
 
 namespace RobotWin.Studio.Firmware
 {
@@ -58,18 +59,50 @@ namespace RobotWin.Studio.Firmware
         }
     }
 
-    /// <summary>[debug] A running program the debugger can stop: one emulated MCU of a running circuit or world.</summary>
+    /// <summary>
+    /// [debug] A running program the debugger can stop: one emulated MCU of a running circuit or world, or [d8-7] a sketch
+    /// built for this computer (the ESP32's fast mode, the Pico, the STM32 boards), whose lines tell the runtime where it is.
+    /// </summary>
     public sealed class DebugProgram
     {
-        internal DebugProgram(object owner, string key, string where, FirmwareCoSimulation cosim, Func<double> time, Action resume)
+        private readonly FirmwareCoSimulation? _cosim;
+
+        internal DebugProgram(object owner, string key, string where, FirmwareCoSimulation? cosim, Esp32CoSimulation? fast, IReadOnlyList<string> tabs, Func<double> time, Action resume)
         {
             Owner = owner;
             Key = key;
             Where = where;
-            Cosim = cosim;
+            _cosim = cosim;
+            Fast = fast;
+            Tabs = tabs;
             Time = time;
             ResumeOwner = resume;
         }
+
+        /// <summary>An emulated ATmega328P: its registers, memory, timeline and the ELF's lines and variables.</summary>
+        public bool IsAvr => _cosim != null;
+
+        /// <summary>[d8-7] The sketch built for this computer, or null for an emulated MCU.</summary>
+        public Esp32CoSimulation? Fast { get; }
+
+        /// <summary>[d8-7] The build's file names in the order the line hooks count them (the main file first).</summary>
+        internal IReadOnlyList<string> Tabs { get; }
+
+        /// <summary>Where it stands while stopped: the file (build name) and line.</summary>
+        public SourcePlace? Place => _cosim != null ? _cosim.Debugger?.Place
+            : Fast is { BreakHalted: true } f ? new SourcePlace(f.BreakPlace.File < Tabs.Count ? Tabs[f.BreakPlace.File] : FirmwareDebugger.MainFile, f.BreakPlace.Line, true) : null;
+
+        /// <summary>It stopped after a step, not at a breakpoint.</summary>
+        public bool StoppedByStep => _cosim != null ? _cosim.Debugger?.Reason == DebugStopReason.Step : StepAsked;
+
+        internal bool StepAsked { get; set; }
+
+        public string Function => _cosim?.Debugger?.Function ?? string.Empty;
+
+        /// <summary>It can stop at a line: its ELF has the lines, or [d8-7] its build has the line hooks.</summary>
+        public bool HasLines => Info != null || (Fast != null && Fast.BreaksSupported != false);
+
+        internal bool Stopped => _cosim != null ? _cosim.Halted : Fast!.BreakHalted;
 
         /// <summary>The session it runs in (a world or the circuit).</summary>
         public object Owner { get; }
@@ -78,16 +111,18 @@ namespace RobotWin.Studio.Firmware
         public string Key { get; }
 
         public string Where { get; }
-        public FirmwareCoSimulation Cosim { get; }
+
+        /// <summary>The emulated MCU (only when <see cref="IsAvr"/>).</summary>
+        public FirmwareCoSimulation Cosim => _cosim ?? throw new InvalidOperationException(Where + " runs a sketch built for this computer");
         public McuDebugger Debugger => Cosim.Debugger!;
-        public FirmwareDebugInfo? Info => Cosim.Debugger?.Info;
+        public FirmwareDebugInfo? Info => _cosim?.Debugger?.Info;
 
         /// <summary>
         /// Stopped, as far as the UI is concerned: once its session has paused for it (<see cref="FirmwareDebugger.OnHalted"/>).
         /// [perf] On the simulation thread the program stops first and the session pauses at the UI's next frame; until then
         /// nothing may step or read it as stopped.
         /// </summary>
-        public bool IsHalted => Cosim.Halted && Announced;
+        public bool IsHalted => Stopped && Announced;
 
         internal bool Announced { get; set; }
 
@@ -159,7 +194,24 @@ namespace RobotWin.Studio.Firmware
         {
             cosim.AttachDebugger(DebugSymbols.For(hex));
             cosim.Mcu.StartTrace();   // [timeline] the pins and interrupts from the first instruction
-            var p = new DebugProgram(owner, key, where, cosim, time, resume);
+            var p = new DebugProgram(owner, key, where, cosim, null, new[] { MainFile }, time, resume);
+            Programs.Add(p);
+            ApplyTo(p);
+            Changed?.Invoke();
+            return p;
+        }
+
+        /// <summary>
+        /// [d8-7] A session starts running a sketch built for this computer (<paramref name="source"/>: the bundle the build
+        /// wrote, its main file first; its other top-level .ino tabs follow by name, as the preprocessor numbers them).
+        /// </summary>
+        public static DebugProgram RegisterFast(object owner, string key, string where, Esp32CoSimulation fast, string source, Func<double> time, Action resume)
+        {
+            var tabs = new List<string> { MainFile };
+            tabs.AddRange(RobotTwin.CoreSim.Formats.FirmwareSource.Unbundle(source).Skip(1).Select(f => f.Path.Replace('\\', '/'))
+                .Where(f => f.IndexOf('/') < 0 && f.EndsWith(".ino", StringComparison.OrdinalIgnoreCase))
+                .OrderBy(f => f, StringComparer.OrdinalIgnoreCase));
+            var p = new DebugProgram(owner, key, where, null, fast, tabs, time, resume);
             Programs.Add(p);
             ApplyTo(p);
             Changed?.Invoke();
@@ -172,10 +224,10 @@ namespace RobotWin.Studio.Firmware
             if (Programs.RemoveAll(p => p.Owner == owner) > 0) Changed?.Invoke();
         }
 
-        /// <summary>Called by a session that stopped because one of its programs did.</summary>
-        public static void OnHalted(FirmwareCoSimulation cosim)
+        /// <summary>Called by a session that stopped because one of its programs did (an emulated MCU or [d8-7] a sketch built for this computer).</summary>
+        public static void OnHalted(object target)
         {
-            var p = Programs.FirstOrDefault(x => x.Cosim == cosim);
+            var p = Programs.FirstOrDefault(x => x.IsAvr ? x.Cosim == target : x.Fast == target);
             if (p == null) return;
             p.Announced = true;
             Changed?.Invoke();
@@ -186,10 +238,10 @@ namespace RobotWin.Studio.Firmware
         public static void ReleaseHalts(object owner)
         {
             bool any = false;
-            foreach (var p in Programs.Where(x => x.Owner == owner && x.Cosim.Halted))
+            foreach (var p in Programs.Where(x => x.Owner == owner && x.Stopped))
             {
                 p.Announced = false;
-                p.Debugger.Resume();
+                Release(p);
                 any = true;
             }
 
@@ -199,7 +251,7 @@ namespace RobotWin.Studio.Firmware
         public static void Continue(DebugProgram p)
         {
             p.Announced = false;
-            p.Debugger.Resume();
+            Release(p);
             p.ResumeOwner();
             Changed?.Invoke();
         }
@@ -207,6 +259,17 @@ namespace RobotWin.Studio.Firmware
         /// <summary>One source line (over calls, into them, or out of the function); false without line information.</summary>
         public static bool Step(DebugProgram p, DebugStepKind kind)
         {
+            if (p.Fast != null)
+            {
+                // [d8-7] the next line any task of the sketch reaches (its line hooks know no calls or returns)
+                if (!p.Fast.StepLine()) return false;
+                p.StepAsked = true;
+                p.Announced = false;
+                p.ResumeOwner();
+                Changed?.Invoke();
+                return true;
+            }
+
             if (!p.Debugger.Step(kind)) return false;
             p.Announced = false;
             p.ResumeOwner();
@@ -217,6 +280,7 @@ namespace RobotWin.Studio.Firmware
         /// <summary>Stops the program at its next line of the user's code.</summary>
         public static bool BreakNow(DebugProgram p)
         {
+            if (p.Fast != null) return Step(p, DebugStepKind.Into);
             if (!p.Debugger.BreakAtNextLine()) return false;
             p.Announced = false;
             p.ResumeOwner();
@@ -229,8 +293,39 @@ namespace RobotWin.Studio.Firmware
             foreach (var p in Programs.Where(x => x.Key == key)) ApplyTo(p);
         }
 
+        private static void Release(DebugProgram p)
+        {
+            p.StepAsked = false;
+            if (p.Fast != null)
+            {
+                p.Fast.Continue();
+                return;
+            }
+
+            p.Debugger.Resume();
+        }
+
         private static void ApplyTo(DebugProgram p)
         {
+            if (p.Fast != null)
+            {
+                // [d8-7] a line's code: its file's place in the build × 100000 + the line
+                var codes = new List<int>();
+                if (Breaks.TryGetValue(p.Key, out var all))
+                {
+                    foreach (var (file, lines) in all)
+                    {
+                        int index = -1;
+                        for (int i = 0; i < p.Tabs.Count && index < 0; i++)
+                            if (string.Equals(p.Tabs[i], file, StringComparison.OrdinalIgnoreCase)) index = i;
+                        if (index >= 0) codes.AddRange(lines.Select(l => Esp32CoSimulation.BreakCode(index, l)));
+                    }
+                }
+
+                p.Fast.SetBreakpoints(codes);
+                return;
+            }
+
             var info = p.Info;
             var addresses = new List<int>();
             if (info != null && Breaks.TryGetValue(p.Key, out var files))

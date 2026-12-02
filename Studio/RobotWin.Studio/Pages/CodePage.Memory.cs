@@ -86,7 +86,7 @@ namespace RobotWin.Studio.Pages
 
         private void ShowMemory()
         {
-            var p = DebugKey is { } key ? FirmwareDebugger.ProgramFor(key) : null;
+            var p = DebugKey is { } key && FirmwareDebugger.ProgramFor(key) is { IsAvr: true } avr ? avr : null;   // [d8-7] an emulated MCU's
             _memLines.Children.Clear();
             if (p == null)
             {

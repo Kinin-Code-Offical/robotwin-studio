@@ -176,7 +176,7 @@ Arduino işlevleri ve AVR çekirdeğiyle gelen kütüphaneler gerçek bir çizim
 
 ## Hata ayıklama: kesme noktası, adım, değişkenler
 
-Arduino Uno ve Nano kodunu satır satır izleyebilirsiniz. Kart bir kesme noktasına geldiğinde çalıştığı yer de aynı anda durur: **Devre** sayfasındaki simülasyon ya da **Dünya**. Böylece kodu, devredeki gerilimleri ve akımları, kabloları ve dünyadaki parçaları aynı anda, aynı simüle edilmiş zamanda görürsünüz.
+Arduino Uno ve Nano kodunu, hızlı modda çalışan ESP32, Raspberry Pi Pico ve STM32 çizimlerini satır satır izleyebilirsiniz. Kart bir kesme noktasına geldiğinde çalıştığı yer de aynı anda durur: **Devre** sayfasındaki simülasyon ya da **Dünya**. Böylece kodu, devredeki gerilimleri ve akımları, kabloları ve dünyadaki parçaları aynı anda, aynı simüle edilmiş zamanda görürsünüz.
 
 1. Kartın kodunu açın ve durmak istediğiniz satırın numarasına tıklayın. Satırda kırmızı bir nokta belirir. Kodu olmayan bir satıra (yorum, boş satır, değişken bildirimi) konan nokta, kodu olan bir sonraki satırda durur. Hiç durulamayacak bir satırdaki nokta içi boş bir halka olarak görünür.
 2. **Karta yükle ve çalıştır** (F5) ile kodu derleyip yükleyin. Satır bilgisi derlemeyle birlikte gelir: kesme noktaları yalnız burada derlenmiş yazılımda çalışır.
@@ -222,7 +222,20 @@ Değerler kart çalışırken de yenilenir. Son bakıştan beri değişen değer
 
 > `-Os` ile derlenen kodda derleyici bazı satırları birleştirir ya da başka satırların içine gömer. Bu yüzden adımlar bazen beklediğinizden farklı bir sırayla ilerler.
 
-ESP32 çizimleri bilgisayarın işlemcisinde yerel olarak çalıştığı için kesme noktaları şimdilik yalnız Arduino Uno / Nano (ATmega328P) içindir.
+### ESP32, Pico ve STM32 (hızlı mod)
+
+Bu kartların çizimleri bilgisayarın işlemcisinde yerel olarak çalışır. Derleme her satırın başına, çalışan görevin o satıra geldiğini çalışma zamanına bildiren küçük bir çağrı ekler. Kesme noktası, Devam ve Adım aynı düğmelerle çalışır:
+
+- Bir görev (`loop()`, `xTaskCreate` ile açılan görevler) kesme noktasının satırına geldiğinde o satır çalışmadan durur. Devre, dünya ve öteki kartlar da aynı simüle edilmiş anda durur.
+- Kart beklerken zamanı da durur: devam edince çizim, kaldığı andan sürer.
+- **Adım**, herhangi bir görevin vardığı bir sonraki satırda durur. Satır bilgisinde çağrı ve dönüş olmadığından üç adım düğmesi aynı işi yapar.
+- Kesme işleyicileri (`attachInterrupt`, zamanlayıcılar) durmaz.
+- Değişkenler, yazmaçlar, bellek ve çağrı yığını Uno / Nano'nunki gibi gösterilmez.
+- Satır çağrıları gelmeden önce derlenen bir çizim durmaz: **Karta yükle ve çalıştır** ile yeniden derleyin.
+
+ESP32'nin donanım uyumlu modunda kesme noktası yoktur.
+
+API'de `debug.breakpoints`, `debug.state`, `debug.continue` ve `debug.step` aynı işi görür. `sim.step` bir kesme noktasında biter ve durduğu yeri `break` alanında söyler.
 
 ## ESP32 nasıl çalışır?
 
@@ -304,7 +317,7 @@ Arduino'daki tablo gibi: her özelliğin iki modda çalışıp çalışmadığı
 | TLS | — | — | | henüz yok (dünyada TLS konuşan bir sunucu yok) |
 | Kayan nokta (FPU) | ✓ | ✓ (tek duyarlıklı FPU; bölme, karekök, 1/x ve 1/√x de) | `XtensaCoreTests`; gerçek yonga derlemesiyle `a / b`, `sqrtf`, `sinf`, `cosf`, `powf`, `atan2f`, `expf`, `logf`, `double` bölme, `printf("%f")`, `String(float)` | |
 | MAC16 (16 bitlik çarp-topla) | ✓ | ✓ (40 bitlik birikeç, M0–M3 ve otomatik artan yüklemeleri) | `XtensaCoreTests`: GCC'nin `mula.aa.ll`'si ve esp-dsp'nin `mula.dd.ll.ldinc` biçimi | |
-| Kesme noktası, adım adım | — | — | | yalnız Arduino Uno / Nano |
+| Kesme noktası, adım adım | ✓ (satır başında durur; devre ve dünya aynı anda durur; adım: bir sonraki satır; değişken ve yazmaç yok) | — | `Esp32BreakpointTests` (yalıtılmış süreçte ve aynı süreçte; API ile); uygulamada `--fault debug-e2e-fast` | donanım uyumlu modda yok |
 | Gerçek karta yükleme | ✓ | ✓ | **Gerçek karta yükle → COMx** | |
 
 #### Üçüncü taraf kütüphaneler
