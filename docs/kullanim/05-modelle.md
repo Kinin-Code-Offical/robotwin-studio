@@ -23,7 +23,14 @@ Bir dosyada istediğiniz kadar parça olur:
 
 ## Nesne ekleme
 
-**Ekle** düğmesi veya **Shift+A** ile:
+Soldaki **Kütüphane** eklenebilen her şeyi katlanan üç grupta tutar: **Şekiller**, **Profilden** (örnek bir eskizle gelirler,
+**Özellikler**'de değiştirilir) ve **Robot parçaları**. Her kutucuk, parçanın varsayılan ölçüsündeki resmidir, eklediği ağdan
+çizilir; ipucu ne olduğunu söyler (bir robot parçasının malzemesi ve kaç parametre aldığı). Üstteki arama kutusuna adını,
+açıklamasını ya da malzemesini yazarak bulunur: **Enter** bulunan ilkini ekler, **Esc** aramayı temizler. Tıklanan kutucuk
+görünümün ortasına eklenir; görünüme sürüklenirse imlecin altındaki zemine, ızgaraya oturarak eklenir. Son eklenenler
+**Son kullanılanlar** altında durur.
+
+Aynı şeyler **Ekle** düğmesi veya **Shift+A** ile de eklenir:
 
 - **Temel şekiller:** Kutu, Silindir, Koni, Küre, Simit, Boru, Kama, Delikli plaka.
 - **Profil:** dikdörtgen, daire, çokgen, kanal veya serbest bir çizimi kalınlık vererek uzatın (ekstrüzyon). **Koniklik (draft)** açısı duvarları yukarı doğru içe eğer, delikleri genişletir: kalıptan çıkacak ya da kolay basılacak parçalar için. Eksi açı tersine genişletir.

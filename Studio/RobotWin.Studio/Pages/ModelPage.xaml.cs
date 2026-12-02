@@ -41,6 +41,7 @@ namespace RobotWin.Studio.Pages
             _ed.StatusChanged += s => StatusText.Text = s;
             PreviewKeyDown += OnKeys;
             BuildLibrary();
+            HookLibraryDrop();   // [model-kutuphane] a tile dropped on the view is added there
             OnEditorChanged(ModelChange.All);
             StatusText.Text = "Shift+A ekle · G/R/S taşı-döndür-ölçekle (sonra X/Y/Z ve sayı) · Tab düzenleme modu · orta tuş döndür, Shift+orta kaydır, tekerlek yakınlaştır";
             Loaded += (_, _) =>
@@ -485,10 +486,10 @@ namespace RobotWin.Studio.Pages
             _ed.AddPrimitive(kind, DropPoint());
         }
 
-        private void AddPart(string id)
+        private void AddPart(string id, RobotTwin.CoreSim.Mechanics.Vec3? at = null)
         {
             var sw = System.Diagnostics.Stopwatch.StartNew();
-            var added = _ed.AddPart(id, DropPoint());
+            var added = _ed.AddPart(id, at ?? DropPoint());
             if (added.Count > 0) _ed.Status($"{added[0].Name} eklendi ({sw.ElapsedMilliseconds} ms) · ölçüleri Özellikler panelinden değiştirin");
         }
 

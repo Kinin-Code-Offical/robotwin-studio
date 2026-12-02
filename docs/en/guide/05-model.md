@@ -23,7 +23,14 @@ One file holds as many parts as you like:
 
 ## Adding objects
 
-With **Add** or **Shift+A**:
+The **Library** on the left holds everything that can be added, in three groups that fold: **Shapes**, **From a profile**
+(they come with a sample sketch to change in **Properties**) and **Robot parts**. Each tile is a picture of the part
+itself at its default size, drawn from the mesh it adds; its tooltip says what it is (a robot part's material and how many
+parameters it takes). Type into the search box at the top to find one by its name, its description or its material:
+**Enter** adds the first one found, **Esc** clears the search. A click adds a tile at the view's centre; dragged onto the
+view, it is added where the floor is under the pointer, on the grid. What you added last appears under **Recently used**.
+
+The same things are under **Add** or **Shift+A**:
 
 - **Basic shapes**: box, cylinder, cone, sphere, torus, tube, wedge, perforated plate.
 - **Profile**: extrude a rectangle, circle, polygon, channel or a free sketch to a thickness. A **Draft** angle leans the walls inwards going up and opens the holes, for parts that come out of a mould or print easily; a negative angle widens instead.

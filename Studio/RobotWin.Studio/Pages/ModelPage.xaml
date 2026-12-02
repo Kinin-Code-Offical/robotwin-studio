@@ -193,9 +193,16 @@
             <ScrollViewer x:Name="PropsPane" Grid.Column="4" VerticalScrollBarVisibility="Auto">
                 <sh:FoldingStack x:Name="Props" FoldKey="model" Margin="14,10,14,16"/>
             </ScrollViewer>
-            <ScrollViewer x:Name="LibraryPane" Grid.Column="0" VerticalScrollBarVisibility="Auto">
-                <StackPanel x:Name="Library" Margin="14,10,14,16"/>
-            </ScrollViewer>
+            <!-- [model-kutuphane] the search stays on top while the groups scroll under it -->
+            <DockPanel x:Name="LibraryPane" Grid.Column="0">
+                <Grid DockPanel.Dock="Top" Margin="14,10,14,8">
+                    <TextBox x:Name="LibrarySearch" Tag="Şekil ya da parça ara" Padding="28,4,8,4" TextChanged="OnLibrarySearch" KeyDown="OnLibrarySearchKey"/>
+                    <t:Icon Data="{StaticResource I.Search}" Size="14" Foreground="{DynamicResource B.TextMuted}" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="9,0,0,0" IsHitTestVisible="False"/>
+                </Grid>
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel x:Name="Library" Margin="14,0,14,16"/>
+                </ScrollViewer>
+            </DockPanel>
         </Grid>
 
         <!-- [dock] the dock manager's bottom row (no bottom tabs here yet: it stays closed) -->
