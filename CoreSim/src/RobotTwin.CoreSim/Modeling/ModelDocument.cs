@@ -505,6 +505,23 @@ namespace RobotTwin.CoreSim.Modeling
         [JsonIgnore]
         private string? _cacheKey;
 
+        [JsonIgnore]
+        private List<string?> _featureNotes = new List<string?>();
+
+        /// <summary>
+        /// [d10-7] For each feature, why it did nothing or failed when the part was last built (null where it did its work):
+        /// the history marks it, as a CAD program marks a feature that fails.
+        /// </summary>
+        [JsonIgnore]
+        public IReadOnlyList<string?> FeatureNotes
+        {
+            get
+            {
+                LocalMesh();
+                return _featureNotes;
+            }
+        }
+
         /// <summary>The object's geometry in its own coordinate frame (a shared, cached instance: do not modify).</summary>
         public PolyMesh LocalMesh()
         {
@@ -513,7 +530,9 @@ namespace RobotTwin.CoreSim.Modeling
             if (Features is { Count: > 0 }) key += "|" + ModelFeatures.Stamp(Features);   // [history] the features rebuild with their base
             if (_cache != null && _cacheKey == key) return _cache;
             var mesh = Primitive != null ? PrimitiveBuilder.Build(Primitive) : Mesh!.ToPolyMesh();
-            if (Features is { Count: > 0 }) mesh = ModelFeatures.Apply(mesh, Features);
+            var notes = new List<string?>();
+            if (Features is { Count: > 0 }) mesh = ModelFeatures.Apply(mesh, Features, notes);
+            _featureNotes = notes;
             _cache = mesh;
             _cacheKey = key;
             return mesh;

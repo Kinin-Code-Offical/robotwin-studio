@@ -827,7 +827,7 @@ namespace RobotWin.Studio.Modeling
 
         public void ConvertToMesh()
         {
-            var objs = SelectedObjects.Where(o => o.Primitive != null).ToList();
+            var objs = SelectedObjects.Where(o => o.Primitive != null || o.Features is { Count: > 0 }).ToList();   // [d10-7] a mesh's history too
             if (objs.Count == 0) return;
             Do("Ağa dönüştürüldü", () =>
             {

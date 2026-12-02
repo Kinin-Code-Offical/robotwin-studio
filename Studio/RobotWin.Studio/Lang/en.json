@@ -11018,7 +11018,19 @@
   "Devrenin verimi": "The circuit's efficiency",
   "sürücülerin işi": "the drives' work",
   "pillerin verdiği": "what the batteries gave",
-  "kalanı parçalarda, kablolarda ve pillerin kendisinde ısı": "the rest is heat in the parts, the wires and the batteries themselves"
+  "kalanı parçalarda, kablolarda ve pillerin kendisinde ısı": "the rest is heat in the parts, the wires and the batteries themselves",
+  "Araç boş: parçaya bir şey yapmıyor.": "The tool is empty: it does nothing to the part.",
+  "Kesişim boş: araç parçayla örtüşmüyor.": "The intersection is empty: the tool does not overlap the part.",
+  "Parçanın hepsini kaldırıyor: geriye bir şey kalmadı.": "It removes the whole part: nothing is left.",
+  "Etkisiz: delik parçaya değmiyor.": "No effect: the hole does not touch the part.",
+  "Etkisiz: nervür parçaya değmiyor.": "No effect: the rib does not touch the part.",
+  "Etkisiz: araç parçanın içinde kalıyor.": "No effect: the tool stays inside the part.",
+  "Etkisiz: parça aracın içinde kalıyor.": "No effect: the part stays inside the tool.",
+  "Etkisiz: araç parçaya değmiyor.": "No effect: the tool does not touch the part.",
+  "Ağ onarıldı:": "Mesh repaired:",
+  "Vida ölçüsü: deliğin çapı ondan gelir": "Screw size: the hole's diameter comes from it",
+  "Deliğin türü: geçiş, havşa, gömme başlık, kılavuz": "The hole's type: clearance, countersink, counterbore, tapped",
+  "Kaçan delik": "Stray hole"
  },
  "patterns": {
   "'{…}' çalışma alanı silindi": "Workspace '{0}' deleted",
@@ -15076,6 +15088,14 @@
   "'{…}' → '{…}' bir geri besleme kurar: değeri bir değişkene yazıp yeniden okuyun.": "'{0}' → '{1}' would feed back: write the value to a variable and read it again.",
   "BOOL {…} girişine bağlanmaz ('{…}' → '{…}').": "a BOOL does not go into a {0} input ('{1}' → '{2}').",
   "TIME {…} girişine bağlanmaz ('{…}' → '{…}').": "a TIME does not go into a {0} input ('{1}' → '{2}').",
-  "sayı {…} girişine bağlanmaz ('{…}' → '{…}').": "a number does not go into a {0} input ('{1}' → '{2}')."
+  "sayı {…} girişine bağlanmaz ('{…}' → '{…}').": "a number does not go into a {0} input ('{1}' → '{2}').",
+  "Uygulanamadı: {…}": "Could not be applied: {0}",
+  "{…} kopya köşe birleştirildi": "{0} coincident vertices welded",
+  "{…} sıfır alanlı yüz silindi": "{0} faces of no area removed",
+  "{…} çift yüz silindi": "{0} doubled faces removed",
+  "{…} T-bağlantı onarıldı": "{0} T-junctions mended",
+  "{…} delik dolduruldu": "{0} holes filled",
+  "{…} ters yüz çevrildi": "{0} inside-out faces turned",
+  "kalan: {…} açık kenar, {…} çok yüzlü kenar (kapalı katı değil)": "left: {0} open edges, {1} edges shared by more than two faces (not a closed solid)"
  }
 }

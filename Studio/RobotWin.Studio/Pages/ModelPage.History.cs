@@ -26,10 +26,12 @@ namespace RobotWin.Studio.Pages
             if (list == null || list.Count == 0) return;
             Section("Özellik geçmişi", $"{list.Count} özellik");
             Caption("Taban: " + (o.Primitive != null ? PrimitiveSchema.Name(o.Primitive.Kind) + " (ölçüleri yukarıda)" : "düzenlenebilir ağ") + ". Özellikler sırayla uygulanır; kutu bir özelliği bastırır.");
+            var notes = o.FeatureNotes;   // [d10-7] why a feature did nothing or failed
             for (int i = 0; i < list.Count; i++)
             {
                 int index = i;
                 var f = list[i];
+                string? note = i < notes.Count ? notes[i] : null;
                 var row = new DockPanel { Margin = new Thickness(0, 0, 0, 2) };
                 var on = new CheckBox { IsChecked = !f.Suppressed, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0), ToolTip = Shell.Lang.T("Etkin; boşsa bastırılmış (parçaya uygulanmaz)") };
                 on.Click += (_, _) => _ed.Do(f.Suppressed ? "Özellik etkinleştirildi" : "Özellik bastırıldı", () => f.Suppressed = on.IsChecked != true);
@@ -67,15 +69,29 @@ namespace RobotWin.Studio.Pages
                     _openFeature = null;
                 }, ModelChange.All), "Özelliği geçmişten çıkarır");
                 row.Children.Add(tools);
-                var name = new TextBlock { Text = (index + 1) + ". " + f.Name, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+                var name = new TextBlock { Text = (index + 1) + ". " + Shell.Lang.T(f.Name), VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
                 if (f.Suppressed)
                 {
                     name.SetResourceReference(TextBlock.ForegroundProperty, "B.TextMuted");
                     name.TextDecorations = TextDecorations.Strikethrough;
                 }
+                else if (note != null)
+                {
+                    // [d10-7] K33: a feature that failed or did nothing is marked, its reason on hover and under it
+                    name.Text = "⚠ " + name.Text;
+                    name.SetResourceReference(TextBlock.ForegroundProperty, "B.Warning");
+                    name.ToolTip = Shell.Lang.T(note);
+                }
 
                 row.Children.Add(name);
                 Props.Children.Add(row);
+                if (note != null && !f.Suppressed)
+                {
+                    var why = new TextBlock { Text = Shell.Lang.T(note), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(26, 0, 0, 4), Style = (Style)FindResource("Text.Caption") };
+                    why.SetResourceReference(TextBlock.ForegroundProperty, "B.Warning");
+                    Props.Children.Add(why);
+                }
+
                 if (open) FeatureEditor(f);
             }
 
@@ -122,7 +138,8 @@ namespace RobotWin.Studio.Pages
 
             if (f.Drill is { } drill)
             {
-                var size = new ComboBox { Margin = new Thickness(0, 0, 0, 4) };
+                host.Children.Add(new TextBlock { Text = Shell.Lang.T("Ölçü"), Margin = new Thickness(0, 2, 0, 2) });   // [d10-7] K33: the boxes say what they are
+                var size = new ComboBox { Margin = new Thickness(0, 0, 0, 4), ToolTip = Shell.Lang.T("Vida ölçüsü: deliğin çapı ondan gelir") };
                 foreach (var s in HoleWizard.Sizes) size.Items.Add(s.Name);
                 size.SelectedItem = drill.Size;
                 size.SelectionChanged += (_, _) =>
@@ -134,7 +151,8 @@ namespace RobotWin.Studio.Pages
                     });
                 };
                 host.Children.Add(size);
-                var kind = new ComboBox { Margin = new Thickness(0, 0, 0, 4) };
+                host.Children.Add(new TextBlock { Text = Shell.Lang.T("Tür"), Margin = new Thickness(0, 2, 0, 2) });
+                var kind = new ComboBox { Margin = new Thickness(0, 0, 0, 4), ToolTip = Shell.Lang.T("Deliğin türü: geçiş, havşa, gömme başlık, kılavuz") };
                 foreach (var (type, label) in HoleTypes) kind.Items.Add(new ComboBoxItem { Content = Shell.Lang.T(label), Tag = type });
                 kind.SelectedItem = kind.Items.Cast<ComboBoxItem>().FirstOrDefault(i => (HoleType)i.Tag == drill.Type);
                 kind.SelectionChanged += (_, _) =>

@@ -147,7 +147,8 @@ namespace RobotTwin.CoreSim.Modeling
         /// <summary>Turns a primitive into an editable mesh (keeps the transform).</summary>
         public static void ConvertToMesh(ModelObject o)
         {
-            if (o.Primitive == null) return;
+            // [d10-7] a mesh-based part with features is baked too (its history applied into its mesh)
+            if (o.Primitive == null && o.Features is not { Count: > 0 }) return;
             o.SetMesh(o.LocalMesh().Clone());
         }
 
@@ -372,13 +373,26 @@ namespace RobotTwin.CoreSim.Modeling
         }
 
         /// <summary>Imports a triangle mesh (metres, from <see cref="MeshModel.Load(string, MeshLoadOptions)"/>) as a mm polygon mesh with merged coplanar faces.</summary>
-        public static PolyMesh FromImported(MeshModel mesh)
+        public static PolyMesh FromImported(MeshModel mesh) => FromImported(mesh, out _);
+
+        /// <summary>
+        /// [d10-7] As <see cref="FromImported(MeshModel)"/>, mended on the way (<see cref="MeshRepair"/>): coincident vertices
+        /// welded, empty and doubled faces dropped, T-junctions split, small holes filled, faces turned outwards.
+        /// </summary>
+        public static PolyMesh FromImported(MeshModel mesh, out MeshRepairReport repair)
         {
             var size = mesh.Bounds.Size;
             double tol = Math.Max(1e-6, Math.Max(size.X, Math.Max(size.Y, size.Z)) * 1000 * 1e-7);
-            var p = PolyMesh.FromMeshModel(mesh, 1000, tol);
+            var p = new PolyMesh();   // unwelded: the repair counts what it welds and what that collapses
+            foreach (var v in mesh.Vertices) p.Vertices.Add(v * 1000);
+            for (int t = 0; t < mesh.TriangleCount; t++) p.Faces.Add(new[] { mesh.Indices[3 * t], mesh.Indices[3 * t + 1], mesh.Indices[3 * t + 2] });
+            repair = p.Faces.Count <= 400_000 ? MeshRepair.Repair(p, tol) : new MeshRepairReport { Welded = p.Weld(tol) };
+            repair.Welded = Math.Max(0, repair.Welded - CornersShared(mesh));
             if (p.Faces.Count <= 200_000) p.DissolveCoplanar(1e-3, tol * 10);
             return p;
         }
+
+        /// <summary>The welds every triangle soup needs (its corners stored once per triangle), not counted as a repair.</summary>
+        private static int CornersShared(MeshModel mesh) => mesh.TriangleCount * 3 - mesh.AnalyzeTopology().UniquePositions;
     }
 }

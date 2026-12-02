@@ -3345,9 +3345,10 @@ asamalar:
     ayrinti: Boolean ve elle araçlar (birleştir, doldur, normaller) var; içe aktarılan bozuk ağın otomatik onarımı yok; başarısız özellik sessiz (K33).
     alan: CAD
     oncelik: P2
-    durum: kismen
+    durum: bitti
     dis: '10.7'
     kanit: CoreSim/src/RobotTwin.CoreSim/Modeling/Csg.cs:20-27 (BSP CSG, kaynak ve T-bağlantı onarımı)
+    not: '2 Aralık: yapıldı. İçe aktarılan ağ gelirken onarılıyor (Modeling/MeshRepair.cs): çakışan köşe, alansız ve çift yüz, T-bağlantı, 64 kenara kadar delik doldurma, yüzleri dışa çevirme; durum çubuğu yapılanı ve kalanı yazıyor. K33: işini yapmayan ya da başarısız özellik geçmişte ⚠ ve nedeniyle işaretli (boş araç, değmeyen kesme/delik, her şeyi kesen kesme, uygulanamayan işlem); ağ tabanlı parçada Geçmişi ağa uygula çalışıyor; delik kutuları etiketli (MeshRepairTests: bozuk küp kapalı 1000 mm³, etkisiz kesme işaretli, ağ parçanın geçmişi ağa uygulanıyor).'
   - id: d10-11
     baslik: STL, OBJ, STEP ve URDF aktarım doğruluğu
     ayrinti: STL/OBJ/PLY gidiş-dönüş ve URDF içe aktarma testli; STEP testi dar (10.1); dış araçla (FreeCAD, check_urdf) otomatik karşılaştırma yok.

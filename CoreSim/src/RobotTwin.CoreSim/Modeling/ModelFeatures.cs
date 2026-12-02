@@ -93,30 +93,78 @@ namespace RobotTwin.CoreSim.Modeling
     public static class ModelFeatures
     {
         /// <summary>The part with its features applied in order (the suppressed ones left out).</summary>
-        public static PolyMesh Apply(PolyMesh mesh, IReadOnlyList<ModelFeature> features)
+        public static PolyMesh Apply(PolyMesh mesh, IReadOnlyList<ModelFeature> features) => Apply(mesh, features, null);
+
+        /// <summary>
+        /// [d10-7] As <see cref="Apply(PolyMesh, IReadOnlyList{ModelFeature})"/>, and for each feature why it did nothing or
+        /// failed (null where it did its work): an empty tool, a cut or a hole that misses the part, a join that leaves it as it
+        /// was, a cut that takes all of it, an operation that failed (the part is kept as it was before that feature).
+        /// </summary>
+        public static PolyMesh Apply(PolyMesh mesh, IReadOnlyList<ModelFeature> features, IList<string?>? notes)
         {
             foreach (var f in features)
             {
-                if (f.Suppressed) continue;
-                if (f.Kind == FeatureKind.Hole)
+                string? note = null;
+                if (f.Suppressed)
                 {
-                    mesh = Drill(mesh, f);
+                    notes?.Add(null);
                     continue;
                 }
 
-                if (f.Kind == FeatureKind.Rib)
+                var before = mesh;
+                try
                 {
-                    mesh = AddRib(mesh, f);
-                    continue;
+                    if (f.Kind == FeatureKind.Hole)
+                    {
+                        mesh = Drill(mesh, f);
+                    }
+                    else if (f.Kind == FeatureKind.Rib)
+                    {
+                        mesh = AddRib(mesh, f);
+                    }
+                    else
+                    {
+                        var tool = ToolMesh(f);
+                        if (tool.IsEmpty)
+                        {
+                            note = "Araç boş: parçaya bir şey yapmıyor.";
+                        }
+                        else
+                        {
+                            var op = f.Kind == FeatureKind.Join ? BooleanOp.Union : f.Kind == FeatureKind.Intersect ? BooleanOp.Intersection : BooleanOp.Difference;
+                            mesh = Csg.Apply(mesh, tool, op);
+                        }
+                    }
+
+                    if (note == null && notes != null) note = Effect(before, mesh, f);
+                }
+                catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException || ex is IndexOutOfRangeException)
+                {
+                    mesh = before;
+                    note = "Uygulanamadı: " + ex.Message;
                 }
 
-                var tool = ToolMesh(f);
-                if (tool.IsEmpty) continue;
-                var op = f.Kind == FeatureKind.Join ? BooleanOp.Union : f.Kind == FeatureKind.Intersect ? BooleanOp.Intersection : BooleanOp.Difference;
-                mesh = Csg.Apply(mesh, tool, op);
+                notes?.Add(note);
             }
 
             return mesh;
+        }
+
+        /// <summary>[d10-7] Why a feature that ran left no mark: the part's volume and faces as they were, or nothing left.</summary>
+        private static string? Effect(PolyMesh before, PolyMesh after, ModelFeature f)
+        {
+            if (after.IsEmpty && !before.IsEmpty) return f.Kind == FeatureKind.Intersect ? "Kesişim boş: araç parçayla örtüşmüyor." : "Parçanın hepsini kaldırıyor: geriye bir şey kalmadı.";
+            double v0 = Math.Abs(before.Volume()), v1 = Math.Abs(after.Volume());
+            bool same = Math.Abs(v1 - v0) <= Math.Max(1e-6, v0 * 1e-7) && after.Faces.Count == before.Faces.Count;
+            if (!same) return null;
+            return f.Kind switch
+            {
+                FeatureKind.Hole => "Etkisiz: delik parçaya değmiyor.",
+                FeatureKind.Rib => "Etkisiz: nervür parçaya değmiyor.",
+                FeatureKind.Join => "Etkisiz: araç parçanın içinde kalıyor.",
+                FeatureKind.Intersect => "Etkisiz: parça aracın içinde kalıyor.",
+                _ => "Etkisiz: araç parçaya değmiyor."
+            };
         }
 
         /// <summary>A tool body where it sits in the part's frame.</summary>

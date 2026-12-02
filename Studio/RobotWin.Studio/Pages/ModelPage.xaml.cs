@@ -746,12 +746,14 @@ namespace RobotWin.Studio.Pages
                 var mesh = RobotWin.Studio.Shell.MeshImportUnits.Load(Owner, path);
                 if (mesh == null) return;
                 if (mesh.TriangleCount == 0) throw new InvalidDataException("Dosyada üçgen yok.");
-                var poly = ModelOps.FromImported(mesh);
+                var poly = ModelOps.FromImported(mesh, out var repair);   // [d10-7] mended on the way, and said so
                 _ed.AddMeshObject(poly, Path.GetFileNameWithoutExtension(path));
                 var b = poly.Bounds;
-                _ed.Status(cad
+                string mended = repair.Summary(RobotWin.Studio.Shell.Lang.T);
+                _ed.Status((cad
                     ? $"{Path.GetFileName(path)}: {mesh.TriangleCount:N0} üçgen → {poly.Faces.Count:N0} yüz, {b.Size.X:0.#} × {b.Size.Y:0.#} × {b.Size.Z:0.#} mm (CAD, Open CASCADE ile ağa çevrildi)"
-                    : $"{Path.GetFileName(path)}: {mesh.TriangleCount:N0} üçgen → {poly.Faces.Count:N0} yüz, {b.Size.X:0.#} × {b.Size.Y:0.#} × {b.Size.Z:0.#} mm");
+                    : $"{Path.GetFileName(path)}: {mesh.TriangleCount:N0} üçgen → {poly.Faces.Count:N0} yüz, {b.Size.X:0.#} × {b.Size.Y:0.#} × {b.Size.Z:0.#} mm")
+                    + (mended.Length > 0 ? " · " + mended : string.Empty));
                 _vp.FrameSelected();
             }
             catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is FormatException || ex is NotSupportedException || ex is UnauthorizedAccessException)

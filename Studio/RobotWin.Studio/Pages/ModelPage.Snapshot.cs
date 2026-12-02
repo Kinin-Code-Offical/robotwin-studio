@@ -436,6 +436,7 @@ namespace RobotWin.Studio.Pages
                 }
 
                 case "history":   // [history] a block with a shaft groove cut, a boss joined and a counterbored hole: three editable features
+                case "history-check":   // [d10-7] and a fourth, a cut that misses the part: marked, with its reason
                 {
                     var block = ModelOps.AddPrimitive(doc, PrimitiveKind.Box);
                     block.Name = "Yatak gövdesi";
@@ -458,8 +459,18 @@ namespace RobotWin.Studio.Pages
                     ModelFeatures.AddBoolean(doc, block, new[] { groove }, BooleanOp.Difference);
                     ModelFeatures.AddBoolean(doc, block, new[] { boss }, BooleanOp.Union);
                     ModelFeatures.AddHole(doc, block, new Vec3(16, 0, 31), Vec3.UnitZ, new DrillSpec { Type = HoleType.Counterbore, Size = "M4" });
+                    if (demo == "history-check")
+                    {
+                        var stray = ModelOps.AddPrimitive(doc, PrimitiveKind.Cylinder);
+                        stray.Name = "Kaçan delik";
+                        stray.Primitive!.Set("d", 6);
+                        stray.Primitive.Set("h", 30);
+                        stray.Transform.Position = new Vec3(70, 0, 10);   // beside the block, not in it
+                        ModelFeatures.AddBoolean(doc, block, new[] { stray }, BooleanOp.Difference);
+                    }
+
                     ShowDemo(doc);
-                    _openFeature = (block.Id, 0);
+                    _openFeature = demo == "history-check" ? null : (block.Id, 0);
                     _ed.Select(block.Id);
                     _vp.FrameAll();
                     ScrollPropsTo("Özellik geçmişi");
