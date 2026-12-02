@@ -23,10 +23,10 @@ namespace RobotTwin.CoreSim.Tests
         /// A glass of a liquid at a temperature in a 20 °C room at 50 %, optionally under a 10 °C steel lid 5 mm over its rim
         /// (tilted about y by <paramref name="tilt"/>°, its +x end down, still 5 mm over the rim there).
         /// </summary>
-        private static (WorldDocument World, WorldObject Liquid, WorldObject? Lid) Glass(string liquid, double tempC, bool lid, double spacing = 0, double tilt = 0)
+        private static (WorldDocument World, WorldObject Liquid, WorldObject? Lid) Glass(string liquid, double tempC, bool lid, double spacing = 0, double tilt = 0, double height = 0.10)
         {
             var w = new WorldDocument();
-            const double ro = 0.035, height = 0.10, ri = ro - 0.0025 - 0.0005;
+            const double ro = 0.035, ri = ro - 0.0025 - 0.0005;
             var glass = w.AddBody("cylinder", 2 * ro, 2 * ro, height, new WorldPose(), "CAM");
             glass.IsStatic = true;
             glass.MassKg = 0.21;
@@ -126,7 +126,7 @@ namespace RobotTwin.CoreSim.Tests
             }
 
             _out.WriteLine($"evaporated {l.Evaporated * 1e6:F3} mg, condensed {p.VapourFrom(l).Condensed * 1e6:F3} mg; worst {worst * 1e9:F4} µg; dew {p.DewCondensed * 1e9:F3} µg");
-            Assert.True(l.Evaporated > 1e-5, "it evaporates");
+            Assert.True(l.Evaporated > 1e-6, "it evaporates");   // 5.9 mg in 6 s: up the 85 mm of air to the lid
             Assert.True(p.VapourFrom(l).Condensed > 0, "and condenses on the lid");
             Assert.Equal(0, p.DewCondensed);   // the lid above the room's dew point: nothing but the glass's water
             Assert.True(worst < 1e-12, "no water appears or vanishes");
@@ -163,29 +163,32 @@ namespace RobotTwin.CoreSim.Tests
         /// room, the glass, its water and its lid), the room's air at 50 %. Open, the water evaporates on into the room;
         /// under the lid it evaporates into the headspace's air (the walls round it and the lid over it, found by rays), whose
         /// vapour slows it until that air is saturated: what evaporated is what the headspace holds over the room's air,
-        /// (ρ_sat(40 °C) − 0.5·ρ_sat(40 °C))·V, less what leaks out under the lid's edge. It fills as 1 − e^(−t/τ), τ the
-        /// headspace's height over the surface's mass transfer coefficient (some 15 s here): 30 s is two of them.
+        /// (ρ_sat(40 °C) − 0.5·ρ_sat(40 °C))·V, less what leaks out under the lid's edge. It fills as 1 − e^(−t/τ), τ what
+        /// the headspace holds over the rate it started at: the vapour crosses the air column over the water (diffusion,
+        /// quickened by the column's own convection) both in the open glass, to the rim, and under the lid, to the
+        /// headspace's middle; both evaporated as from a bare surface before, the open one some five times faster than now.
         /// </summary>
         [Fact]
         public void AClosedGlassStopsEvaporatingWhenItsHeadspaceIsSaturated()
         {
-            (double Evaporated, double Rate, WorldPhysics.Headspace? Space, double Held) Run(bool lid)
+            (double Evaporated, double Rate, WorldPhysics.Headspace? Space, double Held, double Start) Run(bool lid)
             {
                 var (w, _, cover) = Glass("water", 40, lid, spacing: 0.004);
                 w.Environment.AmbientC = 40;
                 if (cover != null) cover.Parameters["temperature"] = "40";
                 var p = Build(w);
                 var l = p.Liquids.Single();
-                double at26 = 0;
+                double at26 = 0, at1 = 0;
                 for (int i = 0; i < 30000; i++)
                 {
                     p.Advance(1e-3, null);
+                    if (i == 999) at1 = l.Evaporated;
                     if (i == 25999) at26 = l.Evaporated;
                 }
 
                 var hs = p.HeadspaceOf(l);
                 double held = hs != null ? p.Vapour.Where(v => hs.Holds(v.Position)).Sum(v => v.Vapour) : 0;
-                return (l.Evaporated, (l.Evaporated - at26) / 4, hs, held);
+                return (l.Evaporated, (l.Evaporated - at26) / 4, hs, held, at1);
             }
 
             var open = Run(false);
@@ -195,13 +198,14 @@ namespace RobotTwin.CoreSim.Tests
             _out.WriteLine($"open: {open.Evaporated * 1e6:F2} mg in 30 s, {open.Rate * 1e9:F1} µg/s at the end (headspace: {(open.Space == null ? "none" : "?")}); " +
                            $"closed: {closed.Evaporated * 1e6:F2} mg, {closed.Rate * 1e9:F1} µg/s at the end; headspace {closed.Space.Volume * 1e6:F1} cm³ (r {closed.Space.Radius * 1000:F1} mm, {(closed.Space.Top - closed.Space.Bottom) * 1000:F1} mm high), " +
                            $"holds {closed.Held * 1e6:F2} mg of the {capacity * 1e6:F2} mg it can over the room's air");
+            double tau = capacity / closed.Start, filled = 1 - Math.Exp(-30 / tau);
+            _out.WriteLine($"closed: started at {closed.Start * 1e9:F1} µg/s, τ {tau:F1} s, 30 s fills {filled * 100:F0} % of it; it holds {closed.Held / capacity * 100:F0} %");
             Assert.Null(open.Space);
             Assert.InRange(closed.Space.Radius, 0.028, 0.036);   // the glass's bore
-            // two time constants fill it to 1 − e^(−2) (86 %); some 5 % leaks under the lid's edge
-            Assert.True(closed.Held > 0.75 * capacity, "the headspace's air nearly saturated");
-            Assert.True(closed.Evaporated < 1.3 * capacity, "and no more evaporated than it holds (with what leaked under the lid's edge)");
-            Assert.True(closed.Rate < 0.2 * open.Rate, "evaporation all but stopped under the lid");
-            Assert.True(open.Evaporated > 2 * closed.Evaporated, "while the open glass evaporated on");
+            Assert.InRange(closed.Held / capacity, 0.7 * filled, 1.15 * filled);   // it fills as 1 − e^(−t/τ) (some leaks under the lid's edge)
+            Assert.True(closed.Evaporated < 1.3 * capacity, "no more evaporated than it holds (with what leaked under the lid's edge)");
+            Assert.True(closed.Rate < 1.3 * (1 - closed.Held / capacity) * closed.Start, "evaporation slows as the headspace fills");
+            Assert.True(closed.Rate < open.Rate, "the lid slows it below the open glass's");
         }
 
         /// <summary>
@@ -586,15 +590,16 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         /// <summary>
-        /// [vapour] Ethanol's vapour is heavier than air (46 g/mol to 29): over a 20 °C glass of it, it spills over the rim and
-        /// stays low, while water's from a 60 °C glass rises.
+        /// [vapour] Ethanol's vapour is heavier than air (46 g/mol to 29): over a 20 °C dish of it, it spills over the rim and
+        /// stays low, while water's from a 60 °C dish rises. (Down a tall glass the heavy vapour lies in the air column over
+        /// the ethanol and only diffuses out: it would give no puff in the 1.5 s.)
         /// </summary>
         [Fact]
         public void EthanolVapourStaysLowAndWatersRises()
         {
             double MeanRise(string kind, double temp)
             {
-                var (w, _, _) = Glass(kind, temp, false);
+                var (w, _, _) = Glass(kind, temp, false, height: 0.02);
                 var p = Build(w);
                 for (int i = 0; i < 1500; i++) p.Advance(1e-3, null);
                 var puffs = p.Vapour.Where(v => v.Age > 0.5).ToList();

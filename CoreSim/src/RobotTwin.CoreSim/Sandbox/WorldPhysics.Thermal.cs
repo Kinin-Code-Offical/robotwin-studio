@@ -402,7 +402,7 @@ namespace RobotTwin.CoreSim.Sandbox
         /// room's (a closed container's headspace filling with it): evaporation stops once that air holds as much as the
         /// surface does.
         /// </remarks>
-        internal static double SurfaceExchange(LiquidKind kind, double tempC, double airC, double humidity, double pressurePa, double area, out double evaporation, double extraVapour = 0)
+        internal static double SurfaceExchange(LiquidKind kind, double tempC, double airC, double humidity, double pressurePa, double area, out double evaporation, double extraVapour = 0, double column = 0)
         {
             var f = AirFilm(kind, tempC, airC, humidity, pressurePa, extraVapour);
             double film = (tempC + airC) / 2 + 273.15;
@@ -420,7 +420,20 @@ namespace RobotTwin.CoreSim.Sandbox
                 // the far air's vapour as a mole fraction (ideal gas): the room's humidity, and a headspace's own
                 double xr = Math.Min(xs, f.InRoom * 8.314462 * (airC + 273.15) / (Math.Max(1e-3, kind.MolarMass) * pressurePa));
                 double stefan = xs - xr > 1e-9 ? Math.Log((1 - xr) / (1 - xs)) / (xs - xr) : 1;
-                evaporation = hc / (f.Rho * 1006 * Math.Pow(f.Alpha / f.D, 2.0 / 3)) * area * (f.AtSurface - far) * stefan;
+                double hm = hc / (f.Rho * 1006 * Math.Pow(f.Alpha / f.D, 2.0 / 3));
+                if (column > 0)
+                {
+                    // [vapour] down an open vessel the vapour first crosses the air column to the rim: diffusion, quickened by
+                    // the column's own convection where its air is lighter at the bottom (warmer, or moister: Globe and
+                    // Dropkin's layer heated from below, Sh = 0.069·Ra^⅓·Pr^0.074, never under 1), in series with the rim's
+                    // h_m. A cup of 40 °C water 85 mm down in a 40 °C room evaporated as from a bare surface, ~40 times its
+                    // diffusion limit.
+                    double raColumn = 9.81 * Math.Max(0, buoyancy) * column * column * column / (f.Nu * f.Alpha);
+                    double sh = Math.Max(1, 0.069 * Math.Cbrt(raColumn) * Math.Pow(f.Nu / f.Alpha, 0.074));
+                    hm = 1 / (1 / hm + column / (sh * f.D));
+                }
+
+                evaporation = hm * area * (f.AtSurface - far) * stefan;
             }
 
             return hc;
@@ -740,7 +753,11 @@ namespace RobotTwin.CoreSim.Sandbox
                 // [shared] natural convection over its free surface, the air over it lighter for its warmth and its vapour, and
                 // what evaporates off it (it used to lose heat to the air at a still 10.45 W/m²K and never evaporate)
                 // [vapour] under a lid it evaporates into the headspace's air, not the room's (Sandbox/WorldPhysics.Vapour.cs)
-                double hc = SurfaceExchange(l.Body.Kind, l.T, _ambient, _humidity, _pressure, surface, out double evaporation, HeadspaceVapour(l));
+                double extra = HeadspaceVapour(l);
+                l.Column = OpenColumn(l);   // [vapour] an open vessel's air column to its rim
+                // under a lid the vapour crosses the air to the headspace's well-mixed middle: half the height to the lid
+                double column = l.Column > 0 ? l.Column : HeadspaceOf(l) is { } closed ? (closed.Top - closed.Bottom) / 2 : 0;
+                double hc = SurfaceExchange(l.Body.Kind, l.T, _ambient, _humidity, _pressure, surface, out double evaporation, extra, column);
                 l.GAir = (hc + 0.95 * sigma * (tk * tk + ta * ta) * (tk + ta)) * surface;
                 l.Surface = surface;
                 l.Evaporation = evaporation;

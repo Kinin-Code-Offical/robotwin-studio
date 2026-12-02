@@ -35,6 +35,9 @@ namespace RobotTwin.CoreSim.Sandbox
             // boiling point at the room's pressure (°C)
             internal double Surface, Evaporation, EvaporationHeat, BoilingPoint = 100;
 
+            /// <summary>[vapour] How far down an open vessel its surface lies (m): the air column to its rim; 0 in the open.</summary>
+            public double Column { get; internal set; }
+
             /// <summary>[shared] How much of it has evaporated off its surface (kg), below its boiling point too.</summary>
             public double Evaporated { get; internal set; }
 

@@ -229,6 +229,55 @@ namespace RobotTwin.CoreSim.Sandbox
         }
 
         /// <summary>
+        /// [vapour] How far down an open vessel a liquid's surface lies (m): walls all round it (eight rays across from just over
+        /// its surface) and nothing over it, the height up to where a ray across first gets out over the rim. 0 when it is not
+        /// in a vessel, or the vessel has a lid (its headspace then holds the vapour).
+        /// </summary>
+        private double OpenColumn(LiquidItem l)
+        {
+            if (l.Body.Count == 0 || HeadspaceOf(l) != null) return 0;
+            var pool = l.Body.Pools();
+            double top = double.MinValue, sx = 0, sy = 0;
+            int n = 0;
+            for (int i = 0; i < l.Body.Count; i++)
+            {
+                if (!pool[i]) continue;
+                var q = l.Body.Position(i);
+                top = Math.Max(top, q.Z);
+                sx += q.X;
+                sy += q.Y;
+                n++;
+            }
+
+            if (n == 0) return 0;
+            var start = new Vec3(sx / n, sy / n, top + l.Body.Radius + 1e-4);
+            double reach = 3 * Math.Sqrt(Math.Max(l.Surface, l.Body.Spacing * l.Body.Spacing) / Math.PI) + 0.05;
+            bool Walled(double h)
+            {
+                for (int k = 0; k < 8; k++)
+                {
+                    double a = k * Math.PI / 4;
+                    if (!Scene.Raycast(start + Vec3.UnitZ * h, new Vec3(Math.Cos(a), Math.Sin(a), 0), reach, out var side, ground: false) || side.Body == null) return false;
+                }
+
+                return true;
+            }
+
+            if (!Walled(0.002)) return 0;   // in the open, or a dish shallower than 2 mm over its surface
+            double lo = 0.002, hi = lo;
+            while (hi < 0.5 && Walled(hi)) (lo, hi) = (hi, hi * 1.5);
+            if (hi >= 0.5) return 0;
+            for (int it = 0; it < 10; it++)
+            {
+                double mid = (lo + hi) / 2;
+                if (Walled(mid)) lo = mid;
+                else hi = mid;
+            }
+
+            return (lo + hi) / 2;
+        }
+
+        /// <summary>
         /// [vapour] A liquid's own vapour in its headspace's air above the room's (kg/m³): the puffs of it in there over the
         /// headspace's volume; 0 when it has none.
         /// </summary>
