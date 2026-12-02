@@ -950,11 +950,26 @@ namespace RobotTwin.CoreSim.Design
                 P("qmax", "En büyük ısı pompalama", "50", "W"), P("th", "Sıcak yüz (veri sayfası)", "50", "°C"))
                 .Pin("+", "1", -3, 0).Pin("-", "2", 3, 0).Size(3, 2);
 
+            // [cf-aktuator] a cased brushless fan with its own driver (Analog/Devices/Fan.cs): its rated current at its rated
+            // voltage, its rated speed × V/V_rated from its starting voltage; the world blows its rated airflow out of its
+            // +Z face (Sandbox/WorldPhysics.Fans.cs)
+            Def(lib, "fan", "Fan (kasalı, fırçasız)", Electromechanical, "FAN", SymbolKind.Module, "WIRE-2", "voltage",
+                c => c.Add(new Fan(c.RefDes, c.Pin("+"), c.Pin("-"), c.Num("voltage", 5), c.Num("current", 0.1), c.Num("rpm", 6000) * 2 * Math.PI / 60,
+                    c.Num("start", 45) / 100 * c.Num("voltage", 5), c.Num("spinup", 0.8))),
+                P("voltage", "Anma gerilimi", "5", "V"), P("current", "Anma akımı", "0.1", "A"), P("rpm", "Anma devri", "6000", "dev/dk"),
+                P("airflow", "Serbest havada debi", "10.2", "m³/h"), P("start", "Kalkış gerilimi (anma geriliminin)", "45", "%"),
+                P("spinup", "Kalkış süresi", "0.8", "s"), P("body", "Gövde", "4010", "", "4010", "6015", "8025", "12025"))
+                .Pin("+", "1", -3, 0).Pin("-", "2", 3, 0).Size(3, 2);
+
             Preset(lib, "heater-12v-40w", "Isıtıcı kartuş 12 V 40 W", "heater", Electromechanical, "Ø6 × 20 mm, 3D yazıcı nozul ısıtıcısı");
             Preset(lib, "heater-24v-40w", "Isıtıcı kartuş 24 V 40 W", "heater", Electromechanical, "Ø6 × 20 mm", "voltage=24");
             Preset(lib, "heater-pad-12v-10w", "Silikon ısıtıcı ped 12 V 10 W", "heater", Electromechanical, "50 × 50 mm, yapışkanlı", "power=10;max_temp=220;rth=200;body=pad-50");
             Preset(lib, "tec1-12706", "Peltier TEC1-12706", "peltier", Electromechanical, "40 × 40 mm, 12 V, 6 A, ΔTmax 66 K, Qmax 50 W");
             Preset(lib, "tec1-12703", "Peltier TEC1-12703", "peltier", Electromechanical, "40 × 40 mm, 12 V, 3 A, Qmax 27 W", "imax=3;qmax=27;dtmax=66;vmax=15.4");
+            Preset(lib, "fan-4010-5v", "Fan 40 × 10 mm 5 V", "fan", Electromechanical, "6000 dev/dk, 0,10 A, 10,2 m³/h");
+            Preset(lib, "fan-4010-12v", "Fan 40 × 10 mm 12 V", "fan", Electromechanical, "6000 dev/dk, 0,08 A, 10,2 m³/h", "voltage=12;current=0.08");
+            Preset(lib, "fan-8025-12v", "Fan 80 × 25 mm 12 V", "fan", Electromechanical, "2500 dev/dk, 0,15 A, 54 m³/h", "voltage=12;current=0.15;rpm=2500;airflow=54;body=8025;spinup=1.2");
+            Preset(lib, "fan-12025-12v", "Fan 120 × 25 mm 12 V", "fan", Electromechanical, "1500 dev/dk, 0,20 A, 95 m³/h", "voltage=12;current=0.2;rpm=1500;airflow=95;body=12025;spinup=1.5");
 
             Preset(lib, "lamp-12v-5w", "Lamba 12 V 5 W", "lamp", Electromechanical, "Akkor ampul");
             Preset(lib, "lamp-6v-0w6", "Lamba 6 V 0.6 W", "lamp", Electromechanical, "Küçük gösterge ampulü", "voltage=6;power=0.6");

@@ -78,7 +78,7 @@ The last four keep no store here (their own models do). What one of the first fo
 | --- | --- |
 | cells (OCV·I), supplies (V·I) | Chemical → Electrical, Room → Electrical |
 | the parts' losses, a cell's internal resistance, a motor's copper, friction and gear losses, a Peltier's input | Electrical → Thermal |
-| the cables' copper and plug contacts | Electrical → Room |
+| the cables' copper and plug contacts; a fan's blades into the air | Electrical → Room |
 | a motor's, a servo's and a stepper's shaft | Electrical → Mechanical |
 | other joints' drives, end stops, the solver's hold on rigid joints | Room ↔ Mechanical |
 | joints' springs, flexible bodies, cables pulling | Elastic ↔ Mechanical |

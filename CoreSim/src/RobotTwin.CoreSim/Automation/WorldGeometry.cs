@@ -120,7 +120,7 @@ namespace RobotTwin.CoreSim.Automation
             // the body's specific heat by what it is made of (J/kg·K): a resistor's or a diode's ceramic core under epoxy, an
             // epoxy moulding compound (a TO-220's copper tab raises it a little), a ceramic capacitor, an aluminium can with
             // its foil and electrolyte, a stainless sheath, silicone rubber, a Peltier's ceramic plates and bismuth telluride
-            const double CeramicEpoxy = 850, Mould = 900, MouldTab = 650, Ceramic = 800, Electrolytic = 1300, Stainless = 500, Silicone = 1300, Tec = 600;
+            const double CeramicEpoxy = 850, Mould = 900, MouldTab = 650, Ceramic = 800, Electrolytic = 1300, Stainless = 500, Silicone = 1300, Tec = 600, Pbt = 1300;
             WorldBodyGeometry With(WorldBodyGeometry g, double c)
             {
                 g.SpecificHeat = c;
@@ -151,6 +151,11 @@ namespace RobotTwin.CoreSim.Automation
                 case "HEATER-CARTRIDGE-6X20": return Axial(0.020, 0.006, 4.5, Stainless);
                 case "HEATER-PAD-50": return Standing(0.050, 0.050, 0.0015, 6.0, Silicone);
                 case "TEC-40X40": return Standing(0.040, 0.040, 0.0039, 22.0, Tec);
+                // [cf-aktuator] cased fans: a PBT frame and impeller round a small motor, square by size × depth
+                case "FAN-4010": return Standing(0.040, 0.040, 0.010, 9.0, Pbt);
+                case "FAN-6015": return Standing(0.060, 0.060, 0.015, 25.0, Pbt);
+                case "FAN-8025": return Standing(0.080, 0.080, 0.025, 55.0, Pbt);
+                case "FAN-12025": return Standing(0.120, 0.120, 0.025, 130.0, Pbt);
             }
 
             if (fp.StartsWith("DIP-", StringComparison.Ordinal) && int.TryParse(fp.Substring(4), out int pins) && pins >= 4 && pins <= 64)
@@ -409,7 +414,8 @@ namespace RobotTwin.CoreSim.Automation
                 string footprint = resolved.TryGetValue("footprint", out var fpParam) && !string.IsNullOrWhiteSpace(fpParam) ? fpParam : def.Footprint;
                 // [cf-aktuator] wired parts: a heater by its body, a Peltier module by its size (their footprint is the wires')
                 string body = def.Id == "heater" ? "HEATER-" + (resolved.TryGetValue("body", out var bp) ? bp : "cartridge-6x20")
-                    : def.Id == "peltier" ? "TEC-40X40" : footprint;
+                    : def.Id == "peltier" ? "TEC-40X40"
+                    : def.Id == "fan" ? "FAN-" + (resolved.TryGetValue("body", out var fb) ? fb : "4010") : footprint;
                 if (PackageBody(body, def.Id) is { } package) return package;
             }
 

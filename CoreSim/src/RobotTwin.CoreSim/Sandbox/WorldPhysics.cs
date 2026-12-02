@@ -176,6 +176,7 @@ namespace RobotTwin.CoreSim.Sandbox
             p.CoupleMimics(world);   // [urdf] mimic joints follow their masters
             p.CoupleJoints(world);   // [couple] gears, belts, lead screws (Sandbox/WorldPhysics.Couplings.cs)
             p.FinishReady(world);   // [objs] propellers on shafts, light rotors
+            p.BuildFans(world);   // [cf-aktuator] cased fans blow through their faces (Sandbox/WorldPhysics.Fans.cs)
             p.Liquid = liquid ?? LiquidQuality.Live;
             p.BuildLiquids(world, geometry);   // [liquid] water, oil, honey … as particles (Sandbox/WorldPhysics.Liquids.cs)
             p.BuildLiquidSources(world);   // [fir-sivi] a tap, a hose, a leak (Sandbox/WorldPhysics.Sources.cs)
@@ -688,6 +689,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 DriveJoints();   // [drive] motors on hinges and sliders (imported robots' axes)
                 DriveActuators(sim);
                 DriveReady();   // [objs] propeller speeds, omni/mecanum roller traction
+                DriveFans();   // [cf-aktuator] cased fans' discs at their rotors' speed
                 TakeForces("makara çekişi", EnergyAccount.Room);
                 StepMachines(sim);   // [arm]
                 TakeForces("makineler", EnergyAccount.Fluid);

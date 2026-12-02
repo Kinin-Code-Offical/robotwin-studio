@@ -78,7 +78,7 @@ Son dördü burada depo tutmaz (kendi modelleri tutar). İlk dördünden birinin
 | --- | --- |
 | hücreler (OCV·I), beslemeler (V·I) | Kimyasal → Elektrik, Oda → Elektrik |
 | parçaların kaybı, hücrenin iç direnci, motorun bakır, sürtünme ve dişli kaybı, Peltier'in girişi | Elektrik → Isıl |
-| kabloların bakırı ve fiş temasları | Elektrik → Oda |
+| kabloların bakırı ve fiş temasları; fanın kanatlarından havaya | Elektrik → Oda |
 | motorun, servonun ve step motorun mili | Elektrik → Mekanik |
 | öteki eklemlerin sürücüleri, uç durakları, çözücünün katı eklemleri tutuşu | Oda ↔ Mekanik |
 | eklem yayları, esnek gövdeler, çeken kablolar | Esneklik ↔ Mekanik |

@@ -1,0 +1,90 @@
+using System;
+
+namespace RobotTwin.CoreSim.Analog.Devices
+{
+    /// <summary>
+    /// [cf-aktuator] A cased brushless fan with its own driver, as its datasheet gives it: it draws its rated current at its
+    /// rated voltage (a load of V/I, as a fan's current goes about with its voltage), and its driver spins it to its rated
+    /// speed × V/V_rated once the voltage reaches its starting voltage (below it the driver cannot start the rotor; a running
+    /// one keeps turning down to 60 % of it), getting there with the rotor's spin-up time. What it draws heats its body but
+    /// for what its blades give the air (<see cref="AirPower"/>, set by the world's disc on it).
+    /// </summary>
+    public sealed class Fan : AnalogDevice
+    {
+        public Fan(string id, int plus, int minus, double ratedVoltage, double ratedCurrent, double ratedSpeed, double startVoltage, double spinUp) : base(id)
+        {
+            Plus = plus;
+            Minus = minus;
+            RatedVoltage = Math.Max(0.1, ratedVoltage);
+            RatedCurrent = Math.Max(1e-4, ratedCurrent);
+            RatedSpeed = Math.Max(1, ratedSpeed);
+            StartVoltage = Math.Max(0, startVoltage);
+            SpinUp = Math.Max(1e-3, spinUp);
+        }
+
+        public int Plus { get; }
+        public int Minus { get; }
+        public double RatedVoltage { get; }
+        public double RatedCurrent { get; }
+
+        /// <summary>Rated speed (rad/s).</summary>
+        public double RatedSpeed { get; }
+
+        public double StartVoltage { get; }
+
+        /// <summary>The rotor's spin-up time constant (s).</summary>
+        public double SpinUp { get; }
+
+        public double Voltage { get; private set; }
+        public double Current { get; private set; }
+
+        /// <summary>The rotor's speed (rad/s).</summary>
+        public double Speed { get; private set; }
+
+        /// <summary>What the blades give the air (W), set by the world from its disc; the rest of what it draws heats it.</summary>
+        public double AirPower { get; set; }
+
+        public override int BranchCount => 0;
+
+        private double _dt, _accepted = double.NaN, _time;
+        private bool _dc;
+
+        public override void BeginStep(StepInfo step)
+        {
+            _dt = step.Dt;
+            _dc = step.IsDc;
+            _time = step.Time;
+        }
+
+        public override void Stamp(StampContext ctx) => ctx.AddConductance(Plus, Minus, RatedCurrent / RatedVoltage);
+
+        public override void Accept(AcceptContext ctx)
+        {
+            Voltage = ctx.V(Plus, Minus);
+            Current = Voltage * RatedCurrent / RatedVoltage;
+            if (_dc || _time == _accepted) return;   // once a step
+            _accepted = _time;
+            bool turns = Voltage >= StartVoltage || (Speed > 0.05 * RatedSpeed && Voltage >= 0.6 * StartVoltage);
+            double target = turns ? RatedSpeed * Math.Min(1.3, Voltage / RatedVoltage) : 0;
+            Speed = target + (Speed - target) * Math.Exp(-_dt / SpinUp);
+        }
+
+        public override void Reset()
+        {
+            Voltage = Current = Speed = AirPower = 0;
+            _accepted = double.NaN;
+        }
+
+        /// <summary>The heat it makes (W): what it draws less what goes into the air.</summary>
+        public double Heat => Math.Max(0, Voltage * Current - AirPower);
+
+        public override void Report(ISignalSink sink)
+        {
+            sink.Write(Id, "V", Voltage);
+            sink.Write(Id, "I", Current);
+            sink.Write(Id, "P", Heat);
+            sink.Write(Id, "RPM", Speed * 60 / (2 * Math.PI));
+            sink.Write(Id, "AIR", AirPower);
+        }
+    }
+}
