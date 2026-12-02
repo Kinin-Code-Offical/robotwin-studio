@@ -1118,7 +1118,7 @@ namespace RobotWin.Studio.Shell
         private void Draw(List<Target> targets, DockPlace? hot)
         {
             _overlay.Children.Clear();
-            var accent = _owner.TryFindResource("B.Accent") is SolidColorBrush a ? a.Color : Color.FromRgb(0x3B, 0x82, 0xC4);
+            var accent = _owner.TryFindResource("B.Accent") is SolidColorBrush a ? a.Color : Color.FromRgb(0x3B, 0x82, 0xC4);   // [palette] the accent when no theme is loaded
             var fill = new SolidColorBrush(Color.FromArgb(0x40, accent.R, accent.G, accent.B));
             var line = new SolidColorBrush(accent);
             foreach (var t in targets)

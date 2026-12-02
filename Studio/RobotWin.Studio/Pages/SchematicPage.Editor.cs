@@ -1161,7 +1161,7 @@ namespace RobotWin.Studio.Pages
                 dc.Pop();
                 dc.Pop();
                 var ft = new FormattedText(W.Schematic.Title + "   ·   " + DateTime.Now.ToString("d MMMM yyyy", RobotWin.Studio.Shell.Lang.Culture) + "   ·   RobotWin Studio",
-                    CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, new Typeface("Segoe UI"), 9, Brushes.Gray, 1.0);
+                    CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, new Typeface("Segoe UI"), 9, Brushes.Gray, 1.0);   // [palette] printed on paper, whatever the theme
                 dc.DrawText(ft, new Point(margin, dlg.PrintableAreaHeight - margin + 8));
             }
 

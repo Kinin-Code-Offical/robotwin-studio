@@ -105,14 +105,14 @@ namespace RobotWin.Studio.Shell
 
             // [rail] Three groups, in the order the work goes.
             AddGroup("ELEKTRONİK", "devre, kart, yazılım");
-            AddStage("schematic", "Devre", "I.Schematic", 0x5B8DFF, "Devre şeması: parçaları yerleştirip bağlayın, devreyi simüle edin (Ctrl+1)");
-            AddStage("pcb", "PCB", "I.Pcb", 0x4CC07E, "Baskı devre kartı: parçaları yerleştirin, yolları çizin, Gerber / KiCad çıktısı alın (Ctrl+2)");
-            AddStage("code", "Kod", "I.Chip", 0xA77BFF, "Kartların yazılımı: yazın, derleyin, karta yükleyip çalıştırın (Ctrl+3)");
+            AddStage("schematic", "Devre", "I.Schematic", StageColors.Schematic, "Devre şeması: parçaları yerleştirip bağlayın, devreyi simüle edin (Ctrl+1)");
+            AddStage("pcb", "PCB", "I.Pcb", StageColors.Pcb, "Baskı devre kartı: parçaları yerleştirin, yolları çizin, Gerber / KiCad çıktısı alın (Ctrl+2)");
+            AddStage("code", "Kod", "I.Chip", StageColors.Code, "Kartların yazılımı: yazın, derleyin, karta yükleyip çalıştırın (Ctrl+3)");
             AddGroup("MEKANİK", "parçalar, montaj");
-            AddStage("model", "Parça", "I.Part", 0xE0B04A, "Parça tasarımı: şase, braket, tekerlek, kutu … Bir dosyada istediğiniz kadar parça modellenir; 'Montaja gönder' her birini ayrı bir parça olarak Montaj'a koyar (Ctrl+4)");
-            AddStage("assembly", "Montaj", "I.Assembly", 0xF08A3C, "Montaj: devrenin kartı ve parçaları ile Parça'da modellediklerinizi bir araya getirin; menteşe, mil, vida gibi bağlantıları kurup robotu gerçek fizikle deneyin (Ctrl+5)");
+            AddStage("model", "Parça", "I.Part", StageColors.Model, "Parça tasarımı: şase, braket, tekerlek, kutu … Bir dosyada istediğiniz kadar parça modellenir; 'Montaja gönder' her birini ayrı bir parça olarak Montaj'a koyar (Ctrl+4)");
+            AddStage("assembly", "Montaj", "I.Assembly", StageColors.Assembly, "Montaj: devrenin kartı ve parçaları ile Parça'da modellediklerinizi bir araya getirin; menteşe, mil, vida gibi bağlantıları kurup robotu gerçek fizikle deneyin (Ctrl+5)");
             AddGroup("TEST", "ortamında dene");
-            AddStage("world", "Dünya", "I.World", 0x2FC2B0, "Dünya: robotu bir ortamda deneyin (pist, arazi, su, hava). Şablonlar ve kendi test alanlarınız projeden ayrı belgelerdir (Ctrl+6)");
+            AddStage("world", "Dünya", "I.World", StageColors.World, "Dünya: robotu bir ortamda deneyin (pist, arazi, su, hava). Şablonlar ve kendi test alanlarınız projeden ayrı belgelerdir (Ctrl+6)");
 
             var tools = new StackPanel { Margin = new Thickness(0, 0, 0, 8) };
             tools.Children.Add(new Border { Height = 1, Margin = new Thickness(18, 0, 18, 6), Background = Res<Brush>("B.Border") });
@@ -252,9 +252,8 @@ namespace RobotWin.Studio.Shell
             _groups.Add((caption, title, about));
         }
 
-        private void AddStage(string key, string label, string icon, uint rgb, string hint)
+        private void AddStage(string key, string label, string icon, Color accent, string hint)
         {
-            var accent = Color.FromRgb((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb);
             var s = new Stage { Key = key, Label = label, Hint = hint, Accent = accent, Group = _groups.Count - 1 };
             // [u2-u3] a pad takes the keyboard and is a button to a screen reader
             var host = new ActivatableGrid { Height = Row, Background = Brushes.Transparent, Cursor = Cursors.Hand, ToolTip = hint, Activate = () => Navigate?.Invoke(key) };

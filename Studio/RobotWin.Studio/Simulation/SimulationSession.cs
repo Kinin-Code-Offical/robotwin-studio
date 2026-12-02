@@ -146,8 +146,8 @@ namespace RobotWin.Studio.Simulation
     {
         private static readonly Color[] ProbeColors =
         {
-            Color.FromRgb(0xED, 0xED, 0xEF), Color.FromRgb(0x6E, 0x9B, 0xFF), Color.FromRgb(0xD4, 0xA8, 0x4B),
-            Color.FromRgb(0x8C, 0x8C, 0x94), Color.FromRgb(0xE5, 0x48, 0x4D), Color.FromRgb(0x5B, 0xB9, 0x8B)
+            Color.FromRgb(0xED, 0xED, 0xEF), Color.FromRgb(0x6E, 0x9B, 0xFF), Color.FromRgb(0xD4, 0xA8, 0x4B),   // [palette] the probes' trace colours
+            Color.FromRgb(0x8C, 0x8C, 0x94), Color.FromRgb(0xE5, 0x48, 0x4D), Color.FromRgb(0x5B, 0xB9, 0x8B)   // [palette] the probes' trace colours
         };
 
         private readonly Workspace _workspace;

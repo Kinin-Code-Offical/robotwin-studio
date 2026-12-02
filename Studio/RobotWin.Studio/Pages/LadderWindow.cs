@@ -539,7 +539,7 @@ namespace RobotWin.Studio.Pages
             double width = Rail * 2 + CellW * (CoilColumn + 1), height = CellH * rows;
             var canvas = new Canvas { Width = width, Height = height, Background = Res("B.Raised"), ClipToBounds = true };
             var line = Res("B.TextSecondary");
-            var lit = new SolidColorBrush(Color.FromRgb(0x3C, 0xD0, 0x64));
+            var lit = Res("B.Success");   // [d14-1] a rung that carries power, in the theme's green
             canvas.Children.Add(new Rectangle { Width = 3, Height = height, Fill = Res("B.Text") });
             var right = new Rectangle { Width = 3, Height = height, Fill = Res("B.Text") };
             Canvas.SetLeft(right, width - 3);

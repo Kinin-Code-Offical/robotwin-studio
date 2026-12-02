@@ -15,6 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A board is found by its world object's name in `firmware.build`, `firmware.set`, `pin.write`, `serial.read` and the rest, as the API reference said it was. A thermostat built through the API placed an Uno named "Uno", and its `firmware.build` with board "Uno" was refused; only "O4/U1" or "Uno U1" worked. When that object holds several boards the error now names them. `GND` is a board's first ground where its grounds are numbered: "Uno:GND" in `world.edit` and "U1.GND" in `circuit.edit` were refused, since an Uno's grounds are GND1 … GND3.
 - A part saved or opened on the Parça page did not reach the recent files, so the start page's recent cards (which know a part's kind) never showed one: it is added once it is saved or open.
 
+### Changed
+
+- **No colour or font size bypasses the theme in the interface any more (d14-1, a step):** the token scan's 53 places are gone. The editors' own colours live in one place (`Shell/StageColors.cs`: the rail's pads, the World scene tree's kinds, the World and Montaj accents); a PLC rung that carries power and a cable in the scene tree take the theme's tokens; technical colours kept on purpose (analysis colour maps, a sensor's own picture, a chip on a photo, a print, probe traces, the frame-time overlay) are marked `[palette]` on their line with why, and the scan leaves them out. The baseline is 0, so any new hard-coded colour or size fails the check.
+
 ## [0.12.0] - 2026-12-02 (Early access)
 
 ### Added

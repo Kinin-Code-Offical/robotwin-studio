@@ -152,7 +152,7 @@ namespace RobotWin.Studio.Pages
             bool selected = S.Accent == id;
             var dot = new Grid { Width = 26, Height = 26 };
             dot.Children.Add(new Ellipse { Fill = new SolidColorBrush(color), Width = 18, Height = 18 });
-            if (id == "tema") dot.Children.Add(new TextBlock { Text = "T", FontSize = 10, FontWeight = FontWeights.SemiBold, Foreground = (Brush)FindResource("B.OnPrimary"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
+            if (id == "tema") dot.Children.Add(new TextBlock { Text = "T", FontSize = 10, FontWeight = FontWeights.SemiBold, Foreground = (Brush)FindResource("B.OnPrimary"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });   // [palette] a letter inside an 18 px swatch
             var ring = new Border
             {
                 Child = dot, Width = 32, Height = 32, CornerRadius = new CornerRadius(16), BorderThickness = new Thickness(2), Margin = new Thickness(0, 0, 6, 6),

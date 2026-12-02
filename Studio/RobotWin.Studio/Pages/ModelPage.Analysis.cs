@@ -30,13 +30,13 @@ namespace RobotWin.Studio.Pages
         private double _draftAngle = 1;
         private double[] _analysisArea = Array.Empty<double>();
 
-        private static readonly Color[] DraftColors = { Color.FromRgb(0x3F, 0xB9, 0x50), Color.FromRgb(0xE5, 0x53, 0x4B), Color.FromRgb(0xD4, 0xA7, 0x2C) };
+        private static readonly Color[] DraftColors = { Color.FromRgb(0x3F, 0xB9, 0x50), Color.FromRgb(0xE5, 0x53, 0x4B), Color.FromRgb(0xD4, 0xA7, 0x2C) };   // [palette] the draft analysis colour map
         private static readonly Color[] CurvatureColors =
         {
-            Color.FromRgb(0x7D, 0x85, 0x90), Color.FromRgb(0x3F, 0xB9, 0x50), Color.FromRgb(0xD4, 0xA7, 0x2C), Color.FromRgb(0xF0, 0x88, 0x3E), Color.FromRgb(0xE5, 0x53, 0x4B)
+            Color.FromRgb(0x7D, 0x85, 0x90), Color.FromRgb(0x3F, 0xB9, 0x50), Color.FromRgb(0xD4, 0xA7, 0x2C), Color.FromRgb(0xF0, 0x88, 0x3E), Color.FromRgb(0xE5, 0x53, 0x4B)   // [palette] an analysis colour map
         };
 
-        private static readonly Color[] SymmetryColors = { Color.FromRgb(0x3F, 0xB9, 0x50), Color.FromRgb(0xE5, 0x53, 0x4B) };
+        private static readonly Color[] SymmetryColors = { Color.FromRgb(0x3F, 0xB9, 0x50), Color.FromRgb(0xE5, 0x53, 0x4B) };   // [palette] an analysis colour map
 
         private void OnAnalysis(object sender, RoutedEventArgs e)
         {

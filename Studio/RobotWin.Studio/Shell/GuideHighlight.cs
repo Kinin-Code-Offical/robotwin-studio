@@ -17,7 +17,7 @@ namespace RobotWin.Studio.Shell
         private GuideHighlight(UIElement element) : base(element)
         {
             IsHitTestVisible = false;
-            var brush = new SolidColorBrush(Color.FromRgb(0xF0, 0x8A, 0x3C));
+            var brush = new SolidColorBrush(Color.FromRgb(0xF0, 0x8A, 0x3C));   // [palette] the guide's outline: one colour that stands out on every theme's accent
             _pen = new Pen(brush, 2.5);
             var pulse = new DoubleAnimation(1, 0.25, TimeSpan.FromMilliseconds(650)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever };
             BeginAnimation(OpacityProperty, pulse);

@@ -107,14 +107,14 @@ namespace RobotWin.Studio.Libraries
             if (url.Success)
             {
                 if (gradients.TryGetValue(url.Groups[1].Value, out color)) return true;
-                color = Color.FromRgb(0x80, 0x80, 0x80);
+                color = Color.FromRgb(0x80, 0x80, 0x80);   // [palette] an SVG's own colour (a fill it names or cannot be read)
                 return true;
             }
 
             var rgb = Regex.Match(text, @"rgb\(\s*(\d+)%?\s*,\s*(\d+)%?\s*,\s*(\d+)%?\s*\)");
             if (rgb.Success)
             {
-                color = Color.FromRgb((byte)Math.Min(255, int.Parse(rgb.Groups[1].Value, CultureInfo.InvariantCulture)), (byte)Math.Min(255, int.Parse(rgb.Groups[2].Value, CultureInfo.InvariantCulture)), (byte)Math.Min(255, int.Parse(rgb.Groups[3].Value, CultureInfo.InvariantCulture)));
+                color = Color.FromRgb((byte)Math.Min(255, int.Parse(rgb.Groups[1].Value, CultureInfo.InvariantCulture)), (byte)Math.Min(255, int.Parse(rgb.Groups[2].Value, CultureInfo.InvariantCulture)), (byte)Math.Min(255, int.Parse(rgb.Groups[3].Value, CultureInfo.InvariantCulture)));   // [palette] an SVG's own colour (a fill it names or cannot be read)
                 return true;
             }
 

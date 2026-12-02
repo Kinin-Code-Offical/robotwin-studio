@@ -209,7 +209,7 @@ namespace RobotWin.Studio.Libraries
 
             dc.Pop();
             // Pad numbers next to the pin tips (what the PCB will connect).
-            var ink = new SolidColorBrush(Color.FromRgb(0x9A, 0xA0, 0xA6));
+            var ink = new SolidColorBrush(Color.FromRgb(0x9A, 0xA0, 0xA6));   // [palette] a symbol preview's pad numbers, drawn as the symbol canvas draws them
             foreach (var pin in def.Pins)
             {
                 var pt = new Point(origin.X + pin.X * scale, origin.Y + pin.Y * scale);

@@ -227,7 +227,7 @@ namespace RobotWin.Studio.Pages
             Margin = new Thickness(6),
             HorizontalAlignment = h,
             VerticalAlignment = v,
-            Child = new TextBlock { Text = text, Foreground = Brushes.White, FontSize = 10.5, FontWeight = FontWeights.SemiBold }
+            Child = new TextBlock { Text = text, Foreground = Brushes.White, FontSize = 10.5, FontWeight = FontWeights.SemiBold }   // [palette] a chip on a picture: white on its dark plate in every theme, sized to the thumbnail
         };
 
         /// <summary>

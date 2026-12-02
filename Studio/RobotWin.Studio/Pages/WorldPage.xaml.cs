@@ -1739,7 +1739,7 @@ namespace RobotWin.Studio.Pages
                 }
                 catch (FormatException)
                 {
-                    dot.Fill = Brushes.Orange;
+                    dot.Fill = Brushes.Orange;   // [palette] a cable's insulation when its colour cannot be read
                 }
 
                 var line = new StackPanel { Orientation = Orientation.Horizontal };
@@ -2400,7 +2400,7 @@ namespace RobotWin.Studio.Pages
         private void ShowMode(WorldDocument? world)
         {
             bool montaj = world?.IsAssembly == true;
-            var accent = montaj ? Color.FromRgb(0xF0, 0x8A, 0x3C) : Color.FromRgb(0x2F, 0xC2, 0xB0);
+            var accent = montaj ? Shell.StageColors.Assembly : Shell.StageColors.World;   // [d14-1]
             var ink = Shell.Themes.Readable(accent, "Base");   // [theme] teal and orange read 1.9–2.2:1 on the light themes
             ModeIcon.Data = (Geometry)FindResource(montaj ? "I.Assembly" : "I.World");
             ModeIcon.Foreground = new SolidColorBrush(ink);

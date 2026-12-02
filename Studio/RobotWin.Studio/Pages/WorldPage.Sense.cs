@@ -273,7 +273,7 @@ namespace RobotWin.Studio.Pages
                     _channels.Children.Clear();
                     for (int i = 0; i < line.Channels.Length; i++)
                     {
-                        var g = new Grid { Width = 26, Height = 46, Margin = new Thickness(0, 0, 4, 0), Background = new SolidColorBrush(Color.FromRgb(0x1A, 0x1A, 0x1D)) };
+                        var g = new Grid { Width = 26, Height = 46, Margin = new Thickness(0, 0, 4, 0), Background = new SolidColorBrush(Color.FromRgb(0x1A, 0x1A, 0x1D)) };   // [palette] a sensor's own picture (camera, LiDAR, line sensor), as the sensor sees it
                         g.Children.Add(new Border { VerticalAlignment = VerticalAlignment.Bottom, Height = 0 });
                         g.Children.Add(new System.Windows.Shapes.Ellipse { Width = 8, Height = 8, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 3, 0, 0) });
                         _channels.Children.Add(g);
@@ -288,9 +288,9 @@ namespace RobotWin.Studio.Pages
                     double s = Math.Max(0, Math.Min(1, ch.Signal));
                     bar.Height = 4 + 40 * s;
                     byte v = (byte)(0x30 + 0xC0 * s);
-                    bar.Background = new SolidColorBrush(Color.FromRgb(v, v, v));
+                    bar.Background = new SolidColorBrush(Color.FromRgb(v, v, v));   // [palette] a sensor's own picture (camera, LiDAR, line sensor), as the sensor sees it
                     ((System.Windows.Shapes.Ellipse)g.Children[1]).Fill = ch.DigitalLow == null ? Brushes.Transparent
-                        : ch.DigitalLow == true ? new SolidColorBrush(Color.FromRgb(0x3C, 0xD0, 0x64)) : new SolidColorBrush(Color.FromRgb(0xF2, 0xA3, 0x3B));
+                        : ch.DigitalLow == true ? new SolidColorBrush(Color.FromRgb(0x3C, 0xD0, 0x64)) : new SolidColorBrush(Color.FromRgb(0xF2, 0xA3, 0x3B));   // [palette] a sensor's own picture (camera, LiDAR, line sensor), as the sensor sees it
                 }
             }
 
@@ -303,11 +303,11 @@ namespace RobotWin.Studio.Pages
                 double k = size / 2 / max;
                 using (var dc = dg.Open())
                 {
-                    dc.DrawRectangle(new SolidColorBrush(Color.FromRgb(0x10, 0x10, 0x12)), null, new Rect(0, 0, size, size));
-                    var ring = new Pen(new SolidColorBrush(Color.FromRgb(0x2A, 0x2A, 0x30)), 1);
+                    dc.DrawRectangle(new SolidColorBrush(Color.FromRgb(0x10, 0x10, 0x12)), null, new Rect(0, 0, size, size));   // [palette] a sensor's own picture (camera, LiDAR, line sensor), as the sensor sees it
+                    var ring = new Pen(new SolidColorBrush(Color.FromRgb(0x2A, 0x2A, 0x30)), 1);   // [palette] a sensor's own picture (camera, LiDAR, line sensor), as the sensor sees it
                     for (int m = 1; m <= (int)max; m++) dc.DrawEllipse(null, ring, new Point(size / 2, size / 2), m * k, m * k);
                     dc.DrawLine(ring, new Point(size / 2, size / 2), new Point(size / 2, 4));
-                    var dot = new SolidColorBrush(Color.FromRgb(0xE5, 0x48, 0x4D));
+                    var dot = new SolidColorBrush(Color.FromRgb(0xE5, 0x48, 0x4D));   // [palette] a sensor's own picture (camera, LiDAR, line sensor), as the sensor sees it
                     var s = lidar.Scan;
                     for (int i = 0; i < s.Ranges.Length; i++)
                     {
@@ -319,7 +319,7 @@ namespace RobotWin.Studio.Pages
                         dc.DrawRectangle(dot, null, new Rect(x - 1, y - 1, 2, 2));
                     }
 
-                    dc.DrawEllipse(Brushes.White, null, new Point(size / 2, size / 2), 2.5, 2.5);
+                    dc.DrawEllipse(Brushes.White, null, new Point(size / 2, size / 2), 2.5, 2.5);   // [palette] a sensor's own picture (camera, LiDAR, line sensor), as the sensor sees it
                 }
 
                 dg.Freeze();
@@ -332,8 +332,8 @@ namespace RobotWin.Studio.Pages
         {
             var image = new Image { Stretch = Stretch.Uniform };
             RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.NearestNeighbor);
-            var info = new TextBlock { Margin = new Thickness(8, 4, 8, 6), Foreground = Brushes.White, FontSize = 12 };
-            var dock = new DockPanel { Background = new SolidColorBrush(Color.FromRgb(0x0B, 0x0B, 0x0D)) };
+            var info = new TextBlock { Margin = new Thickness(8, 4, 8, 6), Foreground = Brushes.White, FontSize = 12 };   // [palette] a sensor's own picture (camera, LiDAR, line sensor), as the sensor sees it
+            var dock = new DockPanel { Background = new SolidColorBrush(Color.FromRgb(0x0B, 0x0B, 0x0D)) };   // [palette] a sensor's own picture (camera, LiDAR, line sensor), as the sensor sees it
             DockPanel.SetDock(info, Dock.Bottom);
             dock.Children.Add(info);
             dock.Children.Add(image);

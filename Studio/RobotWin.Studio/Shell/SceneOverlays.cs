@@ -224,7 +224,7 @@ namespace RobotWin.Studio.Shell
             var face = new StackPanel { Orientation = Orientation.Horizontal };
             if (IconData != null) face.Children.Add(new Theme.Icon { Data = IconData, Size = 14 });
             else face.Children.Add(new TextBlock { Text = Lang.T(Title).Substring(0, Math.Min(2, Lang.T(Title).Length)), FontWeight = FontWeights.SemiBold });
-            face.Children.Add(new TextBlock { Text = " ▾", FontSize = 10, VerticalAlignment = VerticalAlignment.Center });
+            face.Children.Add(new TextBlock { Text = " ▾", FontSize = 10, VerticalAlignment = VerticalAlignment.Center });   // [palette] a drop arrow glyph
             var b = new Button { Content = face, Padding = new Thickness(6, 2, 6, 2), MinHeight = 0, ToolTip = Lang.T(Title) };
             b.SetResourceReference(StyleProperty, "Btn.Ghost");
             b.Click += (_, _) =>

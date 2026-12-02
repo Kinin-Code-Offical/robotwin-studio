@@ -5,7 +5,8 @@ Shell/Themes.cs) and its text sizes from the type scale (T.Caption 12, T.Body 13
 T.Hero 30). This lists what bypasses them in the pages, the shell and the editors' panels: colour literals in XAML
 ("#RRGGBB" on a Foreground / Background / BorderBrush / Fill / Stroke), Color.FromRgb / FromArgb and Brushes.<Name>
 in C# outside the drawing code, and FontSize values off the scale. Drawing code (canvases, 3D, symbols, plots) draws
-technical colours on purpose and is left out.
+technical colours on purpose and is left out, and so is a line marked "[palette]" with why (a data colour map, a
+sensor's picture, a chip on a photo, a print), and Shell/StageColors.cs, the editors' own colours in one place.
 
     python tools/scripts/token_scan.py              # the counts per file and the total
     python tools/scripts/token_scan.py --list       # every place
@@ -28,7 +29,8 @@ DRAWING = ('Editor' + os.sep + 'SchematicCanvas', 'Editor' + os.sep + 'Symbol', 
            'Models3D' + os.sep, 'Assembly3D' + os.sep, 'Modeling' + os.sep, 'Simulation' + os.sep + 'Scope', 'Firmware' + os.sep + 'Timeline',
            'Analysis' + os.sep, 'Theme' + os.sep, 'Shell' + os.sep + 'Themes.cs', 'Shell' + os.sep + 'ContrastAudit', 'Shell' + os.sep + 'ViewCube.cs', 'Shell' + os.sep + 'StartupSplash',
            'Simulation' + os.sep + 'MultimeterView', 'Simulation' + os.sep + 'HistogramView', 'Input' + os.sep + 'VirtualGamepad', 'Branding' + os.sep,
-           'Editor' + os.sep + 'SchematicEffects', 'Editor' + os.sep + 'CodeEditor', 'Shell' + os.sep + 'FileAssociations', 'Shell' + os.sep + 'FlowRail')
+           'Editor' + os.sep + 'SchematicEffects', 'Editor' + os.sep + 'CodeEditor', 'Shell' + os.sep + 'FileAssociations', 'Shell' + os.sep + 'FlowRail',
+           'Shell' + os.sep + 'StageColors.cs')
 
 XAML_COLOR = re.compile(r'(Foreground|Background|BorderBrush|Fill|Stroke)="#[0-9A-Fa-f]{6,8}"')
 XAML_SIZE = re.compile(r'FontSize="([0-9.]+)"')
@@ -57,7 +59,7 @@ def scan():
                 hits += [(n, 'renk', m.group(0)) for m in XAML_COLOR.finditer(line)]
                 hits += [(n, 'boyut', m.group(0)) for m in XAML_SIZE.finditer(line) if m.group(1) not in SCALE]
             else:
-                if line.strip().startswith('//'):
+                if line.strip().startswith('//') or '[palette]' in line:
                     continue
                 hits += [(n, 'renk', m.group(0)) for m in CS_COLOR.finditer(line)]
                 hits += [(n, 'boyut', m.group(0)) for m in CS_SIZE.finditer(line) if m.group(1) not in SCALE]

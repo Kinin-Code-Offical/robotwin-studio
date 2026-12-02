@@ -316,7 +316,7 @@ namespace RobotWin.Studio.Pages
                 grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(26) });
                 grid.ColumnDefinitions.Add(new ColumnDefinition());
                 var c = l.ColorArgb;
-                var swatch = new Border { Width = 18, Height = 18, CornerRadius = new CornerRadius(4), VerticalAlignment = VerticalAlignment.Center, Background = new SolidColorBrush(Color.FromRgb((byte)(c >> 16), (byte)(c >> 8), (byte)c)), BorderBrush = on ? (Brush)FindResource("B.Accent") : (Brush)FindResource("B.Border"), BorderThickness = new Thickness(on ? 2 : 1) };
+                var swatch = new Border { Width = 18, Height = 18, CornerRadius = new CornerRadius(4), VerticalAlignment = VerticalAlignment.Center, Background = new SolidColorBrush(Color.FromRgb((byte)(c >> 16), (byte)(c >> 8), (byte)c)), BorderBrush = on ? (Brush)FindResource("B.Accent") : (Brush)FindResource("B.Border"), BorderThickness = new Thickness(on ? 2 : 1) };   // [palette] a terrain layer's own colour
                 grid.Children.Add(swatch);
                 var sp = new StackPanel();
                 Grid.SetColumn(sp, 1);

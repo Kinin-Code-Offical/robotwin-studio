@@ -275,15 +275,16 @@ namespace RobotWin.Studio.Pages
                 row.Children.Add(hit);
             }
 
-            var (glyph, color) = kind switch
+            // [d14-1] a kind in its editor's colour (Shell/StageColors.cs); a cable in the theme's muted ink
+            var (glyph, brush) = kind switch
             {
-                Kind.Board => ("I.Pcb", Color.FromRgb(0x4C, 0xC0, 0x7E)),
-                Kind.Part => ("I.Chip", Color.FromRgb(0x5B, 0x8D, 0xFF)),
-                Kind.Model => ("I.Cube", Color.FromRgb(0xF0, 0x8A, 0x3C)),
-                Kind.Cable => ("I.Cable", Color.FromRgb(0xA0, 0xA0, 0xA8)),
-                _ => ("I.Cube", Color.FromRgb(0xA7, 0x7B, 0xFF))
+                Kind.Board => ("I.Pcb", (Brush)new SolidColorBrush(Shell.StageColors.Pcb)),
+                Kind.Part => ("I.Chip", new SolidColorBrush(Shell.StageColors.Schematic)),
+                Kind.Model => ("I.Cube", new SolidColorBrush(Shell.StageColors.Assembly)),
+                Kind.Cable => ("I.Cable", (Brush)FindResource("B.TextMuted")),
+                _ => ("I.Cube", new SolidColorBrush(Shell.StageColors.Code))
             };
-            var icon = new Theme.Icon { Data = (Geometry)FindResource(glyph), Size = 14, Foreground = new SolidColorBrush(color), VerticalAlignment = VerticalAlignment.Center };
+            var icon = new Theme.Icon { Data = (Geometry)FindResource(glyph), Size = 14, Foreground = brush, VerticalAlignment = VerticalAlignment.Center };
             Grid.SetColumn(icon, 2);
             row.Children.Add(icon);
 

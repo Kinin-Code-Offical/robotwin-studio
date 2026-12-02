@@ -179,7 +179,7 @@ namespace RobotWin.Studio.Shell
     /// </summary>
     public sealed class PerfOverlay : Border
     {
-        private readonly TextBlock _text = new TextBlock { FontFamily = new FontFamily("Cascadia Mono, Consolas"), FontSize = 12, Foreground = Brushes.White, LineHeight = 15 };
+        private readonly TextBlock _text = new TextBlock { FontFamily = new FontFamily("Cascadia Mono, Consolas"), FontSize = 12, Foreground = Brushes.White, LineHeight = 15 };   // [palette] the frame-time overlay: a dark plate over the 3D view in every theme
         private readonly SolverCosts _solvers = new SolverCosts();
         private readonly Process _process = Process.GetCurrentProcess();
 
@@ -216,8 +216,8 @@ namespace RobotWin.Studio.Shell
 
         public PerfOverlay()
         {
-            Background = new SolidColorBrush(Color.FromArgb(0xD8, 0x14, 0x14, 0x16));
-            BorderBrush = new SolidColorBrush(Color.FromRgb(0x32, 0x32, 0x37));
+            Background = new SolidColorBrush(Color.FromArgb(0xD8, 0x14, 0x14, 0x16));   // [palette] the frame-time overlay: a dark plate over the 3D view in every theme
+            BorderBrush = new SolidColorBrush(Color.FromRgb(0x32, 0x32, 0x37));   // [palette] the frame-time overlay: a dark plate over the 3D view in every theme
             BorderThickness = new Thickness(1);
             CornerRadius = new CornerRadius(6);
             Padding = new Thickness(10, 6, 10, 7);
@@ -239,7 +239,7 @@ namespace RobotWin.Studio.Shell
                 foreach (var (name, avg, peak) in Perf.Sections.Take(8)) sb.AppendLine($"{Lang.T(name),-22}{avg,7:0.00} ms  {worst} {peak,5:0.0}");
                 Solvers(sb);
                 _text.Text = sb.ToString().TrimEnd();
-                _text.Foreground = Perf.Fps >= 55 ? new SolidColorBrush(Color.FromRgb(0xC8, 0xF0, 0xD8)) : Perf.Fps >= 30 ? new SolidColorBrush(Color.FromRgb(0xF0, 0xDC, 0xA8)) : new SolidColorBrush(Color.FromRgb(0xF4, 0xB8, 0xB8));
+                _text.Foreground = Perf.Fps >= 55 ? new SolidColorBrush(Color.FromRgb(0xC8, 0xF0, 0xD8)) : Perf.Fps >= 30 ? new SolidColorBrush(Color.FromRgb(0xF0, 0xDC, 0xA8)) : new SolidColorBrush(Color.FromRgb(0xF4, 0xB8, 0xB8));   // [palette] the frame-time overlay: a dark plate over the 3D view in every theme
             };
         }
     }
