@@ -24,7 +24,7 @@
 | --- | --- |
 | `App.xaml(.cs)` | Startup, Turkish culture, crash log, command-line modes (`--selftest`, `--snapshot`, `--gallery`, `--export-logo`, file-type registration) |
 | `MainWindow.xaml(.cs)`, `MainWindow.Menu.cs`, `MainWindow.Tabs.cs` | Window chrome, menu bar (Dosya, Düzen, Görünüm, Simülasyon, Pencere, Yardım), shortcuts, document tabs, split view, detach, focus mode, full screen |
-| `Shell/` | `ModeBar` (the editors in the title bar), `ProjectExplorer` (the left panel), `CommandPalette` (Ctrl+K), `Workspace` (open documents, save/load, autosave), `AppSettings`, `FileAssociations`, `UserLibrary`, `WindowBehavior`, dialogs |
+| `Shell/` | `ProjectExplorer` (the left panel, the one way round a project), `ProjectActions` (new, rename, duplicate, import, delete), `NewProjectWindow` and `TemplateCovers` (projects from templates, their 3D covers), `HoverPreview` (the shared hover card), `CardWindow` (the dialogs' card), `ModeBar` (Library and Help in the title bar), `CommandPalette` (Ctrl+K), `Workspace` (open documents, save/load, autosave), `AppSettings`, `FileAssociations`, `UserLibrary`, `WindowBehavior`, dialogs |
 | `Pages/` | `HomePage`, `SchematicPage`, `PcbPage`, `CodePage`, `ModelPage`, `WorldPage` (+ `.SceneTree`, `.Radio`, `.Gas`, `.Collision`, `.Thermal` …), `LibraryPage`, `SettingsPage` |
 | `Editor/` | Schematic canvas (editing, input, menus, shortcuts, export), symbol rendering, code editor, display renderer |
 | `Simulation/` | `SimulationSession` (real-time circuit loop), oscilloscope, multimeter, histogram views |

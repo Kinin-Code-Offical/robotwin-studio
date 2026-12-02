@@ -17,7 +17,7 @@ The dark theme's text colours meet WCAG 2.1 AA (4.5:1) on every surface they are
 | Disabled | `#5C5C63` | 2.9:1 | 2.7:1 | 2.6:1 |
 
 Disabled controls are intentionally dimmer (WCAG exempts inactive components). No UI text is
-smaller than 12 px, and inspector labels wrap instead of being cut off.
+smaller than 11.5 px (the type scale's caption; at the system's own scale it grows with it), and labels in Properties wrap instead of being cut off.
 
 ### Keyboard
 

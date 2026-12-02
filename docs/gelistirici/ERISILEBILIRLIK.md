@@ -15,7 +15,7 @@ Koyu temanın yazı renkleri kullanıldıkları her yüzeyde WCAG 2.1 AA'yı (4,
 | Soluk (açıklamalar, ipuçları) | `#8E8E97` | 5,9:1 | 5,6:1 | 5,2:1 |
 | Devre dışı | `#5C5C63` | 2,9:1 | 2,7:1 | 2,6:1 |
 
-Devre dışı denetimler bilerek daha soluktur (WCAG etkin olmayan bileşenleri kapsam dışı tutar). Hiçbir arayüz yazısı 12 pikselden küçük değildir; denetçi etiketleri kesilmek yerine alt satıra kayar.
+Devre dışı denetimler bilerek daha soluktur (WCAG etkin olmayan bileşenleri kapsam dışı tutar). Hiçbir arayüz yazısı 11,5 pikselden küçük değildir (yazı ölçeğinin açıklama boyu; sistemin ölçeğiyle büyür); Özellikler'deki etiketler kesilmek yerine alt satıra kayar.
 
 ### Klavye
 
