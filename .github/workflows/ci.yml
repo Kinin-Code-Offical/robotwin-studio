@@ -36,6 +36,39 @@ jobs:
       - name: Python client tests (they start the headless tool)
         run: python3 -m unittest discover -s python/tests -v
 
+  # [d18-2] Against a real ROS 2: Jazzy's rosbridge_server and a node on simulated time (tools/ros/sim_time_probe.py) in the
+  # official ROS image; the world's /clock goes into the ROS graph and the node's time follows it (RealRosTests).
+  ros2:
+    name: Real ROS 2 (rosbridge, use_sim_time)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+
+      - name: ROS 2 Jazzy with rosbridge and a node on sim time
+        run: |
+          docker run -d --name ros --network host -v "$PWD/tools/ros:/probe:ro" ros:jazzy-ros-base bash -c             "apt-get update -qq && apt-get install -y -qq ros-jazzy-rosbridge-server > /dev/null && . /opt/ros/jazzy/setup.sh &&              (ros2 launch rosbridge_server rosbridge_websocket_launch.xml &) && python3 /probe/sim_time_probe.py --ros-args -p use_sim_time:=true"
+          for i in $(seq 1 150); do (echo > /dev/tcp/127.0.0.1/9090) 2>/dev/null && break; sleep 2; done
+          docker logs ros | tail -5
+
+      - name: Build the core's tests
+        run: dotnet build CoreSim/tests/RobotTwin.CoreSim.Tests/RobotTwin.CoreSim.Tests.csproj -c Release
+
+      - name: The world's clock in a real ROS 2 graph
+        env:
+          ROBOTWIN_ROSBRIDGE: ws://127.0.0.1:9090
+        run: dotnet test CoreSim/tests/RobotTwin.CoreSim.Tests/RobotTwin.CoreSim.Tests.csproj -c Release --no-build --filter "FullyQualifiedName~RealRosTests" --logger "console;verbosity=detailed"
+
+      - name: What ROS saw
+        if: always()
+        run: docker logs ros | tail -40
+
   # [d17-7] The headless tool's container image (Dockerfile) builds and runs: a batch run of the car, and the API answering
   # a client outside the container with the token from its ready line.
   docker:
