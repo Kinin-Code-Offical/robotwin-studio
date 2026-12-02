@@ -74,6 +74,7 @@ Her özellik üç durumdan birindedir. **Doğrulandı:** sonucu bilinen probleml
 | 1 / 10 / 100 g, 30° ahşap eğimde kayma ivmesi / teori | 1 | 1,0000 / 0,9993 / 1,0000 | — | en çok −0,07 % | ±2 % |
 | 1 / 10 / 100 g, çelik bloğun betonda durma yolu / teori (1,5·√k m/s'den) | 1 | 0,9985 / 0,9987 / 0,9985 | — | en çok −0,15 % | ±2 % |
 | 20° cam rampada çelik blok: kuruyken 0,3 s'de ne kadar kayıyor; ıslakken 0,3 s'de ne kadar kayıyor (μk 0,40 × 0,49, ½·g·(sin θ − μk·cos θ)·t²); kuruyunca 2 s sonra hızı | 0; 69,70 mm; 0 | 0,040 mm; 67,67 mm; 0,000 mm/s | −2,03 mm | −%2,9 (5 mm/s yapışma hızının altındaki ilk 8 ms'si ıslak statik sürtünmede) | 1 mm; −4 / 0 %; 1 mm/s |
+| Yapış-kay: ahşap üstünde 1 kg'lık ahşap blok (μs 0,50, μk 0,30) 50 N/m'lik yayla 10 mm/s'de sürükleniyor, 25 s: koptuğu andaki yay kuvveti (μs·m·g); bir kaymada yay kuvvetinin düşüşü (2(μs − μk)·m·g); her döngü aynı | 4,905 N; 3,924 N | 4,931 N; 3,982 N, iki döngüde de | +0,026 N; +0,058 N | +%0,5; +%1,5 | −1 / +%2; ±%3 |
 | 1 / 10 / 100 g, beş ahşap küplü yığın, 1 s: kayma; küplerin birbirine basması | 0 | 0,005 / 0,004 / 0,005 mm; 0,027 / 0,028 / 0,028 mm | — | — | 1 mm; 0,05 mm |
 | 1 / 10 / 100 g, 30 cm çubuk sarkaç (5°): periyot; menteşenin açılması | 897,69 / 283,88 / 89,769 ms; 0 | 897,67 / 283,78 / 89,769 ms; 4,4 / 4,6 / 4,6 µm | — | en çok −0,03 % | ±1 %; 6 µm |
 | 1 / 10 g, kendi ağırlığıyla eğilen 300 × 25 × 2 mm çelik cetvel: kök gerilmesi; uç sarkması | 10,40 / 103,96 MPa; 1,170 / 11,696 mm | 10,37 / 103,64 MPa; 1,164 / 11,626 mm | — | −0,3 %; −0,6 % | ±3 % |

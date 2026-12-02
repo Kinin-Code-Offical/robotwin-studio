@@ -621,7 +621,11 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>Approach speeds below this do not bounce (m/s).</summary>
         public double RestitutionThreshold { get; set; } = 0.1;
 
-        /// <summary>Tangential speeds below this use static friction (m/s).</summary>
+        /// <summary>
+        /// The Stribeck speed (m/s): friction falls from static to kinetic as the surfaces slide past each other,
+        /// μ = μk + (μs − μk)·e^(−(v/v_s)²) (velocity weakening, as measured on dry contacts; Armstrong-Hélouvry 1994): whole
+        /// static friction at rest, nearly kinetic by twice this.
+        /// </summary>
         public double StickVelocity { get; set; } = 0.005;
 
         /// <summary>
@@ -1834,7 +1838,9 @@ namespace RobotTwin.CoreSim.Mechanics
             // [phys] Sticking or sliding is the motion at the start of the substep. What this substep's forces add (gravity
             // down a slope, a push) is what static friction is there to cancel, so it must not decide it: judged after
             // them, a box a slope holds slipped as soon as the step was long enough for gravity to add StickVelocity.
-            c.Mu = (dv0 - n * dv0.Dot(n)).Length < StickVelocity ? props.StaticFriction : props.KineticFriction;
+            // [d2-8] The Stribeck curve from the static to the kinetic as it slides (it switched at the stick speed).
+            double slide = (dv0 - n * dv0.Dot(n)).Length / Math.Max(StickVelocity, 1e-12);
+            c.Mu = props.KineticFriction + (props.StaticFriction - props.KineticFriction) * Math.Exp(-slide * slide);
             c.Wet = props.WetFactor;   // [f-islak-surtunme]
             c.E = props.Restitution;
             c.Vn0 = vn;
