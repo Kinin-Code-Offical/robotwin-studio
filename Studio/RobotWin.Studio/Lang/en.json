@@ -10541,7 +10541,9 @@
   "Üretime hazır mı?": "Ready for fabrication?",
   "Kurallar, bağlantılar, dolgular, DFM, delikler, Gerber karşılaştırması, BOM ve dizgi tek listede": "Rules, connections, zones, DFM, holes, the Gerber comparison, BOM and placement in one list",
   "Katman çizimi (PDF / SVG)…": "Layer plot (PDF / SVG)…",
-  "Her katman 1:1: yazdırmak, toner transferi, belgeye eklemek için": "Each layer 1:1: to print, for toner transfer, to put in a document"
+  "Her katman 1:1: yazdırmak, toner transferi, belgeye eklemek için": "Each layer 1:1: to print, for toner transfer, to put in a document",
+  "Devre boştan başlasın (açılış geçici rejimi)": "Start the circuit at rest (the power-up transient)",
+  "Açıkken koşu kondansatörler boş, bobinler akımsız başlar ve kaynaklar t = 0'da açılır: bir RC'nin dolması, açılış akımı ve gerilimin oturması görünür. Kapalıyken devre DC çalışma noktasından, oturmuş olarak başlar.": "On: a run starts with its capacitors empty and its inductors without current, its supplies switching on at t = 0: an RC charging, the inrush and the voltage settling show. Off: the circuit starts settled, from its DC operating point."
  },
  "patterns": {
   "'{…}' çalışma alanı silindi": "Workspace '{0}' deleted",
