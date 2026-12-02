@@ -10630,7 +10630,8 @@
   "kablo çekişi": "cable pull",
   "buharın duyulur ısısı": "vapour's sensible heat",
   "Akışkan": "Fluid",
-  "Esneklik": "Elastic"
+  "Esneklik": "Elastic",
+  "ortam": "environment"
  },
  "patterns": {
   "'{…}' çalışma alanı silindi": "Workspace '{0}' deleted",

@@ -82,7 +82,7 @@ Son dördü burada depo tutmaz (kendi modelleri tutar). İlk dördünden birinin
 | motorun, servonun ve step motorun mili | Elektrik → Mekanik |
 | öteki eklemlerin sürücüleri, uç durakları, çözücünün katı eklemleri tutuşu | Oda ↔ Mekanik |
 | eklem yayları, esnek gövdeler, çeken kablolar | Esneklik ↔ Mekanik |
-| havanın sürüklemesi ve kaldırması, kanatlar, pervaneler, paraşütler; yürüyen bant; betikler ve sabit kuvvetler | Oda ↔ Mekanik |
+| havanın sürüklemesi ve kaldırması, kanatlar, pervaneler, paraşütler; odanın rüzgârı, kaldırma kuvveti ve dönme sürüklemesi; yürüyen bant; betikler ve sabit kuvvetler | Oda ↔ Mekanik |
 | gaz itkisi ve giden yakıt, silindirler, sıvıların itişi | Akışkan ↔ Mekanik |
 | eklem ve yatak sürtünmesi; temasların sürtünmesi, yuvarlanma direnci ve çarpmaları (zeminin payı odaya) | Mekanik → Isıl (→ Oda) |
 | sıcak gaz, jetler, çiy | Oda → Isıl |
@@ -96,7 +96,7 @@ Son dördü burada depo tutmaz (kendi modelleri tutar). İlk dördünden birinin
 - betonda 3 m/s ile kayıp duran 1 kg çelik kutu: gövdelerden 4,484 J çıkıyor, açık 0,016 J;
 - 20 s soğuyan 120 °C çelik blok: odaya 118,70 J, açık yok;
 - bir dakika 10 Ω direnç besleyen dört AA pil: devreye 212,50 J; dirence 185,33 J, pillerin kendi direncine 24,84 J, kablolara 2,33 J; açık 0,008 J (%0,004);
-- bütün örnek dünyalar 10 s: her hesabın açığı taşınan enerjinin %1'inden az (sakin bir dünyada 10 mJ). Biri açık kalıyor: su roketi burnunun üstüne iniyor, 19,7 J hareket gidiyor ve çarpmanın ısısı bunun 11,1 J'ünü yazıyor; temas çözücüsü 8,6 J fazlasını alıyor (%1,05).
+- bütün örnek dünyalar 10 s: her hesabın açığı taşınan enerjinin %1'inden az (sakin bir dünyada 10 mJ). Biri açık kalıyor: su roketi burnunun üstüne iniyor, 19,7 J hareket gidiyor ve çarpmanın ısısı bunun 11,1 J'ünü yazıyor; temas çözücüsü 8,6 J fazlasını alıyor (%1,05). Hızlı ve eğik bir çarpmada çarpma ısısı kayıyor: 20° yatık PET silindir 16 ve 25 m/s'de yitirdiği hareketten %6 fazla ısı yazıyor (dik düşünce ya da 8 m/s'nin altında %1 içinde).
 
 Defterin bulduğu, artık düzeltilmiş olanlar: bir beslemenin gücü kendi parçasında ısı sayılıyordu (kartın USB beslemesi kartı kartın çektiği her şeyle ısıtıyordu, bir Arduino'da 0,28 W; tezgâh beslemesi verdiği her şeyle); ESP32'nin kendi 0,26 W'ı ve WS2812'nin çektiği hiçbir şeyi ısıtmıyordu; step sürücüsü sargıya beslemeden çektiğinden fazlasını veriyordu, anahtarlarının R_on·i²'si (0,7 A'de tutarken 0,55 W) yoktan geliyordu, onun ve motorunun kayıpları hiçbir şeyi ısıtmıyordu; doğrusal regülatör boştaki akımını V_in·I_q diye bildiriyor, devre V_in²·I_q/12 V çekiyordu; tutan bir servo çektiğinin %85'ini ısıya, kalanını hiçbir şeye çeviriyordu; yatağın ısısı sürtünmesi × ısı adımının sonundaki hızdı, artık eklemin bütün sürtünmesi, çözücünün adım boyunca aldığı kadar; yuvarlanma direnci ve dönme sürtünmesi hareketi alıp hiçbir şeyi ısıtmıyordu; sıvının başlangıçtaki ısısı ilk ısı adımına kadar kaçıyordu, ondan ayrılan buhar sıcaklığını yazılmadan götürüyordu.
 

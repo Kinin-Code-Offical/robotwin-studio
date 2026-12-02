@@ -691,7 +691,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 TakeForces("makineler", EnergyAccount.Fluid);
                 long t1 = Lap(ref Times.Drives, t0);
                 Sdk?.BeforeStep(Step, sim);   // [sdk]
-                TakeForces("betik", EnergyAccount.Room);
+                TakeForces("ortam", EnergyAccount.Room);   // the room's wind, buoyancy and spin drag, fields, behaviours
                 t1 = Lap(ref Times.Scripts, t1);
                 ReleaseLaunches();   // [uav] hand launch after a hold
                 TakeForces("fırlatma", EnergyAccount.Room);
