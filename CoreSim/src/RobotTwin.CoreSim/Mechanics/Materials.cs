@@ -73,7 +73,10 @@ namespace RobotTwin.CoreSim.Mechanics
     /// Material table. Values are typical dry-surface engineering figures (friction tables such
     /// as the Engineering ToolBox / Marks' handbook, rolling resistance of small rubber and hard
     /// wheels); pairs that are measured are listed explicitly, other pairs fall back to
-    /// μ = √(μa·μb), e = max(ea, eb), C_rr = max, stiffness in series.
+    /// μ = √(μa·μb), C_rr = max, stiffness in series. [restitution] A material's e is its coefficient of restitution on a
+    /// rigid flat; a pair gives back the energy each side does, in proportion to the share of the impact it takes up (its
+    /// compliance, the two in series): e² = (e_a²/k_a + e_b²/k_b)/(1/k_a + 1/k_b). Rubber bounces as rubber on anything
+    /// hard, steel on concrete nearer the concrete's.
     /// </summary>
     public static class Materials
     {
@@ -86,7 +89,8 @@ namespace RobotTwin.CoreSim.Mechanics
         static Materials()
         {
             //   name        μs    μk    e     Crr     k(N/m)  yield(Pa) ρ(kg/m³)
-            M("rubber", 1.00, 0.80, 0.60, 0.012, 3e4, 15e6, 1100, "kauçuk", "lastik", "tyre", "tire");
+            // [restitution] a solid rubber ball comes back at 0.75–0.85 from a hard floor (0.60 bounced it to 28 % of its drop)
+            M("rubber", 1.00, 0.80, 0.80, 0.012, 3e4, 15e6, 1100, "kauçuk", "lastik", "tyre", "tire");
             M("asphalt", 0.70, 0.60, 0.40, 0.010, 1e6, 3e6, 2300, "asfalt");
             M("concrete", 0.70, 0.60, 0.40, 0.010, 1e6, 3e6, 2400, "beton");
             M("wood", 0.45, 0.35, 0.45, 0.010, 3e5, 40e6, 600, "ahşap", "ahsap", "plywood", "kontrplak", "parke");
@@ -108,7 +112,8 @@ namespace RobotTwin.CoreSim.Mechanics
             M("fr4", 0.40, 0.30, 0.50, 0.008, 5e5, 300e6, 1850, "pcb");
             M("carbon", 0.40, 0.30, 0.50, 0.008, 8e5, 600e6, 1600, "karbon", "carbon fibre", "carbon fiber");
             M("aluminium", 0.61, 0.47, 0.60, 0.004, 1e6, 270e6, 2700, "aluminum", "alüminyum", "aluminyum");
-            M("steel", 0.74, 0.57, 0.60, 0.002, 2e6, 350e6, 7850, "çelik", "celik");
+            // [restitution] a hardened steel ball on a steel block comes back at 0.9–0.95 (the table-tennis ball's test block)
+            M("steel", 0.74, 0.57, 0.92, 0.002, 2e6, 350e6, 7850, "çelik", "celik");
             M("brass", 0.50, 0.40, 0.55, 0.003, 1.5e6, 200e6, 8500, "pirinç");
             M("invar", 0.74, 0.57, 0.60, 0.002, 2e6, 276e6, 8050);
             // [shared] the rest of the material list, so their contacts are theirs and not plastic's
@@ -122,33 +127,35 @@ namespace RobotTwin.CoreSim.Mechanics
             M("pp", 0.30, 0.25, 0.45, 0.010, 1.5e5, 33e6, 905, "polipropilen", "polypropylene");   // [canli-mentese] living hinges
             M("foam", 0.60, 0.50, 0.10, 0.050, 2e3, 0.3e6, 30, "köpük", "kopuk", "sünger");
 
-            // Measured / commonly quoted pairs.            μs    μk    e     Crr
-            P("rubber", "asphalt", 0.90, 0.75, 0.60, 0.012);
-            P("rubber", "concrete", 1.00, 0.80, 0.60, 0.010);
-            P("rubber", "wood", 0.75, 0.60, 0.55, 0.010);
-            P("rubber", "mdf", 0.75, 0.60, 0.55, 0.010);
-            P("rubber", "paper", 0.75, 0.62, 0.50, 0.010);
-            P("rubber", "tile", 0.70, 0.55, 0.60, 0.008);
+            // Measured / commonly quoted pairs ([restitution] e from the two sides where it is not listed).
+            const double Sides = double.NaN;
+            //                                              μs    μk    e      Crr
+            P("rubber", "asphalt", 0.90, 0.75, Sides, 0.012);
+            P("rubber", "concrete", 1.00, 0.80, Sides, 0.010);
+            P("rubber", "wood", 0.75, 0.60, Sides, 0.010);
+            P("rubber", "mdf", 0.75, 0.60, Sides, 0.010);
+            P("rubber", "paper", 0.75, 0.62, Sides, 0.010);
+            P("rubber", "tile", 0.70, 0.55, Sides, 0.008);
             P("rubber", "carpet", 0.90, 0.70, 0.20, 0.040);
             P("rubber", "grass", 0.55, 0.45, 0.20, 0.080);
             P("rubber", "sand", 0.60, 0.50, 0.10, 0.250);
             P("rubber", "regolith", 0.60, 0.50, 0.10, 0.150);
-            P("rubber", "ice", 0.15, 0.08, 0.30, 0.010);
-            P("rubber", "steel", 0.70, 0.55, 0.60, 0.006);
-            P("rubber", "aluminium", 0.65, 0.50, 0.60, 0.006);
-            P("rubber", "glass", 0.90, 0.70, 0.60, 0.006);
-            P("rubber", "rubber", 1.15, 1.00, 0.70, 0.015);
+            P("rubber", "ice", 0.15, 0.08, Sides, 0.010);
+            P("rubber", "steel", 0.70, 0.55, Sides, 0.006);
+            P("rubber", "aluminium", 0.65, 0.50, Sides, 0.006);
+            P("rubber", "glass", 0.90, 0.70, Sides, 0.006);
+            P("rubber", "rubber", 1.15, 1.00, Sides, 0.015);
             P("pla", "wood", 0.40, 0.30, 0.45, 0.010);
             P("pla", "pla", 0.35, 0.25, 0.45, 0.010);
             P("abs", "wood", 0.40, 0.30, 0.45, 0.010);
-            P("aluminium", "steel", 0.61, 0.47, 0.60, 0.002);
+            P("aluminium", "steel", 0.61, 0.47, Sides, 0.002);
             P("aluminium", "aluminium", 1.05, 0.95, 0.60, 0.002);
-            P("steel", "steel", 0.74, 0.57, 0.65, 0.001);
-            P("steel", "ice", 0.03, 0.01, 0.30, 0.001);
-            P("steel", "wood", 0.45, 0.35, 0.50, 0.004);
-            P("steel", "concrete", 0.55, 0.45, 0.50, 0.003);
-            P("steel", "ptfe", 0.04, 0.04, 0.40, 0.002);
-            P("steel", "glass", 0.60, 0.40, 0.70, 0.002);
+            P("steel", "steel", 0.74, 0.57, Sides, 0.001);
+            P("steel", "ice", 0.03, 0.01, Sides, 0.001);
+            P("steel", "wood", 0.45, 0.35, Sides, 0.004);
+            P("steel", "concrete", 0.55, 0.45, Sides, 0.003);
+            P("steel", "ptfe", 0.04, 0.04, Sides, 0.002);
+            P("steel", "glass", 0.60, 0.40, Sides, 0.002);
             P("wood", "wood", 0.50, 0.30, 0.50, 0.008);
             P("wood", "concrete", 0.62, 0.50, 0.45, 0.008);
             P("glass", "glass", 0.90, 0.40, 0.70, 0.003);
@@ -188,12 +195,22 @@ namespace RobotTwin.CoreSim.Mechanics
         {
             var ma = ByName[a];
             var mb = ByName[b];
-            var props = new ContactProperties(us, uk, e, crr, Series(ma.Stiffness, mb.Stiffness));
+            var props = new ContactProperties(us, uk, double.IsNaN(e) ? Bounce(ma, mb) : e, crr, Series(ma.Stiffness, mb.Stiffness));
             PairTable[(a, b)] = props;
             PairTable[(b, a)] = props;
         }
 
         private static double Series(double a, double b) => a * b / (a + b);
+
+        /// <summary>
+        /// [restitution] A pair's coefficient of restitution: each side gives back e² of the energy it stores, and two springs
+        /// in series store it in proportion to their compliance.
+        /// </summary>
+        private static double Bounce(SurfaceMaterial a, SurfaceMaterial b)
+        {
+            double ca = 1 / a.Stiffness, cb = 1 / b.Stiffness;
+            return Math.Sqrt((a.Restitution * a.Restitution * ca + b.Restitution * b.Restitution * cb) / (ca + cb));
+        }
 
         // [shared] the invariant culture leaves Turkish's dotted capital İ as it is: "PİRİNÇ" lowered to "pİrİnç" matched no
         // name, and brass, zinc and invar parts became plastic (PLA's stiffness, heat, friction and its melting at 160 °C)
@@ -221,7 +238,7 @@ namespace RobotTwin.CoreSim.Mechanics
             var ma = ByName[ca];
             var mb = ByName[cb];
             return new ContactProperties(Math.Sqrt(ma.StaticFriction * mb.StaticFriction), Math.Sqrt(ma.KineticFriction * mb.KineticFriction),
-                Math.Max(ma.Restitution, mb.Restitution), Math.Max(ma.RollingResistance, mb.RollingResistance), Series(ma.Stiffness, mb.Stiffness));
+                Bounce(ma, mb), Math.Max(ma.RollingResistance, mb.RollingResistance), Series(ma.Stiffness, mb.Stiffness));
         }
 
         /// <summary>True when the pair comes from the measured table rather than the mixing rule.</summary>

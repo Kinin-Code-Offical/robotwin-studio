@@ -171,7 +171,7 @@ Birbirine en çok iki eklemle bağlı parçalar (ör. motor – rotor – tekerl
 
 ## Malzemeler
 
-Sürtünme ve sekme, iki yüzeyin malzeme çiftinden gelir (kauçuk–zemin, çelik–çelik, PLA–ahşap…). Zemin bölgeleri (halı, fayans, kum) kendi sürtünmesini taşır. Kütle, hacim × malzeme yoğunluğu × dolulukla hesaplanır, isterseniz elle girilir. 0 kütle otomatik demektir (fizik menüsünün **Sıfırla**'sı da bunu yazar).
+Sürtünme ve sekme, iki yüzeyin malzeme çiftinden gelir (kauçuk–zemin, çelik–çelik, PLA–ahşap…). Bir malzemenin sekme katsayısı, rijit bir düzlemdeki sekmesidir (sertleştirilmiş çelik 0,92, dolu kauçuk 0,80, ahşap 0,45). Bir çift, her yüzeyin geri verdiği enerjiyi, çarpmanın ne kadarını üstlendiğine, yani esnekliğine göre verir (iki yüzey seri bağlı iki yaydır): $`e^2 = (e_a^2/k_a + e_b^2/k_b)/(1/k_a + 1/k_b)`$. Böylece kauçuk bir top sert her yüzeyde kauçuk gibi sekerken (ahşapta 0,78, betonda 0,79), çelik bir bilye betonda betonunkine yakın seker (0,62; beton zemine bırakılan bir rulman bilyesinde 0,60 ölçülür). Yumuşak ve enerji yutan zeminler (halı, çim, kum) ölçülmüş çiftlerini korur. Zemin bölgeleri (halı, fayans, kum) kendi sürtünmesini taşır. Kütle, hacim × malzeme yoğunluğu × dolulukla hesaplanır, isterseniz elle girilir. 0 kütle otomatik demektir (fizik menüsünün **Sıfırla**'sı da bunu yazar).
 
 ### Geçersiz değerler
 

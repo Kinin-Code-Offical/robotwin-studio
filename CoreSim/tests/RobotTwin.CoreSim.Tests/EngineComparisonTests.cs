@@ -67,7 +67,7 @@ namespace RobotTwin.CoreSim.Tests
                 Row("stopping distance, μk 0.45", 1.5 * 1.5 / (2 * mu * G), b.Position.X - x0, 0.254253, "m", 0.02, 0.254089);
             }
 
-            // bounce: steel ball from 0.5 m, e 0.65
+            // bounce: steel ball from 0.5 m, e 0.92 (steel on steel; MuJoCo 4.1.0, which gives the other scenarios unchanged)
             {
                 var s = new PhysicsScene { GroundMaterial = "steel", AirDensity = 0 };
                 double r = 0.02, h0 = 0.5;
@@ -80,7 +80,7 @@ namespace RobotTwin.CoreSim.Tests
                     if (b.Velocity.Z > 0.1) up = true;
                     if (up) apex = Math.Max(apex, b.Position.Z - r);
                 });
-                Row("rebound height, e 0.65", e * e * h0, apex, 0.222937, "m", 0.05, 0.2242);   // PyBullet at 1 ms (at 0.25 ms it does not bounce)
+                Row("rebound height, e 0.92", e * e * h0, apex, 0.423437, "m", 0.05, 0.442356);   // PyBullet at 1 ms (at 0.25 ms it does not bounce)
             }
 
             // sliding ball ends rolling at 5/7 v0 (RobotWin's rubber also has rolling resistance: a little lower)

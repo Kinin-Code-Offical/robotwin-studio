@@ -42,7 +42,7 @@ Every feature stands in one of three states. **Validated:** compared with proble
 | Hinged physical pendulum period | 0.89769 s | 0.89767 s | −0.00002 s | −0.002 % | ±0.5 % |
 | Pendulum template period (28°, large-amplitude corrected) | 1.1069 s | 1.1073 s | +0.0004 s | +0.04 % | ±1 % |
 | Pendulum energy conservation | 0 | −0.80 % | −0.80 % | −0.80 % | ±3 % |
-| Bounce height e²·h | 0.2113 m | 0.2111 m | −0.0002 m | −0.09 % | ±5 % |
+| Bounce height e²·h | 0.4232 m | 0.4226 m | −0.0006 m | −0.14 % | ±5 % |
 | Car acceleration under constant torque | 0.9714 m/s² | 0.9715 m/s² | +0.0001 m/s² | +0.01 % | ±5 % |
 | Sliding acceleration on a slope | 2.894 m/s² | 2.894 m/s² | 0 m/s² | ≈0 % | ±5 % |
 | Droop of a P-controlled arm | 1.405° | 1.405° | 0° | ≈0 % | ±1 % |
@@ -51,8 +51,9 @@ Every feature stands in one of three states. **Validated:** compared with proble
 | Freely spinning welded group, angular momentum | conserved | −1.10 % | — | −1.10 % | ±1.5 % |
 | Momentum between a wire and a block (action–reaction) | 0 | 3.1·10⁻⁵ kg·m/s | +3.1·10⁻⁵ kg·m/s | ≈3.6 % of the exchange | 5·10⁻⁵ |
 | Head-on collision, total momentum (steel, 1 kg and 3 kg) | conserved | off by 2·10⁻¹⁶ kg·m/s | — | ≈0 | 4·10⁻⁹ |
-| Separation / approach speed (Newton's law of restitution, e = 0.65) | 0.6500 | 0.6500 | 0 | ≈0 % | ±0.02 |
-| Energy lost in the collision, (1 − e²)·½μv² | 1.9491 J | 1.9491 J | 0 J | ≈0 % | ±2 % |
+| Separation / approach speed (Newton's law of restitution, e = 0.92) | 0.9200 | 0.9200 | 0 | ≈0 % | ±0.02 |
+| A 20 mm ball dropped from 0.5 m: its rebound speed over its impact speed. Steel on a steel block (hardened steel 0.9–0.95; a table-tennis ball on the ITTF's steel block 0.89–0.92), rubber on wood and on concrete (a solid rubber ball 0.70–0.85), steel on a concrete floor (a ball bearing: 0.60 measured), steel on wood | 0.9–0.95; 0.70–0.85; 0.70–0.85; 0.60; 0.45–0.62 | 0.920; 0.775; 0.791; 0.624; 0.535 | — | — | the ranges; the pair's e −0.02 / +0.01 |
+| Energy lost in the collision, (1 − e²)·½μv² | 0.5184 J | 0.5184 J | 0 J | ≈0 % | ±2 % |
 | Off-centre hit: momentum and angular momentum | conserved | 3·10⁻¹⁶ (‖L‖ 0.225) | — | ≈0 | 1 % |
 | A 10 cm box dropped flat from 1 m, bouncing and settling for 1.5 s (at 0°, 45°, on another face): the largest sideways speed / spin / how far it rests from where it fell (the contact patch one system) | 0 / 0 / 0 | 2.8·10⁻¹³ m/s / 5.7·10⁻¹² rad/s / 0 (point by point: 0.14 m/s / 0.37 rad/s / 85 mm) | — | — | 10⁻⁹ |
 | Free box about its middle axis (Dzhanibekov): it flips, ‖L‖ over 6 s | conserved | −0.14 %, direction 0.02° | — | −0.14 % | ±2 %, 1° |
@@ -430,7 +431,7 @@ The same scenario, with the same sizes, masses, friction and step, run in other 
 | --- | --- | --- | --- | --- |
 | Box sliding down 30°, μk 0.30: acceleration | 2.3563 m/s² | 0.00 % | +0.73 % | −0.28 % |
 | Box stopping from 1.5 m/s, μk 0.45: distance | 0.25484 m | −0.15 % | −0.23 % | −0.30 % |
-| Steel ball dropped from 0.5 m, e 0.65: rebound height | 0.21125 m | −0.07 % | +5.5 % (a tuned spring–damper) | +6.1 % (1 ms; at 0.25 ms it does not bounce) |
+| Steel ball dropped from 0.5 m, e 0.92: rebound height | 0.4232 m | −0.15 % | +0.06 % (a tuned spring–damper; MuJoCo 4.1.0) | +4.5 % (1 ms; at 0.25 ms it does not bounce) |
 | Ball sliding at 2 m/s ends rolling (5/7·v0) | 1.3927 m/s | −0.44 % | −0.35 % | 0.00 % |
 | Cylinder rolling down 10°: acceleration | 1.0970 m/s² | 0.00 % | −0.17 % | +0.12 % |
 | Physical pendulum, 5°: period | 0.89769 s | 0.00 % | +0.01 % | +0.01 % |

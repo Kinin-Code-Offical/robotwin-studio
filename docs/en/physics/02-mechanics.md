@@ -171,7 +171,7 @@ Parts joined by at most two joints (e.g. motor – rotor – wheel) do not colli
 
 ## Materials
 
-Friction and restitution come from the material pair of the two surfaces (rubber–floor, steel–steel, PLA–wood…). Floor regions (carpet, tiles, sand) carry their own friction. Mass is volume × material density × infill, or typed in. A mass of 0 means automatic (the physics menu's **Reset** writes it too).
+Friction and restitution come from the material pair of the two surfaces (rubber–floor, steel–steel, PLA–wood…). A material's coefficient of restitution is its bounce on a rigid flat (hardened steel 0.92, solid rubber 0.80, wood 0.45). A pair gives back the energy each side does, in proportion to the share of the impact it takes up, which is its compliance (the two surfaces are springs in series): $`e^2 = (e_a^2/k_a + e_b^2/k_b)/(1/k_a + 1/k_b)`$. A rubber ball then bounces as rubber on anything hard (0.78 on wood, 0.79 on concrete), and a steel ball on concrete nearer the concrete's (0.62; a ball bearing dropped on a concrete floor measures 0.60). Soft, lossy floors (carpet, grass, sand) keep their measured pairs. Floor regions (carpet, tiles, sand) carry their own friction. Mass is volume × material density × infill, or typed in. A mass of 0 means automatic (the physics menu's **Reset** writes it too).
 
 ### Invalid values
 

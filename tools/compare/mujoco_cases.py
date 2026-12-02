@@ -62,7 +62,7 @@ def coulomb_stop():
 
 
 def bounce():
-    e, r, h0 = 0.65, 0.02, 0.5
+    e, r, h0 = 0.92, 0.02, 0.5
     # MuJoCo has no restitution coefficient: a negative solref (-stiffness, -damping) is a mass-spring contact; the
     # damping giving the rebound ratio e is b = -2 ln(e) / t_c with the contact time t_c = pi / sqrt(k) (unit mass)
     k = 2e5

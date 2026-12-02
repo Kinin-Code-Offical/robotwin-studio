@@ -80,7 +80,7 @@ def coulomb_stop():
 
 
 def bounce():
-    e, r, h0 = 0.65, 0.02, 0.5
+    e, r, h0 = 0.92, 0.02, 0.5
     world(dt=1e-3)
     ball = p.createCollisionShape(p.GEOM_SPHERE, radius=r)
     b = body(ball, 0.033, [0, 0, h0 + r], mu=0.57, e=e)

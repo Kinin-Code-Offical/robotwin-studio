@@ -42,7 +42,7 @@ Her özellik üç durumdan birindedir. **Doğrulandı:** sonucu bilinen probleml
 | Menteşeli fiziksel sarkaç periyodu | 0,89769 s | 0,89767 s | −0,00002 s | −0,002 % | ±0,5 % |
 | Sarkaç şablonu periyodu (28°, büyük genlik düzeltmeli) | 1,1069 s | 1,1073 s | +0,0004 s | +0,04 % | ±1 % |
 | Sarkaç enerjisinin korunması | 0 | −0,80 % | −0,80 % | −0,80 % | ±3 % |
-| Sekme yüksekliği e²·h | 0,2113 m | 0,2111 m | −0,0002 m | −0,09 % | ±5 % |
+| Sekme yüksekliği e²·h | 0,4232 m | 0,4226 m | −0,0006 m | −0,14 % | ±5 % |
 | Sabit torkla araba ivmesi | 0,9714 m/s² | 0,9715 m/s² | +0,0001 m/s² | +0,01 % | ±5 % |
 | Eğimde kayma ivmesi | 2,894 m/s² | 2,894 m/s² | 0 m/s² | ≈0 % | ±5 % |
 | P-kontrollü kolun sarkması | 1,405° | 1,405° | 0° | ≈0 % | ±1 % |
@@ -51,8 +51,9 @@ Her özellik üç durumdan birindedir. **Doğrulandı:** sonucu bilinen probleml
 | Serbest dönen kaynaklı grup, açısal momentum | korunur | −1,10 % | — | −1,10 % | ±1,5 % |
 | Tel ile blok arasında momentum (etki-tepki) | 0 | 3,1·10⁻⁵ kg·m/s | +3,1·10⁻⁵ kg·m/s | iç alışverişin ≈%3,6'sı | 5·10⁻⁵ |
 | Kafa kafaya çarpışma, toplam momentum (çelik, 1 kg ile 3 kg) | korunur | 2·10⁻¹⁶ kg·m/s fark | — | ≈0 | 4·10⁻⁹ |
-| Ayrılma / yaklaşma hızı (Newton'un çarpışma yasası, e = 0,65) | 0,6500 | 0,6500 | 0 | ≈0 % | ±0,02 |
-| Çarpışmada kaybolan enerji, (1 − e²)·½μv² | 1,9491 J | 1,9491 J | 0 J | ≈0 % | ±2 % |
+| Ayrılma / yaklaşma hızı (Newton'un çarpışma yasası, e = 0,92) | 0,9200 | 0,9200 | 0 | ≈0 % | ±0,02 |
+| 0,5 m'den bırakılan 20 mm'lik top: geri sekme hızı / çarpma hızı. Çelik bloğa çelik (sertleştirilmiş çelik 0,9–0,95; masa tenisi topu ITTF'nin çelik bloğunda 0,89–0,92), ahşaba ve betona kauçuk (dolu kauçuk top 0,70–0,85), beton zemine çelik (rulman bilyesi: 0,60 ölçülmüş), ahşaba çelik | 0,9–0,95; 0,70–0,85; 0,70–0,85; 0,60; 0,45–0,62 | 0,920; 0,775; 0,791; 0,624; 0,535 | — | — | aralıklar; çiftin e'si −0,02 / +0,01 |
+| Çarpışmada kaybolan enerji, (1 − e²)·½μv² | 0,5184 J | 0,5184 J | 0 J | ≈0 % | ±2 % |
 | Merkez dışı vuruş: momentum ve açısal momentum | korunur | 3·10⁻¹⁶ (‖L‖ 0,225) | — | ≈0 | %1 |
 | 1 m'den düz bırakılan 10 cm'lik kutu, sekip durana dek 1,5 s (0°, 45°, yan yüzünde): en büyük yan hız / dönme / durduğu yerin kayması (temas yaması tek sistem) | 0 / 0 / 0 | 2,8·10⁻¹³ m/s / 5,7·10⁻¹² rad/s / 0 (nokta nokta: 0,14 m/s / 0,37 rad/s / 85 mm) | — | — | 10⁻⁹ |
 | Serbest kutu ara ekseninde (Dzhanibekov): devrilir, ‖L‖ 6 s'de | korunur | −0,14 %, yönü 0,02° | — | −0,14 % | ±2 %, 1° |
@@ -430,7 +431,7 @@ Aynı senaryo, aynı boyutlar, kütleler, sürtünme ve adım, başka programlar
 | --- | --- | --- | --- | --- |
 | 30° eğimde kayan kutu, μk 0,30: ivme | 2,3563 m/s² | 0,00 % | +0,73 % | −0,28 % |
 | 1,5 m/s'den duran kutu, μk 0,45: mesafe | 0,25484 m | −0,15 % | −0,23 % | −0,30 % |
-| 0,5 m'den düşen çelik bilye, e 0,65: sekme yüksekliği | 0,21125 m | −0,07 % | +5,5 % (yay–sönümle ayarlı) | +6,1 % (1 ms; 0,25 ms'de hiç sekmiyor) |
+| 0,5 m'den düşen çelik bilye, e 0,92: sekme yüksekliği | 0,4232 m | −0,15 % | +0,06 % (yay–sönümle ayarlı; MuJoCo 4.1.0) | +4,5 % (1 ms; 0,25 ms'de hiç sekmiyor) |
 | 2 m/s kayan top yuvarlanmaya geçer (5/7·v0) | 1,3927 m/s | −0,44 % | −0,35 % | 0,00 % |
 | 10° eğimde yuvarlanan silindir: ivme | 1,0970 m/s² | 0,00 % | −0,17 % | +0,12 % |
 | Fiziksel sarkaç, 5°: periyot | 0,89769 s | 0,00 % | +0,01 % | +0,01 % |
