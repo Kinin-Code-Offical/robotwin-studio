@@ -12,8 +12,8 @@ Bu sayfadaki tuşlar varsayılanlardır. Pencerenin kısayollarını ve Devre, P
 
 | Kısayol | İşlev |
 | --- | --- |
-| Ctrl+N | Yeni devre / kart |
-| Ctrl+Shift+N | Yeni dünya |
+| Ctrl+N | Yeni proje |
+| Ctrl+Shift+N | Projeye dünya ekle |
 | Ctrl+O | Aç |
 | Ctrl+S | Kaydet |
 | Ctrl+Shift+S | Farklı kaydet |

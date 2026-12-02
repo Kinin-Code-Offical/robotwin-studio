@@ -12,8 +12,8 @@ The keys on this page are the defaults. In **Settings → Keyboard shortcuts** y
 
 | Shortcut | Function |
 | --- | --- |
-| Ctrl+N | New circuit / board |
-| Ctrl+Shift+N | New world |
+| Ctrl+N | New project |
+| Ctrl+Shift+N | Add a world to the project |
 | Ctrl+O | Open |
 | Ctrl+S | Save |
 | Ctrl+Shift+S | Save as |

@@ -74,6 +74,10 @@
     "model-add-panel": ["--page", "model", "--fault", "add-panel", "--size", "1400x900"],
     "versions-compare": ["--page", "schematic", "--example", "obstacle-avoider", "--fault", "versions-compare", "--size", "1600x1000", "--wait", "3"],
     "param-sweep": {"args": ["--page", "schematic", "--fault", "param-sweep", "--simulate", "0.01", "--size", "1600x1000"], "crop": [0, 940, 1990, 1225]},
-    "scope-fft": {"args": ["--page", "schematic", "--example", "motor-driver", "--simulate", "0.5", "--fault", "scope-fft", "--size", "1600x1000"], "crop": [90, 950, 1670, 1215]}
+    "scope-fft": {"args": ["--page", "schematic", "--example", "motor-driver", "--simulate", "0.5", "--fault", "scope-fft", "--size", "1600x1000"], "crop": [90, 950, 1670, 1215]},
+    "part-frequency": {"args": ["--page", "model", "--fault", "study:freq", "--size", "1600x1000", "--wait", "3"], "crop": [0, 75, 280, 1175]},
+    "part-transient": {"args": ["--page", "model", "--fault", "study:transient", "--size", "1600x1000", "--wait", "3"], "crop": [0, 75, 280, 1175]},
+    "world-render-force-flow": {"args": ["--page", "world", "--example", "servo-arm", "--analysis", "--render-preset", "quick", "--render-seconds", "2", "--render-at", "1.5", "--render-loadpath", "--size", "1600x1000", "--wait", "25"], "crop": [700, 112, 2000, 875]},
+    "new-project": ["--page", "home", "--fault", "new-project", "--size", "1600x1000", "--wait", "2"]
   }
 }

@@ -71,6 +71,9 @@ Rehber sağ altta küçük bir kart olarak durur. Her adımda neye basacağını
 
 ![Proje gezgini: projeler, parçalar ve dünyalar durumlarıyla; açık dünya vurgulu](../images/project-explorer.png)
 
+
+![Yeni proje: adı, yeri ve seçilen şablonun kapağı](../images/new-project.png)
+
 ### Pencere özellikleri
 
 - **Çalışma alanları:** başlık çubuğundaki **Çalışma alanı** seçicisi (ya da **Pencere → Çalışma alanı**) göreve hazır yerleşimleri açar: Devre tasarımı, Ölçüm (şema ve altta osiloskop), Kod, PCB, Mekanik, Dünya, Dünya simülasyonu (altta kablolar ve ölçümler), Analiz (altta sensör kayıtları, yanında analiz penceresi) ve Yeni başlayan (devre sayfası; araç çubuklarında her simgenin yanında kısa adı, **Ayarlar → Görünüm → Araç çubuklarında simgelerin yanında yazı** ile açılıp kapanır). Hazır çalışma alanları kenardaki araç şeritlerini de göreve göre ayarlar: tasarımda araçlar açık, Ölçüm ve Dünya simülasyonunda katlı (yalnız tutamakları kalır), Dünya simülasyonunda ızgara şeridi kapalı. Panelleri ve şeritleri istediğiniz gibi düzenleyip **Ekrandaki düzeni çalışma alanı olarak kaydet…** ile kendi çalışma alanınızı yapabilir (panellerle birlikte şeritlerin yeri ve durumu da saklanır), **Varsayılan düzene dön** ile panelleri ilk yerlerine alabilirsiniz. **Ekrandaki düzeni projeye kaydet** düzeni projenin içine yazar: proje kaydedilince onunla saklanır, proje her açıldığında kendiliğinden geri gelir ve seçicide **Projenin düzeni** olarak durur; **Projenin düzenini kaldır** onu projeden çıkarır. Dünya ve Montaj dosyaları da kendi düzenini taşır: açıkken menüde **Ekrandaki düzeni dünyaya kaydet** (Montajda **Montaja kaydet**) çıkar, düzen .rwworld dosyasının içine yazılır ve dosya açılınca geri gelir.

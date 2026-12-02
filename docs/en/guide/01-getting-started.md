@@ -71,6 +71,9 @@ The guide stays in the bottom right corner as a small card. At each step it says
 
 ![The project explorer: projects, parts and worlds with their state; the open world highlighted](../../images/en/project-explorer.png)
 
+
+![New project: its name, its place and the chosen template's cover](../../images/en/new-project.png)
+
 ### Window features
 
 - **Workspaces:** the **Workspace** picker in the title bar (or **Window → Workspace**) opens layouts ready for a task: Circuit design, Measuring (the sheet with the oscilloscope below), Code, PCB, Mechanics, World, World simulation (cables and measurements below), Analysis (the sensors' log below and the analysis window beside it) and Beginner (the circuit page, with each toolbar icon's short name beside it; **Settings → Appearance → Words beside the toolbars' icons** turns that on and off). The built-in workspaces also set the tool strips on the canvas edge for the task: open for designing, folded to their handle in Measuring and World simulation, and the grid strip closed in World simulation. Arrange the panels and strips as you like and **Save the layout on screen as a workspace…** to make your own (the strips' places and states are kept with the panels); **Reset to the default layout** puts the panels back where they start. **Save the layout on screen in the project** writes the layout into the project: it is saved with it, comes back by itself whenever the project opens and stands in the picker as **Project layout**; **Remove the project layout** takes it out. World and Montaj files carry their own layout too: with one open the menu offers **Save the layout on screen to the world** (**to the Montaj** in a Montaj), the layout is written into the .rwworld file and comes back when it opens.

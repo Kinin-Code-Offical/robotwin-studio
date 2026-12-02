@@ -125,17 +125,17 @@ Optional compilers for your own firmware (bundled examples ship precompiled): `w
 
 ## Quick start: your first world in 5 steps
 
-1. **New world** (Ctrl+Shift+N): an empty 4 × 3 m workshop opens.
-2. In the **Parts** tab add **4×AA Battery 6 V** and **TT Gear Motor 1:48**; select the motor and switch on **Physics → Fixed (anchored to the ground/table)**.
+1. **New project** (Ctrl+N) with the empty template, then **New world** on the project explorer's **+** (Ctrl+Shift+N): an empty 4 × 3 m workshop opens.
+2. In the **Parts** tab add **4×AA Battery 6 V** and **TT Gear Motor 1:48**; select the motor and switch on **Physics → Fixed (anchored to the ground/table)** in the **Properties** panel.
 3. From the **Mechanical** tab add a **Wheel**; with the wheel selected, take the **Attach** tool (B), click the motor and choose **"… · fix to Motor shaft where it is (rotates with it)"**.
 4. With the **Draw cable** tool (K) connect the battery's `+` to one motor pin and `−` to the other.
 5. **Run the world** (F5): the motor spins the wheel, you hear it, and the **Cables and measurements** tab shows the cable current. Shift+F5 stops and rewinds.
 
-Or open a template from the Home page (e.g. *Two-axis servo arm with Arduino*) and press F5. The step-by-step version: [7. World](docs/en/guide/07-world.md).
+Or pick a template on the Home page (e.g. *Two-axis servo arm with Arduino*): it becomes a new project; press F5. The step-by-step version: [7. World](docs/en/guide/07-world.md).
 
 ## Keyboard shortcuts
 
-Ctrl+N new circuit/board · Ctrl+Shift+N new world · Ctrl+O open · Ctrl+S save · Ctrl+Shift+S save as · Ctrl+Z/Ctrl+Y undo/redo · Ctrl+K command palette · Ctrl+0…7 pages · Ctrl+, settings · Ctrl+B expand rail · Ctrl+\\ split view · Ctrl+Tab/Ctrl+Shift+Tab/Ctrl+W tabs · F5/Shift+F5 run-pause/stop · F7 build · F10 menu bar · F11 full screen. Page-specific keys: [docs/kullanim/09-kisayollar.md](docs/kullanim/09-kisayollar.md).
+Ctrl+N new project · Ctrl+Shift+N add a world to the project · Ctrl+O open · Ctrl+S save · Ctrl+Shift+S save as · Ctrl+Z/Ctrl+Y undo/redo · Ctrl+K command palette · Ctrl+0…7 pages · Ctrl+, settings · Ctrl+B project explorer · Ctrl+\\ split view · Ctrl+Tab/Ctrl+Shift+Tab/Ctrl+W tabs · F5/Shift+F5 run-pause/stop · F7 build · F10 menu bar · F11 full screen. Page-specific keys: [docs/kullanim/09-kisayollar.md](docs/kullanim/09-kisayollar.md).
 
 ## File types
 
@@ -418,12 +418,12 @@ Yollar otomatik bulunur; bulunamazsa **Ayarlar → Derleyiciler** bölümünden 
 
 ## Hızlı başlangıç: ilk dünyanız 5 adımda
 
-En hızlı yol: **Başlangıç** sayfasındaki **Dünyalar** listesinden bir şablon açın (örneğin *Arduino ile iki eksenli servo kol*) ve **F5** ile çalıştırın.
+En hızlı yol: **Başlangıç** sayfasında bir dünya şablonu seçin (örneğin *Arduino ile iki eksenli servo kol*); yeni bir proje olur, **F5** ile çalıştırın.
 
 Sıfırdan küçük bir dünya kurmak için:
 
-1. **Yeni dünya** (Ctrl+Shift+N). 4 × 3 m'lik boş bir atölye açılır.
-2. Sağdaki **Parçalar** sekmesinde *4×AA Pil 6 V* ve *TT Redüktörlü Motor 1:48* arayıp ekleyin. Motoru seçip denetçideki **Fizik → Sabit** anahtarını açın (masaya sabitlenmiş gibi durur).
+1. **Yeni proje** (Ctrl+N) boş şablonla, sonra proje gezgininin **+** menüsünden **Yeni dünya** (Ctrl+Shift+N). 4 × 3 m'lik boş bir atölye açılır.
+2. **Parçalar** sekmesinde *4×AA Pil 6 V* ve *TT Redüktörlü Motor 1:48* arayıp ekleyin. Motoru seçip **Özellikler** panelinde **Fizik → Sabit** anahtarını açın (masaya sabitlenmiş gibi durur).
 3. **Mekanik** sekmesinden bir **Tekerlek** ekleyin. Tekerlek seçiliyken **Bağla** aracını (B) seçip motora tıklayın ve **"Motor miline sabitle (birlikte döner)"** seçeneğini seçin.
 4. **Kablo çek** aracıyla (K) pilin `+` ucunu motorun bir ucuna, `−` ucunu diğer ucuna bağlayın. Fare pinin üzerindeyken pin adı ve gerilimi görünür.
 5. **Dünyayı çalıştır** (F5). Motor döner, tekerlek döner, motorun sesi duyulur; alttaki **Kablolar ve ölçümler** sekmesinde akımı görürsünüz. **Shift+F5** durdurup başa döner.
@@ -522,7 +522,7 @@ Ayrıntılı anlatım: [docs/kullanim/07-dunya.md](docs/kullanim/07-dunya.md).
 
 | Kısayol | İşlev |
 | --- | --- |
-| Ctrl+N / Ctrl+Shift+N | Yeni devre / kart · Yeni dünya |
+| Ctrl+N / Ctrl+Shift+N | Yeni proje · Projeye dünya ekle |
 | Ctrl+O / Ctrl+S / Ctrl+Shift+S | Aç · Kaydet · Farklı kaydet |
 | Ctrl+Z / Ctrl+Y | Geri al · Yinele |
 | Ctrl+K | Komut paleti (her şeyi ara) |
