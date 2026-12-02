@@ -35,6 +35,9 @@ namespace RobotWin.Studio.Render
             public Vector4 FillDir0, FillDir1, FillDir2;
             public Vector4 FillColor0, FillColor1, FillColor2;
             public Vector4 Cascades, CascadeBias, CameraDir;
+            public Matrix4x4 InvViewProj;   // [ao] a pixel's depth back to where it is
+            public Vector4 Ao;              // [ao] x: on, y: the radius looked around (m), z: the depth has samples, w: strength
+            public Vector4 AoSize;          // [ao] the view's size in pixels and its inverse
         }
 
         [StructLayout(LayoutKind.Sequential)]
@@ -98,8 +101,19 @@ namespace RobotWin.Studio.Render
         private readonly ID3D11DeviceContext _ctx;
         private readonly D3D9.IDirect3D9Ex? _d3d9;
         private readonly D3D9.IDirect3DDevice9Ex? _d9;
-        private readonly ID3D11VertexShader _vs, _vsDepth;
-        private readonly ID3D11PixelShader _ps;
+        private readonly ID3D11VertexShader _vs, _vsDepth, _vsFull;
+        private readonly ID3D11PixelShader _ps, _psAo;
+        private readonly ID3D11RasterizerState _noCull;
+        private ID3D11SamplerState _linearClamp = null!;
+
+        /// <summary>[ao] Ambient occlusion drawn (on; off for the self-test's comparison).</summary>
+        public static bool AoEnabled { get; set; } = true;
+
+        /// <summary>[ao] Ambient occlusion on (the medium and high 3D quality; low leaves it out).</summary>
+        private bool _aoOn = true;
+
+        /// <summary>[ao] How far ahead what the view looks at stood last frame (m): the occlusion's radius follows it.</summary>
+        private float _focus = 1;
         private readonly ID3D11InputLayout _layout;
         private readonly ID3D11Buffer _frameCb, _lampCb;
         private ID3D11Buffer? _objects, _instanceIds;
@@ -176,6 +190,11 @@ namespace RobotWin.Studio.Render
             internal ID3D11RenderTargetView? Rtv;
             internal ID3D11DepthStencilView? Dsv;
 
+            /// <summary>[ao] The depth as the shaders read it, and how open each pixel is to the sky (1: wholly).</summary>
+            internal ID3D11ShaderResourceView? DepthView, AoView;
+            internal ID3D11Texture2D? AoTex;
+            internal ID3D11RenderTargetView? AoRtv;
+
             /// <summary>[optics] The scene behind the see-through things, copied before a refracting one is drawn.</summary>
             internal ID3D11Texture2D? Behind;
             internal ID3D11ShaderResourceView? BehindView;
@@ -209,8 +228,19 @@ namespace RobotWin.Studio.Render
                 Shared = d.CreateTexture2D(new Texture2DDescription(Format.B8G8R8A8_UNorm, (uint)width, (uint)height, 1, 1, BindFlags.RenderTarget | BindFlags.ShaderResource, ResourceUsage.Default, CpuAccessFlags.None, 1, 0, Offscreen ? ResourceOptionFlags.None : ResourceOptionFlags.Shared));
                 Msaa = d.CreateTexture2D(new Texture2DDescription(Format.B8G8R8A8_UNorm, (uint)width, (uint)height, 1, 1, BindFlags.RenderTarget, ResourceUsage.Default, CpuAccessFlags.None, _r._samples, 0, ResourceOptionFlags.None));
                 Rtv = d.CreateRenderTargetView(Msaa);
-                Depth = d.CreateTexture2D(new Texture2DDescription(Format.D32_Float, (uint)width, (uint)height, 1, 1, BindFlags.DepthStencil, ResourceUsage.Default, CpuAccessFlags.None, _r._samples, 0, ResourceOptionFlags.None));
-                Dsv = d.CreateDepthStencilView(Depth);
+                // [ao] typeless, so the occlusion pass reads the depth the scene was drawn with
+                Depth = d.CreateTexture2D(new Texture2DDescription(Format.R32_Typeless, (uint)width, (uint)height, 1, 1, BindFlags.DepthStencil | BindFlags.ShaderResource, ResourceUsage.Default, CpuAccessFlags.None, _r._samples, 0, ResourceOptionFlags.None));
+                bool ms = _r._samples > 1;
+                Dsv = d.CreateDepthStencilView(Depth, new DepthStencilViewDescription(ms ? DepthStencilViewDimension.Texture2DMultisampled : DepthStencilViewDimension.Texture2D, Format.D32_Float));
+                DepthView = d.CreateShaderResourceView(Depth, new ShaderResourceViewDescription
+                {
+                    Format = Format.R32_Float,
+                    ViewDimension = ms ? ShaderResourceViewDimension.Texture2DMultisampled : ShaderResourceViewDimension.Texture2D,
+                    Texture2D = new Texture2DShaderResourceView { MipLevels = 1 },
+                });
+                AoTex = d.CreateTexture2D(new Texture2DDescription(Format.R8_UNorm, (uint)width, (uint)height, 1, 1, BindFlags.RenderTarget | BindFlags.ShaderResource, ResourceUsage.Default, CpuAccessFlags.None, 1, 0, ResourceOptionFlags.None));
+                AoRtv = d.CreateRenderTargetView(AoTex);
+                AoView = d.CreateShaderResourceView(AoTex);
                 Behind = d.CreateTexture2D(new Texture2DDescription(Format.B8G8R8A8_UNorm, (uint)width, (uint)height, 1, 1, BindFlags.ShaderResource, ResourceUsage.Default, CpuAccessFlags.None, 1, 0, ResourceOptionFlags.None));
                 BehindView = d.CreateShaderResourceView(Behind);
                 if (Offscreen) return true;
@@ -227,6 +257,14 @@ namespace RobotWin.Studio.Render
                 _d9Texture?.Dispose();
                 BehindView?.Dispose();
                 Behind?.Dispose();
+                AoView?.Dispose();
+                AoRtv?.Dispose();
+                AoTex?.Dispose();
+                DepthView?.Dispose();
+                AoView = null;
+                AoRtv = null;
+                AoTex = null;
+                DepthView = null;
                 BehindView = null;
                 Behind = null;
                 Dsv?.Dispose();
@@ -267,6 +305,10 @@ namespace RobotWin.Studio.Render
             _vs = _device.CreateVertexShader(vsCode.Span);
             _vsDepth = _device.CreateVertexShader(depthCode.Span);
             _ps = _device.CreatePixelShader(psCode.Span);
+            var fullCode = Compiler.Compile(Shaders.Source, "FullscreenVS", "render", "vs_5_0", ShaderFlags.OptimizationLevel3, EffectFlags.None);
+            var aoCode = Compiler.Compile(Shaders.Source, "AoPS", "render", "ps_5_0", ShaderFlags.OptimizationLevel3, EffectFlags.None);
+            _vsFull = _device.CreateVertexShader(fullCode.Span);
+            _psAo = _device.CreatePixelShader(aoCode.Span);
             _layout = _device.CreateInputLayout(new[]
             {
                 new InputElementDescription("POSITION", 0, Format.R32G32B32_Float, 0, 0),
@@ -283,6 +325,7 @@ namespace RobotWin.Studio.Render
             // WPF's front faces wind counter-clockwise.
             _cullBack = _device.CreateRasterizerState(new RasterizerDescription(CullMode.Back, FillMode.Solid) { FrontCounterClockwise = true, DepthClipEnable = true, MultisampleEnable = true, AntialiasedLineEnable = false });
             _cullFront = _device.CreateRasterizerState(new RasterizerDescription(CullMode.Front, FillMode.Solid) { FrontCounterClockwise = true, DepthClipEnable = true, MultisampleEnable = true });
+            _noCull = _device.CreateRasterizerState(new RasterizerDescription(CullMode.None, FillMode.Solid) { DepthClipEnable = true });
             _shadowRaster = _device.CreateRasterizerState(new RasterizerDescription(CullMode.None, FillMode.Solid) { DepthBias = 600, SlopeScaledDepthBias = 2.0f, DepthBiasClamp = 0.01f, DepthClipEnable = true });
             _opaque = _device.CreateBlendState(new BlendDescription(Blend.One, Blend.Zero));
             _alpha = _device.CreateBlendState(new BlendDescription(Blend.SourceAlpha, Blend.InverseSourceAlpha, Blend.One, Blend.InverseSourceAlpha));
@@ -315,6 +358,7 @@ namespace RobotWin.Studio.Render
         private void ReadQuality(string quality)
         {
             _quality = quality;
+            _aoOn = quality != "low";
             (ShadowSize, _cascadeLimit, _wantSamples, _anisotropy) = quality switch
             {
                 "low" => (2048, 1, 1u, 2u),
@@ -335,6 +379,7 @@ namespace RobotWin.Studio.Render
         {
             _wrap = _device.CreateSamplerState(new SamplerDescription(Filter.Anisotropic, TextureAddressMode.Wrap, 0, _anisotropy, ComparisonFunction.Never, 0, float.MaxValue));
             _clamp = _device.CreateSamplerState(new SamplerDescription(Filter.Anisotropic, TextureAddressMode.Clamp, 0, _anisotropy, ComparisonFunction.Never, 0, float.MaxValue));
+            _linearClamp ??= _device.CreateSamplerState(new SamplerDescription(Filter.MinMagMipLinear, TextureAddressMode.Clamp, 0, 1, ComparisonFunction.Never, 0, float.MaxValue));
         }
 
         private void CreateShadowMap()
@@ -578,6 +623,19 @@ namespace RobotWin.Studio.Render
             float shadowFov = camera.Orthographic ? 0 : 2 * MathF.Atan(MathF.Tan(camera.HorizontalFov / 2) / aspect);
             int cascades = FitCascades(items, camera, aspect, shadowFov, sun.Direction, ref frame);
             frame.ShadowsOn = cascades > 0 ? 1 : 0;
+            bool ao = AoEnabled && _aoOn && target.DepthView != null && target.AoRtv != null;
+            if (ao && Matrix4x4.Invert(frame.ViewProj, out var inverse))
+            {
+                // [ao] it looks around a pixel over 6 % of the distance to what the view looks at (3.6 cm at 60 cm, 72 cm at 12 m)
+                frame.InvViewProj = inverse;
+                frame.Ao = new Vector4(1, Math.Clamp(_focus * 0.06f, 0.002f, 4f), target.Samples > 1 ? 1 : 0, 1);
+                frame.AoSize = new Vector4(width, height, 1f / width, 1f / height);
+            }
+            else
+            {
+                ao = false;
+            }
+
             _ctx.UpdateSubresource(in frame, _frameCb);
 
             // ---- lamps: the nearest (to what the camera looks at) and brightest first
@@ -644,11 +702,13 @@ namespace RobotWin.Studio.Render
             _ctx.ClearDepthStencilView(target.Dsv, DepthStencilClearFlags.Depth, 0, 0);
             _ctx.RSSetViewport(0, 0, width, height, 0, 1);
             _ctx.VSSetShader(_vs);
+            _ctx.OMSetBlendState(_opaque);
+            _ctx.OMSetDepthStencilState(_sceneWrite, 0);
+            if (ao) Occlusion(target, items, count);
             _ctx.PSSetShader(_ps);
             _ctx.PSSetShaderResource(1, _shadowSrv);
             _ctx.PSSetSampler(1, _shadowCmp);
-            _ctx.OMSetBlendState(_opaque);
-            _ctx.OMSetDepthStencilState(_sceneWrite, 0);
+            _ctx.PSSetSampler(4, _linearClamp);
             ResetFilter();
             LastTriangles = 0;
             _countTriangles = true;
@@ -694,6 +754,7 @@ namespace RobotWin.Studio.Render
                     DrawShaded(items[i], i);
 
             _countTriangles = false;
+            _ctx.PSSetShaderResource(5, null!);
             _ctx.ResolveSubresource(target.Shared, 0, target.Msaa, 0, Format.B8G8R8A8_UNorm);
             EndTimer(timer);
             _ctx.End(_done);
@@ -702,6 +763,43 @@ namespace RobotWin.Studio.Render
             if (!_waitThisFrame) return;
             // WPF composes the surface from another device: it must be finished before it is shown.
             WaitFinished();
+        }
+
+        /// <summary>
+        /// [ao] Ambient occlusion, before the scene is shaded: the opaque things' depth alone first (the shading pass then
+        /// draws each pixel once, where its depth is), then a pass over the view finds how much of each pixel's hemisphere
+        /// the scene closes off within a radius. The shading dims only the light from the sky and the ground by it: a
+        /// corner, a gap between parts, the floor under a box darken as they do in a room, the sun's light stays.
+        /// </summary>
+        private void Occlusion(Target target, List<DrawItem> items, int count)
+        {
+            _ctx.OMSetRenderTargets((ID3D11RenderTargetView)null!, target.Dsv);
+            _ctx.PSSetShader(null);
+            ResetFilter();
+            for (int i = 0; i < count; i++)
+            {
+                if (_drawPass[i] != Pass.Opaque || !_drawSeen[i]) continue;
+                var raster = items[i].Back ? _cullFront : _cullBack;
+                if (raster != _boundRaster) _ctx.RSSetState(_boundRaster = raster);
+                Draw(i);
+            }
+
+            _ctx.OMSetRenderTargets(target.AoRtv!, (ID3D11DepthStencilView)null!);
+            bool ms = target.Samples > 1;
+            _ctx.PSSetShaderResource(5, null!);
+            _ctx.PSSetShaderResource(ms ? 6u : 7u, target.DepthView!);
+            _ctx.RSSetState(_noCull);
+            _ctx.IASetInputLayout(null!);
+            _ctx.VSSetShader(_vsFull);
+            _ctx.PSSetShader(_psAo);
+            _ctx.Draw(3, 0);
+            _ctx.PSSetShaderResource(ms ? 6u : 7u, null!);
+            _ctx.IASetInputLayout(_layout);
+            _ctx.VSSetShader(_vs);
+            _ctx.OMSetRenderTargets(target.Rtv!, target.Dsv);
+            _ctx.PSSetShaderResource(5, target.AoView!);
+            // the depth is there already: each pixel is shaded once, where it is
+            _ctx.OMSetDepthStencilState(_sceneRead, 0);
         }
 
         private bool _waitThisFrame = true, _pending, _countTriangles;
@@ -1095,6 +1193,7 @@ namespace RobotWin.Studio.Render
         private int FitCascades(List<DrawItem> items, Camera camera, float aspect, float vfov, Vector3 sunDir, ref FrameData frame)
         {
             if (!SceneBox(items, camera, out var min, out var max, out float focus)) return 0;
+            _focus = focus;
             var dir = Vector3.Normalize(camera.Look);
             float sceneNear = float.MaxValue, sceneFar = float.MinValue;
             for (int i = 0; i < 8; i++)

@@ -303,6 +303,40 @@ namespace RobotWin.Studio.Render
                 return Size;
             }
 
+            // 11) [ao] A 10 cm box on a white floor lit mostly by the sky, seen at a slant: the floor at its foot gets less of
+            //     the sky than the open floor beside it (6 mm from it 5 % darker or more, fading out over 2 cm), and only
+            //     with ambient occlusion on.
+            var foot = new Model3DGroup();
+            foot.Children.Add(new DirectionalLight(Color.FromRgb(0x40, 0x40, 0x40), new Vector3D(0, 0, -1)));
+            foot.Children.Add(new AmbientLight(Color.FromRgb(0x90, 0x90, 0x90)));
+            foot.Children.Add(Model(Box(0, 0, 0, 1, 1, 0.002), Plastic(Colors.White)));
+            foot.Children.Add(Model(Box(0, 0, 0.051, 0.1, 0.1, 0.1), Plastic(Colors.Gray)));
+            var slant = new GpuRenderer.Camera(new Point3D(0.45, 0, 0.3), new Vector3D(-0.4, 0, -0.3), new Vector3D(0, 0, 1), 40, 0.01, 10);
+            (double Foot, double Open) Floor(bool on)
+            {
+                GpuRenderer.AoEnabled = on;
+                var pixels = Draw(foot, slant, Colors.Black);
+                return (Luma(At(pixels, Project(slant, 0.056, 0, 0.001))), Luma(At(pixels, Project(slant, 0.056, 0.16, 0.001))));
+            }
+
+            string Probe()
+            {
+                GpuRenderer.AoEnabled = true;
+                var on = Draw(foot, slant, Colors.Black);
+                GpuRenderer.AoEnabled = false;
+                var off = Draw(foot, slant, Colors.Black);
+                var sb = new StringBuilder(" |");
+                foreach (double x in new[] { 0.052, 0.056, 0.06, 0.07, 0.08, 0.1, 0.13 })
+                    sb.Append($" {x * 1000:0}mm {Luma(At(on, Project(slant, x, 0, 0.001))):0}/{Luma(At(off, Project(slant, x, 0, 0.001))):0}");
+                return sb.ToString();
+            }
+
+            var shaded = Floor(true);
+            var flat = Floor(false);
+            GpuRenderer.AoEnabled = true;
+            check("ortam perdelemesi (AO)", shaded.Foot < 0.95 * shaded.Open && Math.Abs(flat.Foot - flat.Open) <= 0.02 * flat.Open,
+                $"açık: dibinde {shaded.Foot:0}, açıkta {shaded.Open:0}; kapalı: dibinde {flat.Foot:0}, açıkta {flat.Open:0}" + Probe());
+
             mirror.Read(View(Model(Box(0, 0, 0, 0.1, 0.1, 0.1), LiquidLookMaterial())));
             float ior0 = mirror.Items.Count > 0 ? mirror.Items[0].Material.Ior : 0;
             int straight = Edge(0), bent = Edge(1.333);

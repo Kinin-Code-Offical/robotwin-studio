@@ -3378,12 +3378,14 @@ asamalar:
     kanit: Studio/RobotWin.Studio/Render/SceneMirror.cs:412-417; YOL_HARITASI.md:158
   - id: d15-4
     baslik: Gölge, ortam perdelemesi ve kenar yumuşatma
-    ayrinti: Üç kademeli yumuşak gölge, 4× MSAA, ACES ve kalite profilleri var; ortam perdelemesi (AO) yok
+    ayrinti: Üç kademeli yumuşak gölge, 4× MSAA, ACES, kalite profilleri ve ekran uzayında ortam perdelemesi (AO) var
     alan: Render
     oncelik: P2
-    durum: kismen
+    durum: bitti
     dis: '15.4'
-    kanit: Studio/RobotWin.Studio/Render/GpuRenderer.cs:301-308 (kalite profilleri)
+    tarih: 2026-12-02
+    kanit: Studio/RobotWin.Studio/Render/GpuRenderer.cs (Occlusion), Studio/RobotWin.Studio/Render/Shaders.cs (AoPS), Studio/RobotWin.Studio/Render/RenderSelfTest.cs (ortam perdelemesi)
+    not: '2 Aralık: ortam perdelemesi geldi. Opak cisimlerin derinliği önce tek başına çizilir (gölgelendirme her pikseli bir kez çizer), sonra her pikselin yarım küresinde 12 örnek, sahnenin o yarıçap içinde ne kadarını kapattığını bulur; gölgelendirme yalnız gökten ve yerden gelen ışığı bununla kısar, güneş olduğu gibi kalır. Yarıçap görünümün baktığı yere uzaklığın %6''sı. Orta ve yüksek kalitede açık, düşükte kapalı. Çizim sınaması: 10 cm''lik kutunun 6 mm dibinde zemin %7 koyu, 2 cm''de iz yok.'
   - id: d15-5
     baslik: Saydam malzemelerde sıralama ve kırılma
     ayrinti: Saydam nesneler derinliğe göre arkadan öne çiziliyor, su ve cam ışığı kırıyor; nesne içi sıralama (OIT) yok

@@ -23,6 +23,9 @@ cbuffer Frame : register(b0)
     float4 Cascades;      // xyz: where each cascade ends along the view; w: how many
     float4 CascadeBias;   // xyz: a shadow texel in each map's depth units
     float4 CameraDir;     // xyz: the way the camera looks
+    row_major float4x4 InvViewProj;   // a pixel's depth back to where it is
+    float4 Ao;            // x: on, y: the radius looked around (m), z: the depth has samples, w: strength
+    float4 AoSize;        // the view's size in pixels (xy) and its inverse (zw)
 };
 
 cbuffer CascadePass : register(b3)
@@ -64,6 +67,10 @@ Texture2D    Behind    : register(t4);   // the scene behind the see-through thi
 SamplerState Linear    : register(s0);
 SamplerState GlowSampler : register(s2);
 SamplerState BehindSampler : register(s3);
+Texture2D<float>   AoMap        : register(t5);   // how open each pixel is to the sky (1: wholly)
+Texture2DMS<float> SceneDepthMs : register(t6);   // the opaque things' depth, multisampled
+Texture2D<float>   SceneDepth1  : register(t7);   // … or not
+SamplerState LinearClamp : register(s4);
 SamplerComparisonState ShadowCmp : register(s1);
 
 struct VSIn  { float3 Pos : POSITION; float3 Nrm : NORMAL; float2 Uv : TEXCOORD0; uint Object : OBJECT; };
@@ -175,6 +182,86 @@ float3 ToLinear(float3 c)
     return c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4);
 }
 
+// ---- [ao] ambient occlusion: from the opaque things' depth, how much of a pixel's hemisphere the scene closes off
+
+float DepthAt(int2 px)
+{
+    px = clamp(px, int2(0, 0), int2(AoSize.xy) - 1);
+    return Ao.z > 0.5 ? SceneDepthMs.Load(px, 0) : SceneDepth1.Load(int3(px, 0));
+}
+
+float3 WorldAt(float2 px, float depth)
+{
+    float2 ndc = float2(px.x * AoSize.z * 2 - 1, 1 - px.y * AoSize.w * 2);
+    float4 w = mul(float4(ndc, depth, 1), InvViewProj);
+    return w.xyz / w.w;
+}
+
+float4 FullscreenVS(uint id : SV_VertexID) : SV_POSITION
+{
+    float2 t = float2((id << 1) & 2, id & 2);
+    return float4(t * float2(2, -2) + float2(-1, 1), 0, 1);
+}
+
+// The step to the nearer of a pixel's two neighbours along one way (across an edge the other one is far off).
+float3 Step(float2 px, float3 p, float2 d)
+{
+    float da = DepthAt(int2(px + d)), db = DepthAt(int2(px - d));
+    float3 a = da > 0 ? WorldAt(px + d, da) - p : float3(1e9, 1e9, 1e9);
+    float3 b = db > 0 ? p - WorldAt(px - d, db) : float3(1e9, 1e9, 1e9);
+    return dot(a, a) < dot(b, b) ? a : b;
+}
+
+float AoPS(float4 pos : SV_POSITION) : SV_TARGET
+{
+    float2 px = pos.xy;
+    float d = DepthAt(int2(px));
+    if (d <= 0) return 1;   // nothing drawn here (reversed depth: 0 is infinitely far)
+    float3 p = WorldAt(px, d);
+    float3 toEye = CameraPos - p;
+    float3 n = cross(Step(px, p, float2(1, 0)), Step(px, p, float2(0, 1)));
+    n = dot(n, n) > 1e-20 ? normalize(n) : normalize(toEye);
+    if (dot(n, toEye) < 0) n = -n;
+    float radius = Ao.y;
+    float lin = dot(p - CameraPos, CameraDir.xyz);
+    // the samples turn from pixel to pixel (interleaved gradient noise), so twelve of them leave no pattern once smoothed
+    float turn = 6.2831853 * frac(52.9829189 * frac(dot(px, float2(0.06711056, 0.00583715))));
+    float3 t = normalize(abs(n.z) < 0.99 ? cross(n, float3(0, 0, 1)) : cross(n, float3(1, 0, 0)));
+    float3 b = cross(n, t);
+    float closed = 0;
+    [loop] for (int k = 0; k < 12; k++)
+    {
+        // cosine-weighted over the hemisphere, each reaching its own way out to the radius
+        float u = (k + 0.5) / 12;
+        float a = k * 2.3999632 + turn;
+        float r = sqrt(u);
+        float3 dir = t * (r * cos(a)) + b * (r * sin(a)) + n * sqrt(1 - u);
+        float reach = radius * lerp(0.2, 1.0, frac(u * 7.0 + turn * 0.159));
+        float3 s = p + n * (radius * 0.02) + dir * reach;
+        float4 c = mul(float4(s, 1), ViewProj);
+        if (c.w <= 1e-6) continue;
+        float2 spx = float2(c.x / c.w * 0.5 + 0.5, 0.5 - c.y / c.w * 0.5) * AoSize.xy;
+        if (any(spx < 0) || any(spx >= AoSize.xy)) continue;
+        float sd = DepthAt(int2(spx));
+        if (sd <= 0) continue;
+        float sceneLin = dot(WorldAt(spx, sd) - CameraPos, CameraDir.xyz);
+        float behind = dot(s - CameraPos, CameraDir.xyz) - sceneLin;   // > 0: the scene's surface is in front of the sample
+        if (behind > radius * 0.02)
+            closed += smoothstep(0, 1, radius / max(abs(lin - sceneLin), 1e-6));   // far in front: another thing, no shade
+    }
+
+    return saturate(1 - Ao.w * closed / 12);
+}
+
+// The occlusion at a pixel, smoothed over 4 × 4 pixels (four filtered taps) so the samples' turn does not show.
+float Occlusion(float2 px)
+{
+    float2 q = px * AoSize.zw;
+    float2 e = AoSize.zw;
+    return 0.25 * (AoMap.SampleLevel(LinearClamp, q + float2(-0.5, -0.5) * e, 0) + AoMap.SampleLevel(LinearClamp, q + float2(1.5, -0.5) * e, 0)
+                 + AoMap.SampleLevel(LinearClamp, q + float2(-0.5, 1.5) * e, 0) + AoMap.SampleLevel(LinearClamp, q + float2(1.5, 1.5) * e, 0));
+}
+
 float4 PS(PSIn i, bool front : SV_IsFrontFace) : SV_TARGET
 {
     ObjectData ob = Objects[i.Object];
@@ -228,7 +315,10 @@ float4 PS(PSIn i, bool front : SV_IsFrontFace) : SV_TARGET
     float3 envSpec = f0 * ab.x + ab.y;
     // The workshop around the scene is dim (dark walls, a few lamps): what a glossy surface mirrors is darker than the
     // light that reaches it from all sides, so the mirrored part is weighed down (a red wire stays red, not pink).
-    c += hemi * albedo * (1 - ob.Metallic) * (1 - envSpec) + hemiSpec * envSpec * lerp(0.4, 1.0, ob.Metallic);
+    // [ao] what the scene around closes off of the sky dims the sky's and the ground's light (opaque things only: they
+    // alone are in the depth the occlusion was found from)
+    float open = Ao.x > 0.5 && base.a > 0.99 ? Occlusion(i.Pos.xy) : 1;
+    c += (hemi * albedo * (1 - ob.Metallic) * (1 - envSpec) + hemiSpec * envSpec * lerp(0.4, 1.0, ob.Metallic)) * open;
     c += ob.Emissive;
     if (ob.GlowTint.w > 0.5)
     {
