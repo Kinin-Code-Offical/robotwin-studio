@@ -398,8 +398,10 @@ A small dish evaporates faster per square metre than a pool (its boundary layer 
 | Same cylinder, back stroke (the rod side's area) | 0.965 s | 0.982 s | +0.017 s | +1.8 % | ±10 % |
 | Force at the end stop (relief valve at full flow, 110 bar × A) | 13 823 N | 13 823 N | 0 | 0 % | −5 / +12 % |
 | The same load: overrun at the end stop; the reported position (200 mm stroke) | 0 / 200 mm | 0.000 mm / 200.00 mm | 0 | — | ≤ 0.5 mm / ≤ stroke |
+| A 12 V liquid pump (240 L/h, 3 m) lifting water 0.5 m from a tank: its flow against the head it gives (H₀s² − (H₀/Q₀²)Q² = Δz + v²/2g); what it gives out in a second | 3.654 L/min at 0.468 m, 0.995 of its speed; 60.9 mL | 3.654 L/min; 61.0 mL | 0 | 0 %; +0.2 % | ±0.1 %; −15 / +5 % (whole layers) |
+| The same pump circulating water between two tanks for 10 s (lifted 0.2 m over the second, back through a slot at the foot of the wall between them): the water's mass; what it drew less its heat and what it gave the water | conserved; 0 | 3100 particles, 0.60072 kg before and after; 0.13 mJ of 47.79 J | 0 | 0 %; 0.0003 % | exact; ≤ 0.5 % |
 
-**Test, source, conditions and validity:** `HydraulicsTests`. References: a fixed-displacement pump's flow (displacement × speed × volumetric efficiency), continuity (v = Q / A), force balance (F = p A). The network is solved quasi-statically: the sub-millisecond pressure waves of the oil's compressibility are not modelled.
+**Test, source, conditions and validity:** `HydraulicsTests`, `PumpTests`, `PumpLoopTests`. References: a fixed-displacement pump's flow (displacement × speed × volumetric efficiency), continuity (v = Q / A), force balance (F = p A). The network is solved quasi-statically: the sub-millisecond pressure waves of the oil's compressibility are not modelled.
 
 ## 8. Electrical, electromechanical, sensors
 

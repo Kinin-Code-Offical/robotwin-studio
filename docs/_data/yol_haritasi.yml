@@ -3483,9 +3483,11 @@ asamalar:
     ayrinti: Hidrolik pompanın debi dengesi sınanıyor; parçacıklı sıvıda pompa parçası yok, uzun koşuda kütle ve enerji bilançosu testi yok.
     alan: Deneyler
     oncelik: P2
-    durum: kismen
+    durum: bitti
+    tarih: 2026-12-02
     dis: '20.19'
     kanit: HydraulicsTests.TheHydraulicFaultsActThroughTheFlowBalance; 12-dogrulama.md:266
+    not: '2 Aralık, bitti (Side chat): parçacıklı sıvının pompası geldi (cf-aktuator, PumpTests) ve uzun koşu sınandı (PumpLoopTests): 12 V pompa suyu iki tank arasında 10 s döndürüyor, ikincinin 0,2 m üstüne kaldırıyor, aradaki duvarın dibindeki 12 mm''lik yarıktan geri akıyor. Suyun hiçbiri yaratılmıyor ya da kaybolmuyor (önce ve sonra 3100 parçacık, 0,60072 kg); döngü kararlı (son 5 s''de 311,6 mL, debi 3,74 L/dk; ikinci tank geri akışı süren 6,3 mm yukarıda); pompanın çektiği 47,79 J ısısı ve suya verdiği 2,226 J ile 0,13 mJ içinde kapanıyor. Not: yarıktan geri akışın görünen Cd''si 0,25 (keskin orifisin 0,61''i, OrificeTests''in 4 parçacıkta 0,53''ü): 12 mm''lik yarıkta 3 parçacık ve 10 mm''lik duvar boyunca kısa bir kanal; parçacık çözünürlüğünün sınırı.'
   - id: d20-20
     baslik: 100 ve üzeri bloktan oluşan yığın
     ayrinti: 20 bloklu kule 20 s duruyor, 64 kutunun yalnız süresi ölçülüyor; belgede sınır 30–40 blok. 100+ yığın testi yok (Aşama 4 geçerlilik).

@@ -1,0 +1,118 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using RobotTwin.CoreSim.Analog;
+using RobotTwin.CoreSim.Analog.Devices;
+using RobotTwin.CoreSim.Automation;
+using RobotTwin.CoreSim.Design;
+using RobotTwin.CoreSim.Sandbox;
+using Xunit;
+using Xunit.Abstractions;
+
+namespace RobotTwin.CoreSim.Tests
+{
+    /// <summary>
+    /// [d20-19] A pump running for a while: water circulating between two tanks. The 12 V pump on the first tank's floor lifts
+    /// the water over the second (its hose's end 0.2 m up), and it runs back through a slot at the foot of the wall between
+    /// them, driven by the difference in their levels. Over ten seconds not a drop is made or lost (the particles' count,
+    /// the liquid's mass); the loop settles where the slot gives back what the pump lifts (the second tank stands higher
+    /// by what drives that flow through the slot); and the energy closes: what the pump drew is its heat and what it gave
+    /// the water, to a few tenths of a per cent.
+    /// </summary>
+    public class PumpLoopTests
+    {
+        private readonly ITestOutputHelper _out;
+
+        public PumpLoopTests(ITestOutputHelper output) => _out = output;
+
+        private static PartLibrary Lib => PartLibrary.Default;
+
+        [Fact]
+        public void WaterPumpedRoundTwoTanksKeepsItsMassAndItsBooks()
+        {
+            const double L = 0.12, W = 0.06, H = 0.15, T = 0.01, Slot = 0.012, Hose = 0.2, Seconds = 10;
+            double bx = L + T;   // the second tank starts past the wall between them
+            var w = new WorldDocument();
+            w.Environment.AmbientC = 20;
+            void Wall(double x, double y, double z, double sx, double sy, double sz)
+            {
+                var b = w.AddBody("box", sx, sy, sz, new WorldPose { X = x, Y = y, Z = z }, "AHŞAP");
+                b.IsStatic = true;
+            }
+
+            Wall(-T / 2, W / 2, 0, T, W + 2 * T, H);   // the first tank's back wall
+            Wall(L + T / 2, W / 2, Slot, T, W + 2 * T, H - Slot);   // the wall between them, its slot at the floor
+            Wall(bx + L + T / 2, W / 2, 0, T, W + 2 * T, H);   // the second tank's far wall
+            Wall(bx / 2 + L / 2, -T / 2, 0, bx + L, T, H);   // the sides, both tanks long
+            Wall(bx / 2 + L / 2, W + T / 2, 0, bx + L, T, H);
+            var pump = w.AddComponent(Lib, "pump-12v-240lh", new WorldPose { X = 0.022, Y = W / 2 });
+            pump.IsStatic = true;
+            pump.Parameters["hose.x"] = (bx + L / 2).ToString(System.Globalization.CultureInfo.InvariantCulture);
+            pump.Parameters["hose.y"] = (W / 2).ToString(System.Globalization.CultureInfo.InvariantCulture);
+            pump.Parameters["hose.z"] = Hose.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            var water = w.AddBody("box", bx + L - 0.046, W - 0.001, 0.05, new WorldPose { X = 0.045 + (bx + L - 0.046) / 2, Y = W / 2, Z = 0.0005 }, "PLA");
+            water.Parameters["liquid"] = "water";
+            water.MassKg = 998.2 * (bx + L - 0.046) * (W - 0.001) * 0.05;
+            var psu = w.AddComponent(Lib, "psu-12v", new WorldPose { X = -0.3 });
+            w.Connect(new CableEnd { ObjectId = psu.Id, Pin = "+" }, new CableEnd { ObjectId = pump.Id, Pin = "+" }, 20);
+            w.Connect(new CableEnd { ObjectId = pump.Id, Pin = "-" }, new CableEnd { ObjectId = psu.Id, Pin = "-" }, 20);
+
+            var geo = new ApproximateGeometry(w, Lib);
+            var wc = WorldCompiler.Compile(w, Lib, c => 0.25);
+            var sim = new AnalogSimulator(wc.Compiled.Circuit, new AnalogOptions { MaxStep = 1e-3 });
+            sim.Initialize(InitialState.OperatingPoint);
+            var p = WorldPhysics.Build(w, geo.GeometryOf, wc);
+            var dev = wc.Compiled.DevicesOf(wc.ComponentRef(pump.Id)!).OfType<Pump>().Single();
+            var liquid = p.Liquids.Single().Body;
+            int count0 = liquid.Count;
+            double mass0 = liquid.TotalMass;
+            p.EnergyBalance();
+            double drawn = 0, hydraulic = 0, deliveredAt5 = 0;
+            var levels = new List<(double T, double A, double B)>();
+            double cell = liquid.Mass / liquid.RestDensity;
+            for (int i = 1; i <= (int)(Seconds * 1000); i++)
+            {
+                sim.Step(1e-3);
+                p.Advance(1e-3, sim);
+                drawn += dev.Voltage * dev.Current * 1e-3;
+                hydraulic += dev.HydraulicPower * 1e-3;
+                if (i == 5000) deliveredAt5 = p.PumpReadout(pump.Id)!.Value.Delivered;
+                if (i % 500 != 0) continue;
+                int a = 0, b = 0;
+                for (int k = 0; k < liquid.Count; k++)
+                {
+                    var x = liquid.Position(k);
+                    if (x.Z > 0.12) continue;   // the jet in the air
+                    if (x.X < L) a++;
+                    else if (x.X > bx) b++;
+                }
+
+                // the first tank's floor less the pump's 40 × 30 mm under its 35 mm top
+                double va = a * cell, open = L * W - 0.040 * 0.030, below = open * 0.035;
+                double levelA = va <= below ? va / open : 0.035 + (va - below) / (L * W);
+                levels.Add((i * 1e-3, levelA, b * cell / (L * W)));
+            }
+
+            var r = p.PumpReadout(pump.Id)!.Value;
+            double lastFive = (r.Delivered - deliveredAt5) / 1000;   // m³ the pump gave in the last five seconds
+            var lines = p.EnergyBalance();
+            double unaccounted = lines.Where(l => l.Account is EnergyAccount.Electrical or EnergyAccount.Thermal).Sum(l => Math.Abs(l.Unaccounted));
+            foreach (var lv in levels.Where(x => x.T % 2 < 0.25)) _out.WriteLine($"t {lv.T:F1} s: first tank {lv.A * 1000:F1} mm, second {lv.B * 1000:F1} mm");
+            var end = levels.Skip(levels.Count / 2).ToList();
+            double lift = end.Average(x => x.B - x.A);
+            // what drives the slot's return flow: the pump's flow through it, Cd·A·√(2g·Δh) (Cd 0.5–0.65 at this resolution)
+            double q = lastFive / 5, slotArea = Slot * W;
+            double cdSeen = q / (slotArea * Math.Sqrt(2 * 9.81 * Math.Max(lift, 1e-6)));
+            _out.WriteLine($"{count0} particles, {liquid.Count} after {Seconds} s; mass {mass0:F5} → {liquid.TotalMass:F5} kg");
+            _out.WriteLine($"pump {r.Flow:F3} L/min now, {lastFive * 1e6:F1} mL in the last 5 s; the second tank stands {lift * 1000:F2} mm higher (the slot's Cd that gives back the flow: {cdSeen:F2})");
+            _out.WriteLine($"drew {drawn:F2} J, gave the water {hydraulic:F3} J; the books are short {unaccounted * 1000:F2} mJ ({unaccounted / drawn * 100:F3} %)");
+            Assert.Equal(count0, liquid.Count);   // not a drop made or lost
+            Assert.Equal(mass0, liquid.TotalMass, 9);
+            Assert.InRange(r.Flow, 3.0, 4.0);   // 0.2 m up: near its 4 L/min free flow
+            Assert.InRange(lastFive / (r.Flow / 60000 * 5), 0.9, 1.05);   // steady
+            Assert.True(lift > 0, "the second tank stands higher, driving the water back");
+            Assert.InRange(cdSeen, 0.15, 0.7);   // the return through three particles across a 12 mm slot in a 10 mm wall
+            Assert.True(unaccounted < 0.005 * drawn, "what it drew is its heat and what it gave the water");
+        }
+    }
+}
