@@ -31,6 +31,14 @@ namespace RobotWin.Studio.Shell
         /// <summary>Puts a menu's common commands together in their order (after its own items), with their shortcuts.</summary>
         public static void Arrange(ItemsControl menu)
         {
+            if (menu.ItemsSource != null) return;   // a bound menu is its source's
+            MenuCustom.Restore(menu);   // [men-ozel] the hidden ones back in place, the edit row out, before arranging again
+            CommonBlock(menu);
+            MenuCustom.Apply(menu);   // [men-ozel] pinned first, hidden under "Gizlenenler", "Menüyü düzenle…" last
+        }
+
+        private static void CommonBlock(ItemsControl menu)
+        {
             var items = menu.Items.Cast<object>().ToList();
             var common = new List<(int Rank, MenuItem Item)>();
             foreach (var it in items.OfType<MenuItem>())
@@ -75,6 +83,6 @@ namespace RobotWin.Studio.Shell
             return -1;
         }
 
-        private static string HeaderOf(MenuItem it) => (it.Header as string ?? (it.Header as TextBlock)?.Text ?? string.Empty).Replace("_", string.Empty).Trim();
+        internal static string HeaderOf(MenuItem it) => (it.Header as string ?? (it.Header as TextBlock)?.Text ?? string.Empty).Replace("_", string.Empty).Trim();
     }
 }

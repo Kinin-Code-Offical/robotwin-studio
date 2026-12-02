@@ -71,6 +71,14 @@ namespace RobotWin.Studio
             foreach (var kv in p.Layouts) DockOf(kv.Key)?.Restore(kv.Value);
             foreach (var kv in p.Strips)
                 if (StripsOf(kv.Key) is { } host && host.LoadLayout(kv.Value)) host.Apply();
+            if (p.MenuPinned != null && p.MenuHidden != null)
+            {
+                // [men-ozel] its menus as they were
+                AppSettings.Current.MenuPinned = new List<string>(p.MenuPinned);
+                AppSettings.Current.MenuHidden = new List<string>(p.MenuHidden);
+                AppSettings.Current.Save();
+            }
+
             Navigate(p.Page);
         }
 
@@ -123,6 +131,8 @@ namespace RobotWin.Studio
             if (_code.Panels is { } cd) p.Layouts["code"] = cd.Snapshot();
             foreach (var page in new[] { "schematic", "world", "pcb", "model" })
                 if (StripsOf(page) is { } host) p.Strips[page] = host.SaveLayout();
+            p.MenuPinned = new List<string>(AppSettings.Current.MenuPinned);   // [men-ozel]
+            p.MenuHidden = new List<string>(AppSettings.Current.MenuHidden);
             return p;
         }
 

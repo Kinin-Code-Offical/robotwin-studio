@@ -1374,13 +1374,21 @@ namespace RobotWin.Studio.Pages
                 case "menu":
                 case "menu-wire":
                 case "menu-empty":
+                case "menu-custom":   // [men-ozel] "Sil" pinned, "Kes" hidden (in this run's settings only)
                     {
                         GridPoint at;
-                        if (fault == "menu" && firstPart != null) at = firstPart.Position;
+                        if (fault == "menu-custom")
+                        {
+                            Shell.AppSettings.Current.MenuPinned = new List<string> { "Sil" };
+                            Shell.AppSettings.Current.MenuHidden = new List<string> { "Kes" };
+                        }
+
+                        if (fault is "menu" or "menu-custom" && firstPart != null) at = firstPart.Position;
                         else if (fault == "menu-wire" && sch.Wires.FirstOrDefault(w => w.Points.Count >= 2) is { } w0)
                             at = new GridPoint((w0.Points[0].X + w0.Points[1].X) / 2, (w0.Points[0].Y + w0.Points[1].Y) / 2);
                         else at = new GridPoint(b.MinX - 2, b.MinY - 2);
                         var menu = Canvas.BuildContextMenuAt(at);
+                        Shell.MenuOrder.Arrange(menu);   // as it is when it opens: the common order, pins, hidden ones, the edit row
                         var p = Canvas.GridToScreen(at);
                         // Draw the menu items inline (a ContextMenu is a popup window and cannot be parented or captured).
                         var items = menu.Items.Cast<object>().ToList();

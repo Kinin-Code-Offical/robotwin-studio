@@ -90,6 +90,12 @@ namespace RobotWin.Studio.Shell
         /// <summary>[ui-ikon-yazi] Words beside the toolbars' icons (Shell/ToolbarLabels.cs); the Yeni başlayan workspace turns it on.</summary>
         public bool ToolbarLabels { get; set; }
 
+        /// <summary>[men-ozel] Right-click menu items pinned to the top of every menu they are in, in this order (their Turkish words).</summary>
+        public List<string> MenuPinned { get; set; } = new List<string>();
+
+        /// <summary>[men-ozel] Right-click menu items hidden under "Gizlenenler" in every menu they are in (their Turkish words).</summary>
+        public List<string> MenuHidden { get; set; } = new List<string>();
+
         /// <summary>[u18] The explanations put away with their ×, by the start of their words (Settings brings them back).</summary>
         public List<string> DismissedTips { get; set; } = new List<string>();
 

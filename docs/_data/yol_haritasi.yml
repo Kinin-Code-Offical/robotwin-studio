@@ -2819,9 +2819,11 @@ asamalar:
     ayrinti: Sık kullanılanı en üste sabitlemek, kullanılmayanı gizlemek, sırayı değiştirmek; çalışma alanı profiliyle birlikte kaydedilir.
     alan: Menüler
     oncelik: P2
-    durum: yapilacak
+    durum: bitti
     kaynak: '15.3'
-    not: '0.11''den taşındı (2 Aralık): başlanmadı; menülerin ortak düzeni ve yazarak arama 0.11''de bitti, menüyü özelleştirmek onların üstüne.'
+    tarih: 2026-12-02
+    kanit: Studio/RobotWin.Studio/Shell/MenuCustom.cs; Shell/MenuOrder.cs (Arrange); Shell/WorkspaceProfiles.cs (MenuPinned, MenuHidden); --fault menu-custom; 01-baslarken.md (Sağ tık menüleri)
+    not: '0.11''den taşındı (2 Aralık): başlanmadı; menülerin ortak düzeni ve yazarak arama 0.11''de bitti, menüyü özelleştirmek onların üstüne. 2 Aralık: her sağ tık menüsünün son satırı Menüyü düzenle… öğeleri En üstte ve Görünsün ile listeliyor; sabitlenen öğe bulunduğu her menünün başında (sabitleme sırasıyla), gizlenen menünün sonundaki Gizlenenler (n) altında ve yazarak aramada bulunur. Öğe sözcükleriyle tanınır (Kopyala''yı sabitlemek her yerde sabitler). Ayarlarda ve kaydedilen çalışma alanında saklanır.'
   - id: men-pasta
     baslik: 3B görünümde pasta menü
     ayrinti: Bir tuşu basılı tutunca imlecin çevresinde açılan görünüm ve araç menüsü (Blender gibi); sık işler tek harekette.

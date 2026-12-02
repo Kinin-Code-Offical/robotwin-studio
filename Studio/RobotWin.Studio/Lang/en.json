@@ -10520,7 +10520,14 @@
   "kaynak (V)": "source (V)",
   "Taramanın iki ucu farklı olmalı.": "The sweep's two ends must differ.",
   "Taranacak gerilim kaynağı yok: bir güç kaynağı ya da sinyal üreteci ekleyin (pilin gerilimi kimyasından gelir).": "No voltage source to sweep: add a power supply or a signal generator (a battery's voltage comes from its chemistry).",
-  "Hesaplanamadı: ": "Could not compute: "
+  "Hesaplanamadı: ": "Could not compute: ",
+  "Menüyü düzenle…": "Edit the menu…",
+  "Menüyü düzenle": "Edit the menu",
+  "Bu menüde en üste sabitlenecekleri ve gizlenecekleri seçin": "Choose what this menu keeps at its top and what it hides",
+  "Öğe": "Item",
+  "En üstte": "At the top",
+  "Görünsün": "Shown",
+  "En üstteki öğeler bulundukları her menünün başında durur; gizlenenler menünün sonundaki Gizlenenler'e girer ve yazarak aramada bulunur.": "Items at the top stand first in every menu they are in; hidden ones go under Hidden at the menu's end and are still found by typing."
  },
  "patterns": {
   "'{…}' çalışma alanı silindi": "Workspace '{0}' deleted",
@@ -14524,6 +14531,7 @@
   "{…} nesne sabitlendi": "{0} objects fixed",
   "{…} nesne serbest bırakıldı": "{0} objects freed",
   "{…}: {…} → {…}, {…} adım": "{…}: {…} → {…}, {…} steps",
-  "{…} adımda çalışma noktası bulunamadı": "no operating point at {…} steps"
+  "{…} adımda çalışma noktası bulunamadı": "no operating point at {…} steps",
+  "Gizlenenler ({…})": "Hidden ({0})"
  }
 }

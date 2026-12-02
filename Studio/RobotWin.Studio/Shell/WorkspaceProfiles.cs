@@ -15,6 +15,11 @@ namespace RobotWin.Studio.Shell
 
         /// <summary>[workspaces] Each page's tool strips over its canvas, as <see cref="OverlayHost.SaveLayout"/> writes them.</summary>
         public Dictionary<string, string> Strips { get; set; } = new Dictionary<string, string>();
+
+        /// <summary>[men-ozel] The right-click menus' pinned and hidden items when it was saved (null: a workspace saved before).</summary>
+        public List<string>? MenuPinned { get; set; }
+
+        public List<string>? MenuHidden { get; set; }
     }
 
     /// <summary>
