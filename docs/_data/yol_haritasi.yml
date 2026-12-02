@@ -3203,7 +3203,7 @@ asamalar:
     oncelik: P2
     durum: bitti
     dis: '4.6'
-    kanit: SharedPhysicsTests.ALiquidHoldsTogetherAsItsTemperatureLetsIt; 12-dogrulama.md:378
+    kanit: SharedPhysicsTests.ALiquidHoldsTogetherAsItsTemperatureLetsIt; 12-dogrulama.md:379
     not: '2 Aralık, bitti (Side chat): yüzey gerilimi sıcaklığı izliyor (LiquidKind.SurfaceTensionAt): su ve çoğu su olanlar IAPWS denklemiyle (0–100 °C tablosuna %0,1 içinde), etil alkol 50 °C''de ölçüme %0,5 içinde, gliserin, yağ ve bal ölçülmüş eğimleriyle; çözücüdeki havuz sıcaklığının değerini taşıyor. Akmazlık zaten Andrade ile el kitabına karşı doğrulanmıştı. Kılcallık ise çözünürlük sınırı: 5 mm aralıklı plakalarda su 2,7 mm yükselir, bir parçacıktan (3–4 mm) az; Sıvılar sayfasının sınırlarında yazılı.'
   - id: d4-7
     baslik: Küçük açıklıklardan sızıntı ve kap geçirimsizliği testleri
@@ -3265,10 +3265,11 @@ asamalar:
     ayrinti: 'Kirişin ısıl uzaması ve Euler burkulması var; 0.8.1''de burkulan kiriş ilk modunun yayını yapıyor (çiziliyor, gerilmeye giriyor) ve plaka iki yönde genleşiyor. Kalan: rijit gövdede ısıl genleşme.'
     alan: FEM
     oncelik: P2
-    durum: kismen
+    durum: bitti
     dis: '5.5'
-    kanit: docs/gelistirici/YOL_HARITASI.md:519; docs/kullanim/12-dogrulama.md:65-67 (FlexThermalTests)
+    kanit: docs/gelistirici/YOL_HARITASI.md:519; docs/kullanim/12-dogrulama.md:65-67 (FlexThermalTests); ThermalExpansionTests; 12-dogrulama.md:266
     eski: burkulan kirişin yayının çizilmesi
+    not: '2 Aralık, bitti (Side chat): rijit parçanın çarpışma şekli malzemesinin genleşmesiyle sıcaklığını izliyor (kutu, küre, silindir, dışbükey gövde; ağ ve çok parçalı parça boyutunu koruyor): 520 °C''de 100 mm çelik küp 0,30 mm uzun. Düz yataklı menteşe çalışma boşluklu (%0,25) delikteki mil: mil deliğini aşınca Lamé basıncı ve yatağın sürtünmesi eklemi tutuyor; bronz burçta çelik mil 228 °C''nin hemen altında serbest dönüyor, hemen üstünde 0,5 N·m''lik motora karşı sıkışıyor (ThermalExpansionTests). Rijit parça arada sıkışınca E·α·ΔT gerilmesini taşımıyor; esnek parça taşıyor.'
   - id: d5-6
     baslik: Dinamik yük, darbe ve titreşim analizi
     ayrinti: Kayıttaki yük tepelerinde yarı statik gerilme ve darbe yükü var, esnek gövdeler zamanda titreşiyor; geçici (dinamik) FEM ve frekans cevabı analizi yok.
@@ -3498,9 +3499,10 @@ asamalar:
     ayrinti: Esnek çubukta genleşme, ısıl gerilme ve burkulma var; katı gövde genleşmez, plaka genleşmesi ertelendi, geçmelerin sıkışması modellenmiyor.
     alan: Deneyler
     oncelik: P2
-    durum: kismen
+    durum: bitti
     dis: '20.17'
-    kanit: FlexThermalTests.AStockyBarHeldAtBothEndsCarriesMinusEAlphaDeltaT; 08-esnek-govdeler.md:76
+    kanit: FlexThermalTests.AStockyBarHeldAtBothEndsCarriesMinusEAlphaDeltaT; 08-esnek-govdeler.md:76; ThermalExpansionTests; 12-dogrulama.md:266
+    not: '2 Aralık, bitti (Side chat): rijit parçanın çarpışma şekli malzemesinin genleşmesiyle sıcaklığını izliyor (kutu, küre, silindir, dışbükey gövde; ağ ve çok parçalı parça boyutunu koruyor): 520 °C''de 100 mm çelik küp 0,30 mm uzun. Düz yataklı menteşe çalışma boşluklu (%0,25) delikteki mil: mil deliğini aşınca Lamé basıncı ve yatağın sürtünmesi eklemi tutuyor; bronz burçta çelik mil 228 °C''nin hemen altında serbest dönüyor, hemen üstünde 0,5 N·m''lik motora karşı sıkışıyor (ThermalExpansionTests). Rijit parça arada sıkışınca E·α·ΔT gerilmesini taşımıyor; esnek parça taşıyor.'
   - id: d20-19
     baslik: Uzun süre çalışan sıvı pompasında kütle ve enerji dengesi
     ayrinti: Hidrolik pompanın debi dengesi sınanıyor; parçacıklı sıvıda pompa parçası yok, uzun koşuda kütle ve enerji bilançosu testi yok.
@@ -3556,9 +3558,9 @@ asamalar:
     oncelik: P3
     durum: bitti
     tarih: 2026-12-02
-    kanit: VesselPressureTests; 12-dogrulama.md:404
+    kanit: VesselPressureTests; 12-dogrulama.md:405
     eski: kapalı kapta buhar basıncının
-    not: '2 Aralık, bitti (Side chat): ağzına oturan kapağın altında gazın basıncı hapsolan havanın sıcaklığı ve hacmiyle, toplanan buharla yükseliyor; kapağı yukarı, kabı aşağı itiyor, sıvı o basınçta kaynıyor; 0,2 mm kalkan kapak salıyor, aralıklı kapak basınç yapmıyor. 5 kg kapak 8,1 kPa tutuyor, su 102,04 °C''de kaynıyor (Antoine); 0,226 kg kapak 768 Pa''da kalkıyor (ağırlığı/alan 668 Pa), 2 s''de dört kez tıkırdıyor (VesselPressureTests). Bilinen sınır: sıvıdan dışarı taşan bir gövde (sudan çıkan taş) iç hava aramasını şaşırtır.'
+    not: '2 Aralık, bitti (Side chat): ağzına oturan kapağın altında gazın basıncı hapsolan havanın sıcaklığı ve hacmiyle, toplanan buharla yükseliyor; kapağı yukarı, kabı aşağı itiyor, sıvı o basınçta kaynıyor; 0,2 mm kalkan kapak salıyor, aralıklı kapak basınç yapmıyor. 5 kg kapak 8,1 kPa tutuyor, su 102,04 °C''de kaynıyor (Antoine); 0,226 kg kapak 768 Pa''da kalkıyor (ağırlığı/alan 668 Pa), 2 s''de dört kez tıkırdıyor (VesselPressureTests). Bilinen sınır: sıvıdan dışarı taşan bir gövde (sudan çıkan taş) iç hava aramasını şaşırtır. Düzeltme (aynı gün, taş sıcaklığıyla büyüyünce): 5 kg kapak 7,8 kPa, su 101,95 °C; hafif kapak 841 Pa''da kalkıyor (basınç 50 ms''lik ısıl adımda okunuyor, adımda 672 Pa''ya kadar artıyor), 2 s''de beş kez.'
   - id: sira-denetimi
     baslik: Bağlı çözücülerin sırası denetimi
     ayrinti: 'Render''ın "Adım sırası denetimi" koşunun başını her dilimde mekanik yazılımdan ve devreden önce ilerletilerek yeniden çalıştırır, yolları ve kanalları karşılaştırır; zaman adımı denetimi de açıksa sıranın etkisini adımınkiyle oranlar (arabada konumda 0,42 mm, adımınkinin beşte biri). Denetim, başsız koşucuda telsizin devreden sonra ilerlediğini de buldu; artık uygulamadaki gibi önce.'
@@ -3573,7 +3575,7 @@ asamalar:
     oncelik: P3
     durum: bitti
     tarih: 2026-12-02
-    kanit: FrostTests; 12-dogrulama.md:402
+    kanit: FrostTests; 12-dogrulama.md:403
     not: '2 Aralık, bitti (Side chat): 0 °C altındaki yüzey odanın nemini buzun buhar basıncına (Buck 1996) göre kırağı olarak süblimleşme ısısıyla topluyor; üstündeki su donuyor, kırağı ısınınca 0 °C üstündeki ısısının yettiği kadar eriyip su olarak akıyor ve damlıyor; kırağı akmıyor, yüzeyi yalıtıyor (150 kg/m³, 0,1 W/m·K), üstündeki temas kaygan. −10 °C çelik blok benzeşimin buz üstündeki hızıyla topluyor, süblimleşme ısısıyla %0,3 içinde ısınıyor; −1 °C plakanın kırağısı 0 °C''yi geçince suya dönüyor, kayıp yok (FrostTests). Uygulamada kırağının beyaz görünüşü henüz çizilmiyor (WorldPhysics.Frost hazır).'
   - id: f-islak-surtunme
     baslik: Islak yüzeyde sürtünme
@@ -3591,7 +3593,7 @@ asamalar:
     oncelik: P2
     durum: bitti
     tarih: 2026-12-02
-    kanit: SqueezeFilmTests; LiquidCouplingTests; 12-dogrulama.md:408
+    kanit: SqueezeFilmTests; LiquidCouplingTests; 12-dogrulama.md:409
     kaynak: H14
     not: '2 Aralık, bitti (Side chat): ıslak her temas yamasına Reynolds yağlamasından sıkışma filmi, yamanın ortasında (Mechanics/PhysicsScene.Films.cs): yüze yüz değen yama alanınca bir disk, yaklaşmaya F = (3π/2)·μ·R⁴·v/h³ (Stefan), eğilmeye M = (π/8)·μ·R⁶·ω/h³; eğri gövde küre, F = 6π·μ·R²·v/h. Temaslarla birlikte çözülen örtük sönümleyici; aralık bir parçacığa genişledikçe söner, ayrılırken ortam basıncına kadar çeker (kavitasyon), 10 µm''de pürüz değer; işi temasın ısısı. Islaklığı dünyanın sıvıları söylüyor (LiquidBody.Wets). Sonuç: suyun içinde oturan 40 mm disk Stefan yasasına 0,5 ve 0,1 ms''de %0,55 / %0,37 içinde, eğilmeden; filmin ısısı düşüşün enerjisine eşit (131,72 µJ); balda oturan 10 mm bilye kürenin yasasına %0,6 içinde (SqueezeFilmTests). Bardağa bırakılan 20 mm blok sekmeden oturuyor, su 67 mm''de (önce bir koşuda blok 57 mm sekiyor, su 170 mm). Yamanın köşelerine nokta sönümleyici olarak dağıtılan film çözücünün geçişlerinde %8 güçlü çıkıyor ve eğilmeyi altı kat sert tutuyordu; silindirin tabanı altı noktayla örneklendiği için alanı gerçek dairesi. Düzeltme (aynı gün, Stribeck eğrisinden sonra, d2-8): bardağa bırakılan blok dürtülmüş sekiz koşuda 0–11 mm sekiyor, su 74–90 mm''de, hepsinde bardakta (100 mm); buhar şablonunun taşı tabandan en çok 0,044 m/s ile kalkıyor (kuru camda 0,610).'
   - id: d21-1b
@@ -3643,7 +3645,7 @@ asamalar:
     alan: Sıvı ve ısı
     oncelik: P1
     durum: bitti
-    kanit: LiquidTests.ABlockSinkingOntoTheFloorOfAGlassStaysInIt; 12-dogrulama.md:407
+    kanit: LiquidTests.ABlockSinkingOntoTheFloorOfAGlassStaysInIt; 12-dogrulama.md:408
     tarih: 2026-11-30
     kaynak: H14
     not: '0.9''dan taşındı: dar aralıkta sıkışan suyun direnci bir araştırma işi, 0.12''nin fizik derinliği hedefiyle; sıçrama bugün 74–99 mm''de, test açık. 2 Aralık (Side chat): dar aralıkta sıkışan suyun direnci sıkışma filmiyle geldi (f-sikisma-filmi). 10⁻⁷ m dürtülmüş sekiz koşunun altısında blok sekmiyor, su 67–78 mm''de; birinde 0,5 mm ve 90 mm; birinde blok 18 mm sekiyor, su 105 mm''ye çıkıyor (bardak 100 mm; önce en kötüsü 57 mm ve 170 mm). O koşuda blok tabana 0,8° eğik, 0,72 m/s ile iniyor ve tabana 1,6 mm kala son parçacık tabakası (3,85 mm) onu geri atıyor: film değil, parçacık çözünürlüğü. Kalan: blokla taban arasında son parçacık tabakasının yana kaçması. 2 Aralık, bitti (Side chat): sıkışma filmi ve Stribeck eğrisiyle dürtülmüş sekiz koşunun hepsinde su bardakta kalıyor (74–90 mm, bardak 100 mm), blok 0–11 mm sekiyor, dördü hiç sekmeden (LiquidTests).'

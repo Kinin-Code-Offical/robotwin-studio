@@ -56,20 +56,24 @@ namespace RobotTwin.CoreSim.Tests
             var l = p.Liquids.Single();
             int vents = 0;
             bool was = false;
-            double before = 0, first = double.NaN, area = 0;
+            double before = 0, first = double.NaN, area = 0, rise = 0;
             for (int i = 1; i <= 2000; i++)
             {
                 p.Advance(1e-3, null);
                 if (p.HeadspaceOf(l) is not { } hs) continue;
                 area = Math.PI * hs.Radius * hs.Radius;
-                if (!hs.Vented) before = hs.Pressure - 101325;
+                if (!hs.Vented)
+                {
+                    if (vents == 0) rise = Math.Max(rise, hs.Pressure - 101325 - before);   // a thermal step's rise (50 ms)
+                    before = hs.Pressure - 101325;
+                }
                 else if (!was && ++vents == 1) first = before;
                 was = hs.Vented;
             }
 
             double lift = LidKg * 9.81 / area;
-            _out.WriteLine($"lifted {vents} times in 2 s; first at {first:F0} Pa over the room's (its weight over the headspace's {area * 1e4:F1} cm²: {lift:F0} Pa)");
-            Assert.InRange(first, 0.95 * lift, 1.25 * lift);   // it lifts once its steam outweighs it (the pressure read each thermal step)
+            _out.WriteLine($"lifted {vents} times in 2 s; first at {first:F0} Pa over the room's (its weight over the headspace's {area * 1e4:F1} cm²: {lift:F0} Pa; the pressure rose by up to {rise:F0} Pa a thermal step)");
+            Assert.InRange(first, 0.95 * lift, lift + rise);   // it lifts on the thermal step after its steam outweighs it
             Assert.True(vents >= 3, "it rattles: lifts, lets the steam out, falls back and seals again");
         }
 

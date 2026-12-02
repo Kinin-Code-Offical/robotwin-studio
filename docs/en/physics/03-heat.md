@@ -115,6 +115,8 @@ A part's temperature (the API's `temperature_c`, the charts, the thermal camera)
 
 To see it: **Görünüm → Isı kamerası (dünya)** (View → Thermal camera). With the mouse over a part, the temperature at that point and the part's nodes are shown.
 
+**Thermal expansion.** A part's collision shape is its drawn size at the room's temperature, scaled by 1 + α·(T − T_room) (a box, a sphere, a cylinder, a convex hull; a mesh or a part of several pieces keeps its size). A hinge on a plain bearing (a bronze or plastic bush, a pin in a printed hole) is a shaft in a bore with a running clearance of 0.25 % of the bore: when the shaft outgrows its bore the fit presses with Lamé's pressure, p = δ / (d·[(1/E_h)·((D² + d²)/(D² − d²) + ν_h) + (1/E_s)·(1 − ν_s)]) for a solid shaft in a hub twice its bore, and the bearing's friction holds the joint with μ·p·π·d·L·d/2: a hot shaft seizes in a cold bush. A rigid part pressed between other parts as it grows does not carry the thermal stress E·α·ΔT; a flexible part does (see Flexible bodies).
+
 ## Validity range
 
 The model's accuracy has been measured over the range below; the test behind each figure is in the [Validation](../guide/12-validation.md) chapter.

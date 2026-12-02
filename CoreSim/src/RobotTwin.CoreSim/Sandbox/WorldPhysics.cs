@@ -191,6 +191,8 @@ namespace RobotTwin.CoreSim.Sandbox
             p.BuildPlates();   // [d20-1] a free thin plate falls as a plate does (Sandbox/WorldPhysics.Plates.cs)
             p.ApplyLaunches(world);   // [aero] hand-launched aircraft
             p.BuildThermal(world);   // [thermal] part temperatures, softening, melting (Sandbox/WorldPhysics.Thermal.cs)
+            p.ExpandSolids();   // [d5-5] parts at their starting temperatures' sizes, from the first step
+            p.SeizeFits();   // [d20-17] and a shaft already grown into its bush held from it
             p.BuildHeatSources();   // [fir-isi] a body's own heater or thermostat (Sandbox/WorldPhysics.Sources.cs)
             p.BuildGas(world);   // [gas] pressure vessels, propellant grains, nozzles, water (Sandbox/WorldPhysics.Gas.cs)
             p.BuildChutes();   // [launch] recovery parachutes (Sandbox/WorldPhysics.Launch.cs)
@@ -503,6 +505,7 @@ namespace RobotTwin.CoreSim.Sandbox
             if (j.Friction > 0 && kind is (JointKind.Hinge or JointKind.Slider)) joint.Friction = j.Friction;   // [phys] bushing / bearing friction
             AddSpring(j, joint);   // [spring] torsion / coil spring and damper (Sandbox/WorldPhysics.Springs.cs)
             if (kind is JointKind.Hinge or JointKind.Slider) joint.LoadFriction = Bearings.LoadFriction(j);   // [bearing] Sandbox/Bearings.cs
+            if (kind == JointKind.Hinge && Bearings.Find(j.Bearing) is { Linear: false, Mu: >= 0.01 }) _fitJoints.Add((j, joint));   // [d20-17] a shaft in a bush
             if (j.BreakForce > 0) joint.BreakForce = j.BreakForce;
             else if (kind == JointKind.Fixed && j.Fastening.Length > 0)
             {

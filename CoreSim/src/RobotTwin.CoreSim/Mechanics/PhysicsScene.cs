@@ -389,6 +389,9 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>Coulomb friction torque (force) in the joint.</summary>
         public double Friction { get; set; }
 
+        /// <summary>[d20-17] The friction (N·m) of a shaft grown into its bush (Sandbox/WorldPhysics.Expansion.cs).</summary>
+        internal double FitFriction;
+
         /// <summary>[couple] Friction of a gear mesh or a screw's thread this joint drives, from the load it carries (Mechanics/PhysicsScene.Couplings.cs).</summary>
         internal double MeshFriction;
 
@@ -2491,9 +2494,9 @@ namespace RobotTwin.CoreSim.Mechanics
                 }
                 else j.Impulse[RoleDrive] = 0;
 
-                if (j.Friction + j.MeshFriction + j.BearingFriction > 0)
+                if (j.Friction + j.MeshFriction + j.BearingFriction + j.FitFriction > 0)
                 {
-                    double f = (j.Friction + j.MeshFriction + j.BearingFriction) * h;
+                    double f = (j.Friction + j.MeshFriction + j.BearingFriction + j.FitFriction) * h;   // [d20-17] a seized fit's too
                     AddRow(new Row
                     {
                         P = p, C = c, Joint = ji, Slot = RoleFriction, LP = lp, AP = ap, LC = lc, AC = ac, Mass = mass, Target = 0, Lo = -f, Hi = f,

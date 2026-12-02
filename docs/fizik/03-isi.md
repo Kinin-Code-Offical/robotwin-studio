@@ -115,6 +115,8 @@ Bir parçanın sıcaklığı (API'nin `temperature_c`'si, grafikler, ısı kamer
 
 Görmek için: **Görünüm → Isı kamerası (dünya)**. Fare bir parçanın üstündeyken o noktanın sıcaklığı ve parçanın düğümleri gösterilir.
 
+**Isıl genleşme.** Bir parçanın çarpışma şekli oda sıcaklığındaki çizilmiş boyutudur, 1 + α·(T − T_oda) ile ölçeklenir (kutu, küre, silindir, dışbükey gövde; ağ ya da çok parçalı parça boyutunu korur). Düz yataklı bir menteşe (bronz ya da plastik burç, baskı deliğinde pim) çapın %0,25'i çalışma boşluklu bir delikteki mildir: mil deliğinden fazla büyüyünce geçme Lamé basıncıyla sıkar, göbeği çapının iki katı dolu mil için p = δ / (d·[(1/E_h)·((D² + d²)/(D² − d²) + ν_h) + (1/E_s)·(1 − ν_s)]), yatağın sürtünmesi de eklemi μ·p·π·d·L·d/2 ile tutar: sıcak mil soğuk burçta sıkışır. Büyürken başka parçalar arasında sıkışan rijit parça E·α·ΔT ısıl gerilmesini taşımaz; esnek parça taşır (bkz. Esnek gövdeler).
+
 ## Geçerlilik aralığı
 
 Modelin doğruluğu aşağıdaki aralıkta ölçülmüştür; her sayının testi [Doğrulama](../kullanim/12-dogrulama.md) bölümündedir.
