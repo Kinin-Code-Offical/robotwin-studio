@@ -10533,7 +10533,9 @@
   "Nesnenin eksenleri": "The object's axes",
   "nesnenin eksenleri": "the object's axes",
   "Malzemenin yoğunluğu ve doluluk oranıyla; ağırlık merkezi ve tensör seçilen eksenlerde.": "With the material's density and the infill; the centre of mass and the tensor along the chosen axes.",
-  "koptu": "broken"
+  "koptu": "broken",
+  "Isı katmanı": "Heat layer",
+  "Devre çalışırken her parça sıcaklığına ya da kaybettiği güce göre boyanır; bantlar sabittir (85 °C ticari, 125 °C endüstriyel sınır; 125 mW 0805, ¼ W).": "While the circuit runs every part is coloured by its temperature or the power it loses; the bands are fixed (85 °C the commercial, 125 °C the industrial limit; 125 mW an 0805, ¼ W)."
  },
  "patterns": {
   "'{…}' çalışma alanı silindi": "Workspace '{0}' deleted",

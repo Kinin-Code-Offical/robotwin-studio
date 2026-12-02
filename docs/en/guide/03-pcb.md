@@ -163,6 +163,12 @@ In the **Nets** tab each net class's card shows what the class's track width giv
 
 **Differential pair route:** in the routing tool's group (press and hold the track button). Click a pad of a pair (D+/D−, `_P`/`_N`, CAN H/L): both of its pads are taken. Each click adds a leg to the pair's centreline (straight, then 45°); the two tracks run on either side of it at the pair's **Gap**, mitred at the corners, and leave their pads at 45° to join the pair. Both lengths and their difference show beside the cursor. A click on the pair's pads at the other end puts the tracks down; **Enter** or a double click finishes where it is, **Backspace** takes the last leg back, **Esc** drops it. A pair too close to another net's copper, or whose ends are in opposite order (the tracks would cross), is drawn red and not placed. A pair found from its names joins the board's pairs when it is placed, and the DRC holds it to its gap and skew. At corners the inner track is the shorter: when the skew is over the limit, the length tuner evens it out. The options bar sets the width and the layer.
 
+## Heat layer
+
+The **Heat layer** in the Layers tab (Off, Temperature, Power loss) colours every part's footprint on the 2D board by its temperature or the power it loses while the circuit runs; where a part is large enough on screen its value is written on it, and the bands are in the legend at the bottom right. The bands are fixed, not stretched to the hottest part: 35, 50, 70 °C, a commercial part's 85 °C, an industrial part's 125 °C; for power 10 mW, 50 mW, an 0805 resistor's 125 mW, ¼ W, 1 W. The power is averaged over about a second (a PWM'd switch shows its mean); a motor's copper, friction and gear losses and a cell's I²R count, a source's delivered power does not.
+
+![Heat layer: power loss on the motor-driver board](../../images/en/pcb-heat.png)
+
 ## 3D view
 
 **3D** shows the board with its parts in 3D. While simulating, LEDs light up and hot parts glow.

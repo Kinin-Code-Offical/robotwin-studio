@@ -2858,10 +2858,11 @@ asamalar:
     ayrinti: Seçili parçanın akımı ve sıcaklığı panelde, 3B kartta ısınan parça kızarıyor; 2B kartta bütün parçalar için sıcaklık ve güç kaybı katmanı yok.
     alan: Devre ve PCB
     oncelik: P2
-    durum: kismen
+    durum: bitti
+    tarih: 2026-12-02
     dis: '7.7'
-    kanit: docs/kullanim/03-pcb.md:168; Studio/RobotWin.Studio/Pages/PcbPage.Live.cs
-    not: '0.11''den taşındı (2 Aralık): seçili parçanın akımı ve sıcaklığı panelde, 3B kartta ısınan parça kızarıyor; kalan 2B kartta bütün parçalar için sıcaklık ve güç kaybı katmanı.'
+    kanit: docs/kullanim/03-pcb.md:168; Studio/RobotWin.Studio/Pages/PcbPage.Live.cs; Studio/RobotWin.Studio/Pcb/BoardCanvas.Heat.cs; 03-pcb.md (Isı katmanı)
+    not: '0.11''den taşındı (2 Aralık): seçili parçanın akımı ve sıcaklığı panelde, 3B kartta ısınan parça kızarıyor; kalan 2B kartta bütün parçalar için sıcaklık ve güç kaybı katmanı. 2 Aralık: Katmanlar sekmesinde Isı katmanı (Kapalı, Sıcaklık, Güç kaybı): her parçanın ayak izi sabit bantlarla boyanıyor (85 °C ticari, 125 °C endüstriyel; 125 mW, ¼ W, 1 W), değeri üstünde, gösterge sağ altta; güç yaklaşık 1 s ortalama, motorun bakır, sürtünme ve dişli kaybı ve pilin I²R''si dahil (Pcb/BoardCanvas.Heat.cs, Pages/PcbPage.Live.cs, --fault heat / heat-power).'
   - id: d7-8
     baslik: Bode, geçici, AC ve DC analizleri için ortak grafik
     ayrinti: Osiloskop (geçici), frekans cevabı (Bode, AC), multimetre (DC) ayrı sekmelerde; ortak grafik ve DC tarama yok. INCELEME 11'deki gruplamayla.

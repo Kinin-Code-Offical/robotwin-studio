@@ -991,7 +991,7 @@ namespace RobotWin.Studio
                 _pcb.Show3D(true);
             }
 
-            if (page == "pcb" && fault is "3d" or "live")
+            if (page == "pcb" && fault is "3d" or "live" or "heat" or "heat-power")
             {
                 if (simulate != null && double.TryParse(simulate, NumberStyles.Float, CultureInfo.InvariantCulture, out double s3) && W.Simulation.Start())
                 {
@@ -1000,6 +1000,7 @@ namespace RobotWin.Studio
                 }
 
                 if (fault == "3d") _pcb.Show3D(true);
+                else if (fault is "heat" or "heat-power") _pcb.ShowHeatForSnapshot(fault == "heat");   // [d7-7]
                 else _pcb.RefreshLiveForSnapshot();
             }
 

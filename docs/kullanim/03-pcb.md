@@ -163,6 +163,12 @@ Bir yolun karakteristik empedansı katman yapısından hesaplanır: dış katman
 
 **Fark çifti yolu:** yol aracının grubundadır (yol düğmesini basılı tutun). Bir çiftin (D+/D−, `_P`/`_N`, CAN H/L) pedine tıklayın: iki pedi birden alır. Her tıklama çiftin orta hattına bir bacak ekler (önce düz, sonra 45°); iki yol bu hattın iki yanından çiftin **Aralık**'ıyla, köşelerde gönyeli olarak birlikte gider, pedlerinden 45° ile çıkıp çifte katılır. İmlecin yanında iki uzunluk ve farkları görünür. Karşı uçtaki çift pedlerine tıklayınca yollar yerine konur; **Enter** ya da çift tık olduğu yerde bitirir, **Geri** son bacağı alır, **Esc** bırakır. Başka bir ağın bakırına fazla yaklaşan ya da uçları ters sırada olan (yollar kesişir) çift kırmızı çizilir ve konmaz. Adından bulunan çift, yol konunca kartın çiftlerine eklenir; DRC onu aralığına ve farkına göre denetler. Köşelerde iç yol kısa kalır: fark sınırı aşarsa uzunluk ayarı eşitler. Seçenek çubuğundan genişlik ve katman seçilir.
 
+## Isı katmanı
+
+Katmanlar sekmesindeki **Isı katmanı** (Kapalı, Sıcaklık, Güç kaybı) devre çalışırken 2B kartta her parçanın ayak izini sıcaklığına ya da kaybettiği güce göre boyar; parça yeterince büyük görünüyorsa değeri üstüne yazılır, bantlar sağ alttaki göstergededir. Bantlar sabittir, en sıcak parçaya göre gerilmez: 35, 50, 70 °C, ticari parçanın 85 °C'si, endüstriyel parçanın 125 °C'si; güçte 10 mW, 50 mW, 0805 direncin 125 mW'ı, ¼ W, 1 W. Güç kaybı yaklaşık bir saniyelik ortalamadır (PWM'li bir anahtar ortalamasını gösterir); motorun bakır, sürtünme ve dişli kayıpları, pilin I²R'si sayılır, kaynağın verdiği güç sayılmaz.
+
+![Isı katmanı: motor sürücü kartında güç kaybı](../images/pcb-heat.png)
+
 ## 3D görünüm
 
 **3D** düğmesi kartı parçalarıyla birlikte 3 boyutlu gösterir. Simülasyon çalışırken LED'ler yanar, ısınan parçalar kızarır.

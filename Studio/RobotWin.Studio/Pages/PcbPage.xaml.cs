@@ -2274,6 +2274,7 @@ namespace RobotWin.Studio.Pages
             LayersPanel.Children.Add(Switch("Çizimler ve ölçüler", Canvas.ShowDrawings, v => { Canvas.ShowDrawings = v; Canvas.InvalidateVisual(); }));
             LayersPanel.Children.Add(Switch("Ped numaraları ve hatları", Canvas.ShowPadNames, v => { Canvas.ShowPadNames = v; Canvas.InvalidateVisual(); }));
             LayersPanel.Children.Add(Switch("Yüksek kontrast (diğer katmanlar soluk)", Canvas.HighContrast, v => { Canvas.HighContrast = v; Canvas.InvalidateVisual(); }));
+            HeatLayerRow();   // [d7-7] Pages/PcbPage.Live.cs
             OpacityRows();   // [opacity] KiCad's Objects tab (Pages/PcbPage.Opacity.cs)
             LayerPairRow();   // [layer-pair] KiCad's layer pair for V (Pages/PcbPage.Opacity.cs)
             if (Canvas.HighlightNet != null)

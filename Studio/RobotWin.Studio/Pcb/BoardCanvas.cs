@@ -536,6 +536,7 @@ namespace RobotWin.Studio.Pcb
             DrawGraphics(dc, board);   // [graphics] each by its layer's switch
             DrawRuleAreas(dc, board);   // [keepout]
             if (ShowRatsnest || LocalRatsnest.Count > 0 || _sel.OfType<BoardComponent>().Any()) DrawRatsnest(dc, board);   // [local-rats]
+            DrawHeat(dc, board);   // [d7-7] the heat layer while the circuit runs
             DrawSelection(dc, board);
             DrawGraphicPreview(dc);   // [graphics]
             DrawDiffPreview(dc);   // [diffroute]
