@@ -48,8 +48,6 @@ namespace RobotWin.Studio.Pages
 
         public void OnShown()
         {
-            // [ui-review] counted when shown: a part registered after the page was made is counted too
-            Facts.Text = $"{Workspace.Current.Library.Presets.Count} parça  ·  analog devre çözücü  ·  ATmega328P ve ESP32  ·  çok katmanlı PCB, Gerber, KiCad  ·  çok gövdeli dünya";
             BuildRecent();
             BuildBackups();
         }

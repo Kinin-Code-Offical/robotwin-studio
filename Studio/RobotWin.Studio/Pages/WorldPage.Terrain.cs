@@ -455,7 +455,7 @@ namespace RobotWin.Studio.Pages
             };
             Inspector.Children.Add(Labeled("Grup", group));
             int mates = WorldBuilding.GroupMates(world, o).Count;
-            if (mates > 0) Inspector.Children.Add(Note($"Grupta {mates} nesne daha var; sürüklerken birlikte taşınırlar."));
+            if (mates > 0) Inspector.Children.Add(Note($"Grupta {mates} nesne daha"));
             else Inspector.Children.Add(Action("Yeni grup başlat", () => Edit("Grup oluşturuldu", () => WorldBuilding.SetGroup(o, WorldBuilding.NewGroupName(world)))));
 
             if (world.Terrain != null)

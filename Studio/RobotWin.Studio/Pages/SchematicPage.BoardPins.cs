@@ -44,7 +44,7 @@ namespace RobotWin.Studio.Pages
             var boards = W.Schematic.Parts.Where(p => W.Library.Find(p.PartId)?.Symbol == SymbolKind.Board).ToList();
             if (boards.Count == 0)
             {
-                PinPanel.Children.Add(Hint("Devrede Arduino kartı yok. Kütüphanedeki 'Geliştirme Kartı' kategorisinden ekleyebilirsiniz."));
+                PinPanel.Children.Add(Hint("Devrede Arduino kartı yok."));
                 return;
             }
 

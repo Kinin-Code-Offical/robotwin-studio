@@ -22,7 +22,6 @@ namespace RobotWin.Studio.Shell
         private readonly TextBox _where = new TextBox();
         private readonly TextBlock _folder = new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 6, 0, 0) };
         private readonly ListBox _templates = new ListBox { Height = 320 };
-        private readonly TextBlock _about = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 0) };
         private readonly Image _cover = new Image { Stretch = Stretch.UniformToFill };
         private readonly Border _coverBox = new Border { Height = 176, CornerRadius = new CornerRadius(6), ClipToBounds = true, BorderThickness = new Thickness(1) };
 
@@ -86,8 +85,6 @@ namespace RobotWin.Studio.Shell
             _coverBox.SetResourceReference(Border.BackgroundProperty, "B.Canvas");
             _coverBox.SetResourceReference(Border.BorderBrushProperty, "B.Border");
             side.Children.Add(_coverBox);
-            _about.SetResourceReference(StyleProperty, "Text.Caption");
-            side.Children.Add(_about);
             pick.Children.Add(side);
             panel.Children.Add(pick);
 
@@ -220,7 +217,7 @@ namespace RobotWin.Studio.Shell
 
         private void ShowAbout()
         {
-            _about.Text = Chosen?.Description ?? string.Empty;
+            _coverBox.ToolTip = Chosen?.Description;   // [no-explanations] what it is, on the cover's tooltip
             _cover.Source = Chosen is { } chosen ? TemplateCovers.Get(chosen.Key) : null;   // [kapak] what it makes
             _coverBox.Visibility = _cover.Source != null ? Visibility.Visible : Visibility.Collapsed;
             // the project is called after its template until the user names it
@@ -248,8 +245,9 @@ namespace RobotWin.Studio.Shell
                 target = _where.Text;
             }
 
-            bool taken = Directory.Exists(target);
-            _folder.Text = Lang.T("Klasör") + ": " + target + (taken ? "  (" + Lang.T("var; yanına numaralı bir klasör açılır") + ")" : string.Empty);
+            // the folder the project will get (a numbered one beside a name already taken)
+            string made = Directory.Exists(target) && Path.GetDirectoryName(target) is { } parent ? ProjectActions.UniqueFolder(parent, Path.GetFileName(target)) : target;
+            _folder.Text = Lang.T("Klasör") + ": " + made;
         }
 
         private void Browse()

@@ -458,7 +458,7 @@ namespace RobotWin.Studio.Libraries
             Grid.SetColumn(fpCard, 2);
             grid.Children.Add(fpCard);
             p.Children.Add(grid);
-            p.Children.Add(Caption("Sol: şematik sembol (bacak uçlarında pad numaraları) · Sağ: " + (item.Footprint != null ? $"kılıf '{item.Footprint.Id}' ({item.Footprint.Pads.Count} pad)" : "kılıf bulunamadı")));
+            p.Children.Add(Caption(item.Footprint != null ? $"Kılıf '{item.Footprint.Id}' · {item.Footprint.Pads.Count} pad" : "Kılıf bulunamadı"));
 
             // Pin → pad table.
             p.Children.Add(Overline("Bacak → pad eşlemesi"));
@@ -626,7 +626,7 @@ namespace RobotWin.Studio.Libraries
                 var view = new FootprintView { Height = 150, Margin = new Thickness(0, 8, 0, 0) };
                 view.Show(fp);
                 p.Children.Add(Card(view, 0));
-                if (fp != null && fp.Pads.Count != sub.Pins.Count) p.Children.Add(new TextBlock { Text = $"Kılıfta {fp.Pads.Count} pad var, alt devrenin {sub.Pins.Count} bacağı var; bacak n → pad n eşlenir.", Foreground = B("B.Warning"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) });
+                if (fp != null && fp.Pads.Count != sub.Pins.Count) p.Children.Add(new TextBlock { Text = $"Kılıf {fp.Pads.Count} pad · alt devre {sub.Pins.Count} bacak", Foreground = B("B.Warning"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) });
 
                 p.Children.Add(Overline("Kaynak"));
                 p.Children.Add(new TextBox
@@ -721,7 +721,7 @@ namespace RobotWin.Studio.Libraries
             Grid.SetColumn(c2, 2);
             grid.Children.Add(c2);
             p.Children.Add(grid);
-            p.Children.Add(Caption("Sol: breadboard görünümü (düz resim) · Sağ: PCB görünümünden çıkarılan kılıf" + (fz.Footprint == null ? " — çıkarılamadı, 1×N header kullanılacak" : string.Empty)));
+            if (fz.Footprint == null) p.Children.Add(Caption("Kılıf çıkarılamadı: 1×N header"));
             p.Children.Add(Overline("Bağlantı noktaları"));
             var wrap = new WrapPanel();
             int i = 1;

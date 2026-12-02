@@ -170,7 +170,7 @@ namespace RobotWin.Studio.Pages
             }));
             if (o.Parameters.TryGetValue("pairedWith", out var paired) && !string.IsNullOrWhiteSpace(paired))
             {
-                Inspector.Children.Add(Note($"Eşli: {world.Find(paired)?.Name ?? paired} (açılınca kendiliğinden bağlanır)"));
+                Inspector.Children.Add(Note($"Eşli: {world.Find(paired)?.Name ?? paired}"));
                 Inspector.Children.Add(Action("Eşleşmeyi unut", () =>
                 {
                     o.Parameters.Remove("pairedWith");

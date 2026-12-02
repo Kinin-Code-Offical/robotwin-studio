@@ -47,7 +47,7 @@ namespace RobotWin.Studio.Pages
                     Y = new[] { still * scale, still * scale },
                 });
                 _study.Children.Add(plot);
-                _study.Children.Add(Pcb.PcbForms.Caption(Lang.T($"Tepe {Hz(r.PeakAt)} · yük dururkenkinin {r.Amplification:0.#} katı"), 2));
+                _study.Children.Add(Pcb.PcbForms.Caption(Lang.T($"Tepe {Hz(r.PeakAt)} · ×{r.Amplification:0.#}"), 2));
             }
             else if (r.Kind == PartStudy.Transient && r.TransientTime.Length > 1)
             {
@@ -66,11 +66,9 @@ namespace RobotWin.Studio.Pages
                     Y = new[] { r.WatchStatic * scale, r.WatchStatic * scale },
                 });
                 _study.Children.Add(plot);
-                _study.Children.Add(Pcb.PcbForms.Caption(Lang.T($"Tepe {r.PeakAt * 1000:0.###} ms · yük dururkenkinin {r.Amplification:0.##} katı"), 2));
+                _study.Children.Add(Pcb.PcbForms.Caption(Lang.T($"Tepe {r.PeakAt * 1000:0.###} ms · ×{r.Amplification:0.##}"), 2));
             }
 
-            if (r.Amplification > 1.5)
-                _study.Children.Add(Colored(Lang.T($"Gerilme de {r.Amplification:0.#} kat: emniyet katsayısı {r.Amplification:0.#}'e bölünür"), "B.Warning"));
         }
     }
 }

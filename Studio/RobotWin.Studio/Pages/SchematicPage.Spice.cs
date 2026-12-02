@@ -34,7 +34,7 @@ namespace RobotWin.Studio.Pages
                 Background = (System.Windows.Media.Brush)FindResource("B.Surface")
             };
             var stack = new StackPanel { Margin = new Thickness(14) };
-            stack.Children.Add(new TextBlock { Text = "Üreticinin .model kartı (birden çok satır ve + devam satırları olabilir):", Margin = new Thickness(0, 0, 0, 6) });
+            stack.Children.Add(new TextBlock { Text = ".model", Margin = new Thickness(0, 0, 0, 6) });
             stack.Children.Add(box);
             var note = new TextBlock { TextWrapping = TextWrapping.Wrap, MaxWidth = 520, Margin = new Thickness(0, 8, 0, 0) };
             stack.Children.Add(note);

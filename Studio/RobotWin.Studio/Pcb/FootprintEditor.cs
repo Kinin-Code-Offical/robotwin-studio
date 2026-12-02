@@ -848,7 +848,6 @@ namespace RobotWin.Studio.Pcb
                     break;
                 default:
                     _selection.Children.Add(Overline("Seçim"));
-                    _selection.Children.Add(Caption("Bir pede veya çizgiye tıklayın. Sağ/orta tuş: kaydır, tekerlek: yakınlaştır.", 0));
                     break;
             }
         }

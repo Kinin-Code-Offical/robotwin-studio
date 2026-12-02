@@ -42,7 +42,6 @@ namespace RobotWin.Studio.Pcb
             columns.Children.Add(left);
             columns.Children.Add(right);
             panel.Children.Add(new TextBlock { Text = "Kart ayarları", Style = S("Text.Title"), FontSize = 18, Margin = new Thickness(0, 0, 0, 4) });
-            panel.Children.Add(Caption("Katman yığını üretici formuna olduğu gibi aktarılır (Gerber, KiCad stackup)."));
             panel.Children.Add(columns);
 
             left.Children.Add(Overline("Bakır katmanları"));
@@ -163,7 +162,6 @@ namespace RobotWin.Studio.Pcb
             right.Children.Add(Row("Kart kenarına (mm)", edgeBox));
             right.Children.Add(Row("Montaj deliğine (mm)", Number(holeClr, v => holeClr = v, 0, 10, true)));
             right.Children.Add(Row("Oto. rota ızgarası (mm)", Number(grid, v => grid = v, 0.05, 2)));
-            right.Children.Add(Caption("Hat başına boşluk, yol ve via ölçüleri 'Hatlar' sekmesindeki hat sınıflarındadır.", 8));
             Redraw();
 
             // The settings scroll when the window would not fit the screen (many layers on a laptop): OK stays visible.
@@ -321,7 +319,6 @@ namespace RobotWin.Studio.Pcb
             panel.Children.Add(Row("Yükseklik (mm)", Number(size, v => size = v, 0.3, 50)));
             panel.Children.Add(Row("Çizgi kalınlığı (mm)", Number(thickness, v => thickness = v, 0.05, 5)));
             panel.Children.Add(Row("Açı", Combo(new[] { 0, 90, 180, 270 }, rotation, v => rotation = v, v => v + "°")));
-            panel.Children.Add(Caption("Serigrafi yazısı tek çizgili yazı tipiyle Gerber'e ve KiCad'e aynen aktarılır (Türkçe harfler temel harflerine çevrilir). Birden çok satır, kutu genişliği ya da çerçeve onu KiCad'deki yazı kutusu yapar: satırlar soldan, genişliğe göre kayarak dizilir.", 6));
             Window? dlg = null;
             dlg = MakeDialog(owner, "Yazı", 440, panel, out var ok, isNew ? "Ekle" : "Uygula", isNew ? null : "Sil", () =>
             {
@@ -363,7 +360,6 @@ namespace RobotWin.Studio.Pcb
             var panel = new StackPanel();
             panel.Children.Add(new TextBlock { Text = $"{comp.RefDes} · {comp.Value}", Style = S("Text.Title"), FontSize = 18 });
             panel.Children.Add(Caption($"{comp.FootprintId} — {fp?.Description}", 2));
-            panel.Children.Add(Caption("Referans ve değer şematikten gelir; footprint'i sağ tık › Footprint değiştir ile seçin.", 2));
             panel.Children.Add(Overline("Konum"));
             panel.Children.Add(Row("X (mm)", Number(x, v => x = v, -1e4, 1e4, true)));
             panel.Children.Add(Row("Y (mm)", Number(y, v => y = v, -1e4, 1e4, true)));

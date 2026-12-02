@@ -177,14 +177,14 @@ namespace RobotWin.Studio.Pages
             var plcs = world.Objects.Where(o => o.PartId == CellParts.PlcId).ToList();
             if (plcs.Count == 0)
             {
-                root.Children.Add(Note("Operatör paneli PLC değişkenlerine bağlanır: önce Parçalar → Robot Hücresi'nden bir PLC ekleyin."));
+                root.Children.Add(Note("Dünyada PLC yok."));
                 return;
             }
 
             var widgets = world.Hmi ?? new List<HmiWidget>();
             if (widgets.Count == 0)
             {
-                root.Children.Add(Note("Panel boş: Tasarla… ile lambalar, düğmeler, göstergeler, trendler, motorlar ve alarm listesi ekleyin."));
+                root.Children.Add(Note("Panel boş."));
                 ShowAlarmSummary();
                 return;
             }

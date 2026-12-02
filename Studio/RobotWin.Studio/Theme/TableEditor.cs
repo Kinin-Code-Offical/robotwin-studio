@@ -123,7 +123,6 @@ namespace RobotWin.Studio.Theme
             sizes.Children.Add(Step("+ Sütun", "Sağa bir sütun ekle", () => Resize(table.Rows, table.Columns + 1)));
             sizes.Children.Add(Step("− Sütun", "Son sütunu kaldır", () => Resize(table.Rows, table.Columns - 1)));
             panel.Children.Add(sizes);
-            panel.Children.Add(Caption(Lang.T("Hücreye yazın (Enter yeni satır). Üst satır sütun genişlikleri, sol sütun satır yükseklikleridir (mm)."), 8));
             panel.Children.Add(scroll);
 
             var textSize = new TextBox { Text = Mm(table.TextSize), Width = 70 };

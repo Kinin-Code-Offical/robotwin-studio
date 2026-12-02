@@ -320,7 +320,7 @@ namespace RobotWin.Studio.Shell
             if (_folder == null)
             {
                 _title.Text = Lang.T("Proje");
-                _note.Text = Lang.T("Bir proje açın ya da yenisini oluşturun: devreleri, parçaları ve dünyaları burada durur.");
+                _note.Text = string.Empty;   // [no-explanations] the start rows say it
                 // no project yet: what to start with, in the panel's place
                 _list.Children.Add(Start("I.Plus", "Yeni proje", () => _main.NewProject()));
                 _list.Children.Add(Start("I.Folder", "Proje aç…", () => _main.OpenProjectFolder()));
@@ -332,7 +332,7 @@ namespace RobotWin.Studio.Shell
             _title.Text = name.Length > 0 ? name : _folder;
             _title.ToolTip = _folder;
             int stale = _entries.Sum(e => e.Uses.Count(u => u.State == RobotLinkState.SourceChanged));
-            _note.Text = _entries.Count == 0 ? Lang.T("Proje boş: ilk belgesini ekleyin.")
+            _note.Text = _entries.Count == 0 ? Lang.T("Proje boş")
                 : Count(_entries.Count, "1 belge", "{0} belge") + (stale > 0 ? " · " + Count(stale, "1 robot ya da kart eskide", "{0} robot ya da kart eskide") : string.Empty);
             if (_entries.Count == 0)
             {

@@ -142,10 +142,6 @@ namespace RobotWin.Studio.Shell
             var title = new TextBlock { Text = Lang.T("Menüyü düzenle"), FontSize = TypeScale.Heading };
             title.SetResourceReference(FrameworkElement.StyleProperty, "Text.Title");
             panel.Children.Add(title);
-            var note = Caption("En üstteki öğeler bulundukları her menünün başında durur; gizlenenler menünün sonundaki Gizlenenler'e girer ve yazarak aramada bulunur.");
-            note.TextWrapping = TextWrapping.Wrap;
-            note.MaxWidth = 420;
-            panel.Children.Add(note);
             panel.Children.Add(new ScrollViewer { Content = rows, MaxHeight = 420, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
             var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
             var ok = new Button { Content = Lang.T("Tamam"), MinWidth = 96, IsDefault = true };

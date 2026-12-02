@@ -258,7 +258,7 @@ namespace RobotWin.Studio.Libraries
             }
             else
             {
-                _side.Children.Add(Caption("Aynı parça kimliği birden çok yerde. Hangi kopyanın kullanılacağını seçin (yerleşik katalog her zaman önce gelir; kendi parçanıza yeni bir kimlik vermek için Parça oluşturucuyla kopyalayın)."));
+                _side.Children.Add(Caption(Lang.T($"{conflicts.Count} kimlik birden çok kütüphanede")));
                 foreach (var c in conflicts.Take(60))
                 {
                     var box = new StackPanel { Margin = new Thickness(0, 8, 0, 0) };
@@ -267,7 +267,7 @@ namespace RobotWin.Studio.Libraries
                     string Label(string id) => id == LibraryCatalog.BuiltInId ? "Yerleşik katalog" : LibraryManager.Catalog.Find(id)?.Name ?? id;
                     if (choices[0] == LibraryCatalog.BuiltInId)
                     {
-                        box.Children.Add(Caption("Yerleşik parçayla aynı kimlik: yerleşik olan kullanılır (" + string.Join(", ", choices.Skip(1).Select(Label)) + " gizli)."));
+                        box.Children.Add(Caption(Lang.T("Kullanılan: Yerleşik katalog") + " · " + Lang.T("gizli") + ": " + string.Join(", ", choices.Skip(1).Select(Label))));
                     }
                     else
                     {
@@ -282,7 +282,6 @@ namespace RobotWin.Studio.Libraries
 
             _side.Children.Add(new TextBlock { Text = "ARDUINO KÜTÜPHANE KLASÖRÜ", Style = S("Text.Overline"), Margin = new Thickness(0, 22, 0, 6) });
             _side.Children.Add(Caption(LibraryManager.ArduinoFolder));
-            _side.Children.Add(Caption("Kod sayfası bu klasörü arduino-cli'ye --libraries ile verir; ayrıca arduino-cli'nin kendi kütüphaneleri (Belgeler\\Arduino\\libraries) de görülür."));
             _side.Children.Add(Row(Btn("Klasörü aç", () => OpenFolder(LibraryManager.ArduinoFolder))));
             if (UserLibrary.LoadErrors.Count > 0 || LibraryManager.Catalog.Log.Issues.Count > 0)
             {

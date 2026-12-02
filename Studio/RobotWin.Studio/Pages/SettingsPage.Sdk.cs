@@ -42,7 +42,7 @@ namespace RobotWin.Studio.Pages
                     var disabledOnly = ps.Disabled.Where(id => plugins.All(p => !string.Equals(p.Id, id, StringComparison.OrdinalIgnoreCase))).ToList();
                     if (plugins.Count == 0 && disabledOnly.Count == 0)
                     {
-                        list.Children.Add(new TextBlock { Text = "Yüklü eklenti yok. Şablon: sdk/templates/RobotWinPlugin (docs/SDK.md).", Style = (Style)FindResource("Text.Caption"), TextWrapping = TextWrapping.Wrap });
+                        list.Children.Add(new TextBlock { Text = "Yüklü eklenti yok.", Style = (Style)FindResource("Text.Caption"), TextWrapping = TextWrapping.Wrap });
                     }
 
                     foreach (var p in plugins)

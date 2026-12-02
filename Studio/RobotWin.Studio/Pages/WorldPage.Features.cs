@@ -74,7 +74,7 @@ namespace RobotWin.Studio.Pages
         {
             if (!WorldComponents.IsOff(o, key)) return false;
             Inspector.Children.Add(FeatureHeader(title, undo, remove, toggle: key));
-            Inspector.Children.Add(Note("Kapalı: çalıştırmada yok, ayarları saklanıyor. Başlıktaki kutuyla yeniden açın."));
+            Inspector.Children.Add(Note("Kapalı"));
             return true;
         }
 

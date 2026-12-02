@@ -343,7 +343,6 @@ namespace RobotWin.Studio.Libraries
 
         private void General(StackPanel p)
         {
-            p.Children.Add(Caption("Parçanın kütüphanede ve malzeme listesinde görünen bilgileri. Kimlik (id) adından otomatik üretilir."));
             Bound(p, "Ad (parça numarası)", _part.Name, v => _part.Name = v);
             p.Children.Add(new TextBlock { Text = "Kategori", Style = S("Text.Caption"), Margin = new Thickness(0, 6, 0, 3) });
             var cat = new ComboBox { IsEditable = true, Text = _part.Category };
@@ -368,7 +367,7 @@ namespace RobotWin.Studio.Libraries
             Bound(p, "Referans öneki (R, C, U, Q, J …)", _spec.RefPrefix, v => _spec.RefPrefix = v);
             Bound(p, "Anahtar kelimeler (arama için)", _spec.Keywords, v => _spec.Keywords = v);
             Bound(p, "Yazar", _part.Author, v => _part.Author = v);
-            if (_editingId != null) p.Children.Add(Caption("Kimlik: " + _editingId + " (düzenlemede değişmez)"));
+            if (_editingId != null) p.Children.Add(Caption("Kimlik: " + _editingId));
         }
 
         internal static void OpenDatasheet(string target)
@@ -387,7 +386,6 @@ namespace RobotWin.Studio.Libraries
 
         private void Pins(StackPanel p)
         {
-            p.Children.Add(Caption("Her bacağın sembol adı, PCB'deki pad numarası, elektriksel türü (ERC için) ve sembolün hangi kenarında duracağı. Pad numaraları kılıfla eşleşmeli."));
             var table = new Grid { Margin = new Thickness(0, 10, 0, 0) };
             foreach (var w in new[] { 70.0, 160, 150, 90, 0, 34 })
             {
@@ -527,7 +525,6 @@ namespace RobotWin.Studio.Libraries
 
         private void Symbol(StackPanel p)
         {
-            p.Children.Add(Caption("Şemada nasıl çizileceği. Dikdörtgen sembol bacak adlarını gösterir; 'modelin sembolü' yerleşik modelin çizimini (direnç, transistör, op-amp …) kullanır ve her bacağın bir model bacağına birebir eşlenmesini gerektirir."));
             void Radio(string text, UserSymbolStyle style)
             {
                 var r = new RadioButton { Content = text, IsChecked = _spec.Symbol == style, Foreground = B("B.Text"), Margin = new Thickness(0, 6, 0, 2), GroupName = "sym" };
@@ -555,12 +552,10 @@ namespace RobotWin.Studio.Libraries
             }
 
             p.Children.Add(Card(big, 8));
-            p.Children.Add(Caption("Bacak sırası ve tarafı 2. adımda değiştirilir; uçlardaki küçük sayılar pad numaralarıdır."));
         }
 
         private void FootprintStep(StackPanel p)
         {
-            p.Children.Add(Caption("PCB'de kullanılacak lehim yüzeyi. Kütüphaneden seçin, yaygın bir paketi ölçülerinden üretin ya da KiCad (.kicad_mod) / RobotWin (.rwfp) dosyasından alın. Kırmızı padler hiçbir bacağa bağlı değildir."));
             void Radio(string text, FootprintMode mode)
             {
                 var r = new RadioButton { Content = text, IsChecked = _fpMode == mode, Foreground = B("B.Text"), Margin = new Thickness(0, 6, 0, 2), GroupName = "fp" };
@@ -701,7 +696,6 @@ namespace RobotWin.Studio.Libraries
 
         private void ModelStep(StackPanel p)
         {
-            p.Children.Add(Caption("Parçanın simülasyonda nasıl davranacağı. Model bacakları parçanın bacaklarına eşlenir; eşlenmeyen model bacakları açık kalır."));
             var model = _spec.Model;
             void Radio(string text, UserModelKind kind)
             {
@@ -857,7 +851,6 @@ namespace RobotWin.Studio.Libraries
                         AutoMap();
                         Go(4);
                     }));
-                    box.Children.Add(Caption("Değerler (gerilim, akım, direnç) 6. adımdaki parametrelerden okunur; her yerleştirilen parçada ayrıca değiştirilebilir."));
                     MapTable(box, model.ModelPins(_lib));
                     foreach (var (k, l, v, u) in UserPartSpec.BehavioralParameters(model.Behavior))
                     {
@@ -939,7 +932,6 @@ namespace RobotWin.Studio.Libraries
 
         private void ParametersStep(StackPanel p)
         {
-            p.Children.Add(Caption("Parçanın değerleri. Birimi olan değerler '4.7k', '100n', '3V3' gibi yazılabilir. Tolerans (%) verilen parametreler 'gerçekçi' ve Monte Carlo simülasyonlarında bu bant içinde dağıtılır. Her parametre yerleştirilen parçada ayrıca değiştirilebilir."));
             var table = new Grid { Margin = new Thickness(0, 10, 0, 0) };
             foreach (var w in new[] { 120.0, 180, 120, 70, 90, 0, 34 })
             {
@@ -1009,7 +1001,6 @@ namespace RobotWin.Studio.Libraries
 
         private void Model3DStep(StackPanel p)
         {
-            p.Children.Add(Caption("3B görünümde (PCB 3B, Montaj, Dünya) parçanın nasıl görüneceği."));
             void Radio(string text, ModelMode mode)
             {
                 var r = new RadioButton { Content = text, IsChecked = _modelMode == mode, Foreground = B("B.Text"), Margin = new Thickness(0, 6, 0, 2), GroupName = "m3d" };

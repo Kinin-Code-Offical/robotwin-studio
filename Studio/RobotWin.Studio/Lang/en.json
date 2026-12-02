@@ -11284,7 +11284,19 @@
   "Demetin uzunluğu": "Harness length",
   "Demet kaldırıldı": "Harness removed",
   "İki Kart: Ön Panel": "Two boards: front panel",
-  "Ana karttaki 5 V kaynak ve 330 Ω direnç, ön paneldeki LED'i iki pinli bir kablo demetiyle (J1 ⇄ J2) yakar. PCB sayfasında kartlar arasında geçin; ERC her ağın kart değiştirirken demetten geçtiğine bakar.": "The 5 V supply and the 330 Ω resistor on the main board light the LED on the front panel through a two-pin harness (J1 ⇄ J2). Switch between the boards on the PCB page; the ERC checks that every net changing boards goes through the harness."
+  "Ana karttaki 5 V kaynak ve 330 Ω direnç, ön paneldeki LED'i iki pinli bir kablo demetiyle (J1 ⇄ J2) yakar. PCB sayfasında kartlar arasında geçin; ERC her ağın kart değiştirirken demetten geçtiğine bakar.": "The 5 V supply and the 330 Ω resistor on the main board light the LED on the front panel through a two-pin harness (J1 ⇄ J2). Switch between the boards on the PCB page; the ERC checks that every net changing boards goes through the harness.",
+  "Kılıf bulunamadı": "No footprint found",
+  "Kılıf çıkarılamadı: 1×N header": "Footprint not extracted: a 1×N header",
+  "Devrede Arduino kartı yok.": "No Arduino board in the circuit.",
+  "Yüklü eklenti yok.": "No plug-ins installed.",
+  "Flanşta takım yok.": "No tool on the flange.",
+  "Dünyada PLC yok.": "No PLC in the world.",
+  "Panel boş.": "The panel is empty.",
+  "Seçili öğe yok.": "Nothing selected.",
+  "Proje boş": "Empty project",
+  "▶  İlk robot rehberi": "▶  First robot guide",
+  "Kullanılan: Yerleşik katalog": "In use: the built-in catalogue",
+  "Statik": "Static"
  },
  "patterns": {
   "'{…}' çalışma alanı silindi": "Workspace '{0}' deleted",
@@ -15389,6 +15401,15 @@
   "{…}: {…} {…} pinli, {…} {…} pinli; demetin telleri eşleşmiyor.": "{0}: {1} has {2} pins, {3} has {4}; the harness's wires do not match.",
   "{…}: {…}.{…} ({…}) ile {…}.{…} ({…}) aynı tele bağlı; iki ayrı ağ kısa devre olur.": "{0}: {1}.{2} ({3}) and {4}.{5} ({6}) are on the same wire; two different nets would be shorted.",
   "{…}: {…} ({…}) demetle öbür kartta bağlı olmayan bir pine gidiyor.": "{0}: {1} ({2}) goes through the harness to a pin connected to nothing on the other board.",
-  "{…} ağı {…} ile {…} arasında bir demetten geçmeden kart değiştiriyor.": "Net {0} changes boards between {1} and {2} without going through a harness."
+  "{…} ağı {…} ile {…} arasında bir demetten geçmeden kart değiştiriyor.": "Net {0} changes boards between {1} and {2} without going through a harness.",
+  "Kılıf '{…}' · {…} pad": "Footprint '{0}' · {1} pads",
+  "Kılıf {…} pad · alt devre {…} bacak": "Footprint {0} pads · sub-circuit {1} pins",
+  "Referans konsol: {…} · teori {…} · %{…}": "Reference cantilever: {0} · theory {1} · {2} %",
+  "{…} kart bu tasarımı paylaşıyor": "{0} boards share this design",
+  "Eşli: {…}": "Paired: {0}",
+  "Grupta {…} nesne daha": "{0} more objects in the group",
+  "Tepe {…} · ×{…}": "Peak {0} · ×{1}",
+  "Tepe {…} ms · ×{…}": "Peak {0} ms · ×{1}",
+  "{…} kimlik birden çok kütüphanede": "{0} ids in several libraries"
  }
 }

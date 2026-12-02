@@ -206,7 +206,6 @@ namespace RobotWin.Studio.World
                 stack.Children.Add(wrap);
             }
 
-            stack.Children.Add(Caption(Lang.T("Panele sürükleyin ya da tıklayın. Öğe seçiliyken oklar kaydırır (Shift: 1 piksel), Sil kaldırır, Ctrl+D çoğaltır."), 14));
             return stack;
         }
 
@@ -533,7 +532,7 @@ namespace RobotWin.Studio.World
 
                 _props.Children.Add(Overline(Lang.T("Panel")));
                 _props.Children.Add(Caption(Lang.T($"{Widgets.Count} öğe · {Panel.Width:0} × {Panel.Height:0} px · {_world.HmiAlarms?.Count ?? 0} alarm"), 0));
-                _props.Children.Add(Caption(Lang.T("Bir öğe seçin ya da paletten ekleyin. Çalışırken panel, dünyanın HMI sekmesinde canlıdır."), 8));
+                _props.Children.Add(Caption(Lang.T("Seçili öğe yok."), 8));
                 return;
             }
 
@@ -594,12 +593,11 @@ namespace RobotWin.Studio.World
                         _props.Children.Add(Row(Lang.T(name), VariableBox(vars, w.Role(role), v => Set(name, () => w.SetRole(role, v))), 160));
                         Unknown(w.Role(role));
                     }
-                    _props.Children.Add(Caption(Lang.T("Başlat ve Durdur basılı tutuldukça TRUE yazar; Çalışıyor ve Arıza lamba olarak okunur."), 0));
                 }
             }
             else if (HmiWidget.Bound(w.Kind))
             {
-                _props.Children.Add(Caption(Lang.T("Dünyada PLC yok: öğe bir PLC değişkenine bağlanınca canlanır."), 0));
+                _props.Children.Add(Caption(Lang.T("Dünyada PLC yok."), 0));
             }
 
             if (w.Kind is HmiWidget.Bar or HmiWidget.Gauge or HmiWidget.SetPoint or HmiWidget.Trend)

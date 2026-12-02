@@ -77,7 +77,6 @@ namespace RobotWin.Studio.Analysis
             DockPanel.SetDock(scroll, Dock.Left);
             root.Children.Add(scroll);
 
-            left.Children.Add(Note($"{name} motorunun hız döngüsü ya da (enkoderle) konum döngüsü. Deneyler dünyanın bir kopyasında, yazılım olmadan ve tam fizikle yapılır: motorun yükü, taktığınız tekerlek ve sürdüğü araçtır. Birimler yazılımınızınkiler: komut PWM (0–255), ölçüm çıkış milinin dev/dk'sı ya da açısı (derece)."));
             _loop.Items.Add(new ComboBoxItem { Content = "Hız döngüsü (dev/dk)" });
             _loop.Items.Add(new ComboBoxItem { Content = "Konum döngüsü (derece, enkoderli motor)" });
             _loop.SelectedIndex = 0;

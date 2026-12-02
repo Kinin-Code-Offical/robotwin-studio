@@ -538,7 +538,6 @@ namespace RobotWin.Studio.World
             };
             DockPanel.SetDock(span, Dock.Right);
             bar.Children.Add(span);
-            bar.Children.Add(new TextBlock { Text = Lang.T("Değişkenler sekmesinde İzle kutusu işaretli olanlar, dünya çalışırken son saniyeleriyle (en çok dört)."), Style = R<Style>("Text.Caption"), TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center });
             DockPanel.SetDock(bar, Dock.Top);
             dock.Children.Add(bar);
             dock.Children.Add(_chart);

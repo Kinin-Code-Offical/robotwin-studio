@@ -1010,7 +1010,6 @@ namespace RobotWin.Studio.Pages
             head.Children.Add(new TextBlock { Text = "Kısayollar", Style = Res<Style>("Text.Title"), FontSize = Shell.TypeScale.Heading });
             stack.Children.Add(head);
             stack.Children.Add(grid);
-            stack.Children.Add(new TextBlock { Text = "Sağ tık her öğede bağlama uygun menüyü açar; menülerde kısayollar sağda gösterilir.", Style = Res<Style>("Text.Caption") });
             double width = Math.Min(980, Math.Max(560, _overlay.ActualWidth - 40));
             var card = Card(width, stack, 20);
             card.MouseLeftButtonDown += (_, _) => RemoveOverlay(ref _helpPanel);

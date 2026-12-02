@@ -81,13 +81,13 @@ namespace RobotWin.Studio.Analysis
             panel.Children.Add(Category("Hareket"));
             panel.Children.Add(Report(RenderReportKind.Motion));
             panel.Children.Add(Report(RenderReportKind.Joints));
-            panel.Children.Add(Report(RenderReportKind.Contacts, Note("Temaslar kayıt hızında okunur: iki örnek arasındaki kısa bir vuruş darbe olayı olarak görünür.")));
+            panel.Children.Add(Report(RenderReportKind.Contacts));
 
             panel.Children.Add(Category("Yapı ve titreşim"));
             panel.Children.Add(Tile(_stressOn, "Gerilme", "Seçilen parçaların von Mises gerilmesi, kayıttaki yüklerden; deformasyon büyütülmüş.", "I.Stress", "ağır", stressDetails));
             panel.Children.Add(Tile(_modal, "Doğal frekanslar", "Gerilmesi çözülen her parçanın en düşük altı doğal frekansı ve titreşim biçimi.", "I.Meander", "orta"));
-            panel.Children.Add(Report(RenderReportKind.Fatigue, Note("Yorulma gerilmenin karelerinden hesaplanır; işaretlenince gerilme de açılır.")));
-            panel.Children.Add(Report(RenderReportKind.Spectrum, Note("Doğal frekanslar da açıksa bir parçanınkine %10 yakın tepe rezonans diye işaretlenir.")));
+            panel.Children.Add(Report(RenderReportKind.Fatigue));
+            panel.Children.Add(Report(RenderReportKind.Spectrum));
             R(RenderReportKind.Fatigue).Checked += (_, _) => _stressOn.IsChecked = true;
 
             panel.Children.Add(Category("Isı ve akış"));

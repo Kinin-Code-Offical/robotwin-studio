@@ -16,8 +16,7 @@
 
             <StackPanel>
                 <Image x:Name="HeroLogo" Width="64" Height="64" HorizontalAlignment="Left" RenderOptions.BitmapScalingMode="HighQuality"/>
-                <TextBlock Text="RobotWin Studio" Style="{StaticResource Text.Hero}" Margin="0,24,0,0"/>
-                <TextBlock Text="Kartlarını tasarla, dünyaya koy, kablola ve hepsini birlikte gerçek fizikle simüle et." Style="{StaticResource Text.Body}" FontSize="14" Margin="0,8,0,26" TextWrapping="Wrap"/>
+                <TextBlock Text="RobotWin Studio" Style="{StaticResource Text.Hero}" Margin="0,24,0,26"/>
                 <StackPanel Orientation="Horizontal">
                     <!-- [proje] a project is the way in: made from a template, or opened; its documents are added in the explorer -->
                     <Button Style="{StaticResource Btn.Primary}" Content="Yeni proje" Padding="16,8" Click="OnNew"/>
@@ -26,9 +25,8 @@
                 </StackPanel>
                 <Button HorizontalAlignment="Left" Margin="0,12,0,0" Padding="14,8" Click="OnGuide"
                         ToolTip="Hazır servo kolu aç, Arduino kodunu değiştir, hareketi izle, akımı ölç, kaydet: her adımda neye basacağınız gösterilir">
-                    <TextBlock Text="▶  İlk robotun: 5–10 dakikalık etkileşimli rehber"/>
+                    <TextBlock Text="▶  İlk robot rehberi"/>
                 </Button>
-                <TextBlock x:Name="Facts" Style="{StaticResource Text.Caption}" Margin="0,20,0,0" TextWrapping="Wrap"/>
                 <ContentControl x:Name="UpdateHost" Focusable="False"/>
 
                 <TextBlock x:Name="RecentTitle" Text="Son çalışmalar" Style="{StaticResource Text.Overline}" Margin="0,40,0,10"/>

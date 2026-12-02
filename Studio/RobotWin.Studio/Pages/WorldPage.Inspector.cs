@@ -485,7 +485,7 @@ namespace RobotWin.Studio.Pages
             var fw = d.Package.Firmware;
             if (fw.Count > 0) Inspector.Children.Add(Note("Yazılım: " + string.Join(", ", fw.Select(f => f.BoardRefDes + " · " + f.FileName + (f.IsBuildCurrent ? " (derli)" : " (derlenmemiş)")))));
             int copies = world.Objects.Count(x => x.DesignId == d.Id);
-            if (copies > 1) Inspector.Children.Add(Note($"Bu tasarımdan dünyada {copies} kart var; hepsi aynı devreyi paylaşır."));
+            if (copies > 1) Inspector.Children.Add(Note($"{copies} kart bu tasarımı paylaşıyor"));
             Inspector.Children.Add(Action("Ayrı proje dosyası olarak dışa aktar…", () =>
             {
                 var dlg = new SaveFileDialog { Filter = RobotWin.Studio.Shell.Lang.Filter("RobotWin projesi (*.rwproj)|*.rwproj"), FileName = d.Name, DefaultExt = ".rwproj" };
@@ -607,7 +607,6 @@ namespace RobotWin.Studio.Pages
 
             if (def.Symbol == SymbolKind.Board)
             {
-                Inspector.Children.Add(Note("Bu kart tek parça olarak duruyor. Kodunu yazmak ve üstüne devre eklemek için kart tasarımına dönüştürün."));
                 Inspector.Children.Add(Action("Kart tasarımına dönüştür ve kodunu aç", () => ConvertToBoard(o), primary: true));
             }
         }

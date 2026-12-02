@@ -762,7 +762,6 @@ namespace RobotWin.Studio.Pages
                     Num(host, "Döndürme", s.Rotation, "°", v => s.Rotation = v, "Profil", true, 5, 2);
                     break;
                 case SketchShapeKind.Custom:
-                    Caption("Serbest çokgen noktaları değiştirilemez; türünü değiştirebilirsiniz.");
                     break;
                 default:
                     Num(host, "Genişlik", s.Width, "mm", v => s.Width = Math.Max(0.1, v), "Profil", true, 0.5, 3, 0.1);

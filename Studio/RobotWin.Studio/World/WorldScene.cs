@@ -266,8 +266,9 @@ namespace RobotWin.Studio.World
                 .Append('|').Append(o.MeshName).Append('|').Append(o.ModelSource).Append('|').Append(o.MirroredLeads).Append('|').Append(o.Infill.ToString("R", System.Globalization.CultureInfo.InvariantCulture))
                 .Append('|').Append(o.Link).Append('|').Append(o.Name);
             b.Append("|m").Append(o.Mesh == null ? 0 : System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(o.Mesh));
-            b.Append("|r").Append(o.Regions == null ? 0 : System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(o.Regions)).Append(':').Append(o.Regions?.Count ?? 0);
-            b.Append("|s").Append(o.RobotSensors?.Count ?? 0);
+            // regions and sensors by what they hold: one edited in place (a face added, a sensor moved) builds the model again
+            b.Append("|r").Append(o.Regions is { Count: > 0 } regions ? System.Text.Json.JsonSerializer.Serialize(regions) : string.Empty);
+            b.Append("|s").Append(o.RobotSensors is { Count: > 0 } sensors ? System.Text.Json.JsonSerializer.Serialize(sensors) : string.Empty);
             if (o.ModelOrigin != null) foreach (double v in o.ModelOrigin) b.Append(',').Append(v.ToString("R", System.Globalization.CultureInfo.InvariantCulture));
             foreach (var kv in o.Parameters.OrderBy(kv => kv.Key, StringComparer.Ordinal)) b.Append('|').Append(kv.Key).Append('=').Append(kv.Value);
             if (o.DesignId != null && World?.FindDesign(o.DesignId) is { } design)

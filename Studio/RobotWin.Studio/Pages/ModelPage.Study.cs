@@ -113,7 +113,7 @@ namespace RobotWin.Studio.Pages
             var kinds = new[] { PartStudy.Static, PartStudy.Frequency, PartStudy.Transient };
             _study.Children.Add(Overline(Lang.T("Analiz türü")));
             _study.Children.Add(Combo(kinds, s.Kind, k => StudyEdit("analiz türü", st => st.Kind = k),
-                k => Lang.T(k switch { PartStudy.Frequency => "Frekans yanıtı (yük sallanır)", PartStudy.Transient => "Geçici yük (ani yük ya da darbe)", _ => "Statik (yük durur)" })));
+                k => Lang.T(k switch { PartStudy.Frequency => "Frekans yanıtı", PartStudy.Transient => "Geçici yük", _ => "Statik" })));
             if (s.Kind != PartStudy.Static)
             {
                 _study.Children.Add(Row(Lang.T("Sönüm oranı ζ"), Number(s.Damping, v => StudyEdit("sönüm", st => st.Damping = v), 0.001, 0.5, true), 110,
@@ -527,7 +527,7 @@ namespace RobotWin.Studio.Pages
             if (PartStudyRunner.ReferenceSolved)
             {
                 var rf = PartStudyRunner.Reference();
-                _study.Children.Add(Pcb.PcbForms.Caption(Lang.T($"Referans çözüm: uçtan 100 N yüklü 100 × 10 × 10 mm çelik konsol kiriş, bu çözücüyle {Disp(rf.Fem)}, kiriş teorisiyle (kayma dahil) {Disp(rf.Theory)}: fark %{rf.Deviation * 100:0.0}"), 2));
+                _study.Children.Add(Pcb.PcbForms.Caption(Lang.T($"Referans konsol: {Disp(rf.Fem)} · teori {Disp(rf.Theory)} · %{rf.Deviation * 100:0.0}"), 2));
             }
 
             foreach (string a in r.Assumptions) _study.Children.Add(Pcb.PcbForms.Caption("• " + Lang.T(a), 2));

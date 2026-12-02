@@ -191,7 +191,7 @@ namespace RobotWin.Studio.Pages
             var tool = mount != null ? world.Find(mount.ObjectA) : null;
             if (tool == null)
             {
-                Inspector.Children.Add(Note("Flanşta takım yok. Paletten bir tutucu veya vantuz ekleyin (kol seçiliyken eklenen takım flanşa takılır)."));
+                Inspector.Children.Add(Note("Flanşta takım yok."));
                 foreach (var t in world.Objects.Where(x => CellParts.IsTool(x.PartId) && !world.Joints.Any(j => j.ObjectA == x.Id)))
                 {
                     var tt = t;
@@ -356,8 +356,6 @@ namespace RobotWin.Studio.Pages
             progRow.Children.Add(Small("Doğrula", Validate));
             Inspector.Children.Add(progRow);
             Inspector.Children.Add(check);
-            Inspector.Children.Add(Note("Komutlar: MOVEJ nokta [HIZ=%] [OFS=x,y,z] [PAL] · MOVEL nokta [HIZ=mm/s] · KAVRA · BIRAK · TUTUSBEKLE s · BEKLE s · GIRISBEKLE n 1/0 · CIKIS n 1/0 · PALET nx ny nz dx dy dz · PALETSONRAKI · HIZ % · SON. " +
-                "G/Ç: DI1–DI4, START (yükselen kenar başlatır), STOP (yüksek: duraklat), SAFE (bağlıysa güvenlik devresi); DO1–DO4, BUSY, FAULT. Kart yazılımı bu pinlerle kolu yönetebilir."));
         }
 
         private TextBox Editor(string text, double height) => new TextBox
