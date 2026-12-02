@@ -119,6 +119,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **CI:** the ESP-IDF job keeps the program it built (its ELF and merged flash image) as a run artifact for two weeks.
 - **CI:** a newer push to the same branch cancels the run still going for the older one (one concurrency group per ref), so the queue no longer piles up behind stale runs.
 - **CI:** the Linux core job may run 90 minutes while the slowest physics tests are shortened (they ran past its 45-minute limit).
 - **No explanation text in the panels:** the experiment window's description and syntax line, its sentence-long tooltips and the tolerance modes' explanation are gone.

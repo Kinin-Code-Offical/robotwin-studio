@@ -102,6 +102,18 @@ jobs:
           RW_ESP32_IDF_PROJECT: ${{ github.workspace }}/tools/espidf/hello
         run: dotnet test CoreSim/tests/RobotTwin.CoreSim.Tests/RobotTwin.CoreSim.Tests.csproj -c Release --no-build --filter "FullyQualifiedName~RealIdfTests" --logger "console;verbosity=detailed"
 
+      # The built program, for checking the emulated ESP32 in the app on a machine without ESP-IDF.
+      - name: Keep the ELF and the flash image
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: espidf-hello
+          path: |
+            tools/espidf/hello/build/*.elf
+            tools/espidf/hello/build/flash_image.bin
+          if-no-files-found: ignore
+          retention-days: 14
+
   # [d17-7] The headless tool's container image (Dockerfile) builds and runs: a batch run of the car, and the API answering
   # a client outside the container with the token from its ready line.
   docker:
