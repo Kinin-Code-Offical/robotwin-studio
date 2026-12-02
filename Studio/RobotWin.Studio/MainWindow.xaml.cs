@@ -1272,8 +1272,7 @@ namespace RobotWin.Studio
 
                     case RobotTwin.CoreSim.Modeling.ModelDocument.Extension:
                         Navigate("model");   // [l11] a Parça document opens in the Parça editor (from the explorer, the map, the command line)
-                        _model.OpenFile(path);
-                        RecentFiles.Add(path);
+                        _model.OpenFile(path);   // added to the recent files there, once it is open
                         return;
 
                     case ".kicad_sch":

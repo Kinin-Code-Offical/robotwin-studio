@@ -658,6 +658,7 @@ namespace RobotWin.Studio.Pages
             {
                 var doc = ModelDocument.Load(path);
                 _ed.Load(doc, path);
+                RobotWin.Studio.Shell.RecentFiles.Add(path);   // [home] [l11] a part opened here is a recent document too
                 _vp.FrameAll();
                 _ed.Status($"Açıldı: {Path.GetFileName(path)} · {doc.Objects.Count} nesne");
             }
@@ -694,6 +695,7 @@ namespace RobotWin.Studio.Pages
                 _ed.Doc.Preview = RenderPreview(320, 200);
                 _ed.Doc.Save(path);
                 _ed.MarkSaved(path);
+                RobotWin.Studio.Shell.RecentFiles.Add(path);   // [home] [l11] the start page's recent cards and the explorer's folder
                 _ed.Status("Kaydedildi: " + Path.GetFileName(path));
                 UpdateHint();
                 return true;
