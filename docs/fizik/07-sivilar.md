@@ -25,6 +25,8 @@ $`\Phi`$ ve $`A`$ bir kez tablolanır. Bunun üç sonucu vardır:
 - Parçacık duvara değmeden geri itilir.
 - Bu itişin tepkisi duvarın cismine kuvvet olarak uygulanır.
 
+Sıvı gövdelerden önce, gövdelerin hızlarının adım boyunca onları götüreceği yere karşı adımlanır; itişi gövdelere aynı adımda uygulanır. Gövdelerden sonra adımlandığında itişi bir adım geç geliyordu: su altında bardağın tabanına inen çelik taş, tabana sıkıştırdığı suyun itişini zaten geri sekerken alıyor ve kuru camdan sektiğinden hızlı kalkıyordu (0,125 ms'lik alt adımda 0,59 m/s). Artık inen bloğun altındaki su filmi onu sönümler: taş hem 0,5 hem 0,125 ms'de tabandan 0,05 m/s ile kalkar, kuru camda 0,61 m/s.
+
 Bu tepki yüzeyde de tutulur: cismin kendi çerçevesinde iki parçacık aralığı genişliğindeki hücrelere, her hücrenin itişi orada ıslattığı alana (yüzeye yaslanan parçacıklar, her biri bir aralık²) bölünerek bir basınç haritası olur (render ıslak yüzeyi bununla boyar, kayda adım adım girer). Hücrenin alanı ıslattığı yüzeydir: eğri bir duvarın ancak sıyırdığı ya da tabanın kenarında yarısı kuru bir hücre de kendi basıncını okur. Haritanın hücreleri birlikte cismin kuvvetini tam taşır. 6 cm durgun suyun yan duvarında basınç derinlikle ρ·g·d gibi artar; 3 cm su dolu bardağın tabanı ortasından duvar dibine kadar ρ·g·H'yi %3 içinde okur (294 Pa için ortası 297, kenarı 286 Pa).
 
 Düz yüzlü basit cisimlerde (kutu, zemin) bu düz duvar formülü kullanılır. Çok parçalı ya da örgü cisimlerde (bir bardak gibi) cismin kendi çerçevesindeki bir ızgarada katının çekirdek integrali doğrudan önceden hesaplanır: $`\Phi(x) = \int_\text{katı} W(\lVert x - y

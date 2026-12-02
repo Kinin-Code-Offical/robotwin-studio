@@ -691,6 +691,8 @@ namespace RobotTwin.CoreSim.Sandbox
                 t1 = Lap(ref Times.Air, t1);
                 FlexSubstep();   // [shared] the flexible bodies' substep: finer while they touch something
                 t1 = Lap(ref Times.Flex, t1);
+                StepLiquids(Step);   // [liquid] before the bodies, against where they are going: its push acts in this step
+                t1 = Lap(ref Times.Liquids, t1);
                 Scene.Step(Step);
                 t1 = Lap(ref Times.Bodies, t1);
                 StepFlex();   // [flex] stresses, yield, plastic hinges (Sandbox/WorldPhysics.FlexState.cs)
@@ -703,7 +705,6 @@ namespace RobotTwin.CoreSim.Sandbox
                 // applied in the next step.
                 StepCables(Step);
                 t1 = Lap(ref Times.Cables, t1);
-                StepLiquids(Step);   // [liquid] after the bodies too; its push on them acts in their next step
                 t1 = Lap(ref Times.Liquids, t1);
                 FeedBack();
                 FeedBackReady();   // [objs] propeller load without the hub's inertia

@@ -338,6 +338,7 @@ Blok düşerken hücre 3,3 mm'dir ve akış hâlâ gelişmektedir (cisim ivmelen
 | Çiy noktası, 25 °C ve %60 oda (Magnus–Sonntag: a = 17,62, b = 243,12 °C); 0,3 K altındaki blok çiy alır, 0,3 K üstündeki almaz | 16,693 °C | 16,713 °C | +0,020 K | — | ±0,05 K |
 | 5 °C'lik aynı bloğun ilk çiy hızı (ısı-kütle benzeşimi, havaya açık beş yüzü, aynı kısmi basınç, 60 mm'lik blok üzerinde Churchill ve Chu'nun durgun hava h'si) | 0,693 mg/s | 0,693 mg/s | 0 | 0 % | ±%5 |
 | Kapaklı bardak, her şey 40 °C, oda %50, 30 s: iç havanın tuttuğu buhar / tutabileceği; buharlaşma hızı / açık bardağınki | doyuma yaklaşır | %79 (5,71 / 7,23 mg); 76,0 / 484,3 µg/s | — | — | ≥ %75; ≤ %20 |
+| Buhar şablonunun çelik taşı su altında bardağın tabanına inerken: 0,5 ms / 0,125 ms alt adımda tabandan en hızlı kalkışı, kuru camdakine göre | kurunun yarısından az | 0,049 / 0,059 m/s (kuru 0,610) | — | — | < 0,305 m/s |
 | 60 °C su, 10 °C kapak, 6 s: suyun her adımdaki toplamı (bardak, buhar, sis, film, damlayan, odaya karışan, kuruyan, bekleyen) | sabit | 0,0000 µg sapma | 0 | 0 | 10⁻⁶ mg |
 | 25° eğik soğuk çelik kapak, 900 °C'lik blokla kaynayan su, 8 s: kapakta yoğuşanın alt kenara akan ya da oradan damlayan payı (bardağın soğuk duvarı da buğulanır) | çoğu | %90 | — | — | ≥ %60 |
 | Kaynayan su ve soğuk kapak, 600 °C'lik ısıtan blok milyarda bir kelvin farklı beş koşu: 3 s'de / 12 s'de yoğuşan (parçacıklar başka yoldan gider, toplam aynı kalır) | aynı | 0,111–0,114 / 0,272–0,274 g | — | ±1 % | ±15 % |

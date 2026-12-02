@@ -212,6 +212,25 @@ namespace RobotTwin.CoreSim.Sandbox
 
         private void StepLiquids(double dt)
         {
+            if (_liquids.Count == 0) return;
+            // [liquid] The liquid is stepped before the bodies, against where they are going (their poses moved on by their
+            // speeds over the step), and its push acts on them in that same step. Stepped after them, its push came a step
+            // late: a steel stone squeezing the water under it against the floor of its glass was pushed by that squeeze while
+            // it was already springing back, and leapt from the floor faster than off the dry glass.
+            bool any = false;
+            foreach (var l in _liquids) any |= l.Pending + dt >= l.Body.SuggestedStep - 1e-12;
+            var saved = any ? new List<(SceneBody B, Vec3 X, Quat Q)>() : null;
+            if (saved != null)
+                foreach (var b in Scene.Bodies)
+                {
+                    if (b.IsStatic) continue;
+                    saved.Add((b, b.Position, b.Orientation));
+                    b.Position += b.Velocity * dt;
+                    var w = b.AngularVelocity;
+                    double angle = w.Length * dt;
+                    if (angle > 1e-12) b.Orientation = (Quat.FromAxisAngle(w / w.Length, angle) * b.Orientation).Normalized();
+                }
+
             foreach (var l in _liquids)
             {
                 l.Pending += dt;
@@ -220,9 +239,16 @@ namespace RobotTwin.CoreSim.Sandbox
                     l.Body.Step(Scene, l.Pending);
                     l.Pending = 0;
                 }
-
-                l.Body.ApplyForces();   // the liquid's push acts on every physics step, between its own steps too
             }
+
+            if (saved != null)
+                foreach (var (b, x, q) in saved)
+                {
+                    b.Position = x;
+                    b.Orientation = q;
+                }
+
+            foreach (var l in _liquids) l.Body.ApplyForces();   // the liquid's push acts on every physics step, between its own steps too
         }
     }
 }

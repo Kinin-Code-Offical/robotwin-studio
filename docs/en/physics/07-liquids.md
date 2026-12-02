@@ -25,6 +25,8 @@ $`\Phi`$ and $`A`$ are tabulated once. This has three consequences:
 - A particle is pushed back without ever touching the wall.
 - The reaction to that push is the force on the wall's body.
 
+The liquid is stepped before the bodies, against where their speeds take them over the step, and its push acts on them in that same step. Stepped after them, its push came a step late: a steel stone landing on the floor of a glass under water was pushed by the water it squeezed against the floor while it was already springing back, and left the floor faster than off the dry glass (0.59 m/s at a 0.125 ms substep). Now a film of water under a landing block damps it: the stone rises off the floor at 0.05 m/s at both 0.5 and 0.125 ms, against 0.61 m/s off the dry glass.
+
 That reaction is kept on the surface too: in cells two particle spacings wide in the body's own frame, each cell's push over the area it wets there (the particles lying against the face, a spacing² each), it makes a pressure map (the render colours a wetted surface with it; it is recorded step by step). A cell's area is the surface it wets, so a cell a curved wall only grazes, or one half dry at a floor's rim, reads its own pressure. The map's cells together carry the body's whole force. On the side wall of 6 cm of still water the pressure grows with depth as ρ·g·d does; the floor of a glass holding 3 cm of water reads ρ·g·H within 3 % from its middle to the foot of its wall (297 Pa in the middle, 286 at the rim, for 294).
 
 Simple flat-faced bodies (a box, the ground) use this flat-wall formula. For bodies made of pieces or meshes (a glass), the kernel integral of the solid itself is precomputed on a grid in the body's frame: $`\Phi(x) = \int_\text{solid} W(\lVert x - y

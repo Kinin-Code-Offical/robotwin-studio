@@ -3679,8 +3679,9 @@ asamalar:
     ayrinti: 'Test oturumunun bulgusu (render''ın Doğruluk sekmesi, b8a3ad51): buhar-kapak örneğinde taşın yolu 0,5 ms ile 0,125 ms arasında 2 s''de 9,6 mm ayrılıyor. Kuru (su yok) taş iki adımda da aynı yerde duruyor; suyla 0,125 ms''de taş tabandan kuru sekmesinden hızlı (0,59 m/s) geri fırlıyor, 0,5 ms''de su onu sönümlüyor (0,085 m/s). Kök neden: LiquidBody.Couple''ın gövdeye itişi sıvı adımı (1 ms) üzerinden ortalama kuvvet olarak bir sonraki fizik adımında, açık ve bir adım gecikmeli uygulanıyor; taşla cam taban arasında sıkışan parçacık tabakasının tepkisi taş geri sekerken de itip enerji ekliyor. Basınç tepkisini kaldırmak dikey sıçramayı gideriyor ama taşı yana kaydırıyor (basınç kaldırma kuvvetini taşıdığı için o yol fizik değil). Yapılacak: sıvı-gövde bağlaşımını alt adım içinde çözmek ya da gecikmeli itkinin gövdenin sıvıya yaptığı işi aşmaması (sıkışan film sönümler, yaylanmaz); bütün sıvı testlerine dokunur, ayrı bir adım. Bitti ölçütü: taşın yolu 0,5 ve 0,125 ms adımlarında 1 mm''den az ayrılıyor ve iniş sıçramıyor.'
     alan: Fizik
     oncelik: P1
-    durum: yapilacak
+    durum: kismen
     kaynak: test oturumu (b8a3ad51), Side chat'in kök neden incelemesi
+    not: '2 Aralık: sıvı gövdelerden önce, gidecekleri yere karşı adımlanıyor, itişi aynı adımda uygulanıyor; taş artık iki alt adımda da tabandan 0,05 m/s ile kalkıyor (eskiden 0,125 ms''de 0,59 m/s, kuru camdan hızlı; LiquidCouplingTests). Kalan: iki alt adımın yolları hâlâ ayrılıyor; 0,125 ms''de sıkışan su filminin parçacık ölçeğindeki asimetrisi inen küpü bir kenarına devirip yana kaydırıyor. Bu kaotik bir ayrılık, 1 mm ölçütü ise sürekli ortamdaki simetrik filmi ister.'
 - id: s013
   surum: '0.13'
   ad: Performans ve donanım
