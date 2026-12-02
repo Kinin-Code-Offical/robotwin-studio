@@ -121,6 +121,7 @@
 
                     <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                         <TextBlock x:Name="SimStatus" Style="{StaticResource Text.Caption}" VerticalAlignment="Center" Margin="0,0,10,0" Typography.NumeralAlignment="Tabular"/>
+                        <Button x:Name="CameraButton" Style="{StaticResource Btn.Icon}" ToolTip="Kamera: yüksek çözünürlüklü görüntü, video kaydı, kayıtlı görünümler" Click="OnCameraMenu"><t:Icon Data="{StaticResource I.Picture}" Size="16"/></Button>
                         <ToggleButton x:Name="FollowToggle" Style="{StaticResource Toggle.Tool}" ToolTip="Kamera seçili nesneyi takip etsin (Shift+F)" Click="OnFollow"><t:Icon Data="{StaticResource I.Eye}" Size="16"/></ToggleButton>
                         <Button Style="{StaticResource Btn.Icon}" ToolTip="Hepsini sığdır (F)" Click="OnFit"><t:Icon Data="{StaticResource I.ZoomFit}" Size="16"/></Button>
                         <Button x:Name="OverlayButton" Style="{StaticResource Btn.Icon}" ToolTip="Kaplamalar: ipucu satırı, tutamaç, sensör kaplamaları, ızgara (`)" Click="OnOverlayMenu"><t:Icon Data="{StaticResource I.Grid}" Size="16"/></Button>

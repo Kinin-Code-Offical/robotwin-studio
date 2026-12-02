@@ -87,6 +87,16 @@ Düzen, ayrı pencerelerin konumu ve boyutu dahil saklanır; programı kapatıp 
 
 ![Ayrı pencere sürüklenirken çıkan yerleştirme kılavuzları; sol kenar seçili, panelin oturacağı alan vurgulu](../images/world-panel-guides.png)
 
+### Görüntü, video ve kamera görünümleri
+
+Görünümün üstündeki **Kamera** düğmesi (resim simgesi):
+
+- **Görüntü kaydet** görünümü PNG olarak kaydeder: görünüm boyutunda, Full HD (1920 × 1080), 4K (3840 × 2160) ya da görünümün iki katı. Görüntü büyütülmez, o boyutta yeniden çizilir: GPU çizerinde ışıkları, gölgeleri ve malzemeleriyle; Direct3D 11 açılamayan bilgisayarda WPF ile aynı çözünürlükte.
+- **Videoya kaydet (MP4)…** görünümü o andan durdurulana kadar saniyede 30 kare MP4 olarak kaydeder (görünüm boyutunda, en çok 1920 piksel genişlik): koşu çalışırken ne görünüyorsa. Kayıt sürerken durum çubuğu süreyi yazar; aynı menüdeki **Kaydı durdur** dosyayı kapatır. Video gerçek zamanı izler: yavaş bir karede son kare yinelenir.
+- **Görünümü kaydet…** kameranın yerini (baktığı nokta, uzaklık, dönüş ve eğim) bir adla dünyayla birlikte saklar; kayıtlı görünümler menüde listelenir, tıklanınca kamera oraya döner, **Kayıtlı görünümü sil** birini siler. Her görüntü ve video aynı çerçeveden alınabilir.
+
+Kayıtlı bir koşunun ağır çekim filmi, GIF'i ya da kareleri render penceresindedir (**Analiz**).
+
 ## Adım adım: ilk dünyanız
 
 Bu örnekte bir pil bir motoru, motor da bir tekerleği döndürecek.

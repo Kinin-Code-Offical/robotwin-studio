@@ -2568,6 +2568,28 @@ namespace RobotWin.Studio.Pages
             }
 
             ExperimentSnapshot();
+            CameraSnapshot();
+        }
+
+        /// <summary>
+        /// [d15-8] ROBOTWIN_CAMERA_TEST=folder: the camera menu's work done once, as a check: a 4K picture of the view and a
+        /// two-second video of it, into that folder.
+        /// </summary>
+        private void CameraSnapshot()
+        {
+            if (Environment.GetEnvironmentVariable("ROBOTWIN_CAMERA_TEST") is not { Length: > 0 } dir) return;
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                SavePictureTo(System.IO.Path.Combine(dir, "view-4k.png"), 3840, 2160);
+                StartRecordingTo(System.IO.Path.Combine(dir, "view.mp4"));
+                var stop = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+                stop.Tick += (_, _) =>
+                {
+                    stop.Stop();
+                    StopRecording();
+                };
+                stop.Start();
+            }), System.Windows.Threading.DispatcherPriority.Loaded);
         }
 
         /// <summary>[experiment] ROBOTWIN_EXPERIMENT=1: the experiment designer on this world is the picture; =run also runs a short one.</summary>
@@ -2831,6 +2853,7 @@ namespace RobotWin.Studio.Pages
             FinishTerrainSnapshot(simulate != null); // [terrain]
             PlaneSnapshotFinish();   // [ps5plane] Pages/WorldPage.Plane.cs (after the terrain framing)
             ExperimentSnapshot();   // [experiment]
+            CameraSnapshot();   // [d15-8]
             HmiSnapshotFinish();   // [hmi-designer]
         }
     }

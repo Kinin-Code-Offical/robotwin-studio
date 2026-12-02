@@ -2977,10 +2977,10 @@ asamalar:
     ayrinti: Yalnız komut satırında PNG/GIF/kare çıktısı; uygulamada video, yüksek çözünürlüklü 3B görüntü ve kayıtlı kamera görünümü yok. Ekransız render (0.10) ile
     alan: Render
     oncelik: P2
-    durum: kismen
+    durum: bitti
     dis: '15.8'
     kanit: docs/gelistirici/ARACLAR.md:39-40 (--snapshot GIF ve kareler)
-    not: '0.10''dan taşındı: render penceresi MP4 ve GIF dışa aktarıyor, API videoyu analysis.video ile veriyor; uygulamada canlı koşunun kaydı ve yüksek çözünürlüklü 3B görüntü arayüz işi, 0.11''in arayüz hedefiyle. 0.11''den taşındı (2 Aralık): render penceresi MP4 ve GIF, API analysis.video veriyor; kalan uygulamada canlı koşunun kaydı ve yüksek çözünürlüklü 3B görüntü.'
+    not: '0.10''dan taşındı: render penceresi MP4 ve GIF dışa aktarıyor, API videoyu analysis.video ile veriyor; uygulamada canlı koşunun kaydı ve yüksek çözünürlüklü 3B görüntü arayüz işi, 0.11''in arayüz hedefiyle. 0.11''den taşındı (2 Aralık): render penceresi MP4 ve GIF, API analysis.video veriyor; kalan uygulamada canlı koşunun kaydı ve yüksek çözünürlüklü 3B görüntü. 2 Aralık: yapıldı. Dünya görünümünün Kamera menüsü (Pages/WorldPage.Camera.cs): görünüm boyutunda, Full HD, 4K ya da iki kat PNG (GPU çizeriyle o boyutta yeniden çizilir, World/WorldScene.Capture.cs), canlı koşunun MP4 kaydı (30 kare/s, gerçek zaman), dünyayla saklanan adlı kamera görünümleri (WorldDocument.CameraViews). ROBOTWIN_CAMERA_TEST ile denendi: 3840 × 2160 PNG ve 1,97 s MP4.'
   - id: r-cesit-2
     baslik: Render türlerinin ikinci adımı
     ayrinti: 'Temas noktalarının 3B''de gösterilmesi; temasların iki örnek arasındaki tepeyi de tutması; kuvvet kaplaması ve kuvvet akışı; kinematik çalışma alanı (kolun erişebildiği hacim); pilin ısınması ve devre verimi. Render''ın HTML raporu api-rapor''da (yazdırılınca PDF). 1 Aralık''ta raporlar API''den geliyor: analysis.report, Python sim.report(), MCP analysis_report. Yorulma hasarı 3B''de: gerilme görünümünün alan seçiminde Yorulma hasarı her düğümün Miner hasarını log ölçekte boyuyor, iğne okuyor. Radyo bağlantılarının görünümde çizimi (gönderen ile alan arasında, kaybına göre; kaydı var): e-render-fizik''ten.'

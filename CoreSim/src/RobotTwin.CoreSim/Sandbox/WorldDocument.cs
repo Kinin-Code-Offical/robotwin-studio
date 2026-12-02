@@ -637,6 +637,9 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>[layers] The pairs of layers that pass through each other ("a,b"); null when every layer collides.</summary>
         public List<string>? LayerIgnores { get; set; }
 
+        /// <summary>[d15-8] The camera views saved with the world (a name and where the camera looks from); null: none.</summary>
+        public List<WorldCameraView>? CameraViews { get; set; }
+
         /// <summary>[hmi] The operator panel's elements, bound to the PLCs' variables; null when the world has none.</summary>
         public List<HmiWidget>? Hmi { get; set; }
 
@@ -1129,5 +1132,19 @@ namespace RobotTwin.CoreSim.Sandbox
             _strict ??= new JsonSerializerOptions(RobotWinFormats.Json) { UnmappedMemberHandling = System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow };
             return JsonSerializer.Deserialize<WorldDocument>(json, _strict) ?? throw new InvalidDataException("A world must be a JSON object.");
         }
+    }
+
+    /// <summary>[d15-8] A camera view kept with the world: the point it looks at (m), how far back, its turn and tilt (rad).</summary>
+    public sealed class WorldCameraView
+    {
+        public string Name { get; set; } = "";
+
+        public double[] Target { get; set; } = new double[3];
+
+        public double Distance { get; set; } = 1;
+
+        public double Yaw { get; set; }
+
+        public double Pitch { get; set; }
     }
 }

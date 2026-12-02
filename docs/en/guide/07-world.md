@@ -87,6 +87,16 @@ The layout is kept, including the position and size of each panel window, and co
 
 ![The docking guides shown while a panel window is dragged; the left edge is picked and the area the panel will take is highlighted](../../images/en/world-panel-guides.png)
 
+### Pictures, video and camera views
+
+The **Camera** button over the view (the picture icon):
+
+- **Save picture** saves the view as a PNG: at the view's size, Full HD (1920 × 1080), 4K (3840 × 2160) or twice the view. The picture is not enlarged but drawn again at that size: by the GPU renderer with its lights, shadows and materials, or by WPF at the same resolution on a computer where Direct3D 11 cannot start.
+- **Record video (MP4)…** records the view from that moment until it is stopped as an MP4 at 30 frames a second (at the view's size, at most 1920 pixels wide): whatever the view shows while the run goes on. The status bar shows the time while it records; **Stop recording** in the same menu closes the file. The video keeps real time: on a slow frame the last frame is repeated.
+- **Save view…** keeps the camera's place (the point it looks at, its distance, turn and tilt) under a name with the world; the saved views are listed in the menu, a click takes the camera back there, and **Delete a saved view** removes one. Every picture and video can be taken from the same framing.
+
+A recorded run's slow-motion film, GIF or frames are in the render window (**Analysis**).
+
 ## Step by step: your first world
 
 In this example a battery turns a motor and the motor turns a wheel.
