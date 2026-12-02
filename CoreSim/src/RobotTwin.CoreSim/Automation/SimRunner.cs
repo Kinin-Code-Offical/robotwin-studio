@@ -658,6 +658,32 @@ namespace RobotTwin.CoreSim.Automation
             }
         }
 
+        /// <summary>[d8-3] An ESP32 running a program built outside (ESP-IDF's ELF and its merged flash image) on the Xtensa emulator.</summary>
+        private IEsp32Board? AttachEsp32Elf(BoardInfo board, string elf, string? image)
+        {
+            board.Mcu = "esp32 (emülatör)";
+            try
+            {
+                var emulated = new Esp32EmulatedBoard(System.IO.File.ReadAllBytes(elf), image != null ? System.IO.File.ReadAllBytes(image) : null, Compiled!, board.RefDes);
+                RestoreFlash(board, emulated);   // [nvs]
+                string key = board.RefDes;
+                emulated.SerialOutput += text => AppendSerial(key, text);
+                emulated.Log += m => AddEvent(new RunnerEvent(Simulator?.Time ?? 0, board.Name, RunnerEventKind.Info, m) { Code = EventCodes.FirmwareLog });
+                Esp.Add(emulated);
+                ObserveBoard(emulated);
+                board.Esp32 = emulated;
+                board.Running = true;
+                AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Info, "Yazılım çalışıyor: " + System.IO.Path.GetFileName(elf) + " (RobotWin Xtensa emülatörü)")
+                    { Code = EventCodes.FirmwareRunning, English = "Firmware running: " + System.IO.Path.GetFileName(elf) + " (the RobotWin Xtensa emulator)" });
+                return emulated;
+            }
+            catch (Exception ex) when (ex is InvalidOperationException || ex is System.IO.IOException || ex is ArgumentException || ex is UnauthorizedAccessException)
+            {
+                AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Warning, "ESP32 emülatörü başlatılamadı: " + ex.Message) { Code = EventCodes.FirmwareStartFailed, English = "The ESP32 emulator could not start: " + ex.Message });
+                return null;
+            }
+        }
+
         /// <summary>
         /// [esp32hw] A hardware-compatible ESP32: the sketch's real-chip build on the Xtensa emulator, as the app runs it. Null
         /// (after saying why) when the sketch needs what the emulator lacks or there is no build: the board runs as the fast mode.
@@ -934,6 +960,21 @@ namespace RobotTwin.CoreSim.Automation
                 bool useProject = string.IsNullOrEmpty(fw) || fw!.StartsWith("project", StringComparison.OrdinalIgnoreCase);
                 if (esp)
                 {
+                    // [d8-3] a program built with ESP-IDF (its .elf, its project folder): the real chip's build on the emulator
+                    string? outside = FirmwareOverrides.TryGetValue(part.RefDes, out var given) && given.StartsWith("elf:", StringComparison.OrdinalIgnoreCase) ? given
+                        : !string.IsNullOrEmpty(fw) && !useProject ? Options.ResolveFirmware(fw) : null;
+                    if (!Rp2040Parts.IsRp2040Part(def.Id) && Stm32Parts.Board(def.Id) == null && Firmware.Esp32.EspIdfProject.Find(outside) is { } idf)
+                    {
+                        board.Firmware = System.IO.Path.GetFileName(idf.Elf);
+                        if (AttachEsp32Elf(board, idf.Elf, idf.Image) is { } built)
+                        {
+                            AttachI2c(built.I2c, part.RefDes, 9.81);
+                            AttachLedStrips(built, part.RefDes);
+                        }
+
+                        continue;
+                    }
+
                     string? source = useProject ? embedded?.Source : null;
                     if (string.IsNullOrWhiteSpace(source) && !string.IsNullOrEmpty(fw))
                     {

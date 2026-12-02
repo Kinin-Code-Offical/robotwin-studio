@@ -264,6 +264,8 @@ The detailed plan of the two modes and the emulator's stages: [The two ESP32 run
 
 ### ESP32 compatibility
 
+**ESP-IDF projects:** a program written with ESP-IDF's own API (`app_main`, `gpio_set_level`, FreeRTOS), no Arduino, built with `idf.py build`, runs too. Give the ESP32 board's `firmware` parameter the project's folder, the project_description.json in its build folder, or the `.elf` itself; RobotWin runs the program's ELF (with its merged flash image when a `flash_image.bin` or `<name>.merged.bin` is beside it) on the Xtensa emulator as the real chip would. Through the API, `firmware.set {board, path}` takes the same paths. CI builds the `tools/espidf/hello` project in Espressif's official image and runs it on the emulator (`RealIdfTests`): its console comes out of UART0 and GPIO2 blinks every 100 ms.
+
 Like the Arduino table: whether each feature works in the two modes, how it was tried, and its known limit. The fast mode builds the sketch for the PC with MSVC (Visual Studio C++ tools needed); the hardware-compatible mode builds it for the real chip with Espressif's toolchain (Arduino-ESP32 3.3.13) and runs it on our own Xtensa emulator. The classes in the "Test" column are in `CoreSim/tests/RobotTwin.CoreSim.Tests`; most hardware-mode rows run a real firmware (`RW_ESP32_…_ELF`) and report **skipped** without the toolchain (see [Testing](../../TESTING.md)). What the two modes give on the same template is compared with `--esp32-compare report.md`.
 
 | Feature | Fast mode | Hardware-compatible | How it was tried | Known limit |

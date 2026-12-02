@@ -264,6 +264,8 @@ Hangi modda olursanız olun, Kod sayfasında ESP32 seçiliyken **Gerçek kart** 
 
 ### ESP32 uyumluluğu
 
+**ESP-IDF projeleri:** Arduino'suz, ESP-IDF'in kendi API'siyle (`app_main`, `gpio_set_level`, FreeRTOS) yazılıp `idf.py build` ile derlenmiş bir program da çalışır. ESP32 kartının `firmware` parametresine projenin klasörünü, build klasöründeki project_description.json dosyasını ya da `.elf`'in kendisini yazın; RobotWin programın ELF'ini (ve yanında `flash_image.bin` ya da `<ad>.merged.bin` varsa birleşik flash görüntüsünü) Xtensa emülatöründe gerçek yonganın çalıştıracağı gibi çalıştırır. API'de `firmware.set {board, path}` aynı yolları alır. CI, `tools/espidf/hello` projesini Espressif'in resmi kalıbında derleyip emülatörde koşturur (`RealIdfTests`): konsolu UART0'dan çıkar, GPIO2 100 ms'de bir yanıp söner.
+
 Arduino'daki tablo gibi: her özelliğin iki modda çalışıp çalışmadığı, neyle denendiği ve bilinen sınırı. Hızlı mod çizimi MSVC ile bilgisayar için derler (Visual Studio C++ araçları gerekir); donanım uyumlu mod Espressif'in araç zinciriyle (Arduino-ESP32 3.3.13) gerçek yonga için derler ve kendi Xtensa emülatörümüzde çalıştırır. "Test" sütunundaki sınıflar `CoreSim/tests/RobotTwin.CoreSim.Tests` içindedir; donanım uyumlu satırların çoğu gerçek bir yazılımla (`RW_ESP32_…_ELF`) koşar ve araç zinciri yoksa **atlandı** olarak raporlanır (bkz. [Testler](../gelistirici/TESTLER.md)). İki modun aynı şablonda verdiği sonuçlar `--esp32-compare rapor.md` ile karşılaştırılır.
 
 | Özellik | Hızlı mod | Donanım uyumlu | Nasıl denendi | Bilinen sınır |

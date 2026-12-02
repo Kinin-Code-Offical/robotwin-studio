@@ -3294,9 +3294,11 @@ asamalar:
     ayrinti: Çizimler IDF API'lerini çağırabiliyor, emülatör ELF açıyor; idf.py/CMake projesi, app_main ve hazır ELF/bin yükleme yolu yok. Yeni gömülü yetenek.
     alan: Gömülü
     oncelik: P1
-    durum: yapilacak
+    durum: kismen
+    tarih: 2026-12-02
     dis: '8.3'
     kanit: docs/kullanim/04-kod.md:245 (yalnız Arduino-ESP32 3.3.13 çizimi)
+    not: '2 Aralık (Tester): ESP-IDF ile derlenmiş program (app_main, Arduino''suz) ESP32 kartının firmware parametresinden ya da firmware.set''ten: projenin klasörü, project_description.json ya da .elf (Firmware/Esp32/EspIdfProject.cs); başsız koşucu, uygulamanın devre ve dünya oturumları emülatörde çalıştırıyor. CI''nin espidf işi tools/espidf/hello''yu Espressif''in kalıbında idf.py ile derleyip RealIdfTests''te koşturuyor. Kalan: CI''de ilk koşunun sonucu; RobotWin içinden idf.py ile derleme.'
   - id: d8-7
     baslik: Kesme noktasında bütün simülasyonun durması
     ayrinti: Uno/Nano'da kesme noktasında devre ve dünya birlikte duruyor; ESP32, Pico ve STM32'de kesme noktası yok. Yeni gömülü yetenek (ESP32_MODLARI planı).

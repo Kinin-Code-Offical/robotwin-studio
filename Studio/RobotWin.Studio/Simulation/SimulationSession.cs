@@ -843,6 +843,13 @@ namespace RobotWin.Studio.Simulation
             part.Parameters.TryGetValue("firmware", out var param);
             string? source = fw?.Bundle(), fileName = fw?.FileName;   // [code] every file of the sketch
             bool useProject = string.IsNullOrEmpty(param) || param!.StartsWith("project", StringComparison.OrdinalIgnoreCase);
+            // [d8-3] a program built with ESP-IDF (its .elf or its project folder): the real chip's build on the emulator
+            if (!rp2040 && !stm32 && !useProject && RobotTwin.CoreSim.Firmware.Esp32.EspIdfProject.Find(ResolveFirmwarePath(param)) is { } idf)
+            {
+                AttachEsp32Bytes(part, System.IO.File.ReadAllBytes(idf.Elf), idf.Image != null ? System.IO.File.ReadAllBytes(idf.Image) : null, System.IO.Path.GetFileName(idf.Elf));
+                return;
+            }
+
             if (!useProject || string.IsNullOrWhiteSpace(source))
             {
                 string? path = ResolveFirmwarePath(param);
@@ -978,9 +985,21 @@ namespace RobotWin.Studio.Simulation
 
             try
             {
+                return AttachEsp32Bytes(part, System.IO.File.ReadAllBytes(cached.Value.Elf), cached.Value.Merged != null ? System.IO.File.ReadAllBytes(cached.Value.Merged) : null, fileName);
+            }
+            catch (Exception ex) when (ex is System.IO.IOException || ex is UnauthorizedAccessException)
+            {
+                AddLog(new SimLogEntry(0, part.RefDes, "ESP32 emülatörü başlatılamadı: " + ex.Message, AnalogEventKind.Warning));
+                return false;
+            }
+        }
+
+        /// <summary>[esp32hw] [d8-3] An ESP32 on the Xtensa emulator from a program's ELF and its merged flash image.</summary>
+        private bool AttachEsp32Bytes(SchematicPart part, byte[] elf, byte[]? image, string? fileName)
+        {
+            try
+            {
                 string refDes = part.RefDes;
-                byte[] elf = System.IO.File.ReadAllBytes(cached.Value.Elf);
-                byte[]? image = cached.Value.Merged != null ? System.IO.File.ReadAllBytes(cached.Value.Merged) : null;
                 var board = new RobotTwin.CoreSim.Firmware.Esp32.Esp32EmulatedBoard(elf, image, Compiled!, refDes);
                 board.SerialOutput += AppendSerial;
                 board.Log += m => AddLog(new SimLogEntry(Simulator?.Time ?? 0, refDes, m, AnalogEventKind.StateChange));
@@ -991,7 +1010,7 @@ namespace RobotWin.Studio.Simulation
                 AttachLedStrips(board, part);
                 return true;
             }
-            catch (Exception ex) when (ex is System.IO.IOException || ex is UnauthorizedAccessException || ex is InvalidOperationException)
+            catch (Exception ex) when (ex is System.IO.IOException || ex is UnauthorizedAccessException || ex is InvalidOperationException || ex is ArgumentException)
             {
                 AddLog(new SimLogEntry(0, part.RefDes, "ESP32 emülatörü başlatılamadı: " + ex.Message, AnalogEventKind.Warning));
                 return false;

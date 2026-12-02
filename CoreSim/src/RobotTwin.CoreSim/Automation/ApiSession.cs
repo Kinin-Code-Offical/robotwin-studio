@@ -708,9 +708,18 @@ namespace RobotTwin.CoreSim.Automation
                 R.WriteSerial(J.ReqStr(p, "text"), J.Str(p, "board"));
                 return true;
             });
-            Add("firmware.set", "{board, hex? | path?} — sıfırlamada yüklenir", p =>
+            Add("firmware.set", "{board, hex? | path?} — sıfırlamada yüklenir; ESP32: path bir ESP-IDF projesinin .elf'i ya da klasörü", p =>
             {
                 var b = R.ResolveBoard(J.Str(p, "board"));
+                // [d8-3] an ESP32's program built with ESP-IDF: its .elf, its project folder or its project_description.json
+                if (J.Str(p, "path") is { } idfPath && (idfPath.EndsWith(".elf", StringComparison.OrdinalIgnoreCase) || idfPath.EndsWith(".json", StringComparison.OrdinalIgnoreCase) || Directory.Exists(SafePath(idfPath))))
+                {
+                    string full = SafePath(idfPath);
+                    if (Firmware.Esp32.EspIdfProject.Find(full) == null) throw ApiException.BadParam("path", "no ESP-IDF application .elf there (build the project with idf.py build)");
+                    R.FirmwareOverrides[b.RefDes] = "elf:" + full;
+                    return b.ToJson();
+                }
+
                 string? hex = J.Str(p, "hex") ?? (J.Str(p, "path") is { } path ? File.ReadAllText(SafePath(path, ".hex", ".ihex")) : null);
                 if (hex == null) R.FirmwareOverrides.Remove(b.RefDes);
                 else R.FirmwareOverrides[b.RefDes] = hex;
