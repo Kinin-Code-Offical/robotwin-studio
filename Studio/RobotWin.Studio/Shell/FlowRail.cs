@@ -35,14 +35,15 @@ namespace RobotWin.Studio.Shell
     }
 
     /// <summary>
-    /// The "design-to-real line": RobotWin's navigation down the window edge, in three groups that
-    /// read like the work itself. ELEKTRONİK: Devre → PCB → Kod. MEKANİK: Parça (design parts,
-    /// several per file) → Montaj (put parts and electronics together with joints). TEST: Dünya
-    /// (run it in an environment). Each group's stages sit as pads on a copper trace that is lit
-    /// up to the stage you are on; pads carry a live status badge and current dots flow while a
-    /// simulation runs. Başlangıç is not a step: it lives with the tools at the bottom (and on the
-    /// logo). Collapsed it is a slim rail; expanded each stage shows what it is for and its status.
-    /// Flat colours only (no gradients).
+    /// RobotWin's editors down the window edge, in three groups. ELEKTRONİK: Devre, PCB, Kod.
+    /// MEKANİK: Parça (design parts, several per file), Montaj (put parts and electronics together
+    /// with joints). TEST: Dünya (run it in an environment). [l11] The editors are modes, not the
+    /// steps of one pipeline (a PCB is optional, a part needs no circuit, a world holds several
+    /// robots), so no line joins them; the documents and what uses what are in the project explorer
+    /// (Shell/ProjectExplorer.cs, the Proje tool here). Each stage's pad carries a live status
+    /// badge, pulsing while it runs. Başlangıç is not a step: it lives with the tools at the bottom
+    /// (and on the logo). Collapsed it is a slim rail; expanded each stage shows what it is for and
+    /// its status. Flat colours only (no gradients).
     /// </summary>
     public sealed class FlowRail : Grid
     {
@@ -71,7 +72,6 @@ namespace RobotWin.Studio.Shell
         }
 
         private readonly List<Stage> _stages = new List<Stage>();
-        private readonly TraceLayer _trace;
         private readonly StackPanel _line = new StackPanel();
         private readonly List<(TextBlock Caption, string Title, string About)> _groups = new List<(TextBlock, string, string)>();
         private readonly List<(Grid Host, TextBlock Label, string Key)> _tools = new List<(Grid, TextBlock, string)>();
@@ -85,7 +85,6 @@ namespace RobotWin.Studio.Shell
             {
                 // [theme] the stage pads mix the canvas with their colour: painted again from the new tokens
                 foreach (var st in _stages) Paint(st, st.Key == _active, false);
-                _trace?.InvalidateVisual();
             };
             ClipToBounds = true;
             RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -93,10 +92,7 @@ namespace RobotWin.Studio.Shell
             RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
             var middle = new Grid();
-            _trace = new TraceLayer(this);
-            middle.Children.Add(_trace);
             _line.Margin = new Thickness(0, 4, 0, 0);
-            _line.LayoutUpdated += (_, _) => _trace.LayoutMaybeMoved();
             middle.Children.Add(_line);
             // [layout] on a short window (a large display scale) the stages scroll instead of sliding under the tools
             var scroll = new System.Windows.Controls.ScrollViewer
@@ -104,7 +100,6 @@ namespace RobotWin.Studio.Shell
                 Content = middle, VerticalScrollBarVisibility = System.Windows.Controls.ScrollBarVisibility.Auto,
                 HorizontalScrollBarVisibility = System.Windows.Controls.ScrollBarVisibility.Disabled, Focusable = false
             };
-            scroll.ScrollChanged += (_, _) => _trace.LayoutMaybeMoved();
             SetRow(scroll, 1);
             Children.Add(scroll);
 
@@ -122,6 +117,7 @@ namespace RobotWin.Studio.Shell
             var tools = new StackPanel { Margin = new Thickness(0, 0, 0, 8) };
             tools.Children.Add(new Border { Height = 1, Margin = new Thickness(18, 0, 18, 6), Background = Res<Brush>("B.Border") });
             tools.Children.Add(Tool("home", "Başlangıç", "I.Home", "Başlangıç: son projeler, örnekler, yeni proje (Ctrl+0)"));
+            tools.Children.Add(Tool("explorer", "Proje", "I.Folder", "Proje gezgini: klasördeki belgeler, durumları ve kullanıldıkları yerler (Ctrl+Shift+E)"));   // [l11]
             tools.Children.Add(Tool("library", "Kütüphane", "I.Library", "Parçalar, modeller, ayak izleri (Ctrl+7)"));
             tools.Children.Add(Tool("settings", "Ayarlar", "I.Settings", "Uygulama ayarları"));
             tools.Children.Add(Tool("help", "Yardım", "I.Help", "Kullanım kılavuzu, haberler ve güncellemeler (F1)"));
@@ -189,7 +185,7 @@ namespace RobotWin.Studio.Shell
                     host.Background = on ? Res<Brush>("B.Raised") : Brushes.Transparent;
                 }
 
-                _trace.InvalidateVisual();
+                MarkToggles();
             }
         }
 
@@ -197,7 +193,6 @@ namespace RobotWin.Studio.Shell
         public void Refresh()
         {
             if (StatusProvider == null) return;
-            bool live = false;
             foreach (var s in _stages)
             {
                 RailStatus st;
@@ -210,15 +205,33 @@ namespace RobotWin.Studio.Shell
                     continue;
                 }
 
-                live |= st.Live;
                 if (st.Text == s.Current.Text && st.Severity == s.Current.Severity && st.Live == s.Current.Live) continue;
                 s.Current = st;
                 s.Status.Text = st.Text;
                 s.Host.ToolTip = s.Hint + (string.IsNullOrEmpty(st.Text) ? string.Empty : "\n" + st.Text);
                 ShowBadge(s);
             }
+        }
 
-            _trace.Flowing = live;
+        private readonly HashSet<string> _toggledOn = new HashSet<string>(StringComparer.Ordinal);
+
+        /// <summary>[l11] A tool that shows a panel (Proje: the explorer) drawn as pressed while its panel is open.</summary>
+        public void SetToolOn(string key, bool on)
+        {
+            if (on ? !_toggledOn.Add(key) : !_toggledOn.Remove(key)) return;
+            MarkToggles();
+        }
+
+        private void MarkToggles()
+        {
+            foreach (var (host, label, key) in _tools)
+            {
+                if (key == _active) continue;
+                bool on = _toggledOn.Contains(key);
+                label.Foreground = Res<Brush>(on ? "B.Text" : "B.TextMuted");
+                ((Icon)host.Children[0]).Foreground = Res<Brush>(on ? "B.Text" : "B.TextMuted");
+                host.Background = on ? Res<Brush>("B.Raised") : Brushes.Transparent;
+            }
         }
 
         // ------------------------------------------------------------------ building
@@ -321,7 +334,7 @@ namespace RobotWin.Studio.Shell
             var tb = new TextBlock { Text = label, FontSize = 12.5, Foreground = Res<Brush>("B.TextMuted"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(Cx + Pad / 2 + 6, 0, 0, 0) };
             host.Children.Add(tb);
             host.MouseEnter += (_, _) => { if (key != _active) host.Background = Res<Brush>("B.Hover"); };
-            host.MouseLeave += (_, _) => { if (key != _active) host.Background = Brushes.Transparent; };
+            host.MouseLeave += (_, _) => { if (key != _active) host.Background = _toggledOn.Contains(key) ? Res<Brush>("B.Raised") : Brushes.Transparent; };
             _tools.Add((host, tb, key));
             return host;
         }
@@ -408,7 +421,6 @@ namespace RobotWin.Studio.Shell
             if (_toggleLabel != null) _toggleLabel.Visibility = _expanded ? Visibility.Visible : Visibility.Collapsed;
             if (_hideLabel != null) _hideLabel.Visibility = _expanded ? Visibility.Visible : Visibility.Collapsed;
             if (_toggleIcon != null) _toggleIcon.Data = Geometry.Parse(_expanded ? "M15,5 L8,12 L15,19" : "M9,5 L16,12 L9,19");
-            _trace.InvalidateVisual();
         }
 
         private void Paint(Stage s, bool active, bool hover)
@@ -465,109 +477,5 @@ namespace RobotWin.Studio.Shell
         }
 
         private static T Res<T>(string key) => (T)Application.Current.FindResource(key);
-
-        // ------------------------------------------------------------------ the trace
-
-        /// <summary>Copper trace behind the pads: dim along its length, lit up to the active stage, dots flowing while running.</summary>
-        private sealed class TraceLayer : FrameworkElement
-        {
-            private readonly FlowRail _rail;
-            private bool _flowing;
-            private double _phase;
-            private TimeSpan _last;
-
-            public TraceLayer(FlowRail rail)
-            {
-                _rail = rail;
-                IsHitTestVisible = false;
-            }
-
-            public bool Flowing
-            {
-                get => _flowing;
-                set
-                {
-                    if (_flowing == value) return;
-                    _flowing = value;
-                    if (value) CompositionTarget.Rendering += OnFrame;
-                    else CompositionTarget.Rendering -= OnFrame;
-                    InvalidateVisual();
-                }
-            }
-
-            private void OnFrame(object? sender, EventArgs e)
-            {
-                var t = ((RenderingEventArgs)e).RenderingTime;
-                if (t == _last) return;
-                double dt = _last == TimeSpan.Zero ? 0 : Math.Min(0.05, (t - _last).TotalSeconds);
-                _last = t;
-                _phase = (_phase + dt * 34) % 22;
-                InvalidateVisual();
-            }
-
-            private double _layoutKey = double.NaN;
-
-            /// <summary>Redraws when the stages moved (expanding, a status line wrapping …).</summary>
-            public void LayoutMaybeMoved()
-            {
-                var last = _rail._stages.LastOrDefault();
-                double key = last == null ? 0 : PadY(last) + _rail.ActualWidth;
-                if (key.Equals(_layoutKey)) return;
-                _layoutKey = key;
-                InvalidateVisual();
-            }
-
-            /// <summary>Centre of a stage's pad in this layer (NaN before layout).</summary>
-            private double PadY(Stage s)
-            {
-                if (s.Host.ActualHeight <= 0 || !s.Host.IsDescendantOf(_rail)) return double.NaN;
-                return s.Host.TranslatePoint(new Point(0, 4 + Pad / 2), this).Y;
-            }
-
-            protected override void OnRender(DrawingContext dc)
-            {
-                // One trace per group, from its first pad to its last; lit up to the stage you are on.
-                var dim = new Pen(new SolidColorBrush(Res<Color>("C.BorderStrong")), 2) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
-                var viaFill = new SolidColorBrush(Res<Color>("C.Canvas"));
-                var viaRing = new Pen(new SolidColorBrush(Res<Color>("C.BorderStrong")), 1.5);
-                var dot = new SolidColorBrush(Color.FromArgb(0xE0, 0xFF, 0xFF, 0xFF));
-                var active = _rail._stages.FirstOrDefault(s => s.Key == _rail._active);
-                foreach (var group in _rail._stages.GroupBy(s => s.Group))
-                {
-                    var stages = group.ToList();
-                    if (stages.Count < 2) continue;
-                    double y0 = PadY(stages[0]), y1 = PadY(stages[stages.Count - 1]);
-                    if (double.IsNaN(y0) || double.IsNaN(y1)) continue;
-                    dc.DrawLine(dim, new Point(Cx, y0), new Point(Cx, y1));
-                    int ai = active != null ? stages.IndexOf(active) : -1;
-                    if (ai >= 0)
-                    {
-                        var lit = new Pen(new SolidColorBrush(active!.Accent), 2) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
-                        dc.DrawLine(lit, new Point(Cx, y0), new Point(Cx, PadY(active)));
-                    }
-
-                    // Vias between the pads (collapsed, the stage captions sit on the trace there instead).
-                    for (int i = 0; i < stages.Count - 1 && _rail._expanded; i++)
-                    {
-                        double y = (PadY(stages[i]) + PadY(stages[i + 1])) / 2;
-                        var ring = ai >= 0 && i < ai ? new Pen(new SolidColorBrush(active!.Accent), 1.5) : viaRing;
-                        dc.DrawEllipse(viaFill, ring, new Point(Cx, y), 3.2, 3.2);
-                    }
-
-                    if (_flowing)
-                    {
-                        for (double y = y0 + _phase; y < y1; y += 22) dc.DrawEllipse(dot, null, new Point(Cx, y), 1.6, 1.6);
-                    }
-                }
-
-                // Expanded, the active stage "breaks out" of the line towards its label like a fan-out trace.
-                if (active != null && _rail._expanded && !double.IsNaN(PadY(active)))
-                {
-                    var lit = new Pen(new SolidColorBrush(active.Accent), 2) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
-                    double ya = PadY(active);
-                    dc.DrawLine(lit, new Point(Cx + Pad / 2, ya), new Point(Cx + Pad / 2 + 8, ya));
-                }
-            }
-        }
     }
 }

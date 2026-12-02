@@ -29,6 +29,8 @@ def main(argv):
             cmd = [exe, '--snapshot', shot, '--page', page, '--size', size, '--layout-report', out]
             if page in ('schematic', 'pcb', 'model'):
                 cmd += ['--example', 'motor-driver']
+            if page == 'world':
+                cmd += ['--fault', 'explorer']   # [l11] the project explorer open beside the rail
             try:
                 subprocess.run(cmd, timeout=300, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             except subprocess.TimeoutExpired:

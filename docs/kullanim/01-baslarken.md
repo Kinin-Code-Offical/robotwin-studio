@@ -64,11 +64,14 @@ Rehber sağ altta küçük bir kart olarak durur. Her adımda neye basacağını
 | --- | --- | --- |
 | Menü çubuğu | En üst | **Dosya**, **Düzen**, **Görünüm**, **Simülasyon**, **Pencere**, **Yardım** menüleri. **F10** ile klavyeden açılır. |
 | Belge sekmeleri | Menünün yanında | Açık devreler ve dünyalar; kayıtlı bir dosya kendi adıyla görünür. Kaydedilmemiş değişiklik, kapatma düğmesinin yerinde bir nokta olarak görünür. Sekmeler sığmazsa şerit fare tekerleğiyle ya da oklarla kayar; **▾** bütün açık sekmeleri listeler. Sağ tıklayıp **Sabitle** derseniz sekme en solda kalır, toplu kapatmalarda kapanmaz ve dosya bir dahaki açılışta da sabit gelir. Sekmeleri sürükleyerek sıralayabilirsiniz. **Ctrl+Tab** sonraki sekme, **Ctrl+W** sekmeyi kapatır, **Ctrl+Shift+T** kapatılan dosyayı yeniden açar. |
-| Tasarımdan gerçeğe hattı | Sol kenar | Sayfalar üç grupta: **ELEKTRONİK** (Devre → PCB → Kod), **MEKANİK** (Parça → Montaj), **TEST** (Dünya). Altta Başlangıç, Kütüphane, Ayarlar ve Yardım. Başlangıç'a sol üstteki logodan da dönülür. **Ctrl+B** hattı genişletir; her sayfanın ne işe yaradığı ve durumu yazar. |
+| Sayfa rayı | Sol kenar | Editörler üç grupta: **ELEKTRONİK** (Devre, PCB, Kod), **MEKANİK** (Parça, Montaj), **TEST** (Dünya). Bunlar sırayla geçilen adımlar değil, aynı projenin görünümleridir: PCB isteğe bağlıdır, bir parça devresiz modellenir, bir dünyada birden çok robot olur. Her birinin işareti durumunu gösterir, çalışırken yanıp söner. Altta Başlangıç, **Proje**, Kütüphane, Ayarlar ve Yardım. Başlangıç'a sol üstteki logodan da dönülür. **Ctrl+B** rayı genişletir; her sayfanın ne işe yaradığı ve durumu yazar. |
+| Proje gezgini | Rayın yanında | Açık belgenin klasöründeki projeler, parçalar, dünyalar, çalışmalar ve kayıtlar, türlerine göre. Her belgenin yanında durumu ve kullanıldığı yer yazar: bir projenin kaç dünyada robot ya da kart olduğu, bir dünyanın kaç robot taşıdığı. Yeşil nokta güncel, sarı projesi o dünyaya konduktan sonra değişmiş (dünya açılınca güncellenebilir), kırmızı okunamayan ya da kaynağı bulunamayan belgedir. Bir satıra tıklamak belgeyi kendi editöründe açar; açık olan vurgulanır, sağ tık **Klasörde göster** ve **Yolu kopyala**'yı verir. Klasördeki dosyalar (burada ya da başka bir programda) değişince kendiliğinden güncellenir; alt klasörden açılan bir belge üstteki klasörü değiştirmez. Kaydedilmiş bir belge açılınca görünür; raydaki **Proje** ya da **Ctrl+Shift+E** açıp kapatır ve seçim saklanır. Dar pencerede ve odak modunda katlanır. |
 | Sayfa | Orta | Seçili aşamanın editörü. |
 | Durum çubuğu | En alt | Sorun sayaçları (hata ⊗, uyarı ⚠), son mesaj, simülasyon durumu, parça ve kablo sayısı. |
 
 ![Gruplu sol çubuk (genişletilmiş)](../images/rail-groups.png)
+
+![Proje gezgini: projeler, parçalar ve dünyalar durumlarıyla; açık dünya vurgulu](../images/project-explorer.png)
 
 ### Pencere özellikleri
 

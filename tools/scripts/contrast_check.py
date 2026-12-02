@@ -24,6 +24,7 @@ def states(quick):
     pages += [['--page', p, '--example', 'motor-driver'] for p in ('schematic', 'pcb')]
     # a world running: the labels, measurements and overlays over the 3D view are judged against the scene itself
     pages += [['--page', 'world', '--fault', t, '--simulate', '1'] for t in ('servo-arm', 'factory-cell')]
+    pages.append(['--page', 'world', '--fault', 'explorer'])   # [l11] the project explorer open beside the rail
     if quick:
         return pages, []
     more = []

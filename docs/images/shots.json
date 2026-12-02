@@ -6,6 +6,7 @@
     "splash": ["--page", "splash"],
     "guide": ["--page", "home", "--fault", "guide-e2e:4", "--size", "1600x960", "--wait", "6"],
     "rail-groups": ["--page", "model", "--size", "1600x1000", "--wait", "3", "--nav-expanded"],
+    "project-explorer": {"args": ["--page", "world", "--size", "1600x1000", "--fault", "explorer", "--wait", "2"], "crop": [0, 0, 820, 640]},
     "settings-themes": ["--page", "settings", "--fault", "cat:Görünüm ve tema", "--size", "1600x1000"],
     "library-categories": ["--page", "library", "--size", "1600x1000", "--wait", "2"],
     "schematic": ["--page", "schematic", "--example", "arduino-displays", "--simulate", "1.5", "--size", "1600x960"],

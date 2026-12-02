@@ -10632,7 +10632,36 @@
   "Akışkan": "Fluid",
   "Esneklik": "Elastic",
   "ortam": "environment",
-  "damla": "drop"
+  "damla": "drop",
+  "Proje gezgini: klasördeki belgeler, durumları ve kullanıldıkları yerler (Ctrl+Shift+E)": "Project explorer: the folder's documents, their state and where they are used (Ctrl+Shift+E)",
+  "Gezgini kapat (Ctrl+Shift+E)": "Close the explorer (Ctrl+Shift+E)",
+  "Proje haritası: her belge ve kullanıldığı yerler, ayrıntılı": "Project map: every document and where it is used, in detail",
+  "Kaydedilmiş bir belge açınca klasöründeki projeler, parçalar ve dünyalar burada görünür.": "Open a saved document and the projects, parts and worlds of its folder show here.",
+  "Bu klasörde RobotWin belgesi yok.": "No RobotWin documents in this folder.",
+  "Çalışmalar": "Studies",
+  "Kayıtlar": "Recordings",
+  "Kütüphane parçaları": "Library parts",
+  "Yolu kopyala": "Copy path",
+  "Bu belge okunamadı: ": "This document could not be read: ",
+  "okunamadı": "unreadable",
+  "kullanılmıyor": "not used",
+  "kaynağı yok": "source missing",
+  "eskide kaldı": "out of date",
+  "Proje gezgini": "Project explorer",
+  "Proje gezgini kaydedilmiş bir belgenin klasörünü gösterir: projeyi kaydedin ya da kaydedilmiş birini açın.": "The project explorer shows the folder of a saved document: save the project or open a saved one.",
+  "Şasi": "Chassis",
+  "1 belge": "1 document",
+  "{0} belge": "{0} documents",
+  "1 robot ya da kart eskide": "1 robot or board out of date",
+  "{0} robot ya da kart eskide": "{0} robots or boards out of date",
+  "1 dünyada": "in 1 world",
+  "{0} dünyada": "in {0} worlds",
+  "1 dünyada, eskide": "in 1 world, out of date",
+  "{0} dünyada, eskide": "in {0} worlds, out of date",
+  "1 robot": "1 robot",
+  "{0} robot": "{0} robots",
+  "1 kart": "1 board",
+  "{0} kart": "{0} boards"
  },
  "patterns": {
   "'{…}' çalışma alanı silindi": "Workspace '{0}' deleted",
@@ -14652,6 +14681,8 @@
   "en çok değişen: {…}": "most changed: {0}",
   "konum farkı {…} mm": "position difference {0} mm",
   "Çarpışma şekli: modelin kendi ağı, esnek bölgeleriyle {…} rijit parça ve {…} bant": "Collision shape: the model's own mesh, by its flexible regions {0} rigid pieces and {1} bands",
-  "{…} Ø{…} mm · merkez ({…}; {…}; {…}) · derinlik {…} mm": "{0} Ø{1} mm · centre ({2}; {3}; {4}) · depth {5} mm"
+  "{…} Ø{…} mm · merkez ({…}; {…}; {…}) · derinlik {…} mm": "{0} Ø{1} mm · centre ({2}; {3}; {4}) · depth {5} mm",
+  "{…} robot": "{0} robots",
+  "Gezgin örneği kurulamadı: {…}": "The explorer sample could not be built: {0}"
  }
 }

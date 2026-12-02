@@ -2636,11 +2636,11 @@ asamalar:
     ayrinti: Devreler, parçalar, robotlar, dünyalar ve çalışmalar; her belgenin durumu ve kaç yerde kullanıldığı.
     alan: Proje yapısı
     oncelik: P1
-    durum: kismen
+    durum: bitti
     kaynak: L11
     tarih: 2026-12-02
-    kanit: Studio/RobotWin.Studio/Shell/ProjectMapWindow.cs, CoreSim/src/RobotTwin.CoreSim/Sandbox/ProjectMap.cs
-    not: '2 Aralık, ilk adım: Dosya → Proje haritası açık belgenin klasöründeki projeleri, dünyaları, parçaları, kütüphaneleri, analizleri ve kayıtları türlerine göre gösteriyor; her projenin nerede kullanıldığı ve güncelliği, tıklayınca açılması. Kalan: sol rayın yerini alan kalıcı bir gezgin paneli ve robot belgesi (l6). 0.11''den taşındı (2 Aralık): proje haritası bitti (Dosya → Proje haritası, kaydedince kullanan dünyalar); kalıcı gezgin paneli robotun kendi belgesini (l6) bekliyor.'
+    kanit: Studio/RobotWin.Studio/Shell/ProjectExplorer.cs, MainWindow.Explorer.cs, Shell/FlowRail.cs, CoreSim/src/RobotTwin.CoreSim/Sandbox/ProjectMap.cs, docs/kullanim/01-baslarken.md
+    not: '2 Aralık, ilk adım: Dosya → Proje haritası açık belgenin klasöründeki projeleri, dünyaları, parçaları, kütüphaneleri, analizleri ve kayıtları türlerine göre gösteriyor; her projenin nerede kullanıldığı ve güncelliği, tıklayınca açılması. Kalan: sol rayın yerini alan kalıcı bir gezgin paneli ve robot belgesi (l6). 0.11''den taşındı (2 Aralık): proje haritası bitti (Dosya → Proje haritası, kaydedince kullanan dünyalar); kalıcı gezgin paneli robotun kendi belgesini (l6) bekliyor. 2 Aralık: kalıcı proje gezgini rayın yanında (raydaki Proje, Ctrl+Shift+E). Açık belgenin klasörü türlerine göre (projeler, parçalar, dünyalar, çalışmalar, kayıtlar, kütüphane parçaları); her belgenin durumu (yeşil güncel, sarı projesi değişmiş robot, kırmızı okunamayan ya da kaynağı olmayan) ve kaç dünyada kullanıldığı; tıklayınca kendi editöründe açılır, açık olan vurgulu; klasördeki dosyalar değişince kendiliğinden güncellenir. Raydaki çizgi kalktı, editörler kip olarak kaldı. Robotun kendi belgesi (l6) gelince gezgin Robotlar grubunu da gösterecek.'
   - id: baglantilar
     baslik: Denetçide bağlantılar
     ayrinti: 'Seçilen nesnenin elektrik, mekanik ve ısı bağları canlı değerleriyle bir listede; satıra tıklayınca sahnede vurgulanır. Önceki önerideki sistem grafiğinin yerine: bağlar şemada ve Montaj''da zaten çiziliyor, üçüncü bir düzenleme yeri gerekmiyor.'

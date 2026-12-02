@@ -31,7 +31,7 @@ namespace RobotTwin.CoreSim.Sandbox
     {
         public string Path { get; set; } = string.Empty;
 
-        /// <summary>project, world, part, library, analysis, recording.</summary>
+        /// <summary>project, model (a Parça document), world, part (a library part), library, analysis, recording.</summary>
         public string Kind { get; set; } = string.Empty;
 
         public string Title { get; set; } = string.Empty;
@@ -57,7 +57,7 @@ namespace RobotTwin.CoreSim.Sandbox
     {
         private static readonly (string Extension, string Kind)[] Kinds =
         {
-            (RobotWinFormats.ProjectExtension, "project"), (RobotWinFormats.WorldExtension, "world"), (RobotWinFormats.PartExtension, "part"),
+            (RobotWinFormats.ProjectExtension, "project"), (Modeling.ModelDocument.Extension, "model"), (RobotWinFormats.WorldExtension, "world"), (RobotWinFormats.PartExtension, "part"),
             (RobotWinFormats.LibraryExtension, "library"), (".rwanalysis", "analysis"), (RobotWinFormats.RecordingExtension, "recording"),
         };
 
@@ -136,7 +136,7 @@ namespace RobotTwin.CoreSim.Sandbox
                     var (info, _) = ProjectPackage.Peek(path);
                     if (!string.IsNullOrWhiteSpace(info.Title)) e.Title = info.Title;
                 }
-                else if (e.Kind == "world" || e.Kind == "analysis")
+                else if (e.Kind == "world" || e.Kind == "analysis" || e.Kind == "model")
                 {
                     using var zip = System.IO.Compression.ZipFile.OpenRead(path);
                     if (zip.GetEntry("manifest.json") is { } m)
@@ -185,12 +185,13 @@ namespace RobotTwin.CoreSim.Sandbox
         private static int Rank(string kind) => kind switch
         {
             "project" => 0,
-            "world" => 1,
-            "part" => 2,
-            "library" => 3,
-            "analysis" => 4,
-            "recording" => 5,
-            _ => 6,
+            "model" => 1,
+            "world" => 2,
+            "part" => 3,
+            "library" => 4,
+            "analysis" => 5,
+            "recording" => 6,
+            _ => 7,
         };
 
         private static string Key(string path)

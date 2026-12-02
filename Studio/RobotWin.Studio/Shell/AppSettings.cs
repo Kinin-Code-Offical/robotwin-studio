@@ -123,6 +123,9 @@ namespace RobotWin.Studio.Shell
         /// <summary>[rail] The left design-to-real rail is hidden (the title bar's sidebar button and Ctrl+Shift+B bring it back).</summary>
         public bool NavHidden { get; set; }
 
+        /// <summary>[l11] The project explorer beside the rail is shown once a saved document is open (Proje on the rail, Ctrl+Shift+E).</summary>
+        public bool ExplorerShown { get; set; } = true;
+
         /// <summary>[guide] The first-robot guide was offered on a first start (it is offered once).</summary>
         public bool FirstRunGuideOffered { get; set; }
 

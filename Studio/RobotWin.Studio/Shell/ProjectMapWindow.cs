@@ -153,7 +153,7 @@ namespace RobotWin.Studio.Shell
             return row;
         }
 
-        private static string Use(ProjectUse u)
+        internal static string Use(ProjectUse u)
         {
             string what = Lang.T(u.As == "robot" ? "robot" : "kart");
             string state = Lang.T(u.State switch

@@ -258,6 +258,7 @@ namespace RobotWin.Studio
             Command("app.palette", "Uygulama", "Komut paleti", "Ctrl+K, Ctrl+Shift+P", OpenPalette);
             ApplyStartupSettings();
             SetupRail();
+            SetupExplorer();   // [l11] MainWindow.Explorer.cs
             SetupHelp();
             SetupDebugger();   // [debug] MainWindow.Debug.cs
             SetupProblems();   // [problems] MainWindow.Problems.cs
@@ -632,6 +633,12 @@ namespace RobotWin.Studio
         /// </summary>
         public void NavigateStage(string page)
         {
+            if (page == "explorer")
+            {
+                SetExplorerShown(ExplorerHost.Visibility != Visibility.Visible);   // [l11] Proje on the rail
+                return;
+            }
+
             if (page == "world" && W.ActiveDocument.IsMontaj)
             {
                 var test = W.Documents.LastOrDefault(d => d.Kind == DocumentKind.World && !d.IsMontaj);
@@ -683,6 +690,7 @@ namespace RobotWin.Studio
             PageHost.Content = target;
             UpdateNav(page);
             Shown(page);
+            FollowExplorer();   // [l11]
         }
 
         private void UpdateNav(string page)
@@ -736,6 +744,7 @@ namespace RobotWin.Studio
                 string key = RailKey(_current);   // another world tab may have become active
                 if (Rail.Active != key && !_detached.ContainsKey(_current)) Rail.Active = key;
                 Rail.Refresh();
+                FollowExplorer();   // [l11]
             };
             _railTimer.Start();
         }
@@ -942,6 +951,7 @@ namespace RobotWin.Studio
                 Shell.FoldingStack.ApplyAll();
             }
 
+            if (fault == "explorer") SnapshotExplorer();   // [l11] MainWindow.Explorer.cs
             if (page == "model") _model.PrepareSnapshot(fault);
             if (page == "library") Library.PrepareSnapshot(fault);
             if (page == "settings" && fault != null) ((Pages.SettingsPage)_pages["settings"]).PrepareSnapshot(fault);   // [settings] // [libs] part creator / manager / import previews
@@ -1258,6 +1268,12 @@ namespace RobotWin.Studio
                         W.OpenWorld(path);
                         Navigate("world");
                         CheckProject(quiet: true);   // [integrity]
+                        return;
+
+                    case RobotTwin.CoreSim.Modeling.ModelDocument.Extension:
+                        Navigate("model");   // [l11] a Parça document opens in the Parça editor (from the explorer, the map, the command line)
+                        _model.OpenFile(path);
+                        RecentFiles.Add(path);
                         return;
 
                     case ".kicad_sch":
@@ -1730,6 +1746,7 @@ namespace RobotWin.Studio
             NavBar.Visibility = rail ? Visibility.Visible : Visibility.Collapsed;
             StatusRow.Height = new GridLength(on ? 0 : 26);
             StatusBar.Visibility = on ? Visibility.Collapsed : Visibility.Visible;
+            FollowExplorer();   // [l11] focus mode folds the explorer too
             if (on) W.Status = "Odak modu: gezinme çubuğu gizlendi (tekrar tıklayın veya F11 ile tam ekran)";
         }
 
@@ -1816,6 +1833,7 @@ namespace RobotWin.Studio
         {
             if (ActualWidth <= 0) return;
             double room = ActualWidth / scale;
+            FitExplorer(room);   // [l11]
             foreach (var dock in new[] { _schematic?.Panels, _pcb?.Panels, _code?.Panels, _model?.Panels, _world?.Panels })   // the pages may not be made yet
             {
                 if (dock == null) continue;

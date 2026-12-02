@@ -25,6 +25,7 @@ def main(argv):
         os.remove(out)
     shot = os.path.join(tempfile.gettempdir(), 'robotwin-keyboard.png')
     states = [['--page', p] for p in PAGES] + [['--page', p, '--example', 'motor-driver'] for p in ('schematic', 'pcb')]
+    states.append(['--page', 'world', '--fault', 'explorer'])   # [l11] the project explorer open beside the rail
     for a in states:
         cmd = [exe, '--snapshot', shot, '--keyboard-report', out, '--size', '1600x1000', '--wait', '2'] + a
         try:

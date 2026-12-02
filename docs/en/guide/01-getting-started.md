@@ -64,11 +64,14 @@ The guide stays in the bottom right corner as a small card. At each step it says
 | --- | --- | --- |
 | Menu bar | Top | **File**, **Edit**, **View**, **Simulation**, **Window**, **Help**. **F10** opens it from the keyboard. |
 | Document tabs | Next to the menu | Open circuits and worlds; a saved file shows its own name. Unsaved changes show as a dot where the close button is. When the tabs do not fit, the strip scrolls with the mouse wheel or its arrows; **▾** lists every open tab. Right-click and **Pin** keeps a tab at the left, out of the bulk closes, and the file opens pinned next time too. Drag tabs to reorder them. **Ctrl+Tab** next tab, **Ctrl+W** closes a tab, **Ctrl+Shift+T** opens the closed file again. |
-| Design-to-real line | Left edge | The pages in three groups: **ELECTRONICS** (Circuit → PCB → Code), **MECHANICAL** (Part → Assembly), **TEST** (World). Below: Start, Library, Settings and Help. The logo at the top left also returns to Start. **Ctrl+B** widens the line to show what each page is for and its status. |
+| Page rail | Left edge | The editors in three groups: **ELECTRONICS** (Circuit, PCB, Code), **MECHANICAL** (Part, Assembly), **TEST** (World). They are views of the same project, not steps taken in order: a PCB is optional, a part is modelled without a circuit, a world holds several robots. Each one's mark shows its state and pulses while it runs. Below: Start, **Project**, Library, Settings and Help. The logo at the top left also returns to Start. **Ctrl+B** widens the rail to show what each page is for and its status. |
+| Project explorer | Beside the rail | The projects, parts, worlds, studies and recordings in the open document's folder, by kind. Each document shows its state and where it is used: in how many worlds a project is a robot or a board, how many robots a world holds. A green dot is up to date, amber a project changed since it was put in that world (it can be brought up to date when the world opens), red a document that cannot be read or whose source is missing. A click on a row opens the document in its editor; the open one is highlighted, and a right-click gives **Show in folder** and **Copy path**. It follows the folder's files as they change (here or in another program); a document opened from a subfolder keeps the folder above. It shows once a saved document is open; **Project** on the rail or **Ctrl+Shift+E** shows and hides it, and the choice is kept. On a narrow window and in focus mode it folds. |
 | Page | Centre | The editor of the selected stage. |
 | Status bar | Bottom | Problem counters (errors ⊗, warnings ⚠), latest message, simulation state, part and cable counts. |
 
 ![The rail in groups (expanded)](../../images/en/rail-groups.png)
+
+![The project explorer: projects, parts and worlds with their state; the open world highlighted](../../images/en/project-explorer.png)
 
 ### Window features
 
