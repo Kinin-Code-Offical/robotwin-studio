@@ -24,7 +24,7 @@
 | --- | --- |
 | `App.xaml(.cs)` | Başlangıç, Türkçe kültür, çökme günlüğü, komut satırı kipleri (`--selftest`, `--snapshot`, `--gallery`, `--export-logo`, dosya türü kaydı) |
 | `MainWindow.xaml(.cs)`, `MainWindow.Menu.cs`, `MainWindow.Tabs.cs` | Pencere, menü çubuğu (Dosya, Düzen, Görünüm, Simülasyon, Pencere, Yardım), kısayollar, belge sekmeleri, bölünmüş görünüm, ayırma, odak kipi, tam ekran |
-| `Shell/` | `FlowRail` (sol gezinme), `CommandPalette` (Ctrl+K), `Workspace` (açık belgeler, kaydet/aç, otomatik kayıt), `AppSettings`, `FileAssociations`, `UserLibrary`, `WindowBehavior`, iletişim kutuları |
+| `Shell/` | `ModeBar` (başlık çubuğundaki editörler), `ProjectExplorer` (sol panel), `CommandPalette` (Ctrl+K), `Workspace` (açık belgeler, kaydet/aç, otomatik kayıt), `AppSettings`, `FileAssociations`, `UserLibrary`, `WindowBehavior`, iletişim kutuları |
 | `Pages/` | `HomePage`, `SchematicPage`, `PcbPage`, `CodePage`, `ModelPage`, `WorldPage` (+ `.SceneTree`, `.Radio`, `.Gas`, `.Collision`, `.Thermal` …), `LibraryPage`, `SettingsPage` |
 | `Editor/` | Şema tuvali (düzenleme, giriş, menüler, kısayollar, dışa aktarım), sembol çizimi, kod düzenleyici, ekran çizici |
 | `Simulation/` | `SimulationSession` (gerçek zamanlı devre döngüsü), osiloskop, multimetre, histogram görünümleri |

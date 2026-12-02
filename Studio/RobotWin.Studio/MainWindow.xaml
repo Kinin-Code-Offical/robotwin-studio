@@ -28,9 +28,9 @@
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="6,0,0,0">
-                    <!-- [rail] the left rail on and off, right over it: it is not needed all the time -->
+                    <!-- [l11] the project explorer on the left, on and off -->
                     <ToggleButton x:Name="RailButton" Style="{StaticResource Btn.Icon}" Width="32" Height="32" Margin="0,0,6,0" Click="OnRailButton"
-                                  WindowChrome.IsHitTestVisibleInChrome="True" ToolTip="Sol şeridi göster / gizle (Ctrl+Shift+B)">
+                                  WindowChrome.IsHitTestVisibleInChrome="True" ToolTip="Proje gezgini (Ctrl+B)">
                         <t:Icon Data="{StaticResource I.Sidebar}" Size="16"/>
                     </ToggleButton>
                     <StackPanel Orientation="Horizontal" Background="Transparent" Cursor="Hand" ToolTip="Başlangıç (Ctrl+0)"
@@ -46,6 +46,9 @@
                         <Button x:Name="SaveButton" Style="{StaticResource Btn.Icon}" ToolTip="Kaydet (Ctrl+S)" Click="OnSave" Width="30" Height="30"><t:Icon Data="{StaticResource I.Save}" Size="16"/></Button>
                     </StackPanel>
                     <Border Width="1" Height="16" Background="{DynamicResource B.Border}" Margin="8,0,4,0"/>
+                    <!-- [l11] the editors, the library and the help (Shell/ModeBar.cs); the rail that drew them as a pipeline is gone -->
+                    <shell:ModeBar x:Name="Rail"/>
+                    <Border Width="1" Height="16" Background="{DynamicResource B.Border}" Margin="4,0,4,0"/>
                 </StackPanel>
 
                 <!-- Open documents: circuits and worlds. [tabs] The strip scrolls (wheel, arrows); the list shows every tab. -->
@@ -190,19 +193,14 @@
         <!-- ===================== Body ===================== -->
         <Grid Grid.Row="1">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition x:Name="NavColumn" Width="Auto"/>
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
 
-            <Border x:Name="NavBar" BorderBrush="{DynamicResource B.Border}" BorderThickness="0,0,1,0">
-                <shell:FlowRail x:Name="Rail"/>
-            </Border>
-
             <!-- [l11] the project explorer: the folder's documents, their state and where they are used (Shell/ProjectExplorer.cs) -->
-            <Border x:Name="ExplorerHost" Grid.Column="1" Visibility="Collapsed"/>
+            <Border x:Name="ExplorerHost" Grid.Column="0" Visibility="Collapsed"/>
 
-            <Grid Grid.Column="2">
+            <Grid Grid.Column="1">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition x:Name="MainColumn" Width="*" MinWidth="320"/>
                     <ColumnDefinition x:Name="SplitterColumn" Width="0"/>

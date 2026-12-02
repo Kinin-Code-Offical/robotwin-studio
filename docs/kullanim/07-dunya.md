@@ -128,7 +128,7 @@ Bir kartı tek başına değil, projenin bütün montajını (kart, ayrı parça
 
 Proje dosyasından tek başına konan bir kart da projesini izler: proje değişmişse dünya açılırken söylenir ve kart seçiliyken denetçide **Projesinden güncelle** görünür; kartta artık olmayan bir parçaya giden kablolar kaldırılıp söylenir.
 
-Sayfa rayının yanındaki **proje gezgini** (raydaki **Proje**, **Ctrl+Shift+E**) aynı bilgiyi kalıcı olarak gösterir: klasörün belgeleri, her projenin kaç dünyada kullanıldığı ve projesi değişmiş robotlar sarı noktayla (bkz. [Başlarken](01-baslarken.md)). **Dosya → Proje haritası…** açık belgenin klasöründeki projeleri, dünyaları, parçaları, kütüphaneleri, analizleri ve kayıtları listeler: her projenin hangi dünyada robot ya da kart olarak kullanıldığını ve bu kullanımın güncel olup olmadığını gösterir; bir satıra tıklamak belgeyi açar. Bir proje kaydedildiğinde onu kullanan dünyalar (klasöründekiler ve son açılanlar) bir bildirimle söylenir.
+Sol kenardaki **proje gezgini** (**Ctrl+B**) aynı bilgiyi kalıcı olarak gösterir: klasörün belgeleri, her projenin kaç dünyada kullanıldığı ve projesi değişmiş robotlar sarı noktayla (bkz. [Başlarken](01-baslarken.md)). **Dosya → Proje haritası…** açık belgenin klasöründeki projeleri, dünyaları, parçaları, kütüphaneleri, analizleri ve kayıtları listeler: her projenin hangi dünyada robot ya da kart olarak kullanıldığını ve bu kullanımın güncel olup olmadığını gösterir; bir satıra tıklamak belgeyi açar. Bir proje kaydedildiğinde onu kullanan dünyalar (klasöründekiler ve son açılanlar) bir bildirimle söylenir.
 
 ### Engel serpmek
 

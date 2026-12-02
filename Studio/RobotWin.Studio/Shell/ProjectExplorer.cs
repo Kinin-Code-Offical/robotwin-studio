@@ -16,7 +16,7 @@ using RobotWin.Studio.Theme;
 namespace RobotWin.Studio.Shell
 {
     /// <summary>
-    /// [l11] The project explorer beside the rail: the open document's folder by kind (projects, parts, worlds, studies,
+    /// [l11] The project explorer, the window's left panel: the open document's folder by kind (projects, parts, worlds, studies,
     /// recordings, library parts), each with its state and where it is used, from the project map (Sandbox/ProjectMap.cs):
     /// a project in how many worlds and whether one holds it out of date, a world's robots and boards. A click opens the
     /// document in its editor and the open one is marked. It follows the folder's files as they change (saved here or
@@ -56,7 +56,7 @@ namespace RobotWin.Studio.Shell
             };
 
             var head = new DockPanel { Margin = new Thickness(14, 8, 6, 4) };
-            var close = Small("I.Close", "Gezgini kapat (Ctrl+Shift+E)", () => CloseRequested?.Invoke());
+            var close = Small("I.Close", "Gezgini kapat (Ctrl+B)", () => CloseRequested?.Invoke());
             DockPanel.SetDock(close, Dock.Right);
             head.Children.Add(close);
             var map = Small("I.Table", "Proje haritası: her belge ve kullanıldığı yerler, ayrıntılı", () => _main.ShowProjectMap());
@@ -218,6 +218,9 @@ namespace RobotWin.Studio.Shell
             {
                 _title.Text = Lang.T("Proje");
                 _note.Text = Lang.T("Kaydedilmiş bir belge açınca klasöründeki projeler, parçalar ve dünyalar burada görünür.");
+                // nothing saved yet: what to start with, in the panel's place
+                _list.Children.Add(Start("I.Plus", "Yeni proje", () => _main.NewProject()));
+                _list.Children.Add(Start("I.Folder", "Aç…", () => _main.OpenWithDialog()));
                 return;
             }
 
@@ -295,6 +298,26 @@ namespace RobotWin.Studio.Shell
                 }
             }));
             row.ContextMenu = menu;
+            return row;
+        }
+
+        private static FrameworkElement Start(string icon, string text, Action run)
+        {
+            var row = new ActivatableGrid { MinHeight = 30, Cursor = System.Windows.Input.Cursors.Hand, Activate = run };
+            row.Describe(text);
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            var glyph = new Icon { Size = 14, Margin = new Thickness(8, 0, 9, 0), VerticalAlignment = VerticalAlignment.Center };
+            glyph.SetResourceReference(Icon.DataProperty, icon);
+            glyph.SetResourceReference(Icon.ForegroundProperty, "B.TextSecondary");
+            row.Children.Add(glyph);
+            var label = new TextBlock { Text = Lang.T(text), VerticalAlignment = VerticalAlignment.Center };
+            label.SetResourceReference(TextBlock.ForegroundProperty, "B.Text");
+            Grid.SetColumn(label, 1);
+            row.Children.Add(label);
+            row.SetResourceReference(Panel.BackgroundProperty, "B.Transparent");
+            row.MouseEnter += (_, _) => row.SetResourceReference(Panel.BackgroundProperty, "B.Hover");
+            row.MouseLeave += (_, _) => row.SetResourceReference(Panel.BackgroundProperty, "B.Transparent");
             return row;
         }
 

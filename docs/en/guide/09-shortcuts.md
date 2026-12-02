@@ -28,7 +28,7 @@ The keys on this page are the defaults. In **Settings → Keyboard shortcuts** y
 | Ctrl+5 | Assembly |
 | Ctrl+6 | World |
 | Ctrl+7 | Library |
-| Ctrl+B | Expand / collapse the design line |
+| Ctrl+B | Show / hide the project explorer |
 | Ctrl+\\ | Split view on / off |
 | Ctrl+Tab / Ctrl+Shift+Tab | Next / previous tab |
 | Ctrl+W | Close the tab |

@@ -28,7 +28,7 @@ Bu sayfadaki tuşlar varsayılanlardır. Pencerenin kısayollarını ve Devre, P
 | Ctrl+5 | Montaj |
 | Ctrl+6 | Dünya |
 | Ctrl+7 | Kütüphane |
-| Ctrl+B | Tasarım hattını genişlet / daralt |
+| Ctrl+B | Proje gezginini göster / gizle |
 | Ctrl+\\ | Bölünmüş görünüm aç / kapat |
 | Ctrl+Tab / Ctrl+Shift+Tab | Sonraki / önceki sekme |
 | Ctrl+W | Sekmeyi kapat |

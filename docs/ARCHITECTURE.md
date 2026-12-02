@@ -55,7 +55,7 @@ Rules of thumb:
 
 `Shell/Workspace.cs` holds the open documents (tabs). A document is either a **circuit/board project** (`ProjectPackage`: schematic, PCB board, mechanical assembly, firmware sources) or a **world** (`WorldDocument`). A board inside a world is opened as an embedded document ("Board in a world", board in the world) and edited with the same Schematic/PCB/Code pages.
 
-The left navigation (`Shell/FlowRail.cs`) switches pages in three groups: Electronics (Circuit, PCB, Code), Mechanical (Part, Assembly) and Test (World), plus Home, Library and Settings. `MainWindow` can show a second page side by side (split view), move a page into its own window (detach), hide the rail (focus mode) and go full screen.
+The editor icons in the title bar (`Shell/ModeBar.cs`) switch pages: Circuit, PCB, Code, Part, Assembly, World, then Library and Help, each with a dot for its state. The left panel is the project explorer (`Shell/ProjectExplorer.cs`, `Sandbox/ProjectMap.cs`): the open document's folder, its documents' state and where they are used. `MainWindow` can show a second page side by side (split view), move a page into its own window (detach), hide the rail (focus mode) and go full screen.
 
 ## Circuit simulation loop
 

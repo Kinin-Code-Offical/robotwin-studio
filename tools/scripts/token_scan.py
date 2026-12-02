@@ -29,7 +29,7 @@ DRAWING = ('Editor' + os.sep + 'SchematicCanvas', 'Editor' + os.sep + 'Symbol', 
            'Models3D' + os.sep, 'Assembly3D' + os.sep, 'Modeling' + os.sep, 'Simulation' + os.sep + 'Scope', 'Firmware' + os.sep + 'Timeline',
            'Analysis' + os.sep, 'Theme' + os.sep, 'Shell' + os.sep + 'Themes.cs', 'Shell' + os.sep + 'ContrastAudit', 'Shell' + os.sep + 'ViewCube.cs', 'Shell' + os.sep + 'StartupSplash',
            'Simulation' + os.sep + 'MultimeterView', 'Simulation' + os.sep + 'HistogramView', 'Input' + os.sep + 'VirtualGamepad', 'Branding' + os.sep,
-           'Editor' + os.sep + 'SchematicEffects', 'Editor' + os.sep + 'CodeEditor', 'Shell' + os.sep + 'FileAssociations', 'Shell' + os.sep + 'FlowRail',
+           'Editor' + os.sep + 'SchematicEffects', 'Editor' + os.sep + 'CodeEditor', 'Shell' + os.sep + 'FileAssociations',
            'Shell' + os.sep + 'StageColors.cs')
 
 XAML_COLOR = re.compile(r'(Foreground|Background|BorderBrush|Fill|Stroke)="#[0-9A-Fa-f]{6,8}"')

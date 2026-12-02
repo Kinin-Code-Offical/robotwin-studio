@@ -55,7 +55,7 @@ Temel kurallar:
 
 `Shell/Workspace.cs` açık belgeleri (sekmeleri) tutar. Bir belge ya bir **devre/kart projesidir** (`ProjectPackage`: şema, PCB kartı, mekanik düzenek, yazılım kaynakları) ya da bir **dünyadır** (`WorldDocument`). Dünyanın içindeki bir kart gömülü belge olarak ("Dünyadaki kart") açılır ve aynı Devre/PCB/Kod sayfalarıyla düzenlenir.
 
-Sol gezinme (`Shell/FlowRail.cs`, "Tasarımdan gerçeğe hattı") sayfaları üç grupta değiştirir: Elektronik (Devre, PCB, Kod), Mekanik (Parça, Montaj) ve Test (Dünya); ayrıca Ana sayfa, Kütüphane ve Ayarlar. `MainWindow` ikinci bir sayfayı yan yana gösterebilir (bölünmüş görünüm), bir sayfayı kendi penceresine taşıyabilir, şeridi gizleyebilir (odak kipi) ve tam ekrana geçebilir.
+Başlık çubuğundaki editör simgeleri (`Shell/ModeBar.cs`) sayfaları değiştirir: Devre, PCB, Kod, Parça, Montaj, Dünya, ardından Kütüphane ve Yardım; her birinin durumu üstünde bir nokta. Sol panel proje gezginidir (`Shell/ProjectExplorer.cs`, `Sandbox/ProjectMap.cs`): açık belgenin klasöründeki belgeler, durumları ve kullanıldıkları yerler. `MainWindow` ikinci bir sayfayı yan yana gösterebilir (bölünmüş görünüm), bir sayfayı kendi penceresine taşıyabilir, şeridi gizleyebilir (odak kipi) ve tam ekrana geçebilir.
 
 ## Devre simülasyonu döngüsü
 

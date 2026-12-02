@@ -182,7 +182,7 @@ namespace RobotWin.Studio
             }
 
             m.Items.Add(new Separator());
-            m.Items.Add(Check("Tasarım hattını genişlet", "Ctrl+B", Rail.IsExpanded, v => Rail.IsExpanded = v));
+            m.Items.Add(Check("Proje gezgini", "Ctrl+B", ExplorerHost.Visibility == Visibility.Visible, v => SetExplorerShown(v)));   // [l11]
             m.Items.Add(Check("Durum çubuğu", null, StatusBar.Visibility == Visibility.Visible, v =>
             {
                 StatusRow.Height = new GridLength(v ? 26 : 0);

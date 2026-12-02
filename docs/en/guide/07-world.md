@@ -129,7 +129,7 @@ To put a project's whole assembly (board, separate parts, chassis, joints, cable
 
 A board placed on its own from a project file follows its project too: a changed project is named when the world opens, and with the board selected the inspector shows **Update from its project**; cables to parts the board no longer has are removed and named.
 
-The **project explorer** beside the page rail (**Project** on the rail, **Ctrl+Shift+E**) shows the same at all times: the folder's documents, in how many worlds each project is used, and the robots whose project changed with an amber dot (see [Getting started](01-getting-started.md)). **File → Project map…** lists the projects, worlds, parts, libraries, analyses and recordings in the open document's folder: which world uses each project as a robot or a board, and whether that use is up to date; a click on a row opens the document. When a project is saved, the worlds that use it (in its folder and among the recent ones) are named in a notification.
+The **project explorer** on the left (**Ctrl+B**) shows the same at all times: the folder's documents, in how many worlds each project is used, and the robots whose project changed with an amber dot (see [Getting started](01-getting-started.md)). **File → Project map…** lists the projects, worlds, parts, libraries, analyses and recordings in the open document's folder: which world uses each project as a robot or a board, and whether that use is up to date; a click on a row opens the document. When a project is saved, the worlds that use it (in its folder and among the recent ones) are named in a notification.
 
 ### Scattering obstacles
 

@@ -46,7 +46,7 @@ The [documentation site](https://kinin-code-offical.github.io/robotwin-studio/en
 
 ## What's inside
 
-The rail on the left shows a project's stages in three groups: **ELECTRONICS** (circuit, PCB, code), **MECHANICAL** (part, assembly) and **TEST** (world).
+The editors are icons in the title bar (circuit, PCB, code, part, assembly, world, then the library and the help), each with its state on it; the project explorer on the left shows the open document's folder: its projects, parts and worlds, their state and where each is used.
 
 | Stage | Shortcut | What you do |
 | --- | --- | --- |
@@ -253,7 +253,7 @@ MIT. See [LICENSE](LICENSE). Documentation: [kinin-code-offical.github.io/robotw
 
 ## Ne yapabilirsiniz?
 
-Uygulamanın sol tarafındaki **"Tasarımdan gerçeğe hattı"** bir projenin aşamalarını üç grupta gösterir: **ELEKTRONİK** (Devre, PCB, Kod), **MEKANİK** (Parça, Montaj), **TEST** (Dünya).
+Editörler başlık çubuğunda simgelerdir (Devre, PCB, Kod, Parça, Montaj, Dünya, ardından Kütüphane ve Yardım), her birinin durumu üstünde; soldaki proje gezgini açık belgenin klasörünü gösterir: projelerini, parçalarını ve dünyalarını, durumlarını ve her birinin nerede kullanıldığını.
 
 | Aşama | Kısayol | Ne yapılır |
 | --- | --- | --- |
@@ -528,7 +528,7 @@ Ayrıntılı anlatım: [docs/kullanim/07-dunya.md](docs/kullanim/07-dunya.md).
 | Ctrl+K | Komut paleti (her şeyi ara) |
 | Ctrl+0 … Ctrl+7 | Başlangıç, Devre, PCB, Kod, Parça, Montaj, Dünya, Kütüphane |
 | Ctrl+, | Ayarlar |
-| Ctrl+B | Tasarım hattını genişlet / daralt |
+| Ctrl+B | Proje gezginini göster / gizle |
 | Ctrl+\\ | Bölünmüş görünüm aç / kapat |
 | Ctrl+Tab / Ctrl+Shift+Tab / Ctrl+W | Sonraki / önceki sekme · Sekmeyi kapat |
 | F5 / Shift+F5 / Ctrl+F5 / Ctrl+R | Simülasyonu başlat-duraklat · Durdur · Render (Dünya) · Kayıt al (Dünya) |

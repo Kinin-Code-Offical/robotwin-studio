@@ -708,26 +708,16 @@ namespace RobotWin.Studio
         private (int Errors, int Warnings) _erc;
 
         /// <summary>Wires the design-to-real line: navigation, shortcuts and the live status of every stage.</summary>
-        private bool _snapshotRail;
 
-        /// <summary>Expands the rail for a snapshot without saving the preference.</summary>
+        /// <summary>[l11] There is no rail to widen any more (the editors are in the title bar): kept for old snapshot command lines.</summary>
         public void ExpandRailForSnapshot()
         {
-            _snapshotRail = true;
-            Rail.IsExpanded = true;
         }
 
         private void SetupRail()
         {
-            Rail.Navigate += NavigateStage;
+            Rail.Navigate += NavigateStage;   // [l11] the title bar's editors (Shell/ModeBar.cs)
             Rail.StatusProvider = StageStatus;
-            Rail.IsExpanded = AppSettings.Current.NavExpanded;
-            Rail.ExpandedChanged += (_, _) =>
-            {
-                if (_snapshotRail) return;
-                AppSettings.Current.NavExpanded = Rail.IsExpanded;
-                AppSettings.Current.Save();
-            };
             Command("page.home", "Sayfalar", "Başlangıç", "Ctrl+0", () => Navigate("home"));
             Command("page.schematic", "Sayfalar", "Devre", "Ctrl+1", () => Navigate("schematic"));
             Command("page.pcb", "Sayfalar", "PCB", "Ctrl+2", () => Navigate("pcb"));
@@ -736,10 +726,6 @@ namespace RobotWin.Studio
             Command("page.assembly", "Sayfalar", "Montaj", "Ctrl+5", () => Navigate("assembly"));
             Command("page.world", "Sayfalar", "Dünya", "Ctrl+6", () => NavigateStage("world"));
             Command("page.library", "Sayfalar", "Kütüphane", "Ctrl+7", () => Navigate("library"));
-            Command("view.rail", "Görünüm", "Sol şeridi genişlet / daralt", "Ctrl+B", () => Rail.IsExpanded = !Rail.IsExpanded);
-            Command("view.railHide", "Görünüm", "Sol şeridi göster / gizle", "Ctrl+Shift+B", () => SetRailHidden(!AppSettings.Current.NavHidden));   // [rail]
-            Rail.HideRequested += (_, _) => SetRailHidden(true);
-            SetRailHidden(AppSettings.Current.NavHidden, save: false);
             _railTimer.Tick += (_, _) =>
             {
                 string key = RailKey(_current);   // another world tab may have become active
@@ -1721,31 +1707,15 @@ namespace RobotWin.Studio
 
         private void OnFocusMode(object sender, RoutedEventArgs e) => SetFocusMode(!_focusMode);
 
-        private void OnRailButton(object sender, RoutedEventArgs e) => SetRailHidden(RailButton.IsChecked != true);
+        private void OnRailButton(object sender, RoutedEventArgs e) => SetExplorerShown(RailButton.IsChecked == true);   // [l11] the project explorer
 
         /// <summary>[rail] Hides or shows the left rail (kept between sessions); the pages stay a click away in the title bar's button, Ctrl+1…7 and the palette.</summary>
-        public void SetRailHidden(bool hidden, bool save = true)
-        {
-            if (save && !_snapshotRail)
-            {
-                AppSettings.Current.NavHidden = hidden;
-                AppSettings.Current.Save();
-            }
-
-            bool shown = !hidden && !_focusMode;
-            NavColumn.Width = shown ? GridLength.Auto : new GridLength(0);
-            NavBar.Visibility = shown ? Visibility.Visible : Visibility.Collapsed;
-            RailButton.IsChecked = !hidden;
-            if (save) W.Status = hidden ? "Sol şerit gizlendi: başlık çubuğundaki şerit düğmesi ya da Ctrl+Shift+B geri getirir" : "Sol şerit gösteriliyor";
-        }
+        public void SetRailHidden(bool hidden, bool save = true) => SetExplorerShown(!hidden, save);   // [l11] the left panel is the explorer now
 
         /// <summary>Hides the navigation rail and status bar to give the editor the whole window.</summary>
         public void SetFocusMode(bool on)
         {
             _focusMode = on;
-            bool rail = !on && !AppSettings.Current.NavHidden;
-            NavColumn.Width = rail ? GridLength.Auto : new GridLength(0);
-            NavBar.Visibility = rail ? Visibility.Visible : Visibility.Collapsed;
             StatusRow.Height = new GridLength(on ? 0 : 26);
             StatusBar.Visibility = on ? Visibility.Collapsed : Visibility.Visible;
             FollowExplorer();   // [l11] focus mode folds the explorer too

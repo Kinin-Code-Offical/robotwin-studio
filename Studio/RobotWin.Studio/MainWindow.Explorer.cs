@@ -6,8 +6,9 @@ using RobotWin.Studio.Shell;
 namespace RobotWin.Studio
 {
     /// <summary>
-    /// [l11] The project explorer beside the rail (Shell/ProjectExplorer.cs): shown once a saved document is open (Proje on
-    /// the rail and Ctrl+Shift+E show or hide it, kept between sessions), folded on a narrow window and in focus mode.
+    /// [l11] The project explorer, the left panel (Shell/ProjectExplorer.cs): the title bar's sidebar button and Ctrl+B
+    /// show or hide it (kept between sessions); folded on a narrow window and in focus mode. The editors are in the title
+    /// bar (Shell/ModeBar.cs).
     /// </summary>
     public partial class MainWindow
     {
@@ -19,7 +20,7 @@ namespace RobotWin.Studio
             _explorer = new ProjectExplorer(this);
             _explorer.CloseRequested += () => SetExplorerShown(false);
             ExplorerHost.Child = _explorer;
-            Command("view.explorer", "Görünüm", "Proje gezgini", "Ctrl+Shift+E", () => SetExplorerShown(ExplorerHost.Visibility != Visibility.Visible));
+            Command("view.explorer", "Görünüm", "Proje gezgini", "Ctrl+B", () => SetExplorerShown(ExplorerHost.Visibility != Visibility.Visible));
             FollowExplorer();
         }
 
@@ -37,23 +38,23 @@ namespace RobotWin.Studio
             if (_explorer == null) return;
             if (Unattended.Active && !_explorerSnapshot) return;   // a snapshot shows it only when asked (--fault explorer)
             if (!_explorerSnapshot) _explorer.Follow(ExplorerActivePath());
-            bool show = _explorerSnapshot || (AppSettings.Current.ExplorerShown && _explorer.HasFolder && !_explorerFolded && !_focusMode);
+            // the left panel: shown as the setting says (with nothing saved yet it offers a new project or opening one)
+            bool show = _explorerSnapshot || (AppSettings.Current.ExplorerShown && !_explorerFolded && !_focusMode);
             var v = show ? Visibility.Visible : Visibility.Collapsed;
             if (ExplorerHost.Visibility != v) ExplorerHost.Visibility = v;
-            Rail.SetToolOn("explorer", show);
+            RailButton.IsChecked = show;
         }
 
         /// <summary>Shows or hides the explorer (Proje on the rail, Ctrl+Shift+E); kept between sessions.</summary>
-        public void SetExplorerShown(bool on)
+        public void SetExplorerShown(bool on, bool save = true)
         {
-            if (!Unattended.Active)
+            if (save && !Unattended.Active)
             {
                 AppSettings.Current.ExplorerShown = on;
                 AppSettings.Current.Save();
             }
 
             _explorerFolded = false;
-            if (on && _explorer?.HasFolder != true) W.Status = "Proje gezgini kaydedilmiş bir belgenin klasörünü gösterir: projeyi kaydedin ya da kaydedilmiş birini açın.";
             FollowExplorer();
         }
 
@@ -66,6 +67,9 @@ namespace RobotWin.Studio
         }
 
         private bool _explorerSnapshot;
+
+        /// <summary>[l11] File → Open's dialog (the explorer's start when nothing is saved yet).</summary>
+        public void OpenWithDialog() => OnOpen(this, new RoutedEventArgs());
 
         /// <summary>[snapshot] --fault explorer: a folder with two robot projects, a part and a world holding both robots, one of them changed since.</summary>
         private void SnapshotExplorer()

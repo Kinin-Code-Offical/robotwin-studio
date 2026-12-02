@@ -10777,7 +10777,16 @@
   "Sarma (wrap): bir eskiz bir yüzeye sarılır": "Wrap: a sketch wrapped onto a surface",
   "Sınır ile katı: kapalı sınır eğrilerinden yüzey": "Boundary solid: a surface from closed boundary curves",
   "örnek bir eskizle eklenir, Özellikler panelinde değiştirilir": "added with a sample sketch; change it in the Properties panel",
-  "ölçüleri Özellikler panelinde; Tab ile düzenlenebilir ağa döner": "its dimensions in the Properties panel; Tab turns it into an editable mesh"
+  "ölçüleri Özellikler panelinde; Tab ile düzenlenebilir ağa döner": "its dimensions in the Properties panel; Tab turns it into an editable mesh",
+  "Proje gezgini (Ctrl+B)": "Project explorer (Ctrl+B)",
+  "Gezgini kapat (Ctrl+B)": "Close the explorer (Ctrl+B)",
+  "Yeni proje": "New project",
+  "Devre şeması (Ctrl+1)": "Circuit schematic (Ctrl+1)",
+  "Baskı devre kartı (Ctrl+2)": "Printed circuit board (Ctrl+2)",
+  "Kartların yazılımı (Ctrl+3)": "The boards' software (Ctrl+3)",
+  "Parça tasarımı (Ctrl+4)": "Part design (Ctrl+4)",
+  "Montaj: kartlar, parçalar ve bağlantılar bir arada (Ctrl+5)": "Assembly: boards, parts and joints together (Ctrl+5)",
+  "Dünya: robotu bir ortamda deneyin (Ctrl+6)": "World: try the robot in an environment (Ctrl+6)"
  },
  "patterns": {
   "'{…}' çalışma alanı silindi": "Workspace '{0}' deleted",
