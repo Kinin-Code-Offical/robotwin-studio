@@ -173,10 +173,10 @@ Yavaş sürünme ve kayma ancak zamanla görünür: her adımda biraz kaybeden b
 
 | Ölçüm | Teori | 0,5 ms (uygulama) | 2 ms |
 | --- | --- | --- | --- |
-| 20°'lik eğimdeki kutunun 30 s'de kayması | 0 | 0,000 mm | 0,000 mm |
-| 25°'lik eğimde (sınır 26,6°) | 0 | 0,000 mm | 0,000 mm |
-| 30°'lik eğimde kayma ivmesi | 2,356 m/s² | 2,357 m/s² | 2,361 m/s² |
-| Yirmi bloklu yığının tepesi, 20 s (2 ms'de on blok) | 0 | 0,029 mm | 0,009 mm |
+| <!--v:rest.creep-20-fine--><!--v:rest.creep-20-coarse-->20°'lik eğimdeki kutunun 30 s'de kayması | 0 | 0,000 mm | 0,070 mm |
+| <!--v:rest.creep-25-fine--><!--v:rest.creep-25-coarse-->25°'lik eğimde (sınır 26,6°) | 0 | 0,000 mm | 0,015 mm |
+| <!--v:rest.slide-theory--><!--v:rest.slide-fine--><!--v:rest.slide-coarse-->30°'lik eğimde kayma ivmesi | 2,356 m/s² | 2,357 m/s² | 2,361 m/s² |
+| <!--v:rest.stack-fine--><!--v:rest.stack-coarse-->Yirmi bloklu yığının tepesi, 20 s (2 ms'de on blok) | 0 | 0,037 mm | 0,063 mm |
 | 100 kat ağır bloğu taşıyan hafif bloğun gömülmesi | 0 | 0,16 mm | — |
 | On beş genişlikte, her sırası alttakinin aralıklarına oturan 120 bloklu piramit: tepesinin 5 s'deki kayması / bir bloğun en çok gömülmesi | 0 / 0 | 0,000 / 0,000 mm | — |
 | Krank-sarkaç dört çubuk (zemin 200, krank 50, biyel 200, sarkaç 150 mm), bir dakikada 60 tur: sarkacın salınımı | 41,810° | 41,813° | — |

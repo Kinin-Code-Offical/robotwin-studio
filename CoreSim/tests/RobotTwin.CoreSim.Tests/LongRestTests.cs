@@ -51,6 +51,8 @@ namespace RobotTwin.CoreSim.Tests
             Run(s, 30, dt);
             double moved = (b.Position - p0).Length;
             _out.WriteLine($"{degrees}° at {dt * 1000} ms: moved {moved * 1000:F3} mm in 30 s");
+            // [d21-1b] the long-rest table's creep rows: 0.5 ms in the third column, 2 ms in the fourth
+            ValidationRecord.At($"rest.creep-{degrees:0}-{(dt < 1e-3 ? "fine" : "coarse")}", dt < 1e-3 ? 3 : 4, new ValidationRecord.Cell(moved * 1000, "0.000", "mm"));
             Assert.True(moved < 1e-3, $"crept {moved * 1000:F2} mm in 30 s on {degrees}° at {dt * 1000} ms");
         }
 
@@ -70,6 +72,8 @@ namespace RobotTwin.CoreSim.Tests
             double moved = (b.Position - p0).Length, expected = 9.81 * (Math.Sin(angle) - 0.30 * Math.Cos(angle));
             double a = 2 * (moved - v0) / 1.0;   // s = v0·t + ½·a·t² over t = 1 s
             _out.WriteLine($"{dt * 1000} ms: slid {moved:F3} m in 1 s, a = {a:F3} m/s² (expected {expected:F3})");
+            if (dt < 1e-3) ValidationRecord.At("rest.slide-theory", 2, new ValidationRecord.Cell(expected, "0.000", "m/s²"));   // [d21-1b]
+            ValidationRecord.At($"rest.slide-{(dt < 1e-3 ? "fine" : "coarse")}", dt < 1e-3 ? 3 : 4, new ValidationRecord.Cell(a, "0.000", "m/s²"));
             Assert.InRange(a, expected * 0.97, expected * 1.03);
         }
 
@@ -91,6 +95,7 @@ namespace RobotTwin.CoreSim.Tests
             double maxV = boxes.Max(x => x.Velocity.Length);
             double tilt = boxes.Max(x => Math.Acos(Math.Min(1, x.Orientation.Rotate(Vec3.UnitZ).Z)));
             _out.WriteLine($"{count} blocks at {dt * 1000} ms: top at {top.Position.Z * 1000:F2} mm, drifted {drift * 1000:F3} mm in 20 s, vmax {maxV:E2} m/s, tilt {tilt:E2} rad");
+            ValidationRecord.At($"rest.stack-{(dt < 1e-3 ? "fine" : "coarse")}", dt < 1e-3 ? 3 : 4, new ValidationRecord.Cell(drift * 1000, "0.000", "mm"));   // [d21-1b]
             Assert.True(drift < 1e-3, $"the top drifted {drift * 1000:F2} mm in 20 s");
             Assert.InRange(top.Position.Z, height - 2e-3, height + 1e-3);
             Assert.True(maxV < 2e-3 && tilt < 1e-2, "the stack is at rest");

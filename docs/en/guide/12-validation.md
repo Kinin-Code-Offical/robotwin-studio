@@ -173,10 +173,10 @@ Slow creep and drift only show over time: an impulse solver that loses a little 
 
 | Measurement | Theory | 0.5 ms (the app) | 2 ms |
 | --- | --- | --- | --- |
-| Box on a 20° slope, distance moved in 30 s | 0 | 0.000 mm | 0.000 mm |
-| On 25° (the limit is 26.6°) | 0 | 0.000 mm | 0.000 mm |
-| Sliding acceleration on 30° | 2.356 m/s² | 2.357 m/s² | 2.361 m/s² |
-| Top of a twenty-block stack, 20 s (ten blocks at 2 ms) | 0 | 0.029 mm | 0.009 mm |
+| <!--v:rest.creep-20-fine--><!--v:rest.creep-20-coarse-->Box on a 20° slope, distance moved in 30 s | 0 | 0.000 mm | 0.070 mm |
+| <!--v:rest.creep-25-fine--><!--v:rest.creep-25-coarse-->On 25° (the limit is 26.6°) | 0 | 0.000 mm | 0.015 mm |
+| <!--v:rest.slide-theory--><!--v:rest.slide-fine--><!--v:rest.slide-coarse-->Sliding acceleration on 30° | 2.356 m/s² | 2.357 m/s² | 2.361 m/s² |
+| <!--v:rest.stack-fine--><!--v:rest.stack-coarse-->Top of a twenty-block stack, 20 s (ten blocks at 2 ms) | 0 | 0.037 mm | 0.063 mm |
 | A light block under one 100 times heavier, pressed in by | 0 | 0.16 mm | — |
 | A 120-block pyramid fifteen wide, each row on the gaps of the one under it: its top's drift in 5 s / the most a block sank | 0 / 0 | 0.000 / 0.000 mm | — |
 | A crank-rocker four-bar (ground 200, crank 50, coupler 200, rocker 150 mm) turned 60 times in a minute: the rocker's swing | 41.810° | 41.813° | — |

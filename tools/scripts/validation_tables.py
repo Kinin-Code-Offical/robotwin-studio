@@ -60,20 +60,22 @@ def cell(c, lang):
 
 
 def rows(lines):
+    """Each marked row and its records: a row may take its cells from several (each from its own column on)."""
     for i, line in enumerate(lines):
-        if line.startswith('|'):
-            m = MARK.search(line.split('|')[1] if line.count('|') > 1 else '')
-            if m:
-                yield i, m.group(1)
+        if line.startswith('|') and line.count('|') > 1:
+            ids = MARK.findall(line.split('|')[1])
+            if ids:
+                yield i, ids
 
 
 def apply(line, record, lang):
     parts = line.split('|')   # '' | first | c2 | … | ''
     cells = record['cells']
-    if len(parts) - 2 < 1 + len(cells):
-        raise ValueError('the row has fewer cells than the record (%d)' % len(cells))
+    col = record.get('col', 2)   # the record's first cell's column (2: the one after the measurement's name)
+    if len(parts) - 1 < col + len(cells):
+        raise ValueError('the row has fewer cells than the record (%d from column %d)' % (len(cells), col))
     for k, c in enumerate(cells):
-        parts[2 + k] = ' ' + cell(c, lang) + ' '
+        parts[col + k] = ' ' + cell(c, lang) + ' '
     return '|'.join(parts)
 
 
@@ -95,22 +97,23 @@ def main():
         raw = io.open(path, encoding='utf-8', newline='').read()
         nl = '\r\n' if '\r\n' in raw else '\n'
         lines = raw.replace('\r\n', '\n').split('\n')
-        for i, rid in list(rows(lines)):
-            if rid not in records:
-                problems.append('%s:%d: no test recorded %s' % (page, i + 1, rid))
-                continue
-            used.add(rid)
-            try:
-                new = apply(lines[i], records[rid], lang)
-            except ValueError as e:
-                problems.append('%s:%d: %s: %s' % (page, i + 1, rid, e))
-                continue
+        for i, rids in list(rows(lines)):
+            new = lines[i]
+            for rid in rids:
+                if rid not in records:
+                    problems.append('%s:%d: no test recorded %s' % (page, i + 1, rid))
+                    continue
+                used.add(rid)
+                try:
+                    new = apply(new, records[rid], lang)
+                except ValueError as e:
+                    problems.append('%s:%d: %s: %s' % (page, i + 1, rid, e))
             if new != lines[i]:
                 if write:
                     lines[i] = new
                     changed += 1
                 else:
-                    problems.append('%s:%d: %s says\n    %s\n  the test measured\n    %s' % (page, i + 1, rid, lines[i].strip(), new.strip()))
+                    problems.append('%s:%d: %s says\n    %s\n  the test measured\n    %s' % (page, i + 1, ' '.join(rids), lines[i].strip(), new.strip()))
         if write:
             io.open(path, 'w', encoding='utf-8', newline='').write('\n'.join(lines).replace('\n', nl))
     for rid in sorted(set(records) - used):

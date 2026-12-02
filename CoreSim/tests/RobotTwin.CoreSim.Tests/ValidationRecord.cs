@@ -68,7 +68,13 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         /// <summary>Any row: its cells from the second column on, in order.</summary>
-        public static void Cells(string id, params Cell[] cells)
+        public static void Cells(string id, params Cell[] cells) => At(id, 2, cells);
+
+        /// <summary>
+        /// Part of a row from column <paramref name="column"/> on (2 is the one after the measurement's name): a row whose
+        /// columns come from several runs of a test (0.5 ms and 2 ms) is marked with each run's id.
+        /// </summary>
+        public static void At(string id, int column, params Cell[] cells)
         {
             string? dir = Environment.GetEnvironmentVariable("ROBOTWIN_VALIDATION_DIR");
             if (string.IsNullOrEmpty(dir)) return;
@@ -76,7 +82,7 @@ namespace RobotTwin.CoreSim.Tests
             var arr = new JsonArray(cells.Select(c => (JsonNode)(c.Text != null
                 ? new JsonObject { ["text"] = c.Text, ["en"] = c.English }
                 : new JsonObject { ["v"] = double.IsFinite(c.Value) ? c.Value : null, ["f"] = c.Format, ["u"] = c.Unit, ["pct"] = c.PercentFirst ? "prefix" : (JsonNode)c.Percent })).ToArray());
-            var record = new JsonObject { ["id"] = id, ["cells"] = arr };
+            var record = new JsonObject { ["id"] = id, ["col"] = column, ["cells"] = arr };
             File.WriteAllText(Path.Combine(dir, id + ".json"), record.ToJsonString(), new UTF8Encoding(false));
         }
     }
