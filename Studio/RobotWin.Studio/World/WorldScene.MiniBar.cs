@@ -32,7 +32,7 @@ namespace RobotWin.Studio.World
             {
                 var glyph = new Theme.Icon { Size = 13 };
                 glyph.SetResourceReference(Theme.Icon.DataProperty, icon);
-                var b = new Button { Width = 26, Height = 26, Content = glyph, ToolTip = Lang.T(tip), Focusable = false };
+                var b = new Button { Width = 26, Height = 26, Content = glyph, ToolTip = Lang.T(tip) };   // reachable by Tab, as every control
                 b.SetResourceReference(FrameworkElement.StyleProperty, "Btn.Icon");
                 System.Windows.Automation.AutomationProperties.SetName(b, Lang.T(tip));
                 b.Click += (_, _) => MiniBarAction?.Invoke(action);

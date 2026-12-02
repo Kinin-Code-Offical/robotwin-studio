@@ -172,14 +172,18 @@ namespace RobotWin.Studio.Shell
         public bool IsMinimized(DockPlace side) => side == DockPlace.Left ? _leftMin : side == DockPlace.Right && _rightMin;
 
         /// <summary>[dock-min] Minimizes a side to a strip of its panels' names (or brings it back); the canvas gets the room.</summary>
-        public void Minimize(DockPlace side, bool on)
+        public void Minimize(DockPlace side, bool on) => Minimize(side, on, true);
+
+        /// <summary>[u2-u3] The same, kept in the saved layout or not (the window folding a side while it is small is not the user's choice).</summary>
+        public void Minimize(DockPlace side, bool on, bool save)
         {
             if (side != DockPlace.Left && side != DockPlace.Right) return;
             CaptureSizes();
             if (side == DockPlace.Left) _leftMin = on;
             else _rightMin = on;
             Apply();
-            ScheduleSave();
+            if (save) ScheduleSave();
+            Changed?.Invoke();
         }
 
         /// <summary>[dock-min] Full view (Blender's Ctrl+Space): every side and the bottom row out of the way, and back.</summary>

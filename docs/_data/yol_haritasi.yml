@@ -2725,12 +2725,12 @@ asamalar:
     ayrinti: Ray ve kartlar klavyeyle ve ekran okuyucuyla kullanılabilsin; otomatik ölçek 1'in altına inmesin.
     alan: Arayüz
     oncelik: P1
-    durum: kismen
+    durum: bitti
     kaynak: U2
     dis: 14.4, 14.16
     tarih: 2026-12-02
-    kanit: Studio/RobotWin.Studio/Shell/ActivatableGrid.cs, Studio/RobotWin.Studio/Shell/FlowRail.cs, Studio/RobotWin.Studio/Pages/WorldPage.Components.cs
-    not: '2 Aralık, ilk adım: sol rayın aşamaları ve araçları ile denetçideki bileşen kartlarının başlıkları klavyeyle kullanılıyor (Tab ile ulaşılır, Enter ya da Boşluk basar, odak halkası görünür) ve ekran okuyucuya adı ve ipucuyla birer düğme (UI Automation Invoke); keyboard_check temiz. Kalan: otomatik ölçeğin 1''in altına inmemesi; küçük pencerede düzenin paneller daraltılarak sığması gerektiği için ayrı bir düzen işi. 0.11''den taşındı (2 Aralık): klavye ve ekran okuyucu bitti; kalan küçük pencerede panellerin daraltılarak sığması (otomatik ölçeğin 1''in altına inmemesi).'
+    kanit: Studio/RobotWin.Studio/Shell/ActivatableGrid.cs, Studio/RobotWin.Studio/Shell/FlowRail.cs, Studio/RobotWin.Studio/Pages/WorldPage.Components.cs; Studio/RobotWin.Studio/MainWindow.xaml.cs (MinAutoScale, FitPanels), Shell/DockManager.cs (Minimize, save false); layout_check
+    not: '2 Aralık, ilk adım: sol rayın aşamaları ve araçları ile denetçideki bileşen kartlarının başlıkları klavyeyle kullanılıyor (Tab ile ulaşılır, Enter ya da Boşluk basar, odak halkası görünür) ve ekran okuyucuya adı ve ipucuyla birer düğme (UI Automation Invoke); keyboard_check temiz. Kalan: otomatik ölçeğin 1''in altına inmemesi; küçük pencerede düzenin paneller daraltılarak sığması gerektiği için ayrı bir düzen işi. 0.11''den taşındı (2 Aralık): klavye ve ekran okuyucu bitti; kalan küçük pencerede panellerin daraltılarak sığması (otomatik ölçeğin 1''in altına inmemesi). 2 Aralık: otomatik ölçek %85''in altına inmiyor (önce %60''a, 12 px yazı 7 px''e iniyordu); o boyutta sığmayan küçük pencerede her sayfanın sol panelleri adlarının şeridine katlanıyor, pencere büyüyünce geri açılıyor (kaydedilen düzene yazılmıyor). layout_check 1536×864, 1280×720 ve 960×540''ta temiz.'
   - id: olcum-grafigi
     baslik: Ölçüm grafiği
     ayrinti: Kanal → süzgeç, fark, integral, RMS, FFT, eşik → osiloskop izi, CSV, deney ölçütü, kabul ölçütü. Osiloskobun iki kanallı matematiği ve deneyin tek kanallı ölçütü bu düğüm editöründe birleşir; başsız deney ve AI aynı dosyayı kullanır.

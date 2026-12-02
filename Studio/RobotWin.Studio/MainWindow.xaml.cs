@@ -1786,12 +1786,44 @@ namespace RobotWin.Studio
         {
             if (AppSettings.Current.UiScaleAuto && ActualWidth > 0 && ActualHeight > 0)
                 scale = Math.Round(Math.Min(ActualWidth / DesignWidth, ActualHeight / DesignHeight), 2);
-            scale = AppSettings.Current.UiScaleAuto ? Math.Max(0.6, Math.Min(1.5, scale)) : Math.Max(0.75, Math.Min(1.75, scale));
+            // [u2-u3] automatic: never below 85 % (12 px text stays 10 px); a window too small for the layout at that size
+            // folds its left side panels instead (FitPanels)
+            scale = AppSettings.Current.UiScaleAuto ? Math.Max(MinAutoScale, Math.Min(1.5, scale)) : Math.Max(0.75, Math.Min(1.75, scale));
+            FitPanels(scale);
             if (Math.Abs(scale - _uiScale) < 0.005 && Root.LayoutTransform is not null && (Root.LayoutTransform != Transform.Identity || Math.Abs(scale - 1) < 1e-3)) return;
             _uiScale = scale;
             Root.LayoutTransform = Math.Abs(scale - 1.0) < 1e-3 ? Transform.Identity : new ScaleTransform(scale, scale);
             // the title bar's drag area scales with it
             if (System.Windows.Shell.WindowChrome.GetWindowChrome(this) is { } chrome) chrome.CaptionHeight = 42 * scale;
+        }
+
+        /// <summary>[u2-u3] The automatic scale's floor.</summary>
+        private const double MinAutoScale = 0.85;
+
+        /// <summary>[u2-u3] The pages' left sides this window folded for room (unfolded when it has room again).</summary>
+        private readonly HashSet<DockManager> _foldedForRoom = new HashSet<DockManager>();
+
+        /// <summary>
+        /// [u2-u3] Below 1500 px of room (at the scale drawn), each page's left side panels fold to their strip, as the user
+        /// would; at 1600 they come back, those this did and only those. Not kept in the saved layout.
+        /// </summary>
+        private void FitPanels(double scale)
+        {
+            if (ActualWidth <= 0) return;
+            double room = ActualWidth / scale;
+            foreach (var dock in new[] { _schematic?.Panels, _pcb?.Panels, _code?.Panels, _model?.Panels, _world?.Panels })   // the pages may not be made yet
+            {
+                if (dock == null) continue;
+                if (room < 1500 && !_foldedForRoom.Contains(dock) && !dock.IsMinimized(DockPlace.Left))   // opened again by hand: left open
+                {
+                    dock.Minimize(DockPlace.Left, true, save: false);
+                    _foldedForRoom.Add(dock);
+                }
+                else if (room >= 1600 && _foldedForRoom.Remove(dock) && dock.IsMinimized(DockPlace.Left))
+                {
+                    dock.Minimize(DockPlace.Left, false, save: false);
+                }
+            }
         }
 
         /// <summary>[uiscale] The scale the interface is drawn at now.</summary>
