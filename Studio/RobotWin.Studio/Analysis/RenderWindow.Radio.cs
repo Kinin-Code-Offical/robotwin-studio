@@ -17,7 +17,7 @@ namespace RobotWin.Studio.Analysis
     /// </summary>
     public sealed partial class RenderWindow
     {
-        private readonly CheckBox _radioOn = new CheckBox { IsChecked = false, ToolTip = "Radyo bağlantıları: aynı kanaldaki düğümler arasında çizgi, son bir saniyedeki paket kaybına göre renkli (yeşil kayıpsız, kırmızı yarısı kayıp)" };
+        private readonly CheckBox _radioOn = new CheckBox { IsChecked = false, ToolTip = "Radyo bağlantıları" };
 
         /// <summary>The radio links on or off (snapshots, scripts).</summary>
         public void SetRadioLinks(bool on) => _radioOn.IsChecked = on;

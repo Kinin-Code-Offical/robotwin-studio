@@ -217,7 +217,6 @@ namespace RobotWin.Studio.Shell
 
         private void ShowAbout()
         {
-            _coverBox.ToolTip = Chosen?.Description;   // [no-explanations] what it is, on the cover's tooltip
             _cover.Source = Chosen is { } chosen ? TemplateCovers.Get(chosen.Key) : null;   // [kapak] what it makes
             _coverBox.Visibility = _cover.Source != null ? Visibility.Visible : Visibility.Collapsed;
             // the project is called after its template until the user names it

@@ -71,7 +71,7 @@ namespace RobotWin.Studio.Pages
         private readonly Border _band = new Border { Padding = new Thickness(10, 6, 10, 6), Margin = new Thickness(10, 6, 10, 2), CornerRadius = new CornerRadius(3), Visibility = Visibility.Collapsed };
         private readonly Ellipse _stateDot = new Ellipse { Width = 9, Height = 9, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
         private readonly TextBlock _stateText = new TextBlock { VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
-        private readonly Button _restartButton = new Button { Content = "Yeniden başlat", ToolTip = "PLC'yi STOP'tan RUN'a alır (değişkenler baştan)", Padding = new Thickness(8, 2, 8, 2), Margin = new Thickness(10, 0, 0, 0), Visibility = Visibility.Collapsed };
+        private readonly Button _restartButton = new Button { Content = "Yeniden başlat", ToolTip = null, Padding = new Thickness(8, 2, 8, 2), Margin = new Thickness(10, 0, 0, 0), Visibility = Visibility.Collapsed };
 
         /// <summary>[u16-k18] The PLC's state while the world runs: a text and its kind (run, stop, fault, idle).</summary>
         public Func<(string Text, string Kind)>? Status { get; set; }

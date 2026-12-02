@@ -55,7 +55,7 @@ namespace RobotWin.Studio.Input
             Width = W;
             Height = H;
             Cursor = Cursors.Hand;
-            ToolTip = "Sanal kumanda: çubukları sürükleyin, tuşlara tıklayın. Klavye: WASD sol çubuk, IJKL sağ çubuk, oklar D-pad, Boşluk ✕, E ○, Q □, R △, Z L1, C R1, Shift L2, F R2, Tab Create, Enter Options, P PS.";
+            ToolTip = "Sanal kumanda";
             VirtualGamepadSource.Instance.FeedbackChanged += () => Dispatcher.BeginInvoke(new Action(InvalidateVisual));
         }
 

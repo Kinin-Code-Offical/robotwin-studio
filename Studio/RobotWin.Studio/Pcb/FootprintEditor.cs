@@ -597,7 +597,7 @@ namespace RobotWin.Studio.Pcb
             var grid = Combo(new[] { 0.01, 0.05, 0.1, 0.25, 0.5, 0.635, 1.27 }, 0.05, v => { _canvas.Grid = v; _canvas.InvalidateVisual(); }, v => v.ToString("0.###", CultureInfo.InvariantCulture) + " mm");
             grid.Width = 90;
             tools.Children.Add(grid);
-            var fitCourt = new Button { Content = "Courtyard'ı sığdır", Style = S("Btn"), Margin = new Thickness(8, 0, 0, 0), ToolTip = "Pedlerin ve çizimlerin çevresine 0.25 mm pay ile (IPC-7351)" };
+            var fitCourt = new Button { Content = "Courtyard'ı sığdır", Style = S("Btn"), Margin = new Thickness(8, 0, 0, 0), ToolTip = null };
             fitCourt.Click += (_, _) =>
             {
                 _fp.FitCourtyard();

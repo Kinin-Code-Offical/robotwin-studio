@@ -91,33 +91,89 @@ namespace RobotWin.Studio.Branding
             dc.DrawEllipse(holeBrush, null, elbow, rElbow * Phi / P(2), rElbow * Phi / P(2));
         }
 
-        /// <summary>Tile colour of the app icon: flat near-black with a hint of grey.</summary>
-        public static readonly Color TileColor = Color.FromRgb(0x1C, 0x1C, 0x1F);
+        private static Geometry? _shape;
 
-        public static Brush TileBrush()
+        /// <summary>
+        /// [logo] The mark as one shape on the 100×100 field, its holes cut through: it sits bare on any background and
+        /// takes any fill (the text colour in the app, so it reads in every theme). Built in the order <see cref="Draw"/> paints.
+        /// </summary>
+        public static Geometry Shape => _shape ??= BuildShape();
+
+        private static Geometry BuildShape()
         {
-            var b = new SolidColorBrush(TileColor);
-            b.Freeze();
-            return b;
+            const double tol = 0.005;
+            Geometry acc = Geometry.Empty;
+            void Ink(Geometry g) => acc = Geometry.Combine(acc, g, GeometryCombineMode.Union, null, tol, ToleranceType.Absolute);
+            void Cut(Geometry g) => acc = Geometry.Combine(acc, g, GeometryCombineMode.Exclude, null, tol, ToleranceType.Absolute);
+            static Geometry Disc(Point p, double r) => new EllipseGeometry(p, r, r);
+            static Geometry Stroke(Geometry g, double w) =>
+                g.GetWidenedPathGeometry(new Pen(Brushes.Black, w) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round, LineJoin = PenLineJoin.Round }, tol, ToleranceType.Absolute);
+
+            const double c = 50, R = 42;
+            double ring = R / P(5), arm = R / P(4), trace = R / P(5);
+            double rBase = R / P(3), rElbow = R / P(4), rVia = R / P(5);
+            var center = new Point(c, c);
+            var basePoint = new Point(c - R / P(2), c + R / P(2));
+            var elbow = new Point(c + R / P(3), c - R / P(3));
+            double d = Math.Sqrt(0.5);
+            var bend = new Point(elbow.X + R / P(3), elbow.Y);
+            var end = new Point(bend.X + d * R / P(4), bend.Y + d * R / P(4));
+            var via = new Point(end.X + d * rVia, end.Y + d * rVia);
+
+            Ink(Stroke(Disc(center, R), ring));
+            var t = new StreamGeometry();
+            using (var g = t.Open())
+            {
+                g.BeginFigure(elbow, false, false);
+                g.LineTo(bend, true, true);
+                g.LineTo(end, true, true);
+            }
+
+            Ink(Stroke(t, trace));
+            Cut(Disc(via, rVia));
+            Ink(Stroke(Disc(via, rVia), trace / Phi));
+            Ink(Disc(via, rVia / P(2)));
+            Ink(Stroke(new LineGeometry(basePoint, elbow), arm));
+            Cut(Disc(basePoint, rBase));
+            Ink(Stroke(Disc(basePoint, rBase), arm * 0.9));
+            Ink(Disc(basePoint, rBase / P(2)));
+            Ink(Disc(elbow, rElbow * Phi));
+            Cut(Disc(elbow, rElbow * Phi / P(2)));
+            acc.Freeze();
+            return acc;
         }
 
-        /// <summary>App-icon rendering: the light mark on a flat near-black rounded tile.</summary>
+        /// <summary>[logo] The bare mark for a window or page: the shape in the theme's text colour, no tile behind it.</summary>
+        public static System.Windows.Shapes.Path Mark(double size)
+        {
+            var path = new System.Windows.Shapes.Path { Data = Shape, Stretch = Stretch.Uniform, Width = size, Height = size, SnapsToDevicePixels = false };
+            path.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, "B.Text");
+            return path;
+        }
+
+        /// <summary>Badge colour behind the icon's mark: flat near-black.</summary>
+        public static readonly Color TileColor = Color.FromRgb(0x1C, 0x1C, 0x1F);
+
+        /// <summary>
+        /// The icon (window, taskbar, files, site): the light mark with the ring's own disc filled dark, so it reads on a
+        /// light or dark taskbar. Round, the mark's outline; never a box.
+        /// </summary>
         public static BitmapSource Render(int size)
         {
             var visual = new DrawingVisual();
             using (var dc = visual.RenderOpen())
             {
-                double s = size / 100.0;
-                dc.PushTransform(new ScaleTransform(s, s));
-                // Golden tile: corner radius = side/φ³, ring outer diameter = side/φ, centred.
-                var tile = new Rect(2, 2, 96, 96);
-                double radius = 96 / P(3);
-                dc.DrawRoundedRectangle(TileBrush(), null, tile, radius, radius);
-                dc.DrawRoundedRectangle(null, new Pen(new SolidColorBrush(Color.FromRgb(0x33, 0x33, 0x38)), 1.2), tile, radius, radius);
-                double markScale = 96 / Phi / (2 * 42 + 42 / P(5));
-                dc.PushTransform(new TranslateTransform(50 - 50 * markScale, 50 - 50 * markScale));
-                dc.PushTransform(new ScaleTransform(markScale, markScale));
-                Draw(dc, Color.FromRgb(0xF2, 0xF2, 0xF4), TileColor);
+                const double outer = 42 + 42 / 11.09017 / 2;   // ring radius plus half its stroke (R/φ⁵ = R/11.09)
+                double k = size / (2 * (outer + 0.5));
+                dc.PushTransform(new TranslateTransform(size / 2.0, size / 2.0));
+                dc.PushTransform(new ScaleTransform(k, k));
+                dc.PushTransform(new TranslateTransform(-50, -50));
+                var tile = new SolidColorBrush(TileColor);
+                tile.Freeze();
+                dc.DrawEllipse(tile, null, new Point(50, 50), outer, outer);
+                var ink = new SolidColorBrush(Color.FromRgb(0xF2, 0xF2, 0xF4));
+                ink.Freeze();
+                dc.DrawGeometry(ink, null, Shape);
                 dc.Pop();
                 dc.Pop();
                 dc.Pop();
@@ -185,25 +241,29 @@ namespace RobotWin.Studio.Branding
                 File.WriteAllBytes(Path.Combine(directory, $"filetype{ext}-256.png"), EncodePng(Shell.FileIcons.Render(ext, 256)));
             }
 
-            const int cell = 300;
+            // The sheet: each icon (dark and light sheet) on a dark and on a light background, 128 / 48 / 32 / 16 px.
+            const int cell = 220, band = 210;
+            var backs = new[] { Color.FromRgb(0x20, 0x20, 0x23), Color.FromRgb(0xF3, 0xF3, 0xF3) };
             var sheet = new DrawingVisual();
             using (var dc = sheet.RenderOpen())
             {
-                dc.DrawRectangle(new SolidColorBrush(Color.FromRgb(0x2A, 0x2A, 0x2E)), null, new Rect(0, 0, cell * types.Length, 420));
-                for (int i = 0; i < types.Length; i++)
+                for (int row = 0; row < 4; row++)
                 {
-                    double x = i * cell;
-                    dc.DrawImage(Shell.FileIcons.Render(types[i], 256), new Rect(x + 22, 10, 256, 256));
-                    dc.DrawImage(Shell.FileIcons.Render(types[i], 48), new Rect(x + 40, 300, 48, 48));
-                    dc.DrawImage(Shell.FileIcons.Render(types[i], 32), new Rect(x + 120, 308, 32, 32));
-                    dc.DrawImage(Shell.FileIcons.Render(types[i], 16), new Rect(x + 190, 316, 16, 16));
-                    var ft = new FormattedText(types[i], System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
-                        new Typeface("Consolas"), 18, Brushes.White, 1.0);
-                    dc.DrawText(ft, new Point(x + cell / 2 - ft.Width / 2, 372));
+                    bool darkSheet = row >= 2;
+                    double y = row * band;
+                    dc.DrawRectangle(new SolidColorBrush(backs[row % 2]), null, new Rect(0, y, cell * types.Length, band));
+                    for (int i = 0; i < types.Length; i++)
+                    {
+                        double x = i * cell;
+                        dc.DrawImage(Shell.FileIcons.Render(types[i], 128, darkSheet), new Rect(x + 46, y + 10, 128, 128));
+                        dc.DrawImage(Shell.FileIcons.Render(types[i], 48, darkSheet), new Rect(x + 30, y + 150, 48, 48));
+                        dc.DrawImage(Shell.FileIcons.Render(types[i], 32, darkSheet), new Rect(x + 100, y + 158, 32, 32));
+                        dc.DrawImage(Shell.FileIcons.Render(types[i], 16, darkSheet), new Rect(x + 160, y + 166, 16, 16));
+                    }
                 }
             }
 
-            var bmp = new RenderTargetBitmap(cell * types.Length, 420, 96, 96, PixelFormats.Pbgra32);
+            var bmp = new RenderTargetBitmap(cell * types.Length, band * 4, 96, 96, PixelFormats.Pbgra32);
             bmp.Render(sheet);
             File.WriteAllBytes(Path.Combine(directory, "filetypes-sheet.png"), EncodePng(bmp));
         }

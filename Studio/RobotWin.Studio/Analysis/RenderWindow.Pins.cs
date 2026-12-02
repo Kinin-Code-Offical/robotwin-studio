@@ -43,7 +43,7 @@ namespace RobotWin.Studio.Analysis
 
         private readonly List<Pin> _pins = new List<Pin>();
         private readonly Canvas _pinLayer = new Canvas { ClipToBounds = true };
-        private readonly CheckBox _sample = new CheckBox { IsChecked = false, ToolTip = "Örnek: görünümde bir noktaya tıklayın, o noktanın değeri bir iğneyle kalır (sağ tık: iğneyi kaldır)" };
+        private readonly CheckBox _sample = new CheckBox { IsChecked = false, ToolTip = "Örnek" };
         private readonly Dictionary<GeometryModel3D, StressResult> _stressModels = new Dictionary<GeometryModel3D, StressResult>();
         private Point _pressAt;
         private bool _pinsFollowCamera;

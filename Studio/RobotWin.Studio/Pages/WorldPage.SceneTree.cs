@@ -173,7 +173,7 @@ namespace RobotWin.Studio.Pages
         {
             var pick = new Theme.Segmented(new[] { ("tree", Shell.Lang.T("Hiyerarşi")), ("kind", Shell.Lang.T("Türe göre")) }, _treeByKind ? "kind" : "tree")
             {
-                HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(6, 2, 0, 4), ToolTip = Shell.Lang.T("Sahne ağacı: neyin neye bağlı olduğu, ya da türlerine göre gruplar"),
+                HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(6, 2, 0, 4), ToolTip = Shell.Lang.T("Sahne ağacı"),
             };
             pick.Changed += v =>
             {

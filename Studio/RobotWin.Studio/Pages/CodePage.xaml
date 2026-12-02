@@ -20,19 +20,19 @@
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                     <t:Icon Data="{StaticResource I.Chip}" Size="16" Foreground="{DynamicResource B.TextMuted}" VerticalAlignment="Center" Margin="0,0,8,0"/>
                     <ComboBox x:Name="TargetBox" Width="260" SelectionChanged="OnTargetChanged"
-                              ToolTip="Kodun yükleneceği kart: projedeki ya da açık dünyadaki her Arduino Uno, Nano ve ESP32"/>
+                              ToolTip="Hedef kart"/>
                     <Button x:Name="ModeBadge" Style="{StaticResource Btn.Ghost}" Margin="8,0,0,0" Padding="8,0" MinHeight="24" VerticalAlignment="Center" Click="OnModeBadge">
                         <TextBlock x:Name="ModeBadgeText" Style="{StaticResource Text.Caption}" Foreground="{DynamicResource B.Text}"/>
                     </Button>
                     <t:Icon Data="{StaticResource I.Library}" Size="16" Foreground="{DynamicResource B.TextMuted}" VerticalAlignment="Center" Margin="14,0,8,0"/>
-                    <ComboBox x:Name="TemplateBox" Width="170" SelectionChanged="OnTemplate" ToolTip="Örnek kod: seçilen örnek bu klasöre yazılır"/>
+                    <ComboBox x:Name="TemplateBox" Width="170" SelectionChanged="OnTemplate" ToolTip="Örnek kod"/>
                     <Border Width="1" Height="22" Background="{DynamicResource B.Border}" Margin="12,0"/>
                     <Button x:Name="BuildButton" Style="{StaticResource Btn.Icon}" Click="OnBuild" ToolTip="Derle (F7)"><t:Icon Data="{StaticResource I.Build}" Size="16"/></Button>
-                    <Button x:Name="UploadButton" Style="{StaticResource Btn.Primary}" Padding="14,0" MinHeight="28" MinWidth="44" Margin="6,0,0,0" Click="OnUpload" ToolTip="Bu klasörü seçili karta yükle, derle ve çalıştır (F5)">
+                    <Button x:Name="UploadButton" Style="{StaticResource Btn.Primary}" Padding="14,0" MinHeight="28" MinWidth="44" Margin="6,0,0,0" Click="OnUpload" ToolTip="Yükle ve çalıştır (F5)">
                         <t:Icon Data="{StaticResource I.Play}" Size="13" Filled="True" Foreground="{DynamicResource B.OnPrimary}"/>
                     </Button>
                     <Button x:Name="HardwareButton" Style="{StaticResource Btn.Icon}" Margin="6,0,0,0" Click="OnHardware" Visibility="Collapsed"
-                            ToolTip="Gerçek ESP32 için: Espressif'in araç zinciriyle derle, USB ile karta yükle ya da imajı dışa aktar"><t:Icon Data="{StaticResource I.Export}" Size="16"/></Button>
+                            ToolTip="Gerçek ESP32"><t:Icon Data="{StaticResource I.Export}" Size="16"/></Button>
                     <Button Style="{StaticResource Btn.Icon}" Margin="6,0,0,0" ToolTip="Simülasyonu durdur" Click="OnStop"><t:Icon Data="{StaticResource I.Stop}" Size="16"/></Button>
                     <Button Style="{StaticResource Btn.Icon}" ToolTip="Kartı resetle" Click="OnReset"><t:Icon Data="{StaticResource I.Reset}" Size="16"/></Button>
                 </StackPanel>
@@ -57,8 +57,8 @@
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                         <Button Style="{StaticResource Btn.Icon}" ToolTip="Yeni dosya (.ino, .h, .cpp …)" Click="OnNewFile"><t:Icon Data="{StaticResource I.Plus}" Size="14"/></Button>
                         <Button Style="{StaticResource Btn.Icon}" ToolTip="Yeni kod klasörü" Click="OnNewFolder"><t:Icon Data="{StaticResource I.Folder}" Size="14"/></Button>
-                        <Button Style="{StaticResource Btn.Icon}" ToolTip="Diskten klasör aç (Arduino çizim klasörü ya da herhangi bir kod klasörü)" Click="OnOpenFolder"><t:Icon Data="{StaticResource I.Import}" Size="14"/></Button>
-                        <Button x:Name="MoreButton" Style="{StaticResource Btn.Icon}" ToolTip="İçe aktar, diske kaydet, zip, yeniden adlandır, sil" Click="OnMore"><t:Icon Data="{StaticResource I.More}" Size="14"/></Button>
+                        <Button Style="{StaticResource Btn.Icon}" ToolTip="Klasör aç" Click="OnOpenFolder"><t:Icon Data="{StaticResource I.Import}" Size="14"/></Button>
+                        <Button x:Name="MoreButton" Style="{StaticResource Btn.Icon}" ToolTip="Dosya" Click="OnMore"><t:Icon Data="{StaticResource I.More}" Size="14"/></Button>
                     </StackPanel>
                 </DockPanel>
                 <TreeView x:Name="Explorer" BorderThickness="0" Background="Transparent" Margin="4,0,0,6"
@@ -84,11 +84,11 @@
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                             <Button x:Name="DebugContinue" Style="{StaticResource Btn.Icon}" Click="OnDebugContinue" ToolTip="Programı (ve devreyi, dünyayı) sürdür (F5)"><t:Icon Data="{StaticResource I.Play}" Size="14"/></Button>
                             <Button x:Name="DebugBreak" Style="{StaticResource Btn.Icon}" Click="OnDebugBreak" ToolTip="Kodunuzun bir sonraki satırında dur"><t:Icon Data="{StaticResource I.Pause}" Size="14"/></Button>
-                            <Button x:Name="DebugOver" Style="{StaticResource Btn.Icon}" Click="OnDebugOver" ToolTip="Bir sonraki satıra geç; çağrılan fonksiyonlar içinde durmadan çalışır (F10)"><t:Icon Data="{StaticResource I.Step}" Size="14"/></Button>
+                            <Button x:Name="DebugOver" Style="{StaticResource Btn.Icon}" Click="OnDebugOver" ToolTip="Bir sonraki satıra geç (F10)"><t:Icon Data="{StaticResource I.Step}" Size="14"/></Button>
                             <Button x:Name="DebugInto" Style="{StaticResource Btn.Icon}" Click="OnDebugInto" ToolTip="Çağrılan fonksiyonun içine gir (F11)"><t:Icon Data="{StaticResource I.StepInto}" Size="16"/></Button>
-                            <Button x:Name="DebugOut" Style="{StaticResource Btn.Icon}" Click="OnDebugOut" ToolTip="İçinde bulunulan fonksiyon dönene kadar çalış (Shift+F11)"><t:Icon Data="{StaticResource I.StepOut}" Size="16"/></Button>
+                            <Button x:Name="DebugOut" Style="{StaticResource Btn.Icon}" Click="OnDebugOut" ToolTip="Dışarı adım (Shift+F11)"><t:Icon Data="{StaticResource I.StepOut}" Size="16"/></Button>
                             <Border Width="1" Height="18" Background="{DynamicResource B.Border}" Margin="8,0"/>
-                            <ToggleButton x:Name="UnifiedButton" Style="{StaticResource Toggle.Tool}" Click="OnUnifiedDebug" ToolTip="Birleşik görünüm: kod, değişkenler, yazmaçlar, zaman çizelgesi ve seri monitör aynı anda (yeniden basınca eski düzen)"><t:Icon Data="{StaticResource I.Split}" Size="15"/></ToggleButton>
+                            <ToggleButton x:Name="UnifiedButton" Style="{StaticResource Toggle.Tool}" Click="OnUnifiedDebug" ToolTip="Birleşik görünüm"><t:Icon Data="{StaticResource I.Split}" Size="15"/></ToggleButton>
                             <Button x:Name="DebugClear" Style="{StaticResource Btn.Icon}" Click="OnDebugClear" ToolTip="Bu kartın bütün kesme noktalarını kaldır"><t:Icon Data="{StaticResource I.BreakClear}" Size="16"/></Button>
                         </StackPanel>
                         <Ellipse x:Name="DebugDot" Width="9" Height="9" Fill="{DynamicResource B.Danger}" VerticalAlignment="Center" Margin="0,0,8,0"/>
@@ -245,7 +245,7 @@
                 <DockPanel x:Name="TimelinePane" Visibility="Collapsed" Margin="10,6,10,6">
                     <DockPanel DockPanel.Dock="Top" Margin="0,0,0,4">
                         <Button DockPanel.Dock="Right" Style="{StaticResource Btn.Ghost}" Padding="8,0" MinHeight="22" Margin="8,0,0,0" Click="OnTimelineToScope"
-                                ToolTip="Zaman çizelgesi osiloskobun gösterdiği saniyeleri gösterir; birinde gezdiğiniz an öbüründe kesikli çizgiyle işaretlenir">
+                                ToolTip="{x:Null}">
                             <TextBlock Text="Osiloskopla eşle" Style="{StaticResource Text.Caption}" Foreground="{DynamicResource B.Text}"/>
                         </Button>
                         <TextBlock x:Name="TimelineNote" Style="{StaticResource Text.Caption}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>

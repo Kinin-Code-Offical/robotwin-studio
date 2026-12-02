@@ -590,7 +590,7 @@ namespace RobotWin.Studio.Pages
                 if (NumberCheck.TryTake(seed, out double d, string.Empty, int.MinValue, int.MaxValue, whole: true) && (int)d != (W.Schematic.Tolerances?.Seed ?? 1)) SetTolerances(s => s.Seed = (int)d);
             });
             row.Children.Add(seed);
-            var dice = new Button { Content = "Yeni", Margin = new Thickness(6, 0, 0, 0), IsEnabled = !locked, ToolTip = "Rastgele yeni bir tohum: başka bir 'üretilmiş kart'" };
+            var dice = new Button { Content = "Yeni", Margin = new Thickness(6, 0, 0, 0), IsEnabled = !locked, ToolTip = "Yeni tohum" };
             Grid.SetColumn(dice, 2);
             dice.Click += (_, _) => SetTolerances(s => s.Seed = new Random().Next(1, 100000));
             row.Children.Add(dice);

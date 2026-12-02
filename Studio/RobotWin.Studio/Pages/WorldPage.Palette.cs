@@ -301,7 +301,7 @@ namespace RobotWin.Studio.Pages
                 check.SetQuietly(v.ToString(format, CultureInfo.InvariantCulture));
                 set(v);
             }, min <= double.MinValue ? double.NegativeInfinity : min, max >= double.MaxValue ? double.PositiveInfinity : max, format);
-            caption.ToolTip = Shell.Lang.T("Sürükleyin: değeri değiştirir (Shift ince, Ctrl kaba) · tıklayın: yazın (25,4*2, 4k7, birimiyle)");
+            caption.ToolTip = null;
             return grid;
         }
     }

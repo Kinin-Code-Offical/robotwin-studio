@@ -43,7 +43,7 @@ namespace RobotWin.Studio.Analysis
         public LinePlot()
         {
             // [d14-14] how to read it closer, where the pointer rests on it
-            ToolTip = "Ctrl+tekerlek: yakınlaştır · Ctrl+sürükle: aralığa yakınlaştır · orta tuş: kaydır · çift tık: tümü · Shift+tık: A/B imleci · sağ tık: imleçleri kaldır";
+            ToolTip = null;
             System.Windows.Controls.ToolTipService.SetInitialShowDelay(this, 1500);
         }
 

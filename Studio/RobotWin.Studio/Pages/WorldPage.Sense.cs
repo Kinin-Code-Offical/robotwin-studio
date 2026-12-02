@@ -82,7 +82,7 @@ namespace RobotWin.Studio.Pages
             _dockSensors = new RadioButton
             {
                 Style = (Style)FindResource("Chip"), Content = "Sensörler", GroupName = "dock", Margin = new Thickness(4, 0, 0, 0),
-                ToolTip = "Kameraların canlı görüntüsü, LiDAR taraması, çizgi sensörü kanalları, IMU / GPS / pusula / enkoder"
+                ToolTip = "Kamera görüntüleri"
             };
             tabs.Children.Add(_dockSensors);
             _sensorCards = new WrapPanel { Orientation = Orientation.Horizontal };
@@ -412,7 +412,7 @@ namespace RobotWin.Studio.Pages
             {
                 _studioToggle = new ToggleButton
                 {
-                    Style = (Style)FindResource("Toggle.Tool"), ToolTip = "Sahne + Oyun görünümü (G): düzenleyici sahnesi ve seçili kameranın gördüğü, ikisi birden canlı",
+                    Style = (Style)FindResource("Toggle.Tool"), ToolTip = "Sahne + Oyun görünümü (G)",
                     Content = new Theme.Icon { Data = (Geometry)FindResource("I.Split"), Size = 16 }
                 };
                 _studioToggle.Click += (_, _) => SetStudio(_studioToggle.IsChecked == true);
@@ -688,7 +688,7 @@ namespace RobotWin.Studio.Pages
             })));
             // [fir-serit] the track brush: a tape drawn on the floor by hand, smoothed
             var brush = new CheckBox { Content = "Pist fırçası: zemine sürükleyerek bant çiz", IsChecked = Scene.TapeBrushOn, Style = (Style)FindResource("Switch"), Margin = new Thickness(0, 4, 0, 6),
-                ToolTip = "Sol tuşla zemine çizin: her çizgi yumuşatılıp 19 mm mat bant olur; sağ tuş görünümü döndürür, Esc fırçayı bırakır" };
+                ToolTip = null };
             brush.Click += (_, _) =>
             {
                 Scene.TapeBrushOn = brush.IsChecked == true;
@@ -710,7 +710,7 @@ namespace RobotWin.Studio.Pages
             var sky = new Theme.Segmented(new[] { ("open", Shell.Lang.T("Açık gök")), ("urban", Shell.Lang.T("Şehir içi")), ("indoor", Shell.Lang.T("Kapalı alan")) }, view.Sky ?? "open")
             {
                 Margin = new Thickness(0, 0, 0, 6),
-                ToolTip = Shell.Lang.T("Açık gökyüzü: bütün uydular görünür · Şehir içi: binalardan yansıma, konum sapar · Kapalı mekân: uydu yok, GPS konum vermez"),
+                ToolTip = Shell.Lang.T("Açık gökyüzü"),
             };
             sky.Changed += v =>
             {

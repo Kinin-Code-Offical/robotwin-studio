@@ -85,7 +85,7 @@ namespace RobotWin.Studio.Shell
             grid.Children.Add(text);
 
             var buttons = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            var copy = new Button { Content = "Kopya olarak aç", Padding = new Thickness(10, 3, 10, 3), ToolTip = "Bu sürümü yeni bir sekmede açar; şu anki belgeye dokunulmaz." };
+            var copy = new Button { Content = "Kopya olarak aç", Padding = new Thickness(10, 3, 10, 3), ToolTip = null };
             copy.Click += (_, _) =>
             {
                 Close();
@@ -95,11 +95,11 @@ namespace RobotWin.Studio.Shell
             if (canRestore)
             {
                 // [d16-9] this version beside the saved file: what changed, and the text side by side
-                var compare = new Button { Content = "Karşılaştır", Padding = new Thickness(10, 3, 10, 3), Margin = new Thickness(6, 0, 0, 0), ToolTip = "Bu sürümü kaydedilmiş hâliyle karşılaştırır: değişenler ve metin yan yana." };
+                var compare = new Button { Content = "Karşılaştır", Padding = new Thickness(10, 3, 10, 3), Margin = new Thickness(6, 0, 0, 0), ToolTip = null };
                 compare.Click += (_, _) => _main.CompareVersion(v);
                 buttons.Children.Add(compare);
 
-                var restore = new Button { Content = "Geri yükle", Padding = new Thickness(10, 3, 10, 3), Margin = new Thickness(6, 0, 0, 0), ToolTip = "Dosya bu sürüme döner; şu anki hâli de önceki sürüm olarak saklanır." };
+                var restore = new Button { Content = "Geri yükle", Padding = new Thickness(10, 3, 10, 3), Margin = new Thickness(6, 0, 0, 0), ToolTip = null };
                 restore.Click += (_, _) =>
                 {
                     if (_main.RestoreVersion(v)) Close();

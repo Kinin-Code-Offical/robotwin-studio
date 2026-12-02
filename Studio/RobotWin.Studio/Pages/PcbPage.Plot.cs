@@ -82,7 +82,7 @@ namespace RobotWin.Studio.Pages
 
             panel.Children.Add(Overline("Seçenekler", 12));
             var color = new CheckBox { Content = Lang.T("Renkli (kapalıyken her şey siyah: toner transferi, film)"), IsChecked = settings.PcbPlotColor, Margin = new Thickness(0, 2, 0, 2) };
-            var mirror = new CheckBox { Content = Lang.T("Aynala"), IsChecked = settings.PcbPlotMirror, Margin = new Thickness(0, 2, 0, 2), ToolTip = Lang.T("Alt katmanı alttan bakılmış gibi ya da üst katmanı toner transferi için ters çizer.") };
+            var mirror = new CheckBox { Content = Lang.T("Aynala"), IsChecked = settings.PcbPlotMirror, Margin = new Thickness(0, 2, 0, 2), ToolTip = null };
             var holes = new CheckBox { Content = Lang.T("Delikleri açık çiz (gerçek çapında)"), IsChecked = settings.PcbPlotHoles, Margin = new Thickness(0, 2, 0, 2) };
             var edge = new CheckBox { Content = Lang.T("Kart kenarını her katmanda çiz"), IsChecked = settings.PcbPlotEdge, Margin = new Thickness(0, 2, 0, 2) };
             var label = new CheckBox { Content = Lang.T("Kart ve katman adını altına yaz"), IsChecked = settings.PcbPlotLabel, Margin = new Thickness(0, 2, 0, 2) };

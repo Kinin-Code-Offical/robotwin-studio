@@ -34,7 +34,7 @@ namespace RobotWin.Studio.Pages
             if (WorldComponents.Has(o, MachineFaults.Key)) return null;   // [components] on or switched off
             var faults = MachineFaults.For(o.PartId).ToList();
             if (faults.Count == 0) return null;
-            var menu = new MenuItem { Header = "Arıza senaryosu", ToolTip = "Parçanın belli bir anda nasıl bozulacağını seçin: PLC programının arızaya tepkisi denenir." };
+            var menu = new MenuItem { Header = "Arıza senaryosu", ToolTip = null };
             foreach (var f in faults)
             {
                 var item = new MenuItem { Header = f.Name, ToolTip = f.Description };

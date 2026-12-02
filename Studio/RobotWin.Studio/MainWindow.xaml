@@ -35,7 +35,7 @@
                     </ToggleButton>
                     <StackPanel Orientation="Horizontal" Background="Transparent" Cursor="Hand" ToolTip="Başlangıç (Ctrl+0)"
                                 WindowChrome.IsHitTestVisibleInChrome="True" MouseLeftButtonUp="OnLogoClick">
-                        <Image x:Name="LogoImage" Width="20" Height="20" RenderOptions.BitmapScalingMode="HighQuality"/>
+                        <Path x:Name="LogoImage" Width="20" Height="20" Stretch="Uniform" Fill="{DynamicResource B.Text}"/>
                         <TextBlock x:Name="AppTitle" Text="RobotWin" FontFamily="{StaticResource F.Display}" FontSize="14" Margin="10,0,0,1" VerticalAlignment="Center"/>
                     </StackPanel>
                     <Border x:Name="MenuHost" Margin="10,0,0,0" VerticalAlignment="Center"/>
@@ -147,20 +147,20 @@
 
                 <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" WindowChrome.IsHitTestVisibleInChrome="True">
                     <Button x:Name="WorkspaceButton" Style="{StaticResource Btn.Icon}" Width="Auto" Height="42" Padding="10,0" Margin="0,0,4,0" Click="OnWorkspaceMenu"
-                            ToolTip="Çalışma alanı: göreve hazır yerleşimler ve kaydettikleriniz">
+                            ToolTip="Çalışma alanı">
                         <StackPanel Orientation="Horizontal">
                             <t:Icon Data="{StaticResource I.Panel}" Size="15"/>
                             <TextBlock x:Name="WorkspaceLabel" Text="Çalışma alanı" Margin="8,0,6,0" VerticalAlignment="Center" FontSize="12"/>
                             <t:Icon Data="{StaticResource I.ChevronDown}" Size="10"/>
                         </StackPanel>
                     </Button>
-                    <Button Style="{StaticResource Btn.Icon}" Width="34" Height="42" Click="OnPalette" ToolTip="Komut paleti: her şeyi ara ve çalıştır (Ctrl+K)">
+                    <Button Style="{StaticResource Btn.Icon}" Width="34" Height="42" Click="OnPalette" ToolTip="Komut paleti (Ctrl+K)">
                         <t:Icon Data="{StaticResource I.Search}" Size="15"/>
                     </Button>
-                    <Button x:Name="SplitButton" Style="{StaticResource Btn.Icon}" Width="34" Height="42" Click="OnSplitMenu" ToolTip="Bölünmüş görünüm: iki sayfayı yan yana aç (Ctrl+\)">
+                    <Button x:Name="SplitButton" Style="{StaticResource Btn.Icon}" Width="34" Height="42" Click="OnSplitMenu" ToolTip="Bölünmüş görünüm (Ctrl+\)">
                         <t:Icon Data="{StaticResource I.Split}" Size="15"/>
                     </Button>
-                    <Button x:Name="DetachButton" Style="{StaticResource Btn.Icon}" Width="34" Height="42" Click="OnDetach" ToolTip="Bu sayfayı ayrı pencereye al (ikinci ekran için)">
+                    <Button x:Name="DetachButton" Style="{StaticResource Btn.Icon}" Width="34" Height="42" Click="OnDetach" ToolTip="Ayrı pencereye al">
                         <t:Icon Data="{StaticResource I.Window}" Size="15"/>
                     </Button>
                     <Button x:Name="FocusButton" Style="{StaticResource Btn.Icon}" Width="34" Height="42" Click="OnFocusMode" ToolTip="Odak modu / tam ekran (F11)">
@@ -170,7 +170,7 @@
                     <Button Style="{StaticResource Btn.Icon}" Width="44" Height="42" Click="OnMinimize" ToolTip="Simge durumuna küçült">
                         <t:Icon Data="{StaticResource I.Minimize}" Size="14"/>
                     </Button>
-                    <Button x:Name="MaxButton" Style="{StaticResource Btn.Icon}" Width="44" Height="42" Click="OnMaximize" ToolTip="Ekranı kapla (üzerine gelince Windows yerleşim düzenleri)">
+                    <Button x:Name="MaxButton" Style="{StaticResource Btn.Icon}" Width="44" Height="42" Click="OnMaximize" ToolTip="Ekranı kapla">
                         <t:Icon x:Name="MaxIcon" Data="{StaticResource I.Maximize}" Size="14"/>
                     </Button>
                     <Button x:Name="CloseButton" Width="44" Height="42" Click="OnCloseClick" ToolTip="Kapat">

@@ -26,8 +26,8 @@ namespace RobotWin.Studio.Analysis
         }
 
         private readonly List<Slot> _slots = new List<Slot>();
-        private readonly ComboBox _slotPick = new ComboBox { MinWidth = 120, ToolTip = "Sonuç yuvası: bu dünyanın renderları burada tutulur, seçilen oynatılır; grafikler öbür yuvaların aynı kanallarını kesikli çizer" };
-        private readonly CheckBox _compareSlots = new CheckBox { IsChecked = true, Content = "Öbür yuvalar grafikte", ToolTip = "Grafiklerde öbür yuvaların aynı kanalları kesikli çizgiyle" };
+        private readonly ComboBox _slotPick = new ComboBox { MinWidth = 120, ToolTip = "Sonuç yuvası" };
+        private readonly CheckBox _compareSlots = new CheckBox { IsChecked = true, Content = "Öbür yuvalar grafikte", ToolTip = null };
         private int _slotNumber;
         private bool _switchingSlot;
 

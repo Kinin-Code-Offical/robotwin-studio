@@ -15,7 +15,7 @@ namespace RobotWin.Studio.Pages
         {
             if (part.PartId is not ("diode" or "schottky" or "zener" or "npn" or "pnp" or "nmos" or "pmos")) return;
             var button = new Button { Content = "SPICE modeli yapıştır…", Padding = new Thickness(10, 3, 10, 3), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 8), IsEnabled = !locked,
-                ToolTip = "Üreticinin .model kartını yapıştırın (örneğin .model 1N4148 D(IS=2.52n N=1.752 ...)): Is, N, Rs, BV, BF, VAF, Cje, VTO … parçanın değerleri olur" };
+                ToolTip = null };
             button.Click += (_, _) => PasteSpiceModel(part);
             Inspector.Children.Add(button);
         }

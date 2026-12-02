@@ -40,7 +40,7 @@ namespace RobotWin.Studio.Pages
             _dockDc = new RadioButton
             {
                 Style = (Style)FindResource("Chip"), Content = "DC tarama", GroupName = "schdock", Margin = new Thickness(4, 0, 0, 0),
-                ToolTip = "DC tarama: bir gerilim kaynağını iki değer arasında adım adım değiştirip her adımda ağların gerilimini ve kaynağın akımını çizer"
+                ToolTip = "DC tarama"
             };
             int at = _dockAc != null ? tabs.Children.IndexOf(_dockAc) + 1 : tabs.Children.IndexOf(DockMc) + 1;
             tabs.Children.Insert(at, _dockDc);
@@ -48,21 +48,21 @@ namespace RobotWin.Studio.Pages
             _dcPane.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(250) });
             _dcPane.ColumnDefinitions.Add(new ColumnDefinition());
             var left = new StackPanel { Margin = new Thickness(14, 8, 10, 10) };
-            _dcMode = new ComboBox { Margin = new Thickness(0, 0, 0, 6), ToolTip = "Ne taranır: bir kaynağın gerilimi ya da bir parçanın değeri (direnç, potansiyometre konumu, …)" };
+            _dcMode = new ComboBox { Margin = new Thickness(0, 0, 0, 6), ToolTip = null };
             _dcMode.Items.Add("Kaynak gerilimi");
             _dcMode.Items.Add("Parça değeri");
             _dcMode.SelectedIndex = 0;
             _dcMode.SelectionChanged += (_, _) => OnDcMode();
-            _dcSource = new ComboBox { Margin = new Thickness(0, 0, 0, 6), ToolTip = "Taranan gerilim kaynağı; öteki kaynaklar değerlerinde kalır" };
+            _dcSource = new ComboBox { Margin = new Thickness(0, 0, 0, 6), ToolTip = null };
             _dcSource.SelectionChanged += (_, _) => { if (DcByPart) FillDcParams(); };
-            _dcParam = new ComboBox { MinWidth = 150, ToolTip = "Taranan değer; parçanın öteki değerleri olduğu gibi kalır" };
+            _dcParam = new ComboBox { MinWidth = 150, ToolTip = null };
             _dcParam.SelectionChanged += (_, _) => PresetDcRange();
-            _dcLog = new CheckBox { Content = "Onluk adımlar", Margin = new Thickness(0, 0, 0, 6), Visibility = Visibility.Collapsed, ToolTip = "Değer her adımda aynı oranla büyür (100 Ω, 158 Ω, 251 Ω, …): geniş aralıklar için" };
+            _dcLog = new CheckBox { Content = "Onluk adımlar", Margin = new Thickness(0, 0, 0, 6), Visibility = Visibility.Collapsed, ToolTip = null };
             _dcFrom = new TextBox { Text = "0", Width = 70 };
             _dcTo = new TextBox { Text = "5", Width = 70 };
             _dcPoints = new TextBox { Text = "51", Width = 70, ToolTip = "Adım sayısı (2 … 10001)" };
             _dcNets = new ListBox { SelectionMode = SelectionMode.Multiple, MaxHeight = 140, Margin = new Thickness(0, 0, 0, 6), ToolTip = "Çizilen ağlar (birden çok seçilebilir)" };
-            _dcCurrent = new CheckBox { Content = "Kaynağın akımı", IsChecked = true, Margin = new Thickness(0, 0, 0, 6), ToolTip = "Kaynaktan çekilen akım, sağdaki kendi ekseninde" };
+            _dcCurrent = new CheckBox { Content = "Kaynağın akımı", IsChecked = true, Margin = new Thickness(0, 0, 0, 6), ToolTip = null };
             left.Children.Add(_dcMode);
             _dcSourceLabel = new TextBlock { Text = "Taranan kaynak" };
             left.Children.Add(_dcSourceLabel);

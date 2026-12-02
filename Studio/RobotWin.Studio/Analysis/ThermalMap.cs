@@ -38,7 +38,7 @@ namespace RobotWin.Studio.Analysis
         {
             ClipToBounds = true;
             Cursor = Cursors.Cross;
-            ToolTip = Shell.Lang.T("Sürükleyerek bir çizgi çizin: boyundaki sıcaklık sağda çizilir. Shift ile sürükleyin: kutunun içindeki en düşük, en yüksek ve ortalama sıcaklık");
+            ToolTip = null;
         }
 
         /// <summary>The line's profile changed (a new part, frame or line).</summary>

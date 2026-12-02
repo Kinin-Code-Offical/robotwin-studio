@@ -68,12 +68,12 @@ namespace RobotWin.Studio.Pages
                     if (e.Key == System.Windows.Input.Key.Enter) Rename();
                 };
                 host.Children.Add(nameBox);
-                var flex = new CheckBox { Content = Shell.Lang.T("Esnek"), ToolTip = Shell.Lang.T("Kapalıyken bölge yalnız adlandırılmıştır, parçanın kalanıyla rijit kalır"), IsChecked = r.Flexible, Style = (Style)FindResource("Switch"), Margin = new Thickness(0, 0, 0, 6) };
+                var flex = new CheckBox { Content = Shell.Lang.T("Esnek"), ToolTip = null, IsChecked = r.Flexible, Style = (Style)FindResource("Switch"), Margin = new Thickness(0, 0, 0, 6) };
                 flex.Click += (_, _) => RegionEdit(o, Shell.Lang.T(flex.IsChecked == true ? "Bölge esnek" : "Bölge rijit"), list => list[k].Flexible = flex.IsChecked == true);
                 host.Children.Add(flex);
                 if (r.Flexible)
                 {
-                    var mat = new ComboBox { Margin = new Thickness(0, 0, 0, 6), ToolTip = Shell.Lang.T("Bölgenin malzemesi; parçanınki seçiliyse parçanın malzemesi") };
+                    var mat = new ComboBox { Margin = new Thickness(0, 0, 0, 6), ToolTip = null };
                     mat.Items.Add(new ComboBoxItem { Content = Shell.Lang.T("Parçanın malzemesi"), Tag = string.Empty, IsSelected = string.IsNullOrEmpty(r.Material) });
                     foreach (var m in StructuralMaterial.Names)
                         mat.Items.Add(new ComboBoxItem { Content = StructuralMaterial.For(m).Name, Tag = m, IsSelected = !string.IsNullOrEmpty(r.Material) && StructuralMaterial.For(m).Name == StructuralMaterial.For(r.Material!).Name });

@@ -43,23 +43,23 @@ namespace RobotWin.Studio.Analysis
         private readonly ComboBox _accuracy = new ComboBox();
         private readonly TextBox _stressFps = new TextBox { Width = 70, Text = "15" };
         private readonly StackPanel _parts = new StackPanel();
-        private readonly CheckBox _stressOn = new CheckBox { Content = "Gerilme", IsChecked = true, ToolTip = "Seçilen parçaların gerilmesi (von Mises), kayıttaki yüklerden, seçilen kare hızında çözülür." };   // [render-layout]
-        private readonly CheckBox _aero = new CheckBox { Content = "Hava akışı (3B, zamanla)", IsChecked = true, ToolTip = "Dünyadaki gerçek hava: rüzgâr ve parçaların kendi hareketi havayı iter. Hava durgunsa ve parçalar kıpırdamıyorsa akış yoktur." };
-        private readonly CheckBox _tunnel = new CheckBox { Content = "Rüzgâr tüneli testi", IsChecked = false, ToolTip = "Dünyada olmayan sabit bir hava: montaj birkaç anda kayıttaki duruşunda tutulur ve seçilen hız ve yönde hava üflenir (sürükleme katsayısı, ızgara belirsizliği)." };
+        private readonly CheckBox _stressOn = new CheckBox { Content = "Gerilme", IsChecked = true, ToolTip = null };   // [render-layout]
+        private readonly CheckBox _aero = new CheckBox { Content = "Hava akışı (3B, zamanla)", IsChecked = true, ToolTip = null };
+        private readonly CheckBox _tunnel = new CheckBox { Content = "Rüzgâr tüneli testi", IsChecked = false, ToolTip = null };
         private readonly TextBox _aeroSpeed = new TextBox { Width = 70, Text = "2" };
         private readonly TextBox _aeroDir = new TextBox { Width = 70, Text = "0" };
         private readonly TextBox _aeroElev = new TextBox { Width = 70, Text = "0" };
         private readonly CheckBox _thermal = new CheckBox { Content = "Isınma (kartlar, motorlar)", IsChecked = true };
-        private readonly CheckBox _stepCheck = new CheckBox { Content = "Zaman adımı denetimi", IsChecked = false, ToolTip = "Koşunun ilk 2 saniyesi fiziğin yarım adımıyla yeniden çalıştırılır; parçaların yolu ve kaydedilen her büyüklük ne kadar değişiyor, yazılır (adımın sonuca katkısı ölçülür, varsayılmaz)." };
-        private readonly CheckBox _meshCheck = new CheckBox { Content = "Ağ yakınsaması denetimi", IsChecked = false, ToolTip = "Her parçanın en kötü anı 1,4 kat daha ince ağla yeniden çözülür ve gerilmenin ne kadar değiştiği yazılır (%10'dan fazlası: sonuç ağa duyarlı)." };
-        private readonly CheckBox _orderCheck = new CheckBox { Content = "Adım sırası denetimi", IsChecked = false, ToolTip = "Koşunun ilk 2 saniyesi, her dilimde mekanik yazılımdan ve devreden önce ilerletilerek yeniden çalıştırılır; parçaların yolu ve kaydedilen her büyüklük ne kadar değişiyor, yazılır (bağlı çözücülerin sırasının sonuca katkısı ölçülür, varsayılmaz)." };   // [order]
-        private readonly CheckBox _modal = new CheckBox { Content = "Doğal frekanslar (modal analiz)", IsChecked = false, ToolTip = "Gerilmesi çözülen her parçanın en düşük altı doğal frekansı bulunur ve notlarına yazılır: parçayı bunlara yakın sallayan bir motor ya da pervane rezonans yapar." };   // [modal]
-        private readonly CheckBox _bands = new CheckBox { Content = "Belirsizlik bandı (4 tolerans koşusu)", IsChecked = false, ToolTip = "Parça değerleri tolerans bantlarından (klonlar ±%35–40) çekilerek 4 kez daha çalıştırılır; grafiklerde gerçek parçaların düşebileceği aralık gölge olarak görünür. Render süresi ~5 katına çıkar." };
+        private readonly CheckBox _stepCheck = new CheckBox { Content = "Zaman adımı denetimi", IsChecked = false, ToolTip = null };
+        private readonly CheckBox _meshCheck = new CheckBox { Content = "Ağ yakınsaması denetimi", IsChecked = false, ToolTip = null };
+        private readonly CheckBox _orderCheck = new CheckBox { Content = "Adım sırası denetimi", IsChecked = false, ToolTip = null };   // [order]
+        private readonly CheckBox _modal = new CheckBox { Content = "Doğal frekanslar (modal analiz)", IsChecked = false, ToolTip = null };   // [modal]
+        private readonly CheckBox _bands = new CheckBox { Content = "Belirsizlik bandı (4 tolerans koşusu)", IsChecked = false, ToolTip = null };
         private readonly Button _render = new Button { Content = "Render al", Padding = new Thickness(14, 6, 14, 6) };
         private readonly ProgressBar _progress = new ProgressBar { Height = 4, Maximum = 1, Margin = new Thickness(0, 0, 0, 6) };
         private readonly TextBlock _status = new TextBlock { TextWrapping = TextWrapping.Wrap };
         private readonly Button _csv = new Button { IsEnabled = false, ToolTip = "Tüm kanallar CSV" };
-        private readonly Button _report = new Button { IsEnabled = false, ToolTip = "HTML raporu: grafikler, raporların tabloları ve olaylar tek sayfada" };   // [api-rapor]
+        private readonly Button _report = new Button { IsEnabled = false, ToolTip = "HTML raporu" };   // [api-rapor]
         private readonly Button _save = new Button { IsEnabled = false, ToolTip = "Kaydet (.rwanalysis)" };
         private readonly Button _open = new Button { ToolTip = "Kayıtlı render'ı aç…" };
 
@@ -68,16 +68,16 @@ namespace RobotWin.Studio.Analysis
         private readonly CheckBox _loop = new CheckBox { IsChecked = false, ToolTip = "Döngü: sona gelince baştan" };   // [render-layout]
         private readonly TextBlock _frameLine = new TextBlock { Foreground = Brushes.White, FontSize = 12, IsHitTestVisible = false };   // [render-layout] one line: time and frame
         private readonly Border _detailsCard = new Border { Margin = new Thickness(8), Padding = new Thickness(10, 8, 10, 8), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Bottom, MaxWidth = 620, IsHitTestVisible = false, Visibility = Visibility.Collapsed };
-        private readonly CheckBox _details = new CheckBox { IsChecked = false, ToolTip = "Bu karenin ayrıntıları: renk, en zorlanan parça, kuvvetler, hava" };
+        private readonly CheckBox _details = new CheckBox { IsChecked = false, ToolTip = "Kare ayrıntıları" };
         private readonly ComboBox _speed = new ComboBox { Width = 72 };
         private readonly Slider _timeline = new Slider { Minimum = 0, Maximum = 1, IsMoveToPointEnabled = true, VerticalAlignment = VerticalAlignment.Center };
         private readonly ComboBox _mode = new ComboBox { Width = 210 };
-        private readonly ComboBox _vibration = new ComboBox { Width = 190, Margin = new Thickness(0, 6, 0, 0), HorizontalAlignment = HorizontalAlignment.Left, ToolTip = "Gösterilen alan: gerilme, yorulma hasarı ya da (doğal frekanslar çözüldüyse) bir kipin şekli" };   // [modal] [r-cesit-2]
-        private readonly ComboBox _scale = new ComboBox { Width = 190, ToolTip = "Renk ölçeğinin aralığı: render'ın en yükseği, malzemenin akma sınırı ya da elle verilen sabit aralık (renderlar aynı ölçekte karşılaştırılır)" };
+        private readonly ComboBox _vibration = new ComboBox { Width = 190, Margin = new Thickness(0, 6, 0, 0), HorizontalAlignment = HorizontalAlignment.Left, ToolTip = null };   // [modal] [r-cesit-2]
+        private readonly ComboBox _scale = new ComboBox { Width = 190, ToolTip = null };
 
         // [colour-scale] the scale of the coloured result, on the view's top right
         private readonly ColorBar _colorBar = new ColorBar { Visibility = Visibility.Collapsed };
-        private readonly ComboBox _unit = new ComboBox { Width = 120, ToolTip = "Gerilmenin birimi: renk ölçeği, açıklama ve sabit aralık" };
+        private readonly ComboBox _unit = new ComboBox { Width = 120, ToolTip = null };
         private readonly TextBox _scaleLow = new TextBox { Width = 60, Text = "0", ToolTip = "Ölçeğin alt ucu (mavi)" };
         private readonly TextBox _scaleHigh = new TextBox { Width = 60, Text = "100", ToolTip = "Ölçeğin üst ucu (kırmızı)" };
         private readonly TextBlock _scaleUnit = new TextBlock { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 0, 0), Foreground = Brushes.White };
@@ -85,9 +85,9 @@ namespace RobotWin.Studio.Analysis
         private readonly StackPanel _scaleControls = new StackPanel { Margin = new Thickness(0, 8, 0, 0) };
         private readonly Border _scalePanel = new Border { Padding = new Thickness(10), Margin = new Thickness(8), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Visibility = Visibility.Collapsed };
         private bool _rangeTyped;
-        private readonly CheckBox _forces = new CheckBox { IsChecked = true, ToolTip = "Kuvvetler: temas (turuncu) ve eklem (camgöbeği) kuvvetleri" };
+        private readonly CheckBox _forces = new CheckBox { IsChecked = true, ToolTip = "Kuvvetler" };
         private readonly CheckBox _air = new CheckBox { IsChecked = false, ToolTip = "Hava: akış ve duman" };
-        private readonly CheckBox _vapour = new CheckBox { IsChecked = false, IsEnabled = false, ToolTip = "Sıvıların havadaki buharı: her sıvınınki kendi renginde, odanın kendi buharının üstündeki yoğunluğu kadar koyu. Sis bu kapalıyken de görünür." };
+        private readonly CheckBox _vapour = new CheckBox { IsChecked = false, IsEnabled = false, ToolTip = "Buhar" };
         private readonly CheckBox _follow = new CheckBox { IsChecked = true, ToolTip = "Kamera takip" };
         private readonly TextBlock _legend = new TextBlock { Margin = new Thickness(10), Foreground = Brushes.White, FontSize = 12, IsHitTestVisible = false };
 
@@ -196,7 +196,7 @@ namespace RobotWin.Studio.Analysis
             var bar = BuildTimeline();
             Grid.SetRow(bar, 1);
             center.Children.Add(bar);
-            var splitter = new GridSplitter { Height = 5, HorizontalAlignment = HorizontalAlignment.Stretch, Background = Res("B.Border"), ResizeDirection = GridResizeDirection.Rows, ToolTip = "Sürükleyin: görünüm ile sekmelerin payı" };
+            var splitter = new GridSplitter { Height = 5, HorizontalAlignment = HorizontalAlignment.Stretch, Background = Res("B.Border"), ResizeDirection = GridResizeDirection.Rows, ToolTip = null };
             Grid.SetRow(splitter, 2);
             center.Children.Add(splitter);
             BuildTabs();
@@ -331,7 +331,7 @@ namespace RobotWin.Studio.Analysis
             title.Children.Add(new RobotWin.Studio.Theme.Icon
             {
                 Data = (Geometry)Application.Current.FindResource("I.Info"), Size = 14, Margin = new Thickness(8, 2, 0, 0), VerticalAlignment = VerticalAlignment.Center, Opacity = 0.7,
-                ToolTip = "Kayıttaki süre ekrandan bağımsız olarak, seçilen doğrulukta baştan hesaplanır: her parçanın konumu, hızı, kuvvetleri, gerilmesi, havanın montaj etrafındaki akışı ve ısınma. Sonra video gibi oynatılır."
+                ToolTip = null
             });
             left.Children.Add(title);
             _duration.Text = duration.ToString("0.###", CultureInfo.InvariantCulture);
@@ -880,7 +880,7 @@ namespace RobotWin.Studio.Analysis
             DockPanel.SetDock(chans, Dock.Left);
             graphs.Children.Add(chans);
             var benchBar = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 4) };
-            var import = new Button { Content = "Tezgâh ölçümü içe aktar (CSV)…", Padding = new Thickness(8, 2, 8, 2), ToolTip = "Başlık satırı + sütunlar: ilk sütun zaman (s, ms veya µs; başlıktan anlaşılır), diğerleri ölçülen sinyaller (A, mA, V, mV, derece…). Örn. Arduino + INA219 ile servo akımı." };
+            var import = new Button { Content = "Tezgâh ölçümü içe aktar (CSV)…", Padding = new Thickness(8, 2, 8, 2), ToolTip = null };
             import.Click += (_, _) => ImportBench();
             var compare = new Button { Content = "Seçili kanalla karşılaştır", Padding = new Thickness(8, 2, 8, 2) };
             compare.Click += (_, _) => CompareBench();
@@ -925,7 +925,7 @@ namespace RobotWin.Studio.Analysis
             _heatPalette.SelectionChanged += (_, _) => _thermalMap.Palette = (ThermalMap.MapPalette)Math.Max(0, _heatPalette.SelectedIndex);
             heatBar.Children.Add(_heatPalette);
             // [r-isi-2] the map's film over the recording
-            var heatFilm = new Button { Content = Shell.Lang.T("Film"), Margin = new Thickness(6, 0, 0, 0), Padding = new Thickness(10, 2, 10, 2), ToolTip = Shell.Lang.T("Isı haritasının filmi: kayıt boyunca ısınıp soğuması, sabit ölçekle (GIF ya da MP4)") };
+            var heatFilm = new Button { Content = Shell.Lang.T("Film"), Margin = new Thickness(6, 0, 0, 0), Padding = new Thickness(10, 2, 10, 2), ToolTip = Shell.Lang.T("Isı haritası filmi (GIF / MP4)") };
             var filmMenu = new ContextMenu();
             foreach (var (text, kind) in new[] { ("Hareketli GIF…", FilmKind.Gif), ("Video (MP4)…", FilmKind.Mp4) })
             {
@@ -1044,7 +1044,7 @@ namespace RobotWin.Studio.Analysis
             }
         }
 
-        private readonly CheckBox _spectrum = new CheckBox { Content = "Frekans (FFT)", ToolTip = "Seçili kanalların genlik spektrumu (Hann penceresi, ortalama çıkarılmış): titreşimin ve PWM'in frekansları" };
+        private readonly CheckBox _spectrum = new CheckBox { Content = "Frekans (FFT)", ToolTip = "Spektrum" };
 
         private void PlotSelected()
         {
@@ -1224,7 +1224,7 @@ namespace RobotWin.Studio.Analysis
                 if (RobotTwin.CoreSim.Analysis.Export.InpExport.CanExport(st))
                 {
                     var export = new Button { Content = "Bu durumu dışa aktar (.inp: CalculiX / ANSYS / Abaqus)", Margin = new Thickness(12, 0, 0, 8), HorizontalAlignment = HorizontalAlignment.Left, Padding = new Thickness(8, 2, 8, 2),
-                        ToolTip = "Aynı ağ, malzeme, mesnet ve o anki yükler (temas, eklem, yerçekimi, atalet dengesi). Başka bir çözücüyle çözüp sonucu karşılaştırın; RobotWin'in sonucu dosyada yorum olarak yazılıdır." };
+                        ToolTip = null };
                     var part = st;
                     export.Click += (_, _) =>
                     {

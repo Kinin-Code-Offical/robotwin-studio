@@ -78,7 +78,7 @@ namespace RobotWin.Studio.Pages
             {
                 // Unity's Remove Component, one click away on the card itself
                 drop = new Button { Content = Shell.Lang.T("Kaldır"), Padding = new Thickness(8, 0, 8, 0), MinHeight = 0, Height = 22, FontSize = 12, Cursor = Cursors.Arrow, VerticalAlignment = VerticalAlignment.Center,
-                    ToolTip = Shell.Lang.T("Bu bileşeni nesneden kaldırır (Ctrl+Z ile geri alınır)") };
+                    ToolTip = Shell.Lang.T("Bileşeni kaldır") };
                 drop.SetResourceReference(StyleProperty, "Btn.Ghost");
                 drop.Click += (_, _) => RemoveComponent(removal);
                 DockPanel.SetDock(drop, Dock.Right);
@@ -92,7 +92,7 @@ namespace RobotWin.Studio.Pages
                 // Unity's component checkbox: off, the component is not in the run and keeps its settings
                 bool on = !WorldComponents.IsOff(carrier, key);
                 onBox = new CheckBox { IsChecked = on, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0), Cursor = Cursors.Arrow,
-                    ToolTip = Shell.Lang.T("Bileşen açık / kapalı: kapalıyken çalıştırmada yok, ayarları saklanır") };
+                    ToolTip = Shell.Lang.T("Bileşen açık / kapalı") };
                 onBox.Click += (_, _) =>
                 {
                     bool turnOn = onBox.IsChecked == true;

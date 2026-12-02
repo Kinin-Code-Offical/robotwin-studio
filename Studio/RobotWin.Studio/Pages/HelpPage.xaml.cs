@@ -533,8 +533,8 @@ namespace RobotWin.Studio.Pages
         {
             var root = new StackPanel { Margin = new Thickness(56, 36, 56, 48), MaxWidth = 860, HorizontalAlignment = HorizontalAlignment.Left };
             var head = new DockPanel { Margin = new Thickness(0, 0, 0, 22) };
-            var logo = new Image { Source = Branding.Logo.Render(144), Width = 72, Height = 72, Margin = new Thickness(0, 0, 20, 0) };
-            RenderOptions.SetBitmapScalingMode(logo, BitmapScalingMode.HighQuality);
+            var logo = Branding.Logo.Mark(72);
+            logo.Margin = new Thickness(0, 0, 20, 0);
             head.Children.Add(logo);
             var title = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             title.Children.Add(new TextBlock { Text = "RobotWin Studio", Style = (Style)FindResource("Text.Hero") });
@@ -772,7 +772,7 @@ namespace RobotWin.Studio.Pages
                 var available = um.Available;
                 buttons.Children.Add(ActionButton(info.CanInstallInPlace ? "Şimdi güncelle" : "İndir ve kurulumu aç", () => UpdateFlow.Install(Window.GetWindow(this), available), primary: true));
                 buttons.Children.Add(ActionButton("Sürüm notları", () => ScrollToRelease(available.Tag)));
-                buttons.Children.Add(ActionButton("Bu sürümü atla", () => um.Skip(available), tip: "Bu sürüm bir daha önerilmez; daha yenisi çıkınca yine haber verilir."));
+                buttons.Children.Add(ActionButton("Bu sürümü atla", () => um.Skip(available)));
             }
 
             var check = ActionButton(um.IsChecking ? "Denetleniyor…" : "Güncellemeleri denetle", () => _ = um.CheckAsync(), primary: um.Available == null);
@@ -878,7 +878,7 @@ namespace RobotWin.Studio.Pages
                 var install = ActionButton(label, () => UpdateFlow.Install(Window.GetWindow(this), r), primary: r == um.Available);
                 install.Padding = new Thickness(12, 4, 12, 4);
                 actions.Children.Add(install);
-                var download = ActionButton("İndir…", () => UpdateFlow.Download(Window.GetWindow(this), r, asset), tip: "Kurulum dosyasını İndirilenler klasörüne kaydeder (doğrulanır, kurulmaz).");
+                var download = ActionButton("İndir…", () => UpdateFlow.Download(Window.GetWindow(this), r, asset), tip: null);
                 download.Padding = new Thickness(12, 4, 12, 4);
                 actions.Children.Add(download);
                 var other = r.Assets.Where(a => a.IsInstaller && a != asset).ToList();

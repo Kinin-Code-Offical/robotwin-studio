@@ -1063,7 +1063,7 @@ namespace RobotWin.Studio.Modeling
             if (axes.Count == 1 && ents.Count >= 2 && pts.Count == 0)
             {
                 var axisLine = axes[0];
-                var mirror = new Button { Content = "Aynala", ToolTip = "Seçilenleri seçili yardımcı çizgiye göre aynalar; kopyalar simetri ilişkisiyle aslını izler", Style = R<Style>("Btn.Ghost"), Margin = new Thickness(0, 0, 6, 6), Padding = new Thickness(8, 4, 8, 4) };
+                var mirror = new Button { Content = "Aynala", ToolTip = null, Style = R<Style>("Btn.Ghost"), Margin = new Thickness(0, 0, 6, 6), Padding = new Thickness(8, 4, 8, 4) };
                 mirror.Click += (_, _) =>
                 {
                     string? why = null;

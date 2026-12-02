@@ -144,7 +144,7 @@ namespace RobotWin.Studio.Shell
             {
                 Text = "≡", FontSize = 14, Cursor = Cursors.SizeAll, Padding = new Thickness(4, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center,
                 HorizontalAlignment = row ? HorizontalAlignment.Left : HorizontalAlignment.Center, Background = Brushes.Transparent,
-                ToolTip = Lang.T("Sürükleyerek taşı, kenara bırakınca yerleşir · çift tık: ayrı pencereye al / yerine koy · sağ tık: düzen") + " (" + Lang.T(Title) + ")"
+                ToolTip = null + " (" + Lang.T(Title) + ")"
             };
             handle.SetResourceReference(TextBlock.ForegroundProperty, "B.TextSecondary");
             handle.MouseLeftButtonDown += (_, e) =>

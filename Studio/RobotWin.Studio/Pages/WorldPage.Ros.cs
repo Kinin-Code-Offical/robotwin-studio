@@ -22,7 +22,7 @@ namespace RobotWin.Studio.Pages
                 {
                     Text = _rosAddress,
                     Margin = new Thickness(0, 0, 0, 6),
-                    ToolTip = "rosbridge_server'ın adresi. ROS 2 tarafında: ros2 launch rosbridge_server rosbridge_websocket_launch.xml (port 9090)"
+                    ToolTip = null
                 };
                 Palette.Children.Add(address);
                 Palette.Children.Add(Action("ROS 2'ye bağlan", async () =>

@@ -45,19 +45,19 @@ namespace RobotWin.Studio.Simulation
             {
                 Scope.Single();
                 _view.InvalidateVisual();
-            }, tip: "Tek tetikleme: bir kez yakala ve dur"));
+            }, tip: "Tek tetikleme"));
             top.Children.Add(Btn("AUTOSET", () =>
             {
                 Scope.Autoset(Sim.InstrumentTime);
                 _view.ForceAcquire();
-            }, tip: "V/div, zaman/div ve tetik seviyesini sinyale göre ayarla"));
+            }, tip: "Otomatik ayar"));
             // [ref] a bench scope's REF: keep the screen, lay the next runs over it; again to drop it
             top.Children.Add(Btn("REF", () =>
             {
                 if (Scope.Reference != null) Scope.Reference = null;
                 else if (!Scope.KeepReference()) Workspace.Current.Status = "Saklanacak bir ekran yok: önce bir dalga yakalayın";
                 _view.InvalidateVisual();
-            }, tip: "Ekrandaki dalgayı referans olarak sakla: sonraki koşular üstüne çizilir, sapması (RMS) durum satırında. Bir daha basınca kaldırır."));
+            }, tip: "Referans"));
             _root.Children.Add(top);
             // [mask] a pass / fail band round the reference, in divisions of each channel's own V/div
             var masks = new[] { 0.0, 0.1, 0.25, 0.5 };
@@ -127,7 +127,7 @@ namespace RobotWin.Studio.Simulation
                 dir => Selected.Position = Math.Max(-8, Math.Min(8, Selected.Position + 0.5 * dir)), () => Selected.Position = 0);
             Chips("Kuplaj", new[] { "DC", "AC", "GND" }, () => (int)Selected.Coupling, i => Selected.Coupling = (ScopeCoupling)i);
             var opts = Row();
-            var bw = new CheckBox { Style = Res("Switch"), Content = "BW 20 MHz", Margin = new Thickness(0, 0, 14, 0), ToolTip = "20 MHz bant genişliği sınırı (gürültüyü azaltır, hızlı kenarları yavaşlatır)" };
+            var bw = new CheckBox { Style = Res("Switch"), Content = "BW 20 MHz", Margin = new Thickness(0, 0, 14, 0), ToolTip = "20 MHz sınırı" };
             bw.Click += (_, _) =>
             {
                 Selected.BandwidthLimit = bw.IsChecked == true;
@@ -158,7 +158,7 @@ namespace RobotWin.Studio.Simulation
             // [scope] the channel's own name (on the scale row and in the CSV header) and colour
             var nameRow = Row();
             nameRow.Children.Add(new TextBlock { Text = "Ad", Width = 72, Style = Res("Text.Caption"), VerticalAlignment = VerticalAlignment.Center });
-            var title = new TextBox { Width = 150, ToolTip = "Kanalın adı: ölçek satırında ve CSV başlığında görünür; Enter ile uygula" };
+            var title = new TextBox { Width = 150, ToolTip = null };
             void ApplyTitle()
             {
                 Selected.Title = title.Text.Trim();
@@ -248,7 +248,7 @@ namespace RobotWin.Studio.Simulation
                 Scope.XY = xy.IsChecked == true;
                 Changed();
             };
-            var load = new CheckBox { Style = Res("Switch"), Content = "Prob yüklemesi", ToolTip = "Prob, devreye 1 MΩ ∥ 110 pF (1×) veya 10 MΩ ∥ 12 pF (10×) olarak bağlanır" };
+            var load = new CheckBox { Style = Res("Switch"), Content = "Prob yüklemesi", ToolTip = null };
             load.Click += (_, _) =>
             {
                 Sim.ProbeLoading = load.IsChecked == true;
@@ -299,7 +299,7 @@ namespace RobotWin.Studio.Simulation
             });
             var baudRow = Row();
             baudRow.Children.Add(new TextBlock { Text = "Baud", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) });
-            var baud = new TextBox { Width = 80, Text = "9600", ToolTip = "UART hızı (bit/s); Enter ile uygula" };
+            var baud = new TextBox { Width = 80, Text = "9600", ToolTip = "UART hızı (bit/s)" };
             baud.KeyDown += (_, e) =>
             {
                 if (e.Key != System.Windows.Input.Key.Enter) return;
@@ -321,12 +321,12 @@ namespace RobotWin.Studio.Simulation
             var bottom = new WrapPanel { Margin = new Thickness(0, 10, 0, 0) };
             bottom.Children.Add(Btn("Tüm probları çıkar", () => Sim.ClearProbes(), ghost: true));
             var save = Btn("Kaydı kaydet (.rwsim)", () => (Window.GetWindow(this) as MainWindow)?.SaveRecording(), ghost: true);
-            save.ToolTip = "Kanallar, olaylar, seri çıktı, araç yörüngesi ve proje tek dosyada";
+            save.ToolTip = "Kaydet";
             bottom.Children.Add(save);
-            bottom.Children.Add(Btn("CSV", ExportCsv, ghost: true, tip: "Ekrandaki örnekler CSV olarak: zaman ve her kanal, adı ve birimiyle"));
+            bottom.Children.Add(Btn("CSV", ExportCsv, ghost: true, tip: "CSV olarak dışa aktar"));
             bottom.Children.Add(Btn("PNG", ExportPng, ghost: true, tip: "Osiloskop ekranının görüntüsü PNG olarak"));
             bottom.Children.Add(Btn("Grafik", () => PlotRequested?.Invoke(), ghost: true,
-                tip: "Ekrandaki kayıt ortak grafikte: yakınlaştırma (Ctrl+tekerlek), A/B imleçleri, ikinci birim sağ eksende; yeniden basınca canlı ekrana döner"));
+                tip: "Grafik"));
             _root.Children.Add(bottom);
 
             Sim.InstrumentsChanged += (_, _) => Refresh();

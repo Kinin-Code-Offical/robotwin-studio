@@ -26,7 +26,7 @@
                     <Button x:Name="UndoButton" Style="{StaticResource Btn.Icon}" ToolTip="Geri al  (Ctrl+Z)" Click="OnUndo"><t:Icon Data="{StaticResource I.Undo}" Size="16"/></Button>
                     <Button x:Name="RedoButton" Style="{StaticResource Btn.Icon}" ToolTip="Yinele  (Ctrl+Y)" Click="OnRedo"><t:Icon Data="{StaticResource I.Redo}" Size="16"/></Button>
                     <Border Width="1" Height="18" Background="{DynamicResource B.Border}" Margin="8,0"/>
-                    <Button x:Name="AddPartButton" Style="{StaticResource Btn.Icon}" Click="OnAddPart" ToolTip="Kütüphaneden doğrudan karta parça yerleştir (şemaya da eklenir)">
+                    <Button x:Name="AddPartButton" Style="{StaticResource Btn.Icon}" Click="OnAddPart" ToolTip="Parça ekle">
                         <StackPanel Orientation="Horizontal"><t:Icon Data="{StaticResource I.Plus}" Size="16"/><TextBlock Text="Parça ekle" Margin="8,0,0,0" Tag="label" Visibility="Collapsed"/></StackPanel>
                     </Button>
                     <Popup x:Name="AddPartPopup" StaysOpen="False" Placement="Bottom" PlacementTarget="{Binding ElementName=AddPartButton}" AllowsTransparency="True">
@@ -37,16 +37,16 @@
                             </StackPanel>
                         </Border>
                     </Popup>
-                    <Button x:Name="SyncButton" Style="{StaticResource Btn.Icon}" Click="OnSync" Margin="6,0,0,0" ToolTip="Şematikteki değişiklikleri karta aktar (yerleşim korunur)">
+                    <Button x:Name="SyncButton" Style="{StaticResource Btn.Icon}" Click="OnSync" Margin="6,0,0,0" ToolTip="Şematikten güncelle">
                         <StackPanel Orientation="Horizontal"><t:Icon Data="{StaticResource I.Reset}" Size="16"/><TextBlock Text="Güncelle" Margin="8,0,0,0" Tag="label" Visibility="Collapsed"/></StackPanel>
                     </Button>
-                    <Button x:Name="PlaceButton" Style="{StaticResource Btn.Icon}" Click="OnPlace" Margin="6,0,0,0" ToolTip="Bağlantılara göre otomatik yerleşim (kilitli parçalar yerinde kalır)">
+                    <Button x:Name="PlaceButton" Style="{StaticResource Btn.Icon}" Click="OnPlace" Margin="6,0,0,0" ToolTip="Otomatik yerleştir">
                         <StackPanel Orientation="Horizontal"><t:Icon Data="{StaticResource I.Place}" Size="16"/><TextBlock Text="Yerleştir" Margin="8,0,0,0" Tag="label" Visibility="Collapsed"/></StackPanel>
                     </Button>
-                    <Button x:Name="AutoRouteButton" Style="{StaticResource Btn.Icon}" Click="OnRoute" Margin="6,0,0,0" ToolTip="Otomatik rota: tüm katmanlarda A* labirent, hat sınıfı genişlik ve boşlukları, iç düzlemlere via">
+                    <Button x:Name="AutoRouteButton" Style="{StaticResource Btn.Icon}" Click="OnRoute" Margin="6,0,0,0" ToolTip="Otomatik rota">
                         <StackPanel Orientation="Horizontal"><t:Icon Data="{StaticResource I.Route}" Size="16"/><TextBlock Text="Rota çiz" Margin="8,0,0,0" Tag="label" Visibility="Collapsed"/></StackPanel>
                     </Button>
-                    <Button x:Name="DrcButton" Style="{StaticResource Btn.Icon}" Click="OnDrc" Margin="6,0,0,0" ToolTip="Tasarım kural denetimi (hat sınıfı boşlukları, halka, delik, kenar, serigrafi, bağlantı, dolgu, akım)">
+                    <Button x:Name="DrcButton" Style="{StaticResource Btn.Icon}" Click="OnDrc" Margin="6,0,0,0" ToolTip="DRC">
                         <StackPanel Orientation="Horizontal"><t:Icon Data="{StaticResource I.Drc}" Size="16"/><TextBlock Text="DRC" Margin="8,0,0,0" Tag="label" Visibility="Collapsed"/></StackPanel>
                     </Button>
                     <Border x:Name="Sep1" Width="1" Height="22" Background="{DynamicResource B.Border}" Margin="10,0"/>
@@ -56,34 +56,34 @@
                         <StackPanel Orientation="Horizontal"><t:Icon Data="{StaticResource I.Fill}" Size="16"/><TextBlock Text="Doldur" Margin="8,0,0,0" Tag="label" Visibility="Collapsed"/></StackPanel>
                     </Button>
                     <!-- [teardrop] KiCad's teardrops: tracks flaring into pads and vias (Pages/PcbPage.Teardrops.cs) -->
-                    <Button x:Name="TeardropButton" Style="{StaticResource Btn.Icon}" Click="OnTeardrops" Margin="6,0,0,0" ToolTip="Damla: ince hattın ped ya da via'ya girdiği yerde bakırı genişletir (aç / kapa ve ayarlar)">
+                    <Button x:Name="TeardropButton" Style="{StaticResource Btn.Icon}" Click="OnTeardrops" Margin="6,0,0,0" ToolTip="Damla">
                         <StackPanel Orientation="Horizontal"><t:Icon Data="{StaticResource I.Via}" Size="16"/><TextBlock Text="Damla" Margin="8,0,0,0" Tag="label" Visibility="Collapsed"/></StackPanel>
                     </Button>
-                    <ToggleButton x:Name="View3DToggle" Style="{StaticResource Toggle.Tool}" Margin="8,0,0,0" Click="OnToggle3D" ToolTip="Kartı ve parçaları 3D gösterir; simülasyon sırasında LED'ler yanar, ısınan parçalar kızarır"><t:Icon Data="{StaticResource I.Cube}" Size="16"/></ToggleButton>
+                    <ToggleButton x:Name="View3DToggle" Style="{StaticResource Toggle.Tool}" Margin="8,0,0,0" Click="OnToggle3D" ToolTip="3D görünüm"><t:Icon Data="{StaticResource I.Cube}" Size="16"/></ToggleButton>
                 </StackPanel>
                 <StackPanel x:Name="ToolbarRight" Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                     <!-- [araclar] one toolbar: the view's actions here (they floated over the board), the rare ones in … and the palette -->
-                    <Button x:Name="FindButton" Style="{StaticResource Btn.Icon}" Click="OnHeadsFind" ToolTip="Bul: parça, değer, hat, yazı (Ctrl+F)"><t:Icon Data="{StaticResource I.Search}" Size="16"/></Button>
-                    <ToggleButton x:Name="GridToggle" Style="{StaticResource Toggle.Tool}" Margin="2,0,0,0" Click="OnHeadsGrid" IsChecked="True" ToolTip="Izgarayı göster / gizle (yakalama değişmez)"><t:Icon Data="{StaticResource I.Grid}" Size="16"/></ToggleButton>
-                    <ToggleButton x:Name="Angle45Toggle" Style="{StaticResource Toggle.Tool}" Margin="2,0,0,0" Click="OnHeads45" ToolTip="Yatay, dikey ve 45° ile sınırla: çizilen çizgiler, dolgu ve kart kenarı köşeleri"><t:Icon Data="{StaticResource I.Angle45}" Size="16"/></ToggleButton>
+                    <Button x:Name="FindButton" Style="{StaticResource Btn.Icon}" Click="OnHeadsFind" ToolTip="Bul (Ctrl+F)"><t:Icon Data="{StaticResource I.Search}" Size="16"/></Button>
+                    <ToggleButton x:Name="GridToggle" Style="{StaticResource Toggle.Tool}" Margin="2,0,0,0" Click="OnHeadsGrid" IsChecked="True" ToolTip="Izgara"><t:Icon Data="{StaticResource I.Grid}" Size="16"/></ToggleButton>
+                    <ToggleButton x:Name="Angle45Toggle" Style="{StaticResource Toggle.Tool}" Margin="2,0,0,0" Click="OnHeads45" ToolTip="45°"><t:Icon Data="{StaticResource I.Angle45}" Size="16"/></ToggleButton>
                     <Border Width="1" Height="18" Margin="6,0" Background="{DynamicResource B.Border}"/>
                     <Button Style="{StaticResource Btn.Icon}" Click="OnHeadsZoomOut" ToolTip="Uzaklaştır (−)"><t:Icon Data="{StaticResource I.ZoomOut}" Size="16"/></Button>
                     <Button Style="{StaticResource Btn.Icon}" Click="OnHeadsZoomIn" ToolTip="Yakınlaştır (+)"><t:Icon Data="{StaticResource I.ZoomIn}" Size="16"/></Button>
                     <Button Style="{StaticResource Btn.Icon}" Click="OnHeadsFitSelection" ToolTip="Seçime sığdır"><t:Icon Data="{StaticResource I.FitSelection}" Size="16"/></Button>
                     <Button Style="{StaticResource Btn.Icon}" ToolTip="Kartı sığdır (Home)" Click="OnFit"><t:Icon Data="{StaticResource I.ZoomFit}" Size="16"/></Button>
-                    <Button x:Name="SetupButton" Style="{StaticResource Btn.Icon}" Margin="6,0,0,0" Click="OnBoardSetup" ToolTip="Kart ayarları: katman sayısı (2/4/6), kalınlık, bakır ağırlıkları, dielektrik, kör/gömülü via, üretim kuralları">
+                    <Button x:Name="SetupButton" Style="{StaticResource Btn.Icon}" Margin="6,0,0,0" Click="OnBoardSetup" ToolTip="Kart ayarları">
                         <StackPanel Orientation="Horizontal"><t:Icon Data="{StaticResource I.Stackup}" Size="16"/><TextBlock Text="Kart ayarları" Margin="8,0,0,0" Tag="label" Visibility="Collapsed"/></StackPanel>
                     </Button>
-                    <Button x:Name="FootprintButton" Style="{StaticResource Btn.Icon}" Margin="6,0,0,0" Click="OnFootprintEditor" ToolTip="Footprint düzenleyici: SMD/THT pedler, serigrafi, courtyard, fab; kullanıcı kütüphanesine kaydet">
+                    <Button x:Name="FootprintButton" Style="{StaticResource Btn.Icon}" Margin="6,0,0,0" Click="OnFootprintEditor" ToolTip="Footprint düzenleyici">
                         <StackPanel Orientation="Horizontal"><t:Icon Data="{StaticResource I.Chip}" Size="16"/><TextBlock Text="Footprint" Margin="8,0,0,0" Tag="label" Visibility="Collapsed"/></StackPanel>
                     </Button>
-                    <Button x:Name="ModuleButton" Style="{StaticResource Btn.Icon}" Margin="6,0,0,0" Click="OnSaveAsModule" ToolTip="Bu kartı kütüphaneye modül parça olarak kaydet: başka devrelere tek parça olarak eklenir, içi tam simüle edilir">
+                    <Button x:Name="ModuleButton" Style="{StaticResource Btn.Icon}" Margin="6,0,0,0" Click="OnSaveAsModule" ToolTip="Modül yap">
                         <StackPanel Orientation="Horizontal"><t:Icon Data="{StaticResource I.Part}" Size="16"/><TextBlock Text="Modül yap" Margin="8,0,0,0" Tag="label" Visibility="Collapsed"/></StackPanel>
                     </Button>
-                    <Button x:Name="KiCadButton" Style="{StaticResource Btn.Icon}" Margin="6,0,0,0" Click="OnExportKiCad" ToolTip="KiCad 8 projesi: .kicad_pro (hat sınıfları), .kicad_sch, .kicad_pcb (tüm katmanlar, yığın, dolgular), netlist, kütüphaneler, SPICE ve Gerber">
+                    <Button x:Name="KiCadButton" Style="{StaticResource Btn.Icon}" Margin="6,0,0,0" Click="OnExportKiCad" ToolTip="KiCad 8 projesi">
                         <StackPanel Orientation="Horizontal"><t:Icon Data="{StaticResource I.Export}" Size="16"/><TextBlock Text="KiCad'e aktar" Margin="8,0,0,0" Tag="label" Visibility="Collapsed"/></StackPanel>
                     </Button>
-                    <Button x:Name="KiCadInButton" Style="{StaticResource Btn.Icon}" Margin="6,0,0,0" Click="OnImportKiCadLayout" ToolTip="KiCad'de düzenlenen kartın yerleşimini ve yollarını geri al: önce neyin değiştiği listelenir (taşınan, döndürülen parçalar, hat hat yollar, dolgular, delikler), sonra istenirse uygulanır">
+                    <Button x:Name="KiCadInButton" Style="{StaticResource Btn.Icon}" Margin="6,0,0,0" Click="OnImportKiCadLayout" ToolTip="KiCad'den al">
                         <StackPanel Orientation="Horizontal"><t:Icon Data="{StaticResource I.Import}" Size="16"/><TextBlock Text="KiCad'den al" Margin="8,0,0,0" Tag="label" Visibility="Collapsed"/></StackPanel>
                     </Button>
                     <Button x:Name="OverflowButton" Style="{StaticResource Btn.Icon}" Margin="6,0,0,0" Click="OnOverflow" ToolTip="Diğer işlemler" Visibility="Collapsed"><t:Icon Data="{StaticResource I.More}" Size="16"/></Button>
@@ -93,16 +93,16 @@
                         </Border>
                     </Popup>
                     <!-- [fab-ready] every check before the files go out (Pages/PcbPage.Readiness.cs) -->
-                    <Button x:Name="ReadinessButton" Style="{StaticResource Btn.Icon}" Margin="6,0,0,0" Click="OnReadiness" ToolTip="Üretime hazır mı? Kurallar, bağlantılar, dolgular, DFM, delikler, Gerber karşılaştırması, BOM ve dizgi tek listede; denetlenmeyenler de yazar"><t:Icon Data="{StaticResource I.Checklist}" Size="16"/></Button>
-                    <Button x:Name="ExportButton" Style="{StaticResource Btn.Primary}" Padding="12,0" MinHeight="30" MinWidth="44" Margin="8,0,0,0" Click="OnExport" ToolTip="Üretim dosyaları: tüm bakır katmanlarının Gerber'i, maske, pasta, serigrafi, kenar, PTH/NPTH/kör delikler, BOM ve dizgi (CPL)">
+                    <Button x:Name="ReadinessButton" Style="{StaticResource Btn.Icon}" Margin="6,0,0,0" Click="OnReadiness" ToolTip="Üretim kuralları"><t:Icon Data="{StaticResource I.Checklist}" Size="16"/></Button>
+                    <Button x:Name="ExportButton" Style="{StaticResource Btn.Primary}" Padding="12,0" MinHeight="30" MinWidth="44" Margin="8,0,0,0" Click="OnExport" ToolTip="Üretim dosyaları">
                         <StackPanel Orientation="Horizontal">
                             <t:Icon Data="{StaticResource I.Export}" Size="16" Foreground="{DynamicResource B.OnPrimary}"/>
                             <TextBlock Text="Üretim" Margin="8,0,0,0" Foreground="{DynamicResource B.OnPrimary}" Tag="label" Visibility="Collapsed"/>
                         </StackPanel>
                     </Button>
                     <!-- [ui-split] the button's other exports and its check, one click from it -->
-                    <Button x:Name="ExportMore" Style="{StaticResource Btn.Icon}" Width="18" Margin="1,0,0,0" ToolTip="Dışa aktarma seçenekleri: üretim dosyaları, üretime hazırlık, katman çizimi, KiCad" Click="OnExportMore"><t:Icon Data="{StaticResource I.ChevronDown}" Size="11"/></Button>
-                    <ToggleButton x:Name="PanelToggle" Style="{StaticResource Toggle.Tool}" Width="32" Height="30" Margin="6,0,0,0" Click="OnPanelToggle" ToolTip="Özellik panelini göster / gizle (başlığından küçültülür, taşınır ya da ayrı pencereye alınır)" IsChecked="True">
+                    <Button x:Name="ExportMore" Style="{StaticResource Btn.Icon}" Width="18" Margin="1,0,0,0" ToolTip="Dışa aktarma seçenekleri" Click="OnExportMore"><t:Icon Data="{StaticResource I.ChevronDown}" Size="11"/></Button>
+                    <ToggleButton x:Name="PanelToggle" Style="{StaticResource Toggle.Tool}" Width="32" Height="30" Margin="6,0,0,0" Click="OnPanelToggle" ToolTip="Özellikler" IsChecked="True">
                         <t:Icon Data="{StaticResource I.Panel}" Size="16"/>
                     </ToggleButton>
                 </StackPanel>
@@ -123,16 +123,16 @@
             <!-- Tool strip (its grip tears it off into a window of its own: Shell/FloatingStrip.cs) -->
             <Border x:Name="ToolStripHost" Background="{DynamicResource B.Base}" BorderBrush="{DynamicResource B.Border}" BorderThickness="0,0,1,0">
                 <StackPanel x:Name="ToolStrip" Margin="0,8,0,0" HorizontalAlignment="Center">
-                    <ToggleButton x:Name="ToolSelect" Style="{StaticResource Toggle.Tool}" Width="32" Height="32" Margin="0,0,0,4" Tag="Select" Click="OnTool" ToolTip="Seç (Esc): tıkla, Shift+tıkla, kutu seçimi · sağ tık menüsü · F1 kısayollar"><t:Icon Data="{StaticResource I.Pointer}" Size="16"/></ToggleButton>
-                    <ToggleButton x:Name="ToolRoute" Style="{StaticResource Toggle.Tool}" Width="32" Height="32" Margin="0,0,0,4" Tag="Route" Click="OnTool" ToolTip="Yol: etkileşimli yol (X), uzunluk ayarı (menderes)"/>
-                    <ToggleButton x:Name="ToolZone" Style="{StaticResource Toggle.Tool}" Width="32" Height="32" Margin="0,0,0,4" Tag="Zone" Click="OnTool" ToolTip="Alanlar: bakır dolgu alanı (Z), yasak bölge"/>
-                    <ToggleButton x:Name="ToolHighlight" Style="{StaticResource Toggle.Tool}" Width="32" Height="32" Margin="0,0,0,4" Tag="Highlight" Click="OnTool" ToolTip="Hattı vurgula: tıklanan öğenin hattı öne çıkar, öbürleri soluklaşır; aynı hatta ya da boşa tıklayınca kalkar (` imleçtekini vurgular)"><t:Icon Data="{StaticResource I.Eye}" Size="16"/></ToggleButton>
+                    <ToggleButton x:Name="ToolSelect" Style="{StaticResource Toggle.Tool}" Width="32" Height="32" Margin="0,0,0,4" Tag="Select" Click="OnTool" ToolTip="Seç (Esc)"><t:Icon Data="{StaticResource I.Pointer}" Size="16"/></ToggleButton>
+                    <ToggleButton x:Name="ToolRoute" Style="{StaticResource Toggle.Tool}" Width="32" Height="32" Margin="0,0,0,4" Tag="Route" Click="OnTool" ToolTip="Yol (X)"/>
+                    <ToggleButton x:Name="ToolZone" Style="{StaticResource Toggle.Tool}" Width="32" Height="32" Margin="0,0,0,4" Tag="Zone" Click="OnTool" ToolTip="Alanlar (Z)"/>
+                    <ToggleButton x:Name="ToolHighlight" Style="{StaticResource Toggle.Tool}" Width="32" Height="32" Margin="0,0,0,4" Tag="Highlight" Click="OnTool" ToolTip="Hattı vurgula"><t:Icon Data="{StaticResource I.Eye}" Size="16"/></ToggleButton>
                     <ToggleButton x:Name="ToolMeasure" Style="{StaticResource Toggle.Tool}" Width="32" Height="32" Margin="0,0,0,4" Tag="Measure" Click="OnTool" ToolTip="Ölç (Ctrl+Shift+M): mesafe ve açı"><t:Icon Data="{StaticResource I.Measure}" Size="16"/></ToggleButton>
-                    <ToggleButton x:Name="ToolErase" Style="{StaticResource Toggle.Tool}" Width="32" Height="32" Margin="0,0,0,4" Tag="Erase" Click="OnTool" ToolTip="Silici: tıklanan öğeyi siler (yol, via, parça, yazı, çizim …)"><t:Icon Data="{StaticResource I.Eraser}" Size="16"/></ToggleButton>
+                    <ToggleButton x:Name="ToolErase" Style="{StaticResource Toggle.Tool}" Width="32" Height="32" Margin="0,0,0,4" Tag="Erase" Click="OnTool" ToolTip="Silici"><t:Icon Data="{StaticResource I.Eraser}" Size="16"/></ToggleButton>
                     <Border Height="1" Background="{DynamicResource B.Border}" Margin="6,4,6,8"/>
                     <ToggleButton x:Name="ToolText" Style="{StaticResource Toggle.Tool}" Width="32" Height="32" Margin="0,0,0,4" Tag="Text" Click="OnTool" ToolTip="Serigrafi yazısı (T)"><t:Icon Data="{StaticResource I.Text}" Size="16"/></ToggleButton>
-                    <ToggleButton x:Name="ToolDraw" Style="{StaticResource Toggle.Tool}" Width="32" Height="32" Margin="0,0,0,4" Tag="Draw" Click="OnDrawTool" ToolTip="Çizim araçları: yanında ayrı bir şerit açar ya da kapatır (çizgi, dikdörtgen, daire, yay, çokgen, Bezier, resim, tablo; serigrafi, montaj ya da çizim katmanına)"><t:Icon Data="{StaticResource I.DrawRect}" Size="16"/></ToggleButton>
-                    <ToggleButton x:Name="ToolDimension" Style="{StaticResource Toggle.Tool}" Width="32" Height="32" Margin="0,0,0,4" Tag="Dimension:Aligned" Click="OnTool" ToolTip="Ölçüler: hizalı (Ctrl+Shift+H), dik, yarıçap, kılavuz, merkez işareti"/>
+                    <ToggleButton x:Name="ToolDraw" Style="{StaticResource Toggle.Tool}" Width="32" Height="32" Margin="0,0,0,4" Tag="Draw" Click="OnDrawTool" ToolTip="Çizim araçları"><t:Icon Data="{StaticResource I.DrawRect}" Size="16"/></ToggleButton>
+                    <ToggleButton x:Name="ToolDimension" Style="{StaticResource Toggle.Tool}" Width="32" Height="32" Margin="0,0,0,4" Tag="Dimension:Aligned" Click="OnTool" ToolTip="Ölçüler (Ctrl+Shift+H)"/>
                     <ToggleButton x:Name="ToolOutline" Style="{StaticResource Toggle.Tool}" Width="32" Height="32" Margin="0,0,0,4" Tag="Outline" Click="OnTool" ToolTip="Kart kenarını çokgen olarak çiz"><t:Icon Data="{StaticResource I.Outline}" Size="16"/></ToggleButton>
                     <ToggleButton x:Name="ToolHole" Style="{StaticResource Toggle.Tool}" Width="32" Height="32" Margin="0,0,0,4" Tag="Hole" Click="OnTool" ToolTip="Delikler: montaj deliği, via"/>
                 </StackPanel>
@@ -199,8 +199,8 @@
                                 <WrapPanel>
                                     <Button Click="OnDrc" Margin="0,0,8,6" Style="{StaticResource Btn.Primary}">DRC çalıştır</Button>
                                     <CheckBox x:Name="RefillBeforeDrc" Style="{StaticResource Switch}" IsChecked="True" Content="Önce doldur" Margin="{StaticResource Gap.Row}" VerticalAlignment="Center"/>
-                                    <CheckBox x:Name="DfmCheck" Style="{StaticResource Switch}" IsChecked="False" Content="Üretim ve test (DFM/DFT)" Margin="14,0,0,6" VerticalAlignment="Center" ToolTip="DRC ile birlikte üretici ve dizgi hattının bakacağı şeyler: asit tuzakları, maske köprüleri, pedde via, kenara yakın SMD, fidüsyel, mezar taşı riski, serigrafi, delik çeşidi; test probunun erişebildiği hatlar"/>
-                                    <CheckBox x:Name="EnclosureSwitch" Style="{StaticResource Switch}" IsChecked="False" Content="Kutu" Margin="14,0,0,6" VerticalAlignment="Center" Checked="OnEnclosureSwitch" Unchecked="OnEnclosureSwitch" ToolTip="Kartın gireceği kutu: parçaların gövdeleri ve delikli uçlar duvarlara, tabana ve kapağa göre denetlenir"/>
+                                    <CheckBox x:Name="DfmCheck" Style="{StaticResource Switch}" IsChecked="False" Content="Üretim ve test (DFM/DFT)" Margin="14,0,0,6" VerticalAlignment="Center" ToolTip="Üretici"/>
+                                    <CheckBox x:Name="EnclosureSwitch" Style="{StaticResource Switch}" IsChecked="False" Content="Kutu" Margin="14,0,0,6" VerticalAlignment="Center" Checked="OnEnclosureSwitch" Unchecked="OnEnclosureSwitch" ToolTip="Kutu"/>
                                 </WrapPanel>
                                 <StackPanel x:Name="EnclosurePanel" Visibility="Collapsed" Margin="0,0,0,8"/>
                                 <TextBlock x:Name="DrcSummary" Style="{StaticResource Text.Body}" Margin="0,4,0,8"/>
@@ -216,8 +216,8 @@
                                     <Button Style="{StaticResource Btn.Icon}" Click="OnDrcNext" ToolTip="Sonraki işaret (F8)" Margin="0,0,8,0">
                                         <t:Icon Data="{StaticResource I.Chevron}" Size="12"/>
                                     </Button>
-                                    <ToggleButton x:Name="DrcRulesToggle" Style="{StaticResource Chip}" Click="OnDrcRules" VerticalAlignment="Center" ToolTip="Her kuralın önemi: hata, uyarı ya da denetlenmez (kartla kaydedilir)">Kural önemleri</ToggleButton>
-                                    <Button Style="{StaticResource Btn.Ghost}" Click="OnDrcReport" ToolTip="Son çalıştırmanın metin raporu: hatalar, uyarılar, istisnalar, denetlenmeyen kurallar">Raporu kaydet…</Button>
+                                    <ToggleButton x:Name="DrcRulesToggle" Style="{StaticResource Chip}" Click="OnDrcRules" VerticalAlignment="Center" ToolTip="Kural önemi">Kural önemleri</ToggleButton>
+                                    <Button Style="{StaticResource Btn.Ghost}" Click="OnDrcReport" ToolTip="Metin raporu">Raporu kaydet…</Button>
                                 </WrapPanel>
                             </StackPanel>
                             <Grid>

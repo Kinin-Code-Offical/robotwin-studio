@@ -19,7 +19,7 @@ namespace RobotWin.Studio.Analysis
     /// </summary>
     public sealed partial class RenderWindow
     {
-        private readonly CheckBox _camerasOn = new CheckBox { IsChecked = true, ToolTip = "Sensörler: kameraların görüntüsü, LiDAR taramaları, çizgi sensörlerinin lekeleri ve her sensörün bu andaki okuması" };
+        private readonly CheckBox _camerasOn = new CheckBox { IsChecked = true, ToolTip = "Sensörler" };
         private readonly StackPanel _cameraPanel = new StackPanel { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(8), IsHitTestVisible = false, Visibility = Visibility.Collapsed };   // shown with a result
         private IReadOnlyList<WorldSensing.CameraInfo>? _cameraInfo;
         private readonly Dictionary<string, Image> _cameraImages = new Dictionary<string, Image>();

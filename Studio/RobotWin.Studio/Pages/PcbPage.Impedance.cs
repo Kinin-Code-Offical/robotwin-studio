@@ -17,7 +17,7 @@ namespace RobotWin.Studio.Pages
         private void ClassImpedance(BoardDocument board, NetClass c, StackPanel body)
         {
             body.Children.Add(Row("Hedef empedans (Ω)", Number(c.Impedance, v => Edit(v > 0 ? $"{c.Name} hedef empedansı {Fmt(v)} Ω" : $"{c.Name} empedans hedefi kaldırıldı", () => c.Impedance = v), 0, 500, allowZero: true), 80,
-                tip: Shell.Lang.T("0: hedef yok. Verilirse DRC bu sınıfın her yolunu bulunduğu katmanda bu değere (±%10) göre denetler")));
+                tip: null));
             var inner = board.CopperLayers().FirstOrDefault(l => !PcbLayers.IsOuter(l));
             bool hasInner = board.CopperLayers().Count > 2;
             double outerZ = Impedance.OfTrack(board, CopperLayer.Top, c.TrackWidth).Z0;
@@ -42,14 +42,14 @@ namespace RobotWin.Studio.Pages
             {
                 body.Children.Add(Buttons(Button("Genişliği hedefe ayarla", (_, _) =>
                     Edit($"{c.Name} yol genişliği {outerW:0.###} mm ({c.Impedance:0} Ω)", () => c.TrackWidth = Math.Round(outerW, 3)),
-                    tip: "Sınıfın yol genişliğini dış katmanda hedef empedansı veren değere getirir; iç katmanlarda farklı genişlik gerekir")));
+                    tip: null)));
             }
         }
 
         private void PairImpedance(BoardDocument board, DiffPair pair, StackPanel body)
         {
             body.Children.Add(Row("Fark empedansı (Ω)", Number(pair.Impedance, v => Edit(v > 0 ? $"{pair} fark empedansı {Fmt(v)} Ω" : $"{pair} empedans hedefi kaldırıldı", () => pair.Impedance = v), 0, 500, allowZero: true), 80,
-                tip: Shell.Lang.T("0: hedef yok. USB 90 Ω, Ethernet ve LVDS 100 Ω, CAN 120 Ω")));
+                tip: null));
             double width = board.ClassFor(pair.Positive).TrackWidth;
             var lineZ = Impedance.OfTrack(board, CopperLayer.Top, width);
             double zd = Impedance.Differential(lineZ.Z0, pair.Gap, lineZ);
@@ -75,7 +75,7 @@ namespace RobotWin.Studio.Pages
 
             body.Children.Add(Buttons(Button("Aralığı hedefe ayarla", (_, _) =>
                 Edit($"{pair} aralığı {gap:0.###} mm ({pair.Impedance:0} Ω)", () => pair.Gap = Math.Round(gap, 3)),
-                tip: "Çiftin aralığını dış katmanda hedef fark empedansını veren değere getirir")));
+                tip: null)));
         }
     }
 }

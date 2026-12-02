@@ -20,7 +20,7 @@ namespace RobotWin.Studio.Analysis
     /// </summary>
     public sealed partial class RenderWindow
     {
-        private readonly Button _export = new Button { IsEnabled = false, ToolTip = "Resim ve video: bu kare (PNG), bütün kareler (PNG dizisi), hareketli GIF ya da MP4 video; görünümde açık olanlarla" };
+        private readonly Button _export = new Button { IsEnabled = false, ToolTip = "Resim ve video" };
 
         /// <summary>What the frames become.</summary>
         private enum FilmKind

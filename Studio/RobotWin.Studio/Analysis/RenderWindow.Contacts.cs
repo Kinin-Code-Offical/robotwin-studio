@@ -19,7 +19,7 @@ namespace RobotWin.Studio.Analysis
     /// </summary>
     public sealed partial class RenderWindow
     {
-        private readonly CheckBox _contactsOn = new CheckBox { IsChecked = false, ToolTip = "Temaslar: gövdelerin değdiği noktalar, kuvvetleriyle; kareler arasındaki en sert darbeler kırmızı halkayla" };
+        private readonly CheckBox _contactsOn = new CheckBox { IsChecked = false, ToolTip = "Temaslar" };
 
         /// <summary>The contacts' view on or off (snapshots, scripts).</summary>
         public void SetContacts(bool on) => _contactsOn.IsChecked = on;

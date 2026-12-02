@@ -44,7 +44,7 @@ The home page has:
 
 ## Your first robot: an interactive guide
 
-The first time you open the app a small quick-setup window asks for the language (English, Türkçe), the theme (dark, light), the interface size and whether to start the 5–10 minute guide. The theme and the size apply as you pick them; for a new language the app opens again and starts the guide there if you asked for it. All of them can be changed later in **Settings**. You can open it again with the **Your first robot** button on the **Start** page or with **Help → Your first robot: interactive guide (5–10 min)**.
+The first time you open the app a small quick-setup window asks for the language (English, Türkçe), the theme (dark, light), the interface size and whether to start the 5–10 minute guide. The theme and the size apply as you pick them; for a new language the app opens again and starts the guide there if you asked for it. All of them can be changed later in **Settings**. The guide is offered only on this first start (**Skip** passes it); later **Help → First robot guide** starts it again at any time.
 
 The guide stays in the bottom right corner as a small card. At each step it says what to press and draws an orange outline around that control. It notices by itself when you have done the step and moves on. The card's button (for example **Open servo arm** or **Upload and run**) does the step for you; **Skip this step** moves on.
 

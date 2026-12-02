@@ -158,7 +158,7 @@ namespace RobotWin.Studio
         {
             StartupTrace.Mark("Ana pencere", 0.3);
             InitializeComponent();
-            LogoImage.Source = Logo.Render(64);   // [logo] the boxed mark, as the app icon: the same in every theme (K36)
+            LogoImage.Data = Logo.Shape;   // [logo] bare, in the text colour of the theme
             Icon = Logo.Render(64);
             InitNotices();   // [ui-bildirim] MainWindow.Notices.cs
 

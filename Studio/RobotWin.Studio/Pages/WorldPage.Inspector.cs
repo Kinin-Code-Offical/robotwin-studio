@@ -323,7 +323,7 @@ namespace RobotWin.Studio.Pages
             Inspector.Children.Add(more);
 
             Inspector.Children.Add(Caption("Denemek için ortam"));
-            var env = new ComboBox { ToolTip = "Robot, montajıyla birlikte bu ortamın başlangıç noktasına taşınır" };
+            var env = new ComboBox { ToolTip = null };
             foreach (var (key, name) in new[] { ("", "Atölye (düz masa)"), ("empty", "Boş zemin"), ("oval", "Oval çizgi pisti"), ("eight", "Sekiz çizgi pisti"), ("obstacles", "Engelli alan"), ("ramps", "Rampalı alan") })
                 env.Items.Add(new ComboBoxItem { Content = name, Tag = key });
             env.SelectedIndex = -1;
@@ -762,7 +762,7 @@ namespace RobotWin.Studio.Pages
                 // [baglantilar] a click on the row shows the joint in the scene (again: hides it)
                 grid.Background = Brushes.Transparent;
                 grid.Cursor = Cursors.Hand;
-                grid.ToolTip = Shell.Lang.T("Tıklayın: bağlantı sahnede vurgulanır (noktası, ekseni ve öteki parça)");
+                grid.ToolTip = null;
                 grid.MouseLeftButtonUp += (_, _) =>   // the remove button handles its own click
                 {
                     Scene.HighlightJoint(Scene.HighlightedJoint == joint.Id ? null : joint.Id);

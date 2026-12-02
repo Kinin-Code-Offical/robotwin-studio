@@ -32,14 +32,14 @@ namespace RobotWin.Studio.Pages
             _dockAc = new RadioButton
             {
                 Style = (Style)FindResource("Chip"), Content = "Frekans cevabı", GroupName = "schdock", Margin = new Thickness(4, 0, 0, 0),
-                ToolTip = "AC analizi: bir kaynaktan bir ağa küçük işaret kazancı ve faz (Bode çizimi)"
+                ToolTip = "AC analizi"
             };
             tabs.Children.Insert(tabs.Children.IndexOf(DockMc) + 1, _dockAc);
             _acPane = new Grid { Visibility = Visibility.Collapsed };
             _acPane.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(250) });
             _acPane.ColumnDefinitions.Add(new ColumnDefinition());
             var left = new StackPanel { Margin = new Thickness(14, 8, 10, 10) };
-            _acSource = new ComboBox { Margin = new Thickness(0, 0, 0, 6), ToolTip = "Uyarılan gerilim kaynağı (1 V küçük işaret); öteki kaynaklar dinlenir" };
+            _acSource = new ComboBox { Margin = new Thickness(0, 0, 0, 6), ToolTip = null };
             _acOut = new ComboBox { Margin = new Thickness(0, 0, 0, 6), ToolTip = "Kazancı ölçülen ağ" };
             _acRef = new ComboBox { Margin = new Thickness(0, 0, 0, 6), ToolTip = "Çıkışın referansı (öntanımlı toprak)" };
             _acFrom = new TextBox { Text = "10", Width = 80 };

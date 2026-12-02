@@ -79,7 +79,7 @@ namespace RobotWin.Studio.Shell
             }
 
             var keys = named.Select(KeyOf).Distinct().ToList();
-            var edit = Mine(new MenuItem { Header = Lang.T("Menüyü düzenle…"), ToolTip = Lang.T("Bu menüde en üste sabitlenecekleri ve gizlenecekleri seçin") });
+            var edit = Mine(new MenuItem { Header = Lang.T("Menüyü düzenle…"), ToolTip = null });
             edit.Click += (_, _) => Edit(keys);
             arranged.Add(Mine(new Separator()));
             arranged.Add(edit);

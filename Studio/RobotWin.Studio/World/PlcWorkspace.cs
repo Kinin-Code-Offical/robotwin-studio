@@ -232,9 +232,9 @@ namespace RobotWin.Studio.World
                 if (e.ButtonState == MouseButtonState.Pressed && e.OriginalSource is not Control) DragMove();
             };
             var buttons = new StackPanel { Orientation = Orientation.Horizontal };
-            var save = new Button { Content = Lang.T("Kaydet ve PLC'ye yükle"), Style = R<Style>("Btn.Primary"), Margin = new Thickness(0, 0, 8, 0), ToolTip = Lang.T("Dünya çalışıyorsa program PLC'ye de yüklenir ve soğuk başlar (Ctrl+S)") };
+            var save = new Button { Content = Lang.T("Kaydet ve PLC'ye yükle"), Style = R<Style>("Btn.Primary"), Margin = new Thickness(0, 0, 8, 0), ToolTip = Lang.T("Kaydet ve yükle (Ctrl+S)") };
             save.Click += (_, _) => Save();
-            var restart = new Button { Content = Lang.T("Yeniden başlat"), Style = R<Style>("Btn.Ghost"), Margin = new Thickness(0, 0, 8, 0), ToolTip = Lang.T("Hatadan sonra PLC'yi STOP'tan RUN'a alır (değişkenler baştan)") };
+            var restart = new Button { Content = Lang.T("Yeniden başlat"), Style = R<Style>("Btn.Ghost"), Margin = new Thickness(0, 0, 8, 0), ToolTip = null };
             restart.Click += (_, _) => _restart();
             var close = new Button { Content = Lang.T("Kapat"), Style = R<Style>("Btn.Ghost"), MinWidth = 90, IsCancel = true };
             close.Click += (_, _) => Close();

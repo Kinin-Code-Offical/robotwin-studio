@@ -72,7 +72,7 @@ namespace RobotWin.Studio.Pages
                 Content = "Bağlı parçalar çarpışsın",
                 IsChecked = j.CollideConnected,
                 Margin = new Thickness(0, 6, 0, 0),
-                ToolTip = "Eklemin bağladığı iki parça birbirine çarpar: kapak kasasında durur, kolun parçaları birbirine değer. Parçaların pimde boşluğu olmalı; kapalıyken iki eklem içindeki parçalar birbirinin içinden geçer."
+                ToolTip = null
             };
             collide.Click += (_, _) => Edit(collide.IsChecked == true ? "Bağlı parçalar çarpışıyor" : "Bağlı parçalar çarpışmıyor", () => j.CollideConnected = collide.IsChecked == true);
             box.Children.Add(collide);

@@ -128,12 +128,12 @@ namespace RobotWin.Studio.Pages
             if (_pending == null)
             {
                 SyncButton.ClearValue(StyleProperty);
-                SyncButton.ToolTip = "Şematikteki değişiklikleri karta aktar (yerleşim korunur)";
+                SyncButton.ToolTip = "Şematikten güncelle";
                 return;
             }
 
             SyncButton.Style = (Style)FindResource("Btn.Primary");
-            SyncButton.ToolTip = "Kart şemanın gerisinde. Güncellemek:\n" + string.Join("\n", _pending.Lines(done: false));
+            SyncButton.ToolTip = "Kart şemanın gerisinde\n" + string.Join("\n", _pending.Lines(done: false));
         }
 
         /// <summary>Used by --snapshot: auto-routes the example and puts the editor in a representative state.</summary>

@@ -24,7 +24,7 @@ namespace RobotWin.Studio.Analysis
     public sealed partial class RenderWindow
     {
         private readonly Dictionary<RenderReportKind, CheckBox> _reportBoxes = new Dictionary<RenderReportKind, CheckBox>();
-        private readonly CheckBox _trails = new CheckBox { IsChecked = true, ToolTip = "Hareket izleri: her gövdenin yolu, hızına göre renkli" };
+        private readonly CheckBox _trails = new CheckBox { IsChecked = true, ToolTip = "Hareket izleri" };
         private readonly List<TabItem> _reportTabs = new List<TabItem>();
         private List<(string Id, Vec3[] Points, float[] Speeds)>? _trailCache;
         private double _trailSpeedMax = 1;

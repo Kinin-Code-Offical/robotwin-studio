@@ -60,7 +60,7 @@ namespace RobotWin.Studio.Updates
             var later = new Button { Content = "Daha sonra", Style = R<Style>("Btn.Ghost"), Padding = new Thickness(10, 6, 10, 6) };
             later.Click += (_, _) => um.Dismiss();
             buttons.Children.Add(later);
-            var skip = new Button { Content = "Bu sürümü atla", Style = R<Style>("Btn.Ghost"), Padding = new Thickness(10, 6, 10, 6), ToolTip = "Bu sürüm bir daha önerilmez; daha yenisi çıkınca yine haber verilir." };
+            var skip = new Button { Content = "Bu sürümü atla", Style = R<Style>("Btn.Ghost"), Padding = new Thickness(10, 6, 10, 6), ToolTip = null };
             skip.Click += (_, _) => um.Skip(r);
             buttons.Children.Add(skip);
             sp.Children.Add(buttons);

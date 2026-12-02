@@ -22,12 +22,12 @@ namespace RobotWin.Studio.Analysis
     /// </summary>
     public sealed partial class RenderWindow
     {
-        private readonly CheckBox _streamlines = new CheckBox { IsChecked = false, ToolTip = "Akım çizgileri: sıvının ve havanın o anki akışından geçen çizgiler, hızla renklenmiş (mavi yavaş, kırmızı hızlı)" };
-        private readonly CheckBox _section = new CheckBox { IsChecked = false, ToolTip = "Kesit: akışın içinden geçen bir düzlemde hız haritası (yalnız akışkanın içi renkli); düzlemi ve yerini görünümün altındaki kart seçer" };
+        private readonly CheckBox _streamlines = new CheckBox { IsChecked = false, ToolTip = "Akım çizgileri" };
+        private readonly CheckBox _section = new CheckBox { IsChecked = false, ToolTip = "Kesit" };
         // [r-kesit] which plane through the 3D flow and where: along the flow (vertical), across it, level, or all three
         private readonly ComboBox _sectionPlane = new ComboBox { MinWidth = 150, ToolTip = "Kesitin düzlemi" };
-        private readonly ComboBox _sectionWhat = new ComboBox { MinWidth = 110, ToolTip = "Kesitte ne gösterilsin: akışın hızı, basıncı ya da girdabı; parçaların sıcaklığı, gerilmesi ya da buharın yoğunluğu" };   // [d3-9] [r-esdeger]
-        private readonly Slider _sectionAt = new Slider { Minimum = 0, Maximum = 100, Value = 50, Width = 150, VerticalAlignment = VerticalAlignment.Center, ToolTip = "Kesitin yeri: akış kutusunun bir yanından öbür yanına (%)" };
+        private readonly ComboBox _sectionWhat = new ComboBox { MinWidth = 110, ToolTip = null };   // [d3-9] [r-esdeger]
+        private readonly Slider _sectionAt = new Slider { Minimum = 0, Maximum = 100, Value = 50, Width = 150, VerticalAlignment = VerticalAlignment.Center, ToolTip = null };
         private readonly Border _sectionCard = new Border { Visibility = Visibility.Collapsed, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(8, 8, 8, 30), Padding = new Thickness(8, 6, 8, 6) };
         private readonly Dictionary<(int Frame, bool Lines, bool Cut, int Plane, int At, int What), (Model3DGroup Model, string Legend)> _flowCache = new Dictionary<(int, bool, bool, int, int, int), (Model3DGroup, string)>();
 

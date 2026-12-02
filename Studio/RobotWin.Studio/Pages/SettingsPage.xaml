@@ -13,7 +13,7 @@
             <TextBlock DockPanel.Dock="Top" Text="Ayarlar" Style="{StaticResource Text.Title}" Margin="8,0,0,14"/>
             <!-- [settings] search across every category -->
             <TextBox x:Name="SearchBox" DockPanel.Dock="Top" Tag="Ayarlarda ara" Margin="0,0,0,14" TextChanged="OnSearch"
-                     ToolTip="Bir ayarın adını ya da açıklamasını yazın: bütün kategorilerde arar"/>
+                     ToolTip="Ayar ara"/>
             <Button DockPanel.Dock="Bottom" Content="Varsayılanlara dön" Style="{StaticResource Btn.Ghost}" HorizontalAlignment="Left" Click="OnReset" Margin="0,12,0,0"/>
             <ScrollViewer VerticalScrollBarVisibility="Auto">
                 <StackPanel x:Name="SectionNav"/>
@@ -48,7 +48,7 @@
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition/>
                         </Grid.ColumnDefinitions>
-                        <Image x:Name="AboutLogo" Width="72" Height="72" Margin="0,0,18,0" VerticalAlignment="Top"/>
+                        <Path x:Name="AboutLogo" Width="72" Height="72" Margin="0,0,18,0" VerticalAlignment="Top" Stretch="Uniform" Fill="{DynamicResource B.Text}"/>
                         <StackPanel Grid.Column="1">
                             <TextBlock Text="RobotWin Studio" Style="{StaticResource Text.Subtitle}"/>
                             <TextBlock x:Name="AboutText" Style="{StaticResource Text.Body}" Margin="0,6,0,12" TextWrapping="Wrap"/>

@@ -302,7 +302,7 @@ namespace RobotWin.Studio.Pages
             foreach (var o in host.Overlays)
             {
                 var overlay = o;
-                var box = new CheckBox { Content = Lang.T(o.Title), IsChecked = o.Shown, Margin = new Thickness(0, 2, 0, 2), ToolTip = Lang.T("Görünümün üstündeki panel: ≡ ile sürüklenir, sağ tıkla düzeni seçilir") };
+                var box = new CheckBox { Content = Lang.T(o.Title), IsChecked = o.Shown, Margin = new Thickness(0, 2, 0, 2), ToolTip = null };
                 box.Click += (_, _) =>
                 {
                     overlay.Shown = box.IsChecked == true;

@@ -27,8 +27,8 @@ namespace RobotWin.Studio.Analysis
     {
         private const int FieldTemperature = 3, FieldStress = 4, FieldVapour = 5;
 
-        private readonly CheckBox _iso = new CheckBox { IsChecked = false, VerticalAlignment = VerticalAlignment.Center, ToolTip = "Eş değer yüzeyi: alanın seçilen değeri kestiği yüzey (sıcaklık, gerilme ya da buhar yoğunluğu)" };
-        private readonly Slider _isoAt = new Slider { Minimum = 0, Maximum = 100, Value = 50, Width = 120, VerticalAlignment = VerticalAlignment.Center, ToolTip = "Eş değer yüzeyinin değeri: ölçeğin altından üstüne (%)" };
+        private readonly CheckBox _iso = new CheckBox { IsChecked = false, VerticalAlignment = VerticalAlignment.Center, ToolTip = "Eş değer yüzeyi" };
+        private readonly Slider _isoAt = new Slider { Minimum = 0, Maximum = 100, Value = 50, Width = 120, VerticalAlignment = VerticalAlignment.Center, ToolTip = null };
         private readonly Dictionary<(int Frame, int What, int Plane, int At, bool Iso, int IsoAt, bool Cut), (Model3DGroup Model, string Legend)> _fieldCache =
             new Dictionary<(int, int, int, int, bool, int, bool), (Model3DGroup, string)>();
 
@@ -37,7 +37,7 @@ namespace RobotWin.Studio.Analysis
         private readonly Dictionary<StressResult, TetIndex> _tetIndex = new Dictionary<StressResult, TetIndex>();
 
         // [r-isi-2] the meshes the fields are solved on: a solved part's finite elements, a heat field's cells, the air's lattice
-        private readonly CheckBox _meshEdges = new CheckBox { IsChecked = false, ToolTip = "Ağ kenarları: gerilmesi çözülen parçaların sonlu eleman ağı, parçanın içindeki ısı alanının hücreleri ve kesitte havanın kafes hücreleri" };
+        private readonly CheckBox _meshEdges = new CheckBox { IsChecked = false, ToolTip = "Ağ kenarları" };
 
         /// <summary>The mesh edges on or off (snapshots, scripts).</summary>
         public void SetMeshEdges(bool on) => _meshEdges.IsChecked = on;

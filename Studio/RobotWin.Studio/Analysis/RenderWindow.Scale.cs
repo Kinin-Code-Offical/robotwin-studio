@@ -18,9 +18,9 @@ namespace RobotWin.Studio.Analysis
         /// <summary>The scale's choice "this frame's highest" (after the run's, the yield, the fixed range).</summary>
         private const int ScaleFrame = 3;
 
-        private readonly CheckBox _logScale = new CheckBox { Content = "Logaritmik", Foreground = Brushes.White, Margin = new Thickness(0, 6, 0, 0), ToolTip = "Ölçek onlu adımlarla: on kat küçük değerler de renk alır (en alt, en üstün on binde biri)" };
+        private readonly CheckBox _logScale = new CheckBox { Content = "Logaritmik", Foreground = Brushes.White, Margin = new Thickness(0, 6, 0, 0), ToolTip = "Log ölçek" };
         private readonly StackPanel _thresholdRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 0) };
-        private readonly TextBox _threshold = new TextBox { Width = 60, ToolTip = "Eşik: altındaki değerler gri (boş: eşik yok)" };
+        private readonly TextBox _threshold = new TextBox { Width = 60, ToolTip = "Eşik" };
         private readonly TextBlock _thresholdUnit = new TextBlock { Foreground = Brushes.White, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 0, 0) };
         private static readonly Color Neutral = Color.FromRgb(0x5A, 0x5A, 0x60);
         private static readonly ImageBrush HeatPlain = MakeScaleBrush(false), HeatGrey = MakeScaleBrush(true);

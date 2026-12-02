@@ -83,7 +83,7 @@ namespace RobotWin.Studio.Pages
                     IsChecked = c.Reverse,
                     Style = (Style)FindResource("Switch"),
                     Margin = new Thickness(0, 2, 0, 6),
-                    ToolTip = "Çapraz kayış, araya giren bir ara dişli ya da sol vida: öteki taraf ters yöne döner ya da kayar."
+                    ToolTip = null
                 };
                 reverse.Click += (_, _) =>
                 {
@@ -122,7 +122,7 @@ namespace RobotWin.Studio.Pages
             var menu = new MenuItem
             {
                 Header = "Dişli, kayış, vidalı mil, kam",
-                ToolTip = "Bu parçanın eklemini başka bir eklemle dişli, kayış, vidalı mil ya da kamla bağlayın: biri döndükçe öteki oranınca (kamda profilince) döner ya da kayar, yük iki yana da geçer."
+                ToolTip = null
             };
             foreach (var mine in own)
             {

@@ -183,7 +183,7 @@ namespace RobotWin.Studio.Pages
                     double d = Distance(o, host);
                     var sp = new StackPanel { Margin = new Thickness(0, 4, 0, 8) };
                     var label = new TextBlock { Text = $"ESP32'ye uzaklık: {d:0.00} m", Foreground = (Brush)FindResource("B.TextSecondary") };
-                    var slider = new Slider { Minimum = Math.Log10(0.2), Maximum = Math.Log10(200), Value = Math.Log10(Math.Max(0.2, d)), IsEnabled = running, ToolTip = "Simülasyon sırasında kumandayı ESP32'den uzaklaştırın: RSSI düşer, menzil dışında ≈2 s sonra bağlantı kopar." };
+                    var slider = new Slider { Minimum = Math.Log10(0.2), Maximum = Math.Log10(200), Value = Math.Log10(Math.Max(0.2, d)), IsEnabled = running, ToolTip = null };
                     slider.ValueChanged += (_, _) =>
                     {
                         double want = Math.Pow(10, slider.Value);
@@ -375,7 +375,7 @@ namespace RobotWin.Studio.Pages
             _lastRf = DateTime.Now;
             RfTable.Children.Clear();
             var bar = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 6) };
-            var env = new ComboBox { Width = 230, Margin = new Thickness(0, 0, 8, 0), ToolTip = "2.4 GHz yol kaybı üssü (log-mesafe modeli, 1 m'ye kadar serbest uzay)" };
+            var env = new ComboBox { Width = 230, Margin = new Thickness(0, 0, 8, 0), ToolTip = null };
             foreach (var (name, n) in new[] { ("Açık alan (n = 2.0)", 2.0), ("Ev içi (n = 2.7)", 2.7), ("Ofis (n = 3.0)", 3.0), ("Yoğun engelli (n = 3.5)", 3.5) })
             {
                 env.Items.Add(new ComboBoxItem { Content = name, Tag = n, IsSelected = Math.Abs(n - _pathLossExponent) < 1e-6 });

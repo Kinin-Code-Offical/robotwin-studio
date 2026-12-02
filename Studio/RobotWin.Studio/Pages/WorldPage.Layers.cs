@@ -32,7 +32,7 @@ namespace RobotWin.Studio.Pages
             List<WorldObject> Targets() => SelectionIds().Select(world.Find).Where(x => x != null).Cast<WorldObject>().DefaultIfEmpty(o).ToList();
 
             // ---- tag
-            var tags = new ComboBox { Margin = new Thickness(10, 0, 0, 4), ToolTip = Lang.T("Etiket: parçanın ne olduğunu betiklere ve aramalara söyleyen bir sözcük (engel, hedef …)") };
+            var tags = new ComboBox { Margin = new Thickness(10, 0, 0, 4), ToolTip = Lang.T("Etiket") };
             tags.Items.Add(new ComboBoxItem { Content = Lang.T("Etiketsiz"), Tag = string.Empty });
             foreach (var t in WorldLayers.Tags(world)) tags.Items.Add(new ComboBoxItem { Content = t, Tag = t });
             tags.Items.Add(new Separator());
@@ -62,7 +62,7 @@ namespace RobotWin.Studio.Pages
             };
 
             // ---- layer
-            var layers = new ComboBox { Margin = new Thickness(10, 0, 0, 0), ToolTip = Lang.T("Katman: çarpışmalar için grup; çarpışma matrisi hangi katmanların birbirinin içinden geçtiğini söyler") };
+            var layers = new ComboBox { Margin = new Thickness(10, 0, 0, 0), ToolTip = Lang.T("Katman") };
             foreach (int l in WorldLayers.Used(world))
                 layers.Items.Add(new ComboBoxItem { Content = Lang.T(WorldLayers.NameOf(world, l)), Tag = l, ToolTip = Lang.T("Katman") + " " + l });
             layers.Items.Add(new Separator());

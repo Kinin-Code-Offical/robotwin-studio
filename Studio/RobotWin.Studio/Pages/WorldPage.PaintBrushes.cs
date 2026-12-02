@@ -29,7 +29,7 @@ namespace RobotWin.Studio.Pages
             var on = new CheckBox
             {
                 Content = Lang.T("Sıvı fırçası: kabı tıkla ya da yüzeye sürükle"), IsChecked = Scene.LiquidBrushOn, Style = (Style)FindResource("Switch"), Margin = new Thickness(0, 4, 0, 6),
-                ToolTip = Lang.T("Bir bardağa ya da kâseye tıklamak onu seçilen sıvıyla doldurur; zemine ya da bir parçanın üstüne sürüklemek oraya bir sıvı tabakası serer, gerçekte olduğu gibi yayılır. Sağ tuş ya da Esc fırçayı bırakır."),
+                ToolTip = null,
             };
             on.Click += (_, _) =>
             {
@@ -46,7 +46,7 @@ namespace RobotWin.Studio.Pages
             Palette.Children.Add(Labeled("Sıvı", kind));
             var mode = new Theme.Segmented(new[] { ("fill", Lang.T("Doldur")), ("source", Lang.T("Musluk")) }, _liquidMode)
             {
-                Margin = new Thickness(0, 0, 0, 6), ToolTip = Lang.T("Doldur: kabı doldurur ya da tabaka serer · Musluk: tıklanan yerin ya da kabın üstüne akan bir kaynak koyar"),
+                Margin = new Thickness(0, 0, 0, 6), ToolTip = Lang.T("Doldur"),
             };
             mode.Changed += v =>
             {
@@ -73,7 +73,7 @@ namespace RobotWin.Studio.Pages
             var on = new CheckBox
             {
                 Content = Lang.T("Isı fırçası: nesnelere başlangıç sıcaklığı boya"), IsChecked = Scene.HeatBrushOn, Style = (Style)FindResource("Switch"), Margin = new Thickness(0, 4, 0, 6),
-                ToolTip = Lang.T("Sol tuşla sürükleyin: dairenin altından geçen nesneler dünya başlarken bu sıcaklıkta olur (ısıl testler için); Ctrl ile oda sıcaklığına döner. [ ] ya da Shift+teker daireyi büyütür, Esc fırçayı bırakır."),
+                ToolTip = null,
             };
             on.Click += (_, _) =>
             {
@@ -84,7 +84,7 @@ namespace RobotWin.Studio.Pages
             var mode = new Theme.Segmented(new[] { ("start", Lang.T("Sıcaklık")), ("power", Lang.T("Kaynak")), ("hold", Lang.T("Termostat")) }, _heatMode)
             {
                 Margin = new Thickness(0, 0, 0, 6),
-                ToolTip = Lang.T("Sıcaklık: nesne dünya başlarken bu sıcaklıktadır · Kaynak: gövdesine sürekli bu kadar watt girer · Termostat: onu bu sıcaklıkta tutar"),
+                ToolTip = Lang.T("Sıcaklık"),
             };
             mode.Changed += v =>
             {

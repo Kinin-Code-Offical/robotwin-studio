@@ -36,7 +36,7 @@ namespace RobotWin.Studio.Analysis
         private readonly TextBox _closedLoop = new TextBox { Width = 70, Text = "" };
         private readonly TextBox _setpoint = new TextBox { Width = 70, Text = "" };
         private readonly ComboBox _loop = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(0, 0, 0, 8) };
-        private readonly CheckBox _reverse = new CheckBox { Content = "İki yönlü sürücü (−255…255)", Margin = new Thickness(0, 4, 0, 8), ToolTip = "H köprüsü motoru geri de sürebiliyorsa: fren için negatif PWM kullanılır" };
+        private readonly CheckBox _reverse = new CheckBox { Content = "İki yönlü sürücü (−255…255)", Margin = new Thickness(0, 4, 0, 8), ToolTip = null };
         private readonly Button _runStep = new Button { Content = "Adım testini çalıştır", Padding = new Thickness(12, 6, 12, 6), Margin = new Thickness(0, 4, 0, 8) };
         private readonly TextBlock _model = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) };
         private readonly ListBox _rules = new ListBox { Height = 210, Margin = new Thickness(0, 4, 0, 8) };

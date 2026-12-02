@@ -74,7 +74,7 @@ namespace RobotWin.Studio.Pages
             }), -10000, 10000, "0.##"));
             bool hold = o.Parameters.ContainsKey("heat.hold");
             var thermostat = new CheckBox { Content = Lang.T("Termostat: bu sıcaklıkta tut"), IsChecked = hold, Style = (Style)FindResource("Switch"), Margin = new Thickness(0, 2, 0, 6),
-                ToolTip = Lang.T("Parçayı yazılan sıcaklıkta tutmak için gereken ısıyı verir ya da alır; ısı kaynağı da yazılıysa onun wattı her iki yönde sınırdır") };
+                ToolTip = null };
             thermostat.Click += (_, _) => Edit(thermostat.IsChecked == true ? "Termostat açıldı" : "Termostat kapandı", () =>
             {
                 if (thermostat.IsChecked == true) o.Parameters["heat.hold"] = InvText(ParamOr(o, "temperature", ambient + 25));
@@ -113,7 +113,7 @@ namespace RobotWin.Studio.Pages
             _sourceId = null;
             bool tap = o.Parameters.ContainsKey("liquid.flow");
             var on = new CheckBox { Content = Lang.T("Musluk: sıvı akıtan kaynak"), IsChecked = tap, Style = (Style)FindResource("Switch"), Margin = new Thickness(0, 4, 0, 6),
-                ToolTip = Lang.T("Çalışırken seçilen yüzünden bu debiyle sıvı akar: musluk, hortum, sızıntı") };
+                ToolTip = null };
             on.Click += (_, _) => Edit(on.IsChecked == true ? "Musluk açıldı" : "Musluk kapandı", () =>
             {
                 if (on.IsChecked == true)

@@ -46,7 +46,7 @@ namespace RobotWin.Studio.Modeling
             _label.Cursor = Cursors.SizeWE;
             _label.Background = Brushes.Transparent;
             _label.TextTrimming = TextTrimming.CharacterEllipsis;
-            _label.ToolTip = "Sürükleyerek değiştirin (Shift ince, Ctrl tam adım) veya değer yazın";
+            _label.ToolTip = null;
             _box.FontFamily = (FontFamily)Application.Current.FindResource("F.Mono");
             _box.FontSize = 12;
             _box.Padding = new Thickness(6, 2, 6, 2);

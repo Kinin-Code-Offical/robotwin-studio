@@ -31,7 +31,7 @@ namespace RobotWin.Studio.Pages
             _logSwitch = new CheckBox
             {
                 Content = "Sensör verisini kaydet (CSV, etiketli)", Style = (Style)FindResource("Switch"), VerticalAlignment = VerticalAlignment.Center,
-                ToolTip = "Çalışma boyunca her sensörün ölçümü, simülasyonun bildiği gerçek değer ve o andaki arıza senaryosu (etiket) bir CSV tablosuna yazılır"
+                ToolTip = null
             };
             _logSwitch.Click += (_, _) =>
             {
@@ -46,7 +46,7 @@ namespace RobotWin.Studio.Pages
             _fusionSwitch = new CheckBox
             {
                 Content = "Duruş füzyonu karşılaştırması", Style = (Style)FindResource("Switch"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(16, 0, 0, 0),
-                ToolTip = "IMU'nun (ve aynı gövdedeki pusulanın) ölçümleri yalnız jiroskop, tümleyen, Mahony ve Madgwick filtrelerinden geçer; her birinin eğim ve yön hatası simülasyonun bildiği gerçek duruşa göre IMU kartında görünür"
+                ToolTip = null
             };
             _fusionSwitch.Click += (_, _) =>
             {

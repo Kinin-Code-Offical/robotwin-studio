@@ -55,7 +55,7 @@ namespace RobotWin.Studio.Pages
                 UpdateVehicleLive();
             }, "Tahmini konumu gerçek konuma getirir ve iki yolu siler"));
             Inspector.Children.Add(row);
-            var paths = new CheckBox { Content = "Yolları sahnede göster", IsChecked = _showPaths, Style = (Style)FindResource("Switch"), Margin = new Thickness(0, 2, 0, 6), ToolTip = "Turuncu: tekerlek enkoderlerinden tahmin edilen yol (odometri). Yeşil: şasinin gerçekte gittiği yol." };
+            var paths = new CheckBox { Content = "Yolları sahnede göster", IsChecked = _showPaths, Style = (Style)FindResource("Switch"), Margin = new Thickness(0, 2, 0, 6), ToolTip = "Turuncu" };
             paths.Click += (_, _) =>
             {
                 _showPaths = paths.IsChecked == true;

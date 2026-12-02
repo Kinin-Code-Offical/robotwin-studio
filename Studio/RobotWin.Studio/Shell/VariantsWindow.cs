@@ -67,7 +67,7 @@ namespace RobotWin.Studio.Shell
                 IsChecked = true,
                 VerticalAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(12, 0, 0, 0),
-                ToolTip = "Uno / Nano'ların derlenmiş kodu ve ESP32'lerin çizimi her alternatifte çalışır (ESP32 çizimleri önce derlenir)"
+                ToolTip = null
             };
             row.Children.Add(_withCode);
             _compareButton = new Button { Content = "Karşılaştır", Style = R<Style>("Btn.Ghost"), MinWidth = 110, Margin = new Thickness(8, 0, 0, 0) };

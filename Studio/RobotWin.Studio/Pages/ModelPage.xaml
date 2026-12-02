@@ -46,11 +46,11 @@
             <Grid Margin="10,0">
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                     <Button Style="{StaticResource Btn.Icon}" ToolTip="Yeni model (Ctrl+N)" Click="OnNew"><t:Icon Data="{StaticResource M.Box}" Size="16"/></Button>
-                    <Button Style="{StaticResource Btn.Icon}" ToolTip="Aç: .rwmodel veya STL/OBJ/PLY (Ctrl+O)" Click="OnOpen"><t:Icon Data="{StaticResource I.Folder}" Size="16"/></Button>
+                    <Button Style="{StaticResource Btn.Icon}" ToolTip="Aç (Ctrl+O)" Click="OnOpen"><t:Icon Data="{StaticResource I.Folder}" Size="16"/></Button>
                     <Button Style="{StaticResource Btn.Icon}" ToolTip="Kaydet (Ctrl+S, farklı kaydet Ctrl+Shift+S)" Click="OnSave"><t:Icon Data="{StaticResource I.Save}" Size="16"/></Button>
                     <Border Width="1" Height="16" Background="{DynamicResource B.Border}" Margin="8,0"/>
                     <Button Style="{StaticResource Btn.Icon}" ToolTip="İçe aktar: STL / OBJ / PLY" Click="OnImport"><t:Icon Data="{StaticResource I.Import}" Size="16"/></Button>
-                    <Button Style="{StaticResource Btn.Icon}" ToolTip="Dışa aktar: STL / OBJ / PLY (seçim ya da tüm model)" Click="OnExport"><t:Icon Data="{StaticResource I.Export}" Size="16"/></Button>
+                    <Button Style="{StaticResource Btn.Icon}" ToolTip="Dışa aktar" Click="OnExport"><t:Icon Data="{StaticResource I.Export}" Size="16"/></Button>
                     <Border Width="1" Height="16" Background="{DynamicResource B.Border}" Margin="8,0"/>
                     <Button x:Name="UndoButton" Style="{StaticResource Btn.Icon}" ToolTip="Geri al (Ctrl+Z)" Click="OnUndo"><t:Icon Data="{StaticResource I.Undo}" Size="16"/></Button>
                     <Button x:Name="RedoButton" Style="{StaticResource Btn.Icon}" ToolTip="Yinele (Ctrl+Y · Ctrl+Shift+Z)" Click="OnRedo"><t:Icon Data="{StaticResource I.Redo}" Size="16"/></Button>
@@ -59,7 +59,7 @@
                     <Border Background="{DynamicResource B.Surface}" CornerRadius="6" Padding="2" VerticalAlignment="Center">
                         <StackPanel Orientation="Horizontal">
                             <RadioButton x:Name="ModeObject" Style="{StaticResource Toggle.Tool}" GroupName="mode" IsChecked="True" Click="OnModeObject" ToolTip="Nesne modu (Tab)"><t:Icon Data="{StaticResource I.Cube}" Size="16"/></RadioButton>
-                            <RadioButton x:Name="ModeEdit" Style="{StaticResource Toggle.Tool}" GroupName="mode" Click="OnModeEdit" ToolTip="Düzenleme modu: nokta / kenar / yüz (Tab)"><t:Icon Data="{StaticResource M.Edit}" Size="16"/></RadioButton>
+                            <RadioButton x:Name="ModeEdit" Style="{StaticResource Toggle.Tool}" GroupName="mode" Click="OnModeEdit" ToolTip="Düzenleme modu (Tab)"><t:Icon Data="{StaticResource M.Edit}" Size="16"/></RadioButton>
                         </StackPanel>
                     </Border>
                     <Border x:Name="ElementBar" Background="{DynamicResource B.Surface}" CornerRadius="6" Padding="2" Margin="6,0,0,0" VerticalAlignment="Center" Visibility="Collapsed">
@@ -70,9 +70,9 @@
                         </StackPanel>
                     </Border>
                     <Border Width="1" Height="16" Background="{DynamicResource B.Border}" Margin="8,0"/>
-                    <Button Style="{StaticResource Btn.Icon}" Click="OnAddMenu" ToolTip="Ekle: şekiller, profilden katılar, robot parçaları, referans geometri (Shift+A)"><t:Icon Data="{StaticResource I.Plus}" Size="16"/></Button>
-                    <Button Style="{StaticResource Btn.Icon}" ToolTip="Birleşim (Boolean ∪): seçili araçları etkin nesneyle birleştir" Click="OnUnion"><t:Icon Data="{StaticResource M.Union}" Size="16"/></Button>
-                    <Button Style="{StaticResource Btn.Icon}" ToolTip="Fark (Boolean −): seçili araçları etkin nesneden çıkar (delik, cep)" Click="OnDifference"><t:Icon Data="{StaticResource M.Difference}" Size="16"/></Button>
+                    <Button Style="{StaticResource Btn.Icon}" Click="OnAddMenu" ToolTip="Ekle (Shift+A)"><t:Icon Data="{StaticResource I.Plus}" Size="16"/></Button>
+                    <Button Style="{StaticResource Btn.Icon}" ToolTip="Birleşim (Boolean ∪)" Click="OnUnion"><t:Icon Data="{StaticResource M.Union}" Size="16"/></Button>
+                    <Button Style="{StaticResource Btn.Icon}" ToolTip="Fark (Boolean −)" Click="OnDifference"><t:Icon Data="{StaticResource M.Difference}" Size="16"/></Button>
                     <Button Style="{StaticResource Btn.Icon}" ToolTip="Kesişim (Boolean ∩)" Click="OnIntersect"><t:Icon Data="{StaticResource M.Intersect}" Size="16"/></Button>
                 </StackPanel>
 
@@ -85,9 +85,9 @@
                         </StackPanel>
                     </Border>
                     <ToggleButton x:Name="WireToggle" Style="{StaticResource Toggle.Tool}" Margin="6,0,0,0" Click="OnWireOverlay" ToolTip="Katı görünümün üzerinde tel kafes kenarları"><t:Icon Data="{StaticResource I.Edges}" Size="16"/></ToggleButton>
-                    <ToggleButton x:Name="SectionToggle" Style="{StaticResource Toggle.Tool}" Margin="2,0,0,0" Click="OnSection" ToolTip="Kesit görünümü: modeli bir düzlemle kesip içini göster (yalnız görüntü)"><t:Icon Data="{StaticResource I.Section}" Size="16"/></ToggleButton>
-                    <ToggleButton x:Name="AnalysisToggle" Style="{StaticResource Toggle.Tool}" Margin="2,0,0,0" Click="OnAnalysis" ToolTip="Analiz: yüzleri draft açısına, eğriliğe ya da simetriye göre boya (yalnız görüntü)"><t:Icon Data="{StaticResource I.Analysis}" Size="16"/></ToggleButton>
-                    <ToggleButton x:Name="StudyToggle" Style="{StaticResource Toggle.Tool}" Margin="2,0,0,0" Click="OnStudy" ToolTip="Statik analiz: malzeme, sabit yüzeyler, yükler, ağ, çöz; gerilme, yer değiştirme ve emniyet katsayısı"><t:Icon Data="{StaticResource I.Stress}" Size="16"/></ToggleButton>
+                    <ToggleButton x:Name="SectionToggle" Style="{StaticResource Toggle.Tool}" Margin="2,0,0,0" Click="OnSection" ToolTip="Kesit görünümü"><t:Icon Data="{StaticResource I.Section}" Size="16"/></ToggleButton>
+                    <ToggleButton x:Name="AnalysisToggle" Style="{StaticResource Toggle.Tool}" Margin="2,0,0,0" Click="OnAnalysis" ToolTip="Analiz"><t:Icon Data="{StaticResource I.Analysis}" Size="16"/></ToggleButton>
+                    <ToggleButton x:Name="StudyToggle" Style="{StaticResource Toggle.Tool}" Margin="2,0,0,0" Click="OnStudy" ToolTip="Statik analiz"><t:Icon Data="{StaticResource I.Stress}" Size="16"/></ToggleButton>
                     <ToggleButton x:Name="SnapToggle" Style="{StaticResource Toggle.Tool}" Margin="2,0,0,0" Click="OnSnapToggle" ToolTip="Izgaraya yapış (açıkken Ctrl geçici kapatır)"><t:Icon Data="{StaticResource I.Magnet}" Size="16"/></ToggleButton>
                     <ComboBox x:Name="GridBox" Width="80" Margin="4,0,0,0" SelectionChanged="OnGridSize" ToolTip="Yapışma adımı">
                         <ComboBoxItem Content="0.1 mm" Tag="0.1"/>
@@ -99,7 +99,7 @@
                     </ComboBox>
                     <Border Width="1" Height="16" Background="{DynamicResource B.Border}" Margin="10,0"/>
                     <Button x:Name="SendButton" Style="{StaticResource Btn.Primary}" Padding="12,0" MinHeight="28" MinWidth="44" Click="OnSendToAssembly"
-                            ToolTip="Seçili parçaları (seçim yoksa hepsini) projenin Montaj'ına gönder: her parça ayrı bir gövde olur, modellendiği yerde durur. Daha önce gönderilen parça güncellenir, takılı olduğu yer korunur.">
+                            ToolTip="Montaja gönder">
                         <StackPanel Orientation="Horizontal">
                             <t:Icon Data="{StaticResource I.Assembly}" Size="13" Foreground="{DynamicResource B.OnPrimary}"/>
                             <TextBlock Text="Montaja gönder" Visibility="Collapsed" Margin="8,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource B.OnPrimary}"/>
@@ -131,9 +131,9 @@
                     <RadioButton x:Name="SectionY" Style="{StaticResource Chip}" Content="Y" GroupName="section" Tag="Y" Click="OnSectionAxis" ToolTip="XZ düzlemiyle kes (Y boyunca)"/>
                     <RadioButton x:Name="SectionZ" Style="{StaticResource Chip}" Content="Z" GroupName="section" Tag="Z" Click="OnSectionAxis" ToolTip="XY düzlemiyle kes (Z boyunca)"/>
                     <Slider x:Name="SectionSlider" Width="220" Margin="10,0,8,0" VerticalAlignment="Center" ValueChanged="OnSectionMoved" ToolTip="Düzlemin yeri" SmallChange="0.1" LargeChange="1"/>
-                    <TextBox x:Name="SectionValue" Width="80" VerticalAlignment="Center" TextAlignment="Right" ToolTip="Düzlemin yeri: yazıp Enter (mm, cm, in, mil yazılabilir) · ↑/↓ 0,1 mm (Shift: 1 mm)"/>
+                    <TextBox x:Name="SectionValue" Width="80" VerticalAlignment="Center" TextAlignment="Right" ToolTip="{x:Null}"/>
                     <ToggleButton x:Name="SectionFlip" Style="{StaticResource Chip}" Content="Ters" Margin="8,0,0,0" Click="OnSectionFlip" ToolTip="Öbür yarıyı göster"/>
-                    <Button Style="{StaticResource Btn.Ghost}" Content="Özellikler…" Margin="6,0,0,0" Padding="8,2" Click="OnSectionProps" ToolTip="Kesit özellikleri: alan, çevre, ağırlık merkezi, atalet ve kutupsal momentler, asal eksenler, kesit modülleri (seçili nesnelerin; seçim yoksa görünenlerin)"/>
+                    <Button Style="{StaticResource Btn.Ghost}" Content="Özellikler…" Margin="6,0,0,0" Padding="8,2" Click="OnSectionProps" ToolTip="Kesit özellikleri"/>
                     <Button Style="{StaticResource Btn.Icon}" Width="26" Height="26" Margin="4,0,0,0" Click="OnSectionClose" ToolTip="Kesiti kapat"><t:Icon Data="{StaticResource I.Close}" Size="12"/></Button>
                 </StackPanel>
             </Border>
@@ -144,9 +144,9 @@
                 <StackPanel>
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="Analiz" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                        <RadioButton x:Name="AnalysisDraft" Style="{StaticResource Chip}" Content="Draft" GroupName="analysis" IsChecked="True" Tag="Draft" Click="OnAnalysisMode" ToolTip="Draft analizi: yüzler çekme yönüne göre kalıptan çıkar mı (pozitif, negatif, draft gerekli)"/>
-                        <RadioButton x:Name="AnalysisCurvature" Style="{StaticResource Chip}" Content="Eğrilik" GroupName="analysis" Tag="Curvature" Click="OnAnalysisMode" ToolTip="Eğrilik analizi: yüzler eğrilik yarıçapına göre (düz, geniş, dar)"/>
-                        <RadioButton x:Name="AnalysisSymmetry" Style="{StaticResource Chip}" Content="Simetri" GroupName="analysis" Tag="Symmetry" Click="OnAnalysisMode" ToolTip="Simetri denetimi: gövdelerin ortasından geçen düzlemde aynası olmayan yüzler"/>
+                        <RadioButton x:Name="AnalysisDraft" Style="{StaticResource Chip}" Content="Draft" GroupName="analysis" IsChecked="True" Tag="Draft" Click="OnAnalysisMode" ToolTip="Draft analizi"/>
+                        <RadioButton x:Name="AnalysisCurvature" Style="{StaticResource Chip}" Content="Eğrilik" GroupName="analysis" Tag="Curvature" Click="OnAnalysisMode" ToolTip="Eğrilik analizi"/>
+                        <RadioButton x:Name="AnalysisSymmetry" Style="{StaticResource Chip}" Content="Simetri" GroupName="analysis" Tag="Symmetry" Click="OnAnalysisMode" ToolTip="Simetri denetimi"/>
                         <Border Width="1" Height="16" Background="{DynamicResource B.Border}" Margin="8,0"/>
                         <StackPanel x:Name="AnalysisAxisPanel" Orientation="Horizontal">
                             <TextBlock x:Name="AnalysisAxisLabel" Text="Çekme yönü" VerticalAlignment="Center" Margin="0,0,6,0"/>
@@ -157,7 +157,7 @@
                         </StackPanel>
                         <StackPanel x:Name="AnalysisAnglePanel" Orientation="Horizontal" Margin="10,0,0,0">
                             <TextBlock Text="En az açı (°)" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                            <TextBox x:Name="AnalysisAngle" Width="52" Text="1" TextAlignment="Right" VerticalAlignment="Center" KeyDown="OnAnalysisAngleKey" LostKeyboardFocus="OnAnalysisAngleLost" ToolTip="Bundan az draft açısı olan yüzler draft gerektirir: yazıp Enter"/>
+                            <TextBox x:Name="AnalysisAngle" Width="52" Text="1" TextAlignment="Right" VerticalAlignment="Center" KeyDown="OnAnalysisAngleKey" LostKeyboardFocus="OnAnalysisAngleLost" ToolTip="{x:Null}"/>
                         </StackPanel>
                         <Button Style="{StaticResource Btn.Icon}" Width="26" Height="26" Margin="6,0,0,0" Click="OnAnalysisClose" ToolTip="Analizi kapat"><t:Icon Data="{StaticResource I.Close}" Size="12"/></Button>
                     </StackPanel>
@@ -174,7 +174,7 @@
                     <RadioButton x:Name="ToolRotate" Style="{StaticResource Toggle.Tool}" GroupName="tool" Tag="Rotate" Click="OnTool" Margin="0,2,0,0" ToolTip="Döndür tutamacı (R)"><t:Icon Data="{StaticResource I.Rotate}" Size="16"/></RadioButton>
                     <RadioButton x:Name="ToolScale" Style="{StaticResource Toggle.Tool}" GroupName="tool" Tag="Scale" Click="OnTool" Margin="0,2,0,0" ToolTip="Ölçekle tutamacı (S)"><t:Icon Data="{StaticResource M.Scale}" Size="16"/></RadioButton>
                     <Border Height="1" Background="{DynamicResource B.Border}" Margin="4,4"/>
-                    <RadioButton x:Name="ToolMeasure" Style="{StaticResource Toggle.Tool}" GroupName="tool" Tag="Measure" Click="OnTool" ToolTip="Ölç: iki noktaya tıklayın (köşelere yapışır)"><t:Icon Data="{StaticResource M.Ruler}" Size="16"/></RadioButton>
+                    <RadioButton x:Name="ToolMeasure" Style="{StaticResource Toggle.Tool}" GroupName="tool" Tag="Measure" Click="OnTool" ToolTip="Ölç"><t:Icon Data="{StaticResource M.Ruler}" Size="16"/></RadioButton>
                 </StackPanel>
             </Border>
 
@@ -183,7 +183,7 @@
             <DockPanel x:Name="OutlinerPane" Grid.Column="4">
                 <Grid DockPanel.Dock="Top" Margin="14,6,10,4">
                     <TextBlock Style="{StaticResource Text.Caption}" VerticalAlignment="Center" Text="Ctrl+P: altına bağla"
-                               ToolTip="En üstteki her nesne ayrı bir parçadır. Altına bağlanan (Ctrl+P) nesneler onunla tek parça olur."/>
+                               ToolTip="{x:Null}"/>
                     <TextBlock x:Name="OutlinerCount" Style="{StaticResource Text.Caption}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
                 </Grid>
                 <ScrollViewer VerticalScrollBarVisibility="Auto">

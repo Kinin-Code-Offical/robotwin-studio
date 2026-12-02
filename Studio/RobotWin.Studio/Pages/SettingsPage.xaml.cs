@@ -54,7 +54,7 @@ namespace RobotWin.Studio.Pages
         public SettingsPage()
         {
             InitializeComponent();
-            AboutLogo.Source = Logo.Render(128);   // [logo] the boxed mark: the bare one vanished on light themes (K36)
+            AboutLogo.Data = Logo.Shape;   // [logo] bare, in the text colour: it reads in light themes too (K36)
             var lib = Workspace.Current.Library;
             AboutText.Text = $"Kendi analog devre çözücüsü (MNA, Newton-Raphson, uyarlamalı adım), {lib.Presets.Count} parçalık katalog, ATmega328P emülasyonu ve ESP32 HAL modeli, " +
                              "şematik editör, çok katmanlı PCB tasarımcısı, Gerber ve KiCad çıktısı, çok gövdeli dünya simülasyonu. " +
@@ -255,7 +255,7 @@ namespace RobotWin.Studio.Pages
                         Content = "Bileşenleri değiştir…",
                         Style = (Style)FindResource("Btn.Ghost"),
                         Margin = new Thickness(8, 0, 0, 0),
-                        ToolTip = "Kurulum programını bu kopyada açar: Arduino derleyicisi, STEP / IGES desteği ya da uygulamanın kendi .NET kopyası eklenir veya kaldırılır. Değişiklik uygulanırken RobotWin Studio kapanır ve yeniden açılır."
+                        ToolTip = null
                     };
                     modify.Click += (_, _) =>
                     {

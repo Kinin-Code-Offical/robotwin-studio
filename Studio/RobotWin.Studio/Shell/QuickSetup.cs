@@ -38,11 +38,7 @@ namespace RobotWin.Studio.Shell
 
             var panel = new StackPanel { Margin = new Thickness(26, 22, 26, 20), Width = 470 };
             panel.Children.Add(new TextBlock { Text = "RobotWin Studio'ya hoş geldiniz", Style = (Style)Application.Current.FindResource("Text.Title"), FontSize = TypeScale.Heading });
-            panel.Children.Add(new TextBlock
-            {
-                Text = "Birkaç seçim; hepsi sonra Ayarlar'dan değişir.", Style = (Style)Application.Current.FindResource("Text.Body"), Margin = new Thickness(0, 8, 0, 16),
-                TextWrapping = TextWrapping.Wrap
-            });
+            panel.Children.Add(new Border { Height = 16 });
 
             void Row<T>(string label, (string Text, T Value)[] options, T current, Action<T> pick, string? note = null)
             {
@@ -69,8 +65,7 @@ namespace RobotWin.Studio.Shell
                 panel.Children.Add(n);
             }
 
-            Row("Dil", Lang.Available().Select(l => (l.Name, l.Id)).ToArray(), s.Language, v => s.Language = v,
-                "Yeni dil, uygulama yeniden açılınca her yerde geçerli olur.");
+            Row("Dil", Lang.Available().Select(l => (l.Name, l.Id)).ToArray(), s.Language, v => s.Language = v);
             Row("Tema", new[] { ("Koyu tema", "koyu"), ("Açık tema", "acik") }, s.Theme == "acik" ? "acik" : "koyu", v =>
             {
                 s.Theme = v;
@@ -83,7 +78,7 @@ namespace RobotWin.Studio.Shell
                 owner.ApplyUiScale(s.UiScale);
             });
 
-            var guideBox = new CheckBox { Content = "İlk robot rehberini başlat (5–10 dakika)", IsChecked = true, Margin = new Thickness(0, 2, 0, 20) };
+            var guideBox = new CheckBox { Content = "İlk robot rehberi", IsChecked = true, Margin = new Thickness(0, 2, 0, 20) };
             guideBox.Click += (_, _) => guide = guideBox.IsChecked == true;
             panel.Children.Add(guideBox);
 

@@ -21,11 +21,12 @@ namespace RobotWin.Studio.Pages
         {
             _shell = shell;
             InitializeComponent();
-            HeroLogo.Source = Logo.Render(144);
+            HeroLogo.Data = Logo.Shape;   // [logo] bare, in the text colour
 
             foreach (var t in WorldTemplates.All) WorldList.Children.Add(WorldCard(t));   // [proje] [kapak] a project from the template, its cover its scene
             WorldList.SizeChanged += (_, _) => FitCards(WorldList, 240);
 
+            ExampleList.Children.Add(EmptyCard());   // [proje] an empty project first
             foreach (var ex in ExampleProjects.All) ExampleList.Children.Add(ExampleCard(ex));   // [examples] Pages/HomePage.Examples.cs
             ExampleList.SizeChanged += (_, _) => FitCards(ExampleList, 240);   // [home] the cards share the column's width
 
@@ -44,7 +45,6 @@ namespace RobotWin.Studio.Pages
             Loaded += (_, _) => OnShown();
         }
 
-        private void OnGuide(object sender, RoutedEventArgs e) => _shell.StartGuide();   // [guide]
 
         public void OnShown()
         {

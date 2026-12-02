@@ -21,7 +21,7 @@ namespace RobotWin.Studio.Analysis
     /// </summary>
     public sealed partial class RenderWindow
     {
-        private readonly CheckBox _workspaceOn = new CheckBox { IsChecked = false, ToolTip = "Çalışma alanı: her kolun ucunun eklemlerinin hareket sınırları içinde erişebildiği yerler, yüksekliğe göre renkli" };
+        private readonly CheckBox _workspaceOn = new CheckBox { IsChecked = false, ToolTip = "Çalışma alanı" };
         private (AnalysisResult? Of, Model3DGroup Model, string Legend)? _workspace;
 
         /// <summary>The arms' workspaces on or off (snapshots, scripts).</summary>

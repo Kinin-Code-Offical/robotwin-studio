@@ -29,7 +29,7 @@ namespace RobotWin.Studio.Pages
             var baseRow = new TextBlock
             {
                 Text = "◆ " + Shell.Lang.T(o.Primitive != null ? PrimitiveSchema.Name(o.Primitive.Kind) : "Düzenlenebilir ağ"), Margin = new Thickness(4, 0, 0, 4), FontSize = 12,
-                ToolTip = Shell.Lang.T("Taban: özellikler sırayla bunun üzerine uygulanır; kutu bir özelliği bastırır")
+                ToolTip = Shell.Lang.T("Taban")
             };
             baseRow.SetResourceReference(TextBlock.ForegroundProperty, "B.TextSecondary");
             Props.Children.Add(baseRow);
@@ -40,7 +40,7 @@ namespace RobotWin.Studio.Pages
                 var f = list[i];
                 string? note = i < notes.Count ? notes[i] : null;
                 var row = new DockPanel { Margin = new Thickness(0, 0, 0, 2) };
-                var on = new CheckBox { IsChecked = !f.Suppressed, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0), ToolTip = Shell.Lang.T("Etkin; boşsa bastırılmış (parçaya uygulanmaz)") };
+                var on = new CheckBox { IsChecked = !f.Suppressed, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0), ToolTip = Shell.Lang.T("Etkin") };
                 on.Click += (_, _) => _ed.Do(f.Suppressed ? "Özellik etkinleştirildi" : "Özellik bastırıldı", () => f.Suppressed = on.IsChecked != true);
                 DockPanel.SetDock(on, Dock.Left);
                 row.Children.Add(on);
@@ -160,7 +160,7 @@ namespace RobotWin.Studio.Pages
             if (f.Drill is { } drill)
             {
                 host.Children.Add(new TextBlock { Text = Shell.Lang.T("Ölçü"), Margin = new Thickness(0, 2, 0, 2) });   // [d10-7] K33: the boxes say what they are
-                var size = new ComboBox { Margin = new Thickness(0, 0, 0, 4), ToolTip = Shell.Lang.T("Vida ölçüsü: deliğin çapı ondan gelir") };
+                var size = new ComboBox { Margin = new Thickness(0, 0, 0, 4), ToolTip = null };
                 foreach (var s in HoleWizard.Sizes) size.Items.Add(s.Name);
                 size.SelectedItem = drill.Size;
                 size.SelectionChanged += (_, _) =>
@@ -173,7 +173,7 @@ namespace RobotWin.Studio.Pages
                 };
                 host.Children.Add(size);
                 host.Children.Add(new TextBlock { Text = Shell.Lang.T("Tür"), Margin = new Thickness(0, 2, 0, 2) });
-                var kind = new ComboBox { Margin = new Thickness(0, 0, 0, 4), ToolTip = Shell.Lang.T("Deliğin türü: geçiş, havşa, gömme başlık, kılavuz") };
+                var kind = new ComboBox { Margin = new Thickness(0, 0, 0, 4), ToolTip = null };
                 foreach (var (type, label) in HoleTypes) kind.Items.Add(new ComboBoxItem { Content = Shell.Lang.T(label), Tag = type });
                 kind.SelectedItem = kind.Items.Cast<ComboBoxItem>().FirstOrDefault(i => (HoleType)i.Tag == drill.Type);
                 kind.SelectionChanged += (_, _) =>

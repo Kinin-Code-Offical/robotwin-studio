@@ -161,7 +161,7 @@ namespace RobotWin.Studio.World
                 Rebuild();
             }, s => string.Format(CultureInfo.CurrentCulture, "{0:0} × {1:0}", s.Item1, s.Item2));
             screen.Width = 120;
-            screen.ToolTip = Lang.T("Panelin ekran boyutu (piksel): 7\" 800 × 480, 10\" 1024 × 600, 12\" 1280 × 800, 15\" 1024 × 768");
+            screen.ToolTip = null;
             var grid = Combo(new[] { 0.0, 4, 8, 16 }, p.Grid, g =>
             {
                 _edit($"HMI ızgarası {g:0}", () => (_world.HmiPanel ??= new HmiPanelSettings()).Grid = g);
@@ -642,7 +642,7 @@ namespace RobotWin.Studio.World
                 wrap.Children.Add(chip);
             }
 
-            var add = new Button { Content = Lang.T("+ Ekran"), Style = R<Style>("Btn.Ghost"), Padding = new Thickness(8, 2, 8, 2), Margin = new Thickness(0, 0, 4, 4), ToolTip = Lang.T("Panele bir ekran ekler; ekran düğmeleriyle aralarında geçilir") };
+            var add = new Button { Content = Lang.T("+ Ekran"), Style = R<Style>("Btn.Ghost"), Padding = new Thickness(8, 2, 8, 2), Margin = new Thickness(0, 0, 4, 4), ToolTip = Lang.T("Ekran ekle") };
             add.Click += (_, _) =>
             {
                 var names = Panel.ScreenNames;
@@ -665,7 +665,7 @@ namespace RobotWin.Studio.World
         /// <summary>A variable: one of the PLC's (its program compiled now) or an address typed in (%MW3).</summary>
         private static ComboBox VariableBox(List<string> vars, string value, Action<string> commit)
         {
-            var box = new ComboBox { IsEditable = true, ItemsSource = new[] { string.Empty }.Concat(vars).ToList(), Text = value, ToolTip = Lang.T("Programdaki değişken ya da %MW3 gibi bir adres") };
+            var box = new ComboBox { IsEditable = true, ItemsSource = new[] { string.Empty }.Concat(vars).ToList(), Text = value, ToolTip = null };
             string current = value;
             void Commit()
             {

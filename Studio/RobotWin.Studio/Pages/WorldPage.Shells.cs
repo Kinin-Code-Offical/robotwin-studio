@@ -128,9 +128,9 @@ namespace RobotWin.Studio.Pages
         private void ViewSwitches()
         {
             var row = new WrapPanel { Margin = new Thickness(0, 4, 0, 2) };
-            var xr = new CheckBox { Content = "Röntgen", IsChecked = Scene.XRay, Style = (Style)FindResource("Switch"), Margin = new Thickness(0, 0, 14, 0), ToolTip = "Kabuk ve kapaklar yarı saydam: içerideki parçalar ve kablolar görünür" };
+            var xr = new CheckBox { Content = "Röntgen", IsChecked = Scene.XRay, Style = (Style)FindResource("Switch"), Margin = new Thickness(0, 0, 14, 0), ToolTip = "Yarı saydam kabuk" };
             xr.Click += (_, _) => Scene.SetXRay(xr.IsChecked == true);
-            var ex = new CheckBox { Content = "Patlatılmış görünüm", IsChecked = Scene.Exploded, Style = (Style)FindResource("Switch"), ToolTip = "Kapaklar ve içerideki parçalar yukarı ayrılır (yalnız görüntü)" };
+            var ex = new CheckBox { Content = "Patlatılmış görünüm", IsChecked = Scene.Exploded, Style = (Style)FindResource("Switch"), ToolTip = "Kapakları ayır" };
             ex.Click += (_, _) => Scene.SetExploded(ex.IsChecked == true);
             row.Children.Add(xr);
             row.Children.Add(ex);

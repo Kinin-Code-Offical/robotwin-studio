@@ -39,7 +39,7 @@ namespace RobotWin.Studio.Pages
             _dockHmi = new RadioButton
             {
                 Style = (Style)FindResource("Chip"), Content = "HMI", GroupName = "dock", Margin = new Thickness(4, 0, 0, 0),
-                ToolTip = "Operatör paneli: PLC değişkenlerine bağlı lambalar, düğmeler, göstergeler, trendler, motorlar ve alarmlar"
+                ToolTip = "Operatör paneli"
             };
             tabs.Children.Add(_dockHmi);
             _hmiPanel = new Border { Visibility = Visibility.Collapsed };
@@ -135,14 +135,14 @@ namespace RobotWin.Studio.Pages
             _hmiRefresh.Clear();
             var root = new DockPanel();
             var bar = new DockPanel { Margin = new Thickness(0, 0, 0, 6) };
-            var design = new Button { Content = Shell.Lang.T("Tasarla…"), Style = (Style)FindResource("Btn.Ghost"), Padding = new Thickness(10, 2, 10, 2), MinHeight = 24, ToolTip = Shell.Lang.T("HMI tasarımcısı: öğeleri panele yerleştirin, PLC değişkenlerine bağlayın, alarmları tanımlayın") };
+            var design = new Button { Content = Shell.Lang.T("Tasarla…"), Style = (Style)FindResource("Btn.Ghost"), Padding = new Thickness(10, 2, 10, 2), MinHeight = 24, ToolTip = Shell.Lang.T("HMI tasarımcısı") };
             design.Click += (_, _) => OpenHmiDesigner();
             DockPanel.SetDock(design, Dock.Right);
             bar.Children.Add(design);
             var fit = new System.Windows.Controls.Primitives.ToggleButton
             {
                 Content = Shell.Lang.T("Sığdır"), Style = (Style)FindResource("Chip"), IsChecked = _hmiFit, Margin = new Thickness(0, 0, 6, 0),
-                ToolTip = Shell.Lang.T("Paneli sekmeye sığdır; kapalıyken kendi boyutunda, kaydırma çubuklarıyla"),
+                ToolTip = Shell.Lang.T("Sekmeye sığdır"),
             };
             fit.Click += (_, _) =>
             {

@@ -89,27 +89,23 @@ namespace RobotWin.Studio.Shell
         private static void Notify() => SHChangeNotify(0x08000000, 0, IntPtr.Zero, IntPtr.Zero); // SHCNE_ASSOCCHANGED
     }
 
-    /// <summary>Document icons for the RobotWin file types: a page with the mark and a type tag.</summary>
+    /// <summary>
+    /// [fileicons] Document icons for the RobotWin file types: a sheet with the type's symbol, in a single ink. No words: the
+    /// symbol alone tells the type, in any language. The symbols are Lucide icons (ISC licence, THIRD_PARTY_NOTICES.md).
+    /// </summary>
     public static class FileIcons
     {
-        /// <summary>Label, colour and 24-grid glyph of each RobotWin file type (flat colours, no gradients).</summary>
-        private static (string Tag, Color Color, string Glyph) Style(string extension) => extension.ToLowerInvariant() switch
+        /// <summary>The type's symbol: a Lucide icon on its 24 grid, drawn with 2-unit round strokes.</summary>
+        private static string Glyph(string extension) => extension.ToLowerInvariant() switch
         {
-            RobotWinFormats.ProjectExtension => ("PROJE", Color.FromRgb(0x5B, 0x8D, 0xFF),
-                "M5,4 H19 V20 H5 Z M8,8 H12 L16,12 V16 M8,16 H11 M16,16 A1.4,1.4 0 1 1 15.99,16"),
-            RobotWinFormats.WorldExtension => ("DÜNYA", Color.FromRgb(0x2F, 0xC2, 0xB0),
-                "M12,3 A9,9 0 1 1 11.99,3 Z M3,12 H21 M12,3 C8.5,6.5 8.5,17.5 12,21 M12,3 C15.5,6.5 15.5,17.5 12,21"),
-            RobotWinFormats.PartExtension => ("PARÇA", Color.FromRgb(0x4C, 0xC0, 0x7E),
-                "M7,7 H17 V17 H7 Z M10,3 V7 M14,3 V7 M10,17 V21 M14,17 V21 M3,10 H7 M3,14 H7 M17,10 H21 M17,14 H21"),
-            RobotWinFormats.LibraryExtension => ("KÜTÜP", Color.FromRgb(0xE0, 0xB0, 0x4A),
-                "M4,5 H8.5 V19 H4 Z M10,5 H14.5 V19 H10 Z M16,5.8 L20.2,6.9 L17.2,19.6 L13.9,18.8"),
-            RobotWinFormats.RecordingExtension => ("KAYIT", Color.FromRgb(0xEE, 0x5A, 0x5F),
-                "M3,12 C5,4 7,4 9,12 S13,20 15,12 S19,4 21,12"),
-            ".rwfp" => ("FOOTP", Color.FromRgb(0xA7, 0x7B, 0xFF),
-                "M5,5 H9 V9 H5 Z M15,5 H19 V9 H15 Z M5,15 H9 V19 H5 Z M15,15 H19 V19 H15 Z M9,7 H15 M9,17 H15"),
-            ".rwmodel" => ("MODEL", Color.FromRgb(0xF0, 0x8A, 0x3C),
-                "M12,3 L20,7.5 V16.5 L12,21 L4,16.5 V7.5 Z M4,7.5 L12,12 L20,7.5 M12,12 V21"),
-            _ => ("DOSYA", Color.FromRgb(0x9A, 0x9A, 0xA2), "M6,4 H14 L18,8 V20 H6 Z")
+            RobotWinFormats.ProjectExtension => "M 6 14 l 1.5 -2.9 A 2 2 0 0 1 9.24 10 H 20 a 2 2 0 0 1 1.94 2.5 l -1.54 6 a 2 2 0 0 1 -1.95 1.5 H 4 a 2 2 0 0 1 -2 -2 V 5 a 2 2 0 0 1 2 -2 h 3.9 a 2 2 0 0 1 1.69 .9 l .81 1.2 a 2 2 0 0 0 1.67 .9 H 18 a 2 2 0 0 1 2 2 v 2",
+            RobotWinFormats.WorldExtension => "M 21.54 15 H 17 a 2 2 0 0 0 -2 2 v 4.54 M 7 3.34 V 5 a 3 3 0 0 0 3 3 a 2 2 0 0 1 2 2 c 0 1.1 .9 2 2 2 a 2 2 0 0 0 2 -2 c 0 -1.1 .9 -2 2 -2 h 3.17 M 11 21.95 V 18 a 2 2 0 0 0 -2 -2 a 2 2 0 0 1 -2 -2 v -1 a 2 2 0 0 0 -2 -2 H 2.05 M 2 12 A 10 10 0 1 0 22 12 A 10 10 0 1 0 2 12 Z",
+            RobotWinFormats.PartExtension => "M 6 4 H 18 A 2 2 0 0 1 20 6 V 18 A 2 2 0 0 1 18 20 H 6 A 2 2 0 0 1 4 18 V 6 A 2 2 0 0 1 6 4 Z M 10 9 H 14 A 1 1 0 0 1 15 10 V 14 A 1 1 0 0 1 14 15 H 10 A 1 1 0 0 1 9 14 V 10 A 1 1 0 0 1 10 9 Z M 15 2 v 2 M 15 20 v 2 M 2 15 h 2 M 2 9 h 2 M 20 15 h 2 M 20 9 h 2 M 9 2 v 2 M 9 20 v 2",
+            RobotWinFormats.LibraryExtension => "M 4 3 H 10 A 1 1 0 0 1 11 4 V 20 A 1 1 0 0 1 10 21 H 4 A 1 1 0 0 1 3 20 V 4 A 1 1 0 0 1 4 3 Z M 7 3 v 18 M 20.4 18.9 c .2 .5 -.1 1.1 -.6 1.3 l -1.9 .7 c -.5 .2 -1.1 -.1 -1.3 -.6 L 11.1 5.1 c -.2 -.5 .1 -1.1 .6 -1.3 l 1.9 -.7 c .5 -.2 1.1 .1 1.3 .6 Z",
+            RobotWinFormats.RecordingExtension => "M 22 12 h -2.48 a 2 2 0 0 0 -1.93 1.46 l -2.35 8.36 a .25 .25 0 0 1 -.48 0 L 9.24 2.18 a .25 .25 0 0 0 -.48 0 l -2.35 8.36 A 2 2 0 0 1 4.49 12 H 2",
+            ".rwfp" => "M 5 3 H 19 A 2 2 0 0 1 21 5 V 19 A 2 2 0 0 1 19 21 H 5 A 2 2 0 0 1 3 19 V 5 A 2 2 0 0 1 5 3 Z M 11 9 h 4 a 2 2 0 0 0 2 -2 V 3 M 7 9 A 2 2 0 1 0 11 9 A 2 2 0 1 0 7 9 Z M 7 21 v -4 a 2 2 0 0 1 2 -2 h 4 M 13 15 A 2 2 0 1 0 17 15 A 2 2 0 1 0 13 15 Z",
+            ".rwmodel" => "M 21 8 a 2 2 0 0 0 -1 -1.73 l -7 -4 a 2 2 0 0 0 -2 0 l -7 4 A 2 2 0 0 0 3 8 v 8 a 2 2 0 0 0 1 1.73 l 7 4 a 2 2 0 0 0 2 0 l 7 -4 A 2 2 0 0 0 21 16 Z M 3.3 7 l 8.7 5 8.7 -5 M 12 22 V 12",
+            _ => "M 6 4 H 14 L 18 8 V 20 H 6 Z"
         };
 
         /// <summary>Every icon this app draws (registered types plus editor-only ones).</summary>
@@ -120,74 +116,61 @@ namespace RobotWin.Studio.Shell
         };
 
         /// <summary>
-        /// Document icon: a flat near-black sheet (height = width·φ, folded corner = width/φ³) with the
-        /// type's glyph in its colour and, from 32 px up, a flat colour band carrying the type name.
+        /// Document icon: a sheet with softened corners and a folded corner, its edge mid-grey so it reads on a light or a dark
+        /// background, and the type's symbol centred in the lower part: a light sheet with dark ink, or (<paramref name="dark"/>) the reverse.
+        /// Small sizes fill the cell and thicken the strokes.
         /// </summary>
-        public static BitmapSource Render(string extension, int size)
+        public static BitmapSource Render(string extension, int size, bool dark = false)
         {
-            var (tag, color, glyph) = Style(extension);
-            const double phi = 1.6180339887498949;
-            bool small = size <= 32;
+            bool small = size <= 32, light = !dark;
+            var paperColor = light ? Color.FromRgb(0xF4, 0xF4, 0xF6) : Logo.TileColor;
+            var foldColor = light ? Color.FromRgb(0xD6, 0xD6, 0xDC) : Color.FromRgb(0x3A, 0x3A, 0x40);
+            var edgeColor = light ? Color.FromRgb(0x8A, 0x8A, 0x92) : Color.FromRgb(0x5A, 0x5A, 0x62);
+            var inkColor = light ? Logo.TileColor : Logo.Ink;
             var dv = new DrawingVisual();
             using (var g = dv.RenderOpen())
             {
                 double s = size / 64.0;
                 g.PushTransform(new ScaleTransform(s, s));
-                double h = small ? 62 : 60, w = h / phi, x0 = 32 - w / 2, y0 = 32 - h / 2, fold = w / (phi * phi * phi);
-                if (small)
-                {
-                    w = 52;
-                    x0 = 6;
-                    fold = 12;
-                }
-
+                double h = small ? 62 : 58, w = small ? 54 : 46, x0 = 32 - w / 2, y0 = 32 - h / 2, fold = small ? 14 : 13, r = small ? 4 : 3.5;
                 var sheet = new StreamGeometry();
                 using (var c = sheet.Open())
                 {
-                    c.BeginFigure(new Point(x0, y0), true, true);
+                    var corner = new Size(r, r);
+                    c.BeginFigure(new Point(x0 + r, y0), true, true);
                     c.LineTo(new Point(x0 + w - fold, y0), true, true);
                     c.LineTo(new Point(x0 + w, y0 + fold), true, true);
-                    c.LineTo(new Point(x0 + w, y0 + h), true, true);
-                    c.LineTo(new Point(x0, y0 + h), true, true);
+                    c.LineTo(new Point(x0 + w, y0 + h - r), true, true);
+                    c.ArcTo(new Point(x0 + w - r, y0 + h), corner, 0, false, SweepDirection.Clockwise, true, true);
+                    c.LineTo(new Point(x0 + r, y0 + h), true, true);
+                    c.ArcTo(new Point(x0, y0 + h - r), corner, 0, false, SweepDirection.Clockwise, true, true);
+                    c.LineTo(new Point(x0, y0 + r), true, true);
+                    c.ArcTo(new Point(x0 + r, y0), corner, 0, false, SweepDirection.Clockwise, true, true);
                 }
 
                 sheet.Freeze();
-                var paper = new SolidColorBrush(Color.FromRgb(0x1C, 0x1C, 0x1F));
-                var edge = new Pen(new SolidColorBrush(Color.FromRgb(0x4A, 0x4A, 0x52)), small ? 2.4 : 1.4) { LineJoin = PenLineJoin.Round };
-                g.DrawGeometry(paper, edge, sheet);
+                var edge = new Pen(new SolidColorBrush(edgeColor), small ? 2.4 : 1.6) { LineJoin = PenLineJoin.Round };
+                g.DrawGeometry(new SolidColorBrush(paperColor), edge, sheet);
                 var dog = new StreamGeometry();
                 using (var c = dog.Open())
                 {
                     c.BeginFigure(new Point(x0 + w - fold, y0), true, true);
-                    c.LineTo(new Point(x0 + w - fold, y0 + fold), true, true);
+                    c.LineTo(new Point(x0 + w - fold, y0 + fold - r), true, true);
+                    c.ArcTo(new Point(x0 + w - fold + r, y0 + fold), new Size(r, r), 0, false, SweepDirection.Counterclockwise, true, true);
                     c.LineTo(new Point(x0 + w, y0 + fold), true, true);
                 }
 
                 dog.Freeze();
-                g.DrawGeometry(new SolidColorBrush(Color.FromRgb(0x33, 0x33, 0x38)), edge, dog);
+                g.DrawGeometry(new SolidColorBrush(foldColor), edge, dog);
 
-                // Glyph: the type symbol in its colour, golden-sized to the sheet width.
-                double gs = small ? 40 : w / phi * 1.18;
-                double gy = small ? 32 : y0 + h / (phi * phi) + 2;
-                var geo = Geometry.Parse(glyph).Clone();
+                double gs = small ? 40 : 28, gy = y0 + h / 2 + (small ? 3 : 5);
+                var geo = Geometry.Parse(Glyph(extension)).Clone();
                 geo.Transform = new MatrixTransform(gs / 24, 0, 0, gs / 24, 32 - gs / 2, gy - gs / 2);
-                var ink = new Pen(new SolidColorBrush(color), small ? 4.2 : 2.6)
+                var ink = new Pen(new SolidColorBrush(inkColor), small ? 4.6 : 2.6)
                 {
                     StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round, LineJoin = PenLineJoin.Round
                 };
                 g.DrawGeometry(null, ink, geo);
-
-                if (!small)
-                {
-                    // Flat colour band with the type name.
-                    double bh = h / (phi * phi * phi * phi) + 3.5, by = y0 + h - bh - 4;
-                    g.DrawRectangle(new SolidColorBrush(color), null, new Rect(x0 - 4, by, w + 8, bh));
-                    var ft = new FormattedText(tag, System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
-                        new Typeface(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.Bold, FontStretches.Normal), bh * 0.66,
-                        new SolidColorBrush(Color.FromRgb(0x14, 0x14, 0x16)), 1.0);
-                    g.DrawText(ft, new Point(32 - ft.Width / 2, by + (bh - ft.Height) / 2));
-                }
-
                 g.Pop();
             }
 

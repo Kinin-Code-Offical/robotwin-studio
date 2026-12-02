@@ -107,16 +107,34 @@ namespace RobotWin.Studio.Pages
         }
 
         /// <summary>[kapak] A world template as a card: its scene as the cover; a click starts a new project from it.</summary>
+        /// <summary>[proje] An empty project, the first card: a click opens New project with nothing in it.</summary>
+        private FrameworkElement EmptyCard()
+        {
+            var (area, _, icon) = CoverArea("Boş", StageColors.Code, "I.Plus");
+            icon.Visibility = Visibility.Visible;
+            var title = new TextBlock { Text = Lang.T("Boş proje"), FontSize = TypeScale.Body, FontWeight = FontWeights.SemiBold, Margin = new Thickness(12, 10, 12, 10) };
+            title.SetResourceReference(TextBlock.ForegroundProperty, "B.Text");
+            var stack = new StackPanel();
+            stack.Children.Add(area);
+            stack.Children.Add(title);
+            var card = new Border { Child = stack, Width = 260, Margin = new Thickness(0, 0, 12, 12), CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1), Cursor = Cursors.Hand, ClipToBounds = true };
+            card.SetResourceReference(Border.BorderBrushProperty, "B.Border");
+            card.SetResourceReference(Border.BackgroundProperty, "B.Surface");
+            card.MouseEnter += (_, _) => card.SetResourceReference(Border.BorderBrushProperty, "B.BorderStrong");
+            card.MouseLeave += (_, _) => card.SetResourceReference(Border.BorderBrushProperty, "B.Border");
+            card.MouseLeftButtonUp += (_, _) => _shell.NewProjectDialog("empty");
+            return card;
+        }
+
         private FrameworkElement WorldCard(WorldTemplate t)
         {
             var (area, image, icon) = CoverArea("Dünya", StageColors.World, "I.World");
             var title = new TextBlock { Text = t.Title, FontSize = TypeScale.Body, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(12, 10, 12, 2) };
             title.SetResourceReference(TextBlock.ForegroundProperty, "B.Text");
-            var meta = new TextBlock { Text = t.Description, Style = (Style)FindResource("Text.Caption"), Margin = new Thickness(12, 0, 12, 10), TextTrimming = TextTrimming.CharacterEllipsis };
+            title.Margin = new Thickness(12, 10, 12, 10);
             var stack = new StackPanel();
             stack.Children.Add(area);
             stack.Children.Add(title);
-            stack.Children.Add(meta);
             var card = new Border { Child = stack, Width = 260, Margin = new Thickness(0, 0, 12, 12), CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1), Cursor = Cursors.Hand, ClipToBounds = true };
             card.SetResourceReference(Border.BorderBrushProperty, "B.Border");
             card.SetResourceReference(Border.BackgroundProperty, "B.Surface");

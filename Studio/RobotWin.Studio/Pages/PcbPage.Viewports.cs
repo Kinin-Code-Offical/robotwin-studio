@@ -54,7 +54,7 @@ namespace RobotWin.Studio.Pages
 
             var add = new DockPanel { Margin = new Thickness(0, 2, 0, 6) };
             var name = new TextBox { Text = NextViewName(board), ToolTip = Shell.Lang.T("Şimdiki görünümün adı") };
-            var save = new Button { Content = Shell.Lang.T("Kaydet"), Style = (Style)FindResource("Btn.Ghost"), Margin = new Thickness(4, 0, 0, 0), ToolTip = Shell.Lang.T("Şimdiki görünümü (yeri ve yakınlığı) bu adla kaydeder") };
+            var save = new Button { Content = Shell.Lang.T("Kaydet"), Style = (Style)FindResource("Btn.Ghost"), Margin = new Thickness(4, 0, 0, 0), ToolTip = Shell.Lang.T("Görünümü kaydet") };
             void Save()
             {
                 string n = name.Text.Trim();

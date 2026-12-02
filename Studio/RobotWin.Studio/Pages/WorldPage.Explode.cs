@@ -211,7 +211,7 @@ namespace RobotWin.Studio.Pages
             panel.Children.Add(Field("Eksen", axis));
             var spacing = new TextBox { Text = "30", Width = 80, HorizontalAlignment = HorizontalAlignment.Left };
             panel.Children.Add(Field("Aralık (mm)", spacing));
-            var auto = new Button { Content = Lang.T("Otomatik patlat"), Style = (Style)FindResource("Btn.Ghost"), HorizontalAlignment = HorizontalAlignment.Left, ToolTip = Lang.T("En büyük parça yerinde kalır, ötekiler ayrılır; var olan adımların yerini alır") };
+            var auto = new Button { Content = Lang.T("Otomatik patlat"), Style = (Style)FindResource("Btn.Ghost"), HorizontalAlignment = HorizontalAlignment.Left, ToolTip = null };
             panel.Children.Add(auto);
 
             // ---- play

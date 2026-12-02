@@ -129,7 +129,7 @@ namespace RobotWin.Studio.Pcb
                 h2h = set.MinHoleToHole; viaH2h = set.MinViaHoleToHole; edge = set.EdgeClearance;
                 trackBox.Text = Fmt(minTrack); ringBox.Text = Fmt(ring); viaRingBox.Text = Fmt(viaRing);
                 h2hBox.Text = Fmt(h2h); viaH2hBox.Text = Fmt(viaH2h); edgeBox.Text = Fmt(edge);
-            }, tip: "Üreticinin bu yığın için en küçük yol, delik, halka, delik aralığı ve kenar değerlerini aşağıdaki kurallara yazar; DRC bunlarla denetler");
+            });
             void SetDrill(double v)
             {
                 minDrill = v;
@@ -155,10 +155,10 @@ namespace RobotWin.Studio.Pcb
             right.Children.Add(Overline("Üretim kuralları (en az)"));
             right.Children.Add(Row("Yol genişliği (mm)", trackBox));
             right.Children.Add(Row("Delik çapı (mm)", drillBox));
-            right.Children.Add(Row("Halka genişliği (mm)", ringBox, tip: "Ped/via bakırının delik etrafındaki en dar kısmı"));
-            right.Children.Add(Row("Via halkası (mm)", viaRingBox, tip: "Via'nın halkası (üreticiler pedden dar halkaya izin verir); 0: ped halkası"));
+            right.Children.Add(Row("Halka genişliği (mm)", ringBox, tip: null));
+            right.Children.Add(Row("Via halkası (mm)", viaRingBox));
             right.Children.Add(Row("Delik-delik (mm)", h2hBox));
-            right.Children.Add(Row("Via delik-delik (mm)", viaH2hBox, tip: "İki via deliği arası; 0: delik-delik değeri"));
+            right.Children.Add(Row("Via delik-delik (mm)", viaH2hBox));
             right.Children.Add(Row("Kart kenarına (mm)", edgeBox));
             right.Children.Add(Row("Montaj deliğine (mm)", Number(holeClr, v => holeClr = v, 0, 10, true)));
             right.Children.Add(Row("Oto. rota ızgarası (mm)", Number(grid, v => grid = v, 0.05, 2)));

@@ -480,7 +480,7 @@ namespace RobotWin.Studio.Editor
                 _owner = owner;
                 ClipToBounds = true;
                 Cursor = System.Windows.Input.Cursors.Hand;
-                ToolTip = "Kesme noktası koymak ya da kaldırmak için tıklayın: kart bu satıra gelince devre, dünya ve kod aynı anda durur";
+                ToolTip = "Kesme noktası";
             }
 
             protected override void OnMouseLeftButtonDown(System.Windows.Input.MouseButtonEventArgs e)

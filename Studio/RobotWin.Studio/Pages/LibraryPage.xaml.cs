@@ -186,7 +186,7 @@ namespace RobotWin.Studio.Pages
 
             var place = new Button { Style = (Style)FindResource("Btn.Primary"), Content = "Devreye ekle", Margin = new Thickness(0, 0, 8, 8) };   // [align] the same height and spacing as its neighbours
             place.Click += (_, _) => _shell.PlacePart(preset.Id);
-            var derive = new Button { Content = "Bundan yeni parça", Margin = new Thickness(0, 0, 8, 8), ToolTip = "Aynı simülasyon modeliyle kendi parametrelerinizle bir parça oluşturun (.rwpart)" };
+            var derive = new Button { Content = "Bundan yeni parça", Margin = new Thickness(0, 0, 8, 8), ToolTip = null };
             derive.Click += (_, _) => ShowEditor(preset);
             var actions = new WrapPanel(); // [libs] wraps when a part has more actions
             actions.Children.Add(place);
@@ -235,13 +235,13 @@ namespace RobotWin.Studio.Pages
                 Style = (Style)FindResource("Text.Overline"),
                 Margin = new Thickness(0, 18, 0, 8)
             });
-            var preview = new RobotWin.Studio.Models3D.ModelPreview { Height = 190, ToolTip = "Sürükleyerek döndürün, teker ile yakınlaştırın" };
+            var preview = new RobotWin.Studio.Models3D.ModelPreview { Height = 190, ToolTip = null };
             Detail.Children.Add(new Border { CornerRadius = new CornerRadius(6), ClipToBounds = true, Child = preview });
             preview.Show(def, parameters);
             if (UserLibrary.PartIds.Contains(preset.Id))
             {
                 var modelRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
-                var assign = new Button { Content = custom != null ? "3B modeli değiştir…" : "3B model ata…", ToolTip = "Bu parça için kendi STL / OBJ / PLY modelinizi kullanın (parçayla birlikte .rwpart içinde saklanır)" };
+                var assign = new Button { Content = custom != null ? "3B modeli değiştir…" : "3B model ata…", ToolTip = null };
                 assign.Click += (_, _) => AssignModel(preset);
                 modelRow.Children.Add(assign);
                 if (custom != null)

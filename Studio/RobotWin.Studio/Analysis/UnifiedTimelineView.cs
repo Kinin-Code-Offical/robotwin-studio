@@ -41,7 +41,7 @@ namespace RobotWin.Studio.Analysis
         {
             ClipToBounds = true;
             Focusable = true;
-            ToolTip = Lang.T("Tıklayın: oynatma o ana gider · tekerlek: şeritler · Ctrl+tekerlek: yakınlaştır · Shift+tekerlek ya da sürükleme: zamanda kay · çift tık: tüm koşu");
+            ToolTip = null;
         }
 
         public void Load(AnalysisResult result)

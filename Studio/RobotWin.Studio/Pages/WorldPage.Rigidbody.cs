@@ -35,7 +35,7 @@ namespace RobotWin.Studio.Pages
                 Style = (Style)FindResource("Btn.Ghost"),
                 HorizontalAlignment = HorizontalAlignment.Left,
                 Margin = new Thickness(0, 2, 0, 4),
-                ToolTip = "Çarpışma şeklinin modele oranı, kinematik, elle kütle merkezi ve eylemsizlik, hızın ve dönüşün saniyede ne kadarının söndüğü (yağ, sıvı, fren) ve parçanın hareket edemeyeceği ya da dönemeyeceği dünya eksenleri"
+                ToolTip = null
             };
             head.Click += (_, _) =>
             {
@@ -66,7 +66,7 @@ namespace RobotWin.Studio.Pages
             // [ui-segment] three short choices side by side
             var box = new Theme.Segmented(new[] { ("none", Shell.Lang.T("Yok")), ("interpolate", Shell.Lang.T("Ara değerle")), ("extrapolate", Shell.Lang.T("Öngör")) }, now)
             {
-                ToolTip = Shell.Lang.T("Çalışırken parçanın fizik adımları arasında nasıl çizildiği (fiziği, sensörleri ve betikleri değiştirmez)"),
+                ToolTip = null,
             };
             box.Changed += key =>
             {
@@ -87,7 +87,7 @@ namespace RobotWin.Studio.Pages
             var box = new CheckBox
             {
                 Content = "Kinematik (yalnız kendi hızıyla gider)", IsChecked = kinematic, Margin = new Thickness(0, 0, 0, 6),
-                ToolTip = "Yerçekimi, kuvvetler, çarpmalar ve eklemler onu itmez; aşağıdaki hızla (ya da bir davranışın verdiğiyle) gider ve önündekini sonsuz ağırmış gibi iter: asansör, piston, taşıyıcı tabla"
+                ToolTip = "Yerçekimi"
             };
             box.Click += (_, _) => Edit("Kinematik değişti", () =>
             {
@@ -113,7 +113,7 @@ namespace RobotWin.Studio.Pages
             var centre = new CheckBox
             {
                 Content = "Kütle merkezini elle ver", IsChecked = manualCentre, Margin = new Thickness(0, 4, 0, 6),
-                ToolTip = "Kütle merkezi parçanın kendi çerçevesinde (mm). Gizli bir ağırlık (pil, karşı ağırlık) parçayı dengeler ya da devirir; parçanın şekli yerinde kalır."
+                ToolTip = null
             };
             centre.Click += (_, _) => Edit("Kütle merkezi değişti", () =>
             {
@@ -129,7 +129,7 @@ namespace RobotWin.Studio.Pages
             var inertia = new CheckBox
             {
                 Content = "Eylemsizliği elle ver", IsChecked = manualInertia, Margin = new Thickness(0, 4, 0, 6),
-                ToolTip = "Parçanın eksenleri çevresindeki eylemsizlik momentleri (g·cm²), kütle merkezinden geçen eksenlere göre. Ölçülmüş ya da CAD'den alınmış değerler için."
+                ToolTip = null
             };
             inertia.Click += (_, _) => Edit("Eylemsizlik değişti", () =>
             {

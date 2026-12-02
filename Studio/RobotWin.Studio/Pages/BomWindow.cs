@@ -179,7 +179,7 @@ namespace RobotWin.Studio.Pages
                 Edit(source.Mpn, 5, (s, v) => s.Mpn = v);
                 // free text (this theme's editable combo boxes show no text); LCSC/JLCPCB, Digi-Key and Mouser get their own order file
                 var supplierBox = Edit(source.Supplier, 6, (s, v) => s.Supplier = v);
-                supplierBox.ToolTip = Shell.Lang.T("Tedarikçi adı: LCSC (JLCPCB), Digi-Key ve Mouser için sipariş dosyası da çıkar");
+                supplierBox.ToolTip = null;
                 Edit(source.SupplierPn, 7, (s, v) => s.SupplierPn = v);
                 Edit(source.UnitPrice > 0 ? source.UnitPrice.ToString("0.####", CultureInfo.InvariantCulture) : string.Empty, 8,
                     (s, v) => s.UnitPrice = RobotTwin.CoreSim.Design.NumberInput.Read(v, string.Empty, 0) is { Ok: true } p ? p.Value : 0, number: true);

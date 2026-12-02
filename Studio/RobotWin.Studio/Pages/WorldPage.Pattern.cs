@@ -67,7 +67,7 @@ namespace RobotWin.Studio.Pages
             });
             panel.Children.Add(circularBox);
 
-            var hold = new CheckBox { Content = Lang.T("Kopyaları aslının sabit olduğu yere tak"), IsChecked = true, Margin = new Thickness(0, 6, 0, 0), ToolTip = Lang.T("Bir plakaya vidalanmış parçanın kopyaları da plakaya vidalı olur") };
+            var hold = new CheckBox { Content = Lang.T("Kopyaları aslının sabit olduğu yere tak"), IsChecked = true, Margin = new Thickness(0, 6, 0, 0), ToolTip = null };
             hold.Click += (_, _) => keep = hold.IsChecked == true;
             panel.Children.Add(hold);
 

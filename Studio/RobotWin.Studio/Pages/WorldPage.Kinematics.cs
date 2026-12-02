@@ -121,7 +121,7 @@ namespace RobotWin.Studio.Pages
             if (servos) act.Children.Add(Small("Açıları kopyala", CopyArmAngles, "Çözülen servo açılarını Arduino koduna yapıştırılacak sabitler olarak panoya kopyalar"));
             Inspector.Children.Add(act);
 
-            var reach = new CheckBox { Content = "Erişim alanını sahnede göster", IsChecked = _armShowReach, Style = (Style)FindResource("Switch"), Margin = new Thickness(0, 2, 0, 6), ToolTip = "Servoların bütün açılarında ucun gidebildiği noktalar; sarı çizgi kolun eksenlerden uca iskeleti, turuncu hedef, yeşil ulaşılan nokta" };
+            var reach = new CheckBox { Content = "Erişim alanını sahnede göster", IsChecked = _armShowReach, Style = (Style)FindResource("Switch"), Margin = new Thickness(0, 2, 0, 6), ToolTip = null };
             reach.Click += (_, _) =>
             {
                 _armShowReach = reach.IsChecked == true;

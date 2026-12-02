@@ -1011,7 +1011,7 @@ namespace RobotWin.Studio.Shell
             w.Places.Children.Add(new TextBlock
             {
                 Text = "Yerleştir:", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0), FontSize = Shell.TypeScale.Caption,
-                ToolTip = "Pencereyi başlığından sürükleyip ana pencerenin sol, sağ veya alt kenarına bırakarak da yerleştirebilirsiniz"
+                ToolTip = null
             });
             ((TextBlock)w.Places.Children[0]).SetResourceReference(TextBlock.ForegroundProperty, "B.TextMuted");
             foreach (var (label, place) in new[] { ("Sola", DockPlace.Left), ("Sağa", DockPlace.Right), ("Alta", DockPlace.Bottom) })

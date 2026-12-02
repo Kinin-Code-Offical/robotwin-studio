@@ -69,7 +69,7 @@ namespace RobotWin.Studio.Analysis
             _loadingBody.Children.Add(_loadingLeft);
             var buttons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 14, 0, 0) };
             _loadingLogButton.Content = Lang.T("Günlük");
-            _loadingLogButton.ToolTip = Lang.T("Render'ın adımları: her biri ne zaman başladı, ne kadar ilerledi");
+            _loadingLogButton.ToolTip = null;
             _loadingLogButton.Checked += (_, _) => _loadingLogCard.Visibility = Visibility.Visible;
             _loadingLogButton.Unchecked += (_, _) => _loadingLogCard.Visibility = Visibility.Collapsed;
             _loadingCancel.Content = Lang.T("İptal et");

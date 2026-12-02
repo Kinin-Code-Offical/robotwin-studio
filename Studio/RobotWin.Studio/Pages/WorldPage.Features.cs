@@ -162,7 +162,7 @@ namespace RobotWin.Studio.Pages
                 Item("Rulman / yatak", "Eklemin döndüğü ya da kaydığı yatağı seçin: bilyalı rulman, burç, doğrusal rulman, kayar yatak. Sürtünmesi taşıdığı yükle artar.",
                     () => loose.Bearing = loose.Kind == WorldJointKind.Hinge ? "ball" : "linear-ball");
             if (menu.Items.Count > 0) menu.Items.Add(new Separator());
-            var behaviours = new MenuItem { Header = "Davranış (ifade, hazır davranış, betik)…", ToolTip = "Bu nesneye bir ifade (F.x = …), hazır davranış, eklenti ya da betik ekleyin." };
+            var behaviours = new MenuItem { Header = "Davranış (ifade, hazır davranış, betik)…", ToolTip = null };
             menu.Items.Add(behaviours);
 
             // [components] Unity's Add Component: a searchable list by category over the same features

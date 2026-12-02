@@ -121,7 +121,7 @@ namespace RobotWin.Studio.Pages
         private void TuneOptions()
         {
             var t = Canvas.Tuning;
-            var auto = new CheckBox { Content = "Hedef: çift / grup", IsChecked = Canvas.TuneTarget == null, VerticalAlignment = VerticalAlignment.Center, ToolTip = "Hedef uzunluk fark çiftinin öteki yarısından ya da uzunluk grubunun en uzun hattından gelir" };
+            var auto = new CheckBox { Content = "Hedef: çift / grup", IsChecked = Canvas.TuneTarget == null, VerticalAlignment = VerticalAlignment.Center, ToolTip = null };
             var target = Number(Canvas.TuneTarget ?? 50, v => Canvas.TuneTarget = v, 0.1, 10000);
             target.Width = 60;
             target.IsEnabled = Canvas.TuneTarget != null;
@@ -133,13 +133,13 @@ namespace RobotWin.Studio.Pages
             };
             var amp = Number(t.Amplitude, v => t.Amplitude = v, 0.1, 20);
             amp.Width = 50;
-            amp.ToolTip = "Kıvrımların yoldan uzaklığı (mm); parça kısaysa en çoka kadar büyür";
+            amp.ToolTip = null;
             var max = Number(t.MaxAmplitude, v => t.MaxAmplitude = v, 0.1, 50);
             max.Width = 50;
             max.ToolTip = "En çok genlik (mm)";
             var gap = Number(t.Spacing, v => t.Spacing = v, 0, 20, true);
             gap.Width = 50;
-            gap.ToolTip = "Kıvrım bacakları arası (mm); 0: hat sınıfının aralığından";
+            gap.ToolTip = null;
             var corner = Combo(new[] { MeanderCorner.Chamfered, MeanderCorner.Square }, t.Corner, c => t.Corner = c, c => Shell.Lang.T(c == MeanderCorner.Chamfered ? "45° köşe" : "Dik köşe"));
             corner.Width = 100;
             ToolOptionsRow.Children.Add(auto);
@@ -167,14 +167,14 @@ namespace RobotWin.Studio.Pages
             widths.AddRange(Canvas.TrackWidthSteps().Select(w => (double?)w));
             var width = Combo(widths, Canvas.RouteWidth, w => Canvas.RouteWidth = w, w => w is { } v ? Fmt(v) + " mm" : Shell.Lang.T("Hat sınıfından"));
             width.Width = 130;
-            width.ToolTip = "Yeni yolların genişliği; W / Shift+W çizerken değiştirir";
+            width.ToolTip = "Yol genişliği";
             var vias = new List<(double D, double Drill)?> { null };
             foreach (var c in board.NetClasses) vias.Add((c.ViaDiameter, c.ViaDrill));
             foreach (var v in new[] { (0.6, 0.3), (0.8, 0.4), (1.0, 0.5), (1.2, 0.6) }) vias.Add(v);
             var distinct = vias.Distinct().ToList();
             var via = Combo(distinct, Canvas.RouteVia, v => Canvas.RouteVia = v, v => v is { } x ? $"Ø{Fmt(x.Item1)} / {Fmt(x.Item2)} mm" : Shell.Lang.T("Hat sınıfından"));
             via.Width = 150;
-            via.ToolTip = "Yeni viaların çapı ve deliği; kart kurallarının altındakileri DRC bildirir";
+            via.ToolTip = "Via boyutu";
             var layer = Combo(board.CopperLayers(), Canvas.ActiveLayer, l => Canvas.ActiveLayer = l, l => Shell.Lang.T(PcbLayers.DisplayName(l)));
             layer.Width = 130;
             layer.ToolTip = "Etkin katman (PgUp / PgDn)";
@@ -218,7 +218,7 @@ namespace RobotWin.Studio.Pages
                 var pairs = board.DiffPairs.Count > 0 ? board.DiffPairs : NetLengths.Detect(board);
                 string gaps = pairs.Count == 0 ? Shell.Lang.T("kartta çift yok") : string.Join(" · ", pairs.Take(3).Select(p => $"{p}: {Fmt(p.Gap)} mm"));
                 var info = Label(Shell.Lang.T("Aralık") + ": " + gaps);
-                info.ToolTip = Shell.Lang.T("Çiftler ve aralıkları kart kurulumunda; adlarından bulunan çiftler (D+/D−, _P/_N, CAN H/L) 0,2 mm alır");
+                info.ToolTip = null;
                 ToolOptionsRow.Children.Add(info);
             }
 
@@ -251,7 +251,7 @@ namespace RobotWin.Studio.Pages
             _routeLive.Text = $"{net} ({r.ClassName}) · " + Shell.Lang.T("boşluk") + " " + Mm(r.Clearance) + " · " + Mm(r.RouteLength)
                               + (r.NetLength > 0 ? " / " + Mm(r.NetLength + r.RouteLength) : string.Empty)
                               + (r.Vias > 0 ? $" · {r.Vias} via" : string.Empty);
-            _routeLive.ToolTip = Shell.Lang.T("Hat (sınıfı) · sınıfın boşluk kuralı · bu yolun uzunluğu / hattın çizili toplamı · eklenen via");
+            _routeLive.ToolTip = null;
             _routeState.Visibility = Visibility.Visible;
             _routeStateText.Text = Shell.Lang.T(r.Clear ? "DRC temiz" : "DRC: engel");
             _routeState.SetResourceReference(Border.BackgroundProperty, r.Clear ? "B.Success" : "B.Danger");
@@ -347,7 +347,7 @@ namespace RobotWin.Studio.Pages
                     W.Status = Shell.Lang.T(Canvas.ToolHint());
                 }, k => Shell.Lang.T(DimensionKindName(k)));
                 kind.Width = 150;
-                kind.ToolTip = Shell.Lang.T("Hizalı: iki nokta arası · Dik: yalnız yatay ya da dikey · Yarıçap: dairenin · Kılavuz: oklu not · Merkez: artı işareti");
+                kind.ToolTip = Shell.Lang.T("Hizalı");
                 ToolOptionsRow.Children.Add(Label("Tür"));
                 ToolOptionsRow.Children.Add(kind);
                 return;

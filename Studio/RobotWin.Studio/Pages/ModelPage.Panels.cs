@@ -1078,7 +1078,7 @@ namespace RobotWin.Studio.Pages
             Line("Durum", s.Closed ? "kapalı (su geçirmez)" : "açık ağ (delik/çakışma var)", s.Closed ? Res("B.Success") : Res("B.Warning"));
             var report = objs.Count > 1 ? ModelMeasure.Total(_ed.Doc, objs) : s;
             string title = objs.Count > 1 ? Shell.Lang.T($"{objs.Count} nesne") : o.Name;
-            var more = new Button { Content = "Kütle özellikleri…", Style = (Style)FindResource("Btn.Ghost"), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 4, 0, 0), ToolTip = "Ağırlık merkezi, atalet tensörü, asal eksenler ve momentler; panoya kopyalanır" };
+            var more = new Button { Content = "Kütle özellikleri…", Style = (Style)FindResource("Btn.Ghost"), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 4, 0, 0), ToolTip = "Ağırlık merkezi" };
             more.Click += (_, _) => ShowMassProperties(report, title, objs.Count == 1 ? _ed.Doc.WorldMatrix(o) : null);
             Props.Children.Add(more);
             if (objs.Count > 1)

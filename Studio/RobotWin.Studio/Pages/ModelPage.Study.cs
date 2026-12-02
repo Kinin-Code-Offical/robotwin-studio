@@ -116,14 +116,13 @@ namespace RobotWin.Studio.Pages
                 k => Lang.T(k switch { PartStudy.Frequency => "Frekans yanıtı", PartStudy.Transient => "Geçici yük", _ => "Statik" })));
             if (s.Kind != PartStudy.Static)
             {
-                _study.Children.Add(Row(Lang.T("Sönüm oranı ζ"), Number(s.Damping, v => StudyEdit("sönüm", st => st.Damping = v), 0.001, 0.5, true), 110,
-                    Lang.T("Metal parça 0,01–0,02, plastik 0,03–0,05, vidalı birleşim 0,05'e kadar")));
+                _study.Children.Add(Row(Lang.T("Sönüm oranı ζ"), Number(s.Damping, v => StudyEdit("sönüm", st => st.Damping = v), 0.001, 0.5, true), 110));
             }
 
             if (s.Kind == PartStudy.Transient)
             {
                 _study.Children.Add(Row(Lang.T("Yük"), Combo(new[] { "step", "pulse" }, s.Pulse, p => StudyEdit("yükün biçimi", st => st.Pulse = p),
-                    p => Lang.T(p == "pulse" ? "Darbe" : "Ani yük")), 110, Lang.T("Ani yük: konur ve kalır · Darbe: yarım sinüs, verilen sürede")));
+                    p => Lang.T(p == "pulse" ? "Darbe" : "Ani yük")), 110));
                 if (s.Pulse == "pulse") _study.Children.Add(Row(Lang.T("Darbenin süresi (ms)"), Number(s.PulseMs, v => StudyEdit("darbe süresi", st => st.PulseMs = v), 0.01, 1000, true), 110));
             }
 
@@ -153,7 +152,7 @@ namespace RobotWin.Studio.Pages
                 }
 
                 StudyEdit("sabitleme", st => st.Fixtures.Add(new StudyFixture { Faces = faces }));
-            }, tip: Lang.T("Düzenleme kipinde seçili yüzlerin her düğümü yerinde tutulur"))));
+            })));
 
             // loads
             _study.Children.Add(Overline(Lang.T("Yükler")));
@@ -192,8 +191,8 @@ namespace RobotWin.Studio.Pages
             }
 
             _study.Children.Add(Buttons(
-                Button(Lang.T("+ Kuvvet"), (_, _) => AddLoad(StudyLoad.Force), tip: Lang.T("Seçili yüzlere toplam bir kuvvet, düğümlerine paylaştırılır")),
-                Button(Lang.T("+ Basınç"), (_, _) => AddLoad(StudyLoad.Pressure), tip: Lang.T("Seçili yüzlere dik, alanıyla orantılı bir basınç"))));
+                Button(Lang.T("+ Kuvvet"), (_, _) => AddLoad(StudyLoad.Force)),
+                Button(Lang.T("+ Basınç"), (_, _) => AddLoad(StudyLoad.Pressure))));
             var gravity = new CheckBox { Style = (Style)FindResource("Switch"), Content = Lang.T("Yerçekimi (parçanın kendi ağırlığı)"), IsChecked = s.Gravity, Margin = new Thickness(0, 4, 0, 0) };
             gravity.Click += (_, _) => StudyEdit("yerçekimi", st => st.Gravity = gravity.IsChecked == true);
             _study.Children.Add(gravity);
@@ -211,9 +210,7 @@ namespace RobotWin.Studio.Pages
             if (pre.Ready && pre.Warnings.Count == 0) _study.Children.Add(Pcb.PcbForms.Caption(Lang.T("Çözmeye hazır."), 0));
             foreach (string e in pre.Errors) _study.Children.Add(Colored(Lang.T(e), "B.Danger"));
             foreach (string w in pre.Warnings) _study.Children.Add(Colored(Lang.T(w), "B.Warning"));
-            var solve = Button(Lang.T("Çöz"), (_, _) => Solve(o, s), primary: true, tip: Lang.T(s.Kind == PartStudy.Static
-                ? "Parçayı ağlar ve çözer; sonuç parçanın üstünde renklerle görünür"
-                : "Parçayı ağlar, doğal frekanslarını bulur ve yükün zamanla ya da frekansla etkisini çözer; yük dururkenki sonuç parçanın üstünde, dinamik yanıt eğride"));
+            var solve = Button(Lang.T("Çöz"), (_, _) => Solve(o, s), primary: true);
             solve.IsEnabled = pre.Ready && _studyCancel == null;
             _study.Children.Add(Buttons(solve));
             if (_studyStatus.Length > 0) _study.Children.Add(Pcb.PcbForms.Caption(_studyStatus, 2));
@@ -484,7 +481,7 @@ namespace RobotWin.Studio.Pages
             unitRow.Children.Add(deformed);
             _study.Children.Add(unitRow);
             var (lo, hi) = Range(r);
-            var fixedBox = new CheckBox { Style = (Style)FindResource("Switch"), Content = Lang.T("Sabit ölçek"), IsChecked = _fixedScale, Margin = new Thickness(0, 6, 0, 2), ToolTip = Lang.T("Renk aralığını elle verin: çalışmalar aynı ölçekte karşılaştırılır") };
+            var fixedBox = new CheckBox { Style = (Style)FindResource("Switch"), Content = Lang.T("Sabit ölçek"), IsChecked = _fixedScale, Margin = new Thickness(0, 6, 0, 2), };
             fixedBox.Click += (_, _) =>
             {
                 _fixedScale = fixedBox.IsChecked == true;
@@ -583,7 +580,7 @@ namespace RobotWin.Studio.Pages
                 }
 
                 _study.Children.Add(grid);
-                var side = new CheckBox { Style = (Style)FindResource("Switch"), Content = Lang.T("İki görünümde yan yana"), IsChecked = _sideBySide, Margin = new Thickness(0, 8, 0, 0), ToolTip = Lang.T("Şimdiki çözüm solda, önceki sağda: aynı kamera ve aynı renk ölçeği") };
+                var side = new CheckBox { Style = (Style)FindResource("Switch"), Content = Lang.T("İki görünümde yan yana"), IsChecked = _sideBySide, Margin = new Thickness(0, 8, 0, 0) };
                 side.Click += (_, _) =>
                 {
                     _sideBySide = side.IsChecked == true;

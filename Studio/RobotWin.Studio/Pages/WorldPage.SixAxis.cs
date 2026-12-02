@@ -103,7 +103,7 @@ namespace RobotWin.Studio.Pages
                 Style = (Style)FindResource("Btn.Ghost"),
                 HorizontalAlignment = HorizontalAlignment.Left,
                 Margin = new Thickness(0, 0, 0, 4),
-                ToolTip = "Parçayı hedef konumuna ve açısına çeken yay ile sönüm"
+                ToolTip = null
             };
             head.Click += (_, _) =>
             {

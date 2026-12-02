@@ -15,7 +15,7 @@
             </Grid.ColumnDefinitions>
 
             <StackPanel>
-                <Image x:Name="HeroLogo" Width="64" Height="64" HorizontalAlignment="Left" RenderOptions.BitmapScalingMode="HighQuality"/>
+                <Path x:Name="HeroLogo" Width="64" Height="64" HorizontalAlignment="Left" Stretch="Uniform" Fill="{DynamicResource B.Text}"/>
                 <TextBlock Text="RobotWin Studio" Style="{StaticResource Text.Hero}" Margin="0,24,0,26"/>
                 <StackPanel Orientation="Horizontal">
                     <!-- [proje] a project is the way in: made from a template, or opened; its documents are added in the explorer -->
@@ -23,10 +23,6 @@
                     <Button Content="Proje aç…" Padding="16,8" Margin="8,0,0,0" Click="OnOpenProject"/>
                     <Button Content="Belge aç…" Padding="16,8" Margin="8,0,0,0" Click="OnOpen"/>
                 </StackPanel>
-                <Button HorizontalAlignment="Left" Margin="0,12,0,0" Padding="14,8" Click="OnGuide"
-                        ToolTip="Hazır servo kolu aç, Arduino kodunu değiştir, hareketi izle, akımı ölç, kaydet: her adımda neye basacağınız gösterilir">
-                    <TextBlock Text="▶  İlk robot rehberi"/>
-                </Button>
                 <ContentControl x:Name="UpdateHost" Focusable="False"/>
 
                 <TextBlock x:Name="RecentTitle" Text="Son çalışmalar" Style="{StaticResource Text.Overline}" Margin="0,40,0,10"/>

@@ -83,7 +83,7 @@ namespace RobotWin.Studio.Pages
             var group = new MenuItem
             {
                 Header = "Kısıtlar",
-                ToolTip = "Parça bir kaynağa göre yerleşir; kaynak taşınınca izler. Düzenlerken tutar, çalışırken parçayı fizik yürütür."
+                ToolTip = null
             };
             void Item(string key, string tip)
             {
@@ -196,7 +196,7 @@ namespace RobotWin.Studio.Pages
 
         private void AimAxisRow(WorldObject o)
         {
-            var combo = new ComboBox { Margin = new Thickness(0, 0, 0, 6), ToolTip = Shell.Lang.T("Hedefe bakan kendi ekseni: kamera ve mesafe sensörü +X boyunca bakar") };
+            var combo = new ComboBox { Margin = new Thickness(0, 0, 0, 6), ToolTip = null };
             string current = o.Parameters.TryGetValue(WorldConstraints.AimAxisKey, out var a) ? a : "+X";
             foreach (var ax in WorldConstraints.Axes) combo.Items.Add(ax);
             combo.SelectedItem = WorldConstraints.Axes.Contains(current) ? current : "+X";

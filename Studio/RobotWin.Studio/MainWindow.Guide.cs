@@ -80,8 +80,7 @@ namespace RobotWin.Studio
                 return;
             }
 
-            if (answer.StartGuide) StartGuide();
-            else W.Status = "Rehbere istediğiniz zaman Başlangıç sayfasından ya da Yardım menüsünden ulaşabilirsiniz.";
+            if (answer.StartGuide) StartGuide();   // [guide] asked once here; later from Yardım › İlk robot rehberi
         }
 
         /// <summary>Starts (or restarts) the first-robot guide.</summary>

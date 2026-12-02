@@ -29,7 +29,7 @@ namespace RobotWin.Studio.Pages
             _dockNets = new RadioButton
             {
                 Style = (Style)FindResource("Chip"), Content = "Hatlar", GroupName = "schdock", Margin = new Thickness(4, 0, 0, 0),
-                ToolTip = "Ağ gezgini: şemadaki bütün hatlar ve pinleri; seçilen hat şemada vurgulanır"
+                ToolTip = "Ağ gezgini"
             };
             tabs.Children.Add(_dockNets);
             _netsPane = new Grid { Visibility = Visibility.Collapsed };

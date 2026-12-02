@@ -36,7 +36,7 @@ namespace RobotWin.Studio.Pages
             Inspector.Children.Add(Labeled("Servo", pick));
 
             bool linked = WorldPhysics.HasLinkage(o);
-            var rod = new CheckBox { Content = "Gerçek itme çubuğu", ToolTip = "Dört çubuk geometrisi; menteşe yükü çubuktan servoya döner", IsChecked = linked, Style = (Style)FindResource("Switch"), Margin = new Thickness(0, 2, 0, 6) };
+            var rod = new CheckBox { Content = "Gerçek itme çubuğu", ToolTip = null, IsChecked = linked, Style = (Style)FindResource("Switch"), Margin = new Thickness(0, 2, 0, 6) };
             rod.Click += (_, _) => Edit("İtme çubuğu", () =>
             {
                 if (rod.IsChecked == true)

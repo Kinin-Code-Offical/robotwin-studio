@@ -116,7 +116,7 @@ namespace RobotWin.Studio.Pages
                         }
                         else
                         {
-                            var box = new TextBox { Text = line.Value, Margin = new Thickness(0, 2, 8, 2), ToolTip = Lang.T("Değeri yazın; Enter ya da başka yere geçince satırdaki bütün parçalara uygulanır") };
+                            var box = new TextBox { Text = line.Value, Margin = new Thickness(0, 2, 8, 2), ToolTip = null };
                             box.KeyDown += (_, e) =>
                             {
                                 if (e.Key == Key.Enter) Apply(box.Text);

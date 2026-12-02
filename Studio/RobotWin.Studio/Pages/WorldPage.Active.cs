@@ -19,7 +19,7 @@ namespace RobotWin.Studio.Pages
                 IsChecked = WorldBuilding.IsActive(o),
                 VerticalAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(0, 0, 8, 0),
-                ToolTip = "Etkin (Alt+Shift+A): kapalıyken nesne ve üstüne takılanlar sahnede görünmez ve çalıştırmada yok sayılır (fizik, devre, sensörler); dosyada kalır"
+                ToolTip = "Etkin (Alt+Shift+A)"
             };
             on.Click += (_, _) => ToggleActive(o);
             var grid = new Grid { Margin = new Thickness(0, 0, 0, 2) };

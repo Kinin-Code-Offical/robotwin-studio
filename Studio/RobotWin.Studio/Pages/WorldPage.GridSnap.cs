@@ -71,7 +71,7 @@ namespace RobotWin.Studio.Pages
             root.Children.Add(new TextBlock { Text = Lang.T("Izgara ve yakalama"), FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 8) });
 
             var snap = new CheckBox { Content = Lang.T("Izgaraya yakala"), IsChecked = s.WorldSnap, Style = (Style)FindResource("Switch"), Margin = new Thickness(0, 0, 0, 6),
-                ToolTip = Lang.T("Taşıma, döndürme ve boyut sürüklemeleri adımlara oturur; Alt basılıyken o sürükleme serbesttir") };
+                ToolTip = null };
             snap.Click += (_, _) =>
             {
                 s.WorldSnap = snap.IsChecked == true;
@@ -118,7 +118,7 @@ namespace RobotWin.Studio.Pages
             }, box => SliderInput.AttachLength(box.Slider, box.Box)));
             // [grid] Unity's linked step: off, Y and Z take their own
             var linked = new CheckBox { Style = (Style)FindResource("Switch"), Content = Lang.T("X, Y ve Z aynı adım"), IsChecked = s.WorldGridLinked, Margin = new Thickness(104, 0, 0, 6),
-                ToolTip = Lang.T("Kapalıyken Y ve Z kendi taşıma adımlarını alır") };
+                ToolTip = null };
             linked.Click += (_, _) =>
             {
                 s.WorldGridLinked = linked.IsChecked == true;
@@ -188,12 +188,12 @@ namespace RobotWin.Studio.Pages
             var ox = Coord("X", s.WorldGridOriginXMm, v => s.WorldGridOriginXMm = v);
             var oy = Coord("Y", s.WorldGridOriginYMm, v => s.WorldGridOriginYMm = v);
             var turn = Coord(Lang.T("Dönüş °"), s.WorldGridAngleDeg, v => s.WorldGridAngleDeg = Math.IEEERemainder(v, 360));   // [grid] Unity's grid rotation
-            turn.ToolTip = Lang.T("Izgaranın kendi yeri çevresinde dönüşü (°); çizgiler ve X / Y yakalama onu izler");
+            turn.ToolTip = null;
             turn.Width = 56;
             root.Children.Add(place);
             var originButtons = new WrapPanel { Margin = new Thickness(0, 0, 0, 10) };
             var fromSelected = new Button { Content = Lang.T("Seçiliden al"), Style = (Style)FindResource("Btn"), Margin = new Thickness(0, 0, 6, 0),
-                ToolTip = Lang.T("Izgaranın yerini ve dönüşünü seçili parçanınkine taşır"), IsEnabled = World?.Find(Scene.Selected) != null };
+                ToolTip = Lang.T("Izgarayı parçaya taşı"), IsEnabled = World?.Find(Scene.Selected) != null };
             fromSelected.Click += (_, _) =>
             {
                 if (World?.Find(Scene.Selected) is not { } sel) return;
@@ -222,7 +222,7 @@ namespace RobotWin.Studio.Pages
 
             var buttons = new WrapPanel();
             var align = new Button { Content = Lang.T("Seçiliyi ızgaraya oturt"), Style = (Style)FindResource("Btn"), Margin = new Thickness(0, 0, 6, 0),
-                ToolTip = Lang.T("Seçili parçayı (ve üstüne takılanları) X ve Y'de en yakın ızgara noktasına taşır") };
+                ToolTip = Lang.T("Izgaraya oturt") };
             align.Click += (_, _) => AlignSelectedToGrid();
             var reset = new Button { Content = Lang.T("Varsayılana dön"), Style = (Style)FindResource("Btn.Ghost") };
             reset.Click += (_, _) =>

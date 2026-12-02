@@ -27,7 +27,7 @@ namespace RobotWin.Studio.Analysis
             {
                 Header = "Doğruluk",
                 Content = new ScrollViewer { Content = _accuracyReport, VerticalScrollBarVisibility = ScrollBarVisibility.Auto },
-                ToolTip = "Sayısal belirsizlik: sonuç zaman adımına, çözücülerin sırasına, ağa ve akış ızgarasına ne kadar bağlı"
+                ToolTip = "Sayısal belirsizlik"
             });
         }
 

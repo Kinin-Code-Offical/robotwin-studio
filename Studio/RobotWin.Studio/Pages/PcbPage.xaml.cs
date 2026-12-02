@@ -395,7 +395,7 @@ namespace RobotWin.Studio.Pages
 
             BoardPanel.Children.Add(Overline("Kart"));
             BoardPanel.Children.Add(Caption($"{board.LayerCount} bakır katman · {board.Stackup.Thickness:0.##} mm · dış bakır {BoardStackup.UmToOz(board.Rules.CopperThicknessUm):0.#} oz{(board.Stackup.AllowBlindBuriedVias ? " · kör/gömülü via" : string.Empty)}", 0));
-            BoardPanel.Children.Add(Buttons(Button("Kart ayarları…", OnBoardSetup), Button("İstatistikler…", OnStatistics, tip: "Parçalar, pedler, vialar, delik listesi, yol uzunlukları ve alan")));
+            BoardPanel.Children.Add(Buttons(Button("Kart ayarları…", OnBoardSetup), Button("İstatistikler…", OnStatistics, tip: "Parçalar")));
             bool polygon = board.Outline.Count >= 3;
             if (!polygon)
             {
@@ -447,7 +447,7 @@ namespace RobotWin.Studio.Pages
                 })),
                 Button("L şekli", (_, _) => Shape("L", (w, h) =>
                     new List<OutlinePoint> { new(0, 0), new(w * 0.45, 0), new(w * 0.45, h * 0.55), new(w, h * 0.55), new(w, h), new(0, h) }))));
-            BoardPanel.Children.Add(Row("Yeni kenar köşe yarıçapı", Number(Canvas.OutlineCornerRadius, v => Canvas.OutlineCornerRadius = v, 0, 50, true), tip: "Kart kenarı aracıyla çizilen çokgenin köşelerine uygulanır"));
+            BoardPanel.Children.Add(Row("Yeni kenar köşe yarıçapı", Number(Canvas.OutlineCornerRadius, v => Canvas.OutlineCornerRadius = v, 0, 50, true), tip: null));
             BoardPanel.Children.Add(Row("Montaj deliği Ø (mm)", Number(Canvas.HoleDrill, v => Canvas.HoleDrill = v, 0.3, 20)));
             BoardPanel.Children.Add(Row("Delik pedi Ø (0 = kaplamasız)", Number(Canvas.HolePad, v => Canvas.HolePad = v, 0, 30, true)));
 
@@ -562,7 +562,7 @@ namespace RobotWin.Studio.Pages
                     {
                         if (!string.Equals(id, c.FootprintId, StringComparison.OrdinalIgnoreCase)) Dispatcher.BeginInvoke(new Action(() => AssignFootprint(c, id)));
                     }), 150));
-                    host.Children.Add(Buttons(Button("Footprint'i düzenle…", (_, _) => OpenFootprintEditor(c), tip: "Bu footprint'in bir kopyasını düzenleyip kaydedin ve bu parçaya atayın")));
+                    host.Children.Add(Buttons(Button("Footprint'i düzenle…", (_, _) => OpenFootprintEditor(c), tip: null)));
                     foreach (var kv in c.PadNets.OrderBy(k => k.Key, StringComparer.Ordinal).Take(24))
                     {
                         host.Children.Add(Caption($"ped {kv.Key} → {kv.Value}  ({board.ClassNameFor(kv.Value)})", 0));
@@ -683,7 +683,7 @@ namespace RobotWin.Studio.Pages
             // [presets] KiCad's layer presets: which layers are shown, in one choice
             var presets = new[] { "Tüm katmanlar", "Üst taraf", "Alt taraf", "Yalnız bakır", "Yalnız etkin katman" };
             var presetBox = Combo(presets, _layerPreset, p => ApplyLayerPreset(p, board), p => Shell.Lang.T(p));
-            presetBox.ToolTip = Shell.Lang.T("Görünüm ön ayarı: hangi katmanların gösterileceği tek seçimde");
+            presetBox.ToolTip = Shell.Lang.T("Görünüm ön ayarı");
             LayersPanel.Children.Add(Row("Ön ayar", presetBox, 150));
             ViewportsSection(board);   // [viewports] Pages/PcbPage.Viewports.cs
             LayersPanel.Children.Add(Overline("Bakır katmanları", 8));

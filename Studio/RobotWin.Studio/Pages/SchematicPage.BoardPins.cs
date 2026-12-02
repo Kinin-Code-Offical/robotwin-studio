@@ -79,7 +79,7 @@ namespace RobotWin.Studio.Pages
             var buttons = new StackPanel { Orientation = Orientation.Horizontal };
             DockPanel.SetDock(buttons, Dock.Right);
             bool running = W.Simulation.IsActive;
-            var load = new Button { Content = "HEX yükle…", IsEnabled = !running, ToolTip = "Arduino IDE: Taslak → Derlenmiş ikiliyi dışa aktar (.hex)" };
+            var load = new Button { Content = "HEX yükle…", IsEnabled = !running, ToolTip = null };
             load.Click += (_, _) =>
             {
                 var dlg = new Microsoft.Win32.OpenFileDialog { Filter = RobotWin.Studio.Shell.Lang.Filter("Intel HEX (*.hex)|*.hex"), Title = RobotWin.Studio.Shell.Lang.T(board.RefDes + " için firmware seçin") };

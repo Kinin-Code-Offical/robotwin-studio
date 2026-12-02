@@ -165,7 +165,7 @@ namespace RobotWin.Studio.Shell
             }
 
             // ---- the name, the version, what it does
-            var mark = new Image { Width = 44, Height = 44, Source = Branding.Logo.Render(88), VerticalAlignment = VerticalAlignment.Center };
+            var mark = new System.Windows.Shapes.Path { Width = 44, Height = 44, Data = Branding.Logo.Shape, Stretch = Stretch.Uniform, Fill = B(Text), VerticalAlignment = VerticalAlignment.Center };
             var title = new TextBlock { Text = "RobotWin Studio", FontFamily = display, FontSize = 36, FontWeight = FontWeights.SemiBold, Foreground = B(Text), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(14, 0, 0, 2) };
             var head = new StackPanel { Orientation = Orientation.Horizontal };
             head.Children.Add(mark);

@@ -19,7 +19,7 @@ namespace RobotWin.Studio.Analysis
     /// </summary>
     public sealed partial class RenderWindow
     {
-        private readonly CheckBox _loadPathOn = new CheckBox { IsChecked = false, ToolTip = "Kuvvet akışı: yükün eklemlerden geçişi; çubuğun kalınlığı ve rengi eklemin taşıdığı kuvvet" };
+        private readonly CheckBox _loadPathOn = new CheckBox { IsChecked = false, ToolTip = "Kuvvet akışı" };
 
         private JointTrack? _loadPeakOf;
         private double _loadPeak;

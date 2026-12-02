@@ -24,7 +24,7 @@ namespace RobotWin.Studio.Pages
             if (world == null) return;
             var panel = new StackPanel { Width = 460 };
             panel.Children.Add(new TextBlock { Text = Lang.T("Delik hizası"), Style = (Style)FindResource("Text.Title"), FontSize = Shell.TypeScale.Heading, Margin = new Thickness(0, 0, 0, 4) });
-            var deviation = new TextBox { Text = Fmt(_holeDeviationMm), Width = 80, HorizontalAlignment = HorizontalAlignment.Left, ToolTip = Lang.T("Eksenleri bundan çok ayrık delikler ayrı delik sayılır (mm)") };
+            var deviation = new TextBox { Text = Fmt(_holeDeviationMm), Width = 80, HorizontalAlignment = HorizontalAlignment.Left, ToolTip = null };
             panel.Children.Add(Field("En çok kayma (mm)", deviation));
             string? selected = Scene.Selected;
             var only = new CheckBox { Content = Lang.T("Yalnız seçili parça"), Margin = new Thickness(0, 2, 0, 8), IsEnabled = selected != null };

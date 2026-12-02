@@ -52,11 +52,11 @@
                         <Border Width="1" Height="18" Background="{DynamicResource B.Border}" Margin="10,0"/>
                         <!-- [toolbar] grouped as KiCad's: hold or right-click a group for its other tools -->
                         <ToggleButton x:Name="ToolCable" Style="{StaticResource Toggle.Tool}" Click="OnTool" Tag="Cable" Margin="2,0"
-                                      ToolTip="Bağla: kablo (K), eklem (B), hizala (H)"/>
+                                      ToolTip="Bağla (K)"/>
                         <Button x:Name="EvaluateButton" Style="{StaticResource Btn.Icon}" Click="OnEvaluate" Margin="2,0"
-                                ToolTip="Değerlendir: çakışma, boşluk, delik hizası, patlatılmış görünüm"/>
+                                ToolTip="Değerlendir"/>
                         <Button x:Name="EditButton" Style="{StaticResource Btn.Icon}" Click="OnEditAction" Margin="2,0"
-                                ToolTip="Düzenle: döndürme adımı kadar çevir (Ctrl+E), çoğalt (Ctrl+D), sil (Del)"/>
+                                ToolTip="Düzenle (Ctrl+E)"/>
                         <!-- [overlays] the scene's own tools: the Araçlar and Izgara overlays take them (Pages/WorldPage.Overlays.cs) -->
                         <StackPanel x:Name="SceneToolHolder" Visibility="Collapsed">
                             <ToggleButton x:Name="ToolSelect" Style="{StaticResource Toggle.Tool}" ToolTip="Seç ve taşı (Esc)" Click="OnTool" Tag="Select" IsChecked="True">
@@ -64,36 +64,36 @@
                             </ToggleButton>
                             <!-- [gizmo] Unity's transform handles: W move, E rotate, R scale, Y all; their place and axes -->
                             <ToggleButton x:Name="GizmoMove" Style="{StaticResource Toggle.Tool}" Tag="Move" Click="OnGizmo" Margin="2,0,0,0"
-                                          ToolTip="Taşı tutamacı (W): eksen okları, düzlem kareleri, ortası ekran düzleminde · Alt: ızgarasız · ortasından Ctrl+Shift ile sürükle: yüzeye oturt · V ile: köşeden köşeye">
+                                          ToolTip="Taşı tutamacı (W)">
                                 <t:Icon Data="{StaticResource I.Move}" Size="16"/>
                             </ToggleButton>
                             <ToggleButton x:Name="GizmoRotate" Style="{StaticResource Toggle.Tool}" Tag="Rotate" Click="OnGizmo"
-                                          ToolTip="Döndür tutamacı (E): X / Y / Z halkaları, dış halka görüş ekseni, içi serbest · döndürme adımına oturur, Alt: serbest">
+                                          ToolTip="Döndür tutamacı (E)">
                                 <t:Icon Data="{StaticResource I.Rotate}" Size="16"/>
                             </ToggleButton>
                             <ToggleButton x:Name="GizmoScale" Style="{StaticResource Toggle.Tool}" Tag="Scale" Click="OnGizmo"
-                                          ToolTip="Ölçekle tutamacı (R): eksen küpleri, ortası üç eksen birden (gövdeler ve arazi nesneleri)">
+                                          ToolTip="Ölçekle tutamacı (R)">
                                 <t:Icon Data="{StaticResource I.Scale}" Size="16"/>
                             </ToggleButton>
                             <ToggleButton x:Name="GizmoAll" Style="{StaticResource Toggle.Tool}" Tag="All" Click="OnGizmo"
-                                          ToolTip="Hepsi bir arada (Y): taşı, döndür ve ölçekle tutamaçları birlikte">
+                                          ToolTip="Hepsi bir arada (Y)">
                                 <t:Icon Data="{StaticResource I.Transform}" Size="16"/>
                             </ToggleButton>
                             <ToggleButton x:Name="GizmoRect" Style="{StaticResource Toggle.Tool}" Tag="Rect" Click="OnGizmo"
-                                          ToolTip="Dikdörtgen (T): kameraya bakan yüzde kenar ve köşeden boyutlandır, içinden taşı, köşenin dışından döndür (gövdeler ve arazi nesneleri)">
+                                          ToolTip="Dikdörtgen (T)">
                                 <t:Icon Data="{StaticResource I.RectTool}" Size="16"/>
                             </ToggleButton>
                             <Border Background="{DynamicResource B.Surface}" CornerRadius="6" Padding="2" Margin="6,0,0,0" VerticalAlignment="Center">
                                 <StackPanel Orientation="Horizontal">
                                     <ToggleButton x:Name="GizmoPlace" Style="{StaticResource Toggle.Tool}" Click="OnGizmoPlace"
-                                                  ToolTip="Tutamacın yeri: parçanın pivotu ya da şeklinin ortası"/>
+                                                  ToolTip="Tutamacın yeri"/>
                                     <ToggleButton x:Name="GizmoSpace" Style="{StaticResource Toggle.Tool}" Click="OnGizmoSpace"
-                                                  ToolTip="Tutamacın eksenleri: parçanın kendi eksenleri (Yerel) ya da dünyanınki (Dünya)"/>
+                                                  ToolTip="Tutamaç eksenleri"/>
                                 </StackPanel>
                             </Border>
                             <!-- [grid] Unity's Grid and Snap: snapping, the steps, the floor grid -->
                             <Button x:Name="GridSnapButton" Style="{StaticResource Btn.Icon}" Click="OnGridSnap" Margin="4,0,0,0"
-                                    ToolTip="Izgara ve yakalama: yakalamayı aç / kapa, taşıma · döndürme · boyut adımları, ızgaranın görünüşü">
+                                    ToolTip="Izgara ve yakalama">
                                 <t:Icon Data="{StaticResource I.Grid}" Size="16"/>
                             </Button>
                         </StackPanel>
@@ -106,10 +106,10 @@
                                 <TextBlock x:Name="RunText" Text="Dünyayı çalıştır" Visibility="Collapsed" Margin="8,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource B.OnPrimary}"/>
                             </StackPanel>
                         </Button>
-                        <Button x:Name="RunMore" Style="{StaticResource Btn.Icon}" Width="18" Margin="1,0,0,0" ToolTip="Çalıştırma seçenekleri: adım adım, kayıtla, analizle" Click="OnRunMore"><t:Icon Data="{StaticResource I.ChevronDown}" Size="11"/></Button>
+                        <Button x:Name="RunMore" Style="{StaticResource Btn.Icon}" Width="18" Margin="1,0,0,0" ToolTip="Çalıştırma seçenekleri" Click="OnRunMore"><t:Icon Data="{StaticResource I.ChevronDown}" Size="11"/></Button>
                         <Button Style="{StaticResource Btn.Icon}" ToolTip="10 ms ilerlet" Click="OnStep" Margin="6,0,0,0"><t:Icon Data="{StaticResource I.Step}" Size="14"/></Button>
                         <Button Style="{StaticResource Btn.Icon}" ToolTip="Durdur ve başa dön (Shift+F5)" Click="OnStop"><t:Icon Data="{StaticResource I.Stop}" Size="14"/></Button>
-                        <ToggleButton x:Name="RecordButton" Margin="6,0,0,0" Padding="10,0" MinHeight="28" Click="OnRecord" ToolTip="Kayıt al: dünyayı baştan çalıştırır; durdurunca bu süre render modunda tam fizikle yeniden hesaplanır ve video gibi oynatılır (Ctrl+R)"><StackPanel Orientation="Horizontal"><Ellipse x:Name="RecordDot" Width="10" Height="10" Fill="{DynamicResource B.Danger}" VerticalAlignment="Center"/><TextBlock x:Name="RecordText" Text="Kayıt" Visibility="Collapsed" Margin="6,0,0,0" VerticalAlignment="Center"/></StackPanel></ToggleButton>
+                        <ToggleButton x:Name="RecordButton" Margin="6,0,0,0" Padding="10,0" MinHeight="28" Click="OnRecord" ToolTip="Kayıt al (Ctrl+R)"><StackPanel Orientation="Horizontal"><Ellipse x:Name="RecordDot" Width="10" Height="10" Fill="{DynamicResource B.Danger}" VerticalAlignment="Center"/><TextBlock x:Name="RecordText" Text="Kayıt" Visibility="Collapsed" Margin="6,0,0,0" VerticalAlignment="Center"/></StackPanel></ToggleButton>
                         <ComboBox x:Name="SpeedBox" Width="76" Margin="6,0,0,0" SelectionChanged="OnSpeed" ToolTip="Simülasyon hızı">
                             <ComboBoxItem Content="0.01×" Tag="0.01"/>
                             <ComboBoxItem Content="0.1×" Tag="0.1"/>
@@ -121,12 +121,12 @@
 
                     <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                         <TextBlock x:Name="SimStatus" Style="{StaticResource Text.Caption}" VerticalAlignment="Center" Margin="0,0,10,0" Typography.NumeralAlignment="Tabular"/>
-                        <Button x:Name="CameraButton" Style="{StaticResource Btn.Icon}" ToolTip="Kamera: yüksek çözünürlüklü görüntü, video kaydı, kayıtlı görünümler" Click="OnCameraMenu"><t:Icon Data="{StaticResource I.Picture}" Size="16"/></Button>
+                        <Button x:Name="CameraButton" Style="{StaticResource Btn.Icon}" ToolTip="Kamera" Click="OnCameraMenu"><t:Icon Data="{StaticResource I.Picture}" Size="16"/></Button>
                         <ToggleButton x:Name="FollowToggle" Style="{StaticResource Toggle.Tool}" ToolTip="Kamera seçili nesneyi takip etsin (Shift+F)" Click="OnFollow"><t:Icon Data="{StaticResource I.Eye}" Size="16"/></ToggleButton>
                         <Button Style="{StaticResource Btn.Icon}" ToolTip="Hepsini sığdır (F)" Click="OnFit"><t:Icon Data="{StaticResource I.ZoomFit}" Size="16"/></Button>
-                        <Button x:Name="OverlayButton" Style="{StaticResource Btn.Icon}" ToolTip="Kaplamalar: ipucu satırı, tutamaç, sensör kaplamaları, ızgara (`)" Click="OnOverlayMenu"><t:Icon Data="{StaticResource I.Grid}" Size="16"/></Button>
+                        <Button x:Name="OverlayButton" Style="{StaticResource Btn.Icon}" ToolTip="Kaplamalar" Click="OnOverlayMenu"><t:Icon Data="{StaticResource I.Grid}" Size="16"/></Button>
                         <!-- [dock] Pages/WorldPage.Layout.cs -->
-                        <Button x:Name="LayoutButton" Style="{StaticResource Btn.Icon}" ToolTip="Panel düzeni: paneller solda, sağda, altta ya da ayrı pencerede; gizle, sıfırla" Click="OnLayoutMenu"><t:Icon Data="{StaticResource I.Panel}" Size="16"/></Button>
+                        <Button x:Name="LayoutButton" Style="{StaticResource Btn.Icon}" ToolTip="Panel düzeni" Click="OnLayoutMenu"><t:Icon Data="{StaticResource I.Panel}" Size="16"/></Button>
                     </StackPanel>
                 </Grid>
             </Border>
@@ -144,15 +144,15 @@
                 <!-- Palette -->
                 <DockPanel x:Name="PalettePane" Grid.Column="0" Margin="12,12,6,0">
                     <WrapPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,10">
-                        <RadioButton x:Name="TabScene" Style="{StaticResource Chip}" Content="Sahne" GroupName="pal" IsChecked="True" Margin="0,0,0,4" Click="OnPaletteTab" ToolTip="Dünyadaki her şey: neyin neye bağlı olduğu, durumları"/>
+                        <RadioButton x:Name="TabScene" Style="{StaticResource Chip}" Content="Sahne" GroupName="pal" IsChecked="True" Margin="0,0,0,4" Click="OnPaletteTab" ToolTip="{x:Null}"/>
                         <RadioButton x:Name="TabBoards" Style="{StaticResource Chip}" Content="Kartlar" GroupName="pal" Margin="4,0,0,4" Click="OnPaletteTab"/>
                         <RadioButton x:Name="TabParts" Style="{StaticResource Chip}" Content="Parçalar" GroupName="pal" Margin="4,0,4,4" Click="OnPaletteTab"/>
                         <RadioButton x:Name="TabMech" Style="{StaticResource Chip}" Content="Mekanik" GroupName="pal" Margin="0,0,0,4" Click="OnPaletteTab"/>
                         <RadioButton x:Name="TabEnv" Style="{StaticResource Chip}" Content="Ortam" GroupName="pal" Margin="4,0,0,4" Click="OnPaletteTab"/>
                         <!-- [sdk] Pages/WorldPage.Sdk.cs -->
-                        <RadioButton x:Name="TabSdk" Style="{StaticResource Chip}" Content="Betikler" GroupName="pal" Margin="4,0,0,4" Click="OnPaletteTab" ToolTip="Betikler ve eklentiler: kendi fizik kodunuz, ifadeler, kuvvet alanları"/>
+                        <RadioButton x:Name="TabSdk" Style="{StaticResource Chip}" Content="Betikler" GroupName="pal" Margin="4,0,0,4" Click="OnPaletteTab" ToolTip="Betikler ve eklentiler"/>
                         <!-- [terrain] terrain / world editor (Pages/WorldPage.Terrain.cs) -->
-                        <RadioButton x:Name="TabTerrain" Style="{StaticResource Chip}" Content="Arazi" GroupName="pal" Margin="4,0,0,4" Click="OnPaletteTab" ToolTip="Arazi düzenleyici: şekillendir, boya, yol, nesneler"/>
+                        <RadioButton x:Name="TabTerrain" Style="{StaticResource Chip}" Content="Arazi" GroupName="pal" Margin="4,0,0,4" Click="OnPaletteTab" ToolTip="Arazi düzenleyici"/>
                     </WrapPanel>
                     <Grid x:Name="SearchRow" DockPanel.Dock="Top" Margin="0,0,6,8" Visibility="Collapsed">
                         <TextBox x:Name="SearchBox" Tag="Parça ara (servo, motor, pil, sensör…)" Padding="28,4,8,4" TextChanged="OnSearch"/>
@@ -181,7 +181,7 @@
                     <RadioButton x:Name="DockLog" Style="{StaticResource Chip}" Content="Olaylar" GroupName="dock" IsChecked="True" Click="OnDockTab"/>
                     <RadioButton x:Name="DockSerial" Style="{StaticResource Chip}" Content="Seri monitör" GroupName="dock" Margin="4,0" Click="OnDockTab"/>
                     <RadioButton x:Name="DockCables" Style="{StaticResource Chip}" Content="Kablolar ve ölçümler" GroupName="dock" Click="OnDockTab"/>
-                    <RadioButton x:Name="DockRf" Style="{StaticResource Chip}" Content="RF" GroupName="dock" Margin="4,0,0,0" Click="OnDockTab" ToolTip="Radyo: cihazlar, RSSI, kanal, saniyede paket"/>
+                    <RadioButton x:Name="DockRf" Style="{StaticResource Chip}" Content="RF" GroupName="dock" Margin="4,0,0,0" Click="OnDockTab" ToolTip="Radyo"/>
                 </StackPanel>
                 <Grid x:Name="DockHost" Margin="12,0,12,8">
                     <ListBox x:Name="LogList" BorderThickness="0" Background="Transparent" FontFamily="{StaticResource F.Mono}" FontSize="12">

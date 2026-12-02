@@ -26,7 +26,7 @@ namespace RobotWin.Studio.Pages
             var panel = new StackPanel { Width = 460 };
             panel.Children.Add(new TextBlock { Text = Lang.T("Çakışma algılama"), Style = (Style)FindResource("Text.Title"), FontSize = Shell.TypeScale.Heading, Margin = new Thickness(0, 0, 0, 4) });
             var touching = new CheckBox { Content = Lang.T("Değen yüzeyleri de çakışma say"), Margin = new Thickness(0, 0, 0, 4) };
-            var joined = new CheckBox { Content = Lang.T("Eklemle bağlı parçaları da denetle"), Margin = new Thickness(0, 0, 0, 4), ToolTip = Lang.T("Servo koluyla servo, tekerle motor gibi bilerek iç içe olanlar") };
+            var joined = new CheckBox { Content = Lang.T("Eklemle bağlı parçaları da denetle"), Margin = new Thickness(0, 0, 0, 4), ToolTip = null };
             string? selected = Scene.Selected;
             var only = new CheckBox { Content = Lang.T("Yalnız seçili parça"), Margin = new Thickness(0, 0, 0, 8), IsEnabled = selected != null };
             panel.Children.Add(touching);

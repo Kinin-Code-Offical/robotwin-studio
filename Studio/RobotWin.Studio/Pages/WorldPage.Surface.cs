@@ -77,7 +77,7 @@ namespace RobotWin.Studio.Pages
                 row.Children.Add(sw);
             }
 
-            var reset = new Button { Content = "Malzeme rengi", Height = 22, Padding = new Thickness(8, 0, 8, 0), Margin = new Thickness(0, 0, 4, 4), ToolTip = "Özel rengi kaldırır; malzemenin kendi rengi kullanılır" };
+            var reset = new Button { Content = "Malzeme rengi", Height = 22, Padding = new Thickness(8, 0, 8, 0), Margin = new Thickness(0, 0, 4, 4), ToolTip = "Rengi sıfırla" };
             reset.Click += (_, _) => Edit("Renk: malzeme rengi", () => o.Color = null);
             row.Children.Add(reset);
             Inspector.Children.Add(row);
