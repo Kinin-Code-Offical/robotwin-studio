@@ -3441,6 +3441,7 @@ asamalar:
     durum: kismen
     dis: '18.5'
     kanit: CoreSim/src/RobotTwin.CoreSim/Ros/RosWorldLink.Action.cs:9-17; YOL_HARITASI.md:236
+    not: '2 Aralık (Tester): MoveIt''in denetleyiciye yaptığı, gerçek bir ROS 2 düğümünden: CI''nin ros2 işinde control_msgs/FollowJointTrajectory eylem istemcisi (tools/ros/trajectory_client.py) rosbridge''in eylem köprüsü üzerinden dünyanın koluna hedef gönderiyor; RealRosTests geri bildirimin geldiğini, hedefin başardığını ve omuz ile dirseğin /joint_states''te istenen yerde durduğunu sınıyor. Kalan: Nav2 ve MoveIt''in kendileriyle (planlayıcı, harita) deney.'
   - id: d19-10
     baslik: Sürümden sürüme performans grafikleri
     ayrinti: Her gönderimde tek bir taban çizgisine karşı uyarı veriliyor; sürüm başına sonuç geçmişi ve grafik yok.

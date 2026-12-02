@@ -54,7 +54,7 @@ jobs:
       - name: ROS 2 Jazzy with rosbridge and a node on sim time
         run: |
           mkdir -p urdf-reference
-          docker run -d --name ros --network host -v "$PWD/tools/ros:/probe:ro" -v "$PWD/CoreSim/tests/RobotTwin.CoreSim.Tests/Fixtures:/fixtures:ro" -v "$PWD/urdf-reference:/out" ros:jazzy-ros-base bash -c "apt-get update -qq && apt-get install -y -qq ros-jazzy-rosbridge-server ros-jazzy-xacro ros-jazzy-urdfdom-py > /dev/null && . /opt/ros/jazzy/setup.sh && python3 /probe/urdf_reference.py /fixtures /out; (ros2 launch rosbridge_server rosbridge_websocket_launch.xml &) && python3 /probe/sim_time_probe.py --ros-args -p use_sim_time:=true"
+          docker run -d --name ros --network host -v "$PWD/tools/ros:/probe:ro" -v "$PWD/CoreSim/tests/RobotTwin.CoreSim.Tests/Fixtures:/fixtures:ro" -v "$PWD/urdf-reference:/out" ros:jazzy-ros-base bash -c "apt-get update -qq && apt-get install -y -qq ros-jazzy-rosbridge-server ros-jazzy-xacro ros-jazzy-urdfdom-py ros-jazzy-control-msgs > /dev/null && . /opt/ros/jazzy/setup.sh && python3 /probe/urdf_reference.py /fixtures /out; (ros2 launch rosbridge_server rosbridge_websocket_launch.xml &) && (python3 /probe/trajectory_client.py &) && python3 /probe/sim_time_probe.py --ros-args -p use_sim_time:=true"
           for i in $(seq 1 150); do (echo > /dev/tcp/127.0.0.1/9090) 2>/dev/null && break; sleep 2; done
           docker logs ros | tail -5
 
