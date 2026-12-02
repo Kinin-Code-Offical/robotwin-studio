@@ -53,17 +53,19 @@ jobs:
 
       - name: ROS 2 Jazzy with rosbridge and a node on sim time
         run: |
-          docker run -d --name ros --network host -v "$PWD/tools/ros:/probe:ro" ros:jazzy-ros-base bash -c             "apt-get update -qq && apt-get install -y -qq ros-jazzy-rosbridge-server > /dev/null && . /opt/ros/jazzy/setup.sh &&              (ros2 launch rosbridge_server rosbridge_websocket_launch.xml &) && python3 /probe/sim_time_probe.py --ros-args -p use_sim_time:=true"
+          mkdir -p urdf-reference
+          docker run -d --name ros --network host -v "$PWD/tools/ros:/probe:ro" -v "$PWD/CoreSim/tests/RobotTwin.CoreSim.Tests/Fixtures:/fixtures:ro" -v "$PWD/urdf-reference:/out" ros:jazzy-ros-base bash -c "apt-get update -qq && apt-get install -y -qq ros-jazzy-rosbridge-server ros-jazzy-xacro ros-jazzy-urdfdom-py > /dev/null && . /opt/ros/jazzy/setup.sh && python3 /probe/urdf_reference.py /fixtures /out; (ros2 launch rosbridge_server rosbridge_websocket_launch.xml &) && python3 /probe/sim_time_probe.py --ros-args -p use_sim_time:=true"
           for i in $(seq 1 150); do (echo > /dev/tcp/127.0.0.1/9090) 2>/dev/null && break; sleep 2; done
           docker logs ros | tail -5
 
       - name: Build the core's tests
         run: dotnet build CoreSim/tests/RobotTwin.CoreSim.Tests/RobotTwin.CoreSim.Tests.csproj -c Release
 
-      - name: The world's clock in a real ROS 2 graph
+      - name: The world's clock in a real ROS 2 graph, and the URDF fixtures as ROS 2 reads them
         env:
           ROBOTWIN_ROSBRIDGE: ws://127.0.0.1:9090
-        run: dotnet test CoreSim/tests/RobotTwin.CoreSim.Tests/RobotTwin.CoreSim.Tests.csproj -c Release --no-build --filter "FullyQualifiedName~RealRosTests" --logger "console;verbosity=detailed"
+          ROBOTWIN_URDF_REFERENCE: ${{ github.workspace }}/urdf-reference   # [d10-11] tools/ros/urdf_reference.py, in the container
+        run: dotnet test CoreSim/tests/RobotTwin.CoreSim.Tests/RobotTwin.CoreSim.Tests.csproj -c Release --no-build --filter "FullyQualifiedName~RealRosTests|FullyQualifiedName~RealUrdfTests" --logger "console;verbosity=detailed"
 
       - name: What ROS saw
         if: always()
