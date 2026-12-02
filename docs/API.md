@@ -205,6 +205,8 @@ The edits of `world.edit` (positions in m, angles in degrees, an object by its i
 | `remove` | `id` (its cables and joints go with it) |
 | `connect` | `a`, `b` as `object:pin` (`"Pil:+"`; a part's pin is checked against the catalogue), `awg?`=24, `length?` (m), `color?` |
 | `disconnect` | `cable` (id or name) |
+| `join` | `a`, `b` (objects), `fastening?` (`vida-somun`, `vida-plastik`, `siyanoakrilat`, `epoksi`, `sicak-tutkal`, `bant`, `kelepce`, `lehim`: its strength and heat path), `name?` — the two fixed together as the app joins them; returns the joint id |
+| `unjoin` | `joint` (id or name) |
 | `add_robot` | `path` (a `.rwproj`), `position?`, `yaw_deg?`, `name?` — the project's Montaj (the saved one, else one put together from its circuit) placed as one robot linked to the project, its middle at `position`; the id is the robot's (`R1`) |
 | `refresh_robot` | `robot` (id or name) — brought up to date from its project when the project changed: where it stands and the cables and joints made to the world are kept, a link whose part is gone dropped |
 | `unlink_robot` | `robot` — its objects stay as the world's own, no longer following the project |

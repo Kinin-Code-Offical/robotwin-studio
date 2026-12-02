@@ -41,7 +41,7 @@ namespace RobotTwin.CoreSim.Automation
                     ["pins"] = J.Strs(lib.Find(x.Part)?.Pins.Select(pin => pin.Name) ?? Enumerable.Empty<string>()),
                 }).ToArray());
             });
-            Add("world.edit", "{ops:[{op: add_part|add_body|move|set|remove|connect|disconnect|add_robot|refresh_robot|remove_robot|unlink_robot|refresh_board|revert|scatter, …}]} → {ids[], world} — hep ya da hiç; dünya baştan kurulur", Edit);
+            Add("world.edit", "{ops:[{op: add_part|add_body|move|set|remove|connect|disconnect|join|unjoin|add_robot|refresh_robot|remove_robot|unlink_robot|refresh_board|revert|scatter, …}]} → {ids[], world} — hep ya da hiç; dünya baştan kurulur", Edit);
             Add("project.map", "{folder, depth=3} → {folder, documents[{path, kind, title, modified, unreadable, used_in[], uses[]}]} — klasördeki belgeler; hangi dünya hangi projeyi robot ya da kart olarak kullanıyor ve güncel mi", Map);
             Add("world.links", "→ {robots[{id, name, path, state, objects[]}], boards[{design, name, path, state, objects[]}]} — projelerine bağlı robotlar ve kartlar; state: up_to_date|source_changed|source_missing|source_unreadable", Links);
         }
@@ -176,6 +176,35 @@ namespace RobotTwin.CoreSim.Automation
                         ?? throw ApiException.Missing("cable", key);
                     doc.Cables.Remove(c);
                     return c.Id;
+                }
+
+                case "join":
+                {
+                    // [api-join] two objects fixed together, as the app's "join" does: screwed, glued or soldered (the
+                    // fastening's strength and its heat path: epoxy conducts far better than two screw heads)
+                    var a = Find(doc, new JsonObject { ["id"] = J.ReqStr(op, "a") });
+                    var b = Find(doc, new JsonObject { ["id"] = J.ReqStr(op, "b") });
+                    if (a == b) throw ApiException.BadParam("b", "an object cannot be joined to itself");
+                    string fastening = J.Str(op, "fastening") ?? string.Empty;
+                    if (fastening.Length > 0 && !Sandbox.Fastening.All.Any(f => string.Equals(f.Id, fastening, StringComparison.OrdinalIgnoreCase)))
+                        throw ApiException.Missing("fastening", fastening, Sandbox.Fastening.All.Select(f => f.Id));
+                    var joint = new WorldJoint
+                    {
+                        Id = doc.NextId("J"), Kind = WorldJointKind.Fixed, ObjectA = a.Id, ObjectB = b.Id,
+                        Fastening = Sandbox.Fastening.All.FirstOrDefault(f => string.Equals(f.Id, fastening, StringComparison.OrdinalIgnoreCase))?.Id ?? string.Empty,
+                        Name = J.Str(op, "name")
+                    };
+                    doc.Joints.Add(joint);
+                    return joint.Id;
+                }
+
+                case "unjoin":
+                {
+                    string key = J.ReqStr(op, "joint");
+                    var joint = doc.Joints.FirstOrDefault(j => j.Id == key) ?? doc.Joints.FirstOrDefault(j => string.Equals(j.Name, key, StringComparison.OrdinalIgnoreCase))
+                        ?? throw ApiException.Missing("joint", key, doc.Joints.Select(j => j.Id));
+                    doc.Joints.Remove(joint);
+                    return joint.Id;
                 }
 
                 case "add_robot":
@@ -333,6 +362,8 @@ namespace RobotTwin.CoreSim.Automation
             ["remove"] = new[] { "op", "id" },
             ["connect"] = new[] { "op", "a", "b", "awg", "color", "length" },
             ["disconnect"] = new[] { "op", "cable" },
+            ["join"] = new[] { "op", "a", "b", "fastening", "name" },
+            ["unjoin"] = new[] { "op", "joint" },
             ["add_robot"] = new[] { "op", "path", "position", "rpy_deg", "yaw_deg", "name" },
             ["refresh_robot"] = new[] { "op", "robot" },
             ["remove_robot"] = new[] { "op", "robot" },

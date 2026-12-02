@@ -156,6 +156,8 @@ Mekanik tam 1 ms'lik adımlarla ilerler: bir çağrının `dt`'sinden artan sür
 | `remove` | `id` (kabloları ve eklemleri de gider) |
 | `connect` | `a`, `b` olarak `nesne:pin` (`"Pil:+"`; parçanın pini katalogdan denetlenir), `awg?`=24, `length?` (m), `color?` |
 | `disconnect` | `cable` (kimlik ya da ad) |
+| `join` | `a`, `b` (nesneler), `fastening?` (`vida-somun`, `vida-plastik`, `siyanoakrilat`, `epoksi`, `sicak-tutkal`, `bant`, `kelepce`, `lehim`: dayanımı ve ısı yolu), `name?` — ikisi uygulamadaki gibi birbirine sabitlenir; eklemin kimliğini döndürür |
+| `unjoin` | `joint` (kimlik ya da ad) |
 | `add_robot` | `path` (bir `.rwproj`), `position?`, `yaw_deg?`, `name?` — projenin montajı (kaydedilen, yoksa devresinden kurulan) projesine bağlı tek bir robot olarak, ortası `position`'da; kimlik robotunkidir (`R1`) |
 | `refresh_robot` | `robot` (kimlik ya da ad) — proje değiştiyse projesinden güncellenir: yeri ve dünyaya kurulan kablolar ve eklemler korunur, parçası kalmayan bağlantı kaldırılır |
 | `unlink_robot` | `robot` — nesneleri dünyanın kendi nesneleri olarak kalır, projeyi artık izlemez |

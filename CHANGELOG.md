@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `world.edit` joins two objects (`join`: screwed, glued or soldered, with that fastening's strength and heat path) and takes a joint apart (`unjoin`); a script could not fix a part to another. A TEC1-12706 glued with epoxy between two 43 g aluminium blocks on 12 V: 18.2 °C below, 68.0 °C above after 30 s (ΔT 70 K).
 - `world.load`'s `environment` takes `humidity` (0 … 1): a world built through the API had no way to set its room's humidity and ran bone dry, so a glass evaporated twice as fast as at 50 % (226 against 92 µg/s for a 40 °C cup 85 mm down).
 - **A Peltier module heats and cools the parts on its faces (cf-aktuator):** its two faces are nodes of the world's heat network (the hot face its +Z side), each joined to the part on its side; its pumped heat goes in each thermal step (Q_c out of the cold face, Q_h = Q_c + V·I into the hot one) and it reads both faces' temperatures. A TEC1-12706 on 12 V between two 43 g aluminium blocks cools the lower one from 25 to 18.3 °C in 30 s and heats the upper one to 68.2 °C; turned over, the other way round.
 - A package's world body says what it is made of (`WorldBodyGeometry.SpecificHeat`): a resistor's ceramic under epoxy 850 J/kg·K, a moulded package 900 (a TO-220 with its tab 650), a ceramic capacitor 800, an electrolytic can 1300, a heater's stainless sheath 500, a silicone pad 1300, a Peltier module 600; the heat network can take it for a part whose material is still the ABS placeholder.
