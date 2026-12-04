@@ -190,7 +190,7 @@ Slow creep and drift only show over time: an impulse solver that loses a little 
 | <!--v:rest.creep-20-fine--><!--v:rest.creep-20-coarse-->Box on a 20° slope, distance moved in 30 s | 0 | 0.000 mm | 0.070 mm |
 | <!--v:rest.creep-25-fine--><!--v:rest.creep-25-coarse-->On 25° (the limit is 26.6°) | 0 | 0.000 mm | 0.015 mm |
 | <!--v:rest.slide-theory--><!--v:rest.slide-fine--><!--v:rest.slide-coarse-->Sliding acceleration on 30° | 2.356 m/s² | 2.357 m/s² | 2.361 m/s² |
-| <!--v:rest.stack-fine--><!--v:rest.stack-coarse-->Top of a twenty-block stack, 20 s (ten blocks at 2 ms) | 0 | 0.037 mm | 0.063 mm |
+| <!--v:rest.stack-fine--><!--v:rest.stack-coarse-->Top of a twenty-block stack, 20 s (ten blocks at 2 ms) | 0 | 0.039 mm | 0.062 mm |
 | <!--v:rest.heavy-on-light-->A light block under one 100 times heavier, pressed in by | 0 | 0.11 mm | — |
 | <!--v:rest.pyramid-->A 120-block pyramid fifteen wide, each row on the gaps of the one under it: its top's drift in 5 s / the most a block sank | 0 / 0 | 0.000 / 0.000 mm | — |
 | <!--v:rest.fourbar-swing-->A crank-rocker four-bar (ground 200, crank 50, coupler 200, rocker 150 mm) turned 60 times in a minute: the rocker's swing | 41.810° | 41.811° | — |
@@ -232,7 +232,7 @@ The same four measurements at every size L, at the app's step (1 ms, 0.5 ms subs
 | L | Pendulum period (2π√(L/g)·(1 + θ²/16)) | Slide (of v²/2μg) | Creep on 20° | Bounce (of e² = 0.846) |
 | --- | --- | --- | --- | --- |
 | <!--v:scale.1mm-->1 mm | −0.173 % | 98.41 % | 0 | 0.786 |
-| <!--v:scale.1mm-fine-->1 mm at 0.1 ms | +0.001 % | 99.60 % | 0 | 0.835 |
+| <!--v:scale.1mm-fine-->1 mm at 0.1 ms | +0.001 % | 99.57 % | 0 | 0.835 |
 | <!--v:scale.1cm-->1 cm | +0.007 % | 99.52 % | 0 | 0.830 |
 | <!--v:scale.10cm-->10 cm | +0.008 % | 99.85 % | 0 | 0.840 |
 | <!--v:scale.1m-->1 m | +0.008 % | 99.95 % | 0 | 0.845 |

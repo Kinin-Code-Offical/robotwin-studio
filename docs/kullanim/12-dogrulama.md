@@ -190,7 +190,7 @@ Yavaş sürünme ve kayma ancak zamanla görünür: her adımda biraz kaybeden b
 | <!--v:rest.creep-20-fine--><!--v:rest.creep-20-coarse-->20°'lik eğimdeki kutunun 30 s'de kayması | 0 | 0,000 mm | 0,070 mm |
 | <!--v:rest.creep-25-fine--><!--v:rest.creep-25-coarse-->25°'lik eğimde (sınır 26,6°) | 0 | 0,000 mm | 0,015 mm |
 | <!--v:rest.slide-theory--><!--v:rest.slide-fine--><!--v:rest.slide-coarse-->30°'lik eğimde kayma ivmesi | 2,356 m/s² | 2,357 m/s² | 2,361 m/s² |
-| <!--v:rest.stack-fine--><!--v:rest.stack-coarse-->Yirmi bloklu yığının tepesi, 20 s (2 ms'de on blok) | 0 | 0,037 mm | 0,063 mm |
+| <!--v:rest.stack-fine--><!--v:rest.stack-coarse-->Yirmi bloklu yığının tepesi, 20 s (2 ms'de on blok) | 0 | 0,039 mm | 0,062 mm |
 | <!--v:rest.heavy-on-light-->100 kat ağır bloğu taşıyan hafif bloğun gömülmesi | 0 | 0,11 mm | — |
 | <!--v:rest.pyramid-->On beş genişlikte, her sırası alttakinin aralıklarına oturan 120 bloklu piramit: tepesinin 5 s'deki kayması / bir bloğun en çok gömülmesi | 0 / 0 | 0,000 / 0,000 mm | — |
 | <!--v:rest.fourbar-swing-->Krank-sarkaç dört çubuk (zemin 200, krank 50, biyel 200, sarkaç 150 mm), bir dakikada 60 tur: sarkacın salınımı | 41,810° | 41,811° | — |
@@ -232,7 +232,7 @@ Her L boyunda aynı dört ölçüm, uygulamanın adımında (1 ms, 0,5 ms alt ad
 | L | Sarkaç periyodu (2π√(L/g)·(1 + θ²/16)) | Kayma (v²/2μg'nin) | 20°'de sürünme | Sekme (e² = 0,846'nın) |
 | --- | --- | --- | --- | --- |
 | <!--v:scale.1mm-->1 mm | −%0,173 | %98,41 | 0 | 0,786 |
-| <!--v:scale.1mm-fine-->1 mm, 0,1 ms'de | +%0,001 | %99,60 | 0 | 0,835 |
+| <!--v:scale.1mm-fine-->1 mm, 0,1 ms'de | +%0,001 | %99,57 | 0 | 0,835 |
 | <!--v:scale.1cm-->1 cm | +%0,007 | %99,52 | 0 | 0,830 |
 | <!--v:scale.10cm-->10 cm | +%0,008 | %99,85 | 0 | 0,840 |
 | <!--v:scale.1m-->1 m | +%0,008 | %99,95 | 0 | 0,845 |
