@@ -122,6 +122,7 @@ Testler: `CableStretchTests`. 22 AWG tel: 0,3255 mm² bakır, E·A 38,1 kN, akma
 | <!--v:flex.ruler-f1-->Aynı cetvelin ilk eğilme frekansı (βL = 1,875) | 9,06 Hz | 9,08 Hz | +0,02 Hz | +0,2 % | ±3 % |
 | <!--v:flex.ruler-20g-->Ucuna 20 g asılı cetvelin sehimi | 8,81 mm | 8,76 mm | −0,05 mm | −0,5 % | ±3 % |
 | <!--v:flex.ruler-stress-->Cetvelin kök gerilmesi (6·M/(b·h²)) | 20,79 MPa | 20,74 MPa | −0,05 MPa | −0,3 % | ±3 % |
+| <!--v:flex.simply-supported-->Aralarında 380 mm olan iki bıçak ağzına konan 400 × 25 × 1 mm çelik cetvel: aradaki sehimi, q·L²·(5L² − 24a²)/(384·E·I)'ya göre | 1,250 mm | 1,243 mm | −0,007 mm | −0,6 % | ±5 % |
 | <!--v:flex.plate-f1-->200 × 200 × 2 mm çelik konsol plaka, 1. kip (Leissa, λ² = 3,492, ν = 0,3) | 42,31 Hz | 42,34 Hz | +0,03 Hz | +0,08 % | ±3 % |
 | <!--v:flex.plate-f2-->Aynı plaka, 2. (burulma) kip (λ² = 8,525) | 103,29 Hz | 99,39 Hz | −3,90 Hz | −3,8 % | ±5 % |
 | <!--v:flex.plate-sag-->Aynı plakanın serbest kenar ortası sehimi: geniş plaka q·a⁴/(8D) ile şerit q·a⁴/(8D(1−ν²)) arasında | 0,2116–0,2310 mm | 0,2148 mm | — | aralıkta | aralık |

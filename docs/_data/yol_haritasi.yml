@@ -3099,9 +3099,10 @@ asamalar:
     ayrinti: Parçalar katı gibi çarpışıyor, temasta alt adım inceliyor; cetvele düşen bilye ve blok testli. Mesnet, kavrama ve sürtünmeli temas sınanmadı.
     alan: Fizik
     oncelik: P2
-    durum: kismen
+    durum: bitti
     dis: '2.10'
-    kanit: 08-esnek-govdeler.md:3, :17; SharedPhysicsTests.cs:102; 12-dogrulama.md:60
+    kanit: 08-esnek-govdeler.md:3, :17; SharedPhysicsTests.cs:102; 12-dogrulama.md:60; FlexContactTests
+    not: '4 Aralık, bitti (Side chat): mesnet, kavrama ve sürtünmeli temas testli: iki bıçak ağzındaki cetvel basit mesnetli kiriş gibi sarkar (1,243 mm, kuram 1,250), ahşap eğimde statik sürtünme açısının altında durur, kinetiğin üstünde kayar; iki kauçuk çene arasındaki şerit 2·μ·N ağırlığını taşıdıkça tutulur, taşımayınca kayar (FlexContactTests).'
   - id: d2-11
     baslik: İnce kâğıt, kumaş ve zar davranışının doğrulanması
     ayrinti: 'Kâğıt esnek plaka olarak kurulabiliyor ama çırpınması doğrulanmadı (İnceleme 7. bölüm). Plaka hücreleri düzlemde rijit: kumaş ve zar modeli yok. Modeller kumas-zar ve kagit-kat maddelerinde.'
