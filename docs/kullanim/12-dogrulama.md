@@ -289,7 +289,20 @@ Adımın bıraktığı hata, hareket boyuna göre hızlandıkça büyür: sarkac
 
 **Esnek gövdenin içindeki sıcaklık:** esnek kirişin her parçası bir hücredir (kesiti kendi kütlesinden). 150 × 10 × 0,3 mm alüminyum şerit bir ucundan 100 °C'de tutulan çelik bloğa sıkılı, durgun 20 °C havada: 9 parçasının sıcaklık artışı kanat çözümüne cosh(m(Lc − x))/cosh(m·Lc) kök artışının en çok 0,038'i kadar uyar (±0,05). Devre parçalarının ve motorların içi kendi iç düğümleridir: eleman ile gövdesi; sargı, çekirdek ve kasa.
 
-**Test, kaynak, koşullar ve geçerlilik:** `ThermalValidationTests`, `SharedPhysicsTests`, `ThermalWorldTests`, `DeviceHeatTests`, `HeatFieldTests`, `FlexHeatFieldTests`. Referanslar: 1B geçici iletimin Fourier serisi çözümü, ısıtılan plakanın enerji dengesi, kanat denklemi (uçtan taşınımlı, düzeltilmiş boy). Geçerlilik: [Isı](../fizik/03-isi.md) bölümünün geçerlilik aralığı.
+**Taşınım ölçüme karşı ve parçalar arası ışınım:**
+
+| Ölçüm | Referans | Simülasyon | Bağıl hata | Kabul sınırı |
+| --- | --- | --- | --- | --- |
+| Durgun hava, yatay silindir Ø3 / 10 / 30 / 50 mm, +30…60 K (Morgan 1975, ölçümlerden) | 19,07 / 9,90–11,28 / 6,90 / 7,13 W/m²K | 15,74 / 8,51–9,86 / 6,26 / 6,69 | −17,5 / −14,0…−12,6 / −9,3 / −6,2 % | −20 / +10 % |
+| Rüzgârda silindir Ø5 / 10 / 30 / 50 mm, 1–10 m/s (Hilpert 1933, ölçümlerden) | 46,76 / 53,89 / 31,47 / 54,49 W/m²K | 47,57 / 58,26 / 34,56 / 54,45 | +1,7 / +8,1 / +9,8 / −0,1 % | −15 / +20 % |
+| Dikey 100 mm plaka, +30 K: kendi bağıntısı (Churchill–Chu, yüksekliği üzerinden), modelin yatay silindir bağıntısı yerine | 5,67 W/m²K | 5,05 | −11 % | modelin sınırı |
+| Hizalı paralel kareler, kenar = aralık: görme faktörü (Howell C-11) | 0,1998 | 0,1998 | 0 | ±0,001 |
+| 100 °C'deki PLA plakanın 10 mm üstündeki eşi (F 0,827): geçen ısı, iki yüzeyli gri değişim | 3,98 W | 4,02 W | +1,1 % | ±2 % |
+| Aynı plaka 300 mm yana kaydırılmış: geçen ısı | 0 | 0 | — | 0 |
+
+Durgun havada küçük parçalar Morgan'ın ölçümlerinden biraz serin kalır (Churchill–Chu düşük Rayleigh sayısında altta kalır). Parçanın yönü taşınıma girmez: her parça orta boyutu üzerinden yatay silindirdir (dikey plakada −%11). Işınım kutu parçaların karşılıklı paralel yüzleri arasındadır; açılı yüzler ve yuvarlak parçalar yalnız odaya ışır, aradaki havanın iletimi yoktur.
+
+**Test, kaynak, koşullar ve geçerlilik:** `ThermalValidationTests`, `SharedPhysicsTests`, `ThermalWorldTests`, `DeviceHeatTests`, `HeatFieldTests`, `FlexHeatFieldTests`, `ConvectionMeasurementTests`, `RadiationExchangeTests`. Referanslar: 1B geçici iletimin Fourier serisi çözümü, ısıtılan plakanın enerji dengesi, kanat denklemi (uçtan taşınımlı, düzeltilmiş boy). Geçerlilik: [Isı](../fizik/03-isi.md) bölümünün geçerlilik aralığı.
 
 ## 4. Aerodinamik ve uçuş
 

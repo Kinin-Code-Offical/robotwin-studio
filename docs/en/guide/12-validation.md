@@ -289,7 +289,20 @@ What the step leaves grows as the motion gets quicker for its size: a pendulum's
 
 **The temperature inside a flexible body:** each piece of a flexible beam is a cell (its section from its own mass). A 150 × 10 × 0.3 mm aluminium strip clamped at one end to a steel block kept at 100 °C, in still 20 °C air: its 9 pieces' rises fit the fin solution cosh(m(Lc − x))/cosh(m·Lc) within 0.038 of the root's rise (±0.05). Inside a circuit part or a motor are its own inner nodes: element and body; winding, core and can.
 
-**Test, source, conditions and validity:** `ThermalValidationTests`, `SharedPhysicsTests`, `ThermalWorldTests`, `DeviceHeatTests`, `HeatFieldTests`, `FlexHeatFieldTests`. References: the Fourier-series solution of 1D transient conduction, the energy balance of a heated plate, the fin equation (with tip convection, corrected length). Validity: the range of validity in [Heat](../physics/03-heat.md).
+**Convection against measurement, and radiation between parts:**
+
+| Measurement | Reference | Simulation | Relative error | Acceptance |
+| --- | --- | --- | --- | --- |
+| Still air, horizontal cylinder Ø3 / 10 / 30 / 50 mm, +30…60 K (Morgan 1975, from measurements) | 19.07 / 9.90–11.28 / 6.90 / 7.13 W/m²K | 15.74 / 8.51–9.86 / 6.26 / 6.69 | −17.5 / −14.0…−12.6 / −9.3 / −6.2 % | −20 / +10 % |
+| Cylinder in a draught Ø5 / 10 / 30 / 50 mm, 1–10 m/s (Hilpert 1933, from measurements) | 46.76 / 53.89 / 31.47 / 54.49 W/m²K | 47.57 / 58.26 / 34.56 / 54.45 | +1.7 / +8.1 / +9.8 / −0.1 % | −15 / +20 % |
+| Vertical 100 mm plate, +30 K: its own correlation (Churchill–Chu over its height), against the model's horizontal cylinder | 5.67 W/m²K | 5.05 | −11 % | the model's limit |
+| Aligned parallel squares, side = gap: view factor (Howell C-11) | 0.1998 | 0.1998 | 0 | ±0.001 |
+| A PLA plate at 100 °C and its twin 10 mm above (F 0.827): the heat across, two-surface grey exchange | 3.98 W | 4.02 W | +1.1 % | ±2 % |
+| The same plate moved 300 mm aside: the heat across | 0 | 0 | — | 0 |
+
+In still air small parts run a little cooler than Morgan's measurements (Churchill–Chu falls short at low Rayleigh numbers). A part's orientation does not enter its convection: each part is a horizontal cylinder over its middle size (−11 % for a vertical plate). Radiation is between the facing parallel faces of box parts; faces at an angle and round parts radiate to the room alone, and the air between them does not conduct.
+
+**Test, source, conditions and validity:** `ThermalValidationTests`, `SharedPhysicsTests`, `ThermalWorldTests`, `DeviceHeatTests`, `HeatFieldTests`, `FlexHeatFieldTests`, `ConvectionMeasurementTests`, `RadiationExchangeTests`. References: the Fourier-series solution of 1D transient conduction, the energy balance of a heated plate, the fin equation (with tip convection, corrected length). Validity: the range of validity in [Heat](../physics/03-heat.md).
 
 ## 4. Aerodynamics and flight
 

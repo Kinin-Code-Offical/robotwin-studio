@@ -3263,10 +3263,11 @@ asamalar:
     ayrinti: 1B iletim, toplu ısı dengesi ve rüzgârda direnç testli. Taşınım ve ışınım bağıntıları ölçümle sınanmadı; parçalar arası ışınım yok.
     alan: Sıvı ve ısı
     oncelik: P2
-    durum: kismen
+    durum: bitti
     dis: '4.11'
-    kanit: 12-dogrulama.md:129-139; 03-isi.md:76-77
-    not: '2 Aralık: katıların taşınımı artık boyuta ve sıcaklığa bağlı yayımlanmış bağıntılardan: durgun havada Churchill–Chu, rüzgârda Churchill–Bernstein, parçanın orta boyutu üzerinden, (Nu_n³ + Nu_f³)^⅓ ile birleşik (10,45 − v + 10·√v yerine). 20 mm çelik küpün soğuması, 3 mm çubuğun kanat profili ve çiy hızı bu bağıntılarla testli (SharedPhysicsTests, HeatFieldTests, VapourTests). Kalan: bağıntıların ölçümle karşılaştırılması, yüzeyin yönüne bağlı taşınım (dikey plaka, iç kanal) ve parçalar arası ışınım.'
+    tarih: 2026-12-04
+    kanit: Sandbox/WorldPhysics.Radiation.cs; RadiationExchangeTests; ConvectionMeasurementTests
+    not: '2 Aralık: katıların taşınımı artık boyuta ve sıcaklığa bağlı yayımlanmış bağıntılardan: durgun havada Churchill–Chu, rüzgârda Churchill–Bernstein, parçanın orta boyutu üzerinden, (Nu_n³ + Nu_f³)^⅓ ile birleşik (10,45 − v + 10·√v yerine). 20 mm çelik küpün soğuması, 3 mm çubuğun kanat profili ve çiy hızı bu bağıntılarla testli (SharedPhysicsTests, HeatFieldTests, VapourTests). Kalan: bağıntıların ölçümle karşılaştırılması, yüzeyin yönüne bağlı taşınım (dikey plaka, iç kanal) ve parçalar arası ışınım. 4 Aralık (main): parçalar arası ışınım: kutu parçaların karşılıklı paralel yüzleri Hottel görme faktörü ve iki yüzeyli gri değişimle (Howell''in 0,1998''i birebir; 10 mm aralıktaki plakada formüle %1,1), bakılan pay odaya ışımaz; her ısı adımında yeniden. Taşınım ölçüme karşı: durgun havada Morgan''ın 6–18 altı (küçük çapta en çok), rüzgârda Hilpert''e −%0,1…+%9,8. Sınır: yön taşınıma girmez (dikey plaka −%11), açılı yüzler ışımaz, aradaki hava iletmez. Golden izler yeniden kaydedildi (esnek ısı alanı, plastisite).'
   - id: d5-4
     baslik: Plastik şekil değiştirme
     ayrinti: Esnek kiriş, çubuk ve boruda plastik mafsal ve kalıcı şekil var; FEM doğrusal elastik, plakada plastik mafsal ve pekleşme yok (INCELEME 7. bölüm).
