@@ -616,6 +616,13 @@ namespace RobotTwin.CoreSim.Sandbox
         public AssemblySource? SourceOf(string projectId) =>
             AssemblySources.FirstOrDefault(s => string.Equals(s.ProjectId, projectId, StringComparison.OrdinalIgnoreCase));
         public WorldSpec Environment { get; set; } = new WorldSpec { Name = "Atölye", Width = 4, Depth = 3, Walls = false, Track = "none" };
+        /// <summary>
+        /// [api-0.13] Sensors added to the world through the API (sensor.add, world.load's "sensors") as they were asked for:
+        /// the project's own, saved with it and added again when it is loaded. One added with "temporary": true is the run's
+        /// only and is not saved. (A sensor added through the API was lost when the world was saved and opened again.)
+        /// </summary>
+        public List<System.Text.Json.Nodes.JsonObject>? Sensors { get; set; }
+
         public List<WorldObject> Objects { get; set; } = new List<WorldObject>();
         public List<WorldCable> Cables { get; set; } = new List<WorldCable>();
         public List<WorldJoint> Joints { get; set; } = new List<WorldJoint>();

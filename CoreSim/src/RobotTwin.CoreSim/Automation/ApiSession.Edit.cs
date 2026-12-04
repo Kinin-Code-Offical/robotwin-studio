@@ -52,7 +52,7 @@ namespace RobotTwin.CoreSim.Automation
             if (!(R is WorldRunner w)) throw new ApiException(ApiException.Unsupported, "world.edit needs a world (load one first; a vehicle or a circuit is not edited this way)", "unsupported", null);
             if (!(J.Get(p, "ops") is JsonArray ops) || ops.Count == 0) throw ApiException.BadParam("ops", "expected a list of edits");
             if (ops.Count > 500) throw ApiException.BadParam("ops", "at most 500 edits in one request");
-            var doc = WorldDocument.FromJsonStrict(w.World.ToJson());   // a copy: an edit that fails leaves the loaded world as it was
+            var doc = WorldDocument.FromJsonStrict(Design(w).ToJson());   // a copy of the design: an edit that fails leaves the loaded world as it was
             var ids = new JsonArray();
             for (int i = 0; i < ops.Count; i++)
             {
@@ -79,7 +79,9 @@ namespace RobotTwin.CoreSim.Automation
         private void Reload(WorldRunner w, WorldDocument doc)
         {
             var load = (JsonObject)(_loadParams?.DeepClone() ?? new JsonObject());
-            foreach (var key in new[] { "path", "example", "geometry", "sensors" }) load.Remove(key);
+            // [api-0.13] "environment" too: the document already holds what the load set (its obstacles, friction …); applied
+            // again on top, every edit added the load's obstacles once more (one became three after two edits)
+            foreach (var key in new[] { "path", "example", "geometry", "sensors", "environment" }) load.Remove(key);
             load["world_json"] = doc.ToJson();
             var carried = w.Sensors.Specs.Where(s => s.Asked != null && (s.Object == null || doc.Find(s.Object) != null))
                 .Select(s => (JsonNode)s.Asked!.DeepClone()).ToArray();
@@ -89,10 +91,7 @@ namespace RobotTwin.CoreSim.Automation
             // done to it. The edit was journaled while the load already held it, so a restore made the edits twice (two
             // cables became four) and made again the steps taken before it.
             _journal.Clear();
-            _physicalBase = null;
-            _noiseBase = null;
-            _pendingActions.Clear();
-            _profileMark = null;
+            Fresh();
         }
 
         private JsonNode? EditOne(WorldDocument doc, JsonObject op)

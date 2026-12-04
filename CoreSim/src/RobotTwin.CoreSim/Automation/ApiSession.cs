@@ -372,12 +372,8 @@ namespace RobotTwin.CoreSim.Automation
             Add("world.load", "{path | example | world_json | project_data, seed?, firmware?, start?: rest|steady, max_step?, rel_tol?, damage?, geometry?, environment?, arena?, sensors?[]} → describe", p =>
             {
                 Load(p ?? new JsonObject());
-                _physicalBase = null;   // [ai-rl-paralel] the new world's own masses are its basis
-                _noiseBase = null;
-                _actionLatency = 0;
-                _pendingActions.Clear();
+                Fresh();
                 _journal.Clear();   // [api-anlik] a snapshot from here on is this world and what is done to it
-                _profileMark = null;   // [d6-8] its solvers from its start
                 return R.Describe();
             });
             Add("world.reset", "{seed?, randomize?: {position, yaw_deg, mass, friction, sensor_noise, action_latency_ms}, observe?[]} → {time, seed, randomized?, observation}", Reset);
@@ -402,7 +398,7 @@ namespace RobotTwin.CoreSim.Automation
                 string path = J.ReqStr(p, "path");
                 if (!path.EndsWith(WorldDocument.Extension, StringComparison.OrdinalIgnoreCase)) path += WorldDocument.Extension;
                 path = SafePath(path, WorldDocument.Extension);
-                W.World.Save(path);
+                Design(W, sensors: true).Save(path);
                 return path;
             });
             Add("world.export_geometry", "{path?} → bu dünyanın gövde geometrisi (JSON)", p =>
@@ -650,7 +646,7 @@ namespace RobotTwin.CoreSim.Automation
                 foreach (var n in names.Count > 0 ? names : R.Sensors.All.Where(s => s.Type != "camera" && s.Type != "depth").Select(s => s.Name).ToList()) o[n] = Observe(n);
                 return o;
             });
-            Add("sensor.add", "{name?, type, object?, offset?[x,y,z], rpy_deg?[r,p,y], ...params} → sensör", p => AddSensor(R, p));
+            Add("sensor.add", "{name?, type, object?, offset?[x,y,z], rpy_deg?[r,p,y], temporary?, ...params} → sensör", p => AddSensor(R, p));
             Add("sensor.remove", "{name} → bool", p => R.Sensors.Remove(J.ReqStr(p, "name")));
 
             // ---------------------------------------------------------------- actuators
@@ -742,7 +738,30 @@ namespace RobotTwin.CoreSim.Automation
 
         // ================================================================ load / reset / step
 
-        private void Load(JsonObject p)
+        /// <summary>
+        /// [api-0.13] The bytes of the file the world was loaded from, as they were read: a snapshot keeps them, so a restore
+        /// loads the world it was taken in even when the file has changed since (it read the file again: a box moved in the
+        /// file after the snapshot came back moved).
+        /// </summary>
+        private byte[]? _loadedFile;
+
+        /// <summary>[api-0.13] A project from its file's bytes: a package (a zip), or a first-version project (one schematic's JSON).</summary>
+        private static ProjectPackage ProjectFrom(byte[] bytes, string path)
+        {
+            if (bytes.Length > 1 && bytes[0] == (byte)'P' && bytes[1] == (byte)'K') return ProjectPackage.FromBytes(bytes);
+            string copy = Path.Combine(Path.GetTempPath(), "rw-project-" + Guid.NewGuid().ToString("N") + Path.GetExtension(path));
+            try
+            {
+                File.WriteAllBytes(copy, bytes);
+                return ProjectPackage.Load(copy);
+            }
+            finally
+            {
+                File.Delete(copy);
+            }
+        }
+
+        private void Load(JsonObject p, byte[]? file = null)
         {
             // [rest-start] "rest": the circuit powered up at t = 0 (every capacitor empty, every inductor still), as a real one;
             // "steady" (the default): from its DC operating point, as if it had been on for ever
@@ -767,19 +786,21 @@ namespace RobotTwin.CoreSim.Automation
             string? path = J.Str(p, "path");
             string? example = J.Str(p, "example");
             string? json = J.Str(p, "world_json");
+            byte[]? read = null;
             if (path != null)
             {
                 path = SafePath(path, WorldDocument.Extension, ".rwproj", ".rwpkg", ".json");
-                if (!File.Exists(path)) throw ApiException.Missing("file", path);
+                if (file == null && !File.Exists(path)) throw ApiException.Missing("file", path);
+                read = file ?? File.ReadAllBytes(path);
                 if (path.EndsWith(WorldDocument.Extension, StringComparison.OrdinalIgnoreCase))
                 {
-                    var world = WorldDocument.Load(path);
+                    var world = WorldDocument.FromBytes(read);
                     ApplyEnvironment(world, p);
                     runner = new WorldRunner(world, options, GeometryFor(world, path, J.Str(p, "geometry")));
                 }
                 else
                 {
-                    runner = ProjectRunner(ProjectPackage.Load(path), options, p);
+                    runner = ProjectRunner(ProjectFrom(read, path), options, p);
                 }
             }
             else if (J.Str(p, "project_data") is { } data)
@@ -841,6 +862,14 @@ namespace RobotTwin.CoreSim.Automation
             // cannot be added leaves the old world loaded, not half of the new one (H4 of the 0.8.0 review).
             try
             {
+                var listed = J.Get(p, "sensors") is JsonArray ls ? ls.OfType<JsonObject>().Select(x => J.Str(x, "name")).Where(n => n != null).ToHashSet() : new HashSet<string?>();
+                if (runner is WorldRunner wr && wr.World.Sensors is { } saved)
+                {
+                    wr.World.Sensors = null;   // [api-0.13] the run holds them now (an edit carries them, a save writes them back)
+                    foreach (var so in saved)
+                        if (!listed.Contains(J.Str(so, "name"))) AddSensor(runner, (JsonObject)so.DeepClone());
+                }
+
                 if (J.Get(p, "sensors") is { } list)
                 {
                     if (!(list is JsonArray sensors)) throw ApiException.BadParam("sensors", "expected a list of sensors");
@@ -860,6 +889,7 @@ namespace RobotTwin.CoreSim.Automation
             Runner?.Dispose();
             Runner = runner;
             _loadParams = (JsonObject)p.DeepClone();
+            _loadedFile = read;
         }
 
         /// <summary>[variants-code] A project with a robot assembly runs as a vehicle; a plain circuit runs with its boards' code.</summary>
@@ -883,7 +913,7 @@ namespace RobotTwin.CoreSim.Automation
             if (J.Vec(p, "rpy_deg", 3600) is { } rpy) spec.Rotation = J.FromRpy(rpy.X * Math.PI / 180, rpy.Y * Math.PI / 180, rpy.Z * Math.PI / 180);
             else if (J.Quat(p, "rotation") is { } q) spec.Rotation = q;
             var prm = p != null ? (JsonObject)p.DeepClone() : new JsonObject();
-            foreach (var k in new[] { "name", "type", "object", "offset", "rpy_deg", "rotation" }) prm.Remove(k);
+            foreach (var k in new[] { "name", "type", "object", "offset", "rpy_deg", "rotation", "temporary" }) prm.Remove(k);
             // [sensor-params] the settings nested as world.edit nests a part's ("params": {...}) are the sensor's too: they
             // were kept as one setting named "params" and the sensor ran on its defaults
             if (prm["params"] is JsonObject nested)
@@ -1049,6 +1079,20 @@ namespace RobotTwin.CoreSim.Automation
         /// </summary>
         private double _actionLatency;
 
+        /// <summary>
+        /// [api-0.13] What a newly loaded world starts from, whatever loaded it (world.load, an edit, a restore): no action on its
+        /// way, no latency, the world's own masses and sensor noise as the basis of any randomization. A restore used to keep
+        /// them: a command sent after the snapshot, 100 ms on its way, still arrived in the restored run.
+        /// </summary>
+        private void Fresh()
+        {
+            _physicalBase = null;   // [ai-rl-paralel] the new world's own masses are its basis
+            _noiseBase = null;
+            _actionLatency = 0;
+            _pendingActions.Clear();
+            _profileMark = null;   // [d6-8] its solvers from its start
+        }
+
         /// <summary>[ai-rl-paralel] Actions on their way: each applied when the run's time reaches its due time.</summary>
         private readonly List<(double Due, JsonObject Action)> _pendingActions = new List<(double, JsonObject)>();
 
@@ -1167,6 +1211,30 @@ namespace RobotTwin.CoreSim.Automation
             return drawn;
         }
 
+        /// <summary>
+        /// [api-0.13] The world as designed, apart from the run: an episode's randomized masses and friction taken back out
+        /// (they are the episode's, drawn at its reset, not the design's: a mass drawn once was saved, and kept through an edit
+        /// after randomization was turned off), and with <paramref name="sensors"/> the project's sensors added through the API.
+        /// </summary>
+        private WorldDocument Design(WorldRunner w, bool sensors = false)
+        {
+            bool drawn = _physicalBase is { } b0 && ReferenceEquals(b0.Runner, w);
+            var asked = sensors ? w.Sensors.Specs.Where(s => s.Asked != null && !J.Bool(s.Asked, "temporary", false) && (s.Object == null || w.World.Find(s.Object) != null))
+                .Select(s => (JsonObject)s.Asked!.DeepClone()).ToList() : null;
+            if (!drawn && (asked == null || asked.Count == 0)) return w.World;
+            var copy = w.World.Clone();
+            if (drawn)
+            {
+                var b = _physicalBase!.Value;
+                foreach (var o in copy.Objects)
+                    if (b.Masses.TryGetValue(o.Id, out var m)) o.MassKg = m.Own;
+                copy.Environment.Friction = b.Friction;
+            }
+
+            if (asked != null && asked.Count > 0) copy.Sensors = asked;
+            return copy;
+        }
+
         /// <summary>[api-atomic] The shortest step a request may take (1 µs): below it a "step" is rounding, not time.</summary>
         public const double MinDt = 1e-6;
 
@@ -1183,10 +1251,16 @@ namespace RobotTwin.CoreSim.Automation
             double dt = J.Num(p, "dt", 0.01);
             if (dt < MinDt || dt > 10) throw ApiException.BadParam("dt", "must be within 1e-6 … 10 s");
             int steps = J.Int(p, "steps", 1);
+            double last = 0;   // [api-0.13] a duration's last step, cut short to land on it (0: every step is dt)
             if (J.Num(p, "duration") is { } duration)
             {
                 if (!(duration > 0) || duration / dt > 10_000_000) throw ApiException.BadParam("duration", "must be above 0 and at most 1e7 steps of dt");
-                steps = Math.Max(1, (int)Math.Round(duration / dt));
+                // whole steps of dt, then what is left of the duration: 0.15 s at dt 0.1 is 0.1 + 0.05 (rounded to the
+                // nearest whole step, 0.15 / 0.1 = 1.4999… ran one step of 0.1 and said nothing)
+                steps = (int)Math.Floor(duration / dt + 1e-9);
+                double rest = duration - steps * dt;
+                if (rest > MinDt) (steps, last) = (steps + 1, rest);
+                steps = Math.Max(1, steps);
             }
 
             if (steps < 0 || steps > 10_000_000) throw ApiException.BadParam("steps", "must be a whole number within 0 … 10 000 000");
@@ -1225,7 +1299,7 @@ namespace RobotTwin.CoreSim.Automation
             foreach (var n in observe) CheckObservation(n);
             try
             {
-                return StepChecked(r, actions, dt, steps, pace, stopOnFailure, drain, observe);
+                return StepChecked(r, actions, dt, steps, pace, stopOnFailure, drain, observe, last);
             }
             catch (ApiException ex)
             {
@@ -1234,13 +1308,13 @@ namespace RobotTwin.CoreSim.Automation
             }
         }
 
-        private JsonNode StepChecked(SimRunner r, List<JsonObject> actions, double dt, int steps, double pace, bool stopOnFailure, bool drain, List<string> observe)
+        private JsonNode StepChecked(SimRunner r, List<JsonObject> actions, double dt, int steps, double pace, bool stopOnFailure, bool drain, List<string> observe, double last = 0)
         {
             _cancelStep = false;
             _stepping = true;
             try
             {
-                return StepLoop(r, actions, dt, steps, pace, stopOnFailure, drain, observe);
+                return StepLoop(r, actions, dt, steps, pace, stopOnFailure, drain, observe, last);
             }
             finally
             {
@@ -1279,7 +1353,7 @@ namespace RobotTwin.CoreSim.Automation
             _stepStatus = s.ToJsonString(J.Wire);
         }
 
-        private JsonNode StepLoop(SimRunner r, List<JsonObject> actions, double dt, int steps, double pace, bool stopOnFailure, bool drain, List<string> observe)
+        private JsonNode StepLoop(SimRunner r, List<JsonObject> actions, double dt, int steps, double pace, bool stopOnFailure, bool drain, List<string> observe, double last = 0)
         {
             foreach (var a in actions)
             {
@@ -1295,7 +1369,8 @@ namespace RobotTwin.CoreSim.Automation
             LeaveStatus(r, 0, steps);
             for (int i = 0; i < steps; i++)
             {
-                double covered = _pendingActions.Count == 0 ? r.Step(dt) : StepWithArrivals(r, dt);
+                double h = last > 0 && i == steps - 1 ? last : dt;
+                double covered = _pendingActions.Count == 0 ? r.Step(h) : StepWithArrivals(r, h);
                 simTime += covered;
                 done++;
                 Publish(r);   // [api-anlik] its events to the subscribers as they come

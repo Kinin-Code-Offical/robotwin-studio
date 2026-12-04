@@ -59,6 +59,7 @@ namespace RobotTwin.CoreSim.Automation
             public string Id = string.Empty;
             public double Time;
             public JsonObject Load = new JsonObject();
+            public byte[]? File;   // [api-0.13] the world file's bytes as loaded (never changed: shared, not copied)
             public List<(string Method, JsonObject? Params)> Calls = new List<(string, JsonObject?)>();
             public DateTime Taken;
         }
@@ -91,7 +92,7 @@ namespace RobotTwin.CoreSim.Automation
                     _snapshots.Remove(_snapshots.Values.OrderBy(s => s.Taken).First().Id);
                 _snapshots[id] = new Snapshot
                 {
-                    Id = id, Time = r.Time, Load = (JsonObject)_loadParams.DeepClone(), Taken = DateTime.UtcNow,
+                    Id = id, Time = r.Time, Load = (JsonObject)_loadParams.DeepClone(), File = _loadedFile, Taken = DateTime.UtcNow,
                     Calls = _journal.Select(c => (c.Method, (JsonObject?)c.Params?.DeepClone())).ToList(),
                 };
                 return new JsonObject { ["id"] = id, ["time"] = J.N(r.Time), ["calls"] = _journal.Count };
@@ -104,7 +105,8 @@ namespace RobotTwin.CoreSim.Automation
                 _replaying = true;
                 try
                 {
-                    Load((JsonObject)snap.Load.DeepClone());
+                    Load((JsonObject)snap.Load.DeepClone(), snap.File);
+                    Fresh();   // [api-0.13] nothing of the run after the snapshot: no command on its way, no latency
                     _journal.Clear();
                     foreach (var (method, prm) in snap.Calls)
                     {
@@ -172,6 +174,8 @@ namespace RobotTwin.CoreSim.Automation
                 // the steps it took (a wall-clock limit or sim.cancel may have stopped it short), never paced again
                 var q = p == null ? new JsonObject() : (JsonObject)p.DeepClone();
                 if (r["steps"] is JsonValue done && done.TryGetValue(out int steps)) q["steps"] = steps;
+                // [api-0.13] a duration cut short (cancelled, or the wall-clock limit) is made again as the whole steps it took
+                if (J.Bool(r, "cancelled", false) || J.Bool(r, "truncated", false)) q.Remove("duration");
                 q.Remove("pace");
                 p = q;
             }
