@@ -63,7 +63,7 @@ Her özellik üç durumdan birindedir. **Doğrulandı:** sonucu bilinen probleml
 | <!--v:mech.flat-drop-->1 m'den düz bırakılan 10 cm'lik kutu, sekip durana dek 1,5 s (0°, 45°, yan yüzünde): en büyük yan hız / dönme / durduğu yerin kayması (temas yaması tek sistem) | 0 / 0 / 0 | 1,9·10⁻¹³ m/s / 3,8·10⁻¹² rad/s / 4,5·10⁻¹⁴ m (nokta nokta: 0,14 m/s / 0,46 rad/s / 79 mm) | — | — | 10⁻⁹ |
 | <!--v:mech.dzhanibekov-l-->Serbest kutu ara ekseninde (Dzhanibekov): devrilir, ‖L‖ 6 s'de | korunur | 0 %, yönü 0,02° | — | ≈0 % | ±2 %, 1° |
 | <!--v:mech.dzhanibekov-e-->Aynı kutunun dönme enerjisi, 6 s | korunur | ≈0 % | — | ≈0 % | ±3 % |
-| Büyük ekseninde dönen serbest kutu, 120 s: ‖L‖ / enerji | korunur | −0,001 % / −0,004 % | — | — | ±0,5 % / ±1 % |
+| <!--v:mech.major-axis-->Büyük ekseninde dönen serbest kutu, 120 s: ‖L‖ / enerji | korunur | +0,001 % / 0 % | — | — | ±0,5 % / ±1 % |
 | <!--v:mech.gyro-nutation-->Menteşesinde 0,3 kg'lık disk 2000 rad/s dönen, 3,2 rad/s yalpalayan 1 kg'lık çerçeve, boşlukta, 0,5 / 0,1 ms alt adımla 1 s: nütasyonun frekansı, h/√(I₁I₂) | 64,26 Hz | 64,0 / 64,5 Hz | −0,26 / +0,24 Hz | −%0,4 / +%0,4 | ±%2 |
 | <!--v:mech.gyro-across-->Aynı: çerçevenin diskin eksenine dik dönüşü (I₁ω₁² + I₂ω₂² korunur) | 2,266 … 3,343 rad/s | 2,268 … 3,352 / 2,267 … 3,345 rad/s | — | en çok +%0,3 | −3 … +%1 |
 | <!--v:mech.gyro-kept-->Aynı: ‖L‖ / enerji / diskin kendi dönüşü | korunur | %0,13 / %0,03 kaydı; −%0,00004 / −%0,00001; 2000,5000 rad/s | — | — | %0,5 / %0,001 / 0,01 rad/s |
@@ -84,13 +84,13 @@ Her özellik üç durumdan birindedir. **Doğrulandı:** sonucu bilinen probleml
 | 1 / 10 g, kendi ağırlığıyla eğilen 300 × 25 × 2 mm çelik cetvel: kök gerilmesi; uç sarkması | 10,40 / 103,96 MPa; 1,170 / 11,696 mm | 10,37 / 103,64 MPa; 1,164 / 11,626 mm | — | −0,3 %; −0,6 % | ±3 % |
 | Aynı sahne 100 kez, 0,16 s (adalarda devrilen kuleler, yan yana adımlanan altı kablo, bardağa dökülen su): bütün durum | hepsi aynı | 100'ü bit bit aynı | 0 | — | fark yok |
 | 100 dişlilik dizi (20 ve 40 diş sırayla, her bağ %98 verimli), 2 s: son dişlinin hızı / oranların çarpımı; motor torku / (yük·0,5 / 0,98⁹⁹); son dişlinin açısının orandan ayrılması | 1; 1; 0 | 1,0000; 1,0000; turunun %0,21'i | — | ≈0; ≈0 | ±10⁻⁴; ±%1; %0,5 (bağ bağ çözülürken %12) |
-| Dengesiz rotor (0,5 kg disk, eksenden 50 mm'de 10 g) 2 kg'lık yaylı ve sönümlü kızakta (10 Hz, %5): çerçevenin salınımı ω/ωn = 0,5 / 1 / 2 | 0,0663 / 1,9920 / 0,2650 mm | 0,0662 / 1,9880 / 0,2644 mm | — | −0,04 / −0,20 / −0,24 % | ±%1 |
-| Aynı rotor, kararlı salınımın son saniyesinde motorun verdiği iş / sönümleyicinin aldığı | 1 | 1,004 / 1,0016 / 0,994 | — | — | ±%1 |
-| Sürtünmesiz menteşede serbest dönen, kütle merkezi eksenden 1 mm kaçık disk, 500 / 2000 rad/s'de 1 s (0,5 ms alt adım): enerji | korunur | 0,0000 / −0,0003 % | — | — | ±%0,1 |
-| Aynı disk ortalanmış ama milinde 1° eğik (dinamik dengesiz), 500 / 2000 rad/s'de 1 s: enerji / dönüş | korunur | 0,0000 / 0,0000 %; 500,000 / 2000,000 rad/s | — | — | ±%0,01 |
-| Uzayda dönen menteşeli çift, 60 s: momentum / açısal momentum / enerji | korunur | 10⁻¹⁴ / 1,5 % / −0,47 % | — | — | 10⁻⁶ / ±3 % / ±1 % |
-| Yatay bırakılan sürtünmesiz çift sarkaç, 60 s (kaotik, 1 ms adım): enerji | korunur | en çok +0,17 %, en az −0,17 % (salınım enerjisinin) | — | — | yaratmaz; ≤ %2 kayıp |
-| Zeminde ve 15° kauçuk yokuşta duran kutular, 120 s: kayma / en hızlı | 0 | 0,0 µm / 0,000 mm/s | 0 | — | ≤ 0,1 mm (zemin), 1 mm (yokuş) |
+| <!--v:mech.rotor-swing-->Dengesiz rotor (0,5 kg disk, eksenden 50 mm'de 10 g) 2 kg'lık yaylı ve sönümlü kızakta (10 Hz, %5): çerçevenin salınımı ω/ωn = 0,5 / 1 / 2 | 0,0663 / 1,9920 / 0,2650 mm | 0,0662 / 1,9880 / 0,2644 mm | — | −0,04 / −0,20 / −0,24 % | ±%1 |
+| <!--v:mech.rotor-work-->Aynı rotor, kararlı salınımın son saniyesinde motorun verdiği iş / sönümleyicinin aldığı | 1 | 1,0040 / 1,0016 / 0,9920 | — | — | ±%1 |
+| <!--v:mech.rotor-offset-->Sürtünmesiz menteşede serbest dönen, kütle merkezi eksenden 1 mm kaçık disk, 500 / 2000 rad/s'de 1 s (0,5 ms alt adım): enerji | korunur | 0,0000 / −0,0003 % | — | — | ±%0,1 |
+| <!--v:mech.rotor-tilted-->Aynı disk ortalanmış ama milinde 1° eğik (dinamik dengesiz), 500 / 2000 rad/s'de 1 s: enerji / dönüş | korunur | 0,0000 / 0,0000 %; 500,000 / 2000,000 rad/s | — | — | ±%0,01 |
+| <!--v:mech.hinged-pair-->Uzayda dönen menteşeli çift, 60 s: momentum / açısal momentum / enerji | korunur | 5·10⁻¹⁵ / 1,5 % / −0,47 % | — | — | 10⁻⁶ / ±3 % / ±1 % |
+| <!--v:mech.double-pendulum-->Yatay bırakılan sürtünmesiz çift sarkaç, 60 s (kaotik, 1 ms adım): enerji | korunur | en çok +0,16 %, en az −0,17 % (salınım enerjisinin) | — | — | yaratmaz; ≤ %2 kayıp |
+| <!--v:mech.boxes-rest-->Zeminde ve 15° kauçuk yokuşta duran kutular, 120 s: kayma / en hızlı | 0 | 0,0 µm / 0,000 mm/s | 0 | — | ≤ 0,1 mm (zemin), 1 mm (yokuş) |
 | <!--v:mech.vacuum-energy-->Boşlukta atılan cismin mekanik enerjisi, 2 s | korunur | en çok %0,087 | — | 0,087 % | ±0,2 % |
 | <!--v:mech.passivity-->Sekmelerde enerji artışı (pasiflik) | 0 | 0 J | 0 J | ≈0 | başlangıcın %1'i |
 | <!--v:mech.terminal-->Havada düşen kürenin son hızı | 8,5568 m/s | 8,5567 m/s | 0 m/s | ≈0 % | ±0,5 % |

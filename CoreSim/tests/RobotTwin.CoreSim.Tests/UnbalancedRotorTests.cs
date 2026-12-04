@@ -77,6 +77,14 @@ namespace RobotTwin.CoreSim.Tests
             double frequency = (ups - 1) / (lastUp - firstUp);
             _out.WriteLine($"ω/ωn {ratio}: swing ±{amplitude * 1000:F4} mm (theory {theory * 1000:F4}, {(amplitude / theory - 1) * 100:+0.00;-0.00} %), at {frequency:F3} Hz (the rotor {w / (2 * Math.PI):F3}); "
                 + $"in the last second the motor gave {motor * 1000:F3} mJ, the damper took {damper * 1000:F3} mJ ({(motor / damper - 1) * 100:+0.00;-0.00} %); the rotor at {shaft.Speed:F3} rad/s");
+            ValidationRecord.Gather("mech.rotor-swing", ratio, 3, (A: amplitude, T: theory, M: motor, D: damper), r =>   // [d21-1b] ω/ωn 0.5, 1, 2
+            {
+                ValidationRecord.Cells("mech.rotor-swing", ValidationRecord.Nums("0.0000", "mm", " / ", r.Select(x => x.T * 1000).ToArray()),
+                    ValidationRecord.Nums("0.0000", "mm", " / ", r.Select(x => x.A * 1000).ToArray()), ValidationRecord.Cell.Of("—"),
+                    ValidationRecord.Nums("+0.00", "%", " / ", r.Select(x => (x.A / x.T - 1) * 100).ToArray()));
+                ValidationRecord.Cells("mech.rotor-work", ValidationRecord.Cell.Of("1"), ValidationRecord.Nums("0.0000", "", " / ", r.Select(x => x.M / x.D).ToArray()),
+                    ValidationRecord.Cell.Of("—"), ValidationRecord.Cell.Of("—"));
+            });
             Assert.InRange(amplitude / theory, 0.99, 1.01);
             Assert.InRange(frequency / (w / (2 * Math.PI)), 0.999, 1.001);
             Assert.InRange(motor / damper, 0.99, 1.01);
@@ -110,6 +118,9 @@ namespace RobotTwin.CoreSim.Tests
             for (int i = 0; i < 1000; i++) s.Step(1e-3);
             double e1 = Energy(), off = Math.Sqrt(Math.Pow(disc.Position.X, 2) + Math.Pow(disc.Position.Y, 2));
             _out.WriteLine($"{w0} rad/s: energy {e0:F5} -> {e1:F5} J ({(e1 / e0 - 1) * 100:F4} % in 1 s), spin {disc.AngularVelocity.Z:F3} rad/s, centre {off * 1000:F4} mm off the axis");
+            ValidationRecord.Gather("mech.rotor-offset", w0, 2, (e1 / e0 - 1) * 100, r =>   // [d21-1b] 500, then 2000 rad/s
+                ValidationRecord.Cells("mech.rotor-offset", ValidationRecord.Cell.Of("korunur", "conserved"), ValidationRecord.Nums("0.0000", "%", " / ", r),
+                    ValidationRecord.Cell.Of("—"), ValidationRecord.Cell.Of("—")));
             Assert.InRange(e1 / e0, 0.999, 1.001);
             Assert.InRange(disc.AngularVelocity.Z / w0, 0.9995, 1.0005);
             Assert.InRange(off, 0.99 * offset, 1.01 * offset);
@@ -142,6 +153,11 @@ namespace RobotTwin.CoreSim.Tests
             for (int i = 0; i < 1000; i++) s.Step(1e-3);
             double e1 = Energy();
             _out.WriteLine($"{w0} rad/s, tilted 1°: energy {e0:F5} -> {e1:F5} J ({(e1 / e0 - 1) * 100:F4} % in 1 s), spin {disc.AngularVelocity.Z:F3} rad/s");
+            ValidationRecord.Gather("mech.rotor-tilted", w0, 2, (E: (e1 / e0 - 1) * 100, W: disc.AngularVelocity.Z), r =>   // [d21-1b] 500, then 2000 rad/s
+                ValidationRecord.Cells("mech.rotor-tilted", ValidationRecord.Cell.Of("korunur", "conserved"),
+                    ValidationRecord.Text("{0} / {1} %; {2} / {3} rad/s", "{0} / {1} %; {2} / {3} rad/s", ValidationRecord.Num(r[0].E, "0.0000"), ValidationRecord.Num(r[1].E, "0.0000"),
+                        ValidationRecord.Num(r[0].W, "0.000"), ValidationRecord.Num(r[1].W, "0.000")),
+                    ValidationRecord.Cell.Of("—"), ValidationRecord.Cell.Of("—")));
             Assert.InRange(e1 / e0, 0.9999, 1.0001);
             Assert.InRange(disc.AngularVelocity.Z / w0, 0.9999, 1.0001);
         }

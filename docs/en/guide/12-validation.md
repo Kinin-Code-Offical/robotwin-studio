@@ -62,7 +62,7 @@ Every feature stands in one of three states. **Validated:** compared with proble
 | <!--v:mech.off-centre-->Off-centre hit: momentum and angular momentum | conserved | 2·10⁻¹⁶ (‖L‖ 0.225) | — | ≈0 | 1 % |
 | <!--v:mech.flat-drop-->A 10 cm box dropped flat from 1 m, bouncing and settling for 1.5 s (at 0°, 45°, on another face): the largest sideways speed / spin / how far it rests from where it fell (the contact patch one system) | 0 / 0 / 0 | 1.9·10⁻¹³ m/s / 3.8·10⁻¹² rad/s / 4.5·10⁻¹⁴ m (point by point: 0.14 m/s / 0.46 rad/s / 79 mm) | — | — | 10⁻⁹ |
 | <!--v:mech.dzhanibekov-l-->Free box about its middle axis (Dzhanibekov): it flips, ‖L‖ over 6 s | conserved | 0 %, direction 0.02° | — | ≈0 % | ±2 %, 1° |
-| A free box spinning about its major axis, 120 s: ‖L‖ / energy | conserved | −0.001 % / −0.004 % | — | — | ±0.5 % / ±1 % |
+| <!--v:mech.major-axis-->A free box spinning about its major axis, 120 s: ‖L‖ / energy | conserved | +0.001 % / 0 % | — | — | ±0.5 % / ±1 % |
 | <!--v:mech.gyro-nutation-->A 1 kg frame tumbling at 3.2 rad/s with a 0.3 kg disc spinning at 2000 rad/s on its hinge, in free space, 1 s at 0.5 / 0.1 ms substeps: the nutation's frequency, h/√(I₁I₂) | 64.26 Hz | 64.0 / 64.5 Hz | −0.26 / +0.24 Hz | −0.4 % / +0.4 % | ±2 % |
 | <!--v:mech.gyro-across-->The same: how fast the frame turns across the disc's axis (I₁ω₁² + I₂ω₂² kept) | 2.266 … 3.343 rad/s | 2.268 … 3.352 / 2.267 … 3.345 rad/s | — | at most +0.3 % | −3 … +1 % |
 | <!--v:mech.gyro-kept-->The same: ‖L‖ / energy / the disc's own spin | conserved | moved 0.13 / 0.03 %; −0.00004 / −0.00001 %; 2000.5000 rad/s | — | — | 0.5 % / 0.001 % / 0.01 rad/s |
@@ -83,13 +83,13 @@ Every feature stands in one of three states. **Validated:** compared with proble
 | 1 / 10 g, a 300 × 25 × 2 mm steel ruler bending under its own weight: root stress; tip sag | 10.40 / 103.96 MPa; 1.170 / 11.696 mm | 10.37 / 103.64 MPa; 1.164 / 11.626 mm | — | −0.3 %; −0.6 % | ±3 % |
 | The same scene 100 times, 0.16 s (towers toppling in islands, six cables stepped side by side, water poured into a glass): the whole state | all alike | all 100 alike, bit for bit | 0 | — | no difference |
 | A 100-gear train (20 and 40 teeth in turn, each mesh 98 % efficient), 2 s: last gear's speed / product of the ratios; motor torque / (load·0.5 / 0.98⁹⁹); the last gear's angle parting from the ratio | 1; 1; 0 | 1.0000; 1.0000; 0.21 % of its turn | — | ≈0; ≈0 | ±10⁻⁴; ±1 %; 0.5 % (12 % solved mesh by mesh) |
-| An unbalanced rotor (0.5 kg disc, 10 g at 50 mm off its axis) in a 2 kg frame on a sprung, damped slider (10 Hz, 5 %): the frame's swing at ω/ωn = 0.5 / 1 / 2 | 0.0663 / 1.9920 / 0.2650 mm | 0.0662 / 1.9880 / 0.2644 mm | — | −0.04 / −0.20 / −0.24 % | ±1 % |
-| The same rotor, the last second of the steady swing: the motor's work / what the damper takes | 1 | 1.004 / 1.0016 / 0.994 | — | — | ±1 % |
-| A disc spinning free on a frictionless hinge, its centre of mass 1 mm off the axis, 1 s at 500 / 2000 rad/s (0.5 ms substep): energy | conserved | 0.0000 / −0.0003 % | — | — | ±0.1 % |
-| The same disc centred but tilted 1° on its shaft (dynamically unbalanced), 1 s at 500 / 2000 rad/s: energy / spin | conserved | 0.0000 / 0.0000 %; 500.000 / 2000.000 rad/s | — | — | ±0.01 % |
-| A hinged pair tumbling in space, 60 s: momentum / angular momentum / energy | conserved | 10⁻¹⁴ / 1.5 % / −0.47 % | — | — | 10⁻⁶ / ±3 % / ±1 % |
-| A frictionless double pendulum released level, 60 s (chaotic, 1 ms step): energy | conserved | at most +0.17 %, at least −0.17 % (of its swing energy) | — | — | none made; ≤ 2 % lost |
-| Boxes at rest on the floor and on a 15° rubber slope, 120 s: creep / fastest | 0 | 0.0 µm / 0.000 mm/s | 0 | — | ≤ 0.1 mm (floor), 1 mm (slope) |
+| <!--v:mech.rotor-swing-->An unbalanced rotor (0.5 kg disc, 10 g at 50 mm off its axis) in a 2 kg frame on a sprung, damped slider (10 Hz, 5 %): the frame's swing at ω/ωn = 0.5 / 1 / 2 | 0.0663 / 1.9920 / 0.2650 mm | 0.0662 / 1.9880 / 0.2644 mm | — | −0.04 / −0.20 / −0.24 % | ±1 % |
+| <!--v:mech.rotor-work-->The same rotor, the last second of the steady swing: the motor's work / what the damper takes | 1 | 1.0040 / 1.0016 / 0.9920 | — | — | ±1 % |
+| <!--v:mech.rotor-offset-->A disc spinning free on a frictionless hinge, its centre of mass 1 mm off the axis, 1 s at 500 / 2000 rad/s (0.5 ms substep): energy | conserved | 0.0000 / −0.0003 % | — | — | ±0.1 % |
+| <!--v:mech.rotor-tilted-->The same disc centred but tilted 1° on its shaft (dynamically unbalanced), 1 s at 500 / 2000 rad/s: energy / spin | conserved | 0.0000 / 0.0000 %; 500.000 / 2000.000 rad/s | — | — | ±0.01 % |
+| <!--v:mech.hinged-pair-->A hinged pair tumbling in space, 60 s: momentum / angular momentum / energy | conserved | 5·10⁻¹⁵ / 1.5 % / −0.47 % | — | — | 10⁻⁶ / ±3 % / ±1 % |
+| <!--v:mech.double-pendulum-->A frictionless double pendulum released level, 60 s (chaotic, 1 ms step): energy | conserved | at most +0.16 %, at least −0.17 % (of its swing energy) | — | — | none made; ≤ 2 % lost |
+| <!--v:mech.boxes-rest-->Boxes at rest on the floor and on a 15° rubber slope, 120 s: creep / fastest | 0 | 0.0 µm / 0.000 mm/s | 0 | — | ≤ 0.1 mm (floor), 1 mm (slope) |
 | <!--v:mech.dzhanibekov-e-->The same box's rotational energy, 6 s | conserved | ≈0 % | — | ≈0 % | ±3 % |
 | <!--v:mech.vacuum-energy-->Mechanical energy of a body thrown in vacuum, 2 s | conserved | at most 0.087 % | — | 0.087 % | ±0.2 % |
 | <!--v:mech.passivity-->Energy gained in bounces (passivity) | 0 | 0 J | 0 J | ≈0 | 1 % of the start |

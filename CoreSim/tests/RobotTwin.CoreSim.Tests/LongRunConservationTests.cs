@@ -55,6 +55,9 @@ namespace RobotTwin.CoreSim.Tests
             var l1 = AngularMomentum(b);
             double e1 = Kinetic(b), turned = Math.Acos(Math.Clamp(l0.Normalized().Dot(l1.Normalized()), -1, 1)) * 180 / Math.PI;
             _out.WriteLine($"120 s: |L| {(l1.Length / l0.Length - 1) * 100:+0.000;-0.000} %, turned {turned:F4}°, E {(e1 / e0 - 1) * 100:+0.000;-0.000} %");
+            ValidationRecord.Cells("mech.major-axis", ValidationRecord.Cell.Of("korunur", "conserved"),   // [d21-1b]
+                ValidationRecord.Text("{0} % / {1} %", "{0} % / {1} %", ValidationRecord.Num((l1.Length / l0.Length - 1) * 100, "+0.000"), ValidationRecord.Num((e1 / e0 - 1) * 100, "+0.000")),
+                ValidationRecord.Cell.Of("—"), ValidationRecord.Cell.Of("—"));
             Assert.InRange(l1.Length / l0.Length, 0.995, 1.005);
             Assert.True(turned < 0.5);
             Assert.InRange(e1 / e0, 0.99, 1.01);
@@ -86,6 +89,10 @@ namespace RobotTwin.CoreSim.Tests
             var l1 = AngularMomentum(a, c);
             double e1 = Kinetic(a, c);
             _out.WriteLine($"60 s: p off {(p1 - p0).Length:E2} of {p0.Length:F4}; L {(l1 - l0).Length / l0.Length * 100:F3} % off; E {(e1 / e0 - 1) * 100:+0.00;-0.00} %, at most {(worstE - 1) * 100:+0.00;-0.00} %");
+            ValidationRecord.Cells("mech.hinged-pair", ValidationRecord.Cell.Of("korunur", "conserved"),   // [d21-1b]
+                ValidationRecord.Text("{0} / {1} % / {2} %", "{0} / {1} % / {2} %", ValidationRecord.Sci((p1 - p0).Length), ValidationRecord.Num((l1 - l0).Length / l0.Length * 100, "0.0"),
+                    ValidationRecord.Num((e1 / e0 - 1) * 100, "+0.00")),
+                ValidationRecord.Cell.Of("—"), ValidationRecord.Cell.Of("—"));
             Assert.True((p1 - p0).Length < 1e-6 * p0.Length, "momentum");
             Assert.True((l1 - l0).Length < 0.03 * l0.Length, "angular momentum (1.5 % in a minute)");
             Assert.True(worstE < 1.005, "no energy made");
@@ -118,6 +125,10 @@ namespace RobotTwin.CoreSim.Tests
             }
 
             _out.WriteLine($"60 s chaotic: energy at most {worstUp * 100:+0.00} %, at least {worstDown * 100:+0.00;-0.00} % of its swing energy; ends {(E() - e0) / drop * 100:+0.00;-0.00} %");
+            ValidationRecord.Cells("mech.double-pendulum", ValidationRecord.Cell.Of("korunur", "conserved"),   // [d21-1b]
+                ValidationRecord.Text("en çok {0} %, en az {1} % (salınım enerjisinin)", "at most {0} %, at least {1} % (of its swing energy)",
+                    ValidationRecord.Num(worstUp * 100, "+0.00"), ValidationRecord.Num(worstDown * 100, "+0.00")),
+                ValidationRecord.Cell.Of("—"), ValidationRecord.Cell.Of("—"));
             Assert.True(worstUp < 0.01, "no energy made");
             Assert.True(worstDown > -0.02, "and little lost (0.17 % at most on Windows)");
         }
@@ -146,6 +157,10 @@ namespace RobotTwin.CoreSim.Tests
             }
 
             _out.WriteLine($"120 s: the box on the floor moved {(flat.Position - f0).Length * 1e6:F1} µm, on the slope {(onRamp.Position - r0).Length * 1e6:F1} µm; fastest {fastest * 1000:F3} mm/s");
+            ValidationRecord.Cells("mech.boxes-rest", ValidationRecord.Cell.Of("0"),   // [d21-1b]
+                ValidationRecord.Text("{0} µm / {1} mm/s", "{0} µm / {1} mm/s", ValidationRecord.Num(Math.Max((flat.Position - f0).Length, (onRamp.Position - r0).Length) * 1e6, "0.0"),
+                    ValidationRecord.Num(fastest * 1000, "0.000")),
+                ValidationRecord.Cell.Of("0"), ValidationRecord.Cell.Of("—"));
             Assert.True((flat.Position - f0).Length < 1e-4, "no drift on the floor");
             Assert.True((onRamp.Position - r0).Length < 1e-3, "no creep down the slope under its friction angle");
             Assert.True(fastest < 0.01, "no jitter");
