@@ -67,6 +67,9 @@ namespace RobotTwin.CoreSim.Tests
             double sheet = 2.55 + (3.7 - 2.55) * (i - 1);
             _out.WriteLine($"L298N, {loads} × 10 Ω: {i:F3} A, drop {drop:F3} V (datasheet typical {sheet:F3} V)");
             _out.WriteLine($"  VM {sim.NodeVoltage("VM"):F3} V, OUT {sim.NodeVoltage("OUT"):F3} V, IN {sim.NodeVoltage("IN"):F3} V, duty {d.Duty:F3}, R {d.Resistance}, Vsat {d.SaturationVoltage}, share {d.Conduction}");
+            ValidationRecord.Gather("el.l298n", loads, 2, (Drop: drop, Sheet: sheet), r =>   // [d21-1b] 10 Ω, then 5 Ω
+                ValidationRecord.Cells("el.l298n", ValidationRecord.Nums("0.000", "V", " / ", r[0].Sheet, r[1].Sheet), ValidationRecord.Nums("0.000", "V", " / ", r[0].Drop, r[1].Drop),
+                    ValidationRecord.Nums("+0.000", "V", " / ", r[0].Drop - r[0].Sheet, r[1].Drop - r[1].Sheet), ValidationRecord.Cell.Of("—")));
             Assert.InRange(drop, sheet - 0.1, sheet + 0.1);
         }
 
@@ -140,6 +143,8 @@ namespace RobotTwin.CoreSim.Tests
 
             double coast = Stop(0, 0), brake = Stop(3.3, 3.3);
             _out.WriteLine($"50 ms after letting go: coasting at {coast * 100:F1} % of its speed, braked to {brake * 100:F1} %");
+            ValidationRecord.Cells("el.drv-coast", ValidationRecord.Cell.Of("boşta döner / durur", "coasts on / stops"),   // [d21-1b]
+                ValidationRecord.Text("{0} / {1}", "{0} / {1}", ValidationRecord.Pct(coast * 100, "0"), ValidationRecord.Pct(brake * 100, "0.0")), ValidationRecord.Cell.Of("—"), ValidationRecord.Cell.Of("—"));
             Assert.True(coast > 0.5, "both inputs low: it coasts on");
             Assert.True(brake < 0.5 * coast, "both inputs high: it brakes, far faster than it coasts");
         }
@@ -159,6 +164,8 @@ namespace RobotTwin.CoreSim.Tests
             var (slow, _, _) = Drv8833(3.3, 1.65, 1.0);   // IN1 high, IN2 50 %: forward, slow decay, on half the time
             var (fast, _, _) = Drv8833(1.65, 0, 1.0);    // IN1 50 %, IN2 low: forward, fast decay
             _out.WriteLine($"full {full:F1} rad/s; half duty slow decay {slow:F1} ({slow / full * 100:F1} %), fast decay {fast:F1} ({fast / full * 100:F1} %)");
+            ValidationRecord.Cells("el.drv-decay", ValidationRecord.Cell.Of("≈ %50 / daha hızlı", "≈ 50 % / faster"),   // [d21-1b]
+                ValidationRecord.Text("{0} / {1}", "{0} / {1}", ValidationRecord.Pct(slow / full * 100, "0.0"), ValidationRecord.Pct(fast / full * 100, "0.0")), ValidationRecord.Cell.Of("—"), ValidationRecord.Cell.Of("—"));
             Assert.InRange(slow / full, 0.42, 0.55);
             Assert.True(fast > slow * 1.2, "fast decay runs a lightly loaded motor faster than slow decay");
         }

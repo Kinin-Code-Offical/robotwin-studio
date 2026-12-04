@@ -36,6 +36,9 @@ namespace RobotTwin.CoreSim.Tests.Analysis
             }
 
             _out.WriteLine($"u_max analytic {umax:E4}, LBM {lbm.Ux[lbm.Index(2, ny / 2)]:E4}, max error {maxErr / umax * 100:F3} % of u_max");
+            double uc = lbm.Ux[lbm.Index(2, ny / 2)];   // [d21-1b]
+            ValidationRecord.Cells("cfd.poiseuille", ValidationRecord.Text("{0}", "{0}", ValidationRecord.Sci(umax, 4)), ValidationRecord.Text("{0}", "{0}", ValidationRecord.Sci(uc, 4)),
+                ValidationRecord.Text("{0}·10⁻³", "{0}·10⁻³", ValidationRecord.Num((uc - umax) * 1e3, "+0.0000")), new ValidationRecord.Cell((uc / umax - 1) * 100, "+0.0", "", true));
             Assert.True(maxErr / umax < 0.01);
         }
 
@@ -67,6 +70,9 @@ namespace RobotTwin.CoreSim.Tests.Analysis
 
             double cd = fx * k, cl = fy * k;
             _out.WriteLine($"D = 20 cells, {lbm.CurvedLinks} curved links, {lbm.Steps} steps in {watch.Elapsed.TotalSeconds:F1} s: Cd {cd:F4} (ref 5.5795, {(cd / 5.5795 - 1) * 100:+0.00;-0.00} %), Cl {cl:F4} (ref 0.0106)");
+            ValidationRecord.Cells("cfd.st1-cd", new ValidationRecord.Cell(5.5795, "0.0000"), new ValidationRecord.Cell(cd, "0.000"),   // [d21-1b]
+                new ValidationRecord.Cell(cd - 5.5795, "+0.0000"), new ValidationRecord.Cell((cd / 5.5795 - 1) * 100, "+0.0", "", true));
+            ValidationRecord.Row("cfd.st1-cl", 0.0106, cl, "", 4, 0);
             Assert.InRange(cd / 5.5795, 0.98, 1.02);
             Assert.InRange(cl, 0.005, 0.016);
         }
@@ -100,6 +106,12 @@ namespace RobotTwin.CoreSim.Tests.Analysis
                     ups.Add(i);
             double st = (ups.Count - 1) / (double)(ups[ups.Count - 1] - ups[0]) * d / ub;
             _out.WriteLine($"D = {d}, τ = {lbm.Tau:F3}, {lbm.Steps} steps in {watch.Elapsed.TotalSeconds:F1} s: St {st:F4} (ref 0.300), Cd max {cd.Max():F4} (ref 3.23), Cl max {cl.Max():F4} (ref 1.00)");
+            ValidationRecord.Cells("cfd.st2-st", new ValidationRecord.Cell(0.300, "0.000"), new ValidationRecord.Cell(st, "0.0000"),   // [d21-1b]
+                new ValidationRecord.Cell(st - 0.300, "+0.0000"), new ValidationRecord.Cell((st / 0.300 - 1) * 100, "+0.00", "", true));
+            ValidationRecord.Cells("cfd.st2-cd", new ValidationRecord.Cell(3.23, "0.00"), new ValidationRecord.Cell(cd.Max(), "0.000"),
+                new ValidationRecord.Cell(cd.Max() - 3.23, "+0.000"), new ValidationRecord.Cell((cd.Max() / 3.23 - 1) * 100, "+0.0", "", true));
+            ValidationRecord.Cells("cfd.st2-cl", new ValidationRecord.Cell(1.00, "0.00"), new ValidationRecord.Cell(cl.Max(), "0.000"),
+                new ValidationRecord.Cell(cl.Max() - 1.00, "+0.000"), new ValidationRecord.Cell((cl.Max() - 1) * 100, "+0.0", "", true));
             Assert.InRange(st, 0.285, 0.315);
             Assert.InRange(cd.Max() / 3.23, 0.95, 1.05);
             Assert.InRange(cl.Max(), 0.8, 1.1);
@@ -112,6 +124,7 @@ namespace RobotTwin.CoreSim.Tests.Analysis
             double re = 100, cd = Sphere(10, 6, 3, 7, re, out string info);
             double sn = 24 / re * (1 + 0.15 * Math.Pow(re, 0.687));
             _out.WriteLine($"{info}: Cd {cd:F3}, Schiller–Naumann {sn:F3} ({(cd / sn - 1) * 100:+0.0;-0.0} %)");
+            ValidationRecord.Row("cfd.sphere100", sn, cd, "", 3, 1);   // [d21-1b]
             Assert.InRange(cd / sn, 0.92, 1.10);
         }
 
@@ -122,6 +135,7 @@ namespace RobotTwin.CoreSim.Tests.Analysis
             double re = 20, cd = Sphere(10, 4, 2, 6, re, out string info);
             double sn = 24 / re * (1 + 0.15 * Math.Pow(re, 0.687));
             _out.WriteLine($"{info}: Cd {cd:F3}, Schiller–Naumann {sn:F3} ({(cd / sn - 1) * 100:+0.0;-0.0} %)");
+            ValidationRecord.Row("cfd.sphere20", sn, cd, "", 3, 1);   // [d21-1b]
             Assert.InRange(cd / sn, 0.92, 1.15);
         }
 
@@ -152,6 +166,8 @@ namespace RobotTwin.CoreSim.Tests.Analysis
             double cd = fx / (2 * flowThrough) / (0.5 * u * u * d * d);
             _out.WriteLine($"{nx}×{ny}×{nz}, τ0 = {lbm.Tau:F6}, {lbm.Steps} steps in {watch.Elapsed.TotalSeconds:F1} s: Cd {cd:F3} (Hoerner ≈ 1.05, {(cd / 1.05 - 1) * 100:+0.0;-0.0} %)");
             Assert.False(double.IsNaN(cd));
+            ValidationRecord.Cells("cfd.cube", ValidationRecord.Cell.Of("≈1,05 (Hoerner)", "≈1.05 (Hoerner)"), new ValidationRecord.Cell(cd, "0.000"),   // [d21-1b]
+                ValidationRecord.Cell.Of("—"), new ValidationRecord.Cell((cd / 1.05 - 1) * 100, "+0.0", "", true));
             Assert.InRange(cd / 1.05, 0.78, 1.15);
         }
 

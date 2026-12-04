@@ -67,6 +67,8 @@ namespace RobotTwin.CoreSim.Tests.Analysis
             double cd = fx / (0.5 * U * U * Math.PI * d * d / 4);
             _out.WriteLine($"sphere Re {re:0e0}: {lbm.Nx}×{lbm.Ny}×{lbm.Nz}, {steps} steps in {s:0.0} s: Cd {cd:0.000} (tunnel {tunnel}, {100 * (cd / tunnel - 1):+0.0;-0.0} %)");
             Assert.False(double.IsNaN(cd));
+            ValidationRecord.Cells("cfd.sphere1e5", ValidationRecord.Cell.Of("0,47 (Achenbach 1972)", "0.47 (Achenbach 1972)"), new ValidationRecord.Cell(cd, "0.000"),   // [d21-1b]
+                new ValidationRecord.Cell((cd / tunnel - 1) * 100, "+0.0", "", true));
             Assert.InRange(cd / tunnel, 0.95, 1.25);
         }
 
@@ -90,6 +92,8 @@ namespace RobotTwin.CoreSim.Tests.Analysis
             double area = d * lbm.Nz, cd = fx / (0.5 * U * U * area);
             double st = Strouhal(fy, d, U);   // the lift spectrum's peak
             _out.WriteLine($"cylinder Re 1e4: {lbm.Nx}×{lbm.Ny}×{lbm.Nz}, {steps} steps in {s:0.0} s: Cd {cd:0.000} (tunnel 1.15, {100 * (cd / 1.15 - 1):+0.0;-0.0} %), St {st:0.000} (tunnel 0.20, not resolved on this grid)");
+            ValidationRecord.Cells("cfd.cylinder1e4", ValidationRecord.Cell.Of("1,15 (Roshko 1961, Norberg 2003)", "1.15 (Roshko 1961, Norberg 2003)"), new ValidationRecord.Cell(cd, "0.000"),   // [d21-1b]
+                new ValidationRecord.Cell((cd / 1.15 - 1) * 100, "+0.0", "", true));
             Assert.InRange(cd / 1.15, 0.78, 1.15);
         }
 
@@ -108,6 +112,8 @@ namespace RobotTwin.CoreSim.Tests.Analysis
             var (fx, _, steps, s) = Run(lbm, 2);
             double cd = fx / (0.5 * U * U * d * d);
             _out.WriteLine($"plate Re 1e5: {lbm.Nx}×{lbm.Ny}×{lbm.Nz}, {steps} steps in {s:0.0} s: Cd {cd:0.000} (Hoerner 1.17, {100 * (cd / 1.17 - 1):+0.0;-0.0} %)");
+            ValidationRecord.Cells("cfd.plate", ValidationRecord.Cell.Of("1,17 (Hoerner)", "1.17 (Hoerner)"), new ValidationRecord.Cell(cd, "0.000"),   // [d21-1b]
+                new ValidationRecord.Cell((cd / 1.17 - 1) * 100, "+0.0", "", true));
             Assert.InRange(cd / 1.17, 0.78, 1.15);   // −20 % on 14 cells, as the cube's −16 % on 12
         }
 
@@ -156,6 +162,10 @@ namespace RobotTwin.CoreSim.Tests.Analysis
 
             double q0 = 0.5 * u * u * d * nz, cd = fx / (2 * flowThrough) / q0, cl = fy / (2 * flowThrough) / q0;
             _out.WriteLine($"spin {spin}: {nx}×{ny}×{nz}, {lbm.Steps} steps in {watch.Elapsed.TotalSeconds:0.0} s: Cl {cl:0.000} (ref {cl0}), Cd {cd:0.000} (ref {cd0})");
+            ValidationRecord.Cells("cfd.magnus",   // [d21-1b]
+                ValidationRecord.Text("{0} / {1} (Kang, Choi ve Lee 1999)", "{0} / {1} (Kang, Choi and Lee 1999)", ValidationRecord.Num(cl0, "0.000"), ValidationRecord.Num(cd0, "0.000")),
+                ValidationRecord.Text("{0} / {1}", "{0} / {1}", ValidationRecord.Num(cl, "0.000"), ValidationRecord.Num(cd, "0.000")),
+                ValidationRecord.Text("{0} / {1} %", "{0} / {1} %", ValidationRecord.Num((cl / cl0 - 1) * 100, "+0.0"), ValidationRecord.Num((cd / cd0 - 1) * 100, "+0.0")));
             Assert.InRange(cl / cl0, 0.90, 1.10);
             Assert.InRange(cd / cd0, 0.88, 1.12);
         }
@@ -220,6 +230,9 @@ namespace RobotTwin.CoreSim.Tests.Analysis
             _out.WriteLine($"Re 100 sphere: coarse alone (D = {d}) Cd {cdCoarse:0.000} ({100 * (cdCoarse / sn - 1):+0.0;-0.0} %) in {tCoarse:0.0} s; " +
                            $"nested (D = {2 * d} near it) Cd {cdNest:0.000} ({100 * (cdNest / sn - 1):+0.0;-0.0} %) in {watch.Elapsed.TotalSeconds:0.0} s; " +
                            $"Schiller–Naumann {sn:0.000}; cells {cellsNest} vs {cellsFine} uniformly fine");
+            ValidationRecord.Cells("cfd.nest", ValidationRecord.Text("{0} (Schiller–Naumann)", "{0} (Schiller–Naumann)", ValidationRecord.Num(sn, "0.000")),   // [d21-1b]
+                ValidationRecord.Text("{0} / {1}", "{0} / {1}", ValidationRecord.Num(cdCoarse, "0.000"), ValidationRecord.Num(cdNest, "0.000")),
+                ValidationRecord.Text("{0} / {1} %", "{0} / {1} %", ValidationRecord.Num((cdCoarse / sn - 1) * 100, "+0.0"), ValidationRecord.Num((cdNest / sn - 1) * 100, "+0.0")));
             Assert.InRange(cdNest / sn, 0.92, 1.08);
             Assert.True(Math.Abs(cdNest - sn) < Math.Abs(cdCoarse - sn), "the nested box is no closer than the coarse grid");
             Assert.True(cellsNest < cellsFine / 3);

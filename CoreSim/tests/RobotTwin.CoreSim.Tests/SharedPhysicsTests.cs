@@ -234,6 +234,9 @@ namespace RobotTwin.CoreSim.Tests
 
             double air = Drop(false), water = Drop(true);
             _out.WriteLine($"2 s: in air −{air:F3} K, in water −{water:F3} K");
+            ValidationRecord.Cells("liq.block-cools", ValidationRecord.Cell.Of("—"),   // [d21-1b]
+                ValidationRecord.Text("{0} K / {1} K", "{0} K / {1} K", ValidationRecord.Num(water, "0.000"), ValidationRecord.Num(air, "0.000")),
+                ValidationRecord.Cell.Of("—"), ValidationRecord.Text("×{0}", "×{0}", ValidationRecord.Num(water / air, "0")));
             Assert.True(water > 15 * air, "water takes the heat far faster than air");
             Assert.InRange(water, 1.0, 8.0);
         }
@@ -285,6 +288,13 @@ namespace RobotTwin.CoreSim.Tests
             Assert.InRange(LiquidKind.Glycerol.ViscosityAt(40), 0.284 * 0.97, 0.284 * 1.03);         // CRC: 0.284 Pa·s
             Assert.InRange(LiquidKind.Honey.ViscosityAt(40), 0.8, 1.2);                              // ~1 Pa·s at 40 °C
             Assert.Equal(LiquidKind.Water.Viscosity, LiquidKind.Water.ViscosityAt(20), 9);
+            {
+                double mw = LiquidKind.Water.ViscosityAt(80), mg = LiquidKind.Glycerol.ViscosityAt(40);   // [d21-1b]
+                ValidationRecord.Cells("liq.viscosity", ValidationRecord.Cell.Of("0,355 mPa·s / 0,284 Pa·s", "0.355 mPa·s / 0.284 Pa·s"),
+                    ValidationRecord.Text("{0} mPa·s / {1} Pa·s", "{0} mPa·s / {1} Pa·s", ValidationRecord.Num(mw * 1000, "0.000"), ValidationRecord.Num(mg, "0.000")), ValidationRecord.Cell.Of("—"),
+                    ValidationRecord.Text("{0} / {1} %", "{0} / {1} %", ValidationRecord.Num((mw / 0.355e-3 - 1) * 100, "+0.00"), ValidationRecord.Num((mg / 0.284 - 1) * 100, "+0.0")));
+            }
+
 
             var w = new WorldDocument();
             const double ro = 0.035, height = 0.10, wall = 0.0025, bottom = 0.006, ri = ro - wall - 0.0005;
@@ -303,6 +313,7 @@ namespace RobotTwin.CoreSim.Tests
             var body = p.Liquids.Single().Body;
             double t = p.TemperatureOf(honey.Id);
             _out.WriteLine($"honey at {t:F2} °C: viscosity ×{body.ViscosityFactor:F4} ({LiquidKind.Honey.ViscosityAt(t):F3} Pa·s)");
+            ValidationRecord.Cells("liq.honey", ValidationRecord.Cell.Of("~0,1", "~0.1"), new ValidationRecord.Cell(body.ViscosityFactor, "0.0000"), ValidationRecord.Cell.Of("—"), ValidationRecord.Cell.Of("—"));   // [d21-1b]
             Assert.InRange(t, 39.5, 40.5);
             Assert.InRange(body.ViscosityFactor, LiquidKind.Honey.ViscosityAt(t) / 10 * 0.999, LiquidKind.Honey.ViscosityAt(t) / 10 * 1.001);
         }
@@ -335,6 +346,16 @@ namespace RobotTwin.CoreSim.Tests
             var body = p.Liquids.Single().Body;
             double t = p.TemperatureOf(water.Id);
             _out.WriteLine($"water at {t:F2} °C: surface tension ×{body.SurfaceTensionFactor:F4} ({LiquidKind.Water.SurfaceTensionAt(t) * 1000:F2} mN/m)");
+            {
+                // [d21-1b] water within how much of IAPWS, ethanol at 50 °C, the solver's factor in an 80 °C pool
+                double worst = new[] { (0.0, 75.65), (20.0, 72.74), (50.0, 67.94), (80.0, 62.67), (100.0, 58.91) }.Max(x => Math.Abs(LiquidKind.Water.SurfaceTensionAt(x.Item1) * 1000 / x.Item2 - 1)) * 100;
+                double eth = LiquidKind.Ethanol.SurfaceTensionAt(50) * 1000, factor = 62.67 / 72.74;
+                ValidationRecord.Cells("liq.surface-tension", ValidationRecord.Text("75,65 / 72,74 / 67,94 / 62,67 / 58,91 mN/m; 19,89 mN/m; ×{0}", "75.65 / 72.74 / 67.94 / 62.67 / 58.91 mN/m; 19.89 mN/m; ×{0}", ValidationRecord.Num(factor, "0.0000")),
+                    ValidationRecord.Text("{0} içinde; {1} mN/m; ×{2}", "within {0}; {1} mN/m; ×{2}", ValidationRecord.Pct(worst, "0.0"), ValidationRecord.Num(eth, "0.00"), ValidationRecord.Num(body.SurfaceTensionFactor, "0.0000")),
+                    ValidationRecord.Cell.Of("—"),
+                    ValidationRecord.Text("≤ {0}; {1}; {2}", "≤ {0}; {1}; {2}", ValidationRecord.Pct(worst, "0.0"), ValidationRecord.Pct((eth / 19.89 - 1) * 100, "+0.0"), ValidationRecord.Pct((body.SurfaceTensionFactor / factor - 1) * 100, "+0.00")));
+            }
+
             Assert.InRange(body.SurfaceTensionFactor, 62.67 / 72.74 * 0.99, 62.67 / 72.74 * 1.01);
         }
 
@@ -360,6 +381,19 @@ namespace RobotTwin.CoreSim.Tests
             var p = WorldPhysics.Build(w, new Automation.ApproximateGeometry(w, Design.PartLibrary.Default).GeometryOf, null);
             p.Advance(0.06, null);
             _out.WriteLine($"boiling points: sea level {LiquidKind.Water.BoilingPointAt(101325):F3} °C, 2000 m {p.Liquids.Single().BoilingTemperature:F2} °C, ethanol {LiquidKind.Ethanol.BoilingPointAt(101325):F2} °C");
+            {
+                double sea = LiquidKind.Water.BoilingPointAt(101325), high = p.Liquids.Single().BoilingTemperature, eth = LiquidKind.Ethanol.BoilingPointAt(101325);   // [d21-1b]
+                ValidationRecord.Cells("liq.boiling-point", ValidationRecord.Cell.Of("100,00 / 93,4 / 78,37 °C", "100.00 / 93.4 / 78.37 °C"),
+                    ValidationRecord.Text("{0} / {1} / {2} °C", "{0} / {1} / {2} °C", ValidationRecord.Num(sea, "0.000"), ValidationRecord.Num(high, "0.00"), ValidationRecord.Num(eth, "0.00")),
+                    ValidationRecord.Text("{0} / {1} / {2} °C", "{0} / {1} / {2} °C", ValidationRecord.Num(sea - 100, "+0.000"), ValidationRecord.Num(high - 93.4, "+0.00"), ValidationRecord.Num(eth - 78.37, "+0.00")),
+                    ValidationRecord.Cell.Of("—"));
+                double l20 = LiquidKind.Water.LatentHeatAt(20) / 1e6, l60 = LiquidKind.Water.LatentHeatAt(60) / 1e6;
+                ValidationRecord.Cells("liq.latent", ValidationRecord.Cell.Of("2,454 / 2,359 MJ/kg", "2.454 / 2.359 MJ/kg"),
+                    ValidationRecord.Text("{0} / {1} MJ/kg", "{0} / {1} MJ/kg", ValidationRecord.Num(l20, "0.000"), ValidationRecord.Num(l60, "0.000")),
+                    ValidationRecord.Text("{0} / {1} MJ/kg", "{0} / {1} MJ/kg", ValidationRecord.Num(l20 - 2.454, "+0.000"), ValidationRecord.Num(l60 - 2.359, "+0.000")),
+                    ValidationRecord.Text("{0} / {1} %", "{0} / {1} %", ValidationRecord.Num((l20 / 2.454 - 1) * 100, "+0.0"), ValidationRecord.Num((l60 / 2.359 - 1) * 100, "+0.0")));
+            }
+
             Assert.InRange(p.Liquids.Single().BoilingTemperature, 93.1, 93.7);
         }
 
@@ -374,6 +408,7 @@ namespace RobotTwin.CoreSim.Tests
         {
             static double Pv(double t) => LiquidKind.Water.VapourPressure(t);
             static double Moist(double t, double pv) => ((101325 - pv) * 0.028965 + pv * 0.018015) / (8.314462 * (t + 273.15));
+            var pools = new System.Collections.Generic.List<(double Ours, double Shah)>();   // [d21-1b] 25, 40, 60, 80 °C into a 20 °C room at 50 %
             foreach (var (hot, air, rh) in new[] { (25.0, 20.0, 0.5), (30.0, 20.0, 0.5), (40.0, 20.0, 0.5), (60.0, 20.0, 0.5), (80.0, 20.0, 0.5), (30.0, 25.0, 0.3), (50.0, 25.0, 0.6) })
             {
                 WorldPhysics.SurfaceExchange(LiquidKind.Water, hot, air, rh, 101325, 1, out double ours);
@@ -381,8 +416,15 @@ namespace RobotTwin.CoreSim.Tests
                 double ww = 0.622 * pw / (101325 - pw), wr = 0.622 * pr / (101325 - pr);
                 double shah = 35 * Moist(hot, pw) * Math.Pow(Moist(air, pr) - Moist(hot, pw), 1.0 / 3) * (ww - wr) / 3600;
                 _out.WriteLine($"1 m² of {hot} °C water, {air} °C air at {rh * 100} %: {ours * 3600:F3} kg/h (Shah {shah * 3600:F3})");
+                if (air == 20 && rh == 0.5 && hot != 30) pools.Add((ours * 3600, shah * 3600));
                 Assert.InRange(ours, 0.85 * shah, 1.15 * shah);
             }
+
+            string F(double v) => v < 10 ? "0.000" : "0.00";
+            ValidationRecord.Cells("liq.evaporation", ValidationRecord.Cell.Of(string.Join(" / ", pools.Select(x => ValidationRecord.Num(x.Shah, F(x.Shah)).Tr)) + " kg/h", string.Join(" / ", pools.Select(x => ValidationRecord.Num(x.Shah, F(x.Shah)).En)) + " kg/h"),
+                ValidationRecord.Cell.Of(string.Join(" / ", pools.Select(x => ValidationRecord.Num(x.Ours, F(x.Ours)).Tr)) + " kg/h", string.Join(" / ", pools.Select(x => ValidationRecord.Num(x.Ours, F(x.Ours)).En)) + " kg/h"),
+                ValidationRecord.Cell.Of(string.Join(" / ", pools.Select(x => ValidationRecord.Num(x.Ours - x.Shah, "+" + F(x.Shah)).Tr)) + " kg/h", string.Join(" / ", pools.Select(x => ValidationRecord.Num(x.Ours - x.Shah, "+" + F(x.Shah)).En)) + " kg/h"),
+                ValidationRecord.Nums("+0.0", "%", " / ", pools.Select(x => (x.Ours / x.Shah - 1) * 100).ToArray()));
 
             // a small dish evaporates faster for each square metre than a pool, its boundary layer thinner
             WorldPhysics.SurfaceExchange(LiquidKind.Water, 40, 20, 0.5, 101325, 1, out double pool);
@@ -401,6 +443,7 @@ namespace RobotTwin.CoreSim.Tests
             _out.WriteLine($"80 °C water, 20 °C room at 50 %: {l.Evaporation * 1e6 * 60:F1} mg/min off {l.Surface * 1e4:F1} cm² ({l.Evaporation / l.Surface * 3600:F2} kg/m²h), " +
                            $"{l.EvaporationHeat:F1} W of its {l.EvaporationHeat + l.GAir * (l.Temperature - 20):F1} W to the air by evaporating ({share * 100:F0} %); " +
                            $"{l.Evaporated * 1e3:F3} g gone in 2 s, {count0 - l.Body.Count} particles");
+            ValidationRecord.Cells("liq.evaporation-share", ValidationRecord.Cell.Of("—"), new ValidationRecord.Cell(share * 100, "0", "", percentFirst: true), ValidationRecord.Cell.Of("—"), ValidationRecord.Cell.Of("—"));   // [d21-1b]
             Assert.InRange(share, 0.5, 0.9);
             Assert.InRange((count0 - l.Body.Count) * l.Body.Mass, l.Evaporated - l.Body.Mass, l.Evaporated);
             Assert.InRange(mass0 - l.Body.TotalMass, l.Evaporated - l.Body.Mass, l.Evaporated);

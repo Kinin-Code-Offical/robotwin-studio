@@ -268,6 +268,10 @@ namespace RobotTwin.CoreSim.Tests
 
             _out.WriteLine($"sudden load: pull-out {sudden:0.0000} N·m (holds {holds:0.0000}, slips {slips:0.0000}); energy method {tau:0.0000}·K·I = {tau * kI:0.0000} N·m ({(sudden / (tau * kI) - 1) * 100:0.0} %)");
             _out.WriteLine($"slow load: pull-out {slowPullOut:0.0000} N·m; K·I {kI:0.0000} N·m ± detent {detent:0.000} → {kI - detent:0.000}–{kI + detent:0.000}");
+            ValidationRecord.Row("el.stepper-sudden", tau * kI, sudden, "N·m", 4, 1);   // [d21-1b]
+            ValidationRecord.Cells("el.stepper-slow", ValidationRecord.Text("{0}–{1} N·m", "{0}–{1} N·m", ValidationRecord.Num(kI - detent, "0.000"), ValidationRecord.Num(kI + detent, "0.000")),
+                new ValidationRecord.Cell(slowPullOut, "0.0000", "N·m"), ValidationRecord.Cell.Of("—"),
+                slowPullOut >= kI - detent && slowPullOut <= kI + detent ? ValidationRecord.Cell.Of("aralıkta", "in range") : ValidationRecord.Cell.Of("aralık dışında", "outside the range"));
             Assert.InRange(sudden / (tau * kI), 0.94, 1.08);   // friction and damping only raise it
             Assert.InRange(slowPullOut, kI - detent, kI + detent);
         }

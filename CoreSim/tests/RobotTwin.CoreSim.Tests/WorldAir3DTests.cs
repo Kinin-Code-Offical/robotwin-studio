@@ -42,6 +42,8 @@ namespace RobotTwin.CoreSim.Tests
             var air = p.AirForce(cube.Id)!.Value;
             double rho = p.Scene.AirDensity > 0 ? p.Scene.AirDensity : 1.204, expect = 0.5 * rho * 9 * 1.05 * 0.06 * 0.06;
             _out.WriteLine($"wind 3 m/s up: mean air force {fz:0.0000} N up (½ρv²·Cd·A {expect:0.0000} N), {air.Steps} steps, {air.Cells} cells");
+            ValidationRecord.Cells("air3d.wind", new ValidationRecord.Cell(expect, "0.0000", "N"), new ValidationRecord.Cell(fz, "0.0000", "N"),   // [d21-1b]
+                new ValidationRecord.Cell((fz / expect - 1) * 100, "+0.0", "", true));
             Assert.InRange(fz / expect, 0.7, 1.3);
         }
 
@@ -70,6 +72,10 @@ namespace RobotTwin.CoreSim.Tests
             var air = p.AirForce(cube.Id);
             _out.WriteLine($"after 1.2 s: falling {-body.Velocity.Z:0.000} m/s (terminal from Cd 1.05: {terminal:0.000} m/s, {100 * (-body.Velocity.Z / terminal - 1):+0.0;-0.0} %), mean air force {fz:0.0000} N (weight {m * 9.81:0.0000} N), {air?.Steps} air steps, {air?.Cells} cells");
             Assert.True(air is { Steps: > 1000 });
+            ValidationRecord.Cells("air3d.fall", new ValidationRecord.Cell(terminal, "0.000", "m/s"), new ValidationRecord.Cell(-vz, "0.000", "m/s"),   // [d21-1b]
+                new ValidationRecord.Cell((-vz / terminal - 1) * 100, "+0.0", "", true));
+            ValidationRecord.Cells("air3d.fall-force", new ValidationRecord.Cell(m * 9.81, "0.0000", "N"), new ValidationRecord.Cell(fz, "0.0000", "N"),
+                new ValidationRecord.Cell((fz / (m * 9.81) - 1) * 100, "+0", "", true));
             Assert.InRange(-vz / terminal, 0.90, 1.20);   // a coarse cube drags up to a fifth too little: it falls up to a tenth too fast
             Assert.InRange(fz / (m * 9.81), 0.8, 1.2);   // at terminal speed the air holds its weight
         }
@@ -106,6 +112,8 @@ namespace RobotTwin.CoreSim.Tests
             _out.WriteLine($"tip in still air {1000 * still.Tip:0.00} mm, in a 10 m/s updraft {1000 * wind.Tip:0.00} mm: lifted {1000 * rise:0.00} mm by {wind.Lift:0.000} N of air (uniform load on the cantilever: {1000 * beam:0.00} mm)");
             Assert.True(wind.Lift > 0.1, "the updraft does not push the strip");
             Assert.True(rise > 0, "the updraft does not lift the strip");
+            ValidationRecord.Cells("air3d.strip", new ValidationRecord.Cell(beam * 1000, "0.00", "mm"), new ValidationRecord.Cell(rise * 1000, "0.00", "mm"),   // [d21-1b]
+                new ValidationRecord.Cell((rise / beam - 1) * 100, "+0.0", "", true));
             Assert.InRange(rise / beam, 0.6, 1.4);   // the load is not uniform: the clamp shelters its root, the tip's edges catch more
         }
     }

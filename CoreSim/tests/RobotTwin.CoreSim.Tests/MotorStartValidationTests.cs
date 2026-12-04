@@ -64,6 +64,8 @@ namespace RobotTwin.CoreSim.Tests
             double noLoad = V * b / (R * b + k * k), speed = k * V / (R * b + k * k);
             _out.WriteLine($"inrush peak {peakSim:0.0000} A at {peakSimAt * 1e3:0.00} ms (reference {peakRef:0.0000} A at {peakRefAt * 1e3:0.00} ms, {(peakSim / peakRef - 1) * 100:0.00} %); V/R {V / R:0.000} A");
             _out.WriteLine($"largest difference along the start {worst * 1e3:0.00} mA; after 0.1 s {m.Current * 1e3:0.00} mA (no-load {noLoad * 1e3:0.00} mA), {m.AngularVelocity:0.0} rad/s (steady {speed:0.0} rad/s)");
+            ValidationRecord.Row("el.inrush-peak", peakRef, peakSim, "A", 4, 2);   // [d21-1b]
+            ValidationRecord.Row("el.inrush-time", peakRefAt * 1e3, peakSimAt * 1e3, "ms", 2, 1);
             Assert.InRange(peakSim / peakRef, 0.98, 1.02);
             Assert.InRange(peakSimAt - peakRefAt, -2e-4, 2e-4);
             Assert.True(worst < 0.02 * peakRef, $"{worst * 1e3:0.0} mA");

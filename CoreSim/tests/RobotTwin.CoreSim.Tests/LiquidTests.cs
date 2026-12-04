@@ -52,6 +52,9 @@ namespace RobotTwin.CoreSim.Tests
 
             double fx = force.Average(), exact = -998.2 * 9.81 * D * D * L / 2;
             _out.WriteLine($"{water.Count} particles ({water.TotalMass * 1000:F1} g, exact {expectedMass * 1000:F1} g) in {watch.Elapsed.TotalSeconds:F1} s: side force {fx:F4} N, hydrostatic {exact:F4} N ({(fx / exact - 1) * 100:+0.0;-0.0} %); interior ρ {water.MeanInteriorDensity:F1} kg/m³, max compression {water.MaxCompression * 100:F2} %");
+            ValidationRecord.Row("liq.wall-force", Math.Abs(exact), Math.Abs(fx), "N", 4, 1);   // [d21-1b]
+            ValidationRecord.Row("liq.density", 998.2, water.MeanInteriorDensity, "kg/m³", 1, 2);
+            ValidationRecord.Cells("liq.compression", ValidationRecord.Cell.Of("0"), new ValidationRecord.Cell(water.MaxCompression * 100, "0.00", "", percentFirst: true), ValidationRecord.Cell.Of("—"), ValidationRecord.Cell.Of("—"));
             Assert.InRange(water.TotalMass / expectedMass, 0.999, 1.001);
             Assert.InRange(fx / exact, 0.95, 1.05);
             Assert.InRange(water.MeanInteriorDensity / 998.2, 0.99, 1.01);
@@ -101,12 +104,24 @@ namespace RobotTwin.CoreSim.Tests
             total /= samples;
             force /= samples;
             _out.WriteLine($"the map's cells together {total:F4} N, the wall's force {Math.Abs(force):F4} N, hydrostatic {998.2 * 9.81 * D * D * L / 2:F4} N");
+            var bands = new System.Collections.Generic.List<(double P, double Rgd)>();   // [d21-1b]
             foreach (var kv in sums.OrderBy(k => k.Key))
             {
                 double z = H / 2 + (kv.Key + 0.5) * 2 * s, p = kv.Value / samples, rgd = 998.2 * 9.81 * Math.Max(0, D - z);
                 _out.WriteLine($"  z {z * 1000:F0} mm: {p:F0} Pa (ρ·g·d {rgd:F0} Pa)");
+                if (z > 0.003 && z < 0.04) bands.Add((p, rgd));
                 if (z > 0.003 && z < 0.04) Assert.InRange(p, 0.8 * rgd, 1.2 * rgd);
                 if (sums.TryGetValue(kv.Key + 1, out double above) && z > 0.003 && z < 0.05) Assert.True(above / samples < p, "deeper presses harder");
+            }
+
+            {
+                var ps = ValidationRecord.Nums("0", "Pa", " / ", bands.Select(b => b.P).ToArray());
+                var rel = ValidationRecord.Nums("+0", "%", " / ", bands.Select(b => (b.P / b.Rgd - 1) * 100).ToArray());
+                var (t1, t2) = (ValidationRecord.Num(total, "0.0000"), ValidationRecord.Num(Math.Abs(force), "0.0000"));
+                var r0 = ValidationRecord.Num((total / Math.Abs(force) - 1) * 100, "+0");
+                ValidationRecord.Cells("liq.wall-map", ValidationRecord.Cell.Of("duvarınki; ρ·g·d", "the wall's; ρ·g·d"),
+                    ValidationRecord.Cell.Of($"{t1.Tr} / {t2.Tr} N; {ps.Text}", $"{t1.En} / {t2.En} N; {ps.English ?? ps.Text}"),
+                    ValidationRecord.Cell.Of("—"), ValidationRecord.Cell.Of($"{r0.Tr}; {rel.Text}", $"{r0.En}; {rel.English ?? rel.Text}"));
             }
 
             Assert.InRange(total, 0.99 * Math.Abs(force), 1.01 * Math.Abs(force));   // every push is on the map
@@ -172,6 +187,14 @@ namespace RobotTwin.CoreSim.Tests
             double middleP = middleF / middleA, rimP = rimF / rimA;
             double weight = l.Body.TotalMass * 9.81, rgh = 998.2 * 9.81 * depth;
             _out.WriteLine($"floor's mean {floorP:F0} Pa (ρ·g·H {rgh:F0} Pa), its middle {middleP:F0} Pa, its rim {rimP:F0} Pa; the floor's cells {floorF:F3} N, all the cells' upward push {load:F3} N (the water's weight {weight:F3} N)");
+            ValidationRecord.Cells("liq.glass-load", ValidationRecord.Text("{0} N; {1} Pa", "{0} N; {1} Pa", ValidationRecord.Num(weight, "0.000"), ValidationRecord.Num(rgh, "0")),   // [d21-1b]
+                ValidationRecord.Text("{0} N; {1} Pa", "{0} N; {1} Pa", ValidationRecord.Num(load, "0.000"), ValidationRecord.Num(floorP, "0")),
+                ValidationRecord.Text("{0} N; {1} Pa", "{0} N; {1} Pa", ValidationRecord.Num(load - weight, "+0.000"), ValidationRecord.Num(floorP - rgh, "+0")),
+                ValidationRecord.Text("{0} %; {1} %", "{0} %; {1} %", ValidationRecord.Num((load / weight - 1) * 100, "+0.0"), ValidationRecord.Num((floorP / rgh - 1) * 100, "+0.0")));
+            ValidationRecord.Cells("liq.glass-floor", ValidationRecord.Text("{0} Pa; {0} Pa", "{0} Pa; {0} Pa", ValidationRecord.Num(rgh, "0")),
+                ValidationRecord.Text("{0} Pa; {1} Pa", "{0} Pa; {1} Pa", ValidationRecord.Num(middleP, "0"), ValidationRecord.Num(rimP, "0")),
+                ValidationRecord.Text("{0} Pa; {1} Pa", "{0} Pa; {1} Pa", ValidationRecord.Num(middleP - rgh, "+0"), ValidationRecord.Num(rimP - rgh, "+0")),
+                ValidationRecord.Text("{0} %; {1} %", "{0} %; {1} %", ValidationRecord.Num((middleP / rgh - 1) * 100, "+0.0"), ValidationRecord.Num((rimP / rgh - 1) * 100, "+0.0")));
             Assert.InRange(load, 0.99 * weight, 1.01 * weight);
             Assert.InRange(floorP, 0.9 * rgh, 1.1 * rgh);
             Assert.InRange(middleP, 0.92 * rgh, 1.08 * rgh);   // the floor presses evenly: ρ·g·H in its middle
@@ -253,6 +276,11 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True(lo.X > -L / 2 - 1e-3 && hi.X < L / 2 + 1e-3 && lo.Y > -L / 2 - 1e-3 && hi.Y < L / 2 + 1e-3 && hi.Z < H, "none left the tank");
             Assert.True(worstDensity < 0.01, "its interior stays at its rest density");
             Assert.InRange(surface, 0.97 * level, 1.03 * level);
+            ValidationRecord.Cells("liq.slosh", ValidationRecord.Cell.Of("korunur", "conserved"),   // [d21-1b]
+                ValidationRecord.Text(water.TotalMass == mass ? "{0} / {1}; kesin; en çok {2}; {3} mm" : "{0} / {1}; kütle değişti; en çok {2}; {3} mm",
+                    water.TotalMass == mass ? "{0} / {1}; exact; {2} at most; {3} mm" : "{0} / {1}; mass changed; {2} at most; {3} mm",
+                    ValidationRecord.Num(water.Count, "0"), ValidationRecord.Num(count, "0"), ValidationRecord.Pct(worstDensity * 100, "0.00"), ValidationRecord.Num(surface * 1000, "0.0")),
+                ValidationRecord.Cell.Of("—"), new ValidationRecord.Cell((surface / level - 1) * 100, "+0.0", "", true));
             Assert.True(water.KineticEnergy() < 1e-3 * sloshed, "and it has come to rest");
         }
 
@@ -311,6 +339,10 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal(count, water.Count);
             Assert.Equal(mass, water.TotalMass, 12);
             Assert.True(worstDensity < 0.01, "its interior stays at its rest density while it sloshes");
+            ValidationRecord.Cells("liq.rock", ValidationRecord.Cell.Of("korunur", "conserved"),   // [d21-1b]
+                ValidationRecord.Text("{0} / {1}; en çok {2}; {3} mm", "{0} / {1}; {2} at most; {3} mm",
+                    ValidationRecord.Num(water.Count, "0"), ValidationRecord.Num(count, "0"), ValidationRecord.Pct(worstDensity * 100, "0.00"), ValidationRecord.Num(surface * 1000, "0.0")),
+                ValidationRecord.Cell.Of("—"), new ValidationRecord.Cell((surface / level - 1) * 100, "+0.0", "", true));
             Assert.True(slowest > 1e-7, "it sloshed the whole minute");
             Assert.InRange(surface, 0.97 * level, 1.03 * level);
         }
@@ -354,6 +386,7 @@ namespace RobotTwin.CoreSim.Tests
 
             double weight = water.TotalMass * 9.81, mean = -fz.Average();
             _out.WriteLine($"force of the water on the tank {mean:F4} N, its weight {weight:F4} N ({(mean / weight - 1) * 100:+0.0;-0.0} %); tank moved {Math.Abs(tank.Position.Z - H / 2) * 1000:F3} mm");
+            ValidationRecord.Row("liq.free-tank", weight, mean, "N", 4, 1);   // [d21-1b]
             Assert.InRange(mean / weight, 0.97, 1.03);
             Assert.True(Math.Abs(tank.Position.Z - H / 2) < 0.001, "the tank stays on the floor");
             Assert.True(tank.Velocity.Length < 0.01);
@@ -456,6 +489,7 @@ namespace RobotTwin.CoreSim.Tests
             double[] refT = { 0.84, 1.43, 1.98, 2.51, 2.98 };
             double[] refZ = { 1.22, 1.67, 2.33, 3.00, 3.67 };
             double scale = Math.Sqrt(2 * 9.81 / a);
+            var fronts = new System.Collections.Generic.List<double>();   // [d21-1b]
             int next = 0;
             double worst = 0;
             for (int i = 0; i < 400 && next < refT.Length; i++)
@@ -468,8 +502,17 @@ namespace RobotTwin.CoreSim.Tests
                 double front = (xs[xs.Count - 3] + s / 2) / a;
                 double dev = front / refZ[next] - 1;
                 worst = Math.Max(worst, Math.Abs(dev));
+                fronts.Add(front);
                 _out.WriteLine($"T {refT[next]:F2}: Z {front:F2}, Martin & Moyce {refZ[next]:F2} ({dev * 100:+0.0;-0.0} %)");
                 next++;
+            }
+
+            if (fronts.Count == refZ.Length)
+            {
+                var devs = fronts.Select((f, k) => (f / refZ[k] - 1) * 100).ToArray();
+                ValidationRecord.Cells("liq.dam-break", ValidationRecord.Text("{0} … {1}", "{0} … {1}", ValidationRecord.Num(refZ[0], "0.00"), ValidationRecord.Num(refZ[^1], "0.00")),
+                    ValidationRecord.Text("{0} … {1}", "{0} … {1}", ValidationRecord.Num(fronts[0], "0.00"), ValidationRecord.Num(fronts[^1], "0.00")), ValidationRecord.Cell.Of("—"),
+                    ValidationRecord.Text("{0} … {1} %", "{0} … {1} %", ValidationRecord.Num(devs.Min(), "+0.0"), ValidationRecord.Num(devs.Max(), "+0.0")));
             }
 
             Assert.Equal(refT.Length, next);
@@ -516,6 +559,9 @@ namespace RobotTwin.CoreSim.Tests
             }
 
             _out.WriteLine($"landed at {landed * 1000:F1} mm, bounced {bounce * 1000:F1} mm; water at most {highest * 1000:F0} mm up, fastest {fastest:F2} m/s");
+            ValidationRecord.Cells("liq.block-glass", ValidationRecord.Cell.Of("bardakta kalır", "stays in the glass"),   // [d21-1b]
+                ValidationRecord.Text("{0} mm / {1} m/s / {2} mm", "{0} mm / {1} m/s / {2} mm", ValidationRecord.Num(bounce * 1000, "0.0"), ValidationRecord.Num(fastest, "0.0"), ValidationRecord.Num(highest * 1000, "0")),
+                ValidationRecord.Cell.Of("—"), ValidationRecord.Cell.Of("—"));
             Assert.False(double.IsNaN(landed), "the block reaches the floor");
             Assert.True(bounce < 0.015, "the film under it takes its landing");
             Assert.True(highest < height, "the water stays in the glass");
@@ -530,6 +576,7 @@ namespace RobotTwin.CoreSim.Tests
             var water = physics.Liquids.Single();
             double exact = water.Body.Kind.DensityAt(w.Environment.AmbientC) * WorldPhysics.LiquidVolume(water.Object);   // [shared] at the room's temperature (25 °C: 997.0 kg/m³)
             _out.WriteLine($"{water.Body.Count} particles, {water.Body.TotalMass * 1000:F2} g (ρV = {exact * 1000:F2} g), kinetic energy {water.Body.KineticEnergy():E2} J");
+            ValidationRecord.Row("liq.start-mass", exact * 1000, water.Body.TotalMass * 1000, "g", 2, 0);   // [d21-1b]
             Assert.InRange(water.Body.TotalMass / exact, 0.9999, 1.0001);
             Assert.Equal(0, water.Body.KineticEnergy());
             for (int i = 0; i < 200; i++) physics.Advance(1e-3, null);
@@ -538,6 +585,9 @@ namespace RobotTwin.CoreSim.Tests
             _out.WriteLine($"after 0.2 s: rms speed {vrms * 1000:F1} mm/s, fastest particle {vmax * 1000:F1} mm/s, max compression {water.Body.MaxCompression * 100:F2} %");
             // The glass hangs on an unpowered servo here: what is left is a gentle slosh, not the splash of water poured in
             // at the start; the water stays at its density and in the glass.
+            ValidationRecord.Cells("liq.start-rest", ValidationRecord.Cell.Of("0 / 0"),   // [d21-1b]
+                ValidationRecord.Text("{0} mm/s / {1}", "{0} mm/s / {1}", ValidationRecord.Num(vrms * 1000, "0.0"), ValidationRecord.Pct(water.Body.MaxCompression * 100, "0.00")),
+                ValidationRecord.Cell.Of("—"), ValidationRecord.Cell.Of("—"));
             Assert.True(vrms < 0.03, "no splash when the world starts: the water was poured to rest beforehand");
             Assert.True(water.Body.MaxCompression < 0.02, "and it is not squeezed");
             var (lo, hi) = water.Body.Bounds();
@@ -588,6 +638,7 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Contains("Bitti", serial);
             Assert.True(maxTilt > 75, "the servo tips the glass");
             Assert.Equal(start, liquid.Count);
+            ValidationRecord.Cells("liq.pour", ValidationRecord.Cell.Of("—"), new ValidationRecord.Cell(inBowl * 100.0 / start, "0", "", percentFirst: true), ValidationRecord.Cell.Of("—"), ValidationRecord.Cell.Of("—"));   // [d21-1b]
             Assert.True(inBowl > 0.6 * start, "most of the water ends up in the bowl");
         }
     }

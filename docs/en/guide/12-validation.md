@@ -361,15 +361,15 @@ The flow solver runs at the real Reynolds number with a regularized collision an
 
 | Measurement | Reference | Simulation | Absolute error | Relative error | Tolerance |
 | --- | --- | --- | --- | --- | --- |
-| Channel flow (Poiseuille) u_max | 1.0837·10⁻³ | 1.0770·10⁻³ | −0.0067·10⁻³ | −0.6 % | ±1 % |
-| Cylinder, Schäfer–Turek 2D-1 (Re 20) Cd | 5.5795 | 5.624 | +0.0445 | +0.8 % | ±2 % |
-| Same, lift Cl | 0.0106 | 0.0100 | −0.0006 | −6 % | 0.005–0.016 |
-| Cylinder, Schäfer–Turek 2D-2 (Re 100) Strouhal | 0.300 | 0.2999 | −0.0001 | −0.03 % | ±5 % |
-| Same, peak Cd | 3.23 | 3.337 | +0.107 | +3.3 % | ±5 % |
-| Same, peak Cl | 1.00 | 0.966 | −0.034 | −3.4 % | 0.8–1.1 |
-| Sphere Re 100, Cd (Schiller–Naumann) | 1.092 | 1.176 | +0.084 | +7.7 % | −8 / +10 % |
-| Sphere Re 20, Cd (Schiller–Naumann) | 2.610 | 2.900 | +0.290 | +11.1 % | −8 / +15 % |
-| Cube face-on, Re 10⁵ (real Re, LES), Cd | ≈1.05 (Hoerner) | 0.883 | — | −15.9 % | −22 / +15 % |
+| <!--v:cfd.poiseuille-->Channel flow (Poiseuille) u_max | 1.0837·10⁻³ | 1.0770·10⁻³ | −0.0067·10⁻³ | −0.6 % | ±1 % |
+| <!--v:cfd.st1-cd-->Cylinder, Schäfer–Turek 2D-1 (Re 20) Cd | 5.5795 | 5.624 | +0.0447 | +0.8 % | ±2 % |
+| <!--v:cfd.st1-cl-->Same, lift Cl | 0.0106 | 0.0100 | −0.0006 | −5 % | 0.005–0.016 |
+| <!--v:cfd.st2-st-->Cylinder, Schäfer–Turek 2D-2 (Re 100) Strouhal | 0.300 | 0.2999 | −0.0001 | −0.05 % | ±5 % |
+| <!--v:cfd.st2-cd-->Same, peak Cd | 3.23 | 3.337 | +0.107 | +3.3 % | ±5 % |
+| <!--v:cfd.st2-cl-->Same, peak Cl | 1.00 | 0.966 | −0.034 | −3.4 % | 0.8–1.1 |
+| <!--v:cfd.sphere100-->Sphere Re 100, Cd (Schiller–Naumann) | 1.092 | 1.176 | +0.084 | +7.7 % | −8 / +10 % |
+| <!--v:cfd.sphere20-->Sphere Re 20, Cd (Schiller–Naumann) | 2.610 | 2.900 | +0.290 | +11.1 % | −8 / +15 % |
+| <!--v:cfd.cube-->Cube face-on, Re 10⁵ (real Re, LES), Cd | ≈1.05 (Hoerner) | 0.883 | — | −15.9 % | −22 / +15 % |
 
 Most of the sphere's remaining deviation comes from the finite domain: at low Re a sphere disturbs the flow far out. Widening the domain from 4 to 6 diameters brings it from 11.1 % to 7.8 % at Re 20 and from 11.1 % to 7.7 % at Re 100. The standard drag curve (Schiller–Naumann) itself is within ±5 % of measurements.
 
@@ -396,8 +396,8 @@ Most of the sphere's remaining deviation comes from the finite domain: at low Re
 
 | Measurement | Theory / reference | Simulation | Absolute error | Relative error | Tolerance |
 | --- | --- | --- | --- | --- | --- |
-| 40 × 30 × 20 mm block falling for 0.2 s, force of the air on it (½ρv²·Cd·A, Cd 1.05) | 2.91 mN | 2.55 mN | −0.36 mN | −12 % | ±40 % |
-| Part resting on the floor in a world without wind: air flow | none | none | — | — | no flow frame at all |
+| <!--v:cfd.block-fall-->40 × 30 × 20 mm block falling for 0.2 s, force of the air on it (½ρv²·Cd·A, Cd 1.05) | 2.91 mN | 3.40 mN | +0.49 mN | +17 % | ±40 % |
+| <!--v:cfd.still-->Part resting on the floor in a world without wind: air flow | none | none | — | — | no flow frame at all |
 | 55 mm propeller, its disc 61 mm (≈1.1 diameters) over the floor: the speed through the disc, actuator-disc theory's v_i (its slipstream strikes the floor and is drawn back toward the disc) | 6.08 m/s | 6.87 m/s | +0.79 m/s | +13 % | −50 / +60 %, stable |
 
 While the block falls, the cell is 3.3 mm and the flow is still developing (the body accelerates). The previous release blew a 2 m/s "test speed" at an assembly standing still; now the air comes only from the wind and from the parts' own motion.
@@ -406,11 +406,11 @@ While the block falls, the cell is 3.3 mm and the flow is still developing (the 
 
 | Measurement | Reference (wind tunnel / solution) | Simulation | Relative error | Acceptance |
 | --- | --- | --- | --- | --- |
-| Sphere Re 10⁵, Cd, 20 cells across (+41 % on 14) | 0.47 (Achenbach 1972) | 0.553 | +17.6 % | −5 / +25 % |
-| Long cylinder Re 10⁴, Cd, 14 cells across, periodic in z | 1.15 (Roshko 1961, Norberg 2003) | 0.939 | −18.3 % | −22 / +15 % |
-| Square flat plate face-on, Re 10⁵, Cd, 14 cells along its side | 1.17 (Hoerner) | 0.940 | −19.7 % | −22 / +15 % |
-| Spinning cylinder (Magnus), Re 100, spin ratio ωR/U = 1: C_L / C_D | 2.488 / 1.108 (Kang, Choi and Lee 1999) | 2.560 / 1.153 | +2.9 / +4.1 % | ±10 / ±12 % |
-| Local refinement: sphere Re 100 on a coarse grid (6 cells across) alone / with a fine box nested around it (12 across) | 1.092 (Schiller–Naumann) | 1.429 / 1.112 | +30.9 / +1.8 % | nested ±8 %; 22 % of a uniformly fine grid's cells |
+| <!--v:cfd.sphere1e5-->Sphere Re 10⁵, Cd, 20 cells across (+41 % on 14) | 0.47 (Achenbach 1972) | 0.553 | +17.6 % | −5 / +25 % |
+| <!--v:cfd.cylinder1e4-->Long cylinder Re 10⁴, Cd, 14 cells across, periodic in z | 1.15 (Roshko 1961, Norberg 2003) | 0.939 | −18.3 % | −22 / +15 % |
+| <!--v:cfd.plate-->Square flat plate face-on, Re 10⁵, Cd, 14 cells along its side | 1.17 (Hoerner) | 0.940 | −19.7 % | −22 / +15 % |
+| <!--v:cfd.magnus-->Spinning cylinder (Magnus), Re 100, spin ratio ωR/U = 1: C_L / C_D | 2.488 / 1.108 (Kang, Choi and Lee 1999) | 2.560 / 1.153 | +2.9 / +4.1 % | ±10 / ±12 % |
+| <!--v:cfd.nest-->Local refinement: sphere Re 100 on a coarse grid (6 cells across) alone / with a fine box nested around it (12 across) | 1.092 (Schiller–Naumann) | 1.429 / 1.112 | +30.9 / +1.8 % | nested ±8 %; 22 % of a uniformly fine grid's cells |
 
 A body that separates at sharp edges (the plate, the cube) is right within a fifth on 14 cells; a smooth one (the sphere) separates too early on a coarse grid and drags too much: +41 % on 14 cells, +18 % on 20. Local refinement gives it those cells only around the body. The cylinder's shedding frequency (Strouhal 0.20) is not resolved on 14 cells: the lift's spectrum peaks anywhere from 0.10 to 0.29; the test holds only the drag. In the Magnus run the absorbing layer at the sides takes up the circulation's sideways flow (without it the run blew up after 3600 steps).
 
@@ -424,10 +424,10 @@ A body that separates at sharp edges (the plate, the cube) is right within a fif
 
 | Measurement | Reference | Simulation | Relative error | Acceptance |
 | --- | --- | --- | --- | --- |
-| 60 mm cube in a 3 m/s wind, the air's push (½ρv²·Cd·A, Cd 1.05) | 0.0201 N | 0.0218 N | +8.5 % | ±30 % |
-| A 2 g 60 mm cube falling face-down in still air: its speed at 1.2 s (the terminal speed for Cd 1.05) | 2.961 m/s | 2.798 m/s | −5.5 % | −10 / +20 % |
-| The same, the air's force at terminal speed / its weight | 0.0196 N | 0.0196 N | 0 % | ±20 % |
-| A clamped rubber strip (200 × 40 × 12 mm) in a 10 m/s updraft: its tip's rise / a uniformly loaded cantilever under the measured air force | 18.31 mm | 19.76 mm | +7.9 % | ±40 % |
+| <!--v:air3d.wind-->60 mm cube in a 3 m/s wind, the air's push (½ρv²·Cd·A, Cd 1.05) | 0.0201 N | 0.0218 N | +8.1 % | ±30 % |
+| <!--v:air3d.fall-->A 2 g 60 mm cube falling face-down in still air: its speed at 1.2 s (the terminal speed for Cd 1.05) | 2.961 m/s | 2.798 m/s | −5.5 % | −10 / +20 % |
+| <!--v:air3d.fall-force-->The same, the air's force at terminal speed / its weight | 0.0196 N | 0.0196 N | ≈0 % | ±20 % |
+| <!--v:air3d.strip-->A clamped rubber strip (200 × 40 × 12 mm) in a 10 m/s updraft: its tip's rise / a uniformly loaded cantilever under the measured air force | 18.31 mm | 19.76 mm | +7.9 % | ±40 % |
 
 
 **Test, source, conditions and validity:** `CfdValidationTests`, `CfdHighReynoldsTests`, `WorldAir3DTests`. References: Poiseuille flow, the DFG benchmark of Schäfer and Turek (2D-1, 2D-2), the Schiller–Naumann drag curve, Hoerner's cube data. Conditions: the Reynolds number in the rows, 20 cells across the cylinder (40 in the grid table), an inlet speed that gives the exact flow rate. Validity: low Mach number (incompressible flow); in thin boundary layers the skin friction is under-resolved (the y+ note).
@@ -436,58 +436,58 @@ A body that separates at sharp edges (the plate, the cube) is right within a fif
 
 | Measurement | Theory / reference | Simulation | Absolute error | Relative error | Tolerance |
 | --- | --- | --- | --- | --- | --- |
-| Force of 6 cm of still water on a side wall (ρgD²L/2) | 1.0576 N | 1.0795 N | +0.0219 N | +2.1 % | ±5 % |
-| A column of water let go in one half of a closed tank, 60 s: particles / mass / interior density / its surface at rest (its volume over the floor 30.0 mm) | conserved | 3000 / 3000; exact; 0.08 % at most; 29.8 mm | — | −0.7 % | 0 / 0 / ±1 % / ±3 % |
-| A closed tank rocked ±10 mm at 1 Hz for 60 s (8 mm particles): particles / interior density / its surface once still (24.0 mm) | conserved | 300 / 300; 0.01 % at most; 23.8 mm | — | −0.8 % | 0 / ±1 % / ±3 % |
-| The same wall's pressure map: its cells together / the wall's force; pressure at 6 / 14 / 22 / 30 / 38 mm (ρ·g·d 529 / 450 / 372 / 294 / 215 Pa) | the wall's; ρ·g·d | 1.0831 / 1.0831 N; 589 / 513 / 414 / 312 / 225 Pa | — | 0; +11 / +14 / +11 / +6 / +5 % | exact; ±20 % |
-| A glass with 3 cm of water: the pressure map's upward push / the water's weight; the floor's mean pressure (ρ·g·H 294 Pa) | 0.944 N; 294 Pa | 0.946 N; 290 Pa | +0.002 N; −4 Pa | +0.2 %; −1.4 % | ±1 %; ±10 % |
-| The same glass: the floor's pressure in its middle (r < 10 mm) and at its rim against the wall (r > 25 mm) | 294 Pa; 294 Pa | 296 Pa; 286 Pa | +2 Pa; −8 Pa | +0.7 %; −2.7 % | ±8 %; ±8 % |
-| Interior density of still water | 998.2 kg/m³ | 999.8 kg/m³ | +1.6 kg/m³ | +0.16 % | ±1 % |
-| Largest compression | 0 | 1.02 % | +1.02 % | — | 3 % |
-| Weight of the water carried by a free container | 1.6922 N | 1.6922 N | 0 N | 0.0 % | ±3 % |
-| Mass of the water in the glass when the world starts (ρV, at the room's 25 °C: ρ 997.05 kg/m³) | 192.45 g | 192.45 g | 0 g | 0 % | ±0.01 % |
-| Water in the glass 0.2 s after the start: rms speed / compression | 0 / 0 | 21.9 mm/s / 1.04 % | +21.9 mm/s / +1.04 % | — | < 30 mm/s / < 2 % |
-| Glass of water template: water poured into the bowl (ESP32 + SG90) | — | 97 % | — | — | > 60 % |
-| Dam break, front x/a (Martin & Moyce 1952), T = 0.84 … 2.98 | 1.22 … 3.67 | 1.25 … 3.79 | — | +2.7 … +7.5 % | ±12 % |
-| Surface tension with temperature: water at 0 / 20 / 50 / 80 / 100 °C (IAPWS); ethanol at 50 °C (Vázquez et al. 1995); a pool of water kept at 80 °C in the solver | 75.65 / 72.74 / 67.94 / 62.67 / 58.91 mN/m; 19.89 mN/m; ×0.8616 | within 0.1 %; 19.80 mN/m; ×0.8617 | — | ≤ 0.1 %; −0.5 %; +0.01 % | ±0.2 %; ±1 %; ±1 % |
+| <!--v:liq.wall-force-->Force of 6 cm of still water on a side wall (ρgD²L/2) | 1.0576 N | 1.0837 N | +0.0261 N | +2.5 % | ±5 % |
+| <!--v:liq.slosh-->A column of water let go in one half of a closed tank, 60 s: particles / mass / interior density / its surface at rest (its volume over the floor 30.0 mm) | conserved | 3000 / 3000; exact; 0.08 % at most; 29.8 mm | — | −0.8 % | 0 / 0 / ±1 % / ±3 % |
+| <!--v:liq.rock-->A closed tank rocked ±10 mm at 1 Hz for 60 s (8 mm particles): particles / interior density / its surface once still (24.0 mm) | conserved | 300 / 300; 0.01 % at most; 23.8 mm | — | −0.8 % | 0 / ±1 % / ±3 % |
+| <!--v:liq.wall-map-->The same wall's pressure map: its cells together / the wall's force; pressure at 6 / 14 / 22 / 30 / 38 mm (ρ·g·d 529 / 450 / 372 / 294 / 215 Pa) | the wall's; ρ·g·d | 1.0836 / 1.0831 N; 589 / 513 / 414 / 312 / 225 Pa | — | 0; +11 / +14 / +11 / +6 / +4 % | exact; ±20 % |
+| <!--v:liq.glass-load-->A glass with 3 cm of water: the pressure map's upward push / the water's weight; the floor's mean pressure (ρ·g·H 294 Pa) | 0.944 N; 294 Pa | 0.942 N; 290 Pa | −0.002 N; −4 Pa | −0.2 %; −1.4 % | ±1 %; ±10 % |
+| <!--v:liq.glass-floor-->The same glass: the floor's pressure in its middle (r < 10 mm) and at its rim against the wall (r > 25 mm) | 294 Pa; 294 Pa | 295 Pa; 285 Pa | +2 Pa; −8 Pa | +0.6 %; −2.8 % | ±8 %; ±8 % |
+| <!--v:liq.density-->Interior density of still water | 998.2 kg/m³ | 999.8 kg/m³ | +1.6 kg/m³ | +0.16 % | ±1 % |
+| <!--v:liq.compression-->Largest compression | 0 | 1.18 % | — | — | 3 % |
+| <!--v:liq.free-tank-->Weight of the water carried by a free container | 1.6922 N | 1.6921 N | 0 N | ≈0 % | ±3 % |
+| <!--v:liq.start-mass-->Mass of the water in the glass when the world starts (ρV, at the room's 25 °C: ρ 997.05 kg/m³) | 192.45 g | 192.45 g | 0 g | ≈0 % | ±0.01 % |
+| <!--v:liq.start-rest-->Water in the glass 0.2 s after the start: rms speed / compression | 0 / 0 | 22.8 mm/s / 1.00 % | — | — | < 30 mm/s / < 2 % |
+| <!--v:liq.pour-->Glass of water template: water poured into the bowl (ESP32 + SG90) | — | 97 % | — | — | > 60 % |
+| <!--v:liq.dam-break-->Dam break, front x/a (Martin & Moyce 1952), T = 0.84 … 2.98 | 1.22 … 3.67 | 1.25 … 3.79 | — | +2.7 … +7.5 % | ±12 % |
+| <!--v:liq.surface-tension-->Surface tension with temperature: water at 0 / 20 / 50 / 80 / 100 °C (IAPWS); ethanol at 50 °C (Vázquez et al. 1995); a pool of water kept at 80 °C in the solver | 75.65 / 72.74 / 67.94 / 62.67 / 58.91 mN/m; 19.89 mN/m; ×0.8616 | within 0.1 %; 19.80 mN/m; ×0.8617 | — | ≤ 0.1 %; −0.4 %; +0.01 % | ±0.2 %; ±1 %; ±1 % |
 | A 20 mm steel block let go into a glass of water, eight nudged runs: the water's highest / the fastest particle | in the glass (< 120 mm) | 74–99 mm / 2.7–9.8 m/s | — | — | < 120 mm / < 10 m/s |
 | Precise render, glass of water: particles / mass / largest compression | — / 192.45 g / 0 | 41 760 / 192.45 g / 0.01 % | — | — | tolerance 0.2 % |
-| Viscosity with temperature (CRC): water at 80 °C / glycerol at 40 °C | 0.355 mPa·s / 0.284 Pa·s | 0.355 mPa·s / 0.284 Pa·s | — | +0.03 / +0.1 % | ±2 / ±3 % |
-| Honey held at 40 °C, the viscosity its solver runs with (over its 20 °C one) | ~0.1 | 0.0951 | — | — | 0.08–0.12 |
-| A 20 mm steel cube at 80 °C dropped into 20 °C water: cooling in 2 s, in water / in air (water ~500 W/m²K) | — | 4.338 K / 0.132 K | — | ×33 | > ×15 |
-| Evaporation off 1 m² of water (Shah 2012, a correlation of measured pools), room at 20 °C and 50 %: water at 25 / 40 / 60 / 80 °C | 0.161 / 0.745 / 2.985 / 11.16 kg/h | 0.167 / 0.785 / 3.171 / 11.03 kg/h | +0.006 / +0.040 / +0.186 / −0.13 kg/h | +3.7 / +5.4 / +6.2 / −1.1 % | ±15 % |
-| Boiling point (steam tables): water at sea level / at 2000 m, ethanol | 100.00 / 93.4 / 78.37 °C | 99.997 / 93.36 / 78.32 °C | −0.003 / −0.04 / −0.05 °C | — | ±0.3 °C |
-| Water's latent heat (steam tables) at 20 / 60 °C | 2.454 / 2.359 MJ/kg | 2.488 / 2.377 MJ/kg | +0.034 / +0.018 MJ/kg | +1.4 / +0.8 % | ±2 % |
-| A glass of 80 °C water, room at 20 °C and 50 %: share of the heat it gives the air that goes by evaporating | — | 89 % | — | — | 50–90 % |
-| A 20 mm steel block let go in a glass of water: its bounce on the floor / fastest water / highest water (glass 100 mm) | stays in the glass | 4.5 mm / 4.2 m/s / 82 mm | — | — | < 30 mm / < 10 m/s / in the glass |
-| A hollow 100 × 60 × 40 mm PLA hull carrying 100 g, in a tank (5 mm particles): draft (Archimedes m / ρLB) | 24.09 mm | 22.35 mm | −1.7 mm | −7.2 % | ±3 mm |
-| The same hull tipped 10°, 1.2 s (7 mm particles): load on its floor / on a 60 mm post | rights itself / capsizes | 0.0° / 160° | — | — | < 4° / > 45° |
+| <!--v:liq.viscosity-->Viscosity with temperature (CRC): water at 80 °C / glycerol at 40 °C | 0.355 mPa·s / 0.284 Pa·s | 0.355 mPa·s / 0.284 Pa·s | — | +0.02 / +0.1 % | ±2 / ±3 % |
+| <!--v:liq.honey-->Honey held at 40 °C, the viscosity its solver runs with (over its 20 °C one) | ~0.1 | 0.0951 | — | — | 0.08–0.12 |
+| <!--v:liq.block-cools-->A 20 mm steel cube at 80 °C dropped into 20 °C water: cooling in 2 s, in water / in air (water ~500 W/m²K) | — | 4.499 K / 0.112 K | — | ×40 | > ×15 |
+| <!--v:liq.evaporation-->Evaporation off 1 m² of water (Shah 2012, a correlation of measured pools), room at 20 °C and 50 %: water at 25 / 40 / 60 / 80 °C | 0.161 / 0.745 / 2.985 / 11.16 kg/h | 0.169 / 0.795 / 3.198 / 11.09 kg/h | +0.008 / +0.050 / +0.213 / −0.07 kg/h | +5.0 / +6.7 / +7.1 / −0.6 % | ±15 % |
+| <!--v:liq.boiling-point-->Boiling point (steam tables): water at sea level / at 2000 m, ethanol | 100.00 / 93.4 / 78.37 °C | 99.997 / 93.36 / 78.32 °C | −0.003 / −0.04 / −0.05 °C | — | ±0.3 °C |
+| <!--v:liq.latent-->Water's latent heat (steam tables) at 20 / 60 °C | 2.454 / 2.359 MJ/kg | 2.488 / 2.377 MJ/kg | +0.034 / +0.018 MJ/kg | +1.4 / +0.8 % | ±2 % |
+| <!--v:liq.evaporation-share-->A glass of 80 °C water, room at 20 °C and 50 %: share of the heat it gives the air that goes by evaporating | — | 66 % | — | — | 50–90 % |
+| <!--v:liq.block-glass-->A 20 mm steel block let go in a glass of water: its bounce on the floor / fastest water / highest water (glass 100 mm) | stays in the glass | 0.0 mm / 4.8 m/s / 81 mm | — | — | < 30 mm / < 10 m/s / in the glass |
+| <!--v:liq.hull-draft-->A hollow 100 × 60 × 40 mm PLA hull carrying 100 g, in a tank (5 mm particles): draft (Archimedes m / ρLB) | 24.09 mm | 22.44 mm | −1.6 mm | −6.8 % | ±3 mm |
+| <!--v:liq.hull-tip-->The same hull tipped 10°, 1.2 s (7 mm particles): load on its floor / on a 60 mm post | rights itself / capsizes | 0.0° / 160° | — | — | < 4° / > 45° |
 | <!--v:water.hull-draft-->The same hull in open water (a lake, no particles): its draft against m/(ρ·L·B) | 24.09 mm | 24.06 mm | −0.03 mm | −0.1 % | ±2 % |
 | <!--v:water.barge-roll-->A 400 × 300 × 100 mm box barge at half the water's density, tipped 5° in open water: its roll period against 2π·√(I/(m·g·GM)) | 0.5180 s | 0.5173 s | −0.0007 s | −0.1 % | ±5 % |
 | <!--v:water.buoy-heave-->A 100 mm sphere at half the water's density in 40 mm Airy waves 3 m long: its heave at their frequency against A/(1 − (m + mₐ)·ω²/(ρ·g·A_wp)) | 44.52 mm | 44.61 mm | +0.09 mm | +0.2 % | ±10 % |
-| Draining through a 16 mm slot at a tank's floor (Torricelli): discharge coefficient Cd at 4 / 5.3 particles across, and towards finer | 0.61 (sharp-edged) | 0.533 / 0.554 → 0.616 | — | +1 % | 0.58 … 0.66 |
-| A gap narrower than a particle (3 mm under 4 mm particles), 0.5 s | holds | 0 of 4200 out | — | — | ≤ 1 % |
-| Steam over a 95 °C glass, room at 20 °C and 50 %: densest mist (the peak of saturated air's mixing line with the room's, latent heat included; a third steam) | 10.1 g/m³ | 10.0 g/m³ | −0.1 g/m³ | −1 % | ±15 % |
-| Vapour conserved: evaporated = in the air + mist + mixed into the room + condensed | 0.093 g | 0.092 g (what is under a 3 mm puff waits) | — | −1 % | ±2 % |
-| A cold steel lid over water boiled by a 900 °C stone, 3 s: warming from the latent heat / the extra warming of the lid's mean (sensible heat too; where the steam meets it is far warmer) | 3.29 K | 3.05 K | — | — | ≥ 80 % of it |
+| <!--v:liq.orifice-->Draining through a 16 mm slot at a tank's floor (Torricelli): discharge coefficient Cd at 4 / 5.3 particles across, and towards finer | 0.61 (sharp-edged) | 0.533 / 0.554 → 0.616 | — | +1 % | 0.58 … 0.66 |
+| <!--v:liq.gap-->A gap narrower than a particle (3 mm under 4 mm particles), 0.5 s | holds | 0 of 4200 out | — | — | ≤ 1 % |
+| <!--v:vap.mist-->Steam over a 95 °C glass, room at 20 °C and 50 %: densest mist (the peak of saturated air's mixing line with the room's, latent heat included; a third steam) | 10.1 g/m³ | 9.9 g/m³ | −0.2 g/m³ | −2 % | ±15 % |
+| <!--v:vap.conserved-->Vapour conserved: evaporated = in the air + mist + mixed into the room + condensed | 0.023 g | 0.023 g (what is under a 3 mm puff waits) | — | ≈0 % | ±2 % |
+| <!--v:vap.lid-latent-->A cold steel lid over water boiled by a 900 °C stone, 3 s: warming from the latent heat / the extra warming of the lid's mean (sensible heat too; where the steam meets it is far warmer) | 3.52 K | 3.26 K | — | — | ≥ 80 % of it |
 | Drop mass (Tate, 2π·l_c·σ·0.6/g) / spacing (Rayleigh–Taylor 2π√2·l_c), water | 75 mg / 24 mm | 75 mg / 24 mm | — | — | definition |
 | Furmidge's threshold, water on steel (contact angle 70° ± 10°): the drop that slides on a wall / the tilt at which it runs before Tate's mass (75 mg) | 7 mg / 12° | 7 mg / 12° | — | — | definition |
-| A 60 mm steel block at 5 °C, 25 °C room at 60 %, 10 s: the dew's latent heat / its extra warming over its twin in a dry room (6.9 mg of dew) | equal | 17.48 / 17.41 J | −0.07 J | −0.4 % | ±10 % |
-| The same block warmed to 40 °C: the dew dried in 5 s (a 10 µm film's time constant ~64 s under still air's ~4.6 W/m²K) | 7.5 % | 7.4 % | −0.1 % | — | ≥ 5 % |
-| The dew point, 25 °C room at 60 % (Magnus–Sonntag: a = 17.62, b = 243.12 °C); a block 0.3 K under it gathers dew, one 0.3 K over it none | 16.693 °C | 16.713 °C | +0.020 K | — | ±0.05 K |
-| The same 5 °C block's first dew rate (the heat–mass analogy over its five faces in the air, at the same partial pressure, with Churchill and Chu's still-air h over the 60 mm block) | 0.693 mg/s | 0.693 mg/s | 0 | 0 % | ±5 % |
-| Frost: the same block at −10 °C, 10 s: its first rate against the analogy over ice (Buck's vapour pressure over ice); all of it ice; the heat it takes against its dry twin, the sublimation's (vapour's and ice's latent heat) | 1.422 mg/s; all; 41.16 J | 1.422 mg/s; 14.19 of 14.19 mg; 41.04 J | 0; 0; −0.12 J | 0 %; 0 %; −0.3 % | ±5 %; ±0.1 %; ±10 % |
-| A −1 °C steel plate (30 × 30 × 2 mm) in a 30 °C room at 90 %: frosts over, then warms past 0 °C; its frost melts to water, none lost | frost 0 past 0 °C; water = gathered | 1.16 mg of frost before, 0 after; 2.01 mg of water for 2.01 gathered | 0 | 0 % | ±0.1 % |
+| <!--v:vap.dew-latent-->A 60 mm steel block at 5 °C, 25 °C room at 60 %, 10 s: the dew's latent heat / its extra warming over its twin in a dry room (6.9 mg of dew) | equal | 17.48 / 17.41 J | −0.06 J | −0.4 % | ±10 % |
+| <!--v:vap.dew-dries-->The same block warmed to 40 °C: the dew dried in 5 s (a 10 µm film's time constant ~64 s under still air's ~4.6 W/m²K) | 7.5 % | 7.4 % | −0.2 % | — | ≥ 5 % |
+| <!--v:vap.dew-point-->The dew point, 25 °C room at 60 % (Magnus–Sonntag: a = 17.62, b = 243.12 °C); a block 0.3 K under it gathers dew, one 0.3 K over it none | 16.693 °C | 16.713 °C | +0.020 K | — | ±0.05 K |
+| <!--v:vap.dew-rate-->The same 5 °C block's first dew rate (the heat–mass analogy over its five faces in the air, at the same partial pressure, with Churchill and Chu's still-air h over the 60 mm block) | 0.693 mg/s | 0.693 mg/s | 0 mg/s | ≈0 % | ±5 % |
+| <!--v:vap.frost-->Frost: the same block at −10 °C, 10 s: its first rate against the analogy over ice (Buck's vapour pressure over ice); all of it ice; the heat it takes against its dry twin, the sublimation's (vapour's and ice's latent heat) | 1.422 mg/s; all; 41.16 J | 1.422 mg/s; 14.19 of 14.19 mg; 41.04 J | 0; 0; −0.12 J | 0 %; 0 %; −0.3 % | ±5 %; ±0.1 %; ±10 % |
+| <!--v:vap.frost-melts-->A −1 °C steel plate (30 × 30 × 2 mm) in a 30 °C room at 90 %: frosts over, then warms past 0 °C; its frost melts to water, none lost | frost 0 past 0 °C; water = gathered | 1.16 mg of frost before, 0 after; 2.01 mg of water for 2.01 gathered | 0 mg | 0 % | ±0.1 % |
 | A glass of 95 °C water heated by a 900 °C steel cube, under a steel lid resting on its rim: a 0.226 kg lid lifts at its weight over the headspace's area and rattles; a 5 kg lid holds the pressure, and the water boils at it (Antoine); a lid held 5 mm over the rim | 668 Pa; boils at 101.95 °C for 7.8 kPa; no pressure | 841 Pa, 5 lifts in 2 s; 101.95 °C; 0 Pa | +173 Pa; 0 | +26 % (the pressure is read each 50 ms thermal step, rising up to 672 Pa a step); 0 % | −5 % / + one step's rise; ±0.01 °C; 0 |
-| A glass of 40 °C water 85 mm down, room 40 °C at 50 %, 30 s: open, its evaporation (between its column's pure diffusion, ~26 µg/s, and a bare surface, several hundred); covered, what its headspace holds against $`1 - e^{-30/\tau}`$, τ what it can hold over the rate it started at (94.8 µg/s → 76 s) | 26–400 µg/s; 33 % | 94.9 µg/s; 28 % (2.04 / 7.23 mg) | —; −5 % | — | in between; 0.7–1.15 × |
-| The steam template's steel stone landing on the floor of its glass under water: its fastest rise off the floor at a 0.5 ms / 0.125 ms substep, against off the dry glass | under a tenth of the dry | 0.044 / 0.000 m/s (dry 0.610) | — | — | < 0.061 m/s |
+| <!--v:vap.headspace-->A glass of 40 °C water 85 mm down, room 40 °C at 50 %, 30 s: open, its evaporation (between its column's pure diffusion, ~26 µg/s, and a bare surface, several hundred); covered, what its headspace holds against $`1 - e^{-30/\tau}`$, τ what it can hold over the rate it started at (94.8 µg/s → 76 s) | 26–400 µg/s; 33 % | 95.2 µg/s; 28 % (2.06 / 7.23 mg) | —; −4 % | — | in between; 0.7–1.15 × |
+| <!--v:vap.stone-->The steam template's steel stone landing on the floor of its glass under water: its fastest rise off the floor at a 0.5 ms / 0.125 ms substep, against off the dry glass | under a tenth of the dry | 0.000 / 0.000 m/s (dry 0.438) | — | — | < 0.061 m/s |
 | A 20 mm steel block let go on the water of a glass: its bounce on the floor; how high the water it squeezes out climbs (glass 100 mm); in eight runs nudged by 10⁻⁷ m | little bounce; in the glass | 0.0 mm; 81 mm; in the eight runs 0–11 mm and 74–90 mm, four with no bounce | — | — | < 15 mm; < 100 mm |
-| A squeeze film: a 40 mm steel disc settling flat onto a floor through water from 0.3 mm, 1 s at 0.5 / 0.1 ms: its gap against Stefan's law, 1/h² − 1/h₀² = 4Wt / (3πμR⁴); its tilt; the film's heat against the fall's energy | 27.79 µm at 1 s; 0; equal | 27.77 / 27.79 µm, at most 0.55 / 0.37 % off after 20 ms; 0.00 µrad; 131.720 / 131.722 µJ | −0.02 µm | ≤ 0.55 % | ±1 %; 1 µrad; ±2 % |
-| The same film round a 10 mm steel ball settling through honey (μ 10 Pa·s) from 0.5 mm: its gap against h₀·e^(−Wt / 6πμR²), 0.3 s | 38.38 µm | 38.17 µm, at most 0.6 % off | −0.21 µm | −0.6 % | ±1 % |
-| 60 °C water under a 10 °C lid, 6 s: the water's total at every step (glass, vapour, mist, film, dripped, mixed into the room, dried, waiting) | constant | 0.0000 µg off | 0 | 0 | 10⁻⁶ mg |
-| A cold steel lid tilted 25° over water boiled by a 900 °C block, 8 s: the share of what condensed on the lid that ran to its low edge or dripped off it (the glass's cool wall fogs too) | most | 90 % | — | — | ≥ 60 % |
+| <!--v:film.disc-->A squeeze film: a 40 mm steel disc settling flat onto a floor through water from 0.3 mm, 1 s at 0.5 / 0.1 ms: its gap against Stefan's law, 1/h² − 1/h₀² = 4Wt / (3πμR⁴); its tilt; the film's heat against the fall's energy | 27.79 µm at 1 s; 0; equal | 27.77 / 27.79 µm, at most 0.55 % / 0.37 % off after 20 ms; 0.00 µrad; 131.712 / 131.712 µJ | −0.03 µm | ≤ 0.55 % | ±1 %; 1 µrad; ±2 % |
+| <!--v:film.honey-->The same film round a 10 mm steel ball settling through honey (μ 10 Pa·s) from 0.5 mm: its gap against h₀·e^(−Wt / 6πμR²), 0.3 s | 38.38 µm | 38.17 µm, at most 0.6 % off | −0.22 µm | −0.6 % | ±1 % |
+| <!--v:vap.lid-total-->60 °C water under a 10 °C lid, 6 s: the water's total at every step (glass, vapour, mist, film, dripped, mixed into the room, dried, waiting) | constant | 0.0000 µg off | 0 | 0 | 10⁻⁶ mg |
+| <!--v:vap.sloped-lid-->A cold steel lid tilted 25° over water boiled by a 900 °C block, 8 s: the share of what condensed on the lid that ran to its low edge or dripped off it (the glass's cool wall fogs too) | most | 81 % | — | — | ≥ 60 % |
 | Boiling water under a cold lid, five runs with the 600 °C heating block a billionth of a kelvin apart: condensed in 3 s / 12 s (the particles take other paths, the totals stay) | the same | 0.111–0.114 / 0.272–0.274 g | — | ±1 % | ±15 % |
-| Ethanol (20 °C) and water (60 °C) vapour, mean vertical speed after 0.5 s | sinks / rises | −0.009 / +0.043 m/s | — | — | < 0 / > 0.02 |
+| <!--v:vap.buoyancy-->Ethanol (20 °C) and water (60 °C) vapour, mean vertical speed after 0.5 s | sinks / rises | −0.008 / +0.028 m/s | — | — | < 0 / > 0.02 |
 
 The water's speed just after the start comes from the glass rocking slightly on its unpowered servo in this test and from a few free-surface particles chattering (position-based fluids); at a render's 0.1 ms step the compression drops to 0.01 %.
 
@@ -501,10 +501,10 @@ A small dish evaporates faster per square metre than a pool (its boundary layer 
 
 | Measurement | Theory / reference | Simulation | Absolute error | Relative error | Tolerance |
 | --- | --- | --- | --- | --- | --- |
-| Air tank blow-down, 0.5 s (adiabatic) | 4.671 bar | 4.709 bar | +0.038 bar | +0.8 % | −2 / +3 % |
-| Same tank, 2 s (between adiabatic and isothermal with wall heat transfer) | 1.563–2.121 bar | 1.818 bar | — | in range | must lie between |
-| KNSB motor chamber pressure | 2.26 MPa (steady) | 2.58 MPa | — | +14 % (start-up transient) | −20 / +25 % |
-| KNSB specific impulse | 110–140 s (literature) | 136 s | — | in range | 100–165 s |
+| <!--v:gas.blowdown-->Air tank blow-down, 0.5 s (adiabatic) | 4.671 bar | 4.709 bar | +0.038 bar | +0.8 % | −2 / +3 % |
+| <!--v:gas.blowdown-2s-->Same tank, 2 s (between adiabatic and isothermal with wall heat transfer) | 1.563–2.121 bar | 1.818 bar | — | in range | must lie between |
+| <!--v:gas.knsb-pressure-->KNSB motor chamber pressure | 2.26 MPa (steady) | 2.58 MPa | — | +14 % (start-up transient) | −20 / +25 % |
+| <!--v:gas.knsb-isp-->KNSB specific impulse | 110–140 s (literature) | 136 s | — | in range | 100–165 s |
 
 **Test, source, conditions and validity:** `GasPhysicsTests`, `RocketIgnitionTests`, `SolidRocketFlightTests`. References: the adiabatic and isothermal discharge of an ideal gas, published amateur-rocket data for KNSB propellant (a literature range). Conditions: tank volume, pressure and nozzle in the rows. Validity: the Validation part of [Gas and rockets](../physics/05-gas-and-rockets.md).
 
@@ -512,12 +512,12 @@ A small dish evaporates faster per square metre than a pool (its boundary layer 
 
 | Measurement | Theory / reference | Simulation | Absolute error | Relative error | Tolerance |
 | --- | --- | --- | --- | --- | --- |
-| Ø40/22 × 200 mm cylinder on a 10.8 L/min pump: out-stroke time (pump-limited, stroke / (Q / A)) | 1.384 s | 1.387 s | +0.003 s | +0.2 % | ±10 % |
-| Same cylinder, back stroke (the rod side's area) | 0.965 s | 0.982 s | +0.017 s | +1.8 % | ±10 % |
-| Force at the end stop (relief valve at full flow, 110 bar × A) | 13 823 N | 13 823 N | 0 | 0 % | −5 / +12 % |
-| The same load: overrun at the end stop; the reported position (200 mm stroke) | 0 / 200 mm | 0.000 mm / 200.00 mm | 0 | — | ≤ 0.5 mm / ≤ stroke |
-| A 12 V liquid pump (240 L/h, 3 m) lifting water 0.5 m from a tank: its flow against the head it gives (H₀s² − (H₀/Q₀²)Q² = Δz + v²/2g); what it gives out in a second | 3.654 L/min at 0.468 m, 0.995 of its speed; 60.9 mL | 3.654 L/min; 61.0 mL | 0 | 0 %; +0.2 % | ±0.1 %; −15 / +5 % (whole layers) |
-| The same pump circulating water between two tanks for 6 s, steady from 2 s (lifted 0.2 m over the second, back through a slot at the foot of the wall between them): the water's mass; what it drew less its heat and what it gave the water | conserved; 0 | 3100 particles, 0.60072 kg before and after; 0.01 mJ of 28.67 J | 0 | 0 %; 0.00003 % | exact; ≤ 0.5 % |
+| <!--v:hyd.out-->Ø40/22 × 200 mm cylinder on a 10.8 L/min pump: out-stroke time (pump-limited, stroke / (Q / A)) | 1.384 s | 1.387 s | +0.003 s | +0.2 % | ±10 % |
+| <!--v:hyd.back-->Same cylinder, back stroke (the rod side's area) | 0.965 s | 0.968 s | +0.003 s | +0.3 % | ±10 % |
+| <!--v:hyd.force-->Force at the end stop (relief valve at full flow, 110 bar × A) | 13 823 N | 13 823 N | 0 | ≈0 % | −5 / +12 % |
+| <!--v:hyd.end-stop-->The same load: overrun at the end stop; the reported position (200 mm stroke) | 0 / 200 mm | 0.000 mm / 200.00 mm | 0.000 mm | — | ≤ 0.5 mm / ≤ stroke |
+| <!--v:hyd.pump-curve-->A 12 V liquid pump (240 L/h, 3 m) lifting water 0.5 m from a tank: its flow against the head it gives (H₀s² − (H₀/Q₀²)Q² = Δz + v²/2g); what it gives out in a second | 3.654 L/min at 0.468 m, 0.995 of its speed; 60.9 mL | 3.654 L/min; 61.0 mL | 0 | 0 %; +0.1 % | ±0.1 %; −15 / +5 % (whole layers) |
+| <!--v:hyd.pump-loop-->The same pump circulating water between two tanks for 6 s, steady from 2 s (lifted 0.2 m over the second, back through a slot at the foot of the wall between them): the water's mass; what it drew less its heat and what it gave the water | conserved; 0 | 3100 particles, 0.60072 kg before and after; 0.13 mJ of 28.67 J | 0 | 0 %; 0.00046 % | exact; ≤ 0.5 % |
 
 **Test, source, conditions and validity:** `HydraulicsTests`, `PumpTests`, `PumpLoopTests`. References: a fixed-displacement pump's flow (displacement × speed × volumetric efficiency), continuity (v = Q / A), force balance (F = p A). The network is solved quasi-statically: the sub-millisecond pressure waves of the oil's compressibility are not modelled.
 
@@ -525,29 +525,29 @@ A small dish evaporates faster per square metre than a pool (its boundary layer 
 
 | Measurement | Theory / reference | Simulation | Absolute error | Relative error | Tolerance |
 | --- | --- | --- | --- | --- | --- |
-| RC charge (1 kΩ, 1 µF, 5 V), largest difference from the exponential at the app's step | 0 | 5.21 mV | +5.21 mV | 0.10 % | 10 mV |
-| RL current (10 Ω, 10 mH, 10 V), the same | 0 | 1.04 mA | +1.04 mA | 0.10 % | 5 mA |
-| Lossless LC tank (1 mH, 1 µF), amplitude after 100 periods | 1 V | 0.9999 V | −0.0001 V | −0.01 % | ±1 % |
-| The same tank's period at 64 steps a period | 198.692 µs | 198.851 µs | +0.159 µs | +0.080 % (the trapezoidal rule's (ωh)²/12) | ±0.1 % |
-| How much the period error shrinks per halved step (T/32 → T/256) | 4 times (second order) | 3.89 / 4.00 / 4.00 | — | — | 3.6–4.4 |
+| <!--v:el.rc-->RC charge (1 kΩ, 1 µF, 5 V), largest difference from the exponential at the app's step | 0 | 5.21 mV | +5.21 mV | 0.10 % | 10 mV |
+| <!--v:el.rl-->RL current (10 Ω, 10 mH, 10 V), the same | 0 | 1.04 mA | +1.04 mA | 0.10 % | 5 mA |
+| <!--v:el.lc-amplitude-->Lossless LC tank (1 mH, 1 µF), amplitude after 100 periods | 1.0000 V | 0.9999 V | −0.0001 V | −0.01 % | ±1 % |
+| <!--v:el.lc-period-->The same tank's period at 64 steps a period | 198.692 µs | 198.851 µs | +0.159 µs | +0.080 % (the trapezoidal rule's (ωh)²/12) | ±0.1 % |
+| <!--v:el.lc-order-->How much the period error shrinks per halved step (T/32 → T/256) | 4 times (second order) | 3.90 / 4.00 / 4.00 | — | — | 3.6–4.4 |
 | Motor no-load speed (6.28 V, datasheet) | ≈209 rpm | 210 rpm | — | +0.5 % | −12 / +2 % |
-| A gear motor's energy over 3 s: what the supply gave = wiring + winding + friction + gears + work on the load + stored (flywheel, the winding's field) | 8.313 J | 8.313 J (0.434 + 3.477 + 1.041 + 0.939 + 2.191 + 0.231) | — | −0.001 % | ±0.5 % |
-| Same motor: winding heat = temperature rise + heat to the air | 3.477 J | 3.462 + 0.015 J | — | ≈0 | 10⁻⁶ J |
+| <!--v:el.energy-->A gear motor's energy over 3 s: what the supply gave = wiring + winding + friction + gears + work on the load + stored (flywheel, the winding's field) | 8.309 J | 8.309 J (0.434 + 3.482 + 1.040 + 0.937 + 2.187 + 0.229) | — | +0.001 % | ±0.5 % |
+| <!--v:el.winding-heat-->Same motor: winding heat = its own temperature rise + heat into its housing | 3.482 J | 2.995 + 0.487 J | — | −3·10⁻⁵ J | 10⁻³ J |
 | Motor current rise on a 10 % slope | 0.059 A | 0.055 A | −0.004 A | −7 % | ±25 % |
 | Current rise while pushing a box | 0.052 A | 0.054 A | +0.002 A | +4 % | ±35 % |
 | Encoder edge count | 1940 | 1940 | 0 | 0 % | ±10 % |
-| DC motor's inrush current, peak (6 V, 2 Ω, 1 mH, k 0.01; the winding and rotor equations solved with a fine step) | 2.7906 A | 2.7914 A | +0.0008 A | +0.03 % | ±2 % |
-| Same, time to the peak | 1.90 ms | 1.90 ms | 0 ms | ≈0 | ±0.2 ms |
-| MOSFET turn-on, gate-charge circuit (R_g 10 Ω, C_gs 1.3 nF, C_gd 0.2 nF, 10 A clamped): gate to threshold R_g·C_iss·ln(V/(V − V_th)) | 5.350 ns | 5.350 ns | 0 ns | ≈0 % | ±3 % |
-| Same, Miller plateau C_gd·ΔV_ds·R_g/(V − V_p) | 8.625 ns | 8.714 ns | +0.089 ns | +1.0 % | ±7 % |
-| Same, gate charge to 10 V | 19.965 nC | 19.965 nC | 0 nC | ≈0 % | ±2 % |
-| Stepper, pull-out torque of a sudden load (energy method: 0.7245·K·I) | 0.1206 N·m | 0.1211 N·m | +0.0005 N·m | +0.4 % | −6 / +8 % |
-| L298N, 12 V, full duty, 10 Ω / 5 Ω load: the bridge's drop (datasheet typical: 2.55 V at 1 A, 3.7 V at 2 A) | 2.492 / 3.378 V | 2.492 / 3.378 V | 0 | ≈0 | ±0.1 V |
-| DRV8833 and a TT motor (6 V), 1 s at full speed, then 50 ms: both inputs LOW (coast) / both HIGH (brake), the speed left | coasts on / stops | 75 % / 4.5 % | — | — | > 50 % / under half the coast's |
-| The same at half duty: slow decay / fast decay, share of full speed | ≈ 50 % / faster | 47.1 % / 89.1 % | — | — | 42–55 % / over 1.2 × slow |
+| <!--v:el.inrush-peak-->DC motor's inrush current, peak (6 V, 2 Ω, 1 mH, k 0.01; the winding and rotor equations solved with a fine step) | 2.7906 A | 2.7914 A | +0.0008 A | +0.03 % | ±2 % |
+| <!--v:el.inrush-time-->Same, time to the peak | 1.90 ms | 1.90 ms | 0 ms | ≈0 % | ±0.2 ms |
+| <!--v:el.mosfet-vth-->MOSFET turn-on, gate-charge circuit (R_g 10 Ω, C_gs 1.3 nF, C_gd 0.2 nF, 10 A clamped): gate to threshold R_g·C_iss·ln(V/(V − V_th)) | 5.350 ns | 5.350 ns | 0 ns | ≈0 % | ±3 % |
+| <!--v:el.mosfet-plateau-->Same, Miller plateau C_gd·ΔV_ds·R_g/(V − V_p) | 8.625 ns | 8.714 ns | +0.089 ns | +1.0 % | ±7 % |
+| <!--v:el.mosfet-charge-->Same, gate charge to 10 V | 19.965 nC | 19.965 nC | 0 nC | ≈0 % | ±2 % |
+| <!--v:el.stepper-sudden-->Stepper, pull-out torque of a sudden load (energy method: 0.7245·K·I) | 0.1206 N·m | 0.1227 N·m | +0.0021 N·m | +1.7 % | −6 / +8 % |
+| <!--v:el.l298n-->L298N, 12 V, full duty, 10 Ω / 5 Ω load: the bridge's drop (datasheet typical: 2.55 V at 1 A, 3.7 V at 2 A) | 2.492 / 3.378 V | 2.492 / 3.378 V | 0 / 0 V | — | ±0.1 V |
+| <!--v:el.drv-coast-->DRV8833 and a TT motor (6 V), 1 s at full speed, then 50 ms: both inputs LOW (coast) / both HIGH (brake), the speed left | coasts on / stops | 75 % / 4.5 % | — | — | > 50 % / under half the coast's |
+| <!--v:el.drv-decay-->The same at half duty: slow decay / fast decay, share of full speed | ≈ 50 % / faster | 47.1 % / 89.1 % | — | — | 42–55 % / over 1.2 × slow |
 | Two Unos on their real firmware (the Arduino compatibility sketch), each on one input of the same DRV8833 channel, a TT motor: A's analogWrite(9, 128) alone / with B's added, the motor's speed | runs forward / stops | 930.9 / 1.1 rad/s | — | — | > 300 / under 5 % of A's alone |
 | A Uno loop copying D2 to D9, a DRV8833, a TT motor; latency metrics at two rising edges of a 0.5 Hz square wave: the code / the bridge conducting half the time (2 ms filter: τ·ln 2) / the current at half its stall / the motor at half speed | ≤ one step; 1.386 ms; after the bridge; after the current | 0.050; 1.365; 1.9; 19.1 ms | — | — | ≤ 50 µs; ±1 step; in order, the same at each edge |
-| Same, a load raised slowly (K·I ± detent) | 0.144–0.188 N·m | 0.1854 N·m | — | in range | range |
+| <!--v:el.stepper-slow-->Same, a load raised slowly (K·I ± detent) | 0.144–0.188 N·m | 0.1854 N·m | — | in range | range |
 | LM7805 load regulation, 5 mA → 1.5 A (TI datasheet: typ. 10, max. 25 mV) | 10 mV | 11.96 mV | +1.96 mV | +20 % | max. 25 mV |
 | LM7805 output impedance, no output capacitor (datasheet Figure 7, read off the graph): 100 Hz / 1 kHz / 10 kHz / 100 kHz | 8 / 9 / 28 / 270 mΩ | 8.0 / 8.7 / 32.7 / 305 mΩ | 0 mΩ / −0.3 mΩ / +4.7 mΩ / +35 mΩ | 0 / −4 / +17 / +13 % | ±40 % |
 | LM7805, a 0.1 → 0.6 A step (1 µs) on 0.1 µF: the output's dip, against the model's equations solved with a fine step | 244.5 mV | 243.9 mV | −0.6 mV | −0.2 % | ±5 % |

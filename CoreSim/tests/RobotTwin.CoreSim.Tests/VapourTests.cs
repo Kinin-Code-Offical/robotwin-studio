@@ -85,6 +85,10 @@ namespace RobotTwin.CoreSim.Tests
                            $"{p.Vapour.Count} puffs, the densest mist {densest * 1e3:F1} g/m³ (opacity {opaque:F2}), highest {highest:F2} m; " +
                            $"mist below 20 cm {near.Sum(v => v.Mist) * 1e3:F3} g, above 30 cm {far.Sum(v => v.Mist) * 1e3:F3} g");
             Assert.True(left > 1e-5, "it evaporates");
+            ValidationRecord.Row("vap.mist", 10.1, densest * 1e3, "g/m³", 1, 0);   // [d21-1b]
+            ValidationRecord.Cells("vap.conserved", new ValidationRecord.Cell(left * 1e3, "0.000", "g"),
+                ValidationRecord.Text("{0} g (henüz parsel olmayan 3 mm altı pay bekler)", "{0} g (what is under a 3 mm puff waits)", ValidationRecord.Num(accounted * 1e3, "0.000")),
+                ValidationRecord.Cell.Of("—"), new ValidationRecord.Cell((accounted / left - 1) * 100, "+0", "", true));
             Assert.InRange(accounted, left * 0.98, left * 1.0 + 1e-7);   // what is not yet a puff (under 3 mm) waits for the next step
             // the peak of the mixing line of 95 °C saturated air with the room's (latent heat included): 10.1 g/m³ at a third steam
             Assert.InRange(densest, 0.85 * 10.1e-3, 1.05 * 10.1e-3);
@@ -129,6 +133,8 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True(l.Evaporated > 1e-6, "it evaporates");   // 5.9 mg in 6 s: up the 85 mm of air to the lid
             Assert.True(p.VapourFrom(l).Condensed > 0, "and condenses on the lid");
             Assert.Equal(0, p.DewCondensed);   // the lid above the room's dew point: nothing but the glass's water
+            ValidationRecord.Cells("vap.lid-total", ValidationRecord.Cell.Of("sabit", "constant"),   // [d21-1b]
+                ValidationRecord.Text("{0} µg sapma", "{0} µg off", ValidationRecord.Num(worst * 1e9, "0.0000")), ValidationRecord.Cell.Of("0"), ValidationRecord.Cell.Of("0"));
             Assert.True(worst < 1e-12, "no water appears or vanishes");
         }
 
@@ -202,6 +208,10 @@ namespace RobotTwin.CoreSim.Tests
             _out.WriteLine($"closed: started at {closed.Start * 1e9:F1} µg/s, τ {tau:F1} s, 30 s fills {filled * 100:F0} % of it; it holds {closed.Held / capacity * 100:F0} %");
             Assert.Null(open.Space);
             Assert.InRange(closed.Space.Radius, 0.028, 0.036);   // the glass's bore
+            ValidationRecord.Cells("vap.headspace", ValidationRecord.Text("26–400 µg/s; {0}", "26–400 µg/s; {0}", ValidationRecord.Pct(filled * 100, "0")),   // [d21-1b]
+                ValidationRecord.Text("{0} µg/s; {1} ({2} / {3} mg)", "{0} µg/s; {1} ({2} / {3} mg)", ValidationRecord.Num(open.Rate * 1e9, "0.0"), ValidationRecord.Pct(closed.Held / capacity * 100, "0"),
+                    ValidationRecord.Num(closed.Held * 1e6, "0.00"), ValidationRecord.Num(capacity * 1e6, "0.00")),
+                ValidationRecord.Text("—; {0}", "—; {0}", ValidationRecord.Pct((closed.Held / capacity - filled) * 100, "+0")), ValidationRecord.Cell.Of("—"));
             Assert.InRange(closed.Held / capacity, 0.7 * filled, 1.15 * filled);   // it fills as 1 − e^(−t/τ) (some leaks under the lid's edge)
             Assert.True(closed.Evaporated < 1.3 * capacity, "no more evaporated than it holds (with what leaked under the lid's edge)");
             Assert.True(closed.Rate < 1.3 * (1 - closed.Held / capacity) * closed.Start, "evaporation slows as the headspace fills");
@@ -268,6 +278,7 @@ namespace RobotTwin.CoreSim.Tests
             // the water's surface, sent every puff over the lid (0.04 g, and nothing dripped), as a billionth of a kelvin did.
             Assert.True(condensed > 1e-4, "the steam rises from the water's surface into the lid");
             Assert.True(c0 < 1e-6, "and over cold water nothing does");
+            ValidationRecord.Cells("vap.lid-latent", new ValidationRecord.Cell(latent / capacity, "0.00", "K"), new ValidationRecord.Cell(hot - cold, "0.00", "K"), ValidationRecord.Cell.Of("—"), ValidationRecord.Cell.Of("—"));   // [d21-1b]
             Assert.True(hot - cold > 0.8 * latent / capacity, "the lid takes the latent heat");
             Assert.True(dripped > 0, "the film drips back as the water's particles");
             Assert.True(above > 0, "drops hang under the lid before they fall");
@@ -327,6 +338,7 @@ namespace RobotTwin.CoreSim.Tests
                            $"elsewhere on it {(onIt - atEdge) * 1e3:F2} g, on the glass's wall {(onLid - onIt) * 1e3:F2} g (the glass's rim {35 / Math.Cos(tilt * Math.PI / 180):F0} mm down it): {ran:P0} ran down; the heaviest drop {heaviest * 1e6:F0} mg at {heaviestAt * 1e3:F1} mm");
             Assert.True(condensed > 1e-4, "the steam condenses under the lid");
             Assert.True(l.Condensed > 0, "and drips off it");
+            ValidationRecord.Cells("vap.sloped-lid", ValidationRecord.Cell.Of("çoğu", "most"), new ValidationRecord.Cell(ran * 100, "0", "", percentFirst: true), ValidationRecord.Cell.Of("—"), ValidationRecord.Cell.Of("—"));   // [d21-1b]
             Assert.True(ran > 0.6, "most of what condensed over the glass ran down to the edge");
         }
 
@@ -372,6 +384,9 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True(humid.DewCondensed > 1e-6, "the cold block gathers the room's moisture");
             Assert.Equal(0, dry.DewCondensed);
             Assert.Equal(0, warm.DewCondensed);   // above the room's dew point
+            ValidationRecord.Cells("vap.dew-latent", ValidationRecord.Cell.Of("eşit", "equal"),   // [d21-1b]
+                ValidationRecord.Text("{0} / {1} J", "{0} / {1} J", ValidationRecord.Num(latent, "0.00"), ValidationRecord.Num(extra, "0.00")),
+                new ValidationRecord.Cell(extra - latent, "+0.00", "J"), new ValidationRecord.Cell((extra / latent - 1) * 100, "+0.0", "", true));
             Assert.InRange(extra, 0.9 * latent, 1.1 * latent);   // and takes its latent heat
             Assert.InRange(drops.Sum(d => d.Kg), 0.999 * humid.DewCondensed, 1.001 * humid.DewCondensed);
             Assert.True(drops.All(d => d.Normal.Z > -0.5), "none under it, where it rests on the floor");
@@ -424,6 +439,9 @@ namespace RobotTwin.CoreSim.Tests
             double measured = cold.DewCondensed / 0.2;
             _out.WriteLine($"dew point: model {model:F3} °C, Magnus {magnus:F3} °C; 0.3 K under it {below.DewCondensed * 1e9:F2} µg, over it {above.DewCondensed * 1e9:F2} µg; " +
                            $"a 5 °C block gathers {measured * 1e6:F3} mg/s, the analogy {rate * 1e6:F3} mg/s ({(measured / rate - 1) * 100:F1} %)");
+            ValidationRecord.Cells("vap.dew-point", new ValidationRecord.Cell(magnus, "0.000", "°C"), new ValidationRecord.Cell(model, "0.000", "°C"),   // [d21-1b]
+                new ValidationRecord.Cell(model - magnus, "+0.000", "K"), ValidationRecord.Cell.Of("—"));
+            ValidationRecord.Row("vap.dew-rate", rate * 1e6, measured * 1e6, "mg/s", 3, 0);
             Assert.InRange(model - magnus, -0.05, 0.05);
             Assert.True(below.DewCondensed > 0, "under the dew point it gathers dew");
             Assert.Equal(0, above.DewCondensed);
@@ -483,6 +501,9 @@ namespace RobotTwin.CoreSim.Tests
             for (int i = 0; i < 5000; i++) p.Advance(1e-3, null);
             double after = p.Condensate.Sum(d => d.Kg);
             _out.WriteLine($"dew {before * 1e6:F2} mg at 5 °C; warmed to 40 °C, 5 s later {after * 1e6:F2} mg (dried {p.CondensateDried * 1e6:F2} mg)");
+            double tauShare = (1 - Math.Exp(-5.0 / 64)) * 100, dried = p.CondensateDried / before * 100;   // [d21-1b]
+            ValidationRecord.Cells("vap.dew-dries", ValidationRecord.Text("{0}", "{0}", ValidationRecord.Pct(tauShare, "0.0")), ValidationRecord.Text("{0}", "{0}", ValidationRecord.Pct(dried, "0.0")),
+                ValidationRecord.Text("{0}", "{0}", ValidationRecord.Pct(dried - tauShare, "+0.0")), ValidationRecord.Cell.Of("—"));
             Assert.True(p.CondensateDried > 0.05 * before, "it dries (a 10 µm film of dew at 40 °C under still air's ~4.6 W/m²K has a time constant of ~64 s: 7.5 % in 5 s)");
             Assert.InRange(after, before - p.CondensateDried - 1e-12, before - p.CondensateDried + 1e-12);
         }
@@ -608,8 +629,11 @@ namespace RobotTwin.CoreSim.Tests
                 return vz;
             }
 
-            Assert.True(MeanRise("ethanol", 20) < 0, "ethanol's vapour sinks");
-            Assert.True(MeanRise("water", 60) > 0.02, "water's rises");
+            double ethanol = MeanRise("ethanol", 20), water = MeanRise("water", 60);
+            ValidationRecord.Cells("vap.buoyancy", ValidationRecord.Cell.Of("çöker / yükselir", "sinks / rises"),   // [d21-1b]
+                ValidationRecord.Text("{0} / {1} m/s", "{0} / {1} m/s", ValidationRecord.Num(ethanol, "+0.000"), ValidationRecord.Num(water, "+0.000")), ValidationRecord.Cell.Of("—"), ValidationRecord.Cell.Of("—"));
+            Assert.True(ethanol < 0, "ethanol's vapour sinks");
+            Assert.True(water > 0.02, "water's rises");
         }
     }
 }

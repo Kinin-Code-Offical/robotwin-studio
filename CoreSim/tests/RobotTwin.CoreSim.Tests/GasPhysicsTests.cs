@@ -53,6 +53,11 @@ namespace RobotTwin.CoreSim.Tests
                 _out.WriteLine($"t={t:F1} s: {model / 1e5:F3} bar abs, adiabatic {adiabatic / 1e5:F3}, isothermal {isothermal / 1e5:F3}");
                 Assert.InRange(model, adiabatic * 0.99, isothermal * 1.01);
                 if (t <= 0.5) Assert.InRange(model / adiabatic, 0.98, 1.03);   // a fast blowdown is nearly adiabatic
+                if (t == 0.5) ValidationRecord.Row("gas.blowdown", adiabatic / 1e5, model / 1e5, "bar", 3, 1);   // [d21-1b]
+                if (t == 2.0)
+                    ValidationRecord.Cells("gas.blowdown-2s", ValidationRecord.Text("{0}–{1} bar", "{0}–{1} bar", ValidationRecord.Num(adiabatic / 1e5, "0.000"), ValidationRecord.Num(isothermal / 1e5, "0.000")),
+                        new ValidationRecord.Cell(model / 1e5, "0.000", "bar"), ValidationRecord.Cell.Of("—"),
+                        model >= adiabatic && model <= isothermal ? ValidationRecord.Cell.Of("aralıkta", "in range") : ValidationRecord.Cell.Of("aralık dışında", "outside the range"));
             }
         }
 
@@ -113,6 +118,11 @@ namespace RobotTwin.CoreSim.Tests
             double propellant = 2 * Math.PI / 4 * (0.025 * 0.025 - 0.008 * 0.008) * 0.06 * kn.Density;
             double isp = impulse / (propellant * 9.80665);
             _out.WriteLine($"Kn {knRatio:F0}: chamber {plateau / 1e6:F2} MPa at 0.25 s (steady-state theory {equilibrium / 1e6:F2} MPa), peak {peak / 1e6:F2} MPa gauge, burn {burnEnd - burnStart:F2} s, impulse {impulse:F0} N·s from {propellant * 1000:F0} g: Isp {isp:F0} s");
+            ValidationRecord.Cells("gas.knsb-pressure", ValidationRecord.Text("{0} MPa (kararlı)", "{0} MPa (steady)", ValidationRecord.Num(equilibrium / 1e6, "0.00")),   // [d21-1b]
+                new ValidationRecord.Cell(plateau / 1e6, "0.00", "MPa"), ValidationRecord.Cell.Of("—"),
+                ValidationRecord.Text("{0} % (başlangıç geçişi)", "{0} % (start-up transient)", ValidationRecord.Num((plateau / equilibrium - 1) * 100, "+0")));
+            ValidationRecord.Cells("gas.knsb-isp", ValidationRecord.Cell.Of("110–140 s (literatür)", "110–140 s (literature)"), new ValidationRecord.Cell(isp, "0", "s"), ValidationRecord.Cell.Of("—"),
+                isp >= 110 && isp <= 140 ? ValidationRecord.Cell.Of("aralıkta", "in range") : ValidationRecord.Cell.Of("aralık dışında", "outside the range"));
             Assert.InRange(plateau / equilibrium, 0.8, 1.25);
             Assert.InRange(burnEnd - burnStart, 0.6, 1.8);
             Assert.InRange(isp, 100, 165);   // KNSB delivers ~110–140 s in amateur motors

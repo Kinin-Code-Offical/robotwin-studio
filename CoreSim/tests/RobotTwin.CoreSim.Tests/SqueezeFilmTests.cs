@@ -40,6 +40,17 @@ namespace RobotTwin.CoreSim.Tests
 
             double lost = w * (z0 - disc.Position.Z) - 0.5 * disc.Mass * disc.Velocity.LengthSquared, heat = s.ContactHeatTotal;
             _out.WriteLine($"worst after 20 ms {worst * 100:F2} %, tilt {tilt * 1e6:F2} µrad; the fall's energy {lost * 1e6:F3} µJ, the film's heat {heat * 1e6:F3} µJ");
+            {
+                double gapEnd = disc.Position.Z - Thick / 2, stefan = 1 / Math.Sqrt(1 / (H0 * H0) + 1 / k);   // [d21-1b] at 1 s
+                ValidationRecord.Gather("film.disc", substep == 5e-4 ? 0 : 1, 2, (Gap: gapEnd, Worst: worst, Tilt: tilt, Lost: lost, Heat: heat), r =>
+                    ValidationRecord.Cells("film.disc", ValidationRecord.Text("1 s'de {0} µm; 0; eşit", "{0} µm at 1 s; 0; equal", ValidationRecord.Num(stefan * 1e6, "0.00")),
+                        ValidationRecord.Text("{0} / {1} µm, 20 ms'den sonra en çok {2} / {3}; {4} µrad; {5} / {6} µJ", "{0} / {1} µm, at most {2} / {3} off after 20 ms; {4} µrad; {5} / {6} µJ",
+                            ValidationRecord.Num(r[0].Gap * 1e6, "0.00"), ValidationRecord.Num(r[1].Gap * 1e6, "0.00"), ValidationRecord.Pct(r[0].Worst * 100, "0.00"), ValidationRecord.Pct(r[1].Worst * 100, "0.00"),
+                            ValidationRecord.Num(Math.Max(r[0].Tilt, r[1].Tilt) * 1e6, "0.00"), ValidationRecord.Num(r[1].Heat * 1e6, "0.000"), ValidationRecord.Num(r[1].Lost * 1e6, "0.000")),
+                        ValidationRecord.Text("{0} µm", "{0} µm", ValidationRecord.Num((r[0].Gap - stefan) * 1e6, "+0.00")),
+                        ValidationRecord.Text("≤ {0}", "≤ {0}", ValidationRecord.Pct(Math.Max(r[0].Worst, r[1].Worst) * 100, "0.00"))));
+            }
+
             Assert.True(worst < 0.01, $"{worst * 100:F2} % off Stefan's law");
             Assert.True(tilt < 1e-6, "it settles level");
             Assert.InRange(heat, 0.98 * lost, 1.02 * lost);
@@ -58,6 +69,13 @@ namespace RobotTwin.CoreSim.Tests
                 double gap = ball.Position.Z - R, theory = H0 * Math.Exp(-rate * i * 1e-3);
                 if (i >= 20) worst = Math.Max(worst, Math.Abs(gap / theory - 1));
                 if (i % 100 == 0) _out.WriteLine($"t {i * 1e-3:F2} s: gap {gap * 1e6:F2} µm, 6πμR²: {theory * 1e6:F2} µm");
+            }
+
+            {
+                double gapEnd = ball.Position.Z - R, theoryEnd = H0 * Math.Exp(-rate * 0.3);   // [d21-1b]
+                ValidationRecord.Cells("film.honey", new ValidationRecord.Cell(theoryEnd * 1e6, "0.00", "µm"),
+                    ValidationRecord.Text("{0} µm, en çok {1}", "{0} µm, at most {1} off", ValidationRecord.Num(gapEnd * 1e6, "0.00"), ValidationRecord.Pct(worst * 100, "0.0")),
+                    new ValidationRecord.Cell((gapEnd - theoryEnd) * 1e6, "+0.00", "µm"), ValidationRecord.Text("{0}", "{0}", ValidationRecord.Pct((gapEnd / theoryEnd - 1) * 100, "+0.0")));
             }
 
             Assert.True(worst < 0.01, $"{worst * 100:F2} % off h₀·e^(−Wt/6πμR²)");

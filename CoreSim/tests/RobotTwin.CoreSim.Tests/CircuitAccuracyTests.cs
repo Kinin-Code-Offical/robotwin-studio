@@ -46,6 +46,8 @@ namespace RobotTwin.CoreSim.Tests
             }
 
             _out.WriteLine($"RC at the app's step: largest error {worst * 1000:F3} mV of 5 V over five time constants ({worst / 5 * 100:F3} %)");
+            ValidationRecord.Cells("el.rc", ValidationRecord.Cell.Of("0"), new ValidationRecord.Cell(worst * 1000, "0.00", "mV"), new ValidationRecord.Cell(worst * 1000, "+0.00", "mV"),   // [d21-1b]
+                new ValidationRecord.Cell(worst / 5 * 100, "0.00", "", percentFirst: true));
             Assert.True(worst < 1e-2, $"{worst * 1000:F2} mV");   // 0.2 %: the step control's tolerance is 10⁻³ of the signal
         }
 
@@ -68,6 +70,8 @@ namespace RobotTwin.CoreSim.Tests
             }
 
             _out.WriteLine($"RL at the app's step: largest error {worst * 1000:F3} mA of 1 A over five time constants");
+            ValidationRecord.Cells("el.rl", ValidationRecord.Cell.Of("0"), new ValidationRecord.Cell(worst * 1000, "0.00", "mA"), new ValidationRecord.Cell(worst * 1000, "+0.00", "mA"),   // [d21-1b]
+                new ValidationRecord.Cell(worst / 1 * 100, "0.00", "", percentFirst: true));
             Assert.True(worst < 5e-3, $"{worst * 1000:F2} mA");
         }
 
@@ -83,6 +87,8 @@ namespace RobotTwin.CoreSim.Tests
             var ratios = Enumerable.Range(1, errors.Length - 1).Select(i => errors[i - 1] / errors[i]).ToArray();
             _out.WriteLine("LC period error at " + string.Join(", ", perPeriod.Select((k, i) => $"T/{k}: {errors[i] * 100:F4} % (theory {Math.Pow(2 * Math.PI / k, 2) / 12 * 100:F4} %)")));
             _out.WriteLine("ratio per halving: " + string.Join(", ", ratios.Select(r => r.ToString("F2"))));
+            ValidationRecord.Cells("el.lc-order", ValidationRecord.Cell.Of("4 kat (ikinci derece)", "4 times (second order)"), ValidationRecord.Nums("0.00", "", " / ", ratios),   // [d21-1b]
+                ValidationRecord.Cell.Of("—"), ValidationRecord.Cell.Of("—"));
             Assert.All(ratios, r => Assert.InRange(r, 3.6, 4.4));
             for (int i = 0; i < perPeriod.Length; i++) Assert.InRange(errors[i] / (Math.Pow(2 * Math.PI / perPeriod[i], 2) / 12), 0.9, 1.1);
         }
@@ -150,6 +156,10 @@ namespace RobotTwin.CoreSim.Tests
 
             double measured = (lastCrossing - firstCrossing) / (crossings - 1);
             _out.WriteLine($"LC tank: period {measured * 1e6:F3} µs (theory {period * 1e6:F3}, {(measured / period - 1) * 100:F4} %), amplitude after 100 cycles {peak:F4} V of 1 V");
+            ValidationRecord.Row("el.lc-amplitude", 1, peak, "V", 4, 2);   // [d21-1b]
+            ValidationRecord.Cells("el.lc-period", new ValidationRecord.Cell(period * 1e6, "0.000", "µs"), new ValidationRecord.Cell(measured * 1e6, "0.000", "µs"),
+                new ValidationRecord.Cell((measured - period) * 1e6, "+0.000", "µs"),
+                ValidationRecord.Text("{0} % (trapezin (ωh)²/12'si)", "{0} % (the trapezoidal rule's (ωh)²/12)", ValidationRecord.Num((measured / period - 1) * 100, "+0.000")));
             Assert.InRange(measured / period - 1, -1e-3, 1e-3);
             Assert.InRange(peak, 0.99, 1.01);
         }

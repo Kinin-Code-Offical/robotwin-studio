@@ -106,6 +106,12 @@ namespace RobotTwin.CoreSim.Tests
             _out.WriteLine($"{count0} particles, {liquid.Count} after {Seconds} s; mass {mass0:F5} → {liquid.TotalMass:F5} kg");
             _out.WriteLine($"pump {r.Flow:F3} L/min now, {lastHalf * 1e6:F1} mL in the last {half:F0} s; the second tank stands {lift * 1000:F2} mm higher (the slot's Cd that gives back the flow: {cdSeen:F2})");
             _out.WriteLine($"drew {drawn:F2} J, gave the water {hydraulic:F3} J; the books are short {unaccounted * 1000:F2} mJ ({unaccounted / drawn * 100:F3} %)");
+            ValidationRecord.Cells("hyd.pump-loop", ValidationRecord.Cell.Of("korunur; 0", "conserved; 0"),   // [d21-1b]
+                count0 == liquid.Count && mass0 == liquid.TotalMass
+                    ? ValidationRecord.Text("önce ve sonra {0} parçacık, {1} kg; {2} J'de {3} mJ", "{0} particles, {1} kg before and after; {3} mJ of {2} J", ValidationRecord.Num(count0, "0"), ValidationRecord.Num(mass0, "0.00000"), ValidationRecord.Num(drawn, "0.00"), ValidationRecord.Num(unaccounted * 1000, "0.00"))
+                    : ValidationRecord.Text("{0} → {1} parçacık, {2} → {3} kg; {4} J'de {5} mJ", "{0} → {1} particles, {2} → {3} kg; {5} mJ of {4} J", ValidationRecord.Num(count0, "0"), ValidationRecord.Num(liquid.Count, "0"), ValidationRecord.Num(mass0, "0.00000"), ValidationRecord.Num(liquid.TotalMass, "0.00000"), ValidationRecord.Num(drawn, "0.00"), ValidationRecord.Num(unaccounted * 1000, "0.00")),
+                ValidationRecord.Text("{0}", "{0}", ValidationRecord.Num(liquid.Count - count0, "+0")),
+                ValidationRecord.Text("{0} %; {1}", "{0} %; {1}", ValidationRecord.Num((liquid.TotalMass / mass0 - 1) * 100, "+0"), ValidationRecord.Pct(unaccounted / drawn * 100, "0.00000")));
             Assert.Equal(count0, liquid.Count);   // not a drop made or lost
             Assert.Equal(mass0, liquid.TotalMass, 9);
             Assert.InRange(r.Flow, 3.0, 4.0);   // 0.2 m up: near its 4 L/min free flow

@@ -110,6 +110,15 @@ namespace RobotTwin.CoreSim.Tests
             double q0 = 240 / 1000.0 / 3600, h0 = 3, s = run.Speed, q = Math.Sqrt(Math.Max(0, h0 * s * s - run.Head) / h0) * q0 * 60000;
             _out.WriteLine($"hose at {hoseZ} m: {run.Flow:F3} L/min against {run.Head:F3} m (the curve there at {s:F4} of its speed {q:F3} L/min), {run.Delivered * 1000:F1} mL given out in {on} s, {run.Left * 1000:F1} mL left in the tank; {run.Amps * 1000:F0} mA");
             _out.WriteLine($"surface in the tank {run.Surface * 1000:F1} mm; the pump drew {run.Drawn:F3} J, gave the water {run.Hydraulic:F4} J; the books are short {run.Unaccounted * 1000:F2} mJ");
+            {
+                double given = run.Flow / 60 * on;   // [d21-1b] litres its flow gives in the time
+                ValidationRecord.Cells("hyd.pump-curve",
+                    ValidationRecord.Text("{0} m'de, devir oranı {1}: {2} L/dk; {3} mL", "{2} L/min at {0} m, {1} of its speed; {3} mL", ValidationRecord.Num(run.Head, "0.000"), ValidationRecord.Num(s, "0.000"), ValidationRecord.Num(q, "0.000"), ValidationRecord.Num(given * 1000, "0.0")),
+                    ValidationRecord.Text("{0} L/dk; {1} mL", "{0} L/min; {1} mL", ValidationRecord.Num(run.Flow, "0.000"), ValidationRecord.Num(run.Delivered * 1000, "0.0")),
+                    ValidationRecord.Text("{0}", "{0}", ValidationRecord.Num(run.Flow - q, "+0.000")),
+                    ValidationRecord.Text("{0} %; {1} %", "{0} %; {1} %", ValidationRecord.Num((run.Flow / q - 1) * 100, "+0.0"), ValidationRecord.Num((run.Delivered / given - 1) * 100, "+0.0")));
+            }
+
             Assert.InRange(run.Flow / q, 0.999, 1.001);   // on its curve
             Assert.InRange(run.Head, hoseZ - 0.08, hoseZ);   // the lift from the tank's surface (40–60 mm up) to the hose's end
             Assert.InRange(run.Delivered / (run.Flow / 60 * on), 0.85, 1.05);   // what it gave out is what its flow says (whole layers)

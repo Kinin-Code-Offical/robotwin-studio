@@ -46,6 +46,9 @@ namespace RobotTwin.CoreSim.Tests
             double coarse = DischargeCoefficient(0.004), fine = DischargeCoefficient(0.003);
             double n1 = 0.016 / 0.004, n2 = 0.016 / 0.003, c = (fine - coarse) / (1 / n1 - 1 / n2), limit = fine + c / n2;
             _out.WriteLine($"Cd {coarse:F3} at {n1:F1} particles across, {fine:F3} at {n2:F1}: towards {limit:F3} as they grow finer");
+            ValidationRecord.Cells("liq.orifice", ValidationRecord.Cell.Of("0,61 (keskin kenarlı)", "0.61 (sharp-edged)"),   // [d21-1b]
+                ValidationRecord.Text("{0} / {1} → {2}", "{0} / {1} → {2}", ValidationRecord.Num(coarse, "0.000"), ValidationRecord.Num(fine, "0.000"), ValidationRecord.Num(limit, "0.000")),
+                ValidationRecord.Cell.Of("—"), ValidationRecord.Text("{0}", "{0}", ValidationRecord.Pct((limit / 0.61 - 1) * 100, "+0")));
             Assert.InRange(coarse, 0.5, 0.6);
             Assert.True(fine > coarse, "a finer liquid drains closer to the real orifice");
             Assert.InRange(limit, 0.58, 0.66);   // a sharp-edged orifice's 0.61
@@ -91,6 +94,8 @@ namespace RobotTwin.CoreSim.Tests
 
             int out_ = Enumerable.Range(0, water.Count).Count(k => water.Position(k).X > L + 0.01);
             _out.WriteLine($"a 3 mm gap under 4 mm particles: {out_} of {water.Count} particles out in 0.5 s");
+            ValidationRecord.Cells("liq.gap", ValidationRecord.Cell.Of("tutar", "holds"),   // [d21-1b]
+                ValidationRecord.Text("{0} / {1} dışarıda", "{0} of {1} out", ValidationRecord.Num(out_, "0"), ValidationRecord.Num(water.Count, "0")), ValidationRecord.Cell.Of("—"), ValidationRecord.Cell.Of("—"));
             Assert.True(out_ <= water.Count / 100, "the solved liquid cannot pass a gap under its spacing");
         }
     }

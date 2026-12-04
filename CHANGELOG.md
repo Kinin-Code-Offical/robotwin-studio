@@ -132,6 +132,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Validation page:** the flow, liquid, vapour, gas, hydraulics tables and the first electrical rows come from the tests (d21-1b); the falling block's air now reads 3.40 mN for 2.91 (it read 2.55), the 80 °C glass gives 66 % of its heat to the air by evaporating (89 %), and the past-stall row had lost a column.
+- **Energy balance test:** the winding's heat is checked against the two-node motor model (its own 10 % of the capacitance and what it passes to its housing: 2.995 + 0.487 J for 3.482 J); it was an identity that could not fail since the housing node came in.
 - **Validation page:** the aerodynamics table comes from the tests (d21-1b); NACA 0012 stalls 0.3–1.2° after the table (it read 0.1–1.7° before it; the limit is the test's −1 / +1.5°), and Brazier's flattening is set against the first section, half a piece from the clamp, where the model reads it: 0.098 against 0.098 (it was set against the root's 0.141).
 - **Validation page:** the heat table comes from the tests (d21-1b); the stalled TT motor now burns at 163 s (it read 203 s), the 8520's winding settles 27.8 K over its can at 76.9 °C (30.0 K, 100.2 °C), and the aluminium fin falls to 0.413 at its tip (0.492).
 - **Validation page:** the living hinge, the regioned model, time-step convergence, the long-rest leftovers and the rest of the stress-analysis table come from the tests (d21-1b); the swinging chain now opens 0.06 / 0.004 mm (it read 0.54 / 0.048).

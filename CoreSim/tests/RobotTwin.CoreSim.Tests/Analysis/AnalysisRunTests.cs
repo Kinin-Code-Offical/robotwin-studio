@@ -159,6 +159,9 @@ namespace RobotTwin.CoreSim.Tests.Analysis
             var r = AnalysisRun.Run(world, s);
             foreach (var l in r.Log) _out.WriteLine(l);
             foreach (var f in r.AeroFrames.Take(1)) foreach (var n in f.Notes) _out.WriteLine("  " + n);
+            ValidationRecord.Cells("cfd.still", ValidationRecord.Cell.Of("yok", "none"),   // [d21-1b]
+                r.AeroFrames.Count == 0 ? ValidationRecord.Cell.Of("yok", "none") : ValidationRecord.Text("{0} kare", "{0} frames", ValidationRecord.Num(r.AeroFrames.Count, "0")),
+                ValidationRecord.Cell.Of("—"), ValidationRecord.Cell.Of("—"));
             Assert.Empty(r.AeroFrames);
             Assert.Contains(r.Log, l => l.StartsWith("Hava akışı"));
             // [perf] and its log says where its time went (e-render-hiz)
@@ -191,7 +194,8 @@ namespace RobotTwin.CoreSim.Tests.Analysis
             double drag = 0.5 * 1.2 * v * v * 1.05 * 0.04 * 0.03;
             _out.WriteLine($"expected drag at {v:0.00} m/s: {drag * 1000:0.00} mN");
             Assert.True(last.Force.Z > 0, "the air pushes up against the fall");
-            Assert.InRange(last.Force.Z, 0.6 * drag, 1.4 * drag);   // coarse (3.3 mm) transient flow: measured −12 %
+            ValidationRecord.Row("cfd.block-fall", drag * 1000, last.Force.Z * 1000, "mN", 2, 0);   // [d21-1b]
+            Assert.InRange(last.Force.Z, 0.6 * drag, 1.4 * drag);   // coarse (3.3 mm) transient flow: measured +17 %
             Assert.True(last.Tracers!.Length / 6 > 20, "the pushed air carries smoke");
             // [air] d3-2: the notes say how well the grid resolves the block and its boundary layer
             Assert.Contains(r.AeroFrames[0].Notes, n => n.StartsWith("Izgara: hücre", StringComparison.Ordinal) && n.Contains("hücre, topluluk"));

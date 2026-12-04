@@ -83,6 +83,8 @@ namespace RobotTwin.CoreSim.Tests
             double hullMass = 1240 * (L * B * H - (L - 2 * Wall) * (B - 2 * Wall) * (H - Wall)), total = hullMass + Load;
             double theory = total / (998.2 * L * B);
             _out.WriteLine($"draft {draft * 1000:F2} mm, Archimedes {theory * 1000:F2} mm ({(draft / theory - 1) * 100:+0.0;-0.0} %) for {total * 1000:F0} g");
+            ValidationRecord.Cells("liq.hull-draft", new ValidationRecord.Cell(theory * 1000, "0.00", "mm"), new ValidationRecord.Cell(draft * 1000, "0.00", "mm"),   // [d21-1b]
+                new ValidationRecord.Cell((draft - theory) * 1000, "+0.0", "mm"), new ValidationRecord.Cell((draft / theory - 1) * 100, "+0.0", "", true));
             Assert.InRange(draft, theory - 0.003, theory + 0.003);   // within ±3 mm: under a particle spacing (5 mm)
             Assert.True(angle < 3, "it floats level");
         }
@@ -94,6 +96,8 @@ namespace RobotTwin.CoreSim.Tests
             var (_, low, _) = Float(0, 10, 1.2, 0.007);
             var (_, high, _) = Float(0.06, 10, 1.2, 0.007);
             _out.WriteLine($"tipped 10°: with the block on the floor it lies at {low:F1}°, with it on a 60 mm post at {high:F1}°");
+            ValidationRecord.Cells("liq.hull-tip", ValidationRecord.Cell.Of("doğrulur / alabora", "rights itself / capsizes"),   // [d21-1b]
+                ValidationRecord.Text("{0}° / {1}°", "{0}° / {1}°", ValidationRecord.Num(low, "0.0"), ValidationRecord.Num(high, "0")), ValidationRecord.Cell.Of("—"), ValidationRecord.Cell.Of("—"));
             Assert.True(low < 4, "with its load low it rights itself");
             Assert.True(high > 45, "with its load high it capsizes");
         }

@@ -70,6 +70,14 @@ namespace RobotTwin.CoreSim.Tests
             double latent = humid.DewCondensed * (LiquidKind.Water.LatentHeatAt(0.5 * (T0 + th)) + 333.55e3), extra = (th - td) * capacity;
             _out.WriteLine($"first {first * 1e6:F3} mg/s, the analogy over ice {rate * 1e6:F3} mg/s; 10 s: frost {frost * 1e6:F2} mg, water {water * 1e6:F3} mg; " +
                            $"{th:F3} °C against its dry twin's {td:F3} °C: {extra:F2} J more, the sublimation's {latent:F2} J");
+            {
+                double all = humid.DewCondensed;   // [d21-1b]
+                ValidationRecord.Cells("vap.frost", ValidationRecord.Text("{0} mg/s; hepsi; {1} J", "{0} mg/s; all; {1} J", ValidationRecord.Num(rate * 1e6, "0.000"), ValidationRecord.Num(latent, "0.00")),
+                    ValidationRecord.Text("{0} mg/s; {1} / {2} mg; {3} J", "{0} mg/s; {1} of {2} mg; {3} J", ValidationRecord.Num(first * 1e6, "0.000"), ValidationRecord.Num(frost * 1e6, "0.00"), ValidationRecord.Num(all * 1e6, "0.00"), ValidationRecord.Num(extra, "0.00")),
+                    ValidationRecord.Text("{0}; {1}; {2} J", "{0}; {1}; {2} J", ValidationRecord.Num((first - rate) * 1e6, "+0.000"), ValidationRecord.Num((frost - all) * 1e6, "+0.00"), ValidationRecord.Num(extra - latent, "+0.00")),
+                    ValidationRecord.Text("{0}; {1}; {2}", "{0}; {1}; {2}", ValidationRecord.Pct((first / rate - 1) * 100, "+0"), ValidationRecord.Pct((frost / all - 1) * 100, "+0"), ValidationRecord.Pct((extra / latent - 1) * 100, "+0.0")));
+            }
+
             Assert.InRange(first / rate, 0.95, 1.05);
             Assert.InRange(frost, 0.999 * humid.DewCondensed, 1.001 * humid.DewCondensed);   // all of it ice
             Assert.Equal(0, water);
@@ -100,6 +108,11 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True(frostBelow > 1e-6, "it frosts over below 0 °C");
             Assert.False(double.IsNaN(warmAt), "it warms past 0 °C");
             Assert.Equal(0, frost, 9);   // the frost has melted
+            ValidationRecord.Cells("vap.frost-melts", ValidationRecord.Cell.Of("0 °C'yi geçince kırağı 0; su = toplanan", "frost 0 past 0 °C; water = gathered"),   // [d21-1b]
+                ValidationRecord.Text("önce {0} mg kırağı, sonra {1}; toplanan {2} mg'ye {3} mg su", "{0} mg of frost before, {1} after; {3} mg of water for {2} gathered",
+                    ValidationRecord.Num(frostBelow * 1e6, "0.00"), ValidationRecord.Num(frost * 1e6, "0"), ValidationRecord.Num(p.DewCondensed * 1e6, "0.00"), ValidationRecord.Num((water + p.CondensateDried) * 1e6, "0.00")),
+                ValidationRecord.Text("{0} mg", "{0} mg", ValidationRecord.Num((water + p.CondensateDried - p.DewCondensed) * 1e6, "+0.000")),
+                ValidationRecord.Text("{0}", "{0}", ValidationRecord.Pct(((water + p.CondensateDried) / p.DewCondensed - 1) * 100, "+0.0")));
             Assert.InRange(water + p.CondensateDried, 0.999 * p.DewCondensed, 1.001 * p.DewCondensed);   // as water, none lost
         }
     }

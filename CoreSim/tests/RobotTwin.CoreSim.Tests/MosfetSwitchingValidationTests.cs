@@ -66,6 +66,9 @@ namespace RobotTwin.CoreSim.Tests
             _out.WriteLine($"to V_th: {(atTh - delay) * 1e9:0.000} ns (theory {tTh * 1e9:0.000} ns, {((atTh - delay) / tTh - 1) * 100:0.0} %)");
             _out.WriteLine($"drain starts to fall at {(fallStart - delay) * 1e9:0.000} ns (V_p reached in theory at {tP * 1e9:0.000} ns); Miller plateau {plateau * 1e9:0.000} ns (theory {tPlateau * 1e9:0.000} ns, {(plateau / tPlateau - 1) * 100:0.0} %)");
             _out.WriteLine($"gate charge {qg * 1e9:0.000} nC (C·V {qgTheory * 1e9:0.000} nC, {(qg / qgTheory - 1) * 100:0.00} %); V_ds,on {sim.NodeVoltage("sw") * 1e3:0.0} mV (≈ I/(K·V_ov) {vdsOn * 1e3:0.0} mV)");
+            ValidationRecord.Row("el.mosfet-vth", tTh * 1e9, (atTh - delay) * 1e9, "ns", 3, 1);   // [d21-1b]
+            ValidationRecord.Row("el.mosfet-plateau", tPlateau * 1e9, plateau * 1e9, "ns", 3, 1);
+            ValidationRecord.Row("el.mosfet-charge", qgTheory * 1e9, qg * 1e9, "nC", 3, 1);
             Assert.InRange((atTh - delay) / tTh, 0.97, 1.03);
             Assert.InRange((fallStart - delay) / tP, 0.95, 1.08);
             Assert.InRange(plateau / tPlateau, 0.93, 1.07);

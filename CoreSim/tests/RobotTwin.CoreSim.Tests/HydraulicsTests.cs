@@ -60,6 +60,7 @@ namespace RobotTwin.CoreSim.Tests
             lock (io.Gate) io.Coils[0] = true;
             double outTime = Until(r, () => cy.Extended, 5);
             _out.WriteLine($"out in {outTime:0.000} s (pump-limited {0.198 / (q / areaA):0.000} s), line {u.Pressure / 1e5:0.0} bar while moving");
+            ValidationRecord.Row("hyd.out", 0.198 / (q / areaA), outTime, "s", 3, 1);   // [d21-1b]
             Assert.InRange(outTime, 0.9 * 0.198 / (q / areaA), 1.1 * 0.198 / (q / areaA));
 
             // at the end stop the pump's flow has nowhere to go but over the relief valve: full pressure, full force
@@ -67,12 +68,23 @@ namespace RobotTwin.CoreSim.Tests
             _out.WriteLine($"stalled: line {u.Pressure / 1e5:0.0} bar, relief {u.ReliefFlow * 60000:0.0} of {u.PumpFlow * 60000:0.0} L/min, force {cy.Force:0} N, motor {u.MotorWatts:0} W");
             Assert.InRange(u.Pressure, 100e5, 111e5);
             Assert.Equal(u.PumpFlow, u.ReliefFlow, 6);
+            {
+                static string G(double v) => Math.Round(v).ToString("#,0", System.Globalization.CultureInfo.InvariantCulture).Replace(",", " ");   // [d21-1b]
+                double relief = 110e5 * areaA;
+                var d = ValidationRecord.Num(cy.Force - relief, "+0");
+                ValidationRecord.Cells("hyd.force", ValidationRecord.Cell.Of(G(relief) + " N"), ValidationRecord.Cell.Of(G(cy.Force) + " N"),
+                    ValidationRecord.Cell.Of(d.Tr == "0" ? "0" : d.Tr + " N", d.En == "0" ? "0" : d.En + " N"), new ValidationRecord.Cell((cy.Force / relief - 1) * 100, "+0", "", true));
+            }
+
             Assert.InRange(cy.Force, 0.95 * areaA * 100e5, 1.12 * areaA * 100e5);
             Assert.InRange(cy.PressureA, 100e5, 111e5);
             // [machines] the end cap holds the rod at its stroke under the full force: within 0.5 mm, and the reported position
             // never past it (its soft limit gave 6.4 mm and the position read 206.38 of 200 mm)
             _out.WriteLine($"stalled at the end: position {cy.Position * 1000:F2} mm of {cy.Stroke * 1000:F0}, overrun {cy.Overrun * 1000:F3} mm");
             Assert.True(cy.Position <= cy.Stroke);
+            ValidationRecord.Cells("hyd.end-stop", ValidationRecord.Text("0 / {0} mm", "0 / {0} mm", ValidationRecord.Num(cy.Stroke * 1000, "0")),   // [d21-1b]
+                ValidationRecord.Text("{0} mm / {1} mm", "{0} mm / {1} mm", ValidationRecord.Num(cy.Overrun * 1000, "0.000"), ValidationRecord.Num(cy.Position * 1000, "0.00")),
+                ValidationRecord.Text("{0} mm", "{0} mm", ValidationRecord.Num(cy.Overrun * 1000, "0.000")), ValidationRecord.Cell.Of("—"));
             Assert.InRange(cy.Overrun, 0, 0.0005);
             double warm = u.OilTemperature;
             r.Step(5);
@@ -87,6 +99,7 @@ namespace RobotTwin.CoreSim.Tests
 
             double backTime = Until(r, () => cy.Retracted, 5);
             _out.WriteLine($"back in {backTime:0.000} s (pump-limited {0.198 / (q / areaB):0.000} s)");
+            ValidationRecord.Row("hyd.back", 0.198 / (q / areaB), backTime, "s", 3, 1);   // [d21-1b]
             Assert.InRange(backTime, 0.9 * 0.198 / (q / areaB), 1.1 * 0.198 / (q / areaB));
             Assert.True(backTime < outTime);
         }
