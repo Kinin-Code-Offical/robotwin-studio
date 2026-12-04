@@ -72,12 +72,17 @@ namespace RobotTwin.CoreSim.Tests
             double separation = (b.Velocity - a.Velocity).X, e1 = Kinetic(a, b);
             double e = Materials.Pair(a.MaterialIndex, b.MaterialIndex).Restitution;
             _out.WriteLine($"momentum {p0.X:F6} → {p1.X:F6} kg·m/s (off by {(p1 - p0).Length:E2}); separation/approach {separation / approach:F4} (e = {e}); energy {e0:F4} → {e1:F4} J; after: a {a.Velocity.X:F4}, b {b.Velocity.X:F4} m/s, spin {a.AngularVelocity.Length:E1} rad/s");
+            ValidationRecord.Cells("mech.headon-momentum", ValidationRecord.Cell.Of("korunur", "conserved"),   // [d21-1b]
+                ValidationRecord.Text("{0} kg·m/s fark", "off by {0} kg·m/s", ValidationRecord.Sci((p1 - p0).Length)), ValidationRecord.Cell.Of("—"), ValidationRecord.Cell.Of("≈0"));
+            ValidationRecord.Cells("mech.headon-restitution", new ValidationRecord.Cell(e, "0.0000"), new ValidationRecord.Cell(separation / approach, "0.0000"),
+                new ValidationRecord.Cell(separation / approach - e, "+0.0000"), new ValidationRecord.Cell((separation / approach / e - 1) * 100, "+0.00", "", true));
             Assert.True((p1 - p0).Length < 1e-9 * 4, "no outside force: the momentum stays");
             Assert.InRange(separation / approach, e - 0.02, e + 0.02);
             Assert.True(e1 < e0, "the collision loses energy");
             // What it loses: (1 − e²) of the energy of the relative motion, ½ μ v² with μ = m₁m₂/(m₁ + m₂).
             double lost = (1 - e * e) * 0.5 * (a.Mass * b.Mass / (a.Mass + b.Mass)) * approach * approach;
             _out.WriteLine($"energy lost {e0 - e1:F4} J, theory {lost:F4} J");
+            ValidationRecord.Row("mech.headon-energy", lost, e0 - e1, "J", 4);   // [d21-1b]
             Assert.InRange(e0 - e1, lost * 0.98, lost * 1.02);
         }
 
@@ -98,6 +103,9 @@ namespace RobotTwin.CoreSim.Tests
             var l1 = AngularMomentum(box, ball);
             double e1 = Kinetic(box, ball);
             _out.WriteLine($"p {p0} → {p1} (off {(p1 - p0).Length:E2}); L {l0} → {l1} (off {(l1 - l0).Length:E2} of |L| {l0.Length:F4}); E {e0:F4} → {e1:F4} J; box spin {box.AngularVelocity.Length:F3} rad/s");
+            ValidationRecord.Cells("mech.off-centre", ValidationRecord.Cell.Of("korunur", "conserved"),   // [d21-1b]
+                ValidationRecord.Text("{0} (‖L‖ {1})", "{0} (‖L‖ {1})", ValidationRecord.Sci(Math.Max((p1 - p0).Length, (l1 - l0).Length)), ValidationRecord.Num(l0.Length, "0.000")),
+                ValidationRecord.Cell.Of("—"), ValidationRecord.Cell.Of("≈0"));
             Assert.True(box.AngularVelocity.Length > 1, "the box was struck off its centre and spins");
             Assert.True((p1 - p0).Length < 1e-6 * p0.Length, "momentum");
             Assert.True((l1 - l0).Length < 0.01 * l0.Length, "angular momentum");
@@ -126,6 +134,12 @@ namespace RobotTwin.CoreSim.Tests
             double e1 = Kinetic(b);
             double angle = Math.Acos(Math.Clamp(l0.Normalized().Dot(l1.Normalized()), -1, 1)) * 180 / Math.PI;
             _out.WriteLine($"|L| {l0.Length:F5} → {l1.Length:F5} ({(l1.Length / l0.Length - 1) * 100:+0.00;-0.00} %), turned {angle:F3}°; E {e0:F5} → {e1:F5} J ({(e1 / e0 - 1) * 100:+0.00;-0.00} %); middle axis came to {Math.Acos(Math.Clamp(minAlong, -1, 1)) * 180 / Math.PI:F0}° from L");
+            var dl = ValidationRecord.Num((l1.Length / l0.Length - 1) * 100, "+0.00");   // [d21-1b]
+            ValidationRecord.Cells("mech.dzhanibekov-l", ValidationRecord.Cell.Of("korunur", "conserved"),
+                ValidationRecord.Text("{0} %, yönü {1}°", "{0} %, direction {1}°", dl, ValidationRecord.Num(angle, "0.00")), ValidationRecord.Cell.Of("—"),
+                new ValidationRecord.Cell((l1.Length / l0.Length - 1) * 100, "+0.00", "", true));
+            ValidationRecord.Cells("mech.dzhanibekov-e", ValidationRecord.Cell.Of("korunur", "conserved"), new ValidationRecord.Cell((e1 / e0 - 1) * 100, "+0.00", "", true),
+                ValidationRecord.Cell.Of("—"), new ValidationRecord.Cell((e1 / e0 - 1) * 100, "+0.00", "", true));
             Assert.True(minAlong < -0.9, "it flipped: its middle axis turned round against the angular momentum");
             Assert.InRange(l1.Length / l0.Length, 0.98, 1.0 + 1e-6);
             Assert.True(angle < 1, "and the angular momentum keeps its direction");
@@ -149,6 +163,9 @@ namespace RobotTwin.CoreSim.Tests
             }
 
             _out.WriteLine($"E {e0:F5} J, largest change in 2 s {worst:E2} J ({worst / e0 * 100:F4} %), ends at z {b.Position.Z:F3} m");
+            var w = ValidationRecord.Num(worst / e0 * 100, "0.000");   // [d21-1b]
+            ValidationRecord.Cells("mech.vacuum-energy", ValidationRecord.Cell.Of("korunur", "conserved"), ValidationRecord.Text("en çok %{0}", "at most {0} %", w),
+                ValidationRecord.Cell.Of("—"), new ValidationRecord.Cell(worst / e0 * 100, "0.000", "", true));
             Assert.True(worst < 0.002 * e0, "kinetic + potential energy within 0.2 %");
         }
 
@@ -172,6 +189,9 @@ namespace RobotTwin.CoreSim.Tests
             }
 
             _out.WriteLine($"E {e0:F4} → {E():F4} J; largest rise above the lowest so far {worstRise:E2} J ({worstRise / e0 * 100:F3} % of the start)");
+            var rise = ValidationRecord.Sci(worstRise);   // [d21-1b]
+            ValidationRecord.Cells("mech.passivity", ValidationRecord.Cell.Of("0"), ValidationRecord.Text("{0} J", "{0} J", rise),
+                ValidationRecord.Text(worstRise > 0 ? "+{0} J" : "{0} J", worstRise > 0 ? "+{0} J" : "{0} J", rise), ValidationRecord.Cell.Of("≈0"));
             Assert.True(worstRise < 0.01 * e0, "no bounce gives more than 1 % of the energy back");
             Assert.True(E() < 0.5 * e0, "and it comes to rest");
         }

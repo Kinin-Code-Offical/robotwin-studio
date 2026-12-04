@@ -77,6 +77,7 @@ namespace RobotTwin.CoreSim.Tests
 
             double period = 2 * (lastCross - first) / (crossings - 1);
             _out.WriteLine($"start {a0 * 180 / Math.PI:F1}°, period {period:F4} s vs theory {theory:F4} s ({(period / theory - 1) * 100:F2} %), small-angle {t0:F4} s; swing after 10 s ±{peak:F1}°");
+            ValidationRecord.Row("mech.pendulum-template", theory, period, "s", 4);   // [d21-1b]
             Assert.InRange(period / theory, 0.99, 1.01);
             Assert.InRange(peak, 15, 29.9);   // it dies away (air, bearing), slowly
         }

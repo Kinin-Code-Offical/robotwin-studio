@@ -503,6 +503,7 @@ namespace RobotTwin.CoreSim.Tests
             Run(s, 6.0);
             double cda = ball.DragArea.X;
             double vt = Math.Sqrt(2 * m * G / (s.AirDensity * cda));
+            ValidationRecord.Row("mech.terminal", vt, -ball.Velocity.Z, "m/s", 4, 3);   // [d21-1b]
             Rel(vt, -ball.Velocity.Z, 0.01, "terminal velocity");
         }
 

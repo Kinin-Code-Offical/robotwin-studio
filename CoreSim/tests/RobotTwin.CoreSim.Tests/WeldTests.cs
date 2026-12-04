@@ -28,6 +28,7 @@ namespace RobotTwin.CoreSim.Tests
             var j = Weld(s, bottom, top, new Vec3(0, 0, 0.02));
             for (int i = 0; i < 1000; i++) s.Step(1e-3);
             _out.WriteLine($"reaction on the top part {j.ReactionForce}, torque {j.ReactionTorque}");
+            ValidationRecord.Row("mech.weld-weight", 0.5 * 9.81, j.ReactionForce.Z, "N", 3);   // [d21-1b]
             Assert.InRange(j.ReactionForce.Z, 0.5 * 9.81 * 0.98, 0.5 * 9.81 * 1.02);   // holds it up against gravity
             Assert.True(Math.Abs(j.ReactionForce.X) + Math.Abs(j.ReactionForce.Y) < 0.05);
             Assert.True(j.ReactionTorque.Length < 0.01);
@@ -45,6 +46,7 @@ namespace RobotTwin.CoreSim.Tests
             double moment = 0.2 * 9.81 * 0.1;
             _out.WriteLine($"force {j.ReactionForce}, torque {j.ReactionTorque} (expected |T| = {moment:F4} N·m about y)");
             Assert.InRange(j.ReactionForce.Z, 0.2 * 9.81 * 0.97, 0.2 * 9.81 * 1.03);
+            ValidationRecord.Row("mech.weld-moment", moment, Math.Abs(j.ReactionTorque.Y), "N·m", 4, 1);   // [d21-1b]
             Assert.InRange(Math.Abs(j.ReactionTorque.Y), moment * 0.95, moment * 1.05);
             Assert.True(arm.Position.Z > 0.049, "the arm does not sag: welded parts are one rigid body");
         }
@@ -105,6 +107,10 @@ namespace RobotTwin.CoreSim.Tests
             // The block and the ends exchange ≈ 8.5e-4 kg·m/s through the wire over this time. What is left over (a few
             // percent of that) comes from two known approximations at the plugs: their pull is the wire tension smoothed
             // over 4 ms, and the bend of the wire's first free segment against the rigid plug has no reaction torque.
+            var off = ValidationRecord.Sci(drift.Length, 1);   // [d21-1b]
+            ValidationRecord.Cells("mech.wire-momentum", ValidationRecord.Cell.Of("0"), ValidationRecord.Text("{0} kg·m/s", "{0} kg·m/s", off),
+                ValidationRecord.Text("+{0} kg·m/s", "+{0} kg·m/s", off),
+                ValidationRecord.Text("iç alışverişe göre ≈%{0}", "≈{0} % of the exchange", ValidationRecord.Num(drift.Length / 8.5e-4 * 100, "0.0")));
             Assert.True(drift.Length < 5e-5, "action and reaction: no momentum from inside the set");
         }
 
@@ -138,6 +144,8 @@ namespace RobotTwin.CoreSim.Tests
             var l1 = L();
             _out.WriteLine($"|L| {l0.Length:E5} → {l1.Length:E5} ({(l1.Length / l0.Length - 1) * 100:F2} %), direction off by {Math.Acos(Math.Clamp(l0.Normalized().Dot(l1.Normalized()), -1, 1)) * 180 / Math.PI:F2}°; ω {w0} → {a.AngularVelocity}");
             // The implicit gyroscopic step damps a fast tumble a little: a single body loses ≈ 0.75 % in 2 s at this step.
+            ValidationRecord.Cells("mech.weld-group", ValidationRecord.Cell.Of("korunur", "conserved"), new ValidationRecord.Cell((l1.Length / l0.Length - 1) * 100, "+0.00", "", true),   // [d21-1b]
+                ValidationRecord.Cell.Of("—"), new ValidationRecord.Cell((l1.Length / l0.Length - 1) * 100, "+0.00", "", true));
             Assert.True((l1 - l0).Length < 0.015 * l0.Length, "no torque, (almost) no change of angular momentum");
             Assert.True(Math.Acos(Math.Clamp(l0.Normalized().Dot(l1.Normalized()), -1, 1)) * 180 / Math.PI < 0.5, "and it keeps its direction");
             Assert.True((a.AngularVelocity - w0).Length > 0.1, "but the rate vector moves (free tumbling)");

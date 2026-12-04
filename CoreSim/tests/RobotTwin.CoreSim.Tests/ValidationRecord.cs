@@ -67,6 +67,52 @@ namespace RobotTwin.CoreSim.Tests
                 new Cell(theory != 0 ? (simulated - theory) / Math.Abs(theory) * 100 : double.NaN, rf, "", true));
         }
 
+        /// <summary>
+        /// A number in the page's style for both languages (as validation_tables.py writes a plain cell): <paramref name="format"/>
+        /// "0.00" or "+0.00" for a sign, a true minus, a decimal comma in Turkish; a signed zero is "0".
+        /// </summary>
+        public static (string Tr, string En) Num(double value, string format)
+        {
+            bool signed = format.StartsWith("+", StringComparison.Ordinal);
+            string body = format.TrimStart('+');
+            double r = Math.Round(value, body.Contains('.') ? body.Length - body.IndexOf('.') - 1 : 0, MidpointRounding.AwayFromZero);
+            string text = Math.Abs(r).ToString(body, CultureInfo.InvariantCulture);
+            if (r == 0) return signed ? ("0", "0") : (text.Replace('.', ','), text);
+            string sign = r < 0 ? "−" : signed ? "+" : "";
+            return (sign + text.Replace('.', ','), sign + text);
+        }
+
+        /// <summary>A number as the page writes a small one: "3,1·10⁻⁵" ("3.1·10⁻⁵"), <paramref name="decimals"/> after the point; 0 as "0".</summary>
+        public static (string Tr, string En) Sci(double value, int decimals = 0)
+        {
+            if (value == 0 || !double.IsFinite(value)) return ("0", "0");
+            int e = (int)Math.Floor(Math.Log10(Math.Abs(value)));
+            double m = Math.Round(value / Math.Pow(10, e), decimals, MidpointRounding.AwayFromZero);
+            if (Math.Abs(m) >= 10)
+            {
+                m /= 10;
+                e++;
+            }
+
+            const string sup = "⁰¹²³⁴⁵⁶⁷⁸⁹";
+            string exp = (e < 0 ? "⁻" : "") + string.Concat(Math.Abs(e).ToString(CultureInfo.InvariantCulture).Select(c => sup[c - '0']));
+            var (tr, en) = Num(m, decimals == 0 ? "0" : "0." + new string('0', decimals));
+            return (tr + "·10" + exp, en + "·10" + exp);
+        }
+
+        /// <summary>A text cell of both languages from a Turkish and an English template with {0} for a number (from <see cref="Num"/> or <see cref="Sci"/>).</summary>
+        public static Cell Text(string tr, string en, params (string Tr, string En)[] numbers) =>
+            Cell.Of(string.Format(CultureInfo.InvariantCulture, tr, numbers.Select(n => (object)n.Tr).ToArray()),
+                string.Format(CultureInfo.InvariantCulture, en, numbers.Select(n => (object)n.En).ToArray()));
+
+        /// <summary>A cell of several numbers (several runs, several quantities) joined by <paramref name="separator"/>, a unit after the last.</summary>
+        public static Cell Nums(string format, string unit, string separator, params double[] values)
+        {
+            var parts = values.Select(v => Num(v, format)).ToList();
+            string u = unit.Length == 0 ? "" : unit is "%" or "°" ? (unit == "%" ? " %" : "°") : " " + unit;
+            return Cell.Of(string.Join(separator, parts.Select(p => p.Tr)) + u, string.Join(separator, parts.Select(p => p.En)) + u);
+        }
+
         /// <summary>Any row: its cells from the second column on, in order.</summary>
         public static void Cells(string id, params Cell[] cells) => At(id, 2, cells);
 

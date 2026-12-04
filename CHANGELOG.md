@@ -125,6 +125,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Validation page:** fifteen more mechanics rows come from the tests (d21-1b): the pendulum template, the weld rows, the wire's action and reaction, the head-on and off-centre collisions, the Dzhanibekov box, energy in vacuum and in bounces, terminal velocity and the incline; the runs corrected stale numbers (incline 2.356 m/s², the welded group −0.14 %, the Dzhanibekov box and the bounces now ≈0).
 - **Validation page:** thirteen more rows come from the tests' own output (d21-1b): eleven of the stress analysis table (cantilever, tensile bar, inertia relief, the part editor's reference, three natural frequencies, the pressure-loaded cantilever) and two of heat; the runs corrected three numbers that had gone stale (σxx at L/4 +0.14 %, the part editor's reference −0.0021 mm, the first mode +0.14 %, the heated plate +0.004 %).
 - **CI:** the ESP-IDF job keeps the program it built (its ELF and merged flash image) as a run artifact for two weeks.
 - **CI:** a newer push to the same branch cancels the run still going for the older one (one concurrency group per ref), so the queue no longer piles up behind stale runs.

@@ -40,28 +40,28 @@ Every feature stands in one of three states. **Validated:** compared with proble
 | Measurement | Theory / reference | Simulation | Absolute error | Relative error | Tolerance |
 | --- | --- | --- | --- | --- | --- |
 | <!--v:mech.hinge-pendulum-->Hinged physical pendulum period | 0.89769 s | 0.89767 s | −0.00003 s | −0.003 % | ±0.5 % |
-| Pendulum template period (28°, large-amplitude corrected) | 1.1069 s | 1.1073 s | +0.0004 s | +0.04 % | ±1 % |
+| <!--v:mech.pendulum-template-->Pendulum template period (28°, large-amplitude corrected) | 1.1069 s | 1.1072 s | +0.0003 s | +0.03 % | ±1 % |
 | <!--v:mech.pendulum-energy-->Pendulum energy conservation | 0 | −0.75 % | −0.75 % | −0.75 % | ±3 % |
 | <!--v:mech.bounce-->Bounce height e²·h | 0.4232 m | 0.4226 m | −0.0006 m | −0.15 % | ±5 % |
 | <!--v:mech.car-torque-->Car acceleration under constant torque | 0.9714 m/s² | 0.9714 m/s² | 0 m/s² | ≈0 % | ±5 % |
-| Sliding acceleration on a slope | 2.894 m/s² | 2.894 m/s² | 0 m/s² | ≈0 % | ±5 % |
+| <!--v:mech.slope-slide-->Sliding acceleration on a slope | 2.356 m/s² | 2.356 m/s² | 0 m/s² | ≈0 % | ±5 % |
 | <!--v:mech.p-sag-->Droop of a P-controlled arm | 1.405° | 1.405° | 0° | ≈0 % | ±1 % |
-| Weight carried by a weld (0.5 kg) | 4.905 N | 4.905 N | 0 N | ≈0 % | ±2 % |
-| Bending moment in a weld | 0.1962 N·m | 0.196 N·m | −0.0002 N·m | −0.1 % | ±5 % |
-| Freely spinning welded group, angular momentum | conserved | −1.10 % | — | −1.10 % | ±1.5 % |
-| Momentum between a wire and a block (action–reaction) | 0 | 3.1·10⁻⁵ kg·m/s | +3.1·10⁻⁵ kg·m/s | ≈3.6 % of the exchange | 5·10⁻⁵ |
-| Head-on collision, total momentum (steel, 1 kg and 3 kg) | conserved | off by 2·10⁻¹⁶ kg·m/s | — | ≈0 | 4·10⁻⁹ |
-| Separation / approach speed (Newton's law of restitution, e = 0.92) | 0.9200 | 0.9200 | 0 | ≈0 % | ±0.02 |
+| <!--v:mech.weld-weight-->Weight carried by a weld (0.5 kg) | 4.905 N | 4.905 N | 0 N | ≈0 % | ±2 % |
+| <!--v:mech.weld-moment-->Bending moment in a weld | 0.1962 N·m | 0.1962 N·m | 0 N·m | ≈0 % | ±5 % |
+| <!--v:mech.weld-group-->Freely spinning welded group, angular momentum | conserved | −0.14 % | — | −0.14 % | ±1.5 % |
+| <!--v:mech.wire-momentum-->Momentum between a wire and a block (action–reaction) | 0 | 3.1·10⁻⁵ kg·m/s | +3.1·10⁻⁵ kg·m/s | ≈3.6 % of the exchange | 5·10⁻⁵ |
+| <!--v:mech.headon-momentum-->Head-on collision, total momentum (steel, 1 kg and 3 kg) | conserved | off by 4·10⁻¹⁶ kg·m/s | — | ≈0 | 4·10⁻⁹ |
+| <!--v:mech.headon-restitution-->Separation / approach speed (Newton's law of restitution, e = 0.92) | 0.9200 | 0.9200 | 0 | ≈0 % | ±0.02 |
 | A 20 mm ball dropped from 0.5 m: its rebound speed over its impact speed. Steel on a steel block (hardened steel 0.9–0.95; a table-tennis ball on the ITTF's steel block 0.89–0.92), rubber on wood and on concrete (a solid rubber ball 0.70–0.85), steel on a concrete floor (a ball bearing: 0.60 measured), steel on wood | 0.9–0.95; 0.70–0.85; 0.70–0.85; 0.60; 0.45–0.62 | 0.920; 0.775; 0.791; 0.624; 0.535 | — | — | the ranges; the pair's e −0.02 / +0.01 |
-| Energy lost in the collision, (1 − e²)·½μv² | 0.5184 J | 0.5184 J | 0 J | ≈0 % | ±2 % |
+| <!--v:mech.headon-energy-->Energy lost in the collision, (1 − e²)·½μv² | 0.5184 J | 0.5184 J | 0 J | ≈0 % | ±2 % |
 | A 20 mm ball dropped 0.5 m on a steel block, its blow as Hertz's contact gives it ((4/3)·E*·√R·δ^(3/2), 2.87·(m²/(R·E*²·v))^⅕): steel / rubber | 6738 N for 56.2 µs / 42 N for 1255 µs | 6731 N for 56.2 µs / 42 N for 1255.5 µs | −7 N; 0 | −0.1 %; 0 % | ±5 % |
 | A 300 × 25 × 2 mm flexible cantilever ringing down (18 Hz, 1 ms step): its damping ratio over the model's own (0.0095–0.010) against its material's η/2, PLA / steel | 0.0150 / 0.0003 | 0.0140 / 0.0003 | −0.001 / 0 | −7 % / — | ±40 % ± 0.001 |
 | Friction and impacts heat the surfaces: a 1 kg steel box sliding to a stop on concrete from 3 m/s / a steel ball's bounce on concrete (½mv²(1 − e²), e 0.624) / a box at rest for 2 s / a 0.2 kg aluminium block from 5 m/s on concrete, its mean warming (its effusivity share 92.3 % of the heat) | 4.5000 J; 98.823 mJ; 0; 12.79 mK | 4.4967 J; 98.885 mJ; 10⁻³⁹ J; 12.75 mK | — | −0.07 %; +0.06 %; —; −0.3 % | ±2 %; ±3 %; < 10⁻⁶ J; −5 / +2 % |
 | A stack of 1 / 2 / 10 boxes (1 kg, 5 cm) dropped 25 mm together, settling for 1 s: the contacts' heat / the energy the stack lost | 1 | 0.983 / 0.990 / 0.999 | — | −1.7 / −1.0 / −0.09 % (the integrator's free flight in its bounces) | 2 / 1.5 / 0.5 % |
 | A 1 kg steel block sliding 0.82 m down a 30° steel ramp (μk 0.57 against tan 30° = 0.577), 1.000 → 1.050 m/s: the potential energy it lost less its gain in speed / the heat | equal | 3.9709 / 3.9709 J | 0 J | 0 % | ±2 % |
-| Off-centre hit: momentum and angular momentum | conserved | 3·10⁻¹⁶ (‖L‖ 0.225) | — | ≈0 | 1 % |
+| <!--v:mech.off-centre-->Off-centre hit: momentum and angular momentum | conserved | 2·10⁻¹⁶ (‖L‖ 0.225) | — | ≈0 | 1 % |
 | A 10 cm box dropped flat from 1 m, bouncing and settling for 1.5 s (at 0°, 45°, on another face): the largest sideways speed / spin / how far it rests from where it fell (the contact patch one system) | 0 / 0 / 0 | 2.8·10⁻¹³ m/s / 5.7·10⁻¹² rad/s / 0 (point by point: 0.14 m/s / 0.37 rad/s / 85 mm) | — | — | 10⁻⁹ |
-| Free box about its middle axis (Dzhanibekov): it flips, ‖L‖ over 6 s | conserved | −0.14 %, direction 0.02° | — | −0.14 % | ±2 %, 1° |
+| <!--v:mech.dzhanibekov-l-->Free box about its middle axis (Dzhanibekov): it flips, ‖L‖ over 6 s | conserved | 0 %, direction 0.02° | — | ≈0 % | ±2 %, 1° |
 | A free box spinning about its major axis, 120 s: ‖L‖ / energy | conserved | −0.001 % / −0.004 % | — | — | ±0.5 % / ±1 % |
 | A 1 kg frame tumbling at 3.2 rad/s with a 0.3 kg disc spinning at 2000 rad/s on its hinge, in free space, 1 s at 0.5 / 0.1 ms substeps: the nutation's frequency, h/√(I₁I₂) | 64.26 Hz | 64.0 / 64.5 Hz | −0.26 / +0.24 Hz | −0.4 % / +0.4 % | ±2 % |
 | The same: how fast the frame turns across the disc's axis (I₁ω₁² + I₂ω₂² kept) | 2.266 … 3.343 rad/s | 2.268 … 3.352 / 2.267 … 3.345 rad/s | — | at most +0.3 % | −3 … +1 % |
@@ -90,10 +90,10 @@ Every feature stands in one of three states. **Validated:** compared with proble
 | A hinged pair tumbling in space, 60 s: momentum / angular momentum / energy | conserved | 10⁻¹⁴ / 1.5 % / −0.47 % | — | — | 10⁻⁶ / ±3 % / ±1 % |
 | A frictionless double pendulum released level, 60 s (chaotic, 1 ms step): energy | conserved | at most +0.17 %, at least −0.17 % (of its swing energy) | — | — | none made; ≤ 2 % lost |
 | Boxes at rest on the floor and on a 15° rubber slope, 120 s: creep / fastest | 0 | 0.0 µm / 0.000 mm/s | 0 | — | ≤ 0.1 mm (floor), 1 mm (slope) |
-| The same box's rotational energy, 6 s | conserved | −0.29 % | — | −0.29 % | ±3 % |
-| Mechanical energy of a body thrown in vacuum, 2 s | conserved | at most 0.087 % | — | 0.087 % | ±0.2 % |
-| Energy gained in bounces (passivity) | 0 | 5·10⁻¹¹ J | +5·10⁻¹¹ J | ≈0 | 1 % of the start |
-| Terminal velocity of a sphere falling in air | 8.5568 m/s | 8.5567 m/s | −0.0001 m/s | −0.001 % | ±0.5 % |
+| <!--v:mech.dzhanibekov-e-->The same box's rotational energy, 6 s | conserved | ≈0 % | — | ≈0 % | ±3 % |
+| <!--v:mech.vacuum-energy-->Mechanical energy of a body thrown in vacuum, 2 s | conserved | at most 0.087 % | — | 0.087 % | ±0.2 % |
+| <!--v:mech.passivity-->Energy gained in bounces (passivity) | 0 | 0 J | 0 J | ≈0 | 1 % of the start |
+| <!--v:mech.terminal-->Terminal velocity of a sphere falling in air | 8.5568 m/s | 8.5567 m/s | 0 m/s | ≈0 % | ±0.5 % |
 | Wind force on a box | 0.31607 N | 0.31557 N | −0.00050 N | −0.16 % | ±2 % |
 | Worlds with invalid values (a NaN or 1e308 size, mass or place; NaN angles, joint anchor and axis; NaN and 1e308 gravity; zero and negative sizes and masses), 26 cases, 0.3 s: errors / bodies moving as NaN / the sound block beside it falling | 0 / 0 / unaffected | 0 / 0 / the same | — | — | 0 / 0 / on the floor |
 
