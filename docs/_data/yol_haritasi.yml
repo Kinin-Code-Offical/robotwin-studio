@@ -3111,9 +3111,10 @@ asamalar:
     ayrinti: Yorulma (rainflow, Miner) render'da, kirişte plastik mafsal, darbe ve eklem kopma eşiği var. Parçalanma, plakada plastiklik ve sürünme yok.
     alan: Fizik
     oncelik: P3
-    durum: kismen
+    durum: bitti
     dis: '2.12'
-    kanit: YOL_HARITASI.md:244; 08-esnek-govdeler.md:25, :76; PhysicsScene.cs:1980
+    kanit: YOL_HARITASI.md:244; 08-esnek-govdeler.md:25, :76; PhysicsScene.cs:1980; PlasticityTests
+    not: '4 Aralık, bitti (Side chat, ölçülmüş kapsamla): esnek kiriş, çubuk ve borunun mafsallı kesiti dış lifi kopma uzamasını geçince kırılır, eklemi bırakır, olay yazılır (2 mm PLA şerit ~35° katlanınca kırılır, çelik yalnız eğilir); plakada plastik mafsal ve kalıcı şekil geldi (ağırlığın momenti 538,6 N·m/m, yasa 535,3). Sınırlar Esnek gövdeler sayfasında: sürünme yok, plaka yırtılmaz, genel parçalanma (çatlak ilerlemesi) yok.'
   - id: d2-13
     baslik: Çift eğrilikli kabuk (kubbe) ve karmaşık esnek yüzey
     ayrinti: Eğri kiriş ve silindirik panel var; kubbe zarı ertelenen fizik listesinde. Yeni fizik yeteneği olarak 0.12.
@@ -3271,9 +3272,10 @@ asamalar:
     ayrinti: Esnek kiriş, çubuk ve boruda plastik mafsal ve kalıcı şekil var; FEM doğrusal elastik, plakada plastik mafsal ve pekleşme yok (INCELEME 7. bölüm).
     alan: FEM
     oncelik: P2
-    durum: kismen
+    durum: bitti
     dis: '5.4'
-    kanit: 'docs/gelistirici/YOL_HARITASI.md:244 (FlexState: elastik-tam plastik mafsal)'
+    kanit: 'docs/gelistirici/YOL_HARITASI.md:244 (FlexState: elastik-tam plastik mafsal); PlasticityTests'
+    not: '4 Aralık, bitti (Side chat, ölçülmüş kapsamla): mafsal malzemesi gibi pekleşir, plastik momenti her plastik radyanda (H/E)·k artar, H akma, çekme dayanımı ve kopma uzamasından (çelik çubuğun mafsalı 5,683 N·m taşıyor, yasa 5,649); plakada σy·h²/4''te plastik mafsal, köşegenler aynı kalıcı dönüşü alır, yük kalkınca gerilmesiz kalır. Sınır: pekleşme izotrop ve doğrusal (Bauschinger yok), akmanın kesitte yayılması izlenmez; FEM doğrusal elastik kalır.'
   - id: d5-5
     baslik: Isıl genleşme ve burkulmanın geometride görünmesi
     ayrinti: 'Kirişin ısıl uzaması ve Euler burkulması var; 0.8.1''de burkulan kiriş ilk modunun yayını yapıyor (çiziliyor, gerilmeye giriyor) ve plaka iki yönde genleşiyor. Kalan: rijit gövdede ısıl genleşme.'

@@ -21,6 +21,7 @@ namespace RobotTwin.CoreSim
         public const string FastenerReleased = "fastener_released";
         public const string FlexYielded = "flex_yielded";
         public const string FlexThermalBuckled = "flex_thermal_buckled";
+        public const string FlexSnapped = "flex_snapped";
         public const string TubeBuckled = "tube_buckled";
         public const string TubeCollapsed = "tube_collapsed";
         public const string LivingHingeTorn = "living_hinge_torn";
@@ -187,6 +188,7 @@ namespace RobotTwin.CoreSim
             [FastenerReleased] = "A heated fastener let go of what it held.",
             [FlexYielded] = "A flexible beam or plate passed its material's yield stress and stays bent.",
             [FlexThermalBuckled] = "A beam held at both ends buckled from its own thermal expansion.",
+            [FlexSnapped] = "A flexible beam, rod or tube was bent at a plastic hinge until its outer fibre stretched past the material's elongation at break, and snapped there; the value is that strain.",
             [TubeBuckled] = "A thin-walled tube's compressed wall buckled locally.",
             [TubeCollapsed] = "A bent tube flattened and collapsed (Brazier).",
             [LivingHingeTorn] = "A living hinge was folded so far that its outer layer stretched past the material's elongation at break; the value is that strain.",

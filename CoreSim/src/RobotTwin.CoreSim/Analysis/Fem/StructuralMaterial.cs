@@ -55,6 +55,13 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         private double _elongation;
 
         /// <summary>
+        /// [d5-4] Its linear hardening modulus H (Pa): past yield its stress grows by H for each unit of plastic strain, from
+        /// its yield strength at the yield strain to its ultimate strength at its elongation at break,
+        /// H = (σu − σy) / (εb − σy/E). Steel S235 about 0.5 GPa (H/E 0.0024), aluminium 6061-T6 0.3 GPa, PLA 0.1 GPa.
+        /// </summary>
+        public double Hardening => Math.Max(0, (Ultimate - Yield) / Math.Max(1e-3, Elongation - Yield / E));
+
+        /// <summary>
         /// [canli-mentese] Strain-life (Coffin–Manson): the fatigue ductility coefficient ε'f, the plastic strain amplitude
         /// that lasts one reversal; 0: the true strain at break, ln(1 + elongation).
         /// </summary>

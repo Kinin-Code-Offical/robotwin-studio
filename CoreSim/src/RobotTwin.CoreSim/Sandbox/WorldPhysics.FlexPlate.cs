@@ -231,8 +231,8 @@ namespace RobotTwin.CoreSim.Sandbox
                     var U = UAt(bend);
                     var d1 = (U * cu + V * cv).Normalized();
                     var d2 = (U * cu - V * cv).Normalized();
-                    Join(pieces[p.Index(i - 1, j - 1)], pieces[p.Index(i, j)], corner, d1, (V * cu - U * cv).Normalized(), new Vec3(0, kDiag, 0), false, o.Id + ":esnek-d" + i + "-" + j);
-                    Join(pieces[p.Index(i - 1, j)], pieces[p.Index(i, j - 1)], corner, d2, (V * cu + U * cv).Normalized(), new Vec3(0, kDiag, 0), false, o.Id + ":esnek-e" + i + "-" + j);
+                    info.PlateDiagonals.Add((Join(pieces[p.Index(i - 1, j - 1)], pieces[p.Index(i, j)], corner, d1, (V * cu - U * cv).Normalized(), new Vec3(0, kDiag, 0), false, o.Id + ":esnek-d" + i + "-" + j), i, j));
+                    info.PlateDiagonals.Add((Join(pieces[p.Index(i - 1, j)], pieces[p.Index(i, j - 1)], corner, d2, (V * cu + U * cv).Normalized(), new Vec3(0, kDiag, 0), false, o.Id + ":esnek-e" + i + "-" + j), i, j));
                 }
             }
 
@@ -261,19 +261,40 @@ namespace RobotTwin.CoreSim.Sandbox
         /// [flex-plate] A plate's stresses now: at every piece its curvatures from its sides' turns (κu from the u sides, κv from
         /// the v sides, κuv from their twist), the plate's moments m = D(κ + ν·κ′) and D(1 − ν)·κuv, the surface stresses
         /// 6·m/h² and von Mises' plane stress; the free edge's middle against where a rigid plate would hold it.
+        /// [d5-4] A side whose bending moment reaches the plate's plastic moment σy·h²/4 a unit width hinges as a beam's
+        /// joint does (hardened by (H/E)·D/ℓ for each radian it has turned plastically): its rest bend moves so the moment
+        /// stays there, and the two diagonals of each cell beside it take the same set (their share of it), so the plate
+        /// keeps its bent shape free of stress when the load goes.
         /// </summary>
         private void StepFlexPlate(Item it, FlexInfo f)
+        {
+            var p = f.Plate!;
+            int n = p.Count;
+            f.PlateRest ??= new double[f.PlateJoints.Count];
+            f.PlateHardened ??= new double[f.PlateJoints.Count];
+            f.DiagonalRest ??= new double[f.PlateDiagonals.Count];
+            var (ku, kv, kuv, cnt) = PlateCurvatures(f);
+            if (PlateHinges(f, ku, kv)) (ku, kv, kuv, cnt) = PlateCurvatures(f);
+
+            // [render] every piece's stress is kept, for colouring the plate cell by cell in a replay
+            if (f.PlateStresses == null || f.PlateStresses.Length != n) f.PlateStresses = new double[n];
+            PlateStressesNow(it, f, ku, kv, kuv, cnt);
+        }
+
+        /// <summary>[flex-plate] Each piece's elastic curvatures now (κu, κv, κuv) and how many sides it has.</summary>
+        private static (double[] Ku, double[] Kv, double[] Kuv, int[] Count) PlateCurvatures(FlexInfo f)
         {
             var p = f.Plate!;
             int n = p.Count;
             // each piece's curvatures: the mean over the sides it has (a piece on an edge has them on one face only)
             var sum = new double[n, 3];
             var count = new int[n, 3];
-            foreach (var (joint, dir, _, i, j) in f.PlateJoints)
+            for (int q = 0; q < f.PlateJoints.Count; q++)
             {
-                // turn across the side over its cell: bending about the in-plane axis (swing 1), twist about the side
+                var (joint, dir, _, i, j) = f.PlateJoints[q];
+                // turn across the side over its cell, less its plastic set: bending about the in-plane axis (swing 1), twist about the side
                 double l = dir == 0 ? p.CellU : p.CellV;
-                double bend = joint.Swing1 / l, twist = joint.Twist / l;
+                double bend = (joint.Swing1 - f.PlateRest![q]) / l, twist = joint.Twist / l;
                 int a = dir == 0 ? p.Index(i - 1, j) : p.Index(i, j - 1), b = p.Index(i, j);
                 foreach (int k in new[] { a, b })
                 {
@@ -296,9 +317,63 @@ namespace RobotTwin.CoreSim.Sandbox
                 cnt[k] = count[k, 0] + count[k, 1];
             }
 
-            // [render] every piece's stress is kept, for colouring the plate cell by cell in a replay
-            if (f.PlateStresses == null || f.PlateStresses.Length != n) f.PlateStresses = new double[n];
-            var stresses = f.PlateStresses;
+            return (ku, kv, kuv, cnt);
+        }
+
+        /// <summary>
+        /// [d5-4] Hinges every side whose bending moment a unit width, D(κ + ν·κ′) from its own bend and its pieces' across, passes the
+        /// plastic moment σy·h²/4 (grown by its hardening); each cell's diagonals take the set of the sides beside them,
+        /// projected on their own bending axis. True when any side moved.
+        /// </summary>
+        private static bool PlateHinges(FlexInfo f, double[] ku, double[] kv)
+        {
+            var p = f.Plate!;
+            double h = p.Wall, d = f.PlateD, nu = f.PlateNu, mp = f.Yield * h * h / 4;
+            double hard = f.Material is { } m0 && m0.E > 0 ? m0.Hardening / m0.E : 0;
+            if (mp <= 0 || d <= 0) return false;
+            double[,]? setU = null, setV = null;
+            for (int q = 0; q < f.PlateJoints.Count; q++)
+            {
+                var (joint, dir, _, i, j) = f.PlateJoints[q];
+                if (joint.Broken) continue;
+                int a = dir == 0 ? p.Index(i - 1, j) : p.Index(i, j - 1), b = p.Index(i, j);
+                double l = dir == 0 ? p.CellU : p.CellV, k1 = d / l;
+                double across = dir == 0 ? (kv[a] + kv[b]) / 2 : (ku[a] + ku[b]) / 2;
+                double m = d * ((joint.Swing1 - f.PlateRest![q]) / l + nu * across);
+                double cap = mp + hard * k1 * f.PlateHardened![q];
+                if (Math.Abs(m) <= cap) continue;
+                double turn = (Math.Abs(m) - cap) / (k1 * (1 + hard)) * Math.Sign(m);
+                f.PlateRest![q] += turn;
+                f.PlateHardened[q] += Math.Abs(turn);
+                joint.TargetRotation = SceneJoint.FromSwingTwist(0, f.PlateRest[q], 0);
+                setU ??= new double[p.Nu + 1, p.Nv + 1];
+                setV ??= new double[p.Nu + 1, p.Nv + 1];
+                if (dir == 0) setU[i, j] += turn;
+                else setV[i, j] += turn;
+            }
+
+            if (setU == null) return false;
+            f.Plastic = true;
+            // a diagonal across cell (i, j) turns with its u sides' bend about v and its v sides' about u: on its own axis
+            // (θu·cu − θv·cv)/√(cu² + cv²)
+            double cu = p.CellU, cv = p.CellV, sd = Math.Sqrt(cu * cu + cv * cv);
+            for (int q = 0; q < f.PlateDiagonals.Count; q++)
+            {
+                var (joint, i, j) = f.PlateDiagonals[q];
+                double tu = (setU[i, j - 1] + setU[i, j]) / 2, tv = (setV![i - 1, j] + setV[i, j]) / 2;
+                if (tu == 0 && tv == 0) continue;
+                f.DiagonalRest![q] += (tu * cu - tv * cv) / sd;
+                joint.TargetRotation = SceneJoint.FromSwingTwist(0, f.DiagonalRest[q], 0);
+            }
+
+            return true;
+        }
+
+        /// <summary>[flex-plate] Every piece's stress from its curvatures, the plate's reading and its first yield.</summary>
+        private void PlateStressesNow(Item it, FlexInfo f, double[] ku, double[] kv, double[] kuv, int[] cnt)
+        {
+            var p = f.Plate!;
+            var stresses = f.PlateStresses!;
             // [flex-plate] [shared] held at both ends its thermal stress adds to the bending stress on the compressed face, in every cell
             double thermal = f.ThermalStress;
             double best = 0, bestM = 0, bestSigma = 0, bestTau = 0, where = 0, h = p.Wall, d = f.PlateD, nu = f.PlateNu;
@@ -338,7 +413,12 @@ namespace RobotTwin.CoreSim.Sandbox
             var edge = Along(p.AxisU, p.LengthsU[p.Nu] / 2);
             var tip = tipPiece.Position + tipPiece.Orientation.Rotate(edge);
             var rigid = root.Position + root.Orientation.Rotate(f.RestTip ?? InPlane(p, p.Lu / 2 - p.CentresU[0], p.CentresV[p.Nv / 2] - p.CentresV[0]));
-            f.Last = new FlexReading((tip - rigid).Length, bestM, bestSigma, bestTau, best, f.Yield, where, false, 0, thermalStress: thermal);
+            // [d5-4] the set its hinged sides keep along its middle row: each side's bend turns the plate beyond it
+            double residual = 0;
+            if (f.Plastic)
+                for (int q = 0; q < f.PlateJoints.Count; q++)
+                    if (f.PlateJoints[q] is { Dir: 0 } side && side.J == p.Nv / 2) residual += Math.Abs(f.PlateRest![q]) * (p.Lu - (side.I - 0.5) * p.CellU);
+            f.Last = new FlexReading((tip - rigid).Length, bestM, bestSigma, bestTau, best, f.Yield, where, f.Plastic, residual, thermalStress: thermal);
             if (!f.Yielded && best >= f.Yield && f.Yield > 0)
             {
                 f.Yielded = true;

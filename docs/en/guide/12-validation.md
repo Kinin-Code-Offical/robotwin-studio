@@ -148,6 +148,9 @@ Tests: `CableStretchTests`. 22 AWG wire: 0.3255 mm² of copper, E·A 38.1 kN, yi
 | <!--v:flex.arc-forward-->The same strip's tip leaning forward | 2.910 mm | 2.933 mm | +0.022 mm | +0.8 % | ±5 % |
 | <!--v:flex.panel-->A quarter-cylinder panel 200 mm wide, the same load: its free edge's move (a wide plate's D·b; the strip's E·I 3.843 mm) | 3.520 mm | 3.524 mm | +0.004 mm | +0.1 % | −10 % of D·b … +10 % of E·I |
 | <!--v:flex.bimetal-->A 100 × 10 × 1 mm bimetal strip (half Invar, half brass) clamped at one end, +49.7 K: its tip's curl (Timoshenko) | 6.933 mm | 6.937 mm | +0.003 mm | +0.05 % | ±3 % |
+| <!--v:flex.hinge-hardening-->A 100 × 10 × 3 mm steel bar under 1.15 times the weight that brings its first section to its plastic moment: the moment its weight puts on its hinge against Mp + (H/E)·k·θp (Mp 5.288 N·m) | 5.649 N·m | 5.683 N·m | +0.034 N·m | +0.6 % | ±25 % of (H/E)·k·θp |
+| <!--v:flex.plate-hinge-->A 200 × 200 × 3 mm steel plate clamped along one edge under 1.05 times its first hinge's weight: the moment a unit width its weight puts on its first row against mp + (H/E)·(D/ℓ)·θp (mp = σy·h²/4 = 528.75 N·m/m) | 535.3 N·m/m | 538.6 N·m/m | +3.3 N·m/m | +0.6 % | ±3 % |
+| <!--v:flex.plate-set-->The same plate unloaded: its free edge's set against the turns its hinges kept | 33.76 mm | 33.70 mm | −0.06 mm | −0.2 % | ±10 % |
 | <!--v:hinge.sag-->An 80 × 20 × 2 mm PP strip with a 0.4 × 1.5 mm living hinge across its middle, one half held: the band's bend under the other half's weight (M/k, k = E·w·t³/(12·L)) | 2.713 mrad | 2.720 mrad | +0.007 mrad | +0.3 % | ±2 % |
 | <!--v:hinge.plastic-->The same band folded to 90°: the moment it carries (the elastic-plastic section's σy·w·t²/4·(1 − (κy/κ)²/3)) | 26.302 mN·m | 26.293 mN·m | −0.010 mN·m | −0.04 % | ±1 % |
 | <!--v:hinge.set-->The same band let go slowly: where it rests (θ − M/k) | 75.58° | 75.56° | −0.01° | — | ±0.5° |

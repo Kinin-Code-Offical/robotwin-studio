@@ -74,8 +74,11 @@ namespace RobotTwin.CoreSim.Sandbox
     /// half piece. Bending stress is σ = M·c/I in each direction (added at the corner), torsion's τ = T·(3w + 1.8t)/(w²t²)
     /// (Roark, a rectangle w ≥ t), and von Mises' √(σ² + 3τ²) is weighed against the material's yield. A joint whose moment
     /// reaches the section's plastic moment (σy·w·t²/4 across, σy/√3·t²(3w − t)/6 in torsion) yields: its rest angle moves so
-    /// the moment stays there (an elastic, perfectly plastic hinge), and the body keeps that set when the load goes, as a
-    /// steel ruler bent too far does. First yield is an event.
+    /// the moment stays there (a plastic hinge), and the body keeps that set when the load goes, as a steel ruler bent too far
+    /// does. [d5-4] The hinge hardens as the material does: its plastic moment grows by (H/E)·k for each radian it has turned
+    /// plastically (H the material's linear hardening modulus, k the joint's spring), which is a tangent stiffness of E_t·I/ℓ
+    /// past yield. [d2-12] A hinged section bent until its outer fibre stretches past the material's elongation at break
+    /// snaps: its joint lets go and the body comes apart there. First yield is an event, and so is a snap.
     /// </summary>
     public sealed partial class WorldPhysics
     {
@@ -144,6 +147,16 @@ namespace RobotTwin.CoreSim.Sandbox
 
             /// <summary>[shell] Where its tip rests in its root piece's frame (a rigid body's tip: straight, or along its arc).</summary>
             public Vec3? RestTip;
+
+            /// <summary>[d5-4] Each joint's plastic turn so far (twist, about A, about B; rad): what its plastic moment has grown by.</summary>
+            public Vec3[]? Hardened;
+
+            /// <summary>
+            /// [d5-4] A plate's: each side's plastic bend (rad, in its joint's swing) and its plastic turn so far, in
+            /// <see cref="PlateJoints"/>' order; its cells' diagonals (the cell they cross) and their plastic bends.
+            /// </summary>
+            public double[]? PlateRest, PlateHardened, DiagonalRest;
+            public readonly List<(SceneJoint Joint, int I, int J)> PlateDiagonals = new List<(SceneJoint, int, int)>();
 
             /// <summary>[flex-plate] A plate's lattice (null for a beam), its D and ν, and its sides' joints (direction 0 u, 1 v; the width each carries; the piece it ends at).</summary>
             public FlexPlate? Plate;
@@ -621,15 +634,21 @@ namespace RobotTwin.CoreSim.Sandbox
                     double w = Math.Max(f.SideA, f.SideB), th = Math.Min(f.SideA, f.SideB);
                     double tp = f.Yield / Math.Sqrt(3) * th * th * (3 * w - th) / 6;
                     bool moved = false;
-                    double Clamp(double e, double k, double mp, ref double r, double now)
+                    f.Hardened ??= new Vec3[f.Joints.Count];
+                    double hard = f.Material is { } hm && hm.E > 0 ? hm.Hardening / hm.E : 0;
+                    double Clamp(double e, double k, double mp, ref double r, double now, ref double turned)
                     {
-                        if (k <= 0 || Math.Abs(k * e) <= mp) return e;
-                        r = now - Math.Sign(e) * mp / k;
+                        double cap = mp + hard * k * turned;   // [d5-4] hardened by the plastic turn it has taken
+                        if (k <= 0 || Math.Abs(k * e) <= cap) return e;
+                        double d = (Math.Abs(k * e) - cap) / (k * (1 + hard));
+                        r += Math.Sign(e) * d;
+                        turned += d;
                         moved = true;
                         return now - r;
                     }
 
                     double rx = rest.X, ry = rest.Y, rz = rest.Z;
+                    double gx = f.Hardened[i].X, gy = f.Hardened[i].Y, gz = f.Hardened[i].Z;
                     if (f.Rod)
                     {
                         // [flex-rod] a round section's plastic moment (ro³ − ri³)·4σy/3 against the bending's resultant, its
@@ -678,10 +697,15 @@ namespace RobotTwin.CoreSim.Sandbox
                             if (f.Kinked[i]) cap = Math.Min(cap, Math.Min(sh.Local, sh.Brazier));   // a kinked section carries no more than it did (its fall after is not modelled)
                         }
 
+                        // [d5-4] a section that yields hardens as it turns; one whose wall buckled or that kinked does not
+                        bool hardens = limit == null && !(f.Kinked?[i] ?? false);
+                        double kb = Math.Max(K.Y, K.Z);
+                        if (hardens) cap += hard * kb * gy;
                         double m = Math.Sqrt(K.Y * e1 * K.Y * e1 + K.Z * e2 * K.Z * e2);
                         if (m > cap && m > 0)
                         {
-                            double keep = cap / m;
+                            double keep = hardens ? 1 - (m - cap) / (m * (1 + hard)) : cap / m;
+                            if (hardens && kb > 0) gy += (m - cap) / (kb * (1 + hard));
                             e1 *= keep;
                             e2 *= keep;
                             ry = j.Swing1 - warm.Y - e1;
@@ -709,19 +733,37 @@ namespace RobotTwin.CoreSim.Sandbox
                                 cap, true));
                         }
 
-                        eT = Clamp(eT, K.X, tp, ref rx, j.Twist - warm.X);
+                        eT = Clamp(eT, K.X, tp, ref rx, j.Twist - warm.X, ref gx);
                     }
                     else
                     {
-                        eT = Clamp(eT, K.X, tp, ref rx, j.Twist - warm.X);
-                        if (!f.LockA) e1 = Clamp(e1, K.Y, mpA, ref ry, j.Swing1 - warm.Y);
-                        if (!f.LockB) e2 = Clamp(e2, K.Z, mpB, ref rz, j.Swing2 - warm.Z);
+                        eT = Clamp(eT, K.X, tp, ref rx, j.Twist - warm.X, ref gx);
+                        if (!f.LockA) e1 = Clamp(e1, K.Y, mpA, ref ry, j.Swing1 - warm.Y, ref gy);
+                        if (!f.LockB) e2 = Clamp(e2, K.Z, mpB, ref rz, j.Swing2 - warm.Z, ref gz);
                     }
                     if (moved)
                     {
                         f.Rest[i] = new Vec3(rx, ry, rz);
                         SetTarget(f, i);
                         f.Plastic = true;
+                    }
+
+                    f.Hardened[i] = new Vec3(gx, gy, gz);
+                    if (!j.Broken && (gy > 0 || gz > 0) && f.Material is { } fm)
+                    {
+                        // [d2-12] its outer fibre's strain: the section's curvature (its turn over the piece) times its half depth
+                        double b1 = j.Swing1 - warm.Y, b2 = j.Swing2 - warm.Z;
+                        double outer = f.Rod ? Math.Sqrt(b1 * b1 + b2 * b2) * f.RodOuter / f.Piece
+                            : (Math.Abs(b1) * f.SideB + Math.Abs(b2) * f.SideA) / (2 * f.Piece);
+                        if (outer >= fm.Elongation)
+                        {
+                            j.Broken = true;   // the pieces come apart there
+                            double at1 = (i + 0.5) * f.Piece, deg = Math.Sqrt(b1 * b1 + b2 * b2) * 180 / Math.PI;
+                            Scene.Report(new PhysicsEvent(Scene.Time, it.Object.Id, PhysicsEventKind.JointBroken, EventCodes.FlexSnapped,
+                                $"{it.Object.Name}: kökten {at1 * 1000:0} mm'de kırıldı: dış lifi %{outer * 100:0} uzadı ({fm.Name} %{fm.Elongation * 100:0} uzayınca kopar), {deg:0}° büküldü",
+                                Invariant($"{it.Object.Name}: snapped {at1 * 1000:0} mm from the root: its outer fibre stretched {outer * 100:0} % ({fm.Name} breaks at {fm.Elongation * 100:0} %), bent {deg:0}°"),
+                                outer, true));
+                        }
                     }
 
                     double at = (i + 0.5) * f.Piece;
