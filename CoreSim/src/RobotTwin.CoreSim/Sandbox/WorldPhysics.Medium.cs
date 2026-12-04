@@ -7,13 +7,14 @@ namespace RobotTwin.CoreSim.Sandbox
     {
         /// <summary>
         /// [d20-16] The fluid at a world point: a particle liquid where its particles are round the point (a tank, a glass),
-        /// otherwise the air. Every model that works in "whatever it is in" asks here (a propeller's disc today; open water
-        /// as a world region will answer here too).
+        /// [f-acik-su] open water under its surface (a pool, a lake, the sea: no particles, so no liquid item), otherwise the
+        /// air. Every model that works in "whatever it is in" asks here (a propeller's disc today).
         /// </summary>
         public (double Density, double Viscosity, LiquidItem? Liquid) MediumAt(Vec3 at, double reach = 0)
         {
             foreach (var it in _liquids)
                 if (it.Body.Surrounds(at, reach)) return (it.Body.RestDensity, it.Body.DynamicViscosity, it);
+            if (WaterAt(at) is { } open) return (open.Density, open.Viscosity, null);
             return (Scene.AirDensity, 1.81e-5, null);
         }
 
@@ -31,7 +32,7 @@ namespace RobotTwin.CoreSim.Sandbox
         /// </summary>
         private void WireMedium()
         {
-            Scene.LiquidDensityAt = (at, reach) => MediumAt(at, reach).Liquid is { } it ? it.Body.RestDensity : (double?)null;
+            Scene.LiquidDensityAt = (at, reach) => MediumAt(at, reach).Liquid is { } it ? it.Body.RestDensity : WaterAt(at) is { } open ? open.Density : (double?)null;   // [f-acik-su] a lake's too (nothing to push: it has no particles)
             Scene.PushLiquid = (at, radius, impulse) =>
             {
                 if (MediumAt(at, radius).Liquid is { } it) it.Body.Push(at, Math.Max(radius, 1.5 * it.Body.Spacing), impulse);
