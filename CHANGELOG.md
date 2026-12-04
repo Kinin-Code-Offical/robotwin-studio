@@ -126,6 +126,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Validation page:** the living hinge, the regioned model, time-step convergence, the long-rest leftovers and the rest of the stress-analysis table come from the tests (d21-1b); the swinging chain now opens 0.06 / 0.004 mm (it read 0.54 / 0.048).
 - **Validation page:** the cable table and thirty of the flexible bodies' rows come from the tests (d21-1b): the ruler, the rod and the tube, the cantilever plate and its warming, the cooling, push and drop checks, Brazier's tube, thermal growth, stress and buckling, the curved strip and panel, the bimetal. Corrected on the way: the held plate's stress against E at its temperature (−152 MPa), the strip's bow at the rise it really had; the Brazier row now compares the model's flattening (0.098) with Brazier's at the root (0.141).
 - **Validation page:** the last two mechanics rows (wind on a box, worlds with invalid values) come from the tests (d21-1b).
 - **Validation page:** fifteen more mechanics rows from the tests (d21-1b): the 1 / 10 / 100 g rows (slide, stopping distance, stack, pendulum, ruler), the restitution table, contact heat, the stack's and the ramp's heat, the pivoted wheel and the burnout, the wet glass ramp, stick-slip, the hundred identical runs and the 100-gear train; stale numbers corrected (the wet slide 68.32 mm, the stack drift 0.000 mm).

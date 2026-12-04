@@ -58,6 +58,14 @@ namespace RobotTwin.CoreSim.Tests.Analysis
             var frame = st.Frames.Last();
             _out.WriteLine($"{method}: the wall's weld holds {held.Z:F3} N up (bar and tip weigh {weight:F3} N), " +
                            $"root stress {frame.MaxVonMises / 1e6:F2} MPa, beam theory {sigma / 1e6:F2} MPa ({(frame.MaxVonMises / sigma - 1) * 100:+0.0;-0.0} %)");
+            ValidationRecord.Gather("fem.load-transfer", method == "tet" ? 0 : 1, 2, (Held: held.Z, W: weight, S: frame.MaxVonMises, Sig: sigma), r =>   // [d21-1b] T10, then the beam
+                ValidationRecord.Cells("fem.load-transfer",
+                    ValidationRecord.Text("{0} N / {1} MPa", "{0} N / {1} MPa", ValidationRecord.Num(r[0].W, "0.000"), ValidationRecord.Num(r[0].Sig / 1e6, "0.00")),
+                    ValidationRecord.Text("{0} N / {1}; {2} MPa", "{0} N / {1}; {2} MPa", ValidationRecord.Num(r[1].Held, "0.000"), ValidationRecord.Num(r[0].S / 1e6, "0.00"), ValidationRecord.Num(r[1].S / 1e6, "0.00")),
+                    ValidationRecord.Text("{0} / {1}; {2} MPa", "{0} / {1}; {2} MPa", ValidationRecord.Num(r[1].Held - r[1].W, "+0.000"), ValidationRecord.Num((r[0].S - r[0].Sig) / 1e6, "+0.00"),
+                        ValidationRecord.Num((r[1].S - r[1].Sig) / 1e6, "+0.00")),
+                    ValidationRecord.Text("{0} / {1} %; {2} %", "{0} / {1} %; {2} %", ValidationRecord.Num((r[1].Held / r[1].W - 1) * 100, "+0.0"), ValidationRecord.Num((r[0].S / r[0].Sig - 1) * 100, "+0.0"),
+                        ValidationRecord.Num((r[1].S / r[1].Sig - 1) * 100, "+0.0"))));
             Assert.InRange(held.Z / weight, 0.98, 1.02);
             Assert.InRange(frame.MaxVonMises / sigma, method == "beam" ? 0.98 : 0.9, method == "beam" ? 1.02 : 1.1);
         }

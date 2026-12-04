@@ -37,6 +37,9 @@ namespace RobotTwin.CoreSim.Tests.Analysis
             mesh.Nodes.Add(new Vec3(-1, -1, 1));
             mesh.Elements.Add(new[] { 0, 1, 2, 3 });
             var q = Show("regular", mesh);
+            ValidationRecord.Cells("fem.regular-tet", ValidationRecord.Cell.Of("1 / 1"),   // [d21-1b]
+                ValidationRecord.Text("{0} / {1}", "{0} / {1}", ValidationRecord.Num(q.WorstAspect, "0.000"), ValidationRecord.Num(q.WorstScaledJacobian, "0.000")),
+                new ValidationRecord.Cell(Math.Max(Math.Abs(q.WorstAspect - 1), Math.Abs(q.WorstScaledJacobian - 1)), "+0"), new ValidationRecord.Cell(0, "+0", "", true));
             Assert.Equal(1, q.WorstAspect, 9);
             Assert.Equal(1, q.WorstScaledJacobian, 9);
             mesh.Elements[0] = new[] { 0, 2, 1, 3 };   // the other way round: the same shape
@@ -55,6 +58,11 @@ namespace RobotTwin.CoreSim.Tests.Analysis
             var sphere = Show("sphere", TetMesh.FromSolid(Solid.Sphere(0.02), 0.003, 2));
             var plate = Solid.Box(new Vec3(0, 0, 0), new Vec3(0.025, 0.04, 0.001)).Minus(Solid.CylinderAt(Vec3.Zero, 0.005, 1));
             var holed = Show("holed plate", TetMesh.FromSolid(plate, 0.0008, 2));
+            ValidationRecord.Cells("fem.round-meshes", ValidationRecord.Cell.Of("0"),   // [d21-1b] wheel, sphere, holed plate
+                ValidationRecord.Text("{0} / {1} / {2}; {3} / {4} / {5}", "{0} / {1} / {2}; {3} / {4} / {5}",
+                    (w.Poor.ToString(), w.Poor.ToString()), (sphere.Poor.ToString(), sphere.Poor.ToString()), (holed.Poor.ToString(), holed.Poor.ToString()),
+                    ValidationRecord.Num(w.WorstScaledJacobian, "0.00"), ValidationRecord.Num(sphere.WorstScaledJacobian, "0.00"), ValidationRecord.Num(holed.WorstScaledJacobian, "0.00")),
+                ValidationRecord.Cell.Of("—"), ValidationRecord.Cell.Of("—"));
             foreach (var q in new[] { w, sphere, holed })
             {
                 Assert.True(q.WorstScaledJacobian > 0, "no element is inverted");

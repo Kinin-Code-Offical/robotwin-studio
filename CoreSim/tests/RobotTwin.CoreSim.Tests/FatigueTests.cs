@@ -16,6 +16,10 @@ namespace RobotTwin.CoreSim.Tests
         {
             var cycles = Fatigue.Rainflow(new double[] { -2, 1, -3, 5, -1, 3, -4, 4, -2 });
             var byRange = cycles.GroupBy(c => c.Range).ToDictionary(g => g.Key, g => g.Sum(c => c.Count));
+            bool same = byRange.Count == 5 && byRange.GetValueOrDefault(3) == 0.5 && byRange.GetValueOrDefault(4) == 1.5 && byRange.GetValueOrDefault(6) == 0.5
+                        && byRange.GetValueOrDefault(8) == 1.0 && byRange.GetValueOrDefault(9) == 0.5;   // [d21-1b]
+            ValidationRecord.Cells("fem.rainflow", ValidationRecord.Cell.Of("aralık 3/4/6/8/9: 0,5/1,5/0,5/1/0,5 döngü", "range 3/4/6/8/9: 0.5/1.5/0.5/1/0.5 cycles"),
+                same ? ValidationRecord.Cell.Of("aynı", "the same") : ValidationRecord.Cell.Of("farklı", "different"), ValidationRecord.Cell.Of(same ? "0" : "—"), ValidationRecord.Cell.Of(same ? "0" : "—"));
             Assert.Equal(0.5, byRange[3]);
             Assert.Equal(1.5, byRange[4]);
             Assert.Equal(0.5, byRange[6]);

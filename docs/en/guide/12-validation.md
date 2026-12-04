@@ -242,21 +242,21 @@ What the step leaves grows as the motion gets quicker for its size: a pendulum's
 | <!--v:fem.tension-stretch-->Same, the end's stretch F·L/(E·A) | 5.0000 µm | 4.9979 µm | −0.0021 µm | −0.04 % | −3 / +1 % |
 | <!--v:fem.cantilever-root-->Cantilever root stress | 60.00 MPa | 60.06 MPa | +0.06 MPa | +0.11 % | ±5 % |
 | <!--v:fem.cantilever-quarter-->Cantilever σxx at L/4 | 45.00 MPa | 45.06 MPa | +0.06 MPa | +0.14 % | ±5 % |
-| Beam element tip deflection and root stress | 0.2000 mm / 60 MPa | same | — | 0 % | ±0.01 % / ±0.1 % |
-| Plate with a hole, stress concentration Kt (Peterson, finite width), 0.8 / 0.83 / 1.2 mm cells | 3.133 | 3.122 / 3.054 / 3.069 | −0.011 / −0.079 / −0.064 | −0.4 / −2.5 / −2.0 % (a uniform grid: −6.0 / −13.3 / −6.9 %) | ±3 % |
-| Mesh quality, a regular tetrahedron: aspect ratio / scaled Jacobian | 1 / 1 | 1.000 / 1.000 | 0 | 0 % | ±10⁻⁹ |
-| Meshes of round and holed parts (65 × 26 mm wheel, Ø40 mm sphere, holed plate): badly shaped elements; lowest scaled Jacobian | 0 | 0 / 0 / 0; 0.10 / 0.10 / 0.10 | — | — | 0 elements; > 0 (before the fix 42 / 171 / 0 elements, lowest 0.05) |
+| <!--v:fem.beam-element-->Beam element tip deflection and root stress | 0.2000 mm / 60 MPa | same | — | 0 % | ±0.01 % / ±0.1 % |
+| <!--v:fem.kt-->Plate with a hole, stress concentration Kt (Peterson, finite width), 0.8 / 0.83 / 1.2 mm cells | 3.133 | 3.122 / 3.054 / 3.069 | −0.012 / −0.080 / −0.064 | −0.4 / −2.5 / −2.0 % | ±3 % |
+| <!--v:fem.regular-tet-->Mesh quality, a regular tetrahedron: aspect ratio / scaled Jacobian | 1 / 1 | 1.000 / 1.000 | 0 | ≈0 % | ±10⁻⁹ |
+| <!--v:fem.round-meshes-->Meshes of round and holed parts (65 × 26 mm wheel, Ø40 mm sphere, holed plate): badly shaped elements; lowest scaled Jacobian | 0 | 0 / 0 / 0; 0.10 / 0.10 / 0.10 | — | — | 0 elements; > 0 (before the fix 42 / 171 / 0 elements, lowest 0.05) |
 | <!--v:fem.relief-->Freely accelerating bar (inertia relief), mid stress | 250.00 kPa | 250.00 kPa | 0 kPa | ≈0 % | ±10 % |
 | <!--v:fem.part-reference-->The part editor's static analysis: cantilever tip deflection (fixture and force picked on faces, 2.5 mm elements; the analysis's reference solution) | 0.2015 mm | 0.1995 mm | −0.0021 mm | −1.0 % | ±5 % |
 | <!--v:fem.modal-1-->Natural frequency: 200 × 10 × 10 mm steel cantilever, 1st bending (Euler–Bernoulli, βL = 1.8751) | 203.8 Hz | 204.1 Hz | +0.3 Hz | +0.14 % | ±2 % |
 | <!--v:fem.modal-2-->Same cantilever, 2nd bending (βL = 4.6941; shear and rotary inertia lower it) | 1277.5 Hz | 1264.8 Hz | −12.7 Hz | −1.0 % | −4 / +2 % |
 | <!--v:fem.modal-free-->Same bar free-free, 1st bending (βL = 4.7300; six rigid modes set apart) | 1297.1 Hz | 1285.8 Hz | −11.3 Hz | −0.9 % | −3 / +2 % |
-| Dynamic analysis: a mode's oscillator stepped for a load straight between steps (suddenly applied at ζ = 0 / 5 / 30 %, a ramp), seven steps a period: worst error | 0 | 10⁻¹⁴ of p/k | — | — | 10⁻⁹ |
-| The 200 × 10 × 10 mm cantilever swung at its tip (ζ = 2 %): at f1/1000; at its peak; the half-power band | the static deflection; 0.9707/(2ζ) = 24.27 × static at f1; 2ζ = 0.040 | 1.0000 ×; 24.27 × at 204.07 Hz (f1 204.12); 0.0403 | — | 0.00 / 0.0 / +0.8 % | ±0.1 / ±3 / ±5 % |
-| The same cantilever, its tip load put on all at once: undamped peak; damped (ζ = 5 %) after 25 periods | 2 × static; static | 1.982 ×; 0.9996 × | — | −0.9 %; −0.04 % | 1.95–2.02; ±0.5 % |
-| Fatigue: rainflow counting, the ASTM E1049-85 example history (−2, 1, −3, 5, −1, 3, −4, 4, −2) | range 3/4/6/8/9: 0.5/1.5/0.5/1/0.5 cycles | the same | 0 | 0 | exact match |
+| <!--v:fem.oscillator-->Dynamic analysis: a mode's oscillator stepped for a load straight between steps (suddenly applied at ζ = 0 / 5 / 30 %, a ramp), seven steps a period: worst error | 0 | 1·10⁻¹⁴ of p/k | — | — | 10⁻⁹ |
+| <!--v:fem.frf-->The 200 × 10 × 10 mm cantilever swung at its tip (ζ = 2 %): at f1/1000; at its peak; the half-power band | the static deflection; 0.9707/(2ζ) = 24.27 × static at f1; 2ζ = 0.040 | 1.0000 ×; 24.27 × at 204.07 Hz (f1 204.12); 0.0403 | — | 0.00 / 0 / +0.7 % | ±0.1 / ±3 / ±5 % |
+| <!--v:fem.sudden-load-->The same cantilever, its tip load put on all at once: undamped peak; damped (ζ = 5 %) after 25 periods | 2 × static; static | 1.982 ×; 0.9996 × | — | −0.9 %; −0.04 % | 1.95–2.02; ±0.5 % |
+| <!--v:fem.rainflow-->Fatigue: rainflow counting, the ASTM E1049-85 example history (−2, 1, −3, 5, −1, 3, −4, 4, −2) | range 3/4/6/8/9: 0.5/1.5/0.5/1/0.5 cycles | the same | 0 | 0 | exact match |
 | <!--v:fem.pressure-->The same study, cantilever under a uniform pressure (10 kPa, aluminium) | 21.74 µm | 21.84 µm | +0.10 µm | +0.5 % | −10 / +20 % |
-| A 200 × 20 × 5 mm steel cantilever welded to a wall, 0.5 kg welded to its tip, solved from the weld's force and moment the render recorded from the physics: what the weld holds / the root's stress (T10; beam) | 6.445 N / 14.21 MPa | 6.445 N / 14.13; 14.21 MPa | 0 / −0.08; 0 MPa | 0 / −0.6 %; 0 % | ±2 % / ±10 %; ±2 % |
+| <!--v:fem.load-transfer-->A 200 × 20 × 5 mm steel cantilever welded to a wall, 0.5 kg welded to its tip, solved from the weld's force and moment the render recorded from the physics: what the weld holds / the root's stress (T10; beam) | 6.445 N / 14.21 MPa | 6.445 N / 14.13; 14.21 MPa | 0 / −0.08; 0 MPa | 0 / −0.6 %; 0 % | ±2 % / ±10 %; ±2 % |
 
 **Test, source, conditions and validity:** `FemValidationTests`, `PartStudyTests`, `GridConvergenceTests`, `DynamicAnalysisTests`. References: beam theory (Euler–Bernoulli and Timoshenko), F/A and F·L/(E·A), Peterson's stress-concentration charts for a plate with a hole of finite width, the inertial balance of an accelerating bar. Conditions: material, size and load in the rows; quadratic T10 elements. Validity: linear elastic material and small displacements; beyond yield and buckling lie outside this table.
 

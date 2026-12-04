@@ -40,7 +40,14 @@ namespace RobotTwin.CoreSim.Tests
 
             _out.WriteLine($"ζ {zeta}: suddenly applied load, worst error {worst:E2} of p/k");
             Assert.True(worst < 1e-9);
-            if (zeta > 0) return;
+            double sudden = worst;   // [d21-1b] the worst of the three dampings and the ramp
+            static void Write(double[] r) => ValidationRecord.Cells("fem.oscillator", ValidationRecord.Cell.Of("0"),
+                ValidationRecord.Text("p/k'nın {0} katı", "{0} of p/k", ValidationRecord.Sci(r.Max())), ValidationRecord.Cell.Of("—"), ValidationRecord.Cell.Of("—"));
+            if (zeta > 0)
+            {
+                ValidationRecord.Gather("fem.oscillator", zeta, 3, worst, Write);
+                return;
+            }
             q = qd = 0;
             worst = 0;
             for (int s = 1; s <= 70; s++)
@@ -51,6 +58,7 @@ namespace RobotTwin.CoreSim.Tests
             }
 
             _out.WriteLine($"ramp, worst error {worst:E2} of t/k");
+            ValidationRecord.Gather("fem.oscillator", 0, 3, Math.Max(sudden, worst), Write);
             Assert.True(worst < 1e-9);
         }
 
@@ -92,6 +100,14 @@ namespace RobotTwin.CoreSim.Tests
             while (hi < sweep.Length - 1 && frf.Amplitude(hi, 0) > half) hi++;
             double band = (sweep[hi] - sweep[lo]) / sweep[at];
             _out.WriteLine($"f1 {f1:F2} Hz; static {still * 1e6:F4} µm, at f1/1000 {slow * 1e6:F4} µm; peak {peak * 1e6:F2} µm at {sweep[at]:F2} Hz ({peak / still:F2} × static; one mode 0.9707/2ζ = {0.9707 / (2 * zeta):F2}); half-power band {band:F4} (2ζ = {2 * zeta})");
+            ValidationRecord.Cells("fem.frf",   // [d21-1b]
+                ValidationRecord.Text("statik sehim; f1'de 0,9707/(2ζ) = {0} × statik; 2ζ = {1}", "the static deflection; 0.9707/(2ζ) = {0} × static at f1; 2ζ = {1}",
+                    ValidationRecord.Num(0.9707 / (2 * zeta), "0.00"), ValidationRecord.Num(2 * zeta, "0.000")),
+                ValidationRecord.Text("{0} ×; {1} Hz'de {2} × (f1 {3}); {4}", "{0} ×; {2} × at {1} Hz (f1 {3}); {4}", ValidationRecord.Num(slow / still, "0.0000"),
+                    ValidationRecord.Num(sweep[at], "0.00"), ValidationRecord.Num(peak / still, "0.00"), ValidationRecord.Num(f1, "0.00"), ValidationRecord.Num(band, "0.0000")),
+                ValidationRecord.Cell.Of("—"),
+                ValidationRecord.Text("{0} / {1} / {2} %", "{0} / {1} / {2} %", ValidationRecord.Num((slow / still - 1) * 100, "0.00"),
+                    ValidationRecord.Num((peak / still / (0.9707 / (2 * zeta)) - 1) * 100, "+0.0"), ValidationRecord.Num((band / (2 * zeta) - 1) * 100, "+0.0")));
             Assert.InRange(slow / still, 0.999, 1.001);
             Assert.InRange(sweep[at] / f1, 0.998, 1.002);
             Assert.InRange(peak / still / (0.9707 / (2 * zeta)), 0.97, 1.03);
@@ -112,6 +128,9 @@ namespace RobotTwin.CoreSim.Tests
             var damped = model.Transient(modes, f, _ => 1, 25 / f1, 0.02 / f1, 0.05, new[] { tip }, stat);
             double end = Math.Abs(damped.Displacement[damped.Steps - 1, 0]);
             _out.WriteLine($"undamped: peak {top * 1e6:F4} µm at {when * 1e3:F3} ms ({top / still:F4} × static {still * 1e6:F4} µm; {when * f1:F3} periods); damped, after 25 periods {end / still:F4} × static");
+            ValidationRecord.Cells("fem.sudden-load", ValidationRecord.Cell.Of("2 × statik; statik", "2 × static; static"),   // [d21-1b]
+                ValidationRecord.Text("{0} ×; {1} ×", "{0} ×; {1} ×", ValidationRecord.Num(top / still, "0.000"), ValidationRecord.Num(end / still, "0.0000")), ValidationRecord.Cell.Of("—"),
+                ValidationRecord.Text("{0} %; {1} %", "{0} %; {1} %", ValidationRecord.Num((top / still / 2 - 1) * 100, "+0.0"), ValidationRecord.Num((end / still - 1) * 100, "+0.00")));
             Assert.InRange(top / still, 1.95, 2.02);
             Assert.InRange(when * f1 - Math.Floor(when * f1), 0.45, 0.55);   // half-way through a period (each one peaks alike)
             Assert.InRange(end / still, 0.995, 1.005);

@@ -242,21 +242,21 @@ Adımın bıraktığı hata, hareket boyuna göre hızlandıkça büyür: sarkac
 | <!--v:fem.tension-stretch-->Aynı, uç uzaması F·L/(E·A) | 5,0000 µm | 4,9979 µm | −0,0021 µm | −0,04 % | −3 / +1 % |
 | <!--v:fem.cantilever-root-->Konsol kök gerilmesi | 60,00 MPa | 60,06 MPa | +0,06 MPa | +0,11 % | ±5 % |
 | <!--v:fem.cantilever-quarter-->Konsolda σxx (L/4) | 45,00 MPa | 45,06 MPa | +0,06 MPa | +0,14 % | ±5 % |
-| Kiriş elemanı uç sehimi ve kök gerilmesi | 0,2000 mm / 60 MPa | aynı | — | 0 % | ±0,01 % / ±0,1 % |
-| Delikli plaka gerilme yığılması Kt (Peterson, sonlu genişlik), 0,8 / 0,83 / 1,2 mm hücre | 3,133 | 3,122 / 3,054 / 3,069 | −0,011 / −0,079 / −0,064 | −0,4 / −2,5 / −2,0 % (düzgün ızgarada −6,0 / −13,3 / −6,9 %) | ±%3 |
-| Ağ kalitesi, düzgün dörtyüzlü: en-boy oranı / ölçekli Jacobian | 1 / 1 | 1,000 / 1,000 | 0 | 0 % | ±10⁻⁹ |
-| Yuvarlak ve delikli parçaların ağı (65 × 26 mm tekerlek, Ø40 mm küre, delikli plaka): kötü biçimli eleman; en düşük ölçekli Jacobian | 0 | 0 / 0 / 0; 0,10 / 0,10 / 0,10 | — | — | 0 eleman; > 0 (düzeltmeden önce 42 / 171 / 0 eleman, en düşük 0,05) |
+| <!--v:fem.beam-element-->Kiriş elemanı uç sehimi ve kök gerilmesi | 0,2000 mm / 60 MPa | aynı | — | 0 % | ±0,01 % / ±0,1 % |
+| <!--v:fem.kt-->Delikli plaka gerilme yığılması Kt (Peterson, sonlu genişlik), 0,8 / 0,83 / 1,2 mm hücre | 3,133 | 3,122 / 3,054 / 3,069 | −0,012 / −0,080 / −0,064 | −0,4 / −2,5 / −2,0 % | ±%3 |
+| <!--v:fem.regular-tet-->Ağ kalitesi, düzgün dörtyüzlü: en-boy oranı / ölçekli Jacobian | 1 / 1 | 1,000 / 1,000 | 0 | ≈0 % | ±10⁻⁹ |
+| <!--v:fem.round-meshes-->Yuvarlak ve delikli parçaların ağı (65 × 26 mm tekerlek, Ø40 mm küre, delikli plaka): kötü biçimli eleman; en düşük ölçekli Jacobian | 0 | 0 / 0 / 0; 0,10 / 0,10 / 0,10 | — | — | 0 eleman; > 0 (düzeltmeden önce 42 / 171 / 0 eleman, en düşük 0,05) |
 | <!--v:fem.relief-->Serbest ivmelenen çubuk (atalet dengesi), orta gerilme | 250,00 kPa | 250,00 kPa | 0 kPa | ≈0 % | ±10 % |
 | <!--v:fem.part-reference-->Parça düzenleyicinin statik analizi: konsol uç sehimi (yüz seçimiyle sabitleme ve kuvvet, 2,5 mm eleman; analizin referans çözümü) | 0,2015 mm | 0,1995 mm | −0,0021 mm | −1,0 % | ±5 % |
 | <!--v:fem.modal-1-->Doğal frekans: 200 × 10 × 10 mm çelik konsol, 1. eğilme (Euler–Bernoulli, βL = 1,8751) | 203,8 Hz | 204,1 Hz | +0,3 Hz | +0,14 % | ±2 % |
 | <!--v:fem.modal-2-->Aynı konsol, 2. eğilme (βL = 4,6941; kayma ve dönme ataleti düşürür) | 1277,5 Hz | 1264,8 Hz | −12,7 Hz | −1,0 % | −4 / +2 % |
 | <!--v:fem.modal-free-->Aynı çubuk serbest-serbest, 1. eğilme (βL = 4,7300; altı rijit kip ayrıldı) | 1297,1 Hz | 1285,8 Hz | −11,3 Hz | −0,9 % | −3 / +2 % |
-| Dinamik analiz: adımlar arasında doğrusal yükle adımlanan bir kipin osilatörü (ani yük ζ = 0 / 5 / 30 %, rampa), periyotta yedi adım: en büyük hata | 0 | p/k'nın 10⁻¹⁴'ü | — | — | 10⁻⁹ |
-| 200 × 10 × 10 mm konsol ucundan sallanıyor (ζ = %2): f1/1000'de; tepede; yarım güç bandı | statik sehim; f1'de 0,9707/(2ζ) = 24,27 × statik; 2ζ = 0,040 | 1,0000 ×; 204,07 Hz'de 24,27 × (f1 204,12); 0,0403 | — | 0,00 / 0,0 / +0,8 % | ±0,1 / ±3 / ±5 % |
-| Aynı konsolun uç yükü bir anda konuyor: sönümsüz tepe; sönümlü (ζ = %5) 25 periyot sonra | 2 × statik; statik | 1,982 ×; 0,9996 × | — | −0,9 %; −0,04 % | 1,95–2,02; ±0,5 % |
-| Yorulma: rainflow sayımı, ASTM E1049-85 örnek geçmişi (−2, 1, −3, 5, −1, 3, −4, 4, −2) | aralık 3/4/6/8/9: 0,5/1,5/0,5/1/0,5 döngü | aynı | 0 | 0 | tam eşleşme |
+| <!--v:fem.oscillator-->Dinamik analiz: adımlar arasında doğrusal yükle adımlanan bir kipin osilatörü (ani yük ζ = 0 / 5 / 30 %, rampa), periyotta yedi adım: en büyük hata | 0 | p/k'nın 1·10⁻¹⁴ katı | — | — | 10⁻⁹ |
+| <!--v:fem.frf-->200 × 10 × 10 mm konsol ucundan sallanıyor (ζ = %2): f1/1000'de; tepede; yarım güç bandı | statik sehim; f1'de 0,9707/(2ζ) = 24,27 × statik; 2ζ = 0,040 | 1,0000 ×; 204,07 Hz'de 24,27 × (f1 204,12); 0,0403 | — | 0,00 / 0 / +0,7 % | ±0,1 / ±3 / ±5 % |
+| <!--v:fem.sudden-load-->Aynı konsolun uç yükü bir anda konuyor: sönümsüz tepe; sönümlü (ζ = %5) 25 periyot sonra | 2 × statik; statik | 1,982 ×; 0,9996 × | — | −0,9 %; −0,04 % | 1,95–2,02; ±0,5 % |
+| <!--v:fem.rainflow-->Yorulma: rainflow sayımı, ASTM E1049-85 örnek geçmişi (−2, 1, −3, 5, −1, 3, −4, 4, −2) | aralık 3/4/6/8/9: 0,5/1,5/0,5/1/0,5 döngü | aynı | 0 | 0 | tam eşleşme |
 | <!--v:fem.pressure-->Aynı çalışmada düzgün basınçlı konsol (10 kPa, alüminyum) | 21,74 µm | 21,84 µm | +0,10 µm | +0,5 % | −10 / +20 % |
-| Duvara kaynaklı 200 × 20 × 5 mm çelik konsol, ucunda kaynaklı 0,5 kg; render'ın fizikten kaydettiği kaynak kuvveti ve momentiyle: kaynağın taşıdığı / kökteki gerilme (T10; kiriş) | 6,445 N / 14,21 MPa | 6,445 N / 14,13; 14,21 MPa | 0 / −0,08; 0 MPa | 0 / −0,6 %; 0 % | ±2 % / ±10 %; ±2 % |
+| <!--v:fem.load-transfer-->Duvara kaynaklı 200 × 20 × 5 mm çelik konsol, ucunda kaynaklı 0,5 kg; render'ın fizikten kaydettiği kaynak kuvveti ve momentiyle: kaynağın taşıdığı / kökteki gerilme (T10; kiriş) | 6,445 N / 14,21 MPa | 6,445 N / 14,13; 14,21 MPa | 0 / −0,08; 0 MPa | 0 / −0,6 %; 0 % | ±2 % / ±10 %; ±2 % |
 
 **Test, kaynak, koşullar ve geçerlilik:** `FemValidationTests`, `PartStudyTests`, `GridConvergenceTests`, `DynamicAnalysisTests`. Referanslar: kiriş teorisi (Euler–Bernoulli ve Timoshenko), F/A ve F·L/(E·A), sonlu genişlikte delikli plaka için Peterson'un gerilme yığılması tabloları, ivmelenen çubukta atalet dengesi. Koşullar: malzeme, boyut ve yük satırlarda; ikinci derece T10 elemanlar. Geçerlilik: doğrusal elastik malzeme ve küçük yer değiştirme; akmanın ötesi ve burkulma bu tablonun dışında.
 

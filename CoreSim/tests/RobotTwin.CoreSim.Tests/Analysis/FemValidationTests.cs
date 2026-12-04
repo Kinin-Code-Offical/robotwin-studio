@@ -146,6 +146,9 @@ namespace RobotTwin.CoreSim.Tests.Analysis
             _out.WriteLine($"{mesh.Nodes.Count} nodes, {mesh.Elements.Count} T10 ({h * 1000:F3} mm, {mesh.MinElementSize * 1000:F3} mm at the hole), unsnapped {mesh.UnsnappedNodes}, {sol.Solver}");
             _out.WriteLine($"Kt (gross) FEM {kt:F3}; Peterson finite-width {peterson:F3} ({(kt / peterson - 1) * 100:+0.0;-0.0} %); infinite plate (Kirsch) 3.000");
             Assert.True(mesh.MinElementSize < 0.4 * h, "cut finer around the hole");
+            ValidationRecord.Gather("fem.kt", h, 3, kt, r =>   // [d21-1b] 0.8, 0.834, 1.2 mm cells
+                ValidationRecord.Cells("fem.kt", new ValidationRecord.Cell(peterson, "0.000"), ValidationRecord.Nums("0.000", "", " / ", r),
+                    ValidationRecord.Nums("+0.000", "", " / ", r.Select(x => x - peterson).ToArray()), ValidationRecord.Nums("+0.0", "%", " / ", r.Select(x => (x / peterson - 1) * 100).ToArray())));
             Assert.InRange(kt / peterson, 0.97, 1.03);
         }
 
@@ -164,6 +167,11 @@ namespace RobotTwin.CoreSim.Tests.Analysis
             double root = sol.VonMises[0];
             double rootTheory = p * l * (h / 2) / inertia;
             _out.WriteLine($"beam tip {w * 1e3:F6} mm vs {eb * 1e3:F6} mm; root σ {root / 1e6:F3} MPa vs {rootTheory / 1e6:F3} MPa");
+            double worstRel = Math.Max(Math.Abs(w / eb - 1), Math.Abs(root / rootTheory - 1));   // [d21-1b]
+            ValidationRecord.Cells("fem.beam-element", ValidationRecord.Text("{0} mm / {1} MPa", "{0} mm / {1} MPa", ValidationRecord.Num(eb * 1e3, "0.0000"), ValidationRecord.Num(rootTheory / 1e6, "0")),
+                worstRel < 1e-4 ? ValidationRecord.Cell.Of("aynı", "same")
+                    : ValidationRecord.Text("{0} mm / {1} MPa", "{0} mm / {1} MPa", ValidationRecord.Num(w * 1e3, "0.0000"), ValidationRecord.Num(root / 1e6, "0.00")),
+                ValidationRecord.Cell.Of("—"), new ValidationRecord.Cell(worstRel * 100, "0", "", true));
             Assert.InRange(w / eb, 0.9999, 1.0001);
             Assert.InRange(root / rootTheory, 0.999, 1.001);
 
