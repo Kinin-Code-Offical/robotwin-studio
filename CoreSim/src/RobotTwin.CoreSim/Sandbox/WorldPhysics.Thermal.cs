@@ -205,6 +205,8 @@ namespace RobotTwin.CoreSim.Sandbox
                 // and shape ask for one (a plastic part, a long thin metal one); a small or well-conducting part stays one
                 if (node.Devices.Count == 0 && solids.Count == 1 && it.Flex == null && it.Walls == null && it.Pieces == null)
                     node.Field = BuildHeatField(it.Body, mat, node.Capacity, node.Area);
+                else if (node.Devices.Count == 0 && it.Flex is { Count: > 1 } && it.FlexLengths?.Length == it.Flex.Count && it.Walls == null && it.Pieces == null)
+                    node.Field = BuildFlexHeatField(it, mat, node.Capacity, node.Area);   // [e-render-fizik] a flexible beam: a cell per piece
                 if (node.Field != null)
                     for (int c = 0; c < node.Field.Count; c++) node.Field.T[c] = node.Field.T0[c] = node.T;
             }

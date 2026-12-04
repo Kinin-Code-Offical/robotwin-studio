@@ -284,7 +284,9 @@ What the step leaves grows as the motion gets quicker for its size: a pendulum's
 | A 150 × 3 × 3 mm aluminium rod held at one end in a 100 °C steel block, still 20 °C air, settled: its nine cells' share of the base's rise against the fin's profile cosh(m(Lc − x))/cosh(m(Lc − x₀)), m = √(h·P/(k·A)) = 9.43 1/m, Lc = L + A/P | 1.000 … 0.491 | 1.000 … 0.492 | at most 0.001 | — | ±0.02 |
 | An 8520 motor on a thrust stand with a 55 mm prop (1.49 A, 3.03 W copper loss), 90 s: the winding over the can against the copper loss × the winding's share of `rth` (10 K/W); winding settled at 100.2 °C | 30.3 K | 30.0 K | −0.3 K | −1 % | ±20 % |
 
-**Test, source, conditions and validity:** `ThermalValidationTests`, `SharedPhysicsTests`, `ThermalWorldTests`, `DeviceHeatTests`, `HeatFieldTests`. References: the Fourier-series solution of 1D transient conduction, the energy balance of a heated plate, the fin equation (with tip convection, corrected length). Validity: the range of validity in [Heat](../physics/03-heat.md).
+**The temperature inside a flexible body:** each piece of a flexible beam is a cell (its section from its own mass). A 150 × 10 × 0.3 mm aluminium strip clamped at one end to a steel block kept at 100 °C, in still 20 °C air: its 9 pieces' rises fit the fin solution cosh(m(Lc − x))/cosh(m·Lc) within 0.038 of the root's rise (±0.05). Inside a circuit part or a motor are its own inner nodes: element and body; winding, core and can.
+
+**Test, source, conditions and validity:** `ThermalValidationTests`, `SharedPhysicsTests`, `ThermalWorldTests`, `DeviceHeatTests`, `HeatFieldTests`, `FlexHeatFieldTests`. References: the Fourier-series solution of 1D transient conduction, the energy balance of a heated plate, the fin equation (with tip convection, corrected length). Validity: the range of validity in [Heat](../physics/03-heat.md).
 
 ## 4. Aerodynamics and flight
 
@@ -367,6 +369,7 @@ Most of the sphere's remaining deviation comes from the finite domain: at low Re
 | --- | --- | --- | --- | --- | --- |
 | 40 × 30 × 20 mm block falling for 0.2 s, force of the air on it (½ρv²·Cd·A, Cd 1.05) | 2.91 mN | 2.55 mN | −0.36 mN | −12 % | ±40 % |
 | Part resting on the floor in a world without wind: air flow | none | none | — | — | no flow frame at all |
+| 55 mm propeller, its disc 61 mm (≈1.1 diameters) over the floor: the speed through the disc, actuator-disc theory's v_i (its slipstream strikes the floor and is drawn back toward the disc) | 6.08 m/s | 6.87 m/s | +0.79 m/s | +13 % | −50 / +60 %, stable |
 
 While the block falls, the cell is 3.3 mm and the flow is still developing (the body accelerates). The previous release blew a 2 m/s "test speed" at an assembly standing still; now the air comes only from the wind and from the parts' own motion.
 

@@ -149,6 +149,54 @@ namespace RobotTwin.CoreSim.Tests.Analysis
         }
 
         /// <summary>
+        /// [e-render-fizik] A propeller near the ground: the 8520 with its 55 mm prop on a stand that puts its disc about a
+        /// diameter above the floor. Its slipstream strikes the floor, spreads and is drawn back toward the disc; the air
+        /// stays stable (no run-away cell), the slipstream turns along the floor, and through the disc the air still runs
+        /// at about the induced speed.
+        /// </summary>
+        [Fact]
+        public void APropellerNearTheGroundKeepsItsAirStable()
+        {
+            var lib = RobotTwin.CoreSim.Design.PartLibrary.Default;
+            var w = new WorldDocument();
+            var bat = w.AddComponent(lib, "bat-1s-lipo-300", new WorldPose { X = -0.12 });
+            bat.IsStatic = true;
+            var stand = w.AddBody("box", 0.03, 0.03, 0.04, new WorldPose(), "AHŞAP");
+            stand.IsStatic = true;
+            var motor = w.AddComponent(lib, "motor-8520", new WorldPose { Z = 0.04 });
+            w.Joints.Add(new WorldJoint { Id = "J1", ObjectA = motor.Id, ObjectB = stand.Id });
+            var g = new RobotTwin.CoreSim.Automation.ApproximateGeometry(w, lib).GeometryOf(motor);
+            var prop = ReadyParts.Add(w, "prop-55-ccw", new WorldPose());
+            ReadyParts.AttachToPort(w, prop, motor, "shaft", g.PortPivot, g.PortAxis);
+            w.Connect(new CableEnd { ObjectId = bat.Id, Pin = "+" }, new CableEnd { ObjectId = motor.Id, Pin = "A" }, 24);
+            w.Connect(new CableEnd { ObjectId = bat.Id, Pin = "-" }, new CableEnd { ObjectId = motor.Id, Pin = "B" }, 24);
+            var s = new AnalysisSettings
+            {
+                Preset = AnalysisPreset.Custom, Duration = 0.6, OutputRate = 200, Accuracy = AccuracyPreset.Fast, Firmware = false,
+                Aero = true, Aero3D = true, AeroResolution = 24
+            };
+            var r = AnalysisRun.Run(w, s);
+            foreach (var l in r.Log.Where(l => l.StartsWith("Hava"))) _out.WriteLine(l);
+            Assert.DoesNotContain(r.Log, l => l.Contains("kararsız"));
+            Assert.NotEmpty(r.AeroFrames);
+            var last = r.AeroFrames[^1];
+            int k = r.Channels.Count - 1;
+            double thrust = Math.Abs(r.Channels.Find("prop/" + prop.Id + "/thrust")![k]);
+            var hub = new Vec3(r.Channels.Find("pose/" + prop.Id + "/px")![k], r.Channels.Find("pose/" + prop.Id + "/py")![k], r.Channels.Find("pose/" + prop.Id + "/pz")![k]);
+            double dia = 0.055, area = Math.PI * dia * dia / 4, vi = Math.Sqrt(thrust / (2 * 1.2 * area));
+            var field = AirField.Of(last)!;
+            double Speed(Vec3 at) => field.TrySample(at, out var u, out _, out double air) && air > 0.5 ? u.Length : 0;
+            var ring = new[] { new Vec3(1, 0, 0), new Vec3(-1, 0, 0), new Vec3(0, 1, 0), new Vec3(0, -1, 0) }.Select(d => Speed(hub + d * (dia / 4))).ToArray();
+            double through = ring.Average();
+            // along the floor a diameter out from under the disc, a few millimetres up: the slipstream turned outward
+            double floor = new[] { new Vec3(1, 0, 0), new Vec3(-1, 0, 0), new Vec3(0, 1, 0), new Vec3(0, -1, 0) }.Select(d => Speed(new Vec3(hub.X, hub.Y, 0.006) + d * dia)).Average();
+            _out.WriteLine($"disc {hub.Z * 1000:F0} mm over the floor, thrust {thrust * 1000:F0} mN: v_i {vi:F2} m/s; through the disc {through:F2} m/s; along the floor a diameter out {floor:F2} m/s; {r.AeroFrames.Count} frames, cell {last.Dx * 1000:F1} mm");
+            Assert.True(last.Time > 0.5, "the air ran to the end");
+            Assert.InRange(through, 0.5 * vi, 1.6 * vi);
+            Assert.True(floor > 0.2 * vi, "the slipstream does not spread along the floor");
+        }
+
+        /// <summary>
         /// A faster fall stays stable: the 40 mm block falling 1.2 m in 0.5 s, to 4.9 m/s, in either box, its drag the box's
         /// ½ρv²·Cd·A within a fifth (16.6 mN fixed, 19.9 followed, 18.2 by the formula). It overflowed at 0.2 s in both while
         /// the box's faces fed their own inflow back.

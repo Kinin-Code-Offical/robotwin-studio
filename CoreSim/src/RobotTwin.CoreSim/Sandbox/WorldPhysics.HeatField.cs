@@ -299,9 +299,98 @@ namespace RobotTwin.CoreSim.Sandbox
             return f;
         }
 
+        /// <summary>
+        /// [e-render-fizik] A flexible beam's field: a cell per piece, in order from its −axis end, each with its share of the
+        /// capacity and of the surface by its length, neighbours conducting k·A/d through their common section (A its
+        /// volume over its length, d between their middles); null when its fin decays over less than a cell (a short or
+        /// well-conducting beam stays one temperature). Its grid lies along the beam's axis in its first piece's frame, unbent.
+        /// </summary>
+        private static HeatField? BuildFlexHeatField(Item it, StructuralMaterial mat, double capacity, double area)
+        {
+            var pieces = it.Flex!;
+            var lengths = it.FlexLengths!;
+            int n = pieces.Count, axis = Math.Max(0, Math.Min(2, it.FlexAxis));
+            double k = mat.Conductivity, total = lengths.Sum();
+            if (!(k > 0) || !(capacity > 0) || !(total > 0)) return null;
+            // its section from its own mass (a strip thinner than the millimetre a body is kept to conducts as thin as it is),
+            // else from its pieces' solids
+            double volume = 0;
+            foreach (var b in pieces) volume += Math.Max(0, b.Shape.Volume);
+            double mass = mat.SpecificHeat > 0 ? capacity / mat.SpecificHeat : 0;
+            double section = mass > 0 && mat.Density > 0 ? mass / mat.Density / total : volume > 0 ? volume / total : 0;
+            if (!(section > 0)) return null;
+            double perimeter = area > 0 ? area / total : 4 * Math.Sqrt(section);
+            double decay = Math.Sqrt(HeatFieldH * perimeter / (k * section)) * total;
+            if (decay < HeatFieldStep) return null;   // the whole beam is one temperature within a cell's worth of decay
+
+            var root = pieces[0];
+            var places = new int[n];
+            for (int c = 0; c < n; c++) places[c] = c;
+            var half = root.Shape.Kind == ShapeKind.Box ? root.Shape.HalfExtents : new Vec3(root.Shape.BoundingRadius, root.Shape.BoundingRadius, root.Shape.BoundingRadius);
+            double Along(Vec3 v) => axis == 0 ? v.X : axis == 1 ? v.Y : v.Z;
+            Vec3 OnAxis(double a, Vec3 other) => axis == 0 ? new Vec3(a, other.Y, other.Z) : axis == 1 ? new Vec3(other.X, a, other.Z) : new Vec3(other.X, other.Y, a);
+            var min = OnAxis(-lengths[0] / 2, -half);
+            var max = OnAxis(total - lengths[0] / 2, half);
+            var grid = new HeatGrid(axis == 0 ? n : 1, axis == 1 ? n : 1, axis == 2 ? n : 1, min, max, places);
+            var f = new HeatField(grid);
+            for (int c = 0; c < n; c++)
+            {
+                double share = lengths[c] / total;
+                f.Fill[c] = 1;
+                f.Share[c] = share;
+                f.C[c] = capacity * share;
+                f.Area[c] = area * share;
+            }
+
+            f.NStart = new int[n + 1];
+            var cells = new List<int>();
+            var gs = new List<double>();
+            double ratio = 0;
+            for (int c = 0; c < n; c++)
+            {
+                double sum = 0;
+                foreach (int o in new[] { c - 1, c + 1 })
+                {
+                    if (o < 0 || o >= n) continue;
+                    double g = k * section / Math.Max(1e-6, (lengths[c] + lengths[o]) / 2);
+                    cells.Add(o);
+                    gs.Add(g);
+                    sum += g;
+                }
+
+                f.NStart[c + 1] = cells.Count;
+                ratio = Math.Max(ratio, sum / Math.Max(1e-12, f.C[c] / ThermalStep));
+            }
+
+            f.NCell = cells.ToArray();
+            f.NG = gs.ToArray();
+            f.Sweeps = (int)Math.Max(1, Math.Min(20, Math.Ceiling(2 * ratio) + 1));
+            return f;
+        }
+
+        /// <summary>[e-render-fizik] A flexible beam's piece nearest a world point (its cell), or −1 for any other part.</summary>
+        private static int FlexCellAt(ThermalNode n, Vec3 world)
+        {
+            if (n.Field == null || n.Item.Flex is not { } pieces || pieces.Count != n.Field.Count) return -1;
+            int best = 0;
+            double bestD = double.MaxValue;
+            for (int c = 0; c < pieces.Count; c++)
+            {
+                double d = (pieces[c].Position - world).LengthSquared;
+                if (d < bestD)
+                {
+                    bestD = d;
+                    best = c;
+                }
+            }
+
+            return best;
+        }
+
         /// <summary>The cell of a field node nearest a world point on one of its solids; −1 for a node of one temperature.</summary>
         private static int CellOf(ThermalNode n, SceneBody body, Vec3 world)
         {
+            if (FlexCellAt(n, world) is var flex && flex >= 0) return flex;   // [e-render-fizik] a flexible beam's piece
             if (n.Field == null || !ReferenceEquals(body, n.Item.Body)) return n.Field != null ? n.Field.Grid.CellAt(Vec3.Zero) : -1;
             return n.Field.Grid.CellAt(body.Orientation.InverseRotate(world - body.Position));
         }
@@ -421,6 +510,7 @@ namespace RobotTwin.CoreSim.Sandbox
         public double TemperatureAt(string objectId, Vec3 world)
         {
             if (!_thermal.TryGetValue(objectId, out var n) || n.Field == null) return TemperatureOf(objectId);
+            if (FlexCellAt(n, world) is var flex && flex >= 0) return n.Field.T[flex];   // [e-render-fizik] a flexible beam's piece
             var body = n.Item.Body;
             var f = n.Field;
             return f.Grid.Interpolate(c => f.T[c], body.Orientation.InverseRotate(world - body.Position));

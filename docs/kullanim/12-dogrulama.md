@@ -284,7 +284,9 @@ Adımın bıraktığı hata, hareket boyuna göre hızlandıkça büyür: sarkac
 | Ucundan 100 °C'lik çelik bloğa tutturulan 150 × 3 × 3 mm alüminyum çubuk, durgun 20 °C hava, dengede: dokuz hücresinin taban yükselişine oranı / kanat profili cosh(m(Lc − x))/cosh(m(Lc − x₀)), m = √(h·P/(k·A)) = 9,43 1/m, Lc = L + A/P | 1,000 … 0,491 | 1,000 … 0,492 | en çok 0,001 | — | ±0,02 |
 | 8520 motor itki standında 55 mm pervaneyle (1,49 A, 3,03 W bakır kaybı), 90 s: sargının gövdeden farkı / bakır kaybı × `rth`'nin sargı payı (10 K/W); sargı 100,2 °C'de dengede | 30,3 K | 30,0 K | −0,3 K | −1 % | ±%20 |
 
-**Test, kaynak, koşullar ve geçerlilik:** `ThermalValidationTests`, `SharedPhysicsTests`, `ThermalWorldTests`, `DeviceHeatTests`, `HeatFieldTests`. Referanslar: 1B geçici iletimin Fourier serisi çözümü, ısıtılan plakanın enerji dengesi, kanat denklemi (uçtan taşınımlı, düzeltilmiş boy). Geçerlilik: [Isı](../fizik/03-isi.md) bölümünün geçerlilik aralığı.
+**Esnek gövdenin içindeki sıcaklık:** esnek kirişin her parçası bir hücredir (kesiti kendi kütlesinden). 150 × 10 × 0,3 mm alüminyum şerit bir ucundan 100 °C'de tutulan çelik bloğa sıkılı, durgun 20 °C havada: 9 parçasının sıcaklık artışı kanat çözümüne cosh(m(Lc − x))/cosh(m·Lc) kök artışının en çok 0,038'i kadar uyar (±0,05). Devre parçalarının ve motorların içi kendi iç düğümleridir: eleman ile gövdesi; sargı, çekirdek ve kasa.
+
+**Test, kaynak, koşullar ve geçerlilik:** `ThermalValidationTests`, `SharedPhysicsTests`, `ThermalWorldTests`, `DeviceHeatTests`, `HeatFieldTests`, `FlexHeatFieldTests`. Referanslar: 1B geçici iletimin Fourier serisi çözümü, ısıtılan plakanın enerji dengesi, kanat denklemi (uçtan taşınımlı, düzeltilmiş boy). Geçerlilik: [Isı](../fizik/03-isi.md) bölümünün geçerlilik aralığı.
 
 ## 4. Aerodinamik ve uçuş
 
@@ -367,6 +369,7 @@ Kürede kalan farkın çoğu çözüm alanının sonlu olmasından gelir: düş�
 | --- | --- | --- | --- | --- | --- |
 | 40 × 30 × 20 mm blok 0,2 s düşer, havanın ona kuvveti (½ρv²·Cd·A, Cd 1,05) | 2,91 mN | 2,55 mN | −0,36 mN | −12 % | ±40 % |
 | Rüzgârsız dünyada yerde duran parça: hava akışı | yok | yok | — | — | hiç akış karesi yok |
+| 55 mm pervane, diski yerden 61 mm (≈1,1 çap): diskten geçen hız, itki diski kuramının v_i'si (izi zemine çarpar ve diske geri çekilir) | 6,08 m/s | 6,87 m/s | +0,79 m/s | +13 % | −50 / +60 %, kararlı |
 
 Blok düşerken hücre 3,3 mm'dir ve akış hâlâ gelişmektedir (cisim ivmelenir). Önceki sürüm duran bir montaja 2 m/s'lik bir "test hızı" üflüyordu; artık hava yalnızca rüzgârdan ve parçaların kendi hareketinden gelir.
 
