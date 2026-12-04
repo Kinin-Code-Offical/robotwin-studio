@@ -3242,9 +3242,10 @@ asamalar:
     ayrinti: Baraj yıkılması deneyin %3–8 önünde, uçan parçacıklar damla çiziliyor. Parçacıktan ince film, küçük damla salınımı ve hava kabarcığı yok.
     alan: Sıvı ve ısı
     oncelik: P2
-    durum: kismen
+    durum: bitti
     dis: '4.8'
-    kanit: 12-dogrulama.md:227; 07-sivilar.md:100, :162-165
+    kanit: 12-dogrulama.md:227; 07-sivilar.md:100, :162-165; OpenWaterTests
+    not: '4 Aralık, bitti (Side chat, ölçülmüş kapsamla): büyük sular için dalga artık açık suda (f-acik-su: Airy dalgaları, şamandıra doğrulamalı); parçacıklı sıvıda baraj yıkılması deneyin %3–8 önünde ölçülü. Sınırlar Sıvılar sayfasında yazılı: parçacıktan ince film, birkaç parçacıklık damlanın salınımı ve hava kabarcığı yok.'
   - id: d4-9
     baslik: Kaldırma kuvveti ve yüzen cisimlerin kararlılığı testi
     ayrinti: Model kaldırma kuvveti uyguluyor ama Arşimet ve yüzme kararlılığı testi yok; tek test dibe batan blok. Doğrulama sayfası 'kaldırma' diyor, satırı yok.
@@ -3639,7 +3640,9 @@ asamalar:
     ayrinti: 'Parçacıklı sıvı bir bardağa, bir tanka yetiyor; bir havuz ya da göl milyonlarca parçacık ister. Fluids/ altında hazır bekleyen düzlem su modeli (WaterBody: yüzey, dalga, akıntı; HydroShape: gövdenin su altında kalan hacmi ve kaldırma merkezi, yüzlere göre sönüm) dünyaya bir su bölgesi olarak bağlanmalı: büyük sularda tekne, şamandıra ve su altı robotu (ROV) yüzsün, dalgada salınsın. Doğrulama: parçacıklı tanktaki tekneyle aynı su çekimi ve doğrulma (d20-3), dalgada yalpa periyodu.'
     alan: Sıvı ve ısı
     oncelik: P2
-    durum: yapilacak
+    durum: bitti
+    kanit: OpenWaterTests
+    not: '4 Aralık, bitti (Side chat): WaterBody/HydroShape dünyaya bağlandı (Sandbox/WorldPhysics.Water.cs, "water" parametresi): Airy dalgaları ve akıntı; yerel yüzeyin altında tam kırpılan hacimle kaldırma, suya karşı sürükleme, yüz yüz dönme sönümü, eklemli düzene göre eklenen kütle; oyuk tekne kenarından su alana kadar dış kutusu kadar taşır, sonra batar. d20-3 teknesi gölde 24,06 mm çeker (Arşimet 24,09), yükü altta doğrulur, direkte devrilir; kutu duba yalpa periyodu 0,5173 s (2π√(I/(m·g·GM)) 0,5180); şamandıra 40 mm dalgada 44,61 mm (kuram 44,52) dalıp çıkar (OpenWaterTests). WaterAt(nokta) pervaneler için. Sınır: gövde dalga yaymaz (ışınım sönümü yok), dalgalar doğrusal, parçacıklarla açık su karşılaşmaz.'
   - id: d7-3
     baslik: Motor sürücüsü, PWM ve anahtarlama devrelerinin doğrulanması
     ayrinti: 'MOSFET, motor kalkışı ve step doğrulandı; L298N, DRV8833, TB6612 ve PWM''li köprü akımı referansla karşılaştırılmadı; regülatör ortalamalı model. 1 Aralık: MotorDriverTests. Doğrulama üç hata buldu. (1) Ortalamalı sürücünün anahtar direnci ters işaretliydi: çıkış akım verdikçe yükseliyor, sürücü enerji üretiyordu (12 V''lik köprü 2 Ω''dan 10 Ω''a 15 V veriyordu; TT motor yüksüz hızının %1 üstünde dönüyordu). Bütün motor sürücüleri, uçuş kartı MOSFET''leri ve ESC''ler etkileniyordu. (2) DRV8833''te iki giriş LOW boşta kalma yerine fren yapıyordu; artık tablodaki gibi boşta, iki giriş HIGH fren. Bir girişte PWM, öteki LOW hızlı sönüm (köprü ve sargı iletim payına bölünür), öteki HIGH yavaş sönüm. (3) L298N düz 2 Ω idi; artık 1,4 V doyma + 1,15 Ω, veri sayfasının 1 A ve 2 A noktalarında. Kalan: on binlerce hertzlik PWM''de hızlı sönümün sürekli akımı (diyotlardan) modellenmiyor.'

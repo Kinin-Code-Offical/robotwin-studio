@@ -169,6 +169,7 @@ namespace RobotTwin.CoreSim.Sandbox
             {
                 if (IsLiquid(o)) continue;   // [liquid] particles, built once every solid stands (Sandbox/WorldPhysics.Liquids.cs)
                 if (IsTrigger(o)) continue;   // [trigger] a zone, not a body (Sandbox/WorldPhysics.Triggers.cs)
+                if (IsOpenWater(o)) continue;   // [f-acik-su] a basin, not a body (Sandbox/WorldPhysics.Water.cs)
                 if (IsCloth(o))
                 {
                     p._clothPending.Add((o, geometry(o)));   // [kumas-zar] a sheet of particles (Sandbox/WorldPhysics.Cloth.cs)
@@ -179,6 +180,7 @@ namespace RobotTwin.CoreSim.Sandbox
             }
             p.BuildMachines(world);   // [arm] robot arms, tools, conveyors, light curtains
             p.BuildCloths();   // [kumas-zar] before the joints: one may hold a cloth
+            p.BuildWaters(world.Objects, geometry);   // [f-acik-su] open water: pools, lakes, the sea
             foreach (var j in world.Joints) p.AddJoint(world, j);
             p.CoupleMimics(world);   // [urdf] mimic joints follow their masters
             p.CoupleJoints(world);   // [couple] gears, belts, lead screws (Sandbox/WorldPhysics.Couplings.cs)
@@ -746,6 +748,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 StepValves();   // [cf-aktuator] the solenoid valves' coils pull in or let go
                 StepPumps(Step);   // [cf-aktuator] the pumps lift their liquid to their hoses' ends
                 StepLiquids(Step);   // [liquid] before the bodies, against where they are going: its push acts in this step
+                StepWaters(Step);   // [f-acik-su] open water's buoyancy, drag and waves, in this step too
                 TakeForces("sıvı itişi", EnergyAccount.Fluid);
                 t1 = Lap(ref Times.Liquids, t1);
                 Scene.Step(Step);

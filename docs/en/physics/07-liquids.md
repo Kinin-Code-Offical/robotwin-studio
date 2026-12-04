@@ -114,6 +114,10 @@ WPF has no shaders, so the optics are computed per vertex:
 
 Glass and acrylic parts are drawn after the liquid, so water shows through a glass.
 
+## Open water (a pool, a lake, the sea)
+
+A body with `water` set to a liquid (water, seawater …) is open water instead of particles: a basin over its box, its surface at the box's top, too large to fill with particles. Its surface carries linear (Airy) waves, `water.wave` high, `water.wavelength` long, travelling `water.wavedir` degrees from +x, at $`\omega^2 = g k \tanh(k d)`$ for its depth, and a current (`water.current.x`, `water.current.y`). Every part in it takes Archimedes' buoyancy from the exactly clipped volume under the local surface (tilted to its slope), drag against the moving water (current and wave orbit), damping of its turning face by face and the water it carries as added mass ($`0.5\,\rho V`$), that over the whole jointed assembly it belongs to. A hollow hull displaces its whole outer box below the waterline until water comes over its rim; then it floods and sinks. What lies inside a dry hull takes no buoyancy of its own. The same hull floats as deep in a lake as in the particle tank, a box barge rolls at its hydrostatic period and a small buoy rides the waves.
+
 ## Validation
 
 The numbers are on the [12. Validation](../guide/12-validation.md) page:
@@ -178,5 +182,6 @@ A liquid body with `liquid.flow` (L/min) gives off its liquid at that rate throu
 - **No film thinner than a particle:** a sheet thinner than one particle (the first water spreading over a dry floor) breaks into pieces. Particles are 3–4 mm in the live view, 1.7 mm in a Hassas render and 1.2 mm on Reference. The film running down the outside of a pouring glass does not appear for the same reason. Between two surfaces closing in the liquid the film is not left out: the squeeze film above carries it.
 - **Surface tension at coarse resolution:** a drop a few particles in radius does not oscillate. Its particles lock into a regular arrangement that a small Laplace pressure cannot rearrange. Surface tension acts correctly at large scale (holding a stream and a sheet together, wetting), not in sub-millimetre dynamics.
 - **No bubbles:** no air bubbles form in the liquid.
+- **Open water makes no waves:** a body in it does not radiate waves, so its heave and roll lose no energy that way (a boat set down from high bobs on; a dropped one can swamp), and roll carries no added inertia. Its waves are linear and of one train; they do not break. Particles and open water do not meet: a particle liquid poured into a lake stays particles.
 - **Water at rest breathes a little:** in a glass that cannot move, still water keeps an rms speed of about 22 mm/s 0.2 s after the start and 10 mm/s after a second (its surface 29 and 16, its interior 21 and 8), the position-based solver's residual at 3–4 mm particles, under a hundredth of a particle a step. It is not a slosh: it does not carry anything and a floating body stays put.
 - **Side pressure not quite isotropic:** still water's pressure on a side wall is 4–13 % over ρ·g·d in the lower half and under it near the surface; its total is within 2 %.

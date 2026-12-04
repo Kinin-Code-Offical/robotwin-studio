@@ -448,6 +448,9 @@ Ayrılması keskin kenarda olan cisim (plaka, küp) 14 hücrede beşte bir için
 | Su bardağına bırakılan 20 mm çelik blok: tabanda sekmesi / en hızlı su / suyun en yükseği (bardak 100 mm) | bardakta kalır | 4,5 mm / 4,2 m/s / 82 mm | — | — | < 30 mm / < 10 m/s / bardakta |
 | 100 × 60 × 40 mm içi boş PLA tekne, 100 g yükle, tankta (5 mm parçacık): su çekimi (Arşimet m / ρLB) | 24,09 mm | 22,35 mm | −1,7 mm | −7,2 % | ±3 mm |
 | Aynı tekne 10° yatırılmış, 1,2 s (7 mm parçacık): yük tabanda / 60 mm direkte | doğrulur / alabora | 0,0° / 160° | — | — | < 4° / > 45° |
+| <!--v:water.hull-draft-->Aynı tekne açık suda (göl, parçacıksız): su çekimi, m/(ρ·L·B)'ye göre | 24,09 mm | 24,06 mm | −0,03 mm | −0,1 % | ±2 % |
+| <!--v:water.barge-roll-->Suyun yarı yoğunluğunda 400 × 300 × 100 mm kutu duba, açık suda 5° yatırılmış: yalpa periyodu, 2π·√(I/(m·g·GM))'ye göre | 0,5180 s | 0,5173 s | −0,0007 s | −0,1 % | ±5 % |
+| <!--v:water.buoy-heave-->Suyun yarı yoğunluğunda 100 mm küre, 3 m boyunda 40 mm Airy dalgalarında: dalga frekansındaki dalıp çıkması, A/(1 − (m + mₐ)·ω²/(ρ·g·A_wp))'ye göre | 44,52 mm | 44,61 mm | +0,09 mm | +0,2 % | ±10 % |
 | Tank tabanındaki 16 mm'lik yarıktan boşalma (Torricelli): 4 / 5,3 parçacık genişliğinde boşalma katsayısı Cd ve inceldikçe | 0,61 (keskin kenarlı) | 0,533 / 0,554 → 0,616 | — | +%1 | 0,58 … 0,66 |
 | Parçacıktan dar aralık (4 mm parçacığın altında 3 mm), 0,5 s | tutar | 4200'ün 0'ı dışarıda | — | — | ≤ %1 |
 | 95 °C su bardağının buharı, 20 °C ve %50 oda: en yoğun sis (doymuş havanın oda havasıyla karışma çizgisinin tepesi, gizli ısıyla; üçte bir buhar) | 10,1 g/m³ | 10,0 g/m³ | −0,1 g/m³ | −1 % | ±15 % |

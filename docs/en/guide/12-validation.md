@@ -448,6 +448,9 @@ A body that separates at sharp edges (the plate, the cube) is right within a fif
 | A 20 mm steel block let go in a glass of water: its bounce on the floor / fastest water / highest water (glass 100 mm) | stays in the glass | 4.5 mm / 4.2 m/s / 82 mm | — | — | < 30 mm / < 10 m/s / in the glass |
 | A hollow 100 × 60 × 40 mm PLA hull carrying 100 g, in a tank (5 mm particles): draft (Archimedes m / ρLB) | 24.09 mm | 22.35 mm | −1.7 mm | −7.2 % | ±3 mm |
 | The same hull tipped 10°, 1.2 s (7 mm particles): load on its floor / on a 60 mm post | rights itself / capsizes | 0.0° / 160° | — | — | < 4° / > 45° |
+| <!--v:water.hull-draft-->The same hull in open water (a lake, no particles): its draft against m/(ρ·L·B) | 24.09 mm | 24.06 mm | −0.03 mm | −0.1 % | ±2 % |
+| <!--v:water.barge-roll-->A 400 × 300 × 100 mm box barge at half the water's density, tipped 5° in open water: its roll period against 2π·√(I/(m·g·GM)) | 0.5180 s | 0.5173 s | −0.0007 s | −0.1 % | ±5 % |
+| <!--v:water.buoy-heave-->A 100 mm sphere at half the water's density in 40 mm Airy waves 3 m long: its heave at their frequency against A/(1 − (m + mₐ)·ω²/(ρ·g·A_wp)) | 44.52 mm | 44.61 mm | +0.09 mm | +0.2 % | ±10 % |
 | Draining through a 16 mm slot at a tank's floor (Torricelli): discharge coefficient Cd at 4 / 5.3 particles across, and towards finer | 0.61 (sharp-edged) | 0.533 / 0.554 → 0.616 | — | +1 % | 0.58 … 0.66 |
 | A gap narrower than a particle (3 mm under 4 mm particles), 0.5 s | holds | 0 of 4200 out | — | — | ≤ 1 % |
 | Steam over a 95 °C glass, room at 20 °C and 50 %: densest mist (the peak of saturated air's mixing line with the room's, latent heat included; a third steam) | 10.1 g/m³ | 10.0 g/m³ | −0.1 g/m³ | −1 % | ±15 % |

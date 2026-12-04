@@ -1,0 +1,258 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using RobotTwin.CoreSim.Fluids;
+using RobotTwin.CoreSim.Mechanics;
+
+namespace RobotTwin.CoreSim.Sandbox
+{
+    /// <summary>
+    /// [f-acik-su] Open water: a body with "water" set (water, seawater or any liquid of Fluids/Liquids) is not a part but a
+    /// basin of that liquid over its box, its surface at the box's top: a pool, a lake, a stretch of sea, too large for
+    /// particles. Its surface carries linear (Airy) waves, "water.wave" high (m, amplitude), "water.wavelength" long (m),
+    /// travelling "water.wavedir" degrees from +x, with the dispersion ω² = g·k·tanh(k·d) of its depth, and a current
+    /// ("water.current.x", "water.current.y", m/s). Every part in it takes Archimedes' buoyancy from the exactly clipped
+    /// volume under the local surface (tilted to its slope), drag against the moving water (C_D·A by its shape, Schiller–
+    /// Naumann in viscous flow), face-wise damping of its turning and added mass (Fluids/Hydrodynamics.cs). A hollow hull
+    /// (a shell) displaces its whole outer box below the waterline until water comes over its rim; flooded, only its walls
+    /// and floor do, and it sinks as a swamped boat does. What lies inside a dry hull (its load) takes no buoyancy of its
+    /// own. Waves are not made by the bodies: a floating body's heave and roll lose no energy to radiated waves.
+    /// </summary>
+    public sealed partial class WorldPhysics
+    {
+        public const string WaterKey = "water";
+
+        private sealed class OpenWater
+        {
+            public WorldObject Object = null!;
+            public WaterBody Body = null!;
+        }
+
+        private readonly List<OpenWater> _waters = new List<OpenWater>();
+        private readonly Dictionary<string, HydroReadout> _hydro = new Dictionary<string, HydroReadout>(StringComparer.OrdinalIgnoreCase);
+        private readonly HashSet<string> _flooded = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, HydroShape> _hulls = new Dictionary<string, HydroShape>(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>Whether an object is open water (its "water" parameter names a liquid).</summary>
+        public static bool IsOpenWater(WorldObject o) =>
+            o.Kind == WorldObjectKind.Body && o.Parameters.TryGetValue(WaterKey, out var v) && !string.IsNullOrWhiteSpace(v) && v != "false" && v != "0";
+
+        /// <summary>The world's open waters (their basins, surfaces and waves).</summary>
+        public IEnumerable<WaterBody> Waters
+        {
+            get
+            {
+                foreach (var w in _waters) yield return w.Body;
+            }
+        }
+
+        /// <summary>What open water did to an object in the last step (summed over its solids), or null when it is not in any.</summary>
+        public HydroReadout? HydroOf(string objectId) => _hydro.TryGetValue(objectId, out var r) ? r : null;
+
+        /// <summary>Whether a hollow hull has taken water over its rim.</summary>
+        public bool IsFlooded(string objectId) => _flooded.Contains(objectId);
+
+        /// <summary>
+        /// The open water at a world point now: its liquid's density (kg/m³), viscosity (Pa·s) and the water's velocity
+        /// there (current and wave orbit); null above its surface or outside every basin.
+        /// </summary>
+        public (double Density, double Viscosity, Vec3 Velocity)? WaterAt(Vec3 point)
+        {
+            foreach (var w in _waters)
+            {
+                var b = w.Body;
+                if (!b.ContainsXY(point.X, point.Y) || point.Z < b.Min.Z) continue;
+                if (point.Z > b.SurfaceAt(point.X, point.Y, Scene.Time)) continue;
+                return (b.Liquid.Density, b.Liquid.Viscosity, b.VelocityAt(point, Scene.Time));
+            }
+
+            return null;
+        }
+
+        private void BuildWaters(IEnumerable<WorldObject> objects, Func<WorldObject, WorldBodyGeometry> geometry)
+        {
+            foreach (var o in objects)
+            {
+                if (!IsOpenWater(o)) continue;
+                var g = geometry(o);
+                var a = o.Pose.ToWorld(g.Min);
+                var c = o.Pose.ToWorld(g.Max);
+                var lo = new Vec3(Math.Min(a.X, c.X), Math.Min(a.Y, c.Y), Math.Min(a.Z, c.Z));
+                var hi = new Vec3(Math.Max(a.X, c.X), Math.Max(a.Y, c.Y), Math.Max(a.Z, c.Z));
+                var body = new WaterBody
+                {
+                    Id = o.Id,
+                    Liquid = Fluids.Liquids.Find(o.Parameters[WaterKey]),
+                    Min = lo,
+                    Max = hi,
+                    SurfaceZ = hi.Z,
+                    WaveAmplitude = Math.Max(0, Param(o, "water.wave", 0)),
+                    WaveLength = Math.Max(0.01, Param(o, "water.wavelength", 2)),
+                    WaveDirectionDeg = Param(o, "water.wavedir", 0),
+                    Current = new Vec3(Param(o, "water.current.x", 0), Param(o, "water.current.y", 0), 0),
+                    Gravity = -Scene.Gravity.Z > 0 ? -Scene.Gravity.Z : 9.81
+                };
+                _waters.Add(new OpenWater { Object = o, Body = body });
+            }
+        }
+
+        /// <summary>[f-acik-su] Open water on every part in it, before the bodies step: its push acts in this step.</summary>
+        private void StepWaters(double dt)
+        {
+            _hydro.Clear();
+            _took.Clear();
+            if (_waters.Count == 0) return;
+            double t = Scene.Time;
+            // the dry hulls first: what lies inside one (its load, a battery on its floor) is in its air, not in the water
+            var dry = new List<(Item Hull, Vec3 Centre, Quat Turn, Vec3 Half)>();
+            foreach (var it in _items.Values)
+                if (it.Body is { IsStatic: false } && IsShell(it.Object) && !_flooded.Contains(it.Object.Id))
+                    dry.Add((it, HullFrame(it).Centre, it.Body.Orientation, new Vec3(it.Object.SizeX, it.Object.SizeY, it.Object.SizeZ) * 0.5));
+            bool Inside(Item it)
+            {
+                foreach (var (hull, c, q, half) in dry)
+                {
+                    if (ReferenceEquals(hull, it)) continue;
+                    var l = q.InverseRotate(it.Body.Position - c);
+                    if (Math.Abs(l.X) < half.X && Math.Abs(l.Y) < half.Y && Math.Abs(l.Z) < half.Z) return true;
+                }
+
+                return false;
+            }
+
+            foreach (var it in _items.Values)
+            {
+                if (it.Body == null || it.Body.IsStatic || (dry.Count > 0 && Inside(it))) continue;
+                foreach (var w in _waters)
+                {
+                    var water = w.Body;
+                    var at = it.Body.Position;
+                    if (!water.ContainsXY(at.X, at.Y) || at.Z > water.Max.Z + 1 || at.Z < water.Min.Z - 1) continue;
+                    var sum = new HydroReadout();
+                    if (IsShell(it.Object) && !_flooded.Contains(it.Object.Id) && Hull(it) is { } hull)
+                    {
+                        // a dry hollow hull: its outer box displaces water up to its rim
+                        var (centre, rimLow) = HullFrame(it);
+                        if (rimLow < water.SurfaceAt(at.X, at.Y, t)) _flooded.Add(it.Object.Id);   // water over its rim: it floods
+                        else
+                        {
+                            Add(ref sum, Took(it.Body, HydroForces.Apply(it.Body, hull, water, t, dt, Scene.Gravity, centre, false)));
+                            _hydro[it.Object.Id] = sum;
+                            break;
+                        }
+                    }
+
+                    foreach (var b in SolidsOf(it))
+                    {
+                        if (b.IsStatic || b.EffectiveShape is not { } shape) continue;
+                        Add(ref sum, Took(b, HydroForces.Apply(b, HydroShape.For(shape), water, t, dt, Scene.Gravity, null, false)));
+                    }
+
+                    if (sum.SubmergedVolume > 0) _hydro[it.Object.Id] = sum;
+                    break;
+                }
+            }
+
+            AddedMass();
+        }
+
+        private readonly Dictionary<SceneBody, (Vec3 Force, double Added)> _took = new Dictionary<SceneBody, (Vec3, double)>();
+
+        private HydroReadout Took(SceneBody b, HydroReadout r)
+        {
+            var was = _took.TryGetValue(b, out var t) ? t : (Vec3.Zero, 0.0);
+            _took[b] = (was.Item1 + r.Buoyancy + r.Drag, was.Item2 + r.AddedMass);
+            return r;
+        }
+
+        /// <summary>
+        /// The water each wet part carries, over the jointed assembly it is part of: (M + Σm_a)·a = M·g + ΣF_water for
+        /// the assembly together, its share of the correction to each of its parts by their mass. One part alone would
+        /// take its own weight and buoyancy as unbalanced (a hull's light floor holding its welded walls and load up), where
+        /// only the assembly's balance.
+        /// </summary>
+        private void AddedMass()
+        {
+            if (_took.Count == 0) return;
+            var parent = new Dictionary<SceneBody, SceneBody>();
+            SceneBody Root(SceneBody b)
+            {
+                while (parent.TryGetValue(b, out var p) && !ReferenceEquals(p, b)) b = p;
+                return b;
+            }
+
+            foreach (var j in Scene.Joints)
+            {
+                if (j.Broken || !j.Enabled || j.B == null || j.A.IsStatic || j.B.IsStatic) continue;
+                if (!parent.ContainsKey(j.A)) parent[j.A] = j.A;
+                if (!parent.ContainsKey(j.B)) parent[j.B] = j.B;
+                var ra = Root(j.A);
+                var rb = Root(j.B);
+                if (!ReferenceEquals(ra, rb)) parent[ra] = rb;
+            }
+
+            var groups = new Dictionary<SceneBody, (double Mass, double Added, Vec3 Free, List<SceneBody> Bodies)>();
+            void Into(SceneBody b)
+            {
+                var root = parent.ContainsKey(b) ? Root(b) : b;
+                if (!groups.TryGetValue(root, out var g)) g = (0, 0, Vec3.Zero, new List<SceneBody>());
+                var (force, added) = _took.TryGetValue(b, out var t) ? t : (Vec3.Zero, 0.0);
+                g.Bodies.Add(b);
+                groups[root] = (g.Mass + b.Mass, g.Added + added, g.Free + Scene.Gravity * b.Mass + force, g.Bodies);
+            }
+
+            var seen = new HashSet<SceneBody>(_took.Keys);
+            foreach (var b in _took.Keys) Into(b);
+            // the rest of each wet assembly: its dry parts' weight is the assembly's too
+            foreach (var b in parent.Keys)
+                if (!seen.Contains(b) && !b.IsStatic && groups.ContainsKey(Root(b))) Into(b);
+            foreach (var g in groups.Values)
+            {
+                if (!(g.Added > 0) || !(g.Mass > 0)) continue;
+                var extra = g.Free * (-g.Added / (g.Mass + g.Added));
+                foreach (var b in g.Bodies) b.AddForce(extra * (b.Mass / g.Mass));
+            }
+        }
+
+        private static void Add(ref HydroReadout sum, HydroReadout r)
+        {
+            sum.SubmergedVolume += r.SubmergedVolume;
+            sum.Buoyancy += r.Buoyancy;
+            sum.Drag += r.Drag;
+            sum.AddedMass += r.AddedMass;
+            sum.Fraction = Math.Max(sum.Fraction, r.Fraction);
+            sum.Depth = Math.Max(sum.Depth, r.Depth);
+            sum.Reynolds = Math.Max(sum.Reynolds, r.Reynolds);
+            if (r.SubmergedVolume > 0) sum.CenterOfBuoyancy = r.CenterOfBuoyancy;
+        }
+
+        /// <summary>A shell's outer box as a hull (its whole volume up to its rim).</summary>
+        private HydroShape? Hull(Item it)
+        {
+            if (_hulls.TryGetValue(it.Object.Id, out var h)) return h;
+            var o = it.Object;
+            if (!(o.SizeX > 0 && o.SizeY > 0 && o.SizeZ > 0)) return null;
+            h = HydroShape.For(CollisionShape.Box(new Vec3(o.SizeX, o.SizeY, o.SizeZ)));
+            _hulls[o.Id] = h;
+            return h;
+        }
+
+        /// <summary>A shell's outer box's centre (world) and its rim's lowest corner's height now.</summary>
+        private static (Vec3 Centre, double RimLow) HullFrame(Item it)
+        {
+            var o = it.Object;
+            double t = Math.Min(WallOf(o), o.SizeZ / 2);
+            var floor = it.Body;
+            var q = floor.Orientation;
+            var centre = floor.Position + q.Rotate(new Vec3(0, 0, o.SizeZ / 2 - t / 2));
+            double low = double.MaxValue;
+            for (int i = 0; i < 4; i++)
+            {
+                var corner = centre + q.Rotate(new Vec3((i & 1) != 0 ? o.SizeX / 2 : -o.SizeX / 2, (i & 2) != 0 ? o.SizeY / 2 : -o.SizeY / 2, o.SizeZ / 2));
+                low = Math.Min(low, corner.Z);
+            }
+
+            return (centre, low);
+        }
+    }
+}

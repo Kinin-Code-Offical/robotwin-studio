@@ -114,6 +114,10 @@ WPF'te gölgelendirici olmadığı için optik köşe başına hesaplanır:
 
 Cam ve akrilik parçalar sıvıdan sonra çizilir; bu sayede su bardağın içinden görünür.
 
+## Açık su (havuz, göl, deniz)
+
+`water` bir sıvıya (su, deniz suyu …) ayarlanmış bir gövde parçacık değil açık sudur: kutusunun üstünde, yüzeyi kutunun tepesinde, parçacıkla doldurulamayacak kadar büyük bir havuz. Yüzeyi doğrusal (Airy) dalgalar taşır: `water.wave` yüksekliğinde, `water.wavelength` boyunda, +x'ten `water.wavedir` derece yönde, derinliğine göre $`\omega^2 = g k \tanh(k d)`$ ile; bir de akıntı (`water.current.x`, `water.current.y`). İçindeki her parça yerel yüzeyin (eğimine yatırılmış) altında tam kırpılan hacminden Arşimet kaldırması, hareket eden suya (akıntı ve dalga yörüngesi) karşı sürükleme, dönmesine yüz yüz sönüm ve taşıdığı suyu eklenen kütle olarak ($`0.5\,\rho V`$) alır; bu sonuncusu bağlı olduğu bütün eklemli düzene göre. Oyuk bir tekne su kenarından taşana kadar su hattının altındaki bütün dış kutusu kadar su taşırır; taşınca dolar ve batar. Kuru bir teknenin içindeki şey kendi kaldırmasını almaz. Aynı tekne gölde parçacıklı tanktaki kadar derin yüzer, kutu duba hidrostatik periyodunda yalpalar, küçük bir şamandıra dalgaları izler.
+
 ## Doğrulama
 
 Sayılar [12. Doğrulama](../kullanim/12-dogrulama.md) sayfasındadır:
@@ -179,4 +183,5 @@ Sıvının buharlaşan ve kaynayan kütlesi odaya, sıvının üstündeki havan�
 - **Kaba çözünürlükte yüzey gerilimi:** birkaç parçacık yarıçaplı bir damla salınmaz. Parçacıklar düzenli bir dizide kilitlenir ve küçük Laplace basıncı onları yeniden dizemez. Yüzey gerilimi büyük ölçekte (akışı ve tabakayı bir arada tutmak, ıslatma) doğru etkir, milimetre altı dinamikte etkimez.
 - **Durgun su hafifçe soluk alır:** kımıldamayan bir bardakta durgun su, başlangıçtan 0,2 s sonra yaklaşık 22 mm/s, bir saniye sonra 10 mm/s rms hızını korur (yüzeyi 29 ve 16, içi 21 ve 8): 3–4 mm parçacıklarda konuma dayalı çözücünün kalıntısı, adımda parçacığın yüzde birinden az. Çalkantı değildir: bir şey taşımaz, yüzen bir gövde yerinde kalır.
 - **Hava kabarcığı yok:** sıvının içinde hava kabarcığı oluşmaz.
+- **Açık su dalga yapmaz:** içindeki gövde dalga yaymaz; dalıp çıkması ve yalpası bu yolla enerji kaybetmez (yüksekten bırakılan tekne inip kalkmayı sürdürür, düşürülen tekne su alabilir) ve yalpaya eklenen eylemsizlik yoktur. Dalgaları doğrusal ve tek dizidir, kırılmaz. Parçacıklar ve açık su karşılaşmaz: göle dökülen parçacıklı sıvı parçacık kalır.
 - **Yan basınç tam eşyönlü değil:** durgun suyun yan duvara basıncı alt yarıda ρ·g·d'nin %4–13 üstünde, yüzeye yakın altında; toplamı %2 içinde.

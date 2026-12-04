@@ -319,11 +319,16 @@ namespace RobotTwin.CoreSim.Fluids
 
         public static double SchillerNaumann(double re) => re < 1e-6 ? 1e6 : re < 1000 ? 24 / re * (1 + 0.15 * Math.Pow(re, 0.687)) : 0.44;
 
-        public static HydroReadout Apply(RigidBody b, HydroShape shape, WaterBody w, double time, double dt, Vec3 gravity)
+        /// <param name="at">[f-acik-su] Where the shape's centre sits (world), when not at the body's centre of mass: a hollow
+        /// hull's outer box above its floor.</param>
+        /// <param name="addedMass">False when the caller adds the water's mass itself (over a whole jointed assembly, whose
+        /// parts' weights and buoyancies balance only together).</param>
+        public static HydroReadout Apply(RigidBody b, HydroShape shape, WaterBody w, double time, double dt, Vec3 gravity, Vec3? at = null, bool addedMass = true)
         {
             var r = new HydroReadout();
             if (b.IsStatic) return r;
-            var pos = b.Position;
+            var pos = at ?? b.Position;
+            var com = b.Position;
             if (!w.ContainsXY(pos.X, pos.Y) || pos.Z < w.Min.Z - shape.Length) return r;
             double eta = w.SurfaceAt(pos.X, pos.Y, time);
             var n = w.NormalAt(pos.X, pos.Y, time);
@@ -341,7 +346,7 @@ namespace RobotTwin.CoreSim.Fluids
             double ma = AddedMassCoefficient * rho * sub.Volume;
             r.AddedMass = ma;
             double meff = b.Mass + ma;
-            var rel = b.Velocity - w.VelocityAt(sub.Centroid, time);
+            var rel = b.Velocity + b.AngularVelocity.Cross(sub.Centroid - com) - w.VelocityAt(sub.Centroid, time);
             double sp = rel.Length;
             var fd = Vec3.Zero;
             if (sp > 1e-9)
@@ -369,7 +374,6 @@ namespace RobotTwin.CoreSim.Fluids
                 else
                 {
                     var torque = Vec3.Zero;
-                    var com = pos;
                     shape.ForEachWetFace(new Vec3(pos.X, pos.Y, eta), n, (c, fn, area) =>
                     {
                         double vn = wv.Cross(c - com).Dot(fn);
@@ -386,6 +390,7 @@ namespace RobotTwin.CoreSim.Fluids
             }
 
             // Added mass: (m + m_a)·a = m·g + F_hydro  ⇒  extra = −m_a/(m + m_a)·(m·g + F_hydro).
+            if (!addedMass) return r;
             var free = gravity * b.Mass + fb + fd;
             b.AddForce(free * (-ma / meff));
             return r;
