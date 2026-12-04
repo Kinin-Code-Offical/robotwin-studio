@@ -398,6 +398,7 @@ namespace RobotTwin.CoreSim.Tests
             errors.Sort();
             double cep = errors[errors.Count / 2];
             _out.WriteLine($"median horizontal error {cep:F2} m (spec 2.5 m CEP)");
+            ValidationRecord.Row("el.gps", 2.5, cep, "m", 2, 0);   // [d21-1b]
             Assert.InRange(cep, 1.2, 4.5);
             Assert.Contains("$GPGGA", rx.Latest!.Nmea);
 

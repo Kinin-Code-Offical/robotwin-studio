@@ -28,6 +28,8 @@ namespace RobotTwin.CoreSim.Tests
             var dev = side.Select(p => Math.Abs(Math.Sqrt(p.X * p.X + p.Y * p.Y) - r) / r).ToList();
             double worst = dev.Max(), mean = dev.Average();
             _out.WriteLine($"h {mesh.ElementSize * 1000:F2} mm, {mesh.Elements.Count} tets, side surface nodes {side.Count}, unsnapped {mesh.UnsnappedNodes}: radius error mean {mean * 100:F2} %, worst {worst * 100:F2} %");
+            ValidationRecord.Cells("el.wheel-mesh", ValidationRecord.Cell.Of("—"),   // [d21-1b]
+                ValidationRecord.Text("{0} / {1}", "{0} / {1}", ValidationRecord.Pct(mean * 100, "0.00"), ValidationRecord.Pct(worst * 100, "0.00")), ValidationRecord.Cell.Of("—"), ValidationRecord.Cell.Of("—"));
             Assert.True(worst < 0.03, "every side surface node within 3 % of the radius: a round wheel, not a stair-stepped square");
         }
 

@@ -34,6 +34,8 @@ namespace RobotTwin.CoreSim.Tests
         {
             double f = Magnetics.MagnetPull(Magnetics.Remanence("N42"), 0.25 * Inch, thicknessIn * Inch, gapIn * Inch);
             _out.WriteLine($"Ø12.7 × {thicknessIn * 25.4:0.00} mm at {gapIn * 25.4:0.00} mm: {f:0.0} N (datasheet {datasheet} N, {100 * (f / datasheet - 1):+0.0;-0.0} %)");
+            ValidationRecord.Cells(thicknessIn == 0.25 ? "mag.d84" : gapIn == 0 ? "mag.d82" : "mag.d82-paper",   // [d21-1b]
+                new ValidationRecord.Cell(datasheet, "0.0", "N"), new ValidationRecord.Cell(f, "0.0", "N"), new ValidationRecord.Cell((f / datasheet - 1) * 100, "+0.0", "", true));
             Assert.InRange(f / datasheet, 0.90, 1.10);
         }
 
@@ -59,7 +61,7 @@ namespace RobotTwin.CoreSim.Tests
                 (178, new[] { 1.6, 0.7, 0.4, 0.3, 0.2, 0.15, 0.1 }),
             };
             var b12 = Magnetics.CoilCircuit.LedexB12();
-            double worst = 0;
+            double worst = 0, signedWorst = 0;
             foreach (var (ni, oz) in curves)
             {
                 for (int i = 0; i < strokeIn.Length; i++)
@@ -67,12 +69,15 @@ namespace RobotTwin.CoreSim.Tests
                     if (oz[i] < 1.0) continue;   // the chart's 0.2 oz lines: below 1 oz it reads no better than ±20 %
                     double f = b12.Pull(ni, strokeIn[i] * Inch), sheet = oz[i] * Oz;
                     double err = f / sheet - 1;
+                    if (Math.Abs(err) > Math.Abs(signedWorst)) signedWorst = err;   // [d21-1b]
                     worst = Math.Max(worst, Math.Abs(err));
                     _out.WriteLine($"{ni} At, {strokeIn[i] * 25.4:0.00} mm: {f:0.000} N, datasheet {sheet:0.000} N ({100 * err:+0.0;-0.0} %)");
                 }
             }
 
             _out.WriteLine($"worst {100 * worst:0.0} %");
+            ValidationRecord.Cells("mag.ledex-b12", ValidationRecord.Cell.Of("veri sayfası", "datasheet"), ValidationRecord.Cell.Of("—"),   // [d21-1b]
+                ValidationRecord.Text("en çok {0} %", "at most {0} %", ValidationRecord.Num(signedWorst * 100, "+0.0")));
             Assert.True(worst < 0.12, $"worst {100 * worst:0.0} %");
             // the more current, the more pull; at the stop it holds more than it pulls in at full stroke
             Assert.True(b12.Pull(561, 0.002) > b12.Pull(178, 0.002));

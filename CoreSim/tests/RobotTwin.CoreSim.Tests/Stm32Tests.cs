@@ -124,6 +124,9 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Contains("pot= 767 darbe=1749 us", text);
             Assert.Equal(72e6 / (22.0 * 65454), pa8.PwmFrequency, 3);   // 50.0003 Hz: the timer's integer steps
             Assert.Equal(1749 * 72 / 22 / 65454.0, pa8.PwmDuty, 4);
+            ValidationRecord.Cells("el.bluepill-servo", ValidationRecord.Text("1749 µs, {0} Hz", "1749 µs, {0} Hz", ValidationRecord.Num(72e6 / (22.0 * 65454), "0.0000")),   // [d21-1b]
+                ValidationRecord.Text("{0} µs, {1} Hz", "{0} µs, {1} Hz", ValidationRecord.Num(sg.PulseWidth * 1e6, "0"), ValidationRecord.Num(pa8.PwmFrequency, "0.000")),
+                new ValidationRecord.Cell(sg.PulseWidth * 1e6 - 1749, "+0", "µs"), new ValidationRecord.Cell((sg.PulseWidth * 1e6 / 1749 - 1) * 100, "+0.0", "", true));
             Assert.InRange(sg.PulseWidth, 1745e-6, 1752e-6);
             double expected = (1749e-6 - sg.MinPulse) / (sg.MaxPulse - sg.MinPulse) * sg.MaxAngleDeg;
             Assert.InRange(sg.AngleDeg, expected - 1.5, expected + 1.5);
@@ -236,6 +239,10 @@ void loop() { delay(10); }
             Assert.Equal(0x5A, G(5));
             Assert.Equal(17, G(6));   // LED_BUILTIN: PC13 is the variant's D17
             Assert.Equal(100, G(7));
+            ValidationRecord.Cells("el.bluepill-tim2", ValidationRecord.Text("PSC {0}", "PSC {0}", ValidationRecord.Num(720000 / 65536 + 1, "0")), ValidationRecord.Cell.Of(G(8).ToString(System.Globalization.CultureInfo.InvariantCulture)),   // [d21-1b]
+                ValidationRecord.Text("{0}", "{0}", ValidationRecord.Num(G(8) - (720000 / 65536 + 1), "+0")), ValidationRecord.Cell.Of("—"));
+            ValidationRecord.Cells("el.bluepill-adc", ValidationRecord.Cell.Of("256"), ValidationRecord.Cell.Of(G(1).ToString(System.Globalization.CultureInfo.InvariantCulture)),
+                ValidationRecord.Text("{0}", "{0}", ValidationRecord.Num(G(1) - 256, "+0")), new ValidationRecord.Cell((G(1) / 256.0 - 1) * 100, "+0", "", true));
             Assert.Equal(11, G(8));   // 720 000 cycles: 720 000 / 65 536 + 1
             Assert.Equal("68", m.Groups[9].Value);
             Assert.Equal(72000000, G(10));
@@ -303,6 +310,12 @@ void loop() { delay(10); }
         public void TheUnoHeadersStandWhereItsHolesPutThem()
         {
             var fp = RobotTwin.CoreSim.Pcb.FootprintLibrary.Get("ARDUINO-UNO")!;
+            {
+                double a = fp.FindPad("NC")!.X - 0.55 * 25.4, b = fp.FindPad("SCL")!.X - 0.6 * 25.4, c = 2.6 * 25.4 - fp.FindPad("D0")!.X;   // [d21-1b]
+                ValidationRecord.Cells("el.uno-headers", ValidationRecord.Cell.Of("13,97 / 3,56 / 2,54 mm", "13.97 / 3.56 / 2.54 mm"), ValidationRecord.Nums("0.00", "mm", " / ", a, b, c),
+                    ValidationRecord.Text("{0}", "{0}", ValidationRecord.Num(new[] { a - 13.97, b - 3.556, c - 2.54 }.OrderByDescending(Math.Abs).First(), "+0.00")), ValidationRecord.Cell.Of("—"));
+            }
+
             Assert.Equal(13.97, fp.FindPad("NC")!.X - 0.55 * 25.4, 3);
             Assert.Equal(3.556, fp.FindPad("SCL")!.X - 0.6 * 25.4, 3);
             Assert.Equal(2.54, 2.6 * 25.4 - fp.FindPad("D0")!.X, 3);
@@ -335,6 +348,12 @@ void loop() { delay(10); }
             Assert.Equal(76, fp.Pads.Count);
             foreach (var pin in def.Pins) Assert.NotNull(fp.FindPad(pin.Pad));
             // UM1724's Figure 5: the morpho connectors' outer rows 63.50 mm apart, 19 rows at 2.54 mm
+            {
+                double apart = fp.FindPad("CN10-2")!.X - fp.FindPad("CN7-1")!.X;   // [d21-1b]
+                ValidationRecord.Cells("el.nucleo-morpho", ValidationRecord.Cell.Of("63,50 mm", "63.50 mm"), new ValidationRecord.Cell(apart, "0.00", "mm"),
+                    ValidationRecord.Text("{0}", "{0}", ValidationRecord.Num(apart - 63.50, "+0.00")), ValidationRecord.Cell.Of("—"));
+            }
+
             Assert.Equal(63.50, fp.FindPad("CN10-2")!.X - fp.FindPad("CN7-1")!.X, 3);
             Assert.Equal(2.54, fp.FindPad("CN7-2")!.X - fp.FindPad("CN7-1")!.X, 3);
             Assert.Equal(60.96, fp.FindPad("CN10-1")!.X - fp.FindPad("CN7-1")!.X, 3);
@@ -431,6 +450,8 @@ void loop() { delay(10); }
             Assert.Equal(1, G(5));
             Assert.Equal(207, G(6));   // LED_BUILTIN is PA5, which the variant names PIN_A15 (0xCF): D13 through analogInputPin[15]
             Assert.InRange(G(7), 50, 53);
+            ValidationRecord.Cells("el.nucleo-tim2", ValidationRecord.Text("PSC {0}", "PSC {0}", ValidationRecord.Num(840000 / 65536 + 1, "0")), ValidationRecord.Cell.Of(G(8).ToString(System.Globalization.CultureInfo.InvariantCulture)),   // [d21-1b]
+                ValidationRecord.Text("{0}", "{0}", ValidationRecord.Num(G(8) - (840000 / 65536 + 1), "+0")), ValidationRecord.Cell.Of("—"));
             Assert.Equal(13, G(8));
             Assert.Equal(84000000, G(9));
             Assert.Equal("68", m.Groups[10].Value);

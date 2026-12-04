@@ -68,6 +68,8 @@ namespace RobotTwin.CoreSim.Tests
             var said = runner.ReadSerial(null, true);
             _out.WriteLine($"A alone on AIN1: the motor at {forward:F1} rad/s; with B on AIN2 too: {both:F2} rad/s; boards said: " + string.Join(", ", said.Select(kv => $"{kv.Key} \"{kv.Value.Trim()}\"")));
             Assert.All(said.Values, v => Assert.Contains("A set", v));
+            ValidationRecord.Cells("el.two-boards", ValidationRecord.Cell.Of("ileri döner / durur", "runs forward / stops"),   // [d21-1b]
+                ValidationRecord.Text("{0} / {1} rad/s", "{0} / {1} rad/s", ValidationRecord.Num(forward, "0.0"), ValidationRecord.Num(Math.Abs(both), "0.0")), ValidationRecord.Cell.Of("—"), ValidationRecord.Cell.Of("—"));
             Assert.True(forward > 300, "board A alone runs the motor forward");
             Assert.True(Math.Abs(both) < 0.05 * forward, "with board B's PWM against it the motor stops");
         }

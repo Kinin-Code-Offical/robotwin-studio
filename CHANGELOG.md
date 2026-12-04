@@ -132,6 +132,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Validation page:** the rest of the electrical table comes from the tests (d21-1b): stepper, drivers, regulator, latency, GPS, lidar, PIO, STM32 timers and headers, BLE discovery, the ambient sensors and the magnets; the slope row is 10° as the test drives it (it said 10 %).
 - **Validation page:** the flow, liquid, vapour, gas, hydraulics tables and the first electrical rows come from the tests (d21-1b); the falling block's air now reads 3.40 mN for 2.91 (it read 2.55), the 80 °C glass gives 66 % of its heat to the air by evaporating (89 %), and the past-stall row had lost a column.
 - **Energy balance test:** the winding's heat is checked against the two-node motor model (its own 10 % of the capacitance and what it passes to its housing: 2.995 + 0.487 J for 3.482 J); it was an identity that could not fail since the housing node came in.
 - **Validation page:** the aerodynamics table comes from the tests (d21-1b); NACA 0012 stalls 0.3–1.2° after the table (it read 0.1–1.7° before it; the limit is the test's −1 / +1.5°), and Brazier's flattening is set against the first section, half a piece from the clamp, where the model reads it: 0.098 against 0.098 (it was set against the root's 0.141).

@@ -87,6 +87,9 @@ namespace RobotTwin.CoreSim.Tests
             double tLm = r.Physics.TemperatureOf(lm35.Id), tTmp = r.Physics.TemperatureOf(tmp36.Id);
             var thermistor = r.Device<Thermistor>(ntc);
             _out.WriteLine($"LM35 at {tLm:F2} °C → {vLm * 1000:F1} mV; TMP36 at {tTmp:F2} °C → {vTmp * 1000:F1} mV; NTC senses {thermistor.SensedTempC:F2} °C (air {air:F1} °C)");
+            ValidationRecord.Cells("el.lm35-tmp36", ValidationRecord.Text("{0} / {1} mV", "{0} / {1} mV", ValidationRecord.Num(10 * tLm, "0.0"), ValidationRecord.Num(500 + 10 * tTmp, "0.0")),   // [d21-1b]
+                ValidationRecord.Text("{0} / {1} mV", "{0} / {1} mV", ValidationRecord.Num(vLm * 1000, "0.0"), ValidationRecord.Num(vTmp * 1000, "0.0")),
+                ValidationRecord.Text("{0} / {1} mV", "{0} / {1} mV", ValidationRecord.Num(vLm * 1000 - 10 * tLm, "+0.0"), ValidationRecord.Num(vTmp * 1000 - 500 - 10 * tTmp, "+0.0")), ValidationRecord.Cell.Of("≈0"));
             Assert.InRange(vLm, 0.01 * tLm - 0.01, 0.01 * tLm + 0.01);   // 10 mV/°C behind its 100 Ω output
             Assert.True(tLm > 55, "the LM35 is still hot");
             Assert.InRange(vTmp, 0.5 + 0.01 * tTmp - 0.01, 0.5 + 0.01 * tTmp + 0.01);   // 500 mV at 0 °C, below zero too
@@ -177,6 +180,12 @@ namespace RobotTwin.CoreSim.Tests
             double d = BoundsOf(led).Min.Z - BoundsOf(ldr3).Max.Z;
             _out.WriteLine($"red LED at {diode.Current * 1000:F1} mA ({emitter.Flux:F2} lm), {d * 100:F1} cm above: {lit:F0} lx (I0/d² ≈ {emitter.Flux * emitter.IntensityPerLumen(1) / (d * d):F0} lx)");
             Assert.True(diode.Current > 0.01, "the LED is lit");
+            {
+                double i0 = emitter.Flux * emitter.IntensityPerLumen(1) / (d * d);   // [d21-1b]
+                ValidationRecord.Cells("el.ldr-led", new ValidationRecord.Cell(i0, "0", "lx"), ValidationRecord.Text("{0} lx (zeminden yansıma dahil)", "{0} lx (floor bounce included)", ValidationRecord.Num(lit, "0")),
+                    new ValidationRecord.Cell(lit - i0, "+0", "lx"), new ValidationRecord.Cell((lit / i0 - 1) * 100, "+0", "", true));
+            }
+
             Assert.True(lit > 50, "the LED lights the LDR in the dark room");
             Assert.InRange(lit, 0.4 * emitter.Flux * emitter.IntensityPerLumen(1) / (d * d), 2.5 * emitter.Flux * emitter.IntensityPerLumen(1) / (d * d));
         }
@@ -230,6 +239,10 @@ namespace RobotTwin.CoreSim.Tests
                 _out.WriteLine($"buzzer {(on ? "on" : "off")}: {20 * Math.Log10(Math.Max(1e-9, pa) / 20e-6):F1} dB SPL at the mic, OUT {lo:F4}…{hi:F4} V ({(hi - lo) * 1000:F1} mV p-p)");
                 if (on)
                 {
+                    double db = 20 * Math.Log10(pa / 20e-6), pp = 2 * Math.Sqrt(2) * pa * 0.028;   // [d21-1b] 28 mV/Pa
+                    ValidationRecord.Cells("el.buzzer", ValidationRecord.Text("85,0 dB, {0} mV t-t", "85.0 dB, {0} mV p-p", ValidationRecord.Num(pp * 1000, "0.0")),
+                        ValidationRecord.Text("{0} dB, {1} mV t-t", "{0} dB, {1} mV p-p", ValidationRecord.Num(db, "0.0"), ValidationRecord.Num((hi - lo) * 1000, "0.0")),
+                        ValidationRecord.Text("{0} dB; {1} mV", "{0} dB; {1} mV", ValidationRecord.Num(db - 85, "+0.0"), ValidationRecord.Num((hi - lo - pp) * 1000, "+0.0")), ValidationRecord.Cell.Of("≈0"));
                     Assert.InRange(20 * Math.Log10(pa / 20e-6), 82, 88);   // 85 dB at 10 cm
                     Assert.InRange(hi - lo, 0.015, 0.04);   // ≈ 2·√2·0.36 Pa·28 mV/Pa
                 }

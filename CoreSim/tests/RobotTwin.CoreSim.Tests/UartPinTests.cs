@@ -98,6 +98,8 @@ void loop() { delay(10); }
             var m = System.Text.RegularExpressions.Regex.Match(text, @"SONUC 'merhaba' (\d+) us");
             Assert.True(m.Success, text);
             // 8 frames of 10 bits at 9600 baud: 8.33 ms, the last frame read at its stop bit; a slice (100 µs) either side
+            if (m.Success)   // [d21-1b] 79.5 bit times at 9600 baud: the middle of the last frame's stop bit
+                ValidationRecord.Row("el.serial2", 79.5 / 9600 * 1000, int.Parse(m.Groups[1].Value) / 1000.0, "ms", 3, 1);
             Assert.InRange(int.Parse(m.Groups[1].Value), 8200, 8700);
             Assert.True(lows >= 8, "every frame starts with its start bit low on the pad");
         }

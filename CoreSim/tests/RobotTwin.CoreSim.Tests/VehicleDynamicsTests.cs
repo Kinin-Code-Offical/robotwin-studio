@@ -147,6 +147,7 @@ namespace RobotTwin.CoreSim.Tests
             double expected = mech.TotalMass * 9.81 * Math.Sin(theta) / 2 * mech.Wheels[0].Wheel.Radius /
                               (motor.GearRatio * motor.GearEfficiency * motor.MotorConstant);
             _out.WriteLine($"flat {flat:F3} A at {v0:F2} m/s, 10° up {up:F3} A at {v1:F2} m/s, Δ {up - flat:F3} A (expected {expected:F3} A), η {motor.GearEfficiency:F2}");
+            ValidationRecord.Row("el.slope-current", expected, up - flat, "A", 3, 0);   // [d21-1b]
             Rel(expected, up - flat, 0.25, "current rise on the slope");
             Assert.True(v1 < v0, "slower uphill (back-EMF)");
         }
@@ -183,6 +184,7 @@ namespace RobotTwin.CoreSim.Tests
             double expected = mu * 0.2 * 9.81 / 2 * mech.Wheels[0].Wheel.Radius / (motor.GearRatio * motor.GearEfficiency * motor.MotorConstant);
             _out.WriteLine($"box moved {box.Position.X - x0:F2} m; current free {free:F3} A, pushing {push:F3} A (Δ {push - free:F3}, expected {expected:F3})");
             Assert.True(box.Position.X - x0 > 0.3, "the robot pushes the box");
+            ValidationRecord.Row("el.box-current", expected, push - free, "A", 3, 0);   // [d21-1b]
             Rel(expected, push - free, 0.35, "extra current while pushing");
         }
 

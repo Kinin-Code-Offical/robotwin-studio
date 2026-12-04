@@ -48,6 +48,8 @@ namespace RobotTwin.CoreSim.Tests
 
             double drop = V(0.005) - V(1.5);
             _out.WriteLine($"load regulation 5 mA → 1.5 A: {drop * 1e3:0.00} mV (datasheet typ. 10 mV, max. 25 mV)");
+            ValidationRecord.Cells("el.reg-load", ValidationRecord.Cell.Of("10 mV"), new ValidationRecord.Cell(drop * 1e3, "0.00", "mV"),   // [d21-1b] the datasheet's typical
+                new ValidationRecord.Cell(drop * 1e3 - 10, "+0.00", "mV"), new ValidationRecord.Cell((drop * 1e3 / 10 - 1) * 100, "+0", "", true));
             Assert.InRange(drop, 0.005, 0.025);
         }
 
@@ -56,6 +58,7 @@ namespace RobotTwin.CoreSim.Tests
         {
             // Figure 7, C_OUT = 0, I_OUT = 500 mA, read off the log–log graph (±40 %)
             var points = new (double F, double Z)[] { (100, 0.008), (1e3, 0.009), (1e4, 0.028), (1e5, 0.27) };
+            var seen = new System.Collections.Generic.List<(double Sheet, double Z)>();   // [d21-1b]
             foreach (var (f, zSheet) in points)
             {
                 const double ia = 0.05;
@@ -75,6 +78,10 @@ namespace RobotTwin.CoreSim.Tests
                 double re = Rout + Rol * x * x / den, im = Rol * Rol * x / den;
                 double z = (hi - lo) / (2 * ia), model = Math.Sqrt(re * re + im * im);
                 _out.WriteLine($"{f,8:0} Hz: |Z| {z * 1e3,8:0.00} mΩ (R + jωL ∥ R_ol {model * 1e3:0.00} mΩ, datasheet ≈ {zSheet * 1e3:0} mΩ, {(z / zSheet - 1) * 100:+0;-0} %)");
+                seen.Add((zSheet, z));
+                if (seen.Count == points.Length)
+                    ValidationRecord.Cells("el.reg-impedance", ValidationRecord.Nums("0", "mΩ", " / ", seen.Select(x => x.Sheet * 1e3).ToArray()), ValidationRecord.Nums("0.0", "mΩ", " / ", seen.Select(x => x.Z * 1e3).ToArray()),
+                        ValidationRecord.Nums("+0.0", "mΩ", " / ", seen.Select(x => (x.Z - x.Sheet) * 1e3).ToArray()), ValidationRecord.Nums("+0", "%", " / ", seen.Select(x => (x.Z / x.Sheet - 1) * 100).ToArray()));
                 Assert.InRange(z / model, 0.97, 1.03);
                 Assert.InRange(z / zSheet, 0.6, 1.4);
             }
@@ -129,6 +136,7 @@ namespace RobotTwin.CoreSim.Tests
 
             double dipSim = before - lowSim, dipRef = (5.0 - Rout * i0) - lowRef;
             _out.WriteLine($"0.1 → 0.6 A in 1 µs on 0.1 µF: dip {dipSim * 1e3:0.0} mV (the model's equations {dipRef * 1e3:0.0} mV, {(dipSim / dipRef - 1) * 100:0.0} %); largest difference {worst * 1e3:0.00} mV; settles at {sim.NodeVoltage("vout"):0.0000} V (5 − R·I {5 - Rout * i1:0.0000} V)");
+            ValidationRecord.Row("el.reg-step", dipRef * 1e3, dipSim * 1e3, "mV", 1, 1);   // [d21-1b]
             Assert.InRange(dipSim / dipRef, 0.95, 1.05);
             Assert.True(worst < 0.05 * dipRef, $"{worst * 1e3:0.0} mV");
         }

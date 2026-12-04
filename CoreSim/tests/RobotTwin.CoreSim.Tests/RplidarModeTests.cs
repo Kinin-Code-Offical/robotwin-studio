@@ -33,6 +33,7 @@ namespace RobotTwin.CoreSim.Tests
         [Fact]
         public void ATriangulationScannersBearingFollowsSlamtecsCompensation()
         {
+            var pairs = new List<(double Comp, double Sdk)>();   // [d21-1b]
             foreach (double wall in new[] { 0.25, 0.5, 1.0, 3.0, 8.0 })
             {
                 var spec = LidarSpec.A1;
@@ -51,8 +52,15 @@ namespace RobotTwin.CoreSim.Tests
                 int k2 = 98361 / distQ2;
                 double sdk = (8 * Math.PI * 65536 / 180 - (k2 << 6) - k2 * k2 * k2 / 98304) / 65536 * 180 / Math.PI;
                 _out.WriteLine($"wall {wall} m: range {s.Range:F4} m, turret − bearing {comp:F3}°, Slamtec {sdk:F3}°");
+                pairs.Add((comp, sdk));
                 Assert.InRange(comp - sdk, -0.08, 0.08);
             }
+
+            var off = pairs.OrderByDescending(x => Math.Abs(x.Comp - x.Sdk)).First();
+            ValidationRecord.Cells("el.lidar-compensation",
+                ValidationRecord.Text("{0}–{1}°", "{0}–{1}°", ValidationRecord.Num(pairs.Min(x => x.Sdk), "0.000"), ValidationRecord.Num(pairs.Max(x => x.Sdk), "0.000")),
+                ValidationRecord.Text("{0}–{1}°", "{0}–{1}°", ValidationRecord.Num(pairs.Min(x => x.Comp), "0.000"), ValidationRecord.Num(pairs.Max(x => x.Comp), "0.000")),
+                ValidationRecord.Text("en çok {0}°", "at most {0}°", ValidationRecord.Num(off.Comp - off.Sdk, "+0.000")), ValidationRecord.Cell.Of("—"));
         }
 
         private static List<(double Deg, double Mm)> Run(RplidarA1.ScanMode mode, out RplidarA1 a1, out int capsules)
@@ -213,6 +221,14 @@ namespace RobotTwin.CoreSim.Tests
             double rms = Math.Sqrt(wall.Average(w => (w.X - 900) * (w.X - 900)));
             double meanX = wall.Average(w => w.X);
             _out.WriteLine($"  wall: {wall.Count} points, mean x {meanX:F1} mm, rms {rms:F1} mm");
+            ValidationRecord.Gather("el.lidar-modes", (int)mode, 3, (Mean: meanX, Rms: rms), r =>   // [d21-1b] standard, Express, Boost
+            {
+                var far = r.OrderByDescending(x => Math.Abs(x.Mean - 900)).First();
+                ValidationRecord.Cells("el.lidar-modes", ValidationRecord.Cell.Of("x = 900 mm"),
+                    ValidationRecord.Text("{0}–{1} mm (saçılma {2}–{3} mm)", "{0}–{1} mm (spread {2}–{3} mm)", ValidationRecord.Num(r.Min(x => x.Mean), "0.0"), ValidationRecord.Num(r.Max(x => x.Mean), "0.0"),
+                        ValidationRecord.Num(r.Min(x => x.Rms), "0.0"), ValidationRecord.Num(r.Max(x => x.Rms), "0.0")),
+                    new ValidationRecord.Cell(far.Mean - 900, "+0.0", "mm"), new ValidationRecord.Cell((far.Mean / 900 - 1) * 100, "+0.00", "", true));
+            });
             Assert.InRange(meanX, 895, 905);
             Assert.InRange(rms, 0, 16);   // the A1's 1 % noise (≈ 9–12 mm) and the scale's steps, no angle error on top
         }
@@ -243,6 +259,10 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal(new[] { 500.0, 250.0, 125.0 }, new[] { 0, 1, 2 }.Select(m => BitConverter.ToUInt32(Conf(0x71, m), 0) / 256.0));
             Assert.Equal(12u, BitConverter.ToUInt32(Conf(0x74, 2), 0) >> 8);
             Assert.Equal(new byte[] { 0x81, 0x82, 0x84 }, new[] { 0, 1, 2 }.Select(m => Conf(0x75, m)[0]).ToArray());
+            ValidationRecord.Cells("el.lidar-conf", ValidationRecord.Cell.Of("500 / 250 / 125 µs, 12 m, 81/82/84"),   // [d21-1b] what it answers, read back
+                ValidationRecord.Cell.Of(string.Join(" / ", new[] { 0, 1, 2 }.Select(m => (BitConverter.ToUInt32(Conf(0x71, m), 0) / 256.0).ToString("0", System.Globalization.CultureInfo.InvariantCulture))) + " µs, " +
+                    (BitConverter.ToUInt32(Conf(0x74, 2), 0) >> 8) + " m, " + string.Join("/", new[] { 0, 1, 2 }.Select(m => Conf(0x75, m)[0].ToString("X2")))),
+                ValidationRecord.Cell.Of("0"), ValidationRecord.Cell.Of("—"));
         }
 
         [Fact]

@@ -533,8 +533,8 @@ Buharlaşmada küçük kap metrekare başına havuzdan hızlıdır (sınır taba
 | Motorun yüksüz devri (6,28 V, datasheet) | ≈209 rpm | 210 rpm | — | +0,5 % | −12 / +2 % |
 | <!--v:el.energy-->Dişli motorun enerji bilançosu, 3 s: kaynağın verdiği = kablo + sargı + sürtünme + dişli + yüke iş + depolanan (volan, sargının alanı) | 8,309 J | 8,309 J (0,434 + 3,482 + 1,040 + 0,937 + 2,187 + 0,229) | — | +0,001 % | ±0,5 % |
 | <!--v:el.winding-heat-->Aynı motorda sargı ısısı = kendi sıcaklık artışı + gövdesine geçen | 3,482 J | 2,995 + 0,487 J | — | −3·10⁻⁵ J | 10⁻³ J |
-| %10 eğimde motor akımı artışı | 0,059 A | 0,055 A | −0,004 A | −7 % | ±25 % |
-| Kutu iterken akım artışı | 0,052 A | 0,054 A | +0,002 A | +4 % | ±35 % |
+| <!--v:el.slope-current-->10° eğimde motor akımı artışı | 0,059 A | 0,054 A | −0,005 A | −8 % | ±25 % |
+| <!--v:el.box-current-->Kutu iterken akım artışı | 0,052 A | 0,053 A | +0,001 A | +2 % | ±35 % |
 | Enkoder kenar sayısı | 1940 | 1940 | 0 | 0 % | ±10 % |
 | <!--v:el.inrush-peak-->DC motorun kalkış akımı, tepe (6 V, 2 Ω, 1 mH, k 0,01; sargı ve rotor denklemlerinin ince adımlı çözümü) | 2,7906 A | 2,7914 A | +0,0008 A | +0,03 % | ±2 % |
 | <!--v:el.inrush-time-->Aynı, tepeye varış | 1,90 ms | 1,90 ms | 0 ms | ≈0 % | ±0,2 ms |
@@ -545,32 +545,32 @@ Buharlaşmada küçük kap metrekare başına havuzdan hızlıdır (sınır taba
 | <!--v:el.l298n-->L298N, 12 V, tam görev, 10 Ω / 5 Ω yük: köprünün düşümü (veri sayfası tipik: 1 A'de 2,55 V, 2 A'de 3,7 V) | 2,492 / 3,378 V | 2,492 / 3,378 V | 0 / 0 V | — | ±0,1 V |
 | <!--v:el.drv-coast-->DRV8833 ve TT motor (6 V), 1 s tam hızda, sonra 50 ms: iki giriş LOW (boşta) / iki giriş HIGH (fren), kalan hız | boşta döner / durur | %75 / %4,5 | — | — | > %50 / boştakinin yarısından az |
 | <!--v:el.drv-decay-->Aynı, yarım görev: yavaş sönüm / hızlı sönüm, tam hıza oranı | ≈ %50 / daha hızlı | %47,1 / %89,1 | — | — | %42–55 / yavaşın 1,2 katından fazla |
-| İki Uno gerçek yazılımlarında (Arduino uyumluluk çizimi) aynı DRV8833 kanalının birer girişinde, TT motor: A'nın analogWrite(9, 128)'i tek başına / B'ninki de eklenince motorun hızı | ileri döner / durur | 930,9 / 1,1 rad/s | — | — | > 300 / tek başınakinin %5'inden az |
-| Bir Uno'nun D2'yi D9'a kopyalayan döngüsü, DRV8833, TT motor; 0,5 Hz kare dalganın iki yükselen kenarında gecikme ölçütleri: kod / köprünün yarı iletimi (2 ms süzgeç: τ·ln 2) / akımın durma akımının yarısı / motorun yarı hızı | ≤ bir adım; 1,386 ms; köprüden sonra; akımdan sonra | 0,050; 1,365; 1,9; 19,1 ms | — | — | ≤ 50 µs; ±1 adım; sıralı, her kenarda aynı |
+| <!--v:el.two-boards-->İki Uno gerçek yazılımlarında (Arduino uyumluluk çizimi) aynı DRV8833 kanalının birer girişinde, TT motor: A'nın analogWrite(9, 128)'i tek başına / B'ninki de eklenince motorun hızı | ileri döner / durur | 930,9 / 1,1 rad/s | — | — | > 300 / tek başınakinin %5'inden az |
+| <!--v:el.latency-->Bir Uno'nun D2'yi D9'a kopyalayan döngüsü, DRV8833, TT motor; 0,5 Hz kare dalganın iki yükselen kenarında gecikme ölçütleri: kod / köprünün yarı iletimi (2 ms süzgeç: τ·ln 2) / akımın durma akımının yarısı / motorun yarı hızı | ≤ bir adım; 1,386 ms; köprüden sonra; akımdan sonra | 0,050; 1,365; 1,9; 19,1 ms | — | — | ≤ 50 µs; ±1 adım; sıralı, her kenarda aynı |
 | <!--v:el.stepper-slow-->Aynı, yavaş artan yükte (K·I ± detent) | 0,144–0,188 N·m | 0,1854 N·m | — | aralıkta | aralık |
-| LM7805 yük regülasyonu, 5 mA → 1,5 A (TI veri sayfası: tipik 10, en çok 25 mV) | 10 mV | 11,96 mV | +1,96 mV | +20 % | en çok 25 mV |
-| LM7805 çıkış empedansı, çıkış kondansatörü yok (veri sayfası Şekil 7, grafikten): 100 Hz / 1 kHz / 10 kHz / 100 kHz | 8 / 9 / 28 / 270 mΩ | 8,0 / 8,7 / 32,7 / 305 mΩ | 0 mΩ / −0,3 mΩ / +4,7 mΩ / +35 mΩ | 0 / −4 / +17 / +13 % | ±40 % |
-| LM7805, 0,1 µF üzerinde 0,1 → 0,6 A basamak (1 µs): çıkışın çöküşü, modelin denklemlerinin ince adımlı çözümüne göre | 244,5 mV | 243,9 mV | −0,6 mV | −0,2 % | ±5 % |
-| GPS medyan yatay hatası (datasheet CEP) | 2,5 m | 2,64 m | +0,14 m | +6 % | 1,2–4,5 m |
-| Tekerlek ağının yarıçapı (ortalama / en kötü) | — | %0,07 / %1,47 | — | — | en kötü ≤ %3 |
-| Kendine bağlı tel, ESP32 Serial2 9600 8N1, 8 karakter: son baytın durdurma bitinin ortasına dek 79,5 bit | 8,281 ms | 8,300 ms | +0,019 ms | +0,2 % | ±2 % |
-| RPLIDAR A1'in açı düzeltmesi 0,25–8 m'de (Slamtec sürücüsünün formülü: 8° − 24 mm/mesafe) | 2,509–7,832° | 2,496–7,830° | en çok −0,053° | — | ±0,08° |
-| A1'in üç kipinde (standart, Express, Boost) 0,9 m'deki duvar, Slamtec'in çözme koduyla, ±40° | x = 900 mm | 899,4–899,8 mm (saçılma 9,1–9,5 mm) | −0,6 mm | −0,07 % | ±5 mm |
-| A1 GET_LIDAR_CONF: örnek süreleri, menzil, yanıt türleri (firmware 1.29) | 500 / 250 / 125 µs, 12 m, 81/82/84 | aynı | 0 | — | birebir |
-| Pico PIO ws2812, 800 kHz: bölücü (133 MHz / 10 / 800 kHz) | 16,625 (16 + 160/256) | 16,160 | 0 | — | birebir; şeritteki dört renk birebir |
-| Pico PIO IRQ, 133 MHz / 2078,125 / 64 çevrim = 1 kHz: 500 ms'de kesme (t = 0 dahil) | 501 | 501 | 0 | 0 | ±3 |
-| Blue Pill TIM2, 100 Hz (STM32duino'nun bölücü seçimi: 720 000 çevrim / 65 536 + 1) | PSC 11 | 11 | 0 | — | birebir |
-| Blue Pill servo darbesi: map(767, 0, 1023, 1000, 2000), TIM1 50 Hz (72 MHz / 22 / 65 454) | 1749 µs, 50,0003 Hz | 1749 µs, 50,000 Hz | 0 µs | ≈0 % | ±3 µs |
-| Blue Pill ADC, PA0'da 0,825 V (12 bit, 10 bit okunur) | 256 | 256 | 0 | 0 % | ±2 |
-| Pico W BTstack servis keşfi, tek 128 bitlik servis: MTU değişimi + bir yanıt + son istek, 15 ms aralık | 45 ms | 48 ms | +3 ms (2 ms'lik bağlam adımı) | +6,7 % | 44–54 ms |
-| Aynı bağlantıda tek özelliğin keşfi (bir yanıt + son istek) ve CCCD aboneliği (tutamaç bulunur, sonra yazılır) | 30 ms, 30 ms | 34 ms, 34 ms | +4 ms | +13 % | 29–36 ms |
-| Pico W okuma yanıtı, MTU 23 (dinamik değer: önce uzunluk sorusu, sonra MTU − 1 baytlık tampon) | 22 bayt | 22 bayt | 0 | — | birebir |
-| Nucleo-F401RE TIM2, 100 Hz, 84 MHz'ten (STM32duino'nun bölücü seçimi: 840 000 / 65 536 + 1) | PSC 13 | 13 | 0 | — | birebir |
-| Nucleo-64 ST morpho: CN7 ile CN10'un dış sıraları arası (UM1724, Şekil 5) | 63,50 mm | 63,50 mm | 0 | — | birebir |
-| Uno R3 başlıkları deliklere göre: güç başlığının 1. pini, SCL ve D0 en yakın deliklerinden (UM1724'ün Uno uyumlu ölçüleri) | 13,97 / 3,56 / 2,54 mm | 13,97 / 3,56 / 2,54 mm | 0 | — | birebir |
-| LM35 / TMP36 çıkışı, nesnesi 60 / −10 °C'de (veri sayfaları: 10 mV/°C; 500 mV + 10 mV/°C) | 599,9 / 400,0 mV | 600,0 / 400,0 mV | +0,1 / 0 mV | ≈0 | ±10 mV |
-| 5 mm kırmızı LED (20 mA, 1,5 lm, 60° dağınık mercek) altında 3,6 cm'deki LDR, karanlık oda: I0/d² | 1068 lx | 1130 lx (zeminden yansıma dahil) | +62 lx | +6 % | ×0,4–×2,5 |
-| Aktif buzzer'dan 10 cm'de ses basıncı (veri sayfası 85 dB) ve ön yükselteçsiz mikrofon modülünün çıkışı (28 mV/Pa): 2√2·p·S | 85,0 dB, 28,2 mV t-t | 85,0 dB, 28,2 mV t-t | 0 | ≈0 | 15–40 mV |
+| <!--v:el.reg-load-->LM7805 yük regülasyonu, 5 mA → 1,5 A (TI veri sayfası: tipik 10, en çok 25 mV) | 10 mV | 11,96 mV | +1,96 mV | +20 % | en çok 25 mV |
+| <!--v:el.reg-impedance-->LM7805 çıkış empedansı, çıkış kondansatörü yok (veri sayfası Şekil 7, grafikten): 100 Hz / 1 kHz / 10 kHz / 100 kHz | 8 / 9 / 28 / 270 mΩ | 8,0 / 8,6 / 32,7 / 305,0 mΩ | 0 / −0,4 / +4,7 / +35,0 mΩ | 0 / −4 / +17 / +13 % | ±40 % |
+| <!--v:el.reg-step-->LM7805, 0,1 µF üzerinde 0,1 → 0,6 A basamak (1 µs): çıkışın çöküşü, modelin denklemlerinin ince adımlı çözümüne göre | 244,5 mV | 243,9 mV | −0,5 mV | −0,2 % | ±5 % |
+| <!--v:el.gps-->GPS medyan yatay hatası (datasheet CEP) | 2,50 m | 2,64 m | +0,14 m | +5 % | 1,2–4,5 m |
+| <!--v:el.wheel-mesh-->Tekerlek ağının yarıçapı (ortalama / en kötü) | — | %0,15 / %2,15 | — | — | en kötü ≤ %3 |
+| <!--v:el.serial2-->Kendine bağlı tel, ESP32 Serial2 9600 8N1, 8 karakter: son baytın durdurma bitinin ortasına dek 79,5 bit | 8,281 ms | 8,300 ms | +0,019 ms | +0,2 % | ±2 % |
+| <!--v:el.lidar-compensation-->RPLIDAR A1'in açı düzeltmesi 0,25–8 m'de (Slamtec sürücüsünün formülü: 8° − 24 mm/mesafe) | 2,509–7,832° | 2,496–7,830° | en çok −0,053° | — | ±0,08° |
+| <!--v:el.lidar-modes-->A1'in üç kipinde (standart, Express, Boost) 0,9 m'deki duvar, Slamtec'in çözme koduyla, ±40° | x = 900 mm | 899,4–899,8 mm (saçılma 9,1–9,5 mm) | −0,6 mm | −0,07 % | ±5 mm |
+| <!--v:el.lidar-conf-->A1 GET_LIDAR_CONF: örnek süreleri, menzil, yanıt türleri (firmware 1.29) | 500 / 250 / 125 µs, 12 m, 81/82/84 | 500 / 250 / 125 µs, 12 m, 81/82/84 | 0 | — | birebir |
+| <!--v:el.pio-ws2812-->Pico PIO ws2812, 800 kHz: bölücü (133 MHz / 10 / 800 kHz) | 16,625 (16 + 160/256) | 16,160 | 0 | — | birebir; şeritteki dört renk birebir |
+| <!--v:el.pio-irq-->Pico PIO IRQ, 133 MHz / 2078,125 / 64 çevrim = 1 kHz: 500 ms'de kesme (t = 0 dahil) | 501 | 501 | 0 | 0 | ±3 |
+| <!--v:el.bluepill-tim2-->Blue Pill TIM2, 100 Hz (STM32duino'nun bölücü seçimi: 720 000 çevrim / 65 536 + 1) | PSC 11 | 11 | 0 | — | birebir |
+| <!--v:el.bluepill-servo-->Blue Pill servo darbesi: map(767, 0, 1023, 1000, 2000), TIM1 50 Hz (72 MHz / 22 / 65 454) | 1749 µs, 50,0004 Hz | 1749 µs, 50,000 Hz | 0 µs | ≈0 % | ±3 µs |
+| <!--v:el.bluepill-adc-->Blue Pill ADC, PA0'da 0,825 V (12 bit, 10 bit okunur) | 256 | 256 | 0 | ≈0 % | ±2 |
+| <!--v:el.ble-services-->Pico W BTstack servis keşfi, tek 128 bitlik servis: MTU değişimi + bir yanıt + son istek, 15 ms aralık | 45 ms | 48 ms | +3 ms (2 ms'lik bağlam adımı) | +6,7 % | 44–54 ms |
+| <!--v:el.ble-characteristic-->Aynı bağlantıda tek özelliğin keşfi (bir yanıt + son istek) ve CCCD aboneliği (tutamaç bulunur, sonra yazılır) | 30 ms, 30 ms | 34 ms, 34 ms | +4 ms | +13 % | 29–36 ms |
+| <!--v:el.ble-read-->Pico W okuma yanıtı, MTU 23 (dinamik değer: önce uzunluk sorusu, sonra MTU − 1 baytlık tampon) | 22 bayt | 22 bayt | 0 | — | birebir |
+| <!--v:el.nucleo-tim2-->Nucleo-F401RE TIM2, 100 Hz, 84 MHz'ten (STM32duino'nun bölücü seçimi: 840 000 / 65 536 + 1) | PSC 13 | 13 | 0 | — | birebir |
+| <!--v:el.nucleo-morpho-->Nucleo-64 ST morpho: CN7 ile CN10'un dış sıraları arası (UM1724, Şekil 5) | 63,50 mm | 63,50 mm | 0 | — | birebir |
+| <!--v:el.uno-headers-->Uno R3 başlıkları deliklere göre: güç başlığının 1. pini, SCL ve D0 en yakın deliklerinden (UM1724'ün Uno uyumlu ölçüleri) | 13,97 / 3,56 / 2,54 mm | 13,97 / 3,56 / 2,54 mm | 0 | — | birebir |
+| <!--v:el.lm35-tmp36-->LM35 / TMP36 çıkışı, nesnesi 60 / −10 °C'de (veri sayfaları: 10 mV/°C; 500 mV + 10 mV/°C) | 599,8 / 400,2 mV | 600,0 / 400,0 mV | +0,2 / −0,2 mV | ≈0 | ±10 mV |
+| <!--v:el.ldr-led-->5 mm kırmızı LED (20 mA, 1,5 lm, 60° dağınık mercek) altında 3,6 cm'deki LDR, karanlık oda: I0/d² | 892 lx | 939 lx (zeminden yansıma dahil) | +47 lx | +5 % | ×0,4–×2,5 |
+| <!--v:el.buzzer-->Aktif buzzer'dan 10 cm'de ses basıncı (veri sayfası 85 dB) ve ön yükselteçsiz mikrofon modülünün çıkışı (28 mV/Pa): 2√2·p·S | 85,0 dB, 28,1 mV t-t | 85,0 dB, 28,2 mV t-t | 0 dB; +0,1 mV | ≈0 | 15–40 mV |
 
 **Test, kaynak, koşullar ve geçerlilik:** `CircuitAccuracyTests`, `MotorStartValidationTests`, `MosfetSwitchingValidationTests`, `StepperTests`, `RegulatorLoadValidationTests`, `EnergyBalanceTests`, `EncoderMotorWorldTests`, `AmbientSensingTests` ve sensör testleri. Referanslar: RC, RL ve LC devrelerinin analitik çözümleri, modelin kendi denklemlerinin ince adımlı çözümü, veri sayfaları (TI LM7805, SNOSBT0L), step motor için enerji yöntemi. Koşullar: devre değerleri satırlarda. Geçerlilik: [Devre](../fizik/01-devre.md) bölümünün geçerlilik aralığı.
 
@@ -580,10 +580,10 @@ Kalıcı mıknatıs: düzgün mıknatıslanmış silindirin yüzlerindeki manyet
 
 | Durum | Referans | RobotWin | Fark |
 |---|---|---|---|
-| N42 disk Ø12,7 × 6,35 mm, çelik plakaya temas (K&J D84, Case 1) | 48,4 N | 50,9 N | +5,2 % |
-| N42 disk Ø12,7 × 3,18 mm, temas (K&J D82) | 28,6 N | 30,9 N | +8,2 % |
-| Aynı disk, 0,76 mm kâğıt arayla | 13,3 N | 14,2 N | +7,1 % |
-| Ledex B12 solenoid, dört görev çevrimi eğrisi (178–561 A·sarım, 0,64–5,08 mm strok; grafiğin 1 oz'dan büyük okunan 16 noktası) | veri sayfası | — | en çok −10,4 % |
+| <!--v:mag.d84-->N42 disk Ø12,7 × 6,35 mm, çelik plakaya temas (K&J D84, Case 1) | 48,4 N | 50,9 N | +5,2 % |
+| <!--v:mag.d82-->N42 disk Ø12,7 × 3,18 mm, temas (K&J D82) | 28,6 N | 30,9 N | +8,2 % |
+| <!--v:mag.d82-paper-->Aynı disk, 0,76 mm kâğıt arayla | 13,3 N | 14,2 N | +7,1 % |
+| <!--v:mag.ledex-b12-->Ledex B12 solenoid, dört görev çevrimi eğrisi (178–561 A·sarım, 0,64–5,08 mm strok; grafiğin 1 oz'dan büyük okunan 16 noktası) | veri sayfası | — | en çok −10,4 % |
 
 **Test ve sınırlar:** `MagneticsTests` (dünyada mıknatıs çeliği kaldırır, alüminyumu bırakır; 12 V solenoid pistonunu yalnız enerjiliyken çeker). İki mıknatıs birbirini mıknatıs ve çelik gibi çeker, itmez; bobinin endüktansı (akımın yükselişi, pistonun geri EMK'sı) devrede yok; çok hafif bir parça bir adımda yüzeyi geçmesin diye çekiş o adımda aralığı kapatacak kadarla sınırlı.
 

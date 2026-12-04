@@ -172,6 +172,16 @@ void loop() {
             _out.WriteLine(text);
             var c = load.Strip.Colors;
             _out.WriteLine($"frames {load.Strip.Frames}: " + string.Join(" ", c.Select(x => $"({x.R},{x.G},{x.B})")));
+            {
+                var dv = System.Text.RegularExpressions.Regex.Match(text, @"div=(\d+)\.(\d+)");   // [d21-1b] the divider's whole part and its 256ths
+                if (dv.Success)
+                {
+                    int whole = int.Parse(dv.Groups[1].Value), frac = int.Parse(dv.Groups[2].Value);
+                    ValidationRecord.Cells("el.pio-ws2812", ValidationRecord.Cell.Of("16,625 (16 + 160/256)", "16.625 (16 + 160/256)"), ValidationRecord.Cell.Of(whole + "," + dv.Groups[2].Value, whole + "." + dv.Groups[2].Value),
+                        ValidationRecord.Text("{0}", "{0}", ValidationRecord.Num(whole + frac / 256.0 - 133e6 / 10 / 800e3, "+0.000")), ValidationRecord.Cell.Of("—"));
+                }
+            }
+
             Assert.Contains("PIO offset=28 sm=0 div=16.160", text);
             Assert.InRange(load.Strip.Frames, 40, 60);   // a frame every 5 ms and its 4 × 30 µs
             Assert.Equal((byte)255, c[0].R);
@@ -390,6 +400,12 @@ void loop() { delay(10); }
             var m = System.Text.RegularExpressions.Regex.Match(text, @"PICO aldi '([^']*)' tik=(\d+) hata=(\d)");
             Assert.True(m.Success, text);
             Assert.Equal("esp32 pio rx", m.Groups[1].Value);
+            {
+                int irqs = int.Parse(m.Groups[2].Value);   // [d21-1b]
+                ValidationRecord.Cells("el.pio-irq", ValidationRecord.Cell.Of("501"), ValidationRecord.Cell.Of(irqs.ToString(System.Globalization.CultureInfo.InvariantCulture)),
+                    ValidationRecord.Text("{0}", "{0}", ValidationRecord.Num(irqs - 501, "+0")), ValidationRecord.Text("{0}", "{0}", ValidationRecord.Num(irqs - 501, "+0")));
+            }
+
             Assert.InRange(int.Parse(m.Groups[2].Value), 497, 501);   // 1 kHz over the 500 ms it ran
             Assert.Equal("0", m.Groups[3].Value);
         }

@@ -392,6 +392,16 @@ void loop() { delay(250); Serial.printf(""notes=%d last=%d\n"", notes, lastv); }
             string text = RunPicoAndEsp(PicoWPeripheral, EspCentral, 300);
             Assert.Contains("PICO baglandi", text);
             Assert.Contains("ESP ok=1 ad=Pico W v1=42 v2=7", text);
+            {
+                var size = System.Text.RegularExpressions.Regex.Match(text, @"PICO okundu \d+ boyut=(\d+)");   // [d21-1b] MTU 23 less the opcode
+                if (size.Success)
+                {
+                    int n = int.Parse(size.Groups[1].Value);
+                    ValidationRecord.Cells("el.ble-read", ValidationRecord.Cell.Of("22 bayt", "22 bytes"), ValidationRecord.Text("{0} bayt", "{0} bytes", ValidationRecord.Num(n, "0")),
+                        ValidationRecord.Text("{0}", "{0}", ValidationRecord.Num(n - 22, "+0")), ValidationRecord.Cell.Of("—"));
+                }
+            }
+
             Assert.Contains("PICO okundu 42 boyut=22 uzunluk-sorusu=1", text);
             Assert.Contains("PICO yazildi 7", text);
             Assert.Contains("PICO cccd 1 0", text);
@@ -495,6 +505,16 @@ void loop() {
             Assert.Contains("PICO baglandi kesif=0 ikinci=149", text);
             Assert.Contains("PICO servis 4FAFC201-1FB5-459E-8FCC-C5C9C331914B", text);
             Assert.Contains("PICO ozellik props=12", text);   // READ | NOTIFY
+            {
+                double services = Ms(text, "PICO servisler bitti "), chars = Ms(text, "PICO ozellikler bitti "), sub = Ms(text, "PICO abone 0 ");   // [d21-1b]
+                ValidationRecord.Cells("el.ble-services", ValidationRecord.Cell.Of("45 ms"), new ValidationRecord.Cell(services, "0", "ms"),
+                    ValidationRecord.Text("{0} ms (2 ms'lik bağlam adımı)", "{0} ms (the 2 ms context step)", ValidationRecord.Num(services - 45, "+0")), new ValidationRecord.Cell((services / 45 - 1) * 100, "+0.0", "", true));
+                double off = Math.Abs(chars - 30) > Math.Abs(sub - 30) ? chars - 30 : sub - 30;
+                ValidationRecord.Cells("el.ble-characteristic", ValidationRecord.Cell.Of("30 ms, 30 ms"),
+                    ValidationRecord.Text("{0} ms, {1} ms", "{0} ms, {1} ms", ValidationRecord.Num(chars, "0"), ValidationRecord.Num(sub, "0")),
+                    ValidationRecord.Text("{0} ms", "{0} ms", ValidationRecord.Num(off, "+0")), new ValidationRecord.Cell(off / 30 * 100, "+0", "", true));
+            }
+
             Assert.InRange(Ms(text, "PICO servisler bitti "), 44, 54);
             Assert.InRange(Ms(text, "PICO ozellikler bitti "), 29, 36);
             Assert.Contains("PICO abone 0", text);

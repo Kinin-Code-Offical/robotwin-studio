@@ -533,8 +533,8 @@ A small dish evaporates faster per square metre than a pool (its boundary layer 
 | Motor no-load speed (6.28 V, datasheet) | ≈209 rpm | 210 rpm | — | +0.5 % | −12 / +2 % |
 | <!--v:el.energy-->A gear motor's energy over 3 s: what the supply gave = wiring + winding + friction + gears + work on the load + stored (flywheel, the winding's field) | 8.309 J | 8.309 J (0.434 + 3.482 + 1.040 + 0.937 + 2.187 + 0.229) | — | +0.001 % | ±0.5 % |
 | <!--v:el.winding-heat-->Same motor: winding heat = its own temperature rise + heat into its housing | 3.482 J | 2.995 + 0.487 J | — | −3·10⁻⁵ J | 10⁻³ J |
-| Motor current rise on a 10 % slope | 0.059 A | 0.055 A | −0.004 A | −7 % | ±25 % |
-| Current rise while pushing a box | 0.052 A | 0.054 A | +0.002 A | +4 % | ±35 % |
+| <!--v:el.slope-current-->Motor current rise on a 10° slope | 0.059 A | 0.054 A | −0.005 A | −8 % | ±25 % |
+| <!--v:el.box-current-->Current rise while pushing a box | 0.052 A | 0.053 A | +0.001 A | +2 % | ±35 % |
 | Encoder edge count | 1940 | 1940 | 0 | 0 % | ±10 % |
 | <!--v:el.inrush-peak-->DC motor's inrush current, peak (6 V, 2 Ω, 1 mH, k 0.01; the winding and rotor equations solved with a fine step) | 2.7906 A | 2.7914 A | +0.0008 A | +0.03 % | ±2 % |
 | <!--v:el.inrush-time-->Same, time to the peak | 1.90 ms | 1.90 ms | 0 ms | ≈0 % | ±0.2 ms |
@@ -545,32 +545,32 @@ A small dish evaporates faster per square metre than a pool (its boundary layer 
 | <!--v:el.l298n-->L298N, 12 V, full duty, 10 Ω / 5 Ω load: the bridge's drop (datasheet typical: 2.55 V at 1 A, 3.7 V at 2 A) | 2.492 / 3.378 V | 2.492 / 3.378 V | 0 / 0 V | — | ±0.1 V |
 | <!--v:el.drv-coast-->DRV8833 and a TT motor (6 V), 1 s at full speed, then 50 ms: both inputs LOW (coast) / both HIGH (brake), the speed left | coasts on / stops | 75 % / 4.5 % | — | — | > 50 % / under half the coast's |
 | <!--v:el.drv-decay-->The same at half duty: slow decay / fast decay, share of full speed | ≈ 50 % / faster | 47.1 % / 89.1 % | — | — | 42–55 % / over 1.2 × slow |
-| Two Unos on their real firmware (the Arduino compatibility sketch), each on one input of the same DRV8833 channel, a TT motor: A's analogWrite(9, 128) alone / with B's added, the motor's speed | runs forward / stops | 930.9 / 1.1 rad/s | — | — | > 300 / under 5 % of A's alone |
-| A Uno loop copying D2 to D9, a DRV8833, a TT motor; latency metrics at two rising edges of a 0.5 Hz square wave: the code / the bridge conducting half the time (2 ms filter: τ·ln 2) / the current at half its stall / the motor at half speed | ≤ one step; 1.386 ms; after the bridge; after the current | 0.050; 1.365; 1.9; 19.1 ms | — | — | ≤ 50 µs; ±1 step; in order, the same at each edge |
+| <!--v:el.two-boards-->Two Unos on their real firmware (the Arduino compatibility sketch), each on one input of the same DRV8833 channel, a TT motor: A's analogWrite(9, 128) alone / with B's added, the motor's speed | runs forward / stops | 930.9 / 1.1 rad/s | — | — | > 300 / under 5 % of A's alone |
+| <!--v:el.latency-->A Uno loop copying D2 to D9, a DRV8833, a TT motor; latency metrics at two rising edges of a 0.5 Hz square wave: the code / the bridge conducting half the time (2 ms filter: τ·ln 2) / the current at half its stall / the motor at half speed | ≤ one step; 1.386 ms; after the bridge; after the current | 0.050; 1.365; 1.9; 19.1 ms | — | — | ≤ 50 µs; ±1 step; in order, the same at each edge |
 | <!--v:el.stepper-slow-->Same, a load raised slowly (K·I ± detent) | 0.144–0.188 N·m | 0.1854 N·m | — | in range | range |
-| LM7805 load regulation, 5 mA → 1.5 A (TI datasheet: typ. 10, max. 25 mV) | 10 mV | 11.96 mV | +1.96 mV | +20 % | max. 25 mV |
-| LM7805 output impedance, no output capacitor (datasheet Figure 7, read off the graph): 100 Hz / 1 kHz / 10 kHz / 100 kHz | 8 / 9 / 28 / 270 mΩ | 8.0 / 8.7 / 32.7 / 305 mΩ | 0 mΩ / −0.3 mΩ / +4.7 mΩ / +35 mΩ | 0 / −4 / +17 / +13 % | ±40 % |
-| LM7805, a 0.1 → 0.6 A step (1 µs) on 0.1 µF: the output's dip, against the model's equations solved with a fine step | 244.5 mV | 243.9 mV | −0.6 mV | −0.2 % | ±5 % |
-| GPS median horizontal error (datasheet CEP) | 2.5 m | 2.64 m | +0.14 m | +6 % | 1.2–4.5 m |
-| Wheel mesh radius (mean / worst) | — | 0.07 % / 1.47 % | — | — | worst ≤ 3 % |
-| A wire looping an ESP32's Serial2 back, 9600 8N1, 8 characters: 79.5 bits to the last byte's stop-bit middle | 8.281 ms | 8.300 ms | +0.019 ms | +0.2 % | ±2 % |
-| RPLIDAR A1 angle compensation at 0.25–8 m (Slamtec's driver formula: 8° − 24 mm/distance) | 2.509–7.832° | 2.496–7.830° | at most −0.053° | — | ±0.08° |
-| The A1 in its three modes (standard, Express, Boost), a wall at 0.9 m read with Slamtec's decoding code, ±40° | x = 900 mm | 899.4–899.8 mm (spread 9.1–9.5 mm) | −0.6 mm | −0.07 % | ±5 mm |
-| A1 GET_LIDAR_CONF: sample times, range, answer types (firmware 1.29) | 500 / 250 / 125 µs, 12 m, 81/82/84 | same | 0 | — | exact |
-| Pico PIO ws2812 at 800 kHz: divider (133 MHz / 10 / 800 kHz) | 16.625 (16 + 160/256) | 16.160 | 0 | — | exact; the strip's four colours exact |
-| Pico PIO IRQ, 133 MHz / 2078.125 / 64 cycles = 1 kHz: interrupts in 500 ms (t = 0 included) | 501 | 501 | 0 | 0 | ±3 |
-| Blue Pill TIM2 at 100 Hz (STM32duino's prescaler choice: 720 000 cycles / 65 536 + 1) | PSC 11 | 11 | 0 | — | exact |
-| Blue Pill servo pulse: map(767, 0, 1023, 1000, 2000), TIM1 at 50 Hz (72 MHz / 22 / 65 454) | 1749 µs, 50.0003 Hz | 1749 µs, 50.000 Hz | 0 µs | ≈0 % | ±3 µs |
-| Blue Pill ADC, 0.825 V on PA0 (12 bits, read as 10) | 256 | 256 | 0 | 0 % | ±2 |
-| Pico W BTstack service discovery, one 128-bit service: the MTU exchange + one response + the last request, 15 ms interval | 45 ms | 48 ms | +3 ms (the 2 ms context step) | +6.7 % | 44–54 ms |
-| The same connection's discovery of one characteristic (one response + the last request) and its CCCD subscription (the handle found, then written) | 30 ms, 30 ms | 34 ms, 34 ms | +4 ms | +13 % | 29–36 ms |
-| A Pico W's read response at MTU 23 (a dynamic value: asked its length first, then a buffer of MTU − 1 bytes) | 22 bytes | 22 bytes | 0 | — | exact |
-| Nucleo-F401RE TIM2 at 100 Hz from 84 MHz (STM32duino's prescaler choice: 840 000 / 65 536 + 1) | PSC 13 | 13 | 0 | — | exact |
-| Nucleo-64 ST morpho: CN7's and CN10's outer rows apart (UM1724, Figure 5) | 63.50 mm | 63.50 mm | 0 | — | exact |
-| Uno R3 headers against its holes: the power header's first pin, SCL and D0 from their nearest holes (UM1724's Uno-compatible dimensions) | 13.97 / 3.56 / 2.54 mm | 13.97 / 3.56 / 2.54 mm | 0 | — | exact |
-| LM35 / TMP36 output, its object at 60 / −10 °C (datasheets: 10 mV/°C; 500 mV + 10 mV/°C) | 599.9 / 400.0 mV | 600.0 / 400.0 mV | +0.1 / 0 mV | ≈0 | ±10 mV |
-| LDR 3.6 cm under a 5 mm red LED (20 mA, 1.5 lm, 60° diffused lens), dark room: I0/d² | 1068 lx | 1130 lx (floor bounce included) | +62 lx | +6 % | ×0.4–×2.5 |
-| Sound pressure 10 cm from an active buzzer (datasheet 85 dB) and a microphone module's output with no preamplifier (28 mV/Pa): 2√2·p·S | 85.0 dB, 28.2 mV p-p | 85.0 dB, 28.2 mV p-p | 0 | ≈0 | 15–40 mV |
+| <!--v:el.reg-load-->LM7805 load regulation, 5 mA → 1.5 A (TI datasheet: typ. 10, max. 25 mV) | 10 mV | 11.96 mV | +1.96 mV | +20 % | max. 25 mV |
+| <!--v:el.reg-impedance-->LM7805 output impedance, no output capacitor (datasheet Figure 7, read off the graph): 100 Hz / 1 kHz / 10 kHz / 100 kHz | 8 / 9 / 28 / 270 mΩ | 8.0 / 8.6 / 32.7 / 305.0 mΩ | 0 / −0.4 / +4.7 / +35.0 mΩ | 0 / −4 / +17 / +13 % | ±40 % |
+| <!--v:el.reg-step-->LM7805, a 0.1 → 0.6 A step (1 µs) on 0.1 µF: the output's dip, against the model's equations solved with a fine step | 244.5 mV | 243.9 mV | −0.5 mV | −0.2 % | ±5 % |
+| <!--v:el.gps-->GPS median horizontal error (datasheet CEP) | 2.50 m | 2.64 m | +0.14 m | +5 % | 1.2–4.5 m |
+| <!--v:el.wheel-mesh-->Wheel mesh radius (mean / worst) | — | 0.15 % / 2.15 % | — | — | worst ≤ 3 % |
+| <!--v:el.serial2-->A wire looping an ESP32's Serial2 back, 9600 8N1, 8 characters: 79.5 bits to the last byte's stop-bit middle | 8.281 ms | 8.300 ms | +0.019 ms | +0.2 % | ±2 % |
+| <!--v:el.lidar-compensation-->RPLIDAR A1 angle compensation at 0.25–8 m (Slamtec's driver formula: 8° − 24 mm/distance) | 2.509–7.832° | 2.496–7.830° | at most −0.053° | — | ±0.08° |
+| <!--v:el.lidar-modes-->The A1 in its three modes (standard, Express, Boost), a wall at 0.9 m read with Slamtec's decoding code, ±40° | x = 900 mm | 899.4–899.8 mm (spread 9.1–9.5 mm) | −0.6 mm | −0.07 % | ±5 mm |
+| <!--v:el.lidar-conf-->A1 GET_LIDAR_CONF: sample times, range, answer types (firmware 1.29) | 500 / 250 / 125 µs, 12 m, 81/82/84 | 500 / 250 / 125 µs, 12 m, 81/82/84 | 0 | — | exact |
+| <!--v:el.pio-ws2812-->Pico PIO ws2812 at 800 kHz: divider (133 MHz / 10 / 800 kHz) | 16.625 (16 + 160/256) | 16.160 | 0 | — | exact; the strip's four colours exact |
+| <!--v:el.pio-irq-->Pico PIO IRQ, 133 MHz / 2078.125 / 64 cycles = 1 kHz: interrupts in 500 ms (t = 0 included) | 501 | 501 | 0 | 0 | ±3 |
+| <!--v:el.bluepill-tim2-->Blue Pill TIM2 at 100 Hz (STM32duino's prescaler choice: 720 000 cycles / 65 536 + 1) | PSC 11 | 11 | 0 | — | exact |
+| <!--v:el.bluepill-servo-->Blue Pill servo pulse: map(767, 0, 1023, 1000, 2000), TIM1 at 50 Hz (72 MHz / 22 / 65 454) | 1749 µs, 50.0004 Hz | 1749 µs, 50.000 Hz | 0 µs | ≈0 % | ±3 µs |
+| <!--v:el.bluepill-adc-->Blue Pill ADC, 0.825 V on PA0 (12 bits, read as 10) | 256 | 256 | 0 | ≈0 % | ±2 |
+| <!--v:el.ble-services-->Pico W BTstack service discovery, one 128-bit service: the MTU exchange + one response + the last request, 15 ms interval | 45 ms | 48 ms | +3 ms (the 2 ms context step) | +6.7 % | 44–54 ms |
+| <!--v:el.ble-characteristic-->The same connection's discovery of one characteristic (one response + the last request) and its CCCD subscription (the handle found, then written) | 30 ms, 30 ms | 34 ms, 34 ms | +4 ms | +13 % | 29–36 ms |
+| <!--v:el.ble-read-->A Pico W's read response at MTU 23 (a dynamic value: asked its length first, then a buffer of MTU − 1 bytes) | 22 bytes | 22 bytes | 0 | — | exact |
+| <!--v:el.nucleo-tim2-->Nucleo-F401RE TIM2 at 100 Hz from 84 MHz (STM32duino's prescaler choice: 840 000 / 65 536 + 1) | PSC 13 | 13 | 0 | — | exact |
+| <!--v:el.nucleo-morpho-->Nucleo-64 ST morpho: CN7's and CN10's outer rows apart (UM1724, Figure 5) | 63.50 mm | 63.50 mm | 0 | — | exact |
+| <!--v:el.uno-headers-->Uno R3 headers against its holes: the power header's first pin, SCL and D0 from their nearest holes (UM1724's Uno-compatible dimensions) | 13.97 / 3.56 / 2.54 mm | 13.97 / 3.56 / 2.54 mm | 0 | — | exact |
+| <!--v:el.lm35-tmp36-->LM35 / TMP36 output, its object at 60 / −10 °C (datasheets: 10 mV/°C; 500 mV + 10 mV/°C) | 599.8 / 400.2 mV | 600.0 / 400.0 mV | +0.2 / −0.2 mV | ≈0 | ±10 mV |
+| <!--v:el.ldr-led-->LDR 3.6 cm under a 5 mm red LED (20 mA, 1.5 lm, 60° diffused lens), dark room: I0/d² | 892 lx | 939 lx (floor bounce included) | +47 lx | +5 % | ×0.4–×2.5 |
+| <!--v:el.buzzer-->Sound pressure 10 cm from an active buzzer (datasheet 85 dB) and a microphone module's output with no preamplifier (28 mV/Pa): 2√2·p·S | 85.0 dB, 28.1 mV p-p | 85.0 dB, 28.2 mV p-p | 0 dB; +0.1 mV | ≈0 | 15–40 mV |
 
 **Test, source, conditions and validity:** `CircuitAccuracyTests`, `MotorStartValidationTests`, `MosfetSwitchingValidationTests`, `StepperTests`, `RegulatorLoadValidationTests`, `EnergyBalanceTests`, `EncoderMotorWorldTests`, `AmbientSensingTests` and the sensor tests. References: the analytic solutions of RC, RL and LC circuits, a fine-stepped solution of the model's own equations, datasheets (TI LM7805, SNOSBT0L), the energy method for the stepper. Conditions: circuit values in the rows. Validity: the range of validity in [Circuit](../physics/01-circuit.md).
 
@@ -580,10 +580,10 @@ Permanent magnet: the magnetic charge on a uniformly magnetised cylinder's faces
 
 | Case | Reference | RobotWin | Difference |
 |---|---|---|---|
-| N42 disc Ø12.7 × 6.35 mm, on a steel plate (K&J D84, Case 1) | 48.4 N | 50.9 N | +5.2 % |
-| N42 disc Ø12.7 × 3.18 mm, on the plate (K&J D82) | 28.6 N | 30.9 N | +8.2 % |
-| The same disc through 0.76 mm of paper | 13.3 N | 14.2 N | +7.1 % |
-| Ledex B12 solenoid, its four duty-cycle curves (178–561 ampere-turns, 0.64–5.08 mm stroke; the 16 points the chart reads above 1 oz) | datasheet | — | at most −10.4 % |
+| <!--v:mag.d84-->N42 disc Ø12.7 × 6.35 mm, on a steel plate (K&J D84, Case 1) | 48.4 N | 50.9 N | +5.2 % |
+| <!--v:mag.d82-->N42 disc Ø12.7 × 3.18 mm, on the plate (K&J D82) | 28.6 N | 30.9 N | +8.2 % |
+| <!--v:mag.d82-paper-->The same disc through 0.76 mm of paper | 13.3 N | 14.2 N | +7.1 % |
+| <!--v:mag.ledex-b12-->Ledex B12 solenoid, its four duty-cycle curves (178–561 ampere-turns, 0.64–5.08 mm stroke; the 16 points the chart reads above 1 oz) | datasheet | — | at most −10.4 % |
 
 **Test and limits:** `MagneticsTests` (in the world a magnet lifts steel and leaves aluminium; a 12 V solenoid pulls its plunger in only when powered). Two magnets attract as magnet and steel, never repel; the coil's inductance (its current's rise, the plunger's back-EMF) is not in the circuit; so that a very light part does not pass through a face within a step, the pull is held to what closes the gap in that step.
 

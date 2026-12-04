@@ -109,6 +109,11 @@ namespace RobotTwin.CoreSim.Tests
 
             string ms(IEnumerable<double> d) => string.Join(" / ", d.Select(x => (x * 1000).ToString("F3", CultureInfo.InvariantCulture)));
             _out.WriteLine($"full speed {top:F1} rad/s at {supply:F2} V; the code D2 → D9: {ms(code.Delays)} ms (one step: {dt * 1000:F3}); D9 → the bridge conducting half the time: {ms(driver.Delays)} ms (its 2 ms input filter: {2 * Math.Log(2):F3}); → the motor's current at half {stall:F2} A: {ms(current.Delays)} ms; → the motor at half speed: {ms(shaft.Delays)} ms");
+            if (code.Delays.Count >= 2 && driver.Delays.Count >= 2 && current.Delays.Count >= 2 && shaft.Delays.Count >= 2)   // [d21-1b]
+                ValidationRecord.Cells("el.latency", ValidationRecord.Text("≤ bir adım; {0} ms; köprüden sonra; akımdan sonra", "≤ one step; {0} ms; after the bridge; after the current", ValidationRecord.Num(2 * Math.Log(2), "0.000")),
+                    ValidationRecord.Text("{0}; {1}; {2}; {3} ms", "{0}; {1}; {2}; {3} ms", ValidationRecord.Num(code.Delays.Max() * 1000, "0.000"), ValidationRecord.Num(driver.Delays.Average() * 1000, "0.000"),
+                        ValidationRecord.Num(current.Delays.Average() * 1000, "0.0"), ValidationRecord.Num(shaft.Delays.Average() * 1000, "0.0")),
+                    ValidationRecord.Cell.Of("—"), ValidationRecord.Cell.Of("—"));
             Assert.True(code.Delays.Count >= 2 && driver.Delays.Count >= 2 && current.Delays.Count >= 2 && shaft.Delays.Count >= 2, "every hop measured at each edge");
             // a few cycles at 16 MHz: the chip sees its input change at the next step of the co-simulation
             Assert.All(code.Delays, d => Assert.InRange(d, 0, 1.01 * dt));
