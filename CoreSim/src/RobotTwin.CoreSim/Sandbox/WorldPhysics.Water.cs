@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using RobotTwin.CoreSim.Fluids;
 using RobotTwin.CoreSim.Mechanics;
 
@@ -33,9 +34,15 @@ namespace RobotTwin.CoreSim.Sandbox
         private readonly HashSet<string> _flooded = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, HydroShape> _hulls = new Dictionary<string, HydroShape>(StringComparer.OrdinalIgnoreCase);
 
-        /// <summary>Whether an object is open water (its "water" parameter names a liquid).</summary>
+        /// <summary>
+        /// Whether an object is open water: its "water" parameter names a liquid (or is "true", water). A pressure vessel's
+        /// "water" is the litres it holds (a water rocket's bottle): a number, not a basin; read as one, the bottle left the
+        /// scene and the water rocket had no body.
+        /// </summary>
         public static bool IsOpenWater(WorldObject o) =>
-            o.Kind == WorldObjectKind.Body && o.Parameters.TryGetValue(WaterKey, out var v) && !string.IsNullOrWhiteSpace(v) && v != "false" && v != "0";
+            o.Kind == WorldObjectKind.Body && o.Parameters.TryGetValue(WaterKey, out var v) && !string.IsNullOrWhiteSpace(v)
+            && (string.Equals(v, "true", StringComparison.OrdinalIgnoreCase)
+                || Fluids.Liquids.All.Any(l => string.Equals(l.Id, v, StringComparison.OrdinalIgnoreCase) || string.Equals(l.Name, v, StringComparison.OrdinalIgnoreCase)));
 
         /// <summary>The world's open waters (their basins, surfaces and waves).</summary>
         public IEnumerable<WaterBody> Waters

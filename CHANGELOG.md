@@ -193,6 +193,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The water rocket flies again:** open water took any body with a "water" parameter for a basin, and the water rocket's bottle (whose "water" is the litres it holds) left the scene; open water now needs a liquid's name.
+- **Validation page:** twelve heat, flexible-body and vapour rows follow radiation between parts (d4-11).
 - **A propeller in a liquid no longer blows the liquid apart:** its hub met the particles as a solid gram-light plate and flew off at thousands of metres a second; it is now an actuator disc to the liquid, and its drag torque is applied implicitly there.
 - **CI, ESP-IDF job:** the step that copies the chip's ROM image out of Espressif's container looked for it on the runner (its `$(…)` was expanded outside the container) and failed; it now runs inside it.
 - **A part with a NaN or a huge temperature, or a room whose temperature is not a number, no longer turns bodies into NaN:** the thermal growth of a part's shape skips a temperature that is not a number and stays within ±10 %, and a seized bearing's friction stays finite (DegenerateInputTests: three cases had failed since parts started growing with their temperature).
