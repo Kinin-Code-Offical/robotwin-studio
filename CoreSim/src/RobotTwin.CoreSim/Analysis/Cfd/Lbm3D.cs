@@ -109,6 +109,27 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
         /// </summary>
         public int Sponge { get; set; }
 
+        /// <summary>[d3-1] Whether the absorbing layer also lines the bottom face (false over a ground plane: a road, a floor).</summary>
+        public bool SpongeBottom { get; set; } = true;
+
+        /// <summary>
+        /// [d3-1] The bottom face is a free-slip ground (specular reflection half a cell below the first row): the air slides
+        /// along it with no boundary layer, as over a road moving with it. A resting no-slip floor's boundary layer is far
+        /// thinner than a cell at a car's Reynolds number and, unresolved, ran away.
+        /// </summary>
+        public bool FloorSlip { get; set; }
+
+        private static readonly int[] MirrorZ = BuildMirrorZ();
+
+        private static int[] BuildMirrorZ()
+        {
+            var m = new int[19];
+            for (int q = 0; q < 19; q++)
+                for (int p = 0; p < 19; p++)
+                    if (Cx[p] == Cx[q] && Cy[p] == Cy[q] && Cz[p] == -Cz[q]) m[q] = p;
+            return m;
+        }
+
         /// <summary>Kinematic viscosity (lattice units) at the outer edge of the absorbing layer.</summary>
         public double SpongeViscosity { get; set; } = 0.03;
 
@@ -347,6 +368,7 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
             var dst = _g;
             double tau0 = Tau, cs = Smagorinsky, u0 = Ux0;
             int sponge = Sponge;
+            bool spongeBottom = SpongeBottom;
             double tauSponge = Math.Max(tau0, 3 * SpongeViscosity + 0.5);
             bool regularized = Regularized, open = FarField == LbmFarField.Open;
             var wallBase = _wallBase;
@@ -360,6 +382,7 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
             var wv = WallVelocity;
             var nest = Nest;
             bool perZ = PeriodicZ;
+            bool slipFloor = FloorSlip && !PeriodicZ;
             var wd = wallBase == null ? WallDistance : null;
             var mask = ForceMask;
             var solid = Solid;
@@ -441,6 +464,15 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
                                     // face ran away to 0.3 of the lattice's speed there.
                                     double inflow = (sx < 0 ? uxL[i] : sx >= nxL ? -uxL[i] : 0) + (sy < 0 ? uyL[i] : sy >= nyL ? -uyL[i] : 0) + (sz < 0 ? uzL[i] : sz >= nzL ? -uzL[i] : 0);
                                     fq[q] = cxL[q] * ax0 + cyL[q] * ay0 + czL[q] * az0 > 0 || inflow > 0 ? feqAmb[q] : Equilibrium(q, 1, uxL[i], uyL[i], uzL[i]);
+                                    continue;
+                                }
+
+                                if (slipFloor && sz < 0)
+                                {
+                                    // [d3-1] free-slip ground: what left the neighbour beside it downward comes back up, mirrored
+                                    int rx = Math.Max(0, Math.Min(nxL - 1, x - cxL[q])), ry = Math.Max(0, Math.Min(nyL - 1, y - cyL[q]));
+                                    int r = (z * nyL + ry) * nxL + rx;
+                                    fq[q] = solidL[r] ? srcL[oppL[q] * nL + i] : srcL[MirrorZ[q] * nL + r];
                                     continue;
                                 }
 
@@ -578,7 +610,7 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
                         double t0 = t0L;
                         if (spongeL > 0)
                         {
-                            int edge = Math.Min(Math.Min(Math.Min(y, nyL - 1 - y), perZ ? int.MaxValue : Math.Min(z, nzL - 1 - z)), Math.Min(x, nxL - 1 - x));   // [d3-5] no layer across a periodic z
+                            int edge = Math.Min(Math.Min(Math.Min(y, nyL - 1 - y), perZ ? int.MaxValue : Math.Min(spongeBottom ? z : int.MaxValue, nzL - 1 - z)), Math.Min(x, nxL - 1 - x));   // [d3-5] no layer across a periodic z; [d3-1] none on a ground
                             if (edge < spongeL)
                             {
                                 double r = (spongeL - edge) / (double)spongeL;

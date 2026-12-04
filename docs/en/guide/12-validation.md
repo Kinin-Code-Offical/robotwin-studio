@@ -406,6 +406,12 @@ While the block falls, the cell is 3.3 mm and the flow is still developing (the 
 
 A body that separates at sharp edges (the plate, the cube) is right within a fifth on 14 cells; a smooth one (the sphere) separates too early on a coarse grid and drags too much: +41 % on 14 cells, +18 % on 20. Local refinement gives it those cells only around the body. The cylinder's shedding frequency (Strouhal 0.20) is not resolved on 14 cells: the lift's spectrum peaks anywhere from 0.10 to 0.29; the test holds only the drag. In the Magnus run the absorbing layer at the sides takes up the circulation's sideways flow (without it the run blew up after 3600 steps).
 
+**A car-like body, a measured limit** (`AhmedBodyTests`): the Ahmed body (1044 × 389 × 288 mm, front edges rounded at 100 mm, square back, 50 mm over the ground) at the tunnel's Re 4.3·10⁶, 10 cells high over a free-slip ground. The solver stays stable at that Reynolds number, but its rounded nose is a few cells across and, with no wall model, its boundary layer is not resolved: it drags about three times the tunnel's (0.97 on 16 cells). A resting no-slip floor or an open bottom ran away at this Reynolds number.
+
+| Measurement | Theory / reference | Simulation | Absolute error | Relative error | Tolerance |
+| --- | --- | --- | --- | --- | --- |
+| <!--v:cfd.ahmed-->Ahmed body, square back, Cd (Ahmed, Ramm and Faltin 1984) | 0.25 | 0.76 | +0.51 | +206 % | measured limit: ×1 … ×4, stable |
+
 **3D air, both ways** (`WorldAir3DTests`): a part with the "air3d" component flies in the world in its own flow box; the air's force and moment on each of its pieces are given back to it, to each piece of a flexible part on its own.
 
 | Measurement | Reference | Simulation | Relative error | Acceptance |

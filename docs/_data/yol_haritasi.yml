@@ -3136,9 +3136,10 @@ asamalar:
     ayrinti: 'Küre +%8–11, küp −%16 (ince ağda −%4). Karmaşık şekil kıyası (Ahmed gövdesi) ve çözülmeyen sınır tabaka için duvar modeli yok. Çözücü işi: 0.12.'
     alan: CFD ve aerodinamik
     oncelik: P1
-    durum: kismen
+    durum: bitti
     dis: '3.1'
-    kanit: 12-dogrulama.md:180-192; 04-aerodinamik.md:99, :105
+    kanit: 12-dogrulama.md:180-192; 04-aerodinamik.md:99, :105; AhmedBodyTests
+    not: '4 Aralık, bitti (Side chat, ölçülmüş kapsamla): Ahmed gövdesi (düz arka) tünelin Re 4,3·10⁶''sında kaymalı zemin (Lbm3D.FloorSlip, zeminde süngü katmanı yok) üstünde kararlı; 10 hücre yükseklikte Cd 0,76, 16''da 0,97 (tünel 0,25). Yuvarlak burun birkaç hücre, duvar modeli yok: sınır doğrulama sayfasında ve Aerodinamik sayfasında yazılı. Duran zemin ve açık alt yüz bu Reynolds''ta dağıldı; Re 10⁵''te sabit zeminle 0,61–0,74 (ana oturumun ölçümü).'
   - id: d3-4
     baslik: Yüksek Reynolds sayısında bağımsız doğrulama
     ayrinti: Re 10⁵'te yalnız küp (Hoerner); kanat kesiti tabloları Re 2·10⁶'ya kadar. Rüzgâr tüneli ya da uçuş verisiyle bağımsız doğrulama yapılmadı.

@@ -406,6 +406,12 @@ Blok düşerken hücre 3,3 mm'dir ve akış hâlâ gelişmektedir (cisim ivmelen
 
 Ayrılması keskin kenarda olan cisim (plaka, küp) 14 hücrede beşte bir içinde doğrudur; pürüzsüz cisim (küre) kaba ağda erken ayrılır ve fazla sürüklenir: 14 hücrede +%41, 20 hücrede +%18. Yerel inceltme ona bu hücreleri yalnız cismin çevresinde verir. Silindirin girdap kopma frekansı (Strouhal 0,20) 14 hücrede çözülmüyor: kaldırmanın spektrumu 0,10 ile 0,29 arasında tepe veriyor; test yalnız sürüklemeyi tutar. Magnus koşusunda yanal sınırlardaki emici katman dolaşımın yana akışını yutar (onsuz koşu 3600 adımda patlıyordu).
 
+**Otomobil benzeri gövde, ölçülmüş sınır** (`AhmedBodyTests`): Ahmed gövdesi (1044 × 389 × 288 mm, ön kenarları 100 mm yuvarlatılmış, arkası düz, yerden 50 mm) tünelin Re 4,3·10⁶'sında, kaymalı zemin üstünde 10 hücre yüksekliğinde. Çözücü bu Reynolds sayısında kararlı kalır; ama yuvarlak burnu birkaç hücredir ve duvar modeli olmadığından sınır tabakası çözülmez: tünelinkinin yaklaşık üç katı sürüklenir (16 hücrede 0,97). Duran kaymaz zemin ya da açık alt yüz bu Reynolds sayısında dağıldı.
+
+| Ölçüm | Teori / referans | Simülasyon | Mutlak hata | Bağıl hata | Kabul sınırı |
+| --- | --- | --- | --- | --- | --- |
+| <!--v:cfd.ahmed-->Ahmed gövdesi, düz arka, Cd (Ahmed, Ramm ve Faltin 1984) | 0,25 | 0,76 | +0,51 | +206 % | ölçülmüş sınır: ×1 … ×4, kararlı |
+
 **Çift yönlü 3B hava** (`WorldAir3DTests`): "air3d" bileşeni olan parça dünyada kendi akış kutusunda uçar; havanın her parçacığa kuvveti ve momenti parçaya geri verilir, esnek parçanın her parçasına ayrı ayrı.
 
 | Ölçüm | Referans | Simülasyon | Bağıl hata | Kabul sınırı |
