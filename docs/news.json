@@ -2,6 +2,18 @@
   "version": 1,
   "items": [
     {
+      "id": "2026-12-v0-12-0",
+      "date": "2026-12-04",
+      "title": "0.12: fizik derinliği ve proje merkezli arayüz (enerji defteri, proje klasörü, şablon kapakları, kuvvet akışı)",
+      "body": "Çözücüler birbirini doğru görüyor, arayüz projeyi merkeze alıyor:\n\n- **Enerji defteri:** her bağın taşıdığı her joule (`energy.balance`, render'ın Enerji sekmesi); pompalar, valfler, fanlar, ısıtıcılar ve Peltier devreden çekip dünyada iş görüyor.\n- **Proje bir klasör:** gezgin tek gezinme; robot ve analiz kendi belgeleri; parçalar modellerine canlı bağlı.\n- **Şablon kapakları:** her şablon kendisinden 3B çiziliyor.\n- **Render:** kuvvet akışı, temaslar ve darbeler, parçaların içinde alanlar; ortam engellemesi, kırılma, saydam katmanlar.\n- **Dayanım analizi:** frekans yanıtı ve geçici yük.",
+      "link": "https://kinin-code-offical.github.io/robotwin-studio/kullanim/11-yenilikler",
+      "en": {
+        "title": "0.12: physics depth and a project-centred interface (an energy ledger, project folders, template covers, force flow)",
+        "body": "The solvers see each other right, and the interface puts the project first:\n\n- **Energy ledger:** every joule each coupling moves (`energy.balance`, the render's Energy tab); pumps, valves, fans, heaters and Peltier modules draw from the circuit and act in the world.\n- **A project is a folder:** the explorer the one way round; robots and analyses are documents of their own; parts live-linked to their models.\n- **Template covers:** each template drawn in 3D from itself.\n- **Render:** the force flow, contacts and impacts, fields inside the parts; ambient occlusion, refraction, see-through layers.\n- **Strength analysis:** frequency response and transient load.",
+        "link": "https://kinin-code-offical.github.io/robotwin-studio/en/guide/11-whats-new"
+      }
+    },
+    {
       "id": "2026-12-v0-11-0",
       "date": "2026-12-02",
       "title": "0.11: proje yapısı ve arayüz (projesine bağlı robotlar, proje haritası, Geri al'lı bildirimler, aranan menüler, pist fırçası)",

@@ -152,6 +152,12 @@ namespace RobotWin.Studio.Pages
             if (o.Kind != WorldObjectKind.Empty && !WorldComponents.Has(o, WorldPhysics.Air3DKey))   // [d3-8]
                 Item("3B hava", "Parça kendi akış kutusunda uçar: hava onu iter ve büker, o da havayı.",
                     () => o.Parameters[WorldPhysics.Air3DKey] = "1");
+            if (o.Kind == WorldObjectKind.Body && !WorldComponents.Has(o, WorldPhysics.ClothKey) && !WorldComponents.Has(o, WorldPhysics.WaterKey))   // [kumas-zar]
+                Item("Kumaş", "Gövde, iki uzun kenarı boyunca uzayan, eğilen ve katlanan bir yaprak olur: kumaş, kâğıt, ince levha.",
+                    () => o.Parameters[WorldPhysics.ClothKey] = "true");
+            if (o.Kind == WorldObjectKind.Body && !WorldComponents.Has(o, WorldPhysics.WaterKey) && !WorldComponents.Has(o, WorldPhysics.ClothKey))   // [f-acik-su]
+                Item("Açık su", "Kutu, üstü yüzeyi olan bir havuz, göl ya da deniz olur: dalga ve akıntıyla; içindeki parçalar yüzer ya da batar.",
+                    () => o.Parameters[WorldPhysics.WaterKey] = "water");
             if (o.Kind != WorldObjectKind.Empty && !WorldComponents.Has(o, WorldPhysics.MagnetKey))   // [cf-manyetik]
                 Item("Mıknatıs", "Kalıcı mıknatıs: kendi Z ekseninde mıknatıslı, iki yüzü de çeliği çeker.",
                     () => o.Parameters[WorldPhysics.MagnetKey] = "N42");

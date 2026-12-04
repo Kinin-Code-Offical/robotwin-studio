@@ -109,6 +109,8 @@ namespace RobotTwin.CoreSim.Design
                 P("isupply", "Besleme akımı", "10m", "A"), P("pinmap", "Pin eşleme", "3V3:1,GND:2,CTX:3,CRX:4,CANH:5,CANL:6"));
             xcvr.Pin("3V3", "1", -5, -5).Pin("GND", "2", -5, -3).Pin("CTX", "3", -5, -1).Pin("CRX", "4", -5, 1)
                 .Pin("CANH", "5", 5, -1).Pin("CANL", "6", 5, 1).Size(4, 6);
+            Preset(lib, "mcp2515-tja1050", "MCP2515 CAN Modülü (TJA1050, 8 MHz)", "mcp2515-module", "SPI ile CAN 2.0B denetleyici, 5 V alıcı-verici, 120 Ω sonlandırma");   // [d8-8]
+            Preset(lib, "sn65hvd230-module", "SN65HVD230 CAN Alıcı-Verici", "can-transceiver", "3,3 V, ESP32 TWAI için; 120 Ω sonlandırma");   // [d8-8]
             Preset(lib, "mcp3008-dip", "MCP3008 ADC (DIP-16)", "mcp3008", "8 kanal 10 bit SPI ADC — Raspberry Pi / ESP32 için analog giriş çoğaltıcı");
         }
 

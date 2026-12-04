@@ -2,6 +2,57 @@
 
 Her sürümde neyin geldiği, neyin değiştiği ve neyin düzeltildiği. Uygulama güncellendikten sonraki ilk açılışta başlangıç sayfası bu sürümün yeniliklerini gösterir; bu sayfaya her zaman **Yardım → 11. Yenilikler** ile ulaşabilirsiniz. Tüm teknik ayrıntılar (İngilizce): [CHANGELOG.md](https://github.com/Kinin-Code-Offical/robotwin-studio/blob/main/CHANGELOG.md).
 
+## 0.12.0 — 4 Aralık 2026 (Erken erişim)
+
+**Fizik derinliği ve doğrulama; proje merkezli arayüz. Çözücüler arasında bir enerji defteri, sıvı, ısı ve temas birbirini doğru görür; proje bir klasördür, gezgin tek gezinme, robot ve analiz kendi belgeleridir.**
+
+### Yeni
+
+- **Proje bir klasör:** başlangıç sayfasında **Yeni proje** (ad, yer, şablon). Gezgin tek gezinmedir: başlığındaki **+** devre ve kart, robot, parça ya da dünya ekler; sağ tıkta yeniden adlandır (o belgeyi kullanan dünyalar yeni ada bağlanır), çoğalt, dışa aktar, içe aktar, sil. Son açık proje bir sonraki açılışta gelir.
+- **Şablon kapakları:** her şablonun kapağı şablonun kendisinden 3B çizilir (devrede kart ve parçaları, robotta robot, dünyada sahnesi); devre, robot ve dünya şablonları tek listede, tür etiketi yok. Yeni proje penceresi seçilen şablonun kapağını gösterir.
+- **Robot kendi belgesi:** kendi Montajı olan bir dosya; birden çok projenin kartını ve parçasını alır, dünyaya dosyasına bağlı robot olarak konur. Bir projenin Montajı robot belgesi olarak kaydedilebilir.
+- **Analiz bir belge:** kaydedilen render (.rwanalysis) dünyasını hatırlar, gezginden dünyasıyla açılır, kendine kaydedilir; **Yeniden koş** ve **Bütün çalışmaları sırayla koş** (render sırası).
+- **Parçalar modellerine canlı bağlı:** Parça sayfasında model kaydedilince açık Montaj ve dünyalardaki parçaları yerlerinde güncellenir; kapalıyken değişeni dünya açılınca söyler.
+- **Fareyle bekleyince önizleme:** gezginde, sahne ağacında, devrenin parça listesinde ve şablon kartlarında satırlar tek satır; ayrıntılar bekleyince açılan kartta.
+- **Dayanım analizinde frekans yanıtı ve geçici yük:** parçanın doğal frekansları, yük sallanınca genlik eğrisi (her kip bir tepe), ani yükte ya da darbede yer değiştirme; dinamik büyütme katı. API: `part.frequency_response`, `part.transient`.
+- **Render:** kuvvet akışı (yükün eklemlerden geçişi, parçalar yarı saydam); temaslar ve kareler arasındaki darbeler, radyo bağlantıları, kolların çalışma alanı, pilin ısınması ve devre verimi; parçaların içinde alanlar (kesit ve eş değer yüzeyi); ısı kamerasında en sıcak noktalar; enerji defterinin akış şeması.
+- **3B görünüm:** ortam engellemesi, cam ve suda kırılma, her sırada saydam katmanlar, ölçülmüş yüzey pürüzlülüğü ve kabartma, aynı ağın kopyaları tek çizimde; Dünya görünümünden PNG, MP4 ve kayıtlı kamera görünümleri.
+- **Parçalar ve makineler:** kasalı fanlar, ısıtıcılar ve Peltier, sıvı pompası, sıvı selenoid valf, tek etkili silindir ve döner eyleyici, acil durdurma, emniyet rölesi ve kapı anahtarı; on bir parametrik robot parçası; üretim hattı şablonu.
+- **Manyetik kuvvet:** kalıcı mıknatıs (her parça mıknatıs olabilir: N35 … N52, ferrit), doğrusal solenoid ve tutucu elektromıknatıs çeliği çeker; mıknatıs veri sayfasına %8, solenoid eğrilerine %10 içinde.
+- **3B hava, iki yönlü:** "3B hava" bileşeniyle parça dünyada kendi akış kutusunda uçar; hava onu iter ve büker, o da havayı. Akış çözücüsünde yerel ağ inceltme (iç içe ince kutu), dönen geometri (Magnus) ve yüksek Reynolds doğrulamaları; sonlu kanatta açıklık boyunca stall.
+- **Devre ve PCB:** DC tarama ve parça değeri taraması, osiloskopta FFT, PCB ısı katmanı, sürüm karşılaştırma (Dosya → Önceki sürümler → Karşılaştır), PLC için fonksiyon blok diyagramı (FBD), ölçüm grafiği.
+- **Parça sayfası:** esnek bölgeler ve canlı menteşe, CAD gibi ölçüm, içe aktarılan ağların onarımı, özellikler sekmeli, kütüphane bir Ekle paneli.
+- **API ve başsız:** `energy.balance`, `sim.accuracy`, `world.edit` ile birleştirme (`join`), `start: rest`, tekerlek odometrisi, kartın, parçanın ve montajın API'den kurulması, başsız kablolar uygulamanın modellerinin pinlerine takılıyor.
+
+### Değişenler
+
+- **Arayüz daha sık:** otomatik ölçek büyük ekranda büyütmüyor, yazılar ve satırlar küçüldü; şema teknik çizim gibi ince çizgili ve küçük yazılı; panellerde, iletişim kutularında ve başlangıç sayfasında açıklama yazısı yok, ipuçları yalnız ad ve kısayol: adlar, değerler, durumlar ve uyarılar kalır.
+- **Sayfa başına tek araç çubuğu:** PCB'nin kartın üstündeki görünüm şeridi araç çubuğuna geçti, seyrek işler **…** menüsünde ve komut paletinde.
+- **Üç 3B editörde aynı gezinme:** Parça, Montaj ve Dünya aynı fareyle (orta tuş döndürür, Shift+orta ve sağ tuş kaydırır), aynı görünüm küpüyle; sağdaki panel her sayfada **Özellikler**.
+- **Tek boşluk sistemi:** kenar boşlukları 2 px ölçeğinde, tokenlarıyla; token denetimi boşluğu da izliyor.
+- **Logo ve dosya simgeleri:** logo hiçbir yerde kutu içinde değil (uygulamada temanın yazı rengiyle, simgede yuvarlak); dosya türü simgeleri tek renk, yazısız, yalnız sembol.
+- **İlk robot rehberi:** yalnız ilk açılışta sorulur (**Atla** ile geçilir), sonra **Yardım → İlk robot rehberi**; başlangıç sayfasında düğmesi yok. Başlangıç sayfasında **Boş proje** kartı.
+- **Dünyada düzenleme yalnız değişeni yeniden kuruyor:** ×4 sahnelerde bir düzenleme 30–50 ms.
+
+### Düzeltmeler
+
+- Render'ın açıklayıcı çizimleri (izler, oklar, kuvvet çubukları, akış çizgileri, kesitler) gölge düşürmüyor.
+- Grafikler sık veride sahte tepeler çizmiyor.
+- Başlangıç sayfası kendini sonsuza dek yerleştirebiliyordu.
+- Gezginden açılan bir .rwanalysis devre projesi gibi okunuyordu.
+- Delik kenarındaki gerilme ağın ızgarasının nereye düştüğüne bağlıydı.
+- Temas ve uçuş ağırlıklı dünyalarda fizik sekiz kata kadar yavaşlamıştı.
+
+### Fizik
+
+- **Kumaş, kâğıt ve kubbe:** kumaş olarak işaretlenen parça, malzemesi gibi uzayan, kayan, eğilen ve burulan bir yapraktır: masaya serilir, bayrak gibi dalgalanır, eğik yüzeyde sürtünmesine göre tutar ya da kayar. Kâğıt katlanınca kat izini tutar, pamuk açılır; düşen kâğıt düz bir yaprağın hızıyla iner. Küreye serilen yaprak, yükü kabuk gibi taşıyan bir kubbedir.
+- **Açık su:** parçacıkla doldurulamayacak kadar büyük havuz, göl ya da deniz parçası; dalgası ve akıntısıyla. Tekne, şamandıra ve su altı robotu yerel yüzeyin altındaki suyla yüzer; oyuk tekne kenarından su alana kadar yüzer, sonra batar.
+- **Fazla eğilen parçalar:** esnek kirişin eğilmesi malzemesi gibi pekleşir, esnek plaka kalıcı eğik kalır, kopma uzamasını geçecek kadar bükülen şerit kırılır.
+- **Temas ve sürtünme:** bilyenin darbesi iki malzemenin Hertz temasını izler; sürtünme kaymaya başlamadan hemen önce daha yüksek (yapış-kay), ıslak yüzeyde daha düşüktür; iki yüz arasındaki ince sıvı filmi sıkışırken onları yastıklar.
+- **Isı:** parçalar birbirine ışır, sıcaklıkla büyür (mil burcunda sıkışabilir), soğukta kırağı tutar; kapalı kapta basınç kapağı kaldırır.
+- **Hızlı dönen parçalar:** hareketli bir çerçevede hızlı dönen tekerlek ya da rotor jiroskop gibi presesyon yapar.
+- **Esnek parça katı parçalara karşı:** iki mesnet üstündeki cetvel kiriş kuramının dediği kadar sarkar; iki çene arasında sürtünmesine göre tutulur ya da kayar.
+
 ## 0.11.0 — 2 Aralık 2026 (Erken erişim)
 
 **Proje yapısı ve arayüz: kopyalar yerine bağlar. Bir robot dünyaya projesine bağlı konur ve proje değişince güncellenir; arayüz daha az sorar, daha az tıklatır.**

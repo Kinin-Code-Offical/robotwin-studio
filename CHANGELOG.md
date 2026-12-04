@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-04 (Early access)
+
 ### Added
 
 - **Radiation between parts for any shape (d4-11):** the parts' views of each other are now cast as rays from their faces: round and meshed parts and faces at an angle radiate to one another, a part behind another is shadowed, and the heat lands in the cells that see each other, solved with the rest of the heat network. Thin plates face to face exchange within 4 % of the exact view factor's grey exchange at 10 mm and 0.3 % at 100 mm. Tests: RadiationTests, RadiationExchangeTests.

@@ -2,6 +2,57 @@
 
 What each release brought, changed and fixed. After an update, the first start shows this release's news on the start page; this page is always under **Help → 11. What's new**. Every technical detail: [CHANGELOG.md](https://github.com/Kinin-Code-Offical/robotwin-studio/blob/main/CHANGELOG.md).
 
+## 0.12.0 — 4 December 2026 (Early access)
+
+**Physics depth and validation; a project-centred interface. An energy ledger across the solvers, liquids, heat and contacts seeing each other right; a project is a folder, the explorer the one way round, and a robot and an analysis are documents of their own.**
+
+### New
+
+- **A project is a folder:** **New project** on the start page (a name, a place, a template). The explorer is the one way round: its **+** adds a circuit and board, a robot, a part or a world; its right-click renames (the worlds that use the document follow the new name), duplicates, exports, imports and deletes. The project open last comes back at the next start.
+- **Template covers:** each template's cover is drawn in 3D from the template itself (a circuit's board and parts, a robot's robot, a world's scene); circuit, robot and world templates in one list, with no kind tag. The New project window shows the chosen template's cover.
+- **A robot is a document of its own:** a file holding its own Assembly; it takes boards and parts from several projects and is placed in a world as a robot linked to its file. A project's Assembly can be saved as a robot document.
+- **An analysis is a document:** a saved render (.rwanalysis) remembers its world, opens from the explorer with it and saves back to itself; **Run again** and **Run every study in turn** (a render queue).
+- **Parts live-linked to their models:** saving a model on the Part page updates its parts where they stand in the open Assemblies and worlds; a world opened later says which changed.
+- **Hover previews:** the explorer's, the scene tree's, the circuit's part list's rows and the template cards are one line; the details open in a card after a moment's rest.
+- **Frequency response and transient load in the strength analysis:** a part's natural frequencies, its amplitude against frequency when the load swings (each mode a peak), its displacement under a sudden load or a knock; the dynamic amplification. API: `part.frequency_response`, `part.transient`.
+- **Render:** the force flow (how the load goes through the joints, the parts see-through); contacts and the impacts between frames, radio links, the arms' workspaces, the batteries' warming and the circuit's efficiency; fields inside the parts (sections and iso-surfaces); the thermal camera's hottest spots; the energy ledger's flow diagram.
+- **3D view:** ambient occlusion, light bent by glass and water, see-through layers in any order, measured surface roughness with relief, copies of one mesh in one draw; PNG, MP4 and saved camera views from the World view.
+- **Parts and machines:** cased fans, heaters and Peltier modules, a liquid pump, a solenoid valve for liquids, a single-acting cylinder and a rotary actuator, an emergency stop, a safety relay and a guard door switch; eleven parametric robot parts; a production line template.
+- **Magnetic force:** a permanent magnet (any part can be one: N35 … N52, ferrite), a linear solenoid and a holding electromagnet pull steel; the magnet within 8 % of its datasheet, the solenoid within 10 % of its curves.
+- **3D air, both ways:** with the "3D air" component a part flies in its own flow box in the world; the air pushes and bends it, and it moves the air. In the flow solver, local refinement (a nested fine box), a rotating geometry (Magnus) and high-Reynolds validations; stall along a finite wing's span.
+- **Circuit and PCB:** DC sweep and part value sweep, FFT on the scope, the PCB heat layer, comparing a version side by side (File → Earlier versions → Compare), function block diagrams for the PLC (FBD), the measurement graph.
+- **Part page:** flexible regions and living hinges, measuring as CAD does, imported meshes mended, properties in tabs, the library as an Add panel.
+- **API and headless:** `energy.balance`, `sim.accuracy`, joining with `world.edit` (`join`), `start: rest`, wheel odometry, the board, the part and the assembly built through the API, headless cables plugged where the app's models put the pins.
+
+### Changed
+
+- **A denser interface:** the automatic scale no longer enlarges on a big screen, text and rows are smaller; the schematic is drawn as a technical drawing with fine lines and small type; the panels, the dialogs and the start page carry no explanation text, and tooltips are only a name and a shortcut: names, values, states and warnings stay.
+- **One toolbar per page:** the PCB's view strip over the board moved into its toolbar, the rare actions into **…** and the command palette.
+- **The same navigation in the three 3D editors:** Part, Assembly and World take the same mouse (the middle button turns, Shift+middle and the right button pan) and the same view cube; the right-hand panel is **Properties** on every page.
+- **One spacing system:** margins on a 2 px scale, by their tokens; the token check watches spacing too.
+- **Logo and file icons:** the logo sits in no box anywhere (in the app in the theme's text colour, round on the icon); the file-type icons are one colour, no words, the symbol alone.
+- **First-robot guide:** offered only on the first start (**Skip** passes it), afterwards **Help → First robot guide**; no button on the start page. An **Empty project** card on the start page.
+- **An edit in the World rebuilds only what it changed:** an edit in the ×4 scenes takes 30–50 ms.
+
+### Fixed
+
+- The render's explanatory drawings (trails, arrows, force bars, streamlines, sections) cast no shadows.
+- Plots no longer draw false spikes on dense data.
+- The start page could lay itself out for ever.
+- A .rwanalysis opened from the explorer was read as a circuit project.
+- The stress at a hole's edge depended on where the mesh's grid fell on it.
+- Physics had slowed down up to eight times in contact- and flight-heavy worlds.
+
+### Physics
+
+- **Cloth, paper and domes:** a part set as cloth is a sheet that stretches, shears, bends and twists as its material does, drapes over a table, flaps as a flag and slides or holds on a slope by its friction. Paper keeps a fold where cotton opens out again, and falls at a flat sheet's speed. A sheet laid on a sphere is a dome that carries a load as a shell does.
+- **Open water:** a pool, a lake or a stretch of sea, with waves and a current, too large for particles. Boats, buoys and underwater robots float in it by the water under its local surface; a hollow hull floats until water comes over its rim, then swamps.
+- **Parts bent too far:** a flexible beam's bend hardens as its material does, a flexible plate keeps a permanent bend, and a strip bent past its elongation at break snaps.
+- **Contact and friction:** a ball's blow follows Hertz's contact from both materials; friction is higher just before sliding starts (stick–slip) and lower on a wet surface; a thin film of liquid between two faces cushions them as it is squeezed out.
+- **Heat:** parts radiate to one another, grow with their temperature (a shaft can seize in its bush), frost in the cold and build pressure in a closed vessel that lifts its lid.
+- **Fast spinning parts:** a wheel or rotor spinning fast on a moving frame precesses as a gyroscope does.
+- **Flexible parts against rigid ones:** a ruler on two supports sags as beam theory says; held between two jaws it holds or slips by their friction.
+
 ## 0.11.0 — 2 December 2026 (Early access)
 
 **Project structure and interface: links instead of copies. A robot goes into a world linked to its project and is brought up to date when the project changes; the interface asks less and takes fewer clicks.**

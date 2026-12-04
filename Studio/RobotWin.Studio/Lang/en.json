@@ -11434,7 +11434,22 @@
   "Su altı robotu": "Underwater robot",
   "Pil": "Battery",
   "Tank": "Tank",
-  "Su tankında kendi pervanesiyle ilerleyen küçük su altı robotu: kapalı gövde suyundan %5 ağır, burnunda 8520 motor ve 55 mm pervane, sırtında 1S LiPo. Pervane suyun yoğunluğunda çalışır: motoru havadakinin onda birinin altına yavaşlar, suyu gövdenin üstünden geriye iter.": "A small underwater robot driving itself along a water tank on its own propeller: a sealed hull 5 % heavier than its water, an 8520 motor and a 55 mm propeller at its bow, a 1S LiPo on its back. The propeller works at the water's density: its motor slows below a tenth of its speed in air, and it drives the water back over the hull."
+  "Su tankında kendi pervanesiyle ilerleyen küçük su altı robotu: kapalı gövde suyundan %5 ağır, burnunda 8520 motor ve 55 mm pervane, sırtında 1S LiPo. Pervane suyun yoğunluğunda çalışır: motoru havadakinin onda birinin altına yavaşlar, suyu gövdenin üstünden geriye iter.": "A small underwater robot driving itself along a water tank on its own propeller: a sealed hull 5 % heavier than its water, an 8520 motor and a 55 mm propeller at its bow, a 1S LiPo on its back. The propeller works at the water's density: its motor slows below a tenth of its speed in air, and it drives the water back over the hull.",
+  "Kumaş kaldırıldı": "Cloth removed",
+  "Tutturma": "Held by",
+  "Bütün kenar": "Whole edge",
+  "Açık su": "Open water",
+  "Açık su kaldırıldı": "Open water removed",
+  "Dalga boyu": "Wavelength",
+  "Dalga yönü": "Wave heading",
+  "Akıntı X": "Current X",
+  "Akıntı Y": "Current Y",
+  "Gövde, iki uzun kenarı boyunca uzayan, eğilen ve katlanan bir yaprak olur: kumaş, kâğıt, ince levha.": "The body becomes a sheet along its two longer sides that stretches, bends and folds: cloth, paper, a thin sheet.",
+  "Kutu, üstü yüzeyi olan bir havuz, göl ya da deniz olur: dalga ve akıntıyla; içindeki parçalar yüzer ya da batar.": "The box becomes a pool, a lake or a sea, its top the surface, with waves and a current; the parts in it float or sink.",
+  "MCP2515 CAN Modülü (TJA1050, 8 MHz)": "MCP2515 CAN module (TJA1050, 8 MHz)",
+  "SPI ile CAN 2.0B denetleyici, 5 V alıcı-verici, 120 Ω sonlandırma": "CAN 2.0B controller over SPI, 5 V transceiver, 120 Ω terminator",
+  "SN65HVD230 CAN Alıcı-Verici": "SN65HVD230 CAN transceiver",
+  "3,3 V, ESP32 TWAI için; 120 Ω sonlandırma": "3.3 V, for the ESP32's TWAI; 120 Ω terminator"
  },
  "patterns": {
   "'{…}' çalışma alanı silindi": "Workspace '{0}' deleted",

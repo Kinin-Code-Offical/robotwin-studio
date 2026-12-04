@@ -265,6 +265,8 @@ namespace RobotWin.Studio.Pages
             ConstantForceSection(o);   // [cforce] Unity's Constant Force (Pages/WorldPage.ConstantForce.cs)
             Air3DSection(o);   // [d3-8] its own 3D air, both ways (Pages/WorldPage.Air3D.cs)
             MagnetSection(o);   // [cf-manyetik] a permanent magnet (Pages/WorldPage.Air3D.cs)
+            ClothSection(o);   // [kumas-zar] a cloth or sheet (Pages/WorldPage.Air3D.cs)
+            OpenWaterSection(o);   // [f-acik-su] open water (Pages/WorldPage.Air3D.cs)
             TriggerSection(o);   // [trigger] Unity's Is Trigger (Pages/WorldPage.Trigger.cs)
             FlexibleSection(o);   // [flex] a beam that bends (Pages/WorldPage.Flex.cs)
             HingeSection(o);   // [canli-mentese] thin bands a box folds at (Pages/WorldPage.Hinge.cs)
