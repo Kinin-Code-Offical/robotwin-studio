@@ -76,6 +76,72 @@ jobs:
         if: always()
         run: docker logs ros | tail -40
 
+  # [d18-5] MoveIt itself plans a joint goal for the world's arm (OMPL, KDL) and executes it through RobotWin's FollowJointTrajectory server
+  moveit:
+    name: MoveIt on the world's arm
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+
+      - name: ROS 2 Jazzy with rosbridge and MoveIt
+        run: |
+          docker run -d --name ros --network host -v "$PWD/tools/ros:/probe:ro" -v "$PWD/CoreSim/tests/RobotTwin.CoreSim.Tests/Fixtures:/fixtures:ro" ros:jazzy-ros-base bash -c "apt-get update -qq && apt-get install -y -qq ros-jazzy-rosbridge-server ros-jazzy-xacro ros-jazzy-control-msgs ros-jazzy-moveit-ros-move-group ros-jazzy-moveit-planners-ompl ros-jazzy-moveit-simple-controller-manager ros-jazzy-moveit-kinematics ros-jazzy-moveit-msgs > /dev/null && . /opt/ros/jazzy/setup.sh && (ros2 launch rosbridge_server rosbridge_websocket_launch.xml &) && python3 /probe/moveit_demo.py /fixtures"
+          for i in $(seq 1 300); do (echo > /dev/tcp/127.0.0.1/9090) 2>/dev/null && break; sleep 2; done
+          docker logs ros 2>&1 | tail -5
+
+      - name: Build the core's tests
+        run: dotnet build CoreSim/tests/RobotTwin.CoreSim.Tests/RobotTwin.CoreSim.Tests.csproj -c Release
+
+      - name: MoveIt itself plans a joint goal for the world's arm (OMPL, KDL) and executes it through RobotWin's FollowJointTrajectory server
+        env:
+          ROBOTWIN_ROSBRIDGE: ws://127.0.0.1:9090
+          ROBOTWIN_MOVEIT: "1"
+        run: dotnet test CoreSim/tests/RobotTwin.CoreSim.Tests/RobotTwin.CoreSim.Tests.csproj -c Release --no-build --filter "FullyQualifiedName~RealRosTests.MoveIt" --logger "console;verbosity=detailed"
+
+      - name: What ROS saw
+        if: always()
+        run: docker logs ros 2>&1 | tail -60
+
+  # [d18-5] Nav2 itself drives the world's rover to a NavigateToPose goal (its stock planner, controller and BT navigator on /odom, /tf, /scan)
+  nav2:
+    name: Nav2 drives the world's rover
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+
+      - name: ROS 2 Jazzy with rosbridge and Nav2
+        run: |
+          docker run -d --name ros --network host -v "$PWD/tools/ros:/probe:ro" -v "$PWD/CoreSim/tests/RobotTwin.CoreSim.Tests/Fixtures:/fixtures:ro" ros:jazzy-ros-base bash -c "apt-get update -qq && apt-get install -y -qq ros-jazzy-rosbridge-server ros-jazzy-navigation2 ros-jazzy-nav2-bringup ros-jazzy-robot-state-publisher > /dev/null && . /opt/ros/jazzy/setup.sh && (ros2 launch rosbridge_server rosbridge_websocket_launch.xml &) && python3 /probe/nav2_demo.py /fixtures"
+          for i in $(seq 1 300); do (echo > /dev/tcp/127.0.0.1/9090) 2>/dev/null && break; sleep 2; done
+          docker logs ros 2>&1 | tail -5
+
+      - name: Build the core's tests
+        run: dotnet build CoreSim/tests/RobotTwin.CoreSim.Tests/RobotTwin.CoreSim.Tests.csproj -c Release
+
+      - name: Nav2 itself drives the world's rover to a NavigateToPose goal (its stock planner, controller and BT navigator on /odom, /tf, /scan)
+        env:
+          ROBOTWIN_ROSBRIDGE: ws://127.0.0.1:9090
+          ROBOTWIN_NAV2: "1"
+        run: dotnet test CoreSim/tests/RobotTwin.CoreSim.Tests/RobotTwin.CoreSim.Tests.csproj -c Release --no-build --filter "FullyQualifiedName~RealRosTests.Nav2" --logger "console;verbosity=detailed"
+
+      - name: What ROS saw
+        if: always()
+        run: docker logs ros 2>&1 | tail -60
+
   # [d8-3] A program built with ESP-IDF itself (tools/espidf/hello: app_main, no Arduino) in Espressif's image, run on the
   # emulated ESP32 of a circuit (RealIdfTests): its console out of UART0 and its GPIO2 blinking.
   espidf:

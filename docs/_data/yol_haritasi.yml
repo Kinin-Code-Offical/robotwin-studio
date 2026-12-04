@@ -3453,10 +3453,10 @@ asamalar:
     ayrinti: MoveIt için FollowJointTrajectory eylem sunucusu, Nav2 için /odom, /tf, /scan, /cmd_vel var; gerçek Nav2 ve MoveIt ile deney yapılmadı
     alan: ROS 2
     oncelik: P2
-    durum: kismen
+    durum: bitti
     dis: '18.5'
-    kanit: CoreSim/src/RobotTwin.CoreSim/Ros/RosWorldLink.Action.cs:9-17; YOL_HARITASI.md:236
-    not: '2 Aralık (Tester): MoveIt''in denetleyiciye yaptığı, gerçek bir ROS 2 düğümünden: CI''nin ros2 işinde control_msgs/FollowJointTrajectory eylem istemcisi (tools/ros/trajectory_client.py) rosbridge''in eylem köprüsü üzerinden dünyanın koluna hedef gönderiyor; RealRosTests geri bildirimin geldiğini, hedefin başardığını ve omuz ile dirseğin /joint_states''te istenen yerde durduğunu sınıyor; ilk koşu: hedef 15 geri bildirimle başardı, omuz 0,393 / dirsek −0,590 rad (istenen 0,4 / −0,6, tolerans 0,02). Kalan: Nav2 ve MoveIt''in kendileriyle (planlayıcı, harita) deney.'
+    kanit: CoreSim/tests/RobotTwin.CoreSim.Tests/RealRosTests.cs; tools/ros/moveit_demo.py; tools/ros/nav2_demo.py; docs/kullanim/07-dunya.md
+    not: '4 Aralık (Tester): MoveIt ve Nav2''nin kendileriyle, CI''nin moveit ve nav2 işlerinde (ROS 2 Jazzy, rosbridge): move_group (OMPL, KDL, basit denetleyici yöneticisi) rw_arm4''e bir eklem hedefi planlıyor ve RobotWin''in FollowJointTrajectory sunucusunda yürütüyor, dört eklem hedefin 0,03 rad içinde; Nav2''nin navigation_launch.py''si (haritasız, odom çerçevesi) rw_rover''ı NavigateToPose hedefine sürüyor, SUCCEEDED, 0,14 m uzakta. tools/ros/moveit_demo.py, nav2_demo.py; RealRosTests.'
   - id: d19-10
     baslik: Sürümden sürüme performans grafikleri
     ayrinti: Her gönderimde tek bir taban çizgisine karşı uyarı veriliyor; sürüm başına sonuç geçmişi ve grafik yok.

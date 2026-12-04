@@ -139,5 +139,120 @@ namespace RobotTwin.CoreSim.Tests
             Assert.InRange(angles["j2_shoulder"], 0.38, 0.42);
             Assert.InRange(angles["j3_elbow"], -0.62, -0.58);
         }
+
+        /// <summary>
+        /// [d18-5] MoveIt itself (tools/ros/moveit_demo.py, CI's ros2 job): move_group plans a joint goal for the world's arm
+        /// with OMPL and executes it through RobotWin's FollowJointTrajectory server; the plan succeeds and the four joints
+        /// stand where the goal put them, as ROS hears it on /joint_states. Without ROBOTWIN_MOVEIT it says so.
+        /// </summary>
+        [Fact]
+        public async Task MoveItPlansAndRunsAGoalOnTheWorldsArm()
+        {
+            string? address = Environment.GetEnvironmentVariable("ROBOTWIN_ROSBRIDGE");
+            if (string.IsNullOrEmpty(address) || Environment.GetEnvironmentVariable("ROBOTWIN_MOVEIT") != "1")
+            {
+                _out.WriteLine("ROBOTWIN_ROSBRIDGE or ROBOTWIN_MOVEIT is not set: no MoveIt here (CI's ros2 job runs it)");
+                return;
+            }
+
+            var world = new WorldDocument();
+            UrdfImport.Import(System.IO.Path.Combine(AppContext.BaseDirectory, "Fixtures", "rw_arm4.urdf.xacro"), world);
+            using var runner = new WorldRunner(world, new RunnerOptions { Firmware = false });
+            using var ros = new RosBridgeClient(new Uri(address));
+            await ros.ConnectAsync(TimeSpan.FromSeconds(60));
+            var link = new RosWorldLink(ros, world, runner.Physics!);
+            using var listener = new RosBridgeClient(new Uri(address));
+            await listener.ConnectAsync(TimeSpan.FromSeconds(60));
+            listener.Subscribe("/moveit_client_result", "std_msgs/msg/String");
+            listener.Subscribe(RosWorldLink.JointStatesTopic, "sensor_msgs/msg/JointState");
+
+            JsonNode? report = null, states = null;
+            var wall = System.Diagnostics.Stopwatch.StartNew();
+            while (report == null && wall.Elapsed.TotalSeconds < 300)
+            {
+                runner.Step(0.01);
+                link.Step(runner.Time);
+                while (listener.TryReceive(out string topic, out JsonNode msg))
+                    if (topic == "/moveit_client_result") report = JsonNode.Parse((string)msg["data"]!);
+                    else if (topic == RosWorldLink.JointStatesTopic) states = msg;
+                await Task.Delay(5);
+            }
+
+            // a moment more for /joint_states after the last point
+            for (int i = 0; i < 50; i++)
+            {
+                runner.Step(0.01);
+                link.Step(runner.Time);
+                while (listener.TryReceive(out string topic, out JsonNode msg))
+                    if (topic == RosWorldLink.JointStatesTopic) states = msg;
+                await Task.Delay(5);
+            }
+
+            var goal = new Dictionary<string, double> { ["j1_yaw"] = 0.5, ["j2_shoulder"] = 0.3, ["j3_elbow"] = -0.8, ["j4_wrist"] = 0.2 };
+            var angles = new Dictionary<string, double>();
+            if (states != null)
+            {
+                var names = ((JsonArray)states["name"]!).Select(n => (string)n!).ToList();
+                foreach (var j in goal.Keys)
+                    if (names.IndexOf(j) is int k && k >= 0) angles[j] = (double)states["position"]![k]!;
+            }
+
+            _out.WriteLine($"MoveIt: {report?.ToJsonString()}; goals {link.Goals}, results {string.Join(", ", link.GoalResults)}; "
+                + string.Join(", ", angles.Select(a => $"{a.Key} {a.Value:0.000}")) + $" rad at {runner.Time:0.00} s");
+            Assert.NotNull(report);
+            Assert.Equal(1, (int)report!["error_code"]!);   // MoveItErrorCodes.SUCCESS: planned and executed
+            Assert.True((int)report["points"]! >= 2, "a planned trajectory");
+            foreach (var (j, target) in goal)
+            {
+                Assert.True(angles.ContainsKey(j), j + " in joint_states");
+                Assert.InRange(angles[j], target - 0.03, target + 0.03);
+            }
+        }
+
+        /// <summary>
+        /// [d18-5] Nav2 itself (tools/ros/nav2_demo.py, CI's ros2 job): its planner and controller drive the world's rover
+        /// (rw_rover.urdf: /cmd_vel, /odom, /tf, /scan) to a NavigateToPose goal 1.3 m away; the goal succeeds and /odom puts
+        /// the rover there, within Nav2's goal tolerance. Without ROBOTWIN_NAV2 it says so.
+        /// </summary>
+        [Fact]
+        public async Task Nav2DrivesTheWorldsRoverToAGoal()
+        {
+            string? address = Environment.GetEnvironmentVariable("ROBOTWIN_ROSBRIDGE");
+            if (string.IsNullOrEmpty(address) || Environment.GetEnvironmentVariable("ROBOTWIN_NAV2") != "1")
+            {
+                _out.WriteLine("ROBOTWIN_ROSBRIDGE or ROBOTWIN_NAV2 is not set: no Nav2 here (CI's ros2 job runs it)");
+                return;
+            }
+
+            var world = new WorldDocument();
+            UrdfImport.Import(System.IO.Path.Combine(AppContext.BaseDirectory, "Fixtures", "rw_rover.urdf"), world);
+            using var runner = new WorldRunner(world, new RunnerOptions { Firmware = false });
+            using var ros = new RosBridgeClient(new Uri(address));
+            await ros.ConnectAsync(TimeSpan.FromSeconds(60));
+            var link = new RosWorldLink(ros, world, runner.Physics!);
+            using var listener = new RosBridgeClient(new Uri(address));
+            await listener.ConnectAsync(TimeSpan.FromSeconds(60));
+            listener.Subscribe("/nav2_client_result", "std_msgs/msg/String");
+            listener.Subscribe(RosWorldLink.OdomTopic, "nav_msgs/msg/Odometry");
+
+            JsonNode? report = null, odom = null;
+            var wall = System.Diagnostics.Stopwatch.StartNew();
+            while (report == null && wall.Elapsed.TotalSeconds < 420)
+            {
+                runner.Step(0.01);
+                link.Step(runner.Time);
+                while (listener.TryReceive(out string topic, out JsonNode msg))
+                    if (topic == "/nav2_client_result") report = JsonNode.Parse((string)msg["data"]!);
+                    else if (topic == RosWorldLink.OdomTopic) odom = msg;
+                await Task.Delay(8);   // about real time: Nav2's controller runs at its rate on the world's clock
+            }
+
+            double x = odom != null ? (double)odom["pose"]!["pose"]!["position"]!["x"]! : double.NaN;
+            double y = odom != null ? (double)odom["pose"]!["pose"]!["position"]!["y"]! : double.NaN;
+            _out.WriteLine($"Nav2: {report?.ToJsonString()}; rover at ({x:0.000}, {y:0.000}) m at {runner.Time:0.00} s, twists {link.Bases.Sum(b => b.Twists)}");
+            Assert.NotNull(report);
+            Assert.Equal(4, (int)report!["status"]!);   // SUCCEEDED
+            Assert.True(Math.Sqrt((x - 1.2) * (x - 1.2) + (y - 0.4) * (y - 0.4)) < 0.35, "the rover stands at the goal");
+        }
     }
 }
