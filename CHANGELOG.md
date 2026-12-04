@@ -132,6 +132,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Validation page:** RobotWin's column of the comparison with MuJoCo, PyBullet and ngspice, and the open benchmark worlds, come from the tests (d21-1b); the torque-free body's energy now drifts 6.7·10⁻¹³ over 5 s (it read 1.2·10⁻⁴).
+- **Open benchmarks run on every test round:** `BenchmarkWorldTests` runs each `benchmarks/*.json` through the API as `benchmarks/run.py` does; the page said CI ran them, and nothing did.
+- **Features table:** the ROS 2 bridge is tested against a real ROS 2 Jazzy (rosbridge, MoveIt, Nav2 on CI); it still said it had not been tried.
 - **Validation page:** the rest of the electrical table comes from the tests (d21-1b): stepper, drivers, regulator, latency, GPS, lidar, PIO, STM32 timers and headers, BLE discovery, the ambient sensors and the magnets; the slope row is 10° as the test drives it (it said 10 %).
 - **Validation page:** the flow, liquid, vapour, gas, hydraulics tables and the first electrical rows come from the tests (d21-1b); the falling block's air now reads 3.40 mN for 2.91 (it read 2.55), the 80 °C glass gives 66 % of its heat to the air by evaporating (89 %), and the past-stall row had lost a column.
 - **Energy balance test:** the winding's heat is checked against the two-node motor model (its own 10 % of the capacitance and what it passes to its housing: 2.995 + 0.487 J for 3.482 J); it was an identity that could not fail since the housing node came in.

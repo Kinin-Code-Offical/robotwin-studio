@@ -33,7 +33,7 @@ Her özellik üç durumdan birindedir. **Doğrulandı:** sonucu bilinen probleml
 | FMU eş benzetimi | Sınandı | `FmuTests` |
 | ESP32, Pico ve STM32 hızlı simülasyonun zamanlaması | Deneysel | kod yerelde çalışır; komut düzeyinde zamanlama yok |
 | Radyo yayılımı ve RSSI | Deneysel | `Esp32RadioTests` protokolü sınar; yayılım bir ölçümle karşılaştırılmadı |
-| ROS 2 köprüsü | Deneysel | `RosBridgeTests` rosbridge protokolüne göre yazılmış bir sunucuyla; gerçek ROS 2 ile denenmedi |
+| ROS 2 köprüsü | Sınandı | `RosBridgeTests` protokolü; `RealRosTests` gerçek ROS 2 Jazzy ile (rosbridge, MoveIt, Nav2), CI'da |
 
 ## 1. Mekanik (katı cisim, eklemler, kaynaklar)
 
@@ -595,17 +595,17 @@ Aynı senaryo, aynı boyutlar, kütleler, sürtünme ve adım, başka programlar
 
 | Senaryo | Teori | RobotWin | MuJoCo | PyBullet |
 | --- | --- | --- | --- | --- |
-| 30° eğimde kayan kutu, μk 0,30: ivme | 2,3563 m/s² | 0,00 % | +0,73 % | −0,28 % |
-| 1,5 m/s'den duran kutu, μk 0,45: mesafe | 0,25484 m | −0,15 % | −0,23 % | −0,30 % |
-| 0,5 m'den düşen çelik bilye, e 0,92: sekme yüksekliği | 0,4232 m | −0,15 % | +0,06 % (yay–sönümle ayarlı; MuJoCo 4.1.0) | +4,5 % (1 ms; 0,25 ms'de hiç sekmiyor) |
-| 2 m/s kayan top yuvarlanmaya geçer (5/7·v0) | 1,3927 m/s | −0,44 % | −0,35 % | 0,00 % |
-| 10° eğimde yuvarlanan silindir: ivme | 1,0970 m/s² | 0,00 % | −0,17 % | +0,12 % |
-| Fiziksel sarkaç, 5°: periyot | 0,89769 s | 0,00 % | +0,01 % | +0,01 % |
-| İki çubuklu sarkaç, 1. kip (θ2/θ1 = +1,43): periyot | 1,28412 s | +0,01 % | +0,01 % | +0,01 % |
-| İki çubuklu sarkaç, 2. kip (θ2/θ1 = −2,10): periyot | 0,47890 s | +0,12 % | +0,10 % | +0,10 % |
-| Torksuz asimetrik cisim, 5 s: açısal momentum / enerji kayması | 0 | 2,4·10⁻⁴ / 1,2·10⁻⁴ | 5,3·10⁻⁴ / 2,1·10⁻⁴ | 6,1·10⁻⁴ / 3,7·10⁻⁴ |
-| 6 kutuluk yığın, 3 s: tepe yüksekliği (rijit 0,55 m) | 0,55 m | 0,54996 m | 0,54726 m | 0,54993 m |
-| Aynı yığında en büyük hız | 0 | 3,5·10⁻¹⁴ m/s | 1,4·10⁻⁵ m/s | 5,9·10⁻⁵ m/s |
+| <!--v:cmp.incline-->30° eğimde kayan kutu, μk 0,30: ivme | 2,3563 m/s² | ≈0 % | +0,73 % | −0,28 % |
+| <!--v:cmp.stopping-->1,5 m/s'den duran kutu, μk 0,45: mesafe | 0,25484 m | −0,15 % | −0,23 % | −0,30 % |
+| <!--v:cmp.rebound-->0,5 m'den düşen çelik bilye, e 0,92: sekme yüksekliği | 0,4232 m | −0,15 % | +0,06 % (yay–sönümle ayarlı; MuJoCo 4.1.0) | +4,5 % (1 ms; 0,25 ms'de hiç sekmiyor) |
+| <!--v:cmp.slide-roll-->2 m/s kayan top yuvarlanmaya geçer (5/7·v0) | 1,3927 m/s | −0,44 % | −0,35 % | 0,00 % |
+| <!--v:cmp.cylinder-->10° eğimde yuvarlanan silindir: ivme | 1,0970 m/s² | ≈0 % | −0,17 % | +0,12 % |
+| <!--v:cmp.pendulum-->Fiziksel sarkaç, 5°: periyot | 0,89769 s | ≈0 % | +0,01 % | +0,01 % |
+| <!--v:cmp.dp-mode1-->İki çubuklu sarkaç, 1. kip (θ2/θ1 = +1,43): periyot | 1,28412 s | +0,01 % | +0,01 % | +0,01 % |
+| <!--v:cmp.dp-mode2-->İki çubuklu sarkaç, 2. kip (θ2/θ1 = −2,10): periyot | 0,47890 s | +0,12 % | +0,10 % | +0,10 % |
+| <!--v:cmp.free-body-->Torksuz asimetrik cisim, 5 s: açısal momentum / enerji kayması | 0 | 2,4·10⁻⁴ / 6,7·10⁻¹³ | 5,3·10⁻⁴ / 2,1·10⁻⁴ | 6,1·10⁻⁴ / 3,7·10⁻⁴ |
+| <!--v:cmp.stack-top-->6 kutuluk yığın, 3 s: tepe yüksekliği (rijit 0,55 m) | 0,55 m | 0,54996 m | 0,54726 m | 0,54993 m |
+| <!--v:cmp.stack-speed-->Aynı yığında en büyük hız | 0 | 2,0·10⁻¹⁴ m/s | 1,4·10⁻⁵ m/s | 5,9·10⁻⁵ m/s |
 | 64 kutunun yığılması, 1 simülasyon saniyesinin süresi (aynı bilgisayar) | — | 132 ms | 152 ms | 136 ms |
 
 İki çubuklu sarkacın kipleri M⁻¹K'nin özdeğerlerinden gelir; her kip kendi özvektörüyle 1°'de tek başına başlatılır (1 ms adımda periyotlar adım adım ölçülür). CoppeliaSim ve Gazebo fiziği bu motorlarla (Bullet, ODE, DART, MuJoCo) çözdüğünden eklemli zincir burada onlar yerine sınanır. Yuvarlanma direnci RobotWin'in malzeme çiftinden gelir (kauçuk–kauçuk 0,015); öbür iki motorda yoktur, onların yüzdesi kendi analitik yanıtlarına göredir. Süre satırında RobotWin büyük sahnelerde çekirdeklere dağılır; MuJoCo ve PyBullet tek iş parçacığında çalışır.
@@ -614,11 +614,11 @@ Aynı senaryo, aynı boyutlar, kütleler, sürtünme ve adım, başka programlar
 
 | Devre | Referans | RobotWin | ngspice |
 | --- | --- | --- | --- |
-| RC (1 kΩ, 1 µF, 5 V basamak): 1 ms ve 2 ms'de | 3,16060 / 4,32332 V | 3,16060 / 4,32332 V | 3,1606 / 4,32332 V |
-| Seri RLC (10 Ω, 1 mH, 1 µF): ilk tepe ve zamanı | 8,02325 V, 100,611 µs | 8,02323 V (−0,002 %), 100,600 µs (−0,011 %) | 8,0234 V, 100,616 µs |
-| Yarım dalga doğrultucu (1N4148, 100 µF, 1 kΩ): 80–100 ms ortalama, tepe, dip | ngspice | 8,5244 / 9,2738 / 7,7645 V (−0,004 % / 0 / 0) | 8,52471 / 9,27379 / 7,7645 V |
-| Ortak emetörlü katın kolektörü (Gummel–Poon: IS, BF, BR, VAF) | ngspice | 6,3286 V (0,000 %) | 6,3286 V |
-| Seviye 1 NMOS, doymada: savak gerilimi 10/1,02 | 9,80392 V | 9,80392 V | 9,80392 V |
+| <!--v:cmp.rc-->RC (1 kΩ, 1 µF, 5 V basamak): 1 ms ve 2 ms'de | 3,16060 / 4,32332 V | 3,16060 / 4,32332 V | 3,1606 / 4,32332 V |
+| <!--v:cmp.rlc-->Seri RLC (10 Ω, 1 mH, 1 µF): ilk tepe ve zamanı | 8,02325 V, 100,611 µs | 8,02323 V (−0,002 %), 100,600 µs (−0,011 %) | 8,0234 V, 100,616 µs |
+| <!--v:cmp.rectifier-->Yarım dalga doğrultucu (1N4148, 100 µF, 1 kΩ): 80–100 ms ortalama, tepe, dip | ngspice | 8,5244 / 9,2738 / 7,7645 V (−0,004 % / 0 / 0) | 8,52471 / 9,27379 / 7,7645 V |
+| <!--v:cmp.ce-->Ortak emetörlü katın kolektörü (Gummel–Poon: IS, BF, BR, VAF) | ngspice | 6,3286 V (0 %) | 6,3286 V |
+| <!--v:cmp.nmos-->Seviye 1 NMOS, doymada: savak gerilimi 10/1,02 | 9,80392 V | 9,80392 V | 9,80392 V |
 
 Karşılaştırma bir hata buldu ve düzeltildi: BJT'nin doyma akımı (IS) sıcaklıkla ölçeklenmiyordu, yalnız Vt değişiyordu. Isınan transistörün Vbe'si silisyumdaki gibi ≈−2 mV/K düşeceğine ≈+2,3 mV/K yükseliyordu. Ortak emetörlü kat ngspice'tan %0,28 ayrılıyordu; artık IS, SPICE'ın yasasıyla (TNOM 27 °C, XTI, EG) ölçekleniyor ve fark sıfır.
 
@@ -656,16 +656,16 @@ Taşıyıcı çizgi kanadı tek bir girdap çizgisine indirir; girdap kafesi vet
 ## Açık kıyaslama dünyaları
 
 `benchmarks/` beklenen sonuçlarıyla dünyalar taşır: API üzerinden başsız çalıştırılır ve her CI koşusunda teoriyle
-karşılaştırılır (`python benchmarks/run.py`; [benchmarks/README.md](https://github.com/Kinin-Code-Offical/robotwin-studio/blob/main/benchmarks/README.md)).
+karşılaştırılır (`BenchmarkWorldTests`; elle `python benchmarks/run.py`; [benchmarks/README.md](https://github.com/Kinin-Code-Offical/robotwin-studio/blob/main/benchmarks/README.md)).
 Her biri bir şablon ve ölçütleri teorinin değerini ve bir koşunun düşmesi gereken aralığı taşıyan bir deneydir; koşu tek bir
 `junit.xml` ve her ölçütü teorisinin yanında gösteren bir tablo yazar.
 
 | Kıyaslama | Teori | Ölçülen |
 | --- | --- | --- |
-| 0,5 m düşen 50 mm'lik küp | √(2h/g) = 0,31928 s | 0,31930 s (+%0,005; havasızda 0,31903 s, 1 ms'lik adımın integrasyonu) |
-| 30°'den bırakılan sarkaç şablonu | 2π√(I/(m·g·h)) · 2K(sin 15°)/π = 1,1091 s | 1,1080 s (−%0,10) |
-| PLC'nin sürdüğü Ø40 mm silindir | Q/A = 0,14308 m/s, emniyet valfinin 110 bar'ı | 0,14308 m/s, 110 bar |
-| 1,5 m'den üç eğimle A4 kâğıt | 1,43 s'den sonra iner, 12°'yi geçer, durgun yatar | 1,73, 1,78, 1,98 s; 18°, 28°, 58° |
+| <!--v:bench.free-fall-->0,5 m düşen 50 mm'lik küp | √(2h/g) = 0,31928 s | 0,31929 s (+%0,003; havasızda 0,31903 s, 1 ms'lik adımın integrasyonu) |
+| <!--v:bench.pendulum-->30°'den bırakılan sarkaç şablonu | 2π√(I/(m·g·h)) · 2K(sin 15°)/π = 1,1091 s | 1,1078 s (−%0,11) |
+| <!--v:bench.hydraulic-->PLC'nin sürdüğü Ø40 mm silindir | Q/A = 0,14308 m/s, emniyet valfinin 110 bar'ı | 0,14308 m/s, 110 bar |
+| <!--v:bench.paper-drop-->1,5 m'den üç eğimle A4 kâğıt | 1,43 s'den sonra iner, 12°'yi geçer, durgun yatar | 1,73, 1,79, 2,32 s; 19°, 28°, 59° |
 
 ## Sizin modeliniz için
 

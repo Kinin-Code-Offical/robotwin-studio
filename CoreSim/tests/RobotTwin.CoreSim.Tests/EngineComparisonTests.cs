@@ -30,9 +30,10 @@ namespace RobotTwin.CoreSim.Tests
             }
         }
 
-        private void Row(string name, double analytic, double robotwin, double mujoco, string unit, double tolerance, double pybullet = double.NaN)
+        private void Row(string name, double analytic, double robotwin, double mujoco, string unit, double tolerance, double pybullet = double.NaN, string? id = null)
         {
             double er = (robotwin - analytic) / analytic, em = (mujoco - analytic) / analytic, eb = (pybullet - analytic) / analytic;
+            if (id != null) ValidationRecord.At(id, 3, new ValidationRecord.Cell(er * 100, "+0.00", "", true));   // [d21-1b] RobotWin's column
             _out.WriteLine($"{name}: analytic {analytic:G5} {unit} · RobotWin {robotwin:G5} ({er * 100:+0.00;-0.00} %) · MuJoCo {mujoco:G5} ({em * 100:+0.00;-0.00} %)"
                 + (double.IsNaN(pybullet) ? "" : $" · PyBullet {pybullet:G5} ({eb * 100:+0.00;-0.00} %)"));
             Assert.True(Math.Abs(er) <= tolerance, $"{name}: RobotWin {er:P2} off the analytic answer");
@@ -52,7 +53,7 @@ namespace RobotTwin.CoreSim.Tests
                 double v0 = b.Velocity.Length;
                 Run(s, 0.5);
                 double mu = Materials.Pair("wood", "wood").KineticFriction;
-                Row("incline 30°, μk 0.30", G * (Math.Sin(angle) - mu * Math.Cos(angle)), (b.Velocity.Length - v0) / 0.5, 2.37348, "m/s²", 0.02, 2.34965);
+                Row("incline 30°, μk 0.30", G * (Math.Sin(angle) - mu * Math.Cos(angle)), (b.Velocity.Length - v0) / 0.5, 2.37348, "m/s²", 0.02, 2.34965, "cmp.incline");
             }
 
             // Coulomb stop: steel on concrete from 1.5 m/s
@@ -64,7 +65,7 @@ namespace RobotTwin.CoreSim.Tests
                 double x0 = b.Position.X;
                 Run(s, 1.5);
                 double mu = Materials.Pair("steel", "concrete").KineticFriction;
-                Row("stopping distance, μk 0.45", 1.5 * 1.5 / (2 * mu * G), b.Position.X - x0, 0.254253, "m", 0.02, 0.254089);
+                Row("stopping distance, μk 0.45", 1.5 * 1.5 / (2 * mu * G), b.Position.X - x0, 0.254253, "m", 0.02, 0.254089, "cmp.stopping");
             }
 
             // bounce: steel ball from 0.5 m, e 0.92 (steel on steel; MuJoCo 4.1.0, which gives the other scenarios unchanged)
@@ -80,7 +81,7 @@ namespace RobotTwin.CoreSim.Tests
                     if (b.Velocity.Z > 0.1) up = true;
                     if (up) apex = Math.Max(apex, b.Position.Z - r);
                 });
-                Row("rebound height, e 0.92", e * e * h0, apex, 0.423437, "m", 0.05, 0.442356);   // PyBullet at 1 ms (at 0.25 ms it does not bounce)
+                Row("rebound height, e 0.92", e * e * h0, apex, 0.423437, "m", 0.05, 0.442356, "cmp.rebound");   // PyBullet at 1 ms (at 0.25 ms it does not bounce)
             }
 
             // sliding ball ends rolling at 5/7 v0 (RobotWin's rubber also has rolling resistance: a little lower)
@@ -96,7 +97,7 @@ namespace RobotTwin.CoreSim.Tests
                 var pair = Materials.Pair("rubber", "rubber");
                 double slip = 2 * 2.0 / (7 * pair.KineticFriction * G);
                 double analytic = 2 * 5.0 / 7 - pair.RollingResistance * G / 1.4 * (0.4 - slip);
-                Row("slide to roll, 5/7·v0", analytic, b.Velocity.X, 1.423567 * analytic / (2 * 5.0 / 7), "m/s", 0.01, 1.428571 * analytic / (2 * 5.0 / 7));   // the others' errors carried onto this reference
+                Row("slide to roll, 5/7·v0", analytic, b.Velocity.X, 1.423567 * analytic / (2 * 5.0 / 7), "m/s", 0.01, 1.428571 * analytic / (2 * 5.0 / 7), "cmp.slide-roll");   // the others' errors carried onto this reference
             }
 
             // solid cylinder rolling down 10°: (g sinθ − Crr g cosθ)/1.5 (MuJoCo: no rolling resistance, g sinθ/1.5)
@@ -113,7 +114,7 @@ namespace RobotTwin.CoreSim.Tests
                 double crr = Materials.Pair("steel", "rubber").RollingResistance;
                 double a = (b.Velocity.Length - v0) / 0.5, analytic = (G * Math.Sin(angle) - crr * G * Math.Cos(angle)) / 1.5;
                 double mujoco = 1.133721, mujocoAnalytic = G * Math.Sin(angle) / 1.5;
-                Row("rolling cylinder 10°", analytic, a, mujoco * analytic / mujocoAnalytic, "m/s²", 0.03, 1.137071 * analytic / mujocoAnalytic);   // the others' errors carried onto this reference
+                Row("rolling cylinder 10°", analytic, a, mujoco * analytic / mujocoAnalytic, "m/s²", 0.03, 1.137071 * analytic / mujocoAnalytic, "cmp.cylinder");   // the others' errors carried onto this reference
             }
 
             // physical pendulum, 5°
@@ -141,7 +142,7 @@ namespace RobotTwin.CoreSim.Tests
 
                     prev = hinge.Angle;
                 });
-                Row("pendulum period, 5°", period, (last - first) / (crossings - 1), 0.897778, "s", 0.005, 0.897778);
+                Row("pendulum period, 5°", period, (last - first) / (crossings - 1), 0.897778, "s", 0.005, 0.897778, "cmp.pendulum");
             }
 
             // torque-free asymmetric body, 5 s: what it keeps
@@ -154,6 +155,7 @@ namespace RobotTwin.CoreSim.Tests
                 Run(s, 5.0);
                 double dl = (b.SpinMomentum - l0).Length / l0.Length, de = Math.Abs(b.KineticEnergy - e0) / e0;
                 _out.WriteLine($"free body, 5 s: |ΔL|/L RobotWin {dl:E2} · MuJoCo 5.25E-004 · PyBullet 6.15E-004; |ΔE|/E RobotWin {de:E2} · MuJoCo 2.13E-004 · PyBullet 3.68E-004");
+                ValidationRecord.At("cmp.free-body", 3, ValidationRecord.Text("{0} / {1}", "{0} / {1}", ValidationRecord.Sci(dl, 1), ValidationRecord.Sci(de, 1)));   // [d21-1b]
                 Assert.True(dl < 2e-3 && de < 5e-3);
             }
 
@@ -167,6 +169,8 @@ namespace RobotTwin.CoreSim.Tests
                 var top = boxes.Last();
                 double vmax = boxes.Max(x => x.Velocity.Length);
                 _out.WriteLine($"stack of 6, 3 s: top z RobotWin {top.Position.Z:F5} m · MuJoCo 0.54726 · PyBullet 0.54993 (0.55 rigid); top x {top.Position.X:F5} · MuJoCo 0.00212 · PyBullet 0.00200 (placed 0.002); v max {vmax:E2} · MuJoCo 1.40E-005 · PyBullet 5.85E-005 m/s");
+                ValidationRecord.At("cmp.stack-top", 3, new ValidationRecord.Cell(top.Position.Z, "0.00000", "m"));   // [d21-1b]
+                ValidationRecord.At("cmp.stack-speed", 3, ValidationRecord.Text("{0} m/s", "{0} m/s", ValidationRecord.Sci(vmax, 1)));
                 Assert.InRange(top.Position.Z, 0.545, 0.551);
             }
 
@@ -246,7 +250,7 @@ namespace RobotTwin.CoreSim.Tests
 
                     prev = a;
                 });
-                Row($"double pendulum, mode {k + 1} (θ2/θ1 = {ratio:+0.000;-0.000})", period, (last - first) / (crossings - 1), mujoco[k], "s", 0.005, pybullet[k]);
+                Row($"double pendulum, mode {k + 1} (θ2/θ1 = {ratio:+0.000;-0.000})", period, (last - first) / (crossings - 1), mujoco[k], "s", 0.005, pybullet[k], k == 0 ? "cmp.dp-mode1" : "cmp.dp-mode2");
             }
         }
 
@@ -367,6 +371,7 @@ namespace RobotTwin.CoreSim.Tests
 
                 Circuit("RC at 1 ms", 5 * (1 - Math.Exp(-1)), v1, 3.1606, "V", 2e-4);
                 Circuit("RC at 2 ms", 5 * (1 - Math.Exp(-2)), sim.NodeVoltage(o), 4.32332, "V", 2e-4);
+                ValidationRecord.At("cmp.rc", 3, ValidationRecord.Text("{0} / {1} V", "{0} / {1} V", ValidationRecord.Num(v1, "0.00000"), ValidationRecord.Num(sim.NodeVoltage(o), "0.00000")));   // [d21-1b]
             }
 
             // series RLC: the first peak 5(1 + e^(−ζπ/√(1−ζ²))) at π/ωd
@@ -387,6 +392,9 @@ namespace RobotTwin.CoreSim.Tests
                 double zeta = 10 / 2.0 * Math.Sqrt(1e-6 / 1e-3), w0 = 1 / Math.Sqrt(1e-3 * 1e-6), wd = w0 * Math.Sqrt(1 - zeta * zeta);
                 Circuit("RLC first peak", 5 * (1 + Math.Exp(-zeta * Math.PI / Math.Sqrt(1 - zeta * zeta))), peak, 8.0234, "V", 1e-3);
                 Circuit("RLC time of the peak", Math.PI / wd, at, 100.616e-6, "s", 2e-3);
+                double vRef = 5 * (1 + Math.Exp(-zeta * Math.PI / Math.Sqrt(1 - zeta * zeta))), tRef = Math.PI / wd;   // [d21-1b]
+                ValidationRecord.At("cmp.rlc", 3, ValidationRecord.Text("{0} V ({1} %), {2} µs ({3} %)", "{0} V ({1} %), {2} µs ({3} %)", ValidationRecord.Num(peak, "0.00000"), ValidationRecord.Num((peak / vRef - 1) * 100, "+0.000"),
+                    ValidationRecord.Num(at * 1e6, "0.000"), ValidationRecord.Num((at / tRef - 1) * 100, "+0.000")));
             }
 
             // half-wave rectifier: no closed form with the diode's exponential: ngspice is the reference
@@ -408,6 +416,9 @@ namespace RobotTwin.CoreSim.Tests
                 Circuit("rectifier mean 80–100 ms", 8.52471, sum / n, 8.52471, "V", 5e-3);
                 Circuit("rectifier peak", 9.27379, max, 9.27379, "V", 5e-3);
                 Circuit("rectifier valley", 7.7645, min, 7.7645, "V", 5e-3);
+                ValidationRecord.At("cmp.rectifier", 3, ValidationRecord.Text("{0} / {1} / {2} V ({3} % / {4} / {5})", "{0} / {1} / {2} V ({3} % / {4} / {5})",   // [d21-1b]
+                    ValidationRecord.Num(sum / n, "0.0000"), ValidationRecord.Num(max, "0.0000"), ValidationRecord.Num(min, "0.0000"),
+                    ValidationRecord.Num((sum / n / 8.52471 - 1) * 100, "+0.000"), ValidationRecord.Num((max / 9.27379 - 1) * 100, "+0.000"), ValidationRecord.Num((min / 7.7645 - 1) * 100, "+0.000")));
             }
 
             // common-emitter bias point (Gummel–Poon with IS, BF, BR, VAF): ngspice is the reference
@@ -415,6 +426,7 @@ namespace RobotTwin.CoreSim.Tests
                 var (sim, o) = Circuit("CEAMP", 1e-5);
                 for (int i = 0; i < 100; i++) sim.Step(1e-5);
                 Circuit("CE collector voltage", 6.3286, sim.NodeVoltage(o), 6.3286, "V", 5e-3);
+                ValidationRecord.At("cmp.ce", 3, ValidationRecord.Text("{0} V ({1} %)", "{0} V ({1} %)", ValidationRecord.Num(sim.NodeVoltage(o), "0.0000"), ValidationRecord.Num((sim.NodeVoltage(o) / 6.3286 - 1) * 100, "+0.000")));   // [d21-1b]
             }
 
             // level-1 NMOS in saturation: VD = 12 − R·KP/2·(VGS − VT)²·(1 + λ·VD) → 10/1.02
@@ -422,6 +434,7 @@ namespace RobotTwin.CoreSim.Tests
                 var (sim, o) = Circuit("NMOSSW", 1e-5);
                 for (int i = 0; i < 100; i++) sim.Step(1e-5);
                 Circuit("NMOS drain voltage", 10 / 1.02, sim.NodeVoltage(o), 9.80392, "V", 1e-3);
+                ValidationRecord.At("cmp.nmos", 3, new ValidationRecord.Cell(sim.NodeVoltage(o), "0.00000", "V"));   // [d21-1b]
             }
         }
     }

@@ -33,7 +33,7 @@ Every feature stands in one of three states. **Validated:** compared with proble
 | FMU co-simulation | Tested | `FmuTests` |
 | The timing of the ESP32, Pico and STM32 fast simulation | Experimental | the code runs natively; no instruction-level timing |
 | Radio propagation and RSSI | Experimental | `Esp32RadioTests` test the protocol; the propagation is not compared with a measurement |
-| ROS 2 bridge | Experimental | `RosBridgeTests` against a server written to the rosbridge protocol; not tried with a real ROS 2 |
+| ROS 2 bridge | Tested | `RosBridgeTests` for the protocol; `RealRosTests` with a real ROS 2 Jazzy (rosbridge, MoveIt, Nav2), on CI |
 
 ## 1. Mechanics (rigid bodies, joints, welds)
 
@@ -595,17 +595,17 @@ The same scenario, with the same sizes, masses, friction and step, run in other 
 
 | Scenario | Theory | RobotWin | MuJoCo | PyBullet |
 | --- | --- | --- | --- | --- |
-| Box sliding down 30°, μk 0.30: acceleration | 2.3563 m/s² | 0.00 % | +0.73 % | −0.28 % |
-| Box stopping from 1.5 m/s, μk 0.45: distance | 0.25484 m | −0.15 % | −0.23 % | −0.30 % |
-| Steel ball dropped from 0.5 m, e 0.92: rebound height | 0.4232 m | −0.15 % | +0.06 % (a tuned spring–damper; MuJoCo 4.1.0) | +4.5 % (1 ms; at 0.25 ms it does not bounce) |
-| Ball sliding at 2 m/s ends rolling (5/7·v0) | 1.3927 m/s | −0.44 % | −0.35 % | 0.00 % |
-| Cylinder rolling down 10°: acceleration | 1.0970 m/s² | 0.00 % | −0.17 % | +0.12 % |
-| Physical pendulum, 5°: period | 0.89769 s | 0.00 % | +0.01 % | +0.01 % |
-| Double pendulum of two rods, mode 1 (θ2/θ1 = +1.43): period | 1.28412 s | +0.01 % | +0.01 % | +0.01 % |
-| Double pendulum of two rods, mode 2 (θ2/θ1 = −2.10): period | 0.47890 s | +0.12 % | +0.10 % | +0.10 % |
-| Torque-free asymmetric body, 5 s: angular momentum / energy drift | 0 | 2.4·10⁻⁴ / 1.2·10⁻⁴ | 5.3·10⁻⁴ / 2.1·10⁻⁴ | 6.1·10⁻⁴ / 3.7·10⁻⁴ |
-| Stack of 6 boxes, 3 s: top height (0.55 m rigid) | 0.55 m | 0.54996 m | 0.54726 m | 0.54993 m |
-| The same stack's largest speed | 0 | 3.5·10⁻¹⁴ m/s | 1.4·10⁻⁵ m/s | 5.9·10⁻⁵ m/s |
+| <!--v:cmp.incline-->Box sliding down 30°, μk 0.30: acceleration | 2.3563 m/s² | ≈0 % | +0.73 % | −0.28 % |
+| <!--v:cmp.stopping-->Box stopping from 1.5 m/s, μk 0.45: distance | 0.25484 m | −0.15 % | −0.23 % | −0.30 % |
+| <!--v:cmp.rebound-->Steel ball dropped from 0.5 m, e 0.92: rebound height | 0.4232 m | −0.15 % | +0.06 % (a tuned spring–damper; MuJoCo 4.1.0) | +4.5 % (1 ms; at 0.25 ms it does not bounce) |
+| <!--v:cmp.slide-roll-->Ball sliding at 2 m/s ends rolling (5/7·v0) | 1.3927 m/s | −0.44 % | −0.35 % | 0.00 % |
+| <!--v:cmp.cylinder-->Cylinder rolling down 10°: acceleration | 1.0970 m/s² | ≈0 % | −0.17 % | +0.12 % |
+| <!--v:cmp.pendulum-->Physical pendulum, 5°: period | 0.89769 s | ≈0 % | +0.01 % | +0.01 % |
+| <!--v:cmp.dp-mode1-->Double pendulum of two rods, mode 1 (θ2/θ1 = +1.43): period | 1.28412 s | +0.01 % | +0.01 % | +0.01 % |
+| <!--v:cmp.dp-mode2-->Double pendulum of two rods, mode 2 (θ2/θ1 = −2.10): period | 0.47890 s | +0.12 % | +0.10 % | +0.10 % |
+| <!--v:cmp.free-body-->Torque-free asymmetric body, 5 s: angular momentum / energy drift | 0 | 2.4·10⁻⁴ / 6.7·10⁻¹³ | 5.3·10⁻⁴ / 2.1·10⁻⁴ | 6.1·10⁻⁴ / 3.7·10⁻⁴ |
+| <!--v:cmp.stack-top-->Stack of 6 boxes, 3 s: top height (0.55 m rigid) | 0.55 m | 0.54996 m | 0.54726 m | 0.54993 m |
+| <!--v:cmp.stack-speed-->The same stack's largest speed | 0 | 2.0·10⁻¹⁴ m/s | 1.4·10⁻⁵ m/s | 5.9·10⁻⁵ m/s |
 | 64 boxes falling into a pile, time for 1 simulated second (same computer) | — | 132 ms | 152 ms | 136 ms |
 
 The double pendulum's modes come from the eigenvalues of M⁻¹K; each mode starts alone along its eigenvector at 1° (at a 1 ms step the periods are timed in whole steps). CoppeliaSim and Gazebo solve their physics with these engines (Bullet, ODE, DART, MuJoCo), so the jointed chain is checked here in their stead. The rolling resistance comes from RobotWin's material pair (rubber on rubber 0.015); the other two engines have none, and their percentages are against their own analytic answers. In the time row RobotWin spreads a large scene over the cores; MuJoCo and PyBullet run on one thread.
@@ -614,11 +614,11 @@ The double pendulum's modes come from the eigenvalues of M⁻¹K; each mode star
 
 | Circuit | Reference | RobotWin | ngspice |
 | --- | --- | --- | --- |
-| RC (1 kΩ, 1 µF, 5 V step): at 1 ms and 2 ms | 3.16060 / 4.32332 V | 3.16060 / 4.32332 V | 3.1606 / 4.32332 V |
-| Series RLC (10 Ω, 1 mH, 1 µF): first peak and its time | 8.02325 V, 100.611 µs | 8.02323 V (−0.002 %), 100.600 µs (−0.011 %) | 8.0234 V, 100.616 µs |
-| Half-wave rectifier (1N4148, 100 µF, 1 kΩ): mean, peak, valley over 80–100 ms | ngspice | 8.5244 / 9.2738 / 7.7645 V (−0.004 % / 0 / 0) | 8.52471 / 9.27379 / 7.7645 V |
-| Common-emitter stage's collector (Gummel–Poon: IS, BF, BR, VAF) | ngspice | 6.3286 V (0.000 %) | 6.3286 V |
-| Level-1 NMOS in saturation: drain voltage 10/1.02 | 9.80392 V | 9.80392 V | 9.80392 V |
+| <!--v:cmp.rc-->RC (1 kΩ, 1 µF, 5 V step): at 1 ms and 2 ms | 3.16060 / 4.32332 V | 3.16060 / 4.32332 V | 3.1606 / 4.32332 V |
+| <!--v:cmp.rlc-->Series RLC (10 Ω, 1 mH, 1 µF): first peak and its time | 8.02325 V, 100.611 µs | 8.02323 V (−0.002 %), 100.600 µs (−0.011 %) | 8.0234 V, 100.616 µs |
+| <!--v:cmp.rectifier-->Half-wave rectifier (1N4148, 100 µF, 1 kΩ): mean, peak, valley over 80–100 ms | ngspice | 8.5244 / 9.2738 / 7.7645 V (−0.004 % / 0 / 0) | 8.52471 / 9.27379 / 7.7645 V |
+| <!--v:cmp.ce-->Common-emitter stage's collector (Gummel–Poon: IS, BF, BR, VAF) | ngspice | 6.3286 V (0 %) | 6.3286 V |
+| <!--v:cmp.nmos-->Level-1 NMOS in saturation: drain voltage 10/1.02 | 9.80392 V | 9.80392 V | 9.80392 V |
 
 The comparison found a bug, now fixed: the BJT's saturation current (IS) did not scale with temperature, only Vt did. A warming transistor's Vbe rose about +2.3 mV/K where silicon's falls about −2 mV/K, and the common-emitter stage was 0.28 % off ngspice. IS now follows SPICE's law (TNOM 27 °C, XTI, EG) and the difference is zero.
 
@@ -656,16 +656,16 @@ A lifting line reduces the wing to one vortex line; a vortex lattice also resolv
 ## Open benchmarks
 
 `benchmarks/` holds worlds with their expected results, run headless through the API and checked against theory on every
-CI run (`python benchmarks/run.py`; [benchmarks/README.md](https://github.com/Kinin-Code-Offical/robotwin-studio/blob/main/benchmarks/README.md)).
+CI run (`BenchmarkWorldTests`; by hand `python benchmarks/run.py`; [benchmarks/README.md](https://github.com/Kinin-Code-Offical/robotwin-studio/blob/main/benchmarks/README.md)).
 Each is a template and an experiment whose metrics carry the theory's value and the range a run must meet; the run writes
 one `junit.xml` and a table of every metric beside its theory.
 
 | Benchmark | Theory | Measured |
 | --- | --- | --- |
-| A 50 mm cube falling 0.5 m | √(2h/g) = 0.31928 s | 0.31930 s (+0.005 %; in a vacuum 0.31903 s, the 1 ms step's integration) |
-| The pendulum template from 30° | 2π√(I/(m·g·h)) · 2K(sin 15°)/π = 1.1091 s | 1.1080 s (−0.10 %) |
-| A PLC-driven Ø40 mm cylinder | Q/A = 0.14308 m/s, the relief valve's 110 bar | 0.14308 m/s, 110 bar |
-| An A4 sheet from 1.5 m at three tips | lands after 1.43 s, tips past 12°, lies still | 1.73, 1.78, 1.98 s; 18°, 28°, 58° |
+| <!--v:bench.free-fall-->A 50 mm cube falling 0.5 m | √(2h/g) = 0.31928 s | 0.31929 s (+0.003 %; in a vacuum 0.31903 s, the 1 ms step's integration) |
+| <!--v:bench.pendulum-->The pendulum template from 30° | 2π√(I/(m·g·h)) · 2K(sin 15°)/π = 1.1091 s | 1.1078 s (−0.11 %) |
+| <!--v:bench.hydraulic-->A PLC-driven Ø40 mm cylinder | Q/A = 0.14308 m/s, the relief valve's 110 bar | 0.14308 m/s, 110 bar |
+| <!--v:bench.paper-drop-->An A4 sheet from 1.5 m at three tips | lands after 1.43 s, tips past 12°, lies still | 1.73, 1.79, 2.32 s; 19°, 28°, 59° |
 
 ## For your own model
 
