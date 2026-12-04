@@ -11405,7 +11405,14 @@
   "25 N tutma, 0,17 A": "25 N holding, 0.17 A",
   "50 N tutma, 0,25 A": "50 N holding, 0.25 A",
   "mıknatıs": "magnet",
-  "bobin": "coil"
+  "bobin": "coil",
+  "MCP2515 CAN Modülü (SPI)": "MCP2515 CAN module (SPI)",
+  "Microchip MCP2515 bağımsız CAN denetleyicisi ve TJA1050 alıcı-vericisi. SPI (mod 0,0 / 1,1) 10 MHz'e kadar; CANH ve CANL öbür düğümlerle aynı hatta.": "Microchip MCP2515 stand-alone CAN controller with a TJA1050 transceiver. SPI (mode 0,0 / 1,1) up to 10 MHz; CANH and CANL on the same line as the other nodes.",
+  "Kristal": "Crystal",
+  "120 Ω sonlandırma (J1)": "120 Ω termination (J1)",
+  "120 Ω sonlandırma": "120 Ω termination",
+  "SN65HVD230 CAN Alıcı-Verici Modülü": "SN65HVD230 CAN transceiver module",
+  "Texas Instruments SN65HVD230 3,3 V CAN alıcı-vericisi. ESP32'nin TWAI denetleyicisini hatta bağlar: CTX kartın TX pinine, CRX RX pinine; CANH ve CANL öbür düğümlerle aynı hatta.": "Texas Instruments SN65HVD230 3.3 V CAN transceiver. Puts the ESP32's TWAI controller on the line: CTX to the board's TX pin, CRX to its RX pin; CANH and CANL on the same line as the other nodes."
  },
  "patterns": {
   "'{…}' çalışma alanı silindi": "Workspace '{0}' deleted",
@@ -15523,6 +15530,8 @@
   "Yuvarlatma {…} mm · {…} kenar": "Fillet {0} mm · {1} edges",
   "Pah {…} mm · {…} kenar": "Chamfer {0} mm · {1} edges",
   "{…}. Yuvarlatma {…} mm · {…} kenar": "{0}. Fillet {1} mm · {2} edges",
-  "{…}. Pah {…} mm · {…} kenar": "{0}. Chamfer {1} mm · {2} edges"
+  "{…}. Pah {…} mm · {…} kenar": "{0}. Chamfer {1} mm · {2} edges",
+  "TWAI: TX (IO{…}) bir CAN alıcı-vericisine bağlı değil": "TWAI: TX (IO{0}) is not wired to a CAN transceiver",
+  "TWAI hatası: {…}": "TWAI error: {0}"
  }
 }

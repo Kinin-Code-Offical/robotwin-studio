@@ -3317,9 +3317,11 @@ asamalar:
     ayrinti: UART pin düzeyinde, I²C ve SPI aygıtlarıyla, protokol çözücü ve hat arızası var; CAN (ESP32 TWAI, MCP2515) hiç yok.
     alan: Gömülü
     oncelik: P2
-    durum: kismen
+    durum: bitti
+    tarih: 2026-12-04
     dis: '8.8'
-    kanit: docs/gelistirici/YOL_HARITASI.md:189 (protokol çözücü, hat arızası); UartPinTests
+    kanit: CoreSim/src/RobotTwin.CoreSim/Firmware/Can/CanBus.cs; Firmware/Devices/Mcp2515.cs; Firmware/Can/Esp32Twai.cs; native/esp32hal/driver/twai.h; CanBusTests; UartPinTests
+    not: '4 Aralık (Tester): CAN: devrenin CANH hattı başına bir veriyolu (Firmware/Can/CanBus.cs): çerçeve süresi bit doldurmasıyla ve CRC-15''le gerçek bit sayısından, tahkim, ACK ve ACK hatası, hata sayacı. MCP2515 modülü SPI''dan (komutlar, yazmaçlar, CNF1–3, modlar, maskeler ve süzgeçler; Uno/Nano/ESP32/Pico/STM32), ESP32''nin TWAI''si ESP-IDF''in driver/twai.h''sıyla ve SN65HVD230 modülüyle; başsız koşucu ve uygulamanın dünya oturumu aynı ağı kuruyor. CanBusTests: iki ESP32 iki MCP2515''le 14 çerçeve, TWAI ↔ MCP2515 karşılıklı.'
   - id: d8-9
     baslik: Yazmaç, bellek ve çevre birimi gözlem paneli
     ayrinti: AVR'de çekirdek ve çevre birimi yazmaçları, değişkenler, yığın var; bellek (SRAM, flash, EEPROM) görünümü ve ESP32/Pico/STM32 paneli yok. 8.7 ile.

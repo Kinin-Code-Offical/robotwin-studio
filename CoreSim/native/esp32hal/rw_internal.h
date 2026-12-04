@@ -153,6 +153,7 @@ const uint8_t* radio_mac();   /* base MAC (from the host, or the stub default) *
 void hal_ble_reset();         /* BLE.cpp */
 void hal_nimble_reset();   /* [nimble] NimBLE-Arduino's objects (rw_nimble.cpp), at every chip reset */
 void hal_bp32_reset();        /* Bluepad32.cpp */
+void hal_twai_reset();        /* [d8-8] rw_twai.cpp */
 
 }  // namespace rw
 

@@ -745,6 +745,8 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
 
         private void Shutdown()
         {
+            Twai?.Leave();   // [d8-8] the controller is reset with the chip
+            Twai = null;
             if (_module != null)
             {
                 _module.Stop();
@@ -1238,6 +1240,106 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
         private int OnTouchRead(IntPtr user, int gpio) => gpio >= 0 && gpio < _gpio.Length ? _gpio[gpio].Touch : 0;
 
         /// <summary>[uart-pins] A UART's begin(): its pads and frame; from now on its frames are on those pins.</summary>
+        // ------------------------------------------------------------------ [d8-8] TWAI (CAN)
+
+        /// <summary>The CAN bus of the transceiver wired to a TX GPIO (and RX GPIO), or null: set by the runner or the session that wires the board.</summary>
+        public Func<int, int, Can.CanBus?>? CanBusOf { get; set; }
+
+        /// <summary>The TWAI controller the sketch installed, or null.</summary>
+        public Can.Esp32Twai? Twai { get; private set; }
+
+        private int OnTwaiRequest(int op, IntPtr input, int length, IntPtr output, int capacity)
+        {
+            try
+            {
+                double now = NativeNow();
+                switch (op)
+                {
+                    case Esp32RadioOp.TwaiInstall:
+                    {
+                        if (input == IntPtr.Zero || length < 36) return -1;
+                        var v = new int[9];
+                        Marshal.Copy(input, v, 0, 9);
+                        var bus = CanBusOf?.Invoke(v[0], v[1]);
+                        if (bus == null)
+                        {
+                            Note($"TWAI: TX (IO{v[0]}) bir CAN alıcı-vericisine bağlı değil");
+                            return -1;
+                        }
+
+                        Twai?.Leave();
+                        Twai = new Can.Esp32Twai(bus, v[2], unchecked((uint)v[3]), unchecked((uint)v[4]), unchecked((uint)v[5]), v[6] != 0, v[7], v[8]);
+                        return 0;
+                    }
+                    case Esp32RadioOp.TwaiUninstall:
+                        Twai?.Leave();
+                        Twai = null;
+                        return 0;
+                    case Esp32RadioOp.TwaiStart:
+                        Twai?.Start(now);
+                        return 0;
+                    case Esp32RadioOp.TwaiStop:
+                        Twai?.Stop(now);
+                        return 0;
+                    case Esp32RadioOp.TwaiClear:
+                        Twai?.ClearTransmit();
+                        return 0;
+                }
+
+                var twai = Twai;
+                if (twai == null) return -1;
+                if (op == Esp32RadioOp.TwaiTransmit)
+                {
+                    if (input == IntPtr.Zero || length < 17) return -1;
+                    var b = new byte[17];
+                    Marshal.Copy(input, b, 0, 17);
+                    uint id = BitConverter.ToUInt32(b, 0), flags = BitConverter.ToUInt32(b, 4);
+                    int dlc = Math.Min(15, (int)b[8]);
+                    bool ext = (flags & 1) != 0, rtr = (flags & 2) != 0;
+                    var frame = new Can.CanFrame { Id = id & (ext ? 0x1FFFFFFFu : 0x7FFu), Extended = ext, Remote = rtr, Dlc = dlc, Data = new byte[rtr ? 0 : Math.Min(8, dlc)] };
+                    Array.Copy(b, 9, frame.Data, 0, frame.Data.Length);
+                    return twai.Transmit(frame, now);
+                }
+
+                if (op == Esp32RadioOp.TwaiReceive)
+                {
+                    var f = twai.Receive(now);
+                    if (f == null || output == IntPtr.Zero || capacity < 17) return 0;
+                    var b = new byte[17];
+                    BitConverter.GetBytes(f.Id).CopyTo(b, 0);
+                    BitConverter.GetBytes((f.Extended ? 1u : 0u) | (f.Remote ? 2u : 0u)).CopyTo(b, 4);
+                    b[8] = (byte)f.Dlc;
+                    Array.Copy(f.Data, 0, b, 9, Math.Min(8, f.Data.Length));
+                    Marshal.Copy(b, 0, output, 17);
+                    return 1;
+                }
+
+                if (op == Esp32RadioOp.TwaiStatus)
+                {
+                    twai.Poll(now);
+                    if (output == IntPtr.Zero || capacity < 36) return 0;
+                    var s = new[] { twai.Running ? 1 : 0, twai.ToTransmit, twai.ToReceive, twai.TxErrors, 0, twai.TxFailed, twai.RxMissed, 0, twai.BusErrors };
+                    Marshal.Copy(s, 0, output, 9);
+                    return 0;
+                }
+
+                if (op == Esp32RadioOp.TwaiAlerts)
+                {
+                    twai.Poll(now);
+                    if (output != IntPtr.Zero && capacity >= 4) Marshal.WriteInt32(output, unchecked((int)twai.Alerts));
+                    twai.Alerts = 0;
+                    return 0;
+                }
+
+                return -1;
+            }
+            catch (Exception ex)
+            {
+                Note("TWAI hatası: " + ex.Message);   // never let an exception cross into native code
+                return -1;
+            }
+        }
+
         private int OnUartPins(IntPtr input, int length)
         {
             if (input == IntPtr.Zero || length < 16) return -1;
@@ -1559,6 +1661,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             if (op == Esp32RadioOp.LedStripWrite) return OnLedStripWrite(input, inputLength);
             if (op == Esp32RadioOp.UartPins) return OnUartPins(input, inputLength);
             if (op == Esp32RadioOp.PioPins) return OnPioPins(input, inputLength);
+            if (op >= Esp32RadioOp.TwaiInstall && op <= Esp32RadioOp.TwaiClear) return OnTwaiRequest(op, input, inputLength, output, outputCapacity);   // [d8-8]
             if (op >= Esp32RadioOp.FlashRead && op <= Esp32RadioOp.FlashErase) return OnFlashRequest(op, input, inputLength, output, outputCapacity);
             if (!Options.HasRadio) return op == Esp32RadioOp.Reset ? Esp32RadioOp.NoHardware : Esp32RadioOp.NotSupported;   // [pico-w]
             var radio = Radio;

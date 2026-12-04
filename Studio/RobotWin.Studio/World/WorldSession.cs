@@ -230,6 +230,7 @@ namespace RobotWin.Studio.World
             foreach (var e in _esp) e.Dispose();
             _esp.Clear();
             _avr.Clear();
+            _can = new RobotTwin.CoreSim.Firmware.Can.CanNetwork();   // [d8-8]
             StopRadio();   // [radio]
             StopSupply();   // [supply] the power report, while the circuit is still there
             StopSense();   // [sense]
@@ -1016,8 +1017,13 @@ namespace RobotWin.Studio.World
         /// <summary>Protocol model of an I²C module (display, IMU) by world designator ("O4/DS1", or the component object's part).</summary>
         public II2cDevice? I2cDeviceOf(string fullRefDes) => _i2c.TryGetValue(fullRefDes, out var d) ? d : null;
 
+        /// <summary>[d8-8] The world's CAN buses, new with each run.</summary>
+        private RobotTwin.CoreSim.Firmware.Can.CanNetwork _can = new RobotTwin.CoreSim.Firmware.Can.CanNetwork();
+
         private RobotTwin.CoreSim.Firmware.SpiWiring.Context SensorContext() => new RobotTwin.CoreSim.Firmware.SpiWiring.Context
         {
+            Now = () => Simulator?.Time ?? 0,   // [d8-8]
+            Can = _can,
             PinVolts = (r, p) => Simulator == null || Circuit == null ? 0 : Circuit.Compiled.PinVoltage(Simulator, r, p),
             AmbientC = () => World?.Environment.AmbientC ?? 25,
             AltitudeOf = fullRef =>
@@ -1039,6 +1045,12 @@ namespace RobotWin.Studio.World
         {
             AttachSpi(esp.Spi, prog, g => GpioPin(prog, g));
             AttachLedStrips(esp, prog);
+            if (esp is RobotTwin.CoreSim.Firmware.Esp32.Esp32CoSimulation fast)   // [d8-8] its TWAI controller on the bus of the transceiver its TX pin drives
+            {
+                var c = Circuit!.Compiled;
+                var can = _can;
+                fast.CanBusOf = (tx, rx) => RobotTwin.CoreSim.Firmware.SpiWiring.TransceiverBus(AllParts(), c.PinNode, g => c.PinNode(prog.RefDes, GpioPin(prog, g)), Reach, can, tx);
+            }
         }
 
         /// <summary>[rp2040] A HAL-model board's pin for a GPIO number: an ESP32's IOn, a Pico's GPn.</summary>

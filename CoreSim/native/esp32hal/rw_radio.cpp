@@ -40,6 +40,7 @@ void radio_reset() {
     hal_nimble_reset();   // [nimble] NimBLE-Arduino's (rw_nimble.cpp)
 #endif
     hal_bp32_reset();
+    hal_twai_reset();   // [d8-8]
 }
 
 }  // namespace rw

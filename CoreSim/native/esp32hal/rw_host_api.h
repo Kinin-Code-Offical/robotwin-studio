@@ -134,6 +134,16 @@ typedef struct rw_host_api {
 #define RW_RADIO_SPP_DISCONNECT  0x86  /* in: i32 conn */
 #define RW_RADIO_SPP_PIN         0x87  /* in: i32 len, char pin[16]: the PIN setPin gave a legacy pairing */
 #define RW_RADIO_BLE_POLL        0x3B  /* out: i32 kind (1 notify, 2 write, 3 connect, 4 disconnect, 5 subscribe, 6 read request), i32 conn, i32 handle, u8 addr[6], u16 len, payload */
+/* [d8-8] the ESP32's TWAI (CAN) controller, kept by the host (no radio needed) */
+#define RW_RADIO_TWAI_INSTALL    0x90  /* in: i32 tx, i32 rx, i32 mode, u32 bitrate, u32 code, u32 mask, i32 single, i32 txq, i32 rxq; ret: 0, -1 no transceiver */
+#define RW_RADIO_TWAI_UNINSTALL  0x91
+#define RW_RADIO_TWAI_START      0x92
+#define RW_RADIO_TWAI_STOP       0x93
+#define RW_RADIO_TWAI_TRANSMIT   0x94  /* in: u32 id, u32 flags, u8 dlc, u8 data[8]; ret: 1 queued, 0 queue full, -2 listen-only */
+#define RW_RADIO_TWAI_RECEIVE    0x95  /* out: u32 id, u32 flags, u8 dlc, u8 data[8]; ret: 1 / 0 */
+#define RW_RADIO_TWAI_STATUS     0x96  /* out: u32 state, to_tx, to_rx, tec, rec, tx_failed, rx_missed, arb_lost, bus_errors */
+#define RW_RADIO_TWAI_ALERTS     0x97  /* out: u32 alerts raised since the last call */
+#define RW_RADIO_TWAI_CLEAR      0x98  /* the transmit queue emptied */
 #define RW_RADIO_PAD_ENABLE      0x40  /* in: i32 allow_new */
 #define RW_RADIO_PAD_POLL        0x41  /* out: 4 x rw_pad_record; ret: slots */
 #define RW_RADIO_PAD_OUTPUT      0x42  /* in: i32 index, i32 what (1 color, 2 player LEDs, 4 rumble), u8 r, g, b, leds, weak, strong, u16 pad, u32 duration_ms */

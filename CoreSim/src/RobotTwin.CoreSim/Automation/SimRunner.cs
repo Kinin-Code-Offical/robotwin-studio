@@ -921,6 +921,11 @@ namespace RobotTwin.CoreSim.Automation
         protected void AttachSpi(Firmware.Esp32.IEsp32Board esp, string boardRef)
         {
             AttachSpi(esp.Spi, boardRef, g => GpioPin(boardRef, g));
+            if (esp is Firmware.Esp32.Esp32CoSimulation fast)   // [d8-8] its TWAI controller on the bus of the transceiver its TX pin drives
+            {
+                var c = Compiled!;
+                fast.CanBusOf = (tx, rx) => Firmware.SpiWiring.TransceiverBus(AllParts(), c.PinNode, g => GpioPin(boardRef, g) is { } pin ? c.PinNode(boardRef, pin) : -1, Reach, Can, tx);
+            }
             AttachLedStrips(esp, boardRef);
         }
 
@@ -937,6 +942,9 @@ namespace RobotTwin.CoreSim.Automation
         /// Puts the SPI devices wired to a board's pins on its SPI master (same rules as the app); <paramref name="gpioPin"/>
         /// names the board pin of a bus GPIO number (null: the board has none).
         /// </summary>
+        /// <summary>[d8-8] The circuit's CAN buses (every board's CAN controllers on them).</summary>
+        public Firmware.Can.CanNetwork Can { get; } = new Firmware.Can.CanNetwork();
+
         protected void AttachSpi(Firmware.SpiBus bus, string boardRef, Func<int, string?> gpioPin)
         {
             var c = Compiled!;
@@ -946,7 +954,9 @@ namespace RobotTwin.CoreSim.Automation
                 AmbientC = () => AmbientC,
                 AltitudeOf = AltitudeOf,
                 TemperatureOf = TemperatureOf,
-                Seed = Seed * 7919 + 17
+                Seed = Seed * 7919 + 17,
+                Now = () => Simulator?.Time ?? 0,   // [d8-8]
+                Can = Can
             };
             var slaves = Firmware.SpiWiring.Attach(AllParts(), c.PinNode, g => gpioPin(g) is { } pin ? c.PinNode(boardRef, pin) : -1, Reach,
                 r =>

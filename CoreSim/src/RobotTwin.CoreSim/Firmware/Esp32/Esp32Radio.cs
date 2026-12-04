@@ -108,6 +108,17 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
         // 2 floating, 3 floating with its pull-up, 4 with its pull-down, 8 the PIO takes the pin, 9 gives it back.
         public const int PioPins = 0x68;
 
+        // [d8-8] The ESP32's TWAI (CAN) controller (handled by the board, on the bus of the transceiver its TX pin drives).
+        public const int TwaiInstall = 0x90;      // in: i32 tx, i32 rx, i32 mode, u32 bitrate, u32 code, u32 mask, i32 single, i32 txq, i32 rxq   ret: 0, -1
+        public const int TwaiUninstall = 0x91;
+        public const int TwaiStart = 0x92;
+        public const int TwaiStop = 0x93;
+        public const int TwaiTransmit = 0x94;     // in: u32 id, u32 flags, u8 dlc, u8 data[8]   ret: 1, 0 full, -2 listen-only
+        public const int TwaiReceive = 0x95;      // out: u32 id, u32 flags, u8 dlc, u8 data[8]   ret: 1 / 0
+        public const int TwaiStatus = 0x96;       // out: u32 state, to_tx, to_rx, tec, rec, tx_failed, rx_missed, arb_lost, bus_errors
+        public const int TwaiAlerts = 0x97;       // out: u32 alerts since the last call
+        public const int TwaiClear = 0x98;
+
         public const int PadRecordSize = 96;
         public const int BleScanRecordSize = 112;
         public const int BleCharRecordSize = 88;

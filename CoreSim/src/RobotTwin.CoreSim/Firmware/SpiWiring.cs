@@ -18,6 +18,7 @@ namespace RobotTwin.CoreSim.Firmware
         {
             "mcp3008" => ("CLK", "DIN", "DOUT", "CS"),
             "bmp280" => ("SCL", "SDA", "SDO", "CSB"),
+            "mcp2515-module" => ("SCK", "SI", "SO", "CS"),   // [d8-8]
             _ => null
         };
 
@@ -35,6 +36,15 @@ namespace RobotTwin.CoreSim.Firmware
             public Func<string, double>? TemperatureOf { get; set; }
 
             public int Seed { get; set; } = 1;
+
+            /// <summary>[d8-8] The simulation's time (s): a CAN controller's frames take their time on the bus.</summary>
+            public Func<double> Now { get; set; } = () => 0;
+
+            /// <summary>[d8-8] The circuit's CAN buses, shared by every board's devices (null: no CAN).</summary>
+            public Can.CanNetwork? Can { get; set; }
+
+            /// <summary>[d8-8] The bus a part's CANH pin is on (set by <see cref="Attach"/> from the wiring).</summary>
+            public Func<string, Can.CanBus?> CanBusOf { get; set; } = _ => null;
         }
 
         /// <summary>Protocol model of an SPI part (also used for parts that speak I²C and SPI).</summary>
@@ -47,6 +57,9 @@ namespace RobotTwin.CoreSim.Firmware
                         () => ctx.PinVolts(fullRef, "VREF") - ctx.PinVolts(fullRef, "AGND"));
                 case "bmp280":
                     return Barometer(fullRef, parameters, ctx);
+                case "mcp2515-module":
+                    double crystal = parameters.TryGetValue("crystal", out var x) && x.Trim().StartsWith("16", StringComparison.Ordinal) ? 16e6 : 8e6;
+                    return new Mcp2515(ctx.CanBusOf(fullRef), ctx.Now, crystal);
                 default:
                     return null;
             }
@@ -61,6 +74,36 @@ namespace RobotTwin.CoreSim.Firmware
             return new Bmp280(address, () => Bmp280.PressureAt(ctx.AltitudeOf(fullRef)), temperature, ctx.Seed ^ Automation.J.StableHash(fullRef));
         }
 
+        /// <summary>[d8-8] The bus a part's CANH pin is on: one for each net the transceivers share (keyed by the lowest node the wires join to it).</summary>
+        public static Can.CanBus? CanBus(Can.CanNetwork can, Func<string, string, int> pinNode, Func<int, HashSet<int>> reach, string fullRef)
+        {
+            int n = pinNode(fullRef, "CANH");
+            if (n <= 0) return null;
+            int key = n;
+            foreach (int m in reach(n)) key = Math.Min(key, m);
+            return can.BusFor(key);
+        }
+
+        /// <summary>
+        /// [d8-8] The bus of the CAN transceiver (SN65HVD230 module) whose CTX pin the MCU's <paramref name="txGpio"/> reaches,
+        /// or null when none is wired there.
+        /// </summary>
+        public static Can.CanBus? TransceiverBus(IEnumerable<(string FullRef, PartDefinition Def, IReadOnlyDictionary<string, string> Parameters)> parts,
+            Func<string, string, int> pinNode, Func<int, int> gpioNode, Func<int, HashSet<int>> reach, Can.CanNetwork can, int txGpio)
+        {
+            int g = gpioNode(txGpio);
+            if (g <= 0) return null;
+            var nets = reach(g);
+            foreach (var (fullRef, def, _) in parts)
+            {
+                if (def.Id != "can-transceiver") continue;
+                int ctx = pinNode(fullRef, "CTX");
+                if (ctx > 0 && (ctx == g || nets.Contains(ctx))) return CanBus(can, pinNode, reach, fullRef);
+            }
+
+            return null;
+        }
+
         /// <summary>
         /// Builds the bus slaves for <paramref name="boardRef"/>'s MCU. <paramref name="gpioNode"/> gives
         /// the circuit node of a GPIO (−1 if the board has no such pin); <paramref name="reach"/> the nodes
@@ -72,6 +115,8 @@ namespace RobotTwin.CoreSim.Firmware
             Func<string, bool> powered, Context ctx, Action<string>? log = null, Func<int, string?>? gpioName = null)
         {
             string Name(int g) => gpioName?.Invoke(g) ?? "IO" + g;
+            if (ctx.Can is { } can) ctx.CanBusOf = r => CanBus(can, pinNode, reach, r);
+
             // Node → GPIO over everything the MCU's pins reach.
             var gpioOf = new Dictionary<int, int>();
             for (int g = 0; g < 48; g++)

@@ -72,6 +72,43 @@ namespace RobotTwin.CoreSim.Design
             strip.SymbolVariant = "LEDSTRIP";   // the schematic draws the LEDs in their live colours
             strip.Pin("VDD", "1", -5, -3).Pin("DIN", "2", -5, -1).Pin("GND", "3", -5, 1).Pin("DOUT", "4", 5, -1).Size(4, 4);
             Preset(lib, "ws2812-8", "WS2812B 8 LED Şerit (NeoPixel)", "ws2812-strip", "8 adreslenebilir RGB LED, 5 V, tek veri hattı");
+            // [d8-8] MCP2515 CAN module: the controller, its 8 MHz crystal and a TJA1050 transceiver (5 V), J1 the 120 Ω terminator.
+            var can = Part(lib, "mcp2515-module", "MCP2515 CAN Modülü (SPI)", "U", "HDR-1x9",
+                "Microchip MCP2515 bağımsız CAN denetleyicisi ve TJA1050 alıcı-vericisi. SPI (mod 0,0 / 1,1) 10 MHz'e kadar; CANH ve CANL öbür düğümlerle aynı hatta.",
+                c =>
+                {
+                    int vcc = c.Pin("VCC"), gnd = c.Pin("GND");
+                    c.Add(new Resistor(c.RefDes, vcc, gnd, 5.0 / Math.Max(1e-5, c.Num("isupply", 10e-3))));
+                    foreach (var pin in new[] { "CS", "SO", "SI", "SCK", "INT" }) c.Add(new Resistor(c.Sub("R" + pin), c.Pin(pin), gnd, 1e9));
+                    int h = c.Pin("CANH"), l = c.Pin("CANL");
+                    // the recessive bus: both lines at VCC/2 through the transceiver's input resistance
+                    c.Add(new Resistor(c.Sub("RH"), h, gnd, 25e3));
+                    c.Add(new Resistor(c.Sub("RL"), l, gnd, 25e3));
+                    if (c.Text("termination") != "kapalı") c.Add(new Resistor(c.Sub("RT"), h, l, 120));
+                },
+                P("model", "Model", "MCP2515 + TJA1050"), P("crystal", "Kristal", "8 MHz", "", "8 MHz", "16 MHz"),
+                P("termination", "120 Ω sonlandırma (J1)", "açık", "", "açık", "kapalı"), P("isupply", "Besleme akımı", "10m", "A"),
+                P("pinmap", "Pin eşleme", "INT:1,SCK:2,SI:3,SO:4,CS:5,GND:6,VCC:7,CANH:8,CANL:9"));
+            can.Pin("VCC", "7", -6, -7).Pin("GND", "6", -6, -5).Pin("CS", "5", -6, -3).Pin("SO", "4", -6, -1).Pin("SI", "3", -6, 1)
+               .Pin("SCK", "2", -6, 3).Pin("INT", "1", -6, 5).Pin("CANH", "8", 6, -1).Pin("CANL", "9", 6, 1).Size(5, 8);
+            // [d8-8] SN65HVD230 CAN transceiver module (3.3 V) for the ESP32's own CAN controller (TWAI): CTX from its TX pin, CRX to its RX.
+            var xcvr = Part(lib, "can-transceiver", "SN65HVD230 CAN Alıcı-Verici Modülü", "U", "HDR-1x6",
+                "Texas Instruments SN65HVD230 3,3 V CAN alıcı-vericisi. ESP32'nin TWAI denetleyicisini hatta bağlar: CTX kartın TX pinine, CRX RX pinine; CANH ve CANL öbür düğümlerle aynı hatta.",
+                c =>
+                {
+                    int vcc = c.Pin("3V3"), gnd = c.Pin("GND");
+                    c.Add(new Resistor(c.RefDes, vcc, gnd, 3.3 / Math.Max(1e-5, c.Num("isupply", 10e-3))));
+                    c.Add(new Resistor(c.Sub("RCTX"), c.Pin("CTX"), gnd, 1e9));
+                    c.Add(new Resistor(c.Sub("RCRX"), c.Pin("CRX"), vcc, 10e3));   // the receiver's output idles recessive (high)
+                    int h = c.Pin("CANH"), l = c.Pin("CANL");
+                    c.Add(new Resistor(c.Sub("RH"), h, gnd, 25e3));
+                    c.Add(new Resistor(c.Sub("RL"), l, gnd, 25e3));
+                    if (c.Text("termination") != "kapalı") c.Add(new Resistor(c.Sub("RT"), h, l, 120));
+                },
+                P("model", "Model", "SN65HVD230"), P("termination", "120 Ω sonlandırma", "açık", "", "açık", "kapalı"),
+                P("isupply", "Besleme akımı", "10m", "A"), P("pinmap", "Pin eşleme", "3V3:1,GND:2,CTX:3,CRX:4,CANH:5,CANL:6"));
+            xcvr.Pin("3V3", "1", -5, -5).Pin("GND", "2", -5, -3).Pin("CTX", "3", -5, -1).Pin("CRX", "4", -5, 1)
+                .Pin("CANH", "5", 5, -1).Pin("CANL", "6", 5, 1).Size(4, 6);
             Preset(lib, "mcp3008-dip", "MCP3008 ADC (DIP-16)", "mcp3008", "8 kanal 10 bit SPI ADC — Raspberry Pi / ESP32 için analog giriş çoğaltıcı");
         }
 
