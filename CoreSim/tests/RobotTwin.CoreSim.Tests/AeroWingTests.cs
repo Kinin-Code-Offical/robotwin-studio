@@ -98,6 +98,42 @@ namespace RobotTwin.CoreSim.Tests
             Assert.InRange(e / eRef, 0.985, 1.015);
         }
 
+        /// <summary>
+        /// [d21-1b] The same straight NACA 0012 wings as AVL 3.52 ran them (a vortex lattice, flat and untwisted, Mach 0), four
+        /// strips a side: C_L at 4° and 6° and the span efficiency. The lifting line finds more lift than the lattice where the
+        /// span is short, the difference falling with the aspect ratio. AVL's numbers are its own run's.
+        /// </summary>
+        [Fact]
+        public void StraightWingsBesideAvl()
+        {
+            var cases = new (string Id, double Ar, double Taper, double Cl4, double Cl6, double E)[]
+            {
+                ("avl.ar4", 4, 1, 0.2520, 0.3770, 0.994), ("avl.ar6", 6, 1, 0.2943, 0.4403, 0.984),
+                ("avl.ar10", 10, 1, 0.3381, 0.5061, 0.960), ("avl.taper", 8, 0.5, 0.3296, 0.4934, 0.996),
+            };
+            foreach (var c in cases)
+            {
+                double span = 1.2, root = 2 * span / c.Ar / (1 + c.Taper), v = 20, rho = 1.225, q = 0.5 * rho * v * v;
+                var wing = new LiftingSurface { Span = span, RootChord = root, TipChord = root * c.Taper, Airfoil = ParametricAirfoil.Naca0012, StripsPerSide = 4 };
+                (double Cl, double E) At(double deg)
+                {
+                    double a = deg * Math.PI / 180;
+                    var l = wing.Evaluate(new AeroState(new Vec3(v * Math.Cos(a), 0, -v * Math.Sin(a)), Vec3.Zero, rho, 343, 1.81e-5));
+                    var flow = new Vec3(-Math.Cos(a), 0, Math.Sin(a));
+                    double cl = (l.Force - flow * l.Force.Dot(flow)).Length / (q * wing.Area), cdi = wing.LastInducedDrag / (q * wing.Area);
+                    return (cl, cl * cl / (Math.PI * wing.AspectRatio * cdi));
+                }
+
+                var (cl4, e) = At(4);
+                var (cl6, _) = At(6);
+                _out.WriteLine($"{c.Id}: C_L {cl4:F4} / {cl6:F4} (AVL {c.Cl4:F4} / {c.Cl6:F4}), e {e:F3} (AVL {c.E:F3})");
+                ValidationRecord.At(c.Id, 3, ValidationRecord.Nums("0.0000", "", " / ", cl4, cl6), ValidationRecord.Nums("+0.0", "%", " / ", (cl4 / c.Cl4 - 1) * 100, (cl6 / c.Cl6 - 1) * 100));
+                ValidationRecord.At(c.Id + "-e", 6, new ValidationRecord.Cell(e, "0.000"));
+                Assert.InRange(cl4 / c.Cl4, 1.0, 1.15);   // the lifting line above the lattice, the more so the shorter the span
+                Assert.InRange(e, 0.9, 1.0);
+            }
+        }
+
         [Fact]
         public void RectangularWingLiftSlopeMatchesLiftingLineTheory()
         {

@@ -530,12 +530,12 @@ A small dish evaporates faster per square metre than a pool (its boundary layer 
 | <!--v:el.lc-amplitude-->Lossless LC tank (1 mH, 1 µF), amplitude after 100 periods | 1.0000 V | 0.9999 V | −0.0001 V | −0.01 % | ±1 % |
 | <!--v:el.lc-period-->The same tank's period at 64 steps a period | 198.692 µs | 198.851 µs | +0.159 µs | +0.080 % (the trapezoidal rule's (ωh)²/12) | ±0.1 % |
 | <!--v:el.lc-order-->How much the period error shrinks per halved step (T/32 → T/256) | 4 times (second order) | 3.90 / 4.00 / 4.00 | — | — | 3.6–4.4 |
-| Motor no-load speed (6.28 V, datasheet) | ≈209 rpm | 210 rpm | — | +0.5 % | −12 / +2 % |
+| <!--v:el.no-load-->A TT motor's (1:48) no-load speed and current at 6 V (its part's datasheet) | 200 rpm / 0.15 A | 200 rpm / 0.15 A | — | 0 / 0 % | ±2 / ±10 % |
 | <!--v:el.energy-->A gear motor's energy over 3 s: what the supply gave = wiring + winding + friction + gears + work on the load + stored (flywheel, the winding's field) | 8.309 J | 8.309 J (0.434 + 3.482 + 1.040 + 0.937 + 2.187 + 0.229) | — | +0.001 % | ±0.5 % |
 | <!--v:el.winding-heat-->Same motor: winding heat = its own temperature rise + heat into its housing | 3.482 J | 2.995 + 0.487 J | — | −3·10⁻⁵ J | 10⁻³ J |
 | <!--v:el.slope-current-->Motor current rise on a 10° slope | 0.059 A | 0.054 A | −0.005 A | −8 % | ±25 % |
 | <!--v:el.box-current-->Current rise while pushing a box | 0.052 A | 0.053 A | +0.001 A | +2 % | ±35 % |
-| Encoder edge count | 1940 | 1940 | 0 | 0 % | ±10 % |
+| <!--v:el.encoder-->Encoder edges: what the motor gave / what an ESP32's PCNT decoded and counted | 1582 | 1583 | +1 | +0.1 % | ±2 edges |
 | <!--v:el.inrush-peak-->DC motor's inrush current, peak (6 V, 2 Ω, 1 mH, k 0.01; the winding and rotor equations solved with a fine step) | 2.7906 A | 2.7914 A | +0.0008 A | +0.03 % | ±2 % |
 | <!--v:el.inrush-time-->Same, time to the peak | 1.90 ms | 1.90 ms | 0 ms | ≈0 % | ±0.2 ms |
 | <!--v:el.mosfet-vth-->MOSFET turn-on, gate-charge circuit (R_g 10 Ω, C_gs 1.3 nF, C_gd 0.2 nF, 10 A clamped): gate to threshold R_g·C_iss·ln(V/(V − V_th)) | 5.350 ns | 5.350 ns | 0 ns | ≈0 % | ±3 % |
@@ -646,10 +646,10 @@ The exported board also turned each reference with its part, so a turned-over pa
 
 | Wing | AVL C_L 4° / 6° | RobotWin C_L 4° / 6° | Difference | AVL e | RobotWin e |
 | --- | --- | --- | --- | --- | --- |
-| Rectangular AR 4 | 0.2520 / 0.3770 | 0.2806 / 0.4207 | +11.3 / +11.6 % | 0.994 | 0.968 |
-| Rectangular AR 6 | 0.2943 / 0.4403 | 0.3157 / 0.4734 | +7.3 / +7.5 % | 0.984 | 0.949 |
-| Rectangular AR 10 | 0.3381 / 0.5061 | 0.3519 / 0.5278 | +4.1 / +4.3 % | 0.960 | 0.914 |
-| 0.5-tapered AR 8 | 0.3296 / 0.4934 | 0.3470 / 0.5204 | +5.3 / +5.5 % | 0.996 | 0.983 |
+| <!--v:avl.ar4--><!--v:avl.ar4-e-->Rectangular AR 4 | 0.2520 / 0.3770 | 0.2806 / 0.4208 | +11.3 / +11.6 % | 0.994 | 0.969 |
+| <!--v:avl.ar6--><!--v:avl.ar6-e-->Rectangular AR 6 | 0.2943 / 0.4403 | 0.3157 / 0.4735 | +7.3 / +7.5 % | 0.984 | 0.949 |
+| <!--v:avl.ar10--><!--v:avl.ar10-e-->Rectangular AR 10 | 0.3381 / 0.5061 | 0.3519 / 0.5278 | +4.1 / +4.3 % | 0.960 | 0.914 |
+| <!--v:avl.taper--><!--v:avl.taper-e-->0.5-tapered AR 8 | 0.3296 / 0.4934 | 0.3470 / 0.5205 | +5.3 / +5.5 % | 0.996 | 0.983 |
 
 A lifting line reduces the wing to one vortex line; a vortex lattice also resolves the chord and finds less lift at a small aspect ratio. The difference grows as the aspect ratio falls (4 % at AR 10, 11 % at AR 4). RobotWin's e is within 0.5 % of Glauert's solution; AVL's, from its Trefftz plane, is 0.96–1.00. On the AR 6–10 wings of model planes the lift slope is therefore 4–8 % high, the known limit of a lifting-line model.
 

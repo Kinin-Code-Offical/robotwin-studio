@@ -132,6 +132,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Validation page done (d21-1b):** 343 rows come from the tests' own records and CI checks every one; AVL's wing table, the TT motor's no-load speed and the encoder count are bound too. The motor and encoder rows had no test behind them: they are now `ActuatorStateTests` (200 rpm, 0.15 A at 6 V) and `Esp32PcntTests` (the edges the motor gave against what the PCNT counted).
 - **Validation page:** the finite wing's stall, the propeller near the ground and the lidded pot's pressure come from the tests too (d21-1b).
 - **Validation page:** RobotWin's column of the comparison with MuJoCo, PyBullet and ngspice, and the open benchmark worlds, come from the tests (d21-1b); the torque-free body's energy now drifts 6.7·10⁻¹³ over 5 s (it read 1.2·10⁻⁴).
 - **Open benchmarks run on every test round:** `BenchmarkWorldTests` runs each `benchmarks/*.json` through the API as `benchmarks/run.py` does; the page said CI ran them, and nothing did.

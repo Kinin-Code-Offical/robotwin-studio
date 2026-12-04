@@ -107,6 +107,8 @@ void loop() {
             _out.WriteLine($"encoder {encoder.Count}, counted {counted}, limits {limits}");
             Assert.Contains("pcnt hazir", text);
             Assert.True(Math.Abs(encoder.Count) > 400, "the motor turned");
+            ValidationRecord.Cells("el.encoder", new ValidationRecord.Cell(Math.Abs(encoder.Count), "0"), new ValidationRecord.Cell(Math.Abs(counted), "0"),   // [d21-1b]
+                new ValidationRecord.Cell(Math.Abs(counted) - Math.Abs(encoder.Count), "+0"), new ValidationRecord.Cell((Math.Abs((double)counted) / Math.Abs(encoder.Count) - 1) * 100, "+0.0", "", true));
             Assert.InRange(Math.Abs(counted), Math.Abs(encoder.Count) - 2, Math.Abs(encoder.Count) + 2);
             Assert.Equal(Math.Abs(counted) / 1000, limits);   // a watch point at ±1000 for each thousand
         }

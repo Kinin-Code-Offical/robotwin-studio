@@ -530,12 +530,12 @@ Buharlaşmada küçük kap metrekare başına havuzdan hızlıdır (sınır taba
 | <!--v:el.lc-amplitude-->Kayıpsız LC tankı (1 mH, 1 µF), 100 periyot sonra genlik | 1,0000 V | 0,9999 V | −0,0001 V | −0,01 % | ±%1 |
 | <!--v:el.lc-period-->Aynı tankın periyodu, periyot başına 64 adım | 198,692 µs | 198,851 µs | +0,159 µs | +0,080 % (trapezin (ωh)²/12'si) | ±0,1 % |
 | <!--v:el.lc-order-->Periyot hatasının adım yarıya inince küçülmesi (T/32 → T/256) | 4 kat (ikinci derece) | 3,90 / 4,00 / 4,00 | — | — | 3,6–4,4 |
-| Motorun yüksüz devri (6,28 V, datasheet) | ≈209 rpm | 210 rpm | — | +0,5 % | −12 / +2 % |
+| <!--v:el.no-load-->TT motorun (1:48) yüksüz devri ve akımı, 6 V (parçanın veri sayfası) | 200 rpm / 0,15 A | 200 rpm / 0,15 A | — | 0 / 0 % | ±2 / ±10 % |
 | <!--v:el.energy-->Dişli motorun enerji bilançosu, 3 s: kaynağın verdiği = kablo + sargı + sürtünme + dişli + yüke iş + depolanan (volan, sargının alanı) | 8,309 J | 8,309 J (0,434 + 3,482 + 1,040 + 0,937 + 2,187 + 0,229) | — | +0,001 % | ±0,5 % |
 | <!--v:el.winding-heat-->Aynı motorda sargı ısısı = kendi sıcaklık artışı + gövdesine geçen | 3,482 J | 2,995 + 0,487 J | — | −3·10⁻⁵ J | 10⁻³ J |
 | <!--v:el.slope-current-->10° eğimde motor akımı artışı | 0,059 A | 0,054 A | −0,005 A | −8 % | ±25 % |
 | <!--v:el.box-current-->Kutu iterken akım artışı | 0,052 A | 0,053 A | +0,001 A | +2 % | ±35 % |
-| Enkoder kenar sayısı | 1940 | 1940 | 0 | 0 % | ±10 % |
+| <!--v:el.encoder-->Enkoder kenarları: motorun verdiği / ESP32 PCNT'nin dörtlü çözüp saydığı | 1582 | 1583 | +1 | +0,1 % | ±2 kenar |
 | <!--v:el.inrush-peak-->DC motorun kalkış akımı, tepe (6 V, 2 Ω, 1 mH, k 0,01; sargı ve rotor denklemlerinin ince adımlı çözümü) | 2,7906 A | 2,7914 A | +0,0008 A | +0,03 % | ±2 % |
 | <!--v:el.inrush-time-->Aynı, tepeye varış | 1,90 ms | 1,90 ms | 0 ms | ≈0 % | ±0,2 ms |
 | <!--v:el.mosfet-vth-->MOSFET açılışı, kapı yükü devresi (R_g 10 Ω, C_gs 1,3 nF, C_gd 0,2 nF, 10 A kenetli): kapının eşiğe varışı R_g·C_iss·ln(V/(V − V_th)) | 5,350 ns | 5,350 ns | 0 ns | ≈0 % | ±3 % |
@@ -646,10 +646,10 @@ Ayrıca dışa aktarılan kartta referans yazıları parçayla dönüyordu; ters
 
 | Kanat | AVL C_L 4° / 6° | RobotWin C_L 4° / 6° | Fark | AVL e | RobotWin e |
 | --- | --- | --- | --- | --- | --- |
-| Dikdörtgen AR 4 | 0,2520 / 0,3770 | 0,2806 / 0,4207 | +11,3 / +11,6 % | 0,994 | 0,968 |
-| Dikdörtgen AR 6 | 0,2943 / 0,4403 | 0,3157 / 0,4734 | +7,3 / +7,5 % | 0,984 | 0,949 |
-| Dikdörtgen AR 10 | 0,3381 / 0,5061 | 0,3519 / 0,5278 | +4,1 / +4,3 % | 0,960 | 0,914 |
-| 0,5 konik AR 8 | 0,3296 / 0,4934 | 0,3470 / 0,5204 | +5,3 / +5,5 % | 0,996 | 0,983 |
+| <!--v:avl.ar4--><!--v:avl.ar4-e-->Dikdörtgen AR 4 | 0,2520 / 0,3770 | 0,2806 / 0,4208 | +11,3 / +11,6 % | 0,994 | 0,969 |
+| <!--v:avl.ar6--><!--v:avl.ar6-e-->Dikdörtgen AR 6 | 0,2943 / 0,4403 | 0,3157 / 0,4735 | +7,3 / +7,5 % | 0,984 | 0,949 |
+| <!--v:avl.ar10--><!--v:avl.ar10-e-->Dikdörtgen AR 10 | 0,3381 / 0,5061 | 0,3519 / 0,5278 | +4,1 / +4,3 % | 0,960 | 0,914 |
+| <!--v:avl.taper--><!--v:avl.taper-e-->0,5 konik AR 8 | 0,3296 / 0,4934 | 0,3470 / 0,5205 | +5,3 / +5,5 % | 0,996 | 0,983 |
 
 Taşıyıcı çizgi kanadı tek bir girdap çizgisine indirir; girdap kafesi veter boyunca da çözer ve küçük açıklık oranında daha az kaldırma bulur. Fark açıklık oranı küçüldükçe büyür (AR 10'da %4, AR 4'te %11). RobotWin'in e'si Glauert'ün çözümüyle %0,5 içindedir; AVL'nin Trefftz düzleminden hesapladığı e 0,96–1,00'dır. Model uçakların AR 6–10 kanatlarında kaldırma eğimi bu yüzden %4–8 yüksektir; bu, taşıyıcı çizgi modelinin bilinen sınırıdır.
 

@@ -38,6 +38,14 @@ namespace RobotTwin.CoreSim.Tests
             Ok(s, "sim.step", "{\"dt\":0.01,\"steps\":300}");
             var a = ((JsonArray)Ok(s, "actuator.list"))[0]!;
             _out.WriteLine(a.ToJsonString());
+            if (part == "motor-tt")   // [d21-1b]
+            {
+                double speed = (double)a["speed_rpm"]!, current = (double)a["current_a"]!;
+                ValidationRecord.Cells("el.no-load", ValidationRecord.Text("{0} rpm / {1} A", "{0} rpm / {1} A", ValidationRecord.Num(rpm, "0"), ValidationRecord.Num(amps, "0.00")),
+                    ValidationRecord.Text("{0} rpm / {1} A", "{0} rpm / {1} A", ValidationRecord.Num(speed, "0"), ValidationRecord.Num(current, "0.00")), ValidationRecord.Cell.Of("—"),
+                    ValidationRecord.Text("{0} / {1} %", "{0} / {1} %", ValidationRecord.Num((speed / rpm - 1) * 100, "+0.0"), ValidationRecord.Num((current / amps - 1) * 100, "+0")));
+            }
+
             Assert.InRange((double)a["speed_rpm"]!, rpm * 0.98, rpm * 1.02);
             Assert.InRange((double)a["current_a"]!, amps * 0.9, amps * 1.1);
             Assert.Equal(volts, (double)a["voltage_v"]!);
