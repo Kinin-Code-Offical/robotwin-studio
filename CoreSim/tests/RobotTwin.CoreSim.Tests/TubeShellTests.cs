@@ -117,12 +117,13 @@ namespace RobotTwin.CoreSim.Tests
             Assert.False(r1.Buckled);
             ValidationRecord.Row("flex.brazier-sag", sag * 1000, r1.TipDeflection * 1000, "mm", 3, 1);   // [d21-1b]
             {
-                // Brazier's flattening at the root, ζ = C·κ² with κ from M/EI = κ − 1.5·C·κ³ at its moment
-                double mRoot = q * L * L / 2, kRoot = mRoot / lim.EI;   // at the root (the model reads its first piece's: less)
+                // Brazier's flattening at the first section, ζ = C·κ² with κ from M/EI = κ − 1.5·C·κ³ at its moment: the model reads
+                // ζ at its first joint, half a piece from the clamp, and ζ falls steeply along the tube at 85 % of the limit
+                double mRoot = q * (L - Joint) * (L - Joint) / 2, kRoot = mRoot / lim.EI;
                 for (int it = 0; it < 30; it++) kRoot -= (kRoot - 1.5 * lim.C * kRoot * kRoot * kRoot - mRoot / lim.EI) / (1 - 4.5 * lim.C * kRoot * kRoot);
                 double zeta = lim.C * kRoot * kRoot;
                 ValidationRecord.Cells("flex.brazier-ovality", new ValidationRecord.Cell(zeta, "0.000"), new ValidationRecord.Cell(r1.Ovalization, "0.000"),
-                    new ValidationRecord.Cell(r1.Ovalization - zeta, "+0.000"), new ValidationRecord.Cell((r1.Ovalization / zeta - 1) * 100, "+0", "", true));
+                    new ValidationRecord.Cell(r1.Ovalization - zeta, "+0.000"), new ValidationRecord.Cell((r1.Ovalization / zeta - 1) * 100, "+0.0", "", true));
             }
             Assert.InRange(r1.TipDeflection, sag * 0.97, sag * 1.03);
             Assert.True(sag > linear * 1.05, "the flattened section bends more than a round one");

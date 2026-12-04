@@ -61,6 +61,7 @@ namespace RobotTwin.CoreSim.Tests
             double rigid = Lift(false), flexible = Lift(true);
             _out.WriteLine($"lift: rigid {rigid:F3} N, stiff flexible {flexible:F3} N");
             Assert.True(rigid > 3, "the wing lifts");
+            ValidationRecord.Row("aero.flex-lift", rigid, flexible, "N", 3, 2);   // [d21-1b]
             Assert.InRange(flexible, rigid * 0.99, rigid * 1.01);
         }
 
@@ -83,6 +84,7 @@ namespace RobotTwin.CoreSim.Tests
 
             _out.WriteLine($"lift {lift:F2} N on {strips.Count} strips: tip rises {rise * 1000:F2} mm (cantilever with those loads {expected * 1000:F2} mm)");
             Assert.True(rise > 0.005, "the lift bends it up");
+            ValidationRecord.Row("aero.flex-sag", expected * 1000, rise * 1000, "mm", 2, 1);   // [d21-1b]
             Assert.InRange(rise, expected * 0.95, expected * 1.05);
         }
     }

@@ -87,6 +87,10 @@ namespace RobotTwin.CoreSim.Tests
             double u = Math.Sqrt((rhoS / rhoF - 1) * 9.81 * b);   // the paper's velocity scale
             var r = Fly(scene, body, 2e-4, 2, 6);
             _out.WriteLine($"I* {iStar}: U {u:F3} m/s; mean |vx| {r.Vx / u:F3} U, vy {r.Vy / u:F3} U, |ω| {r.W * a / u:F3} U/a; turned {r.Turned / (2 * Math.PI):F2} turns, pitch {r.MinPitch * 180 / Math.PI:F0}…{r.MaxPitch * 180 / Math.PI:F0}°");
+            ValidationRecord.Gather("aero.plate-model", iStar, 2, (Pitch: Math.Max(-r.MinPitch, r.MaxPitch) * 180 / Math.PI, Turns: Math.Abs(r.Turned) / (2 * Math.PI)), v =>   // [d21-1b]
+                ValidationRecord.Cells("aero.plate-model", ValidationRecord.Cell.Of("çırpınır / takla atar", "flutters / tumbles"),
+                    ValidationRecord.Text("±{0}° / 4 s'de {1} tur", "±{0}° / {1} turns in 4 s", ValidationRecord.Num(v[0].Pitch, "0"), ValidationRecord.Num(v[1].Turns, "0")),
+                    ValidationRecord.Cell.Of("—"), ValidationRecord.Cell.Of("—")));
             if (tumbles) Assert.True(Math.Abs(r.Turned) > 4 * Math.PI, "it tumbles: turn after turn");
             else
             {
@@ -115,6 +119,20 @@ namespace RobotTwin.CoreSim.Tests
             var (scene, body, _) = Drop(chord, h, span, rhoF, mass, mass * (chord * chord + h * h) / 12, releaseDeg * Math.PI / 180);
             var r = Fly(scene, body, 2e-4, 3, 10);
             _out.WriteLine($"β 1/{widthOverThickness}: mean |vx| {r.Vx * 100:F1} cm/s (measured {vx * 100:F1}), vy {r.Vy * 100:F1} cm/s ({vy * 100:F1}), |ω| {r.W:F1} rad/s ({w:F1}); turned {r.Turned / (2 * Math.PI):F2} turns, pitch {r.MinPitch * 180 / Math.PI:F0}…{r.MaxPitch * 180 / Math.PI:F0}°");
+            {
+                // [d21-1b] the validation page's rows
+                (string, string) N(double x) => ValidationRecord.Num(x, "0.0");
+                (string, string) P(double x) => ValidationRecord.Num(x, "+0");
+                if (!tumbles)
+                    ValidationRecord.Cells("aero.plate-flutter", ValidationRecord.Text("{0} / {1} cm/s, {2} rad/s", "{0} / {1} cm/s, {2} rad/s", N(vx * 100), N(-vy * 100), N(w)),
+                        ValidationRecord.Text("{0} / {1} cm/s, {2} rad/s", "{0} / {1} cm/s, {2} rad/s", N(r.Vx * 100), N(-r.Vy * 100), N(r.W)), ValidationRecord.Cell.Of("—"),
+                        ValidationRecord.Text("{0} % / {1} %, {2} %", "{0} % / {1} %, {2} %", P((r.Vx / vx - 1) * 100), P((r.Vy / vy - 1) * 100), P((r.W / w - 1) * 100)));
+                else
+                    ValidationRecord.Cells("aero.plate-tumble", ValidationRecord.Text("{0} cm/s, {1} rad/s", "{0} cm/s, {1} rad/s", N(vx * 100), N(w)),
+                        ValidationRecord.Text(Math.Abs(r.Turned) > 8 * Math.PI ? "takla; {0} cm/s, {1} rad/s" : "takla atmaz; {0} cm/s, {1} rad/s", Math.Abs(r.Turned) > 8 * Math.PI ? "tumbles; {0} cm/s, {1} rad/s" : "no tumbling; {0} cm/s, {1} rad/s", N(r.Vx * 100), N(r.W)),
+                        ValidationRecord.Cell.Of("—"), ValidationRecord.Text("{0} %, {1} %", "{0} %, {1} %", P((r.Vx / vx - 1) * 100), P((r.W / w - 1) * 100)));
+            }
+
             if (tumbles) Assert.True(Math.Abs(r.Turned) > 8 * Math.PI, "it tumbles: turn after turn");
             else Assert.True(Math.Abs(r.Turned) < Math.PI && r.MaxPitch - r.MinPitch > 1, "it flutters: it rocks widely and never turns over");
             if (tumbles)
@@ -171,6 +189,9 @@ namespace RobotTwin.CoreSim.Tests
             _out.WriteLine(log.ToString());
             Assert.True(maxTilt > 12, "the air rocks it past the 8° it was let go at");
             Assert.True(blow < 15 * body.Mass * 9.81, "it lands on its air and bends: no blow reported");
+            ValidationRecord.Cells("aero.a4", ValidationRecord.Text("≥ {0} s", "≥ {0} s", ValidationRecord.Num(1.5 / terminal, "0.00")),   // [d21-1b]
+                ValidationRecord.Text("{0} s; {1}°'ye kadar sallanır", "{0} s; rocks by up to {1}°", ValidationRecord.Num(landed, "0.00"), ValidationRecord.Num(maxTilt, "0")),
+                ValidationRecord.Cell.Of("—"), ValidationRecord.Cell.Of("—"));
             Assert.InRange(landed, 1.5 / terminal, 3.0);
             Assert.True(body.Velocity.Length < 0.01 && body.AngularVelocity.Length < 0.1, "it lies still on the floor");
             Assert.InRange(body.Position.Z, -0.002, 0.003);

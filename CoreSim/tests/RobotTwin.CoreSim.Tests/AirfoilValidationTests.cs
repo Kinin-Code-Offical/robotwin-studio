@@ -60,6 +60,23 @@ namespace RobotTwin.CoreSim.Tests
                 _out.WriteLine($"{a,4:0}°: Cl {c.Cl,7:0.000} (table {cl,7:0.000})   Cd {c.Cd,7:0.0000} (table {cd,7:0.0000})");
             }
 
+            {
+                // [d21-1b] the validation page's rows: the lift line, the profile drag, deep stall
+                var seen = Table.ToDictionary(r => r.Alpha, r => (Ref: r, Sim: Foil.Evaluate(r.Alpha * Math.PI / 180, 0, Re)));
+                void Rows(string id, double[] at, bool lift, string f, string rel)
+                {
+                    double[] re = at.Select(x => lift ? seen[x].Ref.Cl : seen[x].Ref.Cd).ToArray(), si = at.Select(x => lift ? seen[x].Sim.Cl : seen[x].Sim.Cd).ToArray();
+                    double[] d = re.Zip(si, (x, y) => y - x).ToArray();
+                    ValidationRecord.Cells(id, ValidationRecord.Nums(f, "", " / ", re), ValidationRecord.Nums(f, "", " / ", si), ValidationRecord.Nums("+" + f, "", " / ", d),
+                        rel == "abs" ? ValidationRecord.Nums("+" + f, "", " / ", d) : ValidationRecord.Nums(rel, "%", " / ", re.Zip(si, (x, y) => (y / x - 1) * 100).ToArray()));
+                }
+
+                Rows("aero.naca-cl", new double[] { 2, 4, 6, 8 }, true, "0.000", "+0");
+                Rows("aero.naca-cd", new double[] { 0, 4, 8 }, false, "0.0000", "+0");
+                Rows("aero.deep-cl", new double[] { 45, 60, 90 }, true, "0.000", "abs");
+                Rows("aero.deep-cd", new double[] { 45, 60, 90 }, false, "0.000", "+0");
+            }
+
             foreach (var (a, cl, cd) in Table.Where(r => r.Alpha <= 8))
             {
                 var c = Foil.Evaluate(a * Math.PI / 180, 0, Re);
@@ -78,13 +95,23 @@ namespace RobotTwin.CoreSim.Tests
         [Fact]
         public void Naca0012StallsWhereTheTableDoesFrom80000To2Million()
         {
+            var got = new System.Collections.Generic.List<(double Cl, double At)>();   // [d21-1b]
             foreach (var (re, clMax, alpha) in Stall)
             {
                 var (cl, at) = Peak(re);
+                got.Add((cl, at));
                 _out.WriteLine($"Re {re,9:0}: C_l,max {cl:0.000} at {at:0.0}° (table {clMax:0.000} at {alpha:0}°, {(cl / clMax - 1) * 100:+0.0;-0.0} %)");
                 Assert.InRange(cl / clMax, 0.94, 1.06);
                 Assert.InRange(at - alpha, -1.0, 1.5);
             }
+
+            double[] refMax = Stall.Select(s => s.ClMax).ToArray(), simMax = got.Select(g => g.Cl).ToArray();
+            ValidationRecord.Cells("aero.clmax", ValidationRecord.Nums("0.000", "", " / ", refMax), ValidationRecord.Nums("0.000", "", " / ", simMax),
+                ValidationRecord.Nums("+0.000", "", " / ", simMax.Zip(refMax, (s, r) => s - r).ToArray()), ValidationRecord.Nums("+0.0", "%", " / ", simMax.Zip(refMax, (s, r) => (s / r - 1) * 100).ToArray()));
+            double[] refAt = Stall.Select(s => s.Alpha).ToArray(), simAt = got.Select(g => g.At).ToArray(), dAt = simAt.Zip(refAt, (s, r) => s - r).ToArray();
+            var byMagnitude = dAt.OrderBy(Math.Abs).ToArray();
+            ValidationRecord.Cells("aero.stall-angle", ValidationRecord.Nums("0", "°", " / ", refAt), ValidationRecord.Nums("0.0", "°", " / ", simAt),
+                ValidationRecord.Nums("+0.0", "°", " / ", dAt), ValidationRecord.Text("{0} … {1}°", "{0} … {1}°", ValidationRecord.Num(byMagnitude[0], "+0.0"), ValidationRecord.Num(byMagnitude[^1], "+0.0")));
         }
 
         // Table 2 past the stall (C_l at whole degrees)
@@ -115,6 +142,9 @@ namespace RobotTwin.CoreSim.Tests
             }
 
             _out.WriteLine($"past the stall: mean |ΔC_l| {sum / n:0.000}, largest {worst:0.000} over {n} points");
+            ValidationRecord.Cells("aero.past-stall", ValidationRecord.Cell.Of("örn. Re 3,6·10⁵: 12° 0,483, 14° 0,289, 20° 0,612", "e.g. Re 3.6·10⁵: 12° 0.483, 14° 0.289, 20° 0.612"),   // [d21-1b]
+                ValidationRecord.Nums("0.000", "", " / ", new double[] { 12, 14, 20 }.Select(a => Foil.Evaluate(a * Math.PI / 180, 0, 360_000).Cl).ToArray()),
+                ValidationRecord.Text("ortalama sapma {0}, en çok {1}", "mean deviation {0}, largest {1}", ValidationRecord.Num(sum / n, "0.000"), ValidationRecord.Num(worst, "0.000")), ValidationRecord.Cell.Of("—"));
             Assert.True(sum / n < 0.04, $"mean {sum / n:0.000}");
             Assert.True(worst < 0.12, $"largest {worst:0.000}");
         }

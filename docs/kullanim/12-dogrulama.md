@@ -136,7 +136,7 @@ Testler: `CableStretchTests`. 22 AWG tel: 0,3255 mm² bakır, E·A 38,1 kN, akma
 | <!--v:flex.pla-warm-->150 × 20 × 3 mm PLA cetvelin 55 °C'deki sehimi, 25 °C'dekine oranla (E(25)/E(55)) | ×1,453 | ×1,454 | 0 | +0,02 % | ±3 % |
 | <!--v:flex.drop-energy-->Kenetli çelik cetvele 28 mm'den düşen 50 g blok: en büyük mekanik enerjisi | 259,96 mJ (başlangıç) | 259,96 mJ | 0 mJ | ≈0 % | +0,1 % |
 | <!--v:flex.brazier-sag-->Ø40 × 0,2 mm alüminyum boru, Brazier sınırının %85'inde uç sehimi (M/EI = κ − 1,5·C·κ³ boyunca integral; doğrusal kuram 3,562) | 3,911 mm | 3,869 mm | −0,041 mm | −1,1 % | ±3 % |
-| <!--v:flex.brazier-ovality-->Aynı yükte kökte yassılma ζ | 0,141 | 0,098 | −0,043 | −31 % | ±5 % |
+| <!--v:flex.brazier-ovality-->Aynı yükte ilk kesitte (kenetten yarım parça, 15 mm) yassılma ζ | 0,098 | 0,098 | 0 | −0,3 % | ±5 % |
 | <!--v:flex.brazier-collapse-->Aynı borunun çöktüğü yük, Brazier sınırına (0,987·E·r·t²/√(1−ν²)) oranla | 1,000 | 1,013 | +0,013 | +1,3 % | ±3 % |
 | <!--v:flex.local-buckling-->Ø66 × 0,1 mm alüminyum borunun yerel burkulduğu yük, σkr·I/ro'ya oranla (NASA SP-8007 azaltma katsayısıyla) | 1,000 | 1,0010 | +0,0010 | +0,10 % | ±3 % |
 | <!--v:flex.plate-warm-->200 × 200 × 2 mm alüminyum plaka, bir kenarı ankastre, +99,3 K: serbest kenarın boyuna / enine yer değiştirmesi (α·ΔT·L) | 0,4579 / 0,4579 mm | 0,4580 / 0,4580 mm | +0,0001 mm | ≈0 % | ±5 % |
@@ -321,24 +321,24 @@ Aralarındaki üçüncü plaka hepsini alır (`RadiationTests`). Parçalar aras�
 
 | Ölçüm | Teori / referans | Simülasyon | Mutlak hata | Bağıl hata | Kabul sınırı |
 | --- | --- | --- | --- | --- | --- |
-| Düz kanat C_L 4°'de, Glauert'ün taşıyıcı çizgi seri çözümü (60 terim): dikdörtgen AR 4 / 6 / 10, 0,5 konik AR 8 (yan başına 4 / 4 / 8 / 6 şerit) | 0,2818 / 0,3170 / 0,3532 / 0,3474 | 0,2806 / 0,3157 / 0,3527 / 0,3470 | −0,0012 / −0,0013 / −0,0005 / −0,0004 | −0,4 / −0,4 / −0,1 / −0,1 % | ±1 % |
-| Aynı kanatların açıklık verimi e | 0,972 / 0,954 / 0,921 / 0,983 | 0,969 / 0,949 / 0,920 / 0,984 | −0,004 / −0,005 / −0,002 / +0,000 | −0,4 / −0,5 / −0,2 / 0,0 % | ±1,5 % |
-| İndüklenmiş sürükleme, dikdörtgen AR 6, 6°: eliptik yükün C_L²/(π·AR)'si | 0,0128 | 0,0144 | +0,0016 | +12,5 % | −20 / +40 % |
-| NACA 0012 kesiti, Re 3,6·10⁵ (Sheldahl ve Klimas 1981, SAND80-2114, Tablo 2): C_l 2° / 4° / 6° / 8° | 0,220 / 0,440 / 0,660 / 0,854 | 0,220 / 0,440 / 0,660 / 0,880 | 0 / 0 / 0 / +0,026 | 0 / 0 / 0 / +3 % | ±0,03 |
-| Aynı, C_d 0° / 4° / 8° | 0,0079 / 0,0098 / 0,0153 | 0,0080 / 0,0095 / 0,0142 | +0,0001 / −0,0003 / −0,0011 | +1 / −3 / −7 % | ±15 % |
-| Aynı tablo, C_l,max Re 8·10⁴ / 1,6·10⁵ / 3,6·10⁵ / 7·10⁵ / 10⁶ / 2·10⁶ | 0,723 / 0,853 / 0,981 / 1,075 / 1,121 / 1,217 | 0,748 / 0,855 / 0,979 / 1,081 / 1,135 / 1,242 | +0,025 / +0,002 / −0,002 / +0,006 / +0,014 / +0,025 | +3,6 / +0,3 / −0,2 / +0,6 / +1,3 / +2,1 % | ±6 % |
-| Aynı, stall açısı | 7 / 9 / 10 / 11 / 12 / 13° | 6,9 / 7,8 / 8,9 / 9,9 / 10,4 / 11,3° | −0,1° / −1,2° / −1,1° / −1,1° / −1,6° / −1,7° | −0,1 … −1,7° | −2 / +1° |
-| Derin stall 45° / 60° / 90° (Re 3,6·10⁵): C_l | 1,085 / 0,875 / 0,070 | 1,080 / 0,901 / 0,000 | −0,005 / +0,026 / −0,070 | −0,005 / +0,026 / −0,07 | ±0,1 |
-| Aynı, C_d | 1,075 / 1,470 / 1,800 | 0,982 / 1,491 / 2,010 | −0,093 / +0,021 / +0,210 | −9 / +1 / +12 % | ±15 % |
-| Aynı tablo, stall'ın hemen ardı (11–25°, Re 1,6·10⁵ / 3,6·10⁵ / 7·10⁵ / 10⁶ / 2·10⁶; 30 nokta): kaldırmanın ayrılmış akışa düşüşü | örn. Re 3,6·10⁵: 12° 0,483, 14° 0,289, 20° 0,612 | 0,491 / 0,288 / 0,610 | ortalama \|ΔC_l\| 0,022, en çok 0,073 | ortalama 0,04, en çok 0,12 |
-| Dört çubuk bağlantısı, 45° kol → yüzey | 20,7° | 20,69° | −0,01° | −0,05 % | ±0,5° |
-| Esnek ama sert (12 mm çelik) kanadın kaldırması, aynı rijit kanada göre (15 m/s, 5°) | 6,087 N | 6,088 N | +0,001 N | +0,02 % | ±1 % |
-| 10 mm PLA kanadın kendi kaldırmasıyla uç sehimi, o şerit yükleriyle konsol hesabı Σ Fᵢ·aᵢ²·(3L − aᵢ)/(6EI) | 9,03 mm | 8,98 mm | −0,05 mm | −0,6 % | ±5 % |
-| Model roket Cd (OpenRocket sınıfı) | 0,5–0,7 | 0,64 | — | aralıkta | 0,4–0,8 |
-| Düşen plakanın yarı-durağan modeli, kendi katsayılarıyla (2005b: C_T 1,2, C_R π, A 1,4, B 1,0, μ 0,2), sonsuz şerit: I* = 1,1 / 1,4 | çırpınır / takla atar | ±87° / 4 s'de 16 tur | — | — | tanım |
-| Suda düşen alüminyum levha, 19 cm × 0,81 mm, eni kalınlığının 14 katı (Andersen ve ark. 2005a, tablo 1): ortalama yana / aşağı hız, dönüş | 19,8 / 9,0 cm/s, 6,8 rad/s | 21,1 / 8,0 cm/s, 9,2 rad/s | — | +7 % / −11 %, +35 % | hızlar ±%20, dönüş −%20…+%60 |
-| Aynı levha, eni kalınlığının 8 katı, 60°'den: takla, ortalama yana hız ve dönüş | 15,9 cm/s, 14,5 rad/s | takla; 12,1 cm/s, 25,6 rad/s | — | −24 %, +77 % | takla; yana ±%30, dönüş ×1–2 |
-| A4 kâğıt (80 g/m²), 1,5 m: iniş süresi / düz düşen yaprağın son hızıyla (C_D 1,19) | ≥ 1,43 s | 1,63 s; 19°'ye kadar sallanır | — | — | 1,43–3 s |
+| <!--v:aero.glauert-cl-->Düz kanat C_L 4°'de, Glauert'ün taşıyıcı çizgi seri çözümü (60 terim): dikdörtgen AR 4 / 6 / 10, 0,5 konik AR 8 (yan başına 4 / 4 / 8 / 6 şerit) | 0,2818 / 0,3170 / 0,3532 / 0,3474 | 0,2806 / 0,3157 / 0,3527 / 0,3470 | −0,0012 / −0,0013 / −0,0005 / −0,0004 | −0,4 / −0,4 / −0,2 / −0,1 % | ±1 % |
+| <!--v:aero.glauert-e-->Aynı kanatların açıklık verimi e | 0,972 / 0,954 / 0,921 / 0,983 | 0,969 / 0,949 / 0,920 / 0,983 | −0,004 / −0,005 / −0,002 / 0 | −0,4 / −0,5 / −0,2 / 0 % | ±1,5 % |
+| <!--v:aero.induced-->İndüklenmiş sürükleme, dikdörtgen AR 6, 6°: eliptik yükün C_L²/(π·AR)'si | 0,0128 | 0,0144 | +0,0016 | +12,3 % | −20 / +40 % |
+| <!--v:aero.naca-cl-->NACA 0012 kesiti, Re 3,6·10⁵ (Sheldahl ve Klimas 1981, SAND80-2114, Tablo 2): C_l 2° / 4° / 6° / 8° | 0,220 / 0,440 / 0,660 / 0,854 | 0,220 / 0,440 / 0,660 / 0,868 | 0 / 0 / 0 / +0,014 | 0 / 0 / 0 / +2 % | ±0,03 |
+| <!--v:aero.naca-cd-->Aynı, C_d 0° / 4° / 8° | 0,0079 / 0,0098 / 0,0153 | 0,0080 / 0,0095 / 0,0140 | +0,0001 / −0,0003 / −0,0013 | +1 / −3 / −8 % | ±15 % |
+| <!--v:aero.clmax-->Aynı tablo, C_l,max Re 8·10⁴ / 1,6·10⁵ / 3,6·10⁵ / 7·10⁵ / 10⁶ / 2·10⁶ | 0,723 / 0,853 / 0,981 / 1,075 / 1,121 / 1,217 | 0,750 / 0,856 / 0,980 / 1,082 / 1,136 / 1,242 | +0,027 / +0,003 / −0,001 / +0,007 / +0,015 / +0,025 | +3,8 / +0,4 / −0,1 / +0,6 / +1,3 / +2,1 % | ±6 % |
+| <!--v:aero.stall-angle-->Aynı, stall açısı | 7 / 9 / 10 / 11 / 12 / 13° | 8,2 / 9,3 / 10,7 / 11,8 / 12,4 / 13,6° | +1,2 / +0,3 / +0,7 / +0,8 / +0,4 / +0,6° | +0,3 … +1,2° | −1 / +1,5° |
+| <!--v:aero.deep-cl-->Derin stall 45° / 60° / 90° (Re 3,6·10⁵): C_l | 1,085 / 0,875 / 0,070 | 1,088 / 0,904 / 0,000 | +0,003 / +0,029 / −0,070 | +0,003 / +0,029 / −0,070 | ±0,1 |
+| <!--v:aero.deep-cd-->Aynı, C_d | 1,075 / 1,470 / 1,800 | 0,967 / 1,480 / 2,010 | −0,108 / +0,010 / +0,210 | −10 / +1 / +12 % | ±15 % |
+| <!--v:aero.past-stall-->Aynı tablo, stall'ın hemen ardı (11–25°, Re 1,6·10⁵ / 3,6·10⁵ / 7·10⁵ / 10⁶ / 2·10⁶; 30 nokta): kaldırmanın ayrılmış akışa düşüşü | örn. Re 3,6·10⁵: 12° 0,483, 14° 0,289, 20° 0,612 | 0,491 / 0,288 / 0,610 | ortalama sapma 0,022, en çok 0,073 | — | ortalama 0,04, en çok 0,12 |
+| <!--v:aero.fourbar-->Dört çubuk bağlantısı, 45° kol → yüzey | 20,70° | 20,69° | −0,01° | −0,05 % | ±0,5° |
+| <!--v:aero.flex-lift-->Esnek ama sert (12 mm çelik) kanadın kaldırması, aynı rijit kanada göre (15 m/s, 5°) | 6,130 N | 6,131 N | +0,001 N | +0,01 % | ±1 % |
+| <!--v:aero.flex-sag-->10 mm PLA kanadın kendi kaldırmasıyla uç sehimi, o şerit yükleriyle konsol hesabı Σ Fᵢ·aᵢ²·(3L − aᵢ)/(6EI) | 8,85 mm | 8,81 mm | −0,04 mm | −0,5 % | ±5 % |
+| <!--v:aero.rocket-cd-->Model roket Cd (OpenRocket sınıfı) | 0,5–0,7 | 0,64 | — | aralıkta | 0,4–0,8 |
+| <!--v:aero.plate-model-->Düşen plakanın yarı-durağan modeli, kendi katsayılarıyla (2005b: C_T 1,2, C_R π, A 1,4, B 1,0, μ 0,2), sonsuz şerit: I* = 1,1 / 1,4 | çırpınır / takla atar | ±87° / 4 s'de 16 tur | — | — | tanım |
+| <!--v:aero.plate-flutter-->Suda düşen alüminyum levha, 19 cm × 0,81 mm, eni kalınlığının 14 katı (Andersen ve ark. 2005a, tablo 1): ortalama yana / aşağı hız, dönüş | 19,8 / 9,0 cm/s, 6,8 rad/s | 21,1 / 8,0 cm/s, 9,2 rad/s | — | +6 % / −11 %, +35 % | hızlar ±%20, dönüş −%20…+%60 |
+| <!--v:aero.plate-tumble-->Aynı levha, eni kalınlığının 8 katı, 60°'den: takla, ortalama yana hız ve dönüş | 15,9 cm/s, 14,5 rad/s | takla; 12,1 cm/s, 25,6 rad/s | — | −24 %, +77 % | takla; yana ±%30, dönüş ×1–2 |
+| <!--v:aero.a4-->A4 kâğıt (80 g/m²), 1,5 m: iniş süresi / düz düşen yaprağın son hızıyla (C_D 1,19) | ≥ 1,43 s | 1,62 s; 19°'ye kadar sallanır | — | — | 1,43–3 s |
 
 Stall'dan sonra kaldırma, Re'den neredeyse bağımsız bir doğruya (ayrılmış akış, derece başına ≈ 0,054) düşer; düşüş Re 1,6·10⁵'te bir dereceden kısa sürer, 10⁶'da birkaç dereceye yayılır. Model bu ikisini tablodan alır (`LeadingEdgeStall`); düşük hızda stall'a giren model uçak kaldırmanın çoğunu gerçekteki gibi birden kaybeder.
 

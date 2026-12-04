@@ -102,6 +102,8 @@ namespace RobotTwin.CoreSim.Tests
 
             double early = Cd(20), late = Cd(600);
             _out.WriteLine($"Cd {early:F2} at first, {late:F2} after 0.6 s");
+            ValidationRecord.Cells("aero.rocket-cd", ValidationRecord.Cell.Of("0,5–0,7", "0.5–0.7"), new ValidationRecord.Cell(early, "0.00"), ValidationRecord.Cell.Of("—"),   // [d21-1b]
+                early >= 0.5 && early <= 0.7 ? ValidationRecord.Cell.Of("aralıkta", "in range") : ValidationRecord.Cell.Of("aralık dışında", "outside the range"));
             Assert.InRange(early, 0.4, 0.8);   // OpenRocket-class estimates for this layout: ≈ 0.5–0.7
             Assert.InRange(late / early, 0.9, 1.1);
         }

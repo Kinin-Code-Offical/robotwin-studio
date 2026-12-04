@@ -132,6 +132,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Validation page:** the aerodynamics table comes from the tests (d21-1b); NACA 0012 stalls 0.3–1.2° after the table (it read 0.1–1.7° before it; the limit is the test's −1 / +1.5°), and Brazier's flattening is set against the first section, half a piece from the clamp, where the model reads it: 0.098 against 0.098 (it was set against the root's 0.141).
 - **Validation page:** the heat table comes from the tests (d21-1b); the stalled TT motor now burns at 163 s (it read 203 s), the 8520's winding settles 27.8 K over its can at 76.9 °C (30.0 K, 100.2 °C), and the aluminium fin falls to 0.413 at its tip (0.492).
 - **Validation page:** the living hinge, the regioned model, time-step convergence, the long-rest leftovers and the rest of the stress-analysis table come from the tests (d21-1b); the swinging chain now opens 0.06 / 0.004 mm (it read 0.54 / 0.048).
 - **Validation page:** the cable table and thirty of the flexible bodies' rows come from the tests (d21-1b): the ruler, the rod and the tube, the cantilever plate and its warming, the cooling, push and drop checks, Brazier's tube, thermal growth, stress and buckling, the curved strip and panel, the bimetal. Corrected on the way: the held plate's stress against E at its temperature (−152 MPa), the strip's bow at the rise it really had; the Brazier row now compares the model's flattening (0.098) with Brazier's at the root (0.141).

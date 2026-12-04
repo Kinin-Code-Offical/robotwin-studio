@@ -86,6 +86,14 @@ namespace RobotTwin.CoreSim.Tests
             double a0 = (ParametricAirfoil.Naca0012.Evaluate(0.03, 0, 3e5).Cl - ParametricAirfoil.Naca0012.Evaluate(-0.03, 0, 3e5).Cl) / 0.06;
             var (clRef, eRef) = Glauert(aspectRatio, taper, a0, alpha);
             _out.WriteLine($"AR {aspectRatio}, taper {taper}, {stripsPerSide} strips a side: C_L {cl:F4} (Glauert {clRef:F4}), e {e:F4} (Glauert {eRef:F4})");
+            ValidationRecord.Gather("aero.glauert", aspectRatio + stripsPerSide / 100.0 + (taper < 1 ? 0.5 : 0), 5, (Cl: cl, ClRef: clRef, E: e, ERef: eRef), r =>   // [d21-1b]
+            {
+                var rows = new[] { r[0], r[1], r[4], r[3] };   // AR 4, 6, 10 (4, 4, 8 strips), tapered AR 8: the page's
+                ValidationRecord.Cells("aero.glauert-cl", ValidationRecord.Nums("0.0000", "", " / ", rows.Select(x => x.ClRef).ToArray()), ValidationRecord.Nums("0.0000", "", " / ", rows.Select(x => x.Cl).ToArray()),
+                    ValidationRecord.Nums("+0.0000", "", " / ", rows.Select(x => x.Cl - x.ClRef).ToArray()), ValidationRecord.Nums("+0.0", "%", " / ", rows.Select(x => (x.Cl / x.ClRef - 1) * 100).ToArray()));
+                ValidationRecord.Cells("aero.glauert-e", ValidationRecord.Nums("0.000", "", " / ", rows.Select(x => x.ERef).ToArray()), ValidationRecord.Nums("0.000", "", " / ", rows.Select(x => x.E).ToArray()),
+                    ValidationRecord.Nums("+0.000", "", " / ", rows.Select(x => x.E - x.ERef).ToArray()), ValidationRecord.Nums("+0.0", "%", " / ", rows.Select(x => (x.E / x.ERef - 1) * 100).ToArray()));
+            });
             Assert.InRange(cl / clRef, 0.99, 1.01);
             Assert.InRange(e / eRef, 0.985, 1.015);
         }
@@ -127,6 +135,7 @@ namespace RobotTwin.CoreSim.Tests
             double induced = cl * cl / (Math.PI * wing.AspectRatio);
             _out.WriteLine($"C_D0 {cd0:F4}; at 6°: C_L {cl:F3}, C_D {cd:F4}, induced part {cd - cd0:F4} vs theory {induced:F4}");
             Assert.True(cd0 > 0.004 && cd0 < 0.03, "profile drag of a thin section at Re ≈ 150 000");
+            ValidationRecord.Row("aero.induced", induced, cd - cd0, "", 4, 1);   // [d21-1b]
             Assert.InRange((cd - cd0) / induced, 0.8, 1.4);   // section drag also rises a little with α
         }
 
@@ -243,6 +252,7 @@ namespace RobotTwin.CoreSim.Tests
             double small = lk.SurfaceFor(10 * Math.PI / 180) * 180 / Math.PI, big = lk.SurfaceFor(45 * Math.PI / 180) * 180 / Math.PI;
             _out.WriteLine($"horn 10° → surface {small:F2}°, horn 45° → {big:F2}° (fixed 0.5 gain would say 22.5°)");
             Assert.InRange(small, 4.9, 5.1);    // small angles: r/a
+            ValidationRecord.Row("aero.fourbar", Math.Asin(lk.HornRadius / lk.ControlArm * Math.Sin(45 * Math.PI / 180)) * 180 / Math.PI, big, "°", 2, 2);   // [d21-1b]
             Assert.InRange(big, 20.2, 21.2);    // asin(r/a·sin 45°) = 20.7°: the ratio falls with angle
             Assert.InRange(lk.SurfaceFor(-45 * Math.PI / 180) * 180 / Math.PI, -21.2, -20.2);
         }

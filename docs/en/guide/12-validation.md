@@ -136,7 +136,7 @@ Tests: `CableStretchTests`. 22 AWG wire: 0.3255 mm² of copper, E·A 38.1 kN, yi
 | <!--v:flex.pla-warm-->A 150 × 20 × 3 mm PLA ruler's sag at 55 °C against 25 °C (E(25)/E(55)) | ×1.453 | ×1.454 | 0 | +0.02 % | ±3 % |
 | <!--v:flex.drop-energy-->A 50 g block dropped 28 mm on a clamped steel ruler: its largest mechanical energy | 259.96 mJ (start) | 259.96 mJ | 0 mJ | ≈0 % | +0.1 % |
 | <!--v:flex.brazier-sag-->A Ø40 × 0.2 mm aluminium tube at 85 % of Brazier's limit, tip sag (M/EI = κ − 1.5·C·κ³ integrated along it; linear theory 3.562) | 3.911 mm | 3.869 mm | −0.041 mm | −1.1 % | ±3 % |
-| <!--v:flex.brazier-ovality-->The same load, flattening ζ at the root | 0.141 | 0.098 | −0.043 | −31 % | ±5 % |
+| <!--v:flex.brazier-ovality-->The same load, flattening ζ at the first section (half a piece, 15 mm, from the clamp) | 0.098 | 0.098 | 0 | −0.3 % | ±5 % |
 | <!--v:flex.brazier-collapse-->The same tube's collapse load against Brazier's limit (0.987·E·r·t²/√(1−ν²)) | 1.000 | 1.013 | +0.013 | +1.3 % | ±3 % |
 | <!--v:flex.local-buckling-->A Ø66 × 0.1 mm aluminium tube's local buckling load against σcr·I/ro (NASA SP-8007's knockdown) | 1.000 | 1.0010 | +0.0010 | +0.10 % | ±3 % |
 | <!--v:flex.plate-warm-->A 200 × 200 × 2 mm aluminium plate clamped along one edge, +99.3 K: its free edge's move along it / across (α·ΔT·L) | 0.4579 / 0.4579 mm | 0.4580 / 0.4580 mm | +0.0001 mm | ≈0 % | ±5 % |
@@ -321,24 +321,24 @@ A third plate between them takes all of it (`RadiationTests`). The air between p
 
 | Measurement | Theory / reference | Simulation | Absolute error | Relative error | Tolerance |
 | --- | --- | --- | --- | --- | --- |
-| Straight wing C_L at 4°, Glauert's series solution of the lifting line (60 terms): rectangular AR 4 / 6 / 10, 0.5-tapered AR 8 (4 / 4 / 8 / 6 strips a side) | 0.2818 / 0.3170 / 0.3532 / 0.3474 | 0.2806 / 0.3157 / 0.3527 / 0.3470 | −0.0012 / −0.0013 / −0.0005 / −0.0004 | −0.4 / −0.4 / −0.1 / −0.1 % | ±1 % |
-| The same wings' span efficiency e | 0.972 / 0.954 / 0.921 / 0.983 | 0.969 / 0.949 / 0.920 / 0.984 | −0.004 / −0.005 / −0.002 / +0.000 | −0.4 / −0.5 / −0.2 / 0.0 % | ±1.5 % |
-| Induced drag, rectangular AR 6 at 6°: elliptic loading's C_L²/(π·AR) | 0.0128 | 0.0144 | +0.0016 | +12.5 % | −20 / +40 % |
-| NACA 0012 section, Re 3.6·10⁵ (Sheldahl and Klimas 1981, SAND80-2114, Table 2): C_l 2° / 4° / 6° / 8° | 0.220 / 0.440 / 0.660 / 0.854 | 0.220 / 0.440 / 0.660 / 0.880 | 0 / 0 / 0 / +0.026 | 0 / 0 / 0 / +3 % | ±0.03 |
-| Same, C_d 0° / 4° / 8° | 0.0079 / 0.0098 / 0.0153 | 0.0080 / 0.0095 / 0.0142 | +0.0001 / −0.0003 / −0.0011 | +1 / −3 / −7 % | ±15 % |
-| Same table, C_l,max at Re 8·10⁴ / 1.6·10⁵ / 3.6·10⁵ / 7·10⁵ / 10⁶ / 2·10⁶ | 0.723 / 0.853 / 0.981 / 1.075 / 1.121 / 1.217 | 0.748 / 0.855 / 0.979 / 1.081 / 1.135 / 1.242 | +0.025 / +0.002 / −0.002 / +0.006 / +0.014 / +0.025 | +3.6 / +0.3 / −0.2 / +0.6 / +1.3 / +2.1 % | ±6 % |
-| Same, stall angle | 7 / 9 / 10 / 11 / 12 / 13° | 6.9 / 7.8 / 8.9 / 9.9 / 10.4 / 11.3° | −0.1° / −1.2° / −1.1° / −1.1° / −1.6° / −1.7° | −0.1 … −1.7° | −2 / +1° |
-| Deep stall 45° / 60° / 90° (Re 3.6·10⁵): C_l | 1.085 / 0.875 / 0.070 | 1.080 / 0.901 / 0.000 | −0.005 / +0.026 / −0.070 | −0.005 / +0.026 / −0.07 | ±0.1 |
-| Same, C_d | 1.075 / 1.470 / 1.800 | 0.982 / 1.491 / 2.010 | −0.093 / +0.021 / +0.210 | −9 / +1 / +12 % | ±15 % |
-| Same table, just past the stall (11–25°, Re 1.6·10⁵ / 3.6·10⁵ / 7·10⁵ / 10⁶ / 2·10⁶; 30 points): the lift falling onto the separated flow's | e.g. Re 3.6·10⁵: 12° 0.483, 14° 0.289, 20° 0.612 | 0.491 / 0.288 / 0.610 | mean \|ΔC_l\| 0.022, largest 0.073 | mean 0.04, largest 0.12 |
-| Four-bar linkage, 45° horn → surface | 20.7° | 20.69° | −0.01° | −0.05 % | ±0.5° |
-| A flexible but stiff (12 mm steel) wing's lift against the same rigid wing (15 m/s, 5°) | 6.087 N | 6.088 N | +0.001 N | +0.02 % | ±1 % |
-| A 10 mm PLA wing's tip sag under its own lift, against the cantilever with those strip loads Σ Fᵢ·aᵢ²·(3L − aᵢ)/(6EI) | 9.03 mm | 8.98 mm | −0.05 mm | −0.6 % | ±5 % |
-| Model rocket Cd (OpenRocket class) | 0.5–0.7 | 0.64 | — | in range | 0.4–0.8 |
-| The falling plate's quasi-steady model with its own coefficients (2005b: C_T 1.2, C_R π, A 1.4, B 1.0, μ 0.2), an endless strip: I* = 1.1 / 1.4 | flutters / tumbles | ±87° / 16 turns in 4 s | — | — | definition |
-| An aluminium plate falling in water, 19 cm × 0.81 mm, 14 times as wide as thick (Andersen et al. 2005a, table 1): mean speed sideways / down, rotation | 19.8 / 9.0 cm/s, 6.8 rad/s | 21.1 / 8.0 cm/s, 9.2 rad/s | — | +7 % / −11 %, +35 % | speeds ±20 %, rotation −20…+60 % |
-| The same plate 8 times as wide, released at 60°: tumbling, mean speed sideways and rotation | 15.9 cm/s, 14.5 rad/s | tumbles; 12.1 cm/s, 25.6 rad/s | — | −24 %, +77 % | tumbles; sideways ±30 %, rotation ×1–2 |
-| An A4 sheet (80 g/m²), 1.5 m: the time to land / at the terminal speed of a sheet falling flat (C_D 1.19) | ≥ 1.43 s | 1.63 s; rocks by up to 19° | — | — | 1.43–3 s |
+| <!--v:aero.glauert-cl-->Straight wing C_L at 4°, Glauert's series solution of the lifting line (60 terms): rectangular AR 4 / 6 / 10, 0.5-tapered AR 8 (4 / 4 / 8 / 6 strips a side) | 0.2818 / 0.3170 / 0.3532 / 0.3474 | 0.2806 / 0.3157 / 0.3527 / 0.3470 | −0.0012 / −0.0013 / −0.0005 / −0.0004 | −0.4 / −0.4 / −0.2 / −0.1 % | ±1 % |
+| <!--v:aero.glauert-e-->The same wings' span efficiency e | 0.972 / 0.954 / 0.921 / 0.983 | 0.969 / 0.949 / 0.920 / 0.983 | −0.004 / −0.005 / −0.002 / 0 | −0.4 / −0.5 / −0.2 / 0 % | ±1.5 % |
+| <!--v:aero.induced-->Induced drag, rectangular AR 6 at 6°: elliptic loading's C_L²/(π·AR) | 0.0128 | 0.0144 | +0.0016 | +12.3 % | −20 / +40 % |
+| <!--v:aero.naca-cl-->NACA 0012 section, Re 3.6·10⁵ (Sheldahl and Klimas 1981, SAND80-2114, Table 2): C_l 2° / 4° / 6° / 8° | 0.220 / 0.440 / 0.660 / 0.854 | 0.220 / 0.440 / 0.660 / 0.868 | 0 / 0 / 0 / +0.014 | 0 / 0 / 0 / +2 % | ±0.03 |
+| <!--v:aero.naca-cd-->Same, C_d 0° / 4° / 8° | 0.0079 / 0.0098 / 0.0153 | 0.0080 / 0.0095 / 0.0140 | +0.0001 / −0.0003 / −0.0013 | +1 / −3 / −8 % | ±15 % |
+| <!--v:aero.clmax-->Same table, C_l,max at Re 8·10⁴ / 1.6·10⁵ / 3.6·10⁵ / 7·10⁵ / 10⁶ / 2·10⁶ | 0.723 / 0.853 / 0.981 / 1.075 / 1.121 / 1.217 | 0.750 / 0.856 / 0.980 / 1.082 / 1.136 / 1.242 | +0.027 / +0.003 / −0.001 / +0.007 / +0.015 / +0.025 | +3.8 / +0.4 / −0.1 / +0.6 / +1.3 / +2.1 % | ±6 % |
+| <!--v:aero.stall-angle-->Same, stall angle | 7 / 9 / 10 / 11 / 12 / 13° | 8.2 / 9.3 / 10.7 / 11.8 / 12.4 / 13.6° | +1.2 / +0.3 / +0.7 / +0.8 / +0.4 / +0.6° | +0.3 … +1.2° | −1 / +1.5° |
+| <!--v:aero.deep-cl-->Deep stall 45° / 60° / 90° (Re 3.6·10⁵): C_l | 1.085 / 0.875 / 0.070 | 1.088 / 0.904 / 0.000 | +0.003 / +0.029 / −0.070 | +0.003 / +0.029 / −0.070 | ±0.1 |
+| <!--v:aero.deep-cd-->Same, C_d | 1.075 / 1.470 / 1.800 | 0.967 / 1.480 / 2.010 | −0.108 / +0.010 / +0.210 | −10 / +1 / +12 % | ±15 % |
+| <!--v:aero.past-stall-->Same table, just past the stall (11–25°, Re 1.6·10⁵ / 3.6·10⁵ / 7·10⁵ / 10⁶ / 2·10⁶; 30 points): the lift falling onto the separated flow's | e.g. Re 3.6·10⁵: 12° 0.483, 14° 0.289, 20° 0.612 | 0.491 / 0.288 / 0.610 | mean deviation 0.022, largest 0.073 | — | mean 0.04, largest 0.12 |
+| <!--v:aero.fourbar-->Four-bar linkage, 45° horn → surface | 20.70° | 20.69° | −0.01° | −0.05 % | ±0.5° |
+| <!--v:aero.flex-lift-->A flexible but stiff (12 mm steel) wing's lift against the same rigid wing (15 m/s, 5°) | 6.130 N | 6.131 N | +0.001 N | +0.01 % | ±1 % |
+| <!--v:aero.flex-sag-->A 10 mm PLA wing's tip sag under its own lift, against the cantilever with those strip loads Σ Fᵢ·aᵢ²·(3L − aᵢ)/(6EI) | 8.85 mm | 8.81 mm | −0.04 mm | −0.5 % | ±5 % |
+| <!--v:aero.rocket-cd-->Model rocket Cd (OpenRocket class) | 0.5–0.7 | 0.64 | — | in range | 0.4–0.8 |
+| <!--v:aero.plate-model-->The falling plate's quasi-steady model with its own coefficients (2005b: C_T 1.2, C_R π, A 1.4, B 1.0, μ 0.2), an endless strip: I* = 1.1 / 1.4 | flutters / tumbles | ±87° / 16 turns in 4 s | — | — | definition |
+| <!--v:aero.plate-flutter-->An aluminium plate falling in water, 19 cm × 0.81 mm, 14 times as wide as thick (Andersen et al. 2005a, table 1): mean speed sideways / down, rotation | 19.8 / 9.0 cm/s, 6.8 rad/s | 21.1 / 8.0 cm/s, 9.2 rad/s | — | +6 % / −11 %, +35 % | speeds ±20 %, rotation −20…+60 % |
+| <!--v:aero.plate-tumble-->The same plate 8 times as wide, released at 60°: tumbling, mean speed sideways and rotation | 15.9 cm/s, 14.5 rad/s | tumbles; 12.1 cm/s, 25.6 rad/s | — | −24 %, +77 % | tumbles; sideways ±30 %, rotation ×1–2 |
+| <!--v:aero.a4-->An A4 sheet (80 g/m²), 1.5 m: the time to land / at the terminal speed of a sheet falling flat (C_D 1.19) | ≥ 1.43 s | 1.62 s; rocks by up to 19° | — | — | 1.43–3 s |
 
 Past the stall the lift falls onto a line almost independent of Re (the separated flow's, ≈ 0.054 per degree); the fall takes less than a degree at Re 1.6·10⁵ and spreads over a few degrees at 10⁶. The model takes both from the table (`LeadingEdgeStall`), so a model plane stalling at low speed loses most of its lift at once, as a real one does.
 
