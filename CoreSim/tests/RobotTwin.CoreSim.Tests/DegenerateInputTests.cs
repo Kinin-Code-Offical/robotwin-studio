@@ -21,6 +21,9 @@ namespace RobotTwin.CoreSim.Tests
 
         public DegenerateInputTests(ITestOutputHelper output) => _out = output;
 
+        /// <summary>[d21-1b] The cases, in the row's order.</summary>
+        private static readonly string[] Cases = new[] { "size zero", "size NaN", "size huge", "size negative", "size tiny", "mass NaN", "mass negative", "mass huge", "mass tiny", "pose NaN", "pose huge", "yaw NaN", "material unknown", "temperature NaN", "temperature huge", "cylinder zero", "sphere zero", "static size NaN", "hinge axis zero", "hinge anchor NaN", "hinge axis NaN", "ambient NaN", "gravity NaN", "gravity huge", "liquid zero", "liquid NaN" };
+
         [Theory]
         [InlineData("size zero", false)]
         [InlineData("size NaN", true)]
@@ -90,6 +93,12 @@ namespace RobotTwin.CoreSim.Tests
             var sound = p.Scene.Bodies.Single(b => b.Id == good.Id);
             var nonFinite = p.Scene.Bodies.Where(b => !double.IsFinite(b.Position.X + b.Position.Y + b.Position.Z + b.Velocity.X + b.Velocity.Y + b.Velocity.Z)).Select(b => b.Id).ToList();
             _out.WriteLine($"{which}: the sound block at z {sound.Position.Z * 1000:F1} mm; listed: {string.Join(" | ", p.InputIssues)}");
+            bool onFloor = joined || which.StartsWith("gravity") || (sound.Position.Z >= 0.02 && sound.Position.Z <= 0.07);
+            ValidationRecord.Gather("mech.invalid", Array.IndexOf(Cases, which), Cases.Length, (NaN: nonFinite.Count, Floor: onFloor), r =>   // [d21-1b] all the cases
+                ValidationRecord.Cells("mech.invalid", ValidationRecord.Cell.Of("0 / 0 / bozulmaz", "0 / 0 / unaffected"),
+                    ValidationRecord.Text("0 / {0} / {1}", "0 / {0} / {1}", (r.Sum(x => x.NaN).ToString(), r.Sum(x => x.NaN).ToString()),
+                        r.All(x => x.Floor) ? ("aynı", "the same") : ("farklı", "different")),
+                    ValidationRecord.Cell.Of("—"), ValidationRecord.Cell.Of("—")));
             Assert.Empty(nonFinite);
             if (!joined && !which.StartsWith("gravity")) Assert.InRange(sound.Position.Z, 0.02, 0.07);   // it fell onto the floor as it would alone
             Assert.Equal(listed, p.InputIssues.Count > 0);

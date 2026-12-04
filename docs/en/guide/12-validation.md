@@ -94,8 +94,8 @@ Every feature stands in one of three states. **Validated:** compared with proble
 | <!--v:mech.vacuum-energy-->Mechanical energy of a body thrown in vacuum, 2 s | conserved | at most 0.087 % | — | 0.087 % | ±0.2 % |
 | <!--v:mech.passivity-->Energy gained in bounces (passivity) | 0 | 0 J | 0 J | ≈0 | 1 % of the start |
 | <!--v:mech.terminal-->Terminal velocity of a sphere falling in air | 8.5568 m/s | 8.5567 m/s | 0 m/s | ≈0 % | ±0.5 % |
-| Wind force on a box | 0.31607 N | 0.31557 N | −0.00050 N | −0.16 % | ±2 % |
-| Worlds with invalid values (a NaN or 1e308 size, mass or place; NaN angles, joint anchor and axis; NaN and 1e308 gravity; zero and negative sizes and masses), 26 cases, 0.3 s: errors / bodies moving as NaN / the sound block beside it falling | 0 / 0 / unaffected | 0 / 0 / the same | — | — | 0 / 0 / on the floor |
+| <!--v:mech.wind-box-->Wind force on a box | 0.31607 N | 0.31557 N | −0.00050 N | −0.16 % | ±2 % |
+| <!--v:mech.invalid-->Worlds with invalid values (a NaN or 1e308 size, mass or place; NaN angles, joint anchor and axis; NaN and 1e308 gravity; zero and negative sizes and masses), 26 cases, 0.3 s: errors / bodies moving as NaN / the sound block beside it falling | 0 / 0 / unaffected | 0 / 0 / the same | — | — | 0 / 0 / on the floor |
 
 ### Cable stretch and breaking
 

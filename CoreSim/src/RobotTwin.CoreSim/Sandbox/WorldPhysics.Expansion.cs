@@ -33,6 +33,10 @@ namespace RobotTwin.CoreSim.Sandbox
                 double alpha = n.Material.Alpha;
                 if (!(alpha > 0)) continue;
                 double scale = 1 + alpha * (n.T - _ambient);
+                // a temperature or a room that is not a number (or one past any material's melting) gives no size: the part
+                // keeps the one it had; growth stays within ±10 % (α·ΔT of any solid short of melting is a few per cent)
+                if (!double.IsFinite(scale)) continue;
+                scale = Math.Clamp(scale, 0.9, 1.1);
                 foreach (var b in n.Solids)
                 {
                     if (b.Shape is not { } shape || b.Pieces != null) continue;
@@ -91,7 +95,8 @@ namespace RobotTwin.CoreSim.Sandbox
                 var hm = hub?.Material ?? shaft.Material;
                 double ratio = (4 + 1.0) / (4 - 1.0);   // (D² + d²)/(D² − d²) with D = 2d
                 double p = interference / (d * ((ratio + hm.Nu) / hm.E + (1 - shaft.Material.Nu) / shaft.Material.E));
-                sj.FitFriction = bearing.Mu * p * Math.PI * d * d * d / 2;   // L = d
+                double friction = bearing.Mu * p * Math.PI * d * d * d / 2;   // L = d
+                sj.FitFriction = double.IsFinite(friction) ? friction : 0;
             }
         }
 

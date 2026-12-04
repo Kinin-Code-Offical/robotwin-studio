@@ -136,6 +136,7 @@ namespace RobotTwin.CoreSim.Tests
             double expected = 0.5 * rt.AirDensity * Aerodynamics.CdBox * 0.2 * 0.1 * 25;   // face 0.2 × 0.1 m normal to x
             double a0 = body.Velocity.X / 1e-3;
             _out.WriteLine($"F expected {expected:F5} N, measured {a0 * 0.02:F5} N");
+            ValidationRecord.Row("mech.wind-box", expected, a0 * 0.02, "N", 5);   // [d21-1b]
             Rel(expected, a0 * 0.02, 0.02, "wind force");
             Assert.True(Math.Abs(body.Velocity.Y) < 1e-9 && Math.Abs(body.Velocity.Z) < 1e-9);
             var ro = rt.Readout(box.Id)!.Value;
