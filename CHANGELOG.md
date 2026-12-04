@@ -192,6 +192,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **CI, ESP-IDF job:** the step that copies the chip's ROM image out of Espressif's container looked for it on the runner (its `$(…)` was expanded outside the container) and failed; it now runs inside it.
 - **A part with a NaN or a huge temperature, or a room whose temperature is not a number, no longer turns bodies into NaN:** the thermal growth of a part's shape skips a temperature that is not a number and stays within ±10 %, and a seized bearing's friction stays finite (DegenerateInputTests: three cases had failed since parts started growing with their temperature).
 - **A dry contact near a liquid is no longer wet:** a contact patch counted as wet when liquid lay anywhere within the patch's own size of its middle. A lid on a pot's rim was wet 65 mm over the water, and its squeeze film held it down. Now a patch is wet only where the liquid reaches one of its points.
 - **A campaign leaves a core free:** an experiment run side by side uses every core but one, and its thousand-run tests run alone, so a test server waiting for a thread (the ROS bridge stand-in on a two-core CI machine) is not starved.

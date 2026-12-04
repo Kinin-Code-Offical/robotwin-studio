@@ -158,7 +158,7 @@ jobs:
           dotnet-version: 10.0.x
 
       - name: Build the ESP-IDF project with idf.py (Espressif's image)
-        run: docker run --rm -v "$PWD/tools/espidf/hello:/project" -w /project espressif/idf:v5.5 bash -c "idf.py build && cd build && esptool.py --chip esp32 merge_bin -o flash_image.bin @flash_args && cp $(ls $IDF_TOOLS_PATH/tools/esp-rom-elfs/*/esp32_rev300_rom.elf | tail -1) . && ls -la *.elf *.bin"
+        run: docker run --rm -v "$PWD/tools/espidf/hello:/project" -w /project espressif/idf:v5.5 bash -c "idf.py build && cd build && esptool.py --chip esp32 merge_bin -o flash_image.bin @flash_args && cp \$(ls \$IDF_TOOLS_PATH/tools/esp-rom-elfs/*/esp32_rev300_rom.elf | tail -1) . && ls -la *.elf *.bin"
 
       - name: Build the core's tests
         run: dotnet build CoreSim/tests/RobotTwin.CoreSim.Tests/RobotTwin.CoreSim.Tests.csproj -c Release
