@@ -12,6 +12,8 @@ Büyük sürüme giden liste kapandı: aşağıdaki bölümlerde 230'u aşkın m
 
 **Büyük sürüm yayımlandı: [0.8.0 (Erken erişim)](https://github.com/Kinin-Code-Offical/robotwin-studio/releases/tag/v0.8.0), 30 Kasım 2026.**
 
+**Fizik derinliği ve doğrulama sürümü yayımlandı: [0.12.0 (Erken erişim)](https://github.com/Kinin-Code-Offical/robotwin-studio/releases/tag/v0.12.0), 4 Aralık 2026.** Aşamanın 127 maddesinin hepsi bitti; hiçbiri 0.13'e taşınmadı. Sınırlarıyla kapanan maddeler (Ahmed gövdesi render ağında sürüklemenin üç katı, duvar modeli yok; taşınımda yönün yok sayılması) doğrulama sayfasında yazılı. Üç oturum birlikte çalıştı: fizik, test ve özellikler, arayüz ve sürüm. Tam test turu temiz (CoreSim 2520 test, 38 atlanan; Studio 252 test), kullanıcı yolculukları temiz (66 proje, 846 adım).
+
 **Proje yapısı ve arayüz sürümü yayımlandı: [0.11.0 (Erken erişim)](https://github.com/Kinin-Code-Offical/robotwin-studio/releases/tag/v0.11.0), 2 Aralık 2026.** Aşamanın 18 maddesi bitti; bitmeyen 40 madde ne yapıldığı ve ne kaldığıyla 0.12'nin başına taşındı. Tam test turu temiz (CoreSim 2123 test, 38 atlanan; Studio 247 test), CI üç işte (Windows, Linux, Docker) yeşil.
 
 **AI ve başsız sürümü yayımlandı: [0.10.0 (Erken erişim)](https://github.com/Kinin-Code-Offical/robotwin-studio/releases/tag/v0.10.0), 1 Aralık 2026.** Fizik dışı maddelerin hepsi bitti ya da gerekçeleriyle 0.11'e taşındı; fizik maddelerini fizik oturumu kapattı. Tam test turu temiz (CoreSim 2049 test, 38 atlanan; Studio 235 test; Python 48 test, açık kıyaslamalar dahil), CI üç işte (Windows, Linux, Docker) yeşil.
