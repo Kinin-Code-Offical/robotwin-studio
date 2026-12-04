@@ -53,6 +53,10 @@ namespace RobotTwin.CoreSim.Tests
         {
             double e = Bounce(ball, floor, onBlock), table = Materials.Pair(ball, floor).Restitution;
             _out.WriteLine($"{ball} on {floor}{(onBlock ? " block" : " floor")}: e {e:F3} (the pair's {table:F3}), bounces to {e * e * 100:F0} % of its drop");
+            var order = new[] { "steel/steel", "rubber/wood", "rubber/concrete", "steel/concrete", "steel/wood" };
+            ValidationRecord.Gather("mech.restitution", Array.IndexOf(order, ball + "/" + floor), 5, e, r =>   // [d21-1b] the five pairs in the row's order
+                ValidationRecord.Cells("mech.restitution", ValidationRecord.Cell.Of("0,9–0,95; 0,70–0,85; 0,70–0,85; 0,60; 0,45–0,62", "0.9–0.95; 0.70–0.85; 0.70–0.85; 0.60; 0.45–0.62"),
+                    ValidationRecord.Nums("0.000", "", "; ", r), ValidationRecord.Cell.Of("—"), ValidationRecord.Cell.Of("—")));
             Assert.InRange(e, lo, hi);
             Assert.InRange(e, table - 0.02, table + 0.01);   // the solver gives back what the pair says
         }

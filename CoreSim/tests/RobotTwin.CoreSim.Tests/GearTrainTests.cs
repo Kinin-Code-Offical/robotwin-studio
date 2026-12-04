@@ -85,6 +85,11 @@ namespace RobotTwin.CoreSim.Tests
             double worstMesh = meshes.Max(m => Math.Abs(m.Ratio * m.A.Speed - m.B.Speed) / Math.Max(1e-9, Math.Abs(m.B.Speed)));
             _out.WriteLine($"{count} gears: product of ratios {product}, last/first speed {ratio:F5}; speed swing {swing * 100:F3} %, the teeth slip {slip * 100:F4} % of the turn; worst mesh off its ratio {worstMesh * 100:F4} %");
             _out.WriteLine($"motor torque {torque * 1000:F3} mN·m: ideal {ideal * 1000:F3}, through {count - 1} meshes at {eta} {expected * 1000:F3} ({torque / expected:F4} × that); {ms:F3} ms a step");
+            if (count == 100)   // [d21-1b]
+                ValidationRecord.Cells("mech.gear-train", ValidationRecord.Cell.Of("1; 1; 0"),
+                    ValidationRecord.Text("{0}; {1}; turunun %{2}'i", "{0}; {1}; {2} % of its turn", ValidationRecord.Num(ratio / product, "0.0000"), ValidationRecord.Num(torque / expected, "0.0000"),
+                        ValidationRecord.Num(slip * 100, "0.00")),
+                    ValidationRecord.Cell.Of("—"), ValidationRecord.Cell.Of("≈0; ≈0"));
             Assert.InRange(ratio / product, 0.9999, 1.0001);
             Assert.True(swing < 1e-3, "the train runs steady");
             Assert.True(slip < 5e-3, "the teeth do not slip");

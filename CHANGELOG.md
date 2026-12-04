@@ -126,6 +126,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Validation page:** fifteen more mechanics rows from the tests (d21-1b): the 1 / 10 / 100 g rows (slide, stopping distance, stack, pendulum, ruler), the restitution table, contact heat, the stack's and the ramp's heat, the pivoted wheel and the burnout, the wet glass ramp, stick-slip, the hundred identical runs and the 100-gear train; stale numbers corrected (the wet slide 68.32 mm, the stack drift 0.000 mm).
 - **Validation page:** eight more mechanics rows from the tests (d21-1b): the unbalanced rotor (swing, work against the damper, the offset and the tilted disc), the free box about its major axis, the hinged pair in space, the double pendulum and the boxes at rest for two minutes.
 - **Validation page:** twelve more mechanics rows from the tests (d21-1b): the gyrostat (nutation, its bounds, what it keeps, precession, the drone, the motor on a free frame), Hertz impacts, material damping, the box dropped flat, the hinged chain at rest and swinging, the parallelogram; a row made of a test's several runs is gathered from all of them.
 - **Validation page:** fifteen more mechanics rows come from the tests (d21-1b): the pendulum template, the weld rows, the wire's action and reaction, the head-on and off-centre collisions, the Dzhanibekov box, energy in vacuum and in bounces, terminal velocity and the incline; the runs corrected stale numbers (incline 2.356 m/s², the welded group −0.14 %, the Dzhanibekov box and the bounces now ≈0).

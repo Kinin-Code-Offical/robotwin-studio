@@ -74,6 +74,18 @@ namespace RobotTwin.CoreSim.Tests
             double tilt = cubes.Max(c => Math.Acos(Math.Min(1, c.Orientation.Rotate(Vec3.UnitZ).Z))) * 180 / Math.PI;
 
             _out.WriteLine($"{k} g: slide a {slide:F4} × theory, stop {stop:F4} × theory; stack drift {drift * 1000:F3} mm, sink {sink * 1000:F3} mm, tilt {tilt:F3}°, speed {still * 1000:F3} mm/s");
+            ValidationRecord.Gather("scale.contacts", k, 3, (Slide: slide, Stop: stop, Drift: drift, Sink: sink), r =>   // [d21-1b] 1, 10, 100 g
+            {
+                double Worst(Func<(double Slide, double Stop, double Drift, double Sink), double> f) => r.Select(f).OrderByDescending(x => Math.Abs(x - 1)).First();
+                ValidationRecord.Cells("scale.slide", ValidationRecord.Cell.Of("1"), ValidationRecord.Nums("0.0000", "", " / ", r.Select(x => x.Slide).ToArray()), ValidationRecord.Cell.Of("—"),
+                    ValidationRecord.Text("en çok {0} %", "at most {0} %", ValidationRecord.Num((Worst(x => x.Slide) - 1) * 100, "+0.00")));
+                ValidationRecord.Cells("scale.stop", ValidationRecord.Cell.Of("1"), ValidationRecord.Nums("0.0000", "", " / ", r.Select(x => x.Stop).ToArray()), ValidationRecord.Cell.Of("—"),
+                    ValidationRecord.Text("en çok {0} %", "at most {0} %", ValidationRecord.Num((Worst(x => x.Stop) - 1) * 100, "+0.00")));
+                ValidationRecord.Cells("scale.stack", ValidationRecord.Cell.Of("0"),
+                    ValidationRecord.Text("{0} mm; {1} mm", "{0} mm; {1} mm", (string.Join(" / ", r.Select(x => ValidationRecord.Num(x.Drift * 1000, "0.000").Tr)), string.Join(" / ", r.Select(x => ValidationRecord.Num(x.Drift * 1000, "0.000").En))),
+                        (string.Join(" / ", r.Select(x => ValidationRecord.Num(x.Sink * 1000, "0.000").Tr)), string.Join(" / ", r.Select(x => ValidationRecord.Num(x.Sink * 1000, "0.000").En)))),
+                    ValidationRecord.Cell.Of("—"), ValidationRecord.Cell.Of("—"));
+            });
             Assert.InRange(slide, 0.98, 1.02);
             Assert.InRange(stop, 0.98, 1.02);
             Assert.True(drift < 1e-3 && tilt < 0.5 && still < 1e-2, "the stack stands still");
@@ -114,6 +126,15 @@ namespace RobotTwin.CoreSim.Tests
             });
             double measured = (last - first) / (crossings - 1);
             _out.WriteLine($"{k} g: period {measured * 1000:F3} ms (theory {period * 1000:F3}, {(measured / period - 1) * 100:+0.00;-0.00} %), step {dt * 1000:F3} ms; the hinge opens at most {gap * 1e6:F1} µm");
+            ValidationRecord.Gather("scale.pendulum", k, 3, (T: period, M: measured, Gap: gap), r =>   // [d21-1b] 1, 10, 100 g
+            {
+                (string, string) Join(Func<(double T, double M, double Gap), (string Tr, string En)> f) => (string.Join(" / ", r.Select(x => f(x).Tr)), string.Join(" / ", r.Select(x => f(x).En)));
+                string F(double ms) => ms >= 100 ? "0.00" : "0.000";
+                double worst = r.Select(x => x.M / x.T - 1).OrderByDescending(Math.Abs).First();
+                ValidationRecord.Cells("scale.pendulum", ValidationRecord.Text("{0} ms; 0", "{0} ms; 0", Join(x => ValidationRecord.Num(x.T * 1000, F(x.T * 1000)))),
+                    ValidationRecord.Text("{0} ms; {1} µm", "{0} ms; {1} µm", Join(x => ValidationRecord.Num(x.M * 1000, F(x.T * 1000))), Join(x => ValidationRecord.Num(x.Gap * 1e6, "0.0"))),
+                    ValidationRecord.Cell.Of("—"), ValidationRecord.Text("en çok {0} %", "at most {0} %", ValidationRecord.Num(worst * 100, "+0.00")));
+            });
             Assert.InRange(measured / period, 0.99, 1.01);
             Assert.True(gap < 6e-6, $"the hinge opens {gap * 1e6:F1} µm");   // g/ω² as at 1 g
         }
@@ -140,6 +161,15 @@ namespace RobotTwin.CoreSim.Tests
             double q = mass / L * k * G, moment = q * L * L / 2, stress = 6 * moment / (B * H * H);
             double sag = q * Math.Pow(L, 4) / (8 * steel.E * B * H * H * H / 12);
             _out.WriteLine($"{k} g: root σ {st.BendingStress / 1e6:F2} MPa (theory {stress / 1e6:F2}), tip {st.TipDeflection * 1000:F3} mm (theory {sag * 1000:F3}, {sag / L * 100:F1} % of its length), SF {st.SafetyFactor:F2}");
+            ValidationRecord.Gather("scale.ruler", k, 2, (S: stress, Sg: st.BendingStress, D: sag, Dg: st.TipDeflection), r =>   // [d21-1b] 1, 10 g
+                ValidationRecord.Cells("scale.ruler",
+                    ValidationRecord.Text("{0} / {1} MPa; {2} / {3} mm", "{0} / {1} MPa; {2} / {3} mm", ValidationRecord.Num(r[0].S / 1e6, "0.00"), ValidationRecord.Num(r[1].S / 1e6, "0.00"),
+                        ValidationRecord.Num(r[0].D * 1000, "0.000"), ValidationRecord.Num(r[1].D * 1000, "0.000")),
+                    ValidationRecord.Text("{0} / {1} MPa; {2} / {3} mm", "{0} / {1} MPa; {2} / {3} mm", ValidationRecord.Num(r[0].Sg / 1e6, "0.00"), ValidationRecord.Num(r[1].Sg / 1e6, "0.00"),
+                        ValidationRecord.Num(r[0].Dg * 1000, "0.000"), ValidationRecord.Num(r[1].Dg * 1000, "0.000")),
+                    ValidationRecord.Cell.Of("—"),
+                    ValidationRecord.Text("{0} %; {1} %", "{0} %; {1} %", ValidationRecord.Num((r.Select(x => x.Sg / x.S - 1).OrderByDescending(Math.Abs).First()) * 100, "+0.0"),
+                        ValidationRecord.Num((r.Select(x => x.Dg / x.D - 1).OrderByDescending(Math.Abs).First()) * 100, "+0.0"))));
             Assert.InRange(st.BendingStress / stress, 0.97, 1.03);
             Assert.InRange(st.TipDeflection / sag, 0.97, 1.03);
             Assert.False(st.Plastic);

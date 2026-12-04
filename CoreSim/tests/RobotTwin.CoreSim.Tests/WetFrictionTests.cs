@@ -48,6 +48,11 @@ namespace RobotTwin.CoreSim.Tests
             for (int i = 0; i < 2000; i++) s.Step(1e-3);   // braking at g·(μk·cos θ − sin θ), 0.33 m/s²
             double speed = block.Velocity.Length;
             _out.WriteLine($"dry: crept {drySlip * 1000:F3} mm in 0.3 s; wet (μk {muWet:F3}): slid {slid * 1000:F2} mm in 0.3 s against {theory * 1000:F2} mm; dried: {speed * 1000:F3} mm/s after 2 s, {Along() * 1000:F0} mm down");
+            ValidationRecord.Cells("mech.wet-glass", ValidationRecord.Text("0; {0} mm; 0", "0; {0} mm; 0", ValidationRecord.Num(theory * 1000, "0.00")),   // [d21-1b]
+                ValidationRecord.Text("{0} mm; {1} mm; {2} mm/s", "{0} mm; {1} mm; {2} mm/s", ValidationRecord.Num(drySlip * 1000, "0.000"), ValidationRecord.Num(slid * 1000, "0.00"), ValidationRecord.Num(speed * 1000, "0.000")),
+                new ValidationRecord.Cell((slid - theory) * 1000, "+0.00", "mm"),
+                ValidationRecord.Text("{0} (5 mm/s yapışma hızının altındaki ilk 8 ms'si ıslak statik sürtünmede)", "{0} (its first 8 ms under the 5 mm/s stick speed, at the wet static friction)",
+                    ValidationRecord.Pct((slid / theory - 1) * 100, "+0.0")));
             Assert.True(drySlip < 1e-3, "dry, it holds on the slope");
             // its first 8 ms under the 5 mm/s stick speed go at the wet static friction (0.29): 2 mm short of the kinetic's
             Assert.InRange(slid, 0.96 * theory, 1.0 * theory);

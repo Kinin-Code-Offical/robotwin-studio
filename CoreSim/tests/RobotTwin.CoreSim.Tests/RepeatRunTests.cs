@@ -126,6 +126,9 @@ namespace RobotTwin.CoreSim.Tests
             _out.WriteLine($"100 runs of 0.16 s ({w.Objects.Count} objects, {first.Particles} water particles, {first.CablePoints} cable points) in {watch.Elapsed.TotalSeconds:F1} s ({BuildSeconds:F1} s building them, the water settled) on {Environment.ProcessorCount} cores; state {first.Hash:x16}; runs apart: {(odd.Count == 0 ? "none" : string.Join(", ", odd))}");
             Assert.True(first.SideBySide || WorkTeam.Shared.Workers == 0, "the islands and the contact tests ran side by side");
             Assert.True(first.Particles > 200 && first.CablePoints > 6 * 4);
+            ValidationRecord.Cells("mech.repeat", ValidationRecord.Cell.Of("hepsi aynı", "all alike"),   // [d21-1b]
+                odd.Count == 0 ? ValidationRecord.Cell.Of("100'ü bit bit aynı", "all 100 alike, bit for bit") : ValidationRecord.Text("{0} koşu farklı", "{0} runs apart", (odd.Count.ToString(), odd.Count.ToString())),
+                ValidationRecord.Cell.Of(odd.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)), ValidationRecord.Cell.Of("—"));
             Assert.Empty(odd);
         }
     }

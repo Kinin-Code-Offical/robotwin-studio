@@ -22,6 +22,15 @@ namespace RobotTwin.CoreSim.Tests
         private static PhysicsScene Scene(string floor) =>
             new PhysicsScene { GroundMaterial = floor, AirDensity = 0, ContactHeatShare = (a, b) => 1.0 };
 
+        /// <summary>[d21-1b] The contact-heat row: four tests, one part each (theory, simulation, relative error), joined by "; ".</summary>
+        private static void Heat(int part, ValidationRecord.Cell theory, ValidationRecord.Cell sim, ValidationRecord.Cell rel) =>
+            ValidationRecord.Gather("mech.contact-heat", part, 4, (theory, sim, rel), r =>
+            {
+                ValidationRecord.Cell Join(Func<(ValidationRecord.Cell T, ValidationRecord.Cell S, ValidationRecord.Cell R), ValidationRecord.Cell> f) =>
+                    ValidationRecord.Cell.Of(string.Join("; ", r.Select(x => f(x).Text)), string.Join("; ", r.Select(x => f(x).English ?? f(x).Text)));
+                ValidationRecord.Cells("mech.contact-heat", Join(x => x.T), Join(x => x.S), ValidationRecord.Cell.Of("—"), Join(x => x.R));
+            });
+
         [Fact]
         public void ABoxSlidingToAStopTurnsItsMotionIntoHeat()
         {
@@ -33,6 +42,8 @@ namespace RobotTwin.CoreSim.Tests
             for (int i = 0; i < 4000; i++) s.Step(5e-4);
             double heat = s.ContactHeatTotal - before, ke = 0.5 * 1.0 * 9;
             _out.WriteLine($"slid {b.Position.X:F3} m and stopped ({b.Velocity.Length:E1} m/s): heat {heat:F4} J for ½mv² {ke:F4} J");
+            Heat(0, ValidationRecord.Text("{0} J", "{0} J", ValidationRecord.Num(ke, "0.0000")), ValidationRecord.Text("{0} J", "{0} J", ValidationRecord.Num(heat, "0.0000")),
+                ValidationRecord.Text("{0} %", "{0} %", ValidationRecord.Num((heat / ke - 1) * 100, "+0.00")));   // [d21-1b]
             Assert.True(b.Velocity.Length < 1e-3);
             Assert.InRange(heat, 0.98 * ke, 1.02 * ke);
         }
@@ -57,6 +68,8 @@ namespace RobotTwin.CoreSim.Tests
 
             double e = Materials.Pair("steel", "concrete").Restitution, expected = 0.5 * 0.033 * impact * impact * (1 - e * e);
             _out.WriteLine($"steel ball on concrete at {impact:F3} m/s (e {e:F3}): heat {heat * 1000:F3} mJ for ½mv²(1 − e²) {expected * 1000:F3} mJ");
+            Heat(1, ValidationRecord.Text("{0} mJ", "{0} mJ", ValidationRecord.Num(expected * 1000, "0.000")), ValidationRecord.Text("{0} mJ", "{0} mJ", ValidationRecord.Num(heat * 1000, "0.000")),
+                ValidationRecord.Text("{0} %", "{0} %", ValidationRecord.Num((heat / expected - 1) * 100, "+0.00")));   // [d21-1b]
             Assert.InRange(heat, 0.97 * expected, 1.03 * expected);
         }
 
@@ -82,6 +95,9 @@ namespace RobotTwin.CoreSim.Tests
             double heat = s.ContactHeatTotal - heat0;
             _out.WriteLine($"slid {(z0 - block.Position.Z) / Math.Sin(th):F3} m down 30°, 1.000 → {v1:F3} m/s: energy lost {lost:F4} J, heat {heat:F4} J");
             Assert.InRange(v1, 1.0, 1.2);
+            ValidationRecord.Cells("mech.ramp-heat", ValidationRecord.Cell.Of("eşit", "equal"),   // [d21-1b]
+                ValidationRecord.Text("{0} / {1} J", "{0} / {1} J", ValidationRecord.Num(lost, "0.0000"), ValidationRecord.Num(heat, "0.0000")),
+                new ValidationRecord.Cell(heat - lost, "+0.0000", "J"), new ValidationRecord.Cell((heat / lost - 1) * 100, "+0", "", percentFirst: true));
             Assert.InRange(heat, 0.98 * lost, 1.02 * lost);
         }
 
@@ -92,6 +108,7 @@ namespace RobotTwin.CoreSim.Tests
             s.AddBody(SceneBody.Box("box", new Vec3(0.1, 0.1, 0.1), 0.5, new Vec3(0, 0, 0.05), "abs"));
             for (int i = 0; i < 4000; i++) s.Step(5e-4);
             _out.WriteLine($"a box resting 2 s: {s.ContactHeatTotal:E2} J");
+            Heat(2, ValidationRecord.Cell.Of("0"), ValidationRecord.Text("{0} J", "{0} J", ValidationRecord.Sci(s.ContactHeatTotal)), ValidationRecord.Cell.Of("—"));   // [d21-1b]
             Assert.True(s.ContactHeatTotal < 1e-6);
         }
 
@@ -114,6 +131,8 @@ namespace RobotTwin.CoreSim.Tests
             double ea = Math.Sqrt(167 * 2700 * 896.0), share = ea / (ea + 1680), expected = share * heat / (0.2 * 896);
             _out.WriteLine($"0.2 kg aluminium block from 5 m/s on concrete: heat {heat:F3} J (½mv² 2.5 J), its share {share:P1}: +{rise * 1000:F2} mK on the mean for {expected * 1000:F2} mK, its rubbing face +{hottest * 1000:F2} mK");
             Assert.InRange(heat, 2.4, 2.55);
+            Heat(3, ValidationRecord.Text("{0} mK", "{0} mK", ValidationRecord.Num(expected * 1000, "0.00")), ValidationRecord.Text("{0} mK", "{0} mK", ValidationRecord.Num(rise * 1000, "0.00")),
+                ValidationRecord.Text("{0} %", "{0} %", ValidationRecord.Num((rise / expected - 1) * 100, "+0.0")));   // [d21-1b]
             Assert.InRange(rise, 0.95 * expected, 1.02 * expected);
         }
 
@@ -144,6 +163,10 @@ namespace RobotTwin.CoreSim.Tests
             double lost = e0 - Energy(), heat = s.ContactHeatTotal;
             _out.WriteLine($"{boxes} boxes: lost {lost * 1e3:F2} mJ, heat {heat * 1e3:F2} mJ, unbooked {(lost - heat) / lost * 100:F2} %");
             Assert.InRange(lost, 0.99 * boxes * 9.81 * 0.025, 1.01 * boxes * 9.81 * 0.025);   // all of its fall: it comes to rest
+            ValidationRecord.Gather("mech.stack-heat", boxes, 3, heat / lost, r =>   // [d21-1b] 1, 2, 10 boxes
+                ValidationRecord.Cells("mech.stack-heat", ValidationRecord.Cell.Of("1"), ValidationRecord.Nums("0.000", "", " / ", r), ValidationRecord.Cell.Of("—"),
+                    ValidationRecord.Cell.Of(string.Join(" / ", r.Select(x => ValidationRecord.Pct((x - 1) * 100, "+0.00").Tr)) + " (sekmelerindeki serbest uçuşta tümlevin kendisi)",
+                        string.Join(" / ", r.Select(x => ValidationRecord.Num((x - 1) * 100, "+0.00").En)) + " % (the integrator's free flight in its bounces)")));
             Assert.True(Math.Abs(lost - heat) < unbookedShare * lost, $"{(lost - heat) / lost * 100:F2} % unbooked");
         }
     }

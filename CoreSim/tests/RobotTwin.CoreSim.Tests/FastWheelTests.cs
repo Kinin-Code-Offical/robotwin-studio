@@ -47,6 +47,13 @@ namespace RobotTwin.CoreSim.Tests
             }
 
             _out.WriteLine($"{substep * 1e3} ms: turned {turned:F3} rad round the pivot in 1 s (m·g·r/(I·ω) {rate:F3} rad/s); dipped {-lowest * 1000:F1} mm");
+            ValidationRecord.Gather("mech.wheel-precession", substep, 2, (Turned: Math.Abs(turned), Rate: rate, Dip: -lowest), r =>   // [d21-1b] 0.1, then 0.5 ms (by substep)
+                ValidationRecord.Cells("mech.wheel-precession",
+                    ValidationRecord.Text("{0} rad/s; ~5 mm (2·τ·I/L²)", "{0} rad/s; ~5 mm (2·τ·I/L²)", ValidationRecord.Num(rate, "0.000")),
+                    ValidationRecord.Text("{0} / {1} rad/s; {2} / {3} mm", "{0} / {1} rad/s; {2} / {3} mm", ValidationRecord.Num(r[0].Turned, "0.000"), ValidationRecord.Num(r[1].Turned, "0.000"),
+                        ValidationRecord.Num(r[0].Dip * 1000, "0.0"), ValidationRecord.Num(r[1].Dip * 1000, "0.0")),
+                    ValidationRecord.Text("{0} / {1} rad/s", "{0} / {1} rad/s", ValidationRecord.Num(r[0].Turned - rate, "+0.000"), ValidationRecord.Num(r[1].Turned - rate, "+0.000")),
+                    ValidationRecord.Text("{0} / {1}", "{0} / {1}", ValidationRecord.Pct((r[0].Turned / rate - 1) * 100, "+0.0"), ValidationRecord.Pct((r[1].Turned / rate - 1) * 100, "+0.0"))));
             Assert.InRange(Math.Abs(turned), 0.95 * rate, 1.05 * rate);
             Assert.True(lowest > -0.01, "it does not fall: it dips a little and turns");
         }
@@ -78,6 +85,8 @@ namespace RobotTwin.CoreSim.Tests
             double heat = s.ContactHeatTotal - heat0;
             _out.WriteLine($"burnout 0.2 s: the motor gave {work:F3} J, the wheel spins at {wheel.AngularVelocity.Length:F0} rad/s holding {gained:F3} J more; the tread's slip heat {heat:F3} J");
             Assert.True(wheel.AngularVelocity.Length * R > 1, "it spins on the spot, its tread sliding");
+            ValidationRecord.Cells("mech.wheel-burnout", new ValidationRecord.Cell(work - gained, "0.000", "J"), new ValidationRecord.Cell(heat, "0.000", "J"),   // [d21-1b]
+                new ValidationRecord.Cell(heat - (work - gained), "+0.000", "J"), new ValidationRecord.Cell((heat / (work - gained) - 1) * 100, "+0", "", percentFirst: true));
             Assert.InRange(heat, 0.97 * (work - gained), 1.03 * (work - gained));
         }
 

@@ -51,6 +51,12 @@ namespace RobotTwin.CoreSim.Tests
 
             double fs = pair.StaticFriction * G, drop = 2 * (pair.StaticFriction - pair.KineticFriction) * G;
             foreach (var sl in slips) _out.WriteLine($"broke at {sl.Break:F3} N (μs·m·g {fs:F3}), the spring fell {sl.Break - sl.Stop:F3} N (2(μs − μk)·m·g {drop:F3})");
+            if (slips.Count >= 2)   // [d21-1b] the first cycle's numbers (every cycle alike, checked below)
+                ValidationRecord.Cells("mech.stick-slip", ValidationRecord.Text("{0} N; {1} N", "{0} N; {1} N", ValidationRecord.Num(fs, "0.000"), ValidationRecord.Num(drop, "0.000")),
+                    ValidationRecord.Text("{0} N; {1} N, {2} döngüde de", "{0} N; {1} N, all {2} cycles", ValidationRecord.Num(slips[0].Break, "0.000"), ValidationRecord.Num(slips[0].Break - slips[0].Stop, "0.000"),
+                        (slips.Count.ToString(System.Globalization.CultureInfo.InvariantCulture), slips.Count.ToString(System.Globalization.CultureInfo.InvariantCulture))),
+                    ValidationRecord.Text("{0} N; {1} N", "{0} N; {1} N", ValidationRecord.Num(slips[0].Break - fs, "+0.000"), ValidationRecord.Num(slips[0].Break - slips[0].Stop - drop, "+0.000")),
+                    ValidationRecord.Text("{0}; {1}", "{0}; {1}", ValidationRecord.Pct((slips[0].Break / fs - 1) * 100, "+0.0"), ValidationRecord.Pct(((slips[0].Break - slips[0].Stop) / drop - 1) * 100, "+0.0")));
             Assert.True(slips.Count >= 2, "it sticks and slips over and over");
             foreach (var sl in slips)
             {
