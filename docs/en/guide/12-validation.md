@@ -148,15 +148,15 @@ Tests: `CableStretchTests`. 22 AWG wire: 0.3255 mm² of copper, E·A 38.1 kN, yi
 | <!--v:flex.arc-forward-->The same strip's tip leaning forward | 2.910 mm | 2.933 mm | +0.022 mm | +0.8 % | ±5 % |
 | <!--v:flex.panel-->A quarter-cylinder panel 200 mm wide, the same load: its free edge's move (a wide plate's D·b; the strip's E·I 3.843 mm) | 3.520 mm | 3.524 mm | +0.004 mm | +0.1 % | −10 % of D·b … +10 % of E·I |
 | <!--v:flex.bimetal-->A 100 × 10 × 1 mm bimetal strip (half Invar, half brass) clamped at one end, +49.7 K: its tip's curl (Timoshenko) | 6.933 mm | 6.937 mm | +0.003 mm | +0.05 % | ±3 % |
-| An 80 × 20 × 2 mm PP strip with a 0.4 × 1.5 mm living hinge across its middle, one half held: the band's bend under the other half's weight (M/k, k = E·w·t³/(12·L)) | 2.713 mrad | 2.720 mrad | +0.007 mrad | +0.3 % | ±2 % |
-| The same band folded to 90°: the moment it carries (the elastic-plastic section's σy·w·t²/4·(1 − (κy/κ)²/3)) | 26.302 mN·m | 26.293 mN·m | −0.009 mN·m | −0.03 % | ±1 % |
-| The same band let go slowly: where it rests (θ − M/k) | 75.58° | 75.56° | −0.02° | — | ±0.5° |
-| A PLA band the same size: the angle it tears at (its outer layer at the elongation at break: 2·L·ε/t) | 25.78° | 25.81° | +0.03° | — | 0 … +0.5° |
-| An ABS band the same size folded to 60° and back: the folds it cracks after (strain–life at its deepest fold) | 4.28 | 4.5 | +0.22 | — | ±0.75 |
-| A box with its lid open flat as one model (a band 40 mm wide, 1.5 mm across, 0.4 mm thick; its faces a region): the thickness × length × width measured from the band's faces | 0.4 × 1.5 × 40 mm | 0.39999932 × 1.5 × 40 mm (a world keeps its model in float32) | 0.7 nm | — | 10 nm |
-| The same model: the lid's share of the mass (the closed pieces' volumes, 1 600 / 17 600 mm³) | 1/11 = 0.09091 | 0.09091 | 0 | — | ±0.1 % |
-| The same model, the box held, a polypropylene band: the band's bend under the lid's weight (M/k) | 8.981 mrad | 8.976 mrad | −0.005 mrad | −0.06 % | ±2 % |
-| A region that does not split the part (the box's top face) | reported, rigid | reported, one body | — | — | the same |
+| <!--v:hinge.sag-->An 80 × 20 × 2 mm PP strip with a 0.4 × 1.5 mm living hinge across its middle, one half held: the band's bend under the other half's weight (M/k, k = E·w·t³/(12·L)) | 2.713 mrad | 2.720 mrad | +0.007 mrad | +0.3 % | ±2 % |
+| <!--v:hinge.plastic-->The same band folded to 90°: the moment it carries (the elastic-plastic section's σy·w·t²/4·(1 − (κy/κ)²/3)) | 26.302 mN·m | 26.293 mN·m | −0.010 mN·m | −0.04 % | ±1 % |
+| <!--v:hinge.set-->The same band let go slowly: where it rests (θ − M/k) | 75.58° | 75.56° | −0.01° | — | ±0.5° |
+| <!--v:hinge.tear-->A PLA band the same size: the angle it tears at (its outer layer at the elongation at break: 2·L·ε/t) | 25.78° | 25.81° | +0.03° | — | 0 … +0.5° |
+| <!--v:hinge.fatigue-->An ABS band the same size folded to 60° and back: the folds it cracks after (strain–life at its deepest fold) | 4.28 | 4.5 | +0.22 | — | ±0.75 |
+| <!--v:region.band-->A box with its lid open flat as one model (a band 40 mm wide, 1.5 mm across, 0.4 mm thick; its faces a region): the thickness × length × width measured from the band's faces | 0.4 × 1.5 × 40 mm | 0.39999932 × 1.50000118 × 39.99999911 mm (a world keeps its model in float32) | 1.2 nm | — | 10 nm |
+| <!--v:region.share-->The same model: the lid's share of the mass (the closed pieces' volumes, 1 600 / 17 600 mm³) | 1/11 = 0.09091 | 0.09091 | 0 | — | ±0.1 % |
+| <!--v:region.sag-->The same model, the box held, a polypropylene band: the band's bend under the lid's weight (M/k) | 8.981 mrad | 8.976 mrad | −0.006 mrad | −0.06 % | ±2 % |
+| <!--v:region.rigid-->A region that does not split the part (the box's top face) | reported, rigid | reported, one body | — | — | the same |
 
 **Tests:** `FlexBodyTests`, `FlexPlateTests`, `FlexRodTests`, `TubeShellTests`, `FlexThermalTests`, `CurvedFlexTests`, `LivingHingeTests`, `MeshRegionTests`, `SharedPhysicsTests` (a flexible body is one part to the rest of the world: heat, constant push, triggers, stiffness with temperature, energy in contact). The plate with its default 6 cells; the twisting mode approaches Leissa's as the cells shrink (6 → 10 cells: −3.8 % → −1.9 %).
 
@@ -166,10 +166,10 @@ The same motion, run again with the solver's step halved each time, must approac
 
 | Measurement | 4 ms | 2 ms | 1 ms | 0.5 ms (the app) | 0.25 ms |
 | --- | --- | --- | --- | --- | --- |
-| Thrown body, position error after 1 s | 19.6 mm | 9.8 mm | 4.9 mm | 2.45 mm | 1.23 mm |
-| Hinged pendulum's period, relative error | 3.0·10⁻⁵ | 7.4·10⁻⁶ | 1.8·10⁻⁶ | 2.2·10⁻⁷ | 1.6·10⁻⁷ |
-| Box dropped to rest, height of its centre (theory 30 mm) | 29.936 mm | 29.984 mm | 29.996 mm | 29.999 mm | 29.999 mm |
-| Swinging chain of five links, largest joint separation in 10 s | 0.54 mm | — | — | 0.048 mm | — |
+| <!--v:step.projectile-->Thrown body, position error after 1 s | 19.62 mm | 9.81 mm | 4.90 mm | 2.45 mm | 1.23 mm |
+| <!--v:step.pendulum-->Hinged pendulum's period, relative error | 3.2·10⁻⁵ | 7.9·10⁻⁶ | 1.8·10⁻⁶ | 2.9·10⁻⁷ | 1.0·10⁻⁷ |
+| <!--v:step.box-->Box dropped to rest, height of its centre (theory 30 mm) | 29.936 mm | 29.984 mm | 29.996 mm | 29.999 mm | 29.999 mm |
+| <!--v:step.chain-->Swinging chain of five links, largest joint separation in 10 s | 0.06 mm | — | — | 0.004 mm | — |
 
 The thrown body's error halves exactly with each halving: semi-implicit (symplectic) Euler is first order, and the error is what a·T·h/2 gives. The pendulum's period converges at nearly second order; the 1.6·10⁻⁷ at 0.25 ms is the truncation of the analytic formula it is compared with (the θ⁴ term of the large-amplitude correction). A contact acts like a stiff, heavily damped spring: under its weight the box overlaps the ground by at most 64 µm (at the coarsest step, where the spring softens with the step), and neither sinks nor floats. For small fast bodies the solver shortens the step by itself so as not to miss a collision (continuous collision detection); the thrown body is 40 cm across to stay out of that.
 
@@ -183,11 +183,11 @@ Slow creep and drift only show over time: an impulse solver that loses a little 
 | <!--v:rest.creep-25-fine--><!--v:rest.creep-25-coarse-->On 25° (the limit is 26.6°) | 0 | 0.000 mm | 0.015 mm |
 | <!--v:rest.slide-theory--><!--v:rest.slide-fine--><!--v:rest.slide-coarse-->Sliding acceleration on 30° | 2.356 m/s² | 2.357 m/s² | 2.361 m/s² |
 | <!--v:rest.stack-fine--><!--v:rest.stack-coarse-->Top of a twenty-block stack, 20 s (ten blocks at 2 ms) | 0 | 0.037 mm | 0.063 mm |
-| A light block under one 100 times heavier, pressed in by | 0 | 0.16 mm | — |
-| A 120-block pyramid fifteen wide, each row on the gaps of the one under it: its top's drift in 5 s / the most a block sank | 0 / 0 | 0.000 / 0.000 mm | — |
-| A crank-rocker four-bar (ground 200, crank 50, coupler 200, rocker 150 mm) turned 60 times in a minute: the rocker's swing | 41.810° | 41.813° | — |
-| … its hinges' opening: the most in the first / the last 10 s, at the end | 0 | 0.49 / 0.11 / 0.005 mm | — |
-| Ten gears (20 and 40 teeth) turned for a minute under a load: the last one's angle off the ratio's, the most in the first / the last 10 s | 0 | 19.0 / 7.9 mrad | — |
+| <!--v:rest.heavy-on-light-->A light block under one 100 times heavier, pressed in by | 0 | 0.11 mm | — |
+| <!--v:rest.pyramid-->A 120-block pyramid fifteen wide, each row on the gaps of the one under it: its top's drift in 5 s / the most a block sank | 0 / 0 | 0.000 / 0.000 mm | — |
+| <!--v:rest.fourbar-swing-->A crank-rocker four-bar (ground 200, crank 50, coupler 200, rocker 150 mm) turned 60 times in a minute: the rocker's swing | 41.810° | 41.811° | — |
+| <!--v:rest.fourbar-hinges-->… its hinges' opening: the most in the first / the last 10 s, at the end | 0 | 0.49 / 0.11 / 0.005 mm | — |
+| <!--v:rest.gears-minute-->Ten gears (20 and 40 teeth) turned for a minute under a load: the last one's angle off the ratio's, the most in the first / the last 10 s | 0 | 19.0 / 7.9 mrad | — |
 
 Every other block of the stack is 2 mm off centre, so no interface is symmetric. Whether a contact sticks or slides is decided from the motion at the start of the step: the velocity the step's own forces add (gravity along a slope, a push) is what static friction is there to cancel. The limits of taller stacks and coarser steps are in the validity range of the [Mechanics](../physics/02-mechanics.md) chapter.
 

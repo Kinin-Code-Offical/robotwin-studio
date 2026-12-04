@@ -131,6 +131,8 @@ namespace RobotTwin.CoreSim.Tests
             double sank = boxes.Select((b, i) => z0[i] - b.Position.Z).Max();
             _out.WriteLine($"{boxes.Count} blocks: the top {top.Position.Z * 1000:F2} mm up drifted {drift * 1000:F3} mm in 5 s, " +
                            $"most sunk {sank * 1000:F3} mm, vmax {maxV:E2} m/s, tilt {tilt:E2} rad; 6 s simulated in {clock.Elapsed.TotalSeconds:F1} s");
+            ValidationRecord.Cells("rest.pyramid", ValidationRecord.Cell.Of("0 / 0"),   // [d21-1b]
+                ValidationRecord.Text("{0} / {1} mm", "{0} / {1} mm", ValidationRecord.Num(drift * 1000, "0.000"), ValidationRecord.Num(Math.Max(0, sank) * 1000, "0.000")), ValidationRecord.Cell.Of("—"));
             Assert.Equal(120, boxes.Count);
             Assert.True(drift < 1e-3, $"the top drifted {drift * 1000:F2} mm in 5 s");
             Assert.True(sank < 1e-3, "no block settles into the one under it");
@@ -150,6 +152,8 @@ namespace RobotTwin.CoreSim.Tests
             Run(s, 5, 5e-4);
             double lightSink = 0.025 - light.Position.Z, gap = (heavy.Position.Z - light.Position.Z) - 0.05;
             _out.WriteLine($"mass ratio {ratio}: light block {lightSink * 1000:F3} mm into the ground, the heavy one {-gap * 1000:F3} mm into the light one, v {Math.Max(light.Velocity.Length, heavy.Velocity.Length):E2} m/s");
+            if (ratio == 100)   // [d21-1b]
+                ValidationRecord.Cells("rest.heavy-on-light", ValidationRecord.Cell.Of("0"), new ValidationRecord.Cell(-gap * 1000, "0.00", "mm"), ValidationRecord.Cell.Of("—"));
             Assert.True(lightSink < 0.003 && -gap < 0.003, "within 3 mm of the surfaces");
             Assert.True(light.Velocity.Length < 2e-3 && heavy.Velocity.Length < 2e-3, "at rest");
         }

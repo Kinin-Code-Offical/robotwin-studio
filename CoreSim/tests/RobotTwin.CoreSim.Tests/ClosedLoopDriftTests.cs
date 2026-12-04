@@ -99,6 +99,11 @@ namespace RobotTwin.CoreSim.Tests
             double swingTheory = Rocker(coupler + crank) - Rocker(coupler - crank);
             _out.WriteLine($"{s.JointChains} chain; {turns:F2} turns in 60 s: the hinges open at most {early * 1e6:F2} µm in the first 10 s, {late * 1e6:F2} µm in the last, {end * 1e6:F2} µm at the end; " +
                            $"the rocker swings {(maxRocker - minRocker) * 180 / Math.PI:F3}° (the geometry: {swingTheory * 180 / Math.PI:F3}°)");
+            ValidationRecord.Cells("rest.fourbar-swing", new ValidationRecord.Cell(swingTheory * 180 / Math.PI, "0.000", "°"),   // [d21-1b]
+                new ValidationRecord.Cell((maxRocker - minRocker) * 180 / Math.PI, "0.000", "°"), ValidationRecord.Cell.Of("—"));
+            ValidationRecord.Cells("rest.fourbar-hinges", ValidationRecord.Cell.Of("0"),
+                ValidationRecord.Text("{0} / {1} / {2} mm", "{0} / {1} / {2} mm", ValidationRecord.Num(early * 1000, "0.00"), ValidationRecord.Num(late * 1000, "0.00"), ValidationRecord.Num(end * 1000, "0.000")),
+                ValidationRecord.Cell.Of("—"));
             Assert.InRange(turns, 59.5, 60.5);
             Assert.True(late <= early, "the error does not pile up: the last ten seconds open no more than the first");
             Assert.True(late < 0.2e-3, "a passing spike within each turn stays under 0.2 mm");
@@ -149,6 +154,8 @@ namespace RobotTwin.CoreSim.Tests
 
             double turned = Math.Abs(last.Angle - thetaN);
             _out.WriteLine($"the last gear turned {turned / (2 * Math.PI):F1} revolutions in 60 s; its angle off the ratio's at most {early * 1e3:F4} mrad in the first 10 s, {late * 1e3:F4} mrad in the last");
+            ValidationRecord.Cells("rest.gears-minute", ValidationRecord.Cell.Of("0"),   // [d21-1b]
+                ValidationRecord.Text("{0} / {1} mrad", "{0} / {1} mrad", ValidationRecord.Num(early * 1e3, "0.0"), ValidationRecord.Num(late * 1e3, "0.0")), ValidationRecord.Cell.Of("—"));
             Assert.True(turned > 100, "it turned");
             Assert.True(late <= early, "the slip does not pile up: the start's jolt is the most it is off");
             Assert.True(late < 0.01, "within ten milliradians (the meshes' give under the load) over the last ten seconds");

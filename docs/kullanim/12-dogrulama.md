@@ -148,15 +148,15 @@ Testler: `CableStretchTests`. 22 AWG tel: 0,3255 mm² bakır, E·A 38,1 kN, akma
 | <!--v:flex.arc-forward-->Aynı şeridin ucunun öne yatması | 2,910 mm | 2,933 mm | +0,022 mm | +0,8 % | ±5 % |
 | <!--v:flex.panel-->200 mm genişliğinde çeyrek silindir panel, aynı yük: serbest kenarın yer değiştirmesi (geniş plaka D·b; şerit E·I 3,843 mm) | 3,520 mm | 3,524 mm | +0,004 mm | +0,1 % | D·b'nin −%10'u … E·I'nın +%10'u |
 | <!--v:flex.bimetal-->100 × 10 × 1 mm bimetal şerit (yarısı Invar, yarısı pirinç), bir ucu ankastre, +49,7 K: ucun kıvrılması (Timoshenko) | 6,933 mm | 6,937 mm | +0,003 mm | +0,05 % | ±3 % |
-| 80 × 20 × 2 mm PP şerit, ortasında 0,4 × 1,5 mm canlı menteşe, bir yarısı tutulu: öbür yarısının ağırlığıyla bandın eğilmesi (M/k, k = E·w·t³/(12·L)) | 2,713 mrad | 2,720 mrad | +0,007 mrad | +0,3 % | ±2 % |
-| Aynı bant 90° katlanınca taşıdığı moment (elastik-plastik kesit: σy·w·t²/4·(1 − (κy/κ)²/3)) | 26,302 mN·m | 26,293 mN·m | −0,009 mN·m | −0,03 % | ±1 % |
-| Aynı bant yavaşça bırakılınca durduğu açı (θ − M/k) | 75,58° | 75,56° | −0,02° | — | ±0,5° |
-| Aynı boyda PLA bandın yırtıldığı açı (dış lifi kopma uzamasında: 2·L·ε/t) | 25,78° | 25,81° | +0,03° | — | 0 … +0,5° |
-| Aynı boyda ABS bant 60° katlanıp açılarak: çatladığı katlanma sayısı (şekil değiştirme–ömür, en derin katlanmasında) | 4,28 | 4,5 | +0,22 | — | ±0,75 |
-| Kapağı düz açık kutu, tek model (40 mm eninde, 1,5 mm boyunda, 0,4 mm kalınlığında bant; bandın yüzleri bölge): banttaki yüzlerden ölçülen kalınlık × boy × en | 0,4 × 1,5 × 40 mm | 0,39999932 × 1,5 × 40 mm (dünya modeli float32 tutar) | 0,7 nm | — | 10 nm |
-| Aynı model: kapağın kütle payı (kapalı parçaların hacmi, 1 600 / 17 600 mm³) | 1/11 = 0,09091 | 0,09091 | 0 | — | ±%0,1 |
-| Aynı model, kutu tutulu, polipropilen bant: kapağın ağırlığıyla bandın eğilmesi (M/k) | 8,981 mrad | 8,976 mrad | −0,005 mrad | −%0,06 | ±%2 |
-| Parçayı ayırmayan bölge (kutunun üst yüzü) | bildirilir, rijit | bildirilir, tek gövde | — | — | aynı |
+| <!--v:hinge.sag-->80 × 20 × 2 mm PP şerit, ortasında 0,4 × 1,5 mm canlı menteşe, bir yarısı tutulu: öbür yarısının ağırlığıyla bandın eğilmesi (M/k, k = E·w·t³/(12·L)) | 2,713 mrad | 2,720 mrad | +0,007 mrad | +0,3 % | ±2 % |
+| <!--v:hinge.plastic-->Aynı bant 90° katlanınca taşıdığı moment (elastik-plastik kesit: σy·w·t²/4·(1 − (κy/κ)²/3)) | 26,302 mN·m | 26,293 mN·m | −0,010 mN·m | −0,04 % | ±1 % |
+| <!--v:hinge.set-->Aynı bant yavaşça bırakılınca durduğu açı (θ − M/k) | 75,58° | 75,56° | −0,01° | — | ±0,5° |
+| <!--v:hinge.tear-->Aynı boyda PLA bandın yırtıldığı açı (dış lifi kopma uzamasında: 2·L·ε/t) | 25,78° | 25,81° | +0,03° | — | 0 … +0,5° |
+| <!--v:hinge.fatigue-->Aynı boyda ABS bant 60° katlanıp açılarak: çatladığı katlanma sayısı (şekil değiştirme–ömür, en derin katlanmasında) | 4,28 | 4,5 | +0,22 | — | ±0,75 |
+| <!--v:region.band-->Kapağı düz açık kutu, tek model (40 mm eninde, 1,5 mm boyunda, 0,4 mm kalınlığında bant; bandın yüzleri bölge): banttaki yüzlerden ölçülen kalınlık × boy × en | 0,4 × 1,5 × 40 mm | 0,39999932 × 1,50000118 × 39,99999911 mm (dünya modeli float32 tutar) | 1,2 nm | — | 10 nm |
+| <!--v:region.share-->Aynı model: kapağın kütle payı (kapalı parçaların hacmi, 1 600 / 17 600 mm³) | 1/11 = 0,09091 | 0,09091 | 0 | — | ±%0,1 |
+| <!--v:region.sag-->Aynı model, kutu tutulu, polipropilen bant: kapağın ağırlığıyla bandın eğilmesi (M/k) | 8,981 mrad | 8,976 mrad | −0,006 mrad | −%0,06 | ±%2 |
+| <!--v:region.rigid-->Parçayı ayırmayan bölge (kutunun üst yüzü) | bildirilir, rijit | bildirilir, tek gövde | — | — | aynı |
 
 **Test:** `FlexBodyTests`, `FlexPlateTests`, `FlexRodTests`, `TubeShellTests`, `FlexThermalTests`, `CurvedFlexTests`, `LivingHingeTests`, `MeshRegionTests`, `SharedPhysicsTests` (esnek gövde dünyanın geri kalanı için tek parça: ısı, sabit itiş, tetik, sıcaklıkla sertlik, temasta enerji). Plaka varsayılan 6 hücreyle; burulma kipi hücreler küçüldükçe Leissa'ya yaklaşır (6 → 10 hücre: −%3,8 → −%1,9).
 
@@ -166,10 +166,10 @@ Aynı hareket, çözücünün adımı her seferinde yarıya indirilerek yeniden 
 
 | Ölçüm | 4 ms | 2 ms | 1 ms | 0,5 ms (uygulama) | 0,25 ms |
 | --- | --- | --- | --- | --- | --- |
-| Atılan cismin 1 s sonraki konum hatası | 19,6 mm | 9,8 mm | 4,9 mm | 2,45 mm | 1,23 mm |
-| Menteşeli sarkacın periyodu, bağıl hata | 3,0·10⁻⁵ | 7,4·10⁻⁶ | 1,8·10⁻⁶ | 2,2·10⁻⁷ | 1,6·10⁻⁷ |
-| Düşüp duran kutunun merkez yüksekliği (teori 30 mm) | 29,936 mm | 29,984 mm | 29,996 mm | 29,999 mm | 29,999 mm |
-| Sallanan beş halkalı zincirde en büyük eklem ayrılması, 10 s | 0,54 mm | — | — | 0,048 mm | — |
+| <!--v:step.projectile-->Atılan cismin 1 s sonraki konum hatası | 19,62 mm | 9,81 mm | 4,90 mm | 2,45 mm | 1,23 mm |
+| <!--v:step.pendulum-->Menteşeli sarkacın periyodu, bağıl hata | 3,2·10⁻⁵ | 7,9·10⁻⁶ | 1,8·10⁻⁶ | 2,9·10⁻⁷ | 1,0·10⁻⁷ |
+| <!--v:step.box-->Düşüp duran kutunun merkez yüksekliği (teori 30 mm) | 29,936 mm | 29,984 mm | 29,996 mm | 29,999 mm | 29,999 mm |
+| <!--v:step.chain-->Sallanan beş halkalı zincirde en büyük eklem ayrılması, 10 s | 0,06 mm | — | — | 0,004 mm | — |
 
 Atılan cismin hatası her yarılamada tam yarıya iner: yarı örtük (simplektik) Euler birinci derecedir, hata da a·T·h/2 formülünün verdiği kadardır. Sarkaç periyodu ikinci dereceye yakın yakınsar; 0,25 ms'deki 1,6·10⁻⁷, karşılaştırılan analitik formülün kendi kesme hatasıdır (büyük genlik düzeltmesinin θ⁴ terimi). Temas sert ve çok sönümlü bir yay gibidir: kutu yükü altında en çok 64 µm iç içe geçer (en kaba adımda, yay adımla yumuşadığı için), ne batar ne havada kalır. Küçük ve hızlı cisimlerde çözücü çarpışmayı kaçırmamak için adımı kendisi küçültür (sürekli çarpışma algılama); atılan cisim bu etkinin dışında kalsın diye 40 cm'liktir.
 
@@ -183,11 +183,11 @@ Yavaş sürünme ve kayma ancak zamanla görünür: her adımda biraz kaybeden b
 | <!--v:rest.creep-25-fine--><!--v:rest.creep-25-coarse-->25°'lik eğimde (sınır 26,6°) | 0 | 0,000 mm | 0,015 mm |
 | <!--v:rest.slide-theory--><!--v:rest.slide-fine--><!--v:rest.slide-coarse-->30°'lik eğimde kayma ivmesi | 2,356 m/s² | 2,357 m/s² | 2,361 m/s² |
 | <!--v:rest.stack-fine--><!--v:rest.stack-coarse-->Yirmi bloklu yığının tepesi, 20 s (2 ms'de on blok) | 0 | 0,037 mm | 0,063 mm |
-| 100 kat ağır bloğu taşıyan hafif bloğun gömülmesi | 0 | 0,16 mm | — |
-| On beş genişlikte, her sırası alttakinin aralıklarına oturan 120 bloklu piramit: tepesinin 5 s'deki kayması / bir bloğun en çok gömülmesi | 0 / 0 | 0,000 / 0,000 mm | — |
-| Krank-sarkaç dört çubuk (zemin 200, krank 50, biyel 200, sarkaç 150 mm), bir dakikada 60 tur: sarkacın salınımı | 41,810° | 41,813° | — |
-| … menteşelerinin açılması: ilk / son 10 s'de en çok, sonda | 0 | 0,49 / 0,11 / 0,005 mm | — |
-| Yük altında bir dakika dönen on dişli (20 ve 40 diş): sonuncunun açısının orandan sapması, ilk / son 10 s'de en çok | 0 | 19,0 / 7,9 mrad | — |
+| <!--v:rest.heavy-on-light-->100 kat ağır bloğu taşıyan hafif bloğun gömülmesi | 0 | 0,11 mm | — |
+| <!--v:rest.pyramid-->On beş genişlikte, her sırası alttakinin aralıklarına oturan 120 bloklu piramit: tepesinin 5 s'deki kayması / bir bloğun en çok gömülmesi | 0 / 0 | 0,000 / 0,000 mm | — |
+| <!--v:rest.fourbar-swing-->Krank-sarkaç dört çubuk (zemin 200, krank 50, biyel 200, sarkaç 150 mm), bir dakikada 60 tur: sarkacın salınımı | 41,810° | 41,811° | — |
+| <!--v:rest.fourbar-hinges-->… menteşelerinin açılması: ilk / son 10 s'de en çok, sonda | 0 | 0,49 / 0,11 / 0,005 mm | — |
+| <!--v:rest.gears-minute-->Yük altında bir dakika dönen on dişli (20 ve 40 diş): sonuncunun açısının orandan sapması, ilk / son 10 s'de en çok | 0 | 19,0 / 7,9 mrad | — |
 
 Yığında bloklar ikide bir 2 mm kaydırılmıştır, hiçbir arayüz simetrik değildir. Temasın yapışık mı kayıyor mu olduğuna adımın başındaki harekete bakılarak karar verilir: adımın kendi kuvvetlerinin eklediği hız (eğimde yerçekimi, bir itme) statik sürtünmenin karşılayacağı şeydir. Daha yüksek yığınların ve kaba adımların sınırı [Mekanik](../fizik/02-mekanik.md) bölümünün geçerlilik aralığında.
 

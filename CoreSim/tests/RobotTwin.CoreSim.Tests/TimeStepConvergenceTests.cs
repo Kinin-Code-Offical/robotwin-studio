@@ -68,6 +68,7 @@ namespace RobotTwin.CoreSim.Tests
             _out.WriteLine("dt (ms): " + string.Join(", ", Steps.Select(d => (d * 1000).ToString("0.###"))));
             _out.WriteLine("error (mm): " + string.Join(", ", errors.Select(e => (e * 1000).ToString("0.####"))));
             _out.WriteLine("order: " + string.Join(", ", orders.Select(o => o.ToString("0.00"))));
+            ValidationRecord.Cells("step.projectile", errors.Select(e => new ValidationRecord.Cell(e * 1000, "0.00", "mm")).ToArray());   // [d21-1b]
             Assert.True(errors[AppStep] < 0.003, "within 3 mm after 1 s at 0.5 ms (the app's step)");
             Assert.All(orders, o => Assert.InRange(o, 0.9, 2.2));   // at least first order, steadily
             Assert.True(errors.Zip(errors.Skip(1), (a, c) => c <= a * 1.0001).All(x => x), "each halving is closer");
@@ -108,6 +109,7 @@ namespace RobotTwin.CoreSim.Tests
             }
 
             _out.WriteLine($"analytic period {period:F5} s; relative error at dt " + string.Join(", ", Steps.Select((d, i) => $"{d * 1000:0.###} ms: {errors[i]:E2}")));
+            ValidationRecord.Cells("step.pendulum", errors.Select(e => ValidationRecord.Text("{0}", "{0}", ValidationRecord.Sci(e, 1))).ToArray());   // [d21-1b]
             Assert.True(errors[AppStep] < 0.005, "period within 0.5 % at 0.5 ms");
             Assert.True(errors[Steps.Length - 1] <= errors[0] + 1e-4, "a smaller step is no worse");
         }
@@ -129,6 +131,7 @@ namespace RobotTwin.CoreSim.Tests
             }
 
             _out.WriteLine("rest height (mm): " + string.Join(", ", heights.Select(h => (h * 1000).ToString("0.###"))));
+            ValidationRecord.Cells("step.box", heights.Select(h => new ValidationRecord.Cell(h * 1000, "0.000", "mm")).ToArray());   // [d21-1b]
             Assert.All(heights, h => Assert.InRange(h, 0.030 - 0.0015, 0.030 + 0.0005));   // half the edge, within 1.5 mm of sinking
             Assert.True(heights.Max() - heights.Min() < 0.0015, "the same within 1.5 mm at every step");
         }
@@ -136,6 +139,7 @@ namespace RobotTwin.CoreSim.Tests
         [Fact]
         public void AHangingChainOfHingesHoldsTogether()
         {
+            var seen = new System.Collections.Generic.Dictionary<double, double>();   // [d21-1b] 4 ms and the app's 0.5 ms
             // Five links hanging from a fixed pivot, released 30° off and swinging for 10 s: every joint's two anchors
             // stay together (the solver's drift), at the app's step and at eight times it.
             foreach (double dt in new[] { 5e-4, 4e-3 })
@@ -159,6 +163,10 @@ namespace RobotTwin.CoreSim.Tests
                 double worst = 0;
                 Run(s, 10, dt, () => worst = Math.Max(worst, joints.Max(Separation)));
                 _out.WriteLine($"dt {dt * 1000} ms: largest joint separation {worst * 1000:F3} mm");
+                seen[dt] = worst;
+                if (seen.Count == 2)
+                    ValidationRecord.Cells("step.chain", new ValidationRecord.Cell(seen[4e-3] * 1000, "0.00", "mm"), ValidationRecord.Cell.Of("—"), ValidationRecord.Cell.Of("—"),
+                        new ValidationRecord.Cell(seen[5e-4] * 1000, "0.000", "mm"), ValidationRecord.Cell.Of("—"));
                 Assert.True(worst < (dt <= 5e-4 ? 0.001 : 0.003), $"joints hold together within {(dt <= 5e-4 ? 1 : 3)} mm at {dt * 1000} ms");
             }
         }

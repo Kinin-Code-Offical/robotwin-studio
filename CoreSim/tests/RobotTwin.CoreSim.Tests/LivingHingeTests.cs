@@ -64,6 +64,7 @@ namespace RobotTwin.CoreSim.Tests
             _out.WriteLine($"angle {hinge.Angle * 1000:F3} mrad, weight's moment {moment:E3} N·m over k {k:F4}: {-moment / k * 1000:F3} mrad; band moment {hinge.Moment:E3}; yielded {hinge.Yielded}");
             Assert.False(hinge.Yielded);
             Assert.True(hinge.Angle < 0, "it sags away from the face its band is flush with");
+            ValidationRecord.Row("hinge.sag", moment / k * 1000, -hinge.Angle * 1000, "mrad", 3, 1);   // [d21-1b]
             Assert.InRange(hinge.Angle / (-moment / k), 0.98, 1.02);
             Assert.InRange(hinge.Moment / -moment, 0.98, 1.02);
             Assert.True((lid.Position - p.Scene.Bodies.Single(b => b.Id == strip.Id).Position).Length < L, "the pieces stay joined at the band");
@@ -94,6 +95,7 @@ namespace RobotTwin.CoreSim.Tests
             double expectedSet = theta - hinge.Moment / hinge.Stiffness;
             _out.WriteLine($"folded {Deg(theta):F2}°: moment {hinge.Moment:E4} N·m against the section's {plastic:E4}; strain {hinge.Strain:P1}; set {Deg(hinge.SetAngle):F2}°");
             Assert.True(hinge.Yielded);
+            ValidationRecord.Row("hinge.plastic", plastic * 1000, hinge.Moment * 1000, "mN·m", 3);   // [d21-1b]
             Assert.InRange(hinge.Moment / plastic, 0.99, 1.01);
 
             // let go slowly, as a finger does (let go at once, the lid swings back past its set and yields the band the
@@ -108,6 +110,8 @@ namespace RobotTwin.CoreSim.Tests
             j.MaxTorque = double.PositiveInfinity;
             for (int i = 0; i < 500; i++) p.Advance(1e-3, null);
             _out.WriteLine($"let go: rests at {Deg(hinge.Angle):F2}° (springs back by M/k to {Deg(expectedSet):F2}°)");
+            ValidationRecord.Cells("hinge.set", new ValidationRecord.Cell(Deg(expectedSet), "0.00", "°"), new ValidationRecord.Cell(Deg(hinge.Angle), "0.00", "°"),   // [d21-1b]
+                new ValidationRecord.Cell(Deg(hinge.Angle) - Deg(expectedSet), "+0.00", "°"), ValidationRecord.Cell.Of("—"));
             Assert.InRange(Deg(hinge.Angle), Deg(expectedSet) - 0.5, Deg(expectedSet) + 0.5);
             Assert.InRange(Deg(hinge.Angle), 70, 80);
 
@@ -152,6 +156,8 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal("tore", hinge.BrokenBy);
             Assert.NotNull(torn);
             Assert.True(j.Broken);
+            ValidationRecord.Cells("hinge.tear", new ValidationRecord.Cell(Deg(expected), "0.00", "°"), new ValidationRecord.Cell(Deg(tore), "0.00", "°"),   // [d21-1b]
+                new ValidationRecord.Cell(Deg(tore) - Deg(expected), "+0.00", "°"), ValidationRecord.Cell.Of("—"));
             Assert.InRange(Deg(tore), Deg(expected), Deg(expected) + 0.5);
         }
 
@@ -187,6 +193,8 @@ namespace RobotTwin.CoreSim.Tests
             _out.WriteLine($"ABS: {abs.BrokenBy} after {abs.Cycles:F1} folds ({seconds:F2} s), peak strain {abs.PeakStrain:P1}: its strain-life {life:F2} folds");
             Assert.Equal("fatigue", abs.BrokenBy);
             Assert.InRange(life, 2, 8);
+            ValidationRecord.Cells("hinge.fatigue", new ValidationRecord.Cell(life, "0.00"), new ValidationRecord.Cell(abs.Cycles, "0.0"),   // [d21-1b]
+                new ValidationRecord.Cell(abs.Cycles - life, "+0.00"), ValidationRecord.Cell.Of("—"));
             Assert.InRange(abs.Cycles, life - 0.75, life + 0.75);
 
             var (pp, _) = Fold("PP");

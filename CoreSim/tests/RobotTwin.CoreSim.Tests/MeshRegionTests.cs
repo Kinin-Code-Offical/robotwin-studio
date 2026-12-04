@@ -127,6 +127,11 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal(2, layout!.Pieces.Count);
             var b = Assert.Single(layout.Bands);
             _out.WriteLine($"band: {b.Thickness * 1000:F4} × {b.Length * 1000:F4} × {b.Width * 1000:F4} mm, axis {b.Axis}, pivot {b.Pivot * 1000}");
+            ValidationRecord.Cells("region.band", ValidationRecord.Cell.Of("0,4 × 1,5 × 40 mm", "0.4 × 1.5 × 40 mm"),   // [d21-1b]
+                ValidationRecord.Text("{0} × {1} × {2} mm (dünya modeli float32 tutar)", "{0} × {1} × {2} mm (a world keeps its model in float32)",
+                    ValidationRecord.Num(b.Thickness * 1000, "0.########"), ValidationRecord.Num(b.Length * 1000, "0.########"), ValidationRecord.Num(b.Width * 1000, "0.########")),
+                ValidationRecord.Text("{0} nm", "{0} nm", ValidationRecord.Num(Math.Max(Math.Abs(b.Thickness - 0.0004), Math.Max(Math.Abs(b.Length - 0.0015), Math.Abs(b.Width - 0.040))) * 1e9, "0.0")),
+                ValidationRecord.Cell.Of("—"));
             Assert.Equal(0.0004, b.Thickness, 8);   // the world keeps a mesh in float32
             Assert.Equal(0.0015, b.Length, 8);
             Assert.Equal(0.040, b.Width, 8);
@@ -139,6 +144,8 @@ namespace RobotTwin.CoreSim.Tests
             double total = bodies.Sum(x => x.Mass);
             _out.WriteLine($"pieces {string.Join(", ", bodies.Select(x => $"{x.Id} {x.Mass * 1000:F2} g"))}; lid's share {lid.Mass / total:F5} (volumes 1/11 = {1.0 / 11:F5})");
             Assert.Equal(0.2, total, 9);
+            ValidationRecord.Cells("region.share", ValidationRecord.Text("1/11 = {0}", "1/11 = {0}", ValidationRecord.Num(1.0 / 11, "0.00000")), new ValidationRecord.Cell(lid.Mass / total, "0.00000"),   // [d21-1b]
+                new ValidationRecord.Cell(lid.Mass / total - 1.0 / 11, "+0.00000"), ValidationRecord.Cell.Of("—"));
             Assert.InRange(lid.Mass / total, 1.0 / 11 * 0.999, 1.0 / 11 * 1.001);
 
             var hinge = Assert.Single(p.LivingHingesOf(part.Id)!);
@@ -151,6 +158,8 @@ namespace RobotTwin.CoreSim.Tests
             double theory = moment / k;
             _out.WriteLine($"sag {Math.Abs(hinge.Angle) * 1000:F3} mrad, theory {theory * 1000:F3} mrad (weight's moment {moment:E3} N·m, k {k:F4} N·m/rad, lever {lever * 1000:F2} mm); yielded {hinge.Yielded}");
             Assert.False(hinge.Yielded);
+            ValidationRecord.Cells("region.sag", new ValidationRecord.Cell(theory * 1000, "0.000", "mrad"), new ValidationRecord.Cell(Math.Abs(hinge.Angle) * 1000, "0.000", "mrad"),   // [d21-1b]
+                new ValidationRecord.Cell((Math.Abs(hinge.Angle) - theory) * 1000, "+0.000", "mrad"), new ValidationRecord.Cell((Math.Abs(hinge.Angle) / theory - 1) * 100, "+0.00", "", percentFirst: true));
             Assert.InRange(Math.Abs(hinge.Angle) / theory, 0.98, 1.02);
 
             // where each piece is drawn: the box as placed, the lid turned by the sag about the fold line
@@ -231,6 +240,9 @@ namespace RobotTwin.CoreSim.Tests
             var (p, part, _) = World(top);
             var problem = Assert.Single(p.RegionProblems);
             _out.WriteLine($"{problem.Message} / {problem.English}");
+            bool oneBody = p.Scene.Bodies.Count(x => ReferenceEquals(x.Tag, part)) == 1;   // [d21-1b]
+            ValidationRecord.Cells("region.rigid", ValidationRecord.Cell.Of("bildirilir, rijit", "reported, rigid"),
+                oneBody ? ValidationRecord.Cell.Of("bildirilir, tek gövde", "reported, one body") : ValidationRecord.Cell.Of("bildirilir, bölünmüş", "reported, split"), ValidationRecord.Cell.Of("—"), ValidationRecord.Cell.Of("—"));
             Assert.Equal(part.Id, problem.ObjectId);
             Assert.Null(p.RegionLayoutOf(part.Id));
             Assert.Null(p.LivingHingesOf(part.Id));
