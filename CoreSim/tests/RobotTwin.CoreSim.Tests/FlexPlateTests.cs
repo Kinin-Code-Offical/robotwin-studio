@@ -48,7 +48,7 @@ namespace RobotTwin.CoreSim.Tests
         [Fact]
         public void APlateGrowsWithItsTemperatureBothWays()
         {
-            (double Along, double Across, double Lift, double Stress) Warm(bool heldAtBothEnds)
+            (double Along, double Across, double Lift, double Stress, double T) Warm(bool heldAtBothEnds)
             {
                 var w = new WorldDocument();
                 w.Environment.AmbientC = 20;
@@ -79,7 +79,7 @@ namespace RobotTwin.CoreSim.Tests
                 double t = p.TemperatureOf(plate.Id);
                 _out.WriteLine($"{(heldAtBothEnds ? "held at both ends" : "clamped at one edge")}: {t:F1} °C; free edge along {(edge.X - edge0.X) * 1000:F4} mm, up {(edge.Z - edge0.Z) * 1000:F4} mm; " +
                                $"across its far edge's pieces {(across - across0) * 1000:F4} mm; thermal stress {p.FlexStateOf(plate.Id)!.Value.ThermalStress / 1e6:F1} MPa");
-                return (edge.X - edge0.X, across - across0, edge.Z - edge0.Z, p.FlexStateOf(plate.Id)!.Value.ThermalStress);
+                return (edge.X - edge0.X, across - across0, edge.Z - edge0.Z, p.FlexStateOf(plate.Id)!.Value.ThermalStress, t);
             }
 
             var alpha = StructuralMaterial.For("ALÜMİNYUM").Alpha;
@@ -89,7 +89,16 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True(free.Across > 0.7 * expected, "it grows across too");
             Assert.InRange(free.Lift, -2e-5, 2e-5);
             Assert.Equal(0, free.Stress, 6);
+            double dT = free.T - 20, e = alpha * dT * A;   // [d21-1b] the rise it really had
+            ValidationRecord.Cells("flex.plate-warm", ValidationRecord.Text("{0} / {0} mm", "{0} / {0} mm", ValidationRecord.Num(e * 1000, "0.0000")),
+                ValidationRecord.Text("{0} / {1} mm", "{0} / {1} mm", ValidationRecord.Num(free.Along * 1000, "0.0000"), ValidationRecord.Num(free.Across * 1000, "0.0000")),
+                new ValidationRecord.Cell((free.Along - e) * 1000, "+0.0000", "mm"), new ValidationRecord.Cell((free.Along / e - 1) * 100, "+0.0", "", true));
             var held = Warm(true);
+            var alu = StructuralMaterial.For("ALÜMİNYUM");
+            double sigmaTheory = -alu.E * alu.ModulusFactor(held.T) * alpha * (held.T - 20);   // E at its temperature
+            ValidationRecord.Cells("flex.plate-held", ValidationRecord.Text("{0} MPa / 0", "{0} MPa / 0", ValidationRecord.Num(sigmaTheory / 1e6, "0")),
+                ValidationRecord.Text("{0} MPa / {1} mm", "{0} MPa / {1} mm", ValidationRecord.Num(held.Stress / 1e6, "0.0"), ValidationRecord.Num(held.Along * 1000, "0.0000")),
+                ValidationRecord.Cell.Of("—"), new ValidationRecord.Cell((held.Stress / sigmaTheory - 1) * 100, "+0", "", true));
             Assert.InRange(held.Along, -0.05 * expected, 0.05 * expected);
             Assert.InRange(held.Stress, -1.03 * 69e9 * alpha * 100, -0.95 * 69e9 * alpha * 100 * 0.9);
         }
@@ -148,6 +157,11 @@ namespace RobotTwin.CoreSim.Tests
             var reading = p.FlexStateOf(plate.Id)!.Value;
             _out.WriteLine($"sag {sag * 1e3:F4} mm (wide plate {wide * 1e3:F4}, strip {strip * 1e3:F4}); f1 {fBend:F2} Hz (Leissa {f1:F2}), f2 {fTwist:F2} Hz (Leissa {f2:F2})");
             _out.WriteLine($"reading: edge {reading.TipDeflection * 1e3:F4} mm, σeq {reading.EquivalentStress / 1e6:F3} MPa at {reading.Where * 1e3:F0} mm, substep {p.Scene.MaxSubstep * 1e6:F1} µs");
+            ValidationRecord.Row("flex.plate-f1", f1, fBend, "Hz", 2, 2);   // [d21-1b]
+            ValidationRecord.Row("flex.plate-f2", f2, fTwist, "Hz", 2, 1);
+            ValidationRecord.Cells("flex.plate-sag", ValidationRecord.Text("{0}–{1} mm", "{0}–{1} mm", ValidationRecord.Num(wide * 1e3, "0.0000"), ValidationRecord.Num(strip * 1e3, "0.0000")),
+                new ValidationRecord.Cell(sag * 1e3, "0.0000", "mm"), ValidationRecord.Cell.Of("—"),
+                sag >= wide && sag <= strip ? ValidationRecord.Cell.Of("aralıkta", "in the range") : ValidationRecord.Cell.Of("aralık dışında", "outside the range"));
             Assert.InRange(fBend, f1 * f1Lo, f1 * f1Hi);
             Assert.InRange(fTwist, f2 * f2Lo, f2 * f2Hi);
             Assert.InRange(sag, wide * 0.98, strip * 1.02);

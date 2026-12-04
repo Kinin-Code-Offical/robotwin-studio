@@ -115,6 +115,15 @@ namespace RobotTwin.CoreSim.Tests
             _out.WriteLine($"Brazier {lim.Brazier:F2} N·m (local {lim.Local:F2}, plastic {lim.Plastic:F2}); 85 %: tip {r1.TipDeflection * 1000:F3} mm (Brazier {sag * 1000:F3}, linear {linear * 1000:F3}), ζ {r1.Ovalization:F3}, buckled {r1.Buckled}");
             Assert.Null(at1);
             Assert.False(r1.Buckled);
+            ValidationRecord.Row("flex.brazier-sag", sag * 1000, r1.TipDeflection * 1000, "mm", 3, 1);   // [d21-1b]
+            {
+                // Brazier's flattening at the root, ζ = C·κ² with κ from M/EI = κ − 1.5·C·κ³ at its moment
+                double mRoot = q * L * L / 2, kRoot = mRoot / lim.EI;   // at the root (the model reads its first piece's: less)
+                for (int it = 0; it < 30; it++) kRoot -= (kRoot - 1.5 * lim.C * kRoot * kRoot * kRoot - mRoot / lim.EI) / (1 - 4.5 * lim.C * kRoot * kRoot);
+                double zeta = lim.C * kRoot * kRoot;
+                ValidationRecord.Cells("flex.brazier-ovality", new ValidationRecord.Cell(zeta, "0.000"), new ValidationRecord.Cell(r1.Ovalization, "0.000"),
+                    new ValidationRecord.Cell(r1.Ovalization - zeta, "+0.000"), new ValidationRecord.Cell((r1.Ovalization / zeta - 1) * 100, "+0", "", true));
+            }
             Assert.InRange(r1.TipDeflection, sag * 0.97, sag * 1.03);
             Assert.True(sag > linear * 1.05, "the flattened section bends more than a round one");
             Assert.InRange(r1.Ovalization, 0.05, 2.0 / 9);
@@ -124,6 +133,8 @@ namespace RobotTwin.CoreSim.Tests
             _out.WriteLine($"110 %: collapsed at g = {at2:F0} m/s² (expected {collapse:F0}): {msg}");
             Assert.True(r2.Buckled);
             Assert.NotNull(at2);
+            ValidationRecord.Cells("flex.brazier-collapse", new ValidationRecord.Cell(1, "0.000"), new ValidationRecord.Cell(at2!.Value / collapse, "0.000"),   // [d21-1b]
+                new ValidationRecord.Cell(at2.Value / collapse - 1, "+0.000"), new ValidationRecord.Cell((at2.Value / collapse - 1) * 100, "+0.0", "", true));
             Assert.InRange(at2!.Value, 0.97 * collapse, 1.03 * collapse);
             Assert.Contains("ovalleşip çöktü", msg);
         }
@@ -147,6 +158,8 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Null(at1);
             Assert.False(r1.Buckled);
             Assert.True(r2.Buckled);
+            ValidationRecord.Cells("flex.local-buckling", new ValidationRecord.Cell(1, "0.000"), new ValidationRecord.Cell(at2!.Value / buckle, "0.0000"),   // [d21-1b]
+                new ValidationRecord.Cell(at2.Value / buckle - 1, "+0.0000"), new ValidationRecord.Cell((at2.Value / buckle - 1) * 100, "+0.00", "", true));
             Assert.InRange(at2!.Value, 0.97 * buckle, 1.03 * buckle);
             Assert.Contains("yerel burkuldu", msg);
         }

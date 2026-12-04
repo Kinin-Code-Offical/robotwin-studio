@@ -103,51 +103,51 @@ Testler: `CableStretchTests`. 22 AWG tel: 0,3255 mm² bakır, E·A 38,1 kN, akma
 
 | Ölçüm | Teori / referans | Simülasyon | Mutlak hata | Bağıl hata | Kabul sınırı |
 | --- | --- | --- | --- | --- | --- |
-| Bakırın kopma gerilmesi (yumuşak 22 AWG 7/30, en az 17,2 lb) | 215 MPa | 220 MPa | +5 MPa | +%2,3 | −%3 … +%5 |
-| 30 cm'lik tele yavaşça bırakılan 1,5 kg: uzama (kıvrım + W/E·A) | %0,53761 | %0,53761 | 0 | — | ±%0,003 |
-| Aynı telde 4 kg: kalıcı uzama (akma eğrisinin tersi) | %5,109 | %5,109 | 0 | — | ±%1 |
-| 4 kg'ın 3 kg'ı kaldırılınca: uzama (kalıcı uzama kalır, esnek kısmı geri gelir) | %5,6334 | %5,6334 | 0 | — | ±%0,005 |
-| 0,1 m/s ile çekilen tel: çekme eğrisi %0,2–40 boyunca | bakır eğrisi | aynı | — | <%0,01 | %1 |
-| Aynı tel: koptuğu uzama / kuvvet | %45,69 / 71,62 N | %45,70 / 71,62 N | +%0,01 / 0 N | — | ±%0,2 / ±%0,1 |
-| Dupont fişli 24 AWG / 36 AWG ve lehimli 24 AWG: ne olur, kaç N'da | çıkar 3,5 / kopar 2,79 / kopar 45,04 | çıkar 3,50 / kopar 2,79 / kopar 45,04 | 0 | — | ±%0,1 |
-| 2 kg, 5 cm gevşekten düşer: kalıcı uzama (enerji: m·g·(h + δ) = eğrinin altındaki iş) | %15,21 | %15,12 | −%0,09 | — | ±%5 |
-| 2 kg, 25 cm'den düşer | kopar | kopar | — | — | aynı |
-| Lehimli 24 AWG, 100 N ile çekilen parça (dünya): kopar, devre açılır | 45,0 N, açık | 45,0 N, 10¹² Ω | — | — | ±%5 |
+| <!--v:cable.copper-->Bakırın kopma gerilmesi (yumuşak 22 AWG 7/30, en az 17,2 lb) | 215 MPa | 220 MPa | +5 MPa | +%2,5 | −%3 … +%5 |
+| <!--v:cable.elastic-->30 cm'lik tele yavaşça bırakılan 1,5 kg: uzama (kıvrım + W/E·A) | %0,53761 | %0,53761 | 0 | — | ±%0,003 |
+| <!--v:cable.set-->Aynı telde 4 kg: kalıcı uzama (akma eğrisinin tersi) | %5,109 | %5,109 | 0 | — | ±%1 |
+| <!--v:cable.unload-->4 kg'ın 3 kg'ı kaldırılınca: uzama (kalıcı uzama kalır, esnek kısmı geri gelir) | %5,6334 | %5,6334 | 0 | — | ±%0,005 |
+| <!--v:cable.curve-->0,1 m/s ile çekilen tel: çekme eğrisi %0,2–40 boyunca | bakır eğrisi | aynı | — | <%0,01 | %1 |
+| <!--v:cable.break-->Aynı tel: koptuğu uzama / kuvvet | %45,69 / 71,62 N | %45,70 / 71,62 N | +%0,02 / 0 N | — | ±%0,2 / ±%0,1 |
+| <!--v:cable.weakest-->Dupont fişli 24 AWG / 36 AWG ve lehimli 24 AWG: ne olur, kaç N'da | çıkar 3,50 / kopar 2,79 / kopar 45,04 | çıkar 3,50 / kopar 2,79 / kopar 45,04 | 0 | — | ±%0,1 |
+| <!--v:cable.drop-caught-->2 kg, 5 cm gevşekten düşer: kalıcı uzama (enerji: m·g·(h + δ) = eğrinin altındaki iş) | %15,21 | %15,12 | −%0,09 | — | ±%5 |
+| <!--v:cable.drop-breaks-->2 kg, 25 cm'den düşer | kopar | kopar | — | — | aynı |
+| <!--v:cable.world-->Lehimli 24 AWG, 100 N ile çekilen parça (dünya): kopar, devre açılır | 45,0 N, açık | 45,0 N, 1·10¹² Ω | — | — | ±%5 |
 
 ### Esnek gövdeler (kiriş ve plaka)
 
 | Ölçüm | Teori / referans | Simülasyon | Mutlak hata | Bağıl hata | Kabul sınırı |
 | --- | --- | --- | --- | --- | --- |
-| 300 × 25 × 1 mm çelik cetvel, kendi ağırlığıyla uç sehimi (q·L⁴/(8·E·I)) | 4,678 mm | 4,659 mm | −0,019 mm | −0,4 % | ±3 % |
-| Aynı cetvelin ilk eğilme frekansı (βL = 1,875) | 9,06 Hz | 9,08 Hz | +0,02 Hz | +0,2 % | ±3 % |
-| Ucuna 20 g asılı cetvelin sehimi | 8,81 mm | 8,77 mm | −0,04 mm | −0,5 % | ±3 % |
-| Cetvelin kök gerilmesi (6·M/(b·h²)) | 20,79 MPa | 20,74 MPa | −0,05 MPa | −0,2 % | ±3 % |
-| 200 × 200 × 2 mm çelik konsol plaka, 1. kip (Leissa, λ² = 3,492, ν = 0,3) | 42,31 Hz | 42,34 Hz | +0,03 Hz | +0,07 % | ±3 % |
-| Aynı plaka, 2. (burulma) kip (λ² = 8,525) | 103,29 Hz | 99,39 Hz (10 hücreyle 101,35) | −3,90 Hz | −3,8 % (10 hücreyle −1,9 %) | ±5 % |
-| Aynı plakanın serbest kenar ortası sehimi: geniş plaka q·a⁴/(8D) ile şerit q·a⁴/(8D(1−ν²)) arasında | 0,2116–0,2310 mm | 0,2148 mm | — | aralıkta | aralık |
-| Ø8 × 400 mm çelik çubuk, kendi ağırlığıyla uç sehimi (I = πr⁴/4) | 0,3080 mm | 0,3059 mm | −0,0021 mm | −0,7 % | ±3 % |
-| Aynı çubuğun ilk eğilme frekansı | 35,30 Hz | 35,36 Hz | +0,06 Hz | +0,2 % | ±3 % |
-| Aynı çubuğun kök gerilmesi (M·r/I) | 6,161 MPa | 6,145 MPa | −0,016 MPa | −0,3 % | ±3 % |
-| Ø20 × 1 × 600 mm alüminyum boru, uç sehimi (I = π(r⁴dış − r⁴iç)/4) | 0,1374 mm | 0,1375 mm | +0,0001 mm | +0,07 % | ±3 % |
-| Aynı borunun ilk eğilme frekansı | 52,85 Hz | 53,33 Hz | +0,48 Hz | +0,9 % | ±3 % |
-| 300 × 25 × 2 mm çelik çubuk, esnek ve rijit, 120 °C'den durgun havada 5 s soğuma | −1,768 K (rijit) | −1,768 K | 0 K | 0 % | ±2 % |
-| Serbest esnek çubuğa 0,5 N sabit itiş: 0,2 s'deki yol (½·F/m·t²), kökte ve uçta | 84,93 mm | 84,90 / 84,90 mm | −0,03 mm | −0,04 % | ±3 % |
-| 150 × 20 × 3 mm PLA cetvelin 55 °C'deki sehimi, 25 °C'dekine oranla (E(25)/E(55)) | ×1,453 | ×1,454 | +0,001 | +0,07 % | ±3 % |
-| Kenetli çelik cetvele 28 mm'den düşen 50 g blok: en büyük mekanik enerjisi | 259,96 mJ (başlangıç) | 259,96 mJ | 0 mJ | 0 % | +0,1 % |
-| Ø40 × 0,2 mm alüminyum boru, Brazier sınırının %85'inde uç sehimi (M/EI = κ − 1,5·C·κ³ boyunca integral; doğrusal kuram 3,562) | 3,911 mm | 3,868 mm | −0,043 mm | −1,1 % | ±3 % |
-| Aynı yükte kökte yassılma ζ | 0,098 | 0,098 | 0 | 0 % | ±5 % |
-| Aynı borunun çöktüğü yük, Brazier sınırına (0,987·E·r·t²/√(1−ν²)) oranla | 1,000 | 1,008 | +0,008 | +0,8 % | ±3 % |
-| Ø66 × 0,1 mm alüminyum borunun yerel burkulduğu yük, σkr·I/ro'ya oranla (NASA SP-8007 azaltma katsayısıyla) | 1,000 | 1,0005 | +0,0005 | +0,05 % | ±3 % |
-| 200 × 200 × 2 mm alüminyum plaka, bir kenarı ankastre, +99,3 K: serbest kenarın boyuna / enine yer değiştirmesi (α·ΔT·L) | 0,454 / 0,454 mm | 0,4568 / 0,4568 mm | +0,003 mm | +0,6 % | ±5 % |
-| Aynı plaka iki ucundan tutulu: o yöndeki gerilme (−E(T)·α·ΔT) ve serbest kenarın yer değiştirmesi | −151 MPa / 0 | −151,3 MPa / 0,0000 mm | — | 0 % | −5 / +3 %, α·ΔT·L'nin ±5 %'i |
-| 300 mm alüminyum çubuk, bir ucu ankastre, +100 K: ucun boyuna yer değiştirmesi (α·ΔT·L) | 0,6900 mm | 0,6896 mm | −0,0004 mm | −0,06 % | −5 / +3 % |
-| 100 × 10 × 10 mm çelik çubuk, iki ucu ankastre, +50 K: ısıl gerilme (−E(T)·α·ΔT) | −118,32 MPa | −118,33 MPa | −0,01 MPa | +0,01 % | ±1 % |
-| 300 × 25 × 1 mm çelik şerit, iki ucu ankastre, +30 K: burkulma gerilmesi (π²·E·I/(L/2)²/A) | −7,26 MPa | −7,26 MPa | 0 | 0 % | ±0,1 % |
-| Aynı şerit +29,6 K'de: ortasının yayı, a = (2/π)·√(L·ΔL) | 3,410 mm | 3,352 mm | −0,058 mm | −1,7 % | ±10 % |
-| 200 mm yarıçaplı çeyrek daire çelik şerit (20 × 1 mm), ayağından ankastre, kendi ağırlığı: uç sehimi (aynı merkez çizgisinde birim yük yöntemi) | 2,267 mm | 2,314 mm | +0,047 mm | +2,1 % | ±5 % |
-| Aynı şeridin ucunun öne yatması | 2,910 mm | 2,933 mm | +0,023 mm | +0,8 % | ±5 % |
-| 200 mm genişliğinde çeyrek silindir panel, aynı yük: serbest kenarın yer değiştirmesi (geniş plaka D·b; şerit E·I 3,843 mm) | 3,520 mm | 3,524 mm | +0,004 mm | +0,1 % | D·b'nin −%10'u … E·I'nın +%10'u |
-| 100 × 10 × 1 mm bimetal şerit (yarısı Invar, yarısı pirinç), bir ucu ankastre, +49,7 K: ucun kıvrılması (Timoshenko) | 6,930 mm | 6,933 mm | +0,003 mm | +0,04 % | ±3 % |
+| <!--v:flex.ruler-sag-->300 × 25 × 1 mm çelik cetvel, kendi ağırlığıyla uç sehimi (q·L⁴/(8·E·I)) | 4,678 mm | 4,659 mm | −0,019 mm | −0,4 % | ±3 % |
+| <!--v:flex.ruler-f1-->Aynı cetvelin ilk eğilme frekansı (βL = 1,875) | 9,06 Hz | 9,08 Hz | +0,02 Hz | +0,2 % | ±3 % |
+| <!--v:flex.ruler-20g-->Ucuna 20 g asılı cetvelin sehimi | 8,81 mm | 8,76 mm | −0,05 mm | −0,5 % | ±3 % |
+| <!--v:flex.ruler-stress-->Cetvelin kök gerilmesi (6·M/(b·h²)) | 20,79 MPa | 20,74 MPa | −0,05 MPa | −0,3 % | ±3 % |
+| <!--v:flex.plate-f1-->200 × 200 × 2 mm çelik konsol plaka, 1. kip (Leissa, λ² = 3,492, ν = 0,3) | 42,31 Hz | 42,34 Hz | +0,03 Hz | +0,08 % | ±3 % |
+| <!--v:flex.plate-f2-->Aynı plaka, 2. (burulma) kip (λ² = 8,525) | 103,29 Hz | 99,39 Hz | −3,90 Hz | −3,8 % | ±5 % |
+| <!--v:flex.plate-sag-->Aynı plakanın serbest kenar ortası sehimi: geniş plaka q·a⁴/(8D) ile şerit q·a⁴/(8D(1−ν²)) arasında | 0,2116–0,2310 mm | 0,2148 mm | — | aralıkta | aralık |
+| <!--v:flex.rod-sag-->Ø8 × 400 mm çelik çubuk, kendi ağırlığıyla uç sehimi (I = πr⁴/4) | 0,3080 mm | 0,3059 mm | −0,0022 mm | −0,7 % | ±3 % |
+| <!--v:flex.rod-f1-->Aynı çubuğun ilk eğilme frekansı | 35,30 Hz | 35,36 Hz | +0,05 Hz | +0,2 % | ±3 % |
+| <!--v:flex.rod-stress-->Aynı çubuğun kök gerilmesi (M·r/I) | 6,161 MPa | 6,145 MPa | −0,015 MPa | −0,3 % | ±3 % |
+| <!--v:flex.tube-sag-->Ø20 × 1 × 600 mm alüminyum boru, uç sehimi (I = π(r⁴dış − r⁴iç)/4) | 0,1374 mm | 0,1375 mm | +0,0001 mm | +0,07 % | ±3 % |
+| <!--v:flex.tube-f1-->Aynı borunun ilk eğilme frekansı | 52,85 Hz | 53,33 Hz | +0,48 Hz | +0,9 % | ±3 % |
+| <!--v:flex.cool-->300 × 25 × 2 mm çelik çubuk, esnek ve rijit, 120 °C'den durgun havada 5 s soğuma | −1,504 K (rijit) | −1,504 K | 0 K | ≈0 % | ±2 % |
+| <!--v:flex.push-->Serbest esnek çubuğa 0,5 N sabit itiş: 0,2 s'deki yol (½·F/m·t²), kökte ve uçta | 84,93 mm | 84,90 / 84,90 mm | −0,02 mm | −0,03 % | ±3 % |
+| <!--v:flex.pla-warm-->150 × 20 × 3 mm PLA cetvelin 55 °C'deki sehimi, 25 °C'dekine oranla (E(25)/E(55)) | ×1,453 | ×1,454 | 0 | +0,02 % | ±3 % |
+| <!--v:flex.drop-energy-->Kenetli çelik cetvele 28 mm'den düşen 50 g blok: en büyük mekanik enerjisi | 259,96 mJ (başlangıç) | 259,96 mJ | 0 mJ | ≈0 % | +0,1 % |
+| <!--v:flex.brazier-sag-->Ø40 × 0,2 mm alüminyum boru, Brazier sınırının %85'inde uç sehimi (M/EI = κ − 1,5·C·κ³ boyunca integral; doğrusal kuram 3,562) | 3,911 mm | 3,869 mm | −0,041 mm | −1,1 % | ±3 % |
+| <!--v:flex.brazier-ovality-->Aynı yükte kökte yassılma ζ | 0,141 | 0,098 | −0,043 | −31 % | ±5 % |
+| <!--v:flex.brazier-collapse-->Aynı borunun çöktüğü yük, Brazier sınırına (0,987·E·r·t²/√(1−ν²)) oranla | 1,000 | 1,013 | +0,013 | +1,3 % | ±3 % |
+| <!--v:flex.local-buckling-->Ø66 × 0,1 mm alüminyum borunun yerel burkulduğu yük, σkr·I/ro'ya oranla (NASA SP-8007 azaltma katsayısıyla) | 1,000 | 1,0010 | +0,0010 | +0,10 % | ±3 % |
+| <!--v:flex.plate-warm-->200 × 200 × 2 mm alüminyum plaka, bir kenarı ankastre, +99,3 K: serbest kenarın boyuna / enine yer değiştirmesi (α·ΔT·L) | 0,4579 / 0,4579 mm | 0,4580 / 0,4580 mm | +0,0001 mm | ≈0 % | ±5 % |
+| <!--v:flex.plate-held-->Aynı plaka iki ucundan tutulu: o yöndeki gerilme (−E(T)·α·ΔT) ve serbest kenarın yer değiştirmesi | −152 MPa / 0 | −151,7 MPa / 0,0000 mm | — | ≈0 % | −5 / +3 %, α·ΔT·L'nin ±5 %'i |
+| <!--v:flex.bar-grows-->300 mm alüminyum çubuk, bir ucu ankastre, +100 K: ucun boyuna yer değiştirmesi (α·ΔT·L) | 0,6900 mm | 0,6897 mm | −0,0003 mm | −0,04 % | −5 / +3 % |
+| <!--v:flex.bar-held-->100 × 10 × 10 mm çelik çubuk, iki ucu ankastre, +50 K: ısıl gerilme (−E(T)·α·ΔT) | −118,32 MPa | −118,33 MPa | −0,01 MPa | −0,01 % | ±1 % |
+| <!--v:flex.strip-buckling-->300 × 25 × 1 mm çelik şerit, iki ucu ankastre, +30 K: burkulma gerilmesi (π²·E·I/(L/2)²/A) | −7,26 MPa | −7,26 MPa | 0 MPa | ≈0 % | ±0,1 % |
+| <!--v:flex.strip-bow-->Aynı şerit +29,6 K'de: ortasının yayı, a = (2/π)·√(L·ΔL) | 3,416 mm | 3,358 mm | −0,058 mm | −1,7 % | ±10 % |
+| <!--v:flex.arc-sag-->200 mm yarıçaplı çeyrek daire çelik şerit (20 × 1 mm), ayağından ankastre, kendi ağırlığı: uç sehimi (aynı merkez çizgisinde birim yük yöntemi) | 2,267 mm | 2,314 mm | +0,047 mm | +2,1 % | ±5 % |
+| <!--v:flex.arc-forward-->Aynı şeridin ucunun öne yatması | 2,910 mm | 2,933 mm | +0,022 mm | +0,8 % | ±5 % |
+| <!--v:flex.panel-->200 mm genişliğinde çeyrek silindir panel, aynı yük: serbest kenarın yer değiştirmesi (geniş plaka D·b; şerit E·I 3,843 mm) | 3,520 mm | 3,524 mm | +0,004 mm | +0,1 % | D·b'nin −%10'u … E·I'nın +%10'u |
+| <!--v:flex.bimetal-->100 × 10 × 1 mm bimetal şerit (yarısı Invar, yarısı pirinç), bir ucu ankastre, +49,7 K: ucun kıvrılması (Timoshenko) | 6,933 mm | 6,937 mm | +0,003 mm | +0,05 % | ±3 % |
 | 80 × 20 × 2 mm PP şerit, ortasında 0,4 × 1,5 mm canlı menteşe, bir yarısı tutulu: öbür yarısının ağırlığıyla bandın eğilmesi (M/k, k = E·w·t³/(12·L)) | 2,713 mrad | 2,720 mrad | +0,007 mrad | +0,3 % | ±2 % |
 | Aynı bant 90° katlanınca taşıdığı moment (elastik-plastik kesit: σy·w·t²/4·(1 − (κy/κ)²/3)) | 26,302 mN·m | 26,293 mN·m | −0,009 mN·m | −0,03 % | ±1 % |
 | Aynı bant yavaşça bırakılınca durduğu açı (θ − M/k) | 75,58° | 75,56° | −0,02° | — | ±0,5° |

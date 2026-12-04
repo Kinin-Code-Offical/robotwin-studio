@@ -103,51 +103,51 @@ Tests: `CableStretchTests`. 22 AWG wire: 0.3255 mm² of copper, E·A 38.1 kN, yi
 
 | Measurement | Theory / reference | Simulation | Absolute error | Relative error | Acceptance |
 | --- | --- | --- | --- | --- | --- |
-| The copper's breaking stress (soft 22 AWG 7/30, 17.2 lb at least) | 215 MPa | 220 MPa | +5 MPa | +2.3 % | −3 … +5 % |
-| 1.5 kg let down slowly on 30 cm of wire: stretch (curl + W/E·A) | 0.53761 % | 0.53761 % | 0 | — | ±0.003 % |
-| 4 kg on the same wire: permanent stretch (the flow curve inverted) | 5.109 % | 5.109 % | 0 | — | ±1 % |
-| 3 of the 4 kg lifted off: stretch (the set stays, the elastic part springs back) | 5.6334 % | 5.6334 % | 0 | — | ±0.005 % |
-| The wire pulled at 0.1 m/s: its tensile curve from 0.2 to 40 % | the copper's curve | the same | — | <0.01 % | 1 % |
-| The same wire: the stretch / pull it breaks at | 45.69 % / 71.62 N | 45.70 % / 71.62 N | +0.01 % / 0 N | — | ±0.2 % / ±0.1 % |
-| 24 AWG / 36 AWG on a Dupont plug and 24 AWG soldered: what happens, at how many N | unplugs 3.5 / breaks 2.79 / breaks 45.04 | unplugs 3.50 / breaks 2.79 / breaks 45.04 | 0 | — | ±0.1 % |
-| 2 kg dropped through 5 cm of slack: permanent stretch (energy: m·g·(h + δ) = the work under the curve) | 15.21 % | 15.12 % | −0.09 % | — | ±5 % |
-| 2 kg dropped 25 cm | breaks | breaks | — | — | the same |
-| Soldered 24 AWG, a part dragged away with 100 N (world): it breaks, the circuit opens | 45.0 N, open | 45.0 N, 10¹² Ω | — | — | ±5 % |
+| <!--v:cable.copper-->The copper's breaking stress (soft 22 AWG 7/30, 17.2 lb at least) | 215 MPa | 220 MPa | +5 MPa | +2.5 % | −3 … +5 % |
+| <!--v:cable.elastic-->1.5 kg let down slowly on 30 cm of wire: stretch (curl + W/E·A) | 0.53761 % | 0.53761 % | 0 | — | ±0.003 % |
+| <!--v:cable.set-->4 kg on the same wire: permanent stretch (the flow curve inverted) | 5.109 % | 5.109 % | 0 | — | ±1 % |
+| <!--v:cable.unload-->3 of the 4 kg lifted off: stretch (the set stays, the elastic part springs back) | 5.6334 % | 5.6334 % | 0 | — | ±0.005 % |
+| <!--v:cable.curve-->The wire pulled at 0.1 m/s: its tensile curve from 0.2 to 40 % | the copper's curve | the same | — | <0.01 % | 1 % |
+| <!--v:cable.break-->The same wire: the stretch / pull it breaks at | 45.69 % / 71.62 N | 45.70 % / 71.62 N | +0.02 % / 0 N | — | ±0.2 % / ±0.1 % |
+| <!--v:cable.weakest-->24 AWG / 36 AWG on a Dupont plug and 24 AWG soldered: what happens, at how many N | unplugs 3.50 / breaks 2.79 / breaks 45.04 | unplugs 3.50 / breaks 2.79 / breaks 45.04 | 0 | — | ±0.1 % |
+| <!--v:cable.drop-caught-->2 kg dropped through 5 cm of slack: permanent stretch (energy: m·g·(h + δ) = the work under the curve) | 15.21 % | 15.12 % | −0.09 % | — | ±5 % |
+| <!--v:cable.drop-breaks-->2 kg dropped 25 cm | breaks | breaks | — | — | the same |
+| <!--v:cable.world-->Soldered 24 AWG, a part dragged away with 100 N (world): it breaks, the circuit opens | 45.0 N, open | 45.0 N, 1·10¹² Ω | — | — | ±5 % |
 
 ### Flexible bodies (beam and plate)
 
 | Measurement | Theory / reference | Simulation | Absolute error | Relative error | Acceptance |
 | --- | --- | --- | --- | --- | --- |
-| 300 × 25 × 1 mm steel ruler, tip sag under its own weight (q·L⁴/(8·E·I)) | 4.678 mm | 4.659 mm | −0.019 mm | −0.4 % | ±3 % |
-| The same ruler's first bending frequency (βL = 1.875) | 9.06 Hz | 9.08 Hz | +0.02 Hz | +0.2 % | ±3 % |
-| The ruler's sag with 20 g at its tip | 8.81 mm | 8.77 mm | −0.04 mm | −0.5 % | ±3 % |
-| The ruler's root stress (6·M/(b·h²)) | 20.79 MPa | 20.74 MPa | −0.05 MPa | −0.2 % | ±3 % |
-| 200 × 200 × 2 mm steel cantilever plate, mode 1 (Leissa, λ² = 3.492, ν = 0.3) | 42.31 Hz | 42.34 Hz | +0.03 Hz | +0.07 % | ±3 % |
-| The same plate, mode 2 (twisting, λ² = 8.525) | 103.29 Hz | 99.39 Hz (101.35 with 10 cells) | −3.90 Hz | −3.8 % (−1.9 % with 10 cells) | ±5 % |
-| The same plate's free-edge middle sag: between the wide plate's q·a⁴/(8D) and the strip's q·a⁴/(8D(1−ν²)) | 0.2116–0.2310 mm | 0.2148 mm | — | in range | range |
-| Ø8 × 400 mm steel rod, tip sag under its own weight (I = πr⁴/4) | 0.3080 mm | 0.3059 mm | −0.0021 mm | −0.7 % | ±3 % |
-| The same rod's first bending frequency | 35.30 Hz | 35.36 Hz | +0.06 Hz | +0.2 % | ±3 % |
-| The same rod's root stress (M·r/I) | 6.161 MPa | 6.145 MPa | −0.016 MPa | −0.3 % | ±3 % |
-| Ø20 × 1 × 600 mm aluminium tube, tip sag (I = π(r⁴out − r⁴in)/4) | 0.1374 mm | 0.1375 mm | +0.0001 mm | +0.07 % | ±3 % |
-| The same tube's first bending frequency | 52.85 Hz | 53.33 Hz | +0.48 Hz | +0.9 % | ±3 % |
-| A 300 × 25 × 2 mm steel bar, flexible and rigid, cooling 5 s from 120 °C in still air | −1.768 K (rigid) | −1.768 K | 0 K | 0 % | ±2 % |
-| A 0.5 N constant push on a free flexible bar: its travel in 0.2 s (½·F/m·t²), at the root and the tip | 84.93 mm | 84.90 / 84.90 mm | −0.03 mm | −0.04 % | ±3 % |
-| A 150 × 20 × 3 mm PLA ruler's sag at 55 °C against 25 °C (E(25)/E(55)) | ×1.453 | ×1.454 | +0.001 | +0.07 % | ±3 % |
-| A 50 g block dropped 28 mm on a clamped steel ruler: its largest mechanical energy | 259.96 mJ (start) | 259.96 mJ | 0 mJ | 0 % | +0.1 % |
-| A Ø40 × 0.2 mm aluminium tube at 85 % of Brazier's limit, tip sag (M/EI = κ − 1.5·C·κ³ integrated along it; linear theory 3.562) | 3.911 mm | 3.868 mm | −0.043 mm | −1.1 % | ±3 % |
-| The same load, flattening ζ at the root | 0.098 | 0.098 | 0 | 0 % | ±5 % |
-| The same tube's collapse load against Brazier's limit (0.987·E·r·t²/√(1−ν²)) | 1.000 | 1.008 | +0.008 | +0.8 % | ±3 % |
-| A Ø66 × 0.1 mm aluminium tube's local buckling load against σcr·I/ro (NASA SP-8007's knockdown) | 1.000 | 1.0005 | +0.0005 | +0.05 % | ±3 % |
-| A 200 × 200 × 2 mm aluminium plate clamped along one edge, +99.3 K: its free edge's move along it / across (α·ΔT·L) | 0.454 / 0.454 mm | 0.4568 / 0.4568 mm | +0.003 mm | +0.6 % | ±5 % |
-| The same plate held at both ends: its stress along them (−E(T)·α·ΔT) and its free edge's move | −151 MPa / 0 | −151.3 MPa / 0.0000 mm | — | 0 % | −5 / +3 %, ±5 % of α·ΔT·L |
-| A 300 mm aluminium bar clamped at one end, +100 K: its tip's move along it (α·ΔT·L) | 0.6900 mm | 0.6896 mm | −0.0004 mm | −0.06 % | −5 / +3 % |
-| A 100 × 10 × 10 mm steel bar clamped at both ends, +50 K: its thermal stress (−E(T)·α·ΔT) | −118.32 MPa | −118.33 MPa | −0.01 MPa | +0.01 % | ±1 % |
-| A 300 × 25 × 1 mm steel strip clamped at both ends, +30 K: its buckling stress (π²·E·I/(L/2)²/A) | −7.26 MPa | −7.26 MPa | 0 | 0 % | ±0.1 % |
-| The same strip at +29.6 K: its middle's bow, a = (2/π)·√(L·ΔL) | 3.410 mm | 3.352 mm | −0.058 mm | −1.7 % | ±10 % |
-| A quarter-circle steel strip of 200 mm radius (20 × 1 mm) clamped at its foot, its own weight: tip sag (the unit-load method on the same centreline) | 2.267 mm | 2.314 mm | +0.047 mm | +2.1 % | ±5 % |
-| The same strip's tip leaning forward | 2.910 mm | 2.933 mm | +0.023 mm | +0.8 % | ±5 % |
-| A quarter-cylinder panel 200 mm wide, the same load: its free edge's move (a wide plate's D·b; the strip's E·I 3.843 mm) | 3.520 mm | 3.524 mm | +0.004 mm | +0.1 % | −10 % of D·b … +10 % of E·I |
-| A 100 × 10 × 1 mm bimetal strip (half Invar, half brass) clamped at one end, +49.7 K: its tip's curl (Timoshenko) | 6.930 mm | 6.933 mm | +0.003 mm | +0.04 % | ±3 % |
+| <!--v:flex.ruler-sag-->300 × 25 × 1 mm steel ruler, tip sag under its own weight (q·L⁴/(8·E·I)) | 4.678 mm | 4.659 mm | −0.019 mm | −0.4 % | ±3 % |
+| <!--v:flex.ruler-f1-->The same ruler's first bending frequency (βL = 1.875) | 9.06 Hz | 9.08 Hz | +0.02 Hz | +0.2 % | ±3 % |
+| <!--v:flex.ruler-20g-->The ruler's sag with 20 g at its tip | 8.81 mm | 8.76 mm | −0.05 mm | −0.5 % | ±3 % |
+| <!--v:flex.ruler-stress-->The ruler's root stress (6·M/(b·h²)) | 20.79 MPa | 20.74 MPa | −0.05 MPa | −0.3 % | ±3 % |
+| <!--v:flex.plate-f1-->200 × 200 × 2 mm steel cantilever plate, mode 1 (Leissa, λ² = 3.492, ν = 0.3) | 42.31 Hz | 42.34 Hz | +0.03 Hz | +0.08 % | ±3 % |
+| <!--v:flex.plate-f2-->The same plate, mode 2 (twisting, λ² = 8.525) | 103.29 Hz | 99.39 Hz | −3.90 Hz | −3.8 % | ±5 % |
+| <!--v:flex.plate-sag-->The same plate's free-edge middle sag: between the wide plate's q·a⁴/(8D) and the strip's q·a⁴/(8D(1−ν²)) | 0.2116–0.2310 mm | 0.2148 mm | — | in the range | range |
+| <!--v:flex.rod-sag-->Ø8 × 400 mm steel rod, tip sag under its own weight (I = πr⁴/4) | 0.3080 mm | 0.3059 mm | −0.0022 mm | −0.7 % | ±3 % |
+| <!--v:flex.rod-f1-->The same rod's first bending frequency | 35.30 Hz | 35.36 Hz | +0.05 Hz | +0.2 % | ±3 % |
+| <!--v:flex.rod-stress-->The same rod's root stress (M·r/I) | 6.161 MPa | 6.145 MPa | −0.015 MPa | −0.3 % | ±3 % |
+| <!--v:flex.tube-sag-->Ø20 × 1 × 600 mm aluminium tube, tip sag (I = π(r⁴out − r⁴in)/4) | 0.1374 mm | 0.1375 mm | +0.0001 mm | +0.07 % | ±3 % |
+| <!--v:flex.tube-f1-->The same tube's first bending frequency | 52.85 Hz | 53.33 Hz | +0.48 Hz | +0.9 % | ±3 % |
+| <!--v:flex.cool-->A 300 × 25 × 2 mm steel bar, flexible and rigid, cooling 5 s from 120 °C in still air | −1.504 K (rigid) | −1.504 K | 0 K | ≈0 % | ±2 % |
+| <!--v:flex.push-->A 0.5 N constant push on a free flexible bar: its travel in 0.2 s (½·F/m·t²), at the root and the tip | 84.93 mm | 84.90 / 84.90 mm | −0.02 mm | −0.03 % | ±3 % |
+| <!--v:flex.pla-warm-->A 150 × 20 × 3 mm PLA ruler's sag at 55 °C against 25 °C (E(25)/E(55)) | ×1.453 | ×1.454 | 0 | +0.02 % | ±3 % |
+| <!--v:flex.drop-energy-->A 50 g block dropped 28 mm on a clamped steel ruler: its largest mechanical energy | 259.96 mJ (start) | 259.96 mJ | 0 mJ | ≈0 % | +0.1 % |
+| <!--v:flex.brazier-sag-->A Ø40 × 0.2 mm aluminium tube at 85 % of Brazier's limit, tip sag (M/EI = κ − 1.5·C·κ³ integrated along it; linear theory 3.562) | 3.911 mm | 3.869 mm | −0.041 mm | −1.1 % | ±3 % |
+| <!--v:flex.brazier-ovality-->The same load, flattening ζ at the root | 0.141 | 0.098 | −0.043 | −31 % | ±5 % |
+| <!--v:flex.brazier-collapse-->The same tube's collapse load against Brazier's limit (0.987·E·r·t²/√(1−ν²)) | 1.000 | 1.013 | +0.013 | +1.3 % | ±3 % |
+| <!--v:flex.local-buckling-->A Ø66 × 0.1 mm aluminium tube's local buckling load against σcr·I/ro (NASA SP-8007's knockdown) | 1.000 | 1.0010 | +0.0010 | +0.10 % | ±3 % |
+| <!--v:flex.plate-warm-->A 200 × 200 × 2 mm aluminium plate clamped along one edge, +99.3 K: its free edge's move along it / across (α·ΔT·L) | 0.4579 / 0.4579 mm | 0.4580 / 0.4580 mm | +0.0001 mm | ≈0 % | ±5 % |
+| <!--v:flex.plate-held-->The same plate held at both ends: its stress along them (−E(T)·α·ΔT) and its free edge's move | −152 MPa / 0 | −151.7 MPa / 0.0000 mm | — | ≈0 % | −5 / +3 %, ±5 % of α·ΔT·L |
+| <!--v:flex.bar-grows-->A 300 mm aluminium bar clamped at one end, +100 K: its tip's move along it (α·ΔT·L) | 0.6900 mm | 0.6897 mm | −0.0003 mm | −0.04 % | −5 / +3 % |
+| <!--v:flex.bar-held-->A 100 × 10 × 10 mm steel bar clamped at both ends, +50 K: its thermal stress (−E(T)·α·ΔT) | −118.32 MPa | −118.33 MPa | −0.01 MPa | −0.01 % | ±1 % |
+| <!--v:flex.strip-buckling-->A 300 × 25 × 1 mm steel strip clamped at both ends, +30 K: its buckling stress (π²·E·I/(L/2)²/A) | −7.26 MPa | −7.26 MPa | 0 MPa | ≈0 % | ±0.1 % |
+| <!--v:flex.strip-bow-->The same strip at +29.6 K: its middle's bow, a = (2/π)·√(L·ΔL) | 3.416 mm | 3.358 mm | −0.058 mm | −1.7 % | ±10 % |
+| <!--v:flex.arc-sag-->A quarter-circle steel strip of 200 mm radius (20 × 1 mm) clamped at its foot, its own weight: tip sag (the unit-load method on the same centreline) | 2.267 mm | 2.314 mm | +0.047 mm | +2.1 % | ±5 % |
+| <!--v:flex.arc-forward-->The same strip's tip leaning forward | 2.910 mm | 2.933 mm | +0.022 mm | +0.8 % | ±5 % |
+| <!--v:flex.panel-->A quarter-cylinder panel 200 mm wide, the same load: its free edge's move (a wide plate's D·b; the strip's E·I 3.843 mm) | 3.520 mm | 3.524 mm | +0.004 mm | +0.1 % | −10 % of D·b … +10 % of E·I |
+| <!--v:flex.bimetal-->A 100 × 10 × 1 mm bimetal strip (half Invar, half brass) clamped at one end, +49.7 K: its tip's curl (Timoshenko) | 6.933 mm | 6.937 mm | +0.003 mm | +0.05 % | ±3 % |
 | An 80 × 20 × 2 mm PP strip with a 0.4 × 1.5 mm living hinge across its middle, one half held: the band's bend under the other half's weight (M/k, k = E·w·t³/(12·L)) | 2.713 mrad | 2.720 mrad | +0.007 mrad | +0.3 % | ±2 % |
 | The same band folded to 90°: the moment it carries (the elastic-plastic section's σy·w·t²/4·(1 − (κy/κ)²/3)) | 26.302 mN·m | 26.293 mN·m | −0.009 mN·m | −0.03 % | ±1 % |
 | The same band let go slowly: where it rests (θ − M/k) | 75.58° | 75.56° | −0.02° | — | ±0.5° |

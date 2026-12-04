@@ -100,6 +100,9 @@ namespace RobotTwin.CoreSim.Tests
             // published: soft 22 AWG 7/30 (7 strands of 30 AWG, 0.356 mm²) breaks at 17.2 lb at least, 215 MPa
             double published = 17.2 * 4.448 / (7 * Math.PI * Math.Pow(0.127e-3 * Math.Pow(92, (36 - 30) / 39.0), 2) / 4);
             _out.WriteLine($"breaking stress {r.BreakingForce / area / 1e6:F0} MPa, published {published / 1e6:F0} MPa");
+            double got = r.BreakingForce / area;   // [d21-1b]
+            ValidationRecord.Cells("cable.copper", new ValidationRecord.Cell(published / 1e6, "0", "MPa"), new ValidationRecord.Cell(got / 1e6, "0", "MPa"),
+                new ValidationRecord.Cell((got - published) / 1e6, "+0", "MPa"), new ValidationRecord.Cell((got / published - 1) * 100, "+0.0", "", percentFirst: true));
             Assert.InRange(r.BreakingForce / area, published * 0.97, published * 1.05);
         }
 
@@ -117,6 +120,8 @@ namespace RobotTwin.CoreSim.Tests
             double e = Stretch(rope);
             double theory = CableRope.CurlStrain + (weight - rope.CurlForce) / rope.CopperStiffness;
             _out.WriteLine($"1.5 kg on 22 AWG: stretched {e * 100:F5} % (theory {theory * 100:F5} %), {e * rope.Length * 1000:F3} mm; pull {rope.Pull:F2} N (weight {weight:F2}), the solver's {rope.Tether!.Tension:F2} N; set {rope.PlasticStrain:E2}; moving {w.Velocity.Length * 1000:F3} mm/s");
+            ValidationRecord.Cells("cable.elastic", new ValidationRecord.Cell(theory * 100, "0.00000", "", percentFirst: true), new ValidationRecord.Cell(e * 100, "0.00000", "", percentFirst: true),   // [d21-1b]
+                new ValidationRecord.Cell((e - theory) * 100, "+0.00000"), ValidationRecord.Cell.Of("—"));
             Assert.InRange(e, theory - 3e-5, theory + 3e-5);
             Assert.Equal(0, rope.PlasticStrain);
             Assert.InRange(rope.Pull, weight * 0.99, weight * 1.01);
@@ -140,6 +145,8 @@ namespace RobotTwin.CoreSim.Tests
             double theory = SetUnder(rope, weight);
             double loadedTheory = CableRope.CurlStrain + theory + (weight - rope.CurlForce) / rope.CopperStiffness;
             _out.WriteLine($"4 kg: set {set * 100:F3} % (theory {theory * 100:F3} %), stretched {loaded * 100:F3} % (theory {loadedTheory * 100:F3} %), pull {rope.Pull:F2} N");
+            ValidationRecord.Cells("cable.set", new ValidationRecord.Cell(theory * 100, "0.000", "", percentFirst: true), new ValidationRecord.Cell(set * 100, "0.000", "", percentFirst: true),   // [d21-1b]
+                new ValidationRecord.Cell((set - theory) * 100, "+0.000"), ValidationRecord.Cell.Of("—"));
             Assert.InRange(set, theory * 0.99, theory * 1.01);
             Assert.InRange(loaded, loadedTheory - 0.001, loadedTheory + 0.001);
 
@@ -157,6 +164,8 @@ namespace RobotTwin.CoreSim.Tests
             double unloadedTheory = CableRope.CurlStrain + set + (1 * G - rope.CurlForce) / rope.CopperStiffness;
             _out.WriteLine($"lifted to 1 kg: stretched {unloaded * 100:F4} % (theory {unloadedTheory * 100:F4} %), set {rope.PlasticStrain * 100:F3} %, sprang back {(loaded - unloaded) * rope.Length * 1000:F3} mm");
             Assert.InRange(rope.PlasticStrain, set, set + 1e-5);   // the set stays: unloading takes none of it back
+            ValidationRecord.Cells("cable.unload", new ValidationRecord.Cell(unloadedTheory * 100, "0.0000", "", percentFirst: true),   // [d21-1b]
+                new ValidationRecord.Cell(unloaded * 100, "0.0000", "", percentFirst: true), new ValidationRecord.Cell((unloaded - unloadedTheory) * 100, "+0.0000"), ValidationRecord.Cell.Of("—"));
             Assert.InRange(unloaded, unloadedTheory - 5e-5, unloadedTheory + 5e-5);
         }
 
@@ -204,6 +213,12 @@ namespace RobotTwin.CoreSim.Tests
 
             double breakTheory = CableRope.CurlStrain + rope.Conductor.Elongation + (rope.BreakingForce - rope.CurlForce) / rope.CopperStiffness;
             _out.WriteLine($"broke at {strainAtBreak * 100:F2} % (theory {breakTheory * 100:F2} %) with {brokeWith:F2} N (theory {rope.BreakingForce:F2} N), at end {(ReferenceEquals(brokeAt, rope.A) ? "A" : "B")}; worst curve error {worst * 100:F2} %");
+            ValidationRecord.Cells("cable.curve", ValidationRecord.Cell.Of("bakır eğrisi", "the copper's curve"), ValidationRecord.Cell.Of("aynı", "the same"), ValidationRecord.Cell.Of("—"),   // [d21-1b]
+                ValidationRecord.Text("<%{0}", "<{0} %", ValidationRecord.Num(Math.Max(worst * 100, 0.01), "0.00")));
+            ValidationRecord.Cells("cable.break", ValidationRecord.Text("%{0} / {1} N", "{0} % / {1} N", ValidationRecord.Num(breakTheory * 100, "0.00"), ValidationRecord.Num(rope.BreakingForce, "0.00")),
+                ValidationRecord.Text("%{0} / {1} N", "{0} % / {1} N", ValidationRecord.Num(strainAtBreak * 100, "0.00"), ValidationRecord.Num(brokeWith, "0.00")),
+                ValidationRecord.Text("{0} / {1} N", "{0} / {1} N", ValidationRecord.Pct((strainAtBreak - breakTheory) * 100, "+0.00"), ValidationRecord.Num(brokeWith - rope.BreakingForce, "+0.00")),
+                ValidationRecord.Cell.Of("—"));
             Assert.NotNull(brokeAt);
             Assert.False(unplugged, "soldered: it breaks, it does not come out");
             Assert.True(rope.Broken);
@@ -238,6 +253,14 @@ namespace RobotTwin.CoreSim.Tests
 
             double at = expected == "unplugs" ? rope.PullOutForce : rope.BreakingForce;
             _out.WriteLine($"{awg} AWG {(soldered ? "soldered" : "plugged")}: {what} at {force:F2} N (expected {expected} at {at:F2} N; plug {rope.PullOutForce:F1} N, copper {rope.BreakingForce:F2} N), set {rope.PlasticStrain * 100:F2} %");
+            ValidationRecord.Gather("cable.weakest", awg == 24 && !soldered ? 0 : awg == 36 ? 1 : 2, 3, (E: expected, At: at, What: what ?? "", F: force), r =>   // [d21-1b]
+            {
+                string Tr(string w) => w == "unplugs" ? "çıkar" : w == "breaks" ? "kopar" : "—";
+                ValidationRecord.Cell Line(Func<(string E, double At, string What, double F), string> word, Func<(string E, double At, string What, double F), double> n) =>
+                    ValidationRecord.Cell.Of(string.Join(" / ", r.Select(x => Tr(word(x)) + " " + ValidationRecord.Num(n(x), "0.00").Tr)), string.Join(" / ", r.Select(x => word(x) + " " + ValidationRecord.Num(n(x), "0.00").En)));
+                ValidationRecord.Cells("cable.weakest", Line(x => x.E, x => x.At), Line(x => x.What, x => x.F),
+                    ValidationRecord.Cell.Of(r.All(x => Math.Abs(x.F - x.At) < 0.005) ? "0" : "—"), ValidationRecord.Cell.Of("—"));
+            });
             Assert.Equal(expected, what);
             Assert.InRange(force, at * 0.999, at * 1.001);
         }
@@ -283,6 +306,12 @@ namespace RobotTwin.CoreSim.Tests
             }
 
             _out.WriteLine($"2 kg dropped {drop * 100:F0} cm: {(broke ? "broke" : "caught")} (theory: {(breaks ? "breaks" : "caught")}), set {rope.PlasticStrain * 100:F2} % (theory {setTheory * 100:F2} %), peak pull {peak:F1} N (the weight {mass * G:F1} N)");
+            if (drop > 0.1)   // [d21-1b]
+                ValidationRecord.Cells("cable.drop-breaks", breaks ? ValidationRecord.Cell.Of("kopar", "breaks") : ValidationRecord.Cell.Of("tutar", "caught"),
+                    broke ? ValidationRecord.Cell.Of("kopar", "breaks") : ValidationRecord.Cell.Of("tutar", "caught"), ValidationRecord.Cell.Of("—"), ValidationRecord.Cell.Of("—"));
+            else
+                ValidationRecord.Cells("cable.drop-caught", new ValidationRecord.Cell(setTheory * 100, "0.00", "", percentFirst: true), new ValidationRecord.Cell(rope.PlasticStrain * 100, "0.00", "", percentFirst: true),
+                    new ValidationRecord.Cell((rope.PlasticStrain - setTheory) * 100, "+0.00", "", percentFirst: true), ValidationRecord.Cell.Of("—"));
             Assert.Equal(breaks, broke);
             if (breaks) return;
             Assert.InRange(rope.PlasticStrain, setTheory * 0.95, setTheory * 1.05);
@@ -322,6 +351,8 @@ namespace RobotTwin.CoreSim.Tests
 
             var wire = wc.CableDevices[cable.Id];
             _out.WriteLine($"peak {peak:F1} N (copper {rope.BreakingForce:F1} N, plug {rope.PullOutForce:F1} N); {ev?.Message}; {ev?.English}; wire {wire.Resistance:G3} Ω");
+            ValidationRecord.Cells("cable.world", ValidationRecord.Text("{0} N, açık", "{0} N, open", ValidationRecord.Num(rope.BreakingForce, "0.0")),   // [d21-1b]
+                ValidationRecord.Text("{0} N, {1} Ω", "{0} N, {1} Ω", ValidationRecord.Num(peak, "0.0"), ValidationRecord.Sci(wire.Resistance)), ValidationRecord.Cell.Of("—"), ValidationRecord.Cell.Of("—"));
             Assert.NotNull(ev);
             Assert.True(p.CableBroken(cable.Id));
             Assert.True(wire.Resistance > 1e9, "the broken wire no longer conducts");

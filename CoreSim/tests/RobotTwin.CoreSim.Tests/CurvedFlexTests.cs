@@ -120,6 +120,8 @@ namespace RobotTwin.CoreSim.Tests
             double sag = rest.Z - tips.Average(t => t.Z), forward = tips.Average(t => t.X) - rest.X;
             double straightSag = weight * Math.Pow(length, 4) / (8 * ei);
             _out.WriteLine($"tip sag {sag * 1e3:F3} mm (theory {down * 1e3:F3}), tip forward {forward * 1e3:F3} mm (theory {along * 1e3:F3}); a straight strip would sag {straightSag * 1e3:F2} mm");
+            ValidationRecord.Row("flex.arc-sag", down * 1e3, sag * 1e3, "mm", 3, 1);   // [d21-1b]
+            ValidationRecord.Row("flex.arc-forward", along * 1e3, forward * 1e3, "mm", 3, 1);
             Assert.InRange(sag, 0.95 * down, 1.05 * down);
             Assert.InRange(forward, 0.95 * along, 1.05 * along);   // its weight leans the arc forward, as a unit load along +x shows
         }
@@ -158,6 +160,7 @@ namespace RobotTwin.CoreSim.Tests
             var (down, along) = Theory(length, straight, r, weight, ei);
             double beam = Math.Sqrt(down * down + along * along), wide = beam * (1 - steel.Nu * steel.Nu), moved = readings.Average();
             _out.WriteLine($"{plate.Nu + 1} × {plate.Nv + 1} cells: free edge moved {moved * 1e3:F3} mm; strip theory {beam * 1e3:F3} mm (E·I), wide plate {wide * 1e3:F3} mm (D·b)");
+            ValidationRecord.Row("flex.panel", wide * 1e3, moved * 1e3, "mm", 3, 1);   // [d21-1b] against the wide plate's D·b
             Assert.InRange(moved, 0.9 * wide, 1.1 * beam);
         }
 

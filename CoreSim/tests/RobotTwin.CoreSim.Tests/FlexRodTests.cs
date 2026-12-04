@@ -77,6 +77,9 @@ namespace RobotTwin.CoreSim.Tests
                 if (late[k - 1].Z < mean && late[k].Z >= mean) ups.Add(late[k].T);
             double f = (ups.Count - 1) / (ups[^1] - ups[0]);
             _out.WriteLine($"{material} Ø{d * 1000:0} mm wall {wall * 1000:0.0} mm: sag {-mean * 1e3:F4} mm (theory {sag * 1e3:F4}), f1 {f:F2} Hz (theory {f1:F2}), mass {mu * length * 1000:F1} g");
+            string which = wall > 0 ? "tube" : "rod";   // [d21-1b]
+            ValidationRecord.Row("flex." + which + "-sag", sag * 1e3, -mean * 1e3, "mm", 4, wall > 0 ? 2 : 1);
+            ValidationRecord.Row("flex." + which + "-f1", f1, f, "Hz", 2, 1);
             Assert.InRange(-mean, sag * 0.97, sag * 1.03);
             Assert.InRange(f, f1 * 0.97, f1 * 1.03);
         }
@@ -98,6 +101,7 @@ namespace RobotTwin.CoreSim.Tests
             var reading = p.FlexStateOf(rod.Id)!.Value;
             _out.WriteLine($"root M {reading.Moment:F4} N·m (theory {m:F4}), σeq {reading.EquivalentStress / 1e6:F3} MPa (theory {sigma / 1e6:F3}) at {reading.Where * 1000:F0} mm");
             Assert.InRange(reading.Moment, m * 0.97, m * 1.03);
+            ValidationRecord.Row("flex.rod-stress", sigma / 1e6, reading.EquivalentStress / 1e6, "MPa", 3, 1);   // [d21-1b]
             Assert.InRange(reading.EquivalentStress, sigma * 0.97, sigma * 1.03);
             Assert.True(reading.EquivalentStress < reading.Yield);
         }

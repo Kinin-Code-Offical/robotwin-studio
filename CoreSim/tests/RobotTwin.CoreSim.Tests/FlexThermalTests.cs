@@ -55,6 +55,7 @@ namespace RobotTwin.CoreSim.Tests
             double grew = p.FlexTip(bar.Id)!.Value.X - x0, expected = StructuralMaterial.For("ALÜMİNYUM").Alpha * 100 * 0.3;
             var s = p.FlexStateOf(bar.Id)!.Value;
             _out.WriteLine($"+100 K: the tip moved {grew * 1e3:F4} mm along the bar (α·ΔT·L {expected * 1e3:F4} mm); thermal stress {s.ThermalStress / 1e6:F2} MPa");
+            ValidationRecord.Row("flex.bar-grows", expected * 1e3, grew * 1e3, "mm", 4);   // [d21-1b]
             Assert.InRange(grew, 0.95 * expected, 1.03 * expected);
             Assert.Equal(0, s.ThermalStress);
         }
@@ -77,6 +78,7 @@ namespace RobotTwin.CoreSim.Tests
             var s = p.FlexStateOf(bar.Id)!.Value;
             double moved = p.FlexPieces(bar.Id)!.Select((x, i) => (x.Position - before[i]).Length).Max();
             _out.WriteLine($"+50 K held: thermal stress {s.ThermalStress / 1e6:F2} MPa (−E·α·ΔT {expected / 1e6:F2}), von Mises {s.EquivalentStress / 1e6:F1} MPa, buckled {s.ThermalBuckled}, pieces moved ≤ {moved * 1e6:F1} µm");
+            ValidationRecord.Row("flex.bar-held", expected / 1e6, s.ThermalStress / 1e6, "MPa", 2);   // [d21-1b]
             Assert.InRange(s.ThermalStress, expected * 1.01, expected * 0.99);
             Assert.False(s.ThermalBuckled);
             Assert.True(s.EquivalentStress >= Math.Abs(s.ThermalStress), "its stress counts in its yield check");
@@ -110,6 +112,8 @@ namespace RobotTwin.CoreSim.Tests
             var events = p.DrainEvents().Where(x => x.Message.Contains("ısıl burkulma")).ToList();
             _out.WriteLine($"+{t - 20:F1} K held: thermal stress {s.ThermalStress / 1e6:F2} MPa (Euler {-e * critical / 1e6:F2}), buckled {s.ThermalBuckled}; " +
                            $"its middle bowed {bow * 1000:F3} mm (a = (2/π)·√(L·ΔL) {expected * 1000:F3} mm), largest stress {s.EquivalentStress / 1e6:F1} MPa; {events.FirstOrDefault()?.Message}");
+            ValidationRecord.Row("flex.strip-buckling", -e * critical / 1e6, s.ThermalStress / 1e6, "MPa", 2, 0);   // [d21-1b]
+            ValidationRecord.Row("flex.strip-bow", expected * 1000, Math.Abs(bow) * 1000, "mm", 3, 1);
             Assert.True(s.ThermalBuckled);
             Assert.Single(events);
             Assert.InRange(s.ThermalStress, -e * critical * 1.001, -e * critical * 0.999);
@@ -190,6 +194,7 @@ namespace RobotTwin.CoreSim.Tests
             for (int i = 0; i < 1000; i++) p.Advance(1e-3, null);
             double back = p.FlexTip(bar.Id)!.Value.Z - z0;
             _out.WriteLine($"+{t - 20:F1} K: the tip curled {curled * 1e3:F3} mm (Timoshenko κ {kappa:F3} 1/m: {expected * 1e3:F3} mm); back at 20 °C {back * 1e3:F4} mm");
+            ValidationRecord.Row("flex.bimetal", Math.Abs(expected) * 1e3, Math.Abs(curled) * 1e3, "mm", 3);   // [d21-1b]
             Assert.InRange(curled, expected * 1.03, expected * 0.97);
             Assert.True(Math.Abs(back) < 0.02 * Math.Abs(expected), "straight again at the room's temperature");
 

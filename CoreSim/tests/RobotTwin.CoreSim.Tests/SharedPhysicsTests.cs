@@ -59,6 +59,8 @@ namespace RobotTwin.CoreSim.Tests
             double rigid = Drop(false), flexible = Drop(true);
             _out.WriteLine($"5 s: rigid −{rigid:F3} K, flexible −{flexible:F3} K");
             Assert.True(rigid > 0.2, "the bar cools");
+            ValidationRecord.Cells("flex.cool", ValidationRecord.Text("{0} K (rijit)", "{0} K (rigid)", ValidationRecord.Num(-rigid, "0.000")), new ValidationRecord.Cell(-flexible, "0.000", "K"),   // [d21-1b]
+                new ValidationRecord.Cell(rigid - flexible, "+0.000", "K"), new ValidationRecord.Cell((flexible / rigid - 1) * 100, "+0", "", true));
             Assert.InRange(flexible, rigid * 0.98, rigid * 1.02);
         }
 
@@ -81,6 +83,9 @@ namespace RobotTwin.CoreSim.Tests
             double expected = 0.5 * force / Mass * t * t;
             double root = after[0].Position.Z - before[0].Position.Z, tip = after[^1].Position.Z - before[^1].Position.Z;
             _out.WriteLine($"0.2 s: root +{root * 1000:F2} mm, tip +{tip * 1000:F2} mm (F/m: {expected * 1000:F2})");
+            ValidationRecord.Cells("flex.push", new ValidationRecord.Cell(expected * 1000, "0.00", "mm"),   // [d21-1b]
+                ValidationRecord.Text("{0} / {1} mm", "{0} / {1} mm", ValidationRecord.Num(root * 1000, "0.00"), ValidationRecord.Num(tip * 1000, "0.00")),
+                new ValidationRecord.Cell((root - expected) * 1000, "+0.00", "mm"), new ValidationRecord.Cell((root / expected - 1) * 100, "+0.00", "", true));
             Assert.InRange(root, expected * 0.97, expected * 1.03);
             Assert.InRange(tip, expected * 0.97, expected * 1.03);
         }
@@ -127,6 +132,8 @@ namespace RobotTwin.CoreSim.Tests
             _out.WriteLine($"tip lowest {lowest * 1000:F2} mm, block rests at ({rest.X * 1000:F1}, {rest.Y * 1000:F1}, {rest.Z * 1000:F1}) mm, energy {start * 1000:F2} → most {most * 1000:F2} mJ");
             Assert.True(lowest < -0.002, "the landing bends the ruler");
             Assert.True(rest.Z > 0.49 && Math.Abs(rest.Y) < 0.005, "the block rests on the ruler");
+            ValidationRecord.Cells("flex.drop-energy", ValidationRecord.Text("{0} mJ (başlangıç)", "{0} mJ (start)", ValidationRecord.Num(start * 1000, "0.00")),   // [d21-1b]
+                new ValidationRecord.Cell(most * 1000, "0.00", "mJ"), new ValidationRecord.Cell((most - start) * 1000, "+0.00", "mJ"), new ValidationRecord.Cell((most / start - 1) * 100, "+0", "", true));
             Assert.True(most <= start * 1.001, "no energy from nowhere");
         }
 
@@ -155,6 +162,8 @@ namespace RobotTwin.CoreSim.Tests
             var pla = RobotTwin.CoreSim.Analysis.Fem.StructuralMaterial.For("PLA");
             double cold = Sag(25), warm = Sag(55), expected = pla.ModulusFactor(25) / pla.ModulusFactor(55);
             _out.WriteLine($"sag 25 °C {cold * 1000:F3} mm, 55 °C {warm * 1000:F3} mm: ×{warm / cold:F3} (1/E(T): ×{expected:F3})");
+            ValidationRecord.Cells("flex.pla-warm", ValidationRecord.Text("×{0}", "×{0}", ValidationRecord.Num(expected, "0.000")), ValidationRecord.Text("×{0}", "×{0}", ValidationRecord.Num(warm / cold, "0.000")),   // [d21-1b]
+                new ValidationRecord.Cell(warm / cold - expected, "+0.000"), new ValidationRecord.Cell((warm / cold / expected - 1) * 100, "+0.00", "", true));
             Assert.InRange(warm / cold, expected * 0.97, expected * 1.03);
         }
 

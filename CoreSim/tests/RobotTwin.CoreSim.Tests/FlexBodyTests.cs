@@ -64,6 +64,8 @@ namespace RobotTwin.CoreSim.Tests
                 if (late[i - 1].Z < mean && late[i].Z >= mean) ups.Add(late[i].T);
             double f = (ups.Count - 1) / (ups[^1] - ups[0]);
             _out.WriteLine($"sag {-mean * 1000:F3} mm (theory {sag * 1000:F3}), f1 {f:F2} Hz (theory {f1:F2})");
+            ValidationRecord.Row("flex.ruler-sag", sag * 1000, -mean * 1000, "mm", 3, 1);   // [d21-1b]
+            ValidationRecord.Row("flex.ruler-f1", f1, f, "Hz", 2, 1);
             Assert.InRange(-mean, sag * 0.97, sag * 1.03);
             Assert.InRange(f, f1 * 0.97, f1 * 1.03);
         }
@@ -84,6 +86,7 @@ namespace RobotTwin.CoreSim.Tests
             double sag = q * Math.Pow(L, 4) / (8 * steel.E * B * H * H * H / 12);
             _out.WriteLine($"root M {s.Moment:F4} N·m (theory {moment:F4}), σ {s.BendingStress / 1e6:F2} MPa (theory {stress / 1e6:F2}), tip {s.TipDeflection * 1000:F3} mm (theory {sag * 1000:F3}), SF {s.SafetyFactor:F1} at {s.Where * 1000:F0} mm");
             Assert.InRange(s.Moment, moment * 0.97, moment * 1.03);
+            ValidationRecord.Row("flex.ruler-stress", stress / 1e6, s.BendingStress / 1e6, "MPa", 2, 1);   // [d21-1b]
             Assert.InRange(s.BendingStress, stress * 0.97, stress * 1.03);
             Assert.InRange(s.TipDeflection, sag * 0.97, sag * 1.03);
             Assert.Equal(0, s.Where, 6);   // at the clamp
@@ -202,6 +205,7 @@ namespace RobotTwin.CoreSim.Tests
             for (int i = 0; i < 3000; i++) p.Advance(1e-3, null);
             double sag = z0 - p.FlexTip(ruler.Id)!.Value.Z;
             _out.WriteLine($"tip sag with 20 g: {sag * 1000:F2} mm (theory {expected * 1000:F2})");
+            ValidationRecord.Row("flex.ruler-20g", expected * 1000, sag * 1000, "mm", 2, 1);   // [d21-1b]
             Assert.True((p.PoseOf(ruler.Id)!.Value.Position - root).Length < 1e-6, "the clamped end stays");
             Assert.InRange(sag, expected * 0.95, expected * 1.05);
         }
