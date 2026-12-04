@@ -39,6 +39,8 @@ namespace RobotTwin.CoreSim.Analysis
             public Channel[]? FlexPieceStress;   // [render] each piece's stress (MPa), for colouring the body in the replay
             public Channel[]? Hinge;   // [canli-mentese] 4 per living hinge: its fold (°), moment (N·m), outer strain (%), fatigue (Miner)
             public Channel[]? RegionPieces;   // [mesh-bolge] 7 per piece of a model split by its regions: its pose in the model's frame
+            public Channel[]? ClothPoints;   // [kumas-zar] 3 per particle of a cloth: its place in the world
+            public Channel? ClothNx, ClothNy;   // [kumas-zar] its grid
             public Channel? LiquidTemp, LiquidVapourTemp;   // [render] a liquid's temperature and its hottest puff's
         }
 
@@ -100,6 +102,18 @@ namespace RobotTwin.CoreSim.Analysis
                         pc.Surface = Gas("surface", "yakıt yüzeyi sıcaklığı", "°C");
                         pc.Grain = Gas("grain", "kalan yakıt", "%");
                     }
+                }
+
+                if (WorldPhysics.IsCloth(o) && ClothGridOf(o) is var (cnx, cny))
+                {
+                    // [kumas-zar] every particle where it is: what the replay draws the sheet with
+                    pc.ClothNx = store.Get("cloth/" + id + "/nx", o.Name + " · ızgara u", "", "Sahne/Poz (oynatma)");
+                    pc.ClothNy = store.Get("cloth/" + id + "/ny", o.Name + " · ızgara v", "", "Sahne/Poz (oynatma)");
+                    pc.ClothPoints = new Channel[cnx * cny * 3];
+                    string[] axes = { "x", "y", "z" };
+                    for (int k = 0; k < cnx * cny; k++)
+                        for (int a = 0; a < 3; a++)
+                            pc.ClothPoints[3 * k + a] = store.Get("clothp/" + id + "/" + k + "/" + axes[a], o.Name + " · parçacık " + k + " " + axes[a], "m", "Sahne/Poz (oynatma)");
                 }
 
                 if (WorldPhysics.IsFlexible(o))
@@ -271,6 +285,22 @@ namespace RobotTwin.CoreSim.Analysis
                     }
                 }
 
+                if (p.ClothPoints != null)
+                {
+                    // [kumas-zar] the sheet's particles in the world
+                    var sheet = physics?.ClothOf(p.Id);
+                    var ps = sheet?.Positions;
+                    store.Set(p.ClothNx!, sheet?.Nx ?? 0);
+                    store.Set(p.ClothNy!, sheet?.Ny ?? 0);
+                    for (int k = 0; 3 * k < p.ClothPoints.Length; k++)
+                    {
+                        var at = ps != null && k < ps.Count ? ps[k] : Vec3.Zero;
+                        store.Set(p.ClothPoints[3 * k], at.X);
+                        store.Set(p.ClothPoints[3 * k + 1], at.Y);
+                        store.Set(p.ClothPoints[3 * k + 2], at.Z);
+                    }
+                }
+
                 if (p.RegionPieces != null)
                 {
                     // [mesh-bolge] the pieces in the model's frame
@@ -388,6 +418,40 @@ namespace RobotTwin.CoreSim.Analysis
             }
 
             return list.Count > 0 ? list : null;
+        }
+
+        /// <summary>
+        /// [kumas-zar] A cloth's grid as the world lays it out (Sandbox/WorldPhysics.Cloth.cs BuildCloths): its box's two longer
+        /// sides, "cloth.cells" (24) along the longer.
+        /// </summary>
+        internal static (int Nx, int Ny)? ClothGridOf(WorldObject o)
+        {
+            double[] size = { o.SizeX, o.SizeY, o.SizeZ };
+            int thin = size[0] <= size[1] && size[0] <= size[2] ? 0 : size[1] <= size[2] ? 1 : 2;
+            int u = (thin + 1) % 3, v = (thin + 2) % 3;
+            if (size[u] < size[v]) (u, v) = (v, u);
+            if (!(size[u] > 0 && size[v] > 0)) return null;
+            double c = o.Parameters.TryGetValue("cloth.cells", out var s) && double.TryParse(s, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var cv) ? cv : 24;
+            int cells = Math.Max(2, Math.Min(80, (int)Math.Round(c)));
+            return (cells + 1, Math.Max(2, (int)Math.Round(cells * size[v] / size[u]) + 1));
+        }
+
+        /// <summary>[kumas-zar] A cloth's recorded particles (world, x y z each) and grid at sample <paramref name="i"/>, or null.</summary>
+        public static (float[] Positions, int Nx, int Ny)? RecordedCloth(ChannelStore store, string objectId, int i)
+        {
+            if (store.Find("cloth/" + objectId + "/nx") is not { } cx || store.Find("cloth/" + objectId + "/ny") is not { } cy || i < 0 || i >= cx.Count || i >= cy.Count) return null;
+            int nx = (int)Math.Round(cx[i]), ny = (int)Math.Round(cy[i]);
+            if (nx < 2 || ny < 2) return null;
+            var xyz = new float[nx * ny * 3];
+            string[] axes = { "x", "y", "z" };
+            for (int k = 0; k < nx * ny; k++)
+                for (int a = 0; a < 3; a++)
+                {
+                    if (store.Find("clothp/" + objectId + "/" + k + "/" + axes[a]) is not { } ch || i >= ch.Count) return null;
+                    xyz[3 * k + a] = (float)ch[i];
+                }
+
+            return (xyz, nx, ny);
         }
 
         /// <summary>[mesh-bolge] A split model's recorded pieces in its own frame at sample <paramref name="i"/> (the layout's order), or null.</summary>

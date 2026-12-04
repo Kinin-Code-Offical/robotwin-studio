@@ -11420,7 +11420,12 @@
   "En hızlı hava": "Fastest air",
   "Mıknatıs kaldırıldı": "Magnet removed",
   "Kalıcı mıknatıs: kendi Z ekseninde mıknatıslı, iki yüzü de çeliği çeker.": "Permanent magnet: magnetised along its own Z axis, both faces pull steel.",
-  "Ferrit": "Ferrite"
+  "Ferrit": "Ferrite",
+  "Kumaş: masa örtüsü ve rüzgârda bayrak": "Cloth: a tablecloth and a flag in the wind",
+  "Pamuklu örtü masanın üstüne düşer ve kenarlarından sarkar; direğe kenarından bağlı bayrak 6 m/s rüzgârda dalgalanır ve direği çeker. İkisi de parçacıklı kumaş: gerilme, kayma ve eğilme sertliği, sürtünme, hava.": "A cotton cloth falls on the table and hangs over its edges; a flag held by its edge on a pole flaps in a 6 m/s wind and pulls on the pole. Both are particle cloths: stretch, shear and bending stiffness, friction, air.",
+  "Kumaş": "Cloth",
+  "Masa": "Table",
+  "Masa örtüsü": "Tablecloth"
  },
  "patterns": {
   "'{…}' çalışma alanı silindi": "Workspace '{0}' deleted",

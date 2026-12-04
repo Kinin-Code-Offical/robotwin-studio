@@ -2080,6 +2080,9 @@ namespace RobotWin.Studio.Analysis
             public System.Collections.Generic.List<(Vec3 Position, Quat Orientation)>? RegionPiecesLocal(string objectId) =>
                 Store != null ? AnalysisRun.RecordedRegionPieces(Store, objectId, Index) : null;   // [mesh-bolge]
 
+            public (float[] Positions, int Nx, int Ny)? ClothAt(string objectId) =>
+                Store != null ? AnalysisRun.RecordedCloth(Store, objectId, Index) : null;   // [kumas-zar]
+
             public double Value(string channel) =>
                 Store?.Find(channel) is { } c && Index >= 0 && Index < c.Count ? c[Index] : double.NaN;
 

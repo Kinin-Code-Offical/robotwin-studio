@@ -1200,6 +1200,7 @@ namespace RobotWin.Studio.World
                 foreach (var it in _items.Values) Resolve(it, done, 0);
             }
             UpdateFlex(physics);   // [flex] flexible bodies bend (World/WorldScene.Flex.cs)
+            UpdateCloths(physics);   // [kumas-zar] cloths and sheets as their particles stand (World/WorldScene.Cloth.cs)
             UpdateCell();   // [arm] arm links, tools on flanges, belts, feeder cartons (World/WorldScene.Cell.cs)
             foreach (var it in _items.Values) ((MatrixTransform3D)it.Visual.Transform).Matrix = ExplodedMatrix(it.Object.Id, it.Current);   // [shell] World/WorldScene.Shells.cs
             UpdateBelts();   // [drive] GT2 belts round their pulleys (World/WorldScene.Belts.cs)

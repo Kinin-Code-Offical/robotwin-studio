@@ -54,6 +54,31 @@ namespace RobotWin.Studio.Examples
     {
         private static PartLibrary Lib => PartLibrary.Default;
 
+        /// <summary>[kumas-zar] A tablecloth over a table and a flag on a pole in the wind (the cloth tests' set-ups).</summary>
+        private static WorldDocument Cloth()
+        {
+            var w = new WorldDocument { Title = "Kumaş" };
+            w.Environment.WindX = 6;
+            var table = w.AddBody("box", 0.4, 0.4, 0.7, new WorldPose { X = -0.5 }, "AHŞAP");
+            table.Name = "Masa";
+            table.IsStatic = true;
+            var cloth = w.AddBody("box", 0.7, 0.7, 0.0003, new WorldPose { X = -0.5, Z = 0.72 }, "fabric");
+            cloth.Name = "Masa örtüsü";
+            cloth.MassKg = 0.15 * 0.7 * 0.7;
+            cloth.Parameters[WorldPhysics.ClothKey] = "true";
+            var pole = w.AddBody("box", 0.02, 0.02, 1.6, new WorldPose { X = 0.5 }, "AHŞAP");
+            pole.Name = "Direk";
+            pole.IsStatic = true;
+            var flag = w.AddBody("box", 0.3, 0.0003, 0.2, new WorldPose { X = 0.66, Z = 1.35 }, "fabric");
+            flag.Name = "Bayrak";
+            flag.MassKg = 0.15 * 0.3 * 0.2;
+            flag.Parameters[WorldPhysics.ClothKey] = "true";
+            flag.Parameters["cloth.pin"] = "edge";
+            flag.Parameters["cloth.cells"] = "15";
+            w.Joints.Add(new WorldJoint { Id = "hoist", Kind = WorldJointKind.Fixed, ObjectA = flag.Id, ObjectB = pole.Id, AnchorX = 0.51, AnchorZ = 1.45 });
+            return w;
+        }
+
         public static IReadOnlyList<WorldTemplate> All { get; } = new List<WorldTemplate>
         {
             new WorldTemplate("empty", "Boş atölye", "4 × 3 m zemin, 25 °C. Kartlarınızı ve parçalarınızı ekleyin.", () => new WorldDocument { Title = "Atölye" }),
@@ -76,6 +101,7 @@ namespace RobotWin.Studio.Examples
             new WorldTemplate("motor-glider", "Motorlu planör (İHA): ESP32 uçuş kartı, fırçasız motor, pil ile denge", "1 m planör gerçek bir elektrikli İHA gibi: burunda 2212 1000KV fırçasız motor ve 8×4.5\" pervane (3S'te ~5 N itki), 20 A ESC, ağırlık merkezini burun kurşunu yerine yalnız konumuyla %30'a getiren 3S 850 mAh pil, ESP32 + MPU-6050 uçuş kartı. Elde 2,5 s tutulur (ESC kurulur, IMU kalibre olur), atılır, motorla tırmanır, sonra süzülür.", () => RobotTwin.CoreSim.Sandbox.WorldExamples.MotorGlider(Lib)),   // [uav]
             new WorldTemplate("glider", "Planör: balsa gövde, karbon kuyruk borusu, Arduino Nano + 2 servo", "1 m açıklıklı RC planör gerçek yapısıyla: balsa kabinde 2S LiPo, Arduino Nano, irtifa ve yön servoları ve burun kurşunu; karbon kuyruk borusu boyunca itme çubukları; 6° dihedral Clark Y kanat; 233 g, ağırlık merkezi veterin %33'ünde. 40 m'den 7 m/s ile elden atılır, ~10:1 süzülür; çizim 3 s düz uçup yön dümeniyle hafifçe döner.", () => RobotTwin.CoreSim.Sandbox.WorldExamples.Glider(Lib)),   // [aero]
             new WorldTemplate("mecanum", "Mekanum tekerlekli araba (yana kayar)", "Dört TT motor ve A/B mekanum tekerlekler. Ön motorlar düz, arka motorlar ters bağlı: makaraların 45° itişi araba yana kaydırır.", () => RobotTwin.CoreSim.Sandbox.WorldExamples.Mecanum(Lib, V(TtMount().Pivot), V(TtMount().Axis))),
+            new WorldTemplate("cloth", "Kumaş: masa örtüsü ve rüzgârda bayrak", "Pamuklu örtü masanın üstüne düşer ve kenarlarından sarkar; direğe kenarından bağlı bayrak 6 m/s rüzgârda dalgalanır ve direği çeker. İkisi de parçacıklı kumaş: gerilme, kayma ve eğilme sertliği, sürtünme, hava.", Cloth),   // [kumas-zar]
             new WorldTemplate("lights", "Işıklar: LED'ler ve lambalar (karanlık oda)", "Dirençli 5 mm LED'ler, RGB LED (kırmızı + mavi = mor), 3 W güç LED'i, fener ampulü ve 12 V LED şerit karanlık odayı aydınlatır.", () => RobotTwin.CoreSim.Sandbox.WorldExamples.Lights(Lib)),
             new WorldTemplate("esp32-mdns", "mDNS ile ad bulma", "Bir ESP32 erişim noktası açar ve isik.local adıyla HTTP servisi duyurur; öbürü ona bağlanıp iki saniyede bir adı ve servisi sorar (ESPmDNS). Adlar ve servisler dünyanın radyo ortamından bulunur, iki ESP32 modunda da.", () => RobotTwin.CoreSim.Sandbox.WorldExamples.MdnsPair(Lib)),   // [mdns]
             new WorldTemplate("esp32-internet", "İnternete bağlı iki kart", "Modem ve dünyanın internet sunucusu: bir ESP32 saniyede bir sayacı sunucuya gönderir (HTTP POST) ve saati NTP'den alır, öbürü sayacı okur ve okuyabildiği sürece LED'ini yakar. Sunucu MQTT aracısı ve TLS de sunar; iki ESP32 modunda da çalışır.", () => RobotTwin.CoreSim.Sandbox.WorldExamples.InternetPair(Lib)),   // [netsrv]
