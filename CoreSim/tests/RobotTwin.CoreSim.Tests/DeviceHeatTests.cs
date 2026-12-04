@@ -77,6 +77,9 @@ namespace RobotTwin.CoreSim.Tests
             double part = device.Thermal.TemperatureC, body = p.TemperatureOf(res.Id);
             _out.WriteLine($"P {device.Power:F3} W: part {part:F1} °C (25 + P·R {expected:F1}), its world body {body:F1} °C");
             Assert.True(device.Power > 1, "the resistor dissipates watts");
+            ValidationRecord.Cells("heat.resistor", new ValidationRecord.Cell(expected, "0.0", "°C"), new ValidationRecord.Cell(part, "0.0", "°C"),   // [d21-1b]
+                new ValidationRecord.Cell(part - expected, "+0.0", "K"),
+                ValidationRecord.Text("{0} % (artışın)", "{0} % (of the rise)", ValidationRecord.Num(((part - 25) / (expected - 25) - 1) * 100, "+0.0")));
             Assert.InRange(part, 25 + (expected - 25) * 0.95, 25 + (expected - 25) * 1.03);
             Assert.InRange(body, 25 + 0.3 * (part - 25), part + 0.5);
         }
@@ -96,6 +99,8 @@ namespace RobotTwin.CoreSim.Tests
             var (_, _, device) = Run(w, res, 240);
             double still = device.Power * device.Thermal!.ThermalResistance, rise = device.Thermal.TemperatureC - 25;
             _out.WriteLine($"P {device.Power:F3} W in a 4 m/s draught: {rise:F1} K over the room, still air's rating {still:F1} K");
+            ValidationRecord.Cells("heat.resistor-draught", ValidationRecord.Cell.Of("0,46", "0.46"), new ValidationRecord.Cell(rise / still, "0.00"),   // [d21-1b] Churchill and Bernstein's surface over the leads (above)
+                new ValidationRecord.Cell(rise / still - 0.46, "+0.00"), ValidationRecord.Cell.Of("—"));
             Assert.InRange(rise, 0.35 * still, 0.8 * still);
         }
 
@@ -116,6 +121,8 @@ namespace RobotTwin.CoreSim.Tests
             double part = device.Thermal!.TemperatureC, body = p.TemperatureOf(res.Id);
             _out.WriteLine($"unpowered: part {part:F2} °C, its world body {body:F2} °C, the block {p.TemperatureOf(block.Id):F2} °C");
             Assert.True(body > 27, "the joint carries the block's heat into the resistor's body (its 15 × 5 mm face takes it slowly)");
+            ValidationRecord.Cells("heat.resistor-block", new ValidationRecord.Cell(body, "0.00", "°C"), new ValidationRecord.Cell(part, "0.00", "°C"),   // [d21-1b]
+                new ValidationRecord.Cell(part - body, "+0.00", "K"), ValidationRecord.Cell.Of("—"));
             Assert.InRange(part, body - 0.5, body + 0.5);
         }
 
@@ -141,6 +148,9 @@ namespace RobotTwin.CoreSim.Tests
             double expected = 25 + device.Power * device.Thermal.ThermalResistance;
             _out.WriteLine($"P {device.Power:F3} W, R_th {device.Thermal.ThermalResistance:F0} K/W: part {part:F1} °C (25 + P·R {expected:F1}), its world body {body:F1} °C");
             Assert.True(device.Power > 0.1, "the resistor dissipates a good part of its rating");
+            ValidationRecord.Cells("heat.resistor-standin", ValidationRecord.Text("{0} °C; gövdeyle aynı", "{0} °C; the body's", ValidationRecord.Num(expected, "0.0")),   // [d21-1b]
+                ValidationRecord.Text("{0} / {1} °C", "{0} / {1} °C", ValidationRecord.Num(part, "0.0"), ValidationRecord.Num(body, "0.0")),
+                new ValidationRecord.Cell(part - expected, "+0.0", "K"), new ValidationRecord.Cell((part - 25) / (expected - 25) * 100 - 100, "+0.0", "", true));
             Assert.InRange(part, 25 + (expected - 25) * 0.9, 25 + (expected - 25) * 1.03);
             Assert.InRange(body, part - 3, part + 0.5);
         }
@@ -163,6 +173,10 @@ namespace RobotTwin.CoreSim.Tests
             var (p, _, device) = Run(w, res, 180, ownBody: false);   // the library's package body, not the test's 2 W one
             double rise = device.Power * device.Thermal!.ThermalResistance, part = device.Thermal.TemperatureC - 25, body = p.TemperatureOf(res.Id) - 25;
             _out.WriteLine($"after 180 s: {part:F1} K of its {rise:F1} K rise ({part / rise:P0}; 1 − e^(−180/72) = 92 %), its world body {body:F1} K");
+            double share = 1 - Math.Exp(-180.0 / 72);   // [d21-1b]
+            ValidationRecord.Cells("heat.resistor-axial", ValidationRecord.Text("%{0}; eşit", "{0} %; equal", ValidationRecord.Num(share * 100, "0")),
+                ValidationRecord.Text("%{0} ({1} / {2} K); {3} K", "{0} % ({1} / {2} K); {3} K", ValidationRecord.Num(part / rise * 100, "0"), ValidationRecord.Num(part, "0.0"), ValidationRecord.Num(rise, "0.0"), ValidationRecord.Num(body, "0.0")),
+                ValidationRecord.Cell.Of("—"), new ValidationRecord.Cell((part / rise / share - 1) * 100, "+0.0", "", percentFirst: true));
             Assert.InRange(part / rise, 0.88, 0.96);
             Assert.InRange(body, part - 1, part + 0.5);
         }

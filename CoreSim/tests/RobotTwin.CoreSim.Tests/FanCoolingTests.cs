@@ -86,6 +86,11 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True(blown.Rpm > 10000 && Math.Abs(blown.Thrust) > 0.1, "the fan turns and blows");
             Assert.InRange(blown.Air, vi, 2 * vi);
             Assert.True(blown.Rise < 0.9 * still.Rise, "the fan cools the resistor");
+            ValidationRecord.Cells("heat.resistor-prop",   // [d21-1b]
+                ValidationRecord.Text("v_i {0}…{1} m/s; 1", "v_i {0}…{1} m/s; 1", ValidationRecord.Num(vi, "0.00"), ValidationRecord.Num(2 * vi, "0.0")),
+                ValidationRecord.Text("{0} m/s; {1} / {2} K", "{0} m/s; {1} / {2} K", ValidationRecord.Num(blown.Air, "0.00"), ValidationRecord.Num(blown.Rise, "0.00"), ValidationRecord.Num(draught.Rise, "0.00")),
+                ValidationRecord.Cell.Of("—"), new ValidationRecord.Cell((blown.Rise / draught.Rise - 1) * 100, "+0.0", "", true),
+                ValidationRecord.Text("v_i…2·v_i; ±3 % (durgun hava {0} K)", "v_i…2·v_i; ±3 % (still air {0} K)", ValidationRecord.Num(still.Rise, "0.00")));
             Assert.InRange(blown.Rise, 0.97 * draught.Rise, 1.03 * draught.Rise);   // the same convection as the wind's
         }
     }

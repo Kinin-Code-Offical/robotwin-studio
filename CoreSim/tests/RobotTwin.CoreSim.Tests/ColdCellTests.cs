@@ -42,6 +42,9 @@ namespace RobotTwin.CoreSim.Tests
             double cold = R(-10), zero = R(0), room = R(25), warm = R(45);
             Assert.InRange(zero / room, 1.8, 2.6);   // ×2 at 0 °C
             Assert.InRange(cold / room, 3.0, 4.0);   // ×3–4 at −10 °C
+            ValidationRecord.Cells("heat.cell-resistance", ValidationRecord.Cell.Of("~2; 3–4; 0,6–0,8", "~2; 3–4; 0.6–0.8"),   // [d21-1b]
+                ValidationRecord.Text("{0}; {1}; {2}", "{0}; {1}; {2}", ValidationRecord.Num(zero / room, "0.00"), ValidationRecord.Num(cold / room, "0.00"), ValidationRecord.Num(warm / room, "0.00")),
+                ValidationRecord.Cell.Of("—"), ValidationRecord.Cell.Of("—"));
             Assert.InRange(warm / room, 0.55, 0.8);
         }
 
@@ -55,6 +58,8 @@ namespace RobotTwin.CoreSim.Tests
             double r1 = cell.SeriesResistance, t1 = cell.Thermal.TemperatureC;
             _out.WriteLine($"cold start: {t0:F1} °C, {r0 * 1000:F1} mΩ, {v0:F3} V; after 5 min under 7 A: {t1:F1} °C, {r1 * 1000:F1} mΩ, {cell.Voltage:F3} V (SOC {cell.StateOfCharge:P0})");
             Assert.True(t1 > t0 + 5, "its own I²R warms it");
+            ValidationRecord.Cells("heat.cell-warms", ValidationRecord.Cell.Of("ısınır; düşer", "warms; falls"),   // [d21-1b]
+                ValidationRecord.Text("{0} K; {1}", "{0} K; {1}", ValidationRecord.Num(t1 - t0, "+0.0"), ValidationRecord.Num(r1 / r0, "0.00")), ValidationRecord.Cell.Of("—"), ValidationRecord.Cell.Of("—"));
             Assert.True(r1 < 0.8 * r0, "its resistance falls as it warms");
         }
 
@@ -68,12 +73,16 @@ namespace RobotTwin.CoreSim.Tests
             coldSim.Step(1);
             _out.WriteLine($"15 % left into 10 Ω: at 25 °C {warm.Voltage:F3} V, at −10 °C {cold.Voltage:F3} V (it can deliver {cold.AvailableFraction:P0} of its charge there)");
             Assert.True(warm.Voltage > 3.4);
+            double held = cold.Voltage;   // [d21-1b]
             Assert.True(cold.Voltage < 0.1, "the cold cell cannot deliver what is left");
             Assert.Equal(0.15, cold.StateOfCharge, 3);   // the charge is still in it
 
             cold.Thermal.Set(25);   // warmed (in a world, by its heat network)
             coldSim.Step(1);
             _out.WriteLine($"warmed to 25 °C: {cold.Voltage:F3} V");
+            ValidationRecord.Cells("heat.cell-cutoff", ValidationRecord.Cell.Of("verir; keser; verir", "delivers; cuts; delivers"),   // [d21-1b]
+                ValidationRecord.Text("{0} V; {1} V; {2} V", "{0} V; {1} V; {2} V", ValidationRecord.Num(warm.Voltage, "0.000"), ValidationRecord.Num(held, "0.000"), ValidationRecord.Num(cold.Voltage, "0.000")),
+                ValidationRecord.Cell.Of("—"), ValidationRecord.Cell.Of("—"));
             Assert.True(cold.Voltage > 3.4, "warmed, it gives its charge back");
         }
     }

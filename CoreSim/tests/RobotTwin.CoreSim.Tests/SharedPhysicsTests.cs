@@ -270,6 +270,7 @@ namespace RobotTwin.CoreSim.Tests
             double inGlass = 0.21 * cam.SpecificHeat * (Heat(p, glass.Id) - 20);
             _out.WriteLine($"3 s: block −{80 - p.TemperatureOf(block.Id):F3} K ({lost:F1} J), water +{p.TemperatureOf(liquid.Id) - 20:F4} K ({inWater:F1} J), glass +{p.TemperatureOf(glass.Id) - 20:F4} K ({inGlass:F2} J)");
             Assert.True(lost > 50, "the block gives its heat to the water");
+            ValidationRecord.Row("heat.block-water", 1, (inWater + inGlass) / lost, "", 3, 1);   // [d21-1b]
             Assert.InRange((inWater + inGlass) / lost, 0.97, 1.0);
         }
 
@@ -485,6 +486,9 @@ namespace RobotTwin.CoreSim.Tests
 
             double cold = Height(false), warmed = Height(true), expected = LiquidKind.Water.DensityAt(20) / LiquidKind.Water.DensityAt(80);
             _out.WriteLine($"centre of the column: at 20 °C {cold * 1000:F3} mm, warmed to 80 °C {warmed * 1000:F3} mm: ×{warmed / cold:F4} (densities ×{expected:F4})");
+            ValidationRecord.Cells("heat.water-column", ValidationRecord.Text("×{0}", "×{0}", ValidationRecord.Num(expected, "0.0000")),   // [d21-1b]
+                ValidationRecord.Text("×{0}", "×{0}", ValidationRecord.Num(warmed / cold, "0.0000")), new ValidationRecord.Cell(warmed / cold - expected, "+0.0000"),
+                ValidationRecord.Text("{0} (artışın)", "{0} (of the rise)", ValidationRecord.Pct(((warmed / cold - 1) / (expected - 1) - 1) * 100, "+0")));
             Assert.InRange(warmed / cold, 1 + (expected - 1) * 0.7, 1 + (expected - 1) * 1.3);
         }
 
@@ -522,6 +526,7 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True(water.Boiled > 1e-4, "the block boils some of it away");
             Assert.InRange(gone * water.Body.Mass, vapour - water.Body.Mass, vapour);
             // the 100 °C room's air gives the water and the glass a little heat of its own (0.03 %)
+            ValidationRecord.Row("heat.boiling", 1, (warmed + inGlass + latent) / lost, "", 4, 2);   // [d21-1b]
             Assert.InRange((warmed + inGlass + latent) / lost, 0.95, 1.002);
             Assert.NotNull(boiling);
             Assert.Equal(PhysicsEventKind.Information, boiling!.Kind);   // a change of state, not a knock (it was heard and listed as one)

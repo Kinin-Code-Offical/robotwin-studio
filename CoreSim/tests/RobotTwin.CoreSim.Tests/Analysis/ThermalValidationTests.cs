@@ -57,6 +57,9 @@ namespace RobotTwin.CoreSim.Tests.Analysis
             }
 
             _out.WriteLine($"max |error| {maxErr:F4} K over ΔT = {t1 - t0} K");
+            ValidationRecord.Cells("heat.conduction", ValidationRecord.Cell.Of("—"),   // [d21-1b]
+                ValidationRecord.Text("{0} K / {1} K", "{0} K / {1} K", ValidationRecord.Num(maxErr, "0.0000"), ValidationRecord.Num(t1 - t0, "0")),
+                ValidationRecord.Cell.Of("—"), new ValidationRecord.Cell(maxErr / (t1 - t0) * 100, "0.00", "", percentFirst: true));
             Assert.True(maxErr < 0.1, $"max error {maxErr}");
         }
 

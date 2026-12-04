@@ -68,14 +68,21 @@ namespace RobotTwin.CoreSim.Tests
             double perimeter = 4 * t, area = t * t, m = Math.Sqrt(h * perimeter / (mat.Conductivity * area)), lc = L + area / perimeter;
             double x0 = f.Grid.Centre(0).X - f.Grid.Min.X, theta0 = f.T[0] - 20;
             _out.WriteLine($"{f.Grid.Nx} cells along, h {h:F2} W/m²K, m {m:F2} /m, base cell {f.T[0]:F2} °C, tip {f.T[^1]:F2} °C");
+            double worst = 0, finEnd = 0, cellEnd = 0;   // [d21-1b]
             for (int c = 0; c < f.Count; c++)
             {
                 double x = f.Grid.Centre(c).X - f.Grid.Min.X;
                 double fin = Math.Cosh(m * (lc - x)) / Math.Cosh(m * (lc - x0)), cell = (f.T[c] - 20) / theta0;
                 _out.WriteLine($"x {x * 1000:F1} mm: {F(cell)} (fin {F(fin)})");
+                worst = Math.Max(worst, Math.Abs(cell - fin));
+                finEnd = fin;
+                cellEnd = cell;
                 Assert.InRange(cell, fin - 0.02, fin + 0.02);
             }
 
+            ValidationRecord.Cells("heat.fin", ValidationRecord.Text("1,000 … {0}", "1.000 … {0}", ValidationRecord.Num(finEnd, "0.000")),
+                ValidationRecord.Text("1,000 … {0}", "1.000 … {0}", ValidationRecord.Num(cellEnd, "0.000")),
+                ValidationRecord.Text("en çok {0}", "at most {0}", ValidationRecord.Num(worst, "0.000")), ValidationRecord.Cell.Of("—"));
             Assert.Equal(f.Hottest, p.TemperatureOf(rod.Id), 9);
             // a point between two cells reads between them
             var body = p.Scene.FindBody(rod.Id)!;

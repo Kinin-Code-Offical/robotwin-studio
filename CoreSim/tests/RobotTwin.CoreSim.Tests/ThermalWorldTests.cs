@@ -159,6 +159,7 @@ namespace RobotTwin.CoreSim.Tests
             var burn = sim.DrainEvents().FirstOrDefault(e => e.Message.Contains("yandı"));
             _out.WriteLine($"{at / 1000} s: {burn.Time:F0} s → {burn.Message}; PLA bracket {p.TemperatureOf(bracket.Id):F2} °C");
             Assert.True(dc.IsFailed, "minutes stalled burn the winding");
+            ValidationRecord.Cells("heat.tt-burn", ValidationRecord.Cell.Of("~220 s"), new ValidationRecord.Cell(burn.Time, "0", "s"), ValidationRecord.Cell.Of("—"), ValidationRecord.Cell.Of("—"));   // [d21-1b]
             Assert.InRange(burn.Time, 150, 600);
             Assert.True(p.TemperatureOf(bracket.Id) < amb + 5, "even then the PLA bracket stays near ambient");
 
@@ -245,6 +246,7 @@ namespace RobotTwin.CoreSim.Tests
             Assert.InRange(dc.Current, 1.0, 2.5);
             Assert.InRange(winding, 75, 120);   // hot, as a real one is
             Assert.True(Math.Abs(winding - at70) < 3, "it has settled");
+            ValidationRecord.Row("heat.8520-winding", loss * 10, winding - can, "K", 1, 0);   // [d21-1b]
             Assert.InRange(winding - can, 0.8 * loss * 10, 1.2 * loss * 10);   // the winding's quarter of 40 K/W over its can
         }
     }

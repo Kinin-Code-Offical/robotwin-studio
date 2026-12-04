@@ -43,7 +43,17 @@ namespace RobotTwin.CoreSim.Tests
             double alpha = RobotTwin.CoreSim.Analysis.Fem.StructuralMaterial.For("steel").Alpha;
             double theory = alpha * 500 * 0.05;   // it grows about its middle: its top rises by half its height's growth
             _out.WriteLine($"top at 20 °C {cold * 1000:F4} mm, at 520 °C {hot * 1000:F4} mm: {(hot - cold) * 1e6:F1} µm (α·ΔT·h/2 = {theory * 1e6:F1} µm)");
+            ValidationRecord.Gather("heat.expansion", 0, 2, (hot - cold, theory), Expansion);   // [d21-1b]
             Assert.InRange(hot - cold, 0.97 * theory, 1.03 * theory);
+        }
+
+        /// <summary>[d21-1b] The validation page's row: the cube's growth, then the shaft turned cold and seized.</summary>
+        private static void Expansion((double A, double B)[] r)
+        {
+            double grew = r[0].A, theory = r[0].B;
+            ValidationRecord.Cells("heat.expansion", ValidationRecord.Text("{0} µm; döner / sıkışır", "{0} µm; turns / seized", ValidationRecord.Num(theory * 1e6, "0.0")),
+                ValidationRecord.Text("{0} µm; {1} rad / {2} rad", "{0} µm; {1} rad / {2} rad", ValidationRecord.Num(grew * 1e6, "0.0"), ValidationRecord.Num(r[1].A, "0"), ValidationRecord.Num(r[1].B, "0.0000")),
+                new ValidationRecord.Cell((grew - theory) * 1e6, "+0.0", "µm"), new ValidationRecord.Cell((grew / theory - 1) * 100, "+0.0", "", percentFirst: true));
         }
 
         /// <summary>How far a 0.5 N·m motor turns a steel shaft in a bronze bush in 0.2 s, the shaft at a temperature.</summary>
@@ -72,6 +82,7 @@ namespace RobotTwin.CoreSim.Tests
             _out.WriteLine($"the clearance closes at {closes:F0} °C; turned in 0.2 s: at 20 °C {cold:F2} rad, at {closes - 15:F0} °C {under:F2} rad, at {closes + 35:F0} °C {over:F4} rad");
             Assert.True(cold > 1, "cold, the motor turns it");
             Assert.True(under > 0.9 * cold, "under the clearance it turns as freely");
+            ValidationRecord.Gather("heat.expansion", 1, 2, (cold, over), Expansion);   // [d21-1b]
             Assert.True(over < 0.01, "past it the fit's friction holds it");
         }
     }
