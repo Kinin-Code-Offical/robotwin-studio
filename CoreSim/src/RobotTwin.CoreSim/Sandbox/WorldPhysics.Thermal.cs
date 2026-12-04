@@ -90,6 +90,9 @@ namespace RobotTwin.CoreSim.Sandbox
             public ThermalNode A = null!, B = null!;
             public double G;                 // W/K
 
+            /// <summary>[d4-11] Radiation between two parts (rebuilt each step), not a joint's or a fastener's path.</summary>
+            public bool Radiation;
+
             /// <summary>[e-render-fizik] The cells of a field part it conducts through (at the joint's anchor); −1 for the whole part.</summary>
             public int CellA = -1, CellB = -1;
         }
@@ -765,7 +768,7 @@ namespace RobotTwin.CoreSim.Sandbox
             // Convection (natural → forced by the real air speed) and linearised radiation to ambient; [shared] the part of its
             // surface a liquid wets gives its heat to the liquid instead (still water ~500 W/m²K against the air's ~10).
             const double sigma = 5.670374419e-8;
-            if (_radiation.Count > 0) UpdateRadiation();   // [d4-11] the parts' view of each other as they now stand
+            UpdateRadiation(h);   // [d4-11] the parts' view of each other as they now stand (Sandbox/WorldPhysics.Radiation.cs)
             foreach (var n in _thermalNodes)
             {
                 double v = AirSpeedAt(n);

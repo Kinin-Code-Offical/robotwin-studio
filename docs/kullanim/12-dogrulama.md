@@ -302,10 +302,18 @@ Adımın bıraktığı hata, hareket boyuna göre hızlandıkça büyür: sarkac
 | Rüzgârda silindir Ø5 / 10 / 30 / 50 mm, 1–10 m/s (Hilpert 1933, ölçümlerden) | 46,76 / 53,89 / 31,47 / 54,49 W/m²K | 47,57 / 58,26 / 34,56 / 54,45 | +1,7 / +8,1 / +9,8 / −0,1 % | −15 / +20 % |
 | Dikey 100 mm plaka, +30 K: kendi bağıntısı (Churchill–Chu, yüksekliği üzerinden), modelin yatay silindir bağıntısı yerine | 5,67 W/m²K | 5,05 | −11 % | modelin sınırı |
 | Hizalı paralel kareler, kenar = aralık: görme faktörü (Howell C-11) | 0,1998 | 0,1998 | 0 | ±0,001 |
-| 100 °C'deki PLA plakanın 10 mm üstündeki eşi (F 0,827): geçen ısı, iki yüzeyli gri değişim | 3,98 W | 4,02 W | +1,1 % | ±2 % |
-| Aynı plaka 300 mm yana kaydırılmış: geçen ısı | 0 | 0 | — | 0 |
+| 100 °C'deki 3 mm PLA plakanın 10 mm üstündeki eşi (F 0,827): geçen ısı, yüzlerinin iki yüzeyli gri değişimi | 3,35 W | 3,80 W | +13,4 % | −3 / +16 % (kenarları da birbirinin yüzünü görür) |
+| Aynı plaka 300 mm yana kaydırılmış: geçen ısı | 0 | 0,001 W | — | < 5 mW (kenarının sıyırarak görüşü) |
 
-Durgun havada küçük parçalar Morgan'ın ölçümlerinden biraz serin kalır (Churchill–Chu düşük Rayleigh sayısında altta kalır). Parçanın yönü taşınıma girmez: her parça orta boyutu üzerinden yatay silindirdir (dikey plakada −%11). Işınım kutu parçaların karşılıklı paralel yüzleri arasındadır; açılı yüzler ve yuvarlak parçalar yalnız odaya ışır, aradaki havanın iletimi yoktur.
+Durgun havada küçük parçalar Morgan'ın ölçümlerinden biraz serin kalır (Churchill–Chu düşük Rayleigh sayısında altta kalır). Parçanın yönü taşınıma girmez: her parça orta boyutu üzerinden yatay silindirdir (dikey plakada −%11). Parçalar arası ışınım, her parçanın yüzlerinden atılan ışınlarla bulunan görüş faktörlerini izler: her biçim ve her açı, başka bir parçanın arkasındaki gölgelenir, ısı birbirini gören hücrelere iner. Yüz yüze ince plakalar, paralel karelerin tam görüş faktörüne göre:
+
+| Ölçüm | Teori / referans | Simülasyon | Mutlak hata | Bağıl hata | Kabul sınırı |
+| --- | --- | --- | --- | --- | --- |
+| <!--v:heat.radiation-10-->Aralarında 10 mm olan, yüz yüze iki 100 × 100 × 0,5 mm PLA plaka, biri 120 °C'de: geçen ısı, σ·A·(T₁⁴ − T₂⁴)/(2(1 − ε)/ε + 1/F)'ye göre, F 0,827 | 6472,6 mW | 6716,0 mW | +243,3 mW | +3,8 % | −3 / +8 % |
+| <!--v:heat.radiation-30-->Aynısı, aralık 30 mm (F 0,580) | 4716,3 mW | 4822,4 mW | +106,1 mW | +2,3 % | −3 / +8 % |
+| <!--v:heat.radiation-100-->Aynısı, aralık 100 mm (F 0,200) | 1732,7 mW | 1727,7 mW | −5,1 mW | −0,3 % | −3 / +8 % |
+
+Aralarındaki üçüncü plaka hepsini alır (`RadiationTests`). Parçalar arasındaki hava iletmez.
 
 **Test, kaynak, koşullar ve geçerlilik:** `ThermalValidationTests`, `SharedPhysicsTests`, `ThermalWorldTests`, `DeviceHeatTests`, `HeatFieldTests`, `FlexHeatFieldTests`, `ConvectionMeasurementTests`, `RadiationExchangeTests`. Referanslar: 1B geçici iletimin Fourier serisi çözümü, ısıtılan plakanın enerji dengesi, kanat denklemi (uçtan taşınımlı, düzeltilmiş boy). Geçerlilik: [Isı](../fizik/03-isi.md) bölümünün geçerlilik aralığı.
 

@@ -302,10 +302,18 @@ What the step leaves grows as the motion gets quicker for its size: a pendulum's
 | Cylinder in a draught Ø5 / 10 / 30 / 50 mm, 1–10 m/s (Hilpert 1933, from measurements) | 46.76 / 53.89 / 31.47 / 54.49 W/m²K | 47.57 / 58.26 / 34.56 / 54.45 | +1.7 / +8.1 / +9.8 / −0.1 % | −15 / +20 % |
 | Vertical 100 mm plate, +30 K: its own correlation (Churchill–Chu over its height), against the model's horizontal cylinder | 5.67 W/m²K | 5.05 | −11 % | the model's limit |
 | Aligned parallel squares, side = gap: view factor (Howell C-11) | 0.1998 | 0.1998 | 0 | ±0.001 |
-| A PLA plate at 100 °C and its twin 10 mm above (F 0.827): the heat across, two-surface grey exchange | 3.98 W | 4.02 W | +1.1 % | ±2 % |
-| The same plate moved 300 mm aside: the heat across | 0 | 0 | — | 0 |
+| A 3 mm PLA plate at 100 °C and its twin 10 mm above (F 0.827): the heat across, two-surface grey exchange of their faces | 3.35 W | 3.80 W | +13.4 % | −3 / +16 % (their edges see each other's faces too) |
+| The same plate moved 300 mm aside: the heat across | 0 | 0.001 W | — | < 5 mW (a grazing view of its edge) |
 
-In still air small parts run a little cooler than Morgan's measurements (Churchill–Chu falls short at low Rayleigh numbers). A part's orientation does not enter its convection: each part is a horizontal cylinder over its middle size (−11 % for a vertical plate). Radiation is between the facing parallel faces of box parts; faces at an angle and round parts radiate to the room alone, and the air between them does not conduct.
+In still air small parts run a little cooler than Morgan's measurements (Churchill–Chu falls short at low Rayleigh numbers). A part's orientation does not enter its convection: each part is a horizontal cylinder over its middle size (−11 % for a vertical plate). Radiation between parts follows view factors cast as rays from each part's faces: any shape and any angle, a part behind another shadowed, the heat landing in the cells that see each other. Thin plates face to face against the exact view factor of parallel squares:
+
+| Measurement | Theory / reference | Simulation | Absolute error | Relative error | Tolerance |
+| --- | --- | --- | --- | --- | --- |
+| <!--v:heat.radiation-10-->Two 100 × 100 × 0.5 mm PLA plates face to face 10 mm apart, one at 120 °C: the heat across against σ·A·(T₁⁴ − T₂⁴)/(2(1 − ε)/ε + 1/F), F 0.827 | 6472.6 mW | 6716.0 mW | +243.3 mW | +3.8 % | −3 / +8 % |
+| <!--v:heat.radiation-30-->The same, 30 mm apart (F 0.580) | 4716.3 mW | 4822.4 mW | +106.1 mW | +2.3 % | −3 / +8 % |
+| <!--v:heat.radiation-100-->The same, 100 mm apart (F 0.200) | 1732.7 mW | 1727.7 mW | −5.1 mW | −0.3 % | −3 / +8 % |
+
+A third plate between them takes all of it (`RadiationTests`). The air between parts does not conduct.
 
 **Test, source, conditions and validity:** `ThermalValidationTests`, `SharedPhysicsTests`, `ThermalWorldTests`, `DeviceHeatTests`, `HeatFieldTests`, `FlexHeatFieldTests`, `ConvectionMeasurementTests`, `RadiationExchangeTests`. References: the Fourier-series solution of 1D transient conduction, the energy balance of a heated plate, the fin equation (with tip convection, corrected length). Validity: the range of validity in [Heat](../physics/03-heat.md).
 

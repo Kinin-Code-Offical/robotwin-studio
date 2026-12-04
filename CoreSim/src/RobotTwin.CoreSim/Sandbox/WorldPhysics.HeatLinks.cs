@@ -21,6 +21,7 @@ namespace RobotTwin.CoreSim.Sandbox
             {
                 foreach (var (link, atA) in mine.Links)
                 {
+                    if (link.Radiation) continue;   // [d4-11] its radiation: RadiationBetween
                     var other = atA ? link.B : link.A;
                     if (string.Equals(other.Item.Object.Id, objectId, StringComparison.OrdinalIgnoreCase)) continue;
                     list.Add((other.Item.Object.Id, other.Label, link.G, link.G * (mine.T - other.T)));

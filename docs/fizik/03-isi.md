@@ -18,6 +18,8 @@ C_i\,\frac{dT_i}{dt} = P_i \;-\; \sum_j G_{ij}\,(T_i - T_j) \;-\; h_c A_i\,(T_i 
 
 Ağ 50 ms adımla ilerler. Işınım doğrusallaştırılır: $`h_r = \varepsilon\sigma\,(T^2 + T_\infty^2)(T + T_\infty)`$.
 
+Parçalar birbirine de ışır. Bir parçanın ötekileri görüşü $`F_{ij}`$, gövdesinin yüzlerindeki nokta ızgarasından kosinüs ağırlıklı yönlerde ışın atılarak bulunur; ışının ilk değdiği parça payını alır, bu yüzden başka bir parçanın arkasında kalan gölgelenir, zemin oda sayılır. İki parça $`\sigma (T_i^4 - T_j^4) / [(1-\varepsilon_i)/(\varepsilon_i A_i) + 1/(A F) + (1-\varepsilon_j)/(\varepsilon_j A_j)]`$ alışverişi yapar ($`A_i`$, $`A_j`$ her birinin ötekini gören yüzleri); bu, birbirini gören hücreler arasında paylaştırılır. Parça yüzeyinin ötekileri gören kısmı artık odaya ışımaz. Görüşler, bir parça ötekinden ya da odadan yarım kelvinden fazla farklıyken yarım saniyede bir yeniden atılır.
+
 ## Taşınım: gerçek hava hızıyla
 
 Bir katının taşınım katsayısı boyutundan, sıcaklığından ve üstünden geçen havanın hızından gelir; havanın etrafından aktığı boyutu, yani orta boyutu $`D`$ üzerinden (çubuğun ya da direncin çapı, küpün kenarı, kartın genişliği). Doğal taşınım Churchill ve Chu'nun, zorlanmış taşınım Churchill ve Bernstein'ın bağıntısıyla hesaplanır; ikisi $`\text{Nu} = (\text{Nu}_n^3 + \text{Nu}_f^3)^{1/3}`$ olarak birleşir:
@@ -126,5 +128,5 @@ Modelin doğruluğu aşağıdaki aralıkta ölçülmüştür; her sayının test
 | Canlı ısı ağı | Parça bir ya da birkaç düğüm; malzemesi ve biçimi isteyen parça kendi katısı üstünde bir hücre ızgarası (en çok 128 hücre); 50 ms adım, geri Euler (koşulsuz kararlı) | Dişli motorda sargının ısısı, sıcaklık artışı ile havaya geçenin toplamına 10⁻⁶ J içinde eşit; bloğa tutturulan alüminyum çubuğun her hücresi kanat profiline 0,002 içinde | Devre parçasının, motorun, pilin ve esnek gövdenin içindeki sıcaklık dağılımı (sıcak nokta: ısıl analiz); bir hücreden küçük ayrıntılar; 50 ms'den kısa ısıl olaylar (yanan direnç gibi hızlı olayları elemanın kendi ısıl modeli izler) |
 | Isıl analiz | Parçanın içinde sonlu hacim ağı | 1B geçici iletim Fourier serisinden en çok 0,0174 K (80 K'lik adımda); ısıtılan plakanın denge sıcaklığı enerji dengesinden %0,005 | Ağ hücresinden küçük ayrıntılar |
 | Taşınım | Parçanın orta boyutu üzerinden Churchill ve Chu (doğal) ile Churchill ve Bernstein (zorlanmış), gerçek hava hızıyla | — | Yüzeyin yönüne ve şekline bağlı taşınım (dikey plaka, iç kanal), sınır tabakanın ayrıntısı |
-| Işınım | Gri cisim, ortama, doğrusallaştırılmış | — | Parçaların birbirine ışınımı (görüş faktörü), güneş ışınımı |
+| Işınım | Gri cisim, doğrusallaştırılmış: odaya, yüzeyinin öteki parçaların bıraktığı kısmıyla; parçalar arasında ışınla bulunan görüş faktörleriyle, gölgeli | Yüz yüze ince plakalar 10 mm aralıkta tam görüş faktörünün gri değişiminin +%4, 100 mm'de %0,3 içinde | Üç ya da daha çok yüzey arasındaki yansımalar, sıvının parçalara ışınımı, güneş ışınımı |
 | Malzeme | Camsı geçiş ve erime eşikleri, ısıl gerilme (FEM) | — | Sürünme (creep), ısıl yorulma, yanma kimyası |
