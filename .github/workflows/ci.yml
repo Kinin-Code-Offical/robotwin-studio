@@ -20,7 +20,7 @@ jobs:
   linux:
     name: Core, Headless & Python (Linux)
     runs-on: ubuntu-latest
-    timeout-minutes: 150   # [ci] 0.12 added heavy flow, shell and particle-water tests (the underwater robot's ten seconds alone take ~45 min on a runner); back down once they are shortened
+    timeout-minutes: 120   # [ci] 0.12 added heavy flow and shell tests (the slowest: sphere at Re 100 000, cantilever FEM, updraft strip); back to 90 once they are shortened
 
     steps:
       - uses: actions/checkout@v6
