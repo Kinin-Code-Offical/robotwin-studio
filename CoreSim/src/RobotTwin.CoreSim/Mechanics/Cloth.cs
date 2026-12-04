@@ -1,0 +1,860 @@
+using System;
+using System.Collections.Generic;
+
+namespace RobotTwin.CoreSim.Mechanics
+{
+    /// <summary>[kumas-zar] How a sheet resists: per unit width, along its two directions (warp u, weft v).</summary>
+    public readonly struct SheetStiffness
+    {
+        public SheetStiffness(double stretchU, double stretchV, double shear, double bendU, double bendV, double areal, double nu = 0.3)
+        {
+            StretchU = stretchU;
+            StretchV = stretchV;
+            Shear = shear;
+            BendU = bendU;
+            BendV = bendV;
+            Areal = areal;
+            Nu = nu;
+        }
+
+        /// <summary>Tensile stiffness along u and along v (N/m): the force per width that stretches it by its own length.</summary>
+        public double StretchU { get; }
+        public double StretchV { get; }
+
+        /// <summary>In-plane shear stiffness (N/m): the shear force per width that skews it by a radian.</summary>
+        public double Shear { get; }
+
+        /// <summary>Bending rigidity (N·m: moment per width per unit curvature) for bending along u and along v.</summary>
+        public double BendU { get; }
+        public double BendV { get; }
+
+        /// <summary>Mass per area (kg/m²).</summary>
+        public double Areal { get; }
+
+        /// <summary>Its bending Poisson's ratio: twisting it takes 2·B·(1 − ν) per unit twist.</summary>
+        public double Nu { get; }
+    }
+
+    /// <summary>
+    /// [kumas-zar] A cloth, a membrane, a sheet of paper or a thin shell as a grid of particles stepped by backward Euler
+    /// (Baraff and Witkin 1998: one Newton step a substep, its linear system solved by conjugate gradients over the whole
+    /// sheet; at rest that is the exact balance of forces whatever its particles weigh, where position-based dynamics'
+    /// one solve a substep left it softer by h²/m and a particle-by-particle sweep crept for seconds through a stiff
+    /// sheet's soft bend): stretch along warp and weft (springs
+    /// along the grid lines, stiffness per width × width / length), shear (the cells' diagonals, G·d²/(2ab) each, the warp
+    /// and weft springs left what the diagonals add), bending along both grid lines (the signed turn at each particle about
+    /// the grid's other direction, B·width/length) and twisting (each cell's corners out of their plane, 2B(1 − ν)/(ab)).
+    /// A sheet whose bending moment passes its plastic moment σy·t²/4 a unit width keeps a crease: the hinge's rest turn
+    /// moves so the moment stays there, hardened by (H/E)·k for each radian it has turned. Its particles collide with every
+    /// body of the scene and the ground (Coulomb friction from the two materials, a body pushed back as hard as it pushes),
+    /// with one another (two particles further apart than two grid steps keep a cell's width apart), and the air presses on
+    /// each triangle across it (½ρ·C_n·v_n² with C_n 1.17, a flat plate's) and drags along it. Pinned particles follow a
+    /// body (or the world) and pull on it with what their constraints carry.
+    /// </summary>
+    public sealed class ClothSheet
+    {
+        private struct Link
+        {
+            public int A, B;
+            public double Rest, Compliance;
+        }
+
+        private struct Hinge
+        {
+            public int A, M, B, T0, T1;
+            public double Rest, K, Turned, Cap;
+        }
+
+        private struct Twist
+        {
+            public int A, B, C, D;
+            public double Compliance;
+        }
+
+        public const double PlateNormalCoefficient = 1.17, SkinFriction = 0.02;
+
+        private readonly Vec3[] _x, _p, _v, _f, _y, _push;
+        private readonly int[] _adjStart, _adjIndex;
+        private readonly byte[] _adjKind;
+        private readonly double[] _w, _m;
+        private readonly SceneBody?[] _pinBody;
+        private readonly Vec3[] _pinLocal;
+        private readonly bool[] _pinned;
+        private readonly Link[] _links;
+        private readonly Hinge[] _hinges;
+        private readonly Twist[] _twists;
+        private readonly List<SceneBody> _near = new List<SceneBody>();
+        private readonly Dictionary<long, List<int>> _hash = new Dictionary<long, List<int>>();
+        private readonly double _hardening;
+
+        public ClothSheet(string id, int nx, int ny, double lengthU, double lengthV, double thickness, SheetStiffness s, Func<int, int, Vec3> at,
+            string material, double yieldMoment = 0, double hardening = 0)
+        {
+            Id = id;
+            Nx = Math.Max(2, nx);
+            Ny = Math.Max(2, ny);
+            Dx = lengthU / (Nx - 1);
+            Dy = lengthV / (Ny - 1);
+            Thickness = thickness;
+            Stiffness = s;
+            Material = material;
+            YieldMoment = yieldMoment;
+            _hardening = hardening;
+            int n = Nx * Ny;
+            _x = new Vec3[n];
+            _p = new Vec3[n];
+            _v = new Vec3[n];
+            _f = new Vec3[n];
+            _y = new Vec3[n];
+            _push = new Vec3[n];
+            _w = new double[n];
+            _m = new double[n];
+            _pinBody = new SceneBody?[n];
+            _pinLocal = new Vec3[n];
+            _pinned = new bool[n];
+            for (int i = 0; i < Nx; i++)
+                for (int j = 0; j < Ny; j++)
+                {
+                    int k = Index(i, j);
+                    _x[k] = at(i, j);
+                    double share = (i == 0 || i == Nx - 1 ? 0.5 : 1) * (j == 0 || j == Ny - 1 ? 0.5 : 1);
+                    _m[k] = Math.Max(1e-9, s.Areal * Dx * Dy * share);
+                    _w[k] = 1 / _m[k];
+                }
+
+            Mass = s.Areal * lengthU * lengthV;
+
+            // shear: each cell's two diagonals, G·d²/(2ab) each; what they add along u and v comes off the grid lines' springs
+            double d2 = Dx * Dx + Dy * Dy, kd = s.Shear * d2 / (2 * Dx * Dy);
+            var links = new List<Link>();
+            void Add(int a, int b, double k)
+            {
+                if (k > 0) links.Add(new Link { A = a, B = b, Rest = (_x[a] - _x[b]).Length, Compliance = 1 / k });
+            }
+
+            for (int i = 0; i < Nx; i++)
+                for (int j = 0; j < Ny; j++)
+                {
+                    if (i + 1 < Nx)
+                    {
+                        // a u line's spring: half of each cell beside it (one on an edge)
+                        int cells = (j > 0 ? 1 : 0) + (j < Ny - 1 ? 1 : 0);
+                        double k = cells * 0.5 * Math.Max(0.1 * s.StretchU * Dy / Dx, s.StretchU * Dy / Dx - 2 * kd * Dx * Dx / d2);
+                        Add(Index(i, j), Index(i + 1, j), k);
+                    }
+
+                    if (j + 1 < Ny)
+                    {
+                        int cells = (i > 0 ? 1 : 0) + (i < Nx - 1 ? 1 : 0);
+                        double k = cells * 0.5 * Math.Max(0.1 * s.StretchV * Dx / Dy, s.StretchV * Dx / Dy - 2 * kd * Dy * Dy / d2);
+                        Add(Index(i, j), Index(i, j + 1), k);
+                    }
+
+                    if (i + 1 < Nx && j + 1 < Ny)
+                    {
+                        Add(Index(i, j), Index(i + 1, j + 1), kd);
+                        Add(Index(i + 1, j), Index(i, j + 1), kd);
+                    }
+                }
+
+            _links = links.ToArray();
+
+            // bending along each grid line at every inner particle, about the other direction there
+            var hinges = new List<Hinge>();
+            for (int i = 0; i < Nx; i++)
+                for (int j = 0; j < Ny; j++)
+                {
+                    double wv = Dy * (j == 0 || j == Ny - 1 ? 0.5 : 1), wu = Dx * (i == 0 || i == Nx - 1 ? 0.5 : 1);
+                    if (i > 0 && i < Nx - 1)
+                        hinges.Add(new Hinge { A = Index(i - 1, j), M = Index(i, j), B = Index(i + 1, j), T0 = Index(i, Math.Max(0, j - 1)), T1 = Index(i, Math.Min(Ny - 1, j + 1)), K = s.BendU * wv / Dx, Cap = yieldMoment * wv });
+                    if (j > 0 && j < Ny - 1)
+                        hinges.Add(new Hinge { A = Index(i, j - 1), M = Index(i, j), B = Index(i, j + 1), T0 = Index(Math.Min(Nx - 1, i + 1), j), T1 = Index(Math.Max(0, i - 1), j), K = s.BendV * wu / Dy, Cap = yieldMoment * wu });
+                }
+
+            _hinges = hinges.ToArray();
+            for (int h = 0; h < _hinges.Length; h++) _hinges[h].Rest = Turn(ref _hinges[h], _x, out _, out _, out _);
+
+            var twists = new List<Twist>();
+            double kt = 2 * Math.Sqrt(s.BendU * s.BendV) * (1 - s.Nu) / (Dx * Dy);
+            if (kt > 0)
+                for (int i = 0; i + 1 < Nx; i++)
+                    for (int j = 0; j + 1 < Ny; j++)
+                        twists.Add(new Twist { A = Index(i, j), B = Index(i + 1, j), C = Index(i, j + 1), D = Index(i + 1, j + 1), Compliance = 1 / kt });
+            _twists = twists.ToArray();
+            // each particle's constraints (0 a spring, 1 a hinge, 2 a cell's twist), for its own solve
+            var adj = new List<(byte Kind, int C)>[n];
+            for (int k = 0; k < n; k++) adj[k] = new List<(byte, int)>();
+            for (int c = 0; c < _links.Length; c++)
+            {
+                adj[_links[c].A].Add((0, c));
+                adj[_links[c].B].Add((0, c));
+            }
+
+            for (int c = 0; c < _hinges.Length; c++)
+            {
+                adj[_hinges[c].A].Add((1, c));
+                adj[_hinges[c].M].Add((1, c));
+                adj[_hinges[c].B].Add((1, c));
+            }
+
+            for (int c = 0; c < _twists.Length; c++)
+                foreach (int v in new[] { _twists[c].A, _twists[c].B, _twists[c].C, _twists[c].D }) adj[v].Add((2, c));
+            _adjStart = new int[n + 1];
+            for (int k = 0; k < n; k++) _adjStart[k + 1] = _adjStart[k] + adj[k].Count;
+            _adjIndex = new int[_adjStart[n]];
+            _adjKind = new byte[_adjStart[n]];
+            for (int k = 0, e = 0; k < n; k++)
+                foreach (var (kind, c) in adj[k])
+                {
+                    _adjKind[e] = kind;
+                    _adjIndex[e++] = c;
+                }
+
+            CollisionRadius = Math.Max(thickness / 2, 5e-4);
+            SelfRadius = 0.45 * Math.Min(Dx, Dy);
+        }
+
+        public string Id { get; }
+        public int Nx { get; }
+        public int Ny { get; }
+        public double Dx { get; }
+        public double Dy { get; }
+        public double Thickness { get; }
+        public double Mass { get; }
+        public string Material { get; }
+        public SheetStiffness Stiffness { get; }
+
+        /// <summary>Its plastic moment a unit width (N·m/m): 0 for a sheet that springs back from any bend.</summary>
+        public double YieldMoment { get; }
+
+        /// <summary>How close its particles keep to a body or the ground (m): half its thickness, at least half a millimetre.</summary>
+        public double CollisionRadius { get; set; }
+
+        /// <summary>How far apart two of its particles further than two grid steps apart keep (m).</summary>
+        public double SelfRadius { get; set; }
+
+        /// <summary>Its own damping of motion (1/s), on top of the air's.</summary>
+        public double Damping { get; set; } = 0.2;
+
+        /// <summary>The longest substep it takes (s).</summary>
+        public double MaxSubstep { get; set; } = 1e-3;
+
+        /// <summary>Whether any hinge has taken a set (a crease).</summary>
+        public bool Creased { get; private set; }
+
+        public int Index(int i, int j) => i * Ny + j;
+
+        public IReadOnlyList<Vec3> Positions => _x;
+        public IReadOnlyList<Vec3> Velocities => _v;
+
+        /// <summary>Its triangles, three particle indices each: two per cell.</summary>
+        public IEnumerable<(int A, int B, int C)> Triangles()
+        {
+            for (int i = 0; i + 1 < Nx; i++)
+                for (int j = 0; j + 1 < Ny; j++)
+                {
+                    yield return (Index(i, j), Index(i + 1, j), Index(i + 1, j + 1));
+                    yield return (Index(i, j), Index(i + 1, j + 1), Index(i, j + 1));
+                }
+        }
+
+        /// <summary>A steady force on a particle (N), held until it is set again (a finger's press, a weight hung on it).</summary>
+        public void Push(int k, Vec3 force) => _push[k] = force;
+
+        /// <summary>Holds a particle where it is now, on <paramref name="body"/> (null: the world).</summary>
+        public void Pin(int k, SceneBody? body)
+        {
+            _pinned[k] = true;
+            _pinBody[k] = body;
+            _pinLocal[k] = body != null ? body.Orientation.InverseRotate(_x[k] - body.Position) : _x[k];
+            _w[k] = 0;
+        }
+
+        public bool IsPinned(int k) => _pinned[k];
+
+        /// <summary>Moves a pinned particle to a new place in its body's frame (or the world's).</summary>
+        public void MovePin(int k, Vec3 local)
+        {
+            if (_pinned[k]) _pinLocal[k] = local;
+        }
+
+        public Vec3 PinLocal(int k) => _pinLocal[k];
+
+        /// <summary>Lets a pinned particle go.</summary>
+        public void Unpin(int k)
+        {
+            if (!_pinned[k]) return;
+            _pinned[k] = false;
+            _pinBody[k] = null;
+            _w[k] = 1 / _m[k];
+        }
+
+        /// <summary>The kinetic energy of its particles (J).</summary>
+        public double KineticEnergy
+        {
+            get
+            {
+                double e = 0;
+                for (int k = 0; k < _x.Length; k++) e += 0.5 * _m[k] * _v[k].LengthSquared;
+                return e;
+            }
+        }
+
+        /// <summary>Its centre of mass (m).</summary>
+        public Vec3 Centre
+        {
+            get
+            {
+                var c = Vec3.Zero;
+                double m = 0;
+                for (int k = 0; k < _x.Length; k++)
+                {
+                    c += _x[k] * _m[k];
+                    m += _m[k];
+                }
+
+                return c / m;
+            }
+        }
+
+        /// <summary>The largest stretch of any warp or weft line against its rest length (strain).</summary>
+        public double MaxStretch
+        {
+            get
+            {
+                double s = 0;
+                foreach (var l in _links) s = Math.Max(s, (_x[l.A] - _x[l.B]).Length / l.Rest - 1);
+                return s;
+            }
+        }
+
+        /// <summary>The set its creases keep: the largest rest turn a hinge has taken (rad).</summary>
+        public double LargestSet
+        {
+            get
+            {
+                double s = 0;
+                foreach (var h in _hinges) s = Math.Max(s, Math.Abs(h.Rest));
+                return s;
+            }
+        }
+
+        /// <summary>The bending moment its u hinges carry across grid line <paramref name="i"/> now (N·m), and their mean turn there (rad).</summary>
+        public (double Moment, double Turn) BendingAt(int i)
+        {
+            double m = 0, t = 0;
+            int count = 0;
+            for (int c = 0; c < _hinges.Length; c++)
+            {
+                ref var hg = ref _hinges[c];
+                if (hg.M / Ny != i || hg.A / Ny == i) continue;   // a u hinge at that line
+                double e = Turn(ref hg, _x, out _, out _, out _) - hg.Rest;
+                m += hg.K * e;
+                t += e;
+                count++;
+            }
+
+            return (m, count > 0 ? t / count : 0);
+        }
+
+        /// <summary>The force on particle <paramref name="k"/> now (N): its constraints' and its weight under <paramref name="gravity"/>.</summary>
+        public Vec3 ForceOn(int k, Vec3 gravity) => -Elastic(k, _x, out _) + gravity * _m[k];
+
+        private static Vec3 Pinned(SceneBody? body, Vec3 local) => body != null ? body.Position + body.Orientation.Rotate(local) : local;
+
+        /// <summary>Steps it over <paramref name="dt"/> in the scene: its bodies, the ground, gravity and the air.</summary>
+        public void Step(PhysicsScene scene, double dt)
+        {
+            if (!(dt > 0)) return;
+            int n = _x.Length;
+            int subs = Math.Max(1, (int)Math.Ceiling(dt / MaxSubstep));
+            double h = dt / subs, invH2 = 1 / (h * h);
+            Near(scene);
+            Air(scene);
+            var g = scene.Gravity;
+            double keep = Math.Max(0, 1 - Damping * h);
+            for (int s = 0; s < subs; s++)
+            {
+                // where each particle would go on its own (its inertia, gravity, the air): backward Euler's target
+                for (int k = 0; k < n; k++)
+                {
+                    if (_pinned[k])
+                    {
+                        _p[k] = Pinned(_pinBody[k], _pinLocal[k]);
+                        continue;
+                    }
+
+                    _y[k] = _x[k] + _v[k] * (h * keep) + (g + _f[k] * _w[k]) * (h * h);
+                    _p[k] = _x[k];   // the Newton step from where it is (a hard push's target can lie far off the sheet's shape)
+                }
+
+                Newton(invH2);
+                Collide(scene, h, 1.0 / subs);
+                SelfCollide();
+                for (int k = 0; k < n; k++)
+                {
+                    _v[k] = (_p[k] - _x[k]) / h;
+                    _x[k] = _p[k];
+                }
+            }
+
+            // what the pinned particles hold: each pulls on its body at its pin with its constraints' force and its weight
+            for (int k = 0; k < n; k++)
+            {
+                if (!_pinned[k] || _pinBody[k] is not { IsStatic: false } body) continue;
+                var f = -Elastic(k, _x, out _) + g * _m[k];
+                if (f.LengthSquared > 0 && double.IsFinite(f.X + f.Y + f.Z)) body.AddForceAtPoint(f, _x[k]);
+            }
+
+            Yield();
+        }
+
+        /// <summary>The last solve's conjugate-gradient iterations and its residual against its start.</summary>
+        public int LastIterations { get; private set; }
+        public double LastResidual { get; private set; }
+
+        /// <summary>The most conjugate-gradient iterations a substep's solve takes.</summary>
+        public int Iterations { get; set; } = 300;
+
+        private Vec3[] _r = Array.Empty<Vec3>(), _z = Array.Empty<Vec3>(), _d = Array.Empty<Vec3>(), _q = Array.Empty<Vec3>(), _dx = Array.Empty<Vec3>();
+        private Sym[] _diag = Array.Empty<Sym>();
+        private Vec3[] _linkDir = Array.Empty<Vec3>(), _hingeGa = Array.Empty<Vec3>(), _hingeGb = Array.Empty<Vec3>(), _twistN = Array.Empty<Vec3>();
+        private double[] _linkSide = Array.Empty<double>();
+
+        /// <summary>
+        /// One Newton step of backward Euler from where it is: (M/h² + H)·Δ = −(M/h²·(x − y) + ∇E), H the energy's
+        /// stiffness (Gauss–Newton), solved by conjugate gradients with each particle's own 3 × 3 block as the
+        /// preconditioner; pinned particles do not move. At rest its answer is the exact balance of forces.
+        /// </summary>
+        private void Newton(double invH2)
+        {
+            int n = _x.Length;
+            if (_r.Length != n)
+            {
+                _r = new Vec3[n];
+                _z = new Vec3[n];
+                _d = new Vec3[n];
+                _q = new Vec3[n];
+                _dx = new Vec3[n];
+                _diag = new Sym[n];
+                _linkDir = new Vec3[_links.Length];
+                _linkSide = new double[_links.Length];
+                _hingeGa = new Vec3[_hinges.Length];
+                _hingeGb = new Vec3[_hinges.Length];
+                _twistN = new Vec3[_twists.Length];
+            }
+
+            Linearise();
+            for (int k = 0; k < n; k++)
+            {
+                _dx[k] = Vec3.Zero;
+                if (_pinned[k])
+                {
+                    _r[k] = Vec3.Zero;
+                    continue;
+                }
+
+                double mh = _m[k] * invH2;
+                _r[k] = -((_p[k] - _y[k]) * mh + Elastic(k, _p, out var hess));
+                hess.Xx += mh;
+                hess.Yy += mh;
+                hess.Zz += mh;
+                _diag[k] = hess;
+            }
+
+            double rz = 0, r0 = 0;
+            for (int k = 0; k < n; k++)
+            {
+                _z[k] = _pinned[k] ? Vec3.Zero : _diag[k].Solve(_r[k]) ?? Vec3.Zero;
+                _d[k] = _z[k];
+                rz += _r[k].Dot(_z[k]);
+                r0 += _r[k].LengthSquared;
+            }
+
+            if (!(r0 > 0)) return;
+            LastIterations = 0;
+            LastResidual = 1;
+            for (int it = 0; it < Iterations; it++)
+            {
+                Apply(_d, _q, invH2);
+                double dq = 0;
+                for (int k = 0; k < n; k++) dq += _d[k].Dot(_q[k]);
+                LastIterations = it + 1;
+                if (!(dq > 0)) break;
+                double alpha = rz / dq, rr = 0;
+                for (int k = 0; k < n; k++)
+                {
+                    _dx[k] += _d[k] * alpha;
+                    _r[k] -= _q[k] * alpha;
+                    rr += _r[k].LengthSquared;
+                }
+
+                LastResidual = Math.Sqrt(rr / r0);
+                if (rr < 1e-8 * r0) break;   // a ten-thousandth of where it started
+                double rzNew = 0;
+                for (int k = 0; k < n; k++)
+                {
+                    _z[k] = _pinned[k] ? Vec3.Zero : _diag[k].Solve(_r[k]) ?? Vec3.Zero;
+                    rzNew += _r[k].Dot(_z[k]);
+                }
+
+                double beta = rzNew / rz;
+                rz = rzNew;
+                for (int k = 0; k < n; k++) _d[k] = _z[k] + _d[k] * beta;
+            }
+
+            for (int k = 0; k < n; k++)
+                if (!_pinned[k] && double.IsFinite(_dx[k].X + _dx[k].Y + _dx[k].Z)) _p[k] += _dx[k];
+        }
+
+        /// <summary>Each constraint's direction at the particles' places now, for the stiffness's products.</summary>
+        private void Linearise()
+        {
+            for (int c = 0; c < _links.Length; c++)
+            {
+                ref var l = ref _links[c];
+                var d = _p[l.A] - _p[l.B];
+                double len = d.Length;
+                _linkDir[c] = len > 1e-12 ? d / len : Vec3.Zero;
+                _linkSide[c] = len > 1e-12 ? Math.Max(0, 1 - l.Rest / len) : 0;
+            }
+
+            for (int c = 0; c < _hinges.Length; c++)
+            {
+                ref var hg = ref _hinges[c];
+                Turn(ref hg, _p, out var t, out var a, out var b);
+                double la = a.LengthSquared, lb = b.LengthSquared;
+                _hingeGa[c] = la > 1e-20 ? t.Cross(a) / la : Vec3.Zero;
+                _hingeGb[c] = lb > 1e-20 ? t.Cross(b) / lb : Vec3.Zero;
+            }
+
+            for (int c = 0; c < _twists.Length; c++)
+            {
+                ref var tw = ref _twists[c];
+                var nrm = (_p[tw.D] - _p[tw.A]).Cross(_p[tw.C] - _p[tw.B]);
+                double nl = nrm.Length;
+                _twistN[c] = nl > 1e-20 ? nrm / nl : Vec3.Zero;
+            }
+        }
+
+        /// <summary>q = (M/h² + H)·d over the free particles (a pinned one's part is left out).</summary>
+        private void Apply(Vec3[] d, Vec3[] q, double invH2)
+        {
+            int n = _x.Length;
+            for (int k = 0; k < n; k++) q[k] = _pinned[k] ? Vec3.Zero : d[k] * (_m[k] * invH2);
+            Vec3 D(int k) => _pinned[k] ? Vec3.Zero : d[k];
+            void Add(int k, Vec3 v)
+            {
+                if (!_pinned[k]) q[k] += v;
+            }
+
+            for (int c = 0; c < _links.Length; c++)
+            {
+                ref var l = ref _links[c];
+                double kk = 1 / l.Compliance, side = _linkSide[c];
+                var dir = _linkDir[c];
+                var rel = D(l.A) - D(l.B);
+                var f = rel * (kk * side) + dir * (kk * (1 - side) * dir.Dot(rel));
+                Add(l.A, f);
+                Add(l.B, -f);
+            }
+
+            for (int c = 0; c < _hinges.Length; c++)
+            {
+                ref var hg = ref _hinges[c];
+                if (!(hg.K > 0)) continue;
+                var ga = _hingeGa[c];
+                var gb = _hingeGb[c];
+                var gm = -(ga + gb);
+                double sum = ga.Dot(D(hg.A)) + gm.Dot(D(hg.M)) + gb.Dot(D(hg.B));
+                Add(hg.A, ga * (hg.K * sum));
+                Add(hg.M, gm * (hg.K * sum));
+                Add(hg.B, gb * (hg.K * sum));
+            }
+
+            for (int c = 0; c < _twists.Length; c++)
+            {
+                ref var tw = ref _twists[c];
+                var nrm = _twistN[c];
+                double kt = 1 / tw.Compliance, sum = nrm.Dot(D(tw.A) - D(tw.B) - D(tw.C) + D(tw.D));
+                Add(tw.A, nrm * (kt * sum));
+                Add(tw.B, nrm * (-kt * sum));
+                Add(tw.C, nrm * (-kt * sum));
+                Add(tw.D, nrm * (kt * sum));
+            }
+        }
+
+        /// <summary>A symmetric 3 × 3 matrix: a particle's stiffness.</summary>
+        private struct Sym
+        {
+            public double Xx, Yy, Zz, Xy, Xz, Yz;
+
+            public void AddOuter(Vec3 a, double k)
+            {
+                Xx += k * a.X * a.X;
+                Yy += k * a.Y * a.Y;
+                Zz += k * a.Z * a.Z;
+                Xy += k * a.X * a.Y;
+                Xz += k * a.X * a.Z;
+                Yz += k * a.Y * a.Z;
+            }
+
+            public Vec3? Solve(Vec3 b)
+            {
+                double c00 = Yy * Zz - Yz * Yz, c01 = Xz * Yz - Xy * Zz, c02 = Xy * Yz - Xz * Yy;
+                double det = Xx * c00 + Xy * c01 + Xz * c02;
+                if (!(Math.Abs(det) > 1e-300)) return null;
+                double c11 = Xx * Zz - Xz * Xz, c12 = Xy * Xz - Xx * Yz, c22 = Xx * Yy - Xy * Xy;
+                return new Vec3(c00 * b.X + c01 * b.Y + c02 * b.Z, c01 * b.X + c11 * b.Y + c12 * b.Z, c02 * b.X + c12 * b.Y + c22 * b.Z) / det;
+            }
+        }
+
+        /// <summary>
+        /// The gradient of its elastic energy at particle <paramref name="k"/> (the force on it, the other way) and that
+        /// energy's stiffness there: each spring's (its compression's sideways part left out, which keeps it positive),
+        /// each hinge's and each cell's twist's (Gauss–Newton: the constraint's gradient squared).
+        /// </summary>
+        private Vec3 Elastic(int k, Vec3[] x, out Sym hess)
+        {
+            hess = default;
+            var grad = Vec3.Zero;
+            for (int e = _adjStart[k]; e < _adjStart[k + 1]; e++)
+            {
+                int c = _adjIndex[e];
+                switch (_adjKind[e])
+                {
+                    case 0:
+                    {
+                        ref var l = ref _links[c];
+                        int other = l.A == k ? l.B : l.A;
+                        var d = x[k] - x[other];
+                        double len = d.Length;
+                        if (len < 1e-12) break;
+                        var dir = d / len;
+                        double kk = 1 / l.Compliance;
+                        grad += dir * (kk * (len - l.Rest));
+                        double side = Math.Max(0, 1 - l.Rest / len);
+                        hess.Xx += kk * side;
+                        hess.Yy += kk * side;
+                        hess.Zz += kk * side;
+                        hess.AddOuter(dir, kk * (1 - side));
+                        break;
+                    }
+                    case 1:
+                    {
+                        ref var hg = ref _hinges[c];
+                        if (!(hg.K > 0)) break;
+                        double phi = Turn(ref hg, x, out var t, out var a, out var b);
+                        double la = a.LengthSquared, lb = b.LengthSquared;
+                        if (la < 1e-20 || lb < 1e-20) break;
+                        var ga = t.Cross(a) / la;
+                        var gb = t.Cross(b) / lb;
+                        var gk = k == hg.A ? ga : k == hg.B ? gb : -(ga + gb);
+                        double err = phi - hg.Rest;
+                        if (err > Math.PI) err -= 2 * Math.PI;
+                        else if (err < -Math.PI) err += 2 * Math.PI;
+                        grad += gk * (hg.K * err);
+                        hess.AddOuter(gk, hg.K);
+                        break;
+                    }
+                    default:
+                    {
+                        ref var tw = ref _twists[c];
+                        var nrm = (x[tw.D] - x[tw.A]).Cross(x[tw.C] - x[tw.B]);
+                        double nl = nrm.Length;
+                        if (nl < 1e-20) break;
+                        nrm /= nl;
+                        double C = (x[tw.A] - x[tw.B] - x[tw.C] + x[tw.D]).Dot(nrm);
+                        double sign = k == tw.A || k == tw.D ? 1 : -1, kt = 1 / tw.Compliance;
+                        grad += nrm * (kt * C * sign);
+                        hess.AddOuter(nrm, kt);
+                        break;
+                    }
+                }
+            }
+
+            return grad;
+        }
+
+        /// <summary>The hinge's signed turn at its middle particle about its axis, and its gradients' parts.</summary>
+        private static double Turn(ref Hinge c, Vec3[] x, out Vec3 axis, out Vec3 a, out Vec3 b)
+        {
+            axis = x[c.T1] - x[c.T0];
+            double al = axis.Length;
+            axis = al > 1e-12 ? axis / al : Vec3.UnitZ;
+            a = x[c.M] - x[c.A];
+            b = x[c.B] - x[c.M];
+            a -= axis * axis.Dot(a);
+            b -= axis * axis.Dot(b);
+            return Math.Atan2(axis.Dot(a.Cross(b)), a.Dot(b));
+        }
+
+        /// <summary>[kagit-kat] A hinge bent past its plastic moment keeps the turn beyond it (hardened as it goes).</summary>
+        private void Yield()
+        {
+            if (!(YieldMoment > 0)) return;
+            for (int c = 0; c < _hinges.Length; c++)
+            {
+                ref var hg = ref _hinges[c];
+                if (!(hg.K > 0) || !(hg.Cap > 0)) continue;
+                double e = Turn(ref hg, _x, out _, out _, out _) - hg.Rest;
+                if (e > Math.PI) e -= 2 * Math.PI;
+                else if (e < -Math.PI) e += 2 * Math.PI;
+                double cap = hg.Cap + _hardening * hg.K * hg.Turned;
+                if (Math.Abs(hg.K * e) <= cap) continue;
+                double d = (Math.Abs(hg.K * e) - cap) / (hg.K * (1 + _hardening));
+                hg.Rest += Math.Sign(e) * d;
+                if (hg.Rest > Math.PI) hg.Rest -= 2 * Math.PI;
+                else if (hg.Rest < -Math.PI) hg.Rest += 2 * Math.PI;
+                hg.Turned += d;
+                Creased = true;
+            }
+        }
+
+        /// <summary>The bodies near it now: those whose bounds come within a cell of its own.</summary>
+        private void Near(PhysicsScene scene)
+        {
+            _near.Clear();
+            var lo = _x[0];
+            var hi = _x[0];
+            foreach (var x in _x)
+            {
+                lo = new Vec3(Math.Min(lo.X, x.X), Math.Min(lo.Y, x.Y), Math.Min(lo.Z, x.Z));
+                hi = new Vec3(Math.Max(hi.X, x.X), Math.Max(hi.Y, x.Y), Math.Max(hi.Z, x.Z));
+            }
+
+            double pad = Math.Max(Dx, Dy) + CollisionRadius + 0.05;
+            foreach (var b in scene.Bodies)
+            {
+                if (!b.Collides || b.EffectiveShape is not { } shape) continue;
+                double r = shape.BoundingRadius + pad;
+                var c = b.Position;
+                if (c.X + r < lo.X || c.X - r > hi.X || c.Y + r < lo.Y || c.Y - r > hi.Y || c.Z + r < lo.Z || c.Z - r > hi.Z) continue;
+                _near.Add(b);
+            }
+        }
+
+        /// <summary>The air on each triangle: its pressure across it and its drag along it, shared by its three particles.</summary>
+        private void Air(PhysicsScene scene)
+        {
+            for (int k = 0; k < _f.Length; k++) _f[k] = _push[k];
+            double rho = scene.AirDensity;
+            if (!(rho > 0)) return;
+            var wind = scene.Wind;
+            foreach (var (a, b, c) in Triangles())
+            {
+                var cross = (_x[b] - _x[a]).Cross(_x[c] - _x[a]);
+                double twice = cross.Length;
+                if (twice < 1e-14) continue;
+                var nrm = cross / twice;
+                double area = twice / 2;
+                var rel = (_v[a] + _v[b] + _v[c]) / 3 - wind;
+                double vn = rel.Dot(nrm);
+                var along = rel - nrm * vn;
+                var f = nrm * (-0.5 * rho * PlateNormalCoefficient * Math.Abs(vn) * vn * area) - along * (0.5 * rho * SkinFriction * along.Length * area);
+                f /= 3;
+                _f[a] += f;
+                _f[b] += f;
+                _f[c] += f;
+            }
+        }
+
+        private void Collide(PhysicsScene scene, double h, double share)
+        {
+            double r = CollisionRadius;
+            int n = _x.Length;
+            for (int k = 0; k < n; k++)
+            {
+                if (_pinned[k]) continue;
+                if (scene.GroundEnabled)
+                {
+                    double gz = scene.GroundHeight(_p[k].X, _p[k].Y);
+                    double pen = gz + r - _p[k].Z;
+                    if (pen > 0)
+                    {
+                        var nrm = scene.GroundNormal(_p[k].X, _p[k].Y);
+                        _p[k] += nrm * pen;
+                        Rub(k, nrm, pen, Vec3.Zero, Materials.Pair(Material, scene.GroundMaterial), null, h, share);
+                    }
+                }
+
+                foreach (var b in _near)
+                {
+                    var shape = b.EffectiveShape!;
+                    var local = b.Orientation.InverseRotate(_p[k] - b.Position);
+                    if (local.LengthSquared > (shape.BoundingRadius + r) * (shape.BoundingRadius + r)) continue;
+                    if (!b.SignedDistanceSolid(shape, local, r, out double d, out var nl) || d >= r) continue;
+                    var nrm = b.Orientation.Rotate(nl);
+                    double pen = r - d;
+                    var before = _p[k];
+                    _p[k] += nrm * pen;
+                    var surface = b.Velocity + b.AngularVelocity.Cross(_p[k] - b.Position);
+                    Rub(k, nrm, pen, surface, Materials.Pair(Material, b.Material), b, h, share);
+                    if (!b.IsStatic)
+                    {
+                        // the body takes what the particle was pushed by, the other way, over its share of the step
+                        var push = (_p[k] - before) * (_m[k] / (h * h));
+                        b.AddForceAtPoint(-push * share, _p[k]);
+                    }
+                }
+            }
+        }
+
+        /// <summary>Coulomb friction on a particle pushed out of a surface by <paramref name="pen"/>: it holds where it touched, or slides less.</summary>
+        private void Rub(int k, Vec3 nrm, double pen, Vec3 surface, ContactProperties pair, SceneBody? body, double h, double share)
+        {
+            var moved = _p[k] - _x[k] - surface * h;
+            var tangent = moved - nrm * moved.Dot(nrm);
+            double tl = tangent.Length;
+            if (tl < 1e-15) return;
+            Vec3 take = tl <= pair.StaticFriction * pen ? tangent : tangent * Math.Min(1, pair.KineticFriction * pen / tl);
+            _p[k] -= take;
+            if (body is { IsStatic: false }) body.AddForceAtPoint(take * (_m[k] / (h * h) * share), _p[k]);
+        }
+
+        /// <summary>Its own particles keep apart: two further than two grid steps apart along it stay a cell's width apart.</summary>
+        private void SelfCollide()
+        {
+            double r = SelfRadius, cell = 2 * r;
+            if (!(r > 0)) return;
+            foreach (var list in _hash.Values) list.Clear();
+            for (int k = 0; k < _p.Length; k++)
+            {
+                long key = Key(_p[k], cell);
+                if (!_hash.TryGetValue(key, out var list)) _hash[key] = list = new List<int>();
+                list.Add(k);
+            }
+
+            for (int k = 0; k < _p.Length; k++)
+            {
+                int ik = k / Ny, jk = k % Ny;
+                var p = _p[k];
+                long cx = (long)Math.Floor(p.X / cell), cy = (long)Math.Floor(p.Y / cell), cz = (long)Math.Floor(p.Z / cell);
+                for (long ox = -1; ox <= 1; ox++)
+                    for (long oy = -1; oy <= 1; oy++)
+                        for (long oz = -1; oz <= 1; oz++)
+                        {
+                            if (!_hash.TryGetValue(Pack(cx + ox, cy + oy, cz + oz), out var list)) continue;
+                            foreach (int o in list)
+                            {
+                                if (o <= k) continue;
+                                int io = o / Ny, jo = o % Ny;
+                                if (Math.Abs(io - ik) <= 2 && Math.Abs(jo - jk) <= 2) continue;
+                                var d = _p[o] - _p[k];
+                                double l2 = d.LengthSquared;
+                                if (l2 >= cell * cell || l2 < 1e-24) continue;
+                                double l = Math.Sqrt(l2), wk = _w[k], wo = _w[o];
+                                if (wk + wo <= 0) continue;
+                                var push = d / l * (cell - l);
+                                _p[k] -= push * (wk / (wk + wo));
+                                _p[o] += push * (wo / (wk + wo));
+                            }
+                        }
+            }
+        }
+
+        private static long Key(Vec3 p, double cell) => Pack((long)Math.Floor(p.X / cell), (long)Math.Floor(p.Y / cell), (long)Math.Floor(p.Z / cell));
+
+        private static long Pack(long x, long y, long z) => ((x & 0x1FFFFF) << 42) | ((y & 0x1FFFFF) << 21) | (z & 0x1FFFFF);
+    }
+}

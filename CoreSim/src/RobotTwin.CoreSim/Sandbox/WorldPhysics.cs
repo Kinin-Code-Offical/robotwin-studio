@@ -169,9 +169,16 @@ namespace RobotTwin.CoreSim.Sandbox
             {
                 if (IsLiquid(o)) continue;   // [liquid] particles, built once every solid stands (Sandbox/WorldPhysics.Liquids.cs)
                 if (IsTrigger(o)) continue;   // [trigger] a zone, not a body (Sandbox/WorldPhysics.Triggers.cs)
+                if (IsCloth(o))
+                {
+                    p._clothPending.Add((o, geometry(o)));   // [kumas-zar] a sheet of particles (Sandbox/WorldPhysics.Cloth.cs)
+                    continue;
+                }
+
                 if (!p.TryAddProp(o)) p.AddObject(o, geometry(o)); // [terrain] static props collide piecewise
             }
             p.BuildMachines(world);   // [arm] robot arms, tools, conveyors, light curtains
+            p.BuildCloths();   // [kumas-zar] before the joints: one may hold a cloth
             foreach (var j in world.Joints) p.AddJoint(world, j);
             p.CoupleMimics(world);   // [urdf] mimic joints follow their masters
             p.CoupleJoints(world);   // [couple] gears, belts, lead screws (Sandbox/WorldPhysics.Couplings.cs)
@@ -471,6 +478,7 @@ namespace RobotTwin.CoreSim.Sandbox
 
         private void AddJoint(WorldDocument world, WorldJoint j)
         {
+            if (ClothJoint(j)) return;   // [kumas-zar] it holds a cloth's particles
             if (!_items.TryGetValue(j.ObjectA, out var child)) return;
             if (j.ObjectB != null && !_items.ContainsKey(j.ObjectB) && world.Find(j.ObjectB) is { } zone && IsTrigger(zone)) return;   // [trigger] a zone holds nothing: what hangs on it stands free
             SceneBody? parent = null;
@@ -756,6 +764,8 @@ namespace RobotTwin.CoreSim.Sandbox
                 // applied in the next step.
                 StepCables(Step);
                 TakeForces("kablo çekişi", EnergyAccount.Elastic);   // applied in the next step
+                StepCloths(Step);   // [kumas-zar] the cloths after the bodies, as the ropes: their push acts in the next step
+                TakeForces("kumaş", EnergyAccount.Elastic);
                 t1 = Lap(ref Times.Cables, t1);
                 t1 = Lap(ref Times.Liquids, t1);
                 FeedBack();

@@ -113,6 +113,7 @@ namespace RobotTwin.CoreSim.Mechanics
             M("paper", 0.45, 0.40, 0.30, 0.010, 2e5, 10e6, 800, "kağıt", "kagit", "cardboard", "karton");
             M("tile", 0.50, 0.40, 0.50, 0.008, 1e6, 30e6, 2300, "fayans", "ceramic", "seramik");
             M("carpet", 0.60, 0.50, 0.10, 0.040, 2e4, 5e6, 300, "halı", "hali");
+            M("fabric", 0.55, 0.45, 0.05, 0.030, 1e4, 5e6, 500, "kumaş", "kumas", "cloth", "cotton", "pamuk");   // [kumas-zar] woven cotton
             M("grass", 0.55, 0.45, 0.15, 0.080, 1e4, 1e6, 500, "çim", "cim");
             M("sand", 0.60, 0.50, 0.05, 0.250, 1e4, 1e5, 1600, "kum");
             M("regolith", 0.60, 0.50, 0.05, 0.150, 2e4, 1e5, 1500, "ay tozu");

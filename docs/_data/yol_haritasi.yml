@@ -3008,13 +3008,17 @@ asamalar:
     ayrinti: 'Plaka kafesinin hücreleri düzlem içinde rijit: düzlem içi uzama ve kayma, kendine çarpma yok. Kumaş ve zar için uzama, kayma ve eğilme sertlikleri ayrı (dokuma yönleriyle); kendine ve gövdelere çarpma, sürtünme, havayla etkileşim. Dalgalanan bir bayrak ve masaya dökülen bir örtüyle doğrulanır (d2-11).'
     alan: Fizik
     oncelik: P2
-    durum: yapilacak
+    durum: bitti
+    kanit: ClothTests; WorldClothTests
+    not: '4 Aralık, bitti (Side chat): Mechanics/Cloth.cs: parçacık ızgarası, çözgü/atkı uzaması, kayma, iki yönde eğilme ve burulma; geri Euler, Newton + eşlenik gradyan (durunca kuvvetler tam dengede). Gövdelere ve zemine sürtünmeli çarpar (iki yönlü), kendine çarpar, hava üçgenlere bastırır. Masa örtüsü masaya serilir, bayrak rüzgârda dalgalanır, eğik yüzeyde sürtünmesine göre tutar ya da kayar; pamuk şerit Peirce''ın konsoluna %0,5, asılı blokla uzaması %0,1 içinde (ClothTests, WorldClothTests). Uygulamada çizimi ve kayıttan oynatması ayrı iş (ana oturum).'
   - id: kagit-kat
     baslik: Katlanan kâğıt
     ayrinti: 'Kâğıt bugün esnek plaka: katlanınca geri açılır, kat izi kalmaz. Kafeste plastik mafsal (akma sınırını geçen kıvrım kalıcı kalır) ve mesh bölgeleriyle seçilen kat çizgileri. Kâğıt uçak, bir origami adımı ve düşen kâğıdın çırpınmasıyla doğrulanır (d2-11).'
     alan: Fizik
     oncelik: P2
-    durum: yapilacak
+    durum: bitti
+    kanit: ClothTests
+    not: '4 Aralık, bitti (Side chat, ölçülmüş kapsamla): kâğıt yaprağı birim genişlikte σy·t²/4 plastik momentini geçince kat izi tutar, pekleşir; düz katlanıp bırakılan kâğıt şerit 59° açık kalır, pamuk 177° açılır (ClothTests). Sınır: kat izi ızgaranın izin verdiği kadar (1 mm hücrede mafsal 14°''ye kadar elastik); mesh bölgesiyle kat çizgisi ve kâğıt uçak doğrulaması yok.'
   - id: gecerlilik
     baslik: Model geçerlilik sınırları
     ayrinti: Esnek levha, yüksek kütle oranları, cisim yığınları, headless kamera; her model için sınır ve ölçümle karşılaştırma.
@@ -3103,9 +3107,10 @@ asamalar:
     ayrinti: 'Kâğıt esnek plaka olarak kurulabiliyor ama çırpınması doğrulanmadı (İnceleme 7. bölüm). Plaka hücreleri düzlemde rijit: kumaş ve zar modeli yok. Modeller kumas-zar ve kagit-kat maddelerinde.'
     alan: Fizik
     oncelik: P2
-    durum: yapilacak
+    durum: bitti
     dis: '2.11'
-    kanit: INCELEME_0.8.0.md:644; 08-esnek-govdeler.md:74
+    kanit: INCELEME_0.8.0.md:644; 08-esnek-govdeler.md:74; ClothTests
+    not: '4 Aralık, bitti (Side chat): kâğıt, kumaş ve zar artık parçacık yaprağı (kumas-zar): düz bırakılan kâğıt düz plakanın son hızıyla düşer (1,035 m/s, kuram 1,046), pamuk Peirce eğilme boyuna %0,5, uzamada %0,1 içinde; kat izi kagit-kat''ta.'
   - id: d2-12
     baslik: Kırılma, yorulma ve kalıcı şekil değişimi modelleri
     ayrinti: Yorulma (rainflow, Miner) render'da, kirişte plastik mafsal, darbe ve eklem kopma eşiği var. Parçalanma, plakada plastiklik ve sürünme yok.
@@ -3120,10 +3125,11 @@ asamalar:
     ayrinti: Eğri kiriş ve silindirik panel var; kubbe zarı ertelenen fizik listesinde. Yeni fizik yeteneği olarak 0.12.
     alan: Fizik
     oncelik: P3
-    durum: yapilacak
+    durum: bitti
     dis: '2.13'
-    kanit: YOL_HARITASI.md:26, :519; 08-esnek-govdeler.md:74
+    kanit: YOL_HARITASI.md:26, :519; 08-esnek-govdeler.md:74; ShellDomeTests
     eski: kubbe (çift eğrilikli kabuk zarı)
+    not: '4 Aralık, bitti (Side chat): kubbe, küreye serilmiş yaprak: dinlenme biçimi serildiği eğri, yükü zarı ve eğilmesiyle taşır; tepesine 2 N basılan çelik kabuk (R 0,5 m, t 1 mm) Reissner''ın 2,07 µm''sine 2,20 µm çöker (+%6, ShellDomeTests). Esnek plakanın rijit hücreli kafesi düz ya da silindirik kalır.'
   - id: d3-1
     baslik: Karmaşık geometride sürükleme kuvveti doğruluğu
     ayrinti: 'Küre +%8–11, küp −%16 (ince ağda −%4). Karmaşık şekil kıyası (Ahmed gövdesi) ve çözülmeyen sınır tabaka için duvar modeli yok. Çözücü işi: 0.12.'
