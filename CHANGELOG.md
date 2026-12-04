@@ -125,6 +125,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Validation page:** twelve more mechanics rows from the tests (d21-1b): the gyrostat (nutation, its bounds, what it keeps, precession, the drone, the motor on a free frame), Hertz impacts, material damping, the box dropped flat, the hinged chain at rest and swinging, the parallelogram; a row made of a test's several runs is gathered from all of them.
 - **Validation page:** fifteen more mechanics rows come from the tests (d21-1b): the pendulum template, the weld rows, the wire's action and reaction, the head-on and off-centre collisions, the Dzhanibekov box, energy in vacuum and in bounces, terminal velocity and the incline; the runs corrected stale numbers (incline 2.356 m/s², the welded group −0.14 %, the Dzhanibekov box and the bounces now ≈0).
 - **Validation page:** thirteen more rows come from the tests' own output (d21-1b): eleven of the stress analysis table (cantilever, tensile bar, inertia relief, the part editor's reference, three natural frequencies, the pressure-loaded cantilever) and two of heat; the runs corrected three numbers that had gone stale (σxx at L/4 +0.14 %, the part editor's reference −0.0021 mm, the first mode +0.14 %, the heated plate +0.004 %).
 - **CI:** the ESP-IDF job keeps the program it built (its ELF and merged flash image) as a run artifact for two weeks.

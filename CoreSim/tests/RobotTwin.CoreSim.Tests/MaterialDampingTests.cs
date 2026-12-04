@@ -64,6 +64,12 @@ namespace RobotTwin.CoreSim.Tests
         {
             double floor = Ringdown(material, 0), zeta = Ringdown(material), own = StructuralMaterial.LossFactorOf(material) / 2;
             _out.WriteLine($"{material}: the model's own ζ {floor:F5}, with its material's {zeta:F5} (η/2 {own:F5})");
+            ValidationRecord.Gather("mech.material-damping", material == "PLA" ? 0 : 1, 2, (Own: own, Got: zeta - floor), r =>   // [d21-1b] PLA, then steel
+            {
+                ValidationRecord.Cells("mech.material-damping", ValidationRecord.Nums("0.0000", "", " / ", r[0].Own, r[1].Own), ValidationRecord.Nums("0.0000", "", " / ", r[0].Got, r[1].Got),
+                    ValidationRecord.Nums("+0.000", "", " / ", r[0].Got - r[0].Own, r[1].Got - r[1].Own),
+                    ValidationRecord.Text("{0} / —", "{0} / —", ValidationRecord.Pct((r[0].Got / r[0].Own - 1) * 100, "+0")));
+            });
             Assert.True(floor < 0.012, "the model's own damping stays near a hundredth");
             Assert.InRange(zeta - floor, 0.6 * own - 0.001, 1.4 * own + 0.001);
         }

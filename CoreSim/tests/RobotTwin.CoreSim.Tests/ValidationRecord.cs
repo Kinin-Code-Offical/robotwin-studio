@@ -100,6 +100,33 @@ namespace RobotTwin.CoreSim.Tests
             return (tr + "·10" + exp, en + "·10" + exp);
         }
 
+        /// <summary>A percentage as the pages write it: the Turkish "−%0,4" (the sign, then %, then the number), the English "−0.4 %".</summary>
+        public static (string Tr, string En) Pct(double percent, string format)
+        {
+            var (tr, en) = Num(percent, format);
+            string sign = tr.StartsWith("−", StringComparison.Ordinal) || tr.StartsWith("+", StringComparison.Ordinal) ? tr.Substring(0, 1) : "";
+            return (sign + "%" + tr.Substring(sign.Length), en + " %");
+        }
+
+        private static readonly Dictionary<string, SortedDictionary<double, object?>> Gathered = new Dictionary<string, SortedDictionary<double, object?>>();
+
+        /// <summary>
+        /// A row made of several runs of a test (a [Theory]'s cases): each run leaves its numbers under <paramref name="order"/>;
+        /// when all <paramref name="count"/> are in, <paramref name="write"/> gets them in that order and records the row.
+        /// </summary>
+        public static void Gather<T>(string id, double order, int count, T value, Action<T[]> write)
+        {
+            T[]? all = null;
+            lock (Gathered)
+            {
+                if (!Gathered.TryGetValue(id, out var runs)) Gathered[id] = runs = new SortedDictionary<double, object?>();
+                runs[order] = value;
+                if (runs.Count == count) all = runs.Values.Select(v => (T)v!).ToArray();
+            }
+
+            if (all != null) write(all);
+        }
+
         /// <summary>A text cell of both languages from a Turkish and an English template with {0} for a number (from <see cref="Num"/> or <see cref="Sci"/>).</summary>
         public static Cell Text(string tr, string en, params (string Tr, string En)[] numbers) =>
             Cell.Of(string.Format(CultureInfo.InvariantCulture, tr, numbers.Select(n => (object)n.Tr).ToArray()),

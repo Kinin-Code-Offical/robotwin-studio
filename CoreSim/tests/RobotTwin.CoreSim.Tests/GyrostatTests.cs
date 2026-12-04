@@ -70,6 +70,18 @@ namespace RobotTwin.CoreSim.Tests
             return e;
         }
 
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<double, (double F, double Nu, double Least, double Most, double Lo, double Hi, double Moved, double DE, double Spin)> Runs = new();
+
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<double, (double Roll, double DE)> Drones = new();
+
+        /// <summary>[d21-1b] A relative change as the Turkish page writes it, "−%0,4", and the English "−0.4" (its " %" in the template).</summary>
+        private static (string Tr, string En) PctTr(double ratio, string format)
+        {
+            var (tr, en) = ValidationRecord.Num(ratio * 100, format);
+            string sign = tr.StartsWith("−") || tr.StartsWith("+") ? tr.Substring(0, 1) : "";
+            return (sign + "%" + tr.Substring(sign.Length), en);
+        }
+
         [Theory]
         [InlineData(5e-4)]
         [InlineData(1e-4)]
@@ -112,6 +124,26 @@ namespace RobotTwin.CoreSim.Tests
             double moved = (l1 - l0).Length / l0.Length;
             _out.WriteLine($"substep {substep * 1e3} ms: nutation {crossings / 2.0:F1} Hz (h/√(I₁I₂) {nu:F2} Hz); across {least:F3}–{most:F3} rad/s (theory {lo:F3}–{hi:F3})");
             _out.WriteLine($"angular momentum moved {moved * 100:F3} %, energy {(e1 / e0 - 1) * 100:F5} %, spin {spin:F4} rad/s, shaft off its hinge {tilt * 1e3:F4} mrad");
+            // [d21-1b] the rows take both substeps: each run leaves its numbers, the second writes the rows
+            Runs[substep] = (crossings / 2.0, nu, least, most, lo, hi, moved, e1 / e0 - 1, spin);
+            if (Runs.Count == 2)
+            {
+                var r = Runs.OrderByDescending(x => x.Key).Select(x => x.Value).ToArray();
+                ValidationRecord.Cells("mech.gyro-nutation", new ValidationRecord.Cell(nu, "0.00", "Hz"), ValidationRecord.Nums("0.0", "Hz", " / ", r[0].F, r[1].F),
+                    ValidationRecord.Nums("+0.00", "Hz", " / ", r[0].F - nu, r[1].F - nu),
+                    ValidationRecord.Text("{0} / {1}", "{0} % / {1} %", PctTr(r[0].F / nu - 1, "+0.0"), PctTr(r[1].F / nu - 1, "+0.0")));
+                double worst = r.Max(x => Math.Max(x.Most / x.Hi - 1, x.Lo / x.Least - 1)) * 100;
+                ValidationRecord.Cells("mech.gyro-across", ValidationRecord.Text("{0} … {1} rad/s", "{0} … {1} rad/s", ValidationRecord.Num(lo, "0.000"), ValidationRecord.Num(hi, "0.000")),
+                    ValidationRecord.Text("{0} … {1} / {2} … {3} rad/s", "{0} … {1} / {2} … {3} rad/s", ValidationRecord.Num(r[0].Least, "0.000"), ValidationRecord.Num(r[0].Most, "0.000"),
+                        ValidationRecord.Num(r[1].Least, "0.000"), ValidationRecord.Num(r[1].Most, "0.000")),
+                    ValidationRecord.Cell.Of("—"), ValidationRecord.Text("en çok {0}", "at most {0} %", PctTr(worst / 100, "+0.0")));
+                ValidationRecord.Cells("mech.gyro-kept", ValidationRecord.Cell.Of("korunur", "conserved"),
+                    ValidationRecord.Text("%{0} / %{1} kaydı; {2} / {3}; {4} rad/s", "moved {0} / {1} %; {2} / {3} %; {4} rad/s",
+                        ValidationRecord.Num(r[0].Moved * 100, "0.00"), ValidationRecord.Num(r[1].Moved * 100, "0.00"),
+                        PctTr(r[0].DE, "+0.00000"), PctTr(r[1].DE, "+0.00000"), ValidationRecord.Num(r[1].Spin, "0.0000")),
+                    ValidationRecord.Cell.Of("—"), ValidationRecord.Cell.Of("—"));
+            }
+
             Assert.InRange(crossings / 2.0, nu * 0.98, nu * 1.02);
             Assert.InRange(least, lo * 0.97, lo * 1.05);   // neither dying away (it did, to 0.06 rad/s) ...
             Assert.InRange(most, hi * 0.95, hi * 1.01);   // ... nor growing (past 150 rad/s)
@@ -136,6 +168,9 @@ namespace RobotTwin.CoreSim.Tests
             var axis = disc.Orientation.Rotate(Vec3.UnitZ);
             double turned = Math.Atan2(axis.X, axis.Z), theory = Math.Atan(Torque * T / h);
             _out.WriteLine($"axis turned {turned * 1e3:F3} mrad toward the torque's turn (τT/h: {theory * 1e3:F3} mrad), {axis.Y * 1e3:F4} mrad aside");
+            ValidationRecord.Cells("mech.gyro-precession", new ValidationRecord.Cell(theory * 1e3, "0.000", "mrad"),   // [d21-1b]
+                ValidationRecord.Text("{0} mrad ({1} mrad yana)", "{0} mrad ({1} mrad aside)", ValidationRecord.Num(turned * 1e3, "0.000"), ValidationRecord.Num(Math.Abs(axis.Y) * 1e3, "0.000")),
+                new ValidationRecord.Cell((turned - theory) * 1e3, "+0.000", "mrad"), new ValidationRecord.Cell((turned / theory - 1) * 100, "+0.00", "", percentFirst: true));
             Assert.InRange(turned, theory * 0.99, theory * 1.01);
             Assert.True(Math.Abs(axis.Y) < 1e-3, "it precesses, not tips over the torque's axis");
         }
@@ -187,6 +222,15 @@ namespace RobotTwin.CoreSim.Tests
             double spin = (props[0].AngularVelocity - frame.AngularVelocity).Dot(props[0].Orientation.Rotate(Vec3.UnitZ));
             double e1 = Energy(all);
             _out.WriteLine($"substep {substep * 1e3} ms: roll {roll:F4} rad/s after 1 s, prop {spin:F3} rad/s, energy {(e1 / e0 - 1) * 100:F5} %");
+            Drones[substep] = (roll, e1 / e0 - 1);   // [d21-1b] the row takes the worse of both substeps
+            if (Drones.Count == 2)
+            {
+                double r = Drones.Values.OrderByDescending(x => Math.Abs(x.Roll - Roll)).First().Roll, de = Drones.Values.OrderByDescending(x => Math.Abs(x.DE)).First().DE;
+                ValidationRecord.Cells("mech.gyro-drone", ValidationRecord.Cell.Of("5 rad/s; korunur", "5 rad/s; conserved"),
+                    ValidationRecord.Text("{0} rad/s; {1}", "{0} rad/s; {1} %", ValidationRecord.Num(r, "0.0000"), PctTr(de, "+0.00000")),
+                    new ValidationRecord.Cell(r - Roll, "+0.0000"), new ValidationRecord.Cell((r / Roll - 1) * 100, "+0", "", percentFirst: true));
+            }
+
             Assert.InRange(roll, Roll * 0.998, Roll * 1.002);   // it was 0.06 rad/s
             Assert.InRange(spin, PropSpin - 0.01, PropSpin + 0.01);
             Assert.True(Math.Abs(e1 / e0 - 1) < 1e-5, $"energy {(e1 / e0 - 1) * 100:F5} %");
@@ -211,6 +255,10 @@ namespace RobotTwin.CoreSim.Tests
             double e = Energy(frame, disc), discL = 0.5 * DiscMass * DiscRadius * DiscRadius * disc.AngularVelocity.Z;
             _out.WriteLine($"disc {disc.AngularVelocity.Z:F2} rad/s, frame {frame.AngularVelocity.Z:F3} rad/s the other way; angular momentum {l.Length:E2} (the disc's {discL:F4}); energy {e:F4} J for {work:F4} J of work");
             Assert.True(rel0 > 2 * PhysicsScene.FastRotorAngle / 5e-4, "spun past where it is stepped as a gyrostat");
+            ValidationRecord.Cells("mech.gyro-motor", ValidationRecord.Cell.Of("0; eşit", "0; equal"),   // [d21-1b]
+                ValidationRecord.Text("{0} N·m·s (diskinki {1}); {2} / {3} J", "{0} N·m·s (the disc's {1}); {2} / {3} J", ValidationRecord.Sci(l.Length),
+                    ValidationRecord.Num(discL, "0.000"), ValidationRecord.Num(e, "0.0000"), ValidationRecord.Num(work, "0.0000")),
+                ValidationRecord.Cell.Of("—"), new ValidationRecord.Cell((e / work - 1) * 100, "+0", "", percentFirst: true));
             Assert.True(frame.AngularVelocity.Z < 0, "the frame turns the other way");
             Assert.True(l.Length < 1e-3 * discL, "the pair's angular momentum stays nothing");
             Assert.InRange(e, work * 0.995, work * 1.005);

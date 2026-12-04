@@ -69,6 +69,10 @@ namespace RobotTwin.CoreSim.Tests
 
             _out.WriteLine($"{ratio}:1 — the joints open {now * 1000:F4} mm at rest, at most {worst * 1000:F4} mm; the weight at {(1 - w.Position.Z) * 1000:F2} mm below the pivot (rigid: 125.00); {s.JointChains} chain");
             Assert.True(double.IsFinite(worst) && double.IsFinite(w.Position.Z));
+            ValidationRecord.Gather("mech.chain-rest", ratio, 5, now, r =>   // [d21-1b] every ratio: the largest opening at rest
+                ValidationRecord.Cells("mech.chain-rest", ValidationRecord.Cell.Of("0"),
+                    ValidationRecord.Text("her oranda en çok {0} mm", "at most {0} mm at every ratio", ValidationRecord.Num(r.Max() * 1000, "0.0000")),
+                    ValidationRecord.Text("+{0} mm", "+{0} mm", ValidationRecord.Num(r.Max() * 1000, "0.0000")), ValidationRecord.Cell.Of("—")));
             Assert.Equal(1, s.JointChains);   // the three hinges, one system
             Assert.True(now < 0.01e-3, "at rest the joints open under 0.01 mm, whatever the weight");
             Assert.True(worst < 0.02e-3, "taking the weight they open under 0.02 mm");
@@ -118,6 +122,13 @@ namespace RobotTwin.CoreSim.Tests
 
             double drift = (Energy() - start) / (bar.Mass * 9.81 * l * (1 - Math.Cos(Math.PI / 4)));
             _out.WriteLine($"parallelogram {(chained ? "as one system" : "one by one")}: {s.JointChains} chain, hinges open at most {worst * 1000:F4} mm, the bar tilts {Math.Asin(Math.Min(1, tilt)) * 180 / Math.PI:F4}°, energy {drift * 100:F3} %");
+            double tiltDeg = Math.Asin(Math.Min(1, tilt)) * 180 / Math.PI;
+            ValidationRecord.Gather("mech.parallelogram", chained ? 0 : 1, 2, (W: worst, T: tiltDeg, D: drift), r =>   // [d21-1b] as one system, then one by one
+                ValidationRecord.Cells("mech.parallelogram", ValidationRecord.Cell.Of("0 / 0 / 0"),
+                    ValidationRecord.Text("{0} mm / {1}° / {2} (tek tek: {3} mm / {4})", "{0} mm / {1}° / {2} (one by one: {3} mm / {4})",
+                        ValidationRecord.Num(r[0].W * 1000, "0.0000"), ValidationRecord.Num(r[0].T, "0.0000"), ValidationRecord.Pct(r[0].D * 100, "+0.00"),
+                        ValidationRecord.Num(r[1].W * 1000, "0.0"), ValidationRecord.Pct(r[1].D * 100, "+0")),
+                    ValidationRecord.Cell.Of("—"), new ValidationRecord.Cell(r[0].D * 100, "+0.00", "", percentFirst: true)));
             Assert.True(double.IsFinite(worst));
             if (!chained)
             {
@@ -170,6 +181,11 @@ namespace RobotTwin.CoreSim.Tests
 
             double drift = (Energy() - start) / (w.Mass * 9.81 * 0.125 * (1 - Math.Cos(Math.PI / 3)));
             _out.WriteLine($"swinging 1000:1 {(chained ? "as one system" : "one by one")}: the joints open at most {worst * 1000:F4} mm; energy {drift * 100:F3} % of the swing's");
+            ValidationRecord.Gather("mech.chain-swing", chained ? 0 : 1, 2, (W: worst, D: drift), r =>   // [d21-1b] as one system, then one by one
+                ValidationRecord.Cells("mech.chain-swing", ValidationRecord.Cell.Of("0 / 0"),
+                    ValidationRecord.Text("{0} mm / {1} (tek tek: {2} mm / {3})", "{0} mm / {1} (one by one: {2} mm / {3})",
+                        ValidationRecord.Num(r[0].W * 1000, "0.000"), ValidationRecord.Pct(r[0].D * 100, "+0.00"), ValidationRecord.Num(r[1].W * 1000, "0"), ValidationRecord.Pct(r[1].D * 100, "+0")),
+                    ValidationRecord.Cell.Of("—"), new ValidationRecord.Cell(r[0].D * 100, "+0.00", "", percentFirst: true)));
             if (!chained)
             {
                 Assert.True(worst > 5e-3, "one by one, the light links gave under the swinging weight");   // 18 mm, 82 % of its energy gone

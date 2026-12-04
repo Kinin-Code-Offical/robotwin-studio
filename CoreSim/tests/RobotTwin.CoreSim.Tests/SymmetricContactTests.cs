@@ -46,6 +46,16 @@ namespace RobotTwin.CoreSim.Tests
             var before = Drop(yaw, roll, together: false);
             _out.WriteLine($"yaw {yaw}°, roll {roll}°: sideways at most {now.Sideways:E2} m/s, spin {now.Spin:E2} rad/s, ends {Math.Sqrt(now.End.X * now.End.X + now.End.Y * now.End.Y) * 1000:F6} mm off (bounce ratio {now.Bounce:F3}); " +
                            $"point by point: {before.Sideways:E2} m/s, {before.Spin:E2} rad/s, {Math.Sqrt(before.End.X * before.End.X + before.End.Y * before.End.Y) * 1000:F2} mm off");
+            double off = Math.Sqrt(now.End.X * now.End.X + now.End.Y * now.End.Y), offBefore = Math.Sqrt(before.End.X * before.End.X + before.End.Y * before.End.Y);
+            ValidationRecord.Gather("mech.flat-drop", yaw * 1000 + roll, 3, (S: now.Sideways, W: now.Spin, E: off, Sb: before.Sideways, Wb: before.Spin, Eb: offBefore), r =>   // [d21-1b] the three drops, the worst of each
+            {
+                double E = r.Max(x => x.E);
+                ValidationRecord.Cells("mech.flat-drop", ValidationRecord.Cell.Of("0 / 0 / 0"),
+                    ValidationRecord.Text("{0} m/s / {1} rad/s / {2}{3} (nokta nokta: {4} m/s / {5} rad/s / {6} mm)", "{0} m/s / {1} rad/s / {2}{3} (point by point: {4} m/s / {5} rad/s / {6} mm)",
+                        ValidationRecord.Sci(r.Max(x => x.S), 1), ValidationRecord.Sci(r.Max(x => x.W), 1), ValidationRecord.Sci(E, 1), E == 0 ? ("", "") : (" m", " m"),
+                        ValidationRecord.Num(r.Max(x => x.Sb), "0.00"), ValidationRecord.Num(r.Max(x => x.Wb), "0.00"), ValidationRecord.Num(r.Max(x => x.Eb) * 1000, "0")),
+                    ValidationRecord.Cell.Of("—"), ValidationRecord.Cell.Of("—"));
+            });
             Assert.True(now.Sideways < 1e-9, "no sideways speed");
             Assert.True(now.Spin < 1e-9, "no spin");
             Assert.True(Math.Abs(now.End.X) < 1e-9 && Math.Abs(now.End.Y) < 1e-9, "it rests where it fell");
