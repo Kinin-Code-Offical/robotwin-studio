@@ -46,6 +46,9 @@ namespace RobotTwin.CoreSim.Sandbox
             /// <summary>Conductance to the ambient air at the last step (W/K).</summary>
             public double GAmbient;
 
+            /// <summary>[d4-11] Its surface that sees another part rather than the room, weighted by the view factor (m²).</summary>
+            public double Shaded;
+
             /// <summary>[shared] The solids of its part (a flexible body's pieces, a shell's walls): joints to any of them soften with it.</summary>
             public readonly HashSet<SceneBody> Solids = new HashSet<SceneBody>();
 
@@ -232,6 +235,8 @@ namespace RobotTwin.CoreSim.Sandbox
                 if (!double.IsInfinity(sj.BreakForce)) _baseBreak[sj] = sj.BreakForce;
 
             Scene.ContactHeatShare = _thermalNodes.Count > 0 ? ContactHeatSplit : null;   // [contact-heat]
+
+            BuildRadiation();   // [d4-11] parts that see each other (Sandbox/WorldPhysics.Radiation.cs)
 
             // each node's links in the order they were made (the sweeps add them in that order); a field's at their cells
             foreach (var l in _thermalLinks)
@@ -760,6 +765,7 @@ namespace RobotTwin.CoreSim.Sandbox
             // Convection (natural → forced by the real air speed) and linearised radiation to ambient; [shared] the part of its
             // surface a liquid wets gives its heat to the liquid instead (still water ~500 W/m²K against the air's ~10).
             const double sigma = 5.670374419e-8;
+            if (_radiation.Count > 0) UpdateRadiation();   // [d4-11] the parts' view of each other as they now stand
             foreach (var n in _thermalNodes)
             {
                 double v = AirSpeedAt(n);
@@ -801,6 +807,15 @@ namespace RobotTwin.CoreSim.Sandbox
                         n.GAmbient += field.Air[c];
                     }
                 }
+                // [d4-11] what of its surface sees another part radiates to that part (its link), not to the room
+                if (n.Shaded > 0 && n.GAmbient > 0)
+                {
+                    double keep = Math.Max(0, 1 - hr * Math.Min(n.Shaded, Math.Max(0, n.Area - wet)) / n.GAmbient);
+                    n.GAmbient *= keep;
+                    if (field != null)
+                        for (int c = 0; c < field.Count; c++) field.Air[c] *= keep;
+                }
+
                 double dew = RoomDew(n, hc, Math.Max(0, n.Area - wet), h);
                 n.Power += dew;   // [vapour] the room's moisture: dew on it, or its condensate drying
                 Energy.Book(EnergyAccount.Room, EnergyAccount.Thermal, dew * h, "çiy");

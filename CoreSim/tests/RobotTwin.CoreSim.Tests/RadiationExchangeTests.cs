@@ -1,0 +1,70 @@
+using System;
+using RobotTwin.CoreSim.Mechanics;
+using RobotTwin.CoreSim.Sandbox;
+using Xunit;
+using Xunit.Abstractions;
+
+namespace RobotTwin.CoreSim.Tests
+{
+    /// <summary>
+    /// [d4-11] Radiation between parts (Sandbox/WorldPhysics.Radiation.cs). The view factor of aligned parallel squares
+    /// against Howell's catalogue (0.1998 at side = distance) and its limits; a PLA plate held at 100 °C warms a plate
+    /// 10 mm above it by what the two-surface grey exchange gives for their faces, and one moved aside, out of its view,
+    /// not at all.
+    /// </summary>
+    public class RadiationExchangeTests
+    {
+        private readonly ITestOutputHelper _out;
+
+        public RadiationExchangeTests(ITestOutputHelper output) => _out = output;
+
+        private static WorldBodyGeometry Geometry(WorldObject o) =>
+            new WorldBodyGeometry { Min = new Vec3(-o.SizeX / 2, -o.SizeY / 2, 0), Max = new Vec3(o.SizeX / 2, o.SizeY / 2, o.SizeZ), MassKg = o.MassKg ?? 0.05, Shape = "box" };
+
+        [Fact]
+        public void TheViewFactorOfParallelSquaresIsHowellsAndKeepsItsLimits()
+        {
+            Assert.Equal(0.1998, WorldPhysics.ParallelViewFactor(1, 1, 1), 3);   // Howell C-11, X = Y = 1
+            Assert.InRange(WorldPhysics.ParallelViewFactor(1, 1, 1e-3), 0.997, 1.0);   // close: each sees only the other
+            Assert.InRange(WorldPhysics.ParallelViewFactor(1, 1, 100), 0, 1e-4);   // far: ≈ A/(πc²)
+            Assert.Equal(WorldPhysics.ParallelViewFactor(0.2, 0.5, 0.3), WorldPhysics.ParallelViewFactor(0.5, 0.2, 0.3), 12);
+        }
+
+        private (double Upper, double Watts, double Lower, WorldPhysics P) Run(double offsetX)
+        {
+            const double s = 0.1, t = 0.003, gap = 0.01;
+            var w = new WorldDocument();
+            w.Environment.AmbientC = 20;
+            var hot = w.AddBody("box", s, s, t, new WorldPose { Z = 0.5 }, "PLA");
+            hot.IsStatic = true;
+            hot.MassKg = 1240 * s * s * t;
+            var cold = w.AddBody("box", s, s, t, new WorldPose { X = offsetX, Z = 0.5 + t + gap }, "PLA");
+            cold.IsStatic = true;
+            cold.MassKg = 1240 * s * s * t;
+            cold.Parameters["temperature"] = "20";
+            var p = WorldPhysics.Build(w, Geometry, null);
+            for (int i = 0; i < 12000; i++)
+            {
+                p.SetTemperature(hot.Id, 100);
+                p.Advance(0.05, null);
+            }
+
+            return (p.TemperatureOf(cold.Id), p.RadiationBetween(hot.Id, cold.Id), p.TemperatureOf(hot.Id), p);
+        }
+
+        [Fact]
+        public void AHotPlateWarmsThePlateAboveItByRadiationAndNotOneAside()
+        {
+            var facing = Run(0);
+            var aside = Run(0.3);
+            double eps = 0.92, f = WorldPhysics.ParallelViewFactor(0.1, 0.1, 0.01);
+            double t1 = facing.Lower + 273.15, t2 = facing.Upper + 273.15;
+            double grey = 5.670374419e-8 * 0.01 * (t1 * t1 * t1 * t1 - t2 * t2 * t2 * t2) / (2 * (1 - eps) / eps + 1 / f);
+            _out.WriteLine($"facing, 10 mm above (F {f:F4}): {facing.Upper:F2} °C, {facing.Watts:F3} W across (grey exchange {grey:F3} W); aside: {aside.Upper:F2} °C, {aside.Watts:F3} W");
+            Assert.InRange(facing.Watts / grey, 0.98, 1.02);   // the plates read their hottest cells, the exchange their means
+            Assert.True(facing.Upper > 35, "the plate above is not warmed by the hot one");
+            Assert.InRange(aside.Upper, 19.9, 20.1);
+            Assert.Equal(0, aside.Watts, 9);
+        }
+    }
+}
