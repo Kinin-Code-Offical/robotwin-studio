@@ -263,6 +263,8 @@ namespace RobotWin.Studio.Pages
             if (!IsSwitchPart(o)) LaunchSection(world, o);   // [launch] parachute
             HeatSection(world, o);   // [fir-isi] starting temperature, heat source, thermostat (Pages/WorldPage.HeatSource.cs)
             ConstantForceSection(o);   // [cforce] Unity's Constant Force (Pages/WorldPage.ConstantForce.cs)
+            Air3DSection(o);   // [d3-8] its own 3D air, both ways (Pages/WorldPage.Air3D.cs)
+            MagnetSection(o);   // [cf-manyetik] a permanent magnet (Pages/WorldPage.Air3D.cs)
             TriggerSection(o);   // [trigger] Unity's Is Trigger (Pages/WorldPage.Trigger.cs)
             FlexibleSection(o);   // [flex] a beam that bends (Pages/WorldPage.Flex.cs)
             HingeSection(o);   // [canli-mentese] thin bands a box folds at (Pages/WorldPage.Hinge.cs)

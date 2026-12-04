@@ -188,6 +188,7 @@ namespace RobotTwin.CoreSim.Sandbox
             p.Sdk = RobotTwin.CoreSim.Sdk.WorldSdkRuntime.Attach(world, p, circuit);   // [sdk] environment, force fields, behaviours
             p.BuildWings();   // [aero] lifting surfaces replace the generic drag the environment just gave every body (Sandbox/WorldPhysics.Wings.cs)
             p.ShieldEnclosedDrag();   // [drag] parts inside a closed shell are out of the airflow (Sandbox/WorldPhysics.Drag.cs)
+            p.BuildAir3D();   // [d3-8] parts flying in their own 3D air, both ways (Sandbox/WorldPhysics.Air3D.cs)
             p.BuildPlates();   // [d20-1] a free thin plate falls as a plate does (Sandbox/WorldPhysics.Plates.cs)
             p.ApplyLaunches(world);   // [aero] hand-launched aircraft
             p.BuildThermal(world);   // [thermal] part temperatures, softening, melting (Sandbox/WorldPhysics.Thermal.cs)
@@ -716,6 +717,8 @@ namespace RobotTwin.CoreSim.Sandbox
                 TakeForces("fırlatma", EnergyAccount.Room);
                 StepWings(Step);   // [aero] wings, tails, fins (Sandbox/WorldPhysics.Wings.cs)
                 TakeForces("kanatlar", EnergyAccount.Room);
+                StepAir3D();   // [d3-8] the 3D air around the parts that fly in it, its force back on their pieces
+                TakeForces("3B hava", EnergyAccount.Room);
                 StepGas(Step, sim);   // [gas] vessels: burn, flow, thrust (Sandbox/WorldPhysics.Gas.cs)
                 TakeForces("gaz", EnergyAccount.Fluid);
                 PressLids();   // [e-buhar-basinc] a closed vessel's gas on its lid (Sandbox/WorldPhysics.Vapour.cs)

@@ -149,6 +149,12 @@ namespace RobotWin.Studio.Pages
             if (o.Kind != WorldObjectKind.Empty && !o.IsStatic && !WorldComponents.Has(o, WorldPhysics.ConstantForceKey))   // [cforce]
                 Item("Sabit kuvvet", "Her adımda etkiyen bir kuvvet (N) ve tork (N·m), dünya ya da parçanın kendi eksenlerinde; itici, rüzgâr itişi, sürekli dönen bir mil.",
                     () => o.Parameters[WorldPhysics.ConstantForceKey] = "0,0,0");
+            if (o.Kind != WorldObjectKind.Empty && !WorldComponents.Has(o, WorldPhysics.Air3DKey))   // [d3-8]
+                Item("3B hava", "Parça kendi akış kutusunda uçar: hava onu iter ve büker, o da havayı.",
+                    () => o.Parameters[WorldPhysics.Air3DKey] = "1");
+            if (o.Kind != WorldObjectKind.Empty && !WorldComponents.Has(o, WorldPhysics.MagnetKey))   // [cf-manyetik]
+                Item("Mıknatıs", "Kalıcı mıknatıs: kendi Z ekseninde mıknatıslı, iki yüzü de çeliği çeker.",
+                    () => o.Parameters[WorldPhysics.MagnetKey] = "N42");
             if (world.Sdk.AeroOf(o.Id) == null)
                 Item("Hava (özel ayar)", "Sürüklemeyi kapatın, Cd ve referans alanı elle verin ya da kaldırma kuvveti (balon, köpük) ekleyin. Ayarlanmadıkça sürükleme gövdenin şeklinden hesaplanır.",
                     () => world.Sdk.AeroFor(o.Id), sdk: true);

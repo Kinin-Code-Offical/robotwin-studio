@@ -96,6 +96,12 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
         public LbmFarField FarField { get; set; } = LbmFarField.FreeStream;
 
         /// <summary>
+        /// [d3-5] The two z faces wrap onto each other: a body spanning the box in z is infinitely long (a cylinder across a
+        /// wind tunnel, a wing section), with no ends and no far field there.
+        /// </summary>
+        public bool PeriodicZ { get; set; }
+
+        /// <summary>
         /// Width (cells) of the absorbing layer along the inlet, outlet and the four sides: the viscosity rises smoothly to
         /// <see cref="SpongeViscosity"/> there, so pressure waves and eddies die out before they reach the boundary instead of
         /// reflecting back at the body (needed at high Reynolds numbers, where the fluid itself barely damps them).
@@ -134,6 +140,27 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
         /// from it, so a moving part keeps a curved wall without rebuilding a table.
         /// </summary>
         public float[]? WallDistance { get; set; }
+
+        /// <summary>
+        /// [d3-10] A box nested in a coarser one (<see cref="LbmNest"/>): per cell, ρ, ux, uy, uz of the air just outside
+        /// the box at that cell (4 floats per cell, read only at the box's faces). When set, every population entering through
+        /// a face is the equilibrium of that state, whatever the inlet, far field or world-box settings say.
+        /// </summary>
+        public float[]? Nest { get; set; }
+
+        /// <summary>
+        /// [d3-8] Which piece each solid cell belongs to (−1: none), for <see cref="PieceForce"/>: the force and the moment
+        /// (about the lattice origin, cell centres at integer + ½) the air puts on each piece this step, 6 per piece.
+        /// </summary>
+        public int[]? Owner { get; set; }
+
+        /// <summary>[d3-8] How many pieces <see cref="Owner"/> names.</summary>
+        public int Pieces { get; set; }
+
+        /// <summary>[d3-8] Fx, Fy, Fz, Mx, My, Mz per piece (lattice units), from the last step.</summary>
+        public double[] PieceForce { get; private set; } = Array.Empty<double>();
+
+        private double[] _slicePieces = Array.Empty<double>();
 
         /// <summary>[air] Only links into these solid cells add to <see cref="BodyFx"/> (null = every solid).</summary>
         public bool[]? ForceMask { get; set; }
@@ -331,11 +358,18 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
             var feqAmb = new double[19];
             for (int q = 0; q < 19; q++) feqAmb[q] = Equilibrium(q, 1, ax0, ay0, az0);
             var wv = WallVelocity;
+            var nest = Nest;
+            bool perZ = PeriodicZ;
             var wd = wallBase == null ? WallDistance : null;
             var mask = ForceMask;
             var solid = Solid;
             float[] uxA = Ux, uyA = Uy, uzA = Uz, rhoA = Rho;
             var sliceF = _sliceF;
+            var owner = Owner;
+            int pieces = owner != null ? Math.Max(0, Pieces) : 0;
+            if (pieces > 0 && _slicePieces.Length != nz * pieces * 6) _slicePieces = new double[nz * pieces * 6];
+            if (pieces > 0) Array.Clear(_slicePieces, 0, _slicePieces.Length);
+            var slicePieces = _slicePieces;
             // [perf] Where each population comes from, as an offset: a cell off the box's faces needs no edge test.
             var off = new int[19];
             for (int q = 0; q < 19; q++) off[q] = Cx[q] + Cy[q] * nx + Cz[q] * nx * ny;
@@ -386,6 +420,19 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
                             else
                             {
                                 int sx = x - cxL[q], sy = y - cyL[q], sz = z - czL[q];
+                                if (perZ)
+                                {
+                                    if (sz < 0) sz += nzL;
+                                    else if (sz >= nzL) sz -= nzL;
+                                }
+
+                                if (nest != null && (sx < 0 || sx >= nxL || sy < 0 || sy >= nyL || sz < 0 || sz >= nzL))
+                                {
+                                    // [d3-10] nested: the coarse box's air just outside this face
+                                    fq[q] = Equilibrium(q, nest[4 * i], nest[4 * i + 1], nest[4 * i + 2], nest[4 * i + 3]);
+                                    continue;
+                                }
+
                                 if (boxL && (sx < 0 || sx >= nxL || sy < 0 || sy >= nyL || sz < 0 || sz >= nzL))
                                 {
                                     // [air] Ambient air flows in along its own direction; elsewhere the face is open at ambient pressure, the air
@@ -482,9 +529,23 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
                             // [air] Gauge force: the ambient pressure (ρ = 1 at rest: 2 w_o per link) pushes on every side of a
                             // part in air; on a part resting on the ground it would otherwise press it down through the floor.
                             if (boxL) mom -= 2 * wL[o];
-                            sfx += cxL[o] * mom - uwx * slip;
-                            sfy += cyL[o] * mom - uwy * slip;
-                            sfz += czL[o] * mom - uwz * slip;
+                            double lfx = cxL[o] * mom - uwx * slip, lfy = cyL[o] * mom - uwy * slip, lfz = czL[o] * mom - uwz * slip;
+                            sfx += lfx;
+                            sfy += lfy;
+                            sfz += lfz;
+                            if (pieces > 0 && owner![j] is var pc && pc >= 0 && pc < pieces)
+                            {
+                                // [d3-8] the piece this solid cell is part of, and the moment about the lattice origin at the
+                                // link's middle (the wall half a cell from the fluid node)
+                                double px = x + 0.5 + 0.5 * cxL[o], py = y + 0.5 + 0.5 * cyL[o], pz = z + 0.5 + 0.5 * czL[o];
+                                int b = (z * pieces + pc) * 6;
+                                slicePieces[b] += lfx;
+                                slicePieces[b + 1] += lfy;
+                                slicePieces[b + 2] += lfz;
+                                slicePieces[b + 3] += py * lfz - pz * lfy;
+                                slicePieces[b + 4] += pz * lfx - px * lfz;
+                                slicePieces[b + 5] += px * lfy - py * lfx;
+                            }
                         }
 
                         double rho = 0, mx = 0, my = 0, mz = 0;
@@ -517,7 +578,7 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
                         double t0 = t0L;
                         if (spongeL > 0)
                         {
-                            int edge = Math.Min(Math.Min(Math.Min(y, nyL - 1 - y), Math.Min(z, nzL - 1 - z)), Math.Min(x, nxL - 1 - x));
+                            int edge = Math.Min(Math.Min(Math.Min(y, nyL - 1 - y), perZ ? int.MaxValue : Math.Min(z, nzL - 1 - z)), Math.Min(x, nxL - 1 - x));   // [d3-5] no layer across a periodic z
                             if (edge < spongeL)
                             {
                                 double r = (spongeL - edge) / (double)spongeL;
@@ -576,6 +637,14 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
             BodyFx = fx;
             BodyFy = fy;
             BodyFz = fz;
+            if (pieces > 0)
+            {
+                var pf = new double[pieces * 6];
+                for (int z = 0; z < nz; z++)
+                    for (int k = 0; k < pieces * 6; k++)
+                        pf[k] += _slicePieces[z * pieces * 6 + k];
+                PieceForce = pf;
+            }
             (_f, _g) = (_g, _f);
             Steps++;
         }

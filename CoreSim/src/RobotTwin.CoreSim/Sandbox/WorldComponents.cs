@@ -54,6 +54,7 @@ namespace RobotTwin.CoreSim.Sandbox
             WorldPhysics.FlexKey => new[] { WorldPhysics.FlexKey, WorldPhysics.FlexSegmentsKey, WorldPhysics.FlexDampingKey, WorldPhysics.FlexRadiusKey, WorldPhysics.FlexLayerKey, WorldPhysics.FlexLayerShareKey },   // [flex] [shell]
             MachineFaults.Key => new[] { MachineFaults.Key, MachineFaults.AtKey, MachineFaults.ValueKey },
             WorldPhysics.HingeAtKey => new[] { WorldPhysics.HingeAtKey, WorldPhysics.HingeThicknessKey, WorldPhysics.HingeLengthKey, WorldPhysics.HingeFaceKey, WorldPhysics.HingeDampingKey },   // [canli-mentese]
+            WorldPhysics.Air3DKey => new[] { WorldPhysics.Air3DKey, WorldPhysics.Air3DCellsKey, WorldPhysics.Air3DBoxKey, WorldPhysics.Air3DSpeedKey },   // [d3-8]
             WorldPhysics.ConstantForceKey => new[] { WorldPhysics.ConstantForceKey, WorldPhysics.ConstantForceLocalKey, WorldPhysics.ConstantTorqueKey, WorldPhysics.ConstantTorqueLocalKey },
             WorldConstraints.AimKey or WorldConstraints.PositionKey or WorldConstraints.RotationKey or WorldConstraints.ParentKey => WorldConstraints.KeysOf(key),
             _ => new[] { key }

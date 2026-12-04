@@ -313,7 +313,16 @@ Stall'dan sonra kaldırma, Re'den neredeyse bağımsız bir doğruya (ayrılmı�
 
 İndüklenmiş sürüklemenin eliptik yükten fazlası dikdörtgen kanadın gerçek açıklık verimidir (e 0,95) ve kesit sürüklemesinin α ile artmasıdır. Eskiden her kanat tek bir e = 0,85 kullanıyordu; dikdörtgen AR 6 kanatta indüklenmiş sürükleme %12 fazlaydı.
 
-**Test, kaynak, koşullar ve geçerlilik:** `AeroWingTests`, `AirfoilValidationTests`, `FlexWingTests`, `PlateAeroTests` ve uçuş testleri. Referanslar: Andersen, Pesavento ve Wang 2005 (J. Fluid Mech. 541: düşen levhanın ölçümü ve yarı-durağan modeli), Prandtl'ın taşıyıcı çizgi teorisi ve Glauert'ün seri çözümü, Sheldahl ve Klimas 1981 (SAND80-2114) NACA 0012 tabloları. Koşullar: açıklık oranı, hücum açısı ve Reynolds sayısı satırlarda. Geçerlilik: Re 8·10⁴–2·10⁶ ve 0–90° (tablonun kapsadığı); [Aerodinamik](../fizik/04-aerodinamik.md) bölümünün Sınırlar ve doğrulama kısmı.
+**Sonlu kanatta stall, açıklık boyunca** (taşıyıcı çizgi, her şerit kendi kesit polariyle, doğrusal olmayan): `AeroFiniteWingStallTests`.
+
+| Ölçüm | Referans | Simülasyon | Kabul sınırı |
+| --- | --- | --- | --- |
+| Okunsuz dikdörtgen NACA 0012 kanadın C_L,max'ı, kesitinin c_l,max'ına oranı: AR 6 / 8 (Raymer, denk. 12.15, rüzgâr tüneli verisinden) | ≈ 0,9 | 0,912 / 0,927 | 0,82–0,98 |
+| Kanat kesitinden geç stall'a girer (indüklenen açı kadar): stall açısı, kesit 10,9° | > 10,9° | 12,5° / 12,0° | büyük |
+| İlk stall'a giren yer, yarı açıklığın yüzdesi: dikdörtgen / 0,25 konik (Anderson, Fundamentals of Aerodynamics 5.3, ip ve akış görüntüleri) | kök / uçlara yakın | %5 / %80 | < %35 / > %50 |
+| Stall'ın ardından (+4°): C_L ve stall'daki açıklık payı | düşer, büyür | 0,823 → 0,434; %12 → %82 | — |
+
+**Test, kaynak, koşullar ve geçerlilik:** `AeroWingTests`, `AeroFiniteWingStallTests`, `AirfoilValidationTests`, `FlexWingTests`, `PlateAeroTests` ve uçuş testleri. Referanslar: Andersen, Pesavento ve Wang 2005 (J. Fluid Mech. 541: düşen levhanın ölçümü ve yarı-durağan modeli), Prandtl'ın taşıyıcı çizgi teorisi ve Glauert'ün seri çözümü, Sheldahl ve Klimas 1981 (SAND80-2114) NACA 0012 tabloları. Koşullar: açıklık oranı, hücum açısı ve Reynolds sayısı satırlarda. Geçerlilik: Re 8·10⁴–2·10⁶ ve 0–90° (tablonun kapsadığı); [Aerodinamik](../fizik/04-aerodinamik.md) bölümünün Sınırlar ve doğrulama kısmı.
 
 ## 5. Akış (CFD, kafes Boltzmann)
 
@@ -361,7 +370,29 @@ Kürede kalan farkın çoğu çözüm alanının sonlu olmasından gelir: düş�
 
 Blok düşerken hücre 3,3 mm'dir ve akış hâlâ gelişmektedir (cisim ivmelenir). Önceki sürüm duran bir montaja 2 m/s'lik bir "test hızı" üflüyordu; artık hava yalnızca rüzgârdan ve parçaların kendi hareketinden gelir.
 
-**Test, kaynak, koşullar ve geçerlilik:** `CfdValidationTests`. Referanslar: Poiseuille akışı, Schäfer ve Turek'in DFG kıyaslaması (2D-1, 2D-2), Schiller–Naumann sürükleme eğrisi, Hoerner'in küp verisi. Koşullar: Reynolds sayısı satırlarda, silindirde çapta 20 hücre (ağ tablosunda 40), girişte debiyi tam veren hız sınırı. Geçerlilik: düşük Mach sayısı (sıkıştırılamaz akış); ince sınır tabakalarda yüzey sürtünmesi eksik çözülür (y+ notu).
+**Yüksek Reynolds sayısında başka şekiller, dönen geometri, yerel ağ inceltme** (`CfdHighReynoldsTests`):
+
+| Ölçüm | Referans (rüzgâr tüneli / çözüm) | Simülasyon | Bağıl hata | Kabul sınırı |
+| --- | --- | --- | --- | --- |
+| Küre Re 10⁵, Cd, çapta 20 hücre (14 hücrede +%41) | 0,47 (Achenbach 1972) | 0,553 | +17,6 % | −5 / +25 % |
+| Uzun silindir Re 10⁴, Cd, çapta 14 hücre, z periyodik | 1,15 (Roshko 1961, Norberg 2003) | 0,939 | −18,3 % | −22 / +15 % |
+| Kare düz plaka, akışa dik, Re 10⁵, Cd, kenarda 14 hücre | 1,17 (Hoerner) | 0,940 | −19,7 % | −22 / +15 % |
+| Dönen silindir (Magnus), Re 100, dönme oranı ωR/U = 1: C_L / C_D | 2,488 / 1,108 (Kang, Choi ve Lee 1999) | 2,560 / 1,153 | +2,9 / +4,1 % | ±10 / ±12 % |
+| Yerel inceltme: küre Re 100, kaba ağ (çapta 6 hücre) tek başına / çevresinde iç içe ince kutuyla (çapta 12) | 1,092 (Schiller–Naumann) | 1,429 / 1,112 | +30,9 / +1,8 % | iç içe ±8 %; hücreler düzgün ince ağın %22'si |
+
+Ayrılması keskin kenarda olan cisim (plaka, küp) 14 hücrede beşte bir içinde doğrudur; pürüzsüz cisim (küre) kaba ağda erken ayrılır ve fazla sürüklenir: 14 hücrede +%41, 20 hücrede +%18. Yerel inceltme ona bu hücreleri yalnız cismin çevresinde verir. Silindirin girdap kopma frekansı (Strouhal 0,20) 14 hücrede çözülmüyor: kaldırmanın spektrumu 0,10 ile 0,29 arasında tepe veriyor; test yalnız sürüklemeyi tutar. Magnus koşusunda yanal sınırlardaki emici katman dolaşımın yana akışını yutar (onsuz koşu 3600 adımda patlıyordu).
+
+**Çift yönlü 3B hava** (`WorldAir3DTests`): "air3d" bileşeni olan parça dünyada kendi akış kutusunda uçar; havanın her parçacığa kuvveti ve momenti parçaya geri verilir, esnek parçanın her parçasına ayrı ayrı.
+
+| Ölçüm | Referans | Simülasyon | Bağıl hata | Kabul sınırı |
+| --- | --- | --- | --- | --- |
+| 60 mm küp, 3 m/s rüzgârda, havanın itişi (½ρv²·Cd·A, Cd 1,05) | 0,0201 N | 0,0218 N | +8,5 % | ±30 % |
+| 2 g'lık 60 mm küp, durgun havada yüzü aşağı düşer: 1,2 s'de hızı (Cd 1,05'in son hızı) | 2,961 m/s | 2,798 m/s | −5,5 % | −10 / +20 % |
+| Aynı, son hızda havanın kuvveti / ağırlığı | 0,0196 N | 0,0196 N | 0 % | ±20 % |
+| Sıkılı kauçuk şerit (200 × 40 × 12 mm) 10 m/s yukarı rüzgârda: ucun kalkışı / ölçülen hava kuvvetiyle düzgün yüklü konsol | 18,31 mm | 19,76 mm | +7,9 % | ±40 % |
+
+
+**Test, kaynak, koşullar ve geçerlilik:** `CfdValidationTests`, `CfdHighReynoldsTests`, `WorldAir3DTests`. Referanslar: Poiseuille akışı, Schäfer ve Turek'in DFG kıyaslaması (2D-1, 2D-2), Schiller–Naumann sürükleme eğrisi, Hoerner'in küp verisi. Koşullar: Reynolds sayısı satırlarda, silindirde çapta 20 hücre (ağ tablosunda 40), girişte debiyi tam veren hız sınırı. Geçerlilik: düşük Mach sayısı (sıkıştırılamaz akış); ince sınır tabakalarda yüzey sürtünmesi eksik çözülür (y+ notu).
 
 ## 6. Sıvılar (parçacıklı akışkan)
 

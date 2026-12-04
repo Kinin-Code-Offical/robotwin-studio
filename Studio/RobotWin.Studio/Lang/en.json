@@ -11412,7 +11412,15 @@
   "120 Ω sonlandırma (J1)": "120 Ω termination (J1)",
   "120 Ω sonlandırma": "120 Ω termination",
   "SN65HVD230 CAN Alıcı-Verici Modülü": "SN65HVD230 CAN transceiver module",
-  "Texas Instruments SN65HVD230 3,3 V CAN alıcı-vericisi. ESP32'nin TWAI denetleyicisini hatta bağlar: CTX kartın TX pinine, CRX RX pinine; CANH ve CANL öbür düğümlerle aynı hatta.": "Texas Instruments SN65HVD230 3.3 V CAN transceiver. Puts the ESP32's TWAI controller on the line: CTX to the board's TX pin, CRX to its RX pin; CANH and CANL on the same line as the other nodes."
+  "Texas Instruments SN65HVD230 3,3 V CAN alıcı-vericisi. ESP32'nin TWAI denetleyicisini hatta bağlar: CTX kartın TX pinine, CRX RX pinine; CANH ve CANL öbür düğümlerle aynı hatta.": "Texas Instruments SN65HVD230 3.3 V CAN transceiver. Puts the ESP32's TWAI controller on the line: CTX to the board's TX pin, CRX to its RX pin; CANH and CANL on the same line as the other nodes.",
+  "3B hava": "3D air",
+  "3B hava kaldırıldı": "3D air removed",
+  "Parça kendi akış kutusunda uçar: hava onu iter ve büker, o da havayı.": "The part flies in its own flow box: the air pushes and bends it, and it moves the air.",
+  "Hücre": "Cells",
+  "En hızlı hava": "Fastest air",
+  "Mıknatıs kaldırıldı": "Magnet removed",
+  "Kalıcı mıknatıs: kendi Z ekseninde mıknatıslı, iki yüzü de çeliği çeker.": "Permanent magnet: magnetised along its own Z axis, both faces pull steel.",
+  "Ferrit": "Ferrite"
  },
  "patterns": {
   "'{…}' çalışma alanı silindi": "Workspace '{0}' deleted",

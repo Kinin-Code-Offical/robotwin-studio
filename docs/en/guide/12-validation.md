@@ -313,7 +313,16 @@ Past the stall the lift falls onto a line almost independent of Re (the separate
 
 The induced drag above elliptic loading is the rectangular wing's real span efficiency (e 0.95) and the section drag rising with α. Every wing used one e = 0.85 before; a rectangular AR 6 wing had 12 % too much induced drag.
 
-**Test, source, conditions and validity:** `AeroWingTests`, `AirfoilValidationTests`, `FlexWingTests`, `PlateAeroTests` and the flight tests. References: Andersen, Pesavento and Wang 2005 (J. Fluid Mech. 541: falling plates measured and their quasi-steady model), Prandtl's lifting-line theory and Glauert's series solution, the NACA 0012 tables of Sheldahl and Klimas 1981 (SAND80-2114). Conditions: aspect ratio, angle of attack and Reynolds number in the rows. Validity: Re 8·10⁴–2·10⁶ and 0–90° (what the table covers); the Limits and validation part of [Aerodynamics](../physics/04-aerodynamics.md).
+**Stall of a finite wing, along its span** (the lifting line, each strip on its section polar, nonlinear): `AeroFiniteWingStallTests`.
+
+| Measurement | Reference | Simulation | Acceptance |
+| --- | --- | --- | --- |
+| An unswept rectangular NACA 0012 wing's C_L,max over its section's c_l,max: AR 6 / 8 (Raymer, eq. 12.15, from wind-tunnel data) | ≈ 0.9 | 0.912 / 0.927 | 0.82–0.98 |
+| The wing stalls later than its section (by the induced angle): stall angle, section 10.9° | > 10.9° | 12.5° / 12.0° | larger |
+| Where stall starts, in % of the half-span: rectangular / taper 0.25 (Anderson, Fundamentals of Aerodynamics 5.3, tufts and flow visualisation) | root / near the tips | 5 % / 80 % | < 35 % / > 50 % |
+| Past the stall (+4°): C_L and the stalled share of the span | falls, grows | 0.823 → 0.434; 12 % → 82 % | — |
+
+**Test, source, conditions and validity:** `AeroWingTests`, `AeroFiniteWingStallTests`, `AirfoilValidationTests`, `FlexWingTests`, `PlateAeroTests` and the flight tests. References: Andersen, Pesavento and Wang 2005 (J. Fluid Mech. 541: falling plates measured and their quasi-steady model), Prandtl's lifting-line theory and Glauert's series solution, the NACA 0012 tables of Sheldahl and Klimas 1981 (SAND80-2114). Conditions: aspect ratio, angle of attack and Reynolds number in the rows. Validity: Re 8·10⁴–2·10⁶ and 0–90° (what the table covers); the Limits and validation part of [Aerodynamics](../physics/04-aerodynamics.md).
 
 ## 5. Flow (CFD, lattice Boltzmann)
 
@@ -361,7 +370,29 @@ Most of the sphere's remaining deviation comes from the finite domain: at low Re
 
 While the block falls, the cell is 3.3 mm and the flow is still developing (the body accelerates). The previous release blew a 2 m/s "test speed" at an assembly standing still; now the air comes only from the wind and from the parts' own motion.
 
-**Test, source, conditions and validity:** `CfdValidationTests`. References: Poiseuille flow, the DFG benchmark of Schäfer and Turek (2D-1, 2D-2), the Schiller–Naumann drag curve, Hoerner's cube data. Conditions: the Reynolds number in the rows, 20 cells across the cylinder (40 in the grid table), an inlet speed that gives the exact flow rate. Validity: low Mach number (incompressible flow); in thin boundary layers the skin friction is under-resolved (the y+ note).
+**Other shapes at high Reynolds numbers, a rotating geometry, local refinement** (`CfdHighReynoldsTests`):
+
+| Measurement | Reference (wind tunnel / solution) | Simulation | Relative error | Acceptance |
+| --- | --- | --- | --- | --- |
+| Sphere Re 10⁵, Cd, 20 cells across (+41 % on 14) | 0.47 (Achenbach 1972) | 0.553 | +17.6 % | −5 / +25 % |
+| Long cylinder Re 10⁴, Cd, 14 cells across, periodic in z | 1.15 (Roshko 1961, Norberg 2003) | 0.939 | −18.3 % | −22 / +15 % |
+| Square flat plate face-on, Re 10⁵, Cd, 14 cells along its side | 1.17 (Hoerner) | 0.940 | −19.7 % | −22 / +15 % |
+| Spinning cylinder (Magnus), Re 100, spin ratio ωR/U = 1: C_L / C_D | 2.488 / 1.108 (Kang, Choi and Lee 1999) | 2.560 / 1.153 | +2.9 / +4.1 % | ±10 / ±12 % |
+| Local refinement: sphere Re 100 on a coarse grid (6 cells across) alone / with a fine box nested around it (12 across) | 1.092 (Schiller–Naumann) | 1.429 / 1.112 | +30.9 / +1.8 % | nested ±8 %; 22 % of a uniformly fine grid's cells |
+
+A body that separates at sharp edges (the plate, the cube) is right within a fifth on 14 cells; a smooth one (the sphere) separates too early on a coarse grid and drags too much: +41 % on 14 cells, +18 % on 20. Local refinement gives it those cells only around the body. The cylinder's shedding frequency (Strouhal 0.20) is not resolved on 14 cells: the lift's spectrum peaks anywhere from 0.10 to 0.29; the test holds only the drag. In the Magnus run the absorbing layer at the sides takes up the circulation's sideways flow (without it the run blew up after 3600 steps).
+
+**3D air, both ways** (`WorldAir3DTests`): a part with the "air3d" component flies in the world in its own flow box; the air's force and moment on each of its pieces are given back to it, to each piece of a flexible part on its own.
+
+| Measurement | Reference | Simulation | Relative error | Acceptance |
+| --- | --- | --- | --- | --- |
+| 60 mm cube in a 3 m/s wind, the air's push (½ρv²·Cd·A, Cd 1.05) | 0.0201 N | 0.0218 N | +8.5 % | ±30 % |
+| A 2 g 60 mm cube falling face-down in still air: its speed at 1.2 s (the terminal speed for Cd 1.05) | 2.961 m/s | 2.798 m/s | −5.5 % | −10 / +20 % |
+| The same, the air's force at terminal speed / its weight | 0.0196 N | 0.0196 N | 0 % | ±20 % |
+| A clamped rubber strip (200 × 40 × 12 mm) in a 10 m/s updraft: its tip's rise / a uniformly loaded cantilever under the measured air force | 18.31 mm | 19.76 mm | +7.9 % | ±40 % |
+
+
+**Test, source, conditions and validity:** `CfdValidationTests`, `CfdHighReynoldsTests`, `WorldAir3DTests`. References: Poiseuille flow, the DFG benchmark of Schäfer and Turek (2D-1, 2D-2), the Schiller–Naumann drag curve, Hoerner's cube data. Conditions: the Reynolds number in the rows, 20 cells across the cylinder (40 in the grid table), an inlet speed that gives the exact flow rate. Validity: low Mach number (incompressible flow); in thin boundary layers the skin friction is under-resolved (the y+ note).
 
 ## 6. Liquids (particle fluid)
 

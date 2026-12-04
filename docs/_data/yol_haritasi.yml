@@ -3136,41 +3136,51 @@ asamalar:
     ayrinti: Re 10⁵'te yalnız küp (Hoerner); kanat kesiti tabloları Re 2·10⁶'ya kadar. Rüzgâr tüneli ya da uçuş verisiyle bağımsız doğrulama yapılmadı.
     alan: CFD ve aerodinamik
     oncelik: P2
-    durum: kismen
+    durum: bitti
     dis: '3.4'
-    kanit: 04-aerodinamik.md:105; 12-dogrulama.md:182
+    tarih: 2026-12-04
+    kanit: CfdHighReynoldsTests
+    not: '4 Aralık: rüzgâr tüneli verisiyle Re 10⁴–10⁵: küre Re 10⁵ (Achenbach) 20 hücrede +%17,6 (14 hücrede +%41: pürüzsüz cisim kaba ağda erken ayrılır), uzun silindir Re 10⁴ (Roshko, Norberg) −%18, kare plaka Re 10⁵ (Hoerner) −%20. Doğrulama sayfasında.'
   - id: d3-5
     baslik: Türbülans modelinin geniş deney koşullarında sınanması
     ayrinti: Smagorinsky LES (C 0,17) yalnız Re 10⁵ küpte sınandı. Başka şekil, Reynolds sayısı ve türbülans yoğunluğuyla deney karşılaştırması yok.
     alan: CFD ve aerodinamik
     oncelik: P2
-    durum: kismen
+    durum: bitti
     dis: '3.5'
-    kanit: 04-aerodinamik.md:95; 12-dogrulama.md:182
+    tarih: 2026-12-04
+    kanit: CfdHighReynoldsTests
+    not: '4 Aralık: Smagorinsky LES küp dışında üç şekilde ve iki Reynolds sayısında sınandı (küre, z periyodik silindir, plaka). Sınır: silindirin kopma frekansı 14 hücrede çözülmüyor (Strouhal 0,10–0,29); serbest akış türbülans yoğunluğu girdi değil.'
   - id: d3-6
     baslik: Kanatta stall ve yüksek hücum açısı davranışının doğrulanması
     ayrinti: NACA 0012 kesitinde stall açısı (altı Re), derin stall ve sonrası tabloya karşı sınandı. 3B kanatta açıklık boyunca stall deneyle sınanmadı.
     alan: CFD ve aerodinamik
     oncelik: P2
-    durum: kismen
+    durum: bitti
     dis: '3.6'
-    kanit: AirfoilValidationTests.cs:79-101; 12-dogrulama.md:152-156
+    tarih: 2026-12-04
+    kanit: AeroFiniteWingStallTests
+    not: '4 Aralık: sonlu kanat C_L,max kesitin 0,91–0,93''ü (Raymer 0,9, tünel verisi); dikdörtgen kanat kökten, 0,25 konik kanat açıklığın %80''inden stall''a girer (Anderson); stall sonrası kaldırma düşer, stall''daki pay %12''den %82''ye.'
   - id: d3-7
     baslik: Hareketli ve dönen geometrilerde akış testleri
     ayrinti: Render havası hareketli duvarlarla çözülüyor; tek test düşen blok (−%12, tolerans ±%40). Dönen geometri (pervane, Magnus) testi yok.
     alan: CFD ve aerodinamik
     oncelik: P2
-    durum: kismen
+    durum: bitti
     dis: '3.7'
-    kanit: 12-dogrulama.md:205-212; 07-dunya.md:1006-1012
+    tarih: 2026-12-04
+    kanit: CfdHighReynoldsTests.ASpinningCylinderLiftsAsTheMagnusReferenceSays
+    not: '4 Aralık: dönen silindir (Magnus, Re 100, ωR/U = 1) yüzey hızıyla: C_L 2,560 / C_D 1,153, Kang, Choi ve Lee 1999''a +%2,9 / +%4,1. Yanal emici katman şart (onsuz 3600 adımda patlıyordu).'
   - id: d3-8
     baslik: Aerodinamik kuvvetle esnek yüzeyin çift yönlü etkileşimi
     ayrinti: Şerit modelinde esnek kanat çift yönlü. 3B akış (LBM) uçuşa ve esnek yüzeye geri beslenmiyor. 04-aerodinamik:93 'esnek kanat yok' diyor, eskimiş.
     alan: CFD ve aerodinamik
     oncelik: P2
-    durum: kismen
+    durum: bitti
     dis: '3.8'
-    kanit: 08-esnek-govdeler.md:64-66; FlexWingTests.cs:44-68; 04-aerodinamik.md:93-94
+    tarih: 2026-12-04
+    kanit: Sandbox/WorldPhysics.Air3D.cs; WorldAir3DTests
+    not: '4 Aralık: 3B hava bileşeni (air3d): parça dünyada kendi akış kutusunda uçar, hava her parçasına kuvvet ve moment verir (esnek parçanın her parçasına ayrı). Rüzgârdaki küp ½ρv²CdA''ya +%8,5; düşen hafif küp son hıza −%5,5 (hava ağırlığını tutar); yukarı rüzgârdaki kauçuk şerit konsol hesabına +%7,9. 04-aerodinamik''teki eskimiş ''esnek kanat yok'' düzeltildi.'
   - id: d3-9
     baslik: Akım çizgisi, hız, basınç ve girdap görselleştirmeleri
     ayrinti: Akım çizgileri ve duman izleri var. 3B basınç ve girdap kaydedilmiyor; 2B girdap resmi (FlowImage) hiçbir yerden çağrılmıyor.
@@ -3186,9 +3196,11 @@ asamalar:
     ayrinti: 'Akış ızgarası tekdüze: hücre boyu bütün kutuda en ince hareketli parçaya göre. GCI için yalnız kaba ızgaralar çözülüyor; yerel inceltme yok.'
     alan: CFD ve aerodinamik
     oncelik: P3
-    durum: yapilacak
+    durum: bitti
     dis: '3.10'
-    kanit: 07-dunya.md:1010; AnalysisRun.Render.cs:379-384
+    tarih: 2026-12-04
+    kanit: Analysis/Cfd/LbmNest.cs; CfdHighReynoldsTests.ANestedFineBoxResolvesTheSphereTheCoarseGridCannot
+    not: '4 Aralık: yerel ağ inceltme: kaba kutuya iç içe, yarı hücreli ve yarı adımlı ince kutu (sınırı kaba havadan, uzayda ve zamanda ara değerli). Re 100 kürede kaba ağ +%30,9, iç içe +%1,8, düzgün ince ağın %22 hücresiyle. Tek yönlü: ince çözüm kabayı düzeltmez.'
   - id: d4-5
     baslik: Sıvı yüzeyinde parçacıklardan gelen titreşim
     ayrinti: Köşe titremesi düzeldi, durgun su uyuyor, yüzey yumuşatılıyor. Başlangıçta 0,2 s'de ortalama 21,9 mm/s kalıyor, kısmen yüzey titreşimi.
