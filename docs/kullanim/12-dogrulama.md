@@ -348,10 +348,10 @@ Stall'dan sonra kaldırma, Re'den neredeyse bağımsız bir doğruya (ayrılmı�
 
 | Ölçüm | Referans | Simülasyon | Kabul sınırı |
 | --- | --- | --- | --- |
-| Okunsuz dikdörtgen NACA 0012 kanadın C_L,max'ı, kesitinin c_l,max'ına oranı: AR 6 / 8 (Raymer, denk. 12.15, rüzgâr tüneli verisinden) | ≈ 0,9 | 0,912 / 0,927 | 0,82–0,98 |
-| Kanat kesitinden geç stall'a girer (indüklenen açı kadar): stall açısı, kesit 10,9° | > 10,9° | 12,5° / 12,0° | büyük |
-| İlk stall'a giren yer, yarı açıklığın yüzdesi: dikdörtgen / 0,25 konik (Anderson, Fundamentals of Aerodynamics 5.3, ip ve akış görüntüleri) | kök / uçlara yakın | %5 / %80 | < %35 / > %50 |
-| Stall'ın ardından (+4°): C_L ve stall'daki açıklık payı | düşer, büyür | 0,823 → 0,434; %12 → %82 | — |
+| <!--v:aero.finite-clmax-->Okunsuz dikdörtgen NACA 0012 kanadın C_L,max'ı, kesitinin c_l,max'ına oranı: AR 6 / 8 (Raymer, denk. 12.15, rüzgâr tüneli verisinden) | ≈ 0,9 | 0,912 / 0,927 | 0,82–0,98 |
+| <!--v:aero.finite-stall-angle-->Kanat kesitinden geç stall'a girer (indüklenen açı kadar): stall açısı, kesit 10,9° | > 10,9° | 12,5 / 12,0° | büyük |
+| <!--v:aero.first-stall-->İlk stall'a giren yer, yarı açıklığın yüzdesi: dikdörtgen / 0,25 konik (Anderson, Fundamentals of Aerodynamics 5.3, ip ve akış görüntüleri) | kök / uçlara yakın | %5 / %80 | < %35 / > %50 |
+| <!--v:aero.post-stall-->Stall'ın ardından (+4°): C_L ve stall'daki açıklık payı | düşer, büyür | 0,823 → 0,434; %12 → %82 | — |
 
 **Test, kaynak, koşullar ve geçerlilik:** `AeroWingTests`, `AeroFiniteWingStallTests`, `AirfoilValidationTests`, `FlexWingTests`, `PlateAeroTests` ve uçuş testleri. Referanslar: Andersen, Pesavento ve Wang 2005 (J. Fluid Mech. 541: düşen levhanın ölçümü ve yarı-durağan modeli), Prandtl'ın taşıyıcı çizgi teorisi ve Glauert'ün seri çözümü, Sheldahl ve Klimas 1981 (SAND80-2114) NACA 0012 tabloları. Koşullar: açıklık oranı, hücum açısı ve Reynolds sayısı satırlarda. Geçerlilik: Re 8·10⁴–2·10⁶ ve 0–90° (tablonun kapsadığı); [Aerodinamik](../fizik/04-aerodinamik.md) bölümünün Sınırlar ve doğrulama kısmı.
 
@@ -398,7 +398,7 @@ Kürede kalan farkın çoğu çözüm alanının sonlu olmasından gelir: düş�
 | --- | --- | --- | --- | --- | --- |
 | <!--v:cfd.block-fall-->40 × 30 × 20 mm blok 0,2 s düşer, havanın ona kuvveti (½ρv²·Cd·A, Cd 1,05) | 2,91 mN | 3,40 mN | +0,49 mN | +17 % | ±40 % |
 | <!--v:cfd.still-->Rüzgârsız dünyada yerde duran parça: hava akışı | yok | yok | — | — | hiç akış karesi yok |
-| 55 mm pervane, diski yerden 61 mm (≈1,1 çap): diskten geçen hız, itki diski kuramının v_i'si (izi zemine çarpar ve diske geri çekilir) | 6,08 m/s | 6,87 m/s | +0,79 m/s | +13 % | −50 / +60 %, kararlı |
+| <!--v:cfd.prop-ground-->55 mm pervane, diski yerden 61 mm (≈1,1 çap): diskten geçen hız, itki diski kuramının v_i'si (izi zemine çarpar ve diske geri çekilir) | 6,08 m/s | 6,87 m/s | +0,79 m/s | +13 % | −50 / +60 %, kararlı |
 
 Blok düşerken hücre 3,3 mm'dir ve akış hâlâ gelişmektedir (cisim ivmelenir). Önceki sürüm duran bir montaja 2 m/s'lik bir "test hızı" üflüyordu; artık hava yalnızca rüzgârdan ve parçaların kendi hareketinden gelir.
 
@@ -478,7 +478,7 @@ Ayrılması keskin kenarda olan cisim (plaka, küp) 14 hücrede beşte bir için
 | <!--v:vap.dew-rate-->5 °C'lik aynı bloğun ilk çiy hızı (ısı-kütle benzeşimi, havaya açık beş yüzü, aynı kısmi basınç, 60 mm'lik blok üzerinde Churchill ve Chu'nun durgun hava h'si) | 0,693 mg/s | 0,693 mg/s | 0 mg/s | ≈0 % | ±%5 |
 | <!--v:vap.frost-->Kırağı: aynı blok −10 °C'de, 10 s: ilk hızı buz üstündeki benzeşime göre (Buck'ın buz üstündeki buhar basıncı); hepsi buz; kuru ikizine göre aldığı ısı, süblimleşmeninki (buharın ve buzun gizli ısısı) | 1,422 mg/s; hepsi; 41,16 J | 1,422 mg/s; 14,19 / 14,19 mg; 41,04 J | 0; 0; −0,12 J | %0; %0; −%0,3 | ±%5; ±%0,1; ±%10 |
 | <!--v:vap.frost-melts-->30 °C ve %90 odada −1 °C'lik çelik plaka (30 × 30 × 2 mm): kırağı tutar, sonra 0 °C'yi geçer; kırağısı eriyip su olur, hiçbiri kaybolmaz | 0 °C'yi geçince kırağı 0; su = toplanan | önce 1,16 mg kırağı, sonra 0; toplanan 2,01 mg'ye 2,01 mg su | 0 mg | %0 | ±%0,1 |
-| 900 °C'lik çelik küple ısıtılan 95 °C'lik su bardağı, ağzına oturan çelik kapakla: 0,226 kg'lık kapak ağırlığı iç havanın alanına eşit olunca kalkar ve tıkırdar; 5 kg'lık kapak basıncı tutar, su o basınçta kaynar (Antoine); ağzın 5 mm üstünde tutulan kapak | 668 Pa; 7,8 kPa'da 101,95 °C'de kaynar; basınç yok | 841 Pa, 2 s'de 5 kalkış; 101,95 °C; 0 Pa | +173 Pa; 0 | +%26 (basınç 50 ms'lik her ısıl adımda okunur, adımda 672 Pa'ya kadar artar); %0 | −%5 / + bir adımın artışı; ±0,01 °C; 0 |
+| <!--v:vap.lid-pressure-->900 °C'lik çelik küple ısıtılan 95 °C'lik su bardağı, ağzına oturan çelik kapakla: 0,226 kg'lık kapak ağırlığı iç havanın alanına eşit olunca kalkar ve tıkırdar; 5 kg'lık kapak basıncı tutar, su o basınçta kaynar (Antoine); ağzın 5 mm üstünde tutulan kapak | 668 Pa; 7,8 kPa'da 101,95 °C'de kaynar; basınç yok | 841 Pa, 2 s'de 5 kalkış; 101,95 °C; 0 Pa | +172 Pa; 0 | +%26 (basınç 50 ms'lik her ısıl adımda okunur, adımda 672 Pa'ya kadar artar); %0 | −%5 / + bir adımın artışı; ±0,01 °C; 0 |
 | <!--v:vap.headspace-->85 mm derinde 40 °C'lik su, oda 40 °C ve %50, 30 s: açıkken buharlaşması (sütununun saf difüzyonu ~26 µg/s ile çıplak yüzeyin birkaç yüzü arasında); kapaklıyken iç havanın tuttuğu, $`1 - e^{-30/\tau}`$'ya göre, τ tutabileceğinin başladığı hıza oranı (94,8 µg/s → 76 s) | 26–400 µg/s; %33 | 95,2 µg/s; %28 (2,06 / 7,23 mg) | —; −%4 | — | arada; 0,7–1,15 × |
 | <!--v:vap.stone-->Buhar şablonunun çelik taşı su altında bardağın tabanına inerken: 0,5 ms / 0,125 ms alt adımda tabandan en hızlı kalkışı, kuru camdakine göre | kurunun onda birinden az | 0,000 / 0,000 m/s (kuru 0,438) | — | — | < 0,061 m/s |
 | Bardaktaki suyun üstünde bırakılan 20 mm'lik çelik blok: tabanda sekmesi; sıkıştırdığı suyun çıktığı yükseklik (bardak 100 mm); 10⁻⁷ m dürtülmüş sekiz koşuda | az seker; bardakta kalır | 0,0 mm; 81 mm; sekiz koşuda 0–11 mm ve 74–90 mm, dördü hiç sekmeden | — | — | < 15 mm; < 100 mm |

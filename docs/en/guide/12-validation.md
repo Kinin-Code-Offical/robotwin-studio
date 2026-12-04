@@ -348,10 +348,10 @@ The induced drag above elliptic loading is the rectangular wing's real span effi
 
 | Measurement | Reference | Simulation | Acceptance |
 | --- | --- | --- | --- |
-| An unswept rectangular NACA 0012 wing's C_L,max over its section's c_l,max: AR 6 / 8 (Raymer, eq. 12.15, from wind-tunnel data) | ≈ 0.9 | 0.912 / 0.927 | 0.82–0.98 |
-| The wing stalls later than its section (by the induced angle): stall angle, section 10.9° | > 10.9° | 12.5° / 12.0° | larger |
-| Where stall starts, in % of the half-span: rectangular / taper 0.25 (Anderson, Fundamentals of Aerodynamics 5.3, tufts and flow visualisation) | root / near the tips | 5 % / 80 % | < 35 % / > 50 % |
-| Past the stall (+4°): C_L and the stalled share of the span | falls, grows | 0.823 → 0.434; 12 % → 82 % | — |
+| <!--v:aero.finite-clmax-->An unswept rectangular NACA 0012 wing's C_L,max over its section's c_l,max: AR 6 / 8 (Raymer, eq. 12.15, from wind-tunnel data) | ≈ 0.9 | 0.912 / 0.927 | 0.82–0.98 |
+| <!--v:aero.finite-stall-angle-->The wing stalls later than its section (by the induced angle): stall angle, section 10.9° | > 10.9° | 12.5 / 12.0° | larger |
+| <!--v:aero.first-stall-->Where stall starts, in % of the half-span: rectangular / taper 0.25 (Anderson, Fundamentals of Aerodynamics 5.3, tufts and flow visualisation) | root / near the tips | 5 % / 80 % | < 35 % / > 50 % |
+| <!--v:aero.post-stall-->Past the stall (+4°): C_L and the stalled share of the span | falls, grows | 0.823 → 0.434; 12 % → 82 % | — |
 
 **Test, source, conditions and validity:** `AeroWingTests`, `AeroFiniteWingStallTests`, `AirfoilValidationTests`, `FlexWingTests`, `PlateAeroTests` and the flight tests. References: Andersen, Pesavento and Wang 2005 (J. Fluid Mech. 541: falling plates measured and their quasi-steady model), Prandtl's lifting-line theory and Glauert's series solution, the NACA 0012 tables of Sheldahl and Klimas 1981 (SAND80-2114). Conditions: aspect ratio, angle of attack and Reynolds number in the rows. Validity: Re 8·10⁴–2·10⁶ and 0–90° (what the table covers); the Limits and validation part of [Aerodynamics](../physics/04-aerodynamics.md).
 
@@ -398,7 +398,7 @@ Most of the sphere's remaining deviation comes from the finite domain: at low Re
 | --- | --- | --- | --- | --- | --- |
 | <!--v:cfd.block-fall-->40 × 30 × 20 mm block falling for 0.2 s, force of the air on it (½ρv²·Cd·A, Cd 1.05) | 2.91 mN | 3.40 mN | +0.49 mN | +17 % | ±40 % |
 | <!--v:cfd.still-->Part resting on the floor in a world without wind: air flow | none | none | — | — | no flow frame at all |
-| 55 mm propeller, its disc 61 mm (≈1.1 diameters) over the floor: the speed through the disc, actuator-disc theory's v_i (its slipstream strikes the floor and is drawn back toward the disc) | 6.08 m/s | 6.87 m/s | +0.79 m/s | +13 % | −50 / +60 %, stable |
+| <!--v:cfd.prop-ground-->55 mm propeller, its disc 61 mm (≈1.1 diameters) over the floor: the speed through the disc, actuator-disc theory's v_i (its slipstream strikes the floor and is drawn back toward the disc) | 6.08 m/s | 6.87 m/s | +0.79 m/s | +13 % | −50 / +60 %, stable |
 
 While the block falls, the cell is 3.3 mm and the flow is still developing (the body accelerates). The previous release blew a 2 m/s "test speed" at an assembly standing still; now the air comes only from the wind and from the parts' own motion.
 
@@ -478,7 +478,7 @@ A body that separates at sharp edges (the plate, the cube) is right within a fif
 | <!--v:vap.dew-rate-->The same 5 °C block's first dew rate (the heat–mass analogy over its five faces in the air, at the same partial pressure, with Churchill and Chu's still-air h over the 60 mm block) | 0.693 mg/s | 0.693 mg/s | 0 mg/s | ≈0 % | ±5 % |
 | <!--v:vap.frost-->Frost: the same block at −10 °C, 10 s: its first rate against the analogy over ice (Buck's vapour pressure over ice); all of it ice; the heat it takes against its dry twin, the sublimation's (vapour's and ice's latent heat) | 1.422 mg/s; all; 41.16 J | 1.422 mg/s; 14.19 of 14.19 mg; 41.04 J | 0; 0; −0.12 J | 0 %; 0 %; −0.3 % | ±5 %; ±0.1 %; ±10 % |
 | <!--v:vap.frost-melts-->A −1 °C steel plate (30 × 30 × 2 mm) in a 30 °C room at 90 %: frosts over, then warms past 0 °C; its frost melts to water, none lost | frost 0 past 0 °C; water = gathered | 1.16 mg of frost before, 0 after; 2.01 mg of water for 2.01 gathered | 0 mg | 0 % | ±0.1 % |
-| A glass of 95 °C water heated by a 900 °C steel cube, under a steel lid resting on its rim: a 0.226 kg lid lifts at its weight over the headspace's area and rattles; a 5 kg lid holds the pressure, and the water boils at it (Antoine); a lid held 5 mm over the rim | 668 Pa; boils at 101.95 °C for 7.8 kPa; no pressure | 841 Pa, 5 lifts in 2 s; 101.95 °C; 0 Pa | +173 Pa; 0 | +26 % (the pressure is read each 50 ms thermal step, rising up to 672 Pa a step); 0 % | −5 % / + one step's rise; ±0.01 °C; 0 |
+| <!--v:vap.lid-pressure-->A glass of 95 °C water heated by a 900 °C steel cube, under a steel lid resting on its rim: a 0.226 kg lid lifts at its weight over the headspace's area and rattles; a 5 kg lid holds the pressure, and the water boils at it (Antoine); a lid held 5 mm over the rim | 668 Pa; boils at 101.95 °C for 7.8 kPa; no pressure | 841 Pa, 5 lifts in 2 s; 101.95 °C; 0 Pa | +172 Pa; 0 | +26 % (the pressure is read each 50 ms thermal step, rising up to 672 Pa a step); 0 % | −5 % / + one step's rise; ±0.01 °C; 0 |
 | <!--v:vap.headspace-->A glass of 40 °C water 85 mm down, room 40 °C at 50 %, 30 s: open, its evaporation (between its column's pure diffusion, ~26 µg/s, and a bare surface, several hundred); covered, what its headspace holds against $`1 - e^{-30/\tau}`$, τ what it can hold over the rate it started at (94.8 µg/s → 76 s) | 26–400 µg/s; 33 % | 95.2 µg/s; 28 % (2.06 / 7.23 mg) | —; −4 % | — | in between; 0.7–1.15 × |
 | <!--v:vap.stone-->The steam template's steel stone landing on the floor of its glass under water: its fastest rise off the floor at a 0.5 ms / 0.125 ms substep, against off the dry glass | under a tenth of the dry | 0.000 / 0.000 m/s (dry 0.438) | — | — | < 0.061 m/s |
 | A 20 mm steel block let go on the water of a glass: its bounce on the floor; how high the water it squeezes out climbs (glass 100 mm); in eight runs nudged by 10⁻⁷ m | little bounce; in the glass | 0.0 mm; 81 mm; in the eight runs 0–11 mm and 74–90 mm, four with no bounce | — | — | < 15 mm; < 100 mm |

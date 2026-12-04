@@ -192,6 +192,7 @@ namespace RobotTwin.CoreSim.Tests.Analysis
             double floor = new[] { new Vec3(1, 0, 0), new Vec3(-1, 0, 0), new Vec3(0, 1, 0), new Vec3(0, -1, 0) }.Select(d => Speed(new Vec3(hub.X, hub.Y, 0.006) + d * dia)).Average();
             _out.WriteLine($"disc {hub.Z * 1000:F0} mm over the floor, thrust {thrust * 1000:F0} mN: v_i {vi:F2} m/s; through the disc {through:F2} m/s; along the floor a diameter out {floor:F2} m/s; {r.AeroFrames.Count} frames, cell {last.Dx * 1000:F1} mm");
             Assert.True(last.Time > 0.5, "the air ran to the end");
+            ValidationRecord.Row("cfd.prop-ground", vi, through, "m/s", 2, 0);   // [d21-1b]
             Assert.InRange(through, 0.5 * vi, 1.6 * vi);
             Assert.True(floor > 0.2 * vi, "the slipstream does not spread along the floor");
         }

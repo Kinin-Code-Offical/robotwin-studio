@@ -97,6 +97,11 @@ namespace RobotTwin.CoreSim.Tests
             var (clMax, aMax, y, a1) = Sweep(wing);
             var (sec, secA) = Section();
             _out.WriteLine($"AR {aspectRatio}: C_L,max {clMax:0.000} at {aMax:0.0}° (section {sec:0.000} at {secA:0.0}°, ratio {clMax / sec:0.000}); first stall at {a1:0.0}°, {100 * y:0} % of the half-span");
+            ValidationRecord.Gather("aero.finite", aspectRatio, 2, (Ratio: clMax / sec, At: aMax, Section: secA), r =>   // [d21-1b] AR 6, then 8
+            {
+                ValidationRecord.Cells("aero.finite-clmax", ValidationRecord.Cell.Of("≈ 0,9", "≈ 0.9"), ValidationRecord.Nums("0.000", "", " / ", r[0].Ratio, r[1].Ratio));
+                ValidationRecord.Cells("aero.finite-stall-angle", ValidationRecord.Text("> {0}°", "> {0}°", ValidationRecord.Num(r[0].Section, "0.0")), ValidationRecord.Nums("0.0", "°", " / ", r[0].At, r[1].At));
+            });
             Assert.InRange(clMax / sec, 0.82, 0.98);
             Assert.True(aMax > secA, "the finite wing stalls at a larger angle than its section");
         }
@@ -109,6 +114,8 @@ namespace RobotTwin.CoreSim.Tests
             var r = Sweep(rect);
             var t = Sweep(taper);
             _out.WriteLine($"rectangular: first stall at {r.FirstStallAlpha:0.0}°, {100 * r.FirstStallY:0} % of the half-span; taper 0.25: at {t.FirstStallAlpha:0.0}°, {100 * t.FirstStallY:0} %");
+            ValidationRecord.Cells("aero.first-stall", ValidationRecord.Cell.Of("kök / uçlara yakın", "root / near the tips"),   // [d21-1b]
+                ValidationRecord.Text("{0} / {1}", "{0} / {1}", ValidationRecord.Pct(100 * r.FirstStallY, "0"), ValidationRecord.Pct(100 * t.FirstStallY, "0")));
             Assert.True(r.FirstStallY < 0.35, "the rectangular wing should stall at its root first");
             Assert.True(t.FirstStallY > 0.5, "the tapered wing should stall outboard first");
 
@@ -116,6 +123,8 @@ namespace RobotTwin.CoreSim.Tests
             var a = At(rect, r.AlphaMax + 4);
             var b = At(rect, r.AlphaMax);
             _out.WriteLine($"rectangular at {r.AlphaMax:0.0}°: C_L {b.Cl:0.000}, stalled {100 * b.Stalled:0} %; at {r.AlphaMax + 4:0.0}°: C_L {a.Cl:0.000}, stalled {100 * a.Stalled:0} %");
+            ValidationRecord.Cells("aero.post-stall", ValidationRecord.Cell.Of("düşer, büyür", "falls, grows"),   // [d21-1b]
+                ValidationRecord.Text("{0} → {1}; {2} → {3}", "{0} → {1}; {2} → {3}", ValidationRecord.Num(b.Cl, "0.000"), ValidationRecord.Num(a.Cl, "0.000"), ValidationRecord.Pct(100 * b.Stalled, "0"), ValidationRecord.Pct(100 * a.Stalled, "0")));
             Assert.True(a.Cl < b.Cl);
             Assert.True(a.Stalled > b.Stalled);
         }

@@ -48,6 +48,18 @@ namespace RobotTwin.CoreSim.Tests
             return (WorldPhysics.Build(w, new ApproximateGeometry(w, PartLibrary.Default).GeometryOf, null), lid);
         }
 
+        /// <summary>[d21-1b] The validation page's row: the light lid (first lift, its weight's pressure, lifts, a step's rise), the heavy one (held, boils, Antoine), the gap.</summary>
+        private static void Row((double A, double B, double C, double D)[] r)
+        {
+            var (light, heavy, gap) = (r[0], r[1], r[2]);
+            ValidationRecord.Cells("vap.lid-pressure",
+                ValidationRecord.Text("{0} Pa; {1} kPa'da {2} °C'de kaynar; basınç yok", "{0} Pa; boils at {2} °C for {1} kPa; no pressure", ValidationRecord.Num(light.B, "0"), ValidationRecord.Num(heavy.A / 1000, "0.0"), ValidationRecord.Num(heavy.C, "0.00")),
+                ValidationRecord.Text("{0} Pa, 2 s'de {1} kalkış; {2} °C; {3} Pa", "{0} Pa, {1} lifts in 2 s; {2} °C; {3} Pa", ValidationRecord.Num(light.A, "0"), ValidationRecord.Num(light.C, "0"), ValidationRecord.Num(heavy.B, "0.00"), ValidationRecord.Num(gap.A, "0")),
+                ValidationRecord.Text("{0} Pa; {1}", "{0} Pa; {1}", ValidationRecord.Num(light.A - light.B, "+0"), ValidationRecord.Num(heavy.B - heavy.C, "+0.00")),
+                ValidationRecord.Text("{0} (basınç 50 ms'lik her ısıl adımda okunur, adımda {1} Pa'ya kadar artar); {2}", "{0} (the pressure is read each 50 ms thermal step, rising up to {1} Pa a step); {2}",
+                    ValidationRecord.Pct((light.A / light.B - 1) * 100, "+0"), ValidationRecord.Num(light.D, "0"), ValidationRecord.Pct((heavy.B / heavy.C - 1) * 100, "+0")));
+        }
+
         [Fact]
         public void ALightLidRattlesAsItsPotsPressurePassesItsWeight()
         {
@@ -73,6 +85,7 @@ namespace RobotTwin.CoreSim.Tests
 
             double lift = LidKg * 9.81 / area;
             _out.WriteLine($"lifted {vents} times in 2 s; first at {first:F0} Pa over the room's (its weight over the headspace's {area * 1e4:F1} cm²: {lift:F0} Pa; the pressure rose by up to {rise:F0} Pa a thermal step)");
+            ValidationRecord.Gather("vap.lid-pressure", 0, 3, (first, lift, (double)vents, rise), Row);   // [d21-1b]
             Assert.InRange(first, 0.95 * lift, lift + rise);   // it lifts on the thermal step after its steam outweighs it
             Assert.True(vents >= 3, "it rattles: lifts, lets the steam out, falls back and seals again");
         }
@@ -96,6 +109,7 @@ namespace RobotTwin.CoreSim.Tests
 
             double theory = LiquidKind.Water.BoilingPointAt(101325 + most);
             _out.WriteLine($"held {most:F0} Pa over the room's; the water boils at {boils:F2} °C there (Antoine: {theory:F2} °C)");
+            ValidationRecord.Gather("vap.lid-pressure", 1, 3, (most, boils, theory, 0.0), Row);   // [d21-1b]
             Assert.True(most > 3000, "its steam presses on the lid it cannot lift");
             Assert.InRange(boils, theory - 0.01, theory + 0.01);
             Assert.True(boils > 100.5, "and the water boils above 100 °C");
@@ -117,6 +131,7 @@ namespace RobotTwin.CoreSim.Tests
                 most = Math.Max(most, Math.Abs(hs.Pressure - 101325));
             }
 
+            ValidationRecord.Gather("vap.lid-pressure", 2, 3, (most, 0.0, 0.0, 0.0), Row);   // [d21-1b]
             Assert.True(found, "it still holds the vapour over the water (a headspace)");
             Assert.Equal(0, most);
         }
