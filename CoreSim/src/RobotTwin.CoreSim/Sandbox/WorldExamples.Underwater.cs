@@ -11,7 +11,8 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>
         /// [d20-16] A small underwater robot (ROV) in a tank of water: a sealed 80 × 50 × 30 mm hull 5 % heavier than
         /// the water it displaces, an 8520 motor with a 55 mm propeller at its bow pulling it forward, a 1S LiPo on its
-        /// back. The propeller works on the water's density, loads its motor down, and drives the water back past the hull.
+        /// back. The tank's water is open water (Sandbox/WorldPhysics.Water.cs): buoyancy, drag and the water it carries,
+        /// at the speed of a world without particles; the propeller works on the water's density and loads its motor down.
         /// </summary>
         public static WorldDocument UnderwaterRov(PartLibrary lib)
         {
@@ -24,8 +25,7 @@ namespace RobotTwin.CoreSim.Sandbox
             tank.Parameters["wall"] = "0.005";
             var water = w.AddBody("box", 0.39, 0.23, RovWaterLevel - 0.005, new WorldPose { Z = 0.005 }, "PLA");
             water.Name = "Su";
-            water.Parameters["liquid"] = "water";
-            water.Parameters["liquid.spacing"] = "0.006";
+            water.Parameters["water"] = "water";   // open water: its buoyancy and drag on the robot, no particles to step (37 000 at 6 mm ran twelve times slower than real time)
 
             // the hull: sealed, its whole volume displaced; with the motor, propeller and cell it weighs 5 % over its water
             const double hl = 0.08, hb = 0.05, hh = 0.03, z = 0.035;

@@ -151,7 +151,9 @@ namespace RobotTwin.CoreSim.Sandbox
 
                     foreach (var b in SolidsOf(it))
                     {
-                        if (b.IsStatic || b.EffectiveShape is not { } shape) continue;
+                        // [d20-16] a propeller's disc is an actuator disc to the water (its thrust and torque), not the solid its
+                        // hub's stand-in shape is: it displaces no water
+                        if (b.IsStatic || b.EffectiveShape is not { } shape || IsPropDisc(b)) continue;
                         Add(ref sum, Took(b, HydroForces.Apply(b, HydroShape.For(shape), water, t, dt, Scene.Gravity, null, false)));
                     }
 

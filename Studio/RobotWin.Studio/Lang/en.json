@@ -11434,7 +11434,7 @@
   "Su altı robotu": "Underwater robot",
   "Pil": "Battery",
   "Tank": "Tank",
-  "Su tankında kendi pervanesiyle ilerleyen küçük su altı robotu: kapalı gövde suyundan %5 ağır, burnunda 8520 motor ve 55 mm pervane, sırtında 1S LiPo. Pervane suyun yoğunluğunda çalışır: motoru havadakinin onda birinin altına yavaşlar, suyu gövdenin üstünden geriye iter.": "A small underwater robot driving itself along a water tank on its own propeller: a sealed hull 5 % heavier than its water, an 8520 motor and a 55 mm propeller at its bow, a 1S LiPo on its back. The propeller works at the water's density: its motor slows below a tenth of its speed in air, and it drives the water back over the hull.",
+  "Su tankında kendi pervanesiyle ilerleyen küçük su altı robotu: kapalı gövde suyundan %5 ağır, burnunda 8520 motor ve 55 mm pervane, sırtında 1S LiPo. Pervane suyun yoğunluğunda çalışır: motoru havadakinin onda birinin altına yavaşlar.": "A small underwater robot driving itself along a water tank on its own propeller: a sealed hull 5 % heavier than its water, an 8520 motor and a 55 mm propeller at its bow, a 1S LiPo on its back. The propeller works at the water's density: its motor slows below a tenth of its speed in air.",
   "Kumaş kaldırıldı": "Cloth removed",
   "Tutturma": "Held by",
   "Bütün kenar": "Whole edge",
