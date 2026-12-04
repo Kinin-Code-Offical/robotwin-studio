@@ -187,7 +187,7 @@ namespace RobotTwin.CoreSim.Sandbox
                     if (Scene.GroundEnabled && p.Z < Scene.GroundHeight(p.X, p.Y)) return false;
                     foreach (var b in Scene.Bodies)
                     {
-                        if (!b.Collides) continue;
+                        if (!b.Collides || IsPropDisc(b)) continue;   // [d20-16] a propeller's disc is water's to fill
                         var shape = b.EffectiveShape;
                         if (shape == null || !shape.HasSolid) continue;
                         if (shape.Kind != ShapeKind.Mesh && (p - b.Position).Length > shape.BoundingRadius + clear) continue;
@@ -213,6 +213,7 @@ namespace RobotTwin.CoreSim.Sandbox
             }
 
             if (_liquids.Count > 0) WireWetting();
+            WireMedium();   // [d20-16]
         }
 
         /// <summary>

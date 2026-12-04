@@ -950,7 +950,7 @@ namespace RobotTwin.CoreSim.Mechanics
 
         public bool Detached { get; set; }
 
-        /// <summary>Air density relative to sea level seen in the last step (thrust and torque scale with it).</summary>
+        /// <summary>The density of the fluid the disc is in, relative to sea-level air, seen in the last step (thrust and torque scale with it): water's 815 under water.</summary>
         public double DensityRatio { get; private set; } = 1.0;
 
         /// <summary>Aerodynamic drag torque on the motor shaft.</summary>
@@ -961,9 +961,12 @@ namespace RobotTwin.CoreSim.Mechanics
             var body = Body!;
             Angle += AngularVelocity * SpinDirection * dt;
             double w = AngularVelocity;
-            DensityRatio = Math.Max(0, scene.AirDensity / 1.225);
             var up = body.Orientation.Rotate(Axis).Normalized();
             var at = body.ToWorld(Mount);
+            // [d20-16] the fluid it turns in: a liquid where the disc is under it, else the air
+            double? liquid = scene.LiquidDensityAt?.Invoke(at, Diameter / 2);   // its disc, not only its hub, in the water
+            InLiquid = liquid != null;
+            DensityRatio = Math.Max(0, (liquid ?? scene.AirDensity) / 1.225);
             double thrustRatio = 1.0;
             _torqueRatio = 1.0;
             AdvanceRatio = 0;
@@ -971,7 +974,7 @@ namespace RobotTwin.CoreSim.Mechanics
             if (Pitch > 0)
             {
                 // Air arriving at the disc from ahead (the side the thrust points to) at the aircraft's speed.
-                AxialInflow = (body.PointVelocity(at) - scene.WindAt(at)).Dot(up);
+                AxialInflow = (body.PointVelocity(at) - (InLiquid ? Vec3.Zero : scene.WindAt(at))).Dot(up);
                 double j0 = RobotTwin.CoreSim.Aero.PropellerPerformance.ZeroThrustAdvance(Pitch, Diameter);
                 AdvanceRatio = RobotTwin.CoreSim.Aero.PropellerPerformance.AdvanceRatio(AxialInflow, w, Diameter);
                 thrustRatio = RobotTwin.CoreSim.Aero.PropellerPerformance.ThrustRatio(AdvanceRatio, j0);
@@ -983,9 +986,9 @@ namespace RobotTwin.CoreSim.Mechanics
             double h = Math.Max(0.0, at.Z - scene.GroundHeight(at.X, at.Y));
             double groundEffect = 1.0 + 0.25 * Math.Exp(-h / (Diameter * 0.6));
             var force = up * (Thrust * groundEffect);
-            if (scene.AirDensity > 0 && Math.Abs(w) > 1)
+            if ((InLiquid || scene.AirDensity > 0) && Math.Abs(w) > 1)
             {
-                var air = body.PointVelocity(at) - scene.WindAt(at);
+                var air = body.PointVelocity(at) - (InLiquid ? Vec3.Zero : scene.WindAt(at));
                 var inPlane = air - up * air.Dot(up);
                 double tip = Math.Abs(w) * Diameter / 2;
                 double k = RotorDragFactor * Math.Abs(Thrust) / tip;
@@ -995,8 +998,19 @@ namespace RobotTwin.CoreSim.Mechanics
             else RotorDrag = 0;
 
             body.AddForceAtPoint(force, at);
-            body.AddTorque(up * (-SpinDirection * DragTorque));
+            // [d20-16] in a liquid the drag torque backward Euler on the body's own inertia about its axis: dτ/dω =
+            // 2·kQ·ρ·|ω| over the substep, so a light hub in water (815 times the air's drag) slows towards its speed instead
+            // of spinning back past it (in air the factor is a few thousandths and the torque stays as it was)
+            double torque = DragTorque;
+            if (InLiquid && body.Inertia.Z > 0)
+                torque /= 1 + 2 * TorqueCoefficient * DensityRatio * _torqueRatio * Math.Abs(w) * dt / body.Inertia.Z;
+            body.AddTorque(up * (-SpinDirection * torque));
+            // [d20-16] in a liquid the disc drives the water behind it back as hard as the water drives it on
+            if (InLiquid && force.LengthSquared > 0) scene.PushLiquid?.Invoke(at - up * (Diameter / 2), Diameter / 2, -force * dt);
         }
+
+        /// <summary>[d20-16] Whether the disc turned in a liquid in the last step.</summary>
+        public bool InLiquid { get; private set; }
     }
 
     /// <summary>

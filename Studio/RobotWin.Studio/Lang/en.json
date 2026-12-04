@@ -11430,7 +11430,11 @@
   "4 × 4 m, 1 m derin göl, 4 cm'lik 1,5 m dalgalar. İçi boş PLA kayık çelik yüküyle Arşimet'in derinliğinde yüzer ve dalgada yalpalar; yarı yoğun şamandıra dalgaların yüksekliğinde iner kalkar.": "A 4 × 4 m lake 1 m deep, 4 cm waves 1.5 m long. A hollow PLA boat with a steel load floats as deep as Archimedes says and rocks in the waves; a half-dense buoy rises and falls with them.",
   "Göl": "Lake",
   "Kayık": "Boat",
-  "Şamandıra": "Buoy"
+  "Şamandıra": "Buoy",
+  "Su altı robotu": "Underwater robot",
+  "Pil": "Battery",
+  "Tank": "Tank",
+  "Su tankında kendi pervanesiyle ilerleyen küçük su altı robotu: kapalı gövde suyundan %5 ağır, burnunda 8520 motor ve 55 mm pervane, sırtında 1S LiPo. Pervane suyun yoğunluğunda çalışır: motoru havadakinin onda birinin altına yavaşlar, suyu gövdenin üstünden geriye iter.": "A small underwater robot driving itself along a water tank on its own propeller: a sealed hull 5 % heavier than its water, an 8520 motor and a 55 mm propeller at its bow, a 1S LiPo on its back. The propeller works at the water's density: its motor slows below a tenth of its speed in air, and it drives the water back over the hull."
  },
  "patterns": {
   "'{…}' çalışma alanı silindi": "Workspace '{0}' deleted",

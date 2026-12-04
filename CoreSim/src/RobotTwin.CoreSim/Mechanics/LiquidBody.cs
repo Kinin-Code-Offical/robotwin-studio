@@ -2009,6 +2009,50 @@ namespace RobotTwin.CoreSim.Mechanics
 
         private static long WetKey(long x, long y, long z) => ((x & 0x1FFFFF) << 42) | ((y & 0x1FFFFF) << 21) | (z & 0x1FFFFF);
 
+        /// <summary>[d20-16] Whether a point is in the liquid: a particle within <paramref name="reach"/> of it (at least a spacing and a fifth).</summary>
+        public bool Surrounds(Vec3 at, double reach = 0)
+        {
+            if (!Wets(at, reach)) return false;   // its coarse cells first: far from it, no particle to look at
+            double r = Math.Max(1.2 * Spacing, reach), r2 = r * r;
+            for (int i = 0; i < Count; i++)
+            {
+                double dx = _x[3 * i] - at.X, dy = _x[3 * i + 1] - at.Y, dz = _x[3 * i + 2] - at.Z;
+                if (dx * dx + dy * dy + dz * dz <= r2) return true;
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// [d20-16] Shares an impulse (N·s) among the particles within <paramref name="radius"/> of <paramref name="at"/>:
+        /// what a propeller's disc gives the water it drives. Returns how many took it.
+        /// </summary>
+        public int Push(Vec3 at, double radius, Vec3 impulse)
+        {
+            if (Count == 0 || impulse.LengthSquared == 0) return 0;
+            double r2 = radius * radius;
+            int n = 0;
+            for (int i = 0; i < Count; i++)
+            {
+                double dx = _x[3 * i] - at.X, dy = _x[3 * i + 1] - at.Y, dz = _x[3 * i + 2] - at.Z;
+                if (dx * dx + dy * dy + dz * dz <= r2) n++;
+            }
+
+            if (n == 0) return 0;
+            double k = 1.0 / (n * Mass);
+            for (int i = 0; i < Count; i++)
+            {
+                double dx = _x[3 * i] - at.X, dy = _x[3 * i + 1] - at.Y, dz = _x[3 * i + 2] - at.Z;
+                if (dx * dx + dy * dy + dz * dz > r2) continue;
+                _v[3 * i] += impulse.X * k;
+                _v[3 * i + 1] += impulse.Y * k;
+                _v[3 * i + 2] += impulse.Z * k;
+            }
+
+            Asleep = false;
+            return n;
+        }
+
         /// <summary>
         /// [cf-aktuator] Takes up to <paramref name="n"/> particles within <paramref name="radius"/> of <paramref name="at"/>, the
         /// nearest first (a pump's inlet drawing from the liquid round it). Returns how many it took; <paramref name="energy"/>

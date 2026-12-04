@@ -3524,7 +3524,9 @@ asamalar:
     ayrinti: Parçacıklı sıvı bardak ölçeğinde; su altı şablonu yok, pervane itkisi yalnız hava yoğunluğuyla. Fluids/Hydrodynamics.cs başlangıç olabilir, bağlı değil.
     alan: Deneyler
     oncelik: P2
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-04
+    not: '4 Aralık, bitti (Tester): pervane diskinin bulunduğu ortamda çalışır (WorldPhysics.MediumAt: diskin yarıçapında sıvı parçacığı varsa o sıvı, yoksa hava; açık su bölgesi f-acik-su ile aynı işleve eklenecek). İtki ve tork yoğunlukla ölçeklenir (suda ×815), disk itkisinin tersini arkasındaki parçacıklara impuls olarak verir (momentum korunur), sürükleme torku sıvıda göbeğin ataletine örtük uygulanır. Pervanenin göbeği sıvıya katı plaka değil itki diski olarak görünür: gram altı disk parçacık çarpmalarıyla 2400 m/s''ye patlıyordu. UnderwaterPropellerTests: suda 1364 rpm (havada 25 985), 471 mN, jet diskten geçerken hızlanır (0,027 / 0,083 / 0,214 m/s, v_i 0,315); su-alti-robotu şablonundaki ROV 1,5 s''de 196 mm ilerler ve su altında kalır.'
     dis: '20.16'
   - id: d20-17
     baslik: Isıl genleşmeyle mekanik sıkışma
