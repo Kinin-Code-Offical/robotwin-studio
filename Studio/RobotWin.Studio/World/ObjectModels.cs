@@ -286,6 +286,14 @@ namespace RobotWin.Studio.World
                 return m;
             }
 
+            if (WorldPhysics.IsOpenWater(o))
+            {
+                // [f-acik-su] open water: its basin in its liquid's look, its surface at the box's top (its waves drawn while running)
+                var kind = RobotTwin.CoreSim.Mechanics.LiquidKind.Find(o.Parameters[WorldPhysics.WaterKey]);
+                m.Body.Children.Add(M.Model(M.Box(0, 0, sz / 2 * Mm, sx * Mm, sy * Mm, sz * Mm), LiquidLook.Material(kind, 0.5)));
+                return m;
+            }
+
             var clear = ClearLook(o, c, m.Heat);   // [optics] glass, acrylic, PET: seen through, whatever its shape
             switch (o.Shape)
             {

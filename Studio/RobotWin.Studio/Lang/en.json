@@ -11425,7 +11425,12 @@
   "Pamuklu örtü masanın üstüne düşer ve kenarlarından sarkar; direğe kenarından bağlı bayrak 6 m/s rüzgârda dalgalanır ve direği çeker. İkisi de parçacıklı kumaş: gerilme, kayma ve eğilme sertliği, sürtünme, hava.": "A cotton cloth falls on the table and hangs over its edges; a flag held by its edge on a pole flaps in a 6 m/s wind and pulls on the pole. Both are particle cloths: stretch, shear and bending stiffness, friction, air.",
   "Kumaş": "Cloth",
   "Masa": "Table",
-  "Masa örtüsü": "Tablecloth"
+  "Masa örtüsü": "Tablecloth",
+  "Göl: dalgada kayık ve şamandıra": "Lake: a boat and a buoy in the waves",
+  "4 × 4 m, 1 m derin göl, 4 cm'lik 1,5 m dalgalar. İçi boş PLA kayık çelik yüküyle Arşimet'in derinliğinde yüzer ve dalgada yalpalar; yarı yoğun şamandıra dalgaların yüksekliğinde iner kalkar.": "A 4 × 4 m lake 1 m deep, 4 cm waves 1.5 m long. A hollow PLA boat with a steel load floats as deep as Archimedes says and rocks in the waves; a half-dense buoy rises and falls with them.",
+  "Göl": "Lake",
+  "Kayık": "Boat",
+  "Şamandıra": "Buoy"
  },
  "patterns": {
   "'{…}' çalışma alanı silindi": "Workspace '{0}' deleted",

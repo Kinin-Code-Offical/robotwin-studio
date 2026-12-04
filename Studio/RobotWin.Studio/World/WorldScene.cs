@@ -357,9 +357,9 @@ namespace RobotWin.Studio.World
             }
 
             // [phys] "Sabit" shown as screwed or clamped, where it really sits: on the floor or on the part under it (World/WorldScene.Clamps.cs)
-            var footprints = built.Where(x => !WorldPhysics.IsLiquid(x.Object)).Select(x => (x.Object, Box: WorldBox(x.Model, x.Placed))).ToList();
+            var footprints = built.Where(x => !WorldPhysics.IsLiquid(x.Object) && !WorldPhysics.IsOpenWater(x.Object)).Select(x => (x.Object, Box: WorldBox(x.Model, x.Placed))).ToList();
             foreach (var (o, model, group, placed) in built)
-                if (!WorldBuilding.IsProp(o) && FixingMarks(o, model, placed, footprints) is { } fixings)   // [terrain] props are scenery, not clamped parts
+                if (!WorldBuilding.IsProp(o) && !WorldPhysics.IsOpenWater(o) && FixingMarks(o, model, placed, footprints) is { } fixings)   // [terrain] props are scenery, not clamped parts
                     group.Children.Insert(Math.Min(1, group.Children.Count), fixings);
 
             _modelCache = kept;
@@ -1201,6 +1201,7 @@ namespace RobotWin.Studio.World
             }
             UpdateFlex(physics);   // [flex] flexible bodies bend (World/WorldScene.Flex.cs)
             UpdateCloths(physics);   // [kumas-zar] cloths and sheets as their particles stand (World/WorldScene.Cloth.cs)
+            UpdateWaters(physics);   // [f-acik-su] open water's waves (World/WorldScene.Water.cs)
             UpdateCell();   // [arm] arm links, tools on flanges, belts, feeder cartons (World/WorldScene.Cell.cs)
             foreach (var it in _items.Values) ((MatrixTransform3D)it.Visual.Transform).Matrix = ExplodedMatrix(it.Object.Id, it.Current);   // [shell] World/WorldScene.Shells.cs
             UpdateBelts();   // [drive] GT2 belts round their pulleys (World/WorldScene.Belts.cs)

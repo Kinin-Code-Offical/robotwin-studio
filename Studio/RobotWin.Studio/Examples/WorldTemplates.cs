@@ -54,6 +54,34 @@ namespace RobotWin.Studio.Examples
     {
         private static PartLibrary Lib => PartLibrary.Default;
 
+        /// <summary>[f-acik-su] A lake with waves: a loaded hollow hull and a half-dense buoy riding them (the open water tests' set-ups).</summary>
+        private static WorldDocument Lake()
+        {
+            var w = new WorldDocument { Title = "Göl" };
+            var lake = w.AddBody("box", 4, 4, 1, new WorldPose(), "PLA");
+            lake.Name = "Göl";
+            lake.IsStatic = true;
+            lake.Parameters[WorldPhysics.WaterKey] = "water";
+            lake.Parameters["water.wave"] = "0.04";
+            lake.Parameters["water.wavelength"] = "1.5";
+            const double l = 0.3, b = 0.15, h = 0.08, wall = 0.003, load = 0.4;
+            double hullMass = 1240 * (l * b * h - (l - 2 * wall) * (b - 2 * wall) * (h - wall));
+            var hull = w.AddBody("box", l, b, h, new WorldPose { X = -0.6, Z = 1 - (hullMass + load) / (998.2 * l * b) }, "PLA");
+            hull.Name = "Kayık";
+            hull.Parameters["shell"] = "true";
+            hull.Parameters["wall"] = wall.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            hull.MassKg = hullMass;
+            var cargo = w.AddBody("box", 0.06, 0.06, 0.03, new WorldPose { X = -0.6, Z = hull.Pose.Z + wall }, "ÇELİK");
+            cargo.Name = "Yük";
+            cargo.MassKg = load;
+            w.Joints.Add(new WorldJoint { Id = w.NextId("J"), Kind = WorldJointKind.Fixed, ObjectA = cargo.Id, ObjectB = hull.Id });
+            const double r = 0.06;
+            var buoy = w.AddBody("sphere", 2 * r, 2 * r, 2 * r, new WorldPose { X = 0.6, Z = 1 - r }, "PLA");
+            buoy.Name = "Şamandıra";
+            buoy.MassKg = 0.5 * 998.2 * 4.0 / 3 * Math.PI * r * r * r;
+            return w;
+        }
+
         /// <summary>[kumas-zar] A tablecloth over a table and a flag on a pole in the wind (the cloth tests' set-ups).</summary>
         private static WorldDocument Cloth()
         {
@@ -102,6 +130,7 @@ namespace RobotWin.Studio.Examples
             new WorldTemplate("glider", "Planör: balsa gövde, karbon kuyruk borusu, Arduino Nano + 2 servo", "1 m açıklıklı RC planör gerçek yapısıyla: balsa kabinde 2S LiPo, Arduino Nano, irtifa ve yön servoları ve burun kurşunu; karbon kuyruk borusu boyunca itme çubukları; 6° dihedral Clark Y kanat; 233 g, ağırlık merkezi veterin %33'ünde. 40 m'den 7 m/s ile elden atılır, ~10:1 süzülür; çizim 3 s düz uçup yön dümeniyle hafifçe döner.", () => RobotTwin.CoreSim.Sandbox.WorldExamples.Glider(Lib)),   // [aero]
             new WorldTemplate("mecanum", "Mekanum tekerlekli araba (yana kayar)", "Dört TT motor ve A/B mekanum tekerlekler. Ön motorlar düz, arka motorlar ters bağlı: makaraların 45° itişi araba yana kaydırır.", () => RobotTwin.CoreSim.Sandbox.WorldExamples.Mecanum(Lib, V(TtMount().Pivot), V(TtMount().Axis))),
             new WorldTemplate("cloth", "Kumaş: masa örtüsü ve rüzgârda bayrak", "Pamuklu örtü masanın üstüne düşer ve kenarlarından sarkar; direğe kenarından bağlı bayrak 6 m/s rüzgârda dalgalanır ve direği çeker. İkisi de parçacıklı kumaş: gerilme, kayma ve eğilme sertliği, sürtünme, hava.", Cloth),   // [kumas-zar]
+            new WorldTemplate("lake", "Göl: dalgada kayık ve şamandıra", "4 × 4 m, 1 m derin göl, 4 cm'lik 1,5 m dalgalar. İçi boş PLA kayık çelik yüküyle Arşimet'in derinliğinde yüzer ve dalgada yalpalar; yarı yoğun şamandıra dalgaların yüksekliğinde iner kalkar.", Lake),   // [f-acik-su]
             new WorldTemplate("lights", "Işıklar: LED'ler ve lambalar (karanlık oda)", "Dirençli 5 mm LED'ler, RGB LED (kırmızı + mavi = mor), 3 W güç LED'i, fener ampulü ve 12 V LED şerit karanlık odayı aydınlatır.", () => RobotTwin.CoreSim.Sandbox.WorldExamples.Lights(Lib)),
             new WorldTemplate("esp32-mdns", "mDNS ile ad bulma", "Bir ESP32 erişim noktası açar ve isik.local adıyla HTTP servisi duyurur; öbürü ona bağlanıp iki saniyede bir adı ve servisi sorar (ESPmDNS). Adlar ve servisler dünyanın radyo ortamından bulunur, iki ESP32 modunda da.", () => RobotTwin.CoreSim.Sandbox.WorldExamples.MdnsPair(Lib)),   // [mdns]
             new WorldTemplate("esp32-internet", "İnternete bağlı iki kart", "Modem ve dünyanın internet sunucusu: bir ESP32 saniyede bir sayacı sunucuya gönderir (HTTP POST) ve saati NTP'den alır, öbürü sayacı okur ve okuyabildiği sürece LED'ini yakar. Sunucu MQTT aracısı ve TLS de sunar; iki ESP32 modunda da çalışır.", () => RobotTwin.CoreSim.Sandbox.WorldExamples.InternetPair(Lib)),   // [netsrv]
