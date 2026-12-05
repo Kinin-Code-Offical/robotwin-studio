@@ -32,6 +32,13 @@ namespace RobotWin.Studio.Shell
         private readonly StackPanel _list = new StackPanel { Margin = new Thickness(6, 0, 6, 10) };
         private readonly TextBlock _title = new TextBlock { FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
         private readonly TextBlock _note = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(14, 0, 14, 8) };
+
+        /// <summary>[ui-gezgin-arama] The project's search: its documents by name or kind; Enter opens the first, Esc clears.</summary>
+        private readonly TextBox _search = new TextBox { Padding = new Thickness(26, 3, 6, 3), Margin = new Thickness(0) };
+        private readonly Grid _searchRow = new Grid { Margin = new Thickness(10, 0, 10, 8), Visibility = Visibility.Collapsed };
+
+        /// <summary>[ui-gezgin-arama] The open documents' views (a circuit's schematic, PCB, code; a world's boards) folded away.</summary>
+        private bool _folded;
         private readonly DispatcherTimer _settle = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(600) };
         private FileSystemWatcher? _watcher;
         private string? _folder;
@@ -88,13 +95,43 @@ namespace RobotWin.Studio.Shell
             var again = Small("I.Reset", "Yenile", async () => await Rescan());
             DockPanel.SetDock(again, Dock.Right);
             head.Children.Add(again);
+            var fold = Small("I.ChevronUp", "Hepsini daralt", () =>
+            {
+                _folded = !_folded;
+                Show();
+            });
+            DockPanel.SetDock(fold, Dock.Right);
+            head.Children.Add(fold);
             head.Children.Add(_title);
+
+            // [ui-gezgin-arama] the search under the title: an icon, no words in the box
+            _search.ToolTip = Lang.T("Projede ara");
+            _search.TextChanged += (_, _) => Show();
+            _search.KeyDown += (_, e) =>
+            {
+                if (e.Key == System.Windows.Input.Key.Escape && _search.Text.Length > 0)
+                {
+                    _search.Text = string.Empty;
+                    e.Handled = true;
+                }
+                else if (e.Key == System.Windows.Input.Key.Enter && Matches().FirstOrDefault() is { } first)
+                {
+                    _main.OpenFile(first.Path);
+                    e.Handled = true;
+                }
+            };
+            _searchRow.Children.Add(_search);
+            var lens = new Theme.Icon { Data = (Geometry)FindResource("I.Search"), Size = 13, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0), IsHitTestVisible = false };
+            lens.SetResourceReference(Theme.Icon.ForegroundProperty, "B.TextMuted");
+            _searchRow.Children.Add(lens);
 
             var dock = new DockPanel();
             DockPanel.SetDock(head, Dock.Top);
             dock.Children.Add(head);
             DockPanel.SetDock(_note, Dock.Top);
             dock.Children.Add(_note);
+            DockPanel.SetDock(_searchRow, Dock.Top);
+            dock.Children.Add(_searchRow);
             var scroll = new ScrollViewer
             {
                 Content = _list, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false,
@@ -337,6 +374,22 @@ namespace RobotWin.Studio.Shell
             }
         }
 
+        /// <summary>[ui-gezgin-arama] The project's documents the search keeps: every word in its name or its kind (all of them with no search).</summary>
+        private IEnumerable<ProjectMapEntry> Matches()
+        {
+            var words = Lang.Fold(_search.Text.Trim()).Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            foreach (var (kind, heading) in Groups)
+                foreach (var e in _entries.Where(e => e.Kind == kind))
+                {
+                    if (words.Length == 0) yield return e;
+                    else
+                    {
+                        string hay = Lang.Searchable(e.Title, heading, System.IO.Path.GetFileName(e.Path));
+                        if (words.All(w => hay.Contains(w))) yield return e;
+                    }
+                }
+        }
+
         private static readonly (string Kind, string Heading)[] Groups =
         {
             ("project", "Devreler ve kartlar"), ("robot", "Montajlar"), ("model", "Parçalar"), ("world", "Dünyalar"), ("analysis", "Çalışmalar"), ("recording", "Kayıtlar"),
@@ -348,6 +401,7 @@ namespace RobotWin.Studio.Shell
             _list.Children.Clear();
             _pageRows.Clear();
             _viewRows.Clear();
+            _searchRow.Visibility = _folder != null && _entries.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
             if (_folder == null)
             {
                 _title.Text = Lang.T("Proje");
@@ -384,9 +438,31 @@ namespace RobotWin.Studio.Shell
                 _list.Children.Add(Start("I.Import", "İçe aktar…", () => _main.ImportIntoProject()));
                 return;
             }
+            string query = _search.Text.Trim();
+            var shown = Matches().ToList();
+            if (query.Length > 0 && shown.Count == 0)
+            {
+                _list.Children.Add(new TextBlock { Text = Lang.T("Eşleşen belge yok"), Margin = new Thickness(8, 4, 8, 4), Style = (Style)FindResource("Text.Caption") });
+                return;
+            }
+
+            if (query.Length == 0 && _entries.Count > 6)
+            {
+                // [ui-gezgin-arama] the last opened of the project, on top (the folder's order put them anywhere)
+                var recent = RecentFiles.Load().Select(p => _entries.FirstOrDefault(e => string.Equals(e.Path, p, StringComparison.OrdinalIgnoreCase)))
+                    .Where(e => e != null).Take(3).ToList();
+                if (recent.Count > 0)
+                {
+                    var head = new TextBlock { Text = Lang.T("Son açılanlar"), Margin = new Thickness(8, 2, 8, 4) };
+                    head.SetResourceReference(StyleProperty, "Text.Overline");
+                    _list.Children.Add(head);
+                    foreach (var e in recent) _list.Children.Add(Row(e!));
+                }
+            }
+
             foreach (var (kind, heading) in Groups)
             {
-                var group = _entries.Where(e => e.Kind == kind).ToList();
+                var group = shown.Where(e => e.Kind == kind).ToList();
                 if (group.Count == 0) continue;
                 var caption = new TextBlock { Text = Lang.T(heading), Margin = new Thickness(8, _list.Children.Count == 0 ? 2 : 12, 8, 4) };
                 caption.SetResourceReference(StyleProperty, "Text.Overline");
@@ -394,6 +470,7 @@ namespace RobotWin.Studio.Shell
                 foreach (var e in group)
                 {
                     _list.Children.Add(Row(e));
+                    if (_folded) continue;   // [ui-gezgin-arama] Hepsini daralt
                     if (kind == "project" && _active != null && string.Equals(e.Path, _active, StringComparison.OrdinalIgnoreCase)) Views(e);
                     if (kind == "world" && _active != null && string.Equals(e.Path, _active, StringComparison.OrdinalIgnoreCase)) WorldBoards();
                 }

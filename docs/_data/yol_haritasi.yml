@@ -4205,7 +4205,8 @@ asamalar:
     oncelik: P2
     kim: Ana oturum
     baglanti: /yol-haritasi/arayuz/#ui-gezgin-arama
-    durum: yapilacak
+    durum: bitti
+    kanit: 'Gezginin başlığının altında simgeli arama kutusu: belgeler adına ya da türüne göre süzülür, Enter ilk eşleşeni açar, Esc temizler; başlıkta Hepsini daralt; 6 belgeden büyük projede Son açılanlar üstte (Shell/ProjectExplorer.cs).'
     not: '5 Aralık''ta 0.12.0''ın dış görsel incelemesinden ve ekran görüntülerinin kendi incelememizden eklendi.'
   - id: ui-sablon-kesif
     baslik: 'Şablonların keşfi'
@@ -4214,7 +4215,8 @@ asamalar:
     oncelik: P2
     kim: Ana oturum
     baglanti: /yol-haritasi/arayuz/#ui-sablon-kesif
-    durum: yapilacak
+    durum: bitti
+    kanit: 'Ana sayfadaki şablonların üstünde simgeli arama ve iki sıra seçim: alan (Hepsi, Devre, Dünya) ve düzey (Başlangıç, Orta, İleri); eşleşen yoksa söylenir (Pages/HomePage.Examples.cs).'
     not: '5 Aralık''ta 0.12.0''ın dış görsel incelemesinden ve ekran görüntülerinin kendi incelememizden eklendi.'
   - id: proje-yonetimi
     baslik: 'Projeler yönetilir: sil, yeniden adlandır, bütün projeler'
@@ -4268,7 +4270,8 @@ asamalar:
     alan: Arayüz
     oncelik: P1
     kim: Ana oturum
-    durum: yapilacak
+    durum: bitti
+    kanit: 'Yeni projede seçilen şablonun kapağının altında adı, bir satırlık tanımı ve küçük tablo: devre örneğinde kart, parça, kablo, kod, düzey; dünya şablonunda montaj, nesne, kart, kablo, eklem; varsayılan ad arayüzün dilinde (Shell/NewProjectWindow.cs).'
     not: '5 Aralık''ta kullanıcının isteğiyle eklendi.'
   - id: h-tam-ekran
     baslik: 'Tam ekranda görev çubuğu durum çubuğunun üstünde'

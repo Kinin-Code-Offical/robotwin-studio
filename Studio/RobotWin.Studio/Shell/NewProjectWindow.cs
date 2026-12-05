@@ -1,11 +1,13 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using RobotTwin.CoreSim.Design;
 using RobotTwin.CoreSim.Formats;
 using RobotTwin.CoreSim.Sandbox;
 
@@ -33,7 +35,15 @@ namespace RobotWin.Studio.Shell
             public string Description = string.Empty;
             public string Page = "schematic";
             public Func<string, string, string?> Make = (_, _) => null;
+
+            /// <summary>[ui-sablon-detay] What it holds, as a small table (boards, parts, cables, code, level); built when chosen.</summary>
+            public Func<(string Label, string? Value)[]>? Facts;
         }
+
+        /// <summary>[ui-sablon-detay] The chosen template's name, what it is and what it holds, beside its cover.</summary>
+        private readonly StackPanel _about = new StackPanel { Margin = new Thickness(0, 10, 0, 0) };
+
+        private static readonly Dictionary<string, (string, string?)[]> FactsSeen = new Dictionary<string, (string, string?)[]>();
 
         /// <summary>The project's folder, once made.</summary>
         public string? Folder { get; private set; }
@@ -85,6 +95,7 @@ namespace RobotWin.Studio.Shell
             _coverBox.SetResourceReference(Border.BackgroundProperty, "B.Canvas");
             _coverBox.SetResourceReference(Border.BorderBrushProperty, "B.Border");
             side.Children.Add(_coverBox);
+            side.Children.Add(_about);
             pick.Children.Add(side);
             panel.Children.Add(pick);
 
@@ -156,6 +167,17 @@ namespace RobotWin.Studio.Shell
                 Add(new Template
                 {
                     Key = "example:" + x.Id, Title = x.Title, Description = x.Description, Page = x.Page,
+                    Facts = () =>
+                    {
+                        var sch = x.Build();
+                        var lib = PartLibrary.Default;
+                        int boards = sch.Parts.Count(p => lib.Find(p.PartId)?.Symbol == SymbolKind.Board);
+                        return new (string, string?)[]
+                        {
+                            ("Kart", boards > 0 ? boards.ToString(CultureInfo.CurrentCulture) : null), ("Parça", sch.Parts.Count.ToString(CultureInfo.CurrentCulture)),
+                            ("Kablo", sch.Wires.Count.ToString(CultureInfo.CurrentCulture)), ("Kod", boards > 0 ? Lang.T("var") : null), ("Düzey", Lang.T(x.Level)),
+                        };
+                    },
                     Make = (folder, name) =>
                     {
                         string path = ProjectActions.Unique(folder, name, RobotWinFormats.ProjectExtension);
@@ -174,6 +196,18 @@ namespace RobotWin.Studio.Shell
                 Add(new Template
                 {
                     Key = "world:" + t.Id, Title = t.Title, Description = t.Description, Page = "world",
+                    Facts = () =>
+                    {
+                        var w = t.Build();
+                        var devices = TemplateSplit.Devices(w, t.Title);
+                        int boards = w.Objects.Count(o => o.Kind == WorldObjectKind.Board);
+                        return new (string, string?)[]
+                        {
+                            ("Montaj", devices.Count > 0 ? devices.Count.ToString(CultureInfo.CurrentCulture) : null), ("Nesne", w.Objects.Count.ToString(CultureInfo.CurrentCulture)),
+                            ("Kart", boards > 0 ? boards.ToString(CultureInfo.CurrentCulture) : null), ("Kablo", w.Cables.Count > 0 ? w.Cables.Count.ToString(CultureInfo.CurrentCulture) : null),
+                            ("Eklem", w.Joints.Count > 0 ? w.Joints.Count.ToString(CultureInfo.CurrentCulture) : null),
+                        };
+                    },
                     // [montaj-ortami] its devices as assemblies and the world they stand in (Shell/TemplateProject.cs)
                     Make = (folder, name) => TemplateProject.Write(t.Build(), folder, name, !TemplateProject.Unsplit.Contains(t.Id)),
                 });
@@ -222,6 +256,36 @@ namespace RobotWin.Studio.Shell
         {
             _cover.Source = Chosen is { } chosen ? TemplateCovers.Get(chosen.Key) : null;   // [kapak] what it makes
             _coverBox.Visibility = _cover.Source != null ? Visibility.Visible : Visibility.Collapsed;
+            // [ui-sablon-detay] its name, what it is in a line, and what it holds
+            _about.Children.Clear();
+            if (Chosen is { } about && about.Key != "empty")
+            {
+                var name = new TextBlock { Text = Lang.T(about.Title), FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
+                name.SetResourceReference(TextBlock.ForegroundProperty, "B.Text");
+                _about.Children.Add(name);
+                var what = new TextBlock { Text = Lang.T(about.Description), TextWrapping = TextWrapping.Wrap, MaxHeight = 54, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 2, 0, 8) };
+                what.SetResourceReference(StyleProperty, "Text.Caption");
+                _about.Children.Add(what);
+                if (about.Facts != null)
+                {
+                    if (!FactsSeen.TryGetValue(about.Key, out var facts))
+                    {
+                        try
+                        {
+                            facts = about.Facts();
+                        }
+                        catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException || ex is KeyNotFoundException)
+                        {
+                            facts = Array.Empty<(string, string?)>();
+                        }
+
+                        FactsSeen[about.Key] = facts;
+                    }
+
+                    _about.Children.Add(Theme.InfoTable.Build(facts.Select(f => (Lang.T(f.Item1), f.Item2)).ToArray()));
+                }
+            }
+
             // the project is called after its template until the user names it
             if (!_named && Chosen is { } t)
             {

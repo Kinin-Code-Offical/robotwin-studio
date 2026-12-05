@@ -43,6 +43,74 @@ namespace RobotWin.Studio.Pages
             return new ExampleFacts(sch, areas, parts, tools);
         }
 
+        // ================================================================ [ui-sablon-kesif] search and filters
+
+        private readonly List<(FrameworkElement Card, string Area, string Level, string Text)> _listed = new List<(FrameworkElement, string, string, string)>();
+        private string _area = string.Empty, _level = string.Empty;
+        private readonly TextBox _templateSearch = new TextBox { Width = 220, Padding = new Thickness(26, 3, 6, 3), Margin = new Thickness(0, 0, 12, 6), VerticalAlignment = VerticalAlignment.Center };
+
+        /// <summary>A template's card kept with what the filters read: its area (circuit, world), its level and its words.</summary>
+        private FrameworkElement Listed(FrameworkElement card, string area, string level, string title, string description)
+        {
+            _listed.Add((card, area, level, Lang.Searchable(title, description)));
+            return card;
+        }
+
+        /// <summary>The search (an icon, no words in the box) and two rows of chips: the area and the level.</summary>
+        private void BuildTemplateFilters()
+        {
+            var box = new Grid();
+            box.Children.Add(_templateSearch);
+            var lens = new Theme.Icon { Data = (Geometry)FindResource("I.Search"), Size = 13, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 6), IsHitTestVisible = false };
+            lens.SetResourceReference(Theme.Icon.ForegroundProperty, "B.TextMuted");
+            box.Children.Add(lens);
+            _templateSearch.ToolTip = Lang.T("Şablon ara");
+            _templateSearch.TextChanged += (_, _) => FilterTemplates();
+            _templateSearch.KeyDown += (_, e) =>
+            {
+                if (e.Key == Key.Escape)
+                {
+                    _templateSearch.Text = string.Empty;
+                    e.Handled = true;
+                }
+            };
+            TemplateFilters.Children.Add(box);
+            void Chips(string group, (string Key, string Label)[] chips, Action<string> set)
+            {
+                foreach (var (key, label) in chips)
+                {
+                    var chip = new RadioButton { Content = Lang.T(label), GroupName = group, IsChecked = key.Length == 0, Margin = new Thickness(0, 0, 4, 6), VerticalAlignment = VerticalAlignment.Center };
+                    chip.SetResourceReference(StyleProperty, "Chip");
+                    string k = key;
+                    chip.Checked += (_, _) =>
+                    {
+                        set(k);
+                        FilterTemplates();
+                    };
+                    TemplateFilters.Children.Add(chip);
+                }
+
+                TemplateFilters.Children.Add(new Border { Width = 12 });
+            }
+
+            Chips("tpl-area", new[] { ("", "Hepsi"), ("circuit", "Devre"), ("world", "Dünya") }, k => _area = k);
+            Chips("tpl-level", new[] { ("", "Her düzey"), ("Başlangıç", "Başlangıç düzeyi"), ("Orta", "Orta düzey"), ("İleri", "İleri düzey") }, k => _level = k);
+        }
+
+        private void FilterTemplates()
+        {
+            var words = Lang.Fold(_templateSearch.Text.Trim()).Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            int shown = 0;
+            foreach (var (card, area, level, text) in _listed)
+            {
+                bool on = (_area.Length == 0 || area == _area) && (_level.Length == 0 || level == _level) && words.All(w => text.Contains(w));
+                card.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+                if (on) shown++;
+            }
+
+            TemplateNone.Visibility = shown == 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
+
         /// <summary>The level as a level ("Başlangıç" alone is also the start page's name).</summary>
         private static string LevelText(string level) => Lang.T(level switch
         {

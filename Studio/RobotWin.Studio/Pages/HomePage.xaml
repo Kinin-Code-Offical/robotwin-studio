@@ -31,7 +31,10 @@
 
                 <!-- [examples] the examples as cards first (Pages/HomePage.Examples.cs), the world templates under them -->
                 <TextBlock Text="Şablonlar" Style="{StaticResource Text.Overline}" Margin="0,40,0,6"/>
+                <!-- [ui-sablon-kesif] the templates searched and filtered by area and level (Pages/HomePage.Examples.cs) -->
+                <WrapPanel x:Name="TemplateFilters" Margin="0,4,0,0" Orientation="Horizontal"/>
                 <WrapPanel x:Name="ExampleList" Margin="0,8,0,0"/>
+                <TextBlock x:Name="TemplateNone" Text="Eşleşen şablon yok" Style="{StaticResource Text.Caption}" Visibility="Collapsed"/>
 
 
             </StackPanel>

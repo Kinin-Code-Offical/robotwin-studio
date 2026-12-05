@@ -25,8 +25,9 @@ namespace RobotWin.Studio.Pages
 
 
             ExampleList.Children.Add(EmptyCard());   // [proje] an empty project first
-            foreach (var ex in ExampleProjects.All) ExampleList.Children.Add(ExampleCard(ex));   // [examples] Pages/HomePage.Examples.cs
-            foreach (var t in WorldTemplates.All) ExampleList.Children.Add(WorldCard(t));   // [proje] [kapak] one list: a project is a project, whatever it starts with
+            foreach (var ex in ExampleProjects.All) ExampleList.Children.Add(Listed(ExampleCard(ex), "circuit", ex.Level, ex.Title, ex.Description));   // [examples] Pages/HomePage.Examples.cs
+            foreach (var t in WorldTemplates.All) ExampleList.Children.Add(Listed(WorldCard(t), "world", string.Empty, t.Title, t.Description));   // [proje] [kapak] one list: a project is a project, whatever it starts with
+            BuildTemplateFilters();   // [ui-sablon-kesif]
             ExampleList.SizeChanged += (_, _) => FitCards(ExampleList, 240);   // [home] the cards share the column's width
 
             foreach (var (keys, what) in new[]
