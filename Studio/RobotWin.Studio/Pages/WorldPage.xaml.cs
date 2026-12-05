@@ -640,6 +640,16 @@ namespace RobotWin.Studio.Pages
                 return;
             }
 
+            if (template == "friction-pairs")
+            {
+                var tf = WorldTemplates.Find("servo-arm") ?? WorldTemplates.All[1];   // [surtunme-ayrinti]
+                _main.NewWorld(tf.Build());
+                OnShown();
+                string fp = FrictionPairsSnapshot();
+                if (App.SnapshotPath != null) System.IO.File.WriteAllText(System.IO.Path.ChangeExtension(App.SnapshotPath, ".txt"), fp);
+                return;
+            }
+
             if (template == "mate-panel")
             {
                 string mp = MatePanelSnapshot();   // [montaj-ortami] Pages/WorldPage.MatePanel.cs

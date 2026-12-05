@@ -4835,10 +4835,10 @@ asamalar:
     ayrinti: 'Malzeme çifti başına statik ve kinetik katsayı, Stribeck eğrisi ve hıza bağlı sürtünme; denetçide ve APIde.'
     alan: Fizik
     oncelik: P1
-    durum: kismen
+    durum: bitti
     tarih: 2026-12-06
     commit: 3b0cecf1
-    kanit: 'FrictionCurveTests: eğimde tan θ = μs''ye kadar tutunur, kayan blok v²/(2·μk·g)''de %0,15 içinde durur, bantta yapış-kay Coulomb kapalı çözümüyle, temasın katsayısı Stribeck eğrisini birebir izler; dünyanın kendi çifti (WorldDocument.FrictionPairs) ve API''nin world.edit friction_pair işlemi sahneye ulaşır, kaldırılınca tablonunki döner (Doğrulama, Mekanik).'
+    kanit: 'b3c56c53 (physics: per-pair μs, μk, Stribeck), ApiSession.Edit friction pairs (API), Pages/WorldPage.FrictionPairs.cs (inspector); --fault friction-pairs'
     kim: Fizik oturumu
     dis: 'H B.7'
     baglanti: gelistirici/tasarim/fizik-0.13.md
