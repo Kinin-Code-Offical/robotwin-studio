@@ -30,16 +30,24 @@ namespace RobotWin.Studio.Pages
                 new PaletteCommand("Oluştur › Gövde", "Küre", () => AddBody("sphere", 0.04, 0.04, 0.04)) { Keywords = "sphere ball bilye" },
                 new PaletteCommand("Oluştur", "Boş nesne", CreateEmpty) { Keywords = "empty group grup" },
             };
-            foreach (var preset in Lib.Presets.OrderBy(x => x.Category).ThenBy(x => x.Name))
+            // [montaj-ortami] an assembly takes the library's parts; a world takes assemblies (its parts are put together in one)
+            if (World?.IsAssembly == true)
             {
-                string id = preset.Id;
-                entries.Add(new PaletteCommand("Oluştur › Parça › " + preset.Category, preset.Name, () => AddComponent(id), null, preset.Description) { Keywords = preset.Id });
+                foreach (var preset in Lib.Presets.OrderBy(x => x.Category).ThenBy(x => x.Name))
+                {
+                    string id = preset.Id;
+                    entries.Add(new PaletteCommand("Oluştur › Parça › " + preset.Category, preset.Name, () => AddComponent(id), null, preset.Description) { Keywords = preset.Id });
+                }
             }
-
-            if (World?.IsAssembly != true)
+            else
             {
-                entries.Add(new PaletteCommand("Ekle", "Proje dosyasından montaj ekle (.rwproj)…", AddRobotFromFile) { Keywords = "robot montaj assembly" });
-                entries.Add(new PaletteCommand("Ekle", "Proje dosyasından kart ekle (.rwproj)…", AddDesignFromFile) { Keywords = "kart board pcb" });
+                foreach (var (title, path) in _main.ProjectAssemblies())
+                {
+                    string file = path;
+                    entries.Add(new PaletteCommand("Ekle › Montaj", title, () => _main.AddFileTo(W.ActiveDocument, file, null)) { Keywords = "montaj assembly" });
+                }
+
+                entries.Add(new PaletteCommand("Ekle", "Dosyadan montaj ekle…", AddAssemblyFromFile) { Keywords = "robot montaj assembly" });
             }
 
             entries.Add(new PaletteCommand("Ekle", "3D model içe aktar", ImportModel) { Keywords = "stl step obj model urdf" });

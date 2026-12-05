@@ -98,6 +98,16 @@ namespace RobotWin.Studio
                 var again = Placed();
                 Check("ikinci Dünyada dene günceller", again != null && Members(again) == before + 1, again == null ? "yok" : $"{before} → {Members(again)} nesne");
                 Check("dünyadaki montaj güncel", again != null && WorldRobots.StateOf(again, W.Library, out _) == RobotLinkState.UpToDate, again == null ? "yok" : WorldRobots.StateOf(again, W.Library, out _).ToString());
+                // [montaj-ortami] in the world the assembly is one thing: a click on a part picks all its parts
+                if (again != null && worldTab.World != null)
+                {
+                    var robotParts = WorldRobots.ObjectsOf(worldTab.World, again.Id);
+                    W.Activate(worldTab);
+                    Navigate("world");
+                    if (robotParts.Count > 1) _world.Scene.Select(robotParts[robotParts.Count - 1].Id);
+                    Check("dünyada montaj bütün seçilir", robotParts.Count > 1 && _world.Scene.SelectedAll.Count == robotParts.Count, $"{_world.Scene.SelectedAll.Count} / {robotParts.Count} parça");
+                    _world.Scene.Select(null);
+                }
 
                 // the joint tool's target from the scene tree
                 W.Activate(tab);

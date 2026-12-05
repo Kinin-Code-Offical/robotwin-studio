@@ -194,7 +194,12 @@ bağ seçimi, bağ listesi, girişim ve ölçme pencereleri.
   boşluk, delik hizası, cetvel, kütle ve ağırlık merkezi), Dünyada dene.
 - Parçanın sağ tık menüsü: üstte ikonlu kısayollar, altında yalnız o parçanın bağlantıları, sonra öbür komutlar;
   görünümde de açılır. Ağaçtaki bağ satırı kendi başına seçilir; Delete bağı siler.
-- Sırada: bağ paneli (seçim kutusu, ikonlu türler, öneri, hizalama), serbest eksende sürükleme.
+- Dünyada montaj tek parça (kullanıcının isteği, 5 Aralık): ağaçta tek satır, bir parçasına tıklamak bütününü
+  seçer, bütün taşınır ve döner, denetçide montaj kartı (konum, Montajı aç, güncelle, kaldır); iç bağlantıları
+  dünyanın ağacında yok. Dünyanın paletinde Kartlar yerine Montajlar, Parçalar yok; Oluştur ve Ekle araması da
+  montaj sunar. Montaj sekmesinin simgesi montajın.
+- Sırada: bağ paneli (seçim kutusu, ikonlu türler, öneri, hizalama), serbest eksende sürükleme; hazır dünya
+  şablonlarının parçaları montaj olarak yeniden kurulması.
 
 ## Test
 

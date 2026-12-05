@@ -296,6 +296,14 @@ namespace RobotWin.Studio
                 yield return (Path.GetFileNameWithoutExtension(f), f, true);
         }
 
+        /// <summary>[montaj-ortami] The project's assemblies (title, file), for a world's Montajlar tab.</summary>
+        public IEnumerable<(string Title, string Path)> ProjectAssemblies()
+        {
+            if (ProjectFolder is not { } folder || !Directory.Exists(folder)) yield break;
+            foreach (var f in Directory.EnumerateFiles(folder, "*" + WorldDocument.Extension).Where(WorldRobots.IsRobotFile).OrderBy(f => f, StringComparer.OrdinalIgnoreCase))
+                yield return (Path.GetFileNameWithoutExtension(f), f);
+        }
+
         private bool InProject(string? path) =>
             path != null && ProjectFolder is { } folder && string.Equals(Path.GetDirectoryName(Path.GetFullPath(path))?.TrimEnd('\\'), Path.GetFullPath(folder).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase);
     }

@@ -92,6 +92,7 @@ namespace RobotWin.Studio.Pages
             _session.CablePins = Scene.CablePinsOf;   // [phys] cables become ropes in the running world
             _session.CableSeed = Scene.CableSeedOf;   // [phys]
             Scene.MassOf = o => W.ActiveWorld is { } w ? EstimateMass(w, o) / 1000.0 : 0.01;
+            Scene.GroupOf = AssemblyGroup;   // [montaj-ortami] a world's assembly is picked and moved whole (Pages/WorldPage.AssemblyUnit.cs)
             ApplyGridSettings();   // [grid] steps, snapping and the floor grid (Pages/WorldPage.GridSnap.cs)
             ApplyOverlaySettings();   // [overlays] Pages/WorldPage.Overlays.cs
             InitOverlayPanels();
@@ -623,6 +624,12 @@ namespace RobotWin.Studio.Pages
             if (template == "constraints")
             {
                 ConstraintSnapshot();   // [constraints]
+                return;
+            }
+
+            if (template == "world-assembly")
+            {
+                WorldAssemblySnapshot();   // [montaj-ortami] Pages/WorldPage.AssemblyUnit.cs
                 return;
             }
 

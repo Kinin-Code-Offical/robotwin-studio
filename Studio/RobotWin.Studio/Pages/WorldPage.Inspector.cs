@@ -169,6 +169,12 @@ namespace RobotWin.Studio.Pages
                 return;
             }
 
+            if (SelectedAssembly() is { } assembly)
+            {
+                AssemblyCard(world, assembly);   // [montaj-ortami] a world's assembly is edited whole (Pages/WorldPage.AssemblyUnit.cs)
+                return;
+            }
+
             var name = new TextBox { Text = o.Name, FontSize = TitleSize };
             name.LostFocus += (_, _) =>
             {

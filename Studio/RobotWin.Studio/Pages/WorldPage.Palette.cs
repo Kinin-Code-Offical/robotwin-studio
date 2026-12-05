@@ -45,6 +45,7 @@ namespace RobotWin.Studio.Pages
             SearchBox.ToolTip = Shell.Lang.T(TabScene.IsChecked == true ? "Ada ya da türe göre arar; t: ile etikete, l: ile katmana göre süzer (t:robot, l:engeller)" : "Parçanın adına, numarasına ve açıklamasına göre arar");
             if (TerrainPalette()) return; // [terrain] Arazi tab
             if (TabScene.IsChecked == true) BuildScenePalette();
+            else if (TabBoards.IsChecked == true && World?.IsAssembly == false) BuildAssembliesPalette();   // [montaj-ortami] a world's Montajlar
             else if (TabBoards.IsChecked == true) BuildBoardsPalette();
             else if (TabParts.IsChecked == true) BuildPartsPalette();
             else if (TabMech.IsChecked == true) BuildMechPalette();

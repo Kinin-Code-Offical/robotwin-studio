@@ -67,6 +67,7 @@ namespace RobotWin.Studio.Pages
             }
 
             foreach (var id in _collapsed.OrderBy(x => x, StringComparer.Ordinal)) h.Add(id);
+            foreach (var id in _openAssemblies.OrderBy(x => x, StringComparer.Ordinal)) h.Add(id);   // [montaj-ortami]
             foreach (var id in Scene.SelectedAll) h.Add(id);
             h.Add(Scene.Selected);
             h.Add(_session.State);
@@ -124,19 +125,31 @@ namespace RobotWin.Studio.Pages
             }
             else if (Section("§scene", "Sahne", world.Objects.Count))
             {
+                // [montaj-ortami] a world's assemblies one row each, their parts under it (Pages/WorldPage.AssemblyUnit.cs)
+                var assemblies = world.IsAssembly ? new List<WorldRobot>() : WorldRobots.Of(world).ToList();
+                var shownAssemblies = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 foreach (var root in children[string.Empty].OrderBy(o => Rank(o.Kind)).ThenBy(o => o.Name, StringComparer.CurrentCulture))
                 {
+                    if (root.Robot is { } rid && assemblies.FirstOrDefault(r => string.Equals(r.Id, rid, StringComparison.OrdinalIgnoreCase)) is { } robot)
+                    {
+                        if (shownAssemblies.Add(robot.Id))
+                            AssemblyRow(world, robot, children[string.Empty].Where(x => string.Equals(x.Robot, rid, StringComparison.OrdinalIgnoreCase)).ToList(), children, parent);
+                        continue;
+                    }
+
                     AddNode(root, 0, children, parent);
                 }
             }
 
             // [montaj-ortami] an assembly's Bağlar folder: its mates, then its joints
             int mateCount = world.IsAssembly ? world.Mates?.Count ?? 0 : 0;
-            if (world.Joints.Count + mateCount > 0 && Section("§joints", world.IsAssembly ? "Bağlar" : "Bağlantılar", world.Joints.Count + mateCount))
+            // [montaj-ortami] in a world an assembly's own joints are its own: they are edited in the assembly, not listed here
+            var ownJoints = world.Joints.Where(j => !InsideAssembly(world, j.ObjectA, j.ObjectB)).ToList();
+            if (ownJoints.Count + mateCount > 0 && Section("§joints", world.IsAssembly ? "Bağlar" : "Bağlantılar", ownJoints.Count + mateCount))
             {
                 if (mateCount > 0) MateRows(world);
                 // [ui-montaj-baglanti] each joint: its part on what it is joined to, its kind; a click picks it in the view
-                foreach (var j in world.Joints.Take(200))
+                foreach (var j in ownJoints.Take(200))
                 {
                     var a = world.Find(j.ObjectA);
                     var b = string.IsNullOrEmpty(j.ObjectB) ? null : world.Find(j.ObjectB!);
@@ -259,7 +272,7 @@ namespace RobotWin.Studio.Pages
             Brush Stage(Color c) => new SolidColorBrush(c);
             if (kind == Kind.Cable) return ("I.Cable", (Brush)FindResource("B.TextMuted"));
             if (kind == Kind.Joint) return ("I.Joint", (Brush)FindResource("B.Warning"));
-            if (kind == Kind.Mate) return ("I.Assembly", Stage(Shell.StageColors.Assembly));   // [montaj-ortami]
+            if (kind is Kind.Mate or Kind.Assembly) return ("I.Assembly", Stage(Shell.StageColors.Assembly));   // [montaj-ortami]
             if (o == null) return ("I.Cube", Stage(Shell.StageColors.Code));
             if (o.Kind == WorldObjectKind.Board) return ("I.Pcb", Stage(Shell.StageColors.Pcb));
             if (WorldPhysics.IsLiquid(o)) return ("I.Drop", (Brush)FindResource("B.Info"));
@@ -289,7 +302,8 @@ namespace RobotWin.Studio.Pages
             Model,
             Cable,
             Joint,
-            Mate
+            Mate,
+            Assembly
         }
 
         /// <summary>[tree-search] Whether an object matches the scene search: its name, part, kind or tag; "t:" only tags, "l:" only layers.</summary>

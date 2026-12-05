@@ -118,6 +118,27 @@ namespace RobotWin.Studio.Pages
             body.Items.Add(MenuEntry("Silindir", null, () => AddBody("cylinder", 0.04, 0.04, 0.06)));
             body.Items.Add(MenuEntry("Küre", null, () => AddBody("sphere", 0.04, 0.04, 0.04)));
             create.Items.Add(body);
+            if (World?.IsAssembly == false)
+            {
+                // [montaj-ortami] a world takes assemblies: the library's parts, lights and sounds are an assembly's
+                create.Items.Add(MenuEntry("Montaj… (Montajlar sekmesi)", null, () =>
+                {
+                    TabBoards.IsChecked = true;
+                    OnPaletteTab(TabBoards, new RoutedEventArgs());
+                }));
+                create.Items.Add(MenuEntry("Mekanik… (Mekanik sekmesi)", null, () =>
+                {
+                    TabMech.IsChecked = true;
+                    OnPaletteTab(TabMech, new RoutedEventArgs());
+                }));
+                create.Items.Add(MenuEntry("Ortam… (Ortam sekmesi)", null, () =>
+                {
+                    TabEnv.IsChecked = true;
+                    OnPaletteTab(TabEnv, new RoutedEventArgs());
+                }));
+                EmptyMenuItems(create);
+                return create;
+            }
 
             // [create] Unity's Create ▸ by kind: every ready part of the library under its category, filled when opened
             // (each tree row has its own menu, so the few hundred items are not built for every row)

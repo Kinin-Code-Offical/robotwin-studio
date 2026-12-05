@@ -101,6 +101,7 @@ namespace RobotWin.Studio.World
             _hint.IsHitTestVisible = false;
             Children.Add(_hint);
             Children.Add(OverlayPanels);   // [overlays] the view's overlay panels (Shell/SceneOverlays.cs)
+            Panel.SetZIndex(OverlayPanels, 950);   // over the joints' marks and freedom badges (a "1 SD" stood on the grid strip)
             InitRadio();   // [radio] World/WorldScene.Radio.cs
             InitSdk();   // [sdk] World/WorldScene.Sdk.cs
             Focusable = true;
@@ -411,6 +412,12 @@ namespace RobotWin.Studio.World
         /// <summary>Selects one object (or none): the others selected with Ctrl+click are let go (World/WorldScene.Selection.cs).</summary>
         public void Select(string? id)
         {
+            if (Group(id) is { } group)
+            {
+                SelectMany(group);   // [montaj-ortami] an assembly in a world: picked whole
+                return;
+            }
+
             if (_alsoSelected.Count > 0)
             {
                 _alsoSelected.Clear();
@@ -1861,6 +1868,13 @@ namespace RobotWin.Studio.World
                         }
 
                         Select(id);
+                        // [montaj-ortami] a part of an assembly put into a world drags the assembly: by its leading part
+                        if (Group(id) != null && Selected != null && World.Find(Selected) is { } lead)
+                        {
+                            id = lead.Id;
+                            o = lead;
+                        }
+
                         if (!ReadOnly && (Session == null || Session.State == Simulation.SimState.Stopped) && !EditorLocked(o)) // [terrain] locked objects stay
                         {
                             _drag = id;
@@ -1936,9 +1950,12 @@ namespace RobotWin.Studio.World
 
                 if (!onCorner) SnapDrag(o, p, ref nx, ref ny, ref nz); // [terrain] follow the terrain surface
                 MoveGroupMates(o, nx - o.Pose.X, ny - o.Pose.Y, nz - o.Pose.Z); // [terrain] groups move together
+                // [multiselect] the rest of the selection comes along (an assembly in a world is selected whole)
+                var others = IsSelected(o.Id) ? OtherSelectedRoots(o) : new List<WorldObject>();
+                foreach (var other in others) World.MoveAssembly(other, nx - o.Pose.X, ny - o.Pose.Y, nz - o.Pose.Z);
                 // Whatever is mounted on the object (arms on a servo horn, a wheel on a shaft …) comes along.
                 World.MoveAssembly(o, nx - o.Pose.X, ny - o.Pose.Y, nz - o.Pose.Z);
-                foreach (var moved in new[] { o }.Concat(World.MountedOn(o.Id)))
+                foreach (var moved in new[] { o }.Concat(World.MountedOn(o.Id)).Concat(others.SelectMany(x => new[] { x }.Concat(World.MountedOn(x.Id)))))
                 {
                     if (_items.TryGetValue(moved.Id, out var mi)) mi.Placed = PoseMatrix(moved.Pose);
                 }

@@ -91,6 +91,15 @@ namespace RobotWin.Studio.Pages
         {
             if (DeleteTreeLink()) return;   // [montaj-ortami] a mate or joint row picked in the tree
             var world = World;
+            if (world != null && SelectedAssembly() is { } assembly)
+            {
+                // [montaj-ortami] a world's assembly goes whole, with its joints and cables
+                int n = 0;
+                Edit(Shell.Lang.T("Montaj kaldırıldı"), () => n = WorldRobots.Remove(world, assembly.Id));
+                Scene.Select(null);
+                return;
+            }
+
             var o = world?.Find(Scene.Selected);
             if (world == null || o == null) return;
             var ids = SelectionIds();

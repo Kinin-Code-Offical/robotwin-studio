@@ -38,6 +38,16 @@ namespace RobotWin.Studio.Pages
             RecordButton.Visibility = SpeedBox.Visibility = run;
             MontajBar.Visibility = montaj ? Visibility.Visible : Visibility.Collapsed;   // the assembly's tools in groups, Dünyada dene among them
             TabEnv.Visibility = TabSdk.Visibility = TabTerrain.Visibility = run;
+            // a world takes assemblies: its Kartlar tab is Montajlar and it has no Parçalar (circuits and parts are put
+            // together in an assembly)
+            TabBoards.Content = Lang.T(montaj ? "Kartlar" : "Montajlar");
+            TabParts.Visibility = montaj ? Visibility.Visible : Visibility.Collapsed;
+            if (!montaj && TabParts.IsChecked == true)
+            {
+                TabScene.IsChecked = true;
+                OnPaletteTab(TabScene, new RoutedEventArgs());
+            }
+
             if (montaj && (TabEnv.IsChecked == true || TabSdk.IsChecked == true || TabTerrain.IsChecked == true))
             {
                 TabScene.IsChecked = true;

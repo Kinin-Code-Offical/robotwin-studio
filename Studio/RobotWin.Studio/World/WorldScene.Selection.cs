@@ -25,12 +25,31 @@ namespace RobotWin.Studio.World
             }
         }
 
+        /// <summary>
+        /// [montaj-ortami] The objects that go as one with an object (an assembly put into a world: its parts are not picked,
+        /// moved or edited one by one there), the one that leads them first; null when it goes alone.
+        /// </summary>
+        public Func<string, IReadOnlyList<string>?>? GroupOf { get; set; }
+
+        private IReadOnlyList<string>? Group(string? id) => id != null && GroupOf?.Invoke(id) is { Count: > 1 } g ? g : null;
+
         public bool IsSelected(string? id) =>
             id != null && (string.Equals(Selected, id, StringComparison.OrdinalIgnoreCase) || _alsoSelected.Contains(id, StringComparer.OrdinalIgnoreCase));
 
         /// <summary>Ctrl+click: a picked object joins the selection and becomes the active one; picked again, it leaves it.</summary>
         public void ToggleSelect(string id)
         {
+            if (Group(id) is { } group)
+            {
+                // an assembly joins or leaves the selection whole
+                var all = SelectedAll.ToList();
+                if (IsSelected(id)) all.RemoveAll(x => group.Contains(x, StringComparer.OrdinalIgnoreCase));
+                else all = group.Concat(all).ToList();
+                if (all.Count == 0) Select(null);
+                else SetSelection(all[0], all.Skip(1).ToList());
+                return;
+            }
+
             if (Selected == null)
             {
                 Select(id);
